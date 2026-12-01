@@ -9,6 +9,10 @@
 //            uses it for the author meta, JSON-LD author and title suffix.
 //            Optional; `source` is then the original's URL.
 export const CATALOG = [
+  { fileSlug: 'The-Judge-Was-the-Instrument-Herdr-World', slug: 'the-judge-was-the-instrument', cats: 'Three.js · LLM Evals · Codex', title: 'The Judge Was the Instrument: Why My Ship Scores Meant Nothing Until I Froze the Prompt', date: 'Dec 2026', read: '9 min', pivot: 'Instrument' },
+  { fileSlug: 'Press-Space-Like-a-Person-YouTube-Claude-Summarizer', slug: 'press-space-like-a-person', cats: 'Browser Extensions · AppleScript · Claude Code', title: 'Press Space Like a Person: The Hard Part of My YouTube Summarizer Was Installing It', date: 'Nov 2026', read: '9 min', pivot: 'Person' },
+  { fileSlug: 'Antialiasing-Lost-the-Trial-Grandline-Stack', slug: 'antialiasing-lost-the-trial', cats: 'Tauri · PixiJS · Bevy', title: "Antialiasing Lost the Trial: Picking Grandline's Stack by Frame Time", date: 'Nov 2026', read: '8 min', pivot: 'Antialiasing' },
+  { fileSlug: 'Say-Only-What-the-Runs-Prove-Recask', slug: 'say-only-what-the-runs-prove', cats: 'Python · arm64 · Binary Translation', title: 'Say Only What the Runs Prove: Recask, a Rosetta in Reverse', date: 'Nov 2026', read: '9 min', pivot: 'Prove' },
   { fileSlug: 'The-Model-Was-a-Coin-Flip-Emerald-Recommender', slug: 'the-model-was-a-coin-flip', cats: 'Python · Recommenders · numpy', title: 'The Model Was a Coin Flip: Rebuilding the Emerald Exchange Recommender Around the Red Dots', date: 'Oct 2026', read: '11 min', pivot: 'Flip' },
   { fileSlug: 'Half-a-Rejection-Is-a-Month-Emerald-App-Review', slug: 'half-a-rejection-is-a-month', cats: 'Swift · tvOS · App Review', title: 'Half a Rejection Is a Month: What App Review Actually Wanted', date: 'Oct 2026', read: '10 min', pivot: 'Half' },
   { fileSlug: 'My-Computers-Talk-Behind-My-Back-Herdr-Hive', slug: 'my-computers-talk-behind-my-back', cats: 'Herdr · Tailscale · Claude Code', title: 'My Computers Talk Behind My Back: Wiring Five Machines Into One Claude Hive With Herdr', date: 'Sep 2026', read: '9 min', pivot: 'Hive' },
