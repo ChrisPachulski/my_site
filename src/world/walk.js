@@ -1,0 +1,1442 @@
+// Walk mode (SPEC.md, "Phase 3: walk mode"): the controller. First person at eye height 1.6 m over
+// the room the engine draws. W A S D or the arrow keys walk, a drag looks (no pointer lock), and the
+// page's nav links glide the camera to a station along the floor, up the stair and landing to
+// landing. Hover and click on a station's props do what its notes.input says, through the page's own
+// controls and the bridge, so the page and the room stay two views of one state; F or a click at a
+// station opens its section as the docked panel. The seam with the HUD (WalkHud.jsx) is written at
+// the top of walk.css: attributes on <html> carry the state, 'walk:request' events the HUD's asks.
+//
+// World.jsx loads this chunk on the first request to enter (or a #walk URL), never with the page.
+//
+//   createWalk(engine)        a controller for a live engine (engine.js)
+//   walk.request(action)      'enter' | 'exit' | 'close', as the HUD asks
+//   walk.enter({ push, back })  walk mode on; push adds the #walk history entry; back: an entry before
+//                             it exists (a forward navigation), so leaving goes back to it
+//   walk.state()              where the visitor is, for probes
+//   walk.dispose()            walk mode off without touching history, every listener off
+//
+// Collision is by footprint, never by mesh at run time. On the first entry the room's triangles at
+// body height are rasterized once, top down, into two 5 cm grids: the floor, and the path (the stair
+// and the gallery, whose own height follows the helix, so its band climbs with it). Each grid becomes
+// a distance field. The visitor is a circle that slides along whatever it meets; the path's grid
+// holds only the treads and the slab, so its edge is the balustrade and nobody falls.
+//
+// The stair is walked on a lane, not in the field (SPEC.md, "Phase 7"): a span of radius at each
+// bearing, read off the path's grid once, from the floor before the foot to the first landing. A
+// visitor heading for the stair within 75 degrees of its line is caught by the lane's funnel, drawn
+// to the treads and carried up at the stair's pace, the eye rising tread by tread; S backs down,
+// and turning away at either end hands them back to the floor or the gallery. The floor and the
+// gallery meet nowhere else.
+//
+// Q and E turn the view (SPEC.md, "Phase 8"), slowly at first and faster while held, as
+// herdr-world's walker does. The eye's place goes to the card through the bridge on every move, so
+// the card turns to face the visitor and grows with their distance (stations/card.js); its
+// footprint is therefore a disc, not the slab as the room was built.
+import { THREE, STATIONS, content, anchors, frame, ROOM, SLOTS, galleryY, galleryInner } from './engine.js';
+import { emit, snapshot } from './bridge.js';
+import { slugify } from '../lib/topics.js';
+
+const EYE = 1.6;                                    // eye height over the floor or the tread underfoot
+const RADIUS = 0.28;                                // the visitor's footprint
+const BODY = [0.3, 1.85];                           // what collides: from over a step to over the head
+const SPEED = 2.4;                                  // walking, m/s
+const EASE_MOVE = 0.12;                             // starting and stopping, s (time constant)
+const LOOK = 0.0042;                                // radians turned per pixel dragged
+const PITCH_MAX = 1.2;
+const TURN = 1.3;                                   // Q and E: radians a second at first
+const FAST_TURN = 2.6;                              // and once held: a quarter turn takes 0.75 s
+const TURN_UP = 0.5;                                // seconds from the one rate to the other
+const CARD_KEEP = 0.7;                              // the card's footprint, a disc: the nearest stand is a metre from its upright
+const DRAG_PX = 4;                                  // a press that moves less is a click
+const FOV = 60;
+const REACH = 3.5;                                  // a station this near (metres past its pad) is the one the visitor is at
+const CLICK_REACH = 7;                              // F or a click acts on a station this near; further, it glides there
+const ENTER_MS = 900;
+const EXIT_MS = 700;
+const SEAT_MS = 700;
+const CELL = 0.05;                                  // the footprint grids
+const HALF = 16.8;                                  // their half extent: the bays' backs are at 16.26
+const N = Math.ceil((2 * HALF) / CELL);
+const CLEAR = RADIUS + CELL / 2;                    // distance fields run cell centre to cell centre
+const RAD = Math.PI / 180;
+const G = ROOM.gallery;
+const STAIR = ROOM.stair;
+const WALL = ROOM.radius - 0.03;
+const MOUTH = Math.sqrt(ROOM.radius ** 2 - (ROOM.bay.w / 2) ** 2);
+const PATH = { from: STAIR.from - 7.5, to: 225 + 45 * 6 + G.landingHalf - 0.5, ring: 10.2 };  // bearings, and the radius past which a triangle can touch it
+// The stair (SPEC.md, "Phase 7"). Its foot stands in a throat 69 cm wide, between the resume stele
+// and the door's pilaster, and its top treads run over the education bay's lintel, so on it the
+// visitor is not a circle sliding in a distance field: they walk a lane (see lane() in createWalk).
+const TREAD = (STAIR.to - STAIR.from) / STAIR.steps;   // degrees of wall a tread takes
+const RISE = G.first / STAIR.steps;                    // and what it climbs
+const STAIR_SPEED = 0.62;                              // m/s along the stair: 3.6 treads a second, the flight in under eight seconds
+const STAIR_CLEAR = 0.24;                              // the body on the stair, turned to climb: narrower than on the floor
+const STAIR_EDGE = 0.1;                                // how near the treads' open edge its centre comes
+const APRON = { inner: 11.0 };                         // the floor before the foot, in the path's grid as well: the lane starts on it
+// The lane: its bearings (from the apron to landing 1) and the step between its rows; the funnels'
+// slope at each end, metres aside per metre along; how far outside its span it still catches; and
+// the cosine of the widest heading off its line that it catches (75 degrees).
+const LANE = { from: STAIR.from - 5.5, to: STAIR.to + 3.5, step: 0.25, cone: 1.0, reach: 0.12, heading: 0.26 };
+
+// The page's sections and the station each one is; the stations whose state is another's.
+const SECTION_STATION = { home: 'card', about: 'about', skills: 'skills', feature: 'engine', portfolio: 'projects', resume: 'resume', writing: 'writing', contact: 'contact' };
+const STATE_OF = { education: 'resume' };
+const HOVER_KEYS = { about: ['fact'], skills: ['row'], projects: ['hover'], resume: ['commit'], writing: ['hover', 'topic'] };
+const PANELS = new Set(['table', 'about', 'skills', 'engine', 'projects', 'resume', 'education', 'writing', 'contact']);
+
+const html = () => document.documentElement;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (x) => x * x * (3 - 2 * x);
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const angle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;   // a toward b the short way
+const nextFrame = () => new Promise((done) => requestAnimationFrame(() => done()));
+
+// ---- the room's plan ----
+
+const bearingOf = (x, z) => { const b = Math.atan2(x, -z) / RAD; return b < 0 ? b + 360 : b; };
+const unwrap = (b) => (b < 170 ? b + 360 : b);                          // the path's bearings run 189 to 506
+const at = (u, r) => [Math.sin(u * RAD) * r, -Math.cos(u * RAD) * r];
+function pathY(u) {
+  if (u <= STAIR.from) return 0;
+  if (u <= STAIR.to) return ((u - STAIR.from) / (STAIR.to - STAIR.from)) * G.first;
+  return galleryY(u);
+}
+// What the feet stand on while walking: the treads one by one, each climbed across the middle of
+// its going and eased, so the eye neither glides up a ramp nor jolts; then the gallery's own slab.
+// (pathY above stays the ramp: the footprints' band and the glide follow it.)
+function walkY(u) {
+  if (u <= STAIR.from) return 0;
+  if (u >= STAIR.to) return galleryY(u);
+  const s = (u - STAIR.from) / TREAD;
+  const k = Math.floor(s);
+  return RISE * (k + smooth(clamp((s - k - 0.1) / 0.8, 0, 1)));
+}
+// The pace along the lane: walking on the apron and the landing, the stair's own from a tread
+// before the foot to a tread past the top.
+function pace(u) {
+  const a = smooth(clamp((u - (STAIR.from - TREAD)) / (2 * TREAD), 0, 1));
+  const b = smooth(clamp((STAIR.to + TREAD - u) / (2 * TREAD), 0, 1));
+  return 1 + (STAIR_SPEED / SPEED - 1) * Math.min(a, b);
+}
+const pathInner = (u) => (u < STAIR.from ? APRON.inner : u <= STAIR.to ? STAIR.inner - (STAIR_CLEAR - STAIR_EDGE) : galleryInner(u));
+const onPath = (x, z) => {
+  const u = unwrap(bearingOf(x, z));
+  const r = Math.hypot(x, z);
+  return u >= PATH.from && u <= PATH.to && r >= pathInner(u) && r <= WALL;
+};
+const BAYS = SLOTS.filter((s) => s.station).map((s) => ({ station: s.station, o: [Math.sin(s.bearing * RAD), -Math.cos(s.bearing * RAD)], t: [Math.cos(s.bearing * RAD), Math.sin(s.bearing * RAD)] }));
+function bayAt(x, z, from = -0.6) {
+  for (const b of BAYS) {
+    const d = x * b.o[0] + z * b.o[1] - MOUTH;
+    if (d > from && d < ROOM.bay.d && Math.abs(x * b.t[0] + z * b.t[1]) < ROOM.bay.w / 2) return b;
+  }
+  return null;
+}
+const onFloor = (x, z) => Math.hypot(x, z) <= WALL || !!bayAt(x, z);
+
+// ---- footprints ----
+
+const cellOf = (v) => Math.floor((v + HALF) / CELL);
+const centre = (i) => -HALF + (i + 0.5) * CELL;
+const grid = () => ({ block: new Uint8Array(N * N), dist: null });
+function mark(g, i, j) {
+  if (i >= 0 && j >= 0 && i < N && j < N) g.block[j * N + i] = 1;
+}
+function line(g, ax, az, bx, bz) {
+  const n = Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(bz - az)) / (CELL * 0.5)) + 1;
+  for (let s = 0; s <= n; s += 1) mark(g, cellOf(ax + ((bx - ax) * s) / n), cellOf(az + ((bz - az) * s) / n));
+}
+// A convex polygon's plan (flat x, z pairs): its edges, so a wall seen edge-on still blocks, and its inside.
+function polygon(g, p) {
+  const m = p.length / 2;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  for (let k = 0; k < m; k += 1) {
+    const k2 = (k + 1) % m;
+    line(g, p[2 * k], p[2 * k + 1], p[2 * k2], p[2 * k2 + 1]);
+    z0 = Math.min(z0, p[2 * k + 1]);
+    z1 = Math.max(z1, p[2 * k + 1]);
+  }
+  if (m < 3) return;
+  for (let j = Math.max(0, cellOf(z0)); j <= Math.min(N - 1, cellOf(z1)); j += 1) {
+    const zc = centre(j);
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    for (let k = 0; k < m; k += 1) {
+      const k2 = (k + 1) % m;
+      const za = p[2 * k + 1];
+      const zb = p[2 * k2 + 1];
+      if (za === zb || (za - zc) * (zb - zc) > 0) continue;
+      const x = p[2 * k] + ((p[2 * k2] - p[2 * k]) * (zc - za)) / (zb - za);
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+    }
+    for (let i = Math.max(0, cellOf(x0)); i <= Math.min(N - 1, cellOf(x1)); i += 1) g.block[j * N + i] = 1;
+  }
+}
+// A polygon of [x, y, z] points cut to one side of a level.
+function cut(poly, y, above) {
+  const out = [];
+  for (let k = 0; k < poly.length; k += 1) {
+    const a = poly[k];
+    const b = poly[(k + 1) % poly.length];
+    const ia = above ? a[1] >= y : a[1] <= y;
+    const ib = above ? b[1] >= y : b[1] <= y;
+    if (ia) out.push(a);
+    if (ia !== ib) {
+      const t = (y - a[1]) / (b[1] - a[1]);
+      out.push([a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t]);
+    }
+  }
+  return out;
+}
+function triangle(g, a, b, c, y0, y1) {
+  const poly = cut(cut([a, b, c], y0, true), y1, false);
+  if (!poly.length) return;
+  const flat = [];
+  for (const q of poly) flat.push(q[0], q[2]);
+  polygon(g, flat);
+}
+
+// A triangle into the path's grid, cut to the band a body fills over the path where the triangle
+// lies. The stair climbs 23 cm a degree, so a triangle that spans more of the climb than a hand's
+// height is halved across its widest side first: cut whole to the band of its two ends, a lintel
+// under the top treads blocked them, and a pilaster beside the foot blocked the treads over it.
+function pathTriangle(g, a, b, c, depth) {
+  const ua = unwrap(bearingOf(a[0], a[2]));
+  const ub = unwrap(bearingOf(b[0], b[2]));
+  const uc = unwrap(bearingOf(c[0], c[2]));
+  const u0 = Math.min(ua, ub, uc);
+  const u1 = Math.max(ua, ub, uc);
+  if (u1 - u0 > 60 || u1 < PATH.from - 2 || u0 > PATH.to + 2) return 0;
+  const lo = pathY(u0) + BODY[0];
+  const hi = pathY(u1) + BODY[1];
+  if (Math.min(a[1], b[1], c[1]) > hi || Math.max(a[1], b[1], c[1]) < lo) return 0;
+  if (pathY(u1) - pathY(u0) > 0.1 && depth < 9) {
+    const ab = Math.abs(ua - ub);
+    const bc = Math.abs(ub - uc);
+    const ca = Math.abs(uc - ua);
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
+    if (ab >= bc && ab >= ca) {
+      const m = mid(a, b);
+      return pathTriangle(g, a, m, c, depth + 1) + pathTriangle(g, m, b, c, depth + 1);
+    }
+    if (bc >= ca) {
+      const m = mid(b, c);
+      return pathTriangle(g, a, b, m, depth + 1) + pathTriangle(g, a, m, c, depth + 1);
+    }
+    const m = mid(c, a);
+    return pathTriangle(g, a, b, m, depth + 1) + pathTriangle(g, m, b, c, depth + 1);
+  }
+  triangle(g, a, b, c, lo, hi);
+  return 1;
+}
+
+// Light, glow and veils are not in the way.
+const ghost = (m) => !m || m.visible === false || (m.transparent && (m.blending === THREE.AdditiveBlending || m.depthWrite === false || m.opacity < 0.3));
+
+// Squared distance transform, one dimension (Felzenszwalb and Huttenlocher), in place of f into d.
+function dt1(f, d, v, z) {
+  const n = f.length;
+  let k = 0;
+  v[0] = 0;
+  z[0] = -Infinity;
+  z[1] = Infinity;
+  for (let q = 1; q < n; q += 1) {
+    let s;
+    for (;;) {
+      const p = v[k];
+      s = (f[q] + q * q - f[p] - p * p) / (2 * q - 2 * p);
+      if (s > z[k]) break;
+      k -= 1;
+    }
+    k += 1;
+    v[k] = q;
+    z[k] = s;
+    z[k + 1] = Infinity;
+  }
+  k = 0;
+  for (let q = 0; q < n; q += 1) {
+    while (z[k + 1] < q) k += 1;
+    const p = v[k];
+    d[q] = (q - p) * (q - p) + f[p];
+  }
+}
+function field(block) {
+  const f = new Float64Array(N * N);
+  for (let k = 0; k < f.length; k += 1) f[k] = block[k] ? 0 : 1e20;
+  const a = new Float64Array(N);
+  const d = new Float64Array(N);
+  const v = new Int32Array(N);
+  const z = new Float64Array(N + 1);
+  for (let i = 0; i < N; i += 1) {
+    for (let j = 0; j < N; j += 1) a[j] = f[j * N + i];
+    dt1(a, d, v, z);
+    for (let j = 0; j < N; j += 1) f[j * N + i] = d[j];
+  }
+  for (let j = 0; j < N; j += 1) {
+    for (let i = 0; i < N; i += 1) a[i] = f[j * N + i];
+    dt1(a, d, v, z);
+    for (let i = 0; i < N; i += 1) f[j * N + i] = d[i];
+  }
+  const out = new Float32Array(N * N);
+  for (let k = 0; k < out.length; k += 1) out[k] = Math.sqrt(f[k]) * CELL;
+  return out;
+}
+
+// Both grids from the room as it stands: every mesh that is not light or glow, its triangles cut to
+// the band a body fills (on the path, the band at the triangle's own bearings).
+function footprints(scene) {
+  const floor = grid();
+  const path = grid();
+  const m = new THREE.Matrix4();
+  const inst = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+  const box = new THREE.Box3();
+  const top = G.first + G.rise * 6 + BODY[1];
+  let tris = 0;
+  scene.updateMatrixWorld(true);
+  // The card turns to face whoever walks up to it, so its slab as built is nobody's wall: its
+  // meshes are left out and a disc round its upright is blocked instead (below).
+  const card = scene.getObjectByName('station-card') ?? null;
+  const ofCard = (o) => {
+    for (let p = o; p; p = p.parent) if (p === card) return true;
+    return false;
+  };
+  const keep = card ? card.getWorldPosition(new THREE.Vector3()) : null;
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.geometry?.attributes?.position) return;
+    if (card && ofCard(o)) return;
+    if (o.visible === false && !o.userData.docHide) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    if (mats.every(ghost)) return;
+    const geo = o.geometry;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const pos = geo.attributes.position;
+    const index = geo.index;
+    const count = o.isInstancedMesh ? o.count : 1;
+    const P = new Float32Array(pos.count * 3);
+    for (let c = 0; c < count; c += 1) {
+      m.copy(o.matrixWorld);
+      if (o.isInstancedMesh) m.multiply(o.getMatrixAt(c, inst) ?? inst);
+      box.copy(geo.boundingBox).applyMatrix4(m);
+      if (box.max.y < BODY[0] || box.min.y > top) continue;
+      if (box.max.x - box.min.x > 3 * HALF || box.max.z - box.min.z > 3 * HALF) continue;  // the sky
+      const forFloor = box.min.y <= BODY[1];
+      const far = Math.max(Math.hypot(box.min.x, box.min.z), Math.hypot(box.max.x, box.min.z), Math.hypot(box.min.x, box.max.z), Math.hypot(box.max.x, box.max.z));
+      const forPath = far >= PATH.ring;
+      if (!forFloor && !forPath) continue;
+      for (let i = 0; i < pos.count; i += 1) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m);
+        P[3 * i] = v.x;
+        P[3 * i + 1] = v.y;
+        P[3 * i + 2] = v.z;
+      }
+      const n = index ? index.count : pos.count;
+      for (let t = 0; t + 2 < n; t += 3) {
+        const ia = index ? index.getX(t) : t;
+        const ib = index ? index.getX(t + 1) : t + 1;
+        const ic = index ? index.getX(t + 2) : t + 2;
+        const a = [P[3 * ia], P[3 * ia + 1], P[3 * ia + 2]];
+        const b = [P[3 * ib], P[3 * ib + 1], P[3 * ib + 2]];
+        const c2 = [P[3 * ic], P[3 * ic + 1], P[3 * ic + 2]];
+        const y0 = Math.min(a[1], b[1], c2[1]);
+        const y1 = Math.max(a[1], b[1], c2[1]);
+        if (forFloor && y0 <= BODY[1] && y1 >= BODY[0]) {
+          triangle(floor, a, b, c2, BODY[0], BODY[1]);
+          tris += 1;
+        }
+        if (forPath) {
+          const r = Math.min(Math.hypot(a[0], a[2]), Math.hypot(b[0], b[2]), Math.hypot(c2[0], c2[2]));
+          if (r < PATH.ring) continue;
+          tris += pathTriangle(path, a, b, c2, 0);
+        }
+      }
+    }
+  });
+  for (let j = 0; j < N; j += 1) {
+    const z = centre(j);
+    for (let i = 0; i < N; i += 1) {
+      const x = centre(i);
+      if (!onFloor(x, z) || (keep && Math.hypot(x - keep.x, z - keep.z) < CARD_KEEP)) floor.block[j * N + i] = 1;
+      if (!onPath(x, z)) path.block[j * N + i] = 1;
+    }
+  }
+  floor.dist = field(floor.block);
+  path.dist = field(path.block);
+  return { floor, path, tris };
+}
+
+// Clearance at a point: metres from the cell centre to the nearest blocked cell's, bilinear.
+function room(g, x, z) {
+  const fx = (x + HALF) / CELL - 0.5;
+  const fz = (z + HALF) / CELL - 0.5;
+  const i = Math.floor(fx);
+  const j = Math.floor(fz);
+  if (i < 0 || j < 0 || i >= N - 1 || j >= N - 1) return 0;
+  const tx = fx - i;
+  const tz = fz - j;
+  const d = g.dist;
+  const k = j * N + i;
+  return (d[k] * (1 - tx) + d[k + 1] * tx) * (1 - tz) + (d[k + N] * (1 - tx) + d[k + N + 1] * tx) * tz;
+}
+function away(g, x, z, out) {
+  out.x = room(g, x + CELL, z) - room(g, x - CELL, z);
+  out.z = room(g, x, z + CELL) - room(g, x, z - CELL);
+  const l = Math.hypot(out.x, out.z) || 1;
+  out.x /= l;
+  out.z /= l;
+  return out;
+}
+
+// ---- the page's controls, which the props drive (one state, two views) ----
+
+const $ = (s) => document.querySelector(s);
+const chipId = (b) => {
+  const label = b.textContent.replace(/\s*\(\d+\)\s*$/, '').trim();
+  return label === 'All posts' ? null : label === 'Other topics' ? 'other' : slugify(label);
+};
+const pageTopic = () => new URLSearchParams(window.location.search).get('topic');
+const page = {
+  flip: () => $('#home .card-turn')?.click(),
+  step: (i) => document.querySelectorAll('#feature .pipe-node')[i]?.click(),
+  row: (slug) => [...document.querySelectorAll('#portfolio .project-row')].find((r) => slugify(r.querySelector('.ptitle')?.textContent ?? '') === slug),
+  async project(slug) {
+    let row = page.row(slug);
+    if (!row) {
+      $('#tab-all')?.click();
+      await nextFrame();
+      row = page.row(slug);
+    }
+    if (row && row.getAttribute('aria-expanded') !== 'true') row.click();
+  },
+  chip: (id) => [...document.querySelectorAll('#writing .topic-filter button')].find((b) => chipId(b) === id),
+  link: (slug) => $('#writing a[href^="/writing/' + CSS.escape(slug) + '"]'),
+  async post(slug) {
+    let a = page.link(slug);
+    if (!a) {
+      page.chip(null)?.click();
+      await nextFrame();
+      a = page.link(slug);
+    }
+    a?.click();
+  },
+  topic(id) {
+    const b = page.chip(id);
+    if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
+  },
+  view(v) {
+    const b = [...document.querySelectorAll('#resume .resume-toggle button')].find((x) => x.textContent.trim().toLowerCase() === v);
+    if (b && b.getAttribute('aria-checked') !== 'true') b.click();
+  },
+};
+// The element a station docks as its panel (the HUD's panelOf), or null.
+function panelOf(station) {
+  if (station === 'table') return $('.gm-root') ?? $('main > .gm-tile-wrap');
+  const sel = { about: '#about', skills: '#skills', engine: '#feature', projects: '#portfolio', resume: '#resume', education: '#resume', writing: '#writing', contact: '#contact' }[station];
+  return sel ? $(sel) : null;
+}
+// The section that holds the screen (the HUD's rule), as the station walk mode starts at.
+function stationInView() {
+  let current = null;
+  for (const el of document.querySelectorAll('main > section')) {
+    if (el.getBoundingClientRect().top - 80 <= 0 || !current) current = el;
+    else break;
+  }
+  if (!current) return 'card';
+  if (current.matches('.gm-tile-wrap')) return 'table';
+  const id = SECTION_STATION[current.id] ?? 'card';
+  return id === 'resume' && snapshot().resume?.view === 'education' ? 'education' : id;
+}
+
+export function createWalk(engine) {
+  const canvas = engine.canvas;
+  const A = anchors('rotunda');
+  const exp = content.resume.experience;
+  const landingHash = (i) => exp[exp.length - 1 - i]?.hash ?? null;   // landing 0 (SW) holds the oldest commit
+  let plan = null;                                                    // { floor, path, nodes } once built
+  const st = { x: 0, z: 10, level: 'floor', stair: false, yaw: 0, pitch: 0, eye: EYE, fov: FOV };  // stair: on the stair's lane
+  const vel = { x: 0, z: 0 };
+  const keys = new Set();
+  let on = false;
+  let exitBack = false;
+  let ignorePop = false;
+  let restoreScroll = null;
+  let last = 0;
+  let glide = null;
+  let drag = null;
+  let seated = null;
+  let near = '';
+  let hovered = null;
+  let hoverKey = '';
+  let pointer = null;
+  let pickRaf = 0;
+  let offDrive = null;
+  let lift = 0;                                                       // the eye over where it should stand, easing out (a glide stopped on the stair)
+  const n = { x: 0, z: 0 };
+  const view = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: FOV };
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+
+  const heightOf = (level, x, z) => (level === 'path' ? pathY(unwrap(bearingOf(x, z))) : 0);
+  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : 0);
+  const gridOf = (level) => (level === 'path' ? plan.path : plan.floor);
+  // The stair's lane: at each bearing from the apron before the foot to the first landing, the
+  // span of radius a body can stand in. It is read off the path's grid, which holds the apron as
+  // well: where the grid leaves STAIR_CLEAR to both sides on the stair (the throat at the foot is
+  // 15 cm of it), and the floor's own CLEAR at the two ends, where the visitor is handed on. Past
+  // either end of the stair the lane opens as a funnel, LANE.cone to each side.
+  function lane() {
+    const rows = Math.round((LANE.to - LANE.from) / LANE.step) + 1;
+    const lo = new Float32Array(rows).fill(NaN);
+    const hi = new Float32Array(rows).fill(NaN);
+    const span = (i, ref) => {  // the free span at a row that is nearest ref
+      const u = LANE.from + i * LANE.step;
+      const need = u <= STAIR.from - 2 || u >= STAIR.to + 1 ? CLEAR : STAIR_CLEAR;
+      let best = null;
+      let bestD = Infinity;
+      let a = null;
+      let b = 0;
+      const close = () => {
+        if (a === null) return;
+        const d = ref < a ? a - ref : ref > b ? ref - b : 0;
+        if (d < bestD) {
+          best = [a, b];
+          bestD = d;
+        }
+        a = null;
+      };
+      for (let r = pathInner(u); r <= WALL + 1e-9; r += 0.01) {
+        if (room(plan.path, ...at(u, r)) >= need) {
+          if (a === null) a = r;
+          b = r;
+        } else close();
+      }
+      close();
+      return best;
+    };
+    const mid = Math.round(((STAIR.from + STAIR.to) / 2 - LANE.from) / LANE.step);
+    for (const dir of [1, -1]) {
+      let ref = (STAIR.inner + WALL) / 2 - 0.1;
+      for (let i = dir > 0 ? mid : mid - 1; i >= 0 && i < rows; i += dir) {
+        const s = span(i, ref);
+        if (!s) break;          // shut: the lane ends here
+        lo[i] = s[0];
+        hi[i] = s[1];
+        ref = (s[0] + s[1]) / 2;
+      }
+    }
+    const row = (u) => Math.round((u - LANE.from) / LANE.step);
+    const funnel = (neck, dir) => {
+      for (let i = neck + dir; i >= 0 && i < rows; i += dir) {
+        const aside = LANE.cone * Math.abs(i - neck) * LANE.step * RAD * (STAIR.inner + WALL) / 2;
+        lo[i] = Math.max(lo[i], lo[neck] - aside);
+        hi[i] = Math.min(hi[i], hi[neck] + aside);
+        if (!(lo[i] <= hi[i])) lo[i] = hi[i] = NaN;
+      }
+    };
+    funnel(row(STAIR.from - 1), -1);
+    funnel(row(STAIR.to + 0.5), 1);
+    return { lo, hi, rows };
+  }
+  // The lane's span at a bearing, or null off it and where it is shut.
+  function laneAt(u) {
+    const L = plan.lane;
+    const f = (u - LANE.from) / LANE.step;
+    if (!(f >= 0 && f <= L.rows - 1)) return null;
+    const i = Math.min(L.rows - 2, Math.floor(f));
+    const t = f - i;
+    const lo = L.lo[i] + (L.lo[i + 1] - L.lo[i]) * t;
+    const hi = L.hi[i] + (L.hi[i + 1] - L.hi[i]) * t;
+    return lo <= hi ? [lo, hi] : null;                               // NaN compares false: a shut row
+  }
+
+  // A glide stopped part way: the level under the eye, and a free spot on it.
+  function halt() {
+    if (!glide) return;
+    const eye = glide.eyeY;
+    const u = unwrap(bearingOf(st.x, st.z));
+    st.level = u >= STAIR.from && onPath(st.x, st.z) && Math.abs(heightOf('path', st.x, st.z) - (eye - EYE)) < 0.5 ? 'path' : 'floor';
+    const span = st.level === 'path' && u < STAIR.to + 0.5 ? laneAt(u) : null;
+    st.stair = !!span;
+    if (span) [st.x, st.z] = at(u, clamp(Math.hypot(st.x, st.z), span[0], span[1]));
+    else [st.x, st.z] = snap(st.level, st.x, st.z, 0);
+    st.fov = FOV;
+    glide = null;
+    lift = eye - (feet() + EYE);                                      // the glide rode the ramp; the eye eases onto the tread
+    commit();
+  }
+
+  // The nearest free spot to a point on a level, within two metres.
+  function snap(level, x, z, margin = 0.06) {
+    const g = gridOf(level);
+    if (room(g, x, z) >= CLEAR + margin) return [x, z];
+    for (let r = CELL; r <= 2; r += CELL) {
+      const k = Math.ceil((2 * Math.PI * r) / CELL);
+      let best = null;
+      for (let s = 0; s < k; s += 1) {
+        const a = (2 * Math.PI * s) / k;
+        const px = x + Math.cos(a) * r;
+        const pz = z + Math.sin(a) * r;
+        const d = room(g, px, pz);
+        if (d >= CLEAR + margin && (!best || d > best[2])) best = [px, pz, d];
+      }
+      if (best) return [best[0], best[1]];
+    }
+    return [x, z];
+  }
+  const clearLine = (level, ax, az, bx, bz) => {
+    const g = gridOf(level);
+    const k = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.1);
+    for (let s = 0; s <= k; s += 1) if (room(g, ax + ((bx - ax) * s) / k, az + ((bz - az) * s) / k) < CLEAR) return false;
+    return true;
+  };
+
+  // Where a station is stood at: its walk camera, on the floor at eye height (the landing above the
+  // stair for the gallery when asked for it, landing i for the git log's commits).
+  // On a landing, the visitor looks on up the helix and down into the room: the next commits ahead,
+  // the floor and the stations below, the landing's own plaque at the left edge.
+  function landing(i) {
+    const u = 225 + 45 * i;
+    // Back against the wall, looking up the gallery to the landings ahead (from HEAD, back down
+    // them): their plaques read across the well, the dome over them. Turned well off the room so
+    // the landing's own plaque, node and rail stay below the frame; facing them from a metre off,
+    // the node's glow and the rail filled the view.
+    const turn = i < 6 ? -55 : 50;                                     // degrees off facing the room; negative is up the helix
+    const [x, z] = snap('path', ...at(u, WALL - RADIUS - 0.05));
+    const [ox, oz] = at(u + turn, 1);
+    return { x, z, level: 'path', yaw: Math.atan2(ox, oz), pitch: i < 6 ? 0.21 : 0.1, landing: i };   // from HEAD the plaques looked back on sit lower
+  }
+  function standAt(id, { gallery = false } = {}) {
+    if (id === 'resume' && gallery) return landing(0);
+    const cam = STATIONS[id].cams.walk;
+    const f = frame(A[id]);
+    const p = new THREE.Vector3(...cam.pos).applyMatrix4(f);
+    const l = new THREE.Vector3(...cam.look).applyMatrix4(f);
+    const [x, z] = snap('floor', p.x, p.z);
+    const d = l.sub(new THREE.Vector3(x, EYE, z)).normalize();
+    return { x, z, level: 'floor', yaw: Math.atan2(-d.x, -d.z), pitch: clamp(Math.asin(d.y), -PITCH_MAX, PITCH_MAX), ...(id === 'resume' && { fov: cam.fov }) };
+  }
+
+  // Where each station is, for the nearest one and for reach: a point and the pad round it.
+  const FOCUS = {};
+  for (const b of BAYS) FOCUS[b.station] = { x: b.o[0] * (MOUTH - 0.6), z: b.o[1] * (MOUTH - 0.6), pad: 0 };
+  FOCUS.card = { x: 0, z: 0, pad: 3 };
+  FOCUS.table = { x: A.table.pos[0], z: A.table.pos[2], pad: 1.3 };
+  const stele = at(200, 10.9);
+  FOCUS.resume = { x: stele[0], z: stele[1], pad: -1 };              // the stele: only close by, the gallery is the station
+  const reachOf = (id) => {
+    if (id === 'resume' && st.level === 'path') return 0;
+    if (bayAt(st.x, st.z, -0.2)?.station === id) return 0;
+    const f = FOCUS[id];
+    return f ? Math.max(0, Math.hypot(st.x - f.x, st.z - f.z) - f.pad) : Infinity;
+  };
+  // The station the visitor is at: the gallery's, a bay's while in it, the oculus while looking up
+  // at it; else the one last reached until another comes within REACH and nearer.
+  function nearest() {
+    if (seated) return 'table';
+    if (st.level === 'path' && heightOf('path', st.x, st.z) > 0.6) return 'resume';
+    const bay = bayAt(st.x, st.z, -0.2);
+    if (bay) return bay.station;
+    if (st.pitch > 0.9) return 'sky';
+    const ids = Object.keys(FOCUS);
+    let best = FOCUS[near] ? near : null;
+    let bestD = best ? reachOf(best) : Infinity;
+    for (const id of ids) {
+      const d = reachOf(id);
+      if (d <= REACH && d < bestD - 0.3) {
+        best = id;
+        bestD = d;
+      }
+    }
+    return best ?? ids.reduce((a, b) => (reachOf(b) < reachOf(a) ? b : a));
+  }
+  let pinned = false;                                                 // arrived by glide: that station holds until the visitor moves
+  function track() {
+    if (pinned) return;
+    const id = nearest();
+    if (id !== near) {
+      near = id;
+      if (on) html().setAttribute('data-walk-station', id);
+    }
+  }
+
+  // ---- the plan: grids and the glide graph ----
+
+  function build() {
+    const { scene } = engine.inspect();
+    if (!scene) throw new Error('walk: no room to walk in');
+    const t0 = performance.now();
+    const { floor, path, tris } = footprints(scene);
+    plan = { floor, path, nodes: [], tris };
+    plan.lane = lane();
+    const nodes = plan.nodes;
+    const add = (x, z, level, u = null) => nodes.push({ x, z, level, u, edges: [] }) - 1;
+    const link = (a, b) => {
+      const d = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z) + Math.abs(heightOf(nodes[a].level, nodes[a].x, nodes[a].z) - heightOf(nodes[b].level, nodes[b].x, nodes[b].z));
+      nodes[a].edges.push([b, d]);
+      nodes[b].edges.push([a, d]);
+    };
+    // The floor: three rings and the bays' mouths, linked where nothing is between.
+    const floorAt = (x, z) => {
+      const [sx, sz] = snap('floor', x, z, 0.1);
+      if (room(plan.floor, sx, sz) >= CLEAR + 0.05) add(sx, sz, 'floor');
+    };
+    for (const [r, every] of [[4.6, 30], [7.4, 20], [9.6, 15], [11.4, 15]]) for (let b = 0; b < 360; b += every) floorAt(...at(b, r));
+    for (const b of BAYS) for (const d of [-1.2, 1.0]) floorAt(b.o[0] * (MOUTH + d), b.o[1] * (MOUTH + d));
+    // Before the stair's foot: where the lane begins, and a stride back from it into the room.
+    const mouth = laneAt(LANE.from + 1) ?? [WALL - 0.9, WALL - 0.9];
+    floorAt(...at(LANE.from + 1, (mouth[0] + mouth[1]) / 2));
+    floorAt(...at(LANE.from - 2.5, WALL - 1.3));
+    const floors = nodes.length;
+    for (let a = 0; a < floors; a += 1) {
+      for (let b = a + 1; b < floors; b += 1) {
+        if (Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z) <= 7 && clearLine('floor', nodes[a].x, nodes[a].z, nodes[b].x, nodes[b].z)) link(a, b);
+      }
+    }
+    // The path: the stair's foot to HEAD, a node every two degrees down its middle.
+    let prev = -1;
+    plan.foot = -1;
+    for (let u = STAIR.from - 1.5; u <= PATH.to - 0.5; u += 2) {
+      const span = u < STAIR.to + 0.5 ? laneAt(u) : null;                 // on the stair, down the lane's middle
+      const [x, z] = span ? at(u, (span[0] + span[1]) / 2) : snap('path', ...at(u, (pathInner(u) + WALL) / 2 + 0.1), 0.02);
+      const k = add(x, z, 'path', u);
+      if (prev >= 0) link(prev, k);
+      else plan.foot = k;
+      prev = k;
+    }
+    // The foot of the stair joins the floor where a stride can step between them.
+    const foot = nodes[plan.foot];
+    let best = -1;
+    let bestD = Infinity;
+    for (let k = 0; k < floors; k += 1) {
+      const d = Math.hypot(nodes[k].x - foot.x, nodes[k].z - foot.z);
+      if (d < bestD && clearLine('floor', nodes[k].x, nodes[k].z, ...snap('floor', foot.x, foot.z))) {
+        best = k;
+        bestD = d;
+      }
+    }
+    if (best >= 0) link(best, plan.foot);
+    plan.ms = performance.now() - t0;
+  }
+
+  // A route on the glide graph from where the visitor is to a stand, as eye points.
+  function route(to) {
+    const nodes = plan.nodes;
+    const temp = [];
+    const join = (p) => {
+      const k = nodes.push({ x: p.x, z: p.z, level: p.level, u: p.level === 'path' ? unwrap(bearingOf(p.x, p.z)) : null, edges: [] }) - 1;
+      temp.push(k);
+      for (let o = 0; o < k; o += 1) {
+        const q = nodes[o];
+        if (q.level !== p.level) continue;
+        let ok;
+        if (p.level === 'path') ok = q.u !== null && Math.abs(q.u - nodes[k].u) <= 2.01;
+        else ok = Math.hypot(q.x - p.x, q.z - p.z) <= 9 && clearLine('floor', p.x, p.z, q.x, q.z);
+        if (!ok) continue;
+        const d = Math.hypot(q.x - p.x, q.z - p.z);
+        nodes[k].edges.push([o, d]);
+        q.edges.push([k, d]);
+      }
+      return k;
+    };
+    const s = join(st);
+    const g = join(to);
+    const dist = new Map([[s, 0]]);
+    const back = new Map();
+    const open = new Set([s]);
+    while (open.size) {
+      let u = -1;
+      let du = Infinity;
+      for (const k of open) if (dist.get(k) < du) { u = k; du = dist.get(k); }
+      open.delete(u);
+      if (u === g) break;
+      for (const [v, w] of nodes[u].edges) {
+        const d = du + w;
+        if (d < (dist.get(v) ?? Infinity)) {
+          dist.set(v, d);
+          back.set(v, u);
+          open.add(v);
+        }
+      }
+    }
+    const chain = [];
+    if (dist.has(g)) for (let k = g; k !== undefined; k = back.get(k)) chain.unshift(nodes[k]);
+    else chain.push(nodes[s], nodes[g]);
+    for (const k of temp.reverse()) {
+      for (const q of nodes) q.edges = q.edges.filter(([v]) => v !== k);
+      nodes.splice(k, 1);
+    }
+    return chain.map((q) => new THREE.Vector3(q.x, heightOf(q.level, q.x, q.z) + EYE, q.z));
+  }
+
+  // ---- the camera ----
+
+  function aim() {
+    view.pos.set(st.x, glide?.eyeY ?? (seated ? st.eye : feet() + EYE + lift), st.z);
+    euler.set(st.pitch, st.yaw, 0, 'YXZ');
+    view.quat.setFromEuler(euler);
+    view.fov = st.fov;
+  }
+  function commit() {
+    aim();
+    engine.setView(view);
+    eyeTo();
+  }
+  // The card turns to the eye (stations/card.js, through the bridge, which passes on only a change:
+  // a look round from one spot tells it nothing).
+  const eyeTo = () => emit('card', { eye: { x: view.pos.x, y: view.pos.y, z: view.pos.z } });
+
+  // A glide along eye points, turning from the present view to the end's; feet land at the end.
+  function glideAlong(points, end, ms = null) {
+    const pts = [];
+    for (const p of points) if (!pts.length || p.distanceTo(pts[pts.length - 1]) > 0.05) pts.push(p);
+    if (pts.length < 2) pts.push(pts[0].clone());
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+    const len = curve.getLength();
+    const samples = curve.getSpacedPoints(Math.max(2, Math.ceil(len / 0.1)));
+    const dur = ms ?? clamp(550 + (len / 5.5) * 1000, 700, 4500);
+    glide = { samples, len, t0: null, dur, from: { yaw: st.yaw, pitch: st.pitch, fov: st.fov }, end, eyeY: samples[0].y };
+    vel.x = 0;
+    vel.z = 0;
+    engine.wake();
+  }
+  function stepGlide(now) {
+    if (glide.t0 === null) glide.t0 = now;
+    const u = clamp((now - glide.t0) / glide.dur, 0, 1);
+    const e = easeInOut(u);
+    const S = glide.samples;
+    const s = e * (S.length - 1);
+    const i = Math.min(S.length - 2, Math.floor(s));
+    const p = new THREE.Vector3().lerpVectors(S[i], S[i + 1], s - i);
+    st.x = p.x;
+    st.z = p.z;
+    glide.eyeY = p.y;
+    const { from, end } = glide;
+    if (glide.len < 1.5) {
+      st.yaw = angle(from.yaw, end.yaw, e);
+      st.pitch = from.pitch + (end.pitch - from.pitch) * e;
+    } else {
+      const ahead = S[Math.min(S.length - 1, i + 12)];
+      const dx = ahead.x - p.x;
+      const dz = ahead.z - p.z;
+      const dl = Math.hypot(dx, dz);
+      const yawT = dl > 0.2 ? Math.atan2(-dx, -dz) : end.yaw;
+      const pitchT = dl > 0.2 ? clamp(Math.atan2(ahead.y - p.y, dl) * 0.6, -0.35, 0.35) : end.pitch;
+      const w0 = 1 - smooth(Math.min(1, u / 0.2));
+      const w1 = smooth(clamp((u - 0.65) / 0.35, 0, 1));
+      st.yaw = angle(angle(yawT, from.yaw, w0), end.yaw, w1);
+      st.pitch = (pitchT * (1 - w0) + from.pitch * w0) * (1 - w1) + end.pitch * w1;
+    }
+    st.fov = from.fov + ((end.fov ?? FOV) - from.fov) * e;
+    if (u >= 1) {
+      st.x = end.x;
+      st.z = end.z;
+      st.level = end.level;
+      st.stair = false;
+      st.yaw = end.yaw;
+      st.pitch = end.pitch;
+      st.fov = end.fov ?? FOV;
+      if (end.eye !== undefined) st.eye = end.eye;
+      if (end.station && end.station !== near) {
+        near = end.station;                                           // arrived: the station glided to, however far its stand is
+        html().setAttribute('data-walk-station', near);
+      }
+      pinned = !!end.station;
+      glide = null;
+      after();
+    }
+  }
+  function after() {
+    track();
+    if (pointer) schedulePick();
+  }
+
+  function goTo(id) {
+    if (!plan || !on) return;                                     // the driver runs only while walking: a glide begun outside would never end
+    // Resume: from the floor, first to the station's walk view (the helix seen from below, as the
+    // board has it); pressed again there, up the stair to the first landing; on the gallery, on to
+    // the next landing.
+    let to;
+    if (id === 'resume' && st.level === 'path') {
+      const u = unwrap(bearingOf(st.x, st.z));
+      const here = clamp(Math.round((u - 225) / 45), 0, 6);
+      const onIt = Math.abs(u - (225 + 45 * here)) < G.landingHalf;
+      to = landing(onIt ? (here + 1) % 7 : here);
+    } else to = standAt(id, { gallery: id === 'resume' && pinned && near === 'resume' });
+    glideAlong(route(to), { fov: FOV, ...to, station: id });
+  }
+
+  // ---- walking ----
+
+  // A stride, in steps of 8 cm at most. Returns how far the visitor went, and how far they walked
+  // by their own reckoning: the same off the stair, the stride asked for on it (the lane shortens
+  // it, and the speed kept for the next frame must not shrink with it).
+  function stride(dx, dz) {
+    const k = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.08));
+    const x0 = st.x;
+    const z0 = st.z;
+    let wx = 0;
+    let wz = 0;
+    for (let s = 0; s < k; s += 1) {
+      const x = st.x;
+      const z = st.z;
+      if (!st.stair) caught(dx / k, dz / k);
+      if (st.stair && laneStep(dx / k, dz / k)) {
+        wx += dx / k;
+        wz += dz / k;
+        continue;
+      }
+      if (st.stair) continue;  // the lane is shut ahead
+      stepOnce(dx / k, dz / k);
+      wx += st.x - x;
+      wz += st.z - z;
+    }
+    return [st.x - x0, st.z - z0, wx, wz];
+  }
+  // Onto the lane: from the apron heading up the stair, from the landing heading down it, within
+  // LANE.heading of its line and LANE.reach of its span. The lane then draws the visitor in.
+  function caught(dx, dz) {
+    const u = unwrap(bearingOf(st.x, st.z));
+    const low = st.level === 'floor' && u >= LANE.from && u < STAIR.from;
+    const high = st.level === 'path' && u > STAIR.to && u <= LANE.to;
+    if (!low && !high) return;
+    const span = laneAt(u);
+    const r = Math.hypot(st.x, st.z);
+    if (!span) return;
+    const off = Math.max(span[0] - r, r - span[1]);
+    const along = dx * Math.cos(u * RAD) + dz * Math.sin(u * RAD);  // toward rising bearings: up the stair
+    if (off <= LANE.reach && (low ? along : -along) >= LANE.heading * Math.hypot(dx, dz)) st.stair = true;
+    // Nobody steps onto the treads off the lane.
+    else if (high && off <= 3 * LANE.reach && unwrap(bearingOf(st.x + dx, st.z + dz)) <= STAIR.to) st.stair = true;
+  }
+  // A step on the lane: along it at the stair's pace (in full when the heading is within 60
+  // degrees of it, so a stair that curves is climbed without steering), aside within its span.
+  // On the apron and the landing the lane holds only a visitor heading for the stair; anyone else
+  // is handed back to the floor or the gallery where they stand, if there is room to stand there.
+  // Returns false when it lets go, or when the lane is shut ahead.
+  function laneStep(dx, dz) {
+    const u = unwrap(bearingOf(st.x, st.z));
+    const r = Math.hypot(st.x, st.z);
+    const d = Math.hypot(dx, dz);
+    const cu = Math.cos(u * RAD);
+    const su = Math.sin(u * RAD);
+    const along = dx * cu + dz * su;
+    const aside = dx * su - dz * cu;                                // outward, to the wall
+    const low = u < STAIR.from;
+    const high = u > STAIR.to;
+    if ((low && along < LANE.heading * d) || (high && -along < LANE.heading * d)) {
+      if (room(gridOf(low ? 'floor' : 'path'), st.x, st.z) >= CLEAR) {
+        st.stair = false;
+        st.level = low ? 'floor' : 'path';
+        return false;
+      }
+    }
+    // A step aside is not a step along.
+    const go = Math.abs(along) < LANE.heading * d ? 0 : Math.sign(along) * Math.min(Math.abs(along) * 2, d);
+    const u2 = u + (go * pace(u)) / (r * RAD);
+    if (u2 < LANE.from || u2 > LANE.to) {                           // off its end: the lane's ends stand in the open
+      st.stair = false;
+      st.level = u2 < STAIR.from ? 'floor' : 'path';
+      return false;
+    }
+    const span = laneAt(u2);
+    if (!span) return false;
+    let r2 = r + aside * 0.6;
+    if (r2 < span[0]) r2 = Math.min(span[0], Math.max(r2, r) + d);  // drawn in no faster than a stride
+    else if (r2 > span[1]) r2 = Math.max(span[1], Math.min(r2, r) - d);
+    [st.x, st.z] = at(u2, r2);
+    st.level = u2 >= STAIR.from ? 'path' : 'floor';
+    return true;
+  }
+  function stepOnce(dx, dz) {
+    const g = gridOf(st.level);
+    let x = st.x + dx;
+    let z = st.z + dz;
+    if (room(g, x, z) >= CLEAR) {
+      st.x = x;
+      st.z = z;
+      return;
+    }
+    // Slide along what was met: drop the part of the stride that goes into it, then stand clear.
+    away(g, x, z, n);
+    const into = dx * n.x + dz * n.z;
+    if (into < 0) {
+      dx -= n.x * into;
+      dz -= n.z * into;
+    }
+    x = st.x + dx;
+    z = st.z + dz;
+    let d = room(g, x, z);
+    if (d < CLEAR) {
+      away(g, x, z, n);
+      x += n.x * (CLEAR - d);
+      z += n.z * (CLEAR - d);
+      d = room(g, x, z);
+    }
+    if (d >= CLEAR - 1e-3) {
+      st.x = x;
+      st.z = z;
+    }
+  }
+  const held = (...codes) => codes.some((c) => keys.has(c));
+  // Q turns the view left and E right (SPEC.md, "Phase 8"), at TURN rising to FAST_TURN over
+  // TURN_UP while the key stays down; both or neither is no turn, and a change starts slow again.
+  // The turn runs on the keys' own clock, from the press to the release as the events time them,
+  // so a second held is the same turn however few frames were drawn in it (a step forward is
+  // capped at 50 ms a frame for the collision's sake; a turn meets nothing).
+  const spin = { way: 0, start: 0, at: 0, owed: false };             // which way, since when, turned up to when (ms); a turn not yet drawn
+  const swept = (t) => TURN * t + (FAST_TURN - TURN) * (t < TURN_UP ? (t * t) / (2 * TURN_UP) : t - TURN_UP / 2);  // radians, t seconds into a held turn
+  function spun(now) {
+    if (!spin.way || now <= spin.at) return false;
+    const to = Math.min(now, spin.at + 250);                          // a stalled tab is not a quarter second of turning
+    st.yaw += spin.way * (swept((to - spin.start) / 1000) - swept((spin.at - spin.start) / 1000));
+    spin.start += now - to;
+    spin.at = now;
+    return true;
+  }
+  function respin(now) {                                              // after a turn key went down or came up
+    if (spun(now)) spin.owed = true;
+    const way = (held('KeyQ') ? 1 : 0) - (held('KeyE') ? 1 : 0);
+    if (way === spin.way) return;
+    spin.way = way;
+    spin.start = now;
+    spin.at = now;
+    engine.wake();
+  }
+  function tick(now) {
+    if (!on || !plan) return false;
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
+    last = now;
+    if (glide) {
+      stepGlide(now);
+      spin.at = Math.max(spin.at, now);                               // a glide steers the view itself
+      commit();
+      return true;
+    }
+    spun(now);
+    const turned = spin.way !== 0 || spin.owed;                       // held, or turned since the last frame: this frame is the turn's
+    spin.owed = false;
+    if (seated) {                                                     // at the table the view still turns
+      if (turned) commit();
+      else last = 0;
+      return turned;
+    }
+    const fwd = (held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0);
+    const side = (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0);
+    let tx = 0;
+    let tz = 0;
+    if (fwd || side) {
+      const s = Math.sin(st.yaw);
+      const c = Math.cos(st.yaw);
+      tx = -s * fwd + c * side;
+      tz = -c * fwd - s * side;
+      const l = Math.hypot(tx, tz);
+      tx = (tx / l) * SPEED;
+      tz = (tz / l) * SPEED;
+    }
+    const k = 1 - Math.exp(-dt / EASE_MOVE);
+    vel.x += (tx - vel.x) * k;
+    vel.z += (tz - vel.z) * k;
+    if (lift) lift = Math.abs(lift) < 0.003 ? 0 : lift * Math.exp(-dt / 0.09);
+    if (!fwd && !side && Math.hypot(vel.x, vel.z) < 0.02) {
+      vel.x = 0;
+      vel.z = 0;
+      if (lift || turned) {                                            // still settling onto the tread, or turning on the spot
+        commit();
+        return true;
+      }
+      last = 0;
+      after();
+      return false;
+    }
+    const [mx, mz, wx, wz] = stride(vel.x * dt, vel.z * dt);
+    if (mx || mz) pinned = false;
+    if (dt > 0) {
+      vel.x = wx / dt;
+      vel.z = wz / dt;
+    }
+    commit();
+    track();
+    return true;
+  }
+
+  // ---- what the pointer is over ----
+
+  let targets = null;
+  let targetsOf = null;
+  function pickables() {
+    const { scene, groups } = engine.inspect();
+    if (targetsOf === scene) return targets;
+    const shell = scene.children.find((c) => c.children?.some((k) => k.name === 'wall') && c.children.some((k) => k.name === 'gallery'));
+    const walls = shell ? shell.children.filter((k) => ['wall', 'bays', 'door', 'gallery', 'stair', 'order', 'rail'].includes(k.name)) : [];
+    targets = [...Object.values(groups ?? {}), ...walls];
+    targetsOf = scene;
+    return targets;
+  }
+  const shown = (o) => {
+    for (let p = o; p; p = p.parent) if (p.visible === false) return false;
+    return true;
+  };
+  function pick(cx, cy) {
+    const rect = canvas.getBoundingClientRect();
+    ndc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
+    const { camera } = engine.inspect();
+    ray.setFromCamera(ndc, camera);
+    ray.far = 40;
+    for (const h of ray.intersectObjects(pickables(), true)) {
+      const mats = Array.isArray(h.object.material) ? h.object.material : [h.object.material];
+      if (mats.every(ghost) || !shown(h.object)) continue;
+      let tag = null;
+      for (let o = h.object; o; o = o.parent) {
+        if (!tag && o.userData?.hit) tag = o.userData.hit;
+        if (o.name?.startsWith('station-')) return { station: o.name.slice(8), tag, point: h.point, ndc: ndc.clone() };
+      }
+      return null;                                                    // a wall: nothing behind it
+    }
+    return null;
+  }
+  function tilt(t) {
+    // From the card's centre as it stands: in walk mode it grows about a point below it (stations/card.js).
+    const { camera, groups } = engine.inspect();
+    const c = new THREE.Vector3(0, groups?.card?.userData.centre?.() ?? 2.7, 0).project(camera);
+    emit('card', { tilt: { x: clamp((t.ndc.x - c.x) / 0.2, -1, 1), y: clamp(-(t.ndc.y - c.y) / 0.3, -1, 1) } });
+  }
+  function leave(t) {
+    if (!t) return;
+    if (t.station === 'card') emit('card', { tilt: { x: 0, y: 0 } });
+    const key = STATE_OF[t.station] ?? t.station;
+    if (t.tag && HOVER_KEYS[t.station]?.includes(t.tag.key)) emit(key, { [t.tag.key]: t.tag.key === 'topic' ? pageTopic() : null });
+  }
+  function hover(t) {
+    const key = t ? t.station + '|' + (t.tag ? t.tag.key + ':' + t.tag.value : '') : '';
+    if (key !== hoverKey) {
+      leave(hovered);
+      hoverKey = key;
+      if (t?.tag && HOVER_KEYS[t.station]?.includes(t.tag.key)) emit(STATE_OF[t.station] ?? t.station, { [t.tag.key]: t.tag.value });
+    }
+    hovered = t;
+    if (t?.station === 'card') tilt(t);
+    cursor(drag?.moved ? 'grabbing' : t && t.station !== 'sky' ? 'pointer' : 'grab');
+  }
+  function cursor(c) {
+    if (canvas.style.cursor !== c) canvas.style.cursor = c;      // a style write invalidates the page's layout; only on change
+  }
+  function schedulePick() {
+    if (pickRaf || !pointer || drag?.moved) return;
+    pickRaf = requestAnimationFrame(() => {
+      pickRaf = 0;
+      if (on && pointer && !glide) hover(pick(pointer.x, pointer.y));
+    });
+  }
+
+  // ---- stations: open, sit, act ----
+
+  const panel = () => html().getAttribute('data-walk-panel');
+  function open(id, commitHash = null) {
+    if (!PANELS.has(id) || !panelOf(id)) return false;
+    if (id === 'education') page.view('education');
+    else if (id === 'resume') page.view('experience');
+    keys.clear();
+    html().setAttribute('data-walk-panel', id);
+    if (commitHash) showCommit(commitHash);
+    return true;
+  }
+  async function showCommit(hash) {
+    await nextFrame();
+    await nextFrame();
+    const box = $('#resume');
+    const el = [...document.querySelectorAll('#resume .commit')].find((c) => c.querySelector('.hash')?.textContent.includes(hash));
+    if (!box || !el || panel() !== 'resume') return;
+    box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - el.offsetHeight) / 2;
+    if (el.tabIndex >= 0) el.focus({ preventScroll: true });
+    else emit('resume', { commit: hash });
+  }
+  function sit() {
+    if (seated || !panelOf('table')) return;
+    const f = frame(A.table);
+    const cam = STATIONS.table.cams.seat;
+    const eye = new THREE.Vector3(...cam.pos).applyMatrix4(f);
+    const look = new THREE.Vector3(...cam.look).applyMatrix4(f);
+    const d = look.clone().sub(eye).normalize();
+    const behind = new THREE.Vector3(cam.pos[0], 0, cam.pos[2] + 0.95).applyMatrix4(f);
+    const [bx, bz] = snap('floor', behind.x, behind.z);
+    seated = { back: { x: st.x, z: st.z, level: st.level, yaw: st.yaw, pitch: st.pitch } };
+    const stand = { x: bx, z: bz, level: 'floor' };
+    const pts = route(stand);
+    pts.push(eye);
+    glideAlong(pts, { x: eye.x, z: eye.z, level: 'floor', yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(d.y), fov: cam.fov ?? 55, eye: eye.y }, SEAT_MS + 300 * Math.max(0, pts.length - 2));
+    seated.stand = stand;
+    html().setAttribute('data-walk-panel', 'table');
+  }
+  function stand() {
+    if (!seated) return;
+    const { stand: s, back } = seated;
+    seated = null;
+    st.eye = EYE;
+    const from = new THREE.Vector3(st.x, glide?.eyeY ?? view.pos.y, st.z);
+    glide = null;
+    glideAlong([from, new THREE.Vector3(s.x, EYE, s.z)], { x: s.x, z: s.z, level: 'floor', yaw: back.yaw, pitch: Math.min(back.pitch, 0), fov: FOV }, SEAT_MS);
+  }
+  function act(id, tag) {
+    switch (id) {
+      case 'card': page.flip(); return;
+      case 'table': sit(); return;
+      case 'sky': return;
+      case 'engine': if (tag?.key === 'step') page.step(tag.value); else open('engine'); return;
+      case 'projects': if (tag?.key === 'hover') page.project(tag.value); else open('projects'); return;
+      case 'writing':
+        if (tag?.key === 'hover') page.post(tag.value);
+        else {
+          if (tag?.key === 'topic') page.topic(tag.value);
+          open('writing');
+        }
+        return;
+      case 'resume': {
+        const u = unwrap(bearingOf(st.x, st.z));
+        open('resume', tag?.key === 'commit' ? tag.value : st.level === 'path' ? landingHash(clamp(Math.round((u - 225) / 45), 0, 6)) : null);
+        return;
+      }
+      default: open(id);
+    }
+  }
+  function close() {
+    if (seated) stand();
+    html().removeAttribute('data-walk-panel');
+  }
+
+  // ---- input ----
+
+  const editable = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+  const LOOKS = new Set(['KeyQ', 'KeyE']);
+  function onKeyDown(e) {
+    if (!on || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || editable(e.target)) return;
+    if (panel() || $('[aria-modal="true"]')) return;
+    if (MOVE.has(e.code) || LOOKS.has(e.code)) {
+      e.preventDefault();
+      if (!seated) halt();
+      keys.add(e.code);
+      if (LOOKS.has(e.code)) respin(e.timeStamp);
+      engine.wake();
+    } else if (e.code === 'KeyF' && !e.repeat) {
+      e.preventDefault();
+      if (pinned || near === 'card' || near === 'sky' || reachOf(near) <= CLICK_REACH) act(near, null);  // arrived, in reach, or the card (in sight from the whole floor)
+      else goTo(near);
+    }
+  }
+  function onKeyUp(e) {
+    keys.delete(e.code);
+    if (LOOKS.has(e.code)) respin(e.timeStamp);
+  }
+  const drop = () => {
+    keys.clear();
+    respin(performance.now());
+  };
+  function onDown(e) {
+    if (!on || e.button !== 0 || !e.isPrimary) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false };
+    canvas.setPointerCapture?.(e.pointerId);
+  }
+  function onMove(e) {
+    if (!on) return;
+    pointer = { x: e.clientX, y: e.clientY };
+    if (drag && e.pointerId === drag.id) {
+      if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > DRAG_PX) {
+        drag.moved = true;
+        if (!seated) halt();
+        hover(null);
+        cursor('grabbing');
+      }
+      if (drag.moved) {
+        st.yaw -= (e.clientX - drag.x) * LOOK;
+        st.pitch = clamp(st.pitch - (e.clientY - drag.y) * LOOK, -PITCH_MAX, PITCH_MAX);
+        if (st.pitch > 0.9) pinned = false;                           // looking up at the oculus
+        if (!glide) commit();
+        track();
+      }
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      return;
+    }
+    schedulePick();
+  }
+  function onUp(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const was = drag;
+    drag = null;
+    cursor('grab');
+    if (was.moved) {
+      schedulePick();
+      return;
+    }
+    if (panel()) {
+      close();
+      return;
+    }
+    if (glide) return;
+    const t = pick(e.clientX, e.clientY);
+    if (!t) return;
+    if (t.station !== near && reachOf(t.station) > CLICK_REACH) goTo(t.station);
+    else act(t.station, t.tag);
+  }
+  function onCancel() {
+    drag = null;
+  }
+  function onLeave() {
+    pointer = null;
+    if (!drag) hover(null);
+  }
+  function onNav(e) {
+    if (!on) return;
+    const a = e.target.closest?.('.nav a');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return;
+    const href = a.getAttribute('href') ?? '';
+    const id = SECTION_STATION[href === '/' ? 'home' : href.startsWith('/#') ? href.slice(2) : ''];
+    if (!id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (panel()) close();
+    if (seated) return;                                               // standing up first
+    goTo(id);
+  }
+  function onPop() {
+    if (ignorePop) {
+      ignorePop = false;
+      unmanual();
+      return;
+    }
+    if (on && window.location.hash !== '#walk') {
+      exit({ fromPop: true });
+      unmanual();
+    }
+  }
+  // Back on the page's entry: give it its own scroll restoration again, after this traversal's
+  // (the browser restores scroll after popstate, by the mode the entry has then).
+  function unmanual() {
+    const mode = restoreScroll;
+    restoreScroll = null;
+    if (mode) setTimeout(() => { if (!on) history.scrollRestoration = mode; }, 0);
+  }
+  // The panel can go without the controller (the HUD closes the table's when the match is done).
+  const watch = new MutationObserver(() => {
+    if (on && seated && !panel()) stand();
+  });
+  watch.observe(html(), { attributes: true, attributeFilter: ['data-walk-panel'] });
+  window.addEventListener('popstate', onPop);
+
+  // The card casts the room's shadows (two spots by night, the sun by day), and the engine draws
+  // shadow maps on build and on change only. A card turning to the eye is such a change: while it
+  // turns, and while it eases home after a walk, the maps are drawn again with each frame, the last
+  // of them with the card at rest. A register switched in mid-walk holds maps from before the walk,
+  // so its first frame draws them too. Nothing is drawn again once the card stands still.
+  const reshadow = () => {
+    const { renderer } = engine.inspect();
+    if (renderer) renderer.shadowMap.needsUpdate = true;
+  };
+  const offShadow = engine.drive(() => {
+    if (engine.inspect().groups?.card?.userData.turning?.()) reshadow();
+    return false;
+  });
+  const offMode = engine.on('mode', () => {
+    if (!on) return;
+    reshadow();
+    engine.wake();
+  });
+
+  function listen(add) {
+    const m = add ? 'addEventListener' : 'removeEventListener';
+    window[m]('keydown', onKeyDown);
+    window[m]('keyup', onKeyUp);
+    window[m]('blur', drop);
+    window[m]('click', onNav, true);
+    canvas[m]('pointerdown', onDown);
+    canvas[m]('pointermove', onMove);
+    canvas[m]('pointerup', onUp);
+    canvas[m]('pointercancel', onCancel);
+    canvas[m]('pointerleave', onLeave);
+  }
+
+  // ---- in and out ----
+
+  function enter({ push = true, back = false } = {}) {
+    if (on) return;
+    if (!plan) build();
+    const id = stationInView();
+    const s = standAt(id);
+    Object.assign(st, s, { stair: false, eye: EYE, fov: FOV });
+    lift = 0;
+    vel.x = 0;
+    vel.z = 0;
+    glide = null;
+    seated = null;
+    on = true;
+    near = id;
+    pinned = true;
+    html().setAttribute('data-walk-station', id);
+    html().setAttribute('data-walk', 'on');
+    exitBack = push || back;
+    if (push && window.location.hash !== '#walk') {
+      // Scroll restoration is kept per history entry. Set to manual on the page's entry before the
+      // push (which copies it to #walk's), so going back to it leaves the page where the HUD puts
+      // it, the section of the station the visitor leaves from, instead of the scroll at entry.
+      restoreScroll ??= history.scrollRestoration;
+      history.scrollRestoration = 'manual';
+      history.pushState(history.state, '', window.location.pathname + window.location.search + '#walk');
+    }
+    aim();
+    engine.setView(view, ENTER_MS);                                    // eased in: a setView without ms first would cut to it
+    eyeTo();
+    listen(true);
+    offDrive = engine.drive(tick);
+    canvas.style.cursor = 'grab';
+  }
+  function exit({ fromPop = false, quiet = false } = {}) {
+    if (!on) return;
+    on = false;
+    glide = null;
+    seated = null;
+    drag = null;
+    keys.clear();
+    spin.way = 0;
+    spin.owed = false;
+    leave(hovered);
+    hovered = null;
+    hoverKey = '';
+    if (pickRaf) cancelAnimationFrame(pickRaf);
+    pickRaf = 0;
+    listen(false);
+    offDrive?.();
+    offDrive = null;
+    canvas.style.cursor = '';
+    for (const a of ['data-walk-panel', 'data-walk', 'data-walk-station']) html().removeAttribute(a);
+    engine.setView(null, quiet ? 0 : EXIT_MS);
+    emit('card', { eye: null });                                       // the card back to its document pose
+    if (fromPop || quiet || window.location.hash !== '#walk') return;
+    if (exitBack) {
+      ignorePop = true;
+      history.back();
+    } else history.replaceState(history.state, '', window.location.pathname + window.location.search);
+  }
+
+  return {
+    request(action) {
+      if (action === 'enter') enter();
+      else if (action === 'exit') exit();
+      else if (action === 'close') close();
+    },
+    enter,
+    exit,
+    goTo,
+    state: () => ({ on, ...st, eyeY: view.pos.y, near, panel: panel(), seated: !!seated, gliding: !!glide, moving: keys.size > 0 || Math.hypot(vel.x, vel.z) > 0, plan: plan && { tris: plan.tris, ms: Math.round(plan.ms), nodes: plan.nodes.length } }),
+    debug: () => plan && { N, CELL, HALF, floor: plan.floor, path: plan.path, nodes: plan.nodes, lane: { ...LANE, ...plan.lane }, scene: engine.inspect().scene },
+    dispose() {
+      exit({ quiet: true });
+      watch.disconnect();
+      offShadow();
+      offMode();
+      window.removeEventListener('popstate', onPop);
+    },
+  };
+}

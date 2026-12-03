@@ -1,4 +1,5 @@
 import { forwardRef } from 'react';
+import { CARD, CARD_LABEL } from '../content/card.js';
 
 /* MagicCardFace
  *
@@ -10,20 +11,25 @@ import { forwardRef } from 'react';
  *
  * Returns the `.mtg-card` root + `.mtg-frame` content tree. ForwardRef
  * lets the Hero attach its cursor-tracking tilt to the same DOM element.
- * Other consumers (showcase card) can ignore the ref. `loading` passes
- * through to the art <img>, so below-the-fold copies can lazy-load it.
+ * Other consumers (showcase card) can ignore the ref. The art is a CSS
+ * background picked by theme (see .mtg-art-img in styles.css); the hero and
+ * the showcase share one URL, so the second copy comes from the cache.
  *
- * role="img" makes the card's text presentational, so CARD_LABEL carries
- * that text for screen readers. Keep it in sync with the markup below.
+ * The card's words, art path and screen-reader label (CARD_LABEL, built
+ * from the same fields, since role="img" makes the face presentational)
+ * live in src/content/card.js, which the 3D room reads too.
  */
-const CARD_LABEL =
-  'Chris Pachulski, a custom Magic-style card. Mana cost: 2, blue, red. '
-  + 'Art: Chris Pachulski painted as an Izzet wizard. '
-  + 'Legendary Creature — Human Wizard. Python, SQL, R. Protection from Data. '
-  + 'Whenever an opponent makes a claim, you may draw a card unless that player cites a source. '
-  + 'Flavor text: “Don’t just have an idea—have all of them.” —Niv-Mizzet. Power/toughness 2/3.';
 
-const MagicCardFace = forwardRef(function MagicCardFace({ loading }, ref) {
+// Coloured mana pips by symbol: class and glyph. Any other symbol is a
+// generic pip that prints itself.
+const PIPS = {
+  U: { cls: 'pip-u', d: 'M10 2.5 C 10 2.5, 4.5 8.5, 4.5 12.5 C 4.5 16, 7 18, 10 18 C 13 18, 15.5 16, 15.5 12.5 C 15.5 8.5, 10 2.5, 10 2.5 Z' },
+  R: { cls: 'pip-r', d: 'M10 2.5 C 11 5, 13.5 6, 13.5 9 C 13.5 10.5, 12.8 11.5, 12 12 C 13.5 11, 15 10, 15.5 8 C 16.5 11, 16 14.5, 13.5 16.5 C 11.5 18, 8.5 18, 6.5 16.5 C 4 14.5, 3.5 11, 4.5 8 C 5 10, 6.5 11, 8 12 C 7.2 11.5, 6.5 10.5, 6.5 9 C 6.5 6, 9 5, 10 2.5 Z' },
+};
+const PIP_DELAYS = ['0.55s', '0.65s', '0.75s'];
+const RULE_DELAYS = ['1.15s', '1.30s', '1.45s'];
+
+const MagicCardFace = forwardRef(function MagicCardFace(_props, ref) {
   return (
     <div
       ref={ref}
@@ -33,56 +39,51 @@ const MagicCardFace = forwardRef(function MagicCardFace({ loading }, ref) {
     >
       <div className="mtg-frame">
         <div className="mtg-titlebar mtg-stage" style={{ '--d': '0.10s' }}>
-          <div className="mtg-name">Chris Pachulski</div>
+          <div className="mtg-name">{CARD.name}</div>
           <div className="mtg-mana">
-            <span className="mtg-pip pip-gen mtg-stage" style={{ '--d': '0.55s' }}>2</span>
-            <span className="mtg-pip pip-u mtg-stage" style={{ '--d': '0.65s' }}>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="M10 2.5 C 10 2.5, 4.5 8.5, 4.5 12.5 C 4.5 16, 7 18, 10 18 C 13 18, 15.5 16, 15.5 12.5 C 15.5 8.5, 10 2.5, 10 2.5 Z"
-                  fill="currentColor"
-                />
-              </svg>
-            </span>
-            <span className="mtg-pip pip-r mtg-stage" style={{ '--d': '0.75s' }}>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="M10 2.5 C 11 5, 13.5 6, 13.5 9 C 13.5 10.5, 12.8 11.5, 12 12 C 13.5 11, 15 10, 15.5 8 C 16.5 11, 16 14.5, 13.5 16.5 C 11.5 18, 8.5 18, 6.5 16.5 C 4 14.5, 3.5 11, 4.5 8 C 5 10, 6.5 11, 8 12 C 7.2 11.5, 6.5 10.5, 6.5 9 C 6.5 6, 9 5, 10 2.5 Z"
-                  fill="currentColor"
-                />
-              </svg>
-            </span>
+            {CARD.mana.map((m, i) => (PIPS[m] ? (
+              <span key={i} className={`mtg-pip ${PIPS[m].cls} mtg-stage`} style={{ '--d': PIP_DELAYS[i] }}>
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path
+                    d={PIPS[m].d}
+                    fill="currentColor"
+                  />
+                </svg>
+              </span>
+            ) : (
+              <span key={i} className="mtg-pip pip-gen mtg-stage" style={{ '--d': PIP_DELAYS[i] }}>{m}</span>
+            )))}
           </div>
         </div>
 
+        {/* The art follows the theme: styles.css paints --art at night and
+            --art-light in Office hours, so a visitor downloads only the one
+            their theme shows (the pre-paint script in index.html sets the
+            theme first, so it never flashes). Whole image, never cropped;
+            if it fails to load, the frame's ground shows. */}
         <div className="mtg-art mtg-stage" style={{ '--d': '0.25s' }}>
-          <img
-            src="/hero-art.webp"
-            alt="Chris Pachulski, painted as an Izzet wizard"
-            loading={loading}
-            draggable="false"
-            onError={(e) => e.currentTarget.parentElement.classList.add('mtg-art-fallback')}
+          <div
+            className="mtg-art-img"
+            style={{ '--art': `url("${CARD.art}")`, '--art-light': `url("${CARD.artLight}")` }}
           />
         </div>
 
         <div className="mtg-typebar mtg-stage" style={{ '--d': '0.95s' }}>
-          <span className="mtg-type">Legendary Creature — Human Wizard</span>
+          <span className="mtg-type">{CARD.type}</span>
           <span className="mtg-setsymbol" aria-hidden="true">◆</span>
         </div>
 
         <div className="mtg-textbox">
-          <p className="mtg-rule mtg-stage" style={{ '--d': '1.15s' }}>Python, SQL, R</p>
-          <p className="mtg-rule mtg-stage" style={{ '--d': '1.30s' }}>Protection from Data</p>
-          <p className="mtg-rule mtg-stage" style={{ '--d': '1.45s' }}>
-            Whenever an opponent makes a claim, you may draw a card unless that player cites a source.
-          </p>
+          {CARD.rules.map((r, i) => (
+            <p key={i} className="mtg-rule mtg-stage" style={{ '--d': RULE_DELAYS[i] }}>{r}</p>
+          ))}
           <p className="mtg-flavor mtg-stage" style={{ '--d': '1.75s' }}>
-            &ldquo;Don&rsquo;t just have an idea&mdash;have all of them.&rdquo; &mdash;Niv-Mizzet
+            {CARD.flavor}
           </p>
         </div>
 
         <div className="mtg-bottom">
-          <span className="mtg-pt mtg-stage" style={{ '--d': '2.05s' }}>2/3</span>
+          <span className="mtg-pt mtg-stage" style={{ '--d': '2.05s' }}>{CARD.pt}</span>
         </div>
       </div>
     </div>

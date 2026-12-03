@@ -1,0 +1,28 @@
+/* The Writing section's topic filter (Sections.jsx) in the project tabs' treatment
+   (.projects-tabs): it wraps at every width rather than scrolling, so every topic stays in
+   reach, and it stays hidden in the server render until the page has hydrated. */
+.topic-filter { flex-wrap: wrap; overflow: visible; margin-bottom: 32px; }
+.topic-filter[hidden] { display: none; }
+
+/* Rows that take focus only while the live room is up (bridge.js), to drive their station:
+   focus shows the way their hover does. */
+.fact-list .fact:focus-visible { outline: none; }
+.fact-list .fact:focus-visible > * { transform: translateX(12px); }
+.fact-list .fact:focus-visible::before { transform: scaleX(1); }
+.skill-row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; background: var(--bg-elev); }
+.commit:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), 0 0 40px var(--accent-soft); }
+.commit:focus-visible::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px var(--accent); }
+
+/* The live room's "turn the card over" button (Hero.jsx): out of sight until it has keyboard
+   focus, then a chip over the foot of the card. */
+.hl-card { position: relative; }
+.card-turn:not(:focus-visible) {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.card-turn:focus-visible {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2;
+  padding: 10px 16px; font-family: var(--mono); font-size: var(--text-label); white-space: nowrap;
+  color: var(--ink); background: var(--bg-elev); border: 1px solid var(--accent);
+  outline: none; box-shadow: 0 0 0 1px var(--accent-soft), 0 6px 24px var(--accent-soft);
+}

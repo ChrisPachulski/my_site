@@ -9,6 +9,8 @@ import {
   COUNTER_EVENTS,
   EXPIRE_EVENTS,
 } from './match-script.js';
+import { emit } from '../../world/bridge.js';
+import { tableState, LEFT } from './table-state.js';
 import './ghostmatch.css';
 
 const COUNTER_TIMER_MS = 40000;
@@ -216,9 +218,11 @@ function TeaseTile({ onPlay }) {
 }
 
 /* ── Mulligan stage ────────────────────────────────────────────── */
-function MulliganStage({ cards, onKeep, onSkip }) {
+function MulliganStage({ cards, onKeep, onSkip, onReveal }) {
   const [flipped, setFlipped] = useState(() => new Set());
   const allFlipped = flipped.size === cards.length;
+  /* The room's table turns the same cards over (table-state.js). */
+  useEffect(() => { onReveal?.(flipped); }, [flipped, onReveal]);
   const flip = (instId) => setFlipped(prev => {
     if (prev.has(instId)) return prev;
     const next = new Set(prev);
@@ -529,6 +533,23 @@ export default function GhostMatch({ onComplete }) {
   const rootRef = useRef(null);
   const open = stage !== 'tile';
 
+  /* The room's duelling table is this match's board (SPEC.md, Phase 4): every change of the
+     game's state goes over the bridge as the table's state. Closing the match says so (open:
+     false); a match left before its end also sends the table back to its staged position, and a
+     won match stays on it. */
+  const [revealed, setRevealed] = useState(() => new Set());
+  const endedRef = useRef(false);
+  const openedRef = useRef(false);
+  useEffect(() => {
+    endedRef.current = state.ended;
+    if (stage === 'tile') return;
+    openedRef.current = true;
+    emit('table', tableState(state, stage, revealed));
+  }, [state, stage, revealed]);
+  useEffect(() => () => {
+    if (openedRef.current) emit('table', endedRef.current ? { open: false } : LEFT);
+  }, []);
+
   const reduceMotion = useMemo(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     []
@@ -575,6 +596,7 @@ export default function GhostMatch({ onComplete }) {
     const html = document.documentElement;
     const prevOverflow = html.style.overflow;
     html.style.overflow = 'hidden';
+    html.dataset.match = 'open';                       // with the live room, the match docks beside its table (ghostmatch.css)
     const inerted = [];
     for (let el = rootRef.current; el && el !== document.body; el = el.parentElement) {
       for (const sib of el.parentElement.children) {
@@ -583,6 +605,7 @@ export default function GhostMatch({ onComplete }) {
     }
     return () => {
       html.style.overflow = prevOverflow;
+      delete html.dataset.match;
       inerted.forEach(sib => { sib.inert = false; });
     };
   }, [open]);
@@ -769,7 +792,7 @@ export default function GhostMatch({ onComplete }) {
       </button>
 
       {stage === 'mulligan' ? (
-        <MulliganStage cards={MULLIGAN_OPENING.you} onKeep={keepHand} onSkip={handleClose} />
+        <MulliganStage cards={MULLIGAN_OPENING.you} onKeep={keepHand} onSkip={handleClose} onReveal={setRevealed} />
       ) : (
         <>
           {/* Opponent zone */}

@@ -67,6 +67,24 @@ The three documents that govern the rest are worth reading before changing anyth
 | [`PRODUCT.md`](PRODUCT.md) | Who the site is for, and the anti-references it refuses to become |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Module contracts whose behavior you can't guess from their signatures |
 
+## The room
+
+Behind the page stands a 3D room, a rotunda drawn in plain three.js. It has a station for each
+section, the git log as a helical gallery climbing the wall, and the card at its centre under an
+open oculus. The page's own controls drive it: turn the card, open a project, switch the resume
+to Education, pick a writing topic, and the room answers. The Office hours / After hours switch
+turns it from night to day. An opt-in walk mode lets you walk the room in first person and open
+a station's section as a panel docked over the room.
+
+The page is still the product. Every word stays in the prerendered DOM, and the room loads in its
+own chunks after hydration, only on a wide screen with a fine pointer, hardware WebGL2 and no
+reduced-motion preference. Smaller screens, touch and reduced motion get a still frame of the room
+under a scrim. Without WebGL2 or JavaScript, the page is exactly what it was.
+
+How it is put together, and how to add a station, re-render the stills or check the budgets:
+[`src/world/README.md`](src/world/README.md). The props modelled in Blender:
+[`world-models/README.md`](world-models/README.md).
+
 <details>
 <summary>Notes from the original Vite scaffold</summary>
 

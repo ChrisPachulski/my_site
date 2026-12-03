@@ -1,0 +1,237 @@
+/* Walk mode: the HUD, the entry control and the docked panel (SPEC.md, "Phase 3: walk mode").
+   Imported by src/components/WalkHud.jsx, so it ships in the HUD's own chunk, fetched only when
+   the room is live.
+
+   THE SEAM (runtime lane: src/world/walk.js, engine.js, World.jsx; HUD lane: this file and
+   WalkHud.jsx). State lives in attributes on <html>; requests travel as one window event.
+
+   Attributes on <html>. The controller writes them; the HUD and this file only read them (the
+   one exception is the fallback below).
+     data-world="live"       World.jsx, as today. The entry control is offered only under it;
+                             if it goes while walking, the HUD asks to exit.
+     data-walk="on"          walk mode is on. Absent in document mode. Nothing else is valid.
+     data-walk-station="id"  the station the visitor is nearest, kept current while walking:
+                             card, table, about, skills, engine, projects, resume, education,
+                             writing, contact or sky. The HUD shows its name, and on exit lands
+                             the page at that station's section. Keep it set until data-walk goes
+                             (or remove both in the same task).
+     data-walk-panel="id"    a station whose section is open as the docked panel: table, about,
+                             skills, engine, projects, resume, education, writing or contact.
+                             Absent when no panel is open. Set it on F or a click at a station;
+                             this file docks the page's own element and WalkHud moves focus.
+
+   Requests from the HUD: window.dispatchEvent(new CustomEvent('walk:request', { cancelable: true,
+   detail: { action } })), action one of
+     enter                   the entry control ("Walk the workshop") was pressed
+     exit                    "Read as page", or Escape with no panel open
+     close                   the panel's close control, or Escape with a panel open
+   The controller listens, calls event.preventDefault(), and does the work (history, camera,
+   attributes). An event nobody prevents gets the HUD's fallback, which only writes the
+   attributes: enter sets data-walk and the station of the section in view, exit removes all
+   three, close removes data-walk-panel. So the HUD can be driven by hand before the controller
+   exists, and Read as page still works if the controller has failed.
+
+   What the HUD owns, so the controller need not: Escape (it skips Escape while an aria-modal
+   dialog is open: the article modal, the GhostMatch match); focus into the panel and back out;
+   on exit, the document restored (the entry scroll position and focus when the visitor lands at
+   the section they left from, else that station's section at the top and focus on it).
+
+   What the controller owns: WASD and arrows, drag, F and clicks at stations, the #walk hash and
+   Back, and the nav links (intercept clicks on .nav a[href^="/#"] in the capture phase on
+   window while data-walk is on, and glide instead). Two notes for World.jsx: docking a section
+   changes main's height, so ignore the scroll rail while data-walk is on; and this file gives
+   the canvas pointer events while walking, over its inline pointer-events: none. */
+
+/* Document mode: the entry control, live room only. */
+.walk-enter { display: none; }
+:root[data-world="live"] .walk-enter { display: inline-flex; }
+
+/* Walk mode: the page holds still under the room. Scrolling is off (the gutter is kept, so
+   nothing reflows) and every section fades out apart from the docked one. WalkHud makes the
+   faded sections inert, which takes them out of the tab order and the accessibility tree at
+   once; visibility is not used, since the page's own "transition: all" on buttons would keep
+   them focusable while it ran, and keep them unfocusable for a moment on the way back. */
+:root[data-walk="on"] { overflow: hidden; scrollbar-gutter: stable; }
+:root[data-walk="on"] body { pointer-events: none; }
+:root[data-walk="on"] .world-stage { pointer-events: auto !important; }
+:root[data-walk="on"] :is(.gm-root, .article-modal-backdrop) { pointer-events: auto; }  /* dialogs opened over the room */
+:root[data-walk="on"] .skip-link { display: none; }
+:root[data-walk="on"] main > section {
+  opacity: 0;
+  transition: opacity 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The nav stays as the HUD's top bar: the brand, the links (which glide), the mode switch and
+   Contact, now without its fill, leaving room at the right for Read as page. */
+:root[data-walk="on"] .nav,
+:root[data-walk="on"] .nav.scrolled {
+  pointer-events: auto;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom-color: transparent;
+  box-shadow: none;
+  padding-right: calc(32px + var(--walk-exit-w) + 24px);
+}
+@media (max-width: 1279.98px) {
+  :root[data-walk="on"] .nav-links { gap: 20px; }
+  :root[data-walk="on"] .nav .theme-switch-label { display: none; }
+  :root[data-walk="on"] .nav .theme-switch-short { display: inline; }
+}
+/* One current link while walking: the station's (WalkHud sets aria-current="location" on it), not
+   the section the page was scrolled to when walking began. */
+:root[data-walk="on"] .nav-links a.active:not([aria-current]):not(:hover):not(:focus-visible) { color: var(--ink-dim); }
+:root[data-walk="on"] .nav-links a.active:not([aria-current]):not(:hover):not(:focus-visible)::after { transform: scaleX(0); }
+:root[data-walk="on"] .nav-links a[aria-current="location"] { color: var(--ink); }
+:root[data-walk="on"] .nav-links a[aria-current="location"]:not(.cta)::after { transform: scaleX(1); }
+
+/* The HUD. Its layer passes the pointer through to the room; only its controls take it. */
+:root { --walk-exit-w: 10.5rem; --walk-top: 84px; --walk-bottom: 92px; --walk-edge: 32px; --walk-w: 46vw; }
+.walk-shade,
+.walk-hud { position: fixed; inset: 0; pointer-events: none; }
+.walk-shade {
+  z-index: 99;
+  background:
+    linear-gradient(to bottom, color-mix(in oklab, var(--bg) 62%, transparent), transparent 120px),
+    linear-gradient(to top, color-mix(in oklab, var(--bg) 62%, transparent), transparent 150px);
+}
+:root[data-theme="light"] .walk-shade {
+  background:
+    linear-gradient(to bottom, color-mix(in oklab, var(--bg) 62%, transparent), transparent 120px),
+    linear-gradient(to top, color-mix(in oklab, var(--bg) 82%, transparent), transparent 150px);
+}
+.walk-hud { z-index: 103; color: var(--ink); font-family: var(--sans); }
+.walk-hud:focus { outline: none; }
+.walk-shade,
+.walk-hud { animation: walk-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes walk-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .walk-shade,
+  .walk-hud { animation: none; }
+  :root[data-walk="on"] main > section { transition: none; }
+}
+
+.walk-hud .walk-exit {
+  position: absolute; top: 17px; right: var(--walk-edge);
+  width: var(--walk-exit-w); justify-content: center;
+  padding: 9px 16px;
+  color: var(--ink);
+  background: color-mix(in oklab, var(--bg-elev) 70%, transparent);
+  pointer-events: auto;
+}
+
+.walk-station { position: absolute; left: var(--walk-edge); bottom: 30px; }
+.walk-station .section-label { margin-bottom: 8px; color: var(--ink-dim); }
+.walk-station-name { font-family: var(--serif); font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.015em; text-wrap: balance; }
+
+.walk-keys {
+  position: absolute; right: var(--walk-edge); bottom: 34px; margin: 0;
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: var(--text-label-sm); letter-spacing: var(--tracking-label);
+  text-transform: uppercase; color: var(--ink-dim);
+}
+.walk-keys .sep { color: var(--line-bright); margin: 0 6px; }
+.walk-hud kbd {
+  font-family: var(--mono); font-size: var(--text-label-sm); line-height: 1; color: var(--ink);
+  border: 1px solid var(--line-bright); border-radius: 2px;
+  background: color-mix(in oklab, var(--bg-elev) 70%, transparent);
+  padding: 4px 7px; min-width: 10px; text-align: center;
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--line-bright) 70%, transparent);
+}
+
+.walk-reticle {
+  position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+  border-radius: 50%; background: var(--ink); opacity: 0.55;
+}
+
+/* The docked panel: the page's own section element, moved over the room at the right. One DOM:
+   its controls, its bridge emits and its state are the page's. */
+:root[data-walk="on"][data-walk-panel="table"] main > section.gm-tile-wrap,
+:root[data-walk="on"][data-walk-panel="about"] #about,
+:root[data-walk="on"][data-walk-panel="skills"] #skills,
+:root[data-walk="on"][data-walk-panel="engine"] #feature,
+:root[data-walk="on"][data-walk-panel="projects"] #portfolio,
+:root[data-walk="on"]:is([data-walk-panel="resume"], [data-walk-panel="education"]) #resume,
+:root[data-walk="on"][data-walk-panel="writing"] #writing,
+:root[data-walk="on"][data-walk-panel="contact"] #contact {
+  position: fixed; z-index: 102;
+  top: var(--walk-top); bottom: var(--walk-bottom); right: var(--walk-edge); left: auto;
+  width: var(--walk-w); box-sizing: border-box; margin: 0;
+  padding: 40px 0 0;
+  display: block;
+  overflow: hidden auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--line-bright) transparent;
+  background: color-mix(in oklab, var(--bg-card) var(--walk-panel-fill), transparent);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid color-mix(in oklab, var(--line-bright) 60%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 24px 48px -16px rgb(0 0 0 / 0.5);
+  opacity: 1; pointer-events: auto;
+  transition: none;
+  animation: walk-dock 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+/* 94% in both registers keeps every text size in a panel at AA over any part of the room (at night
+   measured against a white backdrop, the worst case for light text); at night the page's mute ink
+   is lifted a step inside it, since at 0.60 lightness it holds AA only on an opaque card. */
+:root { --walk-panel-fill: 94%; }
+:root[data-walk="on"]:not([data-theme="light"]) main > section { --ink-mute: oklch(0.64 0.07 275); }
+@keyframes walk-dock { from { opacity: 0; transform: translateX(24px); } }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-walk="on"][data-walk-panel] main > section { animation: none; }
+}
+:root[data-walk="on"][data-walk-panel] main > section:focus { outline: none; }
+
+/* Inside the panel the page's column fills it, its reveals are shown, and its own width rules
+   (world.css, @container doc) fit the panel's width. */
+:root[data-walk="on"][data-walk-panel] main > section:is(#about, #skills, #feature, #portfolio, #resume, #writing, #contact) > .wrap {
+  width: auto; max-width: none; margin: 0;
+  padding: 28px 32px 32px;
+}
+:root[data-walk="on"][data-walk-panel] main > section .reveal { opacity: 1; transform: none; }
+:root[data-walk="on"][data-walk-panel="table"] main > section.gm-tile-wrap { display: flex; align-items: center; justify-content: center; padding: 40px 32px 0; }
+
+/* The open match is the table's docked panel whenever the room is live, in document mode and in
+   walk mode alike: the same place and frame as the panels above, with the table beside it through
+   the table's camera. GhostMatch sets data-match="open" while it is open; ghostmatch.css fits the
+   inside to the panel (a size container) and fades the nav and sections. Focus and Escape stay
+   the match's own (an aria-modal dialog). With the still or no room this file is not loaded and
+   the match stays the full-screen overlay. */
+:root[data-world="live"][data-match="open"] .gm-root {
+  top: var(--walk-top); bottom: var(--walk-bottom); right: var(--walk-edge); left: auto;
+  width: var(--walk-w); box-sizing: border-box;
+  contain: paint;
+  border: 1px solid color-mix(in oklab, var(--line-bright) 60%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 24px 48px -16px rgb(0 0 0 / 0.5);
+  animation: walk-dock 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-world="live"][data-match="open"] .gm-root { animation: none; }
+}
+
+/* The panel's bar: where it was opened, and the way back to the room. */
+.walk-panel-bar {
+  position: absolute; z-index: 1;
+  top: calc(var(--walk-top) + 1px); right: calc(var(--walk-edge) + 1px);
+  width: calc(var(--walk-w) - 2px); height: 40px; box-sizing: border-box;
+  padding: 0 12px 0 32px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  background: color-mix(in oklab, var(--bg-card) 94%, transparent);
+  border-bottom: 1px solid color-mix(in oklab, var(--line-bright) 60%, transparent);
+  font-family: var(--mono); font-size: var(--text-label-sm); letter-spacing: var(--tracking-label);
+  text-transform: uppercase; color: var(--ink-dim);
+  animation: walk-dock 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.walk-panel-bar .num { color: var(--accent-2); }
+.walk-panel-where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.walk-panel-close {
+  display: inline-flex; align-items: center; gap: 8px; flex: none;
+  padding: 5px 8px; margin: 0;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
+  background: none; border: 1px solid transparent; border-radius: 2px; cursor: pointer;
+  pointer-events: auto;
+}
+.walk-panel-close:hover { color: var(--ink); border-color: var(--line-bright); }
+.walk-panel-close:focus-visible { outline: none; color: var(--ink); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 16px var(--accent-soft); }
+@media (prefers-reduced-motion: reduce) {
+  .walk-panel-bar { animation: none; }
+}

@@ -1,0 +1,198 @@
+/* ═══════ WORLD MODE ═══════
+   The page over the room (SPEC.md, "src/world/world.css"). World.jsx sets
+   data-world on <html>: "live" (the canvas), "still" (one rendered image) or
+   nothing (today's page, which this file never touches). The canvas mounts in
+   an element with class "world-stage"; the still is the image the runtime puts
+   in --world-still. Everything is screen-only and off in forced colours, so
+   print and high-contrast users keep today's page.
+
+   Layers, back to front, all inside the root stacking context:
+     html background (var(--bg))    shows until the room has drawn
+     .world-stage / body::before    the room, live or still (z-index -1)
+     body::after                    the full scrim (still; live under 1040 px)
+     section backgrounds            the side scrims, drawn under their own text
+     the page                       unchanged, in normal flow
+
+   Scrim strengths, for WCAG AA: at night 72% of the page colour on document
+   sides and 86% on the hero (the storyboard's measured values); by day 92%
+   everywhere; the header bar at 97% in both. */
+
+@media screen and (forced-colors: none) {
+  :root[data-world] {
+    --world-side-pct: 72%;
+    --world-hero-pct: 86%;
+    --world-full-pct: 86%;
+    --world-side: color-mix(in oklab, var(--bg) var(--world-side-pct), transparent);
+    --world-hero: color-mix(in oklab, var(--bg) var(--world-hero-pct), transparent);
+    --world-full: color-mix(in oklab, var(--bg) var(--world-full-pct), transparent);
+  }
+  /* By day the room is paper-light, so its darker stone shows through a thin
+     scrim more than the night room does: at 72% the small mute labels fell
+     to 3.1-3.5:1 (4.4-4.6 on today's page). Every day scrim is 92%. */
+  :root[data-world][data-theme="light"] { --world-side-pct: 92%; --world-hero-pct: 92%; --world-full-pct: 92%; }
+
+  /* The page's own background layers give way to the room: the body colour and
+     gradients, the aurora (body::before/::after in both themes) and the hero's
+     ignite bloom. The html background stays as the colour under the room. */
+  :root[data-world] body { background: transparent; }
+  :root[data-world] body::before,
+  :root[data-world] body::after { content: none; animation: none; }
+  :root[data-world] .hero-ignite { display: none; }
+
+  /* The header bar: its own translucent fill raised to what the measured band
+     and the bar's fill made together (97% of the page colour). */
+  :root[data-world] .nav,
+  :root[data-world] .nav.scrolled { background: color-mix(in oklab, var(--bg) 97%, transparent); }
+
+  .world-stage { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+
+  /* ── Still: the image at 60% under a full-width 86% scrim; layout unchanged. */
+  :root[data-world="still"] body::before,
+  :root[data-world="still"] body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+  :root[data-world="still"] body::before { background: var(--world-still, none) center / cover no-repeat; opacity: 0.6; }
+  :root[data-world="still"] body::after { background: var(--world-full); }
+
+  /* An article page under the room reads on a near-solid sheet. */
+  :root[data-world] .article-shell { background: var(--world-hero); }
+}
+
+/* In print and in forced colours the room is not drawn at all. */
+@media print, (forced-colors: active) {
+  .world-stage { display: none; }
+}
+
+/* ── Live, narrower than the split: the page as today over a full scrim at the
+   hero strength. The page's own cards stay; the room's are behind the scrim. */
+@media screen and (forced-colors: none) and (max-width: 1039.98px) {
+  :root[data-world="live"] body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--world-hero); }
+}
+
+/* ── The split, 1040 px and up: keyed to data-world-split, which the head
+   script sets before the first paint where the room will run (and World.jsx
+   keeps while it is live), so the page takes this layout once, not at the
+   switch to live. Every home section takes the hero's split. The
+   document sits in a column on its side (hero, skills, projects, writing on
+   the left; about, MTGBAN, resume, contact on the right), its content capped
+   at 711 px, the width it has on today's site at a 775 px window; the station
+   side is left to the room. Each column is a container named "doc", and the
+   rules below are the site's own narrow-window rules re-keyed to it. */
+@media screen and (forced-colors: none) and (min-width: 1040px) {
+  :root[data-world-split] {
+    --world-doc-w: min(56vw, calc(743px + max(32px, 4.4vw)));
+    --world-solid: max(50vw, var(--world-doc-w));
+  }
+  :root[data-world-split] main > section > .wrap {
+    container: doc / inline-size;
+    max-width: none;
+    width: var(--world-doc-w);
+    margin: 0 auto 0 0;
+    padding: 0 32px 0 max(32px, 4.4vw);
+  }
+  :root[data-world-split] :is(#about, #feature, #resume, #contact) > .wrap {
+    margin: 0 0 0 auto;
+    padding: 0 max(32px, 4.4vw) 0 32px;
+  }
+
+  /* Side scrims: the page colour under the column, fading out before the
+     station, mirrored for right columns. Solid under the whole column (half
+     the window, or the column where it is wider, up to about 1580 px windows),
+     gone 14vw further on. */
+  :root[data-world-split] main > section:not(.gm-root) { background: linear-gradient(to right, var(--world-side) 0, var(--world-side) var(--world-solid), transparent calc(var(--world-solid) + 14vw)); }
+  :root[data-world-split] :is(#about, #feature, #resume, #contact) { background: linear-gradient(to left, var(--world-side) 0, var(--world-side) var(--world-solid), transparent calc(var(--world-solid) + 14vw)); }
+  :root[data-world-split] #home { background: linear-gradient(to right, var(--world-hero) 0, var(--world-hero) var(--world-solid), transparent calc(var(--world-solid) + 14vw)); }
+  :root[data-world-split] main > section.gm-tile-wrap { background: linear-gradient(to right, transparent, var(--world-side) 25%, var(--world-side) 75%, transparent); }
+
+  /* The hero card and the contact showcase hand over to the room's own: out of
+     sight, still in the accessibility tree. The showcase is focusable, so it
+     comes back into view while it holds focus. The hero card's box moves under
+     the room's card (centred in the band right of the column) and only its face
+     is hidden, so the turn button's focus chip shows there instead of being
+     clipped with the face. */
+  :root[data-world-split] #home .hl-card {
+    position: absolute; left: calc((var(--world-doc-w) + 100%) / 2); bottom: 24px;
+    width: 0; height: 0; margin: 0; padding: 0; border: 0;
+  }
+  :root[data-world-split] #home .hl-card > :not(.card-turn),
+  :root[data-world-split] #contact .contact-card-slot:not(:focus-within) {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+
+  /* The narrow-window rules, from the same breakpoints less the 64 px of
+     .wrap padding (1100, 1040, 900, 780 and 700 px windows). The .wrap prefix
+     keeps them ahead of the base rules whatever order the sheets load in. */
+  @container doc (max-width: 1036px) {
+    .wrap .contact-grid { grid-template-columns: 1fr; gap: 40px; }
+    .wrap .contact-card-slot { padding-top: 0; }
+  }
+  @container doc (max-width: 976px) {
+    .wrap .hero-grid { grid-template-columns: 1fr; gap: 40px; }
+    .wrap .skills-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .wrap .writing-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @container doc (max-width: 836px) {
+    .wrap .about-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .wrap .feature-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: stretch; }
+    .wrap .feature { padding: 28px; }
+    /* The role and dates drop under the title, the chevron at the row's end, instead of a
+       third column the column has no room for; nothing master shows is hidden. */
+    .wrap .project-row { grid-template-columns: 32px 1fr; padding: 20px; column-gap: 16px; row-gap: 12px; }
+    .wrap .project-row .pmeta { grid-column: 2; justify-content: space-between; }
+    .wrap .project-detail { grid-template-columns: 1fr; padding: 0 20px 24px; gap: 24px; }
+  }
+  /* 780 px: the writing grid becomes one column in document order (focus order
+     must match what is seen, so the showcase is not floated first here), and the
+     featured tiles take their compact form (copied from the max-width: 780px
+     block in src/components/featured/featured.css; keep the two in step). */
+  @container doc (max-width: 716px) {
+    .wrap .writing-grid { display: flex; flex-direction: column; grid-template-columns: none; }
+    .wrap .writing-grid .featured { grid-column: auto; grid-row: auto; min-height: 240px; }
+    .wrap .featured-tile { padding: 48px 22px 22px; gap: 10px; }
+    .wrap .featured-tile h3 { font-size: 1.0625rem; line-height: 1.3; }
+    .wrap .featured-tile .cats { margin-top: 0; }
+    .wrap .featured-tile .badge {
+      top: 12px;
+      right: 12px;
+      font-size: 0.5rem;
+      padding: 3px 7px;
+    }
+    .wrap .research-loop-card .loop-svg,
+    .wrap .autoloop-card .autoloop-svg,
+    .wrap .emerald-exchange-card .kraken-svg { inset: 0; width: 100%; height: 100%; }
+    .wrap .research-loop-card h3,
+    .wrap .autoloop-card h3,
+    .wrap .emerald-exchange-card h3 { max-width: none; }
+    .wrap .research-loop-card .loop-svg { opacity: 0.18; }
+    .wrap .autoloop-card .autoloop-svg { opacity: 0.18; }
+    .wrap .research-loop-card .loop-node .loop-label { display: none; }                      /* SVG labels at 0.18 opacity, under the copy */
+    .wrap .research-loop-card .iter-counter { position: relative; left: auto; bottom: auto; }  /* in the flow, clear of the meta row */
+    .wrap .at-home-media-card .vignette {
+      background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.6) 100%);
+    }
+    .wrap .at-home-media-card .amh-title::before,
+    .wrap .at-home-media-card .amh-title::after { display: none; }
+    .wrap .obsidian-wiki-card .graph-svg { opacity: 0.22; }
+    .wrap .obsidian-wiki-card .graph-counter {
+      position: relative;
+      left: 0;
+      top: auto;
+      bottom: auto;
+      transform: none;
+      margin-top: 8px;
+    }
+    .wrap .obsidian-wiki-card .count-num { font-size: 2.5rem; text-shadow: none; }
+    .wrap .obsidian-wiki-card .count-sub { font-size: 0.5625rem; margin-top: 2px; max-width: none; }
+    .wrap .emerald-exchange-card .kraken-svg { opacity: 0.32; }
+    .wrap .emerald-exchange-card .exchange-marker__bracket { font-size: 0.875rem; text-shadow: none; }
+  }
+  @container doc (max-width: 636px) {
+    .wrap .fact-list .fact { flex-direction: column; gap: 4px; }
+    .wrap .fact-list .fact > :first-child { flex-basis: auto; }
+    /* The use column and the depth bar take a second line under each tool and its years
+       rather than being dropped. */
+    .wrap .skills-head { grid-template-columns: 40px 1fr 80px; row-gap: 4px; }
+    .wrap .skill-row { grid-template-columns: 40px 1fr 80px; row-gap: 8px; }
+    .wrap :is(.skills-head .use-col, .skill-row .use) { grid-column: 2; grid-row: 2; }
+    .wrap :is(.skills-head .bar-col, .skill-row .skill-bar) { grid-column: 3; grid-row: 2; }
+  }
+}

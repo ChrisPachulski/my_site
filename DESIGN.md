@@ -334,3 +334,113 @@ There are exactly three drop-shadow uses in the system, all on the literal MTG c
 - **Don't** wire MTGBAN stats live. The `$1.2M`, `500+ subs`, `8 yrs` numbers are historical and frozen by design — divestiture compliance, not a placeholder. *(PRODUCT.md design principle 5, propagated.)*
 - **Don't** animate `width`, `height`, `padding`, `margin`, or any layout property. Animate `transform`, `opacity`, `filter`, `box-shadow`, and `background-color` only. Layout animations cause jank and reflow.
 - **Don't** wrap every component in a card. Most things don't need one. The aurora itself provides the visual frame; cards are reserved for editorial content (About, Skills, project rows, blog modal, contact form, commit history).
+
+## 7. The Room
+
+Behind the page stands a real-time 3D room: a rotunda in plain three.js, with a station for
+each section. It is the same grimoire and git log made into a place, and it works under the same
+rules as the page.
+
+- The page stays the product. The room is `aria-hidden` decoration, plus an opt-in walk mode.
+- The room loads only on a wide screen with a fine pointer and fast WebGL2.
+- Every other visitor gets a still frame of it under a scrim, or the page alone.
+
+`src/world/README.md` has the mechanics. This section is the look.
+
+### Layout
+- **The rotunda.** A drum with eight slots, clockwise from north:
+  - the vault (projects), the engine (MTGBAN), the bench (skills), the mailbox (contact)
+  - the door at south
+  - the education bay, the study (about), the stacks (writing)
+
+  The card stands at the centre under an open oculus. The duelling table stands off the
+  door-to-card axis.
+- **The gallery is the git log.** A helical gallery climbs the wall from SW to SE, from 5.0 m to
+  8.6 m. Each of its seven landings carries one commit's plaque, oldest first, and a trace
+  (chartreuse by day, Cryo Blue after hours) runs the rail between the commit nodes. The SSW stair leads up to it. Fewer than seven
+  commits leave the lowest landings bare.
+- **Fixed capacities.** The room's places are counted: seven landings, one to five education
+  plaques, four covers a reading ledge, the vault's two tiers, three lines on the contact wall.
+  Content that would not fit fails `npm run build`; it never reaches a visitor
+  (`src/world/README.md`, The checks).
+- **The order.** The architecture is after the Pantheon, drawn as crisp stepped planes: coffered
+  dome, oculus collar, cornice, attic panels, bay portals, paved floor. Its few words come from
+  the site:
+  - the bay lintels carry the site's own section labels
+  - the frieze carries the footer line, "Built by hand, no frameworks harmed."
+
+### Registers
+- **After hours** is the room at 2am. A violet-tinted base light, the page's aurora as curtains
+  in the sky beyond the oculus, and one hero light per station in the colour its role owns.
+- **Office hours** is the same room by day. A pale sky, warm paper light, and the sun through the
+  oculus: a disc on the floor and the card, the card's shadow, and the coffers, reveals and
+  portals shading themselves. By night the only shadows are the card's.
+- **The card's day register.** By day the card is a printed, white-bordered card with
+  `public/hero-art-light.webp`: warm-white stock, light panels, dark ink, the sapphire and fire
+  pair as pinlines, and nothing that glows. The page's own card takes the same register in the
+  light theme (`src/styles.css`).
+- **Same colours, same switch.** The room's page colours and accents are the CSS strings
+  `src/styles.css` ships (`src/world/palette.js`). The room adds its own stone, sky and light
+  tones in the same violet-leaning family. The Office hours / After hours switch drives both, on
+  the page's own colour transition.
+
+### Surfaces and text
+- **Stone and light.** Surfaces are matte stone in the palette's stone tones, with occlusion
+  baked into vertex colour, plus a few lit strips in the role colours.
+- **What glows.** The bloom keeps only bright, strongly coloured light: the violet slot round the
+  wall's foot, the seal, the card's aura, the trace. Grey stone, ink and paper never bloom, however
+  bright: the bloom tests colour, not brightness.
+- **Words.** Every word in the room is drawn on a canvas texture from the site's own content, in
+  the site's type families. Serif argues, sans explains, mono carries the evidence, as on the
+  page.
+- **Signs light themselves.** By night a sign takes its light from its own face, never from a
+  second glow layer. Where only the letters should light, the further the ink sits from its stone
+  the more it lights, so secondary ink reads a step under the primary. The commit plaques add a
+  low violet rise from their foot.
+- **Drawn as fine as it is seen.** A face is drawn at the density its closest camera needs and no
+  finer, so a plaque across the floor is coarser than the one beside the camera.
+- **Modelled props.** Props modelled in Blender keep the room's vocabulary: closed stepped solids,
+  chamfers of a few millimetres, no curves, no ornament and no text. They replace a code-built
+  piece only where a side-by-side render shows them plainly better (`world-models/`).
+
+### The page over the room
+- At 1040 px and wider, each home section takes the hero's split. The document sits in a column,
+  over a side scrim, and the station shows on the other side.
+- The sides alternate:
+  - document on the left: hero, skills, projects, writing
+  - document on the right: about, MTGBAN, resume, contact
+- The scrims hold WCAG AA:
+  - at night, 72% of the page colour on document sides and 86% on the hero
+  - by day, 92% everywhere
+  - the header bar, 97% in both registers
+- The page's hero and contact cards hand over to the room's own. They stay in the accessibility
+  tree, and the contact showcase returns to view while it holds focus.
+
+### Motion
+- **Frames on input.** The room draws a frame only when something asks: scroll, resize, a mode
+  change, a control on the page.
+- **Easing.** The document camera eases between stations on native scroll, with no snapping and
+  no scroll-jacking. A station's answer to a control eases over 180 to 320 ms.
+- **The breath.** The one self-running motion is the halo breath. The wall's violet slot and, by
+  night, the card's aura breathe on the page's 7-second cycle. The breath is colour only, drawn
+  at 10 fps, and paused when the tab is hidden or the canvas is off screen.
+- **The mode switch.** The room crossfades on the page's own colour transition. Only one register
+  is ever held, so the other is built at the switch and the fade starts about half a second
+  after the page's colours begin to turn.
+- **Reduced motion** never reaches the live room: it gets the still.
+
+### Named Rules
+
+**The Page Is the Product.** Nothing in the room is the only place a word, a link or a control
+lives. Every change in the room answers a real control on the page, and every control works
+with no room.
+
+**The Room Speaks the Page's Colours.** Accents keep the roles they have on the page: violet is
+the voice, chartreuse is the git log's trace, and sapphire and fire belong to the card, the
+study and the bench. One exception, the owner's: after hours the trace on the gallery's top rail
+is Cryo Blue, the page's commit-card "current" glow; by day it is chartreuse, and the page's own
+resume rail is chartreuse in both. The room's own tones are stone, sky and light, never a new
+accent.
+
+**The Room Waits Too.** The room renders on input and otherwise holds still. The breath is the
+one exception, as it is on the page.

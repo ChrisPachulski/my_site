@@ -1,0 +1,72 @@
+// Selective bloom on the finished frame (after herdr-world/world/glow.js): the frame is copied,
+// only its bright and strongly coloured parts are kept (the violet slot, the seal, the card's
+// aura, the trace), blurred over five sizes and added back. Grey stone, ink and paper never glow,
+// however bright, because the colour test rejects them.
+import { THREE, UnrealBloomPass, FullScreenQuad } from './rig.js';
+
+export function createGlow(renderer, { strength = 0.7, radius = 0.5, bright = [0.62, 0.95], colour = [0.35, 0.7] } = {}) {
+  const size = new THREE.Vector2();
+  let frame = null;
+  const source = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), strength, radius, 0.02);
+  const copy = new FullScreenQuad(new THREE.ShaderMaterial({
+    uniforms: { tFrame: { value: null }, uBright: { value: new THREE.Vector2(...bright) }, uColour: { value: new THREE.Vector2(...colour) } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: [
+      'uniform sampler2D tFrame; uniform vec2 uBright; uniform vec2 uColour; varying vec2 vUv;',
+      'void main() {',
+      '  vec3 c = texture2D(tFrame, vUv).rgb;',
+      '  float top = max(c.r, max(c.g, c.b));',
+      '  float colour = top > 0.0 ? (top - min(c.r, min(c.g, c.b))) / top : 0.0;',
+      '  gl_FragColor = vec4(c * smoothstep(uBright.x, uBright.y, top) * smoothstep(uColour.x, uColour.y, colour), 1.0);',
+      '}',
+    ].join('\n'),
+    depthTest: false,
+    depthWrite: false,
+  }));
+  const add = new FullScreenQuad(new THREE.ShaderMaterial({
+    uniforms: { tGlow: { value: null } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D tGlow; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(tGlow, vUv).rgb, 1.0); }',
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  }));
+  function fit() {
+    renderer.getDrawingBufferSize(size);
+    if (frame && frame.image.width === size.x && frame.image.height === size.y) return;
+    frame?.dispose();
+    frame = new THREE.FramebufferTexture(size.x, size.y);
+    copy.material.uniforms.tFrame.value = frame;
+    source.setSize(Math.max(1, Math.round(size.x / 2)), Math.max(1, Math.round(size.y / 2)));
+    bloom.setSize(size.x, size.y);
+  }
+  return {
+    dispose() {
+      frame?.dispose();
+      source.dispose();
+      bloom.dispose();
+      copy.material.dispose();
+      copy.dispose();
+      add.material.dispose();
+      add.dispose();
+    },
+    render() {
+      if (strength <= 0) return;
+      fit();
+      const keep = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.setRenderTarget(null);
+      renderer.copyFramebufferToTexture(frame);
+      renderer.setRenderTarget(source);
+      renderer.clear();
+      copy.render(renderer);
+      bloom.render(renderer, null, source, 0, false);
+      add.material.uniforms.tGlow.value = bloom.renderTargetsHorizontal[0].texture;
+      renderer.setRenderTarget(null);
+      add.render(renderer);
+      renderer.autoClear = keep;
+    },
+  };
+}
