@@ -54,6 +54,11 @@ export function buildLights(ctx, overrides = {}) {
 
   const hemi = new THREE.HemisphereLight(color(p.light.hemiSky), color(p.light.hemiGround), L.hemi);
   group.add(hemi);
+  // The walker's own light: dark until walk mode, when the engine carries it at the eye and brings
+  // the fill up (palette.light walkFill, lantern), so the room's stone reads from wherever one stands.
+  const lantern = new THREE.PointLight(color(L.lanternColor), 0, L.lanternReach, 2);
+  lantern.name = 'walk-lantern';
+  group.add(lantern);
 
   // The oculus: by night a cool violet pool from the aurora on the seal and the card; by day the
   // sun, a narrow beam whose cone is the oculus itself, casting the card's shadow.
@@ -132,7 +137,7 @@ export function buildLights(ctx, overrides = {}) {
       list.push({ station: id, light });
     }
   }
-  return { group, list };
+  return { group, list, hemi, lantern };
 }
 
 // The light the room's surfaces reflect: a dark violet room with the slot glowing round its foot,

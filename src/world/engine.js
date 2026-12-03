@@ -525,7 +525,7 @@ async function buildRoom(renderer, mode, { hour, state, yieldEach, lightPool, tw
     pool = { data, spots, points, scores, rail: poses.map(scores), named: Object.fromEntries(Object.entries(named).map(([k, v]) => [k, scores(v)])), edu: scores(eduPose), table: scores(tablePose), key: '' };
   }
   const glow = createGlow(renderer, { strength: p.post.bloom, radius: p.post.bloomRadius });
-  return { mode, palette: p, scene, env, glow, poses, named, eduPose, tablePose, subjects, docs, fitGen: -1, fitted: false, breath, docHide, pool, groups, gate };
+  return { mode, palette: p, scene, env, glow, poses, named, eduPose, tablePose, subjects, docs, fitGen: -1, fitted: false, breath, docHide, pool, groups, gate, walkLight: { hemi: lights.hemi, lantern: lights.lantern } };
 }
 
 // Fill the pool's slots with the lights that score highest for these scores; empty slots go dark.
@@ -955,6 +955,12 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     camera.quaternion.copy(pose.quat);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
+    // Walking, the room is lit to be walked: the fill comes up and the visitor carries a light, both
+    // eased in and out with walk mode's hand-over. The document's room is as it was.
+    const L = room.palette.light;
+    room.walkLight.hemi.intensity = L.hemi * (1 + (L.walkFill - 1) * fk);
+    room.walkLight.lantern.intensity = L.lantern * fk;
+    room.walkLight.lantern.position.set(pose.pos.x, pose.pos.y + 0.35, pose.pos.z);
     const still = !moving && !busy && !tweens.size;
     // How far into the move under way the camera has turned, from where it set out (0) to where it
     // goes (1). A change waits for 0.35; one a long frame carried past the middle is made on the
