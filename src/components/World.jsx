@@ -25,6 +25,9 @@ const FADE_IN_MS = 700;
 const SPLIT = 'data-world-split';                                   // the split layout (world.css); index.html's head sets it before the first paint when the room is likely
 const SETTLE_MS = 160;                                              // a scroll this recent is still moving (a nav click's smooth scroll): the switch waits for it
 const JUMP_HOLD_MS = 2500;                                          // a jump's own scroll is ignored by the rail at most this long
+const SWITCH = '.theme-switch';                                     // the register switch (ThemeSwitch.jsx)
+const REACH = ['pointerover', 'pointermove', 'pointerout', 'pointerdown', 'touchstart', 'focusin', 'keydown'];
+const REACH_GAP_MS = 500;                                           // a pointer moving over the switch tells the engine at most this often
 const SECTION_IDS = ['home', 'about', 'skills', 'feature', 'portfolio', 'resume', 'writing', 'contact'];
 const STILL = (mode, orientation) => `url("${import.meta.env.BASE_URL}world/room-${mode}-${orientation}.webp")`;
 
@@ -450,6 +453,23 @@ export default function World() {
         offs.push(() => walk?.dispose());
         window.addEventListener('storage', onMode);
         offs.push(() => window.removeEventListener('storage', onMode));
+        // Reaching for the register switch builds the other register ahead of the click
+        // (engine.prepare): the pointer coming onto the switch, moving over it or leaving it, a
+        // press or a touch, keyboard focus, a key. The engine keeps that register a short while
+        // after the last of these. A click's own focus is not counted, so focus left on the switch
+        // after a click holds nothing.
+        let reachedAt = -Infinity;
+        const onReach = (ev) => {
+          const on = ev.target?.closest?.(SWITCH);
+          if (ev.type === 'pointerout' ? !on || ev.relatedTarget?.closest?.(SWITCH) : !on) return;
+          if (ev.type === 'focusin' && !ev.target.matches(':focus-visible')) return;
+          const now = performance.now();
+          if ((ev.type === 'pointermove' || ev.type === 'pointerover') && now - reachedAt < REACH_GAP_MS) return;
+          reachedAt = now;
+          engine?.prepare();
+        };
+        REACH.forEach((t) => document.addEventListener(t, onReach, { passive: true, capture: true }));
+        offs.push(() => REACH.forEach((t) => document.removeEventListener(t, onReach, { capture: true })));
         setReady(true);
         requestAnimationFrame(() => walkFromUrl({ push: false }));
       })
