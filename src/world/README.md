@@ -278,8 +278,9 @@ card (see [The checks](#the-checks)).
   looks / Esc frees the cursor", "click to look".
 - Walking, the night room is lit to be walked (same owner note: the stair, the paving, the
   doorways and the bay signs were lost in the dark from the floor): the hemisphere fill times
-  `palette.light.walkFill` (2.3) and a point light of `lantern` candela (40, reaching 12 m) carried
-  0.35 m over the eye, both eased in and out with walk mode's hand-over (`engine.js`, where the
+  `palette.light.walkFill` (2.3) and a point light of `lantern` candela (55, reaching 13 m) carried
+  0.35 m over the eye and `lanternBack` (0.9 m) behind it (at the eye itself, 40 cd burnt out any
+  stone the visitor stood against), both eased in and out with walk mode's hand-over (`engine.js`, where the
   camera is placed). The document's room and the stills are as they were; by day both are off.
 - The pace is herdr-world's, figure for figure (owner, 2026-12-03, "Fix the found": the open
   question was scaled or literal): rest to `WALK` (9 m/s) in 0.15 s, then a build to `JOG` (18)

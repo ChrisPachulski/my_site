@@ -973,7 +973,13 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const L = room.palette.light;
     room.walkLight.hemi.intensity = L.hemi * (1 + (L.walkFill - 1) * fk);
     room.walkLight.lantern.intensity = L.lantern * fk;
-    room.walkLight.lantern.position.set(pose.pos.x, pose.pos.y + 0.35, pose.pos.z);
+    // It stands over the eye and a step behind it (lanternBack): held at the eye itself it burnt out
+    // whatever stone the visitor stood against.
+    const lamp = room.walkLight.lantern.position;
+    camera.getWorldDirection(lamp);
+    lamp.y = 0;
+    lamp.normalize().multiplyScalar(-L.lanternBack).add(pose.pos);
+    lamp.y += 0.35;
     const still = !moving && !busy && !tweens.size;
     // How far into the move under way the camera has turned, from where it set out (0) to where it
     // goes (1). A change waits for 0.35; one a long frame carried past the middle is made on the
