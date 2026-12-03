@@ -6,6 +6,8 @@
 //   engine.setMode(mode, follow)        crossfades to the other register; follow (an Animation: the page's own
 //                                       colour transition) gives the clock, duration and easing, else FADE_EASE over
 //                                       FADE_MS from the call
+//   engine.prepare()                    the visitor is reaching for the register switch: the other register is built
+//                                       now, between the page's frames, and kept until HOLD_MS after the last call
 //   engine.setRail(t)                   the document camera: t from 0 (SECTIONS[0]) to SECTIONS.length - 1
 //   engine.setSection(id, progress)     the same by section id: progress 0 to 1 toward the next section
 //   engine.setPose(name)                a fixed world pose ('establishing') in place of the rail
@@ -68,6 +70,13 @@ const FADE_MS = 520;                           // the page's mode transition (Ap
 const FADE_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';  // and its easing (styles.css, mode transition choreography)
 const BREATH = { period: 7000, fps: 10, depth: 0.12 };  // the halos' slow colour breath (storyboard SPEC: 7 s)
 const MAX_PIXEL_RATIO = 2;
+// The register not on screen: built ahead while the visitor reaches for the switch (prepare), and
+// kept until HOLD_MS after they last did, so a switch finds it ready and a second one finds the
+// first's room still there. Ten seconds covers a visitor who reads the switch, moves off it and
+// comes back, or switches and switches back to compare; past that a switch is unlikely and the
+// room (some hundreds of megabytes) goes. A build beside the page runs in slices of SLICE_MS.
+const HOLD_MS = 10000;
+const SLICE_MS = 10;
 // The light pool: three shades every fragment of every lit material with every light in the scene,
 // and on this machine a frame at 36 lights costs four times one at 16. The stations' own lights
 // (the hero lights of lights.js, none of them shadow casters) are therefore kept as data, and a
@@ -349,19 +358,21 @@ function blend(a, b, t, out) {
 }
 
 // Every GPU resource a material holds: its own maps, any texture in its uniforms, and any in the
-// uniforms a module hangs on userData for its onBeforeCompile (shell.js's floor mask).
-function disposeMaterial(m) {
+// uniforms a module hangs on userData for its onBeforeCompile (shell.js's floor mask). With keep,
+// the material itself is not disposed but added to keep: bare, it still holds its shader programs.
+function disposeMaterial(m, keep = null) {
   for (const v of Object.values(m)) if (v?.isTexture) v.dispose();
   for (const set of [m.uniforms, ...Object.values(m.userData ?? {})]) {
     if (set && typeof set === 'object') for (const u of Object.values(set)) if (u?.value?.isTexture) u.value.dispose();
   }
-  m.dispose();
+  if (keep) keep.add(m);
+  else m.dispose();
 }
-function disposeRoom(room) {
+function disposeRoom(room, keep = null) {
   room.scene.traverse((o) => {
     o.geometry?.dispose();
     const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-    for (const m of mats) disposeMaterial(m);
+    for (const m of mats) disposeMaterial(m, keep);
     if (o.isLight) o.dispose?.();
   });
   room.env.userData.target?.dispose();
@@ -411,6 +422,7 @@ async function buildRoom(renderer, mode, { hour, state, yieldEach, lightPool, tw
   const env = makeEnvironment(renderer, p, mode);
   scene.environment = env;
   scene.environmentIntensity = p.post.env;
+  if (yieldEach) await yieldEach();
 
   const A = anchors('rotunda');
   const pending = [];
@@ -423,6 +435,7 @@ async function buildRoom(renderer, mode, { hour, state, yieldEach, lightPool, tw
   };
   const shell = buildShell({ THREE, rig, palette: p, mode, layout: 'rotunda', content });
   scene.add(shell.group);
+  if (yieldEach) await yieldEach();
 
   // ctx.tween: the engine's while the register is on screen and live, at once otherwise (building,
   // applying the snapshot, or not the register on screen).
@@ -646,7 +659,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   let fitGen = 0;                                                    // bumped when the regions or the canvas change; a room refits when behind
   let pointer = { x: 0, y: 0 };
   let room = null;
-  const rooms = {};                                                  // built registers by mode: the current one, and the other only while a switch brings it up
+  const rooms = {};                                                  // built registers by mode: the current one, and the other only while a switch brings it up or prepare() holds it
   let wanted = mode;
   let lost = false;
   let disposed = false;
@@ -960,7 +973,13 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const L = room.palette.light;
     room.walkLight.hemi.intensity = L.hemi * (1 + (L.walkFill - 1) * fk);
     room.walkLight.lantern.intensity = L.lantern * fk;
-    room.walkLight.lantern.position.set(pose.pos.x, pose.pos.y + 0.35, pose.pos.z);
+    // It stands over the eye and a step behind it (lanternBack): held at the eye itself it burnt out
+    // whatever stone the visitor stood against.
+    const lamp = room.walkLight.lantern.position;
+    camera.getWorldDirection(lamp);
+    lamp.y = 0;
+    lamp.normalize().multiplyScalar(-L.lanternBack).add(pose.pos);
+    lamp.y += 0.35;
     const still = !moving && !busy && !tweens.size;
     // How far into the move under way the camera has turned, from where it set out (0) to where it
     // goes (1). A change waits for 0.35; one a long frame carried past the middle is made on the
@@ -1058,6 +1077,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     for (const r of Object.values(rooms)) disposeRoom(r);
     for (const m of Object.keys(rooms)) delete rooms[m];
     for (const m of Object.keys(building)) delete building[m];
+    releaseKept();                                                     // the programs went with the context
     room = null;
   };
   const onRestored = () => {
@@ -1075,55 +1095,133 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   canvas.addEventListener('webglcontextlost', onLost);
   canvas.addEventListener('webglcontextrestored', onRestored);
 
-  // Build a register, once. Idle builds yield to the page between stations.
+  // How a build beside the page gives it the thread: once SLICE_MS has run, it waits for idle time
+  // while it is built ahead (prepare), and for one turn of the event loop once a switch wants it.
+  function pacer(urgent) {
+    let since = performance.now();
+    const pace = {
+      urgent,
+      async yield() {
+        if (performance.now() - since < SLICE_MS) return;
+        await new Promise((go) => (pace.urgent || !window.requestIdleCallback ? setTimeout(go, 0) : window.requestIdleCallback(go, { timeout: 100 })));
+        since = performance.now();
+      },
+    };
+    return pace;
+  }
+
+  // Build a register, once. One for a switch (warm) is also made ready for the screen (warm())
+  // before it resolves, in slices between the page's frames: at idle times when built ahead
+  // (ahead), at once when a switch wants it. A switch that finds it on the way hurries it. Resolves
+  // null when the context was lost or the engine disposed while it built.
   const building = {};
-  // Resolves null when the context was lost or the engine disposed while it built.
-  function roomFor(m, idle = false) {
+  function roomFor(m, { warm: ready = false, ahead = false } = {}) {
     if (rooms[m]) return Promise.resolve(rooms[m]);
-    if (building[m]) return building[m];
+    if (building[m]) {
+      if (!ahead && building[m].pace) building[m].pace.urgent = true;
+      return building[m].job;
+    }
     const gen = generation;
+    const pace = ready ? pacer(!ahead) : null;
     const job = (async () => {
+      if (pace) await new Promise((go) => setTimeout(go, 0));           // not in the task that asked: a click's page paints first
       await loadFaces();
-      const yieldEach = idle ? () => new Promise((r) => (window.requestIdleCallback ?? setTimeout)(r)) : null;
-      const r = await buildRoom(renderer, m, { hour, state, yieldEach, lightPool, tween });
+      const r = await buildRoom(renderer, m, { hour, state, yieldEach: pace?.yield, lightPool, tween });
       if (disposed || lost || gen !== generation) return null;          // dropped unfreed: its objects may belong to a lost context
+      if (pace && !(await warm(r, pace, gen))) return null;
       rooms[m] = r;
-      return r;
-    })().finally(() => { if (building[m] === job) delete building[m]; });
-    building[m] = job;
+      trim();                                                           // built ahead for a visitor who has since gone
+      return rooms[m] ?? null;
+    })().finally(() => { if (building[m]?.job === job) delete building[m]; });
+    building[m] = { job, pace };
     return job;
   }
 
   // Every texture a register holds, uploaded now: the doc camera sees most of the room only as the
   // page scrolls, and a texture uploaded on first sight stalls that frame.
-  function upload(r) {
+  function texturesOf(r) {
+    const out = new Set();
     r.scene.traverse((o) => {
       const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-      for (const m of mats) for (const v of Object.values(m)) if (v?.isTexture) renderer.initTexture(v);
+      for (const m of mats) for (const v of Object.values(m)) if (v?.isTexture) out.add(v);
     });
+    return out;
   }
-  async function warm(r) {
+  function upload(r) {
+    for (const t of texturesOf(r)) renderer.initTexture(t);
+  }
+  // A register made ready before it is shown, so its first frame on screen compiles, links and
+  // uploads nothing. Each step gives the page the thread (pace) between stations, programs and
+  // textures:
+  //   - its programs compiled for the screen, station by station (the lights' group with the rest);
+  //   - each program's first use: its link status and uniforms read back, which waits for the GPU
+  //     process to finish compiling it (the step that blocks; for programs kept from an earlier
+  //     register of the same mode it is already done);
+  //   - its textures uploaded;
+  //   - one frame of it drawn to the screen for its shadow maps and its glow's programs, and the
+  //     register on screen drawn over it in the same task, so that frame is never shown. Drawn to a
+  //     render target instead, three would compile every material a second time, for a target's
+  //     tone mapping and colour space, and leave the screen's programs to the switch.
+  // False when the context went or the engine was disposed meanwhile.
+  async function warm(r, pace, gen) {
+    const gone = () => disposed || lost || gen !== generation;
     place();
+    for (const child of r.scene.children) {
+      if (child.getObjectByProperty('isLight', true)) continue;
+      renderer.compile(child, camera, r.scene);
+      await pace.yield();
+      if (gone()) return false;
+    }
     await renderer.compileAsync(r.scene, camera);
-    if (disposed || lost || !rooms[r.mode]) return;
-    upload(r);
-    // One frame into a scrap target draws this register's shadow maps now, not at the switch.
-    const scrap = new THREE.WebGLRenderTarget(4, 4);
+    if (gone()) return false;
+    for (const program of [...renderer.info.programs]) {
+      program.getUniforms();
+      await pace.yield();
+      if (gone()) return false;
+    }
+    for (const t of texturesOf(r)) {
+      renderer.initTexture(t);
+      await pace.yield();
+      if (gone()) return false;
+    }
     const pending = renderer.shadowMap.needsUpdate;
     renderer.shadowMap.needsUpdate = true;
-    renderer.setRenderTarget(scrap);
     renderer.render(r.scene, camera);
-    renderer.setRenderTarget(null);
+    r.glow.render();
     renderer.shadowMap.needsUpdate = pending;
-    scrap.dispose();
     r.shadowsReady = true;
+    draw();
+    return !gone();
   }
-  // One register in memory (each holds hundreds of megabytes of textures): the other is built at the
-  // switch, under the held frame, and whatever is neither on screen nor wanted is freed.
-  function dropUnused() {
+
+  // Shader programs outlive the register that compiled them. three frees a program once the last
+  // material using it is disposed, and a register built again would compile and link every one of
+  // them anew: most of a switch's stall. So a freed register's materials are kept, undisposed and
+  // without their textures, one set per mode, until a register of that mode is freed again (the
+  // new set holds every program the old one did). Geometry, textures, shadow maps, the environment
+  // and the glow's targets go as before; what stays is the programs, small beside them.
+  const kept = { night: new Set(), day: new Set() };
+  function release(r) {
+    const keep = new Set();
+    disposeRoom(r, keep);
+    for (const m of kept[r.mode]) if (!keep.has(m)) m.dispose();
+    kept[r.mode] = keep;
+  }
+  function releaseKept() {
+    for (const set of Object.values(kept)) {
+      for (const m of set) m.dispose();
+      set.clear();
+    }
+  }
+  // Only the register on screen, and one a switch is bringing up, stay in memory (each holds
+  // hundreds of megabytes of textures), except while the visitor is likely to switch: until HOLD_MS
+  // after they last reached for the switch (prepare), the other register stays too.
+  let holdTimer = 0;
+  function trim() {
+    if (holdTimer || disposed || lost) return;
     for (const m of Object.keys(rooms)) {
       if (rooms[m] === room || m === wanted) continue;
-      disposeRoom(rooms[m]);
+      release(rooms[m]);
       delete rooms[m];
     }
   }
@@ -1144,6 +1242,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         fading = null;
         fade.style.opacity = '0';
         switching = null;
+        trim();
       }
       return;
     }
@@ -1169,10 +1268,11 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       fading = null;
       fade.style.opacity = '1';
     }
-    const r = await roomFor(next);
-    if (r && !disposed && wanted === next && !r.shadowsReady) await warm(r);
+    const r = await roomFor(next, { warm: true });
+    // Drawn on the page's next frame, the first of its own transition, not in the task of the click.
+    if (r && !disposed && !lost && wanted === next && document.visibilityState === 'visible') await new Promise((go) => requestAnimationFrame(go));
     if (!r || disposed || lost || wanted !== next) {
-      if (!disposed && !lost) dropUnused();
+      if (!disposed && !lost) trim();
       if (lost) {
         for (const a of fade.getAnimations()) a.cancel();
         fading = null;
@@ -1182,15 +1282,14 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     }
     applyRoom(r);
     draw();
-    dropUnused();                                                      // the outgoing register is only a picture on the fade canvas now
     const timing = follow?.effect?.getTiming?.();
     const duration = typeof timing?.duration === 'number' ? timing.duration : FADE_MS;
     const easing = timing?.easing ?? FADE_EASE;
     for (const a of fade.getAnimations()) a.cancel();
     const anim = fade.animate([{ opacity: 1 }, { opacity: 0 }], { duration, easing, fill: 'forwards' });
     fading = anim;
-    // The register is built at the switch, so it can come up after most of the page's transition
-    // has run: the fade then starts late rather than skip to its end (at most a quarter is skipped).
+    // A register built at the switch can come up after most of the page's transition has run: the
+    // fade then starts late rather than skip to its end (at most a quarter is skipped).
     const notBefore = () => document.timeline.currentTime - duration / 4;
     if (!follow) anim.startTime = Math.max(start, notBefore());
     else {
@@ -1206,6 +1305,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         fading = null;
         fade.width = 1;                                                // its full-size bitmap is not needed until the next switch
         fade.height = 1;
+        trim();                                                        // the outgoing register was only a picture on the fade canvas
       })
       .catch(() => {});
     emit('mode', next);
@@ -1241,7 +1341,9 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     document.removeEventListener('visibilitychange', breathing);
     canvas.removeEventListener('webglcontextlost', onLost);
     canvas.removeEventListener('webglcontextrestored', onRestored);
+    clearTimeout(holdTimer);
     for (const r of Object.values(rooms)) disposeRoom(r);
+    releaseKept();
     renderer.dispose();
     canvas.remove();
     fade.remove();
@@ -1261,6 +1363,17 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       regions = next ?? null;
       fitGen += 1;
       request();
+    },
+    // The visitor is reaching for the register switch (the pointer on it, a press, keyboard focus):
+    // the other register is built now, at idle times, and kept until HOLD_MS after the last call.
+    prepare() {
+      if (disposed || lost || failed || !room) return;
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        holdTimer = 0;
+        trim();
+      }, HOLD_MS);
+      roomFor(wanted === 'night' ? 'day' : 'night', { warm: true, ahead: true }).catch(fail);
     },
     setRail(t) {
       named = null;

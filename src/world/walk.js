@@ -43,22 +43,23 @@
 // the card turns to face the visitor and grows with their distance (stations/card.js); its
 // footprint is therefore a disc, not the slab as the room was built.
 import { THREE, STATIONS, content, anchors, frame, ROOM, SLOTS, galleryY, galleryInner } from './engine.js';
+import { stairEdge } from './shell.js';
 import { emit, snapshot } from './bridge.js';
 import { slugify } from '../lib/topics.js';
 
 const EYE = 1.6;                                    // eye height over the floor or the tread underfoot
 const RADIUS = 0.28;                                // the visitor's footprint
 const BODY = [0.3, 1.85];                           // what collides: from over a step to over the head
-// The pace is herdr-world's walker's: 9, 18 and 30 m/s there, at an eye 2.3 m over its deck. PACE
-// scales them to the same speed on screen at this room's eye (PACE = 1 gives herdr-world's figures).
-// Times and turn rates are its own, unscaled.
-const PACE = EYE / 2.3;
-const WALK = 9 * PACE;                              // m/s, 6.26: reached from rest in WALK_UP
-const JOG = 18 * PACE;                              // 12.52: built to over JOG_UP while a move key stays held
-const RUN = 30 * PACE;                              // 20.87: while Shift is held
+// The pace is herdr-world's walker's, figure for figure (~/herdr-world/world/walker.js): 9, 18 and
+// 30 m/s. Its eye is 2.3 m over the deck and this room's 1.6, so the floor passes faster on screen
+// here; the owner asked for the figures themselves (SPEC.md, "Phase 11"). Times and turn rates
+// are its own too.
+const WALK = 9;                                     // m/s: reached from rest in WALK_UP
+const JOG = 18;                                     // built to over JOG_UP while a move key stays held
+const RUN = 30;                                     // while Shift is held
 const WALK_UP = 0.15;                               // seconds from rest to walking pace
 const JOG_UP = 1.6;                                 // seconds from walking pace to a jog
-const BRAKE = 0.02;                                 // time constant for a released move key: a run stops in 0.42 m
+const BRAKE = 0.02;                                 // time constant for a released move key: a run stops in 0.6 m
 const WIDEN = 8;                                    // degrees the lens opens at RUN, from nothing at WALK
 const WIDEN_EASE = 0.12;                            // its time constant
 const LOOK = 0.0022;                                // radians turned per pixel the mouse moves, captured or dragged
@@ -86,12 +87,12 @@ const STAIR = ROOM.stair;
 const WALL = ROOM.radius - 0.03;
 const MOUTH = Math.sqrt(ROOM.radius ** 2 - (ROOM.bay.w / 2) ** 2);
 const PATH = { from: STAIR.from - 7.5, to: 225 + 45 * 6 + G.landingHalf - 0.5, ring: 10.2 };  // bearings, and the radius past which a triangle can touch it
-// The stair (SPEC.md, "Phase 7"). Its foot stands in a throat 69 cm wide, between the resume stele
-// and the door's pilaster, and its top treads run over the education bay's lintel, so on it the
+// The stair (SPEC.md, "Phase 7" and "Phase 11"). Its lowest steps pass the door's pilaster, which
+// takes their wall side, and its top steps run over the education bay's lintel, so on it the
 // visitor is not a circle sliding in a distance field: they walk a lane (see lane() in createWalk).
 const TREAD = (STAIR.to - STAIR.from) / STAIR.steps;   // degrees of wall a tread takes
 const RISE = G.first / STAIR.steps;                    // and what it climbs
-const STAIR_PACE = 0.62 / 2.4;                         // the stair's pace to walking pace (0.62 m/s to 2.4 when it was set): 1.62 m/s, the flight in 3 s
+const STAIR_PACE = 1.62 / WALK;                        // the stair's pace as a share of walking pace: 1.62 m/s whatever the walk, the flight in 3 s
 const STAIR_CLEAR = 0.24;                              // the body on the stair, turned to climb: narrower than on the floor
 const STAIR_EDGE = 0.1;                                // how near the treads' open edge its centre comes
 const APRON = { inner: 11.0 };                         // the floor before the foot, in the path's grid as well: the lane starts on it
@@ -140,7 +141,9 @@ function pace(u, speed) {
   const b = smooth(clamp((STAIR.to + TREAD - u) / (2 * TREAD), 0, 1));
   return 1 + ((STAIR_PACE * WALK) / Math.max(speed, WALK) - 1) * Math.min(a, b);
 }
-const pathInner = (u) => (u < STAIR.from ? APRON.inner : u <= STAIR.to ? STAIR.inner - (STAIR_CLEAR - STAIR_EDGE) : galleryInner(u));
+// The path's room-side edge: the apron's, the stair's (its curb, and the lowest steps' widening:
+// shell.js stairEdge), then the gallery's.
+const pathInner = (u) => (u < STAIR.from ? APRON.inner : u <= STAIR.to ? stairEdge(u) + STAIR.curb - (STAIR_CLEAR - STAIR_EDGE) : galleryInner(u));
 const onPath = (x, z) => {
   const u = unwrap(bearingOf(x, z));
   const r = Math.hypot(x, z);
@@ -346,7 +349,7 @@ function footprints(scene) {
       if (box.max.x - box.min.x > 3 * HALF || box.max.z - box.min.z > 3 * HALF) continue;  // the sky
       const forFloor = box.min.y <= BODY[1];
       const far = Math.max(Math.hypot(box.min.x, box.min.z), Math.hypot(box.max.x, box.min.z), Math.hypot(box.min.x, box.max.z), Math.hypot(box.max.x, box.max.z));
-      const forPath = far >= PATH.ring;
+      const forPath = far >= PATH.ring && !o.userData.offPath;       // the stair's balustrade: the lane's edge keeps visitors off it
       if (!forFloor && !forPath) continue;
       for (let i = 0; i < pos.count; i += 1) {
         v.fromBufferAttribute(pos, i).applyMatrix4(m);
@@ -652,7 +655,7 @@ export function createWalk(engine) {
   for (const b of BAYS) FOCUS[b.station] = { x: b.o[0] * (MOUTH - 0.6), z: b.o[1] * (MOUTH - 0.6), pad: 0 };
   FOCUS.card = { x: 0, z: 0, pad: 3 };
   FOCUS.table = { x: A.table.pos[0], z: A.table.pos[2], pad: 1.3 };
-  const stele = at(200, 10.9);
+  const stele = at(203.5, 10.9);
   FOCUS.resume = { x: stele[0], z: stele[1], pad: -1 };              // the stele: only close by, the gallery is the station
   const reachOf = (id) => {
     if (id === 'resume' && st.level === 'path') return 0;

@@ -2,8 +2,8 @@
 // landings carries a parapet plaque inscribed with one commit (hash, role, company, dates), the
 // oldest at SW, HEAD c0ffee1 at SE with its node lit and pulsing violet. The shell already runs
 // the slab, the rail and its thin trace (palette role trace); this station adds the plaques, the commit
-// nodes on the trace, a faint halo that lets the trace read from the floor, and the stele at the
-// stair foot inscribed with the section's headline and "git log --oneline --graph career".
+// nodes on the trace, a faint halo that lets the trace read from the floor, and the stele before
+// the stair inscribed with the section's headline and "git log --oneline --graph career".
 //
 // Contract: id, build(ctx) returning a THREE.Group in local coordinates (the world's, for this
 // station), cams, notes. ctx = { THREE, rig, palette, mode, content, landings, anchor, asset,
@@ -346,11 +346,11 @@ export async function build(ctx) {
     g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 1400, 0.018, 6), rig.lit(p.role.trace, 0.26, { additive: true })));
   }
 
-  // The stele at the stair foot: one stone block, its face toward the main line, the Resume h2
-  // over the section label, the violet slot at its foot.
+  // The stele: one stone block before the flight, clear of its foot, its face toward the main
+  // line, the Resume h2 over the section label, the violet slot at its foot.
   const S = ROOM.stair;
   const stele = new THREE.Group();
-  stele.position.set(...at(S.from + 2.5, S.inner - 0.6, 0));
+  stele.position.set(...at(S.from + 11.5, S.inner - 1.05, 0));
   stele.lookAt(0.6, 0, 3.0);
   const sw = 2.1;
   const sh = 0.95;

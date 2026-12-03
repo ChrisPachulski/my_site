@@ -73,8 +73,8 @@ const TILT_X = (6 * Math.PI) / 180;
 // SIGHT higher for each metre they stand off, which is half way between a level gaze and the
 // gaze the entry stand leaves a visitor who walks straight in, so that under either the card
 // stands clear of the nav above it and the key strip below. It eases in and out over EASE_MS
-// and follows a walking eye in moves of FACE_MS, each ending where the eye then is; an eye that
-// has not moved changes nothing.
+// and faces a walking eye as it moves (held on it for FACE_MS after each step, so its shadows are
+// drawn again); an eye that has not moved changes nothing.
 const GROW = { seen: 10.5, power: 0.5, fill: 0.75, view: 2 * Math.tan(Math.PI / 6), least: 0.2, most: 1.2 };
 const LEVEL = 1.6;                                          // a standing eye (walk.js EYE)
 const SIGHT = 0.065;                                        // metres up for each metre off: the entry stand's gaze climbs 0.11
@@ -143,14 +143,15 @@ export async function build(ctx) {
   let chase = null;                                                   // the move under way toward aim
   // One move at a time, and it ends on aim wherever aim has gone meanwhile. A walking eye moves
   // aim every frame: a move begun afresh for each would never get past its first instant.
-  const follow = (ms, afresh) => {
+  const follow = (ms, afresh, held = false) => {
     if (chase && !chase.done && !afresh) return;
     chase?.stop?.();
     const from = { face: now.face, size: now.size };
-    const job = { done: false, stop: null };
+    const job = { done: false, stop: null, held };
     const step = (k) => {
-      now.face = k >= 1 ? aim.face : from.face + (aim.face - from.face) * k;
-      now.size = k >= 1 ? aim.size : from.size + (aim.size - from.size) * k;
+      const t = held ? 1 : k;                                          // held on the eye: no easing toward it
+      now.face = t >= 1 ? aim.face : from.face + (aim.face - from.face) * t;
+      now.size = t >= 1 ? aim.size : from.size + (aim.size - from.size) * t;
       job.done = k >= 1;
       pose();
     };
@@ -178,7 +179,16 @@ export async function build(ctx) {
     // The size that fills GROW.fill of the view's height from there, the eye's distance in plan.
     const held = (GROW.fill * GROW.view * Math.hypot(local.x, local.z)) / H;
     aim.size = Math.min(GROW.most, Math.max(GROW.least, Math.min((local.distanceTo(centre) / GROW.seen) ** GROW.power, held)));
-    follow(entering ? EASE_MS : FACE_MS, entering);
+    // A walking eye is faced at once: a move toward it trails by a frame's turn, which at walk.js's
+    // pace is degrees. The short move that follows only holds the card on the eye, and keeps
+    // turning() true so its shadows follow. An eased move under way (the entry's) is left to end.
+    const onEye = !entering && (!chase || chase.done || chase.held);
+    if (onEye) {
+      now.face = aim.face;
+      now.size = aim.size;
+      pose();
+    }
+    follow(entering ? EASE_MS : FACE_MS, entering, onEye);
   };
   g.userData.grow = { ...GROW, height: H };
   g.userData.turning = () => !!chase && !chase.done;                  // still on its way to the eye, or home: its shadows are moving
