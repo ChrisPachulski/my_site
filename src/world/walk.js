@@ -1,10 +1,20 @@
 // Walk mode (SPEC.md, "Phase 3: walk mode"): the controller. First person at eye height 1.6 m over
-// the room the engine draws. W A S D or the arrow keys walk, a drag looks (no pointer lock), and the
+// the room the engine draws. W A S D or the arrow keys walk, Shift runs, the mouse looks, and the
 // page's nav links glide the camera to a station along the floor, up the stair and landing to
 // landing. Hover and click on a station's props do what its notes.input says, through the page's own
 // controls and the bridge, so the page and the room stay two views of one state; F or a click at a
-// station opens its section as the docked panel. The seam with the HUD (WalkHud.jsx) is written at
-// the top of walk.css: attributes on <html> carry the state, 'walk:request' events the HUD's asks.
+// station opens its section as the docked panel.
+//
+// The mouse and the pace are herdr-world's walker's (~/herdr-world/world/walker.js). The mouse is
+// captured (pointer lock on the room's canvas) on entering by the page's control, on a click on the
+// room and on the first step or turn from the keyboard, and every movement turns the view. While it
+// is captured there is no cursor: hover, click and F work from the centre of the view, where a dot
+// shows. Esc lets it go (the browser does that), and it is let go whenever the page needs the
+// cursor: a panel, the table, a dialog, leaving, a lost focus. Where the browser will not capture it
+// (a #walk load, which is no gesture), holding a button and dragging turns the view.
+//
+// The seam with the HUD (WalkHud.jsx) is written at the top of walk.css: attributes on <html> carry
+// the state, 'walk:request' events the HUD's asks.
 //
 // World.jsx loads this chunk on the first request to enter (or a #walk URL), never with the page.
 //
@@ -39,13 +49,24 @@ import { slugify } from '../lib/topics.js';
 const EYE = 1.6;                                    // eye height over the floor or the tread underfoot
 const RADIUS = 0.28;                                // the visitor's footprint
 const BODY = [0.3, 1.85];                           // what collides: from over a step to over the head
-const SPEED = 2.4;                                  // walking, m/s
-const EASE_MOVE = 0.12;                             // starting and stopping, s (time constant)
-const LOOK = 0.0042;                                // radians turned per pixel dragged
+// The pace is herdr-world's walker's: 9, 18 and 30 m/s there, at an eye 2.3 m over its deck. PACE
+// scales them to the same speed on screen at this room's eye (PACE = 1 gives herdr-world's figures).
+// Times and turn rates are its own, unscaled.
+const PACE = EYE / 2.3;
+const WALK = 9 * PACE;                              // m/s, 6.26: reached from rest in WALK_UP
+const JOG = 18 * PACE;                              // 12.52: built to over JOG_UP while a move key stays held
+const RUN = 30 * PACE;                              // 20.87: while Shift is held
+const WALK_UP = 0.15;                               // seconds from rest to walking pace
+const JOG_UP = 1.6;                                 // seconds from walking pace to a jog
+const BRAKE = 0.02;                                 // time constant for a released move key: a run stops in 0.42 m
+const WIDEN = 8;                                    // degrees the lens opens at RUN, from nothing at WALK
+const WIDEN_EASE = 0.12;                            // its time constant
+const LOOK = 0.0022;                                // radians turned per pixel the mouse moves, captured or dragged
 const PITCH_MAX = 1.2;
-const TURN = 1.3;                                   // Q and E: radians a second at first
-const FAST_TURN = 2.6;                              // and once held: a quarter turn takes 0.75 s
-const TURN_UP = 0.5;                                // seconds from the one rate to the other
+const TURN = Math.PI;                               // Q and E: radians a second at first
+const FAST_TURN = (Math.PI * 5) / 3;                // and once held: a quarter turn takes 0.36 s
+const TURN_UP = 0.3;                                // seconds from the one rate to the other
+const GLIDE_MS = 700;                               // a glide by the nav or a click, eased out (quartic)
 const CARD_KEEP = 0.7;                              // the card's footprint, a disc: the nearest stand is a metre from its upright
 const DRAG_PX = 4;                                  // a press that moves less is a click
 const FOV = 60;
@@ -54,6 +75,7 @@ const CLICK_REACH = 7;                              // F or a click acts on a st
 const ENTER_MS = 900;
 const EXIT_MS = 700;
 const SEAT_MS = 700;
+const FREED = 300;                                  // ms after the browser lets the mouse go in which an Escape was the one that did it
 const CELL = 0.05;                                  // the footprint grids
 const HALF = 16.8;                                  // their half extent: the bays' backs are at 16.26
 const N = Math.ceil((2 * HALF) / CELL);
@@ -69,7 +91,7 @@ const PATH = { from: STAIR.from - 7.5, to: 225 + 45 * 6 + G.landingHalf - 0.5, r
 // visitor is not a circle sliding in a distance field: they walk a lane (see lane() in createWalk).
 const TREAD = (STAIR.to - STAIR.from) / STAIR.steps;   // degrees of wall a tread takes
 const RISE = G.first / STAIR.steps;                    // and what it climbs
-const STAIR_SPEED = 0.62;                              // m/s along the stair: 3.6 treads a second, the flight in under eight seconds
+const STAIR_PACE = 0.62 / 2.4;                         // the stair's pace to walking pace (0.62 m/s to 2.4 when it was set): 1.62 m/s, the flight in 3 s
 const STAIR_CLEAR = 0.24;                              // the body on the stair, turned to climb: narrower than on the floor
 const STAIR_EDGE = 0.1;                                // how near the treads' open edge its centre comes
 const APRON = { inner: 11.0 };                         // the floor before the foot, in the path's grid as well: the lane starts on it
@@ -87,7 +109,6 @@ const PANELS = new Set(['table', 'about', 'skills', 'engine', 'projects', 'resum
 const html = () => document.documentElement;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => x * x * (3 - 2 * x);
-const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const angle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;   // a toward b the short way
 const nextFrame = () => new Promise((done) => requestAnimationFrame(() => done()));
 
@@ -111,12 +132,13 @@ function walkY(u) {
   const k = Math.floor(s);
   return RISE * (k + smooth(clamp((s - k - 0.1) / 0.8, 0, 1)));
 }
-// The pace along the lane: walking on the apron and the landing, the stair's own from a tread
-// before the foot to a tread past the top.
-function pace(u) {
+// The pace along the lane, as a share of the stride: the stride itself on the apron and the landing,
+// the stair's own from a tread before the foot to a tread past the top. On the treads a jog or a run
+// climbs no faster than a walk: STAIR_PACE of WALK.
+function pace(u, speed) {
   const a = smooth(clamp((u - (STAIR.from - TREAD)) / (2 * TREAD), 0, 1));
   const b = smooth(clamp((STAIR.to + TREAD - u) / (2 * TREAD), 0, 1));
-  return 1 + (STAIR_SPEED / SPEED - 1) * Math.min(a, b);
+  return 1 + ((STAIR_PACE * WALK) / Math.max(speed, WALK) - 1) * Math.min(a, b);
 }
 const pathInner = (u) => (u < STAIR.from ? APRON.inner : u <= STAIR.to ? STAIR.inner - (STAIR_CLEAR - STAIR_EDGE) : galleryInner(u));
 const onPath = (x, z) => {
@@ -456,7 +478,7 @@ export function createWalk(engine) {
   const landingHash = (i) => exp[exp.length - 1 - i]?.hash ?? null;   // landing 0 (SW) holds the oldest commit
   let plan = null;                                                    // { floor, path, nodes } once built
   const st = { x: 0, z: 10, level: 'floor', stair: false, yaw: 0, pitch: 0, eye: EYE, fov: FOV };  // stair: on the stair's lane
-  const vel = { x: 0, z: 0 };
+  const mo = { speed: 0, dx: 0, dz: 0, widen: 0 };                    // walking: m/s, the way (unit), the lens opened (degrees)
   const keys = new Set();
   let on = false;
   let exitBack = false;
@@ -473,6 +495,10 @@ export function createWalk(engine) {
   let pickRaf = 0;
   let offDrive = null;
   let lift = 0;                                                       // the eye over where it should stand, easing out (a glide stopped on the stair)
+  let look = 'free';                                                  // the mouse: 'mouse' captured, 'free' (a click captures), 'drag' (refused)
+  let freeing = false;                                                // the lock let go by this controller, not by the browser
+  let letGo = -Infinity;                                              // when the browser last let it go by itself (Esc)
+  let probe = null;                                                   // the feet after each sub-step, for the collision probe
   const n = { x: 0, z: 0 };
   const view = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: FOV };
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -777,7 +803,7 @@ export function createWalk(engine) {
     view.pos.set(st.x, glide?.eyeY ?? (seated ? st.eye : feet() + EYE + lift), st.z);
     euler.set(st.pitch, st.yaw, 0, 'YXZ');
     view.quat.setFromEuler(euler);
-    view.fov = st.fov;
+    view.fov = st.fov + mo.widen;
   }
   function commit() {
     aim();
@@ -796,16 +822,16 @@ export function createWalk(engine) {
     const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
     const len = curve.getLength();
     const samples = curve.getSpacedPoints(Math.max(2, Math.ceil(len / 0.1)));
-    const dur = ms ?? clamp(550 + (len / 5.5) * 1000, 700, 4500);
-    glide = { samples, len, t0: null, dur, from: { yaw: st.yaw, pitch: st.pitch, fov: st.fov }, end, eyeY: samples[0].y };
-    vel.x = 0;
-    vel.z = 0;
+    const dur = ms ?? GLIDE_MS;
+    glide = { samples, len, t0: null, dur, from: { yaw: st.yaw, pitch: st.pitch, fov: st.fov + mo.widen }, end, eyeY: samples[0].y };
+    mo.speed = 0;
+    mo.widen = 0;
     engine.wake();
   }
   function stepGlide(now) {
     if (glide.t0 === null) glide.t0 = now;
     const u = clamp((now - glide.t0) / glide.dur, 0, 1);
-    const e = easeInOut(u);
+    const e = 1 - (1 - u) ** 4;                                       // eased out, as herdr-world's glides are
     const S = glide.samples;
     const s = e * (S.length - 1);
     const i = Math.min(S.length - 2, Math.floor(s));
@@ -814,21 +840,10 @@ export function createWalk(engine) {
     st.z = p.z;
     glide.eyeY = p.y;
     const { from, end } = glide;
-    if (glide.len < 1.5) {
-      st.yaw = angle(from.yaw, end.yaw, e);
-      st.pitch = from.pitch + (end.pitch - from.pitch) * e;
-    } else {
-      const ahead = S[Math.min(S.length - 1, i + 12)];
-      const dx = ahead.x - p.x;
-      const dz = ahead.z - p.z;
-      const dl = Math.hypot(dx, dz);
-      const yawT = dl > 0.2 ? Math.atan2(-dx, -dz) : end.yaw;
-      const pitchT = dl > 0.2 ? clamp(Math.atan2(ahead.y - p.y, dl) * 0.6, -0.35, 0.35) : end.pitch;
-      const w0 = 1 - smooth(Math.min(1, u / 0.2));
-      const w1 = smooth(clamp((u - 0.65) / 0.35, 0, 1));
-      st.yaw = angle(angle(yawT, from.yaw, w0), end.yaw, w1);
-      st.pitch = (pitchT * (1 - w0) + from.pitch * w0) * (1 - w1) + end.pitch * w1;
-    }
+    // The view turns straight from where it looked to the end's, on the same ease as the feet, as
+    // herdr-world's glides do: steered along the route in 700 ms it whipped round every corner.
+    st.yaw = angle(from.yaw, end.yaw, e);
+    st.pitch = from.pitch + (end.pitch - from.pitch) * e;
     st.fov = from.fov + ((end.fov ?? FOV) - from.fov) * e;
     if (u >= 1) {
       st.x = end.x;
@@ -870,30 +885,24 @@ export function createWalk(engine) {
 
   // ---- walking ----
 
-  // A stride, in steps of 8 cm at most. Returns how far the visitor went, and how far they walked
-  // by their own reckoning: the same off the stair, the stride asked for on it (the lane shortens
-  // it, and the speed kept for the next frame must not shrink with it).
+  // A stride, in steps of 8 cm at most, so a run's stride (35 cm in a 60 Hz frame, 2 m in the
+  // longest frame tick allows) never steps over a wall, the card's disc, the parapet or a tread's
+  // edge: each step starts clear by CLEAR and goes less than that. Returns how far the visitor went.
   function stride(dx, dz) {
     const k = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.08));
     const x0 = st.x;
     const z0 = st.z;
-    let wx = 0;
-    let wz = 0;
     for (let s = 0; s < k; s += 1) {
-      const x = st.x;
-      const z = st.z;
       if (!st.stair) caught(dx / k, dz / k);
       if (st.stair && laneStep(dx / k, dz / k)) {
-        wx += dx / k;
-        wz += dz / k;
+        probe?.push([st.x, st.z, st.level, st.stair]);
         continue;
       }
       if (st.stair) continue;  // the lane is shut ahead
       stepOnce(dx / k, dz / k);
-      wx += st.x - x;
-      wz += st.z - z;
+      probe?.push([st.x, st.z, st.level, st.stair]);
     }
-    return [st.x - x0, st.z - z0, wx, wz];
+    return [st.x - x0, st.z - z0];
   }
   // Onto the lane: from the apron heading up the stair, from the landing heading down it, within
   // LANE.heading of its line and LANE.reach of its span. The lane then draws the visitor in.
@@ -935,7 +944,7 @@ export function createWalk(engine) {
     }
     // A step aside is not a step along.
     const go = Math.abs(along) < LANE.heading * d ? 0 : Math.sign(along) * Math.min(Math.abs(along) * 2, d);
-    const u2 = u + (go * pace(u)) / (r * RAD);
+    const u2 = u + (go * pace(u, mo.speed)) / (r * RAD);
     if (u2 < LANE.from || u2 > LANE.to) {                           // off its end: the lane's ends stand in the open
       st.stair = false;
       st.level = u2 < STAIR.from ? 'floor' : 'path';
@@ -1005,9 +1014,46 @@ export function createWalk(engine) {
     spin.at = now;
     engine.wake();
   }
+  // A frame's walk, herdr-world's curve (walker.js update()): a move key brings the visitor from
+  // rest to WALK in WALK_UP, then builds to JOG over JOG_UP while it stays held; Shift runs at RUN;
+  // a release brakes (BRAKE), the last of the stride taken as it dies away. The lens opens with
+  // speed over WALK. Returns true while anything moved.
+  function walkFor(dt) {
+    const fwd = (held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0);
+    const side = (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0);
+    let go = 0;
+    if (fwd || side) {
+      const s = Math.sin(st.yaw);
+      const c = Math.cos(st.yaw);
+      const tx = -s * fwd + c * side;
+      const tz = -c * fwd - s * side;
+      const l = Math.hypot(tx, tz);
+      mo.dx = tx / l;
+      mo.dz = tz / l;
+      if (held('ShiftLeft', 'ShiftRight')) mo.speed = RUN;
+      else if (mo.speed < WALK) mo.speed = Math.min(WALK, mo.speed + (WALK * dt) / WALK_UP);
+      else if (mo.speed > JOG) mo.speed = Math.max(JOG, mo.speed - (RUN * dt) / WALK_UP);
+      else mo.speed = Math.min(JOG, mo.speed + ((JOG - WALK) * dt) / JOG_UP);
+      go = mo.speed * dt;
+    } else if (mo.speed > 0) {
+      const next = mo.speed * Math.exp(-dt / BRAKE);
+      go = (mo.speed - next) * BRAKE;
+      mo.speed = next < 0.01 ? 0 : next;
+    }
+    const was = mo.widen;
+    const target = (WIDEN * Math.max(0, mo.speed - WALK)) / (RUN - WALK);
+    const next = target + (mo.widen - target) * Math.exp(-dt / WIDEN_EASE);
+    mo.widen = Math.abs(next - target) < 0.01 ? target : next;
+    if (lift) lift = Math.abs(lift) < 0.003 ? 0 : lift * Math.exp(-dt / 0.09);
+    if (go > 0) {
+      const [mx, mz] = stride(mo.dx * go, mo.dz * go);
+      if (mx || mz) pinned = false;
+    }
+    return go > 0 || mo.widen !== was || lift !== 0;
+  }
   function tick(now) {
     if (!on || !plan) return false;
-    const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
+    const dt = last ? clamp((now - last) / 1000, 0, 0.1) : 1 / 60;    // a stalled tab is not a long stride
     last = now;
     if (glide) {
       stepGlide(now);
@@ -1023,42 +1069,14 @@ export function createWalk(engine) {
       else last = 0;
       return turned;
     }
-    const fwd = (held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0);
-    const side = (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0);
-    let tx = 0;
-    let tz = 0;
-    if (fwd || side) {
-      const s = Math.sin(st.yaw);
-      const c = Math.cos(st.yaw);
-      tx = -s * fwd + c * side;
-      tz = -c * fwd - s * side;
-      const l = Math.hypot(tx, tz);
-      tx = (tx / l) * SPEED;
-      tz = (tz / l) * SPEED;
-    }
-    const k = 1 - Math.exp(-dt / EASE_MOVE);
-    vel.x += (tx - vel.x) * k;
-    vel.z += (tz - vel.z) * k;
-    if (lift) lift = Math.abs(lift) < 0.003 ? 0 : lift * Math.exp(-dt / 0.09);
-    if (!fwd && !side && Math.hypot(vel.x, vel.z) < 0.02) {
-      vel.x = 0;
-      vel.z = 0;
-      if (lift || turned) {                                            // still settling onto the tread, or turning on the spot
-        commit();
-        return true;
-      }
+    const moved = walkFor(dt);
+    if (!moved && !turned) {
       last = 0;
       after();
       return false;
     }
-    const [mx, mz, wx, wz] = stride(vel.x * dt, vel.z * dt);
-    if (mx || mz) pinned = false;
-    if (dt > 0) {
-      vel.x = wx / dt;
-      vel.z = wz / dt;
-    }
     commit();
-    track();
+    if (moved) track();
     return true;
   }
 
@@ -1118,7 +1136,7 @@ export function createWalk(engine) {
     }
     hovered = t;
     if (t?.station === 'card') tilt(t);
-    cursor(drag?.moved ? 'grabbing' : t && t.station !== 'sky' ? 'pointer' : 'grab');
+    cursor(drag?.moved ? 'grabbing' : t && t.station !== 'sky' ? 'pointer' : look === 'drag' ? 'grab' : '');
   }
   function cursor(c) {
     if (canvas.style.cursor !== c) canvas.style.cursor = c;      // a style write invalidates the page's layout; only on change
@@ -1139,6 +1157,7 @@ export function createWalk(engine) {
     if (id === 'education') page.view('education');
     else if (id === 'resume') page.view('experience');
     keys.clear();
+    free();
     html().setAttribute('data-walk-panel', id);
     if (commitHash) showCommit(commitHash);
     return true;
@@ -1163,10 +1182,11 @@ export function createWalk(engine) {
     const behind = new THREE.Vector3(cam.pos[0], 0, cam.pos[2] + 0.95).applyMatrix4(f);
     const [bx, bz] = snap('floor', behind.x, behind.z);
     seated = { back: { x: st.x, z: st.z, level: st.level, yaw: st.yaw, pitch: st.pitch } };
+    free();
     const stand = { x: bx, z: bz, level: 'floor' };
     const pts = route(stand);
     pts.push(eye);
-    glideAlong(pts, { x: eye.x, z: eye.z, level: 'floor', yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(d.y), fov: cam.fov ?? 55, eye: eye.y }, SEAT_MS + 300 * Math.max(0, pts.length - 2));
+    glideAlong(pts, { x: eye.x, z: eye.z, level: 'floor', yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(d.y), fov: cam.fov ?? 55, eye: eye.y }, SEAT_MS);
     seated.stand = stand;
     html().setAttribute('data-walk-panel', 'table');
   }
@@ -1206,23 +1226,98 @@ export function createWalk(engine) {
     html().removeAttribute('data-walk-panel');
   }
 
+  // ---- the mouse ----
+
+  // Captured, the mouse turns the view; the page needs it free while a panel, the table's match or
+  // a dialog is open (herdr-world's busy()).
+  const captured = () => document.pointerLockElement === canvas;
+  const busy = () => !!(panel() || seated || $('[aria-modal="true"]') || html().getAttribute('data-match') === 'open');
+  const middle = () => {
+    const r = canvas.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
+  function setLook(v) {
+    look = v;
+    if (on) html().setAttribute('data-walk-look', v);
+    if (!captured()) cursor(hovered && hovered.station !== 'sky' ? 'pointer' : v === 'drag' ? 'grab' : '');
+  }
+  // Only from a gesture (a #walk load is none: the browser would refuse), and not while busy.
+  function grab() {
+    if (!on || busy() || captured() || !canvas.requestPointerLock) return;
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
+    const refused = () => {
+      if (on && !captured()) setLook('drag');
+    };
+    try {
+      canvas.requestPointerLock()?.catch?.(refused);
+    } catch {
+      refused();
+    }
+  }
+  function free() {
+    if (!captured()) return;
+    freeing = true;
+    document.exitPointerLock();
+  }
+  function onLock() {
+    if (captured()) {
+      if (!on || busy()) {                                            // asked for before a panel opened
+        free();
+        return;
+      }
+      drag = null;
+      setLook('mouse');
+      pointer = middle();
+      schedulePick();
+      return;
+    }
+    if (!freeing) letGo = performance.now();
+    freeing = false;
+    if (!on) return;
+    setLook(canvas.requestPointerLock ? 'free' : 'drag');
+    pointer = null;
+    hover(null);
+  }
+  function onLockError() {
+    if (on && !captured()) setLook('drag');
+  }
+  // Escape while captured, or the one the browser just let the mouse go on, frees the cursor and is
+  // not "read as page" (WalkHud skips an Escape already handled).
+  function onEscape(e) {
+    if (e.key !== 'Escape' || !on) return;
+    if (!captured() && performance.now() - letGo > FREED) return;
+    e.preventDefault();
+    free();
+  }
+
   // ---- input ----
 
   const editable = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
   const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   const LOOKS = new Set(['KeyQ', 'KeyE']);
+  const SHIFT = new Set(['ShiftLeft', 'ShiftRight']);
+  // A click at what is under the cursor (or the centre, captured): act on it if near, else go to it.
+  function reach(t) {
+    if (t.station !== near && reachOf(t.station) > CLICK_REACH) goTo(t.station);
+    else act(t.station, t.tag);
+  }
   function onKeyDown(e) {
     if (!on || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || editable(e.target)) return;
     if (panel() || $('[aria-modal="true"]')) return;
-    if (MOVE.has(e.code) || LOOKS.has(e.code)) {
+    if (SHIFT.has(e.code)) keys.add(e.code);
+    else if (MOVE.has(e.code) || LOOKS.has(e.code)) {
       e.preventDefault();
       if (!seated) halt();
+      if (!last && MOVE.has(e.code)) last = e.timeStamp;              // the stride starts at the press, not the next frame
       keys.add(e.code);
       if (LOOKS.has(e.code)) respin(e.timeStamp);
+      if (!e.repeat) grab();
       engine.wake();
     } else if (e.code === 'KeyF' && !e.repeat) {
       e.preventDefault();
-      if (pinned || near === 'card' || near === 'sky' || reachOf(near) <= CLICK_REACH) act(near, null);  // arrived, in reach, or the card (in sight from the whole floor)
+      const t = captured() && !glide ? pick(middle().x, middle().y) : null;
+      if (t) reach(t);                                                // captured: what the centre is on, as a click there
+      else if (pinned || near === 'card' || near === 'sky' || reachOf(near) <= CLICK_REACH) act(near, null);  // arrived, in reach, or the card (in sight from the whole floor)
       else goTo(near);
     }
   }
@@ -1233,14 +1328,30 @@ export function createWalk(engine) {
   const drop = () => {
     keys.clear();
     respin(performance.now());
+    free();
   };
   function onDown(e) {
     if (!on || e.button !== 0 || !e.isPrimary) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false };
-    canvas.setPointerCapture?.(e.pointerId);
+    try {
+      if (!captured()) canvas.setPointerCapture?.(e.pointerId);
+    } catch {
+      // A lock being taken or let go refuses a capture; the drag works without it.
+    }
   }
   function onMove(e) {
     if (!on) return;
+    if (captured()) {                                                 // every movement looks; a glide steers the view itself
+      if (glide) return;
+      st.yaw -= e.movementX * LOOK;
+      st.pitch = clamp(st.pitch - e.movementY * LOOK, -PITCH_MAX, PITCH_MAX);
+      if (st.pitch > 0.9) pinned = false;                             // looking up at the oculus
+      commit();
+      track();
+      pointer = middle();
+      schedulePick();
+      return;
+    }
     pointer = { x: e.clientX, y: e.clientY };
     if (drag && e.pointerId === drag.id) {
       if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > DRAG_PX) {
@@ -1266,25 +1377,24 @@ export function createWalk(engine) {
     if (!drag || e.pointerId !== drag.id) return;
     const was = drag;
     drag = null;
-    cursor('grab');
     if (was.moved) {
+      cursor(look === 'drag' ? 'grab' : '');
       schedulePick();
       return;
     }
-    if (panel()) {
-      close();
-      return;
+    if (panel()) close();
+    else if (!glide) {
+      const spot = captured() ? middle() : { x: e.clientX, y: e.clientY };
+      const t = pick(spot.x, spot.y);
+      if (t) reach(t);
     }
-    if (glide) return;
-    const t = pick(e.clientX, e.clientY);
-    if (!t) return;
-    if (t.station !== near && reachOf(t.station) > CLICK_REACH) goTo(t.station);
-    else act(t.station, t.tag);
+    grab();                                                           // a click on the room captures the mouse, unless it opened a panel
   }
   function onCancel() {
     drag = null;
   }
   function onLeave() {
+    if (captured()) return;
     pointer = null;
     if (!drag) hover(null);
   }
@@ -1319,11 +1429,13 @@ export function createWalk(engine) {
     restoreScroll = null;
     if (mode) setTimeout(() => { if (!on) history.scrollRestoration = mode; }, 0);
   }
-  // The panel can go without the controller (the HUD closes the table's when the match is done).
+  // The panel can go without the controller (the HUD closes the table's when the match is done). A
+  // panel or the docked match opened by anyone lets the mouse go.
   const watch = new MutationObserver(() => {
     if (on && seated && !panel()) stand();
+    if (on && busy()) free();
   });
-  watch.observe(html(), { attributes: true, attributeFilter: ['data-walk-panel'] });
+  watch.observe(html(), { attributes: true, attributeFilter: ['data-walk-panel', 'data-match'] });
   window.addEventListener('popstate', onPop);
 
   // The card casts the room's shadows (two spots by night, the sun by day), and the engine draws
@@ -1351,6 +1463,9 @@ export function createWalk(engine) {
     window[m]('keyup', onKeyUp);
     window[m]('blur', drop);
     window[m]('click', onNav, true);
+    window[m]('keydown', onEscape, true);
+    document[m]('pointerlockchange', onLock);
+    document[m]('pointerlockerror', onLockError);
     canvas[m]('pointerdown', onDown);
     canvas[m]('pointermove', onMove);
     canvas[m]('pointerup', onUp);
@@ -1367,8 +1482,8 @@ export function createWalk(engine) {
     const s = standAt(id);
     Object.assign(st, s, { stair: false, eye: EYE, fov: FOV });
     lift = 0;
-    vel.x = 0;
-    vel.z = 0;
+    mo.speed = 0;
+    mo.widen = 0;
     glide = null;
     seated = null;
     on = true;
@@ -1390,7 +1505,8 @@ export function createWalk(engine) {
     eyeTo();
     listen(true);
     offDrive = engine.drive(tick);
-    canvas.style.cursor = 'grab';
+    setLook(canvas.requestPointerLock ? 'free' : 'drag');
+    grab();                                                           // entered by the page's control: a gesture
   }
   function exit({ fromPop = false, quiet = false } = {}) {
     if (!on) return;
@@ -1399,6 +1515,10 @@ export function createWalk(engine) {
     seated = null;
     drag = null;
     keys.clear();
+    mo.speed = 0;
+    mo.widen = 0;
+    free();
+    freeing = false;
     spin.way = 0;
     spin.owed = false;
     leave(hovered);
@@ -1410,7 +1530,7 @@ export function createWalk(engine) {
     offDrive?.();
     offDrive = null;
     canvas.style.cursor = '';
-    for (const a of ['data-walk-panel', 'data-walk', 'data-walk-station']) html().removeAttribute(a);
+    for (const a of ['data-walk-panel', 'data-walk', 'data-walk-station', 'data-walk-look']) html().removeAttribute(a);
     engine.setView(null, quiet ? 0 : EXIT_MS);
     emit('card', { eye: null });                                       // the card back to its document pose
     if (fromPop || quiet || window.location.hash !== '#walk') return;
@@ -1429,8 +1549,38 @@ export function createWalk(engine) {
     enter,
     exit,
     goTo,
-    state: () => ({ on, ...st, eyeY: view.pos.y, near, panel: panel(), seated: !!seated, gliding: !!glide, moving: keys.size > 0 || Math.hypot(vel.x, vel.z) > 0, plan: plan && { tris: plan.tris, ms: Math.round(plan.ms), nodes: plan.nodes.length } }),
-    debug: () => plan && { N, CELL, HALF, floor: plan.floor, path: plan.path, nodes: plan.nodes, lane: { ...LANE, ...plan.lane }, scene: engine.inspect().scene },
+    state: () => ({ on, ...st, eyeY: view.pos.y, fovSeen: view.fov, near, panel: panel(), seated: !!seated, gliding: !!glide, glideMs: glide?.dur ?? null, speed: mo.speed, look, captured: captured(), hover: hovered?.station ?? null, moving: [...keys].some((k) => !SHIFT.has(k)) || mo.speed > 0, plan: plan && { tris: plan.tris, ms: Math.round(plan.ms), nodes: plan.nodes.length } }),
+    debug: () => plan && {
+      N, CELL, HALF, CLEAR, STAIR_CLEAR, WALK, JOG, RUN, floor: plan.floor, path: plan.path, nodes: plan.nodes, lane: { ...LANE, ...plan.lane }, scene: engine.inspect().scene,
+      room: (level, x, z) => room(gridOf(level), x, z),
+      span: laneAt,
+      // The collision probe: from `from` (x, z, level, stair) facing `yaw`, `frames` frames of `dt` s
+      // with the keys `held`; the feet after every sub-step, the speed and the feet after each frame.
+      // The walker is left at rest where it ends.
+      run({ from, yaw, held: codes, dt, frames }) {
+        if (from) Object.assign(st, from);
+        if (yaw !== undefined) st.yaw = yaw;
+        glide = null;
+        keys.clear();
+        for (const c of codes) keys.add(c);
+        mo.speed = 0;
+        probe = [[st.x, st.z, st.level, st.stair]];
+        const speeds = [];
+        const ends = [];
+        for (let k = 0; k < frames; k += 1) {
+          walkFor(dt);
+          speeds.push(mo.speed);
+          ends.push([st.x, st.z]);
+        }
+        const steps = probe;
+        probe = null;
+        keys.clear();
+        mo.speed = 0;
+        mo.widen = 0;
+        commit();
+        return { steps, speeds, ends };
+      },
+    },
     dispose() {
       exit({ quiet: true });
       watch.disconnect();
