@@ -49,3 +49,8 @@ implementation-notes.md
 SPEC.md
 REVIEW.md
 VERIFICATION.md
+
+# World models: Blender's compiled Python and the side-by-side evidence renders
+__pycache__/
+*.pyc
+world-models/evidence/

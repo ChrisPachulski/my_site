@@ -1,5 +1,30 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import MagicCardFace from './MagicCardFace.jsx';
+import { ROLE, HERO } from '../content/site.js';
+import { emit, isLive, notLive, watchLive } from '../world/bridge.js';
+
+// Walk mode's entry control and HUD: fetched only once the room is live. A failed request, the
+// script or its stylesheet (Vite's CSS preload rejects the same promise), leaves the page as it
+// is without the room's walk mode, as App.jsx does for World.
+const WalkHud = lazy(() => import('./WalkHud.jsx').catch(() => ({ default: NoWalk })));
+
+// Without the HUD there is no way back out of walk mode (no Read as page, no Escape, no walk.css),
+// so a #walk link or Back into #walk is turned straight back into the page.
+function NoWalk() {
+  useEffect(() => {
+    const html = document.documentElement;
+    const out = () => {
+      if (html.getAttribute('data-walk') !== 'on') return;
+      const asked = new CustomEvent('walk:request', { cancelable: true, detail: { action: 'exit' } });
+      if (window.dispatchEvent(asked)) ['data-walk-panel', 'data-walk', 'data-walk-station'].forEach((a) => html.removeAttribute(a));
+    };
+    out();
+    const mo = new MutationObserver(out);
+    mo.observe(html, { attributes: true, attributeFilter: ['data-walk'] });
+    return () => mo.disconnect();
+  }, []);
+  return null;
+}
 
 /* ───────── MTG Card with cursor-tracking tilt + glow follow ─────────
    The card content lives in MagicCardFace (shared with the contact
@@ -20,8 +45,9 @@ function MagicCard() {
       el.style.transform = `perspective(1100px) rotateX(${rx}deg) rotateY(${ry}deg) translateZ(0)`;
       el.style.setProperty('--mx', `${x * 100}%`);
       el.style.setProperty('--my', `${y * 100}%`);
+      emit('card', { tilt: { x: x * 2 - 1, y: y * 2 - 1 } });
     };
-    const onLeave = () => { el.style.transform = ''; };
+    const onLeave = () => { el.style.transform = ''; emit('card', { tilt: { x: 0, y: 0 } }); };
     const attach = () => {
       el.addEventListener('mousemove', onMove);
       el.addEventListener('mouseleave', onLeave);
@@ -48,31 +74,49 @@ function HeroTerminal({ variant }) {
   return <MagicCard />;
 }
 
+// In the live room's split the page's own card is hidden (world.css) and the room's card stands
+// to the right of the document column: the pointer over that side tilts it and a click turns it
+// over. The keyboard turns it with a button that exists only while the room is live.
 function Hero({ heroVariant }) {
+  const live = useSyncExternalStore(watchLive, isLive, notLive);
+  const [flipped, setFlipped] = useState(false);
+  const turn = () => { setFlipped(!flipped); emit('card', { flipped: !flipped }); };
+  const station = (e) => {
+    const wrap = e.currentTarget.querySelector('.wrap').getBoundingClientRect();
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientX > wrap.right && { x: ((e.clientX - wrap.right) / (r.right - wrap.right)) * 2 - 1, y: ((e.clientY - r.top) / r.height) * 2 - 1 };
+  };
+  const onMove = (e) => emit('card', { tilt: station(e) || { x: 0, y: 0 } });
+  const onLeave = () => emit('card', { tilt: { x: 0, y: 0 } });
+  const onClick = (e) => { if (station(e)) turn(); };
   return (
-    <section className="hero" id="home">
+    <section className="hero" id="home" {...(live && { onPointerMove: onMove, onPointerLeave: onLeave, onClick })}>
       <div className="hero-ignite" aria-hidden="true" />
       <div className="wrap">
         <div className="hero-grid">
           <div>
             <h1 className="hero-headline hl">
-              <span className="sub">Sr Economic Analyst · Analytics Engineer</span>
-              <span className="hl-line" style={{ '--d': '0.1s' }}>Turning messy <span className="italic ignite" style={{ '--di': '0.4s' }}>data</span></span>
-              <span className="hl-line" style={{ '--d': '0.2s' }}>into decisions</span>
-              <span className="hl-line" style={{ '--d': '0.3s' }}>worth <span className="italic ignite" style={{ '--di': '0.6s' }}>shipping</span>.</span>
+              <span className="sub">{ROLE}</span>
+              <span className="hl-line" style={{ '--d': '0.1s' }}>{HERO.headline[0].before}<span className="italic ignite" style={{ '--di': '0.4s' }}>{HERO.headline[0].pivot}</span></span>
+              <span className="hl-line" style={{ '--d': '0.2s' }}>{HERO.headline[1].before}</span>
+              <span className="hl-line" style={{ '--d': '0.3s' }}>{HERO.headline[2].before}<span className="italic ignite" style={{ '--di': '0.6s' }}>{HERO.headline[2].pivot}</span>{HERO.headline[2].after}</span>
             </h1>
             <p className="hero-lede hl-fade" style={{ '--d': '0.55s' }}>
-              I'm <strong>Chris Pachulski</strong>: I turned a hobby into a career. Co-founded MTGBAN, a Magic: The Gathering arbitrage engine that grew to 500+ subscribers, while spending 7+ years shipping analytics pipelines across 5 industries for Ad.Net, Mozilla, SPINS, and Providencia. Now I'm a <strong>Senior Economic Analyst at Wizards of the Coast</strong>, working on the game I built a business around.
+              {HERO.lede.map((s, i) => (typeof s === 'string' ? s : <strong key={i}>{s.strong}</strong>))}
             </p>
             <div className="hero-cta hl-fade" style={{ '--d': '0.72s' }}>
               <div className="hero-actions">
                 <a href="#contact" className="btn btn-primary mono">Let's talk <span className="arrow">→</span></a>
                 <a href="#portfolio" className="btn mono">View case studies</a>
                 <a href="/cv/Chris_Pachulski_Resume.pdf" className="btn mono" download>Download CV <span aria-hidden="true">↓</span></a>
+                {live && <Suspense fallback={null}><WalkHud /></Suspense>}
               </div>
             </div>
           </div>
-          <div className="hl-card"><HeroTerminal variant={heroVariant} /></div>
+          <div className="hl-card">
+            <HeroTerminal variant={heroVariant} />
+            {live && <button type="button" className="card-turn" aria-pressed={flipped} onClick={turn}>Turn the card over</button>}
+          </div>
         </div>
       </div>
     </section>

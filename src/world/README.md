@@ -1,0 +1,565 @@
+# The room
+
+The 3D room behind the page: a rotunda with a station for each section of the site, built in
+plain three.js (0.187), no scene framework. The page stays the product. Every word is still in
+the prerendered DOM. The canvas is `aria-hidden` decoration, plus an opt-in walk mode. If
+anything here fails, the page falls back to the site as it was.
+
+The build was specified in `SPEC.md` and its gates measured in `implementation-notes.md`. Both
+sit at the repo root and are ignored by git, so the numbers that matter are copied into Budgets
+below. This file describes what is in the code.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `src/components/World.jsx` | The only React surface. Decides what the visitor gets, mounts the canvas or the still, sets `data-world` on `<html>`, feeds scroll, mode and bridge state to the engine, and loads walk mode on request. |
+| `src/world/engine.js` | The runtime: the renderer, the scene for the register on screen (night or day; the other is built at a switch), frames drawn on demand, the document camera, tweens, the halo breath, resize, visibility, context loss, disposal. Its header lists the API. |
+| `src/world/bridge.js` | Page to room. In the main bundle, with no dependencies; with no room it is a no-op store. |
+| `src/world/content.js` | The site's content (`src/content/`, the post catalog, the duelling table's cards) in the shape the stations take. Its checks (and `LIMITS`, what the room can hold) throw one Error naming every problem before any station builds. Plain node can import it. |
+| `src/world/rig.js` | The only module that imports `three`. Colour, fonts, stone and lit materials, canvas signs and text (`canvasTex`, `redraw`, `resFor`, `inkGlow`), `loadModel`. Stations get it as `ctx.rig`. |
+| `src/world/palette.js` | Both registers' colours as CSS strings. The page tokens and accents are copied from `src/styles.css`; the stone, sky and light tones are the room's own. |
+| `src/world/shell.js`, `pantheon.js` | The room itself: floor, wall, bays, gallery and stair, dome and oculus, and the stepped order over them. Also `anchors()` (where each station stands) and `SLOTS`. |
+| `src/world/sky.js`, `lights.js`, `glow.js` | The sky through the oculus and slits, the lights per mode (one hero light per station), selective bloom. |
+| `src/world/stations/` | One module per station; `index.js` imports them all and checks the contract. `_cardface.js` draws the site's card (face and back) for the card, contact and table stations. |
+| `src/world/world.css` | The page over the room: the split layout, the scrims, the hand-over of the page's hero and contact cards to the room's. Loaded with the page. |
+| `src/world/walk.js` | Walk mode's controller, its own chunk. |
+| `src/components/WalkHud.jsx`, `src/world/walk.css` | Walk mode's page side: the entry control, the HUD, the docked panel. The seam between them and `walk.js` is written at the top of `walk.css`. |
+| `src/components/ghostmatch/table-state.js` | The match as the duelling table shows it, emitted by GhostMatch over the bridge. |
+| `world-models/`, `scripts/build-world-models.mjs` | The Blender-modelled props: one script per prop, built to `public/world/models/<prop>.glb`. |
+| `scripts/render-world-stills.mjs` | Renders the fallback stills to `public/world/`. |
+| `scripts/check-world-content.mjs` | Runs `content.js`'s checks first in `npm run build`; content that would not fit fails the build. |
+
+## What a visitor gets
+
+`World.jsx` decides once WebGL2 has been probed, and again when the viewport or a preference
+changes:
+
+| `data-world` | When | What shows |
+|---|---|---|
+| `live` | WebGL2 without a major performance caveat, a viewport at least 1040 px wide, a fine pointer, no reduced-motion preference | The real-time room. Its chunks (three, the engine, the stations) are fetched only now, after hydration. |
+| `still` | A smaller or coarse-pointer screen, reduced motion, or WebGL2 only in software | One prerendered frame of the room (`public/world/room-<night\|day>-<landscape\|portrait>.webp`) at 60% under a full 86% scrim. The layout is unchanged. |
+| absent | No WebGL2, forced colours, or no JavaScript | The page as it was. `world.css` does nothing. |
+
+The server render and the first client render never contain the room, because `App` mounts
+`World` lazily after hydration. Anything that fails sends the visitor to the page as it was:
+the chunk, the context, a shader, a frame, or a station's `update`. `data-world` is cleared,
+the canvas unmounts, and one `console.warn` is logged. A lost WebGL context is restored by the
+engine. `world.css` is screen-only and off in print and forced colours.
+
+At 1040 px and up, where the room will run, each home section takes the hero's split. The
+layout does not wait for the room: a script in the page's head (`vite.config.js`,
+`SPLIT_GUESS`) runs `World.jsx`'s media queries and WebGL2 probe and sets `data-world-split`
+on `<html>` before the first paint. `World.jsx` removes it, keeping the visitor's place, when
+the room is not to run or fails. The document sits in a column on one side, over a side
+scrim, and the station is on the other side:
+
+- document on the left: hero, skills, projects, writing
+- document on the right: about, MTGBAN, resume, contact
+
+The scrims are 72% of the page colour on document sides at night and 86% on the hero. By day
+every scrim is 92%, and the header bar is 97% in both registers. A live window narrower than
+1040 px keeps the page as it was, over a full scrim.
+
+## The document camera
+
+`engine.SECTIONS` maps each page section to the station whose `doc` camera is its pose. `railAt()` in
+`World.jsx` turns native scroll into a place on that rail: a whole number while a section
+holds the screen, a fraction while the next one rises into view. There is no scroll-jacking or
+snapping. Each end is fitted to the screen as it is (Phase 8), and the engine owns the path between
+them and when the camera is on it (Phase 7):
+
+- **Fit** (`fit()` in `engine.js`; Phase 8). Each station declares a `subject`, a box (or several)
+  in its own frame round the props that carry its section, beside its `cams`. `World.jsx`
+  measures the room side of the screen per section, `regionsAt()`:
+  - the viewport less the nav, and less the section's column or the solid scrim beside it
+    (`--world-solid`) where that is wider;
+  - for the match, the part left of its dock;
+  - then it passes these to `engine.setRegions()` on every scroll frame (a no-op unless they changed).
+
+  From the `doc` pose's own place, the camera looks at the subject's centre. The focal length is
+  set so the subject's projected box fills 84% of the region on its tighter axis, and a lens shift
+  (`setViewOffset`) puts the box's centre on the region's centre. A shifted lens keeps the camera's
+  place and the subject's perspective, so the composition follows the column's side and the
+  screen's aspect without moving the camera into anything.
+  - The field is held between 12 and 96 degrees.
+  - Without the split layout (under 1040 px) there are no regions, and the authored pose stands.
+  - The fit is redone on a resize, a register switch, or a change of region. Moves interpolate the
+    shift and the field with the aim.
+  - `storyboard/qa-rail.mjs framing` measures the result from the live camera and the page.
+
+- **Path** (`travel()` in `engine.js`). Each move draws back, turns and goes in. The position runs
+  on a spline through two pulled-back knots, each 4 m behind its end pose, kept 5.5 to 8.5 m from
+  the centre and 0.8 m higher, so the middle of a move stands in the open floor and looks across the
+  room rather than along a wall. The heading turns from the first station to the next over the
+  middle of the move, the short way unless the two are more than 150 degrees apart, in which case it
+  turns the way the camera travels. The fov widens by up to 8 degrees mid-move. `MOVES` overrides
+  this per move where the defaults framed a pier, the stair or the card's back (about to skills,
+  skills to feature, writing to contact).
+- **Follow.** The rail chases the scroll position with a critically damped follow (`FOLLOW_S`
+  0.18 s, no overshoot), capped per move so the camera never passes 60 m/s or 600 degrees a
+  second on that move's fastest stretch (`CAM_MAX`): a fast wheel drags the camera through the
+  room at a pace the eye can follow, rather than letting it skip. It stops requesting frames once
+  it is within `SETTLED` of the scroll position.
+- **Jump.** A nav link, a hash link, or the page moving more than `JUMP_GAP` (1.2) sections at
+  once while the camera is at rest is one direct move from where the camera is to the target's
+  pose, 0.9 to 1.7 s by distance and turn, without the stations in between. If the page keeps
+  moving, the jump's end follows it, and a lock keeps the jump's way round from flipping. `World.jsx` catches the click and calls
+  `engine.jump(i)`, then ignores the smooth scroll's own scroll events until it lands.
+- **No pops.** A docHide sign wants to change once the camera is leaving its station or arriving
+  at it: the rail is within a section of the sign, and so is the end of the move under way. The
+  change is made out of the frame, or from a third of the way into the move under way. One still
+  waiting when a move ends is made on the next move's first frame. It falls to rest only when the
+  camera never got that far. The light pool fades a leaving light out over 200 ms, then the next
+  one in, slot by slot.
+- **Probe.** In development only, `engine.probe` (and `window.__world`) gives `poseAt(t)` (with the
+  lens shift), `jumpPose`, `poseOf('edu'|'table')`, `subjects()`, `lens()` (the projection's off-axis terms: 0 in
+  walk mode) and `state()`;
+  `storyboard/qa-rail.mjs` uses it for the gates.
+
+Two state-driven moves override the rail, each eased over 600 ms on the same path:
+
+- resume `view: 'education'` moves the resume section's camera to the education bay (`education.cams.doc`, fitted
+  to the resume section's region);
+- the GhostMatch match open on the page holds the table's `doc` camera (fitted to the room left of the
+  match's dock) until it closes.
+
+The mode switch (Office hours / After hours) crossfades the room on the page's own colour
+transition. Only one register is in memory: the other is built at the switch, under a held frame
+of the outgoing one, and the old one is freed (see [Budgets](#budgets) for what that costs).
+
+Frames are drawn only on input (scroll, resize, a mode change, a bridge change, a tween). The
+one exception is the halo breath: the wall's violet slot and, by night, the card's aura, a
+colour-only sine with a 7 s period, drawn at 10 fps while the tab is visible and the canvas is
+on screen.
+
+## The station contract
+
+A station is a module in `src/world/stations/` that exports:
+
+- `id`: the same as its key in `stations/index.js`.
+- `build(ctx)`: returns a `THREE.Group`, or a promise of one; the engine awaits it. The group is
+  built in the station's local frame, and the engine places it at the station's anchor
+  (`shell.anchors()`). For a bay, that frame has the mouth's centre on the floor at the origin, the
+  bay running back to z = -3.5, and the visitor at +z. The card, the resume gallery and the sky use the
+  world frame.
+- `cams`: `walk` and `close` are required (`index.js` checks). Two others matter:
+  - `doc` is required for a station on the document rail. It is also the education bay's pose
+    for the resume section's Education view and the table's pose while a match is open.
+  - `doc-day` replaces `doc` by day.
+
+  Each camera is `{ pos, look, fov }`, and the engine reads only those three. The `side`,
+  `hide` and `mode` keys some cameras carry are notes from the storyboard. Walk mode also reads
+  `table.cams.seat`.
+- `notes`: `see`, `input`, `modelled`, `content`, `fallback` in plain words. Nothing reads it at run time.
+  `notes.input` is the binding description of what the station's inputs do.
+- `hero` (optional): replaces the station's default hero light in `lights.js`. The engine
+  reads it straight after `build`.
+- `subject` (optional): what the `doc` camera fits to the room side of the screen (Phase 8).
+  It is a box `{ min, max }`, or an array of boxes, given in the same frame as `build`'s group:
+  - the station's local frame for a bay;
+  - the world frame for the card and the resume gallery.
+
+  Several boxes fit the union of their corners. They are for props apart from each other, or along
+  a curve, where one box would be mostly the empty space between them.
+  - **Who reads it.** When a room is built, `engine.js` (`buildRoom`) turns it into world
+    corners. `fit()` then aims the `doc` pose at their centre and sets the focal length and lens
+    shift from the region `World.jsx` measures. `storyboard/qa-rail.mjs framing` reads the same
+    corners through `probe.subjects()`.
+  - **Which stations.** A station on the document rail declares one, and so do education and
+    the table (their `doc` poses are the Education view and the match's hold).
+  - **Without one**, the authored `doc` pose stands unfitted.
+
+`ctx` is `{ THREE, rig, palette, mode, content, state, landings, anchor, asset, texture, tween,
+shell: { parts } }`:
+
+- `mode` is `'night'` or `'day'`.
+- `state` is the whole bridge snapshot at build, keyed by station.
+- `asset(path)` resolves a `public/` path against the site's base URL.
+- `texture(url)` loads an sRGB texture that the build waits for.
+
+Text is never put in a model: every word is drawn on a canvas texture from `content`, in the
+site's own type families (`rig.font`).
+
+**`group.userData.update(state)`.** The engine calls it with one argument, the station's own
+bridge state:
+
+- It is called on every change, and with the current snapshot right after a register is built
+  or switched in (a mode switch, a context restore).
+- The education station takes the resume state. Sky takes nothing. The table takes the match
+  state from GhostMatch.
+- The same state twice must not restart a move.
+- A throw from `update` drops the visitor to the page as it was.
+
+**`ctx.tween(ms, step)`**, which returns `cancel`:
+
+- `step(k)` runs once per animation frame, before the frame is drawn, with `k` rising from 0
+  to 1 on an ease-out cubic. The last call is `step(1)`, unless `cancel()` came first; then
+  the value stays where it was.
+- Frames are requested only while a tween runs.
+- While a register is being built, or its snapshot applied, and for `ms <= 0`, the tween lands
+  at once: `step(1)` is called synchronously and `cancel` is a no-op. So calling it from
+  `build` is safe.
+- Stations use 180 to 320 ms.
+
+**`object.userData.docHide = true`** hides that object while the document camera is on the
+station, where the page sets the same words beside the frame. Projects, writing and contact use
+it.
+
+## The bridge
+
+`src/world/bridge.js`:
+
+- `emit(station, patch)` merges a patch into that station's state and notifies subscribers only
+  on a real change.
+- `subscribe(fn)` returns an unsubscribe.
+- `snapshot()` returns a copy of everything.
+- `hover(station, key, value)` gives a control the four handlers that make focus count as hover.
+- `isLive` and `watchLive` let a component know whether the live room is up.
+
+The canvas stays `pointer-events: none` in document mode: the page's own controls are the inputs.
+
+| Station | State the page emits | Emitted by | What the room does |
+|---|---|---|---|
+| card | `flipped`, `tilt {x, y}` each -1..1; `eye {x, y, z}` or null | the hero card; `eye` from walk mode's controller alone | turns over; leans toward the pointer; in walk mode turns to the eye and sizes itself by its distance |
+| about | `fact` (row index or null) | the About fact rows | lifts that row on the grimoire |
+| skills | `row` (index or null) | the skills rows | lifts that vessel's label |
+| engine | `step` (index or null) | the MTGBAN pipeline nodes | lights that stage's lamp |
+| projects | `category`, `hover`, `open` (slugify(title) or null) | the project tabs and rows | lights the rack, lifts the card, moves the open one to the lectern |
+| resume | `view` ('experience' or 'education'), `commit` (hash or null) | the resume tabs and commit cards | lights that plaque; the Education view moves the camera to the education bay, whose plaques light by the same `commit` |
+| writing | `hover` (post slug or null), `topic` (topic id or null) | the post cards and the topic filter | lifts and lights that cover; dims the other covers and recounts the year strip |
+| contact | `focus`, `sent` | the contact form | lights the slot's brackets while the form has focus; drops a letter when the message is sent |
+| table | `{ phase, turn, life, hand, board, stack, last, open }` | GhostMatch, through `table-state.js` | shows the match: the same cards, life totals and turn as the DOM game; a match left before its end sends the table back to its staged position |
+
+## Walk mode
+
+Walk mode is opt-in: `src/world/walk.js` (the controller, its own chunk), `src/components/WalkHud.jsx`
+and `src/world/walk.css` (the HUD, its own chunk, fetched only under the live room). A failure to
+fetch either leaves the page whole. `storyboard/qa-walk.mjs` drives all of it in both registers:
+24 steps by the nav and the panels, then the stair by keys and drags alone, then Q and E and the
+card (see [The checks](#the-checks)).
+
+**Entry and exit.**
+- The "Walk the workshop" control shows only under `data-world="live"`. Pressing it, or a
+  `#walk` URL, fetches the controller's chunk and enters.
+- The page's sections fade and are made inert, and the nav stays as the HUD's top bar.
+- "Read as page", Escape with no panel open, or the browser's Back leave walk mode. If the
+  visitor leaves at the station whose section they entered from, the page returns to the same
+  scroll position and focus. Otherwise it lands at the nearest station's section, with focus on it.
+
+**Moving.**
+- The visitor is first person at eye height 1.6 m. W A S D or the arrow keys walk, and a drag
+  looks (no pointer lock).
+- Q turns the view left and E right (SPEC.md, "Phase 8"), as herdr-world's walker does: 1.3
+  radians a second at first (`TURN`), rising to 2.6 (`FAST_TURN`) over the first half second
+  held (`TURN_UP`), so a tap is a few degrees and a quarter turn takes 0.75 s. They work standing,
+  walking (W with Q walks a curve), seated, on the stair and on the gallery, and alongside a drag.
+  The turn runs on the keys' own clock (`spun`, from each event's time stamp), so a second held
+  is the same turn at any frame rate. A key typed into a field, or with a panel open, is not a
+  turn.
+- The page's nav links glide the camera to a station along the floor, up the stair, and landing
+  to landing.
+- Collision is by footprint. On the first entry the room's triangles at body height are
+  rasterized once, top down, into 5 cm grids (the floor, and the stair and gallery). Each grid
+  becomes a distance field, and the visitor slides along whatever it meets.
+
+**The stair** (SPEC.md, "Phase 7").
+- The stair is climbed by keys: W toward it from the floor before its foot gets on, W carries on
+  up to landing 1 and round the gallery to HEAD, and W the other way or S comes back down.
+- Its foot stands in a throat 69 cm wide, between the resume stele and the door's pilaster, and
+  its top four treads run over the education bay's lintel. A circle sliding in a distance field
+  cannot be relied on in a slot that narrow, so the stair is walked on a lane: `lane()` reads, at
+  every quarter degree from 186.5 to 217.5, the span of radius the path's grid leaves free
+  (`STAIR_CLEAR`, a body turned to climb; the floor's `CLEAR` at the two ends).
+- Past each end of the stair the lane opens as a funnel, a metre aside per metre along. A visitor
+  on the floor before the foot, or on landing 1, who heads for the stair within 75 degrees of its
+  line is caught and drawn in; turning away hands them back where they stand.
+- On the lane a step goes along the stair at `STAIR_SPEED` (0.62 m/s, 3.6 treads a second, the
+  flight in under eight seconds) and aside only within the span, so nobody leaves the treads. The
+  eye follows `walkY`: each tread climbed across the middle of its going, eased. It is a function
+  of where the visitor stands, so nothing is drawn at rest.
+- The path's grid cuts each triangle to the band a body fills where the triangle lies, and on the
+  stair halves it until that band is true to 10 cm (`pathTriangle`). Cut whole, a lintel under
+  the top treads shut them.
+- The glide's nodes on the stair run down the lane's middle. A glide stopped on the stair leaves
+  the visitor on the lane, the eye easing from the glide's ramp onto the tread.
+
+**The card turns to the visitor** (SPEC.md, "Phase 8").
+- On every move the controller emits the eye's place as `card.eye` through the bridge (and
+  `null` on leaving). `stations/card.js` turns the card and its aura about the upright to face
+  it, as herdr-world's signs do (`upright.js`, `faceEye`).
+- Its size follows the eye's distance part of the way: (distance / `GROW.seen`) to the power
+  `GROW.power` (10.5 m, the entry stand, where the card is its built size; 0.5). So it is larger
+  from the gallery (1.16 at HEAD) and smaller close up (0.55 at three metres), and on screen it
+  still grows as the visitor comes nearer and shrinks as they leave. herdr-world's rule, distance
+  over a set distance, kept it the same size on screen from everywhere.
+- Close up it is held to `GROW.fill` (0.75) of the height of walk mode's 60 degree view, from
+  about two and a half metres in, so it never swamps the visitor. `GROW.least` and `GROW.most`
+  (0.2, 1.2) bound it whatever the eye.
+- It grows about its foot, 0.6 m over the seal, until its centre would come down to a standing
+  eye (`LEVEL`, 1.6 m). Smaller than that it stays before the visitor's face: its centre at
+  `LEVEL` and `SIGHT` (6.5 cm) higher for each metre they stand off. That is about half way between a
+  level gaze and the gaze the entry stand leaves a visitor who walks straight in (0.11 rad up),
+  so under either the card stands clear of the nav above it and the key strip below. Tilt, the
+  flip, the day card, the aura and the lights go on as before, inside the turn.
+- It eases to the visitor over 700 ms on entering, follows them over 160 ms, and eases back to
+  the document pose on leaving, where the stand is the identity: document mode draws the card
+  exactly as it did. A look round from one spot moves nothing, so nothing is drawn at rest.
+- Because the card faces whoever walks up, its footprint in the floor's grid is a disc of 0.7 m
+  round its upright (`CARD_KEEP`), not the slab as built: the nearest stand is a metre away.
+- The card casts the room's shadows (two spots by night, the sun by day), and the engine draws
+  shadow maps on build and on change only. While the card turns to the eye, and while it eases
+  home after a walk, the controller asks for the maps again with each frame, the last with the
+  card at rest; a register switched in mid-walk gets one such frame too. Nothing is drawn again
+  once the card stands still. (herdr-world's signs cast no shadow; this card's is the room's one.)
+
+**At a station.**
+- Hover and click on a station's props drive the page's own controls and the bridge, so the
+  page and the room stay one state.
+- F, or a click within 7 m, opens that station's section as the docked panel; further away, a
+  click glides there first. The panel is the page's own element, not a copy. Focus moves into
+  it, Escape closes it, and focus returns.
+- At the duelling table, the visitor sits (`table.cams.seat`) and the game opens as the panel.
+
+**The seam.** State lives in attributes on `<html>`: `data-walk`, `data-walk-station` and
+`data-walk-panel`. Requests travel as one `walk:request` window event (`enter`, `exit`, `close`).
+The full contract is at the top of `walk.css`.
+
+**The docked game.** Whenever the room is live, in document mode and in walk mode alike, the
+open GhostMatch match docks as the panel on the right: GhostMatch sets `html[data-match="open"]`,
+`walk.css` places it, and `ghostmatch.css` fits it and fades the nav and sections. At 1440 x 900
+it sits at 746, 84, 662 x 724. The document camera holds the table's `doc` pose beside it while it
+is open. The match keeps its own focus trap and Escape (an `aria-modal` dialog that makes the rest of
+the page inert). With the still or no room, the match is the full-screen overlay it always was.
+
+## Adding a station
+
+1. Write `src/world/stations/<id>.js` with `id`, `build(ctx)`, `cams` (`walk`, `close`, and
+   `doc` if it has a page section) and `notes`. Use `ctx.rig` for materials and text, and put
+   no strings in it that the site does not already have: add them to `src/content/` and adapt
+   them in `src/world/content.js`.
+2. Add it to `STATIONS` in `src/world/stations/index.js`. The order there is the build order.
+3. Give it a place:
+   - For a bay, add it to `SLOTS` in `src/world/shell.js`. Each bay's entry is a bearing.
+   - For a free station, add it to `anchors()` in the same file.
+4. If it has a page section, add `{ id, station }` to `SECTIONS` in `src/world/engine.js` and the
+   section's id to `SECTION_IDS` in `src/components/World.jsx`, in scroll order.
+5. If its content has a capacity (places, racks, rows), add it to `LIMITS` and `check()` in
+   `src/world/content.js`, and leave a note beside the array in `src/content/site.js`.
+6. Draw each face once, at what its closest camera needs: `rig.sign(..., { ppm, res })` or
+   `rig.canvasTex` sized with `rig.resFor`, lit with `rig.inkGlow`, never a second glow canvas
+   (see [Sign textures and memory](#sign-textures-and-memory)).
+7. If the page drives it, emit from the page's control with `emit` or `hover` from `bridge.js`
+   (every emit from a control keyboard and screen-reader users can reach). Then add the
+   station's key to `BRIDGED` in `src/world/engine.js`.
+8. For walk mode, add it to `STATIONS` in `src/components/WalkHud.jsx`, and its section to
+   `SECTION_STATION` in `src/world/walk.js`. If its props take hover or open a panel, also add it
+   to `HOVER_KEYS` and `PANELS` in the same file.
+9. Re-render the stills if the room's look from the door changed.
+
+## Modelled props
+
+`world-models/README.md` is the full guide: the kit, the coordinate and material rules, the
+budgets, and the comparison tool.
+
+- Rebuild every prop: `node scripts/build-world-models.mjs`. It builds each
+  `world-models/<prop>.py` except `kit.py` and the scripts whose names start with `_` (props that lost
+  their side-by-side and are not loaded, kept for reference), checks every GLB and the budgets,
+  and exits 1 on a `FAILED:` line. It keeps Blender from writing `world-models/__pycache__` and
+  fails if one appears.
+- Rebuild only some: `node scripts/build-world-models.mjs <prop> ...`.
+- Render previews too: add `--preview DIR`.
+
+Blender comes from `BLENDER`, else the platform's default install. The builds are
+deterministic. A station loads a prop with:
+
+```js
+const model = await ctx.rig.loadModel('<prop>', { palette: ctx.palette, rough: { trim: 0.9 }, strength: 1 });
+```
+
+- It resolves a fresh clone each call, or null when the file does not load. It never rejects,
+  and the station then keeps its code-built stand-in.
+- It re-tints `stone-<key>` and `lit-<key>` materials by name, so one GLB serves both
+  registers.
+- GLTFLoader is in its own chunk, fetched with the first model.
+
+A model replaces its stand-in only where the side-by-side at the station's close camera, in both
+registers, shows it plainly better. To make that side-by-side, run
+`node world-models/compare.mjs <station> [cam ...]`; it writes to `world-models/evidence/`.
+
+## The stills
+
+`node scripts/render-world-stills.mjs`
+
+Run it by hand after the room's look from the door changes; it is not part of the Netlify
+build. It starts the dev server and renders the room from the door in headless Chromium, with the GPU flags this machine
+needs. It writes four files to `public/world/`: `room-night-landscape.webp`,
+`room-night-portrait.webp`, `room-day-landscape.webp` and `room-day-portrait.webp`, at 1600
+x 900 and 780 x 1688. Each is kept under 250 kB by lowering the quality. Playwright comes from
+the project if installed, else `PLAYWRIGHT_DIR`, else the global npm root.
+
+## The checks
+
+**`scripts/check-world-content.mjs`** runs first in `npm run build`, so Netlify runs it too. It
+imports `src/world/content.js`, whose `check()` holds the site's content to what the room can
+show. On any problem it exits 1 and names the data, where it lives and the limit, for example:
+
+    FAILED: the room's content does not hold together:
+      EXPERIENCE (src/content/site.js) has 8 entries; the gallery has 7 landings, one commit each (fewer is fine: the lowest landings stay bare)
+
+The capacities are `LIMITS` in `content.js`, and `src/content/site.js` has a note beside each array
+that has one. A station that can absorb more or fewer entries does so instead of throwing: the
+gallery takes fewer than seven commits and leaves its lowest landings bare. Before this check, a
+limit was enforced only when the room built in a visitor's browser, so an edit that broke it
+passed the build and removed the room for everyone.
+
+What `LIMITS` holds, each with the file the room fixes it in:
+
+| Key | The limit |
+|---|---|
+| `landings` | at most 7 entries in `EXPERIENCE`, one per gallery landing (`shell.js`) |
+| `educationPlaques` | 1 to 5 entries in `EDUCATION`, on the education bay's wall |
+| `lecternRack` | at most 8 Open source projects; the other categories' racks within the vault's 4.7 m lower tier (`projects.js`) |
+| `writingLedge` | exactly 4 `FEATURED_SLUGS`, and at least 4 other posts for the upper ledge (`writing.js`) |
+| `contact` | at most 3 contact facts, the email first, each value and the email under the slot within the wall (`contact.js`) |
+| `cardType`, `cardMana` | the card's type line within 352 px; mana symbols the face has pips for: a number, U, R, W or B (`_cardface.js`) |
+| `table` | every card the scripted match can put down is in `cards.js`; per side at most 6 lands, 5 permanents, a hand of 10; a stack of 8 (`table.js`) |
+| `about` | "one" to "four" dachshunds in the About copy; fact keys of 10 characters or fewer; fact rows that fit the grimoire's right page at its smallest type, `FIT_MIN` (exact: the face is mono); headline about 70 and first paragraph about 600 characters (estimates) (`about.js`) |
+| `skills` | 1 to `MAX_ROWS` (6) skills; names of about 10 characters (an estimate) (`skills.js`) |
+| `engine` | 1 to `LIMITS.stages` (5) pipeline stages and at most `LIMITS.stats` (3) stats; stage, stat and dag text within estimated legibility floors (`stations/engine.js`) |
+
+The study, bench and MTGBAN numbers are exported by those stations, which compute them from their
+own geometry, and `content.js` imports them, so the check and the layout cannot drift apart. The
+lines marked as estimates are ceilings with margin for proportional type that the check cannot measure.
+
+Widths are checked only for mono text, whose advance (0.6 em for JetBrains Mono) needs no font
+file. Text set in Inter Tight or Instrument Serif (the card's rules and name, the contact lede,
+cover titles, the table cards' rules) is not measured: plain node has no canvas. The About page
+and the MTGBAN case carry character-count estimates instead, as above.
+The hero card's face repeats the page's card, so an overflow there shows on the page too, and the
+table cards clip at four lines.
+
+The checks below are run by hand. They live in `storyboard/`, which is untracked and not ignored;
+whether it is committed is the owner's call. The browser checks need a served build
+(`npm run build`, then `npx vite preview --port 4319`) and Playwright (`PW` is the path to its
+`index.mjs`). The exceptions are the stair part of `qa-walk.mjs` and all of `qa-rail.mjs`, which
+read development-only hooks and so need the dev server (`npx vite --port <port>`).
+
+- **`storyboard/qa-text.mjs`** compares the prerendered pages of two builds:
+  `node storyboard/qa-text.mjs <baseline-dist> <this-dist>`. Build master and this branch each
+  into their own `dist`. Per page, it prints whether the visible text is equal and how many
+  opening tags differ, ignoring hashed asset names. It exits 1 if any page's text differs.
+- **`storyboard/qa-linkage.mjs`** drives each of the page's controls in headless Chromium at
+  1440 x 900 and screenshots the room before and after:
+  - Command: `PW=<playwright index.mjs> URL=http://localhost:4319/ OUT=<dir> node storyboard/qa-linkage.mjs [night|day]`.
+  - It writes `<mode>-<station>-0.png` (before) and `<mode>-<station>-1.png` (after) per check,
+    and prints one JSON summary, console errors included.
+  - Last run: 14 of 14 controls, both registers.
+- **`storyboard/qa-walk.mjs`** drives walk mode end to end at 1440 x 900:
+  - Command: `PW=<playwright index.mjs> URL=http://localhost:4319/ OUT=<dir> node storyboard/qa-walk.mjs [night|day]`.
+  - It enters from the page, glides to each station by the nav, opens each station's panel with F
+    and closes it with Escape, walks by keys, drags, exits and goes Back. It saves a frame per step
+    and prints one JSON summary: the attributes on `<html>`, where focus is, the document before
+    and after, and console errors.
+  - It then ends with the stair gate, by keys and drags only:
+    - from the entry stand up the stair to landing 1 (eye 6.6 m), along the gallery to HEAD
+      (10.2 m) and back down to the floor (1.6 m);
+    - three more approaches to the stair's foot, each of which must get on;
+    - no frames drawn at rest on the stair beyond the floor's.
+    `stair.pass` in the summary is true only if every part held.
+  - It then runs the Phase 8 block in the same walk: Q and E held a second each, W with Q, "queue"
+    typed into the contact form, the card's facing, size and share of the view from sixteen stands
+    and from HEAD, its shadow maps drawn again while it turns and not at rest, and its document
+    pose after leaving. `phase8.pass` in the summary is true only if every check held.
+  - The stair part reads where the visitor is from `window.__walk`, which only the dev server has,
+    so run the whole script against `npx vite`, not a build.
+  - Last run: 24 steps in both registers, nav glides of 2.9 to 4.6 s, focus returned after every
+    panel, no console errors.
+  - Phase 7 run (dev server): all seven glides arrived and `stair.pass` was true, both registers.
+- **`storyboard/qa-rail.mjs`** checks the document camera's rail (Phase 7) in the live room:
+  - Command: `PW=<playwright index.mjs> URL=http://127.0.0.1:<port>/ OUT=<dir> [EXE=<browser binary>] node storyboard/qa-rail.mjs [night|day] [gates]`.
+  - It needs the dev server: it reads `engine.probe` through `window.__world`, which a build does not have.
+  - `gates` is a comma list, all by default:
+    - `probe`: each move, both jumps, the education view and the table's hold at 48 samples, with
+      clearance from every solid mesh (0.5 m or more) and the first surface on the line of
+      sight (2 m or more over the middle 70%);
+    - `wheel`: 100 px notches down the page and back, the camera per frame, the worst
+      frame-to-frame change, when frames stop, and `cutsAtRest` (docHide changes made in view at
+      rest, which must be 0);
+    - `nav`: Home to Contact and back by the nav, as one move each, listing any station framed on the way;
+    - `sheets`: nine frames per move, composed three by three into `OUT`;
+    - `frametime`: frame intervals while scrolling.
+  - Run `wheel`, `nav` and `frametime` headed (`EXE`, else Playwright's Chromium): headless
+    Chromium ticks at 12 Hz.
+  - Last run: every gate passed in both registers. Peak per-frame step was 0.98 m and 9.8 degrees,
+    the camera stopped within 0.5 s of the last notch, nav moves took 1.33 to 1.36 s, and
+    `cutsAtRest` was 0, including four runs at once under a load average of 21.
+
+Lint with `npx eslint src scripts`. The baseline is 17 problems, all from before the room.
+
+## Sign textures and memory
+
+Every word in the room is a canvas texture, so the canvases are most of the room's memory: about
+5.3 MB of GPU memory per megapixel with its mip chain. Three rules in `rig.js` keep them down.
+
+- **The canvas goes after upload.** `rig.canvasTex(w, h, draw, { mips, keep })` shrinks its canvas
+  to 1 x 1 once three has uploaded it; only the GPU copy stays, and the size is kept in
+  `texture.userData.size`. A face repainted after the build goes through
+  `rig.redraw(texture, draw)`, which brings the canvas back for that one upload. `keep: true` is
+  only for a texture that outlives a room. `mips: false` drops the mip chain (a third less) for a
+  face never seen smaller than it is drawn.
+- **Drawn at what the closest camera needs.** `rig.resFor(dist, { fov })` is the pixels a metre a
+  face needs seen face-on from `dist` metres by a camera of that field of view on an 1800 px tall
+  view (900 CSS px at the engine's top pixel ratio of 2). `rig.sign` takes the layout scale as
+  `ppm` and the density to draw at as `res`. The resume and education stations size every face
+  with `needRes` (`stations/resume.js`): the most any of the station's cameras in front of the
+  face asks for, 64 when none is.
+- **One canvas, its own light.** `rig.inkGlow(material, { ground, lo, hi, tint, tintK, wash, halo })`
+  derives a face's self light from its map: the map's colour wherever it leaves the ground colour,
+  over a distance `lo` to `hi` in linear RGB. It replaces the second, glow-only canvas the signs
+  used to carry. Faces that are dimmer on purpose (secondary ink) get a larger `hi`.
+
+`grep -ln "resFor\|inkGlow" src/world` lists the files that follow the last two rules.
+
+## Budgets
+
+Last measured values, by the orchestrator on the final production build (`implementation-notes.md`,
+"Phase 3 (walk mode) and Phase 5 (hardening)"; the memory accounting is
+`storyboard/reviews/memory-report.md`). Frame times are from headed Brave on an Apple M4 Pro at
+120 Hz; headless Chromium on that machine ticks at 12 Hz, so its numbers are not frame rates.
+
+| Thing | Budget | Last measured |
+|---|---|---|
+| Initial JS growth over master | 4 kB gzip | +3.1 kB (140,532 B against 137,395 B) |
+| CSS growth over master | 12 kB | +11.1 kB raw (main CSS 119,418 B) |
+| World chunks (three, engine, stations, loader, walk) | 260 kB gzip | 249.8 kB in six chunks |
+| Night frame, document mode | 16.7 ms p95, under 400 draw calls | **missed by 0.1 ms**: frame interval p95 16.8 ms (median 8.3); render with a forced GPU sync p95 20.1 ms; at most 235 draw calls. It holds 60 fps and drops some 120 Hz frames. |
+| Day frame | 16.7 ms p95 | frame interval p95 9.5 ms, render p95 8.8 ms; at most 212 draw calls |
+| Walk mode frame | 16.7 ms p95 | p95 9.0 to 9.9 ms walking, dragging and gliding; one long task of 119 ms at entry |
+| One prop | 300 kB, 12,000 triangles | largest `engine-plinth.glb`, 252,760 B, 7,836 triangles |
+| All props | 2.5 MB, 90,000 triangles | 11 GLBs, 1,113,368 B, 30,176 triangles (counted on disk) |
+| Stills | 250 kB each | 91 to 131 kB |
+| Memory, room live, all browser processes | master + 600 MB | **missed by about 50 MB**: master 446 MB, the room 1,098 MB at rest (+652 MB). After a scroll, 1,211 MB; master grows too (Chrome's tile cache), so like for like the room is +620 to +700 MB. Before Phase 5: 3,697 MB. |
+| Idle | no frames without input, apart from the breath at 12 fps or less | the breath at 10 fps, night and day |
+
+**Memory, where it goes** (night, at rest):
+- GL textures and render targets: 296 MB. About 217 MB of that is the station faces and the
+  frieze, 43 MB the floor, 16 MB the two spot shadows, and the rest the bloom chain, the glow
+  target and the environment.
+- Canvas compositing: 88 MB. ANGLE, Metal and page compositing: about 130 MB, which the runtime
+  lane could not reduce.
+- By day the sun's 2048 shadow map adds 32 MB.
+
+The cuts left, measured and reverted:
+- antialiasing off: still about 7 MB over, with visible stair-stepping;
+- mipmaps off on the faces: under budget, but text aliases at a distance;
+- untested: greyscale faces stored as one channel plus a tint, estimated 50 to 80 MB, which
+  touches every station.
+
+The floor was accepted at the end of the run. Whether to take one of these cuts is the owner's call.
+
+**One register at a time.** Only the mode on screen is in memory. Switching modes builds the
+other register then, under a held frame of the outgoing one, and frees the old one:
+- 520 to 660 ms from the switch to the start of the fade;
+- one long task of 264 to 393 ms while the register builds.
+The fade then starts late rather than skip more than a quarter of the page's colour transition.

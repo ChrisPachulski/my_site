@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { hydrateRoot, createRoot } from 'react-dom/client';
 import './styles.css';
+import './world/world.css';
 import App from './App.jsx';
 import { getPost, loadPostBody } from './lib/blog.js';
 

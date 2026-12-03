@@ -8,7 +8,14 @@ import ThemeSwitch from './components/ThemeSwitch.jsx';
 import { useRoute, articlePath } from './lib/router.js';
 import { getPost } from './lib/blog.js';
 
-const GhostMatch = lazy(() => import('./components/ghostmatch/GhostMatch.jsx'));
+// Guarded like World below: a failed script or stylesheet request drops the game's tile instead
+// of blanking the page (master blanked it).
+const GhostMatch = lazy(() => import('./components/ghostmatch/GhostMatch.jsx').catch(() => ({ default: () => null })));
+// A chunk that fails to load leaves today's page: the room is decoration, never a dependency. The
+// server build drops the import entirely, so no world chunk is emitted into dist-ssr.
+const World = import.meta.env.SSR
+  ? () => null
+  : lazy(() => import('./components/World.jsx').catch(() => ({ default: () => null })));
 
 const ACCENT = 'violet';
 const HERO_VARIANT = 'sql';
@@ -104,7 +111,7 @@ function HomeContent({ active, onHome, onArticleOpen, gmDone, onGmComplete, mode
       <Nav active={active} onHome={onHome} mode={mode} onModeChange={onModeChange} />
       <main id="main-content" tabIndex={-1}>
         <Hero heroVariant={HERO_VARIANT} />
-        {hydrated && !gmDone && mode === 'after-hours' && (
+        {hydrated && !gmDone && (
           <Suspense fallback={null}>
             <GhostMatch onComplete={onGmComplete} />
           </Suspense>
@@ -395,36 +402,18 @@ export default function App() {
     }
   };
 
-  if (route.name === 'article') {
-    const post = getPost(route.slug);
-    if (!post) {
-      return <NotFoundPage navigate={handleHomeNav} mode={mode} onModeChange={handleModeChange} />;
-    }
-    if (flowMode === 'modal') {
-      return (
-        <>
-          <HomeContent
-            active={active}
-            onHome={handleHomeNav}
-            onArticleOpen={handleArticleOpen}
-            gmDone={gmDone}
-            onGmComplete={() => setGmDone(true)}
-            mode={mode}
-            onModeChange={handleModeChange}
-            hydrated={hydrated}
-          />
-          <ArticleModal
-            post={post}
-            onClose={back}
-            navigate={handleHomeNav}
-          />
-        </>
-      );
-    }
-    return <ArticlePage post={post} navigate={handleHomeNav} mode={mode} onModeChange={handleModeChange} />;
-  }
+  // The room behind the home page (and behind an article opened over it): client-only, after
+  // hydration, in its own chunk; outside the route branches so opening an article keeps it.
+  const world = hydrated && onHomePage ? (
+    <Suspense fallback={null}>
+      <World />
+    </Suspense>
+  ) : null;
 
-  return (
+  // HomeContent keeps one slot (the second, after the room) on the home page and under the
+  // article modal alike, so opening or closing a post never remounts the page (as on master,
+  // where the modal's fragment was the top-level return).
+  const home = (
     <HomeContent
       active={active}
       onHome={handleHomeNav}
@@ -435,5 +424,25 @@ export default function App() {
       onModeChange={handleModeChange}
       hydrated={hydrated}
     />
+  );
+  let page = home;
+  let modal = null;
+  if (route.name === 'article') {
+    const post = getPost(route.slug);
+    if (!post) {
+      page = <NotFoundPage navigate={handleHomeNav} mode={mode} onModeChange={handleModeChange} />;
+    } else if (flowMode === 'modal') {
+      modal = <ArticleModal post={post} onClose={back} navigate={handleHomeNav} />;
+    } else {
+      page = <ArticlePage post={post} navigate={handleHomeNav} mode={mode} onModeChange={handleModeChange} />;
+    }
+  }
+
+  return (
+    <>
+      {world}
+      {page}
+      {modal}
+    </>
   );
 }
