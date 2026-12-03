@@ -258,10 +258,19 @@ card (see [The checks](#the-checks)).
   from it as they do at the cursor. Escape frees it (the browser does that; the controller marks
   that Escape handled, so it does not also leave). It is freed whenever the page needs the cursor:
   a panel, the table, the docked match, a dialog, leaving, a lost focus; keys do not take it back
-  while one of those is open, and a click on the room does. Where the browser refuses (a `#walk`
-  load, which is no gesture; headless Chromium always), holding a button and dragging turns the
-  view at the same rate. `html[data-walk-look]` says which (`mouse`, `free`, `drag`), and the
-  HUD's key strip with it: "mouse looks / Esc frees the cursor", "click to look", "drag to look".
+  while one of those is open, and a click on the room does. The mouse looks without the lock too
+  (owner, 2026-12-03, on a frame whose strip said "click to look": "this sucks"): where the browser
+  gives none (a `#walk` load, a panel closed by a key and a window come back to are no gesture;
+  headless Chromium never), the cursor's own travel over the room turns the view at the same
+  rate, the cursor hidden and the dot pointing, and the next click or step takes the lock. Only
+  an Escape hands the cursor back (`handed`), until a click on the room or a step.
+  `html[data-walk-look]` says which (`mouse`, `free`), and the HUD's key strip with it: "mouse
+  looks / Esc frees the cursor", "click to look".
+- Walking, the night room is lit to be walked (same owner note: the stair, the paving, the
+  doorways and the bay signs were lost in the dark from the floor): the hemisphere fill times
+  `palette.light.walkFill` (2.3) and a point light of `lantern` candela (40, reaching 12 m) carried
+  0.35 m over the eye, both eased in and out with walk mode's hand-over (`engine.js`, where the
+  camera is placed). The document's room and the stills are as they were; by day both are off.
 - The pace is herdr-world's curve, its speeds scaled by eye height (`PACE` = 1.6 / 2.3, so they
   look the same on screen; `PACE` = 1 gives its own 9, 18 and 30 m/s): rest to `WALK` (6.26 m/s)
   in 0.15 s, then a build to `JOG` (12.52) over 1.6 s while a move key stays held; Shift runs at
@@ -501,8 +510,8 @@ read development-only hooks and so need the dev server (`npx vite --port <port>`
     1.75 s (within a frame), Shift gives `RUN`, a release stops within half a metre, the lens
     opens with speed and shuts at rest, the stair's flight takes as long running as walking, and
     nothing is drawn at rest after a run. Headless Chromium never grants pointer lock, so here the
-    mouse is refused: the HUD must say "drag to look", hide the dot, and a 100 px drag turn the view
-    0.22 rad. Then the collision probe (`pace.collision`): from 82 stands, 1.5 s each at `RUN` in
+    mouse looks without it: the HUD must say "mouse looks", show the dot, and 100 px of travel with
+    no button held turn the view 0.22 rad. Then the collision probe (`pace.collision`): from 82 stands, 1.5 s each at `RUN` in
     30 Hz frames into the wall (head on and sliding), the card's disc, each bay's sides, the
     gallery's parapet and the stair's open edge, every sub-step checked against the walkable field
     (and the same stands at walking pace in 60 Hz frames, for comparison).

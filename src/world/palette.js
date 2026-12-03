@@ -52,6 +52,8 @@ const NIGHT = {
     slot: 0.85, halo: 0.14, haloHeight: 1.3, domeHalo: 0.05, hairColor: 'oklch(0.70 0.26 300)', hairline: 0.3, lineFloor: 0.55, seal: 0.9,
     slitGlow: '#8b95c4', slitGlowStrength: 0.09, joints: 0.22,
     hero: 1.0, oculus: 0.7, sun: 0, bounce: 0, shaft: 0.012,
+    // Walk mode: the fill times walkFill and a light of lantern candela carried at the eye, reaching lanternReach metres.
+    walkFill: 2.3, lantern: 40, lanternReach: 12, lanternColor: '#cbbcff',
     // The order: travertine grain, the cove light on the cornice (into the lowest coffers), the
     // aurora's tint on the collar, the collar's one hairline, letters cut in the stone.
     grain: 0.05, cove: 0.225, coveHeight: 2.6, auroraTint: 0.06, footAo: 0.85,
@@ -104,6 +106,7 @@ const DAY = {
     // The sun: a directional light whose only way in is the oculus (and the slits and the door),
     // so it throws a crisp disc; the bounce is a warm point light just off where the disc lands.
     hero: 0.35, oculus: 0, sun: 7.0, bounce: 40, shaft: 0,
+    walkFill: 1, lantern: 0, lanternReach: 12, lanternColor: '#fff0d6',   // the day room is lit already
     grain: 0.08, cove: 0, coveHeight: 1, auroraTint: 0, footAo: 0.62,
     collarLine: '#5b5347', collarLineStrength: 1,
     cutInk: '#5b5347', cutLip: '#f4efe4', friezeGround: '#ebe5d6',

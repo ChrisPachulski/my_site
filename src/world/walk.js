@@ -495,7 +495,9 @@ export function createWalk(engine) {
   let pickRaf = 0;
   let offDrive = null;
   let lift = 0;                                                       // the eye over where it should stand, easing out (a glide stopped on the stair)
-  let look = 'free';                                                  // the mouse: 'mouse' captured, 'free' (a click captures), 'drag' (refused)
+  let look = 'free';                                                  // the mouse: 'mouse' (it looks, captured or not), 'free' (the visitor has the cursor)
+  let handed = false;                                                 // the visitor asked for the cursor (Escape): no looking until a click or a step
+  let lastAt = null;                                                  // where the mouse last was, not captured: its next movement is measured from here
   let freeing = false;                                                // the lock let go by this controller, not by the browser
   let letGo = -Infinity;                                              // when the browser last let it go by itself (Esc)
   let probe = null;                                                   // the feet after each sub-step, for the collision probe
@@ -1136,10 +1138,11 @@ export function createWalk(engine) {
     }
     hovered = t;
     if (t?.station === 'card') tilt(t);
-    cursor(drag?.moved ? 'grabbing' : t && t.station !== 'sky' ? 'pointer' : look === 'drag' ? 'grab' : '');
+    cursor(drag?.moved ? 'grabbing' : t && t.station !== 'sky' ? 'pointer' : '');
   }
   function cursor(c) {
-    if (canvas.style.cursor !== c) canvas.style.cursor = c;      // a style write invalidates the page's layout; only on change
+    const next = follows() ? 'none' : c;                         // looking without the lock: the centre dot points, not the cursor
+    if (canvas.style.cursor !== next) canvas.style.cursor = next;  // a style write invalidates the page's layout; only on change
   }
   function schedulePick() {
     if (pickRaf || !pointer || drag?.moved) return;
@@ -1232,22 +1235,26 @@ export function createWalk(engine) {
   // a dialog is open (herdr-world's busy()).
   const captured = () => document.pointerLockElement === canvas;
   const busy = () => !!(panel() || seated || $('[aria-modal="true"]') || html().getAttribute('data-match') === 'open');
+  // The mouse looks whether or not the browser has given the lock (a #walk load, a panel closed by a
+  // key, a window come back to: none is a gesture a lock can be taken on). Not captured, its travel
+  // over the room turns the view all the same, the cursor hidden and the centre dot pointing; the
+  // next click or step takes the lock. Only an Escape hands the cursor back.
+  const follows = () => on && !captured() && !handed && !busy();
+  const aimed = () => captured() || follows();
   const middle = () => {
     const r = canvas.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   };
-  function setLook(v) {
-    look = v;
-    if (on) html().setAttribute('data-walk-look', v);
-    if (!captured()) cursor(hovered && hovered.station !== 'sky' ? 'pointer' : v === 'drag' ? 'grab' : '');
+  function settle() {
+    look = aimed() ? 'mouse' : 'free';
+    if (on) html().setAttribute('data-walk-look', look);
+    if (!captured()) cursor(hovered && hovered.station !== 'sky' ? 'pointer' : '');
   }
   // Only from a gesture (a #walk load is none: the browser would refuse), and not while busy.
   function grab() {
     if (!on || busy() || captured() || !canvas.requestPointerLock) return;
     if (navigator.userActivation && !navigator.userActivation.isActive) return;
-    const refused = () => {
-      if (on && !captured()) setLook('drag');
-    };
+    const refused = () => settle();                                    // refused: the mouse looks without the lock
     try {
       canvas.requestPointerLock()?.catch?.(refused);
     } catch {
@@ -1259,6 +1266,19 @@ export function createWalk(engine) {
     freeing = true;
     document.exitPointerLock();
   }
+  // A click on the room or a step: the mouse looks again, captured if the browser allows.
+  function retake() {
+    handed = false;
+    grab();
+    settle();
+  }
+  function hand() {
+    handed = true;
+    lastAt = null;
+    pointer = null;
+    hover(null);
+    settle();
+  }
   function onLock() {
     if (captured()) {
       if (!on || busy()) {                                            // asked for before a panel opened
@@ -1266,28 +1286,39 @@ export function createWalk(engine) {
         return;
       }
       drag = null;
-      setLook('mouse');
+      handed = false;
+      settle();
       pointer = middle();
       schedulePick();
       return;
     }
-    if (!freeing) letGo = performance.now();
+    if (!freeing) {
+      letGo = performance.now();
+      if (document.hasFocus()) handed = true;                         // Escape, taken by the browser; a lock lost with the window's focus is not a request
+    }
     freeing = false;
     if (!on) return;
-    setLook(canvas.requestPointerLock ? 'free' : 'drag');
+    lastAt = null;
     pointer = null;
     hover(null);
+    settle();
   }
   function onLockError() {
-    if (on && !captured()) setLook('drag');
+    if (on) settle();
   }
   // Escape while captured, or the one the browser just let the mouse go on, frees the cursor and is
   // not "read as page" (WalkHud skips an Escape already handled).
   function onEscape(e) {
     if (e.key !== 'Escape' || !on) return;
-    if (!captured() && performance.now() - letGo > FREED) return;
-    e.preventDefault();
-    free();
+    if (captured()) {
+      e.preventDefault();
+      handed = true;
+      free();
+    } else if (performance.now() - letGo <= FREED) e.preventDefault();
+    else if (follows()) {
+      e.preventDefault();
+      hand();
+    }
   }
 
   // ---- input ----
@@ -1311,12 +1342,12 @@ export function createWalk(engine) {
       if (!last && MOVE.has(e.code)) last = e.timeStamp;              // the stride starts at the press, not the next frame
       keys.add(e.code);
       if (LOOKS.has(e.code)) respin(e.timeStamp);
-      if (!e.repeat) grab();
+      if (!e.repeat) retake();
       engine.wake();
     } else if (e.code === 'KeyF' && !e.repeat) {
       e.preventDefault();
-      const t = captured() && !glide ? pick(middle().x, middle().y) : null;
-      if (t) reach(t);                                                // captured: what the centre is on, as a click there
+      const t = aimed() && !glide ? pick(middle().x, middle().y) : null;
+      if (t) reach(t);                                                // the mouse looking: what the centre is on, as a click there
       else if (pinned || near === 'card' || near === 'sky' || reachOf(near) <= CLICK_REACH) act(near, null);  // arrived, in reach, or the card (in sight from the whole floor)
       else goTo(near);
     }
@@ -1328,11 +1359,13 @@ export function createWalk(engine) {
   const drop = () => {
     keys.clear();
     respin(performance.now());
+    lastAt = null;
     free();
   };
   function onDown(e) {
     if (!on || e.button !== 0 || !e.isPrimary) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false };
+    if (!captured()) lastAt = { x: e.clientX, y: e.clientY };
     try {
       if (!captured()) canvas.setPointerCapture?.(e.pointerId);
     } catch {
@@ -1341,10 +1374,18 @@ export function createWalk(engine) {
   }
   function onMove(e) {
     if (!on) return;
-    if (captured()) {                                                 // every movement looks; a glide steers the view itself
+    if (aimed()) {                                                    // every movement looks; a glide steers the view itself
+      let dx = e.movementX;
+      let dy = e.movementY;
+      if (!captured()) {                                              // not captured: the cursor's own travel
+        dx = lastAt ? e.clientX - lastAt.x : 0;
+        dy = lastAt ? e.clientY - lastAt.y : 0;
+        lastAt = { x: e.clientX, y: e.clientY };
+        if (drag && e.pointerId === drag.id) drag.far = (drag.far ?? 0) + Math.abs(dx) + Math.abs(dy);  // a held button that travels is a look, not a click
+      }
       if (glide) return;
-      st.yaw -= e.movementX * LOOK;
-      st.pitch = clamp(st.pitch - e.movementY * LOOK, -PITCH_MAX, PITCH_MAX);
+      st.yaw -= dx * LOOK;
+      st.pitch = clamp(st.pitch - dy * LOOK, -PITCH_MAX, PITCH_MAX);
       if (st.pitch > 0.9) pinned = false;                             // looking up at the oculus
       commit();
       track();
@@ -1378,23 +1419,28 @@ export function createWalk(engine) {
     const was = drag;
     drag = null;
     if (was.moved) {
-      cursor(look === 'drag' ? 'grab' : '');
+      cursor('');
       schedulePick();
+      return;
+    }
+    if (was.far > DRAG_PX) {
+      retake();
       return;
     }
     if (panel()) close();
     else if (!glide) {
-      const spot = captured() ? middle() : { x: e.clientX, y: e.clientY };
+      const spot = aimed() ? middle() : { x: e.clientX, y: e.clientY };
       const t = pick(spot.x, spot.y);
       if (t) reach(t);
     }
-    grab();                                                           // a click on the room captures the mouse, unless it opened a panel
+    retake();                                                         // a click on the room captures the mouse, unless it opened a panel
   }
   function onCancel() {
     drag = null;
   }
   function onLeave() {
     if (captured()) return;
+    lastAt = null;
     pointer = null;
     if (!drag) hover(null);
   }
@@ -1434,6 +1480,7 @@ export function createWalk(engine) {
   const watch = new MutationObserver(() => {
     if (on && seated && !panel()) stand();
     if (on && busy()) free();
+    if (on) settle();                                                 // a panel shut: the mouse looks again
   });
   watch.observe(html(), { attributes: true, attributeFilter: ['data-walk-panel', 'data-match'] });
   window.addEventListener('popstate', onPop);
@@ -1505,7 +1552,9 @@ export function createWalk(engine) {
     eyeTo();
     listen(true);
     offDrive = engine.drive(tick);
-    setLook(canvas.requestPointerLock ? 'free' : 'drag');
+    handed = false;
+    lastAt = null;
+    settle();
     grab();                                                           // entered by the page's control: a gesture
   }
   function exit({ fromPop = false, quiet = false } = {}) {
@@ -1519,6 +1568,8 @@ export function createWalk(engine) {
     mo.widen = 0;
     free();
     freeing = false;
+    handed = false;
+    lastAt = null;
     spin.way = 0;
     spin.owed = false;
     leave(hovered);
@@ -1549,7 +1600,7 @@ export function createWalk(engine) {
     enter,
     exit,
     goTo,
-    state: () => ({ on, ...st, eyeY: view.pos.y, fovSeen: view.fov, near, panel: panel(), seated: !!seated, gliding: !!glide, glideMs: glide?.dur ?? null, speed: mo.speed, look, captured: captured(), hover: hovered?.station ?? null, moving: [...keys].some((k) => !SHIFT.has(k)) || mo.speed > 0, plan: plan && { tris: plan.tris, ms: Math.round(plan.ms), nodes: plan.nodes.length } }),
+    state: () => ({ on, ...st, eyeY: view.pos.y, fovSeen: view.fov, near, panel: panel(), seated: !!seated, gliding: !!glide, glideMs: glide?.dur ?? null, speed: mo.speed, look, captured: captured(), follows: follows(), hover: hovered?.station ?? null, moving: [...keys].some((k) => !SHIFT.has(k)) || mo.speed > 0, plan: plan && { tris: plan.tris, ms: Math.round(plan.ms), nodes: plan.nodes.length } }),
     debug: () => plan && {
       N, CELL, HALF, CLEAR, STAIR_CLEAR, WALK, JOG, RUN, floor: plan.floor, path: plan.path, nodes: plan.nodes, lane: { ...LANE, ...plan.lane }, scene: engine.inspect().scene,
       room: (level, x, z) => room(gridOf(level), x, z),

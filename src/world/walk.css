@@ -19,10 +19,10 @@
                              skills, engine, projects, resume, education, writing or contact.
                              Absent when no panel is open. Set it on F or a click at a station;
                              this file docks the page's own element and WalkHud moves focus.
-     data-walk-look="how"    the mouse while walking: mouse (captured: it looks, the centre dot
-                             shows, Escape only frees the cursor), free (a click on the room
-                             captures it) or drag (the browser refused: a drag looks). The HUD's
-                             key strip says which.
+     data-walk-look="how"    the mouse while walking: mouse (it looks, captured or not: the centre
+                             dot shows, Escape only frees the cursor) or free (the visitor asked
+                             for the cursor, or a panel is open: a click on the room looks again).
+                             The HUD's key strip says which.
 
    Requests from the HUD: window.dispatchEvent(new CustomEvent('walk:request', { cancelable: true,
    detail: { action } })), action one of
@@ -145,8 +145,8 @@
   box-shadow: 0 1px 0 color-mix(in oklab, var(--line-bright) 70%, transparent);
 }
 
-/* The centre dot, while the mouse is captured: hover, click and F work from it. Free, the cursor
-   does, and the dot goes. */
+/* The centre dot, while the mouse looks: hover, click and F work from it. Free, the cursor does,
+   and the dot goes. */
 .walk-reticle {
   position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
   border-radius: 50%; background: var(--ink); opacity: 0.9;
