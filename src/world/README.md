@@ -248,17 +248,40 @@ card (see [The checks](#the-checks)).
   scroll position and focus. Otherwise it lands at the nearest station's section, with focus on it.
 
 **Moving.**
-- The visitor is first person at eye height 1.6 m. W A S D or the arrow keys walk, and a drag
-  looks (no pointer lock).
-- Q turns the view left and E right (SPEC.md, "Phase 8"), as herdr-world's walker does: 1.3
-  radians a second at first (`TURN`), rising to 2.6 (`FAST_TURN`) over the first half second
-  held (`TURN_UP`), so a tap is a few degrees and a quarter turn takes 0.75 s. They work standing,
-  walking (W with Q walks a curve), seated, on the stair and on the gallery, and alongside a drag.
+- The visitor is first person at eye height 1.6 m. W A S D or the arrow keys walk, Shift runs,
+  and the mouse looks. Both are herdr-world's walker's (`~/herdr-world/world/walker.js`), as the
+  owner asked on 2026-12-02.
+- The mouse is captured (pointer lock on the room's canvas) on entering by "Walk the workshop", on
+  a click on the room, and on the first step or turn from the keyboard. Every movement turns the
+  view, 0.0022 radians a pixel (`LOOK`), the pitch held to 1.2 radians either way. While it is
+  captured there is no cursor: a dot marks the centre of the view, and hover, a click and F work
+  from it as they do at the cursor. Escape frees it (the browser does that; the controller marks
+  that Escape handled, so it does not also leave). It is freed whenever the page needs the cursor:
+  a panel, the table, the docked match, a dialog, leaving, a lost focus; keys do not take it back
+  while one of those is open, and a click on the room does. Where the browser refuses (a `#walk`
+  load, which is no gesture; headless Chromium always), holding a button and dragging turns the
+  view at the same rate. `html[data-walk-look]` says which (`mouse`, `free`, `drag`), and the
+  HUD's key strip with it: "mouse looks / Esc frees the cursor", "click to look", "drag to look".
+- The pace is herdr-world's curve, its speeds scaled by eye height (`PACE` = 1.6 / 2.3, so they
+  look the same on screen; `PACE` = 1 gives its own 9, 18 and 30 m/s): rest to `WALK` (6.26 m/s)
+  in 0.15 s, then a build to `JOG` (12.52) over 1.6 s while a move key stays held; Shift runs at
+  `RUN` (20.87). A release brakes with a 0.02 s time constant, so a run stops in 0.42 m. The lens
+  opens by up to 8 degrees with speed over `WALK`, eased over 0.12 s, and closes at rest. A stride
+  starts at the key's press, not the next frame, and is walked in sub-steps of 8 cm at most, so a
+  run's 35 cm a frame never steps over a wall, the card's disc, the parapet or a tread's edge.
+- Q turns the view left and E right (SPEC.md, "Phase 8"), as herdr-world's walker does: pi
+  radians a second at first (`TURN`), rising to 5 pi / 3 (`FAST_TURN`) over the first 0.3 s held
+  (`TURN_UP`), so a tap is a few degrees and a quarter turn takes 0.36 s. They work standing,
+  walking (W with Q walks a curve), seated, on the stair and on the gallery, and alongside the mouse.
   The turn runs on the keys' own clock (`spun`, from each event's time stamp), so a second held
   is the same turn at any frame rate. A key typed into a field, or with a panel open, is not a
   turn.
 - The page's nav links glide the camera to a station along the floor, up the stair, and landing
-  to landing.
+  to landing, in 700 ms eased out (quartic), as herdr-world's glides are; so does a click on a
+  station too far to act on, and sitting at the table and standing up. The view turns straight
+  from where it looked to the end's on the same ease. (It used to look along the route, over 0.7
+  to 4.5 s; at 700 ms that whipped round every corner at up to 19,000 degrees a second. Turned
+  straight, the fastest is 1,011 degrees a second, a half turn, about herdr-world's own.)
 - Collision is by footprint. On the first entry the room's triangles at body height are
   rasterized once, top down, into 5 cm grids (the floor, and the stair and gallery). Each grid
   becomes a distance field, and the visitor slides along whatever it meets.
@@ -274,8 +297,9 @@ card (see [The checks](#the-checks)).
 - Past each end of the stair the lane opens as a funnel, a metre aside per metre along. A visitor
   on the floor before the foot, or on landing 1, who heads for the stair within 75 degrees of its
   line is caught and drawn in; turning away hands them back where they stand.
-- On the lane a step goes along the stair at `STAIR_SPEED` (0.62 m/s, 3.6 treads a second, the
-  flight in under eight seconds) and aside only within the span, so nobody leaves the treads. The
+- On the lane a step goes along the stair at `STAIR_PACE` of walking pace (the ratio 0.62 m/s
+  had to the old walk of 2.4 m/s: 1.62 m/s now, about nine treads a second, the flight in about
+  3 s), and no faster for a jog or a run; aside only within the span, so nobody leaves the treads. The
   eye follows `walkY`: each tread climbed across the middle of its going, eased. It is a function
   of where the visitor stands, so nothing is drawn at rest.
 - The path's grid cuts each triangle to the band a body fills where the triangle lies, and on the
@@ -317,12 +341,14 @@ card (see [The checks](#the-checks)).
 - Hover and click on a station's props drive the page's own controls and the bridge, so the
   page and the room stay one state.
 - F, or a click within 7 m, opens that station's section as the docked panel; further away, a
-  click glides there first. The panel is the page's own element, not a copy. Focus moves into
+  click glides there first. With the mouse captured, the click and F act on what the centre of
+  the view is on (F falls back to the station the visitor is at). The panel is the page's own element, not a copy. Focus moves into
   it, Escape closes it, and focus returns.
 - At the duelling table, the visitor sits (`table.cams.seat`) and the game opens as the panel.
 
-**The seam.** State lives in attributes on `<html>`: `data-walk`, `data-walk-station` and
-`data-walk-panel`. Requests travel as one `walk:request` window event (`enter`, `exit`, `close`).
+**The seam.** State lives in attributes on `<html>`: `data-walk`, `data-walk-station`,
+`data-walk-panel` and `data-walk-look`. Requests travel as one `walk:request` window event
+(`enter`, `exit`, `close`).
 The full contract is at the top of `walk.css`.
 
 **The docked game.** Whenever the room is live, in document mode and in walk mode alike, the
@@ -417,7 +443,7 @@ What `LIMITS` holds, each with the file the room fixes it in:
 
 | Key | The limit |
 |---|---|
-| `landings` | at most 7 entries in `EXPERIENCE`, one per gallery landing (`shell.js`) |
+| `landings` | at most 7 entries in `EXPERIENCE`, one per gallery landing (`shell.js`); a commit's text has no length limit: its plaque wraps the role, narrows a wide line and scales the whole commit down until it fits the band the mount leaves open (`stations/resume.js`) |
 | `educationPlaques` | 1 to 5 entries in `EDUCATION`, on the education bay's wall |
 | `lecternRack` | at most 8 Open source projects; the other categories' racks within the vault's 4.7 m lower tier (`projects.js`) |
 | `writingLedge` | exactly 4 `FEATURED_SLUGS`, and at least 4 other posts for the upper ledge (`writing.js`) |
@@ -456,7 +482,7 @@ read development-only hooks and so need the dev server (`npx vite --port <port>`
     and prints one JSON summary, console errors included.
   - Last run: 14 of 14 controls, both registers.
 - **`storyboard/qa-walk.mjs`** drives walk mode end to end at 1440 x 900:
-  - Command: `PW=<playwright index.mjs> URL=http://localhost:4319/ OUT=<dir> node storyboard/qa-walk.mjs [night|day]`.
+  - Command: `PW=<playwright index.mjs> URL=http://localhost:4319/ OUT=<dir> [EXE=<Chromium binary>] node storyboard/qa-walk.mjs [night|day]`.
   - It enters from the page, glides to each station by the nav, opens each station's panel with F
     and closes it with Escape, walks by keys, drags, exits and goes Back. It saves a frame per step
     and prints one JSON summary: the attributes on `<html>`, where focus is, the document before
@@ -471,10 +497,32 @@ read development-only hooks and so need the dev server (`npx vite --port <port>`
     typed into the contact form, the card's facing, size and share of the view from sixteen stands
     and from HEAD, its shadow maps drawn again while it turns and not at rest, and its document
     pose after leaving. `phase8.pass` in the summary is true only if every check held.
+  - Then the pace and the mouse (`pace.pass`): W held reaches `WALK` by 0.15 s and `JOG` by
+    1.75 s (within a frame), Shift gives `RUN`, a release stops within half a metre, the lens
+    opens with speed and shuts at rest, the stair's flight takes as long running as walking, and
+    nothing is drawn at rest after a run. Headless Chromium never grants pointer lock, so here the
+    mouse is refused: the HUD must say "drag to look", hide the dot, and a 100 px drag turn the view
+    0.22 rad. Then the collision probe (`pace.collision`): from 82 stands, 1.5 s each at `RUN` in
+    30 Hz frames into the wall (head on and sliding), the card's disc, each bay's sides, the
+    gallery's parapet and the stair's open edge, every sub-step checked against the walkable field
+    (and the same stands at walking pace in 60 Hz frames, for comparison).
+  - With `EXE`, the pointer lock (`lock.pass`) in a headed window (its focus emulated and brought
+    to the front; the browser grants the lock only to a focused window): captured on entry by the
+    page's control, the dot and "Esc frees the cursor" shown, a `movementX` of 1000 px turning
+    the view 2.2 rad, hover and a click acting from the centre, Escape freeing the cursor without
+    leaving, W capturing again, the mouse let go by a panel (and not taken back by keys while it is
+    open), a click on the room capturing again, sitting at the table and leaving letting it go.
+    While that runs the window holds this machine's real mouse for about twenty seconds.
   - The stair part reads where the visitor is from `window.__walk`, which only the dev server has,
     so run the whole script against `npx vite`, not a build.
-  - Last run: 24 steps in both registers, nav glides of 2.9 to 4.6 s, focus returned after every
-    panel, no console errors.
+  - Last run (dev server, 2026-12-02, after the herdr-world pace and mouse): 24 steps in both
+    registers, nav glides arriving in 0.73 to 0.85 s (700 ms and the script's polling), focus
+    returned after every panel, no console errors; `stair.pass`, `phase8.pass` and `pace.pass`
+    true in both. W reached `WALK` on the first frame past 0.15 s and `JOG` by 1.77 to 1.87 s
+    (headless frames of up to 150 ms, clamped at 100); a run stopped in 0.42 m; the stair's
+    flight took 2.88 s walking and 2.85 s running. `lock.pass` was true in both registers; a run
+    in which this machine's real mouse moved, or the window lost focus, fails it (the browser then
+    refuses the lock with WrongDocumentError), so run it with the machine left alone.
   - Phase 7 run (dev server): all seven glides arrived and `stair.pass` was true, both registers.
 - **`storyboard/qa-rail.mjs`** checks the document camera's rail (Phase 7) in the live room:
   - Command: `PW=<playwright index.mjs> URL=http://127.0.0.1:<port>/ OUT=<dir> [EXE=<browser binary>] node storyboard/qa-rail.mjs [night|day] [gates]`.
@@ -532,7 +580,7 @@ Last measured values, by the orchestrator on the final production build (`implem
 |---|---|---|
 | Initial JS growth over master | 4 kB gzip | +3.1 kB (140,532 B against 137,395 B) |
 | CSS growth over master | 12 kB | +11.1 kB raw (main CSS 119,418 B) |
-| World chunks (three, engine, stations, loader, walk) | 260 kB gzip | 249.8 kB in six chunks |
+| World chunks (three, engine, stations, loader, walk) | 260 kB gzip | 251.8 kB (251,848 B by Node's zlib at its default level, 2026-12-02: three 153,945, engine and stations 72,382, loader 13,545, walk 11,976) |
 | Night frame, document mode | 16.7 ms p95, under 400 draw calls | **missed by 0.1 ms**: frame interval p95 16.8 ms (median 8.3); render with a forced GPU sync p95 20.1 ms; at most 235 draw calls. It holds 60 fps and drops some 120 Hz frames. |
 | Day frame | 16.7 ms p95 | frame interval p95 9.5 ms, render p95 8.8 ms; at most 212 draw calls |
 | Walk mode frame | 16.7 ms p95 | p95 9.0 to 9.9 ms walking, dragging and gliding; one long task of 119 ms at entry |

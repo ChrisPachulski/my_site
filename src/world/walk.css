@@ -19,6 +19,10 @@
                              skills, engine, projects, resume, education, writing or contact.
                              Absent when no panel is open. Set it on F or a click at a station;
                              this file docks the page's own element and WalkHud moves focus.
+     data-walk-look="how"    the mouse while walking: mouse (captured: it looks, the centre dot
+                             shows, Escape only frees the cursor), free (a click on the room
+                             captures it) or drag (the browser refused: a drag looks). The HUD's
+                             key strip says which.
 
    Requests from the HUD: window.dispatchEvent(new CustomEvent('walk:request', { cancelable: true,
    detail: { action } })), action one of
@@ -32,15 +36,17 @@
    exists, and Read as page still works if the controller has failed.
 
    What the HUD owns, so the controller need not: Escape (it skips Escape while an aria-modal
-   dialog is open: the article modal, the GhostMatch match); focus into the panel and back out;
+   dialog is open: the article modal, the GhostMatch match, and an Escape the controller already
+   handled, the one that frees a captured mouse); focus into the panel and back out;
    on exit, the document restored (the entry scroll position and focus when the visitor lands at
    the section they left from, else that station's section at the top and focus on it).
 
-   What the controller owns: WASD and arrows, drag, F and clicks at stations, the #walk hash and
-   Back, and the nav links (intercept clicks on .nav a[href^="/#"] in the capture phase on
-   window while data-walk is on, and glide instead). Two notes for World.jsx: docking a section
-   changes main's height, so ignore the scroll rail while data-walk is on; and this file gives
-   the canvas pointer events while walking, over its inline pointer-events: none. */
+   What the controller owns: WASD and arrows, the mouse (pointer lock) and drag, F and clicks at
+   stations, the #walk hash and Back, and the nav links (intercept clicks on .nav a[href^="/#"]
+   in the capture phase on window while data-walk is on, and glide instead). Two notes for
+   World.jsx: docking a section changes main's height, so ignore the scroll rail while data-walk
+   is on; and this file gives the canvas pointer events while walking, over its inline
+   pointer-events: none. */
 
 /* Document mode: the entry control, live room only. */
 .walk-enter { display: none; }
@@ -139,10 +145,14 @@
   box-shadow: 0 1px 0 color-mix(in oklab, var(--line-bright) 70%, transparent);
 }
 
+/* The centre dot, while the mouse is captured: hover, click and F work from it. Free, the cursor
+   does, and the dot goes. */
 .walk-reticle {
   position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
-  border-radius: 50%; background: var(--ink); opacity: 0.55;
+  border-radius: 50%; background: var(--ink); opacity: 0.9;
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--bg) 70%, transparent);  /* a ring of the ground's colour: seen over the card's art in both registers */
 }
+:root:not([data-walk-look="mouse"]) .walk-reticle { display: none; }
 
 /* The docked panel: the page's own section element, moved over the room at the right. One DOM:
    its controls, its bridge emits and its state are the page's. */

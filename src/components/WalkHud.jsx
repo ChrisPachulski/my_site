@@ -26,12 +26,12 @@ const STATIONS = {
 // The nav link that stands for each station, marked current while walking.
 const NAV_OF = { card: 'home', table: 'home', sky: 'home', about: 'about', skills: 'skills', engine: 'portfolio', projects: 'portfolio', resume: 'resume', education: 'resume', writing: 'writing', contact: 'contact' };
 
-const ATTRS = ['data-walk', 'data-walk-station', 'data-walk-panel', 'data-world'];
+const ATTRS = ['data-walk', 'data-walk-station', 'data-walk-panel', 'data-world', 'data-walk-look'];
 const NAV_H = 80;
 
 const html = () => document.documentElement;
 const readAttrs = () => ATTRS.map((a) => html().getAttribute(a) ?? '').join('|');
-const noAttrs = () => '|||';
+const noAttrs = () => '||||';
 function watchAttrs(fn) {
   const mo = new MutationObserver(fn);
   mo.observe(html(), { attributes: true, attributeFilter: ATTRS });
@@ -87,7 +87,7 @@ const stop = (e) => e.stopPropagation();
 
 export default function WalkHud() {
   const attrs = useSyncExternalStore(watchAttrs, readAttrs, noAttrs);
-  const [walk, station, panel, world] = attrs.split('|');
+  const [walk, station, panel, world, look] = attrs.split('|');
   const on = walk === 'on';
   const meta = STATIONS[station] ?? null;
   const open = on && panel ? STATIONS[panel] ?? null : null;
@@ -201,7 +201,8 @@ export default function WalkHud() {
     return () => link.removeAttribute('aria-current');
   }, [on, station]);
 
-  // Escape: the panel first, then the page. A modal dialog over the room keeps its own Escape.
+  // Escape: the panel first, then the page. A modal dialog over the room keeps its own Escape, and
+  // with the mouse captured Escape only lets it go (the controller marks that one handled).
   useEffect(() => {
     if (!on) return undefined;
     const onKey = (e) => {
@@ -255,10 +256,11 @@ export default function WalkHud() {
         )}
         <p className="walk-keys">
           <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk
+          <span className="sep" aria-hidden="true">/</span><kbd>Shift</kbd> run
           <span className="sep" aria-hidden="true">/</span><kbd>Q</kbd><kbd>E</kbd> turn
-          <span className="sep" aria-hidden="true">/</span>drag look
+          <span className="sep" aria-hidden="true">/</span>{look === 'mouse' ? 'mouse looks' : look === 'drag' ? 'drag to look' : 'click to look'}
           <span className="sep" aria-hidden="true">/</span><kbd>F</kbd> open
-          <span className="sep" aria-hidden="true">/</span><kbd>Esc</kbd> {open ? 'back to the room' : 'read as page'}
+          <span className="sep" aria-hidden="true">/</span><kbd>Esc</kbd> {open ? 'back to the room' : look === 'mouse' ? 'frees the cursor' : 'read as page'}
         </p>
         <div className="walk-reticle" aria-hidden="true" />
       </div>

@@ -139,23 +139,55 @@ export function needRes(rig, cams, centre, normal) {
 
 
 // One commit as the site's Commit card prints it: "commit <hash>" (with " · (HEAD)" in the accent
-// on the current one), the role in serif, the company, the dates; the block centred in w x h
-// metres (or set from its top when alignTop), every size times scale. A role too long for one line at a size readable from the floor
-// wraps to two; any line too wide for the plaque shrinks to fit, so nothing runs off its edge.
-function drawCommit(ctx, c, w, h, scale = 1, alignTop = false) {
+// on the current one), the role in serif, the company, the dates; every size times o.scale. A role
+// too long for one line at a size readable from the floor wraps to two; any line too wide for the
+// plaque shrinks to fit, so nothing runs off its edge. The block is set in the face's open band,
+// w x h metres less o.inset ([top, bottom], metres of the face the mount covers or hides from where
+// the face is read): centred in it, or from its top when o.alignTop. A block whose ink (as measured,
+// descenders included) is taller than the band is scaled down whole until it fits, so no line is
+// cut by the canvas's edge or lost behind the frame. The returned draw keeps the ink's top and
+// bottom (metres down the face) as draw.ink, for probes.
+function drawCommit(ctx, c, w, h, o = {}) {
   const { rig, palette: p } = ctx;
-  return (g, k) => {
+  const draw = (g, k) => {
+    const [inTop, inBottom] = (o.inset ?? [0, 0]).map((v) => v * k);
+    const band = h * k - inTop - inBottom;
+    const fits = (l) => l.bottom - l.top <= band;
+    let lay = layout(g, k, o.scale ?? 1);
+    if (!fits(lay)) {
+      // The largest scale that fits, by halving: a smaller role can rewrap, and a smaller company
+      // line can take the dates beside it, so the height does not fall in step with the scale.
+      let lo = 0.3 * (o.scale ?? 1);
+      let hi = o.scale ?? 1;
+      for (let i = 0; i < 12; i += 1) {
+        const mid = (lo + hi) / 2;
+        if (fits(layout(g, k, mid))) lo = mid;
+        else hi = mid;
+      }
+      lay = layout(g, k, lo);
+    }
+    const dy = (o.alignTop ? inTop : inTop + (band - (lay.bottom - lay.top)) / 2) - lay.top;
+    lay.paint(dy);
+    draw.ink = { top: (lay.top + dy) / k, bottom: (lay.bottom + dy) / k };
+  };
+  // The block at scale, its first baseline at the hash's cap height: its ink's top and bottom (px)
+  // and paint(dy), which draws it dy lower.
+  function layout(g, k, scale) {
     const m = (v) => v * scale * k;
     const pad = m(0.2);
     const width = w * k - 2 * pad;
     const dim = p.ui.inkDim;
     const track = Math.round(m(0.012)) + 'px';
     const head = ['commit ', c.hash, c.current ? ' · (HEAD)' : ''];
+    const ink = (string, font, tr = '0px') => {
+      g.font = font;
+      g.letterSpacing = tr;
+      const box = g.measureText(string);
+      g.letterSpacing = '0px';
+      return box;
+    };
     let hashPx = Math.round(m(0.25));
-    g.letterSpacing = track;
-    g.font = rig.font('mono', hashPx, { weight: 600 });
-    const headW = g.measureText(head.join('')).width;
-    g.letterSpacing = '0px';
+    const headW = ink(head.join(''), rig.font('mono', hashPx, { weight: 600 }), track).width;
     if (headW > width) hashPx = Math.floor(hashPx * width / headW);
     const coPx = rig.fitPx(g, c.company, width, Math.round(m(0.21)), 'sans', { weight: 500 });
     const timePx = rig.fitPx(g, c.time, width, Math.round(m(0.19)), 'mono', { weight: 500, track });
@@ -165,31 +197,45 @@ function drawCommit(ctx, c, w, h, scale = 1, alignTop = false) {
       rolePx = Math.round(m(0.38));
       g.font = rig.font('serif', rolePx);
       lines = rig.wrap(g, c.role, width);
+      if (lines.length === 2) {
+        // Two lines as even as the words allow, so no word is left alone on the second.
+        const words = c.role.split(' ');
+        let best = Infinity;
+        for (let i = 1; i < words.length; i += 1) {
+          const pair = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+          const most = Math.max(...pair.map((line) => g.measureText(line).width));
+          if (most <= width && most < best) {
+            best = most;
+            lines = pair;
+          }
+        }
+      }
     }
     const gap = m(0.13);
+    const hashFont = rig.font('mono', hashPx, { weight: 600 });
+    const coFont = rig.font('sans', coPx, { weight: 500 });
+    const timeFont = rig.font('mono', timePx, { weight: 500 });
     // Company and dates share one line when both fit at their own sizes, as the site's card sets them.
-    g.font = rig.font('sans', coPx, { weight: 500 });
-    const coW = g.measureText(c.company + '    ').width;
-    g.font = rig.font('mono', timePx, { weight: 500 });
-    g.letterSpacing = track;
-    const inline = coW + g.measureText(c.time).width <= width;
-    g.letterSpacing = '0px';
-    const total = hashPx * 0.75 + gap + rolePx * (0.75 + (lines.length - 1) * 1.02) + gap + coPx * 0.75 + (inline ? 0 : m(0.09) + timePx * 0.75);
-    let y = (alignTop ? m(0.14) : (h * k - total) / 2) + hashPx * 0.75;
-    let x = pad;
-    x += rig.text(g, head[0], x, y, { font: rig.font('mono', hashPx, { weight: 500 }), color: dim, track });
-    x += rig.text(g, head[1], x, y, { font: rig.font('mono', hashPx, { weight: 600 }), color: p.ui.ink, track });
-    if (head[2]) rig.text(g, head[2], x, y, { font: rig.font('mono', hashPx, { weight: 600 }), color: p.role.violet, track });
-    y += gap + rolePx * 0.75;
-    lines.forEach((line, i) => rig.text(g, line, pad, y + i * rolePx * 1.02, { font: rig.font('serif', rolePx), color: p.ui.ink }));
-    y += (lines.length - 1) * rolePx * 1.02 + gap + coPx * 0.75;
-    rig.text(g, c.company, pad, y, { font: rig.font('sans', coPx, { weight: 500 }), color: dim });
-    if (inline) {
-      rig.text(g, c.time, pad + coW, y, { font: rig.font('mono', timePx, { weight: 500 }), color: dim, track });
-    } else {
-      rig.text(g, c.time, pad, y + m(0.09) + timePx * 0.75, { font: rig.font('mono', timePx, { weight: 500 }), color: dim, track });
-    }
-  };
+    const coW = ink(c.company + '    ', coFont).width;
+    const inline = coW + ink(c.time, timeFont, track).width <= width;
+    const yHash = hashPx * 0.75;
+    const yRole = yHash + gap + rolePx * 0.75;
+    const yCo = yRole + (lines.length - 1) * rolePx * 1.02 + gap + coPx * 0.75;
+    const yTime = inline ? yCo : yCo + m(0.09) + timePx * 0.75;
+    const top = yHash - ink(head.join(''), hashFont, track).actualBoundingBoxAscent;
+    const bottom = yTime + Math.max(ink(c.time, timeFont, track).actualBoundingBoxDescent, inline ? ink(c.company, coFont).actualBoundingBoxDescent : 0);
+    const paint = (dy) => {
+      let x = pad;
+      x += rig.text(g, head[0], x, yHash + dy, { font: rig.font('mono', hashPx, { weight: 500 }), color: dim, track });
+      x += rig.text(g, head[1], x, yHash + dy, { font: hashFont, color: p.ui.ink, track });
+      if (head[2]) rig.text(g, head[2], x, yHash + dy, { font: hashFont, color: p.role.violet, track });
+      lines.forEach((line, i) => rig.text(g, line, pad, yRole + dy + i * rolePx * 1.02, { font: rig.font('serif', rolePx), color: p.ui.ink }));
+      rig.text(g, c.company, pad, yCo + dy, { font: coFont, color: dim });
+      rig.text(g, c.time, inline ? pad + coW : pad, yTime + dy, { font: timeFont, color: dim, track });
+    };
+    return { top, bottom, paint };
+  }
+  return draw;
 }
 
 export async function build(ctx) {
@@ -218,6 +264,16 @@ export async function build(ctx) {
   const rb = G.landingInner + 0.08;                       // landing face, the rail posts inside the slab
   const top = G.rail - 0.04;                              // under the rail tube
   const hang = 0.62;                                      // the room face's foot below the landing
+  // What the mount (world-models/resume-plaque.py) hides of each face, as [head, foot] metres, the
+  // commit set between. The room face: the frame's inner ring laps 0.061 m over its head and foot,
+  // 3.5 cm proud, and the stepped foot stands 6 cm proud 4 mm over its foot. From the floor the foot
+  // hides more the steeper the look: at tan 2.5 (68 degrees up, 2.8 m out from under a landing, the
+  // steepest the floor reads a plaque from) 0.004 + 0.06 x 2.5 m; from across the well, looking down
+  // at most tan 0.5, the ring hides 0.035 x 0.5 more of the head. Each keeps 3 cm of stone clear of
+  // the ink. The landing face: the coping laps 4 mm over its head; the commit starts 7.9 cm down,
+  // where it always has.
+  const insetRoom = [0.061 + 0.035 * 0.5 + 0.03, 0.004 + 0.06 * 2.5 + 0.03];
+  const insetLanding = [0.079, 0.04];
   for (const l of landings) {
     const c = exp[landings.length - 1 - l.index];         // counted down from HEAD on the top landing
     if (!c) continue;                                     // a bare landing below the oldest commit
@@ -232,9 +288,16 @@ export async function build(ctx) {
     const bc = at(unwrapped, rb, l.y + top / 2);
     const fres = needRes(rig, cams, fc, [-fc[0], 0, -fc[2]]);
     const bres = needRes(rig, cams, bc, [bc[0], 0, bc[2]]);
-    const front = new THREE.Mesh(arcFace(THREE, rf, b0, b1, l.y - hang, l.y + top, 'in'), inscribed(ctx, wf, hf, fres, drawCommit(ctx, c, wf, hf), { halo: 0.7, wash: 0.07, emissive: 1.25 }));
+    const drawFront = drawCommit(ctx, c, wf, hf, { inset: insetRoom });
+    const front = new THREE.Mesh(arcFace(THREE, rf, b0, b1, l.y - hang, l.y + top, 'in'), inscribed(ctx, wf, hf, fres, drawFront, { halo: 0.7, wash: 0.07, emissive: 1.25 }));
     const wb = rb * 2 * half * RAD;
-    const back = new THREE.Mesh(arcFace(THREE, rb, b0, b1, l.y, l.y + top, 'out'), inscribed(ctx, wb, top, bres, drawCommit(ctx, c, wb, top, 0.6, true), { emissive: 0.5 }));
+    const drawBack = drawCommit(ctx, c, wb, top, { scale: 0.6, alignTop: true, inset: insetLanding });
+    const back = new THREE.Mesh(arcFace(THREE, rb, b0, b1, l.y, l.y + top, 'out'), inscribed(ctx, wb, top, bres, drawBack, { emissive: 0.5 }));
+    // For probes: each face's arc and where its ink lies, metres down from its top.
+    front.name = 'plaque-room-' + c.hash;
+    back.name = 'plaque-landing-' + c.hash;
+    front.userData = { arc: { r: rf, b0, b1, y0: l.y - hang, y1: l.y + top, facing: 'in' }, ink: drawFront.ink };
+    back.userData = { arc: { r: rb, b0, b1, y0: l.y, y1: l.y + top, facing: 'out' }, ink: drawBack.ink };
     g.add(front, back);
     if (mount) {
       const m = mount.clone(true);                        // a copy each: the loaded one stays a clean template
