@@ -14,8 +14,9 @@ import { lightUp, needRes } from './resume.js';
 export const id = 'education';
 
 export const cams = {
-  // On approach from the main line: the bay under the first landing, the stele and stair to the left.
-  walk: { pos: [1.2, 1.7, 8.2], look: [-2.2, 2.8, -1.0], fov: 60 },
+  // A step inside the bay's mouth, square on to the back wall: near enough that walk mode's
+  // first view of the five plaques can be read (from the main line they were five grey tiles).
+  walk: { pos: [0, 1.7, -0.2], look: [0, 1.55, -3.5], fov: 60 },
   // Square on to the back wall: all five plaques readable.
   close: { pos: [0, 1.62, 0.8], look: [0, 1.6, -3.5], fov: 38 },
   // Document mode (the Resume section on its Education view): from the floor out on the bay's

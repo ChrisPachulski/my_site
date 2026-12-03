@@ -39,7 +39,7 @@ export const HERO = {
   resume: [
     { kind: 'point', role: 'violet', at: 'head', pos: [0, 2.2, 0.4], intensity: 14, distance: 6 },
     { kind: 'spot', role: 'violet', at: 'landings', pos: [0, 2.6, 0.5], target: [0, 1.0, -0.6], intensity: 16, angle: 0.55, penumbra: 0.9, distance: 5 },
-    { kind: 'point', role: 'violet', pos: [-3.6, 1.2, 11.0], intensity: 5, distance: 5 },
+    { kind: 'point', role: 'violet', pos: [-3.85, 1.2, 9.3], intensity: 5, distance: 5 },   // before the stele's face
   ],
   sky: [],
 };

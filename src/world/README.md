@@ -14,7 +14,7 @@ below. This file describes what is in the code.
 | File | What it does |
 |---|---|
 | `src/components/World.jsx` | The only React surface. Decides what the visitor gets, mounts the canvas or the still, sets `data-world` on `<html>`, feeds scroll, mode and bridge state to the engine, and loads walk mode on request. |
-| `src/world/engine.js` | The runtime: the renderer, the scene for the register on screen (night or day; the other is built at a switch), frames drawn on demand, the document camera, tweens, the halo breath, resize, visibility, context loss, disposal. Its header lists the API. |
+| `src/world/engine.js` | The runtime: the renderer, the scene for the register on screen (night or day; the other is built when the visitor reaches for the switch, or at a switch), frames drawn on demand, the document camera, tweens, the halo breath, resize, visibility, context loss, disposal. Its header lists the API. |
 | `src/world/bridge.js` | Page to room. In the main bundle, with no dependencies; with no room it is a no-op store. |
 | `src/world/content.js` | The site's content (`src/content/`, the post catalog, the duelling table's cards) in the shape the stations take. Its checks (and `LIMITS`, what the room can hold) throw one Error naming every problem before any station builds. Plain node can import it. |
 | `src/world/rig.js` | The only module that imports `three`. Colour, fonts, stone and lit materials, canvas signs and text (`canvasTex`, `redraw`, `resFor`, `inkGlow`), `loadModel`. Stations get it as `ctx.rig`. |
@@ -124,9 +124,19 @@ Two state-driven moves override the rail, each eased over 600 ms on the same pat
 - the GhostMatch match open on the page holds the table's `doc` camera (fitted to the room left of the
   match's dock) until it closes.
 
-The mode switch (Office hours / After hours) crossfades the room on the page's own colour
-transition. Only one register is in memory: the other is built at the switch, under a held frame
-of the outgoing one, and the old one is freed (see [Budgets](#budgets) for what that costs).
+The mode switch (Office hours / After hours) crossfades the room, from a held frame of the
+outgoing register, on the page's own colour transition. One register is in memory, and the other
+only while a switch is likely:
+- The pointer coming onto the switch or moving over it, a press or a touch on it, keyboard focus in
+  it, or a key there (`World.jsx`, `engine.prepare()`) builds the other register then, between the
+  page's frames, so a click finds it ready and the room's fade starts with the page's transition.
+- It is kept until 10 s (`HOLD_MS`) after the last of these, and so is the register a switch left
+  behind, for a visitor who switches back. Then it is freed.
+- A switch with no warning (a click with no pointer, another tab) builds the register at the
+  switch, under the held frame, also between the page's frames.
+
+A freed register's shader programs are kept, so a register built again compiles almost nothing
+(see [Budgets](#budgets) for both).
 
 Frames are drawn only on input (scroll, resize, a mode change, a bridge change, a tween). The
 one exception is the halo breath: the wall's violet slot and, by night, the card's aura, a
@@ -271,13 +281,15 @@ card (see [The checks](#the-checks)).
   `palette.light.walkFill` (2.3) and a point light of `lantern` candela (40, reaching 12 m) carried
   0.35 m over the eye, both eased in and out with walk mode's hand-over (`engine.js`, where the
   camera is placed). The document's room and the stills are as they were; by day both are off.
-- The pace is herdr-world's curve, its speeds scaled by eye height (`PACE` = 1.6 / 2.3, so they
-  look the same on screen; `PACE` = 1 gives its own 9, 18 and 30 m/s): rest to `WALK` (6.26 m/s)
-  in 0.15 s, then a build to `JOG` (12.52) over 1.6 s while a move key stays held; Shift runs at
-  `RUN` (20.87). A release brakes with a 0.02 s time constant, so a run stops in 0.42 m. The lens
-  opens by up to 8 degrees with speed over `WALK`, eased over 0.12 s, and closes at rest. A stride
-  starts at the key's press, not the next frame, and is walked in sub-steps of 8 cm at most, so a
-  run's 35 cm a frame never steps over a wall, the card's disc, the parapet or a tread's edge.
+- The pace is herdr-world's, figure for figure (owner, 2026-12-03, "Fix the found": the open
+  question was scaled or literal): rest to `WALK` (9 m/s) in 0.15 s, then a build to `JOG` (18)
+  over 1.6 s while a move key stays held; Shift runs at `RUN` (30). Until then the three were
+  scaled by eye height (1.6 / 2.3, so 6.26, 12.52 and 20.87) to pass the floor at herdr-world's
+  rate on screen; its eye is higher, so here the same figures look faster. A release brakes with
+  a 0.02 s time constant, so a run stops in 0.6 m. The lens opens by up to 8 degrees with speed
+  over `WALK`, eased over 0.12 s, and closes at rest. A stride starts at the key's press, not the
+  next frame, and is walked in sub-steps of about 8 cm, so a run's 50 cm a frame never steps over
+  a wall, the card's disc, the parapet or a step's edge.
 - Q turns the view left and E right (SPEC.md, "Phase 8"), as herdr-world's walker does: pi
   radians a second at first (`TURN`), rising to 5 pi / 3 (`FAST_TURN`) over the first 0.3 s held
   (`TURN_UP`), so a tap is a few degrees and a quarter turn takes 0.36 s. They work standing,
@@ -295,22 +307,35 @@ card (see [The checks](#the-checks)).
   rasterized once, top down, into 5 cm grids (the floor, and the stair and gallery). Each grid
   becomes a distance field, and the visitor slides along whatever it meets.
 
-**The stair** (SPEC.md, "Phase 7").
+**The stair** (SPEC.md, "Phase 7" and "Phase 11").
 - The stair is climbed by keys: W toward it from the floor before its foot gets on, W carries on
   up to landing 1 and round the gallery to HEAD, and W the other way or S comes back down.
-- Its foot stands in a throat 69 cm wide, between the resume stele and the door's pilaster, and
-  its top four treads run over the education bay's lintel. A circle sliding in a distance field
-  cannot be relied on in a slot that narrow, so the stair is walked on a lane: `lane()` reads, at
-  every quarter degree from 186.5 to 217.5, the span of radius the path's grid leaves free
-  (`STAIR_CLEAR`, a body turned to climb; the floor's `CLEAR` at the two ends).
+- It is a stone flight built into the wall (`shell.js`; the owner, 2026-12-03, on a frame of
+  thin slabs floating off the wall with the stele across their foot: "fix these stairs"). 28
+  solid steps with closed risers and a nosing stand over one smooth soffit, and the string on the
+  room side is cut to them, so the flight shows its profile. The gallery's balustrade comes down
+  the open edge to a newel at the foot, 0.9 m over the nosings, with the trace on its top rail
+  and a return along the landing's end; the wall's handrail starts past the door's pilaster.
+  The lowest five steps widen into the room (`stairEdge`: 0.5 m at the floor, easing to
+  nothing), and the stele stands before the flight at bearing 203.5, so the foot is open to the
+  room. The pitch is what the wall leaves: 5.0 m in the 22 degrees between the door and the
+  first landing, about 46 degrees.
+- The door's pilaster takes the wall side of the lowest four steps, and the top four run over the
+  education bay's lintel. A circle sliding in a distance field cannot be relied on in a place
+  that tight, so the stair is walked on a lane: `lane()` reads, at every quarter degree from
+  186.5 to 217.5, the span of radius the path's grid leaves free (`STAIR_CLEAR`, a body turned
+  to climb; the floor's `CLEAR` at the two ends). Its room side is `pathInner`, from
+  `stairEdge`, which holds the visitor a hand's width off the rail; the balustrade itself is
+  marked `userData.offPath` and left out of the path's grid, and stands in the floor's, so
+  nobody walks through it from the room.
 - Past each end of the stair the lane opens as a funnel, a metre aside per metre along. A visitor
   on the floor before the foot, or on landing 1, who heads for the stair within 75 degrees of its
   line is caught and drawn in; turning away hands them back where they stand.
-- On the lane a step goes along the stair at `STAIR_PACE` of walking pace (the ratio 0.62 m/s
-  had to the old walk of 2.4 m/s: 1.62 m/s now, about nine treads a second, the flight in about
-  3 s), and no faster for a jog or a run; aside only within the span, so nobody leaves the treads. The
-  eye follows `walkY`: each tread climbed across the middle of its going, eased. It is a function
-  of where the visitor stands, so nothing is drawn at rest.
+- On the lane a step goes along the stair at `STAIR_PACE` of walking pace (1.62 m/s whatever the
+  walk is set to: about nine steps a second, the flight in about 3 s), and no faster for a jog or
+  a run; aside only within the span, so nobody leaves the steps. The eye follows `walkY`: each
+  step climbed across the middle of its going, eased. It is a function of where the visitor
+  stands, so nothing is drawn at rest.
 - The path's grid cuts each triangle to the band a body fills where the triangle lies, and on the
   stair halves it until that band is true to 10 cm (`pathTriangle`). Cut whole, a lintel under
   the top treads shut them.
@@ -615,8 +640,47 @@ The cuts left, measured and reverted:
 
 The floor was accepted at the end of the run. Whether to take one of these cuts is the owner's call.
 
-**One register at a time.** Only the mode on screen is in memory. Switching modes builds the
-other register then, under a held frame of the outgoing one, and frees the old one:
-- 520 to 660 ms from the switch to the start of the fade;
-- one long task of 264 to 393 ms while the register builds.
-The fade then starts late rather than skip more than a quarter of the page's colour transition.
+**Registers and switches.** Only the mode on screen is in memory, apart from the hold in
+[The document camera](#the-document-camera): from the moment the visitor reaches for the switch
+until `HOLD_MS` (10 s) after they last did, the other register is built or kept as well, about one
+room's memory more. Counted with `renderer.info.memory.textures` on the dev server: 160 textures
+at night, 303 while the day register is held, 160 again 11.5 s after the pointer left; 144 by day.
+
+How a register is made ready before it is shown (`warm()` in `engine.js`), in slices of about
+`SLICE_MS` (10 ms) between the page's frames, at idle times when built ahead:
+- its programs compiled for the screen, station by station;
+- each program's first use, a few at a time: its link status and uniforms read back, which waits
+  for the GPU process to finish compiling it (this was the switch's long stall);
+- its textures uploaded;
+- one frame drawn to the screen for its shadow maps and glow, with the register on screen drawn over
+  it in the same task. Drawn to a render target instead, three would compile every material a
+  second time, for the target's tone mapping and colour space, and leave the screen's programs to
+  the switch's first frame.
+
+**Kept programs.** three frees a program once the last material using it is disposed. A freed
+register's materials are therefore kept, undisposed and without their textures, one set per mode,
+until a register of that mode is freed again. Its geometry, textures, shadow maps, environment and
+glow targets are freed as before. `renderer.info.programs` holds 54 to 65 programs across both
+registers. A register built again compiles 4 programs by day and 13 to 15 by night, against 30 and
+41 without the kept set. The rest are the environment's (`lights.js`) and, by night, the glow's
+(`glow.js`), whose materials those modules dispose themselves.
+
+Measured 2026-12-03 on production builds, headless Chromium (ANGLE Metal) at 2576 x 1079, six
+alternating switches per run: master three runs each way, the change three runs with the pointer
+on the switch first and five without:
+
+| Per switch | Before (master) | Pointer on the switch 600 ms first | No warning |
+|---|---|---|---|
+| Main thread blocked (long tasks) in the 1.5 s after the click | 212 to 405 ms | 0 | 0 to 50 ms |
+| Longest task | 208 to 284 ms | none over 50 ms | at most 50 ms |
+| Click to the room's first changed frame | 415 to 544 ms | 56 to 303 ms | 179 to 543 ms |
+
+- Headless Chromium here draws frames 20 to 150 ms apart, so the room's first change, one frame
+  after the page's first, reads as up to about 300 ms. With the pointer on the switch first, the fade
+  starts on the page transition's own start time, so none of it is skipped. Without warning the
+  fade still starts late rather than skip more than a quarter of the page's colour transition.
+- The page's own click task (React and the theme's style recalculation) is 21 to 26 ms.
+- With a GPU shader cache that has never seen these shaders (a new browser profile on a machine
+  that has not compiled them), the first switch to each register on master blocked for 5.8 to
+  7.2 s, nearly all of it waiting in `getProgramInfoLog`. Not measured since the change: the cache
+  could not be made cold again. That wait now falls in slices of one program each.
