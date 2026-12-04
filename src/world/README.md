@@ -291,6 +291,12 @@ card (see [The checks](#the-checks)).
   over `WALK`, eased over 0.12 s, and closes at rest. A stride starts at the key's press, not the
   next frame, and is walked in sub-steps of about 8 cm, so a run's 50 cm a frame never steps over
   a wall, the card's disc, the parapet or a step's edge.
+- Space jumps (SPEC.md, "Phase 12"; the owner asked for it here and in herdr-world, and the
+  figures are the ones given to its walker): `JUMP` 7 m/s up against `GRAVITY` 20 m/s2, so 1.2 m
+  and 0.7 s, integrated exactly for any frame length (`fly`). One jump a press, and only while the
+  mouse looks: with the cursor handed back, a panel open or a field focused, Space is the page's
+  key. Walking carries on in the air; the jump is the eye over wherever the feet stand, and
+  opens no new places. Under the stair the head stops short of the soffit.
 - Q turns the view left and E right (SPEC.md, "Phase 8"), as herdr-world's walker does: pi
   radians a second at first (`TURN`), rising to 5 pi / 3 (`FAST_TURN`) over the first 0.3 s held
   (`TURN_UP`), so a tap is a few degrees and a quarter turn takes 0.36 s. They work standing,
@@ -314,21 +320,32 @@ card (see [The checks](#the-checks)).
 - It is a stone flight built into the wall (`shell.js`; the owner, 2026-12-03, on a frame of
   thin slabs floating off the wall with the stele across their foot: "fix these stairs"). 28
   solid steps with closed risers and a nosing stand over one smooth soffit, and the string on the
-  room side is cut to them, so the flight shows its profile. The gallery's balustrade comes down
-  the open edge to a newel at the foot, 0.9 m over the nosings, with the trace on its top rail
-  and a return along the landing's end; the wall's handrail starts past the door's pilaster.
-  The lowest five steps widen into the room (`stairEdge`: 0.5 m at the floor, easing to
-  nothing), and the stele stands before the flight at bearing 203.5, so the foot is open to the
-  room. The pitch is what the wall leaves: 5.0 m in the 22 degrees between the door and the
-  first landing, about 46 degrees.
-- The door's pilaster takes the wall side of the lowest four steps, and the top four run over the
-  education bay's lintel. A circle sliding in a distance field cannot be relied on in a place
-  that tight, so the stair is walked on a lane: `lane()` reads, at every quarter degree from
-  186.5 to 217.5, the span of radius the path's grid leaves free (`STAIR_CLEAR`, a body turned
-  to climb; the floor's `CLEAR` at the two ends). Its room side is `pathInner`, from
-  `stairEdge`, which holds the visitor a hand's width off the rail; the balustrade itself is
-  marked `userData.offPath` and left out of the path's grid, and stands in the floor's, so
-  nobody walks through it from the room.
+  room side is cut to them, so the flight shows its profile. The pitch is what the wall leaves:
+  5.0 m in the 22 degrees between the door and the first landing, about 46 degrees.
+- Both ends are open (same owner, same day: "the problem with the stairs is the entrance and
+  exit being cut off"). At the foot the lowest six steps return along the room side
+  (`ROOM.stair.wrap`), each 0.28 m wider than the one above: a corner of steps entered from the
+  room or from the door side, its first step 2.3 m long, clear of the door's pilaster. At the top
+  the last four steps widen to the landing's own edge (`stairEdge`), and the education portal's
+  lintel and head are laid in short lengths that stop under the flight's soffit (`course`), so
+  nothing stands up through the steps.
+- The gallery's balustrade comes down the open edge to a newel where the returned steps end,
+  0.9 m over the nosings, and runs straight into the gallery's rail at the landing, the trace
+  on its top rail with it; the wall's handrail starts past the door's pilaster. The stele stands
+  before the flight at bearing 205.
+- The stair is walked on a lane, not in the distance field alone: `lane()` reads, at every
+  quarter degree from 186.5 to 217.5, the span of radius the path's grid leaves free
+  (`STAIR_CLEAR`, a body turned to climb; the floor's `CLEAR` at the two ends). Its room side is
+  `pathInner`: the returned steps and `SKIRT` (0.35 m) of floor before them, then `stairEdge`,
+  which holds the visitor a hand's width off the rail. The balustrade and the wall's handrail
+  are marked `userData.offPath` and left out of the path's grid, and stand in the floor's, so
+  nobody walks through them from the room.
+- On a returned step the feet take the lower of its two climbs (`walkY(u, r)`: along the wall,
+  or out from the room). A visitor on the floor before their room side who heads for the wall is
+  taken onto the lane (`caught`, `side`), and one on them who heads for the room is handed back
+  to the floor. Where the lane's edge jogs by more than `LANE.jog` from one row to the next (the
+  returned steps' end, by the newel), the visitor is drawn across to the next row's span before
+  going on.
 - Past each end of the stair the lane opens as a funnel, a metre aside per metre along. A visitor
   on the floor before the foot, or on landing 1, who heads for the stair within 75 degrees of its
   line is caught and drawn in; turning away hands them back where they stand.

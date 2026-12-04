@@ -43,7 +43,7 @@
 // the card turns to face the visitor and grows with their distance (stations/card.js); its
 // footprint is therefore a disc, not the slab as the room was built.
 import { THREE, STATIONS, content, anchors, frame, ROOM, SLOTS, galleryY, galleryInner } from './engine.js';
-import { stairEdge } from './shell.js';
+import { stairEdge, stairSoffit } from './shell.js';
 import { emit, snapshot } from './bridge.js';
 import { slugify } from '../lib/topics.js';
 
@@ -95,11 +95,21 @@ const RISE = G.first / STAIR.steps;                    // and what it climbs
 const STAIR_PACE = 1.62 / WALK;                        // the stair's pace as a share of walking pace: 1.62 m/s whatever the walk, the flight in 3 s
 const STAIR_CLEAR = 0.24;                              // the body on the stair, turned to climb: narrower than on the floor
 const STAIR_EDGE = 0.1;                                // how near the treads' open edge its centre comes
-const APRON = { inner: 11.0 };                         // the floor before the foot, in the path's grid as well: the lane starts on it
+// The lowest steps return along the room side (shell.js, S.wrap): a corner of steps, entered from
+// the door side or from the room. WRAP_TO is where they end and the string begins, WRAP_IN their
+// room-side edge, SKIRT the floor before them that the lane holds as well.
+const WRAP_TO = STAIR.from + STAIR.wrap.steps * TREAD;
+const WRAP_IN = STAIR.inner - STAIR.curb - STAIR.wrap.steps * STAIR.wrap.going;
+const SKIRT = 0.35;
+const APRON = { inner: WRAP_IN - SKIRT };  // the floor before the foot, in the path's grid as well: the lane starts on it
+// A jump is herdr-world's (walker.js): JUMP m/s up, GRAVITY back down. 1.2 m, 0.7 s.
+const JUMP = 7;
+const GRAVITY = 20;
 // The lane: its bearings (from the apron to landing 1) and the step between its rows; the funnels'
 // slope at each end, metres aside per metre along; how far outside its span it still catches; and
-// the cosine of the widest heading off its line that it catches (75 degrees).
-const LANE = { from: STAIR.from - 5.5, to: STAIR.to + 3.5, step: 0.25, cone: 1.0, reach: 0.12, heading: 0.26 };
+// the cosine of the widest heading off its line that it catches (75 degrees); and the jog in its
+// edge, from one row to the next, past which the visitor is drawn across before going on.
+const LANE = { from: STAIR.from - 5.5, to: STAIR.to + 3.5, step: 0.25, cone: 1.0, reach: 0.12, heading: 0.26, jog: 0.15 };
 
 // The page's sections and the station each one is; the stations whose state is another's.
 const SECTION_STATION = { home: 'card', about: 'about', skills: 'skills', feature: 'engine', portfolio: 'projects', resume: 'resume', writing: 'writing', contact: 'contact' };
@@ -126,10 +136,12 @@ function pathY(u) {
 // What the feet stand on while walking: the treads one by one, each climbed across the middle of
 // its going and eased, so the eye neither glides up a ramp nor jolts; then the gallery's own slab.
 // (pathY above stays the ramp: the footprints' band and the glide follow it.)
-function walkY(u) {
+function walkY(u, r) {
   if (u <= STAIR.from) return 0;
   if (u >= STAIR.to) return galleryY(u);
-  const s = (u - STAIR.from) / TREAD;
+  let s = (u - STAIR.from) / TREAD;
+  if (u < WRAP_TO) s = Math.min(s, (r - WRAP_IN) / STAIR.wrap.going);  // on a returned step: the lower of its two climbs
+  if (s <= 0) return 0;
   const k = Math.floor(s);
   return RISE * (k + smooth(clamp((s - k - 0.1) / 0.8, 0, 1)));
 }
@@ -141,9 +153,9 @@ function pace(u, speed) {
   const b = smooth(clamp((STAIR.to + TREAD - u) / (2 * TREAD), 0, 1));
   return 1 + ((STAIR_PACE * WALK) / Math.max(speed, WALK) - 1) * Math.min(a, b);
 }
-// The path's room-side edge: the apron's, the stair's (its curb, and the lowest steps' widening:
-// shell.js stairEdge), then the gallery's.
-const pathInner = (u) => (u < STAIR.from ? APRON.inner : u <= STAIR.to ? stairEdge(u) + STAIR.curb - (STAIR_CLEAR - STAIR_EDGE) : galleryInner(u));
+// The path's room-side edge: the apron's, carried round the returned steps as their skirt; the
+// stair's (its curb, widening to the landing at the top: shell.js stairEdge); then the gallery's.
+const pathInner = (u) => (u < WRAP_TO ? APRON.inner : u <= STAIR.to ? stairEdge(u) + STAIR.curb - (STAIR_CLEAR - STAIR_EDGE) : galleryInner(u));
 const onPath = (x, z) => {
   const u = unwrap(bearingOf(x, z));
   const r = Math.hypot(x, z);
@@ -498,6 +510,8 @@ export function createWalk(engine) {
   let pickRaf = 0;
   let offDrive = null;
   let lift = 0;                                                       // the eye over where it should stand, easing out (a glide stopped on the stair)
+  let hop = 0;                                                        // the feet over the ground, in a jump
+  let vy = 0;                                                         // and how fast they rise
   let look = 'free';                                                  // the mouse: 'mouse' (it looks, captured or not), 'free' (the visitor has the cursor)
   let handed = false;                                                 // the visitor asked for the cursor (Escape): no looking until a click or a step
   let lastAt = null;                                                  // where the mouse last was, not captured: its next movement is measured from here
@@ -511,7 +525,7 @@ export function createWalk(engine) {
   const ndc = new THREE.Vector2();
 
   const heightOf = (level, x, z) => (level === 'path' ? pathY(unwrap(bearingOf(x, z))) : 0);
-  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : 0);
+  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z)), Math.hypot(st.x, st.z)) : 0);
   const gridOf = (level) => (level === 'path' ? plan.path : plan.floor);
   // The stair's lane: at each bearing from the apron before the foot to the first landing, the
   // span of radius a body can stand in. It is read off the path's grid, which holds the apron as
@@ -655,7 +669,7 @@ export function createWalk(engine) {
   for (const b of BAYS) FOCUS[b.station] = { x: b.o[0] * (MOUTH - 0.6), z: b.o[1] * (MOUTH - 0.6), pad: 0 };
   FOCUS.card = { x: 0, z: 0, pad: 3 };
   FOCUS.table = { x: A.table.pos[0], z: A.table.pos[2], pad: 1.3 };
-  const stele = at(203.5, 10.9);
+  const stele = at(205, 10.9);
   FOCUS.resume = { x: stele[0], z: stele[1], pad: -1 };              // the stele: only close by, the gallery is the station
   const reachOf = (id) => {
     if (id === 'resume' && st.level === 'path') return 0;
@@ -805,7 +819,7 @@ export function createWalk(engine) {
   // ---- the camera ----
 
   function aim() {
-    view.pos.set(st.x, glide?.eyeY ?? (seated ? st.eye : feet() + EYE + lift), st.z);
+    view.pos.set(st.x, glide?.eyeY ?? (seated ? st.eye : feet() + EYE + lift + hop), st.z);
     euler.set(st.pitch, st.yaw, 0, 'YXZ');
     view.quat.setFromEuler(euler);
     view.fov = st.fov + mo.widen;
@@ -915,10 +929,16 @@ export function createWalk(engine) {
     const u = unwrap(bearingOf(st.x, st.z));
     const low = st.level === 'floor' && u >= LANE.from && u < STAIR.from;
     const high = st.level === 'path' && u > STAIR.to && u <= LANE.to;
-    if (!low && !high) return;
+    const side = st.level === 'floor' && u >= STAIR.from && u < WRAP_TO;   // before the returned steps' room side
+    if (!low && !high && !side) return;
     const span = laneAt(u);
     const r = Math.hypot(st.x, st.z);
     if (!span) return;
+    if (side) {                                                     // heading for the wall, onto the lowest of them
+      const out = dx * Math.sin(u * RAD) - dz * Math.cos(u * RAD);
+      if (r >= span[0] - LANE.reach && r <= span[1] && out >= LANE.heading * Math.hypot(dx, dz)) st.stair = true;
+      return;
+    }
     const off = Math.max(span[0] - r, r - span[1]);
     const along = dx * Math.cos(u * RAD) + dz * Math.sin(u * RAD);  // toward rising bearings: up the stair
     if (off <= LANE.reach && (low ? along : -along) >= LANE.heading * Math.hypot(dx, dz)) st.stair = true;
@@ -940,6 +960,12 @@ export function createWalk(engine) {
     const aside = dx * su - dz * cu;                                // outward, to the wall
     const low = u < STAIR.from;
     const high = u > STAIR.to;
+    // Off the returned steps' room side, heading for the room: the floor's again.
+    if (!low && u < WRAP_TO && r < WRAP_IN && -aside >= LANE.heading * d && room(plan.floor, st.x, st.z) >= CLEAR) {
+      st.stair = false;
+      st.level = 'floor';
+      return false;
+    }
     if ((low && along < LANE.heading * d) || (high && -along < LANE.heading * d)) {
       if (room(gridOf(low ? 'floor' : 'path'), st.x, st.z) >= CLEAR) {
         st.stair = false;
@@ -949,7 +975,7 @@ export function createWalk(engine) {
     }
     // A step aside is not a step along.
     const go = Math.abs(along) < LANE.heading * d ? 0 : Math.sign(along) * Math.min(Math.abs(along) * 2, d);
-    const u2 = u + (go * pace(u, mo.speed)) / (r * RAD);
+    let u2 = u + (go * pace(u, mo.speed)) / (r * RAD);
     if (u2 < LANE.from || u2 > LANE.to) {                           // off its end: the lane's ends stand in the open
       st.stair = false;
       st.level = u2 < STAIR.from ? 'floor' : 'path';
@@ -958,7 +984,10 @@ export function createWalk(engine) {
     const span = laneAt(u2);
     if (!span) return false;
     let r2 = r + aside * 0.6;
-    if (r2 < span[0]) r2 = Math.min(span[0], Math.max(r2, r) + d);  // drawn in no faster than a stride
+    if (r < span[0] - LANE.jog || r > span[1] + LANE.jog) {         // a jog in the lane's edge (the returned steps' end): across to it first, then on
+      u2 = u;
+      r2 = r < span[0] ? Math.min(span[0], r + d) : Math.max(span[1], r - d);
+    } else if (r2 < span[0]) r2 = Math.min(span[0], Math.max(r2, r) + d);  // drawn in no faster than a stride
     else if (r2 > span[1]) r2 = Math.max(span[1], Math.min(r2, r) - d);
     [st.x, st.z] = at(u2, r2);
     st.level = u2 >= STAIR.from ? 'path' : 'floor';
@@ -1056,11 +1085,32 @@ export function createWalk(engine) {
     }
     return go > 0 || mo.widen !== was || lift !== 0;
   }
+  // A frame of a jump: up at JUMP, down at GRAVITY, exact for any frame length, over whatever the
+  // feet stand on as they move. Under the stair the head stops short of its soffit. True in the air.
+  function fly(dt) {
+    if (!vy && !hop) return false;
+    hop += vy * dt - (GRAVITY * dt * dt) / 2;
+    vy -= GRAVITY * dt;
+    const u = unwrap(bearingOf(st.x, st.z));
+    const under = st.level === 'floor' && u > WRAP_TO && u < STAIR.to && Math.hypot(st.x, st.z) > stairEdge(u) - RADIUS;
+    const over = under ? Math.max(0, stairSoffit(u) - 0.2 - EYE) : Infinity;
+    if (hop > over) {
+      hop = over;
+      vy = Math.min(vy, 0);
+    }
+    if (hop <= 0 && vy <= 0) {                                        // down again (a first frame of no length is still on the way up)
+      hop = 0;
+      vy = 0;
+    }
+    return true;
+  }
   function tick(now) {
     if (!on || !plan) return false;
     const dt = last ? clamp((now - last) / 1000, 0, 0.1) : 1 / 60;    // a stalled tab is not a long stride
     last = now;
     if (glide) {
+      hop = 0;
+      vy = 0;
       stepGlide(now);
       spin.at = Math.max(spin.at, now);                               // a glide steers the view itself
       commit();
@@ -1075,7 +1125,8 @@ export function createWalk(engine) {
       return turned;
     }
     const moved = walkFor(dt);
-    if (!moved && !turned) {
+    const flew = fly(dt);
+    if (!moved && !turned && !flew) {
       last = 0;
       after();
       return false;
@@ -1347,6 +1398,16 @@ export function createWalk(engine) {
       if (LOOKS.has(e.code)) respin(e.timeStamp);
       if (!e.repeat) retake();
       engine.wake();
+    } else if (e.code === 'Space') {
+      // Space jumps while the mouse looks. With the cursor handed back it is the page's key (a
+      // focused control's), and so is its release.
+      if (!aimed()) return;
+      e.preventDefault();
+      jumped = true;
+      if (e.repeat || seated || glide || vy || hop) return;
+      vy = JUMP;
+      if (!last) last = e.timeStamp;
+      engine.wake();
     } else if (e.code === 'KeyF' && !e.repeat) {
       e.preventDefault();
       const t = aimed() && !glide ? pick(middle().x, middle().y) : null;
@@ -1355,7 +1416,12 @@ export function createWalk(engine) {
       else goTo(near);
     }
   }
+  let jumped = false;                                                 // a Space taken as a jump: its release is taken too
   function onKeyUp(e) {
+    if (e.code === 'Space' && jumped) {
+      jumped = false;
+      e.preventDefault();
+    }
     keys.delete(e.code);
     if (LOOKS.has(e.code)) respin(e.timeStamp);
   }
@@ -1569,6 +1635,8 @@ export function createWalk(engine) {
     keys.clear();
     mo.speed = 0;
     mo.widen = 0;
+    hop = 0;
+    vy = 0;
     free();
     freeing = false;
     handed = false;
@@ -1603,9 +1671,9 @@ export function createWalk(engine) {
     enter,
     exit,
     goTo,
-    state: () => ({ on, ...st, eyeY: view.pos.y, fovSeen: view.fov, near, panel: panel(), seated: !!seated, gliding: !!glide, glideMs: glide?.dur ?? null, speed: mo.speed, look, captured: captured(), follows: follows(), hover: hovered?.station ?? null, moving: [...keys].some((k) => !SHIFT.has(k)) || mo.speed > 0, plan: plan && { tris: plan.tris, ms: Math.round(plan.ms), nodes: plan.nodes.length } }),
+    state: () => ({ on, ...st, hop, eyeY: view.pos.y, fovSeen: view.fov, near, panel: panel(), seated: !!seated, gliding: !!glide, glideMs: glide?.dur ?? null, speed: mo.speed, look, captured: captured(), follows: follows(), hover: hovered?.station ?? null, moving: [...keys].some((k) => !SHIFT.has(k)) || mo.speed > 0, plan: plan && { tris: plan.tris, ms: Math.round(plan.ms), nodes: plan.nodes.length } }),
     debug: () => plan && {
-      N, CELL, HALF, CLEAR, STAIR_CLEAR, WALK, JOG, RUN, floor: plan.floor, path: plan.path, nodes: plan.nodes, lane: { ...LANE, ...plan.lane }, scene: engine.inspect().scene,
+      N, CELL, HALF, CLEAR, STAIR_CLEAR, WALK, JOG, RUN, JUMP, GRAVITY, WRAP_TO, WRAP_IN, floor: plan.floor, path: plan.path, nodes: plan.nodes, lane: { ...LANE, ...plan.lane }, scene: engine.inspect().scene,
       room: (level, x, z) => room(gridOf(level), x, z),
       span: laneAt,
       // The collision probe: from `from` (x, z, level, stair) facing `yaw`, `frames` frames of `dt` s
