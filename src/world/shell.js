@@ -26,8 +26,10 @@ export const ROOM = {
   gallery: { inner: 11.45, landingInner: 10.85, outer: 13, thick: 0.14, landingHalf: 11, first: 5.0, rise: 0.6, rail: 1.0 },
   // The stair: its bearings, the walked width (inner to outer), a curb outside it for the
   // balustrade, the soffit's depth under the pitch line, the nosing, where the wall's handrail
-  // starts (past the door's pilaster), and the lowest steps' widening into the room.
-  stair: { from: 192, to: 214, inner: 11.95, outer: 12.97, steps: 28, curb: 0.14, waist: 0.22, nose: 0.025, rail: 195.4, flare: { steps: 5, out: 0.5 } },
+  // starts (past the door's pilaster); the lowest steps, which return along the room side so the
+  // foot is entered from the room as well as from the door (wrap: how many, and each one's going
+  // on that side); and the top steps' widening to the landing's own edge.
+  stair: { from: 192, to: 214, inner: 11.95, outer: 12.97, steps: 28, curb: 0.14, waist: 0.22, nose: 0.025, rail: 195.4, wrap: { steps: 6, going: 0.28 }, top: { steps: 4, out: 0.36 } },
 };
 
 // The eight slots, clockwise from north. The door is S.
@@ -44,6 +46,7 @@ export const SLOTS = [
 
 const RAD = Math.PI / 180;
 const R = ROOM.radius;
+const V3 = new THREE.Vector3();
 const halfChord = (w) => Math.asin(w / 2 / R) / RAD;     // degrees of arc an opening w wide takes
 const mouthAt = (w) => Math.sqrt(R * R - (w / 2) ** 2);  // distance from the centre to a w-wide mouth's plane
 
@@ -62,13 +65,20 @@ export function galleryY(b) {
   return b < 225 ? g.first : g.first + g.rise * 6;
 }
 
-// The stair's room-side edge at a bearing: the curb outside the walked width, and over the lowest
-// steps a widening that eases out to nothing.
+// The stair's room-side edge at a bearing: the curb outside the walked width; at the foot, the
+// outline of the returned steps; at the top, a widening that eases out to the landing's edge.
 export function stairEdge(b) {
   const s = ROOM.stair;
-  const run = (s.flare.steps * (s.to - s.from)) / s.steps;
-  const t = Math.max(0, Math.min(1, (s.from + run - b) / run));
-  return s.inner - s.curb - s.flare.out * t ** 1.5;
+  const tread = (s.to - s.from) / s.steps;
+  const edge = s.inner - s.curb;
+  if (b < s.from + s.wrap.steps * tread) return edge - s.wrap.steps * s.wrap.going;
+  const t = Math.max(0, Math.min(1, (b - (s.to - s.top.steps * tread)) / (s.top.steps * tread)));
+  return edge - s.top.out * t * t * (3 - 2 * t);
+}
+// The underside of the flight at a bearing: its soffit, or the floor under the lowest steps.
+export function stairSoffit(b) {
+  const s = ROOM.stair;
+  return Math.max(0, ((b - s.from) / (s.to - s.from)) * ROOM.gallery.first - s.waist);
 }
 
 // The gallery's inner edge at a bearing: the landings step out into the room, the ramps run narrower.
@@ -525,8 +535,32 @@ export function buildShell(ctx) {
       boxIn(order, m, ...span(B.w / 2 + 0.002, 2.8), 0, B.h, -0.3, 0.32);
       boxIn(order, m, ...span(B.w / 2 + 0.002, P.pilaster + 0.1), 0, ROOM.plinth[1][1], -0.3, 0.4);
     }
-    boxIn(order, m, -P.pilaster, P.pilaster, P.lintel[0] + 0.002, P.lintel[1], -0.3, 0.28);
-    P.head.forEach(([y0, y1], i) => boxIn(order, m, -P.pilaster - 0.15 * (i + 1), P.pilaster + 0.15 * (i + 1), y0, y1, -0.3, 0.36 + 0.08 * i));
+    // A lintel or head course from -half to half. The education bay's runs under the stair's top
+    // steps: there it is laid in short lengths, each stopped under the flight's soffit, so nothing
+    // of it stands up through the steps.
+    const course = (half, y0, y1, z1) => {
+      if (s.station !== 'education') return boxIn(order, m, -half, half, y0, y1, -0.3, z1);
+      const cap = (x) => {
+        const [wx, , wz] = V3.set(x, 0, z1).applyMatrix4(m).toArray();
+        const b = (Math.atan2(wx, -wz) / RAD + 360) % 360;
+        return b < ROOM.stair.to ? stairSoffit(b) - 0.01 : Infinity;
+      };
+      const n = Math.round((2 * half) / 0.1);
+      const w = (2 * half) / n;
+      let from = -half;
+      let top = Math.min(y1, cap(-half), cap(-half + w));
+      for (let i = 1; i <= n; i += 1) {                             // lengths of one height are laid as one piece
+        const x = -half + w * i;
+        const next = i < n ? Math.min(y1, cap(x), cap(x + w)) : NaN;
+        if (next === top) continue;
+        if (top > y0 + 0.01) boxIn(order, m, from, x, y0, top, -0.3, z1);
+        from = x;
+        top = next;
+      }
+      return undefined;
+    };
+    course(P.pilaster, P.lintel[0] + 0.002, P.lintel[1], 0.28);
+    P.head.forEach(([y0, y1], i) => course(P.pilaster + 0.15 * (i + 1), y0, y1, 0.36 + 0.08 * i));
     const label = LINTELS[s.station];
     sign(f, 6.2, P.lintel[1] - P.lintel[0], (g, w, h) => cutText(g, label, w / 2, h / 2, Math.round(h * 0.42), L.cutInk, L.cutLip, { track: 0.24 }), { ppm: 320, y: (P.lintel[0] + P.lintel[1]) / 2, z: 0.283, transparent: true });
     attic(s.bearing, s.bearing < 212 ? s.bearing + 360 : s.bearing);
@@ -611,45 +645,56 @@ export function buildShell(ctx) {
 
   // The stair at SSW: a stone flight built into the wall between the door and the first landing.
   // Solid steps with closed risers and a nosing, over one smooth soffit; on the room side the
-  // string is cut to the steps, so the flight shows its profile. The lowest steps widen into the
-  // room past the door's pilaster (stairEdge). Its balustrade and the wall's handrail follow the
-  // gallery's own, below.
+  // string is cut to the steps, so the flight shows its profile. The lowest steps (S.wrap) return
+  // along the room side, each a going wider than the one above, so the foot is a corner of steps
+  // entered from the room as well as from the door; the top steps widen to the landing's own
+  // edge (stairEdge). Its balustrade and the wall's handrail follow the gallery's own, below.
   const S = ROOM.stair;
   const treadArc = (S.to - S.from) / S.steps;
   const rise = G.first / S.steps;
   const lineY = (b) => ((b - S.from) / (S.to - S.from)) * G.first;  // the pitch line, through each step's inner corner
-  const soffitY = (b) => Math.max(0, lineY(b) - S.waist);
   const noseArc = S.nose / (S.inner * RAD);
   const noseLip = 0.045;                                            // the nosing's depth
+  const wrapTo = S.from + S.wrap.steps * treadArc;                  // where the returned steps end and the string begins
+  const ringR = (k) => S.inner - S.curb - (S.wrap.steps - k) * S.wrap.going;
   const flight = new Acc();
-  for (let k = 0; k < S.steps; k += 1) {
+  for (let k = 0; k < S.wrap.steps; k += 1) {
+    const a = S.from + k * treadArc;
+    const b = a + treadArc;
+    const y = (k + 1) * rise;
+    const [r0, rUp] = [ringR(k), ringR(k + 1)];
+    arcBlock(flight, r0, S.outer, a, b, 0, y - noseLip, 'inner ends');   // the step itself
+    arcBlock(flight, r0 - S.nose, S.outer, a - noseArc, b, y - noseLip, y, 'inner top bottom ends');
+    if (k + 1 === S.wrap.steps) continue;
+    arcBlock(flight, r0, rUp, b, wrapTo, 0, y - noseLip, 'inner ends');  // and its return along the room side
+    arcBlock(flight, r0 - S.nose, rUp, b, wrapTo, y - noseLip, y, 'inner top bottom ends');
+  }
+  for (let k = S.wrap.steps; k < S.steps; k += 1) {
     const a = S.from + k * treadArc;
     const b = a + treadArc;
     const n = a - noseArc;
     const y = (k + 1) * rise;
     const r0 = stairEdge(a);
     const r1 = S.outer;
-    const [sa, sb] = [soffitY(a), soffitY(b)];
-    flight.quad(at(n, r0, y), at(b, r0, y), at(b, r1, y), at(n, r1, y), [1, 1, 0.86, 0.86]);                                            // the tread
-    flight.quad(at(n, r1, y - noseLip), at(n, r0, y - noseLip), at(n, r0, y), at(n, r1, y), [0.82, 0.9, 0.98, 0.9]);                    // its nosing
-    flight.quad(at(n, r1, y - noseLip), at(a, r1, y - noseLip), at(a, r0, y - noseLip), at(n, r0, y - noseLip), [0.6, 0.6, 0.6, 0.6]);  // the nosing's underside
-    flight.quad(at(n, r0, y - noseLip), at(a, r0, y - noseLip), at(a, r0, y), at(n, r0, y), [0.9, 0.9, 1, 1]);                          // and its end
-    flight.quad(at(a, r1, y - rise), at(a, r0, y - rise), at(a, r0, y - noseLip), at(a, r1, y - noseLip), [0.62, 0.7, 0.76, 0.68]);     // the riser
-    flight.quad(at(a, r0, sa), at(b, r0, sb), at(b, r0, y), at(a, r0, y), [0.8, 0.8, 0.96, 0.96]);                                      // the string, cut to the step
-    if (sb > 0) flight.quad(at(a, r1, sa), at(b, r1, sb), at(b, r0, sb), at(a, r0, sa), [0.6, 0.6, 0.74, 0.74]);                        // the soffit
-    const next = k + 1 < S.steps ? stairEdge(b) : r0;
-    if (next > r0 + 1e-4) flight.quad(at(b, r0, sb), at(b, next, sb), at(b, next, y), at(b, r0, y), [0.8, 0.74, 0.9, 0.96]);            // where the step above is narrower
+    const [sa, sb] = [stairSoffit(a), stairSoffit(b)];
+    const below = k > S.wrap.steps ? stairEdge(a - treadArc) : r0;
+    flight.quad(at(n, r0, y), at(b, r0, y), at(b, r1, y), at(n, r1, y), [1, 1, 0.86, 0.86]);                                                    // the tread
+    flight.quad(at(n, r1, y - noseLip), at(n, r0, y - noseLip), at(n, r0, y), at(n, r1, y), [0.82, 0.9, 0.98, 0.9]);                            // its nosing
+    flight.quad(at(n, r1, y - noseLip), at(a, r1, y - noseLip), at(a, r0, y - noseLip), at(n, r0, y - noseLip), [0.6, 0.6, 0.6, 0.6]);          // the nosing's underside
+    flight.quad(at(n, r0, y - noseLip), at(a, r0, y - noseLip), at(a, r0, y), at(n, r0, y), [0.9, 0.9, 1, 1]);                                  // and its end
+    flight.quad(at(a, r1, y - rise), at(a, r0, y - rise), at(a, r0, y - noseLip), at(a, r1, y - noseLip), [0.62, 0.7, 0.76, 0.68]);             // the riser
+    flight.quad(at(a, r0, sa), at(b, r0, sb), at(b, r0, y), at(a, r0, y), [0.8, 0.8, 0.96, 0.96]);                                              // the string, cut to the step
+    if (sb > 0) flight.quad(at(a, r1, sa), at(b, r1, sb), at(b, r0, sb), at(a, r0, sa), [0.6, 0.6, 0.74, 0.74]);                                // the soffit
+    if (below > r0 + 1e-4) flight.quad(at(a, below, sa), at(a, r0, sa), at(a, r0, y - rise), at(a, below, y - rise), [0.62, 0.7, 0.76, 0.68]);  // where it is wider than the step below
   }
   parts.stair.add(flight.mesh(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain }), 'flight'));
-  // One hairline on the string, under the steps' corners, from where the string runs true to the
+  // One hairline on the string, under the steps' corners, from the returned steps to the
   // landing's own line.
   {
-    const from = S.from + S.flare.steps * treadArc;
     const run = [];
-    for (let b = from; b < S.to; b += 0.5) run.push(new THREE.Vector3(...at(b, stairEdge(b) - 0.004, lineY(b) - 0.07)));
+    for (let b = wrapTo; b < S.to; b += 0.5) run.push(new THREE.Vector3(...at(b, stairEdge(b) - 0.004, lineY(b) - 0.07)));
     run.push(new THREE.Vector3(...at(S.to, stairEdge(S.to) - 0.004, G.first - 0.07)));
     parts.hairlines.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run), 160, 0.009, 6), lit(L.hairColor, L.hairline)));
-    bar(parts.hairlines, at(S.to - 0.02, stairEdge(S.to), G.first - 0.07), at(S.to - 0.02, galleryInner(S.to), G.first - 0.07), 0.018, lit(L.hairColor, L.hairline));
   }
   const railMat = stone(p.stone.trim, { rough: 0.6 });
 
@@ -682,9 +727,9 @@ export function buildShell(ctx) {
   for (let b = b0 + 0.6; b <= b1; b += 2.6) post(rails, b, galleryInner(b) + 0.06, galleryY(b), galleryY(b) + G.rail - 0.026, 0.02);
   parts.rail.add(rails.mesh(stone(p.stone.trim, { rough: 0.6, ao: true, side: THREE.DoubleSide, grain }), 'balustrade'));
 
-  // The stair's balustrade: the gallery's, brought down the flight's open edge to a newel at the
-  // foot. Its top rail keeps 0.9 m over the nosings and meets the gallery's at the landing, where a
-  // short return closes the landing's end. On the wall, a handrail from past the door's pilaster.
+  // The stair's balustrade: the gallery's, brought down the flight's open edge to a newel where the
+  // returned steps end. Its top rail keeps 0.9 m over the nosings and runs into the gallery's at
+  // the landing, the trace with it. On the wall, a handrail from past the door's pilaster.
   // Walk mode keeps visitors on the flight by the lane's own edges (walk.js), so on the path
   // neither is in the way (offPath); from the floor both are.
   {
@@ -693,27 +738,15 @@ export function buildShell(ctx) {
     const railY = (b) => Math.min(lineY(b) + rise + 0.9, railTop);
     const railR = (b) => stairEdge(b) + 0.05;
     const bs = [];
-    for (let b = S.from; b < S.to; b += 0.5) bs.push(b);
+    for (let b = wrapTo; b < S.to; b += 0.5) bs.push(b);
     bs.push(S.to);
     sweepAlong(guard, bs, railR, railY, 0.055, 0.04);
     sweepAlong(guard, bs, railR, (b) => railY(b) - 0.53, 0.03, 0.03);
-    for (let k = 1; k < S.steps - 1; k += 2) {
+    for (let k = S.wrap.steps + 2; k < S.steps - 1; k += 2) {
       const b = S.from + (k + 0.5) * treadArc;
       post(guard, b, railR(b), (k + 1) * rise, railY(b) - 0.026, 0.02);
     }
-    post(guard, S.from, railR(S.from), 0, railY(S.from) + 0.06, 0.045);  // the newel
-    post(guard, S.to, railR(S.to), G.first, railTop - 0.026, 0.03);      // the corner post
-    // The return: both rails along the landing's end, to the gallery's first post.
-    const end = galleryInner(S.to) + 0.06;
-    const half = (w) => w / 2 / (RAD * S.inner);
-    for (const [yTop, w, h] of [[railTop, 0.055, 0.04], [G.first + G.rail * 0.48, 0.03, 0.03]]) {
-      const q = (r, db, dy) => at(S.to + db * half(w), r, yTop + dy);
-      const [ra, rb] = [end, railR(S.to)];
-      guard.quad(q(ra, -1, 0), q(rb, -1, 0), q(rb, 1, 0), q(ra, 1, 0));
-      guard.quad(q(ra, -1, -h), q(rb, -1, -h), q(rb, -1, 0), q(ra, -1, 0), [0.9, 0.9, 1, 1]);
-      guard.quad(q(rb, 1, -h), q(ra, 1, -h), q(ra, 1, 0), q(rb, 1, 0), [0.9, 0.9, 1, 1]);
-      guard.quad(q(ra, 1, -h), q(rb, 1, -h), q(rb, -1, -h), q(ra, -1, -h), [0.8, 0.8, 0.8, 0.8]);
-    }
+    post(guard, wrapTo, railR(wrapTo), 0, railY(wrapTo) + 0.06, 0.045);   // the newel
     const balustrade = guard.mesh(stone(p.stone.trim, { rough: 0.6, ao: true, side: THREE.DoubleSide, grain }), 'stair-balustrade');
     balustrade.userData.offPath = true;
     parts.rail.add(balustrade);
@@ -722,13 +755,11 @@ export function buildShell(ctx) {
     const wallRail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(handrail), 200, 0.018, 6), railMat);
     wallRail.userData.offPath = true;
     parts.rail.add(wallRail);
-    // The trace comes down the top rail with it, so the line that climbs the wall starts at the floor.
+    // The trace comes down the top rail with it, so the line that climbs the wall starts at the foot.
     const line = bs.map((b) => new THREE.Vector3(...at(b, railR(b) - 0.01, railY(b) + 0.006)));
-    const traceMat = lit(p.role.trace, mode === 'day' ? 1 : 0.42);
-    const down = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 240, 0.006, 6), traceMat);
+    const down = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 240, 0.006, 6), lit(p.role.trace, mode === 'day' ? 1 : 0.42));
     down.name = 'stair-trace';
     parts.trace.add(down);
-    bar(parts.trace, at(S.to, railR(S.to) - 0.01, railTop + 0.006), at(S.to, galleryInner(S.to) + 0.05, railTop + 0.006), 0.012, traceMat);
   }
 
   // Under the slab: sharp wedge brackets on the ramps, in pairs either side of each slit; under

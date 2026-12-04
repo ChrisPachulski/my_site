@@ -257,6 +257,7 @@ export default function WalkHud() {
         <p className="walk-keys">
           <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk
           <span className="sep" aria-hidden="true">/</span><kbd>Shift</kbd> run
+          <span className="sep" aria-hidden="true">/</span><kbd>Space</kbd> jump
           <span className="sep" aria-hidden="true">/</span><kbd>Q</kbd><kbd>E</kbd> turn
           <span className="sep" aria-hidden="true">/</span>{look === 'mouse' ? 'mouse looks' : 'click to look'}
           <span className="sep" aria-hidden="true">/</span><kbd>F</kbd> open

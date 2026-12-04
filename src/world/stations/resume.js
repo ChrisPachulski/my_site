@@ -350,7 +350,7 @@ export async function build(ctx) {
   // line, the Resume h2 over the section label, the violet slot at its foot.
   const S = ROOM.stair;
   const stele = new THREE.Group();
-  stele.position.set(...at(S.from + 11.5, S.inner - 1.05, 0));
+  stele.position.set(...at(S.from + 13, S.inner - 1.05, 0));
   stele.lookAt(0.6, 0, 3.0);
   const sw = 2.1;
   const sh = 0.95;
