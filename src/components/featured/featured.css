@@ -186,10 +186,14 @@
   100% { stroke-width: 0; opacity: 0; transform: scale(1.05); }
 }
 
+/* In the flow, after the title and just over the meta row (order and the
+   auto top margin), so a title that wraps pushes it down instead of running
+   under it. It sat absolutely at bottom: 56px and met the title's second
+   line and the meta row at every width from 800 to 1020. */
 .research-loop-card .iter-counter {
-  position: absolute;
-  left: 24px;
-  bottom: 56px;
+  position: relative;
+  order: 1;
+  margin-top: auto;
   font-family: var(--mono);
   font-size: 0.6875rem;
   color: var(--ink-mute);
@@ -198,6 +202,7 @@
   gap: 6px;
   align-items: baseline;
 }
+.research-loop-card .meta { order: 2; margin-top: 0; }
 .research-loop-card .iter-counter .iter-label {
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -448,6 +453,8 @@ html[data-theme="light"] .at-home-media-card {
   overflow: visible;
   filter: drop-shadow(0 0 24px var(--accent));
 }
+/* The meta row's "Play" mark: the same triangle at the label's size, in place of the ► character. */
+.at-home-media-card .play-mark { display: inline-block; width: 0.7em; height: 0.7em; margin-left: 0.15em; vertical-align: -0.03em; }
 .at-home-media-card.is-hover .play-overlay {
   opacity: 0.9;
   transform: scale(1);

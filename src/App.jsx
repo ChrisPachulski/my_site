@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense, useCallback } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
 import Hero from './components/Hero.jsx';
 import { About, Skills, Feature } from './components/AboutSkills.jsx';
 import { Projects, Resume, Writing, Contact } from './components/Sections.jsx';
@@ -18,7 +18,6 @@ const World = import.meta.env.SSR
   : lazy(() => import('./components/World.jsx').catch(() => ({ default: () => null })));
 
 const ACCENT = 'violet';
-const HERO_VARIANT = 'sql';
 const MODE_STORAGE_KEY = 'display-mode';
 const TRANSITION_MS = 520;
 const HOME_TITLE = 'Chris Pachulski — Senior Economic Analyst';
@@ -31,7 +30,7 @@ function readStoredMode() {
     return window.localStorage.getItem(MODE_STORAGE_KEY) === 'office-hours'
       ? 'office-hours'
       : 'after-hours';
-  } catch (e) {
+  } catch {
     return 'after-hours';
   }
 }
@@ -57,6 +56,9 @@ function applyMode(mode) {
     ensureOrbitronLoaded();
   }
 }
+
+// Hydration-aware flag: false on the server and during hydration, true once the client has it.
+const noop = () => () => {};
 
 const NAV = [
   { id: 'home',      label: 'Home' },
@@ -110,7 +112,7 @@ function HomeContent({ active, onHome, onArticleOpen, gmDone, onGmComplete, mode
     <>
       <Nav active={active} onHome={onHome} mode={mode} onModeChange={onModeChange} />
       <main id="main-content" tabIndex={-1}>
-        <Hero heroVariant={HERO_VARIANT} />
+        <Hero />
         {hydrated && !gmDone && (
           <Suspense fallback={null}>
             <GhostMatch onComplete={onGmComplete} />
@@ -217,8 +219,13 @@ export default function App() {
   const { route, flowMode, navigate, back } = useRoute();
   const [active, setActive] = useState('home');
   const [gmDone, setGmDone] = useState(false);
-  const [mode, setMode] = useState('after-hours'); // hydration-safe default; matches the SSR render
-  const [hydrated, setHydrated] = useState(false);  // GhostMatch is client-only: keep its lazy Suspense out of the SSR pass
+  // GhostMatch is client-only: keep its lazy Suspense out of the SSR pass. The server snapshot
+  // (false) is what hydration renders; React re-renders with true right after.
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  // null until the visitor (or another tab) picks a mode; until then the mode is the stored one,
+  // read once hydrated, so the server and the first client render both say after-hours.
+  const [chosenMode, setMode] = useState(null);
+  const mode = chosenMode ?? (hydrated ? readStoredMode() : 'after-hours');
   const transitionTimerRef = useRef(0);
   // When a nav link is clicked, we set `active` directly and remember the
   // id + an expiry time. While the lock is live, the IntersectionObserver
@@ -228,17 +235,13 @@ export default function App() {
   const navClickRef = useRef({ id: null, until: 0 });
 
   useEffect(() => {
-    setHydrated(true);
     document.documentElement.setAttribute('data-accent', ACCENT);
-    // Reconcile the real display-mode after hydration. The pre-paint inline
-    // script in index.html already applied data-theme/data-vibe, so this only
-    // syncs React state (the active ThemeSwitch segment) while keeping the
-    // server and client first render identical so hydration matches for
-    // office-hours visitors. Until then, CSS keyed on data-theme draws the
-    // switch's selection (see the theme-switch rules in styles.css).
-    const stored = readStoredMode();
-    if (stored !== 'after-hours') setMode(stored);
   }, []);
+  // The real display-mode is reconciled after hydration through `mode` above. The pre-paint
+  // inline script in index.html already applied data-theme/data-vibe, so this only syncs the
+  // active ThemeSwitch segment while keeping the server and client first render identical so
+  // hydration matches for office-hours visitors. Until then, CSS keyed on data-theme draws the
+  // switch's selection (see the theme-switch rules in styles.css).
 
   // Cross-tab sync: a switch in another tab updates this one without
   // re-running the local choreography (the other tab already animated).
@@ -255,12 +258,13 @@ export default function App() {
 
   const handleModeChange = useCallback((next) => {
     if (next !== 'after-hours' && next !== 'office-hours') return;
-    setMode((current) => {
-      if (current === next) return current;
+    setMode((chosen) => {
+      const current = chosen ?? readStoredMode();
+      if (current === next) return chosen;
       const html = document.documentElement;
       html.classList.add('mode-transitioning');
       applyMode(next);
-      try { window.localStorage.setItem(MODE_STORAGE_KEY, next); } catch (e) { /* ignore */ }
+      try { window.localStorage.setItem(MODE_STORAGE_KEY, next); } catch { /* ignore */ }
       if (transitionTimerRef.current) window.clearTimeout(transitionTimerRef.current);
       transitionTimerRef.current = window.setTimeout(() => {
         html.classList.remove('mode-transitioning');
@@ -372,7 +376,9 @@ export default function App() {
     navigate(articlePath(slug), { flowMode: 'modal' });
   };
 
-  const handleHomeNav = (target) => {
+  const handleHomeNav = (to) => {
+    // '/#id' (the article and 404 pages' nav) is the same in-page anchor as '#id'.
+    const target = to.startsWith('/#') ? to.slice(1) : to;
     if (target.startsWith('#')) {
       // Click-driven anchor: set the active nav link IMMEDIATELY to the
       // clicked id. Without this, the IntersectionObserver below lags
@@ -392,8 +398,6 @@ export default function App() {
         const el = document.querySelector(target);
         if (el) el.scrollIntoView({ block: 'start' });
       }
-    } else if (target.startsWith('/#')) {
-      handleHomeNav(target.slice(1));
     } else {
       // A new page (Older/Newer, a 404 suggestion, or leaving the modal for
       // the full article) opens at its top, not at the old page's offset.

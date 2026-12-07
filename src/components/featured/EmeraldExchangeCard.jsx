@@ -38,10 +38,12 @@ export default function EmeraldExchangeCard({ a, onOpen }) {
   const [hover, setHover] = useState(false);
   const [inView, setInView] = useState(false);
   const cardRef = useRef(null);
+  // Reduced motion shows the drawn state at once, and keeps it (set during render, not in the effect).
+  if (reduced && !inView) setInView(true);
 
   useEffect(() => {
     if (!cardRef.current) return;
-    if (reduced) { setInView(true); return; }
+    if (reduced) return;
     const io = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) { setInView(true); io.disconnect(); }
     }, { threshold: 0.35 });

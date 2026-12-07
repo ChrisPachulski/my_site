@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, useMemo, useCallback } from 'react';
-import Card, { describeCard } from './Card.jsx';
+import Card from './Card.jsx';
+import { describeCard } from './describeCard.js';
 import { CARDS } from './cards.js';
 import {
   INITIAL_STATE,
@@ -575,6 +576,7 @@ export default function GhostMatch({ onComplete }) {
   /* Mulligan → setup. */
   const keepHand = useCallback(() => {
     dispatch({ type: 'DEAL_OPENING', opening: MULLIGAN_OPENING });
+    setSetupSpeed(1);  // setup always starts at 1×
     setStage('setup');
   }, []);
 
@@ -632,8 +634,7 @@ export default function GhostMatch({ onComplete }) {
   useEffect(() => {
     if (stage !== 'setup') return;
     setupIndexRef.current = 0;
-    speedRef.current = 1;
-    setSetupSpeed(1);
+    speedRef.current = 1;  // the 1× button state is set with the stage (keepHand)
     let cancelled = false;
     const baseFactor = reduceMotion ? 0.15 : 1;
     const runNext = () => {
@@ -642,10 +643,12 @@ export default function GhostMatch({ onComplete }) {
         while (setupIndexRef.current < SETUP_EVENTS.length) {
           dispatch(SETUP_EVENTS[setupIndexRef.current++]);
         }
+        setElapsed(0);
         setStage('counter');
         return;
       }
       if (setupIndexRef.current >= SETUP_EVENTS.length) {
+        setElapsed(0);
         setStage('counter');
         return;
       }
@@ -684,6 +687,7 @@ export default function GhostMatch({ onComplete }) {
       while (setupIndexRef.current < SETUP_EVENTS.length) {
         dispatch(SETUP_EVENTS[setupIndexRef.current++]);
       }
+      setElapsed(0);
       setStage('counter');
     }
   }, []);
@@ -694,8 +698,7 @@ export default function GhostMatch({ onComplete }) {
      without restarting the interval. */
   useEffect(() => {
     if (stage !== 'counter') return;
-    elapsedRef.current = 0;
-    setElapsed(0);
+    elapsedRef.current = 0;  // the displayed elapsed is zeroed with the stage change (setElapsed(0) beside each setStage('counter'))
     let cancelled = false;
     let lastT = performance.now();
     const interval = setInterval(() => {

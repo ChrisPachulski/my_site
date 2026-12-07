@@ -86,7 +86,7 @@ export default function AtHomeMediaCard({ a, onOpen }) {
         <span>{a.date}</span>
         <span>·</span>
         <span>{a.read} read</span>
-        <span style={{ marginLeft:'auto', color:'var(--accent)' }}>Play ►</span>
+        <span style={{ marginLeft:'auto', color:'var(--accent)' }}>Play <svg className="play-mark" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M1.5 1 L9 5 L1.5 9 Z" fill="currentColor" /></svg></span>
       </div>
     </a>
   );

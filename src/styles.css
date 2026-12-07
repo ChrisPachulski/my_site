@@ -1565,6 +1565,14 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .notfound-row:hover .notfound-title { color: var(--accent); }
 .notfound-arrow { color: var(--accent); font-family: var(--mono); transition: transform 0.25s; }
 .notfound-row:hover .notfound-arrow { transform: translateX(4px); }
+/* On a narrow screen the date line sits over the title, so the title takes
+   the row's width instead of a 60-90px column; the arrow stays at the end. */
+@media (max-width: 40em) {
+  .notfound-row { grid-template-columns: 1fr auto; row-gap: 6px; }
+  .notfound-meta { grid-column: 1; grid-row: 1; }
+  .notfound-title { grid-column: 1; grid-row: 2; }
+  .notfound-arrow { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
 
 @media (max-width: 700px) {
   .article-modal-backdrop { padding: 24px 0 0; }

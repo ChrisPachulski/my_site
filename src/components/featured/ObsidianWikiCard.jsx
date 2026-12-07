@@ -130,9 +130,11 @@ export default function ObsidianWikiCard({ a, onOpen }) {
     return () => { running = false; cancelAnimationFrame(rafRef.current); };
   }, [reduced, graph]);
 
-  // Hover = re-seed the graph and restart counter
-  useEffect(() => {
-    if (!hover) return;
+  // Hover = re-seed the graph and restart counter: on the pointer's way in, so in the same
+  // update that turns hover on.
+  const enter = () => {
+    setHover(true);
+    if (hover) return;
     const newSeed = Math.floor(Math.random() * 1000) + 1;
     const fresh = initNodes(newSeed);
     setGraph({ nodes: fresh, edges: initEdges(fresh, newSeed) });
@@ -150,7 +152,7 @@ export default function ObsidianWikiCard({ a, onOpen }) {
       };
       requestAnimationFrame(step);
     }
-  }, [hover, reduced]);
+  };
 
   return (
     <a
@@ -158,7 +160,7 @@ export default function ObsidianWikiCard({ a, onOpen }) {
       className={`featured-tile featured obsidian-wiki-card${hover ? ' is-hover' : ''}`}
       aria-label={`Read: ${a.title}`}
       {...cardLinkProps(a.slug, onOpen)}
-      onMouseEnter={() => setHover(true)}
+      onMouseEnter={enter}
       onMouseLeave={() => setHover(false)}
     >
       <div className="flair-bg">
