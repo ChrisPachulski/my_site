@@ -270,8 +270,8 @@ export default function WalkHud() {
 
   return (
     <>
-      <button type="button" className="btn mono walk-enter" onClick={() => request('enter')}>
-        Walk the workshop <span className="arrow" aria-hidden="true">&rarr;</span>
+      <button type="button" className="hero-link mono walk-enter" onClick={() => request('enter')}>
+        <span className="hero-link-label">Walk the workshop</span><span className="arrow" aria-hidden="true">&rarr;</span>
       </button>
       {createPortal(hud, host)}
     </>

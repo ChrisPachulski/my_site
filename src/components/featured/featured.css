@@ -465,60 +465,6 @@ html[data-theme="light"] .at-home-media-card {
   .at-home-media-card .play-overlay { transition: opacity 0.15s; }
 }
 
-/* ═══ Obsidian Wiki Knowledge Graph ═══ */
-
-.obsidian-wiki-card .graph-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.55;
-  transition: opacity 0.3s;
-}
-.obsidian-wiki-card.is-hover .graph-svg { opacity: 0.85; }
-
-.obsidian-wiki-card .graph-edge {
-  stroke: var(--accent);
-  stroke-width: 0.6;
-}
-.obsidian-wiki-card .graph-node {
-  fill: var(--accent);
-  filter: drop-shadow(0 0 4px var(--accent-soft));
-}
-
-.obsidian-wiki-card .graph-counter {
-  position: absolute;
-  right: 28px;
-  bottom: 56px;
-  z-index: 1;
-  pointer-events: none;
-  text-align: right;
-}
-.obsidian-wiki-card .count-sub { margin-left: auto; }
-.obsidian-wiki-card h3 { position: relative; z-index: 3; max-width: 70%; }
-.obsidian-wiki-card .count-num {
-  font-family: var(--display, var(--mono));
-  font-size: clamp(3.5rem, 8vw, 6rem);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--ink);
-  letter-spacing: -0.02em;
-  text-shadow: 0 0 16px var(--accent-soft);
-}
-.obsidian-wiki-card .count-sub {
-  font-family: var(--mono);
-  font-size: 0.6875rem;
-  color: var(--ink-mute);
-  letter-spacing: 0.12em;
-  margin-top: 8px;
-  max-width: 60%;
-  text-transform: uppercase;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .obsidian-wiki-card .graph-edge { opacity: 0.4 !important; }
-}
-
 /* ═══ Emerald Exchange (kraken wraps a faceted emerald, accent → emerald) ═══ */
 
 /* Scope the accent to the product's emerald so the card actually reads emerald
@@ -705,19 +651,6 @@ html[data-theme="light"] .emerald-exchange-card {
   .at-home-media-card .amh-title::before,
   .at-home-media-card .amh-title::after { display: none; }
 
-  .obsidian-wiki-card .graph-svg { opacity: 0.22; }
-  /* Centered showpiece number, not bottom-anchored — bottom is reserved for
-     the meta row. */
-  .obsidian-wiki-card .graph-counter {
-    position: relative;
-    left: 0;
-    top: auto;
-    bottom: auto;
-    transform: none;
-    margin-top: 8px;
-  }
-  .obsidian-wiki-card .count-num { font-size: 2.5rem; text-shadow: none; }
-  .obsidian-wiki-card .count-sub { font-size: 0.6875rem; margin-top: 2px; max-width: none; }
   /* Each meta item stays whole; the row wraps between items instead. */
   .featured-tile .meta > * { white-space: nowrap; }
 
@@ -740,8 +673,6 @@ html[data-theme="light"] .at-home-media-card .vignette {
   background: radial-gradient(ellipse at center, transparent 60%, rgba(60,40,20,0.18) 100%);
 }
 html[data-theme="light"] .research-loop-card .loop-svg { opacity: 0.4; }
-html[data-theme="light"] .obsidian-wiki-card .graph-svg { opacity: 0.4; }
-html[data-theme="light"] .obsidian-wiki-card .count-num { text-shadow: 0 0 18px var(--accent-soft); }
 html[data-theme="light"] .emerald-exchange-card .kraken-svg { filter: none; }
 html[data-theme="light"] .emerald-exchange-card .kraken-tentacle { filter: none; }
 html[data-theme="light"] .emerald-exchange-card .kraken-gem-stroke,

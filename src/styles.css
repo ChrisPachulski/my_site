@@ -561,6 +561,7 @@ html.mode-transitioning .izzet-card,
 html.mode-transitioning .izzet-card .izzet-seal,
 html.mode-transitioning .izzet-card .izzet-corner,
 html.mode-transitioning .btn,
+html.mode-transitioning .hero-link,
 html.mode-transitioning .hero-headline,
 html.mode-transitioning .hero-headline .italic,
 html.mode-transitioning .hero-headline .sub,
@@ -597,6 +598,7 @@ html.mode-transitioning .accent {
   html.mode-transitioning .nav,
   html.mode-transitioning .izzet-card,
   html.mode-transitioning .btn,
+  html.mode-transitioning .hero-link,
   html.mode-transitioning .theme-switch-seg,
   html.mode-transitioning .hero-meta .status-dot {
     transition:
@@ -627,6 +629,20 @@ html.mode-transitioning .accent {
 .btn .arrow { transition: transform 0.2s; }
 .btn:hover .arrow { transform: translateX(4px); }
 .btn:focus-visible .arrow { transform: translateX(4px); }
+/* The hero's quiet actions (Download CV, Walk the workshop): text links in the buttons' row, after
+   the primary and the one secondary. The button's mono label at its size, no border, no fill; Ink
+   Dim at rest; on hover the accent and an underline on the label, on keyboard focus the same and a
+   1 px accent ring, both at once (no transition). The row stretches them to the buttons' height;
+   alone on a row they are the label's height, 44 px on a coarse pointer. */
+.hero-link { display: inline-flex; align-items: center; gap: 10px; padding: 0 2px; font-family: var(--mono); font-size: var(--text-body-xs); line-height: inherit; letter-spacing: inherit; color: var(--ink-dim); background: none; border: 0; border-radius: 2px; cursor: pointer; transition: color 0.2s cubic-bezier(.2,.7,.2,1); }
+.hero-link-label { text-decoration-line: underline; text-decoration-thickness: 1px; text-decoration-color: transparent; text-underline-offset: 5px; }
+.hero-link:is(:hover, :focus-visible) { color: var(--accent); }
+.hero-link:is(:hover, :focus-visible) .hero-link-label { text-decoration-color: currentColor; }
+.hero-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 4px; transition: none; }
+.hero-link .arrow { transition: transform 0.2s; }
+.hero-link:is(:hover, :focus-visible) .arrow { transform: translateX(4px); }
+.hero-link:is(:hover, :focus-visible) .arrow-down { transform: translateY(3px); }
+@media (pointer: coarse) { .hero-link { min-height: 44px; } }
 
 /* ═══════ MTG CARD (hero right) ═══════ */
 /* The card is a literal physical object, so its colours are pinned, not
@@ -934,6 +950,11 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .skills-head { display: grid; grid-template-columns: 60px 1.2fr 1fr 80px 100px; padding: 12px 20px; background: color-mix(in oklab, var(--bg-elev) 65%, transparent); color: var(--ink-mute); font-size: var(--text-label-sm); letter-spacing: var(--tracking-label); text-transform: uppercase; border-bottom: 1px solid color-mix(in oklab, var(--line) 60%, transparent); }
 .skill-row { display: grid; grid-template-columns: 60px 1.2fr 1fr 80px 100px; padding: 16px 20px; border-bottom: 1px solid var(--line); align-items: center; transition: background 0.2s; position: relative; }
 .skill-row:last-child { border-bottom: none; }
+/* "Depth / 100" names the meter's scale; it stays on one line. In the room's
+   narrow document column (world.css, doc <= 636px) its column is 80px, so the
+   label's tracking tightens a step to fit it. */
+.skills-head .bar-col { white-space: nowrap; }
+@container doc (max-width: 636px) { .wrap .skills-head .bar-col { letter-spacing: 0.06em; } }
 .skill-row:hover { background: var(--bg-elev); }
 .skill-row .idx { color: var(--ink-mute); }
 .skill-row .name { color: var(--ink); font-weight: 500; }
@@ -1165,6 +1186,15 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .writing-grid > * { box-shadow: 0 0 0 1px var(--grid-line); }
 @media (max-width: 1040px) { .writing-grid { grid-template-columns: repeat(2, 1fr); } }
 .writing-grid .featured { grid-column: span 2; grid-row: span 2; }
+/* The list's first 12 ordinary rows show until "Show all N posts" opens it
+   (Sections.jsx, Writing). Only while script runs, as with .reveal above: with
+   JavaScript off, and for a crawler, every row shows and the button is never
+   rendered. display: none keeps the hidden rows out of focus and the
+   accessibility tree. */
+@media (scripting: enabled) {
+  .writing-grid:not([data-open]) > :nth-child(n + 13 of .article) { display: none; }
+}
+.writing-more { display: flex; justify-content: center; margin-top: 24px; }
 /* Mobile: switch to flex-column and float the three large flair cards to
    the top so the page reads as "showcase, then archive" instead of a
    stair-step of small/large/small/large/small. */

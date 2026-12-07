@@ -100,7 +100,7 @@ export function Skills() {
             </div>
             <div className="skills-table reveal" data-delay="2" id="skills-table" ref={tableRef}>
               <div className="skills-head">
-                <div>#</div><div>Tool</div><div className="use-col">Where I use it</div><div>Years</div><div className="bar-col">Depth</div>
+                <div>#</div><div>Tool</div><div className="use-col">Where I use it</div><div>Years</div><div className="bar-col">Depth / 100</div>
               </div>
               {rows.map((r, i) => (
                 <div className={`skill-row${inView ? ' in-view' : ''}`} key={r.name} tabIndex={live ? 0 : undefined} {...hover('skills', 'row', i)}>
