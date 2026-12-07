@@ -44,8 +44,10 @@ export const cams = {
 };
 
 // What the document camera fits to the room side of the screen (SPEC Phase 8, engine.js fit()):
-// the bench and its six vessels, and the headline on the wall behind them. A box in this station's frame.
-export const subject = { min: [-2.21, 0, -3.49], max: [2.21, 3.74, -1.6] };
+// the bench and its six vessels, up to just over the scale panel's top (2.23 m). The headline on
+// the wall above is hidden in this view (docHide below), so the box stops under it and the bench
+// fills the frame instead of standing under an empty wall. A box in this station's frame.
+export const subject = { min: [-2.21, 0, -3.49], max: [2.21, 2.4, -1.6] };
 
 export const notes = {
   see: 'Six tall glass vessels on a dark bench in the fire-lit east bay, each filled with glowing violet-to-fire liquid to its depth and read against one scale panel behind them; the headline "Here\'s where I can help." on the back wall.',
