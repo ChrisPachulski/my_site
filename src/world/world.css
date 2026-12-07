@@ -15,10 +15,12 @@
 
    Scrim strengths, for WCAG AA: at night 72% of the page colour on document
    sides and 86% on the hero (the storyboard's measured values); by day 92%
-   everywhere; the header bar at 97% in both. Under the hero's own text 95% in
-   both registers: at 86% the room's lettering (the commit plaques, the
-   writing stacks) read as ghost text behind the lede and buttons (1.37:1
-   between the brightest and darkest pixel there at night, 1.17:1 by day). */
+   everywhere; the header bar at 97% in both. Under the hero's own text the
+   page colour is solid in both registers: at 86% the room's lettering (the
+   commit plaques, the writing stacks) read as ghost text behind the lede and
+   buttons (1.37:1 between the brightest and darkest pixel there at night,
+   1.17:1 by day), and at 95% the nearest plaque could still be read above
+   the headline. */
 
 @media screen and (forced-colors: none) {
   :root[data-world] {
@@ -28,7 +30,7 @@
     --world-side: color-mix(in oklab, var(--bg) var(--world-side-pct), transparent);
     --world-hero: color-mix(in oklab, var(--bg) var(--world-hero-pct), transparent);
     --world-full: color-mix(in oklab, var(--bg) var(--world-full-pct), transparent);
-    --world-hero-text: color-mix(in oklab, var(--bg) 95%, transparent);
+    --world-hero-text: var(--bg);
   }
   /* By day the room is paper-light, so its darker stone shows through a thin
      scrim more than the night room does: at 72% the small mute labels fell
@@ -106,7 +108,7 @@
      gone 14vw further on. */
   :root[data-world-split] main > section:not(.gm-root) { background: linear-gradient(to right, var(--world-side) 0, var(--world-side) var(--world-solid), transparent calc(var(--world-solid) + 14vw)); }
   :root[data-world-split] :is(#about, #feature, #resume, #contact) { background: linear-gradient(to left, var(--world-side) 0, var(--world-side) var(--world-solid), transparent calc(var(--world-solid) + 14vw)); }
-  /* The hero's: the text-strength scrim under the text (the column less its 32 px right padding),
+  /* The hero's: the solid page colour under the text (the column less its 32 px right padding),
      easing to the hero strength at the column's edge, then the same fade into the room as before. */
   :root[data-world-split] #home { background: linear-gradient(to right, var(--world-hero-text) 0, var(--world-hero-text) calc(var(--world-doc-w) - 32px), var(--world-hero) var(--world-solid), transparent calc(var(--world-solid) + 14vw)); }
   :root[data-world-split] main > section.gm-tile-wrap { background: linear-gradient(to right, transparent, var(--world-side) 25%, var(--world-side) 75%, transparent); }
@@ -232,14 +234,17 @@
     .wrap .emerald-exchange-card .kraken-svg { opacity: 0.32; }
     .wrap .emerald-exchange-card .exchange-marker__bracket { font-size: 0.875rem; text-shadow: none; }
   }
-  @container doc (max-width: 636px) {
-    .wrap .fact-list .fact { flex-direction: column; gap: 4px; }
-    .wrap .fact-list .fact > :first-child { flex-basis: auto; }
-    /* The use column and the depth bar take a second line under each tool and its years
-       rather than being dropped. */
+  /* The skills table: the use column and the depth bar take a second line under each tool and
+     its years rather than being dropped. Up to 660 px, not 636: between the two the five
+     columns left "Where I use it" 99 to 103 px for a 105 px label, which wrapped. */
+  @container doc (max-width: 660px) {
     .wrap .skills-head { grid-template-columns: 40px 1fr 80px; row-gap: 4px; }
     .wrap .skill-row { grid-template-columns: 40px 1fr 80px; row-gap: 8px; }
     .wrap :is(.skills-head .use-col, .skill-row .use) { grid-column: 2; grid-row: 2; }
     .wrap :is(.skills-head .bar-col, .skill-row .skill-bar) { grid-column: 3; grid-row: 2; }
+  }
+  @container doc (max-width: 636px) {
+    .wrap .fact-list .fact { flex-direction: column; gap: 4px; }
+    .wrap .fact-list .fact > :first-child { flex-basis: auto; }
   }
 }
