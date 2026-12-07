@@ -44,7 +44,7 @@
   --text-body-xs:  0.8125rem;  /* 13 — small body, btn label, skill use, pre */
   --text-label:    0.75rem;    /* 12 — mono section-label, nav links, footer, tabs */
   --text-label-sm: 0.6875rem;  /* 11 — chip text, fact-list key, table head, fine labels */
-  --text-mini:     0.625rem;   /* 10 — nav idx, commit hash/when, article meta (mono only) */
+  --text-mini:     0.6875rem;  /* 11 — nav idx, commit hash/when, article meta (mono only); the label ramp's floor */
 
   /* Letter-spacing tokens — by role, not by value. */
   --tracking-tighter: -0.02em;
@@ -428,9 +428,9 @@ main:focus-visible { outline: none; }
   .nav { padding: 14px 16px; column-gap: 16px; }
   .nav-links { gap: 16px; }
 }
-.cta { padding: 8px 14px; border: 1px solid var(--line-bright); border-radius: 2px; color: var(--ink) !important; transition: all 0.2s; }
+.cta { padding: 8px 14px; border: 1px solid var(--line-bright); border-radius: 2px; color: var(--ink) !important; transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s; }
 .cta:hover { background: var(--accent); color: var(--accent-ink) !important; border-color: var(--accent); }
-.cta:focus-visible { outline: none; border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent), 0 0 16px var(--accent-soft); }
+.cta:focus-visible { outline: none; border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent), 0 0 16px var(--accent-soft); transition-property: background-color, color, border-color; } /* the ring lands at once */
 
 /* ═══════ THEME SWITCH (after hours / office hours) ═══════ */
 /* The act of switching is the brand statement. Pill lives in the nav-links
@@ -446,7 +446,7 @@ main:focus-visible { outline: none; }
   border-radius: 999px;
   background: color-mix(in oklab, var(--bg-elev) 55%, transparent);
   font-family: var(--mono);
-  font-size: 0.65625rem; /* 10.5px — pill-fit */
+  font-size: 0.6875rem; /* 11px — the label ramp's floor */
   letter-spacing: 0.07em;
   text-transform: uppercase;
   isolation: isolate;
@@ -478,6 +478,7 @@ main:focus-visible { outline: none; }
 .theme-switch-seg:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  transition-property: color, background-color; /* the focus ring lands at once; colours still ease */
 }
 .theme-switch-seg.active:focus-visible {
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent), 0 6px 18px var(--accent-soft);
@@ -611,15 +612,15 @@ html.mode-transitioning .accent {
 @media (max-width: 1040px) { .hero-grid { grid-template-columns: 1fr; gap: 40px; } }
 .hero-headline { font-family: var(--serif); font-size: var(--text-hero); line-height: var(--leading-display); letter-spacing: var(--tracking-tighter); margin: 0 0 24px; font-weight: 400; text-wrap: balance; }
 .hero-headline .italic { font-style: italic; color: var(--accent); }
-.hero-headline .sub { display: block; font-family: var(--sans); font-size: 0.22em; letter-spacing: var(--tracking-display); text-transform: uppercase; color: var(--ink-mute); margin-bottom: 16px; font-weight: 500; }
+.hero-headline .sub { display: block; font-family: var(--sans); font-size: max(0.6875rem, 0.22em); letter-spacing: var(--tracking-display); text-transform: uppercase; color: var(--ink-mute); margin-bottom: 16px; font-weight: 500; }
 .hero-lede { font-size: var(--text-body); max-width: 60ch; color: var(--ink-dim); margin: 0 0 24px; line-height: var(--leading-comfort); }
 .hero-lede strong { color: var(--ink); font-weight: 500; }
 .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
-.btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; font-family: var(--mono); font-size: var(--text-body-xs); border-radius: 2px; border: 1px solid var(--line-bright); transition: all 0.2s cubic-bezier(.2,.7,.2,1); position: relative; overflow: hidden; }
+.btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; font-family: var(--mono); font-size: var(--text-body-xs); border-radius: 2px; border: 1px solid var(--line-bright); transition: transform 0.2s cubic-bezier(.2,.7,.2,1), border-color 0.2s cubic-bezier(.2,.7,.2,1), background-color 0.2s cubic-bezier(.2,.7,.2,1), color 0.2s cubic-bezier(.2,.7,.2,1), box-shadow 0.2s cubic-bezier(.2,.7,.2,1); position: relative; overflow: hidden; }
 .btn::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--accent-soft), transparent); transform: translateX(-100%); transition: transform 0.6s; }
 .btn:hover::before { transform: translateX(100%); }
 .btn:hover { border-color: var(--accent); transform: translateY(-2px); }
-.btn:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 28px var(--accent-soft); }
+.btn:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 28px var(--accent-soft); transition-property: transform, border-color, background-color, color; } /* the ring lands at once */
 .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .btn-primary:hover { background: transparent; color: var(--accent); }
 .btn-primary:focus-visible { box-shadow: 0 0 0 2px var(--accent-ink), 0 0 0 4px var(--accent), 0 0 32px var(--accent-soft); }
@@ -996,7 +997,7 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 @media (min-width: 781px) {
   .projects-tabs { flex-wrap: wrap; }
 }
-.projects-tabs button { padding: 14px 18px; color: var(--ink-mute); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.2s; white-space: nowrap; }
+.projects-tabs button { padding: 14px 18px; color: var(--ink-mute); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color 0.2s, border-color 0.2s; white-space: nowrap; }
 .projects-tabs button:hover { color: var(--ink-dim); }
 .projects-tabs button.active { color: var(--ink); border-bottom-color: var(--accent); }
 .projects-tabs button:focus-visible { outline: none; color: var(--ink); border-bottom-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-soft); }
@@ -1006,7 +1007,7 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .project-row { background: color-mix(in oklab, var(--bg-card) 92%, transparent); padding: 20px 28px; cursor: pointer; transition: background 0.25s, transform 0.25s, box-shadow 0.25s; display: grid; grid-template-columns: 48px 1fr auto; gap: 24px; align-items: center; position: relative; }
 .project-row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); transform: scaleY(0); transform-origin: top; transition: transform 0.3s cubic-bezier(.2,.7,.2,1); }
 .project-row:hover::before, .project-row.expanded::before, .project-row:focus-visible::before { transform: scaleY(1); }
-.project-row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; box-shadow: 0 0 0 1px var(--accent-soft), 0 0 24px var(--accent-soft); }
+.project-row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; box-shadow: 0 0 0 1px var(--accent-soft), 0 0 24px var(--accent-soft); transition-property: background, transform; } /* the ring lands at once */
 .project-row:hover { background: color-mix(in oklab, var(--bg-elev) 75%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); }
 .project-row.expanded { background: color-mix(in oklab, var(--bg-elev) 85%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); }
 .project-row .pidx { font-family: var(--mono); font-size: var(--text-label); color: var(--ink-mute); transition: color 0.2s; }
@@ -1023,7 +1024,7 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .project-detail .block h4 { font-family: var(--mono); font-size: var(--text-label-sm); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-mute); margin: 24px 0 10px; }
 .project-detail .block p { color: var(--ink-dim); font-size: var(--text-body-sm); margin: 0 0 12px; }
 .project-detail .stack { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.project-detail .stack span { font-family: var(--mono); font-size: var(--text-label-sm); padding: 4px 10px; background: var(--bg); border: 1px solid var(--line-bright); border-radius: 2px; transition: all 0.2s; }
+.project-detail .stack span { font-family: var(--mono); font-size: var(--text-label-sm); padding: 4px 10px; background: var(--bg); border: 1px solid var(--line-bright); border-radius: 2px; transition: border-color 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s; }
 .project-detail .stack span:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
 .project-detail .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); margin-top: 20px; }
 /* Each tile is a size container so a value scales to its tile only where it would not fit at
@@ -1059,7 +1060,7 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .feature-evidence span[aria-hidden] { color: var(--line-bright); margin: 0 6px; }
 
 .pipe { overflow-wrap: anywhere; font-family: var(--mono); font-size: var(--text-label); background: var(--bg); border: 1px solid var(--line-bright); border-radius: 4px; padding: 24px; display: flex; flex-direction: column; gap: 10px; position: relative; box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent-soft) 50%, transparent), 0 24px 60px -30px rgba(0,0,0,0.6); }
-.pipe-node { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; background: var(--bg-card); border: 1px solid var(--line); border-radius: 3px; transition: all 0.3s; position: relative; }
+.pipe-node { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; background: var(--bg-card); border: 1px solid var(--line); border-radius: 3px; transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s; position: relative; }
 .pipe-node.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), 0 0 24px var(--accent-soft); transform: translateX(4px); }
 .pipe-node.active::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 .pipe-node .glyph { color: var(--accent); font-size: var(--text-body-2xs); transition: text-shadow 0.3s; }
@@ -1090,7 +1091,7 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .commit:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), 0 0 40px var(--accent-soft); }
 .commit.side-left { align-self: flex-start; }
 .commit.side-right { align-self: flex-end; }
-.commit::before { content: ""; position: absolute; top: 20px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); border: 2px solid var(--line-bright); transition: all 0.3s; }
+.commit::before { content: ""; position: absolute; top: 20px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); border: 2px solid var(--line-bright); transition: background-color 0.3s, border-color 0.3s, box-shadow 0.3s; }
 .commit.side-left::before  { left: -6px; }
 .commit.side-right::before { right: -6px; left: auto; }
 .commit:hover::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px var(--accent); }
@@ -1151,7 +1152,7 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .commit ul li::before { content: "+"; position: absolute; left: 0; color: oklch(0.72 0.13 150); font-family: var(--mono); }
 .commit ul li strong { color: var(--ink); font-weight: 500; }
 .resume-toggle { display: inline-flex; margin-bottom: 32px; border: 1px solid var(--line-bright); border-radius: 4px; padding: 4px; font-family: var(--mono); font-size: var(--text-label); gap: 2px; }
-.resume-toggle button { padding: 8px 16px; color: var(--ink-mute); border-radius: 2px; transition: all 0.2s; }
+.resume-toggle button { padding: 8px 16px; color: var(--ink-mute); border-radius: 2px; transition: background-color 0.2s, color 0.2s, box-shadow 0.2s; }
 .resume-toggle button.active { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 16px var(--accent-soft); }
 .resume-toggle button:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
 
@@ -1186,7 +1187,7 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .article .cats { font-family: var(--mono); font-size: var(--text-mini); color: var(--accent); text-transform: uppercase; letter-spacing: var(--tracking-label); position: relative; }
 .article h3 { font-family: var(--serif); font-size: var(--text-lede); line-height: var(--leading-normal); letter-spacing: var(--tracking-snug); margin: 0; font-weight: 400; position: relative; transition: color 0.2s; }
 .article:hover h3 { color: var(--accent); }
-.article .meta { display: flex; gap: 14px; font-family: var(--mono); font-size: var(--text-mini); color: var(--ink-mute); margin-top: auto; padding-top: 10px; position: relative; }
+.article .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--mono); font-size: var(--text-mini); color: var(--ink-mute); margin-top: auto; padding-top: 10px; position: relative; }
 .article:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* ═══════ ARTICLE: long-form reading surface (modal + standalone page) ═══════ */
@@ -1241,6 +1242,8 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
   transform: rotate(90deg);
   outline: none;
 }
+/* A keyboard focus ring lands at once: no border or ring fade on focus. */
+.article-modal-close:focus-visible { transition-property: background, color, transform; }
 
 /* Standalone page shell. Aurora drift dialed down via local override. */
 .article-shell {
@@ -1262,8 +1265,11 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
   display: block;
   outline: none;
 }
+/* The page column is the reading measure: 33rem of the 17px body runs about
+   70 characters a line (DESIGN.md: 65 to 75). Code blocks and tables scroll
+   inside it; images scale down whole. */
 .article-doc--page {
-  max-width: 760px;
+  max-width: 33rem;
   margin: 0 auto;
 }
 .article-doc--modal {
@@ -1357,6 +1363,10 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
   content: ""; width: 32px; height: 1px;
   background: color-mix(in oklab, var(--line-bright) 60%, transparent);
 }
+/* After hours the two labels sit on the shell's lit accent wash, where Ink
+   Mute falls under AA (3.8:1 on a phone); they take the next ink step. :where
+   keeps this at the base rule's weight, so hover and focus still win. */
+:where(html:not([data-theme="light"])) :is(.article-back, .article-eyebrow) { color: var(--ink-dim); }
 
 .article-title {
   font-family: var(--serif);
@@ -1392,9 +1402,10 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
   padding: 36px clamp(28px, 5vw, 64px) 32px;
   color: var(--ink);
   font-size: var(--text-lede); line-height: var(--leading-loose);
-  max-width: 75ch;
+  /* 31em of text (about 70 characters a line) plus the side padding. */
+  max-width: calc(31em + 2 * clamp(28px, 5vw, 64px));
 }
-.article-doc--page .article-content { padding: 36px 0 32px; }
+.article-doc--page .article-content { padding: 36px 0 32px; max-width: none; }
 
 .article-content > * + * { margin-top: 1.05em; }
 .article-content h2,
@@ -1554,6 +1565,14 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .notfound-row:hover .notfound-title { color: var(--accent); }
 .notfound-arrow { color: var(--accent); font-family: var(--mono); transition: transform 0.25s; }
 .notfound-row:hover .notfound-arrow { transform: translateX(4px); }
+/* On a narrow screen the date line sits over the title, so the title takes
+   the row's width instead of a 60-90px column; the arrow stays at the end. */
+@media (max-width: 40em) {
+  .notfound-row { grid-template-columns: 1fr auto; row-gap: 6px; }
+  .notfound-meta { grid-column: 1; grid-row: 1; }
+  .notfound-title { grid-column: 1; grid-row: 2; }
+  .notfound-arrow { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
 
 @media (max-width: 700px) {
   .article-modal-backdrop { padding: 24px 0 0; }
@@ -1626,7 +1645,10 @@ html[data-theme="light"] .article-content blockquote {
 /* font-size: 1rem (var(--text-body)) prevents iOS Safari from auto-zooming
    on focus — anything <16px triggers the zoom-to-input UX defect. */
 .contact-form input, .contact-form textarea { background: var(--bg); border: 1px solid var(--line-bright); border-radius: 3px; padding: 12px 14px; color: var(--ink); font: inherit; font-size: var(--text-body); transition: border-color 0.2s, box-shadow 0.2s; }
-.contact-form input:focus, .contact-form textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft); }
+.contact-form input:focus, .contact-form textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft); transition: none; } /* the focus ring lands at once */
+/* Placeholders take Ink Mute (AA on the field in both registers) instead of the
+   browser's grey; opacity: 1 undoes Firefox's dimming. */
+.contact-form input::placeholder, .contact-form textarea::placeholder { color: var(--ink-mute); opacity: 1; }
 .contact-form textarea { min-height: 120px; resize: vertical; font-family: var(--sans); }
 .contact-form button { justify-self: start; margin-top: 8px; }
 
@@ -1673,7 +1695,7 @@ html[data-vibe="cyberpunk"] .hero-headline .sub {
   color: var(--accent) !important;
   text-shadow: 0 0 12px var(--accent-soft);
   font-weight: 500 !important;
-  font-size: 0.22em !important;
+  font-size: max(0.6875rem, 0.22em) !important;
 }
 /* Headlines stay Instrument Serif + italic Plasma Violet pivot in every mode.
    Orbitron is reserved for label / eyebrow / display roles only. The headline
@@ -1981,6 +2003,10 @@ html[data-vibe="cyberpunk"] .fact-list .fact a { color: var(--accent); border-bo
 html[data-vibe="cyberpunk"] .section-label { color: var(--accent); text-shadow: 0 0 8px var(--accent-soft); }
 html[data-vibe="cyberpunk"] .section-label::before { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 html[data-vibe="cyberpunk"] .section-label .num { color: var(--accent-2); text-shadow: 0 0 8px var(--accent-2); }
+/* The about and skills labels sit in their Izzet card's breathing aura, where
+   violet falls to 2.6:1; they take the top ink step to hold AA. */
+html[data-vibe="cyberpunk"] :is(#about, #skills) .section-label,
+html[data-vibe="cyberpunk"] :is(#about, #skills) .section-label .mute { color: var(--ink); }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    IZZET CARDS — section-scale blue/red Izzet treatment for About + Skills
@@ -2374,6 +2400,28 @@ html[data-vibe="cyberpunk"] .izzet-card.izzet-blue .fact-list .fact .accent {
   }
   .skill-bar { border: 1px solid CanvasText; }
   .skill-bar-fill { forced-color-adjust: none; background: CanvasText !important; box-shadow: none !important; }
+}
+
+/* ═══════ TOUCH TARGETS ═══════ */
+/* On a coarse pointer every small control gets a hit area of at least
+   44 x 44 px without changing what is drawn or the layout: an invisible
+   ::after centred on the control reaches past its visible box. The two mode
+   segments sit side by side, so each reaches outward only (After hours to the
+   left, Office hours to the right) and their areas meet without overlapping. */
+@media (pointer: coarse) {
+  :is(.nav .brand, .cta, .resume-toggle button, .fact-list .fact a, .article-back, .article-foot-back) { position: relative; }
+  /* :where keeps these at a pseudo-element's weight, so the mode segments'
+     one-sided areas below win without a specificity contest. */
+  :where(.nav .brand, .cta, .resume-toggle button, .fact-list .fact a, .article-back, .article-foot-back, .skip-link, .theme-switch-seg)::after {
+    content: "";
+    position: absolute;
+    top: 50%; left: 50%;
+    width: max(100%, 44px); height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  .theme-switch-seg::after { width: auto; transform: translateY(-50%); }
+  .theme-switch-seg:first-of-type::after { left: min(0px, calc(100% - 44px)); right: 0; }
+  .theme-switch-seg:last-of-type::after { left: 0; right: min(0px, calc(100% - 44px)); }
 }
 
 /* ═══════ PRINT ═══════ */

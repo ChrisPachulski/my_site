@@ -10,7 +10,8 @@ import './magic-showcase.css';
  *   foil sweep → corner gleam → 3D flip → back gem pulse → flip back → rest
  *
  * Props:
- *   compact (bool)    — render at 240×336 instead of 340×474
+ *   compact (bool)    — render at 280×392 instead of the full 340 wide (at
+ *                       least 474 tall; it grows when the rules text needs it)
  *   autoplayDelay     — ms after viewport entry before the first play (default 500)
  *
  * The .is-playing class is toggled imperatively via ref so the CSS

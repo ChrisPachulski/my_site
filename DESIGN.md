@@ -222,7 +222,7 @@ The palette runs cool by default, with two warm signal flares (Solar Red, Solar 
 
 ### Named Rules
 
-**The Italic Pivot Rule.** In every serif headline and h2, exactly one word is set in italic and tinted Plasma Violet. That word IS the meaning of the line. *"Turning messy data into decisions worth shipping."* — italic on `data` and `shipping`, the verbs/nouns that carry the claim. Never two italic words. Never zero. The pivot does the work the rest of the line supports.
+**The Italic Pivot Rule.** In every serif headline and h2, each line carries at most one pivot: a single word or one short phrase (two words at most), set in italic and tinted Plasma Violet. The pivot IS the meaning of the line. *"Turning messy data into decisions worth shipping."* — the three-line hero pivots on `data` in its first line and `shipping` in its last, the verbs/nouns that carry the claim; *"done right"* and *"over coffee."* are one pivot each. Never two pivots in one line. Never a headline with none. The pivot does the work the rest of the line supports.
 
 **The Mono-Carries-Evidence Rule.** Anything that needs to read as machine-recorded — git hashes, file paths, stack tags, schedule cadences, line numbers, indices — is JetBrains Mono. Anything written by a person is sans (body) or serif (headline). The font is the truth-claim.
 
@@ -311,7 +311,7 @@ There are exactly three drop-shadow uses in the system, all on the literal MTG c
 
 ### Do:
 - **Do** anchor every screen on Plasma Violet as the single voice color. Use Cryo Blue / Solar Red / Chartreuse only for the specific roles named in §2.
-- **Do** italicize exactly one word per serif headline and tint it Plasma Violet — the italic word IS the claim.
+- **Do** italicize exactly one pivot (a word, or a phrase of two words at most) per headline line and tint it Plasma Violet — the italic pivot IS the claim.
 - **Do** make every animation respond to a user input — mouse, scroll, click, focus. The three breathing halo auras (both Izzet cards, the hero MTG card) are the only autoplay; all are color-only and slow.
 - **Do** respect `prefers-reduced-motion: reduce`. Halt aurora drift, breathing halos, hero card tilt, particle drift, scroll reveals. Reduce all animation durations to 1ms. New components must follow.
 - **Do** translucent panels with `backdrop-filter` blur and a `color-mix` alpha background. The aurora is part of the component — let it bleed through.

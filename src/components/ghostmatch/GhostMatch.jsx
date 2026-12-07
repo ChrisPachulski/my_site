@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, useMemo, useCallback } from 'react';
-import Card, { describeCard } from './Card.jsx';
+import Card from './Card.jsx';
+import { describeCard } from './describeCard.js';
 import { CARDS } from './cards.js';
 import {
   INITIAL_STATE,
@@ -328,28 +329,30 @@ function CounterPrompt({ remainingMs, paused, onCounter }) {
 /* ── Life total with smooth counter ─────────────────────────────── */
 function LifeTotal({ label, value, side }) {
   const [display, setDisplay] = useState(value);
-  const prev = useRef(value);
+  // The total the last count finished on. While `value` is below it a loss is still being counted
+  // down and the number shows red; the count's last frame settles it.
+  const [settled, setSettled] = useState(value);
+  const from = useRef(value);
   useEffect(() => {
-    if (prev.current === value) return;
+    if (from.current === value) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) { setDisplay(value); prev.current = value; return; }
-    const from = prev.current;
+    const first = from.current;
     const to = value;
     const start = performance.now();
-    const duration = 600;
+    const duration = reduce ? 0 : 600;   // reduced motion: the total lands on the next frame, uncounted
     const tick = now => {
-      const t = Math.min(1, (now - start) / duration);
+      const t = duration ? Math.min(1, (now - start) / duration) : 1;
       const eased = 1 - Math.pow(1 - t, 3);
-      setDisplay(Math.round(from + (to - from) * eased));
+      setDisplay(Math.round(first + (to - first) * eased));
       if (t < 1) requestAnimationFrame(tick);
-      else prev.current = to;
+      else { from.current = to; setSettled(to); }
     };
     requestAnimationFrame(tick);
   }, [value]);
   return (
     <div className={`gm-life gm-life-${side}`}>
       <div className="gm-life-label">{label}</div>
-      <div className={`gm-life-value${value < prev.current ? ' gm-life-down' : ''}`}>{display}</div>
+      <div className={`gm-life-value${value < settled ? ' gm-life-down' : ''}`}>{display}</div>
     </div>
   );
 }
@@ -575,6 +578,7 @@ export default function GhostMatch({ onComplete }) {
   /* Mulligan → setup. */
   const keepHand = useCallback(() => {
     dispatch({ type: 'DEAL_OPENING', opening: MULLIGAN_OPENING });
+    setSetupSpeed(1);  // setup always starts at 1×
     setStage('setup');
   }, []);
 
@@ -632,8 +636,7 @@ export default function GhostMatch({ onComplete }) {
   useEffect(() => {
     if (stage !== 'setup') return;
     setupIndexRef.current = 0;
-    speedRef.current = 1;
-    setSetupSpeed(1);
+    speedRef.current = 1;  // the 1× button state is set with the stage (keepHand)
     let cancelled = false;
     const baseFactor = reduceMotion ? 0.15 : 1;
     const runNext = () => {
@@ -642,10 +645,12 @@ export default function GhostMatch({ onComplete }) {
         while (setupIndexRef.current < SETUP_EVENTS.length) {
           dispatch(SETUP_EVENTS[setupIndexRef.current++]);
         }
+        setElapsed(0);
         setStage('counter');
         return;
       }
       if (setupIndexRef.current >= SETUP_EVENTS.length) {
+        setElapsed(0);
         setStage('counter');
         return;
       }
@@ -684,6 +689,7 @@ export default function GhostMatch({ onComplete }) {
       while (setupIndexRef.current < SETUP_EVENTS.length) {
         dispatch(SETUP_EVENTS[setupIndexRef.current++]);
       }
+      setElapsed(0);
       setStage('counter');
     }
   }, []);
@@ -694,8 +700,7 @@ export default function GhostMatch({ onComplete }) {
      without restarting the interval. */
   useEffect(() => {
     if (stage !== 'counter') return;
-    elapsedRef.current = 0;
-    setElapsed(0);
+    elapsedRef.current = 0;  // the displayed elapsed is zeroed with the stage change (setElapsed(0) beside each setStage('counter'))
     let cancelled = false;
     let lastT = performance.now();
     const interval = setInterval(() => {

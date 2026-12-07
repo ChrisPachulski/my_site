@@ -53,17 +53,23 @@ export default function Article({ post, mode = 'page', onNavigate }) {
   // null = loading, '' = missing. main.jsx preloads the first article's body,
   // so the first render shows it at once instead of a "Loading…" swap.
   const [body, setBody] = useState(() => getCachedBody(post));
+  // A new post resets the body during render (the cached one, or null = loading) instead of
+  // in the effect below, so the previous post's body is never committed under the new title.
+  const [bodySlug, setBodySlug] = useState(post.slug);
+  if (bodySlug !== post.slug) {
+    setBodySlug(post.slug);
+    setBody(getCachedBody(post));
+  }
 
   useEffect(() => {
     let cancelled = false;
-    setBody(getCachedBody(post));
     loadPostBody(post).then((b) => {
       if (!cancelled) setBody(b);
     });
     return () => {
       cancelled = true;
     };
-  }, [post.slug]);
+  }, [post]);
 
   useEffect(() => {
     if (mode === 'page' && articleRef.current) {

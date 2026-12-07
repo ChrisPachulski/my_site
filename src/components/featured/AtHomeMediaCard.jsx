@@ -56,7 +56,11 @@ export default function AtHomeMediaCard({ a, onOpen }) {
         <div className="vignette" />
       </div>
 
-      <div className="play-overlay" aria-hidden="true">▶</div>
+      <div className="play-overlay" aria-hidden="true">
+        <svg viewBox="0 0 40 39" focusable="false">
+          <path d="M2 2 L38 19.5 L2 37 Z" fill="currentColor" stroke="currentColor" strokeWidth="4" strokeLinejoin="round" />
+        </svg>
+      </div>
 
       <div className="badge">HOME THEATER · S01E11</div>
       <div className="cats">{a.cats}</div>
@@ -82,7 +86,7 @@ export default function AtHomeMediaCard({ a, onOpen }) {
         <span>{a.date}</span>
         <span>·</span>
         <span>{a.read} read</span>
-        <span style={{ marginLeft:'auto', color:'var(--accent)' }}>Play ►</span>
+        <span style={{ marginLeft:'auto', color:'var(--accent)' }}>Play <svg className="play-mark" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M1.5 1 L9 5 L1.5 9 Z" fill="currentColor" /></svg></span>
       </div>
     </a>
   );

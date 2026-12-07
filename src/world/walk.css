@@ -55,8 +55,9 @@
 /* Walk mode: the page holds still under the room. Scrolling is off (the gutter is kept, so
    nothing reflows) and every section fades out apart from the docked one. WalkHud makes the
    faded sections inert, which takes them out of the tab order and the accessibility tree at
-   once; visibility is not used, since the page's own "transition: all" on buttons would keep
-   them focusable while it ran, and keep them unfocusable for a moment on the way back. */
+   once; visibility is not used: a button that transitions it (the page's buttons had
+   "transition: all" when this was written) stays focusable while the transition runs, and stays
+   unfocusable for a moment on the way back. */
 :root[data-walk="on"] { overflow: hidden; scrollbar-gutter: stable; }
 :root[data-walk="on"] body { pointer-events: none; }
 :root[data-walk="on"] .world-stage { pointer-events: auto !important; }

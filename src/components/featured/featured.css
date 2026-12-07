@@ -21,7 +21,7 @@
 
 .featured-tile .cats {
   font-family: var(--mono);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   color: var(--accent);
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -47,9 +47,10 @@
 
 .featured-tile .meta {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   font-family: var(--mono);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   color: var(--ink-mute);
   margin-top: auto;
   padding-top: 14px;
@@ -86,7 +87,7 @@
   top: 14px;
   right: 16px;
   font-family: var(--mono);
-  font-size: 0.5625rem;
+  font-size: 0.6875rem;
   letter-spacing: 0.12em;
   color: var(--ink-mute);
   text-transform: uppercase;
@@ -185,18 +186,23 @@
   100% { stroke-width: 0; opacity: 0; transform: scale(1.05); }
 }
 
+/* In the flow, after the title and just over the meta row (order and the
+   auto top margin), so a title that wraps pushes it down instead of running
+   under it. It sat absolutely at bottom: 56px and met the title's second
+   line and the meta row at every width from 800 to 1020. */
 .research-loop-card .iter-counter {
-  position: absolute;
-  left: 24px;
-  bottom: 56px;
+  position: relative;
+  order: 1;
+  margin-top: auto;
   font-family: var(--mono);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   color: var(--ink-mute);
   z-index: 2;
   display: flex;
   gap: 6px;
   align-items: baseline;
 }
+.research-loop-card .meta { order: 2; margin-top: 0; }
 .research-loop-card .iter-counter .iter-label {
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -297,7 +303,7 @@
   top: 14px;
   left: 16px;
   font-family: var(--mono);
-  font-size: 0.5625rem;
+  font-size: 0.6875rem;
   letter-spacing: 0.12em;
   color: var(--success, oklch(0.72 0.13 150));
   text-transform: uppercase;
@@ -403,7 +409,7 @@ html[data-theme="light"] .at-home-media-card {
 }
 .at-home-media-card .timecode {
   font-family: var(--mono);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   color: var(--ink-mute);
   min-width: 36px;
 }
@@ -417,7 +423,7 @@ html[data-theme="light"] .at-home-media-card {
 }
 .at-home-media-card .chip {
   font-family: var(--mono);
-  font-size: 0.5625rem;
+  font-size: 0.6875rem;
   letter-spacing: 0.1em;
   padding: 2px 6px;
   border: 1px solid color-mix(in oklab, var(--accent) 50%, var(--line));
@@ -437,8 +443,18 @@ html[data-theme="light"] .at-home-media-card {
   transition: opacity 0.25s ease-out, transform 0.25s cubic-bezier(.2,.8,.2,1);
   pointer-events: none;
   z-index: 3;
-  text-shadow: 0 0 24px var(--accent);
 }
+/* An SVG triangle, not the ▶ character (which some platforms draw as an emoji):
+   the glyph's ink at 4rem: 40 x 39, its centre 1.5px below the overlay's. */
+.at-home-media-card .play-overlay svg {
+  width: 2.5rem;
+  height: 2.4375rem;
+  margin-top: 0.1875rem;
+  overflow: visible;
+  filter: drop-shadow(0 0 24px var(--accent));
+}
+/* The meta row's "Play" mark: the same triangle at the label's size, in place of the ► character. */
+.at-home-media-card .play-mark { display: inline-block; width: 0.7em; height: 0.7em; margin-left: 0.15em; vertical-align: -0.03em; }
 .at-home-media-card.is-hover .play-overlay {
   opacity: 0.9;
   transform: scale(1);
@@ -491,7 +507,7 @@ html[data-theme="light"] .at-home-media-card {
 }
 .obsidian-wiki-card .count-sub {
   font-family: var(--mono);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   color: var(--ink-mute);
   letter-spacing: 0.12em;
   margin-top: 8px;
@@ -631,7 +647,7 @@ html[data-theme="light"] .emerald-exchange-card {
 }
 .emerald-exchange-card .exchange-marker__label {
   font-family: var(--mono);
-  font-size: 0.5625rem;
+  font-size: 0.6875rem;
   color: var(--ink-mute);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -663,7 +679,7 @@ html[data-theme="light"] .emerald-exchange-card {
   .featured-tile .badge {
     top: 12px;
     right: 12px;
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
     padding: 3px 7px;
   }
 
@@ -701,12 +717,20 @@ html[data-theme="light"] .emerald-exchange-card {
     margin-top: 8px;
   }
   .obsidian-wiki-card .count-num { font-size: 2.5rem; text-shadow: none; }
-  .obsidian-wiki-card .count-sub { font-size: 0.5625rem; margin-top: 2px; max-width: none; }
+  .obsidian-wiki-card .count-sub { font-size: 0.6875rem; margin-top: 2px; max-width: none; }
+  /* Each meta item stays whole; the row wraps between items instead. */
+  .featured-tile .meta > * { white-space: nowrap; }
 
   /* Mobile: the kraken's elaborate stroke work crashes into the title at the
      compressed grid cell; pull it back to a quiet ambient mark. */
   .emerald-exchange-card .kraken-svg { opacity: 0.32; }
   .emerald-exchange-card .exchange-marker__bracket { font-size: 0.875rem; text-shadow: none; }
+}
+/* Too narrow for the guard and the badge side by side: the guard drops to a
+   second band under the badge, and the copy starts below both. */
+@media (max-width: 25em) {
+  .autoloop-card.featured-tile { padding-top: 84px; }
+  .autoloop-card .autoloop-guard { top: 46px; left: 22px; }
 }
 
 /* Parchment: the dark vignette and dark-mode neutrals on flair were tuned

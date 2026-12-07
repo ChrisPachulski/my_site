@@ -23,6 +23,7 @@ const NAV_H = 80;                                                   // the page'
 const LEAD = 0.7;                                                   // the camera leaves for the next station over the last 70% of a viewport before it arrives
 const FADE_IN_MS = 700;
 const SPLIT = 'data-world-split';                                   // the split layout (world.css); index.html's head sets it before the first paint when the room is likely
+const HANDOVER = 'data-world-handover';                             // the moment the page's contact card fades out for the room's (world.css); only after the head's guess
 const SETTLE_MS = 160;                                              // a scroll this recent is still moving (a nav click's smooth scroll): the switch waits for it
 const JUMP_HOLD_MS = 2500;                                          // a jump's own scroll is ignored by the rail at most this long
 const SWITCH = '.theme-switch';                                     // the register switch (ThemeSwitch.jsx)
@@ -243,6 +244,7 @@ export default function World() {
       // also hold still over two frames.
       let timer = 0;
       let frame = 0;
+      let handover = 0;
       const go = () => {
         const quiet = performance.now() - lastScroll;
         if (quiet < SETTLE_MS) {
@@ -261,14 +263,23 @@ export default function World() {
       };
       const apply = () => {
         const place = placeOf();
-        html.setAttribute(SPLIT, '');
-        if (ready) html.setAttribute('data-world', 'live');
+        const guessed = html.getAttribute(SPLIT) === '';
+        html.setAttribute(SPLIT, html.getAttribute(SPLIT) ?? 'late');   // "late": the split comes with the room, so the page's card is cut, not faded (world.css)
+        if (ready) {
+          if (guessed) {
+            html.setAttribute(HANDOVER, '');
+            handover = setTimeout(() => html.removeAttribute(HANDOVER), FADE_IN_MS + 300);
+          }
+          html.setAttribute('data-world', 'live');
+        }
         keepPlace(place);
       };
       go();
       return () => {
         clearTimeout(timer);
+        clearTimeout(handover);
         cancelAnimationFrame(frame);
+        html.removeAttribute(HANDOVER);
         html.removeAttribute('data-world');
       };
     }

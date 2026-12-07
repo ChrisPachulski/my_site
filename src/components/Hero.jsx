@@ -9,7 +9,8 @@ import { emit, isLive, notLive, watchLive } from '../world/bridge.js';
 const WalkHud = lazy(() => import('./WalkHud.jsx').catch(() => ({ default: NoWalk })));
 
 // Without the HUD there is no way back out of walk mode (no Read as page, no Escape, no walk.css),
-// so a #walk link or Back into #walk is turned straight back into the page.
+// so a #walk link or Back into #walk is turned straight back into the page. It keeps the walk
+// button's held place (WALK_SLOT, below), so the hero's text stays where it was laid out.
 function NoWalk() {
   useEffect(() => {
     const html = document.documentElement;
@@ -23,7 +24,7 @@ function NoWalk() {
     mo.observe(html, { attributes: true, attributeFilter: ['data-walk'] });
     return () => mo.disconnect();
   }, []);
-  return null;
+  return WALK_SLOT;
 }
 
 /* ───────── MTG Card with cursor-tracking tilt + glow follow ─────────
@@ -69,15 +70,25 @@ function MagicCard() {
   return <MagicCardFace ref={ref} />;
 }
 
-function HeroTerminal({ variant }) {
-  // Only the MTG card — terminals removed; v2 default is 'sql' which fell through to card anyway.
+// Only the MTG card: the terminals are gone.
+function HeroTerminal() {
   return <MagicCard />;
 }
+
+// The walk button's place, held from the first paint wherever the room is expected (world.css
+// shows it only under data-world-split, and invisibly), until WalkHud's own button replaces it, so
+// the hero's text does not move when the button arrives. The same element and classes give it the
+// same box; disabled, inert and aria-hidden, it is never focused or announced.
+const WALK_SLOT = (
+  <button type="button" className="btn mono walk-slot" tabIndex={-1} disabled inert aria-hidden="true">
+    Walk the workshop <span className="arrow">&rarr;</span>
+  </button>
+);
 
 // In the live room's split the page's own card is hidden (world.css) and the room's card stands
 // to the right of the document column: the pointer over that side tilts it and a click turns it
 // over. The keyboard turns it with a button that exists only while the room is live.
-function Hero({ heroVariant }) {
+function Hero() {
   const live = useSyncExternalStore(watchLive, isLive, notLive);
   const [flipped, setFlipped] = useState(false);
   const turn = () => { setFlipped(!flipped); emit('card', { flipped: !flipped }); };
@@ -109,12 +120,12 @@ function Hero({ heroVariant }) {
                 <a href="#contact" className="btn btn-primary mono">Let's talk <span className="arrow">→</span></a>
                 <a href="#portfolio" className="btn mono">View case studies</a>
                 <a href="/cv/Chris_Pachulski_Resume.pdf" className="btn mono" download>Download CV <span aria-hidden="true">↓</span></a>
-                {live && <Suspense fallback={null}><WalkHud /></Suspense>}
+                {live ? <Suspense fallback={WALK_SLOT}><WalkHud /></Suspense> : WALK_SLOT}
               </div>
             </div>
           </div>
           <div className="hl-card">
-            <HeroTerminal variant={heroVariant} />
+            <HeroTerminal />
             {live && <button type="button" className="card-turn" aria-pressed={flipped} onClick={turn}>Turn the card over</button>}
           </div>
         </div>
