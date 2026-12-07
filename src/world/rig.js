@@ -301,6 +301,85 @@ export function sign(parent, w, h, draw, o = {}) {
   return mesh;
 }
 
+// Canvas 2D's filter is missing in Safari (WebKit ships it switched off): a blur set on the
+// context drew nothing blurred there, so the card's aura stood behind it as a hard-edged slab.
+// blurred() draws through the filter where it exists and blurs the pixels itself where it does
+// not. sigma is the blur's standard deviation in canvas pixels, as in CSS blur().
+const CANVAS_FILTER = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
+
+// The half widths of three box passes that together come close to a Gaussian of this sigma.
+function boxRadii(sigma) {
+  let lo = Math.floor(Math.sqrt(4 * sigma * sigma + 1));
+  if (lo % 2 === 0) lo -= 1;
+  lo = Math.max(1, lo);
+  const m = Math.round((12 * sigma * sigma - 3 * lo * lo - 12 * lo - 9) / (-4 * lo - 4));
+  return [0, 1, 2].map((i) => ((i < m ? lo : lo + 2) - 1) / 2);
+}
+
+// One box pass over premultiplied RGBA, along the rows or down the columns; outside is clear.
+function boxPass(src, dst, w, h, r, rows) {
+  const n = rows ? w : h;
+  const lines = rows ? h : w;
+  const step = (rows ? 1 : w) * 4;
+  const inv = 1 / (2 * r + 1);
+  for (let l = 0; l < lines; l++) {
+    const start = (rows ? l * w : l) * 4;
+    for (let ch = 0; ch < 4; ch++) {
+      let acc = 0;
+      for (let i = 0; i <= r && i < n; i++) acc += src[start + i * step + ch];
+      for (let i = 0; i < n; i++) {
+        dst[start + i * step + ch] = acc * inv;
+        if (i + r + 1 < n) acc += src[start + (i + r + 1) * step + ch];
+        if (i - r >= 0) acc -= src[start + (i - r) * step + ch];
+      }
+    }
+  }
+}
+
+function blurPixels(data, w, h, sigma) {
+  const a = new Float32Array(data.length);
+  const b = new Float32Array(data.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const al = data[i + 3] / 255;
+    a[i] = data[i] * al; a[i + 1] = data[i + 1] * al; a[i + 2] = data[i + 2] * al; a[i + 3] = data[i + 3];
+  }
+  for (const r of boxRadii(sigma)) {
+    if (r < 1) continue;
+    boxPass(a, b, w, h, r, true);
+    boxPass(b, a, w, h, r, false);
+  }
+  for (let i = 0; i < data.length; i += 4) {
+    const al = a[i + 3] / 255;
+    data[i] = al > 0 ? a[i] / al : 0; data[i + 1] = al > 0 ? a[i + 1] / al : 0; data[i + 2] = al > 0 ? a[i + 2] / al : 0; data[i + 3] = a[i + 3];
+  }
+}
+
+// Runs draw(context) with what it draws blurred by sigma, onto g.
+export function blurred(g, sigma, draw) {
+  if (CANVAS_FILTER) {
+    g.save();
+    g.filter = 'blur(' + sigma.toFixed(1) + 'px)';
+    draw(g);
+    g.restore();
+    return;
+  }
+  const { width, height } = g.canvas;
+  const scratch = document.createElement('canvas');
+  scratch.width = width;
+  scratch.height = height;
+  const s = scratch.getContext('2d', { willReadFrequently: true });
+  s.setTransform(g.getTransform());
+  draw(s);
+  const image = s.getImageData(0, 0, width, height);
+  blurPixels(image.data, width, height, sigma);
+  s.putImageData(image, 0, 0);
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(scratch, 0, 0);
+  g.restore();
+  scratch.width = scratch.height = 0;                                // hand the bitmap back now, not at collection
+}
+
 let halo = null;
 
 // A soft additive halo sprite in a CSS colour, size metres across.

@@ -221,42 +221,45 @@ export async function build(ctx) {
     const y0 = M * k - inset;
     const bw = W * k + 2 * inset;
     const bh = H * k + 2 * inset;
-    c.filter = 'blur(' + blur.toFixed(1) + 'px)';
-    const lin = c.createLinearGradient(x0, y0 + bh, x0 + bw, y0);
-    lin.addColorStop(0, rig.alpha(palette.role.sapphire, 0.95));
-    lin.addColorStop(0.44, rig.alpha(palette.role.sapphire, 0.9));
-    lin.addColorStop(0.56, rig.alpha(palette.role.fire, 0.9));
-    lin.addColorStop(1, rig.alpha(palette.role.fire, 0.95));
-    c.fillStyle = lin;
-    c.beginPath();
-    c.roundRect(x0, y0, bw, bh, 28 / px * k);
-    c.fill();
+    rig.blurred(c, blur, (g) => {
+      const lin = g.createLinearGradient(x0, y0 + bh, x0 + bw, y0);
+      lin.addColorStop(0, rig.alpha(palette.role.sapphire, 0.95));
+      lin.addColorStop(0.44, rig.alpha(palette.role.sapphire, 0.9));
+      lin.addColorStop(0.56, rig.alpha(palette.role.fire, 0.9));
+      lin.addColorStop(1, rig.alpha(palette.role.fire, 0.95));
+      g.fillStyle = lin;
+      g.beginPath();
+      g.roundRect(x0, y0, bw, bh, 28 / px * k);
+      g.fill();
+    });
     // The ring (.mtg-card::after): radial bands at 52% and 62% of an ellipse round the band. By
     // day that is the whole ring, a rim glow; at night a blurred violet ellipse also stands just
     // outside the card's corners, so the ring reads from the door.
     const ring = 'oklch(0.70 0.14 300)';
     if (!day) {
-      c.filter = 'blur(' + (0.06 * k).toFixed(1) + 'px)';
-      c.strokeStyle = rig.alpha(ring, 0.85);
-      c.lineWidth = 0.07 * k;
-      c.beginPath();
-      c.ellipse(w / 2, h / 2, 2.3 * k, 2.52 * k, 0, 0, Math.PI * 2);
-      c.stroke();
+      rig.blurred(c, 0.06 * k, (g) => {
+        g.strokeStyle = rig.alpha(ring, 0.85);
+        g.lineWidth = 0.07 * k;
+        g.beginPath();
+        g.ellipse(w / 2, h / 2, 2.3 * k, 2.52 * k, 0, 0, Math.PI * 2);
+        g.stroke();
+      });
     }
-    c.filter = 'blur(' + ((day ? 14 : 18) / px * k).toFixed(1) + 'px)';
-    c.save();
-    c.translate(w / 2, h / 2);
-    const rx = (bw / 2) * Math.SQRT2;
-    const ry = (bh / 2) * Math.SQRT2;
-    c.scale(1, ry / rx);
-    const r = c.createRadialGradient(0, 0, 0, 0, 0, rx);
-    r.addColorStop(0.42, rig.alpha(ring, 0));
-    r.addColorStop(0.52, rig.alpha(ring, 0.9));
-    r.addColorStop(0.62, rig.alpha(ring, 0.4));
-    r.addColorStop(0.78, rig.alpha(ring, 0));
-    c.fillStyle = r;
-    c.fillRect(-rx, -rx, rx * 2, rx * 2);
-    c.restore();
+    rig.blurred(c, (day ? 14 : 18) / px * k, (g) => {
+      g.save();
+      g.translate(w / 2, h / 2);
+      const rx = (bw / 2) * Math.SQRT2;
+      const ry = (bh / 2) * Math.SQRT2;
+      g.scale(1, ry / rx);
+      const r = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+      r.addColorStop(0.42, rig.alpha(ring, 0));
+      r.addColorStop(0.52, rig.alpha(ring, 0.9));
+      r.addColorStop(0.62, rig.alpha(ring, 0.4));
+      r.addColorStop(0.78, rig.alpha(ring, 0));
+      g.fillStyle = r;
+      g.fillRect(-rx, -rx, rx * 2, rx * 2);
+      g.restore();
+    });
   }, { ppm: AURA_PPM, glow: true, transparent: true, y: MID, z: -0.3 });
   aura.material.blending = THREE.AdditiveBlending;
   aura.material.opacity = day ? 0.45 : 0.62;
