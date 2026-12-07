@@ -308,11 +308,16 @@ export async function build(ctx) {
   update(ctx.state, true);
 
   // The headline on the back wall, and the section's mono label above it. Flat signs, no frame.
+  // Hidden while the document camera is on this station, where the page beside the frame carries
+  // the same words; the engine toggles them, so walk mode still reads them.
   const head = content.skills.headline;
-  rig.sign(g, 4.4, 0.6, (c, w, h) => {
+  const docHidden = new THREE.Group();
+  docHidden.userData.docHide = true;
+  g.add(docHidden);
+  rig.sign(docHidden, 4.4, 0.6, (c, w, h) => {
     rig.pivotLine(c, head, w / 2, h * 0.74, { px: Math.round(h * 0.7), align: 'center', ink: ui.ink, pivot: ui.accent });
   }, { ppm: PPM.wall, glow: true, y: 3.22, z: BACK + 0.012 });
-  rig.sign(g, 4.4, 0.12, (c, w, h) => {
+  rig.sign(docHidden, 4.4, 0.12, (c, w, h) => {
     rig.text(c, '// ' + content.skills.label, w / 2, h * 0.72, { font: rig.font('mono', Math.round(h * 0.6), { weight: 500 }), color: ui.inkMute, align: 'center', track: (h * 0.05).toFixed(1) + 'px' });
   }, { ppm: PPM.wall, glow: true, y: 3.68, z: BACK + 0.012 });
 

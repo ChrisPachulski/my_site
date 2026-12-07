@@ -128,27 +128,52 @@ function seal(g, x, y, w, h, css, line, arm) {
 
 // ---- the pages ----
 
-function leftPage(ctx) {
+// The left page's type, in page pixels (u = w / 100): the scale that fits the headline and the
+// first paragraph on the page, its type unit v and the headline's last baseline. Shared by the page
+// and the headline slip so the slip at rest sits exactly where the page would have drawn it.
+function leftLayout(ctx, w, h) {
   const { rig, palette, content } = ctx;
+  const ui = palette.ui;
+  const u = w / 100;
+  const pad = 11 * u;
+  const paras = content.about.paragraphs.slice(0, 1);
+  // Where the text ends with its type at s of full size, set on a scratch canvas.
+  const scratch = document.createElement('canvas').getContext('2d');
+  const end = (s) => {
+    const last = pivotWrap(scratch, rig, content.about.headline, pad, 25 * u, w - 2 * pad, 13 * u * s, 13 * u * s, ui.ink, ui.accent);
+    scratch.font = rig.font('sans', 3.55 * u * s);
+    return last + 16 * u * s + paras.reduce((n, p) => n + rig.wrap(scratch, p, w - 2 * pad).length * 5.5 * u * s + 3.5 * u * s, 0);
+  };
+  let s = 1;
+  while (s > FIT_MIN && end(s) > h - 8 * u) s = Math.max(FIT_MIN, s - 0.025);
+  const v = u * s;                                                     // the page's type unit
+  const last = pivotWrap(scratch, rig, content.about.headline, pad, 25 * u, w - 2 * pad, 13 * v, 13 * v, ui.ink, ui.accent);
+  return { u, v, pad, paras, last, w };
+}
+
+// The headline as a slip over the left page (x0, y0: its top left in page pixels), so it can be
+// hidden while the page beside the room carries the same words (docHide).
+function headSlip(ctx, lay, x0, y0) {
+  const { rig, palette, content } = ctx;
+  const ui = palette.ui;
+  return (g, w, h) => {
+    g.fillStyle = pageColour(ctx);
+    g.fillRect(0, 0, w, h);
+    pivotWrap(g, rig, content.about.headline, lay.pad - x0, 25 * lay.u - y0, lay.w - 2 * lay.pad, 13 * lay.v, 13 * lay.v, ui.ink, ui.accent);
+  };
+}
+
+// The left page itself: ground, seal, the rule under the headline and the paragraph; the headline
+// is a slip laid over it (headSlip).
+function leftPage(ctx) {
+  const { rig, palette } = ctx;
   const ui = palette.ui;
   return (g, w, h) => {
     const u = w / 100;
     g.fillStyle = pageColour(ctx);
     g.fillRect(0, 0, w, h);
     seal(g, 4 * u, 4 * u, w - 8 * u, h - 8 * u, rig.alpha(palette.role.sapphire, 0.55), 0.18 * u, 5 * u);
-    const pad = 11 * u;
-    const paras = content.about.paragraphs.slice(0, 1);
-    // Where the text ends with its type at s of full size, set on a scratch canvas.
-    const scratch = document.createElement('canvas').getContext('2d');
-    const end = (s) => {
-      const last = pivotWrap(scratch, rig, content.about.headline, pad, 25 * u, w - 2 * pad, 13 * u * s, 13 * u * s, ui.ink, ui.accent);
-      scratch.font = rig.font('sans', 3.55 * u * s);
-      return last + 16 * u * s + paras.reduce((n, p) => n + rig.wrap(scratch, p, w - 2 * pad).length * 5.5 * u * s + 3.5 * u * s, 0);
-    };
-    let s = 1;
-    while (s > FIT_MIN && end(s) > h - 8 * u) s = Math.max(FIT_MIN, s - 0.025);
-    const v = u * s;                                                   // the page's type unit
-    const last = pivotWrap(g, rig, content.about.headline, pad, 25 * u, w - 2 * pad, 13 * v, 13 * v, ui.ink, ui.accent);
+    const { v, pad, paras, last } = leftLayout(ctx, w, h);
     g.fillStyle = rig.alpha(palette.role.sapphire, 0.7);
     g.fillRect(pad, last + 7 * v, 14 * u, 0.35 * u);
     g.font = rig.font('sans', 3.55 * v);
@@ -321,7 +346,30 @@ export function build(ctx) {
   const R = sideOf(1);
   const PPM = rig.resFor(PAGE_NEAR, { fov: cams.close.fov });           // the pages' canvas pixels a metre
   const glowPage = day ? 0.25 : 0.85;                                            // the pages' self light
-  rig.sign(L, PAGE_W - 0.004, PAGE_D - 0.004, leftPage(ctx), { ppm: PPM, x: -(PAGE_W / 2 + 0.008), y: 0.0465, rx: -Math.PI / 2, emissive: glowPage });
+  // The left page lies in its own frame too (x across, y up, z out of it), for its headline slip.
+  const lleaf = new THREE.Group();
+  lleaf.position.set(-(PAGE_W / 2 + 0.008), 0.0465, 0);
+  lleaf.rotation.x = -Math.PI / 2;
+  L.add(lleaf);
+  rig.sign(lleaf, PAGE_W - 0.004, PAGE_D - 0.004, leftPage(ctx), { ppm: PPM, emissive: glowPage });
+  {
+    // The headline slip, hidden while the document camera is on this station, where the page
+    // beside the frame carries the same words; the engine toggles it, so walk mode still reads it.
+    const lw = Math.max(2, Math.round((PAGE_W - 0.004) * PPM));                  // the page canvas, as rig.sign sizes it
+    const lh = Math.max(2, Math.round((PAGE_D - 0.004) * PPM));
+    const lay = leftLayout(ctx, lw, lh);
+    const lm = (PAGE_W - 0.004) / lw;                                             // metres a page pixel
+    const x0 = Math.round(lay.pad - lay.u);
+    const x1 = Math.round(lw - lay.pad + lay.u);
+    const y0 = Math.round(25 * lay.u - 13 * lay.v);
+    const y1 = Math.round(lay.last + 13 * lay.v * 0.4);
+    const docHidden = new THREE.Group();
+    docHidden.userData.docHide = true;
+    lleaf.add(docHidden);
+    rig.sign(docHidden, (x1 - x0) * lm, (y1 - y0) * lm, headSlip(ctx, lay, x0, y0), {
+      ppm: PPM, x: ((x0 + x1) / 2 / lw - 0.5) * (PAGE_W - 0.004), y: (0.5 - (y0 + y1) / 2 / lh) * (PAGE_D - 0.004), z: 0.0006, emissive: glowPage,
+    });
+  }
   // The right page lies in its own frame (x across the page, y up it, z out of it) so its fact
   // rows can sit on it as slips, each able to lift and slide as the row does on the site.
   const leaf = new THREE.Group();

@@ -377,6 +377,9 @@ function ArticleCard({ a, onOpen }) {
   );
 }
 
+// Ordinary post rows the writing list shows before "Show all N posts".
+const ROW_CAP = 12;
+
 const FEATURED = {
   'improve-while-i-sleep':          AutoloopCard,
   'autonomous-research-loop':       ResearchLoopCard,
@@ -423,6 +426,19 @@ export function Writing({ onArticleOpen }) {
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
   useEffect(() => { emit('writing', { topic }); }, [topic]);
   const shown = topic ? POSTS.filter((p) => TOPIC_OF.get(p.slug) === topic) : POSTS;
+  // The list shows its featured tiles and the first ROW_CAP ordinary rows until it is opened.
+  // Every row stays in the markup: the CSS hides the rest only while script runs (styles.css,
+  // .writing-grid:not([data-open])), so a reader without JavaScript and a crawler get all of them.
+  const [open, setOpen] = useState(false);
+  const gridRef = useRef(null);
+  const focusAfterOpen = useRef(false);
+  useEffect(() => {
+    if (!open || !focusAfterOpen.current) return;
+    focusAfterOpen.current = false;
+    const rows = gridRef.current?.querySelectorAll(':scope > .article');
+    rows?.[ROW_CAP]?.focus();
+  }, [open]);
+  const capped = !open && shown.filter((p) => !FEATURED[p.slug]).length > ROW_CAP;
   const chips = [{ id: null, label: 'All posts', n: POSTS.length }, ...TOPICS.map((tp) => ({ id: tp.id, label: tp.id === 'other' ? 'Other topics' : firstTag(tp.posts[0]), n: tp.posts.length }))];
   return (
     <section id="writing" className="flow">
@@ -451,8 +467,10 @@ export function Writing({ onArticleOpen }) {
           ))}
         </div>
         <div
+          ref={gridRef}
           className="writing-grid reveal"
           data-delay="2"
+          data-open={open ? '' : undefined}
           id="writing-posts"
           onMouseOver={(e) => emit('writing', { hover: postOf(e) })}
           onMouseLeave={() => emit('writing', { hover: null })}
@@ -464,6 +482,19 @@ export function Writing({ onArticleOpen }) {
             return <Card key={a.slug} a={a} onOpen={openInFlow} />;
           })}
         </div>
+        {hydrated && capped && (
+          <div className="writing-more">
+            <button
+              type="button"
+              className="btn mono"
+              aria-expanded={open}
+              aria-controls="writing-posts"
+              onClick={() => { focusAfterOpen.current = true; setOpen(true); }}
+            >
+              Show all {shown.length} posts <span aria-hidden="true">↓</span>
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

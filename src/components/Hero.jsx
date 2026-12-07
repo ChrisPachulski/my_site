@@ -80,8 +80,8 @@ function HeroTerminal() {
 // the hero's text does not move when the button arrives. The same element and classes give it the
 // same box; disabled, inert and aria-hidden, it is never focused or announced.
 const WALK_SLOT = (
-  <button type="button" className="btn mono walk-slot" tabIndex={-1} disabled inert aria-hidden="true">
-    Walk the workshop <span className="arrow">&rarr;</span>
+  <button type="button" className="hero-link mono walk-slot" tabIndex={-1} disabled inert aria-hidden="true">
+    <span className="hero-link-label">Walk the workshop</span><span className="arrow">&rarr;</span>
   </button>
 );
 
@@ -118,8 +118,8 @@ function Hero() {
             <div className="hero-cta hl-fade" style={{ '--d': '0.72s' }}>
               <div className="hero-actions">
                 <a href="#contact" className="btn btn-primary mono">Let's talk <span className="arrow">→</span></a>
-                <a href="#portfolio" className="btn mono">View case studies</a>
-                <a href="/cv/Chris_Pachulski_Resume.pdf" className="btn mono" download>Download CV <span aria-hidden="true">↓</span></a>
+                <a href="#portfolio" className="btn mono">View case studies <span className="arrow">→</span></a>
+                <a href="/cv/Chris_Pachulski_Resume.pdf" className="hero-link mono" download><span className="hero-link-label">Download CV</span><span className="arrow arrow-down" aria-hidden="true">↓</span></a>
                 {live ? <Suspense fallback={WALK_SLOT}><WalkHud /></Suspense> : WALK_SLOT}
               </div>
             </div>
