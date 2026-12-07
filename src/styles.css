@@ -951,10 +951,10 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .skill-row { display: grid; grid-template-columns: 60px 1.2fr 1fr 80px 100px; padding: 16px 20px; border-bottom: 1px solid var(--line); align-items: center; transition: background 0.2s; position: relative; }
 .skill-row:last-child { border-bottom: none; }
 /* "Depth / 100" names the meter's scale; it stays on one line. In the room's
-   narrow document column (world.css, doc <= 636px) its column is 80px, so the
+   narrow document column (world.css, doc <= 660px) its column is 80px, so the
    label's tracking tightens a step to fit it. */
 .skills-head .bar-col { white-space: nowrap; }
-@container doc (max-width: 636px) { .wrap .skills-head .bar-col { letter-spacing: 0.06em; } }
+@container doc (max-width: 660px) { .wrap .skills-head .bar-col { letter-spacing: 0.06em; } }
 .skill-row:hover { background: var(--bg-elev); }
 .skill-row .idx { color: var(--ink-mute); }
 .skill-row .name { color: var(--ink); font-weight: 500; }
