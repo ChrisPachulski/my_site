@@ -9,7 +9,8 @@ import { emit, isLive, notLive, watchLive } from '../world/bridge.js';
 const WalkHud = lazy(() => import('./WalkHud.jsx').catch(() => ({ default: NoWalk })));
 
 // Without the HUD there is no way back out of walk mode (no Read as page, no Escape, no walk.css),
-// so a #walk link or Back into #walk is turned straight back into the page.
+// so a #walk link or Back into #walk is turned straight back into the page. It keeps the walk
+// button's held place (WALK_SLOT, below), so the hero's text stays where it was laid out.
 function NoWalk() {
   useEffect(() => {
     const html = document.documentElement;
@@ -23,7 +24,7 @@ function NoWalk() {
     mo.observe(html, { attributes: true, attributeFilter: ['data-walk'] });
     return () => mo.disconnect();
   }, []);
-  return null;
+  return WALK_SLOT;
 }
 
 /* ───────── MTG Card with cursor-tracking tilt + glow follow ─────────

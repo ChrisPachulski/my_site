@@ -329,28 +329,30 @@ function CounterPrompt({ remainingMs, paused, onCounter }) {
 /* ── Life total with smooth counter ─────────────────────────────── */
 function LifeTotal({ label, value, side }) {
   const [display, setDisplay] = useState(value);
-  const prev = useRef(value);
+  // The total the last count finished on. While `value` is below it a loss is still being counted
+  // down and the number shows red; the count's last frame settles it.
+  const [settled, setSettled] = useState(value);
+  const from = useRef(value);
   useEffect(() => {
-    if (prev.current === value) return;
+    if (from.current === value) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) { setDisplay(value); prev.current = value; return; }
-    const from = prev.current;
+    const first = from.current;
     const to = value;
     const start = performance.now();
-    const duration = 600;
+    const duration = reduce ? 0 : 600;   // reduced motion: the total lands on the next frame, uncounted
     const tick = now => {
-      const t = Math.min(1, (now - start) / duration);
+      const t = duration ? Math.min(1, (now - start) / duration) : 1;
       const eased = 1 - Math.pow(1 - t, 3);
-      setDisplay(Math.round(from + (to - from) * eased));
+      setDisplay(Math.round(first + (to - first) * eased));
       if (t < 1) requestAnimationFrame(tick);
-      else prev.current = to;
+      else { from.current = to; setSettled(to); }
     };
     requestAnimationFrame(tick);
   }, [value]);
   return (
     <div className={`gm-life gm-life-${side}`}>
       <div className="gm-life-label">{label}</div>
-      <div className={`gm-life-value${value < prev.current ? ' gm-life-down' : ''}`}>{display}</div>
+      <div className={`gm-life-value${value < settled ? ' gm-life-down' : ''}`}>{display}</div>
     </div>
   );
 }
