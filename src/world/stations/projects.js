@@ -349,11 +349,12 @@ export async function build(ctx) {
   // The wash: a blurred rounded block of white, tinted violet by the material; added light at night,
   // a thin violet glaze on the paper stone by day.
   const washTex = rig.canvasTex(256, 256, (c, cw, ch) => {
-    c.filter = 'blur(22px)';
-    c.fillStyle = '#ffffff';
-    c.beginPath();
-    c.roundRect(cw * 0.16, ch * 0.16, cw * 0.68, ch * 0.68, 24);
-    c.fill();
+    rig.blurred(c, 22, (g) => {
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.roundRect(cw * 0.16, ch * 0.16, cw * 0.68, ch * 0.68, 24);
+      g.fill();
+    });
   });
   const washMat = new THREE.MeshBasicMaterial({ map: washTex, color: rig.color(p.role.violet), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: day ? THREE.NormalBlending : THREE.AdditiveBlending });
 
