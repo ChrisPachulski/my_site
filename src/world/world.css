@@ -104,18 +104,42 @@
 
   /* The hero card and the contact showcase hand over to the room's own: out of
      sight, still in the accessibility tree. The showcase is focusable, so it
-     comes back into view while it holds focus. The hero card's box moves under
-     the room's card (centred in the band right of the column) and only its face
-     is hidden, so the turn button's focus chip shows there instead of being
-     clipped with the face. */
+     comes back into view while it holds focus.
+     Until the room is live (seconds on a slow connection) the hero card stands
+     in the band right of the column, out of the column's flow so the text
+     never moves: at its own width, less where the band or the window's height
+     is short (the card scales, it is never cut), centred where the room will
+     draw its card, mid-band and mid-screen under the 74 px header bar. When
+     the room goes live its face fades as the room fades in (700 ms, World.jsx's
+     FADE_IN_MS), then the card's box shrinks to a point under the room's card
+     near the hero's foot and only the face is hidden, so the turn button's
+     focus chip shows there instead of being clipped with the face. A split
+     that comes with the room (World.jsx marks it "late", as after a move here
+     from another page) never showed the card in the band: it is cut at once. */
   :root[data-world-split] #home .hl-card {
-    position: absolute; left: calc((var(--world-doc-w) + 100%) / 2); bottom: 24px;
-    width: 0; height: 0; margin: 0; padding: 0; border: 0;
+    position: absolute; left: calc((var(--world-solid) + 100%) / 2); top: calc(50vh + 37px);
+    width: min(420px, 100% - var(--world-solid) - 64px, (100vh - 122px) * 5 / 7);
+    margin: 0; padding: 0; border: 0; translate: -50% -50%;
   }
-  :root[data-world-split] #home .hl-card > :not(.card-turn),
+  :root[data-world-split][data-world="live"] #home .hl-card {
+    left: calc((var(--world-doc-w) + 100%) / 2); top: calc(100% - 24px); width: 0;
+  }
+  :root[data-world-split][data-world="live"] #home .hl-card > :not(.card-turn),
   :root[data-world-split] #contact .contact-card-slot:not(:focus-within) {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
     overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+  :root[data-world-split][data-world="live"] #home .hl-card > :not(.card-turn) { opacity: 0; pointer-events: none; }
+  :root[data-world-split=""][data-world="live"] #home .hl-card { transition: left 0s 0.7s, top 0s 0.7s, width 0s 0.7s; }
+  /* The visually-hidden rule waits out the fade. Each property it sets is named (no "all") and marked
+     allow-discrete in the shorthand itself: none of them can interpolate from its shown value, and the
+     build's minifier moves a separate transition-behavior line ahead of the shorthand, which resets it. */
+  :root[data-world-split=""][data-world="live"] #home .hl-card > :not(.card-turn) {
+    transition: position 0s 0.7s allow-discrete, overflow 0s 0.7s allow-discrete, white-space 0s 0.7s allow-discrete, width 0s 0.7s allow-discrete, height 0s 0.7s allow-discrete, margin 0s 0.7s allow-discrete, padding 0s 0.7s allow-discrete, border 0s 0.7s allow-discrete, clip-path 0s 0.7s allow-discrete, opacity 0.7s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root[data-world-split][data-world="live"] #home .hl-card,
+    :root[data-world-split][data-world="live"] #home .hl-card > :not(.card-turn) { transition: none; }
   }
 
   /* The narrow-window rules, from the same breakpoints less the 64 px of
@@ -153,7 +177,7 @@
     .wrap .featured-tile .badge {
       top: 12px;
       right: 12px;
-      font-size: 0.5rem;
+      font-size: 0.6875rem;
       padding: 3px 7px;
     }
     .wrap .research-loop-card .loop-svg,
@@ -181,7 +205,8 @@
       margin-top: 8px;
     }
     .wrap .obsidian-wiki-card .count-num { font-size: 2.5rem; text-shadow: none; }
-    .wrap .obsidian-wiki-card .count-sub { font-size: 0.5625rem; margin-top: 2px; max-width: none; }
+    .wrap .obsidian-wiki-card .count-sub { font-size: 0.6875rem; margin-top: 2px; max-width: none; }
+    .wrap .featured-tile .meta > * { white-space: nowrap; }                                    /* each meta item stays whole; the row wraps between items */
     .wrap .emerald-exchange-card .kraken-svg { opacity: 0.32; }
     .wrap .emerald-exchange-card .exchange-marker__bracket { font-size: 0.875rem; text-shadow: none; }
   }

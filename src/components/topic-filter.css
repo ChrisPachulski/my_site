@@ -10,8 +10,9 @@
 .fact-list .fact:focus-visible > * { transform: translateX(12px); }
 .fact-list .fact:focus-visible::before { transform: scaleX(1); }
 .skill-row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; background: var(--bg-elev); }
-.commit:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), 0 0 40px var(--accent-soft); }
-.commit:focus-visible::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.commit:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), 0 0 40px var(--accent-soft); transition-property: background; }
+.commit:focus-visible::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px var(--accent); transition-property: none; }
+/* (The two transition-property lines: a keyboard focus ring lands at once, it never fades in.) */
 
 /* The live room's "turn the card over" button (Hero.jsx): out of sight until it has keyboard
    focus, then a chip over the foot of the card. */

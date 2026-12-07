@@ -474,6 +474,22 @@
   transform: none;
 }
 
+/* Full size (the 404 page): 340 wide, never wider than its column, and at
+   least 5:7 tall. The card grows past 5:7 when the rules text needs the room,
+   the way the hero card does, instead of letting the text run out of its box
+   and under the P/T box. The front face sits in flow so its height sets the
+   arena's; the back face (inset: 0) follows it. The rules box takes the hero's
+   own narrow-card type (11px, 1.4 leading), and its foot clears the P/T box. */
+.mscard-stage:has(> .mscard-arena:not(.is-compact)) { min-width: 0; max-width: 100%; grid-template-columns: minmax(0, 340px); }
+.mscard-arena:not(.is-compact) { height: auto; max-width: 100%; container-type: inline-size; }
+.mscard-arena:not(.is-compact) .mscard-root { height: auto; }
+.mscard-arena:not(.is-compact) .mscard-front { position: relative; }
+.mscard-arena:not(.is-compact) .mscard-front .mtg-card { position: relative; height: auto; }
+.mscard-arena:not(.is-compact) .mtg-frame { height: auto; min-height: calc(100cqw * 474 / 340 - 30px); }
+.mscard-arena:not(.is-compact) .mtg-textbox { font-size: 0.6875rem; padding: 8px 12px 24px; line-height: 1.4; min-height: 0; }
+.mscard-arena:not(.is-compact) .mtg-rule { margin-bottom: 4px; }
+.mscard-arena:not(.is-compact) .mtg-flavor { font-size: 0.6875rem; margin-top: 6px; padding-top: 6px; }
+
 /* Smaller size variant for tight spots. 280x392 (was 240x336): the card
    chrome is fixed-height, so the extra height widens the art window's share
    and the 4:3 hero art crops less. */

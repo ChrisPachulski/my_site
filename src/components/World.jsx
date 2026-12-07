@@ -261,7 +261,7 @@ export default function World() {
       };
       const apply = () => {
         const place = placeOf();
-        html.setAttribute(SPLIT, '');
+        html.setAttribute(SPLIT, html.getAttribute(SPLIT) ?? 'late');   // "late": the split comes with the room, so the page's card is cut, not faded (world.css)
         if (ready) html.setAttribute('data-world', 'live');
         keepPlace(place);
       };
