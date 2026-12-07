@@ -47,7 +47,9 @@ export default function ObsidianWikiCard({ a, onOpen }) {
   const reduced = usePrefersReducedMotion();
   const [hover, setHover] = useState(false);
   const [count, setCount] = useState(0);
-  const [, setTick] = useState(0); // forces re-render once per simulated frame
+  // The simulation's last frame time: each frame re-renders the graph, and the edges' pulse is read
+  // from it, so render never asks the clock itself. Still (0) under reduced motion.
+  const [frame, setFrame] = useState(0);
   // Mutable graph held in state so the simulation can update node positions in
   // place (no per-frame allocations). Re-seeding swaps the whole graph object.
   const [graph, setGraph] = useState(() => {
@@ -84,11 +86,11 @@ export default function ObsidianWikiCard({ a, onOpen }) {
   }, [reduced]);
 
   // Force-directed simulation. Mutates the graph object in place and signals
-  // React via a single tick state, avoiding N+1 node allocations per frame.
+  // React via a single frame-time state, avoiding N+1 node allocations per frame.
   useEffect(() => {
     if (reduced) return;
     let running = true;
-    const tick = () => {
+    const tick = (now) => {
       if (!running) return;
       const next = graph.nodes;
       const k = 0.015;  // spring
@@ -123,7 +125,7 @@ export default function ObsidianWikiCard({ a, onOpen }) {
         n.x = Math.max(20, Math.min(WIDTH - 20, n.x));
         n.y = Math.max(20, Math.min(HEIGHT - 20, n.y));
       }
-      setTick((t) => (t + 1) | 0);
+      setFrame(now);
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
@@ -168,7 +170,7 @@ export default function ObsidianWikiCard({ a, onOpen }) {
           {graph.edges.map((e, i) => {
             const a = graph.nodes[e.a]; const b = graph.nodes[e.b];
             if (!a || !b) return null;
-            const pulsed = ((performance.now() / 900) + e.pulse) % 1;
+            const pulsed = ((frame / 900) + e.pulse) % 1;
             const opacity = 0.2 + 0.55 * Math.abs(Math.sin(pulsed * Math.PI));
             return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="graph-edge" style={{ opacity }} />;
           })}
