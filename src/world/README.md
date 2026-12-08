@@ -48,9 +48,11 @@ the canvas unmounts, and one `console.warn` is logged. A lost WebGL context is r
 engine. `world.css` is screen-only and off in print and forced colours.
 
 - Loading: when the head guess below says yes, it also preloads the room's chunks (World, engine,
-  three, GLTFLoader, WalkHud and its CSS) and every model in `public/world/models` at low
-  priority, beside the page's own JS. The engine starts every model at once (`rig.warmModels`)
-  before the first register is built, so it does not depend on the preload.
+  three, GLTFLoader, WalkHud and its CSS) and every model at low priority, beside the page's own
+  JS. In a build the models are the gzipped copies under `assets/models` (see below). The engine
+  starts every model at once (`rig.warmModels`) before the first register is built, so it does
+  not depend on the preload. If World's chunk fails to load, `App.jsx` takes the split away
+  itself, keeping the visitor's place.
 
 At 1040 px and up, where the room will run, each home section takes the hero's split. The
 layout does not wait for the room: a script in the page's head (`vite.config.js`,
@@ -481,6 +483,10 @@ const model = await ctx.rig.loadModel('<prop>', { palette: ctx.palette, rough: {
 - It re-tints `stone-<key>` and `lit-<key>` materials by name, so one GLB serves both
   registers.
 - GLTFLoader is in its own chunk, fetched with the first model.
+- A build gzips every `public/world/models/<prop>.glb` into `assets/models/<prop>-<hash>.glb.gz`
+  (`vite.config.js`), because the host sends a .glb uncompressed. `loadModel` fetches that file
+  and gunzips it itself (`DecompressionStream`); if that fails it tries the raw
+  `world/models/<prop>.glb` once, which the build still ships. Dev serves the raw files.
 
 A model replaces its stand-in only where the side-by-side at the station's close camera, in both
 registers, shows it plainly better. To make that side-by-side, run
