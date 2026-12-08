@@ -37,7 +37,7 @@ changes:
 
 | `data-world` | When | What shows |
 |---|---|---|
-| `live` | WebGL2 without a major performance caveat, a viewport at least 1040 px wide, a fine pointer, no reduced-motion preference | The real-time room. Its chunks (three, the engine, the stations) are fetched only now, after hydration. |
+| `live` | WebGL2 without a major performance caveat, a viewport at least 1040 px wide, a fine pointer, no reduced-motion preference | The real-time room. Its chunks (three, the engine, the stations) are mounted only now, after hydration; the head guess has usually preloaded them. |
 | `still` | A smaller or coarse-pointer screen, reduced motion, or WebGL2 only in software | One prerendered frame of the room (`public/world/room-<night\|day>-<landscape\|portrait>.webp`) at 60% under a full 86% scrim. The layout is unchanged. |
 | absent | No WebGL2, forced colours, or no JavaScript | The page as it was. `world.css` does nothing. |
 
@@ -46,6 +46,11 @@ The server render and the first client render never contain the room, because `A
 the chunk, the context, a shader, a frame, or a station's `update`. `data-world` is cleared,
 the canvas unmounts, and one `console.warn` is logged. A lost WebGL context is restored by the
 engine. `world.css` is screen-only and off in print and forced colours.
+
+- Loading: when the head guess below says yes, it also preloads the room's chunks (World, engine,
+  three, GLTFLoader, WalkHud and its CSS) and every model in `public/world/models` at low
+  priority, beside the page's own JS. The engine starts every model at once (`rig.warmModels`)
+  before the first register is built, so it does not depend on the preload.
 
 At 1040 px and up, where the room will run, each home section takes the hero's split. The
 layout does not wait for the room: a script in the page's head (`vite.config.js`,
