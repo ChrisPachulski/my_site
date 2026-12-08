@@ -398,6 +398,12 @@ card (see [The checks](#the-checks)).
   home after a walk, the controller asks for the maps again with each frame, the last with the
   card at rest; a register switched in mid-walk gets one such frame too. Nothing is drawn again
   once the card stands still. (herdr-world's signs cast no shadow; this card's is the room's one.)
+- By day the shell's wall, bays and door carry a back that is drawn only into the sun's shadow map
+  (`shadeMat` in `shell.js`): unseen faces a quarter metre behind the ones the room shows.
+  Without them the map held single thin sheets, and its bias let a sawtooth of sunlight through
+  wherever another surface met one: along the stair's treads and the gallery's slab at the wall,
+  and round the bays' inner edges (found looking at the stair, 2026-12-07). Walk mode's plan
+  skips them, and by night they are not built.
 
 **At a station.**
 - Hover and click on a station's props drive the page's own controls and the bridge, so the
