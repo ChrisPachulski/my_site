@@ -43,7 +43,7 @@
 // the card turns to face the visitor and grows with their distance (stations/card.js); its
 // footprint is therefore a disc, not the slab as the room was built.
 import { THREE, STATIONS, content, anchors, frame, ROOM, SLOTS, galleryY, galleryInner } from './engine.js';
-import { stairEdge, stairSoffit } from './shell.js';
+import { stairSoffit } from './shell.js';
 import { emit, snapshot } from './bridge.js';
 import { slugify } from '../lib/topics.js';
 
@@ -93,15 +93,10 @@ const PATH = { from: STAIR.from - 7.5, to: 225 + 45 * 6 + G.landingHalf - 0.5, r
 const TREAD = (STAIR.to - STAIR.from) / STAIR.steps;   // degrees of wall a tread takes
 const RISE = G.first / STAIR.steps;                    // and what it climbs
 const STAIR_PACE = 1.62 / WALK;                        // the stair's pace as a share of walking pace: 1.62 m/s whatever the walk, the flight in 3 s
-const STAIR_CLEAR = 0.24;                              // the body on the stair, turned to climb: narrower than on the floor
-const STAIR_EDGE = 0.1;                                // how near the treads' open edge its centre comes
-// The lowest steps return along the room side (shell.js, S.wrap): a corner of steps, entered from
-// the door side or from the room. WRAP_TO is where they end and the string begins, WRAP_IN their
-// room-side edge, SKIRT the floor before them that the lane holds as well.
-const WRAP_TO = STAIR.from + STAIR.wrap.steps * TREAD;
-const WRAP_IN = STAIR.inner - STAIR.curb - STAIR.wrap.steps * STAIR.wrap.going;
-const SKIRT = 0.35;
-const APRON = { inner: WRAP_IN - SKIRT };  // the floor before the foot, in the path's grid as well: the lane starts on it
+const STAIR_CLEAR = 0.24;                              // the body on the stair, turned to climb, kept this far off its open edge: a hand's width off the rail
+// The floor before the foot, in the path's grid as well, so the lane starts on it: from the wall to
+// a metre inside the flight's open edge, room for the lane's funnel to open into.
+const APRON = STAIR.edge - 1.0;
 // A jump is herdr-world's (walker.js): JUMP m/s up, GRAVITY back down. 1.2 m, 0.7 s.
 const JUMP = 7;
 const GRAVITY = 20;
@@ -136,12 +131,10 @@ function pathY(u) {
 // What the feet stand on while walking: the treads one by one, each climbed across the middle of
 // its going and eased, so the eye neither glides up a ramp nor jolts; then the gallery's own slab.
 // (pathY above stays the ramp: the footprints' band and the glide follow it.)
-function walkY(u, r) {
+function walkY(u) {
   if (u <= STAIR.from) return 0;
   if (u >= STAIR.to) return galleryY(u);
-  let s = (u - STAIR.from) / TREAD;
-  if (u < WRAP_TO) s = Math.min(s, (r - WRAP_IN) / STAIR.wrap.going);  // on a returned step: the lower of its two climbs
-  if (s <= 0) return 0;
+  const s = (u - STAIR.from) / TREAD;
   const k = Math.floor(s);
   return RISE * (k + smooth(clamp((s - k - 0.1) / 0.8, 0, 1)));
 }
@@ -153,9 +146,9 @@ function pace(u, speed) {
   const b = smooth(clamp((STAIR.to + TREAD - u) / (2 * TREAD), 0, 1));
   return 1 + ((STAIR_PACE * WALK) / Math.max(speed, WALK) - 1) * Math.min(a, b);
 }
-// The path's room-side edge: the apron's, carried round the returned steps as their skirt; the
-// stair's (its curb, widening to the landing at the top: shell.js stairEdge); then the gallery's.
-const pathInner = (u) => (u < WRAP_TO ? APRON.inner : u <= STAIR.to ? stairEdge(u) + STAIR.curb - (STAIR_CLEAR - STAIR_EDGE) : galleryInner(u));
+// The path's room-side edge: the apron's before the foot; the flight's open edge (shell.js
+// ROOM.stair.edge, the first landing's own); then the gallery's.
+const pathInner = (u) => (u < STAIR.from ? APRON : u <= STAIR.to ? STAIR.edge : galleryInner(u));
 const onPath = (x, z) => {
   const u = unwrap(bearingOf(x, z));
   const r = Math.hypot(x, z);
@@ -525,13 +518,13 @@ export function createWalk(engine) {
   const ndc = new THREE.Vector2();
 
   const heightOf = (level, x, z) => (level === 'path' ? pathY(unwrap(bearingOf(x, z))) : 0);
-  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z)), Math.hypot(st.x, st.z)) : 0);
+  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : 0);
   const gridOf = (level) => (level === 'path' ? plan.path : plan.floor);
   // The stair's lane: at each bearing from the apron before the foot to the first landing, the
   // span of radius a body can stand in. It is read off the path's grid, which holds the apron as
-  // well: where the grid leaves STAIR_CLEAR to both sides on the stair (the throat at the foot is
-  // 15 cm of it), and the floor's own CLEAR at the two ends, where the visitor is handed on. Past
-  // either end of the stair the lane opens as a funnel, LANE.cone to each side.
+  // well: where the grid leaves STAIR_CLEAR to both sides on the stair (a metre of it at the foot,
+  // beside the door's pilaster), and the floor's own CLEAR at the two ends, where the visitor is
+  // handed on. Past either end of the stair the lane opens as a funnel, LANE.cone to each side.
   function lane() {
     const rows = Math.round((LANE.to - LANE.from) / LANE.step) + 1;
     const lo = new Float32Array(rows).fill(NaN);
@@ -563,7 +556,7 @@ export function createWalk(engine) {
     };
     const mid = Math.round(((STAIR.from + STAIR.to) / 2 - LANE.from) / LANE.step);
     for (const dir of [1, -1]) {
-      let ref = (STAIR.inner + WALL) / 2 - 0.1;
+      let ref = (STAIR.edge + WALL) / 2;
       for (let i = dir > 0 ? mid : mid - 1; i >= 0 && i < rows; i += dir) {
         const s = span(i, ref);
         if (!s) break;          // shut: the lane ends here
@@ -575,7 +568,7 @@ export function createWalk(engine) {
     const row = (u) => Math.round((u - LANE.from) / LANE.step);
     const funnel = (neck, dir) => {
       for (let i = neck + dir; i >= 0 && i < rows; i += dir) {
-        const aside = LANE.cone * Math.abs(i - neck) * LANE.step * RAD * (STAIR.inner + WALL) / 2;
+        const aside = LANE.cone * Math.abs(i - neck) * LANE.step * RAD * (STAIR.edge + WALL) / 2;
         lo[i] = Math.max(lo[i], lo[neck] - aside);
         hi[i] = Math.min(hi[i], hi[neck] + aside);
         if (!(lo[i] <= hi[i])) lo[i] = hi[i] = NaN;
@@ -669,7 +662,7 @@ export function createWalk(engine) {
   for (const b of BAYS) FOCUS[b.station] = { x: b.o[0] * (MOUTH - 0.6), z: b.o[1] * (MOUTH - 0.6), pad: 0 };
   FOCUS.card = { x: 0, z: 0, pad: 3 };
   FOCUS.table = { x: A.table.pos[0], z: A.table.pos[2], pad: 1.3 };
-  const stele = at(205, 10.9);
+  const stele = at(205, STAIR.edge - 0.91);                          // stations/resume.js
   FOCUS.resume = { x: stele[0], z: stele[1], pad: -1 };              // the stele: only close by, the gallery is the station
   const reachOf = (id) => {
     if (id === 'resume' && st.level === 'path') return 0;
@@ -929,16 +922,10 @@ export function createWalk(engine) {
     const u = unwrap(bearingOf(st.x, st.z));
     const low = st.level === 'floor' && u >= LANE.from && u < STAIR.from;
     const high = st.level === 'path' && u > STAIR.to && u <= LANE.to;
-    const side = st.level === 'floor' && u >= STAIR.from && u < WRAP_TO;   // before the returned steps' room side
-    if (!low && !high && !side) return;
+    if (!low && !high) return;
     const span = laneAt(u);
     const r = Math.hypot(st.x, st.z);
     if (!span) return;
-    if (side) {                                                     // heading for the wall, onto the lowest of them
-      const out = dx * Math.sin(u * RAD) - dz * Math.cos(u * RAD);
-      if (r >= span[0] - LANE.reach && r <= span[1] && out >= LANE.heading * Math.hypot(dx, dz)) st.stair = true;
-      return;
-    }
     const off = Math.max(span[0] - r, r - span[1]);
     const along = dx * Math.cos(u * RAD) + dz * Math.sin(u * RAD);  // toward rising bearings: up the stair
     if (off <= LANE.reach && (low ? along : -along) >= LANE.heading * Math.hypot(dx, dz)) st.stair = true;
@@ -960,12 +947,6 @@ export function createWalk(engine) {
     const aside = dx * su - dz * cu;                                // outward, to the wall
     const low = u < STAIR.from;
     const high = u > STAIR.to;
-    // Off the returned steps' room side, heading for the room: the floor's again.
-    if (!low && u < WRAP_TO && r < WRAP_IN && -aside >= LANE.heading * d && room(plan.floor, st.x, st.z) >= CLEAR) {
-      st.stair = false;
-      st.level = 'floor';
-      return false;
-    }
     if ((low && along < LANE.heading * d) || (high && -along < LANE.heading * d)) {
       if (room(gridOf(low ? 'floor' : 'path'), st.x, st.z) >= CLEAR) {
         st.stair = false;
@@ -984,7 +965,7 @@ export function createWalk(engine) {
     const span = laneAt(u2);
     if (!span) return false;
     let r2 = r + aside * 0.6;
-    if (r < span[0] - LANE.jog || r > span[1] + LANE.jog) {         // a jog in the lane's edge (the returned steps' end): across to it first, then on
+    if (r < span[0] - LANE.jog || r > span[1] + LANE.jog) {         // a jog in the lane's edge (the door's pilaster beside the foot): across to it first, then on
       u2 = u;
       r2 = r < span[0] ? Math.min(span[0], r + d) : Math.max(span[1], r - d);
     } else if (r2 < span[0]) r2 = Math.min(span[0], Math.max(r2, r) + d);  // drawn in no faster than a stride
@@ -1092,7 +1073,7 @@ export function createWalk(engine) {
     hop += vy * dt - (GRAVITY * dt * dt) / 2;
     vy -= GRAVITY * dt;
     const u = unwrap(bearingOf(st.x, st.z));
-    const under = st.level === 'floor' && u > WRAP_TO && u < STAIR.to && Math.hypot(st.x, st.z) > stairEdge(u) - RADIUS;
+    const under = st.level === 'floor' && u > STAIR.from && u < STAIR.to && Math.hypot(st.x, st.z) > STAIR.edge - RADIUS;
     const over = under ? Math.max(0, stairSoffit(u) - 0.2 - EYE) : Infinity;
     if (hop > over) {
       hop = over;
@@ -1673,7 +1654,7 @@ export function createWalk(engine) {
     goTo,
     state: () => ({ on, ...st, hop, eyeY: view.pos.y, fovSeen: view.fov, near, panel: panel(), seated: !!seated, gliding: !!glide, glideMs: glide?.dur ?? null, speed: mo.speed, look, captured: captured(), follows: follows(), hover: hovered?.station ?? null, moving: [...keys].some((k) => !SHIFT.has(k)) || mo.speed > 0, plan: plan && { tris: plan.tris, ms: Math.round(plan.ms), nodes: plan.nodes.length } }),
     debug: () => plan && {
-      N, CELL, HALF, CLEAR, STAIR_CLEAR, WALK, JOG, RUN, JUMP, GRAVITY, WRAP_TO, WRAP_IN, floor: plan.floor, path: plan.path, nodes: plan.nodes, lane: { ...LANE, ...plan.lane }, scene: engine.inspect().scene,
+      N, CELL, HALF, CLEAR, STAIR_CLEAR, WALK, JOG, RUN, JUMP, GRAVITY, STAIR: { ...STAIR }, APRON, floor: plan.floor, path: plan.path, nodes: plan.nodes, lane: { ...LANE, ...plan.lane }, scene: engine.inspect().scene,
       room: (level, x, z) => room(gridOf(level), x, z),
       span: laneAt,
       // The collision probe: from `from` (x, z, level, stair) facing `yaw`, `frames` frames of `dt` s

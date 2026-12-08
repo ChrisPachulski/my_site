@@ -39,7 +39,7 @@ export const HERO = {
   resume: [
     { kind: 'point', role: 'violet', at: 'head', pos: [0, 2.2, 0.4], intensity: 14, distance: 6 },
     { kind: 'spot', role: 'violet', at: 'landings', pos: [0, 2.6, 0.5], target: [0, 1.0, -0.6], intensity: 16, angle: 0.55, penumbra: 0.9, distance: 5 },
-    { kind: 'point', role: 'violet', pos: [-4.1, 1.2, 9.25], intensity: 5, distance: 5 },   // before the stele's face
+    { kind: 'point', role: 'violet', pos: [-3.68, 1.2, 8.39], intensity: 5, distance: 5 },  // 0.8 m before the stele's face (stations/resume.js)
   ],
   sky: [],
 };

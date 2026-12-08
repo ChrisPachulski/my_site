@@ -10,6 +10,9 @@
 import { THREE, stone, lit, bar, canvasTex, alpha, bearing, sign, mix, color } from './rig.js';
 import { Acc, cofferedDome, collar, COLLAR, arcBlock, boxIn, wedge, LINTELS, cutText, friezeTexture, bandGeometry } from './pantheon.js';
 
+// The gallery first: the stair's open edge is the first landing's own edge.
+const GALLERY = { inner: 11.45, landingInner: 10.85, outer: 13, thick: 0.14, landingHalf: 11, first: 5.0, rise: 0.6, rail: 1.0 };
+
 export const ROOM = {
   radius: 13,  // floor and the wall's inner face
   wallTop: 10,
@@ -23,13 +26,11 @@ export const ROOM = {
   frieze: { y0: 9.45, y1: 9.95, r: 12.975, architrave: [9.35, 9.45, 12.93] },
   cornice: [[9.95, 10.07, 12.82], [10.07, 10.2, 12.62], [10.2, 10.34, 12.42]],
   portal: { lintel: [4.2, 4.6], head: [[4.6, 4.72], [4.72, 4.82]], pilaster: 3.15 },
-  gallery: { inner: 11.45, landingInner: 10.85, outer: 13, thick: 0.14, landingHalf: 11, first: 5.0, rise: 0.6, rail: 1.0 },
-  // The stair: its bearings, the walked width (inner to outer), a curb outside it for the
-  // balustrade, the soffit's depth under the pitch line, the nosing, where the wall's handrail
-  // starts (past the door's pilaster); the lowest steps, which return along the room side so the
-  // foot is entered from the room as well as from the door (wrap: how many, and each one's going
-  // on that side); and the top steps' widening to the landing's own edge.
-  stair: { from: 192, to: 214, inner: 11.95, outer: 12.97, steps: 28, curb: 0.14, waist: 0.22, nose: 0.025, rail: 195.4, wrap: { steps: 6, going: 0.28 }, top: { steps: 4, out: 0.36 } },
+  gallery: GALLERY,
+  // The stair: its bearings, its open edge (the first landing's, so the flight is one width from
+  // the first step to the landing) and its wall side, the soffit's depth under the pitch line,
+  // the nosing, and where the wall's handrail starts (past the door's pilaster).
+  stair: { from: 192, to: 214, edge: GALLERY.landingInner, outer: 12.97, steps: 28, waist: 0.22, nose: 0.025, rail: 195.4 },
 };
 
 // The eight slots, clockwise from north. The door is S.
@@ -65,28 +66,19 @@ export function galleryY(b) {
   return b < 225 ? g.first : g.first + g.rise * 6;
 }
 
-// The stair's room-side edge at a bearing: the curb outside the walked width; at the foot, the
-// outline of the returned steps; at the top, a widening that eases out to the landing's edge.
-export function stairEdge(b) {
-  const s = ROOM.stair;
-  const tread = (s.to - s.from) / s.steps;
-  const edge = s.inner - s.curb;
-  if (b < s.from + s.wrap.steps * tread) return edge - s.wrap.steps * s.wrap.going;
-  const t = Math.max(0, Math.min(1, (b - (s.to - s.top.steps * tread)) / (s.top.steps * tread)));
-  return edge - s.top.out * t * t * (3 - 2 * t);
-}
 // The underside of the flight at a bearing: its soffit, or the floor under the lowest steps.
 export function stairSoffit(b) {
   const s = ROOM.stair;
   return Math.max(0, ((b - s.from) / (s.to - s.from)) * ROOM.gallery.first - s.waist);
 }
 
-// The gallery's inner edge at a bearing: the landings step out into the room, the ramps run narrower.
+// The gallery's inner edge at a bearing: the landings step out into the room, the ramps run
+// narrower. The first landing's stair side does not taper: the flight arrives there at full width.
 export function galleryInner(b) {
   const g = ROOM.gallery;
   for (let i = 0; i < 7; i += 1) {
     const d = Math.abs(b - (225 + 45 * i));
-    if (d <= g.landingHalf - 1.5) return g.landingInner;
+    if (d <= g.landingHalf - 1.5 || (i === 0 && b <= 225 && d <= g.landingHalf)) return g.landingInner;
     if (d <= g.landingHalf) return g.landingInner + (g.inner - g.landingInner) * ((d - (g.landingHalf - 1.5)) / 1.5);
   }
   return g.inner;
@@ -643,41 +635,25 @@ export function buildShell(ctx) {
   const along = (dr, dy) => new THREE.CatmullRomCurve3(samples.map((b) => new THREE.Vector3(...at(b, galleryInner(b) + dr, galleryY(b) + dy))));
   parts.hairlines.add(new THREE.Mesh(new THREE.TubeGeometry(along(-0.004, -G.thick / 2), 1400, 0.009, 6), lit(L.hairColor, L.hairline)));
 
-  // The stair at SSW: a stone flight built into the wall between the door and the first landing.
+  // The stair at SSW: a stone flight built into the wall between the door and the first landing,
+  // one width from the first step to the last, its open edge on the first landing's own edge.
   // Solid steps with closed risers and a nosing, over one smooth soffit; on the room side the
-  // string is cut to the steps, so the flight shows its profile. The lowest steps (S.wrap) return
-  // along the room side, each a going wider than the one above, so the foot is a corner of steps
-  // entered from the room as well as from the door; the top steps widen to the landing's own
-  // edge (stairEdge). Its balustrade and the wall's handrail follow the gallery's own, below.
+  // string is cut to the steps, so the flight shows its profile. Its balustrade and the wall's
+  // handrail follow the gallery's own, below.
   const S = ROOM.stair;
   const treadArc = (S.to - S.from) / S.steps;
   const rise = G.first / S.steps;
   const lineY = (b) => ((b - S.from) / (S.to - S.from)) * G.first;  // the pitch line, through each step's inner corner
-  const noseArc = S.nose / (S.inner * RAD);
+  const noseArc = S.nose / (S.edge * RAD);
   const noseLip = 0.045;                                            // the nosing's depth
-  const wrapTo = S.from + S.wrap.steps * treadArc;                  // where the returned steps end and the string begins
-  const ringR = (k) => S.inner - S.curb - (S.wrap.steps - k) * S.wrap.going;
   const flight = new Acc();
-  for (let k = 0; k < S.wrap.steps; k += 1) {
-    const a = S.from + k * treadArc;
-    const b = a + treadArc;
-    const y = (k + 1) * rise;
-    const [r0, rUp] = [ringR(k), ringR(k + 1)];
-    arcBlock(flight, r0, S.outer, a, b, 0, y - noseLip, 'inner ends');   // the step itself
-    arcBlock(flight, r0 - S.nose, S.outer, a - noseArc, b, y - noseLip, y, 'inner top bottom ends');
-    if (k + 1 === S.wrap.steps) continue;
-    arcBlock(flight, r0, rUp, b, wrapTo, 0, y - noseLip, 'inner ends');  // and its return along the room side
-    arcBlock(flight, r0 - S.nose, rUp, b, wrapTo, y - noseLip, y, 'inner top bottom ends');
-  }
-  for (let k = S.wrap.steps; k < S.steps; k += 1) {
+  const [r0, r1] = [S.edge, S.outer];
+  for (let k = 0; k < S.steps; k += 1) {
     const a = S.from + k * treadArc;
     const b = a + treadArc;
     const n = a - noseArc;
     const y = (k + 1) * rise;
-    const r0 = stairEdge(a);
-    const r1 = S.outer;
     const [sa, sb] = [stairSoffit(a), stairSoffit(b)];
-    const below = k > S.wrap.steps ? stairEdge(a - treadArc) : r0;
     flight.quad(at(n, r0, y), at(b, r0, y), at(b, r1, y), at(n, r1, y), [1, 1, 0.86, 0.86]);                                                    // the tread
     flight.quad(at(n, r1, y - noseLip), at(n, r0, y - noseLip), at(n, r0, y), at(n, r1, y), [0.82, 0.9, 0.98, 0.9]);                            // its nosing
     flight.quad(at(n, r1, y - noseLip), at(a, r1, y - noseLip), at(a, r0, y - noseLip), at(n, r0, y - noseLip), [0.6, 0.6, 0.6, 0.6]);          // the nosing's underside
@@ -685,15 +661,17 @@ export function buildShell(ctx) {
     flight.quad(at(a, r1, y - rise), at(a, r0, y - rise), at(a, r0, y - noseLip), at(a, r1, y - noseLip), [0.62, 0.7, 0.76, 0.68]);             // the riser
     flight.quad(at(a, r0, sa), at(b, r0, sb), at(b, r0, y), at(a, r0, y), [0.8, 0.8, 0.96, 0.96]);                                              // the string, cut to the step
     if (sb > 0) flight.quad(at(a, r1, sa), at(b, r1, sb), at(b, r0, sb), at(a, r0, sa), [0.6, 0.6, 0.74, 0.74]);                                // the soffit
-    if (below > r0 + 1e-4) flight.quad(at(a, below, sa), at(a, r0, sa), at(a, r0, y - rise), at(a, below, y - rise), [0.62, 0.7, 0.76, 0.68]);  // where it is wider than the step below
   }
+  // The flight's head, from its soffit up to the landing's underside, so the slab and the flight
+  // meet as one piece seen from below.
+  flight.quad(at(S.to, r0, stairSoffit(S.to)), at(S.to, r1, stairSoffit(S.to)), at(S.to, r1, G.first - G.thick), at(S.to, r0, G.first - G.thick), [0.6, 0.6, 0.7, 0.7]);
   parts.stair.add(flight.mesh(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain }), 'flight'));
-  // One hairline on the string, under the steps' corners, from the returned steps to the
-  // landing's own line.
+  // One hairline on the string, under the steps' corners, from just over the floor at the foot to
+  // the landing's own line.
   {
     const run = [];
-    for (let b = wrapTo; b < S.to; b += 0.5) run.push(new THREE.Vector3(...at(b, stairEdge(b) - 0.004, lineY(b) - 0.07)));
-    run.push(new THREE.Vector3(...at(S.to, stairEdge(S.to) - 0.004, G.first - 0.07)));
+    for (let b = S.from + (0.085 / G.first) * (S.to - S.from); b < S.to; b += 0.5) run.push(new THREE.Vector3(...at(b, S.edge - 0.004, lineY(b) - 0.07)));
+    run.push(new THREE.Vector3(...at(S.to, S.edge - 0.004, G.first - 0.07)));
     parts.hairlines.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run), 160, 0.009, 6), lit(L.hairColor, L.hairline)));
   }
   const railMat = stone(p.stone.trim, { rough: 0.6 });
@@ -727,26 +705,26 @@ export function buildShell(ctx) {
   for (let b = b0 + 0.6; b <= b1; b += 2.6) post(rails, b, galleryInner(b) + 0.06, galleryY(b), galleryY(b) + G.rail - 0.026, 0.02);
   parts.rail.add(rails.mesh(stone(p.stone.trim, { rough: 0.6, ao: true, side: THREE.DoubleSide, grain }), 'balustrade'));
 
-  // The stair's balustrade: the gallery's, brought down the flight's open edge to a newel where the
-  // returned steps end. Its top rail keeps 0.9 m over the nosings and runs into the gallery's at
-  // the landing, the trace with it. On the wall, a handrail from past the door's pilaster.
-  // Walk mode keeps visitors on the flight by the lane's own edges (walk.js), so on the path
-  // neither is in the way (offPath); from the floor both are.
+  // The stair's balustrade: the gallery's, brought down the flight's whole open edge to a newel at
+  // the first riser. Its top rail keeps 0.9 m over the nosings and runs into the gallery's at the
+  // landing, on the same line, the trace with it. On the wall, a handrail from past the door's
+  // pilaster. Walk mode keeps visitors on the flight by the lane's own edges (walk.js), so on the
+  // path neither is in the way (offPath); from the floor both are.
   {
     const guard = new Acc();
     const railTop = G.first + G.rail + 0.014;
     const railY = (b) => Math.min(lineY(b) + rise + 0.9, railTop);
-    const railR = (b) => stairEdge(b) + 0.05;
+    const railR = () => S.edge + 0.06;                               // the gallery's rail line
     const bs = [];
-    for (let b = wrapTo; b < S.to; b += 0.5) bs.push(b);
+    for (let b = S.from; b < S.to; b += 0.5) bs.push(b);
     bs.push(S.to);
     sweepAlong(guard, bs, railR, railY, 0.055, 0.04);
-    sweepAlong(guard, bs, railR, (b) => railY(b) - 0.53, 0.03, 0.03);
-    for (let k = S.wrap.steps + 2; k < S.steps - 1; k += 2) {
+    sweepAlong(guard, bs, railR, (b) => railY(b) - (railTop - G.first - G.rail * 0.48), 0.03, 0.03);
+    for (let k = 2; k < S.steps - 1; k += 2) {
       const b = S.from + (k + 0.5) * treadArc;
       post(guard, b, railR(b), (k + 1) * rise, railY(b) - 0.026, 0.02);
     }
-    post(guard, wrapTo, railR(wrapTo), 0, railY(wrapTo) + 0.06, 0.045);   // the newel
+    post(guard, S.from, railR(S.from), 0, railY(S.from) + 0.06, 0.045);   // the newel
     const balustrade = guard.mesh(stone(p.stone.trim, { rough: 0.6, ao: true, side: THREE.DoubleSide, grain }), 'stair-balustrade');
     balustrade.userData.offPath = true;
     parts.rail.add(balustrade);
@@ -755,6 +733,14 @@ export function buildShell(ctx) {
     const wallRail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(handrail), 200, 0.018, 6), railMat);
     wallRail.userData.offPath = true;
     parts.rail.add(wallRail);
+    // It returns to the wall at both ends and stands on a stub every few steps between (clear of
+    // the slit at 202.5), so it reads as fixed to the stone, not a bar hung in the air.
+    for (const b of [S.rail, 199.2, 206.4, 210.2, S.to]) {
+      const y = lineY(b) + rise + 0.9;
+      const stub = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(...at(b, R - 0.2, y)), new THREE.Vector3(...at(b, R, y))]), 1, 0.014, 6), railMat);
+      stub.userData.offPath = true;
+      parts.rail.add(stub);
+    }
     // The trace comes down the top rail with it, so the line that climbs the wall starts at the foot.
     const line = bs.map((b) => new THREE.Vector3(...at(b, railR(b) - 0.01, railY(b) + 0.006)));
     const down = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 240, 0.006, 6), lit(p.role.trace, mode === 'day' ? 1 : 0.42));
