@@ -1,12 +1,13 @@
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import MagicCardFace from './MagicCardFace.jsx';
 import { ROLE, HERO } from '../content/site.js';
 import { emit, isLive, notLive, watchLive } from '../world/bridge.js';
 
-// Walk mode's entry control and HUD: fetched only once the room is live. A failed request, the
-// script or its stylesheet (Vite's CSS preload rejects the same promise), leaves the page as it
-// is without the room's walk mode, as App.jsx does for World.
-const WalkHud = lazy(() => import('./WalkHud.jsx').catch(() => ({ default: NoWalk })));
+// Walk mode's entry control and HUD (WalkHud.jsx) is fetched only once the room is live, by an
+// effect in Hero into its state, not through lazy/Suspense: a Suspense boundary that showed its
+// fallback holds its reveal for about 300 ms (React's throttle), even with the chunk preloaded. A
+// failed request, the script or its stylesheet (Vite's CSS preload rejects the same promise),
+// stores NoWalk and leaves the page as it is without the room's walk mode, as App.jsx does for World.
 
 // Without the HUD there is no way back out of walk mode (no Read as page, no Escape, no walk.css),
 // so a #walk link or Back into #walk is turned straight back into the page. It keeps the walk
@@ -91,6 +92,14 @@ const WALK_SLOT = (
 function Hero() {
   const live = useSyncExternalStore(watchLive, isLive, notLive);
   const [flipped, setFlipped] = useState(false);
+  // WalkHud's component (or NoWalk), loaded the first time the room is live and kept from then on.
+  const [Hud, setHud] = useState(null);
+  useEffect(() => {
+    if (!live || Hud) return;
+    let on = true;
+    import('./WalkHud.jsx').then((m) => m.default, () => NoWalk).then((C) => { if (on) setHud(() => C); });
+    return () => { on = false; };
+  }, [live, Hud]);
   const turn = () => { setFlipped(!flipped); emit('card', { flipped: !flipped }); };
   const station = (e) => {
     const wrap = e.currentTarget.querySelector('.wrap').getBoundingClientRect();
@@ -120,7 +129,7 @@ function Hero() {
                 <a href="#contact" className="btn btn-primary mono">Let's talk <span className="arrow">→</span></a>
                 <a href="#portfolio" className="btn mono">View case studies <span className="arrow">→</span></a>
                 <a href="/cv/Chris_Pachulski_Resume.pdf" className="hero-link mono" download><span className="hero-link-label">Download CV</span><span className="arrow arrow-down" aria-hidden="true">↓</span></a>
-                {live ? <Suspense fallback={WALK_SLOT}><WalkHud /></Suspense> : WALK_SLOT}
+                {live && Hud ? <Hud /> : WALK_SLOT}
               </div>
             </div>
           </div>

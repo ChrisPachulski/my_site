@@ -573,10 +573,11 @@ export function bearing(deg) {
 // ({ palette, rough: { <key>: roughness }, strength }) the materials are re-tinted by that name:
 // stone-<key> as rig.stone(palette.stone[key], { ao: true }) over the baked occlusion, lit-<key>
 // as rig.lit(palette.role[key], strength), one material per name per call. GLTFLoader is in a
-// chunk of its own, fetched with the first model.
+// chunk of its own, fetched with the first model. warmModels(names) starts those loads at once
+// into the same cache and clones nothing; a later loadModel shares the load.
 const models = {};
-export function loadModel(name, paint = null) {
-  models[name] ??= import('three/addons/loaders/GLTFLoader.js')
+function modelScene(name) {
+  return models[name] ??= import('three/addons/loaders/GLTFLoader.js')
     .then(({ GLTFLoader }) => new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'world/models/' + name + '.glb'))
     .then((gltf) => {
       gltf.scene.traverse((o) => {
@@ -585,7 +586,12 @@ export function loadModel(name, paint = null) {
       return gltf.scene;
     })
     .catch(() => null);
-  return models[name].then((scene) => {
+}
+export function warmModels(names) {
+  for (const name of names) modelScene(name);
+}
+export function loadModel(name, paint = null) {
+  return modelScene(name).then((scene) => {
     if (!scene) return null;
     const model = scene.clone(true);
     if (paint) repaint(model, paint);

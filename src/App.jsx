@@ -8,14 +8,17 @@ import ThemeSwitch from './components/ThemeSwitch.jsx';
 import { useRoute, articlePath } from './lib/router.js';
 import { getPost } from './lib/blog.js';
 
-// Guarded like World below: a failed script or stylesheet request drops the game's tile instead
+// Guarded like World's loader below: a failed script or stylesheet request drops the game's tile instead
 // of blanking the page (master blanked it).
 const GhostMatch = lazy(() => import('./components/ghostmatch/GhostMatch.jsx').catch(() => ({ default: () => null })));
-// A chunk that fails to load leaves today's page: the room is decoration, never a dependency. The
-// server build drops the import entirely, so no world chunk is emitted into dist-ssr.
-const World = import.meta.env.SSR
-  ? () => null
-  : lazy(() => import('./components/World.jsx').catch(() => ({ default: () => null })));
+// The room's component, loaded into App's state rather than through lazy/Suspense: a Suspense
+// boundary that showed its fallback holds its reveal for about 300 ms (React's throttle), even
+// with the chunk already fetched. A chunk that fails to load resolves null and leaves today's
+// page: the room is decoration, never a dependency. The server build drops the import entirely,
+// so no world chunk is emitted into dist-ssr.
+const loadWorld = import.meta.env.SSR
+  ? null
+  : () => import('./components/World.jsx').then((m) => m.default, () => null);
 
 const ACCENT = 'violet';
 const MODE_STORAGE_KEY = 'display-mode';
@@ -233,6 +236,8 @@ export default function App() {
   // section instead of flickering through every section the smooth-scroll
   // passes over.
   const navClickRef = useRef({ id: null, until: 0 });
+  // World's component once its chunk has loaded (see loadWorld); kept after that.
+  const [World, setWorld] = useState(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-accent', ACCENT);
@@ -337,6 +342,15 @@ export default function App() {
     };
   }, [onHomePage]);
 
+  // The room's chunk is fetched only on the home page (or under an article opened over it), and
+  // only on the client: an effect runs after hydration.
+  useEffect(() => {
+    if (!onHomePage || World || !loadWorld) return;
+    let on = true;
+    loadWorld().then((C) => { if (on && C) setWorld(() => C); });
+    return () => { on = false; };
+  }, [onHomePage, World]);
+
   useEffect(() => {
     if (route.name !== 'home') return;
     const hash = window.location.hash;
@@ -408,11 +422,7 @@ export default function App() {
 
   // The room behind the home page (and behind an article opened over it): client-only, after
   // hydration, in its own chunk; outside the route branches so opening an article keeps it.
-  const world = hydrated && onHomePage ? (
-    <Suspense fallback={null}>
-      <World />
-    </Suspense>
-  ) : null;
+  const world = hydrated && onHomePage && World ? <World /> : null;
 
   // HomeContent keeps one slot (the second, after the room) on the home page and under the
   // article modal alike, so opening or closing a post never remounts the page (as on master,
