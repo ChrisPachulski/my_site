@@ -371,6 +371,28 @@ export function buildShell(ctx) {
   const wallMat = stone(p.stone.wall, { side: THREE.BackSide, joints: 'wall', jointDepth: L.joints, course: 1.6, block: 3.25, grain, footAo, halo: { color: violet, strength: L.halo, height: L.haloHeight } });
   const bayMat = stone(p.stone.bay, { side: THREE.DoubleSide, joints: 'wall', jointDepth: L.joints, course: 1.4, block: 2.5, footAo, halo: { color: violet, strength: L.halo * 0.9, height: L.haloHeight * 0.7 } });
   const trimMat = stone(p.stone.trim, { side: THREE.DoubleSide, grain });
+  // By day the wall, the bays and the door get a back: unseen faces a quarter metre behind the
+  // ones the room shows, drawn only into the sun's shadow map. That map otherwise holds single
+  // thin sheets, and where another surface meets one (the stair's treads and the gallery's slab
+  // at the wall, a bay's wall at its ceiling and its mouth) its bias lets a sawtooth of sunlight
+  // through along the joint. Walk mode's plan skips them (walk.js ghost).
+  const shadeMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false, side: THREE.DoubleSide });
+  const shade = (parent, mesh) => {
+    if (mode !== 'day') return;
+    mesh.userData.shade = true;
+    parent.add(mesh);
+  };
+  // A hood over a recess w wide, h high and d deep in its own frame (the recess runs back to -d):
+  // two sides and a top, and a back where the recess is closed.
+  const hood = (parent, w, h, d, closed) => {
+    const depth = d - 0.02 + (closed ? 0.25 : 0);
+    const geo = new THREE.BoxGeometry(w + 0.5, h + 0.25, depth);
+    const faces = closed ? [0, 1, 2, 5] : [0, 1, 2];               // +x, -x, +y and the back (-z); never the mouth or the floor
+    geo.setIndex(Array.from(geo.index.array).filter((_, i) => faces.includes(Math.floor(i / 6))));
+    const mesh = new THREE.Mesh(geo, shadeMat);
+    mesh.position.set(0, (h + 0.25) / 2, -0.02 - depth / 2);
+    shade(parent, mesh);
+  };
   // The order's stone: the wall's halo rises over the plinths and portals as it does the wall.
   const orderMat = stone(p.stone.trim, { side: THREE.DoubleSide, ao: true, grain, footAo, halo: { color: violet, strength: L.halo * 0.8, height: L.haloHeight } });
   // The dome: the cove light on the cornice washes up into the lowest coffers and falls off;
@@ -411,6 +433,9 @@ export function buildShell(ctx) {
     parts.wall.add(wallPiece(wallMat, o.b1, nb0, 0, ROOM.wallTop));
     if (o.y0 > 0) parts.wall.add(wallPiece(wallMat, o.b0, o.b1, 0, o.y0));
     parts.wall.add(wallPiece(wallMat, o.b0, o.b1, o.y1, ROOM.wallTop));
+    // The wall's back (shadeMat above): between the openings, and over the bays and the door.
+    shade(parts.wall, wallPiece(shadeMat, o.b1, nb0, 0, ROOM.wallTop, R + 0.25));
+    if (!o.slit) shade(parts.wall, wallPiece(shadeMat, o.b0, o.b1, o.y1, ROOM.wallTop, R + 0.25));
   }
   void start;
 
@@ -512,6 +537,7 @@ export function buildShell(ctx) {
     bfloor.position.set(0, -0.002, -B.d / 2);
     bfloor.receiveShadow = true;
     f.add(bfloor);
+    hood(f, B.w, B.h, B.d, true);
     // The slot runs on round the bay's foot as a thin glow line the stone catches, at half the
     // room slot's strength, so a close frame does not read it as a tube; hairlines draw the mouth.
     bar(f, [-B.w / 2 + 0.01, 0.009, -B.d + 0.01], [B.w / 2 - 0.01, 0.009, -B.d + 0.01], 0.016, baySlot);
@@ -575,6 +601,7 @@ export function buildShell(ctx) {
     head.rotation.x = Math.PI / 2;
     head.position.set(0, D.h, -D.d / 2);
     f.add(head);
+    hood(f, D.w, D.h, D.d, false);
     const dfloor = new THREE.Mesh(new THREE.PlaneGeometry(D.w, D.d + 6), stone(p.stone.floor, { rough: 0.6 }));
     dfloor.rotation.x = -Math.PI / 2;
     dfloor.position.set(0, -0.002, -(D.d + 6) / 2);
@@ -819,7 +846,7 @@ export function buildShell(ctx) {
   group.traverse((m) => {
     if (!m.isMesh) return;
     const solid = !m.material.transparent && !m.material.isMeshBasicMaterial;
-    m.castShadow = day && solid;
+    m.castShadow = day && (solid || !!m.userData.shade);
     m.receiveShadow = solid;
   });
   floor.receiveShadow = true;
