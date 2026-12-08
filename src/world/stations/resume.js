@@ -346,11 +346,12 @@ export async function build(ctx) {
     g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 1400, 0.018, 6), rig.lit(p.role.trace, 0.26, { additive: true })));
   }
 
-  // The stele: one stone block before the flight, clear of its foot, its face toward the main
-  // line, the Resume h2 over the section label, the violet slot at its foot.
+  // The stele: one stone block before the flight on the room side, past its foot, its centre
+  // 0.91 m inside the flight's open edge, its face toward the main line, the Resume h2 over the
+  // section label, the violet slot at its foot.
   const S = ROOM.stair;
   const stele = new THREE.Group();
-  stele.position.set(...at(S.from + 13, S.inner - 1.05, 0));
+  stele.position.set(...at(S.from + 13, S.edge - 0.91, 0));
   stele.lookAt(0.6, 0, 3.0);
   const sw = 2.1;
   const sh = 0.95;

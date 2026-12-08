@@ -322,30 +322,40 @@ card (see [The checks](#the-checks)).
   solid steps with closed risers and a nosing stand over one smooth soffit, and the string on the
   room side is cut to them, so the flight shows its profile. The pitch is what the wall leaves:
   5.0 m in the 22 degrees between the door and the first landing, about 46 degrees.
-- Both ends are open (same owner, same day: "the problem with the stairs is the entrance and
-  exit being cut off"). At the foot the lowest six steps return along the room side
-  (`ROOM.stair.wrap`), each 0.28 m wider than the one above: a corner of steps entered from the
-  room or from the door side, its first step 2.3 m long, clear of the door's pilaster. At the top
-  the last four steps widen to the landing's own edge (`stairEdge`), and the education portal's
-  lintel and head are laid in short lengths that stop under the flight's soffit (`course`), so
-  nothing stands up through the steps.
-- The gallery's balustrade comes down the open edge to a newel where the returned steps end,
-  0.9 m over the nosings, and runs straight into the gallery's rail at the landing, the trace
-  on its top rail with it; the wall's handrail starts past the door's pilaster. The stele stands
-  before the flight at bearing 205.
+- It is one width from the first step to the last (the owner, 2026-12-07, on a flight a metre
+  wide with a fan of returned steps piled at its foot and its top steps flared to the landing:
+  "just make the whole staircase wider"). Its open edge stands on the first landing's own edge
+  (`ROOM.stair.edge`, `ROOM.gallery.landingInner`, 10.85 m) for all 28 steps, so the flight is
+  2.1 m wide against the wall at 12.97 m. The first landing does not taper on the stair's side
+  (`galleryInner`, bearings 214 to 225): the flight arrives at the slab's full width, and the
+  slab, its rail and its hairline start where the flight ends. A face closes the flight's head
+  from its soffit to the slab's underside. The door's pilaster takes the wall side of the lowest
+  four steps.
+- Both ends are open (same owner, 2026-12-03: "the problem with the stairs is the entrance and
+  exit being cut off"). The foot is the flight's own first step, 2.1 m long, entered from the
+  floor before it, from the door side or from the room; the top is the landing's full width. The
+  education portal's lintel and head are laid in short lengths that stop under the flight's
+  soffit (`course`), so nothing stands up through the steps.
+- The gallery's balustrade comes down the whole open edge to a newel at the first riser, its top
+  rail 0.9 m over the nosings on the gallery rail's own line, and runs straight into the
+  gallery's rail at the landing, the trace on its top rail with it; the hairline on the string
+  runs from just over the floor at the foot into the slab's. The wall's handrail starts past the
+  door's pilaster, returns to the wall at both ends and stands on a stub every few steps between.
+  The stele stands before the flight on the room side at bearing 205, its centre
+  0.91 m inside the open edge (radius 9.94).
 - The stair is walked on a lane, not in the distance field alone: `lane()` reads, at every
   quarter degree from 186.5 to 217.5, the span of radius the path's grid leaves free
   (`STAIR_CLEAR`, a body turned to climb; the floor's `CLEAR` at the two ends). Its room side is
-  `pathInner`: the returned steps and `SKIRT` (0.35 m) of floor before them, then `stairEdge`,
-  which holds the visitor a hand's width off the rail. The balustrade and the wall's handrail
-  are marked `userData.offPath` and left out of the path's grid, and stand in the floor's, so
-  nobody walks through them from the room.
-- On a returned step the feet take the lower of its two climbs (`walkY(u, r)`: along the wall,
-  or out from the room). A visitor on the floor before their room side who heads for the wall is
-  taken onto the lane (`caught`, `side`), and one on them who heads for the room is handed back
-  to the floor. Where the lane's edge jogs by more than `LANE.jog` from one row to the next (the
-  returned steps' end, by the newel), the visitor is drawn across to the next row's span before
-  going on.
+  `pathInner`: the apron before the foot (`APRON`, a metre inside the open edge, room for the
+  funnel), then the open edge, which holds the visitor a hand's width off the rail. On the
+  flight the span is 11.17 to 12.74 m, the flight's width less a body each side; at the foot,
+  beside the door's pilaster, 11.16 to 12.2 m. The balustrade and the wall's handrail are marked
+  `userData.offPath` and left out of the path's grid, and stand in the floor's, so nobody walks
+  through them from the room: a visitor heading at the flight's side is stopped by the string or
+  the balustrade and slides along it, and where the soffit is over the head (past bearing 201)
+  walks under the flight.
+- Where the lane's edge jogs by more than `LANE.jog` from one row to the next (the door's
+  pilaster beside the foot), the visitor is drawn across to the next row's span before going on.
 - Past each end of the stair the lane opens as a funnel, a metre aside per metre along. A visitor
   on the floor before the foot, or on landing 1, who heads for the stair within 75 degrees of its
   line is caught and drawn in; turning away hands them back where they stand.
