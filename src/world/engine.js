@@ -606,7 +606,7 @@ function fillPool(pool, scores, dt = 0, instant = false) {
 }
 
 export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, state: initial = {}, lightPool = true, antialias = (window.devicePixelRatio || 1) < 2 } = {}) {
-  rig.warmModels(__WORLD_MODELS__);                                  // every model at once, beside the fonts and the shell; the stations' loadModel calls share these loads
+  rig.warmModels(Object.keys(__WORLD_MODELS__));                                // every model at once, beside the fonts and the shell; the stations' loadModel calls share these loads
   const canvas = document.createElement('canvas');
   const fade = document.createElement('canvas');
   for (const c of [canvas, fade]) c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;';

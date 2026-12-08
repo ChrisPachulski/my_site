@@ -20,6 +20,37 @@ const loadWorld = import.meta.env.SSR
   ? null
   : () => import('./components/World.jsx').then((m) => m.default, () => null);
 
+// The head script's guess (vite.config.js) puts <html> in the room's split layout before the first
+// paint; World.jsx takes it away when the room is not to be. When World's chunk itself fails to
+// load, nothing would, and the page would sit in its column beside an empty half: so it is taken
+// away here, keeping the visitor's place as World.jsx's placeOf does. The anchor is never a
+// section's own top above the line: what reflows is inside the sections, not their tops.
+const SPLIT_SECTIONS = ['home', 'about', 'skills', 'feature', 'portfolio', 'resume', 'writing', 'contact'];
+function dropSplit() {
+  const html = document.documentElement;
+  if (!html.hasAttribute('data-world-split')) return;
+  const LINE = 81, vh = window.innerHeight;                           // just under the 80 px nav
+  const top = (el) => el.getBoundingClientRect().top;
+  const hashId = decodeURIComponent(window.location.hash.slice(1));
+  const hash = SPLIT_SECTIONS.includes(hashId) ? document.getElementById(hashId) : null;
+  const section = SPLIT_SECTIONS.map((id) => document.getElementById(id))
+    .find((s) => { const r = s?.getBoundingClientRect(); return r && r.top <= LINE && r.bottom > LINE; });
+  let el = null, at = 0, frac = null;
+  if (window.scrollY < 1) el = null;                                  // at the very top: nothing to keep
+  else if (hash && top(hash) > -2 && top(hash) < vh - 120) el = hash;
+  else if (section) {
+    const hit = document.elementFromPoint((section.querySelector('.wrap') ?? section).getBoundingClientRect().left + 24, LINE);
+    if (hit && hit !== section && section.contains(hit) && hit.getBoundingClientRect().height <= vh) el = hit;
+    else { const r = section.getBoundingClientRect(); el = section; frac = (LINE - r.top) / Math.max(1, r.height); }
+  }
+  if (el) at = top(el);
+  html.removeAttribute('data-world-split');
+  if (!el) return;
+  const r = el.getBoundingClientRect();                               // forces the new layout
+  const by = frac == null ? r.top - at : r.top + frac * r.height - LINE;
+  if (Math.abs(by) >= 1) window.scrollBy({ top: by, behavior: 'instant' });
+}
+
 const ACCENT = 'violet';
 const MODE_STORAGE_KEY = 'display-mode';
 const TRANSITION_MS = 520;
@@ -347,7 +378,10 @@ export default function App() {
   useEffect(() => {
     if (!onHomePage || World || !loadWorld) return;
     let on = true;
-    loadWorld().then((C) => { if (on && C) setWorld(() => C); });
+    loadWorld().then((C) => {
+      if (!C) dropSplit();
+      else if (on) setWorld(() => C);
+    });
     return () => { on = false; };
   }, [onHomePage, World]);
 

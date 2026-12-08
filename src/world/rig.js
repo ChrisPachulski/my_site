@@ -575,10 +575,36 @@ export function bearing(deg) {
 // as rig.lit(palette.role[key], strength), one material per name per call. GLTFLoader is in a
 // chunk of its own, fetched with the first model. warmModels(names) starts those loads at once
 // into the same cache and clones nothing; a later loadModel shares the load.
+//
+// Where each model is fetched from is __WORLD_MODELS__ (vite.config.js): in a build a gzipped copy
+// under assets/models, which the server sends as it is, so the bytes are gunzipped here; in dev
+// the raw file. A plain fetch (mode cors, credentials same-origin) so the head's as=fetch preload
+// is reused. Bytes that do not start with gzip's magic are parsed as they are (a server that
+// decoded the file on the way). If the gzipped copy fails anywhere (fetch, no DecompressionStream,
+// gunzip, parse), the raw public/world/models/<name>.glb is tried once.
 const models = {};
+const rawModel = (name) => 'world/models/' + name + '.glb';
+async function modelBytes(path) {
+  const res = await fetch(import.meta.env.BASE_URL + path);
+  if (!res.ok) throw new Error('world: ' + path + ' ' + res.status);
+  const bytes = await res.arrayBuffer();
+  const head = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+  if (head[0] !== 0x1f || head[1] !== 0x8b) return bytes;
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
 function modelScene(name) {
   return models[name] ??= import('three/addons/loaders/GLTFLoader.js')
-    .then(({ GLTFLoader }) => new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'world/models/' + name + '.glb'))
+    .then(async ({ GLTFLoader }) => {
+      const parse = async (path) => new GLTFLoader().parseAsync(await modelBytes(path), '');
+      const raw = rawModel(name);
+      const path = __WORLD_MODELS__[name] ?? raw;
+      if (path === raw) return parse(raw);
+      try {
+        return await parse(path);
+      } catch {
+        return parse(raw);
+      }
+    })
     .then((gltf) => {
       gltf.scene.traverse((o) => {
         if (o.isMesh) o.userData.paint = o.material.name;
