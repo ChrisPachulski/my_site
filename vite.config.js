@@ -1,5 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import process from 'node:process'
 import { gzipSync } from 'node:zlib'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -100,13 +103,33 @@ const worldModelsGz = (gz) => ({
   },
 })
 
+// Which commit a built page came from, as <meta name="build" content="<sha>"> at the end of <head>
+// (after the guess script, which stays first). The model file names no longer tell: Netlify's Node
+// gzips them to other bytes than a local build. COMMIT_REF is the sha Netlify's build sets; else
+// 'git rev-parse HEAD' here; else 'unknown' (a failing git never fails the build). Build only. The
+// prerendered pages are made from dist/index.html and keep it (prerender-writing.mjs rewrites only
+// its own tags).
+const buildSha = () => {
+  if (process.env.COMMIT_REF) return process.env.COMMIT_REF
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: fileURLToPath(new URL('.', import.meta.url)), stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'unknown'
+  } catch {
+    return 'unknown'
+  }
+}
+const buildStamp = (sha) => ({
+  name: 'build-stamp',
+  apply: 'build',
+  transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'build', content: sha }, injectTo: 'head' }],
+})
+
 // https://vite.dev/config/
 export default defineConfig(({ command }) => {
   const gz = command === 'build' ? gzModels() : null
   // name -> URL path under base that rig.js fetches: the gzipped file in a build, the raw one in dev.
   const modelUrls = Object.fromEntries(WORLD_MODELS.map((name) => [name, gz ? gz[name].fileName : `world/models/${name}.glb`]))
   return {
-    plugins: [react(), splitGuess(modelUrls), ...(gz ? [worldModelsGz(gz)] : []), writingPrerender()],
+    plugins: [react(), splitGuess(modelUrls), ...(gz ? [worldModelsGz(gz), buildStamp(buildSha())] : []), writingPrerender()],
     define: { __WORLD_MODELS__: JSON.stringify(modelUrls) },
     build: {
       rolldownOptions: {
