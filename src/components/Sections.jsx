@@ -184,8 +184,9 @@ export function Projects() {
                       {(p.href || p.links) && (
                         <div style={{ marginTop: 20, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                           {p.href && <a href={p.href} target="_blank" rel="noopener noreferrer" className="btn mono">Visit ↗</a>}
-                          {p.links?.map((l) => (
-                            <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="btn mono">{l.label} ↗</a>
+                          {p.links?.map((l) => (/^https?:/.test(l.href)
+                            ? <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="btn mono">{l.label} ↗</a>
+                            : <a key={l.href} href={l.href} className="btn mono">{l.label} →</a>
                           ))}
                         </div>
                       )}
@@ -390,7 +391,7 @@ const FEATURED = {
   'the-gate-wins':                  AutoloopCard,
   'autonomous-research-loop':       ResearchLoopCard,
   'the-model-was-a-coin-flip':      CoinFlipCard,
-  'emerald-exchange-household':     EmeraldExchangeCard,
+  'built-for-the-remote':           EmeraldExchangeCard,
 };
 // The featured slugs are data (FEATURED_SLUGS, which the room reads too); this map only pairs each
 // with its card. Fail the build, not the page, if the two lists drift apart.
