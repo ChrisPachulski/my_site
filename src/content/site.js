@@ -145,12 +145,12 @@ export const PROJECTS = [
   },
   {
     title: 'Mozilla Firefox: Ad Performance Analytics',
-    tag: 'Consultant · 2024', stack: ['Looker', 'SQL', 'Funnel analysis'],
-    desc: 'Real-time ad performance dashboards + funnel analysis for a top-5 browser.',
+    tag: 'Consultant · Apr to Aug 2024', stack: ['Looker', 'BigQuery', 'SQL', 'Funnel analysis'],
+    desc: 'Looker dashboards on BigQuery for digital ad performance, plus funnel analysis, for a top-5 browser.',
     href: null, category: 'consulting',
     challenge: 'Ad spend decisions were lagging the market by weeks. Conversion funnels were opaque to stakeholders.',
-    solution: 'Developed Looker dashboards with real-time insight into digital ad performance. Ran funnel analysis to optimize conversion rates and automated the reporting workflow.',
-    metrics: [{ v: '4 mo', k: 'Engagement' }, { v: '12', k: 'Dashboards shipped' }, { v: '-40%', k: 'Manual effort' }, { v: 'real-time', k: 'Ad insights' }],
+    solution: 'Built Looker dashboards on BigQuery that show digital ad performance as it happens. Ran funnel analysis on the ad campaigns, automated the recurring reports, and took the ad hoc questions on audience behavior and ad spend.',
+    metrics: [{ v: '4 mo', k: 'Engagement' }, { v: '12', k: 'Dashboards shipped' }, { v: '-40%', k: 'Manual effort' }, { v: 'BigQuery', k: 'Warehouse' }],
   },
   {
     title: 'Ad.Net: Centralized Python Reporting Library',
@@ -219,6 +219,20 @@ export const PROJECTS = [
     ],
   },
   {
+    title: "A Family Tree Built on Primary Records",
+    tag: 'Personal build · 2026',
+    stack: ['Python', 'Playwright', 'Chromium', 'Research agents'],
+    desc: "A research pipeline that goes and gets the actual documents, and a viewer that shows its own confidence. 167 ancestors, about 64% of them resting on a scan of the certificate or act.",
+    href: null, category: 'open',
+    links: [{ label: 'Read the post', href: '/writing/not-found-beats-a-guess' }],
+    challenge: "Most consumer genealogy is a slot machine dressed as research: click a hint, inherit a stranger's guesses. Four generations later none of it is load-bearing.",
+    solution: "The records sit behind browsers, not paywalls, so the engine drives a real Chromium through Playwright and keeps its session between runs. Fleets of research agents work on top of it, more than a hundred in the first push, and a second agent tries to knock down each claim before it counts. Every node gets a grade on the way in: primary record, public, aggregator, inferred, or not yet found. A guess renders dashed and a primary record renders solid. The viewer is 118 lines of standard-library Python. Living people get public facts only, and the walls I did not get past are listed in the post.",
+    metrics: [
+      { v: '167', k: 'Ancestor nodes' }, { v: '~64%', k: 'On a primary record image' },
+      { v: '11', k: 'Heritage origins' }, { v: '118', k: 'Lines in the viewer' },
+    ],
+  },
+  {
     title: "Starforge: The Loop That Cannot Merge",
     tag: 'Personal build · 2026',
     stack: ['JavaScript', 'Claude Code', 'Codex', 'tmux', 'launchd'],
@@ -258,20 +272,6 @@ export const PROJECTS = [
     metrics: [
       { v: '32', k: 'Walkable ships' }, { v: '1,646', k: 'Tests passing' },
       { v: '0', k: 'Bridge dependencies' }, { v: '18/19', k: 'Rebuilds that beat the live ship' },
-    ],
-  },
-  {
-    title: 'session-sounds: Identity for Parallel AI Sessions',
-    tag: 'Open source · 2026',
-    stack: ['Rust', 'Herdr plugin', 'WAV', 'afplay', 'PipeWire / PulseAudio / ALSA'],
-    desc: 'A Herdr plugin that gives every parallel Claude, Codex, or other detected agent session its own stable tone, so you can run five at once and hear which one finished or needs you.',
-    href: 'https://github.com/ChrisPachulski/session-sounds', category: 'open',
-    links: [{ label: 'Read the post', href: '/writing/four-terminals-four-sounds' }],
-    challenge: 'Terminal tab naming is the #1 UX pain point for Claude Code power users running parallel sessions (tracked in anthropics/claude-code#7229). Generic notification tools focus on gamification rather than the actual problem: telling your sessions apart.',
-    solution: 'Started as a standalone, hook-driven Claude Code / Codex integration (frozen as v0.9.0-legacy); v1.0 is a Rust plugin for Herdr. It listens to Herdr agent events, gives the first seven concurrent sessions distinct bundled tones, and plays a session\'s tone only when its background work finishes or newly blocks. Visible panes stay silent, a per-session debounce drops duplicates, and the agent label shows the assigned sound name. Supported on macOS and Linux; Windows is a preview build.',
-    metrics: [
-      { v: '7', k: 'Distinct bundled tones' }, { v: '2', k: 'OSes supported' },
-      { v: '0', k: 'Telemetry' }, { v: 'MIT', k: 'License' },
     ],
   },
   {
