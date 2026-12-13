@@ -1044,6 +1044,7 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 @keyframes detailIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 .project-detail .block h4 { font-family: var(--mono); font-size: var(--text-label-sm); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-mute); margin: 24px 0 10px; }
 .project-detail .block p { color: var(--ink-dim); font-size: var(--text-body-sm); margin: 0 0 12px; }
+.project-detail .block p.part strong { color: var(--ink); font-weight: 500; }  /* a labelled part of the Approach (PROJECTS[].parts) */
 .project-detail .stack { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .project-detail .stack span { font-family: var(--mono); font-size: var(--text-label-sm); padding: 4px 10px; background: var(--bg); border: 1px solid var(--line-bright); border-radius: 2px; transition: border-color 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s; }
 .project-detail .stack span:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
