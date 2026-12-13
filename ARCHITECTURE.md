@@ -13,11 +13,9 @@ mutating a post object does not write back into `src/lib/catalog.js`.
 
 Array order is whatever `catalog.js` declares; nothing sorts it at runtime
 (`blog.js:7`). That order is load-bearing — `getAdjacent` derives prev/next
-from array position alone. The order is broadly newest-first but not strictly:
-`at-home-media` (`Sep 2025`) sits directly before `four-terminals-four-sounds`
-(`Mar 2026`).
-
-<!-- seed:gap — author: what rule governs catalog order, given it is not strictly reverse-chronological? -->
+from array position alone. The order is newest-first: no entry is dated later
+than the one before it (the one exception, `at-home-media`, moved to
+`UNLISTED` on 2026-12-13).
 
 ### `getPost(slug)`
 

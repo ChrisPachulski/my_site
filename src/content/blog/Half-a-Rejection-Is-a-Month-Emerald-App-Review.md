@@ -5,6 +5,8 @@ date: 2026-10-14T04:00:00.000Z
 
 # Half a Rejection Is a Month
 
+*Update, Dec 2026: Apple approved it. Version 1.0 went live on the [Apple TV App Store](https://apps.apple.com/us/app/the-emerald-exchange/id6775030593) on December 11. The iPhone and iPad build is still in review, and the full write-up waits for that.*
+
 The Swift post ended with a promise I hadn't kept yet: *TestFlight shipped. The App Store is still ahead of me.* It was further ahead than I thought.
 
 Apple rejected the Emerald Exchange's tvOS and iOS app on September 11. The rejection had two parts. For about a month, every session working on the fix only knew about one of them. On October 13 I pasted Apple's whole message into a session, and the other half surfaced. It was the one that mattered.

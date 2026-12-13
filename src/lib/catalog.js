@@ -38,7 +38,6 @@ export const CATALOG = [
   { fileSlug: 'Production-Python-on-Windows-Task-Scheduler', slug: 'production-python-on-windows-task-scheduler', cats: 'Python · Windows', title: 'Production Python on Windows Task Scheduler: The Dual-Logging Pattern', date: 'Nov 2025', read: '6 min' },
   { fileSlug: 'The-IDs-Dont-Match-Cross-System-Reconciliation-Genesys-Salesforce', slug: 'genesys-salesforce-id-reconciliation', cats: 'Python · Salesforce · Genesys', title: "The IDs Don't Match: Cross-System Reconciliation Between Genesys and Salesforce", date: 'Oct 2025', read: '6 min' },
   { fileSlug: 'Classifying-Call-Center-Agents-with-Genesys-API', slug: 'classifying-call-center-agents-genesys', cats: 'Python · Genesys', title: 'Classifying Call-Center Agents with the Genesys API', date: 'Oct 2025', read: '7 min' },
-  { fileSlug: 'At-Home-Media', slug: 'at-home-media', cats: 'Plex · Usenet', title: 'At Home Media Server', date: 'Sep 2025', read: '15 min', pivot: 'Server' },
   { fileSlug: 'Pet-Shop-Monitoring-With-R', slug: 'pet-shop-monitoring-with-r', cats: 'R · Web Scraping', title: 'Pet Shop Monitoring with R', date: 'Apr 2025', read: '6 min' },
   { fileSlug: 'Efficient-Database-Structure-and-Cost-Management-in-BigQuery', slug: 'bigquery-cost-and-structure', cats: 'BigQuery · R', title: 'Efficient DB Structure and Cost Management in BigQuery', date: 'Mar 2025', read: '4 min' },
   { fileSlug: 'Python--Sharepoint---File-Explorer-Downloader-Uploader', slug: 'streamlining-sharepoint-with-python', cats: 'Python · SharePoint', title: 'Streamlining SharePoint with sharepoint_utility', date: 'Mar 2025', read: '3 min' },
@@ -74,5 +73,6 @@ export const CATALOG = [
 // but kept out of the writing list, sitemap, prev/next links and 404
 // suggestions, and served with robots noindex.
 export const UNLISTED = [
+  { fileSlug: 'At-Home-Media', slug: 'at-home-media', cats: 'Plex · Usenet', title: 'At Home Media Server', date: 'Sep 2025', read: '15 min', pivot: 'Server' },
   { fileSlug: 'Using-Claude-Code-Spending-Your-Effort', slug: 'spending-your-effort', cats: 'Claude Code · Effort', title: 'Using Claude Code: Spending your effort', date: 'Sep 2026', read: '10 min', pivot: 'effort', author: 'Thariq Shihipar', source: 'https://claude.dev/blog/spending-your-effort/' },
 ];
