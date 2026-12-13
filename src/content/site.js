@@ -17,7 +17,7 @@ export const HERO = {
   lede: [
     "I'm ",
     { strong: 'Chris Pachulski' },
-    ": I turned a hobby into a career. Co-founded MTGBAN, a Magic: The Gathering arbitrage engine that grew to 500+ subscribers, while spending 7+ years shipping analytics pipelines across 5 industries for Ad.Net, Mozilla, SPINS, and Providencia. Now I'm a ",
+    ": I turned a hobby into a career. Co-founded MTGBAN, a Magic: The Gathering arbitrage engine that grew to 500+ subscribers, while spending 7+ years shipping analytics pipelines across 5 industries for Consumer Edge, SPINS, Ad.Net, Mozilla, and Providencia. Now I'm a ",
     { strong: 'Senior Economic Analyst at Wizards of the Coast' },
     ', working on the game I built a business around.',
   ],
@@ -31,7 +31,7 @@ export const ABOUT = {
   paragraphs: [
     "Seven years keeping data layers honest. Pipelines that don't silently drop rows, warehouses that still compose six months in, models that survive past the second production deploy. SQL and Python daily; R when the problem actually needs a statistician.",
     "Five industries before this: government contracting, adtech, browser telemetry, CPG retail panel, equity research. Now collectibles economics at Wizards. Stack rotates. Discipline doesn't.",
-    'Outside of it: my daughter, my son, three dachshunds, the perennial heartbreak of the Toronto Maple Leafs, and tinkering with Magic: The Gathering collections.',
+    'Outside of it: my daughter, my son, three dachshunds, the perennial heartbreak of the Toronto Maple Leafs, and tinkering with Magic: The Gathering collections. Also The Emerald Exchange, the Apple TV app I built solo for my household media server. It went live on the App Store in December 2026.',
   ],
   // The grimoire's right page: keys of 10 characters or fewer, no word over 35, and only as many
   // rows as fit at its smallest type. npm run build checks it (src/world/content.js LIMITS.about).
@@ -48,14 +48,14 @@ export const ABOUT = {
 export const SKILLS = {
   headline: { before: "Here's ", pivot: 'where', after: ' I can help.' },
   label: 'SELECT * FROM tools ORDER BY depth DESC;',
-  lede: 'I work in and mentor SQL and Python daily, and hold a strong nostalgia for R, the language I reach for when the problem needs a real statistician. Looker and BigQuery are where I spend most of my warehousing hours.',
+  lede: "SQL and Python every day, and I mentor both. The warehouse changes with the job: Snowflake at Wizards, Azure at Providencia, BigQuery at Mozilla, ClickHouse at Ad.Net. Wizards runs on Tableau, but given the choice I build a Dash or Streamlit app over another dashboard. R is my first love, from the years before AI, and I don't get to write it much anymore.",
   // One vessel each on the room's bench, which holds six; names of about 10 characters stay
   // readable. npm run build checks it (src/world/content.js LIMITS.skills).
   rows: [
   { name: 'SQL',       use: 'analytics, warehousing, reporting',    yrs: '7y', depth: 95, daily: true },
   { name: 'Python',    use: 'pipelines, reporting libraries, APIs', yrs: '7y', depth: 92, daily: true },
-  { name: 'R',         use: 'forecasting, statistical analysis',    yrs: '7y', depth: 85 },
   { name: 'BigQuery',  use: 'warehouse design, cost controls',      yrs: '5y', depth: 90 },
+  { name: 'R',         use: 'forecasting, statistical analysis',    yrs: '7y', depth: 85 },
   { name: 'Looker',    use: 'LookML modeling, exec dashboards',     yrs: '5y', depth: 82 },
   { name: 'Docker',    use: 'reproducible reporting, CI',           yrs: '5y', depth: 75 },
 ],
@@ -71,7 +71,7 @@ export const FEATURE = {
   ],
   // At most three: one plate each on the MTGBAN plinth. npm run build checks it (LIMITS.engine).
   stats: [
-    { v: '$1.2M', k: 'ARR' },
+    { v: '$1.2M', k: 'annual revenue' },
     { v: '500+', k: 'paying subs' },
     { v: '24/7', k: 'from 2017 to 2025' },
   ],
@@ -87,21 +87,22 @@ export const FEATURE = {
   statuses: { done: 'ok', active: 'run', waiting: 'queued' },
 };
 
-// The room's vault racks these by category: at most eight Open source on the upper tier, and the
+// The room's vault racks these by category: at most eight Public repos on the upper tier, and the
 // other categories' racks together within its 4.7 m lower tier (six cards in three racks fill it).
 // npm run build checks it (src/world/content.js LIMITS.lecternRack).
+// `href` is the row's Visit button; `links` (optional, { label, href }) adds buttons beside it.
 export const PROJECTS = [
   {
     title: 'Wizards of the Coast: MTG Economics & Analytics Platform',
     tag: 'Sr Economic Analyst · Nov 2025 to present',
-    stack: ['Python', 'Snowflake', 'pyfixest', 'statsmodels', 'DuckDB', 'Smartsheet', 'MCP', 'Claude Code'],
-    desc: 'Econometrics and internal tooling for Magic: The Gathering, covering pricing, cannibalization, POS weighting, and revenue reconciliation across channels and set cycles.',
+    stack: ['Python', 'Snowflake', 'Databricks', 'DuckDB', 'pyfixest', 'XGBoost', 'FastAPI', 'React', 'MCP', 'Claude Code'],
+    desc: 'Econometrics and internal tooling for Magic: The Gathering: causal studies, launch forecasting, POS weighting, and a weekly-business-review console that fills its own deck.',
     href: null, category: 'ic',
     challenge: 'MTG spans channels, regions, and set cycles at billion-dollar scale. Decisions about pricing, inventory, mass-market expansion, and product mix need econometric rigor, not dashboards that say "line go up". The next analyst also needs to reproduce the work.',
-    solution: "Built out an internal Python platform of 10 installable packages that power the long-running analyses: Snowflake with role-based warehouse routing, a Sales Rate Index pipeline (IPF-raked POS weights + velocity/sell-through indices + synthetic control), an MTGJSON wrapper with a DuckDB cache, Smartsheet sync, Microsoft 365 auth, and more. Shipped a mass-market vs. core-hobby cannibalization study running 28+ identification strategies (TWFE, first-differenced, Bartik IV, distance IV, Oster bounds, synthetic control, causal forest, Bayesian) on a 38-MSA panel and a 200–600 MSA event-tracking panel. Built a price-elasticity model on an international market with clustered standard errors feeding 2026 planning scenarios. Stood up three MCP servers so AI agents can safely query Snowflake, MTGJSON, and project memory. Partners: product strategy, sales, finance, and economists.",
+    solution: "Built 14 installable Python packages and 7 MCP servers that power the long-running analyses, with 6,400+ tests across the repo: Snowflake with role-based warehouse routing, IPF-raked POS weights with velocity and sell-through indices, an MTGJSON wrapper on a DuckDB cache. Shipped a weekly-business-review console (FastAPI and React on Databricks Apps) that reads a parquet mirror of the warehouse through DuckDB, ties every surface out to the published numbers, and fills the weekly review deck from the same reads. Audited, extended and scheduled an existing launch-forecast pipeline: cross-validation splits by release order so no model trains on the future, and an as-of replay so a launched set's published forecast is never an in-sample fit. Ran the causal studies: mass-market vs. core-hobby cannibalization across 28+ identification strategies (TWFE, first-differenced, Bartik IV, distance IV, Oster bounds, synthetic control, causal forest, Bayesian); the effect of in-store events on store sales with imputation difference-in-differences, Callaway-Sant'Anna, honest-DiD bounds, and interval coverage checked by simulation; and a price-elasticity model with clustered standard errors feeding planning scenarios. Pre-registered one study end to end: criteria and decision rule checksummed before the data, and a ledger that reconciles every written number to its evidence.",
     metrics: [
-      { v: '10', k: 'Internal Python packages' }, { v: '28+', k: 'Econometric strategies' },
-      { v: '600', k: 'MSAs in EventLink panel' }, { v: '3', k: 'MCP servers shipped' },
+      { v: '14', k: 'Internal Python packages' }, { v: '7', k: 'MCP servers' },
+      { v: '6,400+', k: 'Test functions' }, { v: '28+', k: 'Econometric strategies' },
     ],
   },
   {
@@ -122,7 +123,7 @@ export const PROJECTS = [
     tag: 'Co-founder · 2017 to 2025',
     stack: ['R', 'tidyverse', 'BigQuery', 'H2O AutoML', 'Prophet', 'RSelenium', 'Docker', 'Digital Ocean', 'Go'],
     desc: 'Eight years of continuous shipping. 38+ production R scripts (~26K LOC) that ran a multi-TCG pricing, forecasting, and distribution platform for 500+ paying subscribers.',
-    href: 'https://www.mtgban.com/', category: 'founded',
+    href: null, category: 'founded',
     challenge: 'Collectibles markets fragment across 20+ marketplaces, six different trading-card games, and multiple grading authorities (PSA, Beckett). Pricing data is dirty, latent, and sold piecemeal. Serious traders, stores, and speculators lose spread to information asymmetry.',
     solution: "Built the full stack from scratch. A BigQuery warehouse (gaeas-cradle) anchored the data layer. RSelenium + httr/rvest scrapers pulled every major vendor: TCGplayer, Card Kingdom, Cardsphere, CK Buylist, MTGJSON, Scryfall. They covered MTG, Pokemon, Yu-Gi-Oh, One Piece, Lorcana, and Flesh and Blood, plus PSA and Beckett for graded cards. Forecasting was an H2O AutoML ensemble (GBM + Deep Learning) alongside Prophet for time-series. Community sentiment on Discord was mined with tidytext + NRC. A Twitter bot auto-distributed signals, MTGBAN's own API fed paying subscribers, and a Go dashboard surfaced it all. Dockerized and ran 24/7 on Digital Ocean from 2017 to 2025.",
     metrics: [
@@ -150,6 +151,20 @@ export const PROJECTS = [
     metrics: [{ v: '40+', k: 'Looker dashboards' }, { v: '60%', k: 'Reporting time ↓' }, { v: '1', k: 'Source of truth' }, { v: '3 yrs', k: 'In production' }],
   },
   {
+    title: 'The Emerald Exchange: Household Streaming Server + Apple TV App',
+    tag: 'Personal build · 2026',
+    stack: ['Swift', 'tvOS', 'Rust', 'React', 'Python', 'Docker'],
+    desc: 'A self-hosted streaming platform my household runs end to end, with a native Apple TV app that is live on the App Store.',
+    href: 'https://github.com/ChrisPachulski/theemeraldexchange', category: 'open',
+    links: [{ label: 'App Store', href: 'https://apps.apple.com/us/app/the-emerald-exchange/id6775030593' }],
+    challenge: 'Five operator UIs stood between my family and a movie, and a new title got requested by texting me.',
+    solution: 'It started as one bookmark that replaced the five. Then the Watch button stopped opening Plex, which meant building the server: a Rust library scanner, a Rust transcoder that hardware-encodes on the NAS, and a recommender that never leaves the box. The contract that authorizes a stream exists in four languages (Rust, Node, Python, Swift), and all four pass the same test vectors in CI. The Swift binding carries the native tvOS and iOS app. Apple rejected it in September 2026. Version 1.0 went live on the Apple TV App Store on December 11, 2026. The server repo is public; the app is proprietary.',
+    metrics: [
+      { v: 'v1.0', k: 'Apple TV App Store' }, { v: '4', k: 'Languages, one contract' },
+      { v: '5', k: 'Operator UIs replaced' }, { v: '82K', k: 'Lines of Swift (Oct 2026)' },
+    ],
+  },
+  {
     title: 'card-ops: Credit Card Portfolio AI Agent',
     tag: 'Open source · 2026',
     stack: ['Claude Code', 'Python', 'Node', 'YAML', 'PDF parsing'],
@@ -159,7 +174,7 @@ export const PROJECTS = [
     solution: 'Five structured modes routed automatically by a `/card-ops` skill: evaluate, compare, scan, optimize, tracker. Reference docs codify 25+ issuer rules (Chase 5/24, Amex pop-up jail, Citi 48-month, Barclays 6/24, etc.), points valuations, and application timing. Strict .gitignore data contract separates user data (profile, statements, reports, cards.md) from the committed system layer (modes, docs, scripts, templates). That contract keeps the data out of git, not out of the model: whatever the agent reads still goes to the model provider for inference.',
     metrics: [
       { v: '5', k: 'Routed modes' }, { v: '25+', k: 'Issuer rules codified' },
-      { v: '0', k: 'User data files in git' }, { v: 'MIT', k: 'License' },
+      { v: '0', k: 'User data files in git' }, { v: '11', k: 'Reference docs' },
     ],
   },
   {
@@ -218,21 +233,21 @@ export const PROJECTS = [
     title: 'Jira → Airflow DAG Generator',
     tag: 'Open source · 2022',
     stack: ['Airflow', 'Jira API', 'ClickHouse SQL', 'Python'],
-    desc: 'Auto-extract Jira issues, orchestrate tracking + reporting, surface timely insight for stakeholders.',
+    desc: 'Turns a templated Jira ticket into an Airflow DAG config: reads the custom fields, parses the schedule, builds the ClickHouse SQL, and writes the JSON the DAG loads.',
     href: 'https://github.com/ChrisPachulski/jira_airflow_generator', category: 'open',
     challenge: 'Jira issue tracking across teams was a manual mess.',
-    solution: 'Automates extraction, tracking, and reporting of Jira issues using Apache Airflow. Real-time DAGs push clean data into ClickHouse for dashboarding.',
-    metrics: [{ v: 'auto', k: 'DAG gen' }, { v: 'real-time', k: 'Tracking' }, { v: '∞', k: 'Teams served' }, { v: 'MIT', k: 'License' }],
+    solution: 'Four modules, one job each: a Jira client pulls the custom fields, a schedule parser turns the ticket\'s cadence into a cron, a SQL generator maps the requested columns to ClickHouse expressions and builds the query, and the report generator writes the JSON config an Airflow DAG includes, plus a sample CSV of what the DAG would produce.',
+    metrics: [{ v: 'Jira', k: 'Ticket in' }, { v: 'JSON', k: 'DAG config out' }, { v: '4', k: 'Modules' }, { v: 'ClickHouse', k: 'SQL target' }],
   },
   {
     title: 'Python Utility Toolkit',
     tag: 'Open source · 2025',
-    stack: ['Python', 'GCP', 'Salesforce', 'Genesys', 'SharePoint'],
-    desc: 'A batteries-included library for my day-job: GCP, Salesforce, SharePoint, Genesys API, all in one import.',
+    stack: ['Python', 'Gmail', 'Google Sheets', 'Salesforce', 'SharePoint', 'Genesys'],
+    desc: 'One import for the services my reporting jobs kept touching: Gmail, Google Sheets, Salesforce, SharePoint and Genesys.',
     href: 'https://github.com/ChrisPachulski/py_toolkit', category: 'open',
-    challenge: 'Connecting disparate data sources for fundamental access and aggregation.',
-    solution: 'Centralized utility library that maps every internal API endpoint into a clean Python interface, so reports can ship in minutes instead of hours.',
-    metrics: [{ v: '4', k: 'Integrations' }, { v: '∞', k: 'Reuse' }, { v: 'MIT', k: 'License' }, { v: '1', k: 'import statement' }],
+    challenge: 'The same five services sat behind every report, each with its own auth and its own quirks.',
+    solution: 'Five packages, one per service, each split the same way: auth, shared helpers, queries, transformations. Every package has its own test file, and the whole thing installs with pip.',
+    metrics: [{ v: '5', k: 'Service packages' }, { v: '22', k: 'Modules' }, { v: 'pip', k: 'Install' }, { v: 'MIT', k: 'License' }],
   },
   {
     title: 'Consumer Edge: Brand / NAICS Auto-Tagging Pipeline',
@@ -251,12 +266,12 @@ export const CATEGORIES = [
   { id: 'founded',    label: 'Founded',       filter: p => p.category === 'founded' },
   { id: 'ic',         label: 'IC work',       filter: p => p.category === 'ic' },
   { id: 'consulting', label: 'Consulting',    filter: p => p.category === 'consulting' },
-  { id: 'open',       label: 'Open source',   filter: p => p.category === 'open' },
+  { id: 'open',       label: 'Public repos',  filter: p => p.category === 'open' },
 ];
 
 export const PORTFOLIO = {
   headline: { before: "A curated list of the work I'd show you ", pivot: 'over coffee.', after: '' },
-  label: "where I've delivered value",
+  label: 'what shipped, and what it moved',
   lede: "Projects where I've built something that outlasted me, or moved a number that mattered. Click any row for the challenge, the shape of the solution, and the numbers.",
 };
 
@@ -264,10 +279,11 @@ export const PORTFOLIO = {
 // (fewer leave the lowest landings bare). npm run build checks it (src/world/content.js LIMITS).
 export const EXPERIENCE = [
   { hash:'c0ffee1', role:'Senior Economic Analyst', company:'Wizards of the Coast', time:'Nov 2025 to present', current: true, bullets:[
-    {t:'Partner with product strategy, sales, finance, and economics to support Magic: The Gathering growth'},
-    {t:'Build scalable reporting to manage revenue across channels, projects, and set cycles'},
-    {t:'Deep-dive profitability analyses around pricing, inventory, and revenue recognition'},
-    {t:'Reconcile revenue numbers alongside economists and financial analysts; explain findings with clear visuals'},
+    {t:'Built the platform the analysis runs on: 14 installable Python packages and 7 MCP servers over Snowflake and Databricks', k:'14'},
+    {t:'Shipped a weekly-business-review console that reads a parquet mirror of the warehouse, ties out to the published numbers, and fills the weekly review deck from the same reads'},
+    {t:'Causal studies on channels, pricing and in-store events: difference-in-differences, IV, synthetic control, 28+ identification strategies on one question', k:'28+'},
+    {t:'Audited, extended and scheduled a launch-forecast pipeline where no model trains on the future and no published forecast is an in-sample fit'},
+    {t:'Partner with product strategy, sales, finance, and economists; about 350 ad hoc analysis scripts in 13 months', k:'350'},
   ]},
   { hash:'b92d81a', role:'Senior Data Analyst', company:'The Providencia Group', time:'Sep 2024 to Nov 2025', bullets:[
     {t:'End-to-end reporting pipelines for the National Call Center across Genesys, Salesforce, SharePoint, SuccessKPI'},
@@ -326,15 +342,15 @@ export const RESUME = {
 // Exactly four: the room's lower reading ledge holds four covers. npm run build checks it
 // (src/world/content.js LIMITS.writingLedge).
 export const FEATURED_SLUGS = [
-  'improve-while-i-sleep',
+  'the-gate-wins',
   'autonomous-research-loop',
-  'at-home-media',
+  'the-model-was-a-coin-flip',
   'emerald-exchange-household',
 ];
 
 export const WRITING = {
   headline: { before: 'Field notes from the ', pivot: 'warehouse.', after: '' },
-  lede: 'Practical write-ups: R, Python, SQL, and the occasional Docker-assisted life hack. I write them as I solve them.',
+  lede: 'Practical write-ups, mostly Python and SQL, lately with a coding agent in the loop. The older ones are in R. I write them as I solve them.',
 };
 
 const EMAIL = 'pachun95@gmail.com';

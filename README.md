@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <strong>Two registers &middot; one card &middot; fifty-five posts</strong><br>
+  <strong>Two registers &middot; one card &middot; fifty-nine posts</strong><br>
   <sub>A senior economic analyst's portfolio, staged as a grimoire and a git log.</sub>
 </p>
 
@@ -21,7 +21,7 @@
 
 A hiring manager opens this between two meetings. A consulting prospect opens it one-handed on a phone. A peer opens it because something landed on their feed. All three are answering the same question — *is this person worth a conversation?* — and all three answer it in about ninety seconds, without ever reaching the bottom of the page.
 
-So the argument has to survive in the first screen. The hero is a Magic: The Gathering card with a painted portrait in its art window: name, mana cost, type line, rules text, power and toughness. It's the résumé, written in the format its author spent a career inside. Below it the work history is a git log, the case studies expand in place instead of navigating away, and the writing runs fifty-five posts deep.
+So the argument has to survive in the first screen. The hero is a Magic: The Gathering card with a painted portrait in its art window: name, mana cost, type line, rules text, power and toughness. It's the résumé, written in the format its author spent a career inside. Below it the work history is a git log, the case studies expand in place instead of navigating away, and the writing runs fifty-nine posts deep.
 
 Built by hand. React and CSS, no UI framework, no CSS framework.
 

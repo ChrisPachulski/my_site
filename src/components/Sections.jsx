@@ -2,7 +2,7 @@ import { Fragment, useState, useEffect, useRef, useSyncExternalStore } from 'rea
 import { POSTS } from '../lib/blog.js';
 import usePrefersReducedMotion from './featured/usePrefersReducedMotion.js';
 import ResearchLoopCard from './featured/ResearchLoopCard.jsx';
-import AtHomeMediaCard from './featured/AtHomeMediaCard.jsx';
+import CoinFlipCard from './featured/CoinFlipCard.jsx';
 import EmeraldExchangeCard from './featured/EmeraldExchangeCard.jsx';
 import AutoloopCard from './featured/AutoloopCard.jsx';
 import cardLinkProps from './featured/cardLink.js';
@@ -178,9 +178,12 @@ export function Projects() {
                       <h4>Approach</h4><p>{p.solution}</p>
                       <h4>Stack</h4>
                       <div className="stack">{p.stack.map(s => <span key={s}>{s}</span>)}</div>
-                      {p.href && (
-                        <div style={{ marginTop: 20 }}>
-                          <a href={p.href} target="_blank" rel="noopener noreferrer" className="btn mono">Visit ↗</a>
+                      {(p.href || p.links) && (
+                        <div style={{ marginTop: 20, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                          {p.href && <a href={p.href} target="_blank" rel="noopener noreferrer" className="btn mono">Visit ↗</a>}
+                          {p.links?.map((l) => (
+                            <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="btn mono">{l.label} ↗</a>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -381,9 +384,9 @@ function ArticleCard({ a, onOpen }) {
 const ROW_CAP = 12;
 
 const FEATURED = {
-  'improve-while-i-sleep':          AutoloopCard,
+  'the-gate-wins':                  AutoloopCard,
   'autonomous-research-loop':       ResearchLoopCard,
-  'at-home-media':                  AtHomeMediaCard,
+  'the-model-was-a-coin-flip':      CoinFlipCard,
   'emerald-exchange-household':     EmeraldExchangeCard,
 };
 // The featured slugs are data (FEATURED_SLUGS, which the room reads too); this map only pairs each

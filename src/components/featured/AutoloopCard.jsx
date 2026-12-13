@@ -6,7 +6,7 @@ import './featured.css';
 // A git-graph headline: autonomous `auto/*` feature branches sprout from the
 // integration lane, get verified, and merge back — while `main` stays a human
 // gate below. A pulse travels the integration lane (one window of the loop);
-// the spend guard keeps the whole thing at $0 metered. Paths use pathLength=1
+// the marker names the rule the post is about: the loop never updates main. Paths use pathLength=1
 // so the draw-in reveal expresses timing in unit fractions.
 const BRANCHES = [
   { d: 'M 46 74 C 54 48, 82 48, 90 74',   node: [68, 46], delay: 0.05 },
@@ -87,9 +87,9 @@ export default function AutoloopCard({ a, onOpen }) {
         </svg>
       </div>
 
-      <div className="autoloop-guard" aria-hidden="true">GUARD · $0 OVERAGE</div>
+      <div className="autoloop-guard" aria-hidden="true">GATE · NEVER UPDATES MAIN</div>
 
-      <div className="badge">{a.read?.toUpperCase()} · DEEP READ</div>
+      <div className="badge">{a.date.toUpperCase()}</div>
       <div className="cats">{a.cats}</div>
       <h3>{a.title}</h3>
       <div className="meta">

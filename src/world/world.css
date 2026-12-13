@@ -217,19 +217,21 @@
     }
     .wrap .research-loop-card .loop-svg,
     .wrap .autoloop-card .autoloop-svg,
+    .wrap .coin-flip-card .roc-svg,
     .wrap .emerald-exchange-card .kraken-svg { inset: 0; width: 100%; height: 100%; }
     .wrap .research-loop-card h3,
     .wrap .autoloop-card h3,
+    .wrap .coin-flip-card h3,
     .wrap .emerald-exchange-card h3 { max-width: none; }
     .wrap .research-loop-card .loop-svg { opacity: 0.18; }
     .wrap .autoloop-card .autoloop-svg { opacity: 0.18; }
     .wrap .research-loop-card .loop-node .loop-label { display: none; }                      /* SVG labels at 0.18 opacity, under the copy */
     .wrap .research-loop-card .iter-counter { position: relative; left: auto; bottom: auto; }  /* in the flow, clear of the meta row */
-    .wrap .at-home-media-card .vignette {
-      background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.6) 100%);
-    }
-    .wrap .at-home-media-card .amh-title::before,
-    .wrap .at-home-media-card .amh-title::after { display: none; }
+    .wrap .coin-flip-card .roc-svg { opacity: 0.22; }                                          /* the chart's labels would sit under the title: two lines and the area, behind the copy */
+    .wrap .coin-flip-card .roc-caption,
+    .wrap .coin-flip-card .roc-fused-label,
+    .wrap .coin-flip-card .roc-ranker-label { display: none; }
+    .wrap .coin-flip-card .coinflip-marker__bracket { font-size: 0.875rem; }
     .wrap .featured-tile .meta > * { white-space: nowrap; }                                    /* each meta item stays whole; the row wraps between items */
     .wrap .emerald-exchange-card .kraken-svg { opacity: 0.32; }
     .wrap .emerald-exchange-card .exchange-marker__bracket { font-size: 0.875rem; text-shadow: none; }

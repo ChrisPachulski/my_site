@@ -71,7 +71,8 @@
    The mobile block below puts it back full-bleed and dimmed. */
 .research-loop-card .loop-svg,
 .autoloop-card .autoloop-svg,
-.emerald-exchange-card .kraken-svg {
+.emerald-exchange-card .kraken-svg,
+.coin-flip-card .roc-svg {
   position: absolute;
   top: 44px;
   right: 16px;
@@ -80,7 +81,8 @@
 }
 .research-loop-card h3,
 .autoloop-card h3,
-.emerald-exchange-card h3 { max-width: 56%; }
+.emerald-exchange-card h3,
+.coin-flip-card h3 { max-width: 56%; }
 
 .featured-tile .badge {
   position: absolute;
@@ -320,156 +322,10 @@
   .autoloop-card .al-branch-node { opacity: 0.95; }
 }
 
-/* ═══ At-Home Media (amber override) ═══ */
-
-.at-home-media-card {
-  --accent: oklch(0.75 0.14 70);
-  --accent-soft: oklch(0.75 0.14 70 / 0.14);
-}
-/* Card-scoped accents re-darkened for the cream bg, same AA rule as the
-   global light-theme accent overrides. */
-html[data-theme="light"] .at-home-media-card {
-  --accent: oklch(0.50 0.12 70);
-  --accent-soft: oklch(0.50 0.12 70 / 0.16);
-}
-
-.at-home-media-card .vignette {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.45) 100%);
-}
-
-.at-home-media-card .amh-title {
-  position: relative;
-}
-.at-home-media-card .amh-title::before,
-.at-home-media-card .amh-title::after {
-  content: attr(data-text);
-  position: absolute;
-  top: 0; left: 0;
-  pointer-events: none;
-  opacity: 0.45;
-  transition: transform 0.3s, opacity 0.3s;
-}
-.at-home-media-card .amh-title::before {
-  color: oklch(0.68 0.18 25);
-  transform: translate(-1.5px, 0);
-}
-.at-home-media-card .amh-title::after {
-  color: oklch(0.72 0.13 195);
-  transform: translate(1.5px, 0);
-}
-.at-home-media-card.is-hover .amh-title::before,
-.at-home-media-card.is-hover .amh-title::after {
-  transform: translate(0, 0);
-  opacity: 0;
-}
-
-.at-home-media-card .now-playing {
-  font-family: var(--mono);
-  font-size: 0.6875rem;
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-  margin-top: 6px;
-  z-index: 2;
-  position: relative;
-}
-.at-home-media-card .np-label {
-  color: var(--accent);
-  letter-spacing: 0.12em;
-}
-.at-home-media-card .np-current {
-  color: var(--ink-dim);
-  transition: opacity 0.3s;
-}
-
-.at-home-media-card .progress-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  z-index: 2;
-  position: relative;
-}
-.at-home-media-card .progress-bar {
-  flex: 1;
-  height: 3px;
-  background: var(--line);
-  position: relative;
-  overflow: hidden;
-}
-.at-home-media-card .progress-fill {
-  height: 100%;
-  width: 100%;
-  background: var(--accent);
-  box-shadow: 0 0 8px var(--accent-soft);
-  transform-origin: left center;
-  transition: transform 0.6s linear;
-  will-change: transform;
-}
-.at-home-media-card .timecode {
-  font-family: var(--mono);
-  font-size: 0.6875rem;
-  color: var(--ink-mute);
-  min-width: 36px;
-}
-
-.at-home-media-card .chips {
-  display: flex;
-  gap: 6px;
-  z-index: 2;
-  position: relative;
-  margin-top: 2px;
-}
-.at-home-media-card .chip {
-  font-family: var(--mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.1em;
-  padding: 2px 6px;
-  border: 1px solid color-mix(in oklab, var(--accent) 50%, var(--line));
-  color: var(--accent);
-}
-
-.at-home-media-card .play-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 4rem;
-  color: var(--accent);
-  opacity: 0;
-  transform: scale(0.5);
-  transition: opacity 0.25s ease-out, transform 0.25s cubic-bezier(.2,.8,.2,1);
-  pointer-events: none;
-  z-index: 3;
-}
-/* An SVG triangle, not the ▶ character (which some platforms draw as an emoji):
-   the glyph's ink at 4rem: 40 x 39, its centre 1.5px below the overlay's. */
-.at-home-media-card .play-overlay svg {
-  width: 2.5rem;
-  height: 2.4375rem;
-  margin-top: 0.1875rem;
-  overflow: visible;
-  filter: drop-shadow(0 0 24px var(--accent));
-}
-/* The meta row's "Play" mark: the same triangle at the label's size, in place of the ► character. */
-.at-home-media-card .play-mark { display: inline-block; width: 0.7em; height: 0.7em; margin-left: 0.15em; vertical-align: -0.03em; }
-.at-home-media-card.is-hover .play-overlay {
-  opacity: 0.9;
-  transform: scale(1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .at-home-media-card .progress-fill { transition: none; transform: scaleX(1); }
-  .at-home-media-card .play-overlay { transition: opacity 0.15s; }
-}
-
 /* ═══ Emerald Exchange (kraken wraps a faceted emerald, accent → emerald) ═══ */
 
 /* Scope the accent to the product's emerald so the card actually reads emerald
-   inside an otherwise violet-accented page, the same trick at-home-media uses
-   for amber. */
+   inside an otherwise violet-accented page. */
 .emerald-exchange-card {
   --accent: oklch(0.62 0.180 158);
   --accent-soft: oklch(0.62 0.180 158 / 0.16);
@@ -611,6 +467,151 @@ html[data-theme="light"] .emerald-exchange-card {
   .emerald-exchange-card .kraken-body { opacity: 0.12 !important; transition: none; }
 }
 
+/* ═══ Coin Flip (a judgment ROC: the old line on the diagonal, the new one bowed) ═══ */
+
+.coin-flip-card .roc-svg { opacity: 0.85; }
+
+.coin-flip-card .roc-axis {
+  fill: none;
+  stroke: var(--ink-mute);
+  stroke-width: 0.8;
+  opacity: 0.6;
+}
+.coin-flip-card .roc-caption,
+.coin-flip-card .roc-fused-label,
+.coin-flip-card .roc-ranker-name {
+  font-family: var(--mono);
+  font-size: 7.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: var(--ink-mute);
+}
+
+/* The old model: drawn first, quiet, and dimmer still once the reader hovers. */
+.coin-flip-card .roc-fused {
+  fill: none;
+  stroke: var(--ink-mute);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0.8;
+  transition: opacity 0.3s;
+}
+.coin-flip-card.in-view .roc-fused {
+  animation: roc-draw 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.1s forwards;
+}
+.coin-flip-card .roc-fused-label {
+  opacity: 0;
+  transition: opacity 0.5s ease-out 0.7s;
+}
+.coin-flip-card.in-view .roc-fused-label { opacity: 1; }
+
+/* The red-dot model bows up after it, then the area it earns fills in. */
+.coin-flip-card .roc-ranker {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: filter 0.3s;
+}
+.coin-flip-card.in-view .roc-ranker {
+  animation: roc-draw 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.75s forwards;
+}
+.coin-flip-card .roc-area {
+  fill: var(--accent);
+  opacity: 0;
+  transition: opacity 0.6s ease-out 1.3s;
+}
+.coin-flip-card.in-view .roc-area { opacity: 0.1; }
+.coin-flip-card .roc-ranker-label {
+  opacity: 0;
+  transition: opacity 0.5s ease-out 1.5s;
+}
+.coin-flip-card.in-view .roc-ranker-label { opacity: 1; }
+.coin-flip-card .roc-ranker-num {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  fill: var(--accent);
+}
+@keyframes roc-draw {
+  from { stroke-dashoffset: 1; }
+  to   { stroke-dashoffset: 0; }
+}
+
+/* Hover: the earned area brightens and the old line steps back. Delays are
+   zeroed so the answer is immediate once the draw-in has played. */
+.coin-flip-card.is-hover .roc-area { opacity: 0.2; transition-delay: 0s; transition-duration: 0.3s; }
+.coin-flip-card.is-hover .roc-fused { opacity: 0.4; }
+.coin-flip-card.is-hover .roc-ranker { filter: drop-shadow(0 0 4px var(--accent)); }
+
+/* The one ambient motion: a slow ring at the curve's knee, once it is drawn. */
+.coin-flip-card .roc-knee {
+  fill: var(--accent);
+  opacity: 0;
+  transition: opacity 0.4s ease-out 1.6s;
+}
+.coin-flip-card.in-view .roc-knee { opacity: 1; }
+.coin-flip-card .roc-knee-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.coin-flip-card.in-view .roc-knee-ring {
+  animation: roc-knee-pulse 3.2s ease-in-out 2s infinite;
+}
+@keyframes roc-knee-pulse {
+  0%, 100% { opacity: 0;    transform: scale(0.5); }
+  40%      { opacity: 0.55; transform: scale(1); }
+  80%      { opacity: 0;    transform: scale(1.3); }
+}
+
+/* A bracketed figure + label under the title, the same marker the
+   Emerald Exchange card carries. */
+.coin-flip-card .coinflip-marker {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 4px;
+}
+.coin-flip-card .coinflip-marker__bracket {
+  font-family: var(--mono);
+  font-size: clamp(0.8125rem, 1.4vw, 1.0625rem);
+  color: var(--accent);
+  letter-spacing: 0.10em;
+}
+.coin-flip-card .coinflip-marker__label {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  color: var(--ink-mute);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-flip-card .roc-fused,
+  .coin-flip-card .roc-ranker {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .coin-flip-card .roc-area,
+  .coin-flip-card .roc-fused-label,
+  .coin-flip-card .roc-ranker-label,
+  .coin-flip-card .roc-knee { transition: none; }
+  .coin-flip-card.in-view .roc-knee-ring { animation: none; opacity: 0; }
+}
+
 /* Mobile: featured-tile flair was designed for a 2x2 grid cell. Compressed
    into a 1-col 240-tall mobile cell, the SVG labels crash into the title
    and meta and the whole thing reads as overlapping noise. Pull the flair
@@ -631,10 +632,12 @@ html[data-theme="light"] .emerald-exchange-card {
 
   .research-loop-card .loop-svg,
   .autoloop-card .autoloop-svg,
-  .emerald-exchange-card .kraken-svg { inset: 0; width: 100%; height: 100%; }
+  .emerald-exchange-card .kraken-svg,
+  .coin-flip-card .roc-svg { inset: 0; width: 100%; height: 100%; }
   .research-loop-card h3,
   .autoloop-card h3,
-  .emerald-exchange-card h3 { max-width: none; }
+  .emerald-exchange-card h3,
+  .coin-flip-card h3 { max-width: none; }
 
   .research-loop-card .loop-svg { opacity: 0.18; }
   .autoloop-card .autoloop-svg { opacity: 0.18; }
@@ -643,14 +646,6 @@ html[data-theme="light"] .emerald-exchange-card {
      showing the read-time/date — hiding it removes the bottom-overlap. */
   .research-loop-card .iter-counter { display: none; }
 
-  .at-home-media-card .vignette {
-    background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.6) 100%);
-  }
-  /* Drop the CRT chromatic-aberration ghosting on the title — at mobile
-     scale it reads as illegible 3D rather than retro-tube callback. */
-  .at-home-media-card .amh-title::before,
-  .at-home-media-card .amh-title::after { display: none; }
-
   /* Each meta item stays whole; the row wraps between items instead. */
   .featured-tile .meta > * { white-space: nowrap; }
 
@@ -658,6 +653,14 @@ html[data-theme="light"] .emerald-exchange-card {
      compressed grid cell; pull it back to a quiet ambient mark. */
   .emerald-exchange-card .kraken-svg { opacity: 0.32; }
   .emerald-exchange-card .exchange-marker__bracket { font-size: 0.875rem; text-shadow: none; }
+
+  /* Mobile: the chart's labels would sit under the title; keep the two lines
+     and the area as a quiet mark behind the copy. */
+  .coin-flip-card .roc-svg { opacity: 0.22; }
+  .coin-flip-card .roc-caption,
+  .coin-flip-card .roc-fused-label,
+  .coin-flip-card .roc-ranker-label { display: none; }
+  .coin-flip-card .coinflip-marker__bracket { font-size: 0.875rem; }
 }
 /* Too narrow for the guard and the badge side by side: the guard drops to a
    second band under the badge, and the copy starts below both. */
@@ -669,9 +672,6 @@ html[data-theme="light"] .emerald-exchange-card {
 /* Parchment: the dark vignette and dark-mode neutrals on flair were tuned
    against deep purple. On parchment they read as smudges. Lighten or invert
    the gestures so the foreground text wins. */
-html[data-theme="light"] .at-home-media-card .vignette {
-  background: radial-gradient(ellipse at center, transparent 60%, rgba(60,40,20,0.18) 100%);
-}
 html[data-theme="light"] .research-loop-card .loop-svg { opacity: 0.4; }
 html[data-theme="light"] .emerald-exchange-card .kraken-svg { filter: none; }
 html[data-theme="light"] .emerald-exchange-card .kraken-tentacle { filter: none; }
