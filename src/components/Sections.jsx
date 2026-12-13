@@ -391,7 +391,7 @@ const FEATURED = {
   'the-gate-wins':                  AutoloopCard,
   'autonomous-research-loop':       ResearchLoopCard,
   'the-model-was-a-coin-flip':      CoinFlipCard,
-  'emerald-exchange-household':     EmeraldExchangeCard,
+  'built-for-the-remote':           EmeraldExchangeCard,
 };
 // The featured slugs are data (FEATURED_SLUGS, which the room reads too); this map only pairs each
 // with its card. Fail the build, not the page, if the two lists drift apart.

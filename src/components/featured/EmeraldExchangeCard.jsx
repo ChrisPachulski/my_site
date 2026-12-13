@@ -111,8 +111,8 @@ export default function EmeraldExchangeCard({ a, onOpen }) {
       <div className="cats">{a.cats}</div>
       <h3>{a.title}</h3>
       <div className="exchange-marker" aria-hidden="true">
-        <span className="exchange-marker__bracket">[ 01 ]</span>
-        <span className="exchange-marker__label">ONE BOOKMARK · FIVE OPERATOR UIs REPLACED</span>
+        <span className="exchange-marker__bracket">[ 1.0 ]</span>
+        <span className="exchange-marker__label">LIVE ON THE APPLE TV APP STORE · DEC 11</span>
       </div>
       <div className="meta">
         <span>{a.date}</span>

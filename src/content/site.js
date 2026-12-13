@@ -168,7 +168,7 @@ export const PROJECTS = [
     stack: ['Swift', 'tvOS', 'Rust', 'React', 'Python', 'Docker'],
     desc: 'A self-hosted streaming platform my household runs end to end, with a native Apple TV app that is live on the App Store.',
     href: 'https://github.com/ChrisPachulski/theemeraldexchange', category: 'open',
-    links: [{ label: 'App Store', href: 'https://apps.apple.com/us/app/the-emerald-exchange/id6775030593' }, { label: 'Read the post', href: '/writing/emerald-exchange-household' }],
+    links: [{ label: 'App Store', href: 'https://apps.apple.com/us/app/the-emerald-exchange/id6775030593' }, { label: 'Read the post', href: '/writing/built-for-the-remote' }],
     challenge: 'Five operator UIs stood between my family and a movie, and a new title got requested by texting me.',
     solution: 'It started as one bookmark that replaced the five. Then the Watch button stopped opening Plex, which meant building the server: a Rust library scanner, a Rust transcoder that hardware-encodes on the NAS, and a recommender that never leaves the box. The contract that authorizes a stream exists in four languages (Rust, Node, Python, Swift), and all four pass the same test vectors in CI. The Swift binding carries the native tvOS and iOS app. Apple rejected it in September 2026. Version 1.0 went live on the Apple TV App Store on December 11, 2026. The server repo is public; the app is proprietary.',
     metrics: [
@@ -371,7 +371,7 @@ export const FEATURED_SLUGS = [
   'the-gate-wins',
   'autonomous-research-loop',
   'the-model-was-a-coin-flip',
-  'emerald-exchange-household',
+  'built-for-the-remote',
 ];
 
 export const WRITING = {
