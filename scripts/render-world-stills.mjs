@@ -78,6 +78,7 @@ try {
       const host = document.createElement('div');
       host.style.cssText = 'position:fixed;inset:0;';
       document.body.appendChild(host);
+      await import('/@vite/client');                                 // dev's define globals (__WORLD_MODELS__) come with the client; this bare page does not load it
       const { createEngine } = await import('/src/world/engine.js');
       const engine = await createEngine(host, { mode });
       engine.setPose('establishing');
