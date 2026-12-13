@@ -176,6 +176,9 @@ export function Projects() {
                     <div className="block">
                       <h4>Challenge</h4><p>{p.challenge}</p>
                       <h4>Approach</h4><p>{p.solution}</p>
+                      {p.parts?.map((part) => (
+                        <p key={part.k} className="part"><strong>{part.k}.</strong> {part.v}</p>
+                      ))}
                       <h4>Stack</h4>
                       <div className="stack">{p.stack.map(s => <span key={s}>{s}</span>)}</div>
                       {(p.href || p.links) && (
