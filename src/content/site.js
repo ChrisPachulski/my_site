@@ -150,7 +150,7 @@ export const PROJECTS = [
     href: null, category: 'consulting',
     challenge: 'Ad spend decisions were lagging the market by weeks. Conversion funnels were opaque to stakeholders.',
     solution: 'Built Looker dashboards on BigQuery that show digital ad performance as it happens. Ran funnel analysis on the ad campaigns, automated the recurring reports, and took the ad hoc questions on audience behavior and ad spend.',
-    metrics: [{ v: '4 mo', k: 'Engagement' }, { v: '12', k: 'Dashboards shipped' }, { v: '-40%', k: 'Manual effort' }, { v: 'BigQuery', k: 'Warehouse' }],
+    metrics: [{ v: 'Apr–Aug', k: '2024 engagement' }, { v: 'Looker', k: 'Dashboards' }, { v: 'BigQuery', k: 'Warehouse' }, { v: 'Funnel', k: 'Campaign analysis' }],
   },
   {
     title: 'Ad.Net: Centralized Python Reporting Library',
