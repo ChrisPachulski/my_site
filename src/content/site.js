@@ -185,7 +185,7 @@ export const PROJECTS = [
     solution: 'Five structured modes routed automatically by a `/card-ops` skill: evaluate, compare, scan, optimize, tracker. Reference docs codify 25+ issuer rules (Chase 5/24, Amex pop-up jail, Citi 48-month, Barclays 6/24, etc.), points valuations, and application timing. Strict .gitignore data contract separates user data (profile, statements, reports, cards.md) from the committed system layer (modes, docs, scripts, templates). That contract keeps the data out of git, not out of the model: whatever the agent reads still goes to the model provider for inference.',
     metrics: [
       { v: '5', k: 'Routed modes' }, { v: '25+', k: 'Issuer rules codified' },
-      { v: '0', k: 'User data files in git' }, { v: '11', k: 'Reference docs' },
+      { v: '0', k: 'User data files in git' }, { v: 'MIT', k: 'License' },
     ],
   },
   {
@@ -248,7 +248,7 @@ export const PROJECTS = [
     href: 'https://github.com/ChrisPachulski/jira_airflow_generator', category: 'open',
     challenge: 'Jira issue tracking across teams was a manual mess.',
     solution: 'Four modules, one job each: a Jira client pulls the custom fields, a schedule parser turns the ticket\'s cadence into a cron, a SQL generator maps the requested columns to ClickHouse expressions and builds the query, and the report generator writes the JSON config an Airflow DAG includes, plus a sample CSV of what the DAG would produce.',
-    metrics: [{ v: 'Jira', k: 'Ticket in' }, { v: 'JSON', k: 'DAG config out' }, { v: '4', k: 'Modules' }, { v: 'ClickHouse', k: 'SQL target' }],
+    metrics: [{ v: 'JSON', k: 'DAG config out' }, { v: '4', k: 'Modules' }, { v: 'ClickHouse', k: 'SQL target' }, { v: 'MIT', k: 'License' }],
   },
   {
     title: 'Python Utility Toolkit',
