@@ -1,8 +1,8 @@
 // Station projects: Projects, "the vault", in the N bay behind the card.
 //
-// The back wall of the bay is one dark vault panel carrying four racks, one per category in the
-// site's own order (Founded, IC work, Consulting, Open source), each with a mono label and its
-// count. Thirteen project cards (0.5 x 0.7 slabs) stand on the racks in PROJECTS order, each
+// The back wall of the bay is one dark vault panel carrying a rack per category in the site's own
+// order (today For the house below, For the work above), each with a mono label and its count.
+// Eight project cards (0.5 x 0.7 slabs) stand on the racks in PROJECTS order, each
 // face showing its index, real title and tag. The first project is pulled out of its rack (its
 // slot is left as a violet outline) and lies enlarged on a stone lectern on the bay's centre
 // line, far enough from both side walls that the floor's light slots stay out of its own view,
@@ -47,10 +47,10 @@ export const cams = {
 export const subject = { min: [-2.35, 0, -3.5], max: [2.35, 3.58, -0.31] };
 
 export const notes = {
-  see: 'The vault: thirteen project cards standing in four racks by category on the back wall, each with its title and tag, and the first project pulled out and stood on a stone lectern, tilted up toward the visitor, with its challenge, approach and numbers.',
+  see: 'The vault: eight project cards standing in two racks by category on the back wall, each with its title and tag, and the first project pulled out and stood on a stone lectern, tilted up toward the visitor, with its challenge, approach and numbers.',
   input: 'Pointing at a card lifts it a few centimetres and lights its rack label; a click pulls it onto the lectern (the last one slides home), and F opens the full project row.',
-  modelled: 'The vault panel with its four rack ledges, one card slab reused thirteen times, and the lectern wedge; card faces, rack labels and the open card are canvas textures drawn from the site data.',
-  content: 'Sections.jsx PROJECTS and CATEGORIES: Founded (1), IC work (4), Consulting (1), Open source (7); each card its index, title and tag; the pulled card its challenge, approach and four metrics.',
+  modelled: 'The vault panel with its rack ledges, one card slab reused once per project, and the lectern wedge; card faces, rack labels and the open card are canvas textures drawn from the site data.',
+  content: 'Sections.jsx PROJECTS and CATEGORIES: For the house (4), For the work (4); each card its index, title and tag; the pulled card its challenge, approach and four metrics.',
   fallback: 'The Projects section unchanged, rows and expandable detail; the still frame shows the vault with the lectern card.',
 };
 
@@ -330,7 +330,7 @@ export async function build(ctx) {
   rig.box(g, PANEL.w, PANEL.h, PANEL.d, panelMat, 0, 0, PANEL.z + PANEL.d / 2 + 0.002);
   const face = PANEL.z + PANEL.d + 0.002;
 
-  // The four racks: Founded, IC work, Consulting on the lower tier, Open source above.
+  // The racks: every category but 'open' on the lower tier, 'open' (For the work) above.
   const width = (n) => n * CARD.w + (n - 1) * GAP + 2 * RACK_PAD;
   const low = categories.filter((c) => c.id !== 'open');
   const high = categories.filter((c) => c.id === 'open');
