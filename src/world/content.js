@@ -136,7 +136,7 @@ export function check(c) {
   const tier = (list) => list.reduce((w, r) => w + rackW(r.count), 0) + R.between * Math.max(0, list.length - 1);
   const open = racks.filter((r) => r.id === 'open');
   const low = racks.filter((r) => r.id !== 'open');
-  if (open.length && open[0].count > R.openCards) fail('PROJECTS (src/content/site.js) puts ' + open[0].count + ' projects in Open source; its rack on the vault\'s upper tier holds ' + R.openCards);
+  if (open.length && open[0].count > R.openCards) fail('PROJECTS (src/content/site.js) puts ' + open[0].count + ' projects in "open"; its rack on the vault\'s upper tier holds ' + R.openCards);
   if (tier(low) > R.lowTierWidth + 1e-9) fail('PROJECTS (src/content/site.js): the racks ' + low.map((r) => r.id + ' (' + r.count + ')').join(', ') + ' need ' + tier(low).toFixed(2) + ' m on the vault\'s lower tier, which is ' + R.lowTierWidth + ' m (a card is ' + R.card + ' m)');
   const featured = c.writing.featured.length;
   const others = c.writing.posts.filter((p) => !c.writing.featured.includes(p.slug)).length;

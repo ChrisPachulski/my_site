@@ -199,6 +199,7 @@ export function Projects() {
                         ))}
                       </div>
                     </div>
+                    {p.shots?.length > 0 && <Shots shots={p.shots} title={p.title} />}
                   </div>
                 )}
               </Fragment>
@@ -207,6 +208,61 @@ export function Projects() {
         </div>
       </div>
     </section>
+  );
+}
+
+/* A project's proof: thumbnails that open one at a time in a modal dialog (arrows step, Esc
+   closes). Images scale to fit their frame; nothing is cropped. */
+function Shots({ shots, title }) {
+  const [at, setAt] = useState(null);
+  const boxRef = useRef(null);
+  useEffect(() => {
+    const d = boxRef.current;
+    if (!d) return;
+    if (at !== null && !d.open) d.showModal();
+    if (at === null && d.open) d.close();
+  }, [at]);
+  const step = (n) => setAt((i) => (i + n + shots.length) % shots.length);
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); step(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); step(-1); }
+  };
+  const s = at === null ? null : shots[at];
+  return (
+    <div className="block shots">
+      <h4>Proof <span className="count">({shots.length})</span></h4>
+      <ul className="shot-grid">
+        {shots.map((x, i) => (
+          <li key={x.src}>
+            <button type="button" className="shot" onClick={() => setAt(i)} aria-label={`Open image ${i + 1} of ${shots.length}: ${x.alt}`}>
+              <img src={x.src} alt="" loading="lazy" decoding="async" />
+            </button>
+            <p className="shot-cap">{x.caption}</p>
+          </li>
+        ))}
+      </ul>
+      <dialog
+        ref={boxRef}
+        className="shot-box"
+        aria-modal="true"
+        aria-label={`${title}: images`}
+        onClose={() => setAt(null)}
+        onKeyDown={onKeyDown}
+        onClick={(e) => { if (e.target === boxRef.current) setAt(null); }}
+      >
+        {s && (
+          <figure>
+            <img src={s.src} alt={s.alt} />
+            <figcaption><span className="shot-n">{at + 1} / {shots.length}</span>{s.caption}</figcaption>
+          </figure>
+        )}
+        <div className="shot-nav">
+          <button type="button" onClick={() => step(-1)} aria-label="Previous image">‹</button>
+          <button type="button" onClick={() => step(1)} aria-label="Next image">›</button>
+          <button type="button" onClick={() => setAt(null)} aria-label="Close">×</button>
+        </div>
+      </dialog>
+    </div>
   );
 }
 
