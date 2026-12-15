@@ -5,6 +5,8 @@ date: 2026-08-26T04:00:00.000Z
 
 # The Answer Key Was in the ID
 
+*Update, Dec 2026: the repo is public now. Go got its full run on December 2: 346 of 346 rows, F1 0.62 at a 10% drift rate. The saved Python runs rescore to 36 false positives, not 53, and the benchmark README no longer says the cascade hasn't run.*
+
 In June I wrote a post about Evergreen, my docs-freshness tool, that had a section called "killing my own perfect score." I was proud of that section. I threw out a vanity 1.00, re-ran on an external corpus, and published the honest numbers: recall 0.89, specificity 0.95, and a flat admission that a peer tool beat me on precision.
 
 Those numbers were contaminated too. Every benchmark Evergreen had ever published, including the "honest" ones, was measured with the answer printed in the question. This is the field note on how I found out, what it cost, and what the clean numbers actually say. Short version: *mid.* Literally. That's the word the session used, and it was right.

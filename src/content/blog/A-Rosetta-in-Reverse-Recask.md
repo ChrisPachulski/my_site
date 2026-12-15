@@ -6,6 +6,8 @@ excerpt: "Recask is a static recompiler: it turns a Mac program built only for a
 
 # A Rosetta in Reverse
 
+*Update, Dec 2026: the repo has 35 test beds now, not 26. Since this post, half-precision `fcmp`, `fcmpe`, `scvtf` and `ucvtf` lift and match Unicorn, the two `m5b_cb` gaps are closed, and the output directory can move.*
+
 Rosetta 2 lets a Mac with Apple silicon run Intel apps. It does not run the other way. Hand an Intel Mac a program built only for arm64 and it answers `Bad CPU type in executable`, "and that is the end of it," as Recask's README puts it.
 
 I have an Intel iMac (Core i9-10910, AMD Radeon Pro 5700), and real software ends that way on it. LLVM publishes its macOS release of clang 23.1.4 for Apple silicon only. Hex 3.3.0, an MIT-licensed dictation app, ships an arm64 executable and nothing else. Recask takes a program like that and produces a native x86-64 one.
