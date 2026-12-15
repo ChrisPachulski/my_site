@@ -5,6 +5,8 @@ date: 2026-02-24T05:00:00.000Z
 
 # Building an Autonomous Research Loop
 
+*Update, Dec 2026: the skill has moved on since February. The referee audit runs at iteration 3 and again near convergence, and the deep skeptic runs at iteration 10 or before any early convergence. Some of the ten criteria changed: the current set adds a correctness challenge, recurring concerns, a disagreement map and question fidelity. Blind replication happens in the validator after the loop converges, and the literature check searches a paper catalog on my NAS. Zotero is only a nightly metadata snapshot now.*
+
 This is the longest post I've written, by a wide margin. Apologies in advance. The thing it describes took six weeks of iterative building, and I don't know how to shrink the explanation without losing the parts that make it actually work.
 
 The short version: I built an autonomous research loop for econometric analysis that runs inside Claude Code. It takes an analysis script and a research question, iterates until a set of convergence criteria are met, calls out to a literature consultation skill that talks to my Zotero library, subjects every iteration's output to a referee-style audit with an adversarial devil's-advocate pass, and refuses to declare victory until a blind replication agent signs off. Around that core are a validator skill, a documentation-forcing hook system, a domain-agnostic generalization of the pattern, and a small plugin called `cli-anything` that quietly made the whole literature piece possible. That last one is the part I'll keep coming back to.
