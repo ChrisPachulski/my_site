@@ -1058,11 +1058,16 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .project-detail .metrics .v { font-family: var(--serif); font-size: min(2rem, 51cqi); white-space: nowrap; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
 .project-detail .metrics .k { font-family: var(--mono); font-size: var(--text-label-sm); text-transform: uppercase; letter-spacing: var(--tracking-label); color: var(--ink-mute); margin-top: 8px; }
 .project-detail .metrics[data-long] .v { font-size: min(2rem, 31cqi); }
-/* Proof: a full-width strip of thumbnails under the two blocks, each opening in .shot-box. */
-.project-detail .shots { grid-column: 1 / -1; }
+/* Proof: a full-width gallery under the two blocks, each image opening in .shot-box. The lead row
+   is large with captions; the rest are justified rows (see Shots in Sections.jsx). Every frame has
+   its image's own aspect ratio, so nothing is cropped or letterboxed. */
+.project-detail .shots { grid-column: 1 / -1; --shot-lead-h: 30rem; --shot-row-h: 9.5rem; }
 .project-detail .shots .count { color: var(--ink-mute); margin-left: 4px; }
-.shot-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
-.shot { display: block; width: 100%; aspect-ratio: 16 / 10; padding: 0; background: var(--bg); border: 1px solid var(--line-bright); border-radius: 3px; overflow: hidden; cursor: zoom-in; transition: border-color 0.2s, transform 0.2s; }
+.shot-grid { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px; }
+.shot-grid > li { min-width: 0; }
+.shot-grid > .shot-break { flex-basis: 100%; height: 0; margin-bottom: -14px; }
+.shot-grid > .shot-fill { flex: 1000 1 0; height: 0; }
+.shot { display: block; width: 100%; padding: 0; background: var(--bg); border: 1px solid var(--line-bright); border-radius: 3px; overflow: hidden; cursor: zoom-in; transition: border-color 0.2s, transform 0.2s; }
 .shot img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .shot:hover, .shot:focus-visible { border-color: var(--accent); transform: translateY(-1px); outline: none; }
 .project-detail .shots .shot-cap { font-family: var(--mono); font-size: var(--text-label-sm); color: var(--ink-mute); margin: 8px 0 0; line-height: 1.45; }
@@ -1080,7 +1085,8 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
   .project-row .pmeta { display: none; }
   .project-row .ptitle { font-size: var(--text-title); }
   .project-detail { grid-template-columns: 1fr; padding: 0 20px 24px; gap: 24px; }
-  .shot-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .project-detail .shots { --shot-lead-h: 22rem; --shot-row-h: 4.75rem; }
+  .shot-grid { gap: 10px; }
 }
 
 /* ═══════ FEATURE (MTGBAN) ═══════ */

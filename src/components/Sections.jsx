@@ -257,18 +257,43 @@ function Shots({ shots, title }) {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); step(-1); }
   };
   const s = at === null ? null : shots[at];
+  // Lead row: the first image; when it is a portrait (a phone screen), the portraits that follow it
+  // join it side by side, up to three.
+  const lead = { n: 0, sum: 0 };
+  for (const x of shots) {
+    const a = (x.w && x.h) ? x.w / x.h : 1.6;
+    if (lead.n === 3 || (lead.n && (a >= 0.9 || lead.sum >= 1.3))) break;
+    lead.sum += a; lead.n += 1;
+  }
   return (
     <div className="block shots">
       <h4>Proof <span className="count">({shots.length})</span></h4>
+      {/* Justified rows: each image keeps its own shape (flex-grow and basis both scale with its
+          aspect ratio, so a row shares one height) and nothing is cropped or letterboxed. The lead
+          row is the first image, or the first few portrait ones side by side, shown large with
+          captions; the rest are a gallery whose captions live in the dialog. */}
       <ul className="shot-grid" ref={listRef}>
-        {shots.map((x, i) => (
-          <li key={x.src}>
-            <button type="button" className="shot" onClick={() => setAt(i)} aria-label={`Open image ${i + 1} of ${shots.length}: ${x.alt}`}>
-              <img src={x.src} alt="" loading="lazy" decoding="async" />
-            </button>
-            <p className="shot-cap">{x.caption}</p>
-          </li>
-        ))}
+        {shots.map((x, i) => {
+          const a = (x.w && x.h) ? x.w / x.h : 1.6;
+          const isLead = i < lead.n;
+          return (
+            <Fragment key={x.src}>
+            {i === lead.n && <li className="shot-break" role="presentation" />}
+            <li
+              className={isLead ? 'lead' : undefined}
+              style={isLead
+                ? { flex: `${a} 1 0`, maxWidth: `calc(${a / lead.sum} * min(100%, ${lead.sum} * var(--shot-lead-h)))` }
+                : { flex: `${a} 1 calc(${a} * var(--shot-row-h))` }}
+            >
+              <button type="button" className="shot" style={{ aspectRatio: `${x.w || 16} / ${x.h || 10}` }} onClick={() => setAt(i)} aria-label={`Open image ${i + 1} of ${shots.length}: ${x.alt}`}>
+                <img src={x.src} alt="" width={x.w} height={x.h} loading={isLead ? 'eager' : 'lazy'} decoding="async" />
+              </button>
+              {isLead && <p className="shot-cap">{x.caption}</p>}
+            </li>
+            </Fragment>
+          );
+        })}
+        <li className="shot-fill" aria-hidden="true" />
       </ul>
       <dialog
         ref={boxRef}
