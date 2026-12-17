@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import Hero from './components/Hero.jsx';
 import { About, Skills, Feature } from './components/AboutSkills.jsx';
 import { Projects, Resume, Writing, Contact } from './components/Sections.jsx';
@@ -7,6 +8,8 @@ import NotFound from './components/NotFound.jsx';
 import ThemeSwitch from './components/ThemeSwitch.jsx';
 import { useRoute, articlePath } from './lib/router.js';
 import { getPost } from './lib/blog.js';
+import modeWipe from './lib/modeWipe.js';
+import './components/effects.css';
 
 // Guarded like World's loader below: a failed script or stylesheet request drops the game's tile instead
 // of blanking the page (master blanked it).
@@ -294,20 +297,20 @@ export default function App() {
 
   const handleModeChange = useCallback((next) => {
     if (next !== 'after-hours' && next !== 'office-hours') return;
-    setMode((chosen) => {
-      const current = chosen ?? readStoredMode();
-      if (current === next) return chosen;
-      const html = document.documentElement;
-      html.classList.add('mode-transitioning');
-      applyMode(next);
-      try { window.localStorage.setItem(MODE_STORAGE_KEY, next); } catch { /* ignore */ }
-      if (transitionTimerRef.current) window.clearTimeout(transitionTimerRef.current);
-      transitionTimerRef.current = window.setTimeout(() => {
-        html.classList.remove('mode-transitioning');
-        transitionTimerRef.current = 0;
-      }, TRANSITION_MS + 40);
-      return next;
-    });
+    const html = document.documentElement;
+    try { window.localStorage.setItem(MODE_STORAGE_KEY, next); } catch { /* ignore */ }
+    // Without the live room the new register spreads from the switch; with it, the page's colours
+    // ease and the room crossfades on their clock.
+    const to = document.querySelector(`.theme-switch-seg[data-mode="${next}"]`);
+    if (modeWipe(to, () => { applyMode(next); flushSync(() => setMode(next)); })) return;
+    html.classList.add('mode-transitioning');
+    applyMode(next);
+    setMode(next);
+    if (transitionTimerRef.current) window.clearTimeout(transitionTimerRef.current);
+    transitionTimerRef.current = window.setTimeout(() => {
+      html.classList.remove('mode-transitioning');
+      transitionTimerRef.current = 0;
+    }, TRANSITION_MS + 40);
   }, []);
 
   // Scroll reveals for every `.reveal` node on the current page. It lives here

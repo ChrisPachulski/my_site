@@ -278,6 +278,12 @@ There are exactly three drop-shadow uses in the system, all on the literal MTG c
 - **Corner filigrees:** Four 14×14px corner brackets that fade in 1.8s after the seal completes.
 - **h2 split:** The card's headline uses `izzet-text-left` + `em` (pivot) + `izzet-text-right` spans, with `background-clip: text` carrying the dominant→pivot→counter gradient. Pivot word is always Plasma Violet for the brand-base anchor.
 
+### Selection, switching and sending
+- **Gliding mark:** The mode switch, the resume toggle and the filter tabs share one selection mark (`src/lib/useGlide.js`). On a click its leading edge moves in 190ms and its trailing edge catches up in 340ms, so it stretches toward the choice. A key press lands at once.
+- **Mode wipe:** Without the live room, the new register spreads from the switch as a circle (560ms, `src/lib/modeWipe.js`). With the live room up, the page and the room keep their shared colour crossfade.
+- **Proof images:** The dialog grows out of its thumbnail and shrinks back into the one it ended on (`src/lib/growFrom.js`).
+- **Send button:** The fill folds into a progress bar while the message is sent, and unfolds again on failure. On success a circle and tick draw once, with one ring.
+
 ### Inputs
 - **Style:** Bg-deep fill, line-bright 1px border, 2px radius (0 in cyberpunk). 12×14px padding.
 - **Focus:** Plasma Violet 1px border + Plasma-Violet-Soft 1px outer ring (`box-shadow: 0 0 0 1px var(--accent-soft)`). Never an OS-default focus glow — always our accent.

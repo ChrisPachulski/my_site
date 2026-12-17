@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useRef, useSyncExternalStore } from 'react';
+import { Fragment, useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { POSTS } from '../lib/blog.js';
 import usePrefersReducedMotion from './featured/usePrefersReducedMotion.js';
 import ResearchLoopCard from './featured/ResearchLoopCard.jsx';
@@ -11,6 +11,8 @@ import {
   PROJECTS, CATEGORIES, PORTFOLIO, EXPERIENCE, EDUCATION, RESUME, FEATURED_SLUGS, WRITING, CONTACT,
 } from '../content/site.js';
 import { topics, firstTag, slugify } from '../lib/topics.js';
+import useGlide from '../lib/useGlide.js';
+import { grower } from '../lib/growFrom.js';
 import { emit, hover, isLive, notLive, watchLive } from '../world/bridge.js';
 import './topic-filter.css';
 
@@ -37,6 +39,7 @@ export function Projects() {
   const filtered = PROJECTS.filter(CATEGORIES.find(c => c.id === cat).filter);
   const tabsRef = useRef(null);
   const wrapRef = useRef(null);
+  const glide = useGlide(cat);
 
   const selectTab = (id, { focus = false } = {}) => {
     setCat(id);
@@ -105,6 +108,7 @@ export function Projects() {
                 aria-orientation="horizontal"
                 ref={tabsRef}
               >
+                <span ref={glide} className="glide" aria-hidden="true" />
                 {CATEGORIES.map(c => {
                   const count = PROJECTS.filter(c.filter).length;
                   const selected = cat === c.id;
@@ -212,16 +216,41 @@ export function Projects() {
 }
 
 /* A project's proof: thumbnails that open one at a time in a modal dialog (arrows step, Esc
-   closes). Images scale to fit their frame; nothing is cropped. */
+   closes). The dialog grows out of the thumbnail and shrinks back into the one for the image it
+   ended on. Images scale to fit their frame; nothing is cropped. */
 function Shots({ shots, title }) {
   const [at, setAt] = useState(null);
   const boxRef = useRef(null);
-  useEffect(() => {
+  const listRef = useRef(null);
+  const growRef = useRef(null);
+  const thumbAt = (i) => listRef.current?.querySelectorAll('.shot')[i] ?? null;
+  useLayoutEffect(() => {
     const d = boxRef.current;
-    if (!d) return;
-    if (at !== null && !d.open) d.showModal();
-    if (at === null && d.open) d.close();
+    if (at === null || d.open) return;
+    growRef.current ??= grower(d);
+    d.showModal();
+    // The thumbnail has loaded this very file, so it is normally ready at once; a slow one gets a
+    // moment out of sight, and then the dialog fades in instead of growing.
+    const img = d.querySelector('figure img');
+    const thumb = thumbAt(at)?.querySelector('img');
+    if (img.complete) { growRef.current.open(thumb); return; }
+    d.style.visibility = 'hidden';
+    Promise.race([img.decode().catch(() => {}), new Promise((go) => setTimeout(go, 150))]).then(() => {
+      d.style.visibility = '';
+      if (d.open) growRef.current.open(thumb);
+    });
   }, [at]);
+  const close = () => {
+    const thumb = thumbAt(at);
+    if (!thumb || !growRef.current) { boxRef.current.close(); return; }
+    thumb.scrollIntoView({ block: 'nearest', behavior: 'instant' });   // after stepping it can be off screen
+    growRef.current.close(thumb.querySelector('img'));
+  };
+  const onClosed = () => {
+    growRef.current?.clear();
+    thumbAt(at)?.focus({ preventScroll: true });                       // the image it ended on, not the one it began with
+    setAt(null);
+  };
   const step = (n) => setAt((i) => (i + n + shots.length) % shots.length);
   const onKeyDown = (e) => {
     if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); step(1); }
@@ -231,7 +260,7 @@ function Shots({ shots, title }) {
   return (
     <div className="block shots">
       <h4>Proof <span className="count">({shots.length})</span></h4>
-      <ul className="shot-grid">
+      <ul className="shot-grid" ref={listRef}>
         {shots.map((x, i) => (
           <li key={x.src}>
             <button type="button" className="shot" onClick={() => setAt(i)} aria-label={`Open image ${i + 1} of ${shots.length}: ${x.alt}`}>
@@ -246,9 +275,10 @@ function Shots({ shots, title }) {
         className="shot-box"
         aria-modal="true"
         aria-label={`${title}: images`}
-        onClose={() => setAt(null)}
+        onClose={onClosed}
+        onCancel={(e) => { e.preventDefault(); close(); }}
         onKeyDown={onKeyDown}
-        onClick={(e) => { if (e.target === boxRef.current) setAt(null); }}
+        onClick={(e) => { if (e.target === boxRef.current) close(); }}
       >
         {s && (
           <figure>
@@ -259,7 +289,7 @@ function Shots({ shots, title }) {
         <div className="shot-nav">
           <button type="button" onClick={() => step(-1)} aria-label="Previous image">‹</button>
           <button type="button" onClick={() => step(1)} aria-label="Next image">›</button>
-          <button type="button" onClick={() => setAt(null)} aria-label="Close">×</button>
+          <button type="button" onClick={close} aria-label="Close">×</button>
         </div>
       </dialog>
     </div>
@@ -310,6 +340,7 @@ const RESUME_MODES = [
 
 function ResumeToggle({ mode, setMode }) {
   const refs = useRef([]);
+  const glide = useGlide(mode);
   const onKeyDown = (e) => {
     const i = RESUME_MODES.findIndex(m => m.id === mode);
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
@@ -334,6 +365,7 @@ function ResumeToggle({ mode, setMode }) {
   };
   return (
     <div className="resume-toggle" role="radiogroup" aria-label="Resume timeline view">
+      <span ref={glide} className="glide" aria-hidden="true" />
       {RESUME_MODES.map((m, i) => {
         const checked = mode === m.id;
         return (
@@ -494,6 +526,7 @@ export function Writing({ onArticleOpen }) {
   // .writing-grid:not([data-open])), so a reader without JavaScript and a crawler get all of them.
   const [open, setOpen] = useState(false);
   const gridRef = useRef(null);
+  const glide = useGlide(topic);
   const focusAfterOpen = useRef(false);
   useEffect(() => {
     if (!open || !focusAfterOpen.current) return;
@@ -516,6 +549,7 @@ export function Writing({ onArticleOpen }) {
           </p>
         </div>
         <div className="projects-tabs topic-filter" role="group" aria-label="Filter posts by topic" hidden={!hydrated}>
+          <span ref={glide} className="glide" aria-hidden="true" />
           {chips.map((ch) => (
             <button
               key={ch.label}
@@ -568,9 +602,13 @@ export function Contact() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [form, setForm] = useState({ name:'', email:'', msg:'' });
+  const formRef = useRef(null);
+  const sentRef = useRef(null);
+  // The button that had focus is gone once the message is sent: the confirmation takes it.
+  useEffect(() => { if (sent) sentRef.current?.focus({ preventScroll: true }); }, [sent]);
   const submit = async (e) => {
     e.preventDefault();
-    if (!(form.name && form.email && form.msg)) return;
+    if (sending || !(form.name && form.email && form.msg)) return;
     setSending(true);
     setError('');
     try {
@@ -579,7 +617,12 @@ export function Contact() {
         headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: form.name, email: form.email, message: form.msg }),
       });
-      if (res.ok) { setSent(true); emit('contact', { sent: true }); }
+      if (res.ok) {
+        const f = formRef.current;                                     // null when the visitor has left the page meanwhile
+        if (f) f.style.minHeight = f.offsetHeight + 'px';              // the page below keeps its place
+        setSent(true);
+        emit('contact', { sent: true });
+      }
       else setError(CONTACT.errors.failed);
     } catch {
       setError(CONTACT.errors.network);
@@ -613,6 +656,7 @@ export function Contact() {
             <MagicShowcaseCard compact />
           </div>
           <form
+            ref={formRef}
             className="contact-form reveal"
             data-delay="2"
             onSubmit={submit}
@@ -658,16 +702,22 @@ export function Contact() {
                     required
                   />
                 </div>
-                <button className="btn btn-primary mono" type="submit" disabled={sending}>
-                  {sending ? CONTACT.form.sending : <>{CONTACT.form.send + ' '}<span className="arrow">→</span></>}
+                {/* One button throughout: its fill folds into the bar and back (effects.css). */}
+                <button className="btn btn-primary btn-send mono" type="submit" aria-disabled={sending}>
+                  <span className="send-fill" aria-hidden="true" />
+                  <span className="send-run" aria-hidden="true" />
+                  <span className="send-label">{CONTACT.form.send + ' '}<span className="arrow" aria-hidden="true">→</span></span>
                 </button>
+                {sending && <div className="theme-switch-sr" role="progressbar" aria-label={CONTACT.form.sending} />}
                 <div className="contact-error" role="status" aria-live="polite" aria-atomic="true">
                   {error}
                 </div>
               </>
             ) : (
-              <div style={{ padding:'32px 8px', textAlign:'center' }}>
-                <div className="accent contact-success-glyph">✓</div>
+              <div className="contact-sent" ref={sentRef} tabIndex={-1} role="status">
+                <div className="sent-mark" aria-hidden="true">
+                  <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" pathLength="1" /><path d="M15 24.5 21.5 31 33.5 18" pathLength="1" /></svg>
+                </div>
                 <div className="contact-success-title">{CONTACT.sent.title}</div>
                 <div className="dim">{CONTACT.sent.body}</div>
               </div>

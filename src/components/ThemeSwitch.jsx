@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import useGlide from '../lib/useGlide.js';
 
 const SEGMENTS = [
   {
@@ -38,6 +39,7 @@ const SEGMENTS = [
 
 export default function ThemeSwitch({ mode, onChange }) {
   const buttonsRef = useRef([]);
+  const glide = useGlide(mode);
 
   // ARIA radio-group keys: Left/Up go back, Right/Down go forward.
   const handleKey = (e, idx) => {
@@ -52,6 +54,7 @@ export default function ThemeSwitch({ mode, onChange }) {
 
   return (
     <div className="theme-switch" role="radiogroup" aria-label="Display mode">
+      <span ref={glide} className="glide" aria-hidden="true" />
       {SEGMENTS.map((seg, i) => {
         const active = mode === seg.value;
         return (
