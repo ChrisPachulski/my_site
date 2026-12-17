@@ -35,6 +35,8 @@ If any of these are unclear from the codebase, STOP and call the AskUserQuestion
 
 ## Plan Animation Strategy
 
+When the user names an effect, or the plan needs a concrete mechanism, take it from [effects.md](effects.md): forty named options with what each must show and how to build it. Its gates decide whether a frequent action should move at all.
+
 Create a purposeful animation plan:
 
 - **Hero moment**: What's the ONE signature animation? (Page load? Hero section? Key interaction?)
