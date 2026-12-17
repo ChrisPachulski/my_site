@@ -1,0 +1,85 @@
+/* Interaction effects (Impeccable's catalog): each answers a click or a submit, none plays alone.
+   Transform, opacity, filter, colour and clip-path only, as DESIGN.md asks. */
+
+/* ── The gliding selection mark (lib/useGlide.js) ──
+   The insets are registered so each edge can take its own duration; they inherit because the mark
+   itself is drawn by ::before (the span carries the glow, which a clip-path would cut off). */
+@property --g-l { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --g-r { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --g-t { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --g-b { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.glide { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; display: none; }
+[data-glide] > .glide { display: block; }
+.glide::before { content: ""; position: absolute; inset: 0; background: var(--accent); clip-path: inset(var(--g-t) var(--g-r) var(--g-b) var(--g-l) round var(--g-round, 0px)); }
+@media (prefers-reduced-motion: no-preference) {
+  .glide[data-go="right"] { transition: --g-r 190ms cubic-bezier(.2,.7,.2,1), --g-l 340ms cubic-bezier(.3,.1,.2,1); }
+  .glide[data-go="left"]  { transition: --g-l 190ms cubic-bezier(.2,.7,.2,1), --g-r 340ms cubic-bezier(.3,.1,.2,1); }
+}
+
+/* The mode switch and the resume toggle: a filled pill under the labels. */
+.resume-toggle { position: relative; isolation: isolate; }
+.theme-switch > .glide { --g-round: 999px; filter: drop-shadow(0 3px 8px var(--accent-soft)); }
+.resume-toggle > .glide { --g-round: 2px; filter: drop-shadow(0 0 8px var(--accent-soft)); }
+html[data-vibe="cyberpunk"] .theme-switch > .glide { filter: drop-shadow(0 0 1px var(--accent)) drop-shadow(0 0 9px var(--accent)); }
+.theme-switch[data-glide] > .theme-switch-seg.active,
+.resume-toggle[data-glide] > button.active { background: transparent; }
+html .theme-switch[data-glide] > .theme-switch-seg.active:not(:focus-visible),
+html .resume-toggle[data-glide] > button.active:not(:focus-visible) { box-shadow: none; }
+html[data-vibe] .resume-toggle[data-glide] > button.active { background: transparent; }
+
+/* The filter tabs: the 2 px underline, drawn over the row's own rule. */
+.projects-tabs { position: relative; }
+.projects-tabs > .glide { z-index: 1; }
+.projects-tabs > .glide::before { clip-path: inset(calc(100% - var(--g-b) - 2px) var(--g-r) var(--g-b) var(--g-l)); }
+html .projects-tabs[data-glide] > button.active:not(:focus-visible) { border-bottom-color: transparent; }
+
+/* ── The mode wipe (lib/modeWipe.js) ── */
+html.mode-wiping::view-transition-old(root),
+html.mode-wiping::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.mode-wiping::view-transition { pointer-events: none; }            /* the switch still takes a click mid-wipe */
+
+/* ── Proof images (lib/growFrom.js) ── */
+.shot-box { transform-origin: 0 0; }
+
+/* ── The contact form: the button is the progress bar, then the tick draws ──
+   The fill is its own layer, so it can fold to a track without moving the button's box. */
+.contact-form .btn-send { --send: cubic-bezier(.2,.7,.2,1); }
+html .contact-form .btn-send,
+html .contact-form .btn-send:hover { background: transparent; }
+.btn-send .send-fill { position: absolute; inset: 0; background: var(--accent); transition: transform 200ms var(--send), opacity 200ms var(--send); }
+.btn-send:hover .send-fill { opacity: 0; }
+.btn-send .send-label { position: relative; display: inline-flex; gap: 10px; transition: opacity 120ms linear; }
+.btn-send .send-run { position: absolute; left: 0; right: 0; top: calc(50% - 1.5px); height: 3px; overflow: hidden; opacity: 0; }
+.btn-send .send-run::before { content: ""; position: absolute; inset: 0; width: 38%; background: var(--accent); transform: translateX(-100%); }
+html .contact-form .btn-send[aria-disabled="true"] { cursor: progress; border-color: transparent; box-shadow: none; transform: none; }
+html .contact-form .btn-send[aria-disabled="true"]:focus-visible { border-color: var(--line-bright); }
+.btn-send[aria-disabled="true"]::before { content: none; }
+.btn-send[aria-disabled="true"] .send-fill { transform: scaleY(0.065); opacity: 0.28; }
+.btn-send[aria-disabled="true"] .send-label { opacity: 0; }
+.btn-send[aria-disabled="true"] .send-run { opacity: 1; transition: opacity 80ms linear 160ms; }
+.btn-send[aria-disabled="true"] .send-run::before { animation: sendRun 1.1s cubic-bezier(.45,.1,.5,.9) 160ms infinite; }
+@keyframes sendRun { from { transform: translateX(-100%); } to { transform: translateX(264%); } }
+
+.contact-sent { display: grid; justify-items: center; align-content: center; padding: 32px 8px; text-align: center; outline: none; }
+.sent-mark { position: relative; width: 56px; height: 56px; margin-bottom: 16px; color: var(--accent); }
+.sent-mark svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+.sent-mark::after { content: ""; position: absolute; inset: 0; border: 1px solid currentColor; border-radius: 50%; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .sent-mark :is(circle, path) { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: sentDraw 340ms cubic-bezier(.5,0,.2,1) forwards; }
+  .sent-mark path { animation-duration: 200ms; animation-delay: 320ms; }
+  .sent-mark::after { animation: sentRing 420ms cubic-bezier(.2,.7,.2,1) 500ms; }
+}
+@keyframes sentDraw { 0% { opacity: 0; } 1% { opacity: 1; } 100% { opacity: 1; stroke-dashoffset: 0; } }
+@keyframes sentRing { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
+
+/* With reduced motion the bar holds still and fades instead of running. */
+@media (prefers-reduced-motion: reduce) {
+  .btn-send .send-fill, .btn-send .send-label { transition: opacity 100ms linear; }
+  .btn-send[aria-disabled="true"] .send-run::before { animation: none; transform: none; width: 100%; }
+}
+
+@media (forced-colors: active) {
+  .glide::before, .btn-send .send-fill, .btn-send .send-run::before { forced-color-adjust: none; background: Highlight; }
+  .resume-toggle > button.active { forced-color-adjust: none; color: HighlightText; }
+  .theme-switch > .glide { display: none; }
+}

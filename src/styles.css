@@ -310,7 +310,6 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   color: var(--ink-mute);
 }
 /* Sent-state success badge for the contact form. */
-.contact-success-glyph { font-size: 3rem; margin-bottom: 16px; }
 .contact-success-title { font-family: var(--serif); font-size: 1.75rem; margin-bottom: 8px; letter-spacing: var(--tracking-tight); }
 .contact-error { color: var(--danger); font-size: var(--text-body-2xs); }
 
@@ -1276,13 +1275,19 @@ html[data-theme="light"] .mtg-art-img { background-image: var(--art-light); }
 .article-modal-close {
   position: absolute; top: 14px; right: 14px;
   width: 36px; height: 36px; border-radius: 50%;
-  background: color-mix(in oklab, var(--bg-elev) 70%, transparent);
+  background: var(--bg-elev);
   border: 1px solid color-mix(in oklab, var(--line-bright) 50%, transparent);
   color: var(--ink-dim);
   font-family: var(--mono); font-size: 1.375rem; line-height: 1;
   display: flex; align-items: center; justify-content: center;
   cursor: pointer; z-index: 5;
   transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.25s, box-shadow 0.25s;
+}
+/* Where the text column leaves a margin beside it, the close button keeps its corner while a long
+   article scrolls. The negative bottom margin gives back the height it takes. On a phone there is
+   no margin and it would cover the words, so there it stays at the top of the panel. */
+@media (min-width: 781px) {
+  .article-modal-close { position: sticky; right: auto; margin: 14px 14px -50px auto; }
 }
 .article-modal-close:hover,
 .article-modal-close:focus-visible {
@@ -2458,10 +2463,10 @@ html[data-vibe="cyberpunk"] .izzet-card.izzet-blue .fact-list .fact .accent {
    segments sit side by side, so each reaches outward only (After hours to the
    left, Office hours to the right) and their areas meet without overlapping. */
 @media (pointer: coarse) {
-  :is(.nav .brand, .cta, .resume-toggle button, .fact-list .fact a, .article-back, .article-foot-back) { position: relative; }
+  :is(.nav .brand, .cta, .resume-toggle button, .fact-list .fact a, .article-back, .article-foot-back, .shot-nav button) { position: relative; }
   /* :where keeps these at a pseudo-element's weight, so the mode segments'
      one-sided areas below win without a specificity contest. */
-  :where(.nav .brand, .cta, .resume-toggle button, .fact-list .fact a, .article-back, .article-foot-back, .skip-link, .theme-switch-seg)::after {
+  :where(.nav .brand, .cta, .resume-toggle button, .fact-list .fact a, .article-back, .article-foot-back, .skip-link, .theme-switch-seg, .shot-nav button, .article-modal-close)::after {
     content: "";
     position: absolute;
     top: 50%; left: 50%;

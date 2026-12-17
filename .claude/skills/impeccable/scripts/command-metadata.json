@@ -51,6 +51,10 @@
     "description": "Add moments of joy, personality, and unexpected touches that make interfaces memorable and enjoyable to use. Elevates functional to delightful. Use when the user asks to add polish, personality, animations, micro-interactions, delight, or make an interface feel fun or memorable.",
     "argumentHint": "[target]"
   },
+  "effects": {
+    "description": "Build a named effect or interaction rule from a 40-option catalog: toggle squash, hold to confirm, tab pill glide, skeleton handoff, dark-mode wipe, number odometer, exploded view, split-flap headline and more. With no name, recommends two or three for the target and shows the menu. Use when the user names one of these effects or asks what effects are available.",
+    "argumentHint": "[name] [target]"
+  },
   "distill": {
     "description": "Strip designs to their essence by removing unnecessary complexity. Great design is simple, powerful, and clean. Use when the user asks to simplify, declutter, reduce noise, remove elements, or make a UI cleaner and more focused.",
     "argumentHint": "[target]"
