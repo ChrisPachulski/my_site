@@ -1328,7 +1328,6 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
   max-width: var(--measure);
   margin: 0 auto;
 }
-.article-toc { display: none; }
 .article-doc--modal {
   padding: 8px 0;
 }
@@ -1646,20 +1645,25 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
 }
 
 /* ═══════ ARTICLE PAGE, WIDE ═══════
-   From 1040px the article page is three columns: a left margin, the text at
-   its measure, and a right margin as wide as the left. The text stays centred
-   in the window; the title block runs from the text's left edge across the
-   right margin, so a long title sets in two or three lines instead of four.
-   From 1200px a post with several sections gets its contents in the left
-   margin (Article.jsx, Contents), sticky under the nav, marking the section
-   being read. There the rail and the text centre as one group, so the
-   window's two side margins match, and the title block and the foot run
-   past the text's right edge by --head-run, never past the window. */
+   From 1040px an article page fills the window from one side of the shell's
+   padding (3vw) to the other, in columns sized from the window instead of
+   centred at a fixed width: the contents rail (Article.jsx, Contents) for a
+   post with three or more h2 sections, the text, and Keep reading (Article.jsx,
+   KeepReading), four related posts the footer does not already link (five
+   on a window 880px tall or more, where a fifth fits under the nav). The
+   reading size grows with the window and the text column is 36 of it
+   (--measure, about 83 characters a line, none past 90); the side columns share what is
+   left, 1fr each, and their type follows the reading size, so they stay full
+   as the window grows. The title block runs from the text's left edge to the
+   layout's right edge. From 1200px both side columns show; from 1040 to 1199
+   only one does, the rail where the post has one, else Keep reading. The
+   pop-up reader keeps the :root reading size and measure, and the 404 page
+   (no JavaScript) its centred column. */
 @media (min-width: 701px) {
   .article-doc--page .article-content { font-size: var(--text-read); }
 }
 @media (min-width: 1040px) {
-  .article-shell { padding: clamp(104px, 7vw, 144px) clamp(20px, 3vw, 56px) 96px; }
+  .article-shell { padding: clamp(104px, 7vw, 144px) clamp(20px, 3vw, 96px) 96px; }
   .article-doc--page {
     --rail: clamp(13rem, 13vw, 19rem);
     --rail-gap: clamp(2.5rem, 4.5vw, 6rem);
@@ -1674,9 +1678,31 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
     column-gap: var(--rail-gap);
     justify-content: center;
   }
+  .article-doc--page:not(.article-doc--notfound) {
+    --text-read: clamp(1.0625rem, 0.5rem + 0.85vw, 1.875rem);   /* 17 at 1040, 22.5 at 1709, 29.8 at 2560 */
+    --measure: calc(var(--text-read) * 36);
+    --side: minmax(13rem, 1fr);
+    --lead: clamp(36px, 2.8vw, 52px);   /* the text's top padding; Keep reading starts level with it */
+    grid-template-columns: minmax(0, var(--measure)) var(--side);
+    grid-template-areas:
+      "head head"
+      "note more"
+      "body more"
+      "foot foot";
+    column-gap: clamp(2rem, 3.5vw, 5.5rem);
+    justify-content: stretch;
+  }
+  .article-doc--page.has-toc:not(.article-doc--notfound) {
+    grid-template-columns: var(--side) minmax(0, var(--measure));
+    grid-template-areas:
+      "rail head"
+      "rail note"
+      "rail body"
+      ".    foot";
+  }
   .article-doc--page .article-head { grid-area: head; padding: 0 0 clamp(32px, 2.6vw, 48px); }
   .article-doc--page .article-addendum { grid-area: note; }
-  .article-doc--page .article-content { grid-area: body; padding: clamp(36px, 2.8vw, 52px) 0 40px; }
+  .article-doc--page .article-content { grid-area: body; padding: var(--lead, clamp(36px, 2.8vw, 52px)) 0 40px; }
   .article-doc--page .article-foot { grid-area: foot; }
   .article-doc--page .article-title {
     font-size: clamp(3rem, 1.96rem + 1.59vw, 4.5rem);   /* 48 at 1040, 59 at 1717, 72 at 2560 */
@@ -1691,6 +1717,45 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
   .article-doc--page .article-content table { font-size: max(var(--text-body-2xs), calc(var(--text-read) * 0.82)); line-height: var(--leading-comfort); }
   .article-doc--page .article-content th { font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.6)); }
   .article-doc--page .article-adj-title { font-size: max(var(--text-lede), calc(var(--text-read) * 1.05)); }
+  /* The mono labels round the title grow with the page, never under their own size. */
+  :is(.article-doc--page .article-back, .article-doc--page .article-eyebrow, .article-doc--page .article-chip) {
+    font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.5));
+  }
+  /* Without a rail, Keep reading has the whole width beside the text, and its titles set larger
+     to fill it. */
+  .article-doc--page:not(.has-toc) .article-more-link { font-size: max(var(--text-body-2xs), calc(var(--text-read) * 0.95)); }
+  /* Both side columns stay under the nav while the text scrolls. The rail's first row lines up
+     with the title block's; Keep reading's label with the text's first line, and once it sticks,
+     with the rail's label. */
+  .article-doc--page .article-toc {
+    grid-area: rail;
+    align-self: start;
+    position: sticky;
+    top: 112px;
+    max-height: calc(100vh - 136px);
+    display: flex; flex-direction: column;
+    padding-top: 4px;
+  }
+  .article-doc--page .article-more {
+    grid-area: more;
+    display: block;
+    align-self: start;
+    position: sticky;
+    top: calc(116px - var(--lead));
+    padding-top: var(--lead);
+  }
+  .article-doc--page.has-toc .article-more { display: none; }
+}
+@media (min-width: 1200px) {
+  .article-doc--page.has-toc:not(.article-doc--notfound) {
+    grid-template-columns: var(--side) minmax(0, var(--measure)) var(--side);
+    grid-template-areas:
+      "rail head head"
+      "rail note more"
+      "rail body more"
+      ".    foot foot";
+  }
+  .article-doc--page.has-toc .article-more { display: block; }
 }
 /* A post that opens on a heading starts at the column's top, not a heading's
    gap below the rule. */
@@ -1717,31 +1782,12 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
   .article-doc--modal .article-adj-title { font-size: max(var(--text-lede), calc(var(--text-read) * 1.05)); }
 }
 
-@media (min-width: 1200px) {
-  .article-doc--page.has-toc {
-    --head-run: clamp(0px, calc((100vw - var(--rail) - var(--rail-gap) - var(--measure)) / 2 - 72px), 16rem);
-    grid-template-columns: minmax(0, var(--rail)) min(100%, var(--measure));
-    grid-template-areas:
-      "rail head"
-      "rail note"
-      "rail body"
-      ".    foot";
-  }
-  .article-doc--page.has-toc .article-head,
-  .article-doc--page.has-toc .article-foot { width: calc(100% + var(--head-run)); }
-  .article-doc--page .article-toc {
-    grid-area: rail;
-    align-self: start;
-    position: sticky;
-    top: 112px;
-    max-height: calc(100vh - 136px);
-    display: flex; flex-direction: column;
-    /* Lines up with the title block's first row. */
-    padding-top: 4px;
-  }
-}
-.article-toc-label {
-  font-size: var(--text-label-sm); letter-spacing: var(--tracking-label); text-transform: uppercase;
+.article-toc,
+.article-more { display: none; }
+.article-toc-label,
+.article-more-label {
+  font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.55));
+  letter-spacing: var(--tracking-label); text-transform: uppercase;
   color: var(--ink-dim);
   margin-bottom: 14px;
 }
@@ -1753,7 +1799,7 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
 }
 .article-toc-list a {
   position: relative;
-  display: block;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 0.9em;
   padding: 0.42em 0 0.42em 1.5em;
   font-size: max(var(--text-body-2xs), calc(var(--text-read) * 0.78));
   line-height: var(--leading-normal);
@@ -1762,6 +1808,16 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
   text-wrap: pretty;
   transition: color 0.2s cubic-bezier(.2,.7,.2,1);
 }
+/* A section's length, in a post of ten minutes or more. */
+.article-toc-min {
+  flex: none;
+  font-size: 0.72em;
+  letter-spacing: var(--tracking-wide);
+  color: var(--ink-mute);
+}
+/* After hours the rail sits on the shell's lit wash, where Ink Mute falls to 4.4:1; the minutes
+   take the next ink step there, as the labels over the title do. */
+:where(html:not([data-theme="light"])) .article-toc-min { color: var(--ink-dim); }
 /* The tick before each entry: a short hairline, drawn longer in the accent
    for the section being read. */
 .article-toc-list a::before {
@@ -1776,6 +1832,48 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
 .article-toc-list a[aria-current]::before { width: 1.05em; height: 2px; background: var(--accent); }
 /* Inset ring: the list scrolls, and an outer ring would be clipped at its edges. */
 .article-toc-list a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 2px; color: var(--ink); }
+/* Minutes left, under the list once a section is being read. */
+.article-toc-left {
+  flex: none;
+  margin: 12px 6px 0 0; padding-top: 12px;
+  border-top: 1px solid color-mix(in oklab, var(--line-bright) 35%, transparent);
+  font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.55));
+  letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+/* Keep reading: lines, not cards. Each is a related post's title in the
+   headline serif with its month and length under it. */
+.article-more-list { list-style: none; margin: 0; padding: 0; }
+.article-more-list li + li { border-top: 1px solid color-mix(in oklab, var(--line-bright) 35%, transparent); }
+.article-more-link {
+  display: block;
+  padding: 0.8em 0 0.9em;
+  font-size: max(var(--text-body-2xs), calc(var(--text-read) * 0.78));
+  color: var(--ink);
+  text-decoration: none;
+}
+.article-more-list li:first-child .article-more-link { padding-top: 0.2em; }
+.article-more-title {
+  display: block;
+  font-family: var(--serif);
+  font-size: 1.42em;
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-snug);
+  text-wrap: pretty;
+  transition: color 0.2s cubic-bezier(.2,.7,.2,1);
+}
+.article-more-meta {
+  display: block;
+  margin-top: 0.5em;
+  font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.55));
+  letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--ink-dim);
+}
+@media (max-height: 879px) { .article-more-list li:nth-child(n+5) { display: none; } }
+.article-more-link:hover .article-more-title { color: var(--accent); }
+.article-more-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
+.article-more-link:focus-visible .article-more-title { color: var(--accent); }
 
 /* Parchment polish: inline code on cream needs a touch more contrast, the
    block-pre surface should be tinted toward warm-stone (not bg-deep cream)
@@ -1805,7 +1903,8 @@ html[data-theme="light"] .article-content blockquote {
   .notfound-arrow,
   .article-adj,
   .article-toc-list a,
-  .article-toc-list a::before { transition-duration: 1ms; }
+  .article-toc-list a::before,
+  .article-more-title { transition-duration: 1ms; }
 }
 
 /* ═══════ CONTACT ═══════ */
@@ -2526,7 +2625,7 @@ html[data-vibe="cyberpunk"] .izzet-card.izzet-blue .fact-list .fact .accent {
   .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
   /* Screen-only chrome: the fixed nav (and the skip link inside it) would be
      stamped over the text of every printed page. */
-  .nav, .article-modal-close, .article-toc { display: none !important; }
+  .nav, .article-modal-close, .article-toc, .article-more { display: none !important; }
   .article-shell { padding-top: 0; }
   .article-shell ~ .contact { display: none; }
   /* Paper cannot scroll: wrap long code lines and show whole tables. */

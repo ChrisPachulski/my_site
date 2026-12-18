@@ -3,7 +3,8 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { getAdjacent, getCachedBody, loadPostBody } from '../lib/blog.js';
 import { articlePath } from '../lib/router.js';
-import { MIN_SECTIONS, sectionsOf } from '../lib/toc.js';
+import { relatedPosts } from '../lib/related.js';
+import { MIN_SECTIONS, WORDS_PER_MINUTE, isTimed, minutesOf, sectionsOf } from '../lib/toc.js';
 
 function stripLeadingH1(body) {
   return body.replace(/^[\s\n]*#\s+[^\n]+\n+/, '');
@@ -33,23 +34,38 @@ function withSectionIds(sections) {
 }
 
 // Where a reader is: the last section whose heading has passed a line near the top of the
-// window. Before the first heading nothing is marked.
+// window, and the minutes left from that line to the end (the rest of that section by how far
+// the line is through it, then every section after it). Before the first heading nothing is
+// marked and nothing is left to count.
 function useCurrentSection(sections, enabled) {
-  const [current, setCurrent] = useState(null);
+  const [where, setWhere] = useState({ current: null, left: null });
   useEffect(() => {
     if (!enabled) return undefined;
     const heads = sections.map((s) => document.getElementById(s.id));
+    const end = heads[0]?.closest('.article-content');
     let frame = 0;
     const measure = () => {
       frame = 0;
       const line = Math.min(window.innerHeight * 0.3, 280);
-      let at = null;
+      let at = -1;
       for (let i = 0; i < heads.length; i += 1) {
         if (!heads[i]) continue;
         if (heads[i].getBoundingClientRect().top > line) break;
-        at = sections[i].id;
+        at = i;
       }
-      setCurrent(at);
+      if (at < 0) {
+        setWhere((w) => (w.current === null ? w : { current: null, left: null }));
+        return;
+      }
+      const top = heads[at].getBoundingClientRect().top;
+      const next = heads[at + 1] ?? null;
+      const bottom = next ? next.getBoundingClientRect().top : end?.getBoundingClientRect().bottom ?? top;
+      const through = bottom > top ? Math.min(1, (line - top) / (bottom - top)) : 1;
+      const words = sections[at].words * (1 - through)
+        + sections.slice(at + 1).reduce((n, s) => n + s.words, 0);
+      const left = Math.round(words / WORDS_PER_MINUTE);
+      const current = sections[at].id;
+      setWhere((w) => (w.current === current && w.left === left ? w : { current, left }));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
     measure();
@@ -61,12 +77,14 @@ function useCurrentSection(sections, enabled) {
       window.removeEventListener('resize', schedule);
     };
   }, [sections, enabled]);
-  return current;
+  return where;
 }
 
-// The rail beside a long article: its sections, the one being read marked. Shown by CSS only
-// where the window has room for it beside the text (styles.css, .article-toc).
-function Contents({ sections, current }) {
+// The rail beside a long article: its sections, the one being read marked. In a post of ten
+// minutes or more each section shows its length, and once a section is being read the rail
+// says how long is left. Shown by CSS only where the window has room for it beside the text
+// (styles.css, .article-toc).
+function Contents({ sections, current, left, timed }) {
   const listRef = useRef(null);
   // A rail taller than the window scrolls on its own; keep the marked section in its view
   // without scrolling the page (scrollIntoView would move the window too).
@@ -85,11 +103,39 @@ function Contents({ sections, current }) {
       <ol ref={listRef} className="article-toc-list">
         {sections.map((s) => (
           <li key={s.id}>
-            <a href={`#${s.id}`} aria-current={s.id === current ? 'location' : undefined}>{s.text}</a>
+            <a href={`#${s.id}`} aria-current={s.id === current ? 'location' : undefined}>
+              <span className="article-toc-text">{s.text}</span>
+              {timed && <span className="article-toc-min mono">{minutesOf(s.words)}</span>}
+            </a>
           </li>
         ))}
       </ol>
+      {timed && left !== null && (
+        <p className="article-toc-left mono">{left < 1 ? 'Under a minute left' : `${left} min left`}</p>
+      )}
     </nav>
+  );
+}
+
+// Beside the text from 1040px (styles.css, .article-more): posts near this one that the
+// footer's Older and Newer links do not already offer (src/lib/related.js). Five are listed;
+// CSS shows the fifth only on a window tall enough to hold it.
+function KeepReading({ posts, onNav }) {
+  if (!posts.length) return null;
+  return (
+    <aside className="article-more" aria-labelledby="article-more-label">
+      <div id="article-more-label" className="article-more-label mono">Keep reading</div>
+      <ul className="article-more-list">
+        {posts.map((p) => (
+          <li key={p.slug}>
+            <a href={articlePath(p.slug)} className="article-more-link" onClick={(e) => onNav(e, articlePath(p.slug))}>
+              <span className="article-more-title">{p.title}</span>
+              <span className="article-more-meta mono">{p.date} · {p.read}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </aside>
   );
 }
 
@@ -148,7 +194,9 @@ export default function Article({ post, mode = 'page', onNavigate }) {
   const sections = useMemo(() => (mode === 'page' ? sectionsOf(markdown) : []), [markdown, mode]);
   const components = useMemo(() => withSectionIds(sections), [sections]);
   const hasRail = sections.length >= MIN_SECTIONS;
-  const current = useCurrentSection(sections, hasRail);
+  const timed = hasRail && isTimed(post);
+  const { current, left } = useCurrentSection(sections, hasRail);
+  const more = useMemo(() => (mode === 'page' ? relatedPosts(post) : []), [post, mode]);
 
   useEffect(() => {
     if (mode === 'page' && articleRef.current) {
@@ -199,7 +247,7 @@ export default function Article({ post, mode = 'page', onNavigate }) {
         </aside>
       )}
 
-      {hasRail && <Contents sections={sections} current={current} />}
+      {hasRail && <Contents sections={sections} current={current} left={left} timed={timed} />}
 
       <div className="article-content" aria-busy={body === null || undefined}>
         {body === null ? (
@@ -210,6 +258,8 @@ export default function Article({ post, mode = 'page', onNavigate }) {
           <p className="dim">Article body not found.</p>
         )}
       </div>
+
+      <KeepReading posts={more} onNav={handleNav} />
 
       <footer className="article-foot">
         <a
