@@ -1,7 +1,7 @@
 ---
 title: "Every Card Owned: Grandline, the One Piece Card Game Client I'm Building for Myself"
 date: 2026-11-27T05:00:00.000Z
-excerpt: "A desktop client for the One Piece Card Game with a duel against an AI, a deck builder that checks the Comprehensive Rules, a collection where I own every card, and no store. Two stages built, with network play and a Rust engine still ahead."
+excerpt: "A desktop client for the One Piece Card Game with a duel against an AI, a deck builder that checks the Comprehensive Rules and, as of November, a collection where I own every card and no store. Two stages built then. The December update covers the store and network play."
 ---
 
 # Every Card Owned
