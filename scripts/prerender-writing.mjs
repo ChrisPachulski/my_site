@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { marked } from 'marked';
 import { CATALOG, UNLISTED } from '../src/lib/catalog.js';
+import { MIN_SECTIONS, sectionsOf } from '../src/lib/toc.js';
 import { renderOgCards, splitPivot } from './render-og.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -93,7 +94,19 @@ function italicTitle(title, pivot) {
   return `${escapeHtml(lead)}${em ? `<em>${escapeHtml(em)}</em>` : ''}${escapeHtml(tail)}`;
 }
 
-function articleHtml(post, bodyHtml) {
+// The contents rail Article.jsx draws beside a long post. Without JavaScript
+// its links still jump; only the marking of the current section needs JS.
+function contentsHtml(sections) {
+  if (sections.length < MIN_SECTIONS) return '';
+  const items = sections.map(s => `<li><a href="#${s.id}">${escapeHtml(s.text)}</a></li>`).join('');
+  return `
+    <nav class="article-toc" aria-labelledby="article-toc-label">
+      <div id="article-toc-label" class="article-toc-label mono">Contents</div>
+      <ol class="article-toc-list">${items}</ol>
+    </nav>`;
+}
+
+function articleHtml(post, bodyHtml, sections = []) {
   const i = CATALOG.findIndex(p => p.slug === post.slug);
   const prev = i < 0 ? null : CATALOG[i + 1];
   const next = i < 0 ? null : CATALOG[i - 1];
@@ -104,7 +117,7 @@ function articleHtml(post, bodyHtml) {
     </div>`;
   return `
 <main class="article-shell" data-screen-label="Field Notes">
-  <article class="article-doc article-doc--page">
+  <article class="article-doc article-doc--page${sections.length >= MIN_SECTIONS ? ' has-toc' : ''}">
     <header class="article-head">
       <a href="/#writing" class="article-back mono"><span class="back-arrow" aria-hidden="true">←</span> writing</a>
       <div class="article-eyebrow mono">Field Notes</div>
@@ -114,7 +127,7 @@ function articleHtml(post, bodyHtml) {
         <span class="article-chip mono">${escapeHtml(post.read)}</span>
         <span class="article-chip mono">${escapeHtml(post.cats)}</span>
       </div>
-    </header>
+    </header>${contentsHtml(sections)}
     <div class="article-content">${bodyHtml}</div>
     <footer class="article-foot">
       <a href="/#writing" class="article-foot-back mono"><span aria-hidden="true">←</span> all field notes</a>
@@ -375,12 +388,23 @@ export function writingPrerender() {
         const bodySource = post.body.replace(/^[\s\n]*#\s+[^\n]+\n+/, '');
         // Same scroll wrapper and lazy images Article.jsx renders, so the
         // prerendered first paint matches the hydrated page.
-        const bodyHtml = marked.parse(bodySource, { mangle: false, headerIds: false })
+        // Each h2 takes the id the contents rail links to. marked numbers its
+        // h2s in the same order sectionsOf reads them; if the counts differ (a
+        // setext heading, say), the page goes without ids and without the rail.
+        let sections = sectionsOf(bodySource);
+        let bodyHtml = marked.parse(bodySource, { mangle: false, headerIds: false });
+        if ((bodyHtml.match(/<h2>/g) || []).length === sections.length) {
+          let n = 0;
+          bodyHtml = bodyHtml.replace(/<h2>/g, () => `<h2 id="${sections[n++].id}">`);
+        } else {
+          sections = [];
+        }
+        bodyHtml = bodyHtml
           .replace(/<table>/g, '<div class="table-scroll" tabindex="0"><table>')
           .replace(/<\/table>/g, '</table></div>')
           .replace(/<pre>/g, '<pre tabindex="0">')
           .replace(/<img /g, '<img loading="lazy" decoding="async" ');
-        const inner = articleHtml(post, bodyHtml);
+        const inner = articleHtml(post, bodyHtml, sections);
         const html = injectRoot(injectMeta(template, meta), inner);
         await writeFileEnsured(path.join(dist, 'writing', post.slug, 'index.html'), html);
       }

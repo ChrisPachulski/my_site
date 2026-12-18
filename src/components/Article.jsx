@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { getAdjacent, getCachedBody, loadPostBody } from '../lib/blog.js';
 import { articlePath } from '../lib/router.js';
+import { MIN_SECTIONS, sectionsOf } from '../lib/toc.js';
 
 function stripLeadingH1(body) {
   return body.replace(/^[\s\n]*#\s+[^\n]+\n+/, '');
@@ -19,6 +20,78 @@ const MD_COMPONENTS = {
   pre: (props) => <pre tabIndex={0} {...props} node={undefined} />,
   img: (props) => <img loading="lazy" decoding="async" {...props} node={undefined} />,
 };
+
+// The same components, plus an id on each h2 so the contents rail can link to it. The id comes
+// from the line the heading sits on, which sectionsOf read from the same markdown.
+function withSectionIds(sections) {
+  if (!sections.length) return MD_COMPONENTS;
+  const idAt = new Map(sections.map((s) => [s.line, s.id]));
+  return {
+    ...MD_COMPONENTS,
+    h2: ({ node, ...props }) => <h2 id={idAt.get(node?.position?.start.line)} {...props} />,
+  };
+}
+
+// Where a reader is: the last section whose heading has passed a line near the top of the
+// window. Before the first heading nothing is marked.
+function useCurrentSection(sections, enabled) {
+  const [current, setCurrent] = useState(null);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const heads = sections.map((s) => document.getElementById(s.id));
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const line = Math.min(window.innerHeight * 0.3, 280);
+      let at = null;
+      for (let i = 0; i < heads.length; i += 1) {
+        if (!heads[i]) continue;
+        if (heads[i].getBoundingClientRect().top > line) break;
+        at = sections[i].id;
+      }
+      setCurrent(at);
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    measure();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
+  }, [sections, enabled]);
+  return current;
+}
+
+// The rail beside a long article: its sections, the one being read marked. Shown by CSS only
+// where the window has room for it beside the text (styles.css, .article-toc).
+function Contents({ sections, current }) {
+  const listRef = useRef(null);
+  // A rail taller than the window scrolls on its own; keep the marked section in its view
+  // without scrolling the page (scrollIntoView would move the window too).
+  useEffect(() => {
+    const list = listRef.current;
+    const link = current && list?.querySelector('[aria-current]');
+    if (!link || list.scrollHeight <= list.clientHeight) return;
+    const top = link.offsetTop - list.offsetTop;
+    if (top < list.scrollTop || top + link.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = top - list.clientHeight / 3;
+    }
+  }, [current]);
+  return (
+    <nav className="article-toc" aria-labelledby="article-toc-label">
+      <div id="article-toc-label" className="article-toc-label mono">Contents</div>
+      <ol ref={listRef} className="article-toc-list">
+        {sections.map((s) => (
+          <li key={s.id}>
+            <a href={`#${s.id}`} aria-current={s.id === current ? 'location' : undefined}>{s.text}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
 
 // Italic Pivot Rule (DESIGN.md): exactly one operative word per headline is
 // italicized and tinted plasma-violet. Each post may declare its `pivot` in
@@ -71,6 +144,12 @@ export default function Article({ post, mode = 'page', onNavigate }) {
     };
   }, [post]);
 
+  const markdown = body ? stripLeadingH1(body) : '';
+  const sections = useMemo(() => (mode === 'page' ? sectionsOf(markdown) : []), [markdown, mode]);
+  const components = useMemo(() => withSectionIds(sections), [sections]);
+  const hasRail = sections.length >= MIN_SECTIONS;
+  const current = useCurrentSection(sections, hasRail);
+
   useEffect(() => {
     if (mode === 'page' && articleRef.current) {
       articleRef.current.focus({ preventScroll: true });
@@ -86,7 +165,7 @@ export default function Article({ post, mode = 'page', onNavigate }) {
   return (
     <article
       ref={articleRef}
-      className={`article-doc article-doc--${mode}`}
+      className={`article-doc article-doc--${mode}${hasRail ? ' has-toc' : ''}`}
       tabIndex={-1}
       aria-labelledby="article-title"
     >
@@ -120,11 +199,13 @@ export default function Article({ post, mode = 'page', onNavigate }) {
         </aside>
       )}
 
+      {hasRail && <Contents sections={sections} current={current} />}
+
       <div className="article-content" aria-busy={body === null || undefined}>
         {body === null ? (
           <p className="dim">Loading…</p>
         ) : body ? (
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={MD_COMPONENTS}>{stripLeadingH1(body)}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{markdown}</ReactMarkdown>
         ) : (
           <p className="dim">Article body not found.</p>
         )}
