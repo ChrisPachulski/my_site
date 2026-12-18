@@ -6,6 +6,8 @@ excerpt: "A desktop client for the One Piece Card Game with a duel against an AI
 
 # Every Card Owned
 
+*Update, Dec 2026: the scope below changed. On December 17 I dropped the no-store rule. Version 0.4.0 has a Store, set packs and Berries you earn by playing, and every card in the 64 listed sets stays playable in constructed whatever you own. The duel table is HTML and CSS now, not PixiJS on WebGPU, and network play landed: a friend on a phone finds a match over Wi-Fi. The engine still never shows a seat a card it may not see.*
+
 Grandline is a desktop client for the One Piece Card Game that I'm building for myself. It's personal, it isn't distributed, and it's a standalone desktop program: a Tauri 2 app with TypeScript screens drawn through PixiJS on WebGPU, talking to a rules engine and an AI that run as their own process. Today it plays a duel against the AI, and it has a front screen, deck pick, a deck builder, and a collection.
 
 The scope fits in two lines of my project notes. In: the duel, decks and the deck builder, a collection with every card owned, the Guided First Game, Options. Dropped: store, packs, currencies, Voyage, bounties, Wanted Posters.
