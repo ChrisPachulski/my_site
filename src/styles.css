@@ -46,6 +46,13 @@
   --text-label-sm: 0.6875rem;  /* 11 — chip text, fact-list key, table head, fine labels */
   --text-mini:     0.6875rem;  /* 11 — nav idx, commit hash/when, article meta (mono only); the label ramp's floor */
 
+  /* The article page's reading type grows with the window from 1040px:
+     17px there (the old lede size), 20 at 1717, 24 by 2600. The measure is
+     in that size, so the column widens with it and stays at about 72
+     characters a line (DESIGN.md, Body). */
+  --text-read:    clamp(1.0625rem, 0.774rem + 0.443vw, 1.5rem);
+  --measure:      calc(var(--text-read) * 32);
+
   /* Letter-spacing tokens — by role, not by value. */
   --tracking-tighter: -0.02em;
   --tracking-tight:   -0.015em;
@@ -1313,13 +1320,15 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
   display: block;
   outline: none;
 }
-/* The page column is the reading measure: 33rem of the 17px body runs about
-   70 characters a line (DESIGN.md: 65 to 75). Code blocks and tables scroll
-   inside it; images scale down whole. */
+/* The page column is the reading measure (--measure, about 72 characters
+   a line at any width). Code blocks and tables scroll inside it; images
+   scale down whole. From 1040px the page becomes a grid (ARTICLE PAGE,
+   WIDE below). */
 .article-doc--page {
-  max-width: 33rem;
+  max-width: var(--measure);
   margin: 0 auto;
 }
+.article-toc { display: none; }
 .article-doc--modal {
   padding: 8px 0;
 }
@@ -1636,6 +1645,106 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
   .article-doc--page { max-width: 100%; }
 }
 
+/* ═══════ ARTICLE PAGE, WIDE ═══════
+   From 1040px the article page is three columns: a left margin, the text at
+   its measure, and a right margin as wide as the left. The text stays centred
+   in the window; the title block runs from the text's left edge across the
+   right margin, so a long title sets in two or three lines instead of four.
+   From 1200px a post with several sections gets its contents in the left
+   margin (Article.jsx, Contents), sticky under the nav, marking the section
+   being read. */
+@media (min-width: 701px) {
+  .article-doc--page .article-content { font-size: var(--text-read); }
+}
+@media (min-width: 1040px) {
+  .article-shell { padding: clamp(104px, 7vw, 144px) clamp(20px, 3vw, 56px) 96px; }
+  .article-doc--page {
+    --rail: clamp(13rem, 13vw, 19rem);
+    --rail-gap: clamp(2.5rem, 4.5vw, 6rem);
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, var(--rail)) min(100%, var(--measure)) minmax(0, var(--rail));
+    grid-template-areas:
+      "rail head head"
+      "rail note ."
+      "rail body ."
+      ".    foot foot";
+    column-gap: var(--rail-gap);
+    justify-content: center;
+  }
+  .article-doc--page .article-head { grid-area: head; padding: 0 0 clamp(32px, 2.6vw, 48px); }
+  .article-doc--page .article-addendum { grid-area: note; }
+  .article-doc--page .article-content { grid-area: body; padding: clamp(36px, 2.8vw, 52px) 0 40px; }
+  .article-doc--page .article-foot { grid-area: foot; }
+  .article-doc--page .article-title {
+    font-size: clamp(3rem, 1.96rem + 1.59vw, 4.5rem);   /* 48 at 1040, 59 at 1717, 72 at 2560 */
+    margin-bottom: 28px;
+    max-width: 24em;
+  }
+  .article-doc--page .article-content h2 { font-size: 1.55em; margin: 1.9em 0 0.5em; }
+  .article-doc--page .article-content h3 { font-size: 1.3em; margin: 1.7em 0 0.4em; }
+  .article-doc--page .article-content h4 { font-size: 1.05em; }
+  /* Code and tables follow the reading size, never under their old sizes. */
+  .article-doc--page .article-content pre { font-size: max(var(--text-body-xs), calc(var(--text-read) * 0.76)); }
+  .article-doc--page .article-content table { font-size: max(var(--text-body-2xs), calc(var(--text-read) * 0.82)); line-height: var(--leading-comfort); }
+  .article-doc--page .article-content th { font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.6)); }
+  .article-doc--page .article-adj-title { font-size: max(var(--text-lede), calc(var(--text-read) * 1.05)); }
+}
+/* A post that opens on a heading starts at the column's top, not a heading's
+   gap below the rule. */
+.article-doc--page .article-content > :first-child { margin-top: 0; }
+/* A heading reached from the contents lands under the fixed nav with room to breathe. */
+.article-content h2[id] { scroll-margin-top: 28px; }
+
+@media (min-width: 1200px) {
+  .article-doc--page .article-toc {
+    grid-area: rail;
+    align-self: start;
+    position: sticky;
+    top: 112px;
+    max-height: calc(100vh - 136px);
+    display: flex; flex-direction: column;
+    /* Lines up with the title block's first row. */
+    padding-top: 4px;
+  }
+}
+.article-toc-label {
+  font-size: var(--text-label-sm); letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--ink-dim);
+  margin-bottom: 14px;
+}
+.article-toc-list {
+  list-style: none; margin: 0; padding: 0 6px 0 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--line-bright) 70%, transparent) transparent;
+}
+.article-toc-list a {
+  position: relative;
+  display: block;
+  padding: 0.42em 0 0.42em 1.5em;
+  font-size: max(var(--text-body-2xs), calc(var(--text-read) * 0.78));
+  line-height: var(--leading-normal);
+  color: var(--ink-dim);
+  text-decoration: none;
+  text-wrap: pretty;
+  transition: color 0.2s cubic-bezier(.2,.7,.2,1);
+}
+/* The tick before each entry: a short hairline, drawn longer in the accent
+   for the section being read. */
+.article-toc-list a::before {
+  content: "";
+  position: absolute; left: 0; top: calc(0.42em + 0.62lh);
+  width: 0.55em; height: 1px;
+  background: var(--line-bright);
+  transition: width 0.25s cubic-bezier(.2,.7,.2,1), background-color 0.25s cubic-bezier(.2,.7,.2,1);
+}
+.article-toc-list a:hover { color: var(--ink); }
+.article-toc-list a[aria-current] { color: var(--ink); }
+.article-toc-list a[aria-current]::before { width: 1.05em; height: 2px; background: var(--accent); }
+/* Inset ring: the list scrolls, and an outer ring would be clipped at its edges. */
+.article-toc-list a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 2px; color: var(--ink); }
+
 /* Parchment polish: inline code on cream needs a touch more contrast, the
    block-pre surface should be tinted toward warm-stone (not bg-deep cream)
    so it reads as a code zone, and blockquote leans burgundy not violet. */
@@ -1662,7 +1771,9 @@ html[data-theme="light"] .article-content blockquote {
   .article-modal-close { transition-duration: 1ms; }
   .article-back .back-arrow,
   .notfound-arrow,
-  .article-adj { transition-duration: 1ms; }
+  .article-adj,
+  .article-toc-list a,
+  .article-toc-list a::before { transition-duration: 1ms; }
 }
 
 /* ═══════ CONTACT ═══════ */
@@ -2383,7 +2494,7 @@ html[data-vibe="cyberpunk"] .izzet-card.izzet-blue .fact-list .fact .accent {
   .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
   /* Screen-only chrome: the fixed nav (and the skip link inside it) would be
      stamped over the text of every printed page. */
-  .nav, .article-modal-close { display: none !important; }
+  .nav, .article-modal-close, .article-toc { display: none !important; }
   .article-shell { padding-top: 0; }
   .article-shell ~ .contact { display: none; }
   /* Paper cannot scroll: wrap long code lines and show whole tables. */
