@@ -202,7 +202,7 @@ function ogCardTree({ title, pivot, date, read, cats }) {
       ),
       div(
         { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
-        'chris@wizards',
+        'chris@home',
         div({ style: {
           width: '8px', height: '8px', borderRadius: '50%',
           background: C.plasmaViolet,
