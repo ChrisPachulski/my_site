@@ -494,8 +494,8 @@ function VictoryScreen({ onContinue, expired }) {
             : 'Counter resolved, six damage stuck. The site below was built by the wizard who cast MTGBAN.'}
         </p>
         <div className="gm-victory-tags">
-          <span>WotC Senior Economic Analyst</span>
-          <span>MTGBAN co-founder · $1.2M ARR</span>
+          <span>Agent Systems &amp; Data Platforms</span>
+          <span>MTGBAN co-founder · 500+ paying subs</span>
           <span>7+ yrs shipping data systems</span>
         </div>
         <button ref={ctaRef} type="button" className="gm-victory-cta" onClick={onContinue}>

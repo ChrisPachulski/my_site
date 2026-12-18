@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import Hero from './components/Hero.jsx';
 import { About, Skills, Feature } from './components/AboutSkills.jsx';
@@ -9,6 +9,7 @@ import ThemeSwitch from './components/ThemeSwitch.jsx';
 import { useRoute, articlePath } from './lib/router.js';
 import { getPost } from './lib/blog.js';
 import modeWipe from './lib/modeWipe.js';
+import { grower, takeOrigin } from './lib/growPanel.js';
 import './components/effects.css';
 
 // Guarded like World's loader below: a failed script or stylesheet request drops the game's tile instead
@@ -57,7 +58,7 @@ function dropSplit() {
 const ACCENT = 'violet';
 const MODE_STORAGE_KEY = 'display-mode';
 const TRANSITION_MS = 520;
-const HOME_TITLE = 'Chris Pachulski — Senior Economic Analyst';
+const HOME_TITLE = 'Chris Pachulski · Agent Systems & Data Platforms';
 // Route-dependent head tags the build writes into each URL's own HTML file.
 const HEAD_TAGS = 'meta[name="description"], meta[name="robots"], link[rel="canonical"], meta[property^="og:"], meta[name^="twitter:"], script[type="application/ld+json"]';
 
@@ -97,14 +98,108 @@ function applyMode(mode) {
 // Hydration-aware flag: false on the server and during hydration, true once the client has it.
 const noop = () => () => {};
 
+// A jump to a home section keeps aiming at it while the page above it is still laying out: coming
+// from an article or the 404, the game's tile (its own chunk) lands above the sections a few frames
+// after the jump starts and pushes them down, and a smooth scroll does not follow its target. The
+// aim is held until the visitor scrolls, presses or types, or for 1.5 s.
+let stopLanding = () => {};
+function landOn(id) {
+  stopLanding();
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ block: 'start' });                                 // smooth by CSS scroll-behavior, which honours reduced motion
+  const main = document.getElementById('main-content');
+  if (!main || !('ResizeObserver' in window)) return;
+  const docTop = () => el.getBoundingClientRect().top + window.scrollY;
+  let aim = docTop();
+  const ro = new ResizeObserver(() => {
+    const now = docTop();
+    if (Math.abs(now - aim) < 1) return;
+    aim = now;
+    el.scrollIntoView({ block: 'start' });
+  });
+  ro.observe(main);
+  const inputs = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+  const stop = () => {
+    ro.disconnect();
+    clearTimeout(timer);
+    inputs.forEach((t) => window.removeEventListener(t, stop, true));
+    stopLanding = () => {};
+  };
+  inputs.forEach((t) => window.addEventListener(t, stop, { capture: true, passive: true }));
+  const timer = setTimeout(stop, 1500);
+  stopLanding = stop;
+}
+
 const NAV = [
-  { id: 'home',      label: 'Home' },
-  { id: 'about',     label: 'About' },
-  { id: 'skills',    label: 'Skills' },
-  { id: 'portfolio', label: 'Work' },
-  { id: 'resume',    label: 'Resume' },
-  { id: 'writing',   label: 'Writing' },
+  { id: 'home',      label: 'Home',    num: '~' },
+  { id: 'about',     label: 'About',   num: '01' },
+  { id: 'skills',    label: 'Skills',  num: '02' },
+  { id: 'portfolio', label: 'Work',    num: '03' },
+  { id: 'resume',    label: 'Resume',  num: '04' },
+  { id: 'writing',   label: 'Writing', num: '05' },
 ];
+
+// Where the bar has no room for the section links (styles.css hides them under 62.5em), they sit
+// behind one labelled button instead, in a list that grows out of the button's corner
+// (effects.css). A disclosure, not a menu widget: the links stay links. Escape, a click outside,
+// focus leaving it, or a choice closes it.
+function SectionMenu({ active, onPick }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  const btnRef = useRef(null);
+  const listRef = useRef(null);
+  const byKey = useRef(false);
+  useEffect(() => {
+    if (!open) return;
+    if (byKey.current) listRef.current?.querySelector('a')?.focus();
+    const onDown = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      btnRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  return (
+    <div
+      className="nav-menu-wrap"
+      ref={wrapRef}
+      onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+    >
+      <button
+        ref={btnRef}
+        type="button"
+        className="nav-menu-btn"
+        aria-expanded={open}
+        aria-controls="nav-menu"
+        onClick={(e) => { byKey.current = e.detail === 0; setOpen((o) => !o); }}
+      >
+        Menu <span className="nav-menu-caret" aria-hidden="true">▾</span>
+      </button>
+      <ul className="nav-menu" id="nav-menu" ref={listRef} data-open={open || undefined} aria-label="Sections">
+        {NAV.map((n) => (
+          <li key={n.id}>
+            <a
+              href={`/#${n.id}`}
+              aria-current={active === n.id ? 'location' : undefined}
+              tabIndex={open ? undefined : -1}
+              onClick={(e) => { setOpen(false); onPick(e, `#${n.id}`); }}
+            >
+              <span className="num" aria-hidden="true">{n.num}</span>
+              <span>{n.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 function Nav({ active, onHome, mode, onModeChange }) {
   const [scrolled, setScrolled] = useState(false);
@@ -137,6 +232,8 @@ function Nav({ active, onHome, mode, onModeChange }) {
             <span>{n.label}</span>
           </a>
         ))}
+        {/* After the bar's own links, so the walk HUD's first .nav match is still the bar's link. */}
+        <SectionMenu active={active} onPick={handleNav} />
         <ThemeSwitch mode={mode} onChange={onModeChange} />
         <a href="/#contact" className="cta" onClick={(e) => handleNav(e, '#contact')}>Contact</a>
       </div>
@@ -184,12 +281,12 @@ function ArticlePage({ post, navigate, mode, onModeChange }) {
   );
 }
 
-function NotFoundPage({ navigate, mode, onModeChange }) {
+function NotFoundPage({ slug, navigate, mode, onModeChange }) {
   return (
     <>
       <Nav active="writing" onHome={(hash) => navigate(`/${hash}`)} mode={mode} onModeChange={onModeChange} />
       <main id="main-content" tabIndex={-1} className="article-shell">
-        <NotFound onNavigate={navigate} />
+        <NotFound onNavigate={navigate} slug={slug} />
       </main>
       <Contact />
     </>
@@ -200,6 +297,21 @@ function ArticleModal({ post, onClose, navigate }) {
   const backdropRef = useRef(null);
   const dialogRef = useRef(null);
   const lastFocus = useRef(null);
+  const growRef = useRef(null);
+  // Escape, the close button and a click outside fold the reader back into its tile first
+  // (lib/growPanel.js); the browser's Back closes it at once.
+  const close = useCallback(() => {
+    if (growRef.current) growRef.current.close(onClose);
+    else onClose();
+  }, [onClose]);
+
+  // Before the first paint: the reader starts on the tile that opened it, when there is one.
+  useLayoutEffect(() => {
+    const g = grower(dialogRef.current, backdropRef.current);
+    growRef.current = g;
+    g.open(takeOrigin(post.slug));
+    return () => { g.cancel(); growRef.current = null; };
+  }, [post.slug]);
 
   useEffect(() => {
     lastFocus.current = document.activeElement;
@@ -209,7 +321,7 @@ function ArticleModal({ post, onClose, navigate }) {
     const backdrop = backdropRef.current;
     const behind = [...backdrop.parentElement.children].filter((el) => el !== backdrop);
     behind.forEach((el) => { el.inert = true; });
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
     window.addEventListener('keydown', onKey);
     if (dialogRef.current) dialogRef.current.focus({ preventScroll: true });
     return () => {
@@ -220,13 +332,13 @@ function ArticleModal({ post, onClose, navigate }) {
         lastFocus.current.focus({ preventScroll: true });
       }
     };
-  }, [onClose]);
+  }, [close]);
 
   return (
     <div
       ref={backdropRef}
       className="article-modal-backdrop"
-      onClick={onClose}
+      onClick={close}
       role="presentation"
     >
       <div
@@ -241,7 +353,7 @@ function ArticleModal({ post, onClose, navigate }) {
         <button
           className="article-modal-close"
           type="button"
-          onClick={onClose}
+          onClick={close}
           aria-label="Close article"
         >
           <span aria-hidden="true">×</span>
@@ -338,7 +450,9 @@ export default function App() {
 
   useEffect(() => {
     if (!onHomePage) return;
-    const ids = ['home','about','skills','portfolio','resume','writing','contact'];
+    // MTGBAN (#feature) is featured work, so while it holds the screen the nav marks Work.
+    const ids = ['home','about','skills','feature','portfolio','resume','writing','contact'];
+    const NAV_OF = { feature: 'portfolio' };
     // Deterministic active-section detection from scroll position. The
     // IntersectionObserver this replaced used rootMargin '-72px 0px -100%
     // 0px' which resolves to a degenerate (negative-height) root rect and
@@ -357,10 +471,14 @@ export default function App() {
         const el = document.getElementById(id);
         if (!el) continue;
         const rect = el.getBoundingClientRect();
-        if (rect.top - TRIP_LINE <= 0) current = id;
+        if (rect.top - TRIP_LINE <= 2) current = id;              // a section scrolled to its anchor sits at 80 px give or take a fraction
         else break;
       }
-      setActive(current);
+      // At the foot of the page the last section holds the screen, though on a tall window its
+      // top never reaches the trip-line.
+      const foot = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      if (foot && document.getElementById('contact')) current = 'contact';
+      setActive(NAV_OF[current] ?? current);
     };
     const onScroll = () => {
       if (raf) return;
@@ -388,8 +506,13 @@ export default function App() {
     return () => { on = false; };
   }, [onHomePage, World]);
 
+  // A section asked for from another page: the jump waits for the home page to be on screen.
+  const jumpRef = useRef(null);
   useEffect(() => {
     if (route.name !== 'home') return;
+    const id = jumpRef.current;
+    jumpRef.current = null;
+    if (id) { landOn(id); return; }
     const hash = window.location.hash;
     if (!hash) return;
     const el = document.querySelector(hash);
@@ -440,14 +563,10 @@ export default function App() {
         navClickRef.current = { id, until: performance.now() + 1100 };
       }
       if (route.name !== 'home') {
+        jumpRef.current = id || null;
         navigate('/');
-        requestAnimationFrame(() => {
-          const el = document.querySelector(target);
-          if (el) el.scrollIntoView({ block: 'start' });  // smoothness comes from CSS scroll-behavior, which honours reduced motion
-        });
-      } else {
-        const el = document.querySelector(target);
-        if (el) el.scrollIntoView({ block: 'start' });
+      } else if (id) {
+        landOn(id);
       }
     } else {
       // A new page (Older/Newer, a 404 suggestion, or leaving the modal for
@@ -481,7 +600,7 @@ export default function App() {
   if (route.name === 'article') {
     const post = getPost(route.slug);
     if (!post) {
-      page = <NotFoundPage navigate={handleHomeNav} mode={mode} onModeChange={handleModeChange} />;
+      page = <NotFoundPage slug={route.slug} navigate={handleHomeNav} mode={mode} onModeChange={handleModeChange} />;
     } else if (flowMode === 'modal') {
       modal = <ArticleModal post={post} onClose={back} navigate={handleHomeNav} />;
     } else {

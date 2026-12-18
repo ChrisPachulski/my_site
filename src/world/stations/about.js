@@ -59,8 +59,14 @@ export const cams = {
 };
 
 // What the document camera fits to the room side of the screen (SPEC Phase 8, engine.js fit()):
-// the grimoire on its stand and the shelf of dachshunds behind it. A box in this station's frame.
-export const subject = { min: [-1.3, 0, -3.5], max: [1.3, 2.4, -1.24] };
+// the open book on the lectern's desk, and the three dachshunds on the ledge behind it. Two boxes in
+// this station's frame, round the props themselves: a box round the whole bay (floor to ledge, mouth
+// to back wall) fitted the bay, so on a wide screen the book was a fifth of the room's side and its
+// type 7 px at 2560. The column under the desk and the floor seal fall below the frame.
+export const subject = [
+  { min: [-0.72, 0.88, -1.85], max: [0.72, 1.82, -1.24] },
+  { min: [-0.8, 2.2, -3.45], max: [0.8, 2.44, -3.25] },                 // to the dogs' ears, so the frame's top never cuts them
+];
 
 export const notes = {
   see: 'An open grimoire standing up on a dark monolithic lectern in the sapphire-lit west bay, tilted 60 degrees toward the walker: the About headline on the left page, the six facts on the right, three dachshund figurines on the ledge behind.',
@@ -148,43 +154,77 @@ function leftLayout(ctx, w, h) {
   while (s > FIT_MIN && end(s) > h - 8 * u) s = Math.max(FIT_MIN, s - 0.025);
   const v = u * s;                                                     // the page's type unit
   const last = pivotWrap(scratch, rig, content.about.headline, pad, 25 * u, w - 2 * pad, 13 * v, 13 * v, ui.ink, ui.accent);
-  return { u, v, pad, paras, last, w };
+  return { u, v, pad, paras, last, w, end: end(s) };
 }
 
-// The headline as a slip over the left page (x0, y0: its top left in page pixels), so it can be
-// hidden while the page beside the room carries the same words (docHide).
-function headSlip(ctx, lay, x0, y0) {
+// The left page with the headline hidden (document mode, where the page beside the frame carries
+// it): the first paragraph takes the page from the top, under a short sapphire rule level with the
+// right page's first rule, set as large as the page holds up to DOC_MAX times its size beside the
+// headline. Without this the paragraph stayed at the foot and the top half of the page was blank.
+const DOC_MAX = 1.6;
+function docLayout(ctx, w, h) {
+  const { rig, content } = ctx;
+  const u = w / 100;
+  const pad = 11 * u;
+  const rule = FACT_PAGE.top * u;
+  const paras = content.about.paragraphs.slice(0, 1);
+  const scratch = document.createElement('canvas').getContext('2d');
+  const end = (s) => {
+    scratch.font = rig.font('sans', 3.55 * u * s);
+    return rule + 9 * u * s + paras.reduce((n, p) => n + rig.wrap(scratch, p, w - 2 * pad).length * 5.5 * u * s + 3.5 * u * s, 0);
+  };
+  let s = DOC_MAX;
+  while (s > FIT_MIN && end(s) > h - 8 * u) s = Math.max(FIT_MIN, s - 0.025);
+  return { u, v: u * s, pad, paras, rule, end: end(s) };
+}
+
+// The page's ground and seal, and a run of paragraphs from the first baseline y at type unit v.
+function pageGround(ctx, g, w, h) {
+  const { rig, palette } = ctx;
+  const u = w / 100;
+  g.fillStyle = pageColour(ctx);
+  g.fillRect(0, 0, w, h);
+  seal(g, 4 * u, 4 * u, w - 8 * u, h - 8 * u, rig.alpha(palette.role.sapphire, 0.55), 0.18 * u, 5 * u);
+}
+function paragraphs(ctx, g, paras, pad, y, v, w) {
+  const { rig, palette } = ctx;
+  g.font = rig.font('sans', 3.55 * v);
+  for (const para of paras) {
+    for (const line of rig.wrap(g, para, w - 2 * pad)) {
+      rig.text(g, line, pad, y, { font: rig.font('sans', 3.55 * v), color: palette.ui.inkDim });
+      y += 5.5 * v;
+    }
+    y += 3.5 * v;
+  }
+}
+
+// The left page as walk mode reads it: the headline, the rule under it and the paragraph. It is a
+// slip over the page (x0, y0: its top left in page pixels, lw: the page's width), hidden while the
+// page beside the room carries the same headline (docHide), which uncovers docPage under it.
+function walkSlip(ctx, lay, x0, y0, lw, lh) {
   const { rig, palette, content } = ctx;
   const ui = palette.ui;
-  return (g, w, h) => {
-    g.fillStyle = pageColour(ctx);
-    g.fillRect(0, 0, w, h);
-    pivotWrap(g, rig, content.about.headline, lay.pad - x0, 25 * lay.u - y0, lay.w - 2 * lay.pad, 13 * lay.v, 13 * lay.v, ui.ink, ui.accent);
+  return (g) => {
+    g.save();
+    g.translate(-x0, -y0);
+    pageGround(ctx, g, lw, lh);
+    pivotWrap(g, rig, content.about.headline, lay.pad, 25 * lay.u, lay.w - 2 * lay.pad, 13 * lay.v, 13 * lay.v, ui.ink, ui.accent);
+    g.fillStyle = rig.alpha(palette.role.sapphire, 0.7);
+    g.fillRect(lay.pad, lay.last + 7 * lay.v, 14 * lay.u, 0.35 * lay.u);
+    paragraphs(ctx, g, lay.paras, lay.pad, lay.last + 16 * lay.v, lay.v, lw);
+    g.restore();
   };
 }
 
-// The left page itself: ground, seal, the rule under the headline and the paragraph; the headline
-// is a slip laid over it (headSlip).
+// The left page itself, as document mode shows it (docLayout); walk mode's slip lies over it.
 function leftPage(ctx) {
   const { rig, palette } = ctx;
-  const ui = palette.ui;
   return (g, w, h) => {
-    const u = w / 100;
-    g.fillStyle = pageColour(ctx);
-    g.fillRect(0, 0, w, h);
-    seal(g, 4 * u, 4 * u, w - 8 * u, h - 8 * u, rig.alpha(palette.role.sapphire, 0.55), 0.18 * u, 5 * u);
-    const { v, pad, paras, last } = leftLayout(ctx, w, h);
+    const d = docLayout(ctx, w, h);
+    pageGround(ctx, g, w, h);
     g.fillStyle = rig.alpha(palette.role.sapphire, 0.7);
-    g.fillRect(pad, last + 7 * v, 14 * u, 0.35 * u);
-    g.font = rig.font('sans', 3.55 * v);
-    let y = last + 16 * v;
-    for (const para of paras) {
-      for (const line of rig.wrap(g, para, w - 2 * pad)) {
-        rig.text(g, line, pad, y, { font: rig.font('sans', 3.55 * v), color: ui.inkDim });
-        y += 5.5 * v;
-      }
-      y += 3.5 * v;
-    }
+    g.fillRect(d.pad, d.rule, 14 * d.u, 0.35 * d.u);
+    paragraphs(ctx, g, d.paras, d.pad, d.rule + 9 * d.v, d.v, w);
   };
 }
 
@@ -353,20 +393,22 @@ export function build(ctx) {
   L.add(lleaf);
   rig.sign(lleaf, PAGE_W - 0.004, PAGE_D - 0.004, leftPage(ctx), { ppm: PPM, emissive: glowPage });
   {
-    // The headline slip, hidden while the document camera is on this station, where the page
-    // beside the frame carries the same words; the engine toggles it, so walk mode still reads it.
+    // Walk mode's page (headline, rule, paragraph) as a slip over the text block of both layouts,
+    // hidden while the document camera is on this station, where the page beside the frame carries
+    // the headline; the engine toggles it, so walk mode still reads it.
     const lw = Math.max(2, Math.round((PAGE_W - 0.004) * PPM));                  // the page canvas, as rig.sign sizes it
     const lh = Math.max(2, Math.round((PAGE_D - 0.004) * PPM));
     const lay = leftLayout(ctx, lw, lh);
+    const doc = docLayout(ctx, lw, lh);
     const lm = (PAGE_W - 0.004) / lw;                                             // metres a page pixel
     const x0 = Math.round(lay.pad - lay.u);
     const x1 = Math.round(lw - lay.pad + lay.u);
-    const y0 = Math.round(25 * lay.u - 13 * lay.v);
-    const y1 = Math.round(lay.last + 13 * lay.v * 0.4);
+    const y0 = Math.round(Math.min(25 * lay.u - 13 * lay.v, doc.rule - lay.u));
+    const y1 = Math.round(Math.min(lh - 6 * lay.u, Math.max(doc.end, lay.end) + lay.u));
     const docHidden = new THREE.Group();
     docHidden.userData.docHide = true;
     lleaf.add(docHidden);
-    rig.sign(docHidden, (x1 - x0) * lm, (y1 - y0) * lm, headSlip(ctx, lay, x0, y0), {
+    rig.sign(docHidden, (x1 - x0) * lm, (y1 - y0) * lm, walkSlip(ctx, lay, x0, y0, lw, lh), {
       ppm: PPM, x: ((x0 + x1) / 2 / lw - 0.5) * (PAGE_W - 0.004), y: (0.5 - (y0 + y1) / 2 / lh) * (PAGE_D - 0.004), z: 0.0006, emissive: glowPage,
     });
   }

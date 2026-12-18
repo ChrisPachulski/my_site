@@ -33,6 +33,36 @@ html[data-vibe] .resume-toggle[data-glide] > button.active { background: transpa
 .projects-tabs > .glide::before { clip-path: inset(calc(100% - var(--g-b) - 2px) var(--g-r) var(--g-b) var(--g-l)); }
 html .projects-tabs[data-glide] > button.active:not(:focus-visible) { border-bottom-color: transparent; }
 
+/* ── A case study's foot (Sections.jsx, Projects) ──
+   The end of a long detail is where the reader is, so the next move is there too: close it, or go
+   on to the next case study, which opens at the top of the screen. */
+.project-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: stretch; justify-content: space-between; gap: 12px 24px; padding-top: 24px; border-top: 1px solid color-mix(in oklab, var(--line-bright) 45%, transparent); }
+.project-foot-close { align-self: center; }
+.project-foot-close .arrow { display: inline-block; transition: transform 0.25s cubic-bezier(.2,.7,.2,1); }
+.project-foot-close:hover .arrow { transform: translateY(-3px); }
+.project-foot-next {
+  display: grid; grid-template-columns: 1fr auto; column-gap: 16px; row-gap: 6px; align-items: center;
+  max-width: min(100%, 460px); padding: 12px 16px; text-align: right; cursor: pointer;
+  background: none; border: 1px solid color-mix(in oklab, var(--line-bright) 60%, transparent); border-radius: 2px; color: var(--ink);
+  transition: border-color 0.2s, background-color 0.2s, box-shadow 0.25s;
+}
+.project-foot-label { font-family: var(--mono); font-size: var(--text-label-sm); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-mute); }
+.project-foot-title { grid-column: 1; font-family: var(--serif); font-size: 1.125rem; line-height: var(--leading-normal); transition: color 0.2s; }
+.project-foot-n { font-family: var(--mono); font-size: var(--text-label); color: var(--ink-mute); }
+.project-foot-arrow { grid-column: 2; grid-row: 1 / span 2; font-family: var(--mono); color: var(--accent); transition: transform 0.25s cubic-bezier(.2,.7,.2,1); }
+.project-foot-next:hover, .project-foot-next:focus-visible { border-color: var(--accent); background-color: color-mix(in oklab, var(--accent) 6%, transparent); box-shadow: 0 0 0 1px var(--accent-soft), 0 0 32px var(--accent-soft); outline: none; }
+.project-foot-next:hover .project-foot-title, .project-foot-next:focus-visible .project-foot-title { color: var(--accent); }
+.project-foot-next:hover .project-foot-arrow { transform: translateX(4px); }
+html[data-vibe="cyberpunk"] .project-foot-next { border-radius: 0; }
+@media (max-width: 780px) {
+  .project-foot { flex-direction: column-reverse; }
+  .project-foot-next { max-width: none; }
+  .project-foot-close { align-self: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-foot-close .arrow, .project-foot-arrow { transition: none; }
+}
+
 /* ── The mode wipe (lib/modeWipe.js) ── */
 html.mode-wiping::view-transition-old(root),
 html.mode-wiping::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
@@ -77,6 +107,85 @@ html .contact-form .btn-send[aria-disabled="true"]:focus-visible { border-color:
   .btn-send .send-fill, .btn-send .send-label { transition: opacity 100ms linear; }
   .btn-send[aria-disabled="true"] .send-run::before { animation: none; transform: none; width: 100%; }
 }
+
+/* ── The section menu (App.jsx, SectionMenu) ──
+   Only where the bar hides its section links. It grows out of the button's corner, in faster than
+   it goes out, and the closed list is out of the tab order and the accessibility tree. */
+.nav-menu-wrap { position: relative; display: none; }
+@media (max-width: 62.5em) { .nav-menu-wrap { display: block; } }
+@media (scripting: none) { .nav-menu-wrap { display: none !important; } }
+.nav-menu-btn {
+  position: relative; display: inline-flex; align-items: center; gap: 6px;
+  font: inherit; font-family: var(--mono); font-size: var(--text-label); color: var(--ink);
+  background: transparent; border: 1px solid var(--line-bright); border-radius: 2px;
+  padding: 9px 12px; cursor: pointer; transition: border-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.nav-menu-btn::after { content: ""; position: absolute; inset: -4px -2px; }            /* 44 px to a finger */
+.nav-menu-btn:hover, .nav-menu-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.nav-menu-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; }
+.nav-menu-caret { display: inline-block; font-size: 0.75em; transition: transform 200ms cubic-bezier(.2,.7,.2,1); }
+.nav-menu-btn[aria-expanded="true"] .nav-menu-caret { transform: rotate(180deg); }
+.nav-menu {
+  position: absolute; top: calc(100% + 10px); left: 0; z-index: 60;
+  min-width: 200px; margin: 0; padding: 6px; list-style: none;
+  background: var(--bg);                                               /* solid: the bar's own blur is its backdrop root */
+  border: 1px solid var(--line-bright); border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--accent-soft), 0 0 40px -12px var(--accent-soft);
+  transform-origin: top left;
+  opacity: 0; transform: scale(0.95) translateY(-4px); visibility: hidden; pointer-events: none;
+  transition: opacity 110ms linear, transform 110ms cubic-bezier(.4,0,1,1), visibility 0s linear 110ms;
+}
+.nav-menu[data-open] {
+  opacity: 1; transform: none; visibility: visible; pointer-events: auto;
+  transition: opacity 140ms linear, transform 190ms cubic-bezier(.2,.7,.2,1), visibility 0s;
+}
+.nav-menu a {
+  display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px;
+  font-family: var(--mono); font-size: var(--text-label); color: var(--ink-dim); border-radius: 2px;
+  transition: background 0.15s, color 0.15s;
+}
+.nav-menu a .num { width: 2ch; color: var(--ink-mute); font-size: var(--text-label-sm); }
+.nav-menu a:hover, .nav-menu a:focus-visible { background: var(--bg-elev); color: var(--ink); outline: none; }
+.nav-menu a:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
+.nav-menu a[aria-current] { color: var(--accent); }
+.nav-menu a[aria-current] .num { color: var(--accent); }
+html[data-vibe="cyberpunk"] .nav-menu, html[data-vibe="cyberpunk"] .nav-menu-btn { border-radius: 0; }
+html[data-vibe="cyberpunk"] .nav-menu { border-color: oklch(0.82 0.21 195 / 0.42); }
+@media (max-width: 25em) { .nav-links { gap: 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .nav-menu, .nav-menu[data-open] { transform: none; transition: opacity 100ms linear, visibility 0s linear 100ms; }
+  .nav-menu[data-open] { transition: opacity 100ms linear, visibility 0s; }
+}
+@media (forced-colors: active) { .nav-menu { border-color: CanvasText; } }
+
+/* ── Copy the address (Sections.jsx, CopyAddress) ──
+   Both icons share one cell; the outgoing one blurs and shrinks as the incoming one sharpens. */
+.fact-copy {
+  position: relative; flex: 0 0 auto; align-self: center; display: inline-flex; align-items: center; gap: 6px;
+  margin: -8px 0; padding: 6px 8px; min-height: 32px;
+  font: inherit; font-family: var(--mono); font-size: var(--text-label-sm); letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--ink-mute); background: transparent; border: 1px solid transparent; border-radius: 2px; cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+.fact-copy::before { content: ""; position: absolute; inset: -6px; }                     /* 44 px to a finger */
+.fact-copy:hover, .fact-copy:focus-visible { color: var(--accent); border-color: var(--line-bright); outline: none; }
+.fact-copy:focus-visible { border-color: var(--accent); }
+.fact-copy[data-state="copied"] { color: var(--accent); }
+.fact-copy-label { min-width: 6ch; }
+.fact-copy-icons { display: grid; width: 14px; height: 14px; }
+.fact-copy-icons svg { grid-area: 1 / 1; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: square;
+  transition: opacity 180ms linear, transform 180ms cubic-bezier(.2,.7,.2,1), filter 180ms linear; }
+.fact-copy .i-done { opacity: 0; transform: scale(0.8); filter: blur(4px); stroke-width: 1.8; }
+.fact-copy[data-state="copied"] .i-copy { opacity: 0; transform: scale(0.8); filter: blur(4px); }
+.fact-copy[data-state="copied"] .i-done { opacity: 1; transform: none; filter: none; }
+.fact-copy::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--accent); border-radius: inherit; opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .fact-copy[data-state="copied"]::after { animation: sentRing 420ms cubic-bezier(.2,.7,.2,1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fact-copy-icons svg { transform: none !important; filter: none !important; transition: opacity 100ms linear; }
+}
+@media (max-width: 700px) { .fact-list .fact .fact-copy { position: absolute; right: 0; top: 50%; margin: 0; transform: translateY(-50%); } }
 
 @media (forced-colors: active) {
   .glide::before, .btn-send .send-fill, .btn-send .send-run::before { forced-color-adjust: none; background: Highlight; }

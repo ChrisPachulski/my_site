@@ -15,8 +15,8 @@ import { INITIAL_STATE, MULLIGAN_OPENING, SETUP_EVENTS, COUNTER_EVENTS, EXPIRE_E
 import { topics } from '../lib/topics.js';
 // The stations whose capacities fall out of their own geometry export them (plain modules, no DOM).
 import { FIT_MIN, DOG_WORDS, FACT_PAGE } from './stations/about.js';
-import { MAX_ROWS } from './stations/skills.js';
-import { LIMITS as ENGINE } from './stations/engine.js';
+import { MAX_ROWS, BOARD } from './stations/skills.js';
+import { proofOf, PROOF } from '../lib/skillProof.js';
 
 // A headline as the stations read it: line breaks become spaces, plus the whole line as text.
 function headline({ before, pivot, after = '' }) {
@@ -24,22 +24,22 @@ function headline({ before, pivot, after = '' }) {
   return { before, pivot, after: flat, text: (before + pivot + flat).replace(/\s+/g, ' ').trim() };
 }
 
+const MONO_EM = 0.6;  // JetBrains Mono's advance, em (MONO below)
+
 // What the room can hold. The stations draw to these and check() holds the data to them, so a
 // content edit that would not fit fails `npm run build` (scripts/check-world-content.mjs) instead of
 // dropping the room in every visitor's browser. Each names where the room fixes it.
 export const LIMITS = {
   landings: 7,                      // the gallery's landings, one commit each (src/world/shell.js anchors(), galleryY)
   educationPlaques: 5,              // plaques 0.95 m apart on the education bay's 5 m back wall (stations/education.js)
-  // The projects vault (stations/projects.js): Open source on the upper tier, every other category
-  // on the lower, each tier as wide as the 4.7 m panel. A rack is n cards and n - 1 gaps plus a pad
-  // each end; racks on one tier stand `between` apart. Eight Open source cards fill the upper tier.
-  lecternRack: { openCards: 8, lowTierWidth: 4.7, card: 0.5, gap: 0.06, pad: 0.08, between: 0.34 },
-  writingLedge: 4,                  // covers a reading-room ledge holds: four featured below, the four newest others above (stations/writing.js)
-  // The contact wall sign (stations/contact.js), 3.3 x 1.85 m: with today's three-line lede three
-  // fact lines fit (the last baseline at 1.73 m); a value is mono 0.085 m type in 2.68 m; the first
-  // fact is the email, cut again under the mail slot in mono 0.1 m type (62% of its 0.16 m strip)
-  // with 6 px of tracking at 500 px a metre, in 2.6 m.
-  contact: { facts: 3, valueEm: 0.086, valueRoom: 2.68, slotEm: 0.1, slotTrack: 6 / 500, slotRoom: 2.6 },
+  // The projects exhibit (stations/projects.js): one case study's pictures hung on the bay's back wall,
+  // at most `shots` (the layout tries every split into rows, 2^(n-1) of them, and below about 0.4 m a
+  // picture stops reading); the title band numbers the exhibit in `projects` squares.
+  hang: { shots: 9, projects: 10 },
+  // The career graph over the door (stations/resume.js): EXPERIENCE to scale in time, the line HEAD
+  // is on and up to `lanes` more beside it for the commits that overlap it; each commit's dates read
+  // "Mon YYYY to Mon YYYY", "YYYY to YYYY" or "... to present".
+  graph: { lanes: 2 },
   cardType: { em: 12, room: 352 },  // the card's type line: mono 12 px in 352 px of the 420 px card (stations/_cardface.js)
   cardMana: /^(\d+|[WUBR])$/,       // pips the card face draws: a number, U, R, W or B (stations/_cardface.js pip())
   // The duelling table (stations/table.js), per side over either way the scripted match can go.
@@ -63,12 +63,58 @@ export const LIMITS = {
     paragraphChars: 600,
     dogWords: DOG_WORDS,
   },
-  // The bench (stations/skills.js MAX_ROWS) and the MTGBAN case (stations/engine.js LIMITS); the
-  // text lengths are lane-izzet's estimated legibility floors at the close camera.
-  skills: { rows: MAX_ROWS, nameChars: 10 },
-  engine: { stages: ENGINE.stages, stats: ENGINE.stats, nodeChars: 30, valueChars: 8, keyChars: 34, dagChars: 100 },
+  // The proof cabinet (stations/skills.js): one cubby a skill, two across and three high; a board's
+  // top line holds the figure (in figShare of lineRoom) and its unit beside it, both mono, at
+  // figMin and unitMin metres at least; the proof made as things within src/lib/skillProof.js
+  // PROOF. The names are the page's, never the room's.
+  skills: {
+    rows: MAX_ROWS,
+    lineRoom: BOARD.lineRoom, figShare: 0.62, gap: BOARD.gap, figMin: BOARD.figMin, unitMin: BOARD.unitMin,
+    ...PROOF,
+  },
+
 };
 const MONO = 0.6;  // JetBrains Mono's advance, em (every glyph; read from the @fontsource woff)
+
+// A commit's dates as decimal years: "Nov 2025 to present", "Sep 2019 to Mar 2021", "2017 to 2025".
+// A year alone starts at its start and ends at its end; "present" is now. Null when unreadable.
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+export function span(time, now = new Date()) {
+  const parts = String(time ?? '').split(/\s+to\s+/i);
+  if (parts.length !== 2) return null;
+  const one = (s, end) => {
+    const t = s.trim().toLowerCase();
+    if (t === 'present') return now.getFullYear() + now.getMonth() / 12 + 1 / 24;
+    let m = t.match(/^([a-z]{3})[a-z]*\.?\s+(\d{4})$/);
+    if (m && MONTHS.includes(m[1])) return +m[2] + MONTHS.indexOf(m[1]) / 12 + (end ? 1 / 12 : 0);
+    m = t.match(/^(\d{4})$/);
+    if (m) return +m[1] + (end ? 1 : 0);
+    return null;
+  };
+  const a = one(parts[0], false);
+  const b = one(parts[1], true);
+  return a === null || b === null || b <= a ? null : [a, b];
+}
+
+// The career graph's lanes: HEAD's line (lane 0) runs back from HEAD through the commit that ends
+// latest before each one starts; every other commit takes a lane beside it, below first (-1), then
+// above (+1), then further out, the first free one. Returns [{ hash, from, to, lane }] oldest first.
+export function graphLanes(experience, now = new Date()) {
+  const all = experience.map((e) => ({ e, s: span(e.time, now) })).filter((x) => x.s).map((x) => ({ hash: x.e.hash, from: x.s[0], to: x.s[1], lane: null }));
+  const head = all.find((x) => experience.find((e) => e.hash === x.hash)?.current) ?? all[0];
+  if (!head) return [];
+  const slack = 1.5 / 12;
+  for (let at = head; at; ) {
+    at.lane = 0;
+    const before = all.filter((x) => x.lane === null && x.to <= at.from + slack && x.to > at.from - 1);
+    at = before.sort((a, b) => b.to - a.to || (b.to - b.from) - (a.to - a.from))[0];
+  }
+  const order = [-1, 1, -2, 2, -3, 3];
+  for (const x of all.filter((y) => y.lane === null).sort((a, b) => a.from - b.from)) {
+    x.lane = order.find((l) => !all.some((y) => y.lane === l && y.from < x.to && x.from < y.to)) ?? 9;
+  }
+  return all.sort((a, b) => a.from - b.from);
+}
 
 const blank = (s) => typeof s !== 'string' || s.trim() === '';
 const dupes = (list) => [...new Set(list.filter((x, i) => list.indexOf(x) !== i))];
@@ -106,7 +152,7 @@ export function check(c) {
 
   // Skills and the engine.
   for (const n of dupes(c.skills.rows.map((r) => r.name))) fail('skill ' + n + ' is listed twice');
-  for (const r of c.skills.rows) if (!(r.depth >= 0 && r.depth <= 100)) fail('skill ' + r.name + ' has depth ' + r.depth + ', outside 0 to 100');
+  for (const r of c.skills.rows) if (blank(r.name) || blank(r.use) || blank(r.fig) || blank(r.unit)) fail('skill ' + JSON.stringify(r.name) + ' needs a name, a use, a proof figure (fig) and its unit');
   if (c.engine.nodes.length === 0) fail('the MTGBAN pipeline has no nodes');
   for (const n of c.engine.nodes) if (blank(n.nm) || blank(n.ss) || blank(n.glyph)) fail('a pipeline node is missing its glyph, name or subtitle');
   for (const s of c.engine.stats) if (blank(s.v) || blank(s.k)) fail('an MTGBAN stat is missing its value or label');
@@ -131,24 +177,22 @@ export function check(c) {
   for (const id of dupes(c.table.cards.map((k) => k.id))) fail('table card id ' + id + ' is used twice');
 
   // What the stations lay out to a fixed size (LIMITS above): each line names the data and the limit.
-  const R = LIMITS.lecternRack;
-  const rackW = (n) => n * R.card + (n - 1) * R.gap + 2 * R.pad;
-  const tier = (list) => list.reduce((w, r) => w + rackW(r.count), 0) + R.between * Math.max(0, list.length - 1);
-  const open = racks.filter((r) => r.id === 'open');
-  const low = racks.filter((r) => r.id !== 'open');
-  if (open.length && open[0].count > R.openCards) fail('PROJECTS (src/content/site.js) puts ' + open[0].count + ' projects in "open"; its rack on the vault\'s upper tier holds ' + R.openCards);
-  if (tier(low) > R.lowTierWidth + 1e-9) fail('PROJECTS (src/content/site.js): the racks ' + low.map((r) => r.id + ' (' + r.count + ')').join(', ') + ' need ' + tier(low).toFixed(2) + ' m on the vault\'s lower tier, which is ' + R.lowTierWidth + ' m (a card is ' + R.card + ' m)');
-  const featured = c.writing.featured.length;
-  const others = c.writing.posts.filter((p) => !c.writing.featured.includes(p.slug)).length;
-  if (featured !== LIMITS.writingLedge) fail('FEATURED_SLUGS (src/content/site.js) has ' + featured + ' slugs; the reading room\'s lower ledge holds exactly ' + LIMITS.writingLedge);
-  if (others < LIMITS.writingLedge) fail('the catalog has ' + others + ' posts that are not featured; the reading room\'s upper ledge needs ' + LIMITS.writingLedge);
+  const HG = LIMITS.hang;
+  if (c.projects.list.length > HG.projects) fail('PROJECTS (src/content/site.js) has ' + c.projects.list.length + ' projects; the exhibit\'s title band numbers ' + HG.projects);
+  for (const p of c.projects.list) {
+    const shots = (p.shots ?? []).filter((s) => s?.src);
+    if (shots.length > HG.shots) fail('project "' + p.title + '" lists ' + shots.length + ' shots; the exhibit wall hangs ' + HG.shots);
+    if (shots.length === 0 && !p.cover) fail('project "' + p.title + '" has no shots and no cover; the exhibit wall would be bare');
+  }
+  // The career graph: every commit's dates parse, and the overlaps fit its lanes.
+  const spans = c.resume.experience.map((e) => ({ hash: e.hash, span: span(e.time) }));
+  for (const s of spans) if (!s.span) fail('EXPERIENCE (src/content/site.js) ' + s.hash + ' has the dates ' + JSON.stringify(c.resume.experience.find((e) => e.hash === s.hash).time) + ', which the career graph cannot read ("Mon YYYY to Mon YYYY", "YYYY to YYYY", "... to present")');
+  if (spans.every((s) => s.span)) {
+    const lanes = graphLanes(c.resume.experience);
+    const side = lanes.filter((l) => l.lane !== 0).reduce((m, l) => Math.max(m, Math.abs(l.lane)), 0);
+    if (side > LIMITS.graph.lanes) fail('EXPERIENCE (src/content/site.js) overlaps itself ' + side + ' deep beside HEAD\'s line; the career graph has ' + LIMITS.graph.lanes + ' lanes beside it');
+  }
 
-  const K = LIMITS.contact;
-  if (c.contact.facts.length > K.facts) fail('CONTACT.facts (src/content/site.js) has ' + c.contact.facts.length + ' lines; the contact wall sign holds ' + K.facts + ' under today\'s lede');
-  for (const f of c.contact.facts) if (f.v.length * MONO * K.valueEm > K.valueRoom) fail('CONTACT.facts (src/content/site.js) value "' + f.v + '" is ' + (f.v.length * MONO * K.valueEm).toFixed(2) + ' m on the contact wall sign; it has ' + K.valueRoom + ' m (' + Math.floor(K.valueRoom / (MONO * K.valueEm)) + ' characters)');
-  const email = c.contact.facts[0];
-  if (!email || email.k !== 'email') fail('CONTACT.facts (src/content/site.js) must start with the email (k "email"); the mail slot cuts facts[0]');
-  else if (email.v.length * (MONO * K.slotEm + K.slotTrack) > K.slotRoom) fail('the email "' + email.v + '" is ' + (email.v.length * (MONO * K.slotEm + K.slotTrack)).toFixed(2) + ' m under the contact mail slot; it has ' + K.slotRoom + ' m (' + Math.floor(K.slotRoom / (MONO * K.slotEm + K.slotTrack)) + ' characters)');
 
   // The study, the bench and the MTGBAN case.
   const A = LIMITS.about;
@@ -171,17 +215,20 @@ export function check(c) {
   if ((c.about.paragraphs[0] ?? '').length > A.paragraphChars) fail('ABOUT.paragraphs[0] (src/content/site.js) is ' + c.about.paragraphs[0].length + ' characters; the grimoire\'s left page takes about ' + A.paragraphChars + ' (an estimate)');
   if (!A.dogWords.includes(String(c.about.dachshunds).toLowerCase())) fail('the About copy says "' + c.about.dachshunds + ' dachshunds"; the study\'s ledge stands ' + A.dogWords.join(', ') + ' (as a word)');
   const K2 = LIMITS.skills;
-  if (c.skills.rows.length === 0 || c.skills.rows.length > K2.rows) fail('SKILLS.rows (src/content/site.js) has ' + c.skills.rows.length + ' rows; the bench holds 1 to ' + K2.rows + ' vessels');
-  for (const r of c.skills.rows) if (r.name.length > K2.nameChars) fail('skill "' + r.name + '" is ' + r.name.length + ' characters; a bench plate stays readable to about ' + K2.nameChars + ' (an estimate)');
-  const E = LIMITS.engine;
-  if (c.engine.nodes.length > E.stages) fail('FEATURE.nodes (src/content/site.js) has ' + c.engine.nodes.length + ' stages; the MTGBAN case holds 1 to ' + E.stages);
-  if (c.engine.stats.length > E.stats) fail('FEATURE.stats (src/content/site.js) has ' + c.engine.stats.length + ' stats; the MTGBAN plinth holds ' + E.stats + ' plates');
-  for (const n of c.engine.nodes) for (const s of [n.nm, n.ss]) if (s.length > E.nodeChars) fail('pipeline stage text "' + s + '" is ' + s.length + ' characters; a stage stays readable to about ' + E.nodeChars + ' (an estimate)');
-  for (const s of c.engine.stats) {
-    if (s.v.length > E.valueChars) fail('MTGBAN stat value "' + s.v + '" is ' + s.v.length + ' characters; a plate stays readable to about ' + E.valueChars + ' (an estimate)');
-    if (s.k.length > E.keyChars) fail('MTGBAN stat label "' + s.k + '" is ' + s.k.length + ' characters; a plate stays readable to about ' + E.keyChars + ' (an estimate)');
+  if (c.skills.rows.length === 0 || c.skills.rows.length > K2.rows) fail('SKILLS.rows (src/content/site.js) has ' + c.skills.rows.length + ' rows; the proof cabinet has ' + K2.rows + ' cubbies');
+  for (const r of c.skills.rows) {
+    const name = String(r.name ?? '');
+    const fig = String(r.fig ?? '');
+    const unit = String(r.unit ?? '');
+    const figW = fig.length * MONO * K2.figMin;
+    if (figW > K2.lineRoom * K2.figShare) fail('skill "' + name + '" has the proof figure "' + fig + '", ' + figW.toFixed(2) + ' m on a cabinet board at its smallest; the figure has ' + (K2.lineRoom * K2.figShare).toFixed(2) + ' m (' + Math.floor(K2.lineRoom * K2.figShare / (MONO * K2.figMin)) + ' characters)');
+    const lineW = figW + K2.gap + unit.length * MONO * K2.unitMin;
+    if (lineW > K2.lineRoom) fail('skill "' + name + '": "' + fig + '" with the unit "' + unit + '" needs ' + lineW.toFixed(2) + ' m on a cabinet board\'s top line at its smallest; it has ' + K2.lineRoom.toFixed(2) + ' m (a shorter unit)');
+    const p = proofOf(r);
+    if (p.kind === 'none') fail('skill "' + name + '" has the proof figure "' + fig + '", which the Skills grid and the cabinet cannot draw as marks: a count ("14", "20+", "2.1K") or a version ("v1.0")');
+    if (p.kind === 'span' && p.n + (p.open ? 1 : 0) > K2.spanMax) fail('skill "' + name + '": ' + fig + ' ' + unit + ' is ' + p.n + ' year segments; a track holds ' + K2.spanMax);
+    if (p.kind === 'field' && p.n > K2.fieldMax) fail('skill "' + name + '": ' + fig + ' ' + unit + ' is ' + p.n + ' marks; a field holds ' + K2.fieldMax + ' (blocks of a hundred, four rows of seven)');
   }
-  if (String(c.engine.dag ?? '').length > E.dagChars) fail('FEATURE.dag (src/content/site.js) is ' + String(c.engine.dag).length + ' characters; the case\'s line stays readable to about ' + E.dagChars + ' (an estimate)');
 
   const T = LIMITS.cardType;
   if (c.card.type.length * MONO * T.em > T.room) fail('CARD.type (src/content/card.js) "' + c.card.type + '" is ' + Math.round(c.card.type.length * MONO * T.em) + ' px on the card face; it has ' + T.room + ' px (' + Math.floor(T.room / (MONO * T.em)) + ' characters)');

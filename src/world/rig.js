@@ -3,9 +3,9 @@
 // the text helpers that draw on them. Station modules get all of this through ctx.rig.
 import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, Box3, BoxGeometry, BufferAttribute,
-  BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color,
+  BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry,
   CylinderGeometry, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
-  FogExp2, FramebufferTexture, FrontSide, Group, HalfFloatType, HemisphereLight,
+  FogExp2, FramebufferTexture, FrontSide, Group, HalfFloatType, HemisphereLight, LatheGeometry,
   LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, NormalBlending,
   Object3D, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, PointLight, Points,
   Quaternion, Raycaster, RedFormat, RingGeometry, SRGBColorSpace, Scene, ShaderMaterial, Shape, ShapeGeometry,
@@ -21,9 +21,9 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 // src/world must be listed here: in development a missing one throws at its first use.
 const USED = {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, Box3, BoxGeometry, BufferAttribute,
-  BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color,
+  BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry,
   CylinderGeometry, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
-  FogExp2, FramebufferTexture, FrontSide, Group, HalfFloatType, HemisphereLight,
+  FogExp2, FramebufferTexture, FrontSide, Group, HalfFloatType, HemisphereLight, LatheGeometry,
   LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, NormalBlending,
   Object3D, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, PointLight, Points,
   Quaternion, Raycaster, RedFormat, RingGeometry, SRGBColorSpace, Scene, ShaderMaterial, Shape, ShapeGeometry,

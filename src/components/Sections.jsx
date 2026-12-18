@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { POSTS } from '../lib/blog.js';
 import usePrefersReducedMotion from './featured/usePrefersReducedMotion.js';
 import ResearchLoopCard from './featured/ResearchLoopCard.jsx';
@@ -13,8 +14,14 @@ import {
 import { topics, firstTag, slugify } from '../lib/topics.js';
 import useGlide from '../lib/useGlide.js';
 import { grower } from '../lib/growFrom.js';
+import { capture, fold, play, haltScroll, scrollGlide } from '../lib/flip.js';
+import { filterPosts } from '../lib/findPosts.js';
+import PostSearch from './PostSearch.jsx';
+import './find.css';
 import { emit, hover, isLive, notLive, watchLive } from '../world/bridge.js';
 import './topic-filter.css';
+import { ChapterHead } from './Chapter.jsx';
+import './wayfinding.css';
 
 function useInView(threshold = 0.2) {
   const reduced = usePrefersReducedMotion();
@@ -33,15 +40,85 @@ function useInView(threshold = 0.2) {
   return [ref, reduced || intersected];
 }
 
+// Where a row is put when the page brings it to the reader: just under the fixed nav.
+const NAV_CLEAR = 96;
+
 export function Projects() {
   const [cat, setCat] = useState('all');
   const [expanded, setExpanded] = useState(null);
   const filtered = PROJECTS.filter(CATEGORIES.find(c => c.id === cat).filter);
   const tabsRef = useRef(null);
   const wrapRef = useRef(null);
+  const listRef = useRef(null);
+  const flipRef = useRef(null);
   const glide = useGlide(cat);
+  // The list moves after each change (lib/flip.js): rows glide, a case study unrolls from its row
+  // and rolls back up into it, and the row or tab that was pressed stays under the pointer.
+  // `then` is what the change owes the visitor once it lands: focus on a row, or a row opened low
+  // on the screen brought up under the nav so its case study is seen opening.
+  const then = useRef(null);                                           // { row, focus, reveal }
+  const rowAt = (i) => listRef.current?.querySelectorAll(':scope > .project-row')[i] ?? null;
+  const openPanel = () => listRef.current?.querySelector(':scope > .project-detail[data-flip]') ?? null;
+  const say = (i) => emit('projects', { open: i === null ? null : slugify(filtered[i].title) });
+  useLayoutEffect(() => {
+    play(flipRef.current);
+    flipRef.current = null;
+    const t = then.current;
+    then.current = null;
+    const row = t && rowAt(t.row);
+    if (!row) return;
+    if (t.focus) row.focus({ preventScroll: true });
+    if (t.reveal && row.getBoundingClientRect().bottom > window.innerHeight - 180) {
+      scrollGlide(row.getBoundingClientRect().top - NAV_CLEAR);
+    }
+  }, [cat, expanded]);
 
-  const selectTab = (id, { focus = false } = {}) => {
+  // A row opens or closes its case study; a second press during the move turns it from where it is.
+  const toggle = (i, e) => {
+    const opening = expanded !== i;
+    halt();
+    const at = capture(listRef.current, { keep: e.currentTarget });
+    fold(at, openPanel());
+    flipRef.current = at;
+    then.current = opening ? { row: i, reveal: true } : null;
+    setExpanded(opening ? i : null);
+    say(opening ? i : null);
+  };
+  // The foot of an open case study, where a reader of a long one has ended up. Close brings the row
+  // back under the nav before the panel rolls up into it; Next opens the next case study at the
+  // top of the screen. Either way focus goes to the row.
+  // A glide still bringing an earlier row up (a press made while it runs) stops where it is, so the
+  // next move starts from the page as the visitor sees it.
+  const halt = haltScroll;
+  const closeFromFoot = (i) => {
+    const row = rowAt(i);
+    if (!row) return;
+    halt();
+    const by = row.getBoundingClientRect().top - NAV_CLEAR;
+    if (by < 0) window.scrollBy({ top: by, behavior: 'instant' });
+    const at = capture(listRef.current, { keep: row });
+    fold(at, openPanel());
+    flipRef.current = at;
+    then.current = { row: i, focus: true };
+    setExpanded(null);
+    say(null);
+  };
+  const openNext = (i) => {
+    halt();
+    flipRef.current = capture(listRef.current, { keep: rowAt(i), to: NAV_CLEAR, cut: true });
+    then.current = { row: i, focus: true };
+    setExpanded(i);
+    say(i);
+  };
+
+  const selectTab = (id, { focus = false, from = null } = {}) => {
+    // A click moves the list; arrow keys step through the tabs, and each step lands at once.
+    if (from && (id !== cat || expanded !== null)) {
+      const at = capture(listRef.current, { keep: from });
+      if (id === cat) fold(at, listRef.current?.querySelector(':scope > .project-detail[data-flip]'));
+      flipRef.current = at;
+    }
+    then.current = null;
     setCat(id);
     setExpanded(null);
     emit('projects', { category: id, open: null });
@@ -89,12 +166,11 @@ export function Projects() {
   return (
     <section id="portfolio">
       <div className="wrap">
-        <div className="section-label reveal"><span className="num">03</span> <span style={{ whiteSpace: 'nowrap' }}>/ case studies &nbsp;</span> <span className="mute">{'// ' + PORTFOLIO.label}</span></div>
+        <ChapterHead id="portfolio" comment={'// ' + PORTFOLIO.label}>
+          {PORTFOLIO.headline.before}<em>{PORTFOLIO.headline.pivot}</em>
+        </ChapterHead>
         <div className="about-grid" style={{ marginBottom: 40 }}>
           <div>
-            <h2 className="reveal section-headline">
-              {PORTFOLIO.headline.before}<em>{PORTFOLIO.headline.pivot}</em>
-            </h2>
             <p className="dim reveal section-lede" data-delay="1">
               {PORTFOLIO.lede}
             </p>
@@ -122,7 +198,7 @@ export function Projects() {
                       aria-controls="projects-panel"
                       tabIndex={selected ? 0 : -1}
                       className={selected ? 'active' : ''}
-                      onClick={() => selectTab(c.id)}
+                      onClick={(e) => selectTab(c.id, { from: e.currentTarget })}
                       onKeyDown={onTabKeyDown}
                     >
                       {c.label} <span className="count">({count})</span>
@@ -134,44 +210,67 @@ export function Projects() {
           </div>
         </div>
         <div
+          ref={listRef}
           id="projects-panel"
           role="tabpanel"
           aria-labelledby={`tab-${cat}`}
-          className="project-list reveal"
+          className="project-list case-grid reveal"
           data-delay="2"
+          data-open={expanded !== null || undefined}
         >
           {filtered.map((p, i) => {
             const isOpen = expanded === i;
             const detailId = `project-${i}-detail`;
             const slug = slugify(p.title);
-            const toggle = () => { setExpanded(isOpen ? null : i); emit('projects', { open: isOpen ? null : slug }); };
+            const next = filtered[i + 1];
+            // The first card leads across the grid's width, and so does the last when it would stand alone.
+            const wide = i === 0 || (i === filtered.length - 1 && i % 2 === 1);
             const onKeyDown = (e) => {
-              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(i, e); }
             };
             return (
               <Fragment key={p.title}>
+                {/* A case file: its picture, what it is, and its first numbers on the face; the whole card
+                    opens the case study under its row. Its name is the title; the rest describes it. */}
                 <div
-                  className={`project-row${isOpen ? ' expanded' : ''}`}
+                  data-flip={`r:${slug}`}
+                  className={`project-row${wide ? ' wide' : ''}${isOpen ? ' expanded' : ''}`}
                   role="button"
                   tabIndex={0}
                   aria-expanded={isOpen}
                   aria-controls={detailId}
-                  onClick={toggle}
+                  aria-labelledby={`${detailId}-t`}
+                  aria-describedby={`${detailId}-d`}
+                  onClick={(e) => toggle(i, e)}
                   onKeyDown={onKeyDown}
                   {...hover('projects', 'hover', slug)}
                 >
-                  <div className="pidx">{String(i+1).padStart(2, '0')}.</div>
-                  <div>
-                    <div className="ptitle">{p.title}</div>
-                    <div className="pdesc">{p.desc}</div>
+                  <div className="pcover" aria-hidden="true">
+                    {p.cover && <img src={p.cover} alt="" loading="lazy" decoding="async" width="960" height="600" />}
+                    <span className="pidx">{String(i+1).padStart(2, '0')}</span>
                   </div>
-                  <div className="pmeta">
-                    <span className="tag">{p.tag}</span>
-                    <span className="pchevron" aria-hidden="true">›</span>
+                  <div className="pbody">
+                    <div className="tag">{p.tag}</div>
+                    <div className="ptitle" id={`${detailId}-t`}>{p.title}</div>
+                    <div id={`${detailId}-d`} className="pabout">
+                      <p className="pdesc">{p.desc}</p>
+                      <dl className="pnums">
+                        {p.metrics.slice(0, wide ? 3 : 2).map((m) => (
+                          <div key={m.k}><dt>{m.k}</dt><dd>{m.v}</dd></div>
+                        ))}
+                      </dl>
+                    </div>
+                    <div className="pmeta" aria-hidden="true">
+                      <span>{isOpen ? 'Close the case study' : 'Open the case study'}</span>
+                      {p.shots?.length > 0 && <span className="pshots">{p.shots.length} pictures</span>}
+                      <span className="pchevron">›</span>
+                    </div>
                   </div>
                 </div>
                 {isOpen && (
                   <div
+                    data-flip={`d:${slug}`}
+                    data-unroll={`r:${slug}`}
                     id={detailId}
                     className="project-detail"
                     role="region"
@@ -204,6 +303,18 @@ export function Projects() {
                       </div>
                     </div>
                     {p.shots?.length > 0 && <Shots shots={p.shots} title={p.title} />}
+                    <div className="project-foot">
+                      <button type="button" className="btn mono project-foot-close" aria-controls={detailId} onClick={() => closeFromFoot(i)}>
+                        Close <span className="arrow" aria-hidden="true">↑</span>
+                      </button>
+                      {next && (
+                        <button type="button" className="project-foot-next" onClick={() => openNext(i + 1)}>
+                          <span className="project-foot-label">Next case study</span>
+                          <span className="project-foot-title"><span className="project-foot-n">{String(i + 2).padStart(2, '0')}.</span> {next.title}</span>
+                          <span className="project-foot-arrow" aria-hidden="true">→</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </Fragment>
@@ -422,12 +533,11 @@ export function Resume() {
   return (
     <section id="resume" className="flow">
       <div className="wrap">
-        <div className="section-label reveal"><span className="num">04</span> <span style={{ whiteSpace: 'nowrap' }}>/ resume &nbsp;</span> <span className="mute">{'// ' + RESUME.label}</span></div>
+        <ChapterHead id="resume" comment={'// ' + RESUME.label}>
+          {RESUME.headline.before}<em>{RESUME.headline.pivot}</em>{RESUME.headline.after}
+        </ChapterHead>
         <div className="about-grid" style={{ marginBottom: 40 }}>
           <div>
-            <h2 className="reveal section-headline tight">
-              {RESUME.headline.before}<em>{RESUME.headline.pivot}</em>{RESUME.headline.after}
-            </h2>
             <p className="dim reveal section-lede" data-delay="1">
               {RESUME.lede}
             </p>
@@ -468,36 +578,22 @@ export function Resume() {
 }
 
 
-/* Article card with mouse-follow radial glow. Real anchor for crawlers + cmd-click. */
-function ArticleCard({ a, onOpen }) {
-  const ref = useRef(null);
-  const onMove = (e) => {
-    const el = ref.current; if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`);
-    el.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`);
-  };
+/* One post in the archive: its month, title, tags and length on one line, a real link. */
+function PostRow({ a, onOpen, shut }) {
   return (
-    <a
-      className="article"
-      ref={ref}
-      onMouseMove={onMove}
-      {...cardLinkProps(a.slug, onOpen)}
-    >
-      {a.stamp && <div className="card-stamp" aria-hidden="true">{a.stamp}</div>}
-      <div className="cats">{a.cats}</div>
-      <h3>{a.title}</h3>
-      <div className="meta">
-        <span>{a.date}</span>
-        <span>·</span>
-        <span>{a.read} read</span>
-        <span style={{ marginLeft:'auto', color:'var(--accent)' }}>Read ›</span>
+    <a className="post-row" data-shut={shut || undefined} {...cardLinkProps(a.slug, onOpen)}>
+      <span className="post-mon">{a.date.split(' ')[0]}</span>
+      <div className="post-main">
+        <h4 className="post-title">{a.title}</h4>
+        <div className="post-cats">{a.cats}{a.stamp && <span className="post-stamp" aria-hidden="true">{a.stamp}</span>}</div>
       </div>
+      <span className="post-read">{a.read}</span>
     </a>
   );
 }
 
-// Ordinary post rows the writing list shows before "Show all N posts".
+// The archive opens on its newest years, until they hold this many posts; the older years show
+// their counts and open on a press (or from the year chart).
 const ROW_CAP = 12;
 
 const FEATURED = {
@@ -528,6 +624,7 @@ const readTopic = () => {
   return TOPICS.some((tp) => tp.id === id) ? id : null;
 };
 const noTopic = () => null;
+const chipLabel = (tp) => (tp.id === 'other' ? 'Other topics' : firstTag(tp.posts[0]));
 const chooseTopic = (id) => {
   const url = new URL(window.location.href);
   if (id) url.searchParams.set('topic', id);
@@ -538,6 +635,62 @@ const chooseTopic = (id) => {
 const noop = () => () => {};
 const postOf = (e) => e.target.closest?.('a[href^="/writing/"]')?.getAttribute('href').split('/')[2] ?? null;
 
+// The archive's years, newest first, with the empty ones between (the chart shows the gaps).
+const yearOf = (p) => Number(p.date.slice(-4));
+const YEARS = (() => {
+  const ys = POSTS.map(yearOf);
+  return Array.from({ length: Math.max(...ys) - Math.min(...ys) + 1 }, (_, i) => Math.max(...ys) - i);
+})();
+const PER_YEAR = new Map(YEARS.map((y) => [y, POSTS.filter((p) => yearOf(p) === y).length]));
+const MOST = Math.max(...PER_YEAR.values());
+const OPEN_YEARS = (() => {
+  const open = new Set();
+  let n = 0;
+  for (const y of YEARS) {
+    if (n >= ROW_CAP) break;
+    open.add(y);
+    n += POSTS.filter((p) => yearOf(p) === y && !FEATURED[p.slug]).length;
+  }
+  return open;
+})();
+const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+// The archive's count line: the posts it lists, said as the rest when tiles lead above it.
+const archiveLine = (n, tiles, filtering) => {
+  if (!filtering) return tiles ? `the other ${n} of ${POSTS.length} posts` : plural(n, 'post');
+  const m = n === 1 ? 'match' : 'matches';
+  return tiles ? `${n} more ${m}` : `${n} ${m}`;
+};
+
+/* The archive's shape: one bar per year, 2017 on the left, its height the year's posts. The part
+   the topic in view keeps is filled; the rest stays as an outline. A bar is a link to its year. */
+function YearChart({ counts, onYear }) {
+  const years = [...YEARS].reverse();
+  return (
+    <nav className="year-chart" aria-label="Posts by year">
+      <ol>
+        {years.map((y) => {
+          const all = PER_YEAR.get(y);
+          const n = counts.get(y) ?? 0;
+          const bar = (
+            <>
+              <span className="yc-n">{n}</span>
+              <span className="yc-bar" style={{ '--all': all / MOST, '--n': n / MOST }} aria-hidden="true"><span /></span>
+              <span className="yc-y">{y}</span>
+            </>
+          );
+          return (
+            <li key={y} data-empty={all === 0 || undefined}>
+              {n > 0
+                ? <a href={`#writing-${y}`} aria-label={`${y}: ${plural(n, 'post')}`} onClick={(e) => onYear(e, y)}>{bar}</a>
+                : <span aria-label={`${y}: no posts`}>{bar}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
 export function Writing({ onArticleOpen }) {
   const openInFlow = (slug) => {
     if (onArticleOpen) onArticleOpen(slug);
@@ -545,33 +698,89 @@ export function Writing({ onArticleOpen }) {
   const topic = useSyncExternalStore(watchTopic, readTopic, noTopic);
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
   useEffect(() => { emit('writing', { topic }); }, [topic]);
-  const shown = topic ? POSTS.filter((p) => TOPIC_OF.get(p.slug) === topic) : POSTS;
-  // The list shows its featured tiles and the first ROW_CAP ordinary rows until it is opened.
-  // Every row stays in the markup: the CSS hides the rest only while script runs (styles.css,
-  // .writing-grid:not([data-open])), so a reader without JavaScript and a crawler get all of them.
-  const [open, setOpen] = useState(false);
+  const inTopic = topic ? POSTS.filter((p) => TOPIC_OF.get(p.slug) === topic) : POSTS;
+  // The search narrows the topic in view (lib/findPosts.js), featured tiles and archive alike; with
+  // words in it every matching year opens.
+  const [query, setQuery] = useState('');
+  const shown = filterPosts(inTopic, query);
+  // Years the visitor has opened. A topic or a search shows every year it matches. The rows of a
+  // shut year stay in the markup and are hidden only while script runs (wayfinding.css), so a
+  // reader without JavaScript and a crawler get every post.
+  const [opened, setOpened] = useState(() => new Set());
+  const filtering = topic !== null || query.trim() !== '';
+  const isShut = (y) => !filtering && !OPEN_YEARS.has(y) && !opened.has(y);
+  const featRef = useRef(null);
   const gridRef = useRef(null);
   const glide = useGlide(topic);
-  const focusAfterOpen = useRef(false);
-  useEffect(() => {
-    if (!open || !focusAfterOpen.current) return;
-    focusAfterOpen.current = false;
-    const rows = gridRef.current?.querySelectorAll(':scope > .article');
-    rows?.[ROW_CAP]?.focus();
-  }, [open]);
-  const capped = !open && shown.filter((p) => !FEATURED[p.slug]).length > ROW_CAP;
-  const chips = [{ id: null, label: 'All posts', n: POSTS.length }, ...TOPICS.map((tp) => ({ id: tp.id, label: tp.id === 'other' ? 'Other topics' : firstTag(tp.posts[0]), n: tp.posts.length }))];
+  // A topic, a search or a year moves the tiles and the archive (lib/flip.js): posts that stay
+  // glide to their new places and the rest rise in, and the chip, field or year in use stays where
+  // it is on screen. A keystroke during a move carries on from the frame it interrupts. Back and
+  // forward (popstate) land at once.
+  const flipRef = useRef(null);
+  const searchRef = useRef(null);
+  const postKey = (el) => el.getAttribute('href') ?? el.dataset.flip ?? null;
+  const moveFrom = (keep) => {
+    flipRef.current = [featRef.current, gridRef.current].map((root) => capture(root, { keep, key: postKey, leap: 0.4 }));
+  };
+  const pickTopic = (id, keep) => {
+    if (topic === id) return;
+    moveFrom(keep);
+    chooseTopic(id);
+  };
+  const onQuery = (q) => {
+    if (q === query) return;
+    moveFrom(searchRef.current);
+    setQuery(q);
+  };
+  useLayoutEffect(() => { flipRef.current?.forEach(play); flipRef.current = null; }, [topic, opened, query]);
+  const toggleYear = (e, y) => {
+    moveFrom(e.currentTarget);
+    setOpened((s) => { const n = new Set(s); if (n.has(y)) n.delete(y); else n.add(y); return n; });
+  };
+  // A bar opens its year if it is shut, then the page goes to it (CSS scroll-behavior, so reduced
+  // motion lands at once).
+  const goYear = (e, y) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return;
+    e.preventDefault();
+    if (isShut(y)) flushSync(() => setOpened((s) => new Set(s).add(y)));
+    const head = document.getElementById(`writing-${y}`) ?? featRef.current;   // a year whose matches are all tiles
+    head?.scrollIntoView({ block: 'start' });
+    head?.querySelector('button')?.focus({ preventScroll: true });
+  };
+  // The featured tiles lead; the archive lists the rest, so no post is shown twice. The chart
+  // counts every post in view, tiles included.
+  const featured = shown.filter((p) => FEATURED[p.slug]);
+  const archived = shown.filter((p) => !FEATURED[p.slug]);
+  const counts = new Map(YEARS.map((y) => [y, shown.filter((p) => yearOf(p) === y).length]));
+  const topicName = topic && topic !== 'other' ? chipLabel(TOPICS.find((tp) => tp.id === topic)) : null;
+  const chips = [{ id: null, label: 'All posts', n: POSTS.length }, ...TOPICS.map((tp) => ({ id: tp.id, label: chipLabel(tp), n: tp.posts.length }))];
+  const hoverProps = {
+    onMouseOver: (e) => emit('writing', { hover: postOf(e) }),
+    onMouseLeave: () => emit('writing', { hover: null }),
+    onFocus: (e) => emit('writing', { hover: postOf(e) }),
+    onBlur: () => emit('writing', { hover: null }),
+  };
   return (
     <section id="writing" className="flow">
       <div className="wrap">
-        <div className="section-label reveal"><span className="num">05</span> <span style={{ whiteSpace: 'nowrap' }}>/ writing &nbsp;</span> <span className="mute">// {POSTS.length} posts</span></div>
+        <ChapterHead id="writing" comment={`// ${POSTS.length} posts`}>
+          {WRITING.headline.before}<em>{WRITING.headline.pivot}</em>
+        </ChapterHead>
         <div style={{ maxWidth: 720, marginBottom: 40 }}>
-          <h2 className="reveal section-headline tight">
-            {WRITING.headline.before}<em>{WRITING.headline.pivot}</em>
-          </h2>
           <p className="dim reveal section-lede wide" data-delay="1">
             {WRITING.lede}
           </p>
+        </div>
+        <div ref={searchRef}>
+          <PostSearch
+            hidden={!hydrated}
+            query={query}
+            onQuery={onQuery}
+            count={shown.length}
+            total={inTopic.length}
+            scope={topicName}
+            label="Search the writing"
+          />
         </div>
         <div className="projects-tabs topic-filter" role="group" aria-label="Filter posts by topic" hidden={!hydrated}>
           <span ref={glide} className="glide" aria-hidden="true" />
@@ -582,43 +791,99 @@ export function Writing({ onArticleOpen }) {
               aria-pressed={topic === ch.id}
               aria-controls="writing-posts"
               className={topic === ch.id ? 'active' : ''}
-              onClick={() => chooseTopic(ch.id)}
+              onClick={(e) => pickTopic(ch.id, e.currentTarget)}
             >
               {ch.label} <span className="count">({ch.n})</span>
             </button>
           ))}
         </div>
-        <div
-          ref={gridRef}
-          className="writing-grid reveal"
-          data-delay="2"
-          data-open={open ? '' : undefined}
-          id="writing-posts"
-          onMouseOver={(e) => emit('writing', { hover: postOf(e) })}
-          onMouseLeave={() => emit('writing', { hover: null })}
-          onFocus={(e) => emit('writing', { hover: postOf(e) })}
-          onBlur={() => emit('writing', { hover: null })}
-        >
-          {shown.map(a => {
-            const Card = FEATURED[a.slug] || ArticleCard;
-            return <Card key={a.slug} a={a} onOpen={openInFlow} />;
-          })}
-        </div>
-        {hydrated && capped && (
-          <div className="writing-more">
-            <button
-              type="button"
-              className="btn mono"
-              aria-expanded={open}
-              aria-controls="writing-posts"
-              onClick={() => { focusAfterOpen.current = true; setOpen(true); }}
-            >
-              Show all {shown.length} posts <span aria-hidden="true">↓</span>
-            </button>
+        {featured.length > 0 && (
+          <div ref={featRef} className="writing-featured reveal" data-delay="1" {...hoverProps}>
+            {featured.map((a) => {
+              const Card = FEATURED[a.slug];
+              return <Card key={a.slug} a={a} onOpen={openInFlow} />;
+            })}
           </div>
         )}
+        {shown.length === 0 && (
+          <div className="writing-none">
+            <p>No {topicName ? `${topicName} post` : 'post'} matches <q>{query.trim()}</q>.</p>
+            <div className="writing-none-ways">
+              {topic && filterPosts(POSTS, query).length > 0 && (
+                <button type="button" className="btn mono" onClick={(e) => pickTopic(null, e.currentTarget)}>
+                  Search all {POSTS.length} posts <span aria-hidden="true">→</span>
+                </button>
+              )}
+              <button type="button" className="btn mono" onClick={() => onQuery('')}>Clear the search</button>
+            </div>
+          </div>
+        )}
+        <div className="archive reveal" data-delay="2" hidden={shown.length === 0}>
+          <div className="archive-head">
+            <h3 className="archive-title">The archive <span>{archiveLine(archived.length, featured.length, filtering)}, {YEARS.at(-1)} to {YEARS[0]}</span></h3>
+            <YearChart counts={counts} onYear={goYear} />
+          </div>
+          <div ref={gridRef} className="writing-list" id="writing-posts" {...hoverProps}>
+            {YEARS.map((y) => {
+              const posts = archived.filter((p) => yearOf(p) === y);
+              if (!posts.length) return null;
+              const shut = isShut(y);
+              const canShut = !filtering && !OPEN_YEARS.has(y);
+              const head = (
+                <>
+                  <span className="ay-y">{y}</span>
+                  <span className="ay-n">{plural(posts.length, 'post')}</span>
+                </>
+              );
+              return (
+                <Fragment key={y}>
+                  <h3 className="archive-year" id={`writing-${y}`} data-flip={`y:${y}`} data-shut={shut || undefined}>
+                    {hydrated && canShut
+                      ? <button type="button" aria-expanded={!shut} onClick={(e) => toggleYear(e, y)}>{head}<span className="ay-act" aria-hidden="true">{shut ? 'Show' : 'Hide'}</span></button>
+                      : head}
+                  </h3>
+                  {posts.map((a) => <PostRow key={a.slug} a={a} onOpen={openInFlow} shut={shut} />)}
+                </Fragment>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </section>
+  );
+}
+
+/* The address copies in one press, for a visitor whose mail app is not the one mailto opens. The
+   icon turns into a tick (two icons in one cell, crossfading through a blur), the button gives one
+   ring, and a status line says so; it turns back after a moment. Script only: the server render has
+   no button, so without JavaScript the row is the plain link it was. */
+function CopyAddress({ address }) {
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  const [state, setState] = useState('idle');                          // idle | copied | failed
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  if (!hydrated) return null;
+  const copy = async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(address); ok = true; } catch { ok = false; }
+    clearTimeout(timer.current);
+    setState(ok ? 'copied' : 'failed');
+    timer.current = setTimeout(() => setState('idle'), ok ? 1800 : 3200);
+  };
+  return (
+    <>
+      <button type="button" className="fact-copy" data-state={state} onClick={copy}
+        aria-label={state === 'copied' ? 'Address copied' : `Copy ${address}`}>
+        <span className="fact-copy-icons" aria-hidden="true">
+          <svg className="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" /><path d="M10.5 3.5v-1h-8v8h1" /></svg>
+          <svg className="i-done" viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5" /></svg>
+        </span>
+        <span className="fact-copy-label" aria-hidden="true">{state === 'copied' ? 'Copied' : 'Copy'}</span>
+      </button>
+      <span className="theme-switch-sr" role="status">
+        {state === 'copied' ? 'Address copied' : state === 'failed' ? 'Copy did not work here; the address is the link beside it.' : ''}
+      </span>
+    </>
   );
 }
 
@@ -631,6 +896,9 @@ export function Contact() {
   const sentRef = useRef(null);
   // The button that had focus is gone once the message is sent: the confirmation takes it.
   useEffect(() => { if (sent) sentRef.current?.focus({ preventScroll: true }); }, [sent]);
+  // The room's letter on the writing table follows the form as it is typed (stations/contact.js);
+  // the words go nowhere but the bridge, and with no room the bridge only keeps them.
+  useEffect(() => { emit('contact', { name: form.name, email: form.email, msg: form.msg }); }, [form]);
   const submit = async (e) => {
     e.preventDefault();
     if (sending || !(form.name && form.email && form.msg)) return;
@@ -660,8 +928,7 @@ export function Contact() {
       <div className="wrap">
         <div className="contact-grid">
           <div>
-            <div className="section-label reveal" style={{marginBottom:24}}><span className="num">06</span>{' / ' + CONTACT.label}</div>
-            <h2 className="reveal section-headline">{CONTACT.headline.before}<em>{CONTACT.headline.pivot}</em></h2>
+            <ChapterHead id="contact">{CONTACT.headline.before}<em>{CONTACT.headline.pivot}</em></ChapterHead>
             <p className="dim reveal contact-lede" data-delay="1">
               {CONTACT.lede}
             </p>
@@ -672,6 +939,7 @@ export function Contact() {
                   {f.href.startsWith('mailto:')
                     ? <a href={f.href}>{f.v}</a>
                     : <a href={f.href} target="_blank" rel="noopener noreferrer">{f.v}</a>}
+                  {f.href.startsWith('mailto:') && <CopyAddress address={f.href.slice(7).split('?')[0]} />}
                 </div>
               ))}
             </div>

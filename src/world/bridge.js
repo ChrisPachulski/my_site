@@ -4,7 +4,7 @@
 //   card      flipped (bool), tilt {x, y} each -1..1 (x right, y down; 0, 0 at rest)
 //             eye {x, y, z} | null: the walker's eye in the room, from walk mode alone (walk.js)
 //   about     fact (row index | null)          skills    row (index | null)
-//   engine    step (index | null)              contact   focus (bool), sent (bool)
+//   engine    step (index | null)              contact   focus (bool), sent (bool), name, email, msg (strings, as typed)
 //   projects  category (id), hover, open (slugify(title) | null)
 //   resume    view ('experience' | 'education'), commit (hash | null)
 //   writing   hover (post slug | null), topic (topic id | null)

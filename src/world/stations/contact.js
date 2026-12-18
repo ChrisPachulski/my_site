@@ -1,252 +1,195 @@
-// Station contact: Contact, "the mailbox", in the SE bay beside the door. The section's real words
-// (the headline with its violet pivot, the lede, the three contact facts) fill the upper back wall,
-// and under them one wide mail slot is the subject: the "same mailbox" made physical. The compact
-// showcase card stands beside it on a plinth, and the bay's right wall carries a quiet framed panel
-// where the DOM form docks in walk mode.
+// Station contact: Contact, in the SE bay beside the door. The owner's card, large, lit and centred:
+// it is the whole station, lit the way the hero card is (sapphire from its left, fire from its
+// right, the dual aura behind it), over a violet ring on the floor that answers the page's form.
+// No words: the page beside it carries every word of the section, and the room repeats none.
 //
 // Contract: id, build(ctx) returning a THREE.Group in local coordinates, cams (at least walk and
 // close), notes { see, input, modelled, content, fallback }. ctx = { THREE, rig, palette, mode,
-// content, landings, anchor, asset, texture, shell }. hero replaces this station's default hero
-// lights. Local frame: the bay mouth's centre on the floor, the back wall at z = -3.5, the side
-// walls at x = -2.5 and 2.5, the visitor at +z, x to the visitor's right.
+// content, state, tween, landings, anchor, asset, texture, shell }. hero replaces this station's
+// default hero lights. Local frame: the bay mouth's centre on the floor, the back wall at z = -3.5,
+// the side walls at x = -2.5 and 2.5, the head at 4.2, the visitor at +z, x to the visitor's right.
 import { drawFace, drawBack, loadArt, cardSlab } from './_cardface.js';
-import { LIMITS } from '../content.js';
 
 export const id = 'contact';
 
-// Input (SPEC.md, the bridge): the engine calls group.userData.update(state) with the contact state
-// as the page emits it, { focus, sent }, on every change and once after the room is built. While the
-// form has focus the dock's four corner brackets light violet; when a message is sent a letter drops
-// in front of the slot and slides into its throat, then is gone. Each eases through
-// ctx.tween(ms, step); the same state twice does not restart it.
-const FOCUS_MS = 180;
-const LETTER_MS = 320;
+// Input (README, the bridge): the engine calls group.userData.update(state) with the contact state
+// as the page emits it, { focus, sent, name, email, msg }, on every change and once after the room
+// is built. The words themselves are never drawn: only how much has been typed counts.
+//  - focus: the card comes a little toward the visitor;
+//  - typing: the ring and the card's aura warm as the message grows;
+//  - sent: the card turns once, showing its back, and settles.
+// Each eases through ctx.tween(ms, step); the same state twice does not restart it.
+const LEAN_MS = 320;
+const WARM_MS = 280;
+const TURN_MS = 1400;
 
-const BACK = -3.5;                                     // the bay's back wall
-const SIDE = 2.5;                                      // the bay's right wall
-const SIGN_X = -2.3;                                   // left edge of the words
-const SLOT_X = -0.75;                                  // centre of the slot plate
-const SLOT_Y = 1.05;                                   // centre height of the throat
-const CARD_X = 1.6;                                    // the compact card
-const CW = 0.96;                                       // compact card, 5 : 7
-const CH = 1.344;
-const FACE_W = 540;                                    // its face and back: the close camera shows the card
-const FACE_H = 756;                                    // 365 px tall at 1440 x 900, 730 device px at pixel ratio 2
+// The card, at Magic proportions, and the way it faces: a slight three-quarter to the document
+// camera (whose bearing round the bay's axis is A_CAM), as the hero card stands to its own.
+const A_CAM = 0.27;
+const YAW = A_CAM - 0.2;
+const CARD = { w: 2.0, h: 2.8, t: 0.047, x: 0.32, y: 2.12, z: -0.9 };
+const FACE_W = 1080;
+const FACE_H = 1512;
+const AURA_PPM = 54;
+
+// A point given in the card's own frame (x to its left edge's right, z out of its face), in the
+// station's frame.
+const off = (x, y, z) => [CARD.x + x * Math.cos(YAW) + z * Math.sin(YAW), CARD.y + y, CARD.z - x * Math.sin(YAW) + z * Math.cos(YAW)];
+const AT = [CARD.x, CARD.y, CARD.z];
 
 export const cams = {
-  walk: { pos: [0.1, 1.7, 4.2], look: [-0.1, 1.75, -2.2], fov: 50 },
-  close: { pos: [-0.65, 2.05, 0.5], look: [-0.65, 2.05, -3.5], fov: 50 },
-  // Document mode: the page carries the words (its own headline sits beside this frame), so the
-  // wall sign is left out and the slot and the standing card are the subject in the left 42%,
-  // seen from back on the bay's right; the dark right wall and the dimmed dock sit behind the copy.
-  doc: { pos: [2.2, 1.5, 5.0], look: [3.5, 1.1, -4.5], fov: 45, side: 'left' },
+  walk: { pos: [0.2, 1.7, 4.4], look: AT, fov: 50 },
+  close: { pos: [0.9, 2.0, 1.6], look: AT, fov: 50 },
+  // Document mode: from the bay's mouth, a little under the card's centre; the page beside it
+  // carries the words.
+  doc: { pos: [1.5, 1.5, 3.4], look: AT, fov: 45, side: 'left' },
 };
 
-// What the document camera fits to the room side of the screen (SPEC Phase 8, engine.js fit()):
-// the desk, the chair, the card on its stand and the showcase (the hidden wall sign left out). A box in this station's frame.
-export const subject = { min: [-2.2, 0, -3.51], max: [2.5, 2.6, -1] };
-
-export const hero = [
-  { kind: 'spot', role: 'violet', pos: [-0.6, 4.05, -0.6], target: [-0.7, 1.9, BACK], intensity: 70, angle: 0.72, penumbra: 0.9, distance: 10 },
-  { kind: 'point', role: 'violet', pos: [SLOT_X, 0.55, -2.9], intensity: 3, distance: 2.5 },
-  { kind: 'point', role: 'violet', pos: [CARD_X - 0.3, 2.6, -2.0], intensity: 3, distance: 3.5 },
+// What the document camera fits to the room side of the screen (engine.js fit()): the card, and
+// nothing else (its aura left out, as the hero's is). The engine fits it beside the page's fade.
+export const subject = [
+  { min: [CARD.x - CARD.w / 2, CARD.y - CARD.h / 2, CARD.z - 0.05], max: [CARD.x + CARD.w / 2, CARD.y + CARD.h / 2, CARD.z + 0.05] },
 ];
 
-export const notes = {
-  see: 'The bay beside the door is one mailbox: "Let\'s go." with go. as the violet pivot, the lede and the email, LinkedIn and GitHub lines across the back wall, and under them a wide lit mail slot with the email cut beneath it. The compact showcase card stands beside the slot; the right wall holds an empty framed panel where the form will dock.',
-  input: 'Click the slot (or press F) and the real DOM contact form docks into the framed panel on the right wall, its brackets lighting violet; click the card and it flips to its ring-and-gem back.',
-  modelled: 'In Blender: the slot plate with its recessed throat and lip, the card plinth with a slot for the card, the docking frame\'s four corner brackets. The words, both card faces and the form\'s hairline layout are canvas textures.',
-  content: 'Sections.jsx Contact through content.json: the headline, the lede, pachun95@gmail.com, in/chris-pachulski, github.com/ChrisPachulski; the card is MagicCardFace.jsx with the MagicShowcaseCard.jsx back.',
-  fallback: 'The form stays the DOM form in every case; small screens and reduced motion see this frame as a still, and without WebGL the section is unchanged.',
-};
+// The hero card's lights (lights.js HERO.card), brought to this card's size and place: sapphire
+// from its left and fire from its right. By day they are scaled far down (palette.light.hero) and
+// build() adds the card's own paper-white key, which this list cannot carry per mode.
+export const hero = [
+  { kind: 'spot', role: 'sapphire', pos: off(-2.6, 1.0, 2.6), target: off(0, 0.4, 0), intensity: 80, angle: 0.29, penumbra: 0.8, distance: 5.6 },
+  { kind: 'spot', role: 'fire', pos: off(2.6, 1.0, 2.6), target: off(0, 0.4, 0), intensity: 80, angle: 0.29, penumbra: 0.8, distance: 5.6 },
+  { kind: 'point', role: 'violet', pos: [CARD.x, 0.3, CARD.z + 0.9], intensity: 1, distance: 3 },
+];
+const DAY_KEY = 73;                                       // candela: brings the art to the hero card's daylight level
 
+export const notes = {
+  see: 'The owner\'s card, large and centred in the bay, lit sapphire from one side and fire from the other in its Izzet aura, over a violet ring on the floor. Nothing else.',
+  input: 'Focusing the page\'s contact form brings the card a little toward the visitor; typing warms the ring and the aura as the message grows; sending turns the card once, back and round to its face. What is typed is never drawn.',
+  modelled: 'In code: the card is the site\'s card slab with the hero card\'s aura behind it; the ring is a torus on the floor.',
+  content: 'The card face and back from _cardface.js (MagicCardFace.jsx, MagicShowcaseCard.jsx).',
+  fallback: 'The form stays the DOM form in every case; small screens and reduced motion see the room\'s still, and without WebGL the section is unchanged.',
+};
 
 export async function build(ctx) {
   const { THREE, rig, palette, mode, content } = ctx;
   const day = mode === 'day';
-  const ui = palette.ui;
-  const k = content.contact;
+  const violet = palette.role.violet;
   const g = new THREE.Group();
-  const zWall = BACK + 0.004;
 
-  // The words, cut into the back wall as one flat sign: headline, lede, then the facts with mono
-  // keys, as the section sets them.
-  const SW = 3.3;
-  const SH = 1.85;
-  // Hidden while the document camera is on this station, where the page carries the same words;
-  // the engine toggles it, so the other stations' doc frames (and walk mode) still see it.
-  const docHidden = new THREE.Group();
-  docHidden.userData.docHide = true;
-  g.add(docHidden);
-  rig.sign(docHidden, SW, SH, (c, w) => {
-    const p = w / SW;
-    rig.pivotLine(c, k.headline, 0, 0.5 * p, { px: Math.round(0.64 * p), ink: ui.ink, pivot: palette.role.violet });
-    const lp = 0.112 * p;
-    const lf = rig.font('sans', Math.round(lp));
-    c.font = lf;
-    let y = 0.8 * p;
-    for (const line of rig.wrap(c, k.lede, w * 0.98)) {
-      rig.text(c, line, 0, y, { font: lf, color: ui.inkDim });
-      y += lp * 1.45;
-    }
-    y += 0.1 * p;
-    for (const f of k.facts) {
-      c.fillStyle = rig.alpha(ui.lineBright, 1);
-      c.fillRect(0, y - 0.115 * p, w * 0.82, Math.max(2, 0.004 * p));
-      rig.text(c, f.k.toUpperCase(), 0, y, { font: rig.font('mono', Math.round(0.066 * p), { weight: 500 }), color: ui.inkMute, track: (0.08 * 0.066 * p) + 'px' });
-      rig.text(c, f.v, 0.62 * p, y, { font: rig.font('mono', Math.round(LIMITS.contact.valueEm * p), { weight: 500 }), color: ui.ink });
-      y += 0.17 * p;
-    }
-  }, { ppm: 500, transparent: true, x: SIGN_X + SW / 2, y: 2.05 + SH / 2, z: zWall, emissive: day ? 0 : 0.35 });
+  // The ring on the floor under the card.
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.008, 8, 96), rig.lit(violet, day ? 0.8 : 0.4));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(CARD.x, 0.034, CARD.z);
+  g.add(ring);
 
-  // The slot, the subject: a wide stone plate proud of the wall, a lip over a dark throat, violet
-  // light inside it (lit from underneath, as the site's panels are), the email cut under it.
-  // Modelled (world-models/mailslot.py): the throat cut 6.5 cm into the plate under a hood, the
-  // light lying on its floor. Its stand-in: boxes for the plate, the throat, the lip and the light.
-  const [slotModel, standModel] = await Promise.all([
-    rig.loadModel?.('mailslot', { palette, rough: { trim: 0.75, seam: 1 }, strength: day ? 0.7 : 1.2 }) ?? null,
-    rig.loadModel?.('cardstand', { palette, rough: { trim: 0.85 }, strength: day ? 0.4 : 0.8 }) ?? null,
-  ]);
-  const settle = (model) => model.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
-  if (slotModel) {
-    // The throat's liner takes the stand-in's throat colour, not the seam stone, so the slot reads
-    // as an opening by day as well as by night.
-    const liner = rig.stone(day ? ui.inkDim : ui.bg, { rough: 1, ao: true });
-    slotModel.traverse((o) => { if (o.userData.paint === 'stone-seam') o.material = liner; });
-    settle(slotModel);
-    slotModel.position.set(SLOT_X, 0, BACK);
-    g.add(slotModel);
-  } else {
-    const PW = 2.9;
-    const plate = rig.stone(palette.stone.trim, { rough: 0.75 });
-    const throat = rig.stone(day ? ui.inkDim : ui.bg, { rough: 1 });
-    rig.box(g, PW, 0.72, 0.1, plate, SLOT_X, SLOT_Y - 0.42, BACK + 0.05);
-    rig.box(g, 2.3, 0.13, 0.04, throat, SLOT_X, SLOT_Y - 0.065, BACK + 0.09);
-    rig.box(g, 2.4, 0.03, 0.06, plate, SLOT_X, SLOT_Y + 0.065, BACK + 0.12);
-    rig.box(g, 2.24, 0.016, 0.02, rig.lit(palette.role.violet, day ? 0.7 : 1.2), SLOT_X, SLOT_Y - 0.06, BACK + 0.112);
-  }
-  // Its type, tracking and width are the build's own numbers (LIMITS.contact in content.js), so the
-  // check that the email fits and the label it checks cannot drift apart.
-  const L = LIMITS.contact;
-  rig.sign(g, L.slotRoom, 0.16, (c, w, h) => {
-    const p = w / L.slotRoom;
-    rig.text(c, k.facts[0].v, w / 2, h / 2, { font: rig.font('mono', Math.round(L.slotEm * p), { weight: 500 }), color: ui.inkDim, align: 'center', base: 'middle', track: (L.slotTrack * p) + 'px' });
-  }, { ppm: 500, transparent: true, x: SLOT_X, y: SLOT_Y - 0.25, z: BACK + 0.1015, emissive: day ? 0 : 0.3 });
-
-  // The compact showcase card on a plinth beside the slot, turned a little toward the door.
-  // Modelled (world-models/cardstand.py): a foot, a shaft and a ledge the card stands in, turned
-  // with the card. Its stand-in: a block with a violet strip on top.
-  if (standModel) {
-    settle(standModel);
-    standModel.position.set(CARD_X, 0, -2.85);
-    standModel.rotation.y = -0.3;
-    g.add(standModel);
-  } else {
-    const plinth = rig.stone(palette.stone.trim, { rough: 0.85 });
-    rig.box(g, 0.5, 0.9, 0.42, plinth, CARD_X, 0, -2.85);
-    rig.box(g, 0.56, 0.014, 0.08, rig.lit(palette.role.violet, day ? 0.4 : 0.8), CARD_X, 0.9, -2.85);
-  }
+  // The card: by day a printed object under the key, at night carried on its own emission, as the
+  // hero card is.
   const art = await loadArt(ctx);
   const faceTex = rig.canvasTex(FACE_W, FACE_H, (c, w, h) => drawFace(c, w, h, { rig, content, art, palette }));
   const backTex = rig.canvasTex(FACE_W, FACE_H, (c, w, h) => drawBack(c, w, h, { rig, palette }));
-  const card = day                                                       // by day a printed card, lit by the sun
-    ? cardSlab(THREE, rig, CW, CH, 0.02, { faceTex, backTex, emissive: 0, albedo: 1, rough: 0.85, edge: palette.ui.bgElev })
-    : cardSlab(THREE, rig, CW, CH, 0.02, { faceTex, backTex, emissive: 0.5, albedo: 0.5, rough: 0.7 });
-  card.group.position.set(CARD_X, 0.914 + CH / 2, -2.85);
-  card.group.rotation.y = -0.3;
-  g.add(card.group);
+  faceTex.anisotropy = 16;
+  const card = day
+    ? cardSlab(THREE, rig, CARD.w, CARD.h, CARD.t, { faceTex, backTex, emissive: 0, albedo: 1, rough: 0.85, edge: palette.ui.bgElev })
+    : cardSlab(THREE, rig, CARD.w, CARD.h, CARD.t, { faceTex, backTex, emissive: 0.46, albedo: 0.4, rough: 0.75 });
+  if (day) {
+    const key = new THREE.SpotLight(rig.color(palette.ui.bg), DAY_KEY, 14, 0.4, 0.8, 2);
+    key.position.set(...off(0, 1.9, 4.3));
+    key.target.position.set(...AT);
+    g.add(key, key.target);
+  }
+  const stand = new THREE.Group();
+  stand.rotation.y = YAW;
+  stand.add(card.group);
+  g.add(stand);
 
-  // The dock, on the bay's right wall: a dark panel framed by four corner brackets, the form's
-  // fields and its button drawn in hairline where the DOM form will sit. Quiet at rest (the halo
-  // earns the click, not idle): the brackets light violet only when the slot is clicked.
-  const DW = 1.7;
-  const DH = 2.0;
-  rig.sign(g, DW, DH, (c, w, h) => {
-    const p = w / DW;
-    c.fillStyle = rig.alpha(day ? ui.bgElev : ui.bgCard, day ? 0.9 : 0.85);
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = rig.alpha(ui.lineBright, 1);
-    c.lineWidth = 0.008 * p;
-    const b = 0.16 * p;
-    const m = 0.012 * p;
-    c.beginPath();
-    c.moveTo(m, m + b); c.lineTo(m, m); c.lineTo(m + b, m);
-    c.moveTo(w - m - b, m); c.lineTo(w - m, m); c.lineTo(w - m, m + b);
-    c.moveTo(w - m, h - m - b); c.lineTo(w - m, h - m); c.lineTo(w - m - b, h - m);
-    c.moveTo(m + b, h - m); c.lineTo(m, h - m); c.lineTo(m, h - m - b);
-    c.stroke();
-    c.lineWidth = 0.004 * p;
-    const x = 0.16 * p;
-    const fw = w - 0.32 * p;
-    [[0.24, 0.15], [0.56, 0.15], [0.88, 0.5]].forEach(([y, fh]) => {
-      c.strokeRect(x, y * p, fw, fh * p);
-      c.fillStyle = rig.alpha(ui.lineBright, 1);
-      c.fillRect(x, (y - 0.07) * p, 0.18 * p, 0.014 * p);
+  // The aura behind the card, the hero card's (card.js): a band past the card's edge, sapphire to
+  // fire across 45 degrees, blurred; and the violet ring just outside its corners. By day both pull
+  // in to a tight rim glow.
+  const px = 420 / CARD.w;  // CSS px a metre on the card
+  const M = 1.55;           // margin round the card, metres
+  const AW = CARD.w + 2 * M;
+  const AH = CARD.h + 2 * M;
+  const aura = rig.sign(stand, AW, AH, (c, w, h) => {
+    const k = w / AW;
+    const inset = (day ? 16 : 40) / px * k;
+    const blur = (day ? 20 : 40) / px * k;
+    const x0 = M * k - inset;
+    const y0 = M * k - inset;
+    const bw = CARD.w * k + 2 * inset;
+    const bh = CARD.h * k + 2 * inset;
+    rig.blurred(c, blur, (b) => {
+      const lin = b.createLinearGradient(x0, y0 + bh, x0 + bw, y0);
+      lin.addColorStop(0, rig.alpha(palette.role.sapphire, 0.95));
+      lin.addColorStop(0.44, rig.alpha(palette.role.sapphire, 0.9));
+      lin.addColorStop(0.56, rig.alpha(palette.role.fire, 0.9));
+      lin.addColorStop(1, rig.alpha(palette.role.fire, 0.95));
+      b.fillStyle = lin;
+      b.beginPath();
+      b.roundRect(x0, y0, bw, bh, 28 / px * k);
+      b.fill();
     });
-    c.strokeRect(x, 1.56 * p, 0.7 * p, 0.16 * p);
-  }, { ppm: 360, x: SIDE - 0.004, y: 0.6 + DH / 2, z: -1.85, ry: -Math.PI / 2, emissive: day ? 0 : 0.2 });
+    const halo = 'oklch(0.70 0.14 300)';
+    if (!day) {
+      rig.blurred(c, 0.04 * k, (b) => {
+        b.strokeStyle = rig.alpha(halo, 0.85);
+        b.lineWidth = 0.047 * k;
+        b.beginPath();
+        b.ellipse(w / 2, h / 2, 1.53 * k, 1.68 * k, 0, 0, Math.PI * 2);
+        b.stroke();
+      });
+    }
+    rig.blurred(c, (day ? 14 : 18) / px * k, (b) => {
+      b.save();
+      b.translate(w / 2, h / 2);
+      const rx = (bw / 2) * Math.SQRT2;
+      const ry = (bh / 2) * Math.SQRT2;
+      b.scale(1, ry / rx);
+      const r = b.createRadialGradient(0, 0, 0, 0, 0, rx);
+      r.addColorStop(0.42, rig.alpha(halo, 0));
+      r.addColorStop(0.52, rig.alpha(halo, 0.9));
+      r.addColorStop(0.62, rig.alpha(halo, 0.4));
+      r.addColorStop(0.78, rig.alpha(halo, 0));
+      b.fillStyle = r;
+      b.fillRect(-rx, -rx, rx * 2, rx * 2);
+      b.restore();
+    });
+  }, { ppm: AURA_PPM, glow: true, transparent: true, y: 0, z: -0.2 });
+  aura.material.blending = THREE.AdditiveBlending;
+  aura.renderOrder = -1;
+  const AURA = day ? 0 : 0.4;                                        // by day the bay's near wall turns the aura into a smudge: none at rest
 
-  // The brackets lit, over the dock's own, shown only while the form has focus: four flat L
-  // shapes in one geometry, in place of a second full-size canvas that held four strokes.
-  const arm = 0.16;                                                    // each bracket's arm, metres
-  const inset = 0.012;                                                 // from the dock's edge to the stroke's centre
-  const half = (day ? 0.02 : 0.012) / 2;                               // half the stroke
-  const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => {
-    const x0 = sx * (DW / 2 - inset);
-    const y0 = sy * (DH / 2 - inset);
-    const at = (a, b) => new THREE.Vector2(x0 - sx * a, y0 - sy * b);  // a, b: inward along x and y
-    return new THREE.Shape([at(-half, -half), at(arm, -half), at(arm, half), at(half, half), at(half, arm), at(-half, arm)]);
-  });
-  const lit = new THREE.Mesh(new THREE.ShapeGeometry(corners), rig.lit(palette.role.violet, 1, { opacity: 0 }));
-  lit.position.set(SIDE - 0.007, 0.6 + DH / 2, -1.85);
-  lit.rotation.y = -Math.PI / 2;
-  lit.visible = false;
-  g.add(lit);
-
-  // The letter: an envelope of card stock, its flap's fold a violet hairline, that comes down
-  // tipped toward the visitor, lies flat at the throat and slides in edge first.
-  const letter = new THREE.Group();
-  letter.add(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.006, 0.34), rig.stone(day ? ui.bgCard : ui.ink, { rough: 0.9 })));
-  const fold = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.002, 0.008), rig.lit(palette.role.violet, day ? 0.7 : 1));
-  fold.position.set(0, 0.004, 0.02);
-  letter.add(fold);
-  letter.visible = false;
-  g.add(letter);
-  const at = (t) => {
-    const drop = Math.min(1, t / 0.5);
-    const push = Math.max(0, (t - 0.5) / 0.5);
-    letter.position.set(SLOT_X, SLOT_Y + 0.4 * (1 - drop) ** 2, BACK + 0.32 - 0.36 * push);
-    letter.rotation.x = 0.9 * (1 - drop);
-    letter.visible = t > 0 && t < 1;
+  const now = { lean: 0, fill: 0, turn: 0 };
+  const place = () => {
+    const out = 0.16 * now.lean;
+    stand.position.set(CARD.x + out * Math.sin(YAW), CARD.y, CARD.z + out * Math.cos(YAW));
+    card.group.rotation.set(-0.03, now.turn * Math.PI * 2, 0.015);
+    aura.material.opacity = AURA + (day ? 0.12 : 0.25) * now.fill;
+    ring.material.color.copy(rig.color(violet, (day ? 0.8 : 0.4) * (1 + 1.2 * now.fill)));
   };
+  place();
 
-  const now = { focus: 0, letter: 0, sent: false };
   const running = {};
   const target = {};
-  const go = (key, to, ms, apply) => {
+  const go = (key, to, ms) => {
     if (target[key] === to) return;                                   // the same state again: the move runs on
     target[key] = to;
     running[key]?.();
     const from = now[key];
-    const step = (k) => { now[key] = from + (to - from) * k; apply(now[key]); };
-    running[key] = ctx.tween ? ctx.tween(ms, step) : step(1);
+    const step = (k) => { now[key] = from + (to - from) * k; place(); };
+    running[key] = ctx.tween && ms ? ctx.tween(ms, step) : step(1);
   };
-  const glow = (v) => {
-    lit.material.opacity = v;
-    lit.visible = v > 0.001;
-  };
+  let focused = false;
+  let gone = false;
+  const draft = { name: '', email: '', msg: '' };
   g.userData.update = (state) => {
     const s = state ?? {};
-    if (s.focus !== undefined) go('focus', s.focus ? 1 : 0, FOCUS_MS, glow);
-    // The letter goes once, when sent turns true; the same state again (the whole snapshot is
-    // passed on every change) does not post it twice.
-    if (s.sent !== undefined && !!s.sent !== now.sent) {
-      now.sent = !!s.sent;
-      running.letter?.();
-      now.letter = 0;
-      delete target.letter;
-      if (now.sent) go('letter', 1, LETTER_MS, at);
-      else at(0);
+    for (const key of ['name', 'email', 'msg']) if (s[key] !== undefined) draft[key] = String(s[key]);
+    if (s.focus !== undefined) focused = !!s.focus;
+    const total = draft.name.length + draft.email.length + draft.msg.length;
+    go('lean', focused || total > 0 ? 1 : 0, LEAN_MS);
+    go('fill', Math.min(1, draft.msg.trim().length / 220), WARM_MS);
+    if (s.sent && !gone) {
+      gone = true;
+      go('turn', 1, TURN_MS);
     }
   };
   return g;

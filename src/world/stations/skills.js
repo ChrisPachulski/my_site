@@ -1,8 +1,14 @@
-// Station skills: Skills, "the bench", in the E bay (izzet fire, violet at its base).
-// A long monolithic bench carries six tall glass vessels in the table's order, each filled with
-// glowing liquid to its depth value against one common scale panel behind them, each with a mono
-// label plate (name, years, depth; daily drivers carry the violet dot). The headline sign
-// "Here's where I can help." hangs on the back wall with "where" as the pivot.
+// Station skills: Skills, "the proof cabinet", in the E bay (izzet fire, violet at its base).
+// The page and this station divide the work and say each thing once. The page beside it is the
+// ledger of words: each skill's name and what it covers, with a small map of where its proof
+// stands (src/components/AboutSkills.jsx, src/world/world.css). This cabinet carries the proof
+// itself and nothing else: six lit cubbies, two across and three high in the page's reading order,
+// each with the proof figure large and its unit, and the things it counts, one per unit
+// (src/lib/skillProof.js), made as objects: fourteen packages stacked as crates on the shelf, five
+// machines standing on it, a release flag planted on it, ten ticked criteria and seven year blocks
+// set on the back board, 2,100 bench pairs as a lit matrix in blocks of a hundred. No names here,
+// no marks on the page beside it. The headline sign "Here's where I can help." hangs on the wall
+// above, hidden while the page is beside it.
 //
 // Contract: id, build(ctx) returning a THREE.Group in local coordinates, cams (at least walk and
 // close), notes { see, input, modelled, content, fallback }. ctx = { THREE, rig, palette, mode,
@@ -12,138 +18,222 @@
 // default hero lights in lights.js HERO). Bay frame: origin at the centre of the mouth on the
 // floor, the bay runs back to z = -3.5, 5 wide, 4.2 high; the visitor stands at +z.
 
+import { proofOf, countGrid, fieldBlocks, BLOCK, GLYPHS, MORE } from '../../lib/skillProof.js';
+
 export const id = 'skills';
 
-const BACK = -3.5;                                   // the bay's back wall
-const BENCH = { w: 4.4, h: 0.78, d: 0.8, z: -2.0 };  // the bench slab
-const Y0 = BENCH.h + 0.05;                           // the vessels' inner floor: depth 0
-const FULL = 1.2;                                    // metres from depth 0 to depth 100
-const VR = 0.12;                                     // vessel radius
-const VZ = -2.1;                                     // vessel axis
-const PITCH = 0.68;                                  // vessel spacing
-const SCALE_Z = -2.37;                               // front face of the scale panel
-const PANEL = { x0: -2.2, x1: 2.2, y0: BENCH.h, y1: Y0 + FULL + 0.2 };
-const LIFT = 0.04;                                   // how far a pointed label plate rises off its support
-const EASE_MS = 260;                                 // the lift, inside the spec's 180 to 320 ms
-// How far each sign is from its closest camera, the close camera (its fov is cams.close.fov): the
-// signs are drawn at rig.resFor that distance, no denser.
-const NEAR = { scale: 3.24, label: 2.64, wall: 4.5 };
-const levelY = (depth) => Y0 + (depth / 100) * FULL;
-const PLATE_W = 0.56;                                // a label plate's width
-const SCALE_X = 1.98;                                // the scale's hairlines run to +-SCALE_X, labelled past it
-// The vessels the bench holds: the outermost stays 8 cm inside the scale's labelled ends. Closing
-// the vessels up for more would crowd the label plates, so a seventh fails npm run build
-// (scripts/check-world-content.mjs) instead.
-export const MAX_ROWS = 1 + Math.floor((2 * (SCALE_X - 0.08 - VR)) / PITCH);
-const vesselX = (i, n) => (i - (n - 1) / 2) * PITCH;
+const BACK = -3.5;                                         // the bay's back wall
+// The cabinet: 3.4 m wide on a recessed plinth, 0.44 m deep against the back wall, its top 3.4 m
+// up so the headline fits between it and the 4.2 m lintel.
+const CAB = { x0: -1.7, x1: 1.7, y0: 0.3, y1: 3.4, zBack: -3.48, zFront: -3.04 };
+const FR = 0.07;                                           // a stile or rail of the cabinet's frame
+const COLS = 2;
+const ROWS = 3;
+export const MAX_ROWS = COLS * ROWS;                       // one cubby a skill
+const CW = (CAB.x1 - CAB.x0 - (COLS + 1) * FR) / COLS;     // a cubby's opening, 1.595 m
+const CH = (CAB.y1 - CAB.y0 - (ROWS + 1) * FR) / ROWS;     // 0.94 m
+const BOARD_Z = CAB.zFront - 0.18;                         // the cubby's back board, 18 cm in
+// A board's layout in metres from its top left corner: the figure and its unit on one line across
+// the top (the figure shrinks to figMin and the unit to unitMin to share lineRoom), and under it
+// the marks' region, which runs down to the shelf. src/world/content.js holds every row to those
+// floors (LIMITS.skills).
+export const BOARD = {
+  pad: 0.08,
+  fig: 0.34, figMin: 0.2, figY: 0.36, gap: 0.06,
+  unit: 0.1, unitMin: 0.06,
+  lineRoom: 1.595 - 2 * 0.08,
+  marks: { x: 0.08, y: 0.47, w: 1.435, h: 0.41 },
+};
+const PROUD = 0.03;                                        // how far a board-set mark stands off the board
+const SHELF_D = CAB.zFront - BOARD_Z;                      // the cubby's floor, board to lip, 0.18 m
+const LIFT = 0.06;                                         // how far a pointed cubby's marks come forward
+const EASE_MS = 260;                                       // inside the spec's 180 to 320 ms
+// How far each face is from its closest camera, the close camera (its fov is cams.close.fov): the
+// faces are drawn at rig.resFor that distance, no denser. The boards are drawn a little finer than
+// the close camera needs, for the document camera on a 2560 px screen.
+const NEAR = { board: 3.0, wall: 4.5 };
 
 export const cams = {
-  walk: { pos: [0, 1.7, 4.6], look: [0, 1.6, -2.1], fov: 50 },
-  close: { pos: [0, 1.72, 0.75], look: [0, 1.3, -2.1], fov: 50 },
+  walk: { pos: [0, 1.7, 4.6], look: [0, 1.85, -3.2], fov: 50 },
+  close: { pos: [0, 1.85, 1.0], look: [0, 1.85, -3.2], fov: 50 },
   doc: { pos: [-3, 1.7, 9], look: [-3.169, 0.49, 4.151], fov: 36, side: 'right' },
 };
 
 // What the document camera fits to the room side of the screen (SPEC Phase 8, engine.js fit()):
-// the bench and its six vessels, up to just over the scale panel's top (2.23 m). The headline on
-// the wall above is hidden in this view (docHide below), so the box stops under it and the bench
-// fills the frame instead of standing under an empty wall. A box in this station's frame.
-export const subject = { min: [-2.21, 0, -3.49], max: [2.21, 2.4, -1.6] };
+// the cabinet from its plinth to its cap, 3.5 x 3.15 m. The headline on the wall above it is
+// hidden in this view (docHide below), where the page beside the frame carries the same words.
+export const subject = { min: [-1.76, 0.3, -3.48], max: [1.76, 3.45, -3.04] };
 
 export const notes = {
-  see: 'Six tall glass vessels on a dark bench in the fire-lit east bay, each filled with glowing violet-to-fire liquid to its depth and read against one scale panel behind them; the headline "Here\'s where I can help." on the back wall.',
-  input: 'Pointing at a vessel lifts its label plate and brightens its level line on the scale; a click or F opens the Skills table, which carries the same six rows.',
-  modelled: 'The bench slab, six thin-walled glass vessels with stone bases, the liquid columns, the scale panel and the six sloped label plates in Blender; liquid as an emissive gradient, the scale, labels and headline as canvas.',
-  content: 'AboutSkills.jsx Skills, in table order: SQL 8y 95, Python 7y 92 (both daily drivers), R 7y 85, BigQuery 5y 90, Looker 5y 82, Docker 5y 75; the h2 with "where" as the pivot and the // SELECT * FROM tools ORDER BY depth DESC; label.',
-  fallback: 'The Skills section stays exactly as the site has it; the still frame shows the six vessels at their levels.',
+  see: 'A stone cabinet filling the fire-lit east bay: six lit cubbies, two across and three high, each with a proof figure and its unit large, and what it counts as objects: crates stacked on the shelf, monitors standing on it, a release flag planted on it, ticked tiles and year blocks on the board, a lit matrix of 2,100 pairs; the headline "Here\'s where I can help." on the wall above. The names and what each skill covers are on the page beside it, not here.',
+  input: 'Pointing at a skill on the page lights its cubby, brings its objects forward and steps the other five back; a click or F opens the Skills section.',
+  modelled: 'Code-built: the cabinet\'s stiles, rails, cap and plinth; crates, monitors, tiles, year blocks, the pair matrix (one instanced mesh) and the flag, in the room\'s stone and lit fire; boards and glyphs as canvas faces.',
+  content: 'AboutSkills.jsx Skills, in the page\'s order: 7+ years, 14 packages, 2.1K bench pairs, 10 criteria, 5 machines, v1.0 App Store (figures, units and marks only; the names and uses are the page\'s); the h2 with "where" as the pivot and the // SELECT skill, proof FROM work; label on the wall.',
+  fallback: 'Without the live room the page\'s Skills tiles carry everything: name, figure, unit, marks and what it covers.',
 };
 
-// The station's own light: a fire key from above the mouth onto the bench, a low violet wash under
-// the bench (the base the Izzet pair stands on), and the fire spill across the mouth that flanks
-// the card from the door.
+// The station's own light: a fire key from above the mouth onto the cabinet, a low violet wash at
+// its foot (the base the Izzet pair stands on), and the fire spill across the mouth.
 export const hero = [
-  { kind: 'spot', role: 'fire', pos: [0, 4.0, 0.3], target: [0, 1.2, BENCH.z], intensity: 26, angle: 0.62, penumbra: 0.9, distance: 12 },
-  { kind: 'point', role: 'violet', pos: [0, 0.08, BENCH.z + 0.5], intensity: 0.35, distance: 1.6 },
-  { kind: 'point', role: 'fire', pos: [0, 2.9, 0.4], intensity: 9, distance: 7 },
+  { kind: 'spot', role: 'fire', pos: [0, 4.0, 0.6], target: [0, 1.9, CAB.zFront], intensity: 22, angle: 0.7, penumbra: 0.9, distance: 12 },
+  { kind: 'point', role: 'violet', pos: [0, 0.1, CAB.zFront + 0.5], intensity: 0.35, distance: 1.8 },
+  { kind: 'point', role: 'fire', pos: [0, 2.9, 0.4], intensity: 8, distance: 7 },
 ];
+
+// ---- layout ----
+
+// Cubby i's opening centre (x, y), in reading order: left to right, top row first.
+export function cubby(i) {
+  const col = i % COLS;
+  const row = Math.floor(i / COLS);
+  return [CAB.x0 + FR + col * (CW + FR) + CW / 2, CAB.y1 - FR - row * (CH + FR) - CH / 2];
+}
+
+// Where a proof's things go, in the marks region R (metres from its top left, y down; the region's
+// foot is the shelf). Standing things (crates, machines, the flag) stand on the shelf; board things
+// (tiles, year blocks, pair blocks) are set on the back board.
+export function layoutMarks(p, R = BOARD.marks) {
+  const tiles = [];
+  if (p.kind === 'count' && p.glyph === 'package') {
+    // Crates stacked on the shelf, up to seven a layer, the layers as even as they can be.
+    const layers = Math.max(1, Math.ceil(p.n / 7));
+    const per = Math.ceil(p.n / layers);
+    const s = Math.min(0.17, (R.h - 0.02) / layers, R.w / (per * 1.2));
+    for (let i = 0; i < p.n; i++) {
+      const layer = Math.floor(i / per);
+      const inLayer = Math.min(per, p.n - layer * per);
+      const k = i - layer * per;
+      const x0 = (R.w - (inLayer * s * 1.2 - s * 0.2)) / 2;
+      tiles.push({ x: x0 + k * s * 1.2, y: R.h - (layer + 1) * s, w: s, h: s, stand: true });
+    }
+    return { kind: 'crates', tiles, s };
+  }
+  if (p.kind === 'count' && p.glyph === 'machine') {
+    const s = Math.min(0.27, R.w / (p.n * 1.25));
+    const x0 = (R.w - (p.n * s * 1.25 - s * 0.25)) / 2;
+    for (let i = 0; i < p.n; i++) tiles.push({ x: x0 + i * s * 1.25, y: R.h - s * 0.9, w: s, h: s * 0.9, stand: true });
+    return { kind: 'machines', tiles, s };
+  }
+  if (p.kind === 'count') {
+    const { cells } = countGrid(p.n, p.open);
+    const fit = (rows) => Math.min(R.w / Math.ceil(cells / rows), R.h / rows);
+    const rows = [1, 2, 3, 4].reduce((best, r) => (fit(r) > fit(best) + 1e-9 ? r : best), 1);
+    const cols = Math.ceil(cells / rows);
+    const cell = Math.min(fit(rows), 0.24);
+    const x0 = (R.w - cols * cell) / 2;
+    const y0 = (R.h - rows * cell) / 2;
+    for (let i = 0; i < cells; i++) tiles.push({ x: x0 + (i % cols) * cell + cell * 0.08, y: y0 + Math.floor(i / cols) * cell + cell * 0.08, w: cell * 0.84, h: cell * 0.84, more: i >= p.n });
+    return { kind: 'count', tiles, cell };
+  }
+  if (p.kind === 'span') {
+    const cells = p.n + (p.open ? 1 : 0);
+    const gap = 0.03;
+    const w = (R.w - gap * (cells - 1)) / cells;
+    const h = 0.16;
+    const y = R.h / 2 - h / 2;
+    for (let i = 0; i < p.n; i++) tiles.push({ x: i * (w + gap), y, w, h });
+    return { kind: 'span', tiles, tail: p.open ? { x: p.n * (w + gap), y: R.h / 2, w: R.w - p.n * (w + gap) } : null };
+  }
+  if (p.kind === 'field') {
+    const f = fieldBlocks(p.n, 7);
+    const gap = 0.03;
+    const b = Math.min((R.w - gap * (f.cols - 1)) / f.cols, (R.h - gap * (f.rows - 1)) / f.rows);
+    const x0 = (R.w - (f.cols * b + (f.cols - 1) * gap)) / 2;
+    const y0 = (R.h - (f.rows * b + (f.rows - 1) * gap)) / 2;
+    for (let i = 0; i < f.blocks; i++) tiles.push({ x: x0 + (i % f.cols) * (b + gap), y: y0 + Math.floor(i / f.cols) * (b + gap), w: b, h: b, last: i === f.blocks - 1 });
+    return { kind: 'field', tiles, f, cell: b / BLOCK };
+  }
+  if (p.kind === 'release') {
+    return { kind: 'release', tiles: [], line: { y: R.h * 0.62, node: R.w * 0.56 }, pole: R.h - 0.03 };
+  }
+  return { kind: 'none', tiles };
+}
 
 // ---- canvas faces ----
 
-// The scale panel: depth 0 to 100 as hairlines across the whole bench, labelled at both ends, finer
-// ticks from 70 up where the six levels sit. Each vessel's own level line is a mesh of its own
-// (build), so it can brighten without redrawing the panel.
-function scaleFace(ctx) {
+// The fire the proof burns in: by day a darker fire, to hold its contrast on the light boards.
+const fireOf = (ctx) => (ctx.mode === 'day' ? 'oklch(0.52 0.20 29)' : ctx.palette.role.fire);
+
+// A cubby's back board: the proof figure large and its unit beside it on the top line, the rest
+// plain board for the marks. No name: the page beside the cabinet carries the names.
+function boardFace(ctx, r, ppm) {
   const { rig, palette } = ctx;
   const ui = palette.ui;
-  const W = PANEL.x1 - PANEL.x0;
-  const H = PANEL.y1 - PANEL.y0;
+  const day = ctx.mode === 'day';
+  const B = BOARD;
   return (g, w, h) => {
-    const k = w / W;
-    const py = (y) => (PANEL.y1 - y) * k;
-    const px = (x) => (x - PANEL.x0) * k;
-    g.fillStyle = ctx.mode === 'day' ? ui.bgElev : ui.bgCard;
+    const m = (v) => v * ppm;
+    g.fillStyle = ui.bgCard;
     g.fillRect(0, 0, w, h);
-    const left = px(-SCALE_X);
-    const right = px(SCALE_X);
-    for (let v = 0; v <= 100; v += 5) {
-      const y = py(levelY(v));
-      const major = v % 10 === 0;
-      if (major) {
-        g.fillStyle = v === 100 || v === 0 ? ui.lineBright : rig.alpha(ui.lineBright, 0.75);
-        g.fillRect(left, y - 1, right - left, 2);
-      } else if (v >= 70) {
-        g.fillStyle = ui.lineBright;
-        g.fillRect(left - 0.02 * k, y - 1, 0.06 * k, 2);
-        g.fillRect(right - 0.04 * k, y - 1, 0.06 * k, 2);
-      }
-      if (major && (v >= 50 || v === 0)) {
-        const f = { font: rig.font('mono', 0.045 * k, { weight: 500 }), color: ui.inkMute, base: 'middle' };
-        rig.text(g, String(v), left - 0.035 * k, y, { ...f, align: 'right' });
-        rig.text(g, String(v), right + 0.035 * k, y, f);
-      }
-    }
-    rig.text(g, 'depth', left, py(levelY(100)) - 0.05 * k, { font: rig.font('mono', 0.04 * k, { weight: 500 }), color: ui.inkMute, track: (0.004 * k).toFixed(1) + 'px' });
+    const ix = m(B.pad);
+    const fpx = rig.fitPx(g, r.fig, m(B.lineRoom * 0.62), m(B.fig), 'mono', { weight: 600 });
+    const fw = rig.text(g, r.fig, ix, m(B.figY), { font: rig.font('mono', fpx, { weight: 600 }), color: fireOf(ctx) });
+    const upx = rig.fitPx(g, r.unit, m(B.lineRoom) - fw - m(B.gap), m(B.unit), 'mono', { weight: 500 });
+    rig.text(g, r.unit, ix + fw + m(B.gap), m(B.figY), { font: rig.font('mono', upx, { weight: 500 }), color: day ? ui.ink : ui.inkDim });
+    // a hairline under the figure line
+    g.fillStyle = day ? ui.lineBright : ui.line;
+    g.fillRect(ix, m(B.figY + 0.05), m(B.lineRoom), Math.max(1, m(0.003)));
   };
 }
 
-// One label plate, as a row of the site's skills table: the name with its daily-driver dot, the
-// years, and the depth as a number (colour is never the only signal).
-function labelFace(ctx, r) {
-  const { rig, palette } = ctx;
-  const ui = palette.ui;
-  return (g, w, h) => {
-    const u = h / 100;
-    g.fillStyle = ctx.mode === 'day' ? ui.bgElev : ui.bgCard;
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = ui.lineBright;
-    g.fillRect(0, 0, w, 1.2 * u);
-    const pad = 9 * u;
-    g.font = rig.font('mono', 60 * u, { weight: 600 });
-    const room = w - 2 * pad - g.measureText(String(r.depth)).width - 8 * u - (r.daily ? 18 * u : 0);  // the name's width, clear of the number and the daily dot
-    const px = rig.fitPx(g, r.name, room, 34 * u, 'mono', { weight: 600 });
-    const nw = rig.text(g, r.name, pad, 46 * u, { font: rig.font('mono', px, { weight: 600 }), color: ui.ink });
-    if (r.daily) {
-      g.fillStyle = ui.accent;
-      g.beginPath();
-      g.arc(pad + nw + 12 * u, 34 * u, 6 * u, 0, Math.PI * 2);
-      g.fill();
-    }
-    rig.text(g, r.yrs, pad, 82 * u, { font: rig.font('mono', 24 * u), color: ui.inkDim });
-    rig.text(g, String(r.depth), w - pad, 80 * u, { font: rig.font('mono', 60 * u, { weight: 600 }), color: ui.ink, align: 'right' });
+// One glyph (src/lib/skillProof.js GLYPHS) in fire on a transparent square, for the face of a crate
+// or a tile; shared by every mark of its kind.
+function glyphFace(ctx, glyph) {
+  return (g, w) => {
+    g.clearRect(0, 0, w, w);
+    g.save();
+    g.scale(w / 24, w / 24);
+    g.strokeStyle = fireOf(ctx);
+    g.lineWidth = 1.6;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.stroke(new Path2D(GLYPHS[glyph] ?? GLYPHS.unit));
+    g.restore();
   };
 }
 
-// The liquid's side: violet at the foot rising into fire, the top edge brightest (the bar's
-// leading edge on the site).
-function liquidFace(palette) {
+// What is drawn rather than made, on a transparent face over the marks' region: a count's open
+// cell, a span's open tail, a release's line and node.
+function marksFace(ctx, p, L, ppm) {
   return (g, w, h) => {
-    const lin = g.createLinearGradient(0, h, 0, 0);
-    lin.addColorStop(0, palette.role.violet);
-    lin.addColorStop(0.55, palette.role.fire);
-    lin.addColorStop(1, palette.role.fire);
-    g.fillStyle = lin;
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(255, 236, 226, 0.55)';
-    g.fillRect(0, 0, w, Math.max(2, h * 0.012));
+    const m = (v) => v * ppm;
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = fireOf(ctx);
+    g.fillStyle = fireOf(ctx);
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.lineWidth = m(0.01);
+    const dashed = (fn) => { g.save(); g.setLineDash([m(0.016), m(0.016)]); g.globalAlpha = 0.85; fn(); g.restore(); };
+    const arrow = (x, y) => { g.beginPath(); g.moveTo(x - m(0.05), y - m(0.035)); g.lineTo(x, y); g.lineTo(x - m(0.05), y + m(0.035)); g.stroke(); };
+    if (L.kind === 'count') {
+      for (const t of L.tiles) if (t.more) dashed(() => { g.strokeRect(m(t.x), m(t.y), m(t.w), m(t.h)); g.beginPath(); g.moveTo(m(t.x + t.w / 2), m(t.y + t.h * 0.3)); g.lineTo(m(t.x + t.w / 2), m(t.y + t.h * 0.7)); g.moveTo(m(t.x + t.w * 0.3), m(t.y + t.h / 2)); g.lineTo(m(t.x + t.w * 0.7), m(t.y + t.h / 2)); g.stroke(); });
+    } else if (L.kind === 'span' && L.tail) {
+      const y = m(L.tail.y);
+      dashed(() => { g.beginPath(); g.moveTo(m(L.tail.x) + m(0.01), y); g.lineTo(w - m(0.02), y); g.stroke(); });
+      arrow(w - m(0.012), y);
+    } else if (L.kind === 'field') {
+      const c = m(L.cell);
+      for (const t of L.tiles) {
+        const n = t.last ? L.f.rest : BLOCK * BLOCK;
+        for (let j = 0; j < n; j++) {
+          const x = m(t.x) + (j % BLOCK) * c;
+          const y = m(t.y) + Math.floor(j / BLOCK) * c;
+          if (p.glyph === 'pair') { g.fillRect(x + c * 0.12, y + c * 0.25, c * 0.32, c * 0.5); g.fillRect(x + c * 0.56, y + c * 0.25, c * 0.32, c * 0.5); }
+          else g.fillRect(x + c * 0.22, y + c * 0.22, c * 0.56, c * 0.56);
+        }
+      }
+      if (p.open) {
+        const t = L.tiles[L.tiles.length - 1];
+        dashed(() => g.strokeRect(m(t.x) - m(0.008), m(t.y) - m(0.008), m(t.w) + m(0.016), m(t.h) + m(0.016)));
+      }
+    } else if (L.kind === 'release') {
+      const y = m(L.line.y);
+      const x = m(L.line.node);
+      dashed(() => { g.beginPath(); g.moveTo(m(0.01), y); g.lineTo(x - m(0.06), y); g.stroke(); });
+      g.beginPath(); g.moveTo(x + m(0.06), y); g.lineTo(w - m(0.02), y); g.stroke();
+      arrow(w - m(0.012), y);
+      g.beginPath(); g.arc(x, y, m(0.045), 0, Math.PI * 2); g.stroke();
+    }
   };
 }
 
@@ -165,38 +255,6 @@ function ease(ctx, ms, step) {
   return typeof stop === 'function' ? stop : null;
 }
 
-// ---- models ----
-// A model's materials repainted by name for this register (world-models/README.md): paints maps a
-// material name to a function that makes its material; each is made once and shared by every copy.
-// A model with a material this station has no paint for comes back null, with a warning, and its
-// stand-in is built in its place, as when it does not load.
-function painter(paints) {
-  const made = {};
-  return (model) => {
-    if (!model) return null;
-    const meshes = [];
-    model.traverse((o) => o.isMesh && meshes.push(o));
-    const missing = meshes.map((o) => (o.userData.paint ??= o.material.name)).find((n) => !paints[n]);  // the model's own name, kept if painted again
-    if (missing) {
-      console.warn('world/stations/' + id + '.js: no paint for model material ' + missing + '; the stand-in is built');
-      return null;
-    }
-    for (const o of meshes) {
-      made[o.userData.paint] ??= paints[o.userData.paint]();
-      o.material = made[o.userData.paint];
-      o.castShadow = false;
-      o.receiveShadow = true;
-    }
-    return model;
-  };
-}
-
-// The station's modelled props by name, each null when it does not load (its stand-in is used).
-async function models(rig, names) {
-  if (typeof rig.loadModel !== 'function') return names.map(() => null);
-  return Promise.all(names.map((n) => Promise.resolve().then(() => rig.loadModel(n)).catch(() => null)));
-}
-
 // ---- build ----
 
 export async function build(ctx) {
@@ -208,91 +266,167 @@ export async function build(ctx) {
   const g = new THREE.Group();
   const PPM = Object.fromEntries(Object.entries(NEAR).map(([k, d]) => [k, rig.resFor(d, { fov: cams.close.fov })]));
 
-  const basalt = rig.stone(palette.stone.seam, { rough: 0.7, halo: { color: role.violet, strength: palette.light.halo * 1.2, height: 0.4 } });
-  const basaltTop = rig.stone(palette.stone.seam, { rough: 0.6 });
+  const seam = rig.stone(palette.stone.seam, { rough: 0.62, halo: { color: role.violet, strength: palette.light.halo * 1.2, height: 0.5 } });
+  const trim = rig.stone(palette.stone.trim, { rough: 0.45, env: 1.3 });
+  // The things' bodies: by night dark stone that catches the fire key; by day paper a shade under
+  // the board's, unlit like the board, so the cubby's shade does not brown it.
+  const body = day ? rig.lit(ui.bgElev, 0.97) : rig.stone(palette.stone.seam, { rough: 0.5, env: 1.2 });
   const hair = rig.lit(day ? palette.light.hairColor : role.violet, day ? 1 : 0.5);
 
-  // Modelled (world-models/skills-bench.py, skills-vessel.py), each with its code-built stand-in for when it does
-  // not load. The glass, the liquid and the label plates stay code-built either way.
-  const [benchLoaded, vesselLoaded] = await models(rig, ['skills-bench', 'skills-vessel']);
-  const paint = painter({
-    'stone-seam': () => rig.stone(palette.stone.seam, { rough: 0.62, halo: { color: role.violet, strength: palette.light.halo * 1.2, height: 0.4 }, ao: true }),
-    'stone-trim': () => rig.stone(palette.stone.trim, { rough: 0.42, env: 1.4, ao: true }),
-    'lit-violet': () => rig.lit(day ? palette.light.hairColor : role.violet, day ? 1 : 0.5),
-  });
-  const benchModel = rows.length === 6 ? paint(benchLoaded) : null;   // its panels and plate rests are cut for six vessels
-  const vesselModel = paint(vesselLoaded);
+  // The plinth: a recessed toe with a violet hairline where it meets the floor's light.
+  rig.box(g, CAB.x1 - CAB.x0 - 0.12, CAB.y0, CAB.zFront - CAB.zBack - 0.08, seam, 0, 0, (CAB.zBack + CAB.zFront) / 2 - 0.04);
+  rig.bar(g, [CAB.x0 + 0.06, 0.012, CAB.zFront - 0.079], [CAB.x1 - 0.06, 0.012, CAB.zFront - 0.079], 0.006, hair);
+  // The carcass: a back slab, stiles and rails (their faces in trim), and a cap.
+  const depth = CAB.zFront - BOARD_Z + 0.01;
+  const zMid = (CAB.zFront + BOARD_Z) / 2;
+  rig.box(g, CAB.x1 - CAB.x0, CAB.y1 - CAB.y0, BOARD_Z - CAB.zBack - 0.004, seam, 0, CAB.y0, (CAB.zBack + BOARD_Z) / 2 - 0.002);
+  for (let c = 0; c <= COLS; c++) rig.box(g, FR, CAB.y1 - CAB.y0, depth, trim, CAB.x0 + FR / 2 + c * (CW + FR), CAB.y0, zMid);
+  for (let r = 0; r <= ROWS; r++) rig.box(g, CAB.x1 - CAB.x0, FR, depth, trim, 0, CAB.y0 + r * (CH + FR), zMid);
+  rig.box(g, CAB.x1 - CAB.x0 + 0.1, 0.05, CAB.zFront - CAB.zBack + 0.06, seam, 0, CAB.y1, (CAB.zBack + CAB.zFront) / 2 + 0.03);
 
-  // The bench: a slab on a recessed toe, a violet hairline where the toe meets the floor's light;
-  // the scale panel standing at the back of it; the rests the label plates lie on.
-  if (benchModel) {
-    benchModel.position.z = BENCH.z;
-    g.add(benchModel);
-  } else {
-    rig.box(g, BENCH.w - 0.2, 0.12, BENCH.d - 0.16, basalt, 0, 0, BENCH.z);
-    rig.box(g, BENCH.w, BENCH.h - 0.12, BENCH.d, basaltTop, 0, 0.12, BENCH.z);
-    rig.bar(g, [-BENCH.w / 2, 0.118, BENCH.z + BENCH.d / 2 + 0.001], [BENCH.w / 2, 0.118, BENCH.z + BENCH.d / 2 + 0.001], 0.006, hair);
-    rig.box(g, PANEL.x1 - PANEL.x0, PANEL.y1 - PANEL.y0, 0.04, basaltTop, 0, PANEL.y0, SCALE_Z - 0.02);
-  }
-  rig.sign(g, PANEL.x1 - PANEL.x0, PANEL.y1 - PANEL.y0, scaleFace(ctx), { ppm: PPM.scale, x: 0, y: (PANEL.y0 + PANEL.y1) / 2, z: SCALE_Z + 0.0015, emissive: day ? 0.2 : 0.7 });
-
-  // The vessels.
-  const glass = new THREE.MeshStandardMaterial({ color: rig.color(day ? ui.bg : ui.ink), transparent: true, opacity: day ? 0.1 : 0.1, roughness: 0.06, metalness: 0, envMapIntensity: 2.2, depthWrite: false, side: THREE.DoubleSide });
-  const rim = rig.lit(day ? ui.lineBright : ui.inkDim, day ? 1 : 0.55);
-  const puck = rig.stone(palette.stone.seam, { rough: 0.5 });
-  const liquidTex = rig.canvasTex(8, 256, liquidFace(palette));
-  const k = day ? 0.95 : 0.55;                                            // liquid strength: glows by night, holds colour by day
-  const liquidSide = new THREE.MeshBasicMaterial({ map: liquidTex, color: new THREE.Color(k, k, k), toneMapped: false });
-  const liquidTop = rig.lit(role.fire, day ? 0.95 : 0.8);
+  // Self light by state: at rest (nothing pointed), lit (the pointed cubby) and aside (the others
+  // while one is pointed), so the pointed proof stands out of the six.
   const fire = rig.color(role.fire);
-  const LEVEL = { rest: day ? 0.85 : 0.6, lit: day ? 1.25 : 1.5, h: 0.007, grow: 1.7 };  // level line strength, height, and its growth when lit
-  const PLATE = { rest: day ? 0.22 : 0.8, lit: day ? 0.36 : 1.05 };                      // label face self light
-  const vessels = rows.map((r, i) => {
-    const x = vesselX(i, rows.length);
-    if (vesselModel) {
-      const stone = vesselModel.clone();
-      stone.position.set(x, BENCH.h, VZ);
-      g.add(stone);
-    } else {
-      rig.cyl(g, VR + 0.035, VR + 0.045, 0.05, puck, x, BENCH.h, VZ, 40);
-    }
-    const h = (r.depth / 100) * FULL;
-    const liquid = rig.cyl(g, VR - 0.012, VR - 0.012, h, [liquidSide, liquidTop, liquidTop], x, Y0, VZ, 40);
-    liquid.renderOrder = 1;
-    const tube = rig.cyl(g, VR, VR, FULL + 0.1, glass, x, Y0 - 0.005, VZ, 48);
-    tube.renderOrder = 3;
-    if (!vesselModel) {
-      for (const y of [Y0 - 0.002, Y0 + FULL + 0.095]) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(VR, 0.0035, 6, 64), rim);
-        ring.rotation.x = Math.PI / 2;
-        ring.position.set(x, y, VZ);
-        g.add(ring);
+  // The step back is deep on purpose: the cabinet carries no names, so the pointed cubby has to
+  // be unmistakable from across the room for the page's row to say what its figure is.
+  const LIP = { rest: day ? 0.7 : 0.45, lit: day ? 1.2 : 2.2, aside: day ? 0.4 : 0.1 };
+  const BOARD_LIGHT = { rest: day ? 0.9 : 0.62, lit: day ? 1.0 : 1.05, aside: day ? 0.5 : 0.1 };  // by day the unlit board's colour scale
+  const MARK_LIGHT = { rest: day ? 1 : 0.85, lit: day ? 1 : 1.7, aside: day ? 0.75 : 0.18 };
+  const MARK_ALPHA = { rest: 1, lit: 1, aside: day ? 0.3 : 0.45 };
+  const RING = day ? 1.1 : 2.4;                                    // the pointed cubby's fire frame, at full
+  const R = BOARD.marks;
+  const glyphTex = {};
+  const glyphOf = (name) => (glyphTex[name] ??= rig.canvasTex(128, 128, glyphFace(ctx, name)));
+  // A monitor's screen: dark glass with a prompt and a few lines of output in fire.
+  let screenFace = null;
+  const screenTex = () => (screenFace ??= rig.canvasTex(256, 160, (c, w, h) => {
+    c.fillStyle = day ? ui.ink : '#120807';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = day ? 'oklch(0.72 0.17 32)' : role.fire;
+    const line = (y, len) => c.fillRect(w * 0.1, h * y, w * len, h * 0.07);
+    c.font = '600 ' + Math.round(h * 0.2) + 'px ' + rig.FONTS.mono;
+    c.textBaseline = 'middle';
+    c.fillText('>_', w * 0.09, h * 0.2);
+    line(0.4, 0.62); line(0.56, 0.44); line(0.72, 0.7);
+  }));
+  const cubbies = rows.map((r, i) => {
+    const [cx, cy] = cubby(i);
+    const left = cx - CW / 2;
+    const top = cy + CH / 2;
+    // By night the board is lit paper that lights itself; by day it is drawn unlit, at the page's
+    // own colours and out of the fog, so the haze of the day register does not grey its ink.
+    const board = rig.sign(g, CW, CH, boardFace(ctx, r, PPM.board), day ? { ppm: PPM.board, x: cx, y: cy, z: BOARD_Z, glow: true, transparent: false } : { ppm: PPM.board, x: cx, y: cy, z: BOARD_Z, emissive: BOARD_LIGHT.rest });
+    if (day) board.material.fog = false;
+    // A fire frame round the opening, lit only while this cubby is pointed.
+    const ringMat = rig.lit(role.fire, 0);
+    const ring = new THREE.Group();
+    const zf = CAB.zFront + 0.004;
+    for (const [w, h, x, y] of [[CW + 0.02, 0.012, cx, cy + CH / 2 + 0.004], [CW + 0.02, 0.012, cx, cy - CH / 2 - 0.016], [0.012, CH + 0.02, cx - CW / 2 - 0.016, cy - CH / 2 - 0.01], [0.012, CH + 0.02, cx + CW / 2 + 0.004, cy - CH / 2 - 0.01]]) rig.box(ring, w, h, 0.006, ringMat, x, y, zf);
+    ring.visible = false;
+    g.add(ring);
+    const lip = new THREE.Mesh(new THREE.PlaneGeometry(CW - 0.04, 0.006), rig.lit(role.fire, LIP.rest));
+    lip.position.set(cx, cy - CH / 2 + 0.012, BOARD_Z + 0.002);
+    g.add(lip);
+
+    // The things, in a group that comes forward when pointed. lit: this cubby's own fire, so its
+    // light can rise and fall alone; glow: the glyph faces' material, likewise.
+    const p = proofOf(r);
+    const L = layoutMarks(p, R);
+    const marks = new THREE.Group();
+    marks.position.set(0, 0, BOARD_Z);
+    g.add(marks);
+    const lit = rig.lit(role.fire, 1);
+    const glows = [];
+    const rx = left + R.x;                                         // the region's top left, in the bay
+    const ry = top - R.y;
+    const X = (t) => rx + t.x + t.w / 2;                           // a thing's centre in the bay
+    const Y = (t) => ry - t.y - t.h / 2;
+    const glyphPlane = (name, s, x, y, z) => {
+      const mat = new THREE.MeshBasicMaterial({ map: glyphOf(name), transparent: true, depthWrite: false, toneMapped: false, fog: false });
+      glows.push(mat);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(s, s), mat);
+      mesh.position.set(x, y, z);
+      mesh.renderOrder = 2;
+      marks.add(mesh);
+    };
+    if (L.kind === 'crates') {
+      // Crates on the shelf, the stack centred in the cubby's depth; each with its glyph on its face.
+      const zc = SHELF_D * 0.45;
+      for (const t of L.tiles) {
+        rig.box(marks, t.w, t.h, t.w, body, X(t), ry - t.y - t.h, zc);
+        glyphPlane('package', t.w * 0.72, X(t), Y(t), zc + t.w / 2 + 0.002);
       }
+    } else if (L.kind === 'machines') {
+      // Monitors standing on the shelf: a foot, a neck, a bezel and a screen showing a few lines
+      // of a terminal in fire (one face shared by the five), set clear of the bezel's front.
+      const zc = SHELF_D * 0.5;
+      const screenMat = new THREE.MeshBasicMaterial({ map: screenTex(), transparent: true, depthWrite: false, toneMapped: false, fog: false });
+      glows.push(screenMat);
+      for (const t of L.tiles) {
+        const s = t.w;
+        const shelfY = ry - R.h;
+        rig.box(marks, s * 0.42, 0.012, 0.08, body, X(t), shelfY, zc);
+        rig.box(marks, s * 0.07, s * 0.2, 0.02, body, X(t), shelfY + 0.012, zc - 0.01);
+        const bez = { w: s, h: s * 0.62 };
+        const by = shelfY + 0.012 + s * 0.2;
+        rig.box(marks, bez.w, bez.h, 0.03, body, X(t), by, zc);
+        const screen = new THREE.Mesh(new THREE.PlaneGeometry(bez.w * 0.88, bez.h * 0.82), screenMat);
+        screen.position.set(X(t), by + bez.h / 2, zc + 0.019);
+        screen.renderOrder = 2;
+        marks.add(screen);
+      }
+    } else if (L.kind === 'count') {
+      // Tiles set on the board, each with its glyph (a dashed cell for the open "+", on the face).
+      for (const t of L.tiles) {
+        if (t.more) continue;
+        rig.box(marks, t.w, t.h, PROUD, body, X(t), ry - t.y - t.h, PROUD / 2);
+        glyphPlane(p.glyph, t.w * 0.86, X(t), Y(t), PROUD + 0.002);
+      }
+    } else if (L.kind === 'span') {
+      // Year blocks: lit fire, set on the board in a row.
+      for (const t of L.tiles) rig.box(marks, t.w, t.h, 0.04, lit, X(t), ry - t.y - t.h, 0.02);
+    } else if (L.kind === 'field') {
+      // The pairs: blocks of a hundred on dark plates; the marks themselves are drawn on the marks'
+      // face (marksFace), filtered like any face, so the fine matrix never shimmers.
+      for (const t of L.tiles) rig.box(marks, t.w + 0.012, t.h + 0.012, 0.012, body, X(t), ry - t.y - t.h - 0.006, 0.006);
+    } else if (L.kind === 'release') {
+      // The release flag planted on the shelf at the line's node: a foot, a pole, a lit flag.
+      const zc = SHELF_D * 0.4;
+      const x = rx + L.line.node;
+      const shelfY = ry - R.h;
+      rig.cyl(marks, 0.05, 0.06, 0.02, body, x, shelfY, zc, 24);
+      rig.cyl(marks, 0.007, 0.007, L.pole, body, x, shelfY, zc, 12);
+      const fw = 0.24;
+      const fh = 0.14;
+      const shape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(fw, 0), new THREE.Vector2(fw - 0.05, -fh / 2), new THREE.Vector2(fw, -fh), new THREE.Vector2(0, -fh)]);
+      const flag = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false }), lit);
+      flag.position.set(x + 0.007, shelfY + L.pole - 0.01, zc - 0.006);
+      marks.add(flag);
     }
-    // The label plate: sloped toward the visitor on a small stone wedge at the bench's front.
-    const lg = new THREE.Group();
-    lg.position.set(x, BENCH.h + 0.08, BENCH.z + 0.25);
-    lg.rotation.x = 0.62;
-    g.add(lg);
-    if (!benchModel) rig.box(g, 0.5, 0.075, 0.06, basaltTop, x, BENCH.h, BENCH.z + 0.18);  // the wedge's back support (the model has a sloped rest)
-    rig.box(lg, 0.58, 0.016, 0.22, basaltTop, 0, -0.016, 0);
-    const label = rig.sign(lg, PLATE_W, 0.2, labelFace(ctx, r), { ppm: PPM.label, y: 0.0012, rx: -Math.PI / 2, emissive: PLATE.rest });
-    // The vessel's level line on the scale, either side of its glass.
-    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.52, LEVEL.h), rig.lit(role.fire, LEVEL.rest));
-    line.position.set(x, levelY(r.depth), SCALE_Z + 0.003);
-    g.add(line);
-    return { lg, rest: lg.position.clone(), label, line, now: 0 };
+    const face = rig.sign(marks, R.w, R.h, marksFace(ctx, p, L, PPM.board), { ppm: PPM.board, glow: true, x: rx + R.w / 2, y: ry - R.h / 2, z: L.kind === 'field' ? 0.0135 : 0.003 });
+    face.renderOrder = 2;
+    if (day) face.material.fog = false;
+    glows.push(face.material);
+    return { board, lip, marks, lit, glows, ring, ringMat, now: 0 };
   });
 
-  // A pointed row: its plate rises along its own normal (up and toward the visitor) and its face
-  // brightens; its level line brightens and thickens. Every other row eases back to rest.
-  const normal = new THREE.Vector3(0, Math.cos(0.62), Math.sin(0.62));
-  const show = (v, k) => {
-    v.lg.position.copy(v.rest).addScaledVector(normal, LIFT * k);
-    v.label.material.emissiveIntensity = PLATE.rest + (PLATE.lit - PLATE.rest) * k;
-    v.line.material.color.copy(fire).multiplyScalar(LEVEL.rest + (LEVEL.lit - LEVEL.rest) * k);
-    v.line.scale.y = 1 + (LEVEL.grow - 1) * k;
-    v.now = k;
+  // A pointed row: its things come forward, its board and its fire brighten, its lip lights, and
+  // the other five step back. k runs from -1 (aside) through 0 (rest) to 1 (lit); nothing pointed
+  // eases every cubby back to rest.
+  const by = (s, k) => (k >= 0 ? s.rest + (s.lit - s.rest) * k : s.rest + (s.aside - s.rest) * -k);
+  const show = (c, k) => {
+    c.marks.position.z = BOARD_Z + LIFT * Math.max(0, k);
+    if (day) c.board.material.color.setScalar(by(BOARD_LIGHT, k));
+    else c.board.material.emissiveIntensity = by(BOARD_LIGHT, k);
+    c.lit.color.copy(fire).multiplyScalar(by(MARK_LIGHT, k));
+    for (const mat of c.glows) {
+      mat.color.setScalar(by(MARK_LIGHT, k));
+      mat.opacity = by(MARK_ALPHA, k);
+    }
+    c.lip.material.color.copy(fire).multiplyScalar(by(LIP, k));
+    c.ring.visible = k > 0.01;
+    c.ringMat.color.copy(fire).multiplyScalar(RING * Math.max(0, k));
+    c.now = k;
   };
   let at = -1;
   let stop = null;
@@ -300,31 +434,31 @@ export async function build(ctx) {
     const next = rowOf(state, rows.length);
     if (next === at) return;
     at = next;
-    const from = vessels.map((v) => v.now);
-    const to = vessels.map((v, i) => (i === next ? 1 : 0));
+    const from = cubbies.map((c) => c.now);
+    const to = cubbies.map((c, i) => (next < 0 ? 0 : i === next ? 1 : -1));
     stop?.();
-    const step = (t) => vessels.forEach((v, i) => show(v, from[i] + (to[i] - from[i]) * t));
+    const step = (t) => cubbies.forEach((c, i) => show(c, from[i] + (to[i] - from[i]) * t));
     stop = instant ? (step(1), null) : ease(ctx, EASE_MS, step);
   };
+  cubbies.forEach((c) => show(c, 0));
   g.userData.update = (state) => update(state);
   update(ctx.state, true);
 
-  // The headline on the back wall, and the section's mono label above it. Flat signs, no frame.
-  // Hidden while the document camera is on this station, where the page beside the frame carries
-  // the same words; the engine toggles them, so walk mode still reads them.
+  // The headline on the back wall over the cabinet, and the section's mono label above it. Flat
+  // signs, no frame. Hidden while the document camera is on this station, where the page beside
+  // the frame carries the same words; the engine toggles them, so walk mode still reads them.
   const head = content.skills.headline;
   const docHidden = new THREE.Group();
   docHidden.userData.docHide = true;
   g.add(docHidden);
-  rig.sign(docHidden, 4.4, 0.6, (c, w, h) => {
-    rig.pivotLine(c, head, w / 2, h * 0.74, { px: Math.round(h * 0.7), align: 'center', ink: ui.ink, pivot: ui.accent });
-  }, { ppm: PPM.wall, glow: true, y: 3.22, z: BACK + 0.012 });
-  rig.sign(docHidden, 4.4, 0.12, (c, w, h) => {
+  rig.sign(docHidden, 4.4, 0.46, (c, w, h) => {
+    rig.pivotLine(c, head, w / 2, h * 0.76, { px: Math.round(h * 0.72), align: 'center', ink: ui.ink, pivot: ui.accent });
+  }, { ppm: PPM.wall, glow: true, y: 3.74, z: BACK + 0.012 });
+  rig.sign(docHidden, 4.4, 0.1, (c, w, h) => {
     rig.text(c, '// ' + content.skills.label, w / 2, h * 0.72, { font: rig.font('mono', Math.round(h * 0.6), { weight: 500 }), color: ui.inkMute, align: 'center', track: (h * 0.05).toFixed(1) + 'px' });
-  }, { ppm: PPM.wall, glow: true, y: 3.68, z: BACK + 0.012 });
+  }, { ppm: PPM.wall, glow: true, y: 4.06, z: BACK + 0.012 });
 
-  // The breathing aura behind the vessels (still here): fire at the heart, a violet outer band.
-  rig.glow(g, role.violet, 5.2, 0, 1.4, BACK + 0.3, day ? 0.05 : 0.14);
-  rig.glow(g, role.fire, 2.8, 0, 1.6, BACK + 0.35, day ? 0.04 : 0.12);
+  // A low breathing aura over the cabinet's cap (still here): violet round it.
+  rig.glow(g, role.violet, 4.6, 0, 3.7, BACK + 0.2, day ? 0.04 : 0.1);
   return g;
 }

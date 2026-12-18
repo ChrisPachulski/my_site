@@ -450,9 +450,8 @@
   letter-spacing: -0.02em;
   animation: gmFadeUp 0.7s 0.4s both;
 }
-/* Single Plasma Violet pivot. Honors DESIGN.md's gradient-text policy:
-   `background-clip: text` is reserved for the sanctioned Izzet h2-split
-   on the Skills/About headlines. Emphasis here comes from italic + color. */
+/* Single Plasma Violet pivot. Honors DESIGN.md's gradient-text policy: no
+   `background-clip: text` gradients anywhere. Emphasis comes from italic + color. */
 .gm-victory-title span {
   font-style: italic;
   color: var(--gm-c-plasma);

@@ -9,7 +9,7 @@ export const CARD = {
   mana: ['2', 'U', 'R'],
   type: 'Legendary Creature — Human Wizard',
   rules: [
-    'Python, SQL, R',
+    'Pipelines, agents, gates',
     'Protection from Data',
     'Whenever an opponent makes a claim, you may draw a card unless that player cites a source.',
   ],

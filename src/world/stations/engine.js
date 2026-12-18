@@ -1,384 +1,288 @@
-// Station engine: MTGBAN, "the engine", in the NE bay (cryo blue, the data layer).
-// The five-stage pipeline as one preserved machine under glass: a dark plinth, a vitrine, five
-// stage housings in order on a common conduit, each with its glyph, name, sub-label, status and a
-// status lamp. Etched plates on the plinth carry the frozen numbers and the dag line. Nothing runs
-// by itself: at rest every lamp is cold; the lamps step only when the visitor steps them.
+// Station engine: MTGBAN, "the spread", in the NE bay (cryo blue, the data layer).
+// The page beside this station carries MTGBAN's pipeline, its three numbers and the story; the
+// room shows what the engine was for instead: the one worked example of arbitrage from the
+// owner's own post (src/content/blog/Arbitrage-in-Magic-The-Gathering-Primer.md), "a card might
+// be listed for $20 on TCGplayer yet sell for €30 (approximately $36) on MKM", as a steel balance.
+// One price card stands in each pan: the buy side light and high on the left, the sell side heavy
+// and low on the right, the needle over the column leaning toward it. A stone dais under it carries
+// the post's own definition of arbitrage, cut into its front.
 //
 // Contract: id, build(ctx) returning a THREE.Group in local coordinates, cams (at least walk and
 // close), notes { see, input, modelled, content, fallback }. ctx = { THREE, rig, palette, mode,
 // content, state, tween, landings, anchor, asset, texture, shell }. The group carries
-// userData.update(state): state is { step } (a stage index, or null at rest), or the bridge's whole
-// snapshot with this station's under state.engine. Optional: hero (replaces this station's
-// default hero lights in lights.js HERO). Bay frame: origin at the centre of the mouth on the
-// floor, the bay runs back to z = -3.5, 5 wide, 4.2 high; the visitor stands at +z.
+// userData.update(state); the balance has no state of its own and never moves by itself. Optional:
+// hero (replaces this station's default hero lights in lights.js HERO). Bay frame: origin at the
+// centre of the mouth on the floor, the bay runs back to z = -3.5, 5 wide, 4.2 high; the visitor
+// stands at +z.
 
 export const id = 'engine';
 
-const PLINTH = { w: 4.6, h: 0.8, d: 1.3, z: -2.05 };  // the plinth the case stands on
-const CASE = { w: 4.4, h: 1.0, d: 0.95, z: -2.22 };   // the vitrine on top
-const STAGE = { w: 0.7, h: 0.44, d: 0.52, pitch: 0.83, z: -2.27 };
-const BED = 0.05;                                     // the bed the stages stand on
-const STAT_PITCH = 1.42;                              // the number plates' spacing; each is 1.28 wide
-// What the plinth and the case hold: npm run build fails past these (scripts/check-world-content.mjs).
-export const LIMITS = {
-  stages: 1 + Math.floor((CASE.w - 0.12 - STAGE.w) / STAGE.pitch),  // five, on the case's bed
-  stats: Math.floor((PLINTH.w + STAT_PITCH - 1.28) / STAT_PITCH),     // three, across the plinth's front
+// What the room prints, word for word from the primer (2021). Nothing here comes from FEATURE in
+// src/content/site.js: those words are on the page beside the room.
+const SPREAD = {
+  buy: { side: 'Buy', price: '$20', market: 'TCGplayer', where: 'United States' },
+  sell: { side: 'Sell', price: '€30', about: 'about $36', market: 'MKM', where: 'Europe' },
+  quote: 'Arbitrage involves taking advantage of price discrepancies for identical items across different marketplaces.',
+  source: 'Arbitrage in Magic: The Gathering, a Primer · 2021',
 };
-const FRONT = PLINTH.z + PLINTH.d / 2;                // the plinth's front face
-// Each sign's closest camera and how far it comes: the step camera to 1.59 m of the middle stage's
-// face, the one it frames; the close camera to 2.23 m of the number plates and 2.05 m of the dag
-// plate. The signs are drawn at rig.resFor that distance and fov, no denser.
-const NEAR = { face: [1.59, 'step'], stat: [2.23, 'close'], dag: [2.05, 'close'] };
-const EASE_MS = 240;                                  // a step's change of lamps, inside the spec's 180 to 320 ms
+
+// The balance, in metres. CZ: its centre line across the bay. The beam pivots at PY and dips TILT
+// (radians) toward the sell side; each pan hangs ROD under a stirrup that hangs HOOK under the
+// beam's end.
+const CZ = -1.95;
+const DAIS = { w: 3.0, h: 0.6, d: 1.1 };
+const PY = 3.25;
+const BEAM = 1.15;                // half its length, pivot to hook
+const TILT = 0.13;
+const HOOK = 0.12;
+const ROD = 1.8;
+const PAN = { r: 0.52, rod: 0.47 };
+const CARD = { w: 0.72, h: 1.0, t: 0.022 };
+// The cards, the dais and the needle's scale are read from the doc camera at its fit; at 1728 x
+// 1117 the subject's 3.9 m of height take about 870 px, so 0.085 m of type is 19 px. Nothing is set
+// smaller.
+const MIN_TYPE = 0.085;
+// The faces' pixels a metre: the close camera stands about 1.9 m from the cards.
+const NEAR = 1.9;
 
 export const cams = {
-  walk: { pos: [0, 1.7, 4.4], look: [0, 1.15, -2.1], fov: 50 },
-  close: { pos: [0, 1.78, 0.4], look: [0, 1.0, -2.15], fov: 54 },
-  step: { pos: [0.95, 1.5, -0.95], look: [0, 1.12, -2.25], fov: 36 },
-  doc: { pos: [2.5, 2.2, 8.5], look: [2.991, 0.49, 3.827], fov: 42, side: 'left' },
+  walk: { pos: [0, 1.7, 4.4], look: [0, 1.9, -2.0], fov: 54 },
+  close: { pos: [0, 1.9, 0.9], look: [0, 2.0, CZ], fov: 62 },
+  // Document mode: from a little left of the bay's axis, outside the mouth and near eye height, so
+  // the balance stands square in the room side with the pans' depth just showing.
+  doc: { pos: [-0.9, 2.0, 3.2], look: [0, 1.75, CZ], fov: 42, side: 'left' },
 };
 
-// What the document camera fits to the room side of the screen (SPEC Phase 8, engine.js fit()):
-// the pipeline plinth and the five stage cases on it. A box in this station's frame.
-export const subject = { min: [-2.3, 0, -2.7], max: [2.3, 1.81, -1.38] };
-
-export const notes = {
-  see: 'The MTGBAN pipeline as a machine preserved under glass in the cryo-lit north-east bay: five stage housings left to right on one conduit, each with its name, sub-label and a cold status lamp, and etched plates for the frozen numbers.',
-  input: 'The visitor steps the machine one stage at a time (click a stage, or the arrow keys): that lamp lights and reads run, the ones before it read ok, the rest stay queued. It never steps by itself.',
-  modelled: 'The plinth, the dag plate standing at 60 degrees on its front edge, the vitrine with its edge frame, the five stage housings with sloped faces, the conduit and the five lamps in Blender; the stage faces and the etched plates as canvas.',
-  content: 'AboutSkills.jsx Feature: scrape.tcgplayer, scrape.cardkingdom, bigquery.stage, forecast.prophet, notify.subscribers with their sub-labels and the ok / run / queued statuses; $1.2M ARR, 500+ paying subs, 24/7 from 2017 to 2025; dag: mtgban_daily_pricing · 03:00 UTC.',
-  fallback: 'The Feature section stays exactly as the site has it; the still frame shows the machine at rest with every lamp cold.',
-};
-
-// The station's own light: a cryo key from above the mouth onto the case, a small cryo lamp inside
-// the vitrine as a museum case is lit, and a low violet wash at the plinth's foot.
-export const hero = [
-  { kind: 'spot', role: 'cryo', pos: [0, 4.0, 0.2], target: [0, 1.0, CASE.z], intensity: 22, angle: 0.62, penumbra: 0.9, distance: 12 },
-  { kind: 'point', role: 'cryo', pos: [0, PLINTH.h + CASE.h - 0.12, CASE.z + 0.2], intensity: 0.7, distance: 2.6 },
-  { kind: 'point', role: 'violet', pos: [0, 0.08, FRONT + 0.5], intensity: 0.35, distance: 1.6 },
+// What the document camera fits to the room side of the screen (SPEC Phase 8, engine.js fit()): the
+// balance from the dais's foot to the needle's tip, pan rim to pan rim. Two boxes in this station's
+// frame: the dais at its full depth, and over it the balance itself, which is thin from the front
+// (its pans' rims are edge on), so the depth of the dais does not shrink it.
+export const subject = [
+  { min: [-1.68, 0, CZ - 0.58], max: [1.68, DAIS.h, CZ + 0.58] },
+  { min: [-1.68, DAIS.h, CZ - 0.3], max: [1.68, 3.86, CZ + 0.3] },
 ];
 
-// The stage the state steps to, or -1 at rest. Anything that is not a stage index is rest.
-function stepOf(state, n) {
-  const own = state && typeof state[id] === 'object' && state[id] !== null ? state[id] : state;
-  const v = own?.step;
-  return Number.isInteger(v) && v >= 0 && v < n ? v : -1;
-}
+export const notes = {
+  see: 'A steel balance on a stone dais in the cryo-lit north-east bay. The left pan holds a price card reading Buy, $20, TCGplayer, United States; the right pan, lower, holds Sell, €30, about $36, MKM, Europe. The needle over the column leans to the sell side. The dais front carries the primer\'s definition of arbitrage and the post it comes from.',
+  input: 'None. The balance hangs as the example has it and moves for no one; a click in walk mode opens the MTGBAN panel.',
+  modelled: 'Code-built: the turned column and pans (lathed profiles), the tapered beam, the stirrups and rods, the needle and its scale, the dais. The price cards and the dais inscription are canvas textures.',
+  content: 'src/content/blog/Arbitrage-in-Magic-The-Gathering-Primer.md: the $20 TCGplayer and €30 (approximately $36) MKM example, TCGplayer in the US and MKM in Europe, and its first definition of arbitrage. Nothing from FEATURE in site.js, which the page shows.',
+  fallback: 'The MTGBAN section stays exactly as the site has it; the still frame shows the balance at rest, as it always is.',
+};
 
-// Movement eases through the engine's tween helper: ctx.tween(ms, step) calls step(t) with t eased
-// from 0 to 1, a frame drawn each time, and may return a cancel. Without it the end state lands at once.
-function ease(ctx, ms, step) {
-  if (typeof ctx.tween !== 'function') {
-    step(1);
-    return null;
-  }
-  const stop = ctx.tween(ms, step);
-  return typeof stop === 'function' ? stop : null;
-}
+// The station's own light: a cryo key from above the mouth onto the beam and pans, a softer cryo
+// fill on the cards' faces from the visitor's side, and a violet fill on the dais's inscription.
+export const hero = [
+  { kind: 'spot', role: 'cryo', pos: [0, 4.05, 0.5], target: [0, 2.0, CZ], intensity: 46, angle: 0.72, penumbra: 0.85, distance: 14 },
+  { kind: 'point', role: 'cryo', pos: [0, 2.2, CZ + 1.6], intensity: 3.2, distance: 4.5 },
+  { kind: 'point', role: 'violet', pos: [0, 1.1, CZ + DAIS.d / 2 + 0.9], intensity: 1.6, distance: 3.2 },
+];
 
-// Each stage's status as the site words it: before the active stage ok, the active one run, the
-// rest queued. At rest no stage is active and all read queued.
-function status(i, active, s) {
-  if (active < 0 || i > active) return { mark: '○', word: s.waiting, state: 'waiting' };
-  if (i === active) return { mark: '●', word: s.active, state: 'active' };
-  return { mark: '✓', word: s.done, state: 'done' };
-}
+// ---- faces ----
 
-// ---- canvas faces ----
-
-// Etched text: a dark groove under, a light lip over, the fill between. Reads as cut, not lit.
-function etch(rig, g, s, x, y, o, ground) {
-  const d = Math.max(1, Math.round(parseFloat(o.font.match(/(\d+(?:\.\d+)?)px/)[1]) * 0.03));
-  rig.text(g, s, x + d, y + d, { ...o, color: rig.mix(ground, '#07060d', 0.6) });
-  rig.text(g, s, x - d * 0.6, y - d * 0.6, { ...o, color: rig.alpha('#e8ecff', 0.18) });
-  rig.text(g, s, x, y, o);
-}
-
-function stageFace(ctx, node, st, longest) {
+// A price card: which side of the trade, the price large, the market and where it is. o.about is
+// the sell side's conversion, set under the price in cryo.
+function priceFace(ctx, o) {
   const { rig, palette } = ctx;
   const ui = palette.ui;
+  const day = ctx.mode === 'day';
   return (g, w, h) => {
-    const u = w / 100;
-    const ground = ctx.mode === 'day' ? ui.bgElev : ui.bgCard;
+    const u = w / CARD.w;                                     // canvas pixels a metre
+    const ground = day ? ui.bgCard : ui.bgElev;
     g.fillStyle = ground;
     g.fillRect(0, 0, w, h);
-    g.strokeStyle = st.state === 'active' ? ui.accent : ui.lineBright;
-    g.lineWidth = st.state === 'active' ? 0.7 * u : 0.3 * u;
-    g.strokeRect(1.5 * u, 1.5 * u, w - 3 * u, h - 3 * u);
-    if (st.state === 'active') { g.fillStyle = ui.accent; g.fillRect(1.5 * u, 1.5 * u, 1.6 * u, h - 3 * u); }
-    const pad = 7 * u;
-    const px = rig.fitPx(g, longest, w - 2 * pad, 9.5 * u, 'mono', { weight: 500 });
-    rig.text(g, node.glyph, pad, 15 * u, { font: rig.font('mono', 9 * u), color: ui.accent });
-    rig.text(g, node.nm, pad, 32 * u, { font: rig.font('mono', px, { weight: 500 }), color: ui.ink });
-    rig.text(g, node.ss, pad, 43 * u, { font: rig.font('mono', rig.fitPx(g, node.ss, w - 2 * pad, px * 0.72, 'mono')), color: ui.inkMute });
-    const live = st.state === 'active';
-    rig.text(g, st.mark + ' ' + st.word, w - pad, 58 * u, { font: rig.font('mono', px * 0.72, { weight: live ? 600 : 400 }), color: live ? ui.accent : ui.inkMute, align: 'right' });
-  };
-}
-
-function statFace(ctx, stat) {
-  const { rig, palette, mode } = ctx;
-  const ui = palette.ui;
-  return (g, w, h) => {
-    const u = h / 100;
-    const ground = mode === 'day' ? ui.bgElev : ui.bgElev;
-    g.fillStyle = ground;
-    g.fillRect(0, 0, w, h);
+    // A hairline frame with a cryo bracket at each corner, as the site's cards are sealed.
+    const m = 0.035 * u;
     g.strokeStyle = ui.lineBright;
-    g.lineWidth = 1.2 * u;
-    g.strokeRect(3 * u, 3 * u, w - 6 * u, h - 6 * u);
-    const role = mode === 'day' ? 'serif' : 'display';
-    const valueFont = rig.font(role, rig.fitPx(g, stat.v, w - 16 * u, mode === 'day' ? 50 * u : 40 * u, role));
-    const keyPx = rig.fitPx(g, stat.k.toUpperCase(), w - 16 * u, 12 * u, 'mono', { weight: 500, track: (1.2 * u).toFixed(1) + 'px' });
-    etch(rig, g, stat.v, w / 2, 56 * u, { font: valueFont, color: mode === 'day' ? palette.role.cryo : rig.mix(ui.inkDim, palette.role.cryo, 0.45), align: 'center' }, ground);
-    etch(rig, g, stat.k.toUpperCase(), w / 2, 84 * u, { font: rig.font('mono', keyPx, { weight: 500 }), color: ui.inkDim, align: 'center', track: (1.2 * u).toFixed(1) + 'px' }, ground);
+    g.lineWidth = 0.004 * u;
+    g.strokeRect(m, m, w - 2 * m, h - 2 * m);
+    g.strokeStyle = palette.role.cryo;
+    g.lineWidth = 0.008 * u;
+    const arm = 0.07 * u;
+    for (const [cx, cy, sx, sy] of [[m, m, 1, 1], [w - m, m, -1, 1], [m, h - m, 1, -1], [w - m, h - m, -1, -1]]) {
+      g.beginPath();
+      g.moveTo(cx + sx * arm, cy);
+      g.lineTo(cx, cy);
+      g.lineTo(cx, cy + sy * arm);
+      g.stroke();
+    }
+    const pad = 0.075 * u;
+    const inner = w - 2 * pad;
+    // Which side, in mono caps.
+    const sidePx = Math.round(MIN_TYPE * u);
+    rig.text(g, o.side.toUpperCase(), pad, pad + sidePx * 0.95, { font: rig.font('mono', sidePx, { weight: 600 }), color: palette.role.cryo, track: (sidePx * 0.16).toFixed(1) + 'px' });
+    // The price, as large as the card's width takes.
+    const role = day ? 'serif' : 'display';
+    const pricePx = rig.fitPx(g, o.price, inner, Math.round(0.3 * u), role);
+    const priceY = o.about ? 0.5 * u : 0.56 * u;
+    rig.text(g, o.price, pad, priceY, { font: rig.font(role, pricePx), color: ui.ink });
+    if (o.about) rig.text(g, o.about, pad, priceY + 0.12 * u, { font: rig.font('mono', Math.round(0.092 * u), { weight: 500 }), color: palette.role.cryo });
+    // The market and where it trades, under a rule.
+    const ruleY = h - 0.31 * u;
+    g.fillStyle = ui.lineBright;
+    g.fillRect(pad, ruleY, inner, 0.004 * u);
+    const mPx = rig.fitPx(g, o.market, inner, Math.round(0.13 * u), 'serif');
+    rig.text(g, o.market, pad, ruleY + 0.14 * u, { font: rig.font('serif', mPx), color: ui.ink });
+    rig.text(g, o.where, pad, ruleY + 0.245 * u, { font: rig.font('sans', Math.round(MIN_TYPE * u)), color: ui.inkDim });
   };
 }
 
-function dagFace(ctx) {
-  const { rig, palette, content } = ctx;
+// The dais's front: the definition in serif italic, the post it comes from in mono under a short
+// cryo rule. Cut, not lit: a dark groove under each line and a lip of light over it.
+function daisFace(ctx) {
+  const { rig, palette } = ctx;
   const ui = palette.ui;
+  const day = ctx.mode === 'day';
   return (g, w, h) => {
-    const u = h / 100;
-    const ground = ui.bgElev;
+    const u = h / DAIS.h;
+    const ground = day ? palette.stone.trim : palette.stone.seam;
     g.fillStyle = ground;
     g.fillRect(0, 0, w, h);
-    const px = rig.fitPx(g, content.engine.dag, w - 20 * u, 40 * u, 'mono', { weight: 500, track: (2 * u).toFixed(1) + 'px' });
-    etch(rig, g, content.engine.dag, w / 2, 64 * u, { font: rig.font('mono', px, { weight: 500 }), color: ui.inkDim, align: 'center', track: (2 * u).toFixed(1) + 'px' }, ground);
+    const cut = (s, x, y, f, color, o = {}) => {
+      const d = Math.max(1, Math.round(0.003 * u));
+      rig.text(g, s, x + d, y + d, { font: f, color: rig.mix(ground, '#05040a', 0.55), align: o.align, track: o.track });
+      rig.text(g, s, x - d * 0.5, y - d * 0.5, { font: f, color: rig.alpha(day ? '#ffffff' : '#e8ecff', day ? 0.5 : 0.12), align: o.align, track: o.track });
+      rig.text(g, s, x, y, { font: f, color, align: o.align, track: o.track });
+    };
+    const pad = 0.2 * u;
+    const qPx = Math.round(0.105 * u);
+    g.font = rig.font('serif', qPx, { italic: true });
+    const lines = rig.wrap(g, SPREAD.quote, w - 2 * pad);
+    const lh = qPx * 1.18;
+    const top = 0.17 * u;
+    lines.forEach((line, i) => cut(line, w / 2, top + i * lh, rig.font('serif', qPx, { italic: true }), day ? ui.ink : rig.mix(ui.inkDim, ui.ink, 0.55), { align: 'center' }));
+    const sy = top + (lines.length - 1) * lh + 0.13 * u;
+    g.fillStyle = palette.role.cryo;
+    g.fillRect(w / 2 - 0.12 * u, sy - 0.05 * u, 0.24 * u, Math.max(1, 0.006 * u));
+    const sPx = Math.round(MIN_TYPE * u * 0.9);
+    cut(SPREAD.source.toUpperCase(), w / 2, sy + sPx * 0.95, rig.font('mono', sPx, { weight: 500 }), day ? ui.inkDim : ui.inkMute, { align: 'center', track: (sPx * 0.08).toFixed(1) + 'px' });
   };
 }
 
 // ---- geometry ----
 
-// A stage housing: a block whose front top is cut to a slope for its face, extruded across x.
-// Profile in (z, y) from the front foot round to the back foot; returns the slope's mid and angle.
-function housing(THREE, mat) {
-  const { w, h, d } = STAGE;
-  const f = d / 2;
-  const lip = 0.15;    // height of the straight front below the slope
-  const back = -0.06;  // where the slope meets the flat top
-  const prof = [[f, 0], [f, lip], [back, h], [-f, h], [-f, 0]];
-  const shape = new THREE.Shape();
-  prof.forEach(([z, y], i) => (i ? shape.lineTo(-z, y) : shape.moveTo(-z, y)));
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false });
-  geo.rotateY(Math.PI / 2);
-  geo.translate(-w / 2, 0, 0);
-  const mesh = new THREE.Mesh(geo, mat);
-  const dz = back - f;
-  const dy = h - lip;
-  return { mesh, mid: [(f + back) / 2, (lip + h) / 2], len: Math.hypot(dz, dy), tilt: Math.atan2(-dz, dy) };
-}
+// A turned profile ([[r, y], ...] from the foot up) as a lathe, 48 round.
+const lathe = (THREE, prof, seg = 48) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg);
 
-// ---- models ----
-// A model's materials repainted by name for this register (world-models/README.md): paints maps a
-// material name to a function that makes its material; each is made once and shared by every copy.
-// A model with a material this station has no paint for comes back null, with a warning, and its
-// stand-in is built in its place, as when it does not load.
-function painter(paints) {
-  const made = {};
-  return (model) => {
-    if (!model) return null;
-    const meshes = [];
-    model.traverse((o) => o.isMesh && meshes.push(o));
-    const missing = meshes.map((o) => (o.userData.paint ??= o.material.name)).find((n) => !paints[n]);  // the model's own name, kept if painted again
-    if (missing) {
-      console.warn('world/stations/' + id + '.js: no paint for model material ' + missing + '; the stand-in is built');
-      return null;
-    }
-    for (const o of meshes) {
-      made[o.userData.paint] ??= paints[o.userData.paint]();
-      o.material = made[o.userData.paint];
-      o.castShadow = false;
-      o.receiveShadow = true;
-    }
-    return model;
-  };
-}
-
-// The station's modelled props by name, each null when it does not load (its stand-in is used).
-async function models(rig, names) {
-  if (typeof rig.loadModel !== 'function') return names.map(() => null);
-  return Promise.all(names.map((n) => Promise.resolve().then(() => rig.loadModel(n)).catch(() => null)));
+// The beam: a lozenge in elevation, deep at the pivot and tapering to each end, extruded thin.
+function beamGeo(THREE) {
+  const s = new THREE.Shape();
+  const L = BEAM + 0.05;
+  s.moveTo(-L, -0.018);
+  s.lineTo(-0.16, -0.05);
+  s.quadraticCurveTo(0, -0.075, 0.16, -0.05);
+  s.lineTo(L, -0.018);
+  s.lineTo(L, 0.018);
+  s.lineTo(0.16, 0.05);
+  s.quadraticCurveTo(0, 0.075, -0.16, 0.05);
+  s.lineTo(-L, 0.018);
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 });
+  geo.translate(0, 0, -0.025);
+  return geo;
 }
 
 // ---- build ----
 
-export async function build(ctx) {
-  const { THREE, rig, palette, mode, content } = ctx;
+export function build(ctx) {
+  const { THREE, rig, palette, mode } = ctx;
   const day = mode === 'day';
   const role = palette.role;
   const ui = palette.ui;
-  const nodes = content.engine.nodes;
   const g = new THREE.Group();
-  const PPM = Object.fromEntries(Object.entries(NEAR).map(([k, [d, cam]]) => [k, rig.resFor(d, { fov: cams[cam].fov })]));
+  const ppm = rig.resFor(NEAR, { fov: cams.close.fov });
 
-  const basalt = rig.stone(palette.stone.seam, { rough: 0.7, halo: { color: role.violet, strength: palette.light.halo * 1.2, height: 0.4 } });
-  const basaltTop = rig.stone(palette.stone.seam, { rough: 0.6 });
-  const metal = rig.stone(day ? palette.stone.trim : palette.stone.trim, { rough: 0.42, env: 1.4 });
-  const hair = rig.lit(day ? palette.light.hairColor : role.violet, day ? 1 : 0.5);
+  const steel = new THREE.MeshStandardMaterial({ color: rig.color(day ? 'oklch(0.62 0.012 270)' : 'oklch(0.80 0.012 270)'), metalness: 0.88, roughness: 0.3, envMapIntensity: day ? 1.1 : 1.5 });
+  const dark = new THREE.MeshStandardMaterial({ color: rig.color(day ? ui.inkDim : palette.stone.seam), metalness: 0.6, roughness: 0.4, envMapIntensity: 1.2 });
+  const stoneMat = rig.stone(day ? palette.stone.trim : palette.stone.seam, { rough: 0.7, halo: { color: role.violet, strength: palette.light.halo * 1.2, height: 0.4 } });
+  const stoneTop = rig.stone(day ? palette.stone.trim : palette.stone.trim, { rough: 0.62 });
+  const slab = rig.stone(day ? ui.bgElev : ui.bgCard, { rough: 0.6 });
 
-  // Modelled (world-models/engine-plinth.py, engine-stage.py), each with its
-  // code-built stand-in for when it does not load. The plates' words, the stage faces, the lamps'
-  // lenses and halos, the sleeves and the glass stay code-built either way (update() moves them).
-  const [plinthLoaded, stageLoaded] = await models(rig, ['engine-plinth', 'engine-stage']);
-  const paint = painter({
-    'stone-seam': () => rig.stone(palette.stone.seam, { rough: 0.62, halo: { color: role.violet, strength: palette.light.halo * 1.2, height: 0.4 }, ao: true }),
-    'stone-trim': () => rig.stone(palette.stone.trim, { rough: 0.42, env: 1.4, ao: true }),
-    'lit-violet': () => rig.lit(day ? palette.light.hairColor : role.violet, day ? 1 : 0.5),
-  });
-  const plinthModel = content.engine.stats.length === 3 && nodes.length === 5 ? paint(plinthLoaded) : null;  // framed for three plates, its conduit for five stages
-  const stageModel = paint(stageLoaded);
+  // The dais: a stepped stone block, the inscription on its front, a cryo hairline at its foot.
+  rig.box(g, DAIS.w + 0.16, 0.08, DAIS.d + 0.14, stoneMat, 0, 0, CZ);
+  rig.box(g, DAIS.w, DAIS.h - 0.08, DAIS.d, stoneTop, 0, 0.08, CZ);
+  const front = CZ + DAIS.d / 2;
+  rig.sign(g, DAIS.w - 0.04, DAIS.h - 0.12, daisFace(ctx), { ppm: Math.min(ppm, 420), x: 0, y: 0.08 + (DAIS.h - 0.08) / 2, z: front + 0.002, emissive: day ? 0.12 : 0.5 });
+  rig.bar(g, [-(DAIS.w + 0.16) / 2, 0.004, front + 0.071], [(DAIS.w + 0.16) / 2, 0.004, front + 0.071], 0.006, rig.lit(role.cryo, day ? 0.8 : 0.55));
 
-  // The plinth, on a recessed toe; a violet hairline where it meets the floor's light. The model
-  // also carries the plates' frames, the dag plate's rest, the bed and the conduit.
-  if (plinthModel) {
-    plinthModel.position.z = PLINTH.z;
-    g.add(plinthModel);
-  } else {
-    rig.box(g, PLINTH.w - 0.2, 0.1, PLINTH.d - 0.16, basalt, 0, 0, PLINTH.z);
-    rig.box(g, PLINTH.w, PLINTH.h - 0.1, PLINTH.d, basaltTop, 0, 0.1, PLINTH.z);
-    rig.bar(g, [-PLINTH.w / 2, 0.098, FRONT + 0.001], [PLINTH.w / 2, 0.098, FRONT + 0.001], 0.006, hair);
+  // The column: a turned steel standard from the dais to the pivot, a fork at its head.
+  const sy = (PY - 0.1 - DAIS.h) / 2.24;                     // the profile drawn 2.24 tall, stretched to the pivot
+  const col = new THREE.Mesh(lathe(THREE, [
+    [0.0, 0], [0.24, 0], [0.24, 0.035], [0.2, 0.05], [0.13, 0.09], [0.1, 0.13], [0.065, 0.2],
+    [0.05, 1.0], [0.075, 1.04], [0.075, 1.08], [0.05, 1.12], [0.045, 2.05], [0.07, 2.1], [0.07, 2.16], [0.055, 2.2], [0.0, 2.24],
+  ].map(([r, y]) => [r, y * sy])), steel);
+  col.position.set(0, DAIS.h, CZ);
+  g.add(col);
+  const headY = DAIS.h + 2.22 * sy;
+  for (const s of [-1, 1]) rig.box(g, 0.03, PY - headY + 0.05, 0.03, steel, 0, headY, CZ + s * 0.05);
+  rig.box(g, 0.03, 0.03, 0.14, steel, 0, headY - 0.02, CZ);
+
+  // The beam, its needle and the hooks at its ends: one group turned about the pivot.
+  const arm = new THREE.Group();
+  arm.position.set(0, PY, CZ);
+  arm.rotation.z = -TILT;                                      // the right (sell) side down
+  g.add(arm);
+  arm.add(new THREE.Mesh(beamGeo(THREE), steel));
+  const pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.14, 20), dark);
+  pivot.rotation.x = Math.PI / 2;
+  arm.add(pivot);
+  const needle = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.46, 12), steel);
+  needle.position.y = 0.06 + 0.23;
+  arm.add(needle);
+  for (const s of [-1, 1]) {
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 20, 14), steel);
+    knob.position.x = s * (BEAM + 0.05);
+    arm.add(knob);
+  }
+  // The scale the needle reads against: an arc on the fork's head with ticks, the middle one long.
+  const R = 0.5;
+  const scale = new THREE.Group();
+  scale.position.set(0, PY, CZ - 0.06);
+  g.add(scale);
+  const arcMat = rig.lit(role.cryo, day ? 0.85 : 0.7);
+  const arc = new THREE.Mesh(new THREE.RingGeometry(R - 0.006, R + 0.006, 48, 1, Math.PI / 2 - 0.42, 0.84), arcMat);
+  scale.add(arc);
+  for (let i = -4; i <= 4; i += 1) {
+    const a = Math.PI / 2 + i * 0.1;
+    const len = i === 0 ? 0.08 : 0.04;
+    rig.bar(scale, [Math.cos(a) * R, Math.sin(a) * R, 0], [Math.cos(a) * (R + len), Math.sin(a) * (R + len), 0], 0.006, arcMat);
   }
 
-  // The etched plates on the plinth's front: the three frozen numbers.
-  const stats = content.engine.stats;
-  stats.forEach((s, i) => {
-    rig.sign(g, 1.28, 0.42, statFace(ctx, s), { ppm: PPM.stat, x: (i - (stats.length - 1) / 2) * STAT_PITCH, y: 0.46, z: FRONT + 0.002, emissive: day ? 0.15 : 0.28 });
-  });
-
-  // The dag line, etched on a plate standing at the plinth's front edge, tilted up 60 degrees
-  // toward the walker (reading surfaces face the walker), on a thin stone back.
-  const dag = new THREE.Group();
-  dag.position.set(0, PLINTH.h, FRONT - 0.05);
-  dag.rotation.x = -Math.PI / 6;                       // 60 degrees from horizontal
-  g.add(dag);
-  if (!plinthModel) rig.box(dag, 3.4, 0.22, 0.03, basaltTop, 0, 0, -0.015);  // its face under the sign
-  rig.sign(dag, 3.3, 0.2, dagFace(ctx), { ppm: PPM.dag, y: 0.11, z: 0.0015, emissive: day ? 0.15 : 0.5 });
-
-  // The bed and the conduit the stages share.
-  const bedZ = STAGE.z;
-  const conduitY = PLINTH.h + BED + 0.11;
-  if (!plinthModel) {
-    rig.box(g, CASE.w - 0.12, BED, CASE.d - 0.12, basaltTop, 0, PLINTH.h, CASE.z);
-    const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, STAGE.pitch * (nodes.length - 1) + 0.5, 20), metal);
-    conduit.rotation.z = Math.PI / 2;
-    conduit.position.set(0, conduitY, bedZ - 0.08);
-    g.add(conduit);
+  // A pan on its stirrup from each end of the beam, hanging plumb whatever the beam's angle, and
+  // the price card standing in it.
+  const panGeo = lathe(THREE, [[0.0, 0], [0.32, 0.0], [0.46, 0.035], [PAN.r, 0.075], [PAN.r + 0.012, 0.085], [PAN.r - 0.01, 0.085], [0.45, 0.05], [0.3, 0.018], [0.0, 0.018]]);
+  const sides = [[-1, SPREAD.buy], [1, SPREAD.sell]];
+  for (const [s, card] of sides) {
+    const ex = s * BEAM * Math.cos(TILT);
+    const ey = PY - s * BEAM * Math.sin(TILT);
+    const hang = new THREE.Group();
+    hang.position.set(ex, ey, CZ);
+    g.add(hang);
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 8, 20), dark);
+    hook.position.y = -0.02;
+    hang.add(hook);
+    rig.bar(hang, [0, -0.05, 0], [0, -HOOK, 0], 0.012, dark);
+    rig.bar(hang, [-PAN.rod - 0.012, -HOOK, 0], [PAN.rod + 0.012, -HOOK, 0], 0.016, steel);
+    for (const r of [-1, 1]) rig.bar(hang, [r * PAN.rod, -HOOK, 0], [r * PAN.rod, -HOOK - ROD + 0.06, 0], 0.01, steel);
+    const panY = -HOOK - ROD;
+    const pan = new THREE.Mesh(panGeo, steel);
+    pan.position.y = panY;
+    hang.add(pan);
+    // The card leans back a touch in its pan.
+    const c = new THREE.Group();
+    c.position.set(0, panY + 0.03, 0.02);
+    c.rotation.x = -0.05;
+    hang.add(c);
+    rig.box(c, CARD.w, CARD.h, CARD.t, slab, 0, 0, 0);
+    rig.sign(c, CARD.w - 0.01, CARD.h - 0.01, priceFace(ctx, card), { ppm, y: CARD.h / 2, z: CARD.t / 2 + 0.002, emissive: day ? 0.22 : 0.8 });
   }
 
-  // The five stages, in order, left to right as the visitor faces them, built at rest; update()
-  // moves them. Each keeps what a step changes: its face, its lamp's lit lens and halo, and the
-  // sleeve on the conduit to its right.
-  const longest = nodes.reduce((a, n) => (n.nm.length > a.length ? n.nm : a), '');
-  const statuses = content.engine.statuses;
-  const lensOn = { active: day ? 1 : 1.4, done: day ? 0.55 : 0.32 };  // the lit lens's strength by status
-  const haloOn = day ? 0.3 : 0.55;                                    // the active lamp's halo
-  const cryo = rig.color(role.cryo);
-  const stages = nodes.map((node, i) => {
-    const x = (i - (nodes.length - 1) / 2) * STAGE.pitch;
-    const st = status(i, -1, statuses);
-    const hs = housing(THREE, basaltTop);
-    if (stageModel) {
-      const stage = stageModel.clone();
-      stage.position.set(x, PLINTH.h + BED, bedZ);
-      g.add(stage);
-    } else {
-      hs.mesh.position.set(x, PLINTH.h + BED, bedZ);
-      g.add(hs.mesh);
-    }
-    const face = rig.sign(g, STAGE.w - 0.04, hs.len - 0.03, stageFace(ctx, node, st, longest), { ppm: PPM.face, emissive: day ? 0.2 : 0.75 });
-    face.position.set(x, PLINTH.h + BED + hs.mid[1], bedZ + hs.mid[0]);
-    face.position.addScaledVector(new THREE.Vector3(0, Math.sin(hs.tilt), Math.cos(hs.tilt)), 0.0015);
-    face.rotation.x = -hs.tilt;
-    // The status lamp on the flat top behind the face: a stone collar, a cold glass lens, and over
-    // it a lit lens that fades in when the stage has run or runs.
-    const lampY = PLINTH.h + BED + STAGE.h;
-    const lampZ = bedZ - STAGE.d / 2 + 0.12;
-    if (!stageModel) rig.cyl(g, 0.055, 0.06, 0.025, metal, x, lampY, lampZ, 28);
-    const cold = new THREE.MeshStandardMaterial({ color: rig.color(day ? ui.inkDim : ui.lineBright), roughness: 0.15, metalness: 0, envMapIntensity: 1.6 });
-    const dome = (r) => new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-    const lens = new THREE.Mesh(dome(0.042), cold);
-    lens.position.set(x, lampY + 0.025, lampZ);
-    g.add(lens);
-    const lit = new THREE.Mesh(dome(0.0425), rig.lit(role.cryo, 1, { opacity: 0 }));
-    lit.position.copy(lens.position);
-    lit.visible = false;
-    g.add(lit);
-    const halo = rig.glow(g, role.cryo, 0.5, x, lampY + 0.06, lampZ, 0);
-    halo.visible = false;
-    // Where data has passed (the conduit between finished stages) a cryo sleeve holds a quiet
-    // light; it grows from this stage toward the next, so a step reads left to right.
-    let sleeve = null;
-    if (i < nodes.length - 1) {
-      const len = STAGE.pitch - STAGE.w - 0.02;
-      const geo = new THREE.CylinderGeometry(0.034, 0.034, len, 20);
-      geo.translate(0, -len / 2, 0);                                  // its left end at the origin once turned
-      sleeve = new THREE.Mesh(geo, rig.lit(role.cryo, day ? 0.6 : 0.45));
-      sleeve.rotation.z = Math.PI / 2;
-      sleeve.position.set(x + STAGE.w / 2 + 0.01, conduitY, bedZ - 0.08);
-      sleeve.scale.y = 1e-4;
-      sleeve.visible = false;
-      g.add(sleeve);
-    }
-    return { node, face, lit, halo, sleeve, state: st.state, now: { lens: 0, glow: 0, fill: 0 } };
-  });
+  // Atmosphere on the back wall behind the balance: a cryo bloom high, the bay's violet low.
+  rig.glow(g, role.cryo, 5.2, 0, 3.0, -3.3, day ? 0.05 : 0.18);
+  rig.glow(g, role.violet, 4.4, 0, 0.9, -3.3, day ? 0.04 : 0.12);
 
-  // What each stage shows at a step: the lens's strength (0 cold), the halo's opacity and how
-  // far its sleeve is filled.
-  const target = (i, at) => {
-    const st = status(i, at, statuses);
-    return { st, lens: lensOn[st.state] ?? 0, glow: st.state === 'active' ? haloOn : 0, fill: at > i ? 1 : 0 };
-  };
-  const show = (s, v) => {
-    s.lit.visible = v.lens > 0.001;
-    s.lit.material.opacity = Math.min(1, v.lens / lensOn.done);
-    s.lit.material.color.copy(cryo).multiplyScalar(Math.max(v.lens, lensOn.done));
-    s.halo.visible = v.glow > 0.001;
-    s.halo.material.opacity = v.glow;
-    if (s.sleeve) {
-      s.sleeve.visible = v.fill > 0.001;
-      s.sleeve.scale.y = Math.max(1e-4, v.fill);
-    }
-    s.now = v;
-  };
-  // A face is redrawn only when its stage's status changes; the words change at the step's start.
-  const redraw = (s, st) => {
-    if (s.state === st.state) return;
-    s.state = st.state;
-    rig.redraw(s.face.material.map, stageFace(ctx, s.node, st, longest));  // its canvas was given back on upload
-  };
-  let at = -1;
-  let stop = null;
-  const update = (state, instant = false) => {
-    const next = stepOf(state, nodes.length);
-    if (next === at) return;
-    at = next;
-    const from = stages.map((s) => ({ ...s.now }));
-    const to = stages.map((s, i) => target(i, next));
-    stages.forEach((s, i) => redraw(s, to[i].st));
-    stop?.();
-    const step = (t) => stages.forEach((s, i) => show(s, {
-      lens: from[i].lens + (to[i].lens - from[i].lens) * t,
-      glow: from[i].glow + (to[i].glow - from[i].glow) * t,
-      fill: from[i].fill + (to[i].fill - from[i].fill) * t,
-    }));
-    stop = instant ? (step(1), null) : ease(ctx, EASE_MS, step);
-  };
-  g.userData.update = (state) => update(state);
-  update(ctx.state, true);
-
-  // The vitrine: thin glass with a hairline frame on its edges, a quiet cryo line on the top front.
-  const glass = new THREE.MeshStandardMaterial({ color: rig.color(day ? ui.bg : ui.ink), transparent: true, opacity: day ? 0.08 : 0.06, roughness: 0.05, metalness: 0, envMapIntensity: 2.0, depthWrite: false, side: THREE.DoubleSide });
-  const pane = rig.box(g, CASE.w, CASE.h, CASE.d, glass, 0, PLINTH.h, CASE.z);
-  pane.renderOrder = 3;
-  const edge = rig.lit(day ? ui.lineBright : ui.lineBright, day ? 1 : 0.9);
-  const x0 = -CASE.w / 2, x1 = CASE.w / 2, y0 = PLINTH.h, y1 = PLINTH.h + CASE.h, z0 = CASE.z - CASE.d / 2, z1 = CASE.z + CASE.d / 2;
-  const t = 0.012;
-  for (const [a, b] of [
-    [[x0, y1, z1], [x1, y1, z1]], [[x0, y1, z0], [x1, y1, z0]], [[x0, y0 + t, z1], [x1, y0 + t, z1]], [[x0, y0 + t, z0], [x1, y0 + t, z0]],
-    [[x0, y1, z0], [x0, y1, z1]], [[x1, y1, z0], [x1, y1, z1]], [[x0, y0, z0], [x0, y0, z1]], [[x1, y0, z0], [x1, y0, z1]],
-    [[x0, y0, z1], [x0, y1, z1]], [[x1, y0, z1], [x1, y1, z1]], [[x0, y0, z0], [x0, y1, z0]], [[x1, y0, z0], [x1, y1, z0]],
-  ]) rig.bar(g, a, b, t, edge);
-  rig.bar(g, [x0 + 0.05, y1 - 0.02, z1 - 0.03], [x1 - 0.05, y1 - 0.02, z1 - 0.03], 0.008, rig.lit(role.cryo, day ? 0.7 : 0.5));
+  // No state moves the balance: the example is fixed, and the engine's step from the page's
+  // pipeline (bridge.js) is the page's own.
+  g.userData.update = () => {};
   return g;
 }

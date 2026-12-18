@@ -125,8 +125,8 @@ if (typeof window !== 'undefined') {                                // from the 
 
 // A link to one of the home page's sections (the nav's, the hero's buttons): its index, or -1.
 // The room side of the screen per section (SPEC Phase 8), from the page as it is: the viewport less
-// the nav and less the section's column (its .wrap), or less the solid scrim beside the column
-// (--world-solid, world.css) where that is wider; the match's is left of its dock, the nav faded
+// the nav and less the section's column (its .wrap), or less the scrim beside the column, solid
+// and its fade (--world-solid + --world-fade, world.css), where that is wider; the match's is left of its dock, the nav faded
 // while it is open. Fractions of the viewport (the stage is fixed, inset 0), y down. Null without
 // the split layout, where the page covers the room. engine.setRegions fits each subject to these.
 let solidAt = { vw: 0, px: 0 };
@@ -137,7 +137,7 @@ function regionsAt() {
   const vh = window.innerHeight;
   if (solidAt.vw !== vw) {
     const probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;left:0;top:0;width:var(--world-solid,0px);height:1px;visibility:hidden;pointer-events:none';
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:calc(var(--world-solid,0px) + var(--world-fade,0px));height:1px;visibility:hidden;pointer-events:none';
     document.body.appendChild(probe);
     solidAt = { vw, px: probe.getBoundingClientRect().width };
     probe.remove();

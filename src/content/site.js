@@ -4,33 +4,33 @@
 // line break on the page.
 
 // The role line: the hero's sub-head and the About card's first fact.
-export const ROLE = 'Sr Economic Analyst · Analytics Engineer';
+export const ROLE = 'Agent Systems · Data Platforms';
 
 export const HERO = {
   // Three lines; a line's pivot is the ignited italic word.
   headline: [
-    { before: 'Turning messy ', pivot: 'data' },
-    { before: 'into decisions' },
-    { before: 'worth ', pivot: 'shipping', after: '.' },
+    { before: 'Pipelines and ', pivot: 'agents' },
+    { before: 'that have to' },
+    { before: '', pivot: 'prove it', after: '.' },
   ],
   // Plain strings, and { strong } for the bold runs.
   lede: [
     "I'm ",
     { strong: 'Chris Pachulski' },
-    ": I turned a hobby into a career. Co-founded MTGBAN, a Magic: The Gathering arbitrage engine that grew to 500+ subscribers, while spending 7+ years shipping analytics pipelines across 5 industries for Consumer Edge, SPINS, Ad.Net, Mozilla, and Providencia. Now I'm a ",
+    ". Seven years building production data platforms across five industries, plus MTGBAN, the Magic: The Gathering arbitrage engine I co-founded. Now I build agent systems, eval benchmarks, and the verification gates they have to pass: a coding loop that can't merge its own PRs, a doc judge benchmarked on 2,100 pairs, and a validator built to break every result before a person signs off. By day I'm a ",
     { strong: 'Senior Economic Analyst at Wizards of the Coast' },
-    ', working on the game I built a business around.',
+    '.',
   ],
 };
 
 export const ABOUT = {
-  headline: { before: 'Data ', pivot: 'done right', after: ' feels like the lights\nfinally coming on.' },
+  headline: { before: "A number you can't recompute is an ", pivot: 'opinion', after: '\nwith decimal places.' },
   // The room's grimoire sets the headline and the first paragraph on one page (about 70 and 600
   // characters), and stands as many dachshund figurines as the "<word> dachshunds" here names (one
   // to four). npm run build checks it (src/world/content.js LIMITS.about).
   paragraphs: [
-    "Seven years keeping data layers honest. Pipelines that don't silently drop rows, warehouses that still compose six months in, models that survive past the second production deploy. SQL and Python daily; R when the problem actually needs a statistician.",
-    "Five industries before this: government contracting, adtech, browser telemetry, CPG retail panel, equity research. Now collectibles economics at Wizards. Stack rotates. Discipline doesn't.",
+    "Seven years keeping data layers honest: pipelines that don't silently drop rows, warehouses that still compose six months in. Now I build agent systems on top of that work, and I build them on the assumption that the agent is wrong. Starforge can open a pull request but can't merge one; a person does that. My research loop hands every result to a validator whose job is to break it, and the result stays unreviewed until someone signs off.",
+    "Five industries before this: government contracting, adtech, browser telemetry, CPG retail panel, equity research. Now collectibles data at Wizards. Stack rotates. Discipline doesn't.",
     'Outside of it: my daughter, my son, three dachshunds, the perennial heartbreak of the Toronto Maple Leafs, and tinkering with Magic: The Gathering collections. Also The Emerald Exchange, the Apple TV app I built solo for my household media server. It went live on the App Store in December 2026.',
   ],
   // The grimoire's right page: keys of 10 characters or fewer, no word over 35, and only as many
@@ -40,24 +40,27 @@ export const ABOUT = {
     { k: 'current', v: 'Wizards of the Coast, Magic: The Gathering' },
     { k: 'experience', v: '7+ yrs shipping data systems · 5 industries' },
     { k: 'previously', v: 'The Providencia Group · Ad.Net · Mozilla · SPINS LLC · Consumer Edge Research' },
-    { k: 'education', v: 'MBA, Hofstra · BS – Biological Sciences & Classical Studies, Creighton University' },
+    { k: 'education', v: 'MBA, Hofstra · BS, Biological Sciences & Classical Studies, Creighton' },
     { k: 'location', v: 'Seattle, WA · Remote' },
   ],
 };
 
 export const SKILLS = {
   headline: { before: "Here's ", pivot: 'where', after: ' I can help.' },
-  label: 'SELECT * FROM tools ORDER BY depth DESC;',
-  lede: "SQL and Python every day, and I mentor both. The warehouse changes with the job: Snowflake at Wizards, Azure at Providencia, BigQuery at Mozilla, ClickHouse at Ad.Net. Wizards runs on Tableau, but given the choice I build a Dash or Streamlit app over another dashboard. R is my first love, from the years before AI, and I don't get to write it much anymore.",
+  label: 'SELECT skill, proof FROM work;',
+  lede: 'At Wizards I own the Square POS pipeline end to end, and I built the platform the analysis runs on: 14 Python packages and 7 MCP servers over Snowflake and Databricks. The code is SQL, Python and R, and the warehouse changes with the job: Snowflake at Wizards, Azure at Providencia, BigQuery at Mozilla, ClickHouse at Ad.Net. I also build the checks. The weekly review console ties out to the published numbers, and my research loop marks every run unreviewed until a person signs off. On my own time I ship software: an Apple TV app on the App Store and the media server it plays from.',
   // One vessel each on the room's bench, which holds six; names of about 10 characters stay
-  // readable. npm run build checks it (src/world/content.js LIMITS.skills).
+  // readable. Each row's proof is a public figure (fig) and its unit: the table's Proof column and
+  // the bench plate's number, never a score; every vessel stands at the same level. A fig of 5
+  // characters at most, with its unit beside it on the plate. npm run build checks it
+  // (src/world/content.js LIMITS.skills).
   rows: [
-  { name: 'SQL',       use: 'Snowflake, BigQuery, ClickHouse, Azure', yrs: '7y', depth: 95, daily: true },
-  { name: 'Python',    use: 'pipelines, libraries, Dash + Streamlit apps', yrs: '7y', depth: 92, daily: true },
-  { name: 'BigQuery',  use: 'warehouse design, cost controls',      yrs: '5y', depth: 90 },
-  { name: 'R',         use: 'forecasting, statistical analysis',    yrs: '7y', depth: 85 },
-  { name: 'Looker',    use: 'LookML modeling, exec dashboards',     yrs: '5y', depth: 82 },
-  { name: 'Docker',    use: 'reproducible reporting, CI',           yrs: '5y', depth: 75 },
+  { name: 'Agent ops',  use: 'Starforge and Herdr on five machines; only a person merges',   fig: '5',    unit: 'machines' },
+  { name: 'Validation', use: 'tie-outs, date-frozen replays, clean benchmark audits',        fig: '2.1K', unit: 'bench pairs' },
+  { name: 'Platforms',  use: 'Python packages and MCP servers on Snowflake, Databricks',     fig: '14',   unit: 'packages' },
+  { name: 'Audit loop', use: 'a research loop, ten stop criteria, a validator built to break it', fig: '10', unit: 'criteria' },
+  { name: 'Pipelines',  use: 'Square POS at Wizards: ingestion, SKU tagging, weighting, reporting', fig: '7+', unit: 'years' },
+  { name: 'Apps',       use: 'an Apple TV app through App Store review, and its server',     fig: 'v1.0', unit: 'App Store' },
 ],
 };
 
@@ -96,102 +99,13 @@ export const FEATURE = {
 // an https link opens in a new tab, a /writing/<slug> link opens that post.
 // `solution` is the Approach paragraph, which the room's lectern card also draws, so keep it short;
 // `parts` (optional, { k, v }) are labelled paragraphs the page lists under it.
+// `cover` is the case card's picture: a 960x600 crop of one of its own proof images, with a
+// 120x168 copy named <name>-card.webp beside it for the hero's page index (DESIGN.md, Wayfinding).
 export const PROJECTS = [
-  {
-    title: "The Emerald Exchange: Household Streaming Server + Apple TV App",
-    tag: "Live on the App Store · 2026",
-    stack: ["Swift","tvOS","Rust","React","Python","Docker"],
-    desc: "A media server my household runs on our own NAS, and the Apple TV app that plays it. The app is free on the App Store.",
-    href: "https://apps.apple.com/us/app/the-emerald-exchange/id6775030593", category: "home",
-    links: [{"label":"Server repo","href":"https://github.com/ChrisPachulski/theemeraldexchange"},{"label":"Read the post","href":"/writing/built-for-the-remote"}],
-    challenge: "My family had five operator UIs between them and a movie, and asking for a new title meant texting me.",
-    solution: "It started as one bookmark that replaced the five. Then the Watch button stopped opening Plex, so I built the server: a Rust library scanner, a Rust transcoder that hardware-encodes on the NAS, and a recommender that never leaves the box. The contract that authorizes a stream exists in Rust, Node, Python and Swift, and all four pass the same test vectors in CI. The Swift binding carries the tvOS and iOS app. Apple rejected it in September 2026, and version 1.0 went live on the Apple TV App Store on December 11. The server repo is public; the app is not.",
-    metrics: [{"v":"v1.0","k":"Apple TV App Store"},{"v":"4","k":"Languages, one contract"},{"v":"5","k":"Operator UIs replaced"},{"v":"82K","k":"Lines of Swift (Oct 2026)"}],
-    shots: [
-      { src: "/img/projects/emerald-exchange/01-appletv-home.webp", w: 1600, h: 900, alt: "Apple TV home screen of The Emerald Exchange. The title The Lantern Tide is shown large above a Continue Watching shelf of illustrated poster cards (The Lantern Tide, A Map of June, Eight Little Orbits, Saffron Heights, Bluewater Waltz, Clouds for Mira, Pine and Paper). The top bar shows a Home tab with For You and Activity switches.", caption: "Apple TV home on the illustrated sample library, The Lantern Tide up top and Continue Watching below." },
-      { src: "/img/projects/emerald-exchange/02-appletv-movies.webp", w: 1600, h: 900, alt: "Apple TV Movies library grid showing sixteen illustrated titles in two rows, including Beyond Snowbell, Bluewater Waltz (focused and enlarged), The Citrus Season, Clouds for Mira, The Copper Line, Eight Little Orbits, Half a Sky and Rain at Fern House, each with its year. Search, Sort Title and Show All controls sit along the top.", caption: "All 16 sample movies, sorted by title. The focused poster grows." },
-      { src: "/img/projects/emerald-exchange/03-appletv-tv-shows.webp", w: 1600, h: 900, alt: "Apple TV TV Shows screen. The headline show Astra and Finch is shown with a two-line synopsis above a Recently Added in TV Shows shelf of illustrated posters such as Mossmere, Little Blue Harbor, Skydown Sundays and The Glass Orchard. Recommended and Library tabs sit at the top.", caption: "TV Shows, with Astra & Finch featured over the recently added shelf." },
-      { src: "/img/projects/emerald-exchange/04-appletv-player.webp", w: 1600, h: 900, alt: "Apple TV full-screen player showing an illustrated lighthouse scene at dusk. Top left reads The Lantern Tide, 2026, 6 minutes, HD; top right shows the clock 1:40 PM and Ends at 1:43 PM. At the bottom are a pause button, five control icons, a progress bar at 2:28 and 3:31 remaining.", caption: "The player, 2:28 into a six-minute film." },
-      { src: "/img/projects/emerald-exchange/05-app-store-page.webp", w: 1600, h: 1000, alt: "App Store for TV page for The Emerald Exchange, tagline Your self-hosted media, Only for Apple TV, Free. Below are age rating 4+, category Entertainment, language English, size 66 MB, and the first two Apple TV screenshots (a home screen with public-domain films and a Big Buck Bunny detail page), then the start of the description: a native iPhone, iPad and Apple TV client for the media server you own and run.", caption: "The live App Store listing - free, Apple TV only, rated 4+." },
-      { src: "/img/projects/emerald-exchange/06-iphone-home.webp", w: 737, h: 1600, alt: "iPhone Home screen of The Emerald Exchange: a NASA Explorers resume card (S4 E1) with a Resume button, a Continue Watching row (NASA Explorers, Duck and Cover, Caminandes) and a Recently Added Movies row, with a bottom tab bar of Home, Search, TV Shows, Movies and Settings.", caption: "The iPhone build of the same app, on a public-domain library." },
-    ],
-  },
-  {
-    title: "recask: Apple Silicon Programs, Run on an Intel Mac",
-    tag: "Open source · 2026",
-    stack: ["Python","C","arm64","x86-64","Mach-O","clang"],
-    desc: "A static recompiler. It lifts every arm64 function in a macOS program to C, compiles that for x86-64 and links one native executable. The arm64 code never runs.",
-    href: "https://github.com/ChrisPachulski/recask", category: "open",
-    links: [{"label":"Read the post","href":"/writing/a-rosetta-in-reverse"}],
-    challenge: "Rosetta 2 runs Intel apps on Apple silicon. Nothing runs the other way. Hand my Intel iMac a program built only for arm64 and it answers \"Bad CPU type in executable\".",
-    solution: "It translates ahead of time instead of emulating, so the output is an ordinary program I can diff against a native build. Four real programs run today: Hex, LLVM's clang 23 (23.3M instructions lifted, objects byte-identical to the native compiler's), SQLite (byte-identical output, about 1.5 times native time on its test script) and Apple's MLX on CPU. The repo checks itself with 36 test beds, most of them differential against native builds or the Unicorn emulator. The price: code a program writes while it runs, like a JIT, is out of reach, and translating clang takes about 45 minutes.",
-    metrics: [{"v":"23.3M","k":"Instructions lifted (clang)"},{"v":"1.5×","k":"Native time on SQLite"},{"v":"36","k":"Test beds"},{"v":"4","k":"Real programs run"}],
-    shots: [
-      { src: "/img/projects/recask/01-hex-translated.webp", w: 1200, h: 930, alt: "Hex's first-run screen on a black background: the heading Without Hex, a Messages notification from Jay, CEO asking if the investors are ready to ship, and an on-screen keyboard.", caption: "Hex 3.3.0 ships only for Apple silicon. Here it runs as an x86-64 program on my Intel iMac." },
-      { src: "/img/projects/recask/02-hello-quickstart.webp", w: 1600, h: 812, alt: "Terminal: clang builds hello for arm64; arch -x86_64 ./hello answers Bad CPU type in executable; tools/translate.py reports unsupported instructions 0, build error none; out/translated a b prints hello from arm64, 2 args.", caption: "The README quick start - the arm64 build gets Bad CPU type, the translated one runs." },
-      { src: "/img/projects/recask/03-sqlite-byte-identical.webp", w: 1600, h: 896, alt: "Terminal: sqlite3.arm64 is translated with 0 unsupported instructions; examples/sqlite/run.sh prints PASS for suite.sql in memory, suite.sql on disk and mandelbrot.sql; the native and translated suite output both hash to 6b67fdb426a4c4c8.", caption: "SQLite translated from arm64 passes every suite, and its output hashes match the native x86-64 build's." },
-      { src: "/img/projects/recask/04-github-repo.webp", w: 1600, h: 1000, alt: "GitHub page for ChrisPachulski/recask, public, showing 51 commits, a green check on commit 8a33313 from 2 days ago, folders docs, examples, guestrt, sbt, tests, tools, and the About text: static recompiler turning arm64-only macOS programs into native x86-64 executables.", caption: "The repo on GitHub - 51 commits, MIT licensed, latest commit green." },
-      { src: "/img/projects/recask/05-ci-green.webp", w: 1600, h: 1000, alt: "GitHub Actions run CI #11 on main, status Success, total duration 59m 10s, with two green jobs: Static, Fast Loop, UBSan and TSan, and ASan Host-Runtime Suite (14 beds).", caption: "CI on main, both jobs green, including the 14-bed ASan suite. Just under an hour end to end." },
-    ],
-  },
-  {
-    title: "Grandline: A One Piece Card Table With the Referee Built In",
-    tag: "Personal build · 2026",
-    stack: ["Tauri 2","TypeScript","Python","HTML + CSS","tsc-rs"],
-    desc: "A private One Piece Card Game client for my Mac, phones on the same Wi-Fi and the terminal. The rules engine works out every legal move, so nobody has to ask if that's allowed.",
-    href: null, category: "home",
-    links: [{"label":"Read the post","href":"/writing/every-card-owned"}],
-    challenge: "Every card night stalls on the same question: can they do that? Somebody reaches for the rulebook, somebody squints at two square inches of cardboard, and the turn goes cold.",
-    solution: "The rules engine is 7,487 lines of standard-library Python that the app runs as its own process and talks to in JSON lines. All 3,004 cards are data - four are strange enough to need code of their own. A seat is never sent a card it may not see, and the AI plays by the same rule: it searches over hands redealt from what it could know. The Mac hosts the table, so a friend on a phone finds a match over Wi-Fi with nothing to sign in to. I started with a no-store rule: every card owned, no packs, no currency. I dropped it on December 17. Captains now earn Berries by playing and open set packs in a Store, and every card in the 64 listed sets stays playable in constructed whatever you own.",
-    metrics: [{"v":"7,487","k":"Lines in the rules engine"},{"v":"3,004","k":"Cards, written as data"},{"v":"~2 s","k":"A fast-AI game, ~100 moves"},{"v":"0","k":"Hidden cards leaked in self-play"}],
-    shots: [
-      { src: "/img/projects/grandline/01-duel-counter-step.webp", w: 1600, h: 1000, alt: "Duel, turn 6, counter step. The board shows the Computer with Eustass Captain Kid as Leader and two Characters, three life and five cards in hand, and the player with Luffy and two Characters. A banner reads Koby 6000 vs Roronoa Zoro 7000. The side panel is titled Counter step and lists three +1000 Nami counters (to Zoro, to Luffy 101, to Luffy 162) above a No more counters button. The battle log reads You: counter used Franky, You: counter used Nefeltari Vivi, AI: Koby attacks Roronoa Zoro.", caption: "Counter step - Koby swings at Zoro, and the engine offers three +1000 counters." },
-      { src: "/img/projects/grandline/02-duel-main-phase.webp", w: 1600, h: 1000, alt: "Duel, turn 7, main phase. The Computer has five Characters in play and three life; the player has two Luffy cards, four life and three cards in hand (Jinbe, Nico Robin, Brook). The side panel lists Play Jinbe for 3 DON, Play Nico Robin for 3 DON, Play Brook for 2 DON and an End your turn button, with the battle log below.", caption: "Turn 7 main phase. The right panel lists the legal plays for my hand." },
-      { src: "/img/projects/grandline/03-opening-hand.webp", w: 1600, h: 1000, alt: "Match start screen titled Opening hand: Monkey.D.Luffy (ST-01) against Eustass Captain Kid (ST-02), the text You go first, keep these cards or redraw all five once, five red cards fanned out (Nico Robin, Gum-Gum Jet Pistol, Sanji, Franky, Nami) and Keep hand and Redraw hand buttons.", caption: "Opening hand - keep it or redraw all five, once." },
-      { src: "/img/projects/grandline/04-deck-builder-rules-check.webp", w: 1600, h: 1000, alt: "Deck builder dialog with a card grid on the left (filters for type, color, set, cost, with Leader colors checked, 651 cards) and the deck on the right: Monkey.D.Luffy crew, Leader Monkey.D.Luffy, a 47 / 50 progress bar and the card list with minus and plus buttons. Below the list the message reads The deck has 47 cards. It needs exactly 50. Save draft is available and Play deck is dimmed.", caption: "The deck builder at 47 cards. The engine says it needs exactly 50, so Play deck stays off." },
-      { src: "/img/projects/grandline/05-card-inspect.webp", w: 1600, h: 1000, alt: "Card detail panel over the opening-hand screen: a large Jinbe card face on the left and on the right ST01-005, number 131, Character, the name Jinbe, Cost 3 Power 5000 Counter 0 and the rules text [DON!! x1] [When Attacking] Up to 1 of your Leader or Character cards other than this card gains +1000 power during this turn.", caption: "Jinbe up close - cost 3, power 5000, and his rules text." },
-      { src: "/img/projects/grandline/06-selfplay-summary.webp", w: 1600, h: 770, alt: "Terminal window with the command python3 engine/selfplay.py 20 fast starter, one seed line, then selfplay: 20/20 starter games finished at AI level fast, turns avg 12.2, wins split 10 and 10, decisions 2048, choices offered and tried 18534, refused 0, hiding or consistency problems 0, crashes 0, server exit 0, 34 s in games, and selfplay: self-check passed.", caption: "20 AI-vs-AI games through the engine: 2,048 decisions, 18,534 choices tried, 0 hidden cards leaked." },
-    ],
-  },
-  {
-    title: "Autonomous Research Loop: Econometrics That Audits Itself",
-    tag: "Personal build · 2026",
-    stack: ["Claude Code","Python","Subagents","Mermaid"],
-    desc: "A loop inside Claude Code that takes an analysis script and a research question, iterates until ten convergence criteria hold at once, then hands the result to a validator whose job is to prove it wrong.",
-    href: null, category: "open",
-    links: [{"label":"Read the post","href":"/writing/autonomous-research-loop"}],
-    challenge: "An agent will stop at the first plausible coefficient. Plausible is not the bar for a causal claim.",
-    solution: "Iteration 1 is gated on mandatory diagnostics. At iteration 3 an eight-category referee audit runs, and it runs again near convergence, with a literature check against my paper catalog. The loop stops only when all ten criteria are true together: every referee finding resolved or documented, headline numbers stable across two iterations, every quoted coefficient pulled from a live script run. Then a separate validator extracts every assumption, has another agent try to replicate the result blind, and builds counter-narratives for each headline finding. A declared convergence means the process ran to completion. It does not mean the analysis is right, and the validator marks every run unreviewed until a person signs off. The pictures are excerpts from a real run on work data, with the work content left out.",
-    metrics: [{"v":"10","k":"Convergence criteria"},{"v":"8","k":"Referee audit categories"},{"v":"3","k":"Validator phases"},{"v":"12","k":"Referee findings, one real run"}],
-    shots: [
-      { src: "/img/projects/research-loop/01-loop-diagram.webp", w: 1600, h: 1119, alt: "Dark flowchart in four stacked rows plus a right-hand column. Row 1, SETUP: \"You run /research-loop on one analysis script\" feeds a check \"Can THIS machine open the papers? literature_access_check.py must exit FULL\". CATALOG_ONLY / NONE leads to a red box \"Refuse to generate the loop\"; FULL leads to a script-safety step and ralph_prompt.md, then \"You launch /ralph-loop. From here nobody is watching\". Row 2: /diagnostics at iteration 1 gates the EACH ITERATION box: 1 run the script and log real stdout, 2 interpret, 3 build ONE new analysis section, 4 re-run and update SYNTHESIS and the append-only log. Row 3, ADVERSARIAL LAYERS: skeptic subagent, /referee-report with an 8-category audit, a parallel investigation gate at iteration 5 and a disagreement map, plus /literature-consultation. Right column: OPEN WORK ITEMS, then the decision \"Do all TEN convergence criteria hold, and does convergence_check.py print its passing banner?\", \"any one fails: next iteration, back to step 1\", \"all pass\" leads to CONVERGED and then /research-loop-validator.", caption: "The loop as the skill's Mermaid file draws it, laid out wide so it reads." },
-      { src: "/img/projects/research-loop/02-convergence-criteria.webp", w: 1600, h: 832, alt: "Terminal-style window titled \"iteration_log.md lines 789-816 (iteration 7 of a real run)\". \"Convergence Argument (10 criteria)\" followed by ten numbered criteria names from ITERATION FLOOR to RESEARCH QUESTION FIDELITY, each with its body elided by an ellipsis and ending in SATISFIED (some \"with documented residuals\", partial closures or recurrence). Last line: \"All 10 criteria met. Loop is convergence-ready.\"", caption: "Iteration 7 of a real run - all ten convergence criteria, each marked SATISFIED." },
-      { src: "/img/projects/research-loop/03-parallel-gate.webp", w: 1600, h: 956, alt: "Terminal-style window \"iteration_log.md lines 563-600 (iteration 5 parallel gate)\". Headings for Agent A Alternative Explanation (it self-defeats), Agent B Falsification (\"Falsifying tests RAN, headline survived\", \"Confirmatory:Disconfirmatory ratio = 8:6 = 1.33:1. Below 3:1 threshold. Loop is balanced.\"), Agent C Strongest Objection, then Gate Findings headings for Consensus, Genuine Disagreements and Shared Blind Spots. Bodies elided.", caption: "The iteration-5 gate. Three blind agents try an alternative explanation, a falsification test and the strongest objection." },
-      { src: "/img/projects/research-loop/04-validator-summary.webp", w: 1600, h: 914, alt: "Terminal-style window \"post_loop_audit.md lines 6-36 (output of /research-loop-validator)\". Audit date 2026-05-21, Loop iterations 7, Loop verdict CONVERGED (10/10 criteria with documented residuals). In red: \"This analysis has NOT been reviewed by a domain expert.\" followed by four steps to complete the review. Audit Summary counts: 20 assumptions requiring human justification, 7 blind replication gaps, 2 HIGH-fragility findings, 5 cross-finding tensions.", caption: "The validator's audit of the converged run. It stays unreviewed until a person signs off." },
-      { src: "/img/projects/research-loop/05-referee-triage.webp", w: 1600, h: 914, alt: "Terminal-style window \"iteration_log.md lines 303-321 (iteration 3 referee audit)\". \"Referee triage (12 findings)\". GENUINE GAP (require iter 4+ work): F1, F4, F6, F7, F9, F10, F11, F12, each rated MAJOR or MODERATE with content elided. ALREADY COVERED: F3, F5, F2. STRUCTURALLY-IRRELEVANT: F8.", caption: "Twelve referee findings from iteration 3, triaged - 8 genuine gaps, 3 already covered, 1 irrelevant." },
-    ],
-  },
-  {
-    title: "evergreen: Finds the Docs Your Change Just Made False",
-    tag: "Open source · 2026",
-    stack: ["Claude Code","Codex","GitHub Actions","Bash","LLM evals"],
-    desc: "A Claude Code and Codex plugin, plus a GitHub Action. It reads your docs against the source and reports only what it can prove false, citing the exact line. It rewrites nothing unasked.",
-    href: "https://github.com/ChrisPachulski/evergreen", category: "open",
-    links: [{"label":"Benchmark","href":"https://github.com/ChrisPachulski/evergreen/blob/main/eval/bench/README.md"},{"label":"Read the post","href":"/writing/the-answer-key-was-in-the-id"}],
-    challenge: "A README is true the day it is written. Then a flag gets renamed and the docs stay where they were. Most doc checkers fail by being annoying, and an annoying checker gets muted.",
-    solution: "One rule: prove it or drop it. If it can't cite the code that makes a doc claim false, it isn't a finding. Then I benchmarked the judge and found that every score I had published was contaminated, because the answer key was in the prompt ID. The corpus grew to about 2,100 pairs across five languages, and the clean screen ran 5,544 votes on 1,848 rows. Rescored at a realistic 10% drift rate, the judge gets F1 0.65 on Rust and 0.52 on Python. The README now says outright that evergreen doesn't publish a trustworthy accuracy number yet.",
-    metrics: [{"v":"~2,100","k":"Benchmark pairs"},{"v":"5,544","k":"Clean screening votes"},{"v":"0.65","k":"Rust F1 at 10% drift"},{"v":"0.52","k":"Python F1 at 10% drift"}],
-    shots: [
-      { src: "/img/projects/evergreen/01-judge-flags-stale-readme.webp", w: 1600, h: 896, alt: "Terminal window. Commands show the README line '--retry N  Retry the request up to N times on failure (default: 3)' and the code line get.add_argument(\"--attempts\", type=int, default=3,. Then evergreen judge --repo . --doc README.md --source cli/cli.py prints one certified verdict and drift verdicts in red, for example 'The --retry N option is supported. -- cli/cli.py:12-15 defines --attempts and --timeout, with no --retry option.' It ends: judge: codex ok, docs 1, certified 4, drift 7, unverified 0.", caption: "A README promising --retry, and evergreen calling it drift with the cli.py lines that prove it. 4 certified, 7 drift." },
-      { src: "/img/projects/evergreen/02-rescore-f1-rust-python.webp", w: 1600, h: 688, alt: "Terminal window with two python3 eval/bench/run_bench.py --rescore runs on archived artifacts. Rust: 250/251 completed, NATURAL 10/90 split precision 0.60, recall 0.71, F1 0.65, specificity 0.95, flag-rate 0.12. Python: 266/294 completed, NATURAL 10/90 split precision 0.37, recall 0.89, F1 0.52, specificity 0.83, flag-rate 0.24.", caption: "Saved judge runs rescored at a 10% drift rate - F1 0.65 on Rust, 0.52 on Python." },
-      { src: "/img/projects/evergreen/03-screen-votes.webp", w: 1600, h: 562, alt: "Terminal window running \"python3 count_votes.py\": go rows 623 votes 1869 fleiss_kappa 0.690; python rows 527 votes 1581 fleiss_kappa 0.648; rust rows 439 votes 1317 fleiss_kappa 0.699; typescript rows 259 votes 777 fleiss_kappa 0.522; TOTAL rows 1848 votes 5544.", caption: "The clean three-model screen, counted from its vote ledgers - 5,544 votes on 1,848 rows." },
-      { src: "/img/projects/evergreen/04-github-repo.webp", w: 1600, h: 1000, alt: "GitHub page for ChrisPachulski/evergreen, Public, branch main, 2 branches and 11 tags, latest commit 'merge: GitHub's Macs run only when started by hand' with 608 commits. Folders .claude-plugin, .codex-plugin, .github/workflows, ci, cli, commands, directory, docs, eval, evals. About: 'Finds the docs your code change just made false - cites the exact line or says nothing. A Claude Code and Codex plugin, plus a GitHub Action. Rewrites nothing unasked.' MIT license, 1 star.", caption: "The public repo on GitHub, 608 commits in." },
-      { src: "/img/projects/evergreen/05-action-pr-comment.webp", w: 1600, h: 1000, alt: "GitHub pull request 18, merged, header bar visible. A github-actions Bot comment dated Jul 2 is headed 'evergreen - doc-drift check' with a green check and 'evergreen: docs still match the code.' Below it, the merge entry reads '3 checks passed'.", caption: "The GitHub Action's comment on a merged PR. No drift that time." },
-    ],
-  },
   {
     title: "herdr-world: A 3D Hangar Over Every Coding Agent",
     tag: "Open source · 2026",
+    cover: '/img/projects/covers/herdr-world.webp',
     stack: ["Three.js","Node","Herdr","Blender","ES modules"],
     desc: "A first-person hangar on top of Herdr: each machine is a bay, each workspace a ship, each agent a session aboard. The one waiting on me raises its question over its ship.",
     href: "https://github.com/ChrisPachulski/herdr-world", category: "open",
@@ -210,8 +124,107 @@ export const PROJECTS = [
     ],
   },
   {
+    title: "evergreen: Finds the Docs Your Change Just Made False",
+    tag: "Open source · 2026",
+    cover: '/img/projects/covers/evergreen.webp',
+    stack: ["Claude Code","Codex","GitHub Actions","Bash","LLM evals"],
+    desc: "A Claude Code and Codex plugin, plus a GitHub Action. It reads your docs against the source and reports only what it can prove false, citing the exact line. It rewrites nothing unasked.",
+    href: "https://github.com/ChrisPachulski/evergreen", category: "open",
+    links: [{"label":"Benchmark","href":"https://github.com/ChrisPachulski/evergreen/blob/main/eval/bench/README.md"},{"label":"Read the post","href":"/writing/the-answer-key-was-in-the-id"}],
+    challenge: "A README is true the day it is written. Then a flag gets renamed and the docs stay where they were. Most doc checkers fail by being annoying, and an annoying checker gets muted.",
+    solution: "One rule: prove it or drop it. If it can't cite the code that makes a doc claim false, it isn't a finding. Then I benchmarked the judge and found that every score I had published was contaminated, because the answer key was in the prompt ID. The corpus grew to about 2,100 pairs across five languages, and the clean screen ran 5,544 votes on 1,848 rows. Rescored at a realistic 10% drift rate, the judge gets F1 0.65 on Rust and 0.52 on Python. The README now says outright that evergreen doesn't publish a trustworthy accuracy number yet.",
+    metrics: [{"v":"~2,100","k":"Benchmark pairs"},{"v":"5,544","k":"Clean screening votes"},{"v":"0.65","k":"Rust F1 at 10% drift"},{"v":"0.52","k":"Python F1 at 10% drift"}],
+    shots: [
+      { src: "/img/projects/evergreen/01-judge-flags-stale-readme.webp", w: 1600, h: 896, alt: "Terminal window. Commands show the README line '--retry N  Retry the request up to N times on failure (default: 3)' and the code line get.add_argument(\"--attempts\", type=int, default=3,. Then evergreen judge --repo . --doc README.md --source cli/cli.py prints one certified verdict and drift verdicts in red, for example 'The --retry N option is supported. -- cli/cli.py:12-15 defines --attempts and --timeout, with no --retry option.' It ends: judge: codex ok, docs 1, certified 4, drift 7, unverified 0.", caption: "A README promising --retry, and evergreen calling it drift with the cli.py lines that prove it. 4 certified, 7 drift." },
+      { src: "/img/projects/evergreen/02-rescore-f1-rust-python.webp", w: 1600, h: 688, alt: "Terminal window with two python3 eval/bench/run_bench.py --rescore runs on archived artifacts. Rust: 250/251 completed, NATURAL 10/90 split precision 0.60, recall 0.71, F1 0.65, specificity 0.95, flag-rate 0.12. Python: 266/294 completed, NATURAL 10/90 split precision 0.37, recall 0.89, F1 0.52, specificity 0.83, flag-rate 0.24.", caption: "Saved judge runs rescored at a 10% drift rate - F1 0.65 on Rust, 0.52 on Python." },
+      { src: "/img/projects/evergreen/03-screen-votes.webp", w: 1600, h: 562, alt: "Terminal window running \"python3 count_votes.py\": go rows 623 votes 1869 fleiss_kappa 0.690; python rows 527 votes 1581 fleiss_kappa 0.648; rust rows 439 votes 1317 fleiss_kappa 0.699; typescript rows 259 votes 777 fleiss_kappa 0.522; TOTAL rows 1848 votes 5544.", caption: "The clean three-model screen, counted from its vote ledgers - 5,544 votes on 1,848 rows." },
+      { src: "/img/projects/evergreen/04-github-repo.webp", w: 1600, h: 1000, alt: "GitHub page for ChrisPachulski/evergreen, Public, branch main, 2 branches and 11 tags, latest commit 'merge: GitHub's Macs run only when started by hand' with 608 commits. Folders .claude-plugin, .codex-plugin, .github/workflows, ci, cli, commands, directory, docs, eval, evals. About: 'Finds the docs your code change just made false - cites the exact line or says nothing. A Claude Code and Codex plugin, plus a GitHub Action. Rewrites nothing unasked.' MIT license, 1 star.", caption: "The public repo on GitHub, 608 commits in." },
+      { src: "/img/projects/evergreen/05-action-pr-comment.webp", w: 1600, h: 1000, alt: "GitHub pull request 18, merged, header bar visible. A github-actions Bot comment dated Jul 2 is headed 'evergreen - doc-drift check' with a green check and 'evergreen: docs still match the code.' Below it, the merge entry reads '3 checks passed'.", caption: "The GitHub Action's comment on a merged PR. No drift that time." },
+    ],
+  },
+  {
+    title: "Autonomous Research Loop: Analysis That Audits Itself",
+    tag: "Personal build · 2026",
+    cover: '/img/projects/covers/research-loop.webp',
+    stack: ["Claude Code","Python","Subagents","Mermaid"],
+    desc: "A loop inside Claude Code that takes an analysis script and a research question, iterates until ten convergence criteria hold at once, then hands the result to a validator whose job is to prove it wrong.",
+    href: null, category: "open",
+    links: [{"label":"Read the post","href":"/writing/autonomous-research-loop"}],
+    challenge: "An agent will stop at the first plausible number. Plausible is not the bar for a claim you're going to act on.",
+    solution: "Iteration 1 is gated on mandatory diagnostics. At iteration 3 an eight-category referee audit runs, and it runs again near convergence, with a literature check against my paper catalog. The loop stops only when all ten criteria are true together: every referee finding resolved or documented, headline numbers stable across two iterations, every quoted coefficient pulled from a live script run. Then a separate validator extracts every assumption, has another agent try to replicate the result blind, and builds counter-narratives for each headline finding. A declared convergence means the process ran to completion. It does not mean the analysis is right, and the validator marks every run unreviewed until a person signs off. The pictures are excerpts from a real run on work data, with the work content left out.",
+    metrics: [{"v":"10","k":"Convergence criteria"},{"v":"8","k":"Referee audit categories"},{"v":"3","k":"Validator phases"},{"v":"12","k":"Referee findings, one real run"}],
+    shots: [
+      { src: "/img/projects/research-loop/01-loop-diagram.webp", w: 1600, h: 1119, alt: "Dark flowchart in four stacked rows plus a right-hand column. Row 1, SETUP: \"You run /research-loop on one analysis script\" feeds a check \"Can THIS machine open the papers? literature_access_check.py must exit FULL\". CATALOG_ONLY / NONE leads to a red box \"Refuse to generate the loop\"; FULL leads to a script-safety step and ralph_prompt.md, then \"You launch /ralph-loop. From here nobody is watching\". Row 2: /diagnostics at iteration 1 gates the EACH ITERATION box: 1 run the script and log real stdout, 2 interpret, 3 build ONE new analysis section, 4 re-run and update SYNTHESIS and the append-only log. Row 3, ADVERSARIAL LAYERS: skeptic subagent, /referee-report with an 8-category audit, a parallel investigation gate at iteration 5 and a disagreement map, plus /literature-consultation. Right column: OPEN WORK ITEMS, then the decision \"Do all TEN convergence criteria hold, and does convergence_check.py print its passing banner?\", \"any one fails: next iteration, back to step 1\", \"all pass\" leads to CONVERGED and then /research-loop-validator.", caption: "The loop as the skill's Mermaid file draws it, laid out wide so it reads." },
+      { src: "/img/projects/research-loop/02-convergence-criteria.webp", w: 1600, h: 832, alt: "Terminal-style window titled \"iteration_log.md lines 789-816 (iteration 7 of a real run)\". \"Convergence Argument (10 criteria)\" followed by ten numbered criteria names from ITERATION FLOOR to RESEARCH QUESTION FIDELITY, each with its body elided by an ellipsis and ending in SATISFIED (some \"with documented residuals\", partial closures or recurrence). Last line: \"All 10 criteria met. Loop is convergence-ready.\"", caption: "Iteration 7 of a real run - all ten convergence criteria, each marked SATISFIED." },
+      { src: "/img/projects/research-loop/03-parallel-gate.webp", w: 1600, h: 956, alt: "Terminal-style window \"iteration_log.md lines 563-600 (iteration 5 parallel gate)\". Headings for Agent A Alternative Explanation (it self-defeats), Agent B Falsification (\"Falsifying tests RAN, headline survived\", \"Confirmatory:Disconfirmatory ratio = 8:6 = 1.33:1. Below 3:1 threshold. Loop is balanced.\"), Agent C Strongest Objection, then Gate Findings headings for Consensus, Genuine Disagreements and Shared Blind Spots. Bodies elided.", caption: "The iteration-5 gate. Three blind agents try an alternative explanation, a falsification test and the strongest objection." },
+      { src: "/img/projects/research-loop/04-validator-summary.webp", w: 1600, h: 914, alt: "Terminal-style window \"post_loop_audit.md lines 6-36 (output of /research-loop-validator)\". Audit date 2026-05-21, Loop iterations 7, Loop verdict CONVERGED (10/10 criteria with documented residuals). In red: \"This analysis has NOT been reviewed by a domain expert.\" followed by four steps to complete the review. Audit Summary counts: 20 assumptions requiring human justification, 7 blind replication gaps, 2 HIGH-fragility findings, 5 cross-finding tensions.", caption: "The validator's audit of the converged run. It stays unreviewed until a person signs off." },
+      { src: "/img/projects/research-loop/05-referee-triage.webp", w: 1600, h: 914, alt: "Terminal-style window \"iteration_log.md lines 303-321 (iteration 3 referee audit)\". \"Referee triage (12 findings)\". GENUINE GAP (require iter 4+ work): F1, F4, F6, F7, F9, F10, F11, F12, each rated MAJOR or MODERATE with content elided. ALREADY COVERED: F3, F5, F2. STRUCTURALLY-IRRELEVANT: F8.", caption: "Twelve referee findings from iteration 3, triaged - 8 genuine gaps, 3 already covered, 1 irrelevant." },
+    ],
+  },
+  {
+    title: "recask: Apple Silicon Programs, Run on an Intel Mac",
+    tag: "Open source · 2026",
+    cover: '/img/projects/covers/recask.webp',
+    stack: ["Python","C","arm64","x86-64","Mach-O","clang"],
+    desc: "A static recompiler. It lifts every arm64 function in a macOS program to C, compiles that for x86-64 and links one native executable. The arm64 code never runs.",
+    href: "https://github.com/ChrisPachulski/recask", category: "open",
+    links: [{"label":"Read the post","href":"/writing/a-rosetta-in-reverse"}],
+    challenge: "Rosetta 2 runs Intel apps on Apple silicon. Nothing runs the other way. Hand my Intel iMac a program built only for arm64 and it answers \"Bad CPU type in executable\".",
+    solution: "It translates ahead of time instead of emulating, so the output is an ordinary program I can diff against a native build. Four real programs run today: Hex, LLVM's clang 23 (23.3M instructions lifted, objects byte-identical to the native compiler's), SQLite (byte-identical output, about 1.5 times native time on its test script) and Apple's MLX on CPU. The repo checks itself with 36 test beds, most of them differential against native builds or the Unicorn emulator. The price: code a program writes while it runs, like a JIT, is out of reach, and translating clang takes about 45 minutes.",
+    metrics: [{"v":"23.3M","k":"Instructions lifted (clang)"},{"v":"1.5×","k":"Native time on SQLite"},{"v":"36","k":"Test beds"},{"v":"4","k":"Real programs run"}],
+    shots: [
+      { src: "/img/projects/recask/01-hex-translated.webp", w: 1200, h: 930, alt: "Hex's first-run screen on a black background: the heading Without Hex, a Messages notification from Jay, CEO asking if the investors are ready to ship, and an on-screen keyboard.", caption: "Hex 3.3.0 ships only for Apple silicon. Here it runs as an x86-64 program on my Intel iMac." },
+      { src: "/img/projects/recask/02-hello-quickstart.webp", w: 1600, h: 812, alt: "Terminal: clang builds hello for arm64; arch -x86_64 ./hello answers Bad CPU type in executable; tools/translate.py reports unsupported instructions 0, build error none; out/translated a b prints hello from arm64, 2 args.", caption: "The README quick start - the arm64 build gets Bad CPU type, the translated one runs." },
+      { src: "/img/projects/recask/03-sqlite-byte-identical.webp", w: 1600, h: 896, alt: "Terminal: sqlite3.arm64 is translated with 0 unsupported instructions; examples/sqlite/run.sh prints PASS for suite.sql in memory, suite.sql on disk and mandelbrot.sql; the native and translated suite output both hash to 6b67fdb426a4c4c8.", caption: "SQLite translated from arm64 passes every suite, and its output hashes match the native x86-64 build's." },
+      { src: "/img/projects/recask/04-github-repo.webp", w: 1600, h: 1000, alt: "GitHub page for ChrisPachulski/recask, public, showing 51 commits, a green check on commit 8a33313 from 2 days ago, folders docs, examples, guestrt, sbt, tests, tools, and the About text: static recompiler turning arm64-only macOS programs into native x86-64 executables.", caption: "The repo on GitHub - 51 commits, MIT licensed, latest commit green." },
+      { src: "/img/projects/recask/05-ci-green.webp", w: 1600, h: 1000, alt: "GitHub Actions run CI #11 on main, status Success, total duration 59m 10s, with two green jobs: Static, Fast Loop, UBSan and TSan, and ASan Host-Runtime Suite (14 beds).", caption: "CI on main, both jobs green, including the 14-bed ASan suite. Just under an hour end to end." },
+    ],
+  },
+  {
+    title: "The Emerald Exchange: Household Streaming Server + Apple TV App",
+    tag: "Live on the App Store · 2026",
+    cover: '/img/projects/covers/emerald-exchange-live.webp',
+    stack: ["Swift","tvOS","Rust","React","Python","Docker"],
+    desc: "A media server my household runs on our own NAS, and the Apple TV app that plays it. The app is free on the App Store.",
+    href: "https://apps.apple.com/us/app/the-emerald-exchange/id6775030593", category: "home",
+    links: [{"label":"Server repo","href":"https://github.com/ChrisPachulski/theemeraldexchange"},{"label":"Read the post","href":"/writing/built-for-the-remote"}],
+    challenge: "My family had five operator UIs between them and a movie, and asking for a new title meant texting me.",
+    solution: "It started as one bookmark that replaced the five. Then the Watch button stopped opening Plex, so I built the server: a Rust library scanner, a Rust transcoder that hardware-encodes on the NAS, and a recommender that never leaves the box. The contract that authorizes a stream exists in Rust, Node, Python and Swift, and all four pass the same test vectors in CI. The Swift binding carries the tvOS and iOS app. Apple rejected it in September 2026, and version 1.0 went live on the Apple TV App Store on December 11. The server repo is public; the app is not.",
+    metrics: [{"v":"v1.0","k":"Apple TV App Store"},{"v":"4","k":"Languages, one contract"},{"v":"5","k":"Operator UIs replaced"},{"v":"82K","k":"Lines of Swift (Oct 2026)"}],
+    shots: [
+      { src: '/img/projects/emerald-exchange/07-live-sign-in.webp', w: 1600, h: 1000, alt: 'The live sign-in page of the household server: a kraken rising out of a storm sea, and beside it a panel reading "A private members’ page for a household media library." with an invite-code field and four buttons, Sign in with Google, Apple, Email and Plex.', caption: 'Our server’s live sign-in page. Everything past it is for invited members.' },
+      { src: "/img/projects/emerald-exchange/01-appletv-home.webp", w: 1600, h: 900, alt: "Apple TV home screen of The Emerald Exchange. The title The Lantern Tide is shown large above a Continue Watching shelf of illustrated poster cards (The Lantern Tide, A Map of June, Eight Little Orbits, Saffron Heights, Bluewater Waltz, Clouds for Mira, Pine and Paper). The top bar shows a Home tab with For You and Activity switches.", caption: "Apple TV home on the illustrated sample library, The Lantern Tide up top and Continue Watching below." },
+      { src: "/img/projects/emerald-exchange/02-appletv-movies.webp", w: 1600, h: 900, alt: "Apple TV Movies library grid showing sixteen illustrated titles in two rows, including Beyond Snowbell, Bluewater Waltz (focused and enlarged), The Citrus Season, Clouds for Mira, The Copper Line, Eight Little Orbits, Half a Sky and Rain at Fern House, each with its year. Search, Sort Title and Show All controls sit along the top.", caption: "All 16 sample movies, sorted by title. The focused poster grows." },
+      { src: "/img/projects/emerald-exchange/03-appletv-tv-shows.webp", w: 1600, h: 900, alt: "Apple TV TV Shows screen. The headline show Astra and Finch is shown with a two-line synopsis above a Recently Added in TV Shows shelf of illustrated posters such as Mossmere, Little Blue Harbor, Skydown Sundays and The Glass Orchard. Recommended and Library tabs sit at the top.", caption: "TV Shows, with Astra & Finch featured over the recently added shelf." },
+      { src: "/img/projects/emerald-exchange/04-appletv-player.webp", w: 1600, h: 900, alt: "Apple TV full-screen player showing an illustrated lighthouse scene at dusk. Top left reads The Lantern Tide, 2026, 6 minutes, HD; top right shows the clock 1:40 PM and Ends at 1:43 PM. At the bottom are a pause button, five control icons, a progress bar at 2:28 and 3:31 remaining.", caption: "The player, 2:28 into a six-minute film." },
+      { src: "/img/projects/emerald-exchange/05-app-store-page.webp", w: 1600, h: 1000, alt: "App Store for TV page for The Emerald Exchange, tagline Your self-hosted media, Only for Apple TV, Free. Below are age rating 4+, category Entertainment, language English, size 66 MB, and the first two Apple TV screenshots (a home screen with public-domain films and a Big Buck Bunny detail page), then the start of the description: a native iPhone, iPad and Apple TV client for the media server you own and run.", caption: "The live App Store listing - free, Apple TV only, rated 4+." },
+      { src: "/img/projects/emerald-exchange/06-iphone-home.webp", w: 737, h: 1600, alt: "iPhone Home screen of The Emerald Exchange: a NASA Explorers resume card (S4 E1) with a Resume button, a Continue Watching row (NASA Explorers, Duck and Cover, Caminandes) and a Recently Added Movies row, with a bottom tab bar of Home, Search, TV Shows, Movies and Settings.", caption: "The iPhone build of the same app, on a public-domain library." },
+    ],
+  },
+  {
+    title: "Grandline: A One Piece Card Table With the Referee Built In",
+    tag: "Personal build · 2026",
+    cover: '/img/projects/covers/grandline.webp',
+    stack: ["Tauri 2","TypeScript","Python","HTML + CSS","tsc-rs"],
+    desc: "A private One Piece Card Game client for my Mac, phones on the same Wi-Fi and the terminal. The rules engine works out every legal move, so nobody has to ask if that's allowed.",
+    href: null, category: "home",
+    links: [{"label":"Read the post","href":"/writing/every-card-owned"}],
+    challenge: "Every card night stalls on the same question: can they do that? Somebody reaches for the rulebook, somebody squints at two square inches of cardboard, and the turn goes cold.",
+    solution: "The rules engine is 7,487 lines of standard-library Python that the app runs as its own process and talks to in JSON lines. All 3,004 cards are data - four are strange enough to need code of their own. A seat is never sent a card it may not see, and the AI plays by the same rule: it searches over hands redealt from what it could know. The Mac hosts the table, so a friend on a phone finds a match over Wi-Fi with nothing to sign in to. I started with a no-store rule: every card owned, no packs, no currency. I dropped it on December 17. Captains now earn Berries by playing and open set packs in a Store, and every card in the 64 listed sets stays playable in constructed whatever you own.",
+    metrics: [{"v":"7,487","k":"Lines in the rules engine"},{"v":"3,004","k":"Cards, written as data"},{"v":"~2 s","k":"A fast-AI game, ~100 moves"},{"v":"0","k":"Hidden cards leaked in self-play"}],
+    shots: [
+      { src: "/img/projects/grandline/01-duel-counter-step.webp", w: 1600, h: 1000, alt: "Duel, turn 6, counter step. The board shows the Computer with Eustass Captain Kid as Leader and two Characters, three life and five cards in hand, and the player with Luffy and two Characters. A banner reads Koby 6000 vs Roronoa Zoro 7000. The side panel is titled Counter step and lists three +1000 Nami counters (to Zoro, to Luffy 101, to Luffy 162) above a No more counters button. The battle log reads You: counter used Franky, You: counter used Nefeltari Vivi, AI: Koby attacks Roronoa Zoro.", caption: "Counter step - Koby swings at Zoro, and the engine offers three +1000 counters." },
+      { src: "/img/projects/grandline/02-duel-main-phase.webp", w: 1600, h: 1000, alt: "Duel, turn 7, main phase. The Computer has five Characters in play and three life; the player has two Luffy cards, four life and three cards in hand (Jinbe, Nico Robin, Brook). The side panel lists Play Jinbe for 3 DON, Play Nico Robin for 3 DON, Play Brook for 2 DON and an End your turn button, with the battle log below.", caption: "Turn 7 main phase. The right panel lists the legal plays for my hand." },
+      { src: "/img/projects/grandline/03-opening-hand.webp", w: 1600, h: 1000, alt: "Match start screen titled Opening hand: Monkey.D.Luffy (ST-01) against Eustass Captain Kid (ST-02), the text You go first, keep these cards or redraw all five once, five red cards fanned out (Nico Robin, Gum-Gum Jet Pistol, Sanji, Franky, Nami) and Keep hand and Redraw hand buttons.", caption: "Opening hand - keep it or redraw all five, once." },
+      { src: "/img/projects/grandline/04-deck-builder-rules-check.webp", w: 1600, h: 1000, alt: "Deck builder dialog with a card grid on the left (filters for type, color, set, cost, with Leader colors checked, 651 cards) and the deck on the right: Monkey.D.Luffy crew, Leader Monkey.D.Luffy, a 47 / 50 progress bar and the card list with minus and plus buttons. Below the list the message reads The deck has 47 cards. It needs exactly 50. Save draft is available and Play deck is dimmed.", caption: "The deck builder at 47 cards. The engine says it needs exactly 50, so Play deck stays off." },
+      { src: "/img/projects/grandline/05-card-inspect.webp", w: 1600, h: 1000, alt: "Card detail panel over the opening-hand screen: a large Jinbe card face on the left and on the right ST01-005, number 131, Character, the name Jinbe, Cost 3 Power 5000 Counter 0 and the rules text [DON!! x1] [When Attacking] Up to 1 of your Leader or Character cards other than this card gains +1000 power during this turn.", caption: "Jinbe up close - cost 3, power 5000, and his rules text." },
+      { src: "/img/projects/grandline/06-selfplay-summary.webp", w: 1600, h: 770, alt: "Terminal window with the command python3 engine/selfplay.py 20 fast starter, one seed line, then selfplay: 20/20 starter games finished at AI level fast, turns avg 12.2, wins split 10 and 10, decisions 2048, choices offered and tried 18534, refused 0, hiding or consistency problems 0, crashes 0, server exit 0, 34 s in games, and selfplay: self-check passed.", caption: "20 AI-vs-AI games through the engine: 2,048 decisions, 18,534 choices tried, 0 hidden cards leaked." },
+    ],
+  },
+  {
     title: "Raine's Handbook: One Link to Run the House",
     tag: "Live demo · 2026",
+    cover: '/img/projects/covers/raines-handbook.webp',
     stack: ["React","TypeScript","Vite","Netlify Identity","Offline cache"],
     desc: "A phone-first handbook I built before our second child was born, so the person running our house could do it one-handed. It answers four questions and refuses to do anything else.",
     href: "https://raineshandbook.com/demo", category: "home",
@@ -231,6 +244,7 @@ export const PROJECTS = [
   {
     title: "A Family Tree Built on Primary Records",
     tag: "Personal build · 2026",
+    cover: '/img/projects/covers/family-tree.webp',
     stack: ["Python","Playwright","Chromium","Research agents"],
     desc: "A research pipeline that goes and gets the actual documents, and a viewer that shows its own confidence. 167 people, 64% of them graded on a primary record.",
     href: null, category: "home",
@@ -250,15 +264,15 @@ export const PROJECTS = [
 ];
 
 export const CATEGORIES = [
-  { id: 'all',  label: 'All projects',  filter: () => true },
-  { id: 'home', label: 'For the house', filter: p => p.category === 'home' },
-  { id: 'open', label: 'For the work',  filter: p => p.category === 'open' },
+  { id: 'all',  label: 'All projects',    filter: () => true },
+  { id: 'open', label: 'Agent & systems', filter: p => p.category === 'open' },
+  { id: 'home', label: 'For the house',   filter: p => p.category === 'home' },
 ];
 
 export const PORTFOLIO = {
   headline: { before: "A curated list of the work I'd show you ", pivot: 'over coffee.', after: '' },
   label: 'what I built, and the pictures to prove it',
-  lede: "Things I built on my own time and still run. Click any row for the problem, how it works, the numbers, and screenshots of the real thing.",
+  lede: "Things I built on my own time and still run. Open any card for the problem, how it works, the numbers, and screenshots of the real thing.",
 };
 
 // The room's gallery has seven landings, one commit each, HEAD at the top: at most seven entries
@@ -266,11 +280,10 @@ export const PORTFOLIO = {
 export const EXPERIENCE = [
   { hash:'c0ffee1', role:'Senior Economic Analyst', company:'Wizards of the Coast', time:'Nov 2025 to present', current: true, bullets:[
     {t:'Built the platform the analysis runs on: 14 installable Python packages and 7 MCP servers over Snowflake and Databricks', k:'14'},
-    {t:'Own the Square POS pipeline end to end for Magic and competing card games: ingestion, SKU tagging, ML models, weighting and reporting'},
+    {t:'Own the Square POS pipeline end to end for Magic and competing card games: ingestion, SKU tagging, weighting and reporting'},
     {t:'Shipped a weekly-business-review console that reads a parquet mirror of the warehouse, ties out to the published numbers, and fills the weekly review deck from the same reads'},
-    {t:'Causal studies on channels, pricing and in-store events: difference-in-differences, IV, synthetic control, 28+ identification strategies on one question', k:'28+'},
+    {t:'Shipped a mass-market vs. core-hobby cannibalization study on a 38-metro panel, run through the research loop and validator I built', k:'38'},
     {t:'Audited, extended and scheduled a launch-forecast pipeline where no model trains on the future and no published forecast is an in-sample fit'},
-    {t:'Partner with product strategy, sales, finance, and economists; about 350 ad hoc analysis scripts in 13 months', k:'350'},
   ]},
   { hash:'b92d81a', role:'Senior Data Analyst', company:'The Providencia Group', time:'Sep 2024 to Nov 2025', bullets:[
     {t:'End-to-end reporting pipelines for the National Call Center across Genesys, Salesforce, SharePoint, SuccessKPI'},
@@ -278,16 +291,15 @@ export const EXPERIENCE = [
     {t:'Dynamic staffing models using occupancy, shrinkage, and contact pacing'},
   ]},
   { hash:'7ec4a09', role:'Senior Business Intelligence Analyst', company:'Ad.Net', time:'Dec 2021 to Sep 2024', bullets:[
-    {t:'Looker dashboards for campaign + ad group performance'},
-    {t:'Centralized Python library for reporting, querying, and exploration'},
+    {t:'Centralized Python library for querying, reporting, and exploration across ClickHouse and PostgreSQL'},
+    {t:'Full-stack data pipelines in Python, R, Airflow, Docker, and Bash across GCP and internal servers'},
     {t:'Jira API templates and scripts for automated report generation'},
-    {t:'Salesforce + SimilarWeb integrated to uncover opportunities'},
-    {t:'Docker, Anaconda, ClickHouse, PostgreSQL, R/H2O for forecasting'},
+    {t:'Salesforce + SimilarWeb integrated into warehouse models and Looker semantic layers'},
   ]},
   { hash:'3a1b7d2', role:'Senior BI Reporting Specialist (Consultant)', company:'Mozilla Firefox', time:'Apr 2024 to Aug 2024', bullets:[
     {t:'Looker dashboards for real-time digital ad performance'},
     {t:'Funnel analysis optimizing conversion rates'},
-    {t:'Automated reporting, reducing manual effort significantly'},
+    {t:'Automated recurring reporting pipelines across ad performance feeds'},
     {t:'Ad-hoc analyses on audience behavior and ad spend'},
   ]},
   { hash:'f0c2ec1', role:'Data Engineer', company:'SPINS LLC', time:'Mar 2021 to Dec 2021', bullets:[
@@ -304,7 +316,7 @@ export const EXPERIENCE = [
   { hash:'a1f3e4c', role:'Co-Founder', company:'MTGBAN', time:'2017 to 2025', bullets:[
     {t:'Hobby-turned-business: built a Magic: The Gathering arbitrage engine while working day-jobs'},
     {t:'500+ paying customers using aggregated pricing', k:'500+'},
-    {t:'Drove over $1.2M annual revenue for Magic: The Gathering products', k:'$1.2M'},
+    {t:'$1.2M annual revenue across 20+ card marketplaces and 6 TCGs', k:'$1.2M'},
     {t:'Designed and implemented BigQuery warehouse from the ground up'},
   ]},
 ];
@@ -312,11 +324,8 @@ export const EXPERIENCE = [
 // One plaque each on the room's education bay wall, which holds one to five. npm run build checks
 // it (src/world/content.js LIMITS).
 export const EDUCATION = [
-  { hash:'edu25b', role:'Google Advanced Data Analytics Certification', company:'Google', time:'2025', bullets:[{t:'Capstone: portfolio-ready ML case study'}] },
-  { hash:'edu25a', role:'Google Data Analytics Certification', company:'Google', time:'2025', bullets:[{t:'Foundations of data analysis and BI tooling'}] },
-  { hash:'edu22a', role:'Full R Track Certifications', company:'Business Science University', time:'2022', bullets:[{t:'Shiny apps, time-series forecasting, tidymodels'}] },
-  { hash:'edu19a', role:'Master of Business Administration (MBA)', company:'Hofstra University', time:'2019', bullets:[] },
-  { hash:'edu17a', role:'BS – Biological Sciences & Classical Studies', company:'Creighton University', time:'2017', bullets:[{t:'Yes, really: Latin, Greek, and biochem.'}] },
+  { hash:'edu19a', role:'Master of Business Administration (MBA)', company:'Hofstra University', time:'2019', bullets:[{t:'Data Analytics concentration, Frank G. Zarb School of Business.'}] },
+  { hash:'edu17a', role:'BS, Biological Sciences & Classical Studies', company:'Creighton University', time:'2017', bullets:[{t:'Yes, really: Latin, Greek, and biochem.'}] },
 ];
 
 export const RESUME = {
@@ -326,8 +335,7 @@ export const RESUME = {
 };
 
 // The posts that get their own card on the page (the components map each slug to its card).
-// Exactly four: the room's lower reading ledge holds four covers. npm run build checks it
-// (src/world/content.js LIMITS.writingLedge).
+// Four posts lead the Writing section's featured grid.
 export const FEATURED_SLUGS = [
   'the-gate-wins',
   'autonomous-research-loop',
@@ -337,7 +345,7 @@ export const FEATURED_SLUGS = [
 
 export const WRITING = {
   headline: { before: 'Field notes from the ', pivot: 'warehouse.', after: '' },
-  lede: 'Practical write-ups, mostly Python and SQL, lately with a coding agent in the loop. The older ones are in R. I write them as I solve them.',
+  lede: "Practical write-ups. The older ones are R, Python and SQL. This year's are mostly things I built and where they broke: an Apple TV app Apple rejected before it shipped, and a benchmark that turned out to be leaking its answers. I write them as I solve them.",
 };
 
 const EMAIL = 'pachun95@gmail.com';
@@ -345,9 +353,8 @@ const EMAIL = 'pachun95@gmail.com';
 export const CONTACT = {
   label: 'contact',
   headline: { before: "Let's ", pivot: 'go.', after: '' },
-  lede: "Hiring for analytics, BI, or data-engineering work? Need help designing a warehouse from scratch, or rescuing one that's on fire? I answer every genuine email.",
-  // The room's contact wall holds three of these, the email first (the mail slot cuts it, 36
-  // characters at most); a value fits in 51 characters. npm run build checks it (src/world/content.js LIMITS.contact).
+  lede: "Hiring for Staff agent systems, AI tooling, or data platform work? Building agents into a data or engineering org and want the verification gates built first? I answer every genuine email.",
+  // The contact rows on the page, the email first.
   facts: [
     { k: 'email', v: EMAIL, href: 'mailto:' + EMAIL },
     { k: 'linkedin', v: 'in/chris-pachulski', href: 'https://www.linkedin.com/in/chris-pachulski/' },
@@ -356,7 +363,7 @@ export const CONTACT = {
   form: {
     name: { label: 'Name', placeholder: 'Ada Lovelace' },
     email: { label: 'Email', placeholder: 'you@company.com' },
-    message: { label: "What's on your mind?", placeholder: 'A warehouse on fire, a dashboard to rescue, a coffee chat...' },
+    message: { label: "What's on your mind?", placeholder: 'An agent system that needs real gates, a data platform to build, or a coffee chat...' },
     send: 'Send message',
     sending: 'Sending…',
   },
@@ -367,3 +374,16 @@ export const CONTACT = {
   },
   footer: '© Chris Pachulski 2026 · Built by hand, no frameworks harmed.',
 };
+
+// The page's chapters, in page order: each section's opening plate (src/components/Chapter.jsx)
+// and the hero's page index read their numbers and labels from here. MTGBAN is the one chapter
+// without a number: it is the feature between Skills and Work.
+export const CHAPTERS = [
+  { id: 'about',     num: '01', name: 'About',   label: 'about' },
+  { id: 'skills',    num: '02', name: 'Skills',  label: 'skills' },
+  { id: 'feature',   num: null, name: 'MTGBAN',  label: FEATURE.tag },
+  { id: 'portfolio', num: '03', name: 'Work',    label: 'case studies' },
+  { id: 'resume',    num: '04', name: 'Resume',  label: 'resume' },
+  { id: 'writing',   num: '05', name: 'Writing', label: 'writing' },
+  { id: 'contact',   num: '06', name: 'Contact', label: CONTACT.label },
+];

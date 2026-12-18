@@ -94,5 +94,3 @@ the room.
 |---|---|---|---|
 | `table` | table: the stone top with the playmat recess and the violet hairline round its edge, the reveal under it, the trestle base | 3092 | 119 kB |
 | `chair` | table: the two seats (one model, placed twice) | 980 | 55 kB |
-| `mailslot` | contact: the slot plate with the throat cut into it, the hood, the liner and the light on the throat's floor (wall-mounted: its frame has the wall's face at z = 0) | 1624 | 58 kB |
-| `cardstand` | contact: the compact card's stand, a foot, a shaft and a grooved ledge the card stands in | 884 | 37 kB |

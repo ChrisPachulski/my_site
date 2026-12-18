@@ -8,17 +8,17 @@ brand
 
 Three audiences arrive here roughly equally — and the design has to land all three without picking a favorite.
 
-1. **Hiring managers and data leads at top-tier orgs.** Reading peer-to-peer, looking for a Senior Economic Analyst / Analytics Engineer who has actually shipped at scale. They scan the resume git-log, click case studies for evidence, and judge taste from the way the page is built.
-2. **Consulting and mentoring prospects.** Founders and ops leaders with a warehouse on fire or a reporting layer that won't compose. They look for the "available" line, scan the case studies for proof of repair work, and want a low-friction way to start a conversation.
+1. **Hiring managers and engineering/data leads at top-tier orgs.** Reading peer-to-peer, looking for a Staff-level Agent Systems & Data Platform builder who has actually shipped verification harnesses, internal Python/MCP platforms, and production pipelines at scale. They scan the proof-backed skills, click case studies for real evidence, and judge taste from how the page is built.
+2. **Founders and technical leaders adopting agents.** Teams bringing coding or research agents into data and engineering workflows who want real eval benchmarks, authority gates, and tie-out checks built first. They look for proof that the gates actually catch failures, and want a low-friction way to start a conversation.
 3. **Technical peers and the open-source community.** Builders who landed here from a blog post or a GitHub repo. They want the writing, the code, and the metaphors that actually hold (MTG, git, cyberpunk) to be load-bearing, not decorative.
 
-The job-to-be-done is the same across all three: *decide whether this person is worth a conversation in the next 90 seconds.* No one is reading the whole page. The hero card, the case-study list, the resume git-log, and the warehouse-on-fire copywriting all need to do that job alone, in any order.
+The job-to-be-done is the same across all three: *decide whether this person is worth a conversation in the next 90 seconds.* No one is reading the whole page. The hero card, the case-study list, the resume git-log, and the verification-first copywriting all need to do that job alone, in any order.
 
 ## Product Purpose
 
-A senior economic analyst's portfolio that signals taste, range, and craft simultaneously, without resorting to the templates the category collapses to (centered hero, gradient text, three-feature grid).
+A Staff-level Agent Systems and Data Platforms portfolio that signals taste, verification rigor, and craft simultaneously, without resorting to the templates the category collapses to (centered hero, gradient text, three-feature grid).
 
-It exists to start three kinds of conversations: hiring, consulting, and peer collaboration. It succeeds when readers in any of those three audiences walk away with a specific sentence they can repeat about Chris Pachulski: *"the MTG arbitrage guy who works at Wizards now," "the analytics engineer who builds his own Python platforms," "the writer who actually ships what he writes about."*
+It exists to start three kinds of conversations: Staff/Principal R&D and platform roles, advisory work on agentic verification/data infrastructure, and peer collaboration. It succeeds when readers in any of those three audiences walk away with a specific sentence they can repeat about Chris Pachulski: *"the guy who took merge rights away from his own agent loop," "the data platform engineer who builds his own Python packages and MCP servers," "the builder who actually audits his own benchmarks."*
 
 The MTG/Magic frame, the git-log resume, the Izzet card metaphor, and the cyberpunk theme aren't decoration. They are the differentiation strategy. They prove the same thing the case studies prove: this person commits to a take, makes it hold under load, and has the technical chops to execute it. Strip them and you get another portfolio template.
 
@@ -43,7 +43,7 @@ What this should explicitly NOT look or feel like. These stay verbatim in DESIGN
 
 ## Design Principles
 
-1. **Commit to the metaphor.** MTG, git, cyberpunk, Izzet color identity. These aren't garnish. The whole page reads as "what would this look like if a Senior Economic Analyst who cares about MTG actually built their portfolio?" Don't water them down. A single committed metaphor beats five hedged ones.
+1. **Commit to the metaphor.** MTG, git, cyberpunk, Izzet color identity. These aren't garnish. The whole page reads as "what would this look like if an Agent Systems & Data Platforms builder who cares about MTG actually built their portfolio?" Don't water them down. A single committed metaphor beats five hedged ones.
 
 2. **Show, don't tell.** The hand-built site is the proof-of-craft. The git-log resume is the proof-of-history. The case studies' challenge/solution/numbers are the proof-of-impact. Every claim has visible evidence within one scroll.
 
@@ -59,4 +59,4 @@ What this should explicitly NOT look or feel like. These stay verbatim in DESIGN
 - **Reduced motion is a first-class state, not a fallback.** Every animation in the codebase respects `prefers-reduced-motion: reduce`: aurora layers freeze, scroll-reveals pop in instantly, the MTG card stops tilting, particles disappear, animation durations clamp to 1ms. New components must follow the same pattern.
 - **Keyboard navigation.** Article cards are focusable, blog modal closes on Escape, focus order follows visual order, focus rings are visible (not just removed).
 - **Screen-reader semantics.** SVG flourishes carry `aria-hidden="true"`. Decorative spans (Izzet corners, particle field, mana symbols, set symbol) don't enter the accessibility tree. The MTG card has a meaningful `role="img"` + `aria-label` so its content is summarized.
-- **Color is never the sole signal.** Skill rows have numeric depth values, the active-nav indicator pairs with an underline (not just color), the project-row expand state pairs chevron + class change.
+- **Color is never the sole signal.** Skill rows carry a proof figure as text, the active-nav indicator pairs with an underline (not just color), the project-row expand state pairs chevron + class change.
