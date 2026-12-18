@@ -124,6 +124,25 @@ export const PROJECTS = [
     ],
   },
   {
+    title: "x-bookmarks + claude-sync: Frontier Research Into a 37-Hook Agent OS",
+    tag: "Personal stack · 2026",
+    cover: "/img/projects/covers/frontier-harness.webp",
+    stack: ["Python","SQLite","arXiv OAI-PMH","Claude Code","Codex","pytest"],
+    desc: "An append-only research store (3,878 records, 27 frontier feeds) that feeds transcript-verified literature audits directly into a 37-hook, 2,255-test multi-machine agent harness.",
+    href: null, category: "open",
+    links: [{"label":"Read Unprovable Competence","href":"/writing/unprovable-competence"}],
+    challenge: "X drops bookmarks past 800, summaries destroy evidence, and reading agents claim they read 445 papers after skimming opening lines. Meanwhile, coding-agent rules written in prose erode after compaction.",
+    solution: "x-bookmarks pulls bookmarks and 27 Tier-1/arXiv feeds (with OAI-PMH fallback and 100 MB PDF extraction) into an append-only 392 MB SQLite store of raw text with explicit verified, unresolved, blocked, and inferred link statuses. frontier-scan audits reading-lane transcripts against actual characters shown -- catching a 1.13M/32.0M skim and 370 NUL-truncated PDFs on one pass -- then diffs confirmed findings into claude-sync: 37 deterministic enforcement hooks (assert-then-verify, stop-judge, cross-vendor Codex audit, deny tables, provenance stripping) backed by 2,255 tests.",
+    metrics: [{"v":"3,878","k":"Stored raw records"},{"v":"27","k":"Frontier feeds"},{"v":"37","k":"Enforcement hooks"},{"v":"2,255","k":"Harness tests"}],
+    shots: [
+      { src: "/img/projects/frontier-harness/01-closed-loop.webp", w: 1600, h: 960, alt: "Four-stage architecture diagram showing 27 Frontier Feeds and X API flowing into an Append-Only Raw Ledger (392 MB SQLite), then Transcript-Checked Briefs (445 papers per pass), then Multi-Machine Agent OS (37 hooks, 2,255 tests).", caption: "The closed loop: raw retrieval, honest status ledger, transcript-verified briefs, deterministic hooks." },
+      { src: "/img/projects/frontier-harness/02-bookmarks-ledger.webp", w: 1600, h: 820, alt: "Terminal showing sqlite3 bookmarks.db counts: 3,878 bookmarks, 3,938 resolved links broken down into 3,752 verified, 174 unresolved, 10 blocked, and 2 inferred, plus 316 pytest tests.", caption: "Honest link statuses in bookmarks.db - nothing unresolved or blocked is silently dropped." },
+      { src: "/img/projects/frontier-harness/03-frontier-feeds.webp", w: 1600, h: 840, alt: "Terminal showing feeds.json with 27 sources across Tier 1 vendor engineering and changelogs (Anthropic, Claude Code, OpenAI) and Tier 2 arXiv queries with OAI-PMH fallback.", caption: "27 frontier sources in feeds.json - vendor changelogs and arXiv full-PDF queries." },
+      { src: "/img/projects/frontier-harness/04-transcript-audit.webp", w: 1600, h: 860, alt: "Terminal excerpt from 2026-12-04-brief.md showing the transcript audit catching a 1.13M of 32.0M character skim and 370 NUL-byte truncated PDFs, followed by 94-100% full-text re-reads and three live fleet diffs.", caption: "The 2026-12-04 brief audit: caught lane skimming and a sqlite3 NUL bug before shipping fleet diffs." },
+      { src: "/img/projects/frontier-harness/05-claude-sync-gates.webp", w: 1600, h: 840, alt: "Terminal listing claude-sync's 37 hook scripts and 2,255 tests across 125 test files, including assert-then-verify-gate.py, inability-claim-gate.py, stop-judge-gate.py, codex_audit_gate.py, bash-deny-table.py, and heavy slot scheduler.", caption: "37 deterministic hooks and 2,255 tests governing agents across machines in claude-sync." },
+    ],
+  },
+  {
     title: "evergreen: Finds the Docs Your Change Just Made False",
     tag: "Open source · 2026",
     cover: '/img/projects/covers/evergreen.webp',
@@ -140,6 +159,25 @@ export const PROJECTS = [
       { src: "/img/projects/evergreen/03-screen-votes.webp", w: 1600, h: 562, alt: "Terminal window running \"python3 count_votes.py\": go rows 623 votes 1869 fleiss_kappa 0.690; python rows 527 votes 1581 fleiss_kappa 0.648; rust rows 439 votes 1317 fleiss_kappa 0.699; typescript rows 259 votes 777 fleiss_kappa 0.522; TOTAL rows 1848 votes 5544.", caption: "The clean three-model screen, counted from its vote ledgers - 5,544 votes on 1,848 rows." },
       { src: "/img/projects/evergreen/04-github-repo.webp", w: 1600, h: 1000, alt: "GitHub page for ChrisPachulski/evergreen, Public, branch main, 2 branches and 11 tags, latest commit 'merge: GitHub's Macs run only when started by hand' with 608 commits. Folders .claude-plugin, .codex-plugin, .github/workflows, ci, cli, commands, directory, docs, eval, evals. About: 'Finds the docs your code change just made false - cites the exact line or says nothing. A Claude Code and Codex plugin, plus a GitHub Action. Rewrites nothing unasked.' MIT license, 1 star.", caption: "The public repo on GitHub, 608 commits in." },
       { src: "/img/projects/evergreen/05-action-pr-comment.webp", w: 1600, h: 1000, alt: "GitHub pull request 18, merged, header bar visible. A github-actions Bot comment dated Jul 2 is headed 'evergreen - doc-drift check' with a green check and 'evergreen: docs still match the code.' Below it, the merge entry reads '3 checks passed'.", caption: "The GitHub Action's comment on a merged PR. No drift that time." },
+    ],
+  },
+  {
+    title: "mortgage-ops: Underwriting Where the LLM Never Owns a Number",
+    tag: "Personal build · 2026",
+    cover: "/img/projects/covers/mortgage-ops.webp",
+    stack: ["Python","Decimal","Pydantic v2","mypy --strict","pytest","Claude Code"],
+    desc: "A deterministic underwriting workbench for household mortgage decisions. The language model routes inputs and narrates JSON output, and is architecturally forbidden from doing arithmetic.",
+    href: null, category: "open",
+    links: [{"label":"Read the post","href":"/writing/math-correctness-first-mortgage-ops"}],
+    challenge: "Language models are confidently mediocre at mortgage math: wrong rounding direction, silent Reg Z day-count assumptions, unclosed amortization tails, and plausible-looking payments off by dollars a month.",
+    solution: "Every calculation crosses a strict shell-out boundary. The skill collects English inputs across 9 underwriting modes, writes a JSON tempfile, and invokes deterministic Python scripts; it never reads the math code or estimates a figure. A boundary float gate rejects JSON numbers so money and rates enter only as Decimal strings (enforced statically with mypy --strict), a Pydantic model_validator pins literal Reg Z text invariants, and domain failures exit 0 with recovery envelopes so nothing silently invents a number.",
+    metrics: [{"v":"640","k":"Commits"},{"v":"786","k":"Tests passing"},{"v":"0","k":"Floats in math"},{"v":"9","k":"Underwriting modes"}],
+    shots: [
+      { src: "/img/projects/mortgage-ops/01-boundary-diagram.webp", w: 1600, h: 960, alt: "Architecture diagram separating the Skill Router and Narrator on the left from the Python Decimal Engine on the right with a red dashed Hard Gate wall in the middle enforcing JSON float rejection, Decimal strings only, Pydantic v2 strict, Reg Z text guard, and mypy --strict.", caption: "The boundary: language stays on the left, arithmetic stays on the right, hard gates stand between." },
+      { src: "/img/projects/mortgage-ops/02-float-gate.webp", w: 1600, h: 820, alt: "Terminal showing scripts/amortize.py rejecting a JSON number 400000.00 with a six-key Pydantic-style decimal_type envelope requiring a JSON string per D-19.", caption: "The D-19 float gate rejecting a raw JSON number at the boundary before Pydantic parses it." },
+      { src: "/img/projects/mortgage-ops/03-regz-invariant.webp", w: 1600, h: 820, alt: "Terminal showing the Pydantic v2 model_validator on APRResponse requiring literal 'estimated APR' and forbidding bare APR claims, plus ROUND_HALF_UP and Reg Z Appendix J day-count rules.", caption: "Literal-text Reg Z invariant and explicit US mortgage math conventions pinned in code." },
+      { src: "/img/projects/mortgage-ops/04-exit-contract.webp", w: 1600, h: 820, alt: "Terminal showing the two-shape CLI error contract: non-zero stderr envelopes for structural errors versus always-exit-0 recovery envelopes for domain or missing-field failures.", caption: "Two-shape error contract: structural errors fix JSON; domain failures exit 0 so nothing guesses." },
+      { src: "/img/projects/mortgage-ops/05-repo-checks.webp", w: 1600, h: 820, alt: "Terminal showing 640 commits, 786 pytest tests, mypy --strict, ruff check, independent math oracles, and all 9 underwriting modes.", caption: "640 commits, 786 pytest tests, mypy --strict, and independent math oracles." },
     ],
   },
   {
@@ -345,7 +383,7 @@ export const FEATURED_SLUGS = [
 
 export const WRITING = {
   headline: { before: 'Field notes from the ', pivot: 'warehouse.', after: '' },
-  lede: "Practical write-ups. The older ones are R, Python and SQL. This year's are mostly things I built and where they broke: an Apple TV app Apple rejected before it shipped, and a benchmark that turned out to be leaking its answers. I write them as I solve them.",
+  lede: "Practical write-ups and one long paper (Unprovable Competence, on why AI output stops proving understanding). The older posts are R, Python and SQL. This year's are mostly agent systems I built and where they broke: a benchmark leaking its answers, a loop that lost merge rights, and an Apple TV app Apple rejected before it shipped.",
 };
 
 const EMAIL = 'pachun95@gmail.com';

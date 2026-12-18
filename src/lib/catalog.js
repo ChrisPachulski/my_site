@@ -9,6 +9,7 @@
 //            uses it for the author meta, JSON-LD author and title suffix.
 //            Optional; `source` is then the original's URL.
 export const CATALOG = [
+  { fileSlug: 'Unprovable-Competence-When-Output-Stops-Proving-Understanding', slug: 'unprovable-competence', cats: 'AI · Verification · Epistemology', title: 'Unprovable Competence: Why AI-Augmented Work Breaks the Inference From Output to Understanding', date: 'Dec 2026', read: '55 min', pivot: 'Unprovable' },
   { fileSlug: 'Built-for-the-Remote-Emerald-Apple-TV-Tour', slug: 'built-for-the-remote', cats: 'Swift · tvOS · SwiftUI', title: "Built for the Remote: A Tour of the Emerald Exchange's Apple TV App", date: 'Dec 2026', read: '9 min', pivot: 'Remote' },
   { fileSlug: 'Every-Workspace-Is-a-Spaceship-Herdr-World', slug: 'every-workspace-is-a-spaceship', cats: 'Three.js · Herdr · Claude Code', title: 'Every Workspace Is a Spaceship: herdr-world, a 3D Hangar Over Every Coding Agent in My Fleet', date: 'Dec 2026', read: '9 min', pivot: 'Spaceship' },
   { fileSlug: 'Five-Bullets-Four-Routes-YouTube-Claude-Summarizer', slug: 'five-bullets-four-routes', cats: 'Browser Extensions · Claude Code · Herdr', title: 'Five Bullets, Four Routes: A Browser Extension That Hands Any YouTube Video to Claude', date: 'Nov 2026', read: '9 min', pivot: 'Routes' },
