@@ -26,7 +26,7 @@ A TV has no cursor and no touch. You move a highlight with a remote, and the foc
 
 ![The first-run screen under the caption "Connect to your own server": the heading "Your Emerald server", the line "Pick a server on this network, or enter its address.", a focused field reading "Server address or invite link", a Continue button, and a short note that Emerald is a companion app.](/img/writing/built-for-the-remote/setup.webp)
 
-*The first screen. All four pictures in this post are the captioned simulator shots made for the next listing update, with made-up profiles and an illustrated sample library.*
+*The first screen. This picture, the sidebar and the player are the captioned simulator shots made for the next listing update, on an illustrated sample library. The Home, library and movie-page pictures are the app signed in to our own server.*
 
 First launch asks for a server. A server on the same network advertises itself over Bonjour, so at home it's usually already in the list and you never type anything. Otherwise you type its address or paste an invite link. The small print says what the app is: *"Emerald is a companion app: it plays the movies and shows on an Emerald server. Don't run a server? Ask its owner for the address and an invite."*
 
@@ -40,9 +40,9 @@ The rewritten listing copy, not live yet, puts it plainly: *"Sharing an Apple TV
 
 ## Home
 
-![Home under the caption "Your own library on Apple TV": For You selected beside Activity, the focused title "The Lantern Tide" with its year and a one-line synopsis, and a Continue Watching shelf of illustrated posters with progress bars, the first ringed in white.](/img/writing/built-for-the-remote/home.webp)
+![Home on Apple TV, signed in to our own server: For You selected beside Trending and Activity, the band showing The Rookie, the episode "The Con", S5 E15, 44 minutes, with its synopsis and cast, over a Continue Watching shelf of posters with progress bars, the first ringed in white.](/img/writing/built-for-the-remote/home-server.webp)
 
-*Home. The band at the top follows whichever poster has focus.*
+*Home, on our own server. The band at the top follows whichever poster has focus.*
 
 Home is a spotlight page. A fixed band at the top shows the focused card's title, year and synopsis over its backdrop, the shelves below are posters only, and the shelf you're on pins under the band as you move down. For You and Activity sit at the top. For You has Continue Watching, Recently Added Movies, Recently Added Shows and a Watchlist. Activity is what this profile watched lately, and until something has been played it says *"Nothing watched yet."*
 
@@ -61,9 +61,17 @@ tvOS 17 is the floor, and it gets a text-only tab bar across the top. The icons 
 
 Both libraries open on two views, Recommended and Library. Recommended is the same spotlight layout as Home, with shelves like Continue Watching, Recently Added and, for shows, Start Watching. Library is the whole collection as a grid with a count, a search field, a Sort menu (Title, Year, Rating) and a Show filter (All, Unwatched, Watched). Libraries of 30 or more titles get an A to Z rail.
 
+![The TV Shows library on Apple TV, on our own server: Library selected with a count of 368, a row reading All, by Title, 368 shows and a "Search your library" field, an A to Z rail on the right, and a row of posters with episode counts from 3 Body Problem to The Adventures of Jimmy Neutron.](/img/writing/built-for-the-remote/tv-library-server.webp)
+
+*The TV library on our own server: the count, the search field and the A to Z rail.*
+
 The search field reads *"Search your library"* and drops to *"Search"* when that doesn't fit, a December fix after the long prompt showed up cut off on a real Apple TV. A show's page has a button for the next episode, as *"Resume S2E4"* or *"Play S1E1."*
 
 ## Resume
+
+![A movie page on Apple TV, on our own server: The Count of Monte Cristo with its year, running time, rating and scores, a green Play button beside watchlist, thumbs up, thumbs down, watched and more buttons, badges reading 1080p (H.264), eng (DTS 5.1) and eng, and a Cast and crew row.](/img/writing/built-for-the-remote/movie-page-server.webp)
+
+*A movie's page on our own server. This one hasn't been started, so the button reads Play.*
 
 A movie you've started opens with its main button reading *"Resume · 3 min left."* It counts what's left instead of showing a timestamp. Beside it are Play from Beginning, Mark as Watched and More Actions. While you watch, the app reports your position to your own server, at most once every five seconds.
 
