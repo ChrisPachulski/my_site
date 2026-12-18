@@ -1698,6 +1698,25 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
 /* A heading reached from the contents lands under the fixed nav with room to breathe. */
 .article-content h2[id] { scroll-margin-top: 28px; }
 
+/* The pop-up reader (a post opened from the home page) takes the article
+   page's reading size and measure from 1040px, and its panel grows to hold
+   them. */
+@media (min-width: 1040px) {
+  /* The panel is never narrower than its 820px below this width; the side padding takes up the difference. */
+  .article-modal-panel { --modal-pad: max(clamp(48px, 5.5vw, 104px), calc((820px - var(--measure)) / 2)); max-width: calc(var(--measure) + 2 * var(--modal-pad)); }
+  .article-doc--modal .article-head { padding: clamp(40px, 3.2vw, 60px) var(--modal-pad) clamp(28px, 2.4vw, 44px); }
+  .article-doc--modal .article-content { font-size: var(--text-read); max-width: none; padding: clamp(36px, 2.8vw, 52px) var(--modal-pad) 40px; }
+  .article-doc--modal .article-foot { padding-inline: var(--modal-pad); }
+  .article-doc--modal .article-title { font-size: clamp(2.75rem, 1.87rem + 1.35vw, 4rem); margin-bottom: 28px; }
+  .article-doc--modal .article-content h2 { font-size: 1.55em; margin: 1.9em 0 0.5em; }
+  .article-doc--modal .article-content h3 { font-size: 1.3em; margin: 1.7em 0 0.4em; }
+  .article-doc--modal .article-content h4 { font-size: 1.05em; }
+  .article-doc--modal .article-content pre { font-size: max(var(--text-body-xs), calc(var(--text-read) * 0.76)); }
+  .article-doc--modal .article-content table { font-size: max(var(--text-body-2xs), calc(var(--text-read) * 0.82)); line-height: var(--leading-comfort); }
+  .article-doc--modal .article-content th { font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.6)); }
+  .article-doc--modal .article-adj-title { font-size: max(var(--text-lede), calc(var(--text-read) * 1.05)); }
+}
+
 @media (min-width: 1200px) {
   .article-doc--page.has-toc {
     --head-run: clamp(0px, calc((100vw - var(--rail) - var(--rail-gap) - var(--measure)) / 2 - 72px), 16rem);
