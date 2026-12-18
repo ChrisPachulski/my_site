@@ -47,11 +47,11 @@
   --text-mini:     0.6875rem;  /* 11 — nav idx, commit hash/when, article meta (mono only); the label ramp's floor */
 
   /* The article page's reading type grows with the window from 1040px:
-     17px there (the old lede size), 20 at 1717, 24 by 2600. The measure is
-     in that size, so the column widens with it and stays at about 72
+     17px there (the old lede size), 21.5 at 1717, 25 by 2250. The measure is
+     in that size, so the column widens with it and stays at about 75
      characters a line (DESIGN.md, Body). */
-  --text-read:    clamp(1.0625rem, 0.774rem + 0.443vw, 1.5rem);
-  --measure:      calc(var(--text-read) * 32);
+  --text-read:    clamp(1.0625rem, 0.63rem + 0.665vw, 1.5625rem);
+  --measure:      calc(var(--text-read) * 33);
 
   /* Letter-spacing tokens — by role, not by value. */
   --tracking-tighter: -0.02em;
@@ -1320,7 +1320,7 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
   display: block;
   outline: none;
 }
-/* The page column is the reading measure (--measure, about 72 characters
+/* The page column is the reading measure (--measure, about 75 characters
    a line at any width). Code blocks and tables scroll inside it; images
    scale down whole. From 1040px the page becomes a grid (ARTICLE PAGE,
    WIDE below). */
@@ -1652,7 +1652,9 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
    right margin, so a long title sets in two or three lines instead of four.
    From 1200px a post with several sections gets its contents in the left
    margin (Article.jsx, Contents), sticky under the nav, marking the section
-   being read. */
+   being read. There the rail and the text centre as one group, so the
+   window's two side margins match, and the title block and the foot run
+   past the text's right edge by --head-run, never past the window. */
 @media (min-width: 701px) {
   .article-doc--page .article-content { font-size: var(--text-read); }
 }
@@ -1697,6 +1699,17 @@ html[data-theme="light"] .proof-grid { --mark: oklch(0.56 0.19 30); --mark-hot: 
 .article-content h2[id] { scroll-margin-top: 28px; }
 
 @media (min-width: 1200px) {
+  .article-doc--page.has-toc {
+    --head-run: clamp(0px, calc((100vw - var(--rail) - var(--rail-gap) - var(--measure)) / 2 - 72px), 16rem);
+    grid-template-columns: minmax(0, var(--rail)) min(100%, var(--measure));
+    grid-template-areas:
+      "rail head"
+      "rail note"
+      "rail body"
+      ".    foot";
+  }
+  .article-doc--page.has-toc .article-head,
+  .article-doc--page.has-toc .article-foot { width: calc(100% + var(--head-run)); }
   .article-doc--page .article-toc {
     grid-area: rail;
     align-self: start;
