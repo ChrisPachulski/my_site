@@ -25,14 +25,21 @@ function slugify(text) {
     .replace(/^-+|-+$/g, '');
 }
 
+// Words as the catalog's read times count them (readMinutes in
+// scripts/prerender-writing.mjs): every word, code included, images not.
+export const WORDS_PER_MINUTE = 230;
+const countWords = (text) => text.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').split(/\s+/).filter(Boolean).length;
+
 // Every ATX h2 (`## Title`) outside fenced code, in order: its plain text, a
-// unique id, and its 1-based line in `markdown` (react-markdown reports the
-// same line on the rendered node, which is how Article.jsx finds it).
+// unique id, its 1-based line in `markdown` (react-markdown reports the
+// same line on the rendered node, which is how Article.jsx finds it), and the
+// words from it to the next h2 or the end.
 export function sectionsOf(markdown) {
   const out = [];
   const seen = new Map();
   let fence = null;
-  markdown.split(/\r?\n/).forEach((line, i) => {
+  const lines = markdown.split(/\r?\n/);
+  lines.forEach((line, i) => {
     const open = line.match(/^ {0,3}(`{3,}|~{3,})/);
     if (open) {
       if (!fence) fence = open[1];
@@ -49,8 +56,19 @@ export function sectionsOf(markdown) {
     seen.set(base, n);
     out.push({ id: n === 1 ? base : `${base}-${n}`, text, line: i + 1 });
   });
-  return out;
+  return out.map((s, k) => ({
+    ...s,
+    words: countWords(lines.slice(s.line - 1, out[k + 1] ? out[k + 1].line - 1 : lines.length).join('\n')),
+  }));
 }
+
+// A section's length in the rail, as the catalog writes a post's.
+export const minutesOf = (words) => `${Math.max(1, Math.round(words / WORDS_PER_MINUTE))} min`;
+
+// The rail shows each section's length only in a post this many minutes long
+// or more; in a shorter one every section reads in a minute or two.
+export const TIMED_READ = 10;
+export const isTimed = (post) => parseInt(post.read, 10) >= TIMED_READ;
 
 // The rail earns its column only when a post has this many sections.
 export const MIN_SECTIONS = 3;

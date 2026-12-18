@@ -3,7 +3,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { marked } from 'marked';
 import { CATALOG, UNLISTED } from '../src/lib/catalog.js';
-import { MIN_SECTIONS, sectionsOf } from '../src/lib/toc.js';
+import { relatedPosts } from '../src/lib/related.js';
+import { MIN_SECTIONS, isTimed, minutesOf, sectionsOf } from '../src/lib/toc.js';
 import { renderOgCards, splitPivot } from './render-og.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -95,15 +96,29 @@ function italicTitle(title, pivot) {
 }
 
 // The contents rail Article.jsx draws beside a long post. Without JavaScript
-// its links still jump; only the marking of the current section needs JS.
-function contentsHtml(sections) {
+// its links still jump; only the marking of the current section and the
+// minutes left need JS.
+function contentsHtml(sections, timed) {
   if (sections.length < MIN_SECTIONS) return '';
-  const items = sections.map(s => `<li><a href="#${s.id}">${escapeHtml(s.text)}</a></li>`).join('');
+  const min = (s) => (timed ? `<span class="article-toc-min mono">${minutesOf(s.words)}</span>` : '');
+  const items = sections.map(s => `<li><a href="#${s.id}"><span class="article-toc-text">${escapeHtml(s.text)}</span>${min(s)}</a></li>`).join('');
   return `
     <nav class="article-toc" aria-labelledby="article-toc-label">
       <div id="article-toc-label" class="article-toc-label mono">Contents</div>
       <ol class="article-toc-list">${items}</ol>
     </nav>`;
+}
+
+// Keep reading, as Article.jsx draws it beside the text.
+function keepReadingHtml(post) {
+  const posts = relatedPosts(post);
+  if (!posts.length) return '';
+  const items = posts.map(p => `<li><a href="${postPath(p.slug)}" class="article-more-link"><span class="article-more-title">${escapeHtml(p.title)}</span><span class="article-more-meta mono">${escapeHtml(p.date)} · ${escapeHtml(p.read)}</span></a></li>`).join('');
+  return `
+    <aside class="article-more" aria-labelledby="article-more-label">
+      <div id="article-more-label" class="article-more-label mono">Keep reading</div>
+      <ul class="article-more-list">${items}</ul>
+    </aside>`;
 }
 
 function articleHtml(post, bodyHtml, sections = []) {
@@ -127,8 +142,8 @@ function articleHtml(post, bodyHtml, sections = []) {
         <span class="article-chip mono">${escapeHtml(post.read)}</span>
         <span class="article-chip mono">${escapeHtml(post.cats)}</span>
       </div>
-    </header>${contentsHtml(sections)}
-    <div class="article-content">${bodyHtml}</div>
+    </header>${contentsHtml(sections, isTimed(post))}
+    <div class="article-content">${bodyHtml}</div>${keepReadingHtml(post)}
     <footer class="article-foot">
       <a href="/#writing" class="article-foot-back mono"><span aria-hidden="true">←</span> all field notes</a>
       ${adjacent}
