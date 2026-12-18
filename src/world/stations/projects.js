@@ -1,93 +1,63 @@
-// Station projects: Projects, "the vault", in the N bay behind the card.
+// Station projects: Work, "the exhibit", in the N bay behind the card.
 //
-// The back wall of the bay is one dark vault panel carrying a rack per category in the site's own
-// order (today For the house below, For the work above), each with a mono label and its count.
-// Eight project cards (0.5 x 0.7 slabs) stand on the racks in PROJECTS order, each
-// face showing its index, real title and tag. The first project is pulled out of its rack (its
-// slot is left as a violet outline) and lies enlarged on a stone lectern on the bay's centre
-// line, far enough from both side walls that the floor's light slots stay out of its own view,
-// carrying its challenge, approach and four metrics, as the site's expanded project row does.
+// The page beside it is the index: eight case-study cards with covers, numbers and text. The bay
+// does the other job: it hangs the proof. The back wall is one exhibition of a single case study:
+// the first SHOWN pictures its PROJECTS entry lists (shots, read at run time, so a changed image
+// list hangs as it is) that are not the cover its card already shows, framed and lit like prints
+// on a gallery wall, floor to head. The first hangs largest, the others in a row under it, at their
+// own proportions. No words: the card beside it has them. The pictures change with the page: the case study open on the page, else the one
+// the pointer is on (after a short hold), else the first of the category picked.
 //
 // Contract: id, build(ctx) resolving to a THREE.Group in local coordinates (its userData.update(state)
-// takes the page's input, see "input state" below), cams (walk, close, pulled, doc), notes, hero
-// (this station's own lights). The bay mouth is z = 0, the back wall
-// z = -3.5, the bay 5 wide and 4.2 high; the visitor stands at +z.
+// takes the page's input, see "input state" below), cams (walk, close, doc), notes, hero, subject.
+// The bay mouth is z = 0, the back wall z = -3.5, the bay 5 wide and 4.2 high; the visitor stands at +z.
 
 import { LIMITS } from '../content.js';
 
 export const id = 'projects';
 
-// The pulled card stands on the lectern at SLOPE from the horizontal, tilted up toward the bay
-// mouth so a visitor walking past at eye height 1.7 reads it without looking down (SPEC: reading
-// surfaces face the walker). Its top stops at TOP so that, seen from the mouth, it stays below the
-// lower rack ledge behind it.
-const SLOPE = (60 * Math.PI) / 180;
-const TOP = 1.8;
-// Enlarged 2x; z is the card's centre.
-const PULL = { w: 1.0, h: 1.4, x: 0, z: -0.8 };
-// Its foot, on the lectern's ledge.
-PULL.front = TOP - PULL.h * Math.sin(SLOPE);
-const PULL_C = [PULL.x, PULL.front + (PULL.h / 2) * Math.sin(SLOPE), PULL.z];
-// A camera at eye height, d from the card's centre, in the plane through the bay's axis.
-const atEye = (d, eye = 1.7) => [PULL.x, eye, +(PULL.z + Math.sqrt(d * d - (eye - PULL_C[1]) ** 2)).toFixed(3)];
+const WALL = -3.5;                                                   // the bay's back wall
+// The hang: the pictures' area on the back wall, about as tall as it is wide, floor to head.
+const HANG = { x0: -1.98, x1: 1.98, y0: 0.2, y1: 3.98 };
+const SHOWN = 3;                                                     // pictures a hang shows: one large, two under it
+// A frame: moulding width and depth, the mat inside it, the gutter between frames, the clear space
+// under each frame and the lamp over it.
+const FR = { mould: 0.05, depth: 0.065, mat: 0.03, gap: 0.12, plate: 0.02, lamp: 0.11 };
+const BORDER = FR.mould + FR.mat;
+const MIN_H = 0.42;                                                  // no picture hangs shorter than this
 
 export const cams = {
-  walk: { pos: [0, 1.7, 3.4], look: [0, 2.1, -2.6], fov: 52 },
-  close: { pos: [0, 2.75, -0.3], look: [0, 2.75, -3.4], fov: 46 },
-  // A visitor's view of the standing card, at eye height, 1.6 m from its centre.
-  pulled: { pos: atEye(1.6), look: PULL_C, fov: 50 },
-  // Document mode: from the left of the mouth, so the vault and the standing card land in the
-  // right of the frame and the slit windows stay out of it. The page beside it carries the
-  // section's own headline, so the headline sign is hidden for this view.
-  doc: { pos: [-1.75, 1.65, 3], look: [-2.875, 1.9, -3.5], fov: 58, side: 'right', hide: ['headline'] },
+  walk: { pos: [0, 1.7, 3.4], look: [0, 2.0, -3.4], fov: 52 },
+  close: { pos: [0, 1.85, 0.4], look: [0, 1.95, -3.5], fov: 50 },
+  // Document mode: from the right of the bay's mouth, about 30 degrees off the wall, so the hang
+  // recedes from the first picture (hung right, nearest) to the last, the frames show their depth and
+  // lamps, and the wall sits taller than wide on a screen whose room side is taller than wide. fit()
+  // aims and sets the lens to the subject.
+  doc: { pos: [1.35, 2.15, 1.1], look: [-0.25, 2.1, -3.5], fov: 54, side: 'right' },
 };
 
-// What the document camera fits to the room side of the screen (SPEC Phase 8, engine.js fit()):
-// the two racks on the back wall (below the hidden headline) and the lectern. A box in this station's frame.
-export const subject = { min: [-2.35, 0, -3.5], max: [2.35, 3.58, -0.31] };
+// What the document camera fits (SPEC Phase 8): the hang on the back wall, its lamps over it.
+export const subject = { min: [HANG.x0 - 0.03, HANG.y0 - 0.04, WALL], max: [HANG.x1 + 0.03, HANG.y1 + 0.1, WALL + 0.2] };
 
 export const notes = {
-  see: 'The vault: eight project cards standing in two racks by category on the back wall, each with its title and tag, and the first project pulled out and stood on a stone lectern, tilted up toward the visitor, with its challenge, approach and numbers.',
-  input: 'Pointing at a card lifts it a few centimetres and lights its rack label; a click pulls it onto the lectern (the last one slides home), and F opens the full project row.',
-  modelled: 'The vault panel with its rack ledges, one card slab reused once per project, and the lectern wedge; card faces, rack labels and the open card are canvas textures drawn from the site data.',
-  content: 'Sections.jsx PROJECTS and CATEGORIES: For the house (4), For the work (4); each card its index, title and tag; the pulled card its challenge, approach and four metrics.',
-  fallback: 'The Projects section unchanged, rows and expandable detail; the still frame shows the vault with the lectern card.',
+  see: "An exhibition of one case study's pictures on the bay's back wall, floor to head: its first three screenshots that are not the card's cover, framed, matted and lit by brass picture lamps, the first largest over the other two. No words: the page beside it carries them.",
+  input: 'The case study open on the page hangs; with none open, the one the pointer rests on, else the first of the category picked. The lights go down on the old pictures and come up on the new ones.',
+  modelled: 'Code-built: beveled frame mouldings extruded round each picture, a mat, a brass picture lamp on an arm over each frame. Pictures are the site images drawn into canvases at the size the camera needs.',
+  content: "src/content/site.js PROJECTS: each project's shots (src) as listed at run time, compared at run time with its cover so the card's own picture is left out; its cover when it lists no others.",
+  fallback: 'The Projects section unchanged; the still frame shows the bay with the first case study hung.',
 };
 
-// Hero light: a violet wash down the vault panel and a tighter violet spot on the lectern,
-// replacing the default bay pair (whose low point light would sit behind the lectern).
+// Hero light: a warm gallery wash on the hang from the bay's head, and a violet graze down the
+// wall from the left so the frames throw their depth.
 export const hero = [
-  { kind: 'spot', role: 'violet', pos: [0, 4.05, 0.2], target: [0, 2.3, -3.4], intensity: 80, angle: 0.72, penumbra: 0.95, distance: 12 },
-  { kind: 'spot', role: 'violet', pos: [0, 3.9, 0.9], target: PULL_C, intensity: 12, angle: 0.36, penumbra: 0.9, distance: 9 },
+  { kind: 'spot', role: 'reading', pos: [0, 4.05, -0.4], target: [0, 1.9, -3.5], intensity: 34, angle: 0.78, penumbra: 0.95, distance: 9 },
+  { kind: 'spot', role: 'violet', pos: [-2.2, 3.9, -1.6], target: [0.8, 1.8, -3.5], intensity: 22, angle: 0.75, penumbra: 0.95, distance: 8 },
 ];
 
-// ---- layout ----
-
-// The rack sizes come from LIMITS (src/world/content.js), which the build checks the data against.
-const RACK = LIMITS.lecternRack;
-const CARD = { w: RACK.card, h: 0.7, t: 0.03, lean: 0.1, res: 720 };  // rack cards, lean in radians; res: px a metre the close camera needs at 2x
-const GAP = RACK.gap;                                                // between cards in a rack
-const RACK_PAD = RACK.pad;                                           // ledge overhang past the cards
-const PANEL = { w: RACK.lowTierWidth, h: 4.12, d: 0.08, z: -3.5 };   // the vault panel on the back wall
-const LEDGE = { d: 0.26, h: 0.13 };                                  // rack ledge depth, lip height
-const TIERS = { low: 1.98, high: 2.88 };                             // ledge tops, raised clear of the standing card
-const BETWEEN = RACK.between;                                        // gap between racks on one tier
-
-// ---- input state (Phase 2) ----
-//
-// The page emits { category, hover, open } for this station (SPEC, Phase 2, the bridge table); the
-// engine calls group.userData.update(state) on change. category lights that rack; hover lifts that
-// card a few centimetres and lights its rack label; open flies that card onto the lectern while the
-// one there flies home. With open null the lectern keeps the first project, as storyboarded.
-// Projects carry no slug in the site data, so a project's key is its title in kebab case; the
-// title itself is accepted too.
-
-const LIFT = { y: 0.04, z: 0.03 };    // a hovered card rises and leans out
-const ARC = 1.3;                      // the flight's rise, clear of the lectern wedge
-const MS = { fly: 320, light: 200 };  // tween lengths (SPEC: 180 to 320 ms)
+const MS = { down: 160, up: 300 };                                    // the lights going down and coming up (SPEC: 180 to 320 ms each)
+const HOLD_MS = 260;                                                 // the pointer's rest on a card before its pictures hang
 
 const kebab = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-const lerp = (a, b, t) => a + (b - a) * t;
 
 function findProject(list, key) {
   if (key === null || key === undefined || key === '') return -1;
@@ -95,473 +65,416 @@ function findProject(list, key) {
   return list.findIndex((p) => p.title === key || kebab(p.title) === k);
 }
 
-// One tween at a time per station: through the engine's helper (ctx.tween, or opts.tween from a
-// harness; opts.tween null lands at once), called as tween(ms, step) with step(k) for k rising to 1,
-// already eased, and returning a cancel function; without one the state lands at once.
-function runner(ctx) {
-  let cancel = null;
-  return (ms, step, opts) => {
-    if (cancel) cancel();
-    cancel = null;
-    const tween = opts && 'tween' in opts ? opts.tween : ctx.tween;
-    if (typeof tween !== 'function') {
-      step(1);
-      return;
-    }
-    const c = tween(ms, step);
-    cancel = typeof c === 'function' ? c : null;
-  };
-}
-
-
-// ---- models (world-models/) ----
+// ---- the layout ----
 //
-// The station's props, modelled in Blender: the lectern (vault-lectern). Each is loaded once through
-// rig.loadModel and repainted here by material name for this register (world-models/README.md);
-// a model that does not load (or a runtime without loadModel) leaves its code-built stand-in.
-
-async function models(rig, names) {
-  if (typeof rig.loadModel !== 'function') return names.map(() => null);
-  return Promise.all(names.map((name) => Promise.resolve().then(() => rig.loadModel(name)).catch(() => null)));
-}
-
-// One material per model material name, made on first use: stone-<key> is the stone (or, for the
-// keys in surface, that site colour) with the baked occlusion, lit-<key> the self-lit role colour.
-function painter(rig, p, o) {
-  const made = {};
-  return (name) => {
-    if (!made[name]) {
-      const [kind, key] = name.split('-');
-      made[name] = kind === 'lit'
-        ? rig.lit(p.role[key], o.strength)
-        : rig.stone(o.surface?.[key] ?? p.stone[key], { rough: o.rough, ao: true });
+// Rows of frames at one picture height a row, each row as wide as the hang, in the shots' order;
+// or the first picture down the left at the hang's full height and the rest in rows beside it.
+// Every split of the list into rows is tried (at most LIMITS.hang.shots pictures, 2^(n-1) splits),
+// and the one that covers the most wall wins, the first picture's area counted twice so it leads.
+// A layout taller than the hang is scaled down whole and centred.
+function rowsOf(aspects, W) {
+  const out = [];
+  const n = aspects.length;
+  for (let mask = 0; mask < 1 << Math.max(0, n - 1); mask += 1) {
+    const rows = [];
+    let row = [0];
+    for (let i = 1; i < n; i += 1) {
+      if (mask & (1 << (i - 1))) { rows.push(row); row = [i]; } else row.push(i);
     }
-    return made[name];
-  };
-}
-
-// A model's meshes repainted, as a copy to place.
-function placed(model, paint) {
-  const copy = model.clone();
-  copy.traverse((m) => {
-    if (!m.isMesh) return;
-    m.userData.paint ??= m.material.name;
-    m.material = paint(m.userData.paint);
-  });
-  return copy;
-}
-
-// ---- canvas helpers (local to this station) ----
-
-// Wrap string in role at the largest px from start down to min that fits maxLines lines of maxW.
-function fitWrap(rig, g, string, role, maxW, maxLines, start, min, o = {}) {
-  for (let px = start; px >= min; px -= 1) {
-    g.font = rig.font(role, px, o);
-    const lines = rig.wrap(g, string, maxW);
-    if (lines.length <= maxLines) return { px, lines };
+    rows.push(row);
+    out.push(rows.map((r) => {
+      const sum = r.reduce((s, i) => s + aspects[i], 0);
+      const h = (W - r.length * 2 * BORDER - (r.length - 1) * FR.gap) / sum;
+      return { items: r, h };
+    }));
   }
-  g.font = rig.font(role, min, o);
-  return { px: min, lines: rig.wrap(g, string, maxW) };
+  return out;
 }
 
-// Draw a mono label in the site's label form: uppercase, tracked 0.08em.
-function label(rig, g, string, x, y, px, color, o = {}) {
-  return rig.text(g, string.toUpperCase(), x, y, { font: rig.font('mono', px, { weight: o.weight ?? 500 }), color, track: (px * 0.08).toFixed(1) + 'px', align: o.align });
-}
-
-function hairline(g, x0, x1, y, color, w = 2) {
-  g.fillStyle = color;
-  g.fillRect(x0, y, x1 - x0, w);
-}
-
-// A printed face: lit like the stone it is drawn on, with a faint self light that carries only the
-// ink. Accent marks (violet labels, pivot words, the stamp) are left out of the self light, so they
-// read as print under the station's light and stay below the bloom's colour threshold.
-function inkOnly(rig, p, k = 0.82) {
-  const dim = (c) => rig.mix(c, p.ui.bg, k);
-  return { ...p, ui: { ...p.ui, accent: dim(p.ui.accent) }, role: { ...p.role, violet: dim(p.role.violet), stamp: dim(p.role.stamp) } };
-}
-
-function printSign(ctx, parent, w, h, face, o = {}) {
-  const { THREE, rig, palette: p } = ctx;
-  // ppm is the face's layout scale (its type sizes are in those pixels); res is the pixel density
-  // the canvas is drawn at, what the sign's closest camera needs, the layout scaled to it.
-  const ppm = o.ppm ?? 200;
-  const res = Math.min(ppm, o.res ?? ppm);
-  const cw = Math.max(2, Math.round(w * res));
-  const ch = Math.max(2, Math.round(h * res));
-  const k = res / ppm;
-  const at = (draw) => (g, pw, ph) => {
-    g.scale(k, k);
-    draw(g, pw / k, ph / k);
-  };
-  // At night the accents are printed a shade deeper, as ink under a strong light rather than lamps.
-  const map = rig.canvasTex(cw, ch, at(face(ctx.mode === 'night' ? inkOnly(rig, p, 0.45) : p)));
-  // The face lights itself from its own map: no second canvas.
-  const glowMap = o.emissive ? map : null;
-  const material = new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0, transparent: !!o.transparent, emissive: new THREE.Color(1, 1, 1), emissiveMap: glowMap, emissiveIntensity: o.emissive ?? 0, polygonOffset: true, polygonOffsetFactor: -2 });
-  if (!glowMap) material.emissive.setRGB(0, 0, 0);
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
-  mesh.position.set(o.x ?? 0, o.y ?? 0, o.z ?? 0);
-  parent.add(mesh);
-  return mesh;
-}
-
-// ---- the faces ----
-
-function rackCardFace(rig, p, project, index, rackLabel) {
-  return (g, w, h) => {
-    const ui = p.ui;
-    g.fillStyle = ui.bgCard;
-    g.fillRect(0, 0, w, h);
-    const m = w * 0.085;
-    label(rig, g, String(index + 1).padStart(2, '0') + '.', m, m + 22, 24, ui.inkMute);
-    label(rig, g, rackLabel, w - m, m + 22, 17, p.role.violet, { align: 'right' });
-    hairline(g, m, w - m, m + 44, ui.lineBright);
-    const t = fitWrap(rig, g, project.title, 'serif', w - 2 * m, 4, 58, 34);
-    t.lines.forEach((line, i) => rig.text(g, line, m, m + 50 + t.px * 1.12 + i * t.px * 1.06, { font: rig.font('serif', t.px), color: ui.ink }));
-    const tag = fitWrap(rig, g, project.tag, 'mono', w - 2 * m, 2, 19, 14);
-    const tagTop = h - m - (tag.lines.length - 1) * tag.px * 1.35;
-    hairline(g, m, w - m, tagTop - tag.px - 18, ui.line);
-    tag.lines.forEach((line, i) => rig.text(g, line, m, tagTop + i * tag.px * 1.35, { font: rig.font('mono', tag.px), color: ui.inkDim }));
-  };
-}
-
-function pulledFace(rig, p, mode, project, index, rackLabel) {
-  return (g, w, h) => {
-    const ui = p.ui;
-    g.fillStyle = ui.bgElev;
-    g.fillRect(0, 0, w, h);
-    const m = 70;
-    const inner = w - 2 * m;
-    let y = m + 30;
-    label(rig, g, String(index + 1).padStart(2, '0') + '.', m, y, 30, ui.inkMute);
-    label(rig, g, rackLabel, w - m, y, 26, p.role.violet, { align: 'right' });
-    y += 26;
-    hairline(g, m, w - m, y, ui.lineBright, 3);
-    const title = fitWrap(rig, g, project.title, 'serif', inner, 2, 76, 52);
-    y += 22;
-    title.lines.forEach((line) => { y += title.px * 1.05; rig.text(g, line, m, y, { font: rig.font('serif', title.px), color: ui.ink }); });
-    y += 44;
-    label(rig, g, project.tag, m, y, 24, ui.inkDim);
-    // Challenge and Approach share one body size, the largest that leaves room for the metrics.
-    const metricsH = 400;
-    const room = h - m - metricsH - (y + 40);
-    let body = 34;
-    let ch;
-    let ap;
-    for (; body >= 22; body -= 1) {
-      g.font = rig.font('sans', body);
-      ch = rig.wrap(g, project.challenge, inner);
-      ap = rig.wrap(g, project.solution, inner);
-      const need = 2 * (body * 2.6) + (ch.length + ap.length) * body * 1.42;
-      if (need <= room) break;
-    }
-    const lead = body * 1.42;
-    for (const [head, lines] of [['Challenge', ch], ['Approach', ap]]) {
-      y += body * 2.1;
-      label(rig, g, head, m, y, 22, ui.inkMute);
-      y += body * 0.5;
-      for (const line of lines) { y += lead; rig.text(g, line, m, y, { font: rig.font('sans', body), color: ui.inkDim }); }
-    }
-    // By the numbers: the site's 2 x 2 grid on hairlines, values in the accent.
-    const top = h - m - metricsH + 40;
-    label(rig, g, 'By the numbers', m, top, 22, ui.inkMute);
-    const gx = m;
-    const gy = top + 22;
-    const cw = inner / 2;
-    const chh = (h - m - gy) / 2;
-    g.fillStyle = ui.line;
-    g.fillRect(gx, gy, inner, 2 * chh);
-    project.metrics.forEach((k, i) => {
-      const cx = gx + (i % 2) * cw;
-      const cy = gy + Math.floor(i / 2) * chh;
-      g.fillStyle = ui.bg;
-      g.fillRect(cx + 1.5, cy + 1.5, cw - 3, chh - 3);
-      const night = mode === 'night';
-      const vRole = night ? 'display' : 'serif';
-      const vpx = rig.fitPx(g, k.v, cw - 60, night ? 56 : 72, vRole);
-      rig.text(g, k.v, cx + 30, cy + 28 + vpx * 0.8, { font: rig.font(vRole, vpx), color: ui.accent });
-      const kpx = rig.fitPx(g, k.k.toUpperCase(), cw - 60, 21, 'mono', { weight: 500, track: '1.7px' });
-      label(rig, g, k.k, cx + 30, cy + chh - 30, kpx, ui.inkMute);
+// Rows placed top down in the area, centred; a set of rows taller than the area has its pictures
+// scaled down (the borders, plates, gutters and lamps keep their size) until it fits.
+function place(rows, x0, W, y1, H, offset = 0) {
+  const fixed = rows.length * (2 * BORDER + FR.plate) + (rows.length - 1) * (FR.gap + FR.lamp);
+  const pics = rows.reduce((s, r) => s + r.h, 0);
+  const k = Math.max(0.05, Math.min(1, (H - fixed) / pics));
+  const tall = pics * k + fixed;
+  const placed = [];
+  let y = y1 - (H - tall) / 2;
+  for (const r of rows) {
+    const h = r.h * k;
+    const widths = r.items.map((i) => h * r.aspects[i] + 2 * BORDER);
+    const rowW = widths.reduce((s, w) => s + w, 0) + (r.items.length - 1) * FR.gap;
+    let x = x0 + (W - rowW) / 2;
+    r.items.forEach((i, j) => {
+      placed.push({ i: i + offset, x: x + widths[j] / 2, y: y - BORDER - h / 2, w: h * r.aspects[i], h });
+      x += widths[j] + FR.gap;
     });
-  };
+    y -= h + 2 * BORDER + FR.plate + FR.gap + FR.lamp;
+  }
+  return placed;
 }
 
-// A rack's label on the ledge front: the category in ink, its count in violet. lit prints the same
-// words all in violet on a clear sheet, laid over the ink one when the rack is lit.
-function rackLabelFace(rig, p, cat, lit = false) {
-  return (g, w, h) => {
-    if (!lit) {
-      g.fillStyle = p.ui.bgElev;
-      g.fillRect(0, 0, w, h);
-    }
-    const px = Math.round(h * 0.42);
-    const x = Math.round(h * 0.32);
-    const wl = label(rig, g, cat.label, x, h * 0.66, px, lit ? p.role.violet : p.ui.ink);
-    rig.text(g, '(' + cat.count + ')', x + wl + px * 0.6, h * 0.66, { font: rig.font('mono', px, { weight: 500 }), color: p.role.violet });
+export function layout(aspects, area = HANG) {
+  const W = area.x1 - area.x0;
+  const H = area.y1 - area.y0;
+  let best = null;
+  const score = (placed) => {
+    if (placed.some((p) => p.h < MIN_H * 0.7)) return -1;
+    return placed.reduce((s, p) => s + p.w * p.h * (p.i === 0 ? 2 : 1) - (p.h < MIN_H ? 0.5 : 0), 0);
   };
+  const consider = (placed) => {
+    const s = score(placed);
+    if (!best || s > best.s) best = { s, placed };
+  };
+  for (const rows of rowsOf(aspects, W)) {
+    for (const r of rows) r.aspects = aspects;
+    consider(place(rows, area.x0, W, area.y1, H));
+  }
+  // The first picture down the left, the rest in rows beside it.
+  if (aspects.length > 1) {
+    const h0 = H - 2 * BORDER - FR.plate;
+    const w0 = h0 * aspects[0] + 2 * BORDER;
+    const rest = aspects.slice(1);
+    const W2 = W - w0 - FR.gap;
+    if (W2 > 0.8) {
+      for (const rows of rowsOf(rest, W2)) {
+        for (const r of rows) r.aspects = rest;
+        const right = place(rows, area.x0 + w0 + FR.gap, W2, area.y1, H, 1);
+        const first = { i: 0, x: area.x0 + w0 / 2, y: area.y1 - BORDER - h0 / 2, w: h0 * aspects[0], h: h0 };
+        consider([first, ...right]);
+      }
+    }
+  }
+  return best.placed.sort((a, b) => a.i - b.i);
+}
+
+// ---- drawing ----
+
+export function merged(THREE, parts) {
+  const geos = parts.map(({ geo, m }) => {
+    const gg = geo.index ? geo.toNonIndexed() : geo.clone();
+    if (!gg.attributes.normal) gg.computeVertexNormals();
+    if (m) gg.applyMatrix4(m);
+    return gg;
+  });
+  const n = geos.reduce((s, gg) => s + gg.attributes.position.count, 0);
+  const pos = new Float32Array(n * 3);
+  const nor = new Float32Array(n * 3);
+  const uv = new Float32Array(n * 2);
+  let at = 0;
+  for (const gg of geos) {
+    pos.set(gg.attributes.position.array, at * 3);
+    nor.set(gg.attributes.normal.array, at * 3);
+    if (gg.attributes.uv) uv.set(gg.attributes.uv.array, at * 2);
+    at += gg.attributes.position.count;
+    gg.dispose();
+  }
+  for (const { geo } of parts) geo.dispose();
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return out;
+}
+
+// ---- the pictures ----
+
+// An image's bitmap, loaded and decoded; its aspect is kept once known, the bitmap is not.
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+// Whether two pictures are the same one: each cut to the first's shape, shrunk to 32 px across in
+// grey, and compared; alike in pattern (correlation over 0.6) or near enough in every pixel.
+function signature(img, aspect) {
+  const W = 32;
+  const H = Math.max(4, Math.round(W / aspect));
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  const ia = img.naturalWidth / img.naturalHeight;
+  let sw = img.naturalWidth;
+  let sh = img.naturalHeight;
+  if (ia > aspect) sw = sh * aspect; else sh = sw / aspect;
+  g.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data;
+  const out = new Float32Array(W * H);
+  for (let i = 0; i < out.length; i += 1) out[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+  return out;
+}
+function sameAs(a, b) {
+  const aspect = a.naturalWidth / a.naturalHeight;
+  const x = signature(a, aspect);
+  const y = signature(b, aspect);
+  const n = x.length;
+  const mx = x.reduce((s, v) => s + v, 0) / n;
+  const my = y.reduce((s, v) => s + v, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0, diff = 0;
+  for (let i = 0; i < n; i += 1) {
+    sxy += (x[i] - mx) * (y[i] - my);
+    sxx += (x[i] - mx) ** 2;
+    syy += (y[i] - my) ** 2;
+    diff += Math.abs(x[i] - y[i]);
+  }
+  return sxy / Math.sqrt(sxx * syy + 1e-9) > 0.6 || diff / n < 10;
 }
 
 // ---- build ----
 
 export async function build(ctx) {
   const { THREE, rig, palette: p, mode, content } = ctx;
-  const g = new THREE.Group();
   const day = mode === 'day';
+  const g = new THREE.Group();
   const { categories, list } = content.projects;
-  const [lecternModel] = await models(rig, ['vault-lectern']);
-  const paint = painter(rig, p, { rough: 0.85, strength: day ? 0.6 : 0.9 });
-  if (list.length !== categories.reduce((a, c) => a + c.count, 0)) throw new Error('projects: category counts do not add up to the project list');
+  if (list.length > LIMITS.hang.projects) throw new Error('projects: ' + list.length + ' projects; the exhibit numbers ' + LIMITS.hang.projects);
 
-  const panelMat = rig.stone(p.stone.seam, { rough: 0.9 });
-  const ledgeMat = rig.stone(p.stone.trim, { rough: 0.85 });
-  const cardMat = rig.stone(p.ui.bgCard, { rough: 0.8 });
-  const lecternMat = rig.stone(p.stone.trim, { rough: 0.9 });
-  const hair = rig.lit(p.role.violet, day ? 0.9 : 0.75);
-  const ghost = rig.lit(p.role.violet, day ? 0.8 : 0.55);
-  // Self light per mode, at rest and lit: rack labels, rack card faces, the rack's hairline, the
-  // wash's peak opacity. By day the violet label carries no self light: on paper it would wash out.
-  const LIT = day
-    ? { label: [0.1, 0.34], card: [0.12, 0.24], hair: [0.9, 1.0], wash: 0.3 }
-    : { label: [0.35, 0.8], card: [0.42, 0.62], hair: [0.75, 0.95], wash: 0.42 };
-
-  // The vault panel: one flat dark slab on the back wall, its foot on the bay's light slot.
-  rig.box(g, PANEL.w, PANEL.h, PANEL.d, panelMat, 0, 0, PANEL.z + PANEL.d / 2 + 0.002);
-  const face = PANEL.z + PANEL.d + 0.002;
-
-  // The racks: every category but 'open' on the lower tier, 'open' (For the work) above.
-  const width = (n) => n * CARD.w + (n - 1) * GAP + 2 * RACK_PAD;
-  const low = categories.filter((c) => c.id !== 'open');
-  const high = categories.filter((c) => c.id === 'open');
-  const racks = [];
-  const lay = (cats, top) => {
-    const total = cats.reduce((a, c) => a + width(c.count), 0) + BETWEEN * (cats.length - 1);
-    let x = -total / 2;
-    for (const c of cats) {
-      racks.push({ cat: c, x0: x, top });
-      x += width(c.count) + BETWEEN;
+  // The pictures each case study hangs: the first SHOWN of its shots as listed, leaving out any
+  // that is the cover the page's card already shows (the same picture under another name or crop);
+  // its cover when it has no others.
+  const pictures = async (project) => {
+    const shots = (project.shots ?? []).filter((s) => s?.src).slice(0, LIMITS.hang.shots);
+    const cover = project.cover ? await loadImage(ctx.asset(project.cover)) : null;
+    const out = [];
+    for (const s of shots) {
+      if (out.length >= SHOWN) break;
+      const img = await loadImage(ctx.asset(s.src));
+      if (img && img.naturalWidth > 0 && !(cover && sameAs(cover, img))) out.push({ s, img });
     }
+    if (!out.length && cover) out.push({ s: { src: project.cover, caption: '' }, img: cover });
+    return out;
   };
-  lay(low, TIERS.low);
-  lay(high, TIERS.high);
 
-  // The wash: a blurred rounded block of white, tinted violet by the material; added light at night,
-  // a thin violet glaze on the paper stone by day.
-  const washTex = rig.canvasTex(256, 256, (c, cw, ch) => {
-    rig.blurred(c, 22, (g) => {
-      g.fillStyle = '#ffffff';
-      g.beginPath();
-      g.roundRect(cw * 0.16, ch * 0.16, cw * 0.68, ch * 0.68, 24);
-      g.fill();
-    });
+  // Per register, the frame's lacquer, the mat, the lamp's brass; light the pictures give off.
+  const LOOK = day
+    ? { frame: '#2a241e', frameRough: 0.42, mat: '#fbf8f1', brass: '#a98a55', pic: 0.38, lip: 0.55, pool: 0 }
+    : { frame: '#15121f', frameRough: 0.3, mat: '#0b0a14', brass: '#b79a66', pic: 0.62, lip: 0.55, pool: 0.32 };
+  const frameMat = new THREE.MeshStandardMaterial({ color: rig.color(LOOK.frame), roughness: LOOK.frameRough, metalness: 0.15, envMapIntensity: 1.4 });
+  const matMat = rig.stone(LOOK.mat, { rough: 0.95 });
+  const brass = new THREE.MeshStandardMaterial({ color: rig.color(LOOK.brass), roughness: 0.32, metalness: 1, envMapIntensity: 1.2 });
+  const lampLight = rig.lit(p.role.reading, day ? 0.9 : 1.6);
+
+  // The pool each lamp throws on the wall over its picture (night): one soft gradient, shared.
+  const poolTex = day ? null : rig.canvasTex(128, 256, (c, w, h) => {
+    const r = c.createRadialGradient(w / 2, 0, 0, w / 2, 0, h);
+    r.addColorStop(0, 'rgba(255,255,255,0.9)');
+    r.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+    r.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = r;
+    c.fillRect(0, 0, w, h);
   });
-  const washMat = new THREE.MeshBasicMaterial({ map: washTex, color: rig.color(p.role.violet), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: day ? THREE.NormalBlending : THREE.AdditiveBlending });
 
-  // Every card is built in its rack, the one on the lectern included: open moves cards between the
-  // rack and the lectern, so each also has its slot's outline, shown while the card is out.
-  const cards = [];
-  for (const r of racks) {
-    const w = width(r.cat.count);
-    const cx = r.x0 + w / 2;
-    // The rack's ledge: code-built stone. The modelled bay and end (world-models/vault-rack*.py) lost
-    // the side-by-side at the close camera (world-models/evidence/projects-close-*.png).
-    rig.box(g, w, LEDGE.h, LEDGE.d, ledgeMat, cx, r.top - LEDGE.h, face + LEDGE.d / 2);
-    r.hair = hair.clone();
-    rig.bar(g, [r.x0 + 0.01, r.top + 0.003, face + LEDGE.d - 0.004], [r.x0 + w - 0.01, r.top + 0.003, face + LEDGE.d - 0.004], 0.006, r.hair);
-    r.label = printSign(ctx, g, w, LEDGE.h, (pp) => rackLabelFace(rig, pp, r.cat), { ppm: 700, x: cx, y: r.top - LEDGE.h / 2, z: face + LEDGE.d + 0.002, emissive: LIT.label[0] });
-    // The rack's light: its label again in violet over the ink one, and a soft violet wash on the
-    // panel behind its cards; both fade in when the rack is lit.
-    r.lit = printSign(ctx, g, w, LEDGE.h, (pp) => rackLabelFace(rig, pp, r.cat, true), { ppm: 700, x: cx, y: r.top - LEDGE.h / 2, z: face + LEDGE.d + 0.004, transparent: true, emissive: day ? 0 : LIT.label[1] });
-    r.lit.material.opacity = 0;
-    r.lit.visible = false;
-    r.wash = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.3, CARD.h + 0.4), washMat.clone());
-    r.wash.position.set(cx, r.top + CARD.h / 2 + 0.02, face + 0.004);
-    r.wash.visible = false;
-    g.add(r.wash);
-    const members = list.map((project, index) => ({ project, index })).filter((m) => m.project.category === r.cat.id);
-    if (members.length !== r.cat.count) throw new Error('projects: rack ' + r.cat.id + ' holds ' + members.length + ', content says ' + r.cat.count);
-    members.forEach(({ project, index }, k) => {
-      const x = r.x0 + RACK_PAD + CARD.w / 2 + k * (CARD.w + GAP);
-      const z = face + 0.11;
-      // The slot's outline, drawn in violet light on the panel while its card is out.
-      const slot = new THREE.Group();
-      const y0 = r.top + 0.004;
-      const y1 = r.top + CARD.h;
-      const zz = face + 0.006;
-      const hw = CARD.w / 2;
-      rig.bar(slot, [x - hw, y0, zz], [x + hw, y0, zz], 0.008, ghost);
-      rig.bar(slot, [x - hw, y1, zz], [x + hw, y1, zz], 0.008, ghost);
-      rig.bar(slot, [x - hw, y0, zz], [x - hw, y1, zz], 0.008, ghost);
-      rig.bar(slot, [x + hw, y0, zz], [x + hw, y1, zz], 0.008, ghost);
-      slot.visible = false;
-      g.add(slot);
-      const c = new THREE.Group();
-      c.position.set(x, r.top, z);
-      c.rotation.x = -CARD.lean;
-      rig.box(c, CARD.w, CARD.h, CARD.t, cardMat, 0, 0, 0);
-      const cardFace = printSign(ctx, c, CARD.w, CARD.h, (pp) => rackCardFace(rig, pp, project, index, r.cat.label), { ppm: 800, res: CARD.res, y: CARD.h / 2, z: CARD.t / 2 + 0.002, emissive: LIT.card[0] });
-      g.add(c);
-      cards[index] = { group: c, face: cardFace, slot, rack: r, rest: { pos: c.position.clone(), rotX: c.rotation.x } };
+  // Pixels a metre the closest camera in front of the wall needs (rig.resFor at its distance).
+  const need = (z) => Math.max(...Object.values(cams).map((c) => rig.resFor(Math.max(1, c.pos[2] - z), { fov: c.fov })));
+  const RES = Math.min(900, need(WALL));
+
+  let current = null;                                                // { index, group, mats: [{ m, base }], dispose }
+  let token = 0;
+
+  // One case study's hang, built once its pictures have loaded: frames, mats, pictures,
+  // lamps and pools. Returns null when superseded.
+  async function hang(index, my) {
+    const ok = await pictures(list[index]);
+    if (my !== token) return null;
+    const group = new THREE.Group();
+    const mats = [];
+    const textures = [];
+    const geos = [];
+    const lit = (m, base, kind) => { mats.push({ m, base, kind }); return m; };
+    // The pieces every frame of the hang shares a material with, gathered and drawn as one mesh each.
+    const buckets = new Map();
+    const scratch = new THREE.Object3D();
+    const put = (material, geo, x, y, z, rx = 0) => {
+      scratch.position.set(x, y, z);
+      scratch.rotation.set(rx, 0, 0);
+      scratch.updateMatrix();
+      if (!buckets.has(material)) buckets.set(material, []);
+      buckets.get(material).push({ geo, m: scratch.matrix.clone() });
+    };
+    const putMesh = (material, mesh) => {
+      mesh.updateMatrix();
+      if (!buckets.has(material)) buckets.set(material, []);
+      buckets.get(material).push({ geo: mesh.geometry, m: mesh.matrix.clone() });
+    };
+    const tmp = new THREE.Group();
+    // One lip and one pool material for the hang: its lights go up and down together.
+    const lipMat = lit(rig.lit(p.role.violet, LOOK.lip), LOOK.lip, 'color');
+    lipMat.userData.css = p.role.violet;
+    const poolMat = poolTex ? lit(new THREE.MeshBasicMaterial({ map: poolTex, color: rig.color(p.role.reading, LOOK.pool), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }), LOOK.pool, 'pool') : null;
+    if (poolMat) poolMat.userData.css = p.role.reading;
+
+    // Mirrored: the first picture hangs at the right, nearest the document camera.
+    const spots = layout(ok.map((x) => x.img.naturalWidth / x.img.naturalHeight)).map((sp) => ({ ...sp, x: HANG.x0 + HANG.x1 - sp.x }));
+    spots.forEach((sp) => {
+      const { img } = ok[sp.i];
+      const fw = sp.w + 2 * BORDER;
+      const fh = sp.h + 2 * BORDER;
+      const z0 = WALL + 0.002;
+      // The moulding: a rectangle with the picture's opening cut out, extruded and beveled.
+      const shape = new THREE.Shape();
+      const bev = 0.012;
+      const ow = fw / 2 - bev;
+      const oh = fh / 2 - bev;
+      shape.moveTo(-ow, -oh); shape.lineTo(ow, -oh); shape.lineTo(ow, oh); shape.lineTo(-ow, oh); shape.lineTo(-ow, -oh);
+      const iw = sp.w / 2 + FR.mat + bev;
+      const ih = sp.h / 2 + FR.mat + bev;
+      const hole = new THREE.Shape();
+      hole.moveTo(-iw, -ih); hole.lineTo(-iw, ih); hole.lineTo(iw, ih); hole.lineTo(iw, -ih); hole.lineTo(-iw, -ih);
+      shape.holes.push(hole);
+      put(frameMat, new THREE.ExtrudeGeometry(shape, { depth: FR.depth - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 1 }), sp.x, sp.y, z0 + bev);
+      // The mat, set back in the frame, and the picture on it.
+      put(matMat, new THREE.PlaneGeometry(sp.w + 2 * FR.mat + 0.01, sp.h + 2 * FR.mat + 0.01), sp.x, sp.y, z0 + 0.018);
+      const px = Math.max(64, Math.round(Math.min(1800, sp.w * RES)));
+      const ph = Math.max(64, Math.round(px * sp.h / sp.w));
+      const tex = rig.canvasTex(px, ph, (c, w, h) => {
+        c.imageSmoothingQuality = 'high';
+        c.drawImage(img, 0, 0, w, h);
+      });
+      textures.push(tex);
+      const picMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0, emissive: new THREE.Color(1, 1, 1), emissiveMap: tex, emissiveIntensity: LOOK.pic, polygonOffset: true, polygonOffsetFactor: -1 });
+      const pgeo = new THREE.PlaneGeometry(sp.w, sp.h);
+      geos.push(pgeo);
+      const pic = new THREE.Mesh(pgeo, picMat);
+      pic.position.set(sp.x, sp.y, z0 + 0.021);
+      group.add(pic);
+      lit(picMat, LOOK.pic, 'picture');
+      // The lip: one violet line round the opening, the page's highlight, inside the mat.
+      const lipW = 0.006;
+      const lshape = new THREE.Shape();
+      const a = sp.w / 2 + lipW;
+      const b = sp.h / 2 + lipW;
+      lshape.moveTo(-a, -b); lshape.lineTo(a, -b); lshape.lineTo(a, b); lshape.lineTo(-a, b); lshape.lineTo(-a, -b);
+      const lh = new THREE.Shape();
+      lh.moveTo(-sp.w / 2, -sp.h / 2); lh.lineTo(-sp.w / 2, sp.h / 2); lh.lineTo(sp.w / 2, sp.h / 2); lh.lineTo(sp.w / 2, -sp.h / 2); lh.lineTo(-sp.w / 2, -sp.h / 2);
+      lshape.holes.push(lh);
+      put(lipMat, new THREE.ShapeGeometry(lshape), sp.x, sp.y, z0 + 0.0205);
+      // The lamp: a brass bar over the frame on a short arm, lit along its underside.
+      const lampW = Math.min(fw * 0.62, 1.1);
+      const ly = sp.y + fh / 2 + FR.lamp * 0.55;
+      const lz = WALL + 0.19;
+      const tube = new THREE.CylinderGeometry(0.02, 0.02, lampW, 16);
+      tube.rotateZ(Math.PI / 2);
+      put(brass, tube, sp.x, ly, lz);
+      put(lampLight, new THREE.PlaneGeometry(lampW * 0.94, 0.012), sp.x, ly - 0.0205, lz, Math.PI / 2);
+      putMesh(brass, rig.bar(tmp, [sp.x, ly, lz - 0.01], [sp.x, ly - 0.02, WALL + 0.01], 0.012, brass));
+      putMesh(brass, rig.bar(tmp, [sp.x - lampW * 0.08, ly - 0.06, WALL + 0.003], [sp.x + lampW * 0.08, ly - 0.06, WALL + 0.003], 0.03, brass));
+      if (poolMat) {
+        const ph2 = Math.min(fh * 0.9, 1.6);
+        put(poolMat, new THREE.PlaneGeometry(Math.min(fw * 1.15, 2.6), ph2), sp.x, ly - ph2 / 2 + 0.02, WALL + 0.003);
+      }
     });
-  }
-
-  // The headline across the top of the vault, the section's own words with its pivot.
-  // Hidden while the document camera is on this station, where the page carries the same words;
-  // the engine toggles it, so the other stations' doc frames (and walk mode) still see it.
-  const docHidden = new THREE.Group();
-  docHidden.userData.docHide = true;
-  g.add(docHidden);
-  printSign(ctx, docHidden, 4.3, 0.56, (pp) => (c, w, h) => {
-    const px = rig.fitPx(c, content.projects.headline.text, w * 0.96, 120, 'serif');
-    rig.pivotLine(c, content.projects.headline, w / 2, h * 0.56, { px, align: 'center', ink: pp.ui.ink, pivot: pp.role.violet });
-    label(rig, c, '// ' + content.projects.label, w / 2, h * 0.92, Math.round(px * 0.3), pp.ui.inkMute, { align: 'center' });
-  }, { ppm: 260, x: 0, y: 3.87, z: face + 0.003, transparent: true, emissive: day ? 0.1 : 0.4 });
-
-  // The lectern: a stone desk whose sloped top carries the pulled card at SLOPE, with a ledge at
-  // the card's foot and a lip along the ledge's front edge for the card to rest against. Modelled
-  // (vault-lectern: a tray in the slope, a recessed front panel, a foot with the violet hairline); its
-  // stand-in a plain wedge, the lip, and the hairline on the floor.
-  const depth = PULL.h * Math.cos(SLOPE);
-  // The card's lower edge.
-  const zFoot = PULL.z + depth / 2;
-  // The ledge's front edge.
-  const zFront = zFoot + 0.09;
-  const zBack = PULL.z - depth / 2 + 0.05;
-  const yLedge = PULL.front - 0.02;
-  const yBack = yLedge + (zFoot - zBack) * Math.tan(SLOPE);
-  const shape = new THREE.Shape();
-  // The profile in (-z, y).
-  shape.moveTo(-zFront, 0);
-  shape.lineTo(-zFront, yLedge);
-  shape.lineTo(-zFoot, yLedge);
-  shape.lineTo(-zBack, yBack);
-  shape.lineTo(-zBack, 0);
-  shape.lineTo(-zFront, 0);
-  const lw = 1.1;
-  if (lecternModel) {
-    const desk = placed(lecternModel, paint);
-    desk.position.set(PULL.x, 0, PULL.z);
-    g.add(desk);
-  } else {
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: lw, bevelEnabled: false });
-    // Turns the shape's x back onto -z, the extrusion onto +x.
-    geo.rotateY(Math.PI / 2);
-    geo.translate(PULL.x - lw / 2, 0, 0);
-    const lectern = new THREE.Mesh(geo, lecternMat);
-    lectern.receiveShadow = true;
-    g.add(lectern);
-    rig.box(g, lw, 0.06, 0.03, lecternMat, PULL.x, yLedge, zFront - 0.015);
-    rig.bar(g, [PULL.x - lw / 2, 0.012, zFront + 0.02], [PULL.x + lw / 2, 0.012, zFront + 0.02], 0.02, rig.lit(p.role.violet, day ? 0.6 : 0.9));
-  }
-
-  // The card on the lectern, enlarged, with its full detail. Its face is drawn the first time that
-  // project comes to the lectern and kept.
-  const pc = new THREE.Group();
-  pc.position.set(PULL.x, PULL.front, zFoot);
-  pc.rotation.x = -(Math.PI / 2 - SLOPE);
-  const pcBox = rig.box(pc, PULL.w, PULL.h, 0.04, cardMat, 0, 0, -0.02);
-  const edge = rig.lit(p.role.violet, day ? 0.9 : 0.6);
-  // The expanded row's violet edge.
-  rig.bar(pc, [-PULL.w / 2, 0.001, 0.004], [-PULL.w / 2, PULL.h, 0.004], 0.008, edge);
-  g.add(pc);
-  // At most FACES are kept, the least recently shown dropped (never the one on the lectern).
-  const FACES = 2;
-  const faces = new Map();
-  let shown = -1;
-  const drop = (i, m) => {
-    pc.remove(m);
-    m.geometry.dispose();
-    m.material.map?.dispose();
-    m.material.emissiveMap?.dispose();
-    m.material.dispose();
-    faces.delete(i);
-  };
-  const lecternFace = (index) => {
-    if (faces.has(index)) {
-      const kept = faces.get(index);
-      faces.delete(index);
-      faces.set(index, kept);
-    } else {
-      const project = list[index];
-      const rack = categories.find((c) => c.id === project.category).label;
-      // ppm keeps the face canvas 1104 px wide whatever the card's size, so its type sizes hold.
-      const m = printSign(ctx, pc, PULL.w, PULL.h, (pp) => pulledFace(rig, pp, mode, project, index, rack), { ppm: 1104 / PULL.w, y: PULL.h / 2, z: 0.003, emissive: day ? 0.1 : 0.5 });
-      // A face drawn after the build takes the sun's shadow as the engine set it on the build's own.
-      m.receiveShadow = pcBox.receiveShadow;
-      faces.set(index, m);
-      for (const [i, old] of faces) if (faces.size > FACES && i !== index && i !== shown) drop(i, old);
+    for (const [material, parts] of buckets) {
+      const geo = merged(THREE, parts);
+      geos.push(geo);
+      group.add(new THREE.Mesh(geo, material));
     }
-    return faces.get(index);
+    group.traverse((o) => { if (o.isMesh) o.receiveShadow = day && !o.material.transparent; });
+    const dispose = () => {
+      for (const t of textures) t.dispose();
+      for (const geo of geos) geo.dispose();
+      group.traverse((o) => { if (o.isMesh && o.geometry && !geos.includes(o.geometry)) o.geometry.dispose(); });
+      for (const { m } of mats) m.dispose();
+    };
+    return { index, group, mats, dispose };
+  }
+
+  // How lit a hang is, 0 (lights down) to 1.
+  const level = (h, k) => {
+    for (const { m, base, kind } of h.mats) {
+      if (kind === 'picture') {
+        m.emissiveIntensity = base * k;
+        m.color.setScalar(0.25 + 0.75 * k);
+      } else if (kind === 'emissive') {
+        m.emissiveIntensity = base * k;
+      } else if (kind === 'color' || kind === 'pool') {
+        m.color.copy(rig.color(m.userData.css, base * k));
+      }
+    }
   };
 
-  // A rack card's pose on the lectern: scaled to the lectern card, its face on the lectern card's
-  // face plane (the local z axis of a card turned by rotX is (0, -sin, cos)).
-  const LECT = { rotX: -(Math.PI / 2 - SLOPE), scale: PULL.w / CARD.w };
-  LECT.pos = new THREE.Vector3(PULL.x, PULL.front, zFoot).add(new THREE.Vector3(0, -Math.sin(LECT.rotX), Math.cos(LECT.rotX)).multiplyScalar(0.003 - (CARD.t / 2 + 0.002) * LECT.scale));
+  // ---- input state ----
+  //
+  // The page emits { category, hover, open } (README, the bridge table). open hangs that case
+  // study; with none open, hover hangs the one the pointer rests on after HOLD_MS, and a category
+  // picked with neither hangs the first case study of that category. The last one hung stays.
+  let want = 0;
+  let hoverTimer = null;
+  const tween = (ms, step) => (typeof ctx.tween === 'function' ? ctx.tween(ms, step) : (step(1), () => {}));
+  let stop = null;
+  let leaving = [];
 
-  // The state, as numbers the tween moves: per card u (0 in its rack, 1 on the lectern) and h (the
-  // hover lift); per rack cat (lit by category) and tag (its label lit by category or hover).
-  const n = list.length;
-  const now = { u: new Array(n).fill(0), h: new Array(n).fill(0), cat: racks.map(() => 0), tag: racks.map(() => 0) };
-  const pose = () => {
-    let held = -1;
-    cards.forEach((c, i) => {
-      const u = now.u[i];
-      const lift = now.h[i] * (1 - u);
-      c.group.position.lerpVectors(c.rest.pos, LECT.pos, u);
-      c.group.position.y += ARC * Math.sin(Math.PI * u) + LIFT.y * lift;
-      c.group.position.z += LIFT.z * lift;
-      c.group.rotation.x = lerp(c.rest.rotX, LECT.rotX, u);
-      c.group.scale.setScalar(lerp(1, LECT.scale, u));
-      c.group.visible = u < 0.999;
-      c.slot.visible = u > 0.001;
-      if (u >= 0.999) held = i;
-    });
-    racks.forEach((r, j) => {
-      r.label.material.emissiveIntensity = lerp(LIT.label[0], LIT.label[1], now.tag[j]);
-      r.lit.material.opacity = now.tag[j];
-      r.lit.visible = now.tag[j] > 0.001;
-      r.wash.material.opacity = LIT.wash * now.cat[j];
-      r.wash.visible = now.cat[j] > 0.001;
-      r.hair.color.copy(rig.color(p.role.violet, lerp(LIT.hair[0], LIT.hair[1], Math.max(now.cat[j], now.tag[j]))));
-    });
-    cards.forEach((c) => { c.face.material.emissiveIntensity = lerp(LIT.card[0], LIT.card[1], now.cat[racks.indexOf(c.rack)]); });
-    // The lectern card shows only while a card has landed; in flight the wedge is bare.
-    pc.visible = held >= 0;
-    for (const [i, m] of faces) m.visible = i === held;
-    if (held >= 0) lecternFace(held).visible = true;
-    shown = held;
+  // Any change under way lands now: the hangs leaving go, the one hung is up and lit.
+  const settle = () => {
+    stop?.();
+    stop = null;
+    for (const h of leaving) { g.remove(h.group); h.dispose(); }
+    leaving = [];
+    if (current && !current.group.parent) g.add(current.group);
+    if (current) level(current, 1);
   };
-  const run = runner(ctx);
-  // The same state twice must not restart a move (the engine's contract): a target already set is skipped.
-  let target = null;
-  const update = (state, opts) => {
+
+  async function show(index) {
+    const my = ++token;
+    if (current?.index === index) return;
+    const next = await hang(index, my);
+    if (!next) return;
+    settle();
+    const old = current;
+    current = next;
+    level(next, 0);
+    const up = () => {
+      g.add(next.group);
+      stop = tween(MS.up, (k) => { level(next, k); if (k >= 1) stop = null; });
+    };
+    if (!old) { up(); return; }
+    leaving.push(old);
+    stop = tween(MS.down, (k) => {
+      level(old, 1 - k);
+      if (k < 1) return;
+      g.remove(old.group);
+      old.dispose();
+      leaving = leaving.filter((h) => h !== old);
+      up();
+    });
+  }
+
+  let lastKey = null;
+  const update = (state) => {
     const st = state?.projects ?? state ?? {};
     const open = findProject(list, st.open);
-    const held = open >= 0 ? open : 0;
     const hover = findProject(list, st.hover);
-    const to = {
-      u: list.map((_, i) => (i === held ? 1 : 0)),
-      h: list.map((_, i) => (i === hover ? 1 : 0)),
-      cat: racks.map((r) => (r.cat.id === st.category ? 1 : 0)),
-      tag: racks.map((r) => (r.cat.id === st.category || (hover >= 0 && list[hover].category === r.cat.id) ? 1 : 0)),
-    };
-    const key = JSON.stringify(to);
-    if (key === target) return;
-    target = key;
-    const from = { u: [...now.u], h: [...now.h], cat: [...now.cat], tag: [...now.tag] };
-    const flies = to.u.some((u, i) => u !== from.u[i]);
-    // The landing card's face is drawn before the tween starts, not inside one of its frames.
-    if (flies) lecternFace(held);
-    run(flies ? MS.fly : MS.light, (k) => {
-      const e = Math.min(1, Math.max(0, k));
-      for (const name of Object.keys(now)) now[name] = from[name].map((v, i) => lerp(v, to[name][i], e));
-      pose();
-    }, opts);
+    const cat = categories.find((c) => c.id === st.category);
+    const key = [open, hover, st.category ?? ''].join('|');
+    if (key === lastKey) return;
+    lastKey = key;
+    clearTimeout(hoverTimer);
+    if (open >= 0) want = open;
+    else if (hover >= 0) {
+      hoverTimer = setTimeout(() => { if (want !== hover) { want = hover; show(want); } }, HOLD_MS);
+      return;
+    } else if (cat && list[want]?.category !== cat.id) want = Math.max(0, list.findIndex((pr) => pr.category === cat.id));
+    show(want);
   };
-  update(ctx.state, { tween: null });
-  g.userData.update = update;
 
+  // The first hang is built before the build resolves, so the register's first frame has it.
+  {
+    const st = ctx.state?.projects ?? {};
+    const open = findProject(list, st.open);
+    want = open >= 0 ? open : 0;
+    lastKey = [open, -1, st.category ?? ''].join('|');
+    const my = ++token;
+    current = await hang(want, my);
+    if (current) {
+      g.add(current.group);
+      level(current, 1);
+    }
+  }
+  g.userData.update = update;
   return g;
 }

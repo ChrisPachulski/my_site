@@ -412,9 +412,21 @@ function lightScore(d, pose) {
   return d.intensity * Math.min(1, (d.reach / dist) ** 2);
 }
 
+// Registers are built one at a time. A build reads state the modules keep between awaits: setHour's
+// hour for the sky and the lights, and each station's `hero`, which build() sets for its mode and
+// this reads after build resolves. Two builds at once (a register built ahead while the other is
+// still building, a quick switch back) let the last one to start set both, so a day register
+// could come up with the night's hero lights.
+let buildTurn = Promise.resolve();
+function buildRoom(...args) {
+  const job = buildTurn.then(() => buildRoomNow(...args));
+  buildTurn = job.catch(() => {});
+  return job;
+}
+
 // One register of the room, built whole: shell, stations at their anchors, lights, environment,
 // the document camera's poses and the materials that breathe.
-async function buildRoom(renderer, mode, { hour, state, yieldEach, lightPool, tween }) {
+async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool, tween }) {
   const p = palette(mode);
   setHour(mode === 'day' ? hour : DEFAULT_HOUR);                   // the sky and the lights read it while they build
   const scene = new THREE.Scene();

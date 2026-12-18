@@ -1,0 +1,307 @@
+/* ═══════ WAYFINDING ═══════
+   Every way into the site shows what is behind it before it is opened (DESIGN.md, Wayfinding):
+   the page index at the hero's foot, the case files in Work, and the archive in Writing. */
+
+/* ── The page index: the hero's foot ── */
+.page-index {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 660px; margin-top: 40px;
+  border-top: 1px solid var(--line-bright); border-bottom: 1px solid var(--line);
+}
+.pi-cell {
+  position: relative; display: grid; grid-template-rows: 96px auto auto; align-content: start; gap: 6px;
+  padding: 16px 16px 14px 0; color: var(--ink); text-decoration: none; min-width: 0;
+}
+.pi-cell + .pi-cell { padding-left: 18px; border-left: 1px solid var(--line); }
+.pi-cell::after {                                       /* the hover wash, under the whole cell */
+  content: ""; position: absolute; inset: 0 0 0 -1px; background: var(--accent-soft); opacity: 0;
+  transition: opacity 0.2s cubic-bezier(.2,.7,.2,1); pointer-events: none;
+}
+.pi-cell:first-child::after { left: -14px; }
+.pi-cell:is(:hover, :focus-visible)::after { opacity: 1; }
+.pi-cell:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.pi-label {
+  display: flex; align-items: baseline; gap: 8px;
+  font-family: var(--serif); font-size: 1.625rem; line-height: 1.05; letter-spacing: var(--tracking-tight);
+  transition: color 0.2s;
+}
+.pi-num { font-family: var(--mono); font-size: var(--text-mini); letter-spacing: var(--tracking-label); color: var(--accent); }
+.pi-what { font-family: var(--mono); font-size: var(--text-mini); line-height: 1.45; color: var(--ink-mute); }
+.pi-cell:is(:hover, :focus-visible) .pi-label { color: var(--accent); }
+.pi-cell:is(:hover, :focus-visible) .pi-what { color: var(--ink-dim); }
+.pi-pic { position: relative; align-self: end; height: 84px; z-index: 1; }
+
+/* The work: a hand of its case files. At rest they lie stacked; hover or focus fans them out from a
+   point under the hand (avatar fan-out), and the one under the pointer lifts. The fan's width is
+   held by the cell, so nothing beside it moves. */
+.pi-hand { --fan: 2.2deg; --step: 9px; width: 100%; }
+.pi-hand > span {
+  position: absolute; bottom: 0; left: calc(50% - 30px); width: 60px; height: 84px;
+  border-radius: 4px; overflow: hidden; border: 1px solid var(--line-bright); background: var(--bg-card);
+  transform-origin: 50% 190%;
+  transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * var(--step))) rotate(calc((var(--i) - (var(--n) - 1) / 2) * var(--fan)));
+  transition: transform 0.34s cubic-bezier(.2,.7,.2,1), translate 0.2s cubic-bezier(.2,.7,.2,1), border-color 0.2s;
+}
+.pi-hand > span img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pi-cell:is(:hover, :focus-visible) .pi-hand { --fan: 5deg; --step: 10px; }
+.pi-cell:is(:hover, :focus-visible) .pi-hand > span { border-color: color-mix(in oklab, var(--accent) 60%, var(--line-bright)); }
+.pi-hand > span:hover { translate: 0 -10px; border-color: var(--accent); }
+
+/* The resume: its git log, one line per commit as long as the commit's bullet list, HEAD on top. */
+.pi-graph { display: grid; align-content: end; gap: 5px; width: min(100%, 150px); padding-left: 2px; }
+.pi-graph::before {                                     /* the rail */
+  content: ""; position: absolute; left: 5px; top: 6px; bottom: 6px; width: 1px; background: var(--line-bright);
+}
+.pi-graph > span { position: relative; height: 7px; display: block; }
+.pi-graph > span::before {                              /* the commit */
+  content: ""; position: absolute; left: 0; top: 0; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--bg); border: 1px solid var(--ink-mute); transition: border-color 0.2s, background-color 0.2s;
+  transition-delay: calc(var(--i) * 30ms);
+}
+.pi-graph > span::after {                               /* its message */
+  content: ""; position: absolute; left: 16px; top: 2px; height: 3px; width: calc(var(--b) * (100% - 16px));
+  background: var(--line-bright); transform-origin: left; transition: background-color 0.2s, transform 0.3s cubic-bezier(.2,.7,.2,1);
+  transition-delay: calc(var(--i) * 30ms);
+}
+.pi-graph > span[data-head]::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px var(--accent-soft); }
+.pi-graph > span[data-head]::after { background: color-mix(in oklab, var(--accent) 55%, var(--line-bright)); }
+.pi-cell:is(:hover, :focus-visible) .pi-graph > span::before { border-color: var(--accent); }
+.pi-cell:is(:hover, :focus-visible) .pi-graph > span::after { background: color-mix(in oklab, var(--accent) 45%, var(--line-bright)); }
+
+/* The writing: its posts per year, the latest year lit. */
+.pi-bars { display: flex; align-items: flex-end; gap: 4px; width: min(100%, 150px); }
+.pi-bars > span {
+  flex: 1; height: 100%; background: color-mix(in oklab, var(--ink-mute) 70%, transparent);
+  transform-origin: bottom; transform: scaleY(var(--h));
+  transition: transform 0.3s cubic-bezier(.2,.7,.2,1), background-color 0.2s; transition-delay: calc(var(--i) * 18ms);
+}
+.pi-bars > span[data-none] { transform: scaleY(0.03); background: var(--line-bright); }
+.pi-bars > span:last-child { background: var(--accent); }
+.pi-cell:is(:hover, :focus-visible) .pi-bars > span:not([data-none]) { background: var(--accent); }
+
+@media (max-width: 540px) {
+  .page-index { margin-top: 32px; }
+  .pi-cell { grid-template-rows: 72px auto auto; padding: 12px 10px 12px 0; gap: 4px; }
+  .pi-cell + .pi-cell { padding-left: 10px; }
+  .pi-pic { height: 64px; }
+  .pi-label { font-size: 1.25rem; flex-direction: column; gap: 2px; }
+  .pi-hand > span { width: 44px; height: 62px; left: calc(50% - 22px); }
+  .pi-hand { --step: 6px; --fan: 1.6deg; }
+  .pi-cell:is(:hover, :focus-visible) .pi-hand { --step: 7px; --fan: 3.5deg; }
+  .pi-graph { gap: 3px; }
+  .pi-graph > span { height: 6px; }
+  .pi-graph > span::before { width: 6px; height: 6px; }
+  .pi-graph::before { left: 4.5px; }
+  .pi-bars { gap: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-hand > span, .pi-graph > span::before, .pi-graph > span::after, .pi-bars > span, .pi-cell::after { transition: none; }
+  .pi-hand > span:hover { translate: none; }
+}
+
+/* ── Work: the case files ──
+   Each case study is a card with its own picture, what it is, and its first numbers; the whole card
+   opens the case study, which unrolls under its row across the grid (lib/flip.js). While one is
+   open the other cards step back. The first card leads across the width, and so does the last when
+   it would stand alone. */
+#portfolio .case-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 16px;
+  background: none; border: 0; border-radius: 0; overflow: visible; backdrop-filter: none;
+}
+#portfolio .project-row {
+  display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; min-width: 0;
+  grid-template-columns: none;
+  background: color-mix(in oklab, var(--bg-card) 94%, transparent);
+  border: 1px solid color-mix(in oklab, var(--line-bright) 80%, transparent); border-radius: 6px; overflow: hidden;
+  transition: border-color 0.2s, background-color 0.25s, box-shadow 0.25s, opacity 0.3s cubic-bezier(.2,.7,.2,1);
+}
+#portfolio .project-row::before { content: none; }
+#portfolio .project-row:hover { background: color-mix(in oklab, var(--bg-elev) 90%, transparent); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), 0 0 28px var(--accent-soft); }
+#portfolio .project-row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), 0 0 28px var(--accent-soft); }
+#portfolio .project-row.expanded { border-color: var(--accent); background: color-mix(in oklab, var(--bg-elev) 92%, transparent); }
+#portfolio .case-grid[data-open] > .project-row:not(.expanded, :hover, :focus-visible) { opacity: 0.5; }
+
+#portfolio .pcover { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--bg-deep); border-bottom: 1px solid var(--line); }
+#portfolio .pcover img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; transition: transform 0.5s cubic-bezier(.2,.7,.2,1); }
+#portfolio .project-row:hover .pcover img { transform: scale(1.03); }
+#portfolio .pcover .pidx {
+  position: absolute; left: 12px; top: 12px; padding: 4px 8px; border-radius: 2px;
+  font-family: var(--mono); font-size: var(--text-mini); letter-spacing: var(--tracking-label); color: var(--ink);
+  background: color-mix(in oklab, var(--bg) 88%, transparent); border: 1px solid var(--line-bright);
+}
+#portfolio .project-row:is(:hover, .expanded) .pidx { color: var(--accent); border-color: var(--accent); }
+
+#portfolio .pbody { display: flex; flex-direction: column; gap: 10px; flex: 1; padding: 18px 20px 16px; min-width: 0; }
+#portfolio .pbody .tag { font-family: var(--mono); font-size: var(--text-mini); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--accent); padding: 0; border: 0; }
+#portfolio .ptitle { font-family: var(--serif); font-size: 1.5rem; line-height: 1.12; letter-spacing: var(--tracking-tight); color: var(--ink); text-wrap: balance; transition: color 0.2s; }
+#portfolio .project-row:is(:hover, .expanded) .ptitle { color: var(--accent); }
+#portfolio .pabout { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+#portfolio .pdesc { margin: 0; font-family: var(--sans); font-size: var(--text-body-xs); line-height: 1.55; color: var(--ink-dim); }
+#portfolio .pnums { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+#portfolio .pnums > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 6px; padding-right: 12px; min-width: 0; container-type: inline-size; }
+#portfolio .pnums > div + div { padding-left: 12px; border-left: 1px solid var(--line); }
+#portfolio .pnums dd { margin: 0; font-family: var(--serif); font-size: min(2rem, 38cqi); line-height: 1; white-space: nowrap; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+#portfolio .pnums dt { font-family: var(--mono); font-size: var(--text-mini); line-height: 1.35; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-mute); }
+html[data-vibe="cyberpunk"] #portfolio .pnums dd { font-family: var(--display); font-weight: 600; font-size: min(1.5rem, 30cqi); text-shadow: 0 0 12px var(--accent-soft); letter-spacing: var(--tracking-snug); }
+#portfolio .project-row .pmeta {
+  display: flex; align-items: center; gap: 12px; margin-top: 4px; padding-top: 12px; border-top: 1px dashed var(--line);
+  font-family: var(--mono); font-size: var(--text-mini); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-dim);
+}
+#portfolio .project-row .pmeta .pshots { margin-left: auto; color: var(--ink-mute); }
+#portfolio .project-row .pmeta .pchevron { font-size: 1rem; line-height: 1; }
+#portfolio .project-row .pmeta > :first-child { color: var(--accent); }
+#portfolio .project-row.expanded .pchevron { transform: rotate(90deg); }
+
+/* The lead: picture on the left, the case on the right. */
+#portfolio .project-row.wide { grid-column: 1 / -1; flex-direction: row; }
+#portfolio .project-row.wide .pcover img { object-position: 50% 50%; }   /* a squarer frame: the cover's middle */
+#portfolio .project-row.wide .pcover { flex: 0 0 56%; aspect-ratio: auto; min-height: 300px; border-bottom: 0; border-right: 1px solid var(--line); }
+#portfolio .project-row.wide .pbody { padding: 22px 24px 18px; }
+#portfolio .project-row.wide .ptitle { font-size: 1.75rem; }
+
+/* The open case study takes the grid's width, under its card's row. */
+#portfolio .case-grid > .project-detail { grid-column: 1 / -1; border: 1px solid var(--accent); border-radius: 6px; }
+
+@media (max-width: 760px) {
+  #portfolio .case-grid { grid-template-columns: minmax(0, 1fr); }
+  #portfolio .project-row.wide { flex-direction: column; }
+  #portfolio .project-row.wide .pcover { flex: none; aspect-ratio: 16 / 9; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  #portfolio .case-grid > .project-detail { padding: 0 20px 24px; }
+}
+/* A phone keeps every word of a card and gives up height where nothing is lost: a wider cover
+   strip and a tighter foot. */
+@media (max-width: 540px) {
+  #portfolio .pcover, #portfolio .project-row.wide .pcover { aspect-ratio: 5 / 2; }
+  #portfolio .project-row .pmeta { margin-top: 0; padding-top: 10px; }
+  #portfolio .case-grid { gap: 12px; }
+  #portfolio .pbody, #portfolio .project-row.wide .pbody { padding: 16px 16px 14px; gap: 8px; }
+  #portfolio .pabout { gap: 12px; }
+  #portfolio .ptitle, #portfolio .project-row.wide .ptitle { font-size: 1.375rem; }
+}
+/* In the room's split the column is the container (world.css). */
+@container doc (max-width: 660px) {
+  #portfolio .case-grid { grid-template-columns: minmax(0, 1fr); }
+  #portfolio .project-row.wide { flex-direction: column; }
+  #portfolio .project-row.wide .pcover { flex: none; aspect-ratio: 16 / 9; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #portfolio :is(.project-row, .pcover img, .ptitle, .pidx, .pchevron) { transition: none; }
+  #portfolio .project-row:hover .pcover img { transform: none; }
+}
+
+/* ── Writing: the four to start with, then the archive by year ── */
+.writing-featured { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 8px 0 64px; }
+.writing-featured > * { min-height: 280px; border: 1px solid var(--line); border-radius: 6px; }
+/* Two up, a tile is narrower than the wide tile it was drawn for (featured.css): under a 1000 px
+   grid it takes the compact form the phone and the room's column use (world.css, doc 716 px), so its
+   badge never sits on its first line. */
+.writing-featured { container: featured / inline-size; }
+@container featured (max-width: 1000px) {
+  .featured-tile { padding: 48px 22px 22px; gap: 10px; }
+  .featured-tile h3 { font-size: 1.0625rem; line-height: 1.3; }
+  .featured-tile .cats { margin-top: 0; }
+  .featured-tile .badge { top: 12px; right: 12px; font-size: 0.6875rem; padding: 3px 7px; }
+  .research-loop-card .loop-svg, .autoloop-card .autoloop-svg, .coin-flip-card .roc-svg, .emerald-exchange-card .kraken-svg { inset: 0; width: 100%; height: 100%; }
+  .research-loop-card h3, .autoloop-card h3, .coin-flip-card h3, .emerald-exchange-card h3 { max-width: none; }
+  .research-loop-card .loop-svg, .autoloop-card .autoloop-svg { opacity: 0.18; }
+  .research-loop-card .loop-node .loop-label { display: none; }
+  .research-loop-card .iter-counter { position: relative; left: auto; bottom: auto; }
+  .coin-flip-card .roc-svg { opacity: 0.22; }
+  .coin-flip-card :is(.roc-caption, .roc-fused-label, .roc-ranker-label) { display: none; }
+  .coin-flip-card .coinflip-marker__bracket, .emerald-exchange-card .exchange-marker__bracket { font-size: 0.875rem; text-shadow: none; }
+  .featured-tile .meta > * { white-space: nowrap; }
+  .emerald-exchange-card .kraken-svg { opacity: 0.32; }
+}
+html[data-theme="light"] .writing-featured .research-loop-card .loop-svg { opacity: 0.4; }
+@media (max-width: 780px) {
+  .writing-featured { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 48px; }
+  .writing-featured > * { min-height: 0; }                /* one column: each tile as tall as its words */
+}
+
+.archive-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px 32px;
+  padding-bottom: 14px; border-bottom: 1px solid var(--line-bright);
+}
+.archive-title { margin: 0; font-family: var(--serif); font-size: var(--text-h3); font-weight: 400; line-height: 1.05; letter-spacing: var(--tracking-tight); }
+.archive-title span { display: block; margin-top: 10px; font-family: var(--mono); font-size: var(--text-mini); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-mute); }
+
+/* The year chart: a bar per year, the filled part the posts the topic in view keeps. */
+.year-chart ol { display: flex; align-items: flex-end; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.year-chart li { width: 34px; }
+.year-chart :is(a, li > span) {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0 2px; border-radius: 2px;
+  font-family: var(--mono); font-size: var(--text-mini); color: var(--ink-mute); text-decoration: none; font-variant-numeric: tabular-nums;
+}
+.year-chart a { cursor: pointer; }
+.yc-bar { position: relative; display: block; width: 18px; height: 64px; }
+.yc-bar::before {                                       /* every post that year */
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--all) * 100%);
+  background: color-mix(in oklab, var(--ink-mute) 26%, transparent);
+}
+.yc-bar > span {                                        /* the ones in view */
+  position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background: var(--accent);
+  transform-origin: bottom; transform: scaleY(var(--n)); transition: transform 0.4s cubic-bezier(.2,.7,.2,1);
+}
+.year-chart li[data-empty] .yc-bar::before { height: 1px; background: var(--line-bright); }
+.year-chart a:is(:hover, :focus-visible) { color: var(--accent); background: var(--accent-soft); outline: none; }
+.year-chart a:focus-visible { box-shadow: 0 0 0 1px var(--accent); }
+.yc-y { letter-spacing: 0.02em; }
+
+/* The list: a year, then its posts, one line each. */
+.writing-list { position: relative; display: grid; }
+.writing-list[hidden] { display: none; }                 /* a search with no match hides the list */
+.archive-year { display: flex; align-items: baseline; gap: 14px; margin: 0; padding: 30px 0 12px; border-bottom: 1px solid var(--line); font-weight: 400; scroll-margin-top: 16px; }  /* under html's 80 px scroll-padding */
+.archive-year > button {
+  display: flex; align-items: baseline; gap: 14px; width: 100%; margin: 0; padding: 0;
+  background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.ay-y { font-family: var(--serif); font-size: 2.5rem; line-height: 0.9; letter-spacing: var(--tracking-tight); color: var(--ink); }
+html[data-vibe="cyberpunk"] .ay-y { font-family: var(--display); font-weight: 600; font-size: 1.875rem; letter-spacing: var(--tracking-snug); }
+.ay-n { font-family: var(--mono); font-size: var(--text-mini); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-mute); }
+.ay-act {
+  margin-left: auto; align-self: center; padding: 7px 12px; border: 1px solid var(--line-bright); border-radius: 2px;
+  font-family: var(--mono); font-size: var(--text-mini); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-dim);
+  transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+}
+.archive-year > button:is(:hover, :focus-visible) .ay-act { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.archive-year > button:is(:hover, :focus-visible) .ay-y { color: var(--accent); }
+.archive-year > button:focus-visible { outline: 1px solid var(--accent); outline-offset: 6px; border-radius: 2px; }
+.archive-year[data-shut] { padding-top: 18px; }
+.archive-year[data-shut] .ay-y { color: var(--ink-dim); }
+
+.post-row {
+  position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: baseline; gap: 16px;
+  padding: 14px 14px 14px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; cursor: pointer;
+  transition: background-color 0.2s;
+}
+.post-row:hover { background: var(--accent-soft); }
+.post-row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; background: var(--accent-soft); }
+.post-mon { padding-left: 10px; font-family: var(--mono); font-size: var(--text-mini); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-mute); }
+.post-title { margin: 0; font-family: var(--serif); font-size: 1.1875rem; font-weight: 400; line-height: 1.25; letter-spacing: var(--tracking-snug); transition: color 0.2s; }
+.post-row:is(:hover, :focus-visible) .post-title { color: var(--accent); }
+.post-cats { margin-top: 5px; font-family: var(--mono); font-size: var(--text-mini); letter-spacing: 0.04em; color: var(--ink-mute); }
+.post-read { font-family: var(--mono); font-size: var(--text-mini); color: var(--ink-mute); white-space: nowrap; }
+/* A shut year's posts stay in the markup and hide only while script runs, so a reader without
+   JavaScript and a crawler get every one. */
+@media (scripting: enabled) {
+  .writing-list > .post-row[data-shut] { display: none; }
+}
+@media (max-width: 640px) {
+  .archive-head { grid-template-columns: minmax(0, 1fr); }
+  .year-chart ol { justify-content: space-between; }
+  .year-chart li { width: auto; flex: 1; }
+  .post-row { grid-template-columns: 40px minmax(0, 1fr); gap: 10px; padding: 12px 8px 12px 0; }
+  .post-title { font-size: 1.0625rem; }
+  .archive-year { padding-top: 24px; }
+  .post-mon { padding-left: 4px; }
+  .post-cats { padding-right: 52px; }
+  .post-read { position: absolute; right: 8px; bottom: 15px; }
+  .ay-y { font-size: 2rem; }
+}
+@container doc (max-width: 600px) {
+  .wrap .archive-head { grid-template-columns: minmax(0, 1fr); }
+  .wrap .writing-featured { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.yc-bar > span, .post-row, .post-title, .ay-act) { transition: none; }
+}

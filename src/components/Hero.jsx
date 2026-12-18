@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import MagicCardFace from './MagicCardFace.jsx';
+import PageIndex from './PageIndex.jsx';
 import { ROLE, HERO } from '../content/site.js';
 import { emit, isLive, notLive, watchLive } from '../world/bridge.js';
 
@@ -114,7 +115,7 @@ function Hero() {
       <div className="hero-ignite" aria-hidden="true" />
       <div className="wrap">
         <div className="hero-grid">
-          <div>
+          <div className="hero-copy">
             <h1 className="hero-headline hl">
               <span className="sub">{ROLE}</span>
               <span className="hl-line" style={{ '--d': '0.1s' }}>{HERO.headline[0].before}<span className="italic ignite" style={{ '--di': '0.4s' }}>{HERO.headline[0].pivot}</span></span>
@@ -132,6 +133,7 @@ function Hero() {
                 {live && Hud ? <Hud /> : WALK_SLOT}
               </div>
             </div>
+            <PageIndex />
           </div>
           <div className="hl-card">
             <HeroTerminal />

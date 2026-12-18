@@ -79,8 +79,9 @@ them and when the camera is on it (Phase 7):
 - **Fit** (`fit()` in `engine.js`; Phase 8). Each station declares a `subject`, a box (or several)
   in its own frame round the props that carry its section, beside its `cams`. `World.jsx`
   measures the room side of the screen per section, `regionsAt()`:
-  - the viewport less the nav, and less the section's column or the solid scrim beside it
-    (`--world-solid`) where that is wider;
+  - the viewport less the nav, and less the section's column and its scrim's short fade (the
+    solid scrim, `--world-solid`, stops at the column's edge and `--world-fade`, 40 to 96 px, ends
+    it, so the room's side is everything beside the fade at any width and no prop sits under it);
   - for the match, the part left of its dock;
   - then it passes these to `engine.setRegions()` on every scroll frame (a no-op unless they changed).
 
@@ -158,7 +159,7 @@ A station is a module in `src/world/stations/` that exports:
 - `build(ctx)`: returns a `THREE.Group`, or a promise of one; the engine awaits it. The group is
   built in the station's local frame, and the engine places it at the station's anchor
   (`shell.anchors()`). For a bay, that frame has the mouth's centre on the floor at the origin, the
-  bay running back to z = -3.5, and the visitor at +z. The card, the resume gallery and the sky use the
+  bay running back to z = -3.5, and the visitor at +z. The card, the resume station (graph and gallery) and the sky use the
   world frame.
 - `cams`: `walk` and `close` are required (`index.js` checks). Two others matter:
   - `doc` is required for a station on the document rail. It is also the education bay's pose
@@ -175,10 +176,14 @@ A station is a module in `src/world/stations/` that exports:
 - `subject` (optional): what the `doc` camera fits to the room side of the screen (Phase 8).
   It is a box `{ min, max }`, or an array of boxes, given in the same frame as `build`'s group:
   - the station's local frame for a bay;
-  - the world frame for the card and the resume gallery.
+  - the world frame for the card and the resume station's career graph.
 
   Several boxes fit the union of their corners. They are for props apart from each other, or along
   a curve, where one box would be mostly the empty space between them.
+  - **Box the props, not the bay.** The box is round the things that carry the section (the book,
+    the cabinet, the balance, the pictures, the graph, the sheet), tight to them. The floor, the
+    walls and the depth between the mouth and the back wall are not the subject: a box round them is filled to 84% instead, and on
+    a wide screen the props become a fifth of the room's side with their type under 8 px at 2560.
   - **Who reads it.** When a room is built, `engine.js` (`buildRoom`) turns it into world
     corners. `fit()` then aims the `doc` pose at their centre and sets the focal length and lens
     shift from the region `World.jsx` measures. `storyboard/qa-rail.mjs framing` reads the same
@@ -220,8 +225,9 @@ bridge state:
 - Stations use 180 to 320 ms.
 
 **`object.userData.docHide = true`** hides that object while the document camera is on the
-station, where the page sets the same words beside the frame. Projects, writing and contact use
-it.
+station, where the page sets the same words beside the frame. About (the headline page), skills
+(the headline over the cabinet) and resume (the gallery plaques' faces and the frieze over the
+door) use it.
 
 ## The bridge
 
@@ -240,12 +246,12 @@ The canvas stays `pointer-events: none` in document mode: the page's own control
 |---|---|---|---|
 | card | `flipped`, `tilt {x, y}` each -1..1; `eye {x, y, z}` or null | the hero card; `eye` from walk mode's controller alone | turns over; leans toward the pointer; in walk mode turns to the eye and sizes itself by its distance |
 | about | `fact` (row index or null) | the About fact rows | lifts that row on the grimoire |
-| skills | `row` (index or null) | the skills rows | lifts that vessel's label |
-| engine | `step` (index or null) | the MTGBAN pipeline nodes | lights that stage's lamp |
-| projects | `category`, `hover`, `open` (slugify(title) or null) | the project tabs and rows | lights the rack, lifts the card, moves the open one to the lectern |
-| resume | `view` ('experience' or 'education'), `commit` (hash or null) | the resume tabs and commit cards | lights that plaque; the Education view moves the camera to the education bay, whose plaques light by the same `commit` |
-| writing | `hover` (post slug or null), `topic` (topic id or null) | the post cards and the topic filter | lifts and lights that cover; dims the other covers and recounts the year strip |
-| contact | `focus`, `sent` | the contact form | lights the slot's brackets while the form has focus; drops a letter when the message is sent |
+| skills | `row` (index or null) | the skills proof grid | lights that cubby of the proof cabinet, brings its objects forward and steps the other five back |
+| engine | `step` (index or null) | the MTGBAN pipeline nodes | nothing: the balance takes no state and never moves (`stations/engine.js`) |
+| projects | `category`, `hover`, `open` (slugify(title) or null) | the project tabs and case cards | hangs a case study's pictures on the exhibit wall: the open one, else the one the pointer rests on, else the first of the category; the lights go down on the old pictures and up on the new |
+| resume | `view` ('experience' or 'education'), `commit` (hash or null) | the resume tabs and commit cards | lights that commit's sleeve, node, tablet and tags on the career graph (HEAD when none) and its plaque on the gallery; the Education view moves the camera to the education bay, whose plaques light by the same `commit` |
+| writing | `hover` (post slug or null), `topic` (topic id or null) | the post tiles, archive rows and topic filter | sets the pointed post on the broadside once the pointer settles (a 260 ms crossfade); at rest the newest post, or the newest in the chosen topic |
+| contact | `focus`, `sent`, `name`, `email`, `msg` (only their lengths are read) | the contact form | focus brings the card a little toward the visitor; typing warms the ring and the card's glow as the message grows; sending turns the card once, back and round to its face. What is typed is never drawn. |
 | table | `{ phase, turn, life, hand, board, stack, last, open }` | GhostMatch, through `table-state.js` | shows the match: the same cards, life totals and turn as the DOM game; a match left before its end sends the table back to its staged position |
 
 ## Walk mode
@@ -524,23 +530,22 @@ What `LIMITS` holds, each with the file the room fixes it in:
 |---|---|
 | `landings` | at most 7 entries in `EXPERIENCE`, one per gallery landing (`shell.js`); a commit's text has no length limit: its plaque wraps the role, narrows a wide line and scales the whole commit down until it fits the band the mount leaves open (`stations/resume.js`) |
 | `educationPlaques` | 1 to 5 entries in `EDUCATION`, on the education bay's wall |
-| `lecternRack` | at most 8 Open source projects; the other categories' racks within the vault's 4.7 m lower tier (`projects.js`) |
-| `writingLedge` | exactly 4 `FEATURED_SLUGS`, and at least 4 other posts for the upper ledge (`writing.js`) |
-| `contact` | at most 3 contact facts, the email first, each value and the email under the slot within the wall (`contact.js`) |
+| `hang` | at most 9 shots a project, and at least a shot or a cover, for the exhibit wall; at most 10 projects (`projects.js`) |
+| `graph` | every `EXPERIENCE` date readable as "Mon YYYY to Mon YYYY", "YYYY to YYYY" or "... to present"; no more than 2 commits beside HEAD's line at once (`resume.js`) |
 | `cardType`, `cardMana` | the card's type line within 352 px; mana symbols the face has pips for: a number, U, R, W or B (`_cardface.js`) |
 | `table` | every card the scripted match can put down is in `cards.js`; per side at most 6 lands, 5 permanents, a hand of 10; a stack of 8 (`table.js`) |
 | `about` | "one" to "four" dachshunds in the About copy; fact keys of 10 characters or fewer; fact rows that fit the grimoire's right page at its smallest type, `FIT_MIN` (exact: the face is mono); headline about 70 and first paragraph about 600 characters (estimates) (`about.js`) |
-| `skills` | 1 to `MAX_ROWS` (6) skills; names of about 10 characters (an estimate) (`skills.js`) |
-| `engine` | 1 to `LIMITS.stages` (5) pipeline stages and at most `LIMITS.stats` (3) stats; stage, stat and dag text within estimated legibility floors (`stations/engine.js`) |
+| `skills` | 1 to `MAX_ROWS` (6) skills, one cubby each (`skills.js`) |
+| `skills` (proof) | each proof figure a count or a version the cabinet can make as things, within a board's top line at its smallest type, and spans and fields within a track and a field (`skills.js`, `src/lib/skillProof.js`) |
 
-The study, bench and MTGBAN numbers are exported by those stations, which compute them from their
+The study and cabinet numbers are exported by those stations, which compute them from their
 own geometry, and `content.js` imports them, so the check and the layout cannot drift apart. The
 lines marked as estimates are ceilings with margin for proportional type that the check cannot measure.
 
 Widths are checked only for mono text, whose advance (0.6 em for JetBrains Mono) needs no font
-file. Text set in Inter Tight or Instrument Serif (the card's rules and name, the contact lede,
-cover titles, the table cards' rules) is not measured: plain node has no canvas. The About page
-and the MTGBAN case carry character-count estimates instead, as above.
+file. Text set in Inter Tight or Instrument Serif (the card's rules and name, the broadside's
+post, the table cards' rules) is not measured: plain node has no canvas. The About page carries
+character-count estimates instead, as above.
 The hero card's face repeats the page's card, so an overflow there shows on the page too, and the
 table cards clip at four lines.
 
@@ -663,8 +668,8 @@ Last measured values, by the orchestrator on the final production build (`implem
 | Night frame, document mode | 16.7 ms p95, under 400 draw calls | **missed by 0.1 ms**: frame interval p95 16.8 ms (median 8.3); render with a forced GPU sync p95 20.1 ms; at most 235 draw calls. It holds 60 fps and drops some 120 Hz frames. |
 | Day frame | 16.7 ms p95 | frame interval p95 9.5 ms, render p95 8.8 ms; at most 212 draw calls |
 | Walk mode frame | 16.7 ms p95 | p95 9.0 to 9.9 ms walking, dragging and gliding; one long task of 119 ms at entry |
-| One prop | 300 kB, 12,000 triangles | largest `engine-plinth.glb`, 252,760 B, 7,836 triangles |
-| All props | 2.5 MB, 90,000 triangles | 11 GLBs, 1,113,368 B, 30,176 triangles (counted on disk) |
+| One prop | 300 kB, 12,000 triangles | largest now `table.glb`, 121,484 B (measured 2026-12-17 after the vitrine, bench and vault props were removed; triangles not recounted) |
+| All props | 2.5 MB, 90,000 triangles | 4 GLBs, 364,976 B on disk (2026-12-17, after seven unused props were removed; triangles not recounted) |
 | Stills | 250 kB each | 91 to 131 kB |
 | Memory, room live, all browser processes | master + 600 MB | **missed by about 50 MB**: master 446 MB, the room 1,098 MB at rest (+652 MB). After a scroll, 1,211 MB; master grows too (Chrome's tile cache), so like for like the room is +620 to +700 MB. Before Phase 5: 3,697 MB. |
 | Idle | no frames without input, apart from the breath at 12 fps or less | the breath at 10 fps, night and day |

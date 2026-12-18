@@ -136,14 +136,15 @@ function homePageHtml(posts) {
   return `
 <main class="prerender-home" data-prerender="home">
   <header class="prerender-hero">
-    <p class="prerender-eyebrow">Senior Economic Analyst · Wizards of the Coast</p>
+    <p class="prerender-eyebrow">Agent Systems · Data Platforms</p>
     <h1>Chris Pachulski</h1>
     <p class="prerender-lede">
-      I'm Chris Pachulski. I turned a hobby into a career: co-founded MTGBAN,
-      a Magic: The Gathering arbitrage engine that grew to 500+ subscribers,
-      while spending 7+ years shipping analytics pipelines across five industries
-      for Ad.Net, Mozilla, SPINS, and Providencia. Now I'm a Senior Economic Analyst
-      at Wizards of the Coast, working on the game I built a business around.
+      I'm Chris Pachulski. Seven years building production data platforms across five
+      industries, plus MTGBAN, the Magic: The Gathering arbitrage engine I co-founded.
+      Now I build agent systems, eval benchmarks, and the verification gates they have
+      to pass: a coding loop that can't merge its own PRs, a doc judge benchmarked on
+      2,100 pairs, and a validator built to break every result before a person signs off.
+      By day I'm a Senior Economic Analyst at Wizards of the Coast.
     </p>
     <p class="prerender-links">
       <a href="mailto:pachun95@gmail.com">pachun95@gmail.com</a> ·
@@ -153,27 +154,27 @@ function homePageHtml(posts) {
   </header>
   <section id="portfolio-static">
     <h2>Case studies</h2>
-    <p>A curated list of the work I'd show you over coffee — analytics platforms,
-    revenue models, and the data systems behind them.</p>
+    <p>A curated list of the work I'd show you over coffee. Agent orchestration,
+    LLM eval benchmarks, binary translation, and software I built on my own time and still run.</p>
   </section>
   <section id="resume-static">
     <h2>Seven years of shipping</h2>
-    <p>Analytics, BI, and data engineering across ad-tech, consumer, gaming,
+    <p>Data platforms, pipelines, and internal tooling across ad-tech, consumer, gaming,
     and CPG: Ad.Net, Mozilla, SPINS, Providencia, and Wizards of the Coast.
-    Python, SQL, R, BigQuery, dbt, Airflow.</p>
+    Pipelines, warehouses, MCP servers, and tie-outs to the published numbers, in SQL, Python and R on Snowflake, Databricks and BigQuery.</p>
   </section>
   <section id="writing-static">
     <h2>Field notes from the warehouse</h2>
-    <p>${posts.length} posts on Python, R, SQL, BigQuery, Claude Code, and
-    applied analytics.</p>
+    <p>${posts.length} posts on agent systems, LLM evals, Python, SQL, R, and
+    production data platforms.</p>
     <ul class="prerender-writing-list">
         ${writingItems}
     </ul>
   </section>
   <section id="contact-static">
     <h2>Let's go.</h2>
-    <p>Hiring for analytics, BI, or data-engineering work? Need help designing a
-    warehouse from scratch, or rescuing one that's on fire? I answer every
+    <p>Hiring for Staff agent systems, AI tooling, or data platform work? Building agents
+    into a data or engineering org and want the verification gates built first? I answer every
     genuine email at <a href="mailto:pachun95@gmail.com">pachun95@gmail.com</a>.</p>
   </section>
 </main>`;

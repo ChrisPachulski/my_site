@@ -87,8 +87,21 @@
    rules below are the site's own narrow-window rules re-keyed to it. */
 @media screen and (forced-colors: none) and (min-width: 1040px) {
   :root[data-world-split] {
-    --world-doc-w: min(56vw, calc(743px + max(32px, 4.4vw)));
-    --world-solid: max(50vw, var(--world-doc-w));
+    /* Past 1600 px the page side grows with the window, as the room does: the root size runs
+       from 100% at 1600 px to 112.5% at 2560 (18 px body text where it was 16), and the
+       column's base width is in rem so it grows with its type. Under 1600 px nothing changes.
+       The doc container rules below are in rem for the same reason: they switch where they did
+       relative to the type. */
+    font-size: clamp(100%, calc(100% + (100vw - 1600px) / 480), 112.5%);
+    --world-doc-w: min(56vw, calc(46.4375rem + max(32px, 4.4vw)));
+    /* The scrim is solid under the column and no further. It used to be at least half the
+       window, which from about 1630 px up left a band of solid scrim with nothing on it between
+       the column and the room (424 px at 2560) and fitted each station into half the window
+       instead of everything beside the column (World.jsx regionsAt reads this). */
+    --world-solid: var(--world-doc-w);
+    /* The side scrim's fade into the room. regionsAt fits each station beside it, never under it:
+       a 14vw fade (242 px at 1728) laid the day scrim's 92% over the edge of the subject. */
+    --world-fade: clamp(40px, 4vw, 96px);
   }
   :root[data-world-split] main > section > .wrap {
     container: doc / inline-size;
@@ -103,14 +116,13 @@
   }
 
   /* Side scrims: the page colour under the column, fading out before the
-     station, mirrored for right columns. Solid under the whole column (half
-     the window, or the column where it is wider, up to about 1580 px windows),
-     gone 14vw further on. */
-  :root[data-world-split] main > section:not(.gm-root) { background: linear-gradient(to right, var(--world-side) 0, var(--world-side) var(--world-solid), transparent calc(var(--world-solid) + 14vw)); }
-  :root[data-world-split] :is(#about, #feature, #resume, #contact) { background: linear-gradient(to left, var(--world-side) 0, var(--world-side) var(--world-solid), transparent calc(var(--world-solid) + 14vw)); }
+     station, mirrored for right columns. Solid under the whole column, gone
+     --world-fade further on, where the station's region starts. */
+  :root[data-world-split] main > section:not(.gm-root) { background: linear-gradient(to right, var(--world-side) 0, var(--world-side) var(--world-solid), transparent calc(var(--world-solid) + var(--world-fade))); }
+  :root[data-world-split] :is(#about, #feature, #resume, #contact) { background: linear-gradient(to left, var(--world-side) 0, var(--world-side) var(--world-solid), transparent calc(var(--world-solid) + var(--world-fade))); }
   /* The hero's: the solid page colour under the text (the column less its 32 px right padding),
      easing to the hero strength at the column's edge, then the same fade into the room as before. */
-  :root[data-world-split] #home { background: linear-gradient(to right, var(--world-hero-text) 0, var(--world-hero-text) calc(var(--world-doc-w) - 32px), var(--world-hero) var(--world-solid), transparent calc(var(--world-solid) + 14vw)); }
+  :root[data-world-split] #home { background: linear-gradient(to right, var(--world-hero-text) 0, var(--world-hero-text) calc(var(--world-doc-w) - 32px), var(--world-hero) var(--world-solid), transparent calc(var(--world-solid) + var(--world-fade))); }
   :root[data-world-split] main > section.gm-tile-wrap { background: linear-gradient(to right, transparent, var(--world-side) 25%, var(--world-side) 75%, transparent); }
 
   /* The hero card and the contact showcase hand over to the room's own: out of
@@ -180,32 +192,22 @@
   /* The narrow-window rules, from the same breakpoints less the 64 px of
      .wrap padding (1100, 1040, 900, 780 and 700 px windows). The .wrap prefix
      keeps them ahead of the base rules whatever order the sheets load in. */
-  @container doc (max-width: 1036px) {
+  @container doc (max-width: 64.75rem) {
     .wrap .contact-grid { grid-template-columns: 1fr; gap: 40px; }
     .wrap .contact-card-slot { padding-top: 0; }
   }
-  @container doc (max-width: 976px) {
+  @container doc (max-width: 61rem) {
     .wrap .hero-grid { grid-template-columns: 1fr; gap: 40px; }
-    .wrap .skills-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-    .wrap .writing-grid { grid-template-columns: repeat(2, 1fr); }
   }
-  @container doc (max-width: 836px) {
+  @container doc (max-width: 52.25rem) {
     .wrap .about-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
     .wrap .feature-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: stretch; }
     .wrap .feature { padding: 28px; }
-    /* The role and dates drop under the title, the chevron at the row's end, instead of a
-       third column the column has no room for; nothing master shows is hidden. */
-    .wrap .project-row { grid-template-columns: 32px 1fr; padding: 20px; column-gap: 16px; row-gap: 12px; }
-    .wrap .project-row .pmeta { grid-column: 2; justify-content: space-between; }
     .wrap .project-detail { grid-template-columns: 1fr; padding: 0 20px 24px; gap: 24px; }
   }
-  /* 780 px: the writing grid becomes one column in document order (focus order
-     must match what is seen, so the showcase is not floated first here), and the
-     featured tiles take their compact form (copied from the max-width: 780px
-     block in src/components/featured/featured.css; keep the two in step). */
-  @container doc (max-width: 716px) {
-    .wrap .writing-grid { display: flex; flex-direction: column; grid-template-columns: none; }
-    .wrap .writing-grid .featured { grid-column: auto; grid-row: auto; min-height: 240px; }
+  /* 780 px: the featured tiles take their compact form (copied from the max-width: 780px block in
+     src/components/featured/featured.css; keep the two in step). */
+  @container doc (max-width: 44.75rem) {
     .wrap .featured-tile { padding: 48px 22px 22px; gap: 10px; }
     .wrap .featured-tile h3 { font-size: 1.0625rem; line-height: 1.3; }
     .wrap .featured-tile .cats { margin-top: 0; }
@@ -236,17 +238,41 @@
     .wrap .emerald-exchange-card .kraken-svg { opacity: 0.32; }
     .wrap .emerald-exchange-card .exchange-marker__bracket { font-size: 0.875rem; text-shadow: none; }
   }
-  /* The skills table: the use column and the depth bar take a second line under each tool and
-     its years rather than being dropped. Up to 660 px, not 636: between the two the five
-     columns left "Where I use it" 99 to 103 px for a 105 px label, which wrapped. */
-  @container doc (max-width: 660px) {
-    .wrap .skills-head { grid-template-columns: 40px 1fr 80px; row-gap: 4px; }
-    .wrap .skill-row { grid-template-columns: 40px 1fr 80px; row-gap: 8px; }
-    .wrap :is(.skills-head .use-col, .skill-row .use) { grid-column: 2; grid-row: 2; }
-    .wrap :is(.skills-head .bar-col, .skill-row .skill-bar) { grid-column: 3; grid-row: 2; }
-  }
-  @container doc (max-width: 636px) {
+  @container doc (max-width: 39.75rem) {
     .wrap .fact-list .fact { flex-direction: column; gap: 4px; }
     .wrap .fact-list .fact > :first-child { flex-basis: auto; }
   }
 }
+
+/* Skills beside the live room: the page and the cabinet divide the work and say each thing once.
+   The page is the ledger of words, each skill's name and what it covers, ruled like a book's
+   contents and set large; the cabinet beside it carries the proof, the figure, its unit and the
+   marks, lit (src/world/stations/skills.js). A small map at each row's end, toward the room, shows
+   which cubby holds that row's proof; pointing at a row lights the cubby. The figure and unit stay
+   in the page's text for assistive tech, out of sight, as the hero card and the contact card hand
+   over to the room's own. Keyed to the split, which index.html's head sets before the first paint
+   when the room is likely, so the page does not change shape when the room arrives; a room that
+   does not come takes the split away and the tiles carry everything again (src/styles.css). */
+:root[data-world-split] #skills .proof-grid {
+  grid-template-columns: minmax(0, 1fr); gap: 0; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible;
+  border-top: 1px solid color-mix(in oklab, var(--line-bright) 85%, transparent);
+}
+:root[data-world-split] #skills .proof-tile {
+  grid-row: auto; grid-template-rows: none; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head loc" "use loc";
+  column-gap: 28px; row-gap: 4px; padding: 20px 6px 22px 0; background: none; box-shadow: none;
+  border-bottom: 1px solid color-mix(in oklab, var(--line-bright) 85%, transparent);
+  transition: background-color 0.25s;
+}
+:root[data-world-split] #skills .proof-head { grid-area: head; padding-bottom: 8px; margin-bottom: -6px; }
+:root[data-world-split] #skills .proof-head .idx { display: none; }
+:root[data-world-split] #skills .proof-head .name { font-size: clamp(2rem, 1.1rem + 1.5vw, 3.25rem); line-height: 1.15; transition: color 0.2s; }
+:root[data-world-split] #skills .proof-tile .use { grid-area: use; font-size: clamp(0.9375rem, 0.8rem + 0.25vw, 1.0625rem); line-height: 1.5; max-width: 50ch; }
+:root[data-world-split] #skills .proof-tile .proof { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
+:root[data-world-split] #skills .proof-marks { display: none; }
+:root[data-world-split] #skills .proof-loc { display: block; grid-area: loc; align-self: center; width: clamp(30px, 1.2rem + 0.8vw, 42px); height: auto; }
+:root[data-world-split] #skills .proof-tile:is(:hover, :focus-visible) {
+  background: linear-gradient(to right, transparent 35%, color-mix(in oklab, var(--fig) 14%, transparent)); box-shadow: none; outline: none;
+}
+:root[data-world-split] #skills .proof-tile:is(:hover, :focus-visible) .name { color: var(--fig); }
+:root[data-world-split] #skills .proof-tile:is(:hover, :focus-visible) .proof-loc .on { filter: drop-shadow(0 0 4px var(--fig)); }
+:root[data-world-split] #skills .proof-tile:focus-visible { outline: 1px solid var(--fig); outline-offset: -1px; }

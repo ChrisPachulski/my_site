@@ -30,10 +30,10 @@ export const cams = {
 export const subject = { min: [-2.36, 0.97, -3.51], max: [2.36, 2.12, -3.4] };
 
 export const notes = {
-  see: 'Five quiet stone plaques on the back wall of the SW bay, under the first commit of the helix: two Google certificates, the R track, the MBA and the BS, each with its hash, title, school, year and note.',
+  see: 'Quiet stone plaques on the back wall of the SW bay, under the first commit of the helix: the MBA and the BS, each with its hash, title, school, year and note.',
   input: 'Click or F in the bay opens the Resume section on its Education view; nothing here moves.',
-  modelled: 'One mount in Blender (world-models/edu-plaque.py), placed five times: a back panel let into the wall, a two-step frame round a recessed slab, a stepped sill with the violet hairline. Faces are canvas textures; a plain slab stands in when the model does not load.',
-  content: 'Sections.jsx EDUCATION, all five entries: "commit <hash>", title, school, year and the one-line note where the site has one.',
+  modelled: 'One mount in Blender (world-models/edu-plaque.py), placed per degree: a back panel let into the wall, a two-step frame round a recessed slab, a stepped sill with the violet hairline. Faces are canvas textures; a plain slab stands in when the model does not load.',
+  content: 'Sections.jsx EDUCATION entries: "commit <hash>", title, school, year and the one-line note where the site has one.',
   fallback: 'The Resume section unchanged, on its Education view.',
 };
 
