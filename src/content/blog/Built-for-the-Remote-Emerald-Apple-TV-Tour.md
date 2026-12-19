@@ -26,7 +26,7 @@ A TV has no cursor and no touch. You move a highlight with a remote, and the foc
 
 ![The first-run screen under the caption "Connect to your own server": the heading "Your Emerald server", the line "Pick a server on this network, or enter its address.", a focused field reading "Server address or invite link", a Continue button, and a short note that Emerald is a companion app.](/img/writing/built-for-the-remote/setup.webp)
 
-*The first screen. This picture, the sidebar and the player are the captioned simulator shots made for the next listing update, on an illustrated sample library. The Home, library and movie-page pictures are the app signed in to our own server.*
+*The first screen. This picture and the sidebar are the captioned simulator shots made for the next listing update, on an illustrated sample library. The Home, library, movie-page and player pictures are the app signed in to our own server.*
 
 First launch asks for a server. A server on the same network advertises itself over Bonjour, so at home it's usually already in the list and you never type anything. Otherwise you type its address or paste an invite link. The small print says what the app is: *"Emerald is a companion app: it plays the movies and shows on an Emerald server. Don't run a server? Ask its owner for the address and an invite."*
 
@@ -77,9 +77,9 @@ A movie you've started opens with its main button reading *"Resume · 3 min left
 
 ## Playback
 
-![The player under the caption "Play videos from your server": an illustrated lighthouse at sunset, the title "The Lantern Tide" with "2026 · 6 minutes" and an HD badge, "Ends at 1:43 PM" at top right, and a progress bar over pause, back 10, forward 30, subtitles, settings and AirPlay buttons.](/img/writing/built-for-the-remote/playback.webp)
+![The player on Apple TV, on our own server, playing Ponyo: the title with "1 hour 42 minutes" and an HD badge at top left, the clock and "Ends at 6:35 PM" at top right, and a progress bar at 23:13 over pause, back 10, forward 30, subtitles, settings and AirPlay buttons.](/img/writing/built-for-the-remote/playback-server.webp)
 
-*The player, on the illustrated sample film.*
+*The player, on our own server.*
 
 On Apple TV, video plays under the app's own controls, on a bare `AVPlayerLayer`. The top carries the title, year, running time and a quality badge on one side, the clock and *"Ends at"* on the other. The bottom row has play and pause, previous and next episode for shows, back 10 seconds, forward 30, subtitles, playback settings (Quality, Subtitles, Audio), chapters when the file has them, the play queue and AirPlay. Skip Intro and Skip Credits show up as a native contextual button when the server knows where they are, and the next episode can autoplay.
 
