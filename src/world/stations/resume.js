@@ -366,7 +366,7 @@ function buildGraph(ctx, parent) {
   // colour lit from their own faces; by day the slab is dark slate and the bars paper.
   const LOOK = night
     ? { ground: p.ui.bg, ink: p.ui.ink, dim: p.ui.inkDim, hair: 'rgba(139,149,196,0.12)', wash: 0.17, wash3: 0.3, shadow: 'rgba(0,0,0,0.7)', bar: rig.mix(p.role.violet, p.ui.bgCard, 0.88), barTop: rig.mix(p.role.violet, p.ui.bgCard, 0.8), edge: rig.mix(p.role.violet, '#e8ecff', 0.35), barInk: p.ui.ink, barDim: '#b3bbe0', side: '#221b40', rest: 0.4, lit: 1.8, dark: 0.4, ring: 2.0, bracket: 1.3, accent: p.role.violet, pole: p.role.violet }
-    : { ground: '#2c2638', ink: '#efeaf6', dim: '#cfc8dc', hair: 'rgba(233,228,242,0.16)', wash: 0.22, wash3: 0.4, shadow: 'rgba(10,6,20,0.6)', bar: rig.mix(p.role.violet, p.ui.bgCard, 0.58), barTop: rig.mix(p.role.violet, p.ui.bgCard, 0.74), edge: p.role.violet, barInk: p.ui.ink, barDim: '#4a4160', side: rig.mix(p.role.violet, '#ffffff', 0.62), rest: 0.6, lit: 1.05, dark: 0.84, ring: 2.2, bracket: 1.25, accent: rig.mix(p.role.violet, '#ffffff', 0.4), pole: rig.mix(p.role.violet, '#ffffff', 0.45) };
+    : { ground: '#2c2638', ink: '#efeaf6', dim: '#cfc8dc', hair: 'rgba(233,228,242,0.16)', wash: 0.22, wash3: 0.4, shadow: 'rgba(10,6,20,0.6)', bar: rig.mix(p.role.violet, p.ui.bgCard, 0.44), barTop: rig.mix(p.role.violet, p.ui.bgCard, 0.62), edge: p.role.violet, barInk: p.ui.ink, barDim: '#4a4160', side: rig.mix(p.role.violet, '#ffffff', 0.62), rest: 0.6, lit: 1.05, dark: 0.84, ring: 2.2, bracket: 1.25, accent: rig.mix(p.role.violet, '#ffffff', 0.4), pole: rig.mix(p.role.violet, '#ffffff', 0.45) };
   const trim = rig.stone(night ? p.stone.seam : p.stone.trim, { rough: 0.85 });
   const res = Math.min(320, needRes(rig, cams, at(GRAPH.mid, GRAPH.r, (GRAPH.y0 + GRAPH.y1) / 2), [0, 0, -1]));
 
@@ -389,12 +389,15 @@ function buildGraph(ctx, parent) {
   // smallest does not.
   const label = (c, width, height) => {
     const inner = width - 2 * SIZE.pad;
-    for (const split of [false, true]) for (let s = 1; s >= 0; s -= 0.05) {
+    // Dates on one line first; then, for a span inside one year, the short form ("Apr to Aug 2024");
+    // then split at "to".
+    const sameYear = c.time.match(/^([A-Z][a-z]{2}) (\d{4}) to ([A-Z][a-z]{2}) \2$/);
+    const forms = [[c.time], ...(sameYear ? [[sameYear[1] + ' to ' + sameYear[3] + ' ' + sameYear[2]]] : []), c.time.split(/(?<=\sto)\s/)];
+    for (const dateLines of forms) for (let s = 1; s >= 0; s -= 0.05) {
       const co = SIZE.co[1] + (SIZE.co[0] - SIZE.co[1]) * s;
       const dt = SIZE.date[1] + (SIZE.date[0] - SIZE.date[1]) * s;
       const coLines = wOf(c.company, FONT.co(co)) <= inner ? [c.company] : wrapM(c.company, FONT.co(co), inner);
       if (coLines.length > 2 || coLines.some((l) => wOf(l, FONT.co(co)) > inner)) continue;
-      const dateLines = split ? c.time.split(/(?<=\sto)\s/) : [c.time];
       if (dateLines.some((l) => wOf(l, FONT.date(dt)) > inner)) continue;
       const h = coLines.length * co * 0.98 + SIZE.gap + dt * 0.95 + (dateLines.length - 1) * dt * 1.25;
       if (h + 2 * SIZE.padV <= height) return { co, dt, coLines, dateLines, h };
