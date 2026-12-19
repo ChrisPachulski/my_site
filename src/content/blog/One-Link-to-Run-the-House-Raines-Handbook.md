@@ -24,7 +24,9 @@ So I didn't build a binder. I built something that answers exactly one of four q
 
 If a screen doesn't serve one of those four questions, it's bloat, and it got cut. That constraint is the entire design. Everything below is downstream of it.
 
-![The RIGHT NOW screen: a big "sleep" card with a countdown, a Bluey clip of Bluey asleep in bed, and a "sleeping toddler mode" note. Bottom nav: Now, Day, Meals, Translate, Dogs, Meds, More.](/img/raines-handbook/now.png)
+![Desktop browser view of the Raine's Handbook demo home. A left side rail lists Right Now (selected), The Day, Meals, Translator, Dogs, Medicine, House map, Addresses and Photos under a paw logo reading "the handbook"; a pink bar at the top reads "Demo · sample data · People + places are made up." with a Sign in button. The page reads "Right now: play, 2:30–3:00 pm" with a 14:49 clock; a looping Bluey clip labelled "bluey · play" sits beside a card "Now: wake up from nap / end quiet time, Change back into underwear. Usually wants a snack. 2h 40m until dinner", and a "What's next" strip shows dinner 5:30–6:30 PM and bedtime 8:00–8:30 PM.](/img/raines-handbook/desktop-now.webp)
+
+*The public demo on a laptop, with sample data. On a phone the menu on the left becomes the bar at the bottom.*
 
 That's the home screen. It opens on **right now** — the current thing that should be happening, a countdown to the next thing, and whatever you'd need to survive this specific block of the day. No dashboard, no login ceremony, no twelve tiles. The question a tired person actually has when they pull out their phone is "what am I supposed to be doing this minute," so that's the first and biggest thing on the screen. Everything else is one tap away on the bar at the bottom.
 
@@ -44,7 +46,7 @@ Which meant the voice had to be right, and "right" here specifically means *not 
 
 Here's the page that gives the whole thing away as made-by-someone-who-actually-lives-here.
 
-![The Translator page: "TODDLER DICTIONARY — toddler-isms — what did she just say?" with a search box reading "what did the toddler just say?" and "33 toddler-isms in the dictionary," over a Bluey clip.](/img/raines-handbook/translate.png)
+![Desktop browser view of the demo Translator page. Beside the side rail, a Bluey clip labelled "she's talking" sits next to a search card ("what did the toddler just say?", "33 toddler-isms in the dictionary"). Below, "all toddler-isms" shows a red Taboo group with "Wimming: Swimming", then the Food group of 10 in a three-column grid: "Ice cream", Bagel, Blue Juice, Butter popcorn, Crackers, Daddy crackers, Daddy cut, Juice, Popcorn and Sprinkle cheese, each with its meaning.](/img/raines-handbook/desktop-translate.webp)
 
 A three-year-old speaks a private language, and if you don't have the decoder you will spend your day failing her in ways that make you both cry. So there's a **Translate** page: a real, searchable dictionary of the things she says and what they actually mean. Dozens of entries. "Cut it" means cut into quarters, not halves — halves are an outrage. A specific word means the orange cheese puffs, and a *different* word means actual popcorn, and confusing them is a betrayal. "Blue juice" means one specific pouch, two maximum, and — the handbook notes helpfully — she will then need to pee.
 
@@ -66,15 +68,15 @@ The medicine page is also, deliberately, the one page guaranteed to load even wi
 
 The rest is the daily machinery, and it's where the "answer one question, fast" rule earns its keep.
 
-![The Meals page: "WHAT TO FEED HER — meals — fruit or veggie + carb + protein," a Bluey clip of the family at a fancy dinner, and a "pick for me — 25 options across breakfast, lunch & dinner, snacks" card with a dice button.](/img/raines-handbook/meals.png)
+![Desktop browser view of the demo Meals page: "what to feed her: meals, fruit or veggie + carb + protein". A Bluey clip labelled "kitchen energy" sits beside a "Can't decide? pick for me" card (25 options) and a card with the rule of thumb and "Water all day in bird cups. Milk at meals in a regular cup." Below are tabs Breakfast 5, Lunch & Dinner 8, Snacks 12 and the first two breakfast cards, French toast and Scrambled eggs w/ cheese.](/img/raines-handbook/desktop-meals.webp)
 
 **Meals** isn't a recipe book. It's decision relief. The rule of thumb sits right at the top — a fruit or veggie, a carb, a protein, done — and then there's a "pick for me" button that just *chooses*, because the actual problem at mealtime isn't a shortage of options, it's decision fatigue while someone tugs your leg. Every idea is a card with the detail that matters and none of the detail that doesn't. There's a note about which donuts to get and where in the store they hide. That's the texture of a real handbook: not "provide balanced nutrition," but "the good donuts are at the front by the registers, and they know what they're doing."
 
-![The Dogs page: "THREE DOGS — the dogs — walks, feeds, baby-gate," a Bluey clip of a puppy running ("puppy zoomies"), and an "at a glance" card: "Ruby · Moose · Poppy. Baby gate stays closed; feed them apart."](/img/raines-handbook/dogs.png)
+![Desktop browser view of the demo Dogs page: "three dogs: the dogs, walks, feeds, baby-gate." with a 14:49 clock. A Bluey clip labelled "puppy zoomies" sits beside an "At a glance: three dogs" card reading "Ruby · Moose · Poppy. Baby gate stays closed; feed them apart. Next up in 2 hr 41 min."](/img/raines-handbook/desktop-dogs.webp)
 
 **Dogs** is three profiles, and it does not soften them. One dog is the sensible, aloof, cat-like elder. One is the world's best cuddler who will, if you blink, mark everything he can reach — pure instinct, no malice, still your problem. One is the youngest, who will cry like she's being skinned alive the instant she thinks she's alone. You need to know all three of those things *before* they happen, not while they're happening, and each profile carries the feeding rules, the quirks, and the specific contingency for when it goes sideways. The honesty is the usefulness. A page that told Raine all three dogs are "good boys and girls" would be lying to her in a way that costs her a ruined carpet.
 
-![The Day page: "TODAY — the day — today · pre-k day," a Bluey bedroom clip labeled "tuesday," and a "RIGHT NOW: bedtime · 8 items today · 8:00–8:30 pm" card with Today / Mon-Fri / Sat-Sun tabs.](/img/raines-handbook/day.png)
+![Desktop browser view of the demo Day page: "the day: today · pre-k day" with a 14:49 clock, a Bluey clip labelled "friday" next to a card "Right now: wake up from nap / end quiet time, 8 items today · 2:30–3:00 pm" with Today, Mon–Fri and Sat–Sun tabs, then filter chips All, Morning, Afternoon, Evening and the first full-width timeline row "~7:00 AM, Wake: wake up, 2 if-thens, show".](/img/raines-handbook/desktop-day.webp)
 
 **The Day** is the full timeline when you want it — wake to bedtime, with the weekday-versus-weekend fork built in, because a pre-K drop-off day and a free-play Saturday are different animals. The notes in it are candid in the way only a parent's notes are: one line about the 5am wake-ups just says *(god help us all)*, and the nap-time guidance warns you, in writing, not to let her cuteness win the argument about whether she's tired. That's not documentation. That's a friend leaning over and telling you the one thing that'll save your afternoon.
 
