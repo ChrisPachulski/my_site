@@ -406,8 +406,8 @@ rules as the page.
     TCGplayer against EUR 30 on MKM), the primer's definition cut into the dais;
   - the exhibit: one case study's own screenshots hung, framed and lit on the back wall, with no
     words;
-  - the career graph over the door: the commits to scale in time, a lit sleeve per job on its
-    line;
+  - the career graph over the door: every job a bar to scale in time, the jobs that ran at the
+    same time side by side, and the stretches with two or three at once lit and labelled;
   - the broadside: one post set as a printed front page under a picture lamp; the page's pointer
     chooses which;
   - the signature card: the owner's card, large and lit over a violet ring; the contact form
