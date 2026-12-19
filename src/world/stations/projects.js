@@ -336,6 +336,7 @@ export async function build(ctx) {
         c.imageSmoothingQuality = 'high';
         c.drawImage(img, 0, 0, w, h);
       });
+      tex.anisotropy = 16;                                           // the wall is seen at a slant
       textures.push(tex);
       const picMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0, emissive: new THREE.Color(1, 1, 1), emissiveMap: tex, emissiveIntensity: LOOK.pic, polygonOffset: true, polygonOffsetFactor: -1 });
       const pgeo = new THREE.PlaneGeometry(sp.w, sp.h);
