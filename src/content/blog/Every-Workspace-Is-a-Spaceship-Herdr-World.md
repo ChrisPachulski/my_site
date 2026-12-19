@@ -56,13 +56,13 @@ The reply box names where a reply goes before anything is sent. I can paste up t
 
 ![The Enterprise in orbit at the edge of a dark planet with the sunrise along its rim, and a card on the right listing the demo space "SHIPYARD" and its three sessions as planet, moon 1 and moon 2.](/img/herdr-world/dec19-enterprise-orbit.webp)
 
-*In orbit: the card lists the planet and its moons, one per session.*
+*In orbit: the card lists the planet and its moons, one per session. This one is staged with a second demo fleet, so "shipyard" has changed ships.*
 
 F boards a ship, with a dip to dark of under half a second. H, or N once aboard, puts me straight in the pilot's seat with the space's sessions open. T takes off. Every flight is a short film, about twenty seconds from spool-up to the jump, with a Skip on Space. Every space has its own solar system, worked out by rule from the space's name, so every machine shows the same sky. The first session is the planet and the rest are moons, a waiting one pulses red, and 1 to 9 fly to a session and open its window. The TARDIS flies from its console and goes through the time vortex instead, because of course it does.
 
 ## How it's built
 
-No build step, and no dependencies in the bridge. `bridge/server.mjs` is 1,735 lines of plain Node. It runs the `herdr` command for everything: `api snapshot` for the state of every agent, `agent read` for a screen, `agent prompt` and `agent send-keys` to answer. Other machines are reached through Herdr's own saved machine profiles. Herdr reports each agent as `idle`, `working`, `blocked`, `done` or `unknown` with no timestamps, so the bridge keeps its own clock on how long anyone has waited. It streams one picture of the fleet to the page as server-sent events and serves the page on localhost only.
+No build step, and no dependencies in the bridge. `bridge/server.mjs` is 2,167 lines of plain Node. It runs the `herdr` command for everything: `api snapshot` for the state of every agent, `agent read` for a screen, `agent prompt` and `agent send-keys` to answer. Other machines are reached through Herdr's own saved machine profiles. Herdr reports each agent as `idle`, `working`, `blocked`, `done` or `unknown` with no timestamps, so the bridge keeps its own clock on how long anyone has waited. It streams one picture of the fleet to the page as server-sent events and serves the page on localhost only.
 
 The page is ES modules with three.js kept in `vendor/`. Each machine that runs a bridge berths its own spaces, and the bridges read each other's `berths.json` over ssh every 20 seconds while a page is open, so a space stands at the same ship on every machine's page. `bridge/service.mjs` installs the bridge as a launchd agent on a Mac or a systemd user service on Linux.
 
