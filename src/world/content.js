@@ -116,6 +116,50 @@ export function graphLanes(experience, now = new Date()) {
   return all.sort((a, b) => a.from - b.from);
 }
 
+// The stretches the career graph lights: where more than one role ran at once, as
+// [{ from, to, n }] (decimal years, n roles at once, n of 2 or more), in order, a new entry wherever n
+// changes. Counted over the roles before HEAD: a role on HEAD's line ends where the next on that line
+// starts (a handoff month is not an overlap), and the count stops where the last of them, the role
+// HEAD took over from, ends. A side line dated by year alone ("2017 to 2025") cannot say it ran
+// into HEAD's first months, so HEAD is never counted.
+export function overlaps(experience, now = new Date()) {
+  const lanes = graphLanes(experience, now);
+  const isHead = (l) => experience.find((e) => e.hash === l.hash)?.current;
+  const head = lanes.find(isHead);
+  const trunk = lanes.filter((l) => l.lane === 0 && l !== head).sort((a, b) => a.from - b.from);
+  const stop = trunk.length ? Math.max(...trunk.map((l) => l.to)) : (head?.from ?? Infinity);
+  const runs = lanes.filter((l) => l !== head).map((l) => {
+    const next = l.lane === 0 ? trunk.find((x) => x.from > l.from) : null;
+    return [l.from, Math.min(l.to, next ? next.from : Infinity, stop)];
+  }).filter(([a, b]) => b > a);
+  const cuts = [...new Set(runs.flat())].sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < cuts.length - 1; i += 1) {
+    const [a, b] = [cuts[i], cuts[i + 1]];
+    const n = runs.filter(([x, y]) => x <= (a + b) / 2 && (a + b) / 2 < y).length;
+    if (n < 2) continue;
+    const last = out[out.length - 1];
+    if (last && last.n === n && last.to === a) last.to = b;
+    else out.push({ from: a, to: b, n });
+  }
+  return out;
+}
+
+// A decimal year as "Mon YYYY"; end: true names the month a stretch's last moment falls in.
+export function monthOf(t, end = false) {
+  const x = end ? t - 1 / 24 : t + 1 / 24;
+  const y = Math.floor(x);
+  return MONTHS[Math.floor((x - y) * 12)].replace(/^./, (s) => s.toUpperCase()) + ' ' + y;
+}
+
+// How long a stretch ran, in words: "5 months", "2 years", "about 6 years".
+export function lengthOf(years) {
+  const months = Math.round(years * 12);
+  if (months < 12) return months + (months === 1 ? ' month' : ' months');
+  const whole = Math.round(months / 12);
+  return (months % 12 === 0 ? '' : 'about ') + whole + (whole === 1 ? ' year' : ' years');
+}
+
 const blank = (s) => typeof s !== 'string' || s.trim() === '';
 const dupes = (list) => [...new Set(list.filter((x, i) => list.indexOf(x) !== i))];
 
