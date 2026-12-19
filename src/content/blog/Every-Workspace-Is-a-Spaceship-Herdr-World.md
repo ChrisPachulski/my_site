@@ -20,9 +20,9 @@ The fun is held to four rules at the bottom of `PRODUCT.md`, and the first and l
 
 ## The hangar
 
-![The round hangar from above with a demo fleet: three machine bays labelled BUILDBOX, TOWER and HOMELAB around a lit podium, with the Millennium Falcon, the Bebop, the Endurance, the Enterprise and the TARDIS on their berths, and a "3 NEED YOU" banner at the top.](/img/herdr-world/hangar.webp)
+![The round hangar from above with a demo fleet and a ringed planet behind the glass: a ring board titled "WHO NEEDS YOU" over a lit podium, bays labelled BUILDBOX, TOWER and HOMELAB, the Millennium Falcon, the Bebop, the Milano and the TARDIS on their berths, and a "3 NEED YOU" banner at the top.](/img/herdr-world/dec19-hangar.webp)
 
-*The hangar, rendered for the README with a made-up demo fleet. Each bay is a machine, each ship a Herdr space.*
+*The hangar with a made-up demo fleet, December 19 build. Each bay is a machine, each ship a Herdr space.*
 
 The hall is round, with a ship podium in the middle and each machine's ships berthed nose in around it, under the machine's name. A bay has eight berths. One pool of 32 ships serves every machine, one space to a ship, and the famous ships go out first: a space on one of my original designs moves to a guest ship as soon as one is free. Ships that don't hold a space wait in the stores, and when I start a new space, droids tow its ship out to a berth.
 
@@ -30,7 +30,7 @@ The hangar is in orbit round a ringed gas giant, about eleven minutes a time rou
 
 ## When a session needs you
 
-![The hangar floor at the Millennium Falcon: a projection over its nose reads NEEDS YOU, "Bring staging up to date", with the question "Do you want to proceed?" and its three answers, and LOOK HERE, PRESS N TO ANSWER at the foot.](/img/herdr-world/needs-you.webp)
+![The hangar floor at the Millennium Falcon, with Han Solo and Chewbacca in front of it: a projection over the ship reads WAITING TOO LONG, "Bring staging up to date", with the question "Do you want to proceed?" and its three answers, and LOOK HERE, PRESS N TO ANSWER at the foot.](/img/herdr-world/dec19-needs-you.webp)
 
 *A waiting session projects its question over its ship. N walks you to it and opens it.*
 
@@ -40,13 +40,13 @@ There's a rule in there with a scar on it. On the first night, minutes after num
 
 ## The session window
 
-![The session window on a waiting Claude Code session in the demo space "shipyard": the request, the agent's note that two migrations are pending, then "Do you want to proceed?" with the Bash command and its three answers as buttons.](/img/herdr-world/session-permission.webp)
+![The session window on a waiting Claude Code session in the demo space "shipyard", framed in the Falcon's steel: the request, the agent's note that two migrations are pending, then "Do you want to proceed?" with the Bash command and its three answers as buttons.](/img/herdr-world/dec19-session-permission.webp)
 
 *A permission prompt: the command, what it's for, and Claude Code's three answers as buttons.*
 
 Everything else is a way to get here. The window reads the agent's terminal and lays it out as a conversation: what I last asked, what the agent said, the tools it ran, with the terminal's furniture left out. A permission prompt shows the command and its answers as buttons. A question with several answers keeps each one's description. As of today the window keeps the agent's own layout too, tables as tables and headings as headings, because I asked that it *"should mirror this viewport."*
 
-![A working session in the same window: the request about retrying uploads, the agent's plan, the files it read, updated and wrote, a status line "Working for 2m 41s", and a reply box at the bottom.](/img/herdr-world/session-working.webp)
+![A working session in the same window: the request about retrying uploads, the agent's plan, the files it read, updated and wrote, a status line "Working for 2m 41s", and a reply box at the bottom.](/img/herdr-world/dec19-session-working.webp)
 
 *A working session, with a box at the bottom to talk to it while it works.*
 
@@ -54,7 +54,7 @@ The reply box names where a reply goes before anything is sent. I can paste up t
 
 ## The helm and the system
 
-![The Millennium Falcon in orbit beside an orange gas giant, with a small red moon above it and a card on the right listing the demo space "SHIPYARD" and its three sessions as planet, moon 1 and moon 2.](/img/herdr-world/falcon-orbit.webp)
+![The Enterprise in orbit at the edge of a dark planet with the sunrise along its rim, and a card on the right listing the demo space "SHIPYARD" and its three sessions as planet, moon 1 and moon 2.](/img/herdr-world/dec19-enterprise-orbit.webp)
 
 *In orbit: the card lists the planet and its moons, one per session.*
 
@@ -68,7 +68,7 @@ The page is ES modules with three.js kept in `vendor/`. Each machine that runs a
 
 ## Thirty-two ships
 
-![The TARDIS console room seen from the console: the glowing green time rotor in the middle, coral struts, roundel walls, two seats on the right, and a monitor on the console reading "TARDIS · DOCKED" with a demo session called "Week 47 summary".](/img/herdr-world/tardis-console.webp)
+![The TARDIS console room seen from the console: the glowing green time rotor in the middle, coral struts, roundel walls, two seats on the right, and a monitor on the console reading "TARDIS · DOCKED" with a demo session called "Week 47 summary".](/img/herdr-world/dec19-tardis-console.webp)
 
 *The TARDIS console room. The monitor shows the space's session (a demo one here).*
 
