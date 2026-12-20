@@ -511,7 +511,9 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
   const docHide = [];
   for (const [id, group] of Object.entries(groups)) {
     const at = SECTIONS.findIndex((s) => s.station === id);
-    group.traverse((o) => { if (o.userData.docHide) docHide.push({ at, object: o }); });
+    // docHideAlso: other stations (by id) whose document pose also hides it, as the gallery's
+    // plaques that stand behind the card from the hero's pose.
+    group.traverse((o) => { if (o.userData.docHide) docHide.push({ at, also: (o.userData.docHideAlso ?? []).map((s) => SECTIONS.findIndex((x) => x.station === s)).filter((i) => i >= 0), object: o }); });
   }
   // The stations' lights become pool data (see SPOT_SLOTS); the sky's lights (the oculus pool,
   // the sun and its bounce) and the card's shadow casters stay as they are.
@@ -792,7 +794,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   }
   function jumpFrom(now = performance.now()) {
     const near = new Set();
-    for (const h of room?.docHide ?? []) if (Math.abs(rail - h.at) < 1) near.add(h.at);
+    for (const h of room?.docHide ?? []) for (const a of [h.at, ...h.also]) if (Math.abs(rail - a) < 1) near.add(a);
     const from = copyPose(shown);
     const to = railPoseAt(railTo, newPose());
     // A jump that starts while the follow is moving starts from the follow coasting to a stop, so
@@ -984,7 +986,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const prog = direct || railDest() > rail ? pose.w : 1 - pose.w;
     const move = direct ? -1 : railTo >= rail ? Math.floor(rail) : Math.ceil(rail) - 1;
     for (const h of room.docHide) {
-      const want = named !== null || h.at < 0 || (fk > 0 ? fk > 0.5 : !hides(h.at));
+      const want = named !== null || h.at < 0 || (fk > 0 ? fk > 0.5 : !(hides(h.at) || h.also.some(hides)));
       if (h.object.visible === want) continue;
       // Out of the frame (or a few pixels small); else from a third of the way into the move, or on
       // the next move; at rest only if the camera never got that far.

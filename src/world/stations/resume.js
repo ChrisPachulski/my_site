@@ -786,6 +786,7 @@ export async function build(ctx) {
     // and from the graph's pose the lowest landings stand behind the page's column: the inscribed
     // face gives way to bare stone (README, docHide).
     front.userData.docHide = true;
+    front.userData.docHideAlso = ['card'];                    // from the hero's pose they stand behind the card
     const bare = new THREE.Mesh(front.geometry, bareMat);
     bare.position.copy(front.position);
     bare.scale.setScalar(1.0004);
