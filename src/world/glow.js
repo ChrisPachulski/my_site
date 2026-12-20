@@ -1,10 +1,12 @@
 // Selective bloom on the finished frame (after herdr-world/world/glow.js): the frame is copied,
 // only its bright and strongly coloured parts are kept (the violet slot, the seal, the card's
 // aura, the trace), blurred over five sizes and added back. Grey stone, ink and paper never glow,
-// however bright, because the colour test rejects them.
+// however bright, because the colour test rejects them. The gate sits high, so only what is meant
+// to burn (the slot, the seal, the aura, a pointed highlight) blooms and lit type and speculars
+// stay crisp; the blur runs at half the frame's size, like its source.
 import { THREE, UnrealBloomPass, FullScreenQuad } from './rig.js';
 
-export function createGlow(renderer, { strength = 0.7, radius = 0.5, bright = [0.62, 0.95], colour = [0.35, 0.7] } = {}) {
+export function createGlow(renderer, { strength = 0.7, radius = 0.5, bright = [0.76, 1.0], colour = [0.35, 0.7] } = {}) {
   const size = new THREE.Vector2();
   let frame = null;
   const source = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
@@ -40,7 +42,7 @@ export function createGlow(renderer, { strength = 0.7, radius = 0.5, bright = [0
     frame = new THREE.FramebufferTexture(size.x, size.y);
     copy.material.uniforms.tFrame.value = frame;
     source.setSize(Math.max(1, Math.round(size.x / 2)), Math.max(1, Math.round(size.y / 2)));
-    bloom.setSize(size.x, size.y);
+    bloom.setSize(Math.max(1, Math.round(size.x / 2)), Math.max(1, Math.round(size.y / 2)));
   }
   return {
     dispose() {

@@ -403,7 +403,10 @@ export function glow(parent, css, size, x, y, z, opacity = 1) {
 // ---- materials ----
 
 // Matte stone in a CSS colour. o.rough, o.env (environment reflection), o.side, o.joints
-// ('wall': coursed blocks on world position, radius for the vertical joints), o.halo
+// ('wall': coursed blocks on world position, radius for the vertical joints; 'plane': the same on a
+// flat face, along its own x), o.roughVar and o.relief (the finish's roughness swing and relief
+// strength; on by default where there are joints or grain), o.lift ({ color, strength, from }: the
+// room's light reaching in from a point), o.halo
 // ({ color, strength, height, base }: light that rises from the foot of the surface, as the
 // site's panels are lit from underneath), o.halo2 ({ color, strength, height, top }: light that
 // falls from a height, the aurora on the oculus), o.grain (strength of a faint travertine vein;
@@ -433,6 +436,30 @@ const HALO = [
   '  sbH *= sbAo; sbH2 *= sbAo;',
   '#endif',
   'totalEmissiveRadiance += sbH + sbH2;',
+  // The lift: the room's light reaching into a recess from a point (o.lift.from), on the surface's
+  // bent normal and through its joints and grain, falling off with distance, so a bay reads as a
+  // volume, deeper toward its back, with its stone's relief, not as a flat glow.
+  '#ifdef SB_LIFT',
+  '{',
+  '  vec3 sbLN = inverseTransformDirection(normal, viewMatrix);',
+  '  vec3 sbLD = sbLiftFrom - vSbWorld;',
+  '  float sbLd = max(length(sbLD), 1.0);',
+  '  float sbLk = max(dot(sbLN, sbLD / sbLd), 0.0) * pow(12.5 / sbLd, 2.0);',
+  '  totalEmissiveRadiance += sbLift * sbLk * diffuseColor.rgb / max(diffuse, vec3(1e-4));',
+  '}',
+  '#endif',
+].join('\n');
+// A surface's relief as a bent normal: pos is the view-space position, n the normal, h a height in
+// metres, face three's faceDirection. Screen-space derivatives (Mikkelsen's bump mapping, as
+// three's bumpmap does with a texture), so any procedural height can be used. Shared with the floor.
+export const RELIEF = [
+  'vec3 sbBump(vec3 pos, vec3 n, float h, float face) {',
+  '  vec3 dpx = dFdx(pos); vec3 dpy = dFdy(pos);',
+  '  vec3 r1 = cross(dpy, n); vec3 r2 = cross(n, dpx);',
+  '  float det = dot(dpx, r1) * face;',
+  '  vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);',
+  '  return normalize(abs(det) * n - grad);',
+  '}',
 ].join('\n');
 export function stone(css, o = {}) {
   const material = new THREE.MeshStandardMaterial({
@@ -444,7 +471,12 @@ export function stone(css, o = {}) {
     vertexColors: !!o.ao,
   });
   const grain = o.grain ?? 0;
-  if (!o.joints && !o.halo && !o.halo2 && !grain && !o.footAo) return material;
+  if (!o.joints && !o.halo && !o.halo2 && !o.lift && !grain && !o.footAo) return material;
+  // Surfaces with joints or grain also get their finish: roughness that varies with the stone and
+  // is matte in the joints, and a fine relief (the pits, the strata, the joints' bevel) bent into
+  // the normal from screen derivatives, so light rakes across it. No textures; the relief fades out
+  // where a pixel covers more than a few centimetres, so it never shimmers at a distance.
+  const finish = !!(o.joints || grain);
   const uniforms = {
     sbHalo: { value: o.halo ? color(o.halo.color, o.halo.strength ?? 1) : new THREE.Color(0, 0, 0) },
     sbHaloHeight: { value: o.halo?.height ?? 1.2 },
@@ -457,40 +489,47 @@ export function stone(css, o = {}) {
     sbJoint: { value: o.jointDepth ?? 0.22 },
     sbGrain: { value: grain },
     sbFoot: { value: o.footAo ?? 1 },
+    sbRoughVar: { value: o.roughVar ?? (finish ? 0.22 : 0) },
+    sbRelief: { value: o.relief ?? (finish ? 1 : 0) },
+    sbLift: { value: o.lift ? color(o.lift.color, o.lift.strength ?? 1) : new THREE.Color(0, 0, 0) },
+    sbLiftFrom: { value: new THREE.Vector3(...(o.lift?.from ?? [0, 6, 0])) },
   };
   material.userData.uniforms = uniforms;
-  if (o.shade) material.defines = { SB_SHADE: '' };
-  material.customProgramCacheKey = () => 'sbstone2-' + (o.joints ?? 'none') + (o.shade ? '-shade' : '');
+  material.defines = { ...(o.shade ? { SB_SHADE: '' } : {}), ...(o.lift ? { SB_LIFT: '' } : {}) };
+  material.customProgramCacheKey = () => 'sbstone3-' + (o.joints ?? 'none') + (o.shade ? '-shade' : '') + (o.lift ? '-lift' : '');
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvSbWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    const joints = o.joints === 'wall' ? [
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;\nvarying vec3 vSbLocal;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSbWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSbLocal = transformed;');
+    // Coursed blocks: 'wall' runs the blocks round the drum (arc length on world position); 'plane'
+    // lays them along a flat face's own x, for the bays' straight walls. Courses are on world y.
+    const along = o.joints === 'plane' ? 'vSbLocal.x' : 'atan(vSbWorld.x, -vSbWorld.z) * length(vSbWorld.xz)';
+    const joints = o.joints ? [
       '{',
-      '  float ang = atan(vSbWorld.x, -vSbWorld.z) * length(vSbWorld.xz);',
+      '  float ang = ' + along + ';',
       '  float row = floor(vSbWorld.y / sbCourse);',
       '  float jy = abs(fract(vSbWorld.y / sbCourse + 0.5) - 0.5) * sbCourse;',
       '  float jx = abs(fract(ang / sbBlock + 0.5 * mod(row, 2.0) + 0.5) - 0.5) * sbBlock;',
       '  float wy = fwidth(vSbWorld.y) * 1.2 + 0.006;',
       '  float wx = fwidth(ang) * 1.2 + 0.006;',
-      '  float line = max(1.0 - smoothstep(0.0, wy, jy), 1.0 - smoothstep(0.0, wx, jx));',
-      '  float slab = fract(sin(dot(vec2(floor(ang / sbBlock + 0.5 * mod(row, 2.0)), row), vec2(12.9898, 78.233))) * 43758.5453);',
-      '  diffuseColor.rgb *= (1.0 - sbJoint * line) * (0.94 + 0.12 * slab);',
+      '  sbLine = max(1.0 - smoothstep(0.0, wy, jy), 1.0 - smoothstep(0.0, wx, jx));',
+      '  sbSlab = fract(sin(dot(vec2(floor(ang / sbBlock + 0.5 * mod(row, 2.0)), row), vec2(12.9898, 78.233))) * 43758.5453);',
+      '  diffuseColor.rgb *= (1.0 - sbJoint * sbLine) * (0.94 + 0.12 * sbSlab);',
       '}',
     ].join('\n') : '';
     // Travertine: faint strata (stretched along y) and a finer pitting, both on world position.
     const vein = [
-      '{',
-      '  float strata = sbNoise(vSbWorld * vec3(0.9, 6.5, 0.9)) - 0.5;',
-      '  float pits = sbNoise(vSbWorld * vec3(7.0, 19.0, 7.0)) - 0.5;',
-      '  diffuseColor.rgb *= 1.0 + sbGrain * (strata * 1.1 + pits * 0.5);',
-      '  diffuseColor.rgb *= mix(sbFoot, 1.0, smoothstep(0.0, 1.1, vSbWorld.y));',
-      '}',
+      'sbStrata = sbNoise(vSbWorld * vec3(0.9, 6.5, 0.9)) - 0.5;',
+      'sbPits = sbNoise(vSbWorld * vec3(7.0, 19.0, 7.0)) - 0.5;',
+      'diffuseColor.rgb *= 1.0 + sbGrain * (sbStrata * 1.1 + sbPits * 0.5);',
+      'diffuseColor.rgb *= mix(sbFoot, 1.0, smoothstep(0.0, 1.1, vSbWorld.y));',
     ].join('\n');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;\nuniform vec3 sbHalo; uniform float sbHaloHeight; uniform float sbHaloBase; uniform vec3 sbHalo2; uniform float sbHalo2Height; uniform float sbHalo2Top; uniform float sbCourse; uniform float sbBlock; uniform float sbJoint; uniform float sbGrain; uniform float sbFoot;\n' + STONE_NOISE)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + joints + '\n' + vein)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;\nvarying vec3 vSbLocal;\nuniform vec3 sbHalo; uniform float sbHaloHeight; uniform float sbHaloBase; uniform vec3 sbHalo2; uniform float sbHalo2Height; uniform float sbHalo2Top; uniform float sbCourse; uniform float sbBlock; uniform float sbJoint; uniform float sbGrain; uniform float sbFoot; uniform float sbRoughVar; uniform float sbRelief; uniform vec3 sbLift; uniform vec3 sbLiftFrom;\n' + STONE_NOISE + '\n' + RELIEF)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat sbLine = 0.0; float sbSlab = 0.5; float sbStrata = 0.0; float sbPits = 0.0;\n' + joints + '\n' + vein)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + sbRoughVar * (sbStrata * 0.7 + sbPits * 0.6 + (sbSlab - 0.5) * 0.6) + sbRoughVar * sbLine, 0.12, 1.0);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (sbRelief > 0.0) {\n  float sbFade = 1.0 - smoothstep(0.006, 0.03, length(fwidth(vSbWorld)));\n  normal = sbBump(-vViewPosition, normal, sbRelief * sbFade * (sbPits * 0.003 + sbStrata * 0.002 - sbLine * 0.004), faceDirection);\n}')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + HALO);
   };
   return material;

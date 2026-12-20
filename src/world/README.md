@@ -509,7 +509,8 @@ build. It starts the dev server and renders the room from the door in headless C
 needs. It writes four files to `public/world/`: `room-night-landscape.webp`,
 `room-night-portrait.webp`, `room-day-landscape.webp` and `room-day-portrait.webp`, at 1600
 x 900 and 780 x 1688. Each is kept under 250 kB by lowering the quality. Playwright comes from
-the project if installed, else `PLAYWRIGHT_DIR`, else the global npm root.
+the project if installed, else `PLAYWRIGHT_DIR`, else the global npm root. `CHROMIUM_PATH` names a
+Chromium-family browser to launch when Playwright's own download is missing or a version off.
 
 ## The checks
 
@@ -672,7 +673,7 @@ Last measured values, by the orchestrator on the final production build (`implem
 | Walk mode frame | 16.7 ms p95 | p95 9.0 to 9.9 ms walking, dragging and gliding; one long task of 119 ms at entry |
 | One prop | 300 kB, 12,000 triangles | largest now `table.glb`, 121,484 B (measured 2026-12-17 after the vitrine, bench and vault props were removed; triangles not recounted) |
 | All props | 2.5 MB, 90,000 triangles | 4 GLBs, 364,976 B on disk (2026-12-17, after seven unused props were removed; triangles not recounted) |
-| Stills | 250 kB each | 91 to 131 kB |
+| Stills | 250 kB each | 88 to 128 kB (re-rendered 2026-12-20) |
 | Memory, room live, all browser processes | master + 600 MB | **missed by about 50 MB**: master 446 MB, the room 1,098 MB at rest (+652 MB). After a scroll, 1,211 MB; master grows too (Chrome's tile cache), so like for like the room is +620 to +700 MB. Before Phase 5: 3,697 MB. |
 | Idle | no frames without input, apart from the breath at 12 fps or less | the breath at 10 fps, night and day |
 

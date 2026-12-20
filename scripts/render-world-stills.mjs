@@ -8,9 +8,11 @@
 // builds the room with src/world/engine.js on a bare page, frames it from the door (the
 // establishing pose), and writes public/world/room-<night|day>-<landscape|portrait>.webp, each
 // encoded by the browser and kept under MAX_BYTES by lowering the quality. Playwright comes from
-// the project if installed, else from PLAYWRIGHT_DIR, else from the global npm root.
+// the project if installed, else from PLAYWRIGHT_DIR, else from the global npm root. CHROMIUM_PATH
+// names a Chromium-family browser to launch instead of Playwright's own download, for a machine
+// whose Playwright browsers are not the version the package wants.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
@@ -41,14 +43,17 @@ async function playwright() {
 async function launch(chromium) {
   const args = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'];
   try {
-    return await chromium.launch({ headless: true, args });
+    return await chromium.launch({ headless: true, args, executablePath: process.env.CHROMIUM_PATH || undefined });
   } catch (error) {
     console.log('headless shell would not start (' + String(error.message).split('\n')[0] + '); trying the full Chromium headless');
     return chromium.launch({ headless: true, channel: 'chromium', args });
   }
 }
 
-const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, strictPort: false } });
+// A worktree may link node_modules from another checkout: the fonts' real files are allowed too.
+const MODULES = path.join(ROOT, 'node_modules');
+const allow = [ROOT, ...(existsSync(MODULES) ? [realpathSync(MODULES)] : [])];
+const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, strictPort: false, fs: { allow } } });
 await server.listen();
 const origin = server.resolvedUrls.local[0].replace(/\/$/, '');
 const { chromium } = await playwright();
@@ -59,7 +64,8 @@ try {
   for (const shot of SHOTS) {
     const page = await browser.newPage({ viewport: { width: shot.width, height: shot.height }, deviceScaleFactor: 1 });
     const errors = [];
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    // The browser's own favicon request (once a session, on the first page) is not the room's.
+    page.on('console', (m) => { if (m.type() === 'error' && !/\/favicon\.ico$/.test(m.location()?.url ?? '')) errors.push(m.text() + ' ' + (m.location()?.url ?? '')); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(origin + '/robots.txt');                          // any page of the dev server's origin, so its modules import
     const result = await page.evaluate(async ({ mode, sheets, max }) => {
