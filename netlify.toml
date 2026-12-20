@@ -16,7 +16,7 @@ command = "npm ci && node scripts/prepare-portfolio.mjs && npm run build"
 publish = "dist"
 
 [build.environment]
-NODE_VERSION = "20"
+NODE_VERSION = "22"
 
 # Vite content-hashes everything under /assets/, so a URL there never changes
 # content and can be cached for a year without revalidation.

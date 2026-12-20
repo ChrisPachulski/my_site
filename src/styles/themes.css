@@ -1,0 +1,345 @@
+/* ═══════ CYBERPUNK LAYER ═══════ */
+html[data-vibe="cyberpunk"] {
+  --bg: #07060d; --bg-elev: #0d0b18; --bg-card: #0f0d1f;
+  --ink: #e8ecff; --ink-dim: #8b95c4; --ink-mute: oklch(0.60 0.07 275);
+  --line: #1a1832; --line-bright: #2a2852; --line-quiet: #141128;
+  --accent: oklch(0.82 0.21 195);
+  --accent-soft: oklch(0.82 0.21 195 / 0.22);
+  --accent-ink: #07060d;
+  --accent-2: oklch(0.72 0.28 340);
+  --accent-3: oklch(0.88 0.20 125);
+}
+html[data-vibe="cyberpunk"][data-accent="rust"]   { --accent: oklch(0.72 0.28 20);  --accent-2: oklch(0.82 0.21 195); --accent-soft: oklch(0.72 0.28 20 / 0.22); }
+html[data-vibe="cyberpunk"][data-accent="amber"]  { --accent: oklch(0.85 0.19 85);  --accent-2: oklch(0.72 0.28 340); --accent-soft: oklch(0.85 0.19 85 / 0.22); }
+html[data-vibe="cyberpunk"][data-accent="olive"]  { --accent: oklch(0.88 0.20 125); --accent-2: oklch(0.72 0.28 340); --accent-soft: oklch(0.88 0.20 125 / 0.22); }
+html[data-vibe="cyberpunk"][data-accent="cyan"]   { --accent: oklch(0.82 0.21 195); --accent-2: oklch(0.72 0.28 340); --accent-soft: oklch(0.82 0.21 195 / 0.22); }
+html[data-vibe="cyberpunk"][data-accent="violet"] { --accent: oklch(0.70 0.26 300); --accent-2: oklch(0.82 0.21 195); --accent-soft: oklch(0.70 0.26 300 / 0.22); }
+
+html[data-vibe="cyberpunk"] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 1000px 500px at 15% 0%,  oklch(0.82 0.21 195 / 0.22), transparent 55%),
+    radial-gradient(ellipse 900px 500px at 100% 30%, oklch(0.72 0.28 340 / 0.2), transparent 55%),
+    radial-gradient(ellipse 700px 400px at 50% 100%, oklch(0.70 0.26 300 / 0.16), transparent 55%),
+    linear-gradient(var(--bg), var(--bg));
+  background-attachment: fixed;
+}
+
+html[data-vibe="cyberpunk"] .nav,
+html[data-vibe="cyberpunk"] .tweaks { position: relative; z-index: 100; }
+/* .gm-root is a <section> too, but it is the fixed full-screen GhostMatch
+   overlay: this stacking rule must not pull it back into the page flow. */
+html[data-vibe="cyberpunk"] section:not(.gm-root) { position: relative; z-index: 3; }
+html[data-vibe="cyberpunk"] .nav { position: fixed; z-index: 100; }
+
+html[data-vibe="cyberpunk"] .hero-headline .sub {
+  font-family: var(--mono) !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.22em !important;
+  color: var(--accent) !important;
+  text-shadow: 0 0 12px var(--accent-soft);
+  font-weight: 500 !important;
+  font-size: max(0.6875rem, 0.22em) !important;
+}
+/* Headlines stay Instrument Serif + italic Plasma Violet pivot in every mode.
+   Orbitron is reserved for label / eyebrow / display roles only. The headline
+   body carries no text-shadow: the izzet-ignite cursor-tracked gradient and
+   the italic pivot do the work. Chromatic aberration on serif text reads as
+   3D anaglyph blur, which is the costume DESIGN.md §1 contracts to refuse. */
+html[data-vibe="cyberpunk"] .hero-headline .italic,
+html[data-vibe="cyberpunk"] .about h2 em,
+html[data-vibe="cyberpunk"] .feature h3 em,
+html[data-vibe="cyberpunk"] .contact h2 em,
+html[data-vibe="cyberpunk"] section h2 em {
+  text-shadow: 0 0 28px var(--accent-soft), 0 0 10px var(--accent-soft);
+}
+
+html[data-vibe="cyberpunk"] .nav { background: color-mix(in oklab, var(--bg) 78%, transparent); }
+html[data-vibe="cyberpunk"] .nav.scrolled { border-bottom-color: oklch(0.82 0.21 195 / 0.3); box-shadow: 0 1px 0 oklch(0.82 0.21 195 / 0.3), 0 0 32px oklch(0.82 0.21 195 / 0.14); }
+html[data-vibe="cyberpunk"] .nav .brand .dot { background: var(--accent); box-shadow: 0 0 14px var(--accent), 0 0 28px var(--accent); }
+html[data-vibe="cyberpunk"] .nav-links > a:not(.cta)::after { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+html[data-vibe="cyberpunk"] .cta:hover { box-shadow: 0 0 0 1px var(--accent), 0 0 28px var(--accent-soft); }
+
+html[data-vibe="cyberpunk"] .btn { border-radius: 0; background: var(--bg-elev); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+html[data-vibe="cyberpunk"] .btn:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 28px var(--accent-soft); color: var(--accent); }
+html[data-vibe="cyberpunk"] .btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 1px var(--accent), 0 0 32px var(--accent-soft); }
+html[data-vibe="cyberpunk"] .btn-primary:hover { background: var(--bg); color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 48px var(--accent); }
+/* Themed buttons outrank the generic :focus-visible rings and their clip-path
+   cuts anything drawn outside the box, so the focus ring is drawn inside. */
+html[data-vibe="cyberpunk"] .btn:not(.btn-primary):focus-visible { color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+html[data-vibe="cyberpunk"] .btn-primary:focus-visible            { box-shadow: inset 0 0 0 2px var(--accent-ink), inset 0 0 0 4px var(--accent); }
+
+/* Idle: dual-color Izzet aura (red + blue). On hover: collapse to single accent glow. */
+/* Red + blue read as Izzet guild colours against the dark background — magenta
+   and cyan have been retired in favour of fire + sapphire. */
+html[data-vibe="cyberpunk"] .mtg-card {
+  border-color: var(--accent);
+  background: #0d0b0a linear-gradient(135deg, #1a1815, #0d0b0a);
+  background-clip: padding-box;
+  box-shadow: 0 40px 80px -20px rgba(0,0,0,0.6), 0 0 0 1px var(--accent);
+  isolation: isolate;
+}
+html[data-vibe="cyberpunk"] .mtg-card::before,
+html[data-vibe="cyberpunk"] .mtg-card::after {
+  content: "";
+  position: absolute;
+  inset: -40px;
+  border-radius: 28px;
+  z-index: -1;
+  pointer-events: none;
+  filter: blur(40px);
+  /* Idle halo held to "very low intensity" (DESIGN.md section 4) so the earned
+     cursor-tilt outshines the unearned glow. */
+  opacity: 0.55;
+  transition: opacity 0.5s ease;
+}
+html[data-vibe="cyberpunk"] .mtg-card::before {
+  background: linear-gradient(45deg,
+    oklch(0.70 0.22 250 / 0.95) 0%,
+    oklch(0.70 0.22 250 / 0.9)  44%,
+    oklch(0.68 0.25 28  / 0.9)  56%,
+    oklch(0.68 0.25 28  / 0.95) 100%);
+  animation: mtgAuraA 7s ease-in-out infinite;
+}
+html[data-vibe="cyberpunk"] .mtg-card::after {
+  background: radial-gradient(ellipse at 50% 50%,
+    transparent 42%,
+    oklch(0.70 0.14 300 / 0.9) 52%,
+    oklch(0.70 0.14 300 / 0.4) 62%,
+    transparent 78%);
+  filter: blur(18px);
+  animation: mtgRipple 9s ease-out infinite;
+}
+/* Color breathes continuously and slowly (the hook).
+   Scale is mostly flat — a brief hiccup at ~48-53% of the cycle, not a smooth in/out. */
+@keyframes mtgAuraA {
+  0%   { opacity: 0.35; transform: scale(1); }
+  30%  { opacity: 0.46; transform: scale(1); }
+  47%  { opacity: 0.53; transform: scale(1); }
+  49%  { opacity: 0.56; transform: scale(1.035); }
+  52%  { opacity: 0.56; transform: scale(1); }
+  70%  { opacity: 0.46; transform: scale(1); }
+  100% { opacity: 0.35; transform: scale(1); }
+}
+/* Opacity-only breath. Matches mtgAuraA's restraint: no scale, just a slow
+   fade so the literal MTG card has one halo pulse paired with one inner aura,
+   not two competing scale animations. */
+@keyframes mtgRipple {
+  0%   { opacity: 0.45; }
+  60%  { opacity: 0.18; }
+  100% { opacity: 0; }
+}
+html[data-vibe="cyberpunk"] .mtg-card:hover {
+  animation: none;
+  box-shadow: 0 60px 100px -20px rgba(0,0,0,0.7), 0 0 0 1px var(--accent), 0 0 120px -10px var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-vibe="cyberpunk"] .mtg-card { animation: none; }
+  /* The aura keyframes live on the pseudo-elements, and neither the rule above
+     nor the global `* { animation-duration }` clamp reaches them — `*` does not
+     match ::before/::after. Without these two selectors the halo keeps breathing
+     for a reduced-motion visitor. Same pattern as the Izzet cards below. */
+  html[data-vibe="cyberpunk"] .mtg-card::before,
+  html[data-vibe="cyberpunk"] .mtg-card::after { animation: none !important; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   HERO MTG CARD — foil sweep + corner gleam on hover.
+   Cyberpunk vibe only. Two new pseudo-elements live on .mtg-frame
+   (the .mtg-card's ::before/::after are already used by the dual aura
+   layers), and overflow:hidden on the frame keeps the sweep inside
+   the inner content rectangle so it doesn't bleed past the black border.
+   Triggered by :hover — single sweep + corner gleam, no auto-loop.
+   ───────────────────────────────────────────────────────────────────── */
+html[data-vibe="cyberpunk"] .mtg-frame {
+  position: relative;
+  overflow: hidden;
+}
+html[data-vibe="cyberpunk"] .mtg-frame::before,
+html[data-vibe="cyberpunk"] .mtg-frame::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 4; /* above all inner card panels */
+}
+/* Diagonal foil band — bands at 45° (perpendicular to the BL→TR motion
+   vector) so the highlight visibly sweeps along the diagonal. */
+html[data-vibe="cyberpunk"] .mtg-frame::before {
+  inset: -25%;
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    45deg,
+    transparent 32%,
+    rgba(255, 255, 255, 0.04) 38%,
+    oklch(0.70 0.22 250 / 0.40) 42%,
+    oklch(0.82 0.21 195 / 0.55) 46%,
+    rgba(255, 240, 200, 0.55) 50%,
+    oklch(0.72 0.28 340 / 0.45) 54%,
+    oklch(0.70 0.14 300 / 0.40) 58%,
+    rgba(255, 255, 255, 0.04) 62%,
+    transparent 68%);
+  transform: translate3d(-70%, 70%, 0);
+  filter: blur(0.4px);
+}
+/* Corner gleam — top-right, where the sweep exits. */
+html[data-vibe="cyberpunk"] .mtg-frame::after {
+  top: -6px;
+  right: -6px;
+  width: 110px;
+  height: 110px;
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    circle at center,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(255, 250, 210, 0.85) 8%,
+    oklch(0.72 0.28 340 / 0.45) 22%,
+    oklch(0.82 0.21 195 / 0.22) 45%,
+    transparent 70%);
+  filter: blur(1px);
+  transform: scale(0.2);
+}
+
+html[data-vibe="cyberpunk"] .mtg-card:hover .mtg-frame::before {
+  animation: heroFoilSweep 1.8s cubic-bezier(0.42, 0, 0.18, 1) forwards;
+}
+html[data-vibe="cyberpunk"] .mtg-card:hover .mtg-frame::after {
+  animation: heroGleamPulse 0.65s cubic-bezier(0.2, 0.7, 0.3, 1) 1.55s forwards;
+}
+
+@keyframes heroFoilSweep {
+  0%   { transform: translate3d(-70%, 70%, 0); opacity: 0; }
+  12%  { opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translate3d(70%, -70%, 0); opacity: 0; }
+}
+@keyframes heroGleamPulse {
+  0%   { opacity: 0; transform: scale(0.2); }
+  35%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-vibe="cyberpunk"] .mtg-card:hover .mtg-frame::before,
+  html[data-vibe="cyberpunk"] .mtg-card:hover .mtg-frame::after {
+    animation: none;
+  }
+}
+
+/* Blue→red Izzet gradient applied to every text element on the card. */
+html[data-vibe="cyberpunk"] .mtg-type,
+html[data-vibe="cyberpunk"] .mtg-setsymbol,
+html[data-vibe="cyberpunk"] .mtg-rule,
+html[data-vibe="cyberpunk"] .mtg-flavor {
+  background-image: linear-gradient(90deg, oklch(0.72 0.22 250) 0%, oklch(0.72 0.25 28) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+
+/* Card name + P/T box use the standard violet accent instead of Izzet gradient. */
+html[data-vibe="cyberpunk"] .mtg-name {
+  background-image: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: oklch(0.70 0.14 300);
+  text-shadow: 0 0 10px oklch(0.70 0.14 300 / 0.4);
+}
+
+/* Inner frame borders — default --line-bright is invisible on the black card.
+   Promote every MTG sub-element border to a visible cyan/violet tint. */
+html[data-vibe="cyberpunk"] .mtg-titlebar,
+html[data-vibe="cyberpunk"] .mtg-typebar,
+html[data-vibe="cyberpunk"] .mtg-textbox,
+html[data-vibe="cyberpunk"] .mtg-art,
+html[data-vibe="cyberpunk"] .mtg-pt {
+  border-color: oklch(0.82 0.21 195 / 0.55);
+  box-shadow: inset 0 0 0 1px oklch(0.82 0.21 195 / 0.15), 0 0 12px -4px oklch(0.82 0.21 195 / 0.3);
+}
+html[data-vibe="cyberpunk"] .mtg-titlebar,
+html[data-vibe="cyberpunk"] .mtg-typebar {
+  background: linear-gradient(90deg, oklch(0.22 0.04 260), oklch(0.14 0.03 260));
+}
+html[data-vibe="cyberpunk"] .mtg-textbox {
+  background: linear-gradient(180deg, oklch(0.16 0.03 260), oklch(0.11 0.02 260));
+}
+html[data-vibe="cyberpunk"] .mtg-flavor {
+  border-top-color: oklch(0.82 0.21 195 / 0.35);
+}
+html[data-vibe="cyberpunk"] .mtg-pt {
+  background-image: linear-gradient(135deg, oklch(0.22 0.04 260), oklch(0.14 0.03 260));
+  background-clip: padding-box;
+  -webkit-background-clip: padding-box;
+  color: oklch(0.70 0.14 300);
+  text-shadow: 0 0 10px oklch(0.70 0.14 300 / 0.4);
+  border-color: oklch(0.70 0.14 300 / 0.55);
+  box-shadow: inset 0 0 0 1px oklch(0.70 0.14 300 / 0.2), 0 0 14px -4px oklch(0.70 0.14 300 / 0.35);
+}
+
+html[data-vibe="cyberpunk"] .hero-meta { color: var(--ink-cool); }
+html[data-vibe="cyberpunk"] .hero-meta .status-label { color: var(--ink); }
+html[data-vibe="cyberpunk"] .hero-meta .status-dot { box-shadow: 0 0 0 4px var(--accent-soft), 0 0 14px var(--accent); }
+html[data-vibe="cyberpunk"] .hero-meta .sep { color: var(--accent-2); opacity: 0.85; }
+html[data-vibe="cyberpunk"] .hero-meta .open-to { color: var(--ink); }
+
+
+html[data-vibe="cyberpunk"] .feature { border-radius: 0; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 40px oklch(0.82 0.21 195 / 0.18); }
+html[data-vibe="cyberpunk"] .feature::before { background: radial-gradient(ellipse 700px 350px at 100% 0%, oklch(0.72 0.28 340 / 0.14), transparent 60%), radial-gradient(ellipse 500px 250px at 0% 100%, oklch(0.82 0.21 195 / 0.11), transparent 60%); }
+html[data-vibe="cyberpunk"] .feature .tag { color: var(--accent-3); background: color-mix(in oklab, var(--accent-3) 14%, transparent); border-radius: 0; box-shadow: inset 0 0 0 1px var(--accent-3); }
+html[data-vibe="cyberpunk"] .feature .tag::before { background: var(--accent-3); box-shadow: 0 0 10px var(--accent-3); }
+html[data-vibe="cyberpunk"] .feature .kpi .v { color: var(--accent); text-shadow: 0 0 14px var(--accent-soft); font-family: var(--display); font-weight: 600; letter-spacing: var(--tracking-snug); }
+html[data-vibe="cyberpunk"] .feature .kpi .v .u { color: var(--accent-2); }
+html[data-vibe="cyberpunk"] .pipe { background: var(--bg); border-radius: 0; }
+html[data-vibe="cyberpunk"] .pipe-node { background: var(--bg-elev); border-radius: 0; }
+html[data-vibe="cyberpunk"] .pipe-node.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 28px var(--accent-soft); }
+html[data-vibe="cyberpunk"] .pipe-node .glyph { color: var(--accent); text-shadow: 0 0 10px var(--accent); }
+
+html[data-vibe="cyberpunk"] .projects-tabs { border-bottom-color: oklch(0.82 0.21 195 / 0.25); }
+html[data-vibe="cyberpunk"] .projects-tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+html[data-vibe="cyberpunk"] .project-list { border-color: oklch(0.82 0.21 195 / 0.25); background: oklch(0.82 0.21 195 / 0.18); border-radius: 0; }
+html[data-vibe="cyberpunk"] .project-row:hover { background: color-mix(in oklab, var(--accent) 5%, var(--bg)); }
+html[data-vibe="cyberpunk"] .project-row.expanded { background: color-mix(in oklab, var(--accent-2) 7%, var(--bg-elev)); }
+html[data-vibe="cyberpunk"] .project-row::before { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+html[data-vibe="cyberpunk"] .project-row:hover .ptitle { color: var(--accent); }
+html[data-vibe="cyberpunk"] .project-row .pmeta .tag { border-radius: 0; background: var(--bg-elev); }
+html[data-vibe="cyberpunk"] .project-detail { border-top-color: var(--accent); }
+html[data-vibe="cyberpunk"] .project-detail .stack span { border-radius: 0; }
+html[data-vibe="cyberpunk"] .project-detail .stack span:hover { box-shadow: 0 0 0 1px var(--accent), 0 0 16px var(--accent-soft); }
+html[data-vibe="cyberpunk"] .project-detail .metrics .v { font-size: min(2rem, 32cqi); color: var(--accent); text-shadow: 0 0 12px var(--accent-soft); font-family: var(--display); font-weight: 600; letter-spacing: var(--tracking-snug); }
+html[data-vibe="cyberpunk"] .project-detail .metrics[data-long] .v { font-size: min(2rem, 20cqi); }
+
+html[data-vibe="cyberpunk"] .git-connector { stroke: var(--accent); filter: drop-shadow(0 0 6px var(--accent-soft)); }
+html[data-vibe="cyberpunk"] .commit { border-color: oklch(0.82 0.21 195 / 0.3); border-radius: 0; background: color-mix(in oklab, var(--accent) 3%, var(--bg-card)); }
+html[data-vibe="cyberpunk"] .commit:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 48px var(--accent-soft); }
+html[data-vibe="cyberpunk"] .commit::before { border-color: var(--accent); box-shadow: 0 0 10px var(--accent); }
+html[data-vibe="cyberpunk"] .commit.current::before { background: var(--accent-2); border-color: var(--accent-2); box-shadow: 0 0 14px var(--accent-2), 0 0 0 4px oklch(0.72 0.28 340 / 0.28); }
+html[data-vibe="cyberpunk"] .commit .role { font-size: var(--text-subtitle); }
+html[data-vibe="cyberpunk"] .commit .company { color: var(--accent); }
+html[data-vibe="cyberpunk"] .commit ul li::before { color: var(--accent-3); }
+html[data-vibe="cyberpunk"] .commit ul li strong { color: var(--accent-2); }
+html[data-vibe="cyberpunk"] .resume-toggle { border-radius: 0; }
+html[data-vibe="cyberpunk"] .resume-toggle button.active { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 16px var(--accent-soft); }
+
+html[data-vibe="cyberpunk"] .article:hover { background: color-mix(in oklab, var(--accent) 6%, var(--bg)); }
+html[data-vibe="cyberpunk"] .article .cats { color: var(--accent-3); }
+html[data-vibe="cyberpunk"] .article h3 { font-size: var(--text-body); letter-spacing: var(--tracking-normal); }
+
+html[data-vibe="cyberpunk"] .contact { border-top-color: var(--accent); box-shadow: 0 -1px 0 var(--accent); }
+html[data-vibe="cyberpunk"] .contact-form { border-radius: 0; border-color: oklch(0.82 0.21 195 / 0.4); }
+html[data-vibe="cyberpunk"] .contact-form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 56px var(--accent-soft); }
+html[data-vibe="cyberpunk"] .contact-form input, html[data-vibe="cyberpunk"] .contact-form textarea { border-radius: 0; background: var(--bg); }
+html[data-vibe="cyberpunk"] .contact-form input:focus, html[data-vibe="cyberpunk"] .contact-form textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 20px var(--accent-soft); }
+
+html[data-vibe="cyberpunk"] .fact-list { border-top-color: oklch(0.82 0.21 195 / 0.25); }
+html[data-vibe="cyberpunk"] .fact-list .fact { border-bottom-color: oklch(0.82 0.21 195 / 0.14); }
+html[data-vibe="cyberpunk"] .fact-list .fact::before { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+html[data-vibe="cyberpunk"] .fact-list .fact a { color: var(--accent); border-bottom-color: var(--accent); text-shadow: 0 0 8px var(--accent-soft); }
+
+html[data-vibe="cyberpunk"] .section-label { color: var(--accent); text-shadow: 0 0 8px var(--accent-soft); }
+html[data-vibe="cyberpunk"] .section-label::before { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+html[data-vibe="cyberpunk"] .section-label .num { color: var(--accent-2); text-shadow: 0 0 8px var(--accent-2); }
+/* The about and skills labels sit in their Izzet card's breathing aura, where
+   violet falls to 2.6:1; they take the top ink step to hold AA. */
+html[data-vibe="cyberpunk"] :is(#about, #skills) .section-label,
+html[data-vibe="cyberpunk"] :is(#about, #skills) .section-label .mute { color: var(--ink); }

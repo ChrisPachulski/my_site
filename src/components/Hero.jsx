@@ -118,18 +118,18 @@ function Hero() {
           <div className="hero-copy">
             <h1 className="hero-headline hl">
               <span className="sub">{ROLE}</span>
-              <span className="hl-line" style={{ '--d': '0.1s' }}>{HERO.headline[0].before}<span className="italic ignite" style={{ '--di': '0.4s' }}>{HERO.headline[0].pivot}</span></span>
-              <span className="hl-line" style={{ '--d': '0.2s' }}>{HERO.headline[1].before}</span>
-              <span className="hl-line" style={{ '--d': '0.3s' }}>{HERO.headline[2].before}<span className="italic ignite" style={{ '--di': '0.6s' }}>{HERO.headline[2].pivot}</span>{HERO.headline[2].after}</span>
+              <span className="hl-line">{HERO.headline[0].before}<span className="italic ignite" style={{ '--di': '0.4s' }}>{HERO.headline[0].pivot}</span></span>
+              <span className="hl-line">{HERO.headline[1].before}</span>
+              <span className="hl-line">{HERO.headline[2].before}<span className="italic ignite" style={{ '--di': '0.6s' }}>{HERO.headline[2].pivot}</span>{HERO.headline[2].after}</span>
             </h1>
-            <p className="hero-lede hl-fade" style={{ '--d': '0.55s' }}>
+            <p className="hero-lede">
               {HERO.lede.map((s, i) => (typeof s === 'string' ? s : <strong key={i}>{s.strong}</strong>))}
             </p>
-            <div className="hero-cta hl-fade" style={{ '--d': '0.72s' }}>
+            <div className="hero-cta">
               <div className="hero-actions">
                 <a href="#contact" className="btn btn-primary mono">Let's talk <span className="arrow">→</span></a>
                 <a href="#portfolio" className="btn mono">View case studies <span className="arrow">→</span></a>
-                <a href="/cv/Chris_Pachulski_Resume.pdf" className="hero-link mono" download><span className="hero-link-label">Download CV</span><span className="arrow arrow-down" aria-hidden="true">↓</span></a>
+                <a href="/cv/Chris_Pachulski_Agent_Systems.pdf" className="hero-link mono" download><span className="hero-link-label">Download CV</span><span className="arrow arrow-down" aria-hidden="true">↓</span></a>
                 {live && Hud ? <Hud /> : WALK_SLOT}
               </div>
             </div>

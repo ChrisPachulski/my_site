@@ -1,0 +1,19 @@
+/* Show the figures and image count once, inside the open case. */
+#portfolio .project-row.expanded :is(.pnums, .pshots) { display: none; }
+#portfolio .project-row.expanded .pchevron { margin-left: auto; }
+#portfolio .metrics > div:only-child,
+#portfolio .metrics > div:nth-child(3):last-child { grid-column: 1 / -1; }
+#portfolio .project-row.expanded .pmeta { margin-top: auto; }
+
+@media (min-width: 90rem) {
+  #portfolio .case-grid .ptitle { font-size: clamp(1.75rem, 1rem + 1vw, 2.25rem); }
+  #portfolio .case-grid .pdesc,
+  #portfolio .project-detail .block p { font-size: clamp(1.0625rem, .6rem + .5vw, 1.25rem); }
+  #portfolio .case-grid :is(.pidx, .pbody .tag, .pnums dt, .pmeta),
+  #portfolio .project-detail :is(.block h4, .stack span, .metrics .k, .shots .shot-cap) {
+    font-size: .875rem;
+    line-height: 1.45;
+  }
+  #portfolio .case-grid .pnums dt { overflow-wrap: anywhere; }
+  #portfolio .project-detail .block p { max-width: 68ch; line-height: 1.55; }
+}

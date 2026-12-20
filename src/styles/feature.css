@@ -1,0 +1,34 @@
+/* ═══════ FEATURE (MTGBAN) ═══════ */
+.feature { margin-top: 0; border: 1px solid color-mix(in oklab, var(--line-bright) 45%, transparent); border-radius: 6px; background: color-mix(in oklab, var(--bg-card) 60%, transparent); backdrop-filter: blur(20px) saturate(140%); padding: 36px; position: relative; overflow: hidden; }
+.feature::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 600px 300px at 100% 0%, var(--accent-soft), transparent 60%); pointer-events: none; }
+/* minmax(0, …) tracks: the pipeline's unbroken node names must not widen the
+   grid past .feature's overflow: hidden edge on phones or with enlarged text. */
+.feature-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 56px; position: relative; align-items: center; }
+@media (max-width: 900px) { .feature-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: stretch; } .feature { padding: 28px; } }
+.feature .tag { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: var(--text-label-sm); color: var(--accent); text-transform: uppercase; letter-spacing: var(--tracking-label); padding: 4px 10px; background: var(--accent-soft); border-radius: 2px; margin-bottom: 16px; }
+.feature h3 { font-family: var(--serif); font-size: var(--text-h2-sm); line-height: var(--leading-tight); letter-spacing: var(--tracking-tighter); margin: 0 0 16px; font-weight: 400; text-wrap: balance; }
+.feature h3 em { color: var(--accent); }
+.feature p { color: var(--ink-dim); margin: 0 0 16px; }
+.feature-evidence { font-family: var(--mono); font-size: var(--text-label); line-height: 1.6; color: var(--ink-mute); letter-spacing: var(--tracking-wide); margin: 24px 0 0; }
+.feature-evidence strong { color: var(--accent); font-weight: 500; }
+.feature-evidence span[aria-hidden] { color: var(--line-bright); margin: 0 6px; }
+
+.pipe { overflow-wrap: anywhere; font-family: var(--mono); font-size: var(--text-label); background: var(--bg); border: 1px solid var(--line-bright); border-radius: 4px; padding: 24px; display: flex; flex-direction: column; gap: 10px; position: relative; box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent-soft) 50%, transparent), 0 24px 60px -30px rgba(0,0,0,0.6); }
+.pipe-node { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; background: var(--bg-card); border: 1px solid var(--line); border-radius: 3px; transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s; position: relative; }
+.pipe-node.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), 0 0 24px var(--accent-soft); transform: translateX(4px); }
+.pipe-node.active::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.pipe-node .glyph { color: var(--accent); font-size: var(--text-body-2xs); transition: text-shadow 0.3s; }
+.pipe-node.active .glyph { text-shadow: 0 0 12px var(--accent); }
+.pipe-node .nm { color: var(--ink); }
+.pipe-node .ss { color: var(--ink-mute); font-size: var(--text-label-sm); }
+.pipe-arrow { color: var(--ink-mute); padding-left: 30px; font-size: var(--text-body-2xs); height: 12px; line-height: 1; }
+.pipe-status { color: var(--ink-mute); font-size: var(--text-label-sm); font-variant-numeric: tabular-nums; transition: color 0.2s; }
+.pipe-status[data-active] { color: var(--accent); }
+/* Narrow phones (or large text): the status drops under the step name. An em
+   query also trips when the visitor raises the browser font size. */
+@media (max-width: 25em) {
+  .feature { padding: 20px; }
+  .pipe { padding: 16px; }
+  .pipe-node { grid-template-columns: 18px minmax(0, 1fr); column-gap: 10px; }
+  .pipe-status { grid-column: 2; }
+}

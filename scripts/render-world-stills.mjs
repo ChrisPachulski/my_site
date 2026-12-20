@@ -24,11 +24,8 @@ const SHOTS = [
   { mode: 'day', orientation: 'landscape', width: 1600, height: 900 },
   { mode: 'day', orientation: 'portrait', width: 780, height: 1688 },
 ];
-// The faces the room draws in, as index.html and App.jsx load them.
-const FONT_SHEETS = [
-  'https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap',
-  'https://fonts.googleapis.com/css2?family=Orbitron:wght@600&display=swap',
-];
+// Vite serves the same local font declarations used by the page.
+const FONT_SHEETS = ['/src/styles/base.css?direct'];
 
 async function playwright() {
   try {
@@ -71,7 +68,7 @@ try {
         link.rel = 'stylesheet';
         link.href = href;
         document.head.appendChild(link);
-        await new Promise((done) => { link.onload = done; link.onerror = done; });
+        await new Promise((done, fail) => { link.onload = done; link.onerror = fail; });
       }
       document.body.innerHTML = '';
       document.body.style.margin = '0';

@@ -1,0 +1,278 @@
+import { test, expect } from '@playwright/test';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+
+test.beforeEach(async ({ page, baseURL }) => {
+  // Block all external traffic including any contact form integration, even if its URL changes.
+  await page.route('**/*', route => route.request().url().startsWith(baseURL + '/')
+    ? route.continue() : route.abort());
+});
+
+async function home(page) {
+  await page.goto('/');
+  // This search control appears only after hydration.
+  await expect(page.getByRole('search', { name: 'Search the writing' })).toBeVisible();
+}
+
+async function heroActions(page) {
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  for (const hash of ['contact', 'portfolio']) {
+    await expect(page.locator(`.hero-actions a[href="#${hash}"]`)).toBeInViewport({ ratio: 0.99 });
+  }
+}
+
+test('homepage hydrates in place and keyboard skip reaches main', async ({ page, browserName }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => {
+    document.addEventListener('readystatechange', () => {
+      if (document.readyState === 'interactive') window.firstHeading = document.querySelector('h1');
+    });
+  });
+  await home(page);
+  await heroActions(page);
+  expect(await page.evaluate(() => !!window.firstHeading && window.firstHeading === document.querySelector('h1'))).toBe(true);
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main-content')).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('office hours persists on reload', async ({ page }) => {
+  await home(page);
+  const theme = page.getByRole('radio', { name: 'Office hours' });
+  await theme.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.reload();
+  await expect(theme).toBeChecked();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('WebGL and storage unavailable leaves a working portfolio', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+      return kind.startsWith('webgl') ? null : get.call(this, kind, ...args);
+    };
+    Object.defineProperty(window, 'localStorage', { get() { throw new Error('Storage unavailable'); } });
+  });
+  await home(page);
+  await expect(page.locator('html')).not.toHaveAttribute('data-world-split');
+  await page.getByRole('radio', { name: 'Office hours' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('phone layout loads without room assets, filters and restores a shared project', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const models = [];
+  page.on('request', req => { if (req.url().includes('.glb')) models.push(req.url()); });
+  await home(page);
+  await expect(page.locator('html')).not.toHaveAttribute('data-world-split');
+  await heroActions(page);
+  await page.getByRole('tab', { name: /For the house/ }).click();
+  const row = page.locator('.project-row').filter({ hasText: /evergreen/i });
+  await expect(row).toHaveCount(0);
+  await page.getByRole('tab', { name: /All projects/ }).click();
+  await row.click();
+  await expect(page).toHaveURL(/\/work\/evergreen\/$/);
+  await page.goBack();
+  await expect(row).toHaveAttribute('aria-expanded', 'false');
+  await page.goForward();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  await page.reload();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  expect(models).toEqual([]);
+});
+
+test('project gallery supports keyboard dismissal and focus restoration', async ({ page }) => {
+  await home(page);
+  const row = page.locator('.project-row').filter({ hasText: /evergreen/i });
+  await row.press('Enter');
+  const image = page.getByRole('button', { name: /Open image 1 of/ }).first();
+  await image.focus();
+  await image.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const media = dialog.locator('figure img').first();
+  const src = await media.getAttribute('src');
+  await page.keyboard.press('ArrowRight');
+  await expect(media).not.toHaveAttribute('src', src);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: /Open image 2 of/ }).first()).toBeFocused();
+});
+
+test('writing filters, empty results, clear and keyboard article dialog', async ({ page }) => {
+  await home(page);
+  const chips = page.getByRole('group', { name: 'Filter posts by topic' }).getByRole('button');
+  await chips.nth(1).click();
+  await expect(page).toHaveURL(/topic=/);
+  await chips.first().click();
+  await expect(page).not.toHaveURL(/topic=/);
+  const search = page.getByRole('search', { name: 'Search the writing' });
+  await search.locator('.post-search-toggle').click();
+  await search.getByRole('searchbox').fill('xxNonExistentPost9988');
+  await page.getByRole('button', { name: 'Clear the search' }).click();
+  const post = page.locator('a.post-row:not([data-shut])').first();
+  await post.focus();
+  await post.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page).toHaveURL(/\/writing\/[^/]+\/$/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(post).toBeFocused();
+});
+
+test('contact validates and recovers from a network failure with a mock provider', async ({ page }) => {
+  let sends = 0;
+  await page.route('https://formspree.io/**', route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ headers: {
+      'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': '*'
+    } });
+    return ++sends === 1 ? route.abort() : route.fulfill({
+      headers: { 'access-control-allow-origin': '*' }, json: { ok: true },
+    });
+  });
+  await home(page);
+  const send = page.locator('#contact [type=submit]');
+  await send.click();
+  await expect(page.locator('#contact-name')).toBeFocused();
+  expect(sends).toBe(0);
+  await page.locator('#contact-name').fill('Test');
+  await page.locator('#contact-email').fill('test@example.org');
+  await page.locator('#contact-message').fill('Mocked contact');
+  await send.click();
+  await expect(page.locator('.contact-error')).not.toBeEmpty();
+  await send.click();
+  await expect(page.locator('.contact-sent')).toBeFocused();
+  expect(sends).toBe(2);
+});
+
+for (const theme of ['dark', 'light']) {
+  test('automated WCAG A/AA checks in ' + theme, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'One engine for axe. Interaction tests run on all engines.');
+    await home(page);
+    if (theme === 'light') await page.getByRole('radio', { name: 'Office hours' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
+    const issues = await page.evaluate(async () => {
+      await Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {})));
+      const report = await window.axe.run(document, {
+        runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'] },
+      });
+      return report.violations.filter(v => ['serious','critical'].includes(v.impact))
+        .map(v => ({ id: v.id, count: v.nodes.length,
+          examples: v.nodes.map(n => [n.target, n.failureSummary]) }));
+    });
+    expect(issues).toEqual([]);
+  });
+}
+
+test('direct article loads, and a missing slug provides a recovery path', async ({ page }) => {
+  await page.goto('/writing/the-answer-key-was-in-the-id/');
+  await expect(page.locator('.article-content')).toContainText('contaminated');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/writing/there-is-no-article-here/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('No such');
+  await expect(page.getByRole('searchbox')).toBeVisible();
+});
+
+test.describe('prerendered pages', () => {
+  test.use({ javaScriptEnabled: false });
+  test('home, flagship and project have readable text without JavaScript', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('h1').first()).toContainText('prove it');
+    await page.goto('/work/data-platform/');
+    await expect(page.locator('main')).toContainText('Snowflake');
+    await page.goto('/work/evergreen/');
+    await expect(page.locator('main')).toContainText('0.65');
+  });
+});
+
+test('keyboard selects both resume views', async ({ page }) => {
+  await home(page);
+  const work = page.getByRole('radio', { name: 'Experience', exact: true });
+  const education = page.getByRole('radio', { name: 'Education', exact: true });
+  await work.press('ArrowRight');
+  await expect(education).toBeChecked();
+  await expect(education).toBeFocused();
+  await expect(page.locator('#resume')).toContainText('Hofstra');
+  await education.press('Home');
+  await expect(work).toBeChecked();
+  await expect(page.locator('#resume .commit.current')).toContainText('Wizards');
+});
+
+test('failed room import releases preallocated space and keeps navigation usable', async ({ page }) => {
+  await page.addInitScript(() => {
+    document.addEventListener('readystatechange', () => {
+      if (document.readyState === 'interactive') document.documentElement.setAttribute('data-world-split', '');
+    });
+  });
+  const world = /\/assets\/World-[^/]+\.js$/;
+  const request = page.waitForRequest(world);
+  await page.route(world, route => route.abort());
+  await home(page);
+  await request;
+  await expect(page.locator('html')).not.toHaveAttribute('data-world-split');
+  await page.getByRole('link', { name: 'Contact', exact: true }).first().click();
+  await expect(page.locator('#contact-name')).toBeInViewport();
+});
+
+test('project metadata follows history without changing the article author', async ({ page, baseURL }) => {
+  await home(page);
+  const canonical = page.locator('link[rel=canonical]');
+  const initial = await canonical.getAttribute('href');
+  await page.locator('#case-evergreen').click();
+  await expect(canonical).toHaveAttribute('href', /\/work\/evergreen\/$/);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /work-evergreen\.png$/);
+  await page.goBack();
+  await expect(page).toHaveURL(baseURL + '/');
+  await expect(canonical).toHaveAttribute('href', initial);
+});
+
+test('an unavailable Markdown chunk leaves the published article readable', async ({page}) => {
+  const body = /\/assets\/The-Answer-Key-Was-in-the-ID-[^/]+\.js$/;
+  const request = page.waitForRequest(body);
+  await page.route(body, route => route.abort());
+  await page.goto('/writing/the-answer-key-was-in-the-id/');
+  await request;
+  await expect(page.locator('article')).toContainText('contaminated');
+});
+
+test('narrow layout preserves all three evidence destinations', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 640});
+  await home(page);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  const proof = page.getByRole('navigation', {name:'Selected work'});
+  for (const id of ['evergreen','data-platform','herdr-world']) {
+    await expect(proof.locator(`[href="/work/${id}/"]`)).toBeVisible();
+  }
+  await expect(proof.locator('[href="/work/mtgban/"]')).toHaveCount(0);
+  await expect(page.locator('#feature a[href="/work/mtgban/"]')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('wide screens use the available width and separate employer and venture', async ({page}) => {
+  await page.setViewportSize({width:1709, height:970});
+  await home(page);
+  await heroActions(page);
+  const proof = page.getByRole('navigation', {name:'Selected work'});
+  await expect(proof).not.toContainText(/mtgban/i);
+  await expect(page.locator('#resume')).not.toContainText(/mtgban/i);
+  await expect(page.locator('#feature')).not.toContainText(/scrape|Wizards of the Coast/i);
+  await expect(page.locator('#resume')).toContainText('Arizona Beverages');
+  const metrics = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    lede: parseFloat(getComputedStyle(document.querySelector('.hero-lede')).fontSize),
+    paragraph: parseFloat(getComputedStyle(document.querySelector('.commit li')).fontSize),
+    log: document.querySelector('.commit').offsetWidth / document.querySelector('.gitlog').offsetWidth,
+  }));
+  expect(metrics.width).toBe(1709);
+  expect(metrics.lede).toBeGreaterThanOrEqual(19);
+  expect(metrics.paragraph).toBeGreaterThanOrEqual(17);
+  expect(metrics.log).toBeGreaterThan(.95);
+});

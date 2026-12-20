@@ -1,96 +1,60 @@
 # Architecture
 
-Behavior notes for the module surfaces whose contracts are not recoverable from
-their names and signatures. Visual and brand rules live in `DESIGN.md`; audience
-and product rules live in `PRODUCT.md`.
+The browser, build scripts and room read the same plain JavaScript content. The public identity of a project is its `id`. Its headline can change without breaking an old link or a station in the room.
 
-## Content pipeline — `src/lib/blog.js`
+## Rendering and navigation
 
-### `POSTS`
+| Entry | Published HTML | Client behavior |
+|---|---|---|
+| `/` | `src/entry-server.jsx` renders the home tree | `src/main.jsx` hydrates `data-hydrate="home"` in place |
+| `/work/<id>/` | `renderWork(id)` renders the open project or standalone story | React mounts with the route from the URL. The project list scrolls to the selected card |
+| `/writing/<slug>/` | Article text, metadata and recommendations | The client loads the Markdown chunk before replacing the article. On a chunk failure the published article stays visible |
+| Missing path | Generated writing or general error page | `NotFound.jsx` uses the address to suggest articles |
 
-A shallow per-item copy of `CATALOG`, not a reference to it (`blog.js:7`), so
-mutating a post object does not write back into `src/lib/catalog.js`.
+`src/lib/router.js` parses paths and listens for history traversal. The server passes an initial path. The browser reads the location and history state. Navigation pushes an entry by default and replaces it when requested. Article overlays use `flowMode` and keep the originating project in `backgroundId`. The projects component in `src/components/work/Projects.jsx` owns filtering and transitions. Walk mode keeps a separate selection while `#walk` owns the address.
 
-Array order is whatever `catalog.js` declares; nothing sorts it at runtime
-(`blog.js:7`). That order is load-bearing — `getAdjacent` derives prev/next
-from array position alone. The order is newest-first: no entry is dated later
-than the one before it (the one exception, `at-home-media`, moved to
-`UNLISTED` on 2026-12-13).
+`src/App.jsx` composes the routes. `src/app/` owns navigation, article overlays, section tracking, display mode and metadata. On navigation, `useRouteMetadata.js` updates the title and copies the new page’s published tags. Verify metadata against a production build. The Vite dev server can return the same template for multiple routes.
 
-### `getPost(slug)`
+`src/styles.css` orders the base styles, feature sheets, themes and responsive overrides in `src/styles/`. Check both registers after changing the cascade. The optional room and Vite’s first-paint probe share the conditions in `src/world/eligibility.js`. The page must remain usable if the room fails to load. See the [room guide](src/world/README.md) for lifecycle and station details.
 
-Looks up two keyspaces, not one: the public `slug` first, then `fileSlug` as a
-fallback (`blog.js:14`). A URL slug and a filename slug therefore both resolve,
-which is what lets prerendered article routes and in-app navigation share one
-lookup.
+## Publishing an article
 
-Returns `null` on a miss (`blog.js:14`) — it never throws and never returns
-`undefined`.
+1. Add `src/content/blog/<fileSlug>.md` with frontmatter starting on the first line. Include the title and actual publication date in ISO format. Include a nonempty body.
+2. Add a record to `CATALOG` in `src/lib/catalog.js`. Set `fileSlug` without the extension, a unique lowercase hyphenated `slug`, `cats` with the primary topic first, `title`, month and year in `date`, and `read` such as `4 min`. Optional fields include the italic `pivot`, author and original source. Preserve credit when republishing.
+3. Order newest first. `getAdjacent` treats index + 1 as older and index − 1 as newer. Ends and unknown slugs yield null neighbors. For an intentionally unlisted page use `UNLISTED`. These pages are public by direct URL but excluded from the main list and sitemap and marked noindex.
+4. For a featured change, edit `FEATURED_SLUGS` in `src/content/site.js` and the matching ordered map in `src/components/writing/Writing.jsx`. Recommendations live in `src/content/reading.js`. Record editorial changes in the [archive audit](docs/writing-audit.md).
+5. Run `npm run verify`. A read-time mismatch reports the computed minutes. Update the catalog and rerun. Inspect the saved HTML with JavaScript off, the article reader with it on and the share image under `dist/og/`.
 
-### `getAdjacent(slug)`
+`src/lib/blog.js` copies each listed record into `POSTS`. `getPost` searches both collections by public slug then file slug, returning null on a miss. Only use public slugs in links. `loadPostBody` accepts a slug or record, returns an empty string for an unknown post, strips frontmatter and caches successful bodies. Missing modules and empty bodies reject. A failed request can be retried.
 
-**`prev` and `next` are inverted relative to array index.** `prev` is
-`POSTS[i + 1]` and `next` is `POSTS[i - 1]` (`blog.js:20`), so "previous" walks
-*up* the array and "next" walks *down* it. Reading the index arithmetic as a
-bug is the expected first reaction.
+The browser and build use `src/lib/publishedCopy.js` for article punctuation. It preserves the original Markdown files and literal examples. The distribution check inspects the published prose, accessible names and metadata.
 
-Both ends degrade to `null` rather than wrapping (`blog.js:20`), and an unknown
-slug returns `{ prev: null, next: null }` instead of throwing (`blog.js:19`).
+## Publishing work and evidence
 
-### `loadPostBody(slugOrPost)`
+- For personal projects use `src/content/projects.js`. Copy a record and assign a permanent lowercase hyphenated ID. Include title, tag, description (`desc`), category, stack, applicable links, metrics, challenge, ownership, decision, solution, result and limitations. Explain who directed the work, which tasks the agents performed and what the evidence establishes.
+- Supply `cover` and its `-card.webp` variant in `public/img/projects/covers/`. Add real captures with `src`, dimensions, `alt` and `caption` under `shots`. Mark diagrams explicitly. Keep capture provenance in the local-only `proof-manifests/` directory. Registered claims must point to tracked sources or be marked author-reported.
+- The current exhibit holds ten projects and up to nine shots per project. To add an eleventh, extend the station layout and check the physical fit before raising `LIMITS.hang` in `src/world/content.js`. Retain old public addresses. Standalone professional stories in `src/content/flagships.js` share the work URL space without taking a rack slot.
+- Reuse `src/content/claims.js` for shared figures. Store a value, unit, period, destination and local source or `author-reported`. Check the source manually. A file can exist without substantiating the claim. Keep private employer data out of the repository.
+- Run `npm run verify`. Check direct entry, refresh, Back, the gallery, the room and the corresponding `dist/og/work-<id>.png`.
 
-Accepts either a slug string or an already-resolved post object (`blog.js:29`).
+## Keeping the CV and images current
 
-**Misses are cached as aggressively as hits.** When no markdown module matches
-`post.fileSlug`, the empty string is written into the cache before returning
-(`blog.js:34`), so a missing file is attempted once per page load and never
-retried.
+The seven employment entries populate the job log and the first page of the CV. The co-founded venture has its own feature and a separate page-two entry. The two CV links use `public/cv/Chris_Pachulski_Agent_Systems.pdf`. Run `node scripts/render-resume.mjs` with Playwright Chromium after changes to experience, education, claims or contact details. The generator checks footer clearance. Inspect both pages and the public links before release. The original PDF and DOCX remain available for earlier links.
 
-Returns `''` for an unresolvable post (`blog.js:30`) and for a missing module
-(`blog.js:35`) — callers get a string in every path, never `null`.
+For large screenshots, the optional `preview` field identifies a 1200 px wide WebP derived from the same image. The first four Herdr previews were generated with `cwebp -resize 1200 0 -q 78 source.webp -o preview.webp`. Refresh both files together. The room uses the preview when available, the gallery uses responsive sources, and the dialog loads the full capture. Run `node scripts/render-world-stills.mjs` after changing the room or its inscriptions.
 
-YAML frontmatter is stripped before the body is returned (`blog.js:38`); the
-regex requires the fence at position zero (`blog.js:24`), and raw text is passed
-through unchanged when it does not match (`blog.js:25`).
+See [performance measurements and live-room checks](PERFORMANCE.md) for verification outside the default suite.
 
-Bodies load as separate chunks via `import.meta.glob` (`blog.js:5`), so no
-markdown ships until an article is opened.
+## Build, verification and recovery
 
-## Routing — `src/lib/router.js`
+`npm run build` checks content and room constraints, then generates the server bundle and client assets. The Vite plugin in `scripts/prerender-writing.mjs` reads the client template and imports the server bundle. `scripts/page-template.mjs` supplies shared HTML helpers. `scripts/render-og.mjs` writes 1200×630 PNGs using bundled fonts with system fonts disabled. Review long titles and unusual glyphs visually. Generated files belong in `dist/` and `dist-ssr/`.
 
-### `useRoute()`
+`scripts/check-dist.mjs` checks published output, including internal references, previews and sitemap membership. `scripts/check-budgets.mjs` checks gzip sizes for homepage entry assets. `npm run measure` samples local browser requests, including mobile transfer and 3D eligibility. These checks cannot measure production visitor latency. Test keyboard traversal, dialog dismissal, focus restoration, 200% zoom, reduced motion and VoiceOver manually alongside browser automation.
 
-**There is no 404 route.** Exactly two routes parse: home, and
-`/writing/<slug>` (`router.js:6`, `router.js:9`). Every other pathname —
-including an unrecognized top-level path — resolves to home (`router.js:11`),
-and a bare `/writing/` with no slug does the same (`router.js:9`). Trailing
-slashes are stripped from the slug before matching (`router.js:8`).
+`netlify.toml` defines the build and publish directory. `public/_redirects` routes section indexes to home anchors and requests 404 responses for missing files. Check actual response codes on a deployment preview, including a known article and project and unknown paths under both prefixes. Verify the direct email fallback without sending test messages to a real inbox.
 
-`flowMode` is carried in `history.state` rather than the URL (`router.js:33`)
-and falls back to `'full'` whenever history state is absent (`router.js:18`) —
-including on a cold load or a hard refresh, where the previous mode is lost.
+If a build fails, work from the first failing check, correct the source and rerun the full verification command. Never publish a partially generated directory. For a live regression, identify the last verified deploy and record the failing URL and release. The release owner can restore the previous deploy, recheck those paths and validate a corrected preview before publishing again.
 
-`readState` is server-safe: with no `window` it returns the home route and
-`'full'` (`router.js:15`).
+## Production portfolio media
 
-`navigate` selects `replaceState` over `pushState` when passed `replace`
-(`router.js:32`), which is how a navigation avoids adding a history entry.
-
-## Build scripts — `scripts/render-og.mjs`
-
-### `renderOgCards(posts, outDir)`
-
-Writes one PNG per post into `outDir`, named `<post.slug>.png`
-(`render-og.mjs:231`) — the return value is not the output; the files are.
-`outDir` is not created by this function.
-
-Cards render at a fixed 1200×630 (`render-og.mjs:226`).
-
-**System fonts are disabled** (`render-og.mjs:229`), so only the fonts loaded by
-`loadFonts()` (`render-og.mjs:223`) can render; a glyph outside them will not
-fall back to an installed face.
-
-Category strings are truncated to the first two items (`render-og.mjs:219`),
-so a three-category post loses its third on the card but not on the page.
-
-<!-- seed:gap — author: why must system fonts be disabled here — reproducibility across machines, or a specific rendering defect? -->
+Netlify runs `scripts/prepare-portfolio.mjs` before the production build. The live portfolio supplies the reviewed feature manifest and its two screenshots. The pinned digest in `scripts/portfolio-integrity.mjs` covers the manifest, which in turn pins both images. The distribution check verifies the images and their references in the prerendered case study. A failed check must leave the previous deployment in place. Keep the production-only content out of Git. Preview and local builds use the public project data.

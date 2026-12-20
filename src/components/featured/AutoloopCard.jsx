@@ -41,7 +41,6 @@ export default function AutoloopCard({ a, onOpen }) {
         + (inView ? ' in-view' : '')
         + (hover ? ' is-hover' : '')
       }
-      aria-label={`Read: ${a.title}`}
       {...cardLinkProps(a.slug, onOpen)}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
@@ -93,8 +92,6 @@ export default function AutoloopCard({ a, onOpen }) {
       <div className="cats">{a.cats}</div>
       <h3>{a.title}</h3>
       <div className="meta">
-        <span>{a.date}</span>
-        <span>·</span>
         <span>{a.read} read</span>
         <span style={{ marginLeft: 'auto', color: 'var(--accent)' }}>Open the loop ›</span>
       </div>

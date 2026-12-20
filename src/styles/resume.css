@@ -1,0 +1,113 @@
+/* ═══════ GITLOG (serpentine resume) ═══════ */
+/* Serpentine geometry: each commit is --commit-h tall, the SVG connector
+   between commits is --connector-h tall. The negative margin pulls each
+   subsequent commit up so the connector visually threads from the previous
+   commit's edge into the next commit's body — overlap = connector + 70px. */
+.gitlog { container: gitlog / inline-size; display: flex; flex-direction: column; width: 100%; position: relative; --commit-h: 200px; --connector-h: 180px; --commit-overlap: calc(var(--connector-h) + 70px); }
+.gitlog.serpentine { gap: 0; }
+.gitlog.serpentine .commit:nth-child(n+2) { margin-top: calc(-1 * var(--commit-overlap)); }
+.commit { position: relative; padding: 18px 22px; background: color-mix(in oklab, var(--bg-card) 92%, transparent); border: 1px solid color-mix(in oklab, var(--line-bright) 40%, transparent); border-radius: 4px; max-width: 500px; width: 100%; min-height: var(--commit-h); box-sizing: border-box; z-index: 1; box-shadow: inset 0 1px 0 rgba(255,255,255,0.05); transition: border-color 0.3s, box-shadow 0.3s, background 0.3s; }
+.commit:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), 0 0 40px var(--accent-soft); }
+.commit.side-left { align-self: flex-start; }
+.commit.side-right { align-self: flex-end; }
+.commit::before { content: ""; position: absolute; top: 20px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); border: 2px solid var(--line-bright); transition: background-color 0.3s, border-color 0.3s, box-shadow 0.3s; }
+.commit.side-left::before  { left: -6px; }
+.commit.side-right::before { right: -6px; left: auto; }
+.commit:hover::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.commit.current::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft), 0 0 12px var(--accent); animation: pulse 2.4s ease-in-out infinite; }
+/* Pseudo-element animation, so the global `* { animation-duration }` clamp
+   misses it — `*` matches elements only. Without this the HEAD dot keeps
+   pulsing for a reduced-motion visitor. Same class of gap as the hero aura. */
+@media (prefers-reduced-motion: reduce) {
+  .commit.current::before { animation: none !important; }
+}
+.commit .hash { font-family: var(--mono); font-size: var(--text-mini); color: var(--ink-mute); letter-spacing: var(--tracking-wide); }
+.commit .role { font-family: var(--serif); font-size: var(--text-subtitle); line-height: var(--leading-snug); margin: 2px 0 2px; letter-spacing: var(--tracking-snug); text-wrap: balance; }
+.commit .company { font-family: var(--mono); font-size: var(--text-label); color: var(--accent); margin-bottom: 6px; }
+.commit .when { font-family: var(--mono); font-size: var(--text-mini); color: var(--ink-mute); margin-bottom: 8px; }
+.commit ul { margin: 0; padding: 0; list-style: none; }
+.commit ul li { padding: 2px 0 2px 18px; position: relative; color: var(--ink-dim); font-size: var(--text-body-xs); line-height: var(--leading-comfort); }
+.git-connector { width: 100%; height: var(--connector-h, 180px); display: block; fill: none; stroke: var(--line-bright); stroke-width: 1.5; overflow: visible; }
+/* Flow trace: paused at rest; plays one full sweep when the resume scrolls
+   into view. Was previously infinite once visible — that violated DESIGN.md
+   §2's autoplay budget (the two breathing auras are the only autoplay). */
+.git-connector .glow-path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 9999;
+  stroke-dashoffset: 2000;
+  visibility: hidden;
+  vector-effect: non-scaling-stroke;
+  animation: gitFlow 14s linear 1;
+  animation-delay: calc(var(--i, 0) * 2s);
+  animation-play-state: paused;
+}
+.git-connector .glow-core  { stroke: #c8ff3d;                         stroke-width: 14;  }
+.git-connector .glow-mid   { stroke: oklch(0.93 0.24 135 / 0.45);     stroke-width: 44;  animation: gitFlow 14s linear 1, gitDotPulse 1.2s ease-in-out 2; animation-delay: calc(var(--i, 0) * 2s), calc(var(--i, 0) * 2s); animation-play-state: paused; }
+.git-connector .glow-outer { stroke: oklch(0.93 0.24 135 / 0.18);     stroke-width: 120; animation: gitFlow 14s linear 1, gitDotPulse 1.2s ease-in-out 2; animation-delay: calc(var(--i, 0) * 2s), calc(var(--i, 0) * 2s); animation-play-state: paused; }
+.gitlog.in-view .git-connector .glow-path,
+.gitlog.in-view .git-connector .glow-mid,
+.gitlog.in-view .git-connector .glow-outer { animation-play-state: running; }
+@keyframes gitFlow {
+  0%      { stroke-dashoffset: 0;     visibility: visible; }
+  14.28%  { stroke-dashoffset: -1000; visibility: visible; }
+  14.29%  { stroke-dashoffset: 2000;  visibility: hidden; }
+  100%    { stroke-dashoffset: 2000;  visibility: hidden; }
+}
+@keyframes gitDotPulse {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 1; }
+}
+/* Two 500 px commits side by side need the log at 1020 px or wider; narrower,
+   they overlapped (every window from 781 to about 1080 px), so the log
+   stacks by its own width, not the window's. */
+@container gitlog (max-width: 1019px) {
+  .commit { max-width: 100%; }
+  .commit.side-right { align-self: flex-start; }
+  .commit.side-right::before { right: auto; left: -6px; }
+  .git-connector { display: none; }
+  .gitlog.serpentine .commit:nth-child(n+2) { margin-top: 24px; }
+}
+.commit ul li::before { content: "+"; position: absolute; left: 0; color: oklch(0.72 0.13 150); font-family: var(--mono); }
+.commit ul li strong { color: var(--ink); font-weight: 500; }
+.resume-toggle { display: inline-flex; margin-bottom: 32px; border: 1px solid var(--line-bright); border-radius: 4px; padding: 4px; font-family: var(--mono); font-size: var(--text-label); gap: 2px; }
+.resume-toggle button { padding: 8px 16px; color: var(--ink-mute); border-radius: 2px; transition: background-color 0.2s, color 0.2s, box-shadow 0.2s; }
+.resume-toggle button.active { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 16px var(--accent-soft); }
+.resume-toggle button:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+
+/* Wide logs use one row per commit, with the job beside the work. */
+@container gitlog (min-width: 1020px) {
+  #resume .gitlog .commit {
+    display: grid;
+    max-width: none;
+    min-height: 0;
+    grid-template-columns: minmax(0, 35fr) minmax(0, 65fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 40px;
+    margin-top: 0;
+  }
+  #resume .commit > ul { grid-column: 2; grid-row: 1 / 5; }
+  #resume .commit::before { left: -6px; right: auto; }
+  #resume .git-connector { height: 24px; width: 2px; background: var(--line-bright); }
+  #resume .git-connector path { display: none; }
+}
+#resume .commit ul li { font-size: 1rem; line-height: 1.5; padding-block: 4px; }
+#resume .commit .when, #resume .commit .hash { font-size: .8125rem; }
+#resume .commit .company { font-size: .9375rem; }
+#resume .resume-toggle { margin: 0; }
+#resume .resume-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+@media (min-width: 90rem) {
+  #resume .commit { padding: 24px 28px; }
+  #resume .commit .role { font-size: 2.25rem; }
+  #resume .commit ul li { font-size: 1.1rem; }
+  #resume .commit .hash, #resume .commit .when, #resume .resume-toggle { font-size: .875rem; }
+}
+
+/* The live timeline carries dates. Keep them available to assistive tech
+   and show the normal copy on the page whenever the timeline is absent. */
+@media screen and (min-width: 1040px) and (forced-colors: none) {
+  html[data-world="live"][data-world-split]:not([data-walk]) #resume .commit .when {
+    position: absolute; width: 1px; height: 1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}

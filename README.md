@@ -19,45 +19,47 @@
 
 ---
 
-A hiring manager opens this between two meetings. A consulting prospect opens it one-handed on a phone. A peer opens it because something landed on their feed. All three are answering the same question — *is this person worth a conversation?* — and all three answer it in about ninety seconds, without ever reaching the bottom of the page.
+**Pipelines and agents that have to prove it.** Chris has worked exclusively through AI agents since December 2025. The portfolio shows what he asked them to do, what they found and how he decided whether to trust a result.
 
-So the argument has to survive in the first screen. The hero is a Magic: The Gathering card with a painted portrait in its art window: name, mana cost, type line, rules text, power and toughness. It's the résumé, written in the format its author spent a career inside. Below it the work history is a git log, the case studies expand in place instead of navigating away, and the writing runs sixty posts deep.
+The three links under the hero take different routes into that story. Evergreen shows how a Codex audit caught a leak in the benchmark. Weekly review follows a number from the warehouse to a slide deck. Herdr World shows how Chris finds sessions waiting for a decision.
 
-Built by hand. React and CSS, no UI framework, no CSS framework.
+A separate feature covers the earlier MTGBAN business. The Magic card, git-log résumé and walkable workshop give the site its own voice.
 
-<p align="center">
-  <img src=".github/screenshot-hero.png" alt="The site's hero: a Magic-style card with a painted wizard portrait, beside the headline &quot;Turning messy data into decisions worth shipping&quot;" width="100%">
-</p>
+![After hours with the wizard card and three featured stories](.github/screenshot-hero.png)
 
-## Features
-
-- **Two registers, one switch.** *After hours* is the dark, neon, Izzet-coloured build (Izzet being Magic's blue-and-red guild of engineers). *Office hours* is cream paper and quiet ink. Not an inverted stylesheet — a genuinely different design, down to which typeface carries the labels.
-- **Three-axis theming.** `data-theme`, `data-accent` (five hues), and an opt-in `data-vibe="cyberpunk"` overlay, resolved by an inline script before first paint so the page never flashes the wrong mode.
-- **Prerendered, not merely a SPA.** `npm run build` renders every route to static HTML — one page per article plus a styled 404, a sitemap, and a hydrated home page — so crawlers and link previews get real markup instead of an empty div.
-- **Open Graph cards generated at build.** One share image per post, composed with Satori and rasterised by resvg, with the fonts bundled rather than borrowed from the host.
-- **Motion that waits to be asked.** Thirteen `prefers-reduced-motion` blocks and eighteen `:focus-visible` rules. Ambient motion is deliberately small — a breathing halo on three cards, a slow aurora drift behind the light register, a pulse on the `HEAD` commit — and every piece of it stops dead when the visitor asks it to. Everything else answers a cursor, a click, or a focus ring.
-- **A playable aside.** GhostMatch, a small scripted Magic duel you can actually click through, sitting where most portfolios put a testimonial carousel.
+[Verification record](docs/portfolio-verification.md) · [Performance](PERFORMANCE.md) · [Writing audit](docs/writing-audit.md)
 
 ## Quick start
 
-```bash
-npm install
+Use Node 22.12+ for local development. Run from the repository root.
+
+```sh
+npm ci
 npm run dev
 ```
 
-Vite serves it at `localhost:5173`. Node 20 is what the deploy runs on.
+Open the URL printed by Vite. For a production check, install the browsers once per Playwright version and run the verification suite.
 
-```bash
-npm run build     # SSR bundle, then prerender every route + OG cards
-npm run preview   # serve the built output
-npm run lint      # eslint
+```sh
+npx playwright install --only-shell chromium firefox webkit
+ALL_BROWSERS=1 npm run verify
 ```
+
+| Command | Scope |
+|---|---|
+| `npm test` | Node tests |
+| `npm run lint` | ESLint |
+| `npm run build` | Source checks, server and client bundles, published HTML and social cards, output checks and asset budgets |
+| `npm run preview` | Serve the existing build locally |
+| `npm run test:e2e` | Exercise the build in Chromium by default, adding Firefox and WebKit under CI or with `ALL_BROWSERS=1` |
+| `npm run measure` | Sample the local mobile and desktop page in Chromium |
+| `npm run verify` | Combined lint, tests, build, browser suite and measurements |
+
+Stop any standalone preview on port 4173 before the browser tests. The suite starts its own server. Local preview cannot confirm Netlify redirects, contact delivery or field performance.
 
 ## How it works
 
-Two routes exist: `/` and `/writing/<slug>`. Anything else resolves to home — there is no 404 *route*, only a styled 404 *page* that the prerender writes to disk and Netlify serves, with a 404 status, for unknown `/writing/` slugs.
-
-The post list is a hand-curated array in `src/lib/catalog.js`; markdown bodies live beside it and load as separate chunks only when an article opens. `npm run build` runs twice on purpose — once to build the SSR entry, once for the client bundle — and then a Node script walks the catalog to emit the static pages and share images.
+React renders the homepage and work pages during the build. Every project has a permanent `/work/<id>/` address even when opened inline. The writing archive lives at `/#writing`, with individual Markdown articles published at `/writing/<slug>/`. The build also produces a sitemap and error pages.
 
 The three documents that govern the rest are worth reading before changing anything visual:
 
@@ -65,7 +67,7 @@ The three documents that govern the rest are worth reading before changing anyth
 |---|---|
 | [`DESIGN.md`](DESIGN.md) | The visual system — palette, type scale, motion rules, the Do/Don't list |
 | [`PRODUCT.md`](PRODUCT.md) | Who the site is for, and the anti-references it refuses to become |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Module contracts whose behavior you can't guess from their signatures |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Rendering, publishing recipes, checks and failure recovery |
 
 ## The room
 
@@ -76,10 +78,7 @@ to Education, pick a writing topic, and the room answers. The Office hours / Aft
 turns it from night to day. An opt-in walk mode lets you walk the room in first person and open
 a station's section as a panel docked over the room.
 
-The page is still the product. Every word stays in the prerendered DOM, and the room loads in its
-own chunks after hydration, only on a wide screen with a fine pointer, hardware WebGL2 and no
-reduced-motion preference. Smaller screens, touch and reduced motion get a still frame of the room
-under a scrim. Without WebGL2 or JavaScript, the page is exactly what it was.
+The page is still the product. The room loads separately on eligible devices. A narrow screen, coarse pointer or reduced-motion preference can get a still instead. Forced colors or unavailable WebGL leave just the page. See [room eligibility](src/world/eligibility.js).
 
 How it is put together, and how to add a station, re-render the stills or check the budgets:
 [`src/world/README.md`](src/world/README.md). The props modelled in Blender:

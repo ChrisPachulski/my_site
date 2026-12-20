@@ -1,0 +1,442 @@
+/* Share local font family names between CSS and the room canvas. */
+@font-face {
+  font-family: 'Instrument Serif';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/instrument-serif/files/instrument-serif-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+  src: url('@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+  src: url('@fontsource/instrument-serif/files/instrument-serif-latin-ext-400-italic.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-500-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 600;
+  font-display: swap;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 600;
+  font-display: swap;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F;
+}
+@font-face {
+  font-family: 'Orbitron';
+  font-weight: 600;
+  font-display: swap;
+  src: url('@fontsource/orbitron/files/orbitron-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter-tight/files/inter-tight-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F;
+}
+
+/* Chris Pachulski Portfolio — v2.1 polish pass
+   Full replacement for v2/src/styles.css
+   Changes: stronger glow (level 8), scroll-reveal system, DAG flow pulses,
+   gitlog connector pulse, hover lift, animated skill bars w/ shimmer,
+   reduced-motion respected. */
+
+:root {
+  --bg: oklch(0.10 0.04 280);
+  --bg-deep: #07060a;
+  --bg-elev: #1a1815;
+  --bg-card: #1f1c18;
+  --ink: #f2ebdd;
+  --ink-dim: #a8a096;
+  --ink-mute: #6b655c;
+  --line: #2a2621;
+  --line-bright: #3a342d;
+  --line-quiet: #221f1a;
+  --accent: oklch(0.72 0.13 55);
+  --accent-soft: oklch(0.72 0.13 55 / 0.14);
+  --accent-ink: #12110f;
+  --ok: oklch(0.72 0.13 150);
+  --warn: oklch(0.72 0.13 65);
+  --danger: oklch(0.68 0.18 25);
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --serif: "Instrument Serif", "Source Serif Pro", Georgia, serif;
+  --sans: "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --display: "Orbitron", sans-serif;
+
+  /* Type scale — rem-based, single source of truth. Display steps fluid;
+     body and label steps fixed. Small-end ramp uses ≥1.15 ratio so 11/13/15
+     don't blur into a muddy band. */
+  --text-hero:    clamp(2rem, 4vw, 3.75rem);          /* 32 → 60 — hero */
+  --text-display: clamp(1.875rem, 4vw, 3.25rem);      /* 30 → 52 — article title */
+  --text-h2:      clamp(1.625rem, 3.2vw, 2.625rem);   /* 26 → 42 — section, contact, about */
+  --text-h2-sm:   clamp(1.5rem, 2.8vw, 2.25rem);      /* 24 → 36 — feature */
+  --text-h3:      clamp(1.375rem, 2.4vw, 1.875rem);   /* 22 → 30 — article h2 */
+  --text-h4:      clamp(1.125rem, 1.9vw, 1.4375rem);  /* 18 → 23 — article h3 */
+  --text-title:    1.375rem;   /* 22 — project row title */
+  --text-subtitle: 1.25rem;    /* 20 — commit role, post-modal h1 small */
+  --text-lede:     1.0625rem;  /* 17 — article lede, contact lede */
+  --text-body:     1rem;       /* 16 — body baseline, form inputs (iOS-zoom floor) */
+  --text-body-sm:  0.9375rem;  /* 15 — about p, supporting paragraphs */
+  --text-body-2xs: 0.875rem;   /* 14 — code blocks, article tables, contact-error */
+  --text-body-xs:  0.8125rem;  /* 13 — small body, btn label, skill use, pre */
+  --text-label:    0.75rem;    /* 12 — mono section-label, nav links, footer, tabs */
+  --text-label-sm: 0.6875rem;  /* 11 — chip text, fact-list key, table head, fine labels */
+  --text-mini:     0.6875rem;  /* 11 — nav idx, commit hash/when, article meta (mono only); the label ramp's floor */
+
+  /* The article page's reading type grows with the window from 1040px:
+     17px there (the old lede size), 21.5 at 1717, 25 by 2250. The measure is
+     in that size, so the column widens with it and stays at about 75
+     characters a line (DESIGN.md, Body). */
+  --text-read:    clamp(1.0625rem, 0.63rem + 0.665vw, 1.5625rem);
+  --measure:      calc(var(--text-read) * 33);
+
+  /* Letter-spacing tokens — by role, not by value. */
+  --tracking-tighter: -0.02em;
+  --tracking-tight:   -0.015em;
+  --tracking-snug:    -0.01em;
+  --tracking-normal:   0;
+  --tracking-wide:     0.04em;
+  --tracking-loose:    0.05em;
+  --tracking-label:    0.08em;   /* THE mono-label tracking */
+  --tracking-emphatic: 0.12em;
+  --tracking-display:  0.2em;
+
+  /* Leading tokens. */
+  --leading-display: 1.05;
+  --leading-tight:   1.08;
+  --leading-snug:    1.15;
+  --leading-normal:  1.25;
+  --leading-comfort: 1.5;
+  --leading-body:    1.55;
+  --leading-relaxed: 1.7;
+  --leading-loose:   1.72;
+}
+
+html[data-theme="light"] {
+  --bg: #f4efe4; --bg-deep: #d8ceb6; --bg-elev: #ebe5d6; --bg-card: oklch(0.99 0.005 280);
+  --ink: #1a1713; --ink-dim: #5b5347; --ink-mute: #6a6357;
+  --line: #ddd5c3; --line-bright: #c8bfa9; --line-quiet: #e6dfcc; --accent-ink: #f4efe4;
+  /* WCAG AA on cream: ink-mute 5.18:1 on --bg, 4.73:1 on --bg-elev;
+     danger 5.75:1 on --bg (the dark-register value is 2.73:1 here). */
+  --danger: oklch(0.50 0.18 25);
+}
+
+html[data-accent="rust"]   { --accent: oklch(0.64 0.15 35);  --accent-soft: oklch(0.64 0.15 35 / 0.14); }
+html[data-accent="amber"]  { --accent: oklch(0.75 0.14 70);  --accent-soft: oklch(0.75 0.14 70 / 0.14); }
+html[data-accent="olive"]  { --accent: oklch(0.70 0.13 115); --accent-soft: oklch(0.70 0.13 115 / 0.14); }
+html[data-accent="cyan"]   { --accent: oklch(0.72 0.13 195); --accent-soft: oklch(0.72 0.13 195 / 0.14); }
+html[data-accent="violet"] { --accent: oklch(0.70 0.14 300); --accent-soft: oklch(0.70 0.14 300 / 0.14); }
+
+/* Light theme: accents darkened to hold >=4.5:1 on the cream bg (WCAG AA) for
+   text and fills. Placed after the data-accent variants so they win on order.
+   Soft washes keep the darkened hue at low alpha. */
+html[data-theme="light"] { --success: oklch(0.50 0.11 150); }
+html[data-theme="light"],
+html[data-theme="light"][data-accent] { --accent: oklch(0.50 0.11 55); --accent-soft: oklch(0.50 0.11 55 / 0.16); }
+html[data-theme="light"][data-accent="rust"]   { --accent: oklch(0.50 0.13 35);  --accent-soft: oklch(0.50 0.13 35 / 0.16); }
+html[data-theme="light"][data-accent="amber"]  { --accent: oklch(0.50 0.12 70);  --accent-soft: oklch(0.50 0.12 70 / 0.16); }
+html[data-theme="light"][data-accent="olive"]  { --accent: oklch(0.47 0.10 115); --accent-soft: oklch(0.47 0.10 115 / 0.16); }
+html[data-theme="light"][data-accent="cyan"]   { --accent: oklch(0.47 0.09 195); --accent-soft: oklch(0.47 0.09 195 / 0.16); }
+html[data-theme="light"][data-accent="violet"] { --accent: oklch(0.52 0.18 300); --accent-soft: oklch(0.52 0.18 300 / 0.16); }
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--sans); font-size: 1rem; line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  font-kerning: normal;
+  /* Inter Tight — single-storey 'a' (cv11), open-aperture 'l' (cv01),
+     stylistic punctuation set (ss03), contextual alternates. Lining figures
+     stay default; tabular-nums is opt-in via .tnum/per-component. */
+  font-feature-settings: "cv01", "cv11", "ss03", "calt";
+  font-variant-ligatures: common-ligatures contextual;
+  overflow-x: clip;
+}
+
+/* JetBrains Mono — disambiguated 0 (zero), open 'l' (cv02), curly 'r' (cv11). */
+.mono,
+code, kbd, pre, samp,
+.fact-list .fact,
+.proof-tile .proof,
+.proof-head .idx,
+.commit .hash,
+.commit .when,
+.commit .company,
+.section-label,
+.feature-evidence,
+.feature .tag,
+.article .cats,
+.article .meta,
+.article-back,
+.article-eyebrow,
+.article-chip,
+.article-foot-back,
+.article-content code,
+.article-content pre,
+.article-content th,
+.notfound-meta,
+.contact-form label,
+.footer,
+.resume-toggle,
+.projects-tabs,
+.project-row .pidx,
+.project-row .pmeta,
+.project-row .pnums dt,
+.post-mon,
+.post-cats,
+.post-read,
+.year-chart,
+.project-detail .block h4,
+.project-detail .stack span,
+.project-detail .metrics .k,
+.theme-switch,
+.btn,
+.nav .brand,
+.nav-links,
+.hero-meta {
+  font-feature-settings: "zero", "cv02", "cv11", "ss03", "calt";
+  font-variant-ligatures: contextual;
+}
+
+/* Tabular figures wherever numbers should column-align — anything that
+   reads as data, evidence, or a sequence. Mono fonts already align by glyph
+   width, but JetBrains Mono only locks figures to a uniform advance with
+   tnum; otherwise the ascenders/descenders shift proportional space. */
+.fact-list,
+.proof-tile .proof,
+.hero-meta,
+.commit .hash,
+.commit .when,
+.commit .company,
+.commit ul,
+.feature-evidence,
+.feature .kpi,
+.project-detail .metrics,
+.project-row .pidx,
+.project-row .pmeta,
+.article .meta,
+.article-meta,
+.notfound-meta,
+.footer,
+.resume-toggle,
+.projects-tabs,
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  background-image:
+    radial-gradient(ellipse 1200px 600px at 20% -10%, var(--accent-soft), transparent 60%),
+    radial-gradient(ellipse 800px 400px at 110% 110%, var(--accent-soft), transparent 70%);
+}
+
+/* Two-layer mesh aurora behind all content — default vibe only.
+   Layers drift independently at different speeds/directions for a mesh-gradient-in-motion effect.
+   Cyberpunk mode has its own body::before/::after which override via specificity. */
+html:not([data-vibe="cyberpunk"]) body::before {
+  content: "";
+  position: fixed;
+  inset: -15%;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 900px 600px at 15% 20%, var(--accent-soft), transparent 65%),
+    radial-gradient(ellipse 750px 500px at 50% 110%, var(--accent-soft), transparent 70%);
+  animation: auroraA 72s ease-in-out infinite;
+  will-change: transform;
+}
+html:not([data-vibe="cyberpunk"]) body::after {
+  content: "";
+  position: fixed;
+  inset: -15%;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 800px 550px at 85% 60%, oklch(0.70 0.14 300 / 0.12), transparent 65%),
+    radial-gradient(ellipse 600px 500px at 30% 75%, oklch(0.65 0.15 200 / 0.08), transparent 68%);
+  animation: auroraB 95s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes auroraA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(-3%, 2%, 0) scale(1.06); }
+}
+@keyframes auroraB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  50%      { transform: translate3d(3%, -2.5%, 0) scale(1.08) rotate(2deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-vibe="cyberpunk"]) body::before,
+  html:not([data-vibe="cyberpunk"]) body::after { animation: none; }
+}
+
+/* Shimmer-trace border on glass cards hover. Uses @property for angle animation. */
+@property --shimmer-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.commit, .feature, .contact-form { --shimmer-angle: 0deg; }
+.commit::after,
+.feature::after,
+.contact-form::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(from var(--shimmer-angle),
+    transparent 0deg,
+    oklch(0.70 0.14 300 / 0.6) 50deg,
+    oklch(0.70 0.14 300 / 1) 90deg,
+    oklch(0.70 0.14 300 / 0.6) 130deg,
+    transparent 200deg,
+    transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+          mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+  z-index: 2;
+}
+.commit:hover::after,
+.feature:hover::after,
+.contact-form:focus-within::after {
+  opacity: 1;
+  animation: shimmerTrace 2.6s linear infinite;
+}
+@keyframes shimmerTrace {
+  to { --shimmer-angle: 360deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .commit:hover::after,
+  .feature:hover::after,
+  .contact-form:focus-within::after { animation: none; }
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 0; }
+::selection { background: var(--accent); color: var(--accent-ink); }
+
+.mono { font-family: var(--mono); }
+.serif { font-family: var(--serif); font-weight: 400; font-style: italic; }
+.caps { text-transform: uppercase; letter-spacing: var(--tracking-emphatic); font-size: var(--text-label-sm); font-weight: 500; }
+.dim { color: var(--ink-dim); }
+.mute { color: var(--ink-mute); }
+.accent { color: var(--accent); }
+
+/* Section-lede paragraph — the supporting body that follows a section
+   headline. 15px reading size, body-leading. Max-width is in `ch` so the
+   measure scales with user font-size. The .tight / .wide modifiers replace
+   the per-instance inline max-widths the sections used to ship. */
+.section-lede {
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body);
+  max-width: 60ch;
+}
+.section-lede.tight { max-width: 50ch; }
+.section-lede.wide  { max-width: 70ch; }
+/* Contact-lede — the 17px lede on the contact section, sized up from the
+   standard section-lede because it carries the closing argument. The
+   bottom-margin matches the rhythm under the contact section h2. */
+.contact-lede {
+  font-size: var(--text-lede);
+  line-height: var(--leading-body);
+  max-width: 50ch;
+  margin: 0 0 32px;
+}
+/* Mono micro-eyebrow — the 11px uppercase mono label used inside hero card
+   tab strips and similar callouts. */
+.t-eyebrow {
+  font-family: var(--mono);
+  font-size: var(--text-label-sm);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--ink-mute);
+}
+/* Sent-state success badge for the contact form. */
+.contact-success-title { font-family: var(--serif); font-size: 1.75rem; margin-bottom: 8px; letter-spacing: var(--tracking-tight); }
+.contact-error { color: var(--danger); font-size: var(--text-body-2xs); }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
+@media (max-width: 700px) { .wrap { padding: 0 20px; } }
+section { padding: 80px 0; position: relative; }
+section.flow { padding: 120px 0 80px; }
+@media (max-width: 700px) { section { padding: 60px 0; } section.flow { padding: 100px 0 60px; } }
+
+.section-label {
+  /* wrap moves the "// comment" item to its own line on phones instead of
+     wrapping the "/ name" text inside its flex item and orphaning the "/". */
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px;
+  color: var(--ink-mute); font-family: var(--mono);
+  font-size: var(--text-label); letter-spacing: var(--tracking-label); margin-bottom: 28px;
+}
+.section-label::before { content: ""; width: 40px; height: 1px; background: var(--line-bright); }
+.section-label .num { color: var(--accent); }
+
+/* Shared section headline — Instrument Serif, italic pivot in --accent.
+   Used on Skills/Projects/Resume/Writing intros (the 4 h2s outside the .about scope). */
+.section-headline {
+  font-family: var(--serif);
+  font-size: var(--text-h2);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tighter);
+  margin: 0 0 20px;
+  font-weight: 400;
+  text-wrap: balance;
+}
+.section-headline.tight { margin-bottom: 16px; }
+.section-headline em { color: var(--accent); font-style: italic; }

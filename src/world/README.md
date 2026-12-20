@@ -56,7 +56,7 @@ engine. `world.css` is screen-only and off in print and forced colours.
 
 At 1040 px and up, where the room will run, each home section takes the hero's split. The
 layout does not wait for the room: a script in the page's head (`vite.config.js`,
-`SPLIT_GUESS`) runs `World.jsx`'s media queries and WebGL2 probe and sets `data-world-split`
+`SPLIT_GUESS`) shares the live media query in `eligibility.js` with `World.jsx`, repeats its WebGL2 probe and sets `data-world-split`
 on `<html>` before the first paint. `World.jsx` removes it, keeping the visitor's place, when
 the room is not to run or fails. The document sits in a column on one side, over a side
 scrim, and the station is on the other side:
@@ -203,6 +203,8 @@ shell: { parts } }`:
 Text is never put in a model: every word is drawn on a canvas texture from `content`, in the
 site's own type families (`rig.font`).
 
+**`group.userData.stopUpdates()`.** Optional cleanup before the engine disposes a room’s textures. Cancel delayed updates and invalidate in-flight loads here, as the projects and writing stations do.
+
 **`group.userData.update(state)`.** The engine calls it with one argument, the station's own
 bridge state:
 
@@ -248,7 +250,7 @@ The canvas stays `pointer-events: none` in document mode: the page's own control
 | about | `fact` (row index or null) | the About fact rows | lifts that row on the grimoire |
 | skills | `row` (index or null) | the skills proof grid | lights that cubby of the proof cabinet, brings its objects forward and steps the other five back |
 | engine | `step` (index or null) | the MTGBAN pipeline nodes | nothing: the balance takes no state and never moves (`stations/engine.js`) |
-| projects | `category`, `hover`, `open` (slugify(title) or null) | the project tabs and case cards | hangs a case study's pictures on the exhibit wall: the open one, else the one the pointer rests on, else the first of the category; the lights go down on the old pictures and up on the new |
+| projects | `category`, `hover`, `open` (project id or null) | the project tabs and case cards | hangs a case study's pictures on the exhibit wall: the open one, else the one the pointer rests on, else the first of the category; the lights go down on the old pictures and up on the new |
 | resume | `view` ('experience' or 'education'), `commit` (hash or null) | the resume tabs and commit cards | lights that commit's bar on the career graph (HEAD when none) and its plaque on the gallery; the Education view moves the camera to the education bay, whose plaques light by the same `commit` |
 | writing | `hover` (post slug or null), `topic` (topic id or null) | the post tiles, archive rows and topic filter | sets the pointed post on the broadside once the pointer settles (a 260 ms crossfade); at rest the newest post, or the newest in the chosen topic |
 | contact | `focus`, `sent`, `name`, `email`, `msg` (only their lengths are read) | the contact form | focus brings the card a little toward the visitor; typing warms the ring and the card's glow as the message grows; sending turns the card once, back and round to its face. What is typed is never drawn. |
@@ -531,7 +533,7 @@ What `LIMITS` holds, each with the file the room fixes it in:
 | `landings` | at most 7 entries in `EXPERIENCE`, one per gallery landing (`shell.js`); a commit's text has no length limit: its plaque wraps the role, narrows a wide line and scales the whole commit down until it fits the band the mount leaves open (`stations/resume.js`) |
 | `educationPlaques` | 1 to 5 entries in `EDUCATION`, on the education bay's wall |
 | `hang` | at most 9 shots a project, and at least a shot or a cover, for the exhibit wall; at most 10 projects (`projects.js`) |
-| `graph` | every `EXPERIENCE` date readable as "Mon YYYY to Mon YYYY", "YYYY to YYYY" or "... to present"; no more than 2 commits beside HEAD's line at once, each in a column of its own (`resume.js`). The stretches the graph lights as "2 at once" and "3 at once" come from the dates (`content.js` `overlaps()`): counted over the roles before HEAD, a handoff month on HEAD's line not counted, ending where the role HEAD took over from ends |
+| `graph` | Employment and education only. The timeline starts at the earlier of the first degree or first job. Independent ventures have a separate station. Validate every `EXPERIENCE` date readable as "Mon YYYY to Mon YYYY", "YYYY to YYYY" or "... to present"; no more than 2 commits beside HEAD's line at once, each in a column of its own (`resume.js`). The stretches the graph lights as "2 at once" and "3 at once" come from the dates (`content.js` `overlaps()`): counted over the roles before HEAD, a handoff month on HEAD's line not counted, ending where the role HEAD took over from ends |
 | `cardType`, `cardMana` | the card's type line within 352 px; mana symbols the face has pips for: a number, U, R, W or B (`_cardface.js`) |
 | `table` | every card the scripted match can put down is in `cards.js`; per side at most 6 lands, 5 permanents, a hand of 10; a stack of 8 (`table.js`) |
 | `about` | "one" to "four" dachshunds in the About copy; fact keys of 10 characters or fewer; fact rows that fit the grimoire's right page at its smallest type, `FIT_MIN` (exact: the face is mono); headline about 70 and first paragraph about 600 characters (estimates) (`about.js`) |

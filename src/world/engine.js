@@ -134,31 +134,8 @@ const FACES = [
   '400 32px "JetBrains Mono"', '500 32px "JetBrains Mono"', '600 32px "JetBrains Mono"',
   '600 32px Orbitron',
 ];
-const ORBITRON_ID = 'font-orbitron';
-const ORBITRON_HREF = 'https://fonts.googleapis.com/css2?family=Orbitron:wght@600&display=swap';
 
-// Orbitron is the display face of the night register, so the page loads it only at night; the
-// room draws numerals in it in both registers (the duelling table's life totals), so it asks for
-// the same stylesheet the page uses and waits for it, never for more than a few seconds.
-function stylesheetLoaded(link, ms = 4000) {
-  if (link.sheet) return Promise.resolve();
-  return new Promise((done) => {
-    const t = setTimeout(done, ms);
-    const end = () => { clearTimeout(t); done(); };
-    link.addEventListener('load', end, { once: true });
-    link.addEventListener('error', end, { once: true });
-  });
-}
 async function loadFaces() {
-  let link = document.getElementById(ORBITRON_ID);
-  if (!link) {
-    link = document.createElement('link');
-    link.id = ORBITRON_ID;
-    link.rel = 'stylesheet';
-    link.href = ORBITRON_HREF;
-    document.head.appendChild(link);
-  }
-  await stylesheetLoaded(link);
   await Promise.all(FACES.map((f) => document.fonts.load(f).catch(() => [])));
 }
 
@@ -369,6 +346,8 @@ function disposeMaterial(m, keep = null) {
   else m.dispose();
 }
 function disposeRoom(room, keep = null) {
+  // Stop station timers and pending image swaps before freeing their textures.
+  for (const g of Object.values(room.groups)) g.userData.stopUpdates?.();
   room.scene.traverse((o) => {
     o.geometry?.dispose();
     const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
@@ -675,6 +654,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   const rooms = {};                                                  // built registers by mode: the current one, and the other only while a switch brings it up or prepare() holds it
   let wanted = mode;
   let lost = false;
+  let recoveryTimer;
   let disposed = false;
   let frameReq = 0;
   let frames = 0;
@@ -1085,6 +1065,12 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   const onLost = (e) => {
     e.preventDefault();
     lost = true;
+    // Browsers can leave a lost context unrestored. Release the split column
+    // and return keyboard focus to the page in that case.
+    clearTimeout(recoveryTimer);
+    recoveryTimer = setTimeout(() => {
+      if (lost && !disposed) fail(new Error('WebGL context did not recover'));
+    }, 4000);
     generation += 1;
     breathing();
     for (const r of Object.values(rooms)) disposeRoom(r);
@@ -1094,6 +1080,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     room = null;
   };
   const onRestored = () => {
+    clearTimeout(recoveryTimer);
     lost = false;
     for (const a of fade.getAnimations()) a.cancel();                  // a switch cut off by the loss leaves no held frame over the room
     fading = null;
@@ -1344,6 +1331,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   function dispose() {
     if (disposed) return;
     disposed = true;
+    clearTimeout(recoveryTimer);
     if (frameReq) cancelAnimationFrame(frameReq);
     if (breathTimer) clearInterval(breathTimer);
     fading?.cancel();

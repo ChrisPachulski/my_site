@@ -25,5 +25,8 @@ if (root.dataset.hydrate === 'home') {
   const slug = window.location.pathname.match(/^\/writing\/([^/]+)/)?.[1];
   const post = slug ? getPost(slug) : null;
   const render = () => createRoot(root).render(tree);
-  (post ? loadPostBody(post) : Promise.resolve()).then(render, render);
+  (post ? loadPostBody(post) : Promise.resolve()).then(render, () => {
+    // A failed dynamic import must not erase the published article.
+    if (!root.querySelector('article')) render();
+  });
 }

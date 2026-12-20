@@ -184,6 +184,8 @@ export default function Article({ post, mode = 'page', onNavigate }) {
     let cancelled = false;
     loadPostBody(post).then((b) => {
       if (!cancelled) setBody(b);
+    }, () => {
+      if (!cancelled) setBody(false);
     });
     return () => {
       cancelled = true;
@@ -240,7 +242,7 @@ export default function Article({ post, mode = 'page', onNavigate }) {
         <aside className="article-addendum" aria-label="Author's note">
           <span className="article-addendum-label mono">// {post.stamp}</span>
           <p>
-            <strong>Written on paternity leave.</strong> New baby, strange hours, and — oddly —
+            <strong>Written on paternity leave.</strong> New baby, strange hours, and, oddly,
             more time to build and write these up than usual. That's the stamp. Normal
             time-scarcity resumes shortly.
           </p>
@@ -255,7 +257,7 @@ export default function Article({ post, mode = 'page', onNavigate }) {
         ) : body ? (
           <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{markdown}</ReactMarkdown>
         ) : (
-          <p className="dim">Article body not found.</p>
+          <p role="alert">This article couldn’t load. <a href={articlePath(post.slug)}>Open the saved page</a></p>
         )}
       </div>
 

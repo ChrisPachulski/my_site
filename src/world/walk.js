@@ -430,7 +430,7 @@ const pageTopic = () => new URLSearchParams(window.location.search).get('topic')
 const page = {
   flip: () => $('#home .card-turn')?.click(),
   step: (i) => document.querySelectorAll('#feature .pipe-node')[i]?.click(),
-  row: (slug) => [...document.querySelectorAll('#portfolio .project-row')].find((r) => slugify(r.querySelector('.ptitle')?.textContent ?? '') === slug),
+  row: (id) => $('#portfolio .project-row[data-project-id="' + CSS.escape(id) + '"]'),
   async project(slug) {
     let row = page.row(slug);
     if (!row) {

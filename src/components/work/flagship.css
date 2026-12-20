@@ -1,0 +1,92 @@
+.flagship {
+  max-width: var(--measure);
+  margin-inline: auto;
+  font-size: var(--text-read);
+  line-height: var(--leading-relaxed);
+  overflow-wrap: anywhere;
+}
+.flagship a {
+  display: inline-block;
+  padding-block: .45em;
+  font: 500 var(--text-body-2xs)/1.6 var(--mono);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: .26em;
+}
+.flagship a:hover { text-decoration-thickness: .15em; }
+.flagship h1, .flagship h2 {
+  font: 400 var(--text-display)/var(--leading-display) var(--serif);
+  letter-spacing: var(--tracking-tighter);
+  margin: .25em 0;
+  text-wrap: balance;
+}
+.flagship h2 { font-size: var(--text-h3); }
+.flagship em, .flagship li span { color: var(--accent); }
+.flagship header { margin-top: 1.8em; }
+.flagship .flagship-label {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  font: 500 var(--text-label)/var(--leading-comfort) var(--mono);
+  color: var(--ink-dim);
+}
+.flagship figure, .flagship nav {
+  border-block: 1px solid var(--line-bright);
+  padding-block: 1.2em;
+  margin: 1.8em 0;
+}
+.flagship ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1em;
+  padding: 0;
+  margin: 1em 0 0;
+  list-style: none;
+}
+.flagship li, .flagship-source {
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body);
+  color: var(--ink-dim);
+}
+.flagship li strong { display: block; color: var(--ink); }
+.flagship li span { font: var(--text-body-xs) var(--mono); }
+.flagship nav {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5em;
+}
+@media (max-width: 36rem) {
+  .flagship ol { grid-template-columns: 1fr; }
+}
+
+/* Let the numbered workflow sit beside the account on a wide screen.
+   Each paragraph still has a reading measure on either side of the grid. */
+@media (min-width: 68rem) {
+  .flagship {
+    display: grid;
+    max-width: min(88vw, 94rem);
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    column-gap: clamp(3rem, 6vw, 7rem);
+    align-items: start;
+  }
+  .flagship > * { grid-column: 1; }
+  .flagship > a { justify-self: start; }
+  .flagship figure {
+    grid-column: 2;
+    grid-row: 2 / span 6;
+    margin: 1.8em 0 0;
+  }
+  .flagship header { margin-bottom: .8em; }
+  .flagship header p, .flagship > p { margin: .6em 0; }
+  .flagship h1 { font-size: clamp(3.25rem, 4.4vw, 5.25rem); }
+  .flagship h2 { margin: .8em 0 0; font-size: clamp(2rem, 2.6vw, 3.25rem); }
+  .flagship ol { grid-template-columns: 1fr; gap: .8em; }
+  .flagship li { padding: .4em 0 .9em; }
+  .flagship li + li { border-top: 1px solid var(--line); padding-top: 1em; }
+  .flagship li strong { font: 400 clamp(2rem, 2.25vw, 3rem)/1.2 var(--serif); margin-bottom: .2em; }
+  .flagship li span { vertical-align: middle; margin-right: .5em; }
+  .flagship li, .flagship .flagship-source { font-size: clamp(1.0625rem, 1.15vw, 1.25rem); }
+  .flagship a, .flagship .flagship-label, .flagship li span { font-size: .9375rem; }
+  .flagship nav { grid-column: 1 / -1; }
+}

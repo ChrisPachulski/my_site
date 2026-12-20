@@ -6,6 +6,7 @@ import process from 'node:process'
 import { gzipSync } from 'node:zlib'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { LIVE_MEDIA } from './src/world/eligibility.js'
 import { writingPrerender } from './scripts/prerender-writing.mjs'
 
 // The room's modelled props, by name: public/world/models is the one list. The engine starts every
@@ -32,7 +33,7 @@ const gzModels = () => Object.fromEntries(WORLD_MODELS.map((name) => {
 // and a WebGL2 context without a major performance caveat, the same probe), <html> gets
 // data-world-split at once, so the page is laid out in its column
 // from the start instead of moving there when the room is ready. World.jsx checks again and takes
-// the attribute away, keeping the visitor's place, when the room is not to be (or fails). Keep the queries in step with QUERIES in World.jsx.
+// the attribute away, keeping the visitor's place, when the room is not to be (or fails).
 // When the guess is yes it also preloads what the room needs, at low priority so the page's own CSS
 // and JS come first: the room's chunks and the walk HUD's CSS (named from the build's bundle) and
 // every model (the gzipped files). PRELOADS is filled at build; in dev it stays empty. crossorigin
@@ -41,8 +42,7 @@ const gzModels = () => Object.fromEntries(WORLD_MODELS.map((name) => {
 const PRELOADS = '/*world-preloads*/[]'
 const SPLIT_GUESS = `<script>
       (function () {
-        var m = function (q) { return window.matchMedia(q).matches; };
-        if (location.pathname !== '/' || !m('(min-width: 1040px)') || !m('(pointer: fine)') || m('(prefers-reduced-motion: reduce)') || m('(forced-colors: active)')) return;
+        if (location.pathname !== '/' || !window.matchMedia(${JSON.stringify(LIVE_MEDIA)}).matches) return;
         try {
           var gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
           if (!gl) return;

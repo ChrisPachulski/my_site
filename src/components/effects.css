@@ -21,7 +21,6 @@
 .theme-switch > .glide { --g-round: 999px; filter: drop-shadow(0 3px 8px var(--accent-soft)); }
 .resume-toggle > .glide { --g-round: 2px; filter: drop-shadow(0 0 8px var(--accent-soft)); }
 html[data-vibe="cyberpunk"] .theme-switch > .glide { filter: drop-shadow(0 0 1px var(--accent)) drop-shadow(0 0 9px var(--accent)); }
-.theme-switch[data-glide] > .theme-switch-seg.active,
 .resume-toggle[data-glide] > button.active { background: transparent; }
 html .theme-switch[data-glide] > .theme-switch-seg.active:not(:focus-visible),
 html .resume-toggle[data-glide] > button.active:not(:focus-visible) { box-shadow: none; }

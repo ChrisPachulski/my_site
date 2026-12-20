@@ -64,7 +64,6 @@ export default function CoinFlipCard({ a, onOpen }) {
         + (inView ? ' in-view' : '')
         + (hover ? ' is-hover' : '')
       }
-      aria-label={`Read: ${a.title}`}
       {...cardLinkProps(a.slug, onOpen)}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}

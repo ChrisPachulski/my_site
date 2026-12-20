@@ -302,10 +302,11 @@ export function cutText(g, text, x, y, px, ink, lip, o = {}) {
   g.textAlign = o.align ?? 'center';
   g.textBaseline = 'middle';
   if ('letterSpacing' in g) g.letterSpacing = Math.round(px * (o.track ?? 0.16)) + 'px';
+  const maxWidth = o.maxWidth ?? g.canvas.width;
   g.fillStyle = lip;
-  g.fillText(text, x, y + Math.max(1, px * 0.035));
+  g.fillText(text, x, y + Math.max(1, px * 0.035), maxWidth);
   g.fillStyle = ink;
-  g.fillText(text, x, y);
+  g.fillText(text, x, y, maxWidth);
 }
 
 // One 45 degree segment of the frieze band (length metres by height metres): the stone ground,
@@ -315,7 +316,7 @@ export function friezeTexture(text, length, height, ground, ink, lip) {
   return canvasTex(Math.round(length * ppm), Math.round(height * ppm), (g, w, h) => {
     g.fillStyle = ground;
     g.fillRect(0, 0, w, h);
-    cutText(g, text, w / 2, h / 2, Math.round(h * 0.52), ink, lip, { track: 0.22 });
+    cutText(g, text, w / 2, h / 2, Math.round(h * 0.52), ink, lip, { track: 0.22, maxWidth: w - h });
     for (const x of [0, w]) { g.fillStyle = ink; g.fillRect(x - h * 0.04, h / 2 - h * 0.04, h * 0.08, h * 0.08); }
   });
 }

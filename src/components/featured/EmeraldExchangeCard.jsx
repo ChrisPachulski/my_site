@@ -59,7 +59,6 @@ export default function EmeraldExchangeCard({ a, onOpen }) {
         + (inView ? ' in-view' : '')
         + (hover ? ' is-hover' : '')
       }
-      aria-label={`Read: ${a.title}`}
       {...cardLinkProps(a.slug, onOpen)}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
@@ -115,8 +114,6 @@ export default function EmeraldExchangeCard({ a, onOpen }) {
         <span className="exchange-marker__label">LIVE ON THE APPLE TV APP STORE · DEC 11</span>
       </div>
       <div className="meta">
-        <span>{a.date}</span>
-        <span>·</span>
         <span>{a.read} read</span>
         <span style={{ marginLeft: 'auto', color: 'var(--accent)' }}>Tune in ›</span>
       </div>

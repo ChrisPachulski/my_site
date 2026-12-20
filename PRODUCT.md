@@ -6,7 +6,7 @@ brand
 
 ## Users
 
-Three audiences arrive here roughly equally — and the design has to land all three without picking a favorite.
+Design for three audiences. Their actual traffic shares are unknown.
 
 1. **Hiring managers and engineering/data leads at top-tier orgs.** Reading peer-to-peer, looking for a Staff-level Agent Systems & Data Platform builder who has actually shipped verification harnesses, internal Python/MCP platforms, and production pipelines at scale. They scan the proof-backed skills, click case studies for real evidence, and judge taste from how the page is built.
 2. **Founders and technical leaders adopting agents.** Teams bringing coding or research agents into data and engineering workflows who want real eval benchmarks, authority gates, and tie-out checks built first. They look for proof that the gates actually catch failures, and want a low-friction way to start a conversation.
@@ -16,21 +16,31 @@ The job-to-be-done is the same across all three: *decide whether this person is 
 
 ## Product Purpose
 
-A Staff-level Agent Systems and Data Platforms portfolio that signals taste, verification rigor, and craft simultaneously, without resorting to the templates the category collapses to (centered hero, gradient text, three-feature grid).
+Show how Chris directs AI agents and takes responsibility for what ships. Since December 2025 he has worked exclusively through agents. Give the reader one concrete decision to remember. For example, Chris assigned a provenance audit to Codex. The agent found the answer key in an evaluation prompt. The corrected benchmark changed what Chris could claim about the judge.
 
-It exists to start three kinds of conversations: Staff/Principal R&D and platform roles, advisory work on agentic verification/data infrastructure, and peer collaboration. It succeeds when readers in any of those three audiences walk away with a specific sentence they can repeat about Chris Pachulski: *"the guy who took merge rights away from his own agent loop," "the data platform engineer who builds his own Python packages and MCP servers," "the builder who actually audits his own benchmarks."*
+The site should start conversations about Staff or Principal roles, advisory work and technical collaboration. Keep the Magic card, Izzet palette, git-log résumé and workshop. They connect Chris’s collectibles background to the way he works today.
 
-The MTG/Magic frame, the git-log resume, the Izzet card metaphor, and the cyberpunk theme aren't decoration. They are the differentiation strategy. They prove the same thing the case studies prove: this person commits to a take, makes it hold under load, and has the technical chops to execute it. Strip them and you get another portfolio template.
+### Attribution and evidence
+
+- Separate the question Chris chose, the work delegated to agents, the evidence they returned and the decision that followed. Credit the agent that made a discovery when the record identifies it.
+- Describe implementation details as properties of the system. A stack list alone tells us little about Chris’s personal expertise.
+- Keep the pricing venture on its own. Keep the job timeline, employer stories and professional figures separate. Do not put the two kinds of work in the same row, figure or sentence, or associate employer work with scraping.
+- Keep unreleased game references out of the portfolio unless Chris approves them. Preserve the tour’s setup and sidebar samples alongside the Apple TV captures.
+- Avoid em dashes in site prose. Keep code samples literal. Check for repeated labels and claims within the same screen.
+- Preserve the historical context of earlier work such as MTGBAN. Date changing totals and distinguish reported figures from reproducible measurements.
+- Keep internal work private. Mark hypothetical examples and diagrams clearly. Avoid claims of savings, adoption or business impact without supporting evidence.
+
+### Reader check
+
+Give readers from each audience 90 seconds. Ask what Chris does, what he owned, what an agent did, what evidence they remember, what they would hire him for and how they would reach him. The proposed target is five correct answers including one concrete accomplishment from at least 80% of readers. Record the sample and answers before reporting any outcome.
 
 ## Brand Personality
 
-**Senior, playful, hand-built.**
+**Senior, playful, candid.**
 
-- **Senior.** Speaks peer-to-peer with hiring managers and CTOs. No "passionate," no "I love impact." Confidence sounds like terse claims with numbers attached, not adjectives.
-- **Playful.** The MTG card hero. The "Legendary Creature, Human Wizard" type line. The "git log of the work" resume framing. The "Built by hand, no frameworks harmed" footer. The metaphors are committed-to, not tossed in. Playfulness is restraint that lets a single weird choice carry the whole vibe.
-- **Hand-built.** No frameworks for chrome's sake. Custom SVG git connectors, hand-coded particles, scroll-reveal system, Izzet-card aura. Craft is visible in the source, and the source is part of the product.
-
-Voice samples that should sound on-brand: *"A warehouse on fire, a dashboard to rescue, a coffee chat..."* · *"git log --oneline --graph career"* · *"hire me, mentor me, or just chat MTG, same mailbox."* · *"Built by hand, no frameworks harmed."*
+- **Senior.** Show the judgment behind an approval, rejection or correction.
+- **Playful.** Keep the Human Wizard type line and the footer “Built with AI agents, supervised by a wizard.”
+- **Candid.** Show a failure with enough context to understand what changed. Say when a result remains unverified.
 
 ## Anti-references
 
@@ -45,7 +55,7 @@ What this should explicitly NOT look or feel like. These stay verbatim in DESIGN
 
 1. **Commit to the metaphor.** MTG, git, cyberpunk, Izzet color identity. These aren't garnish. The whole page reads as "what would this look like if an Agent Systems & Data Platforms builder who cares about MTG actually built their portfolio?" Don't water them down. A single committed metaphor beats five hedged ones.
 
-2. **Show, don't tell.** The hand-built site is the proof-of-craft. The git-log resume is the proof-of-history. The case studies' challenge/solution/numbers are the proof-of-impact. Every claim has visible evidence within one scroll.
+2. **Show, don't tell.** Connect each skill to a case study. Let the reader trace a claim to a capture, a published method or a clearly identified first-person account.
 
 3. **Agency over autoplay.** Interactive features need user input AND response, not scripted cinematics. The cursor-tracking MTG-card tilt, the parallax aurora, the Izzet aura on hover, the project-row expand-on-click. All of these reward action. A trailer isn't engagement.
 
