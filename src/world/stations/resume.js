@@ -64,8 +64,8 @@ export const hero = [
 
 export const notes = {
   see: 'The timeline covers the degree years and employment from Arizona Beverages to the current role. A violet bracket tracks the Mozilla contract beside Ad.Net. Walk mode keeps one plaque per job on the helical gallery, with HEAD at the top.',
-  input: 'The commit the page points at or focuses lights its bar on the graph (HEAD when none), and its plaque on the gallery. Climb the stair or glide landing to landing with the nav; F or a click at a plaque opens that commit card from the Resume section. HEAD pulses only while the visitor is on the gallery or the Resume section is in view.',
-  modelled: 'One plaque mount in Blender (world-models/resume-plaque.py), placed on all seven landings: the curved stone body, a two-step frame round the room face, a coping under the rail and a stepped foot with the violet hairline. The inscriptions are canvas textures; the code-built slab stands in when the model does not load. Nodes, pulse rings and the stele stay code-built; the gallery, rail and trace stay the shell.',
+  input: 'The commit the page points at or focuses comes forward on the graph, lit, while the other bars step back (HEAD lit at rest), and lights its plaque on the gallery. Climb the stair or glide landing to landing with the nav; F or a click at a plaque opens that commit card. HEAD pulses only while the gallery or the Resume section is in view.',
+  modelled: 'One plaque mount in Blender (world-models/resume-plaque.py) on all seven landings, a code-built slab standing in when it does not load; inscriptions are canvas textures. Nodes, pulse rings, the stele and the graph are code-built.',
   content: 'The graph: src/content/site.js EXPERIENCE (hash, company, dates as the page prints them) and EDUCATION (the degree\'s short form, school, year); the stretches at once and their spans and lengths are computed from EXPERIENCE\'s dates (content.js overlaps()). The gallery: EXPERIENCE hash, role, company and dates for all seven commits, with "· (HEAD)" on the current one as the site prints it; the current Resume heading and the label "git log --oneline --graph career" on the stele.',
   fallback: 'The Resume section unchanged; the still frame shows the helix with its plaques from the floor.',
 };
@@ -358,10 +358,11 @@ function buildGraph(ctx, parent) {
   });
 
   // Materials, per register. By night the slab is the page's elevated ground and the bars its card
-  // colour lit from their own faces; by day the slab is dark slate and the bars paper.
+  // colour lit from their own faces; by day the slab is the room's own pale stone, as the page's
+  // elevated ground is paper, and the bars are violet-tinted paper standing off it.
   const LOOK = night
     ? { ground: p.ui.bg, ink: p.ui.ink, dim: p.ui.inkDim, hair: 'rgba(139,149,196,0.12)', wash: 0.17, wash3: 0.3, shadow: 'rgba(0,0,0,0.7)', bar: rig.mix(p.role.violet, p.ui.bgCard, 0.88), barTop: rig.mix(p.role.violet, p.ui.bgCard, 0.8), edge: rig.mix(p.role.violet, '#e8ecff', 0.35), barInk: p.ui.ink, barDim: '#b3bbe0', side: '#221b40', rest: 0.4, lit: 1.8, dark: 0.4, ring: 2.0, bracket: 1.3, accent: p.role.violet, pole: p.role.violet }
-    : { ground: '#2c2638', ink: '#efeaf6', dim: '#cfc8dc', hair: 'rgba(233,228,242,0.16)', wash: 0.22, wash3: 0.4, shadow: 'rgba(10,6,20,0.6)', bar: rig.mix(p.role.violet, p.ui.bgCard, 0.44), barTop: rig.mix(p.role.violet, p.ui.bgCard, 0.62), edge: p.role.violet, barInk: p.ui.ink, barDim: '#4a4160', side: rig.mix(p.role.violet, '#ffffff', 0.62), rest: 0.6, lit: 1.05, dark: 0.84, ring: 2.2, bracket: 1.25, accent: rig.mix(p.role.violet, '#ffffff', 0.4), pole: rig.mix(p.role.violet, '#ffffff', 0.45) };
+    : { ground: p.ui.bgElev, ink: p.ui.ink, dim: p.ui.inkDim, hair: 'rgba(26,23,19,0.13)', wash: 0.1, wash3: 0.18, shadow: 'rgba(52,40,22,0.34)', bar: rig.mix(p.role.violet, p.ui.bgCard, 0.86), barTop: rig.mix(p.role.violet, p.ui.bgCard, 0.93), edge: p.role.violet, barInk: p.ui.ink, barDim: p.ui.inkDim, side: rig.mix(p.role.violet, p.ui.bg, 0.72), rest: 0.32, lit: 0.62, dark: 0.92, ring: 2.0, bracket: 1.1, accent: p.role.violet, pole: p.role.violet };
   const trim = rig.stone(night ? p.stone.seam : p.stone.trim, { rough: 0.85 });
   const res = Math.min(320, needRes(rig, cams, at(GRAPH.mid, GRAPH.r, (GRAPH.y0 + GRAPH.y1) / 2), [0, 0, -1]));
 
@@ -485,7 +486,10 @@ function buildGraph(ctx, parent) {
     // For a short overlap, keep the label below the contract's name.
     // Only the bracket and wash encode duration.
     const upper = best ? Math.min(best[1], mid + h / 2) : top;
-    block = { n: n2, dateLines, lenLines, h, top: V - Math.max(h, upper) };
+    // Where the face has room, the block hangs under the span's foot instead, clear of the side
+    // lane's bar and its words: set beside them, the large numeral ran into the bar's foot.
+    const below = vOf(span.from) - 0.1;
+    block = { n: n2, dateLines, lenLines, h, top: V - (below >= h + PV ? below : Math.max(h, upper)) };
   }
 
   // The slab's face: a hairline where each year starts and its numeral in its band; the span's wash
@@ -569,7 +573,7 @@ function buildGraph(ctx, parent) {
     // By day the slab is out of the sun: its words light themselves a little, as the bars do.
     faceMat.roughness = 0.7;
     faceMat.emissiveMap = faceMat.map;
-    faceMat.emissiveIntensity = 0.3;
+    faceMat.emissiveIntensity = 0.22;
   }
   g.add(new THREE.Mesh(arcFace(THREE, GRAPH.r, bOf(0), bOf(W), GRAPH.y0, GRAPH.y1, 'in', 40), faceMat));
   // Its edges: caps top and bottom, ends, so it reads as a block standing out of the wall.
@@ -606,7 +610,14 @@ function buildGraph(ctx, parent) {
     const h = v1 - v0;
     const ba = bOf(col.x0);
     const bb = bOf(col.x1);
-    keep(sideMat, new THREE.Mesh(arcSlab(THREE, R0 + 0.002, GRAPH.r - 0.002, ba, bb, GRAPH.y0 + v0, GRAPH.y0 + v1), sideMat));
+    // Each bar is a block of its own (sides, face, ring), so the one the page points at can come
+    // forward off the slab, along the room's radius through its middle.
+    const bar = new THREE.Group();
+    const bm = ((ba + bb) / 2) * RAD;
+    it.out3 = [-Math.sin(bm), 0, Math.cos(bm)];
+    it.bar = bar;
+    g.add(bar);
+    bar.add(new THREE.Mesh(arcSlab(THREE, R0 + 0.002, GRAPH.r - 0.002, ba, bb, GRAPH.y0 + v0, GRAPH.y0 + v1), sideMat));
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 });
     mat.map = rig.canvasTex(Math.max(8, Math.round(w * faceRes)), Math.max(8, Math.round(h * faceRes)), (cx, cw, ch) => {
       const grad = cx.createLinearGradient(0, 0, 0, ch);
@@ -624,7 +635,7 @@ function buildGraph(ctx, parent) {
     mat.emissiveIntensity = LOOK.rest;
     const face = new THREE.Mesh(arcFace(THREE, R0, ba, bb, GRAPH.y0 + v0, GRAPH.y0 + v1, 'in', Math.max(2, Math.ceil((bb - ba) / 1.2))), mat);
     face.userData.hit = { key: 'commit', value: c.hash };
-    g.add(face);
+    bar.add(face);
     const ringMat = rig.lit(p.role.violet, 0);
     const e = night ? 0.016 : 0.022;
     const rr = [R0 - 0.004, R0 + 0.01];
@@ -634,34 +645,46 @@ function buildGraph(ctx, parent) {
       arcSlab(THREE, rr[0], rr[1], ba - e / GRAPH.r / RAD, ba + e / GRAPH.r / RAD, GRAPH.y0 + v0, GRAPH.y0 + v1, 1),
       arcSlab(THREE, rr[0], rr[1], bb - e / GRAPH.r / RAD, bb + e / GRAPH.r / RAD, GRAPH.y0 + v0, GRAPH.y0 + v1, 1),
     ].map((geo) => ({ geo }));
-    g.add(new THREE.Mesh(merged(THREE, ring), ringMat));
-    Object.assign(it, { mat, ringMat, k: c.hash === head.hash ? 1 : 0 });
+    bar.add(new THREE.Mesh(merged(THREE, ring), ringMat));
+    Object.assign(it, { mat, ringMat, k: c.hash === head.hash ? 1 : 0, d: 0 });
   }
 
   for (const [material, parts] of buckets) g.add(new THREE.Mesh(merged(THREE, parts), material));
 
-  // Lit by the page: the commit it points at, else HEAD.
+  // Lit by the page: the commit it points at, else HEAD. Staged while the page points at one
+  // (stage-the-focus): that bar comes forward off the slab, FORWARD metres, and the rest step back
+  // into the stone, their light and colour down by RECEDE. HEAD lit at rest stays on the face.
+  const FORWARD = 0.09;
+  const RECEDE = 0.6;
   const tint = rig.color(night ? '#ffffff' : rig.mix(p.role.violet, '#ffffff', 0.15));
   const white = new THREE.Color(1, 1, 1);
   const apply = (it) => {
-    it.mat.emissiveIntensity = LOOK.rest + (LOOK.lit - LOOK.rest) * it.k;
-    it.mat.color.setScalar(LOOK.dark + (1 - LOOK.dark) * it.k);
+    const dim = 1 - RECEDE * it.d;
+    it.mat.emissiveIntensity = (LOOK.rest + (LOOK.lit - LOOK.rest) * it.k) * dim;
+    it.mat.color.setScalar((LOOK.dark + (1 - LOOK.dark) * it.k) * (1 - 0.6 * RECEDE * it.d));
     if (!night) it.mat.color.lerp(tint, 0.85 * it.k);
     it.mat.emissive.copy(white).lerp(tint, it.k);
     it.ringMat.color.copy(rig.color(p.role.violet, LOOK.ring * it.k));
+    it.bar.position.set(...it.out3.map((v) => v * FORWARD * it.f));
   };
-  items.forEach(apply);
+  items.forEach((it) => { it.f = 0; apply(it); });
   const tween = ctx.tween ?? ((ms, step) => step(1));
   return {
     update(state) {
-      const want = byHash[state?.commit] && state?.view !== 'education' ? state.commit : head.hash;
+      const pointed = byHash[state?.commit] && state?.view !== 'education' ? state.commit : null;
+      const want = pointed ?? head.hash;
       for (const it of items) {
-        const to = it.c.hash === want ? 1 : 0;
-        if (to === (it.to ?? it.k)) continue;
-        const from = it.k;
+        const to = { k: it.c.hash === want ? 1 : 0, f: it.c.hash === pointed ? 1 : 0, d: pointed && it.c.hash !== pointed ? 1 : 0 };
+        const was = it.to ?? { k: it.k, f: it.f, d: it.d };
+        if (to.k === was.k && to.f === was.f && to.d === was.d) continue;
+        // From wherever the bar is now, so a pointer crossing the log turns each move round mid-way.
+        const from = { k: it.k, f: it.f, d: it.d };
         it.to = to;
         it.stop?.();
-        it.stop = tween(260, (t) => { it.k = from + (to - from) * t; apply(it); });
+        it.stop = tween(260, (t) => {
+          for (const key of ['k', 'f', 'd']) it[key] = from[key] + (to[key] - from[key]) * t;
+          apply(it);
+        });
       }
     },
   };
