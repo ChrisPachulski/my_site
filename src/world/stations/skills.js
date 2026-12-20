@@ -42,7 +42,7 @@ export const BOARD = {
   fig: 0.34, figMin: 0.2, figY: 0.36, gap: 0.06,
   unit: 0.1, unitMin: 0.06,
   lineRoom: 1.595 - 2 * 0.08,
-  marks: { x: 0.08, y: 0.47, w: 1.435, h: 0.41 },
+  marks: { x: 0.08, y: 0.44, w: 1.435, h: 0.44 },
 };
 const PROUD = 0.03;                                        // how far a board-set mark stands off the board
 const SHELF_D = CAB.zFront - BOARD_Z;                      // the cubby's floor, board to lip, 0.18 m
@@ -109,9 +109,10 @@ export function layoutMarks(p, R = BOARD.marks) {
     return { kind: 'crates', tiles, s };
   }
   if (p.kind === 'count' && p.glyph === 'machine') {
-    const s = Math.min(0.27, R.w / (p.n * 1.25));
-    const x0 = (R.w - (p.n * s * 1.25 - s * 0.25)) / 2;
-    for (let i = 0; i < p.n; i++) tiles.push({ x: x0 + i * s * 1.25, y: R.h - s * 0.9, w: s, h: s * 0.9, stand: true });
+    // As large as the region allows: five monitors span the cubby and stand most of its height.
+    const s = Math.min(0.34, R.h / 1.36, R.w / (p.n * 1.08));
+    const x0 = (R.w - (p.n * s * 1.08 - s * 0.08)) / 2;
+    for (let i = 0; i < p.n; i++) tiles.push({ x: x0 + i * s * 1.08, y: R.h - s * 1.32, w: s, h: s * 1.32, stand: true });
     return { kind: 'machines', tiles, s };
   }
   if (p.kind === 'count') {
@@ -119,10 +120,12 @@ export function layoutMarks(p, R = BOARD.marks) {
     const fit = (rows) => Math.min(R.w / Math.ceil(cells / rows), R.h / rows);
     const rows = [1, 2, 3, 4].reduce((best, r) => (fit(r) > fit(best) + 1e-9 ? r : best), 1);
     const cols = Math.ceil(cells / rows);
-    const cell = Math.min(fit(rows), 0.24);
-    const x0 = (R.w - cols * cell) / 2;
-    const y0 = (R.h - rows * cell) / 2;
-    for (let i = 0; i < cells; i++) tiles.push({ x: x0 + (i % cols) * cell + cell * 0.08, y: y0 + Math.floor(i / cols) * cell + cell * 0.08, w: cell * 0.84, h: cell * 0.84, more: i >= p.n });
+    const cell = Math.min(fit(rows), 0.26);
+    // The columns spread over the region's whole width, the rows over its height.
+    const px = R.w / cols;
+    const py = R.h / rows;
+    const t = cell * 0.84;
+    for (let i = 0; i < cells; i++) tiles.push({ x: (i % cols) * px + (px - t) / 2, y: Math.floor(i / cols) * py + (py - t) / 2, w: t, h: t, more: i >= p.n });
     return { kind: 'count', tiles, cell };
   }
   if (p.kind === 'span') {
@@ -137,11 +140,13 @@ export function layoutMarks(p, R = BOARD.marks) {
   if (p.kind === 'field') {
     const f = fieldBlocks(p.n, 7);
     const gap = 0.03;
-    const b = Math.min((R.w - gap * (f.cols - 1)) / f.cols, (R.h - gap * (f.rows - 1)) / f.rows);
-    const x0 = (R.w - (f.cols * b + (f.cols - 1) * gap)) / 2;
-    const y0 = (R.h - (f.rows * b + (f.rows - 1) * gap)) / 2;
-    for (let i = 0; i < f.blocks; i++) tiles.push({ x: x0 + (i % f.cols) * (b + gap), y: y0 + Math.floor(i / f.cols) * (b + gap), w: b, h: b, last: i === f.blocks - 1 });
-    return { kind: 'field', tiles, f, cell: b / BLOCK };
+    // The blocks fill the region: as wide and as tall as it lets them, so each cell is a little
+    // wider than tall rather than leaving the board empty either side.
+    const bw = (R.w - gap * (f.cols - 1)) / f.cols;
+    const bh = Math.min(bw, (R.h - gap * (f.rows - 1)) / f.rows);
+    const y0 = (R.h - (f.rows * bh + (f.rows - 1) * gap)) / 2;
+    for (let i = 0; i < f.blocks; i++) tiles.push({ x: (i % f.cols) * (bw + gap), y: y0 + Math.floor(i / f.cols) * (bh + gap), w: bw, h: bh, last: i === f.blocks - 1 });
+    return { kind: 'field', tiles, f, cell: bh / BLOCK, cellW: bw / BLOCK };
   }
   if (p.kind === 'release') {
     return { kind: 'release', tiles: [], line: { y: R.h * 0.62, node: R.w * 0.56 }, pole: R.h - 0.03 };
@@ -227,13 +232,14 @@ function marksFace(ctx, p, L, ppm) {
       arrow(w - m(0.012), y);
     } else if (L.kind === 'field') {
       const c = m(L.cell);
+      const cw = m(L.cellW ?? L.cell);
       for (const t of L.tiles) {
         const n = t.last ? L.f.rest : BLOCK * BLOCK;
         for (let j = 0; j < n; j++) {
-          const x = m(t.x) + (j % BLOCK) * c;
+          const x = m(t.x) + (j % BLOCK) * cw;
           const y = m(t.y) + Math.floor(j / BLOCK) * c;
-          if (p.glyph === 'pair') { g.fillRect(x + c * 0.12, y + c * 0.25, c * 0.32, c * 0.5); g.fillRect(x + c * 0.56, y + c * 0.25, c * 0.32, c * 0.5); }
-          else g.fillRect(x + c * 0.22, y + c * 0.22, c * 0.56, c * 0.56);
+          if (p.glyph === 'pair') { g.fillRect(x + cw * 0.12, y + c * 0.25, cw * 0.32, c * 0.5); g.fillRect(x + cw * 0.56, y + c * 0.25, cw * 0.32, c * 0.5); }
+          else g.fillRect(x + cw * 0.22, y + c * 0.22, cw * 0.56, c * 0.56);
         }
       }
       if (p.open) {
@@ -315,7 +321,7 @@ export async function build(ctx) {
   const glyphOf = (name) => (glyphTex[name] ??= rig.canvasTex(128, 128, glyphFace(ctx, name)));
   // A monitor's screen: dark glass with a prompt and a few lines of output in fire.
   let screenFace = null;
-  const screenTex = () => (screenFace ??= rig.canvasTex(256, 160, (c, w, h) => {
+  const screenTex = () => (screenFace ??= rig.canvasTex(256, 210, (c, w, h) => {
     c.fillStyle = day ? ui.ink : '#120807';
     c.fillRect(0, 0, w, h);
     c.fillStyle = day ? 'oklch(0.72 0.17 32)' : role.fire;
@@ -382,9 +388,9 @@ export async function build(ctx) {
         const s = t.w;
         const shelfY = ry - R.h;
         rig.box(marks, s * 0.42, 0.012, 0.08, body, X(t), shelfY, zc);
-        rig.box(marks, s * 0.07, s * 0.2, 0.02, body, X(t), shelfY + 0.012, zc - 0.01);
-        const bez = { w: s, h: s * 0.62 };
-        const by = shelfY + 0.012 + s * 0.2;
+        rig.box(marks, s * 0.07, s * 0.4, 0.02, body, X(t), shelfY + 0.012, zc - 0.01);
+        const bez = { w: s, h: s * 0.88 };
+        const by = shelfY + 0.012 + s * 0.4;
         rig.box(marks, bez.w, bez.h, 0.03, body, X(t), by, zc);
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(bez.w * 0.88, bez.h * 0.82), screenMat);
         screen.position.set(X(t), by + bez.h / 2, zc + 0.019);
@@ -412,8 +418,8 @@ export async function build(ctx) {
       const shelfY = ry - R.h;
       rig.cyl(marks, 0.05, 0.06, 0.02, body, x, shelfY, zc, 24);
       rig.cyl(marks, 0.007, 0.007, L.pole, body, x, shelfY, zc, 12);
-      const fw = 0.24;
-      const fh = 0.14;
+      const fw = 0.38;
+      const fh = 0.22;
       const shape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(fw, 0), new THREE.Vector2(fw - 0.05, -fh / 2), new THREE.Vector2(fw, -fh), new THREE.Vector2(0, -fh)]);
       const flag = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false }), lit);
       flag.position.set(x + 0.007, shelfY + L.pole - 0.01, zc - 0.006);
