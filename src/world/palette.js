@@ -48,9 +48,14 @@ const NIGHT = {
   },
   sky: { zenith: 'oklch(0.13 0.05 280)', horizon: '#0d0b18' },
   light: {
-    hemiSky: 'oklch(0.60 0.02 285)', hemiGround: 'oklch(0.42 0.015 285)', hemi: 3.0,
+    // Cool above, a warm low bounce from the floor: the stone's value varies warm to cool while the
+    // violet slot and halos keep the voice.
+    hemiSky: 'oklch(0.62 0.025 270)', hemiGround: 'oklch(0.42 0.03 60)', hemi: 3.4,
     slot: 0.85, halo: 0.14, haloHeight: 1.3, domeHalo: 0.05, hairColor: 'oklch(0.70 0.26 300)', hairline: 0.3, lineFloor: 0.55, seal: 0.9,
     slitGlow: '#8b95c4', slitGlowStrength: 0.09, joints: 0.22,
+    // The bays take a faint warm light reaching in from the room (rig.stone's lift), so each alcove
+    // reads as a volume over the violet at its foot, warm against the cool drum, not a black void.
+    bayLift: 'oklch(0.72 0.04 70)', bayLiftStrength: 0.12,
     hero: 1.0, oculus: 0.7, sun: 0, bounce: 0, shaft: 0.012,
     // Walk mode: the fill times walkFill and a light of lantern candela carried over the eye and lanternBack
     // metres behind it, reaching lanternReach metres.
@@ -62,7 +67,7 @@ const NIGHT = {
     // Night letters catch the cove light: lighter than the frieze face, never emissive; the lip is the cut's shadow.
     cutInk: 'oklch(0.56 0.05 295)', cutLip: 'oklch(0.20 0.012 285)', friezeGround: 'oklch(0.31 0.012 285)',
   },
-  post: { exposure: 1.3, bloom: 0.7, bloomRadius: 0.55, fog: '#0d0b18', fogDensity: 0.008, env: 0.45 },
+  post: { exposure: 1.3, bloom: 0.5, bloomRadius: 0.42, fog: '#0d0b18', fogDensity: 0.0065, env: 0.45 },
 };
 
 const DAY = {
@@ -101,18 +106,21 @@ const DAY = {
   },
   sky: { zenith: 'oklch(0.91 0.025 225)', horizon: '#f4efe4' },
   light: {
-    hemiSky: 'oklch(0.86 0.015 240)', hemiGround: '#d8ceb6', hemi: 0.55,
+    // Sunlit stone: a warm skylight from the oculus and a warmer bounce off the paving.
+    hemiSky: '#fbf4e6', hemiGround: '#dccbab', hemi: 1.3,
     slot: 0.9, halo: 0.0, haloHeight: 1.0, domeHalo: 0.0, hairColor: '#c8bfa9', hairline: 1.0, lineFloor: 0, seal: 0,
     slitGlow: '#f4efe4', slitGlowStrength: 0, joints: 0.12,
+    bayLift: '#fff3e0', bayLiftStrength: 0.0,
     // The sun: a directional light whose only way in is the oculus (and the slits and the door),
     // so it throws a crisp disc; the bounce is a warm point light just off where the disc lands.
-    hero: 0.35, oculus: 0, sun: 7.0, bounce: 40, shaft: 0,
+    // By day the hero lights are mostly sunlight in their role's tint (lights.js DAY_WARM).
+    hero: 0.8, oculus: 0, sun: 7.5, bounce: 60, shaft: 0.014,
     walkFill: 1, lantern: 0, lanternBack: 0.9, lanternReach: 13, lanternColor: '#fff0d6',   // the day room is lit already
     grain: 0.08, cove: 0, coveHeight: 1, auroraTint: 0, footAo: 0.62,
     collarLine: '#5b5347', collarLineStrength: 1,
     cutInk: '#5b5347', cutLip: '#f4efe4', friezeGround: '#ebe5d6',
   },
-  post: { exposure: 0.85, bloom: 0, bloomRadius: 0.35, fog: '#ebe5d6', fogDensity: 0, env: 0.18 },
+  post: { exposure: 0.95, bloom: 0, bloomRadius: 0.35, fog: '#efe7d6', fogDensity: 0.01, env: 0.55 },
 };
 
 export function palette(mode = 'night') {

@@ -144,17 +144,30 @@ function stars(count, radius, seed) {
 }
 
 // A column of light through the oculus along dir, from above the oculus to where it lands:
-// brightest along its axis, fading at its edges and toward its foot.
-function shaft(dir, css, strength) {
+// brightest along its axis, fading at its edges and toward its foot, with dust in it: soft wisps
+// and finer motes, fixed in the room, so they drift only as the visitor's camera moves past them.
+function shaft(dir, css, strength, dust) {
   const OC = ROOM.oculus;
   const foot = sunHit(dir).point;
   const top = new THREE.Vector3(0, OC.y, 0).addScaledVector(dir, 1 / dir.y);
   const length = top.distanceTo(foot);
   const geo = new THREE.CylinderGeometry(OC.radius * 0.97, OC.radius * 1.12, length, 96, 24, true);
   const material = new THREE.ShaderMaterial({
-    uniforms: { tint: { value: color(css, strength) } },
-    vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vH; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); vH = uv.y; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'uniform vec3 tint; varying vec3 vN; varying vec3 vV; varying float vH; void main() { float f = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float h = smoothstep(0.0, 0.35, vH) * (1.0 - smoothstep(0.92, 1.0, vH)); gl_FragColor = vec4(tint * f * h, 1.0); \n#include <colorspace_fragment>\n}',
+    uniforms: { tint: { value: color(css, strength) }, dust: { value: dust } },
+    vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vH; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); vH = uv.y; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: [
+      'uniform vec3 tint; uniform float dust; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vH;',
+      NOISE,
+      'void main() {',
+      '  float f = pow(abs(dot(normalize(vN), normalize(vV))), 2.2);',
+      '  float h = smoothstep(0.0, 0.35, vH) * (1.0 - smoothstep(0.92, 1.0, vH));',
+      '  float wisp = sbNoise(vW * vec3(0.55, 0.18, 0.55)) * 0.65 + sbNoise(vW * vec3(2.1, 0.9, 2.1)) * 0.35;',
+      '  float mote = smoothstep(0.78, 0.95, sbNoise(vW * 9.0)) * (1.0 - smoothstep(0.004, 0.015, fwidth(vW.y)));',
+      '  float d = mix(1.0, 0.45 + 1.1 * wisp + 0.9 * mote, dust);',
+      '  gl_FragColor = vec4(tint * f * h * d, 1.0);',
+      '  #include <colorspace_fragment>',
+      '}',
+    ].join('\n'),
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -181,6 +194,6 @@ export function buildSky(ctx) {
   group.add(dome);
   if (night) group.add(stars(2400, 380, 7));
   const dir = night ? new THREE.Vector3(0, 1, 0.08).normalize() : SUN.clone();
-  if (p.light.shaft > 0) group.add(shaft(dir, night ? p.role.violet : '#f4efe4', p.light.shaft));
+  if (p.light.shaft > 0) group.add(shaft(dir, night ? p.role.violet : '#fff4de', p.light.shaft, night ? 0.35 : 1));
   return { group, sun: dir };
 }

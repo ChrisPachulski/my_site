@@ -24,7 +24,9 @@ export const HERO = {
   card: [
     { kind: 'spot', role: 'sapphire', pos: [-6.6, 4.6, 3.6], target: [0, 2.7, 0], intensity: 420, angle: 0.44, penumbra: 0.7, distance: 24, shadow: true },
     { kind: 'spot', role: 'fire', pos: [6.6, 4.6, 3.6], target: [0, 2.7, 0], intensity: 420, angle: 0.44, penumbra: 0.7, distance: 24, shadow: true },
-    { kind: 'point', role: 'violet', pos: [0, 0.25, 1.1], intensity: 6, distance: 5.5 },
+    // The violet fill from in front of and above the card: low on the floor it threw a hot specular
+    // puddle across the seal.
+    { kind: 'point', role: 'violet', pos: [0, 3.4, 2.4], intensity: 4, distance: 7 },
   ],
   table: [{ kind: 'spot', role: 'violet', pos: [0, 6.5, 0.4], target: [0, 0.75, 0], intensity: 120, angle: 0.36, penumbra: 0.85, distance: 14 }],
   // The Izzet pair: the west and east bays also spill their colour out across their mouths, so
@@ -43,6 +45,10 @@ export const HERO = {
   ],
   sky: [],
 };
+
+// By day a hero light is sunlight tinted by its role: the role's colour this far toward warm white,
+// so the paper stone takes a hint of the station's colour, not a wash of it.
+const DAY_WARM = ['#fff3e0', 0.65];
 
 export function buildLights(ctx, overrides = {}) {
   const p = ctx.palette;
@@ -115,6 +121,7 @@ export function buildLights(ctx, overrides = {}) {
       local = local.applyMatrix4(world);
       if (at) at = at.applyMatrix4(world);
       const c = color(p.role[h.role] ?? h.role);
+      if (day) c.lerp(color(DAY_WARM[0]), DAY_WARM[1]);
       const k = day ? L.hero : 1;
       let light;
       if (h.kind === 'spot') {
@@ -161,9 +168,25 @@ export function makeEnvironment(renderer, p, mode) {
     room.add(mesh);
   };
   if (day) {
-    disc(3.2, 17, '#f4efe4', 9);
+    // A sunlit room with contrast enough for metal to read as metal: the bright oculus, the sun's
+    // disc on the floor, pale upper walls, a shaded dome and the bays as darker mouths.
+    disc(3.2, 17, '#fffaf0', 16);
+    hoop(8.5, 13.5, 2.2, '#cfc3aa', 0.55);
+    hoop(12.9, 6.6, 1.6, '#f6efe0', 1.5);
     hoop(13, 0.4, 0.4, '#ebe5d6', 1.2);
     disc(13, -0.05, '#d8ceb6', 0.9);
+    const hit = sunHit(SUN).point;
+    const sun = new THREE.Mesh(new THREE.CircleGeometry(3.0, 48), litMat('#fff0d6', 5));
+    sun.rotation.x = -Math.PI / 2;
+    sun.position.set(hit.x, 0.02, hit.z);
+    room.add(sun);
+    for (let i = 0; i < 8; i += 1) {
+      const b = i * 45 * Math.PI / 180;
+      const mouth = new THREE.Mesh(new THREE.PlaneGeometry(5, 4.2), litMat('#7a7062', 0.55));
+      mouth.position.set(Math.sin(b) * 12.9, 2.1, -Math.cos(b) * 12.9);
+      mouth.lookAt(0, 2.1, 0);
+      room.add(mouth);
+    }
   } else {
     disc(3.2, 17, p.role.violet, 1.6);
     hoop(12.9, 0.05, 0.12, p.role.violet, 3.0);
@@ -179,7 +202,7 @@ export function makeEnvironment(renderer, p, mode) {
     room.add(slit);
   }
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const target = pmrem.fromScene(room, 0.02);
+  const target = pmrem.fromScene(room, 0.02, 0.1, 100, day ? { position: new THREE.Vector3(0, 1.7, 0) } : {});   // by day from eye height, so the floor reads as floor
   pmrem.dispose();
   room.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
   target.texture.userData.target = target;                                   // so the engine can free the whole target
