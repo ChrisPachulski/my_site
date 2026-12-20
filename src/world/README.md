@@ -80,7 +80,7 @@ them and when the camera is on it (Phase 7):
   in its own frame round the props that carry its section, beside its `cams`. `World.jsx`
   measures the room side of the screen per section, `regionsAt()`:
   - the viewport less the nav, and less the section's column and its scrim's short fade (the
-    solid scrim, `--world-solid`, stops at the column's edge and `--world-fade`, 40 to 96 px, ends
+    solid scrim, `--world-solid`, stops at the column's edge and `--world-fade`, 48 to 120 px over six eased stops, ends
     it, so the room's side is everything beside the fade at any width and no prop sits under it);
   - for the match, the part left of its dock;
   - then it passes these to `engine.setRegions()` on every scroll frame (a no-op unless they changed).
@@ -132,7 +132,7 @@ Two state-driven moves override the rail, each eased over 600 ms on the same pat
 - the GhostMatch match open on the page holds the table's `doc` camera (fitted to the room left of the
   match's dock) until it closes.
 
-The mode switch (Office hours / After hours) crossfades the room, from a held frame of the
+When the other register is ready (the visitor reached for the switch first), the mode switch (Office hours / After hours) is one circular wipe from the switch across the page and the room (`modeWipe.js`, a `world:wipe` event). Otherwise it crossfades the room, from a held frame of the
 outgoing register, on the page's own colour transition. One register is in memory, and the other
 only while a switch is likely:
 - The pointer coming onto the switch or moving over it, a press or a touch on it, keyboard focus in
@@ -249,10 +249,10 @@ The canvas stays `pointer-events: none` in document mode: the page's own control
 | card | `flipped`, `tilt {x, y}` each -1..1; `eye {x, y, z}` or null | the hero card; `eye` from walk mode's controller alone | turns over; leans toward the pointer; in walk mode turns to the eye and sizes itself by its distance |
 | about | `fact` (row index or null) | the About fact rows | lifts that row on the grimoire |
 | skills | `row` (index or null) | the skills proof grid | lights that cubby of the proof cabinet, brings its objects forward and steps the other five back |
-| engine | `step` (index or null) | the MTGBAN pipeline nodes | nothing: the balance takes no state and never moves (`stations/engine.js`) |
+| engine | `step` (index or null) | the MTGBAN pipeline nodes | the beam tips toward the pointed step, from nearly level at step 0 to its rest tilt at the last, and settles (`stations/engine.js`) |
 | projects | `category`, `hover`, `open` (project id or null) | the project tabs and case cards | hangs a case study's pictures on the exhibit wall: the open one, else the one the pointer rests on, else the first of the category; the lights go down on the old pictures and up on the new |
 | resume | `view` ('experience' or 'education'), `commit` (hash or null) | the resume tabs and commit cards | lights that commit's bar on the career graph (HEAD when none) and its plaque on the gallery; the Education view moves the camera to the education bay, whose plaques light by the same `commit` |
-| writing | `hover` (post slug or null), `topic` (topic id or null) | the post tiles, archive rows and topic filter | sets the pointed post on the broadside once the pointer settles (a 260 ms crossfade); at rest the newest post, or the newest in the chosen topic |
+| writing | `hover` (post slug or null), `topic` (topic id or null) | the post tiles, archive rows and topic filter | sets the pointed post on the broadside once the pointer settles (a 380 ms wipe from the top); at rest the newest post, or the newest in the chosen topic |
 | contact | `focus`, `sent`, `name`, `email`, `msg` (only their lengths are read) | the contact form | focus brings the card a little toward the visitor; typing warms the ring and the card's glow as the message grows; sending turns the card once, back and round to its face. What is typed is never drawn. |
 | table | `{ phase, turn, life, hand, board, stack, last, open }` | GhostMatch, through `table-state.js` | shows the match: the same cards, life totals and turn as the DOM game; a match left before its end sends the table back to its staged position |
 
