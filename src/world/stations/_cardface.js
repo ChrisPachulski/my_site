@@ -679,17 +679,49 @@ export function facePlane(THREE, w, h, r, material) {
   return new THREE.Mesh(geo, material);
 }
 
-// A card slab: the rounded body (sides in the card's frame colour) with face and back planes just
-// proud of it. Returns { group, body, face, back }. o: faceTex, backTex, emissive (0..1),
-// rough, edge (CSS colour of the body).
+// The sheen a tilted card throws (o.sheen in cardSlab): a soft band across the face on the
+// diagonal that the card's lean carries over it, the night card's foil running sapphire to fire
+// across it, the day card's varnish a warm white. set(x, y, k): the lean, x and y in -1..1, and k
+// the sheen's strength; at k 0 the shader skips it, so a card at rest pays nothing for it.
+const SHEEN = { foil: 0.7, varnish: 0.32 };
+function sheenOn(THREE, rig, material, kind, palette) {
+  const foil = kind === 'foil';
+  const u = {
+    cardSheen: { value: new THREE.Vector3(0, 0, 0) },
+    cardSheenA: { value: rig.color(foil ? (palette?.role.sapphire ?? C.izzetU) : '#fff6e6') },
+    cardSheenB: { value: rig.color(foil ? (palette?.role.fire ?? C.izzetR) : '#fff6e6') },
+    cardSheenGloss: { value: foil ? 0 : 1 },          // varnish shows on the dark ink and art, foil on the light
+  };
+  material.customProgramCacheKey = () => 'cardSheen';
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 cardSheen;\nuniform vec3 cardSheenA;\nuniform vec3 cardSheenB;\nuniform float cardSheenGloss;')
+      // A band on the diagonal, moved by the lean, tinted along its length; foil catches on the
+      // light of the face, varnish on the dark.
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+#ifdef USE_MAP
+if(cardSheen.z>0.){vec2 p=vMapUv-.5;float d=dot(p,vec2(.82,.57))-cardSheen.x*.62+cardSheen.y*.4;float l=clamp(dot(diffuseColor.rgb,vec3(.3,.59,.11)),0.,1.);
+totalEmissiveRadiance+=mix(cardSheenA,cardSheenB,clamp(.5+p.x*1.4+d*2.,0.,1.))*exp(-d*d/.014)*cardSheen.z*mix(.35+.65*min(l*2.,1.),1.-.75*l,cardSheenGloss);}
+#endif`);
+  };
+  return (x, y, k) => u.cardSheen.value.set(x, y, k * SHEEN[kind]);
+}
+
+// A card slab: the rounded body (sides in the card's frame colour, its edges eased by a small
+// bevel so they catch a line of light) with face and back planes just proud of it, inset by the
+// bevel so it shows. Returns { group, body, face, back, sheen }. o: faceTex, backTex, emissive
+// (0..1), rough, edge (CSS colour of the body), sheen ('foil' or 'varnish': the face's material
+// then takes the tilt's sheen, and sheen is its set(x, y, k); otherwise sheen is null), palette.
 export function cardSlab(THREE, rig, w, h, t, o = {}) {
   const r = w * (14 / 420);
+  const b = Math.min(t * 0.28, w * 0.005);                          // the bevel, metres
   const group = new THREE.Group();
   const body = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(roundedRect(THREE, w, h, r), { depth: t, bevelEnabled: false, curveSegments: 6 }),
-    new THREE.MeshStandardMaterial({ color: rig.color(o.edge ?? C.frameDeep), roughness: 0.6, metalness: 0 }),
+    new THREE.ExtrudeGeometry(roundedRect(THREE, w - 2 * b, h - 2 * b, r - b), { depth: t - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 6 }),
+    new THREE.MeshStandardMaterial({ color: rig.color(o.edge ?? C.frameDeep), roughness: 0.45, metalness: 0 }),
   );
-  body.position.z = -t / 2;
+  body.position.z = -t / 2 + b;
   group.add(body);
   // The face answers light at o.albedo of its colours (the hero's coloured spots would otherwise
   // wash the art) and carries itself the rest of the way on o.emissive.
@@ -702,15 +734,18 @@ export function cardSlab(THREE, rig, w, h, t, o = {}) {
     emissiveMap: tex,
     emissiveIntensity: o.emissive ?? 0.5,
   });
-  const face = facePlane(THREE, w, h, r, mat(o.faceTex));
+  const fw = w - 1.6 * b;
+  const fh = h - 1.6 * b;
+  const face = facePlane(THREE, fw, fh, r - 0.8 * b, mat(o.faceTex));
   face.position.z = t / 2 + 0.0015;
   group.add(face);
+  const sheen = o.sheen ? sheenOn(THREE, rig, face.material, o.sheen, o.palette) : null;
   let back = null;
   if (o.backTex) {
-    back = facePlane(THREE, w, h, r, mat(o.backTex));
+    back = facePlane(THREE, fw, fh, r - 0.8 * b, mat(o.backTex));
     back.rotation.y = Math.PI;
     back.position.z = -t / 2 - 0.0015;
     group.add(back);
   }
-  return { group, body, face, back };
+  return { group, body, face, back, sheen };
 }

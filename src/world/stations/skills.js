@@ -72,11 +72,11 @@ export const notes = {
   fallback: 'Without the live room the page\'s Skills tiles carry everything: name, figure, unit, marks and what it covers.',
 };
 
-// The station's own light: a fire key from above the mouth onto the cabinet, a low violet wash at
-// its foot (the base the Izzet pair stands on), and the fire spill across the mouth.
+// The station's own light: a fire key from above the mouth onto the cabinet and the fire spill
+// across the mouth. The violet at its foot is the bay's slot; a point light there lit the floor
+// as a hot orb under the cabinet.
 export const hero = [
-  { kind: 'spot', role: 'fire', pos: [0, 4.0, 0.6], target: [0, 1.9, CAB.zFront], intensity: 22, angle: 0.7, penumbra: 0.9, distance: 12 },
-  { kind: 'point', role: 'violet', pos: [0, 0.1, CAB.zFront + 0.5], intensity: 0.35, distance: 1.8 },
+  { kind: 'spot', role: 'fire', pos: [0, 4.0, 0.6], target: [0, 1.9, CAB.zFront], intensity: 20, angle: 0.7, penumbra: 0.9, distance: 12 },
   { kind: 'point', role: 'fire', pos: [0, 2.9, 0.4], intensity: 8, distance: 7 },
 ];
 
@@ -165,6 +165,20 @@ function boardFace(ctx, r, ppm) {
     const m = (v) => v * ppm;
     g.fillStyle = ui.bgCard;
     g.fillRect(0, 0, w, h);
+    // The cubby's own shade on its back board: deepest under the rail above it, softer down the
+    // stiles, so the board sits 18 cm back in a box, not flush on the face.
+    const shade = (x0, y0, x1, y1, a) => {
+      const grad = g.createLinearGradient(x0, y0, x1, y1);
+      grad.addColorStop(0, 'rgba(20,14,10,' + a + ')');
+      grad.addColorStop(1, 'rgba(20,14,10,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, w, h);
+    };
+    const deep = day ? 0.2 : 0.5;
+    shade(0, 0, 0, m(0.16), deep);
+    shade(0, 0, m(0.09), 0, deep * 0.6);
+    shade(w, 0, w - m(0.09), 0, deep * 0.6);
+    shade(0, h, 0, h - m(0.05), deep * 0.4);
     const ix = m(B.pad);
     const fpx = rig.fitPx(g, r.fig, m(B.lineRoom * 0.62), m(B.fig), 'mono', { weight: 600 });
     const fw = rig.text(g, r.fig, ix, m(B.figY), { font: rig.font('mono', fpx, { weight: 600 }), color: fireOf(ctx) });
@@ -267,10 +281,12 @@ export async function build(ctx) {
   const PPM = Object.fromEntries(Object.entries(NEAR).map(([k, d]) => [k, rig.resFor(d, { fov: cams.close.fov })]));
 
   const seam = rig.stone(palette.stone.seam, { rough: 0.62, halo: { color: role.violet, strength: palette.light.halo * 1.2, height: 0.5 } });
-  const trim = rig.stone(palette.stone.trim, { rough: 0.45, env: 1.3 });
-  // The things' bodies: by night dark stone that catches the fire key; by day paper a shade under
-  // the board's, unlit like the board, so the cubby's shade does not brown it.
-  const body = day ? rig.lit(ui.bgElev, 0.97) : rig.stone(palette.stone.seam, { rough: 0.5, env: 1.2 });
+  // By night the frame is the room's lighter massing stone, so the stiles and rails read round the
+  // lit cubbies instead of vanishing into the bay.
+  const trim = rig.stone(day ? palette.stone.trim : palette.stone.massing, { rough: 0.45, env: 1.3 });
+  // The things' bodies: by night dark stone that catches the fire key; by day paper stone a shade
+  // under the board's, lit like the board.
+  const body = day ? rig.stone(ui.bgElev, { rough: 0.6, env: 1.1 }) : rig.stone(palette.stone.seam, { rough: 0.5, env: 1.2 });
   const hair = rig.lit(day ? palette.light.hairColor : role.violet, day ? 1 : 0.5);
 
   // The plinth: a recessed toe with a violet hairline where it meets the floor's light.
@@ -290,7 +306,7 @@ export async function build(ctx) {
   // The step back is deep on purpose: the cabinet carries no names, so the pointed cubby has to
   // be unmistakable from across the room for the page's row to say what its figure is.
   const LIP = { rest: day ? 0.7 : 0.45, lit: day ? 1.2 : 2.2, aside: day ? 0.4 : 0.1 };
-  const BOARD_LIGHT = { rest: day ? 0.9 : 0.62, lit: day ? 1.0 : 1.05, aside: day ? 0.5 : 0.1 };  // by day the unlit board's colour scale
+  const BOARD_LIGHT = { rest: day ? 0.4 : 0.5, lit: day ? 0.7 : 0.95, aside: day ? 0.12 : 0.1 };  // the board's own light, over what falls on it
   const MARK_LIGHT = { rest: day ? 1 : 0.85, lit: day ? 1 : 1.7, aside: day ? 0.75 : 0.18 };
   const MARK_ALPHA = { rest: 1, lit: 1, aside: day ? 0.3 : 0.45 };
   const RING = day ? 1.1 : 2.4;                                    // the pointed cubby's fire frame, at full
@@ -313,10 +329,10 @@ export async function build(ctx) {
     const [cx, cy] = cubby(i);
     const left = cx - CW / 2;
     const top = cy + CH / 2;
-    // By night the board is lit paper that lights itself; by day it is drawn unlit, at the page's
-    // own colours and out of the fog, so the haze of the day register does not grey its ink.
-    const board = rig.sign(g, CW, CH, boardFace(ctx, r, PPM.board), day ? { ppm: PPM.board, x: cx, y: cy, z: BOARD_Z, glow: true, transparent: false } : { ppm: PPM.board, x: cx, y: cy, z: BOARD_Z, emissive: BOARD_LIGHT.rest });
-    if (day) board.material.fog = false;
+    // The board is lit paper that also lights itself a little: the room's light and the cubby's
+    // shade fall on it, and its own light keeps the ink at the page's contrast. Out of the fog.
+    const board = rig.sign(g, CW, CH, boardFace(ctx, r, PPM.board), { ppm: PPM.board, x: cx, y: cy, z: BOARD_Z, emissive: BOARD_LIGHT.rest });
+    board.material.fog = false;
     // A fire frame round the opening, lit only while this cubby is pointed.
     const ringMat = rig.lit(role.fire, 0);
     const ring = new THREE.Group();
@@ -416,8 +432,7 @@ export async function build(ctx) {
   const by = (s, k) => (k >= 0 ? s.rest + (s.lit - s.rest) * k : s.rest + (s.aside - s.rest) * -k);
   const show = (c, k) => {
     c.marks.position.z = BOARD_Z + LIFT * Math.max(0, k);
-    if (day) c.board.material.color.setScalar(by(BOARD_LIGHT, k));
-    else c.board.material.emissiveIntensity = by(BOARD_LIGHT, k);
+    c.board.material.emissiveIntensity = by(BOARD_LIGHT, k);
     c.lit.color.copy(fire).multiplyScalar(by(MARK_LIGHT, k));
     for (const mat of c.glows) {
       mat.color.setScalar(by(MARK_LIGHT, k));

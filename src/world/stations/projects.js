@@ -41,7 +41,7 @@ export const subject = { min: [HANG.x0 - 0.03, HANG.y0 - 0.04, WALL], max: [HANG
 
 export const notes = {
   see: "An exhibition of one case study's pictures on the bay's back wall, floor to head: its first three screenshots that are not the card's cover, framed, matted and lit by brass picture lamps, the first largest over the other two. No words: the page beside it carries them.",
-  input: 'The case study open on the page hangs; with none open, the one the pointer rests on, else the first of the category picked. The lights go down on the old pictures and come up on the new ones.',
+  input: 'The case study open on the page hangs; with none open, the one the pointer rests on, else the first of the category picked. The lamps answer a hover at once (up on the hung card, down on another). The lights go down on the old pictures and come up on the new ones.',
   modelled: 'Code-built: beveled frame mouldings extruded round each picture, a mat, a brass picture lamp on an arm over each frame. Pictures are the site images drawn into canvases at the size the camera needs.',
   content: "src/content/site.js PROJECTS: each project's shots (src) as listed at run time, compared at run time with its cover so the card's own picture is left out; its cover when it lists no others.",
   fallback: 'The Projects section unchanged; the still frame shows the bay with the first case study hung.',
@@ -56,6 +56,12 @@ export const hero = [
 
 const MS = { down: 160, up: 300 };                                    // the lights going down and coming up (SPEC: 180 to 320 ms each)
 const HOLD_MS = 260;                                                 // the pointer's rest on a card before its pictures hang
+// The answer the hang gives at once, before the hold is up (doherty-threshold, under 80 ms): the
+// lamps on the pictures hung come up a little when the pointer is on their own card, and dip when it
+// is on another's, the room making ready; they go back when the pointer leaves.
+const ACK = { ms: 70, back: 160, same: 1.16, other: 0.74 };
+// A frame stands STANDOFF off the wall on its cleat, over a soft shadow the lamp throws down the wall.
+const STANDOFF = 0.024;
 
 function findProject(list, id) {
   return id ? list.findIndex((p) => p.id === id) : -1;
@@ -267,6 +273,12 @@ export async function build(ctx) {
     c.fillRect(0, 0, w, h);
   });
 
+  // The soft shadow under each frame, one blurred rectangle shared by every frame of every hang.
+  const shadowMat = new THREE.MeshBasicMaterial({
+    map: rig.canvasTex(128, 128, (c, w, h) => rig.blurred(c, 9, (s) => { s.fillStyle = '#000'; s.fillRect(20, 18, w - 40, h - 34); })),
+    color: rig.color('#000000'), transparent: true, opacity: day ? 0.3 : 0.55, depthWrite: false,
+  });
+
   // Pixels a metre the closest camera in front of the wall needs (rig.resFor at its distance).
   const need = (z) => Math.max(...Object.values(cams).map((c) => rig.resFor(Math.max(1, c.pos[2] - z), { fov: c.fov })));
   const RES = Math.min(900, need(WALL));
@@ -312,7 +324,9 @@ export async function build(ctx) {
       const { img } = ok[sp.i];
       const fw = sp.w + 2 * BORDER;
       const fh = sp.h + 2 * BORDER;
-      const z0 = WALL + 0.002;
+      const z0 = WALL + STANDOFF;
+      // The shadow the frame throws on the wall, a little below it and wider than it.
+      put(shadowMat, new THREE.PlaneGeometry((fw + 0.03) / 0.69, (fh + 0.03) / 0.73), sp.x + 0.01, sp.y - 0.045, WALL + STANDOFF / 2);
       // The moulding: a rectangle with the picture's opening cut out, extruded and beveled.
       const shape = new THREE.Shape();
       const bev = 0.012;
@@ -406,11 +420,22 @@ export async function build(ctx) {
   const tween = (ms, step) => (typeof ctx.tween === 'function' ? ctx.tween(ms, step) : (step(1), () => {}));
   let stop = null;
   let leaving = [];
+  let ackK = 1;
+  let ackStop = null;
+  const ack = (to, ms) => {
+    if (!current || stop || to === ackK) return;
+    ackStop?.();
+    const from = ackK;
+    ackStop = tween(ms, (k) => { ackK = from + (to - from) * k; level(current, ackK); });
+  };
 
   // Any change under way lands now: the hangs leaving go, the one hung is up and lit.
   const settle = () => {
     stop?.();
     stop = null;
+    ackStop?.();
+    ackStop = null;
+    ackK = 1;
     for (const h of leaving) { g.remove(h.group); h.dispose(); }
     leaving = [];
     if (current && !current.group.parent) g.add(current.group);
@@ -422,6 +447,7 @@ export async function build(ctx) {
     if (current?.index === index) return;
     const next = await hang(index, my);
     if (!next) return;
+    const dim = ackK;                                                  // the old hang leaves from where the pointer left it
     settle();
     const old = current;
     current = next;
@@ -433,7 +459,7 @@ export async function build(ctx) {
     if (!old) { up(); return; }
     leaving.push(old);
     stop = tween(MS.down, (k) => {
-      level(old, 1 - k);
+      level(old, dim * (1 - k));
       if (k < 1) return;
       g.remove(old.group);
       old.dispose();
@@ -454,9 +480,11 @@ export async function build(ctx) {
     clearTimeout(hoverTimer);
     if (open >= 0) want = open;
     else if (hover >= 0) {
+      ack(current?.index === hover ? ACK.same : ACK.other, ACK.ms);
       hoverTimer = setTimeout(() => { if (want !== hover) { want = hover; show(want); } }, HOLD_MS);
       return;
     } else if (cat && list[want]?.category !== cat.id) want = Math.max(0, list.findIndex((pr) => pr.category === cat.id));
+    ack(1, ACK.back);
     show(want);
   };
 

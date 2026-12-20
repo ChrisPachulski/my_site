@@ -7,7 +7,7 @@
 //
 //   anchors(layout)       each station's world transform { pos, yaw, bearing?, kind }, and landings
 //   buildShell(ctx)       { group, parts, anchors } for ctx = { THREE, rig, palette, mode, layout }
-import { THREE, stone, lit, bar, canvasTex, alpha, bearing, sign, mix, color } from './rig.js';
+import { THREE, stone, lit, bar, canvasTex, alpha, bearing, sign, mix, color, RELIEF } from './rig.js';
 import { Acc, cofferedDome, collar, COLLAR, arcBlock, boxIn, wedge, LINTELS, cutText, friezeTexture, bandGeometry } from './pantheon.js';
 
 // The gallery first: the stair's open edge is the first landing's own edge.
@@ -310,7 +310,7 @@ function floorMask(day) {
 // so its light was violet x alpha^2.2 in linear terms).
 function floorMaterial(p, mode, L) {
   const day = mode === 'day';
-  const mat = new THREE.MeshStandardMaterial({ map: floorAlbedo(p, mode), roughness: day ? 0.7 : 0.48, metalness: 0, envMapIntensity: 1 });
+  const mat = new THREE.MeshStandardMaterial({ map: floorAlbedo(p, mode), roughness: 1, metalness: 0, envMapIntensity: 1 });
   const u = {
     floorMask: { value: floorMask(day) },
     floorInk: { value: color(p.ui.inkDim) },
@@ -319,6 +319,10 @@ function floorMaterial(p, mode, L) {
     floorInkK: { value: day ? 1 : 0 },
     floorGlow: { value: day ? new THREE.Color(0, 0, 0) : color(p.role.violet).multiplyScalar(L.lineFloor) },
     floorSpill: { value: new THREE.Vector3(11.4 / (2 * R), 13 / (2 * R), 0.22) },   // from, to (uv radius) and its alpha at the wall
+    // The paving's finish, slab by slab: honed field, polished insets, each slab a little apart,
+    // matte joints with a bevel the light catches (PAVE in metres; the field is one round slab).
+    floorRough: { value: new THREE.Vector3(day ? 0.62 : 0.5, day ? 0.4 : 0.36, 0.07) },   // field, insets, the swing between slabs
+    floorPave: { value: new THREE.Vector3(2 * R, PAVE.module, PAVE.field) },
   };
   mat.userData.floor = u;
   mat.onBeforeCompile = (shader) => {
@@ -331,7 +335,10 @@ uniform vec3 floorSeal;
 uniform float floorSealR;
 uniform float floorInkK;
 uniform vec3 floorGlow;
-uniform vec3 floorSpill;`)
+uniform vec3 floorSpill;
+uniform vec3 floorRough;
+uniform vec3 floorPave;
+${RELIEF}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 float floorM = texture2D( floorMask, vMapUv ).r;
 {
@@ -339,6 +346,24 @@ float floorM = texture2D( floorMask, vMapUv ).r;
   vec3 under = pow( diffuseColor.rgb, vec3( 1.0 / 2.2 ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, pow( mix( under, pow( ink, vec3( 1.0 / 2.2 ) ), floorM ), vec3( 2.2 ) ), floorInkK );
 }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+vec2 pvW = ( vec2( vMapUv.x, 1.0 - vMapUv.y ) - 0.5 ) * floorPave.x;
+float pvM = floorPave.y;
+vec2 pvCell = floor( ( pvW + 0.5 * pvM ) / pvM );
+vec2 pvL = ( fract( ( pvW + 0.5 * pvM ) / pvM ) - 0.5 ) * pvM;
+float pvAa = length( fwidth( pvW ) ) * 1.2 + 0.004;
+float pvR = length( pvW );
+float pvField = step( pvR, floorPave.z );
+float pvIn = mod( pvCell.x + pvCell.y, 2.0 ) < 0.5 ? length( pvL ) - 0.36 * pvM : max( abs( pvL.x ), abs( pvL.y ) ) - 0.3 * pvM;
+float pvJoint = 1.0 - smoothstep( 0.0, pvAa, 0.5 * pvM - max( abs( pvL.x ), abs( pvL.y ) ) - 0.007 );
+pvJoint = max( pvJoint, ( 1.0 - smoothstep( 0.0, pvAa, abs( pvIn ) - 0.005 ) ) * 0.6 );
+float pvInset = 1.0 - smoothstep( -pvAa, 0.0, pvIn );
+pvJoint = mix( pvJoint, 1.0 - smoothstep( 0.0, pvAa, abs( pvR - floorPave.z ) - 0.01 ), pvField );
+pvInset *= 1.0 - pvField;
+float pvSlab = fract( sin( dot( pvCell + pvField * 7.0, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5;
+roughnessFactor = mix( mix( floorRough.x, floorRough.y, pvInset ) + floorRough.z * pvSlab, 0.92, pvJoint );`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+normal = sbBump( -vViewPosition, normal, ( 1.0 - smoothstep( 0.006, 0.03, pvAa ) ) * ( -0.003 * pvJoint + 0.0006 * pvSlab * pvInset ), faceDirection );`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
   float r = distance( vMapUv, vec2( 0.5 ) );
@@ -369,7 +394,10 @@ export function buildShell(ctx) {
   const grain = L.grain;
   const footAo = L.footAo;
   const wallMat = stone(p.stone.wall, { side: THREE.BackSide, joints: 'wall', jointDepth: L.joints, course: 1.6, block: 3.25, grain, footAo, halo: { color: violet, strength: L.halo, height: L.haloHeight } });
-  const bayMat = stone(p.stone.bay, { side: THREE.DoubleSide, joints: 'wall', jointDepth: L.joints, course: 1.4, block: 2.5, footAo, halo: { color: violet, strength: L.halo * 0.9, height: L.haloHeight * 0.7 } });
+  // The bays' walls are flat: their blocks are laid along each face (joints 'plane'), in courses of
+  // ashlar a third the drum's, so a close frame reads cut stone, not a stretched grid. By night a
+  // faint warm light from the room reaches in over the violet rising from its foot.
+  const bayMat = stone(p.stone.bay, { side: THREE.DoubleSide, joints: 'plane', jointDepth: L.joints * 0.75, course: 0.7, block: 1.45, grain, footAo, halo: { color: violet, strength: L.halo * 0.9, height: L.haloHeight * 0.7 }, ...(L.bayLiftStrength > 0 ? { lift: { color: L.bayLift, strength: L.bayLiftStrength, from: [0, 6, 0] } } : {}) });
   const trimMat = stone(p.stone.trim, { side: THREE.DoubleSide, grain });
   // By day the wall, the bays and the door get a back: unseen faces a quarter metre behind the
   // ones the room shows, drawn only into the sun's shadow map. That map otherwise holds single
@@ -515,6 +543,7 @@ export function buildShell(ctx) {
   // Bays: recessed alcoves 5 wide, 4.2 high, 3.5 deep, in each station's own frame.
   const A = anchors(ctx.layout ?? 'rotunda');
   const B = ROOM.bay;
+  const bayFloor = stone(p.stone.floor, { rough: mode === 'day' ? 0.62 : 0.5, grain: grain * 0.6, roughVar: 0.16 });
   for (const s of SLOTS.filter((x) => x.station)) {
     const f = new THREE.Group();
     f.name = 'bay-' + s.station;
@@ -532,7 +561,7 @@ export function buildShell(ctx) {
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.set(0, B.h, -B.d / 2 + 0.15);
     f.add(ceiling);
-    const bfloor = new THREE.Mesh(new THREE.PlaneGeometry(B.w, B.d), stone(p.stone.floor, { rough: mode === 'day' ? 0.7 : 0.5 }));
+    const bfloor = new THREE.Mesh(new THREE.PlaneGeometry(B.w, B.d), bayFloor);
     bfloor.rotation.x = -Math.PI / 2;
     bfloor.position.set(0, -0.002, -B.d / 2);
     bfloor.receiveShadow = true;

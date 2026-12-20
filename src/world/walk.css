@@ -69,15 +69,16 @@
 }
 
 /* The nav stays as the HUD's top bar: the brand, the links (which glide), the mode switch and
-   Contact, now without its fill, leaving room at the right for Read as page. */
+   Contact, leaving room at the right for Read as page. Its fill is frosted glass over the room:
+   without one the gallery's plaques and the frieze ran through the links and the switch. */
 :root[data-walk="on"] .nav,
 :root[data-walk="on"] .nav.scrolled {
   pointer-events: auto;
-  background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border-bottom-color: transparent;
-  box-shadow: none;
+  background: color-mix(in oklab, var(--bg) 78%, transparent);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  border-bottom-color: color-mix(in oklab, var(--line-bright) 45%, transparent);
+  box-shadow: 0 10px 28px -18px rgb(0 0 0 / 0.45);
   padding-right: calc(32px + var(--walk-exit-w) + 24px);
 }
 @media (max-width: 1279.98px) {
@@ -154,6 +155,33 @@
   box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--bg) 70%, transparent);  /* a ring of the ground's colour: seen over the card's art in both registers */
 }
 :root:not([data-walk-look="mouse"]) .walk-reticle { display: none; }
+/* Aimed at something F or a click would act on, the dot opens into a ring in the accent and says
+   what it would do under it. */
+.walk-reticle { transition: width 120ms ease-out, height 120ms ease-out, margin 120ms ease-out, background-color 120ms ease-out; }
+:root[data-walk-aim] .walk-reticle {
+  width: 20px; height: 20px; margin: -11.5px 0 0 -11.5px;
+  background: transparent; border: 1.5px solid var(--accent);
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--bg) 70%, transparent), inset 0 0 0 1.5px color-mix(in oklab, var(--bg) 70%, transparent), 0 0 14px var(--accent-soft);
+}
+.walk-aim {
+  position: absolute; left: 50%; top: calc(50% + 22px); translate: -50% 0; margin: 0;
+  display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 6px; white-space: nowrap;
+  font-family: var(--mono); font-size: var(--text-label-sm); letter-spacing: var(--tracking-label);
+  text-transform: uppercase; color: var(--ink);
+  background: color-mix(in oklab, var(--bg) 72%, transparent); border-radius: 3px;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+:root:not([data-walk-look="mouse"]) .walk-aim { display: none; }
+.walk-keys-more {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 0;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
+  background: none; border: 0; cursor: pointer; pointer-events: auto;
+}
+.walk-keys-more:hover { color: var(--ink); }
+.walk-keys-more:focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .walk-reticle { transition: none; }
+}
 
 /* The docked panel: the page's own section element, moved over the room at the right. One DOM:
    its controls, its bridge emits and its state are the page's. */

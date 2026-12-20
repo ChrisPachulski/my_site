@@ -1,7 +1,9 @@
 // Station about: About, "the study", in the W bay (izzet sapphire, violet at its base).
-// A monolithic lectern carries one large open grimoire: the left page is the About h2 with
-// "done right" as the italic violet pivot, the right page is the six-row fact list with mono keys.
-// Three small dachshund figurines stand on a ledge on the back wall, the bay's one playful object.
+// A monolithic lectern carries one large open grimoire. The right page is the six-row fact list
+// with mono keys. The left page is, in walk mode, the About headline with its italic violet pivot
+// over the first paragraph; in document mode, where the page beside the frame carries those, a
+// frontispiece from the card instead. Three glazed dachshund figurines stand on plinths on a ledge
+// on the back wall, the bay's one playful object.
 //
 // Contract: id, build(ctx) returning a THREE.Group in local coordinates, cams (at least walk and
 // close), notes { see, input, modelled, content, fallback }. ctx = { THREE, rig, palette, mode,
@@ -69,10 +71,10 @@ export const subject = [
 ];
 
 export const notes = {
-  see: 'An open grimoire standing up on a dark monolithic lectern in the sapphire-lit west bay, tilted 60 degrees toward the walker: the About headline on the left page, the six facts on the right, three dachshund figurines on the ledge behind.',
+  see: 'An open grimoire on a dark lectern in the sapphire-lit west bay, tilted toward the walker: a frontispiece on the left page (walk mode: the About headline and opening), the six facts on the right, three glazed dachshunds on plinths on the ledge behind.',
   input: 'The pages read at eye height as the visitor walks past the bay; walking up frames them whole; a click or F opens the About panel with the full copy. Pointing at a fact row lifts it, as the row slides on the site.',
-  modelled: 'The lectern (plinth, a column cut to the desk\'s slope, the steep desk with a book ledge at its foot), the grimoire (two boards, two page blocks with a gentle page curl, the spine), the back-wall ledge and three dachshund figurines; the two pages are canvas textures from AboutSkills.jsx.',
-  content: 'AboutSkills.jsx About: the h2 "Data done right feels like the lights finally coming on." with "done right" as the pivot, the first paragraph, the six fact rows (role, current, experience, previously, education, location), and the three dachshunds the copy names.',
+  modelled: 'Code-built: the lectern, the grimoire (boards, page blocks, pages dipping into the gutter, spine), the ledge and the figurines. The pages are canvas textures.',
+  content: 'AboutSkills.jsx About (headline, first paragraph, six facts, the dachshund count) and, on the left page in document mode, the card\'s name, last rule, type line and flavour text (src/content/card.js).',
   fallback: 'The About section stays exactly as the site has it; the still frame shows the open book in the sapphire bay.',
 };
 
@@ -82,7 +84,7 @@ export const notes = {
 export const hero = [
   { kind: 'spot', role: 'sapphire', pos: [0, 3.6, 0.9], target: [0, DESK_Y, LECTERN_Z], intensity: 26, angle: 0.62, penumbra: 1.0, distance: 12 },
   { kind: 'point', role: 'violet', pos: [0, 0.22, LECTERN_Z - 0.75], intensity: 0.8, distance: 2.5 },
-  { kind: 'point', role: 'sapphire', pos: [0, 2.95, BACK + 0.7], intensity: 0.9, distance: 2.4 },
+  { kind: 'point', role: 'sapphire', pos: [0, 2.85, BACK + 1.05], intensity: 2.6, distance: 3.2 },
   { kind: 'point', role: 'sapphire', pos: [0, 2.9, 0.4], intensity: 9, distance: 7 },
 ];
 
@@ -134,6 +136,26 @@ function seal(g, x, y, w, h, css, line, arm) {
 
 // ---- the pages ----
 
+// A page's inner tenth dives GUTTER metres into the spine, as a bound page does: the plane is cut
+// into strips across its width and the strips by the spine are pushed down, so the key light falls
+// off into the gutter on its own as well as in the paper's painted shade. spine as in paper().
+const GUTTER = 0.009;
+function bend(THREE, mesh, spine) {
+  const { width: w, height: h } = mesh.geometry.parameters;
+  const half = (PAGE_W - 0.004) / 2;
+  const geo = new THREE.PlaneGeometry(w, h, Math.max(2, Math.ceil(w / 0.012)), 1);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i += 1) {
+    const d = half - spine * (mesh.position.x + p.getX(i));            // metres from the spine edge
+    const t = Math.max(0, 1 - d / (0.1 * PAGE_W));
+    p.setZ(i, -GUTTER * t * t);
+  }
+  geo.computeVertexNormals();
+  mesh.geometry.dispose();
+  mesh.geometry = geo;
+  return mesh;
+}
+
 // The left page's type, in page pixels (u = w / 100): the scale that fits the headline and the
 // first paragraph on the page, its type unit v and the headline's last baseline. Shared by the page
 // and the headline slip so the slip at rest sits exactly where the page would have drawn it.
@@ -157,34 +179,84 @@ function leftLayout(ctx, w, h) {
   return { u, v, pad, paras, last, w, end: end(s) };
 }
 
-// The left page with the headline hidden (document mode, where the page beside the frame carries
-// it): the first paragraph takes the page from the top, under a short sapphire rule level with the
-// right page's first rule, set as large as the page holds up to DOC_MAX times its size beside the
-// headline. Without this the paragraph stayed at the foot and the top half of the page was blank.
-const DOC_MAX = 1.6;
-function docLayout(ctx, w, h) {
-  const { rig, content } = ctx;
+// The page as paper: its ground, the shade where it dives into the gutter (spine: 1 when the
+// spine is at the page's right edge, -1 at its left), a little at the fore edge where the page
+// turns down, and the key light's falloff toward the foot. Painted in the page's own pixels, so a
+// slip drawn over it (translated to its place) matches the page under it exactly.
+function paper(ctx, g, w, h, spine) {
   const u = w / 100;
-  const pad = 11 * u;
-  const rule = FACT_PAGE.top * u;
-  const paras = content.about.paragraphs.slice(0, 1);
-  const scratch = document.createElement('canvas').getContext('2d');
-  const end = (s) => {
-    scratch.font = rig.font('sans', 3.55 * u * s);
-    return rule + 9 * u * s + paras.reduce((n, p) => n + rig.wrap(scratch, p, w - 2 * pad).length * 5.5 * u * s + 3.5 * u * s, 0);
+  const shade = ctx.mode === 'day' ? [70, 52, 28, 0.34, 0.12] : [0, 0, 8, 0.62, 0.3];
+  const rgba = (a) => 'rgba(' + shade.slice(0, 3).join(',') + ',' + a + ')';
+  const band = (x0, x1, stops) => {
+    const gr = g.createLinearGradient(x0, 0, x1, 0);
+    stops.forEach(([t, a]) => gr.addColorStop(t, rgba(a)));
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, h);
   };
-  let s = DOC_MAX;
-  while (s > FIT_MIN && end(s) > h - 8 * u) s = Math.max(FIT_MIN, s - 0.025);
-  return { u, v: u * s, pad, paras, rule, end: end(s) };
+  g.fillStyle = pageColour(ctx);
+  g.fillRect(0, 0, w, h);
+  const inner = spine > 0 ? w : 0;
+  const outer = w - inner;
+  band(inner, inner - spine * 24 * u, [[0, shade[3]], [0.22, shade[3] * 0.42], [1, 0]]);
+  band(outer, outer + spine * 7 * u, [[0, shade[4]], [1, 0]]);
+  const foot = g.createLinearGradient(0, 0, 0, h);
+  foot.addColorStop(0, rgba(0));
+  foot.addColorStop(1, rgba(shade[4] * 0.8));
+  g.fillStyle = foot;
+  g.fillRect(0, 0, w, h);
+}
+
+// The left page as document mode shows it: a frontispiece, since the page beside the frame
+// carries the headline and the prose. An ex libris with the card's name, the card's last rule set
+// as the book's epigraph over the card's type line, and its flavour text at the foot: the site's
+// own words (src/content/card.js), none of them on the About screen. Set as large as the page
+// holds, down to FIT_MIN.
+function frontispiece(ctx, g, w, h) {
+  const { rig, palette, content } = ctx;
+  const ui = palette.ui;
+  const card = content.card;
+  const u = w / 100;
+  const pad = 12 * u;
+  const cx = w / 2;
+  const rule = card.rules.find((r) => /[.!?]$/.test(r)) ?? card.rules[card.rules.length - 1];
+  const track = (px) => (0.14 * px).toFixed(1) + 'px';
+  rig.text(g, 'EX LIBRIS', cx, 17 * u, { font: rig.font('mono', 2.6 * u, { weight: 500 }), color: ui.inkMute, align: 'center', track: track(2.6 * u) });
+  const namePx = rig.fitPx(g, card.name, w - 2 * pad, 8 * u, 'serif');
+  rig.text(g, card.name, cx, 27.5 * u, { font: rig.font('serif', namePx), color: ui.ink, align: 'center' });
+  g.fillStyle = rig.alpha(palette.role.sapphire, 0.75);
+  g.fillRect(cx - 7 * u, 33 * u, 14 * u, 0.35 * u);
+  // The epigraph: serif italic under a hanging violet quote, its attribution the card's type line.
+  const flavor = card.flavor;
+  const foot = h - 14 * u;
+  let s = 1;
+  let lines;
+  const fit = () => {
+    g.font = rig.font('serif', 5.6 * u * s, { italic: true });
+    lines = rig.wrap(g, rule, w - 2 * pad);
+    return lines.length * 7.6 * u * s + 12 * u;
+  };
+  while (s > FIT_MIN && fit() > foot - 52 * u) s = Math.max(FIT_MIN, s - 0.025);
+  fit();
+  const top = 44 * u + Math.max(0, (foot - 50 * u - (lines.length * 7.6 * u * s + 12 * u)) / 2);
+  rig.text(g, '\u201C', pad - 1 * u, top + 5.6 * u * s + 6.5 * u, { font: rig.font('serif', 15 * u), color: palette.role.violet, align: 'right' });
+  lines.forEach((line, i) => rig.text(g, line, pad, top + 5.6 * u * s + i * 7.6 * u * s, { font: rig.font('serif', 5.6 * u * s, { italic: true }), color: ui.ink }));
+  const after = top + 5.6 * u * s + (lines.length - 1) * 7.6 * u * s + 7.5 * u;
+  g.fillStyle = ui.lineBright;
+  g.fillRect(pad, after, 8 * u, 0.25 * u);
+  const typePx = rig.fitPx(g, card.type.toUpperCase(), w - 2 * pad, 2.5 * u, 'mono', { weight: 500 });
+  rig.text(g, card.type.toUpperCase(), pad, after + 5 * u, { font: rig.font('mono', typePx, { weight: 500 }), color: ui.inkMute, track: track(typePx) });
+  // The flavour text at the foot, a colophon in the page's dim ink.
+  g.font = rig.font('serif', 3.3 * u, { italic: true });
+  const fl = rig.wrap(g, flavor, w - 2 * pad);
+  fl.forEach((line, i) => rig.text(g, line, cx, foot - (fl.length - 1 - i) * 4.6 * u, { font: rig.font('serif', 3.3 * u, { italic: true }), color: ui.inkDim, align: 'center' }));
 }
 
 // The page's ground and seal, and a run of paragraphs from the first baseline y at type unit v.
-function pageGround(ctx, g, w, h) {
+function pageGround(ctx, g, w, h, spine) {
   const { rig, palette } = ctx;
   const u = w / 100;
-  g.fillStyle = pageColour(ctx);
-  g.fillRect(0, 0, w, h);
-  seal(g, 4 * u, 4 * u, w - 8 * u, h - 8 * u, rig.alpha(palette.role.sapphire, 0.55), 0.18 * u, 5 * u);
+  paper(ctx, g, w, h, spine);
+  seal(g, 4 * u, 4 * u, w - 8 * u, h - 8 * u, rig.alpha(palette.role.sapphire, 0.45), 0.18 * u, 5 * u);
 }
 function paragraphs(ctx, g, paras, pad, y, v, w) {
   const { rig, palette } = ctx;
@@ -207,7 +279,7 @@ function walkSlip(ctx, lay, x0, y0, lw, lh) {
   return (g) => {
     g.save();
     g.translate(-x0, -y0);
-    pageGround(ctx, g, lw, lh);
+    pageGround(ctx, g, lw, lh, 1);
     pivotWrap(g, rig, content.about.headline, lay.pad, 25 * lay.u, lay.w - 2 * lay.pad, 13 * lay.v, 13 * lay.v, ui.ink, ui.accent);
     g.fillStyle = rig.alpha(palette.role.sapphire, 0.7);
     g.fillRect(lay.pad, lay.last + 7 * lay.v, 14 * lay.u, 0.35 * lay.u);
@@ -216,15 +288,11 @@ function walkSlip(ctx, lay, x0, y0, lw, lh) {
   };
 }
 
-// The left page itself, as document mode shows it (docLayout); walk mode's slip lies over it.
+// The left page itself, as document mode shows it (the frontispiece); walk mode's slip lies over it.
 function leftPage(ctx) {
-  const { rig, palette } = ctx;
   return (g, w, h) => {
-    const d = docLayout(ctx, w, h);
-    pageGround(ctx, g, w, h);
-    g.fillStyle = rig.alpha(palette.role.sapphire, 0.7);
-    g.fillRect(d.pad, d.rule, 14 * d.u, 0.35 * d.u);
-    paragraphs(ctx, g, d.paras, d.pad, d.rule + 9 * d.v, d.v, w);
+    pageGround(ctx, g, w, h, 1);
+    frontispiece(ctx, g, w, h);
   };
 }
 
@@ -259,13 +327,11 @@ function factRows(ctx, w) {
 
 // The right page itself: ground, seal and the hairline rules; the rows are slips laid over it.
 function rightPage(ctx) {
-  const { rig, palette } = ctx;
+  const { palette } = ctx;
   const ui = palette.ui;
   return (g, w, h) => {
     const u = w / 100;
-    g.fillStyle = pageColour(ctx);
-    g.fillRect(0, 0, w, h);
-    seal(g, 4 * u, 4 * u, w - 8 * u, h - 8 * u, rig.alpha(palette.role.sapphire, 0.55), 0.18 * u, 5 * u);
+    pageGround(ctx, g, w, h, -1);
     const pad = 9 * u;
     const rule = (y) => { g.fillStyle = ui.lineBright; g.fillRect(pad, y, w - 2 * pad, 0.22 * u); };
     const rows = factRows(ctx, w);
@@ -276,13 +342,15 @@ function rightPage(ctx) {
 
 // One fact row as a slip of page between its rules: the key in mono caps, the value beside it.
 // x0 and y0 are the slip's top left on the page, in page pixels.
-function factSlip(ctx, r, x0, y0) {
+function factSlip(ctx, r, x0, y0, pw, ph) {
   const { rig, palette } = ctx;
   const ui = palette.ui;
   const u = r.u;
-  return (g, w, h) => {
-    g.fillStyle = pageColour(ctx);
-    g.fillRect(0, 0, w, h);
+  return (g) => {
+    g.save();
+    g.translate(-x0, -y0);
+    paper(ctx, g, pw, ph, -1);
+    g.restore();
     const base = r.top + 8.3 * u - y0;
     rig.text(g, r.k.toUpperCase(), r.pad - x0, base, { font: rig.font('mono', FACT_PAGE.keyType * u, { weight: 500 }), color: ui.inkMute, track: (FACT_PAGE.keyTrack * FACT_PAGE.keyType * u).toFixed(1) + 'px' });
     r.lines.forEach((line, i) => rig.text(g, line, r.pad + r.keyW - x0, base + i * FACT_PAGE.line * u, { font: rig.font('mono', FACT_PAGE.type * u), color: ui.ink }));
@@ -293,8 +361,9 @@ const pageColour = (ctx) => (ctx.mode === 'day' ? ctx.palette.ui.bg : ctx.palett
 
 // ---- figures ----
 
-// A dachshund figurine about 0.3 m long, facing +x, standing on its own thin base.
-function dachshund(THREE, rig, mat, baseMat) {
+// A dachshund figurine about 0.3 m long, facing +x, on a stepped plinth with a hairline at its foot,
+// the way a museum mounts a small piece.
+function dachshund(THREE, rig, mat, baseMat, hairMat) {
   const d = new THREE.Group();
   const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0, s = [1, 1, 1]) => {
     const mesh = new THREE.Mesh(geo, m);
@@ -304,7 +373,9 @@ function dachshund(THREE, rig, mat, baseMat) {
     d.add(mesh);
     return mesh;
   };
+  add(new THREE.BoxGeometry(0.34, 0.04, 0.13), baseMat, 0, -0.02, 0);                                      // plinth
   add(new THREE.BoxGeometry(0.3, 0.012, 0.1), baseMat, 0, 0.006, 0);                                         // base
+  add(new THREE.BoxGeometry(0.342, 0.003, 0.132), hairMat, 0, -0.0385, 0);                                   // its hairline
   add(new THREE.CapsuleGeometry(0.036, 0.16, 6, 18), mat, 0, 0.085, 0, 0, 0, Math.PI / 2);                   // body
   for (const [x, z] of [[0.075, 0.02], [0.075, -0.02], [-0.075, 0.02], [-0.075, -0.02]]) {
     add(new THREE.CylinderGeometry(0.011, 0.012, 0.052, 10), mat, x, 0.038, z);                              // legs
@@ -385,32 +456,33 @@ export function build(ctx) {
   const L = sideOf(-1);
   const R = sideOf(1);
   const PPM = rig.resFor(PAGE_NEAR, { fov: cams.close.fov });           // the pages' canvas pixels a metre
-  const glowPage = day ? 0.25 : 0.85;                                            // the pages' self light
+  // The pages' self light: enough by night for the ink to read under the sapphire key, little enough
+  // that the paper takes the light and the gutter's shade rather than glowing like a screen.
+  const glowPage = day ? 0.12 : 0.42;
   // The left page lies in its own frame too (x across, y up, z out of it), for its headline slip.
   const lleaf = new THREE.Group();
   lleaf.position.set(-(PAGE_W / 2 + 0.008), 0.0465, 0);
   lleaf.rotation.x = -Math.PI / 2;
   L.add(lleaf);
-  rig.sign(lleaf, PAGE_W - 0.004, PAGE_D - 0.004, leftPage(ctx), { ppm: PPM, emissive: glowPage });
+  bend(THREE, rig.sign(lleaf, PAGE_W - 0.004, PAGE_D - 0.004, leftPage(ctx), { ppm: PPM, emissive: glowPage }), 1);
   {
-    // Walk mode's page (headline, rule, paragraph) as a slip over the text block of both layouts,
-    // hidden while the document camera is on this station, where the page beside the frame carries
-    // the headline; the engine toggles it, so walk mode still reads it.
+    // Walk mode's page (headline, rule, paragraph) as a slip over the whole frontispiece inside the
+    // seal, hidden while the document camera is on this station, where the page beside the frame
+    // carries the headline and the prose; the engine toggles it, so walk mode still reads it.
     const lw = Math.max(2, Math.round((PAGE_W - 0.004) * PPM));                  // the page canvas, as rig.sign sizes it
     const lh = Math.max(2, Math.round((PAGE_D - 0.004) * PPM));
     const lay = leftLayout(ctx, lw, lh);
-    const doc = docLayout(ctx, lw, lh);
     const lm = (PAGE_W - 0.004) / lw;                                             // metres a page pixel
-    const x0 = Math.round(lay.pad - lay.u);
-    const x1 = Math.round(lw - lay.pad + lay.u);
-    const y0 = Math.round(Math.min(25 * lay.u - 13 * lay.v, doc.rule - lay.u));
-    const y1 = Math.round(Math.min(lh - 6 * lay.u, Math.max(doc.end, lay.end) + lay.u));
+    const x0 = Math.round(5 * lay.u);
+    const x1 = Math.round(lw - 5 * lay.u);
+    const y0 = Math.round(5 * lay.u);
+    const y1 = Math.round(lh - 5 * lay.u);
     const docHidden = new THREE.Group();
     docHidden.userData.docHide = true;
     lleaf.add(docHidden);
-    rig.sign(docHidden, (x1 - x0) * lm, (y1 - y0) * lm, walkSlip(ctx, lay, x0, y0, lw, lh), {
+    bend(THREE, rig.sign(docHidden, (x1 - x0) * lm, (y1 - y0) * lm, walkSlip(ctx, lay, x0, y0, lw, lh), {
       ppm: PPM, x: ((x0 + x1) / 2 / lw - 0.5) * (PAGE_W - 0.004), y: (0.5 - (y0 + y1) / 2 / lh) * (PAGE_D - 0.004), z: 0.0006, emissive: glowPage,
-    });
+    }), 1);
   }
   // The right page lies in its own frame (x across the page, y up it, z out of it) so its fact
   // rows can sit on it as slips, each able to lift and slide as the row does on the site.
@@ -423,7 +495,7 @@ export function build(ctx) {
   const pxW = Math.max(2, Math.round(pw * PPM));                                 // the page canvas, as rig.sign sizes it
   const pxH = Math.max(2, Math.round(pd * PPM));
   const m = pw / pxW;                                                            // metres a page pixel
-  rig.sign(leaf, pw, pd, rightPage(ctx), { ppm: PPM, emissive: glowPage });
+  bend(THREE, rig.sign(leaf, pw, pd, rightPage(ctx), { ppm: PPM, emissive: glowPage }), -1);
   const dashMat = rig.lit(role.sapphire, day ? 1 : 1.2);
   const LIFT = { z: 0.006, slide: 2.6, glow: day ? 0.42 : 1.45, rest: 0.0006 };  // a lifted row: off the page (m), along it (u), its self light
   const slips = factRows(ctx, pxW).map((r) => {
@@ -433,7 +505,7 @@ export function build(ctx) {
     const y1 = r.top + r.h - 0.4 * r.u;
     const cx = ((x0 + x1) / 2 / pxW - 0.5) * pw;
     const cy = (0.5 - (y0 + y1) / 2 / pxH) * pd;
-    const slip = rig.sign(leaf, (x1 - x0) * m, (y1 - y0) * m, factSlip(ctx, r, x0, y0), { ppm: PPM, x: cx, y: cy, z: LIFT.rest, emissive: glowPage });
+    const slip = rig.sign(leaf, (x1 - x0) * m, (y1 - y0) * m, factSlip(ctx, r, x0, y0, pxW, pxH), { ppm: PPM, x: cx, y: cy, z: LIFT.rest, emissive: glowPage });
     // The site's dash: a short sapphire rule at the row's left that draws out as the row slides.
     const dash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), dashMat);
     dash.position.set((r.pad / pxW - 0.5) * pw, (0.5 - (r.top + 6.9 * r.u) / pxH) * pd, LIFT.rest + 0.0002);
@@ -473,11 +545,14 @@ export function build(ctx) {
   // The ledge on the back wall and the dachshunds, as many as the About copy names.
   rig.box(g, 2.6, 0.06, 0.3, basaltTop, 0, SHELF_Y - 0.06, BACK + 0.15);
   rig.bar(g, [-1.3, SHELF_Y - 0.062, BACK + 0.301], [1.3, SHELF_Y - 0.062, BACK + 0.301], 0.005, rig.lit(day ? palette.light.hairColor : role.violet, day ? 1 : 0.3));
-  const ceramic = rig.stone(day ? palette.ui.inkDim : palette.stone.trim, { rough: 0.5 });
-  const base = rig.stone(palette.stone.seam, { rough: 0.6 });
+  // Glazed stoneware: smooth enough that the ledge light and the room draw a highlight along each
+  // back and head, so the figures read as made things and not as silhouettes.
+  const ceramic = rig.stone(day ? palette.ui.inkDim : palette.stone.trim, { rough: 0.24, env: day ? 2.2 : 1.6 });
+  const base = rig.stone(day ? palette.stone.trim : palette.stone.seam, { rough: 0.55 });
+  const dogHair = rig.lit(day ? palette.light.hairColor : role.sapphire, day ? 1 : 0.5);
   for (const [x, yaw] of DOGS[String(ctx.content.about.dachshunds).toLowerCase()] ?? []) {
-    const dog = dachshund(THREE, rig, ceramic, base);
-    dog.position.set(x, SHELF_Y, BACK + 0.15);
+    const dog = dachshund(THREE, rig, ceramic, base, dogHair);
+    dog.position.set(x, SHELF_Y + 0.04, BACK + 0.15);
     dog.rotation.y = yaw;
     dog.scale.setScalar(1.05);
     g.add(dog);

@@ -473,6 +473,19 @@ export default function World() {
         };
         REACH.forEach((t) => document.addEventListener(t, onReach, { passive: true, capture: true }));
         offs.push(() => REACH.forEach((t) => document.removeEventListener(t, onReach, { capture: true })));
+        // A switch the engine is ready for spreads over the page and the room as one wipe
+        // (src/lib/modeWipe.js asks through this event).
+        const onWipe = (ev) => {
+          const d = ev.detail;
+          if (!engine || !d) return;
+          try {
+            d.ok = d.act === 'swap' ? engine.swap(d.mode) : engine.ready(d.mode);
+          } catch (err) {
+            giveUp(err);
+          }
+        };
+        window.addEventListener('world:wipe', onWipe);
+        offs.push(() => window.removeEventListener('world:wipe', onWipe));
         setReady(true);
         const walkFrame = requestAnimationFrame(() => walkFromUrl({ push: false }));
         offs.push(() => cancelAnimationFrame(walkFrame));

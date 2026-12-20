@@ -10,7 +10,8 @@
 // Contract: id, build(ctx) returning a THREE.Group in local coordinates, cams (at least walk and
 // close), notes { see, input, modelled, content, fallback }. ctx = { THREE, rig, palette, mode,
 // content, state, tween, landings, anchor, asset, texture, shell }. The group carries
-// userData.update(state); the balance has no state of its own and never moves by itself. Optional:
+// userData.update(state): the step of the page's pipeline the visitor points at weighs the beam
+// (see weigh() below); nothing moves it by itself. Optional:
 // hero (replaces this station's default hero lights in lights.js HERO). Bay frame: origin at the
 // centre of the mouth on the floor, the bay runs back to z = -3.5, 5 wide, 4.2 high; the visitor
 // stands at +z.
@@ -64,7 +65,7 @@ export const subject = [
 
 export const notes = {
   see: 'A steel balance on a stone dais in the cryo-lit north-east bay. The left pan holds a price card reading Buy, $20, TCGplayer, United States; the right pan, lower, holds Sell, €30, about $36, MKM, Europe. The needle over the column leans to the sell side. The dais front carries the primer\'s definition of arbitrage and the post it comes from.',
-  input: 'None. The balance hangs as the example has it and moves for no one; a click in walk mode opens the MTGBAN panel.',
+  input: 'The pipeline step pointed at on the page tips the beam: near level at the first, the example\'s tilt at the last and at rest, one small overshoot. A click in walk mode opens the MTGBAN panel.',
   modelled: 'Code-built: the turned column and pans (lathed profiles), the tapered beam, the stirrups and rods, the needle and its scale, the dais. The price cards and the dais inscription are canvas textures.',
   content: 'src/content/blog/Arbitrage-in-Magic-The-Gathering-Primer.md: the $20 TCGplayer and €30 (approximately $36) MKM example, TCGplayer in the US and MKM in Europe, and its first definition of arbitrage. Nothing from FEATURE in site.js, which the page shows.',
   fallback: 'The MTGBAN section stays exactly as the site has it; the still frame shows the balance at rest, as it always is.',
@@ -182,6 +183,34 @@ function beamGeo(THREE) {
   return geo;
 }
 
+// ---- the weighing ----
+
+// update(state) for the beam: the pipeline's step i of n (state.step, or the whole snapshot's
+// engine.step) sets where the beam comes to rest, from almost level at the first price to the
+// example's TILT at the last; no step is TILT. The beam gets there in SWING_MS on a damped swing
+// with one overshoot of about a tenth, ending still; a new step starts from wherever it is.
+const SWING_MS = 620;
+function weigh(ctx, n, now, pose) {
+  const tween = typeof ctx.tween === 'function' ? ctx.tween : (ms, step) => step(1);
+  let want = null;
+  let stop = null;
+  return (state) => {
+    const own = state && typeof state.engine === 'object' && state.engine !== null ? state.engine : state;
+    const step = Number.isInteger(own?.step) && own.step >= 0 && own.step < n ? own.step : -1;
+    const to = step < 0 ? TILT : TILT * (0.15 + (0.85 * step) / Math.max(1, n - 1));
+    if (to === want) return;
+    want = to;
+    const from = now();
+    stop?.();
+    // The tween's k is eased (1 - (1 - x)^3); the swing runs on its own clock x.
+    const r = tween(SWING_MS, (k) => {
+      const x = 1 - Math.cbrt(1 - k);
+      pose(to + (from - to) * Math.cos(1.5 * Math.PI * x) * (1 - x) * (1 - x));
+    });
+    stop = typeof r === 'function' ? r : null;
+  };
+}
+
 // ---- build ----
 
 export function build(ctx) {
@@ -192,7 +221,12 @@ export function build(ctx) {
   const g = new THREE.Group();
   const ppm = rig.resFor(NEAR, { fov: cams.close.fov });
 
-  const steel = new THREE.MeshStandardMaterial({ color: rig.color(day ? 'oklch(0.62 0.012 270)' : 'oklch(0.80 0.012 270)'), metalness: 0.88, roughness: 0.3, envMapIntensity: day ? 1.1 : 1.5 });
+  // By night the cryo key on polished steel clipped the beam to a white blade: a satin finish and a
+  // darker steel spread the highlight along it, so the beam reads as machined metal.
+  const steel = new THREE.MeshStandardMaterial({ color: rig.color(day ? 'oklch(0.62 0.012 270)' : 'oklch(0.70 0.012 270)'), metalness: 0.88, roughness: day ? 0.3 : 0.42, envMapIntensity: day ? 1.1 : 1.3 });
+  // The beam takes the key straight on from above: by night a rougher, darker finish than the
+  // column's, so it shows its taper and bevel instead of clipping to a white blade.
+  const beamSteel = day ? null : new THREE.MeshStandardMaterial({ color: rig.color('oklch(0.58 0.012 270)'), metalness: 0.8, roughness: 0.56, envMapIntensity: 1.1 });
   const dark = new THREE.MeshStandardMaterial({ color: rig.color(day ? ui.inkDim : palette.stone.seam), metalness: 0.6, roughness: 0.4, envMapIntensity: 1.2 });
   const stoneMat = rig.stone(day ? palette.stone.trim : palette.stone.seam, { rough: 0.7, halo: { color: role.violet, strength: palette.light.halo * 1.2, height: 0.4 } });
   const stoneTop = rig.stone(day ? palette.stone.trim : palette.stone.trim, { rough: 0.62 });
@@ -222,7 +256,7 @@ export function build(ctx) {
   arm.position.set(0, PY, CZ);
   arm.rotation.z = -TILT;                                      // the right (sell) side down
   g.add(arm);
-  arm.add(new THREE.Mesh(beamGeo(THREE), steel));
+  arm.add(new THREE.Mesh(beamGeo(THREE), beamSteel ?? steel));
   const pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.14, 20), dark);
   pivot.rotation.x = Math.PI / 2;
   arm.add(pivot);
@@ -252,11 +286,10 @@ export function build(ctx) {
   // the price card standing in it.
   const panGeo = lathe(THREE, [[0.0, 0], [0.32, 0.0], [0.46, 0.035], [PAN.r, 0.075], [PAN.r + 0.012, 0.085], [PAN.r - 0.01, 0.085], [0.45, 0.05], [0.3, 0.018], [0.0, 0.018]]);
   const sides = [[-1, SPREAD.buy], [1, SPREAD.sell]];
+  const hangs = [];
   for (const [s, card] of sides) {
-    const ex = s * BEAM * Math.cos(TILT);
-    const ey = PY - s * BEAM * Math.sin(TILT);
     const hang = new THREE.Group();
-    hang.position.set(ex, ey, CZ);
+    hangs.push([s, hang]);
     g.add(hang);
     const hook = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 8, 20), dark);
     hook.position.y = -0.02;
@@ -281,8 +314,15 @@ export function build(ctx) {
   rig.glow(g, role.cryo, 5.2, 0, 3.0, -3.3, day ? 0.05 : 0.18);
   rig.glow(g, role.violet, 4.4, 0, 0.9, -3.3, day ? 0.04 : 0.12);
 
-  // No state moves the balance: the example is fixed, and the engine's step from the page's
-  // pipeline (bridge.js) is the page's own.
-  g.userData.update = () => {};
+  // The beam at angle a (radians, the sell side down): the pans hang plumb from its ends.
+  let angle = TILT;
+  const pose = (a) => {
+    angle = a;
+    arm.rotation.z = -a;
+    for (const [s, hang] of hangs) hang.position.set(s * BEAM * Math.cos(a), PY - s * BEAM * Math.sin(a), CZ);
+  };
+  pose(TILT);
+  g.userData.update = weigh(ctx, ctx.content.engine?.nodes?.length ?? 5, () => angle, pose);
+  g.userData.update(ctx.state?.engine ?? ctx.state);
   return g;
 }

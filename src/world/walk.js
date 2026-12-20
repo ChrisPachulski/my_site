@@ -397,6 +397,13 @@ function footprints(scene) {
   return { floor, path, tris };
 }
 
+// The carried light's share at a clearance (engine.setView's view.lamp): full in the open, and
+// falling with the square of the lamp's distance to the nearest wall inside LAMP_NEAR, so stone a
+// step away is lit as stone in the open is, not washed flat (the lamp rides lanternBack, 0.9 m,
+// behind the eye). The fill (walkFill) still lights it.
+const LAMP_NEAR = 2.6;
+const lampAt = (clear) => clamp(((clear + 0.9) / LAMP_NEAR) ** 2, 0.2, 1);
+
 // Clearance at a point: metres from the cell centre to the nearest blocked cell's, bilinear.
 function room(g, x, z) {
   const fx = (x + HALF) / CELL - 0.5;
@@ -819,6 +826,7 @@ export function createWalk(engine) {
   }
   function commit() {
     aim();
+    view.lamp = plan ? lampAt(room(gridOf(st.level), st.x, st.z)) : 1;
     engine.setView(view);
     eyeTo();
   }
@@ -877,6 +885,7 @@ export function createWalk(engine) {
   }
   function after() {
     track();
+    if (aimed()) pointer = middle();                                  // the keys moved the view: what the centre is on now
     if (pointer) schedulePick();
   }
 
@@ -1095,6 +1104,7 @@ export function createWalk(engine) {
       stepGlide(now);
       spin.at = Math.max(spin.at, now);                               // a glide steers the view itself
       commit();
+      if (aimKey) aimAt(null);
       return true;
     }
     spun(now);
@@ -1114,8 +1124,14 @@ export function createWalk(engine) {
     }
     commit();
     if (moved) track();
+    if (aimed() && now - pickedAt > 150) {                            // the keys carry the centre over the room: the dot answers as they do
+      pickedAt = now;
+      pointer = middle();
+      schedulePick();
+    }
     return true;
   }
+  let pickedAt = 0;
 
   // ---- what the pointer is over ----
 
@@ -1174,6 +1190,27 @@ export function createWalk(engine) {
     hovered = t;
     if (t?.station === 'card') tilt(t);
     cursor(drag?.moved ? 'grabbing' : t && t.station !== 'sky' ? 'pointer' : '');
+    aimAt(t);
+  }
+  // What the centre dot is on, for the HUD (walk.css, data-walk-aim): "<verb> <station>", the verb
+  // what F or a click there would do (reach, act). Only while the mouse looks: a free cursor is its
+  // own pointer. Written on change only.
+  let aimKey = '';
+  function aimAt(t) {
+    let verb = '';
+    if (t && on && aimed() && !glide && t.station !== 'sky') {
+      if (t.station !== near && reachOf(t.station) > CLICK_REACH) verb = 'go';
+      else if (t.station === 'card') verb = 'flip';
+      else if (t.station === 'table') verb = 'sit';
+      else if (t.tag?.key === 'hover' && t.station === 'writing') verb = 'read';
+      else if (t.tag?.key === 'hover' || t.tag?.key === 'step') verb = 'select';
+      else verb = 'open';
+    }
+    const next = verb && verb + ' ' + t.station;
+    if (next === aimKey) return;
+    aimKey = next;
+    if (next) html().setAttribute('data-walk-aim', next);
+    else html().removeAttribute('data-walk-aim');
   }
   function cursor(c) {
     const next = follows() ? 'none' : c;                         // looking without the lock: the centre dot points, not the cursor
@@ -1283,6 +1320,7 @@ export function createWalk(engine) {
   function settle() {
     look = aimed() ? 'mouse' : 'free';
     if (on) html().setAttribute('data-walk-look', look);
+    aimAt(hovered);
     if (!captured()) cursor(hovered && hovered.station !== 'sky' ? 'pointer' : '');
   }
   // Only from a gesture (a #walk load is none: the browser would refuse), and not while busy.
@@ -1633,7 +1671,8 @@ export function createWalk(engine) {
     offDrive?.();
     offDrive = null;
     canvas.style.cursor = '';
-    for (const a of ['data-walk-panel', 'data-walk', 'data-walk-station', 'data-walk-look']) html().removeAttribute(a);
+    aimKey = '';
+    for (const a of ['data-walk-panel', 'data-walk', 'data-walk-station', 'data-walk-look', 'data-walk-aim']) html().removeAttribute(a);
     engine.setView(null, quiet ? 0 : EXIT_MS);
     emit('card', { eye: null });                                       // the card back to its document pose
     if (fromPop || quiet || window.location.hash !== '#walk') return;
