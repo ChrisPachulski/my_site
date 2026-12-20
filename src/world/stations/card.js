@@ -44,8 +44,8 @@ export const subject = { min: [-1.5, 0.6, -0.05], max: [1.5, 4.8, 0.05] };
 
 export const notes = {
   see: 'The site\'s Magic card as a 3 m slab standing on its edge 0.6 m above the summoning seal: the real face, lit sapphire from the west and fire from the east, in a breathing Izzet aura with a violet ring, and the only shadow in the room.',
-  input: 'The card tilts toward the pointer (up to about 10 degrees, as the hero card does); a click turns it over to the ring-and-gem back, and a second click turns it back. In walk mode it turns about its upright to face the visitor and its size follows their distance.',
-  modelled: 'In Blender: the slab with rounded corners and a thin frame inlay at the edge, and the back\'s gem as a low faceted hexagon proud of the surface. The face, the back art and the aura are canvas textures drawn from the site components at run time.',
+  input: 'The card tilts toward the pointer (up to about 10 degrees, as the hero card does), a sheen crossing its face with the tilt; a click turns it over to the ring-and-gem back, and a second click turns it back. In walk mode it turns about its upright to face the visitor and its size follows their distance.',
+  modelled: 'Code-built: the slab with eased, bevelled edges; the face, the back art and the aura are canvas textures drawn from the site components at run time.',
   content: 'MagicCardFace.jsx through content.json: Chris Pachulski, the 2 / U / R pips, hero-art.webp fitted whole (by day hero-art-light.webp, the daylight repaint, also fitted whole), Legendary Creature, Human Wizard, the three rules lines, the Niv-Mizzet flavour line and 2/3. The back is MagicShowcaseCard.jsx.',
   fallback: 'Small screens and reduced motion get this frame as a still with no tilt or breath; without WebGL the hero keeps its DOM card exactly as it ships.',
 };
@@ -104,8 +104,8 @@ export async function build(ctx) {
   // By day the card is a printed object lit by the sun: full albedo, no emission, card stock at
   // its edge. At night it carries itself on emission, as the shipped card glows.
   const card = day
-    ? cardSlab(THREE, rig, W, H, T, { faceTex, backTex, emissive: 0, albedo: 1, rough: 0.85, edge: palette.ui.bgElev })
-    : cardSlab(THREE, rig, W, H, T, { faceTex, backTex, emissive: 0.46, albedo: 0.4, rough: 0.75 });
+    ? cardSlab(THREE, rig, W, H, T, { faceTex, backTex, emissive: 0, albedo: 1, rough: 0.85, edge: palette.ui.bgElev, sheen: 'varnish', palette })
+    : cardSlab(THREE, rig, W, H, T, { faceTex, backTex, emissive: 0.46, albedo: 0.4, rough: 0.75, sheen: 'foil', palette });
   // The tilt about the card's centre, and the turn inside it, so a tilt leans the same way
   // whichever side is showing.
   const lean = new THREE.Group();
@@ -132,6 +132,10 @@ export async function build(ctx) {
   const pose = () => {
     card.group.rotation.y = now.turn;
     lean.rotation.set(now.x, now.y, 0, 'YXZ');
+    // The face's sheen rides the lean: across the card as it tilts, gone as it comes upright.
+    const sx = now.y / TILT_Y;
+    const sy = now.x / TILT_X;
+    card.sheen?.(sx, sy, Math.min(1, Math.hypot(sx, sy)));
     stand.rotation.y = now.face;
     stand.scale.setScalar(now.size);
     stand.position.y = centreAt(now.size) - MID * now.size;

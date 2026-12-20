@@ -6,7 +6,7 @@
 // paper: the post's tags and date, its title with the catalog's pivot word, its opening paragraphs
 // with a drop cap, and its own section headings as an "In this post" index. At rest it is the
 // newest post (or the newest in the topic chosen on the page); pointing at a post on the page
-// sets that post, crossfading once the pointer settles. Every word comes from the post's markdown
+// sets that post once the pointer settles, printed down the sheet from its top. Every word comes from the post's markdown
 // (src/content/blog/*.md, through src/lib/blog.js, one chunk a post) and the catalog.
 //
 // Contract: id, build(ctx) returning a promise of a THREE.Group in local coordinates (its
@@ -47,7 +47,7 @@ export const subject = { min: [-1.2, SHEET.y - 0.02, BACK + 0.12], max: [1.2, LA
 
 export const notes = {
   see: 'One tall printed sheet hanging from a brass rod on the back wall of the north-west bay, under a brass picture lamp: a post set as a front page, with its tags and date, its title, its opening paragraphs under a drop cap and its own section headings as an index.',
-  input: 'At rest the sheet is the newest post, or the newest in the topic chosen on the page. Pointing at a post on the page (a tile or an archive row) sets that post on the sheet once the pointer settles, a 260 ms crossfade; leaving the list returns it to rest. Nothing moves by itself. In walk mode a click opens the Writing panel.',
+  input: 'At rest the sheet is the newest post, or the newest in the topic chosen on the page. Pointing at a post on the page (a tile or an archive row) sets that post on the sheet once the pointer settles, printed down the sheet from the top; leaving the list returns it to rest. Nothing moves by itself. In walk mode a click opens the Writing panel.',
   modelled: 'Code-built: the bowed sheet, the rod with its finials and wall brackets, four clips, the lamp\'s hood on its arm. The sheet\'s face is a canvas texture, drawn again for each post.',
   content: 'catalog.js (title split at its colon, pivot, tags, date, read time, stamp) and the post\'s own markdown: its opening paragraphs, skipping pictures, captions, code, quotes and lists, and its level-two headings.',
   fallback: 'The Writing section unchanged; the still frame shows the sheet with the newest post.',
@@ -368,7 +368,28 @@ function runner(ctx) {
   };
 }
 
-const FADE_MS = 260;                // the crossfade between two posts (SPEC: 180 to 320 ms)
+const WIPE_MS = 380;                // the new post printed down the sheet, top to bottom (mask-reveal)
+const FEATHER = 0.07;               // the wipe's soft edge, a share of the sheet's height
+
+// The sheet's light and its change of post, in its material: the picture lamp's falloff, full
+// under the hood and down to LAMP_FOOT at the sheet's foot, a little less toward its sides; and on
+// the front face a wipe, the uniform wipe = (w, newOnFront): the line w of the way down, with the
+// new post above it, so a change prints down the sheet instead of showing both posts at once.
+const LAMP_FOOT = 0.5;
+function sheetLight(material, front) {
+  const u = { sheetWipe: { value: [1, 1] } };
+  material.customProgramCacheKey = () => 'sheet' + (front ? '-front' : '');
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec2 sheetWipe;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float lampK=mix(${LAMP_FOOT},1.,pow(vMapUv.y,.7))*(1.-.88*(vMapUv.x-.5)*(vMapUv.x-.5));diffuseColor.rgb*=mix(.82,1.,lampK);${front ? `
+float shW=sheetWipe.x*${1 + FEATHER},shS=smoothstep(shW-${FEATHER},shW,1.-vMapUv.y);diffuseColor.a*=sheetWipe.y>.5?1.-shS:shS;` : ''}`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=lampK;');
+  };
+  return u.sheetWipe;
+}
 const SETTLE = { hover: 140, rest: 420 };  // how long the pointer must stay before the sheet follows
 
 // ---- build ----
@@ -395,12 +416,13 @@ export async function build(ctx) {
   const face = (draw, front) => {
     const map = rig.canvasTex(cw, ch, draw);
     const material = new THREE.MeshStandardMaterial({ map, roughness: 0.92, metalness: 0, emissive: new THREE.Color(1, 1, 1), emissiveMap: map, emissiveIntensity: glowK, transparent: front, opacity: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: front ? -2 : -1 });
+    const wipe = sheetLight(material, front);
     let gone = false;
     map.addEventListener('dispose', () => { gone = true; });
     const mesh = new THREE.Mesh(geo, material);
     mesh.position.set(0, SHEET.y + SHEET.h / 2, SHEET.z + (front ? 0.002 : 0));
     g.add(mesh);
-    return { mesh, map, live: () => !gone };
+    return { mesh, map, wipe, live: () => !gone };
   };
 
   // What the sheet shows at rest: the newest post, or the newest in the chosen topic.
@@ -410,7 +432,7 @@ export async function build(ctx) {
   const back = face(sheetFace(ctx, first, firstRead), false);
   const front = face(sheetFace(ctx, first, firstRead), true);
   front.mesh.visible = false;
-  front.mesh.material.opacity = 0;
+  front.wipe.value = [1, 0];
 
   // A soft shadow on the wall behind it, from the lamp above.
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(SHEET.w + 0.5, SHEET.h + 0.4), new THREE.MeshBasicMaterial({
@@ -469,13 +491,15 @@ export async function build(ctx) {
     shown = slug;
     const into = showsFront ? back : front;
     rig.redraw(into.map, sheetFace(ctx, post, read));
-    const from = front.mesh.material.opacity;
-    const to = showsFront ? 0 : 1;
+    // The new post prints down the sheet over the old: onto the front face above the line, or the
+    // front face wiped off from the top to show the back. A wipe cut short by the next lands first.
+    const onFront = showsFront ? 0 : 1;
     showsFront = !showsFront;
     front.mesh.visible = true;
-    run(FADE_MS, (t) => {
-      front.mesh.material.opacity = from + (to - from) * Math.min(1, Math.max(0, t));
-      front.mesh.visible = front.mesh.material.opacity > 0.001;
+    run(WIPE_MS, (t) => {
+      const w = Math.min(1, Math.max(0, t));
+      front.wipe.value = [w, onFront];
+      front.mesh.visible = onFront === 1 || w < 1;
     });
   };
   const update = (state) => {

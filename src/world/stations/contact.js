@@ -17,11 +17,13 @@ export const id = 'contact';
 // is built. The words themselves are never drawn: only how much has been typed counts.
 //  - focus: the card comes a little toward the visitor;
 //  - typing: the ring and the card's aura warm as the message grows;
-//  - sent: the card turns once, showing its back, and settles.
+//  - sent: the card turns once, showing its back, and settles, and one violet ring leaves the
+//    pedestal's rim and fades as it spreads.
 // Each eases through ctx.tween(ms, step); the same state twice does not restart it.
 const LEAN_MS = 320;
 const WARM_MS = 280;
 const TURN_MS = 1400;
+const PULSE_MS = 650;
 
 // The card, at Magic proportions, and the way it faces: a slight three-quarter to the document
 // camera (whose bearing round the bay's axis is A_CAM), as the hero card stands to its own.
@@ -62,9 +64,9 @@ export const hero = [
 const DAY_KEY = 73;                                       // candela: brings the art to the hero card's daylight level
 
 export const notes = {
-  see: 'The owner\'s card, large and centred in the bay, lit sapphire from one side and fire from the other in its Izzet aura, over a violet ring on the floor. Nothing else.',
-  input: 'Focusing the page\'s contact form brings the card a little toward the visitor; typing warms the ring and the aura as the message grows; sending turns the card once, back and round to its face. What is typed is never drawn.',
-  modelled: 'In code: the card is the site\'s card slab with the hero card\'s aura behind it; the ring is a torus on the floor.',
+  see: 'The owner\'s card, large and centred in the bay, lit sapphire from one side and fire from the other in its Izzet aura, on a stone pedestal ringed in violet. Nothing else.',
+  input: 'Focusing the page\'s contact form brings the card a little toward the visitor; typing warms the ring and the aura as the message grows; sending turns the card once, back and round to its face, and a ring pulses out from the pedestal. What is typed is never drawn.',
+  modelled: 'In code: the card is the site\'s card slab with the hero card\'s aura behind it; the pedestal and ring are drums and a torus.',
   content: 'The card face and back from _cardface.js (MagicCardFace.jsx, MagicShowcaseCard.jsx).',
   fallback: 'The form stays the DOM form in every case; small screens and reduced motion see the room\'s still, and without WebGL the section is unchanged.',
 };
@@ -75,11 +77,26 @@ export async function build(ctx) {
   const violet = palette.role.violet;
   const g = new THREE.Group();
 
-  // The ring on the floor under the card.
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.008, 8, 96), rig.lit(violet, day ? 0.8 : 0.4));
+  // The card stands on a turned stone pedestal, its foot in a slot: a drum from the floor, a cap
+  // just under the card's edge, and the violet ring inlaid round the cap's rim, the ring that
+  // answers the form. Without it the card hung in the air over a ring on the floor.
+  const PED = { r: 0.72, top: CARD.y - CARD.h / 2 - 0.025 };
+  const halo = { color: violet, strength: palette.light.halo * 1.2, height: 0.4 };
+  const drum = rig.stone(day ? palette.stone.trim : palette.stone.seam, { rough: 0.7, halo });
+  const capMat = rig.stone(palette.stone.trim, { rough: 0.9 });
+  rig.cyl(g, PED.r + 0.1, PED.r + 0.1, 0.05, drum, CARD.x, 0, CARD.z, 48);
+  rig.cyl(g, PED.r - 0.12, PED.r - 0.06, PED.top - 0.11, drum, CARD.x, 0.05, CARD.z, 48);
+  rig.cyl(g, PED.r, PED.r - 0.02, 0.06, capMat, CARD.x, PED.top - 0.06, CARD.z, 48);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(PED.r + 0.004, 0.009, 8, 96), rig.lit(violet, day ? 0.8 : 0.4));
   ring.rotation.x = -Math.PI / 2;
-  ring.position.set(CARD.x, 0.034, CARD.z);
+  ring.position.set(CARD.x, PED.top - 0.012, CARD.z);
   g.add(ring);
+  // Sending: one ring leaves the rim and fades as it spreads (pulse-to-confirm), hidden otherwise.
+  const pulse = new THREE.Mesh(new THREE.TorusGeometry(PED.r + 0.004, 0.012, 8, 96), rig.lit(violet, day ? 1.2 : 1.6, { opacity: 0, additive: !day }));
+  pulse.rotation.x = -Math.PI / 2;
+  pulse.position.copy(ring.position);
+  pulse.visible = false;
+  g.add(pulse);
 
   // The card: by day a printed object under the key, at night carried on its own emission, as the
   // hero card is.
@@ -100,6 +117,8 @@ export async function build(ctx) {
   stand.rotation.y = YAW;
   stand.add(card.group);
   g.add(stand);
+  // The slot the card's foot stands in, turning with the card.
+  rig.box(card.group, CARD.w * 0.56, 0.07, 0.15, rig.stone(day ? palette.ui.inkDim : palette.stone.trim, { rough: 0.4 }), 0, -CARD.h / 2 - 0.025, 0);
 
   // The aura behind the card, the hero card's (card.js): a band past the card's edge, sapphire to
   // fire across 45 degrees, blurred; and the violet ring just outside its corners. By day both pull
@@ -190,6 +209,13 @@ export async function build(ctx) {
     if (s.sent && !gone) {
       gone = true;
       go('turn', 1, TURN_MS);
+      pulse.visible = true;
+      const step = (k) => {
+        pulse.scale.setScalar(1 + 1.4 * k);
+        pulse.material.opacity = 1 - k;
+        if (k >= 1) pulse.visible = false;
+      };
+      if (ctx.tween) ctx.tween(PULSE_MS, step); else step(1);
     }
   };
   return g;
