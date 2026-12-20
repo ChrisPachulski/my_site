@@ -7,31 +7,37 @@ import '../world/walk.css';
 // controller (src/world/walk.js) is written at the top of src/world/walk.css: attributes on
 // <html> carry the state, a 'walk:request' window event carries the HUD's requests.
 
-// Each station: its number and section as the page labels them, its name in the room, and the
-// page element it lands on when the visitor reads as page from there.
+// Each station: its number and section as the page labels them, its name in the room (DESIGN.md,
+// "The Room"), and the page element it lands on when the visitor reads as page from there.
 const STATIONS = {
   card:      { num: '',   sec: 'hero',       name: 'The card',           at: 'the card',           land: '#home' },
   table:     { num: '',   sec: 'ghostmatch', name: 'The duelling table', at: 'the duelling table', land: 'main > .gm-tile-wrap' },
   about:     { num: '01', sec: 'about',      name: 'The study',          at: 'the study',          land: '#about' },
-  skills:    { num: '02', sec: 'skills',     name: 'The bench',          at: 'the bench',          land: '#skills' },
-  engine:    { num: '',   sec: 'featured',   name: 'The engine',         at: 'the engine',         land: '#feature' },
-  projects:  { num: '03', sec: 'projects',   name: 'The vault',          at: 'the vault',          land: '#portfolio' },
+  skills:    { num: '02', sec: 'skills',     name: 'The proof cabinet',  at: 'the proof cabinet',  land: '#skills' },
+  engine:    { num: '',   sec: 'featured',   name: 'The spread',         at: 'the spread',         land: '#feature' },
+  projects:  { num: '03', sec: 'projects',   name: 'The exhibit',        at: 'the exhibit',        land: '#portfolio' },
   resume:    { num: '04', sec: 'resume',     name: 'The git log',        at: 'the git log',        land: '#resume' },
-  education: { num: '04', sec: 'resume',     name: 'Education',          at: 'the education bay',  land: '#resume' },
-  writing:   { num: '05', sec: 'writing',    name: 'The stacks',         at: 'the stacks',         land: '#writing' },
-  contact:   { num: '06', sec: 'contact',    name: 'The mailbox',        at: 'the mailbox',        land: '#contact' },
+  education: { num: '04', sec: 'resume',     name: 'The education bay',  at: 'the education bay',  land: '#resume' },
+  writing:   { num: '05', sec: 'writing',    name: 'The broadside',      at: 'the broadside',      land: '#writing' },
+  contact:   { num: '06', sec: 'contact',    name: 'The signature card', at: 'the signature card', land: '#contact' },
   sky:       { num: '',   sec: 'sky',        name: 'The oculus',         at: 'the oculus',         land: '#home' },
 };
+
+// What F (or a click) does where the centre dot is (walk.js writes data-walk-aim "<verb> <station>").
+const AIM = { open: 'open', go: 'walk to', flip: 'flip', sit: 'sit at', read: 'read this post', select: 'select this' };
+const AIM_AT = new Set(['open', 'go', 'flip', 'sit']);                // the verbs that name the station
+// The keys that walk: the first of them folds the key strip to its short form (H brings it back).
+const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 // The nav link that stands for each station, marked current while walking.
 const NAV_OF = { card: 'home', table: 'home', sky: 'home', about: 'about', skills: 'skills', engine: 'portfolio', projects: 'portfolio', resume: 'resume', education: 'resume', writing: 'writing', contact: 'contact' };
 
-const ATTRS = ['data-walk', 'data-walk-station', 'data-walk-panel', 'data-world', 'data-walk-look'];
+const ATTRS = ['data-walk', 'data-walk-station', 'data-walk-panel', 'data-world', 'data-walk-look', 'data-walk-aim'];
 const NAV_H = 80;
 
 const html = () => document.documentElement;
 const readAttrs = () => ATTRS.map((a) => html().getAttribute(a) ?? '').join('|');
-const noAttrs = () => '||||';
+const noAttrs = () => '|||||';
 function watchAttrs(fn) {
   const mo = new MutationObserver(fn);
   mo.observe(html(), { attributes: true, attributeFilter: ATTRS });
@@ -87,8 +93,13 @@ const stop = (e) => e.stopPropagation();
 
 export default function WalkHud() {
   const attrs = useSyncExternalStore(watchAttrs, readAttrs, noAttrs);
-  const [walk, station, panel, world, look] = attrs.split('|');
+  const [walk, station, panel, world, look, aim] = attrs.split('|');
   const on = walk === 'on';
+  const [aimVerb, aimAt] = aim.split(' ');
+  const aimed = look === 'mouse' && AIM[aimVerb] && STATIONS[aimAt] ? AIM[aimVerb] + (AIM_AT.has(aimVerb) ? ' ' + STATIONS[aimAt].at : '') : '';
+  // The key strip in full until the visitor walks, then folded to H and Esc; H unfolds it again,
+  // until the next step.
+  const [brief, setBrief] = useState(false);
   const meta = STATIONS[station] ?? null;
   const open = on && panel ? STATIONS[panel] ?? null : null;
 
@@ -214,6 +225,21 @@ export default function WalkHud() {
     return () => window.removeEventListener('keydown', onKey);
   }, [on]);
 
+  // The key strip folds on the first step and H toggles it, unless a panel or a field has the keys.
+  useEffect(() => {
+    if (!on) return undefined;
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || html().hasAttribute('data-walk-panel') || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      if (MOVE_KEYS.has(e.code)) setBrief(true);
+      else if (e.code === 'KeyH' && !e.repeat) setBrief((b) => !b);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      setBrief(false);                                                // the next walk starts with the strip in full
+    };
+  }, [on]);
+
   // The room went away while walking (a lost context, a preference change): back to the page.
   useEffect(() => {
     if (on && world !== 'live') request('exit');
@@ -254,6 +280,12 @@ export default function WalkHud() {
             <div className="walk-station-name">{meta.name}</div>
           </div>
         )}
+        {brief ? (
+          <p className="walk-keys">
+            <button type="button" className="walk-keys-more" aria-expanded="false" onClick={() => setBrief(false)}><kbd>H</kbd> all keys</button>
+            <span className="sep" aria-hidden="true">/</span><kbd>Esc</kbd> {open ? 'back to the room' : look === 'mouse' ? 'frees the cursor' : 'read as page'}
+          </p>
+        ) : (
         <p className="walk-keys">
           <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk
           <span className="sep" aria-hidden="true">/</span><kbd>Shift</kbd> run
@@ -263,7 +295,9 @@ export default function WalkHud() {
           <span className="sep" aria-hidden="true">/</span><kbd>F</kbd> open
           <span className="sep" aria-hidden="true">/</span><kbd>Esc</kbd> {open ? 'back to the room' : look === 'mouse' ? 'frees the cursor' : 'read as page'}
         </p>
+        )}
         <div className="walk-reticle" aria-hidden="true" />
+        {aimed && !open && <p className="walk-aim" aria-hidden="true"><kbd>F</kbd> {aimed}</p>}
       </div>
     </>
   );

@@ -101,7 +101,7 @@
     --world-solid: var(--world-doc-w);
     /* The side scrim's fade into the room. regionsAt fits each station beside it, never under it:
        a 14vw fade (242 px at 1728) laid the day scrim's 92% over the edge of the subject. */
-    --world-fade: clamp(40px, 4vw, 96px);
+    --world-fade: clamp(48px, 5vw, 120px);
   }
   :root[data-world-split] main > section > .wrap {
     container: doc / inline-size;
@@ -116,13 +116,21 @@
   }
 
   /* Side scrims: the page colour under the column, fading out before the
-     station, mirrored for right columns. Solid under the whole column, gone
-     --world-fade further on, where the station's region starts. */
-  :root[data-world-split] main > section:not(.gm-root) { background: linear-gradient(to right, var(--world-side) 0, var(--world-side) var(--world-solid), transparent calc(var(--world-solid) + var(--world-fade))); }
-  :root[data-world-split] :is(#about, #feature, #resume, #contact) { background: linear-gradient(to left, var(--world-side) 0, var(--world-side) var(--world-solid), transparent calc(var(--world-solid) + var(--world-fade))); }
-  /* The hero's: the solid page colour under the text (the column less its 32 px right padding),
-     easing to the hero strength at the column's edge, then the same fade into the room as before. */
-  :root[data-world-split] #home { background: linear-gradient(to right, var(--world-hero-text) 0, var(--world-hero-text) calc(var(--world-doc-w) - 32px), var(--world-hero) var(--world-solid), transparent calc(var(--world-solid) + var(--world-fade))); }
+     station, mirrored for right columns. Solid under the column's text, and
+     nearly gone --world-fade past the column, where the station's region starts. */
+  /* The fade is eased (smoothstep, six stops), not two straight stops: a straight fade's ends are
+     corners the eye reads as a band beside the column. It starts at the text's edge, over the
+     column's 32 px padding toward the room, and its last tenth of strength runs on past the
+     room's side (regionsAt), so it is longer without reaching the text or laying the scrim over
+     the station. */
+  :root[data-world-split] main > section:not(.gm-root) {
+    --c: var(--world-side); --a: calc(var(--world-solid) - 32px); --w: calc(var(--world-fade) * 1.4 + 32px);
+    --e: var(--c) var(--a), color-mix(in oklab,var(--c) 94%,#0000) calc(var(--a) + var(--w)*.15), color-mix(in oklab,var(--c) 78%,#0000) calc(var(--a) + var(--w)*.3), color-mix(in oklab,var(--c) 57%,#0000) calc(var(--a) + var(--w)*.45), color-mix(in oklab,var(--c) 35%,#0000) calc(var(--a) + var(--w)*.6), color-mix(in oklab,var(--c) 16%,#0000) calc(var(--a) + var(--w)*.75), color-mix(in oklab,var(--c) 3%,#0000) calc(var(--a) + var(--w)*.9), #0000 calc(var(--a) + var(--w));
+    background: linear-gradient(var(--to, to right), var(--e));
+  }
+  :root[data-world-split] :is(#about, #feature, #resume, #contact) { --to: to left; }
+  /* The hero's: the solid page colour under the text, then the hero strength eased into the room. */
+  :root[data-world-split] #home { --c: var(--world-hero); background: linear-gradient(to right, var(--world-hero-text) var(--a), #0000 var(--world-solid)), linear-gradient(to right, var(--e)); }
   :root[data-world-split] main > section.gm-tile-wrap { background: linear-gradient(to right, transparent, var(--world-side) 25%, var(--world-side) 75%, transparent); }
 
   /* The hero card and the contact showcase hand over to the room's own: out of

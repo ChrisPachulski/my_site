@@ -8,13 +8,17 @@
 //                                       FADE_MS from the call
 //   engine.prepare()                    the visitor is reaching for the register switch: the other register is built
 //                                       now, between the page's frames, and kept until HOLD_MS after the last call
+//   engine.ready(mode)                  true when mode's register is built and warmed, so swap() can show it at once
+//   engine.swap(mode)                   shows a ready register in this task, drawn, with no crossfade: the page's own
+//                                       wipe (src/lib/modeWipe.js) carries the room with it; false, and nothing
+//                                       changed, when it is not ready
 //   engine.setRail(t)                   the document camera: t from 0 (SECTIONS[0]) to SECTIONS.length - 1
 //   engine.setSection(id, progress)     the same by section id: progress 0 to 1 toward the next section
 //   engine.setPose(name)                a fixed world pose ('establishing') in place of the rail
 //   engine.setState(station, state)     one station's page state, as the bridge (bridge.js) emits it
 //   engine.setSnapshot(all)             every station's state at once (bridge.js snapshot())
 //   engine.setInput(pointer)            the pointer in -1..1 on both axes (unused since walk mode reads its own)
-//   engine.setView(view, ms)            walk mode's camera { pos, quat, fov } over the rail, eased in over ms; null
+//   engine.setView(view, ms)            walk mode's camera { pos, quat, fov, lamp } over the rail, eased in over ms; null
 //                                       eases back to the rail over ms
 //   engine.drive(fn)                    fn(now) runs before each frame is placed; while any returns true, frames
 //                                       keep coming; returns an off()
@@ -965,7 +969,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     // eased in and out with walk mode's hand-over. The document's room is as it was.
     const L = room.palette.light;
     room.walkLight.hemi.intensity = L.hemi * (1 + (L.walkFill - 1) * fk);
-    room.walkLight.lantern.intensity = L.lantern * fk;
+    room.walkLight.lantern.intensity = L.lantern * fk * (free?.lamp ?? 1);  // walk.js dims it by a near wall
     // It stands over the eye and a step behind it (lanternBack): held at the eye itself it burnt out
     // whatever stone the visitor stood against.
     const lamp = room.walkLight.lantern.position;
@@ -1376,6 +1380,24 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       }, HOLD_MS);
       roomFor(wanted === 'night' ? 'day' : 'night', { warm: true, ahead: true }).catch(fail);
     },
+    // The register switch's wipe (modeWipe.js): a view transition snapshots the page with the room
+    // in it, so the room must be in the new register, drawn, before its update callback returns.
+    // Only a register prepare() has already built and warmed can be; any other switch crossfades.
+    ready(next) {
+      return !disposed && !lost && !failed && !!room && room.mode !== next && !!rooms[next] && switching === null;
+    },
+    swap(next) {
+      if (!this.ready(next)) return false;
+      wanted = next;
+      for (const a of fade.getAnimations()) a.cancel();
+      fading = null;
+      fade.style.opacity = '0';
+      applyRoom(rooms[next]);
+      draw();
+      emit('mode', next);
+      trim();
+      return true;
+    },
     setRail(t) {
       named = null;
       if (!placed || freeTo === 1 || freeK > 0) {                        // the first place, and under walk mode's view: at once
@@ -1430,6 +1452,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         free.pos.copy(next.pos);
         free.quat.copy(next.quat);
         free.fov = next.fov ?? free.fov;
+        free.lamp = next.lamp ?? 1;
         freeScores = null;
       }
       const to = next ? 1 : 0;

@@ -59,10 +59,10 @@ export function useDisplayMode(hydrated) {
     if (next !== 'after-hours' && next !== 'office-hours') return;
     const html = document.documentElement;
     try { window.localStorage.setItem(MODE_STORAGE_KEY, next); } catch { /* ignore */ }
-    // Without the live room the new register spreads from the switch; with it, the page's colours
-    // ease and the room crossfades on their clock.
+    // The new register spreads from the switch over the page and the live room together; where it
+    // cannot (src/lib/modeWipe.js), the page's colours ease and the room crossfades on their clock.
     const to = document.querySelector(`.theme-switch-seg[data-mode="${next}"]`);
-    if (modeWipe(to, () => { applyMode(next); flushSync(() => setMode(next)); })) return;
+    if (modeWipe(to, () => { applyMode(next); flushSync(() => setMode(next)); }, next)) return;
     html.classList.add('mode-transitioning');
     applyMode(next);
     setMode(next);
