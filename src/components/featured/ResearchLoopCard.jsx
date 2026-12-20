@@ -53,7 +53,6 @@ export default function ResearchLoopCard({ a, onOpen }) {
     <a
       ref={cardRef}
       className={`featured-tile featured research-loop-card${hover ? ' is-hover' : ''}`}
-      aria-label={`Read: ${a.title}`}
       {...cardLinkProps(a.slug, onOpen)}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
@@ -86,8 +85,6 @@ export default function ResearchLoopCard({ a, onOpen }) {
       <h3>{a.title}</h3>
       <div className="meta">
         <span>{a.date}</span>
-        <span>·</span>
-        <span>{a.read} read</span>
         <span style={{ marginLeft:'auto', color:'var(--accent)' }}>Read ›</span>
       </div>
     </a>

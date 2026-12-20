@@ -1,4 +1,4 @@
-// Hand-curated catalog of every published post. Pure ESM — readable by both
+// Hand-curated catalog of every published post. Pure ESM - readable by both
 // Vite (via blog.js) and Node (via the prerender + OG-card build scripts).
 //
 // `fileSlug` matches src/content/blog/<fileSlug>.md
@@ -22,7 +22,7 @@ export const CATALOG = [
   { fileSlug: 'The-Gate-Wins-Autoloop-Became-Starforge', slug: 'the-gate-wins', cats: 'Claude Code · Codex · Autonomy', title: 'The Gate Wins: How Autoloop Became Starforge and Lost the Right to Merge', date: 'Jul 2026', read: '9 min', pivot: 'Gate' },
   { fileSlug: 'Improve-While-I-Sleep-Autoloop', slug: 'improve-while-i-sleep', cats: 'Claude Code · Workflow · tmux', title: 'Improve While I Sleep: Autoloop, an Autonomous Claude Mesh That Never Touches Main', date: 'Jul 2026', read: '38 min', pivot: 'Sleep', stamp: 'PAT LEAVE' },
   { fileSlug: 'Swift-Was-the-Fourth-Binding-Emerald-Apple-App', slug: 'swift-was-the-fourth-binding', cats: 'Swift · tvOS · AVPlayer', title: "Swift Was the Fourth Binding: Building the Emerald Exchange's Native Apple App", date: 'Jul 2026', read: '9 min', pivot: 'Fourth', stamp: 'PAT LEAVE' },
-  { fileSlug: 'Watch-Opens-Plex-Until-It-Didnt-Emerald-Exchange-Becomes-the-Player', slug: 'emerald-exchange-becomes-the-player', cats: 'Rust · Plex · Transcoding', title: "Watch Opens Plex — Until It Didn't: The Emerald Exchange Becomes the Player", date: 'Jul 2026', read: '9 min', pivot: 'Player', stamp: 'PAT LEAVE' },
+  { fileSlug: 'Watch-Opens-Plex-Until-It-Didnt-Emerald-Exchange-Becomes-the-Player', slug: 'emerald-exchange-becomes-the-player', cats: 'Rust · Plex · Transcoding', title: "Watch Opens Plex - Until It Didn't: The Emerald Exchange Becomes the Player", date: 'Jul 2026', read: '9 min', pivot: 'Player', stamp: 'PAT LEAVE' },
   { fileSlug: 'Not-Found-Beats-a-Guess-Family-Tree-From-Primary-Records', slug: 'not-found-beats-a-guess', cats: 'Python · Genealogy · Playwright', title: '"[not found]" Beats a Guess: An Eleven-Origin Family Tree Built on Primary Records', date: 'Jul 2026', read: '10 min', pivot: 'Guess', stamp: 'PAT LEAVE' },
   { fileSlug: 'One-Link-to-Run-the-House-Raines-Handbook', slug: 'one-link-to-run-the-house', cats: 'React · TypeScript · Family', title: 'One Link to Run the House: The Handbook I Built Before the Second Baby Came', date: 'Jun 2026', read: '12 min', pivot: 'House', stamp: 'PAT LEAVE' },
   { fileSlug: 'The-Canon-Was-the-Scaffolding-Philosophy-Zotero', slug: 'the-canon-was-the-scaffolding', cats: 'Python · Zotero · Philosophy', title: 'The Canon Was the Scaffolding: 298 Works, a Homelab, and One Question About Opaque AI', date: 'Jun 2026', read: '10 min', pivot: 'Scaffolding', stamp: 'PAT LEAVE' },
@@ -46,10 +46,10 @@ export const CATALOG = [
   { fileSlug: 'Advanced-SQL-Techniques-and-Analytics', slug: 'advanced-sql-techniques', cats: 'SQL · BigQuery', title: 'Advanced SQL Techniques and Analytics', date: 'Mar 2025', read: '3 min' },
   { fileSlug: 'Salesforce-Data-Management-with-Python-and-SOQL', slug: 'salesforce-with-python-and-soql', cats: 'Python · Salesforce', title: 'Salesforce Data Management with Python and SOQL', date: 'Feb 2025', read: '4 min' },
   { fileSlug: 'Card-Kingdoms-API-Analysis', slug: 'card-kingdom-api-analysis', cats: 'R · API', title: 'Card Kingdom’s API Analysis', date: 'Jan 2025', read: '3 min' },
-  { fileSlug: 'R--Python---Comprehensive-Set-Up', slug: 'r-and-python-comprehensive-setup', cats: 'R · Python', title: 'R & Python — Comprehensive Setup', date: 'Jan 2025', read: '3 min' },
+  { fileSlug: 'R--Python---Comprehensive-Set-Up', slug: 'r-and-python-comprehensive-setup', cats: 'R · Python', title: 'R & Python - Comprehensive Setup', date: 'Jan 2025', read: '3 min' },
   { fileSlug: 'Automation-for-Social-Advertising-Data-Management-with-Python-and-SQL', slug: 'social-advertising-automation-python-sql', cats: 'Python · SQL', title: 'Automation for Social Advertising Data Management with Python and SQL', date: 'Sep 2024', read: '3 min' },
   { fileSlug: 'Win-Rate-Analysis-and-Optimization-for-Blind-RTB-Bidding-with-Python-and-SQL', slug: 'rtb-win-rate-analysis', cats: 'Python · RTB', title: 'Win Rate Analysis and Optimization for Blind RTB Bidding with Python and SQL', date: 'Aug 2024', read: '4 min' },
-  { fileSlug: 'R-vs-Python---Google-Sheets-', slug: 'r-vs-python-google-sheets', cats: 'R · Python', title: 'R vs Python — Google Sheets', date: 'Jun 2024', read: '3 min' },
+  { fileSlug: 'R-vs-Python---Google-Sheets-', slug: 'r-vs-python-google-sheets', cats: 'R · Python', title: 'R vs Python - Google Sheets', date: 'Jun 2024', read: '3 min' },
   { fileSlug: 'Bash-Fun-Full-On-Sync--Setup-For-Mac-', slug: 'bash-fun-mac-sync-setup', cats: 'Bash · macOS', title: 'Bash Fun: Full On Sync & Setup For Mac', date: 'Feb 2024', read: '3 min' },
   { fileSlug: 'Leveraging-R-for-Advanced-Client-Revenue-Analytics', slug: 'r-for-client-revenue-analytics', cats: 'R · Analytics', title: 'Leveraging R for Advanced Client Revenue Analytics', date: 'Nov 2023', read: '4 min' },
   { fileSlug: 'Inventory-Acquisition-with-Google-Sheets-Apps-Script-SQL-and-R', slug: 'inventory-acquisition-google-sheets', cats: 'Google Sheets · R', title: 'Inventory Acquisition with Google Sheets, Apps Script, SQL, and R', date: 'Oct 2023', read: '3 min' },
@@ -58,17 +58,17 @@ export const CATALOG = [
   { fileSlug: 'Advanced-Analytics-and-Revenue-Optimization-with-R', slug: 'revenue-optimization-with-r', cats: 'R · Analytics', title: 'Advanced Analytics and Revenue Optimization with R', date: 'Jul 2023', read: '2 min' },
   { fileSlug: 'Advanced-Advertising-Analytics-with-R-Unlocking-Data-Driven-Insights', slug: 'advertising-analytics-with-r', cats: 'R · Advertising', title: 'Advanced Advertising Analytics with R: Unlocking Data-Driven Insights', date: 'May 2023', read: '3 min' },
   { fileSlug: 'Buying-Support-for-Journeys-End-Game-Store-Through-R-SQL-and-Effective-Communication', slug: 'journeys-end-buying-support', cats: 'R · SQL', title: 'Buying Support for Journey’s End Game Store Through R, SQL, and Communication', date: 'May 2023', read: '3 min' },
-  { fileSlug: 'Understanding-Lazy-vs-Non-Lazy-Evaluation-My-Experiences-with-R-and-Python', slug: 'r-vs-python-lazy-evaluation', cats: 'R · Python', title: 'R vs Python — Lazy vs Non-Lazy Evaluation', date: 'Apr 2023', read: '4 min' },
+  { fileSlug: 'Understanding-Lazy-vs-Non-Lazy-Evaluation-My-Experiences-with-R-and-Python', slug: 'r-vs-python-lazy-evaluation', cats: 'R · Python', title: 'R vs Python - Lazy vs Non-Lazy Evaluation', date: 'Apr 2023', read: '4 min' },
   { fileSlug: 'Advanced-Traffic-Flow-Analysis-and-Data-Management-with-Python-and-SQL', slug: 'traffic-flow-python-sql', cats: 'Python · SQL', title: 'Advanced Traffic Flow Analysis and Data Management with Python and SQL', date: 'Dec 2022', read: '3 min' },
-  { fileSlug: 'Package-Management---R-vs-Python', slug: 'r-vs-python-package-management', cats: 'R · Python', title: 'R vs Python — Package Management', date: 'Dec 2022', read: '3 min' },
-  { fileSlug: 'MTGBAN---Newspaper-Updater-R-Google-Cloud-Platform-BigQuery', slug: 'mtgban-newspaper-updater', cats: 'R · GCP', title: 'MTGBAN — Newspaper Updater: R, Google Cloud Platform, BigQuery', date: 'Oct 2022', read: '2 min' },
+  { fileSlug: 'Package-Management---R-vs-Python', slug: 'r-vs-python-package-management', cats: 'R · Python', title: 'R vs Python - Package Management', date: 'Dec 2022', read: '3 min' },
+  { fileSlug: 'MTGBAN---Newspaper-Updater-R-Google-Cloud-Platform-BigQuery', slug: 'mtgban-newspaper-updater', cats: 'R · GCP', title: 'MTGBAN - Newspaper Updater: R, Google Cloud Platform, BigQuery', date: 'Oct 2022', read: '2 min' },
   { fileSlug: 'Google-Analytics-and-Gmail-Automation-with-Python', slug: 'google-analytics-gmail-python', cats: 'Python · Gmail', title: 'Google Analytics and Gmail Automation with Python', date: 'Jul 2022', read: '3 min' },
   { fileSlug: 'ClickHouse-An-In-Depth-Overview-and-Integration-with-Python-and-R', slug: 'clickhouse-with-python-and-r', cats: 'ClickHouse · Py · R', title: 'ClickHouse: An In-Depth Overview and Integration with Python and R', date: 'Mar 2022', read: '4 min' },
-  { fileSlug: 'R--Twitter---Automation', slug: 'r-twitter-automation', cats: 'R · Twitter', title: 'R & Twitter — Automation', date: 'Feb 2022', read: '3 min' },
+  { fileSlug: 'R--Twitter---Automation', slug: 'r-twitter-automation', cats: 'R · Twitter', title: 'R & Twitter - Automation', date: 'Feb 2022', read: '3 min' },
   { fileSlug: 'How-I-Automated-Booking-a-Baby-Hospital-Tour-Using-R-and-Docker', slug: 'baby-hospital-tour-r-docker', cats: 'R · Docker', title: 'How I Automated Booking a Baby Hospital Tour Using R and Docker', date: 'Oct 2021', read: '2 min' },
-  { fileSlug: 'Arbitrage-in-Magic-The-Gathering-Primer', slug: 'mtg-arbitrage-primer', cats: 'MTG · Arbitrage', title: 'Arbitrage in Magic: The Gathering — a Primer', date: 'Jun 2021', read: '4 min' },
+  { fileSlug: 'Arbitrage-in-Magic-The-Gathering-Primer', slug: 'mtg-arbitrage-primer', cats: 'MTG · Arbitrage', title: 'Arbitrage in Magic: The Gathering - a Primer', date: 'Jun 2021', read: '4 min' },
   { fileSlug: 'Racing-Ahead-Data-Driven-Insights-into-ZED-RUN', slug: 'zed-run-data-insights', cats: 'R · Blockchain', title: 'Racing Ahead: Data-Driven Insights into ZED RUN', date: 'Jun 2021', read: '2 min' },
-  { fileSlug: 'R---Trading-Card-Market-Analytics-and-Automated-Reporting-A-Comprehensive-Breakdown', slug: 'trading-card-market-analytics-r', cats: 'R · MTG', title: 'R — Trading Card Market Analytics and Automated Reporting', date: 'Jan 2017', read: '3 min' },
+  { fileSlug: 'R---Trading-Card-Market-Analytics-and-Automated-Reporting-A-Comprehensive-Breakdown', slug: 'trading-card-market-analytics-r', cats: 'R · MTG', title: 'R - Trading Card Market Analytics and Automated Reporting', date: 'Jan 2017', read: '3 min' },
 ];
 
 // Reachable by direct URL only: prerendered and routable at /writing/<slug>,

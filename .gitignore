@@ -54,3 +54,10 @@ VERIFICATION.md
 __pycache__/
 *.pyc
 world-models/evidence/
+
+# Browser verification output
+test-results/
+playwright-report/
+
+# Local capture notes, excluded from the public repository
+proof-manifests/

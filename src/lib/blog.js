@@ -1,4 +1,5 @@
 import { CATALOG, UNLISTED } from './catalog.js';
+import { publishedCopy } from './publishedCopy.js';
 
 // Lazy: each markdown file becomes its own chunk, fetched only when an article
 // opens. The homepage and writing list never touch raw bodies.
@@ -35,12 +36,10 @@ export async function loadPostBody(slugOrPost) {
   if (!post) return '';
   if (bodyCache.has(post.fileSlug)) return bodyCache.get(post.fileSlug);
   const loader = modules[`../content/blog/${post.fileSlug}.md`];
-  if (!loader) {
-    bodyCache.set(post.fileSlug, '');
-    return '';
-  }
+  if (!loader) throw new Error('Missing Markdown for ' + post.slug);
   const raw = await loader();
-  const body = stripFrontmatter(raw);
+  const body = publishedCopy(stripFrontmatter(raw));
+  if (!body.trim()) throw new Error('Empty article ' + post.slug);
   bodyCache.set(post.fileSlug, body);
   return body;
 }

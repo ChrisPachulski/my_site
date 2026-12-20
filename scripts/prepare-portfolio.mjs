@@ -1,11 +1,9 @@
 // Production-only project media stays on the portfolio, outside the public repo.
 // Carry the previous release forward before replacing it. A missing or changed
 // asset must fail the build so Netlify keeps serving the last reviewed release.
-import { createHash } from 'node:crypto';
+import { digest, manifestHash } from './portfolio-integrity.mjs';
 import { readFile, writeFile, appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
-
-const manifestHash = 'ace32e4d56d086a2301d46e2589a37da4f5bcaa1e03e5458a45a3627e7081e85';
 
 async function download(path, expected) {
   const response = await fetch(new URL(path, process.env.URL), {
@@ -13,7 +11,7 @@ async function download(path, expected) {
   });
   if (!response.ok) throw new Error('Portfolio media fetch failed: ' + response.status);
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (createHash('sha256').update(bytes).digest('hex') !== expected) {
+  if (digest(bytes) !== expected) {
     throw new Error('Portfolio media differs from the reviewed release');
   }
   await writeFile(join('public', path), bytes);

@@ -7,13 +7,13 @@ const MANA_WORDS = { U: 'blue', R: 'red' };
 export const CARD = {
   name: 'Chris Pachulski',
   mana: ['2', 'U', 'R'],
-  type: 'Legendary Creature — Human Wizard',
+  type: 'Legendary Creature - Human Wizard',
   rules: [
     'Pipelines, agents, gates',
     'Protection from Data',
     'Whenever an opponent makes a claim, you may draw a card unless that player cites a source.',
   ],
-  flavor: '“Don’t just have an idea—have all of them.” —Niv-Mizzet',
+  flavor: '“Don’t just have an idea. Have all of them.” - Niv-Mizzet',
   pt: '2/3',
   art: '/hero-art.webp',
   artLight: '/hero-art-light.webp',

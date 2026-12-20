@@ -4,6 +4,8 @@ date: 2026-07-08T04:00:00.000Z
 
 # Improve While I Sleep
 
+*Update, December 2026. This describes the original autoloop. For the change to human-only merges, see [The Gate Wins](/writing/the-gate-wins/).*
+
 Point it at a git repo and walk away. A mesh of Claude subagents finds real work, fixes it on an isolated branch, adversarially verifies the fix, and stops for you to promote. It never runs `claude -p`, stops at the first credit of paid overage, and never touches `main` on its own.
 
 That's the whole pitch for autoloop, and it's also the whole difficulty. Anyone can write a `while true` loop that asks an LLM to "improve the codebase." What you get back is a machine that hallucinates bugs, lands plausible-but-wrong changes onto your main branch, and — if you're on a metered plan — bills you three hundred dollars while you sleep. Autoloop is what's left after you spend a month killing every one of those failure modes with actual code. It's about 5,455 lines of engine, 16 test files, and 94 commits of hard-won paranoia. This is the long field note on how it works and, more usefully, on everything that went wrong on the way there.

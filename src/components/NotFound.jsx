@@ -13,7 +13,10 @@ import './find.css';
 const SHOW = 5;
 
 export default function NotFound({ onNavigate, slug = '' }) {
-  const [fromAddress] = useState(() => words(decodeURIComponent(slug)).join(' '));
+  const [fromAddress] = useState(() => {
+    try { return words(decodeURIComponent(slug)).join(' '); }
+    catch { return ''; }
+  });
   const [query, setQuery] = useState(fromAddress);
   const ranked = query.trim() ? rankPosts(POSTS, query) : [];
   const found = ranked.length > 0;
@@ -44,7 +47,7 @@ export default function NotFound({ onNavigate, slug = '' }) {
         </a>
         <div className="article-eyebrow mono">404</div>
         <h1 className="article-title">
-          No such <em>field note.</em>
+          No such <em>page.</em>
         </h1>
         <p className="article-lede dim">
           Either it moved, the slug got rewritten, or it never existed in the first place.

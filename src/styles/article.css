@@ -1,0 +1,675 @@
+/* ═══════ ARTICLE: long-form reading surface (modal + standalone page) ═══════ */
+
+@keyframes articleBackdropIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes articleModalIn   { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* Modal-mode wrapper: dim the page chrome enough to read. The aurora glow
+   stays visible at the panel's outer halo (box-shadow accent-soft); the
+   reading surface itself is near-solid so paragraphs aren't fighting
+   bleed-through color. */
+.article-modal-backdrop {
+  position: fixed; inset: 0;
+  background: color-mix(in oklab, var(--bg-deep) 94%, transparent);
+  backdrop-filter: blur(10px);
+
+  z-index: 500;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 64px 20px 40px; overflow-y: auto;
+  animation: articleBackdropIn 0.28s cubic-bezier(.2,.7,.2,1);
+}
+.article-modal-panel {
+  position: relative;
+  background: color-mix(in oklab, var(--bg-card) 96%, transparent);
+  backdrop-filter: blur(24px);
+
+  border: 1px solid color-mix(in oklab, var(--line-bright) 55%, transparent);
+  border-radius: 8px;
+  max-width: 820px; width: 100%;
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 0 80px -10px var(--accent-soft),
+    inset 0 1px 0 rgba(255,255,255,0.06);
+  animation: articleModalIn 0.32s cubic-bezier(.2,.7,.2,1);
+  outline: none;
+}
+.article-modal-close {
+  position: absolute; top: 14px; right: 14px;
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--bg-elev);
+  border: 1px solid color-mix(in oklab, var(--line-bright) 50%, transparent);
+  color: var(--ink-dim);
+  font-family: var(--mono); font-size: 1.375rem; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; z-index: 5;
+  transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.25s, box-shadow 0.25s;
+}
+/* Where the text column leaves a margin beside it, the close button keeps its corner while a long
+   article scrolls. The negative bottom margin gives back the height it takes. On a phone there is
+   no margin and it would cover the words, so there it stays at the top of the panel. */
+@media (min-width: 781px) {
+  .article-modal-close { position: sticky; right: auto; margin: 14px 14px -50px auto; }
+}
+.article-modal-close:hover,
+.article-modal-close:focus-visible {
+  background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 0 24px var(--accent-soft);
+  transform: rotate(90deg);
+  outline: none;
+}
+/* A keyboard focus ring lands at once: no border or ring fade on focus. */
+.article-modal-close:focus-visible { transition-property: background, color, transform; }
+
+/* Standalone page shell. Aurora drift dialed down via local override. */
+.article-shell {
+  position: relative;
+  padding: 96px 20px 80px;
+  min-height: 70vh;
+}
+.article-shell::before {
+  content: "";
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, var(--accent-soft), transparent 60%);
+  opacity: 0.35;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Shared article document — used in both modal and page */
+.article-doc {
+  display: block;
+  outline: none;
+}
+/* The page column is the reading measure (--measure, about 75 characters
+   a line at any width). Code blocks and tables scroll inside it; images
+   scale down whole. From 1040px the page becomes a grid (ARTICLE PAGE,
+   WIDE below). */
+.article-doc--page {
+  max-width: var(--measure);
+  margin: 0 auto;
+}
+.article-doc--modal {
+  padding: 8px 0;
+}
+
+.article-head {
+  padding: 36px clamp(28px, 5vw, 64px) 28px;
+  border-bottom: 1px solid color-mix(in oklab, var(--line-bright) 35%, transparent);
+  position: relative;
+}
+.article-doc--page .article-head { padding: 0 0 32px; }
+
+/* Paternity-leave mark — a cheeky classic red rubber stamp beside the tags of the archive lines
+   (writing/Writing.jsx, PostRow), scoped to posts that declare `stamp` in catalog.js. Decorative; the
+   in-post addendum carries the meaning for screen readers. */
+:root { --stamp-red: oklch(0.74 0.17 25); }
+html[data-theme="light"] { --stamp-red: oklch(0.45 0.16 25); }
+.post-stamp {
+  display: inline-block;
+  margin-left: 12px;
+  transform: rotate(-6deg);
+  padding: 3px 7px;
+  color: var(--stamp-red);
+  border: 2px solid var(--stamp-red);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--stamp-red) 50%, transparent);
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0.92;
+  user-select: none;
+}
+.article-addendum {
+  margin: 24px 0 4px;
+  padding: 14px 18px;
+  border: 1px solid color-mix(in oklab, var(--stamp-red) 45%, transparent);
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--stamp-red) 8%, transparent);
+}
+.article-addendum-label {
+  display: block;
+  color: var(--stamp-red);
+  font-size: var(--text-label-sm);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.article-addendum p {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-body-2xs);
+  line-height: 1.55;
+}
+.article-addendum strong { color: var(--ink); font-weight: 600; }
+
+.article-back {
+  /* Its own row: inline beside .article-eyebrow the two labels read as one
+     word ("WRITINGFIELD NOTES") once React drops the whitespace between. */
+  display: flex; width: max-content; align-items: center; gap: 8px;
+  font-family: var(--mono);
+  font-size: var(--text-label-sm); color: var(--ink-mute);
+  text-transform: uppercase; letter-spacing: var(--tracking-label);
+  text-decoration: none;
+  padding: 4px 0;
+  transition: color 0.2s;
+  margin-bottom: 28px;
+}
+.article-back .back-arrow { display: inline-block; transition: transform 0.25s cubic-bezier(.2,.7,.2,1); }
+.article-back:hover { color: var(--ink); }
+.article-back:hover .back-arrow { transform: translateX(-3px); }
+.article-back:focus-visible { color: var(--accent); outline: none; }
+
+.article-eyebrow {
+  font-family: var(--mono);
+  font-size: var(--text-label-sm); color: var(--ink-mute);
+  text-transform: uppercase; letter-spacing: var(--tracking-emphatic);
+  margin-bottom: 16px;
+  display: inline-flex; align-items: center; gap: 12px;
+}
+.article-eyebrow::after {
+  content: ""; width: 32px; height: 1px;
+  background: color-mix(in oklab, var(--line-bright) 60%, transparent);
+}
+/* After hours the two labels sit on the shell's lit accent wash, where Ink
+   Mute falls under AA (3.8:1 on a phone); they take the next ink step. :where
+   keeps this at the base rule's weight, so hover and focus still win. */
+:where(html:not([data-theme="light"])) :is(.article-back, .article-eyebrow) { color: var(--ink-dim); }
+
+.article-title {
+  font-family: var(--serif);
+  font-size: var(--text-display);
+  line-height: var(--leading-display);
+  letter-spacing: var(--tracking-tighter);
+  font-weight: 400;
+  color: var(--ink);
+  margin: 0 0 24px;
+  text-wrap: balance;
+}
+.article-title em { font-style: italic; color: var(--accent); }
+
+.article-lede {
+  font-size: var(--text-lede); line-height: var(--leading-body);
+  max-width: 60ch; margin: 0 0 16px;
+}
+
+.article-meta {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin-top: 4px;
+}
+.article-chip {
+  font-family: var(--mono);
+  font-size: var(--text-label-sm); letter-spacing: var(--tracking-label); text-transform: uppercase;
+  padding: 4px 10px;
+  background: color-mix(in oklab, var(--bg-elev) 70%, transparent);
+  color: var(--ink-dim);
+  border: 1px solid color-mix(in oklab, var(--line-bright) 35%, transparent);
+}
+
+.article-content {
+  padding: 36px clamp(28px, 5vw, 64px) 32px;
+  color: var(--ink);
+  font-size: var(--text-lede); line-height: var(--leading-loose);
+  /* 31em of text (about 70 characters a line) plus the side padding. */
+  max-width: calc(31em + 2 * clamp(28px, 5vw, 64px));
+}
+.article-doc--page .article-content { padding: 36px 0 32px; max-width: none; }
+
+.article-content > * + * { margin-top: 1.05em; }
+.article-content h2,
+.article-content h3,
+.article-content h4 {
+  font-family: var(--serif);
+  color: var(--ink);
+  font-weight: 400;
+  letter-spacing: var(--tracking-tight);
+  margin: 1.6em 0 0.4em;
+  text-wrap: balance;
+}
+.article-content h2 { font-size: var(--text-h3); line-height: var(--leading-snug); }
+.article-content h3 { font-size: var(--text-h4); line-height: var(--leading-normal); }
+.article-content h4 { font-size: 1.125rem; line-height: var(--leading-normal); }
+.article-content p { margin: 1em 0; }
+.article-content a {
+  color: var(--accent);
+  border-bottom: 1px dotted color-mix(in oklab, var(--accent) 70%, transparent);
+  transition: border-color 0.2s, color 0.2s;
+}
+.article-content a:hover { border-bottom-color: var(--accent); color: var(--ink); }
+.article-content code {
+  font-family: var(--mono); font-size: 0.875em;
+  background: color-mix(in oklab, var(--bg-deep) 75%, transparent);
+  padding: 2px 6px; border-radius: 3px;
+  color: var(--accent);
+  border: 1px solid color-mix(in oklab, var(--line-bright) 35%, transparent);
+}
+.article-content pre {
+  background: color-mix(in oklab, var(--bg-deep) 80%, transparent);
+  border: 1px solid color-mix(in oklab, var(--line-bright) 45%, transparent);
+  border-radius: 4px;
+  padding: 18px 20px;
+  overflow-x: auto;
+  font-size: var(--text-body-xs); line-height: var(--leading-body);
+  margin: 1.4em 0;
+}
+.article-content pre code {
+  background: none; padding: 0; border: none;
+  color: var(--ink-dim);
+}
+/* Long unbroken inline code (paths, dotted identifiers) wraps instead of being
+   clipped by the page's overflow-x: clip on phones. */
+.article-content :not(pre) > code { overflow-wrap: anywhere; }
+/* Article.jsx wraps every table in .table-scroll, so a wide table scrolls in
+   its own box. The scrollers are focusable for keyboard scrolling. */
+.article-content .table-scroll { overflow-x: auto; margin: 1.4em 0; }
+.article-content .table-scroll > table { margin: 0; }
+/* The prerendered HTML, on screen until React mounts (or for good with
+   JavaScript off), has bare tables: those scroll as their own box. */
+.article-content > table { display: block; max-width: max-content; overflow-x: auto; }
+.article-content pre:focus-visible,
+.article-content .table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.article-content blockquote {
+  margin: 1.4em 0;
+  padding: 4px 0 4px 20px;
+  border-left: 1px solid color-mix(in oklab, var(--accent) 60%, transparent);
+  color: var(--ink-dim);
+  font-style: italic;
+}
+.article-content ul, .article-content ol { padding-left: 22px; }
+.article-content ul li, .article-content ol li { margin: 0.4em 0; }
+.article-content img {
+  max-width: 100%; height: auto;
+  border-radius: 4px;
+  margin: 1.4em 0;
+  border: 1px solid color-mix(in oklab, var(--line-bright) 35%, transparent);
+}
+.article-content table {
+  width: 100%; border-collapse: collapse;
+  font-size: var(--text-body-2xs); margin: 1.4em 0;
+  border: 1px solid color-mix(in oklab, var(--line-bright) 40%, transparent);
+}
+.article-content th, .article-content td {
+  padding: 10px 12px; text-align: left;
+  border-bottom: 1px solid color-mix(in oklab, var(--line-quiet) 80%, transparent);
+}
+.article-content th {
+  font-family: var(--mono); font-size: var(--text-label-sm);
+  text-transform: uppercase; letter-spacing: var(--tracking-label);
+  color: var(--ink-mute); font-weight: 500;
+  background: color-mix(in oklab, var(--bg-elev) 50%, transparent);
+}
+.article-content hr {
+  border: none;
+  border-top: 1px solid color-mix(in oklab, var(--line-quiet) 70%, transparent);
+  margin: 2em 0;
+}
+
+.article-foot {
+  padding: 24px clamp(28px, 5vw, 64px) 36px;
+  border-top: 1px solid color-mix(in oklab, var(--line-bright) 35%, transparent);
+  display: grid; gap: 24px;
+}
+.article-doc--page .article-foot { padding: 28px 0 0; }
+.article-foot-back {
+  font-family: var(--mono); font-size: var(--text-label-sm);
+  text-transform: uppercase; letter-spacing: var(--tracking-label);
+  color: var(--ink-mute);
+  text-decoration: none;
+  display: inline-flex; align-items: center; gap: 8px;
+  width: max-content;
+  transition: color 0.2s;
+}
+.article-foot-back:hover { color: var(--ink); }
+
+.article-adjacent {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  margin-top: 4px;
+}
+@media (max-width: 700px) {
+  .article-adjacent { grid-template-columns: 1fr; }
+}
+.article-adj {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 18px 20px;
+  background: color-mix(in oklab, var(--bg-card) 50%, transparent);
+  border: 1px solid color-mix(in oklab, var(--line-bright) 35%, transparent);
+  border-radius: 4px;
+  text-decoration: none;
+  transition: border-color 0.25s, background 0.25s, box-shadow 0.25s;
+}
+.article-adj:hover {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--bg-elev) 70%, transparent);
+  box-shadow: 0 0 0 1px var(--accent-soft), 0 0 32px -8px var(--accent-soft);
+}
+.article-adj-next { text-align: right; align-items: flex-end; }
+.article-adj-label { font-family: var(--mono); font-size: var(--text-mini); color: var(--ink-mute); text-transform: uppercase; letter-spacing: 0.1em; }
+.article-adj-title {
+  font-family: var(--serif); font-size: var(--text-lede); line-height: var(--leading-normal);
+  color: var(--ink);
+  letter-spacing: var(--tracking-snug);
+}
+.article-adj:hover .article-adj-title { color: var(--accent); }
+
+.notfound-suggest {
+  display: grid; gap: 1px;
+  background: color-mix(in oklab, var(--line-bright) 30%, transparent);
+  border: 1px solid color-mix(in oklab, var(--line-bright) 35%, transparent);
+  border-radius: 4px;
+  margin: 24px clamp(28px, 5vw, 64px) 36px;
+  overflow: hidden;
+}
+.article-doc--page .notfound-suggest { margin: 24px 0 36px; }
+.notfound-row {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: baseline;
+  padding: 18px 22px;
+  background: color-mix(in oklab, var(--bg-card) 55%, transparent);
+  text-decoration: none;
+  transition: background 0.25s;
+}
+.notfound-row:hover { background: color-mix(in oklab, var(--bg-elev) 75%, transparent); }
+.notfound-meta { font-family: var(--mono); font-size: var(--text-label-sm); color: var(--ink-mute); text-transform: uppercase; letter-spacing: var(--tracking-label); }
+.notfound-title { font-family: var(--serif); font-size: 1.125rem; color: var(--ink); line-height: var(--leading-normal); }
+.notfound-row:hover .notfound-title { color: var(--accent); }
+.notfound-arrow { color: var(--accent); font-family: var(--mono); transition: transform 0.25s; }
+.notfound-row:hover .notfound-arrow { transform: translateX(4px); }
+/* On a narrow screen the date line sits over the title, so the title takes
+   the row's width instead of a 60-90px column; the arrow stays at the end. */
+@media (max-width: 40em) {
+  .notfound-row { grid-template-columns: 1fr auto; row-gap: 6px; }
+  .notfound-meta { grid-column: 1; grid-row: 1; }
+  .notfound-title { grid-column: 1; grid-row: 2; }
+  .notfound-arrow { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+
+@media (max-width: 700px) {
+  .article-modal-backdrop { padding: 24px 0 0; }
+  .article-modal-panel { border-radius: 8px 8px 0 0; min-height: calc(100vh - 24px); }
+  .article-head { padding: 28px 18px 24px; }
+  .article-content {
+    padding: 28px 18px;
+    font-size: var(--text-body);
+    line-height: 1.65;
+  }
+  .article-content > * + * { margin-top: 1.15em; }
+  .article-content p { margin: 0.9em 0; }
+  .article-content h2,
+  .article-content h3,
+  .article-content h4 { margin: 1.4em 0 0.4em; }
+  .article-content pre { padding: 14px 16px; margin: 1.2em -2px; border-radius: 4px; }
+  .article-foot { padding: 22px 18px 28px; }
+  .article-shell { padding: 80px 16px 60px; }
+  .article-doc--page { max-width: 100%; }
+}
+
+/* ═══════ ARTICLE PAGE, WIDE ═══════
+   From 1040px an article page fills the window from one side of the shell's
+   padding (3vw) to the other, in columns sized from the window instead of
+   centred at a fixed width: the contents rail (Article.jsx, Contents) for a
+   post with three or more h2 sections, the text, and Keep reading (Article.jsx,
+   KeepReading), four related posts the footer does not already link (five
+   on a window 880px tall or more, where a fifth fits under the nav). The
+   reading size grows with the window and the text column is 36 of it
+   (--measure, about 83 characters a line, none past 90); the side columns share what is
+   left, 1fr each, and their type follows the reading size, so they stay full
+   as the window grows. The title block runs from the text's left edge to the
+   layout's right edge. From 1200px both side columns show; from 1040 to 1199
+   only one does, the rail where the post has one, else Keep reading. The
+   pop-up reader keeps the :root reading size and measure, and the 404 page
+   (no JavaScript) its centred column. */
+@media (min-width: 701px) {
+  .article-doc--page .article-content { font-size: var(--text-read); }
+}
+@media (min-width: 1040px) {
+  .article-shell { padding: clamp(104px, 7vw, 144px) clamp(20px, 3vw, 96px) 96px; }
+  .article-doc--page {
+    --rail: clamp(13rem, 13vw, 19rem);
+    --rail-gap: clamp(2.5rem, 4.5vw, 6rem);
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, var(--rail)) min(100%, var(--measure)) minmax(0, var(--rail));
+    grid-template-areas:
+      "rail head head"
+      "rail note ."
+      "rail body ."
+      ".    foot foot";
+    column-gap: var(--rail-gap);
+    justify-content: center;
+  }
+  .article-doc--page:not(.article-doc--notfound) {
+    --text-read: clamp(1.0625rem, 0.5rem + 0.85vw, 1.875rem);   /* 17 at 1040, 22.5 at 1709, 29.8 at 2560 */
+    --measure: calc(var(--text-read) * 36);
+    --side: minmax(13rem, 1fr);
+    --lead: clamp(36px, 2.8vw, 52px);   /* the text's top padding; Keep reading starts level with it */
+    grid-template-columns: minmax(0, var(--measure)) var(--side);
+    grid-template-areas:
+      "head head"
+      "note more"
+      "body more"
+      "foot foot";
+    column-gap: clamp(2rem, 3.5vw, 5.5rem);
+    justify-content: stretch;
+  }
+  .article-doc--page.has-toc:not(.article-doc--notfound) {
+    grid-template-columns: var(--side) minmax(0, var(--measure));
+    grid-template-areas:
+      "rail head"
+      "rail note"
+      "rail body"
+      ".    foot";
+  }
+  .article-doc--page .article-head { grid-area: head; padding: 0 0 clamp(32px, 2.6vw, 48px); }
+  .article-doc--page .article-addendum { grid-area: note; }
+  .article-doc--page .article-content { grid-area: body; padding: var(--lead, clamp(36px, 2.8vw, 52px)) 0 40px; }
+  .article-doc--page .article-foot { grid-area: foot; }
+  .article-doc--page .article-title {
+    font-size: clamp(3rem, 1.96rem + 1.59vw, 4.5rem);   /* 48 at 1040, 59 at 1717, 72 at 2560 */
+    margin-bottom: 28px;
+    max-width: 24em;
+  }
+  .article-doc--page .article-content h2 { font-size: 1.55em; margin: 1.9em 0 0.5em; }
+  .article-doc--page .article-content h3 { font-size: 1.3em; margin: 1.7em 0 0.4em; }
+  .article-doc--page .article-content h4 { font-size: 1.05em; }
+  /* Code and tables follow the reading size, never under their old sizes. */
+  .article-doc--page .article-content pre { font-size: max(var(--text-body-xs), calc(var(--text-read) * 0.76)); }
+  .article-doc--page .article-content table { font-size: max(var(--text-body-2xs), calc(var(--text-read) * 0.82)); line-height: var(--leading-comfort); }
+  .article-doc--page .article-content th { font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.6)); }
+  .article-doc--page .article-adj-title { font-size: max(var(--text-lede), calc(var(--text-read) * 1.05)); }
+  /* The mono labels round the title grow with the page, never under their own size. */
+  :is(.article-doc--page .article-back, .article-doc--page .article-eyebrow, .article-doc--page .article-chip) {
+    font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.5));
+  }
+  /* Without a rail, Keep reading has the whole width beside the text, and its titles set larger
+     to fill it. */
+  .article-doc--page:not(.has-toc) .article-more-link { font-size: max(var(--text-body-2xs), calc(var(--text-read) * 0.95)); }
+  /* Both side columns stay under the nav while the text scrolls. The rail's first row lines up
+     with the title block's; Keep reading's label with the text's first line, and once it sticks,
+     with the rail's label. */
+  .article-doc--page .article-toc {
+    grid-area: rail;
+    align-self: start;
+    position: sticky;
+    top: 112px;
+    max-height: calc(100vh - 136px);
+    display: flex; flex-direction: column;
+    padding-top: 4px;
+  }
+  .article-doc--page .article-more {
+    grid-area: more;
+    display: block;
+    align-self: start;
+    position: sticky;
+    top: calc(116px - var(--lead));
+    padding-top: var(--lead);
+  }
+  .article-doc--page.has-toc .article-more { display: none; }
+}
+@media (min-width: 1200px) {
+  .article-doc--page.has-toc:not(.article-doc--notfound) {
+    grid-template-columns: var(--side) minmax(0, var(--measure)) var(--side);
+    grid-template-areas:
+      "rail head head"
+      "rail note more"
+      "rail body more"
+      ".    foot foot";
+  }
+  .article-doc--page.has-toc .article-more { display: block; }
+}
+/* A post that opens on a heading starts at the column's top, not a heading's
+   gap below the rule. */
+.article-doc--page .article-content > :first-child { margin-top: 0; }
+/* A heading reached from the contents lands under the fixed nav with room to breathe. */
+.article-content h2[id] { scroll-margin-top: 28px; }
+
+/* The pop-up reader (a post opened from the home page) takes the article
+   page's reading size and measure from 1040px, and its panel grows to hold
+   them. */
+@media (min-width: 1040px) {
+  /* The panel is never narrower than its 820px below this width; the side padding takes up the difference. */
+  .article-modal-panel { --modal-pad: max(clamp(48px, 5.5vw, 104px), calc((820px - var(--measure)) / 2)); max-width: calc(var(--measure) + 2 * var(--modal-pad)); }
+  .article-doc--modal .article-head { padding: clamp(40px, 3.2vw, 60px) var(--modal-pad) clamp(28px, 2.4vw, 44px); }
+  .article-doc--modal .article-content { font-size: var(--text-read); max-width: none; padding: clamp(36px, 2.8vw, 52px) var(--modal-pad) 40px; }
+  .article-doc--modal .article-foot { padding-inline: var(--modal-pad); }
+  .article-doc--modal .article-title { font-size: clamp(2.75rem, 1.87rem + 1.35vw, 4rem); margin-bottom: 28px; }
+  .article-doc--modal .article-content h2 { font-size: 1.55em; margin: 1.9em 0 0.5em; }
+  .article-doc--modal .article-content h3 { font-size: 1.3em; margin: 1.7em 0 0.4em; }
+  .article-doc--modal .article-content h4 { font-size: 1.05em; }
+  .article-doc--modal .article-content pre { font-size: max(var(--text-body-xs), calc(var(--text-read) * 0.76)); }
+  .article-doc--modal .article-content table { font-size: max(var(--text-body-2xs), calc(var(--text-read) * 0.82)); line-height: var(--leading-comfort); }
+  .article-doc--modal .article-content th { font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.6)); }
+  .article-doc--modal .article-adj-title { font-size: max(var(--text-lede), calc(var(--text-read) * 1.05)); }
+}
+
+.article-toc,
+.article-more { display: none; }
+.article-toc-label,
+.article-more-label {
+  font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.55));
+  letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--ink-dim);
+  margin-bottom: 14px;
+}
+.article-toc-list {
+  list-style: none; margin: 0; padding: 0 6px 0 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--line-bright) 70%, transparent) transparent;
+}
+.article-toc-list a {
+  position: relative;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 0.9em;
+  padding: 0.42em 0 0.42em 1.5em;
+  font-size: max(var(--text-body-2xs), calc(var(--text-read) * 0.78));
+  line-height: var(--leading-normal);
+  color: var(--ink-dim);
+  text-decoration: none;
+  text-wrap: pretty;
+  transition: color 0.2s cubic-bezier(.2,.7,.2,1);
+}
+/* A section's length, in a post of ten minutes or more. */
+.article-toc-min {
+  flex: none;
+  font-size: 0.72em;
+  letter-spacing: var(--tracking-wide);
+  color: var(--ink-mute);
+}
+/* After hours the rail sits on the shell's lit wash, where Ink Mute falls to 4.4:1; the minutes
+   take the next ink step there, as the labels over the title do. */
+:where(html:not([data-theme="light"])) .article-toc-min { color: var(--ink-dim); }
+/* The tick before each entry: a short hairline, drawn longer in the accent
+   for the section being read. */
+.article-toc-list a::before {
+  content: "";
+  position: absolute; left: 0; top: calc(0.42em + 0.62lh);
+  width: 0.55em; height: 1px;
+  background: var(--line-bright);
+  transition: width 0.25s cubic-bezier(.2,.7,.2,1), background-color 0.25s cubic-bezier(.2,.7,.2,1);
+}
+.article-toc-list a:hover { color: var(--ink); }
+.article-toc-list a[aria-current] { color: var(--ink); }
+.article-toc-list a[aria-current]::before { width: 1.05em; height: 2px; background: var(--accent); }
+/* Inset ring: the list scrolls, and an outer ring would be clipped at its edges. */
+.article-toc-list a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 2px; color: var(--ink); }
+/* Minutes left, under the list once a section is being read. */
+.article-toc-left {
+  flex: none;
+  margin: 12px 6px 0 0; padding-top: 12px;
+  border-top: 1px solid color-mix(in oklab, var(--line-bright) 35%, transparent);
+  font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.55));
+  letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+/* Keep reading: lines, not cards. Each is a related post's title in the
+   headline serif with its month and length under it. */
+.article-more-list { list-style: none; margin: 0; padding: 0; }
+.article-more-list li + li { border-top: 1px solid color-mix(in oklab, var(--line-bright) 35%, transparent); }
+.article-more-link {
+  display: block;
+  padding: 0.8em 0 0.9em;
+  font-size: max(var(--text-body-2xs), calc(var(--text-read) * 0.78));
+  color: var(--ink);
+  text-decoration: none;
+}
+.article-more-list li:first-child .article-more-link { padding-top: 0.2em; }
+.article-more-title {
+  display: block;
+  font-family: var(--serif);
+  font-size: 1.42em;
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-snug);
+  text-wrap: pretty;
+  transition: color 0.2s cubic-bezier(.2,.7,.2,1);
+}
+.article-more-meta {
+  display: block;
+  margin-top: 0.5em;
+  font-size: max(var(--text-label-sm), calc(var(--text-read) * 0.55));
+  letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--ink-dim);
+}
+@media (max-height: 879px) { .article-more-list li:nth-child(n+5) { display: none; } }
+.article-more-link:hover .article-more-title { color: var(--accent); }
+.article-more-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
+.article-more-link:focus-visible .article-more-title { color: var(--accent); }
+
+/* Parchment polish: inline code on cream needs a touch more contrast, the
+   block-pre surface should be tinted toward warm-stone (not bg-deep cream)
+   so it reads as a code zone, and blockquote leans burgundy not violet. */
+html[data-theme="light"] .article-content code {
+  background: color-mix(in oklab, var(--bg-elev) 80%, transparent);
+  color: oklch(0.42 0.18 305);
+  border-color: color-mix(in oklab, var(--line-bright) 55%, transparent);
+}
+html[data-theme="light"] .article-content pre {
+  background: color-mix(in oklab, var(--bg-elev) 70%, transparent);
+  border-color: color-mix(in oklab, var(--line-bright) 55%, transparent);
+}
+html[data-theme="light"] .article-content pre code {
+  color: oklch(0.30 0.04 280);
+}
+html[data-theme="light"] .article-content blockquote {
+  border-left-color: color-mix(in oklab, var(--accent) 55%, transparent);
+  color: oklch(0.38 0.04 280);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .article-modal-backdrop,
+  .article-modal-panel { animation-duration: 1ms; }
+  .article-modal-close { transition-duration: 1ms; }
+  .article-back .back-arrow,
+  .notfound-arrow,
+  .article-adj,
+  .article-toc-list a,
+  .article-toc-list a::before,
+  .article-more-title { transition-duration: 1ms; }
+}
+
+@media (min-width: 90rem) {
+  .article-doc:is(.article-doc--page, .article-doc--modal) :is(
+    .article-back, .article-eyebrow, .article-chip, .article-toc-label, .article-toc-left,
+    .article-more-label, .article-more-meta, .article-adj-label, .article-toc-min
+  ) { font-size: max(.875rem, calc(var(--text-read) * .6)); }
+}

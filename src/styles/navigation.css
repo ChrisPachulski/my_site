@@ -1,0 +1,241 @@
+/* ═══════ SKIP LINK ═══════ */
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 200;
+  padding: 10px 16px;
+  font-family: var(--mono);
+  font-size: var(--text-label);
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  text-decoration: none;
+  transform: translateY(calc(-100% - 24px));
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+main:focus { outline: none; }
+main:focus-visible { outline: none; }
+
+/* ═══════ NAV ═══════ */
+.nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  padding: 18px 32px;
+  display: flex; align-items: center; justify-content: space-between;
+  /* gap keeps the brand off the first link; wrap is the last resort when
+     enlarged text outgrows one row (links collapse below 62.5em first). */
+  gap: 8px 24px; flex-wrap: wrap;
+  background: color-mix(in oklab, var(--bg) 62%, transparent);
+  backdrop-filter: blur(22px) saturate(160%);
+  border-bottom: 1px solid transparent; transition: border-color 0.2s, box-shadow 0.3s, background 0.3s;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.nav.scrolled { border-bottom-color: var(--line); background: color-mix(in oklab, var(--bg) 72%, transparent); }
+.nav .brand { font-family: var(--mono); font-size: var(--text-body-xs); display: flex; align-items: center; gap: 10px; }
+/* Brand dot: one-shot materialize on page load, then settled. The status
+   dot in the hero still breathes because availability is informational; the
+   brand mark is decorative and earned a single quieter entrance. */
+.nav .brand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); animation: dotMaterialize 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both; }
+@keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(0.85); } }
+@keyframes dotMaterialize { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .nav .brand .dot { animation: none; }
+}
+.nav-links { display: flex; align-items: center; gap: 28px; font-family: var(--mono); font-size: var(--text-label); }
+.nav-links > a { color: var(--ink-dim); transition: color 0.15s; position: relative; }
+.nav-links > a:not(.cta)::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 1px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 0.3s cubic-bezier(.2,.7,.2,1); }
+.nav-links > a:hover::after, .nav-links > a.active::after, .nav-links > a:focus-visible::after { transform: scaleX(1); }
+.nav-links > a:hover, .nav-links > a.active, .nav-links > a:focus-visible { color: var(--ink); outline: none; }
+/* The current section's link already shows the underline, so focus there needs a ring of its own. */
+.nav-links > a.active:focus-visible { outline: 1px solid var(--accent); outline-offset: 6px; border-radius: 2px; }
+/* The full link row needs about 950px at default text size. An em breakpoint
+   also collapses it when the visitor raises the browser font size. */
+@media (max-width: 62.5em) { .nav-links > a:not(.cta) { display: none; } }
+@media (max-width: 540px) {
+  .nav { padding: 14px 16px; column-gap: 16px; }
+  .nav-links { gap: 16px; }
+}
+.cta { padding: 8px 14px; border: 1px solid var(--line-bright); border-radius: 2px; color: var(--ink) !important; transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s; }
+.cta:hover { background: var(--accent); color: var(--accent-ink) !important; border-color: var(--accent); }
+.cta:focus-visible { outline: none; border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent), 0 0 16px var(--accent-soft); transition-property: background-color, color, border-color; } /* the ring lands at once */
+
+/* ═══════ THEME SWITCH (after hours / office hours) ═══════ */
+/* The act of switching is the brand statement. Pill lives in the nav-links
+   flex group so it wraps with the existing 28px gap. Below 62.5em the
+   regular nav links collapse via the rule above; the toggle stays and
+   shrinks to short labels at <780px, then to icons-only at <540px. */
+.theme-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  padding: 3px;
+  border: 1px solid var(--line-bright);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--bg-elev) 55%, transparent);
+  font-family: var(--mono);
+  font-size: 0.6875rem; /* 11px — the label ramp's floor */
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  isolation: isolate;
+}
+.theme-switch-seg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-mute);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.22s cubic-bezier(.2,.7,.2,1), box-shadow 0.22s ease;
+  white-space: nowrap;
+}
+.theme-switch-seg:hover { color: var(--ink-dim); background: color-mix(in oklab, var(--accent-soft) 50%, transparent); }
+.theme-switch-seg.active {
+  color: var(--accent-ink);
+  background: var(--accent);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--accent) 60%, transparent), 0 6px 18px var(--accent-soft);
+}
+.theme-switch-seg.active:hover { color: var(--accent-ink); background: var(--accent); }
+.theme-switch-seg:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  transition-property: color, background-color; /* the focus ring lands at once; colours still ease */
+}
+.theme-switch-seg.active:focus-visible {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent), 0 6px 18px var(--accent-soft);
+}
+/* Until React hydrates, the server markup marks After hours active for every
+   visitor, while index.html's pre-paint script has already set data-theme.
+   These match only that mismatch, and draw the selection from data-theme. */
+html[data-theme="light"] .theme-switch-seg.active[data-mode="after-hours"] {
+  color: var(--ink-mute); background: transparent; box-shadow: none;
+}
+html[data-theme="light"] .theme-switch-seg:not(.active)[data-mode="office-hours"] {
+  color: var(--accent-ink); background: var(--accent);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--accent) 60%, transparent), 0 6px 18px var(--accent-soft);
+}
+.theme-switch-icon { display: inline-flex; width: 12px; height: 12px; flex: 0 0 auto; }
+.theme-switch-icon svg { width: 100%; height: 100%; }
+.theme-switch-label { font-weight: 600; }
+.theme-switch-short { display: none; font-weight: 600; }
+.theme-switch-sr {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 780px) {
+  .theme-switch { font-size: var(--text-mini); }
+  .theme-switch-seg { padding: 6px 10px; gap: 6px; }
+  .theme-switch-label { display: none; }
+  .theme-switch-short { display: inline; }
+}
+@media (max-width: 540px) {
+  .theme-switch-seg { padding: 6px 9px; gap: 0; }
+  .theme-switch-short { display: none; }
+}
+
+/* Cyberpunk treatment — active segment glows. Mirrors the nav .brand .dot
+   glow vocabulary so the toggle reads as kin to the rest of the chrome. */
+html[data-vibe="cyberpunk"] .theme-switch {
+  background: color-mix(in oklab, var(--bg-deep) 70%, transparent);
+  border-color: oklch(0.82 0.21 195 / 0.42);
+  box-shadow: inset 0 0 0 1px oklch(0.82 0.21 195 / 0.08);
+}
+html[data-vibe="cyberpunk"] .theme-switch-seg { color: var(--ink-mute); }
+html[data-vibe="cyberpunk"] .theme-switch-seg:hover { color: var(--accent-2); text-shadow: 0 0 6px var(--accent-2); background: transparent; }
+html[data-vibe="cyberpunk"] .theme-switch-seg.active {
+  color: var(--accent-ink);
+  background: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 0 20px var(--accent),
+    0 0 44px var(--accent-soft);
+  text-shadow: 0 0 4px color-mix(in oklab, var(--accent-ink) 50%, transparent);
+}
+html[data-vibe="cyberpunk"] .theme-switch-seg.active:hover {
+  color: var(--accent-ink);
+  text-shadow: 0 0 4px color-mix(in oklab, var(--accent-ink) 50%, transparent);
+}
+/* The themed active rule above outranks .theme-switch-seg.active:focus-visible,
+   so the focus ring is restated at this specificity. */
+html[data-vibe="cyberpunk"] .theme-switch-seg.active:focus-visible {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink), 0 0 20px var(--accent);
+}
+
+/* ═══════ MODE TRANSITION CHOREOGRAPHY ═══════ */
+/* Applied for ~520ms while switching modes. Enables transitions on color
+   tokens for chrome elements so the swap reads as a directorial cut, not a
+   snap. Strictly bg/color/border/shadow — never layout properties. */
+html.mode-transitioning,
+html.mode-transitioning body,
+html.mode-transitioning .nav,
+html.mode-transitioning .nav .brand,
+html.mode-transitioning .nav .brand .dot,
+html.mode-transitioning .nav-links > a,
+html.mode-transitioning .cta,
+html.mode-transitioning .izzet-card,
+html.mode-transitioning .izzet-card .izzet-seal,
+html.mode-transitioning .izzet-card .izzet-corner,
+html.mode-transitioning .btn,
+html.mode-transitioning .hero-link,
+html.mode-transitioning .hero-headline,
+html.mode-transitioning .hero-headline .italic,
+html.mode-transitioning .hero-headline .sub,
+html.mode-transitioning .hero-lede,
+html.mode-transitioning .hero-lede strong,
+html.mode-transitioning .hero-meta,
+html.mode-transitioning .hero-meta .status-label,
+html.mode-transitioning .hero-meta .status-dot,
+html.mode-transitioning .hero-meta .open-to,
+html.mode-transitioning .theme-switch,
+html.mode-transitioning .theme-switch-seg,
+html.mode-transitioning .feature-evidence strong,
+html.mode-transitioning .pipe-node,
+html.mode-transitioning .gitlog,
+html.mode-transitioning .commit,
+html.mode-transitioning .commit::before,
+html.mode-transitioning .section-label,
+html.mode-transitioning .tag,
+html.mode-transitioning .accent {
+  transition:
+    background-color 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    text-shadow 520ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.mode-transitioning,
+  html.mode-transitioning body,
+  html.mode-transitioning .nav,
+  html.mode-transitioning .izzet-card,
+  html.mode-transitioning .btn,
+  html.mode-transitioning .hero-link,
+  html.mode-transitioning .theme-switch-seg,
+  html.mode-transitioning .hero-meta .status-dot {
+    transition:
+      background-color 120ms linear,
+      color 120ms linear,
+      border-color 120ms linear !important;
+  }
+}

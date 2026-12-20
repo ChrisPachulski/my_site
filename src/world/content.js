@@ -209,7 +209,7 @@ export function check(c) {
     if (blank(h.before) || blank(h.pivot)) fail('the ' + where + ' headline is missing its opening words or its pivot');
   }
   if (!c.about.dachshunds) fail('the About paragraphs no longer say how many dachshunds');
-  if (!/Built by hand/.test(c.contact.footer)) fail('the footer line no longer reads "Built by hand, ..."; the frieze carries it');
+  if (!c.contact.motto) fail('the frieze needs a motto after the footer’s · separator');
 
   // The card and the table.
   if (blank(c.card.name) || c.card.rules.length === 0 || !/^\d+\/\d+$/.test(c.card.pt)) fail('the card needs a name, rules and a power/toughness like 2/3');
@@ -364,6 +364,7 @@ export const content = {
     facts: CONTACT.facts.map(({ k, v }) => ({ k, v })),
     placeholder: CONTACT.form.message.placeholder,
     footer: CONTACT.footer,
+    motto: CONTACT.footer.split(' · ')[1]?.trim(),
   },
 };
 

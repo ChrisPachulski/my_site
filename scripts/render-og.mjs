@@ -109,7 +109,7 @@ function italicTitleNodes(title, pivot) {
   return words.map(w => div({ style: { display: 'flex' } }, ...w));
 }
 
-function ogCardTree({ title, pivot, date, read, cats }) {
+function ogCardTree({ title, pivot, date, read, cats, label = 'Field notes' }) {
   return div(
     {
       style: {
@@ -160,7 +160,7 @@ function ogCardTree({ title, pivot, date, read, cats }) {
           marginBottom: '36px',
         },
       },
-      'FIELD NOTES',
+      label.toUpperCase(),
       div({ style: { width: '60px', height: '1px', background: C.lineMid } }),
     ),
 
@@ -194,10 +194,12 @@ function ogCardTree({ title, pivot, date, read, cats }) {
       },
       div(
         { style: { display: 'flex', gap: '14px', whiteSpace: 'nowrap' } },
-        date,
-        span({ style: { color: C.inkMute } }, '·'),
-        read,
-        span({ style: { color: C.inkMute } }, '·'),
+        ...(date && read ? [
+          date,
+          span({ style: { color: C.inkMute } }, '·'),
+          read,
+          span({ style: { color: C.inkMute } }, '·'),
+        ] : []),
         span({ style: { color: C.inkMute } }, truncateCats(cats)),
       ),
       div(

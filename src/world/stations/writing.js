@@ -488,5 +488,9 @@ export async function build(ctx) {
     timer = setTimeout(() => { draw(want); }, st.hover ? SETTLE.hover : SETTLE.rest);
   };
   g.userData.update = update;
+  g.userData.stopUpdates = () => {
+    clearTimeout(timer);
+    want = null; // Invalidate a pending Markdown import.
+  };
   return g;
 }

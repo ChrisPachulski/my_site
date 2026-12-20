@@ -9,3 +9,7 @@ import App from './App.jsx';
 export function render() {
   return renderToString(<App />);
 }
+
+export function renderWork(id) {
+  return renderToString(<App initialPath={`/work/${id}/`} />);
+}

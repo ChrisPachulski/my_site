@@ -4,11 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
-      // Reconcile saved display-mode before paint to avoid FOUC, then load the
-      // Orbitron display face only when the cyberpunk vibe survives. Office-hours
-      // never paints with Orbitron, so its ~30KB request is wasted there.
-      // data-vibe is opt-in here (not in static HTML) so office-hours users
-      // never paint cyberpunk styles. Same gate pattern as Orbitron.
+      // Match the saved display mode before paint. CSS loads the faces it uses.
       (function () {
         var html = document.documentElement;
         var mode = 'after-hours';
@@ -20,17 +16,10 @@
         } else {
           html.setAttribute('data-vibe', 'cyberpunk');
         }
-        if (html.getAttribute('data-vibe') === 'cyberpunk' && !document.getElementById('font-orbitron')) {
-          var link = document.createElement('link');
-          link.id = 'font-orbitron';
-          link.rel = 'stylesheet';
-          link.href = 'https://fonts.googleapis.com/css2?family=Orbitron:wght@600&display=swap';
-          document.head.appendChild(link);
-        }
       })();
     </script>
     <title>Chris Pachulski · Agent Systems &amp; Data Platforms</title>
-    <meta name="description" content="Chris Pachulski builds agent systems, verification gates, and production data platforms. Seven years shipping pipelines across five industries; Senior Economic Analyst at Wizards of the Coast." />
+    <meta name="description" content="Chris Pachulski on directing AI agents, auditing benchmarks and owning a production data pipeline at Wizards of the Coast." />
     <meta name="author" content="Chris Pachulski" />
     <meta name="google-site-verification" content="t96oPMXAfCC-MiQJTWs3kF3BJSrE1APlZGzQiyGasBs" />
     <link rel="canonical" href="https://chrispachulski.com/" />
@@ -41,17 +30,17 @@
 
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Chris Pachulski · Agent Systems &amp; Data Platforms" />
-    <meta property="og:description" content="Agent systems, data platforms, and the verification gates they have to pass." />
+    <meta property="og:description" content="Chris Pachulski on directing AI agents, auditing benchmarks and owning a production data pipeline at Wizards of the Coast." />
     <meta property="og:url" content="https://chrispachulski.com/" />
-    <meta property="og:image" content="https://chrispachulski.com/hero-portrait.jpg" />
-    <meta property="og:image:width" content="336" />
-    <meta property="og:image:height" content="508" />
-    <meta property="og:image:alt" content="Chris Pachulski portrait" />
+    <meta property="og:image" content="https://chrispachulski.com/og/home.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Chris Pachulski portfolio" />
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Chris Pachulski · Agent Systems &amp; Data Platforms" />
-    <meta name="twitter:description" content="Agent systems, data platforms, and the verification gates they have to pass." />
-    <meta name="twitter:image" content="https://chrispachulski.com/hero-portrait.jpg" />
+    <meta name="twitter:description" content="Chris Pachulski on directing AI agents, auditing benchmarks and owning a production data pipeline at Wizards of the Coast." />
+    <meta name="twitter:image" content="https://chrispachulski.com/og/home.png" />
 
     <script type="application/ld+json">
     {
@@ -73,9 +62,9 @@
     }
     </script>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2" />
   </head>
   <body>
     <div id="root"></div>

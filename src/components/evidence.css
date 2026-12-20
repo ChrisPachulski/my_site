@@ -1,0 +1,39 @@
+.hero-evidence .pi-cell svg { color: var(--accent); }
+.hero-evidence .pi-what { color: var(--ink-dim); overflow-wrap: anywhere; }
+.proof-head .name a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .15em; }
+.proof-head .name a:is(:focus-visible, :hover) { color: var(--fig); }
+.proof-head .name a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+@media (max-width: 420px) {
+  .hero-evidence.page-index { grid-template-columns: 1fr; }
+  .hero-evidence.page-index .pi-cell {
+    padding: 12px 0;
+    grid-template-columns: auto 1fr;
+    column-gap: 12px;
+    grid-template-rows: auto auto;
+    border-left: 0;
+  }
+  .hero-evidence .pi-cell + .pi-cell { border-top: 1px solid var(--line); }
+  .hero-evidence .pi-cell svg { grid-row: span 2; }
+}
+
+/* Keep the two primary actions together when the phone has room for both. */
+@media (max-width: 540px) {
+  .hero-actions .btn { padding-inline: 13px; gap: 7px; }
+}
+
+/* Use the width of the actual column, including the live room split. */
+.hero .hero-evidence.page-index { max-width: none; }
+.hero .hero-evidence .pi-what { font: 400 .9375rem/1.4 var(--sans); }
+@media (min-width: 90rem) {
+  :root:not([data-world-split]) main > section > .wrap { max-width: 1440px; }
+  #home .hero-lede { font-size: 1.25rem; line-height: 1.45; }
+  :root:not([data-world-split]) #home .hl-card { --hero-card-limit: min(500px, 53vh); }
+  :root:not([data-world-split]) #home .mtg-textbox { font-size: 1rem; }
+  #feature .feature-evidence, #feature .pipe, #feature .pipe .ss, .chapter .chapter-label { font-size: .875rem; }
+  .hero .hero-evidence .pi-label { font-size: 1.875rem; }
+  .hero .hero-evidence .pi-what { font-size: 1.0625rem; }
+  .hero .hero-actions :is(.btn, .hero-link), .nav .nav-links a, .nav .theme-switch { font-size: .875rem; }
+  #home .hero-headline .sub { font-size: .9375rem !important; }
+  main > section .section-lede, #about p:not(.section-label), #feature .feature-grid p.dim { font-size: 1.125rem; }
+  main .fact-list .fact > :nth-child(2), #skills .proof-tile .use { font-size: 1rem; }
+}

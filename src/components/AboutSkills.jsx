@@ -69,7 +69,7 @@ export function About() {
 // Skills: six skills, each drawn as its proof. A tile per skill carries its name, what it covers,
 // and its proof figure with the unit, and under the figure the proof itself in marks, one mark per
 // unit (src/lib/skillProof.js): fourteen packages, ten ticked criteria, five machines, a field of
-// 2,100 bench pairs, seven year segments running on, a release flag. Each tile's marks are its own
+// 2,100 bench pairs, marketplace marks, a release flag. Each tile's marks are its own
 // kind at its own scale, so nothing reads as a score or a ranking. The marks are aria-hidden: the
 // figure and unit are the text. Markup and marks render on the server, so with no script every
 // mark is there; with script the marks count in once as the grid scrolls into view (none with
@@ -197,7 +197,6 @@ export function Skills() {
   const rows = SKILLS.rows;
   const [cardRef, cardInView] = useInView(0.15);
   const [gridRef, gridInView] = useInView(0.25);
-  const live = useSyncExternalStore(watchLive, isLive, notLive);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   return (
     <section id="skills">
@@ -221,10 +220,10 @@ export function Skills() {
             </div>
             <ol ref={gridRef} className={`proof-grid${gridInView ? ' counted' : ''}`} id="skills-table">
               {rows.map((r, i) => (
-                <li className="proof-tile" key={r.name} data-kind={proofOf(r).kind} tabIndex={live ? 0 : undefined} {...hover('skills', 'row', i)}>
+                <li className="proof-tile" key={r.name} data-kind={proofOf(r).kind} {...hover('skills', 'row', i)}>
                   <div className="proof-head">
                     <span className="idx">{String(i + 1).padStart(2, '0')}</span>
-                    <h3 className="name">{r.name}</h3>
+                    <h3 className="name"><a href={r.href}>{r.name} <span aria-hidden="true">→</span></a></h3>
                   </div>
                   <div className="proof"><span className="fig">{r.fig}</span> <span className="unit">{r.unit}</span></div>
                   <ProofMarks row={r} id={uid + '-f' + i} />
@@ -294,6 +293,7 @@ export function Feature() {
                   </Fragment>
                 ))}
               </p>
+              <a className="hero-link mono" href="/work/mtgban/">Read the MTGBAN story →</a>
             </div>
             <div>
               <div

@@ -1,0 +1,298 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   IZZET CARDS — section-scale blue/red Izzet treatment for About + Skills
+   Mirrors the hero-card aura language at a larger scale. Blue-dominant on
+   About (izzet-blue), red-dominant on Skills (izzet-red). Breathing synced
+   with the hero-card at 7s, offset 3.5s between the two so they never peak
+   together.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.izzet-card {
+  position: relative;
+  padding: 56px clamp(28px, 4vw, 64px);
+  background:
+    linear-gradient(135deg,
+      color-mix(in oklab, var(--bg-card) 92%, transparent) 0%,
+      color-mix(in oklab, var(--bg-elev) 92%, transparent) 100%);
+  border: 1px solid var(--line-bright);
+  border-radius: 8px;
+  /* No `isolation: isolate` here: it made the card a stacking context, so the
+     z-index:-1 aura pseudos painted over the face and washed out the text in
+     both themes. See the parchment note below. */
+  /* Wide violet outer halo bridges the izzet blue/red bloom into the
+     site's default violet aurora, so the two palettes no longer meet
+     abruptly at the card edge. Halos only — no Y-offset drop shadow,
+     so the card sits in the page rather than floating above it. */
+  box-shadow:
+    0 0 180px 12px oklch(0.60 0.14 305 / 0.18),
+    0 0 300px 40px oklch(0.55 0.10 300 / 0.09);
+  overflow: visible;
+}
+
+/* Parchment: lighter frame, softer drop, dialed-down aura density so the
+   sapphire/fire blooms read as warm seal-glow against parchment instead of
+   bleeding to a muddy mid-tone.
+   Two compounding causes made the aura wash across the whole card face
+   instead of staying outside as a rim halo, and both are non-obvious:
+   (1) `.izzet-card` had `isolation: isolate`, which made the z-index:-1
+   aura pseudo-elements paint ON TOP of the card's own background instead of
+   behind it -- so the aura was never bleeding through a translucent face,
+   it was being painted directly over it. Dropping it (now in every theme)
+   removes that stacking context, so the pseudos paint beneath the card's own
+   background, where the near-opaque 99%/97% face alpha below genuinely
+   hides them (this alpha is load-bearing now; it was a no-op before).
+   (2) izzetBreath/izzetPulse (below) animate `opacity` at every keyframe
+   stop, and a running animation overrides any static `opacity` declared
+   elsewhere on that property for the animation's full duration -- so an
+   `opacity: 0.3`-style override on these pseudo-elements has never once
+   applied, in this rule or any prior version of it. Don't reach for that
+   property here; it's dead on arrival as long as the breath is running.
+   The keyframes scale by --aura-gain instead, which is what hover raises. */
+html[data-theme="light"] .izzet-card {
+  background:
+    linear-gradient(135deg,
+      color-mix(in oklab, var(--bg-card) 99%, transparent) 0%,
+      color-mix(in oklab, var(--bg-elev) 97%, transparent) 100%);
+  box-shadow:
+    0 0 140px 10px oklch(0.78 0.12 305 / 0.10),
+    0 0 220px 32px oklch(0.78 0.10 280 / 0.06);
+}
+html[data-theme="light"] .izzet-card.izzet-blue::before,
+html[data-theme="light"] .izzet-card.izzet-red::before {
+  inset: -16px;
+  filter: blur(20px);
+}
+html[data-theme="light"] .izzet-card.izzet-blue::after,
+html[data-theme="light"] .izzet-card.izzet-red::after {
+  inset: -16px;
+  filter: blur(14px);
+}
+@media (max-width: 700px) {
+  .izzet-card { padding: 36px 22px; }
+  /* Pull the bloom way in on mobile. Stacked About + Skills cards would
+     otherwise flood the whole column with violet from their desktop halos.
+     The aura pseudo-elements get the same treatment after the variant rules
+     below, which would otherwise out-rank it. */
+  .izzet-card {
+    box-shadow: 0 0 60px 0 oklch(0.60 0.14 305 / 0.18);
+  }
+}
+.izzet-card::before,
+.izzet-card::after {
+  content: "";
+  position: absolute;
+  inset: -56px;
+  border-radius: 20px;
+  z-index: -1;
+  pointer-events: none;
+  filter: blur(46px);
+  transition: opacity 0.6s ease, --aura-gain 0.6s ease;
+}
+
+/* BLUE-DOMINANT (About) — sapphire halo fading through violet into the
+   site's purple aurora. Outer band is deliberately violet-dominant so the
+   transition to non-izzet sections feels continuous. */
+.izzet-card.izzet-blue::before {
+  background: linear-gradient(135deg,
+    oklch(0.70 0.22 250 / 0.80) 0%,
+    oklch(0.70 0.22 250 / 0.65) 40%,
+    oklch(0.66 0.19 280 / 0.55) 62%,
+    oklch(0.62 0.16 300 / 0.42) 82%,
+    oklch(0.58 0.13 310 / 0.22) 100%);
+  opacity: 0.42;
+  animation: izzetBreath 7s ease-in-out infinite;
+}
+.izzet-card.izzet-blue::after {
+  background: radial-gradient(ellipse at 95% 5%,
+    oklch(0.70 0.22 250 / 0.55) 0%,
+    oklch(0.68 0.18 285 / 0.28) 45%,
+    oklch(0.60 0.14 305 / 0.10) 75%,
+    transparent 90%);
+  filter: blur(30px);
+  opacity: 0.45;
+  animation: izzetPulse 9s ease-out infinite;
+}
+
+/* RED-DOMINANT (Skills) — fire bloom anchored in a corner, with a violet
+   midband kicker that carries the palette toward the site's purple aurora
+   at the outer edge. Breathing offset 3.5s so it never peaks with About. */
+.izzet-card.izzet-red::before {
+  background: linear-gradient(135deg,
+    oklch(0.68 0.25 28  / 0.50) 0%,
+    oklch(0.66 0.18 320 / 0.60) 22%,
+    oklch(0.68 0.25 28  / 0.85) 48%,
+    oklch(0.64 0.17 310 / 0.55) 78%,
+    oklch(0.58 0.13 305 / 0.28) 100%);
+  opacity: 0.48;
+  animation: izzetBreath 7s ease-in-out infinite;
+  animation-delay: -3.5s;
+}
+.izzet-card.izzet-red::after {
+  background: radial-gradient(ellipse at 5% 95%,
+    oklch(0.68 0.25 28  / 0.60) 0%,
+    oklch(0.65 0.18 320 / 0.28) 40%,
+    oklch(0.60 0.14 305 / 0.12) 72%,
+    transparent 90%);
+  filter: blur(30px);
+  opacity: 0.52;
+  animation: izzetPulse 9s ease-out infinite;
+  animation-delay: -4.5s;
+}
+
+@media (max-width: 700px) {
+  .izzet-card.izzet-blue::before, .izzet-card.izzet-blue::after,
+  .izzet-card.izzet-red::before,  .izzet-card.izzet-red::after {
+    inset: -18px;
+    border-radius: 12px;
+    filter: blur(22px);
+  }
+}
+
+/* Hover multiplier for the aura keyframes below: a running animation owns
+   opacity, so hover scales the keyframes rather than setting opacity.
+   Registered so the change eases in with the 0.6s opacity transition. */
+@property --aura-gain { syntax: '<number>'; inherits: false; initial-value: 1; }
+
+/* Slow breathing — matches mtgAuraA cadence (7s) with a brief hiccup mid-cycle */
+@keyframes izzetBreath {
+  0%   { opacity: calc(0.70 * var(--aura-gain, 1)); transform: scale(1); }
+  30%  { opacity: calc(0.86 * var(--aura-gain, 1)); transform: scale(1); }
+  47%  { opacity: calc(0.96 * var(--aura-gain, 1)); transform: scale(1); }
+  49%  { opacity: 1;                                transform: scale(1.012); }
+  52%  { opacity: 1;                                transform: scale(1); }
+  70%  { opacity: calc(0.86 * var(--aura-gain, 1)); transform: scale(1); }
+  100% { opacity: calc(0.70 * var(--aura-gain, 1)); transform: scale(1); }
+}
+/* Opacity-only breath, matched to mtgAuraA's discipline. The izzet-card
+   already pairs an inner breath (izzetBreath) with this outer bloom; both
+   stay color-only so the two-aura promise in DESIGN.md §1 holds. */
+@keyframes izzetPulse {
+  0%   { opacity: calc(0.75 * var(--aura-gain, 1)); }
+  60%  { opacity: calc(0.30 * var(--aura-gain, 1)); }
+  100% { opacity: 0; }
+}
+
+/* Summoning seal — rectangle outline that draws in when the card scrolls into view.
+   Uses pathLength=1 so stroke-dasharray/offset are aspect-ratio-agnostic. */
+.izzet-card .izzet-seal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+}
+.izzet-card .izzet-seal rect {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 2.2s cubic-bezier(.4,0,.2,1), opacity 0.8s ease;
+  opacity: 0;
+}
+.izzet-card.izzet-blue .izzet-seal rect { stroke: oklch(0.72 0.22 250); filter: drop-shadow(0 0 10px oklch(0.72 0.22 250 / 0.6)); }
+.izzet-card.izzet-red  .izzet-seal rect { stroke: oklch(0.72 0.25 28);  filter: drop-shadow(0 0 10px oklch(0.72 0.25 28  / 0.6)); }
+.izzet-card.in-view .izzet-seal rect { stroke-dashoffset: 0; opacity: 0.9; }
+
+/* Corner filigrees — four small squares in the corners, lit after the seal draws. */
+.izzet-card .izzet-corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.5s ease 1.8s, transform 0.6s cubic-bezier(.4,0,.2,1) 1.8s;
+  transform: scale(0.2);
+}
+.izzet-card .izzet-corner.tl { top: -6px; left: -6px;  border-top: 1.5px solid; border-left: 1.5px solid; }
+.izzet-card .izzet-corner.tr { top: -6px; right: -6px; border-top: 1.5px solid; border-right: 1.5px solid; }
+.izzet-card .izzet-corner.bl { bottom: -6px; left: -6px;  border-bottom: 1.5px solid; border-left: 1.5px solid; }
+.izzet-card .izzet-corner.br { bottom: -6px; right: -6px; border-bottom: 1.5px solid; border-right: 1.5px solid; }
+.izzet-card.izzet-blue .izzet-corner { color: oklch(0.78 0.22 250); filter: drop-shadow(0 0 6px oklch(0.72 0.22 250 / 0.7)); }
+.izzet-card.izzet-red  .izzet-corner { color: oklch(0.78 0.25 28);  filter: drop-shadow(0 0 6px oklch(0.72 0.25 28  / 0.7)); }
+.izzet-card.in-view .izzet-corner { opacity: 1; transform: scale(1); }
+
+/* Fact-list inside izzet card — hover marker animates to the card's dominant hue. */
+html[data-vibe="cyberpunk"] .izzet-card.izzet-blue .fact-list .fact::before { background: oklch(0.72 0.22 250); box-shadow: 0 0 10px oklch(0.72 0.22 250); }
+html[data-vibe="cyberpunk"] .izzet-card.izzet-red  .fact-list .fact::before { background: oklch(0.72 0.25 28);  box-shadow: 0 0 10px oklch(0.72 0.25 28); }
+html[data-vibe="cyberpunk"] .izzet-card.izzet-blue .fact-list .fact:hover { color: oklch(0.88 0.12 250); }
+html[data-vibe="cyberpunk"] .izzet-card.izzet-red  .fact-list .fact:hover { color: oklch(0.88 0.14 28); }
+
+/* The about section already has padding; the card adds its own frame so tighten section padding */
+.about .izzet-card,
+section .izzet-card { margin-top: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .izzet-card::before,
+  .izzet-card::after { animation: none !important; }
+  .izzet-card .izzet-seal rect { transition: none; stroke-dashoffset: 0; opacity: 0.9; }
+  .izzet-card .izzet-corner { transition: none; opacity: 1; transform: none; }
+}
+
+/* The proof grid inside the Izzet red card, after hours: a dark specimen sheet ruled in fire, the
+   figures and marks burning with a soft glow, the index in sapphire (the Izzet pair). */
+html[data-vibe="cyberpunk"] .izzet-card .proof-grid {
+  --mark: oklch(0.74 0.19 32);
+  --mark-hot: oklch(0.86 0.17 40);
+  --fig: oklch(0.86 0.16 30);
+  background: oklch(0.72 0.25 28 / 0.22);
+  border-color: oklch(0.72 0.25 28 / 0.38);
+  border-radius: 6px;
+  box-shadow: 0 0 42px oklch(0.68 0.25 28 / 0.15);
+}
+html[data-vibe="cyberpunk"] .izzet-card .proof-tile { background: color-mix(in oklab, #0a0806 82%, transparent); }
+html[data-vibe="cyberpunk"] .izzet-card .proof-tile:is(:hover, :focus-visible) {
+  background: linear-gradient(160deg, oklch(0.72 0.22 250 / 0.10) 0%, color-mix(in oklab, #0a0806 82%, transparent) 45%, oklch(0.72 0.25 28 / 0.12) 100%);
+  box-shadow: inset 0 0 0 1px oklch(0.72 0.25 28 / 0.55), 0 0 26px -8px oklch(0.72 0.25 28 / 0.6);
+}
+html[data-vibe="cyberpunk"] .izzet-card .proof-head .idx { color: oklch(0.74 0.20 250); }
+html[data-vibe="cyberpunk"] .izzet-card .proof-head .name { color: oklch(0.96 0.03 60); }
+html[data-vibe="cyberpunk"] .izzet-card .proof-tile .use,
+html[data-vibe="cyberpunk"] .izzet-card .proof-tile .proof .unit { color: oklch(0.82 0.04 60); }
+html[data-vibe="cyberpunk"] .izzet-card .proof-tile .proof .fig { text-shadow: 0 0 10px oklch(0.80 0.22 28 / 0.45); }
+html[data-vibe="cyberpunk"] .izzet-card .proof-tile:is(:hover, :focus-visible) .proof-marks { filter: drop-shadow(0 0 3px oklch(0.75 0.22 30 / 0.7)); }
+
+
+/* Slightly intensify the card's own dominant-side aura when hovered — signals interactivity.
+   opacity applies only when the breath is off (reduced motion); --aura-gain
+   applies the same rise (hover / rest opacity) to the running keyframes. */
+.izzet-card.izzet-blue:hover::before { opacity: 0.72; --aura-gain: 1.71; }
+.izzet-card.izzet-blue:hover::after  { opacity: 0.65; --aura-gain: 1.44; }
+.izzet-card.izzet-red:hover::before  { opacity: 1;    --aura-gain: 2.08; }
+.izzet-card.izzet-red:hover::after   { opacity: 0.6;  --aura-gain: 1.15; }
+
+/* Prose readability rescue — paragraphs inside either Izzet card need a bump
+   because the surrounding aura still adds a color bias that eats warm-gray.
+   Bumping to near-white with a warm-neutral bias on strong passages.
+   Note: .about is the section wrapping the card, NOT a descendant — selector
+   must target p directly inside the Izzet card. */
+html[data-vibe="cyberpunk"] .izzet-card p {
+  color: oklch(0.94 0.02 60);
+}
+html[data-vibe="cyberpunk"] .izzet-card p strong {
+  color: oklch(0.98 0.03 60);
+  font-weight: 500;
+}
+/* The Skills intro paragraph uses the global .dim class — override inside the card. */
+html[data-vibe="cyberpunk"] .izzet-card p.dim {
+  color: oklch(0.90 0.02 60);
+}
+/* Fact-list labels and values inside the blue card — pushed warmer/brighter so
+   they separate from the cool perimeter glow. */
+html[data-vibe="cyberpunk"] .izzet-card.izzet-blue .fact-list .fact > :first-child {
+  color: oklch(0.82 0.03 60);
+}
+html[data-vibe="cyberpunk"] .izzet-card.izzet-blue .fact-list .fact > :nth-child(2) {
+  color: oklch(0.94 0.02 60);
+}
+html[data-vibe="cyberpunk"] .izzet-card.izzet-blue .fact-list .fact .accent {
+  color: oklch(0.82 0.18 250);
+  text-shadow: 0 0 10px oklch(0.72 0.22 250 / 0.5);
+}
+
+/* Prerendered SEO body. createRoot().render() replaces #root children on
+   mount, so users never see this. The first-pass HTML crawler reads it for
+   indexing; the second-pass render sees the React UI instead. */
+.prerender-home { display: none; }

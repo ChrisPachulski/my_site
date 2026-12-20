@@ -65,7 +65,7 @@ export default function PostSearch({ query, onQuery, count, total, scope = null,
     focusNext.current = 'toggle';
     setOpened(false);
   };
-  const what = scope ? `Search ${scope} posts` : `Search ${total} posts`;
+  const what = scope ? `Search ${scope} posts` : 'Search by title, tag or year';
 
   return (
     <div className={`post-search${open ? ' open' : ''}${fixed ? ' fixed' : ''}`} hidden={hidden} role="search" aria-label={label}>

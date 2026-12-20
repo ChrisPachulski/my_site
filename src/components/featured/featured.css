@@ -678,3 +678,16 @@ html[data-theme="light"] .emerald-exchange-card .kraken-tentacle { filter: none;
 html[data-theme="light"] .emerald-exchange-card .kraken-gem-stroke,
 html[data-theme="light"] .emerald-exchange-card .kraken-gem-facet { stroke: oklch(0.25 0.06 158); }
 html[data-theme="light"] .emerald-exchange-card .exchange-marker__bracket { text-shadow: 0 0 14px var(--accent-soft); }
+
+.evergreen-card .cats { padding-inline-end: 4.5rem; }
+.evergreen-card code {
+  overflow-wrap: anywhere;
+  font: .875rem/1.6 var(--mono);
+}
+.evergreen-card mark {
+  background: var(--accent);
+  color: var(--bg);
+  padding: .1em .25em;
+}
+.evergreen-card p { margin: 0; font-size: .9375rem; line-height: 1.5; }
+.evergreen-card .meta span:last-child { margin-left: auto; color: var(--accent); }

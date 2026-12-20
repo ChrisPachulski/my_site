@@ -1,9 +1,7 @@
 import { CHAPTERS } from '../content/site.js';
 import './chapters.css';
 
-// Each section opens on its chapter's plate (chapters.css): the number at display size, the
-// section's own mono label, and its headline at poster scale. The hero's page index carries the
-// same numbers, so a visitor who jumps from it lands on the mark they chose.
+// Each section opens on its chapter's plate (chapters.css): a decorative numeral, a mono label and a headline.
 
 const BY_ID = Object.fromEntries(CHAPTERS.map((c) => [c.id, c]));
 // Sections whose document column sits on the left of the room's split: their numeral takes the
@@ -18,7 +16,7 @@ export function ChapterHead({ id, comment, as = 'h2', size, children }) {
   return (
     <header className={`chapter reveal${size ? ` chapter-${size}` : ''}`} data-num={NUM_END.has(id) ? 'end' : undefined}>
       <div className="chapter-mark">
-        {c.num && <span className="chapter-num" aria-hidden="true">{c.num}</span>}
+        {c.num && <span className="chapter-num" aria-hidden="true" data-number={c.num} />}
         <p className="section-label chapter-label">
           {c.num && <span className="num">{c.num}</span>}
           <span className="chapter-name">{'/ ' + c.label}</span>

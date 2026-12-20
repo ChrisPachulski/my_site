@@ -5,6 +5,8 @@ date: 2026-06-24T04:00:00.000Z
 
 # The Docs Said Yes, the Code Said No
 
+*Read the [benchmark correction](/writing/the-answer-key-was-in-the-id/) before using the scores below. A prompt identifier leaked the answer to the judge.*
+
 Your README was true the day you wrote it. Then a flag got renamed, a file moved, a function started returning something else — and the docs stayed exactly where they were. That's how documentation lies. Not by being wrong when written. By being left behind.
 
 I built a thing to catch that, and the first version was wrong in an instructive way. I spent a full day writing a real documentation scanner — parsers, tests, the works — and then deleted all of it the same day, because I'd built the wrong kind of thing. What replaced it is 213 lines of bash and a prompt. This is the field note on Evergreen, and on the lesson that the model *is* the engine, so stop building the engine.

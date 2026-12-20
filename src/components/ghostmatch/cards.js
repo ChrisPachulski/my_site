@@ -1,6 +1,6 @@
 /* Ghost Match card library.
    Every spell is a real Chris Pachulski project/experience reskinned as an Izzet card.
-   Opponent is "The Deadlines" — mono-W/B bureaucracy deck.
+   Opponent is "The Deadlines" - mono-W/B bureaucracy deck.
    Mana cost notation: 'U' blue, 'R' red, 'W' white, 'B' black, number = generic. */
 
 export const CARDS = {
@@ -8,7 +8,7 @@ export const CARDS = {
   'pacific-ocean': {
     id: 'pacific-ocean',
     name: 'Pacific Data Ocean',
-    type: 'Basic Land — Island',
+    type: 'Basic Land - Island',
     colors: ['U'],
     isLand: true,
     produces: ['U'],
@@ -18,7 +18,7 @@ export const CARDS = {
   'do-droplet': {
     id: 'do-droplet',
     name: 'Digital Ocean Droplet',
-    type: 'Basic Land — Mountain',
+    type: 'Basic Land - Mountain',
     colors: ['R'],
     isLand: true,
     produces: ['R'],
@@ -28,7 +28,7 @@ export const CARDS = {
   'snowflake': {
     id: 'snowflake',
     name: 'Snowflake Warehouse',
-    type: 'Land — Izzet Dual',
+    type: 'Land - Izzet Dual',
     colors: ['U', 'R'],
     isLand: true,
     produces: ['U', 'R'],
@@ -38,7 +38,7 @@ export const CARDS = {
   'bigquery': {
     id: 'bigquery',
     name: 'BigQuery Workspace',
-    type: 'Basic Land — Island',
+    type: 'Basic Land - Island',
     colors: ['U'],
     isLand: true,
     produces: ['U'],
@@ -49,7 +49,7 @@ export const CARDS = {
     id: 'toolkit',
     name: 'R & Python Toolkit',
     cost: ['1', 'U'],
-    type: 'Creature — Utility Construct',
+    type: 'Creature - Utility Construct',
     colors: ['U'],
     power: 2, toughness: 1,
     abilities: ['Haste'],
@@ -74,14 +74,14 @@ export const CARDS = {
     type: 'Sorcery',
     colors: ['U', 'R'],
     text: 'Draw two cards. ~ deals 3 damage to any target.',
-    flavor: '"AI did exactly what you asked — plus six things you didn\'t."',
+    flavor: '"AI did exactly what you asked - plus six things you didn\'t."',
     art: 'spark',
   },
   'mtgban': {
     id: 'mtgban',
     name: 'MTGBAN',
     cost: ['1', 'U', 'R'],
-    type: 'Legendary Artifact Creature — Engine',
+    type: 'Legendary Artifact Creature - Engine',
     colors: ['U', 'R'],
     power: 4, toughness: 4,
     abilities: [],
@@ -100,23 +100,11 @@ export const CARDS = {
     flavor: '"Stack of docs. clarity → dream → session-sounds."',
     art: 'swirl',
   },
-  'wizards-of-the-coast': {
-    id: 'wizards-of-the-coast',
-    name: 'Wizards of the Coast',
-    cost: ['2', 'U', 'R'],
-    type: 'Legendary Enchantment — Guild',
-    colors: ['U', 'R'],
-    text: 'Creatures you control get +3/+3 and gain haste and trample.',
-    flavor: '"Senior Economic Analyst. November 2025."',
-    art: 'guild',
-    legendary: true,
-  },
-
   /* ─── Opponent deck: The Deadlines ────────────────────────────── */
   'another-meeting': {
     id: 'another-meeting',
     name: 'Another Meeting',
-    type: 'Basic Land — Plains',
+    type: 'Basic Land - Plains',
     colors: ['W'],
     isLand: true,
     produces: ['W'],
@@ -126,7 +114,7 @@ export const CARDS = {
   'legacy-spreadsheet': {
     id: 'legacy-spreadsheet',
     name: 'Legacy Spreadsheet',
-    type: 'Basic Land — Swamp',
+    type: 'Basic Land - Swamp',
     colors: ['B'],
     isLand: true,
     produces: ['B'],
@@ -137,7 +125,7 @@ export const CARDS = {
     id: 'scope-creep',
     name: 'Scope Creep',
     cost: ['1', 'W'],
-    type: 'Creature — Specter',
+    type: 'Creature - Specter',
     colors: ['W'],
     power: 1, toughness: 1,
     text: 'Whenever ~ attacks, defending player adds one unplanned feature.',
@@ -148,7 +136,7 @@ export const CARDS = {
     id: 'meeting-overrun',
     name: 'Meeting Overrun',
     cost: ['2', 'W'],
-    type: 'Creature — Committee',
+    type: 'Creature - Committee',
     colors: ['W'],
     power: 3, toughness: 3,
     text: 'Combat will resume sometime later.',
@@ -169,7 +157,7 @@ export const CARDS = {
     id: 'undocumented-script',
     name: 'Undocumented Script',
     cost: ['2', 'B'],
-    type: 'Creature — Horror',
+    type: 'Creature - Horror',
     colors: ['B'],
     power: 4, toughness: 4,
     text: 'Nobody knows how ~ works and we cannot remove it.',

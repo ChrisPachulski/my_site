@@ -84,7 +84,7 @@ export default function MagicShowcaseCard({ compact = false, autoplayDelay = 500
           onFocus={restart}
           role="button"
           tabIndex={0}
-          aria-label="Magic card showcase — click or focus to replay"
+          aria-description="Activate to replay the card animation"
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); restart(); } }}
         >
           {/* ────── FRONT ────── */}

@@ -57,12 +57,8 @@ export const hero = [
 const MS = { down: 160, up: 300 };                                    // the lights going down and coming up (SPEC: 180 to 320 ms each)
 const HOLD_MS = 260;                                                 // the pointer's rest on a card before its pictures hang
 
-const kebab = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-
-function findProject(list, key) {
-  if (key === null || key === undefined || key === '') return -1;
-  const k = kebab(key);
-  return list.findIndex((p) => p.title === key || kebab(p.title) === k);
+function findProject(list, id) {
+  return id ? list.findIndex((p) => p.id === id) : -1;
 }
 
 // ---- the layout ----
@@ -244,7 +240,8 @@ export async function build(ctx) {
     const out = [];
     for (const s of shots) {
       if (out.length >= SHOWN) break;
-      const img = await loadImage(ctx.asset(s.src));
+      const preview = s.preview && await loadImage(ctx.asset(s.preview));
+      const img = preview || await loadImage(ctx.asset(s.src));
       if (img && img.naturalWidth > 0 && !(cover && sameAs(cover, img))) out.push({ s, img });
     }
     if (!out.length && cover) out.push({ s: { src: project.cover, caption: '' }, img: cover });
@@ -477,5 +474,10 @@ export async function build(ctx) {
     }
   }
   g.userData.update = update;
+  g.userData.stopUpdates = () => {
+    clearTimeout(hoverTimer);
+    token += 1; // Discard any image load still in flight.
+    settle(); // Put a mid-transition hang back on the scene for disposal.
+  };
   return g;
 }

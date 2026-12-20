@@ -1,14 +1,7 @@
-// Station resume: Resume, Experience view. The document camera looks at the career graph over the
-// door: the page beside it is the log as a list (newest first, bullets); the graph is the same
-// seven commits to scale in time, which a list cannot show, and above all when more than one role
-// ran at once. Each role is a bar as long as the job lasted on one time axis running up the panel;
-// HEAD's line is one column, its roles one above the other, and the roles that ran beside it stand
-// in columns of their own to its right (MTGBAN from 2017 beside every day job, the Mozilla contract
-// inside Ad.Net's last months). The stretches with two or three bars side by side are lit: a wash
-// across the face, a bracket down its right edge, and "2 at once" with its span and length, "3 at
-// once" at its months. Each bar carries its company and dates (MTGBAN's set large in the empty years
-// beside its foot, Mozilla's above its short bar); the years run down the left; the education
-// entries sit right of the side columns at their years. The commit the page points at lights its bar.
+// The career graph above the door shows paid roles and education over time.
+// The Mozilla contract occupies its own lane during the Ad.Net role.
+// The highlighted bracket is the length of the overlap, even when the
+// annotation needs more vertical space than those months occupy.
 //
 // Walk mode keeps the helix as the log on its own scale: each of its seven
 // landings carries a parapet plaque inscribed with one commit (hash, role, company, dates), the
@@ -70,10 +63,10 @@ export const hero = [
 ];
 
 export const notes = {
-  see: 'Over the door, the career graph: a slab rising from the door\'s head through the cornice, time running up its face to scale from 2017 to now. Each role is a bar as long as the job lasted, with its company and dates: HEAD\'s line in the widest column, one role above the next; MTGBAN in a narrow column beside it from 2017 to 2025, its name and dates set large beside the bar\'s foot in the years before the first day job; the Mozilla contract in a third column in 2024, its words above its bar on a violet staff rising from it. Where two or three bars stand side by side the face is washed violet and a lit bracket runs down the right edge, with "2 at once", its span and its length beside it and "3 at once" set against the bracket at the 2024 months. The years run down the left, and the two degrees sit right of the side columns at their years. While the camera is on the graph, the frieze segments either side of the door step out (docHide). In walk mode the helical gallery reads as the git log: seven parapet plaques climb the wall from SW to SE, one commit each, oldest (a1f3e4c, MTGBAN) first; HEAD c0ffee1 at the top carries a violet node lit mid-pulse, and the chartreuse trace runs the rail between the nodes.',
+  see: 'The timeline covers the degree years and employment from Arizona Beverages to the current role. A violet bracket tracks the Mozilla contract beside Ad.Net. Walk mode keeps one plaque per job on the helical gallery, with HEAD at the top.',
   input: 'The commit the page points at or focuses lights its bar on the graph (HEAD when none), and its plaque on the gallery. Climb the stair or glide landing to landing with the nav; F or a click at a plaque opens that commit card from the Resume section. HEAD pulses only while the visitor is on the gallery or the Resume section is in view.',
   modelled: 'One plaque mount in Blender (world-models/resume-plaque.py), placed on all seven landings: the curved stone body, a two-step frame round the room face, a coping under the rail and a stepped foot with the violet hairline. The inscriptions are canvas textures; the code-built slab stands in when the model does not load. Nodes, pulse rings and the stele stay code-built; the gallery, rail and trace stay the shell.',
-  content: 'The graph: src/content/site.js EXPERIENCE (hash, company, dates as the page prints them) and EDUCATION (the degree\'s short form, school, year); the stretches at once and their spans and lengths are computed from EXPERIENCE\'s dates (content.js overlaps()). The gallery: EXPERIENCE hash, role, company and dates for all seven commits, with "· (HEAD)" on the current one as the site prints it; the Resume h2 "Seven years of shipping." and the label "git log --oneline --graph career" on the stele.',
+  content: 'The graph: src/content/site.js EXPERIENCE (hash, company, dates as the page prints them) and EDUCATION (the degree\'s short form, school, year); the stretches at once and their spans and lengths are computed from EXPERIENCE\'s dates (content.js overlaps()). The gallery: EXPERIENCE hash, role, company and dates for all seven commits, with "· (HEAD)" on the current one as the site prints it; the current Resume heading and the label "git log --oneline --graph career" on the stele.',
   fallback: 'The Resume section unchanged; the still frame shows the helix with its plaques from the floor.',
 };
 
@@ -334,7 +327,9 @@ function buildGraph(ctx, parent) {
 
   const W = GRAPH.w;
   const V = GRAPH.y1 - GRAPH.y0;
-  const T0 = Math.floor(Math.min(...lanes.map((l) => l.from))) - 0.04;
+  // The first degree can predate the earliest employer.
+  const educationYears = (content.resume.education ?? []).map(e => Number(e.time)).filter(year => year > 0);
+  const T0 = Math.floor(Math.min(...educationYears, ...lanes.map((l) => l.from))) - 0.04;
   const T1 = now + 0.06;
   const PV = 0.1;                                                     // clear stone at the head and foot
   const vOf = (t) => PV + ((t - T0) / (T1 - T0)) * (V - 2 * PV);
@@ -424,8 +419,7 @@ function buildGraph(ctx, parent) {
     items.push({ c, l, col, v0, v1, L, k: 0 });
   }
   // A bar too narrow for its words carries them outside. Where HEAD's column is empty beside the
-  // bar's start, they are set large there, their right edge against the bar's foot (MTGBAN's
-  // years before the first day job). Otherwise they stand above the bar on a violet staff that rises
+  // start of that bar, they sit beside it. Otherwise they stand above the bar on a staff that rises
   // from its top, from its column across to the bracket.
   const trunkCol = cols.get(0);
   const trunkBusy = (a, b) => items.some((y) => y.l.lane === 0 && y.v0 < b && y.v1 > a);
@@ -467,7 +461,10 @@ function buildGraph(ctx, parent) {
   if (span) {
     const n2 = Math.min(...runs.map((r) => r.n));
     const dates = monthOf(span.from) + ' to ' + monthOf(span.to, true);
-    const dateLines = wOf(dates, FONT.date(S2.date)) <= stripW ? [dates] : dates.split(/(?<=\sto)\s/);
+    // A concurrent contract may already label exactly this span. In that
+    // case the bracket adds only the count and duration.
+    const alreadyLabeled = lanes.some(l => l.from === span.from && l.to === span.to);
+    const dateLines = alreadyLabeled ? [] : wOf(dates, FONT.date(S2.date)) <= stripW ? [dates] : dates.split(/(?<=\sto)\s/);
     const len = lengthOf(span.to - span.from);
     if (wOf(len, FONT.sans(S2.len)) > stripW) S2.len = Math.max(0.135, (S2.len * stripW) / wOf(len, FONT.sans(S2.len)));
     const lenLines = wOf(len, FONT.sans(S2.len)) <= stripW ? [len] : wrapM(len, FONT.sans(S2.len), stripW);
@@ -485,7 +482,10 @@ function buildGraph(ctx, parent) {
       lo = Math.max(lo, b1);
     }
     const mid = best ? (best[0] + best[1]) / 2 : (vOf(span.from) + top) / 2;
-    block = { n: n2, dateLines, lenLines, h, top: V - (mid + h / 2) };
+    // For a short overlap, keep the label below the contract's name.
+    // Only the bracket and wash encode duration.
+    const upper = best ? Math.min(best[1], mid + h / 2) : top;
+    block = { n: n2, dateLines, lenLines, h, top: V - Math.max(h, upper) };
   }
 
   // The slab's face: a hairline where each year starts and its numeral in its band; the span's wash

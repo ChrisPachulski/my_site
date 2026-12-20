@@ -1,0 +1,50 @@
+/* ═══════ FORCED COLORS (Windows High Contrast) ═══════ */
+/* Forced colors drops box-shadow and author colors, which is all most focus,
+   and selection styles here use. Restore system-colored stand-ins. */
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px !important; }
+  html[data-vibe="cyberpunk"] .btn:focus-visible { outline-offset: -4px !important; }  /* inside the clip-path */
+  .theme-switch-seg.active {
+    forced-color-adjust: none;
+    background: Highlight !important; color: HighlightText !important;
+    box-shadow: none !important; text-shadow: none !important;
+  }
+}
+
+/* ═══════ TOUCH TARGETS ═══════ */
+/* On a coarse pointer every small control gets a hit area of at least
+   44 x 44 px without changing what is drawn or the layout: an invisible
+   ::after centred on the control reaches past its visible box. The two mode
+   segments sit side by side, so each reaches outward only (After hours to the
+   left, Office hours to the right) and their areas meet without overlapping. */
+@media (pointer: coarse) {
+  :is(.nav .brand, .cta, .resume-toggle button, .fact-list .fact a, .article-back, .article-foot-back, .shot-nav button) { position: relative; }
+  /* :where keeps these at a pseudo-element's weight, so the mode segments'
+     one-sided areas below win without a specificity contest. */
+  :where(.nav .brand, .cta, .resume-toggle button, .fact-list .fact a, .article-back, .article-foot-back, .skip-link, .theme-switch-seg, .shot-nav button, .article-modal-close)::after {
+    content: "";
+    position: absolute;
+    top: 50%; left: 50%;
+    width: max(100%, 44px); height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  .theme-switch-seg::after { width: auto; transform: translateY(-50%); }
+  .theme-switch-seg:first-of-type::after { left: min(0px, calc(100% - 44px)); right: 0; }
+  .theme-switch-seg:last-of-type::after { left: 0; right: min(0px, calc(100% - 44px)); }
+}
+
+/* ═══════ PRINT ═══════ */
+@media print {
+  /* Printing never fires the reveal observer, so unscrolled sections would
+     print blank. */
+  .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+  /* Screen-only chrome: the fixed nav (and the skip link inside it) would be
+     stamped over the text of every printed page. */
+  .nav, .article-modal-close, .article-toc, .article-more { display: none !important; }
+  .article-shell { padding-top: 0; }
+  .article-shell ~ .contact { display: none; }
+  /* Paper cannot scroll: wrap long code lines and show whole tables. */
+  .article-content pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; }
+  .article-content .table-scroll,
+  .article-content > table { overflow: visible; }
+}

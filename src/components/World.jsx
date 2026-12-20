@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { LIVE_MEDIA, FORCED_MEDIA, roomMode } from '../world/eligibility.js';
 import { subscribe, snapshot } from '../world/bridge.js';
 
 // The room behind the page. Client-only: App mounts this lazily after hydration, so the server
 // render and the first client render never contain it. It decides what this visitor gets and
 // marks <html data-world> for the page's world.css:
 //
-//   live   WebGL2 without a major performance caveat, a viewport at least MIN_WIDTH wide, a fine
+//   live   WebGL2 without a major performance caveat, a viewport at least 1040 px wide, a fine
 //          pointer and no reduced-motion preference: the real-time room, its chunks fetched now
 //   still  small or coarse-pointer screens, reduced motion, or WebGL2 only in software: one
 //          prerendered frame of the room, set as --world-still for world.css to draw
@@ -18,7 +19,6 @@ import { subscribe, snapshot } from '../world/bridge.js';
 // chunk, fetched on the first request to enter or a #walk URL; while it is on the rail is ignored
 // (docking a section changes the page's height), and it is picked up again when walk mode ends.
 
-const MIN_WIDTH = 1040;
 const NAV_H = 80;                                                   // the page's scroll-padding-top: a section has arrived when its top is under the nav
 const LEAD = 0.7;                                                   // the camera leaves for the next station over the last 70% of a viewport before it arrives
 const FADE_IN_MS = 700;
@@ -50,21 +50,6 @@ function webgl2() {
     // no WebGL2 at all
   }
   return 'none';
-}
-
-const QUERIES = {
-  wide: `(min-width: ${MIN_WIDTH}px)`,
-  fine: '(pointer: fine)',
-  still: '(prefers-reduced-motion: reduce)',
-  portrait: '(orientation: portrait)',
-  forced: '(forced-colors: active)',
-};
-
-function decide(gl) {
-  const m = (q) => window.matchMedia(q).matches;
-  if (gl === 'none' || m(QUERIES.forced)) return 'none';             // forced colours keep today's page (world.css is off there too)
-  if (gl === 'slow' || !m(QUERIES.wide) || !m(QUERIES.fine) || m(QUERIES.still)) return 'still';
-  return 'live';
 }
 
 // The document camera's place on its rail: a whole number while a section holds the screen, and
@@ -118,11 +103,6 @@ const onHand = (e) => {
   handAt = performance.now();
 };
 const HAND_EVENTS = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
-if (typeof window !== 'undefined') {                                // from the moment this chunk loads, for as long as the page lives
-  window.addEventListener('scroll', onAnyScroll, { passive: true });
-  HAND_EVENTS.forEach((t) => window.addEventListener(t, onHand, { passive: true, capture: true }));
-}
-
 // A link to one of the home page's sections (the nav's, the hero's buttons): its index, or -1.
 // The room side of the screen per section (SPEC Phase 8), from the page as it is: the viewport less
 // the nav and less the section's column (its .wrap), or less the scrim beside the column, solid
@@ -209,19 +189,31 @@ export default function World() {
 
   // Capability, decided once WebGL is probed, and again when the viewport or a preference changes.
   useEffect(() => {
-    const gl = webgl2();
-    const update = () => setKind(decide(gl));
+    const live = window.matchMedia(LIVE_MEDIA);
+    const forced = window.matchMedia(FORCED_MEDIA);
+    let gl;
+    const update = () => {
+      if (!forced.matches) gl ??= webgl2();
+      setKind(roomMode(gl, live.matches, forced.matches));
+    };
     update();
-    const lists = [QUERIES.wide, QUERIES.fine, QUERIES.still, QUERIES.forced].map((q) => window.matchMedia(q));
-    lists.forEach((l) => l.addEventListener('change', update));
-    return () => lists.forEach((l) => l.removeEventListener('change', update));
+    live.addEventListener('change', update);
+    forced.addEventListener('change', update);
+    window.addEventListener('scroll', onAnyScroll, { passive: true });
+    HAND_EVENTS.forEach((t) => window.addEventListener(t, onHand, { passive: true, capture: true }));
+    return () => {
+      live.removeEventListener('change', update);
+      forced.removeEventListener('change', update);
+      window.removeEventListener('scroll', onAnyScroll);
+      HAND_EVENTS.forEach((t) => window.removeEventListener(t, onHand, true));
+    };
   }, []);
 
   // data-world on <html>, and for the still its image by mode and orientation.
   useEffect(() => {
     const html = document.documentElement;
     if (kind === 'still') {
-      const portrait = window.matchMedia(QUERIES.portrait);
+      const portrait = window.matchMedia('(orientation: portrait)');
       const set = () => {
         html.style.setProperty('--world-still', STILL(modeOf(), portrait.matches ? 'portrait' : 'landscape'));
         html.setAttribute('data-world', 'still');
@@ -482,7 +474,8 @@ export default function World() {
         REACH.forEach((t) => document.addEventListener(t, onReach, { passive: true, capture: true }));
         offs.push(() => REACH.forEach((t) => document.removeEventListener(t, onReach, { capture: true })));
         setReady(true);
-        requestAnimationFrame(() => walkFromUrl({ push: false }));
+        const walkFrame = requestAnimationFrame(() => walkFromUrl({ push: false }));
+        offs.push(() => cancelAnimationFrame(walkFrame));
       })
       .catch(giveUp);
     return () => {

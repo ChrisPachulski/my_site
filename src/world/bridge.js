@@ -5,7 +5,7 @@
 //             eye {x, y, z} | null: the walker's eye in the room, from walk mode alone (walk.js)
 //   about     fact (row index | null)          skills    row (index | null)
 //   engine    step (index | null)              contact   focus (bool), sent (bool), name, email, msg (strings, as typed)
-//   projects  category (id), hover, open (slugify(title) | null)
+//   projects  category (id), hover, open (project id | null)
 //   resume    view ('experience' | 'education'), commit (hash | null)
 //   writing   hover (post slug | null), topic (topic id | null)
 const state = {};

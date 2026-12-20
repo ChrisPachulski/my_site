@@ -819,8 +819,7 @@ export function buildShell(ctx) {
   arcBlock(ent, FZ.architrave[2], R, 0, 360, FZ.architrave[0], FZ.architrave[1], 'inner top bottom');
   for (const [y0, y1, r0] of ROOM.cornice) arcBlock(ent, r0, R, 0, 360, y0, y1, 'inner top bottom');
   parts.cornice.add(ent.mesh(orderMat, 'cornice'));
-  const motto = String(ctx.content?.contact?.footer ?? '').split(' · ').find((t) => /built by hand/i.test(t));
-  if (!motto) throw new Error('shell: the frieze needs content.contact.footer with "Built by hand, ..." (src/world/content.js)');
+  const motto = ctx.content.contact.motto;
   const segLen = (FZ.r * Math.PI) / 4;
   const friezeMap = friezeTexture(motto.toUpperCase(), segLen, FZ.y1 - FZ.y0, L.friezeGround, L.cutInk, L.cutLip);
   const friezeMat = stone('#ffffff', { grain, halo: { color: violet, strength: L.cove * 0.2, height: 0.6, base: FZ.y1 } });

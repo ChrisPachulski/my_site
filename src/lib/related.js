@@ -1,11 +1,18 @@
 // "Keep reading" beside an article (Article.jsx) and on its prerendered page
 // (scripts/prerender-writing.mjs): the posts nearest this one, leaving out the
 // post itself and the older and newer posts its footer already links. Nearest
-// means most tags in common, then the same topic (topics.js), then the most
+// means an editorial follow-up first, then most tags in common, then the same topic (topics.js), then the most
 // title words in common, then the closest date.
+import { paths } from '../content/reading.js';
 import { CATALOG } from './catalog.js';
 import { topics } from './topics.js';
 import { words } from './findPosts.js';
+
+const followUps = new Map([
+  ...paths.map(([, first, , next]) => [first, next]),
+  ['docs-said-yes-code-said-no', 'the-answer-key-was-in-the-id'],
+  ['improve-while-i-sleep', 'the-gate-wins'],
+]);
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthOf = (p) => {
@@ -38,12 +45,13 @@ export function relatedPosts(post, n = KEEP_READING) {
     .map((p, order) => ({
       p,
       order,
+      followUp: Number(followUps.get(post.slug) === p.slug),
       tags: shared(tags, tagsOf(p)),
       topic: topic && topic !== 'other' && TOPIC_OF.get(p.slug) === topic ? 1 : 0,
       title: shared(title, titleWords(p)),
       gap: Math.abs(monthOf(p) - when),
     }))
-    .sort((a, b) => b.tags - a.tags || b.topic - a.topic || b.title - a.title || a.gap - b.gap || a.order - b.order)
+    .sort((a, b) => b.followUp - a.followUp || b.tags - a.tags || b.topic - a.topic || b.title - a.title || a.gap - b.gap || a.order - b.order)
     .slice(0, n)
     .map((x) => x.p);
 }
