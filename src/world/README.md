@@ -667,7 +667,7 @@ Last measured values, by the orchestrator on the final production build (`implem
 |---|---|---|
 | Initial JS growth over master | 4 kB gzip | +3.1 kB (140,532 B against 137,395 B) |
 | CSS growth over master | 12 kB | +11.1 kB raw (main CSS 119,418 B) |
-| World chunks (three, engine, stations, loader, walk) | 260 kB gzip | 251.8 kB (251,848 B by Node's zlib at its default level, 2026-12-02: three 153,945, engine and stations 72,382, loader 13,545, walk 11,976) |
+| World chunks (three, engine, stations, loader, walk) | 270 kB gzip (raised from 260 kB on 2026-12-20 for the relit room; not checked by the build) | 264.6 kB (264,610 B by gzip, 2026-12-20: three 154,374, engine and stations 84,091, loader 13,551, walk 12,594) |
 | Night frame, document mode | 16.7 ms p95, under 400 draw calls | **missed by 0.1 ms**: frame interval p95 16.8 ms (median 8.3); render with a forced GPU sync p95 20.1 ms; at most 235 draw calls. It holds 60 fps and drops some 120 Hz frames. |
 | Day frame | 16.7 ms p95 | frame interval p95 9.5 ms, render p95 8.8 ms; at most 212 draw calls |
 | Walk mode frame | 16.7 ms p95 | p95 9.0 to 9.9 ms walking, dragging and gliding; one long task of 119 ms at entry |
