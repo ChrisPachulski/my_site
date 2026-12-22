@@ -12,7 +12,8 @@
      data-walk="on"          walk mode is on. Absent in document mode. Nothing else is valid.
      data-walk-station="id"  the station the visitor is nearest, kept current while walking:
                              card, table, about, skills, engine, projects, resume, education,
-                             writing, contact or sky. The HUD shows its name, and on exit lands
+                             writing, contact, sky, or forecourt (outside the south door,
+                             src/world/village/). The HUD shows its name, and on exit lands
                              the page at that station's section. Keep it set until data-walk goes
                              (or remove both in the same task).
      data-walk-panel="id"    a station whose section is open as the docked panel: table, about,

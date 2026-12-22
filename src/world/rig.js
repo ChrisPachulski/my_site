@@ -2,15 +2,15 @@
 // converted exactly), the site's type families, stone and light materials, flat canvas signs and
 // the text helpers that draw on them. Station modules get all of this through ctx.rig.
 import {
-  ACESFilmicToneMapping, AdditiveBlending, BackSide, Box3, BoxGeometry, BufferAttribute,
+  ACESFilmicToneMapping, AdditiveBlending, AlwaysDepth, BackSide, Box3, BoxGeometry, BufferAttribute,
   BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry,
-  CylinderGeometry, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
+  CylinderGeometry, DepthTexture, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
   FogExp2, FramebufferTexture, FrontSide, Group, HalfFloatType, HemisphereLight, LatheGeometry,
   LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, NormalBlending,
-  Object3D, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, PointLight, Points,
-  Quaternion, Raycaster, RedFormat, RingGeometry, SRGBColorSpace, Scene, ShaderMaterial, Shape, ShapeGeometry,
-  SphereGeometry, SpotLight, Sprite, SpriteMaterial, TextureLoader, TorusGeometry, TubeGeometry,
-  Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
+  Object3D, OrthographicCamera, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, PointLight, Points,
+  Quaternion, Raycaster, RedFormat, RingGeometry, SRGBColorSpace, Scene, ShaderChunk, ShaderMaterial, Shape, ShapeGeometry,
+  Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, TextureLoader, TorusGeometry, TubeGeometry,
+  UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
@@ -20,15 +20,15 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 // handed round in ctx keeps all of three, about 45 kB gzip more). A member used anywhere in
 // src/world must be listed here: in development a missing one throws at its first use.
 const USED = {
-  ACESFilmicToneMapping, AdditiveBlending, BackSide, Box3, BoxGeometry, BufferAttribute,
+  ACESFilmicToneMapping, AdditiveBlending, AlwaysDepth, BackSide, Box3, BoxGeometry, BufferAttribute,
   BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry,
-  CylinderGeometry, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
+  CylinderGeometry, DepthTexture, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
   FogExp2, FramebufferTexture, FrontSide, Group, HalfFloatType, HemisphereLight, LatheGeometry,
   LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, NormalBlending,
-  Object3D, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, PointLight, Points,
-  Quaternion, Raycaster, RedFormat, RingGeometry, SRGBColorSpace, Scene, ShaderMaterial, Shape, ShapeGeometry,
-  SphereGeometry, SpotLight, Sprite, SpriteMaterial, TextureLoader, TorusGeometry, TubeGeometry,
-  Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
+  Object3D, OrthographicCamera, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, PointLight, Points,
+  Quaternion, Raycaster, RedFormat, RingGeometry, SRGBColorSpace, Scene, ShaderChunk, ShaderMaterial, Shape, ShapeGeometry,
+  Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, TextureLoader, TorusGeometry, TubeGeometry,
+  UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer,
 };
 const THREE = import.meta.env.DEV
   ? new Proxy(USED, {
@@ -621,6 +621,9 @@ export function bearing(deg) {
 // is reused. Bytes that do not start with gzip's magic are parsed as they are (a server that
 // decoded the file on the way). If the gzipped copy fails anywhere (fetch, no DecompressionStream,
 // gunzip, parse), the raw public/world/models/<name>.glb is tried once.
+//
+// loadGlb(path, raw) is the same load for a model outside that list (the village's): its scene
+// itself, shared and not to be changed, or null.
 const models = {};
 const rawModel = (name) => 'world/models/' + name + '.glb';
 async function modelBytes(path) {
@@ -631,12 +634,11 @@ async function modelBytes(path) {
   if (head[0] !== 0x1f || head[1] !== 0x8b) return bytes;
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
-function modelScene(name) {
-  return models[name] ??= import('three/addons/loaders/GLTFLoader.js')
+const modelScene = (name) => loadGlb(__WORLD_MODELS__[name] ?? rawModel(name), rawModel(name));
+export function loadGlb(path, raw) {
+  return models[raw] ??= import('three/addons/loaders/GLTFLoader.js')
     .then(async ({ GLTFLoader }) => {
-      const parse = async (path) => new GLTFLoader().parseAsync(await modelBytes(path), '');
-      const raw = rawModel(name);
-      const path = __WORLD_MODELS__[name] ?? raw;
+      const parse = async (from) => new GLTFLoader().parseAsync(await modelBytes(from), '');
       if (path === raw) return parse(raw);
       try {
         return await parse(path);

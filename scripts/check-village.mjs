@@ -1,0 +1,244 @@
+// The forecourt's behaviour (SPEC.md, "Gates", G3), driven in a headless browser against a running dev
+// server, in both registers: what a page load asks for, the walk out by keys and back, what stops the
+// visitor, the companion, the three keepers, a register switch outdoors, the frames drawn at rest.
+// Each check prints ok or FAILED with what it measured; the exit code is 1 if any failed.
+//
+//   node scripts/check-village.mjs [--url http://127.0.0.1:5191/] [--mode day|night]
+//
+// It needs the dev server ('npx vite --port 5191 --strictPort'): window.__walk and window.__village are
+// not in a build. Headless Chromium grants no pointer lock, so the mouse looks by its own travel, and
+// it draws few frames a second, so waits are for a state, not a time. CHROMIUM_PATH names the
+// browser; without it Playwright's own is used.
+import { chromium } from '@playwright/test';
+import process from 'node:process';
+import { BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PROPS } from '../src/world/village/plan.js';
+
+const args = process.argv.slice(2);
+const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
+const url = flag('url', 'http://127.0.0.1:5191/');
+const EXE = process.env.CHROMIUM_PATH || undefined;            // undefined: the browser Playwright installed
+const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'];
+const EYE = 1.6;
+const OF_VILLAGE = /\/world\/village\//;                             // its chunk's modules (src/world/village/) and its models (world/village/)
+
+let passed = 0;
+let failed = 0;
+function check(what, ok, seen = '') {
+  if (ok) passed += 1;
+  else failed += 1;
+  console.log((ok ? '  ok      ' : '  FAILED  ') + what + (seen === '' ? '' : ' (' + seen + ')'));
+}
+const f2 = (v) => Number(v).toFixed(2);
+
+async function run(browser, mode) {
+  console.log(mode);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  const asked = [];
+  page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text() + ' ' + (m.location()?.url ?? '')); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('request', (r) => { if (OF_VILLAGE.test(r.url())) asked.push(new URL(r.url()).pathname); });
+  await page.addInitScript((m) => localStorage.setItem('display-mode', m), mode === 'day' ? 'office-hours' : 'after-hours');
+
+  const state = () => page.evaluate(() => { const s = window.__walk.state(); return { x: s.x, z: s.z, yaw: s.yaw, level: s.level, stair: s.stair, eye: s.eyeY, near: s.near, speed: s.speed, gliding: s.gliding, panel: s.panel }; });
+  const probe = () => page.evaluate(() => window.__village.probe());
+  const until = (fn, arg = null, ms = 30000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+  // Set down somewhere, looking at a point at a height over the ground there.
+  const put = (x, z, to, up = 1.1) => page.evaluate(([px, pz, lx, lz, y]) => {
+    const g = window.__village.ground.height;
+    window.__walk.debug().run({ from: { x: px, z: pz, level: 'town', stair: false, pitch: Math.atan2(g(lz) + y - g(pz) - 1.6, Math.hypot(lx - px, lz - pz)) }, yaw: Math.atan2(px - lx, pz - lz), held: [], dt: 0, frames: 0 });
+  }, [x, z, to[0], to[1], up]);
+  // The view turned by the mouse, as a visitor turns it: across the room in strokes.
+  async function face(yaw) {
+    for (let i = 0; i < 24; i += 1) {
+      const off = await page.evaluate((to) => { const d = to - window.__walk.state().yaw; return Math.atan2(Math.sin(d), Math.cos(d)); }, yaw);
+      if (Math.abs(off) < 0.012) return;
+      const px = Math.max(-500, Math.min(500, -off / 0.0022));
+      await page.evaluate(() => document.querySelector('.world-stage canvas').dispatchEvent(new PointerEvent('pointerleave')));
+      await page.mouse.move(720 - px / 2, 500);
+      await page.mouse.move(720 + px / 2, 500, { steps: 4 });
+      await page.waitForTimeout(60);
+    }
+  }
+  // W held until the visitor is past a line, or stops getting nearer to it.
+  async function walk(there) {
+    await page.keyboard.down('KeyW');
+    let mark = null;                                                  // a place, and the frame it was seen on: stopped is eight frames in one place
+    for (let i = 0; i < 1200; i += 1) {
+      await page.waitForTimeout(25);
+      const s = { ...(await state()), frame: await page.evaluate(() => window.__world.stats().frames) };
+      if (there(s)) break;
+      if (!mark || Math.hypot(s.x - mark.x, s.z - mark.z) > 1e-3) mark = s;
+      else if (s.frame - mark.frame >= 8) break;
+    }
+    await page.keyboard.up('KeyW');
+    await until(() => window.__walk.state().speed === 0);
+    return state();
+  }
+
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  if (!(await until(() => document.documentElement.getAttribute('data-world') === 'live', null, 180000))) throw new Error('the room never came up');
+  // The whole page read, as a visitor who never walks would.
+  await page.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } window.scrollTo(0, 0); });
+  await page.waitForTimeout(1500);
+  check('a page load without walk mode asks for nothing of the village', asked.length === 0, asked.length + ' requests');
+  await page.locator('.walk-enter').click();
+  const built = await until(() => window.__village?.probe().built, null, 180000);
+  const glbs = asked.filter((p) => p.endsWith('.glb'));
+  check('entering walk mode loads its chunk and its models', built && asked.some((p) => p.endsWith('/village/index.js')) && glbs.length > 0, glbs.length + ' models, stand-ins for ' + ((await probe()).missing.join(' ') || 'none'));
+  check('the register is ' + mode, (await probe()).mode === mode);
+  await until(() => !window.__walk.state().gliding);
+  await page.waitForTimeout(1200);
+
+  // Out by keys: from the card, round to the door, through it, down the steps, to the fountain.
+  const start = await state();
+  await face(Math.PI);
+  const porch = await walk((s) => s.z > 20);
+  check('out through the door by keys', porch.level === 'town' && porch.z > 20, 'from z ' + f2(start.z) + ' to ' + f2(porch.z));
+  check('the eye on the porch is at eye height', Math.abs(porch.eye - EYE) < 0.02, f2(porch.eye) + ' m');
+  await page.evaluate(() => { const s = window.__walk.state(); window.__walk.debug().run({ from: { x: 0, z: s.z }, yaw: Math.PI, held: [], dt: 0, frames: 0 }); });
+  const well = await walk((s) => s.z > 60);
+  check('to the fountain, which stops the visitor', Math.abs(well.z - (FOUNTAIN.at[1] - FOUNTAIN.r)) < 1.2 || Math.hypot(well.x, well.z - FOUNTAIN.at[1]) < FOUNTAIN.r + 1.5, 'at ' + f2(well.x) + ', ' + f2(well.z));
+  check('the eye on the piazza is 0.45 m lower', Math.abs(porch.eye - well.eye + GROUND) < 0.02, f2(porch.eye - well.eye) + ' m');
+  check('the HUD names the place', (await page.locator('.walk-station-name').textContent()) === 'The forecourt');
+
+  // What stops a visitor at a run, by the walker's own strides.
+  const into = (x, z, tx, tz, held = ['KeyW', 'ShiftLeft']) => page.evaluate(([px, pz, lx, lz, keys]) => {
+    const d = window.__walk.debug();
+    const { steps } = d.run({ from: { x: px, z: pz, level: 'town', stair: false, pitch: 0 }, yaw: Math.atan2(px - lx, pz - lz), held: keys, dt: 1 / 30, frames: 60 });
+    const s = window.__walk.state();
+    return { x: s.x, z: s.z, level: s.level, steps: steps.length, clear: Math.min(...steps.map((p) => (p[2] === 'town' ? window.__village.clear(p[0], p[1]) : 1))) };
+  }, [x, z, tx, tz, held]);
+  const stall = PROPS.find((p) => p.model === 'stall');
+  const [cx, cz] = COLUMNS.at[2];
+  const runs = [
+    ['a column', await into(cx, cz + 6, cx, cz), (s) => s.z > cz + COLUMNS.base],
+    ['the fountain', await into(FOUNTAIN.at[0] + 0.01, FOUNTAIN.at[1] + 12, ...FOUNTAIN.at), (s) => Math.hypot(s.x - FOUNTAIN.at[0], s.z - FOUNTAIN.at[1]) > FOUNTAIN.r],
+    ['a building front (the counting house)', await into(20, 56, 40, 56), (s) => s.x < BOUNDS.x[1]],
+    ['a stall', await into(stall.at[0] + 6, stall.at[1], ...stall.at), (s) => Math.hypot(s.x - stall.at[0], s.z - stall.at[1]) > stall.r],
+    ['the south bound (the cart across the street)', await into(1, 74, 1, 99), (s) => s.z < BOUNDS.z[1]],
+    ['the north corner', await into(20, 34.6, 40, 34.6), (s) => s.x < BOUNDS.x[1]],
+    ['a wing beside the passage', await into(0, 19, 9, 19), (s) => s.x < 3.2],
+    ['a figure (the smith)', await into(20, 43.6, 24.2, 43.6), (s) => Math.hypot(s.x - 24.2, s.z - 43.6) > 0.34],
+  ];
+  for (const [name, s, held] of runs) check(name + ' stops the visitor', held(s) && s.clear > 0.3, 'at ' + f2(s.x) + ', ' + f2(s.z) + ', never nearer than ' + f2(s.clear) + ' m over ' + s.steps + ' steps');
+  const over = await page.evaluate(() => { const d = window.__walk.debug(); d.run({ from: { x: 5, z: 40, level: 'town', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 }); return window.__walk.state().eyeY; });
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Space');
+  const top = await page.evaluate(async () => { let y = 0; for (let i = 0; i < 40; i += 1) { y = Math.max(y, window.__walk.state().eyeY); await new Promise((r) => setTimeout(r, 25)); } return y; });
+  check('Space jumps outdoors', top - over > 0.4, f2(top - over) + ' m');
+
+  // Frames at rest: outdoors the figures idle, inside with the door behind only the halo breathes.
+  const rate = (ms) => page.evaluate(async (t) => { const a = window.__world.stats().frames; const t0 = performance.now(); await new Promise((r) => setTimeout(r, t)); return ((window.__world.stats().frames - a) * 1000) / (performance.now() - t0); }, ms);
+  await put(0, 40, [0, 60]);
+  await page.waitForTimeout(1200);
+  const outside = await rate(3000);
+  check('at rest outdoors at most 30 frames a second are drawn', outside > 3 && outside <= 31, f2(outside) + ' a second');
+
+  // The companion.
+  const pet = CAST.find((a) => a.verb === 'call');
+  await put(3.4, 41.6, pet.at, 0.35);
+  const call = await until(() => /call/i.test(document.querySelector('.walk-aim')?.textContent ?? ''), null, 8000);
+  check('"Call" shows with the companion under the dot', call, await page.evaluate(() => document.documentElement.getAttribute('data-walk-aim') ?? 'nothing'));
+  await page.keyboard.press('KeyF');
+  check('F calls it', (await probe()).companion.mode === 'follow');
+  await face(Math.PI * 1.25);
+  const from = await state();
+  const went = await walk((s) => Math.hypot(s.x - from.x, s.z - from.z) > 15);
+  const gone = Math.hypot(went.x - from.x, went.z - from.z);
+  await until(() => { const p = window.__village.probe().companion; const s = window.__walk.state(); return p.speed === 0 && Math.hypot(p.x - s.x, p.z - s.z) < 3; }, null, 6000);
+  const heel = await page.evaluate(() => { const p = window.__village.probe().companion; const s = window.__walk.state(); return { d: Math.hypot(p.x - s.x, p.z - s.z), clear: window.__village.ground.still(p.x, p.z) }; });
+  check('it follows: within 3 m once the visitor has gone 15 m', gone > 14 && heel.d < 3, f2(heel.d) + ' m behind after ' + f2(gone) + ' m');
+  const led = await until(() => window.__village.probe().companion.mode === 'lead', null, 12000);
+  const arrived = led && await until(() => {
+    const { companion: p, figures } = window.__village.probe();
+    const s = window.__walk.state();
+    return p.speed === 0 && figures.some((f) => f.keeper && Math.hypot(f.x - p.x, f.z - p.z) < 3) && Math.cos(p.yaw - Math.atan2(s.x - p.x, s.z - p.z)) > 0.9;
+  }, null, 40000);
+  const lead = await page.evaluate(() => { const v = window.__village.probe(); const p = v.companion; const near = v.figures.filter((f) => f.keeper).map((f) => ({ id: f.id, d: Math.hypot(f.x - p.x, f.z - p.z) })).sort((a, b) => a.d - b.d)[0]; const s = window.__walk.state(); return { ...near, back: Math.cos(p.yaw - Math.atan2(s.x - p.x, s.z - p.z)), clear: window.__village.ground.still(p.x, p.z) }; });
+  check('while the visitor stands it leads to a keeper, stops short and looks back', arrived && lead.d > 1 && lead.d < 3 && lead.back > 0.8, lead.id + ', ' + f2(lead.d) + ' m short');
+  check('it stands in nothing solid', heel.clear > 0.2 && lead.clear > 0.2, f2(Math.min(heel.clear, lead.clear)) + ' m clear');
+  await page.keyboard.press('KeyF');
+  const told = (await probe()).companion;
+  check('F again: it sits and stays', told.mode === 'sit', told.mode);
+
+  // The keepers.
+  const stands = { grandline: [-20.9, 64.5], recask: [20.6, 45.3], 'mortgage-ops': [22.7, 56.6] };
+  for (const [project, at] of Object.entries(stands)) {
+    const who = CAST.find((a) => a.keeper === project);
+    await put(...at, who.at, who.pose === 'sit' ? 0.75 : 1.15);
+    // Its own line over it, not the last keeper's: the centre is read again on the next frame drawn.
+    const ask = await until((id) => /ask/i.test(document.querySelector('.walk-aim')?.textContent ?? '') && window.__village.probe().line === id, who.id, 8000);
+    await page.keyboard.press('KeyF');
+    const open = await until((id) => document.documentElement.getAttribute('data-walk-panel') === 'projects' && document.querySelector('#portfolio [data-project-id="' + id + '"]')?.getAttribute('aria-expanded') === 'true', project, 8000);
+    const told2 = await page.evaluate(async () => (await import('/src/world/bridge.js')).snapshot().projects?.open ?? null);
+    check('"Ask" shows at ' + who.id + ', and F opens ' + project, ask && open && told2 === project, 'the bridge says ' + told2 + ' is open');
+    check(project + ' counts as met', (await probe()).companion.met.includes(project));
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Escape');                             // once: a second, with no panel open, would hand the visitor the cursor
+    check('Escape goes back to the piazza', await until(() => !document.documentElement.hasAttribute('data-walk-panel') && window.__walk.state().look === 'mouse', null, 8000));
+  }
+
+  // A register switch outdoors, and back.
+  await put(6, 45, [20, 60]);
+  await page.waitForTimeout(400);
+  for (const next of [mode === 'day' ? 'night' : 'day', mode]) {
+    const was = await state();
+    await page.getByRole('radio', { name: next === 'day' ? 'Office hours' : 'After hours' }).click({ force: true });
+    const swapped = await until((m) => window.__village.probe().mode === m && window.__village.probe().built, next, 90000);
+    await page.waitForTimeout(900);
+    const now = await state();
+    const v = await probe();
+    check('switched to ' + next + ' outdoors, the visitor stays put', swapped && now.level === 'town' && Math.hypot(now.x - was.x, now.z - was.z) < 0.01 && Math.abs(now.yaw - was.yaw) < 0.35 && v.seen, 'at ' + f2(now.x) + ', ' + f2(now.z));
+    check('  the companion is where it was told to stay', v.companion.mode === 'sit' && Math.hypot(v.companion.x - told.x, v.companion.z - told.z) < 0.01, v.figures.find((f) => f.id === 'companion')?.kind);
+  }
+
+  // Back in by keys, and up the stair.
+  await put(0, 36, [0, 10], 1.6);
+  await page.waitForTimeout(600);
+  const inside = await walk((s) => s.z < 9);
+  check('back in through the door by keys', inside.level === 'floor' && inside.z < 12.5 && Math.abs(inside.eye - EYE) < 0.02, 'at z ' + f2(inside.z) + ', eye ' + f2(inside.eye) + ' m');
+  const stair = await page.evaluate(() => {
+    const d = window.__walk.debug();
+    const u = d.lane.from + 1;
+    const span = d.span(u);
+    const r = (span[0] + span[1]) / 2;
+    const rad = Math.PI / 180;
+    let at = { x: Math.sin(u * rad) * r, z: -Math.cos(u * rad) * r, level: 'floor', stair: false, pitch: 0 };
+    for (let k = 0; k < 60; k += 1) {                                 // W held, the view kept along the wall
+      const b = (Math.atan2(at.x, -at.z) / rad + 360) % 360;
+      d.run({ from: at, yaw: Math.atan2(-Math.cos(b * rad), -Math.sin(b * rad)), held: ['KeyW'], dt: 1 / 60, frames: 8 });
+      const s = window.__walk.state();
+      at = { x: s.x, z: s.z, level: s.level, stair: s.stair, pitch: 0 };
+      if (s.level === 'path' && !s.stair) break;
+    }
+    return window.__walk.state();
+  });
+  check('the stair still climbs to the first landing', stair.level === 'path' && Math.abs(stair.eyeY - 6.6) < 0.15, 'eye ' + f2(stair.eyeY) + ' m');
+  await page.evaluate(() => window.__walk.debug().run({ from: { x: 0, z: 9, level: 'floor', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 }));
+  await page.waitForTimeout(1200);
+  const within = await rate(3000);
+  check('inside, the door behind, only the breath draws', within <= 13, f2(within) + ' a second');
+  // Home by the nav from the piazza, and out of walk mode from it.
+  await put(-12, 50, [0, 40]);
+  await page.locator('.nav a[href="/#about"]').first().click();
+  const home = await until(() => !window.__walk.state().gliding && window.__walk.state().near === 'about', null, 15000);
+  check('a nav link brings the visitor in from the piazza', home && (await state()).level === 'floor');
+  await put(0, 45, [0, 60]);
+  await page.locator('.walk-exit').click();
+  await until(() => !document.documentElement.hasAttribute('data-walk'));
+  await page.waitForTimeout(900);
+  const shut = await page.evaluate(() => { const { scene } = window.__world.inspect(); return { drawn: scene.getObjectByName('village')?.visible ?? false, apron: scene.getObjectByName('door-apron').visible, near: window.__world.inspect().camera.near, masked: (() => { let n = 0; scene.traverse((o) => { if (o.layers.mask !== 1) n += 1; }); return n; })() }; });
+  check('back on the page nothing of the village is drawn and the room is whole', !shut.drawn && shut.apron && shut.near === 0.05 && shut.masked === 0, JSON.stringify(shut));
+  check('no console error, no fallback', errors.length === 0, errors.slice(0, 3).join(' | ').slice(0, 600) || '0');
+  await page.close();
+}
+
+const browser = await chromium.launch({ headless: true, executablePath: EXE, args: GPU });
+try {
+  for (const mode of flag('mode') ? [flag('mode')] : ['day', 'night']) await run(browser, mode);
+} finally {
+  await browser.close();
+}
+console.log((failed ? 'FAILED: ' + failed + ' of ' : 'passed all ') + (passed + failed) + ' checks');
+if (failed) process.exitCode = 1;

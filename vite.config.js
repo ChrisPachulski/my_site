@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -9,10 +9,21 @@ import react from '@vitejs/plugin-react'
 import { LIVE_MEDIA } from './src/world/eligibility.js'
 import { writingPrerender } from './scripts/prerender-writing.mjs'
 
+const ROOT = fileURLToPath(new URL('.', import.meta.url))
+const MODULES = fileURLToPath(new URL('./node_modules', import.meta.url))
+
 // The room's modelled props, by name: public/world/models is the one list. The engine starts every
 // one at once (__WORLD_MODELS__, rig.warmModels), and the head guess below preloads them.
 const MODELS_DIR = new URL('./public/world/models/', import.meta.url)
 const WORLD_MODELS = readdirSync(MODELS_DIR)
+  .filter((f) => f.endsWith('.glb'))
+  .map((f) => f.slice(0, -'.glb'.length))
+  .sort()
+
+// The village's (src/world/village/), read the same way: public/world/village is the one list. They are
+// fetched when walk mode is first entered (__VILLAGE_MODELS__, village/index.js), never preloaded.
+const VILLAGE_DIR = new URL('./public/world/village/', import.meta.url)
+const VILLAGE_MODELS = (existsSync(VILLAGE_DIR) ? readdirSync(VILLAGE_DIR) : [])
   .filter((f) => f.endsWith('.glb'))
   .map((f) => f.slice(0, -'.glb'.length))
   .sort()
@@ -22,10 +33,10 @@ const WORLD_MODELS = readdirSync(MODELS_DIR)
 // bytes under assets/, which netlify.toml caches for a year as immutable. rig.js fetches these and
 // gunzips them itself; the raw files stay in public/world/models (copied to dist/world/models) as
 // the fallback when that fails. Built only for 'vite build'; dev serves the raw files.
-const gzModels = () => Object.fromEntries(WORLD_MODELS.map((name) => {
-  const source = gzipSync(readFileSync(new URL(name + '.glb', MODELS_DIR)), { level: 9 })
+const gzModels = (names, dir, prefix = '') => Object.fromEntries(names.map((name) => {
+  const source = gzipSync(readFileSync(new URL(name + '.glb', dir)), { level: 9 })
   const hash = createHash('sha256').update(source).digest('hex').slice(0, 8)
-  return [name, { fileName: `assets/models/${name}-${hash}.glb.gz`, source }]
+  return [name, { fileName: `assets/models/${prefix}${name}-${hash}.glb.gz`, source }]
 }))
 
 // The room's split layout before the first paint (src/components/World.jsx, src/world/world.css):
@@ -99,7 +110,7 @@ const worldModelsGz = (gz) => ({
   apply: 'build',
   generateBundle() {
     if (this.environment.config.consumer !== 'client') return
-    for (const { fileName, source } of Object.values(gz)) this.emitFile({ type: 'asset', fileName, source })
+    for (const { fileName, source } of gz.flatMap((set) => Object.values(set))) this.emitFile({ type: 'asset', fileName, source })
   },
 })
 
@@ -125,12 +136,17 @@ const buildStamp = (sha) => ({
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => {
-  const gz = command === 'build' ? gzModels() : null
+  const gz = command === 'build' ? gzModels(WORLD_MODELS, MODELS_DIR) : null
+  const gzVillage = command === 'build' ? gzModels(VILLAGE_MODELS, VILLAGE_DIR, 'village-') : null
   // name -> URL path under base that rig.js fetches: the gzipped file in a build, the raw one in dev.
   const modelUrls = Object.fromEntries(WORLD_MODELS.map((name) => [name, gz ? gz[name].fileName : `world/models/${name}.glb`]))
+  const villageUrls = Object.fromEntries(VILLAGE_MODELS.map((name) => [name, gzVillage ? gzVillage[name].fileName : `world/village/${name}.glb`]))
   return {
-    plugins: [react(), splitGuess(modelUrls), ...(gz ? [worldModelsGz(gz), buildStamp(buildSha())] : []), writingPrerender()],
-    define: { __WORLD_MODELS__: JSON.stringify(modelUrls) },
+    plugins: [react(), splitGuess(modelUrls), ...(gz ? [worldModelsGz([gz, gzVillage]), buildStamp(buildSha())] : []), writingPrerender()],
+    define: { __WORLD_MODELS__: JSON.stringify(modelUrls), __VILLAGE_MODELS__: JSON.stringify(villageUrls) },
+    // A worktree may link node_modules from another checkout: the dev server may read the fonts' real
+    // files there too (render-world-stills.mjs does the same).
+    server: { fs: { allow: [ROOT, ...(existsSync(MODULES) ? [realpathSync(MODULES)] : [])] } },
     build: {
       rolldownOptions: {
         output: {

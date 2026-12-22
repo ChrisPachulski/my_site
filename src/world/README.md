@@ -26,6 +26,7 @@ below. This file describes what is in the code.
 | `src/world/walk.js` | Walk mode's controller, its own chunk. |
 | `src/components/WalkHud.jsx`, `src/world/walk.css` | Walk mode's page side: the entry control, the HUD, the docked panel. The seam between them and `walk.js` is written at the top of `walk.css`. |
 | `src/components/ghostmatch/table-state.js` | The match as the duelling table shows it, emitted by GhostMatch over the bridge. |
+| `src/world/village/` | The forecourt outside the south door, walk mode's alone and a chunk of its own (see [The village](#the-village)). |
 | `world-models/`, `scripts/build-world-models.mjs` | The Blender-modelled props: one script per prop, built to `public/world/models/<prop>.glb`. |
 | `scripts/render-world-stills.mjs` | Renders the fallback stills to `public/world/`. |
 | `scripts/check-world-content.mjs` | Runs `content.js`'s checks first in `npm run build`; content that would not fit fails the build. |
@@ -633,6 +634,83 @@ read development-only hooks and so need the dev server (`npx vite --port <port>`
     `cutsAtRest` was 0, including four runs at once under a load average of 21.
 
 Lint with `npx eslint src scripts`. The baseline is 17 problems, all from before the room.
+
+## The village
+
+Outside the south door, in walk mode only, is a forecourt: the Pantheon's front and porch, the steps,
+a piazza with a fountain, the buildings round it, and people. By day it is Roman; after hours the same plan
+is kept by animal folk and a wyrmling. It is `src/world/village/`, a chunk of its own that `walk.js`
+fetches, with its models, the first time walk mode is entered. The page without walk mode asks for none of it.
+
+| File | What it does |
+|---|---|
+| `plan.js` | The plan as plain data: the ground, the places, the props, the trees, the inlaid line, the cast. Node, the models and the engine read the same numbers. |
+| `paint.js` | What each `paint-` and `glow-` material is painted with, per register; `TUNED`, read first, holds what this renderer needed otherwise (the night's glows, the day's greens); the lights' colours and strengths. |
+| `index.js` | `createVillage(engine)`: builds a register's village (`build`), drives its frames, and answers what the centre of the view is on. |
+| `ground.js` | Where one may stand: the clearance to the nearest solid thing, computed from the plan, the height underfoot, and the way round. No three, no DOM. |
+| `companion.js` | What the dog, or the wyrmling, is doing. No three, no DOM. |
+| `batch.js`, `material.js` | Every still mesh gathered into seven, painted on their vertices, and the one material that draws them. |
+| `figures.js` | A figure from its jointed model: dressed, posed, one mesh whose parts are turned in the vertex shader. |
+| `standins.js` | A plain thing of the right size for a model that does not load. |
+
+**Into the room and out of it.** `engine.annex(make)` has the village built into the register on screen, and
+into each one built after it while walk mode is on, so a register switch, by the wipe or the crossfade, carries it as it
+carries the room. `engine.annex(null)` on leaving: registers built for the page go without. A register that has one
+keeps it, hidden, until it is freed. A village that fails to load or build is one `console.warn`; the door
+stays shut and shows the sky.
+
+**The room does not change for it.** Its meshes cast into none of the room's shadow maps, and its lights reach nothing
+inside. Seen from inside, it is drawn in the doorway and nowhere else: a drum round the room with the door cut out
+of it (`blind()`) is laid into the depth buffer before the town and taken out after it, so the slit windows still show
+the sky. The threshold's old apron (`door-apron`, `shell.js`) is hidden while walking, where the porch's paving lies. From
+outside, the room is drawn only where the door shows it (each mesh's sphere against the doorway's four planes, by
+`layers`), except on a frame that draws its shadow maps. Outdoors the card is told the visitor stands at the door:
+turning it would draw those maps with every step.
+
+**The ground.** Walking has a third level, `town`, beside the floor and the path. Its clearance comes from
+`ground.js`, read through the same `room()` as the grids, so sliding, jumping, running and the carried lamp are the room's own.
+The floor's grid is opened through the door's reveal once the village stands, and the two hand over at z 14.3, in
+the middle of it. The steps are a ramp from z 31.5 to 32.4. The nav's glides come in by the door; leaving walk mode from
+outdoors is a cut, since the camera's way back runs through a wall.
+
+**Light.** Fragments outdoors take the engine's lights as the room's stone does, and four things more, all uniforms of
+the register (`material.js`, `OPEN` in `index.js`):
+- the sun: the room's own directional light at 0.66 of its strength. By night there is a moon, in this shader alone;
+- a shadow map of the still geometry, 2048 square, drawn once when the register is built. Figures throw theirs as capsules,
+  worked out in the shader;
+- the open sky's fill, in place of most of the room's hemisphere light and environment;
+- every lantern, fire and node of the inlaid line. They are pool lights (`engine.js`, `POINT_SLOTS`), scored so that the
+  side of the door the visitor stands on comes first. What the pool is not carrying of a lantern is drawn by the
+  same law in the shader, so the count of lights never changes and none goes out as the slots change hands.
+
+By night light on a surface is bent under a ceiling, lower for strong colour (`BEND`, `material.js`), so what stands next to
+a lantern or a fire keeps its hue and stays out of the bloom; and a lamp is nearer white on a figure than on stone.
+
+The sky is the room's. As the visitor comes out through the porch it opens (`sky.js`, `open`): by day the dimmed low sky
+the slits need gives way to a bluer one.
+
+**Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
+second at rest; none while the tab is hidden. Inside with the door out of the frame, only the breath draws.
+
+**People.** Aim at a keeper within 7 m: the HUD says "Ask", and their project's own title question shows over them, drawn
+from `src/content`. F or a click opens the portfolio section as the docked panel with that project's case study open, and
+the keeper counts as met. Aim at the companion, up to 30 m off: "Call". It follows 2 m behind and to one side; when the
+visitor stands for 2 s it leads to the nearest keeper not yet met, stops 2 m short and looks back. F again, at it or at nothing
+outdoors, and it sits and stays. It waits on the porch while the visitor is in the room.
+
+**Models.** `world-models/village/`, built by `scripts/build-village-models.mjs` into `public/world/village/`. A model's
+top-level nodes `shell`, `day` and `night` say when they show; nodes named `lantern-<n>` and `ember-<n>` are lights. A build
+gzips them beside the room's (`vite.config.js`), and the head guess does not preload them. A new model needs only its name in `plan.js`.
+
+**Checks**, against a dev server (`npx vite --port 5191 --strictPort`), which has `window.__village` and `window.__walk`:
+- `node scripts/check-village.mjs`: both registers, 43 checks each: what a page load asks for, the walk out by keys and back,
+  what stops the visitor, the companion, the keepers, a register switch outdoors, frames at rest, leaving.
+- `node scripts/shoot-village.mjs <dir>`: eleven stands in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
+  triangles, for a person to judge.
+- `tests/unit/village.test.mjs`: the ground and the companion, in node.
+
+Measured on the dev server, 2026-12-21, at 2576 x 1079: 8 to 16 draw calls looking away from the room, at most 166 with it in
+view. The still geometry is 7 meshes. The chunk is 18.7 kB gzip.
 
 ## Sign textures and memory
 

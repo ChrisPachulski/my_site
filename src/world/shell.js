@@ -634,6 +634,7 @@ export function buildShell(ctx) {
     const dfloor = new THREE.Mesh(new THREE.PlaneGeometry(D.w, D.d + 6), stone(p.stone.floor, { rough: 0.6 }));
     dfloor.rotation.x = -Math.PI / 2;
     dfloor.position.set(0, -0.002, -(D.d + 6) / 2);
+    dfloor.name = 'door-apron';                                      // hidden while the village's own porch lies there (village/index.js)
     f.add(dfloor);
     // The threshold slab, and on its room edge one violet line, where the commit graph starts.
     f.updateMatrix();

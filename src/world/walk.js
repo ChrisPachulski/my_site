@@ -25,6 +25,11 @@
 //   walk.state()              where the visitor is, for probes
 //   walk.dispose()            walk mode off without touching history, every listener off
 //
+// Outside the south door is the village (src/world/village/, its own chunk, fetched on the first entry):
+// a third level, 'town', whose clearance is computed from its plan (village/ground.js) and read here
+// through the same room() as the grids. The floor's grid is opened through the door's reveal once the
+// village stands, and the two hand the visitor over at DOOR_HAND, in the middle of it.
+//
 // Collision is by footprint, never by mesh at run time. On the first entry the room's triangles at
 // body height are rasterized once, top down, into two 5 cm grids: the floor, and the path (the stair
 // and the gallery, whose own height follows the helix, so its band climbs with it). Each grid becomes
@@ -76,6 +81,9 @@ const REACH = 3.5;                                  // a station this near (metr
 const CLICK_REACH = 7;                              // F or a click acts on a station this near; further, it glides there
 const ENTER_MS = 900;
 const EXIT_MS = 700;
+const DOOR_HALF = ROOM.door.w / 2;                  // the south door, once the village stands outside it
+const DOOR_HAND = 14.3;                             // z in its reveal where the floor's grid hands over to the town's ground (village/ground.js DOOR.hand)
+const DOOR_LEG = [0, 12];                           // where a route between the two passes, on the floor's side
 const SEAT_MS = 700;
 const FREED = 300;                                  // ms after the browser lets the mouse go in which an Escape was the one that did it
 const CELL = 0.05;                                  // the footprint grids
@@ -87,6 +95,7 @@ const G = ROOM.gallery;
 const STAIR = ROOM.stair;
 const WALL = ROOM.radius - 0.03;
 const MOUTH = Math.sqrt(ROOM.radius ** 2 - (ROOM.bay.w / 2) ** 2);
+const MOUTH_Z = Math.sqrt(ROOM.radius ** 2 - (ROOM.door.w / 2) ** 2);   // where the door's reveal starts
 const PATH = { from: STAIR.from - 7.5, to: 225 + 45 * 6 + G.landingHalf - 0.5, ring: 10.2 };  // bearings, and the radius past which a triangle can touch it
 // The stair (SPEC.md, "Phase 7" and "Phase 11"). Its lowest steps pass the door's pilaster, which
 // takes their wall side, and its top steps run over the education bay's lintel, so on it the
@@ -164,6 +173,7 @@ function bayAt(x, z, from = -0.6) {
   return null;
 }
 const onFloor = (x, z) => Math.hypot(x, z) <= WALL || !!bayAt(x, z);
+const inDoor = (x, z) => z > 0 && Math.abs(x) < DOOR_HALF;                // the floor's grid ends past the reveal
 
 // ---- footprints ----
 
@@ -334,9 +344,14 @@ function footprints(scene) {
     for (let p = o; p; p = p.parent) if (p === card) return true;
     return false;
   };
+  const town = scene.getObjectByName('village') ?? null;           // its ground is its own (village/ground.js)
+  const ofTown = (o) => {
+    for (let p = town && o; p; p = p.parent) if (p === town) return true;
+    return false;
+  };
   const keep = card ? card.getWorldPosition(new THREE.Vector3()) : null;
   scene.traverse((o) => {
-    if (!o.isMesh || !o.geometry?.attributes?.position) return;
+    if (!o.isMesh || !o.geometry?.attributes?.position || ofTown(o)) return;
     if (card && ofCard(o)) return;
     if (o.visible === false && !o.userData.docHide) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -385,10 +400,12 @@ function footprints(scene) {
       }
     }
   });
+  floor.door = [];                                                   // the reveal's free cells, shut until the village stands (open())
   for (let j = 0; j < N; j += 1) {
     const z = centre(j);
     for (let i = 0; i < N; i += 1) {
       const x = centre(i);
+      if (!onFloor(x, z) && inDoor(x, z) && !floor.block[j * N + i]) floor.door.push(j * N + i);
       if (!onFloor(x, z) || (keep && Math.hypot(x - keep.x, z - keep.z) < CARD_KEEP)) floor.block[j * N + i] = 1;
       if (!onPath(x, z)) path.block[j * N + i] = 1;
     }
@@ -407,6 +424,7 @@ const lampAt = (clear) => clamp(((clear + 0.9) / LAMP_NEAR) ** 2, 0.2, 1);
 
 // Clearance at a point: metres from the cell centre to the nearest blocked cell's, bilinear.
 function room(g, x, z) {
+  if (g.clear) return g.clear(x, z);                                 // the town's ground, computed
   const fx = (x + HALF) / CELL - 0.5;
   const fz = (z + HALF) / CELL - 0.5;
   const i = Math.floor(fx);
@@ -525,9 +543,44 @@ export function createWalk(engine) {
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
 
-  const heightOf = (level, x, z) => (level === 'path' ? pathY(unwrap(bearingOf(x, z))) : 0);
-  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : 0);
-  const gridOf = (level) => (level === 'path' ? plan.path : plan.floor);
+  // The village (village/index.js), once it stands outside the door; and whether it has been asked for.
+  let town = null;
+  let townJob = null;
+  let hint = '';                                                      // the actor under the centre: its verb is asked again as it moves
+  const heightOf = (level, x, z) => (level === 'path' ? pathY(unwrap(bearingOf(x, z))) : level === 'town' ? town.ground.height(z) : 0);
+  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : st.level === 'town' ? town.ground.height(st.z) : 0);
+  const gridOf = (level) => (level === 'path' ? plan.path : level === 'town' ? town.ground : plan.floor);
+  // Fetched and built on the first entry, and into any register built between two walks. The room is
+  // walked meanwhile, its door shut; without it (a chunk or a build that failed) it stays shut.
+  function openTown() {
+    if (town) {
+      town.again().then((built) => built && on && town.start(visitor));
+      return;
+    }
+    townJob ??= import('./village/index.js').then(({ createVillage }) => createVillage(engine)).then((made) => {
+      if (!made) throw new Error('the village was not built');
+      town = made;
+      if (import.meta.env.DEV) window.__village = { ...made.probe(), probe: made.probe, ground: made.ground, aim: made.aim, clear: made.ground.clear };  // for scripts/check-village.mjs; not in the build
+      if (plan) opened();
+      if (on) town.start(visitor);
+      else engine.annex(null);
+    }).catch((e) => {
+      console.warn('world: the village did not load', e);
+      engine.annex(null);
+      townJob = null;
+    });
+  }
+  function opened() {
+    for (const k of plan.floor.door) plan.floor.block[k] = 0;
+    plan.floor.dist = field(plan.floor.block);
+  }
+  const visitor = () => ({ x: view.pos.x, y: view.pos.y, z: view.pos.z, yaw: st.yaw, speed: glide ? RUN : mo.speed, out: st.level === 'town' });
+  // Over the door's middle, from the one ground to the other.
+  function cross() {
+    if (!town || !inDoor(st.x, st.z)) return;
+    if (st.level === 'floor' && st.z > DOOR_HAND) st.level = 'town';
+    else if (st.level === 'town' && st.z <= DOOR_HAND) st.level = 'floor';
+  }
   // The stair's lane: at each bearing from the apron before the foot to the first landing, the
   // span of radius a body can stand in. It is read off the path's grid, which holds the apron as
   // well: where the grid leaves STAIR_CLEAR to both sides on the stair (a metre of it at the foot,
@@ -603,7 +656,7 @@ export function createWalk(engine) {
     if (!glide) return;
     const eye = glide.eyeY;
     const u = unwrap(bearingOf(st.x, st.z));
-    st.level = u >= STAIR.from && onPath(st.x, st.z) && Math.abs(heightOf('path', st.x, st.z) - (eye - EYE)) < 0.5 ? 'path' : 'floor';
+    st.level = town && st.z > DOOR_HAND ? 'town' : u >= STAIR.from && onPath(st.x, st.z) && Math.abs(heightOf('path', st.x, st.z) - (eye - EYE)) < 0.5 ? 'path' : 'floor';
     const span = st.level === 'path' && u < STAIR.to + 0.5 ? laneAt(u) : null;
     st.stair = !!span;
     if (span) [st.x, st.z] = at(u, clamp(Math.hypot(st.x, st.z), span[0], span[1]));
@@ -682,6 +735,7 @@ export function createWalk(engine) {
   // at it; else the one last reached until another comes within REACH and nearer.
   function nearest() {
     if (seated) return 'table';
+    if (st.level === 'town') return 'forecourt';
     if (st.level === 'path' && heightOf('path', st.x, st.z) > 0.6) return 'resume';
     const bay = bayAt(st.x, st.z, -0.2);
     if (bay) return bay.station;
@@ -768,7 +822,12 @@ export function createWalk(engine) {
   }
 
   // A route on the glide graph from where the visitor is to a stand, as eye points.
-  function route(to) {
+  function route(to, from = st) {
+    if (from.level === 'town') {                                      // in by the door first
+      const [x, z] = DOOR_LEG;
+      const out = town.ground.path([from.x, from.z], [0, DOOR_HAND]) ?? [[from.x, from.z], [0, DOOR_HAND]];
+      return [...out.map(([px, pz]) => new THREE.Vector3(px, heightOf('town', px, pz) + EYE, pz)), ...route(to, { x, z, level: 'floor' })];
+    }
     const nodes = plan.nodes;
     const temp = [];
     const join = (p) => {
@@ -787,7 +846,7 @@ export function createWalk(engine) {
       }
       return k;
     };
-    const s = join(st);
+    const s = join(from);
     const g = join(to);
     const dist = new Map([[s, 0]]);
     const back = new Map();
@@ -833,7 +892,8 @@ export function createWalk(engine) {
   }
   // The card turns to the eye (stations/card.js, through the bridge, which passes on only a change:
   // a look round from one spot tells it nothing).
-  const eyeTo = () => emit('card', { eye: { x: view.pos.x, y: view.pos.y, z: view.pos.z } });
+  // Outdoors it stands facing the door: turning it draws the room's shadow maps again with every step.
+  const eyeTo = () => emit('card', { eye: st.level === 'town' ? { x: 0, y: EYE, z: DOOR_LEG[1] } : { x: view.pos.x, y: view.pos.y, z: view.pos.z } });
 
   // A glide along eye points, turning from the present view to the end's; feet land at the end.
   function glideAlong(points, end, ms = null) {
@@ -902,7 +962,8 @@ export function createWalk(engine) {
       const onIt = Math.abs(u - (225 + 45 * here)) < G.landingHalf;
       to = landing(onIt ? (here + 1) % 7 : here);
     } else to = standAt(id, { gallery: id === 'resume' && pinned && near === 'resume' });
-    glideAlong(route(to), { fov: FOV, ...to, station: id });
+    const far = st.level === 'town' ? GLIDE_MS + 12 * Math.max(0, st.z - DOOR_HAND) : null;   // the length of the piazza takes longer than the room
+    glideAlong(route(to), { fov: FOV, ...to, station: id }, far);
   }
 
   // ---- walking ----
@@ -922,6 +983,7 @@ export function createWalk(engine) {
       }
       if (st.stair) continue;  // the lane is shut ahead
       stepOnce(dx / k, dz / k);
+      cross();
       probe?.push([st.x, st.z, st.level, st.stair]);
     }
     return [st.x - x0, st.z - z0];
@@ -1157,6 +1219,11 @@ export function createWalk(engine) {
     const { camera } = engine.inspect();
     ray.setFromCamera(ndc, camera);
     ray.far = 40;
+    // The village's people first: they are in the way of anything behind them. From outside, the room is
+    // only what the door shows.
+    const met = town?.aim(ray.ray.origin, ray.ray.direction);
+    if (met) return { station: 'forecourt', tag: { key: 'actor', value: met.id }, met, point: met.point, ndc: ndc.clone() };
+    if (st.level === 'town' && !throughDoor(ray.ray)) return null;
     for (const h of ray.intersectObjects(pickables(), true)) {
       const mats = Array.isArray(h.object.material) ? h.object.material : [h.object.material];
       if (mats.every(ghost) || !shown(h.object)) continue;
@@ -1168,6 +1235,11 @@ export function createWalk(engine) {
       return null;                                                    // a wall: nothing behind it
     }
     return null;
+  }
+  function throughDoor({ origin: o, direction: d }) {
+    if (d.z >= 0) return false;
+    const s = (ROOM.door.d + MOUTH_Z - o.z) / d.z;
+    return s < 0 || (Math.abs(o.x + d.x * s) < DOOR_HALF && o.y + d.y * s > 0 && o.y + d.y * s < ROOM.door.h);
   }
   function tilt(t) {
     // From the card's centre as it stands: in walk mode it grows about a point below it (stations/card.js).
@@ -1199,7 +1271,10 @@ export function createWalk(engine) {
   let aimKey = '';
   function aimAt(t) {
     let verb = '';
-    if (t && on && aimed() && !glide && t.station !== 'sky') {
+    hint = t?.station === 'forecourt' && on && aimed() && !glide ? t.met.id : '';
+    town?.point(hint);
+    if (hint) verb = town.verb(t.met);
+    else if (t && t.station !== 'forecourt' && on && aimed() && !glide && t.station !== 'sky') {
       if (t.station !== near && reachOf(t.station) > CLICK_REACH) verb = 'go';
       else if (t.station === 'card') verb = 'flip';
       else if (t.station === 'table') verb = 'sit';
@@ -1275,8 +1350,23 @@ export function createWalk(engine) {
     glide = null;
     glideAlong([from, new THREE.Vector3(s.x, EYE, s.z)], { x: s.x, z: s.z, level: 'floor', yaw: back.yaw, pitch: Math.min(back.pitch, 0), fov: FOV }, SEAT_MS);
   }
+  // A keeper asked: their project's own case study, open in the panel its section docks as.
+  async function ask(id) {
+    const project = town.press(id);
+    if (!project || !open('projects')) return;
+    await page.project(project);
+    await nextFrame();
+    await nextFrame();
+    const box = panelOf('projects');
+    const row = page.row(project);
+    if (box && row && panel() === 'projects') box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - 72;
+  }
   function act(id, tag) {
     switch (id) {
+      case 'forecourt':
+        if (tag) ask(tag.value);
+        else if (town?.following()) ask('companion');                 // nobody under the dot: the companion at heel is told to stay
+        return;
       case 'card': page.flip(); return;
       case 'table': sit(); return;
       case 'sky': return;
@@ -1403,7 +1493,8 @@ export function createWalk(engine) {
   const SHIFT = new Set(['ShiftLeft', 'ShiftRight']);
   // A click at what is under the cursor (or the centre, captured): act on it if near, else go to it.
   function reach(t) {
-    if (t.station !== near && reachOf(t.station) > CLICK_REACH) goTo(t.station);
+    if (t.station === 'forecourt') act('forecourt', t.tag);
+    else if (t.station !== near && reachOf(t.station) > CLICK_REACH) goTo(t.station);
     else act(t.station, t.tag);
   }
   function onKeyDown(e) {
@@ -1432,6 +1523,7 @@ export function createWalk(engine) {
       e.preventDefault();
       const t = aimed() && !glide ? pick(middle().x, middle().y) : null;
       if (t) reach(t);                                                // the mouse looking: what the centre is on, as a click there
+      else if (near === 'forecourt') act('forecourt', null);
       else if (pinned || near === 'card' || near === 'sky' || reachOf(near) <= CLICK_REACH) act(near, null);  // arrived, in reach, or the card (in sight from the whole floor)
       else goTo(near);
     }
@@ -1636,6 +1728,7 @@ export function createWalk(engine) {
       history.scrollRestoration = 'manual';
       history.pushState(history.state, '', window.location.pathname + window.location.search + '#walk');
     }
+    openTown();
     aim();
     engine.setView(view, ENTER_MS);                                    // eased in: a setView without ms first would cut to it
     eyeTo();
@@ -1671,10 +1764,12 @@ export function createWalk(engine) {
     listen(false);
     offDrive?.();
     offDrive = null;
+    town?.stop();
+    engine.annex(null);                                               // registers built for the page go without the village
     canvas.style.cursor = '';
     aimKey = '';
     for (const a of ['data-walk-panel', 'data-walk', 'data-walk-station', 'data-walk-look', 'data-walk-aim']) html().removeAttribute(a);
-    engine.setView(null, quiet ? 0 : EXIT_MS);
+    engine.setView(null, quiet || st.level === 'town' ? 0 : EXIT_MS);  // from outdoors a cut: the way back runs through the wall
     emit('card', { eye: null });                                       // the card back to its document pose
     if (fromPop || quiet || window.location.hash !== '#walk') return;
     if (exitBack) {

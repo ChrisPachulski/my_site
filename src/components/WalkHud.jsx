@@ -22,16 +22,17 @@ const STATIONS = {
   writing:   { num: '05', sec: 'writing',    name: 'The broadside',      at: 'the broadside',      land: '#writing' },
   contact:   { num: '06', sec: 'contact',    name: 'The signature card', at: 'the signature card', land: '#contact' },
   sky:       { num: '',   sec: 'sky',        name: 'The oculus',         at: 'the oculus',         land: '#home' },
+  forecourt: { num: '',   sec: 'forecourt',  name: 'The forecourt',      at: 'the forecourt',      land: '#home' },
 };
 
 // What F (or a click) does where the centre dot is (walk.js writes data-walk-aim "<verb> <station>").
-const AIM = { open: 'open', go: 'walk to', flip: 'flip', sit: 'sit at', read: 'read this post', select: 'select this' };
+const AIM = { open: 'open', go: 'walk to', flip: 'flip', sit: 'sit at', read: 'read this post', select: 'select this', ask: 'Ask', call: 'Call', stay: 'Stay' };
 const AIM_AT = new Set(['open', 'go', 'flip', 'sit']);                // the verbs that name the station
 // The keys that walk: the first of them folds the key strip to its short form (H brings it back).
 const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 // The nav link that stands for each station, marked current while walking.
-const NAV_OF = { card: 'home', table: 'home', sky: 'home', about: 'about', skills: 'skills', engine: 'portfolio', projects: 'portfolio', resume: 'resume', education: 'resume', writing: 'writing', contact: 'contact' };
+const NAV_OF = { card: 'home', table: 'home', sky: 'home', forecourt: 'home', about: 'about', skills: 'skills', engine: 'portfolio', projects: 'portfolio', resume: 'resume', education: 'resume', writing: 'writing', contact: 'contact' };
 
 const ATTRS = ['data-walk', 'data-walk-station', 'data-walk-panel', 'data-world', 'data-walk-look', 'data-walk-aim'];
 const NAV_H = 80;
@@ -265,7 +266,7 @@ export default function WalkHud() {
         {open && (
           <div className="walk-panel-bar">
             <span className="walk-panel-where">
-              {open.num && <span className="num">{open.num}</span>}{open.num ? ' ' : ''}/ {open.sec}, opened at {open.at}
+              {open.num && <span className="num">{open.num}</span>}{open.num ? ' ' : ''}/ {open.sec}, opened {station === 'forecourt' ? 'in ' + meta.at : 'at ' + open.at}
             </span>
             <button type="button" className="walk-panel-close" onClick={() => request('close')}>
               <kbd>Esc</kbd> back to the room

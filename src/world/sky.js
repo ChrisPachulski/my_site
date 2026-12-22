@@ -63,16 +63,21 @@ function skyMaterial(p, night) {
       night: { value: night ? 1 : 0 },
       sun: { value: SUN.clone() },
       sunTint: { value: color('#f4efe4') },
+      // Outdoors (village/index.js moves open from 0, the room's sky as its windows show it, to 1).
+      open: { value: 0 },
+      openZenith: { value: color(night ? '#0d0c26' : '#5f9bd6') },
+      openHorizon: { value: color(night ? '#2a2658' : '#f3ead9') },
     },
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: [
-      'uniform vec3 zenith; uniform vec3 horizon; uniform vec3 c0; uniform vec3 c1; uniform vec3 c2; uniform float night; uniform vec3 sun; uniform vec3 sunTint;',
+      'uniform vec3 zenith; uniform vec3 horizon; uniform vec3 c0; uniform vec3 c1; uniform vec3 c2; uniform float night; uniform vec3 sun; uniform vec3 sunTint; uniform float open; uniform vec3 openZenith; uniform vec3 openHorizon;',
       'varying vec3 vDir;',
       NOISE,
       'void main() {',
       '  vec3 d = normalize(vDir);',
       '  float up = clamp(d.y, -0.2, 1.0);',
       '  vec3 col = mix(horizon, zenith, smoothstep(-0.05, 0.75, up));',
+      '  if (open > 0.0) col = mix(col, mix(openHorizon, openZenith, pow(clamp((up + 0.03) / 0.85, 0.0, 1.0), 0.6)), open);',
       '  if (night > 0.5) {',
       // Ribbons: thin curtains of violet, magenta and cyan, folded by noise, laid across the sky
       // in a plane projection so a few of them cross the oculus from anywhere in the room. Each
@@ -95,7 +100,7 @@ function skyMaterial(p, night) {
       '    float s = max(dot(d, normalize(sun)), 0.0);',
       '    col = mix(col, col * vec3(1.0, 0.97, 0.9), 0.4) * 0.9;',
       // Low sky is what the slits see: kept below the paper stone so they read as windows.
-      '    col *= mix(0.7, 1.0, smoothstep(0.05, 0.7, d.y));',
+      '    col *= mix(mix(0.7, 1.0, open), 1.0, smoothstep(0.05, 0.7, d.y));',
       '    col += sunTint * (pow(s, 256.0) * 0.15 + pow(s, 6.0) * 0.05);',
       '  }',
       '  gl_FragColor = vec4(max(col, 0.0), 1.0);',
