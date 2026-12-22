@@ -733,7 +733,7 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
 - `tests/unit/village.test.mjs`: the ground and the companion, and that the models' figures stand where the plan has them, in node.
 
 Measured on the dev server, 2026-12-22, at 2576 x 1079, from `look-back`: 182 draw calls and 684,986 triangles by day, 159 and
-656,020 after hours, the room in the doorway included; with the room out of view, 26 to 46 calls. The still geometry is 40 meshes by day
+656,020 after hours, the room in the doorway included; with the room out of view, 27 to 48 calls. The still geometry is 40 meshes by day
 and 38 by night, and takes 4 textures, the table of random numbers among them. Gzipped, a visitor by day fetches 1,368 kB, after hours
 1,517 kB, and both registers 1,888 kB; the builder's limits are 2,000,000 bytes for one register and 600,000 triangles.
 
