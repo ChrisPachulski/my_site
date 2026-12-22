@@ -5,12 +5,12 @@
 //   createVillage(engine)     resolves a village once the register on screen has it built, or null
 //   village.ground            where a visitor may stand out there (ground.js)
 //   village.start(visitor)    walk mode is on: frames are driven from now; visitor() returns
-//                             { x, y, z, yaw, speed, out }: the eye, its pace, and whether it is past the door
+//                             { x, y, z, yaw, pitch, speed, out }: the eye, its pace, and whether it is past the door
 //   village.stop()            walk mode is off
-//   village.aim(from, way)    the actor a ray meets: { id, point, distance }, or null
-//   village.verb(aimed)       what F would do there: 'ask', 'call', 'stay', or ''
-//   village.press(id)         does it; an 'ask' returns the project whose case study is to open
-//   village.point(id)         the actor the centre is on (its keeper's line shows over it), or null
+//   village.aim(from, way)    the figure or thing a ray meets: { id, point, distance }, or null
+//   village.verb(aimed)       what F would do there: 'ask' (a figure), 'read' (a thing), 'call', 'stay', or ''
+//   village.press(id)         does it; an 'ask' or a 'read' returns the slug of the post that is to open (posts.js)
+//   village.point(id)         what the centre is on (the sign with its post's title shows by it), or null
 //
 // The engine builds it into each register (engine.annex, engine.js furnish()), so a register switch
 // carries it as it carries the room: build() is that. What must outlive a register, the companion
@@ -21,7 +21,8 @@
 // inside, the town is drawn in the doorway and nowhere else, through a blind: the drum round the
 // room, less the door, laid into the depth buffer before the town and taken out again after it, so
 // a slit window still shows the sky and a wall nobody can see through costs nothing.
-import { CAST, GROUND, KEEPER_VERB, STEPS, TRACE } from './plan.js';
+import { CAST, FOUNTAIN, GROUND, KEEPER_VERB, STEPS, THINGS, TRACE } from './plan.js';
+import { postOf, titled } from './posts.js';
 import { LIGHT, TOWN } from './paint.js';
 import { DOOR, height, makeGround } from './ground.js';
 import { makeCompanion } from './companion.js';
@@ -128,33 +129,58 @@ export async function createVillage(engine) {
       if (screened(from, way, s)) continue;
       best = { id: f.id, distance: s, point: { x, y: at, z } };
     }
+    for (const t of here.things) {
+      const s = meet(from, way, t);
+      if (s === null || (best && s > best.distance) || screened(from, way, s)) continue;
+      best = { id: t.id, distance: s, point: { x: from.x + way.x * s, y: from.y + way.y * s, z: from.z + way.z * s } };
+    }
     return best;
   }
+  // How far along the ray it enters a thing's box, or null: past its reach, beside it, or from inside it.
+  function meet(from, way, t) {
+    if (from.z < (t.past ?? 0)) return null;
+    let near = 0;
+    let far = t.reach ?? ASK_REACH;
+    for (const [o, d, lo, hi] of [[from.x, way.x, t.at[0] - t.half[0], t.at[0] + t.half[0]], [from.y, way.y, t.foot + t.y[0], t.foot + t.y[1]], [from.z, way.z, t.at[1] - t.half[1], t.at[1] + t.half[1]]]) {
+      if (Math.abs(d) < 1e-9) {
+        if (o < lo || o > hi) return null;
+        continue;
+      }
+      const [a, b] = d > 0 ? [(lo - o) / d, (hi - o) / d] : [(hi - o) / d, (lo - o) / d];
+      near = Math.max(near, a);
+      far = Math.min(far, b);
+      if (near > far) return null;
+    }
+    return near > 0 ? near : null;
+  }
   const actor = (id) => CAST.find((a) => a.id === id);
+  const thing = (id) => THINGS.find((t) => t.id === id);
+  const postAt = (id) => postOf(thing(id)?.kind ?? id);
 
   return {
     ground, aim,
     verb(aimed) {
+      if (aimed && thing(aimed.id)) return 'read';
       const a = aimed && actor(aimed.id);
       if (!a || !KEEPER_VERB[a.verb]) return '';
       if (a.verb === 'call') return pet.at.mode === 'follow' || pet.at.mode === 'lead' ? 'stay' : 'call';
-      return a.keeper ? 'ask' : '';
+      return postOf(a.id) ? 'ask' : '';
     },
     press(id) {
       const a = actor(id);
-      if (a.verb === 'call') {
+      if (a?.verb === 'call') {
         pet.press();
         engine.wake();
         return null;
       }
-      if (a.keeper) pet.meet(a.keeper);
-      return a.keeper;
+      if (a?.keeper) pet.meet(a.keeper);
+      return postAt(id)?.slug ?? null;
     },
     following: () => pet.at.mode === 'follow' || pet.at.mode === 'lead',
     point(id) {
-      const keeper = id && actor(id)?.keeper ? id : null;
-      if (keeper === world.line) return;
-      world.line = keeper;
+      const asked = id && postAt(id) ? id : null;
+      if (asked === world.line) return;
+      world.line = asked;
       engine.wake();
     },
     start(fn) {
@@ -175,12 +201,35 @@ export async function createVillage(engine) {
       timer = 0;
     },
     again: () => engine.annex(make),                                 // walk mode entered again: a register built meanwhile has none
-    // For the scripts (window.__village, development only).
+    // For the scripts (window.__village, development only). stand(id): an open spot that something can be asked
+    // from and what to look at, [x, z] and { x, y, z }, about 4.5 m off, or as near to that as there is.
+    stand(id) {
+      const here = now();
+      const f = here.figures.find((q) => q.id === id);
+      const t = here.things.find((q) => q.id === id);
+      const look = f ? { x: f.mesh.position.x, y: f.mesh.position.y + f.box.h * 0.7, z: f.mesh.position.z } : { x: t.at[0], y: t.foot + (t.y[0] + t.y[1]) / 2, z: t.at[1] };
+      let best = null;
+      for (let d = 1.5; d <= (t?.reach ?? 7); d += 0.5) {
+        for (let k = 0; k < 48; k += 1) {
+          const x = look.x + Math.sin((Math.PI * k) / 24) * d;
+          const z = look.z + Math.cos((Math.PI * k) / 24) * d;
+          if (z < DOOR.to || ground.clear(x, z) < 0.45) continue;
+          const from = { x, y: height(z) + 1.6, z };
+          const l = Math.hypot(look.x - x, look.y - from.y, look.z - z);
+          if (aim(from, { x: (look.x - x) / l, y: (look.y - from.y) / l, z: (look.z - z) / l })?.id !== id) continue;
+          const off = Math.abs(d - (t?.off ?? 4.5)) + 0.1 * Math.hypot(x - FOUNTAIN.at[0], z - FOUNTAIN.at[1]);   // from the open side
+          if (off >= (best?.off ?? Infinity)) continue;
+          best = { at: [x, z], look, off };
+        }
+      }
+      return best;
+    },
     probe: () => {
       const here = now();
       return {
         mode: engine.inspect().mode, built: !!here, seen: !!here?.seen, awake: !!timer, missing: [...world.missing], line: world.line,
         companion: { ...pet.at, look: !!pet.at.look, met: [...pet.met] },
+        things: here?.things.map((t) => ({ id: t.id, post: postAt(t.id)?.slug ?? null, at: t.at, y: [t.foot + t.y[0], t.foot + t.y[1]] })) ?? [],
         lights: here?.lights.map((l) => l.name) ?? [],
         figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, tris: f.mesh.geometry.index.count / 3 })) ?? [],
         still: here?.still ?? null,
@@ -192,7 +241,7 @@ export async function createVillage(engine) {
 // ---- one register of it ----
 
 async function build(ctx, world) {
-  const { THREE, rig, palette, mode, scene, content, sun, first, yieldEach } = ctx;
+  const { THREE, rig, palette, mode, scene, sun, first, yieldEach } = ctx;
   const day = mode === 'day';
   const scenes = {};
   await Promise.all(files(mode).map(async (name) => {
@@ -333,13 +382,14 @@ async function build(ctx, world) {
     await pace();
   }
 
-  // ---- the air round the lights, the blind, the keeper's line ----
+  // ---- the air round the lights, the blind, the sign ----
 
   group.add(...(day ? [clouds(ctx, sun, table)] : [halos(ctx, glows), beam(ctx)]));
   const blinds = blind(ctx);
   group.add(...blinds);
-  const line = keeperLine(ctx, content);
-  group.add(line.mesh);
+  const board = postSign(ctx);
+  group.add(board.mesh);
+  const things = THINGS.map((t) => ({ ...t, ...t[mode] })).map((t) => ({ ...t, foot: height(t.at[1]) }));
 
   // The room's own things, for what the doorway shows of them from outside.
   const room = [];
@@ -356,7 +406,7 @@ async function build(ctx, world) {
     });
   }
   const apron = scene.getObjectByName('door-apron');
-  const village = { figures, lights, still, seen: true, update: (t, dt, v) => update(t, dt, v) };
+  const village = { figures, things, lights, still, seen: true, update: (t, dt, v) => update(t, dt, v) };
   let masked = false;
 
   function update(t, dt, v) {
@@ -367,8 +417,10 @@ async function build(ctx, world) {
       uniforms.vlBody.value.set([p.x, height(p.z), p.z, f.box.h], i * 4);
       uniforms.vlBodyR.value[i] = f.box.r;
     }
-    const over = figures.find((f) => f.id === world.line) ?? null;
-    line.show(over, v);
+    const f = figures.find((q) => q.id === world.line);
+    const s = !f && things.find((q) => q.id === world.line);
+    if (f) board.show({ x: f.mesh.position.x, z: f.mesh.position.z, top: f.mesh.position.y + f.box.h + 0.12, side: 0 }, postOf(f.id), v);
+    else board.show(s ? { x: s.at[0], z: s.at[1], top: s.foot + (s.sign?.top ?? s.y[1]), side: s.sign?.side ?? 0 } : null, s && postOf(s.kind ?? s.id), v);
   }
 
   // The door from where the eye is, as four planes: what lies outside them is not seen through it.
@@ -621,41 +673,80 @@ function blind({ THREE }) {
   return [down, up];
 }
 
-// What a keeper asks, over their head while the centre of the view is on them: their project's name
-// and the question its own title puts (src/content/projects.js, the words after the dot).
-function keeperLine({ THREE, rig, palette }, content) {
-  const W = 1.9;
-  const H = 0.5;
-  const face = (project) => (g, w, h) => {
-    const p = content.projects.list.find((x) => x.id === project);
-    const [name, ask] = String(p?.title ?? '').split(/\s+·\s+/);
+// The sign of what the centre of the view is on: the title of the post it opens, set as the broadside in the room
+// sets one (stations/writing.js), the words before its colon large, their pivot word in italics, the rest under them.
+// It keeps one size on screen, whatever the distance, so it reads from wherever its thing can be asked; and it
+// stands over the thing, or beside it, and never higher than the view shows.
+function postSign({ THREE, rig, palette }) {
+  const W = 2.2;
+  const H = 1.0;                                                      // the most a title takes: its card is as tall as its words, from the foot of this up
+  const SPAN = 0.243;                                                 // its scale a metre away: 500 px across on a view 1079 tall
+  const TOP = 0.43;                                                   // radians over the view's middle that its head may reach: clear of the page's nav
+  let tall = H;
+  const clean = (s) => s.replace(/[^\p{L}\p{N}'-]/gu, '');
+  const face = (post) => (g, w, h) => {
+    const u = w / W;
+    const pad = 0.08 * u;
+    const inner = w - pad * 2;
     g.clearRect(0, 0, w, h);
+    const { short, hook } = titled(post);
+    const big = Math.round(0.142 * u);
+    const small = Math.round(0.09 * u);
+    g.font = rig.font('serif', big);
+    const head = rig.wrap(g, short, inner);
+    g.font = rig.font('serif', small);
+    const rest = hook ? rig.wrap(g, hook, inner) : [];
+    const high = pad * 1.7 + head.length * big * 1.06 + (rest.length ? 0.03 * u + rest.length * small * 1.2 : 0);
+    tall = high / u;
+    let y = h - high;
     g.fillStyle = palette.ui.bgCard;
-    g.fillRect(0, 0, w, h);
+    g.fillRect(0, y, w, high);
     g.strokeStyle = palette.ui.accent;
-    g.lineWidth = h * 0.012;
-    g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth);
-    const pad = w * 0.05;
-    rig.text(g, name, pad, h * 0.32, { font: rig.font('mono', h * 0.15, { weight: 500 }), color: palette.ui.inkDim });
-    if (ask) rig.text(g, ask, pad, h * 0.74, { font: rig.font('serif', rig.fitPx(g, ask, w - pad * 2, Math.round(h * 0.38), 'serif')), color: palette.ui.ink });
+    g.lineWidth = 0.008 * u;
+    g.strokeRect(g.lineWidth / 2, y + g.lineWidth / 2, w - g.lineWidth, high - g.lineWidth);
+    y += pad * 0.75;
+    let turned = !post.pivot;
+    for (const line of head) {
+      y += big * 1.06;
+      let x = pad;
+      for (const word of line.split(' ')) {
+        const italic = !turned && clean(word) === clean(post.pivot);
+        turned ||= italic;
+        const font = rig.font('serif', big, { italic });
+        x += rig.text(g, word, x, y - big * 0.2, { font, color: italic ? palette.ui.accent : palette.ui.ink }) + big * 0.24;
+      }
+    }
+    y += 0.03 * u;
+    for (const line of rest) {
+      y += small * 1.2;
+      rig.text(g, line, pad, y - small * 0.25, { font: rig.font('serif', small), color: palette.ui.inkDim });
+    }
   };
-  const mesh = rig.sign(new THREE.Group(), W, H, face(null), { ppm: 420, glow: true });
-  mesh.name = 'village-line';
-  mesh.renderOrder = 2;
+  const mesh = rig.sign(new THREE.Group(), W, H, (g, w, h) => g.clearRect(0, 0, w, h), { ppm: 460, glow: true, transparent: true });
+  mesh.geometry.translate(0, H / 2, 0);                               // it stands on its foot
+  mesh.material.depthTest = false;                                    // an awning or a string of lamps does not hang over the words
+  mesh.name = 'village-sign';
+  mesh.renderOrder = 20;
   mesh.visible = false;
   let shown = null;
   return {
     mesh,
-    show(f, eye) {
-      mesh.visible = !!f;
-      if (!f) return;
-      if (f.actor.keeper !== shown) {
-        shown = f.actor.keeper;
-        rig.redraw(mesh.material.map, face(shown));
+    // over: { x, z, top, side } of what is asked, and its post; v: the visitor's eye and pitch.
+    show(over, post, v) {
+      mesh.visible = !!over;
+      if (!over) return;
+      if (post !== shown) {
+        shown = post;
+        rig.redraw(mesh.material.map, face(post));
       }
-      const p = f.mesh.position;
-      mesh.position.set(p.x, p.y + f.box.h + 0.5, p.z);
-      mesh.lookAt(eye.x, mesh.position.y + (eye.y - mesh.position.y) * 0.3, eye.z);
+      const dx = over.x - v.x;
+      const dz = over.z - v.z;
+      const far = Math.max(0.6, Math.hypot(dx, dz));
+      const scale = SPAN * Math.max(1.6, Math.hypot(far, over.top - v.y));
+      const most = v.y + Math.tan(Math.min(1.4, v.pitch + TOP)) * far - tall * scale;
+      mesh.scale.setScalar(scale);
+      mesh.position.set(over.x - (dz / far) * over.side, Math.min(over.top + 0.1 * scale, most), over.z + (dx / far) * over.side);
+      mesh.rotation.set(v.pitch, v.yaw, 0, 'YXZ');                    // square to the view, so a sign to one side does not lean
     },
   };
 }

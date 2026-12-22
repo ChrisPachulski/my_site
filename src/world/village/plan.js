@@ -77,7 +77,8 @@ export const PROPS = [
 
 // The cast. One slot, two occupants: the register changes who stands there, never where or what they do.
 // kind: 'dog' | 'wyrmling' | 'roman' | 'folk'; figure: the model's fig-<name> (its register's file).
-// keeper: the project whose case study F opens. pose names what figures.js moves; the pose itself is the model's.
+// keeper: the project they keep, by which the companion knows whom to lead to; the post they open is in posts.js.
+// pose names what figures.js moves; the pose itself is the model's.
 const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
 export const CAST = [
   { id: 'companion', at: [-0.95, 34.5], faces: [-0.61, 33.56], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dog-wait' }, night: { kind: 'wyrmling', figure: 'wyrmling-wait' } },
@@ -90,5 +91,40 @@ export const CAST = [
   { id: 'client', at: [22.9, 58.4], faces: [23.9, 58.4], pose: 'point', verb: 'ask', keeper: 'mortgage-ops', ...who('client-d', 'client-n') },
 ];
 
-// The keeper's line is the question its project's card already asks (src/content/projects.js, the title after the dot).
 export const KEEPER_VERB = { ask: 'Ask', call: 'Call' };
+
+// The things that offer a piece of writing, as the cast does (posts.js says which): a box about [x, z] on the
+// ground, half: [x, z], and y: from and to, over the ground there. The models are the town's; these are where they
+// stand (world-models/town/layout.py, props.py, places.py). kind: the entry in posts.js that several share.
+// reach: from how far the thing can be asked, where 7 m is not it. sign: where its sign stands, where that is not
+// over the middle of its box: top (over the ground), and side, metres to the right as the visitor sees it.
+const several = (id, kind, box) => PROPS.filter((p) => p.id === id).map((p, i) => ({ id: kind + '-' + (i + 1), kind, at: p.at, ...box }));
+export const THINGS = [
+  { id: 'tavern-table', at: [-23.6, 47.4], half: [0.45, 0.75], y: [0.6, 1.0] },
+  { id: 'spare-table', at: [-23.9, 60.5], half: [0.85, 1.1], y: [0, 1.0] },
+  { id: 'forge', at: [25.6, 48.6], half: [0.75, 1.1], y: [0.4, 3.1] },
+  { id: 'hoard', at: [24.2, 59.75], half: [0.65, 0.7], y: [0, 1.2], night: { y: [0, 1.6], sign: { top: 1.65 } } },                // a drake sleeps on it after hours
+  { id: 'oven', at: [24.6, 66.6], half: [1.4, 1.5], y: [0, 2.4] },
+  { id: 'loaves', at: [22.8, 69.2], half: [0.6, 0.95], y: [0.5, 1.1] },
+  { id: 'library', at: [-16, 80.6], half: [1.4, 0.3], y: [0.3, 3.4], reach: 10 },
+  { id: 'scrolls', at: [-22.4, 80.4], half: [0.85, 0.3], y: [0.3, 2.5], reach: 9 },
+  { id: 'lectern-1', kind: 'lectern', at: [-7.6, 79.55], half: [0.4, 0.4], y: [0.3, 1.7], reach: 8 },
+  { id: 'lectern-2', kind: 'lectern', at: [-24.4, 79.55], half: [0.4, 0.4], y: [0.3, 1.7], reach: 8 },
+  { id: 'shrine', at: [16, 79.1], half: [0.95, 0.7], y: [0, 1.8], reach: 10 },
+  { id: 'olive', at: [7.9, 81.8], half: [1.4, 1.4], y: [0, 5], reach: 10, sign: { top: 1.3, side: 2.6 } },
+  { id: 'fountain', at: FOUNTAIN.at, half: [2.7, 2.7], y: [0, 4.4], reach: 10, sign: { top: 1.9, side: 4.4 } },
+  { id: 'bench-west', at: [-7.5, 55], half: [0.35, 0.95], y: [0, 0.75] },
+  { id: 'bench-east', at: [7.5, 55], half: [0.35, 0.95], y: [0, 0.75] },
+  { id: 'stall-cream', at: [-15.4, 44.6], half: [1.4, 1.1], y: [0, 2.7] },
+  { id: 'stall-red', at: [-14.6, 65.4], half: [1.4, 1.1], y: [0, 2.7] },
+  { id: 'stall-violet', at: [14.6, 66.4], half: [1.4, 1.1], y: [0, 2.7] },
+  { id: 'cart', at: [-0.4, 81.6], half: [1.6, 0.85], y: [0, 1.5], reach: 8 },
+  ...several('brazier', 'brazier', { half: [0.4, 0.4], y: [0, 1.8], sign: { top: 2.15 } }),
+  ...several('amphora', 'amphora', { half: [0.5, 0.5], y: [0, 0.95] }),
+  ...[[-26.05, 46.9], [-26.05, 65.5], [26.05, 46.6], [26.05, 61], [26.05, 74.6]].map((at, i) => ({ id: 'shop-sign-' + (i + 1), kind: 'shop-sign', at, half: [0.4, 0.25], y: [2.65, 3.45], reach: 8 })),
+  ...[-1, 1].map((s, i) => ({ id: 'cypress-' + (i + 1), kind: 'cypress', at: [28.4 * s, 34.75], half: [0.8, 1.8], y: [0, 5], reach: 9, sign: { top: 1.3, side: 3.4 } })),
+  { id: 'fork', at: [0, 43.6], half: [0.6, 0.6], y: [-0.05, 0.1] },
+  // On the Workshop's roof: the eagle on the pediment's peak, and after hours the dragon behind it. past: asked from
+  // this far south and no nearer, where the Workshop's own front is not in the way; off: how far off is a good look at it.
+  { id: 'sky', reach: 70, day: { at: [0, 30.5], half: [1.5, 1], y: [16.8, 19.2], past: 38, off: 28 }, night: { at: [0, 11], half: [8, 8], y: [22, 33], past: 56, off: 56, sign: { top: 35 } } },
+];

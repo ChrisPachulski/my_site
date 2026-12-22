@@ -44,6 +44,13 @@ const SHOTS = {
   'keeper-grandline': keeper('grandline', [-20.3, 45.2]),
   'keeper-recask': keeper('recask', [20.4, 46.4]),
   'keeper-mortgage-ops': keeper('mortgage-ops', [21.6, 60.6]),
+  // The sign of what the view is on, with its post's title (posts.js), from where a visitor would ask.
+  'sign-smith': from([19.4, 49.3], CAST.find((c) => c.id === 'smith').at, 1.15),
+  'sign-hoard': from([19.7, 59.2], [24.2, 59.75], 0.7),
+  'sign-fountain': from([0.7, 62.4], [0, 55], 1.8),
+  'sign-library': from([-15.3, 74.6], [-16, 80.6], 1.8),
+  'sign-eagle': { ...from([7.2, 57.5], [0, 30.5], 18), mode: 'day' },
+  'sign-dragon': { ...from([9, 66], [0, 11], 27.5), mode: 'night' },
 };
 
 mkdirSync(out, { recursive: true });
@@ -66,7 +73,7 @@ try {
       await page.waitForTimeout(1500);
       if (!args.includes('--hud')) await page.addStyleTag({ content: '.nav, .walk-hud, .walk-shade { display: none !important; }' });
       for (const [name, s] of Object.entries(SHOTS)) {
-        if (only && !only.includes(name)) continue;
+        if ((only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
         await page.evaluate(({ at, look, y, level }) => {
           const ground = level === 'floor' ? 0 : window.__village.ground.height(at[1]);
           const target = (level === 'floor' ? 0 : window.__village.ground.height(look[1])) + y;

@@ -266,7 +266,7 @@ export default function WalkHud() {
         {open && (
           <div className="walk-panel-bar">
             <span className="walk-panel-where">
-              {open.num && <span className="num">{open.num}</span>}{open.num ? ' ' : ''}/ {open.sec}, opened {station === 'forecourt' ? 'in ' + meta.at : 'at ' + open.at}
+              {open.num && <span className="num">{open.num}</span>}{open.num ? ' ' : ''}/ {open.sec}, opened at {open.at}
             </span>
             <button type="button" className="walk-panel-close" onClick={() => request('close')}>
               <kbd>Esc</kbd> back to the room

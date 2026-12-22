@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ANTAE, BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PLACES, PROPS, STEPS } from '../../src/world/village/plan.js';
+import { ANTAE, BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PLACES, PROPS, STEPS, THINGS } from '../../src/world/village/plan.js';
+import { POSTS, postOf, titled } from '../../src/world/village/posts.js';
+import { CATALOG } from '../../src/lib/catalog.js';
 import { GLOW, PAINT, TOWN } from '../../src/world/village/paint.js';
 import { DOOR, KEEPERS, height, makeGround } from '../../src/world/village/ground.js';
 import { FOLLOW, makeCompanion } from '../../src/world/village/companion.js';
@@ -93,6 +95,33 @@ test('every one of the cast is in their register\'s model, on the plan\'s spot, 
       assert.ok(Math.hypot(f.extras.at[0] - a.at[0], f.extras.at[1] - a.at[1]) < off, a.id + ' is at ' + f.extras.at);
     }
     for (const m of gltf.materials) assert.ok(TOWN[m.name], m.name);
+  }
+});
+
+test('everything that can be asked opens a post of the catalogue, under the post\'s own title', () => {
+  const asked = [...CAST.filter((a) => a.verb === 'ask').map((a) => a.id), ...THINGS.map((t) => t.kind ?? t.id)];
+  for (const key of asked) assert.ok(postOf(key), key + ' has no post');
+  for (const [key, slug] of Object.entries(POSTS)) {
+    assert.ok(CATALOG.some((p) => p.slug === slug), key + ' opens ' + slug + ', which is not in the catalogue');
+    assert.ok(asked.includes(key), key + ' is nothing a visitor can ask');
+  }
+  assert.equal(new Set([...CAST, ...THINGS].map((a) => a.id)).size, CAST.length + THINGS.length, 'an id is used twice');
+  for (const p of CATALOG) {
+    const { short, hook } = titled(p);
+    assert.equal(hook ? short + ': ' + hook : short, p.title);
+  }
+});
+
+test('everything that can be asked can be stood before', () => {
+  const g = makeGround();
+  for (const thing of THINGS) for (const mode of ['day', 'night']) {
+    const t = { ...thing, ...thing[mode] };
+    const [x, z] = t.at;
+    const near = [];
+    for (let px = BOUNDS.x[0]; px <= BOUNDS.x[1]; px += 1) for (let pz = Math.max(33, t.past ?? 0); pz <= BOUNDS.z[1]; pz += 1) {
+      if (g.clear(px, pz) >= BODY) near.push(Math.hypot(Math.max(0, Math.abs(px - x) - t.half[0]), Math.max(0, Math.abs(pz - z) - t.half[1])));
+    }
+    assert.ok(Math.min(...near) < (t.reach ?? 7) - 1, t.id + ' is ' + Math.min(...near).toFixed(1) + ' m from anywhere to stand');
   }
 });
 
