@@ -36,13 +36,14 @@ const SHOTS = {
   threshold: from([0, 29.4], [0, 60], 2.6),
   steps: from([0, 31.3], [0, 60], 1.8),
   piazza: from([0, 40], [0, 80], 3),
-  'look-back': from([7.5, 67.5], [-1, 20], 10.5),
+  'look-back': from([-5.6, 63.6], [-0.6, 26], 9.4),                     // the storyboard's board 04
+  dome: from([-20.6, 41.2], [-2.5, 13], 13.6),
   'west-row': from([-18.6, 68.2], [-27.5, 55], 2.4),
   'east-row': from([15.5, 49.5], [27, 45.5], 2.2),
-  companion: from([5.4, 41], pet.at, 0.55),
-  'keeper-grandline': keeper('grandline', [-20.9, 64.5]),
-  'keeper-recask': keeper('recask', [20.6, 45.3]),
-  'keeper-mortgage-ops': keeper('mortgage-ops', [22.7, 56.6]),
+  companion: from([-2.6, 37.2], pet.at, 0.45),
+  'keeper-grandline': keeper('grandline', [-20.3, 45.2]),
+  'keeper-recask': keeper('recask', [20.4, 46.4]),
+  'keeper-mortgage-ops': keeper('mortgage-ops', [21.6, 60.6]),
 };
 
 mkdirSync(out, { recursive: true });

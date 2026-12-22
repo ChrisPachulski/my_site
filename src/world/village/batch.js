@@ -1,8 +1,12 @@
-// The village's geometry, gathered: every mesh of every model that stands still, painted by its
-// material's name and joined into a few large meshes (index.js groups them by where they stand, so
-// the frustum still leaves out what is behind the visitor). A figure's parts are gathered the same
-// way, each vertex numbered with the part it turns with.
-import { GLOW, PAINT, TUNED } from './paint.js';
+// The village's geometry, gathered: every mesh that is drawn once, painted by its material's name and
+// joined into a few large meshes (by where they stand, so the frustum still leaves out what is behind
+// the visitor). A piece laid many times is one instanced mesh instead (lays()). A figure's parts are
+// gathered like a wall, each vertex numbered with the bone it turns with.
+//
+// A model's COLOR_0 is four numbers (world-models/town/export_site.py): the crevice shade, how much of the
+// open sky the spot sees, the piece's own tone, and a figure's bone. The backdrop's (world-models/village)
+// is a grey: the shade alone.
+import { GLOW, PAINT, TOWN, TUNED } from './paint.js';
 import { FINISH } from './material.js';
 
 const FINISH_OF = {
@@ -10,14 +14,17 @@ const FINISH_OF = {
   stucco: 'plaster', stuccoRose: 'plaster', stuccoPale: 'plaster', plaster: 'plaster', plasterCool: 'plaster', dado: 'plaster',
   grass: 'earth', dirt: 'earth', hill: 'earth', hillFar: 'earth',
 };
+const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1 };
+const CREASE = (shade) => 1 - 0.62 * (1 - shade);                     // the baked crevice shade at full strength is soot round every window
+const TONE = 128;                                                     // COLOR_0's third byte: a piece of no tone of its own
 
-// The paint a material name stands for in a register: { color, rough, light, finish }. own: a figure's
-// colours by key (plan.js CAST), over the village's.
-export function painter({ rig, palette, mode, own = {} }) {
+// The paint a material name stands for in a register: { color, rough, light, finish }.
+export function painter({ rig, palette, mode }) {
   const made = new Map();
   const read = (name) => {
+    const town = TOWN[name];
+    if (town) return [town[mode === 'day' ? 0 : 1], ROUGH[town[2]] ?? 0.88, town[mode === 'day' ? 3 : 4], FINISH[town[2]] ? town[2] : 'none'];
     const [kind, key] = String(name).split(/-(.*)/);
-    if (own[key]) return [own[key], kind === 'glow' ? 0.9 : key === 'cloth' || key === 'drape' ? 0.92 : 0.78, 0, 'none'];
     if (kind === 'stone' && palette.stone[key]) return [palette.stone[key], key === 'floor' || key === 'inset' ? 0.8 : 0.88, 0, key === 'floor' || key === 'inset' ? 'paving' : 'stone'];
     if (kind === 'lit' && palette.role[key]) return [palette.role[key], 0.9, 1, 'none'];
     const spec = TUNED[mode][name] ?? (kind === 'glow' ? GLOW[mode][key] ?? GLOW.day[key] : kind === 'paint' ? PAINT[mode][key] ?? PAINT.day[key] : null);
@@ -32,6 +39,26 @@ export function painter({ rig, palette, mode, own = {} }) {
   };
 }
 
+// The town's index lists are stored as the steps between their numbers (export_site.py, STEPS): turned back
+// into numbers, once, in place.
+export function unstep(model) {
+  if (model.userData.whole) return;
+  model.userData.whole = true;
+  const done = new Set();
+  model.traverse((o) => {
+    const index = o.geometry?.index;
+    if (!index || done.has(index)) return;
+    done.add(index);
+    const a = index.array;
+    let at = 0;
+    for (let i = 0; i < a.length; i += 1) {
+      at += (a[i] & 1) ? -((a[i] + 1) >> 1) : a[i] >> 1;
+      a[i] = at;                                                      // a Uint16Array: modulo 65536
+      at = a[i];
+    }
+  });
+}
+
 export function gather({ THREE }) {
   const pieces = [];
   let verts = 0;
@@ -39,18 +66,19 @@ export function gather({ THREE }) {
   const v = new THREE.Vector3();
   const flat = new THREE.Matrix4();
   return {
-    // One mesh, placed by matrix, in a paint (painter()), its vertices numbered with part.
-    add(mesh, matrix, paint, part = 0) {
+    // One mesh, placed by matrix, in a paint (painter()). laid: the instance's own { shade, sky, tone },
+    // over the mesh's.
+    add(mesh, matrix, paint, laid = null) {
       const { position, normal, color } = mesh.geometry.attributes;
       const index = mesh.geometry.index;
-      pieces.push({ position, normal, color, index, matrix: matrix.clone(), paint, part });
+      pieces.push({ position, normal, color, index, matrix: matrix.clone(), paint, laid });
       verts += position.count;
       count += index ? index.count : position.count;
     },
     size: () => count / 3,
-    // soft: how much of the baked shade is kept. A wall is a few large triangles, over which a corner's
-    // shade runs in long smears; under an open sky they read as dirt.
-    build({ parts = false, soft = parts ? 1 : 0.68 } = {}) {
+    // soft: how much of a grey's baked shade is kept. A wall of the backdrop is a few large triangles, over
+    // which a corner's shade runs in long smears; under an open sky they read as dirt.
+    build({ parts = false, soft = 0.68 } = {}) {
       const P = new Float32Array(verts * 3);
       const N = new Int8Array(verts * 4);
       const C = new Float32Array(verts * 3);
@@ -59,8 +87,9 @@ export function gather({ THREE }) {
       const I = verts > 65535 ? new Uint32Array(count) : new Uint16Array(count);
       let o = 0;
       let e = 0;
-      for (const { position, normal, color, index, matrix, paint, part } of pieces) {
+      for (const { position, normal, color, index, matrix, paint, laid } of pieces) {
         flat.copy(matrix).invert().transpose();                      // normals under a matrix that also scales
+        const four = color?.itemSize === 4;
         for (let i = 0; i < position.count; i += 1) {
           const k = o + i;
           v.fromBufferAttribute(position, i).applyMatrix4(matrix).toArray(P, k * 3);
@@ -68,15 +97,26 @@ export function gather({ THREE }) {
           N[k * 4] = v.x * 127;
           N[k * 4 + 1] = v.y * 127;
           N[k * 4 + 2] = v.z * 127;
-          const shaded = color && paint.light < 60;                  // the model's baked shade; a light has none
-          const shade = shaded ? 1 - soft * (1 - color.getX(i)) : 1;  // a grey (world-models/kit.py)
+          let shade = 1;
+          let sky = 1;
+          if (color && paint.light < 60) {                           // a light has no shade
+            if (four) {
+              shade = CREASE(color.getX(i)) * (color.getZ(i) * 255) / TONE;
+              sky = color.getY(i);
+            } else shade = 1 - soft * (1 - color.getX(i));
+            if (laid) {
+              shade *= CREASE(laid.shade) * laid.tone;
+              sky *= laid.sky;
+            }
+          }
           C[k * 3] = paint.color.r * shade;
           C[k * 3 + 1] = paint.color.g * shade;
           C[k * 3 + 2] = paint.color.b * shade;
           A[k * 4] = paint.rough;
           A[k * 4 + 1] = paint.light;
           A[k * 4 + 2] = paint.finish;
-          if (K) K[k * 4] = part;
+          A[k * 4 + 3] = sky * 255;
+          if (K) K[k * 4] = Math.round(color.getW(i) * 255);
         }
         const n = index ? index.count : position.count;
         for (let i = 0; i < n; i += 1) I[e + i] = o + (index ? index.getX(i) : i);
@@ -94,4 +134,69 @@ export function gather({ THREE }) {
       return g;
     },
   };
+}
+
+// The pieces a model file lays more than once: its part-<key> meshes and its lay-<n> points, one point an
+// instance. A piece laid often is drawn instanced; one laid a few times joins its group's mesh, whose
+// triangles cost less than another draw call.
+const ENOUGH = { times: 24, triangles: 1400 };
+export function lays({ THREE }, model, paint, material, massOf) {
+  const of = new Map();
+  for (const o of model.children) if (o.name.startsWith('part-')) of.set(o.name.slice(5), { mesh: o, uses: [] });
+  for (const o of model.children) if (o.name.startsWith('lay-')) of.get(o.userData.part)?.uses.push(o);
+  const out = [];
+  const M = new THREE.Matrix4();
+  const at = new THREE.Matrix4();
+  const tint = new THREE.Color();
+  const read = ({ position, _x: x, _y: y, _z: z }, i) => M.set(
+    x.getX(i), y.getX(i), z.getX(i), position.getX(i),
+    x.getY(i), y.getY(i), z.getY(i), position.getY(i),
+    x.getZ(i), y.getZ(i), z.getZ(i), position.getZ(i), 0, 0, 0, 1);
+  const own = (color, i) => ({ shade: color.getX(i), sky: color.getY(i), tone: (color.getZ(i) * 255) / TONE });
+  for (const { mesh, uses } of of.values()) {
+    const times = uses.reduce((n, u) => n + u.geometry.attributes.position.count, 0);
+    const tris = mesh.geometry.index.count / 3;
+    mesh.updateMatrixWorld(true);
+    if (times < ENOUGH.times || times * tris < ENOUGH.triangles) {
+      for (const u of uses) {
+        const a = u.geometry.attributes;
+        for (let i = 0; i < a.position.count; i += 1) massOf(u.userData.group).add(mesh, at.multiplyMatrices(read(a, i), mesh.matrixWorld), paint(u.material.name), own(a.color, i));
+      }
+      continue;
+    }
+    // The piece in its own size, its self-shade a grey the instance's paint is multiplied by.
+    const { position, normal, color } = mesh.geometry.attributes;
+    const n = position.count;
+    const g = new THREE.BufferGeometry();
+    const P = new Float32Array(n * 3);
+    const C = new Uint8Array(n * 4);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < n; i += 1) {
+      v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray(P, i * 3);
+      C.fill(CREASE(color.getX(i)) * 255, i * 4, i * 4 + 4);
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setAttribute('normal', normal.clone());
+    g.setAttribute('color', new THREE.BufferAttribute(C, 4, true));
+    g.setIndex(mesh.geometry.index.clone());
+    const aux = new Uint8Array(times * 4);
+    const many = new THREE.InstancedMesh(g, material, times);
+    let k = 0;
+    for (const u of uses) {
+      const a = u.geometry.attributes;
+      const p = paint(u.material.name);
+      for (let i = 0; i < a.position.count; i += 1, k += 1) {
+        const { shade, sky, tone } = own(a.color, i);
+        many.setMatrixAt(k, read(a, i));
+        many.setColorAt(k, tint.copy(p.color).multiplyScalar(p.light < 60 ? CREASE(shade) * tone : 1));
+        aux.set([p.rough, p.light, p.finish, sky * 255], k * 4);
+      }
+    }
+    g.setAttribute('vlAux', new THREE.InstancedBufferAttribute(aux, 4));
+    many.name = 'village-' + mesh.name;
+    many.userData.group = uses[0].userData.group;
+    many.computeBoundingSphere();
+    out.push(many);
+  }
+  return out;
 }

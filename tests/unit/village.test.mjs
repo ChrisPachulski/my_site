@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PLACES, PROPS } from '../../src/world/village/plan.js';
-import { GLOW, PAINT } from '../../src/world/village/paint.js';
+import { readFileSync } from 'node:fs';
+import { ANTAE, BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PLACES, PROPS, STEPS } from '../../src/world/village/plan.js';
+import { GLOW, PAINT, TOWN } from '../../src/world/village/paint.js';
 import { DOOR, KEEPERS, height, makeGround } from '../../src/world/village/ground.js';
 import { FOLLOW, makeCompanion } from '../../src/world/village/companion.js';
 import { PROJECTS } from '../../src/content/projects.js';
@@ -11,17 +12,18 @@ const frames = (pet, n, visitor) => { for (let i = 0; i < n; i += 1) pet.update(
 
 test('the ground: eye level on the porch, 0.45 m lower on the piazza, a ramp between', () => {
   assert.equal(height(20), 0);
-  assert.equal(height(31.5), 0);
-  assert.ok(Math.abs(height(31.95) - GROUND / 2) < 1e-9);
+  assert.equal(height(STEPS.z[0]), 0);
+  assert.ok(Math.abs(height((STEPS.z[0] + STEPS.z[1]) / 2) - GROUND / 2) < 1e-9);
   assert.equal(height(40), GROUND);
 });
 
 test('the walk from the door to the fountain is open, and everything solid is not', () => {
   const g = makeGround();
   for (let z = DOOR.from; z <= FOUNTAIN.at[1] - FOUNTAIN.r - BODY; z += 0.1) assert.ok(g.clear(0, z) >= BODY, 'blocked at z ' + z.toFixed(1));
-  for (const [x, z] of COLUMNS.at) assert.ok(g.clear(x, z) < 0);
+  for (const [x, z] of [...COLUMNS.at, ...ANTAE.at]) assert.ok(g.clear(x, z) < 0);
   for (const p of PLACES) assert.ok(g.clear(...p.at) < 0, p.id);
-  for (const p of PROPS.filter((q) => q.r > 0)) assert.ok(g.clear(...p.at) < 0, p.model);
+  for (const p of PROPS) assert.ok(g.clear(...p.at) < 0, p.id);
+  for (let x = -40; x <= 40; x += 1.7) for (let z = 10; z <= 100; z += 1.7) assert.ok(Number.isFinite(g.clear(x, z)), 'no clearance at ' + x + ', ' + z);
   for (const [x, z] of [[7, 18], [-7, 18], [14, 28], [BOUNDS.x[1], 50], [BOUNDS.x[0], 50], [0, BOUNDS.z[1]], [30, 34.6]]) assert.ok(g.clear(x, z) < BODY, x + ', ' + z);
 });
 
@@ -78,8 +80,27 @@ test('while the visitor stands, it leads to the nearest keeper not yet met and l
   assert.equal(pet.at.mode, 'follow');                               // nobody left to lead to: it stays by the visitor
 });
 
-test('the cast is painted in both registers, and every paint reads', () => {
-  for (const a of CAST) for (const mode of ['day', 'night']) for (const css of Object.values(a[mode].colors)) if (css) assert.match(css, /^#[0-9a-f]{6}$/);
+// The plan and the models are two statements of one town: the figures stand where the plan has them.
+test('every one of the cast is in their register\'s model, on the plan\'s spot, and every material has a paint', () => {
+  for (const mode of ['day', 'night']) {
+    const buf = readFileSync(new URL('../../public/world/village/town-' + mode + '.glb', import.meta.url));
+    const gltf = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
+    for (const a of CAST) {
+      const f = gltf.nodes.find((n) => n.name === 'fig-' + a[mode].figure);
+      assert.ok(f, a[mode].figure);
+      assert.ok(f.extras.bones.length <= 32, a[mode].figure + ' has more bones than the material turns');
+      const off = a.id === 'watcher' ? 0.6 : 0.06;                       // they stand clear of the stool the layout puts them in
+      assert.ok(Math.hypot(f.extras.at[0] - a.at[0], f.extras.at[1] - a.at[1]) < off, a.id + ' is at ' + f.extras.at);
+    }
+    for (const m of gltf.materials) assert.ok(TOWN[m.name], m.name);
+  }
+});
+
+test('every paint reads', () => {
+  for (const [key, [day, night, , ...light]] of Object.entries(TOWN)) {
+    for (const css of [day, night]) assert.match(css, /^#[0-9a-f]{6}$/, key);
+    assert.ok(light.length === 2 && light.every((v) => v >= 0), key);
+  }
   for (const table of [PAINT, GLOW]) for (const mode of ['day', 'night']) for (const [key, spec] of Object.entries(table[mode])) {
     assert.match(spec[0], /^#[0-9a-f]{6}$/, key);
     assert.equal(spec.length, 3, key);

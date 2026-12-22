@@ -11,7 +11,7 @@
 //   path(from, to, r)     the way round, as [x, z] points from one to the other, or null
 //   step(p, dx, dz, r)    p ({ x, z }) moved by a short step, sliding along what it meets
 //   companion             a circle that blocks while its r is over 0: the companion, where it sits
-import { BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PASSAGE, PLACES, PROPS, STEPS, STYLOBATE } from './plan.js';
+import { ANTAE, BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PASSAGE, PLACES, PROPS, STEPS, STYLOBATE } from './plan.js';
 
 // The door's reveal (shell.js ROOM.door): its half width, where it starts and ends, and the line
 // across it where the room's own floor hands the visitor over to this one.
@@ -25,7 +25,7 @@ const EAST = [
   [DOOR.half, INSIDE], [DOOR.half, DOOR.to], [PASSAGE.x[1], DOOR.to], [PASSAGE.x[1], PASSAGE.z[1]], [STYLOBATE.x[1], PASSAGE.z[1]],
   [STYLOBATE.x[1], STEPS.z[0]], [STEPS.x[1], STEPS.z[0]], [STEPS.x[1], 33], [BOUNDS.x[1], 33], [BOUNDS.x[1], BOUNDS.z[1]],
 ];
-const OUTLINE = [...EAST, ...EAST.map(([x, z]) => [-x, z]).reverse()];
+const OUTLINE = [...EAST, ...EAST.map(([x, z]) => [-x, z]).reverse()].filter(([x, z], i, all) => i === 0 || x !== all[i - 1][0] || z !== all[i - 1][1]);   // the steps are as wide as the stylobate: no corner twice
 
 export const actorAt = (id) => CAST.find((a) => a.id === id);
 export const KEEPERS = [...new Set(CAST.map((a) => a.keeper).filter(Boolean))].map((project) => ({ project, actor: CAST.find((a) => a.keeper === project) }));
@@ -38,13 +38,14 @@ export function height(z) {
 
 function solidThings() {
   const out = COLUMNS.at.map(([x, z]) => ({ id: 'column', x, z, hx: COLUMNS.base, hz: COLUMNS.base }));
+  for (const [x, z] of ANTAE.at) out.push({ id: 'anta', x, z, hx: ANTAE.half[0], hz: ANTAE.half[1] });
   out.push({ id: 'fountain', x: FOUNTAIN.at[0], z: FOUNTAIN.at[1], r: FOUNTAIN.r });
   for (const p of PLACES) {
     if (p.id === 'fountain') continue;
     const side = Math.abs(Math.sin(p.yaw)) > 0.5;                    // its front runs along z
     out.push({ id: p.id, x: p.at[0], z: p.at[1], hx: p.size[side ? 1 : 0] / 2, hz: p.size[side ? 0 : 1] / 2 });
   }
-  for (const p of PROPS) if (p.r > 0) out.push({ id: p.model, x: p.at[0], z: p.at[1], r: p.r });
+  for (const p of PROPS) out.push({ id: p.id, x: p.at[0], z: p.at[1], ...(p.half ? { hx: p.half[0], hz: p.half[1] } : { r: p.r }) });
   for (const a of CAST) if (a.verb !== 'call') out.push({ id: a.id, x: a.at[0], z: a.at[1], r: BODY });
   return out;
 }

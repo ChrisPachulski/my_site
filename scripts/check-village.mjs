@@ -11,7 +11,7 @@
 // browser; without it Playwright's own is used.
 import { chromium } from '@playwright/test';
 import process from 'node:process';
-import { BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PROPS } from '../src/world/village/plan.js';
+import { BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PASSAGE, PROPS } from '../src/world/village/plan.js';
 
 const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
@@ -109,8 +109,9 @@ async function run(browser, mode) {
     const s = window.__walk.state();
     return { x: s.x, z: s.z, level: s.level, steps: steps.length, clear: Math.min(...steps.map((p) => (p[2] === 'town' ? window.__village.clear(p[0], p[1]) : 1))) };
   }, [x, z, tx, tz, held]);
-  const stall = PROPS.find((p) => p.model === 'stall');
+  const stall = PROPS.find((p) => p.id === 'stall');
   const [cx, cz] = COLUMNS.at[2];
+  const smith = CAST.find((a) => a.id === 'smith').at;
   const runs = [
     ['a column', await into(cx, cz + 6, cx, cz), (s) => s.z > cz + COLUMNS.base],
     ['the fountain', await into(FOUNTAIN.at[0] + 0.01, FOUNTAIN.at[1] + 12, ...FOUNTAIN.at), (s) => Math.hypot(s.x - FOUNTAIN.at[0], s.z - FOUNTAIN.at[1]) > FOUNTAIN.r],
@@ -118,8 +119,8 @@ async function run(browser, mode) {
     ['a stall', await into(stall.at[0] + 6, stall.at[1], ...stall.at), (s) => Math.hypot(s.x - stall.at[0], s.z - stall.at[1]) > stall.r],
     ['the south bound (the cart across the street)', await into(1, 74, 1, 99), (s) => s.z < BOUNDS.z[1]],
     ['the north corner', await into(20, 34.6, 40, 34.6), (s) => s.x < BOUNDS.x[1]],
-    ['a wing beside the passage', await into(0, 19, 9, 19), (s) => s.x < 3.2],
-    ['a figure (the smith)', await into(20, 43.6, 24.2, 43.6), (s) => Math.hypot(s.x - 24.2, s.z - 43.6) > 0.34],
+    ['a wing beside the passage', await into(0, 17.4, 9, 17.4), (s) => s.x < PASSAGE.x[1]],
+    ['a figure (the smith)', await into(smith[0] - 4.2, smith[1], ...smith), (s) => Math.hypot(s.x - smith[0], s.z - smith[1]) > 0.34],
   ];
   for (const [name, s, held] of runs) check(name + ' stops the visitor', held(s) && s.clear > 0.3, 'at ' + f2(s.x) + ', ' + f2(s.z) + ', never nearer than ' + f2(s.clear) + ' m over ' + s.steps + ' steps');
   const over = await page.evaluate(() => { const d = window.__walk.debug(); d.run({ from: { x: 5, z: 40, level: 'town', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 }); return window.__walk.state().eyeY; });
@@ -137,7 +138,7 @@ async function run(browser, mode) {
 
   // The companion.
   const pet = CAST.find((a) => a.verb === 'call');
-  await put(3.4, 41.6, pet.at, 0.35);
+  await put(pet.at[0] + 1.2, pet.at[1] + 4.4, pet.at, 0.35);
   const call = await until(() => /call/i.test(document.querySelector('.walk-aim')?.textContent ?? ''), null, 8000);
   check('"Call" shows with the companion under the dot', call, await page.evaluate(() => document.documentElement.getAttribute('data-walk-aim') ?? 'nothing'));
   await page.keyboard.press('KeyF');
@@ -163,7 +164,7 @@ async function run(browser, mode) {
   check('F again: it sits and stays', told.mode === 'sit', told.mode);
 
   // The keepers.
-  const stands = { grandline: [-20.9, 64.5], recask: [20.6, 45.3], 'mortgage-ops': [22.7, 56.6] };
+  const stands = { grandline: [-20.3, 45.2], recask: [20.4, 46.4], 'mortgage-ops': [21.6, 60.6] };
   for (const [project, at] of Object.entries(stands)) {
     const who = CAST.find((a) => a.keeper === project);
     await put(...at, who.at, who.pose === 'sit' ? 0.75 : 1.15);

@@ -1,0 +1,618 @@
+# What the site loads: blender --background --python export_site.py -- [--out DIR]
+#
+# The forecourt slice of the town, from the generators beside this file, in four files:
+#   town-shell.glb            what never changes, in the site's frame (the room's: its floor is y = 0)
+#   town-day.glb, town-night.glb   a register's dressing, its lamps and its occupants
+# Everything is at the boards' level of detail: at the web's a roof is planks and a bush a lump. What nobody
+# can see of a tile, a slate or a slab (its underside, its buried end) is left out.
+#
+# --layers shell,day writes only those (the three are independent: run them side by side).
+# In each file:
+#   node <group>              the geometry made once, one primitive a material; group is what is drawn together
+#   node part-<key>           a piece that is laid more than once, about its own foot, one mesh
+#   node lay-<n>              where: a POINTS primitive, one point an instance. POSITION is where it stands,
+#                             _X, _Y and _Z are its matrix's columns; extras says { part, group }
+#   node fig-<id>             one of the cast, every vertex in its bone's bind frame; extras has the bones, the pose
+#                             and where it stands
+#   the scene's extras        { lamps }
+# STEPS: an index list is stored as the steps from each number to the next, zigzag (0, -1, 1, -2 ... as 0, 1, 2,
+# 3 ...), modulo 65536. It is what gzip packs best, a third of the plain list; src/world/village/batch.js
+# (unstep) turns it back. Another viewer shows these files as scrambled triangles.
+# COLOR_0 is four bytes: the crevice shade, how much of the sky the spot sees, the piece's own tone
+# (128 is none), and for a figure the bone. Positions are 16 bit, normals 8 (KHR_mesh_quantization).
+import hashlib
+import json
+import math
+import os
+import struct
+import sys
+
+os.environ['TOWN_LOD'] = 'board'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import bpy                                                   # noqa: E402
+import numpy as np                                           # noqa: E402
+from mathutils import Matrix, Vector                         # noqa: E402
+from mathutils.bvhtree import BVHTree                        # noqa: E402
+
+import cast as C                                             # noqa: E402
+import cast_place                                            # noqa: E402
+import civic                                                 # noqa: E402
+import flora                                                 # noqa: E402
+import layout                                                # noqa: E402
+import props                                                 # noqa: E402
+import tkit                                                  # noqa: E402
+
+GROUND = -0.45                                               # the town's ground in the site's frame
+WALLS = ('stone-plaster', 'stone-plaster-ochre', 'stone-plaster-rose', 'stone-dado', 'stone-infill')
+SKIP = ('wall', 'gate', 'aqueduct', 'hills', 'odeon', 'fold', 'garden', 'dovecote', 'domus', 'insula-w', 'insula-e', 'house-se', 'cart')
+# Where the site needs the plan to differ from layout.py. The ring round the fountain was laid under its
+# steps; two benches stood on the line, across the way from the door; one cluster of jars stood in the
+# forge's hearth. The street's mouth and the two north corners are closed: the walk ends there.
+civic.RING = (0.0, 55.0, 5.4)
+civic.TRUNK = [(0, 32.3), (0, 49.6)], [(0, 60.4), (0, 100.0)]
+civic.BRANCHES = {k: v for k, v in civic.BRANCHES.items() if v[0][1] < 90}
+CLOSED = [('cart', -0.7, 81.6, 90, 1.0)] + [('cypress', sx * 28.4, z, 40 * z, 0.62) for sx in (-1, 1) for z in (33.7, 35.8)]
+
+
+def left_out(name, x, z):
+    return (name == 'bench' and abs(x) < 1.0) or (name == 'amphorae-9')
+GROUPS = {'rotunda': 'porch', 'fountain': 'middle', 'line': 'line', 'ground': 'ground', 'row-west': 'west', 'smithy': 'east', 'counting': 'east', 'bakery': 'east', 'schola': 'south', 'schola-porch': 'south', 'shrine': 'south'}
+FIGURES = {
+    'day': ('dog-wait', 'player-d0', 'player-d1', 'watcher-d', 'caster', 'caster-boy', 'changer', 'client-d'),
+    'night': ('wyrmling-wait', 'player-n0', 'player-n1', 'watcher-n', 'badger-smith', 'bellows-mouse', 'raccoon-banker', 'client-n'),
+}
+STILL = ('eagle', 'great-dragon', 'hoard-drake')             # of the cast, those that stand as the boards pose them
+GRAIN = 0.0008                                               # metres
+NEAR, FAR = 0.6, 40.0
+R_NEAR, R_FAR = 10, 14
+
+
+def group_of(name, M):
+    x, z = M[0, 3], M[2, 3]
+    return GROUPS.get(name) or ('porch' if z < 33 else 'south' if z > 78 else 'west' if x < 0 else 'east')
+
+
+# -- what is taken
+
+def bounds(g):
+    return g.V.min(axis=0), g.V.max(axis=0)
+
+
+def diced(g, size):
+    bm = tkit.to_bm(g)
+    tkit.dice(bm, size)
+    return tkit.geo(bm)
+
+
+def rotunda_for_site(model):
+    """The Workshop less its inside: the real room stands there. The door's reveal starts where the
+    room's own ends (z 15.77)."""
+    out = {}
+    for (lay, mat), geos in model.parts.items():
+        for g in geos:
+            lo, hi = bounds(g)
+            r = float(np.hypot(g.V[:, 0], g.V[:, 2]).max())
+            if mat == 'stone-tufa' or (mat == 'stone-paving' and r < 13.5 and hi[0] > 12.0):
+                continue
+            if mat == 'stone-travertine' and hi[1] > 17.0 and r < 14.5:                         # the dome's inner face
+                continue
+            if mat == 'stone-marble' and r < 13.2 and lo[1] > 9.0 and hi[1] < 10.5:             # the inner cornice
+                continue
+            if mat == 'stone-paving' and lo[2] < 12.5:
+                g = tkit.geo(tkit.block(lo[0], hi[0], lo[1], hi[1], 15.77, hi[2], bevel=0))
+            elif mat == 'stone-travertine' and abs(lo[2] - 12.0) < 1e-3 and abs(hi[2] - 19.0) < 1e-3:
+                x0, x1, y0 = lo[0], hi[0], lo[1]
+                back = [x0 if x0 < 2.0 and x0 != 2.5 else x0 + 0.08, x1 if x1 > -2.0 and x1 != -2.5 else x1 - 0.08]
+                if y0 > 1.0:                                                                    # over the door
+                    back, y0b = [x0, x1], y0 + 0.08
+                else:
+                    y0b = y0
+                out.setdefault((lay, mat), []).append(tkit.geo(tkit.block(back[0], back[1], y0b, hi[1], 12.0, 15.77, bevel=0)))
+                g = tkit.geo(tkit.block(x0, x1, y0, hi[1], 15.77, 19.0, bevel=0))
+            if not isinstance(g, tkit.Scattered) and g.tris < 400 and (hi - lo).max() > 3.0 and mat in ('stone-travertine', 'stone-marble'):
+                g = diced(g, 1.6)
+            out.setdefault((lay, mat), []).append(g)
+    model.parts = out
+
+
+def top_faces(g):
+    """A slab's upper side and its bevels: nobody sees the rest."""
+    L, Cn, i = [], [], 0
+    for c in g.C:
+        idx = g.L[i:i + c]
+        i += c
+        n = np.cross(g.V[idx[1]] - g.V[idx[0]], g.V[idx[2]] - g.V[idx[0]])
+        if n[1] > 0.05 * np.linalg.norm(n):
+            L.extend(idx)
+            Cn.append(c)
+    used = np.unique(np.array(L, dtype=np.int64))
+    at = np.zeros(len(g.V), dtype=np.int64)
+    at[used] = np.arange(len(used))
+    return tkit.Geo(g.V[used], at[np.array(L, dtype=np.int64)], np.array(Cn, dtype=g.C.dtype))
+
+
+def showing(g):
+    """A tile or a slate as the street sees it: its face and the edge its course ends in."""
+    L, Cn, i = [], [], 0
+    for c in g.C:
+        idx = g.L[i:i + c]
+        i += c
+        n = np.cross(g.V[idx[1]] - g.V[idx[0]], g.V[idx[2]] - g.V[idx[0]])
+        n = n / (np.linalg.norm(n) or 1.0)
+        if n[1] > 0.02 or abs(n[2]) > 0.9 and g.V[idx].mean(axis=0)[2] < g.V.mean(axis=0)[2] + 1e-6 or abs(n[2]) > 0.9 and g.V[idx].mean(axis=0)[1] > g.V.mean(axis=0)[1]:
+            L.extend(idx)
+            Cn.append(c)
+    return tkit.Geo(g.V, np.array(L, dtype=g.L.dtype), np.array(Cn, dtype=g.C.dtype))
+
+
+def fountain_for_site(model):
+    """Each bowl's water a little smaller: its rim came out through the bowl."""
+    for g in model.parts[('shell', 'lit-water')]:
+        lo, hi = bounds(g)
+        if lo[1] > 2.8 and hi[1] < 4.4 and hi[1] - lo[1] < 0.2:
+            g.V[:, 0] *= 0.93
+            g.V[:, 2] *= 0.93
+
+
+def in_ground(M):
+    return abs(M[0, 3]) <= 38.0 and M[2, 3] <= 101.0
+
+
+def unseen(name, g, T):
+    """Behind a house's ridge, away from its ends: nobody in the piazza can see it."""
+    grp = GROUPS.get(name)
+    if grp not in ('west', 'east') and name != 'schola':
+        return False
+    V = g.V @ T[:3, :3].T + T[:3, 3]
+    lo, hi = V.min(axis=0), V.max(axis=0)
+    if name == 'schola':
+        return lo[2] > 88.4 and hi[0] < -7.6
+    if grp == 'west':
+        return hi[0] < -33.4 and lo[2] > 39.4 and hi[2] < 73.2
+    return lo[0] > 33.4 and lo[2] > 38.8 and hi[2] < 77.6
+
+
+def gather():
+    """[(name, group, layer, material, Geo, 4x4)]: every piece, scattered ones once an instance."""
+    pieces, lamps = [], []
+
+    trees = {}
+
+    def take(model, M, only):
+        name = model.name
+        if name.startswith(('pine', 'cypress', 'olive')) and name[-1].isdigit():       # one tree of a kind, turned and sized: three would cost a visitor 100 kB
+            model = trees.setdefault(name[:-2], model)
+        M = tkit.shift(0, GROUND, 0) @ np.array(M)
+        grp = group_of(name, M)
+        if name.startswith('amphorae'):
+            M = tkit.shift(0, -0.05, 0) @ M                             # their points stood on the paving
+        for (lay, mat), geos in model.parts.items():
+            if only and lay == 'shell':
+                lay = only
+            for g in geos:
+                if isinstance(g, tkit.Scattered) and len(g.mats) > 1:
+                    proto = top_faces(g.proto) if name == 'ground' else showing(g.proto) if mat in ('stone-tile', 'stone-slate') else g.proto
+                    for m in g.mats:
+                        T = M @ m
+                        if in_ground(T) if name == 'ground' else not unseen(name, proto, T):
+                            pieces.append((name, grp, lay, mat, proto, T, True))
+                elif name == 'ground':
+                    lo, hi = bounds(g)
+                    if mat == 'stone-earth' or in_ground(tkit.shift(*((lo + hi) / 2))):
+                        pieces.append((name, grp, lay, mat, g if mat == 'stone-earth' else top_faces(g), M, False))
+                elif not unseen(name, g, M):
+                    pieces.append((name, grp, lay, mat, g, M, False))
+        for lay, at, key, watts, _ in model.lights:
+            p = M @ np.array([*at, 1.0])
+            lamps.append((only or lay, [round(float(v), 2) for v in p[:3]], key, watts, name))
+
+    for model, M, only in layout.town():
+        if model.name in SKIP or model.name.startswith('line-'):
+            continue
+        x, z = M[0, 3], M[2, 3]
+        tree = model.name.startswith(('pine', 'cypress', 'olive'))
+        if model.name not in GROUPS and not (-62 < x < 60 and -10 < z < 100 if tree else abs(x) < 31 and 20 < z < 90) or left_out(model.name, x, z):
+            continue
+        if model.name == 'rotunda':
+            rotunda_for_site(model)
+            tkit.LOD = 'web'                                            # the dome's sheets are seen edge-on from the piazza: the web's lathe under the boards' seams
+            plain_dome = [g for g in civic.rotunda().parts[('shell', 'stone-lead')] if not isinstance(g, tkit.Scattered)]
+            tkit.LOD = 'board'
+            model.parts[('shell', 'stone-lead')] = [g for g in model.parts[('shell', 'stone-lead')] if isinstance(g, tkit.Scattered)] + plain_dome
+        elif model.name == 'fountain':
+            fountain_for_site(model)
+        elif GROUPS.get(model.name) in ('west', 'east', 'south'):
+            for key, geos in model.parts.items():
+                if key[1] in WALLS:
+                    model.parts[key] = [diced(g, 1.5) if g.tris < 300 and not isinstance(g, tkit.Scattered) and np.ptp(g.V, axis=0).max() > 2.4 else g for g in geos]
+        take(model, M, only)
+    people = cast_place.cast()
+    shut = {'cart': props.cart(), 'cypress': flora.cypress(10, 1)}
+    for name, x, z, yaw, scale in CLOSED:
+        take(shut[name], tkit.place(x, 0, z, yaw, scale), None)
+    return pieces, lamps, people, take
+
+
+# -- shade
+
+def rays(n):
+    out = []
+    for i in range(n):
+        u = (i + 0.5) / n
+        r, a = math.sqrt(u), i * 2.39996323
+        out.append((r * math.cos(a), r * math.sin(a), math.sqrt(1.0 - u)))
+    return out
+
+
+NEAR_RAYS, FAR_RAYS = rays(R_NEAR), rays(R_FAR)
+
+
+def tree_of(items):
+    pts, faces = [], []
+    for g, M in items:
+        base = len(pts)
+        pts.extend(map(tuple, g.V @ M[:3, :3].T + M[:3, 3]))
+        i = 0
+        flip = np.linalg.det(M[:3, :3]) < 0
+        for c in g.C:
+            f = [base + int(k) for k in g.L[i:i + c]]
+            faces.append(f[::-1] if flip else f)
+            i += c
+    return BVHTree.FromPolygons(pts, faces)
+
+
+def seen(tree, p, n, floor=None, wall=False):
+    """(crevice shade, share of the open air) of a spot p that faces n. A wall is looked at from half a
+    metre out and has no crevices: its few large faces drew the shade of every shutter into soot."""
+    n = Vector(n)
+    if n.length < 1e-6:
+        return 1.0, 1.0
+    n.normalize()
+    t = n.orthogonal().normalized()
+    b = n.cross(t)
+    start = Vector(p) + n * 0.006
+    met = 0
+    if wall:
+        start = Vector(p) + n * 0.5
+    for x, y, z in () if wall else NEAR_RAYS:
+        d = t * x + b * y + n * z
+        if tree.ray_cast(start, d, NEAR)[0] is not None or (floor is not None and d.y < 0 and (start.y - floor) / -d.y < NEAR):
+            met += 1
+    shut = 0.0
+    for x, y, z in FAR_RAYS:
+        hit = tree.ray_cast(start, t * x + b * y + n * z, FAR)
+        if hit[0] is not None:
+            shut += max(0.0, 1.0 - hit[3] / 14.0)                    # what is far off gives light back
+    return 0.35 + 0.65 * (1.0 - met / len(NEAR_RAYS)), 1.0 - shut / len(FAR_RAYS)
+
+
+# -- meshes
+
+def corners(g, smooth=38.0):
+    """A Geo's triangles as (vertex of each corner, normal of each corner), in the site's axes."""
+    mesh = tkit.mesh_from(g, 'tmp', smooth=smooth)
+    mesh.calc_loop_triangles()
+    n = len(mesh.loop_triangles)
+    loops = np.empty(n * 3, dtype=np.int32)
+    mesh.loop_triangles.foreach_get('loops', loops)
+    vi = np.empty(len(mesh.loops), dtype=np.int32)
+    mesh.loops.foreach_get('vertex_index', vi)
+    nor = np.empty(len(mesh.loops) * 3, dtype=np.float32)
+    mesh.corner_normals.foreach_get('vector', nor)
+    co = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+    mesh.vertices.foreach_get('co', co)
+    back = np.array(tkit.kit.TO_BLENDER.to_3x3().inverted())
+    P = co.reshape(-1, 3) @ back.T
+    N = nor.reshape(-1, 3) @ back.T
+    bpy.data.meshes.remove(mesh)
+    return P[vi[loops]], N[loops], vi[loops]
+
+
+class Glb:
+    """A binary glTF with quantized attributes, written by hand: the exporter has no eight-bit normals."""
+
+    def __init__(self):
+        self.blob, self.views, self.acc, self.meshes, self.nodes, self.mats, self.extras = bytearray(), [], [], [], [], [], {}
+
+    def view(self, data, target=None, stride=None):
+        while len(self.blob) % 4:
+            self.blob.append(0)
+        v = {'buffer': 0, 'byteOffset': len(self.blob), 'byteLength': len(data)}
+        if target:
+            v['target'] = target
+        if stride:
+            v['byteStride'] = stride
+        self.blob.extend(data)
+        self.views.append(v)
+        return len(self.views) - 1
+
+    def attr(self, A, ctype, kind, norm=False, lohi=None, target=34962, stride=None):
+        a = {'bufferView': self.view(A.tobytes(), target, stride), 'componentType': ctype, 'count': len(A), 'type': kind}
+        if norm:
+            a['normalized'] = True
+        if lohi:
+            a['min'], a['max'] = lohi
+        self.acc.append(a)
+        return len(self.acc) - 1
+
+    def mat(self, name):
+        if name not in self.mats:
+            self.mats.append(name)
+        return self.mats.index(name)
+
+    def mesh(self, name, prims, extras=None):
+        """prims: [(material, P, N, RGBA)] by triangle corner."""
+        lo = np.min([P.min(axis=0) for _, P, _, _ in prims], axis=0)
+        hi = np.max([P.max(axis=0) for _, P, _, _ in prims], axis=0)
+        mid, half = (lo + hi) / 2, max(float((hi - lo).max()) / 2, 1e-4)
+        out = []
+        for mat, P, N, K in prims:
+            Q = np.zeros((len(P), 4), dtype=np.int16)
+            step = max(1.0, 2.0 ** math.floor(math.log2(max(1.0, GRAIN / half * 32767))))     # finer than the grain is noise the gzip cannot pack
+            Q[:, :3] = np.clip(np.round((P - mid) / half * 32767 / step) * step, -32767, 32767)
+            M = np.zeros((len(P), 4), dtype=np.int8)
+            ln = np.linalg.norm(N, axis=1)
+            ln[ln == 0] = 1
+            M[:, :3] = np.round(N / ln[:, None] * 126 / 2) * 2                      # 7 bits: a flat face's corners stay one vertex
+            K = K.astype(np.uint8)
+            row = np.concatenate([Q[:, :3].copy().view(np.uint8).reshape(len(P), -1), M[:, :3].copy().view(np.uint8).reshape(len(P), -1), K], axis=1)
+            _, first, inv = np.unique(row, axis=0, return_index=True, return_inverse=True)
+            inv = inv.ravel()
+            order = np.argsort(first)
+            rank = np.empty(len(order), dtype=np.int64)
+            rank[order] = np.arange(len(order))
+            keep, idx = first[order], rank[inv]
+            tri = idx.reshape(-1, 3)
+            tri = tri[(tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])]
+            if len(keep) > 65535:
+                raise SystemExit('%s %s has %d vertices: more than an index can number' % (name, mat, len(keep)))
+            step_ = np.diff(tri.ravel(), prepend=0)
+            step_ = (step_ + 32768) % 65536 - 32768
+            I = np.where(step_ < 0, -2 * step_ - 1, 2 * step_).astype(np.uint16)              # see STEPS above
+            q = Q[keep]
+            out.append({
+                'attributes': {
+                    'POSITION': self.attr(q, 5122, 'VEC3', True, ([float(v) for v in q[:, :3].min(axis=0)], [float(v) for v in q[:, :3].max(axis=0)]), stride=8),
+                    'NORMAL': self.attr(M[keep], 5120, 'VEC3', True, stride=4),
+                    'COLOR_0': self.attr(K[keep], 5121, 'VEC4', True),
+                },
+                'indices': self.attr(I, 5123, 'SCALAR', target=34963),
+                'material': self.mat(mat),
+            })
+        self.meshes.append({'name': name, 'primitives': out})
+        node = {'name': name, 'mesh': len(self.meshes) - 1, 'translation': [round(float(v), 5) for v in mid], 'scale': [round(half, 7)] * 3}
+        if extras:
+            node['extras'] = extras
+        self.nodes.append(node)
+
+    def lay(self, name, part, group, mat, Ms, K):
+        A = np.array(Ms)
+        T = (np.round(A[:, :3, 3] * 512) / 512).astype(np.float32)
+        at = {'POSITION': self.attr(T, 5126, 'VEC3', False, ([float(v) for v in T.min(axis=0)], [float(v) for v in T.max(axis=0)]))}
+        for k, axis in enumerate(('_X', '_Y', '_Z')):
+            at[axis] = self.attr((np.round(A[:, :3, k] * 1024) / 1024).astype(np.float32), 5126, 'VEC3')
+        at['COLOR_0'] = self.attr(K.astype(np.uint8), 5121, 'VEC4', True)
+        self.meshes.append({'name': name, 'primitives': [{'attributes': at, 'material': self.mat(mat), 'mode': 0}]})
+        self.nodes.append({'name': name, 'mesh': len(self.meshes) - 1, 'extras': {'part': part, 'group': group}})
+
+    def write(self, path):
+        while len(self.blob) % 4:
+            self.blob.append(0)
+        g = {'asset': {'version': '2.0', 'generator': 'world-models/town/export_site.py'}, 'extensionsUsed': ['KHR_mesh_quantization'], 'extensionsRequired': ['KHR_mesh_quantization'],
+             'scene': 0, 'scenes': [{'nodes': list(range(len(self.nodes))), 'extras': self.extras}], 'nodes': self.nodes, 'meshes': self.meshes,
+             'materials': [{'name': m} for m in self.mats], 'accessors': self.acc, 'bufferViews': self.views, 'buffers': [{'byteLength': len(self.blob)}]}
+        js = json.dumps(g, separators=(',', ':')).encode()
+        js += b' ' * (-len(js) % 4)
+        with open(path, 'wb') as f:
+            f.write(struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(self.blob)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(self.blob), 0x004E4942) + bytes(self.blob))
+        return os.path.getsize(path)
+
+
+def tone(seed, spread=1.0):
+    return int(128 + spread * (int(hashlib.sha1(seed.encode()).hexdigest()[:4], 16) / 65535 * 2 - 1) * 24)
+
+
+# How far a material's pieces differ from each other: a slab, a tile and a slate each have their own tone.
+SPREAD = {'stone-paving': 0.5, 'stone-paving-inset': 0.5, 'stone-tile': 1.0, 'stone-slate': 0.9, 'stone-basalt': 1.4, 'stone-brick': 1.4, 'stone-timber': 0.8, 'stone-timber-dark': 0.8, 'stone-clay': 1.0, 'stone-marble': 0.25, 'stone-travertine': 0.3, 'stone-granite': 0.2}
+PLAIN = ('line',)                                            # self-lit or flat on the ground: no shade is worked out
+
+
+def foot(g):
+    lo, hi = bounds(g)
+    return np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])
+
+
+def key_of(V, g):
+    h = hashlib.sha1()
+    h.update((np.round(V, 3) + 0.0).astype(np.float32).tobytes())
+    h.update(g.L.astype(np.int32).tobytes())
+    h.update(g.C.astype(np.int16).tobytes())
+    return h.hexdigest()[:10]
+
+
+def shaded(pieces, tree, seed):
+    """One material's pieces as corners in the site's frame, each vertex shaded where it stands."""
+    Ps, Ns, Ks = [], [], []
+    for k, (name, grp, lay, mat, g, M, _) in enumerate(pieces):
+        if np.linalg.det(M[:3, :3]) < 0:
+            g, M = g.xf(M), np.eye(4)
+        P, N, vi = corners(g)
+        P = P @ M[:3, :3].T + M[:3, 3]
+        N = N @ np.linalg.inv(M[:3, :3])
+        K = np.zeros((len(P), 4))
+        K[:, 0], K[:, 1], K[:, 2], K[:, 3] = 255, 255, tone('%s-%s-%d' % (seed, mat, k), SPREAD.get(mat, 0.5)), 255
+        if name not in PLAIN and not mat.startswith('lit-'):
+            memo = {}
+            inward = np.repeat(P.reshape(-1, 3, 3).mean(axis=1), 3, axis=0) - P
+            far = np.linalg.norm(inward, axis=1)
+            S = P + inward * np.minimum(0.5, 0.16 / np.maximum(far, 1e-6))[:, None]            # a wall's corner is inside the next wall: look from just inside the face
+            for i in range(len(P)):
+                key = (int(vi[i]), *(int(v) for v in np.round(N[i] / (np.linalg.norm(N[i]) or 1) * 4)))
+                if key not in memo:
+                    memo[key] = seen(tree, S[i], N[i], GROUND, mat in WALLS)
+                K[i, 0], K[i, 1] = memo[key][0] * 255, memo[key][1] * 255
+        Ps.append(P)
+        Ns.append(N)
+        Ks.append(np.round(K / 8) * 8)
+    return np.concatenate(Ps), np.concatenate(Ns), np.clip(np.concatenate(Ks), 0, 255)
+
+
+def write_layer(glb, pieces, tree):
+    """Pieces to parts and lays where one is laid often enough to pay for it, else to their group's mesh."""
+    by = {}
+    for p in pieces:
+        name, grp, lay, mat, g, M, scattered = p
+        f = foot(g)
+        V = g.V - f
+        if np.linalg.det(M[:3, :3]) < 0:                                  # a mirroring one lays the part's mirror image
+            S = np.diag([-1.0, 1.0, 1.0])
+            g2 = tkit.Geo(g.V, g.L, g.C).mirrored('x')
+            f2 = foot(g2)
+            T = M @ np.diag([-1.0, 1.0, 1.0, 1.0]) @ tkit.shift(*f2)
+            q = tkit.Geo(g2.V - f2, g2.L, g2.C)
+        else:
+            q, T = tkit.Geo(V, g.L, g.C), M @ tkit.shift(*f)
+        size = float(np.ptp(q.V, axis=0).max())
+        if size < 2.0 and q.tris >= 30:                                   # a jar is the same jar at any size
+            q = tkit.Geo(q.V / size, q.L, q.C)
+            T = T @ np.diag([size, size, size, 1.0])
+        by.setdefault(key_of(q.V, q), []).append((p, q, T))
+    single, laid = {}, []
+    for k, uses in by.items():
+        q = uses[0][1]
+        if len(uses) >= 3 and (len(uses) - 1) * q.tris >= 60 and not uses[0][0][3].startswith('lit-line'):
+            laid.append((k, uses))
+        else:
+            for p, _, _ in uses:
+                single.setdefault((p[1], p[3]), []).append(p)
+    n = 0
+    for k, uses in laid:
+        q = uses[0][1]
+        own = tree_of([(q, np.eye(4))])
+        P, N, vi = corners(q)
+        K = np.full((len(P), 4), 255.0)
+        K[:, 2] = 128
+        memo = {}
+        for i in range(len(P)):
+            key = (int(vi[i]), *(int(v) for v in np.round(N[i] * 4)))
+            if key not in memo:
+                memo[key] = seen(own, P[i], N[i])[0]
+            K[i, 0] = round(memo[key] * 255 / 4) * 4
+        glb.mesh('part-' + k, [('stone-travertine', P, N, np.clip(K, 0, 255))])
+        sample = np.unique(vi[::max(1, len(vi) // 7)])[:8]
+        first = {int(v): i for i, v in reversed(list(enumerate(vi)))}
+        rows = {}
+        for (name, grp, lay, mat, *_), _, T in uses:
+            rows.setdefault((grp, mat), []).append((name, T))
+        for (grp, mat), list_ in rows.items():
+            K = np.full((len(list_), 4), 255.0)
+            for i, (name, T) in enumerate(list_):
+                K[i, 2] = tone('%s-%s-%d' % (k, mat, i), SPREAD.get(mat, 0.5))
+                if mat.startswith('lit-'):
+                    continue
+                if name == 'ground':
+                    a, b = seen(tree, T[:3, 3] + [0, 0.12, 0], (0, 1, 0))
+                    K[i, :2] = 255, b * 255
+                    continue
+                inv = np.linalg.inv(T[:3, :3])
+                got = [seen(tree, T[:3, :3] @ P[first[int(v)]] + T[:3, 3], N[first[int(v)]] @ inv, GROUND) for v in sample]
+                got.sort(key=lambda s: -s[1])
+                K[i, 0] = 128 + 127 * sum(s[0] for s in got) / len(got)
+                K[i, 1] = 255 * sum(s[1] for s in got[:max(1, len(got) * 2 // 3)]) / max(1, len(got) * 2 // 3)
+            glb.lay('lay-%d' % n, k, grp, mat, [T for _, T in list_], np.clip(np.round(K / 4) * 4, 0, 255))
+            n += 1
+    groups = {}
+    for (grp, mat), ps in single.items():
+        groups.setdefault(grp, []).append((mat, *shaded(ps, tree, grp)))
+    for grp, prims in groups.items():
+        glb.mesh(grp, prims)
+    return len(laid), sum(len(u) for _, u in laid)
+
+
+# -- the cast
+
+def record_pose():
+    """Rig.pose() also leaves on the model what made it: the rig, the pose, and how much is its own."""
+    plain = C.Rig.pose
+
+    def pose(self, pose=None, name=None, scale=1.0, lift=0.0):
+        m = plain(self, pose, name, scale, lift)
+        m.rig, m.rig_pose, m.rig_lift, m.rig_own = self, pose or {}, lift, {k: len(v) for k, v in m.parts.items()}
+        return m
+    C.Rig.pose = pose
+
+
+def figure(glb, id_, model, M):
+    rig, pose, lift = model.rig, model.rig_pose, model.rig_lift
+    W = {b: np.array(m) for b, m in rig.matrices(pose).items()}
+    names = list(rig.bones)
+    up = tkit.shift(0, lift, 0)
+    rows = [(names.index(b), mat, g, up @ W[b]) for b, mat, g in rig.parts]
+    for key, geos in model.parts.items():                                # what the hand holds, put back into the hand's bind frame
+        for g in geos[model.rig_own.get(key, 0):]:
+            b = 'hand.R'
+            rows.append((names.index(b), key[1], g.xf(np.linalg.inv(up @ W[b])), up @ W[b]))
+    tree = tree_of([(g, T) for _, _, g, T in rows])
+    by = {}
+    for k, (b, mat, g, T) in enumerate(rows):
+        P, N, vi = corners(g)
+        R = np.linalg.inv(T[:3, :3])
+        K = np.zeros((len(P), 4))
+        K[:, 1], K[:, 2], K[:, 3] = 255, 128, b
+        memo = {}
+        for i in range(len(P)):
+            key = (int(vi[i]), *(int(v) for v in np.round(N[i] * 3)))
+            if key not in memo:
+                memo[key] = seen(tree, T[:3, :3] @ P[i] + T[:3, 3], N[i] @ R)
+            K[i, 0] = round((0.25 + 0.75 * memo[key][0]) * 255 / 8) * 8
+            K[i, 1] = round(memo[key][1] * 255 / 8) * 8
+        by.setdefault(mat, []).append((P, N, np.clip(K, 0, 255)))
+    prims = [(mat, *(np.concatenate([r[i] for r in rs]) for i in range(3))) for mat, rs in by.items()]
+    A = np.array(M)
+    glb.mesh('fig-' + id_, prims, {
+        'bones': [[b, names.index(p) if p else -1, [round(float(v), 4) for v in h]] for b, (p, h) in rig.bones.items()],
+        'pose': {b: list(r) for b, r in pose.items()}, 'lift': round(lift + float(A[1, 3]), 4),      # over the ground: the seated are sunk to their stools
+        'at': [round(float(A[0, 3]), 3), round(float(A[2, 3]), 3)], 'yaw': round(math.atan2(A[0, 2], A[2, 2]), 4),
+    })
+    return sum(g.tris for _, _, g, _ in rows)
+
+
+def main(argv):
+    out = argv[argv.index('--out') + 1] if '--out' in argv else os.path.join(tkit.kit.ROOT, 'public', 'world', 'village')
+    only_layers = argv[argv.index('--layers') + 1].split(',') if '--layers' in argv else tkit.LAYERS
+    os.makedirs(out, exist_ok=True)
+    record_pose()
+    pieces, lamps, people, take = gather()
+    figures = {}
+    for model, M, only, tag in people:
+        if model.name in STILL and (tag in (None, 'sky-perch')):
+            before = len(pieces)
+            take(model, M, only)
+            for i in range(before, len(pieces)):
+                p = list(pieces[i])
+                p[1] = 'east' if model.name == 'hoard-drake' else 'sky'
+                pieces[i] = tuple(p)
+        elif model.name in ('stool', 'wisps', 'olive-lanterns') or (model.name.startswith('pigeon') and M[1, 3] < 0.1):
+            take(model, M, only)
+        elif any(model.name in v for v in FIGURES.values()) and tag in (None, 'companion-steps'):
+            figures[model.name] = (model, M)
+    heavy = {}
+    for name, grp, lay, mat, g, M, _ in pieces:
+        heavy[(lay, name, mat)] = heavy.get((lay, name, mat), 0) + g.tris
+    print('PIECES %d; most triangles: %s' % (len(pieces), ', '.join('%s %d' % (' '.join(k), n) for k, n in sorted(heavy.items(), key=lambda kv: -kv[1])[:24])), flush=True)
+    solid = [p for p in pieces if p[0] not in ('ground', 'line', 'wisps') and p[3] != 'lit-beam']
+    trees = {lay: tree_of([(p[4], p[5]) for p in solid if p[2] in ('shell', lay)]) for lay in tkit.LAYERS}
+    for lay in only_layers:
+        glb = Glb()
+        parts, laid = write_layer(glb, [p for p in pieces if p[2] == lay and p[3] != 'lit-beam'], trees[lay])
+        n = 0
+        for id_ in FIGURES.get(lay, ()):
+            n += figure(glb, id_, *figures[id_])
+        glb.extras = {'lamps': [[p, key, watts, name] for l, p, key, watts, name in lamps if l == lay]}
+        size = glb.write(os.path.join(out, 'town-%s.glb' % lay))
+        print('WROTE town-%s.glb %d bytes, %d parts laid %d times, figures %d triangles, %d lamps' % (lay, size, parts, laid, n, len(glb.extras['lamps'])), flush=True)
+
+
+if __name__ == '__main__':
+    main(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])

@@ -3,7 +3,8 @@
 // program a register (and one more for figures, whose parts turn).
 //
 // Per vertex: color (the paint, times the model's baked shade) and vlAux (roughness 0..255, light
-// 0..255 at 60 a unit, finish). A fragment's light is what palette.js calls lit: at 1 and over it is
+// 0..255 at 60 a unit, finish, how much of the open sky the spot sees). An instanced piece (batch.js
+// lays()) carries its paint and vlAux by instance. A fragment's light is what palette.js calls lit: at 1 and over it is
 // the paint's own colour, past the tone mapping, as rig.lit draws it, so the trace, the windows and
 // the lanterns reach the bloom; under 1 it is mixed in.
 //
@@ -15,6 +16,7 @@
 //                     still geometry, drawn once when the register is built. The room's own shadow
 //                     map neither sees the village nor is drawn for it
 //   vlSky, vlEarth    the open sky's fill, from above and off the ground
+//   vlShut            what is left of that fill where no sky is seen
 //   vlRoom            how much of the room's own fill reaches out here: its hemisphere light, its
 //                     environment (a picture of the inside of the rotunda)
 //   vlLamp            every lantern, ember and node light. The nearest few are in the engine's light pool;
@@ -23,12 +25,31 @@
 //                     and none goes out, or comes on, as the pool's slots change hands
 //   vlBody            the figures, as upright capsules: they darken the ground they stand on and throw a
 //                     shadow along the sun, or the moon
+// The lamps are many and each reaches a few metres, so the ground is a grid whose cells each list the
+// lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
 export const BODIES = 10;
-export const PARTS = 20;
+const GRID = { x: -32, z: 14, step: 16, deep: 14, across: 4, down: 5 };
+export function lampGrid(lights) {
+  const cells = [];
+  for (let j = 0; j < GRID.down; j += 1) {
+    for (let i = 0; i < GRID.across; i += 1) {
+      const [x0, z0] = [GRID.x + i * GRID.step, GRID.z + j * GRID.deep];
+      // The outermost cells run on for ever: a spot past the grid reads its nearest.
+      const [ax, bx] = [i ? x0 : -Infinity, i < GRID.across - 1 ? x0 + GRID.step : Infinity];
+      const [az, bz] = [j ? z0 : -Infinity, j < GRID.down - 1 ? z0 + GRID.deep : Infinity];
+      cells.push(lights.map((l, n) => [n, Math.hypot(l.pos.x - Math.min(bx, Math.max(ax, l.pos.x)), l.pos.z - Math.min(bz, Math.max(az, l.pos.z))) < l.distance]).filter(([, near]) => near).map(([n]) => n));
+    }
+  }
+  const rows = Math.max(1, Math.ceil(Math.max(...cells.map((c) => c.length)) / 4));
+  const out = new Float32Array(cells.length * rows * 4).fill(-1);
+  cells.forEach((c, i) => out.set(c, i * rows * 4));
+  return out;
+}
+export const PARTS = 32;
 // Light on a surface by night: where it starts to bend, and the most it gains over that, for grey and
 // for full colour. Colour is held lower: it is what the bloom takes (glow.js).
 const BEND = { knee: [0.42, 0.16], over: [0.5, 0.16] };
-export const FINISH = { none: 0, stone: 1, plaster: 2, tile: 3, paving: 4, earth: 5 };
+export const FINISH = { none: 0, stone: 1, plaster: 2, tile: 3, paving: 4, earth: 5, wood: 6, leaf: 7, water: 8 };
 
 const NOISE = `
 float vlHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -61,6 +82,9 @@ const FINISHES = `
     k -= 0.13 * max(vlRule(slab.x, 0.006), vlRule(slab.y, 0.008));
     k += 0.06 * (vlNoise(q * vec3(3.0)) - 0.5) * (1.0 - smoothstep(0.1, 0.4, px));
   } else if (kind == 5.0) k += 0.16 * (vlNoise(q * 0.35) - 0.5) + 0.10 * (vlNoise(q * 1.7) - 0.5) * (1.0 - smoothstep(0.2, 0.9, px));
+  else if (kind == 6.0) k += 0.22 * (vlNoise(q * vec3(4.0, 4.0, 4.0) + vec3(0.0, 0.0, q.y * 9.0)) - 0.5) * (1.0 - smoothstep(0.05, 0.25, px));
+  else if (kind == 7.0) k += 0.5 * (vlNoise(q * 1.3) - 0.5) + 0.35 * (vlNoise(q * 5.0) - 0.5) * (1.0 - smoothstep(0.08, 0.4, px));
+  else if (kind == 8.0) k += 0.18 * (vlNoise(q * vec3(3.0, 1.0, 3.0)) - 0.4) * (1.0 - smoothstep(0.1, 0.6, px));
   diffuseColor.rgb *= k;
 }`;
 
@@ -119,9 +143,13 @@ vec3 vlPale(vec3 c) { return mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 
 #if VL_LAMPS > 0
 vec3 vlLamps(vec3 n) {
   vec3 sum = vec3(0.0);
-  for (int i = 0; i < VL_LAMPS; i++) {
-    vec4 p = vlLampAt[i];
-    vec4 c = vlLampOf[i];
+  vec2 cell = clamp(floor((vVlPos.xz - vec2(${GRID.x}.0, ${GRID.z}.0)) / vec2(${GRID.step}.0, ${GRID.deep}.0)), vec2(0.0), vec2(${GRID.across - 1}.0, ${GRID.down - 1}.0));
+  int from = int(cell.x + cell.y * ${GRID.across}.0 + 0.5) * VL_ROWS;
+  for (int k = 0; k < VL_ROWS * 4; k++) {
+    float id = vlCell[from + k / 4][k % 4];
+    if (id < 0.0) break;
+    vec4 p = vlLampAt[int(id + 0.5)];
+    vec4 c = vlLampOf[int(id + 0.5)];
     vec3 to = p.xyz - vVlPos;
     float d2 = dot(to, to);
     if (c.w <= 0.0 || d2 > p.w * p.w) continue;
@@ -145,14 +173,14 @@ export function villageMaterial({ THREE }, mode, uniforms, o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts ? THREE.DoubleSide : THREE.FrontSide });
   m.name = o.parts ? 'village-figure' : 'village';
   m.userData.uniforms = own;
-  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}) };
-  m.customProgramCacheKey = () => 'village-1';                       // the defines are in three's own key
+  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}) };
+  m.customProgramCacheKey = () => 'village-2';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     let v = shader.vertexShader;
     v = need(v, '#include <common>', `#include <common>
-attribute vec3 vlAux;
-varying vec3 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
+attribute vec4 vlAux;
+varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
 #ifdef VL_PARTS
 attribute float vlPart;
 uniform mat4 vlParts[VL_PARTS];
@@ -162,20 +190,32 @@ uniform mat4 vlParts[VL_PARTS];
 mat4 vlTurn = vlParts[int(vlPart + 0.5)];
 objectNormal = mat3(vlTurn) * objectNormal;
 #endif
-vVlNormal = mat3(modelMatrix) * objectNormal;`);
+#ifdef USE_INSTANCING
+{
+  mat3 vlTurned = mat3(instanceMatrix);
+  vVlNormal = mat3(modelMatrix) * (vlTurned * (objectNormal / vec3(dot(vlTurned[0], vlTurned[0]), dot(vlTurned[1], vlTurned[1]), dot(vlTurned[2], vlTurned[2]))));
+}
+#else
+vVlNormal = mat3(modelMatrix) * objectNormal;
+#endif`);
     v = need(v, '#include <begin_vertex>', `#include <begin_vertex>
 #ifdef VL_PARTS
 transformed = (vlTurn * vec4(transformed, 1.0)).xyz;
 #endif
-vVl = vlAux; vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+vVl = vlAux;
+#ifdef USE_INSTANCING
+vVlPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+#else
+vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#endif`);
     shader.vertexShader = v;
     let f = shader.fragmentShader;
     f = need(f, '#include <common>', `#include <common>
-varying vec3 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
-uniform vec3 vlSky; uniform vec3 vlEarth; uniform vec2 vlRoom;
+varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
+uniform vec3 vlSky; uniform vec3 vlEarth; uniform vec2 vlRoom; uniform vec3 vlShut;
 uniform vec4 vlBody[VL_BODIES]; uniform float vlBodyR[VL_BODIES];
 #if VL_LAMPS > 0
-uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS];
+uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}];
 #endif
 ` + NOISE + SUN + LAMPS);
     f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + FINISHES + BODY_AO);
@@ -192,7 +232,8 @@ directLight.color = vlPale(directLight.color);`);
     f = need(f, '#include <lights_fragment_begin>', lights + `
 {
   vec3 vlN = inverseTransformDirection(normal, viewMatrix);
-  irradiance = irradiance * vlRoom.x + mix(vlEarth, vlSky, 0.5 + 0.5 * vlN.y);
+  float vlOpen = vVl.w / 255.0;                                      // under a porch or an eave only what the stone round it gives back
+  irradiance = (irradiance * vlRoom.x + mix(vlEarth, vlSky, 0.5 + 0.5 * vlN.y)) * mix(vlShut, vec3(1.0), smoothstep(0.0, 0.95, vlOpen));
   #ifndef VL_DAY
   float vlMoon = dot(vlN, vlSunDir);
   if (vlMoon > 0.0) reflectedLight.directDiffuse += vlSun * vlMoon * vlShade(vlN) * diffuseColor.rgb * RECIPROCAL_PI;

@@ -1,0 +1,169 @@
+# What grows: cypress, stone pine, olive, box, vines, flowers and, after hours, lit mushrooms.
+# Each tree is built once per seed and stands in its own frame on y = 0.
+import math
+
+import bpy  # noqa: F401
+import bmesh
+from mathutils import Vector, noise
+
+import tkit
+from tkit import TAU, ball, geo, join, lathe, move, tube, web
+
+
+def rough(bm, amount, scale=1.0, seed=0.0):
+    seed = seed if isinstance(seed, (int, float)) else tkit.h(seed)
+    """Push every vertex along its normal by a noise of where it is: takes the lathe out of a
+    lathed shape and gives foliage its lumps."""
+    bm.normal_update()
+    for v in bm.verts:
+        n = noise.noise(Vector((v.co.x * scale + seed * 13.1, v.co.y * scale + seed * 7.3, v.co.z * scale - seed * 3.7)))
+        v.co += v.normal * amount * n
+    return bm
+
+
+def clump(points, sub=2, amount=0.18, scale=1.4, seed=0.0):
+    seed = seed if isinstance(seed, (int, float)) else tkit.h(seed)
+    """Foliage: balls at (x, y, z, radius, squash) roughened into one canopy."""
+    parts = []
+    for i, (x, y, z, r, sq) in enumerate(points):
+        b = ball(r, (0, 0, 0), 1 if web() else sub, (1, sq, 1))
+        rough(b, r * amount * 2, scale / max(0.4, r), seed + i)
+        parts.append(move(b, x, y, z))
+    return join(*parts)
+
+
+def cypress(h=9.0, seed=0):
+    m = tkit.Model('cypress-%s' % (seed,))
+    r = tkit.rng(('cyp', seed))
+    w = h * (0.085 + 0.02 * r.random())
+    n = 6 if web() else 18
+    prof = [(0, h * 0.08)]
+    for i in range(n + 1):
+        t = i / n
+        rad = w * (math.sin(math.pi * (0.12 + 0.88 * t) ** 0.8) ** 0.9) * (1.0 + 0.16 * math.sin(t * 23 + tkit.h(seed))) + 0.03
+        prof.append((max(0.02, rad * (1 - t ** 4 * 0.9)), h * (0.08 + 0.92 * t)))
+    prof.append((0, h * 1.01))
+    body = lathe(prof, 8 if web() else 18)
+    rough(body, w * 0.2, 1.1, seed)
+    m.add('stone-leaf-cypress', body)
+    if not web():                                                   # loose sprays that break the outline
+        tufts = [(w * 0.7 * math.sin(a), h * (0.2 + 0.6 * r.random()), w * 0.7 * math.cos(a), w * 0.5, 2.2) for a in [r.random() * TAU for _ in range(7)]]
+        m.add('stone-leaf-cypress', clump(tufts, 2, 0.12, 1.2, seed))
+    m.add('stone-bark', tube([(0, -0.1, 0), (0.02, h * 0.12, 0)], [w * 0.22, w * 0.16], 7))
+    return m
+
+
+def stone_pine(h=11.0, seed=0):
+    m = tkit.Model('pine-%s' % (seed,))
+    r = tkit.rng(('pine', seed))
+    lean = (r.random() - 0.5) * 1.2
+    pts = [(0, -0.2, 0), (lean * 0.15, h * 0.3, 0.1), (lean * 0.5, h * 0.55, 0.0), (lean, h * 0.72, 0.0)]
+    m.add('stone-bark', tube(pts, [0.42, 0.34, 0.27, 0.22], 9))
+    top = Vector(pts[-1])
+    crown = []
+    spread = h * 0.34
+    for k in range(5 if web() else 9):
+        a = TAU * k / 9 + r.random() * 0.4
+        d = spread * (0.35 + 0.55 * r.random())
+        tip = top + Vector((d * math.sin(a), h * (0.1 + 0.06 * r.random()), d * math.cos(a)))
+        m.add('stone-bark', tube([top - Vector((0, 0.3, 0)), top + (tip - top) * 0.5 + Vector((0, h * 0.04, 0)), tip], [0.16, 0.1, 0.05], 6))
+        crown.append((tip.x, tip.y + 0.3, tip.z, spread * (0.42 + 0.2 * r.random()), 0.42))
+    crown.append((top.x, top.y + h * 0.14, top.z, spread * 0.7, 0.45))
+    m.add('stone-leaf-pine', clump(crown, 2, 0.16, 1.6, seed))
+    return m
+
+
+def olive(h=5.5, seed=0, old=False):
+    m = tkit.Model('olive-%s' % (seed,))
+    r = tkit.rng(('olive', seed))
+    girth = 0.5 if old else 0.26
+    # a trunk that twists and divides
+    pts = [(0, -0.2, 0), (0.12, h * 0.12, 0.05), (-0.08, h * 0.26, 0.12), (0.1, h * 0.4, 0.0)]
+    trunk = tube(pts, [girth * 1.3, girth, girth * 0.86, girth * 0.7], 9)
+    rough(trunk, girth * 0.5, 2.6, seed)
+    m.add('stone-bark', trunk)
+    fork = Vector(pts[-1])
+    crown = []
+    for k in range(3 if web() else 5):
+        a = TAU * k / 5 + r.random() * 0.6
+        d = h * (0.26 + 0.16 * r.random())
+        mid = fork + Vector((d * 0.5 * math.sin(a), h * 0.16, d * 0.5 * math.cos(a)))
+        tip = fork + Vector((d * math.sin(a), h * (0.28 + 0.1 * r.random()), d * math.cos(a)))
+        m.add('stone-bark', tube([fork - Vector((0, 0.2, 0)), mid, tip], [girth * 0.5, girth * 0.3, girth * 0.12], 6))
+        m.anchor('bough%d' % k, tip.x * 0.8, tip.y - 0.5, tip.z * 0.8)
+        for j in range(2 if web() else 3):
+            crown.append((tip.x + (r.random() - 0.5) * 1.2, tip.y + 0.2 + 0.5 * r.random(), tip.z + (r.random() - 0.5) * 1.2, h * (0.16 + 0.07 * r.random()), 0.7))
+    crown.append((fork.x, fork.y + h * 0.42, fork.z, h * 0.24, 0.7))
+    m.add('stone-leaf-olive', clump(crown, 2, 0.22, 2.2, seed))
+    return m
+
+
+def bush(r=0.6, seed=0, mat='stone-leaf-box'):
+    rr = tkit.rng(('bush', seed))
+    pts = [((rr.random() - 0.5) * r, r * 0.5 + rr.random() * r * 0.3, (rr.random() - 0.5) * r, r * (0.55 + 0.3 * rr.random()), 0.85) for _ in range(2 if web() else 4)]
+    return clump(pts, 1, 0.2, 2.0, tkit.h(seed, 97))
+
+
+def hedge(x0, x1, z0, z1, h=0.5, seed=0):
+    """A clipped box hedge: a block with its faces roughened."""
+    bm = tkit.block(x0, x1, 0, h, z0, z1, bevel=0.06)
+    if not web():
+        tkit.dice(bm, 0.25)
+        rough(bm, 0.05, 6.0, tkit.h(seed, 31))
+    return bm
+
+
+def vine(path, seed=0, leaves=18):
+    """A stem along a path and leaves off it."""
+    rr = tkit.rng(('vine', seed))
+    stem = tube(path, 0.03, 5)
+    lf = []
+    pts = [Vector(p) for p in path]
+    for k in range(4 if web() else leaves):
+        t = rr.random() * (len(pts) - 1)
+        i = min(int(t), len(pts) - 2)
+        p = pts[i].lerp(pts[i + 1], t - i)
+        lf.append((p.x + (rr.random() - 0.5) * 0.3, p.y + (rr.random() - 0.5) * 0.3, p.z + (rr.random() - 0.5) * 0.3, 0.14 + 0.1 * rr.random(), 0.5))
+    return stem, clump(lf, 1, 0.3, 3.0, tkit.h(seed, 53))
+
+
+def mushroom(h=0.5, seed=0):
+    """After hours: a cap that glows, on a pale stalk. Gives (stalk, cap, gills)."""
+    rr = tkit.rng(('mush', seed))
+    bend = (rr.random() - 0.5) * 0.3 * h
+    stalk = tube([(0, 0, 0), (bend * 0.6, h * 0.5, 0), (bend, h * 0.9, 0)], [h * 0.11, h * 0.08, h * 0.07], 7)
+    r = h * (0.45 + 0.25 * rr.random())
+    cap = lathe([(0, h * 0.86), (r * 0.9, h * 0.86), (r, h * 0.9), (r * 0.86, h * 1.08), (r * 0.5, h * 1.22), (0, h * 1.27)], 8 if web() else 14)
+    move(cap, bend, 0, 0)
+    gills = lathe([(0, h * 0.8), (r * 0.82, h * 0.84), (r * 0.9, h * 0.86), (0, h * 0.86)], 8 if web() else 14)
+    move(gills, bend, 0, 0)
+    return stalk, cap, gills
+
+
+def flower_bed(x0, x1, z0, z1, seed=0, register='day'):
+    """What a garden bed holds. By day herbs, cabbages and flowers; after hours, mushrooms that give
+    their own light. Gives [(material, shape)]."""
+    rr = tkit.rng(('bed', seed, register))
+    out = []
+    n = int((x1 - x0) * (z1 - z0) * (1.2 if web() else 2.6))
+    for _ in range(n):
+        x, z = x0 + 0.25 + (x1 - x0 - 0.5) * rr.random(), z0 + 0.25 + (z1 - z0 - 0.5) * rr.random()
+        if register == 'day':
+            kind = rr.random()
+            if kind < 0.4:
+                out.append(('stone-leaf-box', move(ball(0.16 + 0.12 * rr.random(), (0, 0, 0), 1, (1, 0.7, 1)), x, 0.34, z)))
+            elif kind < 0.75:
+                hgt = 0.35 + 0.35 * rr.random()
+                out.append(('stone-leaf-pine', tube([(x, 0.2, z), (x + 0.03, 0.2 + hgt, z)], 0.015, 4)))
+                out.append((rr.choice(('stone-fruit-red', 'stone-fruit-gold', 'stone-fruit-plum', 'stone-cloth-cream')), move(ball(0.07 + 0.04 * rr.random(), (0, 0, 0), 1, (1, 0.6, 1)), x + 0.03, 0.22 + hgt, z)))
+            else:
+                out.append(('stone-leaf-olive', move(rough(ball(0.22 + 0.1 * rr.random(), (0, 0, 0), 1, (1, 1.1, 1)), 0.05, 5, rr.random() * 9), x, 0.42, z)))
+        else:
+            if rr.random() < 0.6:
+                st, cap, gl = mushroom(0.25 + 0.75 * rr.random() ** 2, (seed, x, z))
+                out.append(('stone-fur-white', move(st, x, 0.2, z)))
+                out.append((rr.choice(('lit-cyan', 'lit-cyan', 'lit-magenta', 'lit-violet')), move(cap, x, 0.2, z)))
+                out.append(('stone-fur-white', move(gl, x, 0.2, z)))
+            else:
+                out.append(('stone-leaf-box', move(ball(0.14 + 0.1 * rr.random(), (0, 0, 0), 1, (1, 0.6, 1)), x, 0.32, z)))
+    return out

@@ -21,13 +21,13 @@
 // inside, the town is drawn in the doorway and nowhere else, through a blind: the drum round the
 // room, less the door, laid into the depth buffer before the town and taken out again after it, so
 // a slit window still shows the sky and a wall nobody can see through costs nothing.
-import { CAST, GROUND, KEEPER_VERB, PLACES, PROPS, TRACE, TREES, FOUNTAIN } from './plan.js';
-import { LIGHT } from './paint.js';
+import { CAST, GROUND, KEEPER_VERB, STEPS, TRACE } from './plan.js';
+import { LIGHT, TOWN } from './paint.js';
 import { DOOR, height, makeGround } from './ground.js';
 import { makeCompanion } from './companion.js';
-import { gather, painter } from './batch.js';
-import { BODIES, villageMaterial } from './material.js';
-import { makeFigure, modelsOf } from './figures.js';
+import { gather, lays, painter, unstep } from './batch.js';
+import { BODIES, lampGrid, villageMaterial } from './material.js';
+import { makeFigure } from './figures.js';
 import { standin } from './standins.js';
 
 const REST_MS = 34;                                                   // frames while the visitor stands: at most 30 a second, the room's breath included
@@ -37,22 +37,19 @@ const SHADOW = { size: 2048, x: [-42, 42], y: [GROUND, 17], z: [14, 97] };
 const MOON = new Float32Array([-0.62, 0.64, 0.45]);                   // toward it: the south-west, over the west row (the storyboard's)
 // Light outdoors, per register (material.js): sun scales the room's sun (by night it is the moon's own), sky and earth are the fill, room
 // how much of the room's own fill comes out here (its hemisphere light, its environment).
+// shut: what is left of the fill where no sky is seen.
 const OPEN = {
-  day: { sun: ['#fff0d8', 0.66], sky: ['#d9e3ee', 1.85], earth: ['#e8d0a8', 1.6], room: [0, 0.1] },
-  night: { sun: ['#bcc6ff', 12], sky: ['#8b8fca', 5], earth: ['#7a6a92', 2.6], room: [0.4, 0.4] },
+  day: { sun: ['#fff1de', 0.8], sky: ['#c9dcf4', 1.3], earth: ['#e2d4bc', 1.1], room: [0, 0.1], shut: ['#c8b49c', 0.42] },
+  night: { sun: ['#cfd0ea', 4.4], sky: ['#8e92b4', 2], earth: ['#807488', 1.4], room: [0.12, 0.4], shut: ['#a094b0', 0.36] },
 };
-const MOUTH = { x: 0, y: 0.12, z: 0.6 };                               // a fire's light stands this far out of its hearth: at the coals it burnt the hearth's own walls white
-const HALO = { lantern: 1.5, ember: 2.2, fountain: 2.6 };             // metres across: the glow in the air round a light, by night
-const AIR = { lantern: 0.26, ember: 0.34, fountain: 0.34, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
-const GROUPS = {                                                      // what is drawn together: things that stand together
-  pantheon: 'porch', piazza: 'ground', fountain: 'middle', backdrop: 'far', 'row-west': 'west',
-  smithy: 'east', 'counting-house': 'east', bakery: 'east', library: 'south', shrine: 'south',
-};
-const groupAt = (model, x, z) => GROUPS[model] ?? (z < 33 ? 'porch' : z > 80 ? 'south' : x < 0 ? 'west' : 'east');
+const HALO = { lantern: 1.5, ember: 2.2, fountain: 2.6, seal: 5 };    // metres across: the glow in the air round a light, by night
+const AIR = { lantern: 0.26, ember: 0.34, fountain: 0.3, seal: 0.3, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
+// What a lamp in the models' lists is out here (paint.js LIGHT); the rest of the list was for the boards.
+const LAMP = { 'lit-lamp': 'lantern', 'lit-fire': 'ember', 'lit-ember': 'ember', 'lit-water': 'fountain', 'lit-seal': 'seal' };
+const LAMP_SKIP = /^(table-|wisps)/;                                 // a candle on a table, a wisp: they glow, and light nothing
 const CASTS = new Set(['porch', 'middle', 'west', 'east', 'south']);
-
-const MODELS = [...new Set(['pantheon', 'piazza', 'backdrop', ...PLACES.map((p) => p.model), ...PROPS.map((p) => p.model), ...TREES.map((t) => t.model),
-  ...CAST.flatMap((a) => ['day', 'night'].flatMap((m) => modelsOf(a, m)))])];
+const FAR = ['backdrop'];                                            // what is behind the houses, painted by paint-<key>
+const files = (mode) => ['town-shell', 'town-' + mode, ...FAR];      // a visitor in one register fetches nothing of the other's dressing
 /* global __VILLAGE_MODELS__ */
 const rawOf = (name) => 'world/village/' + name + '.glb';
 // In a build only the models it found are fetched; in development any may turn up while the server runs.
@@ -193,13 +190,14 @@ async function build(ctx, world) {
   const { THREE, rig, palette, mode, scene, content, sun, first, yieldEach } = ctx;
   const day = mode === 'day';
   const scenes = {};
-  await Promise.all(MODELS.map(async (name) => {
+  await Promise.all(files(mode).map(async (name) => {
     const path = pathOf(name);
     scenes[name] = path && (await rig.loadGlb(path, rawOf(name)));
     if (!scenes[name]) {
       if (!world.missing.includes(name)) world.missing.push(name);
-      scenes[name] = standin(THREE, name);
-    }
+      scenes[name] = standin(THREE, name, mode);
+    } else if (name.startsWith('town-')) unstep(scenes[name]);
+    scenes[name].updateMatrixWorld(true);
   }));
   const pace = async () => { if (yieldEach) await yieldEach(); };
 
@@ -209,54 +207,69 @@ async function build(ctx, world) {
   group.name = 'village';
   const paint = painter({ rig, palette, mode });
   const masses = {};
-  const lights = [];
-  const box = new THREE.Box3();
-  const place = new THREE.Matrix4();
-  const at = new THREE.Matrix4();
+  const massOf = (name) => (masses[name] ??= gather(ctx));
   const world3 = new THREE.Vector3();
+  const paintOf = (o) => paint(o.userData.paint ?? o.material.name);
+  const farOf = (o) => paint(String(o.userData.paint ?? o.material.name).replace(/^stone-(?!dark).*/, 'stone-tufa'));   // the wall and the aqueduct are the town's own stone
+  const lights = [];
   const light = (kind, name, pos, seen = pos) => {                    // seen: where the thing that burns is, for its halo
     const l = LIGHT[kind];
     const candela = l.candela * (day ? l.day ?? 0 : 1);
     if (candela > 0) lights.push({ name, kind, color: l.color, candela, distance: l.distance, pos: pos.clone(), seen: seen.clone() });
   };
-  function stand(name, x, y, z, yaw, scale = 1, skip = null) {
-    place.makeRotationY(yaw).scale(world3.setScalar(scale)).setPosition(x, y, z);
-    const mass = (masses[groupAt(name, x, z)] ??= gather(ctx));
-    const from = scenes[name];
-    from.updateMatrixWorld(true);
-    for (const top of from.children) {
-      if ((top.name === 'day' || top.name === 'night') && top.name !== mode) continue;
-      top.traverse((o) => {
-        if (skip?.(o)) return;
-        const lamp = /^(lantern|ember)-\d+/.exec(o.name);
-        if (lamp) {
-          const centre = box.setFromObject(o).getCenter(new THREE.Vector3());
-          const from3 = centre.clone();
-          if (lamp[1] === 'ember' && centre.y < 2.5) from3.add(MOUTH);  // a hearth, not a chimney's top
-          light(lamp[1], name + ':' + o.name + '@' + x + ',' + z, from3.applyMatrix4(place), centre.applyMatrix4(place));
-        }
-        if (o.isMesh) mass.add(o, at.multiplyMatrices(place, o.matrixWorld), paint(o.userData.paint ?? o.material.name));
-      });
+  for (const name of files(mode)) {
+    for (const top of scenes[name].children) {
+      if (/^(part|lay|fig)-/.test(top.name)) continue;
+      const mass = massOf(FAR.includes(name) ? 'far' : top.name);
+      const of = FAR.includes(name) ? farOf : paintOf;
+      top.traverse((o) => { if (o.isMesh) mass.add(o, o.matrixWorld, of(o)); });
+    }
+    await pace();
+  }
+  // The commit graph from the room's floor (shell.js) to the piazza: over the threshold's slab, through the
+  // porch, and down the steps.
+  const strip = (y0, y1, z0, z1) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(TRACE.width, y1 - y0, z1 - z0));
+    m.position.set(0, (y0 + y1) / 2, (z0 + z1) / 2);
+    m.updateMatrix();
+    massOf('line').add(m, m.matrix, paint('lit-line'));
+  };
+  strip(0.054, 0.074, 12.24, DOOR.to);
+  strip(-0.01, 0.012, DOOR.to, STEPS.z[0] + 0.012);
+  for (let i = 0; i < STEPS.risers; i += 1) {
+    const y = -STEPS.rise * i;
+    const z = STEPS.z[0] + STEPS.tread * i;
+    strip(y - STEPS.rise, y + 0.012, z, z + 0.012);
+    if (i < STEPS.risers - 1) strip(y - STEPS.rise - 0.01, y - STEPS.rise + 0.012, z, z + STEPS.tread + 0.012);
+  }
+
+  for (const name of files(mode)) {
+    for (const [at, key, watts, whose] of scenes[name].userData.lamps ?? []) {
+      const kind = LAMP[key];
+      if (!kind || LAMP_SKIP.test(whose)) continue;
+      const seen = new THREE.Vector3(...at);
+      const pos = seen.clone();
+      if (whose === 'mensa') pos.add(world3.set(-1.3, 1.5, 0));           // over the hoard, not in the drake that lies on it
+      if (kind === 'fountain') pos.y = GROUND + 2.3;                   // under the big bowl: at the water it lit half the pedestal
+      if (kind === 'ember' && (whose === 'forge' || whose === 'oven')) pos.x -= 1.1;     // a hearth's light stands out of its mouth: at the coals it burnt the hearth's own walls white
+      light(kind, whose + '@' + at[0] + ',' + at[2], pos, seen);
+      if (kind === 'lantern') lights[lights.length - 1].candela *= whose === 'mensa' ? 0.2 : Math.min(1.1, Math.max(0.35, watts / 130));
     }
   }
-  for (const name of ['pantheon', 'piazza', 'backdrop']) {
-    stand(name, 0, 0, 0, 0);
-    await pace();
+  // Lanterns that hang together light together: each keeps its own halo, but every light is worked out for
+  // every spot outdoors, and nine in one tree are one glow on the ground.
+  const glows = lights.map((l) => ({ ...l }));
+  for (let i = 0; i < lights.length; i += 1) {
+    if (lights[i].kind !== 'lantern') continue;
+    const near = lights.filter((l) => l.kind === 'lantern' && l.pos.distanceTo(lights[i].pos) < 4.2);
+    if (near.length < 2) continue;
+    const sum = near.reduce((n, l) => n + l.candela, 0);
+    const pos = near.reduce((v, l) => v.addScaledVector(l.pos, l.candela / sum), new THREE.Vector3());
+    const one = { ...lights[i], pos, candela: Math.min(sum * 0.75, LIGHT.lantern.candela * 2) };
+    const first = lights.indexOf(near[0]);
+    for (const l of near) lights.splice(lights.indexOf(l), 1);
+    lights.splice(first, 0, one);
   }
-  for (const p of PLACES) {
-    stand(p.model, p.at[0], GROUND, p.at[1], p.yaw);
-    await pace();
-  }
-  for (const p of PROPS) stand(p.model, p.at[0], GROUND, p.at[1], p.yaw, 1, p.goods ? goodsOf(p.goods) : null);
-  for (const t of TREES) stand(t.model, t.at[0], GROUND, t.at[1], (t.at[0] * 1.7 + t.at[1]) % 6.283, t.h);
-  await pace();
-  // The commit graph over the threshold's slab (shell.js), from the room's floor to the porch's inlay.
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.02, DOOR.to - 12.24));
-  strip.position.set(0, 0.064, (DOOR.to + 12.24) / 2);
-  strip.updateMatrix();
-  masses.ground.add(strip, strip.matrix, paint('paint-inlay'));
-
-  light('fountain', 'fountain', world3.set(FOUNTAIN.at[0], GROUND + 3.9, FOUNTAIN.at[1]));
   for (const b of TRACE.branches) light('node', 'node-' + b.to, world3.set(b.run[1][0], GROUND + 0.5, b.run[1][1]));
 
   // ---- the register's light (material.js) ----
@@ -264,8 +277,8 @@ async function build(ctx, world) {
   const tint = ([css, k]) => rig.color(css, k);
   const uniforms = {
     vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
-    vlBody: { value: new Float32Array(BODIES * 4) }, vlBodyR: { value: new Float32Array(BODIES) },
-    vlLampAt: { value: new Float32Array(lights.length * 4) }, vlLampOf: { value: new Float32Array(lights.length * 4) },
+    vlShut: { value: rig.color(...OPEN[mode].shut) }, vlBody: { value: new Float32Array(BODIES * 4) }, vlBodyR: { value: new Float32Array(BODIES) },
+    vlLampAt: { value: new Float32Array(lights.length * 4) }, vlLampOf: { value: new Float32Array(lights.length * 4) }, vlCell: { value: lampGrid(lights) },
   };
   lights.forEach((l, i) => {
     const c = rig.color(l.color, l.candela);
@@ -273,31 +286,37 @@ async function build(ctx, world) {
     uniforms.vlLampOf.value.set([c.r, c.g, c.b, 1], i * 4);
   });
   const material = villageMaterial(ctx, mode, uniforms);
+  const many = [];
+  for (const name of files(mode)) {
+    many.push(...lays(ctx, scenes[name], paint, material, massOf));
+    await pace();
+  }
   let depth = null;
   const still = { triangles: 0, meshes: 0 };
   const stood = new THREE.Group();
   for (const [name, mass] of Object.entries(masses)) {
     const mesh = new THREE.Mesh(mass.build(), material);
     mesh.name = 'village-' + name;
-    mesh.renderOrder = -11;
+    mesh.userData.flat = name === 'ground' || name === 'far';
     stood.add(mesh);
     still.triangles += mass.size();
     still.meshes += 1;
     await pace();
+  }
+  for (const mesh of many) {
+    mesh.userData.flat = mesh.userData.group === 'ground';
+    stood.add(mesh);
+    still.triangles += (mesh.geometry.index.count / 3) * mesh.count;
+    still.meshes += 1;
   }
   depth = shadeOnce(ctx, stood, uniforms, day ? sun : new THREE.Vector3(...MOON).normalize(), OPEN[mode].sun);
   group.add(stood);
 
   // ---- the cast ----
 
-  const clones = (name) => {
-    const c = scenes[name].clone(true);
-    c.traverse((o) => { if (o.isMesh) o.userData.paint ??= o.material.name; });
-    return c;
-  };
   const figures = [];
   for (const actor of CAST) {
-    const f = makeFigure(ctx, actor, uniforms, clones);
+    const f = makeFigure(ctx, actor, uniforms, scenes['town-' + mode].getObjectByName('fig-' + actor[mode].figure) ?? standin(THREE, 'town-' + mode, mode).getObjectByName('fig-' + actor[mode].figure));
     f.mesh.renderOrder = -11;
     f.update(0, 0, null, actor.verb === 'call' ? world.pet.at : null);
     figures.push(f);
@@ -307,7 +326,7 @@ async function build(ctx, world) {
 
   // ---- the air round the lights, the blind, the keeper's line ----
 
-  if (!day) group.add(halos(ctx, lights));
+  if (!day) group.add(halos(ctx, glows), beam(ctx));
   const blinds = blind(ctx);
   group.add(...blinds);
   const line = keeperLine(ctx, content);
@@ -379,6 +398,9 @@ async function build(ctx, world) {
     const seen = walking && (out || doorInFrame(camera));
     group.visible = seen;
     village.seen = seen;
+    // Nearest first, the ground under them last: what is hidden is then never shaded.
+    for (const m of stood.children) m.userData.near = m.userData.flat ? 1e3 : eye.distanceTo((m.boundingSphere ?? m.geometry.boundingSphere).center) - (m.boundingSphere ?? m.geometry.boundingSphere).radius;
+    [...stood.children].sort((p, q) => p.userData.near - q.userData.near).forEach((m, i) => { m.renderOrder = -11 + i * 0.002; });
     for (const m of blinds) m.visible = !out;
     // Outdoors the room is drawn only where the door shows it, except on a frame that draws its shadow maps.
     mask(walking && !shadows && eye.z > DOOR.to + 0.4 ? eye : null);
@@ -398,16 +420,11 @@ async function build(ctx, world) {
       depth?.dispose();
       apron.visible = true;
       if (sky) sky.value = 0;
+      for (const mesh of many) mesh.dispose();
       for (const f of figures) f.dispose();
     },
   };
 }
-
-// A stall carries every kind of goods it can; the plan says which this one sells (PROPS goods).
-const goodsOf = (kind) => (o) => {
-  const m = /^goods-([a-z]+)/.exec(o.name) ?? /^goods-([a-z]+)/.exec(o.parent?.name ?? '');
-  return !!m && m[1] !== kind;
-};
 
 // The still geometry's depth from the sun, or the moon, once.
 function shadeOnce({ THREE, renderer, rig }, stood, uniforms, sun, [css, k]) {
@@ -431,7 +448,7 @@ function shadeOnce({ THREE, renderer, rig }, stood, uniforms, sun, [css, k]) {
   const target = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture: map });
   const only = new THREE.Scene();
   only.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  for (const m of stood.children) m.visible = CASTS.has(m.name.slice('village-'.length));
+  for (const m of stood.children) m.visible = CASTS.has(m.userData.group ?? m.name.slice('village-'.length));
   only.add(stood);
   const was = renderer.getRenderTarget();
   renderer.setRenderTarget(target);
@@ -479,6 +496,24 @@ function halos({ THREE, rig }, lights) {
   m.name = 'village-halos';
   m.renderOrder = -10.5;
   m.frustumCulled = false;
+  return m;
+}
+
+// After hours the oculus sends its column up: a shaft of light, thickest at its middle, gone into the sky.
+// Drawn with the halos, for their reason.
+function beam({ THREE, rig }) {
+  const from = 18.1;
+  const tall = 130;
+  const g = new THREE.CylinderGeometry(4.8, 3.05, tall, 40, 1, true);
+  g.translate(0, from + tall / 2, 0);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { tint: { value: rig.color(TOWN['lit-beam'][1], 0.42) } },
+    vertexShader: 'varying float vUp; varying vec3 vN; varying vec3 vAt; void main() { vUp = uv.y; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vAt = p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform vec3 tint; varying float vUp; varying vec3 vN; varying vec3 vAt; void main() { float through = abs(dot(normalize(vN.xz), normalize(vAt.xz))); float a = pow(through, 1.6) * pow(1.0 - vUp, 2.2) * (0.75 + 0.25 * exp(-vUp * 40.0)); gl_FragColor = vec4(tint * a, 1.0);\n#include <colorspace_fragment>\n}',
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.FrontSide,
+  }));
+  m.name = 'village-beam';
+  m.renderOrder = -10.6;
   return m;
 }
 
