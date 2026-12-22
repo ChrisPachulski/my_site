@@ -111,16 +111,20 @@ test('project gallery supports keyboard dismissal and focus restoration', async 
 });
 
 test('Escape pressed while a full-size image is still loading shuts the image dialog', async ({ page }) => {
-  // The image decodes only once the close has begun: the late opening must not undo the close.
+  test.slow();                                                         // three times the limit, for a loaded machine
+  // The dialog waits out of sight for its image, 150 ms at most. Nothing here races that wait: the
+  // image never arrives, the page's clock stands still, and the image counts as decoded only once
+  // Escape has begun the close. That late opening must not undo the close.
+  await page.clock.install();
   await page.addInitScript(() => {
     HTMLImageElement.prototype.decode = () => new Promise(go => { window.decoded = go; });
-    document.addEventListener('cancel', e => {
-      window.pressedEarly = e.target.style.opacity === '0';            // still out of sight, waiting for its image
-      setTimeout(() => window.decoded?.(), 0);
-    }, true);
+    // Added while the event is on its way, so it runs after the dialog's own handler.
+    document.addEventListener('cancel', e => e.target.addEventListener('cancel', () => window.decoded(), { once: true }), true);
   });
   await home(page);
-  await page.locator('.project-row').filter({ hasText: /evergreen/i }).press('Enter');
+  // Its thumbnails are previews, so no engine has the full-size file yet. Where the thumbnail is the
+  // full-size file, WebKit has it complete at once and there is no wait.
+  await page.locator('.project-row[data-project-id="herdr-world"]').press('Enter');
   const thumb = page.getByRole('button', { name: /Open image 1 of/ }).first();
   const full = await thumb.locator('img').getAttribute('src');
   let release;
@@ -128,16 +132,12 @@ test('Escape pressed while a full-size image is still loading shuts the image di
   await page.route('**' + full, async route => { await held; await route.abort(); });
   const dialog = page.locator('dialog.shot-box');
   try {
-    // The wait is at most 150 ms, so a slow machine can miss it: press again until one press lands in it.
-    let early = false;
-    for (let i = 0; i < 10 && !early; i += 1) {
-      await thumb.focus();
-      await page.keyboard.press('Enter');
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
-      early = await page.evaluate(() => window.pressedEarly);
-    }
-    expect(early).toBe(true);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 3600000));
+    await thumb.press('Enter');
+    await expect(dialog).toHaveJSProperty('open', true);
+    await expect(dialog).toHaveAttribute('style', /opacity: 0/);       // in the wait, and it stays there
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
     await expect(thumb).toBeFocused();
   } finally {
     release();
