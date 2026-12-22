@@ -67,7 +67,7 @@ The build fails on any other name. The colours in the `.glb` are only what the p
 - `kit.dice(bm, step)` before a large flat piece: the occlusion is baked per vertex, so a big face
   needs vertices across it to show the shade. 0.12 to 0.15 m suits furniture.
 - Budgets: 300 kB and 12000 triangles a prop; 2.5 MB and 90000 triangles for all props. The build
-  checks them. A furniture piece costs about 38 bytes a triangle.
+  checks them. A piece costs about 43 to 58 bytes a triangle.
 
 ## The kit (`kit.py`)
 
@@ -92,5 +92,5 @@ the room.
 
 | prop | station | triangles | size |
 |---|---|---|---|
-| `table` | table: the stone top with the playmat recess and the violet hairline round its edge, the reveal under it, the trestle base | 3092 | 119 kB |
-| `chair` | table: the two seats (one model, placed twice) | 980 | 55 kB |
+| `table` | table: the stone top with the playmat recess and the violet hairline round its edge, the reveal under it, the trestle base | 3092 | 131 kB |
+| `chair` | table: the two seats (one model, placed twice) | 1332 | 76 kB |

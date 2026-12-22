@@ -30,6 +30,11 @@ KINDS = ('stone', 'lit')
 # What the previews paint each kind with; the room repaints them all.
 PREVIEW = {'stone': ((0.62, 0.60, 0.58), 0.85), 'lit': ((0.55, 0.30, 0.95), 0.4)}
 
+# The baked shade's colour attribute. The name is the glTF attribute's own and must stay so: Blender
+# 5.2's exporter keeps the colours of a mesh's second and later materials only where the attribute's
+# name equals the name it exports under, and writes white for them otherwise.
+SHADE = 'COLOR_0'
+
 
 def arguments():
     """What follows "--" on Blender's command line: {'out': FILE or None, 'preview': DIR or None}."""
@@ -211,7 +216,15 @@ class Prop:
             m = bpy.data.materials.new(key)
             m.use_nodes = True
             bsdf = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-            bsdf.inputs['Base Color'].default_value = (*rgb, 1.0)
+            shade = m.node_tree.nodes.new('ShaderNodeVertexColor')     # colour times shade, as the room paints it: the exporter
+            shade.layer_name = SHADE                                   # writes the shade of the materials that use it
+            tint = m.node_tree.nodes.new('ShaderNodeMix')
+            tint.data_type, tint.blend_type = 'RGBA', 'MULTIPLY'
+            tint.inputs['Factor'].default_value = 1.0
+            colors = [s for s in tint.inputs if s.type == 'RGBA']
+            colors[1].default_value = (*rgb, 1.0)
+            m.node_tree.links.new(shade.outputs['Color'], colors[0])
+            m.node_tree.links.new(next(s for s in tint.outputs if s.type == 'RGBA'), bsdf.inputs['Base Color'])
             bsdf.inputs['Roughness'].default_value = rough
             bsdf.inputs['Metallic'].default_value = 0.0
             m.diffuse_color = (*rgb, 1.0)
@@ -273,7 +286,7 @@ class Prop:
                 met = sum(1 for x, y, z in spread if tree.ray_cast(start, t * x + b * y + n * z, reach)[0] is not None)
                 low = max(0.0, min(1.0, (floor - v.co.y) / floor)) if floor > 0 else 0.0
                 shades.append((0.35 + 0.65 * (1.0 - met / rays)) * (1.0 - 0.25 * low))
-            layer = mesh.color_attributes.new('shade', 'BYTE_COLOR', 'CORNER')
+            layer = mesh.color_attributes.new(SHADE, 'BYTE_COLOR', 'CORNER')
             flat = []
             for loop in mesh.loops:
                 s = shades[loop.vertex_index]
@@ -303,11 +316,12 @@ class Prop:
         return tris
 
     def write(self, path):
-        """The .glb: positions, normals, the baked shade (COLOR_0) and the materials by name."""
+        """The .glb: positions, normals, the baked shade (COLOR_0, on every material's primitive; see
+        SHADE) and the materials by name."""
         os.makedirs(os.path.dirname(path), exist_ok=True)
         bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_apply=True, export_normals=True,
                                   export_texcoords=False, export_tangents=False, export_materials='EXPORT',
-                                  export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True,
+                                  export_vertex_color='MATERIAL', export_all_vertex_colors=False,
                                   export_draco_mesh_compression_enable=False, export_cameras=False, export_lights=False, export_animations=False,
                                   export_extras=False)
         print('WROTE', os.path.relpath(path, ROOT), os.path.getsize(path), flush=True)
