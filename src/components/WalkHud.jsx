@@ -34,6 +34,7 @@ const NAV_OF = { card: 'home', table: 'home', sky: 'home', about: 'about', skill
 
 const ATTRS = ['data-walk', 'data-walk-station', 'data-walk-panel', 'data-world', 'data-walk-look', 'data-walk-aim'];
 const NAV_H = 80;
+const MODAL = '[aria-modal="true"]:not(dialog:not([open]))';           // an open one: a case study's lightbox is a <dialog> that is there while shut
 
 const html = () => document.documentElement;
 const readAttrs = () => ATTRS.map((a) => html().getAttribute(a) ?? '').join('|');
@@ -217,7 +218,7 @@ export default function WalkHud() {
   useEffect(() => {
     if (!on) return undefined;
     const onKey = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector(MODAL)) return;
       e.preventDefault();
       request(html().hasAttribute('data-walk-panel') ? 'close' : 'exit');
     };

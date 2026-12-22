@@ -1,12 +1,15 @@
 import { test, expect } from '@playwright/test';
 import { createRequire } from 'node:module';
+import process from 'node:process';
 
 const require = createRequire(import.meta.url);
 
+// Block all external traffic including any contact form integration, even if its URL changes.
+const localOnly = (page, baseURL) => page.route('**/*', route => route.request().url().startsWith(baseURL + '/')
+  ? route.continue() : route.abort());
+
 test.beforeEach(async ({ page, baseURL }) => {
-  // Block all external traffic including any contact form integration, even if its URL changes.
-  await page.route('**/*', route => route.request().url().startsWith(baseURL + '/')
-    ? route.continue() : route.abort());
+  await localOnly(page, baseURL);
 });
 
 async function home(page) {
@@ -105,6 +108,64 @@ test('project gallery supports keyboard dismissal and focus restoration', async 
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: /Open image 2 of/ }).first()).toBeFocused();
 });
+
+test('in the room a shut image dialog leaves Escape and the walk keys working', async ({ playwright, browserName, baseURL }) => {
+  test.skip(browserName !== 'chromium', 'The room needs a graphics card, which only Chromium is given here.');
+  test.setTimeout(120000);
+  // The room declines software WebGL, which is all the shared headless browser has.
+  const browser = await playwright.chromium.launch({
+    args: ['--ignore-gpu-blocklist', '--enable-gpu', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])],
+  });
+  try {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference', serviceWorkers: 'block' });
+    page.setDefaultTimeout(8000);
+    await localOnly(page, baseURL);
+    const fast = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }));
+    test.skip(!fast, 'No graphics card: the page shows the still, and there is no room to walk.');
+    await shutDialogKeys(page);
+  } finally {
+    await browser.close();
+  }
+});
+
+async function shutDialogKeys(page) {
+  await page.goto('/#walk');
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-walk', 'on', { timeout: 60000 });
+  await page.locator('.nav a[href="/#portfolio"]').first().click();
+  await expect(html).toHaveAttribute('data-walk-station', 'projects', { timeout: 20000 });
+  await expect(async () => {
+    await page.keyboard.press('f');
+    await expect(html).toHaveAttribute('data-walk-panel', 'projects', { timeout: 1000 });
+  }).toPass({ timeout: 20000 });
+  await page.locator('#case-evergreen').click();
+  const dialog = page.locator('dialog.shot-box');
+  await expect(dialog).toBeAttached();
+  await expect(dialog).toBeHidden();
+
+  // Open, the dialog keeps Escape: the panel stays, and the keys stay the page's.
+  // The controller takes a key it walks by (preventDefault); this listener runs after its own.
+  await page.evaluate(() => window.addEventListener('keydown', e => { window.lastKey = [e.code, e.defaultPrevented]; }));
+  const lastKey = () => page.evaluate(() => window.lastKey);
+  await page.getByRole('button', { name: /Open image 1 of/ }).first().click();
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => dialog.evaluate(d => d.style.opacity === '' && d.getAnimations({ subtree: true }).length === 0)).toBe(true);  // grown to full size
+  await page.keyboard.press('s');
+  expect(await lastKey()).toEqual(['KeyS', false]);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(html).toHaveAttribute('data-walk-panel', 'projects');
+
+  // Shut, it is still in the page and holds nothing: Escape closes the panel, then the keys walk.
+  await page.keyboard.press('Escape');
+  await expect(html).not.toHaveAttribute('data-walk-panel');
+  await expect(dialog).toBeAttached();
+  await expect(html).toHaveAttribute('data-walk-look', 'mouse');
+  await page.keyboard.down('s');
+  expect(await lastKey()).toEqual(['KeyS', true]);
+  await expect(html).not.toHaveAttribute('data-walk-station', 'projects', { timeout: 20000 });
+  await page.keyboard.up('s');
+}
 
 test('writing filters, empty results, clear and keyboard article dialog', async ({ page }) => {
   await home(page);
