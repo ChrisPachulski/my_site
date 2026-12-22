@@ -474,7 +474,9 @@ budgets, and the comparison tool.
 - Rebuild every prop: `node scripts/build-world-models.mjs`. It builds each
   `world-models/<prop>.py` except `kit.py` and the scripts whose names start with `_` (props that lost
   their side-by-side and are not loaded, kept for reference), checks every GLB and the budgets,
-  and exits 1 on a `FAILED:` line. It keeps Blender from writing `world-models/__pycache__` and
+  and exits 1 on a `FAILED:` line. A `stone-<key>` primitive whose baked shade is all white fails:
+  Blender 5.2's exporter drops the shade of a mesh's second and later materials unless the kit names
+  its colour attribute `COLOR_0` (`kit.SHADE`). It keeps Blender from writing `world-models/__pycache__` and
   fails if one appears.
 - Rebuild only some: `node scripts/build-world-models.mjs <prop> ...`.
 - Render previews too: add `--preview DIR`.

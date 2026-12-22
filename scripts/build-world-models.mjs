@@ -1,7 +1,8 @@
 // Builds the room's modelled props: runs headless Blender over every world-models/<prop>.py (the
 // kit, kit.py, is not a prop) and writes public/world/models/<prop>.glb, then checks each .glb
 // against the spec: no Draco, no textures or UVs, the baked occlusion (COLOR_0) on every
-// primitive, material names the room can re-tint (stone-<key>, lit-<key>), and the budgets.
+// primitive and not all white on a stone one, material names the room can re-tint (stone-<key>,
+// lit-<key>), and the budgets.
 //
 //   node scripts/build-world-models.mjs                  every prop
 //   node scripts/build-world-models.mjs table chair      only these
@@ -32,11 +33,27 @@ function blender() {
   return 'blender';                                                     // on the PATH (Linux)
 }
 
-// The glTF's JSON chunk and what it declares, for the checks.
+// The darkest value of a colour accessor's red (the baked shade is grey), 0 to 1.
+function darkest(json, bin, index) {
+  const a = json.accessors[index];
+  const view = json.bufferViews[a.bufferView];
+  const [size, read] = { 5121: [1, (at) => bin.readUInt8(at) / 255], 5123: [2, (at) => bin.readUInt16LE(at) / 65535], 5126: [4, (at) => bin.readFloatLE(at)] }[a.componentType];
+  const step = view.byteStride ?? size * (a.type === 'VEC4' ? 4 : 3);
+  const from = (view.byteOffset ?? 0) + (a.byteOffset ?? 0);
+  let low = 1;
+  for (let i = 0; i < a.count; i += 1) low = Math.min(low, read(from + i * step));
+  return low;
+}
+
+// The glTF's JSON chunk and what it declares, for the checks. The shade: every stone-<key> primitive
+// must be darker than white somewhere, and only lit-<key> may be all white, because the room paints
+// it unlit (rig.lit) and never reads its shade.
 function inspect(file) {
   const buf = readFileSync(file);
   if (buf.readUInt32LE(0) !== 0x46546c67) throw new Error('not a binary glTF');
-  const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
+  const end = 20 + buf.readUInt32LE(12);
+  const json = JSON.parse(buf.subarray(20, end).toString('utf8'));
+  const bin = buf.subarray(end + 8);
   const problems = [];
   if ((json.extensionsUsed ?? []).length) problems.push('extensions ' + json.extensionsUsed.join(', ') + ' (no Draco, no extensions)');
   if ((json.images ?? []).length || (json.textures ?? []).length) problems.push('it carries textures (text and images stay on the canvas)');
@@ -44,7 +61,9 @@ function inspect(file) {
   for (const mesh of json.meshes ?? []) {
     for (const p of mesh.primitives) {
       const a = p.attributes;
+      const material = json.materials?.[p.material]?.name ?? '';
       if (a.COLOR_0 === undefined) problems.push(mesh.name + ': a primitive has no baked shade (COLOR_0)');
+      else if (!material.startsWith('lit-') && darkest(json, bin, a.COLOR_0) > 0.995) problems.push(mesh.name + ': the baked shade of ' + material + ' is all white (the exporter dropped it)');
       if (a.TEXCOORD_0 !== undefined) problems.push(mesh.name + ': a primitive has UVs (none are used)');
       const count = p.indices !== undefined ? json.accessors[p.indices].count : json.accessors[a.POSITION].count;
       tris += count / 3;
