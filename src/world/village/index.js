@@ -294,9 +294,10 @@ async function build(ctx, world) {
     uniforms.vlLampOf.value.set([c.r, c.g, c.b, 1], i * 4);
   });
   const material = villageMaterial(ctx, mode, uniforms);
+  const cut = villageMaterial(ctx, mode, uniforms, { cut: true });
   const many = [];
   for (const name of files(mode)) {
-    many.push(...lays(ctx, scenes[name], paint, material, massOf));
+    many.push(...lays(ctx, scenes[name], paint, material, cut, massOf));
     await pace();
   }
   let depth = null;
@@ -431,6 +432,7 @@ async function build(ctx, world) {
       apron.visible = true;
       if (sky) sky.value = 0;
       for (const mesh of many) mesh.dispose();
+      cut.dispose();
       for (const f of figures) f.dispose();
     },
   };

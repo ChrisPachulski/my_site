@@ -9,6 +9,7 @@ import bpy  # noqa: F401
 import bmesh
 import numpy as np
 
+import flora
 import parts
 import tkit
 from tkit import TAU, RAD, block, box, cylinder, geo, join, lathe, loft, merge, move, place, prism, scatter, shift, tube, turn, web
@@ -293,10 +294,13 @@ def fountain():
     for rr, y0, y1, n in ((1.98, 3.04, 0.98, 26), (1.1, 4.34, 3.02, 16)):    # threads of water, in twos and threes, not pipes
         for k in range(n):
             a = TAU * (k + 0.55 * r.random()) / n
-            pts = [((rr + 0.02 + 0.22 * t) * math.sin(a), y0 - (y0 - y1) * t * t, (rr + 0.02 + 0.22 * t) * math.cos(a)) for t in [i / 6 for i in range(7)]]
-            w = 0.008 + 0.009 * r.random()
-            falls.append(tube(pts, [w * q for q in (1.5, 1.3, 1.1, 1.0, 0.95, 0.9, 1.1)], 3))
-    m.add('lit-water', falls)
+            M = tkit.rot('y', math.degrees(a))
+            M[:3, 0] *= 0.16 + 0.12 * r.random()
+            M[:3, 1] = [-0.2 * math.sin(a), y0 - y1, -0.2 * math.cos(a)]                 # leaning in from where it lands to the lip
+            M[:3, 2] *= 0.14
+            M[:3, 3] = [(rr + 0.22) * math.sin(a), y1, (rr + 0.22) * math.cos(a)]
+            falls.append(M)
+    m.add('lit-fall', scatter(flora.card(1.0), falls))
     m.light((0, 1.3, 0), 'lit-water', 420.0, 1.2, 'night')
     m.anchor('rim', 0, 1.16, R + 0.0, 0)
     return m

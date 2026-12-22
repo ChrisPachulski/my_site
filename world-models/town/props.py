@@ -7,22 +7,22 @@ import bpy  # noqa: F401
 import bmesh
 import numpy as np
 
+import flora
 import parts
 import tkit
 from tkit import TAU, ball, block, box, cone, cylinder, geo, join, lathe, move, place, prism, shift, tube, turn, web
 
 
 def flames(r, h, n=6, seed=0):
-    """A fire: tongues of their own height leaning out from one bed, thin enough to be seen against each other."""
+    """A fire: cards through one bed at every bearing, which the site's shader burns the shape of a flame out of."""
     rr = tkit.rng(('flames', seed))
-    out = []
+    mats = []
     for k in range(n):
-        a, d = TAU * k / max(1, n - 1), (0.0 if k == 0 else r * (0.45 + 0.25 * rr.random()))
-        hh = h * (1.0 if k == 0 else 0.45 + 0.4 * rr.random())
-        w = r * (0.42 if k == 0 else 0.3)
-        x, z = d * math.sin(a), d * math.cos(a)
-        out.append(tube([(x, 0, z), (x * 1.15, hh * 0.3, z * 1.15), (x * 0.95 + 0.06 * h * (rr.random() - 0.5), hh * 0.68, z * 0.9), (x * 0.7 + 0.2 * h * (rr.random() - 0.5), hh, z * 0.7 + 0.2 * h * (rr.random() - 0.5))], [w * 0.7, w, w * 0.55, 0.004], 7))
-    return join(*out)
+        near = k < 3                                                    # three through the middle, the rest smaller about them
+        a, d = TAU * k / max(1, n - 3), 0.0 if near else r * (0.35 + 0.35 * rr.random())
+        w, hh = (r * 2.3, h * 1.5) if near else (r * 1.3, h * (0.75 + 0.4 * rr.random()))
+        mats.append(tkit.place(d * math.sin(a), 0, d * math.cos(a), 60.0 * k + 20.0 * rr.random()) @ np.diag([w, hh, w, 1.0]))
+    return tkit.scatter(flora.card(1.0, 1), mats)
 
 
 def amphora_shape(h=0.9):
@@ -263,7 +263,7 @@ def forge():
     m.add('stone-fur-black', block(-0.8, 0.8, 0.9, 0.98, -0.75, 0.2, bevel=0.02))                # the coal bed
     coals = [ball(0.07 + 0.03 * ((k * 7) % 5) / 5, (-0.6 + 0.2 * (k % 7), 1.0 + 0.03 * (k % 3), -0.6 + 0.22 * (k // 7)), 1) for k in range(8 if web() else 28)]
     m.add('lit-fire', coals)
-    m.add('lit-ember', move(flames(0.42, 0.62, 8, 'forge'), 0, 0.98, -0.3))
+    m.add('lit-blaze', flames(0.42, 0.62, 8, 'forge').xf(shift(0, 0.98, -0.3)))
     m.light((0, 1.5, 0.0), 'lit-fire', 380.0, 0.3, 'day')
     m.light((0, 1.5, 0.0), 'lit-fire', 700.0, 0.3, 'night')
     # bellows
@@ -314,7 +314,7 @@ def oven():
     for v in tkit.voussoirs(0.8, 1.15, 0.5, thick=0.2, n=9, proud=0.05):
         m.add('stone-brick', geo(v).xf(G))
     m.add('stone-fur-black', geo(block(-0.4, 0.4, 0.9, 1.55, -0.5, -0.02, bevel=0)).xf(G))
-    m.add('lit-fire', geo(move(flames(0.3, 0.42, 6, 'oven'), 0, 0.92, -0.3)).xf(G))
+    m.add('lit-blaze', flames(0.3, 0.36, 6, 'oven').xf(G @ shift(0, 0.92, -0.3)))
     m.add('stone-travertine', geo(block(-0.7, 0.7, 0.86, 0.94, -0.1, 0.35, bevel=0.02)).xf(G))
     m.add('stone-brick', join(block(-0.3, 0.3, 2.2, 4.2, -0.8, -0.2, bevel=0.02), block(-0.38, 0.38, 4.2, 4.36, -0.88, -0.12, bevel=0.02)))
     m.light((0, 1.3, 1.5), 'lit-fire', 160.0, 0.2, 'day')
@@ -417,7 +417,9 @@ def pot_plant(seed=0, h=0.5):
     m = tkit.Model('pot-%s' % (seed,))
     m.add('stone-clay', lathe([(0, 0), (0.2, 0), (0.3, h), (0.34, h + 0.03), (0.34, h + 0.08), (0.27, h + 0.08), (0.2, 0.06), (0, 0.06)], 8 if web() else 14))
     import flora
-    m.add('stone-leaf-box', move(flora.bush(0.42, seed), 0, h + 0.1, 0))
+    m.add('stone-leaf-box', move(flora.bush(0.32, seed), 0, h + 0.1, 0))
+    if not web():
+        m.add('stone-sprig-box', flora.foliage([(0, h + 0.36, 0, 0.40, 0.95)], 110, 0.34, ('pot', seed), droop=-0.1))
     return m
 
 
@@ -454,7 +456,7 @@ def torch():
     legs = [tube([(0.3 * math.sin(a), 0, 0.3 * math.cos(a)), (0.08 * math.sin(a), 1.1, 0.08 * math.cos(a))], 0.02, 5) for a in (0, TAU / 3, 2 * TAU / 3)]
     m.add('stone-iron', join(*legs, lathe([(0.1, 0.5), (0.12, 0.5), (0.12, 0.53), (0.1, 0.53)], 12)))
     m.add('stone-bronze', lathe([(0, 1.08), (0.1, 1.08), (0.3, 1.24), (0.34, 1.34), (0.3, 1.34), (0.1, 1.14), (0, 1.14)], 14))
-    m.add('lit-fire', move(flames(0.24, 0.6, 7, 'brazier'), 0, 1.2, 0), 'night')
+    m.add('lit-blaze', flames(0.24, 0.6, 7, 'brazier').xf(shift(0, 1.2, 0)), 'night')
     m.light((0, 1.8, 0), 'lit-fire', 260.0, 0.25, 'night')
     return m
 

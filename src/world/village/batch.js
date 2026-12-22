@@ -14,7 +14,7 @@ const FINISH_OF = {
   stucco: 'plaster', stuccoRose: 'plaster', stuccoPale: 'plaster', plaster: 'plaster', plasterCool: 'plaster', dado: 'plaster',
   grass: 'earth', dirt: 'earth', hill: 'hill', hillFar: 'hill', inlay: 'inlay',
 };
-const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, room: 0.95, flame: 0.9, counter: 0.5 };
+const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, room: 0.95, flame: 0.9, counter: 0.5, seal: 0.45, frond: 0.95, sprig: 0.85, blaze: 1, fall: 0.3 };
 const CREASE = (shade) => 1 - 0.62 * (1 - shade);                     // the baked crevice shade at full strength is soot round every window
 const TONE = 128;                                                     // COLOR_0's third byte: a piece of no tone of its own
 
@@ -115,7 +115,7 @@ export function gather({ THREE }) {
           C[k * 3 + 2] = paint.color.b * shade;
           A[k * 4] = paint.rough;
           A[k * 4 + 1] = paint.light;
-          A[k * 4 + 2] = paint.finish + (grained && paint.finish === FINISH.wood ? 32 * (Math.round(color.getW(i) * 255 / 64) % 4) : 0);
+          A[k * 4 + 2] = paint.finish + (grained && paint.finish === FINISH.wood ? 64 * (Math.round(color.getW(i) * 255 / 64) % 4) : 0);
           A[k * 4 + 3] = sky * 255;
           if (K) K[k * 4] = Math.round(color.getW(i) * 255);
         }
@@ -141,7 +141,8 @@ export function gather({ THREE }) {
 // instance. A piece laid often is drawn instanced; one laid a few times joins its group's mesh, whose
 // triangles cost less than another draw call.
 const ENOUGH = { times: 24, triangles: 1400 };
-export function lays({ THREE }, model, paint, material, massOf) {
+const CUT = new Set([FINISH.frond, FINISH.sprig, FINISH.blaze, FINISH.fall]);          // cards: always instanced, in a material of their own (finish.js, CUTOUT)
+export function lays({ THREE }, model, paint, material, cut, massOf) {
   const of = new Map();
   for (const o of model.children) if (o.name.startsWith('part-')) of.set(o.name.slice(5), { mesh: o, uses: [] });
   for (const o of model.children) if (o.name.startsWith('lay-')) of.get(o.userData.part)?.uses.push(o);
@@ -158,7 +159,8 @@ export function lays({ THREE }, model, paint, material, massOf) {
     const times = uses.reduce((n, u) => n + u.geometry.attributes.position.count, 0);
     const tris = mesh.geometry.index.count / 3;
     mesh.updateMatrixWorld(true);
-    if (times < ENOUGH.times || times * tris < ENOUGH.triangles) {
+    const card = CUT.has(paint(uses[0]?.material.name).finish);
+    if (!card && (times < ENOUGH.times || times * tris < ENOUGH.triangles)) {
       for (const u of uses) {
         const a = u.geometry.attributes;
         for (let i = 0; i < a.position.count; i += 1) massOf(u.userData.group).add(mesh, at.multiplyMatrices(read(a, i), mesh.matrixWorld), paint(u.material.name), own(a.color, i));
@@ -181,7 +183,7 @@ export function lays({ THREE }, model, paint, material, massOf) {
     g.setAttribute('color', new THREE.BufferAttribute(C, 4, true));
     g.setIndex(mesh.geometry.index.clone());
     const aux = new Uint8Array(times * 4);
-    const many = new THREE.InstancedMesh(g, material, times);
+    const many = new THREE.InstancedMesh(g, card ? cut : material, times);
     let k = 0;
     for (const u of uses) {
       const a = u.geometry.attributes;

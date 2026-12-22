@@ -54,6 +54,13 @@ TOWN = {
     'stone-cloth-green':  ('#4f8a4a', '#2c5648', 'cloth', 0, 0),
     'stone-cloth-brown':  ('#7a5536', '#4a3838', 'cloth', 0, 0),
     'stone-cloth-teal':   ('#2f8c8c', '#237078', 'cloth', 0, 0),
+    # Cards the site's shader cuts leaves, water and fire out of (src/world/village/finish.js, CUTOUT); the boards draw them whole.
+    'stone-frond-cypress': ('#2e5a3a', '#12222a', 'leaf', 0, 0),
+    'stone-frond-pine':   ('#3d8748', '#16302e', 'leaf', 0, 0),
+    'stone-sprig-olive':  ('#8ba368', '#22323a', 'leaf', 0, 0),
+    'stone-sprig-box':    ('#5f8a45', '#1a2e30', 'leaf', 0, 0),
+    'lit-blaze':          ('#ff7a2e', '#ff7a2e', 'flat', 9.0, 14.0),
+    'lit-fall':           ('#8fc0d8', '#63dfe8', 'water', 0, 1.6),
     'stone-leaf-cypress': ('#2e5a3a', '#12222a', 'leaf', 0, 0),
     'stone-leaf-pine':    ('#3d8748', '#16302e', 'leaf', 0, 0),
     'stone-leaf-olive':   ('#8ba368', '#22323a', 'leaf', 0, 0),

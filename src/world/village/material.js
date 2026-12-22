@@ -27,7 +27,7 @@
 //                     shadow along the sun, or the moon
 // The lamps are many and each reaches a few metres, so the ground is a grid whose cells each list the
 // lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
-import { FINISH, MIRROR, RELIEF, SURFACE, SURFACE_HEAD } from './finish.js';
+import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE, SURFACE_HEAD } from './finish.js';
 
 export { FINISH };
 export const BODIES = 10;
@@ -169,14 +169,15 @@ const need = (source, find, put) => {
   return source.replace(find, () => put);
 };
 
-// uniforms: the register's (index.js makes them); o.parts: a figure's own turned parts (figures.js).
+// uniforms: the register's (index.js makes them); o.parts: a figure's own turned parts (figures.js);
+// o.cut: for the cards leaves, fire and falling water are cut out of (finish.js, CUTOUT).
 export function villageMaterial({ THREE }, mode, uniforms, o = {}) {
   const day = mode === 'day';
   const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : uniforms;
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts ? THREE.DoubleSide : THREE.FrontSide });
-  m.name = o.parts ? 'village-figure' : 'village';
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || o.cut ? THREE.DoubleSide : THREE.FrontSide });
+  m.name = o.parts ? 'village-figure' : o.cut ? 'village-cut' : 'village';
   m.userData.uniforms = own;
-  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}) };
+  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.cut ? { VL_CUT: '' } : {}) };
   m.customProgramCacheKey = () => 'village-3';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
@@ -200,6 +201,9 @@ objectNormal = mat3(vlTurn) * objectNormal;
 {
   mat3 vlTurned = mat3(instanceMatrix);
   vVlNormal = mat3(modelMatrix) * (vlTurned * (objectNormal / vec3(dot(vlTurned[0], vlTurned[0]), dot(vlTurned[1], vlTurned[1]), dot(vlTurned[2], vlTurned[2]))));
+  #ifdef VL_CUT
+  vVlNormal = normalize(vec3(1.0, 0.5, 1.0) * normalize(vlTurned[1]) + 1e-4);            // a card takes the light as the crown it stands on does, not as a card
+  #endif
 }
 #else
 vVlNormal = mat3(modelMatrix) * objectNormal;
@@ -236,14 +240,14 @@ uniform vec4 vlBody[VL_BODIES]; uniform float vlBodyR[VL_BODIES];
 uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}];
 #endif
 ` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + LAMPS + (o.parts ? '' : MIRROR));
-    f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : SURFACE) + BODY_AO);
+    f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + SURFACE) + BODY_AO);
     f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
-    if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + RELIEF);
+    if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.cut ? 'normal = normalize((viewMatrix * vec4(normalize(vVlNormal), 0.0)).xyz);' : RELIEF));
     // Most of the room's lamps do not reach the town. What a lamp out of range adds is nothing, so its sum is skipped.
     let lights = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible && directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,');
     lights = need(lights, 'getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
 #ifdef VL_DAY
-directLight.color *= vlSun * (dot(vVlNormal, vlSunDir) > -0.25 ? vlShade(normalize(vVlNormal)) : 0.0);
+directLight.color *= vlSun * (dot(vVlNormal, vlSunDir) > -0.25 ? vlShade(normalize(vVlNormal)) : 0.0)${o.parts ? '' : ' * smoothstep(-0.02, 0.10, dot(normalize(vVlNormal), vlSunDir) + (vlThin > 0.0 ? 1.0 : 0.0))'};
 #endif`);
     // On figures a lamp is nearer white than on stone, as the eye takes it: under the lantern's own
     // amber violet cloth was pink.
@@ -256,7 +260,7 @@ directLight.color = vlPale(directLight.color);`);
   irradiance = (irradiance * vlRoom.x + mix(vlEarth, vlSky, 0.5 + 0.5 * vlN.y)) * mix(vlShut, vec3(1.0), smoothstep(0.0, 0.95, vlOpen));
   #ifndef VL_DAY
   float vlMoon = dot(vlN, vlSunDir);
-  if (vlMoon > 0.0) reflectedLight.directDiffuse += vlSun * vlMoon * vlShade(vlN) * diffuseColor.rgb * RECIPROCAL_PI;
+  if (vlMoon > 0.0) reflectedLight.directDiffuse += vlSun * vlMoon * vlShade(vlN) * smoothstep(0.0, 0.10, dot(normalize(vVlNormal), vlSunDir)) * diffuseColor.rgb * RECIPROCAL_PI;
   #endif
   #ifndef VL_PARTS
   #if defined(VL_DAY) && NUM_DIR_LIGHTS > 0

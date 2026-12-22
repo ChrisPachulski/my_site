@@ -181,6 +181,9 @@ def in_ground(M):
     return abs(M[0, 3]) <= 38.0 and M[2, 3] <= 101.0
 
 
+CUT = ('stone-frond', 'stone-sprig', 'lit-blaze', 'lit-fall')       # cards the shader cuts a shape out of: always laid, so each knows itself
+
+
 def tree_far(name, M):
     far = -8 if name.startswith('pine') else 20                       # a pine's crown is over every roof
     return name.startswith(('pine', 'cypress', 'olive')) and not (abs(M[0, 3]) < (42 if far < 0 else 34) and far < M[2, 3] < 90)
@@ -218,8 +221,8 @@ def gather():
             if only and lay == 'shell':
                 lay = only
             for g in geos:
-                if mat.startswith('stone-leaf') and isinstance(g, tkit.Scattered) and tree_far(name, M):
-                    continue                                          # a tree nobody can walk up to is its lumps alone
+                if mat.startswith(CUT) and isinstance(g, tkit.Scattered) and tree_far(name, M):
+                    g = tkit.scatter(g.proto, [m @ np.diag([1.6, 1.3, 1.6, 1.0]) for m in g.mats[::3]])       # a tree nobody can walk up to: a third of its cards, larger
                 if isinstance(g, tkit.Scattered) and len(g.mats) > 1:
                     proto = top_faces(g.proto) if name == 'ground' else showing(g.proto) if mat in ('stone-tile', 'stone-slate') else g.proto
                     for m in g.mats:
@@ -535,7 +538,7 @@ def write_layer(glb, pieces, tree):
     single, laid = {}, []
     for k, uses in by.items():
         q = uses[0][1]
-        if len(uses) >= 3 and (len(uses) - 1) * q.tris >= 60 and not uses[0][0][3].startswith('lit-line'):
+        if uses[0][0][3].startswith(CUT) or len(uses) >= 3 and (len(uses) - 1) * q.tris >= 60 and not uses[0][0][3].startswith('lit-line'):
             laid.append((k, uses))
         else:
             for p, _, _ in uses:

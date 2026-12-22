@@ -43,7 +43,7 @@ export const GLOW = {
 // storyboard's amber windows lemon. Paler, they stay lamplight and stay out of it. By day the open
 // ground, lit whole by sun and sky, went to cream: deeper greens come out as the board's.
 export const TUNED = {
-  day: { 'paint-hill': ['#6b7d4a', 1, 0], 'paint-hillFar': ['#7488a0', 1, 0], 'paint-grass': ['#82904f', 1, 0] },
+  day: { 'paint-hill': ['#5d693f', 1, 0], 'paint-hillFar': ['#7488a0', 1, 0], 'paint-grass': ['#82904f', 1, 0] },
   night: { 'glow-window': ['#e3b988', 0.9, 0.92], 'glow-lantern': ['#ffd9a8', 0.9, 1.0], 'glow-ember': ['#f0682c', 0.9, 1.0] },
 };
 // The lights the night adds: a pooled point light at every lamp the town's models list (lantern, and
@@ -107,6 +107,12 @@ export const TOWN = {
   'stone-cloth-green': ['#4f8a4a', '#2c5648', 'cloth', 0, 0],
   'stone-cloth-brown': ['#7a5536', '#4a3838', 'cloth', 0, 0],
   'stone-cloth-teal': ['#2f8c8c', '#237078', 'cloth', 0, 0],
+  'stone-frond-cypress': ['#3b5532', '#213a3a', 'frond', 0, 0],
+  'stone-frond-pine': ['#4b6c36', '#28463e', 'frond', 0, 0],
+  'stone-sprig-olive': ['#7d8a64', '#364a4e', 'sprig', 0, 0],
+  'stone-sprig-box': ['#5f8244', '#2a4a44', 'sprig', 0, 0],
+  'lit-blaze': ['#ff8a3a', '#ff8a3a', 'blaze', 1, 1.5],
+  'lit-fall': ['#9fc4d4', '#63dfe8', 'fall', 0, 0.8],
   'stone-leaf-cypress': ['#3c5a34', '#1d3436', 'leaf', 0, 0],
   'stone-leaf-pine': ['#4c7436', '#223f38', 'leaf', 0, 0],
   'stone-leaf-olive': ['#87936a', '#33464a', 'leaf', 0, 0],
@@ -146,7 +152,7 @@ export const TOWN = {
   'lit-water': ['#8fc0d8', '#63dfe8', 'water', 0, 0.75],
   'lit-wisp': ['#f4efe4', '#fff6c8', 'flat', 0, 1.5],
   'lit-eye': ['#0e0c0c', '#ffd24a', 'flat', 0, 1.8],
-  'lit-seal': ['#a48440', '#efe0ff', 'metal', 0, 1.6],
+  'lit-seal': ['#a48440', '#efe0ff', 'seal', 0, 1.3],
   'lit-beam': ['#ffffff', '#b89cff', 'beam', 0, 0],
   'lit-magenta': ['#b06aa0', '#ff6ad8', 'flat', 0, 1.4],
 };

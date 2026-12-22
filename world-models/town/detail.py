@@ -217,12 +217,19 @@ def weeds():
     for _ in range(46):
         a = r.random() * TAU
         small.append(place(5.02 * math.sin(a), 0, 55 + 5.02 * math.cos(a), r.random() * 360, 0.07 + 0.08 * r.random()))
-    while len(big) < 420:
+    while len(big) < 760:
         x, z = r.uniform(-42, 42), r.uniform(14, 78)
         inside = abs(x) < 27.4 and z > 32.6 or abs(x) < 13.2 or abs(abs(x) - 32.4) < 5.6 and z > 32.4
         patch = math.sin(x * 0.31 + 1.0) + math.sin(z * 0.27 + 0.6 * x * 0.2) + 1.2 * r.random()
         if not inside and patch > 0.75:
-            big.append(place(x, -0.05, z, r.random() * 360, 0.2 + 0.3 * r.random()))
+            big.append(place(x, -0.05, z, r.random() * 360, (0.12 + 0.34 * r.random() ** 2) * (1.0 if patch > 1.2 else 0.7)))
+    stones = []
+    while len(stones) < 260:
+        x, z = r.uniform(-42, 42), r.uniform(14, 78)
+        if not (abs(x) < 27.4 and z > 32.6 or abs(x) < 13.2 or abs(abs(x) - 32.4) < 5.6 and z > 32.4):
+            q = 0.03 + 0.10 * r.random() ** 3
+            stones.append(place(x, -0.45, z, r.random() * 360) @ np.diag([q * 1.4, q * 0.8, q, 1.0]))
+    m.add('stone-tufa', scatter(geo(ball(1.0, (0, 0.2, 0), 1)), stones))
     m.add('stone-leaf-olive', scatter(tuft, small + big))
     return m
 
