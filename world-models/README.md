@@ -94,3 +94,5 @@ the room.
 |---|---|---|---|
 | `table` | table: the stone top with the playmat recess and the violet hairline round its edge, the reveal under it, the trestle base | 3092 | 131 kB |
 | `chair` | table: the two seats (one model, placed twice) | 1332 | 76 kB |
+| `edu-plaque` | education: a plaque's mount (one model, placed once per entry): the back panel, the two-step frame round the recessed slab, the sill with the violet hairline under its lip | 1724 | 79 kB |
+| `resume-plaque` | resume: a commit plaque's mount on the gallery (one model, placed once per landing): the body, the frame round its room face, the coping, the stepped foot with the violet hairline along its lip | 2780 | 123 kB |
