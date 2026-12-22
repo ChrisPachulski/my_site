@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createRequire } from 'node:module';
 import process from 'node:process';
+import { OPEN_MODAL } from '../../src/lib/openModal.js';
 
 const require = createRequire(import.meta.url);
 
@@ -107,6 +108,58 @@ test('project gallery supports keyboard dismissal and focus restoration', async 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: /Open image 2 of/ }).first()).toBeFocused();
+});
+
+test('Escape pressed while a full-size image is still loading shuts the image dialog', async ({ page }) => {
+  // The image decodes only once the close has begun: the late opening must not undo the close.
+  await page.addInitScript(() => {
+    HTMLImageElement.prototype.decode = () => new Promise(go => { window.decoded = go; });
+    document.addEventListener('cancel', e => {
+      window.pressedEarly = e.target.style.opacity === '0';            // still out of sight, waiting for its image
+      setTimeout(() => window.decoded?.(), 0);
+    }, true);
+  });
+  await home(page);
+  await page.locator('.project-row').filter({ hasText: /evergreen/i }).press('Enter');
+  const thumb = page.getByRole('button', { name: /Open image 1 of/ }).first();
+  const full = await thumb.locator('img').getAttribute('src');
+  let release;
+  const held = new Promise(go => { release = go; });
+  await page.route('**' + full, async route => { await held; await route.abort(); });
+  const dialog = page.locator('dialog.shot-box');
+  try {
+    // The wait is at most 150 ms, so a slow machine can miss it: press again until one press lands in it.
+    let early = false;
+    for (let i = 0; i < 10 && !early; i += 1) {
+      await thumb.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      early = await page.evaluate(() => window.pressedEarly);
+    }
+    expect(early).toBe(true);
+    await expect(thumb).toBeFocused();
+  } finally {
+    release();
+  }
+});
+
+// The room's half of this, the keys themselves, is the next test, which needs a graphics card.
+test('the open-modal selector passes over a shut image dialog and finds an open one', async ({ page }) => {
+  await home(page);
+  await page.locator('.project-row').filter({ hasText: /evergreen/i }).press('Enter');
+  const dialog = page.locator('dialog.shot-box');
+  const modal = page.locator(OPEN_MODAL);
+  await expect(dialog).toBeAttached();
+  await expect(dialog).toBeHidden();
+  await expect(modal).toHaveCount(0);
+  await page.getByRole('button', { name: /Open image 1 of/ }).first().click();
+  await expect(dialog).toBeVisible();
+  await expect(modal).toHaveCount(1);
+  await expect(modal).toHaveClass('shot-box');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(modal).toHaveCount(0);
 });
 
 test('in the room a shut image dialog leaves Escape and the walk keys working', async ({ playwright, browserName, baseURL }) => {

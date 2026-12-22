@@ -9,11 +9,13 @@ export default function ScreenshotGallery({ shots, title }) {
   const boxRef = useRef(null);
   const listRef = useRef(null);
   const growRef = useRef(null);
+  const closingRef = useRef(false);
   const thumbAt = (i) => listRef.current?.querySelectorAll('.shot')[i] ?? null;
   useLayoutEffect(() => {
     const d = boxRef.current;
     if (at === null || d.open) return;
     growRef.current ??= grower(d);
+    closingRef.current = false;
     d.showModal();
     // The thumbnail has loaded this very file, so it is normally ready at once; a slow one gets a
     // moment out of sight, and then the dialog fades in instead of growing.
@@ -24,10 +26,11 @@ export default function ScreenshotGallery({ shots, title }) {
     d.style.opacity = '0';
     Promise.race([img.decode().catch(() => {}), new Promise((go) => setTimeout(go, 150))]).then(() => {
       d.style.opacity = '';
-      if (d.open) growRef.current.open(thumb);
+      if (d.open && !closingRef.current) growRef.current.open(thumb);    // opening now would call off a close under way
     });
   }, [at]);
   const close = () => {
+    closingRef.current = true;
     const thumb = thumbAt(at);
     if (!thumb || !growRef.current) { boxRef.current.close(); return; }
     thumb.scrollIntoView({ block: 'nearest', behavior: 'instant' });   // after stepping it can be off screen
