@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createRequire } from 'node:module';
 import process from 'node:process';
+import { OPEN_MODAL } from '../../src/lib/openModal.js';
 
 const require = createRequire(import.meta.url);
 
@@ -141,6 +142,24 @@ test('Escape pressed while a full-size image is still loading shuts the image di
   } finally {
     release();
   }
+});
+
+// The room's half of this, the keys themselves, is the next test, which needs a graphics card.
+test('the open-modal selector passes over a shut image dialog and finds an open one', async ({ page }) => {
+  await home(page);
+  await page.locator('.project-row').filter({ hasText: /evergreen/i }).press('Enter');
+  const dialog = page.locator('dialog.shot-box');
+  const modal = page.locator(OPEN_MODAL);
+  await expect(dialog).toBeAttached();
+  await expect(dialog).toBeHidden();
+  await expect(modal).toHaveCount(0);
+  await page.getByRole('button', { name: /Open image 1 of/ }).first().click();
+  await expect(dialog).toBeVisible();
+  await expect(modal).toHaveCount(1);
+  await expect(modal).toHaveClass('shot-box');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(modal).toHaveCount(0);
 });
 
 test('in the room a shut image dialog leaves Escape and the walk keys working', async ({ playwright, browserName, baseURL }) => {
