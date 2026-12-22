@@ -429,6 +429,7 @@ function away(g, x, z, out) {
 // ---- the page's controls, which the props drive (one state, two views) ----
 
 const $ = (s) => document.querySelector(s);
+const MODAL = '[aria-modal="true"]:not(dialog:not([open]))';         // an open one: a case study keeps its lightbox, a shut <dialog>, in the page
 const chipId = (b) => {
   const label = b.textContent.replace(/\s*\(\d+\)\s*$/, '').trim();
   return label === 'All posts' ? null : label === 'Other topics' ? 'other' : slugify(label);
@@ -1306,7 +1307,7 @@ export function createWalk(engine) {
   // Captured, the mouse turns the view; the page needs it free while a panel, the table's match or
   // a dialog is open (herdr-world's busy()).
   const captured = () => document.pointerLockElement === canvas;
-  const busy = () => !!(panel() || seated || $('[aria-modal="true"]') || html().getAttribute('data-match') === 'open');
+  const busy = () => !!(panel() || seated || $(MODAL) || html().getAttribute('data-match') === 'open');
   // The mouse looks whether or not the browser has given the lock (a #walk load, a panel closed by a
   // key, a window come back to: none is a gesture a lock can be taken on). Not captured, its travel
   // over the room turns the view all the same, the cursor hidden and the centre dot pointing; the
@@ -1407,7 +1408,7 @@ export function createWalk(engine) {
   }
   function onKeyDown(e) {
     if (!on || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || editable(e.target)) return;
-    if (panel() || $('[aria-modal="true"]')) return;
+    if (panel() || $(MODAL)) return;
     if (SHIFT.has(e.code)) keys.add(e.code);
     else if (MOVE.has(e.code) || LOOKS.has(e.code)) {
       e.preventDefault();
