@@ -63,7 +63,7 @@ export const LIGHT = {
 // '#58e2ee': the bloom takes strong colour (glow.js) and made a band of it.
 // Light is on rig.lit's scale; the
 // boards' glow is a path tracer's and is not. finish: material.js. The town's own table is read before
-// the room's: its stone-dark is what lies behind an opening, not the room's.
+// the room's: both have a lit-fire and a lit-violet.
 export const TOWN = {
   'stone-travertine': ['#e6dcc6', '#55546c', 'stone', 0, 0],
   'stone-marble': ['#f1ece0', '#646380', 'stone', 0, 0],
