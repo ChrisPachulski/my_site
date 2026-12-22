@@ -14,7 +14,7 @@ const FINISH_OF = {
   stucco: 'plaster', stuccoRose: 'plaster', stuccoPale: 'plaster', plaster: 'plaster', plasterCool: 'plaster', dado: 'plaster',
   grass: 'earth', dirt: 'earth', hill: 'hill', hillFar: 'hill', inlay: 'inlay',
 };
-const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, room: 0.95 };
+const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, room: 0.95, flame: 0.9, counter: 0.5 };
 const CREASE = (shade) => 1 - 0.62 * (1 - shade);                     // the baked crevice shade at full strength is soot round every window
 const TONE = 128;                                                     // COLOR_0's third byte: a piece of no tone of its own
 

@@ -79,7 +79,7 @@ def dark_room(m, M, o, depth=2.4, layer='shell', floor='stone-paving-inset'):
     if y0 < 0.05 and not web() and depth > 2:                         # a room: plastered walls, a boarded ceiling on joists, the dark beyond a back door
         m.add('stone-room', geo(join(*shell[:3])).xf(M), layer)
         m.add('stone-timber-dark', geo(join(shell[3], *[block(a, b, top + 0.12, top + 0.3, -z - 0.07, -z + 0.07, bevel=0) for z in (0.9, 1.5, 2.1)])).xf(M), layer)
-        m.add('stone-dark', geo(block(b - 1.05, b - 0.25, y0, 1.95, -depth - 0.02, -depth + 0.02, bevel=0)).xf(M), layer)
+        m.add('stone-timber', geo(join(*[block(b - 1.05 + 0.2 * k + 0.006, b - 0.85 + 0.2 * k - 0.006, y0, 1.95, -depth - 0.02, -depth + 0.025, bevel=0) for k in range(4)])).xf(M), layer)
         m.add('stone-timber', geo(join(block(b - 1.15, b - 1.05, y0, 2.05, -depth, -depth + 0.07, bevel=0), block(b - 0.25, b - 0.15, y0, 2.05, -depth, -depth + 0.07, bevel=0), block(b - 1.15, b - 0.15, 1.95, 2.07, -depth, -depth + 0.07, bevel=0))).xf(M), layer)
     else:
         m.add('stone-dark', geo(join(*shell)).xf(M), layer)

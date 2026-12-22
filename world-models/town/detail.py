@@ -58,7 +58,7 @@ def shops(m, name):
             m.add('stone-clay', [geo(move(props.amphora_shape(0.62), u - ow / 2 + 0.4 + 0.34 * k, 0.88, -2.25)).xf(F) for k in range(3)])
     if hams:
         m.add('stone-cloth-brown', scatter(ham, hams))
-        m.add('stone-fur-white', scatter(string, strings))
+        m.add('stone-rope', scatter(string, strings))
 
 
 def drains(m, name):
@@ -105,8 +105,8 @@ def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
         a, b = np.array(pts[i]), np.array(pts[i + 1])
         p = a + (b - a) * (t - i) + np.array([r.gauss(0, 0.17 + 0.03 * t), r.gauss(0, 0.13), 0.03 + 0.09 * r.random()])
         if p[1] > 0.1:
-            mats.append(F @ flora.outward(p, (r.gauss(0, 0.5), -0.25 + r.gauss(0, 0.5), 1.0), 0.42 + 0.36 * r.random(), r.random() * TAU))
-    m.add(mat, scatter(flora.spray(5, 0.26, 0.095, 1.15, 'ivy'), mats))
+            mats.append(F @ flora.outward(p, (r.gauss(0, 0.5), -0.25 + r.gauss(0, 0.5), 1.0), 0.12 + 0.09 * r.random(), r.random() * TAU))
+    m.add(mat, scatter(flora.spray(4, 0.36, 1.2, 'ivy'), mats))
 
 
 def sill_pots(m, name, ys, seed):
@@ -120,10 +120,10 @@ def sill_pots(m, name, ys, seed):
             if r.random() < 0.45:
                 p = F @ place(w * (i + 0.5) / len(bays) + s, ys, 0.02, r.random() * 360, 0.85 + 0.3 * r.random())
                 pots.append(p)
-                leaves += [p @ place(0, 0.13, 0, 120 * k, 0.8) for k in range(2)]
+                leaves += [p @ place(0, 0.13, 0, 120 * k, 0.24) for k in range(3)]
     if pots:
         m.add('stone-clay', scatter(pot, pots), 'day')
-        m.add('stone-leaf-box', scatter(flora.spray(5, 0.26, 0.095, 1.15, 'ivy'), leaves), 'day')
+        m.add('stone-leaf-box', scatter(flora.spray(4, 0.36, 1.2, 'ivy'), leaves), 'day')
 
 
 def lamp_string(m, a, b, sag, count):
@@ -144,6 +144,8 @@ def strings(m, name, y=3.95, out=0.62):
     for i in range(n):
         p, q = F @ np.array([w * i / n + 0.12, y, out, 1.0]), F @ np.array([w * (i + 1) / n - 0.12, y, out, 1.0])
         lamp_string(m, p[:3], q[:3], 0.34, max(6, int(w / n / 0.42)))
+        for e in (w * i / n + 0.12, w * (i + 1) / n - 0.12):            # each end on a hook under the jetty
+            m.add('stone-iron', geo(tube([(e, y - 0.02, out), (e, y + 0.42, out)], 0.012, 4)).xf(F), 'night')
 
 
 def porch():
@@ -161,6 +163,7 @@ def porch():
     for s in (-1, 1):
         side = [place(s * (px - 0.45), y, 19.8 + 1.45 * k, 90 * s) for k in range(8)]
         m.add('stone-marble', scatter(swag, side))
+        m.add('stone-bronze', scatter(rose, [M @ shift(0.725, 0.2, 0) for M in side]))
     mod = geo(block(-0.09, 0.09, -0.12, 0.03, 0, 0.38, bevel=0))
     m.add('stone-marble', scatter(mod, [place(-px + 0.7 + (2 * px - 1.4) * i / 34, base + 2.37, 30.95) for i in range(35)]))
     for s in (-1, 1):
@@ -173,6 +176,12 @@ def porch():
                     *[tube([(-0.26 + 0.13 * k, 2.9, 0.24 - 0.05 * abs(k - 2)), (-0.2 + 0.1 * k, 2.2, 0.28 - 0.04 * abs(k - 2)), (-0.3 + 0.15 * k, 1.14, 0.3 - 0.06 * abs(k - 2))], 0.035, 5) for k in range(5)])
         m.add('stone-marble', geo(body).xf(G))
         m.add('stone-bronze', geo(tube([(0.52, 1.15, 0.16), (0.52, 3.95, 0.16)], 0.02, 6)).xf(G))
+    for s in (-1, 1):                                                   # a bronze lamp on chains between the inner columns
+        G = place(s * 3.1, 0.45 + 5.2, 23.6)
+        m.add('stone-bronze', geo(join(lathe([(0, 0.0), (0.1, 0.0), (0.34, 0.1), (0.42, 0.2), (0.38, 0.22), (0.12, 0.12), (0, 0.12)], 14), tube([(0, 0.12, 0), (0, 4.0, 0)], 0.018, 4),
+                                        *[tube([(0.38 * math.sin(a), 0.2, 0.38 * math.cos(a)), (0, 1.0, 0)], 0.01, 3) for a in (0, TAU / 3, 2 * TAU / 3)])).xf(G))
+        m.add('lit-lamp', scatter(geo(lathe([(0, 0), (0.026, 0.02), (0.022, 0.06), (0, 0.12)], 6)), [G @ place(0.38 * math.sin(TAU * k / 6 + 0.5), 0.2, 0.38 * math.cos(TAU * k / 6 + 0.5)) for k in range(6)]), 'night')
+        m.light((G @ np.array([0, 0.1, 0, 1.0]))[:3], 'lit-lamp', 143.0, 0.2, 'night')
     return m
 
 
@@ -196,7 +205,7 @@ def weeds():
     """Grass where nobody treads: along the feet of the walls, round the fountain's lowest step, and over the open ground."""
     m = tkit.Model('detail-green')
     r = tkit.rng('weeds')
-    tuft = flora.spray(5, 0.2, 0.017, 0.8, 'grass')
+    tuft = flora.spray(5, 0.075, 0.75, 'grass')
     small, big = [], []
     for name in FRONTS:
         F, w, bays = front_of(name)
@@ -204,16 +213,16 @@ def weeds():
             u = r.random() * w
             if bays[int(u / w * len(bays))]['kind'] == 'arch' and r.random() < 0.8:
                 continue
-            small.append(F @ place(u, 0.0, 0.13 + 0.09 * r.random(), r.random() * 360, 0.45 + 0.75 * r.random()))
+            small.append(F @ place(u, 0.0, 0.13 + 0.09 * r.random(), r.random() * 360, 0.09 + 0.15 * r.random()))
     for _ in range(46):
         a = r.random() * TAU
-        small.append(place(5.02 * math.sin(a), 0, 55 + 5.02 * math.cos(a), r.random() * 360, 0.35 + 0.4 * r.random()))
+        small.append(place(5.02 * math.sin(a), 0, 55 + 5.02 * math.cos(a), r.random() * 360, 0.07 + 0.08 * r.random()))
     while len(big) < 420:
         x, z = r.uniform(-42, 42), r.uniform(14, 78)
         inside = abs(x) < 27.4 and z > 32.6 or abs(x) < 13.2 or abs(abs(x) - 32.4) < 5.6 and z > 32.4
         patch = math.sin(x * 0.31 + 1.0) + math.sin(z * 0.27 + 0.6 * x * 0.2) + 1.2 * r.random()
         if not inside and patch > 0.75:
-            big.append(place(x, -0.05, z, r.random() * 360, 1.0 + 1.5 * r.random()))
+            big.append(place(x, -0.05, z, r.random() * 360, 0.2 + 0.3 * r.random()))
     m.add('stone-leaf-olive', scatter(tuft, small + big))
     return m
 
@@ -238,10 +247,10 @@ def forecourt():
         if name == 'row-west':
             for u in (37.0 / 6 * 1, 37.0 / 6 * 3, 37.0 / 6 * 5):
                 street_shrine(m, name, u)
-            ivy(m, name, 34.9, 36.5, 6.6, 300, 1, lean=-0.5)
-            ivy(m, name, 11.7, 13.0, 3.7, 170, 2)
+            ivy(m, name, 34.9, 36.5, 6.6, 420, 1, lean=-0.5)
+            ivy(m, name, 11.7, 13.0, 3.7, 240, 2)
         elif name == 'counting':
-            ivy(m, name, 11.7, 13.0, 6.8, 280, 3, lean=-0.6)
+            ivy(m, name, 11.7, 13.0, 6.8, 400, 3, lean=-0.6)
         elif name == 'bakery':
             ivy(m, name, 12.5, 13.4, 5.6, 180, 4, lean=-0.4)
         elif name == 'schola':

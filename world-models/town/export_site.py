@@ -109,7 +109,12 @@ def rotunda_for_site(model):
                     back, y0b = [x0, x1], y0 + 0.08
                 else:
                     y0b = y0
-                out.setdefault((lay, 'stone-ashlar'), []).append(tkit.geo(tkit.block(back[0], back[1], y0b, hi[1], 12.0, 15.77, bevel=0)))
+                # Only its outer ends reach back past the drum's curve. Between them it would stand in the real room,
+                # beside the door and in the slit windows.
+                out.setdefault((lay, 'stone-ashlar'), []).append(tkit.geo(tkit.block(back[0], back[1], y0b, hi[1], 14.9, 15.77, bevel=0)))
+                if y0 <= 1.0:
+                    ends = (back[0], -8.6) if x1 < 0 else (8.6, back[1])
+                    out[(lay, 'stone-ashlar')].append(tkit.geo(tkit.block(*ends, y0b, hi[1], 12.0, 14.9, bevel=0)))
                 g = tkit.geo(tkit.block(x0, x1, y0, hi[1], 15.77, 19.0, bevel=0))
             if not isinstance(g, tkit.Scattered) and g.tris < 400 and (hi - lo).max() > 3.0 and mat in ('stone-travertine', 'stone-marble'):
                 g = diced(g, 1.6)

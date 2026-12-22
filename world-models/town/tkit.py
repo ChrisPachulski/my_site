@@ -115,11 +115,14 @@ def shift(x=0.0, y=0.0, z=0.0):
     return M
 
 
+OPEN = 1                                                            # a face's material_index: one side of an open sheet, already turned the way it looks
+
+
 def geo(bm, free=True):
     """A bmesh as a Geo, its faces made to look outward. The bmesh is freed."""
     if isinstance(bm, Geo):
         return bm
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if f.material_index != OPEN])
     bm.verts.index_update()
     V = np.array([v.co[:] for v in bm.verts], dtype=np.float64).reshape(-1, 3)
     L, C = [], []
@@ -317,6 +320,19 @@ def voussoirs(w, spring, depth, thick=0.32, n=11, z=0.0, proud=0.03, key=1.35, r
     return out
 
 
+def acanthus(w, h, out, r):
+    """One leaf of a Corinthian capital, growing up from its foot and curling over toward +z: a creased sheet, its
+    midrib proud and the folds either side sunk, wide at two thirds and narrow where it turns over."""
+    bm = bmesh.new()
+    rows = []
+    for y, z, k in ((0.0, 0.10, 0.86), (0.42, 0.16, 1.0), (0.80, 0.42, 0.92), (0.98, 0.92, 0.62), (0.82, 1.12, 0.2)):
+        rows.append([bm.verts.new((w * k * x, h * y, out * z + r * f * (1.0 if y else 0.4))) for x, f in ((-1.0, 0.0), (-0.42, -0.06), (0.0, 0.09), (0.42, -0.06), (1.0, 0.0))])
+    for lo, hi in zip(rows, rows[1:]):
+        for i in range(4):
+            bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i])).material_index = OPEN
+    return bm
+
+
 def column(h, r, flutes=20, order='tuscan', seg=None, entasis=0.14):
     """A column h high whose shaft is r at the foot: base, shaft (fluted when flutes > 0, swelling a
     little and narrowing to the neck) and capital. order: 'tuscan' (echinus and abacus),
@@ -329,7 +345,7 @@ def column(h, r, flutes=20, order='tuscan', seg=None, entasis=0.14):
     y0, y1 = base_h, h - cap_h
     n = seg or (flutes * 4 if flutes else (12 if web() else 20))
     rings = []
-    steps = 4 if web() else 9
+    steps = 4 if web() else 5
     for k in range(steps + 1):
         t = k / steps
         y = y0 + (y1 - y0) * t
@@ -355,26 +371,22 @@ def column(h, r, flutes=20, order='tuscan', seg=None, entasis=0.14):
     if order == 'corinth':
         parts = [lathe([(0, yc - 0.02), (rn * 1.0, yc - 0.02), (rn * 1.12, yc + r * 0.06), (rn * 1.0, yc + r * 0.14), (rn * 0.98, yc + r * 0.5),
                         (rn * 1.08, yc + r * 1.3), (rn * 1.42, yc + r * 1.95), (0, yc + r * 1.95)], s)]
-        for row, (ny, lh, count, lean) in enumerate(((yc + r * 0.16, r * 0.8, 8, 0.2), (yc + r * 0.7, r * 0.95, 8, 0.34))):
+        for row, (ny, lh, count) in enumerate(((yc + r * 0.12, r * 0.82, 8), (yc + r * 0.62, r * 1.02, 8))):
             if web():
                 continue
             for k in range(count):
                 a = TAU * (k + 0.5 * row) / count
-                leaf = prism([(-r * 0.2, 0), (r * 0.2, 0), (r * 0.26, lh * 0.55), (r * 0.12, lh * 0.95), (0, lh * 1.05), (-r * 0.12, lh * 0.95), (-r * 0.26, lh * 0.55)], 0, r * 0.07, 'z')
-                bmesh.ops.rotate(leaf, verts=leaf.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(-lean, 3, 'X'))
-                for v in leaf.verts:                                # the tip curls out
-                    if v.co.y > lh * 0.8:
-                        v.co.z += r * 0.12
+                leaf = acanthus(r * 0.33, lh, r * (0.30 + 0.16 * row), r)
                 move(leaf, 0, ny, rn * (1.0 + 0.14 * row))
                 turn(leaf, 'y', math.degrees(a))
                 parts.append(leaf)
         for k in range(4):                                          # the volutes at the corners
             if web():
                 break
-            v = lathe([(0, -r * 0.12), (r * 0.26, -r * 0.12), (r * 0.3, 0), (r * 0.26, r * 0.12), (0, r * 0.12)], 10)
+            v = lathe([(0, -r * 0.17), (r * 0.09, -r * 0.17), (r * 0.13, -r * 0.06), (r * 0.23, -r * 0.06), (r * 0.31, -r * 0.13), (r * 0.31, r * 0.13), (r * 0.23, r * 0.06), (r * 0.13, r * 0.06), (r * 0.09, r * 0.17), (0, r * 0.17)], 9)
             turn(v, 'z', 90)
             turn(v, 'y', 45)
-            move(v, rn * 1.12, yc + r * 1.72, rn * 1.12)
+            move(v, rn * 1.2, yc + r * 1.68, rn * 1.2)
             turn(v, 'y', 90 * k)
             parts.append(v)
         ab = r * 1.62
@@ -383,9 +395,9 @@ def column(h, r, flutes=20, order='tuscan', seg=None, entasis=0.14):
             a = TAU * k / 4 + TAU / 8
             cx, cz = math.sin(a), math.cos(a)
             px, pz = math.sin(a + TAU / 4), math.cos(a + TAU / 4)
-            poly += [(ab * 1.41 * cx - 0.1 * r * px, ab * 1.41 * cz - 0.1 * r * pz), (ab * 1.41 * cx + 0.1 * r * px, ab * 1.41 * cz + 0.1 * r * pz)]
+            poly += [(ab * 1.24 * cx - 0.13 * r * px, ab * 1.24 * cz - 0.13 * r * pz), (ab * 1.24 * cx + 0.13 * r * px, ab * 1.24 * cz + 0.13 * r * pz)]
             mx, mz = math.sin(a + TAU / 8), math.cos(a + TAU / 8)
-            poly.append((ab * 0.9 * mx, ab * 0.9 * mz))
+            poly.append((ab * 0.82 * mx, ab * 0.82 * mz))
         parts.append(prism(poly, yc + r * 1.95, h, 'y', 0.008))
         capital = join(*parts)
     else:

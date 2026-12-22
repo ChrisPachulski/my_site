@@ -41,14 +41,14 @@ const MOON = new Float32Array([-0.62, 0.64, 0.45]);                   // toward 
 // shut: what is left of the fill where no sky is seen.
 const OPEN = {
   day: { sun: ['#fff3e6', 1.0], sky: ['#b4cdf4', 1.12], earth: ['#d2c2a8', 0.9], room: [0, 0.1], shut: ['#c4ac92', 0.38] },
-  night: { sun: ['#cfd0ea', 4.4], sky: ['#8e92b4', 2], earth: ['#807488', 1.4], room: [0.12, 0.4], shut: ['#a094b0', 0.36] },
+  night: { sun: ['#cfd0ea', 3.7], sky: ['#8086b0', 1.35], earth: ['#74687e', 0.95], room: [0.12, 0.4], shut: ['#a094b0', 0.30] },
 };
 // What wet stone, water and glass show of the sky (finish.js MIRROR): by day the horizon and the zenith, after hours the
 // aurora's three bands; and how strongly.
 const AIRS = { day: [['#f3ead9', 1], ['#5f9bd6', 1], ['#ffffff', 1]], night: [['#b45cff', 0.7], ['#ff4fc0', 0.6], ['#2fe3e6', 0.7]] };
 const SHINE = { day: 0.9, night: 2.4 };
-const HALO = { lantern: 1.5, ember: 2.2, fountain: 2.6, seal: 5 };    // metres across: the glow in the air round a light, by night
-const AIR = { lantern: 0.26, ember: 0.34, fountain: 0.3, seal: 0.3, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
+const HALO = { lantern: 1.5, porch: 1.6, ember: 2.2, fountain: 2.6, seal: 5 };    // metres across: the glow in the air round a light, by night
+const AIR = { lantern: 0.26, porch: 0.24, ember: 0.34, fountain: 0.3, seal: 0.3, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
 // What a lamp in the models' lists is out here (paint.js LIGHT); the rest of the list was for the boards.
 const LAMP = { 'lit-lamp': 'lantern', 'lit-fire': 'ember', 'lit-ember': 'ember', 'lit-water': 'fountain', 'lit-seal': 'seal', 'lit-window': 'shop' };
 const LAMP_SKIP = /^(table-|wisps)/;                                 // a candle on a table, a wisp: they glow, and light nothing
@@ -250,7 +250,7 @@ async function build(ctx, world) {
 
   for (const name of files(mode)) {
     for (const [at, key, watts, whose] of scenes[name].userData.lamps ?? []) {
-      const kind = LAMP[key];
+      const kind = whose === 'detail-porch' ? 'porch' : LAMP[key];
       if (!kind || LAMP_SKIP.test(whose)) continue;
       const seen = new THREE.Vector3(...at);
       const pos = seen.clone();
@@ -284,7 +284,7 @@ async function build(ctx, world) {
   const uniforms = {
     vlTable: { value: table.texture }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
     vlShut: { value: rig.color(...OPEN[mode].shut) }, vlBody: { value: new Float32Array(BODIES * 4) }, vlBodyR: { value: new Float32Array(BODIES) },
-    vlTime: { value: 0 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
+    vlTime: { value: 0 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
     vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
     vlLampAt: { value: new Float32Array(lights.length * 4) }, vlLampOf: { value: new Float32Array(lights.length * 4) }, vlCell: { value: lampGrid(lights) },
   };
@@ -550,13 +550,14 @@ function beam({ THREE, rig }) {
 }
 
 // By day, fair-weather cloud over the open country, thicker toward the hills. The sky itself is the room's (sky.js).
-// Drawn after the blind and before the town, with the halos' reason for staying out of the transparent list.
+// Drawn after the town, so only what sky is left pays for it, and before the blind is taken out; with the halos'
+// reason for staying out of the transparent list.
 function clouds({ THREE }, sun, table) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(385, 48, 16, 0, Math.PI * 2, 0, Math.PI * 0.497), new THREE.ShaderMaterial({
     uniforms: { sun: { value: sun.clone().normalize() }, vlTable: { value: table.texture } },
     vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform vec3 sun; varying vec3 vAt;${TABLED}
-float puff(vec2 p) { float s = 0.0; float a = 0.5; for (int i = 0; i < 6; i++) { s += a * vlN2(p); p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.07 + 4.7; a *= 0.5; } return s; }
+float puff(vec2 p) { float s = 0.0; float a = 0.5; for (int i = 0; i < 5; i++) { s += a * vlN2(p); p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.07 + 4.7; a *= 0.5; } return s; }
 void main() {
   vec3 d = normalize(vAt);
   vec2 p = d.xz / (d.y + 0.16) * vec2(1.15, 1.7) + 2.6;
@@ -565,15 +566,19 @@ void main() {
   float cover = 0.545 + 0.07 * vlN2(p * 0.45 + 9.0);
   float a = smoothstep(cover, cover + 0.17, body);
   float lit = clamp(0.55 + 3.4 * (body - puff(w + normalize(sun.xz) * 0.12)), 0.0, 1.0);
-  vec3 c = mix(vec3(0.50, 0.57, 0.68), vec3(0.86, 0.84, 0.80), lit);
-  gl_FragColor = vec4(c, a * 0.80 * smoothstep(0.02, 0.16, d.y));
+  vec3 c = mix(vec3(0.40, 0.47, 0.58), vec3(0.93, 0.91, 0.87), lit);
+  float near = pow(max(dot(normalize(d.xz + 1e-4), normalize(sun.xz)), 0.0), 3.0) * exp(-d.y * 5.0);
+  vec3 air = mix(mix(vec3(0.34, 0.50, 0.68), vec3(0.66, 0.62, 0.54), 0.5 * near), vec3(0.055, 0.17, 0.42), pow(clamp(d.y * 1.25, 0.0, 1.0), 0.62));   // the room's sky goes grey toward the ground
+  float veil = mix(0.94, 0.72, smoothstep(0.0, 0.6, d.y)); a *= 0.84 * smoothstep(0.02, 0.16, d.y);
+  float both = 1.0 - (1.0 - a) * (1.0 - veil);
+  gl_FragColor = vec4((c * a + air * veil * (1.0 - a)) / both, both);
   #include <colorspace_fragment>
 }`,
     blending: 5, blendSrc: 204, blendDst: 205,                        // three's CustomBlending, SrcAlphaFactor and OneMinusSrcAlphaFactor, which rig.js does not hand on
     side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false,
   }));
   m.name = 'village-clouds';
-  m.renderOrder = -11.9;
+  m.renderOrder = -10.6;
   m.frustumCulled = false;
   return m;
 }
@@ -581,7 +586,7 @@ void main() {
 // The blind: a drum round the room with the doorway cut out of it, drawn into depth alone before the
 // town (order -12), and once more after it (-10) at the far plane, which gives the room a clean slate.
 function blind({ THREE }) {
-  const R = 15.72;
+  const R = 15.5;                                                     // inside the drum's plinth and cornices, which start at 15.55
   const TOP = 34;
   const half = Math.asin((DOOR.half + 0.01) / R);
   const P = [];

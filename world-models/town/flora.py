@@ -33,15 +33,15 @@ def clump(points, sub=2, amount=0.18, scale=1.4, seed=0.0):
     return join(*parts)
 
 
-def spray(leaves=6, length=0.34, width=0.1, lean=0.75, seed=0):
-    """A tuft of leaves about its own foot, growing toward +y: each leaf a flat four-sided splinter, so it
-    shows from both sides and a tree's outline is made of leaves."""
+def spray(leaves=6, width=0.3, lean=0.75, seed=0):
+    """A tuft of leaves about its own foot, a metre long toward +y (the site's shader lights a leaf by how far up it
+    is): each leaf a flat four-sided splinter, so it shows from both sides and a tree's outline is made of leaves."""
     rr = tkit.rng(('spray', leaves, seed))
     V, L = [], []
     for k in range(leaves):
         a = TAU * (k + 0.6 * rr.random()) / leaves
         t = lean * (0.35 + 0.8 * rr.random()) if k else 0.1
-        ln, w = length * (0.75 + 0.5 * rr.random()), width * (0.8 + 0.5 * rr.random())
+        ln, w = 0.7 + 0.3 * rr.random(), width * (0.8 + 0.5 * rr.random())
         d = Vector((math.sin(a) * math.sin(t), math.cos(t), math.cos(a) * math.sin(t)))
         s = d.cross(Vector((math.cos(a), 0.35, -math.sin(a)))).normalized()
         n = d.cross(s)
@@ -76,7 +76,8 @@ def foliage(crown, count, size=1.0, seed=0, droop=0.0, **kw):
         u, a = 1.0 - 1.75 * rr.random(), rr.random() * TAU
         c = math.sqrt(max(0.0, 1.0 - u * u))
         n = Vector((c * math.sin(a), u, c * math.cos(a)))
-        p = Vector((x + n.x * r * 0.94, y + n.y * r * sq * 0.94, z + n.z * r * 0.94))
+        q_ = 0.74 + 0.24 * rr.random()
+        p = Vector((x + n.x * r * q_, y + n.y * r * sq * q_, z + n.z * r * q_))
         if any(((p.x - q[0]) / q[3]) ** 2 + ((p.y - q[1]) / (q[3] * q[4])) ** 2 + ((p.z - q[2]) / q[3]) ** 2 < 0.8 for q in crown):
             continue
         d = Vector((n.x + 0.5 * (rr.random() - 0.5), n.y / sq * 0.6 + 0.25 - droop + 0.5 * (rr.random() - 0.5), n.z + 0.5 * (rr.random() - 0.5)))
@@ -95,21 +96,21 @@ def cypress(h=9.0, seed=0):
         rad = w * (math.sin(math.pi * (0.12 + 0.88 * t) ** 0.8) ** 0.9) * (1.0 + 0.16 * math.sin(t * 23 + tkit.h(seed))) + 0.03
         prof.append((max(0.02, rad * (1 - t ** 4 * 0.9)), h * (0.08 + 0.92 * t)))
     prof.append((0, h * 1.01))
-    body = lathe(prof, 8 if web() else 11)
+    body = lathe(prof if web() else [(q * 0.86, y) for q, y in prof], 8 if web() else 11)
     rough(body, w * 0.2, 1.1, seed)
     m.add('stone-leaf-cypress', body)
     if not web():                                                   # loose sprays that break the outline
-        tufts = [(w * 0.62 * math.sin(a), h * (0.2 + 0.6 * r.random()), w * 0.62 * math.cos(a), w * 0.46, 2.2) for a in [r.random() * TAU for _ in range(7)]]
+        tufts = [(w * 0.5 * math.sin(a), h * (0.2 + 0.6 * r.random()), w * 0.5 * math.cos(a), w * 0.42, 2.0) for a in [r.random() * TAU for _ in range(7)]]
         m.add('stone-leaf-cypress', clump(tufts, 1, 0.12, 1.2, seed))
-        n_s, mats = 270, []
+        n_s, mats = 320, []
         for k in range(n_s):                                         # and the flame itself: sprays pressed close, all pointing up
             t = ((k + 0.5) / n_s) ** 1.15
             a = k * 2.39996
             i = min(int(t * n), n - 1)
-            rad = prof[1 + i][0] * 0.97
+            rad = prof[1 + i][0] * (0.82 + 0.16 * r.random())
             p = (rad * math.sin(a), h * (0.08 + 0.92 * t), rad * math.cos(a))
-            mats.append(outward(p, (math.sin(a) * 0.42, 1.0, math.cos(a) * 0.42), h * 0.066 * (0.75 + 0.7 * r.random()) * (1.0 - 0.4 * t), r.random() * TAU))
-        m.add('stone-leaf-cypress', tkit.scatter(spray(3, 1.0, 0.13, 0.5, 'cypress'), mats))
+            mats.append(outward(p, (math.sin(a) * 0.42, 1.0, math.cos(a) * 0.42), h * 0.054 * (0.75 + 0.75 * r.random()) * (1.0 - 0.4 * t), r.random() * TAU))
+        m.add('stone-leaf-cypress', tkit.scatter(spray(3, 0.15, 0.5, 'cypress'), mats))
     m.add('stone-bark', tube([(0, -0.1, 0), (0.02, h * 0.12, 0)], [w * 0.22, w * 0.16], 7))
     return m
 
@@ -130,9 +131,9 @@ def stone_pine(h=11.0, seed=0):
         m.add('stone-bark', tube([top - Vector((0, 0.3, 0)), top + (tip - top) * 0.5 + Vector((0, h * 0.04, 0)), tip], [0.16, 0.1, 0.05], 6))
         crown.append((tip.x, tip.y + 0.3, tip.z, spread * (0.42 + 0.2 * r.random()), 0.42))
     crown.append((top.x, top.y + h * 0.14, top.z, spread * 0.7, 0.45))
-    m.add('stone-leaf-pine', clump(crown, 1, 0.16, 1.6, seed))
+    m.add('stone-leaf-pine', clump(crown if web() else [(x, y, z, q * 0.86, sq) for x, y, z, q, sq in crown], 1, 0.16, 1.6, seed))
     if not web():
-        m.add('stone-leaf-pine', foliage(crown, 170, 2.2, 'pine', leaves=5, width=0.11, lean=0.8))
+        m.add('stone-leaf-pine', foliage(crown, 260, 0.62, 'pine', leaves=4, width=0.2, lean=0.95))
     return m
 
 
@@ -157,9 +158,9 @@ def olive(h=5.5, seed=0, old=False):
         for j in range(2 if web() else 3):
             crown.append((tip.x + (r.random() - 0.5) * 1.2, tip.y + 0.2 + 0.5 * r.random(), tip.z + (r.random() - 0.5) * 1.2, h * (0.16 + 0.07 * r.random()), 0.7))
     crown.append((fork.x, fork.y + h * 0.42, fork.z, h * 0.24, 0.7))
-    m.add('stone-leaf-olive', clump([(x, y, z, q * 0.86, sq) for x, y, z, q, sq in crown], 1, 0.22, 2.2, seed))
+    m.add('stone-leaf-olive', clump([(x, y, z, q * 0.72, sq) for x, y, z, q, sq in crown], 1, 0.22, 2.2, seed))
     if not web():
-        m.add('stone-leaf-olive', foliage(crown, 330 if old else 240, h * 0.27, 'olive', droop=0.15, leaves=6, width=0.075, lean=0.95))
+        m.add('stone-leaf-olive', foliage(crown, 560 if old else 400, 0.38, 'olive', droop=0.12, leaves=4, width=0.15, lean=1.05))
     return m
 
 

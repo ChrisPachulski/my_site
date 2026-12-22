@@ -184,7 +184,7 @@ export function villageMaterial({ THREE }, mode, uniforms, o = {}) {
     v = need(v, '#include <common>', `#include <common>
 attribute vec4 vlAux;
 #ifndef VL_PARTS
-varying vec4 vVlOwn; varying float vVlSeed;
+varying vec4 vVlOwn; varying vec2 vVlSeed;
 #endif
 varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
 #ifdef VL_PARTS
@@ -214,11 +214,11 @@ vVl = vlAux;
 {
   vec2 vlSpread = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));
   vVlOwn = vec4(position.xz * vlSpread, vlSpread * 0.5);
-  vVlSeed = fract(sin(dot(floor(instanceMatrix[3].xyz * 16.0 + 0.5), vec3(12.9898, 37.719, 78.233))) * 4375.85);
+  vVlSeed = vec2(fract(sin(dot(floor(instanceMatrix[3].xyz * 16.0 + 0.5), vec3(12.9898, 37.719, 78.233))) * 4375.85), clamp(position.y, 0.0, 1.0));
 }
 #else
 vVlOwn = vec4(0.0);
-vVlSeed = 0.5;
+vVlSeed = vec2(0.5);
 #endif
 #endif
 #ifdef USE_INSTANCING
@@ -239,7 +239,8 @@ uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 v
     f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : SURFACE) + BODY_AO);
     f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
     if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + RELIEF);
-    let lights = THREE.ShaderChunk.lights_fragment_begin;
+    // Most of the room's lamps do not reach the town. What a lamp out of range adds is nothing, so its sum is skipped.
+    let lights = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible && directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,');
     lights = need(lights, 'getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
 #ifdef VL_DAY
 directLight.color *= vlSun * (dot(vVlNormal, vlSunDir) > -0.25 ? vlShade(normalize(vVlNormal)) : 0.0);
@@ -264,16 +265,18 @@ directLight.color = vlPale(directLight.color);`);
   #endif
   if (vlMirror > 0.02) {
     vec3 vlTo = normalize(vVlPos - cameraPosition);
-    vec3 vlRn = normalize(normalize(vVlNormal) + vlRipple);
+    vec3 vlRn = normalize(normalize(vVlNormal) + vlRipple + vlTilt * 0.6);
     vec3 vlR = reflect(vlTo, vlRn);
     bool vlFloor = vVlNormal.y > 0.7 && vVlPos.y < 1.2;
     if (vlFloor) vlR.y = abs(vlR.y);
     float vlF = 0.035 + 0.965 * pow(1.0 - clamp(dot(-vlTo, vlRn), 0.0, 1.0), 5.0);
-    vec3 vlSee = vlShown(vVlPos, vlR, vlFloor);
-    #if VL_LAMPS > 0
-    if (vlFloor) vlSee += vlGlints(vVlPos, vlR) * 0.055;
-    #endif
-    reflectedLight.indirectSpecular += vlSee * (vlMirror * vlF * vlAir[2].w);
+    if (vlMirror * vlF > 0.012) {
+      vec3 vlSee = vlShown(vVlPos, vlR, vlFloor);
+      #if VL_LAMPS > 0
+      if (vlFloor) vlSee += vlGlints(vVlPos, vlR) * 0.055;
+      #endif
+      reflectedLight.indirectSpecular += vlSee * (vlMirror * vlF * vlAir[2].w);
+    }
   }
   #endif
   #if VL_LAMPS > 0
@@ -299,7 +302,7 @@ directLight.color = vlPale(directLight.color);`);
     f = need(f, '#include <tonemapping_fragment>', '#include <tonemapping_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, vlPaint * max(vlLit, 1.0), min(vlLit, 1.0));');
     // The room's air is thick for a room: over a town it was whole at the hills, which stood there in its
     // colour and none of their own. Thinner, and never more than a third. A light carries further yet.
-    f = need(f, '#include <fog_fragment>', need(THREE.ShaderChunk.fog_fragment, 'fogColor, fogFactor', 'fogColor, min(1.0 - pow(1.0 - fogFactor, 0.35), 0.34) * (1.0 - 0.6 * min(vlLit, 1.0))'));
+    f = need(f, '#include <fog_fragment>', need(THREE.ShaderChunk.fog_fragment, 'fogColor, fogFactor', 'fogColor, min(1.0 - pow(1.0 - fogFactor, 0.35), floor(vVl.z + 0.5) == ' + FINISH.hill + '.0 ? 0.14 : 0.34) * (1.0 - 0.6 * min(vlLit, 1.0))'));
     shader.fragmentShader = f;
   };
   return m;

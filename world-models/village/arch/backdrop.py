@@ -126,6 +126,12 @@ m.box(TRIM, X0 - 0.3, X1, G + 10.2, G + 10.75, -35, end + 1, skip='r', step=60)
 with m.into('night'):                                       # the water's light, over the channel's lip
     m.box('glow-cryo', X0 - 0.02, X0 + 0.3, G + 10.75, G + 10.95, -35, end + 1, skip='br')
 
+# The country between the walls and the first hills: without it the sky showed under them.
+for i in range(24):
+    j = (i + 1) % 24
+    ring = [(r * math.sin(math.tau * k / 24), G - 0.62, 50 + r * math.cos(math.tau * k / 24)) for r, k in ((60, i), (60, j), (240, j), (240, i))]
+    m.face('paint-grass', ring, (0, 1, 0), m.jitter(0.06))
+
 # The hills: a near range and a far one, each a strip of facets with an uneven crest.
 for mat, r0, r1, h0, h1, n, phase in (('paint-hillFar', 330, 400, 30, 62, 40, 0.7), ('paint-hill', 205, 285, 12, 34, 44, 2.1)):
     crest = [h0 + (h1 - h0) * (0.5 + 0.3 * math.sin(3 * math.tau * i / n + phase) + 0.2 * math.sin(7 * math.tau * i / n + 2 * phase)) for i in range(n)]
@@ -137,6 +143,6 @@ for mat, r0, r1, h0, h1, n, phase in (('paint-hillFar', 330, 400, 30, 62, 40, 0.
         for low in (0, 1):
             a, b, c, d = rows[0][low], rows[1][low], rows[1][low + 1], rows[0][low + 1]
             for t in ((a, b, d), (b, c, d)):
-                m.face(mat, t, (-a[0], 60, 50 - a[2]), m.jitter(0.1))
+                m.face(mat, t, (-a[0], 60, 50 - a[2]), m.jitter(0.015))
 
 m.finish({'steps': ((0, 1.6, 31), (0, 5, 120), 55), 'east': ((10, 1.15, 45), (58, 6, 20), 60), 'above': ((-60, 90, 10), (0, 0, 110), 55)}, reach=1.6, ground=GROUND - 0.05, rays=24, size=80.0)

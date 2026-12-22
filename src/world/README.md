@@ -649,7 +649,8 @@ is kept by animal folk, a wyrmling and the dragon on the roof. It is `src/world/
 | `index.js` | `createVillage(engine)`: builds a register's village (`build`), drives its frames, and answers what the centre of the view is on. |
 | `ground.js` | Where one may stand: the clearance to the nearest solid thing, computed from the plan, the height underfoot, and the way round. No three, no DOM. |
 | `companion.js` | What the dog, or the wyrmling, is doing. No three, no DOM. |
-| `batch.js`, `material.js` | The geometry made once, gathered into a few meshes and painted on its vertices; the pieces laid many times (tiles, slates, slabs, dentils, columns), instanced; and the one material that draws them all. |
+| `batch.js`, `material.js` | The geometry made once, gathered into a few meshes and painted on its vertices; the pieces laid many times (tiles, slates, slabs, dentils, columns, leaves), instanced; and the one material that draws them all. |
+| `finish.js` | What each surface is made of, as shader source: `FINISH`, one per kind (slab, plaster, drum, wood, leaf and so on). See Surfaces. |
 | `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
 | `standins.js` | Plain things of the right size for a file that does not load. |
 
@@ -689,7 +690,18 @@ By night light on a surface is bent under a ceiling, lower for strong colour (`B
 a lantern or a fire keeps its hue and stays out of the bloom; and a lamp is nearer white on a figure than on stone.
 
 The sky is the room's. As the visitor comes out through the porch it opens (`sky.js`, `open`): by day the dimmed low sky
-the slits need gives way to a bluer one.
+the slits need gives way to a bluer one, and the village lays its own haze and fair-weather cloud over it (`clouds()`).
+
+**Surfaces.** No image textures and no UVs, as in the room. A material in `paint.js` names a finish, and `finish.js` works it out from where
+the spot stands in the world: courses and joints, wear, stains, relief, how rough it is and how much it mirrors. So two walls of one
+paint are never alike, and none of it adds to what a visitor fetches. Rules to keep when adding one:
+- a pattern fades out where a pixel covers more than it (`fine`, `mid`, `wide`), or it crawls as the visitor walks;
+- an instanced piece knows its place on itself and a number of its own (`vVlOwn`, `vVlSeed`), which is where its shade comes from;
+- noise is read from one table of random numbers the card draws once (`randoms()`); worked out in the shader it doubled the frame;
+- after hours the paving is wet (`MIRROR`): it shows the sky, the rows' lit windows and every lantern, from their places and not from a second render;
+- figures (`VL_PARTS`) keep the plain finishes they had.
+
+The small modelled things (goods in the shops, shrines, climbers, lamps on strings, the porch's carving) are `world-models/town/detail.py`.
 
 **Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
 second at rest; none while the tab is hidden. Inside with the door out of the frame, only the breath draws.
@@ -718,9 +730,10 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
   triangles, for a person to judge. Its `look-back` stands where the storyboard's board 04 does.
 - `tests/unit/village.test.mjs`: the ground and the companion, and that the models' figures stand where the plan has them, in node.
 
-Measured on the dev server, 2026-12-22, at 2576 x 1079, from `look-back`: 169 draw calls and 630,561 triangles by day, 146 and
-579,455 after hours, the room in the doorway included; with the room out of view, 17 to 36 calls. The still geometry is 29 meshes by day
-and 26 by night, and takes 3 textures. Gzipped, a visitor by day fetches 953 kB, after hours 1,094 kB, and both registers 1,462 kB.
+Measured on the dev server, 2026-12-22, at 2576 x 1079, from `look-back`: 180 draw calls and 686,900 triangles by day, 157 and
+659,334 after hours, the room in the doorway included; with the room out of view, 26 to 46 calls. The still geometry is 38 meshes by day
+and 36 by night, and takes 4 textures, the table of random numbers among them. Gzipped, a visitor by day fetches 1,154 kB, after hours
+1,304 kB, and both registers 1,676 kB; the builder's limits are 2,000,000 bytes for one register and 600,000 triangles.
 
 ## Sign textures and memory
 

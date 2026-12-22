@@ -339,7 +339,7 @@ def shrine():
         turn(sc, 'x', 90)
         m.add('stone-marble', move(sc, s * 0.74, 1.3, az))
     m.add('stone-bronze', move(lathe([(0, 0), (0.1, 0), (0.24, 0.1), (0.26, 0.14), (0, 0.14)], 12), 0, 1.2, az))
-    m.add('lit-ember', move(cone(0.12, 0.3, (0, 0, 0), 6), 0, 1.3, az))
+    m.add('lit-ember', move(props.flames(0.15, 0.34, 5, 'altar'), 0, 1.3, az))
     m.light((0, 1.9, az), 'lit-ember', 120.0, 0.2, 'night')
     # the ancestors, by day, on a long plinth along the podium's side (the cardo's side, as the town places it)
     bx = hx + 2.2

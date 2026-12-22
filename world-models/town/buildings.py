@@ -46,8 +46,8 @@ def shop_counter(m, M, o, layer='shell', seed=0):
     u, w = o['u'], o['w']
     r = tkit.rng(('counter', seed))
     c = [block(u - w / 2 + 0.05, u + w / 2 - 0.9, 0, 0.92, -0.75, -0.25, bevel=0.02), block(u - w / 2 + 0.05, u - w / 2 + 0.6, 0, 0.92, -1.9, -0.75, bevel=0.02)]
-    m.add('stone-plaster', geo(join(*c)).xf(M), layer)
-    m.add('stone-marble', geo(block(u - w / 2 + 0.02, u + w / 2 - 0.86, 0.92, 0.98, -0.79, -0.2, bevel=0.01)).xf(M), layer)
+    m.add('stone-counter', geo(join(*c)).xf(M), layer)
+    m.add('stone-counter', geo(block(u - w / 2 + 0.02, u + w / 2 - 0.86, 0.915, 0.985, -0.79, -0.2, bevel=0.01)).xf(M), layer)
     jars = []
     n = int((w - 1.2) / 0.55)
     for k in range(n):
@@ -63,7 +63,7 @@ def shop_counter(m, M, o, layer='shell', seed=0):
         for i in range(int(w / 0.5)):
             if r.random() < 0.75:
                 s = 0.7 + 0.5 * r.random()
-                p = tkit.lathe([(0, 0), (0.07 * s, 0), (0.12 * s, 0.1 * s), (0.11 * s, 0.24 * s), (0.05 * s, 0.3 * s), (0.06 * s, 0.34 * s), (0, 0.34 * s)], 8)
+                p = tkit.lathe([(0, 0), (0.07 * s, 0), (0.12 * s, 0.1 * s), (0.11 * s, 0.24 * s), (0.05 * s, 0.3 * s), (0.06 * s, 0.34 * s), (0, 0.34 * s)], 12)
                 pots.append(move(p, u - w / 2 + 0.5 + i * 0.5, 1.55 + 0.55 * k, -2.2))
     if pots:
         m.add('stone-clay', geo(join(*pots)).xf(M), layer)

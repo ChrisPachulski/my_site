@@ -31,6 +31,7 @@ TOWN = {
     'stone-ashlar':       ('#d9cdb4', '#525068', 'stone', 0, 0),      # cut stone in courses: the block, the pediment's field, the stepped rings
     'stone-drum':         ('#cfae8c', '#4e4a60', 'stone', 0, 0),      # the rotunda's wall: brick under what is left of its stucco
     'stone-room':         ('#b79a70', '#6b5548', 'plaster', 0, 0),    # the inside of a shop, seen through its arch
+    'stone-counter':      ('#c9c0b0', '#66627a', 'stone', 0, 0),      # a food counter's face: broken pieces of coloured marble
     'stone-dark':         ('#1e1712', '#0c0a13', 'flat', 0, 0),       # what is behind an opening
     # The registers' dressing.
     'stone-tile':         ('#c7603a', '#5a3c44', 'tile', 0, 0),       # day: tegula and imbrex

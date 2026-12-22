@@ -43,14 +43,15 @@ export const GLOW = {
 // storyboard's amber windows lemon. Paler, they stay lamplight and stay out of it. By day the open
 // ground, lit whole by sun and sky, went to cream: deeper greens come out as the board's.
 export const TUNED = {
-  day: { 'paint-hill': ['#74874a', 1, 0], 'paint-hillFar': ['#8b9b78', 1, 0], 'paint-grass': ['#82904f', 1, 0] },
+  day: { 'paint-hill': ['#6b7d4a', 1, 0], 'paint-hillFar': ['#7488a0', 1, 0], 'paint-grass': ['#82904f', 1, 0] },
   night: { 'glow-window': ['#e3b988', 0.9, 0.92], 'glow-lantern': ['#ffd9a8', 0.9, 1.0], 'glow-ember': ['#f0682c', 0.9, 1.0] },
 };
 // The lights the night adds: a pooled point light at every lamp the town's models list (lantern, and
 // ember in both registers), at the fountain (cryo), at each trace node (cryo, faint) and at the seal.
 export const LIGHT = {
   lantern: { color: '#ffb873', candela: 13, distance: 8 },
-  shop: { color: '#ffae62', candela: 9, distance: 6, day: 0.22 },   // a lamp back in a shop, seen by what it lights
+  porch: { color: '#ffa552', candela: 62, distance: 13 },
+  shop: { color: '#ffae62', candela: 9, distance: 6, day: 0.14 },   // a lamp back in a shop, seen by what it lights
   ember: { color: '#ff6a2a', candela: 42, distance: 10, day: 0.13 },
   fountain: { color: '#2fe3e6', candela: 40, distance: 13 },
   node: { color: '#2fe3e6', candela: 3, distance: 4 },
@@ -69,13 +70,13 @@ export const TOWN = {
   'stone-travertine': ['#bfb39c', '#5a586f', 'stone', 0, 0],
   'stone-marble': ['#cbc4b7', '#6a6884', 'marble', 0, 0],
   'stone-tufa': ['#a3957b', '#454458', 'ashlar', 0, 0],
-  'stone-brick': ['#a9684a', '#54424e', 'brick', 0, 0],
+  'stone-brick': ['#a06a4e', '#54424e', 'brick', 0, 0],
   'stone-granite': ['#a5a19b', '#55546c', 'granite', 0, 0],
   'stone-lead': ['#8f928f', '#4c4e66', 'ashlar', 0, 0],
   'stone-plaster': ['#d8ccb4', '#6a6478', 'plaster', 0, 0],
   'stone-plaster-ochre': ['#c79a5c', '#75685f', 'plaster', 0, 0],
   'stone-plaster-rose': ['#c2805f', '#765c62', 'plaster', 0, 0],
-  'stone-dado': ['#8c2f1e', '#5a3440', 'dado', 0, 0],
+  'stone-dado': ['#843626', '#5a3440', 'dado', 0, 0],
   'stone-paving': ['#898683', '#4a4a5e', 'slab', 0, 0],
   'stone-paving-inset': ['#6b665e', '#3a3a4e', 'slab', 0, 0],
   'stone-basalt': ['#77736d', '#34344a', 'basalt', 0, 0],
@@ -85,9 +86,10 @@ export const TOWN = {
   'stone-ashlar': ['#bcb09a', '#56546c', 'ashlar', 0, 0],
   'stone-drum': ['#c2a582', '#565168', 'drum', 0, 0],
   'stone-room': ['#a88a62', '#7a6250', 'room', 0, 0],
+  'stone-counter': ['#c4bcae', '#66627a', 'counter', 0, 0],
   'stone-dark': ['#1e1712', '#0c0a13', 'flat', 0, 0],
-  'stone-tile': ['#b0623f', '#5a3c44', 'tile', 0, 0],
-  'stone-slate': ['#4a4c5e', '#454a6e', 'slate', 0, 0],
+  'stone-tile': ['#a86a4c', '#5a3c44', 'tile', 0, 0],
+  'stone-slate': ['#4a4c5e', '#363a56', 'slate', 0, 0],
   'stone-timber': ['#74502f', '#3e2f33', 'wood', 0, 0],
   'stone-timber-dark': ['#40291a', '#251c24', 'wood', 0, 0],
   'stone-infill': ['#ece4d2', '#9a90a0', 'infill', 0, 0],
@@ -133,12 +135,12 @@ export const TOWN = {
   'stone-beak': ['#e0a030', '#b07a30', 'flat', 0, 0],
   'stone-feather': ['#4a3220', '#2a2026', 'flat', 0, 0],
   'stone-eye': ['#0e0c0c', '#0a0810', 'gloss', 0, 0],
-  'lit-line': ['#93733a', '#72e5ef', 'brass', 0, 0.96],
+  'lit-line': ['#8a6a35', '#72e5ef', 'brass', 0, 0.96],
   'lit-node': ['#5f8f3e', '#b8fbff', 'inlay', 0.06, 1.5],
   'lit-window': ['#241a12', '#ffc987', 'window', 0, 0.95],
   'lit-lamp': ['#e9e2d0', '#ffe2b0', 'glass', 0, 1.25],
-  'lit-fire': ['#ff7a2e', '#ff7a2e', 'flat', 1, 1.5],
-  'lit-ember': ['#ffb060', '#ffb060', 'flat', 0.85, 1.35],
+  'lit-fire': ['#ff7a2e', '#ff7a2e', 'flame', 1, 1.5],
+  'lit-ember': ['#ffb060', '#ffb060', 'flame', 1, 1.35],
   'lit-violet': ['#3a3344', '#c184ff', 'flat', 0, 1.4],
   'lit-cyan': ['#8fc7d8', '#7ff0ff', 'flat', 0, 1.4],
   'lit-water': ['#8fc0d8', '#63dfe8', 'water', 0, 0.75],
