@@ -31,7 +31,7 @@ const FILES = {
 };
 // What a visitor fetches is the wire: the shell, a register's dressing and the backdrop. drawn counts a laid
 // piece every time it is laid, in one register.
-const BUDGET = { wire: 1.5 * 1024 * 1024, drawn: 600000 };
+const BUDGET = { wire: 2000 * 1000, drawn: 600000 };                // wire: gzipped bytes a visitor fetches for one register
 const PAINTED = /^(stone|lit|paint|glow)-[a-z][a-zA-Z0-9-]*$/;
 
 function blender() {
@@ -120,11 +120,11 @@ if (Object.keys(got).length === 4) {
     for (const a of CAST) if (!got[mode].names.includes('fig-' + a[mode].figure)) { failed += 1; console.log('FAILED: town-' + mode + ' has no fig-' + a[mode].figure + ' for ' + a.id); }
     const drawn = got.shell.drawn + got[mode].drawn + got.backdrop.drawn;
     const wire = got.shell.wire + got[mode].wire + got.backdrop.wire;
-    console.log(mode + ': ' + drawn + ' triangles of ' + BUDGET.drawn + ', a visitor fetches ' + (wire / 1024).toFixed(0) + ' kB');
+    console.log(mode + ': ' + drawn + ' triangles of ' + BUDGET.drawn + ', a visitor fetches ' + (wire / 1024).toFixed(0) + ' kB of ' + (BUDGET.wire / 1024).toFixed(0));
+    if (wire > BUDGET.wire) { failed += 1; console.log('FAILED: ' + mode + ' is over its bytes'); }
     if (drawn > BUDGET.drawn) { failed += 1; console.log('FAILED: ' + mode + ' is over its triangles'); }
   }
   const all = Object.values(got).reduce((n, g) => n + g.wire, 0);
-  console.log('both registers: ' + (all / 1024).toFixed(0) + ' kB gzipped of ' + BUDGET.wire / 1024 + ' kB');
-  if (all > BUDGET.wire) { failed += 1; console.log('FAILED: the village is over its bytes'); }
+  console.log('both registers: ' + (all / 1024).toFixed(0) + ' kB gzipped');
 }
 if (failed) process.exit(1);

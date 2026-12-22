@@ -57,7 +57,7 @@ def rotunda():
     # brick relieving arches in the two upper zones, as the Pantheon's drum has them
     nar = 16
     for zone, (yb, sp, wd) in enumerate(((5.6, 6.9, 3.6), (9.7, 10.6, 3.0))):
-        one = merge([geo(v) for v in tkit.voussoirs(wd, sp, 0.12, thick=0.34, n=7 if web() else 13, proud=0.06, key=1.0)] + [geo(block(-wd / 2 - 0.34, wd / 2 + 0.34, yb, yb + 0.14, -0.05, 0.07, bevel=0.01))])
+        one = merge([geo(v) for v in tkit.voussoirs(wd, sp, 0.12, thick=0.34, n=7 if web() else 9, proud=0.06, key=1.0, bevel=0)] + [geo(block(-wd / 2 - 0.34, wd / 2 + 0.34, yb, yb + 0.14, -0.05, 0.07, bevel=0.01))])
         Gs = []
         for k in range(nar):
             a = TAU * (k + 0.5 * zone) / nar + TAU / 32
@@ -194,7 +194,7 @@ def rotunda():
     ent = loft([[(-px + 0.55 - o if sx < 0 else px - 0.55 + o, ey + h, zz + (o if sz > 0 else 0)) for o, h in prof] for sx, zz, sz in ((-1, ez0, 0), (-1, ez1, 1), (1, ez1, 1), (1, ez0, 0))])
     m.add('stone-marble', ent)
     if not web():
-        dent = geo(block(-0.07, 0.07, 0, 0.18, 0, 0.14, bevel=0.008))
+        dent = geo(block(-0.07, 0.07, 0, 0.18, 0, 0.14, bevel=0))
         mats = [place(-px + 0.6 + (PORT['w'] - 1.2) * i / 90, ey + 2.0, ez1 + 0.1) for i in range(91)]
         for s in (-1, 1):
             mats += [place(s * (px - 0.5), ey + 2.0, ez0 + (ez1 - ez0) * i / 44, 90 * s) for i in range(45)]
@@ -289,11 +289,13 @@ def fountain():
         m.add('stone-bronze', sc)
     # water falling: thin sheets from each bowl's lip at eight points
     falls = []
-    for rr, y0, y1 in ((1.98, 3.04, 0.98), (1.1, 4.34, 3.02)):
-        for k in range(8):
-            a = TAU * (k + 0.5) / 8
+    r = tkit.rng('falls')
+    for rr, y0, y1, n in ((1.98, 3.04, 0.98, 26), (1.1, 4.34, 3.02, 16)):    # threads of water, in twos and threes, not pipes
+        for k in range(n):
+            a = TAU * (k + 0.55 * r.random()) / n
             pts = [((rr + 0.02 + 0.22 * t) * math.sin(a), y0 - (y0 - y1) * t * t, (rr + 0.02 + 0.22 * t) * math.cos(a)) for t in [i / 6 for i in range(7)]]
-            falls.append(tube(pts, [0.035, 0.035, 0.03, 0.028, 0.026, 0.024, 0.02], 5))
+            w = 0.008 + 0.009 * r.random()
+            falls.append(tube(pts, [w * q for q in (1.5, 1.3, 1.1, 1.0, 0.95, 0.9, 1.1)], 3))
     m.add('lit-water', falls)
     m.light((0, 1.3, 0), 'lit-water', 420.0, 1.2, 'night')
     m.anchor('rim', 0, 1.16, R + 0.0, 0)
@@ -386,7 +388,7 @@ def ground():
     m.add('stone-paving', fields)
     m.add('stone-earth', block(x0 - 0.3, x1 + 0.3, -0.2, -0.012, z0 - 0.3, z1 + 0.3, bevel=0))       # the bed under the joints
     # the forecourt between the portico steps and the piazza, and the two side paths
-    m.add('stone-paving', tkit.slab_grid(-13, 13, 31.2, 33.0, 0.0, 1 if web() else 18, 1 if web() else 2, joint=0.014, seed='fore'))
+    m.add('stone-paving', tkit.slab_grid(-13, 13, 31.2, 32.74, 0.0, 1 if web() else 18, 1 if web() else 2, joint=0.014, seed='fore'))
     for s in (-1, 1):
         m.add('stone-paving-inset', tkit.slab_grid(s * 36 - 1.1, s * 36 + 1.1, 15.0, 33.0, 0.0, 2, 1 if web() else 20, joint=0.014, jitter=0.008, seed=('side', s)))
         m.add('stone-paving-inset', tkit.slab_grid(min(s * 26.6, s * 37.1), max(s * 26.6, s * 37.1), 33.5, 35.7, 0.0, 1 if web() else 11, 2, joint=0.014, jitter=0.008, seed=('side2', s)))

@@ -307,7 +307,7 @@ def shrine():
     prof = [(0, ey), (0.05, ey), (0.05, ey + 0.4), (0.1, ey + 0.46), (0.02, ey + 0.5), (0.02, ey + 0.95), (0.12, ey + 1.0), (0.3, ey + 1.1), (0.3, ey + 1.24), (0.38, ey + 1.32), (0.38, ey + 1.4), (-0.5, ey + 1.4), (-0.5, ey)]
     m.add('stone-marble', tkit.ring_moulding(prof, -hx + 0.3, hx - 0.3, -hz + 0.3, hz - 2.85))
     if not web():
-        dent = geo(block(-0.05, 0.05, 0, 0.12, 0, 0.1, bevel=0.006))
+        dent = geo(block(-0.05, 0.05, 0, 0.12, 0, 0.1, bevel=0))
         m.add('stone-marble', scatter(dent, [place(-hx + 0.4 + (W - 0.8) * i / 40, ey + 0.98, hz - 2.84) for i in range(41)]))
     rise = 2.1
     py = ey + 1.4

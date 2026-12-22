@@ -76,7 +76,13 @@ def dark_room(m, M, o, depth=2.4, layer='shell', floor='stone-paving-inset'):
     y0 = o.get('y0', 0.0)
     shell = [block(a, b, y0, top + 0.3, -depth - 0.1, -depth, bevel=0), block(a - 0.1, a, y0, top + 0.3, -depth, -0.45, bevel=0),
              block(b, b + 0.1, y0, top + 0.3, -depth, -0.45, bevel=0), block(a, b, top + 0.3, top + 0.4, -depth, -0.45, bevel=0)]
-    m.add('stone-dark', geo(join(*shell)).xf(M), layer)
+    if y0 < 0.05 and not web() and depth > 2:                         # a room: plastered walls, a boarded ceiling on joists, the dark beyond a back door
+        m.add('stone-room', geo(join(*shell[:3])).xf(M), layer)
+        m.add('stone-timber-dark', geo(join(shell[3], *[block(a, b, top + 0.12, top + 0.3, -z - 0.07, -z + 0.07, bevel=0) for z in (0.9, 1.5, 2.1)])).xf(M), layer)
+        m.add('stone-dark', geo(block(b - 1.05, b - 0.25, y0, 1.95, -depth - 0.02, -depth + 0.02, bevel=0)).xf(M), layer)
+        m.add('stone-timber', geo(join(block(b - 1.15, b - 1.05, y0, 2.05, -depth, -depth + 0.07, bevel=0), block(b - 0.25, b - 0.15, y0, 2.05, -depth, -depth + 0.07, bevel=0), block(b - 1.15, b - 0.15, 1.95, 2.07, -depth, -depth + 0.07, bevel=0))).xf(M), layer)
+    else:
+        m.add('stone-dark', geo(join(*shell)).xf(M), layer)
     if y0 < 0.05:
         m.add(floor, geo(block(o['u'] - w / 2, o['u'] + w / 2, -0.05, 0.03, -depth, 0.12, bevel=0.01)).xf(M), layer)
 
@@ -604,7 +610,7 @@ def cornice(m, x0, x1, z0, z1, y, layer='day', mat='stone-travertine', size=1.0,
     prof = [(o, y + h) for o, h in prof]
     m.add(mat, tkit.ring_moulding(prof, x0, x1, z0, z1), layer)
     if modillions and not web():
-        proto = geo(block(-0.07 * s, 0.07 * s, 0.1 * s, 0.2 * s, 0, 0.3 * s, bevel=0.012))
+        proto = geo(block(-0.07 * s, 0.07 * s, 0.1 * s, 0.2 * s, 0, 0.3 * s, bevel=0))
         mats = []
         for yaw, half, depth in ((0, (x1 - x0) / 2, (z1 - z0) / 2), (180, (x1 - x0) / 2, (z1 - z0) / 2), (90, (z1 - z0) / 2, (x1 - x0) / 2), (270, (z1 - z0) / 2, (x1 - x0) / 2)):
             n = max(2, int(2 * half / (0.42 * s)))

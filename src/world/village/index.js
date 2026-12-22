@@ -27,6 +27,7 @@ import { DOOR, height, makeGround } from './ground.js';
 import { makeCompanion } from './companion.js';
 import { gather, lays, painter, unstep } from './batch.js';
 import { BODIES, lampGrid, villageMaterial } from './material.js';
+import { TABLED } from './finish.js';
 import { makeFigure } from './figures.js';
 import { standin } from './standins.js';
 
@@ -39,13 +40,17 @@ const MOON = new Float32Array([-0.62, 0.64, 0.45]);                   // toward 
 // how much of the room's own fill comes out here (its hemisphere light, its environment).
 // shut: what is left of the fill where no sky is seen.
 const OPEN = {
-  day: { sun: ['#fff1de', 0.8], sky: ['#c9dcf4', 1.3], earth: ['#e2d4bc', 1.1], room: [0, 0.1], shut: ['#c8b49c', 0.42] },
+  day: { sun: ['#fff3e6', 1.0], sky: ['#b4cdf4', 1.12], earth: ['#d2c2a8', 0.9], room: [0, 0.1], shut: ['#c4ac92', 0.38] },
   night: { sun: ['#cfd0ea', 4.4], sky: ['#8e92b4', 2], earth: ['#807488', 1.4], room: [0.12, 0.4], shut: ['#a094b0', 0.36] },
 };
+// What wet stone, water and glass show of the sky (finish.js MIRROR): by day the horizon and the zenith, after hours the
+// aurora's three bands; and how strongly.
+const AIRS = { day: [['#f3ead9', 1], ['#5f9bd6', 1], ['#ffffff', 1]], night: [['#b45cff', 0.7], ['#ff4fc0', 0.6], ['#2fe3e6', 0.7]] };
+const SHINE = { day: 0.9, night: 2.4 };
 const HALO = { lantern: 1.5, ember: 2.2, fountain: 2.6, seal: 5 };    // metres across: the glow in the air round a light, by night
 const AIR = { lantern: 0.26, ember: 0.34, fountain: 0.3, seal: 0.3, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
 // What a lamp in the models' lists is out here (paint.js LIGHT); the rest of the list was for the boards.
-const LAMP = { 'lit-lamp': 'lantern', 'lit-fire': 'ember', 'lit-ember': 'ember', 'lit-water': 'fountain', 'lit-seal': 'seal' };
+const LAMP = { 'lit-lamp': 'lantern', 'lit-fire': 'ember', 'lit-ember': 'ember', 'lit-water': 'fountain', 'lit-seal': 'seal', 'lit-window': 'shop' };
 const LAMP_SKIP = /^(table-|wisps)/;                                 // a candle on a table, a wisp: they glow, and light nothing
 const CASTS = new Set(['porch', 'middle', 'west', 'east', 'south']);
 const FAR = ['backdrop'];                                            // what is behind the houses, painted by paint-<key>
@@ -275,9 +280,12 @@ async function build(ctx, world) {
   // ---- the register's light (material.js) ----
 
   const tint = ([css, k]) => rig.color(css, k);
+  const table = randoms(ctx);
   const uniforms = {
-    vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
+    vlTable: { value: table.texture }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
     vlShut: { value: rig.color(...OPEN[mode].shut) }, vlBody: { value: new Float32Array(BODIES * 4) }, vlBodyR: { value: new Float32Array(BODIES) },
+    vlTime: { value: 0 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
+    vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
     vlLampAt: { value: new Float32Array(lights.length * 4) }, vlLampOf: { value: new Float32Array(lights.length * 4) }, vlCell: { value: lampGrid(lights) },
   };
   lights.forEach((l, i) => {
@@ -326,7 +334,7 @@ async function build(ctx, world) {
 
   // ---- the air round the lights, the blind, the keeper's line ----
 
-  if (!day) group.add(halos(ctx, glows), beam(ctx));
+  group.add(...(day ? [clouds(ctx, sun, table)] : [halos(ctx, glows), beam(ctx)]));
   const blinds = blind(ctx);
   group.add(...blinds);
   const line = keeperLine(ctx, content);
@@ -351,6 +359,7 @@ async function build(ctx, world) {
   let masked = false;
 
   function update(t, dt, v) {
+    uniforms.vlTime.value = t % 600;
     for (const [i, f] of figures.entries()) {
       f.update(t, dt, v, f.actor.verb === 'call' ? world.pet.at : null);
       const p = f.mesh.position;
@@ -418,12 +427,33 @@ async function build(ctx, world) {
     place: placeFrame,
     dispose() {
       depth?.dispose();
+      table.dispose();
       apron.visible = true;
       if (sky) sky.value = 0;
       for (const mesh of many) mesh.dispose();
       for (const f of figures) f.dispose();
     },
   };
+}
+
+// Random numbers for the surfaces' noise (finish.js TABLED), drawn once: the second channel is the first, shifted.
+function randoms({ THREE, renderer }) {
+  const target = new THREE.WebGLRenderTarget(256, 256, { wrapS: 1000, wrapT: 1000, depthBuffer: false });   // three's RepeatWrapping
+  const scene = new THREE.Scene();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'float h(vec2 p) { p = mod(p, 256.0); vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); } void main() { vec2 p = floor(gl_FragCoord.xy); gl_FragColor = vec4(h(p), h(p + vec2(37.0, 17.0)), 0.0, 1.0); }',
+    depthTest: false, depthWrite: false, toneMapped: false,
+  }));
+  m.frustumCulled = false;
+  scene.add(m);
+  const was = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  renderer.render(scene, new THREE.OrthographicCamera());
+  renderer.setRenderTarget(was);
+  m.geometry.dispose();
+  m.material.dispose();
+  return target;
 }
 
 // The still geometry's depth from the sun, or the moon, once.
@@ -445,6 +475,8 @@ function shadeOnce({ THREE, renderer, rig }, stood, uniforms, sun, [css, k]) {
   Object.assign(camera, { left: lo.x, right: hi.x, bottom: lo.y, top: hi.y, near: -hi.z - 40, far: -lo.z + 5 });
   camera.updateProjectionMatrix();
   const map = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
+  map.compareFunction = 515;                                        // three's LessEqualCompare: the card compares (material.js vlShade)
+  map.minFilter = map.magFilter = THREE.LinearFilter;
   const target = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture: map });
   const only = new THREE.Scene();
   only.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -514,6 +546,35 @@ function beam({ THREE, rig }) {
   }));
   m.name = 'village-beam';
   m.renderOrder = -10.6;
+  return m;
+}
+
+// By day, fair-weather cloud over the open country, thicker toward the hills. The sky itself is the room's (sky.js).
+// Drawn after the blind and before the town, with the halos' reason for staying out of the transparent list.
+function clouds({ THREE }, sun, table) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(385, 48, 16, 0, Math.PI * 2, 0, Math.PI * 0.497), new THREE.ShaderMaterial({
+    uniforms: { sun: { value: sun.clone().normalize() }, vlTable: { value: table.texture } },
+    vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 sun; varying vec3 vAt;${TABLED}
+float puff(vec2 p) { float s = 0.0; float a = 0.5; for (int i = 0; i < 6; i++) { s += a * vlN2(p); p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.07 + 4.7; a *= 0.5; } return s; }
+void main() {
+  vec3 d = normalize(vAt);
+  vec2 p = d.xz / (d.y + 0.16) * vec2(1.15, 1.7) + 2.6;
+  vec2 w = p + 0.55 * (vec2(vlN2(p * 0.9), vlN2(p * 0.9 + 31.0)) - 0.5);
+  float body = puff(w);
+  float cover = 0.545 + 0.07 * vlN2(p * 0.45 + 9.0);
+  float a = smoothstep(cover, cover + 0.17, body);
+  float lit = clamp(0.55 + 3.4 * (body - puff(w + normalize(sun.xz) * 0.12)), 0.0, 1.0);
+  vec3 c = mix(vec3(0.50, 0.57, 0.68), vec3(0.86, 0.84, 0.80), lit);
+  gl_FragColor = vec4(c, a * 0.80 * smoothstep(0.02, 0.16, d.y));
+  #include <colorspace_fragment>
+}`,
+    blending: 5, blendSrc: 204, blendDst: 205,                        // three's CustomBlending, SrcAlphaFactor and OneMinusSrcAlphaFactor, which rig.js does not hand on
+    side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false,
+  }));
+  m.name = 'village-clouds';
+  m.renderOrder = -11.9;
+  m.frustumCulled = false;
   return m;
 }
 

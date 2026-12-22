@@ -297,7 +297,7 @@ def arch_cutter(w, spring, z0, z1, n=14, rise=None, at_x=0.0, y0=-0.05):
     return move(prism(pts, z0, z1, 'z'), at_x, 0, 0)
 
 
-def voussoirs(w, spring, depth, thick=0.32, n=11, z=0.0, proud=0.03, key=1.35, rise=None, gap=0.012):
+def voussoirs(w, spring, depth, thick=0.32, n=11, z=0.0, proud=0.03, key=1.35, rise=None, gap=0.012, bevel=0.012):
     """The cut stones of a round arch, each its own block, the keystone taller and prouder. Front
     face at z + proud, running back depth. Gives a list of bmeshes."""
     r = w / 2
@@ -313,7 +313,7 @@ def voussoirs(w, spring, depth, thick=0.32, n=11, z=0.0, proud=0.03, key=1.35, r
         def p(a, rad_out):
             return ((r + rad_out) * math.cos(a) * 1.0, spring + (rise + rad_out) * math.sin(a))
         poly = [p(a0, 0), p(a1, 0), p(a1, t), p(a0, t)]
-        out.append(bev(prism(poly, z + pr - depth, z + pr, 'z'), 0.012))
+        out.append(bev(prism(poly, z + pr - depth, z + pr, 'z'), bevel))
     return out
 
 
@@ -360,7 +360,7 @@ def column(h, r, flutes=20, order='tuscan', seg=None, entasis=0.14):
                 continue
             for k in range(count):
                 a = TAU * (k + 0.5 * row) / count
-                leaf = prism([(-r * 0.2, 0), (r * 0.2, 0), (r * 0.26, lh * 0.55), (r * 0.12, lh * 0.95), (0, lh * 1.05), (-r * 0.12, lh * 0.95), (-r * 0.26, lh * 0.55)], 0, r * 0.07, 'z', 0.006)
+                leaf = prism([(-r * 0.2, 0), (r * 0.2, 0), (r * 0.26, lh * 0.55), (r * 0.12, lh * 0.95), (0, lh * 1.05), (-r * 0.12, lh * 0.95), (-r * 0.26, lh * 0.55)], 0, r * 0.07, 'z')
                 bmesh.ops.rotate(leaf, verts=leaf.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(-lean, 3, 'X'))
                 for v in leaf.verts:                                # the tip curls out
                     if v.co.y > lh * 0.8:

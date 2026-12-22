@@ -19,7 +19,7 @@
 # 3 ...), modulo 65536. It is what gzip packs best, a third of the plain list; src/world/village/batch.js
 # (unstep) turns it back. Another viewer shows these files as scrambled triangles.
 # COLOR_0 is four bytes: the crevice shade, how much of the sky the spot sees, the piece's own tone
-# (128 is none), and for a figure the bone. Positions are 16 bit, normals 8 (KHR_mesh_quantization).
+# (128 is none), and for a figure the bone, for timber which way its grain runs (64 x, 128 y, 192 z). Positions are 16 bit, normals 8 (KHR_mesh_quantization).
 import hashlib
 import json
 import math
@@ -38,6 +38,7 @@ from mathutils.bvhtree import BVHTree                        # noqa: E402
 import cast as C                                             # noqa: E402
 import cast_place                                            # noqa: E402
 import civic                                                 # noqa: E402
+import detail                                                # noqa: E402
 import flora                                                 # noqa: E402
 import layout                                                # noqa: E402
 import props                                                 # noqa: E402
@@ -108,12 +109,28 @@ def rotunda_for_site(model):
                     back, y0b = [x0, x1], y0 + 0.08
                 else:
                     y0b = y0
-                out.setdefault((lay, mat), []).append(tkit.geo(tkit.block(back[0], back[1], y0b, hi[1], 12.0, 15.77, bevel=0)))
+                out.setdefault((lay, 'stone-ashlar'), []).append(tkit.geo(tkit.block(back[0], back[1], y0b, hi[1], 12.0, 15.77, bevel=0)))
                 g = tkit.geo(tkit.block(x0, x1, y0, hi[1], 15.77, 19.0, bevel=0))
             if not isinstance(g, tkit.Scattered) and g.tris < 400 and (hi - lo).max() > 3.0 and mat in ('stone-travertine', 'stone-marble'):
                 g = diced(g, 1.6)
-            out.setdefault((lay, mat), []).append(g)
+            r = float(np.hypot(g.V[:, 0], g.V[:, 2]).max())
+            if mat == 'stone-travertine' and hi[1] <= civic.DRUM_H + 0.01 and abs(r - civic.DRUM_R) < 0.05:   # the drum's wall is brick under stucco; the other plain faces are cut stone
+                out.setdefault((lay, 'stone-drum'), []).append(outer_faces(g, civic.DRUM_R - 0.3))
+                continue
+            out.setdefault((lay, 'stone-ashlar' if mat == 'stone-travertine' else mat), []).append(g)
     model.parts = out
+
+
+def outer_faces(g, r):
+    """A ring of wall less its inner face: the real room's stands there."""
+    L, Cn, i = [], [], 0
+    for c in g.C:
+        idx = g.L[i:i + c]
+        i += c
+        if np.hypot(*g.V[idx].mean(axis=0)[[0, 2]]) > r:
+            L.extend(idx)
+            Cn.append(c)
+    return tkit.Geo(g.V, np.array(L, dtype=g.L.dtype), np.array(Cn, dtype=g.C.dtype))
 
 
 def top_faces(g):
@@ -159,6 +176,11 @@ def in_ground(M):
     return abs(M[0, 3]) <= 38.0 and M[2, 3] <= 101.0
 
 
+def tree_far(name, M):
+    far = -8 if name.startswith('pine') else 20                       # a pine's crown is over every roof
+    return name.startswith(('pine', 'cypress', 'olive')) and not (abs(M[0, 3]) < (42 if far < 0 else 34) and far < M[2, 3] < 90)
+
+
 def unseen(name, g, T):
     """Behind a house's ridge, away from its ends: nobody in the piazza can see it."""
     grp = GROUPS.get(name)
@@ -191,6 +213,8 @@ def gather():
             if only and lay == 'shell':
                 lay = only
             for g in geos:
+                if mat.startswith('stone-leaf') and isinstance(g, tkit.Scattered) and tree_far(name, M):
+                    continue                                          # a tree nobody can walk up to is its lumps alone
                 if isinstance(g, tkit.Scattered) and len(g.mats) > 1:
                     proto = top_faces(g.proto) if name == 'ground' else showing(g.proto) if mat in ('stone-tile', 'stone-slate') else g.proto
                     for m in g.mats:
@@ -227,6 +251,9 @@ def gather():
                 if key[1] in WALLS:
                     model.parts[key] = [diced(g, 1.5) if g.tris < 300 and not isinstance(g, tkit.Scattered) and np.ptp(g.V, axis=0).max() > 2.4 else g for g in geos]
         take(model, M, only)
+    for model, grp in detail.forecourt():
+        GROUPS[model.name] = grp
+        take(model, np.eye(4), None)
     people = cast_place.cast()
     shut = {'cart': props.cart(), 'cypress': flora.cypress(10, 1)}
     for name, x, z, yaw, scale in CLOSED:
@@ -431,6 +458,26 @@ def key_of(V, g):
     return h.hexdigest()[:10]
 
 
+def grain(P, vi, seed):
+    """For boards joined into one piece: which axis each corner's board is longest along (64 x, 128 y, 192 z), and a tone of its own."""
+    root = {}
+
+    def find(a):
+        while root.setdefault(a, a) != a:
+            root[a] = a = root[root[a]]
+        return a
+    for a, b, c in vi.reshape(-1, 3):
+        root[find(int(a))] = find(int(b))
+        root[find(int(b))] = find(int(c))
+    own = np.array([find(int(v)) for v in vi])
+    axis, tones = np.zeros(len(P)), np.zeros(len(P))
+    for n, k in enumerate(np.unique(own)):
+        at = own == k
+        axis[at] = 64 * (1 + int(np.argmax(np.ptp(P[at], axis=0))))
+        tones[at] = tone('board-%s-%d' % (seed, n), 1.6)
+    return axis, tones
+
+
 def shaded(pieces, tree, seed):
     """One material's pieces as corners in the site's frame, each vertex shaded where it stands."""
     Ps, Ns, Ks = [], [], []
@@ -442,6 +489,8 @@ def shaded(pieces, tree, seed):
         N = N @ np.linalg.inv(M[:3, :3])
         K = np.zeros((len(P), 4))
         K[:, 0], K[:, 1], K[:, 2], K[:, 3] = 255, 255, tone('%s-%s-%d' % (seed, mat, k), SPREAD.get(mat, 0.5)), 255
+        if mat.startswith('stone-timber'):
+            K[:, 3], K[:, 2] = grain(P, vi, seed)
         if name not in PLAIN and not mat.startswith('lit-'):
             memo = {}
             inward = np.repeat(P.reshape(-1, 3, 3).mean(axis=1), 3, axis=0) - P

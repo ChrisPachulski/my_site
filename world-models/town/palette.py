@@ -28,6 +28,9 @@ TOWN = {
     'stone-earth':        ('#d6c19c', '#2b2b3c', 'earth', 0, 0),
     'stone-grass':        ('#98ad6f', '#1f2c36', 'earth', 0, 0),
     'stone-hill':         ('#a3b57c', '#20283a', 'earth', 0, 0),
+    'stone-ashlar':       ('#d9cdb4', '#525068', 'stone', 0, 0),      # cut stone in courses: the block, the pediment's field, the stepped rings
+    'stone-drum':         ('#cfae8c', '#4e4a60', 'stone', 0, 0),      # the rotunda's wall: brick under what is left of its stucco
+    'stone-room':         ('#b79a70', '#6b5548', 'plaster', 0, 0),    # the inside of a shop, seen through its arch
     'stone-dark':         ('#1e1712', '#0c0a13', 'flat', 0, 0),       # what is behind an opening
     # The registers' dressing.
     'stone-tile':         ('#c7603a', '#5a3c44', 'tile', 0, 0),       # day: tegula and imbrex

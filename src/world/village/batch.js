@@ -4,17 +4,17 @@
 // gathered like a wall, each vertex numbered with the bone it turns with.
 //
 // A model's COLOR_0 is four numbers (world-models/town/export_site.py): the crevice shade, how much of the
-// open sky the spot sees, the piece's own tone, and a figure's bone. The backdrop's (world-models/village)
+// open sky the spot sees, the piece's own tone, and a figure's bone or the way a board's grain runs. The backdrop's (world-models/village)
 // is a grey: the shade alone.
 import { GLOW, PAINT, TOWN, TUNED } from './paint.js';
-import { FINISH } from './material.js';
+import { FINISH } from './finish.js';
 
 const FINISH_OF = {
   tile: 'tile', tileDark: 'tile', slate: 'tile', slateCool: 'tile',
   stucco: 'plaster', stuccoRose: 'plaster', stuccoPale: 'plaster', plaster: 'plaster', plasterCool: 'plaster', dado: 'plaster',
-  grass: 'earth', dirt: 'earth', hill: 'earth', hillFar: 'earth',
+  grass: 'earth', dirt: 'earth', hill: 'hill', hillFar: 'hill', inlay: 'inlay',
 };
-const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1 };
+const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, room: 0.95 };
 const CREASE = (shade) => 1 - 0.62 * (1 - shade);                     // the baked crevice shade at full strength is soot round every window
 const TONE = 128;                                                     // COLOR_0's third byte: a piece of no tone of its own
 
@@ -90,6 +90,7 @@ export function gather({ THREE }) {
       for (const { position, normal, color, index, matrix, paint, laid } of pieces) {
         flat.copy(matrix).invert().transpose();                      // normals under a matrix that also scales
         const four = color?.itemSize === 4;
+        const grained = four && !parts && !laid;                     // a board's fourth byte: which way its grain runs
         for (let i = 0; i < position.count; i += 1) {
           const k = o + i;
           v.fromBufferAttribute(position, i).applyMatrix4(matrix).toArray(P, k * 3);
@@ -114,7 +115,7 @@ export function gather({ THREE }) {
           C[k * 3 + 2] = paint.color.b * shade;
           A[k * 4] = paint.rough;
           A[k * 4 + 1] = paint.light;
-          A[k * 4 + 2] = paint.finish;
+          A[k * 4 + 2] = paint.finish + (grained && paint.finish === FINISH.wood ? 32 * (Math.round(color.getW(i) * 255 / 64) % 4) : 0);
           A[k * 4 + 3] = sky * 255;
           if (K) K[k * 4] = Math.round(color.getW(i) * 255);
         }

@@ -27,6 +27,9 @@
 //                     shadow along the sun, or the moon
 // The lamps are many and each reaches a few metres, so the ground is a grid whose cells each list the
 // lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
+import { FINISH, MIRROR, RELIEF, SURFACE, SURFACE_HEAD } from './finish.js';
+
+export { FINISH };
 export const BODIES = 10;
 const GRID = { x: -32, z: 14, step: 16, deep: 14, across: 4, down: 5 };
 export function lampGrid(lights) {
@@ -49,19 +52,19 @@ export const PARTS = 32;
 // Light on a surface by night: where it starts to bend, and the most it gains over that, for grey and
 // for full colour. Colour is held lower: it is what the bloom takes (glow.js).
 const BEND = { knee: [0.42, 0.16], over: [0.5, 0.16] };
-export const FINISH = { none: 0, stone: 1, plaster: 2, tile: 3, paving: 4, earth: 5, wood: 6, leaf: 7, water: 8 };
 
+const RULE = `
+float vlRule(float v, float w) { float e = fwidth(v) * 1.2; return (1.0 - smoothstep(w, w + e, abs(fract(v + 0.5) - 0.5))) * (1.0 - smoothstep(0.15, 0.5, e)); }`;
 const NOISE = `
 float vlHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vlNoise(vec3 x) {
   vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(vlHash(i), vlHash(i + vec3(1, 0, 0)), f.x), mix(vlHash(i + vec3(0, 1, 0)), vlHash(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(vlHash(i + vec3(0, 0, 1)), vlHash(i + vec3(1, 0, 1)), f.x), mix(vlHash(i + vec3(0, 1, 1)), vlHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
-float vlRule(float v, float w) { float e = fwidth(v) * 1.2; return (1.0 - smoothstep(w, w + e, abs(fract(v + 0.5) - 0.5))) * (1.0 - smoothstep(0.15, 0.5, e)); }`;
+}`;
 
-// The paint's finish: the rotunda's travertine, a wall's uneven limewash, a roof's courses, paving laid
-// in slabs, bare earth. All on world position, fading where a pixel covers more than the pattern.
+// A figure's own finish: plain, as the character sheets that will replace it want. Everything that stands still
+// has finish.js.
 const FINISHES = `
 {
   float kind = floor(vVl.z + 0.5);
@@ -90,7 +93,7 @@ const FINISHES = `
 
 const BODY_AO = `
 #ifndef VL_PARTS
-for (int i = 0; i < VL_BODIES; i++) {
+if (vVlPos.y < 1.6) for (int i = 0; i < VL_BODIES; i++) {
   vec4 b = vlBody[i];
   if (b.w <= 0.0) continue;
   float r = vlBodyR[i];
@@ -101,14 +104,13 @@ for (int i = 0; i < VL_BODIES; i++) {
 #endif`;
 
 const SUN = `
-uniform highp sampler2D vlShadow;
+uniform highp sampler2DShadow vlShadow;
 uniform mat4 vlShadowM;
 uniform float vlTexel;
 uniform vec3 vlSun;
 uniform vec3 vlSunDir;
-float vlTap(vec2 uv, float z) { return step(z, texture2D(vlShadow, uv).r); }
-// The still geometry's shadow: sixteen taps weighted as a tent three texels wide, so an edge is soft
-// by its own width and never stepped.
+// The still geometry's shadow: sixteen texels weighted as a tent three wide, so an edge is soft by its own
+// width and never stepped. The card compares and blends four texels a read, so it is four reads.
 float vlShade(vec3 n) {
   vec3 s = (vlShadowM * vec4(vVlPos + n * 0.07, 1.0)).xyz;
   float lit = 1.0;
@@ -116,13 +118,14 @@ float vlShade(vec3 n) {
     vec2 g = s.xy / vlTexel - 0.5;
     vec2 f = fract(g);
     vec2 base = (floor(g) + 0.5) * vlTexel;
-    vec4 wx = vec4(1.0 - f.x, 2.0 - f.x, 1.0 + f.x, f.x);
-    vec4 wy = vec4(1.0 - f.y, 2.0 - f.y, 1.0 + f.y, f.y);
-    lit = 0.0;
-    for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) lit += wx[i] * wy[j] * vlTap(base + vec2(float(i - 1), float(j - 1)) * vlTexel, s.z - 0.0006);
-    lit /= 36.0;
+    vec2 w0 = 3.0 - 2.0 * f; vec2 w1 = 1.0 + 2.0 * f;
+    vec4 at = vec4(base + ((2.0 - f) / w0 - 1.0) * vlTexel, base + (f / w1 + 1.0) * vlTexel);
+    float z = s.z - 0.0006;
+    lit = (w0.x * w0.y * texture(vlShadow, vec3(at.xy, z)) + w1.x * w0.y * texture(vlShadow, vec3(at.zy, z))
+      + w0.x * w1.y * texture(vlShadow, vec3(at.xw, z)) + w1.x * w1.y * texture(vlShadow, vec3(at.zw, z))) / 16.0;
   }
   #ifndef VL_PARTS
+  if (vVlPos.y > 3.4) return lit;                                    // over every head
   vec2 h = vlSunDir.xz;
   float hh = dot(h, h);
   for (int i = 0; i < VL_BODIES; i++) {
@@ -174,12 +177,15 @@ export function villageMaterial({ THREE }, mode, uniforms, o = {}) {
   m.name = o.parts ? 'village-figure' : 'village';
   m.userData.uniforms = own;
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}) };
-  m.customProgramCacheKey = () => 'village-2';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-3';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     let v = shader.vertexShader;
     v = need(v, '#include <common>', `#include <common>
 attribute vec4 vlAux;
+#ifndef VL_PARTS
+varying vec4 vVlOwn; varying float vVlSeed;
+#endif
 varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
 #ifdef VL_PARTS
 attribute float vlPart;
@@ -203,6 +209,18 @@ vVlNormal = mat3(modelMatrix) * objectNormal;
 transformed = (vlTurn * vec4(transformed, 1.0)).xyz;
 #endif
 vVl = vlAux;
+#ifndef VL_PARTS
+#ifdef USE_INSTANCING
+{
+  vec2 vlSpread = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));
+  vVlOwn = vec4(position.xz * vlSpread, vlSpread * 0.5);
+  vVlSeed = fract(sin(dot(floor(instanceMatrix[3].xyz * 16.0 + 0.5), vec3(12.9898, 37.719, 78.233))) * 4375.85);
+}
+#else
+vVlOwn = vec4(0.0);
+vVlSeed = 0.5;
+#endif
+#endif
 #ifdef USE_INSTANCING
 vVlPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
 #else
@@ -217,13 +235,14 @@ uniform vec4 vlBody[VL_BODIES]; uniform float vlBodyR[VL_BODIES];
 #if VL_LAMPS > 0
 uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}];
 #endif
-` + NOISE + SUN + LAMPS);
-    f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + FINISHES + BODY_AO);
-    f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = vVl.x / 255.0;');
+` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + LAMPS + (o.parts ? '' : MIRROR));
+    f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : SURFACE) + BODY_AO);
+    f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
+    if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + RELIEF);
     let lights = THREE.ShaderChunk.lights_fragment_begin;
     lights = need(lights, 'getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
 #ifdef VL_DAY
-directLight.color *= vlSun * vlShade(normalize(vVlNormal));
+directLight.color *= vlSun * (dot(vVlNormal, vlSunDir) > -0.25 ? vlShade(normalize(vVlNormal)) : 0.0);
 #endif`);
     // On figures a lamp is nearer white than on stone, as the eye takes it: under the lantern's own
     // amber violet cloth was pink.
@@ -237,6 +256,25 @@ directLight.color = vlPale(directLight.color);`);
   #ifndef VL_DAY
   float vlMoon = dot(vlN, vlSunDir);
   if (vlMoon > 0.0) reflectedLight.directDiffuse += vlSun * vlMoon * vlShade(vlN) * diffuseColor.rgb * RECIPROCAL_PI;
+  #endif
+  #ifndef VL_PARTS
+  #if defined(VL_DAY) && NUM_DIR_LIGHTS > 0
+  // The sun comes through an awning, and through leaves.
+  if (vlThin > 0.0) reflectedLight.directDiffuse += directionalLights[0].color * vlSun * (vlThin * 0.55 * max(-dot(vlN, vlSunDir), 0.0) * vlShade(vlSunDir * 2.0)) * diffuseColor.rgb * RECIPROCAL_PI;
+  #endif
+  if (vlMirror > 0.02) {
+    vec3 vlTo = normalize(vVlPos - cameraPosition);
+    vec3 vlRn = normalize(normalize(vVlNormal) + vlRipple);
+    vec3 vlR = reflect(vlTo, vlRn);
+    bool vlFloor = vVlNormal.y > 0.7 && vVlPos.y < 1.2;
+    if (vlFloor) vlR.y = abs(vlR.y);
+    float vlF = 0.035 + 0.965 * pow(1.0 - clamp(dot(-vlTo, vlRn), 0.0, 1.0), 5.0);
+    vec3 vlSee = vlShown(vVlPos, vlR, vlFloor);
+    #if VL_LAMPS > 0
+    if (vlFloor) vlSee += vlGlints(vVlPos, vlR) * 0.055;
+    #endif
+    reflectedLight.indirectSpecular += vlSee * (vlMirror * vlF * vlAir[2].w);
+  }
   #endif
   #if VL_LAMPS > 0
   #ifdef VL_PARTS
