@@ -152,7 +152,7 @@ def fold():
     gs, gc = math.sin(gate_a * RAD), math.cos(gate_a * RAD)
     hurdle = join(*[tube([(0, 0.2 + 0.24 * k, -1.2), (0, 0.2 + 0.24 * k, 1.2)], 0.025, 5) for k in range(5)], *[tube([(0, 0, z), (0, 1.3, z)], 0.035, 5) for z in (-1.2, 0, 1.2)],
                   tube([(0, 0.2, -1.2), (0, 1.16, 1.2)], 0.022, 5))
-    turn(hurdle, 'y', 28, (0, 0, -1.2))
+    turn(hurdle, 'y', 104, (0, 0, -1.2))                              # back against nothing: the way in stands open
     m.add('stone-timber', move(hurdle, R * gs, 0, R * gc))
     m.take(props.trough(), place(-2.0, 0, -3.5, 30))
     for k, (x, z, yaw) in enumerate(((-5.2, -4.4, 20), (-5.6, -3.4, 60), (-5.0, -4.0, 0))):
@@ -202,14 +202,14 @@ def garden():
         ln = D if name in ('left', 'right') else W
         u0, l2 = (T, ln - 2 * T) if name in ('left', 'right') else (0, ln)
         # the gate's wall stands taller over the arch
-        m.add('stone-plaster', geo(parts.wall(l2, 0.3, H, T, [gate_o] if name == 'left' else [], u0=u0)).xf(G))
+        for a, b, top, ops in ((u0, D / 2 - 2.7, H, []), (D / 2 - 2.7, D / 2 + 2.7, 4.6, [gate_o]), (D / 2 + 2.7, u0 + l2, H, [])) if name == 'left' else ((u0, u0 + l2, H, []),):
+            m.add('stone-plaster', geo(parts.wall(b - a, 0.3, top, T, ops, u0=a)).xf(G))
+            if top > H:
+                continue
+            m.add('stone-tile', geo(prism([(-T - 0.1, H), (0.1, H), (0.1, H + 0.08), (-T / 2, H + 0.26), (-T - 0.1, H + 0.08)], a - 0.05, b + 0.05, 'x')).xf(G))      # the coping, which stops at the gate
         m.add('stone-tufa', geo(parts.wall(l2, -0.1, 0.3, T + 0.1, [dict(gate_o, arch=False, y1=9)] if name == 'left' else [], u0=u0)).xf(G @ shift(0, 0, 0.05)))
-        cop = prism([(-T - 0.1, H), (0.1, H), (0.1, H + 0.08), (-T / 2, H + 0.26), (-T - 0.1, H + 0.08)], u0 - 0.05, u0 + l2 + 0.05, 'x')
-        turn(cop, 'y', 0)
-        # prism along x gives (z, y) profile: map it onto the wall's (w, y)
-        m.add('stone-tile', geo(cop).xf(G))
     GL = F['left']
-    over = [block(D / 2 - 2.7, D / 2 + 2.7, H, 4.6, -T, 0, bevel=0.02), prism([(D / 2 - 2.9, 4.6), (D / 2 + 2.9, 4.6), (D / 2, 5.5)], -T - 0.05, 0.05, 'z', 0.02)]
+    over = [prism([(D / 2 - 2.9, 4.6), (D / 2 + 2.9, 4.6), (D / 2, 5.5)], -T - 0.05, 0.05, 'z', 0.02)]
     m.add('stone-plaster', geo(join(*over)).xf(GL))
     parts.arch_dress(m, GL, gate_o, depth=T, thick=0.34)
     m.add('stone-tile', geo(join(*[block(D / 2 - 3.05, D / 2 + 3.05, 4.58, 4.7, -T - 0.12, 0.12, bevel=0.02)])).xf(GL))
@@ -218,12 +218,13 @@ def garden():
         leaf = join(leaf, block(0.03, 1.75, 0.5, 0.62, 0.03, 0.06, bevel=0.006), block(0.03, 1.75, 2.1, 2.22, 0.03, 0.06, bevel=0.006))
         if s > 0:
             tkit.mirror(leaf, 'x')
-        turn(leaf, 'y', s * 98)
+        turn(leaf, 'y', -s * 82)
         move(leaf, D / 2 - s * 1.8, 0, -T - 0.04)
         m.add('stone-timber', geo(leaf).xf(GL))
     # walks: a cross of gravel and a walk round, edged with stone
     m.add('stone-paving-inset', tkit.dice(block(-hx + T, hx - T, -0.05, 0.02, -hz + T, hz - T, bevel=0), 3.0))
-    beds = [(-hx + 1.6, -1.6, -hz + 1.6, -1.6), (1.6, hx - 1.6, -hz + 1.6, -1.6), (-hx + 1.6, -1.6, 1.6, hz - 1.6), (1.6, hx - 1.6, 1.6, hz - 1.6)]
+    bx, bz = 3.1, 2.7                                                 # the beds stand back from the pool: a way round it
+    beds = [(-hx + 1.6, -bx, -hz + 1.6, -bz), (bx, hx - 1.6, -hz + 1.6, -bz), (-hx + 1.6, -bx, bz, hz - 1.6), (bx, hx - 1.6, bz, hz - 1.6)]
     for k, (x0, x1, z0, z1) in enumerate(beds):
         m.add('stone-earth', block(x0 + 0.2, x1 - 0.2, 0, 0.2, z0 + 0.2, z1 - 0.2, bevel=0.02))
         m.add('stone-travertine', tkit.ring_moulding([(0, 0), (0.12, 0), (0.12, 0.14), (0.06, 0.18), (0, 0.18)], x0, x1, z0, z1))
@@ -239,22 +240,22 @@ def garden():
     # the pool and the pergola over it
     m.add('stone-marble', tkit.ring_moulding([(0, 0), (0.3, 0), (0.3, 0.36), (0.22, 0.42), (0, 0.42), (-0.12, 0.3), (-0.12, 0)], -1.5, 1.5, -1.0, 1.0))
     m.add('lit-water', block(-1.5, 1.5, 0.0, 0.3, -1.0, 1.0, bevel=0))
-    posts = []
+    px, pz = bx + 0.3, bz + 0.3                                       # its posts at the beds' corners, out of the way
     for sx in (-1, 1):
         for sz in (-1, 1):
-            x, z = sx * 2.6, sz * 2.0
+            x, z = sx * px, sz * pz
             c = tkit.column(2.6, 0.13, 0, 'tuscan')
             m.add('stone-travertine', merge([geo(v) for v in c.values()]).at(x, 0, z))
-    beams = [block(-3.0, 3.0, 2.6, 2.76, sz * 2.0 - 0.07, sz * 2.0 + 0.07, bevel=0.012) for sz in (-1, 1)]
-    beams += [block(x - 0.05, x + 0.05, 2.76, 2.88, -2.5, 2.5, bevel=0.01) for x in [-2.8 + 5.6 * i / (4 if web() else 9) for i in range(5 if web() else 10)]]
+    beams = [block(-px - 0.4, px + 0.4, 2.6, 2.76, sz * pz - 0.07, sz * pz + 0.07, bevel=0.012) for sz in (-1, 1)]
+    beams += [block(x - 0.05, x + 0.05, 2.76, 2.88, -pz - 0.5, pz + 0.5, bevel=0.01) for x in [-px - 0.2 + (2 * px + 0.4) * i / (4 if web() else 9) for i in range(5 if web() else 10)]]
     m.add('stone-timber', join(*beams))
     for k, (sx, sz) in enumerate(((-1, -1), (1, 1), (1, -1))):
-        path = [(sx * 2.6 + 0.14 * math.sin(t * 9), 0.1 + 2.7 * t, sz * 2.0 + 0.14 * math.cos(t * 9)) for t in [i / 8 for i in range(9)]] + [(sx * 1.4, 2.95, sz * 1.0), (0, 3.0, sz * 0.2)]
+        path = [(sx * px + 0.14 * math.sin(t * 9), 0.1 + 2.7 * t, sz * pz + 0.14 * math.cos(t * 9)) for t in [i / 8 for i in range(9)]] + [(sx * 1.4, 2.95, sz * 1.0), (0, 3.0, sz * 0.2)]
         stem, leaves = flora.vine(path, k, 26)
         m.add('stone-bark', stem)
         m.add('stone-leaf-olive', leaves)
-    m.add('stone-fruit-plum', [ball(0.045, (-1.6 + 0.2 * (i % 5) + 0.9 * (i // 10), 2.5 - 0.06 * (i % 4), -1.9 + 0.05 * (i % 3)), 1) for i in range(6 if web() else 20)], 'day')
-    m.add('lit-wisp', [ball(0.05, (-2.2 + 0.5 * i, 2.5 - 0.1 * (i % 3), 2.0 - 0.3 * (i % 2)), 1) for i in range(10)], 'night')
+    m.add('stone-fruit-plum', [ball(0.045, (-1.6 + 0.2 * (i % 5) + 0.9 * (i // 10), 2.5 - 0.06 * (i % 4), 0.1 - pz + 0.05 * (i % 3)), 1) for i in range(6 if web() else 20)], 'day')
+    m.add('lit-wisp', [ball(0.05, (-2.2 + 0.5 * i, 2.5 - 0.1 * (i % 3), pz - 0.3 * (i % 2)), 1) for i in range(10)], 'night')
     m.light((0, 2.2, 0), 'lit-wisp', 90.0, 0.3, 'night')
     for sx, sz in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
         urn = lathe([(0, 0), (0.2, 0), (0.22, 0.08), (0.1, 0.16), (0.1, 0.3), (0.3, 0.55), (0.34, 0.8), (0.26, 0.92), (0.3, 0.98), (0.24, 0.98), (0.2, 0.9), (0, 0.9)], 8 if web() else 16)

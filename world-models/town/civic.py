@@ -364,8 +364,9 @@ def graph_line(width=0.34):
     for name, pts in BRANCHES.items():
         for a, b in zip(pts, pts[1:]):
             strips.append(strip(a, b, width * 0.8))
-    cx, cz, rr = RING
-    strips.append(move(lathe([(rr - 0.2, -0.02), (rr + 0.2, -0.02), (rr + 0.2, 0.014), (rr - 0.2, 0.014)], 64), cx, 0, cz))
+    if RING:
+        cx, cz, rr = RING
+        strips.append(move(lathe([(rr - 0.2, -0.02), (rr + 0.2, -0.02), (rr + 0.2, 0.014), (rr - 0.2, 0.014)], 64), cx, 0, cz))
     m.add('lit-line', merge([geo(s) for s in strips]))
     nodes = []
     for name, pts in BRANCHES.items():
@@ -448,13 +449,13 @@ def town_wall():
     m = tkit.Model('wall')
     r = tkit.rng('wall')
     H, TH = 6.4, 1.6
-    runs = [((-63, -34), (59, -34)), ((-63, 152), (-63, -34)), ((9.6, 152), (59, 152)), ((-63, 152), (-9.6, 152))]
+    runs = [((-63, -34), (59, -34), -1), ((-63, 152), (-63, -34), -1), ((9.6, 152), (59, 152), 1), ((-63, 152), (-9.6, 152), 1)]      # the last: which side of the run is the country, where the merlons stand
     bl, bh = 1.5, 0.64
     proto = geo(tkit.bev(block(-0.5, 0.5, 0, 1, -0.5, 0.5, bevel=0), 0.02))
     mer = geo(tkit.bev(block(-0.5, 0.5, 0, 1.0, -0.3, 0.3, bevel=0), 0.04))
     cap = geo(prism([(-0.36, 0), (0.36, 0), (0.3, 0.12), (0, 0.22), (-0.3, 0.12)], -0.55, 0.55, 'x', 0.01))
     mats, mm, caps = [], [], []
-    for (ax, az), (bx, bz) in runs:
+    for (ax, az), (bx, bz), out in runs:
         L = math.hypot(bx - ax, bz - az)
         yaw = math.degrees(math.atan2(bx - ax, bz - az)) - 90
         G = place(ax, 0, az, yaw + 180)                                # u along the run
@@ -474,14 +475,37 @@ def town_wall():
         n = int(L / 2.2)
         for i in range(n):
             u = (i + 0.5) * L / n
-            mm.append(Gm @ place(u, H + 0.1, TH / 2 - 0.3, 0, (1.2, 1, 1)))
-            caps.append(Gm @ place(u, H + 1.1, TH / 2 - 0.3, 0, (1.1, 1, 1)))
+            mm.append(Gm @ place(u, H + 0.1, out * (TH / 2 - 0.3), 0, (1.2, 1, 1)))
+            caps.append(Gm @ place(u, H + 1.1, out * (TH / 2 - 0.3), 0, (1.1, 1, 1)))
         m.add('stone-travertine', geo(block(0, L, rows * bh - 0.02, H + 0.12, -TH / 2 - 0.08, TH / 2 + 0.08, bevel=0.03)).xf(Gm))
-        m.add('stone-tufa', geo(block(0, L, H + 0.1, H + 0.5, TH / 2 - 0.6, TH / 2, bevel=0.02)).xf(Gm))
+        m.add('stone-tufa', geo(block(0, L, H + 0.1, H + 0.5, *sorted((out * (TH / 2 - 0.6), out * TH / 2)), bevel=0.02)).xf(Gm))
     if mats:
         m.add('stone-tufa', scatter(proto, mats))
     m.add('stone-tufa', scatter(mer, mm))
     m.add('stone-travertine', scatter(cap, caps))
+    return m
+
+
+def wall_stair(steps=26, tread=0.32, width=1.6, high=6.52, landing=2.0):
+    """A stair up to the wall's walk, in its own frame: its foot at x = 0, climbing along +x, standing against the wall."""
+    m = tkit.Model('wall-stair')
+    rise = high / steps
+    for k in range(steps):
+        x0, x1 = tread * k, tread * (k + 1) + (landing if k == steps - 1 else 0.0)
+        m.add('stone-tufa', geo(block(x0, x1, -0.3, rise * (k + 1) - 0.07, -width / 2, width / 2, bevel=0)))
+        m.add('stone-travertine', geo(block(x0 - 0.02, x1, rise * (k + 1) - 0.07, rise * (k + 1), -width / 2 - 0.02, width / 2, bevel=0.012)))
+    return m
+
+
+def arch_walls(length=186.0, span=6.2, height=1.05):
+    """What stops a visitor under the aqueduct's arches, in the aqueduct's frame: a low wall in each, to look over."""
+    m = tkit.Model('arch-walls')
+    n = int(length / span)
+    span = length / n
+    spots = [shift(-length / 2 + span * (i + 0.5), 0, 0) for i in range(n)]
+    half = (span - 1.8) / 2 + 0.05
+    m.add('stone-tufa', scatter(geo(block(-half, half, -0.3, height, -0.24, 0.24, bevel=0)), spots))
+    m.add('stone-travertine', scatter(geo(block(-half, half, height, height + 0.13, -0.33, 0.33, bevel=0.02)), spots))
     return m
 
 

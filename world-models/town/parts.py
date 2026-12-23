@@ -14,6 +14,9 @@ import tkit
 from tkit import TAU, RAD, Geo, bev, block, box, cylinder, geo, join, lathe, loft, merge, move, place, prism, scatter, tube, turn, web
 
 
+SKIN = False                                                    # export_site.py's: see _roof_body()
+
+
 def face_frame(x, z, yaw, y=0.0):
     """The 4x4 that carries facade coordinates (u, y, w) to the model's (x, y, z): u runs to the
     viewer's right along the wall, w out of it."""
@@ -460,7 +463,28 @@ def _roof_body(m, w, d, cx, y, cz, over, pitch, style, layer, mat, soffit):
         body = prism([(-a, 0), (a, 0), (0, a * t)], -b + over + 0.45, b - over - 0.45, 'z')
     else:
         body = prism([(-b, 2 * b * t), (b, 0), (-b, 0)], -a, a, 'x')
-    m.add(soffit, geo(move(body, cx, y - drop, cz)), layer)
+    body = geo(move(body, cx, y - drop, cz))
+    m.add(soffit, body, layer)
+    if SKIN and style in ('gable_x', 'gable_z', 'lean'):               # boards under the covering out to its ends: past the gable wall it was seen through from below
+        e, half = 0.05, a if style == 'gable_z' else b
+        line = [(-half, 0), (0, half * t), (half, 0), (half, -e), (0, half * t - e), (-half, -e)] if style != 'lean' else [(-half, 2 * half * t), (half, 0), (half, -e), (-half, 2 * half * t - e)]
+        run = (-b + 0.05, b - 0.05, 'z') if style == 'gable_z' else (-a + 0.05, a - 0.05, 'x')
+        m.add(soffit, move(prism(line, *run), cx, y - 0.02, cz), layer)
+    if SKIN:                                                          # the slopes in the covering's own paint, just under it: what is left of a roof seen from afar
+        m.add(mat, _slopes(body).at(0, 0.03, 0), layer)
+
+
+def _slopes(g):
+    """A roof's faces that look up."""
+    L, C, i = [], [], 0
+    for c in g.C:
+        idx = g.L[i:i + c]
+        i += c
+        n = np.cross(g.V[idx[1]] - g.V[idx[0]], g.V[idx[2]] - g.V[idx[0]])
+        if n[1] > 0.3 * np.linalg.norm(n):
+            L.extend(idx)
+            C.append(c)
+    return tkit.Geo(g.V, np.array(L, dtype=g.L.dtype), np.array(C, dtype=g.C.dtype))
 
 
 def _ridges(m, w, d, cx, y, cz, over, pitch, style, layer, mat, radius=0.13, step=0.6):

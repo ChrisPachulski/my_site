@@ -1,11 +1,15 @@
-# What the site loads: blender --background --python export_site.py -- [--out DIR]
+# What the site loads: blender --background --python export_site.py -- [--district ID] [--out DIR]
 #
-# The forecourt slice of the town, from the generators beside this file, in four files:
-#   town-shell.glb            what never changes, in the site's frame (the room's: its floor is y = 0)
-#   town-day.glb, town-night.glb   a register's dressing, its lamps and its occupants
+# The town from the generators beside this file, a district at a time, three files each:
+#   <id>-shell.glb            what never changes, in the site's frame (the room's: its floor is y = 0)
+#   <id>-day.glb, <id>-night.glb   a register's dressing, its lamps and its occupants
+# The forecourt (no --district) is town-shell, town-day and town-night: what a visitor fetches first. The rest, south, east and
+# west, come after it. What is whose: region() below; what a district adds to the plan: districts/<id>.py. In the forecourt's
+# files a group until-<id> is what stands for a district until its own files are in: its earth, and its trees thinned.
 # Everything is at the boards' level of detail: at the web's a roof is planks and a bush a lump. What nobody
 # can see of a tile, a slate or a slab (its underside, its buried end) is left out.
 #
+# --quick bakes the shade from a few rays: rough, for a first look.
 # --layers shell,day writes only those (the three are independent: run them side by side).
 # --cast makes only the figures (forecourt.py) again and puts them into the day's and the night's files as they stand:
 # what else is in a file is left byte for byte as it was, and the figures are the ones a whole build writes.
@@ -41,9 +45,11 @@ from mathutils.bvhtree import BVHTree                        # noqa: E402
 import cast_place                                            # noqa: E402
 import civic                                                 # noqa: E402
 import detail                                                # noqa: E402
+import districts                                             # noqa: E402
 import flora                                                 # noqa: E402
 import forecourt                                             # noqa: E402
 import layout                                                # noqa: E402
+import parts as parts_                                       # noqa: E402
 import props                                                 # noqa: E402
 import tkit                                                  # noqa: E402
 
@@ -52,11 +58,16 @@ WALLS = ('stone-plaster', 'stone-plaster-ochre', 'stone-plaster-rose', 'stone-da
 SKIP = ('wall', 'gate', 'aqueduct', 'hills', 'odeon', 'fold', 'garden', 'dovecote', 'domus', 'insula-w', 'insula-e', 'house-se', 'cart')
 # Where the site needs the plan to differ from layout.py. The ring round the fountain was laid under its
 # steps; two benches stood on the line, across the way from the door; one cluster of jars stood in the
-# forge's hearth. The street's mouth and the two north corners are closed: the walk ends there.
+# forge's hearth. A second cart is drawn up beside the street's mouth, and a pair of cypresses stands either side of each
+# path that leaves a north corner.
 civic.RING = (0.0, 55.0, 5.4)
-civic.TRUNK = [(0, 32.3), (0, 49.6)], [(0, 60.4), (0, 100.0)]
+BACK = 14.0                                                  # north of this the Workshop is lit by the west's shadow map, not the forecourt's
+SOUTH = 91.0                                                 # where the forecourt's part of the street hands over to the south's
+STREET = {k: v for k, v in civic.BRANCHES.items() if v[0][1] >= 90}
+civic.TRUNK = [(0, 32.3), (0, 49.6)], [(0, 60.4), (0, SOUTH)]
 civic.BRANCHES = {k: v for k, v in civic.BRANCHES.items() if v[0][1] < 90}
-CLOSED = [('cart', -0.7, 81.6, 90, 1.0)] + [('cypress', sx * 28.4, z, 40 * z, 0.62) for sx in (-1, 1) for z in (33.7, 35.8)]
+BESIDE = [('cart', 3.1, 83.7, 0, 1.0)] + [('cypress', sx * 28.4, z, 40 * z, 0.62) for sx in (-1, 1) for z in (32.2, 36.3)]
+parts_.SKIN = True
 
 
 def left_out(name, x, z):
@@ -178,7 +189,47 @@ def fountain_for_site(model):
 
 
 def in_ground(M):
-    return abs(M[0, 3]) <= 38.0 and M[2, 3] <= 101.0
+    return abs(M[0, 3]) <= 38.0 and M[2, 3] <= SOUTH
+
+
+def halves(g, M, z):
+    """A Geo's faces north of a line, and those south of it."""
+    out = []
+    starts = np.concatenate([[0], np.cumsum(g.C)[:-1]])
+    mid = np.array([(g.V[g.L[a:a + c]].mean(axis=0) @ M[:3, :3].T + M[:3, 3])[2] for a, c in zip(starts, g.C)])
+    for side in (mid < z, mid >= z):
+        if side.any():
+            out.append(tkit.Geo(g.V, np.concatenate([g.L[a:a + c] for a, c, s in zip(starts, g.C, side) if s]), g.C[side]))
+    return out
+
+
+def bare(x, z):
+    """Where detail.py's grass, scrub and stones, sown before the town was opened, would come up through something of a district's."""
+    return math.hypot(x - 46.5, z - 14.0) < 10.2 and x > 38.0 or abs(math.hypot(x + 47.0, z - 14.0) - 8.6) < 1.1 or abs(x + 47.0) < 3.4 and abs(z - 2.5) < 2.9 or x < -62.0 or abs(x + 49.0) < 1.6 and abs(z - 10.5) < 1.0 or x > 56.6
+
+
+def in_core(x, z):
+    """The forecourt's own ground."""
+    return abs(x) < 27.5 and 13.0 < z < SOUTH
+
+
+def region(name, x, z):
+    """Which district a piece of the plan is in, by its name or by where it stands."""
+    if name in ('wall', 'wall-stair'):
+        return 'west' if z < -30 or x < 0 else 'east'
+    if name in ('aqueduct', 'arch-walls', 'odeon'):
+        return 'east'
+    if in_core(x, z):
+        return 'forecourt'
+    return 'east' if x >= 27.5 else 'west' if x <= -27.5 or z < 50 else 'south'
+
+
+EARTH = {'forecourt': [(-27.5, 27.5, 13.0, SOUTH)], 'south': [(-27.5, 27.5, SOUTH, 153.0)], 'east': [(27.5, 59.0, -34.0, 153.0)], 'west': [(-63.0, -27.5, -34.0, 153.0), (-27.5, 27.5, -34.0, 13.0)]}
+
+
+def earth(which, step):
+    """A district's open ground, its cells step metres."""
+    return [top_faces(tkit.geo(tkit.dice(tkit.block(x0, x1, -0.4, -0.03, z0, z1, bevel=0), step))) for x0, x1, z0, z1 in EARTH[which]]
 
 
 CUT = ('stone-frond', 'stone-sprig', 'stone-needle', 'stone-blade', 'stone-crown', 'lit-blaze', 'lit-fall', 'lit-spray', 'lit-splash')       # cards the shader cuts a shape out of: always laid, so each knows itself
@@ -186,7 +237,7 @@ CUT = ('stone-frond', 'stone-sprig', 'stone-needle', 'stone-blade', 'stone-crown
 
 def tree_far(name, M):
     far = -8 if name.startswith('pine') else 20                       # a pine's crown is over every roof
-    return name.startswith(('pine', 'cypress', 'olive')) and not (abs(M[0, 3]) < (42 if far < 0 else 34) and far < M[2, 3] < 90)
+    return name.startswith(('pine', 'cypress', 'olive')) and not (abs(M[0, 3]) < (42 if far < 0 else 34) and far < M[2, 3] < 90 and region(name, M[0, 3], M[2, 3]) == 'forecourt')
 
 
 def unseen(name, g, T):
@@ -209,12 +260,14 @@ def gather():
 
     trees = {}
 
-    def take(model, M, only):
+    def take(model, M, only, beside=False):
         name = model.name
         if name.startswith(('pine', 'cypress', 'olive')) and name[-1].isdigit():       # one tree of a kind, turned and sized: three would cost a visitor 100 kB
             model = trees.setdefault(name[:-2], model)
         M = tkit.shift(0, GROUND, 0) @ np.array(M)
         grp = group_of(name, M)
+        if name.startswith(('pine', 'cypress', 'olive')) and not beside and region(name, M[0, 3], M[2, 3]) != 'forecourt':
+            grp = 'until-' + region(name, M[0, 3], M[2, 3])
         if name.startswith('amphorae'):
             M = tkit.shift(0, -0.05, 0) @ M                             # their points stood on the paving
         for (lay, mat), geos in model.parts.items():
@@ -227,11 +280,26 @@ def gather():
                     proto = top_faces(g.proto) if name == 'ground' else showing(g.proto) if mat in ('stone-tile', 'stone-slate') else g.proto
                     for m in g.mats:
                         T = M @ m
+                        x, _, z = T[:3, :3] @ foot(proto) + T[:3, 3]
+                        own = grp                                       # <group>@<district>: drawn with the forecourt, and lit as that district is once it is in
+                        if name == 'rotunda' and z < BACK:
+                            own = 'drum@west'
+                        elif name == 'detail-green':
+                            if bare(x, z):
+                                continue
+                            own = grp if region('', x, z) in ('forecourt', 'south') else grp + '@' + region('', x, z)
                         if in_ground(T) if name == 'ground' else not unseen(name, proto, T):
-                            pieces.append((name, grp, lay, mat, proto, T, True))
+                            pieces.append((name, own, lay, mat, proto, T, True))
+                elif name == 'rotunda':
+                    for part in halves(g, M, BACK):
+                        x, _, z = part.V[part.L].mean(axis=0) @ M[:3, :3].T + M[:3, 3]
+                        pieces.append((name, 'drum@west' if z < BACK else grp, lay, mat, part, M, False))
                 elif name == 'ground':
                     lo, hi = bounds(g)
-                    if mat == 'stone-earth' or in_ground(tkit.shift(*((lo + hi) / 2))):
+                    if hi[0] - lo[0] > 100:                          # the open ground: a piece a district
+                        for which in EARTH:
+                            pieces.extend((name, 'ground' if which == 'forecourt' else 'until-' + which, lay, mat, e, M, False) for e in earth(which, 12.0))
+                    elif mat == 'stone-earth' or in_ground(tkit.shift(*((lo + hi) / 2))):
                         pieces.append((name, grp, lay, mat, g if mat == 'stone-earth' else top_faces(g), M, False))
                 elif not unseen(name, g, M):
                     pieces.append((name, grp, lay, mat, g, M, False))
@@ -264,10 +332,118 @@ def gather():
         take(model, np.eye(4), None)
     people = cast_place.cast()
     shut = {'cart': props.cart(), 'cypress': flora.cypress(10, 1)}
-    for name, x, z, yaw, scale in CLOSED:
-        take(shut[name], tkit.place(x, 0, z, yaw, scale), None)
+    for name, x, z, yaw, scale in BESIDE:
+        take(shut[name], tkit.place(x, 0, z, yaw, scale), None, True)
     return pieces, lamps, people, take
 
+
+# -- the other districts
+
+def at_web(fn):
+    """A generator at the web's level of detail: courses the shader draws, blocks nobody counts."""
+    def made(*a, **k):
+        was, tkit.LOD = tkit.LOD, 'web'
+        try:
+            return fn(*a, **k)
+        finally:
+            tkit.LOD = was
+    return made
+
+
+def in_a_house(x, z):
+    """Inside a house's walls, where layout.py stood some jars and pots."""
+    return any(abs(x - cx) < (d if yaw in (90, 270) else w) / 2 and abs(z - cz) < (w if yaw in (90, 270) else d) / 2 for w, d, cx, cz, yaw, *_ in layout.HOUSES.values())
+
+
+def street_line():
+    """The commit graph on down the street, and its nodes there."""
+    was = civic.TRUNK, civic.RING, civic.BRANCHES
+    civic.TRUNK, civic.RING, civic.BRANCHES = [[(0, SOUTH + 0.17), (0, 151.0)]], None, STREET
+    m = civic.graph_line()
+    civic.TRUNK, civic.RING, civic.BRANCHES = was
+    return m
+
+
+def gather_district(which):
+    """What gather() gives, for a district: its pieces, its lamps, and what else throws shade on it."""
+    own = districts.BY_ID[which]
+    pieces, lamps, near = [], [], []
+    trees = {}
+
+    def take(model, M, only, group=None):
+        name = model.name
+        tree = name.startswith(('pine', 'cypress', 'olive')) and name[-1].isdigit()
+        if tree:
+            model = trees.setdefault(name[:-2], model)
+        M = tkit.shift(0, GROUND, 0) @ np.array(M)
+        if name.startswith('amphorae'):
+            M = tkit.shift(0, -0.05, 0) @ M
+        here = region(name, M[0, 3], M[2, 3])
+        split = group is None and (name in ('wall', 'ground') or name in GROUPS)
+        if not split and (own.HOME.get(name) or here) != which and group is None:
+            return
+        for (lay, mat), geos in model.parts.items():
+            if only and lay == 'shell':
+                lay = only
+            for g in geos:
+                many = isinstance(g, tkit.Scattered) and len(g.mats) > 1
+                proto = g if not many else top_faces(g.proto) if name == 'ground' else showing(g.proto) if mat in ('stone-tile', 'stone-slate') else g.proto
+                if not many and name == 'ground':
+                    if np.ptp(g.V[:, 0]) > 100:
+                        continue
+                    proto = top_faces(g)
+                mid = foot(proto) if split else None
+                for m in g.mats if many else [np.eye(4)]:
+                    T = M @ m
+                    grp = group or name
+                    if split:
+                        at = T[:3, :3] @ mid + T[:3, 3]
+                        if name in GROUPS and name != 'ground':                       # the back of a house on the piazza: what gather() left out as unseen from there
+                            if BACKS.get(name) != which or not unseen(name, proto, T):
+                                continue
+                            grp = 'back-' + name
+                        elif region(name, at[0], at[2]) != which or name == 'ground' and in_ground(tkit.shift(*at)):
+                            continue
+                        elif name == 'wall':
+                            grp = 'wall-north' if at[2] < -33 else 'wall-west' if at[0] < -62 else 'wall-south'
+                    elif tree or name.startswith(('pot-', 'amphorae', 'bench', 'brazier')):
+                        grp = group or ('grove-%d' % int((M[2, 3] + 34) // 62) if tree else 'small')
+                    pieces.append((name, grp, lay, mat, proto, T, many))
+        for lay, at, key, watts, _ in model.lights:
+            p = M @ np.array([*at, 1.0])
+            if name not in GROUPS:
+                lamps.append((only or lay, [round(float(v), 2) for v in p[:3]], key, watts, name))
+
+    def shades(shape, x, z, yaw=0):
+        near.append((tkit.geo(shape), tkit.shift(0, GROUND, 0) @ tkit.place(x, 0, z, yaw)))
+
+    for model, M, only in layout.town():
+        x, z = M[0, 3], M[2, 3]
+        if model.name in ('rotunda', 'hills', 'line', 'fountain') or model.name.startswith(('amphorae', 'pot-')) and in_a_house(x, z) or model.name == 'cart' and which != 'south':
+            continue
+        if model.name in layout.HOUSES:
+            for key, geos in model.parts.items():
+                if key[1] in WALLS:
+                    model.parts[key] = [diced(g, 1.5) if g.tris < 300 and not isinstance(g, tkit.Scattered) and np.ptp(g.V, axis=0).max() > 2.4 else g for g in geos]
+        elif model.name in ('wall', 'aqueduct'):
+            for key, geos in model.parts.items():
+                model.parts[key] = [diced(g, 5.0) if not isinstance(g, tkit.Scattered) and np.ptp(g.V, axis=0).max() > 20 else g for g in geos]
+        take(model, M, only)
+    for model, M, only, group in own.own():
+        take(model, M, only, group)
+    if which == 'south':
+        take(street_line(), np.eye(4), None, 'line')
+    for e in earth(which, 5.0):
+        pieces.append(('ground', 'ground', 'shell', 'stone-earth', e, tkit.shift(0, GROUND, 0), False))
+    for name, (w, d, cx, cz, yaw, _, opt) in layout.HOUSES.items():
+        if own.HOME.get(name) != which:
+            shades(tkit.block(-w / 2, w / 2, 0, 4.4 + 3.1 * opt.get('floors', 1), -d / 2, d / 2, bevel=0), cx, cz, yaw)
+    shades(tkit.lathe([(0, 0), (civic.DRUM_R, 0), (civic.DRUM_R, 13.0), (0, 21.0)], 32), 0, 0)
+    shades(tkit.block(-11.4, 11.4, 0, 14.0, 11.0, 30.0, bevel=0), 0, 0)
+    return pieces, lamps, near
+
+
+BACKS = {'row-west': 'west', 'smithy': 'east', 'counting': 'east', 'bakery': 'east', 'schola': 'south'}
 
 # -- shade
 
@@ -280,7 +456,8 @@ def rays(n):
     return out
 
 
-NEAR_RAYS, FAR_RAYS = rays(R_NEAR), rays(R_FAR)
+QUICK = '--quick' in sys.argv
+NEAR_RAYS, FAR_RAYS = (rays(3), rays(5)) if QUICK else (rays(R_NEAR), rays(R_FAR))
 
 
 def tree_of(items):
@@ -698,9 +875,24 @@ def recast(path, lay):
     return write_cast(glb, path, lay)
 
 
-def write_cast(glb, path, lay):
-    n = sum(figure(glb, id_, *f) for id_, f in forecourt.cast(lay).items()) if lay in forecourt.TOWN else 0
+def write_cast(glb, path, lay, cast=None):
+    n = sum(figure(glb, id_, *f) for id_, f in (forecourt.cast(lay) if cast is None else cast).items()) if lay in forecourt.TOWN else 0
     return glb.write(path), n
+
+
+def write_district(which, out, only_layers):
+    for fn in ('town_wall', 'aqueduct', 'hills'):
+        setattr(civic, fn, at_web(getattr(civic, fn)))
+    pieces, lamps, near = gather_district(which)
+    print('PIECES %d' % len(pieces), flush=True)
+    solid = [p for p in pieces if p[0] not in ('ground', 'wisps') and p[1] != 'line' and p[3] != 'lit-beam']
+    for lay in only_layers:
+        tree = tree_of([(p[4], p[5]) for p in solid if p[2] in ('shell', lay)] + near)
+        glb = Glb()
+        parts, laid = write_layer(glb, [p for p in pieces if p[2] == lay and p[3] != 'lit-beam'], tree)
+        glb.extras = {'lamps': [[p, key, watts, name] for l, p, key, watts, name in lamps if l == lay]}
+        size, n = write_cast(glb, os.path.join(out, '%s-%s.glb' % (which, lay)), lay, districts.BY_ID[which].cast(lay))
+        print('WROTE %s-%s.glb %d bytes, %d parts laid %d times, figures %d triangles, %d lamps' % (which, lay, size, parts, laid, n, len(glb.extras['lamps'])), flush=True)
 
 
 def main(argv):
@@ -712,6 +904,9 @@ def main(argv):
             if lay in forecourt.TOWN:
                 size, n = recast(os.path.join(out, 'town-%s.glb' % lay), lay)
                 print('WROTE town-%s.glb %d bytes, figures %d triangles' % (lay, size, n), flush=True)
+        return
+    if '--district' in argv:
+        write_district(argv[argv.index('--district') + 1], out, only_layers)
         return
     pieces, lamps, people, take = gather()
     for model, M, only, tag in people:
