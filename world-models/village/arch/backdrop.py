@@ -102,9 +102,10 @@ for (p, q), (r, s) in zip(curve, curve[1:]):
 m.box(TRIM, -4.0, 4.0, G + 10.0, G + 10.35, Z - 1.85, Z + 1.6, skip='flr')
 
 # The walls west and north.
-m.grid(MASS, (-63, 0, 0), (0, 0, 1), (0, 1, 0), spans(-34, 152, 31), [G - 0.1, G + 6.5], (1, 0, 0), spread=0.04)
+# Each goes up behind its top course, which stands 0.1 m out from it: stopped under it, the sky showed between the two.
+m.grid(MASS, (-63, 0, 0), (0, 0, 1), (0, 1, 0), spans(-34, 152, 31), [G - 0.1, G + 6.5, G + 6.9], (1, 0, 0), spread=0.04)
 m.grid(TRIM, (-62.9, 0, 0), (0, 0, 1), (0, 1, 0), [-34, 152], [G + 6.5, G + 6.9], (1, 0, 0))
-m.grid(MASS, (0, 0, -34), (1, 0, 0), (0, 1, 0), spans(-63, 58, 31), [G - 0.1, G + 6.5], (0, 0, 1), spread=0.04)
+m.grid(MASS, (0, 0, -34), (1, 0, 0), (0, 1, 0), spans(-63, 58, 31), [G - 0.1, G + 6.5, G + 6.9], (0, 0, 1), spread=0.04)
 m.grid(TRIM, (0, 0, -33.9), (1, 0, 0), (0, 1, 0), [-63, 58], [G + 6.5, G + 6.9], (0, 0, 1))
 
 # The aqueduct: a west face of piers and arches, the soffits that show, a channel on top.
