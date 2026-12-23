@@ -1,15 +1,16 @@
 // The rotunda: floor (summoning seal and the inlaid commit graph), the wall with its eight slots
 // (seven recessed bays and the south door), slit windows, the violet light slot at the wall's
 // foot, the helical gallery with seven landings, its balustrade and the SSW stair, the coffered
-// dome and the open oculus, and the pantheon's order over all of it (pantheon.js): bay portals
-// with their lintel labels, attic panels, pier plinths, stepped slit reveals, the frieze and
-// cornice, the oculus collar, the paved floor. Units are metres, +y up, north -z, east +x.
+// dome and the open oculus (pantheon.js), the bays' lintel labels and the frieze's inscription. The
+// order over all of it, pilasters to cornice, vaults, attic and rails, is order.js. Units are metres,
+// +y up, north -z, east +x.
 //
 //   anchors(layout)       each station's world transform { pos, yaw, bearing?, kind }, and landings
 //   buildShell(ctx)       { group, parts, anchors } for ctx = { THREE, rig, palette, mode, layout }
 import { THREE, stone, lit, bar, canvasTex, alpha, bearing, sign, mix, color, RELIEF } from './rig.js';
 import { Acc, cofferedDome, COLLAR, boxIn, LINTELS, cutText, friezeTexture, bandGeometry } from './pantheon.js';
 import { dress, windows } from './order.js';
+import { fine } from './mould.js';
 import { bronze } from './bronze.js';
 import { marble } from './marble.js';
 
@@ -23,17 +24,18 @@ export const ROOM = {
   bay: { w: 5, h: 4.2, d: 3.5 },
   door: { w: 5.0, h: 4.2, d: 3.0 },                     // the eighth slot: as wide as a bay, a deep reveal
   slit: { w: 0.36, y0: 0.9, y1: 9.0, depth: 0.8 },
-  // The order: a stepped base round the piers, the frieze band under a stepped cornice at the
-  // springing (each cornice step [y0, y1, inner radius]), the bay portals' heights.
-  plinth: [[0, 0.32, 12.88], [0.32, 0.42, 12.94]],
-  frieze: { y0: 9.45, y1: 9.95, r: 12.975, architrave: [9.24, 9.45, 12.93] },
-  cornice: [[9.95, 10.07, 12.82], [10.07, 10.2, 12.62], [10.2, 10.34, 12.42]],
-  portal: { lintel: [4.2, 4.6], head: [[4.6, 4.72], [4.72, 4.82]], pilaster: 3.15 },
+  // What the rest of the room takes from the order (order.js): the plinth's face round the piers, the
+  // frieze band the inscription is on, the great cornice's top and its edge, and over each bay the
+  // height of the label's band and half the width of the portal.
+  plinth: { r: 12.88 },
+  frieze: { y0: 9.45, y1: 9.95, r: 12.975 },
+  cornice: { y: 10.34, r: 12.42 },
+  portal: { lintel: [4.2, 4.6], pilaster: 3.15 },
   gallery: GALLERY,
   // The stair: its bearings, its open edge (the first landing's, so the flight is one width from
   // the first step to the landing) and its wall side, the soffit's depth under the pitch line,
-  // the nosing, and where the wall's handrail starts (past the door's pilaster).
-  stair: { from: 192, to: 214, edge: GALLERY.landingInner, outer: 12.97, steps: 28, waist: 0.22, nose: 0.025, rail: 195.4 },
+  // and where the wall's handrail starts (past the door's pilaster).
+  stair: { from: 192, to: 214, edge: GALLERY.landingInner, outer: 12.97, steps: 28, waist: 0.22, rail: 195.4 },
 };
 
 // The eight slots, clockwise from north. The door is S.
@@ -436,21 +438,18 @@ export function buildShell(ctx) {
     shade(parent, mesh);
   };
   // The order's stone: the wall's halo rises over the plinths and portals as it does the wall.
-  // Its mouldings are drawn from their front only: a face seen edge on would show a line of its back. The
-  // carving's leaves are single sheets and show both sides.
+  // Drawn from both sides: the carving's leaves are single sheets. fine(): mould.js.
   const orderStone = { ao: true, grain, footAo, halo: { color: violet, strength: L.halo * 0.8, height: L.haloHeight } };
-  const orderMat = stone(p.stone.trim, orderStone);
-  orderMat.shadowSide = THREE.DoubleSide;
-  const carvedMat = stone(p.stone.trim, { ...orderStone, side: THREE.DoubleSide });
+  const orderMat = fine(stone(p.stone.trim, { ...orderStone, side: THREE.DoubleSide }));
   // The dome: the cove light on the cornice washes up into the lowest coffers and falls off;
   // the aurora tints the collar and the upper rings.
-  const cove = { color: violet, strength: L.cove, height: L.coveHeight, base: ROOM.cornice[2][1] };
+  const cove = { color: violet, strength: L.cove, height: L.coveHeight, base: ROOM.cornice.y };
   const aurora = { color: mix(p.role.cryo, violet, 0.5), strength: L.auroraTint, height: 1.4, top: ROOM.oculus.y };
   const insetMat = mode === 'day'
-    ? marble('#e6dcc4', '#a98f6c', 0.6, { ...orderStone, rough: 0.42, env: 1.3 })
-    : marble('oklch(0.31 0.018 288)', 'oklch(0.47 0.05 294)', 0.5, { ...orderStone, rough: 0.4, env: 1.4 });
+    ? marble('#e6dcc4', '#a98f6c', 0.6, { ...orderStone, relief: 0, roughVar: 0.1, rough: 0.42, env: 1.3 })
+    : marble('oklch(0.31 0.018 288)', 'oklch(0.47 0.05 294)', 0.5, { ...orderStone, relief: 0, roughVar: 0.1, rough: 0.4, env: 1.4 });
   const bronzeMat = bronze(mode);
-  const domeMat = stone(p.stone.dome, { side: THREE.DoubleSide, rough: 0.95, ao: true, shade: true, grain, halo: cove, halo2: aurora });
+  const domeMat = fine(stone(p.stone.dome, { side: THREE.DoubleSide, rough: 0.95, ao: true, shade: true, grain, halo: cove, halo2: aurora }));
   const slot = lit(violet, L.slot);
   const baySlot = lit(violet, L.slot * 0.5);
 
@@ -485,7 +484,7 @@ export function buildShell(ctx) {
     wall.push(wallPiece(wallMat, o.b1, nb0, 0, ROOM.wallTop));
     if (o.y0 > 0) wall.push(wallPiece(wallMat, o.b0, o.b1, 0, o.y0));
     // Over a bay the attic's blind windows are cut into it (order.js draws what stands in them).
-    let y = o.y1;
+    let y = o.slit ? o.y1 : o.y1 + 0.06;                             // clear of the lintel's underside
     const mid = (o.b0 + o.b1) / 2;
     for (const [half, y0, y1] of o.slit ? [] : windows(mid)) {
       wall.push(wallPiece(wallMat, o.b0, o.b1, y, y0), wallPiece(wallMat, o.b0, mid - half, y0, y1), wallPiece(wallMat, mid + half, o.b1, y0, y1));
@@ -507,7 +506,7 @@ export function buildShell(ctx) {
     const b = SLOTS[(i + 1) % SLOTS.length];
     const from = a.bearing + portalHalf(a);
     const to = (b.bearing || 360) - portalHalf(b);
-    parts.slot.add(wallPiece(slot, from, to, 0.0, 0.03, ROOM.plinth[0][2] - 0.01));
+    parts.slot.add(wallPiece(slot, from, to, 0.0, 0.03, ROOM.plinth.r - 0.01));
   }
 
   // Slit windows: deep reveals so the wall reads thick, sky beyond.
@@ -684,7 +683,7 @@ export function buildShell(ctx) {
   const coffers = new Acc();
   cofferedDome(coffers);
   parts.dome.add(coffers.mesh(domeMat, 'coffers'));
-  const collarMat = stone(p.stone.trim, { side: THREE.DoubleSide, ao: true, grain, halo2: { ...aurora, strength: L.auroraTint * 2.2 } });
+  const collarMat = fine(stone(p.stone.trim, { side: THREE.DoubleSide, ao: true, grain, halo2: { ...aurora, strength: L.auroraTint * 2.2 } }));
   // The collar's one hairline, at the throat's lower edge.
   const lip = new THREE.Mesh(new THREE.RingGeometry(COLLAR.r[0], COLLAR.r[0] + 0.035, 192), lit(L.collarLine, L.collarLineStrength, { side: THREE.DoubleSide }));
   lip.rotation.x = Math.PI / 2;
@@ -704,10 +703,10 @@ export function buildShell(ctx) {
     parts.frieze.add(new THREE.Mesh(bandGeometry(FZ.r, c - 22.5, c + 22.5, FZ.y0, FZ.y1, 48), friezeMat));
   }
   if (L.cove > 0) {
-    const shelf = ROOM.cornice[2];
-    const strip = new THREE.Mesh(new THREE.RingGeometry(shelf[2] + 0.04, shelf[2] + 0.2, 256), lit(violet, 0.9, { side: THREE.DoubleSide }));
+    const shelf = ROOM.cornice;
+    const strip = new THREE.Mesh(new THREE.RingGeometry(shelf.r + 0.04, shelf.r + 0.2, 256), lit(violet, 0.9, { side: THREE.DoubleSide }));
     strip.rotation.x = -Math.PI / 2;
-    strip.position.y = shelf[1] + 0.004;
+    strip.position.y = shelf.y + 0.004;
     strip.name = 'cove';
     parts.cornice.add(strip);
   }
@@ -723,7 +722,7 @@ export function buildShell(ctx) {
     m.castShadow = day && (solid || !!m.userData.shade);
     m.receiveShadow = solid;
   };
-  dress(parts, { stone: orderMat, carving: carvedMat, inset: insetMat, bronze: bronzeMat, collar: collarMat }, shadows);
+  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat }, shadows);
   group.traverse(shadows);
   floor.receiveShadow = true;
   return { group, parts, anchors: A };

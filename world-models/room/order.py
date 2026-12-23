@@ -63,7 +63,7 @@ def leaf(height, width, lean, curl, pipes=6, rows=4, turn=3, sweep=205, base=0.0
             w *= 1 - 0.5 * ((s - 0.72) / 0.28) ** 1.5
         edge = abs(u) ** 3
         w *= 1 + 0.15 * edge * (1 if j % 2 else -1)
-        ridge = width * 0.085 * (1 if i % 2 else -1) * (0.45 + 0.75 * min(1.0, s / 0.5))
+        ridge = width * 0.085 * (1 if i % 2 else -1) * (0.45 + 0.75 * min(1.0, s / 0.5)) * (1 - 0.8 * max(0.0, (s - 0.72) / 0.28))
         bow = -width * 0.30 * u * u
         n = ridge + bow
         lift = -0.05 * height * u * u
@@ -112,7 +112,7 @@ def flower(radius, petals, depth):
     def at(i, j):
         r, z = rings[j]
         a = TAU * i / n
-        out = (1.0 if i % 2 else (0.78 if j > 2 else 1.0))
+        out = (1.0 if i % 2 else (0.86 if j > 3 else 0.94 if j > 2 else 1.0))
         return (radius * r * out * math.sin(a), radius * r * out * math.cos(a), depth * z * (1.0 if i % 2 or j < 3 else 0.45))
     bm = sheet(at, n, len(rings) - 1, front=(0, 0, 1), closed=True)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
@@ -216,7 +216,7 @@ def finial(prop):
 
 
 def rosette(prop):
-    prop.add_sheet('stone-trim', flower(0.5, 6, 0.26), smooth=60)
+    prop.add_sheet('stone-trim', flower(0.5, 8, 0.24), smooth=60)
 
 
 def scroll(prop):

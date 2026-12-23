@@ -93,6 +93,23 @@ export const scaled = (segs, k, h = 1) => segs.map(([a, b, na, nb, ka, kb]) => {
   return [[a[0] * k, a[1] * h], [b[0] * k, b[1] * h], n(na), n(nb), ka, kb];
 });
 
+// A material for what is cut here. A moulding across the room is thinner than a pixel, and at such a triangle's
+// edge the pixel's centre lies outside it: the shade and the normal, carried on past the corners, come out
+// black or white, a row of dots along every line. Read at the part of the pixel that is covered, they do not.
+export function fine(material) {
+  const build = material.onBeforeCompile;
+  const key = material.customProgramCacheKey() + '-fine';
+  const chunks = ['color_pars_', 'normal_pars_'];
+  material.onBeforeCompile = (shader, renderer) => {
+    build.call(material, shader, renderer);
+    for (const stage of ['vertex', 'fragment']) {
+      for (const c of chunks) shader[stage + 'Shader'] = shader[stage + 'Shader'].replace('#include <' + c + stage + '>', () => THREE.ShaderChunk[c + stage].replaceAll('varying', 'centroid varying'));
+    }
+  };
+  material.customProgramCacheKey = () => key;
+  return material;
+}
+
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

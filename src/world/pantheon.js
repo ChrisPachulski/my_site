@@ -1,16 +1,14 @@
-// The pantheon's order: the room's architecture drawn as crisp stepped planes, after the
-// Pantheon in Rome but with no curve in any profile, no moulding and no ornament. buildShell()
-// calls these; each piece is built in world space into an accumulator (one mesh, one draw call
-// per material) with ambient occlusion baked into vertex colours, so recesses read by day where
-// the sun does not reach.
+// The dome, the inscriptions and the accumulator that the room's architecture is built in. Each piece
+// is built in world space (one mesh, one draw call per material) with ambient occlusion baked into
+// vertex colours, so recesses read by day where the sun does not reach. The order itself, its
+// mouldings, capitals and rails, is order.js.
 //
 //   Acc                      triangle accumulator: quad(), tri(), mesh(material)
 //   DOME                     the coffered dome's layout: rings, cells, steps
 //   cofferedDome(acc)        five rings of 32 stepped coffers and the plain bands between
 //   domeSection()            the dome's inner profile through a coffer column, [r, y] pairs
-//   collar(acc)              the stepped oculus collar
-//   arcBlock(acc, ...)       an annular stone block against the wall: cornice, plinths, frames
-//   boxIn(acc, m, ...)       a box in a local frame (portal pilasters, lintels, reveals)
+//   COLLAR                   the oculus collar's radii and heights (its mouldings are order.js's)
+//   boxIn(acc, m, ...)       a box in a local frame
 //   friezeTexture(...)       the inscription band, one 45 degree segment
 //   LINTELS                  the bay labels, from the site's own section labels
 import { THREE, bearing, canvasTex, font } from './rig.js';
@@ -19,11 +17,12 @@ const RAD = Math.PI / 180;
 export const at = (b, r, y) => { const [x, z] = bearing(b); return [x * r, y, z * r]; };
 
 export class Acc {
-  constructor() { this.pos = []; this.col = []; this.nor = []; }
+  // tint: what the shade is multiplied by, for a piece in another stone of the same material.
+  constructor() { this.pos = []; this.col = []; this.nor = []; this.tint = [1, 1, 1]; }
   // n: a normal for each corner (mould.js); without it, the face's own, flat.
   tri(a, b, c, ka = 1, kb = ka, kc = ka, n = null) {
     this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-    this.col.push(ka, ka, ka, kb, kb, kb, kc, kc, kc);
+    for (const k of [ka, kb, kc]) for (const t of this.tint) this.col.push(k * t);
     if (n) { for (const v of n) this.nor.push(v[0], v[1], v[2]); return; }
     const [ux, uy, uz, vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];

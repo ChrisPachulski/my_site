@@ -31,10 +31,12 @@ const ORDER = profile([-0.58, 0], ['l', -0.022, 0], ['l', -0.022, 0.034], ['l', 
   ['l', 0, 0.284], ['h', 0.018, 0.304], ['l', 0.026, 0.305], ['l', 0.026, 0.374], ['l', 0.066, 0.376], ['h', 0.098, 0.404], ['l', 0.176, 0.406], ['l', 0.176, 0.466], ['l', 0.184, 0.468], ['l', 0.184, 0.478], ['h', 0.21, 0.51], ['v', 0.236, 0.542], ['l', 0.242, 0.543], ['l', 0.242, 0.566], ['l', -0.1, 0.62]);
 const DENTIL = { y0: 0.31, y1: 0.374, z: 0.064, w: 0.056, pitch: 0.09 };
 // The great entablature: an architrave under the frieze's inscription, and the cornice over it (from the drum's face).
-const ARCHITRAVE = profile([0, 0], ['l', 0.03, 0], ['l', 0.03, 0.058], ['l', 0.042, 0.062], ['l', 0.042, 0.128], ['l', 0.054, 0.132], ['l', 0.054, 0.165], ['h', 0.076, 0.188], ['l', 0.082, 0.189], ['l', 0.082, 0.21], ['l', 0.02, 0.21]);
-const CORNICE = profile([0.025, 0], ['l', 0.034, 0], ['h', 0.074, 0.034], ['l', 0.084, 0.036], ['l', 0.084, 0.118], ['l', 0.148, 0.12], ['h', 0.196, 0.152], ['l', 0.21, 0.154], ['l', 0.21, 0.206], ['l', 0.456, 0.21], ['l', 0.456, 0.278], ['l', 0.468, 0.28], ['l', 0.468, 0.292], ['h', 0.516, 0.33], ['v', 0.566, 0.366], ['l', 0.58, 0.367], ['l', 0.58, 0.39], ['l', 0, 0.39]);
+const ARCHITRAVE = profile([0, 0], ['l', 0.03, 0], ['l', 0.03, 0.058], ['l', 0.042, 0.062], ['l', 0.042, 0.128], ['l', 0.054, 0.132], ['l', 0.054, 0.165], ['h', 0.076, 0.188], ['l', 0.082, 0.189], ['l', 0.082, 0.21], ['l', -0.02, 0.21]);
+const CORNICE = profile([-0.02, 0], ['l', 0.034, 0], ['h', 0.074, 0.034], ['l', 0.084, 0.036], ['l', 0.084, 0.118], ['l', 0.148, 0.12], ['h', 0.196, 0.152], ['l', 0.21, 0.154], ['l', 0.21, 0.206], ['l', 0.456, 0.21], ['l', 0.456, 0.278], ['l', 0.468, 0.28], ['l', 0.468, 0.292], ['h', 0.516, 0.33], ['v', 0.566, 0.366], ['l', 0.58, 0.367], ['l', 0.58, 0.39], ['l', -0.15, 0.39]);   // into the wall, or the sun comes in between its chords and the dome's
 // Round a panel, a window, a coffer: out of the face, then inward from its edge.
 const PANEL = profile([0, 0], ['l', 0.022, 0], ['l', 0.022, 0.016], ['h', 0.036, 0.034], ['v', 0.02, 0.054], ['l', 0.016, 0.056], ['l', 0.016, 0.066], ['h', 0.006, 0.08], ['l', 0.006, 0.088]);
+// The same for the attic and the gallery's underside, never nearer than four metres: its curves are single facets.
+const HIGH = profile([0, 0], ['l', 0.024, 0], ['l', 0.036, 0.032], ['l', 0.018, 0.056], ['l', 0.006, 0.08], ['l', 0.006, 0.088]);
 const WINDOW = profile([0, 0], ['l', 0.034, 0], ['l', 0.034, 0.02], ['h', 0.058, 0.044], ['l', 0.058, 0.058], ['l', 0.044, 0.06], ['l', 0.044, 0.115], ['l', 0.032, 0.118], ['l', 0.032, 0.165], ['b', 0.012, 0.185], ['l', 0.024, 0.19], ['l', 0.024, 0.2], ['l', -0.12, 0.2]);
 const NICHE = profile([0, 0], ['l', 0.03, 0], ['l', 0.03, 0.014], ['h', 0.052, 0.036], ['l', 0.052, 0.048], ['l', 0.038, 0.05], ['l', 0.038, 0.1], ['l', 0.028, 0.102], ['l', 0.028, 0.14], ['l', -0.16, 0.14]);
 const COFFER = profile([0, 0], ['l', 0, 0.082], ['l', -0.045, 0.082], ['l', -0.045, 0.125], ['l', -0.088, 0.125], ['l', -0.088, 0.168], ['l', -0.13, 0.168], ['l', -0.13, 0.2]);
@@ -52,7 +54,7 @@ const WALLRAIL = profile([0, -0.021], ['h', 0.021, 0], ['v', 0, 0.021], ['h', -0
 const LEDGE = profile([-0.06, -0.13], ['l', 0.055, -0.13], ['l', 0.055, -0.07], ['h', 0.085, -0.04], ['l', 0.085, 0], ['l', -0.06, 0], ['l', -0.06, -0.13]);
 // The oculus: from the dome's last band in and down to the throat (out toward the axis from r 4.4, up from the
 // throat's lower edge), and the bronze ring round the throat itself.
-const COLLAR = profile([0, 0.5], ['l', 0, 0.272], ['l', 0.04, 0.265], ['l', 0.3, 0.255], ['h', 0.35, 0.215], ['v', 0.42, 0.155], ['l', 0.45, 0.153], ['l', 0.45, 0.125], ['l', 0.74, 0.112], ['h', 0.78, 0.08], ['v', 0.84, 0.03], ['l', 0.87, 0.028], ['l', 0.87, 0], ['l', 1.2, 0], ['l', 1.2, 1.25], ['l', -0.6, 1.25]);
+const COLLAR = profile([-0.15, 0.5], ['l', 0, 0.5], ['l', 0, 0.272], ['l', 0.04, 0.265], ['l', 0.3, 0.255], ['h', 0.35, 0.215], ['v', 0.42, 0.155], ['l', 0.45, 0.153], ['l', 0.45, 0.125], ['l', 0.74, 0.112], ['h', 0.78, 0.08], ['v', 0.84, 0.03], ['l', 0.87, 0.028], ['l', 0.87, 0], ['l', 1.2, 0], ['l', 1.2, 1.25], ['l', -0.6, 1.25]);
 const RIM = profile([1.06, 0], ['l', 1.06, -0.02], ['v', 1.1, -0.045], ['l', 1.19, -0.05], ['h', 1.215, -0.02], ['l', 1.215, 0.2], ['l', 1.2, 0.22]);
 
 // The order's own sizes: a shaft 0.44 m wide (D), base 0.55 D, capital 1.16 D, 8.6 D over the pedestal.
@@ -60,6 +62,11 @@ const D = 0.44;
 export const PILASTER = { x: 2.845, w: D, base: 0.42, shaft: 0.66, neck: 3.655, capital: 3.69, top: 4.2 };
 const FOOT = 4.96;                                                   // the attic stands on the string course
 const HEAD = 9.24;                                                   // and ends under the great entablature (shell.js ROOM.frieze)
+
+// The marbles, as shares of the paint: honey in the tall panels, a rosy one in the attic, grey in the discs.
+const PLAIN = [1, 1, 1];
+const ROSE = [0.93, 0.85, 0.8];
+const GREY = [0.76, 0.74, 0.79];
 
 const range = (a, b, step) => { const n = Math.max(1, Math.round((b - a) / step)); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
 const asDeg = (x, r = R) => Math.asin(x / r) / RAD;
@@ -69,7 +76,10 @@ const eight = [0, 1, 2, 3, 4, 5, 6, 7];
 // The heights the gallery leaves free on a bay's axis, under it and over it, at a bearing as the gallery counts it.
 const zones = (u) => { const y = galleryY(u); return [[FOOT, y - ROOM.gallery.thick - 0.16], [y + 0.26, HEAD - 0.12]]; };
 // The openings the blind windows take in the wall over the bay at b: half their width in degrees, foot and head.
-export const windows = (b) => (Math.abs(b - 180) < 1 ? [] : zones(b < 212 ? b + 360 : b).filter(([a, c]) => c - a > 1).map(([a, c]) => [0.6 / R / RAD, a + 0.14, c - (c - a > 1.5 ? 0.34 : 0.14)]));
+export const windows = (b) => (Math.abs(b - 180) < 1 ? [] : zones(b < 212 ? b + 360 : b).filter(([a, c]) => c - a > 1).map(([a, c]) => [0.6 / R / RAD, a + 0.14, c - over(c - a) - 0.14]));
+
+// What stands over a window in a row h high: a pediment, a cornice where there is only room for that, or nothing.
+const over = (h) => (h > 1.75 ? 0.4 : h > 1.5 ? 0.2 : 0);
 
 let kept = null;
 function carve() {
@@ -163,7 +173,7 @@ function carve() {
     for (const [q, x0, x1] of [[m4(-w, 0, 0, Math.PI / 2), 0.3, d], [m4(w, 0, 0, -Math.PI / 2), -d, -0.3]]) {
       const W = plane(m.clone().multiply(q));
       course(acc, W, foot, x0, x1, 0, 0, 0, { ends: [x0 > 0 ? -1 : 1] });
-      course(acc, W, IMPOST, x0, x1, h, 0, 0, { ends: [] });
+      course(acc, W, IMPOST, ...(x0 > 0 ? [0.4, d] : [-d, -0.4]), h, 0, 0, { ends: [] });
       const a = x0 < 0 ? x0 + 0.3 : x0 + 0.22;
       frame(acc, W, PANEL, a, a + d - 0.82, 0.68, h - 0.24);
       fill(fields, W, a + 0.088, a + d - 0.908, 0.768, h - 0.328, 0.006, 0.82, 0.95);
@@ -176,9 +186,10 @@ function carve() {
     const rho = (w * w + rise * rise) / (2 * rise);
     const half = Math.asin(w / rho);
     const crown = spring + rise;
-    coffers(acc, vault(m, rho, crown), 0.3, d, -half * rho, half * rho, 4, 7, bays);
+    coffers(acc, vault(m, rho, crown), 0.46, d, -half * rho, half * rho, 4, 7, bays);
+    block(acc, S, -2.56, 2.56, h + 0.002, h + 0.1, -0.46, -0.29, 'bottom');  // the lintel's underside, on to the vault
     const arcs = range(-half, half, 0.14);
-    for (const [z, n, k] of [[-d, 1, 0.82], [-0.3, -1, 0.8]]) {       // the lunette, and the wall over the mouth seen from inside
+    for (const [z, n, k] of [[-d, 1, 0.82], [-0.46, -1, 0.8]]) {       // the lunette, and the wall over the mouth seen from inside
       const N = S.n(0, 0, 0, 0, n);
       const lo = n < 0 ? h : spring;
       for (let i = 0; i < arcs.length - 1; i += 1) {
@@ -188,7 +199,9 @@ function carve() {
     }
     const L = { p: (t, y, z) => S.p(Math.sin(t) * (rho - y), crown - rho + Math.cos(t) * (rho - y), -d + z), n: (t, y, a, b, c) => S.n(0, 0, -Math.sin(t) * b, -Math.cos(t) * b, c) };
     course(acc, L, ARCHIVOLT, -half, half, 0, 0, 0, { ends: [], step: 0.14 });
-    disc(acc, back, PANEL, 0, spring + 0.42, 0.33, 0, fields, 20);
+    fields.tint = GREY;
+    disc(acc, back, PANEL, 0, spring + 0.42, 0.33, 0, fields, 28);
+    fields.tint = PLAIN;
     clipped.stamp(acc, [[225, 0]]);
     acc.stamp(entire, once);
     tone.stamp(fields, bays);
@@ -215,7 +228,9 @@ function carve() {
         frame(acc, W, PANEL, x0, x1, 0.64, 2.5);
         fill(tone, W, x0 + 0.088, x1 - 0.088, 0.728, 2.412, 0.006, 0.9);
         frame(acc, W, PANEL, x0, x1, 2.64, h - 0.16);
+        tone.tint = GREY;
         disc(acc, W, PANEL, (x0 + x1) / 2, (2.64 + h - 0.16) / 2, 0.4, 0.006, tone, 20);
+        tone.tint = PLAIN;
       }
       for (const [a, b, z] of [[d - 0.32, d, 0.03], [d - 0.24, d, 0.05]]) block(acc, W, ...X(a, b), 0, h, 0, z, 'ends');
       block(metal, W, ...X(d - 0.11, d + 0.02), 0, h, 0, 0.085, 'ends');
@@ -259,7 +274,9 @@ function carve() {
       frame(acc, S, PANEL, ...x, 0.62, 2.78);
       fill(fields, S, x[0] + 0.088, x[1] - 0.088, 0.708, 2.692, 0.006, 0.86, 1);
       frame(acc, S, PANEL, ...x, 2.94, 4.04);
-      disc(acc, S, PANEL, (x[0] + x[1]) / 2, 3.49, Math.min(0.42, (x[1] - x[0]) / 2 - 0.13), 0.004, fields, 20);
+      fields.tint = GREY;
+      disc(acc, S, PANEL, (x[0] + x[1]) / 2, 3.49, Math.min(0.42, (x[1] - x[0]) / 2 - 0.13), 0.004, fields, 28);
+      fields.tint = PLAIN;
     }
     for (const band of bands) band.stamp(acc, once);
     tone.stamp(fields, piers);
@@ -285,7 +302,7 @@ function carve() {
       block(acc, P, -0.17, 0.17, FOOT - 0.14, HEAD, 0, 0.05, 'ends');
       course(acc, P, scaled(PEDESTAL, 0.3, 0.7), -0.17, 0.17, FOOT - 0.14, 0.05, 0);
       course(acc, P, scaled(IMPOST, 0.55, 0.8), -0.17, 0.17, HEAD - 0.176, 0.05, 0);
-      frame(acc, P, scaled(PANEL, 0.7), -0.12, 0.12, FOOT + 0.24, HEAD - 0.26, 0.05);
+      frame(acc, P, scaled(HIGH, 0.7), -0.12, 0.12, FOOT + 0.24, HEAD - 0.26, 0.05);
     }
   }
 
@@ -296,15 +313,26 @@ function carve() {
       const h = y1 - y0;
       if (h < 0.42) return;
       if (!window || h <= 1) {
-        frame(acc, S, PANEL, x0, x1, y0, y1);
+        frame(acc, S, HIGH, x0, x1, y0, y1);
+        tone.tint = ROSE;
         if (h > 0.6) fill(tone, S, x0 + 0.088, x1 - 0.088, y0 + 0.088, y1 - 0.088, 0.006, 0.9, 0.76);
+        tone.tint = PLAIN;
         return;
       }
-      const top = y1 - (h > 1.5 ? 0.2 : 0);
+      const top = y1 - over(h);
       frame(acc, S, NICHE, x0, x1, y0, top);
       const [a, b, u, v] = [x0 + 0.14, x1 - 0.14, y0 + 0.14, top - 0.14];
       fill(tone, S, a, b, u, v, -0.16, 0.6, 0.42);
-      if (h > 1.5) course(acc, S, scaled(IMPOST, 1, 0.8), x0 - 0.02, x1 + 0.02, top + 0.002, 0.03, 0);
+      if (over(h) > 0.3) {
+        // The pediment: a low cornice, and the same moulding raked over a triangle, as over the Pantheon's attic windows.
+        const [mid, half, foot] = [(x0 + x1) / 2, (x1 - x0) / 2 + 0.02, top + 0.08];
+        const rise = 0.19;
+        const rake = { p: (x, y, z) => S.p(x, y + rise * (1 - Math.abs(x - mid) / half), z), n: S.n };
+        course(acc, S, scaled(IMPOST, 0.9, 0.36), mid - half, mid + half, top + 0.002, 0.03, 0);
+        for (const s of [-1, 1]) course(acc, rake, scaled(IMPOST, 0.9, 0.36), ...(s < 0 ? [mid - half, mid] : [mid, mid + half]), foot + 0.02, 0.03, 0, { ends: [s] });
+        const n = S.n(mid, foot, 0, 0, 1);
+        tone.tri(S.p(mid - half, foot, 0.02), S.p(mid + half, foot, 0.02), S.p(mid, foot + rise, 0.02), 0.8, 0.8, 0.6, [n, n, n]);
+      } else if (h > 1.5) course(acc, S, scaled(IMPOST, 1, 0.8), x0 - 0.02, x1 + 0.02, top + 0.002, 0.03, 0);
       const pitch = (b - a) / 4;                                     // the bronze lattice, a hand behind the face
       const more = Math.ceil((v - u) / pitch);
       for (const s of [-1, 1]) {
@@ -344,13 +372,13 @@ function carve() {
   const G = ROOM.gallery;
   const POST = [[0.024, 0], [0.024, 0.05], [0.012, 0.075], [0.019, 0.47], [0.012, 0.87], [0.022, 0.9], [0.022, 0.97]];
   const HOOP = [[[0, 0], [0.012, 0.012], [0.7, -0.7], [0.7, -0.7], 0.9, 1], [[0.012, 0.012], [0, 0.024], [0.7, 0.7], [0.7, 0.7], 1, 0.9]];
-  const crossed = (acc, a, b, rOf, lo, hi) => {
+  const crossed = (acc, a, b, rOf, lo, hi, round = 10) => {
     const p = [at(a, rOf(a), lo(a)), at(b, rOf(b), hi(b)), at(a, rOf(a), hi(a)), at(b, rOf(b), lo(b))];
     const [sx, sz] = bearing((a + b) / 2);
     rod(acc, p[0], p[1], 0.012, 0.018, [sx, 0, sz]);
     rod(acc, p[2], p[3], 0.012, 0.018, [sx, 0, sz]);
     const mid = [0, 1, 2].map((k) => (p[0][k] + p[1][k] + p[2][k] + p[3][k]) / 4);
-    disc(acc, plane(m4(...mid, -((a + b) / 2) * RAD)), HOOP, 0, 0, 0.1, -0.012, null, 10);
+    disc(acc, plane(m4(...mid, -((a + b) / 2) * RAD)), HOOP, 0, 0, 0.1, -0.012, null, round);
   };
   const railR = (b) => galleryInner(b) + 0.06;
   const MID = 11.9 * RAD;                                             // metres of arc to a degree under the slab and the flight
@@ -373,7 +401,7 @@ function carve() {
       if (k < posts || end > 12) crossed(metal, b, b + pitch, railR, (q) => galleryY(q) + 0.12, (q) => galleryY(q) + G.rail - 0.05);
     }
     const under = slab((x) => galleryY(x) - G.thick);
-    for (const [a, b, r] of [[-10, -3.4, 11.02], [-3, 3, 11.02], [3.4, 10, 11.02], [12, 14.9, 11.62], [15.9, 18.5, 11.62], [19.5, 25.5, 11.62], [26.5, 29.1, 11.62], [30.1, 33, 11.62]]) if (b < end) frame(acc, under, PANEL, (c0 + a) * MID, (c0 + b) * MID, r, 12.86);
+    for (const [a, b, r] of [[-10, -3.4, 11.02], [-3, 3, 11.02], [3.4, 10, 11.02], [12, 14.9, 11.62], [15.9, 18.5, 11.62], [19.5, 25.5, 11.62], [26.5, 29.1, 11.62], [30.1, 33, 11.62]]) if (b < end) frame(acc, under, HIGH, (c0 + a) * MID, (c0 + b) * MID, r, 12.86);
   };
   flightOf(34, climb(6), 16);
   flightOf(11, [[270, G.rise * 6]], 8);
@@ -418,7 +446,7 @@ function carve() {
     const y = (k + 1) * rise;
     const h = (railY(b) - 0.04 - y) / 0.97;
     turned(guard, at(b, rr(), y), POST.map(([r, t]) => [r, t * h]));
-    if (last) crossed(guard, last, b, rr, low, (q) => railY(q) - 0.05);
+    if (last) crossed(guard, last, b, rr, low, (q) => railY(q) - 0.05, 20);
     last = b;
   }
   // On the wall side a round handrail, returned to the stone at both ends and on a stub every few steps between
@@ -456,14 +484,14 @@ function cut(K, scene) {
   for (const [part, m, turns] of K.carved) {
     const key = part[0] + JSON.stringify(turns);                     // those of one kind and one place together, so a view draws few
     if (!sets.has(key)) sets.set(key, [new Stone(), turns]);
-    sets.get(key)[0].part(geo[part], m);
+    sets.get(key)[0].part(geo[part], m, part === 'scroll' ? 1.4 : 1);  // the scroll lies in the open: its own hollows are shade enough
   }
   const cone = new Stone();
   cone.part(geo.finial, new THREE.Matrix4().makeTranslation(...K.finial));
-  return [...[...sets.values()].map(([s, turns]) => ['order', 'carving', s.geometry(), turns, false]), ['rail', 'bronze', cone.geometry(), [[0, 0]], true]];
+  return [...[...sets.values()].map(([s, turns]) => ['order', 'stone', s.geometry(), turns, false]), ['rail', 'bronze', cone.geometry(), [[0, 0]], true]];
 }
 
-// materials: { stone, carving, inset, bronze, collar }; finish(mesh) is called on every mesh as it is added.
+// materials: { stone, inset, bronze, collar }; finish(mesh) is called on every mesh as it is added.
 export function dress(parts, materials, finish) {
   const K = kept ??= carve();
   const put = ([group, key, geo, turns, offPath]) => {
