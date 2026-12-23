@@ -213,6 +213,12 @@ def whole(model):
     return model
 
 
+# What is always seen together is drawn together: a group is one draw a material, however many things are in it.
+TOGETHER = {**dict.fromkeys(('crane', 'scaffold', 'lodge', 'kit-cart', 'works-board', 'yard-stock'), 'yard'),
+            **dict.fromkeys(('drying', 'packing', 'well', 'coop', 'taverns-back', 'kitchen'), 'west-back'),
+            **dict.fromkeys(('wall-lamps', 'cressets-w', 'cressets-n', 'cressets-s', 'wall-towers'), 'wall-posts')}
+
+
 def own():
     stair = civic.wall_stair()
     out = [(stair, place(x, 0, z), None, 'wall-stair-%d' % k) for k, (x, z) in enumerate(STAIRS)]
@@ -232,7 +238,7 @@ def own():
     out += [(lamp, place(x, 3.35, z, yaw), None, 'wall-lamps') for x, z, yaw in LAMPS]
     out += [(rails(), np.eye(4), None, 'wall-rail'), (yard(), np.eye(4), None, 'west-small'), (flock_shade(), np.eye(4), None, 'west-small'), (nests(), np.eye(4), None, 'west-small'), (crook_light(), np.eye(4), None, 'west-small'), (green(), np.eye(4), None, 'west-green')]
     out += [(things.flags(way, name), np.eye(4), None, 'west-paths') for name, way in PATHS.items()]
-    return [(whole(model), M, layer, group) for model, M, layer, group in out]
+    return [(whole(model), M, layer, TOGETHER.get(group, group)) for model, M, layer, group in out]
 
 
 def cast(layer):
