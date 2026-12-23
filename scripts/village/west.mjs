@@ -9,6 +9,13 @@ export const STANDS = {
   'wall-north': { at: [-20, -33.7], look: [10, 60], y: 4 },
   'wall-stair': { at: [-26, 144], look: [-14, 151], y: 3 },
   'behind-the-taverns': { at: [-50, 96], look: [-38, 50], y: 4 },
+  // What has been built since.
+  yard: { at: [-1.6, -19.2], look: [-7.4, -27], y: 2.6 },
+  'yard-board': { at: [6.4, -21.4], look: [9.6, -28], y: 1.9 },
+  washing: { at: [-49.4, 56.2], look: [-43, 61.4], y: 1.5 },
+  'hay-barn': { at: [-51.2, 0.4], look: [-56, -5.6], y: 1.6 },
+  vines: { at: [-45.4, 97.6], look: [-52.4, 114], y: 1.6 },
+  'tower-post': { at: [-46.2, 151.6], look: [-52, 149.9], y: 1.3 },
 };
 export const WALKS = [
   { name: 'out by the north-west corner and into the fold', from: [-20, 34.6], by: [[-34, 34.6], [-36, 24], [-36, 14.4], [-44, 14.4]] },

@@ -1,14 +1,43 @@
 // The west and the north: behind the taverns, the fold, the ground round the back of the rotunda, and the town wall with the walk along
-// its top. index.js beside this says what each entry is; world-models/town/layout.py, places.py and civic.py have the numbers.
+// its top. index.js beside this says what each entry is; world-models/town/layout.py, places.py and civic.py have the numbers, and for what
+// stands here besides the plan world-models/town/districts/west.py (SPOTS, TOWERS, PEOPLE), which must agree with this.
 const FOLD = [-47, 14];
 export const WALK = { y: 6.52, stairs: [[-21.5, 150.35], [8, -32.4]], run: 8.32, landing: 2, wide: 1.6 };   // over the open ground; each stair's foot (districts/west.py STAIRS)
 const [SOUTH_STAIR, NORTH_STAIR] = WALK.stairs;
 const top = WALK.run + WALK.landing;
 const every = (from, to, step) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + step * i);
+const RAD = Math.PI / 180;
+// A thing's place, [x, z, yaw], and from it a spot by its own measure: x to the right of its front as it looks out, z before it.
+const spot = ([x, z, yaw], a, b) => [x + Math.cos(yaw * RAD) * a + Math.sin(yaw * RAD) * b, z - Math.sin(yaw * RAD) * a + Math.cos(yaw * RAD) * b];
+const box = (id, place, a, b, half, more = {}) => ({ id, at: spot(place, a, b), half, ...(place[2] % 180 ? { yaw: place[2] } : {}), ...more });
+
+const SPOTS = {
+  crane: [-9, -23.5, 100], scaffold: [-5.489, -15.082, 200], lodge: [-1.2, -31.4, 0], kitCart: [4.7, -26.2, 205], board: [9.5, -27, 0], blocks: [-15.4, -30.4, 14],
+  sand: [-9.2, -30.7, 0], drums: [15.4, -25, 20], boards: [20.6, -27.6, 80], drying: [-44.5, 60, 270], packing: [-39.7, 45, 270], well: [-43.4, 71.6, 20], coop: [-40.1, 52.2, 270],
+  hayBarn: [-55.6, -5.2, 28], vineyard: [-51.5, 114, 0], mason: [-3.6, -26.4, 24], harvest: [-48, 88, 0],
+};
+const BEDS = [60.8, 64.3, 67.8, 71.3].map((z) => [-53.4, z]);
+// The towers on the wall's town side: solid to the walk, a guard post on top. w along the wall, d out from it, deep: how far in a visitor may go.
+const TOWER = { w: 5.2, d: 3.3, deep: 2.25 };
+const WEST = [17, 84];                                                // the west wall's, along z
+const NORTH = -30;
+const SOUTH = -51.5;
+const open = TOWER.w / 2 - 0.35;
+const towers = [...WEST.map((z) => ({ at: [-62.2 + TOWER.d / 2, z], half: [TOWER.d / 2, TOWER.w / 2] })), { at: [NORTH, -33.2 + TOWER.d / 2], half: [TOWER.w / 2, TOWER.d / 2] }, { at: [SOUTH, 151.2 - TOWER.d / 2], half: [TOWER.w / 2, TOWER.d / 2] }];
+
+// The flock by Office hours, the hatchlings after them: the same seven places in the fold.
+const FLOCK = [
+  [-49.7, 17.7, 250, 'ewe-graze', 'hatch-stretch'], [-53.3, 15.4, 75, 'ewe-stand', 'hatch-pounce'], [-51.7, 12.9, 200, 'ewe-graze', 'hatch-pounce'], [-45, 10.2, 330, 'ewe-graze', 'hatch-stretch'],
+  [-47.4, 20, 20, 'ewe-stand', 'hatch-pounce'], [-48, 12.2, 205, 'ewe-stand', 'hatch-stretch'], [-44.4, 12.6, 150, 'ewe-graze', 'hatch-stretch'],
+];
+const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
+const nobody = (figure) => ({ kind: 'nobody', figure });
+const person = (id, x, z, yaw, pose, day, night) => ({ id, at: [x, z], faces: spot([x, z, yaw], 0, 1), pose, verb: 'ask', keeper: null, ...who(day, night) });
+const kept = (id, x, z, yaw, day, night) => ({ id, at: [x, z], faces: spot([x, z, yaw], 0, 1), pose: 'stand', verb: 'none', keeper: null, day, night });      // asked nothing: it lives here
 
 export const west = {
   id: 'west',
-  name: 'The town wall',
+  name: 'Along the wall',
   bounds: { x: [-64, 27.5], z: [-35, 153] },
   areas: [{ x: [-64, -27.5], z: [-35, 153] }, { x: [-27.5, 27.5], z: [-35, 13] }],      // its two arms, down the west side and round the back
   high: 14,
@@ -16,12 +45,34 @@ export const west = {
     { id: 'town-wall', at: [-63, 59], half: [0.9, 93.9] },
     { id: 'town-wall', at: [-2.4, -34], half: [61.4, 0.9] },
     { id: 'town-wall', at: [-36.4, 152], half: [26.8, 0.9] },
+    ...towers.map(({ at, half }) => ({ id: 'wall-tower', at, half: [half[0] + 0.1, half[1] + 0.1] })),
     ...WALK.stairs.map(([x, z]) => ({ id: 'wall-stair', at: [x + top / 2, z], half: [top / 2 + 0.03, WALK.wide / 2 + 0.03] })),
     { id: 'fence', at: FOLD, arc: { r: 8.6, from: 98.2, to: 441.8, half: 0.13 }, bulk: 1.1 },
     { id: 'hurdle', from: [-38.4, 12.8], to: [-36.07, 12.22], r: 0.06 },
     { id: 'trough', at: [-49, 10.5], half: [1.3, 0.45], yaw: 30, bulk: 0.6 },
     { id: 'hay', at: [-52.2, 9.6], r: 0.75 }, { id: 'hay', at: [-52.6, 10.6], r: 0.75 },
     { id: 'shed', at: [-47, 2.5], half: [2.8, 2.1], yaw: 15, bulk: 3.4 },
+    { id: 'pup-basket', at: [-42.95, 18.75], r: 0.38, only: 'day' },
+    box('hay-barn', SPOTS.hayBarn, 0, 0, [3.65, 1.4], { bulk: 2.4 }), box('hay-bale', SPOTS.hayBarn, 1, 2.3, [0.7, 0.35]), box('hay-bale', SPOTS.hayBarn, 2.4, 2.7, [0.6, 0.6]), { id: 'hay-fork', at: spot(SPOTS.hayBarn, 0.22, 1.8), r: 0.25 },
+    // The builders' yard behind the rotunda.
+    box('crane', SPOTS.crane, 0, -1.25, [1.95, 2.35], { bulk: 4 }), box('crane-stone', SPOTS.crane, 0, 2.55, [0.64, 0.46]),
+    ...[-1, 1].map((s) => ({ id: 'crane-stay', from: spot(SPOTS.crane, 3.05 * s, -5.35), to: spot(SPOTS.crane, 2.45 * s, -3.75), r: 0.1 })),
+    box('scaffold', SPOTS.scaffold, 0, 0.75, [3.25, 0.95], { bulk: 6 }),
+    box('lodge', SPOTS.lodge, 0, 0, [3.72, 1.55], { bulk: 3 }),
+    box('kit-cart', SPOTS.kitCart, 0, -0.1, [0.84, 1.15]), box('kit-cart', SPOTS.kitCart, 0, 1.6, [0.46, 0.75]),
+    box('works-board', SPOTS.board, 0, 0.05, [1.36, 0.2]), box('stock', SPOTS.blocks, 0, 0, [2, 0.62]), box('stock', SPOTS.blocks, 1.9, 1.15, [0.55, 0.5]),
+    { id: 'stock', at: [-9.2, -30.7], r: 1.3 }, { id: 'stock', at: spot(SPOTS.sand, -1.9, 0.9), r: 0.74 },
+    { id: 'stock', at: spot(SPOTS.drums, 0, 0), r: 0.55 }, { id: 'stock', at: spot(SPOTS.drums, 1.25, 0.25), r: 0.55 }, box('stock', SPOTS.drums, 0.15, -1.15, [0.5, 0.55]), { id: 'stock', at: spot(SPOTS.drums, 2.35, -0.6), r: 0.72 },
+    box('stock', SPOTS.boards, 0, 0, [1.8, 0.6]), { id: 'banker-stone', at: spot(SPOTS.mason, -0.01, 0.61), r: 0.42 },
+    // Behind the taverns.
+    ...[0.75, -0.75].map((z) => box('drying-line', SPOTS.drying, 0, z, [3.68, 0.16], { bulk: 2 })), { id: 'wash-tub', at: spot(SPOTS.drying, 2.62, 2.05), r: 0.56 }, { id: 'wash-basket', at: spot(SPOTS.drying, 1.2, 1.75), r: 0.38 },
+    box('packing', SPOTS.packing, 0.1, 0.05, [2.1, 0.5]), box('packing', SPOTS.packing, -1.1, 1.0, [0.95, 0.4]), box('packing', SPOTS.packing, 0.95, 0.85, [0.75, 0.35]),
+    { id: 'well', at: spot(SPOTS.well, 0, 0), r: 1.12 }, { id: 'pail', at: spot(SPOTS.well, 1.3, 0.5), r: 0.42 }, box('coop', SPOTS.coop, 0, 0, [0.95, 0.65]), box('coop', SPOTS.coop, 0, 1.05, [0.16, 0.45]),
+    ...BEDS.map((at) => ({ id: 'bed', at, half: [2.26, 1.01], bulk: 0.4 })),
+    { id: 'fold-lamp', at: [-48.6, 13.6], r: 0.08 },
+    { id: 'ladder', from: spot(SPOTS.harvest, 1.15, 1.75), to: spot(SPOTS.harvest, 0.8, 1.05), r: 0.27 }, { id: 'olive-basket', at: spot(SPOTS.harvest, -1.35, 1.5), r: 0.33 }, { id: 'olive-basket', at: spot(SPOTS.harvest, -2, 0.9), r: 0.29 }, { id: 'olive-basket', at: spot(SPOTS.harvest, 1.75, 0.6), r: 0.33 },
+    ...[[[-59, 99.3], [-47.2, 99.3]], [[-45.4, 101], [-45.4, 112.4]], [[-45.4, 115.2], [-45.4, 128.6]], [[-45.4, 128.9], [-57.6, 128.9]]].map(([from, to]) => ({ id: 'field-wall', from, to, r: 0.27 })),
+    ...[-2, -1, 0, 1, 2].map((k) => ({ id: 'vines', from: [SPOTS.vineyard[0] + 2.3 * k, 101], to: [SPOTS.vineyard[0] + 2.3 * k, 127], r: 0.26 })),
     ...[[-40, -22], [-34, -2], [-58, 27], [-30, 100], [-52, 136]].map((at) => ({ id: 'pine', at, r: 0.45 })),
     ...[[-60, 40], [-60, 70], [-60, 100], [-60, 130], [-60, 6]].map((at) => ({ id: 'cypress', at, r: 0.75 })),
     ...[[-52, 52], [-48, 88], [-36, 118], [-44, 140], [-50, -12]].map((at) => ({ id: 'olive', at, r: 0.5 })),
@@ -30,29 +81,71 @@ export const west = {
     { at: [-63, 59], half: [0.88, 93.88], y: WALK.y },
     { at: [-2.4, -34], half: [61.4, 0.88], y: WALK.y },
     { at: [-36.4, 152], half: [26.8, 0.88], y: WALK.y },
+    ...towers.map(({ at, half }) => ({ at, half, y: WALK.y })),
     ...WALK.stairs.flatMap(([x, z]) => [{ ramp: [[x, z, 0], [x + WALK.run, z, WALK.y]], wide: WALK.wide }, { at: [x + WALK.run + WALK.landing / 2, z], half: [WALK.landing / 2, WALK.wide / 2], y: WALK.y }]),
   ],
   // The wall's walk: up by the gate, along the south wall to its corner, up the west side, and along the north to the aqueduct; down
-  // behind the rotunda. Its edge is as far as anybody goes: nobody falls.
+  // behind the rotunda; and in at each tower's guard post. Its edge is as far as anybody goes: nobody falls.
   ways: [{
     id: 'wall-walk',
     outline: [
       [SOUTH_STAIR[0] - 1.6, 149.55], [SOUTH_STAIR[0] + top, 149.55], [SOUTH_STAIR[0] + top, 151.12], [-9.95, 151.12], [-9.95, 152.2],
       [-63.2, 152.2], [-63.2, -34.2], [56, -34.2], [56, -33.12],
       [NORTH_STAIR[0] + top, -33.12], [NORTH_STAIR[0] + top, -31.6], [NORTH_STAIR[0] - 1.6, -31.6], [NORTH_STAIR[0] - 1.6, -33.16], [NORTH_STAIR[0] + WALK.run, -33.16], [NORTH_STAIR[0] + WALK.run, -33.12],
-      [-62.12, -33.12], [-62.12, 151.12], [SOUTH_STAIR[0] + WALK.run, 151.12], [SOUTH_STAIR[0] + WALK.run, 151.16], [SOUTH_STAIR[0] - 1.6, 151.16],
+      [NORTH + open, -33.12], [NORTH + open, -33.2 + TOWER.deep], [NORTH - open, -33.2 + TOWER.deep], [NORTH - open, -33.12],
+      [-62.12, -33.12],
+      ...WEST.flatMap((z) => [[-62.12, z - open], [-62.2 + TOWER.deep, z - open], [-62.2 + TOWER.deep, z + open], [-62.12, z + open]]),
+      [-62.12, 151.12], [SOUTH - open, 151.12], [SOUTH - open, 151.2 - TOWER.deep], [SOUTH + open, 151.2 - TOWER.deep], [SOUTH + open, 151.12],
+      [SOUTH_STAIR[0] + WALK.run, 151.12], [SOUTH_STAIR[0] + WALK.run, 151.16], [SOUTH_STAIR[0] - 1.6, 151.16],
     ],
   }],
   via: [
-    [-36, 34.6], [-36, 20], [-36, 14.2], [-39.5, 14], [-43, 14], [-47, 18], [-54, 14], [-24, 6], [-19, -8], [0, -20], [19, -8], [21, 8],
+    [-36, 34.6], [-36, 20], [-36, 14.2], [-39.5, 14], [-43, 14.2], [-46.4, 16.2], [-50, 16], [-24, 6], [-19, -8], [0, -20], [19, -8], [21, 8],
+    [0.2, -27.8], [4.2, -30.4], [4.4, -32.4], [-13, -27.6], [-42, 45], [-42.2, 58], [-47.4, 60], [-42, 68], [-57.4, 61], [-46.5, 97],
     ...WALK.stairs.flatMap(([x, z]) => [[x - 1.2, z], [x + 2, z], [x + 6, z], [x + WALK.run + 1, z]]),
     ...every(-60, -12, 6).map((x) => [x, 151.66]), ...every(-30, 150, 6).map((z) => [-62.66, z]), ...every(-60, 54, 6).map((x) => [x, -33.66]),
-    [-12.2, 151.66], [-62.66, 151.66], [-62.66, -33.66], [17.3, -33.66],
+    [-12.2, 151.66], [-62.66, 151.66], [-62.66, -33.66], [17.3, -33.66], ...WEST.map((z) => [-61, z]), [NORTH, -32], [SOUTH, 150],
   ],
   nodes: [],
   hides: [],
-  cast: [],
-  things: [],
-  posts: {},
-  lamps: {},
+  // People first: the shader gives the first of a district's figures a shadow of their own (material.js, BODIES). The flock's is in the model.
+  cast: [
+    person('shepherd', -41.7, 17.3, 300, 'stand', 'shepherd', 'goat-keeper'),
+    person('mason', -3.6, -26.4, 24, 'strike', 'mason', 'boar-mason'),
+    person('clerk', 10.95, -26.5, 285, 'point', 'clerk', 'fox-clerk'),
+    person('laundress', -45.78, 59.05, 90, 'stand', 'laundress', 'mouse-laundress'),
+    person('lookout', -49.95, 150.25, 63, 'stand', 'lookout', 'cat-watch'),
+    kept('pup-red', -42.95, 18.75, 120, { kind: 'roman', figure: 'pup-red' }, nobody('hatch-stretch')),
+    kept('pup-black', -42.3, 18.2, 215, { kind: 'roman', figure: 'pup-black' }, nobody('hatch-stretch')),
+    person('treader', -10.083, -23.309, 100, 'hold', 'treader', 'badger-treader'),
+    ...FLOCK.map(([x, z, yaw, day, night], k) => kept('flock-' + (k + 1), x, z, yaw, { kind: 'roman', figure: day }, { kind: 'folk', figure: night })),
+    kept('hatch-gate', -38.49, 12.77, 70, nobody('ewe-stand'), { kind: 'folk', figure: 'hatch-perch' }),
+  ],
+  things: [
+    { id: 'pups', at: [-42.75, 18.6], half: [0.6, 0.5], y: [0, 0.5], day: {}, night: { at: [-38.49, 12.77], half: [0.5, 0.5], y: [1, 2.1] } },      // after hours the one on the gatepost
+    { id: 'hay-barn', at: spot(SPOTS.hayBarn, 0, 0), half: [3.4, 2.4], y: [0, 2.6], reach: 9, sign: { top: 2.4, side: 0 } },
+    { id: 'crane', at: spot(SPOTS.crane, 0, -1.4), half: [2.2, 1.3], y: [0, 4.4], reach: 10, sign: { top: 2.6, side: 3.2 } },
+    { id: 'lodge', at: [-1.2, -31.5], half: [3.6, 1.4], y: [0.3, 2.6], reach: 8, sign: { top: 1.9 } },
+    { id: 'kit-cart', at: [4.7, -26.2], half: [0.95, 1.2], y: [0, 2.3], reach: 8 },
+    { id: 'works-board', at: [9.5, -27], half: [1.3, 0.25], y: [0.7, 2.5], reach: 9 },
+    { id: 'linen', at: [-44.5, 60], half: [1.1, 3.6], y: [0.7, 2.3], reach: 9, sign: { top: 2.35 } },
+    { id: 'packing', at: spot(SPOTS.packing, 0, 0.3), half: [0.9, 2.1], y: [0, 1.5], reach: 8 },
+  ],
+  posts: {
+    shepherd: 'pet-shop-monitoring-with-r',                          // he keeps count of a litter: whose eye is on a fourth dachshund
+    pups: 'pet-shop-monitoring-with-r',
+    'hay-barn': 'bash-fun-download-organizer',                       // a bay for each day's hay, and today's left where it fell
+    crane: 'autonomous-research-loop',                               // round and round until the stone sits true
+    treader: 'autonomous-research-loop',
+    lodge: 'r-and-python-comprehensive-setup',                       // two trades' benches laid out side by side
+    mason: 'r-and-python-comprehensive-setup',
+    'kit-cart': 'bash-fun-mac-sync-setup',                           // the whole kit, packed to start again on bare ground
+    'works-board': 'streamlining-smartsheet-with-smartsheet-utils',  // rows and columns anybody can fill in
+    clerk: 'streamlining-smartsheet-with-smartsheet-utils',          // and who reads them off
+    linen: 'r-vs-python-google-sheets',                              // two ways to hang the same sheets
+    laundress: 'r-vs-python-google-sheets',
+    packing: 'r-vs-python-package-management',                       // crates in squares beside a bundle: two ways to pack
+    lookout: 'traffic-flow-python-sql',                              // counts who comes along the road
+  },
+  lamps: { cresset: 0.85, 'wall-lamp': 2.1, 'wall-tower': 1.5, crane: 2.0, scaffold: 2.0, lodge: 1.4, 'works-board': 1.3, 'kit-cart': 0.6, drying: 1.1, well: 1.6, 'hay-barn': 2.0, fold: 3.4, 'kitchen-bed': 1.4, vineyard: 1.8, harvest: 2.0, 'west-small': 2.6 },
 };

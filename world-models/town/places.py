@@ -137,16 +137,27 @@ def fold():
         h = 1.25 + 0.1 * math.sin(i * 2.3)
         stakes.append(join(tube([(R * s, -0.2, R * c), (R * s + 0.02 * math.sin(i), h, R * c)], [0.05, 0.035], 6), cone(0.04, 0.1, (R * s + 0.02 * math.sin(i), h, R * c), 6)))
     m.add('stone-timber', stakes)
-    rows = 3 if web() else 7
-    for j in range(rows):
-        pts = []
-        steps_ = n * 3
-        for i in range(steps_ + 1):
-            a = (gate_a + 8.2 + 343.6 * i / steps_) * RAD                 # from the one gatepost round to the other
-            wob = 0.07 * math.sin(i * math.pi / 1.5 + j * math.pi)
-            pts.append(((R + wob) * math.sin(a), 0.2 + 0.15 * j + 0.012 * math.sin(i * 0.7 + j), (R + wob) * math.cos(a)))
-        weave.append(tube(pts, 0.022, 4))
-    m.add('stone-bark', weave)
+    if web():
+        for j in range(3):
+            pts = []
+            steps_ = n * 3
+            for i in range(steps_ + 1):
+                a = (gate_a + 8.2 + 343.6 * i / steps_) * RAD             # from the one gatepost round to the other
+                wob = 0.07 * math.sin(i * math.pi / 1.5 + j * math.pi)
+                pts.append(((R + wob) * math.sin(a), 0.2 + 0.15 * j + 0.012 * math.sin(i * 0.7 + j), (R + wob) * math.cos(a)))
+            weave.append(tube(pts, 0.022, 4))
+        m.add('stone-bark', weave)
+    else:                                                            # hazel rods woven close between stake and stake, one length of it laid all round
+        count, span = 42, 343.6 / 42
+        chord = 2 * R * math.sin(span / 2 * RAD)
+        r = tkit.rng('wattle')
+        for j in range(8):                                             # close to over the knee, then open under one rail: the flock is seen over it
+            s, y = (-1) ** j, 0.09 + 0.098 * j if j < 7 else 1.08
+            ends = 0.05 * (r.random() - 0.3)
+            weave.append(tube([(-chord / 2 - 0.10 - ends, y + 0.02 * r.random(), -0.052 * s), (-chord / 4, y + 0.02 * r.random(), 0.0), (0, y + 0.014 * r.random(), 0.050 * s), (chord / 4, y + 0.02 * r.random(), 0.0), (chord / 2 + 0.08, y + 0.02 * r.random(), -0.052 * s)], [0.021, 0.026, 0.028, 0.026, 0.019], 5))
+        run = scatter(geo(join(*weave)), [place(0, 0, 0, gate_a + 8.2 + span * (k + 0.5)) @ place(0, 0, R, 180 * (k % 2)) for k in range(count)])
+        m.add('stone-bark', run)
+        m.add('stone-timber', scatter(geo(tube([(0, -0.2, 0), (0.02, 1.34, 0)], [0.045, 0.032], 6)), [place(0, 0, 0, gate_a + 8.2 + span * (k + 0.5)) @ shift(0, 0, R) for k in range(count)]))
     gs, gc = math.sin(gate_a * RAD), math.cos(gate_a * RAD)
     hurdle = join(*[tube([(0, 0.2 + 0.24 * k, -1.2), (0, 0.2 + 0.24 * k, 1.2)], 0.025, 5) for k in range(5)], *[tube([(0, 0, z), (0, 1.3, z)], 0.035, 5) for z in (-1.2, 0, 1.2)],
                   tube([(0, 0.2, -1.2), (0, 1.16, 1.2)], 0.022, 5))

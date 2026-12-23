@@ -458,7 +458,7 @@ def town_wall():
     proto = geo(tkit.bev(block(-0.5, 0.5, 0, 1, -0.5, 0.5, bevel=0), 0.02))
     mer = geo(tkit.bev(block(-0.5, 0.5, 0, 1.0, -0.3, 0.3, bevel=0), 0.04))
     cap = geo(prism([(-0.36, 0), (0.36, 0), (0.3, 0.12), (0, 0.22), (-0.3, 0.12)], -0.55, 0.55, 'x', 0.01))
-    mats, mm, caps = [], [], []
+    mats, mm, caps, arcs, piers = [], [], [], [], []
     for (ax, az), (bx, bz), out in runs:
         L = math.hypot(bx - ax, bz - az)
         yaw = math.degrees(math.atan2(bx - ax, bz - az)) - 90
@@ -483,8 +483,17 @@ def town_wall():
             caps.append(Gm @ place(u, H + 1.1, out * (TH / 2 - 0.3), 0, (1.1, 1, 1)))
         m.add('stone-travertine', geo(block(0, L, rows * bh - 0.02, H + 0.12, -TH / 2 - 0.08, TH / 2 + 0.08, bevel=0.03)).xf(Gm))
         m.add('stone-tufa', geo(block(0, L, H + 0.1, H + 0.5, *sorted((out * (TH / 2 - 0.6), out * TH / 2)), bevel=0.02)).xf(Gm))
+        # the town's side: a row of relieving arches turned in brick on shallow piers, and a string course under the walk
+        bays = int(L / 6.2)
+        inner = Gm @ place(0, 0, 0, 0 if out < 0 else 180)
+        face = lambda u: inner @ shift(u if out < 0 else -u, 0, TH / 2)
+        arcs += [face((i + 0.5) * L / bays) for i in range(bays)]
+        piers += [face(i * L / bays) for i in range(1, bays)]
+        m.add('stone-travertine', geo(block(0, L, 5.52, 5.70, *sorted((-out * TH / 2, -out * (TH / 2 + 0.09))), bevel=0.02)).xf(Gm))
     if mats:
         m.add('stone-tufa', scatter(proto, mats))
+    m.add('stone-brick', scatter(geo(join(*tkit.voussoirs(4.5, 2.35, 0.05, thick=0.46, n=17, proud=0.05, key=1.0, bevel=0))), arcs))
+    m.add('stone-tufa', scatter(geo(join(block(-0.42, 0.42, -0.2, 5.52, 0.004, 0.075, bevel=0), block(-0.50, 0.50, -0.2, 0.5, 0.004, 0.095, bevel=0), block(-0.48, 0.48, 2.22, 2.38, 0.004, 0.095, bevel=0))), piers))
     m.add('stone-tufa', scatter(mer, mm))
     m.add('stone-travertine', scatter(cap, caps))
     return m

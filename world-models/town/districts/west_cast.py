@@ -1,0 +1,468 @@
+# Who the visitor meets in the west: the fold's keeper and what is kept there, the watch on the wall, the builders' yard, the washing.
+# Office hours: a shepherd with sheep and two dachshund pups, a lookout, a clerk of works, a mason, a man in the crane's wheel, a laundress.
+# After hours: a goat with hatchlings, a cat, a fox, a boar, a badger and a mouse. forecourt.py shows how a figure is made; the bodies are people.py's.
+import math
+
+import numpy as np
+
+import cast as C
+import companions
+import forecourt as F
+import heads
+import people as P_
+import tkit
+from heads import ear_leaf, ease, eye, lids, tufts
+from people import GRIP, IRON, WOOD, Person, held, person
+from sculpt import F32, Field, blend, both, carve, curve, ell, mirrored, mould, noise, path, slab, within
+from tkit import block, geo, join, lathe, move, place, tube, turn
+
+RGRIP = (-GRIP[0], GRIP[1], GRIP[2])
+
+
+# -- a goat's head, made as heads.beast() makes the others
+
+heads.FUR['goat'] = [('#4a4038', '#3c3644'), ('#a89c8a', '#8e8698'), ('#f0eadc', '#c2bace')]
+heads.MAT['goat'] = 'stone-fur-white'
+P_.LIMB['goat'] = 1.35
+
+
+def goat_head(look=(0, 0), **_):
+    ramp = heads.FUR['goat']
+    eyes, er = (0.047, 0.106, 0.046), 0.0170
+    f = blend(0.04, ell((0, 0.106, -0.016), (0.080, 0.080, 0.088)), path([(0, 0.108, 0.020), (0, 0.078, 0.088), (0, 0.046, 0.152)], [0.056, 0.040, 0.0290]), both(ell((0.044, 0.058, 0.012), (0.034, 0.040, 0.044))))
+    f = blend(0.014, f, path([(0, 0.022, 0.040), (0, 0.022, 0.136)], [0.028, 0.0200]), both(ell((0.0150, 0.044, 0.164), (0.0165, 0.0170, 0.0165))), both(path([(0.020, 0.138, 0.050), (0.058, 0.126, 0.040)], [0.0110, 0.0095])))
+    f = lids(f, eyes, er, 38, 0.0092, 0.0155)
+    f = carve(f, both(path(curve([(0, 0.0255, 0.172), (0.016, 0.0275, 0.160), (0.030, 0.0345, 0.106)], 4), 0.0015)), 0.005)
+    f = carve(f, both(path([(0.010, 0.052, 0.182), (0.019, 0.057, 0.174)], 0.0034)), 0.003)
+    ears = [ear_leaf((sg * 0.074, 0.122, -0.020), 0.128, 0.056, 0.013, (12, sg * 34, -sg * 98)) for sg in (-1, 1)]
+    ruff = both(ell((0.060, 0.022, -0.016), (0.034, 0.050, 0.044)))
+    neck = path([(0, -0.10, -0.040), (0, 0.04, -0.026)], [0.054, 0.058])
+    head = blend(0.02, f, ruff.shifted(lambda P: tufts(P, 0.012, 0.013, 5)))
+    head = blend(0.02, head, within(neck, slab((-1, -0.045, -1), (1, 1, 1))))
+    eyes_at = both(ell(eyes, er * 1.9))
+    head = head.shifted(lambda P: tufts(P, 0.0062, 0.0095, 9) * np.clip(eyes_at.d(P) / 0.02, 0, 1) * np.clip((0.045 - P[:, 2]) / 0.05, 0.10, 1))
+    for leaf, _ in ears:
+        head = blend(0.012, head, leaf)
+    for _, cup in ears:
+        head = carve(head, cup, 0.004)
+    cups = [c.fat(0.0032) for _, c in ears]
+
+    def paint(P):
+        x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
+        k = 1.62 + 0.24 * noise(P, 0.018, 2) - 0.55 * ease(0.022, 0.010, np.abs(x - 0.036 - 0.10 * (0.106 - y))) * ease(0.03, 0.06, z) * ease(0.115, 0.095, y) - 0.7 * ease(0.150, 0.170, z)
+        inside = np.max([np.clip(-c.d(P) / 0.002, 0, 1) for c in cups], axis=0)
+        k = k + (0.9 - k) * inside
+        rim = np.clip(1 - np.maximum(np.abs(both(ell(eyes, er + 0.0026)).d(P)) - 0.001, 0) / 0.0035, 0, 1) * (z > eyes[2])
+        return np.clip(k * (1 - 0.92 * rim), 0, 2)
+    dear = lambda P: np.maximum(np.clip(1.0 - eyes_at.d(P) / 0.016, 0, 1) * 0.9, 0.62 * ease(-0.01, 0.04, P[:, 2]))
+    out = [('stone-fur-white', mould(head, 0.0030, 5000, ramp, 'fur', paint, eps=0.0042, dear=dear))]
+    beard = path(curve([(0, 0.010, 0.116), (0, -0.036, 0.120), (0, -0.086, 0.104), (0, -0.118, 0.110)], 5), np.interp(np.linspace(0, 1, 16), [0, 0.3, 1], [0.016, 0.0235, 0.003]).tolist(), ((0, 0, 1), 0.75))
+    out.append(('stone-fur-white', mould(beard.shifted(lambda P: tufts(P, 0.0085, 0.0085, 4, (0, -1, 0))), 0.0036, 420, ramp, 'longfur', lambda P: np.clip(1.75 + 0.3 * noise(P, 0.01, 3), 0, 2))))
+    HORN = [('#2c241e', '#241e24'), ('#8a7860', '#7a6c70'), ('#c8b898', '#b0a0a0')]
+    for sg in (-1, 1):
+        line = curve([(sg * 0.030, 0.158, 0.018), (sg * 0.040, 0.225, -0.006), (sg * 0.058, 0.285, -0.070), (sg * 0.092, 0.292, -0.150), (sg * 0.126, 0.250, -0.196)], 6)
+        rings = lambda P, a=np.array(line, dtype=F32): 0.0022 * np.sin(np.argmin(((P[:, None, :] - a[None]) ** 2).sum(axis=2), axis=1) * 2.6)
+        out.append(('stone-horn', mould(path(line, np.linspace(0.0225, 0.005, len(line)).tolist(), ((sg, 0, 0.3), 0.72)).shifted(rings), 0.0042, 420, HORN, 'plain', lambda P: np.clip(1.0 + 0.6 * noise(P, 0.018, 2) + 0.6 * ease(-0.06, -0.18, P[:, 2]), 0, 2))))
+        out.append(eye((sg * eyes[0], eyes[1], eyes[2]), er, 'amber', (sg * 17 + look[0], look[1]), 0.86, 0.34, 1.0))
+    return out
+
+
+_beast, _tail = heads.beast, P_.tail
+heads.beast = lambda kind, **k: goat_head(**k) if kind == 'goat' else _beast(kind, **k)
+P_.tail = lambda p, kind, ramp, material: _tail(p, 'badger' if kind == 'goat' else kind, ramp, material)
+
+
+# -- what they carry and wear
+
+def on_head(p, material, bm, ramp, finish, tint, size=1.0, smooth=40.0):
+    s = p.s * size
+    M = np.diag([s, s, s, 1.0])
+    M[:3, 3] = p.J['head']
+    p.rig.add('head', material, P_.shell(bm, ramp, finish, tint, smooth).xf(M))
+
+
+STRAW = [('#7a5c2c', '#5a4a44'), ('#d2ae66', '#94846c')]
+
+
+def straw_hat(p):
+    """A traveller's hat: a low crown, a wide brim that dips."""
+    hat = lathe([(0.0, 0.232), (0.045, 0.230), (0.084, 0.206), (0.098, 0.168), (0.125, 0.156), (0.205, 0.140), (0.208, 0.146), (0.128, 0.150), (0.102, 0.160), (0.088, 0.198), (0.0, 0.222)], 26)
+    for v in hat.verts:
+        r = math.hypot(v.co.x, v.co.z)
+        v.co.y += 0.012 * math.sin(3 * math.atan2(v.co.x, v.co.z) + 1.0) * max(0.0, r - 0.1) / 0.1 - 0.10 * v.co.z * (r > 0.1) * 0.6
+    on_head(p, 'stone-thatch', hat, STRAW, 'weave', 0.75)
+    band = lathe([(0.099, 0.166), (0.104, 0.166), (0.100, 0.186), (0.094, 0.186)], 24)
+    on_head(p, 'stone-cloth-red', band, P_.CLOTH['red'], 'weave', 0.6)
+
+
+def kerchief(p, cloth='red', size=1.0):
+    """A cloth over the hair, tied at the nape."""
+    f = blend(0.02, ell((0, 0.128, -0.022), (0.090, 0.092, 0.104)), ell((0, 0.075, -0.085), (0.060, 0.055, 0.050)))
+    f = within(f, Field(lambda P: -(P[:, 1] - 0.128 + 0.95 * np.minimum(P[:, 2], 0.05) * -1.0 - 0.012) * 0.7, f.lo, f.hi), 0.006)
+    ends = blend(0.004, ell((0, 0.055, -0.128), (0.020, 0.016, 0.016)), path(curve([(0, 0.055, -0.13), (0.026, 0.0, -0.140), (0.034, -0.060, -0.132)], 4), [0.010] * 4 + [0.016] * 5, ((0, 0, 1), 0.4)), path(curve([(0, 0.055, -0.13), (-0.020, 0.005, -0.146), (-0.022, -0.045, -0.140)], 4), [0.010] * 4 + [0.015] * 5, ((0, 0, 1), 0.4)))
+    f = blend(0.006, f, ends)
+    s = p.s * size
+    M = np.diag([s, s, s, 1.0])
+    M[:3, 3] = p.J['head']
+    p.rig.add('head', P_.mat(cloth), mould(f.shifted(lambda P: -P_.creases(P.astype(F32), 0.030, 0.0050, 5, (0.4, 1, 1))), 0.0046, 900, P_.CLOTH[cloth], 'weave', lambda P: np.clip(0.75 + 0.4 * noise(P, 0.03, 2), 0, 1)).xf(M))
+
+
+def tablet():
+    """Two leaves of a writing tablet, open: a wooden frame round dark wax."""
+    wood, wax = [], []
+    for k, a in ((-1, -9), (1, 9)):
+        x = 0.062 * k
+        wood += [turn(move(b, x, 0, 0), 'z', a, (0, 0, 0)) for b in (block(-0.058, 0.058, -0.004, 0.004, -0.085, 0.085, bevel=0.002),)]
+        wax += [turn(move(block(-0.046, 0.046, 0.004, 0.0055, -0.072, 0.072, bevel=0), x, 0, 0), 'z', a, (0, 0, 0))]
+    return join(*wood), join(*wax)
+
+
+WAX = [('#1c1612', '#17131a'), ('#4a3a30', '#40343c')]
+
+
+def crook(p, lit):
+    """A long staff bent round at its head; after hours a lamp hangs in the bend."""
+    s = 1 / p.s
+    pts = [(0, 0, -1.08 * s), (0.004, 0, -0.3), (0, 0, 0.45), (0.01, 0, 0.74)]
+    pts += [(0.01 + 0.085 - 0.085 * math.cos(a), 0, 0.74 + 0.095 * math.sin(a)) for a in np.linspace(0.4, 3.9, 9)]
+    held(p, 'R', 'stone-timber', tube(pts, [0.0145] * 3 + [0.013] * 9 + [0.010], 8), WOOD, 'wood', 0.75, at=RGRIP_AT)
+    if lit:
+        cage = join(*[tube([(0.095 + 0.030 * math.sin(a), 0.030 * math.cos(a), 0.62), (0.095 + 0.042 * math.sin(a), 0.042 * math.cos(a), 0.555), (0.095 + 0.030 * math.sin(a), 0.030 * math.cos(a), 0.49)], 0.0035, 4) for a in (0, 1.57, 3.14, 4.71)], tube([(0.095, 0, 0.735), (0.095, 0, 0.62)], 0.0030, 4))
+        held(p, 'R', 'stone-iron', cage, IRON, 'metal', 0.5, at=RGRIP_AT)
+        glow = tkit.ball(0.030, (0.095, 0, 0.555), 2)
+        held(p, 'R', 'lit-lamp', glow, [('#fff0c8', '#fff0c8'), ('#fff6dc', '#fff6dc')], 'lit', 0.8, at=RGRIP_AT)
+
+
+RGRIP_AT = GRIP                                                       # held() mirrors it for the right hand itself
+
+
+def upright(p, side, goal, elbow, out=0.35):
+    """A hand closed round a staff that stands upright."""
+    sg = 1 if side == 'L' else -1
+    F.rests(p, side, goal, GRIP if side == 'L' else RGRIP, [((0, 0, 1), (0, 1, 0), 1.0), ((0, -1, 0), (-sg * out, 0, 0.95), 0.6)], elbow=elbow)
+
+
+# -- the fold
+
+def keeper_pose(p):
+    p.pose.update({'spine': (3, 6, 0), 'chest': (2, 4, 0), 'head': (9, 6, 0), 'thigh.L': (-8, 0, 3), 'shin.L': (11, 0, 0), 'foot.L': (-3, 14, 0), 'foot.R': (0, -14, 0)})
+    s = p.s
+    upright(p, 'R', (-0.33 * s, 1.08 * s, 0.24 * s), (-0.36 * s, 1.10 * s, -0.06 * s))
+    aim = [((0, -1, 0), (0.42, -0.10, 0.90), 0.9), ((-1, 0, 0), (0.1, -1, 0.1), 0.6)]
+    F.both_ends(p, 'L', (((0.40 * s, 1.13 * s, 0.42 * s), (-0.01, -0.09, 0), aim), dict(elbow=(0.36 * s, 1.12 * s, 0.16 * s))), (((0.42 * s, 1.22 * s, 0.46 * s), (-0.01, -0.09, 0), aim), {}))
+
+
+def shepherd():
+    p = Person('shepherd')
+    keeper_pose(p)
+    person(p, ('human', dict(skin='b', hair='grey', cut='crop', beard='full', years=58, nose=1.15, look=(8, -12), smile=0.7)), {'L': 'flat', 'R': 'grip'}, 'tunic', 'cream', girth=1.05, cape='brown', hem=0.52)
+    straw_hat(p)
+    crook(p, False)
+    return p
+
+
+def goat():
+    p = Person('goat-keeper', h=1.78)
+    keeper_pose(p)
+    person(p, ('goat', dict(look=(4, -8))), {'L': 'flat', 'R': 'grip'}, 'long', 'green', girth=1.0, cape='brown', head_size=1.20, sleeves=1.6, hem=0.14, sash='ochre')
+    crook(p, True)
+    return p
+
+
+WOOL = [('#6a5c48', '#4c4656'), ('#c9bb9c', '#948ca4'), ('#f1e9d4', '#c4bcd0')]
+FACE = [('#0f0c0c', '#0c0a10'), ('#2e2624', '#2a2430'), ('#5a4a42', '#4c4250')]
+
+
+def ewe(name, graze):
+    """A blackfaced ewe. Her neck's root is named 'spine', which is what figures.js moves between a pose and its act: she grazes, and now and then looks up."""
+    r = C.Rig(name)
+    r.bone('body', None, (0, 0.56, 0))
+    r.bone('spine', 'body', (0, 0.66, 0.30))
+    r.bone('neck', 'spine', (0, 0.80, 0.42))
+    r.bone('head', 'neck', (0, 0.88, 0.48))
+    r.bone('tail', 'body', (0, 0.66, -0.44))
+    lumps = lambda P: 0.036 * (np.abs(noise(P, 0.062, 3)) + 0.55 * np.abs(noise(P, 0.030, 8)) - 0.42)
+    grown = lambda P: np.clip(1.62 - 20 * lumps(P) + 0.22 * noise(P, 0.2, 5) - 0.75 * ease(0.46, 0.34, P[:, 1]), 0, 2)
+
+    def add(bone, f, step, tris, ramp, finish, tint, mat='stone-fur-white', **k):
+        r.add(bone, mat, mould(f, step, tris, ramp, finish, tint, **k))
+    trunk = blend(0.10, ell((0, 0.585, 0.17), (0.205, 0.215, 0.250)), ell((0, 0.600, -0.06), (0.225, 0.220, 0.290)), ell((0, 0.605, -0.28), (0.200, 0.205, 0.200)), path([(0, 0.68, 0.24), (0, 0.76, 0.36)], [0.140, 0.115]))
+    add('body', trunk.shifted(lumps), 0.0145, 3300, WOOL, 'fur', grown, eps=0.012)
+    collar = path([(0, 0.70, 0.28), (0, 0.80, 0.41), (0, 0.85, 0.455)], [0.128, 0.105, 0.080])
+    add('spine', collar.shifted(lumps), 0.0120, 760, WOOL, 'fur', grown, eps=0.010)
+    # the head: a long dry face, a wool cap between ears that stand out level
+    h = np.array([0, 0.90, 0.50])
+    H = np.eye(4)
+    H[:3, 3] = h
+    e, er = np.array([0.050, 0.030, 0.050]), 0.0165
+    f = blend(0.04, ell((0, 0.012, 0.0), (0.066, 0.068, 0.080)), path([(0, 0.010, 0.040), (0, -0.040, 0.115), (0, -0.074, 0.168)], [0.056, 0.043, 0.034]), both(ell((0.030, -0.030, 0.040), (0.030, 0.040, 0.050))))
+    f = lids(f, e, er, 44, 0.0085, 0.0150)
+    f = carve(f, both(path(curve([(0, -0.092, 0.190), (0.018, -0.090, 0.172), (0.030, -0.078, 0.128)], 4), 0.0016)), 0.005)
+    f = carve(f, both(path([(0.010, -0.066, 0.200), (0.019, -0.060, 0.192)], 0.0036)), 0.003)
+    leaf = lambda sg: path([(sg * 0.055, 0.045, -0.015), (sg * 0.100, 0.040, -0.022), (sg * 0.150, 0.018, -0.020)], [0.020, 0.028, 0.010], ((0, 0.5, 0.85), 0.36))
+    f = blend(0.012, f, leaf(1), leaf(-1))
+    rim = both(ell(e, er + 0.003))
+    add('head', f.through(H), 0.0050, 1500, FACE, 'coat', lambda P: np.clip(1.0 + 0.4 * noise(P, 0.02, 3) - 0.9 * np.clip(1 - np.abs(rim.d((P - h).astype(F32))) / 0.004, 0, 1) + 0.6 * ease(0.150, 0.185, P[:, 2] - h[2]), 0, 2), 'stone-fur-black', dear=lambda P: 0.8 * np.clip(1 - rim.d((P - h).astype(F32)) / 0.016, 0, 1))
+    cap = ell((0, 0.066, -0.016), (0.056, 0.040, 0.062))
+    add('head', cap.through(H).shifted(lambda P: 0.5 * lumps(P * 1.6)), 0.0090, 260, WOOL, 'fur', grown)
+    for sg in (-1, 1):
+        r.add('head', *[(m, g.xf(H)) for m, g in [eye((sg * e[0], e[1], e[2]), er, 'amber', (sg * 22, -3), 0.9, 0.5)]][0])
+    add('tail', path([(0, 0.70, -0.44), (0, 0.56, -0.50), (0, 0.44, -0.49)], [0.050, 0.046, 0.030]).shifted(lumps), 0.0120, 200, WOOL, 'fur', grown)
+    for sg in (-1, 1):
+        for z, back in ((0.20, 0.0), (-0.28, 0.05)):
+            x = sg * 0.105
+            leg = path([(x, 0.46, z), (x * 1.02, 0.25, z - back + 0.01), (x * 1.0, 0.085, z - back * 0.3), (x, 0.045, z + 0.004)], [0.046, 0.0270, 0.0200, 0.0245])
+            add('body', leg, 0.0075, 200, FACE, 'coat', lambda P: np.clip(1.0 + 0.3 * noise(P, 0.03, 1), 0, 2), 'stone-fur-black')
+            hoof = blend(0.004, *[path([(x + 0.0125 * t, 0.040, z + 0.004), (x + 0.0145 * t, 0.012, z + 0.022)], [0.0165, 0.0185]) for t in (-1, 1)])
+            add('body', hoof, 0.0060, 110, FACE, 'hide', lambda P: np.full(len(P), 0.3), 'stone-fur-black')
+    if graze:
+        pose, act = {'spine': (78, 0, 0), 'neck': (30, 0, 0), 'head': (-22, 0, 0)}, {'spine': (22, 14, 0)}
+    else:
+        pose, act = {'spine': (2, 0, 0), 'neck': (0, 0, 0), 'head': (6, 0, 0)}, {'spine': (14, -22, 0)}
+    return r, pose, act
+
+
+def pup(name, coat, size, rest):
+    """One of the litter: companions.py's dog, small, big in the head."""
+    spec = companions.COATS.setdefault(name, {**companions.COATS[coat], 'size': size})
+    del spec
+    r, poses = companions.dachshund(name)
+    for i, (bone, mat, g) in enumerate(r.parts):                       # a pup's head and paws are ahead of the rest of it
+        grow = 1.30 if bone in ('head', 'jaw', 'ear.L', 'ear.R') else 1.14 if 'paw' in bone else 1.0
+        if grow > 1:
+            at = np.array(r.bones['head' if grow > 1.2 else bone][1])
+            M = np.diag([grow, grow, grow, 1.0])
+            M[:3, 3] = at - at * grow
+            r.parts[i] = (bone, mat, g.xf(M))
+    return r, poses[rest], poses['down'][rest]
+
+
+HIDES = {
+    'teal': None,
+    'red': [('#3a0f14', '#3c0e18'), ('#96302c', '#9c3038'), ('#d88a54', '#dc8c60'), ('#e8c070', '#e4b86c')],
+    'gold': [('#4a3210', '#4a3014'), ('#b08530', '#a87c34'), ('#e2c878', '#dcbc78'), ('#f0dfae', '#e6d2ac')],
+}
+LIMBS = {'neck0': 'spine', 'neck1': 'chest', 'wing.L': 'upperarm.L', 'wing-fore.L': 'forearm.L', 'wing-hand.L': 'hand.L', 'wing.R': 'upperarm.R', 'wing-fore.R': 'forearm.R', 'wing-hand.R': 'hand.R', 'tail1': 'tail', 'tail2': 'tail2'}      # figures.js moves a person's bones: these are given their names
+
+
+def hatchling(name, hide, size, pose, act):
+    """A young dragon that stretches: its wings are what figures.js takes for arms, its neck for a back."""
+    was = companions.HIDE
+    companions.HIDE = HIDES[hide] or was
+    r = companions.wyrmling(name, size)
+    companions.HIDE = was
+    name_ = lambda b: LIMBS.get(b, b)
+    r.bones = {name_(b): (parent and name_(parent), at) for b, (parent, at) in r.bones.items()}
+    r.parts = [(name_(b), m, g) for b, m, g in r.parts]
+    return r, {name_(b): v for b, v in pose.items()}, {name_(b): v for b, v in act.items()}
+
+
+CROUCH = {'hind.L': (-30, 0, 0), 'hind-low.L': (46, 0, 0), 'hind-paw.L': (-14, 0, 0), 'hind.R': (-30, 0, 0), 'hind-low.R': (46, 0, 0), 'hind-paw.R': (-14, 0, 0)}
+SPREAD = dict(C.wing_pose(0.12, 26))
+FOLDED = dict(C.wing_pose(0.92, 0))
+
+
+def stretching():
+    return hatchling('hatch-stretch', 'teal', 0.34, {**C.D_STAND, **FOLDED, 'neck0': (-12, 0, 0), 'neck1': (-8, 0, 0), 'head': (18, 0, 0), 'tail1': (-6, 22, 0), 'tail2': (-4, 26, 0), 'tail3': (0, 26, 0)}, {**SPREAD, 'neck0': (-26, 0, 0), 'neck1': (-14, 0, 0)})
+
+
+def pouncing():
+    return hatchling('hatch-pounce', 'red', 0.32, {**C.wing_pose(0.55, 24), 'body': (13, 0, 0), 'neck0': (34, 10, 0), 'neck1': (16, 6, 0), 'neck2': (-8, 0, 0), 'head': (-26, 0, 0), 'fore.L': (-28, 0, 0), 'fore-low.L': (12, 0, 0), 'fore.R': (-20, 0, 0), 'hind.L': (-13, 0, 0), 'hind.R': (-13, 0, 0), 'tail0': (-22, 0, 0), 'tail1': (-14, -16, 0), 'tail2': (-6, -24, 0), 'tail3': (0, -26, 0)}, {**C.wing_pose(0.25, 44), 'neck0': (16, -8, 0), 'neck1': (6, 0, 0)})
+
+
+def perched():
+    return hatchling('hatch-perch', 'teal', 0.30, {**C.D_PERCH, **CROUCH, **SPREAD}, {**C.wing_pose(0.45, 40), 'neck0': (-6, 22, 0)})
+
+
+# -- the wall
+
+def lookout_pose(p):
+    s = p.s
+    p.pose.update({'spine': (4, 0, 0), 'chest': (3, 0, 0), 'head': (-3, 8, 0), 'thigh.R': (-7, 0, -3), 'shin.R': (9, 0, 0), 'foot.R': (-2, -16, 0), 'foot.L': (0, 12, 0)})
+    brow = p.at('head', -0.050, 0.128, 0.120)
+    F.rests(p, 'R', brow, (0.012, -0.120, 0.0), [((1, 0, 0), (0.0, -1.0, -0.25), 0.8), ((0, -1, 0), (0.92, 0.10, 0.30), 0.9)], elbow=p.at('upperarm.R', -0.17, 0.02, 0.16))
+    F.both_ends(p, 'L', (((0.16 * s, 1.10 * s, 0.27 * s), (-0.02, -0.085, 0.0), [((0, -1, 0), (-0.75, 0.10, 0.55), 0.8), ((-1, 0, 0), (0.0, 1.0, -0.2), 0.7)]), dict(elbow=(0.28 * s, 1.10 * s, 0.02))), (((0.17 * s, 1.15 * s, 0.27 * s), (-0.02, -0.085, 0.0), [((0, -1, 0), (-0.75, 0.10, 0.55), 0.8), ((-1, 0, 0), (0.0, 1.0, -0.2), 0.7)]), {}))
+
+
+def tally(p):
+    """The tablet in the left hand, its wax up."""
+    wood, wax = tablet()
+    M = np.eye(4)
+    M[:3, :3] = np.stack([(0, 0, 1), (-1, 0, 0), (0, -1, 0)], axis=1)
+    for bm, ramp, mat, finish in ((wood, WOOD, 'stone-timber', 'wood'), (wax, WAX, 'stone-dark', 'hide')):
+        held(p, 'L', mat, geo(bm).xf(M), ramp, finish, 0.8, at=(-0.034, -0.105, 0.0))
+
+
+def lookout():
+    p = Person('lookout')
+    lookout_pose(p)
+    person(p, ('human', dict(skin='a', hair='brown', cut='crop', beard='stubble', years=34, iris='green', nose=1.1, jaw=1.08, look=(4, 2))), {'L': 'cup', 'R': 'flat'}, 'tunic', 'red', girth=1.12, cape='teal', shoe='boot', hem=0.52)
+    tally(p)
+    return p
+
+
+def cat_watch():
+    p = Person('cat-watch', h=1.60)
+    lookout_pose(p)
+    person(p, ('cat', dict(look=(4, 2))), {'L': 'cup', 'R': 'flat'}, 'tunic', 'teal', girth=0.92, cape='violet', head_size=1.14, sleeves=1.5, hem=0.46, sash='red')
+    tally(p)
+    return p
+
+
+# -- the builders' yard
+
+def clerk_pose(p, reach):
+    """At the board's end: a peg going home with the right hand, the tablet on the left arm. reach: the square, as the figure sees it."""
+    s = p.s
+    p.pose.update({'spine': (4, -12, 0), 'chest': (2, -10, 0), 'head': (-4, -16, 0), 'thigh.R': (-10, 0, -3), 'shin.R': (12, 0, 0), 'foot.R': (-2, -14, 0), 'foot.L': (0, 12, 0)})
+    aim = [((0, -1, 0), np.array(reach) - p.at('upperarm.R'), 0.9)]
+    F.both_ends(p, 'R', ((reach, (0.066, -0.122, 0.036), aim), {}), ((np.array(reach) + [0.05, -0.10, 0.12], (0.066, -0.122, 0.036), aim), {}))
+    F.rests(p, 'L', (0.15 * s, 1.10 * s, 0.26 * s), (-0.02, -0.085, 0.0), [((0, -1, 0), (-0.70, 0.12, 0.60), 0.8), ((-1, 0, 0), (0.0, 1.0, -0.2), 0.7)], elbow=(0.28 * s, 1.10 * s, 0.0))
+    ball_ = geo(tkit.ball(0.021, (0, 0, 0), 2))
+    return ball_
+
+
+def clerk(reach):
+    p = Person('clerk')
+    peg = clerk_pose(p, reach)
+    person(p, ('human', dict(skin='c', hair='black', cut='curls', beard='short', years=31, nose=0.95, look=(-10, 6))), {'L': 'cup', 'R': 'pinch'}, 'long', 'blue', girth=0.98, stripes=True, shoe='boot', hem=0.20)
+    tally(p)
+    held(p, 'R', 'stone-fruit-red', peg, [('#8a2a1c', '#8a2a1c'), ('#d0452f', '#d0452f')], 'plain', 0.9, at=(-0.064, -0.126, 0.036))
+    return p
+
+
+def fox_clerk(reach):
+    p = Person('fox-clerk', h=1.66)
+    peg = clerk_pose(p, reach)
+    person(p, ('fox', dict(look=(-8, 4))), {'L': 'cup', 'R': 'pinch'}, 'long', 'ochre', girth=0.92, head_size=1.16, sleeves=1.55, hem=0.16, sash='violet')
+    F.glasses(p, 1.16)
+    tally(p)
+    held(p, 'R', 'lit-magenta', peg, [('#ff8ade', '#ff8ade'), ('#ffb0ea', '#ffb0ea')], 'lit', 0.9, at=(-0.064, -0.126, 0.036))
+    return p
+
+
+STRUCK = np.array([0.02, 1.17, 0.50])                                # the punch's head, as the mason sees it; it stands on the stone 0.27 m under
+
+
+def dressing(p):
+    """Mallet and punch: the right arm forecourt.strike()'s, the left closed round the punch it falls on."""
+    was, F.anvil = F.anvil, lambda M: STRUCK - np.array([0, 0.030, 0])
+    F.strike(p, np.eye(4))
+    F.anvil = was
+    p.pose['head'], way = (17, 4, 0), np.array([0.10, 0.93, -0.36])
+    grip = STRUCK - way * 0.135
+    aims = [((0, 0, 1), way, 1.2)]
+    x = None
+    for ends in (p.pose, p.act):
+        pose = {**p.pose, **{b: p.act[b] for b in ('spine', 'chest') if ends is p.act}}
+        a, x = p.reach('L', grip, GRIP, aims, start=x, pose=pose, elbow=(0.36, 1.08, 0.18))
+        ends.update(a)
+
+
+def cutting(p):
+    wood, head = F.hammer()
+    held(p, 'R', 'stone-timber', wood, WOOD, 'wood', 0.7)
+    held(p, 'R', 'stone-iron', head, IRON, 'metal', 0.6, smooth=25)
+    s = 1 / p.s
+    held(p, 'L', 'stone-iron', tube([(0, 0, 0.125 * s), (0, 0, -0.09 * s), (0, 0, -0.165 * s)], [0.0125, 0.0115, 0.003], 7), IRON, 'metal', 0.55)
+
+
+def mason():
+    p = Person('mason', bulk=1.08)
+    dressing(p)
+    person(p, ('human', dict(skin='b', hair='grey', cut='fringe', beard='full', years=52, jaw=1.05, wide=1.03, look=(0, -14))), {'L': 'grip', 'R': 'grip'}, 'tunic', 'green', girth=1.20, belly=0.4, leather='leather', sleeves=0.5)
+    cutting(p)
+    return p
+
+
+def boar_mason():
+    p = Person('boar-mason', bulk=1.22)
+    dressing(p)
+    person(p, ('boar', dict(look=(0, -8))), {'L': 'grip', 'R': 'grip'}, 'tunic', 'blue', girth=1.24, belly=0.8, leather='leather', head_size=1.14, sleeves=0.5)
+    cutting(p)
+    return p
+
+
+def treading(p):
+    """One foot up a tread, the body into the climb, arms swinging against the legs."""
+    s = p.s
+    p.pose.update({'spine': (13, 5, 0), 'chest': (6, 5, 0), 'head': (-8, -4, 0), 'thigh.L': (-52, 0, 2), 'shin.L': (46, 0, 0), 'foot.L': (-14, 4, 0), 'thigh.R': (13, 0, -2), 'shin.R': (12, 0, 0), 'foot.R': (-6, -6, 0)})
+    side = lambda sg, fwd, y: ((sg * 0.25 * s, y * s + p.lift, fwd * s), (0, -0.085, 0), [((0, -1, 0), (-0.15 * sg, 0.1 if fwd > 0.2 else -0.7, 0.9), 0.6)])
+    F.both_ends(p, 'R', (side(-1, 0.44, 1.14), {}), (side(-1, 0.26, 0.98), {}))
+    F.both_ends(p, 'L', (side(1, 0.10, 0.92), {}), (side(1, 0.34, 1.06), {}))
+
+
+def treader(lift):
+    p = Person('treader', bulk=1.05, lift=lift)
+    treading(p)
+    person(p, ('human', dict(skin='b', hair='black', cut='crop', beard='stubble', years=26, jaw=1.05, look=(0, 0))), {'L': 'fist', 'R': 'fist'}, 'tunic', 'cream', girth=1.16, sleeves=0.40, hem=0.60)
+    return p
+
+
+def badger_treader(lift):
+    p = Person('badger-treader', h=1.58, bulk=1.16, lift=lift)
+    treading(p)
+    person(p, ('badger', {}), {'L': 'fist', 'R': 'fist'}, 'tunic', 'green', girth=1.16, belly=0.5, head_size=1.14, sleeves=0.5, sash='red', hem=0.56)
+    return p
+
+
+# -- the washing
+
+def hanging(p, line):
+    """Both hands up at a sheet's corner on the line. line: how high it is, how far before the figure."""
+    y, z = line
+    p.pose.update({'spine': (-4, 0, 0), 'chest': (-5, 0, 0), 'head': (-14, 6, 0), 'foot.L': (0, 10, 0), 'foot.R': (0, -10, 0), 'thigh.L': (-5, 0, 2), 'shin.L': (7, 0, 0)})
+    aim = lambda sg: [((0, -1, 0), (-0.25 * sg, 0.75, 0.60), 0.8)]
+    F.both_ends(p, 'R', (((-0.13, y, z), RPINCH, aim(-1)), dict(start=[-120, 0, -10, -50, 0, 0, 0, 0])), (((-0.20, y - 0.02, z), RPINCH, aim(-1)), {}))
+    a, _ = p.reach('L', (0.15, y, z), P_.PINCH, aim(1), start=[-120, 0, 10, -50, 0, 0, 0, 0])
+    p.pose.update(a)
+
+
+RPINCH = (-P_.PINCH[0], P_.PINCH[1], P_.PINCH[2])
+
+
+def laundress():
+    p = Person('laundress', h=1.66, bulk=0.92)
+    hanging(p, (1.86, 0.40))
+    person(p, ('human', dict(skin='c', hair='brown', cut='crop', years=33, jaw=0.86, brow=0.62, nose=0.75, wide=0.96, smile=0.75, look=(0, 8))), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.88, hem=0.14, sash='cream')
+    kerchief(p, 'cream')
+    return p
+
+
+def mouse_laundress():
+    box = 0.46
+    p = Person('mouse-laundress', h=1.24, lift=box)
+    hanging(p, (1.80, 0.36))
+    person(p, ('mouse', dict(look=(0, 6))), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.92, head_size=1.34, hem=0.16, sash='cream', sleeves=0.8)
+    s = 1.0
+    crate = join(*[block(-0.27 * s, 0.27 * s, -box + 0.01 + 0.15 * k, -box + 0.13 + 0.15 * k, sz * 0.19 - 0.012, sz * 0.19 + 0.012, bevel=0.004) for k in range(3) for sz in (-1, 1)], *[block(sx * 0.258 - 0.012, sx * 0.258 + 0.012, -box + 0.01 + 0.15 * k, -box + 0.13 + 0.15 * k, -0.18, 0.18, bevel=0.004) for k in range(3) for sx in (-1, 1)], *[block(-0.275, 0.275, -0.022, -0.002, -0.205 + 0.104 * k, -0.107 + 0.104 * k, bevel=0.004) for k in range(4)])
+    p.rig.add('pelvis', 'stone-timber', P_.shell(crate, WOOD, 'wood', 0.75, 25))
+    return p
+
+
+# -- all of them
+
+def cast(layer, at, only=None):
+    """{figure id: (rig, 4x4, pose, lift, more)}. at: {id: (x, z, yaw, more numbers)} (west.py PEOPLE)."""
+    who = {
+        'day': {'shepherd': shepherd, 'lookout': lookout, 'clerk': clerk, 'mason': mason, 'treader': treader, 'laundress': laundress},
+        'night': {'shepherd': goat, 'lookout': cat_watch, 'clerk': fox_clerk, 'mason': boar_mason, 'treader': badger_treader, 'laundress': mouse_laundress},
+    }[layer]
+    out = {}
+    for id_, make in who.items():
+        x, z, yaw, *more = at[id_]
+        p = make(*more)
+        out[p.rig.name] = (p.rig, place(x, 0, z, yaw), p.pose, p.lift, {'act': p.act})
+    beasts = {'day': {'ewe-graze': lambda: ewe('ewe-graze', True), 'ewe-stand': lambda: ewe('ewe-stand', False)}, 'night': {'hatch-stretch': stretching, 'hatch-pounce': pouncing, 'hatch-perch': perched}}[layer]
+    for name, make in beasts.items():
+        r, pose, act = make()
+        x, z, yaw, *more = at[name]
+        out[name] = (r, place(x, 0, z, yaw), pose, more[0] if more else 0.0, {'act': act, 'calm': 0.45})
+    if layer == 'day':
+        for name, coat, size, rest in (('pup-red', 'dachshund-2', 0.86, 'lie'), ('pup-black', 'dachshund-1', 0.82, 'sit')):
+            r, pose, down = pup(name, coat, size, rest)
+            x, z, yaw = at[name]
+            out[name] = (r, place(x, 0, z, yaw), pose, down, {})
+    for name, (rig, *_) in out.items():
+        print('FIGURE %s: %d triangles' % (name, rig.tris()), flush=True)
+    return out
