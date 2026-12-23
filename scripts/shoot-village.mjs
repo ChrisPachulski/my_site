@@ -69,6 +69,12 @@ const SHOTS = people ? Object.fromEntries(CAST.filter((a) => a.friend === undefi
   'sign-library': from([-15.3, 74.6], [-16, 80.6], 1.8),
   'sign-eagle': { ...from([7.2, 57.5], [0, 30.5], 18), mode: 'day' },
   'sign-dragon': { ...from([9, 66], [0, 11], 27.5), mode: 'night' },
+  // Close to: a cypress from the paving's edge, a stone pine from the porch, the nearest a visitor comes to one, and
+  // from beneath one by the town's wall (off the paving: only the camera goes there), a lion's mask from the fountain's step.
+  'near-cypress': from([20.4, 34.4], [21.4, 30.4], 4.2),
+  'near-pine': from([-11.7, 21.4], [-34, -2], 6),
+  'under-pine': from([-50.5, 31.5], [-58, 27], 6.4),
+  'near-lion': from([0.75, 60.25], [0, 58.4], 0.78),
 };
 
 // The door's frames. A view is a place on the document's rail, or an eye and what it looks at.
