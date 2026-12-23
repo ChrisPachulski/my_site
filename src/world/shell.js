@@ -371,27 +371,38 @@ export function buildShell(ctx) {
     parts.slot.add(wallPiece(slot, from, to, 0.0, 0.03, ROOM.plinth.r - 0.01));
   }
 
-  // Slit windows: deep reveals so the wall reads thick, sky beyond.
-  for (const o of openings.filter((x) => x.slit)) {
-    const f = new THREE.Group();
-    const [x, z] = bearing(o.slit);
-    f.position.set(x * R, 0, z * R);
-    f.rotation.y = -o.slit * RAD;
-    const sw = ROOM.slit.w;
-    const d = ROOM.slit.depth;
-    // The reveals take the sky's light, so a slit reads as a tall line of it, not a dark post.
-    const revealMat = stone(p.stone.trim, { halo: { color: L.slitGlow, strength: L.slitGlowStrength, height: 1000 } });
-    const y = (ROOM.slit.y0 + ROOM.slit.y1) / 2;
-    const h = ROOM.slit.y1 - ROOM.slit.y0;
-    for (const s of [-1, 1]) {
-      for (const [w, tall, dx, dy] of [[0.4, h, sw / 2 + 0.2, 0], [sw + 0.8, 0.4, 0, h / 2 + 0.2]]) {
-        const jamb = new THREE.Mesh(new THREE.BoxGeometry(w, tall, d), revealMat);
-        jamb.position.set(s * dx, y + s * dy, -d / 2 - 0.02);        // its face just behind the wall's
-        f.add(jamb);
+  // Slit windows: deep reveals so the wall reads thick, their sill falling to the room; the bronze window stands 0.4 m
+  // in (openings.js), the sky beyond. A flange at the back of each side keeps the light from coming round it.
+  // The reveals take the sky's light, so a slit reads as a tall line of it, not a dark post.
+  const revealMat = stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain, footAo: 1, beds: 0, halo: { color: L.slitGlow, strength: L.slitGlowStrength, height: 1000 } });
+  const reveal = new Acc();
+  {
+    const { w, y0, y1, depth: d } = ROOM.slit;
+    const [s, f] = [w / 2, 0.4];
+    const rows = [y0, y0 + 0.1, y0 + 0.4, y0 + 1.2, y1 - 0.6, y1];
+    const near = [0.5, 0.62, 0.86, 1, 0.92, 0.6];                     // up a side: dark at the sill and under the head
+    const cols = [[-0.02, 1], [-0.2, 0.86], [-0.4, 0.5], [-0.41, 0.9], [-d, 0.8]];   // and in from the face to the window; past it the day's own light
+    for (const e of [-1, 1]) {
+      for (let i = 0; i < 5; i += 1) for (let j = 0; j < 4; j += 1) {
+        const [[za, ka], [zb, kb]] = [cols[j], cols[j + 1]];
+        const q = [[e * s, rows[i], za], [e * s, rows[i], zb], [e * s, rows[i + 1], zb], [e * s, rows[i + 1], za]];
+        const k = [near[i] * ka, near[i] * kb, near[i + 1] * kb, near[i + 1] * ka];
+        reveal.quad(...(e < 0 ? q : q.reverse()), e < 0 ? k : k.reverse());
       }
+      reveal.quad([e * s, y0 - f, -d], [e * (s + f), y0 - f, -d], [e * (s + f), y1 + f, -d], [e * s, y1 + f, -d]);
     }
-    f.userData.slit = o.slit;
-    parts.slits.add(f);
+    reveal.quad([-s, y0, -0.02], [s, y0, -0.02], [s, y0 + 0.1, -0.4], [-s, y0 + 0.1, -0.4], [1, 1, 0.6, 0.6]);
+    reveal.quad([-s, y0 + 0.1, -0.4], [s, y0 + 0.1, -0.4], [s, y0 + 0.02, -d], [-s, y0 + 0.02, -d]);
+    reveal.quad([-s, y1, -d], [s, y1, -d], [s, y1, -0.02], [-s, y1, -0.02], [0.8, 0.8, 0.6, 0.6]);
+    for (const [a, b] of [[y0 - f, y0 + 0.02], [y1, y1 + f]]) reveal.quad([-s, a, -d], [s, a, -d], [s, b, -d], [-s, b, -d]);
+  }
+  const revealGeo = reveal.geometry();
+  for (const o of openings.filter((x) => x.slit)) {
+    const mesh = new THREE.Mesh(revealGeo, revealMat);
+    const [x, z] = bearing(o.slit);
+    mesh.position.set(x * R, 0, z * R);
+    mesh.rotation.y = -o.slit * RAD;
+    parts.slits.add(mesh);
   }
 
   const sheet = (parent, w, h, material, at3, rx = 0, ry = 0) => {
@@ -455,10 +466,13 @@ export function buildShell(ctx) {
   samples.slice(1).forEach((b, i) => {
     const a = samples[i];
     slab.quad(...rim(a, 0), ...rim(b, 0).reverse());
-    slab.quad(...rim(b, -G.thick), ...rim(a, -G.thick).reverse());
+    // Underneath it is darkest along the wall and lightest at its edge, over the open room.
+    const [[p, q], [s, t]] = [rim(a, -G.thick), rim(b, -G.thick)];
+    const part = (u, v, k) => u.map((x, j) => x + (v[j] - x) * k);
+    for (const [k0, k1, d0, d1] of [[0, 0.16, 0.24, 0.42], [0.16, 0.45, 0.42, 0.62], [0.45, 1, 0.62, 0.85]]) slab.quad(part(s, t, k0), part(s, t, k1), part(p, q, k1), part(p, q, k0), [d0, d1, d1, d0]);
   });
   slab.quad(...rim(b1, 0), ...rim(b1, -G.thick).reverse());
-  parts.gallery.add(slab.mesh(stone(p.stone.trim, { side: THREE.DoubleSide }), 'slab'));
+  parts.gallery.add(slab.mesh(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain }), 'slab'));
   // A line of light through points.
   const thread = (parent, name, points, r, seg, material) => {
     const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((q) => new THREE.Vector3(...q))), seg, r, 5), material);
@@ -567,7 +581,7 @@ export function buildShell(ctx) {
     m.castShadow = day && (solid || !!m.userData.shade);
     m.receiveShadow = solid;
   };
-  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat }, shadows);
+  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat }, shadows, mode);
   group.traverse(shadows);
   floor.receiveShadow = true;
   return { group, parts, anchors: A };

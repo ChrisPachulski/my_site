@@ -132,7 +132,8 @@ export class Stone extends Acc {
   part(geo, m, gain = 1) {
     const { position: P, normal: N, color: C } = geo.attributes;
     const v = new THREE.Vector3();
-    for (let i = 0; i < P.count; i += 1) {
+    for (let q = 0; q < (geo.index ?? P).count; q += 1) {
+      const i = geo.index ? geo.index.getX(q) : q;
       v.fromBufferAttribute(P, i).applyMatrix4(m);
       this.pos.push(v.x, v.y, v.z);
       v.fromBufferAttribute(N, i).transformDirection(m);

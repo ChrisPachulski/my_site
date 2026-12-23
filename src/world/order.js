@@ -9,13 +9,16 @@
 // bay, a pier, an eighth of the cornice, a landing with its ramp) is made once and set in place as many
 // meshes of one geometry, so a view draws only the ones it sees; and all of it is made once for both registers.
 //
-//   dress(shell parts, materials)   adds the whole of it to the shell's groups
+// What stands in the slits and the door's passage and under the gallery is openings.js, a chunk of its own that comes with the carving.
+//
+//   dress(shell parts, materials, finish, mode)   adds the whole of it to the shell's groups
 //   windows(bearing)                the openings the attic's blind windows take in the wall over a bay
-import { THREE, bearing, loadModel } from './rig.js';
+import { THREE, loadModel } from './rig.js';
 import { at } from './pantheon.js';
 import { Stone, around, profile, scaled, plane, drum, vault, arch, ring, course, frame, fill, block, disc, rod } from './mould.js';
 import { ROOM, SLOTS, anchors, frame as placed, galleryY, galleryInner, stairSoffit } from './shell.js';
 
+const later = import('./openings.js').catch(() => null);               // asked for at once, so it is there before the models are
 const RAD = Math.PI / 180;
 const R = 13;
 
@@ -33,6 +36,7 @@ const CORONA = profile('91 42 l91 56 l94 56 l94 58 h103 66 v113 73 l116 73 l116 
 const PANEL = profile('0 0 l4 0 l4 3 h7 7 v4 11 l3 11 l3 13 h1 16 l1 18');
 // The same for the attic and the gallery's underside, never nearer than four metres: its curves are single facets.
 const HIGH = profile('0 0 l5 0 l7 6 l4 11 l1 16 l1 18');
+const SOFFIT = profile('0 0 l8 0 l8 9 l6 9 l6 13 h1 21 l1 26');           // the rails of the panels under the gallery: 40 mm down from the slab
 const NICHE = profile('0 0 l6 0 l6 3 h10 7 l10 10 l8 10 l8 20 l6 20 l6 28 l-40 28');
 const COFFER = profile('0 0 l0 16 l-9 16 l-9 25 l-18 25 l-18 34 l-26 34 l-26 40');
 const IMPOST = profile('0 0 l2 0 l2 10 l4 11 l4 20 h10 26 l12 26 l12 34 h16 39 l18 39 l18 44 l0 44');
@@ -378,6 +382,7 @@ function carve() {
   const flightOf = (end, turns, posts) => {
     const acc = make('gallery', 'stone', turns);
     const metal = make('rail', 'bronze', turns);
+    const soffit = make('gallery', 'inset', turns);
     const path = [-11, -9.5, -6, -3, 0, 3, 6, 9.5, ...range(11, 34, 2)].filter((o) => o <= end).map((o) => c0 + o);
     ring(acc, EDGE, galleryInner, galleryY, path);
     ring(acc, SKIRT, R - 0.004, galleryY, path);
@@ -391,7 +396,11 @@ function carve() {
       if (k < posts || end > 12) crossed(metal, b, b + pitch, railR, (q) => galleryY(q) + 0.12, (q) => galleryY(q) + G.rail - 0.05);
     }
     const under = slab((x) => galleryY(x) - G.thick);
-    for (const [a, b, r] of [[-10, -3.4, 11.02], [-3, 3, 11.02], [3.4, 10, 11.02], [12, 14.9, 11.62], [15.9, 18.5, 11.62], [19.5, 25.5, 11.62], [26.5, 29.1, 11.62], [30.1, 33, 11.62]]) if (b < end) frame(acc, under, HIGH, (c0 + a) * MID, (c0 + b) * MID, r, 12.86);
+    for (const [a, b, r] of [[-10, -3.4, 11.02], [-3, 3, 11.02], [3.4, 10, 11.02], [12, 14.9, 11.62], [15.9, 18.5, 11.62], [19.5, 25.5, 11.62], [26.5, 29.1, 11.62], [30.1, 33, 11.62]]) if (b < end) {
+      frame(acc, under, SOFFIT, (c0 + a) * MID, (c0 + b) * MID, r, 12.8);
+      soffit.tint = r < 11.5 ? GREY : ROSE;
+      fill(soffit, under, (c0 + a) * MID + 0.13, (c0 + b) * MID - 0.13, r + 0.13, 12.67, 0.004, 0.95, 0.5);
+    }
   };
   flightOf(34, climb(6), 16);
   flightOf(11, [[270, G.rise * 6]], 8);
@@ -406,6 +415,7 @@ function carve() {
   // The stair: each tread with a moulded nosing returned round its end over a carved scroll, the string's
   // foot moulded, its soffit panelled, a pedestal and a bronze pine cone at its foot.
   const T = ROOM.stair;
+  const LAP = 0.032;
   const arc = (T.to - T.from) / T.steps;
   const rise = G.first / T.steps;
   const line = (b) => ((b - T.from) / (T.to - T.from)) * G.first;
@@ -414,8 +424,11 @@ function carve() {
     const b = T.from + k * arc;
     const y = (k + 1) * rise;
     const S = plane(m4(0, 0, 0, Math.PI / 2 - b * RAD).scale(new THREE.Vector3(1, 1, -1)));
-    course(flight, S, NOSE, T.edge, T.outer, y, 0, -arc * RAD * T.edge - 0.01, { ends: [-1] });
-    if (k > 1) carved.push(['scroll', stand(b + 0.32, T.edge, y - 0.064).scale(new THREE.Vector3(-1, 1, 1)), once]);
+    course(flight, S, NOSE, T.edge - LAP, T.outer, y, 0, -arc * RAD * T.edge - 0.01, { ends: [-1] });
+    const lap = (r, h) => [at(b, r, y + h), at(b + arc, r, y + h)];    // the tread laps its string by as much as the console under its end stands out
+    flight.quad(...lap(T.edge - LAP, 0), ...lap(T.edge + 0.002, 0).reverse());
+    flight.quad(...lap(T.edge - LAP, -0.06), ...lap(T.edge + 0.002, -0.06).reverse(), [0.6, 0.6, 0.3, 0.3]);
+    if (k > 1) carved.push(['scroll', stand(b, T.edge, y - 0.06), once]);
   }
   ring(flight, STRING, T.edge, (q) => stairSoffit(q) - 0.001, range(T.from + (T.waist / G.first) * (T.to - T.from), T.to, 1.5));
   for (const [a, b] of [[197, 200.2], [200.6, 203.8], [204.2, 207.4], [207.8, 211]]) frame(flight, slab(stairSoffit), PANEL, a * MID, b * MID, T.edge + 0.16, T.outer - 0.12);
@@ -437,15 +450,12 @@ function carve() {
     if (last) crossed(guard, last, b, rr, low, (q) => railY(q) - 0.05, 40);
     last = b;
   }
-  // On the wall side a round handrail, returned to the stone at both ends and on a stub every few steps between
-  // (clear of the slit at 202.5).
+  // On the wall side a round handrail, turned at both ends, on a bracket every few steps (clear of the slit at 202.5).
   const wallY = (b) => line(b) + rise + 0.9;
   ring(guard, WALLRAIL, R - 0.2, wallY, range(T.rail, T.to, 1.5));
-  for (const b of [T.rail, 199.2, 206.4, 210.2, T.to]) {
-    const [sx, sz] = bearing(b);
-    rod(guard, at(b, R - 0.2, wallY(b)), at(b, R, wallY(b) - 0.03), 0.022, 0.022, [-sz, 0, sx]);
-    block(guard, drum(b), -0.036, 0.036, wallY(b) - 0.075, wallY(b) + 0.015, 0, 0.014);
-  }
+  for (const b of [T.rail + 0.7, 199.2, 206.4, 210.2, T.to - 0.7]) carved.push(['bracket', stand(b, R, wallY(b)), once, true]);
+  const pitch = Math.atan2(G.first, (T.to - T.from) * RAD * (R - 0.2));
+  for (const [b, turn] of [[T.rail, Math.PI], [T.to, 0]]) carved.push(['knob', stand(b, R - 0.2, wallY(b)).multiply(new THREE.Matrix4().makeRotationZ(pitch + turn)), once, true]);
   const round = range(0, 360, 4);
   ring(make('oculus', 'collar'), COLLAR, 4.4, 16.35, round);
   ring(make('oculus', 'bronze'), RIM, 4.4, 16.35, round);
@@ -460,16 +470,17 @@ function cut(K, scene) {
   const sets = new Map();
   for (const [part, m, turns, offPath] of K.carved) {
     const key = part + JSON.stringify(turns);
-    const metal = part === 'post' || part === 'finial';
+    const metal = ['post', 'finial', 'bracket', 'knob'].includes(part);
     if (!sets.has(key)) sets.set(key, [metal || offPath ? 'rail' : 'order', metal ? 'bronze' : 'stone', new Stone(), turns, offPath]);
-    const { geometry } = scene.getObjectByName(part);
-    sets.get(key)[2].part(geometry.index ? geometry.toNonIndexed() : geometry, m, part === 'scroll' ? 1.4 : 1);  // the scroll lies in the open: its own hollows are shade enough
+    const one = scene.getObjectByName(part);                         // its places are in 16 bits: the node has its size
+    one.updateMatrix();
+    sets.get(key)[2].part(one.geometry, m.clone().multiply(one.matrix));
   }
   return [...sets.values()].map(([group, key, s, ...rest]) => [group, key, s.geometry(), ...rest]);
 }
 
 // materials: { stone, inset, bronze, collar }; finish(mesh) is called on every mesh as it is added.
-export function dress(parts, materials, finish) {
+export function dress(parts, materials, finish, mode) {
   const K = kept ??= carve();
   const put = ([group, key, geo, turns, offPath]) => {
     for (const [b, lift] of turns) {
@@ -487,5 +498,10 @@ export function dress(parts, materials, finish) {
   // lintels, empty coffers.
   loadModel('order').then((scene) => {
     if (scene) (K.parts ??= cut(K, scene)).forEach(put);
+  });
+  later.then((mod) => {
+    if (!mod) return;
+    Object.assign(materials, mod.paints(mode));
+    (K.openings ??= mod.openings()).forEach(put);
   });
 }
