@@ -682,6 +682,7 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `posts.js` | `POSTS`: which piece of writing each figure and thing opens; `placeSign()`: where its sign stands in the view. No three, no DOM. |
 | `companion.js` | What the lead dachshund and its two friends, or the wyrmling, are doing. No three, no DOM. |
 | `batch.js`, `material.js` | The geometry made once, gathered into a few meshes and painted on its vertices; the pieces laid many times (tiles, slates, slabs, dentils, columns, leaves), instanced; and the one material that draws them all. |
+| `distance.js` | What is too far to walk to: the mountains, and by day the clouds and the air. See The distance. |
 | `finish.js` | What each surface is made of, as shader source: `FINISH`, one per kind (slab, plaster, drum, wood, leaf and so on). See Surfaces. |
 | `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
 | `standins.js` | Plain things of the right size for a file that does not load, and for a district that is not in yet. |
@@ -746,7 +747,14 @@ By night light on a surface is bent under a ceiling, lower for strong colour (`B
 a lantern or a fire keeps its hue and stays out of the bloom; and a lamp is nearer white on a figure than on stone.
 
 The sky is the room's. As the visitor comes out through the porch it opens (`sky.js`, `open`): by day the dimmed low sky
-the slits need gives way to a bluer one, and the village lays its own haze and fair-weather cloud over it (`clouds()`).
+the slits need gives way to a bluer one, and the village lays its own haze and fair-weather cloud over it.
+
+**The distance** (`distance.js`). The mountains, in both registers, and the day's clouds are painted once by the card when a register is built, into
+panoramas laid out by bearing and height (8192 x 640 and 4096 x 1024), and a frame reads them back with one or two looks a pixel. So the clouds are
+marched through and the mountains are a worn height field with its own shadows and haze, and neither costs a frame anything or a visitor a byte. Both
+are looked up by the way a pixel is seen, so they stand as far off from the wall's walk as from the piazza. They are drawn after the town, over
+what sky is left; the mountains' mesh stands between the near hills and the stars, which are 380 m from the room. The near hills are the backdrop's
+mesh, its facets smoothed as it is loaded (`smoothed()`), with the trees and farms of `detail.py` on it: the two have one formula for the slope, `slope()` and `on()`.
 
 **Surfaces.** No UVs, and one image: `detail.webp`, six small tiling maps (stone, plaster, wood, bark, ground, rock) in a grey strip, which
 `index.js` unpacks three to a texture and both registers share. `world-models/town/detail_maps.py` makes it from CC0 scans. `vlMap()` lays a
@@ -764,10 +772,14 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
 - a tree's leaves are one mesh, laid whole at each tree of its kind (`o.sown`). They are sculpted as a crown (`flora.py`, `sow()`): a card takes the light by the
   crown's normal there and not its own, is darker the deeper it sits, and `leaves()` in `batch.js` sets one or two more beside it as the mesh is made. The shadow map takes cards whole, so a
   leaf looks for its shade 0.4 m out from the crown;
-- fire and falling water are cards laid over what is behind them (`o.soft`), after everything solid and into no shadow map;
+- fire and falling water are laid over what is behind them (`o.soft`), after everything solid and into no shadow map. Water over a bowl's lip is a curved
+  ribbon whose pattern is told by when a drop left the lip, so it stretches as it falls; a lion's spout is a thin tube, clear in its middle and bright at its rim;
+- the fountain's light is kept in by its basin's wall (`vlOver()`, `material.js`): lamps have no shadows, and it lit the lions' faces through the stone;
+- plaster comes off in plates, the finish coat before the rough one, and a coin's face is struck by `bronze` on any piece as small as one;
 - figures (`VL_PARTS`) keep the plain finishes they had, and have none of `finish.js`'s variables.
 
-The small modelled things (goods in the shops, shrines, climbers, lamps on strings, the porch's carving) are `world-models/town/detail.py`.
+The small modelled things (goods in the shops, shrines, climbers, lamps on strings, the porch's carving, the lions and the water) are `world-models/town/detail.py`.
+It also takes the place of three of the boards' generators, for the forecourt alone: a shop's counter and shelves, the money-changer's table and the fountain.
 
 **Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
 second at rest; none while the tab is hidden. Inside with the door out of the frame, only the breath draws.
@@ -788,8 +800,8 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   register's dressing, lamps and occupants, all at the storyboard's level of detail. The figures are sculpted (`people.py`, `heads.py`, `companions.py`, on `sculpt.py`), and
   `export_site.py -- --cast` makes them again alone, leaving the rest of the file as it was. A visitor fetches the shell and the register on screen; the other register's file comes when it is first built.
 - `<id>-shell.glb`, `<id>-day.glb`, `<id>-night.glb`: the same for each other district, by the same script's `--district <id>`.
-- `backdrop.glb`, from `world-models/village/arch/backdrop.py`: the hills, and the plain walls, houses and aqueduct that stand until the districts are in. Every range stays within 330 m of the
-  piazza: the room's stars stand 380 m from the room, and shone through the hills that were past them.
+- `backdrop.glb`, from `world-models/village/arch/backdrop.py`: the near hills, and the plain walls, houses and aqueduct that stand until the districts are in. The hills stay within 300 m of the
+  piazza: the mountains stand past them (`distance.js`), and past those the room's stars.
 
 The format is at the top of `export_site.py`. In short: a piece laid three times or more is in the file once with a list of where it stands;
 positions are 16 bit and normals 8; an index list is stored as steps, which gzip packs to a third, so another viewer shows these files
@@ -802,7 +814,7 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
   what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving;
   how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
 - `node scripts/shoot-village.mjs <dir>`: the forecourt's twenty-two stands and the districts' (`--district <id>` for one's) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
-  triangles, for a person to judge; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
+  triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
 - `tests/unit/village.test.mjs`: the ground and the companion, that the models' figures stand where the plan has them, and that every figure and thing has a post, in node.
 
 Measured on the dev server, 2026-12-22, at 2576 x 1079, from `look-back`: 253 draw calls and 989,001 triangles by day, 222 and

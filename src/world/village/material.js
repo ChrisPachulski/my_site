@@ -31,6 +31,8 @@ import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE, SURFACE_HEAD } from './finish.
 
 export { FINISH };
 export const BODIES = 10;
+export const WELL_LIGHT = 1.85;                                      // how high over the room's floor the fountain's light is (index.js lampsOf)
+const GLOW_AT = WELL_LIGHT.toFixed(2);
 // The lamps of one stretch of ground, a district's: a grid of cells over it (grid: { x, z, step, deep }, its corner and a cell's sides). Every
 // district's is as large as every other's, and so are the lists, so one program draws them all.
 const GRID = { across: 4, down: 5 };
@@ -151,6 +153,15 @@ float vlShade(vec3 n) {
 }`;
 
 const LAMPS = `
+// The fountain's light is over its pool, and the basin's wall keeps it in: down the outside of the wall none of it, and out over the paving less the
+// lower the spot; what the lit water of the spouts gives there is what is left.
+const vec3 VL_WELL = vec3(0.0, ${GLOW_AT}, 55.0);
+float vlOver(vec3 p) {
+  vec2 w = p.xz - VL_WELL.xz; float r = length(w);
+  if (r < 3.42 || r > 13.0 || p.y > 0.9) return 1.0;
+  float rim = VL_WELL.y + (p.y - VL_WELL.y) * (3.50 / r);
+  return mix(smoothstep(4.0, 4.9, r) * 0.34, 1.0, smoothstep(0.62, 0.86, rim));
+}
 vec3 vlPale(vec3 c) { return mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 0.75); }
 #if VL_LAMPS > 0
 vec3 vlLamps(vec3 n) {
@@ -167,7 +178,7 @@ vec3 vlLamps(vec3 n) {
     if (c.w <= 0.0 || d2 > p.w * p.w) continue;
     float cut = d2 / (p.w * p.w);
     cut = clamp(1.0 - cut * cut, 0.0, 1.0);
-    sum += c.rgb * (c.w * cut * cut / max(d2, 0.01) * max(dot(n, to) / sqrt(d2), 0.0));
+    sum += c.rgb * (c.w * cut * cut / max(d2, 0.01) * max(dot(n, to) / sqrt(d2), 0.0)) * (distance(p.xyz, VL_WELL) < 0.2 ? vlOver(vVlPos) : 1.0);
   }
   return sum;
 }
@@ -192,7 +203,7 @@ export function villageMaterial({ THREE }, mode, uniforms, o = {}) {
   if (o.soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.cut ? { VL_CUT: '' } : {}), ...(o.sown ? { VL_SOWN: '' } : {}), ...(o.cut && o.smooth ? { VL_A2C: '' } : {}), ...(o.soft ? { VL_SOFT: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-6';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-8';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     let v = shader.vertexShader;
@@ -219,7 +230,7 @@ objectNormal = mat3(vlTurn) * objectNormal;
   mat3 vlTurned = mat3(instanceMatrix);
   vVlNormal = mat3(modelMatrix) * (vlTurned * (objectNormal / vec3(dot(vlTurned[0], vlTurned[0]), dot(vlTurned[1], vlTurned[1]), dot(vlTurned[2], vlTurned[2]))));
   #if (defined(VL_CUT) && !defined(VL_SOWN)) || defined(VL_SOFT)
-  vVlNormal = normalize(vec3(1.0, 0.5, 1.0) * normalize(vlTurned[1]) + 1e-4);            // a card takes the light as the crown it stands on does, not as a card
+  if (floor(vlAux.z + 0.5) != ${FINISH.spray}.0) vVlNormal = normalize(vec3(1.0, 0.5, 1.0) * normalize(vlTurned[1]) + 1e-4);            // a card takes the light as the crown it stands on does, not as a card (a rope of water is round)
   #endif
 }
 #else
@@ -230,9 +241,6 @@ vVlNormal = mat3(modelMatrix) * objectNormal;
 transformed = (vlTurn * vec4(transformed, 1.0)).xyz;
 #endif
 vVl = vlAux;
-#if !defined(USE_INSTANCING) && !defined(VL_PARTS)
-if (floor(vVl.z + 0.5) == ${FINISH.hill}.0 && length(position.xz - vec2(0.0, 50.0)) > 288.0) vVlNormal = vec3(0.0, 1.0, 0.0);      // the far ranges are painted: their facets take no sun of their own
-#endif
 #ifndef VL_PARTS
 #ifdef USE_INSTANCING
 {
@@ -271,13 +279,16 @@ uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 v
     // Most of the room's lamps do not reach the town. What a lamp out of range adds is nothing, so its sum is skipped.
     // Round the back of the rotunda the engine's pool still holds the room's own lamps, a wall away: none of them comes through it. The
     // lamp the visitor carries is out here with them.
-    let lights = 'bool vlBehind = vVlPos.z < 15.3 && dot(vVlPos.xz, vVlPos.xz) > 225.0;\n' + THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible && directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,');
+    let lights = 'bool vlBehind = vVlPos.z < 15.3 && dot(vVlPos.xz, vVlPos.xz) > 225.0;\n#ifndef VL_DAY\nbool vlByWell = distance(vVlPos.xz, VL_WELL.xz) < 13.0; vec3 vlWellAt = (viewMatrix * vec4(VL_WELL, 1.0)).xyz;\n#endif\n' + THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible && directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,');
     lights = need(lights, 'getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
 #ifdef VL_DAY
 directLight.color *= vlSun * (dot(vVlNormal, vlSunDir) > -0.25 ? vlShade(normalize(vVlNormal)) : 0.0)${o.parts ? '' : ' * smoothstep(-0.02, 0.10, dot(normalize(vVlNormal), vlSunDir) + (vlThin > 0.0 ? 1.0 : 0.0))'};
 #endif`);
     lights = need(lights, 'getPointLightInfo( pointLight, geometryPosition, directLight );', `getPointLightInfo( pointLight, geometryPosition, directLight );
-if (vlBehind && directLight.visible) { vec3 vlFrom = cameraPosition + inverseTransformDirection(pointLight.position, viewMatrix) * length(pointLight.position); if (dot(vlFrom.xz, vlFrom.xz) < 225.0) directLight.color = vec3(0.0); }`);
+if (vlBehind && directLight.visible) { vec3 vlFrom = cameraPosition + inverseTransformDirection(pointLight.position, viewMatrix) * length(pointLight.position); if (dot(vlFrom.xz, vlFrom.xz) < 225.0) directLight.color = vec3(0.0); }
+#ifndef VL_DAY
+if (vlByWell && directLight.visible && distance(pointLight.position, vlWellAt) < 0.2) directLight.color *= vlOver(vVlPos);
+#endif`);
     lights = need(lights, 'getSpotLightInfo( spotLight, geometryPosition, directLight );', `getSpotLightInfo( spotLight, geometryPosition, directLight );
 if (vlBehind) directLight.color = vec3(0.0);`);
     // On figures a lamp is nearer white than on stone, as the eye takes it: under the lantern's own
@@ -337,7 +348,7 @@ directLight.color = vlPale(directLight.color);`);
     f = need(f, '#include <tonemapping_fragment>', '#include <tonemapping_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, vlPaint * max(vlLit, 1.0), min(vlLit, 1.0));');
     // The room's air is thick for a room: over a town it was whole at the hills, which stood there in its
     // colour and none of their own. Thinner, and never more than a third. A light carries further yet.
-    f = need(f, '#include <fog_fragment>', need(THREE.ShaderChunk.fog_fragment, 'fogColor, fogFactor', 'fogColor, min(1.0 - pow(1.0 - fogFactor, 0.35), floor(vVl.z + 0.5) == ' + FINISH.hill + '.0 ? 0.14 : 0.34) * (1.0 - 0.6 * min(vlLit, 1.0))'));
+    f = need(f, '#include <fog_fragment>', need(THREE.ShaderChunk.fog_fragment, 'fogColor, fogFactor', 'fogColor, min(1.0 - pow(1.0 - fogFactor, 0.35), floor(vVl.z + 0.5) == ' + FINISH.hill + '.0 ? 0.20 : 0.34) * (1.0 - 0.6 * min(vlLit, 1.0))'));
     shader.fragmentShader = f;
   };
   return m;

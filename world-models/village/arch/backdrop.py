@@ -1,5 +1,5 @@
 # What stands beyond the piazza (SPEC.md: world frame): the cardo's paving and the masses of its house fronts, the gate
-# and the town wall at z = 152, walls west and north, the aqueduct along x = 58, two rings of hills. Nobody walks
+# and the town wall at z = 152, walls west and north, the aqueduct along x = 58, a ring of hills. Nobody walks
 # here in this step, so it is massing: only the faces that look toward the town are made.
 import math
 import os
@@ -133,19 +133,22 @@ for i in range(24):
     ring = [(r * math.sin(math.tau * k / 24), G - 0.62, 50 + r * math.cos(math.tau * k / 24)) for r, k in ((60, i), (60, j), (240, j), (240, i))]
     m.face('paint-grass', ring, (0, 1, 0), m.jitter(0.06))
 
-# The hills: a near range and two far ones, each a strip of facets with an uneven crest; the far ones have peaks.
-for mat, r0, r1, h0, h1, n, phase in (('paint-hillFar', 312, 327, 34, 88, 176, 1.9), ('paint-hillFar', 293, 307, 20, 52, 176, 0.7), ('paint-hill', 205, 285, 12, 34, 44, 2.1)):
-    crest = [h0 + (h1 - h0) * (0.5 + 0.3 * math.sin(3 * math.tau * i / n + phase) + 0.2 * math.sin(7 * math.tau * i / n + 2 * phase)) for i in range(n)]
-    if n > 44:
-        crest = [h0 + (h1 - h0) * (0.42 * (0.5 + 0.5 * math.sin(3 * math.tau * i / n + phase)) + 0.36 * (1 - abs(math.sin(5 * math.pi * i / n + phase))) + 0.22 * (1 - abs(math.sin(13 * math.pi * i / n + 3 * phase)))) + 0.10 * (h1 - h0) * (abs(math.sin(23 * math.pi * i / n + phase)) - 0.5) + 0.05 * (h1 - h0) * math.sin(i * 2.7 + phase) + 0.03 * (h1 - h0) * math.sin(i * 4.9) for i in range(n)]      # all of it inside the sky's own stars, which stand 380 m from the room
-    foot = [r0 * (1 + 0.05 * math.sin(5 * math.tau * i / n + phase)) for i in range(n)]
-    at = lambda r, y, i: (r * math.sin(math.tau * i / n), G + y, 50 + r * math.cos(math.tau * i / n))
-    for i in range(n):
-        j = (i + 1) % n
-        rows = [(at(foot[k], -0.5, k), at((foot[k] + r1) / 2, crest[k] * (0.72 if k % 2 else 0.6), k + 0.18), at(r1, crest[k], k)) for k in (i, j)]
-        for low in (0, 1):
-            a, b, c, d = rows[0][low], rows[1][low], rows[1][low + 1], rows[0][low + 1]
-            for t in ((a, b, d), (b, c, d)):
-                m.face(mat, t, (-a[0], 60, 50 - a[2]), m.jitter(0.015))
+# The near hills: one slope round the whole country, folded into spurs, its crest uneven. The mountains behind it are the
+# engine's (src/world/village/distance.js). world-models/town/detail.py stands trees and farms on this slope and has the same numbers.
+def slope(a, t):
+    """(metres out from the piazza, metres up) at bearing a, in turns, and t of the way up."""
+    w = math.tau * a
+    crest = 12.5 + 22 * (0.5 + 0.3 * math.sin(3 * w + 2.1) + 0.2 * math.sin(7 * w + 4.2)) + 1.9 * math.sin(17 * w + 1.0) + 1.1 * math.sin(31 * w + 4.0 * t)
+    fold = 0.62 * math.sin(19 * w + 1.3 + 2.2 * t + math.sin(6 * w)) + 0.38 * math.sin(43 * w + 3.1 * t + 2.0 * math.sin(5 * w))
+    foot = 205 * (1 + 0.05 * math.sin(5 * w + 2.1))
+    return foot + (285 - foot) * t, -0.5 + crest * t * (1.42 - 0.42 * t) * (1 + 0.30 * fold * (1 - 0.72 * t))
+
+
+N, ROWS = 126, (0.0, 0.12, 0.27, 0.44, 0.62, 0.81, 1.0)
+for i in range(N):
+    for t0, t1 in zip(ROWS, ROWS[1:]):
+        a, b, c, d = [(r * math.sin(math.tau * k), G + y, 50 + r * math.cos(math.tau * k)) for k, (r, y) in ((k, slope(k, t)) for k, t in ((i / N, t0), ((i + 1) / N, t0), ((i + 1) / N, t1), (i / N, t1)))]
+        for tri in ((a, b, d), (b, c, d)):
+            m.face('paint-hill', tri, (-a[0], 60, 50 - a[2]))
 
 m.finish({'steps': ((0, 1.6, 31), (0, 5, 120), 55), 'east': ((10, 1.15, 45), (58, 6, 20), 60), 'above': ((-60, 90, 10), (0, 0, 110), 55)}, reach=1.6, ground=GROUND - 0.05, rays=24, size=80.0)

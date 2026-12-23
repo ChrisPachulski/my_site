@@ -14,7 +14,7 @@ export const PAINT = {
     wood: ['#7a5a3c', 0.8, 0], void: ['#3a2f28', 1, 0], inlay: ['#8d7d55', 0.6, 0],
     awningViolet: ['#7a3fb0', 0.8, 0], awningCream: ['#f1e6c8', 0.8, 0], awningRed: ['#a8402e', 0.8, 0],
     water: ['#6fb3c8', 0.15, 0], cypress: ['#2f4a2e', 0.9, 0], pine: ['#3f6a3a', 0.9, 0], olive: ['#7d8f5a', 0.9, 0], trunk: ['#6b5038', 0.9, 0],
-    grass: ['#a9b77a', 1, 0], dirt: ['#cdb98f', 1, 0], hill: ['#b5bd86', 1, 0], hillFar: ['#c7ceae', 1, 0],
+    grass: ['#a9b77a', 1, 0], dirt: ['#cdb98f', 1, 0], hill: ['#b5bd86', 1, 0],
     iron: ['#55524e', 0.5, 0], bronze: ['#9a7436', 0.45, 0], clay: ['#b7714a', 0.85, 0], gold: ['#e0b23c', 0.4, 0], bread: ['#d9a55a', 0.9, 0],
     fruit: ['#c7452f', 0.7, 0], fruitGold: ['#e0b23c', 0.7, 0], dark: ['#2e2a28', 0.9, 0], white: ['#f4f1ea', 0.8, 0], horn: ['#e8dcc0', 0.6, 0],
   },
@@ -25,7 +25,7 @@ export const PAINT = {
     wood: ['#3a2a22', 0.8, 0], void: ['#0d0b14', 1, 0], inlay: ['#2fe3e6', 0.6, 1.0],
     awningViolet: ['#5a2d8a', 0.8, 0], awningCream: ['#2b6f78', 0.8, 0], awningRed: ['#7a2a2a', 0.8, 0],
     water: ['#2fe3e6', 0.15, 0.5], cypress: ['#15262a', 0.9, 0], pine: ['#1a2e30', 0.9, 0], olive: ['#2a3a3a', 0.9, 0], trunk: ['#2a2020', 0.9, 0],
-    grass: ['#1c2632', 1, 0], dirt: ['#262431', 1, 0], hill: ['#171826', 1, 0], hillFar: ['#1d1e30', 1, 0],
+    grass: ['#1c2632', 1, 0], dirt: ['#262431', 1, 0], hill: ['#171826', 1, 0],
     iron: ['#3a3a44', 0.45, 0], bronze: ['#7a5c30', 0.45, 0], clay: ['#5a3c34', 0.85, 0], gold: ['#e0b23c', 0.35, 0.05], bread: ['#b98a4a', 0.9, 0],
     fruit: ['#2fe3e6', 0.3, 1.2], fruitGold: ['#ff4fc0', 0.3, 1.2], dark: ['#15131c', 0.9, 0], white: ['#e8e4dc', 0.8, 0], horn: ['#e8dcc0', 0.6, 0],
   },
@@ -43,7 +43,7 @@ export const GLOW = {
 // storyboard's amber windows lemon. Paler, they stay lamplight and stay out of it. By day the open
 // ground, lit whole by sun and sky, went to cream: deeper greens come out as the board's.
 export const TUNED = {
-  day: { 'paint-hill': ['#5d693f', 1, 0], 'paint-hillFar': ['#7488a0', 1, 0], 'paint-grass': ['#82904f', 1, 0] },
+  day: { 'paint-hill': ['#64694a', 1, 0], 'paint-grass': ['#666a48', 1, 0] },
   night: { 'glow-window': ['#e3b988', 0.9, 0.92], 'glow-lantern': ['#ffd9a8', 0.9, 1.0], 'glow-ember': ['#f0682c', 0.9, 1.0] },
 };
 // The lights the night adds: a pooled point light at every lamp the town's models list (lantern, and
@@ -158,7 +158,7 @@ export const TOWN = {
   'lit-ember': ['#ffb060', '#ffb060', 'flame', 1, 1.35],
   'lit-violet': ['#3a3344', '#c184ff', 'flat', 0, 1.4],
   'lit-cyan': ['#8fc7d8', '#7ff0ff', 'flat', 0, 1.4],
-  'lit-water': ['#8fc0d8', '#63dfe8', 'water', 0, 0.75],
+  'lit-water': ['#8fc0d8', '#4fcfda', 'water', 0, 0.62],
   'lit-wisp': ['#f4efe4', '#fff6c8', 'flat', 0, 1.5],
   'lit-eye': ['#0e0c0c', '#ffd24a', 'flat', 0, 1.8],
   'lit-seal': ['#a48440', '#efe0ff', 'seal', 0, 1.3],

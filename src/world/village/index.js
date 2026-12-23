@@ -34,9 +34,10 @@ import { placeSign, postOf, titled } from './posts.js';
 import { LIGHT, TOWN } from './paint.js';
 import { DOOR, FOLK, height, makeGround, outside } from './ground.js';
 import { makeCompanion } from './companion.js';
-import { divide, gather, lays, painter, unstep } from './batch.js';
-import { BODIES, LAMP_ROOM, gridOver, lampGrid, villageMaterial } from './material.js';
-import { FINISH, TABLED } from './finish.js';
+import { divide, gather, lays, painter, smoothed, unstep } from './batch.js';
+import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampGrid, villageMaterial } from './material.js';
+import { FINISH } from './finish.js';
+import { clouds, ranges } from './distance.js';
 import { makeFigure } from './figures.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
@@ -53,7 +54,7 @@ const MOON = new Float32Array([-0.62, 0.64, 0.45]);                   // toward 
 // shut: what is left of the fill where no sky is seen.
 const OPEN = {
   day: { sun: ['#fff3e6', 1.0], sky: ['#b4cdf4', 1.12], earth: ['#d2c2a8', 0.9], room: [0, 0.1], shut: ['#c4ac92', 0.38] },
-  night: { sun: ['#cfd0ea', 3.7], sky: ['#8086b0', 1.35], earth: ['#74687e', 0.95], room: [0.12, 0.4], shut: ['#a094b0', 0.30] },
+  night: { sun: ['#cfd0ea', 3.7], sky: ['#7f86b8', 2.0], earth: ['#74687e', 1.5], room: [0.12, 0.4], shut: ['#a094b0', 0.36] },
 };
 // What wet stone, water and glass show of the sky (finish.js MIRROR): by day the horizon and the zenith, after hours the
 // aurora's three bands; and how strongly.
@@ -69,7 +70,7 @@ const ROAMS = ['vlShadow', 'vlShadowM', 'vlLampAt', 'vlLampOf', 'vlCell', 'vlGri
 const LAMP_SKIP = /^(table-|wisps)/;                                 // a candle on a table, a wisp: they glow, and light nothing
 const CASTS = new Set(['porch', 'drum', 'middle', 'west', 'east', 'south']);
 const FAR = ['backdrop'];                                            // what is behind the houses, painted by paint-<key>
-const COUNTRY = /^paint-(hill|hillFar|grass)$/;                       // and what of that is past the wall: the rest stands in for the districts until they are here
+const COUNTRY = /^paint-(hill|grass)$/;                       // and what of that is past the wall: the rest stands in for the districts until they are here
 const files = (mode) => ['town-shell', 'town-' + mode, ...FAR];      // a visitor in one register fetches nothing of the other's dressing
 /* global __VILLAGE_MODELS__ */
 const rawOf = (name) => 'world/village/' + name + '.glb';
@@ -304,7 +305,7 @@ async function build(ctx, world) {
       const seen = new THREE.Vector3(...at);
       const pos = seen.clone();
       if (whose === 'mensa') pos.add(world3.set(-1.3, 1.5, 0));         // over the hoard, not in the drake that lies on it
-      if (kind === 'fountain') pos.y = GROUND + 2.3;                 // under the big bowl: at the water it lit half the pedestal
+      if (kind === 'fountain') pos.y = WELL_LIGHT;                 // under the big bowl: at the water it lit half the pedestal
       if (kind === 'ember' && (whose === 'forge' || whose === 'oven')) pos.x -= 1.1;     // a hearth's light stands out of its mouth: at the coals it burnt the hearth's own walls white
       const before = list.length;
       light(kind, whose + '@' + at[0] + ',' + at[2], pos, seen, list);
@@ -332,7 +333,7 @@ async function build(ctx, world) {
       if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) massOf(top.name).add(o, o.matrixWorld, paintOf(o)); });
       else top.traverse((o) => {
         if (!o.isMesh) return;
-        if (COUNTRY.test(o.userData.paint ?? o.material.name)) massOf('far').add(o, o.matrixWorld, farOf(o));
+        if (COUNTRY.test(o.userData.paint ?? o.material.name)) massOf('far').add(/hill$/.test(o.userData.paint ?? o.material.name) ? smoothed(ctx, o) : o, o.matrixWorld, farOf(o));
         else for (const [key, some] of divide(ctx, o, (x, z) => ((x > 4.6 && x < 17 && z > 117 && z < 136.6) || (x < -4.6 && x > -13.5 && z > 137 && z < 147.6) ? '' : districtOf(x, z)))) if (key) massOf('until-' + key).add(some, o.matrixWorld, farOf(o));     // where it has a house the garden is, and the dovecote: their own stand-ins do
       });
     }
@@ -475,7 +476,8 @@ async function build(ctx, world) {
 
   // ---- the air round the lights, the blind, the sign ----
 
-  group.add(...(day ? [clouds(ctx, sun, table)] : [halos(ctx, glows), beam(ctx)]));
+  const distance = [await ranges(ctx, table, toSun, pace), ...(day ? [await clouds(ctx, table, toSun, pace)] : [])];
+  group.add(...distance.map((d) => d.mesh), ...(day ? [] : [halos(ctx, glows), beam(ctx)]));
   const blinds = blind(ctx);
   group.add(...blinds);
   const board = postSign(ctx);
@@ -679,6 +681,7 @@ async function build(ctx, world) {
     dispose() {
       gone = true;
       for (const s of stages) s.depth?.dispose();
+      for (const d of distance) d.dispose();
       table.dispose();
       apron.visible = true;
       if (sky) sky.value = 0;
@@ -868,41 +871,6 @@ function beam({ THREE, rig }) {
   }));
   m.name = 'village-beam';
   m.renderOrder = -10.6;
-  return m;
-}
-
-// By day, fair-weather cloud over the open country, thicker toward the hills. The sky itself is the room's (sky.js).
-// Drawn after the town, so only what sky is left pays for it, and before the blind is taken out; with the halos'
-// reason for staying out of the transparent list.
-function clouds({ THREE }, sun, table) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(385, 48, 16, 0, Math.PI * 2, 0, Math.PI * 0.497), new THREE.ShaderMaterial({
-    uniforms: { sun: { value: sun.clone().normalize() }, vlTable: { value: table.texture } },
-    vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 sun; varying vec3 vAt;${TABLED}
-float puff(vec2 p) { float s = 0.0; float a = 0.5; for (int i = 0; i < 5; i++) { float n = vlN2(p); s += a * (i < 2 ? n : 0.25 + abs(2.0 * n - 1.0) * 0.72); p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.13 + 4.7; a *= 0.52; } return s; }      // heaps, not smears: past the first two the noise is folded
-void main() {
-  vec3 d = normalize(vAt);
-  vec2 p = d.xz / (d.y + 0.13) * 1.55 + 2.6;
-  vec2 w = p + 0.55 * (vec2(vlN2(p * 0.9), vlN2(p * 0.9 + 31.0)) - 0.5);
-  float body = puff(w);
-  float cover = 0.545 + 0.07 * vlN2(p * 0.45 + 9.0);
-  float a = smoothstep(cover, cover + 0.12, body);
-  float lit = clamp(0.62 + 3.2 * (body - puff(w + normalize(sun.xz) * 0.10)) - 0.5 * smoothstep(cover + 0.05, cover + 0.34, body), 0.0, 1.0);      // white at the edge toward the sun, grey where it is deep
-  vec3 c = mix(vec3(0.60, 0.63, 0.69), vec3(0.97, 0.95, 0.91), lit);
-  float near = pow(max(dot(normalize(d.xz + 1e-4), normalize(sun.xz)), 0.0), 3.0) * exp(-d.y * 5.0);
-  vec3 air = mix(mix(vec3(0.34, 0.50, 0.68), vec3(0.66, 0.62, 0.54), 0.5 * near), vec3(0.055, 0.17, 0.42), pow(clamp(d.y * 1.25, 0.0, 1.0), 0.62));   // the room's sky goes grey toward the ground
-  float veil = mix(0.94, 0.72, smoothstep(0.0, 0.6, d.y)); a *= 0.84 * smoothstep(0.02, 0.16, d.y);
-  float both = 1.0 - (1.0 - a) * (1.0 - veil);
-  gl_FragColor = vec4((c * a + air * veil * (1.0 - a)) / both, both);
-  #include <colorspace_fragment>
-  gl_FragColor.rgb += (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) - 0.5) / 160.0;      // so its blue does not go down in steps
-}`,
-    blending: 5, blendSrc: 204, blendDst: 205,                        // three's CustomBlending, SrcAlphaFactor and OneMinusSrcAlphaFactor, which rig.js does not hand on
-    side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false,
-  }));
-  m.name = 'village-clouds';
-  m.renderOrder = -10.6;
-  m.frustumCulled = false;
   return m;
 }
 
