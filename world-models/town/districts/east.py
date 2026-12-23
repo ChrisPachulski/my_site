@@ -8,6 +8,7 @@
 #   cast(lay)  {figure id: what forecourt.cast() gives for one}: who stands here in a register (the ids are districts/east.js's)
 import civic
 import tkit
+from districts import east_cast, east_stage, east_water, east_yards
 
 HOME = {name: 'east' for name in ('aqueduct', 'odeon')}
 
@@ -19,12 +20,20 @@ def channel_light():
     return m
 
 
+def low_walls():
+    """civic.py's low walls under the arches, their stones merged: laid, each had one shade for the whole of it, and its foot in the ground made that black."""
+    m = civic.arch_walls()
+    m.parts['shell', 'stone-tufa'] = [tkit.geo(tkit.dice(tkit.block(-2.25, 2.25, -0.02, 1.05, -0.24, 0.24, bevel=0), 1.5)).xf(tkit.shift(-93 + 6.2 * (i + 0.5), 0, 0)) for i in range(30)]
+    return m
+
+
 def own():
     return [
-        (civic.arch_walls(), tkit.place(57.4, 0, 59.0, 90), None, 'arch-walls'),
+        (low_walls(), tkit.place(57.4, 0, 59.0, 90), None, 'arch-walls'),
         (channel_light(), tkit.shift(0, 0, 0), 'night', 'aqueduct'),
+        *east_stage.all_(), *east_water.all_(), *east_yards.all_(),
     ]
 
 
 def cast(layer):
-    return {}
+    return east_cast.cast(layer)

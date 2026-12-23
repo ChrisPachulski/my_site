@@ -28,6 +28,23 @@ def _run(profile, pts, side=-1):
     return loft(rings)
 
 
+def _lighter(bm, share):
+    """A shape with that share of its triangles, the flattest given up first."""
+    mesh = tkit.mesh_from(geo(bm), 'lighter')
+    o = bpy.data.objects.new('lighter', mesh)
+    bpy.context.scene.collection.objects.link(o)
+    m = o.modifiers.new('thin', 'DECIMATE')
+    m.ratio = share
+    done = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    out = bmesh.new()
+    out.from_mesh(done)
+    out.transform(tkit.kit.TO_BLENDER.to_4x4().inverted())
+    bpy.data.objects.remove(o)
+    bpy.data.meshes.remove(mesh)
+    bpy.data.meshes.remove(done)
+    return geo(out)
+
+
 def odeon():
     """The small theatre. The orchestra's centre is the origin; the seats rise on the +z side and
     the stage stands across -z, facing them. Five tiers in four wedges, a stage with niches along its front, a
@@ -70,7 +87,9 @@ def odeon():
             in_blocks('stone-travertine', [(r0 + 0.10, y0 - 0.1), (r0 + 0.10, y0 + 0.14), (r0 + 0.045, y0 + 0.27), (r0 - 0.01, y0 + 0.315), (r0 - 0.03, y0 + 0.36), (r0 - 0.02, y1 - 0.015), (r0 + 0.01, y1), (r0 + 0.46, y1), (r0 + 0.48, y1 - 0.03), (r0 + tread + 0.12, y1 - 0.03), (r0 + tread + 0.12, y0 - 0.1)], 14 + 2 * k, bend=3 if k < 2 else 2)
         m.anchor('seat%d' % k, 0, rise * (k + 1), r0 + 0.45, 180)
     rb, top = R0 + tread * tiers, rise * tiers
-    m.add('stone-tufa', tkit.dice(half_ring([(rb, -0.1), (rb + 0.7, -0.1), (rb + 0.7, top + 1.14), (rb, top + 1.14)], n=24), 2.4))
+    m.add('stone-tufa', tkit.dice(half_ring([(rb, -0.1), (rb + 0.7, -0.1), (rb + 0.7, top + 1.14), (rb, top + 1.14)], -90.5, 90.5, 24), 2.4))
+    if not web():                                                     # strips up the wall behind the top row, between a foot and the coping
+        m.add('stone-travertine', scatter(geo(block(-0.20, 0.20, top + 0.2, top + 1.14, rb - 0.055, rb + 0.05, bevel=0.012)), [place(0, 0, 0, -75 + 30 * k) for k in range(6)]))
     in_blocks('stone-travertine', [(rb + 0.1, top - 0.02), (rb - 0.05, top - 0.02), (rb - 0.05, top + 0.18), (rb - 0.02, top + 0.24), (rb + 0.1, top + 0.24)], 18)              # a foot to lean the heels on
     in_blocks('stone-travertine', [(rb + 0.68, -0.1), (rb + 0.80, -0.1), (rb + 0.80, 0.42), (rb + 0.74, 0.50), (rb + 0.68, 0.50)], 18)
     in_blocks('stone-travertine', [(rb - 0.03, top + 1.12), (rb - 0.05, top + 1.17), (rb - 0.13, top + 1.24), (rb - 0.13, top + 1.33), (rb - 0.08, top + 1.38), (rb + 0.78, top + 1.38), (rb + 0.83, top + 1.33), (rb + 0.83, top + 1.24), (rb + 0.75, top + 1.17), (rb + 0.73, top + 1.12)], 18)
@@ -142,7 +161,7 @@ def odeon():
     xs = [-5.6, -2.4, -1.5, 1.5, 2.4, 5.6]
     col = tkit.column(3.4, 0.2, 16, 'corinth')
     at = [place(x, SH, fz + 0.55) for x in xs]
-    m.add('stone-marble', scatter(merge([geo(col['base']), geo(col['capital'])]), at))
+    m.add('stone-marble', scatter(merge([geo(col['base']), _lighter(col['capital'], 0.62)]), at))
     m.add('stone-granite', scatter(geo(col['shaft']), at))
     at2 = [place(x, E1 + 0.72, fz + 0.50) for x in xs]
     h2 = E2 - E1 - 0.72                                               # the upper order, small and far: its mouldings are few
@@ -210,7 +229,7 @@ def odeon():
     if web():
         for k in range(9):                                            # after hours: lamps along the stage's lip
             m.add('lit-violet', ball(0.1, (-SW / 2 + 0.6 + (SW - 1.2) * k / 8, SH + 0.14, z1 - 0.2), 1), 'night')
-    m.light((0, SH + 3.0, z1 + 0.6), 'lit-violet', 900.0, 0.5, 'night')
+    m.light((0, SH + 3.0, z1 + 0.6), 'lit-violet', 480.0, 0.5, 'night')
     m.light((0, 2.0, 2.0), 'lit-violet', 220.0, 0.5, 'night')
     m.anchor('stage', 0, SH + 0.05, (z0 + z1) / 2 + 0.3, 0)
     for k, (a, tier) in enumerate(((-30, 1), (-18, 3), (22, 2), (34, 4), (-58, 2), (60, 3))):
