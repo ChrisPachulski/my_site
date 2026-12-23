@@ -745,6 +745,22 @@ Nine posts are kept here, and `tests/unit/village-west.test.mjs` names them. Fou
 
 The files are within 2 kB of the 800 kB a register that the builder allows. The three trees' leaves are 110 kB of it and come from `flora.py`.
 
+**The east** (`districts/east.js`). Three places: the odeon (its building is `odeon()` in `places.py`), the water side, where the aqueduct
+(`civic.py`) is tapped into a tank with four lions, a trough, a gutter and two clocks, and the yards behind the smithy, the counting house and
+the bakery. What stands there besides is in files beside `east.py`:
+
+| | |
+|---|---|
+| `east_stage.py` | on and round the odeon: masks and altars in the stage front, statues, the painted scene, cushions, masts, the players' store against its back |
+| `east_water.py` | the tank and its fall, the plumber's pipes, the gutter, the sundial and water clock with its own little channel |
+| `east_yards.py` | the flagged way, wood and coal, the kitchen garden, washing, the masons' scaffold, climbers, grass and bushes |
+| `east_cast.py` | the five who are met, by day and after hours. `SPOTS` there and `cast` in `east.js` hold the same places: change both |
+| `east_parts.py` | what those share: a piece made once and laid many times (`once`), a bush, a drift of grass, a lantern |
+
+The district is close to its 800 kB a register: a thing used three times or more goes through `scatter`, which stores it once. Those on the seats
+sit on the second row with their feet on the first: `seated()` in `east_cast.py` bends the legs for the 0.42 m between rows. Why each post
+is where it is stands beside its line in `posts`.
+
 **What is not drawn** (`sight.js`). Outdoors, from the visitor's place: what stands wholly behind a house (`HIDES`, `hides`); what would be a
 few pixels; tile by tile roofs past 70 m, which become their plain slopes; half of each tree's leaves past 60 m, or past 30 m from up on the wall. The room, through its door, goes
 the same way when a house hides the doorway, and round the back of the rotunda.
@@ -833,6 +849,8 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
   how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
 - `node scripts/shoot-village.mjs <dir>`: the forecourt's twenty-two stands and the districts' (`--district <id>` for one's) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
+  triangles, for a person to judge; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
+- `tests/unit/village-east.test.mjs`: that each of the east's posts has its thing or figure, and that the built files hold everybody, in node.
 - `tests/unit/village.test.mjs`: the ground and the companion, that the models' figures stand where the plan has them, and that every figure and thing has a post, in node.
 
 Measured on the dev server, 2026-12-23, at 2576 x 1079, from `look-back`: 261 draw calls and 1,011,491 triangles by day, 230 and

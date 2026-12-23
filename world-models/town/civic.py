@@ -612,30 +612,55 @@ def gate():
     return m
 
 
+def faces_of(bm, want):
+    """A shape's faces whose normals want() passes, turned outward first: the rest are inside something."""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not want(f.normal)], context='FACES')
+    for f in bm.faces:
+        f.material_index = tkit.OPEN
+    return geo(bm)
+
+
 def aqueduct(length=186.0, span=6.2, height=11.0):
-    """The aqueduct, in its own frame: it runs along x, the channel on top. Piers with imposts,
-    brick arches, a string under the channel, water in the channel."""
+    """The aqueduct, in its own frame: it runs along x, the channel on top. One bay laid over and over: a pier on a
+    stone foot, a moulded impost, an arch of wedge stones through the whole thickness, a string under the channel, and
+    the channel's walls with their capping slabs. Water in the channel. The site asks for it at the web's level
+    (export_site.py); laid by the bay, this is as light as that was."""
     m = tkit.Model('aqueduct')
     n = int(length / span)
     span = length / n
     thick = 2.2
-    spring = height - 2.2 - (span - 1.8) / 2
-    ops = [{'u': span * (i + 0.5), 'w': span - 1.8, 'y0': 0.0, 'y1': spring, 'arch': True} for i in range(n)]
-    for yaw in (0,):
-        G = shift(-length / 2, 0, thick / 2)
-        m.add('stone-tufa', geo(parts.wall(length, -0.4, height - 1.2, thick, ops)).xf(G))
-        for face, Gf in ((0, G), (1, place(0, 0, 0, 180) @ shift(-length / 2, 0, thick / 2))):
-            for o in ops:
-                parts.arch_dress(m, Gf, o, depth=0.5 if face else thick - 0.5, mat='stone-brick', thick=0.5)
-    for i in range(n + 1):
-        x = -length / 2 + span * i
-        m.add('stone-travertine', block(x - 1.05, x + 1.05, -0.3, 0.7, -thick / 2 - 0.15, thick / 2 + 0.15, bevel=0.04))
-        if not web():
-            m.add('stone-tufa', block(x - 0.5, x + 0.5, 0.7, spring - 0.2, -thick / 2 - 0.28, thick / 2 + 0.28, bevel=0.05))   # a pilaster strip up each pier
-    prof = [(0, height - 1.25), (0.16, height - 1.25), (0.28, height - 1.1), (0.28, height - 0.95), (0, height - 0.95)]
+    r = (span - 1.8) / 2
+    spring = height - 2.2 - r
+    ends = [-length / 2 + span * i for i in range(n + 1)]
+    mids = [-length / 2 + span * (i + 0.5) for i in range(n)]
+    # the wall over an arch, its hole wider than the arch: the wedge stones line it
+    ring = r + 0.30
+    seg = 7                                                           # behind the wedge stones, all but its corners
+    head = [(-span / 2, height - 1.2), (-span / 2, spring), (-ring, spring)] + [(-ring * math.cos(math.pi * i / seg), spring + ring * math.sin(math.pi * i / seg)) for i in range(1, seg)] + [(ring, spring), (span / 2, spring), (span / 2, height - 1.2)]
+    # Not laid: a piece that is laid has one shade, and these are half in the arch's own. Only the faces that show.
+    m.add('stone-tufa', merge([faces_of(prism(head, -thick / 2, thick / 2, 'z'), lambda v: abs(v.z) > 0.9).at(x) for x in mids]))
+    m.add('stone-tufa', merge([faces_of(tkit.dice(block(-0.9, 0.9, 0.6, spring - 0.2, -thick / 2, thick / 2, bevel=0.0), 2.4), lambda v: abs(v.y) < 0.9).at(x) for x in ends]))
+    stones = 15
+    a = math.pi / stones
+    for turn_ in (0, 1):                                              # every other stone a finger prouder and longer: that is how the joints show
+        q1, w1 = r + (0.60, 0.53)[turn_], thick / 2 + (0.085, 0.055)[turn_]
+        wedge = [(q * math.sin(t), q * math.cos(t)) for q, t in ((r - 0.012 * turn_, -a / 2), (r - 0.012 * turn_, a / 2), (q1, a / 2), (q1, -a / 2))]
+        m.add('stone-travertine', scatter(geo(prism(wedge, -w1, w1, 'z')), [shift(x, spring, 0) @ tkit.rot('z', 90 - 180 * (k + 0.5) / stones) for x in mids for k in range(turn_, stones, 2)]))
+    # the pier's foot, its impost, and the strip up its face
+    foot_ = join(block(-1.12, 1.12, -0.3, 0.34, -thick / 2 - 0.22, thick / 2 + 0.22, bevel=0.04), block(-1.0, 1.0, 0.34, 0.62, -thick / 2 - 0.12, thick / 2 + 0.12, bevel=0.05))
+    m.add('stone-travertine', scatter(geo(foot_), [shift(x, 0, 0) for x in ends]))
+    imp = tkit.ring_moulding([(-0.3, spring - 0.34), (0.02, spring - 0.34), (0.05, spring - 0.28), (0.10, spring - 0.22), (0.17, spring - 0.18), (0.17, spring - 0.06), (0.13, spring), (-0.3, spring)], -0.9, 0.9, -thick / 2, thick / 2)
+    m.add('stone-travertine', scatter(geo(imp), [shift(x, 0, 0) for x in ends]))
+    strip = join(block(-0.36, 0.36, 0.62, height - 1.42, -thick / 2 - 0.13, thick / 2 + 0.13, bevel=0.0), block(-0.44, 0.44, height - 1.62, height - 1.36, -thick / 2 - 0.19, thick / 2 + 0.19, bevel=0.02))
+    m.add('stone-tufa', scatter(geo(strip), [shift(x, 0, 0) for x in ends]))
+    prof = [(0, height - 1.36), (0.14, height - 1.36), (0.17, height - 1.27), (0.30, height - 1.16), (0.30, height - 1.0), (0.24, height - 0.95), (0, height - 0.95)]
     m.add('stone-travertine', tkit.ring_moulding(prof, -length / 2, length / 2, -thick / 2, thick / 2))
     for s in (-1, 1):
-        m.add('stone-tufa', block(-length / 2, length / 2, height - 1.2, height, s * thick / 2 - (0.45 if s > 0 else 0), s * thick / 2 + (0.45 if s < 0 else 0), bevel=0.03))
+        m.add('stone-tufa', block(-length / 2, length / 2, height - 1.2, height - 0.12, s * thick / 2 - (0.45 if s > 0 else 0), s * thick / 2 + (0.45 if s < 0 else 0), bevel=0))
+    slab_ = geo(block(-0.60, 0.60, height - 0.12, height + 0.04, -0.34, 0.34, bevel=0.0))
+    rr = tkit.rng('capping')
+    m.add('stone-travertine', scatter(slab_, [shift(-length / 2 + 1.24 * (i + 0.5), 0.035 * rr.random(), s * (thick / 2 - 0.22)) for i in range(int(length / 1.24)) for s in (-1, 1)]))
     m.add('stone-tufa', block(-length / 2, length / 2, height - 1.2, height - 0.75, -thick / 2 + 0.4, thick / 2 - 0.4, bevel=0))
     m.add('lit-water', block(-length / 2, length / 2, height - 0.75, height - 0.3, -thick / 2 + 0.45, thick / 2 - 0.45, bevel=0))
     for i in range(0, n, 5):

@@ -13,106 +13,224 @@ import tkit
 from tkit import TAU, RAD, ball, block, box, cone, cylinder, geo, join, lathe, loft, merge, move, place, prism, scatter, shift, tube, turn, web
 
 
+def _run(profile, pts, side=-1):
+    """A moulding along a line of right-angled turns in plan, mitred at each: profile is [(out, y)], pts [(x, z)]."""
+    def out(a, b):
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        n = math.hypot(dx, dz)
+        return dz / n * side, -dx / n * side
+    ways = [out(a, b) for a, b in zip(pts, pts[1:])]
+    rings = []
+    for i, (x, z) in enumerate(pts):
+        w = ways[max(0, i - 1)], ways[min(i, len(ways) - 1)]
+        ox, oz = w[0] if abs(w[0][0] - w[1][0]) + abs(w[0][1] - w[1][1]) < 1e-6 else (w[0][0] + w[1][0], w[0][1] + w[1][1])
+        rings.append([(x + ox * o, y, z + oz * o) for o, y in profile])
+    return loft(rings)
+
+
+def _lighter(bm, share):
+    """A shape with that share of its triangles, the flattest given up first."""
+    mesh = tkit.mesh_from(geo(bm), 'lighter')
+    o = bpy.data.objects.new('lighter', mesh)
+    bpy.context.scene.collection.objects.link(o)
+    m = o.modifiers.new('thin', 'DECIMATE')
+    m.ratio = share
+    done = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    out = bmesh.new()
+    out.from_mesh(done)
+    out.transform(tkit.kit.TO_BLENDER.to_4x4().inverted())
+    bpy.data.objects.remove(o)
+    bpy.data.meshes.remove(mesh)
+    bpy.data.meshes.remove(done)
+    return geo(out)
+
+
 def odeon():
     """The small theatre. The orchestra's centre is the origin; the seats rise on the +z side and
-    the stage stands across -z, facing them. Six tiers in four wedges, a stage with a scaenae frons
-    of three doors between columns. Violet hangings by day; after hours the illusionist's lamps."""
+    the stage stands across -z, facing them. Five tiers in four wedges, a stage with niches along its front, a
+    scaenae frons of two orders and three doors, a passage behind them and a plain back. Violet hangings;
+    after hours the illusionist's lamps. What stands on it is districts/east_stage.py's."""
     m = tkit.Model('odeon')
     R0, tread, rise, tiers = 4.2, 0.95, 0.42, 5
-    seg = 12 if web() else 36
+    seg = 12 if web() else 40
 
-    def half_ring(r0, r1, y0, y1, a0=-88, a1=88):
+    def half_ring(profile, a0=-88, a1=88, n=seg):
+        """A section [(r, y)] swept round the orchestra."""
         rings = []
-        for i in range(seg + 1):
-            a = (a0 + (a1 - a0) * i / seg) * RAD
-            s, c = math.sin(a), math.cos(a)
-            rings.append([(r0 * s, y0, r0 * c), (r1 * s, y0, r1 * c), (r1 * s, y1, r1 * c), (r0 * s, y1, r0 * c)])
+        for i in range(n + 1):
+            a = (a0 + (a1 - a0) * i / n) * RAD
+            rings.append([(r * math.sin(a), y, r * math.cos(a)) for r, y in profile])
         return loft(rings)
-    m.add('stone-paving-inset', lathe([(0, -0.05), (R0, -0.05), (R0, 0.03), (0, 0.03)], seg * 2))
-    m.add('stone-marble', lathe([(0, 0.03), (1.2, 0.03), (1.2, 0.045), (0, 0.045)], 24))
-    for k in range(tiers):
-        r0 = R0 + tread * k
-        m.add('stone-travertine', half_ring(r0, r0 + tread + 0.02, -0.1, rise * (k + 1)))
-        if not web():                                                # the seat's nosing and its foot-rest groove
-            m.add('stone-marble', half_ring(r0 - 0.03, r0 + 0.12, rise * (k + 1) - 0.08, rise * (k + 1) + 0.015))
+
+    # the orchestra: bands of coloured stone round a marble rose
+    m.add('stone-paving-inset', lathe([(0, -0.05), (R0 + 0.05, -0.05), (R0 + 0.05, 0.02), (0, 0.02)], seg * 2))
+    m.add('stone-marble', lathe([(R0 - 0.42, 0.0), (R0 - 0.30, 0.0), (R0 - 0.30, 0.034), (R0 - 0.42, 0.034)], seg + 12))
+    m.add('stone-marble', lathe([(1.86, 0.0), (2.0, 0.0), (2.0, 0.036), (1.86, 0.036)], 36))
+    m.add('stone-counter', lathe([(1.36, 0.0), (1.86, 0.0), (1.86, 0.030), (1.36, 0.030)], 36))
+    m.add('stone-marble', lathe([(1.28, 0.0), (1.36, 0.0), (1.36, 0.036), (1.28, 0.036)], 36))
+    m.add('stone-basalt', lathe([(0, 0.0), (1.28, 0.0), (1.28, 0.028), (0, 0.028)], 36))
+    petal = [(0.10, 0.20), (0.17, 0.48), (0.17, 0.78), (0.10, 1.04), (0.0, 1.20), (-0.10, 1.04), (-0.17, 0.78), (-0.17, 0.48), (-0.10, 0.20)]
+    m.add('stone-marble', scatter(geo(prism(petal, 0.0, 0.036, 'y')), [place(0, 0, 0, 30 * k) for k in range(12)]))
+    m.add('stone-counter', scatter(geo(prism([(0.0, 0.60), (0.07, 0.88), (0.0, 1.20), (-0.07, 0.88)], 0.0, 0.034, 'y')), [place(0, 0, 0, 30 * k + 15) for k in range(12)]))
+    m.add('stone-bronze', lathe([(0, 0.0), (0.17, 0.0), (0.17, 0.042), (0, 0.042)], 20))
+    def in_blocks(material, profile, count, a0=-88.0, a1=88.0, bend=2):
+        """half_ring() as one block of stone laid count times: each then has a tone of its own, and is fetched once."""
+        each = (a1 - a0) / count
+        one = geo(half_ring(profile, -each / 2 + 0.02, each / 2 - 0.02, bend))
+        m.add(material, scatter(one, [place(0, 0, 0, a0 + each * (i + 0.5)) for i in range(count)]))
+
+    for k in range(tiers):                                            # each seat: a rolled lip, a hollow under it for the heels, a groove where the next row's feet go
+        r0, y0, y1 = R0 + tread * k, rise * k, rise * (k + 1)
+        if web():
+            m.add('stone-travertine', half_ring([(r0, -0.1), (r0 + tread + 0.02, -0.1), (r0 + tread + 0.02, y1), (r0, y1)]))
+        else:
+            in_blocks('stone-travertine', [(r0 + 0.10, y0 - 0.1), (r0 + 0.10, y0 + 0.14), (r0 + 0.045, y0 + 0.27), (r0 - 0.01, y0 + 0.315), (r0 - 0.03, y0 + 0.36), (r0 - 0.02, y1 - 0.015), (r0 + 0.01, y1), (r0 + 0.46, y1), (r0 + 0.48, y1 - 0.03), (r0 + tread + 0.12, y1 - 0.03), (r0 + tread + 0.12, y0 - 0.1)], 14 + 2 * k, bend=3 if k < 2 else 2)
         m.anchor('seat%d' % k, 0, rise * (k + 1), r0 + 0.45, 180)
-    rb = R0 + tread * tiers
-    m.add('stone-tufa', half_ring(rb, rb + 0.7, -0.1, rise * tiers + 1.2))
-    m.add('stone-travertine', half_ring(rb - 0.06, rb + 0.76, rise * tiers + 1.2, rise * tiers + 1.36))
+    rb, top = R0 + tread * tiers, rise * tiers
+    m.add('stone-tufa', tkit.dice(half_ring([(rb, -0.1), (rb + 0.7, -0.1), (rb + 0.7, top + 1.14), (rb, top + 1.14)], -90.5, 90.5, 24), 2.4))
+    if not web():                                                     # strips up the wall behind the top row, between a foot and the coping
+        m.add('stone-travertine', scatter(geo(block(-0.20, 0.20, top + 0.2, top + 1.14, rb - 0.055, rb + 0.05, bevel=0.012)), [place(0, 0, 0, -75 + 30 * k) for k in range(6)]))
+    in_blocks('stone-travertine', [(rb + 0.1, top - 0.02), (rb - 0.05, top - 0.02), (rb - 0.05, top + 0.18), (rb - 0.02, top + 0.24), (rb + 0.1, top + 0.24)], 18)              # a foot to lean the heels on
+    in_blocks('stone-travertine', [(rb + 0.68, -0.1), (rb + 0.80, -0.1), (rb + 0.80, 0.42), (rb + 0.74, 0.50), (rb + 0.68, 0.50)], 18)
+    in_blocks('stone-travertine', [(rb - 0.03, top + 1.12), (rb - 0.05, top + 1.17), (rb - 0.13, top + 1.24), (rb - 0.13, top + 1.33), (rb - 0.08, top + 1.38), (rb + 0.78, top + 1.38), (rb + 0.83, top + 1.33), (rb + 0.83, top + 1.24), (rb + 0.75, top + 1.17), (rb + 0.73, top + 1.12)], 18)
     # radial stairs cut the tiers into wedges: a half step before each tier
-    for a in (-45, 0, 45):
-        st = [block(-0.45, 0.45, rise * k - 0.02, rise * (k + 0.5), R0 + tread * k - 0.42, R0 + tread * k + 0.03, bevel=0.012) for k in range(tiers)]
-        m.add('stone-travertine', geo(join(*st)).xf(place(0, 0, 0, a)))
-    for s in (-1, 1):                                                 # the end walls (analemmata) with a ball finial
-        w = block(-0.35, 0.35, -0.1, rise * tiers + 1.36, R0 - 0.2, rb + 0.7, bevel=0.03)
-        wedge = prism([(R0 - 0.2, 0.9), (rb + 0.7, rise * tiers + 1.36), (rb + 0.7, -0.1), (R0 - 0.2, -0.1)], -0.35, 0.35, 'x', 0.03)
-        w.free()
-        m.add('stone-tufa', geo(wedge).xf(place(0, 0, 0, s * 91)))
-        m.add('stone-marble', geo(ball(0.2, (0, 1.08, R0 - 0.05), 2)).xf(place(0, 0, 0, s * 91)))
+    m.add('stone-travertine', scatter(geo(block(-0.45, 0.45, -0.05, rise / 2, -0.42, 0.12, bevel=0.018)), [place(0, rise * k, 0, a) @ shift(0, 0, R0 + tread * k) for a in (-45, 0, 45) for k in range(tiers)]))
+    for s in (-1, 1):                                                 # the end walls (analemmata), coped, a block at the foot of each for what is carved on it
+        A = place(0, 0, 0, s * 91)
+        m.add('stone-tufa', geo(prism([(R0 - 0.2, 0.86), (R0 + 0.36, 0.86), (rb + 0.7, top + 1.24), (rb + 0.7, -0.1), (R0 - 0.2, -0.1)], -0.33, 0.33, 'x', 0.02)).xf(A))
+        cope = prism([(R0 + 0.34, 0.86), (rb + 0.74, top + 1.24), (rb + 0.74, top + 1.38), (R0 + 0.34, 1.00)], -0.40, 0.40, 'x', 0.025)
+        foot_ = join(block(-0.42, 0.42, 0.86, 1.00, R0 - 0.28, R0 + 0.42, bevel=0.03), block(-0.40, 0.40, -0.1, 0.16, R0 - 0.27, R0 + 0.5, bevel=0.03))
+        m.add('stone-travertine', geo(join(cope, foot_)).xf(A))
     # the stage
     SW, SD, SH = 13.0, 3.4, 1.15
     z1 = -R0 - 0.3
     z0 = z1 - SD
-    m.add('stone-travertine', block(-SW / 2, SW / 2, -0.1, SH, z0, z1, bevel=0.02))
-    m.add('stone-timber', tkit.slab_grid(-SW / 2 + 0.1, SW / 2 - 0.1, z0 + 0.1, z1 - 0.1, SH + 0.03, 2 if web() else 6, 3 if web() else 14, thick=0.05, joint=0.01, seed='stage'))
-    if not web():                                                     # the pulpitum's front: niches, round and square by turns
-        for k in range(7):
-            x = -SW / 2 + SW * (k + 0.5) / 7
-            if k % 2:
-                m.add('stone-dark', block(x - 0.45, x + 0.45, 0.12, 0.92, z1 - 0.02, z1 + 0.006, bevel=0))
-                m.add('stone-marble', join(block(x - 0.55, x - 0.45, 0.06, 0.98, z1, z1 + 0.05, bevel=0.01), block(x + 0.45, x + 0.55, 0.06, 0.98, z1, z1 + 0.05, bevel=0.01), block(x - 0.55, x + 0.55, 0.92, 0.98, z1, z1 + 0.05, bevel=0.01)))
-            else:
-                for v in tkit.voussoirs(0.8, 0.45, 0.06, thick=0.1, n=7, proud=0.05, key=1.0):
-                    m.add('stone-marble', move(v, x, 0, z1))
-                m.add('stone-dark', move(prism(tkit.arch_outline(0.8, 0.45, 8), -0.02, 0.006, 'z'), x, 0.02, z1))
+    deep = 0.0 if web() else 0.34
+    m.add('stone-travertine', block(-SW / 2, SW / 2, -0.1, SH, z0, z1 - deep, bevel=0.0))
+    m.add('stone-timber', tkit.slab_grid(-SW / 2 + 0.1, SW / 2 - 0.1, z0 + 0.1, z1 - 0.12, SH + 0.03, 2 if web() else 6, 3 if web() else 14, thick=0.05, joint=0.01, seed='stage'))
+    if not web():                                                     # the pulpitum's front: niches as deep as an arm, round and square by turns, between a foot and a cornice
+        F = shift(0, 0, z1)
+        niches = [{'u': 1.33 * (k - 3), 'w': 0.84, 'y0': 0.16, 'y1': 0.50 if k % 2 else 0.90, 'arch': bool(k % 2), 'rise': 0.40} for k in range(7)]
+        m.add('stone-travertine', geo(parts.wall(SW, -0.1, SH - 0.02, deep + 0.02, niches, u0=-SW / 2)).xf(F))
+        m.add('stone-plaster-ochre', [geo(block(o['u'] - 0.42, o['u'] + 0.42, 0.16, 0.92, -deep - 0.03, -deep + 0.012, bevel=0)).xf(F) for o in niches])
+        round_ = geo(join(*tkit.voussoirs(0.84, 0.50, 0.12, thick=0.11, n=9, proud=0.035, key=1.0, rise=0.40), *[block(s * 0.475 - 0.055, s * 0.475 + 0.055, 0.16, 0.50, -0.08, 0.03, bevel=0.008) for s in (-1, 1)]))
+        square = geo(join(*[block(s * 0.475 - 0.055, s * 0.475 + 0.055, 0.16, 0.92, -0.08, 0.035, bevel=0.01) for s in (-1, 1)], block(-0.57, 0.57, 0.90, 0.99, -0.08, 0.05, bevel=0.01)))
+        for frame, arch in ((round_, True), (square, False)):
+            m.add('stone-marble', scatter(frame, [F @ shift(o['u'], 0, 0) for o in niches if o['arch'] == arch]))
+        for s in (-1, 1):                                             # a strip at each flight's inner side
+            m.add('stone-marble', geo(block(s * 4.62 - 0.09, s * 4.62 + 0.09, 0.14, SH - 0.1, -0.05, 0.045, bevel=0.01)).xf(F))
+        ends = [(-SW / 2, z0), (-SW / 2, z1), (SW / 2, z1), (SW / 2, z0)]
+        m.add('stone-marble', _run([(-0.05, -0.1), (0.07, -0.1), (0.07, 0.08), (0.03, 0.14), (-0.05, 0.14)], ends))
+        m.add('stone-marble', _run([(-0.13, SH - 0.13), (0.02, SH - 0.13), (0.05, SH - 0.08), (0.10, SH - 0.05), (0.10, SH + 0.01), (0.07, SH + 0.045), (-0.13, SH + 0.045)], ends))
     for s in (-1, 1):
         m.add('stone-travertine', tkit.steps(1.4, 0.3, SH / 5, 5, (s * (SW / 2 - 1.0), 0, z1 + 1.5)))
-    # scaenae frons
-    FH = 7.2
+    # scaenae frons: two orders of columns before a plastered wall, the entablature broken forward over each
+    FH = 7.75
     fz = z0 + 0.5
-    ops = [{'u': SW / 2 + dx, 'w': w_, 'y0': SH, 'y1': SH + h_, 'arch': arch_} for dx, w_, h_, arch_ in ((-4.0, 1.5, 2.6, False), (0.0, 2.0, 2.3, True), (4.0, 1.5, 2.6, False))]
-    G = shift(-SW / 2, 0, fz)
-    m.add('stone-plaster', geo(parts.wall(SW, -0.1, FH, 0.8, ops)).xf(G))
-    m.add('stone-plaster', block(-SW / 2, SW / 2, -0.1, FH, fz - 1.02, fz - 0.905, bevel=0))      # its back, plain: the doors' dark stood out of it
-    for o in ops:
-        if o['arch']:
-            parts.arch_dress(m, G, o, depth=0.5, mat='stone-marble')
-        else:
-            x = o['u']
-            m.add('stone-marble', geo(join(block(x - 0.95, x - 0.75, SH, o['y1'] + 0.2, -0.05, 0.1, bevel=0.02), block(x + 0.75, x + 0.95, SH, o['y1'] + 0.2, -0.05, 0.1, bevel=0.02),
-                                           block(x - 1.05, x + 1.05, o['y1'], o['y1'] + 0.3, -0.05, 0.16, bevel=0.02), prism([(x - 1.1, o['y1'] + 0.3), (x + 1.1, o['y1'] + 0.3), (x, o['y1'] + 0.85)], -0.05, 0.14, 'z', 0.015))).xf(G))
-        m.add('stone-dark', geo(block(o['u'] - o['w'] / 2 - 0.2, o['u'] + o['w'] / 2 + 0.2, SH, o['y1'] + 1.2, -0.9, -0.78, bevel=0)).xf(G))
-    col = tkit.column(3.4, 0.2, 16, 'corinth')
-    cg = merge([geo(v) for v in col.values()])
+    back = z0 - 1.35                                                  # the outer face of the back wall
+    E1, E2 = SH + 3.4, FH - 0.55
+    ops = [{'u': dx, 'w': w_, 'y0': SH, 'y1': SH + h_, 'arch': arch_} for dx, w_, h_, arch_ in ((-4.0, 1.5, 2.5, False), (0.0, 1.9, 2.05, True), (4.0, 1.5, 2.5, False))]
+    up = [{'u': x, 'w': 0.96, 'y0': E1 + 0.86, 'y1': E1 + 1.86, 'arch': True} for x in (-4.0, 0.0, 4.0)]
+    G = shift(0, 0, fz)
+    m.add('stone-plaster', geo(tkit.dice(parts.wall(SW, SH - 0.1, E1 + 0.4, 0.5, ops, u0=-SW / 2), 1.7)).xf(G))
+    m.add('stone-plaster', geo(tkit.dice(parts.wall(SW, E1 + 0.4, FH, 0.5, up, u0=-SW / 2), 1.7)).xf(G))
+    for o in up:                                                      # each niche: a painted hollow, a sill, a rim
+        x = o['u']
+        n = 9
+        hollow = [[(x + 0.49 * math.cos(math.pi * i / n), y, fz - 0.10 - 0.44 * math.sin(math.pi * i / n)) for i in range(n + 1)] for y in (E1 + 0.86, E1 + 2.40)]
+        back_ = [[(px * 1.0, y, pz - 0.05) for px, y, pz in ring] for ring in hollow]
+        m.add('stone-dado', loft([hollow[0] + back_[0][::-1], hollow[1] + back_[1][::-1]]))
+    m.add('stone-marble', scatter(geo(join(block(-0.62, 0.62, E1 + 0.74, E1 + 0.86, -0.5, 0.12, bevel=0.015), *tkit.voussoirs(0.96, E1 + 1.86, 0.14, thick=0.12, n=9, proud=0.04, key=1.0),
+                                           *[block(s * 0.54 - 0.06, s * 0.54 + 0.06, E1 + 0.86, E1 + 1.86, -0.10, 0.04, bevel=0.01) for s in (-1, 1)])), [G @ shift(o['u'], 0, 0) for o in up]))
+    parts.arch_dress(m, G, ops[1], depth=0.5, mat='stone-marble')
+    for o in (ops[0], ops[2]):
+        x, h1 = o['u'], o['y1']
+        m.add('stone-marble', geo(join(*[block(x + s * 0.86 - 0.11, x + s * 0.86 + 0.11, SH, h1 + 0.02, -0.5, 0.09, bevel=0.015) for s in (-1, 1)], block(x - 1.02, x + 1.02, h1, h1 + 0.20, -0.5, 0.12, bevel=0.015),
+                                       prism([(x - 1.12, h1 + 0.20), (x + 1.12, h1 + 0.20), (x + 1.12, h1 + 0.27), (x, h1 + 0.74), (x - 1.12, h1 + 0.27)], -0.05, 0.10, 'z', 0.0),
+                                       *[prism([(x, h1 + 0.86), (x, h1 + 0.72), (x + s * 1.18, h1 + 0.24), (x + s * 1.18, h1 + 0.36)], -0.05, 0.24, 'z', 0.0) for s in (-1, 1)], block(x - 1.18, x + 1.18, h1 + 0.19, h1 + 0.27, -0.05, 0.22, bevel=0.01))).xf(G))
+    # the wall's paint: a red foot, panels of broken marble in frames
+    foot_ = [(-SW / 2, -5.05), (-2.95, -1.35), (1.35, 2.95), (5.05, SW / 2)]
+    m.add('stone-dado', [geo(block(a, b, SH, SH + 0.78, -0.02, 0.03, bevel=0)).xf(G) for a, b in foot_])
+    m.add('stone-marble', [geo(block(a, b, SH + 0.78, SH + 0.88, -0.02, 0.07, bevel=0.012)).xf(G) for a, b in foot_])
+    bars = []
+    for a, b, y0, y1 in ((-2.86, -1.42, SH + 1.08, SH + 2.95), (1.42, 2.86, SH + 1.08, SH + 2.95), (-2.95, -1.15, E1 + 0.95, E1 + 2.1), (1.15, 2.95, E1 + 0.95, E1 + 2.1)):
+        m.add('stone-counter', geo(block(a + 0.1, b - 0.1, y0 + 0.1, y1 - 0.1, -0.02, 0.025, bevel=0)).xf(G))
+        bars += [G @ shift((a + b) / 2, y, 0) @ np.diag([b - a, 1, 1, 1]) for y in (y0 + 0.05, y1 - 0.05)]
+        bars += [G @ shift(x, (y0 + y1) / 2, 0) @ tkit.rot('z', 90) @ np.diag([y1 - y0 - 0.2, 1, 1, 1]) for x in (a + 0.05, b - 0.05)]
+    m.add('stone-marble', scatter(geo(block(-0.5, 0.5, -0.05, 0.05, -0.02, 0.05, bevel=0)), bars))
     xs = [-5.6, -2.4, -1.5, 1.5, 2.4, 5.6]
-    m.add('stone-marble', scatter(cg, [place(x, SH, fz + 0.55) for x in xs]))
-    m.add('stone-marble', block(-SW / 2 + 0.3, SW / 2 - 0.3, SH + 3.4, SH + 3.85, fz - 0.05, fz + 0.85, bevel=0.03))
-    col2 = tkit.column(2.2, 0.15, 0, 'tuscan')
-    cg2 = merge([geo(v) for v in col2.values()])
-    m.add('stone-marble', scatter(cg2, [place(x, SH + 3.85, fz + 0.5) for x in xs]))
-    parts.cornice(m, -SW / 2, SW / 2, fz - 0.8, fz + 0.7, FH - 0.15, 'shell', size=1.1)
-    m.add('stone-tile', block(-SW / 2 - 0.3, SW / 2 + 0.3, FH + 0.3, FH + 0.42, fz - 1.1, fz + 1.0, bevel=0.03))
-    if not web():                                                     # niches with statues' plinths in the upper order
-        for x in (-4.0, 0.0, 4.0):
-            m.add('stone-dark', move(prism(tkit.arch_outline(1.0, 1.3, 8), -0.06, 0.008, 'z'), x, SH + 4.05, fz))
-            sub = props.bust(('niche', x))
-            m.take(sub, place(x, SH + 3.95, fz + 0.12, 0, 0.8))
-    # hangings
-    for layer, mat in (('day', 'stone-cloth-violet'), ('night', 'stone-cloth-violet')):
-        for x in (-6.0, 6.0):
-            c = block(x - 0.55, x + 0.55, SH + 0.6, FH - 0.9, fz + 0.02, fz + 0.05, bevel=0)
-            if not web():
-                tkit.dice(c, 0.3)
-                for v in c.verts:
-                    v.co.z += 0.05 * math.sin(v.co.x * 14)
-            m.add(mat, c, layer)
-            m.add('stone-gold', tube([(x - 0.65, FH - 0.88, fz + 0.06), (x + 0.65, FH - 0.88, fz + 0.06)], 0.03, 6), layer)
-    for k in range(9):                                               # after hours: lamps along the stage's lip
-        x = -SW / 2 + 0.6 + (SW - 1.2) * k / 8
-        m.add('lit-violet', ball(0.1, (x, SH + 0.14, z1 - 0.2), 1), 'night')
-        m.add('stone-bronze', move(lathe([(0, 0), (0.1, 0), (0.12, 0.05), (0, 0.05)], 8), x, SH + 0.03, z1 - 0.2), 'night')
-    m.light((0, SH + 3.0, z1 + 0.6), 'lit-violet', 900.0, 0.5, 'night')
-    m.light((0, 2.0, 2.0), 'lit-violet', 220.0, 0.5, 'night')
+    col = tkit.column(3.4, 0.2, 16, 'corinth')
+    at = [place(x, SH, fz + 0.55) for x in xs]
+    m.add('stone-marble', scatter(merge([geo(col['base']), _lighter(col['capital'], 0.62)]), at))
+    m.add('stone-granite', scatter(geo(col['shaft']), at))
+    at2 = [place(x, E1 + 0.72, fz + 0.50) for x in xs]
+    h2 = E2 - E1 - 0.72                                               # the upper order, small and far: its mouldings are few
+    m.add('stone-marble', scatter(geo(join(box(0.36, 0.05, 0.36, (0, 0.025, 0)), lathe([(0, 0.05), (0.172, 0.05), (0.180, 0.075), (0.150, 0.105), (0.158, 0.130), (0.135, 0.150), (0, 0.150)], 12),
+                                           lathe([(0, h2 - 0.22), (0.120, h2 - 0.22), (0.135, h2 - 0.20), (0.118, h2 - 0.18), (0.122, h2 - 0.11), (0.176, h2 - 0.05), (0, h2 - 0.05)], 12), box(0.38, 0.05, 0.38, (0, h2 - 0.025, 0)))), at2))
+    m.add('stone-granite', scatter(geo(lathe([(0, 0.15), (0.130, 0.15), (0.126, h2 * 0.5), (0.112, h2 - 0.22), (0, h2 - 0.22)], 12)), at2))
+
+    def broken(lo, hi):
+        """The wall's line in plan, brought forward over the columns."""
+        pts = [(-SW / 2, fz - 0.4), (-SW / 2, fz + lo)]
+        for a, b in ((-5.92, -5.28), (-2.74, -1.16), (1.16, 2.74), (5.28, 5.92)):
+            pts += [(a, fz + lo), (a, fz + hi), (b, fz + hi), (b, fz + lo)]
+        return pts + [(SW / 2, fz + lo), (SW / 2, fz - 0.4)]
+    m.add('stone-marble', _run([(-0.05, E1), (0.0, E1), (0.0, E1 + 0.13), (0.03, E1 + 0.13), (0.06, E1 + 0.28), (0.0, E1 + 0.28), (0.0, E1 + 0.50), (0.09, E1 + 0.58), (0.21, E1 + 0.58), (0.26, E1 + 0.72), (-0.05, E1 + 0.72)], broken(0.12, 0.76)))
+    m.add('stone-marble', [block(a, b, E1 + 0.002, E1 + 0.715, fz - 0.05, fz + 0.70, bevel=0) for a, b in ((-5.86, -5.34), (-2.68, -1.22), (1.22, 2.68), (5.34, 5.86))])
+    dent = geo(block(-0.032, 0.032, E1 + 0.50, E1 + 0.585, 0, 0.09, bevel=0))
+    if not web():
+        spots = [shift(x, 0, fz + (0.76 if any(a < x < b for a, b in ((-5.92, -5.28), (-2.74, -1.16), (1.16, 2.74), (5.28, 5.92))) else 0.12)) for x in [-SW / 2 + 0.07 + 0.128 * i for i in range(101)]]
+        m.add('stone-marble', scatter(dent, spots))
+    m.add('stone-marble', _run([(-0.05, E2), (0.0, E2), (0.03, E2 + 0.16), (0.0, E2 + 0.16), (0.0, E2 + 0.32), (-0.05, E2 + 0.32)], broken(0.12, 0.68)))
+    m.add('stone-marble', [block(a, b, E2 + 0.002, E2 + 0.315, fz - 0.05, fz + 0.62, bevel=0) for a, b in ((-5.86, -5.34), (-2.68, -1.22), (1.22, 2.68), (5.34, 5.86))])
+    parts.cornice(m, -SW / 2, SW / 2, back, fz + 0.62, FH - 0.24, 'shell', size=0.95)
+    m.add('stone-travertine', block(-SW / 2 + 0.02, SW / 2 - 0.02, FH - 0.24, FH + 0.15, back + 0.02, fz + 0.60, bevel=0))
+    if web():
+        m.add('stone-tile', block(-SW / 2 - 0.3, SW / 2 + 0.3, FH + 0.16, FH + 0.3, back - 0.3, fz + 0.95, bevel=0.03))
+    else:
+        parts.roof_tile(m, -SW / 2, SW / 2, back, fz + 0.62, FH + 0.14, pitch=15, style='hip', over=0.36, layer='shell', seed='odeon', antefix=False)
+    # the passage behind the doors, and the back of the building: brick piers and arches over a stone foot, a door for the players
+    IN, OUT = back + 0.32, back
+    m.add('stone-room', [block(-SW / 2 + 0.3, SW / 2 - 0.3, SH - 0.05, SH + 3.3, IN - 0.05, IN, bevel=0), *[block(x - 0.06, x + 0.06, SH - 0.05, SH + 3.3, IN, fz - 0.5, bevel=0) for x in (-5.6, -2.1, 2.1, 5.6)]])
+    m.add('stone-timber', block(-SW / 2 + 0.3, SW / 2 - 0.3, SH - 0.05, SH + 0.02, IN, fz + 0.02, bevel=0))
+    m.add('stone-timber-dark', [block(-SW / 2 + 0.3, SW / 2 - 0.3, SH + 3.24, SH + 3.34, IN, fz - 0.5, bevel=0), *[block(x - 0.05, x + 0.05, SH + 3.08, SH + 3.24, IN, fz - 0.5, bevel=0) for x in (-4.6, -3.4, -0.6, 0.6, 3.4, 4.6)]])
+    B = place(0, 0, OUT, 180)                                         # u runs to the right as one looks at the back
+    door_u = 2.6
+    m.add('stone-plaster', geo(tkit.dice(parts.wall(SW, -0.1, FH, 0.3, [{'u': door_u, 'w': 1.3, 'y0': -0.1, 'y1': 2.2}], u0=-SW / 2), 2.6)).xf(B))
+    for s in (-1, 1):
+        m.add('stone-plaster', tkit.dice(block(s * SW / 2 - (0.3 if s > 0 else 0), s * SW / 2 + (0.3 if s < 0 else 0), -0.1, FH, OUT + 0.3, fz - 0.5, bevel=0), 1.9))
+    if not web():
+        parts.door(m, B, door_u, 1.3, 2.2, ajar=0.0, thick=0.1)
+        bays = [-SW / 2 + SW * (k + 0.5) / 5 for k in range(5)]
+        piers = [-SW / 2 + SW * k / 5 for k in range(6)]
+        for x in piers:
+            a, b = max(-SW / 2, x - 0.22), min(SW / 2, x + 0.22)
+            m.add('stone-brick', geo(join(block(a, b, 0.6, 4.62, -0.02, 0.13, bevel=0), block(a, b, 5.02, FH - 0.30, -0.02, 0.10, bevel=0))).xf(B))
+            m.add('stone-travertine', geo(block(a - 0.03, b + 0.03, 3.36, 3.52, -0.02, 0.17, bevel=0.01)).xf(B))
+        ring = tkit.voussoirs(SW / 5 - 0.44, 3.52, 0.14, thick=0.26, n=15, proud=0.10, key=1.0, rise=0.86, bevel=0)
+        each = [B @ shift(x, 0, 0) for x in bays]
+        m.add('stone-brick', scatter(geo(join(*ring)), each))
+        # windows under the eaves, barred
+        m.add('stone-travertine', scatter(geo(join(block(-0.42, 0.42, 5.52, 5.62, -0.05, 0.12, bevel=0.015), block(-0.40, 0.40, 6.50, 6.64, -0.05, 0.08, bevel=0.015), *[block(s * 0.33 - 0.05, s * 0.33 + 0.05, 5.62, 6.50, -0.05, 0.05, bevel=0.01) for s in (-1, 1)])), each))
+        m.add('lit-window', [geo(block(-0.28, 0.28, 5.62, 6.50, -0.02, 0.012, bevel=0)).xf(M) for M in each])
+        m.add('stone-iron', scatter(geo(join(*[block(d - 0.011, d + 0.011, 5.62, 6.50, 0.02, 0.042, bevel=0) for d in (-0.14, 0.0, 0.14)], block(-0.28, 0.28, 6.04, 6.065, 0.024, 0.044, bevel=0))), each))
+    parts.string_course(m, -SW / 2, SW / 2, OUT, fz - 0.45, 4.72, 'shell', size=1.2)
+    m.add('stone-travertine', [geo(block(a, b, -0.1, 0.56, -0.02, 0.17, bevel=0.03)).xf(B) for a, b in ((-SW / 2 - 0.08, door_u - 0.84), (door_u + 0.84, SW / 2 + 0.08))])
+    # hangings: cloth in folds, from gold rods over the columns' feet
+    for x in (-6.0, 6.0):
+        for layer in ('day', 'night'):
+            n = 12 if not web() else 2
+            rows = []
+            for j, y in enumerate((FH - 0.95, E1 + 1.6, E1 + 0.9)):
+                fold = [(x - 0.40 + 0.8 * i / (2 * n), y, fz + 0.09 + (0.035 + 0.02 * j) * math.sin(i * math.pi / 2 + 0.3 * j) + 0.02 * j) for i in range(2 * n + 1)]
+                rows.append(fold + [(px, py, pz - 0.014) for px, py, pz in fold[::-1]])
+            m.add('stone-cloth-violet', loft(rows), layer)
+            m.add('stone-gold', join(tube([(x - 0.46, FH - 0.93, fz + 0.10), (x + 0.46, FH - 0.93, fz + 0.10)], 0.025, 7), *[ball(0.045, (x + s * 0.47, FH - 0.93, fz + 0.10), 1) for s in (-1, 1)]), layer)
+    if web():
+        for k in range(9):                                            # after hours: lamps along the stage's lip
+            m.add('lit-violet', ball(0.1, (-SW / 2 + 0.6 + (SW - 1.2) * k / 8, SH + 0.14, z1 - 0.2), 1), 'night')
+    m.light((0, SH + 3.0, z1 + 0.6), 'lit-violet', 480.0, 0.5, 'night')
+    m.light((0, 2.0, 2.0), 'lit-violet', 90.0, 0.5, 'night')
     m.anchor('stage', 0, SH + 0.05, (z0 + z1) / 2 + 0.3, 0)
     for k, (a, tier) in enumerate(((-30, 1), (-18, 3), (22, 2), (34, 4), (-58, 2), (60, 3))):
         tier = min(tier, tiers - 1)
