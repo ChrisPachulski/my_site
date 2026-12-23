@@ -64,10 +64,6 @@ function half(v) {
   return v < 6.2e-5 ? 0 : (raw[0] >>> 13) - 0x1c000;
 }
 
-// A number of a laid piece's own, 0 to 1, from where it is laid.
-const { fround } = Math;
-const seedOf = (x, y, z) => { const v = fround(fround(Math.sin(fround(fround(fround(Math.floor(x * 16 + 0.5) * fround(12.9898)) + fround(Math.floor(y * 16 + 0.5) * fround(37.719))) + fround(Math.floor(z * 16 + 0.5) * fround(78.233))))) * fround(4375.85)); return v - Math.floor(v); };
-
 function drop() {
   this.array = new this.array.constructor(0);
 }
@@ -98,7 +94,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       const C = new Uint16Array(verts * 4);
       const A = new Uint8Array(verts * 4);
       const O = new Int16Array(verts * 4);
-      const S = new Uint16Array(verts * 2);
+      const S = new Int16Array(verts * 4);                          // of one of many, where it is laid, in sixteenths of a metre, and how far up it a corner is; or, its fourth under nought, the two numbers themselves (material.js)
       const I = new Uint32Array(corners);
       const of = new Uint32Array(corners / 3);                       // which chunk each triangle is of
       const whose = new Uint16Array(verts);                          // which laid piece a corner is of, or which paint: neither is joined to another
@@ -136,7 +132,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         const l2 = m[8] * m[8] + m[9] * m[9] + m[10] * m[10];
         const dark = light < 60;                                       // a light has no shade
         const lay = laid ? CREASE(laid.shade) * laid.tone : 1;
-        const seed = it.own || it.sown ? seedOf(m[12], m[13], m[14]) * 65535 : 32768;
+        const spot = [m[12], m[13], m[14]].map((v) => Math.floor(v * 16 + 0.5));
         const wide = Math.sqrt(l0);
         const deep = Math.sqrt(l2);
         const grained = data.four && !laid && finish === FINISH.wood;
@@ -193,19 +189,22 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           A[k * 4 + 1] = light;
           A[k * 4 + 2] = finish + (it.sown ? 64 : 0) + (grained ? 64 * (Math.round((data.C[i * 4 + 3] * 255) / 64) % 4) : 0);
           A[k * 4 + 3] = Math.min(1, sky) * 255;
-          S[k * 2] = seed;
-          S[k * 2 + 1] = 32768;
+          S[k * 4] = 16384;
+          S[k * 4 + 3] = -16384;
           if (it.sown) {
             O[k * 4] = (data.C[i * 4 + 1] - 0.5) * UNIT;
             O[k * 4 + 2] = O[k * 4 + 3] = UNIT / 2;
-            S[k * 2] = data.K[i * 2 + 1] * 65535;
-            S[k * 2 + 1] = data.K[i * 2] * 65535;
+            S[k * 4] = data.K[i * 2 + 1] * 32767;
+            S[k * 4 + 3] = -1 - data.K[i * 2] * 32766;
           } else if (it.own) {
             O[k * 4] = x * wide * UNIT;
             O[k * 4 + 1] = z * deep * UNIT;
             O[k * 4 + 2] = (wide / 2) * UNIT;
             O[k * 4 + 3] = (deep / 2) * UNIT;
-            S[k * 2 + 1] = Math.min(1, Math.max(0, y)) * 65535;
+            S[k * 4] = spot[0];
+            S[k * 4 + 1] = spot[1];
+            S[k * 4 + 2] = spot[2];
+            S[k * 4 + 3] = Math.min(1, Math.max(0, y)) * 32767;
           }
           whose[k] = id;
           const lit = shade * (0.4 + 0.6 * sky);
@@ -320,7 +319,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       g.setAttribute('color', Object.assign(new THREE.BufferAttribute(C, 4), { isFloat16BufferAttribute: true }));
       g.setAttribute('vlAux', new THREE.BufferAttribute(A, 4));
       g.setAttribute('vlOwn', new THREE.BufferAttribute(O, 4));
-      g.setAttribute('vlSeed', new THREE.BufferAttribute(S, 2, true));
+      g.setAttribute('vlSeed', new THREE.BufferAttribute(S, 4));
       g.setIndex(new THREE.BufferAttribute(index, 1));
       g.setDrawRange(0, whole);
       g.boundingBox = new THREE.Box3(new THREE.Vector3(...[0, 1, 2].map((j) => Math.min(...chunks.map((c) => c.min[j])))), new THREE.Vector3(...[0, 1, 2].map((j) => Math.max(...chunks.map((c) => c.max[j])))));
