@@ -8,16 +8,22 @@ import { rig } from './engine.js';
 import { GROUND } from './mirror.js';
 
 const { THREE, color, LAMP_HIT, STONE_GLSL, STONE_MAPS, STONE_TABLE } = rig;
+export * from './dome.js';
 export * from './mirror.js';                                         // one chunk of its own, fetched with the room's fonts (engine.js loadGround)
 
 export const PAVE = { module: 2.4, field: 3.75, border: 12.28 };     // metres: a square's side, the round field's radius, where the border starts
+// The floor's own four maps (floor.webp, scripts/room-floor-maps.py), one a channel: veins in a net, veins in a run, crystals, wear.
+// A vein is kept as how deep inside it a spot is, a half at its edge, so it is cut sharp at any size, and a slab can be cut
+// busy or quiet out of the one block.
+const FLOOR_MAPS = { value: rig.plain(0, 0, 77, 107) };                // no veins, no crystals, no wear
+await rig.loadMaps(new URL('./floor.webp', import.meta.url), 1024, FLOOR_MAPS);
 const f = (x) => { const s = String(x); return /[.e]/.test(s) ? s : s + '.0'; };
 
 const HEAD = (o) => `
 varying vec3 vPv;
 uniform sampler2D pvMask; uniform sampler2D pvContact; uniform sampler2D pvSeen;
 uniform vec4 pvSeenAt; uniform vec4 pvCardAt; uniform vec4 pvCard; uniform float pvCardSize;
-uniform vec3 pvTone[5]; uniform vec4 pvPolish; uniform vec4 pvInk; uniform vec3 pvSeal; uniform vec3 pvGlow; uniform vec3 pvSpill; uniform float pvShine; uniform float pvVein;
+uniform vec3 pvTone[5]; uniform vec4 pvPolish; uniform vec4 pvInk; uniform vec3 pvSeal; uniform vec3 pvGlow; uniform vec3 pvSpill; uniform float pvShine; uniform float pvVein; uniform sampler2D pvStone; uniform float pvDeep;
 ${STONE_GLSL}
 vec3 pvTilt = vec3(0.0); float pvBlur = 0.0; float pvClear = 1.0; vec2 pvSlope = vec2(0.0); float pvGloss = 0.0; float pvM = 0.0; float pvOpen = 1.0; vec3 pvPaint = vec3(1.0);
 // Where a ray from the floor meets the room: the dome or the drum, and, through a mouth, the inside of a bay (deep; w is how
@@ -54,13 +60,21 @@ vec3 pvRoom(vec3 d, float lod) {
   else { c = vec2(d.z * sign(d.x) / a.x * 0.5 + 0.5, d.y / a.x); box = vec4(n, d.x > 0.0 ? 0.0 : 0.5 * n, n, 0.5 * n); }
   vec2 pad = 0.5 * exp2(lod) / box.zw;
   vec3 s = textureLod(pvSeen, (box.xy + clamp(c, pad, 1.0 - pad) * box.zw) / pvSeenAt.yz, lod).rgb;
-  return s * s;                                                        // off the screen, so about its square in light
+  s = pow(s, vec3(pvDeep));                                            // off the screen, so about its square in light
+  // After hours a page of white words, blurred, is a pale block with nothing over it as pale: what has no colour gives less.
+  float top = max(s.r, max(s.g, s.b)) + 1e-4;
+  return pvDeep > 2.0 ? s * mix(0.35, 1.0, smoothstep(0.15, 0.6, 1.0 - min(s.r, min(s.g, s.b)) / top)) : s;
 }
-// Five looks at it, one over another, each blurred enough to run into the next: a polish not quite true draws a light out
-// toward the eye.
+// Nine looks at it, one over another, each blurred enough to run into the next: a polish not quite true draws a light out
+// toward the eye. (Fewer, each blurred more, showed the picture's own coarse squares.)
 vec3 pvStreak(vec3 h, vec3 up, float lod) {
-  float l = lod + 0.6;
-  return 0.30 * pvRoom(h, l) + 0.22 * (pvRoom(h + 0.5 * up, l) + pvRoom(vec3(h.x, max(h.y - 0.5 * up.y, 0.0), h.z), l)) + 0.13 * (pvRoom(h + up, l) + pvRoom(vec3(h.x, max(h.y - up.y, 0.0), h.z), l));
+  vec3 sum = vec3(0.0); float all = 0.0; float l = max(lod - 0.7, 0.3);
+  for (int i = -4; i <= 4; i++) {
+    float k = float(i) * 0.3; float w = exp(-1.6 * k * k);
+    vec3 s = h + k * up; s.y = abs(s.y); s.xz += (mod(float(i), 2.0) - 0.5) * 0.28 * up.y * normalize(vec2(-h.z, h.x) + 1e-5);
+    sum += w * pvRoom(s, l); all += w;
+  }
+  return sum / all;
 }
 // What the ray r from p meets, blurred.
 vec3 pvMirror(vec3 p, vec3 r, float blur) {
@@ -99,29 +113,29 @@ const PAVING = (o) => `
   float px = max(px2.x, px2.y) + 1e-5;
   float near = 1.0 - smoothstep(0.004, 0.016, px); float mid = 1.0 - smoothstep(0.02, 0.12, px);
   float r = length(p);
-  float kind = 0.0; float d; float id; vec2 lay = p;
+  float kind = 0.0; float d; float id; vec2 lay = p; vec2 q0 = vec2(9.0); mat2 way = mat2(1.0); const mat2 over = mat2(0.0, 1.0, 1.0, 0.0);      // way: how lay turns with p
   float yaw = floor(atan(p.x, -p.y) / 0.7853982 + 0.5) * 0.7853982;
   vec2 nn = vec2(sin(yaw), -cos(yaw)); vec2 ss = vec2(cos(yaw), sin(yaw));
   vec2 own = vec2(dot(p, ss), dot(p, nn) - ${f(o.mouth.toFixed(3))});
   if (own.y > 0.0 && r > ${f(o.mouth.toFixed(3))}) {                                                // a bay, or the door's reveal: slabs in a granite border
     float e = min(${f(o.bay.w / 2)} - abs(own.x), min(own.y, nn.y > 0.9 ? 9.0 : ${f(o.bay.d)} - own.y));
-    lay = own;
+    lay = own; way = mat2(ss.x, nn.x, ss.y, nn.y);
     if (e < 0.30) { kind = 3.0; d = min(abs(e - 0.30), 0.2); id = floor(own.x / 1.25) + yaw; }
-    else { vec2 g = (own + vec2(2.2, -0.3)) / vec2(1.1, 0.96667); vec2 c = floor(g); vec2 q = (0.5 - abs(fract(g) - 0.5)) * vec2(1.1, 0.96667); d = min(q.x, q.y); id = c.x * 3.1 + c.y * 7.7 + yaw * 5.0; if (mod(c.x + c.y, 2.0) > 0.5) lay = lay.yx; }
+    else { vec2 g = (own + vec2(2.2, -0.3)) / vec2(1.1, 0.96667); vec2 c = floor(g); vec2 q = (0.5 - abs(fract(g) - 0.5)) * vec2(1.1, 0.96667); d = min(q.x, q.y); id = c.x * 3.1 + c.y * 7.7 + yaw * 5.0; if (mod(c.x + c.y, 2.0) > 0.5) { lay = lay.yx; way = over * way; } }
   } else if (r > ${f(PAVE.border)}) {
     float ring = r - ${f(PAVE.border)};
     float a = atan(p.x, -p.y) * 12.6; float w = 1.6493;
     kind = ring < 0.10 ? 2.0 : 3.0;
     d = min(abs(ring), abs(ring - 0.10));
     if (kind > 2.5) d = min(d, (0.5 - abs(fract(a / w) - 0.5)) * w);
-    id = floor(a / w) + 40.0; lay = vec2(a, r);
+    id = floor(a / w) + 40.0; lay = vec2(a, r); way = mat2(-p.y / r, p.x / r, p.x / r, p.y / r);
   } else if (r < ${f(PAVE.field)}) {
     // The field: one great disc, its marble cut in wedges round the seal's centre, a porphyry fillet about it.
     float e = ${f(PAVE.field)} - r;
     kind = e < 0.12 ? 2.0 : 0.0; d = min(abs(e - 0.12), e); id = 5.0;
     if (kind < 0.5) {
       float a = (atan(p.x, -p.y) + 0.3926991) / 0.7853982; float i = floor(a); float da = (0.5 - abs(fract(a) - 0.5)) * 0.7853982 * r;
-      if (r > 1.2) { d = min(d, min(da, r - 1.2)); id = 6.0 + mod(i, 8.0); float t = (i) * 0.7853982; lay = mat2(cos(t), -sin(t), sin(t), cos(t)) * p; } else d = min(d, 1.2 - r);
+      if (r > 1.2) { d = min(d, min(da, r - 1.2)); id = 6.0 + mod(i, 8.0); float t = (i) * 0.7853982; way = mat2(cos(t), -sin(t), sin(t), cos(t)); lay = way * p; } else d = min(d, 1.2 - r);
     }
   } else {
     vec2 g = p / ${f(PAVE.module)} + 0.5; vec2 c = floor(g); vec2 q = (fract(g) - 0.5) * ${f(PAVE.module)};
@@ -130,75 +144,138 @@ const PAVING = (o) => `
     if (sq >= 0.96) {                                                        // the ground between: bands one slab wide, a square slab where they cross
       vec2 e = floor(g + 0.5); vec2 a = abs(g - e) * ${f(PAVE.module)}; bool up = abs(q.x) >= 0.96;
       if (min(abs(q.x), abs(q.y)) >= 0.96) { d = 0.24 - max(a.x, a.y); id = e.x * 11.0 + e.y * 17.0 + 200.0; }
-      else { float run = up ? q.y : q.x; d = min(0.24 - (up ? a.x : a.y), min(0.96 - abs(run), abs(run))); id = (up ? e.x * 19.0 + c.y * 23.0 : c.x * 29.0 + e.y * 31.0 + 0.5) + 400.0 + step(0.0, run) * 7.0; lay = up ? p.yx : p; }
+      else { float run = up ? q.y : q.x; d = min(0.24 - (up ? a.x : a.y), min(0.96 - abs(run), abs(run))); id = (up ? e.x * 19.0 + c.y * 23.0 : c.x * 29.0 + e.y * 31.0 + 0.5) + 400.0 + step(0.0, run) * 7.0; if (up) { lay = p.yx; way = over; } }
     } else if (mod(c.x + c.y, 2.0) < 0.5) {
       float disc = length(q) - 0.864;
-      if (disc < 0.0) { kind = mod(c.x, 2.0) < 0.5 ? 3.0 : 2.0; d = -disc; id = cell; }
-      else { kind = 1.0; d = min(disc, min(0.96 - sq, min(abs(q.x), abs(q.y)))); id = cell + 1.0 + step(0.0, q.x) + 2.0 * step(0.0, q.y); lay = q.x * q.y > 0.0 ? p.yx : p; }
+      if (disc < 0.0) { kind = mod(c.x, 2.0) < 0.5 ? 3.0 : 2.0; d = -disc; id = cell; q0 = q; }
+      else { kind = 1.0; d = min(disc, min(0.96 - sq, min(abs(q.x), abs(q.y)))); id = cell + 1.0 + step(0.0, q.x) + 2.0 * step(0.0, q.y); if (q.x * q.y > 0.0) { lay = p.yx; way = over; } }
     } else {
-      if (sq < 0.72) { d = 0.72 - sq; id = cell; lay = mod(c.x, 2.0) < 0.5 ? p.yx : p; }
+      if (sq < 0.72) {
+        d = 0.72 - sq; id = cell; q0 = q; lay = q;
+        if (mod(c.x, 2.0) < 0.5) { lay = q.yx; way = over; }
+        if (sbH2(vec2(cell, 9.0)) > 0.45) { d = min(d, abs(lay.y)); lay.y = abs(lay.y); }                   // two leaves of one block, opened like a book
+      }
       else {                                                                  // the band: long slabs butted square, two to a side
         bool up = abs(q.y) < 0.72; vec2 b = up ? q.yx : q;
         kind = 2.0; d = min(min(0.96 - sq, abs(b.y) - 0.72), abs(b.x - 0.17));
         if (up) d = min(d, 0.72 - abs(b.x));
-        id = cell + (up ? 1.0 : 3.0) + 2.0 * step(0.0, b.y) + 7.0 * step(0.17, b.x); lay = b;
+        id = cell + (up ? 1.0 : 3.0) + 2.0 * step(0.0, b.y) + 7.0 * step(0.17, b.x); lay = b; if (up) way = over;
       }
     }
   }
   if (r < ${f(PAVE.border)}) d = min(d, abs(r - ${f(PAVE.field)}) + step(r, ${f(PAVE.field)}));        // a slab ends at the field, and at the border
   if (own.y <= 0.0 || r < ${f(o.mouth.toFixed(3))}) d = min(d, abs(r - ${f(PAVE.border)}));
-  float n1 = sbH2(vec2(id, 3.0)); float n2 = fract(n1 * 57.31); float n3 = fract(n1 * 191.7);
-  d += (sbN2(p * 17.0) - 0.5) * 0.0009 * mid;
-  d -= 0.004 * smoothstep(0.80, 0.95, sbN2(p * 5.3 + id)) * near;                                        // chips along the arrises
-  float joint = sbLineAt(max(d, 0.0), 0.0028, px);
-  vec4 which = kind < 1.5 ? vec4(0.0, 1.0, 0.0, 0.0) : vec4(0.0, 0.0, 1.0, 0.0);
-  vec2 tile = kind < 0.5 ? vec2(1.9, 0.95) : kind < 1.5 ? vec2(0.95) : kind < 2.5 ? vec2(0.42) : vec2(0.62);
-  vec2 wave = kind < 0.5 ? 0.16 * vec2(sbN2(lay * 1.7 + id), sbN2(lay * 1.7 + id + 40.0)) : vec2(0.0);
-  vec2 dx = dFdx(p); vec2 dy = dFdy(p);
-  // The marble's map is read a size softer and without its fine layer, which broke the veins into flakes close to.
-  float soften = kind < 0.5 ? 2.0 : 1.0;
-  float g = sbMap(which, kind < 0.5 ? vec4(0.0) : which, (lay + wave) / tile + vec2(n1, n2) * 13.0, soften * dx / tile + (soften - 1.0) * vec2(0.004, 0.0), soften * dy / tile + (soften - 1.0) * vec2(0.0, 0.004), 0.0) + (kind < 0.5 ? 0.25 : 0.0);
-  vec3 tone = pvTone[int(kind + 0.5)];
-  if (kind < 0.5) {
-    // Pavonazzetto: a pale body clouded and drawn through with veins, some slabs quiet, some busy.
-    // Broad veins with a sharp edge that branch into a net of thin ones, in swarms, clear stone between.
-    float turn = (n3 - 0.5) * 1.3;
-    vec2 v = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * lay + 0.13 * vec2(sbF2(lay * 1.6 + id), sbF2(lay * 1.6 + id + 17.0)) + 0.035 * vec2(sbN2(lay * 9.0), sbN2(lay * 9.0 + 31.0)) + 0.05 * g;
-    float broad = abs(sbF2(v * vec2(0.8, 2.3) + n1 * 31.0) - 0.5); float thin = abs(sbN2(v * vec2(2.1, 7.6) + n1 * 57.0) - 0.5); float net = abs(sbN2(v * vec2(9.0, 15.0) + n2 * 77.0) - 0.5);
-    float many = smoothstep(0.30, 0.66, sbN2(v * vec2(0.7, 1.3) + n2 * 23.0));
-    float soft = 2.2 * px;
-    float veins = 0.80 * smoothstep(0.036 + soft, 0.006, broad) * (0.35 + 0.65 * sbN2(lay * 11.0 + id)) + 0.10 * smoothstep(0.11, 0.0, broad)
-      + many * (0.70 * smoothstep(0.055 + 2.5 * soft, 0.012, thin) + pvSpill.z * mid * smoothstep(0.07 + 6.0 * soft, 0.015, net)) + 0.55 * smoothstep(0.02, 0.26, -g) * (0.3 + 0.9 * many);
-    tone = mix(tone, pvTone[4], clamp(veins * pvVein * (0.65 + 0.6 * n2) * (r < ${f(PAVE.field)} ? 0.9 - 0.4 * pvInk.a : 1.0), 0.0, 0.94));
-    tone *= 1.0 + 0.14 * g + 0.12 * (sbF2(lay * 0.9 + id) - 0.5);
-  } else if (kind < 1.5) {
-    // Giallo antico: ochre, cream where it is bleached, rust along its cracks.
-    float pale = smoothstep(0.52, 0.76, sbF2(lay * 3.3 + id) + 0.4 * g); float rust = smoothstep(0.035 + 2.0 * px, 0.008, abs(sbF2(lay * 2.6 + 9.0 + id) - 0.5));
-    tone *= mix(vec3(0.84, 0.79, 0.72), vec3(1.06), smoothstep(-0.20, 0.12, g));
-    tone = mix(tone, mix(pvTone[1], pvTone[0], 0.62), 0.75 * pale); tone *= mix(vec3(1.0), vec3(0.74, 0.56, 0.45), 0.8 * rust);
+  {
+    // Here and there a piece let in where the slab had failed: another bit of the same stone.
+    float m1 = sbH2(vec2(id, 21.0)); float m2 = fract(m1 * 91.7);
+    if (m1 > 0.76 && abs(q0.x) < 2.0) { vec2 e = abs(q0 - 0.75 * (vec2(m2, fract(m2 * 37.0)) - 0.5)) - vec2(0.06 + 0.12 * fract(m2 * 11.0), 0.045 + 0.08 * fract(m2 * 23.0)); float s = max(e.x, e.y); d = min(d, abs(s)); if (s < 0.0) id += 700.0; }
   }
-  else if (kind < 2.5) tone = mix(tone * (1.0 + 0.8 * g), pvTone[1], 0.38 * smoothstep(0.10, 0.20, g));        // porphyry's pale flecks
-  else tone *= 1.0 + 1.1 * g;
-  tone *= 0.93 + 0.14 * n1;
-  tone *= mix(vec3(1.02, 1.0, 0.97), vec3(0.985, 1.0, 1.02), n3);
+  float n1 = sbH2(vec2(id, 3.0)); float n2 = fract(n1 * 57.31); float n3 = fract(n1 * 191.7); float n4 = fract(n1 * 733.1);
+  bool day = pvInk.a > 0.5;
+  float rag = sbN2(p * 23.0 + id);
+  d += ((sbN2(p * 17.0) - 0.5) * 0.0012 + (sbN2(p * 71.0) - 0.5) * 0.0010) * mid;
+  d -= (0.0028 * smoothstep(0.70, 0.85, rag) + 0.010 * smoothstep(0.84, 0.95, sbN2(p * 6.7 + id)) * smoothstep(0.35, 0.6, rag)) * near;      // chips along the arrises
+  float joint = sbLineAt(max(d, 0.0), 0.0026, px);
+  vec2 dx = dFdx(p); vec2 dy = dFdy(p); vec2 wx = way * dx; vec2 wy = way * dy;
+  // Wear: cracks run in the slab, scuffs and clouds across the floor.
+  float crack = smoothstep(0.70, 0.90, textureGrad(pvStone, lay / 1.5 + vec2(n2, n3) * 9.0, wx / 1.5, wy / 1.5).a) * step(0.50, n4) * mid;
+  float scuff = textureGrad(pvStone, p / 2.7, dx / 2.7, dy / 2.7).a;
+  float worn = 0.62 * sbF2(p * 0.55 + 20.0) + 0.55 * (0.42 - min(scuff, 0.62)) + 0.22 * exp(-pow((r - 6.4) / 2.2, 2.0));      // where feet go: about the seal, and in patches
+  vec3 tone = pvTone[int(kind + 0.5)];
+  float dull = 0.0;                                                                                       // what does not take a polish
+  if (kind < 1.5) {
+    float turn = (n3 < 0.5 ? -1.0 : 1.0) * (0.15 + 0.62 * n2) + (kind > 0.5 ? 1.0 : 0.0);
+    float size = kind > 0.5 ? 1.35 : 1.75 + 0.7 * n4;
+    mat2 T = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) / size;
+    vec2 at = T * lay + vec2(n1 * 7.3, n2 * 5.1); vec2 ax = T * wx; vec2 ay = T * wy;
+    bool run = kind < 0.5 && n4 > 0.52;
+    vec4 m = textureGrad(pvStone, at, ax, ay);
+    vec4 b = textureLod(pvStone, at, 5.0);
+    float v = run ? m.g : m.r; float soak = run ? b.g : b.r;
+    v += (0.07 * (sbN2(lay * 140.0) - 0.5) + 0.05 * (sbN2(lay * 410.0) - 0.5)) * near;
+    float tx = max(length(ax), length(ay)) * 1024.0;
+    float w = 0.045 + 0.085 * clamp(tx - 0.7, 0.0, 3.5);
+    float g = sbMap(vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 0.3, 0.7), lay / 1.1 + n3 * 5.0, wx / 1.1, wy / 1.1, 0.0);
+    if (kind < 0.5) {
+      // Pavonazzetto: a pale body broken up and drawn out, dark in the breaks, ochre soaked in beside them.
+      float cut = mix(0.33, 0.56, n3 * n3) + (r < ${f(PAVE.field)} ? 0.13 : 0.0);
+      float wide = smoothstep(cut - w, cut + w, v); float hair = smoothstep(cut - 0.16 - w, cut - 0.10 + w, v); float core = smoothstep(cut + 0.10, cut + 0.36, v);
+      float haze = sbF2(T * lay * vec2(2.2, 5.0) + id);
+      if (day) {
+        tone *= (1.0 + 0.34 * g) * mix(vec3(0.80, 0.80, 0.81), vec3(1.0, 0.985, 0.955), smoothstep(0.22, 0.60, haze));
+        float ochre = smoothstep(0.20, 0.42, soak) * smoothstep(0.30, 0.62, sbF2(lay * 2.3 + id)) * (0.25 + 0.75 * n2);
+        tone = mix(tone, tone * vec3(0.96, 0.84, 0.62), 0.75 * ochre);
+        tone = mix(tone, mix(tone, pvTone[4], 0.55), 0.30 * smoothstep(0.24, 0.50, soak));
+        tone = mix(tone, mix(pvTone[4], tone, 0.35) * vec3(1.02, 0.98, 1.0), 0.42 * hair);
+        tone = mix(tone, pvTone[4] * mix(vec3(0.86, 0.86, 1.0), vec3(0.42, 0.42, 0.50), core), wide * pvVein);
+      } else {
+        // After hours the body is dark and the breaks are pale: thin, sharp and few, or they read as light on water.
+        tone *= (1.0 + 0.55 * g) * mix(0.58, 1.12, smoothstep(0.25, 0.68, haze)) * (1.0 - 0.30 * smoothstep(0.22, 0.45, soak));
+        float pale = smoothstep(0.35, 0.75, sbF2(lay * 3.1 + id + 8.0));                                // a break fills along part of its length and is a dark crack for the rest
+        tone = mix(tone, tone * 0.45, 0.6 * hair * (1.0 - pale));
+        tone = mix(tone, mix(tone * 0.5, pvTone[4] * vec3(1.05, 1.02, 0.98), pale), smoothstep(cut + 0.05 - w, cut + 0.09 + w, v) * (0.55 + 0.45 * core) * pvVein);
+      }
+      dull = 0.25 * wide;
+    } else {
+      // Giallo antico: ochre, cream where it is bleached, broken by rust and a little purple.
+      float pale = smoothstep(0.50, 0.70, sbF2(lay * vec2(2.2, 5.5) + id) + 0.5 * g);
+      float net = smoothstep(0.36 - w, 0.42 + w, m.r); float thin = smoothstep(0.22 - w, 0.30 + w, m.r);
+      tone *= 1.0 + 0.55 * g; tone *= mix(vec3(0.86, 0.80, 0.72), vec3(1.05), smoothstep(0.30, 0.62, sbF2(lay * 1.3 + id + 4.0)));
+      tone = mix(tone, mix(pvTone[1], pvTone[0], 0.62), 0.72 * pale);
+      tone *= mix(vec3(1.0), vec3(0.80, 0.64, 0.52), 0.55 * thin); tone *= mix(vec3(1.0), vec3(0.50, 0.36, 0.33), 0.85 * net);
+    }
+  } else {
+    bool red = kind < 2.5;
+    float a = n1 * 6.2832; mat2 T = mat2(cos(a), sin(a), -sin(a), cos(a));
+    vec2 l1 = T * lay; vec2 x1 = T * wx; vec2 y1 = T * wy; vec2 o1 = vec2(n2, n3) * 11.0;
+    float size = red ? 0.40 : 0.50;
+    float c1 = textureGrad(pvStone, l1 / size + o1, x1 / size, y1 / size).b;                                // the crystals
+    float c2 = textureGrad(pvStone, l1 / 1.9 + o1.yx, x1 / 1.9, y1 / 1.9).b;                                // and the same three times the size: lumps of an older rock
+    float bed = min(c1, 0.47) - 0.30; float lump = min(c2, 0.47) - 0.30;
+    float lath = smoothstep(0.47, 0.74, c1); float big = smoothstep(0.47, 0.70, c2);
+    float g = sbMap(vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), l1 / 0.62 + o1, x1 / 0.62, y1 / 0.62, 0.0);
+    float cloud = sbF2(lay * 1.5 + id) - 0.5;
+    if (red) {
+      tone *= (1.0 + 0.45 * g + 1.5 * bed + 2.4 * lump + 0.5 * cloud) * mix(vec3(0.80, 0.78, 0.86), vec3(1.24, 1.08, 1.0), n2);
+      vec3 rose = day ? mix(tone, pvTone[0] * vec3(0.80, 0.60, 0.55), 0.55) : tone * 2.1 + 0.012;
+      tone = mix(tone, rose, 0.80 * lath); tone = mix(tone, tone * 1.7, 0.45 * big);
+    } else {
+      float grain = sbMap(vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), l1.yx / 1.35 + o1.yx, x1.yx / 1.35, y1.yx / 1.35, 0.0);
+      tone *= (1.0 + 1.3 * g + 2.0 * grain + 1.2 * bed + 2.0 * lump + 0.55 * cloud) * mix(vec3(0.84, 0.86, 0.90), vec3(1.16, 1.12, 1.06), n2);
+      tone *= 1.0 - 0.45 * smoothstep(-0.10, -0.24, grain); tone = mix(tone, tone * 1.5 + 0.02, 0.6 * lath);
+    }
+  }
+  tone *= mix(vec3(1.02, 1.0, 0.97), vec3(0.985, 1.0, 1.02), n3) * (0.90 + 0.20 * n1);
+  // A crack is a dark line, or a mended one, filled with brown mastic.
+  tone = mix(tone, n2 > 0.5 ? pvTone[0] * vec3(0.30, 0.21, 0.15) : tone * 0.34, 0.85 * crack);
   tone = mix(tone, pvTone[0] * 0.62, (0.7 - 0.25 * near) * (1.0 - clamp(d / (0.8 * px), 0.0, 1.0)));               // an edge finer than a pixel is a middle tone, not a stair
-  float worn = sbF2(p * 0.55 + 20.0);                                                                    // where feet go it is duller, and a shade darker
-  tone *= 1.0 - 0.10 * smoothstep(0.45, 0.75, worn);
-  tone *= (1.0 - 0.55 * joint) * (1.0 - 0.16 * exp(-max(d, 0.0) / 0.016) * mid);
+  float feet = smoothstep(0.36, 0.72, worn);
+  tone *= mix(vec3(1.0), vec3(0.88, 0.86, 0.82), feet) * (1.0 - 0.30 * smoothstep(0.34, 0.10, scuff) * mid);
+  // Dirt: caked in the joints, wider where they are open or chipped, thinning out over the arris.
+  float caked = 0.003 + 0.016 * smoothstep(0.35, 0.8, sbF2(p * 2.9 + 3.0)) + 0.008 * smoothstep(0.6, 0.85, rag);
+  tone *= mix(vec3(1.0), vec3(0.60, 0.53, 0.44), 0.62 * exp(-max(d, 0.0) / caked) * mid);
+  tone *= 1.0 - 0.60 * joint;
   pvOpen = texture2D(pvContact, vec2(p.x, p.y) / ${f(GROUND)} + 0.5).r;
   // The walls themselves: the drum's foot between the mouths, and the three sides of a bay.
   float foot = own.y > 0.0 ? min(${f(o.bay.w / 2)} - abs(own.x), nn.y > 0.9 ? 9.0 : ${f(o.bay.d)} - own.y) : abs(own.x) < ${f(o.bay.w / 2)} ? 9.0 : 12.86 - r;
   foot = max(foot, 0.0);
   pvOpen *= 1.0 - 0.52 * exp(-foot / 0.10) - 0.30 * exp(-foot / 0.55);
+  // Dust and old wax lie where no foot comes, against the wall.
+  tone = mix(tone, dot(tone, vec3(0.333)) * vec3(1.0, 0.92, 0.80), 0.45 * exp(-foot / 0.35)) * (1.0 - 0.28 * exp(-foot / 0.22) * sbF2(p * 5.0));
   pvPaint = tone;
   diffuseColor.rgb = tone * mix(0.16, 1.0, pvOpen);
   vec2 uv = vec2(p.x / ${f(2 * o.R)} + 0.5, 0.5 - p.y / ${f(2 * o.R)});
-  pvM = r < ${f(o.R)} ? texture2D(pvMask, uv).r : 0.0;
+  // Close to, a line of the picture is a few of its dots wide and shows them as a stair: four looks half a dot apart smooth it.
+  vec2 dot_ = vec2(0.5 / 4096.0) * near;
+  pvM = r < ${f(o.R)} ? 0.25 * (texture2D(pvMask, uv + dot_).r + texture2D(pvMask, uv - dot_).r + texture2D(pvMask, uv + vec2(dot_.x, -dot_.y)).r + texture2D(pvMask, uv + vec2(-dot_.x, dot_.y)).r) : 0.0;
+  pvM = mix(pvM, smoothstep(0.12, 0.88, pvM), 0.6 * near);
   vec3 ink = r < ${f(o.seal)} ? pvSeal : pvInk.rgb;
   diffuseColor.rgb = mix(diffuseColor.rgb, pow(mix(pow(diffuseColor.rgb, vec3(0.4545)), pow(ink, vec3(0.4545)), pvM), vec3(2.2)), pvInk.a);
   float polish = kind < 0.5 ? pvPolish.x : kind < 1.5 ? pvPolish.y : kind < 2.5 ? pvPolish.z : pvPolish.w;
-  pvClear = polish * (1.0 - 0.45 * smoothstep(0.42, 0.78, worn)) * (1.0 - 0.9 * joint);
-  pvBlur = 0.020 + 0.050 * smoothstep(0.35, 0.8, worn) + (kind > 2.5 ? 0.03 : 0.0) + 0.05 * joint;
+  // No two slabs took the same polish, and feet have dulled some.
+  float slab = 0.62 + 0.46 * n3;
+  pvClear = polish * slab * (1.0 - 0.55 * feet) * (1.0 - 0.9 * joint) * (1.0 - dull) * (1.0 - 0.7 * crack) * (1.0 - 0.55 * smoothstep(0.34, 0.10, scuff));
+  pvBlur = 0.007 + 0.020 * (1.0 - n3) + 0.050 * feet + (kind > 2.5 ? 0.02 : 0.0) + 0.05 * joint;
   pvGloss = 0.62 - 0.40 * pvClear;
   pvTilt = vec3(n2 - 0.5, 0.0, n3 - 0.5) * 0.007 + vec3(sbN2(p * 3.1) - 0.5, 0.0, sbN2(p * 3.1 + 9.0) - 0.5) * 0.006;      // no slab lies quite true
   float h = 0.0022 * smoothstep(0.0, 0.007, d);
@@ -221,7 +298,8 @@ export function pavingMaterial(p, mode, o) {
     pvTone: { value: [S.marble, S.giallo, S.porphyry, S.granite, S.vein].map((c) => color(c)) },
     pvPolish: { value: new THREE.Vector4(...S.polish) },
     pvVein: { value: S.veins },
-    pvShine: { value: S.shine },
+    pvDeep: { value: day ? 2 : 2.8 },
+    pvShine: { value: S.shine * (day ? 2.0 : 1.0) },                   // by day more than stone gives: pale on pale hardly shows
     pvInk: { value: new THREE.Vector4(...color(p.ui.inkDim).toArray(), day ? 1 : 0) },
     pvSeal: { value: color(p.role.violet) },
     pvGlow: { value: day ? new THREE.Color(0, 0, 0) : color(p.role.violet).multiplyScalar(L.lineFloor) },
@@ -233,7 +311,7 @@ export function pavingMaterial(p, mode, o) {
   mat.name = 'paving';
   mat.userData.floor = u;
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, u, { sbMaps: STONE_MAPS, sbTable: STONE_TABLE });
+    Object.assign(shader.uniforms, u, { sbMaps: STONE_MAPS, sbTable: STONE_TABLE, pvStone: FLOOR_MAPS });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vPv;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvPv = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -262,7 +340,7 @@ if (pvSeenAt.w > 0.5) {
   vec3 to = normalize(vPv - cameraPosition);
   vec3 n = normalize(vec3(0.0, 1.0, 0.0) + pvTilt);
   float c = clamp(-dot(to, n), 0.0, 1.0);
-  float fr = (0.045 + 0.955 * pow(1.0 - c, 5.0)) * pvClear * pvShine * mix(0.15, 1.0, pvOpen);
+  float fr = min((0.045 + 0.955 * pow(1.0 - c, 5.0)) * pvShine, 0.85) * pvClear * mix(0.15, 1.0, pvOpen);
   if (pvSeenAt.w > 1.5) { gl_FragColor.rgb = vec3(pvOpen * pvOpen); fr = 0.0; }
   if (fr > 0.004) {
     vec3 ray = reflect(to, n); ray.y = abs(ray.y);

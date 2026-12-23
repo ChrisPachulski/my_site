@@ -415,8 +415,12 @@ export function glow(parent, css, size, x, y, z, opacity = 1) {
 // together, about one half. Every surface samples them in world space, so nothing needs UVs and no two walls are
 // alike. loadStone() is awaited before a room is built; without the file every spot is the middle grey.
 const STONE_PX = 512;
-const grey = () => new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1);
-export const STONE_MAPS = { value: grey() };                         // one uniform, shared by every material that reads it
+export const plain = (...rgba) => {
+  const t = new THREE.DataTexture(new Uint8Array(rgba), 1, 1);
+  t.needsUpdate = true;
+  return t;
+};
+export const STONE_MAPS = { value: plain(128, 128, 128, 128) };                         // one uniform, shared by every material that reads it
 // Random numbers for the surfaces' noise: one read a sample, where working them out took four hashes.
 export const STONE_TABLE = { value: null };
 {
@@ -427,30 +431,32 @@ export const STONE_TABLE = { value: null };
   t.needsUpdate = true;
   STONE_TABLE.value = t;
 }
-let stoneLoad = null;
-export function loadStone() {
-  return stoneLoad ??= (async () => {
-    const res = await fetch(new URL('./stone.webp', import.meta.url));
-    if (!res.ok) throw new Error('stone.webp ' + res.status);
-    const n = STONE_PX * STONE_PX;
+// Four square maps px wide, one under another in a grey picture, into the uniform into, one a channel. Without the picture it keeps what it has.
+export async function loadMaps(url, px, into) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status);
+    const n = px * px;
     const c = document.createElement('canvas');
-    c.width = STONE_PX;
-    c.height = STONE_PX * 4;
+    c.width = px;
+    c.height = px * 4;
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(await createImageBitmap(await res.blob()), 0, 0);
-    const from = g.getImageData(0, 0, STONE_PX, STONE_PX * 4).data;
+    const from = g.getImageData(0, 0, px, px * 4).data;
     const to = new Uint8Array(n * 4);
     for (let i = 0; i < n; i += 1) for (let k = 0; k < 4; k += 1) to[i * 4 + k] = from[(i + k * n) * 4];
-    const t = new THREE.DataTexture(to, STONE_PX, STONE_PX);
+    const t = new THREE.DataTexture(to, px, px);
     t.wrapS = t.wrapT = 1000;                                        // three's RepeatWrapping
     t.magFilter = THREE.LinearFilter;
     t.minFilter = 1008;                                              // and its LinearMipmapLinearFilter
     t.generateMipmaps = true;
     t.anisotropy = 4;
     t.needsUpdate = true;
-    STONE_MAPS.value = t;
-  })().catch((e) => console.info('world: the room goes without its stone maps', e));
+    into.value = t;
+  } catch (e) { console.info('world: the room goes without its stone maps', e); }
 }
+let stoneLoad = null;
+export const loadStone = () => stoneLoad ??= loadMaps(new URL('./stone.webp', import.meta.url), STONE_PX, STONE_MAPS);
 
 // What a surface is made of: the map it reads, the one laid fine over it (the same when absent), a tile's size in metres [along, up], how far the map swings the paint
 // (amp), how high it stands in metres (high), its roughness and how far that swings, and metal.
@@ -638,6 +644,8 @@ const HALO = [
   '#endif',
 ].join('\n');
 const WRAP = { wall: 1, plane: 2, dome: 3 };
+// What the dome and the ring at its top have more than any other surface (dome.js, which comes with the floor's chunk).
+export const DOME_AGE = { glsl: '' };
 export function stone(css, o = {}) {
   const paint = color(css);
   const dark = 0.21 * paint.r + 0.72 * paint.g + 0.07 * paint.b < 0.12;
@@ -686,7 +694,7 @@ export function stone(css, o = {}) {
     sbLiftFrom: { value: new THREE.Vector3(...(o.lift?.from ?? [0, 6, 0])) },
   };
   material.userData.uniforms = uniforms;
-  material.defines = { ...(o.shade ? { SB_SHADE: '' } : {}), ...(o.lift ? { SB_LIFT: '' } : {}) };
+  material.defines = { ...(o.shade ? { SB_SHADE: '' } : {}), ...(o.lift ? { SB_LIFT: '' } : {}), ...(o.halo2 ? { SB_TOP: '' } : {}) };
   material.customProgramCacheKey = () => 'sbstone4';                 // the defines are in three's own key
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { sbMaps: STONE_MAPS, sbTable: STONE_TABLE });      // not in userData: it outlives the room that is freed
@@ -706,7 +714,7 @@ uniform float sbPit; uniform vec4 sbWhich; uniform vec4 sbFine; uniform vec2 sbT
 uniform vec3 sbHalo; uniform float sbHaloHeight; uniform float sbHaloBase; uniform float sbHaloNear; uniform vec3 sbHalo2; uniform float sbHalo2Height; uniform float sbHalo2Top;
 uniform float sbCourse; uniform float sbBlock; uniform float sbJoint; uniform float sbFoot; uniform float sbRoughVar; uniform float sbRelief; uniform vec3 sbLift; uniform vec3 sbLiftFrom;
 ${STONE_GLSL}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + SURFACE)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + SURFACE + (o.halo2 ? DOME_AGE.glsl : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + sbGloss, 0.08, 1.0);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = sbBend(-vViewPosition, normal, sbSlope, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + HALO);

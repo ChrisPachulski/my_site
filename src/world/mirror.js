@@ -208,6 +208,7 @@ export function createMirror(renderer, scene, uniforms, { stand, hide }) {
       renderer.setScissorTest(true);
       renderer.setClearColor(0x000000, 1);
       try {
+        scene.traverse((o) => { if (o.userData.docHide) show(o, true); });      // a sign the page has taken over is put back when the camera leaves
         for (const o of hide) show(o, false);
         camera.position.set(0, EYE, 0);
         camera.setViewOffset(n, n, 0, 0, n, n / 2);
