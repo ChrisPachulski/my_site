@@ -42,10 +42,10 @@ def turns(rig, pose):
 
 
 class Person:
-    def __init__(self, name, h=1.72, bulk=1.0, lift=0.0):
+    def __init__(self, name, h=1.72, bulk=1.0, lift=0.0, calm=1.0):
         self.rig = C.Rig(name)
         self.J, self.s = C.biped_bones(self.rig, h, bulk)
-        self.b, self.pose, self.act, self.lift = bulk, {}, {}, lift
+        self.b, self.pose, self.act, self.lift, self.calm = bulk, {}, {}, lift, calm
 
     def at(self, bone, x=0.0, y=0.0, z=0.0, pose=None):
         """Where a spot by a bone's joint is, in the pose: x, y, z off the joint, at 1.72 m."""
@@ -143,7 +143,7 @@ def hand_field(shape, paw=False):
         p, a, pts = np.array([-0.001, y + 0.014, z]), 0.0, [(-0.001, y + 0.014, z)]
         for k, (d, b) in enumerate(zip(ls, bend)):
             a += b * RAD
-            p = p + np.array([-math.sin(a), -math.cos(a), 0.05 * z / 0.03 * (0.3 if k else 0.6)]) * (d * long + (0.014 if k == 0 else 0))
+            p = p + np.array([-math.sin(a), -math.cos(a), (0.0 if shape in ('grip', 'fist') else 0.05) * z / 0.03 * (0.3 if k else 0.6)]) * (d * long + (0.014 if k == 0 else 0))
             pts.append(tuple(p))
         f = path(pts, [r * fat * 1.12, r * fat * 1.04, r * fat * 0.98, r * fat * 0.84])
         fingers = f if fingers is None else blend(0.0035, fingers, f)
@@ -158,7 +158,7 @@ def arms(p, flesh, finish, material, hands, girth=1.0, tint=1.0, bare=True, paw=
         g = girth
         k = lambda P: np.clip(tint + 0.18 * noise(P, 0.05, 2), 0, 2)
         if bare:
-            up = blend(0.03, path([sh, sh + (el - sh) * 0.45, el], [0.054 * g, 0.049 * g, 0.041 * g]), ell(sh + (el - sh) * 0.50 + [0, 0, 0.012], (0.040 * g, 0.080, 0.043 * g)), ell(sh + (el - sh) * 0.10 + [0.012, 0, 0], (0.052 * g, 0.066, 0.056 * g)))
+            up = blend(0.03, path([sh + (el - sh) * 0.34, sh + (el - sh) * 0.55, el], [0.040 * g, 0.047 * g, 0.041 * g]), ell(sh + (el - sh) * 0.58 + [0, 0, 0.010], (0.040 * g, 0.066, 0.043 * g)))      # its top is in the sleeve
             p.rest('upperarm.' + side, material, mould(flip(up), 0.007, 320, flesh, finish, k))
         fore = blend(0.02, path([el, el + (wr - el) * 0.28, wr], [0.0400 * g, 0.0430 * g, 0.0285 * g]), ell(el + (wr - el) * 0.26 + [0.006, 0, 0.004], (0.040 * g, 0.070, 0.045 * g)))
         if paw:
@@ -249,7 +249,7 @@ def tunic_top(p, cloth, trunk, belt=1.055, stripes=False, neck=(0.078, 0.055, 0.
         low = np.exp(-((q[:, 1] - belt - 0.035) / 0.040) ** 2)
         up = np.clip((1.40 - q[:, 1]) / 0.25, 0.25, 1)
         swing = np.stack([q[:, 0] + 0.30 * (q[:, 1] - 1.40) * np.sign(q[:, 0]) * np.abs(q[:, 0]) / 0.16, q[:, 1], q[:, 2]], axis=1).astype(F32)
-        return p.s * (-over * low - creases(swing, 0.040, 0.0175, 1, (1, 0.16, 1)) * up)
+        return p.s * (-over * low - creases(swing, 0.052, 0.0125, 1, (1, 0.14, 1)) * up)
     base = trunk.fat(0.013 * p.s)
     f = base.shifted(folds)
     f = within(f, p.u('spine', slab((-1, belt - 0.012, -1), (1, 3, 1))), 0.02 * p.s)
@@ -259,8 +259,8 @@ def tunic_top(p, cloth, trunk, belt=1.055, stripes=False, neck=(0.078, 0.055, 0.
     if stripes:                                                       # the clavi: a band down either side of the breast
         lines = ((lambda P: 0.0115 - np.abs(np.abs(own(P)[:, 0]) - 0.082), 2.0),)
     else:
-        lines = ((lambda P: 0.013 - np.abs(hole.d(P.astype(F32)) / p.s - 0.006), 2.0),)
-    p.hang('chest', mat(cloth), mould(f, 0.0085 * p.s, 1250, CLOTH[cloth], 'weave', sunk(base, 0.014 * p.s), lines, dear=lambda P: 0.9 * np.clip(1 - np.abs(hole.d(P)) / (0.030 * p.s), 0, 1)))
+        lines = ((lambda P: 0.010 - np.abs(hole.d(P.astype(F32)) / p.s - 0.005), 2.0),)
+    p.hang('chest', mat(cloth), mould(f, 0.0085 * p.s, 1250, CLOTH[cloth], 'weave', sunk(base, 0.011 * p.s), lines, eps=0.012 * p.s, dear=lambda P: 0.9 * np.clip(1 - np.abs(hole.d(P)) / (0.030 * p.s), 0, 1)))
 
 
 def mat(cloth):
@@ -279,37 +279,36 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430):
     """Over the shoulder and down the arm, open at its end and hanging a little from it."""
     s = p.s
     a, e = p.at('upperarm.' + side), p.at('forearm.' + side)
-    if end > 1:
+    if end > 1:                                                       # two parts, one to each bone, each round at the elbow
         w = p.at('hand.' + side)
         stop = e + (w - e) * (end - 1)
+        above = path([a, e], [0.061 * wide * s, 0.056 * wide * s])
+        line_ = (e - a) / np.linalg.norm(e - a)
+        folds = above.shifted(lambda P: -s * creases((P - a.astype(F32)), 0.040, 0.011, 13, tuple(1 - 0.8 * np.abs(line_))))
+        p.hang('upperarm.' + side, mat(cloth), mould(folds, 0.0070 * s, 460, CLOTH[cloth], 'weave', sunk(above, 0.010 * s)))
         way = (stop - e) / np.linalg.norm(stop - e)
-        line, r = [a, e, stop], [0.066 * wide, 0.060 * wide, 0.072 * wide]
+        line, r = [e, stop], [0.057 * wide, 0.071 * wide]
     else:
         stop = a + (e - a) * end
         way = (stop - a) / np.linalg.norm(stop - a)
-        line, r = [a, stop], [0.067 * wide, 0.080 * wide]
+        line, r = [a, stop], [0.061 * wide, 0.073 * wide]
     down = np.array([0, -1, 0]) * (1 - abs(way[1])) * 0.045 * s
     k = p.b ** 0.5 * s
     past = [np.array(q) for q in line]
     past[-1] = past[-1] + way * 0.05 * s
     f = blend(0.05 * s, path(past, [v * k for v in r]), path([past[-2] + down * 0.3, past[-1] + down], [r[-2] * 0.8 * k, r[-1] * 0.72 * k]))
     base = f
-    f = f.shifted(lambda P: -s * creases((P - a.astype(F32)), 0.040, 0.015, 11 + (side == 'L'), tuple(1 - 0.8 * np.abs(way))))
+    f = f.shifted(lambda P: -s * creases((P - a.astype(F32)), 0.050, 0.011, 11 + (side == 'L'), tuple(1 - 0.8 * np.abs(way))))
     cut = Field(lambda P: (P - stop.astype(F32)) @ way.astype(F32), f.lo, f.hi)
     f = within(f, cut, 0.004)
-    hollow = path([stop - way * 0.055 * s, stop + way * 0.1 * s], [r[-1] * 0.62 * k, r[-1] * 0.90 * k])
+    hollow = path([stop - way * 0.055 * s, stop + way * 0.1 * s], [r[-1] * 0.62 * k, r[-1] * 0.93 * k])
     f = carve(f, blend(0.03 * s, hollow, path([stop - way * 0.02 * s + down * 0.5, stop + way * 0.1 * s + down], [r[-1] * 0.5 * k, r[-1] * 0.66 * k])), 0.004)
-    lines = ((lambda P: np.minimum((P - stop) @ way + 0.022 * s, 0.13 * s - np.linalg.norm(P - stop, axis=1)), 2.0),) if border else ()
+    lines = ((lambda P: np.minimum((P - stop) @ way + 0.015 * s, 0.13 * s - np.linalg.norm(P - stop, axis=1)), 2.0),) if border else ()
     bone = 'forearm.' if end > 1 else 'upperarm.'
-    if end > 1:                                                       # two parts, one to each bone, lapped at the elbow
-        mid = Field(lambda P: (P - e.astype(F32)) @ way.astype(F32), f.lo, f.hi)
-        upper = within(f, Field(lambda P: mid.d(P) - 0.035 * s, f.lo, f.hi), 0.01)
-        p.hang('upperarm.' + side, mat(cloth), mould(upper, 0.0075 * s, 360, CLOTH[cloth], 'weave', sunk(base, 0.013 * s)))
-        f = within(f, Field(lambda P: -mid.d(P) - 0.035 * s, f.lo, f.hi), 0.01)
-    p.hang(bone + side, mat(cloth), mould(f, 0.0070 * s, tris, CLOTH[cloth], 'weave', sunk(base, 0.013 * s), lines))
+    p.hang(bone + side, mat(cloth), mould(f, 0.0070 * s, tris, CLOTH[cloth], 'weave', sunk(base, 0.010 * s), lines, eps=0.009 * s))
 
 
-def skirt(p, cloth, hem, trunk, belt_y=1.05, flare=1.0, folds=0.028, stripes=False, tris=1300, border=0.028):
+def skirt(p, cloth, hem, trunk, belt_y=1.05, flare=1.0, folds=0.028, stripes=False, tris=1300, border=0.021):
     """Standing: from the belt to the hem, in folds that open as they fall."""
     s, b = p.s, p.b
     y0, y1 = hem * s, belt_y * s
@@ -327,17 +326,19 @@ def skirt(p, cloth, hem, trunk, belt_y=1.05, flare=1.0, folds=0.028, stripes=Fal
         return ((r - 1) * np.minimum(ax, az) - deep * s * (0.25 + 0.95 * t) * k) * 0.8
     m = ax0 + grow + 0.09 * s
     whole = Field(d, [-m, y0 - 0.01, -m], [m, y1 + 0.02, m])
+    knees = blend(0.0, *[path([p.at('thigh.' + side), p.at('shin.' + side), p.at('shin.' + side, 0, -0.10, 0)], 0.082 * s * b ** 0.5) for side in 'LR'])
+    whole = Field(blend(0.06 * s, whole, knees).d, whole.lo, whole.hi)
     sway = lambda P: 0.010 * s * np.sin(P[:, 0] * 21 / s) * np.cos(P[:, 2] * 17 / s)
     f = within(whole, Field(lambda P: np.maximum(y0 - P[:, 1] + sway(P), P[:, 1] - y1), whole.lo, whole.hi), 0.006)
-    f = carve(f, Field(lambda P: np.maximum(d(P) + 0.014 * s, P[:, 1] - y0 - 0.07 * s), whole.lo, whole.hi), 0.004)
+    f = carve(f, Field(lambda P: np.maximum(whole.d(P) + 0.022 * s, P[:, 1] - y0 - 0.025 * s), whole.lo, whole.hi), 0.004)
     lines = [(lambda P: y0 + border * s - P[:, 1] + sway(P), 2.0)] if border else []
     if stripes:
         lines.append((lambda P: np.minimum(0.0125 * s - np.abs(np.abs(P[:, 0]) - (0.082 + 0.05 * (y1 - P[:, 1]) / (y1 - y0)) * s), P[:, 2]), 2.0))
     smooth = Field(lambda P: d(P, 0.0), whole.lo, whole.hi)
-    p.hang('pelvis', mat(cloth), mould(f, 0.0085 * s, tris, CLOTH[cloth], 'weave', sunk(smooth, folds * 0.95 * s), lines))
+    p.hang('pelvis', mat(cloth), mould(f, 0.0085 * s, tris, CLOTH[cloth], 'weave', sunk(smooth, folds * 0.95 * s), lines, eps=0.010 * s))
 
 
-def lap(p, cloth, hem=0.62, tris=1300, border=0.026):
+def lap(p, cloth, hem=0.62, tris=1300, border=0.020):
     """Seated: over the thighs, sagging between them, and down past the knees."""
     s, b = p.s, p.b
     hips, knees, feet = [[p.at(n + '.' + side) for side in 'LR'] for n in ('thigh', 'shin', 'foot')]
@@ -355,7 +356,7 @@ def lap(p, cloth, hem=0.62, tris=1300, border=0.026):
         q = P / s
         hang = np.clip((mid_k[1] - P[:, 1]) / (0.06 * s), 0, 1)
         over = np.stack([q[:, 0] * 0.55, q[:, 1], q[:, 2] + 0.5 * np.abs(q[:, 0])], axis=1).astype(F32)
-        across = creases(over, 0.056, 0.022, 31, (0.55, 1, 1)) * (1 - hang) * np.clip((q[:, 2] - 0.02) / 0.10, 0.3, 1)
+        across = creases(over, 0.064, 0.018, 31, (0.55, 1, 1)) * (1 - hang) * np.clip((q[:, 2] - 0.02) / 0.10, 0.3, 1)
         down = creases(q.astype(F32), 0.040, 0.022, 33, (1, 0.12, 0.7)) * hang
         return -s * (across + down)
     base = f
@@ -366,10 +367,10 @@ def lap(p, cloth, hem=0.62, tris=1300, border=0.026):
     legs_ = blend(0.0, *[path([k, ft], [0.056 * s * b, 0.040 * s * b]) for k, ft in zip(knees, feet)])
     f = carve(f, within(legs_.fat(0.012 * s), Field(lambda P: P[:, 1] - float(mid_k[1]) + 0.085 * s, f.lo, f.hi)), 0.004)
     lines = ((lambda P: np.minimum(y + border * s - P[:, 1] + 0.012 * s * np.sin(P[:, 0] * 24 / s), P[:, 2] - kz * 0.55), 2.0),) if border else ()
-    p.hang('pelvis', mat(cloth), mould(f, 0.0090 * s, tris, CLOTH[cloth], 'weave', sunk(base, 0.017 * s), lines))
+    p.hang('pelvis', mat(cloth), mould(f, 0.0090 * s, tris, CLOTH[cloth], 'weave', sunk(base, 0.015 * s), lines, eps=0.011 * s))
 
 
-def drape(p, cloth, trunk, foot=0.13, tris=5600, border=True, sag=1.0):
+def drape(p, cloth, trunk, foot=0.13, tris=5600, sag=1.0):
     """A toga: thrown over the left shoulder, round the back, under the right arm and up across the front again, its
     end over the left forearm. The folds are what it is made of, so they are laid one by one."""
     s, b = p.s, p.b
@@ -387,7 +388,7 @@ def drape(p, cloth, trunk, foot=0.13, tris=5600, border=True, sag=1.0):
         return ((r - 1) * np.minimum(ax, az) - deep * (0.014 + 0.022 * t) * s * creases(ring, 0.056, 1.0, 41, (1, 1, 1))) * 0.8
     m = 0.30 * s * b
     col = Field(lambda P: np.maximum(d(P), np.maximum(foot * s - P[:, 1] + 0.010 * s * np.sin(P[:, 0] * 25 / s), P[:, 1] - 1.12 * s)), [-m, foot * s - 0.02, -m], [m, 1.13 * s, m])
-    wrap = blend(0.05 * s, within(trunk.fat(0.034 * s), p.u('spine', slab((-1, 0.90, -1), (1, 1.17, 1))), 0.03 * s), p.u('chest', path([(0.150 * b, 1.420, -0.030), (0.085, 1.455, -0.050)], [0.062, 0.050])))
+    wrap = blend(0.05 * s, within(trunk.fat(0.036 * s), p.u('spine', Field(lambda P: ((P[:, 1] - 1.10) * 0.29 - (P[:, 0] + 0.19) * 0.37) / 0.47, [-1, 0.9, -1], [1, 1.6, 1])), 0.03 * s), p.u('chest', path([(0.150 * b, 1.420, -0.030), (0.085, 1.455, -0.050)], [0.062, 0.050])))
     laid = []
     # over the front: from the right hip up to the left shoulder, the inner ones short and tight, the outer ones deep
     for k in range(7):
@@ -421,10 +422,7 @@ def drape(p, cloth, trunk, foot=0.13, tris=5600, border=True, sag=1.0):
     fall = blend(0.014 * s, lay, *hang)
     f = blend(0.018 * s, f, fall)
     f = carve(f, p.u('chest', ell((-0.030, 1.490, 0.030), (0.090, 0.085, 0.092))), 0.01)
-    edge = laid[-1]
-    lines = ()
-    if border:                                                        # the border runs along the last fold, and round the foot
-        lines = ((lambda P: np.maximum(0.0045 * s - edge.d(P.astype(F32)), (foot + 0.030) * s - P[:, 1]), 2.0),)
+    lines = ((lambda P: (foot + 0.030) * s - P[:, 1], 2.0),)
 
     def tint(P):                                                      # dark where one fold meets the next
         high = np.maximum(flat.d(P), np.where(np.minimum(front.d(P), fall.d(P)) < 0.004 * s, 0.010 * s, -1.0))
@@ -434,20 +432,20 @@ def drape(p, cloth, trunk, foot=0.13, tris=5600, border=True, sag=1.0):
     p.hang('spine', mat(cloth), mould(f, 0.0085 * s, tris, CLOTH[cloth], 'weave', tint, lines))
 
 
-def cloak(p, cloth, hem=0.30, tris=1500, hood=False):
+def cloak(p, cloth, hem=0.30, tris=2600, hood=False):
     """On the shoulders, pinned at the throat, down the back."""
     s, b = p.s, p.b
 
     def d(P, deep=1.0, thick=True):
         y = P[:, 1] / s
         t = np.clip((1.44 - y) / (1.44 - hem), 0, 1)
-        ax, az = (0.150 * b + 0.125 * t + 0.06 * np.exp(-((y - 1.40) / 0.07) ** 2)) * s, (0.135 * b + 0.105 * t) * s
+        ax, az = (0.160 * b + 0.150 * t + 0.05 * np.exp(-((y - 1.40) / 0.07) ** 2)) * s, (0.150 * b + 0.175 * t) * s
         a = np.arctan2(P[:, 0] / ax, P[:, 2] / az)
         ring = np.stack([np.sin(a) * 0.24, y * 0.08, np.cos(a) * 0.24], axis=1).astype(F32)
         r = np.sqrt((P[:, 0] / ax) ** 2 + ((P[:, 2] + 0.012 * s) / az) ** 2)
-        out = ((r - 1) * np.minimum(ax, az) - deep * (0.008 + 0.040 * t) * s * creases(ring, 0.050, 1.0, 61, (1, 1, 1))) * 0.8
-        return np.abs(out) - 0.0065 * s if thick else out
-    m = 0.42 * s * b
+        out = ((r - 1) * np.minimum(ax, az) - deep * (0.010 + 0.060 * t) * s * creases(ring, 0.070, 1.0, 61, (1, 1, 1))) * 0.8
+        return np.abs(out) - 0.0095 * s if thick else out
+    m = 0.47 * s * b
     whole = Field(d, [-m, hem * s - 0.02, -m], [m, 1.47 * s, m])
     # open down the front, wider as it falls
     gape = lambda P: P[:, 2] - (0.075 - 0.13 * np.clip((1.36 * s - P[:, 1]) / (0.5 * s), 0, 1)) * s
@@ -456,7 +454,7 @@ def cloak(p, cloth, hem=0.30, tris=1500, hood=False):
     if hood:                                                          # thrown back: a cowl round the nape
         yoke = blend(0.03 * s, yoke, p.u('chest', path(curve([(-0.115, 1.480, 0.010), (-0.080, 1.500, -0.085), (0, 1.475, -0.140), (0.080, 1.500, -0.085), (0.115, 1.480, 0.010)], 5), [0.030] * 21)), p.u('chest', ell((0, 1.400, -0.140), (0.085, 0.085, 0.040))))
     f = blend(0.02 * s, f, yoke)
-    p.hang('chest', mat(cloth), mould(f, 0.0090 * s, tris, CLOTH[cloth], 'weave', lambda P: np.clip(0.70 + 0.55 * d(P, 0.0, False) / (0.028 * s), 0, 1), ((lambda P: (hem + 0.035) * s - P[:, 1], 2.0),)))
+    p.hang('chest', mat(cloth), mould(f, 0.0070 * s, tris, CLOTH[cloth], 'weave', lambda P: np.clip(0.70 + 0.55 * d(P, 0.0, False) / (0.040 * s), 0, 1), ((lambda P: (hem + 0.035) * s - P[:, 1], 2.0),)))
     p.hang('chest', 'stone-gold', mould(p.u('chest', ell((0, 1.405, 0.118 * b + 0.034), (0.021, 0.021, 0.008))), 0.0030, 90, GOLD, 'metal', lambda P: np.full(len(P), 0.7)))
 
 
@@ -468,7 +466,7 @@ WOOD = [('#3a2416', '#2a1e20'), ('#8a5f38', '#6e4e42')]
 def apron(p, cloth, trunk, hem=0.50, tris=900):
     """Leather, from the breast to the knee, tied behind."""
     s, b = p.s, p.b
-    chest = within(trunk.fat(0.028 * s), p.u('spine', slab((-0.105 * b, 1.00, 0.0), (0.105 * b, 1.36, 1.0))), 0.012)
+    chest = within(trunk.fat(0.042 * s), p.u('spine', slab((-0.105 * b, 0.95, 0.0), (0.105 * b, 1.36, 1.0))), 0.012)
     p.hang('chest', mat(cloth), mould(chest.shifted(lambda P: -s * creases((P / s).astype(F32), 0.06, 0.005, 71, (1, 0.5, 1))), 0.0075 * s, 380, CLOTH[cloth], 'hide', lambda P: np.clip(0.75 + 0.5 * noise(P, 0.05, 2), 0, 1)))
 
     def d(P):
@@ -481,7 +479,7 @@ def apron(p, cloth, trunk, hem=0.50, tris=900):
     side = lambda P: np.abs(P[:, 0]) - (0.155 * b + 0.015 * np.cos(P[:, 1] * 9 / s)) * s
     f = within(f, Field(lambda P: np.maximum(np.maximum(hem * s - P[:, 1] + 0.10 * np.abs(P[:, 0]), P[:, 1] - 1.075 * s), np.maximum(side(P), -P[:, 2])), f.lo, f.hi), 0.004)
     p.hang('pelvis', mat(cloth), mould(f, 0.0070 * s, tris, CLOTH[cloth], 'hide', lambda P: np.clip(0.75 + 0.5 * noise(P, 0.06, 4), 0, 1), ((lambda P: (hem + 0.02) * s - P[:, 1] + 0.10 * np.abs(P[:, 0]), 2.0),)))
-    straps = within(trunk.fat(0.026 * s), blend(0.0, *[p.u('chest', path(curve([(0.085 * sg * b, 1.34, 0.12), (0.090 * sg * b, 1.47, 0.0), (0.050 * sg * b, 1.30, -0.14)], 5), 0.0165)) for sg in (-1, 1)]), 0.004)
+    straps = within(trunk.fat(0.046 * s), blend(0.0, *[p.u('chest', path(curve([(0.085 * sg * b, 1.34, 0.12), (0.090 * sg * b, 1.47, 0.0), (0.050 * sg * b, 1.30, -0.14)], 5), 0.0165)) for sg in (-1, 1)]), 0.004)
     p.hang('chest', mat(cloth), mould(straps, 0.0055 * s, 260, CLOTH[cloth], 'hide', lambda P: np.full(len(P), 0.5)))
 
 
@@ -557,7 +555,7 @@ def person(p, who, hands, dress, cloth, girth=1.0, belly=0.0, shoe='sandal', cap
     for m, g in parts:
         for x in g if isinstance(g, list) else [g]:
             p.rig.add('head', m, x.xf(M))
-    bust(p, flesh, finish, material, trunk, {'fox': 1.9, 'cat': 1.7, 'mouse': 1.8, 'badger': 0.5, 'raccoon': 0.9, 'boar': 0.8}.get(kind, 1.0), paw)
+    bust(p, flesh, finish, material, trunk, {'fox': 1.9, 'cat': 1.7, 'mouse': 1.8, 'badger': 1.25, 'raccoon': 0.9, 'boar': 0.8}.get(kind, 1.0), paw)
     arms(p, flesh, finish, material, hands, girth, tint, sleeves < 1, paw)
     legs(p, flesh, finish, material, girth ** 0.5, tint, shoe, paw, dress != 'long')
     for side in 'R' if toga else 'LR':                                # the left arm of a toga is under it

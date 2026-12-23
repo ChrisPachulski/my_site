@@ -304,22 +304,24 @@ def split(V, T, g):
     return np.array(V), np.array(out, dtype=np.int64)
 
 
-def mould(field, step, tris, ramp=None, finish='skin', tint=None, lines=(), eps=None, dear=None):
+def mould(field, step, tris, ramp=None, finish='skin', tint=None, lines=(), eps=None, dear=None, light=None):
     """A solid's skin. ramp: [(day, night), ...]; tint(points) gives each spot's place on it, 0 to len - 1.
     lines: [(g, place)]: where g(points) > 0 the colour is place outright, with a clean edge.
-    dear(points), 0 to 1: where to spend the triangles: round an eye, a mouth, a hem."""
+    dear(points), 0 to 1: where to spend the triangles: round an eye, a mouth, a hem.
+    eps: over how far a slope is taken, more is softer. light: the solid the normals are taken from, when a calmer
+    one than the shape itself shades better (hair in locks)."""
     V, Q = nets(field, step)
     if not len(Q):
         raise SystemExit('sculpt: nothing there: an empty solid')
     V, T = thinned(V, Q, max(24, tris * LEVEL), dear)
-    h = eps or step * 0.6
+    h = step * 0.6
     for _ in range(2):                                                  # thinning lifts a corner off the surface: put back
         g = slope(field, V, h)
         d = field.d(V.astype(F32)).astype(float)
         V = V - g * np.clip(d / np.maximum((g ** 2).sum(axis=1), 0.05), -step, step)[:, None]
     for g, _ in lines:
         V, T = split(V, T, g)
-    N = slope(field, V, h)
+    N = slope(light or field, V, eps or h)
     N = N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
     A = V[T]
     face = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0])

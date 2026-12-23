@@ -8,8 +8,7 @@
 //                                  [--size 2576x1079] [--hud] [--cast]
 //
 // --cast shoots the figures instead, each from 2 m and from 6 m, or --far 1.2,3 (1500x1000 unless --size says otherwise),
-// --turn 40 stands that many degrees further round each (its other side, its back), and the companion's
-// stand also prints how long a frame takes to draw.
+// --turn 40 stands that many degrees further round each (its other side, its back).
 //
 // CHROMIUM_PATH names the browser; without it Playwright's own is used.
 import { chromium } from '@playwright/test';
@@ -41,7 +40,8 @@ const ROUND = { companion: 25, 'player-a': 38, 'player-b': -38, watcher: 60, smi
 const LOOK = { sit: 0.78, wait: 0.24 };
 const FAR = flag('far', '2,6').split(',').map(Number);
 function portrait(a, d) {
-  const turn = Math.atan2(a.faces[0] - a.at[0], a.faces[1] - a.at[1]) + ((ROUND[a.id] + Number(flag('turn', 0))) * Math.PI) / 180;
+  const round = a.id === 'companion' && d > 4 ? 150 : ROUND[a.id];     // six metres before it a column stands
+  const turn = Math.atan2(a.faces[0] - a.at[0], a.faces[1] - a.at[1]) + ((round + Number(flag('turn', 0))) * Math.PI) / 180;
   const x = Math.min(BOUNDS.x[1], Math.max(BOUNDS.x[0], a.at[0] + Math.sin(turn) * d));
   return from([x, a.at[1] + Math.cos(turn) * d], a.at, LOOK[a.pose] ?? (d < 4 ? 1.0 : 0.9));
 }

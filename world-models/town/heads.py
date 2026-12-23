@@ -109,7 +109,7 @@ def human(skin='a', hair='black', cut='crop', beard=None, years=30, iris='brown'
     lips = near([(-x, y, z) for x, y, z in curve(up, 3)][::-1] + curve(up, 3), 0.0036, 0.0022), near([(-x, y, z) for x, y, z in curve(low, 3)][::-1] + curve(low, 3), 0.0044, 0.0022)
     blush = both(ell((0.046, 0.058, 0.07), 0.016))
     ears = both(ell((0.088, 0.08, -0.006), 0.018))
-    shadow = {'stubble': 0.42, 'full': 0.3, 'short': 0.36}.get(beard, 0.0)
+    shadow = {'stubble': 0.22, 'full': 0.3, 'short': 0.36}.get(beard, 0.0)
 
     def tint(P):
         k = 1.0 + 0.0 * P[:, 0]
@@ -117,7 +117,7 @@ def human(skin='a', hair='black', cut='crop', beard=None, years=30, iris='brown'
         k += 0.30 * np.clip(1 - np.abs(np.linalg.norm(P - np.array([0, 0.055, 0.112], dtype=F32), axis=1)) / 0.018, 0, 1)
         k -= shadow * np.clip((0.046 - P[:, 1]) / 0.014, 0, 1) * np.clip((P[:, 2] + 0.01) / 0.03, 0, 1) * np.clip((P[:, 1] + 0.045) / 0.02, 0, 1)
         sockets = np.clip(1 - np.linalg.norm((np.abs(P) * np.array([1, 1, 1], dtype=F32) - np.array([ew, ey, 0.082], dtype=F32)) / np.array([0.024, 0.017, 0.03], dtype=F32), axis=1), 0, 1)
-        k -= (0.30 + 0.20 * old) * sockets
+        k -= (0.14 + 0.16 * old) * sockets
         lash = np.linalg.norm((np.abs(P) - np.array([ew, ey + 0.0030, 0.083], dtype=F32)) / np.array([0.0145, 0.0030, 0.012], dtype=F32), axis=1)
         k -= 0.9 * np.clip(1.15 - lash, 0, 1)                         # the lash line
         k = k + (1.95 - k) * 0.95 * np.maximum(lips[0](P), lips[1](P)) if not child else k + (1.8 - k) * 0.7 * np.maximum(lips[0](P), lips[1](P))
@@ -126,7 +126,7 @@ def human(skin='a', hair='black', cut='crop', beard=None, years=30, iris='brown'
 
     def dear(P):
         return np.max([np.clip(1.0 - f.d(P) / 0.012, 0, 1) for f in fine], axis=0) * 0.95
-    out = [('stone-skin' if skin != 'b' else 'stone-skin-deep', mould(face, 0.0023, 3700, SKINS[skin], 'skin', tint, dear=dear))]
+    out = [('stone-skin' if skin != 'b' else 'stone-skin-deep', mould(face, 0.0023, 3700, SKINS[skin], 'skin', tint, eps=0.0030, dear=dear))]
     out += [eye((sg * ew, ey, ez), er, iris, (look[0] - sg * 2.0, look[1] - 1)) for sg in (-1, 1)]
     out += hairs(hair, cut, beard, wide, jaw, brow, old)
     return out
@@ -181,7 +181,7 @@ FUR = {
     'cat': [('#2c2a30', '#2b2836'), ('#7d7a84', '#77738c'), ('#e8e4de', '#b3aec4')],
     'boar': [('#1f1712', '#2a2025'), ('#5f4430', '#7a5c56'), ('#a98a68', '#ac9088')],
     'mouse': [('#4a3a30', '#41343c'), ('#9a8470', '#8a7276'), ('#efe6da', '#b8aebc')],
-    'badger': [('#17151a', '#17141d'), ('#77747c', '#5e5a70'), ('#f0ece4', '#b2adbf')],
+    'badger': [('#17151a', '#0a090d'), ('#77747c', '#5e5a70'), ('#f0ece4', '#b2adbf')],
     'raccoon': [('#19171b', '#17141d'), ('#7a756f', '#6f687a'), ('#e6e0d6', '#b9b3c6')],
     'fox': [('#1c1412', '#1b1319'), ('#c4602a', '#94421f'), ('#f3ece0', '#a89ea8')],
 }
@@ -251,22 +251,22 @@ def beast(kind, look=(0, 0), years=0):
         out.append(whiskers((0.024, 0.052, 0.094), 0.10))
         iris, slit = 'green', 0.45
     elif kind == 'boar':
-        eyes, er = (0.055, 0.112, 0.048), 0.0165
-        f = blend(0.05, ell((0, 0.105, -0.018), (0.098, 0.090, 0.092)), both(ell((0.060, 0.055, 0.010), (0.048, 0.050, 0.052))), path([(0, 0.105, 0.020), (0, 0.075, 0.085), (0, 0.048, 0.150)], [0.070, 0.050, 0.036]))
-        f = blend(0.02, f, path([(0, 0.012, 0.030), (0, 0.016, 0.112)], [0.034, 0.021]), both(path([(0.018, 0.142, 0.030), (0.060, 0.130, 0.036)], [0.014, 0.012])))
-        f = lids(f, eyes, er, 34, 0.0088, 0.0150)
-        f = carve(f, both(path(curve([(0.0, 0.026, 0.146), (0.028, 0.030, 0.126), (0.046, 0.034, 0.080)], 4), 0.0020)), 0.006)
+        eyes, er = (0.052, 0.114, 0.052), 0.0180
+        f = blend(0.05, ell((0, 0.105, -0.018), (0.098, 0.090, 0.092)), both(ell((0.056, 0.060, 0.004), (0.042, 0.044, 0.048))), path([(0, 0.105, 0.020), (0, 0.078, 0.090), (0, 0.054, 0.176)], [0.066, 0.045, 0.031]))
+        f = blend(0.02, f, path([(0, 0.014, 0.030), (0, 0.022, 0.128)], [0.032, 0.0185]), both(path([(0.018, 0.142, 0.030), (0.060, 0.130, 0.036)], [0.014, 0.012])))
+        f = lids(f, eyes, er, 32, 0.0105, 0.0165)
+        f = carve(f, both(path(curve([(0.0, 0.030, 0.168), (0.024, 0.033, 0.146), (0.042, 0.037, 0.084)], 4), 0.0024)), 0.006)
         ears = [ear_leaf((sg * 0.076, 0.150, -0.022), 0.088, 0.062, 0.014, (6, sg * 26, -sg * 44)) for sg in (-1, 1)]
         ruff = both(ell((0.082, 0.020, -0.020), (0.036, 0.052, 0.046)))
-        nose, nmat = carve(ell((0, 0.050, 0.180), (0.0300, 0.0260, 0.0110)), both(ell((0.0115, 0.050, 0.192), (0.0060, 0.0082, 0.009))), 0.004), [('#3a2624', '#33252c'), ('#8a5f58', '#8a6470')]
+        nose, nmat = carve(within(ell((0, 0.057, 0.196), (0.0375, 0.0330, 0.0260)), slab((-1, -1, 0.186), (1, 1, 0.2075)), 0.005), both(ell((0.0135, 0.057, 0.2080), (0.0068, 0.0098, 0.0085))), 0.003), [('#3a2624', '#33252c'), ('#8a5f58', '#8a6470')]
 
         def tint(P):
             y, z = P[:, 1], P[:, 2]
             return np.clip(0.80 + 0.45 * noise(P, 0.016, 2) - 0.45 * ease(0.09, 0.15, z) - 0.4 * ease(0.15, 0.20, y) + 0.8 * ease(0.03, 0.0, y) * ease(0.02, 0.06, z), 0, 2)
         for sg in (-1, 1):
-            tusk = path(curve([(sg * 0.032, 0.020, 0.112), (sg * 0.050, 0.030, 0.126), (sg * 0.056, 0.064, 0.124)], 5), along([0.0100, 0.0085, 0.0016], 11))
+            tusk = path(curve([(sg * 0.028, 0.026, 0.128), (sg * 0.046, 0.034, 0.142), (sg * 0.053, 0.074, 0.138)], 5), along([0.0100, 0.0085, 0.0016], 11))
             out.append(('stone-horn', mould(tusk, 0.0026, 130, [('#cdbb94', '#c2b3a4'), ('#efe6cc', '#e6dcd2')], 'plain', lambda P: ease(0.02, 0.06, P[:, 1]))))
-        crest = path(curve([(0, 0.176, 0.046), (0, 0.203, 0.000), (0, 0.190, -0.060), (0, 0.120, -0.112)], 5), along([0.010, 0.024, 0.026, 0.020], 16), ((1, 0, 0), 0.6))
+        crest = path(curve([(0, 0.176, 0.046), (0, 0.203, 0.000), (0, 0.190, -0.060), (0, 0.120, -0.112)], 5), along([0.014, 0.036, 0.040, 0.028], 16), ((1, 0, 0), 0.5))
         out.append(('stone-fur-black', mould(crest.shifted(lambda P: 0.010 * np.abs(np.sin(P[:, 2] * 210 + 4 * noise(P, 0.02))) - 0.004), 0.0040, 420, ramp, 'fur', lambda P: np.clip(0.25 + 0.4 * noise(P, 0.012, 3), 0, 1))))
         iris, slit = 'amber', 1.0
     elif kind == 'mouse':
@@ -299,10 +299,10 @@ def beast(kind, look=(0, 0), years=0):
         def tint(P):
             x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
             mid = 0.015 + 0.012 * ease(0.09, -0.04, z)                 # the white blaze, wider as it goes back
-            band = 0.048 + 0.010 * ease(0.10, -0.02, z)
+            band = 0.040 + 0.024 * ease(0.120, 0.060, z)               # wide enough to hold the eye
             dark = ease(mid - 0.003, mid + 0.004, x) * ease(band + 0.005, band - 0.006, x + 0.32 * np.maximum(0.066 - y, 0)) * ease(0.052, 0.064, y) * ease(-0.085, -0.055, z)
             k = 2.0 - 2.0 * dark
-            return np.clip(k - 1.0 * ease(-0.05, -0.085, z) - 1.6 * ease(0.026, 0.010, y) * ease(0.09, 0.05, z) + 0.12 * noise(P, 0.012, 2), 0, 2)
+            return np.clip(k - 0.8 * ease(-0.05, -0.085, z) + 0.12 * noise(P, 0.012, 2), 0, 2)
         out.append(whiskers((0.020, 0.052, 0.138), 0.060, 3))
         iris, slit = 'brown', 1.0
     elif kind == 'raccoon':
@@ -329,13 +329,13 @@ def beast(kind, look=(0, 0), years=0):
         iris, slit = 'amber', 1.0
     else:                                                            # the fox
         eyes, er = (0.038, 0.097, 0.062), 0.0150
-        f = blend(0.04, ell((0, 0.100, -0.012), (0.084, 0.076, 0.084)), path([(0, 0.092, 0.036), (0, 0.068, 0.098), (0, 0.056, 0.152)], [0.050, 0.0270, 0.0130]), both(ell((0.056, 0.056, 0.008), (0.040, 0.034, 0.044))))
-        f = blend(0.010, f, path([(0, 0.032, 0.040), (0, 0.040, 0.134)], [0.022, 0.0090]))
+        f = blend(0.04, ell((0, 0.100, -0.012), (0.084, 0.076, 0.084)), path([(0, 0.092, 0.036), (0, 0.070, 0.100), (0, 0.057, 0.156)], [0.050, 0.0320, 0.0165]), both(ell((0.050, 0.058, 0.010), (0.036, 0.032, 0.044))))
+        f = blend(0.010, f, path([(0, 0.034, 0.040), (0, 0.040, 0.138)], [0.026, 0.0115]))
         f = lids(f, eyes, er, 24, 0.0068, 0.0150)
         f = carve(f, both(path(curve([(0, 0.0445, 0.152), (0.012, 0.0455, 0.134), (0.026, 0.0480, 0.088)], 4), 0.0012)), 0.004)
         ears = [ear_leaf((sg * 0.052, 0.142, -0.014), 0.112, 0.074, 0.016, (-6, sg * 14, -sg * 15)) for sg in (-1, 1)]
-        ruff = both(ell((0.078, 0.040, -0.004), (0.036, 0.034, 0.036), (0, 0, 24)))
-        nose, nmat = ell((0, 0.0610, 0.1645), (0.0100, 0.0078, 0.0070)), NOSE
+        ruff = both(ell((0.070, 0.044, -0.010), (0.034, 0.036, 0.034), (0, 0, 30)))
+        nose, nmat = ell((0, 0.0640, 0.1705), (0.0112, 0.0088, 0.0075)), NOSE
 
         def tint(P):
             x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
@@ -370,8 +370,8 @@ def beast(kind, look=(0, 0), years=0):
 
     def dear(P):                                                     # round the eyes, on the face's markings, less behind
         return np.maximum(np.clip(1.0 - eyes_at.d(P) / 0.016, 0, 1) * 0.9, 0.62 * ease(-0.01, 0.04, P[:, 2]))
-    out.append((mat, mould(head, 0.0030, 5000, ramp, 'fur', paint, dear=dear)))
-    out += [eye((sg * eyes[0], eyes[1], eyes[2]), er, iris, (sg * {'cat': 10, 'boar': 26, 'mouse': 24, 'badger': 18, 'raccoon': 16, 'fox': 16}[kind] * 0.55 + look[0], look[1]), {'mouse': 1.1, 'badger': 0.9}.get(kind, 0.78), 0.60 if kind == 'mouse' else 0.34, slit) for sg in (-1, 1)]
+    out.append((mat, mould(head, 0.0030, 5000, ramp, 'fur', paint, eps=0.0042, dear=dear)))
+    out += [eye((sg * eyes[0], eyes[1], eyes[2]), er, iris, (sg * {'cat': 10, 'boar': 26, 'mouse': 24, 'badger': 18, 'raccoon': 16, 'fox': 16}[kind] * 0.55 + look[0], look[1]), {'mouse': 1.1, 'badger': 1.0, 'boar': 0.95}.get(kind, 0.78), 0.60 if kind == 'mouse' else 0.34, slit) for sg in (-1, 1)]
     out.append(('stone-fur-black' if nmat is NOSE else 'stone-skin', mould(nose, 0.0018, 160, nmat, 'wet', lambda P: ease(0.0, 0.012, P[:, 1] - 0.055))))
     return out
 

@@ -112,17 +112,17 @@ def old_player(M):
     p = Person('player-d1', lift=layout.where('tavern-table', 'seat1')[1] - 0.845)
     seated(p, ((7, 10), (-9, -16)), (17, 0, 0))
     p.pose.update({'chest': (9, 0, 0), 'head': (4, 0, 0)})
-    rests(p, 'L', (0.235, 0.795, 0.56), (-0.02, -0.09, 0), [((-1, 0, 0), (0, -1, 0.1), 0.9), ((0, -1, 0), (-0.75, 0, 0.65), 0.6)], elbow=(0.33, 0.84, 0.30))
+    rests(p, 'L', spot(M, 'tavern-table', (0.5, 0.835, 0.2)), (-0.062, -0.088, 0.006), [((-1, 0, 0), (-0.95, 0, -0.3), 0.9), ((0, -1, 0), (-0.30, -0.15, 0.93), 0.7)], elbow=(0.34, 0.86, 0.28))      # round his cup
     aim = [((0, -1, 0), (0.05, -0.80, 0.60), 0.7), ((1, 0, 0), (0.3, -0.5, -0.4), 0.3)]
     both_ends(p, 'R', (((-0.06, 0.93, 0.80), (0.066, -0.122, 0.036), aim), {}), (((0.03, 0.80, 0.84), (0.066, -0.122, 0.036), aim), {}))
-    person(p, ('human', dict(skin='c', hair='grey', cut='fringe', beard='full', years=66, iris='grey', nose=1.25, look=(0, -8))), {'L': 'relax', 'R': 'pinch'}, 'lap', 'ochre', girth=0.94, belly=0.35)
+    person(p, ('human', dict(skin='c', hair='grey', cut='fringe', beard='full', years=66, iris='grey', nose=1.25, look=(0, -8))), {'L': 'cup', 'R': 'pinch'}, 'lap', 'ochre', girth=0.94, belly=0.35)
     c = geo(counter()).xf(np.array([[0, 1, 0, 0], [1, 0, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1.0]]))
     held(p, 'R', 'stone-fur-white', c, CREAM, at=(-0.064, -0.124, 0.036), tint=1.0)
     return p
 
 
 def young_player(M):
-    p = Person('player-d0', lift=layout.where('tavern-table', 'seat0')[1] - 0.845)
+    p = Person('player-d0', calm=0.3, lift=layout.where('tavern-table', 'seat0')[1] - 0.845)
     seated(p, ((9, -20), (-6, 6)), (21, 0, 0))
     p.pose.update({'chest': (13, 4, 0), 'head': (-12, 6, 3)})
     rests(p, 'L', chin(p) + np.array([0.012, -0.020, 0.006]), (-0.012, -0.092, 0.0), [((0, 0, 1), (-0.8, 0.2, 0.2), 0.5), ((0, -1, 0), (-0.45, 0.85, -0.1), 0.4)], elbow=(0.24, 0.80, 0.44))
@@ -193,10 +193,11 @@ def pump(p, M, first, second, lean, tilt):
     """The right hand on the bellows' pole, the other on the hip; the back gives with the pull."""
     p.pose.update({'spine': (4, 12, tilt), 'chest': (2, 8, tilt * 0.6), 'head': (0, -8, -tilt), 'thigh.R': (-14, 0, -4), 'shin.R': (16, 0, 0), 'thigh.L': (10, 0, 4), 'shin.L': (4, 0, 0), 'foot.L': (-14, 10, 0)})
     p.act.update({'spine': (lean, 14, tilt * 0.8), 'chest': (5, 8, tilt * 0.6)})
-    x = [-95, 0, -6, -40, 0, 0, 0, 0]
+    x = [-60, 0, -80, -40, 0, 0, 0, 0]
+    over = p.at('upperarm.R', -0.13, 0.225, 0.02) + np.array([0, p.lift, 0])       # the bellows' own end is under the pole: the arm goes over it
     for t, ends in ((first, p.pose), (second, p.act)):
         at, way = pole(M, t)
-        a, x = p.reach('R', at, (-GRIP[0], GRIP[1], GRIP[2]), [((0, 0, 1), way, 0.5), ((1, 0, 0), (0, -0.4, 0), 0.25)], start=x, pose={**p.pose, **{b: p.act[b] for b in ('spine', 'chest') if ends is p.act}})
+        a, x = p.reach('R', at, (-GRIP[0], GRIP[1], GRIP[2]), [((0, 0, 1), way, 0.4), ((1, 0, 0), (0, -1, 0), 0.4)], elbow=over, start=x, pose={**p.pose, **{b: p.act[b] for b in ('spine', 'chest') if ends is p.act}})
         ends.update(a)
     rests(p, 'L', p.at('pelvis', 0.150, 0.075, 0.055) + np.array([0, p.lift, 0]), (-0.02, -0.075, 0.0), [((0, -1, 0), (-0.55, -0.35, 0.75), 0.5), ((-1, 0, 0), (-0.8, 0, -0.5), 0.6)], elbow=p.at('upperarm.L', 0.13, -0.22, -0.10) + np.array([0, p.lift, 0]))
 
@@ -371,7 +372,7 @@ def cast(layer, only=None):
             continue
         M = stand(key, anchor)
         p = make(M)
-        out[name] = (p.rig, M, p.pose, p.lift, {'act': p.act})
+        out[name] = (p.rig, M, p.pose, p.lift, {'act': p.act, **({'calm': p.calm} if p.calm < 1 else {})})
     for name, (rig, *_) in out.items():
         print('FIGURE %s: %d triangles' % (name, rig.tris()), flush=True)
     return out

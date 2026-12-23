@@ -66,7 +66,11 @@ float fgCells(vec3 p) {                                              // scales: 
 // The relief of a spot, in millimetres or so, and how much lighter or darker its paint is for it.
 vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
   if (kind == 51.0) { float h = 0.10 * (vlNoise(p * 620.0) - 0.5) * fgFade(0.0016, px) + 0.25 * (vlNoise(p * 95.0) - 0.5) * fgFade(0.010, px); return vec2(h, 0.35 * h); }
-  if (kind == 52.0) { float h = fgHair(p, vec3(0.0, -1.0, -0.45), 0.0052, px); return vec2(h, 0.42 * h); }
+  if (kind == 52.0) {                                                 // hairs, and the clumps they lie in
+    float h = fgHair(p, vec3(0.0, -1.0, -0.45), 0.0052, px);
+    float c = fgHair(p + 3.0, vec3(0.0, -1.0, -0.45), 0.017, px);
+    return vec2(h + 3.0 * c, 0.42 * h + 0.34 * c);
+  }
   if (kind == 53.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0034, px); return vec2(0.34 * h, 0.09 * h); }
   if (kind == 54.0) { float h = fgHair(p, vec3(0.0, -0.80, -0.75), 0.0085, px); return vec2(1.9 * h, 0.90 * h); }
   if (kind == 55.0) { float h = fgHair(p, vec3(0.0, -1.0, 0.35), 0.0056, px); return vec2(1.5 * h, 0.85 * h); }
@@ -110,9 +114,10 @@ vec3 vlPaint = diffuseColor.rgb;`);
     f = need(f, '#include <aomap_fragment>', `#include <aomap_fragment>
 {
   float edge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+  if (fgKind == 52.0 || fgKind == 54.0 || fgKind == 56.0) reflectedLight.directSpecular *= 0.2;        // by the forge black fur shone white
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   // Fur and wool catch the light along their edge; blood shows through skin where it turns away.
-  if (fgKind >= 52.0 && fgKind <= 56.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 ? 0.25 : 0.75);
+  if (fgKind >= 52.0 && fgKind <= 56.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
   else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.30, 0.05, 0.02) * edge * edge + diffuseColor.rgb * vec3(0.030, 0.010, 0.006);
   else if (fgKind == 60.0 || fgKind == 61.0) {                       // a window's worth of sky in a wet eye, wherever the sun is
     vec3 r = reflect(-normalize(vViewPosition), normal);
@@ -155,7 +160,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
   const { THREE, mode, rig } = ctx;
   const who = actor[mode];
   if (who.kind === 'nobody') return nobody(THREE, actor);
-  const { bones, pose: held, lift = 0, act = {}, poses = null } = source.userData;
+  const { bones, pose: held, lift = 0, act = {}, poses = null, calm = 1 } = source.userData;      // calm: how much of its head it gives a visitor
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
   const paint = painter(ctx);
@@ -262,6 +267,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
     const breath = Math.sin(s * 1.5);
     const sway = Math.sin(s * 0.43);
     regard(eye, yaw, headY, dt, NOTICE);
+    const on = look.on * calm;
     const p = (name) => rest.get(name)?.base ?? [0, 0, 0];
     // How far it is toward the other end of its work.
     let k = 0;
@@ -276,10 +282,10 @@ export function makeFigure(ctx, actor, uniforms, source) {
     raise(lift);
     turn('spine', spine, 0, 0.02 * sway, 0.008 * sway);
     turn('chest', chest, 0.010 * breath, 0, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
-    turn('neck', null, 0, 0.32 * look.yaw, 0);
+    turn('neck', null, 0, 0.32 * calm * look.yaw, 0);
     // Looking up from the work: the pose's own tilt of the head and the back is given back.
     const h = p('head');
-    turn('head', [h[0] * (1 - look.on), h[1] * (1 - look.on), h[2]], (look.pitch - (spine[0] + chest[0]) * RAD) * look.on + 0.015 * breath, look.yaw * 0.62 - (spine[1] + chest[1]) * RAD * look.on + 0.05 * sway, 0.03 * Math.sin(s * 0.31));
+    turn('head', [h[0] * (1 - on), h[1] * (1 - on), h[2]], (look.pitch - (spine[0] + chest[0]) * RAD) * on + 0.015 * breath, calm * look.yaw * 0.62 - (spine[1] + chest[1]) * RAD * on + 0.05 * calm * sway, 0.03 * Math.sin(s * 0.31));
     for (const side of ['L', 'R']) {
       turn('upperarm.' + side, now('upperarm.' + side), (side === 'L' ? 0.008 : -0.008) * breath);
       turn('forearm.' + side, now('forearm.' + side));

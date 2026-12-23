@@ -8,7 +8,7 @@
 #
 # --layers shell,day writes only those (the three are independent: run them side by side).
 # --cast makes only the figures (forecourt.py) again and puts them into the day's and the night's files as they stand:
-# what else is in a file is left byte for byte as it was, and the file is the one a whole build would write.
+# what else is in a file is left byte for byte as it was, and the figures are the ones a whole build writes.
 # In each file:
 #   node <group>              the geometry made once, one primitive a material; group is what is drawn together
 #   node part-<key>           a piece that is laid more than once, about its own foot, one mesh
