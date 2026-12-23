@@ -146,6 +146,9 @@ export function createMirror(renderer, scene, uniforms, { stand, hide }) {
   const size = new THREE.Vector2();
   const camera = new THREE.PerspectiveCamera(90, 1, 0.05, 900);
   const c = new THREE.Vector3();
+  // The card's aura is a sheet of light: to an eye inside it, or close by, it would be a pane across the picture.
+  const aura = [];
+  stand?.traverse((o) => { if (o.isMesh && o.material.blending === THREE.AdditiveBlending) aura.push(o.material); });
   const mirror = {
     done: false,
     take() {
@@ -219,12 +222,14 @@ export function createMirror(renderer, scene, uniforms, { stand, hide }) {
         renderer.autoClear = auto;
       }
     },
-    // Before each frame: where the card stands and which way it is turned.
-    place() {
+    // Before each frame: where the card stands and which way it is turned, and its aura fading before an eye that comes close.
+    place(eye) {
       if (!stand) return;
       c.set(0, CARD_VIEW.mid, 0).applyMatrix4(stand.matrixWorld);
       uniforms.pvCard.value.set(c.x, c.y, c.z, stand.rotation.y);
       uniforms.pvCardSize.value = stand.scale.x;
+      const k = Math.min(1, Math.max(0, (Math.hypot(eye.x - c.x, eye.z - c.z) - 1.4) / 2.4));
+      for (const m of aura) m.color.setScalar(k * k * (3 - 2 * k));
     },
   };
   return mirror;

@@ -464,7 +464,8 @@ const FINISH = {
 // Stone (or bronze, or wood) in a CSS colour. o.finish is a FINISH by name (when absent, travertine for a pale colour and basalt for a dark one); o.amp, o.tile and
 // o.high override its numbers, and o.upright runs its bed (or a plank's grain) up the piece. o.rough, o.env (environment
 // reflection), o.side, o.joints ('wall': coursed blocks round the drum; 'plane': the same on a flat face, along its own
-// x) of o.course by o.block metres, o.jointDepth how dark the joint is; o.wrap ('dome': laid on the dome's own sphere);
+// x) of o.course by o.block metres, o.jointDepth how dark the joint is; o.beds (metres: the bed joints alone, up to the lintels, for what stands before the
+// coursed wall; 1.6, the wall's own, where there is a footAo); o.wrap ('dome': laid on the dome's own sphere);
 // o.roughVar and o.relief scale the finish's roughness swing and relief; o.lift ({ color, strength, from }: the room's
 // light reaching in from a point); o.halo ({ color, strength, height, base }: light that rises from the foot of the
 // surface, as the site's panels are lit from underneath); o.halo2 ({ color, strength, height, top }: light that falls
@@ -523,9 +524,9 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     ux = vec2(dot(qx.xz, t), qx.y); uy = vec2(dot(qy.xz, t), qy.y);
   }
   float id = 0.5; vec2 own = vec2(0.0);
-  if (sbCourse > 0.0 && abs(sbGn.y) < 0.7) {
+  if (sbCourse > 0.0 && abs(sbGn.y) < 0.7 && (sbBlock < 100.0 || q.y < 4.1)) {
     float row = floor(u.y / sbCourse);
-    float x = u.x / sbBlock + 0.5 * mod(row, 2.0);
+    float x = u.x / sbBlock + 0.25 + 0.5 * mod(row, 2.0);
     vec2 f = vec2(fract(x) * sbBlock, fract(u.y / sbCourse) * sbCourse);
     vec2 e = min(f, vec2(sbBlock, sbCourse) - f);
     id = sbH2(vec2(floor(x), row) + 3.0);
@@ -548,9 +549,12 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
   if (sbPit > 0.0 && mid > 0.0) {
     // Travertine's voids: slots along the bed, in some beds many and in some none, dark inside.
     vec2 pt = (m + own) * vec2(3.3, 6.7) + 0.19;
-    pt.x += 7.0 * sbH2(vec2(floor(pt.y), 5.0));                                                 // no bed of them like the next
-    float hole = smoothstep(0.37, 0.25, textureGrad(sbMaps, pt, mx * vec2(3.3, 6.7), my * vec2(3.3, 6.7)).a) * smoothstep(0.42, 0.62, sbN2(vec2(u.x * 0.7, u.y * 6.0) + own));
-    sbK *= 1.0 - 0.46 * sbPit * hole * mid;
+    pt.x += 7.0 * sbH2(vec2(floor(pt.y), 5.0));
+    vec2 cell = floor(pt); float turn = sbH2(cell + own);                                        // each patch of them from its own place in the scan, half of them turned about
+    pt = (turn < 0.5 ? pt : -pt) + vec2(fract(turn * 31.0), 0.0) * 0.8;
+    float hole = smoothstep(0.37, 0.22, textureGrad(sbMaps, pt, mx * vec2(3.3, 6.7), my * vec2(3.3, 6.7)).a) * smoothstep(0.42, 0.62, sbN2(vec2(u.x * 0.7, u.y * 6.0) + own));
+    sbK *= mix(vec3(1.0), vec3(0.62, 0.57, 0.51), sbPit * hole * mid);
+    sbSlope -= near * 0.0025 * vec2(dFdx(hole), dFdy(hole));
   }
   sbGloss = sbRoughVar * (-1.6 * g + (id - 0.5) * 0.5) + 0.3 * sbEdge;
   if (sbAge > 0.0) {
@@ -568,6 +572,18 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     }
   }
   sbK *= mix(sbFoot, 1.0, smoothstep(0.0, 1.1, q.y));
+  #ifdef SB_SHADE
+  {
+    // The dome is over the oculus light's cone (lights.js), so what the sky gives a coffer is worked out from which way each
+    // face looks: the lower faces lit, the sides half, the upper in shade, and the panel at the back near the rib's own light.
+    float r = max(length(q.xz), 0.1);
+    vec3 in_ = -normalize(vec3(q.x / 169.0, (q.y - 10.0) / 52.0, q.z / 169.0));
+    vec3 up = normalize(vec3(-q.x / r, 0.0, -q.z / r) - in_ * dot(vec3(-q.x / r, 0.0, -q.z / r), in_) + vec3(0.0, 0.001, 0.0));
+    if (up.y < 0.0) up = -up;
+    float t = dot(sbGn, up);
+    sbK *= 1.1 * mix(0.60 + 0.42 * t, 1.0, smoothstep(0.55, 0.9, dot(sbGn, in_)));
+  }
+  #endif
   #ifdef USE_COLOR
   sbK *= mix(vec3(1.0), vColor.rgb, sbDeep);                                                    // the baked shade, deepened where the light is broad
   #endif
@@ -622,6 +638,7 @@ export function stone(css, o = {}) {
     vertexColors: !!o.ao,
   });
   const big = (o.grain ?? 0) > 0 || !!o.joints;                      // a face of the room itself, not a prop
+  const beds = o.beds ?? (o.footAo && !o.joints ? 1.6 : 0);
   const smooth = Math.min(1, Math.max(0.25, (rough - 0.15) / 0.4));  // what is polished or glazed shows less of its bed
   const uniforms = {
     sbWhich: { value: new THREE.Vector4(...f.map) },
@@ -629,13 +646,13 @@ export function stone(css, o = {}) {
     sbTile: { value: new THREE.Vector2(...(o.tile ?? f.tile)) },
     sbUpright: { value: o.upright ? 1 : 0 },
     sbAmp: { value: (o.amp ?? f.amp) * (o.finish ? 1 : smooth) },
-    sbPit: { value: f === FINISH.travertine && big ? 1 : 0 },
+    sbPit: { value: f === FINISH.travertine && big ? (o.joints ? 1 : beds ? 0.8 : 0.35) : 0 },
     sbWarm: { value: o.finish === 'bronze' ? 0 : 0.6 },
     sbHigh: { value: o.high ?? f.high },
     sbWrap: { value: WRAP[o.wrap ?? (o.shade ? 'dome' : o.joints)] ?? 0 },
     sbAge: { value: o.age ?? (big ? 0.55 : 0) },
     sbTone: { value: o.tone ?? 0.24 },
-    sbDeep: { value: o.deep ?? 0.35 },
+    sbDeep: { value: o.deep ?? (o.shade ? -0.3 : 0.35) },
     sbHalo: { value: o.halo ? color(o.halo.color, o.halo.strength ?? 1) : new THREE.Color(0, 0, 0) },
     sbHaloHeight: { value: o.halo?.height ?? 1.2 },
     sbHaloBase: { value: o.halo?.base ?? 0 },
@@ -643,8 +660,8 @@ export function stone(css, o = {}) {
     sbHalo2: { value: o.halo2 ? color(o.halo2.color, o.halo2.strength ?? 1) : new THREE.Color(0, 0, 0) },
     sbHalo2Height: { value: o.halo2?.height ?? 1.2 },
     sbHalo2Top: { value: o.halo2?.top ?? 17 },
-    sbCourse: { value: o.joints ? o.course ?? 1.6 : 0 },
-    sbBlock: { value: o.block ?? 3.2 },
+    sbCourse: { value: o.joints ? o.course ?? 1.6 : beds },
+    sbBlock: { value: o.joints ? o.block ?? 3.2 : 1000 },
     sbJoint: { value: o.jointDepth ?? 0.22 },
     sbFoot: { value: o.footAo ?? 1 },
     sbRoughVar: { value: o.roughVar ?? f.swing },

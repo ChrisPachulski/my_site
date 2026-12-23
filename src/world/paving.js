@@ -121,7 +121,12 @@ const PAVING = (o) => `
       else { kind = 0.0; d = min(sq - 0.96, 1.2 - sq); id = cell + 5.0; }
     } else {
       if (sq < 0.72) { d = 0.72 - sq; id = cell; lay = mod(c.x, 2.0) < 0.5 ? p.yx : p; }
-      else if (sq < 0.96) { kind = 2.0; d = min(min(sq - 0.72, 0.96 - sq), abs(abs(q.x) - abs(q.y)) * 0.7071); id = cell + 1.0 + (abs(q.x) > abs(q.y) ? 0.0 : 1.0) + 2.0 * step(0.0, q.x + q.y); }
+      else if (sq < 0.96) {                                                   // the band: long slabs butted square, two to a side
+        bool up = abs(q.y) < 0.72; vec2 b = up ? q.yx : q;
+        kind = 2.0; d = min(min(0.96 - sq, abs(b.y) - 0.72), abs(b.x - 0.17));
+        if (up) d = min(d, 0.72 - abs(b.x));
+        id = cell + (up ? 1.0 : 3.0) + 2.0 * step(0.0, b.y) + 7.0 * step(0.17, b.x); lay = b;
+      }
       else { d = min(sq - 0.96, 1.2 - sq); id = cell + 5.0; }
     }
     // The ground between the squares is laid in lengths, each cut from its own place in the bed.
@@ -139,13 +144,21 @@ const PAVING = (o) => `
   vec3 tone = pvTone[int(kind + 0.5)];
   if (kind < 0.5) {
     // Pavonazzetto: a pale body clouded and drawn through with veins, some slabs quiet, some busy.
-    vec2 v = mat2(0.94, -0.34, 0.34, 0.94) * lay + 0.15 * vec2(sbF2(lay * 1.6 + id), sbF2(lay * 1.6 + id + 17.0)) + 0.05 * g;
-    float broad = abs(sbF2(v * vec2(0.55, 1.7) + n1 * 31.0) - 0.5); float thin = abs(sbN2(v * vec2(1.5, 5.6) + n1 * 57.0) - 0.5);
-    float many = smoothstep(0.25, 0.7, sbN2(v * vec2(0.6, 1.1) + n2 * 23.0));                             // they run in swarms, clear stone between
-    float veins = 0.62 * smoothstep(0.075, 0.0, broad) + (0.55 * smoothstep(0.10 + 2.0 * px, 0.0, thin) + 1.7 * max(-g - 0.03, 0.0)) * (0.25 + 0.95 * many);
-    tone = mix(tone, pvTone[4], clamp(veins * pvVein * (0.6 + 0.7 * n2), 0.0, 0.9));
-    tone *= 1.0 + 0.14 * g + 0.14 * (sbF2(lay * 0.9 + id) - 0.5);
-  } else if (kind < 1.5) tone *= mix(vec3(0.80, 0.74, 0.66), vec3(1.08), smoothstep(-0.22, 0.10, g + 0.16 * (sbF2(lay * 2.4 + id) - 0.5)));
+    // Broad veins with a sharp edge that branch into a net of thin ones, in swarms, clear stone between.
+    vec2 v = mat2(0.94, -0.34, 0.34, 0.94) * lay + 0.13 * vec2(sbF2(lay * 1.6 + id), sbF2(lay * 1.6 + id + 17.0)) + 0.035 * vec2(sbN2(lay * 9.0), sbN2(lay * 9.0 + 31.0)) + 0.05 * g;
+    float broad = abs(sbF2(v * vec2(0.8, 2.3) + n1 * 31.0) - 0.5); float thin = abs(sbN2(v * vec2(2.1, 7.6) + n1 * 57.0) - 0.5); float net = abs(sbN2(v * vec2(9.0, 15.0) + n2 * 77.0) - 0.5);
+    float many = smoothstep(0.30, 0.66, sbN2(v * vec2(0.7, 1.3) + n2 * 23.0));
+    float soft = 2.2 * px;
+    float veins = 0.80 * smoothstep(0.034 + soft, 0.010, broad) * (0.35 + 0.65 * sbN2(lay * 11.0 + id)) + 0.22 * smoothstep(0.11, 0.0, broad)
+      + many * (0.70 * smoothstep(0.055 + 2.5 * soft, 0.012, thin) + pvSpill.z * mid * smoothstep(0.07 + 6.0 * soft, 0.015, net)) + 2.6 * max(-g - 0.045, 0.0) * (0.3 + 0.9 * many);
+    tone = mix(tone, pvTone[4], clamp(veins * pvVein * (0.65 + 0.6 * n2) * (r < ${f(PAVE.field)} ? 0.9 - 0.4 * pvInk.a : 1.0), 0.0, 0.94));
+    tone *= 1.0 + 0.14 * g + 0.12 * (sbF2(lay * 0.9 + id) - 0.5);
+  } else if (kind < 1.5) {
+    // Giallo antico: ochre, cream where it is bleached, rust along its cracks.
+    float pale = smoothstep(0.54, 0.66, sbF2(lay * 3.3 + id) + 0.4 * g); float rust = smoothstep(0.035 + 2.0 * px, 0.008, abs(sbF2(lay * 2.6 + 9.0 + id) - 0.5));
+    tone *= mix(vec3(0.84, 0.79, 0.72), vec3(1.06), smoothstep(-0.20, 0.12, g));
+    tone = mix(tone, mix(pvTone[1], pvTone[0], 0.62), 0.75 * pale); tone *= mix(vec3(1.0), vec3(0.74, 0.56, 0.45), 0.8 * rust);
+  }
   else if (kind < 2.5) tone = mix(tone * (1.0 + 0.8 * g), pvTone[1], 0.38 * smoothstep(0.10, 0.20, g));        // porphyry's pale flecks
   else tone *= 1.0 + 1.1 * g;
   tone *= 0.93 + 0.14 * n1;
@@ -194,7 +207,8 @@ export function pavingMaterial(p, mode, o) {
     pvInk: { value: new THREE.Vector4(...color(p.ui.inkDim).toArray(), day ? 1 : 0) },
     pvSeal: { value: color(p.role.violet) },
     pvGlow: { value: day ? new THREE.Color(0, 0, 0) : color(p.role.violet).multiplyScalar(L.lineFloor) },
-    pvSpill: { value: new THREE.Vector3(...(day ? [0, 0, 0] : [L.lineSpill, L.slotSpill, 0])) },
+    // The spill of the lines and of the wall's slot, and how much of the marble's finest net of veins is drawn.
+    pvSpill: { value: new THREE.Vector3(...(day ? [0, 0, 0.45] : [L.lineSpill, L.slotSpill, 0.1])) },
   };
   u.pvContact.value.needsUpdate = true;
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 1 });

@@ -1049,7 +1049,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       const moving = stepRail(now);
       if (place(now, moving) || moving) driven = true;
       if (!room.mirror.done) room.mirror.take();
-      room.mirror.place();
+      room.mirror.place(camera.position);
       renderer.render(room.scene, camera);
       last = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
       room.glow.render();
