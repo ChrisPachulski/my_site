@@ -2,7 +2,20 @@
 // at the oculus alike, so the one runs on into the other. The lifts it was poured in, each with its own tone and a line where
 // the next began; streaks where water has run down from the oculus; patches made good in another mix; soot low down.
 // Everything is worked out from where a spot is, once, in the surface's shader (rig.js DOME_AGE).
-import { rig } from './engine.js';
+import { ROOM, DOME, rig } from './engine.js';
+
+// The rows of coffers (pantheon.js DOME, in metres up the profile) in this shader's own measure of the way up.
+const UP = 9.9;
+const { radius: R, wallTop, oculus } = ROOM;
+const flat = (oculus.y - wallTop) / Math.sqrt(1 - (oculus.radius / R) ** 2) / R;
+const rows = (() => {
+  const at = [[0, 0]];
+  for (let k = 1; k <= 600; k += 1) {
+    const [a, b] = [k - 1, k].map((i) => (i / 600) * Math.PI / 2);
+    at.push([at[k - 1][0] + R * Math.hypot(Math.cos(b) - Math.cos(a), flat * (Math.sin(b) - Math.sin(a))), b]);
+  }
+  return DOME.rows.map((row) => row.map((m) => (at.find(([s]) => s >= m)[1] * UP).toFixed(3)));
+})();
 
 rig.DOME_AGE.glsl = `
 {
@@ -12,7 +25,8 @@ rig.DOME_AGE.glsl = `
   vec2 way = q.xz / max(r, 0.1);                                                              ${'' /* what turns with the bearing is read off this, so there is no seam where the angle starts again */}
   vec2 u = way * (16.2 - s);
   ${'' /* Inside a coffer the stain is the coffer's own, not one laid over the ribs and it alike. */}
-  float sunk = smoothstep(0.004, 0.010, length(vec2(r / 13.0, (q.y - 10.0) / 7.22)) - 1.0) * step(4.5, r); float cell = floor(a * 5.0930 + 0.5) + 40.0 * floor(s * 0.55);
+  float sunk = 0.0; float cell = 0.0; float col = a * 5.0930 + 0.5; float side = 0.5 - abs(fract(col) - 0.5);
+  ${rows.map(([lo, hi], i) => `if (s > ${lo} && s < ${hi}) { float v = (s - ${lo}) / ${(hi - lo).toFixed(3)}; sunk = step(0.09, side) * step(0.085, v) * step(v, 0.925); cell = mod(floor(col), 32.0) + ${40 * (i + 1)}.0; }`).join('\n  ')}
   float mine = sbH2(vec2(cell, 13.0)); u += sunk * vec2(mine * 40.0, fract(mine * 17.0) * 40.0);
   ${'' /* Lifts 0.62 m high, their line never quite level; each was cast in lengths, and no two batches are one colour. */}
   float wave = 0.12 * (sbN2(way * 5.0) - 0.5) + 0.035 * (sbN2(way * 31.0 + s * 0.7) - 0.5);
