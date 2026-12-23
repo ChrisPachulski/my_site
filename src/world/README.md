@@ -676,12 +676,13 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `plan.js` | The plan as plain data: the ground, the columns, what stands in the way, the inlaid line, the cast (`CAST`), and the things that can be asked (`THINGS`). Node, the checks and the engine read the same numbers; the models are built from `world-models/town/layout.py`, and the two must agree. |
 | `paint.js` | `TOWN`: what each of the town's materials is painted with, per register. `PAINT`, `GLOW` and `TUNED` are the backdrop's. The lights' colours and strengths. |
 | `districts/` | The town past the forecourt, a file each district: what stands there, what stops a visitor, what they meet and what it opens. `index.js` there says what each entry is. |
-| `sight.js` | What of the still geometry is left out of a frame: what a house hides, what is too small from there, and what is drawn plainer from far off. |
+| `sight.js` | What of the still geometry a frame draws: the chunks in the view and not behind a house, the nearest first, each at the level its distance asks for. |
 | `index.js` | `createVillage(engine)`: builds a register's village (`build`), drives its frames, and answers what the centre of the view is on. |
 | `ground.js` | Where one may stand: the clearance to the nearest solid thing, computed from the plan, the height underfoot, and the way round. No three, no DOM. |
 | `posts.js` | `POSTS`: which piece of writing each figure and thing opens; `placeSign()`: where its sign stands in the view. No three, no DOM. |
 | `companion.js` | What the lead dachshund and its two friends, or the wyrmling, are doing. No three, no DOM. |
-| `batch.js`, `material.js` | The geometry made once, gathered into a few meshes and painted on its vertices; the pieces laid many times (tiles, slates, slabs, dentils, columns, leaves), instanced; and the one material that draws them all. |
+| `batch.js`, `bundle.js` | `lays()`: the pieces the files lay many times (tiles, slabs, dentils, columns, leaves), written out where they stand. `makeBundle()`: a district's things joined into a few meshes, painted on their vertices, each drawn a chunk of ground at a time in one call. See What is not drawn. |
+| `material.js` | The material that draws them all, compiled in a few sorts. |
 | `distance.js` | What is too far to walk to: the mountains, and by day the clouds and the air. See The distance. |
 | `finish.js` | What each surface is made of, as shader source: `FINISH`, one per kind (slab, plaster, drum, wood, leaf and so on). See Surfaces. |
 | `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
@@ -697,8 +698,9 @@ stays shut and shows its still.
 inside. Seen from inside, it is drawn in the doorway and nowhere else: a drum round the room with the door cut out
 of it (`blind()`) is laid into the depth buffer before the town and taken out after it, so the slit windows still show
 the sky. The threshold's old apron (`door-apron`, `shell.js`) is hidden while walking, where the porch's paving lies. From
-outside, the room is drawn only where the door shows it (each mesh's sphere against the doorway's four planes, by
-`layers`), except on a frame that draws its shadow maps. Outdoors the card is told the visitor stands at the door:
+outside, the room is drawn only where the door shows it (each mesh's box against the doorway's four planes, by
+`layers`), less what would be under some 16 pixels from there (`LEAST`), except on a frame that draws its shadow maps. From inside, with the door in the
+view, the room's own walls and stairs are asked for by their boxes too (`trim()`). Outdoors the card is told the visitor stands at the door:
 turning it would draw those maps with every step.
 
 **The ground.** Walking has a third level, `town`, beside the floor and the path. Its clearance comes from
@@ -777,9 +779,19 @@ keep the planting `places.py` gives the garden; the site has this one. What to k
 - A figure's place is in `south.js` and in `AT` in `south_people.py`; `tests/unit/village-south.test.mjs` holds them together.
 - `check-village.mjs` asks for the forecourt's posts. `node scripts/village/south.mjs --url <address>` asks for the south's.
 
-**What is not drawn** (`sight.js`). Outdoors, from the visitor's place: what stands wholly behind a house (`HIDES`, `hides`); what would be a
-few pixels; tile by tile roofs past 70 m, which become their plain slopes; half of each tree's leaves past 60 m, or past 30 m from up on the wall. The room, through its door, goes
-the same way when a house hides the doorway, and round the back of the rotunda.
+**What is not drawn** (`bundle.js`, `sight.js`). A district's things are joined into one mesh for each sort of finish (`SORTS`, `finish.js`), and its triangles stand in the index by chunk: a
+square of ground 6 m a side, or one tree. A frame draws of it, in one call (`WEBGL_multi_draw`; a call a run where the browser has none):
+- the chunks in the view and not wholly behind a house (`HIDES`, `hides`), the nearest first and the ground last, so little is shaded twice. A house does not hide what touches it from
+  nearer than 45 m: a shop's shelves and inner walls show through its arches. A box in `HIDES` is a wall that is there, with no door in it;
+- of a chunk the sides that face the eye (`sided()`): the town is square to the axes, and a wall or a slope that looks away is a run of the index left out;
+- each at one of five levels. A level is the same corners with those in one cell of a grid joined, 0.028 to 0.36 m wide, and what is then flat left out; it costs its index and
+  nothing a visitor fetches. It is drawn from where its cell is about a pixel (`ROUGH`). Never joined: two paints, two facings, two tiles, near by two depths of shade, and a figure's two
+  dyes. A strip thinner than a cell stays if it covers one (a window's bar), and a bulb keeps a cell of its own size (`LIT`);
+- of a tree or a bush fewer cards from 60 m (`THIN`; sooner from up on the wall). Its cards are in an order of no meaning, so any first part of them is a thinner crown;
+- a roof's tiles to 96 m and its plain slopes from there; a house's small things to there, or their boxes past it (`KIND`).
+
+A figure is not drawn behind a house, has fewer corners from 11, 26 and 60 m, and past 60 m is a still likeness of itself in its district's mesh (`likeness()`). The room, through its door, goes
+when a house hides the doorway, and round the back of the rotunda. A camera that `sight.js` has not seen (the stills script's) gets the whole of a bundle at its finest.
 
 **Light.** Fragments outdoors take the engine's lights as the room's stone does, and four things more, all uniforms of
 the register (`material.js`, `OPEN` in `index.js`):
@@ -812,17 +824,19 @@ map in world space, twice, at sizes that do not share a repeat. A texture unwrap
 a finish, and `finish.js` works it out from where the spot stands in the world: courses and joints, wear, stains, relief, how rough it is and how much it mirrors. So two walls of one
 paint are never alike, and only the maps add to what a visitor fetches. Rules to keep when adding one:
 - a pattern fades out where a pixel covers more than it (`fine`, `mid`, `wide`), or it crawls as the visitor walks;
-- an instanced piece knows its place on itself and a number of its own (`vVlOwn`, `vVlSeed`), which is where its shade comes from;
+- a piece that is one of many knows its place on itself and a number of its own (`vVlOwn`, `vVlSeed`), which is where its shade comes from;
+- a finish belongs to one sort (`SORTS`), and each sort is a program and a draw call a district. With all of them in one program every surface was a quarter to a half dearer, whichever it was:
+  a new finish goes in the smallest sort that will have it, and only `floor` and `stone` can mirror;
 - a map's slope goes in `vlRise`, not in `hgt`: a height read by `dFdx` has one slope for every four pixels, and shows as blocks close to;
 - noise is read from one table of random numbers the card draws once (`randoms()`); worked out in the shader it doubled the frame;
 - after hours the paving is wet (`MIRROR`): it shows the sky, the rows' lit windows and every lantern, from their places and not from a second render;
-- leaves, grass and the far trees are plain cards with their shape cut out in the shader (`CUTOUT`, the material's `o.cut`), their edges smoothed
-  by the canvas's own samples where it has them. A leaf thinner than a pixel runs together with its neighbour, so there are fewer and larger ones
+- leaves, grass and the far trees are plain cards with their shape cut out in the shader (`CUTOUT`, the sort `cards`), their edges smoothed
+  by the canvas's own samples where it has them. They take light without highlights (`hit`, `material.js`). A leaf thinner than a pixel runs together with its neighbour, so there are fewer and larger ones
   further off, and past that the whole tuft. `batch.js` lays scrub, pots and grass two to four times over (`AGAIN`), which costs nothing to fetch;
-- a tree's leaves are one mesh, laid whole at each tree of its kind (`o.sown`). They are sculpted as a crown (`flora.py`, `sow()`): a card takes the light by the
+- a tree's leaves are one mesh, laid whole at each tree of its kind (`vlSown`). They are sculpted as a crown (`flora.py`, `sow()`): a card takes the light by the
   crown's normal there and not its own, is darker the deeper it sits, and `leaves()` in `batch.js` sets one or two more beside it as the mesh is made. The shadow map takes cards whole, so a
   leaf looks for its shade 0.4 m out from the crown;
-- fire and falling water are laid over what is behind them (`o.soft`), after everything solid and into no shadow map. Water over a bowl's lip is a curved
+- fire and falling water are laid over what is behind them (the sort `soft`), after everything solid and into no shadow map. Water over a bowl's lip is a curved
   ribbon whose pattern is told by when a drop left the lip, so it stretches as it falls; a lion's spout is a thin tube, clear in its middle and bright at its rim;
 - the fountain's light is kept in by its basin's wall (`vlOver()`, `material.js`): lamps have no shadows, and it lit the lions' faces through the stone;
 - plaster comes off in plates, the finish coat before the rough one, and a coin's face is struck by `bronze` on any piece as small as one;
@@ -865,16 +879,18 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
   how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
 - `node scripts/shoot-village.mjs <dir>`: the forecourt's twenty-two stands and the districts' (`--district <id>` for one's) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
-  triangles, for a person to judge; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
 - `tests/unit/village-east.test.mjs`: that each of the east's posts has its thing or figure, and that the built files hold everybody, in node.
+- `tests/unit/village-bundle.test.mjs`: that a bundle holds every triangle once, that a frame draws what is in the view and nothing behind a house, and that every finish has a program, in node.
 - `tests/unit/village.test.mjs`: the ground and the companion, that the models' figures stand where the plan has them, and that every figure and thing has a post, in node.
 
-Measured on the dev server, 2026-12-23, at 2576 x 1079, from `look-back`: 261 draw calls and 1,011,491 triangles by day, 230 and
-969,923 after hours, the room in the doorway included, with the west and east districts built from the pine as it is now. The forecourt's other stands and the street, the wall's walk and the back of the rotunda take 36 to 359 calls and 0.16 to 1.15 million triangles.
-The whole town's still geometry is 260 meshes by day and 229 by night, 1.66 and 1.48 million triangles as the card lays them. Gzipped, entering by
-day fetches 1,991 kB and after hours 2,069 kB (271 kB of either is `detail.webp`); the other three districts, after it, 1,390 and 1,427 kB. The
-builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh no more than it did before the town was opened, and draw 720,000 triangles
-(719,186 by day, 687,627 after hours). The panoramas of The distance are memory on the card and not bytes fetched: 8192 x 640 and, by day, 4096 x 1024, four bytes a pixel.
+Measured on the dev server, 2026-12-23, at 2576 x 1079, from `look-back`: 108 draw calls and 638,884 triangles by day, 98 and
+627,219 after hours, the room in the doorway included. Every stand is to stay under 160 calls and 800,000 triangles; the most are 157 (`from-card` by day, nearly all of them the room's) and
+791,539 (`wall-walk` after hours, the whole town in one view). On an M4 Pro the ten dearest stands take 20 to 34 ms a frame at that size, 0.42 to 0.61 of what they did before the bundles.
+Laying them out has its price: the districts are in 3.5 s after walk mode is entered, where they were in 1.4, and the page holds about 100 MB more.
+The whole town's still geometry is 36 meshes by day and 35 by night. Gzipped, entering by
+day fetches 1,975 kB and after hours 2,041 kB (271 kB of either is `detail.webp`); the other three districts, after it, 2,675 and 2,642 kB. The
+builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh no more than it did before the town was opened, and draw 717,000 triangles
+(716,507 by day, 681,972 after hours). The panoramas of The distance are memory on the card and not bytes fetched: 8192 x 640 and, by day, 4096 x 1024, four bytes a pixel.
 
 ## Sign textures and memory
 
