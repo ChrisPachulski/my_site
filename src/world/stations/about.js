@@ -81,7 +81,7 @@ export const notes = {
 // ledge, and the sapphire spill across the mouth that flanks the card from the door.
 export const hero = [
   { kind: 'spot', role: 'sapphire', pos: [0, 3.6, 0.9], target: [0, DESK_Y, LECTERN_Z], intensity: 26, angle: 0.62, penumbra: 1.0, distance: 12 },
-  { kind: 'point', role: 'violet', pos: [0, 0.22, LECTERN_Z - 0.75], intensity: 0.8, distance: 2.5 },
+  { kind: 'point', role: 'violet', pos: [0, 0.6, LECTERN_Z - 0.95], intensity: 1.0, distance: 2.5 },
   { kind: 'point', role: 'sapphire', pos: [0, 2.85, BACK + 1.05], intensity: 2.6, distance: 3.2 },
   { kind: 'point', role: 'sapphire', pos: [0, 2.9, 0.4], intensity: 9, distance: 7 },
 ];

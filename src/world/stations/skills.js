@@ -46,6 +46,7 @@ export const BOARD = {
   marks: { x: 0.08, y: 0.44, w: 1.435, h: 0.44 },
 };
 const PROUD = 0.03;                                        // how far a board-set mark stands off the board
+const SINK = CH - BOARD.marks.y - BOARD.marks.h;             // the marks' region ends this far over the shelf: what stands goes down to it
 const SHELF_D = CAB.zFront - BOARD_Z;                      // the cubby's floor, board to lip, 0.18 m
 const LIFT = 0.06;                                         // how far a pointed cubby's marks come forward
 const EASE_MS = 260;                                       // inside the spec's 180 to 320 ms
@@ -367,6 +368,8 @@ export async function build(ctx) {
     // The cubby's things and its glyphs, each gathered here and drawn as one mesh.
     const things = [];
     const faces = [];
+    const feet = [];
+    const shelfY = ry - R.h - SINK;
     const put = (shape, w, h, d, x, y, z) => {
       const at = new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z);
       for (const { geo, m } of shapes[shape] ?? []) things.push({ geo, m: at.clone().multiply(m) });
@@ -377,9 +380,11 @@ export async function build(ctx) {
       // Crates on the shelf, the stack centred in the cubby's depth; each with its glyph on its face.
       const zc = SHELF_D * 0.45;
       for (const t of L.tiles) {
-        put('crate', t.w, t.h, t.w, X(t), ry - t.y - t.h, zc);
-        plate(t.w * 0.8, t.h * 0.8, 0.012, X(t), Y(t), zc + t.w / 2);
-        glyphPlane(t.w * 0.72, X(t), Y(t), zc + t.w / 2 + 0.008);
+        const y = Y(t) - SINK;
+        put('crate', t.w, t.h, t.w, X(t), y - t.h / 2, zc);
+        plate(t.w * 0.8, t.h * 0.8, 0.012, X(t), y, zc + t.w / 2);
+        glyphPlane(t.w * 0.72, X(t), y, zc + t.w / 2 + 0.008);
+        if (t.y + t.h > R.h - 0.01) feet.push([X(t), zc, t.w, t.w]);
       }
     } else if (L.kind === 'machines') {
       // Monitors standing on the shelf: a foot, a neck, a bezel and a screen showing a few lines
@@ -389,9 +394,10 @@ export async function build(ctx) {
       glows.push(screenMat);
       for (const t of L.tiles) {
         const s = t.w;
-        const by = ry - R.h + s * 0.445;
+        const by = shelfY + s * 0.445;
         const bez = { w: s, h: s * 0.88 };
-        put('monitor', s, s, s, X(t), ry - R.h, zc);
+        put('monitor', s, s, s, X(t), shelfY, zc);
+        feet.push([X(t), zc, s * 0.48, s * 0.48, true]);
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(bez.w * 0.88, bez.h * 0.82), screenMat);
         screen.position.set(X(t), by + bez.h / 2, zc + s * 0.030 + 0.004);
         screen.renderOrder = 2;
@@ -415,15 +421,16 @@ export async function build(ctx) {
       // The release flag planted on the shelf at the line's node: a foot, a pole, a lit flag.
       const zc = SHELF_D * 0.4;
       const x = rx + L.line.node;
-      const shelfY = ry - R.h;
-      put('pole', 1, L.pole / 0.41, 1, x, shelfY, zc);
+      put('pole', 1, (L.pole + SINK) / 0.41, 1, x, shelfY, zc);
+      feet.push([x, zc, 0.12, 0.12, true]);
       const fw = 0.38;
       const fh = 0.22;
       const shape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(fw, 0), new THREE.Vector2(fw - 0.05, -fh / 2), new THREE.Vector2(fw, -fh), new THREE.Vector2(0, -fh)]);
       const flag = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false }), lit);
-      flag.position.set(x + 0.007, shelfY + L.pole - 0.01, zc - 0.006);
+      flag.position.set(x + 0.007, shelfY + SINK + L.pole - 0.01, zc - 0.006);
       marks.add(flag);
     }
+    if (feet.length) contact(ctx, marks, feet, { y: shelfY + 0.0015, out: 0.035 });
     if (things.length) marks.add(new THREE.Mesh(merged(THREE, things), skin));
     if (faces.length) {
       const mat = new THREE.MeshBasicMaterial({ map: glyphOf(L.kind === 'crates' ? 'package' : p.glyph), transparent: true, depthWrite: false, toneMapped: false, fog: false });

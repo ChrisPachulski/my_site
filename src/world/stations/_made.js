@@ -14,8 +14,8 @@
 export const KIND = { stone: 0, marble: 1, dark: 2, oak: 3, bronze: 4, brass: 5, leather: 6, paper: 7, cloth: 8 };
 
 const TONES = {
-  day: (p) => [p.stone.trim, '#f1ebdf', 'oklch(0.40 0.030 50)', 'oklch(0.43 0.058 57)', 'oklch(0.56 0.066 80)', 'oklch(0.76 0.092 86)', 'oklch(0.35 0.070 32)', '#e6dabb', p.role.violet],
-  night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.33 0.030 50)', 'oklch(0.52 0.036 74)', 'oklch(0.74 0.040 82)', 'oklch(0.27 0.045 12)', 'oklch(0.50 0.02 290)', p.role.violet],
+  day: (p) => [p.stone.trim, '#e4dac8', 'oklch(0.40 0.030 50)', 'oklch(0.43 0.058 57)', 'oklch(0.56 0.066 80)', 'oklch(0.76 0.092 86)', 'oklch(0.35 0.070 32)', '#e6dabb', 'oklch(0.42 0.15 300)'],
+  night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.33 0.030 50)', 'oklch(0.50 0.050 72)', 'oklch(0.70 0.066 82)', 'oklch(0.27 0.045 12)', 'oklch(0.27 0.018 285)', 'oklch(0.42 0.16 300)'],
 };
 
 // ---- the maps ----
@@ -47,7 +47,7 @@ const maps = () => (strip ??= fetch(new URL('./made.webp', import.meta.url))
 
 const HEAD = `#include <common>
 varying vec3 vMdP; varying vec3 vMdN; varying float vMdY;
-uniform sampler2D mdMap; uniform vec3 mdTone[9]; uniform vec3 mdHalo;
+uniform sampler2D mdMap; uniform vec3 mdTone[9]; uniform vec3 mdHalo; uniform float mdShine;
 vec2 mdRise = vec2(0.0); float mdRough = 0.8; float mdMetal = 0.0; float mdOpen = 1.0;`;
 const SURFACE = `
 {
@@ -71,7 +71,7 @@ const SURFACE = `
   float fine = dot(textureGrad(mdMap, u * 2.7 + 0.31, ux * 2.7, uy * 2.7).rgb, which) - 0.5;
   float wide = textureGrad(mdMap, u * 0.19 + 0.63, ux * 0.19, uy * 0.19).b - 0.5;
   float near = 1.0 - smoothstep(0.002, 0.010, px);
-  if (near > 0.0) mdRise = near * vec2(dot(textureGrad(mdMap, u + ux, ux, uy).rgb, which) - 0.5 - h, dot(textureGrad(mdMap, u + uy, ux, uy).rgb, which) - 0.5 - h) * (wood ? 0.0006 : metal ? 0.0004 : veined ? 0.0 : 0.0009);
+  if (near > 0.0) mdRise = near * vec2(dot(textureGrad(mdMap, u + ux, ux, uy).rgb, which) - 0.5 - h, dot(textureGrad(mdMap, u + uy, ux, uy).rgb, which) - 0.5 - h) * (wood ? 0.0006 : metal ? 0.0004 : veined ? 0.0 : 0.0005);
   float worn = clamp(arris * (0.75 + 2.2 * h + 1.6 * wide), 0.0, 1.0);
   float dirt = smoothstep(0.12, 0.90, 1.15 * (1.0 - open) - (veined ? 0.0 : 0.4) * h - 0.4 * wide + 0.16 * exp(-vMdY * 14.0));
   vec3 tone = mdTone[kind]; vec3 c = tone;
@@ -85,17 +85,19 @@ const SURFACE = `
     float old = smoothstep(0.30, 1.05, (gilt ? 0.06 : 0.36) + 1.4 * (1.0 - open) + (gilt ? 0.45 : 1.0) * h + (gilt ? 0.6 : 1.1) * wide - 0.75 * arris);
     c = mix(tone * (1.0 + 0.45 * h), mix(tone * vec3(0.50, 0.42, 0.34), vec3(0.13, 0.19, 0.15) * (0.3 + 2.0 * tone.g) + 0.30 * tone * tone, smoothstep(0.0, 0.18, wide + 0.4 * h)), old);
     c = mix(c, min(tone * 1.6, vec3(0.95)), 0.75 * worn * (1.0 - 0.6 * old));
-    mdMetal = 1.0 - 0.75 * old;
+    mdMetal = mdShine * (1.0 - 0.75 * old);
     mdRough = mix(gilt ? 0.33 : 0.40, 0.74, old) + 0.25 * h - 0.06 * worn;
   } else if (veined) {
-    float vein = smoothstep(0.13, 0.46, -h - 0.10 * fine - 0.25 * wide);
+    // Long thin veins, where a broad field passes nought, over soft clouds.
+    float field = textureGrad(mdMap, u * 0.43 + 0.29, ux * 0.43, uy * 0.43).b - 0.5 + 0.55 * wide + 0.16 * h;
+    float vein = (1.0 - smoothstep(0.006, 0.046 + 2.0 * px, abs(field))) * smoothstep(-0.10, 0.12, wide + 0.5 * h) + 0.45 * smoothstep(0.10, 0.60, -h - 0.25 * wide);
     float cloud = 0.5 * h + 0.9 * wide;
-    c *= 1.0 + (kind == 1 ? 0.13 : 0.30) * cloud;
-    c = mix(c, kind == 1 ? tone * vec3(0.50, 0.50, 0.54) : tone * 2.2 + 0.03, (kind == 1 ? 0.62 : 0.30) * vein);
+    c *= 1.0 + (kind == 1 ? 0.42 : 0.30) * cloud;
+    c = mix(c, kind == 1 ? tone * vec3(0.44, 0.41, 0.42) : tone * 2.2 + 0.03, (kind == 1 ? 0.78 : 0.30) * vein);
     c = mix(c, tone * (kind == 1 ? 1.08 : 1.7), 0.35 * worn);
     mdRough = (kind == 1 ? 0.26 : 0.40) + 0.12 * vein + 0.25 * worn + 0.35 * dirt;
   } else if (kind == 6) {
-    c *= (1.0 + 1.1 * h + 0.6 * fine + 0.9 * wide);
+    c *= (1.0 + 0.9 * h + 0.6 * fine + 0.4 * wide);
     c = mix(c, tone * 2.1, 0.5 * worn);
     mdRough = 0.52 + 0.4 * h;
   } else if (kind == 7) {
@@ -127,6 +129,7 @@ function skin(ctx, px) {
   map.wrapS = map.wrapT = 1000;                                        // three's RepeatWrapping
   const uniforms = {
     mdMap: { value: map },
+    mdShine: { value: mode === 'day' ? 1 : 0.62 },                      // by night there is little round it to mirror: less of a mirror, more of its own colour
     mdTone: { value: TONES[mode](p).map((css) => rig.color(css)) },
     mdHalo: { value: rig.color(p.role.violet, p.light.halo * 1.5) },    // the slot's light on what stands near the floor, as rig.stone's halo
   };

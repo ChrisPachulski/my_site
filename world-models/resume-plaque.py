@@ -49,6 +49,10 @@ def build(prop):
     foot = [(RF - 0.030, FOOT - 0.100), (RF - 0.034, FOOT - 0.092), (RF - 0.036, FOOT - 0.076), (RF - 0.050, FOOT - 0.056), (RF - 0.056, FOOT - 0.050), (RF - 0.060, FOOT - 0.044), (RF - 0.060, FOOT - 0.002), (RF - 0.054, FOOT + 0.004), (RB - 0.01, FOOT + 0.004), (RB - 0.02, FOOT - 0.100)]
     prop.add('marble', kit.arc_run(foot, -HALF - deg(0.045), HALF + deg(0.045), step=1.0))
     prop.add('lit-violet', kit.arc(RF - 0.0665, RF - 0.0575, -HALF, HALF, FOOT - 0.020, FOOT - 0.006, step=1.0))
+    # Two consoles carry it: a scroll from under the foot back and up to the landing's slab.
+    scroll = [(10.90, -0.700), (10.955, -0.716), (11.000, -0.700), (11.016, -0.664), (11.040, -0.560), (11.090, -0.430), (11.180, -0.320), (11.300, -0.262), (11.370, -0.240), (11.392, -0.205), (11.392, -0.134), (10.90, -0.134)]
+    for s in (-1, 1):
+        prop.add('marble', kit.turn(kit.prism([(-r, y) for r, y in scroll], 0.150, bevel=0.007, axis='x'), 'y', -s * 6.2), grain='y')
     collar = kit.prof((0.075, TOP + 0.026), (0.108, TOP + 0.030), (0.108, TOP + 0.040), ('v', 0.092, TOP + 0.062), (0.080, TOP + 0.062))
     prop.add('bronze', kit.move(kit.turned(collar, 20), 0, 0, -(10.85 + 0.05)))
 

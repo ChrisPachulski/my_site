@@ -83,7 +83,7 @@ try {
       await page.evaluate(PUT, s);
       await page.waitForTimeout(1100);
       const st = await page.evaluate(() => window.__world.stats());
-      await page.screenshot({ path: path.join(out, name + '-' + mode + '.png') });
+      await page.screenshot({ path: path.join(out, name + '-' + mode + '.png'), timeout: 180000 });
       console.log((name + '-' + mode).padEnd(22) + String(st.calls).padStart(5) + ' calls ' + String(st.triangles).padStart(8) + ' tris');
     }
     if (errors.length) console.log('console: ' + errors.slice(0, 5).join(' | ').slice(0, 800));

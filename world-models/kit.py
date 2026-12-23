@@ -223,8 +223,8 @@ def turned(profile, segments=32):
     return lathe([(0.0, profile[0][1])] + list(profile) + [(0.0, profile[-1][1])], segments)
 
 
-def fluted(r0, r1, y0, y1, flutes=20, deep=0.012, across=4, up=1):
-    """A fluted shaft: its hollows round, a flat arris between."""
+def fluted(r0, r1, y0, y1, flutes=20, deep=0.012, across=5, up=1):
+    """A fluted shaft: its hollows round, a flat fillet a fifth as wide between."""
     bm = bmesh.new()
     rings = []
     for k in range(up + 1):
@@ -232,8 +232,8 @@ def fluted(r0, r1, y0, y1, flutes=20, deep=0.012, across=4, up=1):
         r, y = r0 + (r1 - r0) * t, y0 + (y1 - y0) * t
         row = []
         for j in range(flutes * across):
-            u = (j % across) / across
-            row.append(bm.verts.new(ring_point(r - deep * math.sin(math.pi * u) ** 0.7 if u else r, TAU * j / (flutes * across), y)))
+            u = 2 * (j % across) / (across - 1) - 1          # -1 to 1 over the hollow
+            row.append(bm.verts.new(ring_point(r - deep * (1 - u * u), TAU * (j // across + 0.5 + 0.4 * u) / flutes, y)))
         rings.append(row)
     n = flutes * across
     for lo, hi in zip(rings, rings[1:]):
@@ -383,6 +383,12 @@ def spread_over(rays):
     return out
 
 
+def meets(tree, start, way, reach):
+    """Whether a ray meets a face from its outside. A corner sunk in another piece looks out through that piece's skin."""
+    at, normal, _, _ = tree.ray_cast(start, way, reach)
+    return at is not None and normal.dot(way) < 0
+
+
 class Prop:
     """A prop: its pieces by part. budget is the triangle ceiling."""
 
@@ -433,7 +439,7 @@ class Prop:
         if ground is not None:
             base = len(points)
             points.extend([(-9, ground, -9), (9, ground, -9), (9, ground, 9), (-9, ground, 9)])
-            faces.append((base, base + 1, base + 2, base + 3))
+            faces.append((base + 3, base + 2, base + 1, base))
         if not made:
             return
         tree = BVHTree.FromPolygons(points, faces)
@@ -478,7 +484,7 @@ class Prop:
                 t = n.orthogonal().normalized()
                 b = n.cross(t)
                 start = place + n * 0.002
-                met = sum(1 for x, y, z in out_ways if tree.ray_cast(start, t * x + b * y + n * z, reach)[0] is not None)
+                met = sum(1 for x, y, z in out_ways if meets(tree, start, t * x + b * y + n * z, reach))
                 t = flat.orthogonal().normalized()
                 b = flat.cross(t)
                 start = place - flat * 0.0004

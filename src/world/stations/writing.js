@@ -55,10 +55,12 @@ export const notes = {
 };
 
 // Hero light: the picture lamp's warm wash down the sheet and a violet key from the mouth.
-export const hero = [
-  { kind: 'spot', role: 'reading', pos: [0, LAMP.y - 0.08, SHEET.z + 0.55], target: [0, SHEET.y + 0.9, BACK], intensity: 34, angle: 0.8, penumbra: 0.75, distance: 6 },
+// By day the lamp is turned down (build sets it, as card.js does): over white paper it burnt out the title.
+const lights = (lamp) => [
+  { kind: 'spot', role: 'reading', pos: [0, LAMP.y - 0.08, SHEET.z + 0.55], target: [0, SHEET.y + 0.9, BACK], intensity: lamp, angle: 0.8, penumbra: 0.75, distance: 6 },
   { kind: 'spot', role: 'violet', pos: [0.6, 3.9, 0.8], target: [0, 1.9, BACK], intensity: 30, angle: 0.55, penumbra: 0.9, distance: 11 },
 ];
+export let hero = lights(34);
 
 // ---- reading a post ----
 
@@ -399,6 +401,7 @@ export async function build(ctx) {
   const { THREE, rig, palette: p, mode, content } = ctx;
   const g = new THREE.Group();
   const day = mode === 'day';
+  hero = lights(day ? 9 : 34);
   const { posts } = content.writing;
   const TOPICS = topics(posts);
   const bySlug = new Map(posts.map((post) => [post.slug, post]));
