@@ -8,6 +8,7 @@ const HOUSES = [
 ];
 const GARDEN = { at: [15.7, 128], half: [10, 9.5] };
 const inGarden = (x, z) => [GARDEN.at[0] + x, GARDEN.at[1] + z];
+const who = (figure) => ({ day: { kind: 'roman', figure: figure + '-d' }, night: { kind: 'folk', figure: figure + '-n' } });
 
 export const south = {
   id: 'south',
@@ -37,6 +38,18 @@ export const south = {
     ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ id: 'urn', at: inGarden(9 * sx, 8.5 * sz), r: 0.4 }))),
     { id: 'bench', at: inGarden(9, 0), half: [0.25, 0.92] },
     ...[[24.4, 119.8], [24.4, 136.2], [7, 136.2]].map((at) => ({ id: 'cypress', at, r: 0.75 })),
+    ...[[24.72, 126.38], [24.72, 129.62], [21.05, 130.05]].map((at) => ({ id: 'lemon', at, r: 0.3 })),
+    // What stands out along the street's walls (south_street.py).
+    { id: 'card-tray', at: [-3.62, 104.1], half: [0.42, 0.8] }, { id: 'card-slate', at: [-3.8, 102.92], half: [0.2, 0.34] },
+    { id: 'cradle', at: [-3.82, 108.25], half: [0.32, 0.46] }, { id: 'laurel', at: [-4.0, 112.02], r: 0.24 }, { id: 'laurel', at: [-4.0, 108.98], r: 0.24 },
+    { id: 'crates', at: [3.95, 108.27], half: [0.32, 1.1] }, { id: 'baskets', at: [3.97, 112.33], half: [0.28, 0.56] }, { id: 'baskets', at: [-3.97, 118.15], half: [0.28, 0.88] },
+    { id: 'crates', at: [-3.96, 121.57], half: [0.36, 0.42] }, { id: 'basket', at: [-3.98, 128.5], r: 0.27 }, { id: 'basket', at: [-3.96, 132], r: 0.27 },
+    { id: 'bid-urn', at: [-3.55, 120.05], half: [0.34, 0.34] }, { id: 'bid-basket', at: [-3.43, 119.43], r: 0.27 }, { id: 'drapery', at: [-3.92, 134.1], half: [0.29, 1.46] },
+    ...[[-5, 120.3], [4.86, 117.95], [-5.15, 138.35]].map((at) => ({ id: 'barrel', at, r: 0.32 })), { id: 'crate', at: [4.72, 137.9], half: [0.4, 0.34] }, { id: 'crate', at: [-5.35, 119.35], half: [0.4, 0.34] },
+    ...[[-4.22, 102.05], [-4.22, 118.95], [-4.22, 121.05], [-4.22, 135.95], [4.22, 100.95], [4.22, 115.85], [4.22, 139.15]].map((at) => ({ id: 'guard-stone', at, r: 0.18 })),
+    { id: 'crier-block', at: [3.05, 103.3], half: [0.35, 0.35] },
+    { id: 'toll-table', at: [3.36, 144.75], half: [0.35, 0.73] }, { id: 'toll-chest', at: [3.62, 143.35], half: [0.27, 0.41] }, { id: 'toll-bar', at: [2.63, 146.4], half: [0.14, 0.14] },
+    { id: 'spear-rack', at: [-4.95, 147.55], half: [1.25, 0.35] }, { id: 'news-bench', at: [5.33, 122.4], half: [0.26, 1.7] }, { id: 'paint-bench', at: [5.39, 136], half: [0.2, 0.65] }, { id: 'ivy', at: [4.2, 101.4], r: 0.3 }, { id: 'cages', at: [-6.16, 145.0], half: [0.32, 0.72] }, { id: 'ladder', at: [-5.85, 144.9], half: [0.14, 0.26] },
   ],
   surfaces: [
     { at: [0, 115.55], half: [2.2, 35.95], y: 0.03 },
@@ -47,8 +60,38 @@ export const south = {
   via: [[0, 93], [0, 98], [3.4, 128], [7.4, 128], [0, 148], [0, 151], ...[-8.95, 8.95].flatMap((x) => [-2, 2].map((z) => inGarden(x, z))), ...[-2, 2].flatMap((z) => [-2.45, 2.45].map((x) => inGarden(x, z))), inGarden(-2.45, 0), inGarden(2.45, 0), inGarden(7, 0)],
   nodes: [[-3.2, 110.5], [3.8, 128], [-5.6, 143], [0, 150.6]],
   hides: [...HOUSES.map(({ at, half, top }) => ({ at, half, top })), { at: [-9.6, 143], half: [3, 3], top: [9.4, 9.4] }, ...[-1, 1].map((s) => ({ at: [6.2 * s, 152], half: [3.5, 3.9], top: [12, 12] }))],
-  cast: [],
-  things: [],
-  posts: {},
+  // Who is met here: south_people.py makes them, at the same places (tests/unit/village-south.test.mjs).
+  cast: [
+    { id: 'crier', at: [3.05, 103.3], faces: [0, 100.2], pose: 'stand', verb: 'ask', keeper: null, ...who('crier') },
+    { id: 'mother', at: [-3.45, 111.75], faces: [0, 109.6], pose: 'stand', verb: 'ask', keeper: null, ...who('mother') },
+    { id: 'gardener', at: [21.75, 129.7], faces: [21.05, 130.05], pose: 'point', verb: 'ask', keeper: null, ...who('gardener') },
+    { id: 'sleeper', at: [24.7, 128], faces: [20, 128], pose: 'sit', verb: 'ask', keeper: null, ...who('sleeper') },
+    { id: 'postmaster', at: [-5.35, 141], faces: [0, 138.6], pose: 'stand', verb: 'ask', keeper: null, ...who('post') },
+    { id: 'toll-taker', at: [4.1, 144.75], faces: [0, 144.75], pose: 'sit', verb: 'ask', keeper: null, ...who('toll') },
+    { id: 'gate-guard', at: [-3.35, 146.6], faces: [0, 142], pose: 'stand', verb: 'ask', keeper: null, ...who('guard') },
+  ],
+  things: [
+    { id: 'card-tray', at: [-3.62, 104.1], half: [0.45, 0.85], y: [0.6, 1.25] },
+    { id: 'bid-urn', at: [-3.55, 120.05], half: [0.36, 0.36], y: [0, 1.75] },
+    { id: 'news-board', at: [5.55, 122.4], half: [0.2, 1.7], y: [0.75, 2.3] },
+    { id: 'notices', at: [5.58, 133.9], half: [0.2, 1.9], y: [0.6, 2.3] },
+    { id: 'drapery', at: [-3.95, 134.1], half: [0.35, 1.6], y: [0.6, 2.4], sign: { top: 1.6 } },
+    { id: 'letters', at: [-6.9, 143], half: [0.6, 1.15], y: [0.9, 2.6] },
+  ],
+  posts: {
+    crier: 'social-advertising-automation-python-sql',                  // his whole trade is telling the street
+    mother: 'baby-hospital-tour-r-docker',                              // a child of a few days, and the cradle by the door
+    gardener: 'revenue-optimization-with-r',                            // cuts back to get more fruit
+    sleeper: 'r-vs-python-lazy-evaluation',                             // does nothing until it has to
+    postmaster: 'r-twitter-automation',                                 // sends the birds out, the same round every day
+    'toll-taker': 'r-for-client-revenue-analytics',                     // who came, what each paid, who stopped coming
+    'gate-guard': 'automating-microsoft-365-without-azure',             // the way in that needs nobody's pass
+    'card-tray': 'trading-card-market-analytics-r',                     // cards for sale, and a slate of which are up
+    'bid-urn': 'rtb-win-rate-analysis',                                 // sealed offers, one wins
+    'news-board': 'mtgban-newspaper-updater',                           // the day's news, painted over each morning
+    notices: 'advertising-analytics-with-r',                            // two advertisements side by side
+    drapery: 'product-level-analysis-with-r',                           // every length with its own tag
+    letters: 'google-analytics-gmail-python',                           // the letters the post brings
+  },
   lamps: {},
 };

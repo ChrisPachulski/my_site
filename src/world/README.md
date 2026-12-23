@@ -761,6 +761,22 @@ The district is close to its 800 kB a register: a thing used three times or more
 sit on the second row with their feet on the first: `seated()` in `east_cast.py` bends the legs for the 0.42 m between rows. Why each post
 is where it is stands beside its line in `posts`.
 
+**The south.** `south.js` says who and what is met there, and which post each opens. Its models come from three files beside
+`districts/south.py`: `south_street.py` (what is set out along the street, the toll, the dovecote's fittings, the notices on the garden's wall),
+`south_garden.py` (all that grows, the pool, the niche, the mushrooms after hours) and `south_people.py` (six people and a sleeper a register). The boards
+keep the planting `places.py` gives the garden; the site has this one. What to know before changing it:
+- The bytes are the limit, 1,000 kB a register, and the GLB's own index is a tenth of them: a piece laid is about 190 bytes before it has any
+  shape. So a climber's flowers are laid in tufts (`tufts()`), roofs in runs of four with a tone for each (`courses()` in `buildings.py`), and a street's windows,
+  shutters and posts are one of each (`keep()`). These hold for the four houses named in `STREET` there and no others.
+- Its figures are made at a fifth of the triangles their parts ask for (`SHARE`), where the forecourt's have 0.37. A thin shell (a veil, a hat) needs a coarser
+  step to thin at all; a small part that comes apart is made at the forecourt's share (`bib()`), and heads at more than bodies (`fine()`).
+- What climbs is one card a sprig (`sprigs()`), and so is grass: the shader finds its way over a cut-out card by the size of the piece it is in, so two cards
+  merged into one piece come out as smears.
+- Lanterns within 4.2 m of each other light as one, from between them (`together()`, `index.js`). One hung round a corner from another puts both lights inside the
+  house. The gate's torches are lit as lamps (`lit-window`): a `lit-fire` has a halo two metres wide, which hid the flame.
+- A figure's place is in `south.js` and in `AT` in `south_people.py`; `tests/unit/village-south.test.mjs` holds them together.
+- `check-village.mjs` asks for the forecourt's posts. `node scripts/village/south.mjs --url <address>` asks for the south's.
+
 **What is not drawn** (`sight.js`). Outdoors, from the visitor's place: what stands wholly behind a house (`HIDES`, `hides`); what would be a
 few pixels; tile by tile roofs past 70 m, which become their plain slopes; half of each tree's leaves past 60 m, or past 30 m from up on the wall. The room, through its door, goes
 the same way when a house hides the doorway, and round the back of the rotunda.
