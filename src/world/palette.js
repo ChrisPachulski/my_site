@@ -53,8 +53,8 @@ const NIGHT = {
   light: {
     // Little broad light, cool above and violet off the floor: what models the stone is the sky's light from the oculus
     // (sky, below), the slot at the wall's foot and the lamps of the bays.
-    hemiSky: 'oklch(0.62 0.035 268)', hemiGround: 'oklch(0.40 0.06 300)', hemi: 3.2,
-    slot: 0.85, halo: 0.20, haloHeight: 1.25, domeHalo: 0.05, hairColor: 'oklch(0.70 0.26 300)', hairline: 0.3, lineFloor: 0.55, lineSpill: 1.0, slotSpill: 0.95, seal: 0.9,
+    hemiSky: 'oklch(0.62 0.035 268)', hemiGround: 'oklch(0.50 0.06 300)', hemi: 4.2,
+    slot: 0.85, halo: 0.24, haloHeight: 0.9, domeHalo: 0.05, hairColor: 'oklch(0.70 0.26 300)', hairline: 0.3, lineFloor: 0.55, lineSpill: 1.0, slotSpill: 0.95, seal: 0.9,
     slitGlow: '#8b95c4', slitGlowStrength: 0.09, joints: 0.22,
     // The bays take a faint warm light reaching in from the room (rig.stone's lift), so each alcove
     // reads as a volume over the violet at its foot in neutral night stone, not a black void.
@@ -101,8 +101,8 @@ const DAY = {
   ],
   stone: {
     floor: '#d8ceb6',
-    wall: '#ebe5d6',
-    bay: '#ebe5d6',
+    wall: '#e4dcc9',
+    bay: '#e8e1d0',
     dome: '#f4efe4',
     trim: '#f4efe4',
     massing: '#c8bfa9',
@@ -113,21 +113,21 @@ const DAY = {
   sky: { zenith: 'oklch(0.91 0.025 225)', horizon: '#f4efe4' },
   light: {
     // Sunlit stone: a warm skylight from the oculus and a warmer bounce off the paving.
-    hemiSky: '#f3f1ec', hemiGround: '#cdbd9f', hemi: 0.55,
+    hemiSky: '#f3f1ec', hemiGround: '#cdbd9f', hemi: 0.38,
     slot: 0.9, halo: 0.0, haloHeight: 1.0, domeHalo: 0.0, hairColor: '#c8bfa9', hairline: 1.0, lineFloor: 0, seal: 0,
     slitGlow: '#f4efe4', slitGlowStrength: 0, joints: 0.17,
     bayLift: '#fff3e0', bayLiftStrength: 0.0,
     // The sun: a directional light whose only way in is the oculus (and the slits and the door),
     // so it throws a crisp disc; the bounce is a warm point light just off where the disc lands.
     // By day the hero lights are mostly sunlight in their role's tint (lights.js DAY_WARM).
-    sky: { color: '#fbf6ea', strength: 700, reach: 27, angle: 1.13, soft: 2.4 },
-    hero: 0.55, oculus: 0, sun: 6.0, bounce: 26, shaft: 0.004,
+    sky: { color: '#fbf6ea', strength: 960, reach: 27, angle: 1.13, soft: 2.4 },
+    hero: 0.45, oculus: 0, sun: 6.0, bounce: 26, shaft: 0.004,
     walkFill: 1, lantern: 0, lanternBack: 0.9, lanternReach: 13, lanternColor: '#fff0d6',   // the day room is lit already
     grain: 0.08, cove: 0, coveHeight: 1, auroraTint: 0, footAo: 0.62,
     collarLine: '#5b5347', collarLineStrength: 1,
     cutInk: '#5b5347', cutLip: '#f4efe4', friezeGround: '#ebe5d6',
   },
-  post: { exposure: 0.95, bloom: 0, bloomRadius: 0.35, fog: '#efe7d6', fogDensity: 0.0022, env: 0.32 },
+  post: { exposure: 0.95, bloom: 0, bloomRadius: 0.35, fog: '#efe7d6', fogDensity: 0.0022, env: 0.24 },
 };
 
 export function palette(mode = 'night') {
