@@ -391,7 +391,10 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
         await until(() => window.__walk.state().speed === 0);
       }
     }
-    return { ...seen, at: await state() };
+    // Up a row the eye is eased, not jerked: it is read again once it stands where it should.
+    await until(() => { const q = window.__walk.state(); return Math.abs(q.eyeY - 1.6 - window.__village.ground.height(q.x, q.z)) < 0.01; }, null, 5000);
+    const at = await state();
+    return { ...seen, high: Math.max(seen.high, at.eye), at };
   }
   for (const [id, { WALKS, STOPS }] of lists) {
     for (const { name, from, by, high = 0 } of WALKS) {
