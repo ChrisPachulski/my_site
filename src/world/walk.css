@@ -24,6 +24,7 @@
                              dot shows, Escape only frees the cursor) or free (the visitor asked
                              for the cursor, or a panel is open: a click on the room looks again).
                              The HUD's key strip says which.
+     data-walk-place="name"  outdoors, what the part of the town the visitor is in is called.
 
    Requests from the HUD: window.dispatchEvent(new CustomEvent('walk:request', { cancelable: true,
    detail: { action } })), action one of
