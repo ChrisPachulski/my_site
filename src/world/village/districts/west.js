@@ -75,6 +75,7 @@ export const west = {
     { id: 'fold-lamp', at: [-48.6, 13.6], r: 0.08 },
     { id: 'ladder', from: spot(SPOTS.harvest, 1.15, 1.75), to: spot(SPOTS.harvest, 0.8, 1.05), r: 0.27 }, { id: 'olive-basket', at: spot(SPOTS.harvest, -1.35, 1.5), r: 0.33 }, { id: 'olive-basket', at: spot(SPOTS.harvest, -2, 0.9), r: 0.29 }, { id: 'olive-basket', at: spot(SPOTS.harvest, 1.75, 0.6), r: 0.33 },
     ...[[[-59, 99.3], [-47.2, 99.3]], [[-45.4, 101], [-45.4, 112.4]], [[-45.4, 115.2], [-45.4, 128.6]], [[-45.4, 128.9], [-57.6, 128.9]]].map(([from, to]) => ({ id: 'field-wall', from, to, r: 0.27 })),
+    ...[56.4, 63.4].map((z) => ({ id: 'line-post', at: [-45.9, z], r: 0.3 })),                  // the washing lines' end posts
     ...[-2, -1, 0, 1, 2].map((k) => ({ id: 'vines', from: [SPOTS.vineyard[0] + 2.3 * k, 101], to: [SPOTS.vineyard[0] + 2.3 * k, 127], r: 0.26 })),
     ...[[-40, -22], [-34, -2], [-58, 27], [-30, 100], [-52, 136]].map((at) => ({ id: 'pine', at, r: 0.45 })),
     ...[[-60, 40], [-60, 70], [-60, 100], [-60, 130], [-60, 6]].map((at) => ({ id: 'cypress', at, r: 0.75 })),

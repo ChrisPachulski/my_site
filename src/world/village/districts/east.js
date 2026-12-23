@@ -56,6 +56,7 @@ export const east = {
     ...[[38.9, 37], [49, 52.6], [48.2, 73.6], [44.7, 98]].map((at) => ({ id: 'lantern-post', at, r: 0.17 })),
     { id: 'logs', at: [39.22, 40.5], half: [0.64, 2.4], bulk: 1.3 },
     { id: 'charcoal', at: [39.5, 44.6], r: 0.86 },
+    { id: 'store-post', at: [34.9, 10.4], r: 0.35 }, { id: 'frons-pier', at: [39.6, 10.6], r: 0.25 },      // behind the stage building and at its front: what the survey found standing there
     { id: 'crate', at: [39.15, 49.3], half: [0.32, 0.42], bulk: 0.5 }, { id: 'crate', at: [39.1, 72], half: [0.32, 0.44], bulk: 0.9 },
     ...[55.15, 59.85].map((z) => ({ id: 'bed', at: [41.9, z], half: [1.42, 1.77], bulk: 0.3 })),
     ...[[44.9, 55], [45.4, 55.7], [44.4, 62.9], [45.3, 63.3], [41.3, 63.6], [45.9, 60.7]].map((at) => ({ id: 'hen', at, r: 0.17, only: 'day' })),

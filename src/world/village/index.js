@@ -394,9 +394,11 @@ async function build(ctx, world) {
     for (const s of all) {
       const at = s.d.lamps?.x ? s.d.lamps : s.d.bounds;
       const reaches = (l) => (s.d.areas ?? [at]).some(({ x, z }) => Math.hypot(Math.max(0, x[0] - l.pos.x, l.pos.x - x[1]), Math.max(0, z[0] - l.pos.z, l.pos.z - z[1])) < l.distance);
-      s.lit = [...s.own, ...all.filter((o) => o !== s).flatMap((o) => o.own.filter(reaches))];
-      if (s.lit.length > LAMP_ROOM[mode].most) console.info('world: ' + s.id + ' has ' + s.lit.length + ' lamps, more than it can show');
-      s.lit = s.lit.slice(0, LAMP_ROOM[mode].most);
+      // Its own come first; of its neighbours', the nearest, as many as there is room for. Only its own can be too many.
+      const far = (l) => Math.min(...(s.d.areas ?? [at]).map(({ x, z }) => Math.hypot(Math.max(0, x[0] - l.pos.x, l.pos.x - x[1]), Math.max(0, z[0] - l.pos.z, l.pos.z - z[1])))) / l.distance;
+      const near = all.filter((o) => o !== s).flatMap((o) => o.own.filter(reaches)).sort((a, b) => far(a) - far(b));
+      if (s.own.length > LAMP_ROOM[mode].most) console.info('world: ' + s.id + ' has ' + s.own.length + ' lamps, more than it can show');
+      s.lit = [...s.own, ...near].slice(0, LAMP_ROOM[mode].most);
       const grid = gridOver(at);
       s.uniforms.vlLampAt.value.fill(0);
       s.uniforms.vlLampOf.value.fill(0);
