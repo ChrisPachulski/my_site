@@ -155,7 +155,9 @@ const PAVING = (o) => `
   vec2 tile = kind < 0.5 ? vec2(1.9, 0.95) : kind < 1.5 ? vec2(0.95) : kind < 2.5 ? vec2(0.42) : vec2(0.62);
   vec2 wave = kind < 0.5 ? 0.16 * vec2(sbN2(lay * 1.7 + id), sbN2(lay * 1.7 + id + 40.0)) : vec2(0.0);
   vec2 dx = dFdx(p); vec2 dy = dFdy(p);
-  float g = sbMap(which, which, (lay + wave) / tile + vec2(n1, n2) * 13.0, dx / tile, dy / tile, 0.0);
+  // The marble's map is read a size softer and without its fine layer, which broke the veins into flakes close to.
+  float soften = kind < 0.5 ? 2.0 : 1.0;
+  float g = sbMap(which, kind < 0.5 ? vec4(0.0) : which, (lay + wave) / tile + vec2(n1, n2) * 13.0, soften * dx / tile + (soften - 1.0) * vec2(0.004, 0.0), soften * dy / tile + (soften - 1.0) * vec2(0.0, 0.004), 0.0) + (kind < 0.5 ? 0.25 : 0.0);
   vec3 tone = pvTone[int(kind + 0.5)];
   if (kind < 0.5) {
     // Pavonazzetto: a pale body clouded and drawn through with veins, some slabs quiet, some busy.
