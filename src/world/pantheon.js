@@ -19,21 +19,31 @@ const RAD = Math.PI / 180;
 export const at = (b, r, y) => { const [x, z] = bearing(b); return [x * r, y, z * r]; };
 
 export class Acc {
-  constructor() { this.pos = []; this.col = []; }
-  tri(a, b, c, ka = 1, kb = ka, kc = ka) {
-    this.pos.push(...a, ...b, ...c);
+  constructor() { this.pos = []; this.col = []; this.nor = []; }
+  // n: a normal for each corner (mould.js); without it, the face's own, flat.
+  tri(a, b, c, ka = 1, kb = ka, kc = ka, n = null) {
+    this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
     this.col.push(ka, ka, ka, kb, kb, kb, kc, kc, kc);
+    if (n) { for (const v of n) this.nor.push(v[0], v[1], v[2]); return; }
+    const [ux, uy, uz, vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const l = Math.hypot(x, y, z) || 1;
+    for (let i = 0; i < 3; i += 1) this.nor.push(x / l, y / l, z / l);
   }
   quad(a, b, c, d, k = [1, 1, 1, 1]) {
     this.tri(a, b, c, k[0], k[1], k[2]);
     this.tri(a, c, d, k[0], k[2], k[3]);
   }
   get triangles() { return this.pos.length / 9; }
-  mesh(material, name) {
+  geometry() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    geo.computeVertexNormals();                        // non-indexed: one flat normal per face
+    return geo;
+  }
+  mesh(material, name) {
+    const geo = this.geometry();
     const mesh = new THREE.Mesh(geo, material);
     mesh.name = name;
     return mesh;
@@ -214,47 +224,8 @@ export function domeOuter(tFoot, tTop, rEnd) {
 
 // The oculus collar: a ring stepped down twice below the dome's face, the throat open to the sky.
 export const COLLAR = { r: [3.2, 3.75, 4.4], y: [16.35, 16.55], top: 17.6 };
-export function collar(acc) {
-  const seg = 128;
-  const [r0, r1, r2] = COLLAR.r;
-  const [ya, yb] = COLLAR.y;
-  const y2 = domeY(r2);
-  for (let i = 0; i < seg; i += 1) {
-    const b0 = (i / seg) * 360;
-    const b1 = ((i + 1) / seg) * 360;
-    // Outer step: its face from the dome down to yb, its soffit in to r1.
-    acc.quad(at(b0, r2, y2), at(b1, r2, y2), at(b1, r2, yb), at(b0, r2, yb), [0.8, 0.8, 1, 1]);
-    acc.quad(at(b0, r2, yb), at(b1, r2, yb), at(b1, r1, yb), at(b0, r1, yb), [1, 1, 0.9, 0.9]);
-    // Inner step: its face down to ya, its soffit in to the throat.
-    acc.quad(at(b0, r1, yb), at(b1, r1, yb), at(b1, r1, ya), at(b0, r1, ya), [0.85, 0.85, 1, 1]);
-    acc.quad(at(b0, r1, ya), at(b1, r1, ya), at(b1, r0, ya), at(b0, r0, ya));
-    // The throat, up to the roof.
-    acc.quad(at(b0, r0, ya), at(b1, r0, ya), at(b1, r0, COLLAR.top), at(b0, r0, COLLAR.top), [1, 1, 0.8, 0.8]);
-    acc.quad(at(b0, r0, COLLAR.top), at(b1, r0, COLLAR.top), at(b1, r2 + 0.6, COLLAR.top), at(b0, r2 + 0.6, COLLAR.top));
-  }
-}
 
 // ---- blocks ----
-
-// An annular block against the wall: inner face at r0, the wall at r1, bearings b0..b1, heights
-// y0..y1. faces: any of 'inner', 'top', 'bottom', 'ends', 'outer'. The corner it makes with the
-// wall is darker.
-export function arcBlock(acc, r0, r1, b0, b1, y0, y1, faces = 'inner top bottom ends') {
-  const n = Math.max(1, Math.ceil((b1 - b0) / 1.5));
-  const has = (f) => faces.includes(f);
-  for (let i = 0; i < n; i += 1) {
-    const a = b0 + ((b1 - b0) * i) / n;
-    const b = b0 + ((b1 - b0) * (i + 1)) / n;
-    if (has('inner')) acc.quad(at(a, r0, y0), at(b, r0, y0), at(b, r0, y1), at(a, r0, y1), [0.88, 0.88, 1, 1]);
-    if (has('outer')) acc.quad(at(b, r1, y0), at(a, r1, y0), at(a, r1, y1), at(b, r1, y1), [0.8, 0.8, 0.9, 0.9]);
-    if (has('top')) acc.quad(at(a, r0, y1), at(b, r0, y1), at(b, r1, y1), at(a, r1, y1), [1, 1, 0.82, 0.82]);
-    if (has('bottom')) acc.quad(at(a, r1, y0), at(b, r1, y0), at(b, r0, y0), at(a, r0, y0), [0.7, 0.7, 0.85, 0.85]);
-  }
-  if (has('ends')) {
-    acc.quad(at(b0, r1, y0), at(b0, r0, y0), at(b0, r0, y1), at(b0, r1, y1), [0.8, 0.9, 0.95, 0.85]);
-    acc.quad(at(b1, r0, y0), at(b1, r1, y0), at(b1, r1, y1), at(b1, r0, y1), [0.9, 0.8, 0.85, 0.95]);
-  }
-}
 
 // A box in a local frame m (Matrix4): x0..x1, y0..y1, z0..z1, +z toward the room. skip lists
 // faces not to draw ('back', 'bottom', ...). Its back face is against the wall: the corners
@@ -270,15 +241,6 @@ export function boxIn(acc, m, x0, x1, y0, y1, z0, z1, skip = 'back') {
   face('bottom', [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]);
   face('left', [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]);
   face('right', [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]]);
-}
-
-// A sharp wedge bracket under the gallery at bearing b: a right triangle in the radial plane,
-// its back against the wall, its top under the slab, thickness t along the wall.
-export function wedge(acc, b, rIn, yTop, drop, t) {
-  const [tx, tz] = [Math.cos(b * RAD), Math.sin(b * RAD)];
-  const p = (r, y, o) => { const q = at(b, r, y); return [q[0] + tx * o, q[1], q[2] + tz * o]; };
-  for (const o of [-t / 2, t / 2]) acc.tri(p(R, yTop, o), p(rIn, yTop, o), p(R, yTop - drop, o), 0.95, 1, 0.75);
-  acc.quad(p(rIn, yTop, -t / 2), p(rIn, yTop, t / 2), p(R, yTop - drop, t / 2), p(R, yTop - drop, -t / 2), [1, 1, 0.75, 0.75]);
 }
 
 // ---- inscriptions ----

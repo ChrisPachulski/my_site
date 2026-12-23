@@ -8,7 +8,10 @@
 //   anchors(layout)       each station's world transform { pos, yaw, bearing?, kind }, and landings
 //   buildShell(ctx)       { group, parts, anchors } for ctx = { THREE, rig, palette, mode, layout }
 import { THREE, stone, lit, bar, canvasTex, alpha, bearing, sign, mix, color, RELIEF } from './rig.js';
-import { Acc, cofferedDome, collar, COLLAR, arcBlock, boxIn, wedge, LINTELS, cutText, friezeTexture, bandGeometry } from './pantheon.js';
+import { Acc, cofferedDome, COLLAR, boxIn, LINTELS, cutText, friezeTexture, bandGeometry } from './pantheon.js';
+import { dress, windows } from './order.js';
+import { bronze } from './bronze.js';
+import { marble } from './marble.js';
 
 // The gallery first: the stair's open edge is the first landing's own edge.
 const GALLERY = { inner: 11.45, landingInner: 10.85, outer: 13, thick: 0.14, landingHalf: 11, first: 5.0, rise: 0.6, rail: 1.0 };
@@ -23,7 +26,7 @@ export const ROOM = {
   // The order: a stepped base round the piers, the frieze band under a stepped cornice at the
   // springing (each cornice step [y0, y1, inner radius]), the bay portals' heights.
   plinth: [[0, 0.32, 12.88], [0.32, 0.42, 12.94]],
-  frieze: { y0: 9.45, y1: 9.95, r: 12.975, architrave: [9.35, 9.45, 12.93] },
+  frieze: { y0: 9.45, y1: 9.95, r: 12.975, architrave: [9.24, 9.45, 12.93] },
   cornice: [[9.95, 10.07, 12.82], [10.07, 10.2, 12.62], [10.2, 10.34, 12.42]],
   portal: { lintel: [4.2, 4.6], head: [[4.6, 4.72], [4.72, 4.82]], pilaster: 3.15 },
   gallery: GALLERY,
@@ -123,6 +126,18 @@ function wallPiece(material, b0, b1, y0, y1, r = R) {
   const mesh = new THREE.Mesh(geo, material);
   mesh.position.y = (y0 + y1) / 2;
   return mesh;
+}
+
+// Meshes of one material, moved but not turned, as one.
+function joined(meshes, material) {
+  const all = { position: [], normal: [] };
+  for (const m of meshes) {
+    const g = m.geometry.toNonIndexed().translate(0, m.position.y, 0);
+    for (const k of Object.keys(all)) for (const v of g.attributes[k].array) all[k].push(v);
+  }
+  const geo = new THREE.BufferGeometry();
+  for (const k of Object.keys(all)) geo.setAttribute(k, new THREE.Float32BufferAttribute(all[k], 3));
+  return new THREE.Mesh(geo, material);
 }
 
 // A strip of quads from rows of points: rows[i] = [a, b] edge points; normal per row given.
@@ -398,7 +413,6 @@ export function buildShell(ctx) {
   // ashlar a third the drum's, so a close frame reads cut stone, not a stretched grid. By night a
   // faint warm light from the room reaches in over the violet rising from its foot.
   const bayMat = stone(p.stone.bay, { side: THREE.DoubleSide, joints: 'plane', jointDepth: L.joints * 0.75, course: 0.7, block: 1.45, grain, footAo, halo: { color: violet, strength: L.halo * 0.9, height: L.haloHeight * 0.7 }, ...(L.bayLiftStrength > 0 ? { lift: { color: L.bayLift, strength: L.bayLiftStrength, from: [0, 6, 0] } } : {}) });
-  const trimMat = stone(p.stone.trim, { side: THREE.DoubleSide, grain });
   // By day the wall, the bays and the door get a back: unseen faces a quarter metre behind the
   // ones the room shows, drawn only into the sun's shadow map. That map otherwise holds single
   // thin sheets, and where another surface meets one (the stair's treads and the gallery's slab
@@ -422,11 +436,20 @@ export function buildShell(ctx) {
     shade(parent, mesh);
   };
   // The order's stone: the wall's halo rises over the plinths and portals as it does the wall.
-  const orderMat = stone(p.stone.trim, { side: THREE.DoubleSide, ao: true, grain, footAo, halo: { color: violet, strength: L.halo * 0.8, height: L.haloHeight } });
+  // Its mouldings are drawn from their front only: a face seen edge on would show a line of its back. The
+  // carving's leaves are single sheets and show both sides.
+  const orderStone = { ao: true, grain, footAo, halo: { color: violet, strength: L.halo * 0.8, height: L.haloHeight } };
+  const orderMat = stone(p.stone.trim, orderStone);
+  orderMat.shadowSide = THREE.DoubleSide;
+  const carvedMat = stone(p.stone.trim, { ...orderStone, side: THREE.DoubleSide });
   // The dome: the cove light on the cornice washes up into the lowest coffers and falls off;
   // the aurora tints the collar and the upper rings.
   const cove = { color: violet, strength: L.cove, height: L.coveHeight, base: ROOM.cornice[2][1] };
   const aurora = { color: mix(p.role.cryo, violet, 0.5), strength: L.auroraTint, height: 1.4, top: ROOM.oculus.y };
+  const insetMat = mode === 'day'
+    ? marble('#e6dcc4', '#a98f6c', 0.6, { ...orderStone, rough: 0.42, env: 1.3 })
+    : marble('oklch(0.31 0.018 288)', 'oklch(0.47 0.05 294)', 0.5, { ...orderStone, rough: 0.4, env: 1.4 });
+  const bronzeMat = bronze(mode);
   const domeMat = stone(p.stone.dome, { side: THREE.DoubleSide, rough: 0.95, ao: true, shade: true, grain, halo: cove, halo2: aurora });
   const slot = lit(violet, L.slot);
   const baySlot = lit(violet, L.slot * 0.5);
@@ -454,20 +477,29 @@ export function buildShell(ctx) {
   // Walk the circle from the first opening's start; full-height wall between openings, the
   // wall above and below each opening.
   const start = openings[0].b0;
+  const wall = [];
   for (let i = 0; i < openings.length; i += 1) {
     const o = openings[i];
     const next = openings[(i + 1) % openings.length];
     const nb0 = i === openings.length - 1 ? next.b0 + 360 : next.b0;
-    parts.wall.add(wallPiece(wallMat, o.b1, nb0, 0, ROOM.wallTop));
-    if (o.y0 > 0) parts.wall.add(wallPiece(wallMat, o.b0, o.b1, 0, o.y0));
-    parts.wall.add(wallPiece(wallMat, o.b0, o.b1, o.y1, ROOM.wallTop));
+    wall.push(wallPiece(wallMat, o.b1, nb0, 0, ROOM.wallTop));
+    if (o.y0 > 0) wall.push(wallPiece(wallMat, o.b0, o.b1, 0, o.y0));
+    // Over a bay the attic's blind windows are cut into it (order.js draws what stands in them).
+    let y = o.y1;
+    const mid = (o.b0 + o.b1) / 2;
+    for (const [half, y0, y1] of o.slit ? [] : windows(mid)) {
+      wall.push(wallPiece(wallMat, o.b0, o.b1, y, y0), wallPiece(wallMat, o.b0, mid - half, y0, y1), wallPiece(wallMat, mid + half, o.b1, y0, y1));
+      y = y1;
+    }
+    wall.push(wallPiece(wallMat, o.b0, o.b1, y, ROOM.wallTop));
     // The wall's back (shadeMat above): between the openings, and over the bays and the door.
     shade(parts.wall, wallPiece(shadeMat, o.b1, nb0, 0, ROOM.wallTop, R + 0.25));
     if (!o.slit) shade(parts.wall, wallPiece(shadeMat, o.b0, o.b1, o.y1, ROOM.wallTop, R + 0.25));
   }
   void start;
+  parts.wall.add(joined(wall, wallMat));                             // one mesh: the drum is always in view
 
-  // The piers' stepped plinth, portal to portal, and the light slot along its foot.
+  // The light slot along the foot of the piers' plinth, portal to portal.
   const order = new Acc();
   const portalHalf = (s) => Math.asin(((s.station ? ROOM.portal.pilaster : 3.35) + 0.1) / R) / RAD;
   for (let i = 0; i < SLOTS.length; i += 1) {
@@ -475,7 +507,6 @@ export function buildShell(ctx) {
     const b = SLOTS[(i + 1) % SLOTS.length];
     const from = a.bearing + portalHalf(a);
     const to = (b.bearing || 360) - portalHalf(b);
-    for (const [y0, y1, r0] of ROOM.plinth) arcBlock(order, r0, R, from, to, y0, y1, 'inner top');
     parts.slot.add(wallPiece(slot, from, to, 0.0, 0.03, ROOM.plinth[0][2] - 0.01));
   }
 
@@ -501,43 +532,6 @@ export function buildShell(ctx) {
     }
     f.userData.slit = o.slit;
     parts.slits.add(f);
-    // The stepped surround on the room side: an outer frame and a deeper inner one, so the slit
-    // reads as a window cut through a thick wall.
-    f.updateMatrix();
-    const m = f.matrix;
-    const { y0, y1 } = ROOM.slit;
-    for (const [e, zf, pad] of [[0.32, 0.06, 0.3], [0.15, 0.12, 0.14]]) {
-      for (const side of [-1, 1]) boxIn(order, m, side > 0 ? sw / 2 : -sw / 2 - e, side > 0 ? sw / 2 + e : -sw / 2, y0 - pad, y1 + pad, -0.06, zf);
-      boxIn(order, m, -sw / 2, sw / 2, y0 - pad, y0, -0.06, zf);
-      boxIn(order, m, -sw / 2, sw / 2, y1, y1 + pad, -0.06, zf);
-    }
-  }
-
-  // The attic: a shallow recessed panel (a frame proud of the wall, a second frame stepped inside
-  // it) on each bay's axis, in the wall the helix leaves free: under the gallery where it climbs
-  // high enough, over it where it is still low, so the panels themselves climb with it.
-  const G0 = ROOM.gallery;
-  const panelHalf = Math.asin(2.6 / R) / RAD;
-  const panel = (c, y0, y1) => {
-    if (y1 - y0 < 0.6) return;
-    for (const [r0, e, bar0] of [[R - 0.06, 0, 0.12], [R - 0.03, 0.12, 0.05]]) {
-      const half = panelHalf - (e / R) / RAD;
-      const ya = y0 + e;
-      const yb = y1 - e;
-      const db = (bar0 / R) / RAD;
-      arcBlock(order, r0, R, c - half, c + half, yb - bar0, yb);
-      arcBlock(order, r0, R, c - half, c + half, ya, ya + bar0);
-      arcBlock(order, r0, R, c - half, c - half + db, ya + bar0, yb - bar0, 'inner ends');
-      arcBlock(order, r0, R, c + half - db, c + half, ya + bar0, yb - bar0, 'inner ends');
-    }
-  };
-  const atticTop = ROOM.frieze.architrave[0] - 0.25;
-  const atticFoot = ROOM.portal.head[1][1] + 0.13;
-  function attic(c, unwrapped) {
-    if (unwrapped === 180) { panel(c, atticFoot + 0.15, atticTop); return; }
-    const gy = galleryY(unwrapped);
-    panel(c, atticFoot, gy - G0.thick - 0.2);
-    panel(c, gy + G0.rail + 0.3, atticTop);
   }
 
   // Bays: recessed alcoves 5 wide, 4.2 high, 3.5 deep, in each station's own frame.
@@ -557,60 +551,21 @@ export function buildShell(ctx) {
       wall.position.set(side * B.w / 2, B.h / 2, -B.d / 2);
       f.add(wall);
     }
-    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(B.w, B.d + 0.3), trimMat);
-    ceiling.rotation.x = Math.PI / 2;
-    ceiling.position.set(0, B.h, -B.d / 2 + 0.15);
-    f.add(ceiling);
     const bfloor = new THREE.Mesh(new THREE.PlaneGeometry(B.w, B.d), bayFloor);
     bfloor.rotation.x = -Math.PI / 2;
     bfloor.position.set(0, -0.002, -B.d / 2);
     bfloor.receiveShadow = true;
     f.add(bfloor);
-    hood(f, B.w, B.h, B.d, true);
+    hood(f, B.w, B.h + 1.4, B.d, true);                               // over the vault (order.js), whose crown is 1.27 m over the lintel's foot
     // The slot runs on round the bay's foot as a thin glow line the stone catches, at half the
     // room slot's strength, so a close frame does not read it as a tube; hairlines draw the mouth.
-    bar(f, [-B.w / 2 + 0.01, 0.009, -B.d + 0.01], [B.w / 2 - 0.01, 0.009, -B.d + 0.01], 0.016, baySlot);
-    for (const side of [-1, 1]) bar(f, [side * (B.w / 2 - 0.01), 0.009, -B.d + 0.01], [side * (B.w / 2 - 0.01), 0.009, 0], 0.016, baySlot);
+    const e = 0.055;                                                 // clear of the skirting
+    bar(f, [-B.w / 2 + e, 0.009, -B.d + e], [B.w / 2 - e, 0.009, -B.d + e], 0.016, baySlot);
+    for (const side of [-1, 1]) bar(f, [side * (B.w / 2 - e), 0.009, -B.d + e], [side * (B.w / 2 - e), 0.009, -0.3], 0.016, baySlot);
     parts.bays.add(f);
-    // The portal: an aedicule of flat planes round the clear 5 x 4.2 opening, two stepped
-    // pilasters on bases, a lintel cut with the section's label, a head stepped twice.
-    const m = frame(A[s.station]);
-    const P = ROOM.portal;
-    for (const side of [-1, 1]) {
-      const span = (a, b) => (side > 0 ? [a, b] : [-b, -a]);
-      boxIn(order, m, ...span(B.w / 2 + 0.002, P.pilaster), 0, B.h, -0.3, 0.24);
-      boxIn(order, m, ...span(B.w / 2 + 0.002, 2.8), 0, B.h, -0.3, 0.32);
-      boxIn(order, m, ...span(B.w / 2 + 0.002, P.pilaster + 0.1), 0, ROOM.plinth[1][1], -0.3, 0.4);
-    }
-    // A lintel or head course from -half to half. The education bay's runs under the stair's top
-    // steps: there it is laid in short lengths, each stopped under the flight's soffit, so nothing
-    // of it stands up through the steps.
-    const course = (half, y0, y1, z1) => {
-      if (s.station !== 'education') return boxIn(order, m, -half, half, y0, y1, -0.3, z1);
-      const cap = (x) => {
-        const [wx, , wz] = V3.set(x, 0, z1).applyMatrix4(m).toArray();
-        const b = (Math.atan2(wx, -wz) / RAD + 360) % 360;
-        return b < ROOM.stair.to ? stairSoffit(b) - 0.01 : Infinity;
-      };
-      const n = Math.round((2 * half) / 0.1);
-      const w = (2 * half) / n;
-      let from = -half;
-      let top = Math.min(y1, cap(-half), cap(-half + w));
-      for (let i = 1; i <= n; i += 1) {                             // lengths of one height are laid as one piece
-        const x = -half + w * i;
-        const next = i < n ? Math.min(y1, cap(x), cap(x + w)) : NaN;
-        if (next === top) continue;
-        if (top > y0 + 0.01) boxIn(order, m, from, x, y0, top, -0.3, z1);
-        from = x;
-        top = next;
-      }
-      return undefined;
-    };
-    course(P.pilaster, P.lintel[0] + 0.002, P.lintel[1], 0.28);
-    P.head.forEach(([y0, y1], i) => course(P.pilaster + 0.15 * (i + 1), y0, y1, 0.36 + 0.08 * i));
+    const P = ROOM.portal;                                           // the pilasters and the entablature are order.js's; the label is cut in its frieze
     const label = LINTELS[s.station];
     sign(f, 6.2, P.lintel[1] - P.lintel[0], (g, w, h) => cutText(g, label, w / 2, h / 2, Math.round(h * 0.42), L.cutInk, L.cutLip, { track: 0.24 }), { ppm: 320, y: (P.lintel[0] + P.lintel[1]) / 2, z: 0.283, transparent: true });
-    attic(s.bearing, s.bearing < 212 ? s.bearing + 360 : s.bearing);
   }
 
   // The door: a deep reveal to the south, open to the sky beyond.
@@ -620,16 +575,6 @@ export function buildShell(ctx) {
     const m = mouthAt(D.w);
     f.position.set(0, 0, m);
     f.rotation.y = Math.PI;
-    for (const side of [-1, 1]) {
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(D.d, D.h), trimMat);
-      wall.rotation.y = side * -Math.PI / 2;
-      wall.position.set(side * D.w / 2, D.h / 2, -D.d / 2);
-      f.add(wall);
-    }
-    const head = new THREE.Mesh(new THREE.PlaneGeometry(D.w, D.d), trimMat);
-    head.rotation.x = Math.PI / 2;
-    head.position.set(0, D.h, -D.d / 2);
-    f.add(head);
     hood(f, D.w, D.h, D.d, false);
     const dfloor = new THREE.Mesh(new THREE.PlaneGeometry(D.w, D.d + 6), stone(p.stone.floor, { rough: 0.6 }));
     dfloor.rotation.x = -Math.PI / 2;
@@ -640,16 +585,6 @@ export function buildShell(ctx) {
     f.updateMatrix();
     boxIn(order, f.matrix, -D.w / 2 - 0.25, D.w / 2 + 0.25, 0, 0.06, -D.d, 0.55, 'back bottom');
     bar(f, [-D.w / 2, 0.072, 0.5], [D.w / 2, 0.072, 0.5], 0.024, slot);
-    // The door portal, the deepest in the room: pilasters stepped three times, a lintel and a
-    // head stepped three times, no label. Then the attic panel over it.
-    for (const side of [-1, 1]) {
-      const span = (a, b) => (side > 0 ? [a, b] : [-b, -a]);
-      [[3.35, 0.24], [3.0, 0.36], [2.7, 0.48]].forEach(([x1, z1]) => boxIn(order, f.matrix, ...span(D.w / 2 + 0.002, x1), 0, D.h, -0.3, z1));
-      boxIn(order, f.matrix, ...span(D.w / 2 + 0.002, 3.45), 0, ROOM.plinth[1][1], -0.3, 0.56);
-    }
-    boxIn(order, f.matrix, -3.35, 3.35, D.h + 0.002, D.h + 0.45, -0.3, 0.4);
-    [0, 1, 2].forEach((i) => boxIn(order, f.matrix, -3.5 - 0.15 * i, 3.5 + 0.15 * i, D.h + 0.45 + 0.1 * i, D.h + 0.55 + 0.1 * i, -0.3, 0.48 + 0.08 * i));
-    attic(180, 180);
     parts.door.add(f);
   }
 
@@ -662,23 +597,18 @@ export function buildShell(ctx) {
   for (let b = b0; b <= b1 + 1e-6; b += 0.5) samples.push(b);
   const top = [];
   const bottom = [];
-  const inner = [];
   const up = [];
   const down = [];
-  const inward = [];
   for (const b of samples) {
     const y = galleryY(b);
     const r = galleryInner(b);
-    const [x, z] = bearing(b);
     top.push([at(b, G.outer - 0.01, y), at(b, r, y)]);
     bottom.push([at(b, r, y - G.thick), at(b, G.outer - 0.01, y - G.thick)]);
-    inner.push([at(b, r, y), at(b, r, y - G.thick)]);
     up.push([0, 1, 0]);
     down.push([0, -1, 0]);
-    inward.push([-x, 0, -z]);
   }
   const galleryMat = stone(p.stone.trim, { side: THREE.DoubleSide });
-  for (const [rows, normals] of [[top, up], [bottom, down], [inner, inward]]) {
+  for (const [rows, normals] of [[top, up], [bottom, down]]) {
     const mesh = new THREE.Mesh(stripGeometry(rows, normals), galleryMat);
     mesh.receiveShadow = true;
     parts.gallery.add(mesh);
@@ -690,7 +620,7 @@ export function buildShell(ctx) {
   }
   // A hairline along the slab's inner edge draws the climb from SW to SE.
   const along = (dr, dy) => new THREE.CatmullRomCurve3(samples.map((b) => new THREE.Vector3(...at(b, galleryInner(b) + dr, galleryY(b) + dy))));
-  parts.hairlines.add(new THREE.Mesh(new THREE.TubeGeometry(along(-0.004, -G.thick / 2), 1400, 0.009, 6), lit(L.hairColor, L.hairline)));
+  parts.hairlines.add(new THREE.Mesh(new THREE.TubeGeometry(along(-0.006, -G.thick / 2 - 0.026), 300, 0.008, 5), lit(L.hairColor, L.hairline)));
 
   // The stair at SSW: a stone flight built into the wall between the door and the first landing,
   // one width from the first step to the last, its open edge on the first landing's own edge.
@@ -701,21 +631,15 @@ export function buildShell(ctx) {
   const treadArc = (S.to - S.from) / S.steps;
   const rise = G.first / S.steps;
   const lineY = (b) => ((b - S.from) / (S.to - S.from)) * G.first;  // the pitch line, through each step's inner corner
-  const noseArc = S.nose / (S.edge * RAD);
-  const noseLip = 0.045;                                            // the nosing's depth
   const flight = new Acc();
   const [r0, r1] = [S.edge, S.outer];
   for (let k = 0; k < S.steps; k += 1) {
     const a = S.from + k * treadArc;
     const b = a + treadArc;
-    const n = a - noseArc;
     const y = (k + 1) * rise;
     const [sa, sb] = [stairSoffit(a), stairSoffit(b)];
-    flight.quad(at(n, r0, y), at(b, r0, y), at(b, r1, y), at(n, r1, y), [1, 1, 0.86, 0.86]);                                                    // the tread
-    flight.quad(at(n, r1, y - noseLip), at(n, r0, y - noseLip), at(n, r0, y), at(n, r1, y), [0.82, 0.9, 0.98, 0.9]);                            // its nosing
-    flight.quad(at(n, r1, y - noseLip), at(a, r1, y - noseLip), at(a, r0, y - noseLip), at(n, r0, y - noseLip), [0.6, 0.6, 0.6, 0.6]);          // the nosing's underside
-    flight.quad(at(n, r0, y - noseLip), at(a, r0, y - noseLip), at(a, r0, y), at(n, r0, y), [0.9, 0.9, 1, 1]);                                  // and its end
-    flight.quad(at(a, r1, y - rise), at(a, r0, y - rise), at(a, r0, y - noseLip), at(a, r1, y - noseLip), [0.62, 0.7, 0.76, 0.68]);             // the riser
+    flight.quad(at(a, r0, y), at(b, r0, y), at(b, r1, y), at(a, r1, y), [1, 1, 0.8, 0.8]);                                                      // the tread; its nosing is order.js's
+    flight.quad(at(a, r1, y - rise), at(a, r0, y - rise), at(a, r0, y - 0.05), at(a, r1, y - 0.05), [0.72, 0.8, 0.5, 0.42]);             // the riser
     flight.quad(at(a, r0, sa), at(b, r0, sb), at(b, r0, y), at(a, r0, y), [0.8, 0.8, 0.96, 0.96]);                                              // the string, cut to the step
     if (sb > 0) flight.quad(at(a, r1, sa), at(b, r1, sb), at(b, r0, sb), at(a, r0, sa), [0.6, 0.6, 0.74, 0.74]);                                // the soffit
   }
@@ -727,104 +651,31 @@ export function buildShell(ctx) {
   // the landing's own line.
   {
     const run = [];
-    for (let b = S.from + (0.085 / G.first) * (S.to - S.from); b < S.to; b += 0.5) run.push(new THREE.Vector3(...at(b, S.edge - 0.004, lineY(b) - 0.07)));
-    run.push(new THREE.Vector3(...at(S.to, S.edge - 0.004, G.first - 0.07)));
-    parts.hairlines.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run), 160, 0.009, 6), lit(L.hairColor, L.hairline)));
+    for (let b = S.from + (0.14 / G.first) * (S.to - S.from); b < S.to; b += 0.5) run.push(new THREE.Vector3(...at(b, S.edge - 0.006, lineY(b) - 0.125)));
+    run.push(new THREE.Vector3(...at(S.to, S.edge - 0.006, G.first - G.thick / 2 - 0.026)));
+    parts.hairlines.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run), 160, 0.008, 5), lit(L.hairColor, L.hairline)));
   }
-  const railMat = stone(p.stone.trim, { rough: 0.6 });
 
-  // The balustrade: square posts, a flat top rail and one mid rail along the inner edge, landing
-  // 1 to HEAD, with the trace on the top rail (the palette's trace role: chartreuse by day, Cryo
-  // Blue after hours). Rails are swept square sections.
-  const rails = new Acc();
-  // A square section w by h swept along bearings bs, its top face at rOf(b), yOf(b).
-  const sweepAlong = (acc, bs, rOf, yOf, w, h) => {
-    for (let i = 0; i < bs.length - 1; i += 1) {
-      const [a, b] = [bs[i], bs[i + 1]];
-      const q = (bb, dr, dy) => at(bb, rOf(bb) + dr, yOf(bb) + dy);
-      acc.quad(q(a, -w / 2, 0), q(b, -w / 2, 0), q(b, w / 2, 0), q(a, w / 2, 0));
-      acc.quad(q(a, -w / 2, -h), q(b, -w / 2, -h), q(b, -w / 2, 0), q(a, -w / 2, 0), [0.9, 0.9, 1, 1]);
-      acc.quad(q(b, w / 2, -h), q(a, w / 2, -h), q(a, w / 2, 0), q(b, w / 2, 0), [0.9, 0.9, 1, 1]);
-      acc.quad(q(a, w / 2, -h), q(b, w / 2, -h), q(b, -w / 2, -h), q(a, -w / 2, -h), [0.8, 0.8, 0.8, 0.8]);
-    }
-  };
-  // A square post, half its side h, from y0 to y1 at a bearing and radius.
-  const post = (acc, b, r, y0, y1, h) => {
-    const t = new THREE.Object3D();
-    t.position.set(...at(b, r, y0));
-    t.rotation.y = -b * RAD;
-    t.updateMatrix();
-    boxIn(acc, t.matrix, -h, h, 0, y1 - y0, -h, h, 'bottom');
-  };
-  const sweep = (rOff, yTop, w, h) => sweepAlong(rails, samples, (b) => galleryInner(b) + rOff, (b) => galleryY(b) + yTop, w, h);
-  sweep(0.06, G.rail + 0.014, 0.055, 0.04);
-  sweep(0.06, G.rail * 0.48, 0.03, 0.03);
-  for (let b = b0 + 0.6; b <= b1; b += 2.6) post(rails, b, galleryInner(b) + 0.06, galleryY(b), galleryY(b) + G.rail - 0.026, 0.02);
-  parts.rail.add(rails.mesh(stone(p.stone.trim, { rough: 0.6, ao: true, side: THREE.DoubleSide, grain }), 'balustrade'));
-
-  // The stair's balustrade: the gallery's, brought down the flight's whole open edge to a newel at
-  // the first riser. Its top rail keeps 0.9 m over the nosings and runs into the gallery's at the
-  // landing, on the same line, the trace with it. On the wall, a handrail from past the door's
-  // pilaster. Walk mode keeps visitors on the flight by the lane's own edges (walk.js), so on the
-  // path neither is in the way (offPath); from the floor both are.
+  // The rails themselves are order.js's: bronze, the gallery's brought down the flight's whole open edge to a
+  // newel at the first riser, its top rail 0.9 m over the nosings and running into the gallery's at the
+  // landing. On the wall, a handrail from past the door's pilaster. Walk mode keeps visitors on the flight by
+  // the lane's own edges (walk.js), so on the path neither is in the way (offPath); from the floor both are.
   {
-    const guard = new Acc();
     const railTop = G.first + G.rail + 0.014;
     const railY = (b) => Math.min(lineY(b) + rise + 0.9, railTop);
     const railR = () => S.edge + 0.06;                               // the gallery's rail line
     const bs = [];
     for (let b = S.from; b < S.to; b += 0.5) bs.push(b);
     bs.push(S.to);
-    sweepAlong(guard, bs, railR, railY, 0.055, 0.04);
-    sweepAlong(guard, bs, railR, (b) => railY(b) - (railTop - G.first - G.rail * 0.48), 0.03, 0.03);
-    for (let k = 2; k < S.steps - 1; k += 2) {
-      const b = S.from + (k + 0.5) * treadArc;
-      post(guard, b, railR(b), (k + 1) * rise, railY(b) - 0.026, 0.02);
-    }
-    post(guard, S.from, railR(S.from), 0, railY(S.from) + 0.06, 0.045);   // the newel
-    const balustrade = guard.mesh(stone(p.stone.trim, { rough: 0.6, ao: true, side: THREE.DoubleSide, grain }), 'stair-balustrade');
-    balustrade.userData.offPath = true;
-    parts.rail.add(balustrade);
-    const handrail = [];
-    for (let b = S.rail; b <= S.to + 1e-6; b += 0.5) handrail.push(new THREE.Vector3(...at(b, R - 0.2, lineY(b) + rise + 0.9)));   // clear of the piers' faces
-    const wallRail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(handrail), 200, 0.018, 6), railMat);
-    wallRail.userData.offPath = true;
-    parts.rail.add(wallRail);
-    // It returns to the wall at both ends and stands on a stub every few steps between (clear of
-    // the slit at 202.5), so it reads as fixed to the stone, not a bar hung in the air.
-    for (const b of [S.rail, 199.2, 206.4, 210.2, S.to]) {
-      const y = lineY(b) + rise + 0.9;
-      const stub = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(...at(b, R - 0.2, y)), new THREE.Vector3(...at(b, R, y))]), 1, 0.014, 6), railMat);
-      stub.userData.offPath = true;
-      parts.rail.add(stub);
-    }
     // The trace comes down the top rail with it, so the line that climbs the wall starts at the foot.
-    const line = bs.map((b) => new THREE.Vector3(...at(b, railR(b) - 0.01, railY(b) + 0.006)));
-    const down = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 240, 0.006, 6), lit(p.role.trace, mode === 'day' ? 1 : 0.42));
+    const line = bs.map((b) => new THREE.Vector3(...at(b, railR(b), railY(b) + 0.003)));
+    const down = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 160, 0.006, 5), lit(p.role.trace, mode === 'day' ? 1 : 0.42));
     down.name = 'stair-trace';
     parts.trace.add(down);
   }
 
-  // Under the slab: sharp wedge brackets on the ramps, in pairs either side of each slit; under
-  // each landing's plaque, a plinth stepped twice (the plaque is the resume station's).
-  const under = new Acc();
-  for (let i = 0; i < 6; i += 1) {
-    const c = 225 + 45 * i;
-    for (const off of [15.5, 19, 26, 29.5]) {
-      const b = c + off;
-      wedge(under, b, galleryInner(b) + 0.25, galleryY(b) - G.thick, 0.55, 0.12);
-    }
-  }
-  const rf = G.landingInner - 0.05;
-  for (let i = 0; i < 7; i += 1) {
-    const c = 225 + 45 * i;
-    const foot = G.first + G.rise * i - 0.62;
-    arcBlock(under, rf - 0.035, G.landingInner + 0.03, c - 9.8, c + 9.8, foot - 0.07, foot, 'inner outer top bottom ends');
-    arcBlock(under, rf - 0.005, G.landingInner, c - 9.2, c + 9.2, foot - 0.13, foot - 0.07, 'inner outer bottom ends');
-  }
-  parts.gallery.add(under.mesh(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain }), 'brackets'));
-  const tracePath = samples.map((b) => new THREE.Vector3(...at(b, galleryInner(b) + 0.05, galleryY(b) + G.rail + 0.02)));
-  const trace = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tracePath), 1400, 0.006, 6), lit(p.role.trace, mode === 'day' ? 1 : 0.42));
+  const tracePath = samples.map((b) => new THREE.Vector3(...at(b, galleryInner(b) + 0.06, galleryY(b) + G.rail + 0.017)));
+  const trace = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tracePath), 300, 0.006, 5), lit(p.role.trace, mode === 'day' ? 1 : 0.42));
   trace.name = 'rail-trace';
   parts.trace.add(trace);
 
@@ -833,22 +684,16 @@ export function buildShell(ctx) {
   const coffers = new Acc();
   cofferedDome(coffers);
   parts.dome.add(coffers.mesh(domeMat, 'coffers'));
-  const neck = new Acc();
-  collar(neck);
-  parts.oculus.add(neck.mesh(stone(p.stone.trim, { side: THREE.DoubleSide, ao: true, grain, halo2: { ...aurora, strength: L.auroraTint * 2.2 } }), 'collar'));
+  const collarMat = stone(p.stone.trim, { side: THREE.DoubleSide, ao: true, grain, halo2: { ...aurora, strength: L.auroraTint * 2.2 } });
   // The collar's one hairline, at the throat's lower edge.
   const lip = new THREE.Mesh(new THREE.RingGeometry(COLLAR.r[0], COLLAR.r[0] + 0.035, 192), lit(L.collarLine, L.collarLineStrength, { side: THREE.DoubleSide }));
   lip.rotation.x = Math.PI / 2;
-  lip.position.y = COLLAR.y[0] - 0.002;
+  lip.position.y = COLLAR.y[0] - 0.054;                              // under the bronze ring
   parts.oculus.add(lip);
 
-  // The entablature at the springing: an architrave step, the frieze band with its inscription,
-  // a cornice stepped three times, and on the cornice's top a hidden cove light.
-  const ent = new Acc();
+  // The entablature at the springing: the frieze band with its inscription between order.js's architrave and
+  // cornice, and on the cornice's top a hidden cove light.
   const FZ = ROOM.frieze;
-  arcBlock(ent, FZ.architrave[2], R, 0, 360, FZ.architrave[0], FZ.architrave[1], 'inner top bottom');
-  for (const [y0, y1, r0] of ROOM.cornice) arcBlock(ent, r0, R, 0, 360, y0, y1, 'inner top bottom');
-  parts.cornice.add(ent.mesh(orderMat, 'cornice'));
   const motto = ctx.content.contact.motto;
   const segLen = (FZ.r * Math.PI) / 4;
   const friezeMap = friezeTexture(motto.toUpperCase(), segLen, FZ.y1 - FZ.y0, L.friezeGround, L.cutInk, L.cutLip);
@@ -866,18 +711,20 @@ export function buildShell(ctx) {
     strip.name = 'cove';
     parts.cornice.add(strip);
   }
-  parts.order.add(order.mesh(orderMat, 'order'));
+  parts.order.add(order.mesh(orderMat, 'threshold'));
 
   // Day: every opaque surface of the shell takes the sun's shadow and casts it, so the oculus
   // throws a disc and the coffers, reveals and portals shade themselves. Night: no shadows but
   // the card's.
   const day = mode === 'day';
-  group.traverse((m) => {
+  const shadows = (m) => {
     if (!m.isMesh) return;
     const solid = !m.material.transparent && !m.material.isMeshBasicMaterial;
     m.castShadow = day && (solid || !!m.userData.shade);
     m.receiveShadow = solid;
-  });
+  };
+  dress(parts, { stone: orderMat, carving: carvedMat, inset: insetMat, bronze: bronzeMat, collar: collarMat }, shadows);
+  group.traverse(shadows);
   floor.receiveShadow = true;
-  return { group, parts, anchors: A, stats: { coffers: coffers.triangles, collar: neck.triangles, order: order.triangles, cornice: ent.triangles, balustrade: rails.triangles, brackets: under.triangles } };
+  return { group, parts, anchors: A };
 }
