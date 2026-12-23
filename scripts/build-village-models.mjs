@@ -13,7 +13,7 @@
 // on the whole town, a register each.
 //
 // Blender comes from the BLENDER environment variable, else the platform's default install.
-// Exits 1 with a FAILED: line when Blender fails, a check fails or a budget is broken.
+// Exits 1 with a FAILED: line when Blender or its Python fails, a file it was run for is not written, a check fails or a budget is broken.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
@@ -101,7 +101,9 @@ await Promise.all(run.map((key) => new Promise((done) => {
   const started = Date.now();
   // Blender's Python ignores PYTHONDONTWRITEBYTECODE, so the switch is set in it before the script runs:
   // importing the kits would otherwise leave __pycache__ beside them.
-  const child = spawn(exe, ['--background', '--factory-startup', '--python-expr', 'import sys; sys.dont_write_bytecode = True', '--python', ...FILES[key][1]], { cwd: ROOT });
+  // Blender ends well however its Python ends, and what an earlier run wrote is still there: it is told to say so (--python-exit-code), and every file
+  // the run was for has to have been written by it.
+  const child = spawn(exe, ['--background', '--factory-startup', '--python-exit-code', '1', '--python-expr', 'import sys; sys.dont_write_bytecode = True', '--python', ...FILES[key][1]], { cwd: ROOT });
   let text = '';
   child.stdout.on('data', (d) => { text += d; });
   child.stderr.on('data', (d) => { text += d; });
@@ -109,9 +111,10 @@ await Promise.all(run.map((key) => new Promise((done) => {
   child.on('close', (code) => {
     const lines = text.split('\n');
     const wrote = lines.filter((l) => l.startsWith('WROTE ')).join('\n');
-    if (code !== 0 || !wrote) {
+    const missed = [FILES[key][0], ...(FILES[key][2] ?? [])].filter((name) => !lines.some((l) => l.startsWith('WROTE ') && l.includes(name + '.glb')));
+    if (code !== 0 || missed.length) {
       failed += 1;
-      console.log('FAILED: ' + key + ': Blender exited ' + code + '\n' + lines.filter(Boolean).slice(-12).map((l) => '  ' + l).join('\n'));
+      console.log('FAILED: ' + key + ': Blender exited ' + code + (missed.length ? ' and did not write ' + missed.join(', ') : '') + '\n' + lines.filter(Boolean).slice(-12).map((l) => '  ' + l).join('\n'));
     } else console.log(wrote + ' (' + ((Date.now() - started) / 1000).toFixed(0) + ' s)');
     done();
   });
