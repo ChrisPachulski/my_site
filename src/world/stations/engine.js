@@ -16,7 +16,7 @@
 // centre of the mouth on the floor, the bay runs back to z = -3.5, 5 wide, 4.2 high; the visitor
 // stands at +z.
 
-import { blocks, contact, prop } from './_made.js';
+import { blocks, contact, inked, prop } from './_made.js';
 
 export const id = 'engine';
 
@@ -210,7 +210,8 @@ export async function build(ctx) {
   g.add(base);
   contact(ctx, g, [[0, CZ, DAIS.w + 0.16, DAIS.d + 0.14]], { out: 0.5 });
   const front = CZ + DAIS.d / 2;
-  rig.sign(g, DAIS.w - 0.04, DAIS.h - 0.12, daisFace(ctx), { ppm: Math.min(ppm, 420), x: 0, y: 0.08 + (DAIS.h - 0.08) / 2, z: front + 0.002, emissive: day ? 0.12 : 0.5 });
+  const words = rig.sign(g, DAIS.w - 0.04, DAIS.h - 0.12, daisFace(ctx), { ppm: Math.min(ppm, 420), x: 0, y: 0.08 + (DAIS.h - 0.08) / 2, z: front + 0.002, emissive: day ? 0.12 : 0.5 });
+  if (kit) await inked(ctx, words, palette.stone.trim, DAIS.w - 0.17, DAIS.h - 0.12);
   rig.bar(g, [-(DAIS.w + 0.16) / 2, 0.004, front + 0.071], [(DAIS.w + 0.16) / 2, 0.004, front + 0.071], 0.006, rig.lit(role.cryo, day ? 0.8 : 0.55));
 
   // The beam, its needle and the hooks at its ends: one group turned about the pivot.

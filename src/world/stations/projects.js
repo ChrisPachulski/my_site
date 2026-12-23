@@ -154,8 +154,10 @@ export function layout(aspects, area = HANG) {
 // ---- drawing ----
 
 // A frame's moulding as [out from its opening, up from its back] in metres: a walnut rail, and the gilt slip inside it.
-const RAIL = [[0.011, 0], [0.011, 0.040], [0.015, 0.046], [0.020, 0.048], [0.024, 0.049], [0.030, 0.053], [0.034, 0.059], [0.037, 0.065], [0.044, 0.065], [0.048, 0.062], [0.050, 0.056], [0.050, 0]];
-const SLIP = [[0, 0.012], [0, 0.030], [0.003, 0.036], [0.008, 0.039], [0.012, 0.039]];
+// It laps all but SIGHT of the mat, and stands 16 mm past the frame's own size.
+const SIGHT = 0.006;
+const RAIL = [[0.023, 0], [0.023, 0.032], [0.028, 0.035], [0.050, 0.037], [0.053, 0.041], [0.055, 0.050], [0.060, 0.059], [0.067, 0.065], [0.075, 0.066], [0.083, 0.062], [0.088, 0.053], [0.090, 0.046], [0.090, 0]];
+const SLIP = [[0, 0.020], [0, 0.028], [0.003, 0.033], [0.007, 0.034], [0.009, 0.038], [0.013, 0.043], [0.018, 0.043], [0.022, 0.039], [0.024, 0.034]];
 // It is run round an opening w by h, mitred, a length a side with its own grain.
 function moulding(THREE, w, h, profile, kind) {
   const corner = (k, [out, up]) => [[1, -1, -1, 1][k % 4] * (w / 2 + out), [1, 1, -1, -1][k % 4] * (h / 2 + out), up];
@@ -319,9 +321,9 @@ export async function build(ctx) {
       const fh = sp.h + 2 * BORDER;
       const z0 = WALL + STANDOFF;
       // The shadow the frame throws on the wall, a little below it and wider than it.
-      put(shadowMat, new THREE.PlaneGeometry((fw + 0.03) / 0.69, (fh + 0.03) / 0.73), sp.x + 0.01, sp.y - 0.045, WALL + STANDOFF / 2);
+      put(shadowMat, new THREE.PlaneGeometry((fw + 0.06) / 0.69, (fh + 0.06) / 0.73), sp.x + 0.01, sp.y - 0.045, WALL + STANDOFF / 2);
       // The moulding, and the slip inside it.
-      for (const geo of [...moulding(THREE, sp.w + 2 * FR.mat, sp.h + 2 * FR.mat, RAIL, 'oak'), ...moulding(THREE, sp.w + 2 * FR.mat, sp.h + 2 * FR.mat, SLIP, 'brass')]) put(skin, geo, sp.x, sp.y, z0);
+      for (const geo of [...moulding(THREE, sp.w + 2 * SIGHT, sp.h + 2 * SIGHT, RAIL, 'oak'), ...moulding(THREE, sp.w + 2 * SIGHT, sp.h + 2 * SIGHT, SLIP, 'brass')]) put(skin, geo, sp.x, sp.y, z0);
       // The mat, set back in the frame, and the picture on it.
       put(matMat, new THREE.PlaneGeometry(sp.w + 2 * FR.mat + 0.01, sp.h + 2 * FR.mat + 0.01), sp.x, sp.y, z0 + 0.018);
       const px = Math.max(64, Math.round(Math.min(1800, sp.w * RES)));

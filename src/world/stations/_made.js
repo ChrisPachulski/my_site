@@ -6,6 +6,7 @@
 //   dress(THREE, geo, kind, axis)  a code-built geometry's finish: KIND, and which way its grain runs (0 x, 1 y, 2 z)
 //   blocks(ctx, kind, list)   plain boxes [w, h, d, x, y, z] in one mesh: what stands in for a model that does not load
 //   merged(THREE, parts)      [{ geo, m }] as one geometry; pieces(object) gives a model's
+//   inked(ctx, face, ground, w, h, y)  by day, a face's words as ink on a marble field
 //   contact(ctx, parent, at)  the shade under what stands on the floor, or behind what hangs on a wall
 //
 // A corner carries what the shader needs (kit.py): how open the spot is, how much of a rubbed edge, the grain's way and
@@ -88,10 +89,16 @@ const SURFACE = `
     mdMetal = mdShine * (1.0 - 0.75 * old);
     mdRough = mix(gilt ? 0.33 : 0.40, 0.74, old) + 0.25 * h - 0.06 * worn;
   } else if (veined) {
-    // Long thin veins, where a broad field passes nought, over soft clouds.
-    float field = textureGrad(mdMap, u * 0.43 + 0.29, ux * 0.43, uy * 0.43).b - 0.5 + 0.55 * wide + 0.16 * h;
-    float vein = (1.0 - smoothstep(0.006, 0.046 + 2.0 * px, abs(field))) * smoothstep(-0.10, 0.12, wide + 0.5 * h) + 0.45 * smoothstep(0.10, 0.60, -h - 0.25 * wide);
-    float cloud = 0.5 * h + 0.9 * wide;
+    // Two families of long lines a hand or two apart, bent by the map far blurred so none closes on itself, each wide
+    // here and a hair there, over soft clouds. A face of nothing but arris (inked) has them faint: words are read on it.
+    float bend = textureLod(mdMap, u * 0.31 + 0.17, 4.0).b - 0.5; float bow = textureLod(mdMap, u * 1.3 + 0.6, 3.0).b - 0.5;
+    vec2 s = vec2(dot(u, vec2(-0.42, 0.91)) * 3.1 + 5.0 * bend + 0.8 * bow, dot(u, vec2(0.28, 0.96)) * 5.3 - 4.0 * bend + 1.3 * bow) + 0.05 * h;
+    float girth = smoothstep(-0.12, 0.20, wide + 1.5 * bow);
+    vec2 girths = vec2(mix(0.006, 0.060, girth * girth), 0.012) + px * tile * vec2(3.1, 5.3);
+    vec2 lines = 1.0 - smoothstep(vec2(0.15), vec2(1.0), abs(fract(s) - 0.5) / girths);
+    float vein = max(lines.x * (0.35 + 0.65 * girth), 0.55 * lines.y * smoothstep(0.02, 0.16, wide - bow));
+    vein *= 1.0 - 0.6 * step(0.98, arris);
+    float cloud = 0.35 * h + 1.0 * wide;
     c *= 1.0 + (kind == 1 ? 0.42 : 0.30) * cloud;
     c = mix(c, kind == 1 ? tone * vec3(0.44, 0.41, 0.42) : tone * 2.2 + 0.03, (kind == 1 ? 0.78 : 0.30) * vein);
     c = mix(c, tone * (kind == 1 ? 1.08 : 1.7), 0.35 * worn);
@@ -223,6 +230,32 @@ export async function prop(ctx, name, glow = 1) {
 }
 
 // ---- built here ----
+
+// What is behind times what is drawn: three's CustomBlending, ZeroFactor, SrcColorFactor, ZeroFactor and OneFactor by
+// number, which rig's THREE does not carry.
+const DARKEN = { blending: 5, blendSrc: 200, blendDst: 202, blendSrcAlpha: 200, blendDstAlpha: 201 };
+
+// Words drawn on a flat ground, by day, made ink on the marble itself: the face only darkens what is behind it, by its
+// own colour over its ground's, and behind it goes a marble field w by h, its rim in the shade of the frame round it.
+export async function inked(ctx, face, ground, w, h, y = 0) {
+  if (ctx.mode !== 'day') return;
+  const { THREE, rig } = ctx;
+  const g = rig.color(ground);
+  const old = face.material;
+  face.material = new THREE.MeshBasicMaterial({ map: old.map, color: new THREE.Color(1 / g.r, 1 / g.g, 1 / g.b), transparent: true, depthWrite: false, toneMapped: false, fog: false, ...DARKEN });
+  old.dispose();
+  const geo = dress(THREE, new THREE.PlaneGeometry(w, h, 3, 3), 'marble', 0, 1);
+  const line = (k, full) => [-full / 2, 0.035 - full / 2, full / 2 - 0.035, full / 2][k];
+  for (let i = 0; i < 16; i += 1) {
+    const [col, row] = [i % 4, i >> 2];
+    geo.attributes.position.setXY(i, line(col, w), -line(row, h));
+    if (!(col % 3 && row % 3)) geo.attributes.color.setX(i, 0.5);
+  }
+  const field = new THREE.Mesh(geo, await made(ctx));
+  field.receiveShadow = true;
+  field.position.set(0, y, -0.0012);
+  face.add(field);
+}
 
 let count = 0;
 export function dress(THREE, geo, kind, axis = 0, edge = 0) {

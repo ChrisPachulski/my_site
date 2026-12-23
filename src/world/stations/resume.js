@@ -16,7 +16,7 @@
 // ({ view, commit }): the commit the page points at or focuses lights its plaque and its node.
 import { galleryY, galleryInner, ROOM } from '../shell.js';
 import { graphLanes, overlaps, monthOf, lengthOf } from '../content.js';
-import { blocks, contact, merged, prop } from './_made.js';
+import { blocks, contact, inked, merged, prop } from './_made.js';
 
 export const id = 'resume';
 
@@ -825,6 +825,7 @@ export async function build(ctx) {
   }, { halo: 0.25, emissive: 0.85 }));
   face.position.set(0, sh / 2, sd / 2 + 0.002);
   stele.add(face);
+  if (altar) await inked(ctx, face, p.stone.trim, sw - 0.16, 0.69, 0.495 - sh / 2);
   rig.bar(stele, [-sw / 2 - 0.08, 0.010, sd / 2 + 0.096], [sw / 2 + 0.08, 0.010, sd / 2 + 0.096], 0.016, rig.lit(violet, p.light.slot));
   g.add(stele);
   const graph = buildGraph(ctx, g);
