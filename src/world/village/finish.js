@@ -268,9 +268,6 @@ export const SURFACE = `
     hgt += 0.004 * vlN2(u * 6.0) * mid;
     if (!side && wn.y > 0.0) k *= mix(vec3(1.0), vec3(0.70, 0.69, 0.60), 0.8 * smoothstep(0.45, 0.72, vlF2(q.xz * 1.3 + q.y)));
     float hollow = 1.0 - dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) / dot(vlClean, vec3(0.3, 0.6, 0.1));
-    float well_ = length(q.xz - vec2(0.0, 55.0)); float face_ = (fract(atan(q.x, q.z - 55.0) * 1.27324 + 0.5) - 0.5) * 0.7854;
-    bool mask_ = well_ < 4.6 && well_ * cos(face_) > 3.44 && length(vec2(face_ * well_, q.y - 0.315)) < 0.265 && (q.y < 0.50 || wn.y > -0.25 && q.y < 0.56);      // a lion's: its hollows are small, and black in them was specks
-    if (mask_) hollow *= 0.62;
     if (kind == ${FINISH.marble}.0) k *= mix(vec3(1.0), vec3(0.40, 0.34, 0.27), 0.9 * smoothstep(0.10, 0.52, hollow + 0.16 * (body - 0.5)) * mix(0.35, 1.0, smoothstep(0.6, 1.6, q.y)));
     if (kind == ${FINISH.marble}.0 && q.z > 17.0 && q.z < 31.6 && abs(q.x) < 12.9 && q.y > 7.9) {
       if (q.y < 9.58) k *= mix(vec3(1.06), vec3(0.34, 0.29, 0.23), 0.85 * smoothstep(0.02, 0.30, hollow + 0.10 * (vlN2(u * 9.0) - 0.5)));      // the capitals: black in every fold
@@ -670,8 +667,6 @@ export const SURFACE = `
     vec2 hit = vec2(spout * 0.7854 * well, well - 3.90); float hitR = length(hit);                                   // where the rope of water breaks on the step: froth, and rings running off through the wet
     float froth_ = side || q.y > 0.0 ? 0.0 : smoothstep(0.105, 0.015, hitR + 0.10 * (vlN2(hit * 26.0 + vlTime * 3.0) - 0.5) + 0.05 * (vlN2(hit * 71.0 - vlTime * 5.0) - 0.5)) * (0.55 + 0.45 * vlN2(hit * 60.0 + vlTime * 4.0));
     float runs = side || q.y > 0.0 ? 0.0 : sin(hitR * 95.0 - vlTime * 11.0) * smoothstep(0.42, 0.10, hitR) * wide;
-    bool lion_ = well * cos(spout * 0.7854) > 3.44 && length(vec2(spout * 0.7854 * well, q.y - 0.315)) < 0.265 && (q.y < 0.50 || wn.y > -0.25 && q.y < 0.56);              // a mask is all small facets: a stain that asks which way one faces stops dead at its edge
-    if (lion_) { splash = 0.30 * smoothstep(0.40, 0.75, damp); hgt = 0.0; vlRise *= 0.4; }      // its relief is carved, and more of the stone's own worked out across a crease came to black dots
     k *= mix(vec3(1.0), vec3(0.50, 0.55, 0.42), 0.85 * splash) * (1.0 + 0.10 * runs);
     k = mix(k, vec3(1.45, 1.55, 1.62), 0.62 * froth_);
     #ifndef VL_DAY
@@ -681,9 +676,8 @@ export const SURFACE = `
     float turn_ = atan(q.x, q.z - 55.0);
     float drip = vlN2(vec2(turn_ * 26.0, q.y * 0.9)) * 0.65 + vlN2(vec2(turn_ * 61.0, q.y * 2.3)) * 0.35;
     float near_ = well < 2.3 ? smoothstep(1.9, 3.0, q.y) : smoothstep(0.75, 0.2, abs(q.y - 0.42)) * 0.8;                                              // most at the lips it runs from
-    float lime = smoothstep(0.50, 0.70, drip) * near_ * (lion_ ? 0.30 : side || wn.y < 0.2 ? 1.0 : 0.35);
+    float lime = smoothstep(0.50, 0.70, drip) * near_ * (side || wn.y < 0.2 ? 1.0 : 0.35);
     float slime = smoothstep(0.46, 0.66, vlN2(vec2(turn_ * 19.0 + 9.0, q.y * 0.7))) * near_ * (1.0 - lime);
-    if (lion_) { float jaw = smoothstep(0.15, 0.03, length(vec2(spout * 0.7854 * well, q.y - 0.20)) + 0.05 * (vlN2(vec2(turn_ * 90.0, q.y * 24.0)) - 0.5)); slime = 0.60 * jaw; }      // on a mask it gathers where the water leaves
     k = mix(k, k * vec3(0.42, 0.54, 0.30), (wn.y < -0.1 && well < 2.3 ? 0.40 : 0.80) * slime);
     k = mix(k, vec3(1.02, 0.98, 0.88) * (0.80 + 0.4 * vlN2(q.xz * 40.0 + q.y * 31.0)), 0.55 * lime);
     hgt += 0.010 * lime * drip;

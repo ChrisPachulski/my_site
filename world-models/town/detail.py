@@ -34,13 +34,39 @@ def turned(profile, seg=14, *more):
     return geo(join(lathe(profile, seg), *more))
 
 
+def seen(g, keep):
+    """g less its triangles that a wall or the ground hides. keep(corners of each, n x 3 x 3) tells which stay."""
+    skin = isinstance(g, sculpt.Skin)
+    if not skin:
+        i, L = 0, []
+        for c in g.C:                                                   # a fan each: every face here is convex
+            for k in range(1, c - 1):
+                L.append((g.L[i], g.L[i + k], g.L[i + k + 1]))
+            i += c
+        F = np.array(L, dtype=np.int64)
+    else:
+        F = g.L.reshape(-1, 3)
+    on = keep(g.V[F])
+    used, at = np.unique(F[on], return_inverse=True)
+    F = at.reshape(-1, 3)
+    if skin:
+        return sculpt.Skin(g.V[used], F, g.N.reshape(-1, 3, 3)[on].reshape(-1, 3), g.K.reshape(-1, 3)[on].ravel(), g.ramp, g.finish)
+    return tkit.Geo(g.V[used], F.ravel(), np.full(len(F), 3, dtype=np.int64))
+
+
+def fronts(P):
+    """Which triangles look out from the wall at z = 0, or along it: the rest are the backs of things that hang on it."""
+    n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    return n[:, 2] > -0.35 * np.maximum(np.linalg.norm(n, axis=1), 1e-12)
+
+
 def goods(made={}):
     """{what: (material, its shape at true size, standing on y = 0)}: each is modelled once and laid many times."""
     if made:
         return made
     ear = lambda pts, r=0.010: tube(pts, r, 4, caps=False)
     loaf = []
-    for r_, y in ((0.108, 0.0), (0.128, 0.022), (0.122, 0.040), (0.112, 0.070), (0.052, 0.096), (0.0, 0.100)):      # a loaf of eight parts, tied round its waist
+    for r_, y in ((0.126, 0.004), (0.122, 0.040), (0.112, 0.070), (0.052, 0.096), (0.0, 0.100)):      # a loaf of eight parts, tied round its waist
         loaf.append([(r_ * (1 - 0.13 * (k % 2 == 0) * (y > 0.03)) * math.sin(TAU * k / 12), y - 0.014 * (k % 2 == 0) * (y > 0.05), r_ * (1 - 0.13 * (k % 2 == 0) * (y > 0.03)) * math.cos(TAU * k / 12)) for k in range(12)])
     fold = [(0.13, 0.004), (0.142, 0.020), (0.130, 0.036), (0.139, 0.052), (0.120, 0.068), (-0.120, 0.070), (-0.135, 0.050), (-0.130, 0.0)]
     weave = [(0.10, 0.0), (0.128, 0.030), (0.126, 0.040), (0.160, 0.095), (0.156, 0.105), (0.172, 0.140)]
@@ -53,7 +79,7 @@ def goods(made={}):
         'bowl': ('stone-clay', turned([(0.040, 0), (0.042, 0.010), (0.096, 0.056), (0.100, 0.064), (0.092, 0.064), (0.040, 0.022), (0, 0.018)], 10)),
         'loaf': ('stone-bread', geo(tkit.loft(loaf, caps=False))),
         'basket': ('stone-rope', turned([*weave, (0.186, 0.150), (0.178, 0.160), (0.150, 0.110), (0, 0.090)], 12)),
-        'fruit': ('stone-fruit-red', geo(lathe([(0.026, 0.0), (0.046, 0.034), (0.030, 0.070), (0, 0.066)], 10))),
+        'fruit': ('stone-fruit-red', geo(lathe([(0.026, 0.0), (0.046, 0.034), (0.030, 0.070), (0, 0.066)], 8))),
         'folded': ('stone-cloth-cream', geo(prism(fold, -0.20, 0.20, 'x', 0.004))),
         'bolt': ('stone-cloth-cream', geo(turn(lathe([(0, -0.262), (0.020, -0.262), (0.022, -0.300), (0.045, -0.300), (0.048, -0.290), (0.074, -0.290), (0.078, -0.270), (0.078, 0.270), (0.074, 0.290), (0.048, 0.290), (0.045, 0.300), (0.022, 0.300), (0.020, 0.262), (0, 0.262)], 14), 'x', 90))),
         'ewer': ('stone-bronze', turned([(0.050, 0), (0.044, 0.014), (0.090, 0.090), (0.094, 0.135), (0.062, 0.190), (0.030, 0.225), (0.032, 0.280), (0.060, 0.305), (0.050, 0.306), (0.024, 0.270), (0, 0.262)], 10, ear([(0.034, 0.290, 0), (0.090, 0.330, 0), (0.118, 0.250, 0), (0.092, 0.150, 0)], 0.008))),
@@ -245,7 +271,7 @@ def shops(m, name):
     bw = w / len(bays)
     r = tkit.rng(('shop', name))
     ham = geo(lathe([(0, -0.52), (0.07, -0.5), (0.115, -0.38), (0.09, -0.22), (0.035, -0.1), (0.02, 0.0), (0, 0.0)], 12))
-    string = geo(join(*[move(lathe([(0, -0.036), (0.030, -0.022), (0.032, 0.006), (0, 0.044)], 10), 0.030 * math.sin(k * 2.2), -0.05 - 0.04 * k, 0.030 * math.cos(k * 2.2)) for k in range(10)]))
+    string = geo(join(*[move(lathe([(0, -0.036), (0.030, -0.022), (0.032, 0.006), (0, 0.044)], 8), 0.030 * math.sin(k * 2.2), -0.05 - 0.04 * k, 0.030 * math.cos(k * 2.2)) for k in range(10)]))
     hams, strings, herbs, pans, baskets = [], [], [], [], []
     pan = geo(join(lathe([(0, -0.1), (0.1, -0.1), (0.14, -0.05), (0.145, -0.045), (0.1, -0.085), (0, -0.085)], 14), tube([(0.14, -0.05, 0), (0.05, 0.12, 0), (0, 0.18, 0)], 0.009, 4), tube([(-0.14, -0.05, 0), (-0.05, 0.12, 0), (0, 0.18, 0)], 0.009, 4)))
     basket = geo(join(lathe([(0, -0.34), (0.1, -0.34), (0.14, -0.18), (0.15, -0.17), (0.125, -0.18), (0, -0.3)], 12), tube([(-0.14, -0.18, 0), (-0.08, -0.04, 0), (0, 0, 0), (0.08, -0.04, 0), (0.14, -0.18, 0)], 0.009, 4)))
@@ -395,6 +421,8 @@ def porch():
     swag = geo(join(tube([(-0.62, 0.2, 0.03), (-0.36, 0.02, 0.08), (0, -0.07, 0.1), (0.36, 0.02, 0.08), (0.62, 0.2, 0.03)], [0.035, 0.07, 0.09, 0.07, 0.035], 6),
                     tube([(-0.62, 0.2, 0.03), (-0.66, -0.12, 0.03)], [0.03, 0.045], 5)))
     rose = geo(join(turn(lathe([(0, 0), (0.17, 0), (0.15, 0.05), (0.07, 0.03), (0.05, 0.09), (0, 0.1)], 12), 'x', 90)))
+    rose = seen(rose, lambda P: P[:, :, 2].max(axis=1) > 0.001)
+    swag = seen(swag, fronts)
     y, zf = base + 1.42, 30.8
     n = 15
     xs = [-px + 1.2 + (2 * px - 2.4) * i / n for i in range(n + 1)]
@@ -404,7 +432,7 @@ def porch():
         side = [place(s * (px - 0.45), y, 19.8 + 1.45 * k, 90 * s) for k in range(8)]
         m.add('stone-marble', scatter(swag, side))
         m.add('stone-bronze', scatter(rose, [M @ shift(0.725, 0.2, 0) for M in side]))
-    mod = geo(block(-0.09, 0.09, -0.12, 0.03, 0, 0.38, bevel=0))
+    mod = seen(geo(block(-0.09, 0.09, -0.12, 0.03, 0, 0.38, bevel=0)), lambda P: (P[:, :, 2].max(axis=1) > 0.001) & (P[:, :, 1].min(axis=1) < 0.029))
     m.add('stone-marble', scatter(mod, [place(-px + 0.7 + (2 * px - 1.4) * i / 34, base + 2.37, 30.95) for i in range(35)]))
     for s in (-1, 1):
         G = place(s * 7.7, 0.45, 19.0)
@@ -415,7 +443,7 @@ def porch():
                     tube([(-0.3, 2.95, 0.07), (-0.44, 2.5, 0.12), (-0.3, 2.12, 0.2)], [0.09, 0.075, 0.055], 7), tube([(0.3, 2.95, 0.07), (0.5, 2.75, 0.12), (0.52, 3.25, 0.12)], [0.09, 0.075, 0.055], 7),
                     *[tube([(0.27 - 0.03 * k, 2.98 - 0.02 * k, 0.17 + 0.02 * k), (0.08 - 0.05 * k, 2.55 - 0.07 * k, 0.33), (-0.26, 2.24 - 0.10 * k, 0.24)], 0.028, 5) for k in range(4)],             # the cloak, over one shoulder and round to the other hip
                     *[tube([(-0.24 + 0.08 * k, 2.1 - 0.03 * (k % 3), 0.27 - 0.012 * (k - 3) ** 2), (-0.27 + 0.09 * k, 1.6, 0.31 - 0.014 * (k - 3) ** 2), (-0.32 + 0.107 * k, 1.13, 0.33 - 0.016 * (k - 3) ** 2)], [0.02, 0.03, 0.036], 5) for k in range(7)])
-        m.add('stone-marble', geo(body).xf(G))
+        m.add('stone-marble', seen(geo(body), fronts).xf(G))
         m.add('stone-bronze', geo(tube([(0.52, 1.15, 0.16), (0.52, 3.95, 0.16)], 0.02, 6)).xf(G))
     for s in (-1, 1):                                                   # a bronze lamp on chains between the inner columns
         G = place(s * 3.1, 0.45 + 5.2, 23.6)
@@ -436,15 +464,15 @@ def lion():
                  ell((0, -0.140, 0.108), (0.060, 0.040, 0.062)))                                                   # the jaw
     face = blend(0.020, face,
                  both(path([(0.016, 0.088, 0.156), (0.054, 0.100, 0.166), (0.104, 0.072, 0.124)], [0.022, 0.029, 0.017])),      # brows
-                 path([(0, 0.088, 0.130), (0, 0.040, 0.166), (0, 0.004, 0.206)], [0.031, 0.038, 0.045]),            # the bridge of the nose
-                 both(ell((0.048, -0.046, 0.180), (0.062, 0.043, 0.056), (0, 14, -14))))                          # the lips' two cushions
-    face = blend(0.008, face, ell((0, 0.000, 0.236), (0.056, 0.026, 0.022)), both(ell((0.044, -0.008, 0.220), (0.023, 0.019, 0.022))))      # the nose's tip and wings
-    face = carve(face, both(ell((0.070, 0.044, 0.172), (0.039, 0.030, 0.030), (0, 0, -12))), 0.012)                  # sockets
-    face = blend(0.003, face, both(ell((0.069, 0.043, 0.135), (0.031, 0.0270, 0.028))),                            # eyes, and their lids
-                 both(path([(0.036, 0.036, 0.146), (0.052, 0.068, 0.154), (0.080, 0.070, 0.147), (0.104, 0.042, 0.122)], [0.0055, 0.0080, 0.0080, 0.005])),
-                 both(path([(0.038, 0.030, 0.146), (0.066, 0.014, 0.150), (0.100, 0.034, 0.124)], [0.0045, 0.0065, 0.0045])))
-    face = carve(face, both(ell((0.067, 0.043, 0.158), (0.0105, 0.0105, 0.014))), 0.002)                            # drilled pupils
-    face = carve(face, both(ell((0.027, -0.013, 0.248), (0.0125, 0.0085, 0.020), (0, 0, 24))), 0.003)               # nostrils
+                 path([(0, 0.088, 0.132), (0, 0.040, 0.168), (0, 0.000, 0.212)], [0.026, 0.029, 0.034]),            # the bridge of the nose
+                 both(ell((0.043, -0.044, 0.180), (0.049, 0.036, 0.052), (0, 14, -16))))                          # the lips' two cushions
+    face = blend(0.008, face, ell((0, -0.004, 0.234), (0.044, 0.023, 0.020)), both(ell((0.034, -0.010, 0.220), (0.019, 0.016, 0.020))))      # the nose's tip and wings
+    face = carve(face, both(ell((0.062, 0.043, 0.168), (0.040, 0.026, 0.034), (0, 0, -14))), 0.010)                  # sockets
+    face = blend(0.003, face, both(ell((0.060, 0.041, 0.130), (0.028, 0.0205, 0.023))),                            # eyes, and their lids
+                 both(path([(0.030, 0.032, 0.146), (0.046, 0.060, 0.156), (0.070, 0.062, 0.150), (0.093, 0.038, 0.124)], [0.0055, 0.0085, 0.0085, 0.005])),
+                 both(path([(0.033, 0.029, 0.146), (0.057, 0.018, 0.150), (0.088, 0.033, 0.126)], [0.0045, 0.0065, 0.0045])))
+    face = carve(face, both(ell((0.056, 0.041, 0.156), (0.0095, 0.0095, 0.014))), 0.002)                            # drilled pupils
+    face = carve(face, both(ell((0.021, -0.016, 0.246), (0.0105, 0.0080, 0.020), (0, 0, 24))), 0.003)               # nostrils
     face = carve(face, path([(0, -0.028, 0.242), (0, -0.070, 0.226)], [0.0060, 0.0080]), 0.006)                     # the cleft of the lip
     face = carve(face, path([(0, 0.128, 0.166), (0, 0.086, 0.178)], [0.009, 0.0065]), 0.014)                        # the frown
     face = carve(face, blend(0.012, ell((0, -0.098, 0.190), (0.052, 0.026, 0.085)), both(path([(0.036, -0.092, 0.186), (0.074, -0.112, 0.136)], [0.016, 0.008]))), 0.006)      # the mouth
@@ -453,7 +481,7 @@ def lion():
     ears = both(carve(ell((0.142, 0.146, 0.072), (0.040, 0.042, 0.028), (0, 18, -28)), ell((0.142, 0.143, 0.100), (0.024, 0.027, 0.022), (0, 18, -28)), 0.006))
     r = tkit.rng('lion')
     locks = []
-    for row, (n, r0, r1, z0, z1, thick) in enumerate(((11, 0.146, 0.206, 0.078, 0.050, 0.0350), (13, 0.176, 0.248, 0.030, 0.004, 0.0370))):
+    for row, (n, r0, r1, z0, z1, thick) in enumerate(((17, 0.152, 0.212, 0.070, 0.050, 0.0235), (19, 0.176, 0.244, 0.026, 0.008, 0.0260))):
         for k in range(n):
             a = TAU * (k + 0.5 * (row % 2)) / n
             s = 1.0 if math.sin(a) >= 0 else -1.0                      # combed away from the parting, either side, and down
@@ -464,11 +492,11 @@ def lion():
                 b = a + s * (0.34 * u * u - 0.12 * math.sin(math.pi * u)) * (0.4 + 0.6 * abs(math.sin(a)))
                 q = r0 + (r1 - r0) * u * long
                 line.append((q * math.sin(b) * 0.98, 0.004 + q * math.cos(b), z0 + (z1 - z0) * u + 0.022 * math.sin(math.pi * u)))
-            locks.append(path(line, [thick * k_ for k_ in (0.70, 0.95, 1.0, 0.86, 0.60, 0.24)]))
-    mane = blend(0.0075, *locks)                                        # few and thick: as many as its triangles can hold the shape of
-    head = blend(0.030, blend(0.010, blend(0.014, face, ears), mane), ell((0, 0.0, -0.014), (0.232, 0.232, 0.040)))      # no disc behind it: the locks run out into the wall it is cut from
+            locks.append(path(line, [thick * k_ for k_ in (0.70, 0.95, 1.0, 0.82, 0.52, 0.14)]))
+    mane = blend(0.0035, *locks)                                        # a sharp valley between lock and lock
+    head = blend(0.006, blend(0.012, face, ears), mane, ell((0, 0.0, 0.0), (0.205, 0.210, 0.045)))
     head = sculpt.within(head, sculpt.slab((-0.4, -0.4, -0.02), (0.4, 0.4, 0.4)))
-    return sculpt.mould(head, 0.0064, 6200, eps=0.0045)
+    return seen(sculpt.mould(head, 0.0060, 8600, eps=0.0045), lambda P: P[:, :, 2].max(axis=1) > -0.012)      # its back is inside the wall
 
 
 def basin():
@@ -476,13 +504,13 @@ def basin():
     m = tkit.Model('detail-basin')
     d = 3.55 * math.cos(TAU / 16) + 0.12
     at = [place(0, 0, 55.0, 360.0 * k / 8) @ shift(0, 0.765, d + 0.020) @ np.diag([0.90, 0.90, 0.90, 1.0]) for k in range(8)]
-    m.add('stone-marble', scatter(lion(), at))
+    m.add('stone-marble', scatter(lion(), [place(0, 0, 55.0, 360.0 * k / 8) @ shift(0, 0.76, d) for k in range(8)]))
     # What each spouts: one rope of water, thrown out and falling faster as it goes, drawn thin by its own fall.
     rope, n = [], 12
     for k in range(n + 1):
         t = k / n
         rope.append((0.004 * math.sin(7 * t), -0.105 - 0.365 * t * t, 0.172 + 0.36 * t))
-    m.add('lit-spray', scatter(geo(tube(rope, [0.0165 * (1 + 1.36 * math.sqrt(k / n)) ** -0.5 * (1 + 0.10 * math.sin(9.0 * k / n)) for k in range(n + 1)], 8, caps=False)), at))
+    m.add('lit-spray', scatter(geo(tube(rope, [0.0165 * (1 + 1.36 * math.sqrt(k / n)) ** -0.5 * (1 + 0.10 * math.sin(9.0 * k / n)) for k in range(n + 1)], 6, caps=False)), at))
     # Over the bowls' lips: sheets that part into threads as they drop, in a curve, broad ones and narrow, bunched and with gaps.
     drop = [(-0.55, 1.004)] + [(math.sqrt(1 - y), y) for y in (1.0, 0.97, 0.88, 0.72, 0.50, 0.25, 0.0)]
     V = [(x, y, z) for z, y in drop for x in (-0.5, 0.5)]
@@ -571,8 +599,9 @@ def weeds():
         x, z = r.uniform(-50, 50), r.uniform(4, 78)
         if open_ground(x, z) and math.hypot(x, z) > 16.6:
             q = 0.03 + 0.15 * r.random() ** 4
-            stones.append(place(x, -0.05, z, r.random() * 360) @ np.diag([q * 1.4, q * 0.8, q, 1.0]))
-    m.add('stone-tufa', scatter(geo(ball(1.0, (0, 0.2, 0), 1)), stones))
+            stones.append((q, place(x, -0.05, z, r.random() * 360) @ np.diag([q * 1.4, q * 0.8, q, 1.0])))
+    for few, low in ((True, 0.14), (False, 0.34)):                      # the ground is that far up them: a small one is little more than its top
+        m.add('stone-tufa', scatter(seen(geo(ball(1.0, (0, 0.2, 0), 1)), lambda P: P[:, :, 1].max(axis=1) > low), [M for q, M in stones if (q > 0.07) == few]))
     shrubs = []
     for k, (x, z) in enumerate(((-17.2, 28.6), (-30.4, 25.8), (-40.5, 30.2), (-33, 19.5), (17.6, 29.4), (28.6, 26.2), (39.6, 29.6), (33.2, 19.0), (-44, 21), (44, 24), (-19.0, 19.5), (18.6, 20.6), (-48, 34), (48, 36), (41, 47), (-42, 44))):
         s = 0.42 + 0.34 * r.random()
@@ -587,7 +616,7 @@ def weeds():
             if not 23.8 < x + L / 2 < 24.9:                             # the inlaid line crosses here on neither side, but the footpath's gate does
                 kerb.append(place(s * (x + L / 2), 0.02 - 0.03 * r.random(), 32.52 + 0.03 * r.random(), 2.0 * (r.random() - 0.5)) @ np.diag([L - 0.02, 1.0, 1.0, 1.0]))
             x += L
-    m.add('stone-travertine', scatter(geo(block(-0.5, 0.5, -0.25, 0.05, -0.15, 0.15, bevel=0.02)), kerb))
+    m.add('stone-travertine', scatter(seen(geo(block(-0.5, 0.5, -0.25, 0.05, -0.15, 0.15, bevel=0.02)), lambda P: P[:, :, 1].max(axis=1) > -0.05), kerb))
     return m
 
 
