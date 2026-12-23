@@ -408,6 +408,9 @@ export function glow(parent, css, size, x, y, z, opacity = 1) {
 
 // ---- materials ----
 
+// In the shader text below a comment is written ${'' /* so */}: the build folds it away, where one of GLSL's own would be sent to
+// every visitor.
+//
 // Four small tiling maps (src/world/stone.webp, scripts/room-stone-maps.py), one a channel: brightness and height
 // together, about one half. Every surface samples them in world space, so nothing needs UVs and no two walls are
 // alike. loadStone() is awaited before a room is built; without the file every spot is the middle grey.
@@ -481,18 +484,18 @@ float sbN2(vec2 p) {
   return textureLod(sbTable, (floor(p) + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r;
 }
 float sbF2(vec2 p) { return 0.6 * sbN2(p) + 0.28 * sbN2(p * 2.17 + 7.1) + 0.12 * sbN2(p * 4.6 + 3.7); }
-// A map at p, in tiles, and over it another (fine) at a size that shares no repeat: above nought brighter and higher. sbRise is how much
-// it climbs to the next pixel along and up the screen, asked for only where it would show (near).
+${'' /* A map at p, in tiles, and over it another (fine) at a size that shares no repeat: above nought brighter and higher. sbRise is how much */}
+${'' /* it climbs to the next pixel along and up the screen, asked for only where it would show (near). */}
 vec2 sbRise = vec2(0.0);
 float sbMap(vec4 which, vec4 fine, vec2 p, vec2 dx, vec2 dy, float near) {
   float a = dot(textureGrad(sbMaps, p, dx, dy), which);
   if (near > 0.0) sbRise = vec2(dot(textureGrad(sbMaps, p + dx, dx, dy), which), dot(textureGrad(sbMaps, p + dy, dx, dy), which)) - a;
   return 0.75 * (a - 0.5) + 0.5 * (dot(textureGrad(sbMaps, p * 3.17 + 0.37, dx * 3.17, dy * 3.17), fine) - 0.5);
 }
-// How much of a pixel px wide a line covers whose half width is w, d from its middle. Far off it keeps a share, so
-// courses still read across the room.
+${'' /* How much of a pixel px wide a line covers whose half width is w, d from its middle. Far off it keeps a share, so */}
+${'' /* courses still read across the room. */}
 float sbLineAt(float d, float w, float px) { return clamp((w - d) / px + 0.5, 0.0, 1.0) * min(1.0, 2.6 * w / px + 0.16); }
-// The normal n bent by a height whose rise to the next pixel along and up the screen is d (Mikkelsen's bump mapping).
+${'' /* The normal n bent by a height whose rise to the next pixel along and up the screen is d (Mikkelsen's bump mapping). */}
 vec3 sbBend(vec3 pos, vec3 n, vec2 d, float face) {
   vec3 dpx = dFdx(pos); vec3 dpy = dFdy(pos);
   vec3 r1 = cross(dpy, n); vec3 r2 = cross(n, dpx);
@@ -517,7 +520,7 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     ux = vec2(dot(qx.xz, t) * 9.0 / max(r, 0.5), length(vec2(dot(qx.xz, s), qx.y))); uy = vec2(dot(qy.xz, t) * 9.0 / max(r, 0.5), length(vec2(dot(qy.xz, s), qy.y)));
   } else if (abs(sbGn.y) > 0.7) { u = q.xz; ux = qx.xz; uy = qy.xz; }
   else {
-    // Along the face: its yaw to the nearest sixteenth of a turn, so a flat face is laid true and a round one in facets.
+    ${'' /* Along the face: its yaw to the nearest sixteenth of a turn, so a flat face is laid true and a round one in facets. */}
     float yaw = sbWrap > 0.5 && sbWrap < 1.5 ? atan(q.x, q.z) : floor(atan(sbGn.x, sbGn.z) / 0.3926991 + 0.5) * 0.3926991;
     vec2 t = vec2(cos(yaw), -sin(yaw));
     u = vec2(sbWrap > 1.5 ? vSbLocal.x : sbWrap > 0.5 ? atan(q.x, -q.z) * 13.0 : dot(q.xz, t), q.y);
@@ -526,7 +529,7 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
   float id = 0.5; vec2 own = vec2(0.0);
   float r = length(q.xz);
   if (abs(sbGn.y) > 0.7 && r > 10.7 && sbWrap < 2.5 && (q.y > 3.9 || (sbCourse > 0.0 && q.y < 0.1))) {
-    // Soffits, the gallery's own deck and the door's sill are slabs: across a bay, or round the drum.
+    ${'' /* Soffits, the gallery's own deck and the door's sill are slabs: across a bay, or round the drum. */}
     float yaw = floor(atan(q.x, -q.z) / 0.7853982 + 0.5) * 0.7853982;
     vec2 n = vec2(sin(yaw), -cos(yaw)); vec2 s = vec2(cos(yaw), sin(yaw));
     bool in_ = dot(q.xz, n) > 12.76 && abs(dot(q.xz, s)) < 2.6;
@@ -545,11 +548,11 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     vec2 e = min(f, vec2(sbBlock, sbCourse) - f);
     id = sbH2(vec2(floor(x), row) + 3.0);
     own = vec2(id * 17.3, fract(id * 7.7) * 9.1);
-    float d = min(e.x, e.y) + (sbN2(u * 9.0) - 0.5) * 0.005 * mid;                             // the arris is worn, not ruled
+    float d = min(e.x, e.y) + (sbN2(u * 9.0) - 0.5) * 0.005 * mid;                             ${'' /* the arris is worn, not ruled */}
     sbEdge = sbLineAt(max(d, 0.0), 0.0032, px);
     sbK *= (1.0 - sbJoint * 2.6 * sbEdge) * (1.0 - sbJoint * 0.9 * exp(-max(d, 0.0) / 0.028) * mid);
     sbK *= 1.0 + sbTone * (id - 0.5);
-    sbK *= mix(vec3(1.022, 1.0, 0.965), vec3(0.982, 1.0, 1.03), fract(id * 5.3));                // no two blocks from one bed
+    sbK *= mix(vec3(1.022, 1.0, 0.965), vec3(0.982, 1.0, 1.03), fract(id * 5.3));                ${'' /* no two blocks from one bed */}
     float h = 0.006 * smoothstep(0.0, 0.012, d);
     sbSlope += near * vec2(dFdx(h), dFdy(h));
   }
@@ -558,24 +561,24 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
   if (sbUpright > 0.5) { m = m.yx; mx = mx.yx; my = my.yx; }
   float g = sbMap(sbWhich, sbFine, m + own, mx, my, near);
   sbSlope += sbRelief * sbHigh * near * sbRise;
-  sbK *= max(vec3(0.0), 1.0 + sbAmp * g * mix(vec3(1.0), vec3(0.86, 1.0, 1.22), sbWarm));        // the dark of a bed is warmer than its light
+  sbK *= max(vec3(0.0), 1.0 + sbAmp * g * mix(vec3(1.0), vec3(0.86, 1.0, 1.22), sbWarm));        ${'' /* the dark of a bed is warmer than its light */}
   if (sbPit > 0.0 && mid > 0.0) {
-    // Travertine's voids: slots along the bed, in some beds many and in some none, dark inside.
+    ${'' /* Travertine's voids: slots along the bed, in some beds many and in some none, dark inside. */}
     vec2 pt = (m + own) * vec2(3.3, 6.7) + 0.19;
     pt.x += 7.0 * sbH2(vec2(floor(pt.y), 5.0));
-    vec2 cell = floor(pt); float turn = sbH2(cell + own);                                        // each patch of them from its own place in the scan, half of them turned about
+    vec2 cell = floor(pt); float turn = sbH2(cell + own);                                        ${'' /* each patch of them from its own place in the scan, half of them turned about */}
     pt = (turn < 0.5 ? pt : -pt) + vec2(fract(turn * 31.0), 0.0) * 0.8;
     float hole = smoothstep(0.40, 0.21, textureGrad(sbMaps, pt, mx * vec2(3.3, 6.7), my * vec2(3.3, 6.7)).a) * smoothstep(0.42, 0.62, sbN2(vec2(u.x * 0.7, u.y * 6.0) + own));
     sbK *= mix(vec3(1.0), vec3(0.57, 0.52, 0.46), sbPit * hole * mid);  }
   sbGloss = sbRoughVar * (-1.6 * g + (id - 0.5) * 0.5) + 0.3 * sbEdge;
   if (sbAge > 0.0) {
-    // Age, the same for every big face: broad stains, dust and damp at its foot, and water run down from what stands over it.
+    ${'' /* Age, the same for every big face: broad stains, dust and damp at its foot, and water run down from what stands over it. */}
     float broad = sbF2(u * vec2(0.33, 0.41) + 11.0);
     sbK *= mix(vec3(1.0 - 0.30 * sbAge, 1.0 - 0.33 * sbAge, 1.0 - 0.38 * sbAge), vec3(1.0 + 0.05 * sbAge), smoothstep(0.24, 0.66, broad));
     if (abs(sbGn.y) < 0.7) {
       float wet = smoothstep(6.4, 9.3, q.y) * step(q.y, 10.0) + 0.8 * smoothstep(3.0, 4.15, q.y) * step(q.y, 4.25);
       if (wet > 0.0) {
-        float at = u.x + 0.10 * (sbN2(u * vec2(1.7, 1.1)) - 0.5) + 0.03 * (sbN2(u * vec2(6.0, 4.0)) - 0.5);        // water wanders as it falls
+        float at = u.x + 0.10 * (sbN2(u * vec2(1.7, 1.1)) - 0.5) + 0.03 * (sbN2(u * vec2(6.0, 4.0)) - 0.5);        ${'' /* water wanders as it falls */}
         float run = sbN2(vec2(at * 3.4, u.y * 0.16)) * 0.55 + sbN2(vec2(at * 12.0, u.y * 0.35)) * 0.30 + 0.15 * sbN2(u * vec2(23.0, 5.0));
         sbK *= 1.0 - 0.42 * sbAge * smoothstep(0.46, 0.82, run) * wet;
       }
@@ -585,8 +588,8 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
   sbK *= mix(sbFoot, 1.0, smoothstep(0.0, 1.1, q.y));
   #ifdef SB_SHADE
   {
-    // The dome is over the oculus light's cone (lights.js), so what the sky gives a coffer is worked out from which way each
-    // face looks: the lower faces lit, the sides half, the upper in shade, and the panel at the back near the rib's own light.
+    ${'' /* The dome is over the oculus light's cone (lights.js), so what the sky gives a coffer is worked out from which way each */}
+    ${'' /* face looks: the lower faces lit, the sides half, the upper in shade, and the panel at the back near the rib's own light. */}
     r = max(r, 0.1);
     vec3 in_ = -normalize(vec3(q.x / 169.0, (q.y - 10.0) / 52.0, q.z / 169.0));
     vec3 up = normalize(vec3(-q.x / r, 0.0, -q.z / r) - in_ * dot(vec3(-q.x / r, 0.0, -q.z / r), in_) + vec3(0.0, 0.001, 0.0));
@@ -596,7 +599,7 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
   }
   #endif
   #ifdef USE_COLOR
-  sbK *= mix(vec3(1.0), vColor.rgb, sbDeep);                                                    // the baked shade, deepened where the light is broad
+  sbK *= mix(vec3(1.0), vColor.rgb, sbDeep);                                                    ${'' /* the baked shade, deepened where the light is broad */}
   #endif
   diffuseColor.rgb *= sbK;
 }`;

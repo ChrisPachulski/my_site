@@ -4,8 +4,11 @@
 // it costs no picture of its own, and the bays' floors run on in the same stone. It is polished: what stands round it shows
 // in it (mirror.js), sharper on the hard stones than on the worn. The seal and the commit graph lie on it as they
 // were drawn (shell.js floorMask): inked by day, alight after hours, when they light the stone beside them.
-import { THREE, color, LAMP_HIT, STONE_GLSL, STONE_MAPS, STONE_TABLE } from './rig.js';
+import { rig } from './engine.js';
 import { GROUND } from './mirror.js';
+
+const { THREE, color, LAMP_HIT, STONE_GLSL, STONE_MAPS, STONE_TABLE } = rig;
+export * from './mirror.js';                                         // one chunk of its own, fetched with the room's fonts (engine.js loadGround)
 
 export const PAVE = { module: 2.4, field: 3.75, border: 12.28 };     // metres: a square's side, the round field's radius, where the border starts
 const f = (x) => { const s = String(x); return /[.e]/.test(s) ? s : s + '.0'; };

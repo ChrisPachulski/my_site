@@ -77,7 +77,7 @@ export function buildLights(ctx, overrides = {}) {
   sky.position.set(0, ROOM.oculus.y - 0.7, 0);
   sky.target.position.set(0, 0, 0);
   sky.castShadow = true;
-  sky.shadow.mapSize.set(2048, 2048);                                // 25 mm a texel on the wall, so a moulding throws its own shade
+  sky.shadow.mapSize.set(1536, 1536);                                // 33 mm a texel on the wall, so a moulding throws its own shade
   sky.shadow.camera.near = 1.5;
   sky.shadow.bias = -0.0008;
   sky.shadow.normalBias = 0.035;

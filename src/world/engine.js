@@ -46,15 +46,16 @@ import * as rig from './rig.js';
 import { THREE } from './rig.js';
 import { palette } from './palette.js';
 import { buildShell, anchors, frame, ROOM, SLOTS, galleryY, galleryInner } from './shell.js';
+import { DOME } from './pantheon.js';
 import { buildLights, makeEnvironment } from './lights.js';
 import { createGlow } from './glow.js';
-import { contactMap, createMirror, shadeCoffers, shadeSky } from './mirror.js';
 import { setHour, sunDir, DEFAULT_HOUR } from './sky.js';
 import { STATIONS, STATION_IDS } from './stations/index.js';
 import { content } from './content.js';
 
 // What walk mode (walk.js, its own chunk) reads of the room, re-exported so it shares this chunk's modules.
-export { THREE, STATIONS, content, anchors, frame, ROOM, SLOTS, galleryY, galleryInner };
+// So does the floor's (paving.js, mirror.js).
+export { THREE, STATIONS, content, anchors, frame, ROOM, SLOTS, galleryY, galleryInner, rig, DOME };
 
 // The page's sections in scroll order and the station whose doc camera is each one's pose.
 export const SECTIONS = [
@@ -149,6 +150,12 @@ const FACES = [
 
 async function loadFaces() {
   await Promise.all(FACES.map((f) => document.fonts.load(f).catch(() => [])));
+}
+
+// The floor's stone and what it shows of the room (paving.js, mirror.js): a chunk of its own, there before the first room is built.
+let ground = null;
+async function loadGround() {
+  ground ??= await import('./paving.js');
 }
 
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -370,7 +377,7 @@ function disposeRoom(room, keep = null) {
   });
   room.env.userData.target?.dispose();
   room.env.dispose();
-  room.ground.dispose();
+  room.contact.dispose();
   room.glow.dispose();
 }
 
@@ -445,7 +452,7 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
     pending.push(job);
     return job;
   };
-  const shell = buildShell({ THREE, rig, palette: p, mode, layout: 'rotunda', content });
+  const shell = buildShell({ THREE, rig, palette: p, mode, layout: 'rotunda', content, paving: ground.pavingMaterial });
   scene.add(shell.group);
   if (yieldEach) await yieldEach();
 
@@ -554,13 +561,13 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
   // What the floor shows of the room on it (mirror.js): what stands on it shades it, and its polish gives the room back.
   const floor = shell.parts.floorMesh.material.userData.floor;
   const coffers = shell.parts.dome.getObjectByName('coffers');
-  if (coffers) shadeCoffers(coffers);
-  shadeSky(renderer, scene);
-  const ground = contactMap(renderer, scene);
-  floor.pvContact.value = ground.texture;
-  const mirror = createMirror(renderer, scene, floor, { stand: groups.card.getObjectByName('card-stand'), hide: [groups.card, groups.table] });
+  if (coffers) ground.shadeCoffers(coffers);
+  ground.shadeSky(renderer, scene);
+  const contact = ground.contactMap(renderer, scene);
+  floor.pvContact.value = contact.texture;
+  const mirror = ground.createMirror(renderer, scene, floor, { stand: groups.card.getObjectByName('card-stand'), hide: [groups.card, groups.table] });
   const glow = createGlow(renderer, { strength: p.post.bloom, radius: p.post.bloomRadius });
-  return { ground, mirror, mode, palette: p, scene, env, glow, poses, named, eduPose, tablePose, subjects, docs, fitGen: -1, fitted: false, breath, docHide, pool, groups, gate, walkLight: { hemi: lights.hemi, lantern: lights.lantern } };
+  return { contact, mirror, mode, palette: p, scene, env, glow, poses, named, eduPose, tablePose, subjects, docs, fitGen: -1, fitted: false, breath, docHide, pool, groups, gate, walkLight: { hemi: lights.hemi, lantern: lights.lantern } };
 }
 
 // Fill the pool's slots with the lights that score highest for these scores; empty slots go dark.
@@ -1254,7 +1261,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const pace = ready ? pacer(!ahead) : null;
     const job = (async () => {
       if (pace) await new Promise((go) => setTimeout(go, 0));           // not in the task that asked: a click's page paints first
-      await Promise.all([loadFaces(), rig.loadStone()]);
+      await Promise.all([loadFaces(), rig.loadStone(), loadGround()]);
       const r = await buildRoom(renderer, m, { hour, state, yieldEach: pace?.yield, lightPool, tween });
       if (disposed || lost || gen !== generation) return null;          // dropped unfreed: its objects may belong to a lost context
       if (annexOf) await furnish(r, pace);

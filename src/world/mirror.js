@@ -8,9 +8,9 @@
 //                                 and looks up what is there, so nothing is drawn twice in a frame
 //
 // Neither is drawn again: what stands in the room does not move. The card does, and its picture is one the shader turns with it.
-import { THREE, FullScreenQuad } from './rig.js';
-import { ROOM } from './shell.js';
-import { DOME } from './pantheon.js';
+import { THREE, ROOM, DOME, rig } from './engine.js';
+
+const { FullScreenQuad } = rig;
 
 // ---- the coffers' own shade ----
 

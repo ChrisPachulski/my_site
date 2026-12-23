@@ -6,9 +6,8 @@
 // cornice, the oculus collar, the paved floor. Units are metres, +y up, north -z, east +x.
 //
 //   anchors(layout)       each station's world transform { pos, yaw, bearing?, kind }, and landings
-//   buildShell(ctx)       { group, parts, anchors } for ctx = { THREE, rig, palette, mode, layout }
+//   buildShell(ctx)       { group, parts, anchors } for ctx = { THREE, rig, palette, mode, layout, paving } (paving.js pavingMaterial)
 import { THREE, stone, lit, bar, canvasTex, alpha, bearing, sign, mix } from './rig.js';
-import { pavingMaterial } from './paving.js';
 import { Acc, cofferedDome, collar, COLLAR, arcBlock, boxIn, wedge, LINTELS, cutText, friezeTexture, bandGeometry } from './pantheon.js';
 
 // The gallery first: the stair's open edge is the first landing's own edge.
@@ -251,8 +250,8 @@ function floorMask(day) {
 }
 
 // The floor's stone is paving.js's; it takes the room's sizes from here.
-function floorMaterial(p, mode) {
-  return pavingMaterial(p, mode, {
+function floorMaterial(p, mode, paving) {
+  return paving(p, mode, {
     mask: floorMask(mode === 'day'),
     R,
     mouth: mouthAt(ROOM.bay.w),
@@ -320,7 +319,7 @@ export function buildShell(ctx) {
   const baySlot = lit(violet, L.slot * 0.5);
 
   // Floor.
-  const floorMat = floorMaterial(p, mode);
+  const floorMat = floorMaterial(p, mode, ctx.paving);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 256), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
