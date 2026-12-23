@@ -256,7 +256,7 @@ def cast():
     for k in range(16):
         a, d = rr.random() * TAU, 0.6 + 3.6 * rr.random()
         p = (9.5 + d * math.sin(a), 0.4 + 2.0 * rr.random(), 59.0 + d * math.cos(a))
-        wisps.add('lit-wisp', ball(0.07 + 0.04 * rr.random(), p, 2), 'night')
+        wisps.add('lit-wisp', ball(0.028 + 0.02 * rr.random(), p, 1), 'night')
         if k % 3 == 0:
             wisps.light(p, 'lit-wisp', 30.0, 0.1, 'night')
     put(wisps, np.eye(4), 'night')

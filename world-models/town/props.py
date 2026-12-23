@@ -39,12 +39,18 @@ def amphorae(n=3, seed=0, lean=True):
     r = tkit.rng(('amph', seed))
     for k in range(n):
         a = amphora_shape(0.8 + 0.3 * r.random())
-        if lean and k:
-            turn(a, 'z', (r.random() - 0.5) * 24)
-            turn(a, 'x', (r.random() - 0.5) * 24)
-        ang = TAU * k / max(1, n) + r.random()
-        d = 0.0 if n == 1 else 0.28
-        m.add('stone-clay', move(a, d * math.sin(ang), 0.02, d * math.cos(ang)))
+        turn(a, 'y', r.random() * 360)
+        if lean:                                                    # a hair out of true in its ring
+            turn(a, 'z', (r.random() - 0.5) * 7)
+            turn(a, 'x', (r.random() - 0.5) * 7)
+        ang = TAU * k / max(1, n) + 0.5 * r.random()
+        d = 0.0 if n == 1 else 0.33 if n == 3 else 0.29
+        x, z = d * math.sin(ang), d * math.cos(ang)
+        m.add('stone-clay', move(a, x, 0.09, z))
+        # a jar with a point for a foot stands in a ring on three legs (its model is laid 5 cm down, export_site.py)
+        ring = [lathe([(0.128, 0.27), (0.152, 0.27), (0.152, 0.295), (0.128, 0.295)], 14)]
+        ring += [tube([(0.2 * math.sin(b), 0.045, 0.2 * math.cos(b)), (0.14 * math.sin(b), 0.285, 0.14 * math.cos(b))], 0.013, 5) for b in (0.4, 0.4 + TAU / 3, 0.4 + 2 * TAU / 3)]
+        m.add('stone-iron', move(join(*ring), x, 0, z))
     return m
 
 
@@ -384,8 +390,8 @@ def counting_table():
     coin = geo(cylinder(0.04, 0.012, (0, 0, 0), 6, 0))
     hoard = []
     for k in range(40 if web() else 260):
-        a, d = r.random() * TAU, 0.75 * r.random() ** 0.6
-        y = 0.56 + 0.35 * (1 - d / 0.75) + 0.02 * r.random() if d < 0.5 else 0.03 + 0.5 * max(0, (0.9 - d)) * r.random()
+        a, d = r.random() * TAU, 0.36 * r.random() ** 0.7 if k % 5 < 3 else 0.52 + 0.4 * r.random() ** 1.6      # most on its lid, the rest spilt on the ground
+        y = 0.56 + 0.16 * (1 - d / 0.36) * r.random() + 0.01 if d < 0.36 else 0.02 + 0.03 * r.random()
         hoard.append(place(1.6 + d * math.sin(a) * 1.1, y, d * math.cos(a) * 0.8) @ tkit.rot('z', r.random() * 50 - 25) @ tkit.rot('x', r.random() * 50 - 25))
     m.add('stone-gold', tkit.scatter(coin, hoard), 'night')
     m.add('stone-gold', [move(lathe([(0, 0), (0.06, 0), (0.02, 0.04), (0.02, 0.12), (0.08, 0.2), (0.09, 0.3), (0.07, 0.3), (0, 0.2)], 10), 1.2, 0.56, 0.1)], 'night')
@@ -419,7 +425,7 @@ def pot_plant(seed=0, h=0.5):
     import flora
     m.add('stone-leaf-box', move(flora.bush(0.32, seed), 0, h + 0.1, 0))
     if not web():
-        m.add('stone-sprig-box', flora.foliage([(0, h + 0.36, 0, 0.40, 0.95)], 110, 0.34, ('pot', seed), droop=-0.1))
+        m.add('stone-sprig-box', flora.foliage([(0, h + 0.36, 0, 0.40, 0.95)], 55, 0.34, ('pot', seed), droop=-0.1))
     return m
 
 
@@ -432,7 +438,7 @@ def bench(w=1.8):
 def hanging_sign(kind='amphora'):
     """A shop's sign: an iron bracket and a painted board cut to the shape of what is sold."""
     m = tkit.Model('sign-' + kind)
-    m.add('stone-iron', join(tube([(0, 0, 0), (0, 0, 0.9)], 0.02, 5), tube([(0, -0.5, 0.02), (0, -0.05, 0.5)], 0.012, 4), tube([(0, 0, 0.3), (0, -0.14, 0.3)], 0.006, 3), tube([(0, 0, 0.8), (0, -0.14, 0.8)], 0.006, 3)))
+    m.add('stone-iron', join(tube([(0, 0, 0), (0, 0, 0.9)], 0.02, 5), tube([(0, -0.5, 0.0), (0, -0.2, 0.09), (0, 0.0, 0.42)], 0.013, 5), block(-0.04, 0.04, -0.56, 0.08, -0.01, 0.025, bevel=0.006), tube([(0, 0, 0.3), (0, -0.14, 0.3)], 0.006, 3), tube([(0, 0, 0.8), (0, -0.14, 0.8)], 0.006, 3)))
     board = block(-0.02, 0.02, -0.74, -0.14, 0.24, 0.86, bevel=0.01)
     m.add('stone-timber-dark', board)
     shapes = {

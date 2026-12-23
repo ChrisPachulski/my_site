@@ -114,7 +114,7 @@ for z in zs:
     m.box(MASS, X0, X1, G - 0.1, G + 6.0, z - 0.8, z + 0.8, skip='tbr')
     m.box(TRIM, X0 - 0.14, X0, G + 5.75, G + 6.05, z - 0.94, z + 0.94, skip='r')
 for z in zs[:-1]:
-    c, n = z + BAY / 2, 6
+    c, n = z + BAY / 2, 14
     curve = [(c - 3.0 * math.cos(math.pi * i / n), G + 6.0 + 3.0 * math.sin(math.pi * i / n)) for i in range(n + 1)]
     m.face(MASS, [(X0, G + 6, z - 0.8 if z == zs[0] else z), (X0, *reversed(curve[0])), (X0, G + 10.2, curve[0][0]), (X0, G + 10.2, z)], (-1, 0, 0))
     m.face(MASS, [(X0, *reversed(curve[-1])), (X0, G + 6, z + BAY), (X0, G + 10.2, z + BAY), (X0, G + 10.2, curve[-1][0])], (-1, 0, 0))
@@ -132,9 +132,11 @@ for i in range(24):
     ring = [(r * math.sin(math.tau * k / 24), G - 0.62, 50 + r * math.cos(math.tau * k / 24)) for r, k in ((60, i), (60, j), (240, j), (240, i))]
     m.face('paint-grass', ring, (0, 1, 0), m.jitter(0.06))
 
-# The hills: a near range and a far one, each a strip of facets with an uneven crest.
-for mat, r0, r1, h0, h1, n, phase in (('paint-hillFar', 330, 400, 30, 62, 40, 0.7), ('paint-hill', 205, 285, 12, 34, 44, 2.1)):
+# The hills: a near range and two far ones, each a strip of facets with an uneven crest; the far ones have peaks.
+for mat, r0, r1, h0, h1, n, phase in (('paint-hillFar', 312, 327, 34, 88, 176, 1.9), ('paint-hillFar', 293, 307, 20, 52, 176, 0.7), ('paint-hill', 205, 285, 12, 34, 44, 2.1)):
     crest = [h0 + (h1 - h0) * (0.5 + 0.3 * math.sin(3 * math.tau * i / n + phase) + 0.2 * math.sin(7 * math.tau * i / n + 2 * phase)) for i in range(n)]
+    if n > 44:
+        crest = [h0 + (h1 - h0) * (0.42 * (0.5 + 0.5 * math.sin(3 * math.tau * i / n + phase)) + 0.36 * (1 - abs(math.sin(5 * math.pi * i / n + phase))) + 0.22 * (1 - abs(math.sin(13 * math.pi * i / n + 3 * phase)))) + 0.10 * (h1 - h0) * (abs(math.sin(23 * math.pi * i / n + phase)) - 0.5) + 0.05 * (h1 - h0) * math.sin(i * 2.7 + phase) + 0.03 * (h1 - h0) * math.sin(i * 4.9) for i in range(n)]      # all of it inside the sky's own stars, which stand 380 m from the room
     foot = [r0 * (1 + 0.05 * math.sin(5 * math.tau * i / n + phase)) for i in range(n)]
     at = lambda r, y, i: (r * math.sin(math.tau * i / n), G + y, 50 + r * math.cos(math.tau * i / n))
     for i in range(n):

@@ -170,15 +170,19 @@ const need = (source, find, put) => {
 };
 
 // uniforms: the register's (index.js makes them); o.parts: a figure's own turned parts (figures.js);
-// o.cut: for the cards leaves, fire and falling water are cut out of (finish.js, CUTOUT).
+// o.cut, o.soft: for the cards that leaves are cut out of, and that fire and falling water are laid on (finish.js, CUTOUT).
+// o.smooth: the canvas has samples to smooth a cut edge with.
 export function villageMaterial({ THREE }, mode, uniforms, o = {}) {
   const day = mode === 'day';
   const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : uniforms;
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || o.cut ? THREE.DoubleSide : THREE.FrontSide });
-  m.name = o.parts ? 'village-figure' : o.cut ? 'village-cut' : 'village';
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || o.cut || o.soft ? THREE.DoubleSide : THREE.FrontSide });
+  m.name = o.parts ? 'village-figure' : o.cut ? 'village-cut' : o.soft ? 'village-soft' : 'village';
+  // three's CustomBlending (100 is Add): the canvas keeps its own alpha, which the page would show through.
+  if (o.cut && o.smooth) Object.assign(m, { alphaToCoverage: true, blending: 5, blendEquation: 100, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 });
+  if (o.soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
-  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.cut ? { VL_CUT: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-3';                       // the defines are in three's own key
+  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.cut ? { VL_CUT: '' } : {}), ...(o.cut && o.smooth ? { VL_A2C: '' } : {}), ...(o.soft ? { VL_SOFT: '' } : {}) };
+  m.customProgramCacheKey = () => 'village-4';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     let v = shader.vertexShader;
@@ -201,7 +205,7 @@ objectNormal = mat3(vlTurn) * objectNormal;
 {
   mat3 vlTurned = mat3(instanceMatrix);
   vVlNormal = mat3(modelMatrix) * (vlTurned * (objectNormal / vec3(dot(vlTurned[0], vlTurned[0]), dot(vlTurned[1], vlTurned[1]), dot(vlTurned[2], vlTurned[2]))));
-  #ifdef VL_CUT
+  #if defined(VL_CUT) || defined(VL_SOFT)
   vVlNormal = normalize(vec3(1.0, 0.5, 1.0) * normalize(vlTurned[1]) + 1e-4);            // a card takes the light as the crown it stands on does, not as a card
   #endif
 }
@@ -213,6 +217,9 @@ vVlNormal = mat3(modelMatrix) * objectNormal;
 transformed = (vlTurn * vec4(transformed, 1.0)).xyz;
 #endif
 vVl = vlAux;
+#if !defined(USE_INSTANCING) && !defined(VL_PARTS)
+if (floor(vVl.z + 0.5) == ${FINISH.hill}.0 && length(position.xz - vec2(0.0, 50.0)) > 288.0) vVlNormal = vec3(0.0, 1.0, 0.0);      // the far ranges are painted: their facets take no sun of their own
+#endif
 #ifndef VL_PARTS
 #ifdef USE_INSTANCING
 {
@@ -242,7 +249,7 @@ uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 v
 ` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + LAMPS + (o.parts ? '' : MIRROR));
     f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + SURFACE) + BODY_AO);
     f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
-    if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.cut ? 'normal = normalize((viewMatrix * vec4(normalize(vVlNormal), 0.0)).xyz);' : RELIEF));
+    if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.cut || o.soft ? 'normal = normalize((viewMatrix * vec4(normalize(vVlNormal), 0.0)).xyz);' : RELIEF));
     // Most of the room's lamps do not reach the town. What a lamp out of range adds is nothing, so its sum is skipped.
     let lights = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible && directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,');
     lights = need(lights, 'getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );

@@ -14,7 +14,7 @@ const FINISH_OF = {
   stucco: 'plaster', stuccoRose: 'plaster', stuccoPale: 'plaster', plaster: 'plaster', plasterCool: 'plaster', dado: 'plaster',
   grass: 'earth', dirt: 'earth', hill: 'hill', hillFar: 'hill', inlay: 'inlay',
 };
-const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, room: 0.95, flame: 0.9, counter: 0.5, seal: 0.45, frond: 0.95, sprig: 0.85, blaze: 1, fall: 0.3 };
+const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, room: 0.95, flame: 0.9, counter: 0.5, seal: 0.45, frond: 0.95, sprig: 0.85, blaze: 1, fall: 0.3, spray: 0.3, splash: 0.5, needle: 0.9, broad: 0.8, blade: 0.95, crown: 1, bark: 0.95 };
 const CREASE = (shade) => 1 - 0.62 * (1 - shade);                     // the baked crevice shade at full strength is soot round every window
 const TONE = 128;                                                     // COLOR_0's third byte: a piece of no tone of its own
 
@@ -141,8 +141,14 @@ export function gather({ THREE }) {
 // instance. A piece laid often is drawn instanced; one laid a few times joins its group's mesh, whose
 // triangles cost less than another draw call.
 const ENOUGH = { times: 24, triangles: 1400 };
-const CUT = new Set([FINISH.frond, FINISH.sprig, FINISH.blaze, FINISH.fall]);          // cards: always instanced, in a material of their own (finish.js, CUTOUT)
-export function lays({ THREE }, model, paint, material, cut, massOf) {
+// Cards: always instanced, in a material of their own (finish.js, CUTOUT).
+const CUT = new Set(['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'].map((k) => FINISH[k]));
+const SOFT = new Set(['blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]));
+// A tree's cards are in the file at a third of their number or so: each is laid again here, turned about its own stalk and set
+// a little aside, which costs a visitor nothing to fetch. [turn, aside along x and z, up, size], in the card's own size.
+const AGAIN = [[2.1, 0.22, 0.13, 0.05, 0.92], [4.0, -0.17, -0.21, -0.12, 0.84], [5.3, 0.06, -0.26, -0.24, 0.94]];
+const TWICE = new Map([['frond', 3], ['needle', 3], ['sprig', 3], ['broad', 3], ['blade', 2], ['crown', 1]].map(([k, n]) => [FINISH[k], n]));
+export function lays({ THREE }, model, paint, { material, cut, soft }, massOf) {
   const of = new Map();
   for (const o of model.children) if (o.name.startsWith('part-')) of.set(o.name.slice(5), { mesh: o, uses: [] });
   for (const o of model.children) if (o.name.startsWith('lay-')) of.get(o.userData.part)?.uses.push(o);
@@ -155,15 +161,28 @@ export function lays({ THREE }, model, paint, material, cut, massOf) {
     x.getY(i), y.getY(i), z.getY(i), position.getY(i),
     x.getZ(i), y.getZ(i), z.getZ(i), position.getZ(i), 0, 0, 0, 1);
   const own = (color, i) => ({ shade: color.getX(i), sky: color.getY(i), tone: (color.getZ(i) * 255) / TONE });
-  for (const { mesh, uses } of of.values()) {
+  // One shade for a whole paving stone would darken it to its edges under a table's leg or a jar.
+  const open = (o, finish) => (finish === FINISH.slab ? { ...o, shade: Math.max(o.shade, 0.86), sky: Math.max(o.sky, 0.8) } : o);
+  // One card shape serves leaves and water alike: each material its own mesh of it.
+  const sorts = [...of.values()].flatMap(({ mesh, uses }) => {
+    const by = new Map();
+    for (const u of uses) {
+      const { finish } = paint(u.material.name);
+      const key = SOFT.has(finish) ? 'soft' : CUT.has(finish) ? 'cut' + (TWICE.get(finish) ?? 0) : '';
+      by.set(key, [...(by.get(key) ?? []), u]);
+    }
+    return [...by.values()].map((some) => ({ mesh, uses: some }));
+  });
+  for (const { mesh, uses } of sorts) {
     const times = uses.reduce((n, u) => n + u.geometry.attributes.position.count, 0);
     const tris = mesh.geometry.index.count / 3;
     mesh.updateMatrixWorld(true);
-    const card = CUT.has(paint(uses[0]?.material.name).finish);
+    const { finish } = paint(uses[0]?.material.name);
+    const card = CUT.has(finish) ? cut : SOFT.has(finish) ? soft : null;
     if (!card && (times < ENOUGH.times || times * tris < ENOUGH.triangles)) {
       for (const u of uses) {
         const a = u.geometry.attributes;
-        for (let i = 0; i < a.position.count; i += 1) massOf(u.userData.group).add(mesh, at.multiplyMatrices(read(a, i), mesh.matrixWorld), paint(u.material.name), own(a.color, i));
+        for (let i = 0; i < a.position.count; i += 1) massOf(u.userData.group).add(mesh, at.multiplyMatrices(read(a, i), mesh.matrixWorld), paint(u.material.name), open(own(a.color, i), finish));
       }
       continue;
     }
@@ -182,15 +201,18 @@ export function lays({ THREE }, model, paint, material, cut, massOf) {
     g.setAttribute('normal', normal.clone());
     g.setAttribute('color', new THREE.BufferAttribute(C, 4, true));
     g.setIndex(mesh.geometry.index.clone());
-    const aux = new Uint8Array(times * 4);
-    const many = new THREE.InstancedMesh(g, card ? cut : material, times);
+    const aux = new Uint8Array(times * 4 * (1 + (TWICE.get(finish) ?? 0)));
+    const again = AGAIN.slice(0, TWICE.get(finish) ?? 0).map(([turn, x, z, y, s]) => new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(s, s, s)).setPosition(x, y, z));
+    const each = 1 + again.length;
+    const many = new THREE.InstancedMesh(g, card ?? material, times * each);
     let k = 0;
     for (const u of uses) {
       const a = u.geometry.attributes;
       const p = paint(u.material.name);
-      for (let i = 0; i < a.position.count; i += 1, k += 1) {
-        const { shade, sky, tone } = own(a.color, i);
-        many.setMatrixAt(k, read(a, i));
+      for (let i = 0; i < a.position.count * each; i += 1, k += 1) {
+        const j = Math.floor(i / each);
+        const { shade, sky, tone } = open(own(a.color, j), p.finish);
+        many.setMatrixAt(k, i % each ? at.multiplyMatrices(read(a, j), again[(i % each) - 1]) : read(a, j));
         many.setColorAt(k, tint.copy(p.color).multiplyScalar(p.light < 60 ? CREASE(shade) * tone : 1));
         aux.set([p.rough, p.light, p.finish, sky * 255], k * 4);
       }
@@ -198,6 +220,7 @@ export function lays({ THREE }, model, paint, material, cut, massOf) {
     g.setAttribute('vlAux', new THREE.InstancedBufferAttribute(aux, 4));
     many.name = 'village-' + mesh.name;
     many.userData.group = uses[0].userData.group;
+    many.userData.soft = card === soft;
     many.computeBoundingSphere();
     out.push(many);
   }

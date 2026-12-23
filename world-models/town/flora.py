@@ -76,9 +76,9 @@ def outward(p, n, scale, turn_):
     return M
 
 
-def foliage(crown, count, size=1.0, seed=0, droop=0.0):
+def foliage(crown, count, size=1.0, seed=0, droop=0.0, n=2):
     """Sprays set over a canopy of balls (as clump() takes them): count over them all, by their size, none inside a neighbour."""
-    rr = tkit.rng(('foliage', seed))
+    rr, cards = tkit.rng(('foliage', seed)), n
     area = [r * r for *_, r, _ in crown]
     mats, tries = [], 0
     while len(mats) < count and tries < count * 12:
@@ -87,13 +87,27 @@ def foliage(crown, count, size=1.0, seed=0, droop=0.0):
         u, a = 1.0 - 1.75 * rr.random(), rr.random() * TAU
         c = math.sqrt(max(0.0, 1.0 - u * u))
         n = Vector((c * math.sin(a), u, c * math.cos(a)))
-        q_ = 0.74 + 0.24 * rr.random()
+        q_ = 0.56 + 0.42 * rr.random()
         p = Vector((x + n.x * r * q_, y + n.y * r * sq * q_, z + n.z * r * q_))
         if any(((p.x - q[0]) / q[3]) ** 2 + ((p.y - q[1]) / (q[3] * q[4])) ** 2 + ((p.z - q[2]) / q[3]) ** 2 < 0.8 for q in crown):
             continue
         d = Vector((n.x + 0.5 * (rr.random() - 0.5), n.y / sq * 0.6 + 0.25 - droop + 0.5 * (rr.random() - 0.5), n.z + 0.5 * (rr.random() - 0.5)))
         mats.append(outward(p, d, size * (0.7 + 0.7 * rr.random()), rr.random() * TAU))
-    return tkit.scatter(card(), mats)
+    return tkit.scatter(card(n=cards), mats)
+
+
+def trunk_(path, radii, seed, knots=0.03):
+    """A trunk: its path run smooth, spreading into the ground, its sides out of round."""
+    pts, rad, n = [Vector(p) for p in path], list(radii), len(path) - 1
+    fine, rr = [], []
+    for k in range(3 * n + 1):
+        t = min(k / 3, n - 1e-6)
+        i, f = int(t), t - int(t)
+        g = f * f * (3 - 2 * f)
+        a, b = pts[max(0, i - 1)], pts[min(n, i + 2)]
+        fine.append(tuple(pts[i].lerp(pts[i + 1], f) + ((pts[i + 1] - a) * (1 - f) - (b - pts[i]) * f) * 0.12 * f * (1 - f) * 2))
+        rr.append(rad[i] + (rad[i + 1] - rad[i]) * g)
+    return rough(tube(fine, rr, 11), knots, 2.2, seed)
 
 
 def cypress(h=9.0, seed=0):
@@ -106,21 +120,21 @@ def cypress(h=9.0, seed=0):
         t = i / n
         rad = w * (math.sin(math.pi * (0.12 + 0.88 * t) ** 0.8) ** 0.9) * (1.0 + 0.16 * math.sin(t * 23 + tkit.h(seed))) + 0.03
         prof.append((max(0.02, rad * (1 - t ** 4 * 0.9) * (0.45 + 0.55 * min(1.0, t / 0.16))), h * (0.08 + 0.92 * t)))
-    prof.append((0, h * 1.01))
-    body = lathe(prof if web() else [(q * 0.72, y) for q, y in prof], 8 if web() else 11)
+    prof.append((0, h * (1.01 if web() else 0.985)))
+    body = lathe(prof if web() else [(q * 0.66, y) for q, y in prof], 8 if web() else 11)
     rough(body, w * 0.2, 1.1, seed)
     m.add('stone-leaf-cypress', body)
     if not web():                                                   # loose sprays that break the outline
-        n_s, mats = 760, []
+        n_s, mats = 480, []
         for k in range(n_s):                                         # and the flame itself: sprays pressed close, all pointing up
             t = 0.965 * ((k + 0.5) / n_s) ** 1.12 - 0.02
             a = k * 2.39996
             i = max(0, min(int(t * n), n - 1))
             rad = prof[1 + i][0] * (0.62 + 0.34 * r.random())
             p = (rad * math.sin(a), h * (0.08 + 0.92 * t), rad * math.cos(a))
-            mats.append(outward(p, (math.sin(a) * 0.42, 1.0, math.cos(a) * 0.42), h * 0.098 * (0.75 + 0.6 * r.random()) * (1.0 - 0.60 * t * t), r.random() * TAU))
-        m.add('stone-frond-cypress', tkit.scatter(card(), mats))
-    m.add('stone-bark', tube([(0, -0.1, 0), (0.02, h * 0.12, 0)], [w * 0.22, w * 0.16], 7))
+            mats.append(outward(p, (math.sin(a) * 0.42, 1.0, math.cos(a) * 0.42), h * 0.058 * (0.7 + 0.6 * r.random()) * (1.0 - 0.60 * t * t), r.random() * TAU))
+        m.add('stone-frond-cypress', tkit.scatter(card(0.5, 1), mats))
+    m.add('stone-bark', trunk_([(0, -0.1, 0), (0.0, 0.12, 0), (0.01, h * 0.06, 0), (0.02, h * 0.13, 0)], [w * 0.36, w * 0.24, w * 0.2, w * 0.17], seed))
     return m
 
 
@@ -129,7 +143,7 @@ def stone_pine(h=11.0, seed=0):
     r = tkit.rng(('pine', seed))
     lean = (r.random() - 0.5) * 1.2
     pts = [(0, -0.2, 0), (lean * 0.15, h * 0.3, 0.1), (lean * 0.5, h * 0.55, 0.0), (lean, h * 0.72, 0.0)]
-    m.add('stone-bark', tube(pts, [0.42, 0.34, 0.27, 0.22], 9))
+    m.add('stone-bark', trunk_([pts[0], (0.02, 0.35, 0), *pts[1:]], [0.62, 0.42, 0.34, 0.28, 0.24], seed))
     top = Vector(pts[-1])
     crown = []
     spread = h * 0.34
@@ -137,12 +151,13 @@ def stone_pine(h=11.0, seed=0):
         a = TAU * k / 9 + r.random() * 0.4
         d = spread * (0.35 + 0.55 * r.random())
         tip = top + Vector((d * math.sin(a), h * (0.1 + 0.06 * r.random()), d * math.cos(a)))
-        m.add('stone-bark', tube([top - Vector((0, 0.3, 0)), top + (tip - top) * 0.5 + Vector((0, h * 0.04, 0)), tip], [0.16, 0.1, 0.05], 6))
-        crown.append((tip.x, tip.y + 0.3, tip.z, spread * (0.42 + 0.2 * r.random()), 0.42))
-    crown.append((top.x, top.y + h * 0.14, top.z, spread * 0.7, 0.45))
-    m.add('stone-leaf-pine', clump(crown if web() else [(x, y, z, q * 0.72, sq) for x, y, z, q, sq in crown], 1, 0.16, 1.6, seed))
-    if not web():
-        m.add('stone-frond-pine', foliage(crown, 640, 0.95, 'pine'))
+        m.add('stone-bark', tube([top - Vector((0, 0.3, 0)), top + (tip - top) * 0.5 + Vector((0, h * 0.04, 0)), tip], [0.17, 0.11, 0.05], 7))
+        crown.append((tip.x, tip.y + 0.3, tip.z, spread * (0.40 + 0.2 * r.random()), 0.58))
+    crown.append((top.x, top.y + h * 0.15, top.z, spread * 0.66, 0.6))
+    if web():
+        m.add('stone-leaf-pine', clump(crown, 1, 0.16, 1.6, seed))
+    else:
+        m.add('stone-needle-pine', foliage(crown, 640, 0.74, 'pine', n=1))
     return m
 
 
@@ -152,9 +167,7 @@ def olive(h=5.5, seed=0, old=False):
     girth = 0.5 if old else 0.26
     # a trunk that twists and divides
     pts = [(0, -0.2, 0), (0.12, h * 0.12, 0.05), (-0.08, h * 0.26, 0.12), (0.1, h * 0.4, 0.0)]
-    trunk = tube(pts, [girth * 1.3, girth, girth * 0.86, girth * 0.7], 9)
-    rough(trunk, girth * 0.5, 2.6, seed)
-    m.add('stone-bark', trunk)
+    m.add('stone-bark', trunk_([pts[0], (0.02, 0.3, 0.0), *pts[1:]], [girth * 1.75, girth * 1.25, girth * 1.02, girth * 0.9, girth * 0.74], seed, 0.3 * girth))
     fork = Vector(pts[-1])
     crown = []
     for k in range(3 if web() else 5):
@@ -162,14 +175,18 @@ def olive(h=5.5, seed=0, old=False):
         d = h * (0.26 + 0.16 * r.random())
         mid = fork + Vector((d * 0.5 * math.sin(a), h * 0.16, d * 0.5 * math.cos(a)))
         tip = fork + Vector((d * math.sin(a), h * (0.28 + 0.1 * r.random()), d * math.cos(a)))
-        m.add('stone-bark', tube([fork - Vector((0, 0.2, 0)), mid, tip], [girth * 0.5, girth * 0.3, girth * 0.12], 6))
+        m.add('stone-bark', tube([fork - Vector((0, 0.2, 0)), mid, tip], [girth * 0.55, girth * 0.34, girth * 0.16], 7))
         m.anchor('bough%d' % k, tip.x * 0.8, tip.y - 0.5, tip.z * 0.8)
         for j in range(2 if web() else 3):
             crown.append((tip.x + (r.random() - 0.5) * 1.2, tip.y + 0.2 + 0.5 * r.random(), tip.z + (r.random() - 0.5) * 1.2, h * (0.16 + 0.07 * r.random()), 0.7))
+            if not web():                                           # a branch on into each, down to a twig
+                x, y, z, q, _ = crown[-1]
+                m.add('stone-bark', tube([tuple(mid.lerp(tip, 0.7)), tuple(tip.lerp(Vector((x, y, z)), 0.6)), (x + 0.35 * (x - fork.x) * q, y + 0.12 * q, z + 0.35 * (z - fork.z) * q)], [girth * 0.18, girth * 0.09, 0.008], 4))
     crown.append((fork.x, fork.y + h * 0.42, fork.z, h * 0.24, 0.7))
-    m.add('stone-leaf-olive', clump([(x, y, z, q * 0.62, sq) for x, y, z, q, sq in crown], 1, 0.22, 2.2, seed))
-    if not web():
-        m.add('stone-sprig-olive', foliage(crown, 1100 if old else 760, 0.6, 'olive', droop=0.12))
+    if web():                                                       # the boards' trees have a body; the site's are leaves through and through
+        m.add('stone-leaf-olive', clump([(x, y, z, q * 0.62, sq) for x, y, z, q, sq in crown], 1, 0.22, 2.2, seed))
+    else:
+        m.add('stone-sprig-olive', foliage(crown, 900 if old else 540, 0.48, 'olive', droop=0.12, n=1))
     return m
 
 

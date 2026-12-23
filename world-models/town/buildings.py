@@ -58,15 +58,62 @@ def shop_counter(m, M, o, layer='shell', seed=0):
         m.add('stone-clay', geo(join(*jars)).xf(M), layer)
     shelf = [block(u - w / 2 + 0.3, u + w / 2 - 0.3, 1.5 + 0.55 * k, 1.55 + 0.55 * k, -2.35, -2.05, bevel=0.008) for k in range(2)]
     m.add('stone-timber', geo(join(*shelf)).xf(M), layer)
-    pots = []
+    stock(m, M, u, w, STOCK[(o.get('bay', 0) + len(str(seed[0]))) % len(STOCK)], r, layer)
+
+
+STOCK = ('jars', 'loaves', 'cloth', 'bronze', 'fruit', 'oil')
+
+
+def stock(m, M, u, w, kind, r, layer):
+    """What a shop sells, on its two shelves and its counter's end: no two arches side by side alike."""
+    out = {}
+
+    def add(mat, bm, x, y, z, yaw=0.0):
+        out.setdefault(mat, []).append(move(turn(bm, 'y', yaw), x, y, z))
+    lathe, ball = tkit.lathe, tkit.ball
     for k in range(2):
-        for i in range(int(w / 0.5)):
-            if r.random() < 0.75:
-                s = 0.7 + 0.5 * r.random()
-                p = tkit.lathe([(0, 0), (0.07 * s, 0), (0.12 * s, 0.1 * s), (0.11 * s, 0.24 * s), (0.05 * s, 0.3 * s), (0.06 * s, 0.34 * s), (0, 0.34 * s)], 12)
-                pots.append(move(p, u - w / 2 + 0.5 + i * 0.5, 1.55 + 0.55 * k, -2.2))
-    if pots:
-        m.add('stone-clay', geo(join(*pots)).xf(M), layer)
+        y = 1.55 + 0.55 * k
+        x = u - w / 2 + 0.42
+        while x < u + w / 2 - 0.4:
+            s = 0.75 + 0.45 * r.random()
+            if kind == 'jars':
+                add(r.choice(('stone-clay', 'stone-clay', 'stone-cloth-cream')), lathe([(0, 0), (0.07 * s, 0), (0.1 * s, 0.04 * s), (0.125 * s, 0.14 * s), (0.11 * s, 0.24 * s), (0.055 * s, 0.3 * s), (0.05 * s, 0.33 * s), (0.07 * s, 0.35 * s), (0, 0.34 * s)], 14), x, y, -2.2)
+                x += 0.3 + 0.25 * r.random()
+            elif kind == 'loaves':
+                add('stone-bread', ball(0.12 * s, (0, 0.06 * s, 0), 2, (1.25, 0.6, 1)), x, y, -2.2, 90 * r.random())
+                if r.random() < 0.5:
+                    add('stone-bread', ball(0.11 * s, (0, 0.17 * s, 0), 2, (1.2, 0.6, 1)), x + 0.1, y, -2.22, 90 * r.random())
+                x += 0.27 + 0.1 * r.random()
+            elif kind == 'cloth':
+                c = r.choice(('stone-cloth-red', 'stone-cloth-blue', 'stone-cloth-ochre', 'stone-cloth-green', 'stone-cloth-cream', 'stone-cloth-teal'))
+                add(c, tkit.box(0.4, 0.075, 0.27, (0, 0.04, 0), bevel=0.025), x, y, -2.2, 6 * (r.random() - 0.5))
+                for j in range(int(1 + 3 * r.random())):
+                    add(r.choice(('stone-cloth-red', 'stone-cloth-blue', 'stone-cloth-ochre', 'stone-cloth-green', 'stone-cloth-cream')), tkit.box(0.4, 0.07, 0.26, (0, 0.118 + 0.075 * j, 0), bevel=0.025), x, y, -2.2, 8 * (r.random() - 0.5))
+                x += 0.47
+            elif kind == 'bronze':
+                add('stone-bronze', lathe(r.choice(([(0, 0), (0.06, 0), (0.11, 0.07), (0.1, 0.16), (0.045, 0.21), (0.05, 0.28), (0.075, 0.3), (0, 0.29)], [(0, 0), (0.05, 0), (0.15, 0.09), (0.16, 0.11), (0.14, 0.1), (0, 0.03)], [(0, 0), (0.09, 0), (0.1, 0.18), (0.11, 0.19), (0, 0.17)])), 14), x, y, -2.2)
+                x += 0.33 + 0.12 * r.random()
+            elif kind == 'fruit':
+                c = r.choice(('stone-fruit-red', 'stone-fruit-gold', 'stone-fruit-plum', 'stone-leaf-box'))
+                add('stone-rope', lathe([(0, 0), (0.13, 0), (0.17, 0.13), (0.185, 0.14), (0.16, 0.12), (0, 0.08)], 12), x, y, -2.2)
+                for j in range(9):
+                    add(c, ball(0.05, (0.095 * math.sin(2.4 * j) * (j > 0), 0.13 + 0.035 * (j < 4), 0.095 * math.cos(2.4 * j) * (j > 0)), 1), x, y, -2.2)
+                x += 0.44
+            else:
+                add('stone-clay', lathe([(0, 0), (0.045, 0), (0.06, 0.05), (0.09, 0.2), (0.075, 0.33), (0.03, 0.38), (0.028, 0.47), (0.045, 0.49), (0, 0.48)], 12), x, y, -2.2)
+                x += 0.2 + 0.06 * r.random()
+    x = u - w / 2 + 0.33                                               # and on the counter's return, one good armful of it
+    if kind == 'loaves':
+        for j in range(5):
+            add('stone-bread', ball(0.13, (0.02 * (j % 2), 0.07 + 0.085 * (j // 3), -0.27 * (j % 3)), 2, (1.2, 0.6, 1)), x, 0.985, -0.95, 0)
+    elif kind == 'fruit':
+        for j in range(14):
+            add(('stone-fruit-red', 'stone-fruit-gold')[j % 2], ball(0.055, (0.1 * (j % 3) - 0.1, 0.05 + 0.08 * (j // 9), -0.1 * (j % 9 // 3)), 1), x, 0.985, -0.95)
+    elif kind == 'cloth':
+        for j in range(3):
+            add(('stone-cloth-violet', 'stone-cloth-cream', 'stone-cloth-red')[j], turn(tkit.cylinder(0.075, 0.6, (0, 0, 0), 12), 'x', 90), x - 0.14 + 0.15 * j, 1.06, -1.2)
+    for mat, bms in out.items():
+        m.add(mat, geo(join(*bms)).xf(M), layer)
 
 
 def round_door(m, M, u, layer='night', r=1.02, y=1.1):
@@ -94,13 +141,14 @@ def round_door(m, M, u, layer='night', r=1.02, y=1.1):
 
 def house(name, w, d, front, ground=4.3, upper=3.1, floors=1, plaster='stone-plaster-ochre', day_roof='hip', night_roof='gable_x', seed=0,
           awnings=(), lanterns=True, jet=0.5, dormers=2, chimneys=1, lit=0.75, side_windows=2, day_pitch=21.0, night_pitch=52.0,
-          back_arches=0, flower_boxes=0.35, awning_mat='stone-cloth-violet', night_floors=None, counter=True):
+          back_arches=0, flower_boxes=0.35, awning_mat='stone-cloth-violet', night_floors=None, counter=True, unlit=()):
     """A house. front: one dict a bay, left to right as you face it:
          {'kind': 'arch'}        a shop arch (add 'shop': False for an empty one, 'w' and 'spring' to size it)
          {'kind': 'door'}        a boarded door in a stone frame
          {'kind': 'round'}       the burrow door: a plain door by day, the round one after hours
          {'kind': 'window'}      a small barred window high in the wall
          {'kind': 'blank'}
+       unlit: the bays whose upper storey has no window to the street.
        Gives the Model, with an anchor 'bay<i>' on the pavement before each bay."""
     m = tkit.Model(name)
     r = tkit.rng((name, seed))
@@ -177,6 +225,8 @@ def house(name, w, d, front, ground=4.3, upper=3.1, floors=1, plaster='stone-pla
             ops = [{'u': length * (k + 0.5) / n, 'w': 0.95, 'y0': y + 0.95, 'y1': y + 2.25} for k in range(n)]
             if fname == 'back' or (fname != 'front' and web()):
                 ops = ops[::2]
+            if fname == 'front':
+                ops = [o for k, o in enumerate(ops) if k not in unlit]
             u0, ln = (0.0, length) if fname in ('front', 'back') else (0.36, length - 0.72)
             m.add(plaster, geo(parts.wall(ln, y, top, 0.36, ops, u0=u0)).xf(F @ shift(0, 0, -0.04)), 'day')
             for k, o in enumerate(ops):
@@ -208,8 +258,7 @@ def house(name, w, d, front, ground=4.3, upper=3.1, floors=1, plaster='stone-pla
                 n = nb if fname == 'back' else max(1, int(length / 3.2))
             ww = min(1.25, length / n - 1.2)
             ops = [{'u': length * (k + 0.5) / n, 'w': ww, 'y0': y + 0.95, 'y1': y + 2.3} for k in range(n)]
-            if fname != 'front':
-                ops = [o for k, o in enumerate(ops) if (k + fl) % 2 == 0]
+            ops = [o for k, o in enumerate(ops) if (k not in unlit if fname == 'front' else (k + fl) % 2 == 0)]
             u0, ln = (0.0, length) if fname in ('front', 'back') else (0.3, length - 0.6)
             m.add('stone-infill', geo(parts.wall(ln, y + 0.02, top, 0.3, ops, u0=u0)).xf(F), 'night')
             posts = sorted({0.1, length - 0.1} | {length * k / n for k in range(1, n)} | {o['u'] + s * (o['w'] / 2 + 0.19) for o in ops for s in (-1, 1)})
@@ -255,6 +304,8 @@ def house(name, w, d, front, ground=4.3, upper=3.1, floors=1, plaster='stone-pla
         step = 2 if nb > 4 else 1
         for i in range(0, nb, step):
             u = bw * (i + 0.5) + (bw / 2 if nb > 1 and front[i]['kind'] == 'arch' and i < nb - 1 else 0)
+            if front[i]['kind'] not in ('arch', 'door', 'round'):    # beside a window, not across it
+                u += bw * 0.32 * (-1 if i < nb / 2 else 1)
             parts.bracket_lantern(m, F0, min(u, w - 0.4), ground - 0.75, watts=150.0)
     return m
 

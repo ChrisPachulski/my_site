@@ -105,7 +105,15 @@ def window_roman(m, M, o, thick=0.4, layer='day', shutters=True, seed=0):
     m.add(stone, geo(join(*parts)).xf(M), layer)
     m.add('stone-dark', geo(block(u - w / 2, u + w / 2, y0, y1, -thick - 0.02, -thick + 0.04, bevel=0)).xf(M), layer)
     m.add('stone-plaster', geo(join(block(u - w / 2 - 0.0, u - w / 2 + 0.03, y0, y1, -thick, 0, bevel=0), block(u + w / 2 - 0.03, u + w / 2, y0, y1, -thick, 0, bevel=0))).xf(M), layer)
-    if not web():
+    if r.random() < 0.3:                                            # bedding over the sill to air
+        c, a, b = r.choice(('stone-cloth-blue', 'stone-cloth-cream', 'stone-cloth-red', 'stone-cloth-ochre')), u - w * (0.4 - 0.3 * r.random()), u + w * (0.12 + 0.3 * r.random())
+        fall = 0.4 + 0.3 * r.random()
+        m.add(c, geo(join(block(a, b, y0 - 0.0, y0 + 0.035, -0.12, 0.175, bevel=0.01), block(a, b, y0 - fall, y0 + 0.03, 0.15, 0.178, bevel=0.01), *[block(a, b, y0 - fall + 0.06 + 0.05 * k, y0 - fall + 0.08 + 0.05 * k, 0.176, 0.182, bevel=0) for k in range(2)])).xf(M), layer)
+    if r.random() < 0.45:                                           # a curtain drawn across part of it
+        a = u - w / 2 if r.random() < 0.5 else u
+        folds = [(a + w / 2 * k / 12, -thick * 0.8 + 0.03 * (k % 2)) for k in range(13)]
+        m.add(r.choice(('stone-cloth-cream', 'stone-cloth-ochre', 'stone-cloth-red')), geo(prism(folds + [(x, z - 0.01) for x, z in reversed(folds)], y0 + 0.02, y1 - 0.05, 'y')).xf(M), layer)
+    if not web() and r.random() < 0.6:
         bars = []                                               # the lattice: transennae, bars crossing on the diagonal
         n = 4
         for i in range(-n, n + 1):
@@ -123,8 +131,9 @@ def window_roman(m, M, o, thick=0.4, layer='day', shutters=True, seed=0):
         m.add(wood, geo(lat).xf(M), layer)
     if shutters:
         sw = w / 2
+        way = r.choice(((0, 0), (0, 14), (28, 0), (0, 176), (176, 0), (176, 176), (52, 38), (20, 176), (0, 96)))      # flat on the wall, ajar, one shut, both shut
         for s in (-1, 1):
-            ajar = r.choice((0, 0, 0, 14, 28))                      # most lie flat on the wall; a few stand ajar
+            ajar = way[0] if s < 0 else way[1]
             x0 = u + s * (w / 2 + 0.03)
             leaf = [block(0, sw, 0, 0.07, -0.02, 0.02, bevel=0.006), block(0, sw, h - 0.07, h, -0.02, 0.02, bevel=0.006),
                     block(0, 0.07, 0, h, -0.02, 0.02, bevel=0.006), block(sw - 0.07, sw, 0, h, -0.02, 0.02, bevel=0.006)]
@@ -169,13 +178,12 @@ def window_casement(m, M, o, layer='night', box=False, seed=0, lit=True, shutter
     m.add(dark, geo(lat).xf(M), layer)
     if shutters:
         for s in (-1, 1):
-            x0 = u + s * (w / 2 + f + 0.02)
             lf = tkit.planks(0, w / 2, 0, h, 0, thick=0.035, count=3)
             lf = join(lf, block(0.02, w / 2 - 0.02, h * 0.15, h * 0.15 + 0.07, 0.015, 0.04, bevel=0.005), block(0.02, w / 2 - 0.02, h * 0.78, h * 0.78 + 0.07, 0.015, 0.04, bevel=0.005))
             if s < 0:
                 tkit.mirror(lf, 'x')
-            move(lf, x0, y0, 0.05)
-            m.add(dark, geo(lf).xf(M), layer)
+            move(lf, u, y0, 0.045)                                 # shut over the light: beside it, the wall's posts ran across them
+            m.add(wood, geo(lf).xf(M), layer)
     if box:
         bx = block(u - w / 2 - 0.05, u + w / 2 + 0.05, y0 - 0.36, y0 - 0.14, 0.1, 0.34, bevel=0.012)
         m.add(dark, geo(bx).xf(M), layer)
@@ -331,6 +339,8 @@ def roof_tile(m, x0, x1, z0, z1, y, pitch=22.0, style='hip', over=0.55, layer='d
     m.add('stone-tile', scatter(imb, covers), layer)
     if antes:
         m.add('stone-tile', scatter(ante, antes), layer)
+    for yaw, half, depth, poly in _planes(w, d, over, pitch, style):   # the eaves: the first course is bedded on a board, or the sky shows between tile and roof
+        m.add('stone-tile', geo(block(0.04, 2 * half - 0.04, -0.13, 0.045, 0.0, 0.16, bevel=0)).xf(_plane_matrix(yaw, half, depth, pitch, cx, y, cz)), layer)
     _roof_body(m, w, d, cx, y, cz, over, pitch, style, layer, 'stone-tile', soffit)
     _ridges(m, w, d, cx, y, cz, over, pitch, style, layer, 'stone-tile', radius=0.13, step=0.6)
     if not web():                                                   # rafter ends under the eave
@@ -401,13 +411,13 @@ def roof_slate(m, x0, x1, z0, z1, y, pitch=52.0, style='gable_x', over=0.35, lay
                     x = s * half * frac
                     tp.append(block(x - 0.08, x + 0.08, 0, (half - abs(x)) * math.tan(pitch * RAD) - 0.1, depth - 0.02, depth + 0.05, bevel=0.01))
                 brace = block(-0.07, 0.07, 0, half * 0.62, depth - 0.02, depth + 0.045, bevel=0.01)
-                turn(brace, 'z', -s * 38, (0, 0, 0))
+                turn(brace, 'z', s * 38, (0, 0, 0))                      # leaning in: leaning out, it came through the slates
                 move(brace, s * half * 0.5, 0.1, 0)
                 tp.append(brace)
             tp.append(block(-half * 0.5, half * 0.5, half * math.tan(pitch * RAD) * 0.5 - 0.08, half * math.tan(pitch * RAD) * 0.5 + 0.08, depth - 0.02, depth + 0.05, bevel=0.01))
             m.add('stone-timber', geo(join(*tp)).xf(G), layer)
         for s in (-1, 1):                                           # bargeboards
-            L2 = (half + over) / math.cos(pitch * RAD) + 0.1
+            L2 = (half + over) / math.cos(pitch * RAD) - 0.02                     # they meet under the ridge; run past it they stood out of the slates as two sticks
             bb = block(0, L2, -0.14, 0.14, depth + over - 0.07, depth + over, bevel=0.012)
             turn(bb, 'z', pitch, (0, 0, 0))
             move(bb, -(half + over), -0.06, 0)
@@ -540,10 +550,14 @@ def jetty(m, M, length, y, out, layer='night', u0=0.0, spacing=0.62):
 
 def bracket_lantern(m, M, u, y, layer='night', out=0.7, watts=26.0, lit=True):
     """An iron bracket with a scroll, and a four-sided lantern hung from it."""
-    arm = tube([(u, y, 0), (u, y, out)], 0.022, 6)
-    scroll = tube([(u, y - 0.45, 0.02)] + [(u, y - 0.2 + 0.16 * math.cos(a), 0.3 + 0.16 * math.sin(a)) for a in [math.pi + 0.5 * k for k in range(8)]], 0.014, 5)
-    chain = tube([(u, y, out - 0.05), (u, y - 0.16, out - 0.05)], 0.008, 4)
-    m.add('stone-iron', geo(join(arm, scroll, chain)).xf(M), layer)
+    reach = out - 0.16
+    plate = block(u - 0.045, u + 0.045, y - 0.56, y + 0.1, -0.01, 0.028, bevel=0.008)
+    arm = block(u - 0.018, u + 0.018, y - 0.02, y + 0.02, 0.0, out + 0.02, bevel=0.005)
+    strut = tube([(u, y - 0.5 + 0.49 * (1 - math.cos(a)), 0.02 + reach * math.sin(a)) for a in [math.pi / 2 * k / 7 for k in range(8)]], 0.017, 6)
+    curl = tube([(u, y - 0.135 + (0.112 - 0.011 * k) * math.cos(0.62 * k), 0.142 + (0.112 - 0.011 * k) * math.sin(0.62 * k)) for k in range(9)], 0.011, 5)   # from the arm's underside round to the plate and in
+    tip = tube([(u, y + 0.01, out), (u, y + 0.07, out + 0.02), (u, y + 0.085, out - 0.03), (u, y + 0.05, out - 0.05)], 0.011, 5)
+    hook = tube([(u, y, out - 0.05), (u, y - 0.17, out - 0.05)], 0.011, 5)
+    m.add('stone-iron', geo(join(plate, arm, strut, curl, tip, hook)).xf(M), layer)
     lantern(m, M @ place(u, y - 0.16, out - 0.05), layer, watts, lit=lit)
 
 

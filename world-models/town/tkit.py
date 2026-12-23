@@ -325,7 +325,7 @@ def acanthus(w, h, out, r):
     midrib proud and the folds either side sunk, wide at two thirds and narrow where it turns over."""
     bm = bmesh.new()
     rows = []
-    for y, z, k in ((0.0, 0.10, 0.86), (0.42, 0.16, 1.0), (0.80, 0.42, 0.92), (0.98, 0.92, 0.62), (0.82, 1.12, 0.2)):
+    for y, z, k in ((0.0, 0.10, 0.80), (0.22, 0.13, 1.06), (0.36, 0.15, 0.74), (0.58, 0.24, 1.12), (0.72, 0.34, 0.70), (0.88, 0.60, 0.92), (0.99, 0.94, 0.52), (0.82, 1.14, 0.2)):      # its edge cut into lobes
         rows.append([bm.verts.new((w * k * x, h * y, out * z + r * f * (1.0 if y else 0.4))) for x, f in ((-1.0, 0.0), (-0.42, -0.06), (0.0, 0.09), (0.42, -0.06), (1.0, 0.0))])
     for lo, hi in zip(rows, rows[1:]):
         for i in range(4):

@@ -692,15 +692,20 @@ a lantern or a fire keeps its hue and stays out of the bloom; and a lamp is near
 The sky is the room's. As the visitor comes out through the porch it opens (`sky.js`, `open`): by day the dimmed low sky
 the slits need gives way to a bluer one, and the village lays its own haze and fair-weather cloud over it (`clouds()`).
 
-**Surfaces.** No image textures and no UVs, as in the room. A material in `paint.js` names a finish, and `finish.js` works it out from where
-the spot stands in the world: courses and joints, wear, stains, relief, how rough it is and how much it mirrors. So two walls of one
-paint are never alike, and none of it adds to what a visitor fetches. Rules to keep when adding one:
+**Surfaces.** No UVs, and one image: `detail.webp`, six small tiling maps (stone, plaster, wood, bark, ground, rock) in a grey strip, which
+`index.js` unpacks three to a texture and both registers share. `world-models/town/detail_maps.py` makes it from CC0 scans. `vlMap()` lays a
+map in world space, twice, at sizes that do not share a repeat. A texture unwrapped for one model stays out. A material in `paint.js` names
+a finish, and `finish.js` works it out from where the spot stands in the world: courses and joints, wear, stains, relief, how rough it is and how much it mirrors. So two walls of one
+paint are never alike, and only the maps add to what a visitor fetches. Rules to keep when adding one:
 - a pattern fades out where a pixel covers more than it (`fine`, `mid`, `wide`), or it crawls as the visitor walks;
 - an instanced piece knows its place on itself and a number of its own (`vVlOwn`, `vVlSeed`), which is where its shade comes from;
+- a map's slope goes in `vlRise`, not in `hgt`: a height read by `dFdx` has one slope for every four pixels, and shows as blocks close to;
 - noise is read from one table of random numbers the card draws once (`randoms()`); worked out in the shader it doubled the frame;
 - after hours the paving is wet (`MIRROR`): it shows the sky, the rows' lit windows and every lantern, from their places and not from a second render;
-- leaves, fire and falling water are plain crossed cards with their shape cut out in the shader (`CUTOUT`, the materials named `stone-frond-`,
-  `stone-sprig-`, `lit-blaze`, `lit-fall`). Only those pieces take the material that cuts (`o.cut`): it cannot be sorted out by depth beforehand;
+- leaves, grass and the far trees are plain cards with their shape cut out in the shader (`CUTOUT`, the material's `o.cut`), their edges smoothed
+  by the canvas's own samples where it has them. A leaf thinner than a pixel runs together with its neighbour, so there are fewer and larger ones
+  further off. `batch.js` lays each tree's cards two to four times over (`AGAIN`), which costs nothing to fetch;
+- fire and falling water are cards laid over what is behind them (`o.soft`), after everything solid and into no shadow map;
 - figures (`VL_PARTS`) keep the plain finishes they had, and have none of `finish.js`'s variables.
 
 The small modelled things (goods in the shops, shrines, climbers, lamps on strings, the porch's carving) are `world-models/town/detail.py`.
@@ -718,7 +723,8 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - `town-shell.glb`, `town-day.glb`, `town-night.glb`, from `world-models/town/export_site.py`: masonry that never changes, and each
   register's dressing, lamps and occupants. The Workshop and its forecourt are at the storyboard's level of detail, the houses at the
   web's. A visitor fetches the shell and the register on screen; the other register's file comes when it is first built.
-- `backdrop.glb`, from `world-models/village/arch/backdrop.py`: the wall, the hills and the aqueduct.
+- `backdrop.glb`, from `world-models/village/arch/backdrop.py`: the wall, the hills and the aqueduct. Every range stays within 330 m of the
+  piazza: the room's stars stand 380 m from the room, and shone through the hills that were past them.
 
 The format is at the top of `export_site.py`. In short: a piece laid three times or more is in the file once with a list of where it stands;
 positions are 16 bit and normals 8; an index list is stored as steps, which gzip packs to a third, so another viewer shows these files
@@ -732,10 +738,12 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
   triangles, for a person to judge. Its `look-back` stands where the storyboard's board 04 does.
 - `tests/unit/village.test.mjs`: the ground and the companion, and that the models' figures stand where the plan has them, in node.
 
-Measured on the dev server, 2026-12-22, at 2576 x 1079, from `look-back`: 182 draw calls and 684,986 triangles by day, 159 and
-656,020 after hours, the room in the doorway included; with the room out of view, 27 to 48 calls. The still geometry is 40 meshes by day
-and 38 by night, and takes 4 textures, the table of random numbers among them. Gzipped, a visitor by day fetches 1,368 kB, after hours
-1,517 kB, and both registers 1,888 kB; the builder's limits are 2,000,000 bytes for one register and 600,000 triangles.
+Measured on the dev server, 2026-12-22, at 2576 x 1079, from `look-back`: 187 draw calls and 765,927 triangles by day, 165 and
+736,923 after hours, the room in the doorway included; with the room out of view, 31 to 51 calls. The still geometry is 44 meshes by day
+and 43 by night, and takes 6 textures, the two of detail maps and the table of random numbers among them. Gzipped, a visitor by day fetches
+1,793 kB, after hours 1,900 kB (271 kB of either is `detail.webp`), and both registers 2,307 kB. The builder's limits: 2,000,000 bytes for one
+register, 300,000 for the maps, and 600,000 triangles as the files lay them. By day that last is 45 triangles away. The card draws more, 653,203
+by day, because `batch.js` lays the leaves again.
 
 ## Sign textures and memory
 

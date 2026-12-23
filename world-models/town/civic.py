@@ -223,9 +223,9 @@ def rotunda():
         for s in (-1, 1):
             for i in range(22):
                 t = (i + 0.5) / 22
-                b = block(-0.1, 0.1, -0.12, 0.08, ez1 - 0.2, ez1 + 0.18, bevel=0.012)
+                b = block(-0.1, 0.1, -0.1, 0.1, ez1 - 0.27, ez1 + 0.15, bevel=0.012)
                 turn(b, 'z', s * math.degrees(slope) * -1 if s > 0 else math.degrees(slope), (0, 0, 0))
-                move(b, s * hw * (1 - t), py0 + rise * t + 0.16, 0)
+                move(b, s * hw * (1 - t), py0 + rise * t - 0.17, 0)                       # under the rake, where they show
                 m.add('stone-marble', b)
     seal = lathe([(0, 0), (1.25, 0), (1.25, 0.08), (1.1, 0.14), (0, 0.14)], 40)
     turn(seal, 'x', 90)
@@ -272,8 +272,20 @@ def fountain():
         for k in range(8):
             G = place(0, 0, 0, 360 * k / 8) @ shift(0, 0, R * math.cos(TAU / 16) + 0.1)
             m.add('stone-marble', geo(join(block(-1.0, 1.0, 0.56, 0.9, 0, 0.035, bevel=0.02), tkit.ball(0.11, (0, 0.73, 0.03), 1, (1, 1, 0.5)))).xf(G))
-    seg = 16 if web() else 32
-    m.add('stone-marble', lathe([(0, 0.4), (0.7, 0.4), (0.7, 1.2), (0.6, 1.3), (0.42, 1.36), (0.3, 1.6), (0.36, 1.9), (0.44, 2.1), (0.3, 2.3), (0.26, 2.42), (0.5, 2.52),
+    seg = 16 if web() else 40
+
+    def swell(pts):
+        """A turned profile between its mouldings: the same points on a curve."""
+        if web():
+            return pts
+        out = []
+        for i in range(len(pts) - 1):
+            a, b, c_, d = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(len(pts) - 1, i + 2)]
+            for k in range(3):
+                t = k / 3
+                out.append(tuple(max(0.0, 0.5 * (2 * b[j] + (c_[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c_[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c_[j] + d[j]) * t ** 3)) for j in (0, 1)))
+        return out + [pts[-1]]
+    m.add('stone-marble', lathe([(0, 0.4), (0.7, 0.4), (0.7, 1.2), (0.6, 1.3), *swell([(0.42, 1.36), (0.3, 1.6), (0.36, 1.9), (0.44, 2.1), (0.3, 2.3), (0.26, 2.42), (0.5, 2.52)]),
                                  (1.3, 2.72), (1.93, 2.95), (1.99, 2.95), (2.07, 3.0), (2.08, 3.08), (2.02, 3.13), (1.92, 3.12), (1.86, 3.02), (1.2, 2.86), (0, 2.86)], seg))
     m.add('lit-water', lathe([(0, 2.9), (1.88, 2.9), (1.92, 3.02), (0, 3.02)], seg))
     m.add('stone-marble', lathe([(0, 2.9), (0.26, 2.9), (0.2, 3.3), (0.26, 3.7), (0.2, 3.9), (0.3, 3.98), (0.8, 4.12), (1.06, 4.26), (1.12, 4.26), (1.18, 4.31), (1.18, 4.38), (1.12, 4.42), (1.03, 4.4), (1.0, 4.32), (0.7, 4.22), (0, 4.22)], seg))
@@ -282,23 +294,25 @@ def fountain():
     m.add('stone-bronze', cone_)
     if not web():
         sc = []
-        for row in range(6):
-            for k in range(8):
-                a = TAU * (k + 0.5 * (row % 2)) / 8
-                rr = (0.27, 0.33, 0.32, 0.27, 0.2, 0.12)[row]
-                sc.append(tkit.ball(0.075, (rr * math.sin(a), 4.62 + row * 0.14, rr * math.cos(a)), 1, (1, 1.3, 1)))
-        m.add('stone-bronze', sc)
+        scale = geo(prism([(0, -0.09), (0.05, -0.02), (0.045, 0.05), (0, 0.10), (-0.045, 0.05), (-0.05, -0.02)], -0.01, 0.03, 'z', 0.008))
+        for row in range(9):                                        # its scales, each over the two below, points outward
+            t = row / 8
+            rr = 0.05 + 0.27 * math.sin(math.pi * min(1.0, 0.24 + 0.72 * t)) ** 0.8
+            for k in range(11):
+                sc.append(place(0, 0, 0, 360 * (k + 0.5 * (row % 2)) / 11) @ shift(0, 4.58 + 0.095 * row, rr) @ tkit.rot('x', 24 - 46 * t))
+        m.add('stone-bronze', scatter(scale, sc))
     # water falling: thin sheets from each bowl's lip at eight points
     falls = []
     r = tkit.rng('falls')
-    for rr, y0, y1, n in ((1.98, 3.04, 0.98, 26), (1.1, 4.34, 3.02, 16)):    # threads of water, in twos and threes, not pipes
+    for rr, y0, y1, n in ((2.10, 3.125, 0.98, 46), (1.20, 4.41, 3.02, 27)):    # threads of water over the lip, some broad, most thin, bunched and with gaps
         for k in range(n):
-            a = TAU * (k + 0.55 * r.random()) / n
-            M = tkit.rot('y', math.degrees(a))
-            M[:3, 0] *= 0.16 + 0.12 * r.random()
-            M[:3, 1] = [-0.2 * math.sin(a), y0 - y1, -0.2 * math.cos(a)]                 # leaning in from where it lands to the lip
+            a = TAU * (k + 0.95 * r.random()) / n
+            a += 0.05 * math.sin(5 * a + rr)
+            M, out = tkit.rot('y', math.degrees(a)), 0.07 + 0.12 * r.random()
+            M[:3, 0] *= 0.10 + 0.34 * r.random() ** 3
+            M[:3, 1] = [-out * math.sin(a), y0 - y1, -out * math.cos(a)]                 # leaning in from where it lands to the lip
             M[:3, 2] *= 0.14
-            M[:3, 3] = [(rr + 0.22) * math.sin(a), y1, (rr + 0.22) * math.cos(a)]
+            M[:3, 3] = [(rr + out) * math.sin(a), y1, (rr + out) * math.cos(a)]
             falls.append(M)
     m.add('lit-fall', scatter(flora.card(1.0), falls))
     m.light((0, 1.3, 0), 'lit-water', 420.0, 1.2, 'night')

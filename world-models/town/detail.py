@@ -9,6 +9,7 @@ import math
 import bpy  # noqa: F401
 import numpy as np
 
+import buildings
 import flora
 import layout
 import parts
@@ -32,7 +33,9 @@ def shops(m, name):
     r = tkit.rng(('shop', name))
     ham = geo(lathe([(0, -0.52), (0.07, -0.5), (0.115, -0.38), (0.09, -0.22), (0.035, -0.1), (0.02, 0.0), (0, 0.0)], 7))
     string = geo(join(*[ball(0.034, (0.028 * math.sin(k * 2.2), -0.05 - 0.04 * k, 0.028 * math.cos(k * 2.2)), 1, (1, 1.2, 1)) for k in range(10)]))
-    hams, strings = [], []
+    hams, strings, herbs, pans, baskets = [], [], [], [], []
+    pan = geo(join(lathe([(0, -0.1), (0.1, -0.1), (0.14, -0.05), (0.145, -0.045), (0.1, -0.085), (0, -0.085)], 14), tube([(0.14, -0.05, 0), (0.05, 0.12, 0), (0, 0.18, 0)], 0.009, 4), tube([(-0.14, -0.05, 0), (-0.05, 0.12, 0), (0, 0.18, 0)], 0.009, 4)))
+    basket = geo(join(lathe([(0, -0.34), (0.1, -0.34), (0.14, -0.18), (0.15, -0.17), (0.125, -0.18), (0, -0.3)], 12), tube([(-0.14, -0.18, 0), (-0.08, -0.04, 0), (0, 0, 0), (0.08, -0.04, 0), (0.14, -0.18, 0)], 0.009, 4)))
     for i, bay in enumerate(bays):
         if bay['kind'] != 'arch':
             continue
@@ -43,7 +46,12 @@ def shops(m, name):
         m.add('stone-timber-dark', geo(tube([(u - ow * 0.36, y, -0.62), (u + ow * 0.36, y, -0.62)], 0.025, 5)).xf(F))
         for k in range(6 if shop else 3):
             x = u - ow * 0.3 + ow * 0.6 * (k + 0.3 * r.random()) / (5 if shop else 2)
-            (hams if (k + i) % 2 else strings).append(F @ place(x, y - 0.02, -0.62, r.random() * 360, 0.8 + 0.4 * r.random()))
+            hung = {'jars': (strings, herbs), 'loaves': (herbs, baskets), 'cloth': (), 'bronze': (pans,), 'fruit': (baskets, strings), 'oil': (hams, strings)}[buildings.STOCK[(i + len(name)) % 6]] if shop else (hams, strings)
+            if hung:
+                hung[k % len(hung)].append(F @ place(x, y - 0.02, -0.62, r.random() * 360, 0.8 + 0.4 * r.random()))
+            elif k % 2 == 0:                                                # a draper hangs his cloth
+                fold = [(x - 0.2 + 0.4 * j / 10, -0.62 + 0.03 * (j % 2)) for j in range(11)]
+                m.add(r.choice(('stone-cloth-red', 'stone-cloth-ochre', 'stone-cloth-blue', 'stone-cloth-teal')), geo(prism(fold + [(a, b - 0.012) for a, b in reversed(fold)], y - 0.75 - 0.3 * r.random(), y, 'y')).xf(F))
         m.light((F @ np.array([u, 1.75, -1.25, 1.0]))[:3], 'lit-window', 60.0, 0.1, 'night')
         m.light((F @ np.array([u, 1.75, -1.25, 1.0]))[:3], 'lit-window', 60.0, 0.1, 'day')
         lamp = lathe([(0, 0), (0.05, 0), (0.085, 0.03), (0.06, 0.06), (0, 0.06)], 8)
@@ -55,10 +63,25 @@ def shops(m, name):
             flora.rough(sack, 0.09, 4.0, i)
             sack = geo(sack)
             m.add('stone-rope', [sack.at(u - ow / 2 + 0.42 + 0.56 * k, 0, -1.45 + 0.25 * k, 70 * k, 1 - 0.12 * k).xf(F) for k in range(2)])
-            m.add('stone-clay', [geo(move(props.amphora_shape(0.62), u - ow / 2 + 0.4 + 0.34 * k, 0.88, -2.25)).xf(F) for k in range(3)])
-    if hams:
-        m.add('stone-cloth-brown', scatter(ham, hams))
-        m.add('stone-rope', scatter(string, strings))
+            wall = lambda x, y, z=-2.62: (u - ow / 2 + x, y, z)
+            if name == 'smithy':                                        # tongs, hammers and blades on the wall, bars on the bench
+                iron = [tube([wall(0.25 + 0.16 * k, 2.0), wall(0.25 + 0.16 * k + 0.02 * (-1) ** k, 1.2 + 0.1 * (k % 3))], 0.014, 5) for k in range(12)]
+                iron += [block(*(v for p, d in zip(wall(0.25 + 0.16 * k, 1.98 - 0.72 * (k % 3 == 1)), (0.055, 0.035, 0.03)) for v in (p - d, p + d)), bevel=0.006) for k in range(0, 12, 2)]
+                iron += [block(u - ow / 2 + 0.35 + 0.11 * k, u - ow / 2 + 0.42 + 0.11 * k, 0.88, 0.93, -2.4, -2.0, bevel=0.006) for k in range(6)]
+                m.add('stone-iron', geo(join(*iron, block(u - ow / 2 + 0.15, u + ow / 2 - 0.9, 1.98, 2.02, -2.64, -2.58, bevel=0))).xf(F))
+                m.add('stone-timber-dark', geo(join(*[move(b, u - ow / 2 + 1.75, 0, -1.9) for b in props.barrel_shape(0.8, 0.28)[:1]])).xf(F))
+            elif name == 'counting':                                    # scrolls in their pigeonholes, a chest under them
+                rack = [block(u - ow / 2 + 0.3, u - ow / 2 + 1.75, y, y + 0.03, -2.6, -2.25, bevel=0) for y in (0.95, 1.25, 1.55, 1.85, 2.15)] + [block(u - ow / 2 + 0.3 + 0.29 * k, u - ow / 2 + 0.32 + 0.29 * k, 0.95, 2.18, -2.6, -2.25, bevel=0) for k in range(6)]
+                m.add('stone-timber', geo(join(*rack)).xf(F))
+                rolls = [place(u - ow / 2 + 0.38 + 0.29 * (k % 5) + 0.09 * j, 1.02 + 0.3 * (k // 5) + 0.055 * (j % 2), -2.42 + 0.06 * r.random()) for k in range(20) for j in range(3) if r.random() < 0.8]
+                m.add('stone-cloth-cream', scatter(geo(turn(tkit.cylinder(0.034, 0.36, (0, 0, 0), 8), 'x', 90)), rolls))
+            else:
+                m.add('stone-clay', [geo(move(props.amphora_shape(0.62), u - ow / 2 + 0.4 + 0.34 * k, 0.88, -2.25)).xf(F) for k in range(3)])
+    for mat, g, at in (('stone-cloth-brown', ham, hams), ('stone-rope', string, strings), ('stone-bronze', pan, pans), ('stone-rope', basket, baskets)):
+        if at:
+            m.add(mat, scatter(g, at))
+    if herbs:                                                       # bunches of herbs, heads down
+        m.add('stone-sprig-olive', scatter(flora.card(), [H @ tkit.rot('x', 180 + 12 * math.sin(5 * j)) @ np.diag([0.42, 0.42, 0.42, 1.0]) @ tkit.rot('y', 60 * j) for H in herbs for j in range(3)]))
 
 
 def drains(m, name):
@@ -171,9 +194,10 @@ def porch():
         m.add('stone-marble', geo(join(block(-1.05, 1.05, 0.85, 1.05, 0, 0.24, bevel=0.02), block(-0.95, -0.72, 1.05, 4.1, 0, 0.17, bevel=0.02), block(0.72, 0.95, 1.05, 4.1, 0, 0.17, bevel=0.02),
                                        block(-1.05, 1.05, 4.1, 4.36, 0, 0.22, bevel=0.02), prism([(-1.12, 4.36), (1.12, 4.36), (0, 4.95)], 0, 0.24, 'z', 0.02))).xf(G))
         m.add('stone-dado', geo(block(-0.72, 0.72, 1.05, 4.1, 0, 0.03, bevel=0)).xf(G))
-        body = join(tube([(0, 1.12, 0.03), (0.03, 1.9, 0.05), (0, 2.5, 0.06), (0, 2.95, 0.05), (0, 3.12, 0.05)], [0.34, 0.27, 0.27, 0.32, 0.12], 12), ball(0.17, (0, 3.36, 0.08), 2, (0.9, 1.15, 0.9)),
+        body = join(tube([(0, 1.12, 0.03), (0.03, 1.9, 0.05), (0, 2.5, 0.06), (0, 2.95, 0.05), (0, 3.12, 0.05)], [0.34, 0.27, 0.27, 0.32, 0.12], 12), ball(0.15, (0, 3.36, 0.09), 2, (0.86, 1.15, 0.95)), ball(0.165, (0, 3.43, 0.045), 1, (1.0, 0.95, 1.0)), ball(0.085, (0, 3.24, 0.165), 1, (0.95, 1.15, 0.8)), block(-0.02, 0.02, 3.33, 3.42, 0.2, 0.262, bevel=0.008), block(-0.075, 0.075, 3.42, 3.445, 0.19, 0.235, bevel=0.008),
                     tube([(-0.3, 2.95, 0.07), (-0.44, 2.5, 0.12), (-0.3, 2.12, 0.2)], [0.09, 0.075, 0.055], 7), tube([(0.3, 2.95, 0.07), (0.5, 2.75, 0.12), (0.52, 3.25, 0.12)], [0.09, 0.075, 0.055], 7),
-                    *[tube([(-0.26 + 0.13 * k, 2.9, 0.24 - 0.05 * abs(k - 2)), (-0.2 + 0.1 * k, 2.2, 0.28 - 0.04 * abs(k - 2)), (-0.3 + 0.15 * k, 1.14, 0.3 - 0.06 * abs(k - 2))], 0.035, 5) for k in range(5)])
+                    *[tube([(0.27 - 0.03 * k, 2.98 - 0.02 * k, 0.17 + 0.02 * k), (0.08 - 0.05 * k, 2.55 - 0.07 * k, 0.33), (-0.26, 2.24 - 0.10 * k, 0.24)], 0.028, 5) for k in range(4)],             # the cloak, over one shoulder and round to the other hip
+                    *[tube([(-0.24 + 0.08 * k, 2.1 - 0.03 * (k % 3), 0.27 - 0.012 * (k - 3) ** 2), (-0.27 + 0.09 * k, 1.6, 0.31 - 0.014 * (k - 3) ** 2), (-0.32 + 0.107 * k, 1.13, 0.33 - 0.016 * (k - 3) ** 2)], [0.02, 0.03, 0.036], 5) for k in range(7)])
         m.add('stone-marble', geo(body).xf(G))
         m.add('stone-bronze', geo(tube([(0.52, 1.15, 0.16), (0.52, 3.95, 0.16)], 0.02, 6)).xf(G))
     for s in (-1, 1):                                                   # a bronze lamp on chains between the inner columns
@@ -189,23 +213,55 @@ def basin():
     """The fountain's masks: a lion's head on each face of the basin, spouting."""
     m = tkit.Model('detail-basin')
     d = 3.55 * math.cos(TAU / 16) + 0.12
-    mane = [prism([(-0.05, 0.08), (0.05, 0.08), (0.035, 0.2), (0.0, 0.255 - 0.03 * (k % 2)), (-0.035, 0.2)], -0.02, 0.035 + 0.02 * (k % 2), 'z') for k in range(13)]
-    for k, lock in enumerate(mane):
-        turn(lock, 'z', 360.0 * k / 13, (0, 0, 0))
+    mane = []                                                           # two rings of locks, each a curl that lies over the next
+    for ring, (n, at_, z0, size) in enumerate(((8, 0.135, 0.006, 0.082), (9, 0.118, 0.052, 0.046))):
+        for k in range(n):
+            mane.append(turn(ball(size, (0, at_ + 0.012 * (k % 2), z0), 2 if ring == 0 else 1, (0.86, 1.12, 0.60)), 'z', 360.0 * (k + 0.5 * ring) / n, (0, 0, 0)))
+    mane += [tube([(s * 0.1, 0.075, 0.085), (s * 0.055, 0.092, 0.128), (s * 0.012, 0.06, 0.14)], [0.016, 0.024, 0.016], 5) for s in (-1, 1)]      # the brows
+    mane += [tube([(s * 0.012, -0.045, 0.19), (s * 0.05, -0.05, 0.18), (s * 0.085, -0.075, 0.13)], [0.014, 0.024, 0.01], 5) for s in (-1, 1)]   # and the lip
     lion = geo(join(ball(0.135, (0, 0.01, 0.03), 2, (1, 1.12, 0.75)), ball(0.075, (0, -0.055, 0.125), 2, (1.15, 0.85, 0.9)), ball(0.028, (0, -0.01, 0.185), 1, (1.3, 0.8, 1)), block(-0.035, 0.035, -0.02, 0.09, 0.08, 0.15, bevel=0.01),
                     *[ball(0.034, (s * 0.062, 0.06, 0.1), 1, (1.3, 0.7, 1)) for s in (-1, 1)], *[ball(0.04, (s * 0.115, 0.12, 0.04), 1, (1, 1, 0.6)) for s in (-1, 1)], *mane))
     at = [place(0, 0, 55.0, 360.0 * k / 8) @ shift(0, 0.76, d) for k in range(8)]
     m.add('stone-travertine', scatter(lion, at))
-    fall = geo(tube([(0, -0.06, 0.2), (0, -0.09, 0.32), (0, -0.2, 0.42), (0, -0.4, 0.48)], [0.018, 0.02, 0.018, 0.014], 5))
-    m.add('lit-water', scatter(fall, at))
+    # what each spouts: three lengths of a curve, head to tail, and the splash where it lands; and a splash under each thread from the bowls
+    arc = [(-0.06, 0.2), (-0.075, 0.31), (-0.17, 0.42), (-0.415, 0.51)]
+    runs = []
+    for M in at:
+        for (ya, za), (yb, zb) in zip(arc, arc[1:]):
+            d = np.array([0.0, ya - yb, za - zb])                       # a card grows up: from its lower end back toward the mouth
+            L = float(np.linalg.norm(d))
+            B = np.eye(4)
+            B[:3, 0], B[:3, 1], B[:3, 2], B[:3, 3] = (0.085, 0, 0), d * (1 + 0.012 / L), np.cross((1.0, 0, 0), d / L) * 0.085, (0, yb, zb)
+            runs.append(M @ B)
+    m.add('lit-spray', scatter(flora.card(1.0), runs))
+    r = tkit.rng('splash')
+    drops = [M @ place(0, -0.44, 0.52, 40 * k) @ np.diag([0.3, 0.17, 0.3, 1.0]) for M in at for k in range(2)]
+    for rr, y, n in ((2.24, 0.965, 40), (1.33, 3.0, 20)):
+        drops += [place(rr * math.sin(a), y, 55.0 + rr * math.cos(a), 180 * r.random()) @ np.diag([0.34, 0.22, 0.34, 1.0]) for a in [TAU * k / n for k in range(n)]]
+    m.add('lit-splash', scatter(flora.card(1.0), drops))
+    return m
+
+
+def open_ground(x, z):
+    """Off the paving, the houses and the Workshop: where grass may grow."""
+    return not (abs(x) < 27.3 and z > 32.3 or abs(x) < 13.4 or abs(abs(x) - 32.4) < 5.6 and z > 32.3 or abs(abs(x) - 36) < 1.2 and z < 33.2)
+
+
+def shrine_lamp():
+    """A lamp in the little temple's porch: after hours its front was a black shape."""
+    m = tkit.Model('detail-shrine')
+    G = place(16.0, 0, 89.0, 180) @ shift(0, 5.0, 1.9)
+    m.add('stone-bronze', geo(join(lathe([(0, 0.0), (0.1, 0.0), (0.26, 0.08), (0.3, 0.16), (0.1, 0.1), (0, 0.1)], 12), tube([(0, 0.1, 0), (0, 2.2, 0)], 0.016, 4))).xf(G))
+    m.add('lit-lamp', scatter(geo(lathe([(0, 0), (0.026, 0.02), (0.022, 0.06), (0, 0.12)], 6)), [G @ place(0.27 * math.sin(TAU * k / 5), 0.16, 0.27 * math.cos(TAU * k / 5)) for k in range(5)]), 'night')
+    m.light((G @ np.array([0, 0.1, 0, 1.0]))[:3], 'lit-lamp', 143.0, 0.2, 'night')
     return m
 
 
 def weeds():
-    """Grass where nobody treads: along the feet of the walls, round the fountain's lowest step, and over the open ground."""
+    """What grows and lies where nobody treads: along the feet of the walls, round the fountain's lowest step, and over the open
+    ground, where it is grass in drifts, low scrub, stones, and a kerb where the paving stops."""
     m = tkit.Model('detail-green')
     r = tkit.rng('weeds')
-    tuft = flora.spray(5, 0.075, 0.75, 'grass')
     small, big = [], []
     for name in FRONTS:
         F, w, bays = front_of(name)
@@ -213,24 +269,101 @@ def weeds():
             u = r.random() * w
             if bays[int(u / w * len(bays))]['kind'] == 'arch' and r.random() < 0.8:
                 continue
-            small.append(F @ place(u, 0.0, 0.13 + 0.09 * r.random(), r.random() * 360, 0.09 + 0.15 * r.random()))
+            small.append(F @ place(u, 0.0, 0.13 + 0.09 * r.random(), r.random() * 360, 0.12 + 0.17 * r.random()))
     for _ in range(46):
         a = r.random() * TAU
-        small.append(place(5.02 * math.sin(a), 0, 55 + 5.02 * math.cos(a), r.random() * 360, 0.07 + 0.08 * r.random()))
-    while len(big) < 760:
-        x, z = r.uniform(-42, 42), r.uniform(14, 78)
-        inside = abs(x) < 27.4 and z > 32.6 or abs(x) < 13.2 or abs(abs(x) - 32.4) < 5.6 and z > 32.4
-        patch = math.sin(x * 0.31 + 1.0) + math.sin(z * 0.27 + 0.6 * x * 0.2) + 1.2 * r.random()
-        if not inside and patch > 0.75:
-            big.append(place(x, -0.05, z, r.random() * 360, (0.12 + 0.34 * r.random() ** 2) * (1.0 if patch > 1.2 else 0.7)))
+        small.append(place(5.02 * math.sin(a), 0, 55 + 5.02 * math.cos(a), r.random() * 360, 0.09 + 0.1 * r.random()))
+    while len(big) < 640:
+        x, z = r.uniform(-56, 54), r.uniform(-4, 80)
+        if not open_ground(x, z) or math.hypot(x, z) < 17.5:
+            continue
+        drift = 0.5 * math.sin(x * 0.31 + 1.0) + 0.5 * math.sin(z * 0.27 + 0.12 * x) + 0.35 * math.sin(x * 0.9 - z * 0.7)
+        edge = min(abs(z - 32.3), 9.0 if abs(x) < 27 else abs(abs(x) - 27.0), abs(x + 62), abs(x - 56)) < 1.0
+        if drift + 1.5 * r.random() > (0.5 if edge else 0.95) and (abs(x) < 44 or r.random() < 0.5):
+            big.append(place(x, -0.05, z, r.random() * 360) @ np.diag([0.5 + 0.35 * r.random(), 0.2 + 0.42 * r.random() ** 2, 0.5, 1.0]))
+    for _ in range(230):                                                # and thick along the foot of the town's walls, which stood on a ruled line
+        if r.random() < 0.6:
+            x, z = -62.6 + 0.8 * r.random(), r.uniform(-20, 80)
+        else:
+            x, z = 56.4 - 0.9 * r.random(), r.uniform(5, 82)
+        big.append(place(x, -0.05, z, r.random() * 360) @ np.diag([0.8 + 0.7 * r.random(), 0.4 + 0.7 * r.random(), 0.8, 1.0]))
+    m.add('stone-blade-grass', scatter(flora.card(1.0), small + big))
     stones = []
-    while len(stones) < 260:
-        x, z = r.uniform(-42, 42), r.uniform(14, 78)
-        if not (abs(x) < 27.4 and z > 32.6 or abs(x) < 13.2 or abs(abs(x) - 32.4) < 5.6 and z > 32.4):
-            q = 0.03 + 0.10 * r.random() ** 3
-            stones.append(place(x, -0.45, z, r.random() * 360) @ np.diag([q * 1.4, q * 0.8, q, 1.0]))
+    while len(stones) < 420:
+        x, z = r.uniform(-50, 50), r.uniform(4, 78)
+        if open_ground(x, z) and math.hypot(x, z) > 16.6:
+            q = 0.03 + 0.15 * r.random() ** 4
+            stones.append(place(x, -0.05, z, r.random() * 360) @ np.diag([q * 1.4, q * 0.8, q, 1.0]))
     m.add('stone-tufa', scatter(geo(ball(1.0, (0, 0.2, 0), 1)), stones))
-    m.add('stone-leaf-olive', scatter(tuft, small + big))
+    shrubs = []
+    for k, (x, z) in enumerate(((-17.2, 28.6), (-30.4, 25.8), (-40.5, 30.2), (-33, 19.5), (17.6, 29.4), (28.6, 26.2), (39.6, 29.6), (33.2, 19.0), (-44, 21), (44, 24), (-19.0, 19.5), (18.6, 20.6), (-48, 34), (48, 36), (41, 47), (-42, 44))):
+        s = 0.42 + 0.34 * r.random()
+        lumps = [(x + s * 0.8 * math.sin(2.1 * j + k), s * (0.5 + 0.15 * j), z + s * 0.8 * math.cos(2.1 * j + k), s * (0.75 + 0.2 * r.random()), 0.85) for j in range(3)]
+        shrubs += flora.foliage(lumps, 72, 0.44, ('scrub', k), n=1).mats
+    m.add('stone-sprig-box', scatter(flora.card(n=1), shrubs))
+    kerb = []
+    for s in (-1, 1):
+        x = 13.35
+        while x < 26.7:
+            L = 0.7 + 0.6 * r.random()
+            if not 23.8 < x + L / 2 < 24.9:                             # the inlaid line crosses here on neither side, but the footpath's gate does
+                kerb.append(place(s * (x + L / 2), 0.02 - 0.03 * r.random(), 32.52 + 0.03 * r.random(), 2.0 * (r.random() - 0.5)) @ np.diag([L - 0.02, 1.0, 1.0, 1.0]))
+            x += L
+    m.add('stone-travertine', scatter(geo(block(-0.5, 0.5, -0.25, 0.05, -0.15, 0.15, bevel=0.02)), kerb))
+    return m
+
+
+def hillside():
+    """The near hills' trees, on the slope backdrop.py builds (the numbers are its own): woods in the folds, trees in lines along the
+    field edges, and a few farms. Cards all of them, seen from a hundred and fifty metres and more."""
+    m = tkit.Model('detail-hills')
+    r = tkit.rng('hills')
+    n, r1 = 44, 285.0
+    crest = [12 + 22 * (0.5 + 0.3 * math.sin(3 * TAU * i / n + 2.1) + 0.2 * math.sin(7 * TAU * i / n + 4.2)) for i in range(n)]
+    foot = [205 * (1 + 0.05 * math.sin(5 * TAU * i / n + 2.1)) for i in range(n)]
+
+    def on(a, t):
+        """Where the slope is at bearing a (in turns) and t of the way up it, in the site's own frame."""
+        i, f = int(a * n) % n, a * n % 1.0
+        j = (i + 1) % n
+
+        def rows(k):
+            return [(foot[k], -0.5), ((foot[k] + r1) / 2, crest[k] * (0.72 if k % 2 else 0.6)), (r1, crest[k])]
+        A, B = rows(i), rows(j)
+        s = min(1, int(t * 2))
+        g = t * 2 - s
+        d, y = [(A[s][c] * (1 - g) + A[s + 1][c] * g) * (1 - f) + (B[s][c] * (1 - g) + B[s + 1][c] * g) * f for c in (0, 1)]
+        return d * math.sin(TAU * a), y, 50 + d * math.cos(TAU * a)
+    trees = []
+
+    def tree(a, t, size, slim=1.0):
+        x, y, z = on(a % 1.0, min(0.985, max(0.02, t)))
+        trees.append(place(x, y - 0.7, z, math.degrees(math.atan2(-x, 50 - z)) + 24 * (r.random() - 0.5)) @ np.diag([size * 1.15 * slim, size, size * 1.15 * slim, 1.0]))
+    for _ in range(2600):
+        a, t = r.random(), r.random()
+        wood = math.sin(TAU * a * 5 + 1.0) + math.sin(TAU * a * 13 + 4.0 * t) + 0.8 * math.sin(TAU * a * 31 + 9 * t) + 0.5 * t
+        if wood > 0.95 + 0.7 * r.random():
+            tree(a, t, 5.0 + 4.5 * r.random())
+    for k in range(46):                                                 # lines of trees between fields: some along the slope, some up it
+        a, t = r.random(), 0.08 + 0.8 * r.random()
+        for j in range(10 + int(10 * r.random())):
+            tree(a + (0.0042 * j if k % 3 else 0.0006 * j), t + (0.006 * j if k % 3 else 0.045 * j) * (1 if k % 2 else -1), 3.6 + 2.2 * r.random(), 0.45 if k % 4 == 0 else 1.0)
+    for k in range(300):                                                # scrub and trees along the foot, where the slope starts
+        tree(k / 300 + 0.004 * (r.random() - 0.5), 0.012 + 0.05 * r.random(), 2.6 + 4.2 * r.random() ** 2, 1.2)
+    while len(trees) < 950:                                            # the flat country between the walls and the slope
+        a, d = r.random() * TAU, 62 + 140 * r.random() ** 1.3
+        x, z = d * math.sin(a), 50 + d * math.cos(a)
+        if -66 < x < 63 and -38 < z < 156 or math.sin(x * 0.06) + math.sin(z * 0.05 + 2) + 1.3 * r.random() < 0.45:
+            continue
+        size = 2.2 + 5.5 * r.random() ** 1.5
+        trees.append(place(x, -0.35, z, math.degrees(math.atan2(-x, 50 - z)) + 20 * (r.random() - 0.5)) @ np.diag([size * 1.2, size, size * 1.2, 1.0]))
+    m.add('stone-crown-far', scatter(flora.card(1.0), trees))
+    farms = []
+    for a in (0.075, 0.16, 0.262, 0.345, 0.43, 0.548, 0.66, 0.79, 0.905):
+        x, y, z = on(a, 0.35 + 0.35 * r.random())
+        farms.append(place(x, y - 1.0, z, math.degrees(math.atan2(-x, 50 - z)) + 50 * (r.random() - 0.5), 0.9 + 0.35 * r.random()))
+    m.add('stone-plaster', scatter(geo(join(block(-6, 6, 0, 5.2, -3.4, 3.4, bevel=0), block(6, 10.5, 0, 3.6, -2.6, 2.6, bevel=0))), farms))
+    m.add('stone-tile', scatter(geo(join(prism([(-3.9, 5.1), (3.9, 5.1), (0, 7.0)], -6.4, 6.4, 'x'), prism([(-3.0, 3.5), (3.0, 3.5), (0, 5.0)], 6.0, 10.9, 'x'))), farms))
     return m
 
 
@@ -263,5 +396,5 @@ def forecourt():
         elif name == 'schola':
             ivy(m, name, 0.7, 2.2, 3.6, 140, 5)
         out.append((m, group))
-    out += [(porch(), 'porch'), (basin(), 'middle'), (weeds(), 'green')]
+    out += [(porch(), 'porch'), (basin(), 'middle'), (weeds(), 'green'), (hillside(), 'hills'), (shrine_lamp(), 'south')]
     return out

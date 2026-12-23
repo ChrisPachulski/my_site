@@ -29,7 +29,7 @@ B = {'kind': 'blank'}
 # name: (w, d, centre x, centre z, yaw, front bays, options)
 HOUSES = {
     'row-west':   (37.0, 12.0, -32.6, 56.2, 90, [A, A, A, A, A, A], dict(awnings=range(6), plaster='stone-plaster-ochre', dormers=4, chimneys=3)),
-    'smithy':     (14.0, 12.0, 32.6, 44.0, 270, [Wd, dict(A0, w=3.4, spring=2.3), D], dict(plaster='stone-plaster-rose', dormers=2, chimneys=1, day_roof='hip')),
+    'smithy':     (14.0, 12.0, 32.6, 44.0, 270, [Wd, dict(A0, w=3.4, spring=2.3), D], dict(plaster='stone-plaster-rose', dormers=2, chimneys=1, day_roof='hip', unlit=(2,))),
     'counting':   (13.2, 12.0, 32.6, 58.4, 270, [Wd, dict(A0, w=3.2), Wd], dict(plaster='stone-plaster', dormers=2, chimneys=1)),
     'bakery':     (13.6, 12.0, 32.6, 72.2, 270, [A, D, A], dict(plaster='stone-plaster-ochre', dormers=2, chimneys=2, awnings=(0,), awning_mat='stone-cloth-cream')),
     'schola':     (21.2, 14.0, -16.0, 87.6, 180, [Wd, Wd, dict(A0, w=2.4, spring=2.2), Wd, Wd], dict(plaster='stone-plaster', dormers=3, chimneys=1, lanterns=False, jet=0.0, day_roof='gable_x', day_pitch=20)),
@@ -103,9 +103,9 @@ def town():
     put(once('oven', props.oven), place(*face(270, 32.6, 72.2, 6.0, -5.6, 2.2), 270))
     put(once('tavern-table', lambda: props.table_set(1.5, 0.9, 3, 'tavern')), place(-23.6, 0, 47.4, 90))
     put(once('tavern-table2', lambda: props.table_set(1.3, 0.8, 2, 'tavern2')), place(-23.9, 0, 60.5, 80))
-    for sign, hname, u in (('amphora', 'row-west', -9.3), ('amphora', 'row-west', 9.3), ('hammer', 'smithy', 2.6), ('coin', 'counting', 2.6), ('loaf', 'bakery', 2.4), ('amphora', 'insula-e', 2.0), ('amphora', 'insula-w', -2.0)):
+    for sign, hname, u in (('amphora', 'row-west', -7.4), ('amphora', 'row-west', 5.3), ('hammer', 'smithy', -2.35), ('coin', 'counting', -2.25), ('loaf', 'bakery', 2.4), ('amphora', 'insula-e', 2.0), ('amphora', 'insula-w', -2.0)):
         w, d, cx, cz, yaw = HOUSES[hname][:5]
-        put(once('sign-' + sign, lambda: props.hanging_sign(sign)), place(*face(yaw, cx, cz, d / 2, u, 0.0, 3.5), yaw))
+        put(once('sign-' + sign, lambda: props.hanging_sign(sign)), place(*face(yaw, cx, cz, d / 2, u, 0.0, 2.95 if hname == 'row-west' else 3.5), yaw))      # the row's hang on its piers, under the awnings
     for k, (x, z, yaw, cloth) in enumerate(STALLS):
         put(once('stall%d' % k, lambda: props.stall(k, cloth)), place(x, 0, z, yaw))
     put(once('cart', props.cart), place(-1.2, 0, 118.0, 180))

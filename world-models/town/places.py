@@ -325,7 +325,7 @@ def shrine():
                 tkit.mirror(rk, 'x')
             m.add('stone-marble', rk)
     sub = tkit.Model('sr')
-    parts.roof_tile(sub, -hx + 0.3, hx - 0.3, -hz + 0.6, zf - 0.4, py + 0.26, pitch=slope, style='gable_z', over=0.25, layer='shell', seed='shrine', antefix=True)
+    parts.roof_tile(sub, -hx + 0.3, hx - 0.3, -hz + 0.6, zf - 0.85, py + 0.26, pitch=slope, style='gable_z', over=0.25, layer='shell', seed='shrine', antefix=True)
     m.take(sub)
     wreath = lathe([(0.5, -0.07), (0.66, -0.07), (0.7, 0), (0.66, 0.07), (0.5, 0.07), (0.46, 0)], 20)
     turn(wreath, 'x', 90)

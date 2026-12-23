@@ -195,6 +195,7 @@ async function build(ctx, world) {
   const { THREE, rig, palette, mode, scene, content, sun, first, yieldEach } = ctx;
   const day = mode === 'day';
   const scenes = {};
+  const drawnMaps = (world.maps ??= detailMaps(ctx));                    // the same for both registers
   await Promise.all(files(mode).map(async (name) => {
     const path = pathOf(name);
     scenes[name] = path && (await rig.loadGlb(path, rawOf(name)));
@@ -281,10 +282,11 @@ async function build(ctx, world) {
 
   const tint = ([css, k]) => rig.color(css, k);
   const table = randoms(ctx);
+  const maps = await drawnMaps;
   const uniforms = {
-    vlTable: { value: table.texture }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
+    vlTable: { value: table.texture }, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
     vlShut: { value: rig.color(...OPEN[mode].shut) }, vlBody: { value: new Float32Array(BODIES * 4) }, vlBodyR: { value: new Float32Array(BODIES) },
-    vlTime: { value: 0 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
+    vlTime: { value: 0 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlStucco: { value: rig.color(TOWN['stone-drum'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
     vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
     vlLampAt: { value: new Float32Array(lights.length * 4) }, vlLampOf: { value: new Float32Array(lights.length * 4) }, vlCell: { value: lampGrid(lights) },
   };
@@ -294,10 +296,10 @@ async function build(ctx, world) {
     uniforms.vlLampOf.value.set([c.r, c.g, c.b, 1], i * 4);
   });
   const material = villageMaterial(ctx, mode, uniforms);
-  const cut = villageMaterial(ctx, mode, uniforms, { cut: true });
+  const materials = { material, cut: villageMaterial(ctx, mode, uniforms, { cut: true, smooth: ctx.renderer.getContextAttributes().antialias }), soft: villageMaterial(ctx, mode, uniforms, { soft: true }) };
   const many = [];
   for (const name of files(mode)) {
-    many.push(...lays(ctx, scenes[name], paint, material, cut, massOf));
+    many.push(...lays(ctx, scenes[name], paint, materials, massOf));
     await pace();
   }
   let depth = null;
@@ -314,6 +316,7 @@ async function build(ctx, world) {
   }
   for (const mesh of many) {
     mesh.userData.flat = mesh.userData.group === 'ground';
+    if (mesh.userData.soft) mesh.renderOrder = -10.4;                  // over the town and the clouds behind it, before the blind is taken out
     stood.add(mesh);
     still.triangles += (mesh.geometry.index.count / 3) * mesh.count;
     still.meshes += 1;
@@ -410,7 +413,7 @@ async function build(ctx, world) {
     village.seen = seen;
     // Nearest first, the ground under them last: what is hidden is then never shaded.
     for (const m of stood.children) m.userData.near = m.userData.flat ? 1e3 : eye.distanceTo((m.boundingSphere ?? m.geometry.boundingSphere).center) - (m.boundingSphere ?? m.geometry.boundingSphere).radius;
-    [...stood.children].sort((p, q) => p.userData.near - q.userData.near).forEach((m, i) => { m.renderOrder = -11 + i * 0.002; });
+    stood.children.filter((m) => !m.userData.soft).sort((p, q) => p.userData.near - q.userData.near).forEach((m, i) => { m.renderOrder = -11 + i * 0.002; });
     for (const m of blinds) m.visible = !out;
     // Outdoors the room is drawn only where the door shows it, except on a frame that draws its shadow maps.
     mask(walking && !shadows && eye.z > DOOR.to + 0.4 ? eye : null);
@@ -432,10 +435,44 @@ async function build(ctx, world) {
       apron.visible = true;
       if (sky) sky.value = 0;
       for (const mesh of many) mesh.dispose();
-      cut.dispose();
+      for (const m of Object.values(materials)) m.dispose();
       for (const f of figures) f.dispose();
     },
   };
+}
+
+// The six detail maps (world-models/town/detail_maps.py): one grey strip in the file, three to a texture here, a channel each.
+// Without the file every spot is the middle grey, and the surfaces are plainer.
+async function detailMaps({ THREE }) {
+  const N = 512;
+  const pixels = document.createElement('canvas');
+  pixels.width = N;
+  pixels.height = N * 6;
+  const g = pixels.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#808080';
+  g.fillRect(0, 0, N, N * 6);
+  try {
+    const res = await fetch(new URL('./detail.webp', import.meta.url));
+    if (!res.ok) throw new Error('detail.webp ' + res.status);
+    g.drawImage(await createImageBitmap(await res.blob()), 0, 0);
+  } catch (e) {
+    console.info('world: the village goes without its detail maps', e);
+  }
+  const from = g.getImageData(0, 0, N, N * 6).data;
+  return [0, 3].map((first) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = N;
+    const to = c.getContext('2d').createImageData(N, N);
+    for (let i = 0; i < N * N; i += 1) {
+      for (let k = 0; k < 3; k += 1) to.data[i * 4 + k] = from[(i + (first + k) * N * N) * 4];
+      to.data[i * 4 + 3] = 255;
+    }
+    c.getContext('2d').putImageData(to, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = 1000;                                          // three's RepeatWrapping
+    t.anisotropy = 8;
+    return t;
+  });
 }
 
 // Random numbers for the surfaces' noise (finish.js TABLED), drawn once: the second channel is the first, shifted.
@@ -482,7 +519,7 @@ function shadeOnce({ THREE, renderer, rig }, stood, uniforms, sun, [css, k]) {
   const target = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture: map });
   const only = new THREE.Scene();
   only.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  for (const m of stood.children) m.visible = CASTS.has(m.userData.group ?? m.name.slice('village-'.length));
+  for (const m of stood.children) m.visible = !m.userData.soft && CASTS.has(m.userData.group ?? m.name.slice('village-'.length));
   only.add(stood);
   const was = renderer.getRenderTarget();
   renderer.setRenderTarget(target);
@@ -559,22 +596,23 @@ function clouds({ THREE }, sun, table) {
     uniforms: { sun: { value: sun.clone().normalize() }, vlTable: { value: table.texture } },
     vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform vec3 sun; varying vec3 vAt;${TABLED}
-float puff(vec2 p) { float s = 0.0; float a = 0.5; for (int i = 0; i < 5; i++) { s += a * vlN2(p); p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.07 + 4.7; a *= 0.5; } return s; }
+float puff(vec2 p) { float s = 0.0; float a = 0.5; for (int i = 0; i < 5; i++) { float n = vlN2(p); s += a * (i < 2 ? n : 0.25 + abs(2.0 * n - 1.0) * 0.72); p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.13 + 4.7; a *= 0.52; } return s; }      // heaps, not smears: past the first two the noise is folded
 void main() {
   vec3 d = normalize(vAt);
-  vec2 p = d.xz / (d.y + 0.16) * vec2(1.15, 1.7) + 2.6;
+  vec2 p = d.xz / (d.y + 0.13) * 1.55 + 2.6;
   vec2 w = p + 0.55 * (vec2(vlN2(p * 0.9), vlN2(p * 0.9 + 31.0)) - 0.5);
   float body = puff(w);
   float cover = 0.545 + 0.07 * vlN2(p * 0.45 + 9.0);
-  float a = smoothstep(cover, cover + 0.17, body);
-  float lit = clamp(0.55 + 3.4 * (body - puff(w + normalize(sun.xz) * 0.12)), 0.0, 1.0);
-  vec3 c = mix(vec3(0.40, 0.47, 0.58), vec3(0.93, 0.91, 0.87), lit);
+  float a = smoothstep(cover, cover + 0.12, body);
+  float lit = clamp(0.62 + 3.2 * (body - puff(w + normalize(sun.xz) * 0.10)) - 0.5 * smoothstep(cover + 0.05, cover + 0.34, body), 0.0, 1.0);      // white at the edge toward the sun, grey where it is deep
+  vec3 c = mix(vec3(0.60, 0.63, 0.69), vec3(0.97, 0.95, 0.91), lit);
   float near = pow(max(dot(normalize(d.xz + 1e-4), normalize(sun.xz)), 0.0), 3.0) * exp(-d.y * 5.0);
   vec3 air = mix(mix(vec3(0.34, 0.50, 0.68), vec3(0.66, 0.62, 0.54), 0.5 * near), vec3(0.055, 0.17, 0.42), pow(clamp(d.y * 1.25, 0.0, 1.0), 0.62));   // the room's sky goes grey toward the ground
   float veil = mix(0.94, 0.72, smoothstep(0.0, 0.6, d.y)); a *= 0.84 * smoothstep(0.02, 0.16, d.y);
   float both = 1.0 - (1.0 - a) * (1.0 - veil);
   gl_FragColor = vec4((c * a + air * veil * (1.0 - a)) / both, both);
   #include <colorspace_fragment>
+  gl_FragColor.rgb += (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) - 0.5) / 160.0;      // so its blue does not go down in steps
 }`,
     blending: 5, blendSrc: 204, blendDst: 205,                        // three's CustomBlending, SrcAlphaFactor and OneMinusSrcAlphaFactor, which rig.js does not hand on
     side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false,

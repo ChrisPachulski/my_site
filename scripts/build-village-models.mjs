@@ -31,7 +31,8 @@ const FILES = {
 };
 // What a visitor fetches is the wire: the shell, a register's dressing and the backdrop. drawn counts a laid
 // piece every time it is laid, in one register.
-const BUDGET = { wire: 2000 * 1000, drawn: 600000 };                // wire: gzipped bytes a visitor fetches for one register
+const BUDGET = { wire: 2000 * 1000, maps: 300 * 1000, drawn: 600000 };   // wire: gzipped bytes a visitor fetches for one register, the detail maps among them
+const MAPS = path.join(ROOT, 'src', 'world', 'village', 'detail.webp');   // world-models/town/detail_maps.py makes it
 const PAINTED = /^(stone|lit|paint|glow)-[a-z][a-zA-Z0-9-]*$/;
 
 function blender() {
@@ -115,16 +116,19 @@ for (const [key, [name]] of Object.entries(FILES)) {
   for (const p of got[key].problems) { failed += 1; console.log('FAILED: ' + name + ': ' + p); }
 }
 for (const f of readdirSync(OUT)) if (!Object.values(FILES).some(([name]) => name + '.glb' === f)) { failed += 1; console.log('FAILED: ' + f + ' is nobody\'s: a visitor would never fetch it, and a build would still ship it'); }
+const maps = existsSync(MAPS) ? gzipSync(readFileSync(MAPS), { level: 9 }).length : Infinity;
+console.log('detail maps: ' + (maps / 1024).toFixed(0) + ' kB gzipped of ' + (BUDGET.maps / 1024).toFixed(0));
+if (maps > BUDGET.maps) { failed += 1; console.log('FAILED: the detail maps are missing or over their bytes'); }
 if (Object.keys(got).length === 4) {
   for (const mode of ['day', 'night']) {
     for (const a of CAST) if (!got[mode].names.includes('fig-' + a[mode].figure)) { failed += 1; console.log('FAILED: town-' + mode + ' has no fig-' + a[mode].figure + ' for ' + a.id); }
     const drawn = got.shell.drawn + got[mode].drawn + got.backdrop.drawn;
-    const wire = got.shell.wire + got[mode].wire + got.backdrop.wire;
+    const wire = got.shell.wire + got[mode].wire + got.backdrop.wire + maps;
     console.log(mode + ': ' + drawn + ' triangles of ' + BUDGET.drawn + ', a visitor fetches ' + (wire / 1024).toFixed(0) + ' kB of ' + (BUDGET.wire / 1024).toFixed(0));
     if (wire > BUDGET.wire) { failed += 1; console.log('FAILED: ' + mode + ' is over its bytes'); }
     if (drawn > BUDGET.drawn) { failed += 1; console.log('FAILED: ' + mode + ' is over its triangles'); }
   }
-  const all = Object.values(got).reduce((n, g) => n + g.wire, 0);
+  const all = Object.values(got).reduce((n, g) => n + g.wire, maps);
   console.log('both registers: ' + (all / 1024).toFixed(0) + ' kB gzipped');
 }
 if (failed) process.exit(1);

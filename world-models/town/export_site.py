@@ -181,7 +181,7 @@ def in_ground(M):
     return abs(M[0, 3]) <= 38.0 and M[2, 3] <= 101.0
 
 
-CUT = ('stone-frond', 'stone-sprig', 'lit-blaze', 'lit-fall')       # cards the shader cuts a shape out of: always laid, so each knows itself
+CUT = ('stone-frond', 'stone-sprig', 'stone-needle', 'stone-blade', 'stone-crown', 'lit-blaze', 'lit-fall', 'lit-spray', 'lit-splash')       # cards the shader cuts a shape out of: always laid, so each knows itself
 
 
 def tree_far(name, M):
@@ -222,7 +222,7 @@ def gather():
                 lay = only
             for g in geos:
                 if mat.startswith(CUT) and isinstance(g, tkit.Scattered) and tree_far(name, M):
-                    g = tkit.scatter(g.proto, [m @ np.diag([1.6, 1.3, 1.6, 1.0]) for m in g.mats[::3]])       # a tree nobody can walk up to: a third of its cards, larger
+                    g = tkit.scatter(g.proto, [m @ np.diag([1.9, 1.6, 1.9, 1.0]) for m in g.mats[::5]])       # a tree nobody can walk up to: a fifth of its cards, larger
                 if isinstance(g, tkit.Scattered) and len(g.mats) > 1:
                     proto = top_faces(g.proto) if name == 'ground' else showing(g.proto) if mat in ('stone-tile', 'stone-slate') else g.proto
                     for m in g.mats:
