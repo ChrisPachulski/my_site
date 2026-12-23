@@ -388,7 +388,7 @@ def drape(p, cloth, trunk, foot=0.13, tris=5600, sag=1.0):
         return ((r - 1) * np.minimum(ax, az) - deep * (0.014 + 0.022 * t) * s * creases(ring, 0.056, 1.0, 41, (1, 1, 1))) * 0.8
     m = 0.30 * s * b
     col = Field(lambda P: np.maximum(d(P), np.maximum(foot * s - P[:, 1] + 0.010 * s * np.sin(P[:, 0] * 25 / s), P[:, 1] - 1.12 * s)), [-m, foot * s - 0.02, -m], [m, 1.13 * s, m])
-    wrap = blend(0.05 * s, within(trunk.fat(0.036 * s), p.u('spine', Field(lambda P: ((P[:, 1] - 1.10) * 0.29 - (P[:, 0] + 0.19) * 0.37) / 0.47, [-1, 0.9, -1], [1, 1.6, 1])), 0.03 * s), p.u('chest', path([(0.150 * b, 1.420, -0.030), (0.085, 1.455, -0.050)], [0.062, 0.050])))
+    wrap = blend(0.05 * s, within(trunk.fat(0.036 * s), p.u('spine', Field(lambda P: ((P[:, 1] - 1.10) * 0.29 - (P[:, 0] + 0.19) * 0.37) / 0.47, [-1, 0.9, -1], [1, 1.6, 1])), 0.03 * s), p.u('chest', path([(0.142 * b, 1.412, -0.028), (0.080, 1.450, -0.045)], [0.050, 0.044])))
     laid = []
     # over the front: from the right hip up to the left shoulder, the inner ones short and tight, the outer ones deep
     for k in range(7):
@@ -412,20 +412,28 @@ def drape(p, cloth, trunk, foot=0.13, tris=5600, sag=1.0):
     hang = []
     for k in range(5):
         q = fore[0] + (fore[1] - fore[0]) * (0.08 + 0.17 * k) + np.array([0.012 * s * (k % 2), 0, 0])
-        e = np.array([q[0] + 0.02 * s, (0.46 + 0.05 * abs(k - 2)) * s, q[2] + 0.010 * s * (k % 2)])
-        hang.append(path(curve([q + [0.028 * s, 0.01, 0], (q + e) / 2 + [0.030 * s, 0, 0.012 * s * (-1) ** k], e], 4), [0.030 * s, 0.028 * s, 0.027 * s, 0.026 * s, 0.026 * s, 0.027 * s, 0.028 * s, 0.028 * s, 0.028 * s], ((1, 0, 0), 0.75)))
-    shoulder = path(curve([at(0.120, 1.455, 0.045), at(0.165, 1.470, -0.010), at(0.130, 1.440, -0.070)], 4), [0.044 * s] * 9)
-    arm = path([p.at('upperarm.L'), p.at('forearm.L')], [0.086 * s, 0.074 * s])
+        e = np.array([q[0] + 0.02 * s, (0.40 + 0.045 * k + 0.02 * (k % 2)) * s, q[2] + 0.010 * s * (k % 2)])      # cut on the slant
+        hang.append(path(curve([q + [0.028 * s, 0.01, 0], (q + e) / 2 + [0.030 * s, 0, 0.012 * s * (-1) ** k], e], 4), [v * s for v in (0.030, 0.027, 0.025, 0.024, 0.024, 0.024, 0.023, 0.021, 0.016)], ((1, 0, 0), 0.62)))
+    shoulder = path(curve([at(0.105, 1.440, 0.050), at(0.140, 1.448, -0.010), at(0.115, 1.428, -0.065)], 4), [0.034 * s] * 9)
+    top, elbow = p.at('upperarm.L'), p.at('forearm.L')
+    arm = path([top, elbow], [0.062 * s, 0.060 * s])
+    # the cloth lies on the shoulder it goes over: folds from the neck down the outside of the arm, falling in to the elbow
+    way = (elbow - top) / np.linalg.norm(elbow - top)
+    over = np.cross(way, [0.0, 0.0, 1.0])
+    over = over / np.linalg.norm(over) * (1 if over[0] > 0 else -1)
+    round_ = lambda t, a, r: top + (elbow - top) * t + (over * math.cos(a) + np.cross(way, over) * math.sin(a)) * r * s
+    sleeve_ = [path(curve([at(0.070 + 0.008 * k, 1.462 - 0.004 * k, 0.050 - 0.030 * k), round_(0.05, 1.15 - 0.55 * k, 0.062), round_(0.55, 1.25 - 0.50 * k, 0.064), round_(1.04, 1.5 - 0.42 * k, 0.050)], 5), [v * s for v in np.interp(np.linspace(0, 1, 16), [0, 0.35, 1], [0.012, 0.0165, 0.013])]) for k in range(5)]
+    laid += sleeve_
     base = blend(0.030 * s, col, wrap, under, back, shoulder, arm)
     flat = blend(0.030 * s, Field(lambda P: np.maximum(d(P, 0.0), P[:, 1] - 1.12 * s), col.lo, col.hi), wrap, under, back, shoulder, arm)
-    f = blend(0.014 * s, base, front)
+    f = blend(0.014 * s, base, front, *sleeve_)
     fall = blend(0.014 * s, lay, *hang)
     f = blend(0.018 * s, f, fall)
     f = carve(f, p.u('chest', ell((-0.030, 1.490, 0.030), (0.090, 0.085, 0.092))), 0.01)
     lines = ((lambda P: (foot + 0.030) * s - P[:, 1], 2.0),)
 
     def tint(P):                                                      # dark where one fold meets the next
-        high = np.maximum(flat.d(P), np.where(np.minimum(front.d(P), fall.d(P)) < 0.004 * s, 0.010 * s, -1.0))
+        high = np.maximum(flat.d(P), np.where(np.minimum(np.minimum(front.d(P), fall.d(P)), np.min([g.d(P) for g in sleeve_], axis=0)) < 0.004 * s, 0.010 * s, -1.0))
         near = np.sort(np.stack([g.d(P) for g in (*laid, *hang)]), axis=0)
         seam = np.clip(1.0 - (near[1] - near[0]) / (0.012 * s), 0, 1) * (near[0] < 0.012 * s)
         return np.clip(0.72 + 0.45 * np.clip(high / (0.016 * s), -1.5, 1) - 0.75 * seam, 0, 1)
@@ -439,16 +447,17 @@ def cloak(p, cloth, hem=0.30, tris=2600, hood=False):
     def d(P, deep=1.0, thick=True):
         y = P[:, 1] / s
         t = np.clip((1.44 - y) / (1.44 - hem), 0, 1)
-        ax, az = (0.160 * b + 0.150 * t + 0.05 * np.exp(-((y - 1.40) / 0.07) ** 2)) * s, (0.150 * b + 0.175 * t) * s
+        ax, az = (0.228 * b + 0.060 * t - 0.030 * np.exp(-((y - 1.44) / 0.05) ** 2)) * s, (0.150 * b + 0.135 * t) * s      # over the arms where they leave the shoulders
         a = np.arctan2(P[:, 0] / ax, P[:, 2] / az)
+        flute = 0.040 * np.clip(t * 1.7 - 0.05, 0, 1) * s * np.sin(a * 9 + 1.4 * np.sin(2 * a + 1.0) + 0.7 * t)      # it hangs in deep flutes, from the shoulders down
         ring = np.stack([np.sin(a) * 0.24, y * 0.08, np.cos(a) * 0.24], axis=1).astype(F32)
         r = np.sqrt((P[:, 0] / ax) ** 2 + ((P[:, 2] + 0.012 * s) / az) ** 2)
-        out = ((r - 1) * np.minimum(ax, az) - deep * (0.010 + 0.060 * t) * s * creases(ring, 0.070, 1.0, 61, (1, 1, 1))) * 0.8
+        out = ((r - 1) * np.minimum(ax, az) - deep * flute - deep * (0.010 + 0.022 * t) * s * creases(ring, 0.070, 1.0, 61, (1, 1, 1))) * 0.7
         return np.abs(out) - 0.0095 * s if thick else out
     m = 0.47 * s * b
     whole = Field(d, [-m, hem * s - 0.02, -m], [m, 1.47 * s, m])
     # open down the front, wider as it falls
-    gape = lambda P: P[:, 2] - (0.075 - 0.13 * np.clip((1.36 * s - P[:, 1]) / (0.5 * s), 0, 1)) * s
+    gape = lambda P: P[:, 2] - (0.120 - 0.235 * np.clip((1.38 * s - P[:, 1]) / (1.05 * s), 0, 1) ** 0.75 + 0.016 * np.sin(P[:, 1] * 8.5 / s)) * s
     f = within(whole, Field(lambda P: np.maximum(np.maximum(hem * s - P[:, 1], P[:, 1] - 1.41 * s), gape(P)), whole.lo, whole.hi), 0.006)
     yoke = blend(0.03 * s, p.u('chest', path(curve([(-0.175 * b, 1.415, -0.010), (-0.095, 1.462, 0.045), (0, 1.405, 0.118 * b)], 5), 0.034)), p.u('chest', path(curve([(0.175 * b, 1.415, -0.010), (0.095, 1.462, 0.045), (0, 1.405, 0.118 * b)], 5), 0.034)), p.u('chest', path(curve([(-0.18 * b, 1.410, -0.020), (0, 1.470, -0.085), (0.18 * b, 1.410, -0.020)], 5), 0.046)))
     if hood:                                                          # thrown back: a cowl round the nape
