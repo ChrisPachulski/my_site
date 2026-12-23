@@ -1,12 +1,16 @@
 // Builds what stands outside the south door: runs headless Blender over
-//   world-models/town/export_site.py            town-shell.glb, town-day.glb and town-night.glb, one process a file
+//   world-models/town/export_site.py            town-shell.glb, town-day.glb and town-night.glb, the forecourt, one process a file;
+//                                               and <id>-shell, -day and -night.glb, one process each other district (districts/<id>.py)
 //   world-models/village/arch/backdrop.py       backdrop.glb: the wall, the hills, the aqueduct
 // into public/world/village/, then checks each .glb: no Draco, no textures or UVs, the baked shade (COLOR_0)
 // on every primitive, material names the village can paint, every figure the plan names, and the budgets.
 //
 //   node scripts/build-village-models.mjs                  everything (about five minutes on an idle machine)
-//   node scripts/build-village-models.mjs day backdrop     only these
+//   node scripts/build-village-models.mjs day south        only these: shell, day and night are the forecourt's, south, east and west a district's three
 //   node scripts/build-village-models.mjs --check          only the checks, over what is built
+//
+// Entering walk mode fetches the forecourt; the other districts follow it. So there is a limit on that first entry, one on each district, and one
+// on the whole town, a register each.
 //
 // Blender comes from the BLENDER environment variable, else the platform's default install.
 // Exits 1 with a FAILED: line when Blender fails, a check fails or a budget is broken.
@@ -19,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { CAST } from '../src/world/village/plan.js';
 import { TOWN } from '../src/world/village/paint.js';
+import { DISTRICTS } from '../src/world/village/districts/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'world', 'village');
@@ -28,10 +33,16 @@ const FILES = {
   day: ['town-day', [TOWN_PY, '--', '--layers', 'day', '--out', OUT]],
   night: ['town-night', [TOWN_PY, '--', '--layers', 'night', '--out', OUT]],
   backdrop: ['backdrop', [path.join(ROOT, 'world-models', 'village', 'arch', 'backdrop.py'), '--', '--out', path.join(OUT, 'backdrop.glb')]],
+  ...Object.fromEntries(DISTRICTS.map(({ id }) => [id, [id + '-shell', [TOWN_PY, '--', '--district', id, '--out', OUT], [id + '-day', id + '-night']]])),
 };
+const NAMES = Object.values(FILES).flatMap(([name, , more = []]) => [name, ...more]);
 // What a visitor fetches is the wire: the shell, a register's dressing and the backdrop. drawn counts a laid
 // piece every time it is laid, in one register.
-const BUDGET = { wire: 2400 * 1000, maps: 300 * 1000, drawn: 700000 };   // wire: gzipped bytes a visitor fetches for one register, the detail maps among them
+const BUDGET = {
+  wire: { day: 2034 * 1024, night: 2108 * 1024 }, maps: 300 * 1000, drawn: 700000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened
+  districts: { south: { wire: 1000 * 1024, drawn: 480000 }, east: { wire: 800 * 1024, drawn: 260000 }, west: { wire: 800 * 1024, drawn: 180000 } },      // a register's, with room for the detail and the figures each has still to get
+  town: { wire: 6000 * 1000 },
+};
 const MAPS = path.join(ROOT, 'src', 'world', 'village', 'detail.webp');   // world-models/town/detail_maps.py makes it
 const PAINTED = /^(stone|lit|paint|glow)-[a-z][a-zA-Z0-9-]*$/;
 
@@ -55,7 +66,7 @@ function inspect(file) {
   const other = (json.extensionsUsed ?? []).filter((e) => e !== 'KHR_mesh_quantization');
   if (other.length) problems.push('extensions ' + other.join(', ') + ' (only quantized attributes, no Draco)');
   if ((json.images ?? []).length || (json.textures ?? []).length) problems.push('it carries textures (text and images stay on the canvas)');
-  const town = path.basename(file).startsWith('town-');
+  const town = path.basename(file) !== 'backdrop.glb';
   const part = {};
   let drawn = 0;
   for (const node of json.nodes ?? []) {
@@ -97,7 +108,7 @@ await Promise.all(run.map((key) => new Promise((done) => {
   child.on('error', (e) => { text += '\n' + e.message; });
   child.on('close', (code) => {
     const lines = text.split('\n');
-    const wrote = lines.find((l) => l.startsWith('WROTE '));
+    const wrote = lines.filter((l) => l.startsWith('WROTE ')).join('\n');
     if (code !== 0 || !wrote) {
       failed += 1;
       console.log('FAILED: ' + key + ': Blender exited ' + code + '\n' + lines.filter(Boolean).slice(-12).map((l) => '  ' + l).join('\n'));
@@ -108,25 +119,38 @@ await Promise.all(run.map((key) => new Promise((done) => {
 
 // Every built file, whether or not it was rebuilt now.
 const got = {};
-for (const [key, [name]] of Object.entries(FILES)) {
+for (const name of NAMES) {
+  const key = name.replace(/^town-/, '');
   const file = path.join(OUT, name + '.glb');
   if (!existsSync(file)) { failed += 1; console.log('FAILED: ' + name + '.glb is not built'); continue; }
   got[key] = inspect(file);
   console.log(name + ': ' + got[key].drawn + ' triangles drawn, ' + (statSync(file).size / 1024).toFixed(0) + ' kB, ' + (got[key].wire / 1024).toFixed(0) + ' kB gzipped');
   for (const p of got[key].problems) { failed += 1; console.log('FAILED: ' + name + ': ' + p); }
 }
-for (const f of readdirSync(OUT)) if (!Object.values(FILES).some(([name]) => name + '.glb' === f)) { failed += 1; console.log('FAILED: ' + f + ' is nobody\'s: a visitor would never fetch it, and a build would still ship it'); }
+for (const f of readdirSync(OUT)) if (!NAMES.some((name) => name + '.glb' === f)) { failed += 1; console.log('FAILED: ' + f + ' is nobody\'s: a visitor would never fetch it, and a build would still ship it'); }
 const maps = existsSync(MAPS) ? gzipSync(readFileSync(MAPS), { level: 9 }).length : Infinity;
 console.log('detail maps: ' + (maps / 1024).toFixed(0) + ' kB gzipped of ' + (BUDGET.maps / 1024).toFixed(0));
 if (maps > BUDGET.maps) { failed += 1; console.log('FAILED: the detail maps are missing or over their bytes'); }
-if (Object.keys(got).length === 4) {
+if (Object.keys(got).length === NAMES.length) {
   for (const mode of ['day', 'night']) {
     for (const a of CAST) if (!got[mode].names.includes('fig-' + a[mode].figure)) { failed += 1; console.log('FAILED: town-' + mode + ' has no fig-' + a[mode].figure + ' for ' + a.id); }
     const drawn = got.shell.drawn + got[mode].drawn + got.backdrop.drawn;
     const wire = got.shell.wire + got[mode].wire + got.backdrop.wire + maps;
-    console.log(mode + ': ' + drawn + ' triangles of ' + BUDGET.drawn + ', a visitor fetches ' + (wire / 1024).toFixed(0) + ' kB of ' + (BUDGET.wire / 1024).toFixed(0));
-    if (wire > BUDGET.wire) { failed += 1; console.log('FAILED: ' + mode + ' is over its bytes'); }
+    console.log(mode + ', the first entry: ' + drawn + ' triangles of ' + BUDGET.drawn + ', a visitor fetches ' + (wire / 1024).toFixed(0) + ' kB of ' + (BUDGET.wire[mode] / 1024).toFixed(0));
+    if (wire > BUDGET.wire[mode]) { failed += 1; console.log('FAILED: ' + mode + ' is over its bytes'); }
     if (drawn > BUDGET.drawn) { failed += 1; console.log('FAILED: ' + mode + ' is over its triangles'); }
+    const whole = { drawn, wire };
+    for (const { id, cast } of DISTRICTS) {
+      const most = BUDGET.districts[id];
+      for (const a of cast) if (!got[id + '-' + mode].names.includes('fig-' + a[mode].figure)) { failed += 1; console.log('FAILED: ' + id + '-' + mode + ' has no fig-' + a[mode].figure + ' for ' + a.id); }
+      const own = { drawn: got[id + '-shell'].drawn + got[id + '-' + mode].drawn, wire: got[id + '-shell'].wire + got[id + '-' + mode].wire };
+      console.log(mode + ', ' + id + ': ' + own.drawn + ' triangles of ' + (most?.drawn ?? 'no limit') + ', ' + (own.wire / 1024).toFixed(0) + ' kB of ' + (most ? (most.wire / 1024).toFixed(0) : 'no limit'));
+      if (!most || own.wire > most.wire || own.drawn > most.drawn) { failed += 1; console.log('FAILED: ' + id + ' is over its limits ' + mode + (most ? '' : ', having none (BUDGET.districts)')); }
+      whole.drawn += own.drawn;
+      whole.wire += own.wire;
+    }
+    console.log(mode + ', the whole town: ' + whole.drawn + ' triangles, ' + (whole.wire / 1024).toFixed(0) + ' kB of ' + (BUDGET.town.wire / 1024).toFixed(0));
+    if (whole.wire > BUDGET.town.wire) { failed += 1; console.log('FAILED: the whole town is over its bytes by ' + mode); }
   }
   const all = Object.values(got).reduce((n, g) => n + g.wire, maps);
   console.log('both registers: ' + (all / 1024).toFixed(0) + ' kB gzipped');

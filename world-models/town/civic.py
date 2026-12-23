@@ -357,8 +357,12 @@ def graph_line(width=0.34):
                     out.append(block(ax - w / 2, ax + w / 2, -0.02, 0.014, min(az, bz) - w / 2, 79.6, bevel=0))
                 return join(*out)
             return block(ax - w / 2, ax + w / 2, -0.02, 0.014, min(az, bz) - w / 2, max(az, bz) + w / 2, bevel=0)
-        top = 0.2 if az > 79.6 else 0.014                           # a branch crossing the kerb and the footway
-        return block(min(ax, bx) - w / 2, max(ax, bx) + w / 2, -0.02, top, az - w / 2, az + w / 2, bevel=0)
+        x0, x1 = min(ax, bx) - w / 2, max(ax, bx) + w / 2
+        if az < 79.6:
+            return block(x0, x1, -0.02, 0.014, az - w / 2, az + w / 2, bevel=0)
+        # a branch over the road, up the kerb and across the footway, and on over the earth
+        reach = [(max(x0, a), min(x1, b), top) for a, b, top in ((-2.2, 2.2, 0.085), (-4.3, -2.2, 0.175), (2.2, 4.3, 0.175), (-9.0, -4.3, 0.0)) if max(x0, a) < min(x1, b) - 0.05]
+        return join(*[block(a, b, -0.04, top, az - w / 2, az + w / 2, bevel=0) for a, b, top in reach])
     for seg_ in TRUNK:
         strips.append(strip(*seg_))
     for name, pts in BRANCHES.items():
@@ -373,7 +377,7 @@ def graph_line(width=0.34):
         if name in NODELESS:
             continue
         x, z = pts[-1]
-        lift = 0.19 if (z > 79.6 and name != 'gate') else (0.08 if name == 'gate' else 0.0)
+        lift = (0.19 if abs(x) < 4.3 else -0.01) if (z > 79.6 and name != 'gate') else (0.08 if name == 'gate' else 0.0)
         nodes.append(move(lathe([(0, -0.02), (0.55, -0.02), (0.55, 0.02), (0.45, 0.035), (0, 0.035)], 24), x, lift, z))
         m.anchor(name, x, 0, z)
     m.add('lit-node', nodes)
@@ -409,7 +413,7 @@ def ground():
     # the forecourt between the portico steps and the piazza, and the two side paths
     m.add('stone-paving', tkit.slab_grid(-13, 13, 31.2, 32.74, 0.0, 1 if web() else 18, 1 if web() else 2, joint=0.014, seed='fore'))
     for s in (-1, 1):
-        m.add('stone-paving-inset', tkit.slab_grid(s * 36 - 1.1, s * 36 + 1.1, 15.0, 33.0, 0.0, 2, 1 if web() else 20, joint=0.014, jitter=0.008, seed=('side', s)))
+        m.add('stone-paving-inset', tkit.slab_grid(s * 36 - 1.1, s * 36 + 1.1, 15.0, 33.5, 0.0, 2, 1 if web() else 20, joint=0.014, jitter=0.008, seed=('side', s)))
         m.add('stone-paving-inset', tkit.slab_grid(min(s * 26.6, s * 37.1), max(s * 26.6, s * 37.1), 33.5, 35.7, 0.0, 1 if web() else 11, 2, joint=0.014, jitter=0.008, seed=('side2', s)))
     # the cardo: road 4.4 m, kerbs, footways 1.8 m
     cz0, cz1 = 79.6, 151.5

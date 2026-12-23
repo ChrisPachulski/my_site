@@ -36,7 +36,7 @@ HOUSES = {
     'domus':      (17.0, 16.0, -12.3, 110.5, 90, [A, Wd, {'kind': 'round'}, Wd, A], dict(plaster='stone-plaster-ochre', floors=2, dormers=3, chimneys=2, awnings=(0,), night_floors=1)),
     'insula-w':   (15.0, 14.0, -11.3, 128.5, 90, [A, A, D, A], dict(plaster='stone-plaster-rose', floors=2, dormers=2, chimneys=1, night_floors=1, awnings=(1,), awning_mat='stone-cloth-cream')),
     'insula-e':   (15.0, 14.0, 11.3, 108.4, 270, [D, A, A, A], dict(plaster='stone-plaster-rose', floors=2, dormers=2, chimneys=2, awnings=(1, 2, 3), night_floors=1)),
-    'house-se':   (11.0, 11.0, 9.8, 144.6, 270, [D, A], dict(plaster='stone-plaster-ochre', dormers=1, chimneys=1)),
+    'house-se':   (11.0, 11.0, 9.8, 144.6, 270, [D, dict(A0, w=1.25, spring=2.1)], dict(plaster='stone-plaster-ochre', dormers=1, chimneys=1)),       # its second arch no wider than the gate's tower leaves it
 }
 
 TREES = {

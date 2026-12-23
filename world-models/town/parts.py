@@ -466,10 +466,10 @@ def _roof_body(m, w, d, cx, y, cz, over, pitch, style, layer, mat, soffit):
     body = geo(move(body, cx, y - drop, cz))
     m.add(soffit, body, layer)
     if SKIN and style in ('gable_x', 'gable_z', 'lean'):               # boards under the covering out to its ends: past the gable wall it was seen through from below
-        e, half = 0.05, a if style == 'gable_z' else b
+        e, half = 0.09, a if style == 'gable_z' else b
         line = [(-half, 0), (0, half * t), (half, 0), (half, -e), (0, half * t - e), (-half, -e)] if style != 'lean' else [(-half, 2 * half * t), (half, 0), (half, -e), (-half, 2 * half * t - e)]
         run = (-b + 0.05, b - 0.05, 'z') if style == 'gable_z' else (-a + 0.05, a - 0.05, 'x')
-        m.add(soffit, move(prism(line, *run), cx, y - 0.02, cz), layer)
+        m.add(soffit, move(prism(line, *run), cx, y + 0.02, cz), layer)
     if SKIN:                                                          # the slopes in the covering's own paint, just under it: what is left of a roof seen from afar
         m.add(mat, _slopes(body).at(0, 0.03, 0), layer)
 

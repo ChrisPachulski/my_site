@@ -66,7 +66,7 @@ SOUTH = 91.0                                                 # where the forecou
 STREET = {k: v for k, v in civic.BRANCHES.items() if v[0][1] >= 90}
 civic.TRUNK = [(0, 32.3), (0, 49.6)], [(0, 60.4), (0, SOUTH)]
 civic.BRANCHES = {k: v for k, v in civic.BRANCHES.items() if v[0][1] < 90}
-BESIDE = [('cart', 3.1, 83.7, 0, 1.0)] + [('cypress', sx * 28.4, z, 40 * z, 0.62) for sx in (-1, 1) for z in (32.2, 36.3)]
+BESIDE = [('cart', 3.3, 83.7, 0, 1.0)] + [('cypress', sx * 28.4, z, 40 * z, 0.62) for sx in (-1, 1) for z in (32.2, 36.3)]
 parts_.SKIN = True
 
 
@@ -316,6 +316,10 @@ def gather():
             continue
         if model.name == 'rotunda':
             rotunda_for_site(model)
+            # Its foot: the drum and the block stood 0.35 m over the ground, which nobody saw from the piazza.
+            model.add('stone-ashlar', tkit.lathe([(15.3, -0.6), (16.0, -0.6), (16.0, -0.16), (15.92, -0.08), (15.3, -0.08)], 96))
+            for s in (-1, 1):
+                model.add('stone-ashlar', tkit.block(min(s * 2.6, s * 11.55), max(s * 2.6, s * 11.55), -0.6, 0.0, 12.0, 19.0, bevel=0))
             tkit.LOD = 'web'                                            # the dome's sheets are seen edge-on from the piazza: the web's lathe under the boards' seams
             plain_dome = [g for g in civic.rotunda().parts[('shell', 'stone-lead')] if not isinstance(g, tkit.Scattered)]
             tkit.LOD = 'board'
@@ -333,7 +337,7 @@ def gather():
     people = cast_place.cast()
     shut = {'cart': props.cart(), 'cypress': flora.cypress(10, 1)}
     for name, x, z, yaw, scale in BESIDE:
-        take(shut[name], tkit.place(x, 0, z, yaw, scale), None, True)
+        take(shut[name], tkit.place(x, 0.14 if name == 'cart' else 0, z, yaw, scale), None, True)
     return pieces, lamps, people, take
 
 
@@ -728,7 +732,7 @@ def shaded(pieces, tree, seed):
         P = P @ M[:3, :3].T + M[:3, 3]
         N = N @ np.linalg.inv(M[:3, :3])
         K = np.zeros((len(P), 4))
-        K[:, 0], K[:, 1], K[:, 2], K[:, 3] = 255, 255, tone('%s-%s-%d' % (seed, mat, k), SPREAD.get(mat, 0.5)), 255
+        K[:, 0], K[:, 1], K[:, 2], K[:, 3] = 255, 255, tone('%s-%s-%d' % (seed, mat, k), SPREAD.get(mat, 0.5)) if name != 'rotunda' or mat != 'stone-ashlar' else 128, 255
         if mat.startswith('stone-timber'):
             K[:, 3], K[:, 2] = grain(P, vi, seed)
         if name not in PLAIN and not mat.startswith('lit-'):

@@ -39,13 +39,10 @@ def odeon():
     rb = R0 + tread * tiers
     m.add('stone-tufa', half_ring(rb, rb + 0.7, -0.1, rise * tiers + 1.2))
     m.add('stone-travertine', half_ring(rb - 0.06, rb + 0.76, rise * tiers + 1.2, rise * tiers + 1.36))
-    # radial stairs cut the tiers into wedges
+    # radial stairs cut the tiers into wedges: a half step before each tier
     for a in (-45, 0, 45):
-        st = []
-        for k in range(tiers * 2):
-            r0 = R0 + tread * k / 2
-            st.append(block(-0.45, 0.45, rise * (k / 2) - 0.02, rise * (k + 1) / 2, r0 - 0.02, r0 + tread / 2 + 0.02, bevel=0.01))
-        m.add('stone-paving-inset', geo(join(*st)).xf(place(0, 0.002, 0, a)))
+        st = [block(-0.45, 0.45, rise * k - 0.02, rise * (k + 0.5), R0 + tread * k - 0.42, R0 + tread * k + 0.03, bevel=0.012) for k in range(tiers)]
+        m.add('stone-travertine', geo(join(*st)).xf(place(0, 0, 0, a)))
     for s in (-1, 1):                                                 # the end walls (analemmata) with a ball finial
         w = block(-0.35, 0.35, -0.1, rise * tiers + 1.36, R0 - 0.2, rb + 0.7, bevel=0.03)
         wedge = prism([(R0 - 0.2, 0.9), (rb + 0.7, rise * tiers + 1.36), (rb + 0.7, -0.1), (R0 - 0.2, -0.1)], -0.35, 0.35, 'x', 0.03)
@@ -76,6 +73,7 @@ def odeon():
     ops = [{'u': SW / 2 + dx, 'w': w_, 'y0': SH, 'y1': SH + h_, 'arch': arch_} for dx, w_, h_, arch_ in ((-4.0, 1.5, 2.6, False), (0.0, 2.0, 2.3, True), (4.0, 1.5, 2.6, False))]
     G = shift(-SW / 2, 0, fz)
     m.add('stone-plaster', geo(parts.wall(SW, -0.1, FH, 0.8, ops)).xf(G))
+    m.add('stone-plaster', block(-SW / 2, SW / 2, -0.1, FH, fz - 1.02, fz - 0.905, bevel=0))      # its back, plain: the doors' dark stood out of it
     for o in ops:
         if o['arch']:
             parts.arch_dress(m, G, o, depth=0.5, mat='stone-marble')
@@ -133,7 +131,7 @@ def fold():
     stakes, weave = [], []
     for i in range(n):
         a = 360 * i / n
-        if abs(((a - gate_a + 180) % 360) - 180) < 9:
+        if abs(((a - gate_a + 180) % 360) - 180) < 8:
             continue
         s, c = math.sin(a * RAD), math.cos(a * RAD)
         h = 1.25 + 0.1 * math.sin(i * 2.3)
@@ -144,7 +142,7 @@ def fold():
         pts = []
         steps_ = n * 3
         for i in range(steps_ + 1):
-            a = (gate_a + 10 + (340) * i / steps_) * RAD
+            a = (gate_a + 8.2 + 343.6 * i / steps_) * RAD                 # from the one gatepost round to the other
             wob = 0.07 * math.sin(i * math.pi / 1.5 + j * math.pi)
             pts.append(((R + wob) * math.sin(a), 0.2 + 0.15 * j + 0.012 * math.sin(i * 0.7 + j), (R + wob) * math.cos(a)))
         weave.append(tube(pts, 0.022, 4))
@@ -165,7 +163,7 @@ def fold():
     sub.add('stone-plaster', geo(parts.wall(SW_, 0, 2.9, 0.4, [o])).xf(shift(-SW_ / 2, 0, SD_ / 2)))
     for yaw, ln, dist in ((90, SD_ - 0.8, SW_ / 2), (270, SD_ - 0.8, SW_ / 2), (180, SW_, SD_ / 2)):
         sub.add('stone-plaster', geo(parts.wall(ln, 0, 2.9, 0.4, [])).xf(place(0, 0, 0, yaw) @ shift(-ln / 2, 0, dist)))
-    sub.add('stone-dado', geo(block(-SW_ / 2 - 0.02, SW_ / 2 + 0.02, 0, 0.9, -SD_ / 2 - 0.02, SD_ / 2 + 0.02, bevel=0)))
+    sub.add('stone-dado', [block(-SW_ / 2 - 0.02, SW_ / 2 + 0.02, 0, 0.9, -SD_ / 2 - 0.02, SD_ / 2 - 0.42, bevel=0)] + [block(*sorted((s * 0.8, s * (SW_ / 2 + 0.02))), 0, 0.9, SD_ / 2 - 0.42, SD_ / 2 + 0.02, bevel=0) for s in (-1, 1)])
     sub.add('stone-dark', block(-SW_ / 2 + 0.4, SW_ / 2 - 0.4, 0, 2.9, -SD_ / 2 + 0.4, SD_ / 2 - 0.4, bevel=0))
     sub.add('stone-timber', geo(join(block(-0.95, -0.8, 0, 2.15, -0.1, 0.06, bevel=0.01), block(0.8, 0.95, 0, 2.15, -0.1, 0.06, bevel=0.01), block(-1.0, 1.0, 2.0, 2.18, -0.1, 0.08, bevel=0.01))).xf(shift(0, 0, SD_ / 2)))
     parts.roof_tile(sub, -SW_ / 2, SW_ / 2, -SD_ / 2, SD_ / 2, 2.9, pitch=24, style='hip', over=0.45, layer='day', seed='shed')
