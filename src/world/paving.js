@@ -1,33 +1,31 @@
 // The floor's stone, after the Pantheon's own (the board: village-refs' surfaces-floor-*): discs of granite and porphyry
 // set in squares of giallo antico, turn about with squares of veined marble in a porphyry band, in a ground of the veined
-// marble; one round field under the seal; a granite border along the wall. All of it is worked out from where a spot is, so
-// it costs no picture of its own, and the bays' floors run on in the same stone. It is polished: what stands round it shows
-// in it (mirror.js), sharper on the hard stones than on the worn. The seal and the commit graph lie on it as they
+// marble; one round field under the seal; a granite border along the wall. Which stone lies where is worked out from where a
+// spot is, and the bays' floors run on in the same paving; what is in each stone is cut out of four small maps (rig.js
+// FLOOR_MAPS, floor.webp, scripts/room-floor-maps.py), one a channel: veins in a net, veins in a run, crystals, wear. A vein is
+// kept as how deep inside it a spot is, a half at its edge, so it is cut sharp at any size, and a slab can be cut busy or quiet
+// out of the one block. It is polished: what stands round it shows in it (mirror.js), more in some slabs than in others.
+// A comment inside the shaders is written ${'' /* so */}, as in rig.js. The seal and the commit graph lie on it as they
 // were drawn (shell.js floorMask): inked by day, alight after hours, when they light the stone beside them.
 import { rig } from './engine.js';
 import { GROUND } from './mirror.js';
 
-const { THREE, color, LAMP_HIT, STONE_GLSL, STONE_MAPS, STONE_TABLE } = rig;
+const { THREE, color, LAMP_HIT, STONE_GLSL, STONE_MAPS, STONE_TABLE, FLOOR_MAPS } = rig;
 export * from './dome.js';
 export * from './mirror.js';                                         // one chunk of its own, fetched with the room's fonts (engine.js loadGround)
 
 export const PAVE = { module: 2.4, field: 3.75, border: 12.28 };     // metres: a square's side, the round field's radius, where the border starts
-// The floor's own four maps (floor.webp, scripts/room-floor-maps.py), one a channel: veins in a net, veins in a run, crystals, wear.
-// A vein is kept as how deep inside it a spot is, a half at its edge, so it is cut sharp at any size, and a slab can be cut
-// busy or quiet out of the one block.
-const FLOOR_MAPS = { value: rig.plain(0, 0, 77, 107) };                // no veins, no crystals, no wear
-await rig.loadMaps(new URL('./floor.webp', import.meta.url), 1024, FLOOR_MAPS);
 const f = (x) => { const s = String(x); return /[.e]/.test(s) ? s : s + '.0'; };
 
 const HEAD = (o) => `
 varying vec3 vPv;
 uniform sampler2D pvMask; uniform sampler2D pvContact; uniform sampler2D pvSeen;
 uniform vec4 pvSeenAt; uniform vec4 pvCardAt; uniform vec4 pvCard; uniform float pvCardSize;
-uniform vec3 pvTone[5]; uniform vec4 pvPolish; uniform vec4 pvInk; uniform vec3 pvSeal; uniform vec3 pvGlow; uniform vec3 pvSpill; uniform float pvShine; uniform float pvVein; uniform sampler2D pvStone; uniform float pvDeep;
+uniform vec3 pvTone[5]; uniform vec4 pvPolish; uniform vec4 pvInk; uniform vec3 pvSeal; uniform vec3 pvGlow; uniform vec2 pvSpill; uniform float pvShine; uniform float pvVein; uniform sampler2D pvStone; uniform float pvDeep;
 ${STONE_GLSL}
 vec3 pvTilt = vec3(0.0); float pvBlur = 0.0; float pvClear = 1.0; vec2 pvSlope = vec2(0.0); float pvGloss = 0.0; float pvM = 0.0; float pvOpen = 1.0; vec3 pvPaint = vec3(1.0);
-// Where a ray from the floor meets the room: the dome or the drum, and, through a mouth, the inside of a bay (deep; w is how
-// much of the ray goes in there, which runs from none to all over soft metres about the mouth's edge).
+${'' /* Where a ray from the floor meets the room: the dome or the drum, and, through a mouth, the inside of a bay (deep; w is how */}
+${'' /* much of the ray goes in there, which runs from none to all over soft metres about the mouth's edge). */}
 vec3 pvHit(vec3 p, vec3 r, float soft, out vec4 deep) {
   float a = max(dot(r.xz, r.xz), 1e-5); float b = dot(p.xz, r.xz); float c = dot(p.xz, p.xz) - ${f(o.R * o.R)};
   float t = (-b + sqrt(max(b * b - a * c, 0.0))) / a;
@@ -44,7 +42,7 @@ vec3 pvHit(vec3 p, vec3 r, float soft, out vec4 deep) {
     float t3 = r.y > 1e-4 ? (${f(o.bay.h)} - p.y) / r.y : 1e3;
     vec3 hb = p + r * min(t1, min(t2, t3));
     if (dot(hb.xz, n) > ${f(o.mouth.toFixed(3))}) deep.xyz = hb;
-    else if (within) deep.w = 0.0;                                       // back out of the mouth, into the room
+    else if (within) deep.w = 0.0;                                       ${'' /* back out of the mouth, into the room */}
   }
   if (h.y < ${f(o.wallTop)}) return h;
   const vec3 k = vec3(1.0, ${f((o.R / o.domeB).toFixed(4))}, 1.0);
@@ -52,7 +50,7 @@ vec3 pvHit(vec3 p, vec3 r, float soft, out vec4 deep) {
   float A = dot(d, d); float B = dot(q, d); float C = dot(q, q) - ${f(o.R * o.R)};
   return p + r * ((-B + sqrt(max(B * B - A * C, 0.0))) / A);
 }
-// The room's picture toward d from the middle of its floor (mirror.js FACES), lod levels blurred, never past its own part.
+${'' /* The room's picture toward d from the middle of its floor (mirror.js FACES), lod levels blurred, never past its own part. */}
 vec3 pvRoom(vec3 d, float lod) {
   vec3 a = abs(d); vec2 c; vec4 box; float n = pvSeenAt.x;
   if (d.y > max(a.x, a.z)) { c = vec2(-d.x, -d.z) / d.y * 0.5 + 0.5; box = vec4(2.0 * n, 0.0, n, n); }
@@ -60,23 +58,23 @@ vec3 pvRoom(vec3 d, float lod) {
   else { c = vec2(d.z * sign(d.x) / a.x * 0.5 + 0.5, d.y / a.x); box = vec4(n, d.x > 0.0 ? 0.0 : 0.5 * n, n, 0.5 * n); }
   vec2 pad = 0.5 * exp2(lod) / box.zw;
   vec3 s = textureLod(pvSeen, (box.xy + clamp(c, pad, 1.0 - pad) * box.zw) / pvSeenAt.yz, lod).rgb;
-  s = pow(s, vec3(pvDeep));                                            // off the screen, so about its square in light
-  // After hours a page of white words, blurred, is a pale block with nothing over it as pale: what has no colour gives less.
+  s = pow(s, vec3(pvDeep));                                            ${'' /* off the screen, so about its square in light */}
+  ${'' /* After hours a page of white words, blurred, is a pale block with nothing over it as pale: what has no colour gives less. */}
   float top = max(s.r, max(s.g, s.b)) + 1e-4;
   return pvDeep > 2.0 ? s * mix(0.14, 1.0, smoothstep(0.35, 0.85, 1.0 - min(s.r, min(s.g, s.b)) / top)) : s;
 }
-// Nine looks at it, one over another, each blurred enough to run into the next: a polish not quite true draws a light out
-// toward the eye. (Fewer, each blurred more, showed the picture's own coarse squares.)
+${'' /* Seven looks at it, one over another, each blurred enough to run into the next: a polish not quite true draws a light out */}
+${'' /* toward the eye. (Fewer, each blurred more, showed the picture's own coarse squares.) */}
 vec3 pvStreak(vec3 h, vec3 up, float lod) {
   vec3 sum = vec3(0.0); float all = 0.0; float l = max(lod - 0.7, 0.3);
-  for (int i = -4; i <= 4; i++) {
-    float k = float(i) * 0.3; float w = exp(-1.6 * k * k);
+  for (int i = -3; i <= 3; i++) {
+    float k = float(i) * 0.38; float w = exp(-1.6 * k * k);
     vec3 s = h + k * up; s.y = abs(s.y); s.xz += (mod(float(i), 2.0) - 0.5) * 0.28 * up.y * normalize(vec2(-h.z, h.x) + 1e-5);
     sum += w * pvRoom(s, l); all += w;
   }
   return sum / all;
 }
-// What the ray r from p meets, blurred.
+${'' /* What the ray r from p meets, blurred. */}
 vec3 pvMirror(vec3 p, vec3 r, float blur) {
   vec4 deep; vec3 h = pvHit(p, r, 0.35 + 6.0 * blur, deep);
   float t = distance(h, p);
@@ -87,7 +85,7 @@ vec3 pvMirror(vec3 p, vec3 r, float blur) {
     vec3 i = deep.xyz - vec3(0.0, 0.05, 0.0);
     seen = mix(seen, pvStreak(i, up, lod), deep.w);
   }
-  // The card, wherever it is turned: a picture of it, lit, on black.
+  ${'' /* The card, wherever it is turned: a picture of it, lit, on black. */}
   vec3 n = vec3(sin(pvCard.w), 0.0, cos(pvCard.w));
   float rn = dot(r, n);
   float tc = dot(pvCard.xyz - p, n) / (abs(rn) < 1e-4 ? 1e-4 : rn);
@@ -113,11 +111,11 @@ const PAVING = (o) => `
   float px = max(px2.x, px2.y) + 1e-5;
   float near = 1.0 - smoothstep(0.004, 0.016, px); float mid = 1.0 - smoothstep(0.02, 0.12, px);
   float r = length(p);
-  float kind = 0.0; float d; float id; vec2 lay = p; vec2 q0 = vec2(9.0); mat2 way = mat2(1.0); const mat2 over = mat2(0.0, 1.0, 1.0, 0.0);      // way: how lay turns with p
+  float kind = 0.0; float d; float id; vec2 lay = p; vec2 q0 = vec2(9.0); mat2 way = mat2(1.0); const mat2 over = mat2(0.0, 1.0, 1.0, 0.0);      ${'' /* way: how lay turns with p */}
   float yaw = floor(atan(p.x, -p.y) / 0.7853982 + 0.5) * 0.7853982;
   vec2 nn = vec2(sin(yaw), -cos(yaw)); vec2 ss = vec2(cos(yaw), sin(yaw));
   vec2 own = vec2(dot(p, ss), dot(p, nn) - ${f(o.mouth.toFixed(3))});
-  if (own.y > 0.0 && r > ${f(o.mouth.toFixed(3))}) {                                                // a bay, or the door's reveal: slabs in a granite border
+  if (own.y > 0.0 && r > ${f(o.mouth.toFixed(3))}) {                                                ${'' /* a bay, or the door's reveal: slabs in a granite border */}
     float e = min(${f(o.bay.w / 2)} - abs(own.x), min(own.y, nn.y > 0.9 ? 9.0 : ${f(o.bay.d)} - own.y));
     lay = own; way = mat2(ss.x, nn.x, ss.y, nn.y);
     if (e < 0.30) { kind = 3.0; d = min(abs(e - 0.30), 0.2); id = floor(own.x / 1.25) + yaw; }
@@ -130,7 +128,7 @@ const PAVING = (o) => `
     if (kind > 2.5) d = min(d, (0.5 - abs(fract(a / w) - 0.5)) * w);
     id = floor(a / w) + 40.0; lay = vec2(a, r); way = mat2(-p.y / r, p.x / r, p.x / r, p.y / r);
   } else if (r < ${f(PAVE.field)}) {
-    // The field: one great disc, its marble cut in wedges round the seal's centre, a porphyry fillet about it.
+    ${'' /* The field: one great disc, its marble cut in wedges round the seal's centre, a porphyry fillet about it. */}
     float e = ${f(PAVE.field)} - r;
     kind = e < 0.12 ? 2.0 : 0.0; d = min(abs(e - 0.12), e); id = 5.0;
     if (kind < 0.5) {
@@ -141,7 +139,7 @@ const PAVING = (o) => `
     vec2 g = p / ${f(PAVE.module)} + 0.5; vec2 c = floor(g); vec2 q = (fract(g) - 0.5) * ${f(PAVE.module)};
     float sq = max(abs(q.x), abs(q.y));
     float cell = c.x * 7.0 + c.y * 13.0 + 60.0;
-    if (sq >= 0.96) {                                                        // the ground between: bands one slab wide, a square slab where they cross
+    if (sq >= 0.96) {                                                        ${'' /* the ground between: bands one slab wide, a square slab where they cross */}
       vec2 e = floor(g + 0.5); vec2 a = abs(g - e) * ${f(PAVE.module)}; bool up = abs(q.x) >= 0.96;
       if (min(abs(q.x), abs(q.y)) >= 0.96) { d = 0.24 - max(a.x, a.y); id = e.x * 11.0 + e.y * 17.0 + 200.0; }
       else { float run = up ? q.y : q.x; d = min(0.24 - (up ? a.x : a.y), min(0.96 - abs(run), abs(run))); id = (up ? e.x * 19.0 + c.y * 23.0 : c.x * 29.0 + e.y * 31.0 + 0.5) + 400.0 + step(0.0, run) * 7.0; if (up) { lay = p.yx; way = over; } }
@@ -153,9 +151,9 @@ const PAVING = (o) => `
       if (sq < 0.72) {
         d = 0.72 - sq; id = cell; q0 = q; lay = q;
         if (mod(c.x, 2.0) < 0.5) { lay = q.yx; way = over; }
-        if (sbH2(vec2(cell, 9.0)) > 0.45) { d = min(d, abs(lay.y)); lay.y = abs(lay.y); }                   // two leaves of one block, opened like a book
+        if (sbH2(vec2(cell, 9.0)) > 0.45) { d = min(d, abs(lay.y)); lay.y = abs(lay.y); }                   ${'' /* two leaves of one block, opened like a book */}
       }
-      else {                                                                  // the band: long slabs butted square, two to a side
+      else {                                                                  ${'' /* the band: long slabs butted square, two to a side */}
         bool up = abs(q.y) < 0.72; vec2 b = up ? q.yx : q;
         kind = 2.0; d = min(min(0.96 - sq, abs(b.y) - 0.72), abs(b.x - 0.17));
         if (up) d = min(d, 0.72 - abs(b.x));
@@ -163,10 +161,10 @@ const PAVING = (o) => `
       }
     }
   }
-  if (r < ${f(PAVE.border)}) d = min(d, abs(r - ${f(PAVE.field)}) + step(r, ${f(PAVE.field)}));        // a slab ends at the field, and at the border
+  if (r < ${f(PAVE.border)}) d = min(d, abs(r - ${f(PAVE.field)}) + step(r, ${f(PAVE.field)}));        ${'' /* a slab ends at the field, and at the border */}
   if (own.y <= 0.0 || r < ${f(o.mouth.toFixed(3))}) d = min(d, abs(r - ${f(PAVE.border)}));
   {
-    // Here and there a piece let in where the slab had failed: another bit of the same stone.
+    ${'' /* Here and there a piece let in where the slab had failed: another bit of the same stone. */}
     float m1 = sbH2(vec2(id, 21.0)); float m2 = fract(m1 * 91.7);
     if (m1 > 0.76 && abs(q0.x) < 2.0) { vec2 e = abs(q0 - 0.75 * (vec2(m2, fract(m2 * 37.0)) - 0.5)) - vec2(0.06 + 0.12 * fract(m2 * 11.0), 0.045 + 0.08 * fract(m2 * 23.0)); float s = max(e.x, e.y); d = min(d, abs(s)); if (s < 0.0) id += 700.0; }
   }
@@ -174,15 +172,15 @@ const PAVING = (o) => `
   bool day = pvInk.a > 0.5;
   float rag = sbN2(p * 23.0 + id);
   d += ((sbN2(p * 17.0) - 0.5) * 0.0012 + (sbN2(p * 71.0) - 0.5) * 0.0010) * mid;
-  d -= (0.0028 * smoothstep(0.70, 0.85, rag) + 0.010 * smoothstep(0.84, 0.95, sbN2(p * 6.7 + id)) * smoothstep(0.35, 0.6, rag)) * near;      // chips along the arrises
+  d -= (0.0028 * smoothstep(0.70, 0.85, rag) + 0.010 * smoothstep(0.84, 0.95, sbN2(p * 6.7 + id)) * smoothstep(0.35, 0.6, rag)) * near;      ${'' /* chips along the arrises */}
   float joint = sbLineAt(max(d, 0.0), 0.0026, px);
   vec2 dx = dFdx(p); vec2 dy = dFdy(p); vec2 wx = way * dx; vec2 wy = way * dy;
-  // Wear: cracks run in the slab, scuffs and clouds across the floor.
+  ${'' /* Wear: cracks run in the slab, scuffs and clouds across the floor. */}
   float crack = smoothstep(0.70, 0.90, textureGrad(pvStone, lay / 1.5 + vec2(n2, n3) * 9.0, wx / 1.5, wy / 1.5).a) * step(0.50, n4) * mid;
   float scuff = textureGrad(pvStone, p / 2.7, dx / 2.7, dy / 2.7).a;
-  float worn = 0.62 * sbF2(p * 0.55 + 20.0) + 0.55 * (0.42 - min(scuff, 0.62)) + 0.22 * exp(-pow((r - 6.4) / 2.2, 2.0));      // where feet go: about the seal, and in patches
+  float worn = 0.62 * sbF2(p * 0.55 + 20.0) + 0.55 * (0.42 - min(scuff, 0.62)) + 0.22 * exp(-pow((r - 6.4) / 2.2, 2.0));      ${'' /* where feet go: about the seal, and in patches */}
   vec3 tone = pvTone[int(kind + 0.5)];
-  float dull = 0.0;                                                                                       // what does not take a polish
+  float dull = 0.0;                                                                                       ${'' /* what does not take a polish */}
   if (kind < 1.5) {
     float turn = (n3 < 0.5 ? -1.0 : 1.0) * (0.15 + 0.62 * n2) + (kind > 0.5 ? 1.0 : 0.0);
     float size = kind > 0.5 ? 1.35 : 1.75 + 0.7 * n4;
@@ -197,11 +195,11 @@ const PAVING = (o) => `
     float w = 0.045 + 0.085 * clamp(tx - 0.7, 0.0, 3.5);
     float g = sbMap(vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 0.3, 0.7), lay / 1.1 + n3 * 5.0, wx / 1.1, wy / 1.1, 0.0);
     if (kind < 0.5) {
-      // Pavonazzetto: a pale body broken up and drawn out, dark in the breaks, ochre soaked in beside them.
+      ${'' /* Pavonazzetto: a pale body broken up and drawn out, dark in the breaks, ochre soaked in beside them. */}
       float cut = mix(0.33, 0.56, n3 * n3) + (r < ${f(PAVE.field)} ? 0.13 : 0.0);
       float wide = smoothstep(cut - w, cut + w, v); float hair = smoothstep(cut - 0.16 - w, cut - 0.10 + w, v); float core = smoothstep(cut + 0.10, cut + 0.36, v);
       float haze = sbF2(T * lay * vec2(2.2, 5.0) + id);
-      // A break is filled with crushed stone: paler and darker by the grain.
+      ${'' /* A break is filled with crushed stone: paler and darker by the grain. */}
       float fill = 0.62 + 0.50 * sbN2(lay * 34.0 + id) + (0.34 * (sbN2(lay * 150.0) - 0.5)) * near + 0.8 * g;
       tone *= 1.0 + 0.07 * (sbN2(lay * 260.0 + 7.0) - 0.5) * near;
       if (day) {
@@ -212,15 +210,15 @@ const PAVING = (o) => `
         tone = mix(tone, mix(pvTone[4], tone, 0.35) * vec3(1.02, 0.98, 1.0), 0.42 * hair);
         tone = mix(tone, pvTone[4] * mix(vec3(0.86, 0.86, 1.0), vec3(0.42, 0.42, 0.50), core) * fill, wide * pvVein);
       } else {
-        // After hours the body is dark and the breaks are pale: thin, sharp and few, or they read as light on water.
+        ${'' /* After hours the body is dark and the breaks are pale: thin, sharp and few, or they read as light on water. */}
         tone *= (1.0 + 0.55 * g) * mix(0.58, 1.12, smoothstep(0.25, 0.68, haze)) * (1.0 - 0.30 * smoothstep(0.22, 0.45, soak));
-        float pale = smoothstep(0.35, 0.75, sbF2(lay * 3.1 + id + 8.0));                                // a break fills along part of its length and is a dark crack for the rest
+        float pale = smoothstep(0.35, 0.75, sbF2(lay * 3.1 + id + 8.0));                                ${'' /* a break fills along part of its length and is a dark crack for the rest */}
         tone = mix(tone, tone * 0.45, 0.6 * hair * (1.0 - pale));
         tone = mix(tone, mix(tone * 0.5, pvTone[4] * vec3(0.88, 0.86, 0.80) * fill, pale), smoothstep(cut + 0.05 - w, cut + 0.09 + w, v) * (0.55 + 0.45 * core) * pvVein);
       }
       dull = 0.25 * wide;
     } else {
-      // Giallo antico: ochre, cream where it is bleached, broken by rust and a little purple.
+      ${'' /* Giallo antico: ochre, cream where it is bleached, broken by rust and a little purple. */}
       float pale = smoothstep(0.50, 0.70, sbF2(lay * vec2(2.2, 5.5) + id) + 0.5 * g);
       float net = smoothstep(0.36 - w, 0.42 + w, m.r); float thin = smoothstep(0.22 - w, 0.30 + w, m.r);
       tone *= 1.0 + 0.55 * g; tone *= mix(vec3(0.86, 0.80, 0.72), vec3(1.05), smoothstep(0.30, 0.62, sbF2(lay * 1.3 + id + 4.0)));
@@ -232,8 +230,8 @@ const PAVING = (o) => `
     float a = n1 * 6.2832; mat2 T = mat2(cos(a), sin(a), -sin(a), cos(a));
     vec2 l1 = T * lay; vec2 x1 = T * wx; vec2 y1 = T * wy; vec2 o1 = vec2(n2, n3) * 11.0;
     float size = red ? 0.40 : 0.50;
-    float c1 = textureGrad(pvStone, l1 / size + o1, x1 / size, y1 / size).b;                                // the crystals
-    float c2 = textureGrad(pvStone, l1 / 1.9 + o1.yx, x1 / 1.9, y1 / 1.9).b;                                // and the same three times the size: lumps of an older rock
+    float c1 = textureGrad(pvStone, l1 / size + o1, x1 / size, y1 / size).b;                                ${'' /* the crystals */}
+    float c2 = textureGrad(pvStone, l1 / 1.9 + o1.yx, x1 / 1.9, y1 / 1.9).b;                                ${'' /* and the same three times the size: lumps of an older rock */}
     float bed = min(c1, 0.47) - 0.30; float lump = min(c2, 0.47) - 0.30;
     float lath = smoothstep(0.47, 0.74, c1); float big = smoothstep(0.47, 0.70, c2);
     float g = sbMap(vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), l1 / 0.62 + o1, x1 / 0.62, y1 / 0.62, 0.0);
@@ -249,38 +247,38 @@ const PAVING = (o) => `
     }
   }
   tone *= mix(vec3(1.02, 1.0, 0.97), vec3(0.985, 1.0, 1.02), n3) * (0.90 + 0.20 * n1);
-  // A crack is a dark line, or a mended one, filled with brown mastic.
+  ${'' /* A crack is a dark line, or a mended one, filled with brown mastic. */}
   tone = mix(tone, n2 > 0.5 ? pvTone[0] * vec3(0.30, 0.21, 0.15) : tone * 0.34, 0.85 * crack);
-  tone = mix(tone, pvTone[0] * 0.62, (0.7 - 0.25 * near) * (1.0 - clamp(d / (0.8 * px), 0.0, 1.0)));               // an edge finer than a pixel is a middle tone, not a stair
+  tone = mix(tone, pvTone[0] * 0.62, (0.7 - 0.25 * near) * (1.0 - clamp(d / (0.8 * px), 0.0, 1.0)));               ${'' /* an edge finer than a pixel is a middle tone, not a stair */}
   float feet = smoothstep(0.36, 0.72, worn);
   tone *= mix(vec3(1.0), vec3(0.88, 0.86, 0.82), feet) * (1.0 - 0.30 * smoothstep(0.34, 0.10, scuff) * mid);
-  // Dirt: caked in the joints, wider where they are open or chipped, thinning out over the arris.
+  ${'' /* Dirt: caked in the joints, wider where they are open or chipped, thinning out over the arris. */}
   float caked = 0.003 + 0.016 * smoothstep(0.35, 0.8, sbF2(p * 2.9 + 3.0)) + 0.008 * smoothstep(0.6, 0.85, rag);
   tone *= mix(vec3(1.0), vec3(0.60, 0.53, 0.44), 0.62 * exp(-max(d, 0.0) / caked) * mid);
   tone *= 1.0 - 0.60 * joint;
   pvOpen = texture2D(pvContact, vec2(p.x, p.y) / ${f(GROUND)} + 0.5).r;
-  // The walls themselves: the drum's foot between the mouths, and the three sides of a bay.
+  ${'' /* The walls themselves: the drum's foot between the mouths, and the three sides of a bay. */}
   float foot = own.y > 0.0 ? min(${f(o.bay.w / 2)} - abs(own.x), nn.y > 0.9 ? 9.0 : ${f(o.bay.d)} - own.y) : abs(own.x) < ${f(o.bay.w / 2)} ? 9.0 : 12.86 - r;
   foot = max(foot, 0.0);
   pvOpen *= 1.0 - 0.52 * exp(-foot / 0.10) - 0.30 * exp(-foot / 0.55);
-  // Dust and old wax lie where no foot comes, against the wall.
+  ${'' /* Dust and old wax lie where no foot comes, against the wall. */}
   tone = mix(tone, dot(tone, vec3(0.333)) * vec3(1.0, 0.92, 0.80), 0.45 * exp(-foot / 0.35)) * (1.0 - 0.28 * exp(-foot / 0.22) * sbF2(p * 5.0));
   pvPaint = tone;
   diffuseColor.rgb = tone * mix(0.16, 1.0, pvOpen);
   vec2 uv = vec2(p.x / ${f(2 * o.R)} + 0.5, 0.5 - p.y / ${f(2 * o.R)});
-  // Close to, a line of the picture is a few of its dots wide and shows them as a stair: four looks half a dot apart smooth it.
+  ${'' /* Close to, a line of the picture is a few of its dots wide and shows them as a stair: four looks half a dot apart smooth it. */}
   vec2 dot_ = vec2(0.5 / 4096.0) * near;
   pvM = r < ${f(o.R)} ? 0.25 * (texture2D(pvMask, uv + dot_).r + texture2D(pvMask, uv - dot_).r + texture2D(pvMask, uv + vec2(dot_.x, -dot_.y)).r + texture2D(pvMask, uv + vec2(-dot_.x, dot_.y)).r) : 0.0;
   pvM = mix(pvM, smoothstep(0.12, 0.88, pvM), 0.6 * near);
   vec3 ink = r < ${f(o.seal)} ? pvSeal : pvInk.rgb;
   diffuseColor.rgb = mix(diffuseColor.rgb, pow(mix(pow(diffuseColor.rgb, vec3(0.4545)), pow(ink, vec3(0.4545)), pvM), vec3(2.2)), pvInk.a);
   float polish = kind < 0.5 ? pvPolish.x : kind < 1.5 ? pvPolish.y : kind < 2.5 ? pvPolish.z : pvPolish.w;
-  // No two slabs took the same polish, and feet have dulled some.
+  ${'' /* No two slabs took the same polish, and feet have dulled some. */}
   float slab = 0.62 + 0.46 * n3;
   pvClear = polish * slab * (1.0 - 0.55 * feet) * (1.0 - 0.9 * joint) * (1.0 - dull) * (1.0 - 0.7 * crack) * (1.0 - 0.55 * smoothstep(0.34, 0.10, scuff));
   pvBlur = 0.007 + 0.020 * (1.0 - n3) + 0.050 * feet + (kind > 2.5 ? 0.02 : 0.0) + 0.05 * joint;
   pvGloss = 0.62 - 0.40 * pvClear;
-  pvTilt = vec3(n2 - 0.5, 0.0, n3 - 0.5) * 0.007 + vec3(sbN2(p * 3.1) - 0.5, 0.0, sbN2(p * 3.1 + 9.0) - 0.5) * 0.006;      // no slab lies quite true
+  pvTilt = vec3(n2 - 0.5, 0.0, n3 - 0.5) * 0.007 + vec3(sbN2(p * 3.1) - 0.5, 0.0, sbN2(p * 3.1 + 9.0) - 0.5) * 0.006;      ${'' /* no slab lies quite true */}
   float h = 0.0022 * smoothstep(0.0, 0.007, d);
   pvSlope = near * vec2(dFdx(h), dFdy(h));
 }`;
@@ -306,8 +304,7 @@ export function pavingMaterial(p, mode, o) {
     pvInk: { value: new THREE.Vector4(...color(p.ui.inkDim).toArray(), day ? 1 : 0) },
     pvSeal: { value: color(p.role.violet) },
     pvGlow: { value: day ? new THREE.Color(0, 0, 0) : color(p.role.violet).multiplyScalar(L.lineFloor) },
-    // The spill of the lines and of the wall's slot, and how much of the marble's finest net of veins is drawn.
-    pvSpill: { value: new THREE.Vector3(...(day ? [0, 0, 0.45] : [L.lineSpill, L.slotSpill, 0.1])) },
+    pvSpill: { value: new THREE.Vector2(...(day ? [0, 0] : [L.lineSpill, L.slotSpill])) },                 // how far the lines and the wall's slot light the stone
   };
   u.pvContact.value.needsUpdate = true;
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 1 });
@@ -325,7 +322,7 @@ export function pavingMaterial(p, mode, o) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = sbBend(-vViewPosition, normal, pvSlope, faceDirection);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
-  // The lines burn, and light the stone beside them; so does the slot at the wall's foot.
+  ${'' /* The lines burn, and light the stone beside them; so does the slot at the wall's foot. */}
   float r = length(vPv.xz);
   vec2 uv = vec2(vPv.x, -vPv.z) / ${f(2 * o.R)} + 0.5;
   float spread = 0.0;

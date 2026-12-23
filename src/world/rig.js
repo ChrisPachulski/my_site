@@ -455,8 +455,10 @@ export async function loadMaps(url, px, into) {
     into.value = t;
   } catch (e) { console.info('world: the room goes without its stone maps', e); }
 }
+// The floor's four (paving.js): without them it goes with no veins, no crystals and no wear.
+export const FLOOR_MAPS = { value: plain(0, 0, 77, 107) };
 let stoneLoad = null;
-export const loadStone = () => stoneLoad ??= loadMaps(new URL('./stone.webp', import.meta.url), STONE_PX, STONE_MAPS);
+export const loadStone = () => stoneLoad ??= Promise.all([loadMaps(new URL('./stone.webp', import.meta.url), STONE_PX, STONE_MAPS), loadMaps(new URL('./floor.webp', import.meta.url), 1024, FLOOR_MAPS)]);
 
 // What a surface is made of: the map it reads, the one laid fine over it (the same when absent), a tile's size in metres [along, up], how far the map swings the paint
 // (amp), how high it stands in metres (high), its roughness and how far that swings, and metal.
