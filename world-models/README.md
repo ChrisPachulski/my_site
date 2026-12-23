@@ -22,6 +22,10 @@ the same scripts give byte-identical files, so a rebuild with no change shows no
 What it prints, per prop: `<prop>: N triangles, K kB, materials ...`, then the totals against the
 budgets. Lines starting `FAILED:` or `WARNING:` come from Blender or from the checks.
 
+`room/order.py` is the one script that is not a prop: the parts of the room's own architecture that are carved
+or repeat, several objects in one `order.glb`, set in place by `src/world/order.js` (`src/world/README.md`, "The order").
+Build it with `node scripts/build-world-models.mjs room/order`.
+
 ## Adding a prop
 
 1. Write `world-models/<prop>.py` (copy `table.py`): a `build(prop)` that adds pieces, and a main
@@ -96,3 +100,4 @@ the room.
 | `chair` | table: the two seats (one model, placed twice) | 1332 | 76 kB |
 | `edu-plaque` | education: a plaque's mount (one model, placed once per entry): the back panel, the two-step frame round the recessed slab, the sill with the violet hairline under its lip | 1724 | 79 kB |
 | `resume-plaque` | resume: a commit plaque's mount on the gallery (one model, placed once per landing): the body, the frame round its room face, the coping, the stepped foot with the violet hairline along its lip | 2780 | 123 kB |
+| `room/order` | the room itself: a pilaster, the newel, a baluster, the gallery's console, the pine cone, a rosette, the string's scroll | 5583 | 287 kB |

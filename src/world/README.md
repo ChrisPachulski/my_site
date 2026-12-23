@@ -19,7 +19,9 @@ below. This file describes what is in the code.
 | `src/world/content.js` | The site's content (`src/content/`, the post catalog, the duelling table's cards) in the shape the stations take. Its checks (and `LIMITS`, what the room can hold) throw one Error naming every problem before any station builds. Plain node can import it. |
 | `src/world/rig.js` | The only module that imports `three`. Colour, fonts, stone and lit materials, canvas signs and text (`canvasTex`, `redraw`, `resFor`, `inkGlow`), `loadModel`. Stations get it as `ctx.rig`. |
 | `src/world/palette.js` | Both registers' colours as CSS strings. The page tokens and accents are copied from `src/styles.css`; the stone, sky and light tones are the room's own. |
-| `src/world/shell.js`, `pantheon.js` | The room itself: floor, wall, bays, gallery and stair, dome and oculus, and the stepped order over them. Also `anchors()` (where each station stands) and `SLOTS`. |
+| `src/world/shell.js`, `pantheon.js` | The room itself: floor, wall, bays, gallery slab and stair, dome and oculus, the inscriptions. Also `anchors()` (where each station stands) and `SLOTS`. |
+| `src/world/order.js`, `mould.js` | The order over all of it, pilasters to cornice, attic, vaults, stair and rails, and the mouldings it is run from (see [The order](#the-order)). |
+| `src/world/marble.js`, `bronze.js` | The order's second stone and its metal. |
 | `src/world/sky.js`, `lights.js`, `glow.js` | The sky through the oculus and slits, the lights per mode (one hero light per station), selective bloom. |
 | `src/world/stations/` | One module per station; `index.js` imports them all and checks the contract. `_cardface.js` draws the site's card (face and back) for the card, contact and table stations. |
 | `src/world/world.css` | The page over the room: the split layout, the scrims, the hand-over of the page's hero and contact cards to the room's. Loaded with the page. |
@@ -70,6 +72,34 @@ scrim, and the station is on the other side:
 The scrims are 72% of the page colour on document sides at night and 86% on the hero. By day
 every scrim is 92%, and the header bar is 97% in both registers. A live window narrower than
 1040 px keeps the page as it was, over a full scrim.
+
+## The order
+
+After the Pantheon: a pilaster of the Corinthian order either side of every bay and of the door, on a pedestal that runs round
+the piers as their plinth; an entablature over it that runs on as a string course and carries the bay's label in its frieze; an
+attic of narrow piers, panels and windows with bronze gratings that climbs with the gallery; the great entablature under the
+dome, with the inscription in its frieze. Each bay has a coffered vault on a segmental arch over an impost, closed by a lunette. The
+door's reveal is panelled, its head coffered, and a bronze casing at its far end takes the town's timber frame.
+
+- **Proportions** (metres). Shaft 0.44 wide (D); pedestal 0.42; base 0.24, 0.55 D; capital 0.51, 1.16 D; seven flutes, each three
+  times its fillet. Entablature 0.62. Attic 4.96 to 9.24. Vault: span 5, rise 1.05, 7 by 4 coffers. Everything keeps the clear 5 x 4.2
+  opening of the bays and the door.
+- **A moulding is a profile**: a line of points, straight pieces and quarter rounds, written at the top of `order.js` as (out, up) in steps of
+  5 mm, the smallest thing seen from where a visitor stands (`profile` in `mould.js` says how to read one). `mould.js`
+  runs it round the drum (`ring`), along a course with its returns (`course`), round a panel (`frame`) or a disc (`disc`), on a surface that is
+  flat (`plane`), the drum's (`drum`), an arch's or a disc's (`arch`) or a vault's (`vault`). Its shade is worked out once from the profile itself, by rays across the line.
+- **What is modelled** (the pilasters whole, consoles, rosettes, the scrolls on the string, the newel and its pine cone, the balusters) is
+  `world-models/room/order.py`, one `order.glb` with an object for each. It comes with the props' load; without it the walls stand plain
+  between the mouldings, and nothing else changes. Its pedestal is the plinth's profile over again: change both.
+- **Repeats** (a bay, a pier, an eighth of the cornice, a landing with its ramp) are made once and set round as meshes of one geometry, so a
+  view draws only those it sees. The whole of it is built once and kept for both registers (under 50 ms); a register brings its own materials.
+- **The education bay's entablature** is cut under the stair that passes over it (`cap` in `order.js`), as the lintel was.
+- **Windows** in the attic are cut through the wall by `shell.js` where `windows(bearing)` in `order.js` says.
+- **`fine(material)`** goes round every material the order is drawn in. A moulding across the room is thinner than a pixel, and the
+  shade and normal carried on past such a triangle's corners came out as dots of black and white along every line; read at the
+  covered part of the pixel (`centroid`), they do not.
+- **By day the sun finds every gap.** A ring's chords are not the dome's: a profile that closes against the wall or the dome ends
+  behind it (a negative "out"), or a row of bright specks shows on the floor.
 
 ## The document camera
 
@@ -352,8 +382,8 @@ card (see [The checks](#the-checks)).
 - Both ends are open (same owner, 2026-12-03: "the problem with the stairs is the entrance and
   exit being cut off"). The foot is the flight's own first step, 2.1 m long, entered from the
   floor before it, from the door side or from the room; the top is the landing's full width. The
-  education portal's lintel and head are laid in short lengths that stop under the flight's
-  soffit (`course`), so nothing stands up through the steps.
+  education portal's entablature is laid in short lengths that stop under the flight's
+  soffit (`cap` in `order.js`), so nothing stands up through the steps.
 - The gallery's balustrade comes down the whole open edge to a newel at the first riser, its top
   rail 0.9 m over the nosings on the gallery rail's own line, and runs straight into the
   gallery's rail at the landing, the trace on its top rail with it; the hairline on the string
@@ -366,8 +396,8 @@ card (see [The checks](#the-checks)).
   (`STAIR_CLEAR`, a body turned to climb; the floor's `CLEAR` at the two ends). Its room side is
   `pathInner`: the apron before the foot (`APRON`, a metre inside the open edge, room for the
   funnel), then the open edge, which holds the visitor a hand's width off the rail. On the
-  flight the span is 11.17 to 12.74 m, the flight's width less a body each side; at the foot,
-  beside the door's pilaster, 11.16 to 12.2 m. The balustrade and the wall's handrail are marked
+  flight the span is 11.18 to 12.65 m, the flight's width less a body and the wall's mouldings; at the foot,
+  beside the door's pilaster, 11.16 to 12.25 m. The balustrade and the wall's handrail are marked
   `userData.offPath` and left out of the path's grid, and stand in the floor's, so nobody walks
   through them from the room: a visitor heading at the flight's side is stopped by the string or
   the balustrade and slides along it, and where the soffit is over the head (past bearing 201)
@@ -931,8 +961,8 @@ Last measured values, by the orchestrator on the final production build (`implem
 | Night frame, document mode | 16.7 ms p95, under 400 draw calls | **missed by 0.1 ms**: frame interval p95 16.8 ms (median 8.3); render with a forced GPU sync p95 20.1 ms; at most 235 draw calls. It holds 60 fps and drops some 120 Hz frames. |
 | Day frame | 16.7 ms p95 | frame interval p95 9.5 ms, render p95 8.8 ms; at most 212 draw calls |
 | Walk mode frame | 16.7 ms p95 | p95 9.0 to 9.9 ms walking, dragging and gliding; one long task of 119 ms at entry |
-| One prop | 300 kB, 12,000 triangles | largest now `table.glb`, 121,484 B (measured 2026-12-17 after the vitrine, bench and vault props were removed; triangles not recounted) |
-| All props | 2.5 MB, 90,000 triangles | 4 GLBs, 364,976 B on disk (2026-12-17, after seven unused props were removed; triangles not recounted) |
+| One prop | 300 kB, 12,000 triangles | largest now `order.glb`, 287.1 kB on disk, 77 kB gzipped, 5,583 triangles (2026-12-23) |
+| All props | 2.5 MB, 90,000 triangles | 5 GLBs, 694.5 kB, 14,511 triangles (2026-12-23, with the room's `order.glb`) |
 | Stills | 250 kB each | 88 to 128 kB (re-rendered 2026-12-20) |
 | Memory, room live, all browser processes | master + 600 MB | **missed by about 50 MB**: master 446 MB, the room 1,098 MB at rest (+652 MB). After a scroll, 1,211 MB; master grows too (Chrome's tile cache), so like for like the room is +620 to +700 MB. Before Phase 5: 3,697 MB. |
 | Idle | no frames without input, apart from the breath at 12 fps or less | the breath at 10 fps, night and day |

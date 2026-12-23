@@ -1,16 +1,12 @@
-// The pantheon's order: the room's architecture drawn as crisp stepped planes, after the
-// Pantheon in Rome but with no curve in any profile, no moulding and no ornament. buildShell()
-// calls these; each piece is built in world space into an accumulator (one mesh, one draw call
-// per material) with ambient occlusion baked into vertex colours, so recesses read by day where
-// the sun does not reach.
+// The dome, the inscriptions and the accumulator that the room's architecture is built in. Each piece
+// is built in world space (one mesh, one draw call per material) with ambient occlusion baked into
+// vertex colours, so recesses read by day where the sun does not reach. The order itself, its
+// mouldings, capitals and rails, is order.js.
 //
 //   Acc                      triangle accumulator: quad(), tri(), mesh(material)
 //   DOME                     the coffered dome's layout: rings, cells, steps
 //   cofferedDome(acc)        five rings of 32 stepped coffers and the plain bands between
 //   domeSection()            the dome's inner profile through a coffer column, [r, y] pairs
-//   collar(acc)              the stepped oculus collar
-//   arcBlock(acc, ...)       an annular stone block against the wall: cornice, plinths, frames
-//   boxIn(acc, m, ...)       a box in a local frame (portal pilasters, lintels, reveals)
 //   friezeTexture(...)       the inscription band, one 45 degree segment
 //   LINTELS                  the bay labels, from the site's own section labels
 import { THREE, bearing, canvasTex, font } from './rig.js';
@@ -19,21 +15,32 @@ const RAD = Math.PI / 180;
 export const at = (b, r, y) => { const [x, z] = bearing(b); return [x * r, y, z * r]; };
 
 export class Acc {
-  constructor() { this.pos = []; this.col = []; }
-  tri(a, b, c, ka = 1, kb = ka, kc = ka) {
-    this.pos.push(...a, ...b, ...c);
-    this.col.push(ka, ka, ka, kb, kb, kb, kc, kc, kc);
+  // tint: what the shade is multiplied by, for a piece in another stone of the same material.
+  constructor() { this.pos = []; this.col = []; this.nor = []; this.tint = [1, 1, 1]; }
+  // n: a normal for each corner (mould.js); without it, the face's own, flat.
+  tri(a, b, c, ka = 1, kb = ka, kc = ka, n = null) {
+    this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    for (const k of [ka, kb, kc]) for (const t of this.tint) this.col.push(k * t);
+    if (n) { for (const v of n) this.nor.push(v[0], v[1], v[2]); return; }
+    const [ux, uy, uz, vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const l = Math.hypot(x, y, z) || 1;
+    for (let i = 0; i < 3; i += 1) this.nor.push(x / l, y / l, z / l);
   }
   quad(a, b, c, d, k = [1, 1, 1, 1]) {
     this.tri(a, b, c, k[0], k[1], k[2]);
     this.tri(a, c, d, k[0], k[2], k[3]);
   }
   get triangles() { return this.pos.length / 9; }
-  mesh(material, name) {
+  geometry() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    geo.computeVertexNormals();                        // non-indexed: one flat normal per face
+    return geo;
+  }
+  mesh(material, name) {
+    const geo = this.geometry();
     const mesh = new THREE.Mesh(geo, material);
     mesh.name = name;
     return mesh;
@@ -102,7 +109,7 @@ export const DOME = (() => {
   let lo = 0.3;
   let hi = 2;
   for (let it = 0; it < 50; it += 1) { const k = (lo + hi) / 2; if (rows(k)[4][1] > sTop) hi = k; else lo = k; }
-  return { per: 32, rows: rows((lo + hi) / 2), k: (lo + hi) / 2, collarR, sCollar: sAtR(collarR), steps: 4 };
+  return { per: 32, rows: rows(lo), sCollar: sAtR(collarR), steps: 4 };
 })();
 
 // One coffer's layout in its cell's (u, v) square, v up the dome: the field margins (the ribs
@@ -116,7 +123,10 @@ function cofferRects() {
   return out;
 }
 
-export function cofferedDome(acc) {
+// By day the light falls from the oculus: a coffer's head is in shade, down its sides and over the top of its
+// back, and its foot is as bright as the ribs. At night it washes up from the cornice, the other way about.
+export function cofferedDome(acc, day) {
+  const [foot, head, fall] = day ? [1, 0.36, 0.03] : [0.86, 1.08, 0.08];
   const d = 360 / DOME.per;
   const rects = cofferRects();
   for (const [sa, sb] of DOME.rows) {
@@ -140,25 +150,25 @@ export function cofferedDome(acc) {
       };
       // A rectangle's four corners, counter-clockwise from its foot left.
       const corners = ([u0, u1, v0, v1], depth) => [P(u0, v0, depth), P(u1, v0, depth), P(u1, v1, depth), P(u0, v1, depth)];
-      const ring = (outer, inner, ko, ki) => {
+      const ring = (outer, inner, ko, ki, down = foot, up = head) => {
         for (let e = 0; e < 4; e += 1) {
           const f = (e + 1) % 4;
-          acc.quad(outer[e], outer[f], inner[f], inner[e], [ko, ko, ki, ki]);
+          const [a, b] = [e, f].map((c) => (c < 2 ? down : up));
+          acc.quad(outer[e], outer[f], inner[f], inner[e], [ko * a, ko * b, ki * b, ki * a]);
         }
       };
       // The field round the coffer, flush with the dome's face.
-      ring(corners([0, 1, 0, 1], 0), corners(rects[0], 0), 1, 1);
+      ring(corners([0, 1, 0, 1], 0), corners(rects[0], 0), 1, 1, 1, 1);
       for (let j = 0; j < rects.length; j += 1) {
-        const top = 1 - 0.08 * j;
-        const foot = 1 - 0.08 * (j + 1);
+        const k = 1 - fall * j;
         // The riser: this step's rectangle carried one step deeper; its deep edge is a concave
         // corner and darker.
-        ring(corners(rects[j], j * dd), corners(rects[j], (j + 1) * dd), top, foot * 0.78);
-        if (j + 1 < rects.length) ring(corners(rects[j], (j + 1) * dd), corners(rects[j + 1], (j + 1) * dd), foot * 0.8, foot);
+        ring(corners(rects[j], j * dd), corners(rects[j], (j + 1) * dd), k, k * 0.8);
+        if (j + 1 < rects.length) ring(corners(rects[j], (j + 1) * dd), corners(rects[j + 1], (j + 1) * dd), k * 0.8, k);
       }
       const last = corners(rects[rects.length - 1], rects.length * dd);
-      const kp = (1 - 0.08 * rects.length) * 0.86;
-      acc.quad(last[0], last[1], last[2], last[3], [kp, kp, kp, kp]);
+      const back = (1 - fall * rects.length) * 0.92;
+      acc.quad(...last, [back, back, back * head ** 0.6, back * head ** 0.6]);
     }
   }
   // The plain bands: from the springing to the first ring, from the last ring to the collar.
@@ -212,75 +222,6 @@ export function domeOuter(tFoot, tTop, rEnd) {
   return out.reverse();
 }
 
-// The oculus collar: a ring stepped down twice below the dome's face, the throat open to the sky.
-export const COLLAR = { r: [3.2, 3.75, 4.4], y: [16.35, 16.55], top: 17.6 };
-export function collar(acc) {
-  const seg = 128;
-  const [r0, r1, r2] = COLLAR.r;
-  const [ya, yb] = COLLAR.y;
-  const y2 = domeY(r2);
-  for (let i = 0; i < seg; i += 1) {
-    const b0 = (i / seg) * 360;
-    const b1 = ((i + 1) / seg) * 360;
-    // Outer step: its face from the dome down to yb, its soffit in to r1.
-    acc.quad(at(b0, r2, y2), at(b1, r2, y2), at(b1, r2, yb), at(b0, r2, yb), [0.8, 0.8, 1, 1]);
-    acc.quad(at(b0, r2, yb), at(b1, r2, yb), at(b1, r1, yb), at(b0, r1, yb), [1, 1, 0.9, 0.9]);
-    // Inner step: its face down to ya, its soffit in to the throat.
-    acc.quad(at(b0, r1, yb), at(b1, r1, yb), at(b1, r1, ya), at(b0, r1, ya), [0.85, 0.85, 1, 1]);
-    acc.quad(at(b0, r1, ya), at(b1, r1, ya), at(b1, r0, ya), at(b0, r0, ya));
-    // The throat, up to the roof.
-    acc.quad(at(b0, r0, ya), at(b1, r0, ya), at(b1, r0, COLLAR.top), at(b0, r0, COLLAR.top), [1, 1, 0.8, 0.8]);
-    acc.quad(at(b0, r0, COLLAR.top), at(b1, r0, COLLAR.top), at(b1, r2 + 0.6, COLLAR.top), at(b0, r2 + 0.6, COLLAR.top));
-  }
-}
-
-// ---- blocks ----
-
-// An annular block against the wall: inner face at r0, the wall at r1, bearings b0..b1, heights
-// y0..y1. faces: any of 'inner', 'top', 'bottom', 'ends', 'outer'. The corner it makes with the
-// wall is darker.
-export function arcBlock(acc, r0, r1, b0, b1, y0, y1, faces = 'inner top bottom ends') {
-  const n = Math.max(1, Math.ceil((b1 - b0) / 1.5));
-  const has = (f) => faces.includes(f);
-  for (let i = 0; i < n; i += 1) {
-    const a = b0 + ((b1 - b0) * i) / n;
-    const b = b0 + ((b1 - b0) * (i + 1)) / n;
-    if (has('inner')) acc.quad(at(a, r0, y0), at(b, r0, y0), at(b, r0, y1), at(a, r0, y1), [0.88, 0.88, 1, 1]);
-    if (has('outer')) acc.quad(at(b, r1, y0), at(a, r1, y0), at(a, r1, y1), at(b, r1, y1), [0.8, 0.8, 0.9, 0.9]);
-    if (has('top')) acc.quad(at(a, r0, y1), at(b, r0, y1), at(b, r1, y1), at(a, r1, y1), [1, 1, 0.82, 0.82]);
-    if (has('bottom')) acc.quad(at(a, r1, y0), at(b, r1, y0), at(b, r0, y0), at(a, r0, y0), [0.7, 0.7, 0.85, 0.85]);
-  }
-  if (has('ends')) {
-    acc.quad(at(b0, r1, y0), at(b0, r0, y0), at(b0, r0, y1), at(b0, r1, y1), [0.8, 0.9, 0.95, 0.85]);
-    acc.quad(at(b1, r0, y0), at(b1, r1, y0), at(b1, r1, y1), at(b1, r0, y1), [0.9, 0.8, 0.85, 0.95]);
-  }
-}
-
-// A box in a local frame m (Matrix4): x0..x1, y0..y1, z0..z1, +z toward the room. skip lists
-// faces not to draw ('back', 'bottom', ...). Its back face is against the wall: the corners
-// there are darker, and so is the foot.
-const V = new THREE.Vector3();
-export function boxIn(acc, m, x0, x1, y0, y1, z0, z1, skip = 'back') {
-  const p = (x, y, z) => V.set(x, y, z).applyMatrix4(m).toArray();
-  const k = (y, z) => (z === z0 ? 0.8 : 1) * (y === y0 ? 0.9 : 1);
-  const face = (name, pts) => { if (!skip.includes(name)) acc.quad(...pts.map((q) => p(...q)), pts.map((q) => k(q[1], q[2]))); };
-  face('front', [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]);
-  face('back', [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]]);
-  face('top', [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]]);
-  face('bottom', [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]);
-  face('left', [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]);
-  face('right', [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]]);
-}
-
-// A sharp wedge bracket under the gallery at bearing b: a right triangle in the radial plane,
-// its back against the wall, its top under the slab, thickness t along the wall.
-export function wedge(acc, b, rIn, yTop, drop, t) {
-  const [tx, tz] = [Math.cos(b * RAD), Math.sin(b * RAD)];
-  const p = (r, y, o) => { const q = at(b, r, y); return [q[0] + tx * o, q[1], q[2] + tz * o]; };
-  for (const o of [-t / 2, t / 2]) acc.tri(p(R, yTop, o), p(rIn, yTop, o), p(R, yTop - drop, o), 0.95, 1, 0.75);
-  acc.quad(p(rIn, yTop, -t / 2), p(rIn, yTop, t / 2), p(R, yTop - drop, t / 2), p(R, yTop - drop, -t / 2), [1, 1, 0.75, 0.75]);
-}
-
 // ---- inscriptions ----
 
 // The site's own section labels (src/components: AboutSkills.jsx, Sections.jsx), cut on each
@@ -319,24 +260,4 @@ export function friezeTexture(text, length, height, ground, ink, lip) {
     cutText(g, text, w / 2, h / 2, Math.round(h * 0.52), ink, lip, { track: 0.22, maxWidth: w - h });
     for (const x of [0, w]) { g.fillStyle = ink; g.fillRect(x - h * 0.04, h / 2 - h * 0.04, h * 0.08, h * 0.08); }
   });
-}
-
-// A band of the wall's face at radius r with u running with the bearing, seen from the room.
-export function bandGeometry(r, b0, b1, y0, y1, seg = 48) {
-  const pos = [];
-  const uv = [];
-  const nor = [];
-  const idx = [];
-  for (let i = 0; i <= seg; i += 1) {
-    const b = b0 + ((b1 - b0) * i) / seg;
-    const [x, z] = bearing(b);
-    for (const [y, v] of [[y0, 0], [y1, 1]]) { pos.push(x * r, y, z * r); uv.push(i / seg, v); nor.push(-x, 0, -z); }
-    if (i < seg) { const a = i * 2; idx.push(a, a + 2, a + 3, a, a + 3, a + 1); }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  geo.setIndex(idx);
-  return geo;
 }

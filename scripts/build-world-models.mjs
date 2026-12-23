@@ -77,7 +77,8 @@ const args = process.argv.slice(2);
 const previewAt = args.indexOf('--preview');
 const preview = previewAt >= 0 ? path.resolve(args[previewAt + 1] ?? '') : null;
 const wanted = args.filter((a, i) => !a.startsWith('--') && !(previewAt >= 0 && i === previewAt + 1));
-const props = readdirSync(SRC).filter((f) => f.endsWith('.py') && f !== 'kit.py' && !f.startsWith('_')).map((f) => f.slice(0, -3)).sort();
+const inFolder = (dir) => (existsSync(path.join(SRC, dir)) ? readdirSync(path.join(SRC, dir)) : []).filter((f) => f.endsWith('.py') && f !== 'kit.py' && !f.startsWith('_')).map((f) => path.posix.join(dir, f.slice(0, -3))).sort();
+const props = [...inFolder(''), ...inFolder('room')];                 // room/: the architecture's carved parts, several objects to a file
 for (const w of wanted) if (!props.includes(w)) { console.log('FAILED: no world-models/' + w + '.py'); process.exit(1); }
 const run = wanted.length ? wanted : props;
 const exe = blender();
@@ -86,7 +87,7 @@ console.log('blender ' + exe + ' (' + os.platform() + ')');
 let failed = 0;
 for (const prop of run) {
   const started = Date.now();
-  const out = path.join(OUT, prop + '.glb');
+  const out = path.join(OUT, path.basename(prop) + '.glb');
   // Blender's Python ignores PYTHONDONTWRITEBYTECODE, so the switch is set in it before the prop
   // runs: importing kit.py would otherwise leave world-models/__pycache__ behind.
   const cmd = ['--background', '--factory-startup', '--python-expr', 'import sys; sys.dont_write_bytecode = True', '--python', path.join(SRC, prop + '.py'), '--', '--out', out, ...(preview ? ['--preview', preview] : [])];
