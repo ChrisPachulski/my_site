@@ -207,7 +207,7 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-17';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-18';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
@@ -240,6 +240,9 @@ vVlOwn = vlOwn * 0.001;
 vVlSeed = vlSeed.w < -0.5 ? vec2(vlSeed.x / 32767.0, (-vlSeed.w - 1.0) / 32766.0) : vec2(fract(sin(dot(vlSeed.xyz, vec3(12.9898, 37.719, 78.233))) * 4375.85), vlSeed.w / 32767.0);
 #endif
 vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    // A pane that lies in the plane of the wall behind it is a hair nearer the eye than that wall.
+    if (!o.parts) v = need(v, '#include <project_vertex>', `#include <project_vertex>
+if (abs(vlAux.z - ${FINISH.window}.0) < 0.5) gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 0.006 / max(length(mvPosition.xyz), 0.1)), 1.0);`);
     shader.vertexShader = v;
     let f = shader.fragmentShader;
     f = need(f, '#include <common>', `#include <common>

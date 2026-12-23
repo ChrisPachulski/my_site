@@ -293,7 +293,7 @@ export function lays(ctx, model, paint, pile, apart) {
       const { finish } = paint(some[0].material.name);
       const group = some[0].userData.group;
       if (mesh.userData.sown === true) {
-        const more = THICK.get(finish) ?? 0;
+        const more = THICK.get(paint(uses[0].material.name).finish) ?? 0;      // a mesh is thickened once, for whatever is laid of it first
         if (!grown.has(more)) grown.set(more, leaves(ctx, mesh, more));
         for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('cards', group).tree(grown.get(more), read(u.geometry.attributes, i), paint(u.material.name), own(u.geometry.attributes.color, i));
         continue;

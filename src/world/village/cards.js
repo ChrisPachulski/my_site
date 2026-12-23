@@ -4,10 +4,10 @@
 // not a grey of small ones. Red is how much of the spot is covered; green that times how lit it is, halved.
 //
 //   await cardSheet(ctx, table, pace)   -> { texture, dispose }    table: the random numbers (index.js randoms())
-import { CARD, FINISH, HASH, SHEET, TABLED } from './finish.js';
+import { CARD, FINISH, HASH, JOINS, SHEET, TABLED } from './finish.js';
 
 const [REPEAT_NOT, LINEAR, LINEAR_MIPS, RG] = [1001, 1006, 1008, 1030];      // three's ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, RGFormat
-const KINDS = ['frond', 'needle', 'sprig', 'sprig', 'broad', 'blade'];        // a row each; the first sprig is an olive tree's
+const KINDS = ['frond', 'needle', 'sprig', 'sprig', 'broad', 'blade', 'broad'];        // a row each; the first sprig and the last broad are a tree's or a bush's own, grown as one crown
 
 export async function cardSheet({ THREE, renderer }, table, pace = async () => {}) {
   const [w, h] = [SHEET.side * SHEET.many, SHEET.side * SHEET.rows];
@@ -22,7 +22,9 @@ void main() {
   vec2 on = gl_FragCoord.xy / side; vec2 at = fract(on); float row = floor(on.y);
   float kind = ${KINDS.slice(0, -1).map((k, i) => 'row < ' + i + '.5 ? ' + FINISH[k] + '.0 : ').join('')}${FINISH[KINDS.at(-1)]}.0;
   float cov; float deep;
-  vlCardOf(kind, row == 2.0, at.x - 0.5, at.y, (floor(on.x) + 0.5) / ${SHEET.many}.0, 1.0 / side, cov, deep);
+  float step_ = log2(${SHEET.side}.0 / side) - (row == 1.0 ? ${JOINS.needle[1]}.0 : ${JOINS.leaf[1]}.0); float far = (row < 1.5 ? 0.7 : 1.2) / side;      // a tree's fronds and needles are mostly seen aslant
+  // Each card's number is as good as any piece's: numbers evenly apart are all one to the hash, and every leaf came out short.
+  vlCardOf(kind, row == 2.0 || row == 6.0, at.x - 0.5, at.y, fract((floor(on.x) + 1.0) * 0.61803 + row * 0.2371), 1.0 / side, far, step_, cov, deep);
   gl_FragColor = vec4(cov, cov * deep * 0.5, 0.0, 1.0);
 }`,
     depthTest: false, depthWrite: false, toneMapped: false,

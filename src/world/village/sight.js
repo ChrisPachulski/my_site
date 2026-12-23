@@ -11,9 +11,9 @@
 // A box hides another when all eight corners of that one are behind it: what a solid shape hides from one point is itself without a dent,
 // so with its corners in it a box is in it whole.
 import { GROUND } from './plan.js';
-import { KIND, STEP } from './bundle.js';
+import { KIND, SIDES, STEP } from './bundle.js';
 
-const ROOF = 70;                                                      // metres at which a roof's tiles give way to its slopes in one paint (export_site.py, SKIN), and a house's small things to their boxes (batch.js)
+const ROOF = 90;                                                      // metres at which a roof's tiles give way to its slopes in one paint (export_site.py, SKIN), and a house's small things to their boxes (batch.js)
 const AWAY = 60;                                                      // where one of the cast gives way to a still likeness: it is thirty pixels tall
 const THIN = [60, 90, 130, 200];                                       // and at which a crown goes to its next level (bundle.js): thinner, and thinner
 const HIGH = 5;                                                       // up on the wall the whole town's trees are in one view: there from nearer
@@ -22,6 +22,14 @@ const ASIDE = { off: 105, by: 22 };                                    // from i
 const MOVED = 0.05;                                                   // an eye that has gone less than this sees what it saw
 
 const order = (p, q) => p.flat - q.flat || p.near - q.near;           // the ground last
+
+// Whether every face of a chunk that looks along an axis (1 x, 2 z, 0 neither), and up by from least to most, has its back to the eye, wherever in the chunk's box it is.
+function away(axis, least, most, { box: { min, max }, near }, eye) {
+  const along = axis === 1 ? eye.x - min.x : axis === 2 ? eye.z - min.z : axis === -1 ? max.x - eye.x : axis === -2 ? max.z - eye.z : 0;
+  const seen = (up) => Math.sqrt(Math.max(0, 1 - up * up)) * along + up * (up > 0 ? eye.y - min.y : eye.y - max.y);
+  const least_ = -0.07 * near;                                          // by more than a face counted square may lean
+  return seen(least) < least_ && seen(most) < least_;
+}
 
 let place = 0;                                                        // goes up as an eye moves, whichever sight's: what a chunk was last judged by
 
@@ -93,11 +101,30 @@ export function makeSight({ THREE }, hides, mode) {
       if ((on || k.who) && k.asked !== place) judge(k, cards, eye, planes);
       if (on && !k.hidden && k.levels[k.level][1]) shown.push(k);
     }
-    shown.sort(order).forEach((k, n) => {
-      mesh._multiDrawStarts[n] = k.levels[k.level][0] * bytes;
-      mesh._multiDrawCounts[n] = k.levels[k.level][1];
-    });
-    mesh._multiDrawCount = shown.length;
+    let n = 0;
+    const run = (from, to) => {
+      if (to <= from) return;
+      mesh._multiDrawStarts[n] = from * bytes;
+      mesh._multiDrawCounts[n] = to - from;
+      n += 1;
+    };
+    for (const k of shown.sort(order)) {
+      const [from, count] = k.levels[k.level];
+      const sides_ = k.sides?.[k.level];
+      if (!sides_) {
+        run(from, from + count);
+        continue;
+      }
+      // The sides that look away from the eye, each a run of the chunk's triangles, are left out (bundle.js, sided()).
+      let since = 0;
+      for (let i = 0; i < SIDES.length; i += 1) {
+        if (!SIDES[i] || !away(SIDES[i][0], sides_.least[i], sides_.most[i], k, eye)) continue;
+        run(from + since, from + (i ? sides_.ends[i - 1] : 0));
+        since = sides_.ends[i];
+      }
+      run(from + since, from + count);
+    }
+    mesh._multiDrawCount = n;
     mesh.userData.camera = camera;
     mesh.userData.near = shown[0]?.near ?? 0;
     mesh.visible = shown.length > 0;

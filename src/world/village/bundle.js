@@ -21,6 +21,7 @@
 import { FINISH } from './finish.js';
 
 export const KIND = { all: 0, near: 1, far: 2, away: 3 };            // near: left out past sight.js's ROOF; far: drawn past it alone; away: one of the cast, still, from where it is too small to be seen to move
+const LEAN = 0.045;                                                   // how far off an axis a face may look and still count as square to it
 export const STEP = [0.028, 0.07, 0.16, 0.36];                       // metres
 const SIDE = { solid: 6, cards: 7, vast: 64 };                                 // a chunk's side
 const WORTH = 0.86;                                                  // a level that keeps more than this of the one before is that one
@@ -288,15 +289,17 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         for (const c of order.map((i) => chunks[i])) {
           let last = [c.from, c.count];
           let from = sorted.subarray(c.from, c.from + c.count);
+          c.sides = [sided(P, from)];
           c.levels.push(last);
           for (const step of STEP) {                                    // each from the one before: fewer corners to go through every time
             const got = weld(from, step);
             if (got.length < last[1] * WORTH) {
+              c.sides.push(sided(P, got));
               more.push(got);
               last = [far, got.length];
               from = got;
               far += got.length;
-            }
+            } else c.sides.push(c.sides.at(-1));
             c.levels.push(last);
           }
           since += c.count;
@@ -327,9 +330,62 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       // The card has its copy: of a wall the places and the index are kept, for whoever asks what stands where (scripts/village/survey.mjs).
       for (const [name, a] of Object.entries(g.attributes)) if (cards || name !== 'position') a.onUpload(drop);
       if (cards) g.index.onUpload(drop);
-      return Object.assign(meshOf({ THREE }, g, chunks.map((c) => ({ who: c.who, kind: c.kind, flat: c.flat, box: new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)), levels: c.levels, near: 0, hidden: false, level: 0, asked: -1 })), index.BYTES_PER_ELEMENT, whole, cards), { shades });
+      return Object.assign(meshOf({ THREE }, g, chunks.map((c) => ({ who: c.who, kind: c.kind, flat: c.flat, box: new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)), levels: c.levels, sides: c.sides, near: 0, hidden: false, level: 0, asked: -1 })), index.BYTES_PER_ELEMENT, whole, cards), { shades });
     },
   };
+}
+
+// A chunk's triangles in the order of the way they face, in place, and what sight.js needs to leave out the sides that look away: where each side ends in the
+// index, and the least and the most any face of it looks up. Down; +x and +z, each leaning down, upright and leaning up; any other way; up; -z and -x. A
+// house, its roof with it, is square to the axes: an eye sees half its sides, and in this order they are mostly next to one another.
+export const SIDES = [[0, -1], [1, -1], [1, 0], [1, 1], [2, -1], [2, 0], [2, 1], null, [0, 1], [-2, 1], [-2, 0], [-2, -1], [-1, 1], [-1, 0], [-1, -1]];     // along x 1, along z 2, neither 0; and down, level or up
+const OTHER = SIDES.indexOf(null);
+const SIDE_OF = new Map(SIDES.map((s, i) => [s ? (s[0] + 2) * 3 + s[1] + 1 : -1, i]));
+function sided(P, index) {
+  const n = index.length / 3;
+  const of = new Uint8Array(n);
+  const ends = new Uint32Array(SIDES.length);
+  const least = new Float32Array(SIDES.length).fill(1);
+  const most = new Float32Array(SIDES.length).fill(-1);
+  for (let t = 0; t < n; t += 1) {
+    const a = index[t * 3] * 3;
+    const b = index[t * 3 + 1] * 3;
+    const c = index[t * 3 + 2] * 3;
+    const ux = P[b] - P[a];
+    const uy = P[b + 1] - P[a + 1];
+    const uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a];
+    const vy = P[c + 1] - P[a + 1];
+    const vz = P[c + 2] - P[a + 2];
+    let x = uy * vz - uz * vy;
+    let y = uz * vx - ux * vz;
+    let z = ux * vy - uy * vx;
+    const l = Math.sqrt(x * x + y * y + z * z) || 1;
+    x /= l;
+    y /= l;
+    z /= l;
+    let way = -1;
+    const [ax, az] = [Math.abs(x), Math.abs(z)];
+    if (ax < LEAN && az < LEAN) way = 6 + (y > 0 ? 2 : 0);
+    else if (az < LEAN) way = (x > 0 ? 9 : 3) + (y > LEAN ? 2 : y < -LEAN ? 0 : 1);
+    else if (ax < LEAN) way = (z > 0 ? 12 : 0) + (y > LEAN ? 2 : y < -LEAN ? 0 : 1);
+    const s = SIDE_OF.get(way) ?? OTHER;
+    of[t] = s;
+    ends[s] += 3;
+    if (y < least[s]) least[s] = y;
+    if (y > most[s]) most[s] = y;
+  }
+  for (let i = 1; i < SIDES.length; i += 1) ends[i] += ends[i - 1];
+  const at = [0, ...ends];
+  const was = index.slice();
+  for (let t = 0; t < n; t += 1) {
+    const to = at[of[t]];
+    index[to] = was[t * 3];
+    index[to + 1] = was[t * 3 + 1];
+    index[to + 2] = was[t * 3 + 2];
+    at[of[t]] += 3;
+  }
+  return { ends, least, most };
 }
 
 // Corners brought together: weld(index, step) is those triangles with every corner moved to the first in its cell that faces its way
@@ -343,6 +399,18 @@ function welder(P, N, A, whose, deepness) {
   let when;
   let keys;
   const way = (v) => (v > 42 ? 2 : v < -42 ? 0 : 1);
+  function wide(a, b, c, least) {
+    const ux = P[b * 3] - P[a * 3];
+    const uy = P[b * 3 + 1] - P[a * 3 + 1];
+    const uz = P[b * 3 + 2] - P[a * 3 + 2];
+    const vx = P[c * 3] - P[a * 3];
+    const vy = P[c * 3 + 1] - P[a * 3 + 1];
+    const vz = P[c * 3 + 2] - P[a * 3 + 2];
+    const x = uy * vz - uz * vy;
+    const y = uz * vx - ux * vz;
+    const z = ux * vy - uy * vx;
+    return x * x + y * y + z * z > 4 * least * least;
+  }
   function to(v, step, mask) {
     if (pass[v] === turn) return at[v];
     pass[v] = turn;
@@ -378,7 +446,15 @@ function welder(P, N, A, whose, deepness) {
       const a = to(index[i], step, wants - 1);
       const b = to(index[i + 1], step, wants - 1);
       const c = to(index[i + 2], step, wants - 1);
-      if (a === b || b === c || c === a) continue;
+      if (a === b || b === c || c === a) {
+        // A window's bar is thinner than a cell and as long as twenty: what covers a cell and more stays, where it was.
+        if (!wide(index[i], index[i + 1], index[i + 2], step * step * (step < 0.1 ? 1 : 6))) continue;
+        out[n] = index[i];
+        out[n + 1] = index[i + 1];
+        out[n + 2] = index[i + 2];
+        n += 3;
+        continue;
+      }
       out[n] = a;
       out[n + 1] = b;
       out[n + 2] = c;
@@ -392,7 +468,7 @@ function welder(P, N, A, whose, deepness) {
 // the shader again). Drawn by a camera look() has not seen, it is drawn whole.
 function meshOf({ THREE }, geometry, chunks, bytes, whole, cards) {
   const mesh = new THREE.Mesh(geometry);
-  const most = chunks.length;
+  const most = chunks.length * Math.ceil(SIDES.length / 2);                   // a chunk's sides that show are so many runs at the most
   Object.assign(mesh, { isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, _multiDrawStarts: new Int32Array(most), _multiDrawCounts: new Int32Array(most), _multiDrawCount: 0 });
   mesh.frustumCulled = false;
   mesh.userData.chunks = chunks;
