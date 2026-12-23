@@ -448,6 +448,22 @@ def ground():
     return m
 
 
+def arch_bricks(w, spring, thick=0.46, n=46):
+    """A round arch turned in long thin bricks set on edge, each its own, in a bed of mortar: what the walls of Rome have
+    along their inner side. Faces toward +z only. (bricks, bed)."""
+    r = w / 2
+    at = lambda a, q, z: (q * math.cos(a), spring + q * math.sin(a), z)
+    V, F = [], []
+    for i in range(n):
+        a0, a1 = (math.pi * (i + e) / n for e in (0.10, 0.90))
+        out = 0.042 + 0.012 * (tkit.h((i, 5), 5) / 5)
+        b = len(V)
+        V += [at(a0, r, out), at(a0, r + thick, out), at(a1, r + thick, out), at(a1, r, out), at(a0, r, 0.012), at(a0, r + thick, 0.012), at(a1, r + thick, 0.012), at(a1, r, 0.012)]
+        F += [(b + j, b + k, b + q) for j, k, q in ((0, 1, 2), (0, 2, 3), (0, 4, 5), (0, 5, 1), (3, 2, 6), (3, 6, 7))]
+    bed = geo(join(*tkit.voussoirs(w, spring, 0.03, thick=thick, n=12, proud=0.016, key=1.0, gap=0, bevel=0)))      # voussoirs() sets its middle stone twice as proud: still behind the bricks
+    return tkit.Geo(np.array(V), np.array(F, dtype=np.int64).ravel(), np.full(len(F), 3, dtype=np.int64)), bed
+
+
 def town_wall():
     """The wall on the north, west and south: coursed tufa blocks, a walk, merlons."""
     m = tkit.Model('wall')
@@ -457,8 +473,8 @@ def town_wall():
     bl, bh = 1.5, 0.64
     proto = geo(tkit.bev(block(-0.5, 0.5, 0, 1, -0.5, 0.5, bevel=0), 0.02))
     mer = geo(tkit.bev(block(-0.5, 0.5, 0, 1.0, -0.3, 0.3, bevel=0), 0.04))
-    cap = geo(prism([(-0.36, 0), (0.36, 0), (0.3, 0.12), (0, 0.22), (-0.3, 0.12)], -0.55, 0.55, 'x', 0.01))
-    mats, mm, caps, arcs, piers = [], [], [], [], []
+    cap = geo(prism([(-0.36, 0), (0.36, 0), (0.3, 0.12), (0, 0.22), (-0.3, 0.12)], -0.55, 0.55, 'x', 0))
+    mats, mm, caps, arcs = [], [], [], []
     for (ax, az), (bx, bz), out in runs:
         L = math.hypot(bx - ax, bz - az)
         yaw = math.degrees(math.atan2(bx - ax, bz - az)) - 90
@@ -483,19 +499,21 @@ def town_wall():
             caps.append(Gm @ place(u, H + 1.1, out * (TH / 2 - 0.3), 0, (1.1, 1, 1)))
         m.add('stone-travertine', geo(block(0, L, rows * bh - 0.02, H + 0.12, -TH / 2 - 0.08, TH / 2 + 0.08, bevel=0.03)).xf(Gm))
         m.add('stone-tufa', geo(block(0, L, H + 0.1, H + 0.5, *sorted((out * (TH / 2 - 0.6), out * TH / 2)), bevel=0.02)).xf(Gm))
-        # the town's side: a row of relieving arches turned in brick on shallow piers, and a string course under the walk
+        # the town's side: a row of relieving arches turned in long bricks, and a string course under the walk
         bays = int(L / 6.2)
         inner = Gm @ place(0, 0, 0, 0 if out < 0 else 180)
         face = lambda u: inner @ shift(u if out < 0 else -u, 0, TH / 2)
         arcs += [face((i + 0.5) * L / bays) for i in range(bays)]
-        piers += [face(i * L / bays) for i in range(1, bays)]
-        m.add('stone-tufa', geo(block(0, L, -0.3, 0.27, *sorted((-out * TH / 2, -out * (TH / 2 + 0.085))), bevel=0)).xf(Gm))      # its footing
+        m.add('stone-travertine', geo(block(0, L, -0.3, 0.27, *sorted((-out * TH / 2, -out * (TH / 2 + 0.085))), bevel=0)).xf(Gm))      # its footing
         m.add('stone-paving', geo(block(0, L, H, H + 0.126, *sorted((-out * (TH / 2 + 0.02), out * (TH / 2 - 0.6))), bevel=0)).xf(Gm))      # the walk, flagged
         m.add('stone-travertine', geo(block(0, L, 5.52, 5.70, *sorted((-out * TH / 2, -out * (TH / 2 + 0.09))), bevel=0.02)).xf(Gm))
     if mats:
         m.add('stone-tufa', scatter(proto, mats))
-    m.add('stone-brick', scatter(geo(join(*tkit.voussoirs(4.5, 2.35, 0.05, thick=0.46, n=17, proud=0.05, key=1.0, bevel=0), *[block(*sorted((s * 2.25, s * 2.71)), -0.2, 2.33, 0.004, 0.05, bevel=0) for s in (-1, 1)])), arcs))
-    m.add('stone-tufa', scatter(geo(join(block(-0.42, 0.42, -0.2, 5.52, 0.004, 0.045, bevel=0), block(-0.50, 0.50, -0.2, 0.5, 0.004, 0.075, bevel=0), block(-0.48, 0.48, 2.22, 2.38, 0.004, 0.07, bevel=0))), piers))
+    if arcs:
+        m.add('stone-brick', scatter(geo(join(*[block(*sorted((s * 2.25, s * 2.71)), -0.2, 2.35, 0.004, 0.05, bevel=0) for s in (-1, 1)])), arcs))      # the legs, their bricks lying flat
+        bricks, bed = arch_bricks(4.5, 2.35)
+        m.add('stone-clay', scatter(bricks, arcs))
+        m.add('stone-travertine', scatter(bed, arcs))
     m.add('stone-tufa', scatter(mer, mm))
     m.add('stone-travertine', scatter(cap, caps))
     return m
@@ -507,8 +525,8 @@ def wall_stair(steps=26, tread=0.32, width=1.6, high=6.52, landing=2.0):
     rise = high / steps
     for k in range(steps):
         x0, x1 = tread * k, tread * (k + 1) + (landing if k == steps - 1 else 0.0)
-        m.add('stone-tufa', geo(block(x0, x1, -0.3, rise * (k + 1) - 0.13, -width / 2, width / 2, bevel=0)))
-        m.add('stone-travertine', geo(block(x0 - 0.008, x1, rise * (k + 1) - 0.13, rise * (k + 1), -width / 2 - 0.012, width / 2, bevel=0.016)))
+        m.add('stone-tufa', geo(block(x0, x1, -0.3, rise * k, -width / 2, width / 2, bevel=0)))
+        m.add('stone-travertine', geo(block(x0, x1, rise * k, rise * (k + 1), -width / 2 - 0.012, width / 2, bevel=0.02)))      # each step one block, its nose worn round
     return m
 
 

@@ -90,8 +90,9 @@ _beast, _tail, _arms = heads.beast, P_.tail, P_.arms
 heads.human = faces(heads.human)
 heads.beast = faces(lambda kind, **k: goat_head(**k) if kind == 'goat' else maned(_beast(kind, **k)) if kind == 'boar' else _beast(kind, **k))
 P_.arms = faces(_arms)
-P_.cloak = faces(P_.cloak)
-P_.tail = faces(lambda p, kind, ramp, material: _tail(p, 'badger' if kind == 'goat' else kind, ramp, material))
+_cloak = faces(P_.cloak)
+P_.cloak = lambda p, cloth, **k: _cloak(p, cloth, **{**k, 'hood': False})      # a cowl on the nape stood off the shoulders like a collar of wood
+P_.tail = faces(lambda p, kind, ramp, material: None if kind == 'goat' else _tail(p, kind, ramp, material))      # his is under the cloak
 
 
 # -- what they carry and wear
@@ -210,9 +211,11 @@ def ewe(name, graze):
     def add(bone, f, step, tris, ramp, finish, tint, mat='stone-fur-white', **k):
         r.add(bone, mat, mould(f, step, tris, ramp, finish, tint, **k))
     trunk = blend(0.10, ell((0, 0.585, 0.17), (0.205, 0.215, 0.250)), ell((0, 0.600, -0.06), (0.225, 0.220, 0.290)), ell((0, 0.605, -0.28), (0.200, 0.205, 0.200)), path([(0, 0.68, 0.24), (0, 0.76, 0.36)], [0.140, 0.115]))
-    add('body', trunk.shifted(lumps), 0.0130, 5200, WOOL, 'fur', grown, eps=0.016)
+    curls = lambda P: lumps(P) + 0.016 * np.abs(noise(P, 0.052, 9))
+    curly = lambda P: np.clip(grown(P) - 1.1 * np.clip(0.30 - np.abs(noise(P, 0.052, 9)), 0, 1), 0, 2)
+    add('body', trunk.shifted(lumps), 0.0130, 5200, WOOL, 'fur', curly, eps=0.010, light=trunk.shifted(curls))
     collar = path([(0, 0.70, 0.28), (0, 0.80, 0.41), (0, 0.85, 0.455)], [0.138, 0.118, 0.090])
-    add('spine', collar.shifted(lumps), 0.0120, 900, WOOL, 'fur', grown, eps=0.016)
+    add('spine', collar.shifted(lumps), 0.0120, 900, WOOL, 'fur', curly, eps=0.010, light=collar.shifted(curls))
     # the head: a long dry face, a wool cap between ears that stand out level
     h = np.array([0, 0.90, 0.50])
     H = np.eye(4)
@@ -397,6 +400,7 @@ def mason():
 def boar_mason():
     p = Person('boar-mason', bulk=1.22)
     dressing(p)
+    p.pose['head'] = (6, 20, 6)                                      # his snout out of the mallet's way
     person(p, ('boar', dict(look=(0, -8))), {'L': 'grip', 'R': 'grip'}, 'tunic', 'blue', girth=1.22, leather='leather', head_size=1.14, sleeves=0.5)
     cutting(p)
     return p
@@ -432,8 +436,8 @@ def hanging(p, line):
     y, z = line
     p.pose.update({'spine': (-4, 0, 0), 'chest': (-5, 0, 0), 'head': (-14, 6, 0), 'foot.L': (0, 10, 0), 'foot.R': (0, -10, 0), 'thigh.L': (-5, 0, 2), 'shin.L': (7, 0, 0)})
     aim = lambda sg: [((0, -1, 0), (-0.25 * sg, 0.75, 0.60), 0.8)]
-    F.both_ends(p, 'R', (((-0.13, y, z), RPINCH, aim(-1)), dict(start=[-120, 0, -10, -50, 0, 0, 0, 0])), (((-0.20, y - 0.02, z), RPINCH, aim(-1)), {}))
-    a, _ = p.reach('L', (0.15, y, z), P_.PINCH, aim(1), start=[-120, 0, 10, -50, 0, 0, 0, 0])
+    F.both_ends(p, 'R', (((-0.215, y, z), RPINCH, aim(-1)), dict(start=[-120, 0, -10, -50, 0, 0, 0, 0])), (((-0.215, y + 0.02, z), RPINCH, aim(-1)), {}))
+    a, _ = p.reach('L', (0.215, y, z), P_.PINCH, aim(1), start=[-120, 0, 10, -50, 0, 0, 0, 0])
     p.pose.update(a)
 
 
@@ -442,7 +446,7 @@ RPINCH = (-P_.PINCH[0], P_.PINCH[1], P_.PINCH[2])
 
 def laundress():
     p = Person('laundress', h=1.66, bulk=0.92)
-    hanging(p, (1.885, 0.425))
+    hanging(p, (1.905, 0.385))
     person(p, ('human', dict(skin='c', hair='brown', cut='crop', years=33, jaw=0.86, brow=0.62, nose=0.75, wide=0.96, smile=0.75, look=(0, 8))), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.88, hem=0.14, sash='cream')
     kerchief(p, 'cream')
     return p
@@ -451,7 +455,7 @@ def laundress():
 def mouse_laundress():
     box = 0.55
     p = Person('mouse-laundress', h=1.24, lift=box)
-    hanging(p, (1.885, 0.425))
+    hanging(p, (1.905, 0.385))
     person(p, ('mouse', dict(look=(0, 6))), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.92, head_size=1.34, hem=0.16, sash='cream', sleeves=0.8)
     s = 1.0
     crate = join(*[block(-0.27 * s, 0.27 * s, -box + 0.01 + 0.18 * k, -box + 0.16 + 0.18 * k, sz * 0.19 - 0.012, sz * 0.19 + 0.012, bevel=0.004) for k in range(3) for sz in (-1, 1)], *[block(sx * 0.258 - 0.012, sx * 0.258 + 0.012, -box + 0.01 + 0.18 * k, -box + 0.16 + 0.18 * k, -0.18, 0.18, bevel=0.004) for k in range(3) for sx in (-1, 1)], *[block(-0.275, 0.275, -0.022, -0.002, -0.205 + 0.104 * k, -0.107 + 0.104 * k, bevel=0.004) for k in range(4)])
@@ -470,7 +474,7 @@ def cast(layer, at):
     }[layer]
     out = {}
     for id_, make in who.items():
-        sculpt.LEVEL = 0.245 if layer == 'day' else 0.205             # fur asks for the more of a figure's triangles, robes for fewer
+        sculpt.LEVEL = 0.235 if layer == 'day' else 0.205             # fur asks for the more of a figure's triangles, robes for fewer
         x, z, yaw, *more = at[id_]
         p = make(*more)
         out[p.rig.name] = (p.rig, place(x, 0, z, yaw), p.pose, p.lift, {'act': p.act})

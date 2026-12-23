@@ -109,15 +109,15 @@ def crook_light():
 
 
 def nests():
-    """After hours each hatchling has its ring of straw, and where the pups' basket is by day there is one with the eggs still to come."""
+    """After hours each hatchling has its ring of twigs, and where the pups' basket is by day there is one with the eggs still to come."""
     m = tkit.Model('nests')
     r = tkit.rng('nests')
     ring = geo(flora.rough(lathe([(0.0, 0.012), (0.36, 0.015), (0.42, 0.09), (0.47, 0.115), (0.55, 0.06), (0.60, -0.02)], 15), 0.05, 13, 5))
     wound = lambda a, y, q, long: [(q * math.cos(a + t), y + 0.05 * math.sin(3 * t + a), q * math.sin(a + t)) for t in (0.0, long / 2, long)]
-    stalks = geo(tkit.join(*[tube(wound(TAU * r.random(), 0.05 + 0.09 * r.random(), 0.40 + 0.18 * r.random(), 0.6 + 0.5 * r.random()), 0.010, 3) for _ in range(20)]))
+    stalks = geo(tkit.join(*[tube(wound(TAU * r.random(), 0.05 + 0.09 * r.random(), 0.40 + 0.18 * r.random(), 0.6 + 0.5 * r.random()), 0.012, 3) for _ in range(26)]))
     at = [place(x, 0, z, yaw + 60, 1.0) for x, z, yaw in FLOCK] + [place(-42.95, 0, 18.75, 30, 0.8)]
-    m.add('stone-bread', scatter(ring, at), 'night')
-    m.add('stone-bread', scatter(stalks, at), 'night')
+    m.add('stone-bark', scatter(ring, at), 'night')
+    m.add('stone-timber', scatter(stalks, at), 'night')
     egg = geo(lathe([(0, 0), (0.055, 0.02), (0.085, 0.085), (0.070, 0.155), (0.034, 0.200), (0, 0.212)], 12))
     for mat, at_ in (('stone-scale-teal', [(0.02, 0.10, 8), (-0.11, -0.06, -14)]), ('stone-fur-fox', [(0.12, -0.07, 12)])):
         m.add(mat, scatter(egg, [place(-42.95 + x, 0.03, 18.75 + z, 40 * x) @ tkit.rot('z', tilt) for x, z, tilt in at_]), 'night')
@@ -165,7 +165,7 @@ def green():
         blades.append(things.coarse(r, x, -0.047, z, 0.78 * k, squash=(0.42, 0.55, 0.8)[int(3 * r.random() ** 1.6)], step=30))
     fresh = lambda x, z: z > 79 or z < -4.2                             # detail.py has sown between these
     tries = 0
-    while len(blades) < 430 and tries < 40000:
+    while len(blades) < 390 and tries < 40000:
         tries += 1
         x, z = r.uniform(-61, 27), r.uniform(-32.5, 150)
         if taken(x, z) or not fresh(x, z) and r.random() < 0.86:
@@ -185,7 +185,7 @@ def green():
             a = r.random() * TAU
             tuft(x + wide * math.sin(a), z + wide * math.cos(a), 0.8)
     m.add('stone-blade-grass', scatter(flora.card(1.0), blades))
-    while len(stones) < 260:
+    while len(stones) < 215:
         x, z = r.uniform(-61, 27), r.uniform(-32.5, 150)
         if not taken(x, z) and fresh(x, z):
             stones.append(things.coarse(r, x, -0.047, z, (0.03, 0.045, 0.08, 0.16)[int(4 * r.random() ** 1.7)], squash=0.7, step=45))
@@ -194,10 +194,10 @@ def green():
     for k, (x, z) in enumerate(((-57.5, 92), (-37.6, 98.5), (-39.4, 82.5), (-58.4, 134), (-46.5, 146), (-33.5, 129), (-31.5, 112), (-24.5, -29.8), (-44.5, -28), (-55.5, -24), (24.4, -30.8), (-29.5, -9), (24.5, -14), (-40.4, 77.4), (-58.8, 77.5), (-37, 146.5))):
         s = 0.46 + 0.36 * r.random()
         lumps = [(x + s * 0.8 * math.sin(2.1 * j + k), s * (0.5 + 0.15 * j), z + s * 0.8 * math.cos(2.1 * j + k), s * (0.75 + 0.2 * r.random()), 0.85) for j in range(3)]
-        shrubs += [things.leafed(ways, r, *M[:3, 3]) for M in flora.foliage(lumps, 40, 0.52, ('west-scrub', k), n=1).mats]
+        shrubs += [things.leafed(ways, r, *M[:3, 3]) for M in flora.foliage(lumps, 34, 0.52, ('west-scrub', k), n=1).mats]
     m.add('stone-sprig-box', scatter(flora.card(n=1), shrubs))
     straw = []
-    for cx, cz, wide, n in ((-47, 14, 7.4, 90), (-55.0, -3.4, 2.8, 60), (-47.0, 5.4, 1.4, 26), (-40.9, 52.2, 1.5, 24), (-39.9, 45.6, 1.4, 14)):
+    for cx, cz, wide, n in ((-47, 14, 7.4, 80), (-55.0, -3.4, 2.8, 48), (-47.0, 5.4, 1.4, 26), (-40.9, 52.2, 1.5, 24), (-39.9, 45.6, 1.4, 14)):
         for _ in range(n):
             a, d = r.random() * TAU, wide * r.random() ** (0.5 if n > 100 else 0.8)
             straw.append(things.coarse(r, cx + d * math.sin(a), 0.0, cz + d * math.cos(a), 1.0, step=20) @ np.diag([0.008, 0.006, 0.09, 1.0]))

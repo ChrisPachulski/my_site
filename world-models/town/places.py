@@ -177,7 +177,11 @@ def fold():
     for yaw, ln, dist in ((90, SD_ - 0.8, SW_ / 2), (270, SD_ - 0.8, SW_ / 2), (180, SW_, SD_ / 2)):
         sub.add('stone-plaster', geo(parts.wall(ln, 0, 2.9, 0.4, [])).xf(place(0, 0, 0, yaw) @ shift(-ln / 2, 0, dist)))
     sub.add('stone-dado', [block(-SW_ / 2 - 0.02, SW_ / 2 + 0.02, 0, 0.9, -SD_ / 2 - 0.02, SD_ / 2 - 0.42, bevel=0)] + [block(*sorted((s * 0.8, s * (SW_ / 2 + 0.02))), 0, 0.9, SD_ / 2 - 0.42, SD_ / 2 + 0.02, bevel=0) for s in (-1, 1)])
-    sub.add('stone-dark', block(-SW_ / 2 + 0.4, SW_ / 2 - 0.4, 0, 2.9, -SD_ / 2 + 0.4, SD_ / 2 - 0.4, bevel=0))
+    back = SD_ / 2 - (0.4 if web() else 2.0)                          # hollow as far as the door shows: a rack of hay on its back boards
+    sub.add('stone-dark', block(-SW_ / 2 + 0.4, SW_ / 2 - 0.4, 0, 2.9, -SD_ / 2 + 0.4, back, bevel=0))
+    if not web():
+        sub.add('stone-timber', geo(join(tkit.planks(-SW_ / 2 + 0.4, SW_ / 2 - 0.4, 0.0, 2.8, back + 0.03, thick=0.04, count=9, bevel=0), *[tube([(-0.9 + 0.2 * k, 0.75, back + 0.10), (-0.9 + 0.2 * k, 1.45, back + 0.42)], 0.018, 4) for k in range(10)], *[tube([(-1.0, y, z), (1.0, y, z)], 0.028, 4) for y, z in ((0.75, back + 0.10), (1.45, back + 0.42))])))
+        sub.add('stone-bread', geo(flora.rough(block(-0.9, 0.9, 0.85, 1.6, back + 0.06, back + 0.34, bevel=0.05), 0.08, 6, 3)))
     sub.add('stone-timber', geo(join(block(-0.95, -0.8, 0, 2.15, -0.1, 0.06, bevel=0.01), block(0.8, 0.95, 0, 2.15, -0.1, 0.06, bevel=0.01), block(-1.0, 1.0, 2.0, 2.18, -0.1, 0.08, bevel=0.01))).xf(shift(0, 0, SD_ / 2)))
     sub.add('stone-timber', geo(join(tkit.planks(-0.8, 0.8, 0.06, 1.0, 0.0, thick=0.045, count=8, bevel=0), block(-0.78, 0.78, 0.2, 0.3, 0.02, 0.05, bevel=0), block(-0.78, 0.78, 0.76, 0.86, 0.02, 0.05, bevel=0))).xf(shift(0, 0, SD_ / 2 - 0.12)))      # its half door shut
     parts.roof_tile(sub, -SW_ / 2, SW_ / 2, -SD_ / 2, SD_ / 2, 2.9, pitch=24, style='hip', over=0.45, layer='day', seed='shed')

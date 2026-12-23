@@ -251,8 +251,7 @@ def stock():
     drum = geo(lathe([(0, 0), (0.48, 0), (0.5, 0.02), (0.5, 0.78), (0.48, 0.8), (0.07, 0.8), (0.07, 0.72), (0, 0.72)], 26))
     m.add('stone-travertine', scatter(drum, [shift(0, 0, 0), place(1.25, 0, 0.25, 0), place(0.05, 0.8, 0.02, 40), shift(0.55, 0.5, -1.15) @ tkit.rot('z', 90), shift(2.35, 0.5, -0.6) @ tkit.rot('y', 24) @ tkit.rot('x', 90)]))
     m = out['sand'] = tkit.Model('stock-sand')
-    heap = lathe([(0, -0.05), (1.45, -0.05), (1.15, 0.22), (0.62, 0.62), (0.2, 0.88), (0, 0.92)], 22)
-    tkit.bmesh.ops.subdivide_edges(heap, edges=heap.edges[:], cuts=1)
+    heap = lathe([(0, -0.05), (1.45, -0.05), (1.15, 0.22), (0.62, 0.62), (0.2, 0.88), (0, 0.92)], 24)
     flora.rough(heap, 0.10, 1.6, 3)
     m.add('stone-earth', heap)
     m.add(WOOD, bar((0.45, 0.35, 0.5), (1.0, 1.45, 0.95), 0.018, 5))
@@ -324,8 +323,10 @@ def drying(length=7.2, post=2.02):
     m.add(ROPE, move(props.basket_shape(0.34, 0.3), 1.2, 0, 1.75))
     m.add('stone-cloth-cream', move(flora.rough(ball(0.3, (0, 0, 0), 2, (1.0, 0.5, 1.0)), 0.06, 5, 9), 1.2, 0.3, 1.75))
     for x in (-length / 2, length / 2):
-        parts.lantern(m, place(x, post + 0.02, 1.06), 'night', 143.0 if x < 0 else 0.0, size=0.8)
-        m.add(IRON, bar((x, post - 0.0, 0.72), (x, post + 0.02, 1.08), 0.012, 4), 'night')
+        parts.lantern(m, place(x, post + 0.02, 1.24), 'night', 143.0 if x < 0 else 0.0, size=0.8)
+        m.add(IRON, bar((x, post - 0.0, 0.72), (x, post + 0.02, 1.26), 0.012, 4), 'night')
+    towel = sheet(0.50, 0.72, 'towel', 0.05)                          # the one she has in her hands: west.py's laundress holds its two corners
+    m.add('stone-cloth-blue', geo(towel).xf(place(-0.95, 1.925, 0.80)))
     m.anchor('hanger', -0.95, 0, 1.28, 180)
     return m
 
@@ -416,7 +417,7 @@ def vineyard(rows, long, gap, seed='vines'):
     leaves, fruit, ways = [], [], sprays('vine', (0.52, 0.62, 0.74), 0.15)
     for V in vines:
         x, z = V[0, 3], V[2, 3]
-        for k in range(14):
+        for k in range(12):
             leaves.append(leafed(ways, r, x + 0.30 * (r.random() - 0.5), 0.72 + 0.78 * r.random(), z - 1.2 + 2.4 * r.random()))
         for k in range(2):
             fruit.append(coarse(r, x + 0.13 * (-1) ** k, 0.80 + 0.12 * r.random(), z - 0.8 + 1.2 * k + 0.3 * r.random(), 1.0, step=60))
@@ -511,20 +512,20 @@ def field_wall(runs, seed='field'):
     """A wall of field stones laid dry, knee high, in the town's frame: runs of (x, z) to (x, z)."""
     m = tkit.Model('field-wall')
     r = tkit.rng(seed)
-    protos = [geo(flora.rough(tkit.bev(block(-0.5, 0.5, -0.5, 0.5, -0.5, 0.5, bevel=0), 0.13), 0.12, 1.7, k)) for k in range(2)]
+    protos = [geo(flora.rough(tkit.bev(block(-0.5, 0.5, -0.5, 0.5, -0.5, 0.5, bevel=0), 0.20), 0.17, 1.9, k)) for k in range(2)]
     at = [[], []]
     for (ax, az), (bx, bz) in runs:
         L = math.hypot(bx - ax, bz - az)
         yaw = math.degrees(math.atan2(bx - ax, bz - az)) - 90
-        for j, (high, wide) in enumerate(((0.26, 0.56), (0.22, 0.48), (0.16, 0.42))):
-            u, y = 0.0, sum((0.26, 0.22, 0.16)[:j])
+        for j, (high, wide) in enumerate(((0.23, 0.56), (0.19, 0.50), (0.16, 0.45), (0.12, 0.40))):
+            u, y = 0.0, sum((0.23, 0.19, 0.16)[:j])
             while u < L:
-                w = 0.34 + 0.085 * int(5 * r.random())
+                w = 0.32 + 0.09 * int(5 * r.random())
                 t = min(1.0, (u + w / 2) / L)
                 at[int(r.random() * 2)].append(place(round((ax + (bx - ax) * t) * 32) / 32, y + high / 2 - 0.03, round((az + (bz - az) * t) * 32) / 32, yaw + (-4, 0, 4, 176, 180, 184)[int(6 * r.random())], (w * 1.02, high * (1.04, 1.2)[int(2 * r.random())], wide * (0.88, 1.0, 1.1)[int(3 * r.random())])))
                 u += w
     for proto, ms in zip(protos, at):
-        m.add('stone-travertine', scatter(proto, ms))
+        m.add('stone-earth', scatter(proto, ms))                       # stones of the field they came out of; dressed stone's finish draws joints on them, and a wet shine after hours
     return m
 
 
@@ -567,14 +568,19 @@ def hay_barn(bays=4, bay=1.75, d=2.4):
     at += [place(1.0, 0, 2.3, 24), place(2.4, 0, 2.7, -38)]              # today's: left where it fell
     straw(m, scatter(bale_, at))
     m.add(ROPE, scatter(bands, at))
-    m.light((-0.9, 1.7, 0.9), 'lit-window', 60.0, 0.1, 'day')
+    rt = tkit.rng('tufts')
+    tuft = geo(join(*[tube([(0.30 * (rt.random() - 0.5), 0.0, 0.16 * (rt.random() - 0.5)), (0.42 * (rt.random() - 0.5), 0.03 + 0.05 * rt.random(), 0.30 * (rt.random() - 0.5)), (0.60 * (rt.random() - 0.5), 0.02 + 0.09 * rt.random(), 0.46 * (rt.random() - 0.5))], 0.0055, 3) for _ in range(16)]))
+    loose = [M @ place(0.5 * (rt.random() - 0.5), 0.43, 0.2 * (rt.random() - 0.5), 90 * int(4 * rt.random())) for M in at[-2:] + at[-2:] + [at[k] for k in (6, 7, 13, 14, 19, 20, 22, 23)]]
+    loose += [place(-W / 2 + 0.4 + 0.72 * k, 2.42 + 0.03 * (k % 2), run - 0.10, 90 * (k % 4)) @ tkit.rot('x', 62) for k in range(10)]
+    straw(m, scatter(tuft, loose))
+    m.light((0.0, 1.2, 2.4), 'lit-lamp', 60.0, 0.1, 'day')             # what the ground outside throws back in
     tag = geo(join(cylinder(0.13, 0.025, (0, 0, 0), 14)))
     for k in range(bays):                                              # each bay's own mark, one notch more than the last
         x = -W / 2 + bay * (k + 0.5)
         m.add(DARK, tag.xf(shift(x, 2.12, d / 2 + 0.05) @ tkit.rot('x', 90)))
         m.add('stone-gold', [block(x - 0.02 * k + 0.04 * j - 0.009, x - 0.02 * k + 0.04 * j + 0.009, 2.06, 2.18, d / 2 + 0.062, d / 2 + 0.072, bevel=0) for j in range(k + 1)])
-    parts.lantern(m, place(-bay, 2.24, d / 2 + 0.4), 'night', 143.0)
-    m.add(IRON, bar((-bay, 2.36, d / 2), (-bay, 2.24, d / 2 + 0.42), 0.012, 4), 'night')
+    parts.lantern(m, place(-bay, 2.24, d / 2 + 0.6), 'night', 143.0)
+    m.add(IRON, bar((-bay, 2.36, d / 2), (-bay, 2.24, d / 2 + 0.62), 0.012, 4), 'night')
     m.add(WOOD, [bar((0.2, 0.0, 2.05), (0.28, 1.55, 1.42), 0.016, 5)] + [bar((0.2 + dx, 0.0, 2.05), (0.2 + dx * 0.5, 0.3, 1.93), 0.009, 4) for dx in (-0.09, 0.0, 0.09)])
     return m
 
@@ -618,7 +624,7 @@ def tower():
     m.add('stone-bronze', move(bell, 0, h + 2.2, (z0 + z1) / 2))
     m.add(ROPE, bar((0, h + 1.95, (z0 + z1) / 2), (0, h + 1.75, (z0 + z1) / 2 + 0.03), 0.012, 4))
     parts.lantern(m, place(px - 0.7, h + 2.3, z1 - 0.55), 'night', 90.0)
-    parts.bracket_lantern(m, shift(0, 0, d), 0.35, 3.05, 'night', watts=143.0)
+    parts.bracket_lantern(m, shift(0, 0, d), 0.35, 3.05, 'night', watts=143.0, out=0.95)
     return m
 
 
@@ -635,7 +641,7 @@ def cresset(high=1.42):
 def wall_lamp():
     """A lantern on an iron arm out of a wall's face at z = 0."""
     m = tkit.Model('wall-lamp')
-    parts.bracket_lantern(m, np.eye(4), 0.0, 0.0, 'night', watts=143.0, out=0.75)
+    parts.bracket_lantern(m, np.eye(4), 0.0, 0.0, 'night', watts=143.0, out=0.95)      # well out from the wall, or it burns a white disc into the stone and leaves the ground dark
     m.add(IRON, [block(-0.05, 0.05, -0.35, 0.1, -0.01, 0.028, bevel=0), tube([(0, 0.0, 0.02), (0, 0.0, 0.3), (0, 0.07, 0.36)], 0.015, 5)], 'day')
     return m
 
@@ -708,9 +714,9 @@ def flags(way, seed, wide=1.5, least=0.0):
                     continue
                 at = p + d * (u + 0.35 * r.random()) + side * (lane * wide / 3 + 0.16 * (r.random() - 0.5))
                 M = coarse(r, at[0], 0, at[1], 0.6)
-                M[:3, 1], M[1, 3] = (0, 1, 0), (-0.052, -0.046)[int(2 * r.random())]
+                M[:3, 1], M[1, 3] = (0, 1, 0), (-0.060, -0.053)[int(2 * r.random())]
                 spots[int(r.random() * 3)].append(M)
             u += 0.66
     for proto, at in zip(protos, spots):
-        m.add('stone-paving', scatter(proto, at))
+        m.add('stone-tufa', scatter(proto, at))                        # not the paving's stone: its wet film made coloured paper of a small one after hours
     return m

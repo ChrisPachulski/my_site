@@ -729,7 +729,7 @@ the forecourt, so a district's lamps are drawn by the shader alone.
 **The west, along the wall.** Four parts, all in `districts/west.js` and `world-models/town/districts/west.py`; `west_things.py` beside it makes the things,
 `west_cast.py` whoever is there:
 
-- the fold: its keeper, seven ewes and two dachshund pups; after hours a goat, hatchlings in straw nests, one on the bales by the way in, and a nest of eggs where the pups' basket is by day.
+- the fold: its keeper, seven ewes and two dachshund pups; after hours a goat, hatchlings in nests of twigs, one on the bales by the way in, and a nest of eggs where the pups' basket is by day.
   A hay barn behind it;
 - the builders' yard behind the rotunda: a crane whose wheel somebody walks, a scaffold, the masons' lodge, a cart packed with a whole kit, a board of rows and columns;
 - behind the taverns: washing on two lines, crates and a bundle, a well, a coop, wood and wine jars by the back doors, kitchen beds, olives coming in, a walled plot of vines;
