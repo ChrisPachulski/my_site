@@ -255,14 +255,21 @@ export async function build(ctx) {
   const lampLight = rig.lit(p.role.reading, day ? 0.9 : 1.6);
 
   // The pool each lamp throws on the wall over its picture (night): one soft gradient, shared.
+  const POOL_UP = 0.16;                                                 // the share of it over the lamp
   const poolTex = day ? null : rig.canvasTex(128, 256, (c, w, h) => {
-    c.scale(w / 2 / h, 1);                                             // to nothing at its sides, as at its foot
-    const r = c.createRadialGradient(h, 0, 0, h, 0, h);
-    r.addColorStop(0, 'rgba(255,255,255,0.9)');
-    r.addColorStop(0.35, 'rgba(255,255,255,0.35)');
-    r.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = r;
-    c.fillRect(0, 0, 2 * h, h);
+    // To nothing on every side: long under the lamp, a short spill over it.
+    for (const [way, reach] of [[-1, POOL_UP], [1, 1 - POOL_UP]]) {
+      c.save();
+      c.translate(w / 2, h * POOL_UP);
+      c.scale(w / 2, h * reach);
+      const r = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      r.addColorStop(0, 'rgba(255,255,255,0.9)');
+      r.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+      r.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = r;
+      c.fillRect(-1, Math.min(0, way), 2, 1);
+      c.restore();
+    }
   });
 
   // The soft shadow under each frame, one blurred rectangle shared by every frame of every hang.
@@ -357,7 +364,7 @@ export async function build(ctx) {
       put(skin, dress(THREE, turned([[0, 0.020], [0.010, 0.018], [0.013, 0.012], [0.026, 0.008], [0.028, 0.003], [0.028, 0]].reverse()).rotateX(Math.PI / 2), 'brass', 1, 0.2), sp.x, ly - 0.045, WALL);
       if (poolMat) {
         const ph2 = Math.min(fh * 0.9, 1.6);
-        put(poolMat, new THREE.PlaneGeometry(Math.min(fw * 1.5, 3.2), ph2), sp.x, ly - ph2 / 2 + 0.02, WALL + 0.003);
+        put(poolMat, new THREE.PlaneGeometry(Math.min(fw * 1.5, 3.2), ph2), sp.x, ly - ph2 * (0.5 - POOL_UP), WALL + 0.003);
       }
     });
     for (const [material, parts] of buckets) {

@@ -291,7 +291,7 @@ export function contact(ctx, parent, at, o = {}) {
   const px = 160 / Math.max(x1 - x0, z1 - z0);
   const flip = o.wall !== undefined;                                    // a wall's picture is read from its top
   const map = rig.canvasTex(Math.ceil((x1 - x0) * px), Math.ceil((z1 - z0) * px), (g) => {
-    for (const [sigma, strength, grow] of [[out * 0.30, 0.55, 0.02], [out * 0.09, 0.75, 0.0]]) {
+    for (const [sigma, strength, grow] of o.soft ? [[out * 0.36, 0.9, 0]] : [[out * 0.30, 0.55, 0.02], [out * 0.09, 0.75, 0.0]]) {   // soft: under a thing that hangs clear
       rig.blurred(g, sigma * px, (b) => {
         for (const [x, z, w, d, round, share = 1] of at) {
           b.fillStyle = 'rgba(0,0,0,' + strength * share + ')';
