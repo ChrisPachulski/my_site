@@ -1,8 +1,7 @@
 // Builds the room's modelled props: runs headless Blender over every world-models/<prop>.py (the
 // kit, kit.py, is not a prop) and writes public/world/models/<prop>.glb, then checks each .glb
-// against the spec: no Draco, no textures or UVs, the baked occlusion (COLOR_0) on every
-// primitive and not all white on a stone one, material names the room can re-tint (stone-<key>,
-// lit-<key>), and the budgets.
+// against the spec: no Draco, no textures or UVs, the bake (COLOR_0, kit.py) on the made primitive
+// and not all white, material names the room can paint (made, lit-<key>), and the budgets.
 //
 //   node scripts/build-world-models.mjs                  every prop
 //   node scripts/build-world-models.mjs table chair      only these
@@ -20,7 +19,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'world-models');
 const OUT = path.join(ROOT, 'public', 'world', 'models');
 const BUDGET = { propBytes: 300 * 1024, propTris: 12000, allBytes: 2.5 * 1024 * 1024, allTris: 90000 };
-const NAMES = /^(stone|lit)-[a-z][a-zA-Z0-9]*$/;
+const NAMES = /^(made|lit-[a-z][a-zA-Z0-9]*)$/;
+const EXTENSIONS = ['KHR_mesh_quantization'];                             // places in 16 bits: three reads them as they are
 
 function blender() {
   if (process.env.BLENDER) return process.env.BLENDER;
@@ -33,7 +33,7 @@ function blender() {
   return 'blender';                                                     // on the PATH (Linux)
 }
 
-// The darkest value of a colour accessor's red (the baked shade is grey), 0 to 1.
+// The darkest value of a colour accessor's red (how open a spot is), 0 to 1.
 function darkest(json, bin, index) {
   const a = json.accessors[index];
   const view = json.bufferViews[a.bufferView];
@@ -45,9 +45,8 @@ function darkest(json, bin, index) {
   return low;
 }
 
-// The glTF's JSON chunk and what it declares, for the checks. The shade: every stone-<key> primitive
-// must be darker than white somewhere, and only lit-<key> may be all white, because the room paints
-// it unlit (rig.lit) and never reads its shade.
+// The glTF's JSON chunk and what it declares, for the checks. The shade: a made primitive must be darker
+// than white somewhere; a lit-<key> one is drawn unlit (rig.lit) and carries none.
 function inspect(file) {
   const buf = readFileSync(file);
   if (buf.readUInt32LE(0) !== 0x46546c67) throw new Error('not a binary glTF');
@@ -55,21 +54,25 @@ function inspect(file) {
   const json = JSON.parse(buf.subarray(20, end).toString('utf8'));
   const bin = buf.subarray(end + 8);
   const problems = [];
-  if ((json.extensionsUsed ?? []).length) problems.push('extensions ' + json.extensionsUsed.join(', ') + ' (no Draco, no extensions)');
+  const odd = (json.extensionsUsed ?? []).filter((x) => !EXTENSIONS.includes(x));
+  if (odd.length) problems.push('extensions ' + odd.join(', ') + ' (no Draco)');
   if ((json.images ?? []).length || (json.textures ?? []).length) problems.push('it carries textures (text and images stay on the canvas)');
   let tris = 0;
   for (const mesh of json.meshes ?? []) {
+    const sides = 2 ** (mesh.name.split('_')[1] ?? '').length;            // a half or a quarter kept (kit.py, fold)
     for (const p of mesh.primitives) {
       const a = p.attributes;
       const material = json.materials?.[p.material]?.name ?? '';
-      if (a.COLOR_0 === undefined) problems.push(mesh.name + ': a primitive has no baked shade (COLOR_0)');
-      else if (!material.startsWith('lit-') && darkest(json, bin, a.COLOR_0) > 0.995) problems.push(mesh.name + ': the baked shade of ' + material + ' is all white (the exporter dropped it)');
+      if (!material.startsWith('lit-')) {
+        if (a.COLOR_0 === undefined) problems.push(mesh.name + ': a primitive has no baked shade (COLOR_0)');
+        else if (darkest(json, bin, a.COLOR_0) > 0.995) problems.push(mesh.name + ': the baked shade of ' + material + ' is all white');
+      }
       if (a.TEXCOORD_0 !== undefined) problems.push(mesh.name + ': a primitive has UVs (none are used)');
       const count = p.indices !== undefined ? json.accessors[p.indices].count : json.accessors[a.POSITION].count;
-      tris += count / 3;
+      tris += (count / 3) * sides;
     }
   }
-  for (const m of json.materials ?? []) if (!NAMES.test(m.name)) problems.push('material ' + JSON.stringify(m.name) + ' is not stone-<key> or lit-<key>');
+  for (const m of json.materials ?? []) if (!NAMES.test(m.name)) problems.push('material ' + JSON.stringify(m.name) + ' is not made or lit-<key>');
   return { tris, problems, materials: (json.materials ?? []).map((m) => m.name) };
 }
 

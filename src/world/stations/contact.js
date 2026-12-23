@@ -9,6 +9,7 @@
 // default hero lights. Local frame: the bay mouth's centre on the floor, the back wall at z = -3.5,
 // the side walls at x = -2.5 and 2.5, the head at 4.2, the visitor at +z, x to the visitor's right.
 import { drawFace, drawBack, loadArt, cardSlab } from './_cardface.js';
+import { blocks, contact, prop } from './_made.js';
 
 export const id = 'contact';
 
@@ -66,7 +67,7 @@ const DAY_KEY = 73;                                       // candela: brings the
 export const notes = {
   see: 'The owner\'s card, large and centred in the bay, lit sapphire from one side and fire from the other in its Izzet aura, on a stone pedestal ringed in violet. Nothing else.',
   input: 'Focusing the page\'s contact form brings the card a little toward the visitor; typing warms the ring and the aura as the message grows; sending turns the card once, back and round to its face, and a ring pulses out from the pedestal. What is typed is never drawn.',
-  modelled: 'In code: the card is the site\'s card slab with the hero card\'s aura behind it; the pedestal and ring are drums and a torus.',
+  modelled: 'In Blender (world-models/pedestal.py): the fluted marble pedestal and the bronze clamp. The card is the site\'s card slab with the hero card\'s aura behind it; the ring is a torus.',
   content: 'The card face and back from _cardface.js (MagicCardFace.jsx, MagicShowcaseCard.jsx).',
   fallback: 'The form stays the DOM form in every case; small screens and reduced motion see the room\'s still, and without WebGL the section is unchanged.',
 };
@@ -77,16 +78,14 @@ export async function build(ctx) {
   const violet = palette.role.violet;
   const g = new THREE.Group();
 
-  // The card stands on a turned stone pedestal, its foot in a slot: a drum from the floor, a cap
-  // just under the card's edge, and the violet ring inlaid round the cap's rim, the ring that
-  // answers the form. Without it the card hung in the air over a ring on the floor.
+  // The card stands on a round marble pedestal (world-models/pedestal.py), its foot in a bronze shoe, and the violet
+  // ring lies round the pedestal's rim, the ring that answers the form. The stand-in is a plain block.
   const PED = { r: 0.72, top: CARD.y - CARD.h / 2 - 0.025 };
-  const halo = { color: violet, strength: palette.light.halo * 1.2, height: 0.4 };
-  const drum = rig.stone(day ? palette.stone.trim : palette.stone.seam, { rough: 0.7, halo });
-  const capMat = rig.stone(palette.stone.trim, { rough: 0.9 });
-  rig.cyl(g, PED.r + 0.1, PED.r + 0.1, 0.05, drum, CARD.x, 0, CARD.z, 48);
-  rig.cyl(g, PED.r - 0.12, PED.r - 0.06, PED.top - 0.11, drum, CARD.x, 0.05, CARD.z, 48);
-  rig.cyl(g, PED.r, PED.r - 0.02, 0.06, capMat, CARD.x, PED.top - 0.06, CARD.z, 48);
+  const kit = await prop(ctx, 'pedestal');
+  const drum = kit?.main ?? await blocks(ctx, 'marble', [[1.1, PED.top, 1.1]]);
+  drum.position.set(CARD.x, 0, CARD.z);
+  g.add(drum);
+  contact(ctx, g, [[CARD.x, CARD.z, 1.64, 1.64, true]], { out: 0.5 });
   const ring = new THREE.Mesh(new THREE.TorusGeometry(PED.r + 0.004, 0.009, 8, 96), rig.lit(violet, day ? 0.8 : 0.4));
   ring.rotation.x = -Math.PI / 2;
   ring.position.set(CARD.x, PED.top - 0.012, CARD.z);
@@ -117,8 +116,11 @@ export async function build(ctx) {
   stand.rotation.y = YAW;
   stand.add(card.group);
   g.add(stand);
-  // The slot the card's foot stands in, turning with the card.
-  rig.box(card.group, CARD.w * 0.56, 0.07, 0.15, rig.stone(day ? palette.ui.inkDim : palette.stone.trim, { rough: 0.4 }), 0, -CARD.h / 2 - 0.025, 0);
+  // The shoe the card's foot stands in, turning with the card.
+  if (kit) {
+    kit.clamp.position.y = -CARD.h / 2;
+    card.group.add(kit.clamp);
+  }
 
   // The aura behind the card, the hero card's (card.js): a band past the card's edge, sapphire to
   // fire across 45 degrees, blurred; and the violet ring just outside its corners. By day both pull

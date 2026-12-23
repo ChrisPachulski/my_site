@@ -1,7 +1,7 @@
 // The room's frames from where a walker stands: enters walk mode on a running dev server, stands at each place below and
 // saves what the screen shows, in both registers, with each frame's draw calls and triangles. For a person to judge.
 //
-//   node scripts/shoot-room.mjs <outdir> [--url http://localhost:5191/] [--mode day|night] [--only name,name] [--size 1600x1000]
+//   node scripts/shoot-room.mjs <outdir> [--url http://localhost:5191/] [--mode day|night] [--only name,name] [--close] [--size 1600x1000]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -33,6 +33,31 @@ export const SHOTS = {
   'door-jamb': from([1.2, 9.5], [2.6, 12.6], 1.6),
   table: from([2.6, 3.2], [0, 0], 0.9),
 };
+// One stand close to each station's furniture, taken with --close (or by name, with --only). Those of a bay are given in its own
+// frame: across its mouth, and in from it (below nought).
+const bay = (deg, at, look, y) => {
+  const [s, c] = [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
+  const m = Math.sqrt(13 * 13 - 2.5 * 2.5);
+  const world = ([x, z]) => [s * m + c * x - s * z, -c * m + s * x + c * z];
+  return from(world(at), world(look), y);
+};
+export const CLOSE = {
+  'about-close': bay(270, [0.75, -0.25], [0, -1.55], 1.15),
+  'dogs-close': bay(270, [0.55, -2.2], [0, -3.35], 2.15),
+  'skills-close': bay(90, [-0.35, -1.5], [-0.85, -3.1], 1.5),
+  'scale-close': bay(45, [1.0, -0.2], [0, -1.95], 2.3),
+  'scale-foot': bay(45, [0.9, -0.1], [0, -1.95], 0.5),
+  'frames-close': bay(0, [-0.7, -2.0], [0.2, -3.5], 1.45),
+  'writing-close': bay(315, [0.5, -1.4], [0.8, -3.3], 3.3),
+  'contact-close': bay(135, [1.1, 0.7], [0.32, -0.9], 0.55),
+  'edu-close': bay(225, [0.6, -2.1], [0, -3.5], 1.35),
+  'table-top': from([3.1, 8.05], [3.4, 6.4], 0.62),
+  'table-side': from([5.3, 7.9], [3.4, 6.4], 0.35),
+  'chair-close': from([4.5, 8.6], [3.54, 7.48], 0.4),
+  'stele-close': from([-2.9, 7.3], [-4.2, 9.0], 0.45),
+  'sign-close': from([-7.2, 0.6], [-10.8, 0], 6.2),
+  'graph-close': from([1.2, 6.5], [0, 12.4], 6.2),
+};
 const PUT = ({ at, look, y }) => {
   const dx = look[0] - at[0]; const dz = look[1] - at[1];
   window.__walk.debug().run({ from: { x: at[0], z: at[1], level: 'floor', stair: false, pitch: Math.atan2(y - 1.6, Math.hypot(dx, dz)) }, yaw: Math.atan2(-dx, -dz), held: [], dt: 0, frames: 0 });
@@ -54,12 +79,12 @@ try {
     await page.evaluate(() => window.__village.settled());
     await page.waitForTimeout(1500);
     await page.addStyleTag({ content: '.nav, .walk-hud, .walk-shade { display: none !important; }' });
-    for (const [name, s] of Object.entries(SHOTS)) {
+    for (const [name, s] of Object.entries(only ? { ...SHOTS, ...CLOSE } : args.includes('--close') ? CLOSE : SHOTS)) {
       if (only && !only.includes(name)) continue;
       await page.evaluate(PUT, s);
       await page.waitForTimeout(1100);
       const st = await page.evaluate(() => window.__world.stats());
-      await page.screenshot({ path: path.join(out, name + '-' + mode + '.png') });
+      await page.screenshot({ path: path.join(out, name + '-' + mode + '.png'), timeout: 180000 });
       console.log((name + '-' + mode).padEnd(22) + String(st.calls).padStart(5) + ' calls ' + String(st.triangles).padStart(8) + ' tris');
     }
     if (errors.length) console.log('console: ' + errors.slice(0, 5).join(' | ').slice(0, 800));

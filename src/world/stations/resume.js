@@ -16,6 +16,7 @@
 // ({ view, commit }): the commit the page points at or focuses lights its plaque and its node.
 import { galleryY, galleryInner, ROOM } from '../shell.js';
 import { graphLanes, overlaps, monthOf, lengthOf } from '../content.js';
+import { blocks, contact, inked, merged, prop } from './_made.js';
 
 export const id = 'resume';
 
@@ -65,7 +66,7 @@ export const hero = [
 export const notes = {
   see: 'The timeline covers the degree years and employment from Arizona Beverages to the current role. A violet bracket tracks the Mozilla contract beside Ad.Net. Walk mode keeps one plaque per job on the helical gallery, with HEAD at the top.',
   input: 'The commit the page points at or focuses comes forward on the graph, lit, while the other bars step back (HEAD lit at rest), and lights its plaque on the gallery. Climb the stair or glide landing to landing with the nav; F or a click at a plaque opens that commit card. HEAD pulses only while the gallery or the Resume section is in view.',
-  modelled: 'One plaque mount in Blender (world-models/resume-plaque.py) on all seven landings, a code-built slab standing in when it does not load; inscriptions are canvas textures. Nodes, pulse rings, the stele and the graph are code-built.',
+  modelled: 'In Blender: one plaque mount (world-models/resume-plaque.py) on all seven landings, the stele (stele.py) and the graph\'s frame (graph.py), plain blocks standing in when they do not load. Inscriptions are canvas textures; the nodes, pulse rings and the graph are code-built.',
   content: 'The graph: src/content/site.js EXPERIENCE (hash, company, dates as the page prints them) and EDUCATION (the degree\'s short form, school, year); the stretches at once and their spans and lengths are computed from EXPERIENCE\'s dates (content.js overlaps()). The gallery: EXPERIENCE hash, role, company and dates for all seven commits, with "· (HEAD)" on the current one as the site prints it; the current Resume heading and the label "git log --oneline --graph career" on the stele.',
   fallback: 'The Resume section unchanged; the still frame shows the helix with its plaques from the floor.',
 };
@@ -263,37 +264,6 @@ function drawCommit(ctx, c, w, h, o = {}) {
   }
   return draw;
 }
-
-
-// Pieces that share a material drawn as one mesh: each piece's geometry moved by its matrix and
-// appended (position, normal, uv). Fewer draw calls for the graph's steel, stone and hairlines.
-function merged(THREE, parts) {
-  const geos = parts.map(({ geo, m }) => {
-    const gg = geo.index ? geo.toNonIndexed() : geo.clone();
-    if (!gg.attributes.normal) gg.computeVertexNormals();
-    if (m) gg.applyMatrix4(m);
-    return gg;
-  });
-  const n = geos.reduce((s, gg) => s + gg.attributes.position.count, 0);
-  const pos = new Float32Array(n * 3);
-  const nor = new Float32Array(n * 3);
-  const uv = new Float32Array(n * 2);
-  let at = 0;
-  for (const gg of geos) {
-    pos.set(gg.attributes.position.array, at * 3);
-    nor.set(gg.attributes.normal.array, at * 3);
-    if (gg.attributes.uv) uv.set(gg.attributes.uv.array, at * 2);
-    at += gg.attributes.position.count;
-    gg.dispose();
-  }
-  for (const { geo } of parts) geo.dispose();
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  return out;
-}
-
 
 
 // The career graph: every role a bar as long as the job lasted, on one time axis running up the
@@ -645,7 +615,8 @@ function buildGraph(ctx, parent) {
       arcSlab(THREE, rr[0], rr[1], ba - e / GRAPH.r / RAD, ba + e / GRAPH.r / RAD, GRAPH.y0 + v0, GRAPH.y0 + v1, 1),
       arcSlab(THREE, rr[0], rr[1], bb - e / GRAPH.r / RAD, bb + e / GRAPH.r / RAD, GRAPH.y0 + v0, GRAPH.y0 + v1, 1),
     ].map((geo) => ({ geo }));
-    bar.add(new THREE.Mesh(merged(THREE, ring), ringMat));
+    it.ring = new THREE.Mesh(merged(THREE, ring), ringMat);
+    bar.add(it.ring);
     Object.assign(it, { mat, ringMat, k: c.hash === head.hash ? 1 : 0, d: 0 });
   }
 
@@ -665,6 +636,7 @@ function buildGraph(ctx, parent) {
     if (!night) it.mat.color.lerp(tint, 0.85 * it.k);
     it.mat.emissive.copy(white).lerp(tint, it.k);
     it.ringMat.color.copy(rig.color(p.role.violet, LOOK.ring * it.k));
+    it.ring.visible = it.k > 0.001;                                    // unlit it is a black line over the bar's edge
     it.bar.position.set(...it.out3.map((v) => v * FORWARD * it.f));
   };
   items.forEach((it) => { it.f = 0; apply(it); });
@@ -732,14 +704,12 @@ export async function build(ctx) {
   // More than the landings cannot fit: src/world/content.js fails the build on it (LIMITS.landings).
   if (exp.length > landings.length) throw new Error('resume: ' + exp.length + ' commits for ' + landings.length + ' landings');
 
-  const stoneMat = rig.stone(p.stone.trim, { side: THREE.DoubleSide });
   const bareMat = rig.stone(p.stone.trim, { rough: 0.9 });
   const violet = p.role.violet;
   const plaques = [];                                     // { hash, face, node, base, halo, haloBase, k }, for update()
-  // world-models/resume-plaque.py: the body, frame, coping and foot, drawn at bearing 0; null when
-  // it does not load, and the code-built slab stands in. By night the foot's hairline is lit as
-  // brightly as the commit nodes.
-  const mount = await rig.loadModel('resume-plaque', { palette: p, rough: { trim: 0.9, seam: 0.9 }, strength: night ? 1.2 : 0.5 });
+  // world-models/resume-plaque.py: the body, frame, posts, coping and foot, drawn at bearing 0; without it the faces stand
+  // alone. By night the foot's hairline is lit as brightly as the commit nodes.
+  const mount = await prop(ctx, 'resume-plaque', night ? 1.2 : 0.5);
 
   // The parapet plaques: a curved stone slab on each landing's inner edge. Its room face is
   // proud of the gallery's edge and hangs well below the slab as a deep fascia, so the commit is
@@ -794,20 +764,10 @@ export async function build(ctx) {
     back.userData = { arc: { r: rb, b0, b1, y0: l.y, y1: l.y + top, facing: 'out' }, ink: drawBack.ink };
     g.add(front, back);
     if (mount) {
-      const m = mount.clone(true);                        // a copy each: the loaded one stays a clean template
+      const m = mount.main.clone(true);                   // a copy each: the loaded one stays a clean template
       m.position.y = l.y;
       m.rotation.y = -unwrapped * RAD;                    // bearing 0 (-z) turned to the landing's
       g.add(m);
-    } else {
-      g.add(new THREE.Mesh(arcCap(THREE, rf, rb, b0, b1, l.y + top), stoneMat));
-      g.add(new THREE.Mesh(arcCap(THREE, rf, G.landingInner, b0, b1, l.y - hang), stoneMat));
-      g.add(new THREE.Mesh(arcFace(THREE, G.landingInner, b0, b1, l.y - hang, l.y - G.thick, 'out'), stoneMat));
-      for (const b of [b0, b1]) {
-        const end = new THREE.Mesh(new THREE.PlaneGeometry(rb - rf, top + hang), stoneMat);
-        end.position.set(...at(b, (rf + rb) / 2, l.y + (top - hang) / 2));
-        end.rotation.y = -b * RAD + Math.PI / 2;
-        g.add(end);
-      }
     }
 
     // The commit node on the trace, over the plaque's centre.
@@ -850,7 +810,11 @@ export async function build(ctx) {
   const sw = 2.1;
   const sh = 0.95;
   const sd = 0.42;
-  rig.box(stele, sw, sh, sd, rig.stone(p.stone.trim, { rough: 0.9 }), 0, 0, 0);
+  // world-models/stele.py: a Roman altar's plinth, crown, bolsters and framed panel.
+  const altar = await prop(ctx, 'stele');
+  stele.add(altar?.main ?? await blocks(ctx, 'marble', [[sw, sh, sd]]));
+  if (altar) stele.add(altar.front);
+  contact(ctx, stele, [[0, 0, sw + 0.18, sd + 0.18]], { out: 0.45 });
   stele.updateMatrixWorld(true);
   const sc = stele.localToWorld(new THREE.Vector3(0, sh / 2, sd / 2 + 0.002)).toArray();
   const sres = needRes(rig, cams, sc, [0.6 - stele.position.x, 0, 3.0 - stele.position.z]);  // it looks at (0.6, 0, 3.0)
@@ -861,9 +825,15 @@ export async function build(ctx) {
   }, { halo: 0.25, emissive: 0.85 }));
   face.position.set(0, sh / 2, sd / 2 + 0.002);
   stele.add(face);
-  rig.bar(stele, [-sw / 2, 0.015, sd / 2 + 0.03], [sw / 2, 0.015, sd / 2 + 0.03], 0.03, rig.lit(violet, p.light.slot));
+  if (altar) await inked(ctx, face, p.stone.trim, sw - 0.16, 0.69, 0.495 - sh / 2);
+  rig.bar(stele, [-sw / 2 - 0.08, 0.010, sd / 2 + 0.096], [sw / 2 + 0.08, 0.010, sd / 2 + 0.096], 0.016, rig.lit(violet, p.light.slot));
   g.add(stele);
   const graph = buildGraph(ctx, g);
+  const frame = await prop(ctx, 'graph');
+  if (frame) {
+    frame.main.rotation.y = Math.PI;                       // drawn at bearing 0, hung over the door
+    g.add(frame.main);
+  }
   // The frieze's two segments either side of the door run behind the page's heading in the
   // document frame. They move into this station (this station's frame is the world's) under one
   // group marked docHide, so the engine takes them out and puts them back as it does the stations'

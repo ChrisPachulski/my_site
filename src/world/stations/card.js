@@ -8,6 +8,7 @@
 // content, landings, anchor, asset, texture, shell }. The default hero lights in lights.js HERO
 // (sapphire west, fire east, violet below) are kept.
 import { drawFace, drawBack, loadArt, cardSlab } from './_cardface.js';
+import { contact } from './_made.js';
 
 export const id = 'card';
 
@@ -118,6 +119,7 @@ export async function build(ctx) {
   stand.name = 'card-stand';
   stand.add(lean);
   g.add(stand);
+  const shade = contact(ctx, g, [[0, 0, W * 0.8, 0.34]], { y: 0.006, out: 0.8, k: day ? 0.75 : 0.5, soft: true });   // on the seal under it, turning as it turns
   const now = { turn: 0, x: 0, y: 0, face: 0, size: 1 };
   const running = {};
   const target = {};
@@ -137,6 +139,7 @@ export async function build(ctx) {
     const sy = now.x / TILT_X;
     card.sheen?.(sx, sy, Math.min(1, Math.hypot(sx, sy)));
     stand.rotation.y = now.face;
+    shade.rotation.z = now.face;
     stand.scale.setScalar(now.size);
     stand.position.y = centreAt(now.size) - MID * now.size;
   };

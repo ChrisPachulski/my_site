@@ -16,6 +16,7 @@
 
 import { topics } from '../../lib/topics.js';
 import { loadPostBody } from '../../lib/blog.js';
+import { contact, prop } from './_made.js';
 
 export const id = 'writing';
 
@@ -25,7 +26,7 @@ const BACK = -3.5;
 // The sheet, metres: 2.3 wide and 2.9 tall (the room side beside the page is taller than wide),
 // hung 0.22 m off the wall, its foot bowing out BOW toward the visitor as paper hangs.
 const SHEET = { w: 2.3, h: 2.9, y: 0.56, z: BACK + 0.22, bow: 0.06 };
-const ROD = { y: SHEET.y + SHEET.h + 0.05, r: 0.022, over: 0.2 };
+const ROD = { y: SHEET.y + SHEET.h + 0.05 };
 const LAMP = { y: ROD.y + 0.24, w: 1.5 };
 // Type on the sheet, metres. At 1728 x 1117 the document camera's fit puts the sheet's 2.3 m at
 // about 540 px, 235 px a metre: the body at 0.072 m is 17 px and nothing is under 0.064 m (15 px).
@@ -48,16 +49,18 @@ export const subject = { min: [-1.2, SHEET.y - 0.02, BACK + 0.12], max: [1.2, LA
 export const notes = {
   see: 'One tall printed sheet hanging from a brass rod on the back wall of the north-west bay, under a brass picture lamp: a post set as a front page, with its tags and date, its title, its opening paragraphs under a drop cap and its own section headings as an index.',
   input: 'At rest the sheet is the newest post, or the newest in the topic chosen on the page. Pointing at a post on the page (a tile or an archive row) sets that post on the sheet once the pointer settles, printed down the sheet from the top; leaving the list returns it to rest. Nothing moves by itself. In walk mode a click opens the Writing panel.',
-  modelled: 'Code-built: the bowed sheet, the rod with its finials and wall brackets, four clips, the lamp\'s hood on its arm. The sheet\'s face is a canvas texture, drawn again for each post.',
+  modelled: 'In Blender (world-models/rail.py): the brass rod with its finials, wall brackets and clips, and the lamp. The bowed sheet is code-built; its face is a canvas texture, drawn again for each post.',
   content: 'catalog.js (title split at its colon, pivot, tags, date, read time, stamp) and the post\'s own markdown: its opening paragraphs, skipping pictures, captions, code, quotes and lists, and its level-two headings.',
   fallback: 'The Writing section unchanged; the still frame shows the sheet with the newest post.',
 };
 
 // Hero light: the picture lamp's warm wash down the sheet and a violet key from the mouth.
-export const hero = [
-  { kind: 'spot', role: 'reading', pos: [0, LAMP.y - 0.08, SHEET.z + 0.55], target: [0, SHEET.y + 0.9, BACK], intensity: 34, angle: 0.8, penumbra: 0.75, distance: 6 },
+// By day the lamp is turned down (build sets it, as card.js does): over white paper it burnt out the title.
+const lights = (lamp) => [
+  { kind: 'spot', role: 'reading', pos: [0, LAMP.y - 0.08, SHEET.z + 0.55], target: [0, SHEET.y + 0.9, BACK], intensity: lamp, angle: 0.8, penumbra: 0.75, distance: 6 },
   { kind: 'spot', role: 'violet', pos: [0.6, 3.9, 0.8], target: [0, 1.9, BACK], intensity: 30, angle: 0.55, penumbra: 0.9, distance: 11 },
 ];
+export let hero = lights(34);
 
 // ---- reading a post ----
 
@@ -398,13 +401,11 @@ export async function build(ctx) {
   const { THREE, rig, palette: p, mode, content } = ctx;
   const g = new THREE.Group();
   const day = mode === 'day';
+  hero = lights(day ? 9 : 34);
   const { posts } = content.writing;
   const TOPICS = topics(posts);
   const bySlug = new Map(posts.map((post) => [post.slug, post]));
 
-  // Brass: by night less of a mirror, so the violet room it reflects does not turn it pink.
-  const brass = new THREE.MeshStandardMaterial({ color: rig.color(day ? 'oklch(0.66 0.09 78)' : 'oklch(0.70 0.08 78)'), metalness: day ? 0.85 : 0.55, roughness: day ? 0.34 : 0.42, envMapIntensity: day ? 1.0 : 0.8 });
-  const clipMat = new THREE.MeshStandardMaterial({ color: rig.color(day ? p.ui.inkDim : p.stone.seam), metalness: 0.4, roughness: 0.5 });
   const hair = rig.lit(p.role.violet, day ? 0.9 : 0.5);
 
   // The sheet: two faces on the same bowed plane, the front one fading over the back one when the
@@ -435,41 +436,16 @@ export async function build(ctx) {
   front.wipe.value = [1, 0];
 
   // A soft shadow on the wall behind it, from the lamp above.
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(SHEET.w + 0.5, SHEET.h + 0.4), new THREE.MeshBasicMaterial({
-    map: rig.canvasTex(128, 160, (c, w, h) => rig.blurred(c, 10, (s) => { s.fillStyle = 'rgba(0,0,0,1)'; s.fillRect(22, 22, w - 44, h - 40); })),
-    transparent: true, opacity: day ? 0.22 : 0.5, depthWrite: false, color: rig.color('#000000'),
-  }));
-  shadow.position.set(0.02, SHEET.y + SHEET.h / 2 - 0.1, BACK + 0.004);
-  g.add(shadow);
+  contact(ctx, g, [[0.02, SHEET.y + SHEET.h / 2 - 0.1, SHEET.w - 0.1, SHEET.h - 0.1]], { wall: BACK + 0.004, out: 0.34, k: 0.7 });
 
-  // The rod, its finials and two wall brackets; four clips over the sheet's top edge.
-  const rodLen = SHEET.w + 2 * ROD.over;
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(ROD.r, ROD.r, rodLen, 20), brass);
-  rod.rotation.z = Math.PI / 2;
-  rod.position.set(0, ROD.y, SHEET.z);
-  g.add(rod);
-  for (const s of [-1, 1]) {
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 20, 14), brass);
-    knob.position.set(s * (rodLen / 2 + 0.03), ROD.y, SHEET.z);
-    g.add(knob);
-    rig.bar(g, [s * (SHEET.w / 2 + 0.1), ROD.y, SHEET.z], [s * (SHEET.w / 2 + 0.1), ROD.y, BACK], 0.018, brass);
-    rig.box(g, 0.09, 0.14, 0.02, brass, s * (SHEET.w / 2 + 0.1), ROD.y - 0.07, BACK + 0.01);
-  }
-  for (const x of [-0.95, -0.32, 0.32, 0.95]) {
-    rig.box(g, 0.07, 0.09, 0.03, clipMat, x, ROD.y - 0.075, SHEET.z + 0.012);
-  }
-
-  // The picture lamp: a brass hood on an arm from the wall, its lit underside warm.
-  const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, LAMP.w, 24, 1, true, Math.PI, Math.PI), brass);
-  hood.material = brass;
-  hood.rotation.z = Math.PI / 2;
-  hood.position.set(0, LAMP.y, SHEET.z + 0.3);
-  g.add(hood);
+  // The rod with its finials, brackets and clips, and the picture lamp over it on its two arms (world-models/rail.py).
+  const rail = await prop(ctx, 'rail');
+  if (rail) {
+    rail.main.position.z = SHEET.z;
+    g.add(rail.main);
+  } else rig.bar(g, [-1.35, ROD.y, SHEET.z], [1.35, ROD.y, SHEET.z], 0.04, hair);
   const strip = rig.lit(p.role.reading, day ? 0.6 : 1.1);
   rig.bar(g, [-LAMP.w / 2 + 0.04, LAMP.y - 0.03, SHEET.z + 0.3], [LAMP.w / 2 - 0.04, LAMP.y - 0.03, SHEET.z + 0.3], 0.016, strip);
-  for (const s of [-1, 1]) rig.bar(g, [s * 0.45, LAMP.y + 0.02, SHEET.z + 0.3], [s * 0.45, LAMP.y + 0.12, BACK], 0.014, brass);
-  rig.box(g, 1.0, 0.06, 0.03, brass, 0, LAMP.y + 0.09, BACK + 0.015);
-
   // A violet hairline along the wall's foot, and the lamp's warm bloom on the wall over the sheet.
   rig.bar(g, [-2.4, 0.004, BACK + 0.02], [2.4, 0.004, BACK + 0.02], 0.006, hair);
   rig.glow(g, p.role.reading, 3.2, 0, LAMP.y - 0.4, BACK + 0.05, day ? 0.04 : 0.1);
