@@ -23,13 +23,14 @@ const MOVED = 0.05;                                                   // an eye 
 
 const order = (p, q) => p.flat - q.flat || p.near - q.near;           // the ground last
 
+let place = 0;                                                        // goes up as an eye moves, whichever sight's: what a chunk was last judged by
+
 export function makeSight({ THREE }, hides, mode) {
   const walls = hides.map(({ at, half, top }) => ({ x: [at[0] - half[0], at[0] + half[0]], y: [GROUND - 1, GROUND + top[mode === 'day' ? 0 : 1]], z: [at[1] - half[1], at[1] + half[1]] }));
   const last = new THREE.Vector3(Infinity, 0, 0);
   const c = new THREE.Vector3();
   const sides = new Float64Array(20);                                  // the view's four sides and what is behind it, four numbers a plane
   const shown = [];
-  let place = 0;                                                      // goes up as the eye moves: what a chunk was judged by
   const m4 = new THREE.Matrix4();
   let known = null;
   let grain = 0;
