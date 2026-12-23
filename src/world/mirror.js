@@ -9,6 +9,41 @@
 //
 // Neither is drawn again: what stands in the room does not move. The card does, and its picture is one the shader turns with it.
 import { THREE, FullScreenQuad } from './rig.js';
+import { ROOM } from './shell.js';
+import { DOME } from './pantheon.js';
+
+// ---- the coffers' own shade ----
+
+// The sky's light comes to the dome from its top, so the upper lip of a coffer throws a shade down over its upper steps and
+// the head of its panel. Worked out once a corner, off the finished dome (pantheon.js): each corner that lies behind the
+// dome's face is shaded by how deep it lies and how near under its coffer's upper end.
+const LIP = 2.1;                                                     // metres of shade down the panel for one of depth
+export function shadeCoffers(mesh) {
+  const pos = mesh.geometry.getAttribute('position');
+  const col = mesh.geometry.getAttribute('color');
+  if (!pos || !col) return;
+  const { radius: R, wallTop, oculus } = ROOM;
+  const rise = (oculus.y - wallTop) / Math.sqrt(1 - (oculus.radius / R) ** 2);
+  const N = 512;
+  const arc = [0];                                                   // metres up the dome at each step of its angle
+  for (let k = 1; k <= N; k += 1) {
+    const a = ((k - 0.5) / N) * Math.PI / 2;
+    arc.push(arc[k - 1] + Math.hypot(R * Math.sin(a), rise * Math.cos(a)) * (Math.PI / 2 / N));
+  }
+  for (let v = 0; v < pos.count; v += 1) {
+    const r = Math.hypot(pos.getX(v), pos.getZ(v)) / R;
+    const h = (pos.getY(v) - wallTop) / rise;
+    const deep = (Math.hypot(r, h) - 1) * 9;
+    if (deep < 0.02) continue;
+    const s = arc[Math.min(N, Math.round((Math.atan2(h, r) / (Math.PI / 2)) * N))];
+    const row = DOME.rows.find(([a, b]) => s >= a && s <= b);
+    if (!row) continue;
+    const lip = row[1] - 0.075 * (row[1] - row[0]);
+    const k = Math.min(1, Math.max(0, (lip - s) / (LIP * deep)));
+    const shade = 0.36 + 0.72 * k * k * (3 - 2 * k);
+    col.setXYZ(v, col.getX(v) * shade, col.getY(v) * shade, col.getZ(v) * shade);
+  }
+}
 
 // ---- contact ----
 
@@ -68,7 +103,7 @@ export function contactMap(renderer, scene) {
       '    if (h < 0.10) stands += w;',
       '    else if (h < ' + (LOW - 0.01).toFixed(2) + ') { float s = h * h + r * r; over += h * h / (s * s) * 2.0 * r * 1.5 * 1.5 * sqrt(k) / 200.0; }',
       '  }',
-      '  gl_FragColor = vec4(1.0 - clamp(2.3 * stands / all + 1.35 * over, 0.0, 0.95));',
+      '  gl_FragColor = vec4(1.0 - clamp(3.1 * stands / all + 1.35 * over, 0.0, 0.95));',
       '}',
     ].join('\n'),
     depthTest: false,

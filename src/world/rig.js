@@ -524,6 +524,20 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     ux = vec2(dot(qx.xz, t), qx.y); uy = vec2(dot(qy.xz, t), qy.y);
   }
   float id = 0.5; vec2 own = vec2(0.0);
+  float r = length(q.xz);
+  if (abs(sbGn.y) > 0.7 && r > 10.7 && sbWrap < 2.5 && (q.y > 3.9 || (sbCourse > 0.0 && q.y < 0.1))) {
+    // Soffits, the gallery's own deck and the door's sill are slabs: across a bay, or round the drum.
+    float yaw = floor(atan(q.x, -q.z) / 0.7853982 + 0.5) * 0.7853982;
+    vec2 n = vec2(sin(yaw), -cos(yaw)); vec2 s = vec2(cos(yaw), sin(yaw));
+    bool in_ = dot(q.xz, n) > 12.76 && abs(dot(q.xz, s)) < 2.6;
+    vec2 c = in_ ? vec2(dot(q.xz, s) + 2.5, dot(q.xz, n) - 12.76) : vec2(atan(q.x, -q.z) * 12.0, r - 9.6);
+    vec2 size = in_ ? vec2(1.25, 1.1667) : vec2(1.5708, 20.0);
+    vec2 k = floor(c / size); vec2 f = c - k * size; vec2 e = min(f, size - f);
+    id = sbH2(k + yaw * 3.0); own = vec2(id * 17.3, fract(id * 7.7) * 9.1);
+    if (id > 0.5) { u = u.yx; ux = ux.yx; uy = uy.yx; }
+    sbEdge = sbLineAt(min(e.x, e.y), 0.0035, px);
+    sbK *= (1.0 - 0.5 * sbEdge) * (1.0 - 0.14 * exp(-min(e.x, e.y) / 0.03) * mid) * (1.0 + sbTone * (id - 0.5));
+  }
   if (sbCourse > 0.0 && abs(sbGn.y) < 0.7 && (sbBlock < 100.0 || q.y < 4.1)) {
     float row = floor(u.y / sbCourse);
     float x = u.x / sbBlock + 0.25 + 0.5 * mod(row, 2.0);
@@ -532,7 +546,6 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     id = sbH2(vec2(floor(x), row) + 3.0);
     own = vec2(id * 17.3, fract(id * 7.7) * 9.1);
     float d = min(e.x, e.y) + (sbN2(u * 9.0) - 0.5) * 0.005 * mid;                             // the arris is worn, not ruled
-    d -= 0.03 * step(0.70, fract(id * 91.0)) * (1.0 - smoothstep(0.02, 0.07, length(e) + 0.02 * sbN2(u * 31.0))) * mid;   // and here and there a corner is gone
     sbEdge = sbLineAt(max(d, 0.0), 0.0032, px);
     sbK *= (1.0 - sbJoint * 2.6 * sbEdge) * (1.0 - sbJoint * 0.9 * exp(-max(d, 0.0) / 0.028) * mid);
     sbK *= 1.0 + sbTone * (id - 0.5);
@@ -552,10 +565,8 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     pt.x += 7.0 * sbH2(vec2(floor(pt.y), 5.0));
     vec2 cell = floor(pt); float turn = sbH2(cell + own);                                        // each patch of them from its own place in the scan, half of them turned about
     pt = (turn < 0.5 ? pt : -pt) + vec2(fract(turn * 31.0), 0.0) * 0.8;
-    float hole = smoothstep(0.37, 0.22, textureGrad(sbMaps, pt, mx * vec2(3.3, 6.7), my * vec2(3.3, 6.7)).a) * smoothstep(0.42, 0.62, sbN2(vec2(u.x * 0.7, u.y * 6.0) + own));
-    sbK *= mix(vec3(1.0), vec3(0.62, 0.57, 0.51), sbPit * hole * mid);
-    sbSlope -= near * 0.0025 * vec2(dFdx(hole), dFdy(hole));
-  }
+    float hole = smoothstep(0.40, 0.21, textureGrad(sbMaps, pt, mx * vec2(3.3, 6.7), my * vec2(3.3, 6.7)).a) * smoothstep(0.42, 0.62, sbN2(vec2(u.x * 0.7, u.y * 6.0) + own));
+    sbK *= mix(vec3(1.0), vec3(0.57, 0.52, 0.46), sbPit * hole * mid);  }
   sbGloss = sbRoughVar * (-1.6 * g + (id - 0.5) * 0.5) + 0.3 * sbEdge;
   if (sbAge > 0.0) {
     // Age, the same for every big face: broad stains, dust and damp at its foot, and water run down from what stands over it.
@@ -576,12 +587,12 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
   {
     // The dome is over the oculus light's cone (lights.js), so what the sky gives a coffer is worked out from which way each
     // face looks: the lower faces lit, the sides half, the upper in shade, and the panel at the back near the rib's own light.
-    float r = max(length(q.xz), 0.1);
+    r = max(r, 0.1);
     vec3 in_ = -normalize(vec3(q.x / 169.0, (q.y - 10.0) / 52.0, q.z / 169.0));
     vec3 up = normalize(vec3(-q.x / r, 0.0, -q.z / r) - in_ * dot(vec3(-q.x / r, 0.0, -q.z / r), in_) + vec3(0.0, 0.001, 0.0));
     if (up.y < 0.0) up = -up;
     float t = dot(sbGn, up);
-    sbK *= 1.1 * mix(0.60 + 0.42 * t, 1.0, smoothstep(0.55, 0.9, dot(sbGn, in_)));
+    sbK *= 1.1 * mix(0.62 + (t > 0.0 ? 0.22 : 0.42) * t, 1.0, smoothstep(0.55, 0.9, dot(sbGn, in_)));
   }
   #endif
   #ifdef USE_COLOR
@@ -638,7 +649,8 @@ export function stone(css, o = {}) {
     vertexColors: !!o.ao,
   });
   const big = (o.grain ?? 0) > 0 || !!o.joints;                      // a face of the room itself, not a prop
-  const beds = o.beds ?? (o.footAo && !o.joints ? 1.6 : 0);
+  const plain = big && !o.joints && !o.ao && !o.shade;               // a lining: the door's reveal
+  const beds = o.beds ?? ((o.footAo && !o.joints) || plain ? 1.6 : 0);
   const smooth = Math.min(1, Math.max(0.25, (rough - 0.15) / 0.4));  // what is polished or glazed shows less of its bed
   const uniforms = {
     sbWhich: { value: new THREE.Vector4(...f.map) },
@@ -646,7 +658,7 @@ export function stone(css, o = {}) {
     sbTile: { value: new THREE.Vector2(...(o.tile ?? f.tile)) },
     sbUpright: { value: o.upright ? 1 : 0 },
     sbAmp: { value: (o.amp ?? f.amp) * (o.finish ? 1 : smooth) },
-    sbPit: { value: f === FINISH.travertine && big ? (o.joints ? 1 : beds ? 0.8 : 0.35) : 0 },
+    sbPit: { value: f === FINISH.travertine && big ? (o.joints ? 1 : beds ? 0.8 : 0) : 0 },
     sbWarm: { value: o.finish === 'bronze' ? 0 : 0.6 },
     sbHigh: { value: o.high ?? f.high },
     sbWrap: { value: WRAP[o.wrap ?? (o.shade ? 'dome' : o.joints)] ?? 0 },
@@ -661,7 +673,7 @@ export function stone(css, o = {}) {
     sbHalo2Height: { value: o.halo2?.height ?? 1.2 },
     sbHalo2Top: { value: o.halo2?.top ?? 17 },
     sbCourse: { value: o.joints ? o.course ?? 1.6 : beds },
-    sbBlock: { value: o.joints ? o.block ?? 3.2 : 1000 },
+    sbBlock: { value: o.joints ? o.block ?? 3.2 : plain ? 1.5 : 1000 },
     sbJoint: { value: o.jointDepth ?? 0.22 },
     sbFoot: { value: o.footAo ?? 1 },
     sbRoughVar: { value: o.roughVar ?? f.swing },

@@ -41,19 +41,19 @@ const NIGHT = {
     wall: 'oklch(0.31 0.012 285)',
     bay: 'oklch(0.30 0.012 285)',
     dome: 'oklch(0.27 0.012 285)',
-    trim: 'oklch(0.36 0.012 285)',
+    trim: 'oklch(0.352 0.014 288)',
     massing: 'oklch(0.46 0.01 285)',
     seam: 'oklch(0.21 0.012 285)',
     inset: 'oklch(0.285 0.012 285)',
     // The paving's stones (paving.js) after hours, dark and polished; polish is each one's (marble, giallo, porphyry,
     // granite), shine how much of the room the floor gives back, veins how strongly the marble is drawn.
-    paving: { marble: 'oklch(0.33 0.016 280)', vein: 'oklch(0.44 0.035 285)', giallo: 'oklch(0.30 0.035 310)', porphyry: 'oklch(0.21 0.045 320)', granite: 'oklch(0.25 0.014 260)', polish: [1.0, 0.95, 1.0, 0.7], shine: 1.7, veins: 0.75 },
+    paving: { marble: 'oklch(0.33 0.016 280)', vein: 'oklch(0.44 0.035 285)', giallo: 'oklch(0.30 0.035 310)', porphyry: 'oklch(0.21 0.045 320)', granite: 'oklch(0.25 0.014 260)', polish: [1.0, 0.95, 1.0, 0.7], shine: 1.45, veins: 0.75 },
   },
   sky: { zenith: 'oklch(0.13 0.05 280)', horizon: '#0d0b18' },
   light: {
     // Little broad light, cool above and violet off the floor: what models the stone is the sky's light from the oculus
     // (sky, below), the slot at the wall's foot and the lamps of the bays.
-    hemiSky: 'oklch(0.62 0.035 268)', hemiGround: 'oklch(0.40 0.06 300)', hemi: 2.7,
+    hemiSky: 'oklch(0.62 0.035 268)', hemiGround: 'oklch(0.40 0.06 300)', hemi: 3.2,
     slot: 0.85, halo: 0.20, haloHeight: 1.25, domeHalo: 0.05, hairColor: 'oklch(0.70 0.26 300)', hairline: 0.3, lineFloor: 0.55, lineSpill: 1.0, slotSpill: 0.95, seal: 0.9,
     slitGlow: '#8b95c4', slitGlowStrength: 0.09, joints: 0.22,
     // The bays take a faint warm light reaching in from the room (rig.stone's lift), so each alcove
@@ -108,7 +108,7 @@ const DAY = {
     massing: '#c8bfa9',
     seam: '#c8bfa9',
     inset: '#cdc1a6',                                 // the card's paper, a shade down
-    paving: { marble: '#ded7c9', vein: '#5b5a62', giallo: '#bb9a5e', porphyry: '#64463f', granite: '#837f7b', polish: [0.95, 0.9, 1.0, 0.6], shine: 1.25, veins: 0.85 },
+    paving: { marble: '#ded7c9', vein: '#5b5a62', giallo: '#bb9a5e', porphyry: '#64463f', granite: '#837f7b', polish: [0.95, 0.9, 1.0, 0.6], shine: 1.0, veins: 0.9 },
   },
   sky: { zenith: 'oklch(0.91 0.025 225)', horizon: '#f4efe4' },
   light: {
@@ -121,7 +121,7 @@ const DAY = {
     // so it throws a crisp disc; the bounce is a warm point light just off where the disc lands.
     // By day the hero lights are mostly sunlight in their role's tint (lights.js DAY_WARM).
     sky: { color: '#fbf6ea', strength: 700, reach: 27, angle: 1.13, soft: 2.4 },
-    hero: 0.55, oculus: 0, sun: 6.0, bounce: 34, shaft: 0.007,
+    hero: 0.55, oculus: 0, sun: 6.0, bounce: 26, shaft: 0.004,
     walkFill: 1, lantern: 0, lanternBack: 0.9, lanternReach: 13, lanternColor: '#fff0d6',   // the day room is lit already
     grain: 0.08, cove: 0, coveHeight: 1, auroraTint: 0, footAo: 0.62,
     collarLine: '#5b5347', collarLineStrength: 1,

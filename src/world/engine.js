@@ -48,7 +48,7 @@ import { palette } from './palette.js';
 import { buildShell, anchors, frame, ROOM, SLOTS, galleryY, galleryInner } from './shell.js';
 import { buildLights, makeEnvironment } from './lights.js';
 import { createGlow } from './glow.js';
-import { contactMap, createMirror, shadeSky } from './mirror.js';
+import { contactMap, createMirror, shadeCoffers, shadeSky } from './mirror.js';
 import { setHour, sunDir, DEFAULT_HOUR } from './sky.js';
 import { STATIONS, STATION_IDS } from './stations/index.js';
 import { content } from './content.js';
@@ -553,6 +553,8 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
   }
   // What the floor shows of the room on it (mirror.js): what stands on it shades it, and its polish gives the room back.
   const floor = shell.parts.floorMesh.material.userData.floor;
+  const coffers = shell.parts.dome.getObjectByName('coffers');
+  if (coffers) shadeCoffers(coffers);
   shadeSky(renderer, scene);
   const ground = contactMap(renderer, scene);
   floor.pvContact.value = ground.texture;

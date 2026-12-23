@@ -17,24 +17,25 @@ uniform vec4 pvSeenAt; uniform vec4 pvCardAt; uniform vec4 pvCard; uniform float
 uniform vec3 pvTone[5]; uniform vec4 pvPolish; uniform vec4 pvInk; uniform vec3 pvSeal; uniform vec3 pvGlow; uniform vec3 pvSpill; uniform float pvShine; uniform float pvVein;
 ${STONE_GLSL}
 vec3 pvTilt = vec3(0.0); float pvBlur = 0.0; float pvClear = 1.0; vec2 pvSlope = vec2(0.0); float pvGloss = 0.0; float pvM = 0.0; float pvOpen = 1.0; vec3 pvPaint = vec3(1.0);
-// Where a ray from the floor meets the room: the dome, the drum, or, through a mouth, the inside of a bay.
-vec3 pvHit(vec3 p, vec3 r) {
+// Where a ray from the floor meets the room: the dome or the drum, and, through a mouth, the inside of a bay (deep; w is how
+// much of the ray goes in there, which runs from none to all over soft metres about the mouth's edge).
+vec3 pvHit(vec3 p, vec3 r, float soft, out vec4 deep) {
   float a = max(dot(r.xz, r.xz), 1e-5); float b = dot(p.xz, r.xz); float c = dot(p.xz, p.xz) - ${f(o.R * o.R)};
   float t = (-b + sqrt(max(b * b - a * c, 0.0))) / a;
   vec3 h = p + r * t;
-  bool within = c > -${f((o.R * o.R - o.mouth * o.mouth).toFixed(3))} && length(p.xz) > ${f(o.mouth.toFixed(3))};
-  vec3 at = within ? p : h;
+  vec3 at = length(p.xz) > ${f(o.mouth.toFixed(3))} ? p : h;
   float yaw = floor(atan(at.x, -at.z) / 0.7853982 + 0.5) * 0.7853982;
   vec2 n = vec2(sin(yaw), -cos(yaw)); vec2 s = vec2(cos(yaw), sin(yaw));
-  if (within || (h.y < ${f(o.bay.h)} && abs(dot(h.xz, s)) < ${f(o.bay.w / 2)})) {
+  bool within = dot(p.xz, n) > ${f(o.mouth.toFixed(3))} && abs(dot(p.xz, s)) < ${f(o.bay.w / 2)};
+  deep = vec4(h, within ? 1.0 : smoothstep(soft, -soft, abs(dot(h.xz, s)) - ${f(o.bay.w / 2)}) * smoothstep(soft, -soft, h.y - ${f(o.bay.h)}));
+  if (deep.w > 0.0) {
     float dn = dot(r.xz, n); float ds = dot(r.xz, s);
-    float deep = n.y > 0.9 ? 40.0 : ${f((o.mouth + o.bay.d).toFixed(3))};
-    float t1 = dn > 1e-4 ? (deep - dot(p.xz, n)) / dn : 1e3;
-    float t2 = abs(ds) > 1e-4 ? (sign(ds) * ${f(o.bay.w / 2)} - dot(p.xz, s)) / ds : 1e3;
+    float t1 = dn > 1e-4 ? ((n.y > 0.9 ? 40.0 : ${f((o.mouth + o.bay.d).toFixed(3))}) - dot(p.xz, n)) / dn : 1e3;
+    float t2 = abs(ds) > 1e-4 ? max((sign(ds) * ${f(o.bay.w / 2)} - dot(p.xz, s)) / ds, 0.0) : 1e3;
     float t3 = r.y > 1e-4 ? (${f(o.bay.h)} - p.y) / r.y : 1e3;
-    float tb = min(t1, min(t2, t3));
-    vec3 hb = p + r * tb;
-    if (dot(hb.xz, n) > ${f(o.mouth.toFixed(3))}) return hb;
+    vec3 hb = p + r * min(t1, min(t2, t3));
+    if (dot(hb.xz, n) > ${f(o.mouth.toFixed(3))}) deep.xyz = hb;
+    else if (within) deep.w = 0.0;                                       // back out of the mouth, into the room
   }
   if (h.y < ${f(o.wallTop)}) return h;
   const vec3 k = vec3(1.0, ${f((o.R / o.domeB).toFixed(4))}, 1.0);
@@ -52,14 +53,23 @@ vec3 pvRoom(vec3 d, float lod) {
   vec3 s = textureLod(pvSeen, (box.xy + clamp(c, pad, 1.0 - pad) * box.zw) / pvSeenAt.yz, lod).rgb;
   return s * s;                                                        // off the screen, so about its square in light
 }
-// What the ray r from p meets, blurred: three looks at it, one over another, since a polish not quite true draws a light
-// out toward the eye.
+// Five looks at it, one over another, each blurred enough to run into the next: a polish not quite true draws a light out
+// toward the eye.
+vec3 pvStreak(vec3 h, vec3 up, float lod) {
+  float l = lod + 0.6;
+  return 0.30 * pvRoom(h, l) + 0.22 * (pvRoom(h + 0.5 * up, l) + pvRoom(vec3(h.x, max(h.y - 0.5 * up.y, 0.0), h.z), l)) + 0.13 * (pvRoom(h + up, l) + pvRoom(vec3(h.x, max(h.y - up.y, 0.0), h.z), l));
+}
+// What the ray r from p meets, blurred.
 vec3 pvMirror(vec3 p, vec3 r, float blur) {
-  vec3 h = pvHit(p, r);
+  vec4 deep; vec3 h = pvHit(p, r, 0.35 + 6.0 * blur, deep);
   float t = distance(h, p);
   float lod = clamp(log2(1.0 + blur * t * pvSeenAt.x / 26.0), 0.0, 4.5);
   vec3 up = vec3(0.0, 1.1 * blur * t, 0.0); h.y -= 0.05;
-  vec3 seen = (pvRoom(h, lod) + pvRoom(h + up, lod) + pvRoom(vec3(h.x, max(h.y - up.y, 0.0), h.z), lod)) / 3.0;
+  vec3 seen = pvStreak(h, up, lod);
+  if (deep.w > 0.0) {
+    vec3 i = deep.xyz - vec3(0.0, 0.05, 0.0);
+    seen = mix(seen, pvStreak(i, up, lod), deep.w);
+  }
   // The card, wherever it is turned: a picture of it, lit, on black.
   vec3 n = vec3(sin(pvCard.w), 0.0, cos(pvCard.w));
   float rn = dot(r, n);
@@ -114,24 +124,26 @@ const PAVING = (o) => `
     vec2 g = p / ${f(PAVE.module)} + 0.5; vec2 c = floor(g); vec2 q = (fract(g) - 0.5) * ${f(PAVE.module)};
     float sq = max(abs(q.x), abs(q.y));
     float cell = c.x * 7.0 + c.y * 13.0 + 60.0;
-    if (mod(c.x + c.y, 2.0) < 0.5) {
+    if (sq >= 0.96) {                                                        // the ground between: bands one slab wide, a square slab where they cross
+      vec2 e = floor(g + 0.5); vec2 a = abs(g - e) * ${f(PAVE.module)}; bool up = abs(q.x) >= 0.96;
+      if (min(abs(q.x), abs(q.y)) >= 0.96) { d = 0.24 - max(a.x, a.y); id = e.x * 11.0 + e.y * 17.0 + 200.0; }
+      else { float run = up ? q.y : q.x; d = min(0.24 - (up ? a.x : a.y), min(0.96 - abs(run), abs(run))); id = (up ? e.x * 19.0 + c.y * 23.0 : c.x * 29.0 + e.y * 31.0 + 0.5) + 400.0 + step(0.0, run) * 7.0; lay = up ? p.yx : p; }
+    } else if (mod(c.x + c.y, 2.0) < 0.5) {
       float disc = length(q) - 0.864;
       if (disc < 0.0) { kind = mod(c.x, 2.0) < 0.5 ? 3.0 : 2.0; d = -disc; id = cell; }
-      else if (sq < 0.96) { kind = 1.0; d = min(disc, min(0.96 - sq, min(abs(q.x), abs(q.y)))); id = cell + 1.0 + step(0.0, q.x) + 2.0 * step(0.0, q.y); lay = q.x * q.y > 0.0 ? p.yx : p; }
-      else { kind = 0.0; d = min(sq - 0.96, 1.2 - sq); id = cell + 5.0; }
+      else { kind = 1.0; d = min(disc, min(0.96 - sq, min(abs(q.x), abs(q.y)))); id = cell + 1.0 + step(0.0, q.x) + 2.0 * step(0.0, q.y); lay = q.x * q.y > 0.0 ? p.yx : p; }
     } else {
       if (sq < 0.72) { d = 0.72 - sq; id = cell; lay = mod(c.x, 2.0) < 0.5 ? p.yx : p; }
-      else if (sq < 0.96) {                                                   // the band: long slabs butted square, two to a side
+      else {                                                                  // the band: long slabs butted square, two to a side
         bool up = abs(q.y) < 0.72; vec2 b = up ? q.yx : q;
         kind = 2.0; d = min(min(0.96 - sq, abs(b.y) - 0.72), abs(b.x - 0.17));
         if (up) d = min(d, 0.72 - abs(b.x));
         id = cell + (up ? 1.0 : 3.0) + 2.0 * step(0.0, b.y) + 7.0 * step(0.17, b.x); lay = b;
       }
-      else { d = min(sq - 0.96, 1.2 - sq); id = cell + 5.0; }
     }
-    // The ground between the squares is laid in lengths, each cut from its own place in the bed.
-    if (kind < 0.5 && sq >= 0.96) { bool up = abs(q.x) > abs(q.y); float v = up ? p.y : p.x; float w = 1.2; d = min(d, (0.5 - abs(fract(v / w + 0.25) - 0.5)) * w); id += 3.0 * floor(v / w + 0.25) + (up ? 0.5 : 0.0); lay = up ? p : p.yx; }
   }
+  if (r < ${f(PAVE.border)}) d = min(d, abs(r - ${f(PAVE.field)}) + step(r, ${f(PAVE.field)}));        // a slab ends at the field, and at the border
+  if (own.y <= 0.0 || r < ${f(o.mouth.toFixed(3))}) d = min(d, abs(r - ${f(PAVE.border)}));
   float n1 = sbH2(vec2(id, 3.0)); float n2 = fract(n1 * 57.31); float n3 = fract(n1 * 191.7);
   d += (sbN2(p * 17.0) - 0.5) * 0.0009 * mid;
   d -= 0.004 * smoothstep(0.80, 0.95, sbN2(p * 5.3 + id)) * near;                                        // chips along the arrises
@@ -145,17 +157,18 @@ const PAVING = (o) => `
   if (kind < 0.5) {
     // Pavonazzetto: a pale body clouded and drawn through with veins, some slabs quiet, some busy.
     // Broad veins with a sharp edge that branch into a net of thin ones, in swarms, clear stone between.
-    vec2 v = mat2(0.94, -0.34, 0.34, 0.94) * lay + 0.13 * vec2(sbF2(lay * 1.6 + id), sbF2(lay * 1.6 + id + 17.0)) + 0.035 * vec2(sbN2(lay * 9.0), sbN2(lay * 9.0 + 31.0)) + 0.05 * g;
+    float turn = (n3 - 0.5) * 1.3;
+    vec2 v = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * lay + 0.13 * vec2(sbF2(lay * 1.6 + id), sbF2(lay * 1.6 + id + 17.0)) + 0.035 * vec2(sbN2(lay * 9.0), sbN2(lay * 9.0 + 31.0)) + 0.05 * g;
     float broad = abs(sbF2(v * vec2(0.8, 2.3) + n1 * 31.0) - 0.5); float thin = abs(sbN2(v * vec2(2.1, 7.6) + n1 * 57.0) - 0.5); float net = abs(sbN2(v * vec2(9.0, 15.0) + n2 * 77.0) - 0.5);
     float many = smoothstep(0.30, 0.66, sbN2(v * vec2(0.7, 1.3) + n2 * 23.0));
     float soft = 2.2 * px;
-    float veins = 0.80 * smoothstep(0.034 + soft, 0.010, broad) * (0.35 + 0.65 * sbN2(lay * 11.0 + id)) + 0.22 * smoothstep(0.11, 0.0, broad)
-      + many * (0.70 * smoothstep(0.055 + 2.5 * soft, 0.012, thin) + pvSpill.z * mid * smoothstep(0.07 + 6.0 * soft, 0.015, net)) + 2.6 * max(-g - 0.045, 0.0) * (0.3 + 0.9 * many);
+    float veins = 0.80 * smoothstep(0.036 + soft, 0.006, broad) * (0.35 + 0.65 * sbN2(lay * 11.0 + id)) + 0.10 * smoothstep(0.11, 0.0, broad)
+      + many * (0.70 * smoothstep(0.055 + 2.5 * soft, 0.012, thin) + pvSpill.z * mid * smoothstep(0.07 + 6.0 * soft, 0.015, net)) + 0.55 * smoothstep(0.02, 0.26, -g) * (0.3 + 0.9 * many);
     tone = mix(tone, pvTone[4], clamp(veins * pvVein * (0.65 + 0.6 * n2) * (r < ${f(PAVE.field)} ? 0.9 - 0.4 * pvInk.a : 1.0), 0.0, 0.94));
     tone *= 1.0 + 0.14 * g + 0.12 * (sbF2(lay * 0.9 + id) - 0.5);
   } else if (kind < 1.5) {
     // Giallo antico: ochre, cream where it is bleached, rust along its cracks.
-    float pale = smoothstep(0.54, 0.66, sbF2(lay * 3.3 + id) + 0.4 * g); float rust = smoothstep(0.035 + 2.0 * px, 0.008, abs(sbF2(lay * 2.6 + 9.0 + id) - 0.5));
+    float pale = smoothstep(0.52, 0.76, sbF2(lay * 3.3 + id) + 0.4 * g); float rust = smoothstep(0.035 + 2.0 * px, 0.008, abs(sbF2(lay * 2.6 + 9.0 + id) - 0.5));
     tone *= mix(vec3(0.84, 0.79, 0.72), vec3(1.06), smoothstep(-0.20, 0.12, g));
     tone = mix(tone, mix(pvTone[1], pvTone[0], 0.62), 0.75 * pale); tone *= mix(vec3(1.0), vec3(0.74, 0.56, 0.45), 0.8 * rust);
   }

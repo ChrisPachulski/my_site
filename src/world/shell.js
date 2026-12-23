@@ -239,7 +239,7 @@ function floorMask(day) {
   const texture = canvasTex(MASK_PX, MASK_PX, (g) => {
     g.fillStyle = '#000000';
     g.fillRect(0, 0, MASK_PX, MASK_PX);
-    if (day) drawGraph(g, '#ffffff', { line: 0.75, branch: 0.5, seal: 0.85 }, MASK_PX);
+    if (day) drawGraph(g, '#ffffff', { line: 0.92, branch: 0.78, seal: 0.9 }, MASK_PX);
     else {
       g.globalCompositeOperation = 'lighter';
       drawGraph(g, '#ffffff', Object.fromEntries(Object.entries(NIGHT_INK).map(([k, a]) => [k, a ** 2.2])), MASK_PX);
