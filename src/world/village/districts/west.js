@@ -30,6 +30,7 @@ const FLOCK = [
   [-49.7, 17.7, 250, 'ewe-graze', 'hatch-stretch'], [-53.3, 15.4, 75, 'ewe-stand', 'hatch-pounce'], [-51.7, 12.9, 200, 'ewe-graze', 'hatch-pounce'], [-45, 10.2, 330, 'ewe-graze', 'hatch-stretch'],
   [-47.4, 20, 20, 'ewe-stand', 'hatch-pounce'], [-48, 12.2, 205, 'ewe-stand', 'hatch-stretch'], [-44.4, 12.6, 150, 'ewe-graze', 'hatch-stretch'],
 ];
+const PERCH = [-40.1, 10.7];                                          // two bales, one on the other
 const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
 const nobody = (figure) => ({ kind: 'nobody', figure });
 const person = (id, x, z, yaw, pose, day, night) => ({ id, at: [x, z], faces: spot([x, z, yaw], 0, 1), pose, verb: 'ask', keeper: null, ...who(day, night) });
@@ -52,14 +53,14 @@ export const west = {
     { id: 'trough', at: [-49, 10.5], half: [1.3, 0.45], yaw: 30, bulk: 0.6 },
     { id: 'hay', at: [-52.2, 9.6], r: 0.75 }, { id: 'hay', at: [-52.6, 10.6], r: 0.75 },
     { id: 'shed', at: [-47, 2.5], half: [2.8, 2.1], yaw: 15, bulk: 3.4 },
-    { id: 'pup-basket', at: [-42.95, 18.75], r: 0.38, only: 'day' },
+    { id: 'hay', at: PERCH, half: [0.56, 0.36], yaw: 27 }, { id: 'stool', at: [-40.95, 16.55], r: 0.2 }, { id: 'pail', at: spot([-40.95, 16.55, 25], 0.42, 0.1), r: 0.16 }, { id: 'pup-basket', at: [-42.95, 18.75], r: 0.38 },
     box('hay-barn', SPOTS.hayBarn, 0, 0, [3.65, 1.4], { bulk: 2.4 }), box('hay-bale', SPOTS.hayBarn, 1, 2.3, [0.7, 0.35]), box('hay-bale', SPOTS.hayBarn, 2.4, 2.7, [0.6, 0.6]), { id: 'hay-fork', at: spot(SPOTS.hayBarn, 0.22, 1.8), r: 0.25 },
     // The builders' yard behind the rotunda.
     box('crane', SPOTS.crane, 0, -1.25, [1.95, 2.35], { bulk: 4 }), box('crane-stone', SPOTS.crane, 0, 2.55, [0.64, 0.46]),
     ...[-1, 1].map((s) => ({ id: 'crane-stay', from: spot(SPOTS.crane, 3.05 * s, -5.35), to: spot(SPOTS.crane, 2.45 * s, -3.75), r: 0.1 })),
     box('scaffold', SPOTS.scaffold, 0, 0.75, [3.25, 0.95], { bulk: 6 }),
-    box('lodge', SPOTS.lodge, 0, 0, [3.72, 1.55], { bulk: 3 }),
-    box('kit-cart', SPOTS.kitCart, 0, -0.1, [0.84, 1.15]), box('kit-cart', SPOTS.kitCart, 0, 1.6, [0.46, 0.75]),
+    box('lodge', SPOTS.lodge, 0, -0.62, [3.72, 0.92], { bulk: 3 }), ...[-3.5, 0, 3.5].map((x) => ({ id: 'lodge-post', at: spot(SPOTS.lodge, x, 1.39), r: 0.2 })),
+    { id: 'brazier', at: [3.6, -28.7], r: 0.36 }, box('kit-cart', SPOTS.kitCart, 0, -0.1, [0.84, 1.15]), box('kit-cart', SPOTS.kitCart, 0, 1.6, [0.46, 0.75]),
     box('works-board', SPOTS.board, 0, 0.05, [1.36, 0.2]), box('stock', SPOTS.blocks, 0, 0, [2, 0.62]), box('stock', SPOTS.blocks, 1.9, 1.15, [0.55, 0.5]),
     { id: 'stock', at: [-9.2, -30.7], r: 1.3 }, { id: 'stock', at: spot(SPOTS.sand, -1.9, 0.9), r: 0.74 },
     { id: 'stock', at: spot(SPOTS.drums, 0, 0), r: 0.55 }, { id: 'stock', at: spot(SPOTS.drums, 1.25, 0.25), r: 0.55 }, box('stock', SPOTS.drums, 0.15, -1.15, [0.5, 0.55]), { id: 'stock', at: spot(SPOTS.drums, 2.35, -0.6), r: 0.72 },
@@ -67,7 +68,9 @@ export const west = {
     // Behind the taverns.
     ...[0.75, -0.75].map((z) => box('drying-line', SPOTS.drying, 0, z, [3.68, 0.16], { bulk: 2 })), { id: 'wash-tub', at: spot(SPOTS.drying, 2.62, 2.05), r: 0.56 }, { id: 'wash-basket', at: spot(SPOTS.drying, 1.2, 1.75), r: 0.38 },
     box('packing', SPOTS.packing, 0.1, 0.05, [2.1, 0.5]), box('packing', SPOTS.packing, -1.1, 1.0, [0.95, 0.4]), box('packing', SPOTS.packing, 0.95, 0.85, [0.75, 0.35]),
-    { id: 'well', at: spot(SPOTS.well, 0, 0), r: 1.12 }, { id: 'pail', at: spot(SPOTS.well, 1.3, 0.5), r: 0.42 }, box('coop', SPOTS.coop, 0, 0, [0.95, 0.65]), box('coop', SPOTS.coop, 0, 1.05, [0.16, 0.45]),
+    { id: 'woodpile', at: [-39.2, 65.4], half: [0.55, 1.85] }, { id: 'chopping-block', at: spot([-38.62, 65.4, 270], 0.45, 1.7), r: 0.36 }, { id: 'amphora', at: [-39.3, 69.3], r: 0.6 }, { id: 'amphora', at: [-39.2, 41.2], r: 0.5 },
+    { id: 'well', at: spot(SPOTS.well, 0, 0), r: 1.12 }, { id: 'pail', at: spot(SPOTS.well, 1.3, 0.5), r: 0.42 }, box('coop', SPOTS.coop, 0, 0, [1.08, 0.98]), box('coop', SPOTS.coop, 0, 1.15, [0.18, 0.4]),
+    ...[[-42.9, 53.4], [-42.2, 54.6], [-41.6, 48.9], [-43.6, 50.9], [-42.4, 52]].map((at) => ({ id: 'hen', at, r: 0.2, only: 'day' })),
     ...BEDS.map((at) => ({ id: 'bed', at, half: [2.26, 1.01], bulk: 0.4 })),
     { id: 'fold-lamp', at: [-48.6, 13.6], r: 0.08 },
     { id: 'ladder', from: spot(SPOTS.harvest, 1.15, 1.75), to: spot(SPOTS.harvest, 0.8, 1.05), r: 0.27 }, { id: 'olive-basket', at: spot(SPOTS.harvest, -1.35, 1.5), r: 0.33 }, { id: 'olive-basket', at: spot(SPOTS.harvest, -2, 0.9), r: 0.29 }, { id: 'olive-basket', at: spot(SPOTS.harvest, 1.75, 0.6), r: 0.33 },
@@ -78,6 +81,7 @@ export const west = {
     ...[[-52, 52], [-48, 88], [-36, 118], [-44, 140], [-50, -12]].map((at) => ({ id: 'olive', at, r: 0.5 })),
   ],
   surfaces: [
+    { at: PERCH, half: [0.12, 0.12], y: 0.9 },
     { at: [-63, 59], half: [0.88, 93.88], y: WALK.y },
     { at: [-2.4, -34], half: [61.4, 0.88], y: WALK.y },
     { at: [-36.4, 152], half: [26.8, 0.88], y: WALK.y },
@@ -113,22 +117,22 @@ export const west = {
     person('shepherd', -41.7, 17.3, 300, 'stand', 'shepherd', 'goat-keeper'),
     person('mason', -3.6, -26.4, 24, 'strike', 'mason', 'boar-mason'),
     person('clerk', 10.95, -26.5, 285, 'point', 'clerk', 'fox-clerk'),
-    person('laundress', -45.78, 59.05, 90, 'stand', 'laundress', 'mouse-laundress'),
+    person('laundress', -45.68, 59.05, 90, 'stand', 'laundress', 'mouse-laundress'),
     person('lookout', -49.95, 150.25, 63, 'stand', 'lookout', 'cat-watch'),
     kept('pup-red', -42.95, 18.75, 120, { kind: 'roman', figure: 'pup-red' }, nobody('hatch-stretch')),
     kept('pup-black', -42.3, 18.2, 215, { kind: 'roman', figure: 'pup-black' }, nobody('hatch-stretch')),
     person('treader', -10.083, -23.309, 100, 'hold', 'treader', 'badger-treader'),
     ...FLOCK.map(([x, z, yaw, day, night], k) => kept('flock-' + (k + 1), x, z, yaw, { kind: 'roman', figure: day }, { kind: 'folk', figure: night })),
-    kept('hatch-gate', -38.49, 12.77, 70, nobody('ewe-stand'), { kind: 'folk', figure: 'hatch-perch' }),
+    kept('hatch-gate', ...PERCH, 80, nobody('ewe-stand'), { kind: 'folk', figure: 'hatch-stretch' }),
   ],
   things: [
-    { id: 'pups', at: [-42.75, 18.6], half: [0.6, 0.5], y: [0, 0.5], day: {}, night: { at: [-38.49, 12.77], half: [0.5, 0.5], y: [1, 2.1] } },      // after hours the one on the gatepost
+    { id: 'pups', at: [-42.75, 18.6], half: [0.6, 0.5], y: [0, 0.5] },      // after hours, the eggs
     { id: 'hay-barn', at: spot(SPOTS.hayBarn, 0, 0), half: [3.4, 2.4], y: [0, 2.6], reach: 9, sign: { top: 2.4, side: 0 } },
     { id: 'crane', at: spot(SPOTS.crane, 0, -1.4), half: [2.2, 1.3], y: [0, 4.4], reach: 10, sign: { top: 2.6, side: 3.2 } },
     { id: 'lodge', at: [-1.2, -31.5], half: [3.6, 1.4], y: [0.3, 2.6], reach: 8, sign: { top: 1.9 } },
     { id: 'kit-cart', at: [4.7, -26.2], half: [0.95, 1.2], y: [0, 2.3], reach: 8 },
     { id: 'works-board', at: [9.5, -27], half: [1.3, 0.25], y: [0.7, 2.5], reach: 9 },
-    { id: 'linen', at: [-44.5, 60], half: [1.1, 3.6], y: [0.7, 2.3], reach: 9, sign: { top: 2.35 } },
+    { id: 'linen', at: [-44.5, 60], half: [1.1, 3.6], y: [0.6, 2.05], reach: 9, sign: { top: 2.15 } },
     { id: 'packing', at: spot(SPOTS.packing, 0, 0.3), half: [0.9, 2.1], y: [0, 1.5], reach: 8 },
   ],
   posts: {
@@ -147,5 +151,5 @@ export const west = {
     packing: 'r-vs-python-package-management',                       // crates in squares beside a bundle: two ways to pack
     lookout: 'traffic-flow-python-sql',                              // counts who comes along the road
   },
-  lamps: { cresset: 0.85, 'wall-lamp': 2.1, 'wall-tower': 1.5, crane: 2.0, scaffold: 2.0, lodge: 1.4, 'works-board': 1.3, 'kit-cart': 0.6, drying: 1.1, well: 1.6, 'hay-barn': 2.0, fold: 3.4, 'kitchen-bed': 1.4, vineyard: 1.8, harvest: 2.0, 'west-small': 2.6 },
+  lamps: { cresset: 1.4, 'wall-lamp': 3.6, 'wall-tower': 2.5, crane: 3.2, scaffold: 3.6, lodge: 2.2, 'lodge-day': 9, brazier: 0.9, 'works-board': 1.3, 'kit-cart': 0.6, drying: 1.1, well: 1.6, 'hay-barn': 3.2, fold: 4.0, 'kitchen-bed': 1.8, vineyard: 3.0, harvest: 2.4, 'west-small': 2.4, 'crook-light': 1.1 },
 };

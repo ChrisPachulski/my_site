@@ -136,8 +136,8 @@ def fold():
         s, c = math.sin(a * RAD), math.cos(a * RAD)
         h = 1.25 + 0.1 * math.sin(i * 2.3)
         stakes.append(join(tube([(R * s, -0.2, R * c), (R * s + 0.02 * math.sin(i), h, R * c)], [0.05, 0.035], 6), cone(0.04, 0.1, (R * s + 0.02 * math.sin(i), h, R * c), 6)))
-    m.add('stone-timber', stakes)
     if web():
+        m.add('stone-timber', stakes)
         for j in range(3):
             pts = []
             steps_ = n * 3
@@ -157,15 +157,17 @@ def fold():
             weave.append(tube([(-chord / 2 - 0.10 - ends, y + 0.02 * r.random(), -0.052 * s), (-chord / 4, y + 0.02 * r.random(), 0.0), (0, y + 0.014 * r.random(), 0.050 * s), (chord / 4, y + 0.02 * r.random(), 0.0), (chord / 2 + 0.08, y + 0.02 * r.random(), -0.052 * s)], [0.021, 0.026, 0.028, 0.026, 0.019], 5))
         run = scatter(geo(join(*weave)), [place(0, 0, 0, gate_a + 8.2 + span * (k + 0.5)) @ place(0, 0, R, 180 * (k % 2)) for k in range(count)])
         m.add('stone-bark', run)
-        m.add('stone-timber', scatter(geo(tube([(0, -0.2, 0), (0.02, 1.34, 0)], [0.045, 0.032], 6)), [place(0, 0, 0, gate_a + 8.2 + span * (k + 0.5)) @ shift(0, 0, R) for k in range(count)]))
+        m.add('stone-timber', scatter(geo(tube([(0, -0.2, 0), (0.015, 1.26, 0), (0.02, 1.37, 0)], [0.047, 0.036, 0.004], 6)), [place(0, 0, 0, gate_a + 8.2 + span * (k + 0.5)) @ shift(0, 0, R) for k in range(count)]))
     gs, gc = math.sin(gate_a * RAD), math.cos(gate_a * RAD)
     hurdle = join(*[tube([(0, 0.2 + 0.24 * k, -1.2), (0, 0.2 + 0.24 * k, 1.2)], 0.025, 5) for k in range(5)], *[tube([(0, 0, z), (0, 1.3, z)], 0.035, 5) for z in (-1.2, 0, 1.2)],
                   tube([(0, 0.2, -1.2), (0, 1.16, 1.2)], 0.022, 5))
     turn(hurdle, 'y', 104, (0, 0, -1.2))                              # back against nothing: the way in stands open
     m.add('stone-timber', move(hurdle, R * gs, 0, R * gc))
     m.take(props.trough(), place(-2.0, 0, -3.5, 30))
-    for k, (x, z, yaw) in enumerate(((-5.2, -4.4, 20), (-5.6, -3.4, 60), (-5.0, -4.0, 0))):
-        m.take(props.hay(), place(x, 0.45 * (k == 2), z, yaw))
+    hay = props.hay().parts
+    for was, mat in (('stone-thatch', 'stone-bread'), ('stone-rope', 'stone-rope')):      # after hours a straw that stays gold by lamplight
+        for layer in ('day', 'night'):
+            m.add(was if layer == 'day' else mat, scatter(tkit.merge(hay[('shell', was)]), [place(x, 0.45 * (k == 2), z, yaw) for k, (x, z, yaw) in enumerate(((-5.2, -4.4, 20), (-5.6, -3.4, 60), (-5.0, -4.0, 0)))]), layer)
     # the shed
     SX, SZ, SW_, SD_ = 0.0, -11.5, 5.4, 4.0
     G = place(SX, 0, SZ, 15)
@@ -177,6 +179,7 @@ def fold():
     sub.add('stone-dado', [block(-SW_ / 2 - 0.02, SW_ / 2 + 0.02, 0, 0.9, -SD_ / 2 - 0.02, SD_ / 2 - 0.42, bevel=0)] + [block(*sorted((s * 0.8, s * (SW_ / 2 + 0.02))), 0, 0.9, SD_ / 2 - 0.42, SD_ / 2 + 0.02, bevel=0) for s in (-1, 1)])
     sub.add('stone-dark', block(-SW_ / 2 + 0.4, SW_ / 2 - 0.4, 0, 2.9, -SD_ / 2 + 0.4, SD_ / 2 - 0.4, bevel=0))
     sub.add('stone-timber', geo(join(block(-0.95, -0.8, 0, 2.15, -0.1, 0.06, bevel=0.01), block(0.8, 0.95, 0, 2.15, -0.1, 0.06, bevel=0.01), block(-1.0, 1.0, 2.0, 2.18, -0.1, 0.08, bevel=0.01))).xf(shift(0, 0, SD_ / 2)))
+    sub.add('stone-timber', geo(join(tkit.planks(-0.8, 0.8, 0.06, 1.0, 0.0, thick=0.045, count=8, bevel=0), block(-0.78, 0.78, 0.2, 0.3, 0.02, 0.05, bevel=0), block(-0.78, 0.78, 0.76, 0.86, 0.02, 0.05, bevel=0))).xf(shift(0, 0, SD_ / 2 - 0.12)))      # its half door shut
     parts.roof_tile(sub, -SW_ / 2, SW_ / 2, -SD_ / 2, SD_ / 2, 2.9, pitch=24, style='hip', over=0.45, layer='day', seed='shed')
     # thatch: a steep hipped cap, shaggy at the eaves
     th = lathe([(0, 2.8), (SW_ * 0.82, 2.8), (SW_ * 0.8, 3.0), (SW_ * 0.5, 4.5), (0.25, 5.9), (0, 5.95)], 4)

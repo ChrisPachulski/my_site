@@ -489,11 +489,13 @@ def town_wall():
         face = lambda u: inner @ shift(u if out < 0 else -u, 0, TH / 2)
         arcs += [face((i + 0.5) * L / bays) for i in range(bays)]
         piers += [face(i * L / bays) for i in range(1, bays)]
+        m.add('stone-tufa', geo(block(0, L, -0.3, 0.27, *sorted((-out * TH / 2, -out * (TH / 2 + 0.085))), bevel=0)).xf(Gm))      # its footing
+        m.add('stone-paving', geo(block(0, L, H, H + 0.126, *sorted((-out * (TH / 2 + 0.02), out * (TH / 2 - 0.6))), bevel=0)).xf(Gm))      # the walk, flagged
         m.add('stone-travertine', geo(block(0, L, 5.52, 5.70, *sorted((-out * TH / 2, -out * (TH / 2 + 0.09))), bevel=0.02)).xf(Gm))
     if mats:
         m.add('stone-tufa', scatter(proto, mats))
-    m.add('stone-brick', scatter(geo(join(*tkit.voussoirs(4.5, 2.35, 0.05, thick=0.46, n=17, proud=0.05, key=1.0, bevel=0))), arcs))
-    m.add('stone-tufa', scatter(geo(join(block(-0.42, 0.42, -0.2, 5.52, 0.004, 0.075, bevel=0), block(-0.50, 0.50, -0.2, 0.5, 0.004, 0.095, bevel=0), block(-0.48, 0.48, 2.22, 2.38, 0.004, 0.095, bevel=0))), piers))
+    m.add('stone-brick', scatter(geo(join(*tkit.voussoirs(4.5, 2.35, 0.05, thick=0.46, n=17, proud=0.05, key=1.0, bevel=0), *[block(*sorted((s * 2.25, s * 2.71)), -0.2, 2.33, 0.004, 0.05, bevel=0) for s in (-1, 1)])), arcs))
+    m.add('stone-tufa', scatter(geo(join(block(-0.42, 0.42, -0.2, 5.52, 0.004, 0.045, bevel=0), block(-0.50, 0.50, -0.2, 0.5, 0.004, 0.075, bevel=0), block(-0.48, 0.48, 2.22, 2.38, 0.004, 0.07, bevel=0))), piers))
     m.add('stone-tufa', scatter(mer, mm))
     m.add('stone-travertine', scatter(cap, caps))
     return m
@@ -505,8 +507,8 @@ def wall_stair(steps=26, tread=0.32, width=1.6, high=6.52, landing=2.0):
     rise = high / steps
     for k in range(steps):
         x0, x1 = tread * k, tread * (k + 1) + (landing if k == steps - 1 else 0.0)
-        m.add('stone-tufa', geo(block(x0, x1, -0.3, rise * (k + 1) - 0.07, -width / 2, width / 2, bevel=0)))
-        m.add('stone-travertine', geo(block(x0 - 0.02, x1, rise * (k + 1) - 0.07, rise * (k + 1), -width / 2 - 0.02, width / 2, bevel=0.012)))
+        m.add('stone-tufa', geo(block(x0, x1, -0.3, rise * (k + 1) - 0.13, -width / 2, width / 2, bevel=0)))
+        m.add('stone-travertine', geo(block(x0 - 0.008, x1, rise * (k + 1) - 0.13, rise * (k + 1), -width / 2 - 0.012, width / 2, bevel=0.016)))
     return m
 
 
