@@ -50,9 +50,9 @@ const cell = (name) => {
 const FRAGMENT = `
 uniform sampler2D picture; uniform float shown; uniform vec3 sheen; varying vec3 vAt;
 ${Object.keys(CELLS).filter((n) => n !== 'line').map(cell).join('\n')}
-// The picture there, its blur taken from how fast the place on the picture moves, and held to what the gaps between cells allow.
+// The picture there, its blur taken from how fast the place on the picture moves over half a pixel (main() takes four), and held to what the gaps between cells allow.
 vec3 read(vec2 uv) {
-  vec2 dx = dFdx(uv) * ${vec(PICTURE)}; vec2 dy = dFdy(uv) * ${vec(PICTURE)};
+  vec2 dx = 0.5 * dFdx(uv) * ${vec(PICTURE)}; vec2 dy = 0.5 * dFdy(uv) * ${vec(PICTURE)};
   float most = 6.0;
   dx *= min(1.0, most / max(length(dx), 1e-4)); dy *= min(1.0, most / max(length(dy), 1e-4));
   return textureGrad(picture, vec2(uv.x, 1.0 - uv.y), vec2(dx.x, -dx.y) / ${vec(PICTURE)}, vec2(dy.x, -dy.y) / ${vec(PICTURE)}).rgb;
@@ -77,7 +77,7 @@ vec3 town(vec3 o, vec3 through) {
   float down = onZ.y < -1e-5 ? -o.y / onZ.y : 1e5;
   vec3 f = o + onZ * down;
   vec3 floorC = read(at_floor(f.xz));
-  if (f.z < 31.2 && onZ.y < 0.0) c = f.z < 19.0 ? floorC : mix(floorC, sheen, 0.5 * pow(1.0 + d.y, 5.0));   // polished: seen aslant it goes to the light beyond
+  if (f.z < 31.2 && onZ.y < 0.0) c = f.z < 19.0 || abs(f.x) < 0.172 ? floorC : mix(floorC, sheen, 0.5 * pow(1.0 + d.y, 5.0));   // polished: seen aslant it goes to the light beyond, the inlaid line apart
   // (Two lamps hang in it after hours, one each side.)
   vec3 p23 = o + onZ * (23.6 - o.z); vec2 s23 = slope(vec3(-abs(p23.x), p23.yz));
   vec3 lc = read(at_lamp(s23)); float lk = read(at_lampCut(s23)).g;

@@ -147,9 +147,38 @@ async function draw({ max, keep }) {
     lay(white, CELLS[name + 'Cut']);
   };
 
+  // What the still loses to being read between its pixels, put back: each pixel a little further from its neighbours.
+  const crisp = (at, cells) => {
+    for (const name of ['far', 'columns', 'floor', 'wall', 'ceiling']) {
+      const { at: [x, y], size: [w, h] } = cells[name];
+      const from = at.getImageData(x, y, w, h);
+      const to = at.createImageData(w, h);
+      to.data.set(from.data);
+      const row = w * 4;
+      for (let j = 1; j < h - 1; j += 1) for (let i = 1; i < w - 1; i += 1) for (let k = 0; k < 3; k += 1) {
+        const p = j * row + i * 4 + k;
+        const v = from.data[p];
+        to.data[p] = v + 0.45 * (v - (from.data[p - 4] + from.data[p + 4] + from.data[p - row] + from.data[p + row]) / 4);
+      }
+      at.putImageData(to, x, y);
+    }
+  };
+
+  // The town behind the porch, at its own size: some of its windows are lit or not by the size of a pixel. Twice, the
+  // lighter of the two kept: once cut off before the porch, and once by a clipping plane under walk mode's own near
+  // plane, since in the dormers the glow and the glass before it are millimetres apart and the depth buffer's grain decides.
   show((o) => !middle(o), true);
   seen(CELLS.far, 31.2 - EYE[2], 900);
-  lay(shot(CELLS.far.size), CELLS.far);
+  const back = shot(CELLS.far.size, false, 1);
+  show((o) => !middle(o) && o.name !== 'village-halos', true);
+  seen(CELLS.far, 0.05, 1200);
+  renderer.clippingPlanes = [{ normal: cam.position.clone().set(0, 0, 1), constant: -31.2 }];
+  const again = shot(CELLS.far.size, false, 1);
+  renderer.clippingPlanes = [];
+  const both = back.getContext('2d');
+  both.globalCompositeOperation = 'lighten';
+  both.drawImage(again, 0, 0);
+  lay(back, CELLS.far);
   show((o) => middle(o) || o.name === 'village-halos');
   seen(CELLS.middle, 32.4 - EYE[2], 61 - EYE[2]);
   cutOut('middle');
@@ -178,7 +207,7 @@ async function draw({ max, keep }) {
   for (const name of ['floor', 'line']) {
     [ex, ey, ez] = HIGH;
     const c = CELLS[name];
-    const y = name === 'line' ? 0.3 : 0.16;
+    const y = name === 'line' ? 0.3 : 0.16;                          // over the slab, or under the columns' bases
     lay(mirror(flat(c, [0, -1, 0], [0, 0, 1], [ex - c.x[1], ex - c.x[0], c.y[1] - ez, c.y[0] - ez], ey - y, ey + 0.6)), c);
   }
   [ex, ey, ez] = EYE;
@@ -195,6 +224,7 @@ async function draw({ max, keep }) {
     for (const [i, [x, z]] of [[2.75, 15.7], [2.9, 19], [7.65, 28.6], [7.65, 15.7]].entries()) g[i ? 'lineTo' : 'moveTo'](...px(s * x, z));
     g.fill();
   }
+  crisp(g, CELLS);
   let quality = 0.9;
   let webp = '';
   for (;;) {

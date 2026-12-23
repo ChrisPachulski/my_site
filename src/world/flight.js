@@ -53,7 +53,7 @@ function bird(color) {
   const body = color('#efece4');
   const back = color('#c9c7c4');
   const tip = color('#4a4a50');
-  s.tube([[0.3, 0, 0, 0.006, 0.006], [0.25, 0, 0.004, 0.022, 0.024], [0.2, 0, 0.006, 0.03, 0.033], [0.1, 0, 0, 0.05, 0.05], [-0.02, 0, 0, 0.052, 0.05], [-0.14, 0, 0.004, 0.03, 0.028], [-0.2, 0, 0.006, 0.014, 0.01]], 7, (up) => (up > 0.3 ? back : body));
+  s.tube([[0.32, 0, 0, 0.006, 0.006], [0.26, 0, 0.004, 0.026, 0.028], [0.21, 0, 0.006, 0.04, 0.04], [0.1, 0, 0, 0.066, 0.062], [-0.02, 0, 0, 0.066, 0.06], [-0.14, 0, 0.004, 0.04, 0.036], [-0.22, 0, 0.006, 0.016, 0.012]], 7, (up) => (up > 0.3 ? back : body));
   const tail = [[-0.012, -0.17], [-0.07, -0.33], [-0.03, -0.35], [0.03, -0.35], [0.07, -0.33], [0.012, -0.17]].map(([x, z]) => s.point([x, 0.004, z], body, 0.6));
   s.face(...tail);
   for (const side of [-1, 1]) {
@@ -79,12 +79,12 @@ function dragon(color) {
   const s = shape();
   const hide = color('#8a1f24');
   const belly = color('#c79632');
-  const skin = color('#a3262e');
-  const edgeSkin = color('#e0603a');
+  const skin = color('#7c1a2a');
+  const edgeSkin = color('#c8482c');
   const bone = color('#3a0d18');
   const horn = color('#d9c9a0');
   const coal = color('#ffb060', 1.5);
-  const scales = (up, z) => (up < -0.55 ? belly.clone().multiplyScalar(Math.round(z / 0.16) % 2 ? 0.75 : 1) : hide);
+  const scales = (up, z) => (up < -0.8 ? belly.clone().multiplyScalar(z > 0.4 ? 1 : 0.8) : up < -0.4 ? belly.clone().lerp(hide, 0.6) : hide);
   s.tube([[3.35, 0, 0.1, 0.1, 0.09], [2.9, 0, 0.1, 0.13, 0.13], [2.4, 0, 0.05, 0.17, 0.17], [1.9, 0, 0, 0.23, 0.23], [1.45, 0, -0.03, 0.34, 0.34], [1.0, 0, -0.05, 0.48, 0.46], [0.5, 0, -0.06, 0.55, 0.52], [0, 0, -0.05, 0.52, 0.5], [-0.5, 0, -0.02, 0.45, 0.42], [-1.0, 0, 0, 0.38, 0.35],
     [-1.5, 0, 0, 0.29, 0.27], [-2.1, 0, 0, 0.22, 0.2], [-2.8, 0, 0, 0.16, 0.15], [-3.5, 0, 0, 0.115, 0.11], [-4.3, 0, 0, 0.08, 0.075], [-5.1, 0, 0, 0.05, 0.05], [-5.9, 0, 0, 0.025, 0.025]], 12, scales);
   // the blade at the tail's end
@@ -146,7 +146,7 @@ function dragon(color) {
       }
     }
     // the skin before the arm, from the neck to the wrist
-    s.face(...[[SHOULDER, 1.35], [1.15, 1.1], [WRIST, 1.25], [1.25, 0.25], [SHOULDER, 0.75]].map(([x, z]) => s.point([m * x, 0.18, z], skin, 1)));
+    s.face(...[[1.25, 0.25], [SHOULDER, 0.75], [SHOULDER, 1.4], [0.8, 1.02], [1.25, 0.88], [1.75, 1.0], [WRIST, 1.25]].map(([x, z]) => s.point([m * x, 0.18, z], skin, 1)));
   }
   return s;
 }
@@ -162,13 +162,13 @@ function bend(out, y, shoulder, wrist, a, b, to) {
 
 const VERTEX = 'attribute vec4 paint; varying vec4 vPaint; varying vec3 vAt; void main() { vPaint = paint; vec4 w = modelMatrix * vec4(position, 1.0); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
 // Flat shaded from what the card knows of the surface. below: the light the room and its floor throw up; sky: the sky's;
-// through: what of the sky a thin part lets by (paint.a); rim: the sky round an edge.
-const FRAGMENT = `uniform vec3 below; uniform vec3 sky; uniform vec3 through; uniform vec3 rim; varying vec4 vPaint; varying vec3 vAt;
+// through: what of the sky a thin part lets by (paint.a), toward aside in bands; rim: the sky round an edge.
+const FRAGMENT = `uniform vec3 below; uniform vec3 sky; uniform vec3 through; uniform vec3 rim; uniform vec3 aside; varying vec4 vPaint; varying vec3 vAt;
 void main() {
   vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt)));
   vec3 e = normalize(cameraPosition - vAt);
   if (dot(n, e) < 0.0) n = -n;
-  vec3 c = vPaint.rgb * (mix(below, sky, smoothstep(-0.7, 0.9, n.y)) + through * min(vPaint.a, 1.0) * max(-n.y, 0.0));
+  vec3 c = vPaint.rgb * (mix(below, sky, smoothstep(-0.7, 0.9, n.y)) + through * mix(vec3(1.0), aside, 0.5 + 0.5 * sin(vAt.x * 0.45 + vAt.z * 0.2)) * min(vPaint.a, 1.0) * max(-n.y, 0.0));
   c += rim * pow(1.0 - abs(dot(n, e)), 3.0) * (1.0 - min(vPaint.a, 1.0));
   if (vPaint.a > 1.5) c = vPaint.rgb;
   gl_FragColor = vec4(c, 1.0);
@@ -202,7 +202,7 @@ function flock(ctx) {
   const { THREE, rig, sun, room } = ctx;
   const s = bird(rig.color);
   const seats = [[0, 0, 0], [-1.25, 0.3, 0.95], [-1.45, -0.2, -0.9], [-2.6, 0.1, 1.75], [-2.7, 0.35, -1.6], [-3.9, -0.15, 0.35], [-4.3, 0.2, 2.3], [-5.1, 0, -1.2], [-6.3, 0.25, 0.9]];
-  const { mesh, at, n } = creature(ctx, s, seats.length, { below: rig.color('#cbb48c', 0.62), sky: rig.color('#ffffff', 0.95), through: rig.color('#fff1d8', 0.35), rim: rig.color('#ffffff', 0.12) });
+  const { mesh, at, n } = creature(ctx, s, seats.length, { below: rig.color('#a9b0b8', 0.62), sky: rig.color('#ffffff', 0.95), through: rig.color('#fff1d8', 0.35), aside: rig.color('#ffffff'), rim: rig.color('#ffffff', 0.12) });
   mesh.castShadow = true;
   const way = new THREE.Vector3(-1, 0, -0.32).normalize();
   const side = new THREE.Vector3(-way.z, 0, way.x);
@@ -219,22 +219,24 @@ function flock(ctx) {
       const t = (k * DAY_MS) / 1000;
       let through = 0;
       seats.forEach(([back, up, off], b) => {
-        const beat = t * (15 + (b % 3)) + b * 1.9;
+        const beat = t * (13 + 1.7 * (b % 4)) + b * 2.4;
         const glide = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.1 + b * 1.3));    // a few beats, then the wings held
         const a = 0.12 + 0.62 * glide * Math.sin(beat);
         const w = -0.2 + 0.5 * glide * Math.sin(beat - 1.1);
-        const size = 1.4 + 0.12 * ((b * 7) % 3);
+        const size = 1.25 + 0.17 * ((b * 7) % 4);
+        const turn = 0.16 * Math.sin(b * 2.7 + t * 0.9);               // each a little off the flock's way
+        const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
         p.copy(over).addScaledVector(way, -9.5 + 7.2 * t + back).addScaledVector(side, off + 0.25 * Math.sin(t * 1.7 + b));
         p.y += up + 0.18 * Math.sin(t * 2.3 + b * 2);
         through += Math.exp(-(((p.x - over.x) ** 2 + (p.z - over.z) ** 2) / 7));
-        const roll = 0.16 * Math.sin(t * 1.4 + b * 1.1);
+        const roll = 0.34 * Math.sin(t * 1.4 + b * 1.7);
         for (let i = 0; i < n; i += 1) {
           const x = s.at[i * 3];
           const m = Math.sign(x) || 1;
           bend(Math.abs(x), s.at[i * 3 + 1], 0.03, 0.24, a + m * roll, w, to);
-          const z = s.at[i * 3 + 2] * size;
-          const across = m * to[0] * size;
-          at.setXYZ(b * n + i, p.x + way.x * z + side.x * across, p.y + to[1] * size, p.z + way.z * z + side.z * across);
+          const z = (s.at[i * 3 + 2] * cos - m * to[0] * sin) * size;
+          const across = (m * to[0] * cos + s.at[i * 3 + 2] * sin) * size;
+          at.setXYZ(b * n + i, p.x + way.x * z + side.x * across, p.y + (to[1] + m * to[0] * roll * 0.8) * size, p.z + way.z * z + side.z * across);
         }
       });
       at.needsUpdate = true;
@@ -248,7 +250,7 @@ function flock(ctx) {
 function great(ctx) {
   const { THREE, rig, renderer, room } = ctx;
   const s = dragon(rig.color);
-  const { mesh, at, n } = creature(ctx, s, 1, { below: rig.color('#b590c8', 0.8), sky: rig.color('#3a4fa0', 0.5), through: rig.color('#ff6a9a', 0.5), rim: rig.color('#2fe3e6', 0.45) });
+  const { mesh, at, n } = creature(ctx, s, 1, { below: rig.color('#b590c8', 0.8), sky: rig.color('#3a4fa0', 0.5), through: rig.color('#ff6a9a', 0.9), aside: rig.color('#5a4ad0'), rim: rig.color('#2fb4d6', 0.16) });
   const way = new THREE.Vector3(-0.55, 0, -1).normalize();
   const side = new THREE.Vector3(-way.z, 0, way.x);
   const p = new THREE.Vector3();
@@ -256,7 +258,7 @@ function great(ctx) {
 
   // Its shadow: the shape from above in a small picture, laid on the floor, blurred and only where the oculus's light falls.
   // (1008: three's LinearMipmapLinearFilter, which rig.js does not hand on.)
-  const target = new THREE.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: 1008 });
+  const target = new THREE.WebGLRenderTarget(512, 512, { generateMipmaps: true, minFilter: 1008 });
   const above = new THREE.OrthographicCamera(-7.5, 7.5, 7.5, -7.5, 0, 40);
   const plain = new THREE.Scene();
   const dark = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, toneMapped: false, fog: false }));
@@ -265,7 +267,7 @@ function great(ctx) {
   const cast = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), new THREE.ShaderMaterial({
     uniforms: { shape: { value: target.texture }, over: { value: new THREE.Vector2() } },
     vertexShader: 'varying vec2 vAt; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'uniform sampler2D shape; uniform vec2 over; varying vec2 vAt; void main() { vec2 q = (vAt - over) / 15.0 * vec2(1.0, -1.0) + 0.5; float a = 0.0; for (int i = 0; i < 8; i++) { float k = float(i) * 0.7854; a += textureLod(shape, q + vec2(cos(k), sin(k)) * 0.008, 2.0).r; } a *= 0.125 * (1.0 - smoothstep(6.0, 11.0, length(vAt))); if (abs(q.x - 0.5) > 0.48 || abs(q.y - 0.5) > 0.48) a = 0.0; gl_FragColor = vec4(0.012, 0.008, 0.03, 0.66 * a); }',
+    fragmentShader: 'uniform sampler2D shape; uniform vec2 over; varying vec2 vAt; void main() { vec2 q = (vAt - over) / 15.0 * vec2(1.0, -1.0) + 0.5; float a = 0.0; for (int i = 0; i < 8; i++) { float k = float(i) * 0.7854; a += textureLod(shape, q + vec2(cos(k), sin(k)) * 0.004, 0.5).r; } a *= 0.125 * (1.0 - smoothstep(7.0, 11.0, length(vAt))); if (abs(q.x - 0.5) > 0.48 || abs(q.y - 0.5) > 0.48) a = 0.0; gl_FragColor = vec4(0.012, 0.008, 0.03, 0.8 * a); }',
     transparent: true, depthWrite: false, toneMapped: false, fog: false,
   }));
   cast.rotation.x = -Math.PI / 2;
@@ -319,7 +321,7 @@ function great(ctx) {
       renderer.shadowMap.needsUpdate = shadows;
       cast.material.uniforms.over.value.set(p.x, p.z);
       const cover = Math.exp(-((far / 3.4) ** 2));
-      for (const [set, whole] of dims) set(whole * (1 - 0.72 * cover));
+      for (const [set, whole] of dims) set(whole * (1 - 0.6 * cover));
     },
     end() {
       for (const [set, whole] of dims) set(whole);

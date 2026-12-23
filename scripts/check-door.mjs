@@ -13,8 +13,8 @@ const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
 const url = flag('url', 'http://127.0.0.1:5191/');
 const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'];
-// The village's chunk and models, as a dev server and as a build name them (walk.js imports the chunk: in a build it is called index too).
-const OF_VILLAGE = /\/world\/village\/|\/assets\/models\/village-/;
+// The village's chunk and models, as a dev server and as a build name them.
+const OF_VILLAGE = /\/world\/village\/|\/assets\/(models\/)?village-/;
 const WALK = /\/world\/walk\.js|\/assets\/walk-[^/]+\.js/;
 const STILL = /\/world\/door-(day|night)\.webp/;
 
