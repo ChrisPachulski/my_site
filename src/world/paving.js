@@ -63,7 +63,7 @@ vec3 pvRoom(vec3 d, float lod) {
   s = pow(s, vec3(pvDeep));                                            // off the screen, so about its square in light
   // After hours a page of white words, blurred, is a pale block with nothing over it as pale: what has no colour gives less.
   float top = max(s.r, max(s.g, s.b)) + 1e-4;
-  return pvDeep > 2.0 ? s * mix(0.35, 1.0, smoothstep(0.15, 0.6, 1.0 - min(s.r, min(s.g, s.b)) / top)) : s;
+  return pvDeep > 2.0 ? s * mix(0.14, 1.0, smoothstep(0.35, 0.85, 1.0 - min(s.r, min(s.g, s.b)) / top)) : s;
 }
 // Nine looks at it, one over another, each blurred enough to run into the next: a polish not quite true draws a light out
 // toward the eye. (Fewer, each blurred more, showed the picture's own coarse squares.)
@@ -201,19 +201,22 @@ const PAVING = (o) => `
       float cut = mix(0.33, 0.56, n3 * n3) + (r < ${f(PAVE.field)} ? 0.13 : 0.0);
       float wide = smoothstep(cut - w, cut + w, v); float hair = smoothstep(cut - 0.16 - w, cut - 0.10 + w, v); float core = smoothstep(cut + 0.10, cut + 0.36, v);
       float haze = sbF2(T * lay * vec2(2.2, 5.0) + id);
+      // A break is filled with crushed stone: paler and darker by the grain.
+      float fill = 0.62 + 0.50 * sbN2(lay * 34.0 + id) + (0.34 * (sbN2(lay * 150.0) - 0.5)) * near + 0.8 * g;
+      tone *= 1.0 + 0.07 * (sbN2(lay * 260.0 + 7.0) - 0.5) * near;
       if (day) {
         tone *= (1.0 + 0.34 * g) * mix(vec3(0.80, 0.80, 0.81), vec3(1.0, 0.985, 0.955), smoothstep(0.22, 0.60, haze));
         float ochre = smoothstep(0.20, 0.42, soak) * smoothstep(0.30, 0.62, sbF2(lay * 2.3 + id)) * (0.25 + 0.75 * n2);
         tone = mix(tone, tone * vec3(0.96, 0.84, 0.62), 0.75 * ochre);
         tone = mix(tone, mix(tone, pvTone[4], 0.55), 0.30 * smoothstep(0.24, 0.50, soak));
         tone = mix(tone, mix(pvTone[4], tone, 0.35) * vec3(1.02, 0.98, 1.0), 0.42 * hair);
-        tone = mix(tone, pvTone[4] * mix(vec3(0.86, 0.86, 1.0), vec3(0.42, 0.42, 0.50), core), wide * pvVein);
+        tone = mix(tone, pvTone[4] * mix(vec3(0.86, 0.86, 1.0), vec3(0.42, 0.42, 0.50), core) * fill, wide * pvVein);
       } else {
         // After hours the body is dark and the breaks are pale: thin, sharp and few, or they read as light on water.
         tone *= (1.0 + 0.55 * g) * mix(0.58, 1.12, smoothstep(0.25, 0.68, haze)) * (1.0 - 0.30 * smoothstep(0.22, 0.45, soak));
         float pale = smoothstep(0.35, 0.75, sbF2(lay * 3.1 + id + 8.0));                                // a break fills along part of its length and is a dark crack for the rest
         tone = mix(tone, tone * 0.45, 0.6 * hair * (1.0 - pale));
-        tone = mix(tone, mix(tone * 0.5, pvTone[4] * vec3(1.05, 1.02, 0.98), pale), smoothstep(cut + 0.05 - w, cut + 0.09 + w, v) * (0.55 + 0.45 * core) * pvVein);
+        tone = mix(tone, mix(tone * 0.5, pvTone[4] * vec3(0.88, 0.86, 0.80) * fill, pale), smoothstep(cut + 0.05 - w, cut + 0.09 + w, v) * (0.55 + 0.45 * core) * pvVein);
       }
       dull = 0.25 * wide;
     } else {

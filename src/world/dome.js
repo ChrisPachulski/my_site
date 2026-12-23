@@ -47,5 +47,5 @@ rig.DOME_AGE.glsl = `
     float v = a * 3.8197; float e = min(fract(v), 1.0 - fract(v)) * 0.2618 * r;
     k *= (1.0 - 0.45 * sbLineAt(e, 0.006, px)) * (1.0 - 0.12 * exp(-e / 0.04)) * (0.86 + 0.22 * sbH2(vec2(floor(v), 6.0)));
   }
-  k = max(k, 0.0); diffuseColor.rgb *= k; sbK *= k;                                            ${'' /* sbK: what the cove's light and the aurora fall on */}
+  k = max(k, 0.0); diffuseColor.rgb *= k; sbK *= 1.10 * pow(k, vec3(0.7));                                          ${'' /* sbK: what the cove's light and the aurora fall on */}
 }`;
