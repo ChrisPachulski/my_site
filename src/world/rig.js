@@ -494,7 +494,7 @@ float sbMap(vec4 which, vec4 fine, vec2 p, vec2 dx, vec2 dy, float near) {
 }
 ${'' /* How much of a pixel px wide a line covers whose half width is w, d from its middle. Far off it keeps a share, so */}
 ${'' /* courses still read across the room. */}
-float sbLineAt(float d, float w, float px) { return clamp((w - d) / px + 0.5, 0.0, 1.0) * min(1.0, 2.6 * w / px + 0.16); }
+float sbLineAt(float d, float w, float px) { return clamp((w - d) / (1.8 * px) + 0.55, 0.0, 1.0) * min(1.0, 2.6 * w / px + 0.16); }
 ${'' /* The normal n bent by a height whose rise to the next pixel along and up the screen is d (Mikkelsen's bump mapping). */}
 vec3 sbBend(vec3 pos, vec3 n, vec2 d, float face) {
   vec3 dpx = dFdx(pos); vec3 dpy = dFdy(pos);
@@ -526,7 +526,7 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     u = vec2(sbWrap > 1.5 ? vSbLocal.x : sbWrap > 0.5 ? atan(q.x, -q.z) * 13.0 : dot(q.xz, t), q.y);
     ux = vec2(dot(qx.xz, t), qx.y); uy = vec2(dot(qy.xz, t), qy.y);
   }
-  float id = 0.5; vec2 own = vec2(0.0);
+  float id = 0.5; vec2 own = vec2(0.0); float lip = 0.006;
   float r = length(q.xz);
   if (abs(sbGn.y) > 0.7 && r > 10.7 && sbWrap < 2.5 && (q.y > 3.9 || (sbCourse > 0.0 && q.y < 0.1))) {
     ${'' /* Soffits, the gallery's own deck and the door's sill are slabs: across a bay, or round the drum. */}
@@ -548,14 +548,14 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     vec2 e = min(f, vec2(sbBlock, sbCourse) - f);
     id = sbH2(vec2(floor(x), row) + 3.0);
     own = vec2(id * 17.3, fract(id * 7.7) * 9.1);
-    float d = min(e.x, e.y) + (sbN2(u * 9.0) - 0.5) * 0.005 * mid;                             ${'' /* the arris is worn, not ruled */}
+    float d = min(e.x, e.y) + (sbN2(u * 9.0) - 0.5) * 0.005 * near;                             ${'' /* the arris is worn, not ruled */}
     sbEdge = sbLineAt(max(d, 0.0), 0.0032, px);
     sbK *= (1.0 - sbJoint * 2.6 * sbEdge) * (1.0 - sbJoint * 0.9 * exp(-max(d, 0.0) / 0.028) * mid);
     sbK *= 1.0 + sbTone * (id - 0.5);
     sbK *= mix(vec3(1.022, 1.0, 0.965), vec3(0.982, 1.0, 1.03), fract(id * 5.3));                ${'' /* no two blocks from one bed */}
-    float h = 0.006 * smoothstep(0.0, 0.012, d);
-    sbSlope += near * vec2(dFdx(h), dFdy(h));
+    lip = 0.006 * smoothstep(0.0, 0.012, d);
   }
+  sbSlope += near * vec2(dFdx(lip), dFdy(lip));                       ${'' /* out here: a slope taken inside the branch broke the joints into dashes */}
   vec2 tile = sbUpright > 0.5 ? sbTile.yx : sbTile;
   vec2 m = u / tile; vec2 mx = ux / tile; vec2 my = uy / tile;
   if (sbUpright > 0.5) { m = m.yx; mx = mx.yx; my = my.yx; }
