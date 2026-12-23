@@ -49,7 +49,7 @@ export const subject = { min: [-1.2, SHEET.y - 0.02, BACK + 0.12], max: [1.2, LA
 export const notes = {
   see: 'One tall printed sheet hanging from a brass rod on the back wall of the north-west bay, under a brass picture lamp: a post set as a front page, with its tags and date, its title, its opening paragraphs under a drop cap and its own section headings as an index.',
   input: 'At rest the sheet is the newest post, or the newest in the topic chosen on the page. Pointing at a post on the page (a tile or an archive row) sets that post on the sheet once the pointer settles, printed down the sheet from the top; leaving the list returns it to rest. Nothing moves by itself. In walk mode a click opens the Writing panel.',
-  modelled: 'Code-built: the bowed sheet, the rod with its finials and wall brackets, four clips, the lamp\'s hood on its arm. The sheet\'s face is a canvas texture, drawn again for each post.',
+  modelled: 'In Blender (world-models/rail.py): the brass rod with its finials, wall brackets and clips, and the lamp. The bowed sheet is code-built; its face is a canvas texture, drawn again for each post.',
   content: 'catalog.js (title split at its colon, pivot, tags, date, read time, stamp) and the post\'s own markdown: its opening paragraphs, skipping pictures, captions, code, quotes and lists, and its level-two headings.',
   fallback: 'The Writing section unchanged; the still frame shows the sheet with the newest post.',
 };

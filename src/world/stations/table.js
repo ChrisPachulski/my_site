@@ -73,7 +73,7 @@ export const subject = { min: [-0.95, 0, -1.07], max: [0.95, 0.88, 1.33] };
 export const notes = {
   see: 'A low stone table beside the main line with a game laid out on a line-art playmat: Izzet · Data-Driven against Orzhov · Bureaucracy, lands and a creature on each side, both decks, both lives at 20, and the near seat pulled out toward the visitor.',
   input: 'Walk up and sit (click the empty seat or press F): the camera settles into the seat and the 30-second GhostMatch opens as its DOM panel over the table.',
-  modelled: 'In Blender: the table top and its plinth, the two seats, the two deck stacks. The playmat, the card faces and the life totals are canvas textures drawn from ghostmatch/cards.js at run time.',
+  modelled: 'In Blender: the oak trestle table (world-models/table.py) and the two walnut chairs (chair.py). The deck stacks are code-built. The playmat, the card faces and the life totals are canvas textures drawn from ghostmatch/cards.js at run time.',
   content: 'ghostmatch/cards.js and match-script.js through content.json: Chris (Izzet · Data-Driven) against The Deadlines (Orzhov · Bureaucracy), life 20 each, cards Pacific Data Ocean, Digital Ocean Droplet, Snowflake Warehouse, R & Python Toolkit, Another Meeting, Legacy Spreadsheet, Scope Creep and Counterflux.',
   fallback: 'The still frame shows the table set; the match itself stays the DOM GhostMatch in every case.',
 };

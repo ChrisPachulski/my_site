@@ -67,7 +67,7 @@ export const subject = [
 export const notes = {
   see: 'A steel balance on a stone dais in the cryo-lit north-east bay. The left pan holds a price card reading Buy, $20, TCGplayer, United States; the right pan, lower, holds Sell, €30, about $36, MKM, Europe. The needle over the column leans to the sell side. The dais front carries the primer\'s definition of arbitrage and the post it comes from.',
   input: 'The pipeline step pointed at on the page tips the beam: near level at the first, the example\'s tilt at the last and at rest, one small overshoot. A click in walk mode opens the MTGBAN panel.',
-  modelled: 'Code-built: the turned column and pans (lathed profiles), the tapered beam, the stirrups and rods, the needle and its scale, the dais. The price cards and the dais inscription are canvas textures.',
+  modelled: 'In Blender (world-models/scale.py): the marble dais, the brass column, the pierced beam, the pans in their bows. The lit scale is code-built; the price cards and the dais inscription are canvas textures.',
   content: 'src/content/blog/Arbitrage-in-Magic-The-Gathering-Primer.md: the $20 TCGplayer and €30 (approximately $36) MKM example, TCGplayer in the US and MKM in Europe, and its first definition of arbitrage. Nothing from FEATURE in site.js, which the page shows.',
   fallback: 'The MTGBAN section stays exactly as the site has it; the still frame shows the balance at rest, as it always is.',
 };

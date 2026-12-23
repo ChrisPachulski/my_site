@@ -21,7 +21,7 @@ below. This file describes what is in the code.
 | `src/world/palette.js` | Both registers' colours as CSS strings. The page tokens and accents are copied from `src/styles.css`; the stone, sky and light tones are the room's own. |
 | `src/world/shell.js`, `pantheon.js` | The room itself: floor, wall, bays, gallery and stair, dome and oculus, and the stepped order over them. Also `anchors()` (where each station stands) and `SLOTS`. |
 | `src/world/sky.js`, `lights.js`, `glow.js` | The sky through the oculus and slits, the lights per mode (one hero light per station), selective bloom. |
-| `src/world/stations/` | One module per station; `index.js` imports them all and checks the contract. `_cardface.js` draws the site's card (face and back) for the card, contact and table stations. |
+| `src/world/stations/` | One module per station; `index.js` imports them all and checks the contract. `_cardface.js` draws the site's card (face and back) for the card, contact and table stations; `_made.js` gives the furniture its material, models and shade ([Modelled props](#modelled-props)). |
 | `src/world/world.css` | The page over the room: the split layout, the scrims, the hand-over of the page's hero and contact cards to the room's. Loaded with the page. |
 | `src/world/walk.js` | Walk mode's controller, its own chunk. |
 | `src/components/WalkHud.jsx`, `src/world/walk.css` | Walk mode's page side: the entry control, the HUD, the docked panel. The seam between them and `walk.js` is written at the top of `walk.css`. |
@@ -471,39 +471,44 @@ the page inert). With the still or no room, the match is the full-screen overlay
 
 ## Modelled props
 
-`world-models/README.md` is the full guide: the kit, the coordinate and material rules, the
-budgets, and the comparison tool.
+The furniture is modelled in Blender by scripts: `world-models/<prop>.py` over the kit, `world-models/kit.py`, built to
+`public/world/models/<prop>.glb`. (`world-models/README.md` describes the kit before 2026-12-23, when each prop named
+`stone-<key>` materials; what is here is what holds.)
 
-- Rebuild every prop: `node scripts/build-world-models.mjs`. It builds each
-  `world-models/<prop>.py` except `kit.py` and the scripts whose names start with `_` (props that lost
-  their side-by-side and are not loaded, kept for reference), checks every GLB and the budgets,
-  and exits 1 on a `FAILED:` line. A `stone-<key>` primitive whose baked shade is all white fails:
-  Blender 5.2's exporter drops the shade of a mesh's second and later materials unless the kit names
-  its colour attribute `COLOR_0` (`kit.SHADE`). It keeps Blender from writing `world-models/__pycache__` and
-  fails if one appears.
-- Rebuild only some: `node scripts/build-world-models.mjs <prop> ...`.
-- Render previews too: add `--preview DIR`.
+| prop | station | what it is |
+|---|---|---|
+| `table`, `chair` | table | an oak trestle table with brass corners; a walnut klismos chair with a leather seat, placed twice |
+| `lectern`, `dogs` | about | the walnut lectern (`stand`, `desk`), the book's boards and page blocks; the shelf and the three bronze dogs |
+| `cabinet` | skills | the oak case, and the `crate`, `monitor` and `pole` its counts are made of |
+| `scale` | engine | the marble dais, the brass column (`base`, `front`), the `beam`, a pan in its bow (`hang`, used twice) |
+| `rail` | writing | the rod, brackets, clips and lamp the sheet hangs from |
+| `pedestal` | contact | the fluted marble drum and the bronze clamp under the card |
+| `edu-plaque`, `resume-plaque` | education, resume | a plaque's mount, one a degree; a commit's mount on its two consoles, one a landing |
+| `stele`, `graph` | resume | the altar before the stair; the frame round the career graph |
 
-Blender comes from `BLENDER`, else the platform's default install. The builds are
-deterministic. A station loads a prop with:
+- Rebuild every prop: `node scripts/build-world-models.mjs`. It checks each GLB and the budgets and exits 1 on a
+  `FAILED:` line. Name props to rebuild only those; `--preview DIR` renders views. Blender comes from `BLENDER`, else the
+  platform's default install.
+- **One material.** `stations/_made.js` paints every prop, and what a station builds itself (`dress()`), with one
+  material and one program a register. The kit bakes four numbers into each vertex (`COLOR_0`): how open the spot is, how
+  much of a rubbed edge, which way the grain runs with the piece's own number, and the finish (`KIND`: stone, marble,
+  dark, oak, bronze, brass, leather, paper, cloth, walnut; the same list as `KINDS` in the kit). The shader works out grain,
+  veins, patina, wear and dirt from the spot's place in metres and `stations/made.webp`, three tiling grey maps (built by
+  `world-models/materials/made_maps.py` from CC0 scans by ambientCG: Wood051, Marble012, Metal046A). No UVs, no textures in a model.
+- **Loading.** `await prop(ctx, '<prop>', glow)` gives the model's parts by name, each in its own group, or null when the
+  file does not load; the station then stands plain `blocks()` in. `lit-<key>` primitives become `rig.lit` lines.
+- **Shade.** `contact(ctx, parent, footprints, { y | wall, out, k, soft })` lays the shade under what stands or behind what hangs.
+  Whatever stands is let a few millimetres into what it stands on.
+- **Words on stone.** `inked(ctx, face, ground, w, h, y)` makes a face's words, by day, ink on a marble field. The canvas is not redrawn.
+- **Small files.** The writer in the kit keeps places in 16 bits (`KHR_mesh_quantization`), codes each index as its distance
+  under the next new one, and keeps a symmetric part as its half or quarter (`prop.fold(part, 'x' | 'xz')`, in the node's name);
+  `prop()` undoes the last two. Another loader sees scrambled triangles.
+- GLTFLoader is in its own chunk, fetched with the first model. A build gzips every GLB into
+  `assets/models/<prop>-<hash>.glb.gz` (`vite.config.js`), because the host sends a .glb uncompressed; `loadModel` fetches that
+  and gunzips it itself, and tries the raw file once if that fails. Dev serves the raw files.
 
-```js
-const model = await ctx.rig.loadModel('<prop>', { palette: ctx.palette, rough: { trim: 0.9 }, strength: 1 });
-```
-
-- It resolves a fresh clone each call, or null when the file does not load. It never rejects,
-  and the station then keeps its code-built stand-in.
-- It re-tints `stone-<key>` and `lit-<key>` materials by name, so one GLB serves both
-  registers.
-- GLTFLoader is in its own chunk, fetched with the first model.
-- A build gzips every `public/world/models/<prop>.glb` into `assets/models/<prop>-<hash>.glb.gz`
-  (`vite.config.js`), because the host sends a .glb uncompressed. `loadModel` fetches that file
-  and gunzips it itself (`DecompressionStream`); if that fails it tries the raw
-  `world/models/<prop>.glb` once, which the build still ships. Dev serves the raw files.
-
-A model replaces its stand-in only where the side-by-side at the station's close camera, in both
-registers, shows it plainly better. To make that side-by-side, run
-`node world-models/compare.mjs <station> [cam ...]`; it writes to `world-models/evidence/`.
+Look at a change where a visitor stands: `node scripts/shoot-room.mjs <outdir> --url <dev server>` shoots the 17 stands in both
+registers with their draw calls and triangles, and `--close` the 15 stands up against the furniture.
 
 ## The stills
 
@@ -931,8 +936,8 @@ Last measured values, by the orchestrator on the final production build (`implem
 | Night frame, document mode | 16.7 ms p95, under 400 draw calls | **missed by 0.1 ms**: frame interval p95 16.8 ms (median 8.3); render with a forced GPU sync p95 20.1 ms; at most 235 draw calls. It holds 60 fps and drops some 120 Hz frames. |
 | Day frame | 16.7 ms p95 | frame interval p95 9.5 ms, render p95 8.8 ms; at most 212 draw calls |
 | Walk mode frame | 16.7 ms p95 | p95 9.0 to 9.9 ms walking, dragging and gliding; one long task of 119 ms at entry |
-| One prop | 300 kB, 12,000 triangles | largest now `table.glb`, 121,484 B (measured 2026-12-17 after the vitrine, bench and vault props were removed; triangles not recounted) |
-| All props | 2.5 MB, 90,000 triangles | 4 GLBs, 364,976 B on disk (2026-12-17, after seven unused props were removed; triangles not recounted) |
+| One prop | 300 kB, 12,000 triangles | `cabinet.glb` 102,724 B; `scale` 11,560 triangles (2026-12-23) |
+| All props | 2.5 MB, 90,000 triangles | 12 GLBs, 685,712 B on disk (248,428 B by gzip), 63,812 triangles (2026-12-23) |
 | Stills | 250 kB each | 88 to 128 kB (re-rendered 2026-12-20) |
 | Memory, room live, all browser processes | master + 600 MB | **missed by about 50 MB**: master 446 MB, the room 1,098 MB at rest (+652 MB). After a scroll, 1,211 MB; master grows too (Chrome's tile cache), so like for like the room is +620 to +700 MB. Before Phase 5: 3,697 MB. |
 | Idle | no frames without input, apart from the breath at 12 fps or less | the breath at 10 fps, night and day |

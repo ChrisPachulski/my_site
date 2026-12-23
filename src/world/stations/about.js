@@ -71,7 +71,7 @@ export const subject = [
 export const notes = {
   see: 'An open grimoire on a dark lectern in the sapphire-lit west bay, tilted toward the walker: a frontispiece on the left page (walk mode: the About headline and opening), the six facts on the right, three glazed dachshunds on plinths on the ledge behind.',
   input: 'The pages read at eye height as the visitor walks past the bay; walking up frames them whole; a click or F opens the About panel with the full copy. Pointing at a fact row lifts it, as the row slides on the site.',
-  modelled: 'Code-built: the lectern, the grimoire (boards, page blocks, pages dipping into the gutter, spine), the ledge and the figurines. The pages are canvas textures.',
+  modelled: 'In Blender (world-models/lectern.py, dogs.py): the walnut lectern and its desk, the book\'s boards and page blocks, the shelf and the three bronze dogs. The pages are canvas textures; plain blocks stand in when a model does not load.',
   content: 'AboutSkills.jsx About (headline, first paragraph, six facts, the dachshund count) and, on the left page in document mode, the card\'s name, last rule, type line and flavour text (src/content/card.js).',
   fallback: 'The About section stays exactly as the site has it; the still frame shows the open book in the sapphire bay.',
 };
@@ -82,7 +82,7 @@ export const notes = {
 export const hero = [
   { kind: 'spot', role: 'sapphire', pos: [0, 3.6, 0.9], target: [0, DESK_Y, LECTERN_Z], intensity: 26, angle: 0.62, penumbra: 1.0, distance: 12 },
   { kind: 'point', role: 'violet', pos: [0, 0.6, LECTERN_Z - 0.95], intensity: 1.0, distance: 2.5 },
-  { kind: 'point', role: 'sapphire', pos: [0, 2.85, BACK + 1.05], intensity: 2.6, distance: 3.2 },
+  { kind: 'point', role: 'sapphire', pos: [0, 2.75, BACK + 0.95], intensity: 5.2, distance: 3.4 },
   { kind: 'point', role: 'sapphire', pos: [0, 2.9, 0.4], intensity: 9, distance: 7 },
 ];
 

@@ -67,7 +67,7 @@ const DAY_KEY = 73;                                       // candela: brings the
 export const notes = {
   see: 'The owner\'s card, large and centred in the bay, lit sapphire from one side and fire from the other in its Izzet aura, on a stone pedestal ringed in violet. Nothing else.',
   input: 'Focusing the page\'s contact form brings the card a little toward the visitor; typing warms the ring and the aura as the message grows; sending turns the card once, back and round to its face, and a ring pulses out from the pedestal. What is typed is never drawn.',
-  modelled: 'In code: the card is the site\'s card slab with the hero card\'s aura behind it; the pedestal and ring are drums and a torus.',
+  modelled: 'In Blender (world-models/pedestal.py): the fluted marble pedestal and the bronze clamp. The card is the site\'s card slab with the hero card\'s aura behind it; the ring is a torus.',
   content: 'The card face and back from _cardface.js (MagicCardFace.jsx, MagicShowcaseCard.jsx).',
   fallback: 'The form stays the DOM form in every case; small screens and reduced motion see the room\'s still, and without WebGL the section is unchanged.',
 };

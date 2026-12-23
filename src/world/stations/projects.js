@@ -43,7 +43,7 @@ export const subject = { min: [HANG.x0 - 0.03, HANG.y0 - 0.04, WALL], max: [HANG
 export const notes = {
   see: "An exhibition of one case study's pictures on the bay's back wall, floor to head: its first three screenshots that are not the card's cover, framed, matted and lit by brass picture lamps, the first largest over the other two. No words: the page beside it carries them.",
   input: 'The case study open on the page hangs; with none open, the one the pointer rests on, else the first of the category picked. The lamps answer a hover at once (up on the hung card, down on another). The lights go down on the old pictures and come up on the new ones.',
-  modelled: 'Code-built: beveled frame mouldings extruded round each picture, a mat, a brass picture lamp on an arm over each frame. Pictures are the site images drawn into canvases at the size the camera needs.',
+  modelled: 'Code-built: a walnut moulding with a gilt slip mitred round each picture, a brass picture lamp on a swan neck over each frame. Pictures are the site images drawn into canvases at the size the camera needs.',
   content: "src/content/site.js PROJECTS: each project's shots (src) as listed at run time, compared at run time with its cover so the card's own picture is left out; its cover when it lists no others.",
   fallback: 'The Projects section unchanged; the still frame shows the bay with the first case study hung.',
 };
@@ -277,7 +277,7 @@ export async function build(ctx) {
   // The soft shadow under each frame, one blurred rectangle shared by every frame of every hang.
   const shadowMat = new THREE.MeshBasicMaterial({
     map: rig.canvasTex(128, 128, (c, w, h) => rig.blurred(c, 9, (s) => { s.fillStyle = '#000'; s.fillRect(20, 18, w - 40, h - 34); })),
-    color: rig.color('#000000'), transparent: true, opacity: day ? 0.3 : 0.55, depthWrite: false,
+    color: rig.color('#000000'), transparent: true, opacity: day ? 0.46 : 0.6, depthWrite: false,
   });
 
   // Pixels a metre the closest camera in front of the wall needs (rig.resFor at its distance).

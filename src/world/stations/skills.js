@@ -69,7 +69,7 @@ export const subject = { min: [-1.76, 0.3, -3.48], max: [1.76, 3.45, -3.04] };
 export const notes = {
   see: 'A stone cabinet filling the fire-lit east bay: six lit cubbies, two across and three high, each with a proof figure and its unit large, and what it counts as objects: crates stacked on the shelf, monitors standing on it, a release flag planted on it, ticked tiles and year blocks on the board, a lit matrix of 2,100 pairs; the headline "Here\'s where I can help." on the wall above. The names and what each skill covers are on the page beside it, not here.',
   input: 'Pointing at a skill on the page lights its cubby, brings its objects forward and steps the other five back; a click or F opens the Skills section.',
-  modelled: 'Code-built: the cabinet\'s stiles, rails, cap and plinth; crates, monitors, tiles, year blocks, the pair matrix (one instanced mesh) and the flag, in the room\'s stone and lit fire; boards and glyphs as canvas faces.',
+  modelled: 'In Blender (world-models/cabinet.py): the oak cabinet, the crates, the monitors and the flag\'s pole. The marble tiles, year blocks, pair matrix and flag are code-built; boards and glyphs are canvas faces.',
   content: 'AboutSkills.jsx Skills, in the page\'s order: 7+ years, 14 packages, 2.1K bench pairs, 10 criteria, 5 machines, v1.0 App Store (figures, units and marks only; the names and uses are the page\'s); the h2 with "where" as the pivot and the // SELECT skill, proof FROM work; label on the wall.',
   fallback: 'Without the live room the page\'s Skills tiles carry everything: name, figure, unit, marks and what it covers.',
 };
