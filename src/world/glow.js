@@ -29,8 +29,12 @@ export function createGlow(renderer, { strength = 0.7, radius = 0.5, bright = [0
   const add = new FullScreenQuad(new THREE.ShaderMaterial({
     uniforms: { tGlow: { value: null } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: 'uniform sampler2D tGlow; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(tGlow, vUv).rgb, 1.0); }',
-    blending: THREE.AdditiveBlending,
+    // Laid over the frame as a screen is, and bent under a ceiling with its colour kept: near a great lit thing (inside the
+    // card's aura) the five blurs together would else wash the picture out to white.
+    fragmentShader: 'uniform sampler2D tGlow; varying vec2 vUv; void main() { vec3 c = texture2D(tGlow, vUv).rgb; float t = max(c.r, max(c.g, c.b)); if (t > 0.3) c *= (0.3 + 0.25 * (1.0 - exp((0.3 - t) / 0.25))) / t; gl_FragColor = vec4(c, 1.0); }',
+    blending: 5,                                                     // three's CustomBlending, OneMinusDstColorFactor and OneFactor
+    blendSrc: 209,
+    blendDst: 201,
     transparent: true,
     depthTest: false,
     depthWrite: false,

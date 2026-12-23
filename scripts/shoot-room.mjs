@@ -42,6 +42,7 @@ const browser = await chromium.launch({ headless: true, args: GPU, executablePat
 try {
   for (const mode of MODES) {
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+    page.setDefaultTimeout(180000);                                  // a busy machine is slow, not broken
     const errors = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));

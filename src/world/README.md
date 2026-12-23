@@ -22,7 +22,9 @@ below. This file describes what is in the code.
 | `src/world/shell.js`, `pantheon.js` | The room itself: floor, wall, bays, gallery slab and stair, dome and oculus, the inscriptions. Also `anchors()` (where each station stands) and `SLOTS`. |
 | `src/world/order.js`, `mould.js` | The order over all of it, pilasters to cornice, attic, vaults, stair and rails, and the mouldings it is run from (see [The order](#the-order)). |
 | `src/world/marble.js`, `bronze.js` | The order's second stone and its metal. |
-| `src/world/sky.js`, `lights.js`, `glow.js` | The sky through the oculus and slits, the lights per mode (one hero light per station), selective bloom. |
+| `src/world/paving.js`, `mirror.js` | The floor: its coloured stones, what shades it, and what its polish gives back (see [Stone, floor and light](#stone-floor-and-light)). A chunk of its own, loaded with the room's fonts. |
+| `src/world/stone.webp`, `scripts/room-stone-maps.py` | The four stone maps every surface of the room reads, and the script that makes them from CC0 scans. |
+| `src/world/sky.js`, `lights.js`, `glow.js` | The sky through the oculus and slits, the lights per mode (one hero light per station, one that lights each bay's own stone, and the oculus's), selective bloom. |
 | `src/world/stations/` | One module per station; `index.js` imports them all and checks the contract. `_cardface.js` draws the site's card (face and back) for the card, contact and table stations. |
 | `src/world/world.css` | The page over the room: the split layout, the scrims, the hand-over of the page's hero and contact cards to the room's. Loaded with the page. |
 | `src/world/walk.js` | Walk mode's controller, its own chunk. |
@@ -922,6 +924,35 @@ day fetches 1,975 kB and after hours 2,041 kB (271 kB of either is `detail.webp`
 builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh no more than it did before the town was opened, and draw 717,000 triangles
 (716,507 by day, 681,972 after hours). The panoramas of The distance are memory on the card and not bytes fetched: 8192 x 640 and, by day, 4096 x 1024, four bytes a pixel.
 
+## Stone, floor and light
+
+**Stone.** `rig.stone(css, o)` draws every stone, and bronze and wood if asked. `o.finish` names what it is made of:
+`travertine` (a pale colour's default), `basalt` (a dark one's), `marble`, `granite`, `plaster` (the dome's), `bronze`,
+`wood`; `FINISH` in `rig.js` has each one's numbers. The grain is `stone.webp`, four small maps in one texture's channels,
+read in world space, so geometry needs no UVs. `o.upright` runs a grain up the piece. The room's own big faces (`o.grain` or
+`o.joints`) also take stains, water runs and dust at the foot (`o.age`), and `o.footAo` gives a pier the wall's bed joints
+(`o.beds`). Horizontal faces over 3.9 m, and the door's sill, are jointed as slabs. Every pattern fades where a pixel covers more than it.
+
+**The floor** is worked out from where a spot is (`paving.js`): no picture of its own, and the bays' floors are the same
+material. Its stones and their polish are `stone.paving` in `palette.js`. Three things are made when a register is built (`mirror.js`):
+
+- `contactMap`: 1024 square, one channel: how much broad light reaches each spot past what stands on the floor or hangs under 1.5 m.
+- `shadeCoffers`: each corner of a coffer shaded by how near under the coffer's upper lip it is.
+- `createMirror`: the room seen from the middle of its floor, four sides and up, and the card, in one picture. A mirrored ray is met
+  with the drum, a bay or the dome, and what is there is looked up. The pictures are drawn on the canvas in the task of the
+  first frame, which is then drawn over them: drawn to a target, three would compile every material a second time. What stands on
+  the open floor (the table) is not in them, and a station that changes later is shown as it was.
+
+**Light.** Most of what models the room is one spot light in the oculus (`light.sky` in `palette.js`), in both registers. Its shadow map
+(1536 square, 33 mm a texel on the wall) holds everything solid and is drawn once (`shadeSky`); what moves later throws no shade
+by it. The dome is over its cone, so its shade is worked out in `rig.js` (`SB_SHADE`). Each bay has a point light in the
+colour of what is lit in it (`SHINE` in `lights.js`). `rig.js` patches three's light loop so that a lamp giving a spot nothing
+is skipped: most of the light pool's slots are out, and each cost a full highlight.
+
+**The glow** is laid on as a screen, under a ceiling, and the card's aura fades to nothing for an eye within 1.4 m of the card.
+
+`node scripts/shoot-room.mjs <dir>` takes seventeen stands in each register, with draw calls and triangles, for a person to judge.
+
 ## Sign textures and memory
 
 Every word in the room is a canvas texture, so the canvases are most of the room's memory: about
@@ -969,7 +1000,7 @@ Last measured values, by the orchestrator on the final production build (`implem
 
 **Memory, where it goes** (night, at rest):
 - GL textures and render targets: 296 MB. About 217 MB of that is the station faces and the
-  frieze, 43 MB the floor, 16 MB the two spot shadows, and the rest the bloom chain, the glow
+  frieze, 21 MB the floor (its mask of lines; 43 before its stone was worked out in the shader), 16 MB the two spot shadows, 18 MB the oculus light's, and the rest the bloom chain, the glow
   target and the environment.
 - Canvas compositing: 88 MB. ANGLE, Metal and page compositing: about 130 MB, which the runtime
   lane could not reduce.
@@ -981,7 +1012,10 @@ The cuts left, measured and reverted:
 - untested: greyscale faces stored as one channel plus a tint, estimated 50 to 80 MB, which
   touches every station.
 
-The floor was accepted at the end of the run. Whether to take one of these cuts is the owner's call.
+Counted by the allocation calls (2026-12-23, 1440 x 900 at 2x), the new stone, floor and light add 5.9 MB in either register: 280.3 to
+286.2 by day, 303.2 to 309.1 after hours.
+
+The memory budget's miss was accepted at the end of the run. Whether to take one of these cuts is the owner's call.
 
 **Registers and switches.** Only the mode on screen is in memory, apart from the hold in
 [The document camera](#the-document-camera): from the moment the visitor reaches for the switch
