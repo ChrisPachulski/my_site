@@ -281,7 +281,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         // As many of a chunk's cards as a level wants: every card and its doubles, then every card once, then half of them, then a quarter.
         for (const c of chunks) {
           const cut = (n) => 6 * Math.max(1, Math.round(n / 6));
-          c.levels = (c.vast ? [c.count, c.count, c.once, c.once, c.once] : [c.count, cut(Math.max(c.once, c.count / 2)), cut(c.once), cut(c.once * 0.6), cut(c.once * 0.36)]).map((n) => [c.from, Math.min(n, c.count)]);
+          c.levels = (c.vast ? Array(STEP.length + 1).fill(c.count) : [c.count, cut(Math.max(c.once, c.count / 2)), cut(c.once), cut(c.once * 0.6), cut(c.once * 0.36)]).map((n) => [c.from, Math.min(n, c.count)]);
         }
       } else {
         const weld = welder(P, N, A, whose, deepness);

@@ -834,7 +834,7 @@ export const SHEET = { side: 256, many: 16, rows: 6, levels: 6 };     // cards.j
 export const CARD = `
 void vlCardOf(float kind, bool grown, float s, float t, float sd, float px, out float vlCov, out float vlDeep) {
   vlCov = 0.0; vlDeep = 1.0;
-  float far = px; float side = step(0.0, s); float as = abs(s);
+  float far = kind == ${FINISH.frond}.0 ? 0.45 * px : px; float side = step(0.0, s); float as = abs(s);      // a cypress's cards are mostly seen aslant, and its cords are told apart for longer
   float off_ = exp2(clamp(ceil(log2(px / (kind == ${FINISH.frond}.0 ? 0.0085 : kind == ${FINISH.needle}.0 ? 0.0115 : 0.0065))), 0.0, 3.0));     // leaves thinner than a pixel run together two by two, and again: further off it has fewer, larger ones, never a grey
   if (kind == ${FINISH.frond}.0) {                                        // cypress: a tuft of cords, each toothed with scaled twigs, bent up toward the tip
     vec2 p0 = vec2(s * 0.62 - 0.05 * sin(t * 3.1 + sd * 6.28) * t, t);
@@ -928,12 +928,12 @@ float vlCov = 0.0;
     // Read off the sheet of drawn cards (cards.js): one of SHEET.many of its kind, or that one turned about.
     float row_ = kind == ${FINISH.sprig}.0 ? (vlSown ? 2.0 : 3.0) : kind == ${FINISH.broad}.0 ? 4.0 : kind == ${FINISH.blade}.0 ? 5.0 : kind == ${FINISH.frond}.0 ? 0.0 : 1.0;
     float one_ = floor(sd * ${SHEET.many * 2}.0 * 0.9999); float which_ = floor(one_ * 0.5);
-    float level_ = clamp(floor(log2(${SHEET.side}.0 * px) + 0.7), 0.0, ${SHEET.levels - 1}.0);      // one size and never two mixed: each has leaves of its own, and between two both would show, half there
+    float level_ = clamp(floor(kind == ${FINISH.frond}.0 ? log2(${SHEET.side}.0 * sqrt(px * max(far, 0.3 * px))) + 0.3 : log2(${SHEET.side}.0 * px) + 0.6), 0.0, ${SHEET.levels - 1}.0);      // one size and never two mixed: each has leaves of its own, and between two both would show, half there
     float rim_ = 0.5 * exp2(level_) / ${SHEET.side}.0;
     vec2 at_ = clamp(vec2((one_ - 2.0 * which_ > 0.5 ? -s : s) + 0.5, t), rim_, 1.0 - rim_);
     vec2 got_ = textureLod(vlCards, vec2((which_ + at_.x) / ${SHEET.many}.0, (row_ + at_.y) / ${SHEET.rows}.0), level_).rg;
     vlDeep = got_.x > 0.004 ? 2.0 * got_.y / got_.x : 1.0;
-    vlCov = clamp((got_.x - 0.36) * max(1.5, 2.0 * rim_ / px) + 0.5, 0.0, 1.0);      // reading between the sheet's pixels blurs an edge: it is sharpened again, a little to the leaf's side, or a crown thins
+    vlCov = clamp((got_.x - (kind == ${FINISH.frond}.0 ? 0.34 : mix(0.46, 0.36, clamp(level_ - 1.0, 0.0, 1.0)))) * max(1.5, 2.0 * rim_ / px) + 0.5, 0.0, 1.0);      // reading between the sheet's pixels blurs an edge: it is sharpened again, a little to the leaf's side, or a crown thins
   } else {                                                                   // a tree far off: an oak or an olive in lumps, a stone pine or a cypress
     float sort = fract(sd * 7.31);
     bool flat_ = sort > 0.80; bool flame_ = sort > 0.62 && !flat_;

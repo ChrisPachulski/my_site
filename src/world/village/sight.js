@@ -15,7 +15,7 @@ import { KIND, STEP } from './bundle.js';
 
 const ROOF = 70;                                                      // metres at which a roof's tiles give way to its slopes in one paint (export_site.py, SKIN), and a house's small things to their boxes (batch.js)
 const AWAY = 60;                                                      // where one of the cast gives way to a still likeness: it is thirty pixels tall
-const THIN = [42, 75, 120, 200];                                       // and at which a crown goes to its next level (bundle.js): thinner, and thinner
+const THIN = [60, 90, 130, 200];                                       // and at which a crown goes to its next level (bundle.js): thinner, and thinner
 const HIGH = 5;                                                       // up on the wall the whole town's trees are in one view: there from nearer
 const ROUGH = 1.15;                                                   // pixels a corner may be out by
 const ASIDE = { off: 105, by: 22 };                                    // from inside the room, what is this far off and this far to a side of the street is a hair's breadth between two houses
