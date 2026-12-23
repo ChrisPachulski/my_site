@@ -27,16 +27,16 @@ const VEINS = `
   float cloud = 0.6 * mbNoise(w * 1.6 + 3.0) + 0.4 * mbNoise(w * 4.3);
   float v = 0.8 * smoothstep(0.25, 0.75, cloud) * mbLine(w * vec3(2.6, 1.0, 1.4), 0.03 + 0.16 * slow) + 0.55 * some * (1.0 - smoothstep(0.012, 0.05, px)) * mbLine(w * vec3(6.5, 2.2, 3.0), 0.035 + px * 2.0);
   if (mbCrack > 0.0) {
-    ${'' /* A dark stone's: seams that run one way through the block, turn at corners (a noise left unsmoothed bends them) and never */}
-    ${'' /* close on themselves, some a hand wide in milk with a hard thread in it, some the thread alone; a finer family crosses them. */}
-    vec3 c = w + 0.13 * vec3(mbBent(w * 1.9), mbBent(w * 1.9 + 9.0), 0.0) + 0.025 * vec3(mbBent(w * 8.0), mbBent(w * 8.0 + 5.0), 0.0);
-    float a = c.y * 1.9 + 0.55 * mbNoise(w * 0.8) ; float b = (c.y * 0.8 + c.x * 0.55) * 3.1 + 0.4 * mbNoise(w * 1.1 + 4.0);
-    float here = smoothstep(0.34, 0.62, mbNoise(vec3(w.x * 1.1, floor(a) * 7.0, w.z)));
-    float there = smoothstep(0.45, 0.7, mbNoise(vec3(w.x * 1.9, floor(b) * 5.0, w.z) + 3.0));
-    float da = abs(fract(a) - 0.5) / 1.9; float db = abs(fract(b) - 0.5) / 3.1;
+    ${'' /* A dark stone's: seams that run one way right through the block, turning at corners (a noise left unsmoothed bends them), with */}
+    ${'' /* threads that cross them aslant. Neither closes on itself, nor stops. */}
+    vec3 c = w + 0.10 * vec3(mbBent(w * 1.9), mbBent(w * 1.9 + 9.0), 0.0) + 0.03 * vec3(mbBent(w * 8.0), mbBent(w * 8.0 + 5.0), 0.0);
+    float a = c.y * 1.7 + 0.45 * mbNoise(w * 0.8);
+    vec2 b = vec2(c.y * 1.9 + c.x * 2.3, c.y * 4.1 - c.x * 1.7) + 0.4 * mbNoise(w * 1.1 + 4.0);
+    float da = abs(fract(a) - 0.5) / 1.7; vec2 db = abs(fract(b) - 0.5) / vec2(3.0, 4.4);
     float girth = mbNoise(w * 3.1 + 13.0);
-    v = max(here * (1.0 - smoothstep(0.001, 0.0035 + 0.006 * girth + px * 0.7, da)), 0.45 * there * (1.0 - smoothstep(0.0005, 0.002 + px * 0.7, db)));
-    v = max(v * (0.55 + 0.45 * mbNoise(w * 5.0)), 0.3 * smoothstep(0.3, 0.8, cloud) * exp(-abs(fract(a + 0.23) - 0.5) / 0.09) * mbNoise(w * vec3(4.0, 13.0, 4.0)));
+    vec2 thread = (1.0 - smoothstep(vec2(0.0003), vec2(0.0016 + px * 0.6), db)) * (0.25 + 0.75 * vec2(slow, 1.0 - slow));
+    v = max((0.55 + 0.45 * girth) * (1.0 - smoothstep(0.001, 0.003 + 0.003 * girth + px * 0.6, da)), 0.5 * max(thread.x, thread.y));
+    v = max(v, 0.22 * exp(-da / 0.05) * cloud);
   }
   diffuseColor.rgb = mix(diffuseColor.rgb * (0.84 + 0.32 * cloud), mbVein * vColor.rgb, min(v, 1.0) * mbDepth);
 }

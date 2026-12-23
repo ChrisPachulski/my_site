@@ -27,6 +27,7 @@ const R = 13;
 
 // The plinth round the piers, which runs on as each pilaster's pedestal (order.py has it too, in millimetres): base, die and cap.
 const PEDESTAL = profile('24 0 l24 19 l22 20 b2 24 v19 27 h16 32 l16 66 l17 67 h22 73 l23 74 l23 80 l20 84 l-20 84');
+const PLINTH = profile('24 0 l24 19 l22 20 b2 24 v19 27 l0 27');      // its base alone
 // The entablature over the pilasters: three fasciae, the frieze the label is cut in, dentils, corona, cyma.
 const ORDER = profile('-116 0 l-4 0 l-4 7 l-2 7 l-2 14 l0 15 l0 18 h4 21 l5 21 l5 24 l0 24 l0 57 h4 61 l5 61 l5 75 l13 75 h20 81 l35 81 l35 93 l37 94 l37 96 h42 102 v47 108 l48 109 l48 113 l-20 124');
 // The great entablature: an architrave under the frieze's inscription, and the cornice over it (from the drum's face).
@@ -165,8 +166,10 @@ function carve() {
     const [w, d, h] = [ROOM.bay.w / 2, ROOM.bay.d, ROOM.bay.h];
     const foot = scaled(PEDESTAL, 0.36);
     for (const [q, x0, x1] of [[m4(-w, 0, 0, Math.PI / 2), 0.3, d], [m4(w, 0, 0, -Math.PI / 2), -d, -0.3]]) {
+      const s = Math.sign(x0);
       const W = plane(m.clone().multiply(q));
-      course(acc, W, foot, x0, x1, 0, 0, 0, { ends: [x0 > 0 ? -1 : 1] });
+      course(acc, W, foot, x0, x1, 0, 0, 0, { ends: [-s] });
+      course(acc, W, scaled(PLINTH, 0.36), ...(s > 0 ? [-0.18, 0.3] : [-0.3, 0.18]), 0, 0, 0, { ends: [-s] });      // its base goes on to the pilaster's, lower than a body meets (walk.js BODY)
       course(acc, W, IMPOST, ...(x0 > 0 ? [0.4, d] : [-d, -0.4]), h, 0, 0, { ends: [] });
       const a = x0 < 0 ? x0 + 0.3 : x0 + 0.22;
       frame(acc, W, PANEL, a, a + d - 0.82, 0.68, h - 0.24);
@@ -294,7 +297,7 @@ function carve() {
       frame(acc, S, NICHE, x0, x1, y0, top);
       const [a, b, u, v] = [x0 + 0.14, x1 - 0.14, y0 + 0.14, top - 0.14];
       tone.tint = DARK;
-      fill(tone, S, a, b, u, v, -0.2);
+      fill(tone, S, a, b, u, v, -0.125);                              // close behind the lattice, or the head's underside shows lit over it
       tone.tint = PLAIN;
       course(acc, S, scaled(IMPOST, 1, 0.4), x0 - 0.03, x1 + 0.03, y0 - 0.085, 0.03, 0);
       if (over(h)) {
@@ -441,7 +444,8 @@ function carve() {
   ring(make('oculus', 'bronze'), RIM, 4.4, 16.35, round);
 
   const foot = stand(nb, rr(), 0);
-  carved.push(['newel', foot, once, true], ['finial', foot.clone().multiply(m4(0, 1.2, 0)), once, true]);
+  const tall = new THREE.Vector3(1, 1.07, 1);                         // its cap clear of the handrail let into it
+  carved.push(['newel', foot.clone().scale(tall), once, true], ['finial', foot.clone().multiply(m4(0, 1.284, 0)), once, true]);
   return { made: made.filter(([, , s]) => s.triangles).map(([group, key, s, turns, off]) => [group, key, s.geometry(), turns, off]), carved, parts: null };
 }
 
@@ -454,7 +458,7 @@ function cut(K, scene) {
   const twins = K.carved.filter(([part]) => scene.getObjectByName(part + '-far')).map(([part, ...rest]) => [part + '-far', ...rest]);
   for (const [name, m, turns, offPath] of [...K.carved, ...twins]) {
     const part = name.replace('-far', '');
-    const key = part + JSON.stringify(turns);
+    const key = part + JSON.stringify([turns, offPath]);
     const metal = ['post', 'finial', 'bracket', 'knob'].includes(part);
     if (!sets.has(key)) sets.set(key, [metal || offPath ? 'rail' : 'order', metal ? 'bronze' : part === 'shaft' ? part : 'stone', new Stone(), turns, offPath]);
     const stone = sets.get(key)[2];

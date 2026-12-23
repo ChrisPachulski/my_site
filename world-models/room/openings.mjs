@@ -40,6 +40,7 @@ const JAMB = profile('0 0 l0 62 l3 62 l3 66 h6 70 l6 72 l0 72');
 const STRIPE = profile('0 0 l3 0 l3 3 h0 6');
 const STUD = profile('0 0 l4 3 l5 6');
 const PEDESTAL = profile('24 0 l24 19 l22 20 b2 24 v19 27 h16 32 l16 66 l17 67 h22 73 l23 74 l23 80 l20 84 l-20 84');              // these three as order.js has them
+const PLINTH = profile('24 0 l24 19 l22 20 b2 24 v19 27 l0 27');
 const PANEL = profile('0 0 l4 0 l4 3 h7 7 v4 11 l3 11 l3 13 h1 16 l1 18');
 const CASING = profile('80 0 l80 8 h74 14 l74 16 l52 16 v47 24 l-4 24');
 
@@ -119,11 +120,11 @@ const lee = (S) => ({ ...S, n: (...a) => {
   const T = ROOM.stair;
   const newel = T.from - 0.62;                                       // as order.js has it, and the rail's height there
   const m = stand(newel, T.edge + 0.06, 0).multiply(m4(0.095, 0, 0, Math.PI / 2));
-  const y = (-0.12 / (T.to - T.from) + 1 / T.steps) * ROOM.gallery.first + 0.87;
+  const y = (-0.12 / (T.to - T.from) + 1 / T.steps) * ROOM.gallery.first + 0.885;
   const metal = make('rail', 'bronze', 'once');
-  block(metal, plane(m), -0.056, 0.056, y - 0.1, y + 0.1, 0, 0.012);
-  for (const a of [-0.044, 0.044]) for (const b of [-0.088, 0.088]) disc(metal, plane(m), profile('0 0 l1 2'), a, y + b, 0.01, 0.012, null, 6);
-  course(make('stair', 'stone', 'once'), drum(T.from, T.edge), scaled(PEDESTAL, 0.34, 0.42), -0.02, 0.44, 0, 0, -0.02);
+  block(metal, plane(m), -0.058, 0.058, y - 0.105, y + 0.105, 0, 0.026);              // proud of the newel's panel
+  for (const a of [-0.044, 0.044]) for (const b of [-0.088, 0.088]) disc(metal, plane(m), profile('0 0 l1 2'), a, y + b, 0.01, 0.026, null, 6);
+  course(make('stair', 'stone', 'once'), drum(T.from, T.edge), scaled(PEDESTAL, 0.34, 0.35), -0.02, 0.44, 0, 0, -0.02);
 }
 
 // Under the gallery. A bed mould along the wall beneath the slab and a band of darker marble below it, broken by the slits,
@@ -198,7 +199,8 @@ const lee = (S) => ({ ...S, n: (...a) => {
     const W = plane(m.clone().multiply(q));
     const X = (a, b) => (s < 0 ? [a, b] : [-b, -a]);
     fill(stone, W, ...X(-0.298, d), 0, h, 0, 0.78, 0.9);
-    course(stone, W, scaled(PEDESTAL, 0.32), ...X(0.02, d - 0.36), 0, 0, 0);
+    course(stone, W, scaled(PEDESTAL, 0.32), ...X(0.077, d - 0.395), 0, 0, 0);
+    course(stone, W, scaled(PLINTH, 0.32), ...X(-0.28, 0.077), 0, 0, 0, { ends: [s] });                   // its base goes on to the pilaster's
     for (const [a, b] of [[0.42, 1.42], [1.56, 2.56]]) {
       const [x0, x1] = X(a, b);
       frame(stone, W, PANEL, x0, x1, 0.64, 2.5);
