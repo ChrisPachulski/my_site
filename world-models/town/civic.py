@@ -11,6 +11,8 @@ import numpy as np
 
 import flora
 import parts
+import props
+import sculpt
 import tkit
 from tkit import TAU, RAD, block, box, cylinder, geo, join, lathe, loft, merge, move, place, prism, scatter, shift, tube, turn, web
 
@@ -546,19 +548,28 @@ def gate():
                 m.add('stone-dark', geo(block(-0.1, 0.1, yy, yy + 1.3, -0.2, 0.012, bevel=0)).xf(G))
                 m.add('stone-travertine', geo(join(block(-0.28, -0.1, yy - 0.1, yy + 1.4, -0.03, 0.06, bevel=0.015), block(0.1, 0.28, yy - 0.1, yy + 1.4, -0.03, 0.06, bevel=0.015))).xf(G))
         sub = tkit.Model('gd')
-        parts.door(sub, np.eye(4), 0, 1.2, 2.3, thick=0.1)
+        parts.door(sub, np.eye(4), 0, 1.2, 2.3, thick=0.1, studs=False)
         m.take(sub, place(cx - s * (TW / 2), 0, -1.2, -90 * s) @ shift(0, 0, 0.0))
         # banner: pole, cloth with a swallow-tail
         G = place(cx, 0, 0, 180) @ shift(0, 0, TD / 2)
         m.add('stone-timber', geo(tube([(-1.1, 10.3, 0.25), (1.1, 10.3, 0.25)], 0.05, 6)).xf(G))
         for layer, mat in (('day', 'stone-cloth-red'), ('night', 'stone-cloth-violet')):
             cloth = prism([(-0.9, 10.25), (0.9, 10.25), (0.9, 5.9), (0, 5.2), (-0.9, 5.9)], 0.2, 0.235, 'z')
+            # its gold: a band under the pole, a border down each side and round the tails, and the town's sign in the middle, a wreath by day, a moon after hours
+            wide = lambda p, q, w: [(p[0], p[1]), (q[0], q[1]), (q[0] - math.copysign(w, q[0]) if q[0] else 0.0, q[1] + w * 1.05), (p[0] - math.copysign(w, p[0]), p[1] + (w * 0.4 if p[1] < 6 else 0.0))]
+            gold = [block(-0.9, 0.9, 9.62, 9.80, 0.236, 0.246, bevel=0), *[block(min(s_ * 0.80, s_ * 0.88), max(s_ * 0.80, s_ * 0.88), 5.95, 9.62, 0.236, 0.246, bevel=0) for s_ in (-1, 1)], *[prism(wide((s_ * 0.9, 5.98), (0.0, 5.28), 0.09), 0.236, 0.246, 'z') for s_ in (-1, 1)]]
+            if layer == 'day':
+                gold += [prism([(0.40 * math.sin(a) + 0.15 * math.sin(a + t), 7.9 + 0.40 * math.cos(a) + 0.15 * math.cos(a + t)) for t in np.linspace(0, TAU, 5)[:-1]], 0.246, 0.247, 'z') for a in np.linspace(0.38, TAU - 0.38, 12)]
+            else:
+                gold += [prism([(0.46 * math.sin(a), 7.9 + 0.46 * math.cos(a)) for a in np.linspace(0.5, TAU - 0.5, 19)] + [(0.10 + 0.36 * math.sin(a), 7.98 + 0.36 * math.cos(a)) for a in np.linspace(TAU - 0.55, 0.55, 15)], 0.236, 0.247, 'z')]
+            trim = join(*gold)
             if not web():
-                tkit.dice(cloth, 0.45)
-                for v in cloth.verts:
-                    v.co.z += 0.06 * math.sin(v.co.x * 3.0 + v.co.y * 0.8)
+                for sheet, size in ((cloth, 0.45), (trim, 0.62)):
+                    tkit.dice(sheet, size)
+                    for v in sheet.verts:
+                        v.co.z += 0.06 * math.sin(v.co.x * 3.0 + v.co.y * 0.8) + (0.014 if sheet is trim else 0.0)
             m.add(mat, geo(cloth).xf(G), layer)
-            m.add('stone-gold', geo(join(block(-0.9, 0.9, 9.7, 9.82, 0.24, 0.25, bevel=0), block(-0.9, 0.9, 6.3, 6.42, 0.24, 0.25, bevel=0))).xf(G), layer)
+            m.add('stone-gold', geo(trim).xf(G), layer)
         # brazier on the tower
         br = join(lathe([(0, 0), (0.3, 0), (0.12, 0.2), (0.1, 0.8), (0.5, 1.0), (0.56, 1.25), (0.46, 1.25), (0.4, 1.05), (0, 1.05)], 10))
         m.add('stone-iron', move(br, cx, TH_ + 0.2, 0), 'night')
@@ -573,6 +584,23 @@ def gate():
         m.add('stone-travertine', geo(block(-pw / 2, pw / 2, 9.4, 9.7, -1.3, 0.15, bevel=0.03)).xf(G))
     m.add('stone-tufa', block(-pw / 2, pw / 2, 6.6, 9.4, -TD / 2 + 2.0, TD / 2 - 2.0, bevel=0))
     m.add('stone-tufa', join(*[block(-pw / 2 + 0.3 + i * 1.3, -pw / 2 + 1.1 + i * 1.3, 9.7, 10.7, zf - 0.3, zf + 0.3, bevel=0.03) for i in range(4) for zf in (-TD / 2 + 1.3, TD / 2 - 1.3)]))
+    # over the arch, to the town: a carved panel, a wreath between two shields; and a cresset on each side, lit after hours
+    G = place(0, 0, 0, 180) @ shift(0, 0, TD / 2 - 1.0)
+    m.add('stone-marble', geo(join(block(-1.75, 1.75, 6.95, 7.06, -0.02, 0.16, bevel=0.012), block(-1.75, 1.75, 8.44, 8.58, -0.02, 0.20, bevel=0.012), *[block(s * 1.66 - 0.08, s * 1.66 + 0.08, 7.06, 8.44, -0.02, 0.13, bevel=0.012) for s in (-1, 1)])).xf(G))
+    m.add('stone-travertine', geo(block(-1.6, 1.6, 7.06, 8.44, -0.02, 0.03, bevel=0)).xf(G))
+    leaves = [sculpt.ell((0.42 * math.sin(a) * (1.0 + 0.10 * (k % 2)), 7.75 + 0.42 * math.cos(a) * (1.0 + 0.10 * (k % 2)), 0.075), (0.050, 0.105, 0.040), (0, 0, -math.degrees(a) - 62)) for k, a in enumerate(np.linspace(0.30, TAU - 0.30, 26))]
+    for s in (-1, 1):                                                   # round shields, a rim and a boss each, tipped a little
+        disc = lathe([(0, 0.17), (0.05, 0.165), (0.085, 0.13), (0.10, 0.095), (0.34, 0.055), (0.36, 0.075), (0.42, 0.070), (0.43, 0.0)], 20)
+        m.add('stone-marble', geo(turn(disc, 'x', 90)).xf(G @ shift(s * 1.04, 7.75, 0.03) @ np.diag([0.88, 1.18, 1.0, 1.0])))
+    ribbon = sculpt.path(sculpt.curve([(-0.32, 7.12, 0.05), (-0.14, 7.27, 0.09), (0, 7.31, 0.11), (0.14, 7.27, 0.09), (0.32, 7.12, 0.05)], 5), 0.034)
+    m.add('stone-marble', sculpt.mould(sculpt.within(sculpt.blend(0.012, *leaves, ribbon), sculpt.slab((-2, 6, 0.02), (2, 9, 1))), 0.021, 1500).xf(G))
+    for s in (-1, 1):
+        K = place(s * (pw / 2 + 0.55), 3.15, -TD / 2, 180)
+        m.add('stone-iron', geo(join(block(-0.05, 0.05, -0.55, 0.05, 0, 0.03, bevel=0.006), tube([(0, -0.45, 0.02), (0, -0.30, 0.24), (0, 0.0, 0.34)], 0.022, 6), lathe([(0, -0.02), (0.05, -0.02), (0.15, 0.14), (0.17, 0.24), (0.145, 0.24), (0.04, 0.04), (0, 0.04)], 12))).xf(K @ shift(0, 0, 0)))
+        m.add('lit-blaze', props.flames(0.10, 0.34, 6, ('gate', s)).xf(K @ shift(0, 0.14, 0.34)), 'night')
+        m.light((K @ np.array([0, 0.55, 0.75, 1.0]))[:3], 'lit-fire', 70.0, 0.2, 'night')
+    for s in (-1, 1):                                                   # by day the sunlit street throws some light back on it
+        m.light((s * 4.4, 3.4, -TD / 2 - 3.2), 'lit-window', 90.0, 0.1, 'day')
     # the portcullis: down
     bars = [tube([(x, 0, 0.3), (x, 6.0, 0.3)], 0.05, 4) for x in [-pw / 2 + 0.5 + 0.47 * i for i in range(10)]]
     bars += [block(-pw / 2 + 0.3, pw / 2 - 0.3, yy, yy + 0.1, 0.27, 0.33, bevel=0) for yy in [0.6 + 0.62 * i for i in range(8)]]

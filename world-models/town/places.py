@@ -190,7 +190,8 @@ def fold():
 def garden():
     """The walled garden, round its own centre; the gate is in the -x wall (the cardo side). Coped
     walls, an arched gate with its leaves open, four beds edged in box, gravel walks, a pergola
-    with a vine over a pool, urns and a bench. Herbs and flowers by day; lit mushrooms after hours."""
+    with a vine over a pool, urns and a bench. Herbs and flowers by day; lit mushrooms after hours. What grows is the boards'; the site's
+    is districts/south_garden.py (parts.SKIN is export_site.py's)."""
     m = tkit.Model('garden')
     W, D, H, T = 20.0, 19.0, 2.7, 0.5
     hx, hz = W / 2, D / 2
@@ -226,9 +227,9 @@ def garden():
     for k, (x0, x1, z0, z1) in enumerate(beds):
         m.add('stone-earth', block(x0 + 0.2, x1 - 0.2, 0, 0.2, z0 + 0.2, z1 - 0.2, bevel=0.02))
         m.add('stone-travertine', tkit.ring_moulding([(0, 0), (0.12, 0), (0.12, 0.14), (0.06, 0.18), (0, 0.18)], x0, x1, z0, z1))
-        for hb in ((x0 + 0.22, x1 - 0.22, z0 + 0.22, z0 + 0.52), (x0 + 0.22, x1 - 0.22, z1 - 0.52, z1 - 0.22), (x0 + 0.22, x0 + 0.52, z0 + 0.52, z1 - 0.52), (x1 - 0.52, x1 - 0.22, z0 + 0.52, z1 - 0.52)):
+        for hb in () if parts.SKIN else ((x0 + 0.22, x1 - 0.22, z0 + 0.22, z0 + 0.52), (x0 + 0.22, x1 - 0.22, z1 - 0.52, z1 - 0.22), (x0 + 0.22, x0 + 0.52, z0 + 0.52, z1 - 0.52), (x1 - 0.52, x1 - 0.22, z0 + 0.52, z1 - 0.52)):
             m.add('stone-leaf-box', flora.hedge(hb[0], hb[1], hb[2], hb[3], 0.55, (k, hb)))
-        for reg in ('day', 'night'):
+        for reg in () if parts.SKIN else ('day', 'night'):
             for mat, shape in flora.flower_bed(x0 + 0.5, x1 - 0.5, z0 + 0.5, z1 - 0.5, k, reg):
                 m.add(mat, shape, reg)
         if k in (0, 3):
@@ -247,18 +248,20 @@ def garden():
     beams = [block(-px - 0.4, px + 0.4, 2.6, 2.76, sz * pz - 0.07, sz * pz + 0.07, bevel=0.012) for sz in (-1, 1)]
     beams += [block(x - 0.05, x + 0.05, 2.76, 2.88, -pz - 0.5, pz + 0.5, bevel=0.01) for x in [-px - 0.2 + (2 * px + 0.4) * i / (4 if web() else 9) for i in range(5 if web() else 10)]]
     m.add('stone-timber', join(*beams))
-    for k, (sx, sz) in enumerate(((-1, -1), (1, 1), (1, -1))):
+    for k, (sx, sz) in enumerate(() if parts.SKIN else ((-1, -1), (1, 1), (1, -1))):
         path = [(sx * px + 0.14 * math.sin(t * 9), 0.1 + 2.7 * t, sz * pz + 0.14 * math.cos(t * 9)) for t in [i / 8 for i in range(9)]] + [(sx * 1.4, 2.95, sz * 1.0), (0, 3.0, sz * 0.2)]
         stem, leaves = flora.vine(path, k, 26)
         m.add('stone-bark', stem)
         m.add('stone-leaf-olive', leaves)
-    m.add('stone-fruit-plum', [ball(0.045, (-1.6 + 0.2 * (i % 5) + 0.9 * (i // 10), 2.5 - 0.06 * (i % 4), 0.1 - pz + 0.05 * (i % 3)), 1) for i in range(6 if web() else 20)], 'day')
+    if not parts.SKIN:
+        m.add('stone-fruit-plum', [ball(0.045, (-1.6 + 0.2 * (i % 5) + 0.9 * (i // 10), 2.5 - 0.06 * (i % 4), 0.1 - pz + 0.05 * (i % 3)), 1) for i in range(6 if web() else 20)], 'day')
     m.add('lit-wisp', [ball(0.05, (-2.2 + 0.5 * i, 2.5 - 0.1 * (i % 3), pz - 0.3 * (i % 2)), 1) for i in range(10)], 'night')
     m.light((0, 2.2, 0), 'lit-wisp', 90.0, 0.3, 'night')
     for sx, sz in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
         urn = lathe([(0, 0), (0.2, 0), (0.22, 0.08), (0.1, 0.16), (0.1, 0.3), (0.3, 0.55), (0.34, 0.8), (0.26, 0.92), (0.3, 0.98), (0.24, 0.98), (0.2, 0.9), (0, 0.9)], 8 if web() else 16)
         m.add('stone-clay', move(urn, sx * (hx - 1.0), 0.02, sz * (hz - 1.0)))
-        m.add('stone-leaf-box', move(flora.bush(0.4, (sx, sz)), sx * (hx - 1.0), 0.95, sz * (hz - 1.0)))
+        if not parts.SKIN:
+            m.add('stone-leaf-box', move(flora.bush(0.4, (sx, sz)), sx * (hx - 1.0), 0.95, sz * (hz - 1.0)))
     m.take(props.bench(), place(hx - 1.0, 0, 0, 270))
     m.anchor('gardener', -0.6, 0, 2.9, 200)
     m.anchor('wall', -hx + T / 2 - 0.02, H + 0.26, 5.0, 240)
@@ -459,8 +462,7 @@ def dovecote():
                 m.add('stone-dark', geo(move(hole.copy(), u, yy, 0)).xf(G), 'day')
                 m.add('lit-violet' if lit else 'stone-dark', geo(move(hole, u, yy, 0)).xf(G), 'night')
                 if not web():
-                    for v in tkit.voussoirs(0.34, 0.2, 0.05, thick=0.07, n=5, proud=0.03, key=1.0, gap=0.004):
-                        m.add('stone-brick', geo(move(v, u, yy, 0)).xf(G))
+                    m.add('stone-brick', geo(join(*[move(v, u, yy, 0) for v in tkit.voussoirs(0.34, 0.2, 0.05, thick=0.07, n=5, proud=0.03, key=1.0, gap=0.004, bevel=0)])).xf(G))
     F0 = shift(-hx, 0, hx)
     parts.arch_dress(m, F0, o, depth=T)
     parts.dark_room(m, F0, o, depth=2.2)
