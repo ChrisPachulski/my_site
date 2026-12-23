@@ -928,12 +928,12 @@ float vlCov = 0.0;
     // Read off the sheet of drawn cards (cards.js): one of SHEET.many of its kind, or that one turned about.
     float row_ = kind == ${FINISH.sprig}.0 ? (vlSown ? 2.0 : 3.0) : kind == ${FINISH.broad}.0 ? 4.0 : kind == ${FINISH.blade}.0 ? 5.0 : kind == ${FINISH.frond}.0 ? 0.0 : 1.0;
     float one_ = floor(sd * ${SHEET.many * 2}.0 * 0.9999); float which_ = floor(one_ * 0.5);
-    float level_ = clamp(log2(${SHEET.side}.0 * sqrt(px * max(far, 0.3 * px))), 0.0, ${SHEET.levels - 1}.0);
-    float rim_ = 0.5 * exp2(ceil(level_)) / ${SHEET.side}.0;
+    float level_ = clamp(floor(log2(${SHEET.side}.0 * sqrt(px * max(far, 0.3 * px))) + 0.5), 0.0, ${SHEET.levels - 1}.0);      // one size and never two mixed: each has leaves of its own, and between two both would show, half there
+    float rim_ = 0.5 * exp2(level_) / ${SHEET.side}.0;
     vec2 at_ = clamp(vec2((one_ - 2.0 * which_ > 0.5 ? -s : s) + 0.5, t), rim_, 1.0 - rim_);
     vec2 got_ = textureLod(vlCards, vec2((which_ + at_.x) / ${SHEET.many}.0, (row_ + at_.y) / ${SHEET.rows}.0), level_).rg;
     vlDeep = got_.x > 0.004 ? 2.0 * got_.y / got_.x : 1.0;
-    vlCov = clamp((got_.x - 0.5) * max(1.2, 1.0 / (${SHEET.side}.0 * px)) + 0.5, 0.0, 1.0);                         // nearer than the sheet is drawn for, its edges are kept as sharp as the screen's
+    vlCov = clamp((got_.x - 0.5) * max(1.2, 2.0 * rim_ / px) + 0.5, 0.0, 1.0);                         // nearer than the sheet is drawn for, its edges are kept as sharp as the screen's
   } else {                                                                   // a tree far off: an oak or an olive in lumps, a stone pine or a cypress
     float sort = fract(sd * 7.31);
     bool flat_ = sort > 0.80; bool flame_ = sort > 0.62 && !flat_;

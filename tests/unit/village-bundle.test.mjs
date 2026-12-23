@@ -62,6 +62,9 @@ test('a frame draws what is in the view, less of it from far off, and nothing be
   assert.ok(far > 0 && far < 1.4 * n, far + ' triangles of ' + 2 * n);
   const shut = makeSight({ THREE }, [{ at: [0, -5], half: [4, 1], top: [6, 6] }], 'day');
   assert.equal(look(m, shut, camera([0, 0, 0], [0, 0, -1])), 0);
+  // What stands in the house itself shows through its arches: a shop's shelves.
+  const round = makeSight({ THREE }, [{ at: [0, -10], half: [4, 4], top: [6, 6] }], 'day');
+  assert.equal(look(m, round, camera([0, 0, 0], [0, 0, -1])), n);
 });
 
 test('a camera nobody has looked with gets the whole of it', async () => {

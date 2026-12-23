@@ -54,6 +54,7 @@ export function makeSight({ THREE }, hides, mode) {
     for (const w of walls) {
       if (!counts(w)) continue;
       if (eye.x > w.x[0] && eye.x < w.x[1] && eye.z > w.z[0] && eye.z < w.z[1] && eye.y < w.y[1]) continue;
+      if (b.min.x > w.x[0] && b.max.x < w.x[1] && b.min.z > w.z[0] && b.max.z < w.z[1]) continue;      // what stands in a house shows through its arches: a shop's shelves
       let all = through(w, eye, (b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2);
       for (let i = 0; i < 8 && all; i += 1) all = through(w, eye, i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z);
       if (all) return true;
@@ -76,7 +77,7 @@ export function makeSight({ THREE }, hides, mode) {
     if (planes) k.hidden = max.z < planes.past || (k.near > ASIDE.off && Math.min(Math.abs(min.x), Math.abs(max.x)) > ASIDE.by) || !planes.every((p) => p.dot(c.set(p.x > 0 ? max.x : min.x, p.y > 0 ? max.y : min.y, p.z > 0 ? max.z : min.z).sub(eye)) > 0) || hidden(k.box, eye, apart);
     else if (k.near > 0) k.hidden = hidden(k.box, eye);
     k.level = 0;
-    if (cards) while (k.level < THIN.length && k.near > THIN[k.level] * (eye.y > HIGH ? 0.5 : 1)) k.level += 1;
+    if (cards) while (k.level < THIN.length && k.near > THIN[k.level] * (eye.y > HIGH ? 0.75 : 1)) k.level += 1;
     else while (k.level < STEP.length && STEP[k.level] < k.near * grain * ROUGH) k.level += 1;
   }
   function inView({ min, max }) {

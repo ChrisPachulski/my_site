@@ -102,6 +102,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       const I = new Uint32Array(corners);
       const of = new Uint32Array(corners / 3);                       // which chunk each triangle is of
       const whose = new Uint16Array(verts);                          // which laid piece a corner is of, or which paint: neither is joined to another
+      const deepness = new Uint8Array(verts);                       // how dark a crease it is in, in four: near by, corners of two are not joined, or the shade runs out over the wall
       const chunks = [];
       const found = new Map();
       const chunkAt = (it, x, z) => {
@@ -207,6 +208,8 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
             S[k * 2 + 1] = Math.min(1, Math.max(0, y)) * 65535;
           }
           whose[k] = id;
+          const lit = shade * (0.4 + 0.6 * sky);
+          deepness[k] = lit < 0.45 ? 3 : lit < 0.68 ? 2 : lit < 0.86 ? 1 : 0;
         }
         // One of many is of the chunk it stands in, whole; a wall is cut up, a triangle at a time.
         const one = it.own || it.tree || it.who ? chunkAt(it, m[12], m[14]) : -1;
@@ -282,7 +285,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           c.levels = (c.vast ? [c.count, c.count, c.once, c.once, c.once] : [c.count, cut(Math.max(c.once, c.count / 2)), cut(c.once), cut(c.once * 0.6), cut(c.once * 0.36)]).map((n) => [c.from, Math.min(n, c.count)]);
         }
       } else {
-        const weld = welder(P, N, A, whose);
+        const weld = welder(P, N, A, whose, deepness);
         for (const c of order.map((i) => chunks[i])) {
           let last = [c.from, c.count];
           let from = sorted.subarray(c.from, c.from + c.count);
@@ -332,7 +335,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
 
 // Corners brought together: weld(index, step) is those triangles with every corner moved to the first in its cell that faces its way
 // and is of its finish and its paint, without those that come to nothing.
-function welder(P, N, A, whose) {
+function welder(P, N, A, whose, deepness) {
   const at = new Uint32Array(P.length / 3);                          // where each corner went, for the pass it was asked in
   const pass = new Uint32Array(P.length / 3);
   let turn = 0;
@@ -347,7 +350,7 @@ function welder(P, N, A, whose) {
     const x = Math.floor(P[v * 3] / step);
     const y = Math.floor(P[v * 3 + 1] / step);
     const z = Math.floor(P[v * 3 + 2] / step);
-    const w = way(N[v * 4]) + 3 * way(N[v * 4 + 1]) + 9 * way(N[v * 4 + 2]) + 27 * A[v * 4 + 2] + 6912 * whose[v];
+    const w = way(N[v * 4]) + 3 * way(N[v * 4 + 1]) + 9 * way(N[v * 4 + 2]) + 27 * A[v * 4 + 2] + 6912 * whose[v] + (deepness && step < 0.1 ? 452984832 * deepness[v] : 0);
     let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(w, 40503);
     h = (h ^ (h >>> 15)) & mask;
     while (when[h] === turn && (keys[h * 4] !== x || keys[h * 4 + 1] !== y || keys[h * 4 + 2] !== z || keys[h * 4 + 3] !== w)) h = (h + 1) & mask;
@@ -408,8 +411,16 @@ function meshOf({ THREE }, geometry, chunks, bytes, whole, cards) {
 
 // A figure's levels, over its own bones: its index grown by one a step, and [[from, count], ...], the whole first.
 export function levelsOf({ THREE }, geometry, steps) {
-  const { position, normal, vlAux, vlPart } = geometry.attributes;
-  const own = Uint16Array.from({ length: position.count }, (_, i) => vlPart.array[i * 4]);
+  const { position, normal, color, vlAux, vlPart } = geometry.attributes;
+  // Two dyes are not joined, or a hem runs up the cloth: a corner's part, and its hue and how light it is in coarse steps.
+  const kinds = new Map();
+  const own = Uint16Array.from({ length: position.count }, (_, i) => {
+    const [r, g, b] = [color.getX(i), color.getY(i), color.getZ(i)];
+    const all = r + g + b + 1e-4;
+    const key = [vlPart.array[i * 4], Math.round((r / all) * 7), Math.round((g / all) * 7), Math.round(Math.sqrt(all / 3) * 3)].join();
+    if (!kinds.has(key)) kinds.set(key, kinds.size);
+    return kinds.get(key);
+  });
   const weld = welder(position.array, normal.array, vlAux.array, own);
   const whole = geometry.index.array;
   const all = [[0, whole.length]];
