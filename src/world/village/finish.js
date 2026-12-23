@@ -268,7 +268,8 @@ export const SURFACE = `
     hgt += 0.004 * vlN2(u * 6.0) * mid;
     if (!side && wn.y > 0.0) k *= mix(vec3(1.0), vec3(0.70, 0.69, 0.60), 0.8 * smoothstep(0.45, 0.72, vlF2(q.xz * 1.3 + q.y)));
     float hollow = 1.0 - dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) / dot(vlClean, vec3(0.3, 0.6, 0.1));
-    bool mask_ = vVlOwn.z > 0.0 && q.y > 0.0 && length(q.xz - vec2(0.0, 55.0)) > 3.0 && length(q.xz - vec2(0.0, 55.0)) < 4.6;      // a lion's: its hollows are small, and black in them was specks
+    float well_ = length(q.xz - vec2(0.0, 55.0)); float face_ = (fract(atan(q.x, q.z - 55.0) * 1.27324 + 0.5) - 0.5) * 0.7854;
+    bool mask_ = well_ < 4.6 && well_ * cos(face_) > 3.44 && length(vec2(face_ * well_, q.y - 0.315)) < 0.265 && q.y < 0.535;      // a lion's: its hollows are small, and black in them was specks
     if (mask_) hollow *= 0.62;
     if (kind == ${FINISH.marble}.0) k *= mix(vec3(1.0), vec3(0.40, 0.34, 0.27), 0.9 * smoothstep(0.10, 0.52, hollow + 0.16 * (body - 0.5)) * mix(0.35, 1.0, smoothstep(0.6, 1.6, q.y)));
     if (kind == ${FINISH.marble}.0 && q.z > 17.0 && q.z < 31.6 && abs(q.x) < 12.9 && q.y > 7.9) {
@@ -667,8 +668,8 @@ export const SURFACE = `
     vec2 hit = vec2(spout * 0.7854 * well, well - 3.90); float hitR = length(hit);                                   // where the rope of water breaks on the step: froth, and rings running off through the wet
     float froth_ = side || q.y > 0.0 ? 0.0 : smoothstep(0.105, 0.015, hitR + 0.10 * (vlN2(hit * 26.0 + vlTime * 3.0) - 0.5) + 0.05 * (vlN2(hit * 71.0 - vlTime * 5.0) - 0.5)) * (0.55 + 0.45 * vlN2(hit * 60.0 + vlTime * 4.0));
     float runs = side || q.y > 0.0 ? 0.0 : sin(hitR * 95.0 - vlTime * 11.0) * smoothstep(0.42, 0.10, hitR) * wide;
-    bool lion_ = vVlOwn.z > 0.0 && well > 3.3 && well < 4.6 && q.y > 0.0;              // a mask is all small facets: a stain that asks which way one faces stops dead at its edge
-    if (lion_) splash = 0.30 * smoothstep(0.40, 0.75, damp);
+    bool lion_ = well * cos(spout * 0.7854) > 3.44 && length(vec2(spout * 0.7854 * well, q.y - 0.315)) < 0.265 && q.y < 0.535;              // a mask is all small facets: a stain that asks which way one faces stops dead at its edge
+    if (lion_) { splash = 0.30 * smoothstep(0.40, 0.75, damp); hgt = 0.0; vlRise *= 0.4; }      // its relief is carved, and more of the stone's own worked out across a crease came to black dots
     k *= mix(vec3(1.0), vec3(0.50, 0.55, 0.42), 0.85 * splash) * (1.0 + 0.10 * runs);
     k = mix(k, vec3(1.45, 1.55, 1.62), 0.62 * froth_);
     #ifndef VL_DAY
