@@ -138,7 +138,7 @@ export class Stone extends Acc {
       this.pos.push(v.x, v.y, v.z);
       v.fromBufferAttribute(N, i).transformDirection(m);
       this.nor.push(v.x, v.y, v.z);
-      for (const k of [0, 1, 2]) this.col.push(C ? Math.min(1, C.getComponent(i, k) * gain) : 1);
+      for (const k of [0, 1, 2]) this.col.push(C ? C.getComponent(i, k) * gain : 1);
     }
   }
 }

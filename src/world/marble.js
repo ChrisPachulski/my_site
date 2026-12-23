@@ -13,8 +13,6 @@ float mbRow(vec3 i, float t) { return mix(mbHash(i), mbHash(i + vec3(1, 0, 0)), 
 float mbSlab(vec3 i, vec3 f) { return mix(mbRow(i, f.x), mbRow(i + vec3(0, 1, 0), f.x), f.y); }
 float mbNoise(vec3 x) { vec3 i = floor(x); vec3 f = smoothstep(0.0, 1.0, fract(x)); return mix(mbSlab(i, f), mbSlab(i + vec3(0, 0, 1), f), f.z); }
 float mbBent(vec3 x) { vec3 i = floor(x); vec3 f = x - i; return mix(mbSlab(i, f), mbSlab(i + vec3(0, 0, 1), f), f.z) - 0.5; }
-// A line where v passes nought, w metres to a side however slowly v runs through it.
-float mbCut(float v, float w, float px) { return 1.0 - smoothstep(w * 0.6, w + 0.6 * px, abs(v) * px / max(length(vec2(dFdx(v), dFdy(v))), 0.7 * px)); }
 float mbLine(vec3 x, float w) { return 1.0 - smoothstep(0.0, w, abs(mbNoise(x) - 0.5)); }
 `;
 const VEINS = `
@@ -29,10 +27,16 @@ const VEINS = `
   float cloud = 0.6 * mbNoise(w * 1.6 + 3.0) + 0.4 * mbNoise(w * 4.3);
   float v = 0.8 * smoothstep(0.25, 0.75, cloud) * mbLine(w * vec3(2.6, 1.0, 1.4), 0.03 + 0.16 * slow) + 0.55 * some * (1.0 - smoothstep(0.012, 0.05, px)) * mbLine(w * vec3(6.5, 2.2, 3.0), 0.035 + px * 2.0);
   if (mbCrack > 0.0) {
-    // A dark stone's: hard cracks that turn at corners (a noise left unsmoothed bends them), a few with a thread or two beside them.
-    vec3 c = w * vec3(0.8, 1.0, 0.8) + 0.55 * vec3(mbBent(w * 4.1), mbBent(w * 4.1 + 9.0), 0.0) + 0.16 * vec3(mbBent(w * 13.0), mbBent(w * 13.0 + 5.0), 0.0);
-    float wide = 0.0025 + 0.014 * pow(mbNoise(w * 2.3 + 13.0), 2.0);
-    v = max(smoothstep(0.32, 0.5, mbNoise(w * 1.3 + 21.0)) * mbCut(mbNoise(c * vec3(1.9, 0.9, 1.2)) - 0.5, wide, px), 0.5 * smoothstep(0.38, 0.55, slow) * mbCut(mbNoise(c * vec3(4.2, 1.9, 2.3) + 7.0) - 0.5, 0.002, px));
+    ${'' /* A dark stone's: seams that run one way through the block, turn at corners (a noise left unsmoothed bends them) and never */}
+    ${'' /* close on themselves, some a hand wide in milk with a hard thread in it, some the thread alone; a finer family crosses them. */}
+    vec3 c = w + 0.13 * vec3(mbBent(w * 1.9), mbBent(w * 1.9 + 9.0), 0.0) + 0.025 * vec3(mbBent(w * 8.0), mbBent(w * 8.0 + 5.0), 0.0);
+    float a = c.y * 1.9 + 0.55 * mbNoise(w * 0.8) ; float b = (c.y * 0.8 + c.x * 0.55) * 3.1 + 0.4 * mbNoise(w * 1.1 + 4.0);
+    float here = smoothstep(0.34, 0.62, mbNoise(vec3(w.x * 1.1, floor(a) * 7.0, w.z)));
+    float there = smoothstep(0.45, 0.7, mbNoise(vec3(w.x * 1.9, floor(b) * 5.0, w.z) + 3.0));
+    float da = abs(fract(a) - 0.5) / 1.9; float db = abs(fract(b) - 0.5) / 3.1;
+    float girth = mbNoise(w * 3.1 + 13.0);
+    v = max(here * (1.0 - smoothstep(0.001, 0.0035 + 0.006 * girth + px * 0.7, da)), 0.45 * there * (1.0 - smoothstep(0.0005, 0.002 + px * 0.7, db)));
+    v = max(v * (0.55 + 0.45 * mbNoise(w * 5.0)), 0.3 * smoothstep(0.3, 0.8, cloud) * exp(-abs(fract(a + 0.23) - 0.5) / 0.09) * mbNoise(w * vec3(4.0, 13.0, 4.0)));
   }
   diffuseColor.rgb = mix(diffuseColor.rgb * (0.84 + 0.32 * cloud), mbVein * vColor.rgb, min(v, 1.0) * mbDepth);
 }

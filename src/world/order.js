@@ -9,11 +9,12 @@
 // bay, a pier, an eighth of the cornice, a landing with its ramp) is made once and set in place as many
 // meshes of one geometry, so a view draws only the ones it sees; and all of it is made once for both registers.
 //
-// What stands in the slits and the door's passage and under the gallery is openings.js, a chunk of its own that comes with the carving.
+// What stands in the slits and the door's reveal and hangs under the gallery is openings.glb, built from the same profiles by
+// world-models/room/openings.mjs; openings.js, a chunk of its own, sets it down.
 //
 //   dress(shell parts, materials, finish, mode)   adds the whole of it to the shell's groups
 //   windows(bearing)                the openings the attic's blind windows take in the wall over a bay
-import { THREE, loadModel } from './rig.js';
+import { THREE, loadModel, color, canvasTex } from './rig.js';
 import { at } from './pantheon.js';
 import { Stone, around, profile, scaled, plane, drum, vault, arch, ring, course, frame, fill, block, disc, rod } from './mould.js';
 import { ROOM, SLOTS, anchors, frame as placed, galleryY, galleryInner, stairSoffit } from './shell.js';
@@ -40,7 +41,6 @@ const SOFFIT = profile('0 0 l8 0 l8 9 l6 9 l6 13 h1 21 l1 26');           // the
 const NICHE = profile('0 0 l6 0 l6 3 h10 7 l10 10 l8 10 l8 20 l6 20 l6 28 l-40 28');
 const COFFER = profile('0 0 l0 16 l-9 16 l-9 25 l-18 25 l-18 34 l-26 34 l-26 40');
 const IMPOST = profile('0 0 l2 0 l2 10 l4 11 l4 20 h10 26 l12 26 l12 34 h16 39 l18 39 l18 44 l0 44');
-const CASING = profile('80 0 l80 8 h74 14 l74 16 l52 16 v47 24 l-4 24');   // round the door's far end: out toward the room, in over the opening
 // The stair and the gallery.
 const NOSE = profile('0 -12 v2 -9 l3 -9 l3 -8 b3 -1 l3 0 l0 0');
 const STRING = profile('-6 0 l4 0 l4 7 h6 10 v2 13 l0 14');
@@ -80,6 +80,9 @@ export const windows = (b) => (Math.abs(b - 180) < 1 ? [] : zones(b < 212 ? b + 
 
 // What a window's pediment takes of a row h high, where there is room for one.
 const over = (h) => (h > 1.5 ? 0.4 : 0);
+
+// The landings and ramps after the first n, a turn and a rise each.
+const climb = (n) => Array.from({ length: n }, (_, i) => [45 * i, ROOM.gallery.rise * i]);
 
 let kept = null;
 function carve() {
@@ -191,38 +194,19 @@ function carve() {
     tone.stamp(fields, bays);
   }
 
-  // The door: the same order, standing further out, its reveal panelled and its head coffered, and at the
-  // town's end a casing of bronze that the town's timber frame is set in.
+  // The door: the same order, standing further out, its head coffered. Its reveal, and the passage past it,
+  // are openings.glb's.
   {
     const m = m4(0, 0, Math.sqrt(R * R - (ROOM.door.w / 2) ** 2), Math.PI);
     const acc = make('order', 'stone');
-    const metal = make('door', 'bronze');
     const S = plane(m);
     pilasters(acc, m, { z: 0.4, ante: 0.3, half: 3.2 }, once);
     entablature(acc, m, { z: 0.4, half: 3.2 });
     for (const s of [-1, 1]) block(acc, S, ...(s < 0 ? [-3.35, -3.2] : [3.2, 3.35]), 0, PILASTER.top + 0.3, -0.3, 0.14, 'ends top');
     const [w, h, d] = [ROOM.door.w / 2, ROOM.door.h, ROOM.door.d];
-    for (const [s, q] of [[-1, m4(-w, 0, 0, Math.PI / 2)], [1, m4(w, 0, 0, -Math.PI / 2)]]) {
-      const W = plane(m.clone().multiply(q));
-      const X = (a, b) => (s < 0 ? [a, b] : [-b, -a]);
-      fill(acc, W, ...X(0, d), 0, h, 0, 0.78, 0.9);
-      course(acc, W, scaled(PEDESTAL, 0.32), ...X(0, d - 0.32), 0, 0, 0, { ends: [] });
-      for (const [a, b] of [[0.42, 1.42], [1.56, 2.56]]) {
-        const [x0, x1] = X(a, b);
-        frame(acc, W, PANEL, x0, x1, 0.64, 2.5);
-        fill(tone, W, x0 + 0.088, x1 - 0.088, 0.728, 2.412, 0.006, 0.9);
-        frame(acc, W, PANEL, x0, x1, 2.64, h - 0.16);
-        tone.tint = GREY;
-        disc(acc, W, PANEL, (x0 + x1) / 2, (2.64 + h - 0.16) / 2, 0.4, 0.006, tone, 20);
-        tone.tint = PLAIN;
-      }
-    }
     const C = plane(m.clone().multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, h, 0)));
     coffers(acc, C, -w, w, -(d - 0.32), -0.1, 5, 3, once);
     fill(acc, C, -w, w, -0.1, 0.3, 0, 0.9);
-    const end = plane(m.clone().multiply(m4(0, 0, -d)));               // the casing goes round, its foot under the slab
-    frame(acc, end, CASING, -w, w, -0.3, h);
-    frame(metal, end, scaled(CASING, 0.4, 1.35), -w, w, -0.3, h);
   }
 
   // A pier, between north and north-east and turned to the rest: plinth, string course, the slit's window case,
@@ -361,25 +345,26 @@ function carve() {
   // and a bronze rail, crossed bars and a ring between turned posts, as the Romans railed a precinct.
   const G = ROOM.gallery;
   const HOOP = profile('0 0 l2 2 l0 5');
+  const KNOP = profile('0 0 h3 3 v4 6');                              // the cast boss the bars cross under
   const crossed = (acc, a, b, rOf, lo, hi, round = 10) => {
     const p = [at(a, rOf(a), lo(a)), at(b, rOf(b), hi(b)), at(a, rOf(a), hi(a)), at(b, rOf(b), lo(b))];
     const c = (a + b) / 2;
     for (const i of [0, 2]) rod(acc, p[i], p[i + 1], 0.012, 0.018, at(c, 1, 0));
     disc(acc, plane(stand(c, rOf(c), (lo(a) + lo(b) + hi(a) + hi(b)) / 4)), HOOP, 0, 0, 0.1, -0.012, null, round);
+    disc(acc, plane(stand(c, rOf(c), (lo(a) + lo(b) + hi(a) + hi(b)) / 4)), KNOP, 0, 0, 0.03, 0.007, null, round > 20 ? 12 : 6);
   };
   const railR = (b) => galleryInner(b) + 0.06;
   const MID = 11.9 * RAD;                                             // metres of arc to a degree under the slab and the flight
   const slab = (z0) => ({ step: 0.65, p: (x, y, z) => at(x / MID, y, z0(x / MID) - z), n: (x, y, u, v, w) => around(x / MID, u, -w, -v) });
   const c0 = 225;
-  const climb = (n) => Array.from({ length: n }, (_, i) => [45 * i, G.rise * i]);
-  const flightOf = (end, turns, posts) => {
+  const flightOf = (c0, end, turns, posts) => {
     const acc = make('gallery', 'stone', turns);
     const metal = make('rail', 'bronze', turns);
     const soffit = make('gallery', 'inset', turns);
     const path = [-11, -9.5, -6, -3, 0, 3, 6, 9.5, ...range(11, 34, 2)].filter((o) => o <= end).map((o) => c0 + o);
     ring(acc, EDGE, galleryInner, galleryY, path);
     ring(acc, SKIRT, R - 0.004, galleryY, path);
-    ring(acc, LEDGE, G.landingInner, G.first - 0.62, range(c0 - 9.6, c0 + 9.6, 1.6));
+    ring(acc, LEDGE, G.landingInner, galleryY(c0) - 0.62, range(c0 - 9.6, c0 + 9.6, 1.6));
     ring(metal, HANDRAIL, railR, (b) => galleryY(b) + G.rail + 0.014, path);
     ring(metal, LOWRAIL, railR, (b) => galleryY(b) + 0.11, path);
     const pitch = 45 / 17;
@@ -389,14 +374,16 @@ function carve() {
       if (k < posts || end > 12) crossed(metal, b, b + pitch, railR, (q) => galleryY(q) + 0.12, (q) => galleryY(q) + G.rail - 0.05);
     }
     const under = slab((x) => galleryY(x) - G.thick);
-    for (const [a, b, r] of [[-10, -3.4, 11.02], [-3, 3, 11.02], [3.4, 10, 11.02], [12, 14.9, 11.62], [15.9, 18.5, 11.62], [19.5, 25.5, 11.62], [26.5, 29.1, 11.62], [30.1, 33, 11.62]]) if (b < end) {
+    for (const [a, b, r] of [[-9.4, -3.4, 11.02], [-3, 3, 11.02], [3.4, 9.4, 11.02], [12, 14.9, 11.62], [15.9, 18.5, 11.62], [19.5, 25.5, 11.62], [26.5, 29.1, 11.62], [30.1, 33, 11.62]]) if (b < end) {
       frame(acc, under, SOFFIT, (c0 + a) * MID, (c0 + b) * MID, r, 12.8);
       soffit.tint = r < 11.5 ? GREY : ROSE;
       fill(soffit, under, (c0 + a) * MID + 0.13, (c0 + b) * MID - 0.13, r + 0.13, 12.67, 0.004, 0.95, 0.5);
     }
   };
-  flightOf(34, climb(6), 16);
-  flightOf(11, [[270, G.rise * 6]], 8);
+  // The first landing takes the flight at full width, so it is made by itself; the others narrow at both ends.
+  flightOf(c0, 34, once, 16);
+  flightOf(c0 + 45, 34, climb(5), 16);
+  flightOf(c0 + 45, 11, [[225, G.rise * 5]], 8);
   for (const off of [15.5, 19, 26, 29.5]) {
     const b = c0 + off;
     const y = galleryY(b) - G.thick + 0.003;
@@ -514,9 +501,10 @@ export function dress(parts, materials, finish, mode) {
   loadModel('order').then((scene) => {
     if (scene) (K.parts ??= cut(K, scene)).forEach(put);
   });
-  later.then((mod) => {
-    if (!mod) return;
-    Object.assign(materials, mod.paints(mode));
-    (K.openings ??= mod.openings()).forEach(put);
+  Promise.all([later, loadModel('openings')]).then(([mod, scene]) => {
+    if (!mod || !scene) return;
+    const { place, paints } = mod.default({ THREE, color, canvasTex, Stone, climb });
+    Object.assign(materials, paints(mode));
+    (K.openings ??= place(scene)).forEach(put);
   });
 }

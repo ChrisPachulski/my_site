@@ -1,5 +1,5 @@
 // Builds the room's modelled props: runs headless Blender over every world-models/<prop>.py (the
-// kit, kit.py, is not a prop) and writes public/world/models/<prop>.glb, then checks each .glb
+// kit, kit.py, is not a prop), and node over a <prop>.mjs, and writes public/world/models/<prop>.glb, then checks each .glb
 // against the spec: no Draco, no textures or UVs, the bake (COLOR_0, kit.py) on the made primitive
 // and not all white, material names the room can paint (made, lit-<key>), and the budgets.
 //
@@ -81,7 +81,7 @@ const args = process.argv.slice(2);
 const previewAt = args.indexOf('--preview');
 const preview = previewAt >= 0 ? path.resolve(args[previewAt + 1] ?? '') : null;
 const wanted = args.filter((a, i) => !a.startsWith('--') && !(previewAt >= 0 && i === previewAt + 1));
-const inFolder = (dir) => (existsSync(path.join(SRC, dir)) ? readdirSync(path.join(SRC, dir)) : []).filter((f) => f.endsWith('.py') && f !== 'kit.py' && !f.startsWith('_')).map((f) => path.posix.join(dir, f.slice(0, -3))).sort();
+const inFolder = (dir) => (existsSync(path.join(SRC, dir)) ? readdirSync(path.join(SRC, dir)) : []).filter((f) => /\.(py|mjs)$/.test(f) && f !== 'kit.py' && !f.startsWith('_')).map((f) => path.posix.join(dir, f.replace(/\.\w+$/, ''))).sort();
 const props = [...inFolder(''), ...inFolder('room')];                 // room/: the architecture's carved parts, several objects to a file
 for (const w of wanted) if (!props.includes(w)) { console.log('FAILED: no world-models/' + w + '.py'); process.exit(1); }
 const run = wanted.length ? wanted : props;
@@ -95,13 +95,14 @@ for (const prop of run) {
   // Blender's Python ignores PYTHONDONTWRITEBYTECODE, so the switch is set in it before the prop
   // runs: importing kit.py would otherwise leave world-models/__pycache__ behind.
   const cmd = ['--background', '--factory-startup', '--python-expr', 'import sys; sys.dont_write_bytecode = True', '--python', path.join(SRC, prop + '.py'), '--', '--out', out, ...(preview ? ['--preview', preview] : [])];
-  const r = spawnSync(exe, cmd, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const drawn = path.join(SRC, prop + '.mjs');                        // drawn with the room's own tools in node, not Blender
+  const r = existsSync(drawn) ? spawnSync(process.execPath, [drawn, '--out', out], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }) : spawnSync(exe, cmd, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const text = (r.stdout ?? '') + (r.stderr ?? '');
   const lines = text.split('\n');
   for (const l of lines) if (/^(FAILED|WARNING|Traceback|Error)/.test(l) || /Error:/.test(l)) console.log('  ' + prop + ': ' + l);
   if (r.error || r.status !== 0 || !lines.some((l) => l.startsWith('WROTE '))) {
     failed += 1;
-    console.log('FAILED: ' + prop + ': Blender exited ' + (r.error?.message ?? r.status));
+    console.log('FAILED: ' + prop + ': its generator exited ' + (r.error?.message ?? r.status));
     if (!lines.some((l) => l.startsWith('FAILED'))) console.log(lines.filter(Boolean).slice(-12).map((l) => '  ' + l).join('\n'));
     continue;
   }

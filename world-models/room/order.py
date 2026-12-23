@@ -354,7 +354,7 @@ def console(prop):
         u = 2 * i / 8 - 1
         lobe = j % 2 == 0
         w = half * (0.60 + 0.62 * math.sin(math.pi * min(1, 0.15 + t * 0.8))) * (1 + abs(u) ** 3 * (0.10 if lobe else -0.24))
-        off = 0.014 + 0.010 * (1 if i % 2 == 0 else -1) + 0.016 * (1 - u * u) + 0.034 * max(0.0, t - 0.7) / 0.3 - (0.0 if lobe or abs(u) < 0.6 else 0.012)
+        off = 0.014 + 0.007 * (1 if i % 4 == 0 else -1) + 0.018 * (1 - u * u) + 0.034 * max(0.0, t - 0.7) / 0.3 - (0.0 if lobe or abs(u) < 0.6 else 0.012)
         return (u * w, y - off * math.cos(a), z + off * math.sin(a))
     prop.add_sheet(stone, sheet(at, 8, k, front=(0, -1, 0)), front=(0, -1, 0))
     for s in (-1, 1):                                        # the scrolls' eyes
@@ -540,14 +540,14 @@ def write_small(obs, path):
                     seen[key] = len(corners)
                     corners.append(key)
                 index.append(seen[key])
-        raw = b''.join(struct.pack('<hhhxxbbbxBBBB', *c[:6], c[6], c[6], c[6], 255) for c in corners)
-        at = view(raw, 34962, 16)
+        places, normals, shades = (view(b''.join(raw), 34962, stride) for raw, stride in (               # apart: they gzip a third smaller
+            ((struct.pack('<hhhxx', *c[:3]) for c in corners), 8), ((struct.pack('<bbbx', *c[3:6]) for c in corners), 4), ((struct.pack('<BBBB', c[6], c[6], c[6], 255) for c in corners), 4)))
         lo, hi = [[f(c[i] for c in corners) for i in range(3)] for f in (min, max)]
         first = len(accessors)
         accessors.extend([
-            {'bufferView': at, 'byteOffset': 0, 'componentType': 5122, 'count': len(corners), 'type': 'VEC3', 'min': lo, 'max': hi},
-            {'bufferView': at, 'byteOffset': 8, 'componentType': 5120, 'normalized': True, 'count': len(corners), 'type': 'VEC3'},
-            {'bufferView': at, 'byteOffset': 12, 'componentType': 5121, 'normalized': True, 'count': len(corners), 'type': 'VEC4'},
+            {'bufferView': places, 'componentType': 5122, 'count': len(corners), 'type': 'VEC3', 'min': lo, 'max': hi},
+            {'bufferView': normals, 'componentType': 5120, 'normalized': True, 'count': len(corners), 'type': 'VEC3'},
+            {'bufferView': shades, 'componentType': 5121, 'normalized': True, 'count': len(corners), 'type': 'VEC4'},
             {'bufferView': view(struct.pack('<%dH' % len(index), *index), 34963), 'componentType': 5123, 'count': len(index), 'type': 'SCALAR'}])
         meshes.append({'name': ob.name, 'primitives': [{'attributes': {'POSITION': first, 'NORMAL': first + 1, 'COLOR_0': first + 2}, 'indices': first + 3, 'material': 0}]})
         nodes.append({'name': ob.name, 'mesh': len(meshes) - 1, 'scale': [size / 32767] * 3})
