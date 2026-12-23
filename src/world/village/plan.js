@@ -80,7 +80,11 @@ export const PROPS = [
 // keeper: the project whose case study F opens. pose names what figures.js moves; the pose itself is the model's.
 const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
 export const CAST = [
-  { id: 'companion', at: [-0.95, 34.5], faces: [-0.61, 33.56], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dog-wait' }, night: { kind: 'wyrmling', figure: 'wyrmling-wait' } },
+  { id: 'companion', at: [-0.95, 34.5], faces: [-0.61, 33.56], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-1' }, night: { kind: 'wyrmling', figure: 'wyrmling-wait' } },
+  // Its two friends, by Office hours: friend is which of companion.js's friends each is. F on either calls the one that answers.
+  // After hours the wyrmling comes alone.
+  { id: 'companion-2', friend: 0, at: [-1.95, 34.75], faces: [-1.07, 34.28], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-2' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
+  { id: 'companion-3', friend: 1, at: [-1.6, 35.75], faces: [-1.46, 34.76], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-3' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
   { id: 'player-a', at: [-23.6, 46.3], faces: [-23.6, 47.4], pose: 'sit', verb: 'ask', keeper: 'grandline', ...who('player-d1', 'player-n1') },
   { id: 'player-b', at: [-23.6, 48.5], faces: [-23.6, 47.4], pose: 'sit', verb: 'ask', keeper: 'grandline', ...who('player-d0', 'player-n0') },
   { id: 'watcher', at: [-22.2, 47.4], faces: [-23.6, 47.4], pose: 'stand', verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },

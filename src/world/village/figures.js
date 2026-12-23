@@ -1,10 +1,15 @@
 // The cast: plan.js's slots, each with its register's occupant. A figure comes from its register's file
-// (fig-<name>, world-models/town/export_site.py) in its clothes, every vertex in the bind frame of the one
+// (fig-<name>, world-models/town/forecourt.py) sculpted in its clothes, every vertex in the bind frame of the one
 // bone it is rigid to, with its bones and the pose it holds. Here it is gathered into one mesh, numbered by
 // bone, and moved by turning the bones: one draw call a figure. The bones are plain Object3Ds nobody
 // draws; their matrices are the material's vlParts.
 //
-// A pose is { bone: [rx, ry, rz] } in degrees, about the bone's own head, x first, then y, then z.
+// A pose is { bone: [rx, ry, rz] } in degrees, about the bone's own head, x first, then y, then z. A figure at
+// work has two: the one it holds, and act, the other end of what it does over and over.
+//
+// What a figure is painted with is its own: each primitive has a ramp of [day, night] colours, each vertex a
+// place on it, and a finish (WEAR) the shader gives its grain by: fur that lies down the body, cloth with a
+// thread, skin, a wet eye. dress() adds that to the village's material; the rest of its light is the town's.
 import { gather, painter } from './batch.js';
 import { PARTS, villageMaterial } from './material.js';
 import { height } from './ground.js';
@@ -24,36 +29,163 @@ const wings = (fold, lift, sweep = 0) => Object.fromEntries([['R', -1], ['L', 1]
   ['wing-hand.' + side, [0, s * -150 * fold, s * 10 * fold]],
 ]));
 const BEAST = {
-  dog: {
-    stand: { tail: [-20, 0, 0] },
-    sit: { 'hind.L': [-70, 0, 0], 'hind-low.L': [110, 0, 0], 'hind.R': [-70, 0, 0], 'hind-low.R': [110, 0, 0], body: [-32, 0, 0], neck: [20, 0, 0], head: [16, 0, 0], 'fore.L': [30, 0, 0], 'fore.R': [30, 0, 0], tail: [40, 0, 0] },
-    run: { tail: [-40, 0, 0], neck: [8, 0, 0] },
-    neck: ['neck'], tail: ['tail'], stride: 7.2, down: -0.13, waits: 'sit',
-  },
+  // A dachshund's poses come with it (companions.py puts its paws on the ground): stand, run, sit and lie, and how far each lets it down.
+  dog: { neck: ['neck'], tail: ['tail', 'tail2'], stride: 15, waits: 'sit' },
   wyrmling: {
     stand: { ...wings(0.45, 22), neck0: [-14, 0, 0], neck1: [-10, 0, 0], head: [18, 0, 0], tail1: [-8, -16, 0], tail2: [-10, -20, 0], tail3: [-8, -20, 0] },
     sit: { ...wings(0.95, -2), body: [-20, 0, 0], 'hind.L': [-40, 0, 0], 'hind-low.L': [64, 0, 0], 'hind.R': [-40, 0, 0], 'hind-low.R': [64, 0, 0], 'fore.L': [20, 0, 0], 'fore.R': [20, 0, 0], neck0: [6, 0, 0], neck2: [12, 0, 0], head: [20, 0, 0], tail0: [18, 0, 0], tail1: [6, 30, 0], tail2: [0, 34, 0], tail3: [0, 34, 0] },
     run: { ...wings(0.35, 34), neck0: [12, 0, 0], neck1: [6, 0, 0], head: [4, 0, 0], tail1: [-8, 0, 0], tail2: [-4, 0, 0] },
-    neck: ['neck0', 'neck2'], tail: ['tail0', 'tail1', 'tail2', 'tail3'], stride: 9, down: -0.05, waits: 'stand',
+    neck: ['neck0', 'neck2'], tail: ['tail0', 'tail1', 'tail2', 'tail3'], stride: 9, down: { sit: -0.05 }, waits: 'stand',
   },
 };
-// The hammer's face on the anvil's, solved for the bronze-caster's reach.
-const HAMMER_DOWN = { spine: [13, 14, 0], chest: [0, 0, 0], 'upperarm.R': [-27, 1, 9], 'forearm.R': [-57, 25, 0], 'hand.R': [-14, 0, 0] };
+
+// What a figure's skin is: a number for the shader, how rough, how much it gives light of itself (60 is its own colour).
+const WEAR = {
+  plain: [50, 0.72], skin: [51, 0.52], fur: [52, 0.86], coat: [53, 0.50], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], hide: [57, 0.62],
+  scale: [58, 0.42], sail: [59, 0.7], eye: [60, 0.10], glow: [60, 0.10, 34], wet: [61, 0.24], metal: [62, 0.34], wood: [50, 0.8], lit: [50, 0.9, 72],
+};
+const GRAIN = `
+varying vec3 vFg; varying vec3 vFgN;
+float fgFade(float each, float px) { return 1.0 - smoothstep(0.22, 0.85, px / each); }       // a pattern goes before a pixel covers one of it
+// Hair: noise drawn out along the way it lies.
+float fgHair(vec3 p, vec3 lie, float each, float px) {     // lie is one way for a whole coat: turned with the surface, the lines broke up into dots
+  vec3 f = normalize(lie);
+  vec3 q = p - f * dot(p, f) * 0.94;
+  return (vlNoise(q / each) - 0.5) * fgFade(each, px) + 0.6 * (vlNoise(q / (each * 0.42) + 9.0) - 0.5) * fgFade(each * 0.42, px);
+}
+float fgCells(vec3 p) {                                              // scales: how near the edge of its cell a spot is
+  vec3 i = floor(p); float a = 9.0; float b = 9.0;
+  for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) for (int z = -1; z < 2; z++) {
+    vec3 c = i + vec3(x, y, z);
+    vec3 d = c + 0.5 + 0.32 * (vec3(vlHash(c), vlHash(c + 31.0), vlHash(c + 57.0)) - 0.5) - p;
+    float l = dot(d, d);
+    if (l < a) { b = a; a = l; } else if (l < b) b = l;
+  }
+  return sqrt(b) - sqrt(a);
+}
+// The relief of a spot, in millimetres or so, and how much lighter or darker its paint is for it.
+vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
+  if (kind == 51.0) { float h = 0.10 * (vlNoise(p * 620.0) - 0.5) * fgFade(0.0016, px) + 0.25 * (vlNoise(p * 95.0) - 0.5) * fgFade(0.010, px); return vec2(h, 0.35 * h); }
+  if (kind == 52.0) { float h = fgHair(p, vec3(0.0, -1.0, -0.45), 0.0052, px); return vec2(h, 0.42 * h); }
+  if (kind == 53.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0034, px); return vec2(0.34 * h, 0.09 * h); }
+  if (kind == 54.0) { float h = fgHair(p, vec3(0.0, -0.80, -0.75), 0.0085, px); return vec2(1.9 * h, 0.90 * h); }
+  if (kind == 55.0) { float h = fgHair(p, vec3(0.0, -1.0, 0.35), 0.0056, px); return vec2(1.5 * h, 0.85 * h); }
+  if (kind == 56.0) {                                                 // a thread, and the small folds between those that are modelled
+    float slub = (vlNoise(p * vec3(420.0, 42.0, 420.0)) + vlNoise(p * vec3(48.0, 420.0, 48.0)) - 1.0) * fgFade(0.0024, px);
+    float w = vlNoise(p * vec3(24.0, 2.6, 24.0) + 1.6 * vlNoise(p * 5.0));
+    float fold = 1.0 - 2.0 * abs(w - 0.5);
+    fold = fold * fold * fgFade(0.05, px);
+    return vec2(0.34 * slub + 4.6 * fold, 0.07 * slub + 0.20 * (fold - 0.45));
+  }
+  if (kind == 57.0) { float h = 0.55 * (vlNoise(p * 170.0) - 0.5) * fgFade(0.006, px) + 0.8 * (vlNoise(p * 28.0) - 0.5); return vec2(h, 0.42 * h); }
+  if (kind == 58.0) { float h = (smoothstep(0.02, 0.34, fgCells(p / 0.0145)) - 0.7) * fgFade(0.0145, px); return vec2(1.5 * h, 0.63 * h); }
+  if (kind == 59.0) { float h = (vlNoise(p * vec3(60.0, 60.0, 18.0)) - 0.5) * fgFade(0.016, px); return vec2(0.9 * h, 0.5 * h); }
+  return vec2(0.0);
+}`;
+
+const need = (source, find, put) => {
+  if (!source.includes(find)) throw new Error('village/figures.js: the material no longer has ' + JSON.stringify(find));
+  return source.replace(find, () => put);
+};
+function dress(material) {
+  const base = material.onBeforeCompile;
+  material.customProgramCacheKey = () => 'village-figure-1';
+  material.onBeforeCompile = (shader, renderer) => {
+    base(shader, renderer);
+    shader.vertexShader = need(need(shader.vertexShader, 'attribute float vlPart;', 'attribute float vlPart;\nvarying vec3 vFg; varying vec3 vFgN;'), 'vVl = vlAux;', 'vVl = vlAux;\nvFg = position; vFgN = normal;');
+    let f = need(shader.fragmentShader, 'uniform highp sampler2DShadow vlShadow;', GRAIN + '\nuniform highp sampler2DShadow vlShadow;');
+    f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `float fgKind = floor(vVl.z + 0.5);
+float fgPx = length(fwidth(vFg));
+vec2 fgUp = fgRelief(fgKind, vFg, normalize(vFgN), fgPx);
+diffuseColor.rgb *= max(0.25, 1.0 + fgUp.y);
+vec3 vlPaint = diffuseColor.rgb;`);
+    f = need(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+  float h = fgUp.x * 0.0011;
+  vec3 sx = dFdx(-vViewPosition); vec3 sy = dFdy(-vViewPosition);
+  vec3 r1 = cross(sy, normal); vec3 r2 = cross(normal, sx);
+  float det = dot(sx, r1);
+  normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+}`);
+    f = need(f, '#include <aomap_fragment>', `#include <aomap_fragment>
+{
+  float edge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+  vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+  // Fur and wool catch the light along their edge; blood shows through skin where it turns away.
+  if (fgKind >= 52.0 && fgKind <= 56.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 ? 0.25 : 0.75);
+  else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.30, 0.05, 0.02) * edge * edge + diffuseColor.rgb * vec3(0.030, 0.010, 0.006);
+  else if (fgKind == 60.0 || fgKind == 61.0) {                       // a window's worth of sky in a wet eye, wherever the sun is
+    vec3 r = reflect(-normalize(vViewPosition), normal);
+    float w = pow(max(dot(r, normalize(vec3(-0.42, 0.62, 0.66))), 0.0), fgKind == 60.0 ? 420.0 : 26.0);
+    reflectedLight.directSpecular += vec3(fgKind == 60.0 ? 1.5 : 0.22) * w;
+  }
+}`);
+    shader.fragmentShader = f;
+  };
+  return material;
+}
+
+// A figure's vertices are stored as steps from one to the next (export_site.py, STEPS): turned back, once, in place.
+function unpack(source) {
+  if (source.userData.unpacked) return;
+  source.userData.unpacked = true;
+  source.traverse((o) => {
+    const { grain, twist } = o.geometry?.userData ?? {};
+    if (!grain) return;
+    for (const [name, times] of [['position', grain], ['normal', twist], ['color', 1]]) {
+      const attribute = o.geometry.attributes[name];
+      const a = attribute.isInterleavedBufferAttribute ? attribute.data.array : attribute.array;
+      const wide = attribute.isInterleavedBufferAttribute ? attribute.data.stride : attribute.itemSize;
+      const mask = a.BYTES_PER_ELEMENT === 2 ? 0xffff : 0xff;
+      const half = (mask + 1) / 2;
+      const at = new Array(attribute.itemSize).fill(0);
+      for (let i = 0; i < a.length; i += wide) {
+        for (let k = 0; k < at.length; k += 1) {
+          const v = a[i + k] & mask;
+          at[k] = (at[k] + ((v & 1) ? -((v + 1) >> 1) : v >> 1)) & mask;
+          a[i + k] = (name !== 'color' && at[k] >= half ? at[k] - mask - 1 : at[k]) * times;
+        }
+      }
+    }
+  });
+}
 
 // source: the figure's node in its file (index.js), or a stand-in's.
 export function makeFigure(ctx, actor, uniforms, source) {
-  const { THREE, mode } = ctx;
+  const { THREE, mode, rig } = ctx;
   const who = actor[mode];
-  const { bones, pose: held, lift = 0 } = source.userData;
+  if (who.kind === 'nobody') return nobody(THREE, actor);
+  const { bones, pose: held, lift = 0, act = {}, poses = null } = source.userData;
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
   const paint = painter(ctx);
   const mass = gather(ctx);
+  unpack(source);
   source.updateMatrixWorld(true);
-  source.traverse((o) => { if (o.isMesh) mass.add(o, o.matrixWorld, paint(o.userData.paint)); });
+  const ramps = [];                                                  // a primitive's colours, and each of its vertices' place on them
+  source.traverse((o) => {
+    if (!o.isMesh) return;
+    const { ramp, finish } = o.geometry.userData;
+    if (!ramp) return void mass.add(o, o.matrixWorld, paint(o.userData.paint));      // a stand-in's
+    const [kind, rough, light = 0] = WEAR[finish];
+    const { color, position, normal } = o.geometry.attributes;
+    const plain = { itemSize: 4, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: () => 128 / 255, getW: (i) => color.getW(i) };
+    mass.add({ geometry: { attributes: { position, normal, color: plain }, index: o.geometry.index } }, o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
+    ramps.push({ at: color, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
+  });
   const turns = new Float32Array(PARTS * 16);
   const geometry = mass.build({ parts: true });
-  const mesh = new THREE.Mesh(geometry, villageMaterial(ctx, mode, uniforms, { parts: turns }));
+  let done = 0;
+  for (const { at, stops } of ramps) {
+    const c = geometry.attributes.color.array;
+    for (let i = 0; i < at.count; i += 1, done += 1) {
+      const k = at.getZ(i) * (stops.length - 1);
+      const a = stops[Math.min(stops.length - 1, Math.floor(k))];
+      const b = stops[Math.min(stops.length - 1, Math.floor(k) + 1)];
+      for (const [j, key] of ['r', 'g', 'b'].entries()) c[done * 3 + j] *= a[key] + (b[key] - a[key]) * (k % 1);
+    }
+  }
+  const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns })));
   mesh.name = 'actor-' + actor.id;
 
   const root = new THREE.Group();
@@ -99,7 +231,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
   let top = 0;
   for (let i = 0; i < position.count; i += 1) top = Math.max(top, v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)).y);
   const headY = v.setFromMatrixPosition(rest.get('head')?.o.matrixWorld ?? root.matrixWorld).y;
-  const beastly = who.kind === 'dog' || who.kind === 'wyrmling';
+  const beastly = who.kind in BEAST;
   const box = { h: top, r: beastly ? 0.24 : actor.pose === 'sit' ? 0.31 : 0.27 };
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, top * 0.5, 0), top * 0.5 + 0.9);
 
@@ -131,81 +263,82 @@ export function makeFigure(ctx, actor, uniforms, source) {
     const sway = Math.sin(s * 0.43);
     regard(eye, yaw, headY, dt, NOTICE);
     const p = (name) => rest.get(name)?.base ?? [0, 0, 0];
-    let spine = p('spine');
-    let chest = p('chest');
-    let armR = p('upperarm.R');
-    let foreR = p('forearm.R');
-    let armL = p('upperarm.L');
-    let foreL = p('forearm.L');
+    // How far it is toward the other end of its work.
+    let k = 0;
     if (actor.pose === 'strike') {
       const beat = (s / 1.9) % 1;                                    // up slowly, a held breath, down fast, a rest on the iron
-      const down = 1 - (beat < 0.5 ? smooth(beat / 0.5) : beat < 0.62 ? 1 : beat < 0.7 ? 1 - ((beat - 0.62) / 0.08) ** 2 : 0);
-      spine = between(spine, HAMMER_DOWN.spine, down);
-      chest = between(chest, HAMMER_DOWN.chest, down);
-      armR = between(armR, HAMMER_DOWN['upperarm.R'], down);
-      foreR = between(foreR, HAMMER_DOWN['forearm.R'], down);
-      turn('hand.R', between(p('hand.R'), HAMMER_DOWN['hand.R'], down));
-    } else if (actor.pose === 'sit') {
-      const move = smooth(clamp(Math.sin(s * 0.6) * 3 - 2, 0, 1));    // a counter put down, a coin moved
-      armR = between(armR, [-50, 8, -4], move);
-      foreR = between(foreR, [-24, 0, 0], move);
-    } else if (actor.pose === 'point') {
-      const jab = smooth(clamp(Math.sin(s * 0.9) * 4 - 3, 0, 1));
-      armR = between(armR, [-88, 8, -16], jab);
-      foreR = between(foreR, [-2, 0, 0], jab);
-      spine = between(spine, [4, -8, 0], jab);
-    } else if (actor.pose === 'hold') {                              // the bellows: both arms, and the back with them
-      const pull = 0.5 - 0.5 * Math.cos(s * 2.1);
-      armR = between(armR, [-62, 0, -6], pull);
-      armL = between(armL, [-62, 0, 6], pull);
-      foreR = between(foreR, [-44, 0, 0], pull);
-      foreL = between(foreL, [-44, 0, 0], pull);
-      spine = between(spine, [9, 0, 0], pull);
-    }
+      k = 1 - (beat < 0.5 ? smooth(beat / 0.5) : beat < 0.62 ? 1 : beat < 0.7 ? 1 - ((beat - 0.62) / 0.08) ** 2 : 0);
+    } else if (actor.pose === 'hold') k = 0.5 - 0.5 * Math.cos(s * 2.1);                    // the bellows
+    else k = smooth(clamp(Math.sin(s * (actor.pose === 'point' ? 0.9 : 0.6)) * 3 - 1.6, 0, 1));   // a counter put down, a finger on the sum, a hand opened
+    const now = (name) => (act[name] ? between(p(name), act[name], k) : p(name));
+    const spine = now('spine');
+    const chest = now('chest');
     raise(lift);
-    turn('spine', spine, 0, 0.03 * sway, 0.01 * sway);
-    turn('chest', chest, 0.014 * breath, 0.16 * look.yaw, 0);
-    turn('neck', null, 0, 0.2 * look.yaw, 0);
+    turn('spine', spine, 0, 0.02 * sway, 0.008 * sway);
+    turn('chest', chest, 0.010 * breath, 0, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
+    turn('neck', null, 0, 0.32 * look.yaw, 0);
     // Looking up from the work: the pose's own tilt of the head and the back is given back.
     const h = p('head');
-    turn('head', [h[0] * (1 - look.on), h[1] * (1 - look.on), h[2]], (look.pitch - spine[0] * RAD) * look.on + 0.015 * breath, look.yaw * 0.62 + 0.07 * sway, 0.03 * Math.sin(s * 0.31));
-    turn('upperarm.R', armR, -0.02 * breath);
-    turn('upperarm.L', armL, 0.02 * breath);
-    turn('forearm.R', foreR);
-    turn('forearm.L', foreL);
+    turn('head', [h[0] * (1 - look.on), h[1] * (1 - look.on), h[2]], (look.pitch - (spine[0] + chest[0]) * RAD) * look.on + 0.015 * breath, look.yaw * 0.62 - (spine[1] + chest[1]) * RAD * look.on + 0.05 * sway, 0.03 * Math.sin(s * 0.31));
+    for (const side of ['L', 'R']) {
+      turn('upperarm.' + side, now('upperarm.' + side), (side === 'L' ? 0.008 : -0.008) * breath);
+      turn('forearm.' + side, now('forearm.' + side));
+      turn('hand.' + side, now('hand.' + side));
+    }
     turn('tail', null, 0, 0.2 * Math.sin(s * 1.1), 0);
     turn('tail2', null, 0, 0.28 * Math.sin(s * 1.1 - 0.7), 0);
   }
 
-  // The companion, as companion.js has it: { x, z, yaw, speed, gait, mode, look }.
-  const kin = BEAST[who.kind];
-  let sat = null;
+  // The companion, as companion.js has it: { x, z, yaw, speed, gait, mode, look }, its friends each with a rest of their own.
+  const kin = { ...BEAST[who.kind], ...poses };
+  const bends = [...new Set(['stand', 'run', 'sit', 'lie'].flatMap((name) => Object.keys(kin[name] ?? {})))];
+  let down = null;                                                   // how far into each rest it is
   let fast = 0;
-  function beast(t, dt, eye, at) {
+  let step = 0;
+  const ears = { swing: 0, speed: 0 };
+  function beast(t, dt, eye, whole) {
+    const at = actor.friend === undefined ? whole : whole.friends[actor.friend];
     const s = t + phase;
     const ease = 1 - Math.exp(-dt / 0.14);
     const moving = at.speed > 0.05;
-    const down = !moving && (at.mode === 'sit' || (at.mode === 'home' && kin.waits === 'sit')) ? 1 : 0;
-    sat = sat === null ? down : sat + (down - sat) * ease;
+    const rest = moving ? null : at.rest ?? (at.mode === 'sit' || (at.mode === 'home' && kin.waits === 'sit') ? 'sit' : null);
+    const to = { sit: rest === 'sit' ? 1 : 0, lie: rest === 'lie' && kin.lie ? 1 : 0 };
+    down ??= { ...to };
+    for (const name of ['sit', 'lie']) down[name] += (to[name] - down[name]) * (moving ? ease : 1 - Math.exp(-dt / 0.22));
     fast += ((moving ? clamp(0.25 + at.speed / 8, 0, 1) : 0) - fast) * ease;
-    const step = at.gait * (at.speed > 5 ? kin.stride * 0.62 : kin.stride);
-    const swing = moving ? 0.3 + 0.4 * clamp(at.speed / 6, 0, 1) : 0;
-    mesh.position.set(at.x, height(at.z) + (moving ? Math.abs(Math.sin(step)) * 0.03 * (1 + fast) : 0), at.z);
+    step += Math.min(at.speed * kin.stride * (1 - 0.55 * fast), 21) * dt;     // no leg goes round faster than an eye can follow
+    const small = who.kind === 'dog';
+    const swing = moving ? (small ? 0.42 : 0.3) + 0.4 * clamp(at.speed / 6, 0, 1) : 0;
+    const bound = small ? smooth(clamp((fast - 0.55) / 0.35, 0, 1)) : 0;                   // from a trot into a gallop: both fore, then both hind
+    mesh.position.set(at.x, height(at.z) + (moving ? Math.abs(Math.sin(step)) * (small ? 0.012 + 0.05 * bound : 0.03) * (1 + fast) : 0), at.z);
     mesh.rotation.y = at.yaw;
     regard(at.look ? eye : null, at.yaw, headY, dt, 9);
-    raise(kin.down * sat);
-    const p = (name) => between(between(kin.stand[name], kin.run[name], fast), kin.sit[name], sat);
-    turn('body', p('body'), 0.04 * fast * Math.sin(step * 2));
+    raise((kin.down?.sit ?? 0) * down.sit + (kin.down?.lie ?? 0) * down.lie);
+    const now = {};
+    for (const name of bends) now[name] = between(between(between(kin.stand[name], kin.run[name], fast), kin.sit[name], down.sit), kin.lie?.[name], down.lie);
+    const p = (name) => now[name] ?? [0, 0, 0];
+    const breath = Math.sin(s * (small ? 2.6 : 1.4));
+    turn('body', p('body'), 0.04 * fast * Math.sin(step * 2) + 0.16 * bound * Math.sin(step));
+    turn('chest', p('chest'), 0.008 * breath - 0.22 * bound * Math.sin(step + 0.5), small ? 0.05 * fast * Math.sin(step) * (1 - bound) : 0);
     for (const [end, side, way] of [['fore', 'L', 1], ['hind', 'R', 1], ['fore', 'R', -1], ['hind', 'L', -1]]) {
-      turn(end + '.' + side, p(end + '.' + side), swing * way * Math.sin(step));
-      turn(end + '-low.' + side, p(end + '-low.' + side), swing * 0.9 * Math.max(0, Math.cos(step) * way) * (end === 'fore' ? 1 : -0.6));
+      const beat = step * 1 + (way < 0 ? Math.PI * (1 - bound) : 0) + (end === 'hind' ? bound * 2.4 : 0) + (side === 'R' ? 0.35 * bound : 0);
+      turn(end + '.' + side, p(end + '.' + side), swing * Math.sin(beat));
+      turn(end + '-low.' + side, p(end + '-low.' + side), swing * 0.9 * Math.max(0, Math.cos(beat)) * (end === 'fore' ? 1 : -0.6));
+      turn(end + '-paw.' + side, p(end + '-paw.' + side), swing * 0.5 * Math.max(0, Math.cos(beat)));
     }
-    const wag = at.look ? 1 : 0.35;
-    kin.tail.forEach((name, i) => turn(name, p(name), 0, wag * (0.36 / kin.tail.length ** 0.4) * Math.sin(s * (at.look && who.kind === 'dog' ? 9 : 2.2) - i * 0.6), 0));
+    const wag = at.look ? 1 : at.rest === 'lie' ? 0.12 : 0.35;
+    kin.tail.forEach((name, i) => turn(name, p(name), 0, wag * ((small ? 0.62 : 0.36) / kin.tail.length ** 0.4) * Math.sin(s * (at.look && small ? 11 : 2.2) - i * 0.6), 0));
     const share = 0.55 / kin.neck.length;
-    for (const name of ['neck0', 'neck1', 'neck2', 'neck3', 'neck']) turn(name, p(name), kin.neck.includes(name) ? look.pitch * share * 0.8 + 0.02 * Math.sin(s * 1.3) : 0, kin.neck.includes(name) ? look.yaw * share : 0);
-    turn('head', p('head'), look.pitch * 0.5, look.yaw * 0.45, 0.07 * Math.sin(s * 0.5));
-    turn('jaw', [at.look ? 5 : 0, 0, 0], at.look ? 0.05 * (1 + Math.sin(s * 3)) : 0);
+    for (const name of ['neck0', 'neck1', 'neck2', 'neck3', 'neck']) turn(name, p(name), kin.neck.includes(name) ? look.pitch * share * 0.8 + 0.02 * Math.sin(s * 1.3) + (at.sniff ?? 0) * 0.9 : 0, kin.neck.includes(name) ? look.yaw * share : 0);
+    const tilt = small && at.look ? 0.20 * smooth(clamp(Math.sin(s * 0.7) * 3 - 1.7, 0, 1)) * (phase > 3 ? 1 : -1) : 0;    // the head to one side, at being spoken to
+    turn('head', p('head'), look.pitch * 0.5 + (at.sniff ?? 0) * 0.35, look.yaw * 0.45, 0.05 * Math.sin(s * 0.5) + tilt);
+    turn('jaw', [at.look && !small ? 5 : 0, 0, 0], small ? (0.03 + 0.20 * fast) * (0.6 + 0.4 * Math.sin(s * 9)) : at.look ? 0.05 * (1 + Math.sin(s * 3)) : 0);
+    // Ears hang by their roots: they lag what the head does.
+    const pull = 0.35 * fast + 0.40 * bound * Math.sin(step + 1.9) + tilt * 0.8 + (at.sniff ?? 0) * -0.7;
+    ears.speed += ((pull - ears.swing) * 90 - ears.speed * 9) * Math.min(dt, 0.04);
+    ears.swing += ears.speed * Math.min(dt, 0.04);
+    turn('ear.L', p('ear.L'), -look.pitch * 0.4, 0, clamp(ears.swing, -0.3, 1.1) * 0.8);
+    turn('ear.R', p('ear.R'), -look.pitch * 0.4, 0, -clamp(ears.swing, -0.3, 1.1) * 0.8);
     const beat = fast * 0.42 * Math.sin(step * 1.2) + 0.035 * Math.sin(s * 1.4);
     turn('wing.L', p('wing.L'), 0, 0, beat);
     turn('wing.R', p('wing.R'), 0, 0, -beat);
@@ -218,4 +351,14 @@ export function makeFigure(ctx, actor, uniforms, source) {
     settle();
   }
   return { id: actor.id, actor, mesh, box, update, dispose: () => root.clear() };
+}
+
+// A place nobody has in this register: the dachshund's friends after hours, when the wyrmling comes alone.
+function nobody(THREE, actor) {
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry().setIndex([]));
+  mesh.name = 'actor-' + actor.id;
+  mesh.visible = false;
+  mesh.position.y = -1e3;
+  mesh.geometry.boundingSphere = new THREE.Sphere();
+  return { id: actor.id, actor, mesh, box: { h: 0, r: 0 }, update: () => {}, dispose: () => { mesh.geometry.dispose(); mesh.material.dispose(); } };
 }

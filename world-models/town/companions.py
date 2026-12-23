@@ -1,0 +1,379 @@
+# The company the visitor keeps: three dachshunds by Office hours, the wyrmling after them.
+#
+# COATS is the one place each dog's coat is set. The owner's own three set them when his pictures come; until
+# then they are the breed's: a smooth black and tan, a smooth red, a long-haired cream.
+#   colour    [lightest, body, darkest], by day. Under 'points' the lightest is the tan of its points
+#   pattern   'solid'    the body's colour, paler beneath, darker along the back and on the ears
+#             'points'   the body's colour, tan over the eyes, on the muzzle, the breast, the legs, under the tail
+#             'dapple'   'points', and the body broken into patches of the darkest
+#   hair      'smooth', or 'long': feathers on the ears, the breast, the belly, the legs and the tail
+#   size      of the whole dog: 1 is 0.25 m at the shoulder
+import math
+
+import numpy as np
+
+import cast as C
+import heads
+from heads import ease, eye
+from sculpt import F32, Field, Skin, blend, both, carve, curve, ell, mirrored, mould, noise, path, shell, within
+from tkit import cone, move
+
+COATS = {
+    'dachshund-1': {'colour': ['#b8692c', '#231c1b', '#151111'], 'pattern': 'points', 'hair': 'smooth', 'size': 1.18},
+    'dachshund-2': {'colour': ['#d08a4c', '#a2501f', '#6a2f14'], 'pattern': 'solid', 'hair': 'smooth', 'size': 1.12},
+    'dachshund-3': {'colour': ['#efdfc0', '#d3ac72', '#96683a'], 'pattern': 'solid', 'hair': 'long', 'size': 1.20},
+}
+
+HEAD = np.array([0.0, 0.350, 0.232])
+
+
+def dog_rig(name, size):
+    r = C.Rig(name)
+    b = lambda n, up, *at: r.bone(n, up, tuple(v * size for v in at))
+    b('body', None, 0, 0.190, -0.110)
+    b('chest', 'body', 0, 0.200, 0.010)
+    b('neck', 'chest', 0, 0.232, 0.160)
+    b('head', 'neck', *HEAD)
+    b('jaw', 'head', 0, 0.352, 0.262)
+    b('tail', 'body', 0, 0.220, -0.232)
+    b('tail2', 'tail', 0, 0.236, -0.330)
+    for sg, side in ((-1, 'R'), (1, 'L')):
+        b('ear.' + side, 'head', sg * 0.040, 0.398, 0.218)
+        b('fore.' + side, 'chest', sg * 0.056, 0.170, 0.120)
+        b('fore-low.' + side, 'fore.' + side, sg * 0.060, 0.098, 0.108)
+        b('fore-paw.' + side, 'fore-low.' + side, sg * 0.058, 0.030, 0.120)
+        b('hind.' + side, 'body', sg * 0.054, 0.186, -0.186)
+        b('hind-low.' + side, 'hind.' + side, sg * 0.064, 0.112, -0.150)
+        b('hind-paw.' + side, 'hind-low.' + side, sg * 0.062, 0.056, -0.208)
+    return r
+
+
+def coat(pattern, long):
+    """Where each spot of the dog at rest stands on its coat's ramp: 0 the lightest, 1 the body's own, 2 the darkest."""
+    def k(P):
+        x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
+        n = noise(P, 0.018, 3)
+        h = P - HEAD.astype(F32)
+        hy, hz = h[:, 1], h[:, 2]
+        on_head = (y > 0.315) & (z > 0.17)
+        if pattern == 'solid':
+            out = 1.0 + 0.10 * n + 0.42 * ease(0.235, 0.285, y) * (z < 0.13) - 0.55 * ease(0.150, 0.110, y) * (z < 0.24)
+            out = np.where(on_head, 1.0 + 0.08 * n - 0.40 * ease(0.022, 0.006, hy) * (hz > 0.02) + 0.55 * ease(0.100, 0.135, hz) * ease(-0.004, 0.010, hy), out)
+            return out - 0.35 * ease(0.05, 0.01, x) * ease(0.10, 0.16, z) * ease(0.26, 0.20, y)
+        muzzle = ease(0.026, 0.017, hy + 0.05 * n * 0.1) * ease(0.020, 0.040, hz) * ease(0.0075, 0.0125, x + 0.5 * np.maximum(0.014 - hy, 0))
+        cheek = np.clip(1.25 - np.linalg.norm(np.stack([(x - 0.043) / 0.016, (hy - 0.010) / 0.016, (hz - 0.030) / 0.024], axis=1), axis=1), 0, 1) * 1.6
+        brow = np.clip(1.5 - np.linalg.norm(np.stack([(x - 0.020) / 0.0075, (hy - 0.0665) / 0.0065, (hz - 0.046) / 0.018], axis=1), axis=1), 0, 1) * 1.8
+        breast = np.clip(1.4 - np.linalg.norm(np.stack([(x - 0.034) / 0.021, (y - 0.178) / 0.020, (z - 0.205) / 0.060], axis=1), axis=1), 0, 1) * 1.8 * (z > 0.13)
+        legs = ease(0.094, 0.076, y + 0.10 * n * 0.1 + 0.25 * np.maximum(x - 0.060, 0))
+        inside = ease(0.052, 0.040, x) * ease(0.150, 0.125, y) * np.maximum(ease(0.05, 0.08, z), ease(-0.12, -0.15, z))
+        vent = ease(-0.226, -0.240, z) * ease(0.205, 0.190, y) * ease(0.045, 0.035, x)
+        tan = np.where(on_head, np.maximum(np.maximum(muzzle, cheek), brow), np.maximum(np.maximum(breast, legs), np.maximum(inside, vent)))
+        out = 1.0 - np.clip(tan, 0, 1) + 0.45 * np.maximum(n, 0) * (tan < 0.1)
+        if pattern == 'dapple':
+            out = out + 1.2 * ease(0.05, 0.25, noise(P, 0.055, 8) + 0.4 * noise(P, 0.020, 4)) * (tan < 0.3)
+        return out
+    return lambda P: np.clip(k(P), 0, 2)
+
+
+def feather(P, deep, size, seed, way):
+    """Long hair in locks along way."""
+    f = np.array(way, dtype=F32)
+    f = f / np.linalg.norm(f)
+    q = P - 0.90 * np.outer(P @ f, f)
+    return deep * (np.abs(noise(q.astype(F32), size, seed)) * 1.6 - 0.45)
+
+
+def dachshund(name):
+    spec = COATS[name]
+    long = spec['hair'] == 'long'
+    size = spec['size']
+    r = dog_rig(name, size)
+    ramp = [(c, c) for c in spec['colour']]
+    paint = coat(spec['pattern'], long)
+    finish = 'longfur' if long else 'coat'
+    material = 'stone-fur-black' if spec['pattern'] != 'solid' else 'stone-fur-tan'
+    grow = np.diag([size, size, size, 1.0])
+
+    def add(bone, field, step, tris, tint=paint, ramp_=ramp, fin=finish, mat=material, dear=None):
+        r.add(bone, mat, mould(field, step, tris, ramp_, fin, tint, dear=dear).xf(grow))
+    lay = (lambda f, d, s, seed, way: f.shifted(lambda P: feather(P, d * 0.42, s * 1.9, seed, way))) if long else (lambda f, d, s, seed, way: f)
+    # the trunk: a long barrel, its breastbone proud, its loin drawn up
+    rump = blend(0.05, path([(0, 0.190, -0.205), (0, 0.196, -0.110), (0, 0.194, -0.020)], [0.060, 0.066, 0.0715]), both(ell((0.034, 0.172, -0.178), (0.034, 0.052, 0.050))))
+    barrel = blend(0.05, path([(0, 0.194, -0.030), (0, 0.192, 0.050), (0, 0.194, 0.115)], [0.0705, 0.0765, 0.0770]), ell((0, 0.152, 0.130), (0.038, 0.052, 0.080)), ell((0, 0.178, 0.190), (0.034, 0.042, 0.032)), both(ell((0.044, 0.176, 0.125), (0.031, 0.056, 0.046))), path([(0, 0.215, 0.120), (0, 0.262, 0.172)], [0.062, 0.050]))
+    if long:
+        rump = blend(0.02, rump, both(path([(0.040, 0.150, -0.110), (0.040, 0.118, -0.100)], [0.030, 0.020])), both(path(curve([(0.040, 0.180, -0.225), (0.045, 0.125, -0.238), (0.046, 0.090, -0.225)], 4), [0.030, 0.030, 0.030, 0.028, 0.026, 0.024, 0.020, 0.014, 0.010])))
+        barrel = blend(0.02, barrel, path(curve([(0, 0.150, -0.050), (0, 0.112, 0.030), (0, 0.098, 0.110), (0, 0.112, 0.180)], 5), 0.026), ell((0, 0.165, 0.205), (0.036, 0.055, 0.026)))
+    add('body', lay(rump, 0.013, 0.013, 1, (0, -0.75, -0.66)), 0.0055, 620)
+    add('chest', lay(barrel, 0.015, 0.014, 2, (0, -0.85, -0.5)), 0.0055, 860)
+    throat = path([(0, 0.224, 0.146), (0, 0.292, 0.196), (0, 0.352, 0.222)], [0.057, 0.047, 0.042])
+    if long:
+        throat = blend(0.02, throat, path([(0, 0.330, 0.240), (0, 0.250, 0.215)], [0.022, 0.034]))
+    add('neck', lay(throat, 0.012, 0.012, 3, (0, -0.9, -0.3)), 0.0050, 380)
+    # the head: long, dry, hardly a stop; the eyes set to the side of the brow
+    e, er = np.array([0.0268, 0.0425, 0.0530]), 0.0118
+    h = blend(0.030, ell((0, 0.034, -0.004), (0.0475, 0.0425, 0.0520)), path([(0, 0.030, 0.030), (0, 0.0190, 0.078), (0, 0.0140, 0.119)], [0.0355, 0.0250, 0.0190]), both(ell((0.028, 0.012, 0.016), (0.020, 0.022, 0.030))))
+    h = blend(0.012, h, both(path([(0.010, 0.0565, 0.050), (0.031, 0.0560, 0.040)], [0.0085, 0.0080])), both(ell((0.0095, 0.0055, 0.112), (0.0100, 0.0125, 0.0200))))
+    h = heads.lids(h, e, er, 30, 0.0082, 0.0112)
+    h = carve(h, both(path(curve([(0, 0.0005, 0.1420), (0.0110, -0.0030, 0.1280), (0.0195, -0.0010, 0.0900), (0.0275, 0.0040, 0.0520)], 4), 0.0011)), 0.0035)
+    H = np.eye(4)
+    H[:3, 3] = HEAD
+    rims = both(ell(e, er + 0.0024)).through(H)
+    lips = both(path(curve([(0, 0.0005, 0.1420), (0.0110, -0.0030, 0.1280), (0.0195, -0.0010, 0.0900), (0.0275, 0.0040, 0.0520)], 4), 0.0)).through(H)
+    add('head', h.through(H), 0.0026, 1250, lambda P: np.clip(paint(P) + 1.3 * np.clip(1 - np.abs(rims.d(P)) / 0.0020, 0, 1) * (P[:, 2] > HEAD[2] + e[2] - 0.004) + 1.3 * np.clip(1 - lips.d(P) / 0.0030, 0, 1), 0, 2), dear=lambda P: 0.9 * np.clip(1 - rims.d(P) / 0.012, 0, 1))
+    lower = within(path([(0, 0.0015, 0.040), (0, -0.0030, 0.090), (0, -0.0010, 0.1220)], [0.0190, 0.0130, 0.0098]), Field(lambda P: P[:, 1] - 0.0010, [-1] * 3, [1] * 3), 0.003)
+    add('jaw', lower.through(H), 0.0032, 200)
+    tongue = path(curve([(0, 0.0020, 0.050), (0, 0.0010, 0.100), (0, -0.0020, 0.124)], 4), [0.0100] * 6 + [0.0092, 0.0085, 0.0065], ((0, 1, 0), 0.28)).through(H)
+    add('jaw', tongue, 0.0026, 90, lambda P: np.full(len(P), 0.7), [('#a8485a', '#a8485a'), ('#d8788a', '#d8788a')], 'wet', 'stone-skin')
+    nose = blend(0.004, ell((0, 0.0190, 0.1425), (0.0118, 0.0088, 0.0080)), ell((0, 0.0125, 0.1440), (0.0065, 0.0070, 0.0060)))
+    nose = carve(nose, both(ell((0.0058, 0.0180, 0.1500), (0.0026, 0.0030, 0.0034))), 0.0015).through(H)
+    add('head', nose, 0.0017, 190, lambda P: np.full(len(P), 0.55), heads.NOSE, 'wet', 'stone-fur-black')
+    for sg in (-1, 1):
+        g = eye((sg * e[0], e[1], e[2]), er, 'brown', (sg * 12, 3), 0.92, 0.46)[1]
+        r.add('head', 'stone-eye', Skin(g.V, g.L.reshape(-1, 3), g.N, g.K, [('#080606', '#080606'), ('#3a1d0e', '#3a1d0e'), ('#0c0807', '#0c0807'), ('#6a5a50', '#6a5a50')], 'eye').xf(grow @ H))
+    # the ears: set high, long, rounded, hanging close and folding forward a little
+    deep = 0.145 if long else 0.118
+    leaf = path(curve([(0.0330, 0.400, 0.216), (0.0490, 0.390, 0.219), (0.0585, 0.352, 0.227), (0.0575, 0.404 - deep, 0.236)], 4), [0.0150, 0.0190, 0.0240, 0.0280, 0.0310, 0.0335, 0.0355, 0.0365, 0.0370, 0.0365, 0.0340, 0.0300, 0.0235], ((1.0, 0.22, -0.10), 0.20))
+    if long:
+        leaf = blend(0.012, leaf, path([(0.062, 0.330, 0.236), (0.058, 0.262, 0.240)], [0.030, 0.016], ((1, 0, 0), 0.4))).shifted(lambda P: feather(P, 0.0055, 0.018, 7, (0.05, -1, 0.1)))
+    dark = (lambda P: np.clip(1.55 + 0.3 * noise(P, 0.02, 2) + 0.4 * ease(0.34, 0.29, P[:, 1]), 0, 2)) if spec['pattern'] == 'solid' else (lambda P: np.clip(1.2 + 0.4 * noise(P, 0.02, 2), 0, 2))
+    for side, f in (('L', leaf), ('R', mirrored(leaf))):
+        add('ear.' + side, f, 0.0036, 420 if long else 340, dark)
+    # the legs: short, bowed in front, big-footed
+    for side in 'LR':
+        flip = (lambda f: f) if side == 'L' else mirrored
+        up = path([(0.050, 0.178, 0.122), (0.060, 0.098, 0.108)], [0.034, 0.0245])
+        low = path([(0.060, 0.100, 0.108), (0.0575, 0.030, 0.120)], [0.0245, 0.0205])
+        paw = lambda x, z, s: blend(0.007, path([(x, 0.034, z - 0.002), (x + 0.001, 0.021, z + 0.022)], [0.0205 * s, 0.0205 * s]), *[ell((x + 0.0125 * k, 0.0138, z + 0.040 - 0.0035 * abs(k) * abs(k)), (0.0084 * s, 0.0125 * s, 0.0150 * s)) for k in (-1.35, -0.45, 0.45, 1.35)])
+        thigh = blend(0.02, path([(0.046, 0.186, -0.186), (0.063, 0.114, -0.152)], [0.046, 0.0285]), ell((0.054, 0.150, -0.178), (0.026, 0.050, 0.044)))
+        shank = path([(0.063, 0.114, -0.152), (0.062, 0.058, -0.208)], [0.0265, 0.0175])
+        heel = path([(0.062, 0.058, -0.208), (0.061, 0.030, -0.200)], [0.0175, 0.0170])
+        if long:
+            low = blend(0.012, low, path([(0.060, 0.110, 0.088), (0.058, 0.050, 0.090)], [0.018, 0.010]))
+            thigh = blend(0.014, thigh, path([(0.050, 0.170, -0.225), (0.056, 0.100, -0.215)], [0.026, 0.014]))
+        for bone, f, step, tris in (('fore.', up, 0.0050, 200), ('fore-low.', low, 0.0045, 200), ('fore-paw.', paw(0.0575, 0.122, 1.0), 0.0030, 340), ('hind.', thigh, 0.0050, 240), ('hind-low.', shank, 0.0045, 170), ('hind-paw.', blend(0.01, heel, paw(0.061, -0.206, 0.92)), 0.0030, 340)):
+            f = lay(f, 0.007, 0.011, 5, (0, -1, -0.35)) if 'paw' not in bone else f
+            add(bone + side, flip(f), step, tris)
+    # the tail: carried on the line of the back, a saber's curve
+    a = path([(0, 0.212, -0.205), (0, 0.228, -0.275), (0, 0.236, -0.330)], [0.0270, 0.0165, 0.0135])
+    b = path(curve([(0, 0.236, -0.330), (0, 0.246, -0.400), (0, 0.272, -0.465)], 6), np.linspace(0.0135, 0.0045, 13).tolist())
+    if long:
+        b = blend(0.012, b, path(curve([(0, 0.226, -0.325), (0, 0.206, -0.385), (0, 0.226, -0.455)], 5), [0.016, 0.021, 0.026, 0.029, 0.031, 0.031, 0.029, 0.026, 0.020, 0.013, 0.007], ((1, 0, 0), 0.55)))
+        b = b.shifted(lambda P: feather(P, 0.0060, 0.020, 9, (0, -0.6, -0.8)))
+    add('tail', a, 0.0042, 150)
+    add('tail2', b, 0.0042, 420 if long else 150)
+    return r, dog_poses(r)
+
+
+# -- how a dog stands, sits, runs and lies: its paws put on the ground and the joints between worked out
+
+def plant(r, pose, drop, spots, level=True):
+    """Turns each leg's three joints so its paw stands at spots[end] (z), or at (z, y), the root let down by drop."""
+    s = r.unit = r.bones['body'][1][1] / 0.190
+    for end, spot_ in spots.items():
+        z, y = spot_ if isinstance(spot_, tuple) else (spot_, 0.0)
+        for side in 'LR':
+            names = [end + n + side for n in ('.', '-low.', '-paw.')]
+            sole = np.array([*r.bones[names[2]][1], 1.0])
+            sole[1] = 0.0
+            x = np.array([0.0, 0.0, 0.0])
+            bend = 1 if end == 'hind' else -1
+
+            def off(v):
+                W = r.matrices({**pose, **{n: (float(a), 0, 0) for n, a in zip(names, v)}})
+                M = np.array(W[names[2]])
+                at = M @ sole
+                flat = math.degrees(math.atan2(M[2, 1], M[1, 1]))
+                return np.array([(at[2] / s - z) * 90, (at[1] / s - y - drop * -1.0) * 90, (flat if level else 0.0) * 0.06, v[0] * 0.004, max(0.0, -v[1] * bend) * 0.02, v[1] * 0.003])
+            lam, now = 1.0, off(x)
+            for _ in range(80):
+                A = np.stack([(off(x + d) - now) / 0.5 for d in np.eye(3) * 0.5], axis=1)
+                dx = np.clip(np.linalg.solve(A.T @ A + lam * 1e-4 * np.eye(3), -A.T @ now), -20, 20)
+                new = off(x + dx)
+                x, now, lam = (x + dx, new, lam * 0.5) if new @ new < now @ now else (x, now, lam * 3)
+            for n, a in zip(names, x):
+                pose[n] = (round(float(a), 1), 0, 0)
+    return pose
+
+
+def dog_poses(r):
+    ear = lambda a, b=0: {'ear.L': (a, 0, b), 'ear.R': (a, 0, -b)}
+    stand = {'neck': (-6, 0, 0), 'head': (8, 0, 0), 'tail': (-14, 0, 0), 'tail2': (-12, 0, 0), **ear(0)}
+    sit = {'body': (-19, 0, 0), 'chest': (-5, 0, 0), 'neck': (10, 0, 0), 'head': (14, 0, 0), 'tail': (4, 0, 0), 'tail2': (2, 0, 0), **ear(0)}
+    lie = {'body': (0, 0, 0), 'chest': (-3, 0, 0), 'neck': (0, 0, 0), 'head': (5, 0, 0), 'tail': (14, 26, 0), 'tail2': (2, 30, 0), **ear(0)}
+    run = {'neck': (20, 0, 0), 'head': (-16, 0, 0), 'tail': (-26, 0, 0), 'tail2': (-10, 0, 0), **ear(26, 16)}
+    s = r.bones['body'][1][1] / 0.190
+    return {
+        'stand': stand, 'run': run,
+        'sit': plant(r, sit, -0.078, {'fore': 0.120, 'hind': -0.120}), 'lie': plant(r, lie, -0.104, {'fore': (0.235, 0.0), 'hind': (-0.150, 0.0)}),
+        'down': {'sit': round(-0.078 * s, 4), 'lie': round(-0.104 * s, 4)},
+    }
+
+
+# -- the wyrmling
+
+HIDE = [('#0f3c40', '#0f3a44'), ('#2f8a8a', '#2b8f96'), ('#7fc8b0', '#7fd0c0'), ('#d8b45c', '#d9b064')]
+
+
+def wyrmling(name, size=0.42):
+    """cast.py's dragon, joint for joint, with a young one's skin on it."""
+    r = C.dragon(name, size)
+    r.parts = []
+    grow = np.diag([size, size, size, 1.0])
+    j = {b: np.array(at) / size for b, (_, at) in r.bones.items()}
+    scales = lambda P: -0.0045 * np.abs(np.sin(P[:, 2] * 74 + P[:, 0] * 40) * np.sin(P[:, 2] * 40 - P[:, 1] * 74))
+
+    def add(bone, f, step, tris, tint, finish='scale', ramp=HIDE, mat='stone-scale-teal', lines=()):
+        r.add(bone, mat, mould(f, step, tris, ramp, finish, tint, lines).xf(grow))
+
+    def hide(middle, belly=-0.35):
+        """Dark along the back, gold beneath: middle(points) is the line the part lies along."""
+        def k(P):
+            c = middle.astype(F32)
+            i = np.argmin(((P[:, None, :] - c[None]) ** 2).sum(axis=2), axis=1)
+            q = P - c[i]
+            up = q[:, 1] / np.maximum(np.linalg.norm(q, axis=1), 1e-5)
+            return np.clip(1.15 - 0.9 * ease(0.45, 0.95, up) + 0.5 * noise(P, 0.09, 2) + 1.9 * ease(belly, belly - 0.30, up), 0, 3)
+        return k
+    chain = lambda *p: np.array(curve(p, 10))                         # noqa: E731
+    trunk = chain((0, 0.70, 0.44), (0, 0.67, 0.22), (0, 0.62, -0.12), (0, 0.61, -0.50))
+    f = blend(0.12, ell((0, 0.665, 0.20), (0.215, 0.245, 0.300)), ell((0, 0.615, -0.14), (0.180, 0.190, 0.330)), ell((0, 0.620, -0.38), (0.165, 0.170, 0.200)), path([(0, 0.70, 0.36), (0, 0.78, 0.45)], [0.165, 0.120]), both(ell((0.150, 0.59, 0.330), (0.095, 0.150, 0.120))), both(ell((0.140, 0.600, -0.350), (0.105, 0.160, 0.170))), both(path([(0.09, 0.83, 0.24), (0.15, 0.87, 0.20)], [0.09, 0.07])))
+    add('body', f.shifted(scales), 0.019, 1300, hide(trunk))
+    pts = [(0, 0.74, 0.42), (0, 0.98, 0.62), (0, 1.20, 0.74), (0, 1.38, 0.86), (0, 1.44, 0.94)]
+    rad = [0.150, 0.110, 0.092, 0.084, 0.082]
+    for k in range(4):
+        add('neck%d' % k, path([pts[k], pts[k + 1]], [rad[k], rad[k + 1]]).shifted(scales), 0.014, 260, hide(chain(*pts), -0.15))
+    # the head: a young one's, big in the eye and short in the snout
+    c = np.array([0, 1.475, 0.985])
+    H = np.eye(4)
+    H[:3, 3] = c
+    e, er = np.array([0.078, 0.030, 0.075]), 0.044
+    h = blend(0.05, ell((0, 0.010, -0.010), (0.112, 0.102, 0.130)), path([(0, -0.012, 0.08), (0, -0.036, 0.20), (0, -0.040, 0.275)], [0.082, 0.060, 0.050], ((0, 1, 0), 0.80)), both(ell((0.030, -0.018, 0.285), (0.024, 0.022, 0.030))))
+    h = blend(0.02, h, both(path([(0.040, 0.082, 0.150), (0.090, 0.090, 0.080), (0.108, 0.075, -0.010)], [0.016, 0.027, 0.020])), both(ell((0.086, -0.030, 0.0), (0.040, 0.040, 0.060))))
+    h = heads.lids(h, e, er, 38, 0.0245, 0.040)
+    h = carve(h, both(ell((0.036, -0.008, 0.312), (0.007, 0.008, 0.013))), 0.006)
+    h = within(h, Field(lambda P: -0.060 - 0.10 * np.maximum(0.10 - P[:, 2], 0) - P[:, 1], [-1] * 3, [1] * 3), 0.012)
+    rim = both(ell(e, er + 0.008))
+    add('head', h.shifted(lambda P: 0.55 * scales(P) * np.clip((0.16 - P[:, 2]) / 0.1, 0, 1)).through(H), 0.0080, 1200, lambda P: np.clip((1.1 - 0.7 * ease(1.52, 1.58, P[:, 1]) + 0.9 * ease(1.455, 1.430, P[:, 1]) + 0.35 * noise(P, 0.05, 3)) * (1 - 0.95 * np.clip(1 - np.abs(rim.d((P - c.astype(F32)))) / 0.012, 0, 1) * (P[:, 2] > c[2] + 0.03)), 0, 3))
+    for sg in (-1, 1):
+        g = eye((sg * e[0], e[1], e[2]), er, 'amber', (sg * 22, 2), 1.15, 0.50, 0.42)[1]
+        r.add('head', 'stone-eye', Skin(g.V, g.L.reshape(-1, 3), g.N, g.K, [('#0a0707', '#080408'), ('#e8a020', '#ffc23c'), ('#5a2c08', '#8a4a10'), ('#c8a060', '#c89a50')], 'glow').xf(grow @ H))
+        for base, tip, rr in (((0.052, 0.082, -0.070), ((0.076, 0.150, -0.150), (0.088, 0.250, -0.225), (0.080, 0.335, -0.245)), 0.026), ((0.092, 0.040, -0.080), ((0.128, 0.066, -0.150), (0.150, 0.112, -0.205)), 0.018)):
+            line = curve([(sg * base[0], *base[1:]), *[(sg * a, b, d) for a, b, d in tip]], 5)
+            add('head', path(line, np.linspace(rr, 0.004, len(line)).tolist()).shifted(lambda P: 0.0022 * np.sin(np.linalg.norm(P - np.array([sg * base[0], *base[1:]], dtype=F32), axis=1) * 170)).through(H), 0.0075, 150, lambda P: ease(1.52, 1.75, P[:, 1]) * 1.0, 'plain', [('#8a7a68', '#7c6c74'), ('#efe4cc', '#e8dcd4')], 'stone-horn')
+    jaw = blend(0.02, path([(0, -0.080, -0.010), (0, -0.090, 0.140), (0, -0.084, 0.262)], [0.060, 0.044, 0.030], ((0, 1, 0), 0.62)))
+    add('jaw', jaw.through(H), 0.0095, 220, lambda P: np.full(len(P), 2.8))
+    teeth = [move(cone(0.0095, -0.034, (0, 0, 0), 5), sg * (0.050 - 0.010 * k), -0.062, 0.170 + 0.050 * k) for k in range(3) for sg in (-1, 1)]
+    for t in teeth:
+        r.add('head', 'stone-horn', shell(t, [('#efe4cc', '#e8dcd4')], 'plain').xf(grow @ H))
+    # frills behind the jaw, the crest down the neck and back, the blade on the tail
+    SAIL = [('#3a1048', '#3a1050'), ('#8a3a7a', '#a0428e'), ('#d878a8', '#e07ab8')]
+
+    def sail(bone, rib_from, tips, thick, tris, step, tint):
+        """A fin: a sheet between spines, scalloped between their tips."""
+        a, t = [np.array(p, dtype=float) for p in rib_from], [np.array(p, dtype=float) for p in tips]
+        bm_rows, n = [], 4
+        for i in range(len(t) - 1):
+            for q in range(n):
+                u = q / n
+                p, w = a[i] + (a[i + 1] - a[i]) * u, t[i] + (t[i + 1] - t[i]) * u
+                bm_rows.append((p, w + (p - w) * 0.22 * math.sin(math.pi * u)))
+        bm_rows.append((a[-1], t[-1]))
+        r.add(bone, 'stone-membrane', sheet([[p + (w - p) * v for v in np.linspace(0, 1, 5)] for p, w in bm_rows], thick, SAIL, tint).xf(grow))
+    for sg in (-1, 1):
+        at = lambda *q: tuple(np.array([sg * q[0], q[1], q[2]]) + c)
+        root = [at(0.088, 0.020 - 0.022 * k, -0.045 - 0.004 * k) for k in range(5)]
+        tips = [at(0.190, 0.075, -0.130), at(0.215, 0.020, -0.120), at(0.205, -0.045, -0.095), at(0.165, -0.095, -0.060), at(0.110, -0.110, -0.030)]
+        sail('head', root, tips, 0.004, 0, 0, lambda u, v: 0.3 + 1.5 * v)
+    back = [(1.560, 0.905, 'neck3'), (1.430, 0.790, 'neck2'), (1.260, 0.672, 'neck1'), (1.060, 0.545, 'neck0'), (0.935, 0.330, 'body'), (0.905, 0.110, 'body'), (0.830, -0.130, 'body'), (0.800, -0.360, 'body')]
+    for k, (y, z, bone) in enumerate(back):
+        tall = 0.165 - 0.006 * k
+        lean = (-0.55, 0.85) if k < 4 else (-0.35, 0.94)
+        way = np.array([0, lean[1], lean[0]])
+        side = np.array([0, -lean[0], lean[1]]) * -1
+        p = np.array([0, y - 0.075, z])
+        f = path([p + side * 0.042, p + side * 0.020 + way * tall * 0.62, p + way * tall + side * 0.055], [0.046, 0.028, 0.004], ((1, 0, 0), 0.34))
+        add(bone, f, 0.0085, 90, lambda P: np.clip(0.4 + 14 * (P @ way.astype(F32) - float(p @ way)), 0, 2), 'plain', SAIL, 'stone-membrane')
+    # the legs
+    for side in 'LR':
+        flip = (lambda f: f) if side == 'L' else mirrored
+        for nm in ('fore', 'hind'):
+            a, b, d = (np.array([abs(v[0]), v[1], v[2]]) for v in (j['%s.%s' % (nm, side)], j['%s-low.%s' % (nm, side)], j['%s-paw.%s' % (nm, side)]))
+            big = 1.0 if nm == 'fore' else 1.22
+            up = blend(0.05, path([a, b], [0.092 * big, 0.052]), ell(a + (b - a) * 0.30 + [0.012, 0, 0.02 if nm == 'hind' else 0], (0.066 * big, 0.120, 0.090 * big)))
+            low = path([b, b + (d - b) * 0.4, d], [0.053, 0.048, 0.037])
+            foot = blend(0.02, path([d, d + [0, -0.012, 0.050]], [0.040, 0.044]), *[path([d + [0.030 * t, -0.018, 0.055], d + [0.044 * t, -0.020, 0.120]], [0.023, 0.019]) for t in (-1, 0, 1)])
+            dark = lambda P: np.clip(1.05 + 0.5 * noise(P, 0.07, 4) - 0.55 * ease(0.16, 0.05, P[:, 1]), 0, 3)
+            add('%s.%s' % (nm, side), flip(up).shifted(scales), 0.013, 260, dark)
+            add('%s-low.%s' % (nm, side), flip(low).shifted(scales), 0.012, 200, dark)
+            add('%s-paw.%s' % (nm, side), flip(foot), 0.0095, 260, dark)
+            claws = blend(0.0, *[path([d + [0.046 * t, -0.012, 0.128], d + [0.050 * t, -0.022, 0.158], d + [0.050 * t, -0.044, 0.172]], [0.0125, 0.0090, 0.0020]) for t in (-1, 0, 1)])
+            add('%s-paw.%s' % (nm, side), flip(claws), 0.0060, 130, lambda P: np.full(len(P), 0.8), 'plain', [('#4a4048', '#3a3040'), ('#cfc2b0', '#c4b6b8')], 'stone-horn')
+    # the tail
+    tp = [(0, 0.62, -0.42), (0, 0.52, -0.90), (0, 0.40, -1.30), (0, 0.30, -1.70), (0, 0.24, -2.10), (0, 0.22, -2.45)]
+    tr = [0.160, 0.112, 0.080, 0.056, 0.038, 0.020]
+    for k in range(5):
+        add('tail%d' % k, path([tp[k], tp[k + 1]], [tr[k], tr[k + 1]]).shifted(scales), 0.016 if k < 2 else 0.012, 220 if k < 2 else 150, hide(chain(*tp), -0.2))
+        if k < 4:
+            p = np.array(tp[k + 1]) + [0, tr[k + 1] * 0.75, 0.03]
+            add('tail%d' % k, path([p + [0, 0, 0.04], p + [0, 0.045, 0.0], p + [0, 0.082, -0.055]], [0.022, 0.014, 0.003], ((1, 0, 0), 0.4)), 0.0085, 70, lambda P: np.clip(18 * (P[:, 1] - float(p[1])), 0, 2), 'plain', SAIL, 'stone-membrane')
+    leaf = [((0, 0.225, -2.36 - 0.07 * i), w) for i, w in enumerate((0.012, 0.085, 0.125, 0.115, 0.075, 0.030, 0.002))]
+    r.add('tail4', 'stone-membrane', sheet([[np.array(p) + [w * v, 0.02 * (1 - v * v), -0.05 * abs(v)] for v in np.linspace(-1, 1, 7)] for p, w in leaf], 0.006, SAIL, lambda u, v: 0.4 + 1.4 * abs(2 * v - 1)).xf(grow))
+    # the wings: an arm, a forearm, three fingers; skin between, drawn tight at the bones and slack between them
+    WING = [('#401844', '#3c1648'), ('#7c3470', '#84387e'), ('#c86a90', '#cc6c9c')]
+    for sg, side in ((-1, 'R'), (1, 'L')):
+        sh, el, wr = (j[b + side] for b in ('wing.', 'wing-fore.', 'wing-hand.'))
+        V = lambda x, y, z: np.array([sg * x, y, z])
+        tips = [wr + V(1.0, 0.25, -0.2), wr + V(0.75, -0.25, -1.0), wr + V(0.25, -0.5, -1.45)]
+        root = V(0.13, 0.74, -0.30)
+        bone_tint = lambda P: np.clip(1.0 + 0.5 * noise(P, 0.08, 6), 0, 3)
+        add('wing.' + side, path([sh, sh + (el - sh) * 0.35, el], [0.064, 0.050, 0.038]).shifted(scales), 0.013, 220, bone_tint)
+        add('wing-fore.' + side, path([el, el + (wr - el) * 0.3, wr], [0.040, 0.036, 0.027]).shifted(scales), 0.011, 200, bone_tint)
+        for tip in tips:
+            mid = wr + (tip - wr) * 0.5 + np.array([0, 0.06, 0])
+            line = np.array(curve([wr, mid, tip], 4))
+            add('wing-hand.' + side, path(line, np.linspace(0.024, 0.005, len(line)).tolist()), 0.0095, 110, bone_tint)
+        thumb = path([wr, wr + V(0.03, 0.06, 0.05), wr + V(0.05, 0.10, 0.10)], [0.022, 0.014, 0.003])
+        add('wing-hand.' + side, thumb, 0.008, 60, lambda P: np.full(len(P), 0.8), 'plain', [('#4a4048', '#3a3040'), ('#cfc2b0', '#c4b6b8')], 'stone-horn')
+
+        def span(a, b, rows, slack, bone, c0, dip=0.12):
+            """Skin between two lines of points (near edge, far edge), hollow between them."""
+            grid = []
+            for i in range(rows + 1):
+                u = i / rows
+                far = a[1] + (b[1] - a[1]) * u
+                near = a[0] + (b[0] - a[0]) * u
+                far = far + (near - far) * dip * math.sin(math.pi * u)
+                grid.append([near + (far - near) * v + np.array([0, -slack * math.sin(math.pi * u) * math.sin(math.pi * min(1, v * 0.9 + 0.1)), 0]) for v in np.linspace(0, 1, 6)])
+            r.add(bone + side, 'stone-membrane', sheet(grid, 0.0045, WING, lambda u, v: 0.25 + 1.25 * v * (0.55 + 0.45 * math.sin(math.pi * u)) + c0).xf(grow))
+        span((wr, tips[0]), (wr, tips[1]), 7, 0.05, 'wing-hand.', 0.0)
+        span((wr, tips[1]), (wr, tips[2]), 6, 0.05, 'wing-hand.', 0.0)
+        span((wr, tips[2]), (el, root + (tips[2] - root) * 0.42), 5, 0.05, 'wing-fore.', -0.05)
+        span((el, root + (tips[2] - root) * 0.42), (sh, root), 5, 0.05, 'wing.', -0.1)
+    return r
+
+
+def sheet(grid, thick, ramp, tint):
+    """Rows of points as a thin skin with two faces. tint(u, v) by how far along and how far out."""
+    G = np.array(grid, dtype=float)
+    n, m = G.shape[:2]
+    P = G.reshape(-1, 3)
+    T = []
+    for i in range(n - 1):
+        for k in range(m - 1):
+            a, b, c, d = i * m + k, i * m + k + 1, (i + 1) * m + k + 1, (i + 1) * m + k
+            T += [(a, b, c), (a, c, d)]
+    T = np.array(T)
+    A = P[T]
+    face = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0])
+    N = np.zeros_like(P)
+    for k in range(3):
+        np.add.at(N, T[:, k], face)
+    N = N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
+    keep = np.linalg.norm(face, axis=1) > 1e-9
+    T = T[keep]
+    K = np.array([tint(i / (n - 1), k / (m - 1)) for i in range(n) for k in range(m)])
+    top, low = P + N * thick * 0.5, P - N * thick * 0.5
+    V = np.concatenate([top, low])
+    F = np.concatenate([T, T[:, ::-1] + len(P)])
+    NN = np.concatenate([N, -N])
+    return Skin(V, F, NN[F].reshape(-1, 3), np.clip(np.concatenate([K, K]), 0, len(ramp) - 1)[F].ravel(), ramp, 'sail')
