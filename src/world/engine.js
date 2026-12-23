@@ -91,6 +91,8 @@ const SLICE_MS = 10;
 // that reach the frame most. The count never changes, so no shader is ever rebuilt for it.
 const NEAR = 0.05;                                                   // the camera's near plane, and outdoors, where a hundred metres of
 const NEAR_OUT = 0.12;                                               // town share the depth buffer with an inlay 12 mm proud of its paving
+const DOOR_FADE_S = 0.6;                                             // the door's still giving way to the town, seconds
+const DOOR_WAIT_MS = 1500;                                           // a register built for a switch waits this long for its still
 const SPOT_SLOTS = 8;
 const POINT_SLOTS = 6;
 const easeOut = (t) => 1 - (1 - t) ** 3;                           // ctx.tween's curve
@@ -762,6 +764,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     if (room && room !== r) room.gate.live = false;
     settle(r);
     room = r;
+    if (r.door) r.door.k = r.annex && freeTo ? 0 : 1;
     const p = r.palette;
     renderer.toneMappingExposure = p.post.exposure;
     renderer.setClearColor(rig.color(p.ui.bg));
@@ -962,6 +965,15 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       busy = fillPool(room.pool, scores, Math.min(0.05, Math.max(0, (now - poolClock) / 1000)), poolInstant);
       poolInstant = false;
     }
+    // The door's still (hang()): whole on the page, gone in walk mode once the town stands behind it.
+    if (room.door) {
+      const d = room.door;
+      const step = Math.min(0.05, Math.max(0, (now - poolClock) / 1000)) / DOOR_FADE_S;
+      const open = fk > 0 && !!room.annex;
+      d.k = open ? Math.max(1 - fk, d.k - step) : room.annex ? 1 : Math.min(1, d.k + step);
+      d.fade(smooth(d.k));
+      if (d.k !== (open ? 0 : 1)) busy = true;
+    }
     poolClock = now;
     camera.near = NEAR;
     if (room.annex) {
@@ -1114,6 +1126,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       applyRoom(r);
       draw();
       breathing();
+      hung(r);
     }).catch(fail);
   };
   canvas.addEventListener('webglcontextlost', onLost);
@@ -1182,6 +1195,41 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     return r.furnishing;
   }
 
+  // Something crosses the oculus once at each switch (flight.js, its own chunk): a flock, or the dragon. Never under
+  // reduced motion.
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let flight = null;
+  let flights = 0;
+  listeners.mode.add(async () => {
+    const mine = ++flights;
+    flight?.();
+    flight = null;
+    if (calm.matches) return;
+    try {
+      const { fly } = await import('./flight.js');
+      const r = room;
+      const gone = () => mine !== flights || r !== room || !r || disposed || lost;
+      if (gone()) return;
+      const stop = await fly({ THREE, rig, renderer, camera, room: r, sun: sunDir(hour), tween, gone });
+      if (gone()) stop();
+      else flight = stop;
+    } catch (e) {
+      console.warn('world: nothing flew', e);
+    }
+  });
+
+  // What the south door shows until the town stands there (doorway.js, a chunk and one still a register,
+  // fetched once the room is up): r.door, { k, fade }, k how much of it shows (place()). Without it the door is on the sky.
+  async function hang(r) {
+    const { openDoor } = await import('./doorway.js');
+    const door = await openDoor({ THREE, renderer, camera, scene: r.scene, mode: r.mode, url: import.meta.env.BASE_URL + 'world/door-' + r.mode + '.webp', gone: () => r.freed || lost || disposed });
+    if (!door) return;
+    door.k = 0;
+    r.door = door;
+    request();
+  }
+  const hung = (r) => hang(r).catch((e) => console.warn('world: the door shows the sky', e));
+
   const building = {};
   function roomFor(m, { warm: ready = false, ahead = false } = {}) {
     if (rooms[m] && annexOf && !rooms[m].annex) return furnish(rooms[m], pacer(!ahead)).then(() => rooms[m] ?? null);
@@ -1198,6 +1246,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       const r = await buildRoom(renderer, m, { hour, state, yieldEach: pace?.yield, lightPool, tween });
       if (disposed || lost || gen !== generation) return null;          // dropped unfreed: its objects may belong to a lost context
       if (annexOf) await furnish(r, pace);
+      if (pace) await Promise.race([hung(r), new Promise((go) => setTimeout(go, DOOR_WAIT_MS))]);
       if (disposed || lost || gen !== generation) return null;
       if (pace && !(await warm(r, pace, gen))) return null;
       rooms[m] = r;
@@ -1393,6 +1442,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     // A shader that failed while the room was built, or a first frame that threw, was caught by
     // fail() before anyone could listen: the engine is not to be.
     if (failed) throw failed;
+    hung(r);
   } catch (e) {
     dispose();
     throw e;
@@ -1440,6 +1490,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     // the other register is built now, at idle times, and kept until HOLD_MS after the last call.
     prepare() {
       if (disposed || lost || failed || !room) return;
+      if (!calm.matches) import('./flight.js').catch(() => {});         // there by the switch
       clearTimeout(holdTimer);
       holdTimer = setTimeout(() => {
         holdTimer = 0;
