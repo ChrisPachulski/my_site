@@ -20,11 +20,18 @@ export const STANDS = {
 export const WALKS = [
   { name: 'out by the north-west corner and into the fold', from: [-20, 34.6], by: [[-34, 34.6], [-36, 24], [-36, 14.4], [-44, 14.4]] },
   { name: 'all the way round the rotunda', from: [20, 34.6], by: [[33, 34.6], [30, 10], [18, -14], [0, -24], [-18, -14], [-30, 10], [-33, 34.6], [-20, 34.6]] },
-  { name: 'up on to the wall by the gate, along it, and down behind the rotunda', from: [-24, 146], by: [[-23.2, 150.35], [-12.3, 150.35], [-12.6, 151.6], [-62.6, 151.6], [-62.6, -33.6], [17.3, -33.6], [17.3, -32.4], [4, -32.4]], high: 6.52 },
+  { name: 'through the builders\' yard, between the crane, the lodge and the board', from: [-20.5, -20], by: [[-18, -24], [-13, -27.6], [-6, -28.4], [0.8, -28], [4.2, -30.4], [6.8, -24.6], [13, -24]] },
+  { name: 'behind the taverns, past the washing, and in among the vines', from: [-47.4, 36], by: [[-48, 60], [-47.4, 66], [-43.6, 84], [-43.6, 113.8], [-46.15, 113.8]] },
+  { name: 'along the wall and in at a tower\'s guard post', from: [-62.66, 120], by: [[-62.66, 84], [-60.9, 84]], high: 6.52 },
+  { name: 'up on to the wall by the gate, along it, and down behind the rotunda', from: [-24, 146], by: [[-23.2, 150.35], [-12.3, 150.35], [-13.5, 151.66], [-62.6, 151.6], [-62.6, -33.6], [16.5, -33.66], [17.5, -32.3], [4, -32.4]], high: 6.52 },
 ];
 export const STOPS = [
   { name: 'the west wall', from: [-50, 60], to: [-90, 60], held: (s) => s.x > -62 },
   { name: "the wall walk's edge", from: [-40, 151.6], to: [-40, 100], held: (s) => s.z > 151 },
   { name: "the fold's fence", from: [-47, 30], to: [-47, 0], held: (s) => s.z > 22 },
+  { name: "a guard post's boards", from: [-61.2, 84], to: [-40, 84], held: (s) => s.x < -59.5 },
+  { name: 'the crane', from: [-14.5, -20], to: [-7.5, -23.8], held: (s) => s.x < -9.5 },
+  { name: 'the sheets on the line', from: [-48.5, 61.6], to: [-38, 61.6], held: (s) => s.x < -45.2 },
+  { name: "the vines' wall", from: [-43, 106], to: [-60, 106], held: (s) => s.x > -45.4 },
   { name: "the rotunda's back", from: [0, -28], to: [0, 0], held: (s) => s.z < -15.8 },
 ];
