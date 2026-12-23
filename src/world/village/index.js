@@ -258,7 +258,7 @@ export async function createVillage(engine) {
         landed: here?.landed() ?? [],
         waiting: here?.waiting() ?? {},                             // what stands for each district that is not in yet
         visible: here?.shown() ?? null,
-        figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, tris: f.mesh.geometry.drawRange.count / 3 })) ?? [],
+        figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, tris: Math.min(f.mesh.geometry.index.count, f.mesh.geometry.drawRange.count) / 3 })) ?? [],
         still: here?.still ?? null,
       };
     },
@@ -647,7 +647,7 @@ async function build(ctx, world) {
       sight(meshes, eye, out ? null : planes, camera, renderer.getSize(size).y);
       for (const f of figures) if (f.box.h) f.show(eye, out ? sight.behind(f.around(), eye) : !inCone(rel.subVectors(f.mesh.position, eye), 2.4));
       const drawn = meshes.filter((m) => m.visible && !m.userData.soft);
-      for (const m of drawn) m.userData.near = m.userData.chunks[0].near + (m.userData.sort === 'cards' ? 1e3 : 0);
+      for (const m of drawn) m.userData.near += m.userData.sort === 'cards' ? 1e3 : 0;
       drawn.sort((p, q) => p.userData.near - q.userData.near).forEach((m, i) => { m.renderOrder = -11 + (i / drawn.length) * 0.4; });
     }
     for (const m of blinds) m.visible = !out;

@@ -29,9 +29,8 @@ const CREASE = (shade) => 1 - 0.62 * (1 - shade);                    // the bake
 const TONE = 128;                                                    // COLOR_0's third byte: a piece of no tone of its own
 const UNIT = 1000;                                                   // vlOwn is in millimetres
 
-// A geometry's numbers as floats, once.
-const known = new WeakMap();
-function numbers(geometry) {
+// A geometry's numbers as floats, once a bundle.
+function numbers(geometry, known) {
   if (known.has(geometry)) return known.get(geometry);
   const { position, normal, color } = geometry.attributes;
   const n = position.count;
@@ -40,10 +39,16 @@ function numbers(geometry) {
   const C = new Float32Array(n * 4);
   const four = color?.itemSize === 4;
   for (let i = 0; i < n; i += 1) {
-    P.set([position.getX(i), position.getY(i), position.getZ(i)], i * 3);
-    N.set([normal.getX(i), normal.getY(i), normal.getZ(i)], i * 3);
-    if (four) C.set([color.getX(i), color.getY(i), color.getZ(i), color.getW(i)], i * 4);
-    else C.set([color ? color.getX(i) : 1, 1, TONE / 255, 0], i * 4);
+    P[i * 3] = position.getX(i);
+    P[i * 3 + 1] = position.getY(i);
+    P[i * 3 + 2] = position.getZ(i);
+    N[i * 3] = normal.getX(i);
+    N[i * 3 + 1] = normal.getY(i);
+    N[i * 3 + 2] = normal.getZ(i);
+    C[i * 4] = color ? color.getX(i) : 1;
+    C[i * 4 + 1] = four ? color.getY(i) : 1;
+    C[i * 4 + 2] = four ? color.getZ(i) : TONE / 255;
+    C[i * 4 + 3] = four ? color.getW(i) : 0;
   }
   const I = geometry.index ? geometry.index.array : Uint32Array.from({ length: n }, (_, i) => i);
   const out = { n, P, N, C, I, four };
@@ -63,15 +68,20 @@ function half(v) {
 const { fround } = Math;
 const seedOf = (x, y, z) => { const v = fround(fround(Math.sin(fround(fround(fround(Math.floor(x * 16 + 0.5) * fround(12.9898)) + fround(Math.floor(y * 16 + 0.5) * fround(37.719))) + fround(Math.floor(z * 16 + 0.5) * fround(78.233))))) * fround(4375.85)); return v - Math.floor(v); };
 
+function drop() {
+  this.array = new this.array.constructor(0);
+}
+
 export function makeBundle({ THREE }, { cards = false, whole: plain = false } = {}) {
   const items = [];
+  const known = new Map();
   let verts = 0;
   let corners = 0;
   let trees = 0;
   return {
     size: () => corners / 3,
     add(mesh, matrix, paint, o = {}) {
-      const data = numbers(mesh.geometry);
+      const data = numbers(mesh.geometry, known);
       items.push({ data, matrix: matrix.elements.slice(), paint, kind: KIND.all, soft: 0.68, ...o });
       verts += data.n;
       corners += data.I.length;
@@ -103,8 +113,6 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           found.set(key, c);
           chunks.push({ who: it.who, kind: it.kind, vast: !!it.vast, flat: !!it.flat, count: 0, once: it.tree ? it.data.once : 0, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], levels: [] });
         }
-        chunks[c].count += 3;
-        if (cards && !it.tree && !it.card) chunks[c].once += 3;
         return c;
       };
       // Every card once, then every card again; and among those of one laying no order, so that half of them are half of every bush.
@@ -142,12 +150,17 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         }
         for (let i = 0; i < data.n; i += 1) {
           const k = o + i;
-          const [x, y, z] = [data.P[i * 3], data.P[i * 3 + 1], data.P[i * 3 + 2]];
+          const x = data.P[i * 3];
+          const y = data.P[i * 3 + 1];
+          const z = data.P[i * 3 + 2];
           P[k * 3] = m[0] * x + m[4] * y + m[8] * z + m[12];
           P[k * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
           P[k * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
-          if (up) N.set(up, k * 4);
-          else {
+          if (up) {
+            N[k * 4] = up[0];
+            N[k * 4 + 1] = up[1];
+            N[k * 4 + 2] = up[2];
+          } else {
             const a = data.N[i * 3] / l0;
             const b = data.N[i * 3 + 1] / l1;
             const c = data.N[i * 3 + 2] / l2;
@@ -182,22 +195,45 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           S[k * 2] = seed;
           S[k * 2 + 1] = 32768;
           if (it.sown) {
-            O.set([(data.C[i * 4 + 1] - 0.5) * UNIT, 0, UNIT / 2, UNIT / 2], k * 4);
+            O[k * 4] = (data.C[i * 4 + 1] - 0.5) * UNIT;
+            O[k * 4 + 2] = O[k * 4 + 3] = UNIT / 2;
             S[k * 2] = data.K[i * 2 + 1] * 65535;
             S[k * 2 + 1] = data.K[i * 2] * 65535;
           } else if (it.own) {
-            O.set([x * wide * UNIT, z * deep * UNIT, (wide / 2) * UNIT, (deep / 2) * UNIT], k * 4);
+            O[k * 4] = x * wide * UNIT;
+            O[k * 4 + 1] = z * deep * UNIT;
+            O[k * 4 + 2] = (wide / 2) * UNIT;
+            O[k * 4 + 3] = (deep / 2) * UNIT;
             S[k * 2 + 1] = Math.min(1, Math.max(0, y)) * 65535;
           }
           whose[k] = id;
         }
-        for (let i = 0; i < data.I.length; i += 3) {
-          const [a, b, c] = [o + data.I[i], o + data.I[i + 1], o + data.I[i + 2]];
+        // One of many is of the chunk it stands in, whole; a wall is cut up, a triangle at a time.
+        const one = it.own || it.tree || it.who ? chunkAt(it, m[12], m[14]) : -1;
+        let same = -1;
+        let [cx, cz] = [Infinity, Infinity];
+        const side = it.vast ? SIDE.vast : cards ? SIDE.cards : SIDE.solid;
+        for (let i = 0; i < data.I.length; i += 3, e += 3) {
+          const a = o + data.I[i];
+          const b = o + data.I[i + 1];
+          const c = o + data.I[i + 2];
           I[e] = a;
           I[e + 1] = b;
           I[e + 2] = c;
-          of[e / 3] = chunkAt(it, (P[a * 3] + P[b * 3] + P[c * 3]) / 3, (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3);
-          e += 3;
+          let at = one;
+          if (one < 0) {
+            const x = (P[a * 3] + P[b * 3] + P[c * 3]) / 3;
+            const z = (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3;
+            const [gx, gz] = [Math.floor(x / side), Math.floor(z / side)];
+            if (gx !== cx || gz !== cz) {
+              [cx, cz] = [gx, gz];
+              same = chunkAt(it, x, z);
+            }
+            at = same;
+          }
+          of[e / 3] = at;
+          chunks[at].count += 3;
+          if (cards && !it.tree && !it.card) chunks[at].once += 3;
         }
         o += data.n;
         since += data.n;
@@ -233,6 +269,8 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         }
         c.fill += 3;
       }
+      items.length = 0;
+      known.clear();
       await pace();
       const more = [];
       let far = corners;
@@ -247,12 +285,14 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         const weld = welder(P, N, A, whose);
         for (const c of order.map((i) => chunks[i])) {
           let last = [c.from, c.count];
+          let from = sorted.subarray(c.from, c.from + c.count);
           c.levels.push(last);
-          for (const step of STEP) {
-            const got = weld(sorted, c, step);
+          for (const step of STEP) {                                    // each from the one before: fewer corners to go through every time
+            const got = weld(from, step);
             if (got.length < last[1] * WORTH) {
               more.push(got);
               last = [far, got.length];
+              from = got;
               far += got.length;
             }
             c.levels.push(last);
@@ -282,51 +322,67 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       g.setDrawRange(0, whole);
       g.boundingBox = new THREE.Box3(new THREE.Vector3(...[0, 1, 2].map((j) => Math.min(...chunks.map((c) => c.min[j])))), new THREE.Vector3(...[0, 1, 2].map((j) => Math.max(...chunks.map((c) => c.max[j])))));
       g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-      items.length = 0;
-      return Object.assign(meshOf({ THREE }, g, chunks.map((c) => ({ who: c.who, kind: c.kind, flat: c.flat, box: new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)), levels: c.levels, near: 0, hidden: false })), index.BYTES_PER_ELEMENT, whole, cards), { shades });
+      // The card has its copy: of a wall the places and the index are kept, for whoever asks what stands where (scripts/village/survey.mjs).
+      for (const [name, a] of Object.entries(g.attributes)) if (cards || name !== 'position') a.onUpload(drop);
+      if (cards) g.index.onUpload(drop);
+      return Object.assign(meshOf({ THREE }, g, chunks.map((c) => ({ who: c.who, kind: c.kind, flat: c.flat, box: new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)), levels: c.levels, near: 0, hidden: false, level: 0, asked: -1 })), index.BYTES_PER_ELEMENT, whole, cards), { shades });
     },
   };
 }
 
-// Corners brought together: weld(index, chunk, step) is the chunk's triangles with every corner moved to the first in its cell that faces its way
+// Corners brought together: weld(index, step) is those triangles with every corner moved to the first in its cell that faces its way
 // and is of its finish and its paint, without those that come to nothing.
 function welder(P, N, A, whose) {
   const at = new Uint32Array(P.length / 3);                          // where each corner went, for the pass it was asked in
   const pass = new Uint32Array(P.length / 3);
   let turn = 0;
+  let size = 0;
+  let slot;                                                          // the corner that has a place in the table, the pass it was put there in, and its cell
+  let when;
+  let keys;
   const way = (v) => (v > 42 ? 2 : v < -42 ? 0 : 1);
-  return (index, { from, count }, step) => {
-    turn += 1;
-    const size = 1 << Math.ceil(Math.log2(count * 2 + 2));
-    const slot = new Int32Array(size).fill(-1);
-    const keys = new Int32Array(size * 4);
-    const to = (v) => {
-      if (pass[v] === turn) return at[v];
-      pass[v] = turn;
-      const x = Math.floor(P[v * 3] / step);
-      const y = Math.floor(P[v * 3 + 1] / step);
-      const z = Math.floor(P[v * 3 + 2] / step);
-      const w = way(N[v * 4]) + 3 * way(N[v * 4 + 1]) + 9 * way(N[v * 4 + 2]) + 27 * A[v * 4 + 2] + 6912 * whose[v];
-      let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(w, 40503);
-      h = (h ^ (h >>> 15)) & (size - 1);
-      while (slot[h] >= 0 && (keys[h * 4] !== x || keys[h * 4 + 1] !== y || keys[h * 4 + 2] !== z || keys[h * 4 + 3] !== w)) h = (h + 1) & (size - 1);
-      if (slot[h] < 0) {
-        slot[h] = v;
-        keys[h * 4] = x;
-        keys[h * 4 + 1] = y;
-        keys[h * 4 + 2] = z;
-        keys[h * 4 + 3] = w;
-      }
-      return (at[v] = slot[h]);
-    };
-    const out = [];
-    for (let i = from; i < from + count; i += 3) {
-      const a = to(index[i]);
-      const b = to(index[i + 1]);
-      const c = to(index[i + 2]);
-      if (a !== b && b !== c && c !== a) out.push(a, b, c);
+  function to(v, step, mask) {
+    if (pass[v] === turn) return at[v];
+    pass[v] = turn;
+    const x = Math.floor(P[v * 3] / step);
+    const y = Math.floor(P[v * 3 + 1] / step);
+    const z = Math.floor(P[v * 3 + 2] / step);
+    const w = way(N[v * 4]) + 3 * way(N[v * 4 + 1]) + 9 * way(N[v * 4 + 2]) + 27 * A[v * 4 + 2] + 6912 * whose[v];
+    let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(w, 40503);
+    h = (h ^ (h >>> 15)) & mask;
+    while (when[h] === turn && (keys[h * 4] !== x || keys[h * 4 + 1] !== y || keys[h * 4 + 2] !== z || keys[h * 4 + 3] !== w)) h = (h + 1) & mask;
+    if (when[h] !== turn) {
+      when[h] = turn;
+      slot[h] = v;
+      keys[h * 4] = x;
+      keys[h * 4 + 1] = y;
+      keys[h * 4 + 2] = z;
+      keys[h * 4 + 3] = w;
     }
-    return out;
+    return (at[v] = slot[h]);
+  }
+  return (index, step) => {
+    turn += 1;
+    const wants = 1 << Math.ceil(Math.log2(index.length * 1.5 + 2));
+    if (wants > size) {
+      size = wants;
+      slot = new Uint32Array(size);
+      when = new Uint32Array(size);
+      keys = new Int32Array(size * 4);
+    }
+    const out = new Uint32Array(index.length);
+    let n = 0;
+    for (let i = 0; i < index.length; i += 3) {
+      const a = to(index[i], step, wants - 1);
+      const b = to(index[i + 1], step, wants - 1);
+      const c = to(index[i + 2], step, wants - 1);
+      if (a === b || b === c || c === a) continue;
+      out[n] = a;
+      out[n + 1] = b;
+      out[n + 2] = c;
+      n += 3;
+    }
+    return out.slice(0, n);
   };
 }
 
@@ -360,7 +416,7 @@ export function levelsOf({ THREE }, geometry, steps) {
   const lists = [whole];
   let far = whole.length;
   for (const step of steps) {
-    const got = weld(whole, { from: 0, count: whole.length }, step);
+    const got = weld(whole, step);
     all.push([far, got.length]);
     lists.push(got);
     far += got.length;
