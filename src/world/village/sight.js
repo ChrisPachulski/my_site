@@ -13,6 +13,7 @@ import { GROUND } from './plan.js';
 const SMALL = 600;                                                    // a piece is left out this many times its own size away: a pixel and a half on a screen 1080 tall
 const ROOF = 70;                                                      // metres at which a roof's tiles give way to its slopes in one paint (export_site.py, SKIN), and a house's small things to their boxes (batch.js)
 const THIN = 60;                                                      // and at which a tree has half its cards; at twice that a quarter
+const HIGH = 5;                                                       // up on the wall the whole town's trees are in one view: there from half as far
 const MOVED = 0.05;                                                   // an eye that has gone less than this sees what it saw
 
 export function makeSight({ THREE }, hides, mode) {
@@ -56,12 +57,13 @@ export function makeSight({ THREE }, hides, mode) {
     last.copy(eye);
     count = meshes.length;
     inside = !!planes;
+    const thin = eye.y > HIGH ? THIN / 2 : THIN;
     for (const m of meshes) {
       const b = (m.userData.box ??= m.boundingBox ?? (m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox)));
       const { size, roof, part, cards } = m.userData;
       const near = b.distanceToPoint(eye);
       let seen = !(size && near > size * SMALL) && !((roof || part === 'fine') && near > ROOF) && !(part === 'far' && near <= ROOF);
-      if (cards) m.count = near > THIN * 2 ? cards : near > THIN ? Math.max(cards, m.instanceMatrix.count >> 1) : m.instanceMatrix.count;
+      if (cards) m.count = near > thin * 2 ? cards : near > thin ? Math.max(cards, m.instanceMatrix.count >> 1) : m.instanceMatrix.count;
       if (seen && planes) {
         b.getCenter(c).sub(eye);
         const r = b.min.distanceTo(b.max) / 2;

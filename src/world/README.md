@@ -726,7 +726,7 @@ models are. `village.settled()` resolves once all are in. A piece in the forecou
 the forecourt, so a district's lamps are drawn by the shader alone.
 
 **What is not drawn** (`sight.js`). Outdoors, from the visitor's place: what stands wholly behind a house (`HIDES`, `hides`); what would be a
-few pixels; tile by tile roofs past 70 m, which become their plain slopes; half of each tree's cards past 60 m. The room, through its door, goes
+few pixels; tile by tile roofs past 70 m, which become their plain slopes; half of each tree's cards past 60 m, or past 30 m from up on the wall. The room, through its door, goes
 the same way when a house hides the doorway, and round the back of the rotunda.
 
 **Light.** Fragments outdoors take the engine's lights as the room's stone does, and four things more, all uniforms of
@@ -796,8 +796,8 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
 - `tests/unit/village.test.mjs`: the ground and the companion, and that the models' figures stand where the plan has them, in node.
 
 Measured on the dev server, 2026-12-22, at 2576 x 1079, from `look-back`: 244 draw calls and 926,606 triangles by day, 213 and
-885,014 after hours, the room in the doorway included. The town's other stands take 24 to 231 calls and 0.13 to 1.13 million triangles.
-The whole town's still geometry is 219 meshes by day and 197 by night, 1.44 and 1.25 million triangles as the card lays them. Gzipped, entering by
+885,014 after hours, the room in the doorway included. The town's other stands take 24 to 231 calls and 0.12 to 1.13 million triangles.
+The whole town's still geometry is 230 meshes by day and 199 by night, 1.44 and 1.25 million triangles as the card lays them. Gzipped, entering by
 day fetches 1,964 kB and after hours 2,039 kB (271 kB of either is `detail.webp`); the other three districts, after it, 1,878 and 1,914 kB. The
 builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh no more than it did before the town was opened.
 
