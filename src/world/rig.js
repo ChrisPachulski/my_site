@@ -4,7 +4,7 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, AlwaysDepth, BackSide, Box3, BoxGeometry, BufferAttribute,
   BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry,
-  CylinderGeometry, DepthTexture, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
+  CylinderGeometry, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
   FogExp2, FramebufferTexture, FrontSide, Group, HalfFloatType, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LatheGeometry,
   LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, NormalBlending,
   Object3D, OrthographicCamera, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, PointLight, Points,
@@ -22,7 +22,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 const USED = {
   ACESFilmicToneMapping, AdditiveBlending, AlwaysDepth, BackSide, Box3, BoxGeometry, BufferAttribute,
   BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry,
-  CylinderGeometry, DepthTexture, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
+  CylinderGeometry, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
   FogExp2, FramebufferTexture, FrontSide, Group, HalfFloatType, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LatheGeometry,
   LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, NormalBlending,
   Object3D, OrthographicCamera, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, PointLight, Points,
@@ -402,40 +402,171 @@ export function glow(parent, css, size, x, y, z, opacity = 1) {
 
 // ---- materials ----
 
-// Matte stone in a CSS colour. o.rough, o.env (environment reflection), o.side, o.joints
-// ('wall': coursed blocks on world position, radius for the vertical joints; 'plane': the same on a
-// flat face, along its own x), o.roughVar and o.relief (the finish's roughness swing and relief
-// strength; on by default where there are joints or grain), o.lift ({ color, strength, from }: the
-// room's light reaching in from a point), o.halo
-// ({ color, strength, height, base }: light that rises from the foot of the surface, as the
-// site's panels are lit from underneath), o.halo2 ({ color, strength, height, top }: light that
-// falls from a height, the aurora on the oculus), o.grain (strength of a faint travertine vein;
-// 0, none, by default, so station props are unchanged), o.shade (the halo lights only faces
-// turned down to it, as a cove does), o.footAo (the albedo where the surface meets the floor,
-// occlusion at its foot fading out by 1.1 m) and o.ao (true: the geometry carries baked occlusion as vertex
-// colours).
-const STONE_NOISE = [
-  'float sbHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
-  'float sbNoise(vec3 x) {',
-  '  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);',
-  '  return mix(mix(mix(sbHash(i), sbHash(i + vec3(1, 0, 0)), f.x), mix(sbHash(i + vec3(0, 1, 0)), sbHash(i + vec3(1, 1, 0)), f.x), f.y),',
-  '             mix(mix(sbHash(i + vec3(0, 0, 1)), sbHash(i + vec3(1, 0, 1)), f.x), mix(sbHash(i + vec3(0, 1, 1)), sbHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);',
-  '}',
-].join('\n');
-// The halo terms. With SB_SHADE the rising halo is a light from below (a cove): faces turned down
-// take it, faces turned up do not; with baked occlusion both halos darken in the recesses.
+// Four small tiling maps (src/world/stone.webp, scripts/room-stone-maps.py), one a channel: brightness and height
+// together, about one half. Every surface samples them in world space, so nothing needs UVs and no two walls are
+// alike. loadStone() is awaited before a room is built; without the file every spot is the middle grey.
+const STONE_PX = 512;
+const grey = () => new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1);
+export const STONE_MAPS = { value: grey() };                         // one uniform, shared by every material that reads it
+let stoneLoad = null;
+export function loadStone() {
+  return stoneLoad ??= (async () => {
+    const res = await fetch(new URL('./stone.webp', import.meta.url));
+    if (!res.ok) throw new Error('stone.webp ' + res.status);
+    const n = STONE_PX * STONE_PX;
+    const c = document.createElement('canvas');
+    c.width = STONE_PX;
+    c.height = STONE_PX * 4;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(await createImageBitmap(await res.blob()), 0, 0);
+    const from = g.getImageData(0, 0, STONE_PX, STONE_PX * 4).data;
+    const to = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i += 1) for (let k = 0; k < 4; k += 1) to[i * 4 + k] = from[(i + k * n) * 4];
+    const t = new THREE.DataTexture(to, STONE_PX, STONE_PX);
+    t.wrapS = t.wrapT = 1000;                                        // three's RepeatWrapping
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = 1008;                                              // and its LinearMipmapLinearFilter
+    t.generateMipmaps = true;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    STONE_MAPS.value = t;
+  })().catch((e) => console.info('world: the room goes without its stone maps', e));
+}
+
+// What a surface is made of: the map it reads, the one laid fine over it (the same when absent), a tile's size in metres [along, up], how far the map swings the paint
+// (amp), how high it stands in metres (high), its roughness and how far that swings, and metal.
+const FINISH = {
+  travertine: { map: [0.62, 0, 0, 0.38], fine: [0, 0, 0.3, 0.7], tile: [4.6, 1.7], amp: 0.52, high: 0.0022, rough: 0.92, swing: 0.2 },
+  basalt: { map: [0, 0.75, 0, 0.25], fine: [0, 0.4, 0, 0.6], tile: [2.6, 2.1], amp: 0.95, high: 0.0022, rough: 0.86, swing: 0.26 },
+  marble: { map: [0, 1, 0, 0], tile: [1.25, 1.25], amp: 0.75, high: 0, rough: 0.3, swing: 0.08 },
+  granite: { map: [0, 0, 1, 0], tile: [0.6, 0.6], amp: 0.8, high: 0.0006, rough: 0.45, swing: 0.12 },
+  plaster: { map: [0, 0, 0, 1], tile: [2.3, 2.3], amp: 0.6, high: 0.004, rough: 0.95, swing: 0.1 },
+  bronze: { map: [0, 0, 0, 1], fine: [0, 0, 1, 0], tile: [0.7, 0.7], amp: 0.8, high: 0.0004, rough: 0.42, swing: 0.3, metal: 1 },
+  wood: { map: [1, 0, 0, 0], tile: [1.6, 0.17], amp: 0.6, high: 0.0006, rough: 0.6, swing: 0.2 },
+};
+
+// Stone (or bronze, or wood) in a CSS colour. o.finish is a FINISH by name (when absent, travertine for a pale colour and basalt for a dark one); o.amp, o.tile and
+// o.high override its numbers, and o.upright runs its bed (or a plank's grain) up the piece. o.rough, o.env (environment
+// reflection), o.side, o.joints ('wall': coursed blocks round the drum; 'plane': the same on a flat face, along its own
+// x) of o.course by o.block metres, o.jointDepth how dark the joint is; o.wrap ('dome': laid on the dome's own sphere);
+// o.roughVar and o.relief scale the finish's roughness swing and relief; o.lift ({ color, strength, from }: the room's
+// light reaching in from a point); o.halo ({ color, strength, height, base }: light that rises from the foot of the
+// surface, as the site's panels are lit from underneath); o.halo2 ({ color, strength, height, top }: light that falls
+// from a height, the aurora on the oculus); o.grain (over 0: the big faces of the room, which also take the stains and
+// streaks of age, o.age); o.shade (the halo lights only faces turned down to it, as a cove does); o.footAo (the albedo
+// where the surface meets the floor, fading out by 1.1 m) and o.ao (true: the geometry carries baked occlusion as
+// vertex colours).
+export const STONE_GLSL = `
+uniform sampler2D sbMaps;
+float sbH2(vec2 p) { vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
+float sbN2(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(sbH2(i), sbH2(i + vec2(1.0, 0.0)), f.x), mix(sbH2(i + vec2(0.0, 1.0)), sbH2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float sbF2(vec2 p) { return 0.6 * sbN2(p) + 0.28 * sbN2(p * 2.17 + 7.1) + 0.12 * sbN2(p * 4.6 + 3.7); }
+// A map at p, in tiles, and over it another (fine) at a size that shares no repeat: above nought brighter and higher. sbRise is how much
+// it climbs to the next pixel along and up the screen, asked for only where it would show (near).
+vec2 sbRise = vec2(0.0);
+float sbMap(vec4 which, vec4 fine, vec2 p, vec2 dx, vec2 dy, float near) {
+  float a = dot(textureGrad(sbMaps, p, dx, dy), which);
+  if (near > 0.0) sbRise = vec2(dot(textureGrad(sbMaps, p + dx, dx, dy), which), dot(textureGrad(sbMaps, p + dy, dx, dy), which)) - a;
+  return 0.75 * (a - 0.5) + 0.5 * (dot(textureGrad(sbMaps, p * 3.17 + 0.37, dx * 3.17, dy * 3.17), fine) - 0.5);
+}
+// How much of a pixel px wide a line covers whose half width is w, d from its middle. Far off it keeps a share, so
+// courses still read across the room.
+float sbLineAt(float d, float w, float px) { return clamp((w - d) / px + 0.5, 0.0, 1.0) * min(1.0, 2.6 * w / px + 0.16); }
+// The normal n bent by a height whose rise to the next pixel along and up the screen is d (Mikkelsen's bump mapping).
+vec3 sbBend(vec3 pos, vec3 n, vec2 d, float face) {
+  vec3 dpx = dFdx(pos); vec3 dpy = dFdy(pos);
+  vec3 r1 = cross(dpy, n); vec3 r2 = cross(n, dpx);
+  float det = dot(dpx, r1) * face;
+  return normalize(abs(det) * n - sign(det) * (d.x * r1 + d.y * r2));
+}`;
+// The surface, worked out where the paint is mixed: sbK the paint's multiplier, sbSlope the relief, sbGloss the
+// change of roughness. sbWrap: 0 any piece, 1 round the drum, 2 a flat face's own x, 3 the dome.
+const SURFACE = `
+vec3 sbK = vec3(1.0); vec2 sbSlope = vec2(0.0); float sbGloss = 0.0; float sbEdge = 0.0;
+vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_FrontFacing ? 1.0 : -1.0);
+{
+  vec3 q = vSbWorld; vec3 qx = dFdx(q); vec3 qy = dFdy(q);
+  float px = max(length(qx), length(qy)) + 1e-5;
+  float near = 1.0 - smoothstep(0.008, 0.028, px);
+  float mid = 1.0 - smoothstep(0.02, 0.10, px);
+  vec2 u; vec2 ux; vec2 uy;
+  if (sbWrap > 2.5) {
+    float r = length(q.xz); vec2 t = vec2(-q.z, q.x) / max(r, 0.01);
+    vec2 s = vec2(q.x, q.z) / max(r, 0.01);
+    u = vec2(atan(q.x, -q.z) * 9.0, atan(q.y - 10.0, r) * 10.0);
+    ux = vec2(dot(qx.xz, t) * 9.0 / max(r, 0.5), length(vec2(dot(qx.xz, s), qx.y))); uy = vec2(dot(qy.xz, t) * 9.0 / max(r, 0.5), length(vec2(dot(qy.xz, s), qy.y)));
+  } else if (abs(sbGn.y) > 0.7) { u = q.xz; ux = qx.xz; uy = qy.xz; }
+  else {
+    // Along the face: its yaw to the nearest sixteenth of a turn, so a flat face is laid true and a round one in facets.
+    float yaw = sbWrap > 0.5 && sbWrap < 1.5 ? atan(q.x, q.z) : floor(atan(sbGn.x, sbGn.z) / 0.3926991 + 0.5) * 0.3926991;
+    vec2 t = vec2(cos(yaw), -sin(yaw));
+    u = vec2(sbWrap > 1.5 ? vSbLocal.x : sbWrap > 0.5 ? atan(q.x, -q.z) * 13.0 : dot(q.xz, t), q.y);
+    ux = vec2(dot(qx.xz, t), qx.y); uy = vec2(dot(qy.xz, t), qy.y);
+  }
+  float id = 0.5; vec2 own = vec2(0.0);
+  if (sbCourse > 0.0 && abs(sbGn.y) < 0.7) {
+    float row = floor(u.y / sbCourse);
+    float x = u.x / sbBlock + 0.5 * mod(row, 2.0);
+    vec2 f = vec2(fract(x) * sbBlock, fract(u.y / sbCourse) * sbCourse);
+    vec2 e = min(f, vec2(sbBlock, sbCourse) - f);
+    id = sbH2(vec2(floor(x), row) + 3.0);
+    own = vec2(id * 17.3, fract(id * 7.7) * 9.1);
+    float d = min(e.x, e.y) + (sbN2(u * 9.0) - 0.5) * 0.005 * mid;                             // the arris is worn, not ruled
+    d -= 0.03 * step(0.70, fract(id * 91.0)) * (1.0 - smoothstep(0.02, 0.07, length(e) + 0.02 * sbN2(u * 31.0))) * mid;   // and here and there a corner is gone
+    sbEdge = sbLineAt(max(d, 0.0), 0.0032, px);
+    sbK *= (1.0 - sbJoint * 2.6 * sbEdge) * (1.0 - sbJoint * 0.9 * exp(-max(d, 0.0) / 0.028) * mid);
+    sbK *= 1.0 + sbTone * (id - 0.5);
+    sbK *= mix(vec3(1.022, 1.0, 0.965), vec3(0.982, 1.0, 1.03), fract(id * 5.3));                // no two blocks from one bed
+    float h = 0.006 * smoothstep(0.0, 0.012, d);
+    sbSlope += near * vec2(dFdx(h), dFdy(h));
+  }
+  vec2 tile = sbUpright > 0.5 ? sbTile.yx : sbTile;
+  vec2 m = u / tile; vec2 mx = ux / tile; vec2 my = uy / tile;
+  if (sbUpright > 0.5) { m = m.yx; mx = mx.yx; my = my.yx; }
+  float g = sbMap(sbWhich, sbFine, m + own, mx, my, near);
+  sbSlope += sbRelief * sbHigh * near * sbRise;
+  sbK *= max(vec3(0.0), 1.0 + sbAmp * g * mix(vec3(1.0), vec3(0.86, 1.0, 1.22), sbWarm));        // the dark of a bed is warmer than its light
+  sbGloss = sbRoughVar * (-1.6 * g + (id - 0.5) * 0.5) + 0.3 * sbEdge;
+  if (sbAge > 0.0) {
+    // Age, the same for every big face: broad stains, dust and damp at its foot, and water run down from what stands over it.
+    float broad = sbF2(u * vec2(0.33, 0.41) + 11.0);
+    sbK *= mix(vec3(1.0 - 0.30 * sbAge, 1.0 - 0.33 * sbAge, 1.0 - 0.38 * sbAge), vec3(1.0 + 0.05 * sbAge), smoothstep(0.24, 0.66, broad));
+    if (abs(sbGn.y) < 0.7) {
+      float run = sbN2(vec2(u.x * 3.4, u.y * 0.22)) * 0.65 + sbN2(vec2(u.x * 11.0, u.y * 0.5)) * 0.35;
+      sbK *= 1.0 - 0.42 * sbAge * smoothstep(0.50, 0.78, run) * (smoothstep(6.4, 9.3, q.y) * step(q.y, 10.0) + 0.8 * smoothstep(3.0, 4.15, q.y) * step(q.y, 4.25));
+      sbK *= 1.0 - 0.55 * sbAge * exp(-max(q.y, 0.0) / 0.22) * (0.45 + 0.9 * sbN2(u * vec2(2.3, 7.0)));
+    }
+  }
+  sbK *= mix(sbFoot, 1.0, smoothstep(0.0, 1.1, q.y));
+  #ifdef USE_COLOR
+  sbK *= mix(vec3(1.0), vColor.rgb, sbDeep);                                                    // the baked shade, deepened where the light is broad
+  #endif
+  diffuseColor.rgb *= sbK;
+}`;
+// The halo terms. The light stands at the surface's foot, so it rakes: what faces down to it takes most, what
+// faces up least, and the relief shows in it. With SB_SHADE it is a cove's: only faces turned down take it. With baked
+// occlusion both halos darken in the recesses.
 const HALO = [
-  'vec3 sbH = sbHalo * exp(-max(vSbWorld.y - sbHaloBase, 0.0) / sbHaloHeight);',
-  'vec3 sbH2 = sbHalo2 * exp(-max(sbHalo2Top - vSbWorld.y, 0.0) / sbHalo2Height);',
+  '{',
+  'float sbUp = max(vSbWorld.y - sbHaloBase, 0.0);',
+  'vec3 sbNw = inverseTransformDirection(normal, viewMatrix);',
+  'vec3 sbSkin = sbK;',
+  'vec3 sbH = sbHalo * (exp(-sbUp / sbHaloHeight) + sbHaloNear * exp(-sbUp / 0.16) + 0.5 * sbHaloNear * exp(-sbUp / 0.5));',
+  'vec3 sbH2_ = sbHalo2 * exp(-max(sbHalo2Top - vSbWorld.y, 0.0) / sbHalo2Height);',
   '#ifdef SB_SHADE',
-  '  vec3 sbN = inverseTransformDirection(normal, viewMatrix);',
-  '  sbH *= clamp(0.3 - 1.1 * sbN.y, 0.0, 1.0);',
+  '  sbH *= clamp(0.3 - 1.1 * sbNw.y, 0.0, 1.0);',
+  '#else',
+  '  sbH *= clamp(1.0 - 0.72 * sbGn.y, 0.2, 1.5) * clamp(1.0 + 5.0 * (sbGn.y - sbNw.y), 0.25, 2.2);',
   '#endif',
   '#ifdef USE_COLOR',
   '  vec3 sbAo = vColor.rgb * vColor.rgb;',
-  '  sbH *= sbAo; sbH2 *= sbAo;',
+  '  sbH *= sbAo; sbH2_ *= sbAo;',
   '#endif',
-  'totalEmissiveRadiance += sbH + sbH2;',
+  'totalEmissiveRadiance += (sbH + sbH2_) * sbSkin * sbSkin;',
+  '}',
   // The lift: the room's light reaching into a recess from a point (o.lift.from), on the surface's
   // bent normal and through its joints and grain, falling off with distance, so a bay reads as a
   // volume, deeper toward its back, with its stone's relief, not as a flat glow.
@@ -449,87 +580,74 @@ const HALO = [
   '}',
   '#endif',
 ].join('\n');
-// A surface's relief as a bent normal: pos is the view-space position, n the normal, h a height in
-// metres, face three's faceDirection. Screen-space derivatives (Mikkelsen's bump mapping, as
-// three's bumpmap does with a texture), so any procedural height can be used. Shared with the floor.
-export const RELIEF = [
-  'vec3 sbBump(vec3 pos, vec3 n, float h, float face) {',
-  '  vec3 dpx = dFdx(pos); vec3 dpy = dFdy(pos);',
-  '  vec3 r1 = cross(dpy, n); vec3 r2 = cross(n, dpx);',
-  '  float det = dot(dpx, r1) * face;',
-  '  vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);',
-  '  return normalize(abs(det) * n - grad);',
-  '}',
-].join('\n');
+const WRAP = { wall: 1, plane: 2, dome: 3 };
 export function stone(css, o = {}) {
+  const paint = color(css);
+  const dark = 0.21 * paint.r + 0.72 * paint.g + 0.07 * paint.b < 0.12;
+  const f = FINISH[o.finish ?? (o.shade ? 'plaster' : dark ? 'basalt' : 'travertine')];  // the dome is poured, not laid; a dark stone is no travertine
+  const rough = o.rough ?? f.rough;
   const material = new THREE.MeshStandardMaterial({
-    color: color(css),
-    roughness: o.rough ?? 0.92,
-    metalness: 0,
+    color: paint,
+    roughness: rough,
+    metalness: o.metal ?? f.metal ?? 0,
     envMapIntensity: o.env ?? 1,
     side: o.side ?? THREE.FrontSide,
     vertexColors: !!o.ao,
   });
-  const grain = o.grain ?? 0;
-  if (!o.joints && !o.halo && !o.halo2 && !o.lift && !grain && !o.footAo) return material;
-  // Surfaces with joints or grain also get their finish: roughness that varies with the stone and
-  // is matte in the joints, and a fine relief (the pits, the strata, the joints' bevel) bent into
-  // the normal from screen derivatives, so light rakes across it. No textures; the relief fades out
-  // where a pixel covers more than a few centimetres, so it never shimmers at a distance.
-  const finish = !!(o.joints || grain);
+  const big = (o.grain ?? 0) > 0 || !!o.joints;                      // a face of the room itself, not a prop
+  const smooth = Math.min(1, Math.max(0.25, (rough - 0.15) / 0.4));  // what is polished or glazed shows less of its bed
   const uniforms = {
+    sbWhich: { value: new THREE.Vector4(...f.map) },
+    sbFine: { value: new THREE.Vector4(...(f.fine ?? f.map)) },
+    sbTile: { value: new THREE.Vector2(...(o.tile ?? f.tile)) },
+    sbUpright: { value: o.upright ? 1 : 0 },
+    sbAmp: { value: (o.amp ?? f.amp) * (o.finish ? 1 : smooth) },
+    sbWarm: { value: o.finish === 'bronze' ? 0 : 0.6 },
+    sbHigh: { value: o.high ?? f.high },
+    sbWrap: { value: WRAP[o.wrap ?? (o.shade ? 'dome' : o.joints)] ?? 0 },
+    sbAge: { value: o.age ?? (big ? 0.55 : 0) },
+    sbTone: { value: o.tone ?? 0.24 },
+    sbDeep: { value: o.deep ?? 0.35 },
     sbHalo: { value: o.halo ? color(o.halo.color, o.halo.strength ?? 1) : new THREE.Color(0, 0, 0) },
     sbHaloHeight: { value: o.halo?.height ?? 1.2 },
     sbHaloBase: { value: o.halo?.base ?? 0 },
+    sbHaloNear: { value: o.halo?.near ?? (o.halo && !o.shade && !o.halo.base && (o.halo.height ?? 1.2) < 10 ? 1.7 : 0) },
     sbHalo2: { value: o.halo2 ? color(o.halo2.color, o.halo2.strength ?? 1) : new THREE.Color(0, 0, 0) },
     sbHalo2Height: { value: o.halo2?.height ?? 1.2 },
     sbHalo2Top: { value: o.halo2?.top ?? 17 },
-    sbCourse: { value: o.course ?? 1.6 },
+    sbCourse: { value: o.joints ? o.course ?? 1.6 : 0 },
     sbBlock: { value: o.block ?? 3.2 },
     sbJoint: { value: o.jointDepth ?? 0.22 },
-    sbGrain: { value: grain },
     sbFoot: { value: o.footAo ?? 1 },
-    sbRoughVar: { value: o.roughVar ?? (finish ? 0.22 : 0) },
-    sbRelief: { value: o.relief ?? (finish ? 1 : 0) },
+    sbRoughVar: { value: o.roughVar ?? f.swing },
+    sbRelief: { value: o.relief ?? (big ? 1 : 0.5) },
     sbLift: { value: o.lift ? color(o.lift.color, o.lift.strength ?? 1) : new THREE.Color(0, 0, 0) },
     sbLiftFrom: { value: new THREE.Vector3(...(o.lift?.from ?? [0, 6, 0])) },
   };
   material.userData.uniforms = uniforms;
   material.defines = { ...(o.shade ? { SB_SHADE: '' } : {}), ...(o.lift ? { SB_LIFT: '' } : {}) };
-  material.customProgramCacheKey = () => 'sbstone3-' + (o.joints ?? 'none') + (o.shade ? '-shade' : '') + (o.lift ? '-lift' : '');
+  material.customProgramCacheKey = () => 'sbstone4';                 // the defines are in three's own key
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, { sbMaps: STONE_MAPS });      // not in userData: it outlives the room that is freed
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;\nvarying vec3 vSbLocal;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvSbWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSbLocal = transformed;');
-    // Coursed blocks: 'wall' runs the blocks round the drum (arc length on world position); 'plane'
-    // lays them along a flat face's own x, for the bays' straight walls. Courses are on world y.
-    const along = o.joints === 'plane' ? 'vSbLocal.x' : 'atan(vSbWorld.x, -vSbWorld.z) * length(vSbWorld.xz)';
-    const joints = o.joints ? [
-      '{',
-      '  float ang = ' + along + ';',
-      '  float row = floor(vSbWorld.y / sbCourse);',
-      '  float jy = abs(fract(vSbWorld.y / sbCourse + 0.5) - 0.5) * sbCourse;',
-      '  float jx = abs(fract(ang / sbBlock + 0.5 * mod(row, 2.0) + 0.5) - 0.5) * sbBlock;',
-      '  float wy = fwidth(vSbWorld.y) * 1.2 + 0.006;',
-      '  float wx = fwidth(ang) * 1.2 + 0.006;',
-      '  sbLine = max(1.0 - smoothstep(0.0, wy, jy), 1.0 - smoothstep(0.0, wx, jx));',
-      '  sbSlab = fract(sin(dot(vec2(floor(ang / sbBlock + 0.5 * mod(row, 2.0)), row), vec2(12.9898, 78.233))) * 43758.5453);',
-      '  diffuseColor.rgb *= (1.0 - sbJoint * sbLine) * (0.94 + 0.12 * sbSlab);',
-      '}',
-    ].join('\n') : '';
-    // Travertine: faint strata (stretched along y) and a finer pitting, both on world position.
-    const vein = [
-      'sbStrata = sbNoise(vSbWorld * vec3(0.9, 6.5, 0.9)) - 0.5;',
-      'sbPits = sbNoise(vSbWorld * vec3(7.0, 19.0, 7.0)) - 0.5;',
-      'diffuseColor.rgb *= 1.0 + sbGrain * (sbStrata * 1.1 + sbPits * 0.5);',
-      'diffuseColor.rgb *= mix(sbFoot, 1.0, smoothstep(0.0, 1.1, vSbWorld.y));',
-    ].join('\n');
+      .replace('#include <project_vertex>', `#include <project_vertex>
+vSbLocal = transformed;
+vec4 sbAt = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+sbAt = instanceMatrix * sbAt;
+#endif
+vSbWorld = (modelMatrix * sbAt).xyz;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;\nvarying vec3 vSbLocal;\nuniform vec3 sbHalo; uniform float sbHaloHeight; uniform float sbHaloBase; uniform vec3 sbHalo2; uniform float sbHalo2Height; uniform float sbHalo2Top; uniform float sbCourse; uniform float sbBlock; uniform float sbJoint; uniform float sbGrain; uniform float sbFoot; uniform float sbRoughVar; uniform float sbRelief; uniform vec3 sbLift; uniform vec3 sbLiftFrom;\n' + STONE_NOISE + '\n' + RELIEF)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat sbLine = 0.0; float sbSlab = 0.5; float sbStrata = 0.0; float sbPits = 0.0;\n' + joints + '\n' + vein)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + sbRoughVar * (sbStrata * 0.7 + sbPits * 0.6 + (sbSlab - 0.5) * 0.6) + sbRoughVar * sbLine, 0.12, 1.0);')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (sbRelief > 0.0) {\n  float sbFade = 1.0 - smoothstep(0.006, 0.03, length(fwidth(vSbWorld)));\n  normal = sbBump(-vViewPosition, normal, sbRelief * sbFade * (sbPits * 0.003 + sbStrata * 0.002 - sbLine * 0.004), faceDirection);\n}')
+      .replace('#include <common>', `#include <common>
+varying vec3 vSbWorld; varying vec3 vSbLocal;
+uniform vec4 sbWhich; uniform vec4 sbFine; uniform vec2 sbTile; uniform float sbUpright; uniform float sbAmp; uniform float sbWarm; uniform float sbHigh; uniform float sbWrap; uniform float sbAge; uniform float sbTone; uniform float sbDeep;
+uniform vec3 sbHalo; uniform float sbHaloHeight; uniform float sbHaloBase; uniform float sbHaloNear; uniform vec3 sbHalo2; uniform float sbHalo2Height; uniform float sbHalo2Top;
+uniform float sbCourse; uniform float sbBlock; uniform float sbJoint; uniform float sbFoot; uniform float sbRoughVar; uniform float sbRelief; uniform vec3 sbLift; uniform vec3 sbLiftFrom;
+${STONE_GLSL}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + SURFACE)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + sbGloss, 0.08, 1.0);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = sbBend(-vViewPosition, normal, sbSlope, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + HALO);
   };
   return material;

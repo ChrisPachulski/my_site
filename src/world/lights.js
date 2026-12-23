@@ -17,7 +17,7 @@ import { SUN, sunHit } from './sky.js';
 // angle and penumbra. shadow marks the card's two side lights.
 const bay = (role, extra = []) => [
   { kind: 'spot', role, pos: [0, 4.05, -0.3], target: [0, 0.4, -2.3], intensity: 45, angle: 0.78, penumbra: 0.9, distance: 14 },
-  { kind: 'point', role, pos: [0, 0.6, -2.6], intensity: 4, distance: 5 },
+  { kind: 'point', role, pos: [0, 1.7, -2.2], intensity: 11, distance: 6 },           // what the lit things in the bay give its own stone
   ...extra,
 ];
 export const HERO = {
@@ -65,6 +65,22 @@ export function buildLights(ctx, overrides = {}) {
   const lantern = new THREE.PointLight(color(L.lanternColor), 0, L.lanternReach, 2);
   lantern.name = 'walk-lantern';
   group.add(lantern);
+
+  // The sky's own light, in both registers: it falls from the oculus on everything that can see it, and what stands in its
+  // way (the gallery, a cornice, a lintel, a table) shades what is under it. It is most of what models the room.
+  const S = L.sky;
+  const sky = new THREE.SpotLight(color(S.color), S.strength, S.reach, S.angle, 0.16, 2);
+  sky.position.set(0, ROOM.oculus.y - 0.7, 0);
+  sky.target.position.set(0, 0, 0);
+  sky.castShadow = true;
+  sky.shadow.mapSize.set(1024, 1024);
+  sky.shadow.camera.near = 1.5;
+  sky.shadow.bias = -0.0012;
+  sky.shadow.normalBias = 0.05;
+  sky.shadow.radius = S.soft;                                        // its map is drawn once, with the room built (mirror.js shadeSky)
+  sky.name = 'sky-light';
+  group.add(sky, sky.target);
+  list.push({ station: 'sky', light: sky });
 
   // The oculus: by night a cool violet pool from the aurora on the seal and the card; by day the
   // sun, a narrow beam whose cone is the oculus itself, casting the card's shadow.

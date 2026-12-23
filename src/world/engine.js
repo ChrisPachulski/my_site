@@ -48,6 +48,7 @@ import { palette } from './palette.js';
 import { buildShell, anchors, frame, ROOM, SLOTS, galleryY, galleryInner } from './shell.js';
 import { buildLights, makeEnvironment } from './lights.js';
 import { createGlow } from './glow.js';
+import { contactMap, createMirror, shadeSky } from './mirror.js';
 import { setHour, sunDir, DEFAULT_HOUR } from './sky.js';
 import { STATIONS, STATION_IDS } from './stations/index.js';
 import { content } from './content.js';
@@ -369,6 +370,7 @@ function disposeRoom(room, keep = null) {
   });
   room.env.userData.target?.dispose();
   room.env.dispose();
+  room.ground.dispose();
   room.glow.dispose();
 }
 
@@ -549,8 +551,14 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
     const scores = (pose) => data.map((d) => lightScore(d, pose));
     pool = { data, spots, points, walkScores: (pose) => data.map((d) => walkScore(d, pose)), rail: poses.map(scores), named: Object.fromEntries(Object.entries(named).map(([k, v]) => [k, scores(v)])), edu: scores(eduPose), table: scores(tablePose), key: '' };
   }
+  // What the floor shows of the room on it (mirror.js): what stands on it shades it, and its polish gives the room back.
+  const floor = shell.parts.floorMesh.material.userData.floor;
+  shadeSky(renderer, scene);
+  const ground = contactMap(renderer, scene);
+  floor.pvContact.value = ground.texture;
+  const mirror = createMirror(renderer, scene, floor, { stand: groups.card.getObjectByName('card-stand'), hide: [groups.card, groups.table] });
   const glow = createGlow(renderer, { strength: p.post.bloom, radius: p.post.bloomRadius });
-  return { mode, palette: p, scene, env, glow, poses, named, eduPose, tablePose, subjects, docs, fitGen: -1, fitted: false, breath, docHide, pool, groups, gate, walkLight: { hemi: lights.hemi, lantern: lights.lantern } };
+  return { ground, mirror, mode, palette: p, scene, env, glow, poses, named, eduPose, tablePose, subjects, docs, fitGen: -1, fitted: false, breath, docHide, pool, groups, gate, walkLight: { hemi: lights.hemi, lantern: lights.lantern } };
 }
 
 // Fill the pool's slots with the lights that score highest for these scores; empty slots go dark.
@@ -1040,6 +1048,8 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       if (advance(now) && room.mode === 'day') renderer.shadowMap.needsUpdate = true;  // the card casts the sun's one shadow and may be moving
       const moving = stepRail(now);
       if (place(now, moving) || moving) driven = true;
+      if (!room.mirror.done) room.mirror.take();
+      room.mirror.place();
       renderer.render(room.scene, camera);
       last = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
       room.glow.render();
@@ -1242,7 +1252,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const pace = ready ? pacer(!ahead) : null;
     const job = (async () => {
       if (pace) await new Promise((go) => setTimeout(go, 0));           // not in the task that asked: a click's page paints first
-      await loadFaces();
+      await Promise.all([loadFaces(), rig.loadStone()]);
       const r = await buildRoom(renderer, m, { hour, state, yieldEach: pace?.yield, lightPool, tween });
       if (disposed || lost || gen !== generation) return null;          // dropped unfreed: its objects may belong to a lost context
       if (annexOf) await furnish(r, pace);
@@ -1306,6 +1316,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     }
     const pending = renderer.shadowMap.needsUpdate;
     renderer.shadowMap.needsUpdate = true;
+    if (!r.mirror.done) r.mirror.take();
     renderer.render(r.scene, camera);
     r.glow.render();
     renderer.shadowMap.needsUpdate = pending;
