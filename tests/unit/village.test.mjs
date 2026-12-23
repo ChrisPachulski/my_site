@@ -6,7 +6,7 @@ import { POSTS, placeSign, postOf, titled } from '../../src/world/village/posts.
 import { CATALOG } from '../../src/lib/catalog.js';
 import { GLOW, PAINT, TOWN } from '../../src/world/village/paint.js';
 import { DOOR, KEEPERS, height, makeGround } from '../../src/world/village/ground.js';
-import { FOLLOW, makeCompanion } from '../../src/world/village/companion.js';
+import { FOLLOW, FRIEND, makeCompanion } from '../../src/world/village/companion.js';
 import { PROJECTS } from '../../src/content/projects.js';
 
 const BODY = 0.305;                                                  // walk.js CLEAR
@@ -82,12 +82,87 @@ test('while the visitor stands, it leads to the nearest keeper not yet met and l
   assert.equal(pet.at.mode, 'follow');                               // nobody left to lead to: it stays by the visitor
 });
 
+test('its two friends wait by it, run with it, settle clear of everything and of each other, and never stand in anything solid', () => {
+  const g = makeGround();
+  const pet = makeCompanion(g);
+  const { friends } = pet.at;
+  assert.equal(friends.length, 2);
+  const homes = friends.map((f) => [f.x, f.z]);
+  for (const [x, z] of homes) assert.ok(g.still(x, z) >= FRIEND.r && Math.hypot(x - pet.at.x, z - pet.at.z) < 2.5);
+  frames(pet, 60, () => ({ x: 0, z: 33, speed: 0, out: true }));
+  assert.deepEqual(friends.map((f) => [f.x, f.z]), homes);
+  pet.press();
+  let worst = Infinity;
+  // Out over the piazza at a run, round the fountain, in among the stalls and back through the porch.
+  const legs = [[0, 34], [-12, 46], [-12, 62], [9, 66], [16, 50], [6, 40], [0, 26], [0, 18]];
+  let at = legs[0];
+  for (const to of legs.slice(1)) {
+    const n = Math.ceil(Math.hypot(to[0] - at[0], to[1] - at[1]) / 0.12);
+    const from = at;
+    frames(pet, n, (i) => { for (const f of friends) worst = Math.min(worst, g.still(f.x, f.z)); return { x: from[0] + ((to[0] - from[0]) * i) / n, z: from[1] + ((to[1] - from[1]) * i) / n, speed: 7, out: true }; });
+    at = to;
+  }
+  assert.ok(worst >= FRIEND.r - 0.05, 'clearance ' + worst);
+  const visitor = { x: -12, z: 50, speed: 0, out: true };
+  frames(pet, 60 * 8, () => visitor);
+  pet.press();
+  frames(pet, 60 * 6, () => visitor);
+  const [a, b] = friends;
+  for (const f of friends) {
+    assert.equal(f.speed, 0);
+    assert.ok(Math.hypot(f.x - pet.at.x, f.z - pet.at.z) < 1.8, 'it is ' + Math.hypot(f.x - pet.at.x, f.z - pet.at.z).toFixed(2) + ' m off');
+    assert.ok(Math.hypot(f.x - visitor.x, f.z - visitor.z) > 0.6);
+    assert.ok(g.still(f.x, f.z) >= FRIEND.r);
+  }
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.5);
+  assert.equal(a.rest, 'lie');
+  assert.equal(b.rest, 'sit');
+});
+
+// They stop running together, so each picks its place while the other is still on its way to its own.
+test('its two friends settle clear of each other wherever it stops: all over the piazza, and by every keeper', () => {
+  const g = makeGround();
+  const spots = [];
+  for (let x = -24; x <= 24; x += 6) for (let z = 20; z <= 76; z += 7) if (g.still(x, z) >= 0.35) spots.push({ at: [x, z], keeper: null });
+  for (const keeper of KEEPERS) {
+    for (let k = 0; k < 12; k += 1) {
+      const at = [keeper.actor.at[0] + Math.sin((k * Math.PI) / 6) * 6, keeper.actor.at[1] + Math.cos((k * Math.PI) / 6) * 6];
+      if (g.still(...at) >= 0.35) spots.push({ at, keeper });
+    }
+  }
+  let tried = 0;
+  for (const { at, keeper } of spots) {
+    const way = g.path([0, 33], at, 0.3);
+    if (!way) continue;
+    const ground = makeGround();
+    const pet = makeCompanion(ground);
+    for (const k of KEEPERS) if (k !== keeper) pet.meet(k.project);     // it leads to this one, or stays by the visitor
+    pet.press();
+    let v = { x: 0, z: 33, speed: 5, out: true };
+    for (const [x, z] of way.slice(1)) {
+      const from = v;
+      const n = Math.max(1, Math.ceil(Math.hypot(x - from.x, z - from.z) / (5 / 60)));
+      frames(pet, n, (i) => { v = { ...from, x: from.x + ((x - from.x) * (i + 1)) / n, z: from.z + ((z - from.z) * (i + 1)) / n }; return v; });
+    }
+    v = { ...v, speed: 0 };
+    frames(pet, 60 * 15, () => v);
+    const [a, b] = pet.at.friends;
+    const where = 'the visitor at ' + at.map((n) => n.toFixed(1)) + (keeper ? ' by ' + keeper.project : '');
+    assert.deepEqual([pet.at.speed, a.speed, b.speed], [0, 0, 0], where);
+    const d = Math.hypot(a.x - b.x, a.z - b.z);
+    assert.ok(d >= FRIEND.apart - 0.12, d.toFixed(2) + ' m apart, ' + where);      // each stops within 0.12 m of its place
+    tried += 1;
+  }
+  assert.ok(tried >= 60, 'only ' + tried + ' stands tried');
+});
+
 // The plan and the models are two statements of one town: the figures stand where the plan has them.
 test('every one of the cast is in their register\'s model, on the plan\'s spot, and every material has a paint', () => {
   for (const mode of ['day', 'night']) {
     const buf = readFileSync(new URL('../../public/world/village/town-' + mode + '.glb', import.meta.url));
     const gltf = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
     for (const a of CAST) {
+      if (a[mode].kind === 'nobody') continue;
       const f = gltf.nodes.find((n) => n.name === 'fig-' + a[mode].figure);
       assert.ok(f, a[mode].figure);
       assert.ok(f.extras.bones.length <= 32, a[mode].figure + ' has more bones than the material turns');

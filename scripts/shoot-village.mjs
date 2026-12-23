@@ -5,18 +5,21 @@
 // person to judge; nothing here passes or fails them.
 //
 //   node scripts/shoot-village.mjs <outdir> [--url http://127.0.0.1:5191/] [--only name,name] [--mode day|night]
-//                                  [--size 2576x1079] [--hud] [--door]
+//                                  [--size 2576x1079] [--hud] [--door] [--cast]
 //
 // --door takes the door and the oculus instead (src/world/doorway.js, flight.js): the door as the page without walk
 // mode shows it from three places, the same view from the card and from near the door before and after the town
 // has taken the still's place, and three frames of each register's flight, from under the oculus and across the floor.
+//
+// --cast shoots the figures instead, each from 2 m and from 6 m, or --far 1.2,3 (1500x1000 unless --size says otherwise),
+// --turn 40 stands that many degrees further round each (its other side, its back).
 //
 // CHROMIUM_PATH names the browser; without it Playwright's own is used.
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { CAST } from '../src/world/village/plan.js';
+import { BOUNDS, CAST } from '../src/world/village/plan.js';
 
 const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
@@ -25,7 +28,8 @@ const url = flag('url', 'http://127.0.0.1:5191/');
 const only = flag('only')?.split(',') ?? null;
 const EXE = process.env.CHROMIUM_PATH || undefined;            // undefined: the browser Playwright installed
 const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'];
-const SIZES = (flag('size') ? [flag('size')] : ['2576x1079', '1440x900']).map((s) => s.split('x').map(Number));
+const people = args.includes('--cast');
+const SIZES = (flag('size') ? [flag('size')] : people ? ['1500x1000'] : ['2576x1079', '1440x900']).map((s) => s.split('x').map(Number));
 const MODES = flag('mode') ? [flag('mode')] : ['day', 'night'];
 
 // A stand and what it looks at: [x, z] each, the look's height over the ground there.
@@ -35,7 +39,17 @@ const keeper = (project, at) => {
   return from(at, a.at, a.pose === 'sit' ? 0.75 : 1.15);
 };
 const pet = CAST.find((c) => c.id === 'companion');
-const SHOTS = {
+// One of the cast, d metres off, a few degrees round from the way it faces: what it works at is then not before it.
+const ROUND = { companion: 25, 'player-a': 38, 'player-b': -38, watcher: 60, smith: -35, apprentice: 40, banker: 30, client: -50 };
+const LOOK = { sit: 0.78, wait: 0.24 };
+const FAR = flag('far', '2,6').split(',').map(Number);
+function portrait(a, d) {
+  const round = a.id === 'companion' && d > 4 ? 150 : ROUND[a.id];     // six metres before it a column stands
+  const turn = Math.atan2(a.faces[0] - a.at[0], a.faces[1] - a.at[1]) + ((round + Number(flag('turn', 0))) * Math.PI) / 180;
+  const x = Math.min(BOUNDS.x[1], Math.max(BOUNDS.x[0], a.at[0] + Math.sin(turn) * d));
+  return from([x, a.at[1] + Math.cos(turn) * d], a.at, LOOK[a.pose] ?? (d < 4 ? 1.0 : 0.9));
+}
+const SHOTS = people ? Object.fromEntries(CAST.filter((a) => a.friend === undefined).flatMap((a) => FAR.map((d) => [a.id + '-' + d + 'm', portrait(a, d)]))) : {
   'from-card': { ...from([0, 3.4], [0, 20], 1.6), level: 'floor' },
   threshold: from([0, 29.4], [0, 60], 2.6),
   steps: from([0, 31.3], [0, 60], 1.8),

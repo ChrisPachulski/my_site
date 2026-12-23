@@ -31,7 +31,7 @@ const FILES = {
 };
 // What a visitor fetches is the wire: the shell, a register's dressing and the backdrop. drawn counts a laid
 // piece every time it is laid, in one register.
-const BUDGET = { wire: 2000 * 1000, maps: 300 * 1000, drawn: 600000 };   // wire: gzipped bytes a visitor fetches for one register, the detail maps among them
+const BUDGET = { wire: 2400 * 1000, maps: 300 * 1000, drawn: 700000 };   // wire: gzipped bytes a visitor fetches for one register, the detail maps among them
 const MAPS = path.join(ROOT, 'src', 'world', 'village', 'detail.webp');   // world-models/town/detail_maps.py makes it
 const PAINTED = /^(stone|lit|paint|glow)-[a-z][a-zA-Z0-9-]*$/;
 

@@ -7,19 +7,22 @@
 # can see of a tile, a slate or a slab (its underside, its buried end) is left out.
 #
 # --layers shell,day writes only those (the three are independent: run them side by side).
+# --cast makes only the figures (forecourt.py) again and puts them into the day's and the night's files as they stand:
+# what else is in a file is left byte for byte as it was, and the figures are the ones a whole build writes.
 # In each file:
 #   node <group>              the geometry made once, one primitive a material; group is what is drawn together
 #   node part-<key>           a piece that is laid more than once, about its own foot, one mesh
 #   node lay-<n>              where: a POINTS primitive, one point an instance. POSITION is where it stands,
 #                             _X, _Y and _Z are its matrix's columns; extras says { part, group }
 #   node fig-<id>             one of the cast, every vertex in its bone's bind frame; extras has the bones, the pose
-#                             and where it stands
+#                             and where it stands. Its primitives' extras say how each is painted: { ramp, finish }
 #   the scene's extras        { lamps }
 # STEPS: an index list is stored as the steps from each number to the next, zigzag (0, -1, 1, -2 ... as 0, 1, 2,
 # 3 ...), modulo 65536. It is what gzip packs best, a third of the plain list; src/world/village/batch.js
-# (unstep) turns it back. Another viewer shows these files as scrambled triangles.
+# (unstep) turns it back. A figure's vertices are stored the same way, each as its steps from the one before, in units of its
+# primitive's grain (its normals in units of twist); src/world/village/figures.js (unpack) turns those back. Another viewer shows these files as scrambled triangles.
 # COLOR_0 is four bytes: the crevice shade, how much of the sky the spot sees, the piece's own tone
-# (128 is none), and for a figure the bone, for timber which way its grain runs (64 x, 128 y, 192 z). Positions are 16 bit, normals 8 (KHR_mesh_quantization).
+# (128 is none; for a figure its place on its ramp of colours), and for a figure the bone, for timber which way its grain runs (64 x, 128 y, 192 z). Positions are 16 bit, normals 8 (KHR_mesh_quantization).
 import hashlib
 import json
 import math
@@ -35,11 +38,11 @@ import numpy as np                                           # noqa: E402
 from mathutils import Matrix, Vector                         # noqa: E402
 from mathutils.bvhtree import BVHTree                        # noqa: E402
 
-import cast as C                                             # noqa: E402
 import cast_place                                            # noqa: E402
 import civic                                                 # noqa: E402
 import detail                                                # noqa: E402
 import flora                                                 # noqa: E402
+import forecourt                                             # noqa: E402
 import layout                                                # noqa: E402
 import props                                                 # noqa: E402
 import tkit                                                  # noqa: E402
@@ -59,12 +62,9 @@ CLOSED = [('cart', -0.7, 81.6, 90, 1.0)] + [('cypress', sx * 28.4, z, 40 * z, 0.
 def left_out(name, x, z):
     return (name == 'bench' and abs(x) < 1.0) or (name == 'amphorae-9')
 GROUPS = {'rotunda': 'porch', 'fountain': 'middle', 'line': 'line', 'ground': 'ground', 'row-west': 'west', 'smithy': 'east', 'counting': 'east', 'bakery': 'east', 'schola': 'south', 'schola-porch': 'south', 'shrine': 'south'}
-FIGURES = {
-    'day': ('dog-wait', 'player-d0', 'player-d1', 'watcher-d', 'caster', 'caster-boy', 'changer', 'client-d'),
-    'night': ('wyrmling-wait', 'player-n0', 'player-n1', 'watcher-n', 'badger-smith', 'bellows-mouse', 'raccoon-banker', 'client-n'),
-}
 STILL = ('eagle', 'great-dragon', 'hoard-drake')             # of the cast, those that stand as the boards pose them
 GRAIN = 0.0008                                               # metres
+SOFT = ('weave', 'fur', 'longfur', 'hair', 'hide', 'coat')
 NEAR, FAR = 0.6, 40.0
 R_NEAR, R_FAR = 10, 14
 
@@ -297,7 +297,7 @@ def tree_of(items):
     return BVHTree.FromPolygons(pts, faces)
 
 
-def seen(tree, p, n, floor=None, wall=False):
+def seen(tree, p, n, floor=None, wall=False, near=None, far=None):
     """(crevice shade, share of the open air) of a spot p that faces n. A wall is looked at from half a
     metre out and has no crevices: its few large faces drew the shade of every shutter into soot."""
     n = Vector(n)
@@ -310,16 +310,17 @@ def seen(tree, p, n, floor=None, wall=False):
     met = 0
     if wall:
         start = Vector(p) + n * 0.5
-    for x, y, z in () if wall else NEAR_RAYS:
+    near, far = near or NEAR_RAYS, far or FAR_RAYS
+    for x, y, z in () if wall else near:
         d = t * x + b * y + n * z
         if tree.ray_cast(start, d, NEAR)[0] is not None or (floor is not None and d.y < 0 and (start.y - floor) / -d.y < NEAR):
             met += 1
     shut = 0.0
-    for x, y, z in FAR_RAYS:
+    for x, y, z in far:
         hit = tree.ray_cast(start, t * x + b * y + n * z, FAR)
         if hit[0] is not None:
             shut += max(0.0, 1.0 - hit[3] / 14.0)                    # what is far off gives light back
-    return 0.35 + 0.65 * (1.0 - met / len(NEAR_RAYS)), 1.0 - shut / len(FAR_RAYS)
+    return 0.35 + 0.65 * (1.0 - met / len(near)), 1.0 - shut / len(far)
 
 
 # -- meshes
@@ -342,6 +343,47 @@ def corners(g, smooth=38.0):
     N = nor.reshape(-1, 3) @ back.T
     bpy.data.meshes.remove(mesh)
     return P[vi[loops]], N[loops], vi[loops]
+
+
+def _place(row):
+    return np.unique(row, axis=0, return_inverse=True)[1].ravel()
+
+
+def steps(A, kind):
+    """Each row as how far it is from the row before, zigzag."""
+    d = np.diff(A.astype(np.int64), axis=0, prepend=0)
+    bits = np.dtype(kind).itemsize * 8
+    d = (d + (1 << bits - 1)) % (1 << bits) - (1 << bits - 1)
+    return np.where(d < 0, -2 * d - 1, 2 * d).astype(np.dtype('u%d' % (bits // 8))).view(kind)
+
+
+def walked(T):
+    """Triangles in the order a walk over the surface meets them, and each turned so that the corner it adds comes last: two of
+    three are then corners just seen, and the third is the next number."""
+    T = T.tolist()
+    across = {}
+    for i, t in enumerate(T):
+        for k in range(3):
+            across.setdefault((t[k], t[(k + 1) % 3]), []).append(i)
+    done, out = [False] * len(T), []
+    for start in range(len(T)):
+        i, turn = start, 0
+        trail = []
+        while True:
+            if not done[i]:
+                done[i] = True
+                t = T[i]
+                a, b, c = t[turn], t[(turn + 1) % 3], t[(turn + 2) % 3]
+                out.append((a, b, c))
+                trail += [(a, c), (c, b)] if len(out) % 2 else [(c, b), (a, c)]     # over the two edges the new corner made, by turns: a strip
+            nxt = None
+            while trail and nxt is None:
+                p, q = trail.pop()
+                nxt = next(((n, T[n].index(p)) for n in across.get((p, q), ()) if not done[n]), None)
+            if nxt is None:
+                break
+            i, turn = nxt
+    return np.array(out, dtype=np.int64)
 
 
 class Glb:
@@ -376,15 +418,16 @@ class Glb:
             self.mats.append(name)
         return self.mats.index(name)
 
-    def mesh(self, name, prims, extras=None):
-        """prims: [(material, P, N, RGBA)] by triangle corner."""
-        lo = np.min([P.min(axis=0) for _, P, _, _ in prims], axis=0)
-        hi = np.max([P.max(axis=0) for _, P, _, _ in prims], axis=0)
+    def mesh(self, name, prims, extras=None, close=False):
+        """prims: [(material, P, N, RGBA)] by triangle corner, and after them the primitive's own extras if it has any."""
+        lo = np.min([p[1].min(axis=0) for p in prims], axis=0)
+        hi = np.max([p[1].max(axis=0) for p in prims], axis=0)
         mid, half = (lo + hi) / 2, max(float((hi - lo).max()) / 2, 1e-4)
         out = []
-        for mat, P, N, K in prims:
+        for mat, P, N, K, *own in prims:                                 # close: each vertex as its steps from the one before (see STEPS)
             Q = np.zeros((len(P), 4), dtype=np.int16)
-            step = max(1.0, 2.0 ** math.floor(math.log2(max(1.0, GRAIN / half * 32767))))     # finer than the grain is noise the gzip cannot pack
+            soft = close and own[0]['finish'] in SOFT                                  # wool and fur: half as fine
+            step = max(1.0, 2.0 ** math.floor(math.log2(max(1.0, GRAIN * (2 if soft else 1) / half * 32767))))     # finer than the grain is noise the gzip cannot pack
             Q[:, :3] = np.clip(np.round((P - mid) / half * 32767 / step) * step, -32767, 32767)
             M = np.zeros((len(P), 4), dtype=np.int8)
             ln = np.linalg.norm(N, axis=1)
@@ -394,10 +437,16 @@ class Glb:
             row = np.concatenate([Q[:, :3].copy().view(np.uint8).reshape(len(P), -1), M[:, :3].copy().view(np.uint8).reshape(len(P), -1), K], axis=1)
             _, first, inv = np.unique(row, axis=0, return_index=True, return_inverse=True)
             inv = inv.ravel()
+            if close:
+                inv = walked(inv.reshape(-1, 3)).ravel()
+                first = np.full(len(first), len(inv), dtype=np.int64)
+                np.minimum.at(first, inv, np.arange(len(inv)))
+                corner = np.empty(len(first), dtype=np.int64)               # any corner that is this vertex: they are all alike
+                corner[_place(row)] = np.arange(len(row))
             order = np.argsort(first)
             rank = np.empty(len(order), dtype=np.int64)
             rank[order] = np.arange(len(order))
-            keep, idx = first[order], rank[inv]
+            keep, idx = (corner[order] if close else first[order]), rank[inv]
             tri = idx.reshape(-1, 3)
             tri = tri[(tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])]
             if len(keep) > 65535:
@@ -405,15 +454,21 @@ class Glb:
             step_ = np.diff(tri.ravel(), prepend=0)
             step_ = (step_ + 32768) % 65536 - 32768
             I = np.where(step_ < 0, -2 * step_ - 1, 2 * step_).astype(np.uint16)              # see STEPS above
-            q = Q[keep]
+            q, m, k = Q[keep], M[keep], K[keep]
+            lohi = [float(v) for v in q[:, :3].min(axis=0)], [float(v) for v in q[:, :3].max(axis=0)]
+            if close:
+                twist = 4 if soft else 2
+                q, m, k = steps(q // int(step), np.int16), steps(np.trunc(m / twist), np.int8), steps(k, np.uint8)
+                own[0].update(grain=int(step), twist=twist)
             out.append({
                 'attributes': {
-                    'POSITION': self.attr(q, 5122, 'VEC3', True, ([float(v) for v in q[:, :3].min(axis=0)], [float(v) for v in q[:, :3].max(axis=0)]), stride=8),
-                    'NORMAL': self.attr(M[keep], 5120, 'VEC3', True, stride=4),
-                    'COLOR_0': self.attr(K[keep], 5121, 'VEC4', True),
+                    'POSITION': self.attr(q, 5122, 'VEC3', True, lohi, stride=8),
+                    'NORMAL': self.attr(m, 5120, 'VEC3', True, stride=4),
+                    'COLOR_0': self.attr(k, 5121, 'VEC4', True),
                 },
                 'indices': self.attr(I, 5123, 'SCALAR', target=34963),
                 'material': self.mat(mat),
+                **({'extras': own[0]} if own else {}),
             })
         self.meshes.append({'name': name, 'primitives': out})
         node = {'name': name, 'mesh': len(self.meshes) - 1, 'translation': [round(float(v), 5) for v in mid], 'scale': [round(half, 7)] * 3}
@@ -589,59 +644,76 @@ def write_layer(glb, pieces, tree):
 
 # -- the cast
 
-def record_pose():
-    """Rig.pose() also leaves on the model what made it: the rig, the pose, and how much is its own."""
-    plain = C.Rig.pose
-
-    def pose(self, pose=None, name=None, scale=1.0, lift=0.0):
-        m = plain(self, pose, name, scale, lift)
-        m.rig, m.rig_pose, m.rig_lift, m.rig_own = self, pose or {}, lift, {k: len(v) for k, v in m.parts.items()}
-        return m
-    C.Rig.pose = pose
+FINE, WIDE = rays(26), rays(26)                              # a cheek is seen from nearer than a wall: more looks, less grain
 
 
-def figure(glb, id_, model, M):
-    rig, pose, lift = model.rig, model.rig_pose, model.rig_lift
+def figure(glb, id_, rig, M, pose, lift, more):
+    """One of the cast: its parts as they were sculpted, each shaded where it is in the pose the figure holds."""
     W = {b: np.array(m) for b, m in rig.matrices(pose).items()}
     names = list(rig.bones)
-    up = tkit.shift(0, lift, 0)
-    rows = [(names.index(b), mat, g, up @ W[b]) for b, mat, g in rig.parts]
-    for key, geos in model.parts.items():                                # what the hand holds, put back into the hand's bind frame
-        for g in geos[model.rig_own.get(key, 0):]:
-            b = 'hand.R'
-            rows.append((names.index(b), key[1], g.xf(np.linalg.inv(up @ W[b])), up @ W[b]))
-    tree = tree_of([(g, T) for _, _, g, T in rows])
+    tree = tree_of([(g, W[b]) for b, _, g in rig.parts])
     by = {}
-    for k, (b, mat, g, T) in enumerate(rows):
-        P, N, vi = corners(g)
-        R = np.linalg.inv(T[:3, :3])
+    for b, mat, g in rig.parts:
+        T, vi = W[b], g.L
+        P, R = g.V[vi], np.linalg.inv(W[b][:3, :3])
         K = np.zeros((len(P), 4))
-        K[:, 1], K[:, 2], K[:, 3] = 255, 128, b
+        last = len(g.ramp) - 1
+        fine = 16 if g.finish in SOFT else 8
+        K[:, 2] = np.round(np.clip(g.K / max(1, last), 0, 1) * 255 / fine * 2) * fine / 2
+        K[:, 3] = names.index(b)
         memo = {}
         for i in range(len(P)):
-            key = (int(vi[i]), *(int(v) for v in np.round(N[i] * 3)))
+            key = (int(vi[i]), *(int(v) for v in np.round(g.N[i] * 2)))
             if key not in memo:
-                memo[key] = seen(tree, T[:3, :3] @ P[i] + T[:3, 3], N[i] @ R)
-            K[i, 0] = round((0.25 + 0.75 * memo[key][0]) * 255 / 8) * 8
-            K[i, 1] = round(memo[key][1] * 255 / 8) * 8
-        by.setdefault(mat, []).append((P, N, np.clip(K, 0, 255)))
-    prims = [(mat, *(np.concatenate([r[i] for r in rs]) for i in range(3))) for mat, rs in by.items()]
+                memo[key] = seen(tree, T[:3, :3] @ P[i] + T[:3, 3], g.N[i] @ R, near=FINE, far=WIDE)
+            K[i, 0] = round((0.25 + 0.75 * memo[key][0]) * 255 / fine) * fine
+            K[i, 1] = round(memo[key][1] * 255 / 32) * 32
+        by.setdefault((mat, g.finish, tuple(g.ramp)), []).append((P, g.N, np.clip(K, 0, 255)))
+    prims = [(mat, *(np.concatenate([r[i] for r in rs]) for i in range(3)), {'finish': finish, 'ramp': [list(c) for c in ramp]}) for (mat, finish, ramp), rs in by.items()]
     A = np.array(M)
     glb.mesh('fig-' + id_, prims, {
         'bones': [[b, names.index(p) if p else -1, [round(float(v), 4) for v in h]] for b, (p, h) in rig.bones.items()],
-        'pose': {b: list(r) for b, r in pose.items()}, 'lift': round(lift + float(A[1, 3]), 4),      # over the ground: the seated are sunk to their stools
+        'pose': {b: [round(float(v), 1) for v in r] for b, r in pose.items()}, 'lift': round(lift, 4),      # over the ground: the seated are sunk to their stools
         'at': [round(float(A[0, 3]), 3), round(float(A[2, 3]), 3)], 'yaw': round(math.atan2(A[0, 2], A[2, 2]), 4),
-    })
-    return sum(g.tris for _, _, g, _ in rows)
+        **{k: {b: [round(float(v), 1) for v in r] for b, r in v.items()} if k == 'act' else v for k, v in more.items()},
+    }, close=True)
+    return rig.tris()
+
+
+def recast(path, lay):
+    """The figures of a built file made again, the rest of it kept: figures are the last thing a file is given."""
+    with open(path, 'rb') as f:
+        raw = f.read()
+    n = struct.unpack('<I', raw[12:16])[0]
+    g = json.loads(raw[20:20 + n])
+    first = next((i for i, m in enumerate(g['nodes']) if m['name'].startswith('fig-')), len(g['nodes']))
+    glb = Glb()
+    glb.nodes, glb.meshes, glb.extras = g['nodes'][:first], g['meshes'][:first], g['scenes'][0]['extras']
+    used = [p for m in glb.meshes for p in m['primitives']]
+    last = 1 + max(a for p in used for a in [*p['attributes'].values(), *([p['indices']] if 'indices' in p else [])])
+    glb.acc = g['accessors'][:last]
+    glb.views = g['bufferViews'][:1 + max(a['bufferView'] for a in glb.acc)]
+    glb.blob = bytearray(raw[28 + n:28 + n + glb.views[-1]['byteOffset'] + glb.views[-1]['byteLength']])
+    glb.mats = [m['name'] for m in g['materials'][:1 + max(p['material'] for p in used)]]
+    return write_cast(glb, path, lay)
+
+
+def write_cast(glb, path, lay):
+    n = sum(figure(glb, id_, *f) for id_, f in forecourt.cast(lay).items()) if lay in forecourt.TOWN else 0
+    return glb.write(path), n
 
 
 def main(argv):
     out = argv[argv.index('--out') + 1] if '--out' in argv else os.path.join(tkit.kit.ROOT, 'public', 'world', 'village')
     only_layers = argv[argv.index('--layers') + 1].split(',') if '--layers' in argv else tkit.LAYERS
     os.makedirs(out, exist_ok=True)
-    record_pose()
+    if '--cast' in argv:
+        for lay in only_layers:
+            if lay in forecourt.TOWN:
+                size, n = recast(os.path.join(out, 'town-%s.glb' % lay), lay)
+                print('WROTE town-%s.glb %d bytes, figures %d triangles' % (lay, size, n), flush=True)
+        return
     pieces, lamps, people, take = gather()
-    figures = {}
     for model, M, only, tag in people:
         if model.name in STILL and (tag in (None, 'sky-perch')):
             before = len(pieces)
@@ -652,8 +724,6 @@ def main(argv):
                 pieces[i] = tuple(p)
         elif model.name in ('stool', 'wisps', 'olive-lanterns') or (model.name.startswith('pigeon') and M[1, 3] < 0.1):
             take(model, M, only)
-        elif any(model.name in v for v in FIGURES.values()) and tag in (None, 'companion-steps'):
-            figures[model.name] = (model, M)
     heavy = {}
     for name, grp, lay, mat, g, M, _ in pieces:
         heavy[(lay, name, mat)] = heavy.get((lay, name, mat), 0) + g.tris
@@ -663,11 +733,8 @@ def main(argv):
     for lay in only_layers:
         glb = Glb()
         parts, laid = write_layer(glb, [p for p in pieces if p[2] == lay and p[3] != 'lit-beam'], trees[lay])
-        n = 0
-        for id_ in FIGURES.get(lay, ()):
-            n += figure(glb, id_, *figures[id_])
         glb.extras = {'lamps': [[p, key, watts, name] for l, p, key, watts, name in lamps if l == lay]}
-        size = glb.write(os.path.join(out, 'town-%s.glb' % lay))
+        size, n = write_cast(glb, os.path.join(out, 'town-%s.glb' % lay), lay)
         print('WROTE town-%s.glb %d bytes, %d parts laid %d times, figures %d triangles, %d lamps' % (lay, size, parts, laid, n, len(glb.extras['lamps'])), flush=True)
 
 
