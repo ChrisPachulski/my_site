@@ -309,7 +309,7 @@ export const SURFACE = `
     vec3 grey = vlMoss * (0.75 + 0.5 * vlNoise(q * 17.0));
     diffuseColor.rgb = mix(diffuseColor.rgb, grey, 0.72 * own * smoothstep(0.42, 0.68, age) * smoothstep(0.35, 0.65, vlNoise(q * 8.0)));
   } else if (${is('slate')}) {
-    float seed = vVlOwn.z > 0.0 ? vVlSeed.x : 0.5;
+    float seed = vVlOwn.z > 0.0 ? vVlSeed.x : vlH2(floor(vec2(u.x / 0.42 + 0.5 * mod(floor(u.y / 0.30), 2.0), u.y / 0.30)));
     k *= mix(vec3(0.66, 0.66, 0.70), vec3(1.08, 1.06, 1.06), seed);
     float face = vlMap(vlMapB, VL_ROCK, u / 1.3 + seed * 3.0, ux / 1.3, uy / 1.3); vlRise += 0.006 * vlLast;
     k *= 1.0 + 0.75 * face;
@@ -934,9 +934,11 @@ float vlCov = 0.0;
     float level_ = clamp(ceil(log2(px / join_.x)) + join_.y, 0.0, ${SHEET.levels - 1}.0);      // one size and never two mixed: each has leaves of its own, and between two both would show, half there
     float rim_ = 0.5 * exp2(level_) / ${SHEET.side}.0;
     vec2 at_ = clamp(vec2((one_ - 2.0 * which_ > 0.5 ? -s : s) + 0.5, t), rim_, 1.0 - rim_);
-    vec2 got_ = textureLod(vlCards, vec2((which_ + at_.x) / ${SHEET.many}.0, (row_ + at_.y) / ${SHEET.rows}.0), level_).rg;
+    // A card is mostly seen aslant: the card reads it finer the narrow way than the long one, so its cords and needles stay apart.
+    vec2 in_ = vec2(1.0 / ${SHEET.many}.0, 1.0 / ${SHEET.rows}.0); float keen_ = kind == ${FINISH.frond}.0 || kind == ${FINISH.needle}.0 ? 0.75 : 1.0; float turned_ = one_ - 2.0 * which_ > 0.5 ? -1.0 : 1.0;
+    vec2 got_ = textureGrad(vlCards, (vec2(which_, row_) + at_) * in_, vec2(turned_ * dFdx(s), dFdx(t)) * in_ * keen_, vec2(turned_ * dFdy(s), dFdy(t)) * in_ * keen_).rg;
     vlDeep = got_.x > 0.004 ? 2.0 * got_.y / got_.x : 1.0;
-    vlCov = clamp((got_.x - 0.48) * max(1.2, 2.0 * rim_ / px) + 0.5, 0.0, 1.0);      // reading between the sheet's pixels blurs an edge: it is sharpened again
+    vlCov = clamp((got_.x - (keen_ < 1.0 ? 0.38 : 0.48)) * max(keen_ < 1.0 ? 1.6 : 1.2, 2.0 * rim_ / px) + 0.5, 0.0, 1.0);      // reading between the sheet's pixels blurs an edge: it is sharpened again
   } else {                                                                   // a tree far off: an oak or an olive in lumps, a stone pine or a cypress
     float sort = fract(sd * 7.31);
     bool flat_ = sort > 0.80; bool flame_ = sort > 0.62 && !flat_;

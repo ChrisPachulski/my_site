@@ -69,6 +69,10 @@ function drop() {
   this.array = new this.array.constructor(0);
 }
 
+const SLOPES = new Set([FINISH.tile, FINISH.slate]);
+const LIFT = 0.08;                                                    // metres
+const OPEN = new Map([[FINISH.tile, 0.62], [FINISH.slate, 0.43]]);      // the shade of one in the open, by and large
+
 export function makeBundle({ THREE }, { cards = false, whole: plain = false } = {}) {
   const items = [];
   const known = new Map();
@@ -79,9 +83,15 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
     size: () => corners / 3,
     add(mesh, matrix, paint, o = {}) {
       const data = numbers(mesh.geometry, known);
-      items.push({ data, matrix: matrix.elements.slice(), paint, kind: KIND.all, soft: 0.68, ...o });
-      verts += data.n;
-      corners += data.I.length;
+      const it = { data, matrix: matrix.elements.slice(), paint, kind: KIND.all, soft: 0.68, ...o };
+      // The slopes under a roof's tiles are dark as the tiles keep them, and on a gabled house under its boards: from where they are seen in the tiles'
+      // place they are in the open, and stand as high as the tiles did.
+      const under = !it.own && it.kind === KIND.all && SLOPES.has(paint.finish);
+      for (const one of under ? [{ ...it, kind: KIND.near }, { ...it, matrix: it.matrix.map((v, i) => (i === 13 ? v + LIFT : v)), kind: KIND.far, open: true }] : [it]) {
+        items.push(one);
+        verts += data.n;
+        corners += data.I.length;
+      }
     },
     tree(leaves, matrix, paint, laid, o = {}) {
       items.push({ data: leaves, matrix: matrix.elements.slice(), paint, kind: KIND.all, laid, sown: true, tree: (trees += 1), ...o });
@@ -181,6 +191,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
             sky *= data.C[i * 4 + 1];
           } else shade *= 1 - it.soft * (1 - data.C[i * 4]);
           if (!dark) shade = sky = 1;
+          else if (it.open) [shade, sky] = [OPEN.get(finish), 1];
           if (it.dyed) color = { r: it.dyed[i * 3], g: it.dyed[i * 3 + 1], b: it.dyed[i * 3 + 2] };
           C[k * 4] = half(color.r * shade);
           C[k * 4 + 1] = half(color.g * shade);

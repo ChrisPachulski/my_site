@@ -13,7 +13,7 @@
 import { GROUND } from './plan.js';
 import { KIND, SIDES, STEP } from './bundle.js';
 
-const ROOF = 90;                                                      // metres at which a roof's tiles give way to its slopes in one paint (export_site.py, SKIN), and a house's small things to their boxes (batch.js)
+const ROOF = 100;                                                      // metres at which a roof's tiles give way to its slopes in one paint (export_site.py, SKIN), and a house's small things to their boxes (batch.js)
 const AWAY = 60;                                                      // where one of the cast gives way to a still likeness: it is thirty pixels tall
 const THIN = [60, 90, 130, 200];                                       // and at which a crown goes to its next level (bundle.js): thinner, and thinner
 const HIGH = 5;                                                       // up on the wall the whole town's trees are in one view: there from nearer
@@ -22,6 +22,8 @@ const ASIDE = { off: 105, by: 22 };                                    // from i
 const MOVED = 0.05;                                                   // an eye that has gone less than this sees what it saw
 
 const order = (p, q) => p.flat - q.flat || p.near - q.near;           // the ground last
+
+const farthest = ({ min, max }, eye) => Math.hypot(Math.max(eye.x - min.x, max.x - eye.x), Math.max(eye.y - min.y, max.y - eye.y), Math.max(eye.z - min.z, max.z - eye.z));
 
 // Whether every face of a chunk that looks along an axis (1 x, 2 z, 0 neither), and up by from least to most, has its back to the eye, wherever in the chunk's box it is.
 function away(axis, least, most, { box: { min, max }, near }, eye) {
@@ -79,7 +81,7 @@ export function makeSight({ THREE }, hides, mode) {
   function judge(k, cards, eye, planes) {
     k.asked = place;
     k.near = k.box.distanceToPoint(eye);
-    k.hidden = (k.kind === KIND.near && k.near > ROOF) || (k.kind === KIND.far && k.near <= ROOF);
+    k.hidden = (k.kind === KIND.near && k.near > ROOF) || (k.kind === KIND.far && farthest(k.box, eye) <= ROOF);     // so nothing is left out between the two
     if (k.who) k.hidden = !(k.who.away = k.near > AWAY);
     if (k.hidden) return;
     const { min, max } = k.box;

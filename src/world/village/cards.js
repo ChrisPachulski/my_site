@@ -6,12 +6,13 @@
 //   await cardSheet(ctx, table, pace)   -> { texture, dispose }    table: the random numbers (index.js randoms())
 import { CARD, FINISH, HASH, JOINS, SHEET, TABLED } from './finish.js';
 
-const [REPEAT_NOT, LINEAR, LINEAR_MIPS, RG] = [1001, 1006, 1008, 1030];      // three's ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, RGFormat
+const [REPEAT_NOT, LINEAR, ONE_MIP, RG] = [1001, 1006, 1007, 1030];      // three's ClampToEdgeWrapping, LinearFilter, LinearMipmapNearestFilter (one size and never two mixed: each has leaves of its own), RGFormat
+const ASLANT = 8;                                                     // looks the card may take along a card seen aslant
 const KINDS = ['frond', 'needle', 'sprig', 'sprig', 'broad', 'blade', 'broad'];        // a row each; the first sprig and the last broad are a tree's or a bush's own, grown as one crown
 
 export async function cardSheet({ THREE, renderer }, table, pace = async () => {}) {
   const [w, h] = [SHEET.side * SHEET.many, SHEET.side * SHEET.rows];
-  const target = new THREE.WebGLRenderTarget(w, h, { format: RG, minFilter: LINEAR_MIPS, magFilter: LINEAR, wrapS: REPEAT_NOT, wrapT: REPEAT_NOT, depthBuffer: false });
+  const target = new THREE.WebGLRenderTarget(w, h, { format: RG, minFilter: ONE_MIP, anisotropy: ASLANT, magFilter: LINEAR, wrapS: REPEAT_NOT, wrapT: REPEAT_NOT, depthBuffer: false });
   target.texture.mipmaps = Array.from({ length: SHEET.levels }, (_, i) => ({ width: w >> i, height: h >> i }));     // so three makes a size to draw to for each
   const scene = new THREE.Scene();
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
