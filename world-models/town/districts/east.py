@@ -12,8 +12,18 @@ import tkit
 HOME = {name: 'east' for name in ('aqueduct', 'odeon')}
 
 
+def channel_light():
+    """The water's light after hours, along the channel's lip toward the town: the piazza sees it over the roofs."""
+    m = tkit.Model('channel-light')
+    m.add('lit-water', tkit.block(56.88, 57.2, 10.98, 11.16, -34.0, 152.0, bevel=0))
+    return m
+
+
 def own():
-    return [(civic.arch_walls(), tkit.place(57.4, 0, 59.0, 90), None, 'arch-walls')]
+    return [
+        (civic.arch_walls(), tkit.place(57.4, 0, 59.0, 90), None, 'arch-walls'),
+        (channel_light(), tkit.shift(0, 0, 0), 'night', 'aqueduct'),
+    ]
 
 
 def cast(layer):
