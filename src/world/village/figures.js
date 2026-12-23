@@ -13,10 +13,13 @@
 import { gather, painter } from './batch.js';
 import { PARTS, villageMaterial } from './material.js';
 import { height } from './ground.js';
+import { levelsOf } from './bundle.js';
 
 const TURN = 1.15;                                                    // how far a head turns to a visitor, radians
 const NOTICE = 6;                                                     // and from how near
 const RAD = Math.PI / 180;
+const STEPS = [0.012, 0.03, 0.07];                                    // metres its corners are brought together by, further off
+const FROM = [11, 26, 60];                                             // and from how far
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -179,7 +182,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
     ramps.push({ at: color, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
   });
   const turns = new Float32Array(PARTS * 16);
-  const geometry = mass.build({ parts: true });
+  const geometry = mass.build();
   let done = 0;
   for (const { at, stops } of ramps) {
     const c = geometry.attributes.color.array;
@@ -239,6 +242,10 @@ export function makeFigure(ctx, actor, uniforms, source) {
   const beastly = who.kind in BEAST;
   const box = { h: top, r: beastly ? 0.24 : actor.pose === 'sit' ? 0.31 : 0.27 };
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, top * 0.5, 0), top * 0.5 + 0.9);
+  const levels = levelsOf(ctx, geometry, STEPS);
+  const around_ = new THREE.Box3();
+  const span = new THREE.Vector3(1.2, top, 1.2);
+  const mid = new THREE.Vector3();
 
   // The head toward the visitor (eye { x, y, z }), or back to what the figure does.
   function regard(eye, facing, up, dt, reach) {
@@ -356,7 +363,43 @@ export function makeFigure(ctx, actor, uniforms, source) {
     else people(t, dt, eye);
     settle();
   }
-  return { id: actor.id, actor, mesh, box, update, dispose: () => root.clear() };
+  // What an eye sees of it: nothing behind a house, and from further off fewer corners.
+  const around = () => around_.setFromCenterAndSize(mid.copy(mesh.position).setY(mesh.position.y + top / 2), span);
+  function show(eye, hidden) {
+    mesh.visible = !hidden && !this.away;
+    const far = mesh.position.distanceTo(eye);
+    geometry.setDrawRange(...levels[FROM.filter((d) => far > d).length]);
+  }
+  // It as it stands now, in the town's axes, for a bundle to draw from far off (bundle.js KIND.away): [{ geometry, paint, dyed }], one for each strength
+  // its parts shine at.
+  function likeness() {
+    mesh.updateMatrixWorld(true);
+    const { normal, color, vlAux } = geometry.attributes;
+    const [from, count] = levels.at(-1);
+    const by = new Map();
+    for (let i = from; i < from + count; i += 3) {
+      const light = vlAux.getY(geometry.index.getX(i));
+      if (!by.has(light)) by.set(light, []);
+      by.get(light).push(geometry.index.getX(i), geometry.index.getX(i + 1), geometry.index.getX(i + 2));
+    }
+    return [...by].map(([light, list]) => {
+      const used = [...new Set(list)];
+      const at = new Map(used.map((i, k) => [i, k]));
+      const [P, N, dyed] = [0, 1, 2].map(() => new Float32Array(used.length * 3));
+      used.forEach((i, k) => {
+        skin.fromArray(turns, vlPart.getX(i) * 16).premultiply(mesh.matrixWorld);
+        v.fromBufferAttribute(position, i).applyMatrix4(skin).toArray(P, k * 3);
+        v.fromBufferAttribute(normal, i).transformDirection(skin).toArray(N, k * 3);
+        dyed.set([color.getX(i), color.getY(i), color.getZ(i)], k * 3);
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+      g.setIndex(list.map((i) => at.get(i)));
+      return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
+    });
+  }
+  return { id: actor.id, actor, mesh, box, away: false, around, show, likeness, update, dispose: () => root.clear() };
 }
 
 // A place nobody has in this register: the dachshund's friends after hours, when the wyrmling comes alone.

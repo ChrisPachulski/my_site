@@ -34,10 +34,12 @@ import { placeSign, postOf, titled } from './posts.js';
 import { LIGHT, TOWN } from './paint.js';
 import { DOOR, FOLK, height, makeGround, outside } from './ground.js';
 import { makeCompanion } from './companion.js';
-import { divide, gather, lays, painter, smoothed, unstep } from './batch.js';
+import { divide, lays, painter, smoothed, unstep } from './batch.js';
+import { KIND, makeBundle } from './bundle.js';
 import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampGrid, villageMaterial } from './material.js';
-import { FINISH } from './finish.js';
+import { cardSheet } from './cards.js';
 import { clouds, ranges } from './distance.js';
+import { sortOf } from './finish.js';
 import { makeFigure } from './figures.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
@@ -69,6 +71,7 @@ const LAMP_MORE = { 'lit-cyan': 'cyan', 'lit-magenta': 'magenta', 'lit-violet': 
 const ROAMS = ['vlShadow', 'vlShadowM', 'vlLampAt', 'vlLampOf', 'vlCell', 'vlGrid'];     // what of a district's uniforms a figure takes with it from one to the next
 const LAMP_SKIP = /^(table-|wisps)/;                                 // a candle on a table, a wisp: they glow, and light nothing
 const CASTS = new Set(['porch', 'drum', 'middle', 'west', 'east', 'south']);
+const LEAST = 0.0085;                                                // of the room through its door, a thing's half size over its distance: under this it is not drawn, 16 pixels on a screen 1080 tall
 const FAR = ['backdrop'];                                            // what is behind the houses, painted by paint-<key>
 const COUNTRY = /^paint-(hill|grass)$/;                       // and what of that is past the wall: the rest stands in for the districts until they are here
 const files = (mode) => ['town-shell', 'town-' + mode, ...FAR];      // a visitor in one register fetches nothing of the other's dressing
@@ -255,7 +258,7 @@ export async function createVillage(engine) {
         landed: here?.landed() ?? [],
         waiting: here?.waiting() ?? {},                             // what stands for each district that is not in yet
         visible: here?.shown() ?? null,
-        figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, tris: f.mesh.geometry.index.count / 3 })) ?? [],
+        figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, tris: f.mesh.geometry.drawRange.count / 3 })) ?? [],
         still: here?.still ?? null,
       };
     },
@@ -265,7 +268,7 @@ export async function createVillage(engine) {
 // ---- one register of it ----
 
 async function build(ctx, world) {
-  const { THREE, rig, palette, mode, scene, sun, first, yieldEach } = ctx;
+  const { THREE, rig, palette, mode, scene, sun, first, yieldEach, renderer } = ctx;
   const day = mode === 'day';
   const scenes = {};
   const drawnMaps = (world.maps ??= detailMaps(ctx));                    // the same for both registers
@@ -285,8 +288,7 @@ async function build(ctx, world) {
   const group = new THREE.Group();
   group.name = 'village';
   const paint = painter({ rig, palette, mode });
-  const masses = {};
-  const massOf = (name) => (masses[name] ??= gather(ctx));
+  const heaps = piles(ctx, (name) => !CASTS.has(name));
   const world3 = new THREE.Vector3();
   const paintOf = (o) => paint(o.userData.paint ?? o.material.name);
   const until = {};                                                   // what stands for each district until it is in: meshes, by its id
@@ -330,23 +332,23 @@ async function build(ctx, world) {
   for (const name of files(mode)) {
     for (const top of scenes[name].children) {
       if (/^(part|lay|fig)-/.test(top.name)) continue;
-      if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) massOf(top.name).add(o, o.matrixWorld, paintOf(o)); });
+      if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
       else top.traverse((o) => {
         if (!o.isMesh) return;
-        if (COUNTRY.test(o.userData.paint ?? o.material.name)) massOf('far').add(/hill$/.test(o.userData.paint ?? o.material.name) ? smoothed(ctx, o) : o, o.matrixWorld, farOf(o));
-        else for (const [key, some] of divide(ctx, o, (x, z) => ((x > 4.6 && x < 17 && z > 117 && z < 136.6) || (x < -4.6 && x > -13.5 && z > 137 && z < 147.6) ? '' : districtOf(x, z)))) if (key) massOf('until-' + key).add(some, o.matrixWorld, farOf(o));     // where it has a house the garden is, and the dovecote: their own stand-ins do
+        if (COUNTRY.test(o.userData.paint ?? o.material.name)) heaps.pile('solid', 'far').add(/hill$/.test(o.userData.paint ?? o.material.name) ? smoothed(ctx, o) : o, o.matrixWorld, farOf(o), { vast: true });
+        else for (const [key, some] of divide(ctx, o, (x, z) => ((x > 4.6 && x < 17 && z > 117 && z < 136.6) || (x < -4.6 && x > -13.5 && z > 137 && z < 147.6) ? '' : districtOf(x, z)))) if (key) heaps.pile('solid', 'until-' + key).add(some, o.matrixWorld, farOf(o));     // where it has a house the garden is, and the dovecote: their own stand-ins do
       });
     }
     await pace();
   }
-  for (const d of DISTRICTS) districtStandin(THREE, d, (box, at) => massOf('until-' + d.id).add(box, at, paint('stone-tufa')));
+  for (const d of DISTRICTS) districtStandin(THREE, d, (box, at) => heaps.pile('solid', 'until-' + d.id).add(box, at, paint('stone-tufa')));
   // The commit graph from the room's floor (shell.js) to the piazza: over the threshold's slab, through the
   // porch, and down the steps.
   const strip = (y0, y1, z0, z1) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(TRACE.width, y1 - y0, z1 - z0));
     m.position.set(0, (y0 + y1) / 2, (z0 + z1) / 2);
     m.updateMatrix();
-    massOf('line').add(m, m.matrix, paint('lit-line'));
+    heaps.pile('solid', 'line').add(m, m.matrix, paint('lit-line'));
   };
   strip(0.054, 0.074, 12.24, DOOR.to);
   strip(-0.01, 0.012, DOOR.to, STEPS.z[0] + 0.012);
@@ -369,8 +371,9 @@ async function build(ctx, world) {
   const tint = ([css, k]) => rig.color(css, k);
   const table = randoms(ctx);
   const maps = await drawnMaps;
+  const sheet = await cardSheet(ctx, table, pace);
   const uniforms = {
-    vlTable: { value: table.texture }, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
+    vlTable: { value: table.texture }, vlCards: { value: sheet.texture }, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
     vlShut: { value: rig.color(...OPEN[mode].shut) },
     vlTime: { value: 0 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlStucco: { value: rig.color(TOWN['stone-drum'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
     vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
@@ -386,8 +389,8 @@ async function build(ctx, world) {
     const stood = new THREE.Group();
     stood.name = 'village-' + d.id;
     const smooth = ctx.renderer.getContextAttributes().antialias;
-    const materials = { material: villageMaterial(ctx, mode, mine), cut: villageMaterial(ctx, mode, mine, { cut: true, smooth }), sown: villageMaterial(ctx, mode, mine, { cut: true, sown: true, smooth }), soft: villageMaterial(ctx, mode, mine, { soft: true }) };
-    return { id: d.id, d, own, uniforms: mine, materials, stood, lit: [], figures: [], depth: null };
+    const materials = Object.fromEntries(['wall', 'floor', 'stone', 'cards', 'soft'].map((sort) => [sort, villageMaterial(ctx, mode, mine, { sort, smooth })]));
+    return { id: d.id, d, own, uniforms: mine, materials, stood, lit: [], figures: [], people: [], depth: null };
   }
   // Each district is lit by its own lamps and by its neighbours' that reach it.
   function relight(all) {
@@ -415,51 +418,31 @@ async function build(ctx, world) {
   const stages = [home];                                             // the forecourt, and each district as it comes in
   relight(stages);
   const still = { triangles: 0, meshes: 0 };
-  // A district's masses and laid pieces as meshes, into its group.
-  async function stand(s, own, many, groupOf) {
-    for (const [key, mass] of Object.entries(own)) {
-      if (!mass.size()) continue;
-      const mesh = new THREE.Mesh(mass.build(), s.materials.material);
-      const [whole, part] = key.split('~');
-      const [name, lent] = whole.split('@');                           // <group>@<district>: the forecourt's, but lit as that district is once it is in
-      mesh.name = groupOf(key);
-      mesh.userData.group = name;
-      mesh.userData.lent = lent ?? null;
-      mesh.userData.part = part ?? null;                               // 'fine' or 'far' (batch.js lays()): one of the two is drawn
-      mesh.userData.flat = name === 'ground' || name === 'far' || name.startsWith('until-');
-      mesh.userData.casts = part !== 'far' && (s === home ? CASTS.has(name) : name !== 'ground' && name !== 'line');
-      if (name.startsWith('until-')) (until[name.slice(6)] ??= []).push(mesh);
+  // A district's piles as meshes, into its group.
+  async function stand(s, own, pace_) {
+    for (const [key, bundle] of own.all) {
+      const [sort, place, lent] = key.split('|');
+      const mesh = await bundle.build(pace_);
+      if (!mesh) continue;
+      mesh.material = s.materials[sort];
+      mesh.name = 'village-' + (s === home ? '' : s.id + '-') + place + (lent && '@' + lent) + '-' + sort;
+      Object.assign(mesh.userData, { group: place, sort, soft: sort === 'soft', lent: lent || null });
+      if (place.startsWith('until-')) (until[place.slice(6)] ??= []).push(mesh);
       s.stood.add(mesh);
-      if (part !== 'far') still.triangles += mass.size();
+      still.triangles += mesh.geometry.drawRange.count / 3;
       still.meshes += 1;
-      await pace();
-    }
-    for (const mesh of many) {
-      const [name, lent] = mesh.userData.group.split('@');
-      mesh.userData.group = name;
-      mesh.userData.lent = lent ?? null;
-      mesh.userData.flat = name === 'ground';
-      mesh.userData.casts = !mesh.userData.soft && (s === home ? CASTS.has(name) : name !== 'ground' && name !== 'line');
-      if (mesh.userData.soft) mesh.renderOrder = -10.4;              // over the town and the clouds behind it, before the blind is taken out
-      if (name.startsWith('until-')) (until[name.slice(6)] ??= []).push(mesh);
-      s.stood.add(mesh);
-      still.triangles += (mesh.geometry.index.count / 3) * mesh.count;
-      still.meshes += 1;
+      await pace_();
     }
   }
-  const many = [];
   for (const name of files(mode)) {
-    many.push(...lays(ctx, scenes[name], paint, home.materials, massOf, (g, finish) => (/^until-|@/.test(g) || finish === FINISH.tile || finish === FINISH.slate ? g : '')));
+    lays(ctx, scenes[name], paint, heaps.pile, (g) => (/^until-|@/.test(g) ? g : ''));
     await pace();
   }
-  await stand(home, masses, many, (name) => 'village-' + name);
-  await shade(ctx, home, stages, pace);
-  group.add(home.stood);
 
   // ---- the cast ----
 
   const figures = [];
-  async function people(s, cast, scene) {
+  async function people(s, cast, scene, own_) {
     for (const actor of cast) {
       const roams = actor.verb === 'call';                              // the companion and its friends go anywhere: lit as the district they are in is
       const own = roams ? { ...s.uniforms, ...Object.fromEntries(ROAMS.map((k) => [k, { value: s.uniforms[k].value }])) } : s.uniforms;
@@ -469,12 +452,17 @@ async function build(ctx, world) {
       f.lit = roams ? own : null;
       figures.push(f);
       if (!roams) s.figures.push(f);
-      s.stood.parent === group ? group.add(f.mesh) : s.stood.userData.people.push(f.mesh);
+      s.people.push(f.mesh);
+      if (!roams && f.box.h) for (const { geometry, paint: as, dyed } of f.likeness()) own_.pile('solid', 'cast').add({ geometry }, f.mesh.matrixWorld.clone().identity(), as, { kind: KIND.away, who: f, dyed });
       await pace();
     }
   }
-  await people(home, CAST, scenes['town-' + mode]);
+  await people(home, CAST, scenes['town-' + mode], heaps);
   const roamers = figures.filter((f) => f.lit);
+
+  await stand(home, heaps, pace);
+  await shade(ctx, home, stages, pace);
+  group.add(home.stood, ...home.people);
 
   // ---- the air round the lights, the blind, the sign ----
 
@@ -498,8 +486,8 @@ async function build(ctx, world) {
       const s = sphere.setFromObject(o);
       if (s.isEmpty()) return;
       if (s.max.x - s.min.x > 100) return;                              // the sky and its stars
-      const c = s.getCenter(new THREE.Vector3());
-      room.push({ o, c, r: s.getSize(world3).length() / 2 + (child.name === 'station-card' ? 1.5 : 0.1) });
+      const more = child.name === 'station-card' ? 1.5 : 0.1;            // the card turns and leans
+      room.push({ o, built: child.name === 'shell', box: s.clone().expandByScalar(more), r: s.getSize(world3).length() / 2 + more });
     });
   }
   const apron = scene.getObjectByName('door-apron');
@@ -528,26 +516,23 @@ async function build(ctx, world) {
     }));
     if (gone || !parts[0]) return;                                    // without its models what stands in for it stays
     const s = district(d, []);
-    const own = {};
-    const ownMass = (name) => (own[name] ??= gather(ctx));
-    s.stood.userData.people = [];
-    const laid = [];
+    const own = piles(ctx, (name) => name === 'ground' || name === 'line');
     for (const scene of parts) {
       if (!scene) continue;
       lampsOf(scene, d, s.own);
       for (const top of scene.children) {
         if (/^(part|lay|fig)-/.test(top.name)) continue;
-        top.traverse((o) => { if (o.isMesh) ownMass(top.name).add(o, o.matrixWorld, paintOf(o)); });
+        top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
       }
       await slice();
-      laid.push(...lays(ctx, scene, paint, s.materials, ownMass, (g) => g));
+      lays(ctx, scene, paint, own.pile, (g) => g);
       await slice();
     }
     const shine = s.own.map((l) => ({ ...l }));
     together(s.own);
     for (const [x, z] of d.nodes) light('node', 'node-' + d.id, world3.set(x, height(x, z) + 0.5, z), undefined, s.own);
-    await stand(s, own, laid, (name) => 'village-' + d.id + '-' + name);
-    await people(s, d.cast, parts[1]);
+    await people(s, d.cast, parts[1], own);
+    await stand(s, own, slice);
     await slice();
     const all = [...stages, s];
     await shade(ctx, s, all, slice);
@@ -558,12 +543,11 @@ async function build(ctx, world) {
     // In one task: it stands, and what stood for it is gone.
     stages.push(s);
     relight(stages);
-    group.add(s.stood, ...s.stood.userData.people);
+    group.add(s.stood, ...s.people);
     if (!day && shine.some((l) => HALO[l.kind])) group.add(halos(ctx, shine));
     for (const m of until[d.id] ?? []) m.userData.gone = true;
-    for (const m of home.stood.children) if (m.userData.lent === d.id) m.material = s.materials[Object.keys(home.materials).find((k) => home.materials[k] === m.material)];
+    for (const m of home.stood.children) if (m.userData.lent === d.id) m.material = s.materials[m.userData.sort];
     things.push(...d.things.map(footed));
-    many.push(...laid);
     landed.push(d.id);
   }
   const far = ({ bounds: { x, z } }) => (world.at ? Math.hypot(Math.max(0, x[0] - world.at.x, world.at.x - x[1]), Math.max(0, z[0] - world.at.z, world.at.z - z[1])) : z[0]);
@@ -607,7 +591,7 @@ async function build(ctx, world) {
 
   // The door from where the eye is, as four planes: what lies outside them is not seen through it.
   const corner = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector3(x * DOOR.half, y * DOOR.h + (y ? 0.05 : -0.5), DOOR.to));
-  const planes = corner.map(() => new THREE.Vector3());
+  const planes = Object.assign(corner.map(() => new THREE.Vector3()), { past: DOOR.to });      // and nothing north of it is seen through it
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   function cone(eye) {
@@ -619,6 +603,8 @@ async function build(ctx, world) {
     a.set(0, DOOR.h / 2, DOOR.to).sub(eye);
     if (planes[0].dot(a) < 0) for (const p of planes) p.negate();
   }
+  const size = new THREE.Vector2();
+  const boxInCone = ({ min, max }, eye) => planes.every((p) => p.dot(a.set(p.x > 0 ? max.x : min.x, p.y > 0 ? max.y : min.y, p.z > 0 ? max.z : min.z).sub(eye)) > 0);
   const inCone = (c, r) => planes.every((p) => p.dot(a.copy(c)) > -r);
   const rel = new THREE.Vector3();
   function mask(eye, none) {                                          // null: the whole room again; none: nothing of it, from where its door does not show
@@ -626,8 +612,13 @@ async function build(ctx, world) {
     masked = !!eye;
     if (eye && !none) cone(eye);
     const far = eye ? Math.hypot(eye.x, eye.z - DOOR.to) : 0;
-    const least = Math.max(0, far - 60) * 0.01;                       // from further than any stand on the piazza the small things in there are a few pixels, behind the columns
-    for (const { o, c, r } of room) o.layers.mask = !eye || (!none && r > least && inCone(rel.subVectors(c, eye), r)) ? 1 : 0;
+    const least = Math.min(1, Math.max(0, far - 6) / 12) * far * LEAST;    // from out on the piazza the small things in there are a few pixels, behind the columns
+    for (const { o, box, r } of room) o.layers.mask = !eye || (!none && r > least && boxInCone(box, eye)) ? 1 : 0;
+  }
+  // Inside, with the door in the frame: the room's own walls and stairs that are not in it. three asks that of the ball round each, and most are long and thin.
+  function trim() {
+    masked = true;
+    for (const { o, box, built } of room) o.layers.mask = built && !sight.inView(box) ? 0 : 1;
   }
   // Whether any of the doorway is in the frame.
   const clip = corner.map(() => new THREE.Vector4());
@@ -649,18 +640,20 @@ async function build(ctx, world) {
     const seen = walking && (out || doorInFrame(camera));
     group.visible = seen;
     village.seen = seen;
-    // Nearest first, the ground under them last: what is hidden is then never shaded.
+    // Nearest first, the leaves after everything solid, the ground under them last: what is hidden is then never shaded.
     const meshes = stages.flatMap((s) => s.stood.children);
     if (seen) {
       if (!out) cone(eye);
-      sight(meshes, eye, out ? null : planes);
+      sight(meshes, eye, out ? null : planes, camera, renderer.getSize(size).y);
+      for (const f of figures) if (f.box.h) f.show(eye, out ? sight.behind(f.around(), eye) : !inCone(rel.subVectors(f.mesh.position, eye), 2.4));
       const drawn = meshes.filter((m) => m.visible && !m.userData.soft);
-      for (const m of drawn) m.userData.near = m.userData.flat ? 1e3 : eye.distanceTo((m.boundingSphere ?? m.geometry.boundingSphere).center) - (m.boundingSphere ?? m.geometry.boundingSphere).radius;
+      for (const m of drawn) m.userData.near = m.userData.chunks[0].near + (m.userData.sort === 'cards' ? 1e3 : 0);
       drawn.sort((p, q) => p.userData.near - q.userData.near).forEach((m, i) => { m.renderOrder = -11 + (i / drawn.length) * 0.4; });
     }
     for (const m of blinds) m.visible = !out;
     // Outdoors the room is drawn only where the door shows it, except on a frame that draws its shadow maps.
-    mask(walking && !shadows && (round || eye.z > DOOR.to + 0.4) ? eye : null, eye.z <= DOOR.to + 0.4 || (out && sight.behind(doorway, eye)));
+    if (walking && !shadows && seen && !out) trim();
+    else mask(walking && !shadows && (round || eye.z > DOOR.to + 0.4) ? eye : null, eye.z <= DOOR.to + 0.4 || (out && sight.behind(doorway, eye)));
     if (!seen) return;
     for (const l of lights) l.w = 1;
     for (const h of held) {
@@ -685,11 +678,37 @@ async function build(ctx, world) {
       for (const s of stages) s.depth?.dispose();
       for (const d of distance) d.dispose();
       table.dispose();
+      sheet.dispose();
       apron.visible = true;
       if (sky) sky.value = 0;
-      for (const mesh of many) mesh.dispose();
       for (const s of stages) for (const m of Object.values(s.materials)) m.dispose();
       for (const f of figures) f.dispose();
+    },
+  };
+}
+
+// What a district's things are gathered into (bundle.js), one draw call each: by sort (finish.js, SORTS), and by what becomes of them
+// later (until-<id> goes when that district comes; <group>@<id> is lit as that district is once it is in). Of the rest only the fountain
+// (scripts/render-door-stills.mjs asks for it) and what is in the air (nothing to walk into) are kept apart. flat(name): whether a group is ground.
+function piles(ctx, flat) {
+  const all = new Map();
+  const ways = new Map();
+  return {
+    all,
+    pile(sort, group) {
+      const way = sort + '|' + group;
+      if (!ways.has(way)) {
+        const [name, lent = ''] = group.split('@');
+        const place = (name.startsWith('until-') && name !== 'until-town') || name === 'middle' ? name : /wisp|pigeon/.test(name) ? 'air' : 'town';
+        const under = flat(name);
+        const heap = (of) => {
+          const key = of + '|' + place + '|' + lent;
+          if (!all.has(key)) all.set(key, makeBundle(ctx, { cards: of === 'cards' || of === 'soft', whole: of === 'soft' }));
+          return all.get(key);
+        };
+        ways.set(way, { add: (mesh, matrix, paint, o) => heap(sort === 'solid' ? sortOf(paint.finish) : sort).add(mesh, matrix, paint, { ...o, flat: under }), tree: (leaves, matrix, paint, laid) => heap(sort).tree(leaves, matrix, paint, laid, { flat: under }) });
+      }
+      return ways.get(way);
     },
   };
 }
@@ -795,8 +814,11 @@ async function shade({ THREE, renderer }, s, all, pace) {
     const was = renderer.getRenderTarget();
     const auto = renderer.autoClear;
     const { parent, visible } = mesh ?? {};
+    const range = { ...mesh?.geometry.drawRange };
     if (mesh) {
       mesh.visible = true;
+      mesh.isBatchedMesh = false;                                     // whole, as any mesh, but for the ground
+      mesh.geometry.setDrawRange(0, mesh.shades);
       only.children = [mesh];                                       // lent, not moved: its own group goes on drawing it between two of these
     }
     renderer.autoClear = false;
@@ -808,12 +830,14 @@ async function shade({ THREE, renderer }, s, all, pace) {
     only.children = [];
     if (mesh) {
       mesh.visible = visible;
+      mesh.isBatchedMesh = true;
+      mesh.geometry.setDrawRange(range.start, range.count);
       mesh.parent = parent;
     }
   };
   draw(null, true);
   for (const mesh of all.flatMap((o) => o.stood.children)) {
-    if (!mesh.userData.casts || mesh.userData.gone) continue;
+    if (!mesh.shades || mesh.userData.soft || mesh.userData.gone) continue;
     draw(mesh, false);
     await pace();
   }

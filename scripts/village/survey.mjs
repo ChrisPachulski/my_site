@@ -51,14 +51,14 @@ export function survey({ bounds, soft, holes = false }) {
   };
   let triangles = 0;
   scene.getObjectByName('village').traverse((o) => {
-    if (!o.isMesh || o.userData.gone || !o.userData.group || o.userData.part === 'far' || o.userData.soft || o.material.name !== 'village' || /wisp|pigeon/.test(o.name)) return;
+    if (!o.isMesh || o.userData.gone || !o.userData.group || o.userData.part === 'far' || o.userData.soft || o.material.name !== 'village' || o.userData.group === 'air') return;
     const { position } = o.geometry.attributes;
     const { index } = o.geometry;
     const id = names.push(o.name + (o.isInstancedMesh ? ' ' + o.parent.name + ' ' + o.userData.group : '')) - 1;
     const lit = o.isInstancedMesh ? null : o.geometry.attributes.vlAux;            // a lamp's glass, a wisp: nothing to walk into
     const P = new Float32Array(9);
     const m = o.isInstancedMesh ? o.instanceMatrix.array : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-    for (let c = 0; c < m.length; c += 16) for (let t = 0; t < index.count; t += 3) {
+    for (let c = 0; c < m.length; c += 16) for (let t = 0; t < Math.min(index.count, o.geometry.drawRange.count); t += 3) {
       if (lit && lit.getY(index.getX(t)) >= 60) continue;
       for (let k = 0; k < 3; k += 1) {
         const q = index.getX(t + k);

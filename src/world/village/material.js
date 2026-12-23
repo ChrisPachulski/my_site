@@ -1,10 +1,10 @@
-// The village's one material (SPEC.md, "Engine", 5): every wall, roof, stone, tree and figure outdoors is
-// drawn by it, its paint carried on the vertices, so the whole forecourt is a dozen draw calls and one
-// program a register (and one more for figures, whose parts turn).
+// The village's material (SPEC.md, "Engine", 5): every wall, roof, stone, tree and figure outdoors is
+// drawn by it, its paint carried on the vertices, so a district is a few draw calls. It is compiled in a few sorts, each with the finishes it
+// is for and no others (finish.js, SORTS), and once for figures, whose parts turn.
 //
 // Per vertex: color (the paint, times the model's baked shade) and vlAux (roughness 0..255, light
-// 0..255 at 60 a unit, finish, how much of the open sky the spot sees). An instanced piece (batch.js
-// lays()) carries its paint and vlAux by instance. A fragment's light is what palette.js calls lit: at 1 and over it is
+// 0..255 at 60 a unit, finish, how much of the open sky the spot sees). A piece that is one of many also
+// knows its place on itself and a number of its own (vlOwn, vlSeed; bundle.js). A fragment's light is what palette.js calls lit: at 1 and over it is
 // the paint's own colour, past the tone mapping, as rig.lit draws it, so the trace, the windows and
 // the lanterns reach the bloom; under 1 it is mixed in.
 //
@@ -27,7 +27,7 @@
 //                     shadow along the sun, or the moon
 // The lamps are many and each reaches a few metres, so the ground is a grid whose cells each list the
 // lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
-import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE, SURFACE_HEAD } from './finish.js';
+import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, surfaceOf } from './finish.js';
 
 export { FINISH };
 export const BODIES = 10;
@@ -119,8 +119,8 @@ uniform vec3 vlSunDir;
 // The still geometry's shadow: sixteen texels weighted as a tent three wide, so an edge is soft by its own
 // width and never stepped. The card compares and blends four texels a read, so it is four reads.
 float vlShade(vec3 n) {
-  #ifdef VL_SOWN
-  vec3 s = (vlShadowM * vec4(vVlPos + n * 0.40, 1.0)).xyz;            // over the leaves about it, which cast as whole cards
+  #ifdef VL_CUT
+  vec3 s = (vlShadowM * vec4(vVlPos + n * (vVl.z > 63.5 ? 0.40 : 0.07), 1.0)).xyz;            // a tree's: over the leaves about it, which cast as whole cards
   #else
   vec3 s = (vlShadowM * vec4(vVlPos + n * 0.07, 1.0)).xyz;
   #endif
@@ -168,8 +168,10 @@ vec3 vlLamps(vec3 n) {
   vec3 sum = vec3(0.0);
   vec2 cell = clamp(floor((vVlPos.xz - vlGrid.xy) / vlGrid.zw), vec2(0.0), vec2(${GRID.across - 1}.0, ${GRID.down - 1}.0));
   int from = int(cell.x + cell.y * ${GRID.across}.0 + 0.5) * VL_ROWS;
+  if (vlCell[from].x < 0.0) return sum;
   for (int k = 0; k < VL_ROWS * 4; k++) {
-    float id = vlCell[from + k / 4][k % 4];
+    vec4 four = vlCell[from + (k >> 2)]; int j = k & 3;
+    float id = j == 0 ? four.x : j == 1 ? four.y : j == 2 ? four.z : four.w;
     if (id < 0.0) break;
     vec4 p = vlLampAt[int(id + 0.5)];
     vec4 c = vlLampOf[int(id + 0.5)];
@@ -184,35 +186,36 @@ vec3 vlLamps(vec3 n) {
 }
 #endif`;
 
+const PORCH = 34;                                                    // metres from the room's middle that its spot lights are asked for
 const need = (source, find, put) => {
   if (!source.includes(find)) throw new Error('village/material.js: three no longer has ' + JSON.stringify(find));
   return source.replace(find, () => put);
 };
 
 // uniforms: the register's (index.js makes them); o.parts: a figure's own turned parts (figures.js);
-// o.cut, o.soft: for the cards that leaves are cut out of, and that fire and falling water are laid on (finish.js, CUTOUT).
-// o.sown: cards gathered into one mesh, a tree's leaves, each corner knowing its card (batch.js, vlCard).
+// o.sort: which finishes it has (finish.js, SORTS): 'wall', 'floor' or 'stone'; 'cards', which leaves are cut out of; or 'soft', fire and falling water, laid over
+// what is behind them (finish.js, CUTOUT).
 // o.smooth: the canvas has samples to smooth a cut edge with.
-export function villageMaterial({ THREE }, mode, uniforms, o = {}) {
+export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o } = {}) {
+  const [cut, soft, wet] = [sort === 'cards', sort === 'soft', sort === 'floor' || sort === 'stone'];      // wet: some of it mirrors
   const day = mode === 'day';
   const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : uniforms;
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || o.cut || o.soft ? THREE.DoubleSide : THREE.FrontSide });
-  m.name = o.parts ? 'village-figure' : o.sown ? 'village-sown' : o.cut ? 'village-cut' : o.soft ? 'village-soft' : 'village';
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || cut || soft ? THREE.DoubleSide : THREE.FrontSide });
+  m.name = o.parts ? 'village-figure' : cut ? 'village-cut' : soft ? 'village-soft' : 'village';
   // three's CustomBlending (100 is Add): the canvas keeps its own alpha, which the page would show through.
-  if (o.cut && o.smooth) Object.assign(m, { alphaToCoverage: true, blending: 5, blendEquation: 100, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 });
-  if (o.soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
+  if (cut && o.smooth) Object.assign(m, { alphaToCoverage: true, blending: 5, blendEquation: 100, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 });
+  if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
-  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.cut ? { VL_CUT: '' } : {}), ...(o.sown ? { VL_SOWN: '' } : {}), ...(o.cut && o.smooth ? { VL_A2C: '' } : {}), ...(o.soft ? { VL_SOFT: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-9';                       // the defines are in three's own key
+  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }),  ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
+  m.customProgramCacheKey = () => 'village-15';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
-    let v = shader.vertexShader;
+    // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
+    let v = (o.parts ? '' : '#undef USE_BATCHING\n') + shader.vertexShader;
     v = need(v, '#include <common>', `#include <common>
 attribute vec4 vlAux;
-#ifdef VL_SOWN
-attribute vec4 vlCard;
-#endif
 #ifndef VL_PARTS
+attribute vec4 vlOwn; attribute vec2 vlSeed;                           // a corner's place on its piece or its card (bundle.js)
 varying vec4 vVlOwn; varying vec2 vVlSeed;
 #endif
 varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
@@ -225,44 +228,17 @@ uniform mat4 vlParts[VL_PARTS];
 mat4 vlTurn = vlParts[int(vlPart + 0.5)];
 objectNormal = mat3(vlTurn) * objectNormal;
 #endif
-#ifdef USE_INSTANCING
-{
-  mat3 vlTurned = mat3(instanceMatrix);
-  vVlNormal = mat3(modelMatrix) * (vlTurned * (objectNormal / vec3(dot(vlTurned[0], vlTurned[0]), dot(vlTurned[1], vlTurned[1]), dot(vlTurned[2], vlTurned[2]))));
-  #if (defined(VL_CUT) && !defined(VL_SOWN)) || defined(VL_SOFT)
-  if (floor(vlAux.z + 0.5) != ${FINISH.spray}.0) vVlNormal = normalize(vec3(1.0, 0.5, 1.0) * normalize(vlTurned[1]) + 1e-4);            // a card takes the light as the crown it stands on does, not as a card (a rope of water is round)
-  #endif
-}
-#else
-vVlNormal = mat3(modelMatrix) * objectNormal;
-#endif`);
+vVlNormal = mat3(modelMatrix) * objectNormal;`);
     v = need(v, '#include <begin_vertex>', `#include <begin_vertex>
 #ifdef VL_PARTS
 transformed = (vlTurn * vec4(transformed, 1.0)).xyz;
 #endif
 vVl = vlAux;
 #ifndef VL_PARTS
-#ifdef USE_INSTANCING
-{
-  vec2 vlSpread = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));
-  vVlOwn = vec4(position.xz * vlSpread, vlSpread * 0.5);
-  vVlSeed = vec2(fract(sin(dot(floor(instanceMatrix[3].xyz * 16.0 + 0.5), vec3(12.9898, 37.719, 78.233))) * 4375.85), clamp(position.y, 0.0, 1.0));
-  #ifdef VL_SOWN
-  vVlOwn = vec4(vlCard.x - 0.5, 0.0, 0.5, 0.5);
-  vVlSeed = vlCard.zy;
-  vVl.w *= vlCard.w;
-  #endif
-}
-#else
-vVlOwn = vec4(0.0);
-vVlSeed = vec2(0.5);
+vVlOwn = vlOwn * 0.001;
+vVlSeed = vlSeed;
 #endif
-#endif
-#ifdef USE_INSTANCING
-vVlPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
-#else
-vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-#endif`);
+vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     shader.vertexShader = v;
     let f = shader.fragmentShader;
     f = need(f, '#include <common>', `#include <common>
@@ -272,29 +248,61 @@ uniform vec4 vlBody[VL_BODIES]; uniform float vlBodyR[VL_BODIES];
 #if VL_LAMPS > 0
 uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}]; uniform vec4 vlGrid;
 #endif
-` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + LAMPS + (o.parts ? '' : MIRROR));
-    f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + SURFACE) + BODY_AO);
+` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + LAMPS + (wet ? MIRROR : ''));
+    f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + surfaceOf(sort)) + BODY_AO);
     f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
-    if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.cut || o.soft ? 'normal = normalize((viewMatrix * vec4(normalize(vVlNormal), 0.0)).xyz);' : RELIEF));
-    // Most of the room's lamps do not reach the town. What a lamp out of range adds is nothing, so its sum is skipped.
+    if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (cut || soft ? 'normal = normalize((viewMatrix * vec4(normalize(vVlNormal), 0.0)).xyz);' : RELIEF));
+    // The room's own lamps, the pool's, the sun: three's loops over them, each kind once over with nothing done for a lamp that is out or out of reach, which out
+    // here most are. Unrolled, as three has them, every lamp's highlight was worked out in line, a dozen over, and the shader was the dearer for it by all it held.
     // Round the back of the rotunda the engine's pool still holds the room's own lamps, a wall away: none of them comes through it. The
-    // lamp the visitor carries is out here with them.
-    let lights = 'bool vlBehind = vVlPos.z < 15.3 && dot(vVlPos.xz, vVlPos.xz) > 225.0;\n#ifndef VL_DAY\nbool vlByWell = distance(vVlPos.xz, VL_WELL.xz) < 13.0; vec3 vlWellAt = (viewMatrix * vec4(VL_WELL, 1.0)).xyz;\n#endif\n' + THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible && directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,');
-    lights = need(lights, 'getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
-#ifdef VL_DAY
-directLight.color *= vlSun * (dot(vVlNormal, vlSunDir) > -0.25 ? vlShade(normalize(vVlNormal)) : 0.0)${o.parts ? '' : ' * smoothstep(-0.02, 0.10, dot(normalize(vVlNormal), vlSunDir) + (vlThin > 0.0 ? 1.0 : 0.0))'};
-#endif`);
-    lights = need(lights, 'getPointLightInfo( pointLight, geometryPosition, directLight );', `getPointLightInfo( pointLight, geometryPosition, directLight );
-if (vlBehind && directLight.visible) { vec3 vlFrom = cameraPosition + inverseTransformDirection(pointLight.position, viewMatrix) * length(pointLight.position); if (dot(vlFrom.xz, vlFrom.xz) < 225.0) directLight.color = vec3(0.0); }
+    // lamp the visitor carries is out here with them. The room's spot lights reach no further than its porch.
+    // On figures a lamp is nearer white than on stone, as the eye takes it: under the lantern's own amber violet cloth was pink.
+    const chunk = THREE.ShaderChunk.lights_fragment_begin;
+    const [head, tail] = [chunk.slice(0, chunk.indexOf('#if ( NUM_POINT_LIGHTS > 0 )')), chunk.slice(chunk.indexOf('#if defined( RE_IndirectDiffuse )'))];
+    if (!head.includes('IncidentLight directLight;') || !tail.includes('vec3 irradiance')) throw new Error('village/material.js: three lights a surface another way now');
+    // A leaf's highlight is as wide as the leaf is rough: the same all over, near enough, and over so dark a green a third of what the eye gets.
+    const hit = cut ? 'reflectedLight.directDiffuse += directLight.color * max(dot(normal, directLight.direction), 0.0) * (BRDF_Lambert(material.diffuseContribution) + 0.0075);' : 'RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);';
+    const lights = (cut ? 'vec3 geometryPosition = -vViewPosition; vec3 geometryNormal = normal; IncidentLight directLight;' : head) + `
+bool vlBehind = vVlPos.z < 15.3 && dot(vVlPos.xz, vVlPos.xz) > 225.0;
 #ifndef VL_DAY
-if (vlByWell && directLight.visible && distance(pointLight.position, vlWellAt) < 0.2) directLight.color *= vlOver(vVlPos);
-#endif`);
-    lights = need(lights, 'getSpotLightInfo( spotLight, geometryPosition, directLight );', `getSpotLightInfo( spotLight, geometryPosition, directLight );
-if (vlBehind) directLight.color = vec3(0.0);`);
-    // On figures a lamp is nearer white than on stone, as the eye takes it: under the lantern's own
-    // amber violet cloth was pink.
-    if (o.parts && !day) lights = need(lights, 'getPointLightInfo( pointLight, geometryPosition, directLight );', `getPointLightInfo( pointLight, geometryPosition, directLight );
-directLight.color = vlPale(directLight.color);`);
+bool vlByWell = distance(vVlPos.xz, VL_WELL.xz) < 13.0; vec3 vlWellAt = (viewMatrix * vec4(VL_WELL, 1.0)).xyz;
+#endif
+#if NUM_POINT_LIGHTS > 0
+for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+  PointLight pointLight = pointLights[i];
+  if (pointLight.color == vec3(0.0)) continue;
+  vec3 vlOff = pointLight.position - geometryPosition;
+  if (pointLight.distance > 0.0 && dot(vlOff, vlOff) > pointLight.distance * pointLight.distance) continue;
+  if (vlBehind) { vec3 vlFrom = cameraPosition + inverseTransformDirection(pointLight.position, viewMatrix) * length(pointLight.position); if (dot(vlFrom.xz, vlFrom.xz) < 225.0) continue; }
+  getPointLightInfo(pointLight, geometryPosition, directLight);
+  #ifndef VL_DAY
+  if (vlByWell && distance(pointLight.position, vlWellAt) < 0.2) directLight.color *= vlOver(vVlPos);
+  ${o.parts ? 'directLight.color = vlPale(directLight.color);' : ''}
+  #endif
+  ${hit}
+}
+#endif
+#if NUM_SPOT_LIGHTS > 0
+if (!vlBehind && dot(vVlPos.xz, vVlPos.xz) < ${PORCH * PORCH}.0) for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+  SpotLight spotLight = spotLights[i];
+  if (spotLight.color == vec3(0.0)) continue;
+  getSpotLightInfo(spotLight, geometryPosition, directLight);
+  if (!directLight.visible) continue;
+  ${hit}
+}
+#endif
+#if NUM_DIR_LIGHTS > 0
+for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+  DirectionalLight directionalLight = directionalLights[i];
+  if (directionalLight.color == vec3(0.0)) continue;
+  getDirectionalLightInfo(directionalLight, directLight);
+  #ifdef VL_DAY
+  directLight.color *= vlSun * (dot(vVlNormal, vlSunDir) > -0.25 ? vlShade(normalize(vVlNormal)) : 0.0)${o.parts ? '' : ' * smoothstep(-0.02, 0.10, dot(normalize(vVlNormal), vlSunDir) + (vlThin > 0.0 ? 1.0 : 0.0))'};
+  #endif
+  if (directLight.color != vec3(0.0)) { ${hit} }
+}
+#endif
+` + tail;
     f = need(f, '#include <lights_fragment_begin>', lights + `
 {
   vec3 vlN = inverseTransformDirection(normal, viewMatrix);
@@ -309,6 +317,7 @@ directLight.color = vlPale(directLight.color);`);
   // The sun comes through an awning, and through leaves.
   if (vlThin > 0.0) reflectedLight.directDiffuse += directionalLights[0].color * vlSun * (vlThin * 0.55 * max(-dot(vlN, vlSunDir), 0.0) * vlShade(vlSunDir * 2.0)) * diffuseColor.rgb * RECIPROCAL_PI;
   #endif
+  #if defined(VL_OF_FLOOR) || defined(VL_OF_STONE)
   if (vlMirror > 0.02) {
     vec3 vlTo = normalize(vVlPos - cameraPosition);
     vec3 vlRn = normalize(normalize(vVlNormal) + vlRipple + vlTilt * 0.6);
@@ -325,6 +334,7 @@ directLight.color = vlPale(directLight.color);`);
     }
   }
   #endif
+  #endif
   #if VL_LAMPS > 0
   #ifdef VL_PARTS
   reflectedLight.directDiffuse += vlPale(vlLamps(vlN)) * diffuseColor.rgb * RECIPROCAL_PI;
@@ -333,7 +343,9 @@ directLight.color = vlPale(directLight.color);`);
   #endif
   #endif
 }`);
-    f = need(f, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>\niblIrradiance *= vlRoom.y; radiance *= mix(vlRoom.y, 1.0, 0.4);');
+    f = need(f, '#include <lights_fragment_maps>', cut ? 'iblIrradiance = getIBLIrradiance(normal) * vlRoom.y;' : '#include <lights_fragment_maps>\niblIrradiance *= vlRoom.y; radiance *= mix(vlRoom.y, 1.0, 0.4);');
+    // A leaf has no highlight to speak of: what little it gives back of what is round it is taken from the light that falls on it.
+    if (cut) f = need(f, '#include <lights_fragment_end>', 'reflectedLight.indirectDiffuse += (irradiance + iblIrradiance) * BRDF_Lambert(material.diffuseContribution) + iblIrradiance * RECIPROCAL_PI * 0.04 * mix(vlRoom.y, 1.0, 0.4) / vlRoom.y;');
     // By night what stands close to a lantern or a fire took more light than the screen has: gold went
     // to cream and violet cloth to pink. Over a knee the light is bent under a ceiling, the whole
     // colour together, so it keeps its hue; under the knee nothing changes.
