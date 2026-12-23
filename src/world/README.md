@@ -733,7 +733,7 @@ the bakery. What stands there besides is in files beside `east.py`:
 | | |
 |---|---|
 | `east_stage.py` | on and round the odeon: masks and altars in the stage front, statues, the painted scene, cushions, masts, the players' store against its back |
-| `east_water.py` | the tank and its fall, the plumber's pipes, the gutter, the sundial and water clock, the drakes that roost after hours |
+| `east_water.py` | the tank and its fall, the plumber's pipes, the gutter, the sundial and water clock with its own little channel |
 | `east_yards.py` | the flagged way, wood and coal, the kitchen garden, washing, the masons' scaffold, climbers, grass and bushes |
 | `east_cast.py` | the five who are met, by day and after hours. `SPOTS` there and `cast` in `east.js` hold the same places: change both |
 | `east_parts.py` | what those share: a piece made once and laid many times (`once`), a bush, a drift of grass, a lantern |

@@ -258,8 +258,8 @@ def cavea():
 
 
 def behind():
-    """Against the back wall: the hood and lamp over the players' door, and the store: a tiled lean-to on posts, its racks full, a chest, a
-    cart wheel, a ladder. The store runs from x 1.0 to 6.3 and 1.9 out from the wall."""
+    """Against the back wall: the hood and lamp over the players' door, and the store: a tiled lean-to on posts, its racks full, a rail of
+    costumes, a chest. The store runs from x 1.0 to 6.3 and 1.9 out from the wall."""
     m = tkit.Model('odeon-behind')
     B = place(0, 0, BACK, 180)
     u = 2.6                                                              # the door's middle, from the back
