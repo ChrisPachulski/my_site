@@ -1,8 +1,10 @@
-// What a visitor out there comes across: which piece of writing each figure and thing of the forecourt opens.
+// What a visitor out there comes across: which piece of writing each figure and thing opens. The forecourt's are here; another
+// district's are in its own file (districts/).
 // A key is a CAST id, or a THINGS id or kind (plan.js); a value is a post's slug (src/lib/catalog.js). Everything
 // that can be asked has an entry, and every slug is in the catalogue (tests/unit/village.test.mjs).
 // The sign shows the post's own title and nothing else. No DOM and no three: node reads this too.
 import { CATALOG } from '../../lib/catalog.js';
+import { DISTRICTS } from './districts/index.js';
 
 export const POSTS = {
   // The tavern: a card game after hours, a board by day.
@@ -44,8 +46,9 @@ export const POSTS = {
   sky: 'every-workspace-is-a-spaceship',                              // what flies over the whole town and sees who needs whom
 };
 
+const ALL = Object.assign({}, POSTS, ...DISTRICTS.map((d) => d.posts));
 const BY_SLUG = new Map(CATALOG.map((p) => [p.slug, p]));
-export const postOf = (key) => BY_SLUG.get(POSTS[key]) ?? null;
+export const postOf = (key) => BY_SLUG.get(ALL[key]) ?? null;
 
 // A title as its sign sets it: the words before and after its first colon, as the broadside in the room does
 // (stations/writing.js). Magic: The Gathering is a name, not a break.

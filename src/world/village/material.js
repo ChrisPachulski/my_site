@@ -31,21 +31,26 @@ import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE, SURFACE_HEAD } from './finish.
 
 export { FINISH };
 export const BODIES = 10;
-const GRID = { x: -32, z: 14, step: 16, deep: 14, across: 4, down: 5 };
-export function lampGrid(lights) {
+// The lamps of one stretch of ground, a district's: a grid of cells over it (grid: { x, z, step, deep }, its corner and a cell's sides). Every
+// district's is as large as every other's, and so are the lists, so one program draws them all.
+const GRID = { across: 4, down: 5 };
+export const LAMP_ROOM = { day: { most: 16, rows: 2 }, night: { most: 56, rows: 6 } };          // how many a district may have, and fours of them a cell
+export function gridOver({ x, z }) {
+  return { x: x[0], z: z[0], step: (x[1] - x[0]) / GRID.across, deep: (z[1] - z[0]) / GRID.down };
+}
+export function lampGrid(lights, grid, rows) {
   const cells = [];
   for (let j = 0; j < GRID.down; j += 1) {
     for (let i = 0; i < GRID.across; i += 1) {
-      const [x0, z0] = [GRID.x + i * GRID.step, GRID.z + j * GRID.deep];
+      const [x0, z0] = [grid.x + i * grid.step, grid.z + j * grid.deep];
       // The outermost cells run on for ever: a spot past the grid reads its nearest.
-      const [ax, bx] = [i ? x0 : -Infinity, i < GRID.across - 1 ? x0 + GRID.step : Infinity];
-      const [az, bz] = [j ? z0 : -Infinity, j < GRID.down - 1 ? z0 + GRID.deep : Infinity];
+      const [ax, bx] = [i ? x0 : -Infinity, i < GRID.across - 1 ? x0 + grid.step : Infinity];
+      const [az, bz] = [j ? z0 : -Infinity, j < GRID.down - 1 ? z0 + grid.deep : Infinity];
       cells.push(lights.map((l, n) => [n, Math.hypot(l.pos.x - Math.min(bx, Math.max(ax, l.pos.x)), l.pos.z - Math.min(bz, Math.max(az, l.pos.z))) < l.distance]).filter(([, near]) => near).map(([n]) => n));
     }
   }
-  const rows = Math.max(1, Math.ceil(Math.max(...cells.map((c) => c.length)) / 4));
   const out = new Float32Array(cells.length * rows * 4).fill(-1);
-  cells.forEach((c, i) => out.set(c, i * rows * 4));
+  cells.forEach((c, i) => out.set(c.slice(0, rows * 4), i * rows * 4));
   return out;
 }
 export const PARTS = 32;
@@ -146,7 +151,7 @@ vec3 vlPale(vec3 c) { return mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 
 #if VL_LAMPS > 0
 vec3 vlLamps(vec3 n) {
   vec3 sum = vec3(0.0);
-  vec2 cell = clamp(floor((vVlPos.xz - vec2(${GRID.x}.0, ${GRID.z}.0)) / vec2(${GRID.step}.0, ${GRID.deep}.0)), vec2(0.0), vec2(${GRID.across - 1}.0, ${GRID.down - 1}.0));
+  vec2 cell = clamp(floor((vVlPos.xz - vlGrid.xy) / vlGrid.zw), vec2(0.0), vec2(${GRID.across - 1}.0, ${GRID.down - 1}.0));
   int from = int(cell.x + cell.y * ${GRID.across}.0 + 0.5) * VL_ROWS;
   for (int k = 0; k < VL_ROWS * 4; k++) {
     float id = vlCell[from + k / 4][k % 4];
@@ -182,7 +187,7 @@ export function villageMaterial({ THREE }, mode, uniforms, o = {}) {
   if (o.soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.cut ? { VL_CUT: '' } : {}), ...(o.cut && o.smooth ? { VL_A2C: '' } : {}), ...(o.soft ? { VL_SOFT: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-4';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-5';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     let v = shader.vertexShader;
@@ -244,18 +249,24 @@ varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
 uniform vec3 vlSky; uniform vec3 vlEarth; uniform vec2 vlRoom; uniform vec3 vlShut;
 uniform vec4 vlBody[VL_BODIES]; uniform float vlBodyR[VL_BODIES];
 #if VL_LAMPS > 0
-uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}];
+uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}]; uniform vec4 vlGrid;
 #endif
 ` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + LAMPS + (o.parts ? '' : MIRROR));
     f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + SURFACE) + BODY_AO);
     f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
     if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.cut || o.soft ? 'normal = normalize((viewMatrix * vec4(normalize(vVlNormal), 0.0)).xyz);' : RELIEF));
     // Most of the room's lamps do not reach the town. What a lamp out of range adds is nothing, so its sum is skipped.
-    let lights = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible && directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,');
+    // Round the back of the rotunda the engine's pool still holds the room's own lamps, a wall away: none of them comes through it. The
+    // lamp the visitor carries is out here with them.
+    let lights = 'bool vlBehind = vVlPos.z < 15.3 && dot(vVlPos.xz, vVlPos.xz) > 225.0;\n' + THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible && directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,');
     lights = need(lights, 'getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
 #ifdef VL_DAY
 directLight.color *= vlSun * (dot(vVlNormal, vlSunDir) > -0.25 ? vlShade(normalize(vVlNormal)) : 0.0)${o.parts ? '' : ' * smoothstep(-0.02, 0.10, dot(normalize(vVlNormal), vlSunDir) + (vlThin > 0.0 ? 1.0 : 0.0))'};
 #endif`);
+    lights = need(lights, 'getPointLightInfo( pointLight, geometryPosition, directLight );', `getPointLightInfo( pointLight, geometryPosition, directLight );
+if (vlBehind && directLight.visible) { vec3 vlFrom = cameraPosition + inverseTransformDirection(pointLight.position, viewMatrix) * length(pointLight.position); if (dot(vlFrom.xz, vlFrom.xz) < 225.0) directLight.color = vec3(0.0); }`);
+    lights = need(lights, 'getSpotLightInfo( spotLight, geometryPosition, directLight );', `getSpotLightInfo( spotLight, geometryPosition, directLight );
+if (vlBehind) directLight.color = vec3(0.0);`);
     // On figures a lamp is nearer white than on stone, as the eye takes it: under the lantern's own
     // amber violet cloth was pink.
     if (o.parts && !day) lights = need(lights, 'getPointLightInfo( pointLight, geometryPosition, directLight );', `getPointLightInfo( pointLight, geometryPosition, directLight );

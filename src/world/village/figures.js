@@ -212,7 +212,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
 
   const [x, z] = actor.at;
   const yaw = Math.atan2(actor.faces[0] - x, actor.faces[1] - z);
-  mesh.position.set(x, height(z), z);
+  mesh.position.set(x, height(x, z), z);
   mesh.rotation.y = yaw;
   const euler = new THREE.Euler();
   // A bone at a pose's angles (degrees), and over them a turn of its own (radians).
@@ -316,7 +316,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
     const small = who.kind === 'dog';
     const swing = moving ? (small ? 0.42 : 0.3) + 0.4 * clamp(at.speed / 6, 0, 1) : 0;
     const bound = small ? smooth(clamp((fast - 0.55) / 0.35, 0, 1)) : 0;                   // from a trot into a gallop: both fore, then both hind
-    mesh.position.set(at.x, height(at.z) + (moving ? Math.abs(Math.sin(step)) * (small ? 0.012 + 0.05 * bound : 0.03) * (1 + fast) : 0), at.z);
+    mesh.position.set(at.x, height(at.x, at.z) + (moving ? Math.abs(Math.sin(step)) * (small ? 0.012 + 0.05 * bound : 0.03) * (1 + fast) : 0), at.z);
     mesh.rotation.y = at.yaw;
     regard(at.look ? eye : null, at.yaw, headY, dt, 9);
     raise((kin.down?.sit ?? 0) * down.sit + (kin.down?.lie ?? 0) * down.lie);

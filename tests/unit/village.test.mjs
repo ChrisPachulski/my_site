@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ANTAE, BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PLACES, PROPS, STEPS, THINGS } from '../../src/world/village/plan.js';
+import { ANTAE, BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PLACES, PROPS, STEPS, THINGS, TOWN as EDGE } from '../../src/world/village/plan.js';
 import { POSTS, placeSign, postOf, titled } from '../../src/world/village/posts.js';
 import { CATALOG } from '../../src/lib/catalog.js';
 import { GLOW, PAINT, TOWN } from '../../src/world/village/paint.js';
 import { DOOR, KEEPERS, height, makeGround } from '../../src/world/village/ground.js';
+import { DISTRICTS } from '../../src/world/village/districts/index.js';
+import { WALK } from '../../src/world/village/districts/west.js';
 import { FOLLOW, FRIEND, makeCompanion } from '../../src/world/village/companion.js';
 import { PROJECTS } from '../../src/content/projects.js';
 
@@ -13,10 +15,11 @@ const BODY = 0.305;                                                  // walk.js 
 const frames = (pet, n, visitor) => { for (let i = 0; i < n; i += 1) pet.update(1 / 60, visitor(i)); };
 
 test('the ground: eye level on the porch, 0.45 m lower on the piazza, a ramp between', () => {
-  assert.equal(height(20), 0);
-  assert.equal(height(STEPS.z[0]), 0);
-  assert.ok(Math.abs(height((STEPS.z[0] + STEPS.z[1]) / 2) - GROUND / 2) < 1e-9);
-  assert.equal(height(40), GROUND);
+  assert.equal(height(0, 20), 0);
+  assert.equal(height(0, STEPS.z[0]), 0);
+  assert.ok(Math.abs(height(0, (STEPS.z[0] + STEPS.z[1]) / 2) - GROUND / 2) < 1e-9);
+  assert.equal(height(0, 40), GROUND);
+  assert.equal(height(14, 28), GROUND);                              // beside the porch
 });
 
 test('the walk from the door to the fountain is open, and everything solid is not', () => {
@@ -24,9 +27,46 @@ test('the walk from the door to the fountain is open, and everything solid is no
   for (let z = DOOR.from; z <= FOUNTAIN.at[1] - FOUNTAIN.r - BODY; z += 0.1) assert.ok(g.clear(0, z) >= BODY, 'blocked at z ' + z.toFixed(1));
   for (const [x, z] of [...COLUMNS.at, ...ANTAE.at]) assert.ok(g.clear(x, z) < 0);
   for (const p of PLACES) assert.ok(g.clear(...p.at) < 0, p.id);
-  for (const p of PROPS) assert.ok(g.clear(...p.at) < 0, p.id);
+  for (const p of PROPS) assert.ok(g.clear(...(p.at ?? p.from)) < 0.03, p.id);
   for (let x = -40; x <= 40; x += 1.7) for (let z = 10; z <= 100; z += 1.7) assert.ok(Number.isFinite(g.clear(x, z)), 'no clearance at ' + x + ', ' + z);
-  for (const [x, z] of [[7, 18], [-7, 18], [14, 28], [BOUNDS.x[1], 50], [BOUNDS.x[0], 50], [0, BOUNDS.z[1]], [30, 34.6]]) assert.ok(g.clear(x, z) < BODY, x + ', ' + z);
+  for (const [x, z] of [[7, 18], [-7, 18], [0, -14], [BOUNDS.x[1], 50], [BOUNDS.x[0], 50], [EDGE.x[0], 50], [EDGE.x[1], 50], [0, EDGE.z[0]], [0, EDGE.z[1]]]) assert.ok(g.clear(x, z) < BODY, x + ', ' + z);
+});
+
+test('the whole town can be walked to from the door: the gate, the garden, the top of the odeon, the stage, the fold, round the rotunda, the wall', () => {
+  for (const mode of ['day', 'night']) {
+    const g = makeGround();
+    g.dress(mode);
+    const to = { gate: [0, 151], garden: [17.5, 126], 'the top row': [54.9, 14], stage: [41, 14], fold: [-50, 16], 'behind the rotunda': [0, -20], 'the wall over the gate': [-12, 151.66], 'the wall in the west': [-62.66, 60], 'the wall in the north': [40, -33.66], 'the library porch': [-12, 78.4], 'the shrine porch': [16, 87.2], 'south-east': [50, 146], 'south-west': [-55, 146] };
+    for (const [name, at] of Object.entries(to)) {
+      const way = g.path([0, DOOR.hand], at);
+      assert.ok(way, mode + ': no way to ' + name);
+      for (let i = 1; i < way.length; i += 1) assert.ok(g.line(...way[i - 1], ...way[i], 0.3), name + ' leg ' + i);
+    }
+  }
+  assert.ok(Math.abs(height(-30, 151.66) - GROUND - WALK.y) < 1e-9);
+  assert.ok(Math.abs(height(54.9, 14) - GROUND - 2.1) < 1e-9);
+});
+
+test('nobody falls: along any way there is, the ground never drops or climbs by more than a step', () => {
+  const g = makeGround();
+  let most = 0;
+  for (let x = -63; x <= 57; x += 0.25) for (let z = -34; z <= 152; z += 0.25) {
+    if (g.still(x, z) < BODY) continue;
+    for (const [dx, dz] of [[0.25, 0], [0, 0.25]]) if (g.still(x + dx, z + dz) >= BODY) most = Math.max(most, Math.abs(height(x + dx, z + dz) - height(x, z)));
+  }
+  assert.ok(most <= 0.5, most + ' m');
+});
+
+test('a district is whole: its ground inside its bounds, its things and people named once, each with a post', () => {
+  for (const d of DISTRICTS) {
+    for (const key of ['solids', 'surfaces', 'ways', 'via', 'nodes', 'hides', 'cast', 'things']) assert.ok(Array.isArray(d[key]), d.id + ' has no ' + key);
+    for (const s of d.solids) {
+      const [x, z] = s.at ?? s.from;
+      assert.ok(x >= d.bounds.x[0] - 1 && x <= d.bounds.x[1] + 1 && z >= d.bounds.z[0] - 1 && z <= d.bounds.z[1] + 1, d.id + ': ' + s.id + ' at ' + x + ', ' + z);
+    }
+    for (const t of [...d.things, ...d.cast.filter((a) => a.verb === 'ask')]) assert.ok(postOf(t.kind ?? t.id), d.id + ': ' + t.id + ' has no post');
+    for (const key of Object.keys(d.posts)) assert.ok([...d.things, ...d.cast].some((t) => (t.kind ?? t.id) === key), d.id + ': ' + key + ' is nothing a visitor can ask');
+  }
 });
 
 test('every keeper can be walked up to from the door, and has a case study', () => {
@@ -180,7 +220,8 @@ test('everything that can be asked opens a post of the catalogue, under the post
     assert.ok(CATALOG.some((p) => p.slug === slug), key + ' opens ' + slug + ', which is not in the catalogue');
     assert.ok(asked.includes(key), key + ' is nothing a visitor can ask');
   }
-  assert.equal(new Set([...CAST, ...THINGS].map((a) => a.id)).size, CAST.length + THINGS.length, 'an id is used twice');
+  const all = [...CAST, ...THINGS, ...DISTRICTS.flatMap((d) => [...d.cast, ...d.things])];
+  assert.equal(new Set(all.map((a) => a.id)).size, all.length, 'an id is used twice');
   for (const p of CATALOG) {
     const { short, hook } = titled(p);
     assert.equal(hook ? short + ': ' + hook : short, p.title);

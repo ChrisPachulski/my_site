@@ -56,6 +56,10 @@ export const LIGHT = {
   fountain: { color: '#2fe3e6', candela: 27, distance: 13 },
   node: { color: '#2fe3e6', candela: 3, distance: 4 },
   seal: { color: '#cdb4ff', candela: 160, distance: 26 },
+  cyan: { color: '#5fe9ee', candela: 14, distance: 9 },                 // the garden's lit mushrooms, the stage's lamps, a wisp under the pergola
+  magenta: { color: '#ff7fd2', candela: 11, distance: 8 },
+  violet: { color: '#b88cff', candela: 26, distance: 12 },
+  wisp: { color: '#fff0c4', candela: 9, distance: 7 },
 };
 
 // ---- the town ----

@@ -196,7 +196,7 @@ export const SURFACE = `
     }
     dirt = 0.7; run = 1.0;
     if (${is('drum')} && side) {
-      float gone = vlGone(u, up) + 0.10 * vlMap(vlMapA, VL_PLASTER, u / 2.3, ux / 2.3, uy / 2.3);
+      float back_ = smoothstep(44.0, 49.0, abs(along)); float gone = (back_ > 0.0 ? mix(vlGone(u, up), vlGone(u - vec2(sign(along) * 98.02, 0.0), up), 0.5 * back_) : vlGone(u, up)) + 0.10 * vlMap(vlMapA, VL_PLASTER, u / 2.3, ux / 2.3, uy / 2.3);
       float bare = smoothstep(0.685, 0.697, gone);
       vec2 c = vlCourse(u, 0.11, 0.42, 0.3);
       float mortar = 1.0 - smoothstep(0.005, 0.012 + px, c.x);
@@ -617,10 +617,11 @@ vec3 vlSkyAt(vec3 d) {
 }
 vec3 vlShown(vec3 p, vec3 r, bool ground) {
   vec3 c = vlSkyAt(r);
-  if (!ground) return c;
+  if (!ground || abs(p.x) > 27.0 || p.z < 30.0) return c;
   #ifndef VL_DAY
   c = mix(vec3(0.085, 0.045, 0.150), c, smoothstep(0.30, 0.85, vlMirror));      // where the film is thin the sky is only a tint
   #endif
+  if (p.z > 79.6) return mix(c, vec3(0.020, 0.018, 0.040), abs(p.x) < 4.6 ? 0.6 : 0.3);      // the street: walls close by on both sides
   float t = r.x > 0.0 ? (26.6 - p.x) / max(r.x, 1e-3) : (-26.6 - p.x) / min(r.x, -1e-3);
   float tz = r.z > 0.0 ? (79.0 - p.z) / max(r.z, 1e-3) : (p.z - 30.5) / max(-r.z, 1e-3);
   bool row = t < tz;
@@ -640,6 +641,7 @@ vec3 vlShown(vec3 p, vec3 r, bool ground) {
 vec3 vlGlints(vec3 p, vec3 r) {
   vec3 sum = vec3(0.0);
   for (int i = 0; i < VL_LAMPS; i++) {
+    if (vlLampAt[i].w <= 0.0) break;                                  // the list is longer than its lamps
     vec3 to = vlLampAt[i].xyz - p;
     float s = dot(to, r);
     if (s <= 0.0) continue;

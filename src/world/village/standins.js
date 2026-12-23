@@ -4,6 +4,38 @@
 // either way.
 import { ANTAE, CAST, COLUMNS, DRUM, GROUND, PASSAGE, PIAZZA, PLACES, PROPS, STEPS, STYLOBATE, TRACE } from './plan.js';
 
+// A district of which nothing is in yet, as its plan has it (districts/): what is climbed on as plain steps and blocks, and what stops a
+// visitor and is large enough to be missed (bulk: how high) as a block. The far walls and houses are the backdrop's. put(box, matrix) takes each.
+export function districtStandin(THREE, d, put) {
+  const M = new THREE.Matrix4();
+  const up = new THREE.Vector3(0, 1, 0);
+  const block = (x, z, w, h, deep, turn = 0, from = 0) => put(new THREE.Mesh(new THREE.BoxGeometry(w, h - from, deep)), M.makeRotationAxis(up, turn).setPosition(x, GROUND + (h + from) / 2, z));
+  const bow = ([x, z], r0, r1, from, to, h) => {
+    const n = Math.ceil((to - from) / 12);
+    for (let i = 0; i < n; i += 1) {
+      const a = ((from + ((to - from) * (i + 0.5)) / n) * Math.PI) / 180;
+      const r = (r0 + r1) / 2;
+      block(x + Math.sin(a) * r, z + Math.cos(a) * r, (2 * r1 * Math.tan(((to - from) * Math.PI) / 360 / n)), h, r1 - r0, a);
+    }
+  };
+  for (const s of d.surfaces) {
+    if (s.ramp) {
+      const [[ax, az, ay], [bx, bz, by]] = s.ramp;
+      const n = Math.max(2, Math.round((by - ay) / 0.3));
+      const l = Math.hypot(bx - ax, bz - az) / n;
+      for (let i = 0; i < n; i += 1) block(ax + ((bx - ax) * (i + 0.5)) / n, az + ((bz - az) * (i + 0.5)) / n, s.wide, ay + ((by - ay) * (i + 0.6)) / n, l, Math.atan2(bx - ax, bz - az));
+    } else if (s.y < 0.3) continue;
+    else if (s.ring) bow(s.at, ...s.ring, s.from, s.to, s.y);
+    else block(...s.at, s.half[0] * 2, s.y, s.half[1] * 2);
+  }
+  for (const s of d.solids) {
+    if (!s.bulk) continue;
+    if (s.arc) bow(s.at, s.arc.r - s.arc.half, s.arc.r + s.arc.half, s.arc.from, s.arc.to, s.bulk);
+    else if (s.from) block((s.from[0] + s.to[0]) / 2, (s.from[1] + s.to[1]) / 2, s.r * 2, s.bulk, Math.hypot(s.to[0] - s.from[0], s.to[1] - s.from[1]), Math.atan2(s.to[0] - s.from[0], s.to[1] - s.from[1]));
+    else block(...s.at, s.half[0] * 2, s.bulk, s.half[1] * 2, ((s.yaw ?? 0) * Math.PI) / 180);
+  }
+}
+
 const HIGH = { stall: 2.4, 'tavern-table': 0.76, forge: 3, bellows: 1, anvil: 0.84, trough: 0.5, 'counting-table': 0.86, strongbox: 0.56, oven: 2.2, loaves: 0.76, bench: 0.52, brazier: 1.34, amphora: 0.9, pot: 0.9 };
 const MADE_OF = { stall: 'stone-timber', 'tavern-table': 'stone-timber', forge: 'stone-brick', anvil: 'stone-iron', trough: 'stone-travertine', oven: 'stone-tufa', bench: 'stone-travertine', brazier: 'stone-iron', amphora: 'stone-clay', pot: 'stone-clay' };
 

@@ -13,7 +13,12 @@
 //   village.verb(aimed)       what F would do there: 'ask' (a figure), 'read' (a thing), 'call', 'stay', or ''
 //   village.press(id)         does it; an 'ask' or a 'read' returns the slug of the post that is to open (posts.js)
 //   village.point(id)         what the centre is on (the sign with its post's title shows by it), or null
+//   village.settled()         resolves once every district is in, for the register on screen
 //
+// The town is the forecourt and the districts round it (districts/). Entering walk mode fetches and builds the forecourt alone, which
+// has a plain stand-in for each of the others (its models' groups until-<id>, and the backdrop); they are fetched and built after
+// it, in slices between frames, the nearest first, each taking its stand-in's place in one frame (land() in build). A register that is
+// built while the visitor is outside waits for the district they stand in.
 // The engine builds it into each register (engine.annex, engine.js furnish()), so a register switch
 // carries it as it carries the room: build() is that. What must outlive a register, the companion
 // and who has been met, is kept by createVillage.
@@ -23,21 +28,25 @@
 // inside, the town is drawn in the doorway and nowhere else, through a blind: the drum round the
 // room, less the door, laid into the depth buffer before the town and taken out again after it, so
 // a slit window still shows the sky and a wall nobody can see through costs nothing.
-import { CAST, FOUNTAIN, GROUND, KEEPER_VERB, STEPS, THINGS, TRACE } from './plan.js';
+import { BOUNDS, CAST, FOUNTAIN, GROUND, HIDES, KEEPER_VERB, STEPS, THINGS, TRACE } from './plan.js';
+import { DISTRICTS } from './districts/index.js';
 import { placeSign, postOf, titled } from './posts.js';
 import { LIGHT, TOWN } from './paint.js';
-import { DOOR, height, makeGround } from './ground.js';
+import { DOOR, FOLK, height, makeGround, outside } from './ground.js';
 import { makeCompanion } from './companion.js';
-import { gather, lays, painter, unstep } from './batch.js';
-import { BODIES, lampGrid, villageMaterial } from './material.js';
-import { TABLED } from './finish.js';
+import { divide, gather, lays, painter, unstep } from './batch.js';
+import { BODIES, LAMP_ROOM, gridOver, lampGrid, villageMaterial } from './material.js';
+import { FINISH, TABLED } from './finish.js';
 import { makeFigure } from './figures.js';
-import { standin } from './standins.js';
+import { districtStandin, standin } from './standins.js';
+import { makeSight } from './sight.js';
 
+const SLICE_MS = 7;                                                   // how long a district's building holds the thread at a time
 const REST_MS = 34;                                                   // frames while the visitor stands: at most 30 a second, the room's breath included
 const ASK_REACH = 7;
 const CALL_REACH = 30;
-const SHADOW = { size: 2048, x: [-42, 42], y: [GROUND, 17], z: [14, 97] };
+const SHADOW = 2048;                                                  // a side of each district's shadow map
+const FORECOURT = { id: 'town', bounds: { x: [-42, 42], z: [14, 97] }, high: 17, lamps: { x: [-32, 32], z: [14, 84] } };      // what its map covers, and its grid of lamps
 const MOON = new Float32Array([-0.62, 0.64, 0.45]);                   // toward it: the south-west, over the west row (the storyboard's)
 // Light outdoors, per register (material.js): sun scales the room's sun (by night it is the moon's own), sky and earth are the fill, room
 // how much of the room's own fill comes out here (its hemisphere light, its environment).
@@ -54,9 +63,13 @@ const HALO = { lantern: 1.5, porch: 1.6, ember: 2.2, fountain: 2.6, seal: 5 };  
 const AIR = { lantern: 0.26, porch: 0.24, ember: 0.34, fountain: 0.3, seal: 0.3, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
 // What a lamp in the models' lists is out here (paint.js LIGHT); the rest of the list was for the boards.
 const LAMP = { 'lit-lamp': 'lantern', 'lit-fire': 'ember', 'lit-ember': 'ember', 'lit-water': 'fountain', 'lit-seal': 'seal', 'lit-window': 'shop' };
+// And in the other districts, where the garden's and the stage's own colours light the ground too.
+const LAMP_MORE = { 'lit-cyan': 'cyan', 'lit-magenta': 'magenta', 'lit-violet': 'violet', 'lit-wisp': 'wisp' };
+const ROAMS = ['vlShadow', 'vlShadowM', 'vlLampAt', 'vlLampOf', 'vlCell', 'vlGrid'];     // what of a district's uniforms a figure takes with it from one to the next
 const LAMP_SKIP = /^(table-|wisps)/;                                 // a candle on a table, a wisp: they glow, and light nothing
-const CASTS = new Set(['porch', 'middle', 'west', 'east', 'south']);
+const CASTS = new Set(['porch', 'drum', 'middle', 'west', 'east', 'south']);
 const FAR = ['backdrop'];                                            // what is behind the houses, painted by paint-<key>
+const COUNTRY = /^paint-(hill|hillFar|grass)$/;                       // and what of that is past the wall: the rest stands in for the districts until they are here
 const files = (mode) => ['town-shell', 'town-' + mode, ...FAR];      // a visitor in one register fetches nothing of the other's dressing
 /* global __VILLAGE_MODELS__ */
 const rawOf = (name) => 'world/village/' + name + '.glb';
@@ -66,7 +79,7 @@ const pathOf = (name) => __VILLAGE_MODELS__[name] ?? (import.meta.env.DEV ? rawO
 export async function createVillage(engine) {
   const ground = makeGround();
   const pet = makeCompanion(ground);
-  const world = { pet, missing: [], line: null };
+  const world = { pet, ground, missing: [], line: null, at: null };
   let visitor = null;
   let off = null;
   let offFrame = null;
@@ -90,6 +103,7 @@ export async function createVillage(engine) {
     if (!v || !here) return false;
     const dt = last ? Math.min(0.1, Math.max(0, (t - last) / 1000)) : 0;
     last = t;
+    world.at = v;
     pet.update(dt, v);
     here.update(t / 1000, dt, v);
     return false;
@@ -107,7 +121,8 @@ export async function createVillage(engine) {
     return false;
   }
   const throughDoor = (from, way) => {
-    if (from.z >= DOOR.to || way.z <= 0) return from.z >= DOOR.to;
+    if (from.z >= DOOR.to || outside(from.x, from.z)) return true;
+    if (way.z <= 0) return false;
     return [DOOR.from, DOOR.to].every((z) => {
       const s = Math.max(0, (z - from.z) / way.z);
       return Math.abs(from.x + way.x * s) < DOOR.half && from.y + way.y * s < DOOR.h && from.y + way.y * s > 0;
@@ -155,8 +170,9 @@ export async function createVillage(engine) {
     }
     return near > 0 ? near : null;
   }
-  const actor = (id) => CAST.find((a) => a.id === id);
-  const thing = (id) => THINGS.find((t) => t.id === id);
+  const everything = [...THINGS, ...DISTRICTS.flatMap((d) => d.things)];
+  const actor = (id) => FOLK.find((a) => a.id === id);
+  const thing = (id) => everything.find((t) => t.id === id);
   const postAt = (id) => postOf(thing(id)?.kind ?? id);
 
   return {
@@ -178,6 +194,7 @@ export async function createVillage(engine) {
       if (a?.keeper) pet.meet(a.keeper);
       return postAt(id)?.slug ?? null;
     },
+    settled: () => now()?.settled() ?? Promise.resolve(),
     following: () => pet.at.mode === 'follow' || pet.at.mode === 'lead',
     point(id) {
       const asked = id && postAt(id) ? id : null;
@@ -195,6 +212,7 @@ export async function createVillage(engine) {
     },
     stop() {
       visitor = null;
+      world.at = null;
       world.line = null;
       off?.();
       offFrame?.();
@@ -215,8 +233,8 @@ export async function createVillage(engine) {
         for (let k = 0; k < 48; k += 1) {
           const x = look.x + Math.sin((Math.PI * k) / 24) * d;
           const z = look.z + Math.cos((Math.PI * k) / 24) * d;
-          if (z < DOOR.to || ground.clear(x, z) < 0.45) continue;
-          const from = { x, y: height(z) + 1.6, z };
+          if (!outside(x, z) || ground.clear(x, z) < 0.45) continue;
+          const from = { x, y: height(x, z) + 1.6, z };
           const l = Math.hypot(look.x - x, look.y - from.y, look.z - z);
           if (aim(from, { x: (look.x - x) / l, y: (look.y - from.y) / l, z: (look.z - z) / l })?.id !== id) continue;
           const off = Math.abs(d - (t?.off ?? 4.5)) + 0.1 * Math.hypot(x - FOUNTAIN.at[0], z - FOUNTAIN.at[1]);   // from the open side
@@ -233,6 +251,9 @@ export async function createVillage(engine) {
         companion: { ...pet.at, look: !!pet.at.look, met: [...pet.met] },
         things: here?.things.map((t) => ({ id: t.id, post: postAt(t.id)?.slug ?? null, at: t.at, y: [t.foot + t.y[0], t.foot + t.y[1]] })) ?? [],
         lights: here?.lights.map((l) => l.name) ?? [],
+        landed: here?.landed() ?? [],
+        waiting: here?.waiting() ?? {},                             // what stands for each district that is not in yet
+        visible: here?.shown() ?? null,
         figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, tris: f.mesh.geometry.index.count / 3 })) ?? [],
         still: here?.still ?? null,
       };
@@ -267,22 +288,57 @@ async function build(ctx, world) {
   const massOf = (name) => (masses[name] ??= gather(ctx));
   const world3 = new THREE.Vector3();
   const paintOf = (o) => paint(o.userData.paint ?? o.material.name);
+  const until = {};                                                   // what stands for each district until it is in: meshes, by its id
   const farOf = (o) => paint(String(o.userData.paint ?? o.material.name).replace(/^stone-(?!dark).*/, 'stone-tufa'));   // the wall and the aqueduct are the town's own stone
   const lights = [];
-  const light = (kind, name, pos, seen = pos) => {                    // seen: where the thing that burns is, for its halo
+  const light = (kind, name, pos, seen = pos, list = lights) => {     // seen: where the thing that burns is, for its halo
     const l = LIGHT[kind];
     const candela = l.candela * (day ? l.day ?? 0 : 1);
-    if (candela > 0) lights.push({ name, kind, color: l.color, candela, distance: l.distance, pos: pos.clone(), seen: seen.clone() });
+    if (candela > 0) list.push({ name, kind, color: l.color, candela, distance: l.distance, pos: pos.clone(), seen: seen.clone(), w: 1 });      // w: the part of it the engine's pool is not carrying
   };
+  // The lamps a model file lists, as lights. d: the district whose file it is, or null for the forecourt.
+  function lampsOf(scene, d = null, list = lights) {
+    for (const [at, key, watts, whose] of scene.userData.lamps ?? []) {
+      const kind = whose === 'detail-porch' ? 'porch' : LAMP[key] ?? (d && LAMP_MORE[key]);
+      if (!kind || LAMP_SKIP.test(whose)) continue;
+      const seen = new THREE.Vector3(...at);
+      const pos = seen.clone();
+      if (whose === 'mensa') pos.add(world3.set(-1.3, 1.5, 0));         // over the hoard, not in the drake that lies on it
+      if (kind === 'fountain') pos.y = GROUND + 2.3;                 // under the big bowl: at the water it lit half the pedestal
+      if (kind === 'ember' && (whose === 'forge' || whose === 'oven')) pos.x -= 1.1;     // a hearth's light stands out of its mouth: at the coals it burnt the hearth's own walls white
+      const before = list.length;
+      light(kind, whose + '@' + at[0] + ',' + at[2], pos, seen, list);
+      if (list.length === before) continue;
+      if (kind === 'lantern') list[before].candela *= whose === 'mensa' ? 0.2 : Math.min(1.1, Math.max(0.35, watts / 130));
+      list[before].candela *= d?.lamps[whose] ?? 1;
+    }
+  }
+  function together(list) {
+    for (let i = 0; i < list.length; i += 1) {
+      if (list[i].kind !== 'lantern') continue;
+      const near = list.filter((l) => l.kind === 'lantern' && l.pos.distanceTo(list[i].pos) < 4.2);
+      if (near.length < 2) continue;
+      const sum = near.reduce((n, l) => n + l.candela, 0);
+      const pos = near.reduce((v, l) => v.addScaledVector(l.pos, l.candela / sum), new THREE.Vector3());
+      const one = { ...list[i], pos, candela: Math.min(sum * 0.75, LIGHT.lantern.candela * 2) };
+      const first = list.indexOf(near[0]);
+      for (const l of near) list.splice(list.indexOf(l), 1);
+      list.splice(first, 0, one);
+    }
+  }
   for (const name of files(mode)) {
     for (const top of scenes[name].children) {
       if (/^(part|lay|fig)-/.test(top.name)) continue;
-      const mass = massOf(FAR.includes(name) ? 'far' : top.name);
-      const of = FAR.includes(name) ? farOf : paintOf;
-      top.traverse((o) => { if (o.isMesh) mass.add(o, o.matrixWorld, of(o)); });
+      if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) massOf(top.name).add(o, o.matrixWorld, paintOf(o)); });
+      else top.traverse((o) => {
+        if (!o.isMesh) return;
+        if (COUNTRY.test(o.userData.paint ?? o.material.name)) massOf('far').add(o, o.matrixWorld, farOf(o));
+        else for (const [key, some] of divide(ctx, o, (x, z) => ((x > 4.6 && x < 17 && z > 117 && z < 136.6) || (x < -4.6 && x > -13.5 && z > 137 && z < 147.6) ? '' : districtOf(x, z)))) if (key) massOf('until-' + key).add(some, o.matrixWorld, farOf(o));     // where it has a house the garden is, and the dovecote: their own stand-ins do
+      });
     }
     await pace();
   }
+  for (const d of DISTRICTS) districtStandin(THREE, d, (box, at) => massOf('until-' + d.id).add(box, at, paint('stone-tufa')));
   // The commit graph from the room's floor (shell.js) to the piazza: over the threshold's slab, through the
   // porch, and down the steps.
   const strip = (y0, y1, z0, z1) => {
@@ -300,33 +356,11 @@ async function build(ctx, world) {
     if (i < STEPS.risers - 1) strip(y - STEPS.rise - 0.01, y - STEPS.rise + 0.012, z, z + STEPS.tread + 0.012);
   }
 
-  for (const name of files(mode)) {
-    for (const [at, key, watts, whose] of scenes[name].userData.lamps ?? []) {
-      const kind = whose === 'detail-porch' ? 'porch' : LAMP[key];
-      if (!kind || LAMP_SKIP.test(whose)) continue;
-      const seen = new THREE.Vector3(...at);
-      const pos = seen.clone();
-      if (whose === 'mensa') pos.add(world3.set(-1.3, 1.5, 0));           // over the hoard, not in the drake that lies on it
-      if (kind === 'fountain') pos.y = GROUND + 2.3;                   // under the big bowl: at the water it lit half the pedestal
-      if (kind === 'ember' && (whose === 'forge' || whose === 'oven')) pos.x -= 1.1;     // a hearth's light stands out of its mouth: at the coals it burnt the hearth's own walls white
-      light(kind, whose + '@' + at[0] + ',' + at[2], pos, seen);
-      if (kind === 'lantern') lights[lights.length - 1].candela *= whose === 'mensa' ? 0.2 : Math.min(1.1, Math.max(0.35, watts / 130));
-    }
-  }
+  for (const name of files(mode)) lampsOf(scenes[name]);
   // Lanterns that hang together light together: each keeps its own halo, but every light is worked out for
   // every spot outdoors, and nine in one tree are one glow on the ground.
   const glows = lights.map((l) => ({ ...l }));
-  for (let i = 0; i < lights.length; i += 1) {
-    if (lights[i].kind !== 'lantern') continue;
-    const near = lights.filter((l) => l.kind === 'lantern' && l.pos.distanceTo(lights[i].pos) < 4.2);
-    if (near.length < 2) continue;
-    const sum = near.reduce((n, l) => n + l.candela, 0);
-    const pos = near.reduce((v, l) => v.addScaledVector(l.pos, l.candela / sum), new THREE.Vector3());
-    const one = { ...lights[i], pos, candela: Math.min(sum * 0.75, LIGHT.lantern.candela * 2) };
-    const first = lights.indexOf(near[0]);
-    for (const l of near) lights.splice(lights.indexOf(l), 1);
-    lights.splice(first, 0, one);
-  }
+  together(lights);
   for (const b of TRACE.branches) light('node', 'node-' + b.to, world3.set(b.run[1][0], GROUND + 0.5, b.run[1][1]));
 
   // ---- the register's light (material.js) ----
@@ -336,56 +370,107 @@ async function build(ctx, world) {
   const maps = await drawnMaps;
   const uniforms = {
     vlTable: { value: table.texture }, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
-    vlShut: { value: rig.color(...OPEN[mode].shut) }, vlBody: { value: new Float32Array(BODIES * 4) }, vlBodyR: { value: new Float32Array(BODIES) },
+    vlShut: { value: rig.color(...OPEN[mode].shut) },
     vlTime: { value: 0 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlStucco: { value: rig.color(TOWN['stone-drum'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
     vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
-    vlLampAt: { value: new Float32Array(lights.length * 4) }, vlLampOf: { value: new Float32Array(lights.length * 4) }, vlCell: { value: lampGrid(lights) },
   };
-  lights.forEach((l, i) => {
-    const c = rig.color(l.color, l.candela);
-    uniforms.vlLampAt.value.set([l.pos.x, l.pos.y, l.pos.z, l.distance], i * 4);
-    uniforms.vlLampOf.value.set([c.r, c.g, c.b, 1], i * 4);
-  });
-  const material = villageMaterial(ctx, mode, uniforms);
-  const materials = { material, cut: villageMaterial(ctx, mode, uniforms, { cut: true, smooth: ctx.renderer.getContextAttributes().antialias }), soft: villageMaterial(ctx, mode, uniforms, { soft: true }) };
+  const toSun = day ? sun.clone().normalize() : new THREE.Vector3(...MOON).normalize();
+  // A district as it stands in this register: its meshes, and the uniforms that are its own, its shadow map, its lamps and who is in it.
+  function district(d, own) {
+    const mine = {
+      ...uniforms, vlSunDir: { value: toSun }, vlSun: { value: rig.color(...OPEN[mode].sun) }, vlTexel: { value: 1 / SHADOW }, vlShadow: { value: null }, vlShadowM: { value: new THREE.Matrix4() },
+      vlLampAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlCell: { value: lampGrid([], { x: 0, z: 0, step: 1, deep: 1 }, LAMP_ROOM[mode].rows) }, vlGrid: { value: new THREE.Vector4() },
+      vlBody: { value: new Float32Array(BODIES * 4) }, vlBodyR: { value: new Float32Array(BODIES) },
+    };
+    const stood = new THREE.Group();
+    stood.name = 'village-' + d.id;
+    const materials = { material: villageMaterial(ctx, mode, mine), cut: villageMaterial(ctx, mode, mine, { cut: true, smooth: ctx.renderer.getContextAttributes().antialias }), soft: villageMaterial(ctx, mode, mine, { soft: true }) };
+    return { id: d.id, d, own, uniforms: mine, materials, stood, lit: [], figures: [], depth: null };
+  }
+  // Each district is lit by its own lamps and by its neighbours' that reach it.
+  function relight(all) {
+    for (const s of all) {
+      const at = s.d.lamps?.x ? s.d.lamps : s.d.bounds;
+      const reaches = (l) => (s.d.areas ?? [at]).some(({ x, z }) => Math.hypot(Math.max(0, x[0] - l.pos.x, l.pos.x - x[1]), Math.max(0, z[0] - l.pos.z, l.pos.z - z[1])) < l.distance);
+      s.lit = [...s.own, ...all.filter((o) => o !== s).flatMap((o) => o.own.filter(reaches))];
+      if (s.lit.length > LAMP_ROOM[mode].most) console.info('world: ' + s.id + ' has ' + s.lit.length + ' lamps, more than it can show');
+      s.lit = s.lit.slice(0, LAMP_ROOM[mode].most);
+      const grid = gridOver(at);
+      s.uniforms.vlLampAt.value.fill(0);
+      s.uniforms.vlLampOf.value.fill(0);
+      s.lit.forEach((l, i) => {
+        const c = rig.color(l.color, l.candela);
+        s.uniforms.vlLampAt.value.set([l.pos.x, l.pos.y, l.pos.z, l.distance], i * 4);
+        s.uniforms.vlLampOf.value.set([c.r, c.g, c.b, l.w], i * 4);
+      });
+      s.uniforms.vlGrid.value.set(grid.x, grid.z, grid.step, grid.deep);
+      s.uniforms.vlCell.value.set(lampGrid(s.lit, grid, LAMP_ROOM[mode].rows));
+    }
+  }
+  const home = district(FORECOURT, lights);
+  const stages = [home];                                             // the forecourt, and each district as it comes in
+  relight(stages);
+  const still = { triangles: 0, meshes: 0 };
+  // A district's masses and laid pieces as meshes, into its group.
+  async function stand(s, own, many, groupOf) {
+    for (const [key, mass] of Object.entries(own)) {
+      if (!mass.size()) continue;
+      const mesh = new THREE.Mesh(mass.build(), s.materials.material);
+      const [whole, part] = key.split('~');
+      const [name, lent] = whole.split('@');                           // <group>@<district>: the forecourt's, but lit as that district is once it is in
+      mesh.name = groupOf(key);
+      mesh.userData.group = name;
+      mesh.userData.lent = lent ?? null;
+      mesh.userData.part = part ?? null;                               // 'fine' or 'far' (batch.js lays()): one of the two is drawn
+      mesh.userData.flat = name === 'ground' || name === 'far' || name.startsWith('until-');
+      mesh.userData.casts = part !== 'far' && (s === home ? CASTS.has(name) : name !== 'ground' && name !== 'line');
+      if (name.startsWith('until-')) (until[name.slice(6)] ??= []).push(mesh);
+      s.stood.add(mesh);
+      if (part !== 'far') still.triangles += mass.size();
+      still.meshes += 1;
+      await pace();
+    }
+    for (const mesh of many) {
+      const [name, lent] = mesh.userData.group.split('@');
+      mesh.userData.group = name;
+      mesh.userData.lent = lent ?? null;
+      mesh.userData.flat = name === 'ground';
+      mesh.userData.casts = !mesh.userData.soft && (s === home ? CASTS.has(name) : name !== 'ground' && name !== 'line');
+      if (mesh.userData.soft) mesh.renderOrder = -10.4;              // over the town and the clouds behind it, before the blind is taken out
+      if (name.startsWith('until-')) (until[name.slice(6)] ??= []).push(mesh);
+      s.stood.add(mesh);
+      still.triangles += (mesh.geometry.index.count / 3) * mesh.count;
+      still.meshes += 1;
+    }
+  }
   const many = [];
   for (const name of files(mode)) {
-    many.push(...lays(ctx, scenes[name], paint, materials, massOf));
+    many.push(...lays(ctx, scenes[name], paint, home.materials, massOf, (g, finish) => (/^until-|@/.test(g) || finish === FINISH.tile || finish === FINISH.slate ? g : '')));
     await pace();
   }
-  let depth = null;
-  const still = { triangles: 0, meshes: 0 };
-  const stood = new THREE.Group();
-  for (const [name, mass] of Object.entries(masses)) {
-    const mesh = new THREE.Mesh(mass.build(), material);
-    mesh.name = 'village-' + name;
-    mesh.userData.flat = name === 'ground' || name === 'far';
-    stood.add(mesh);
-    still.triangles += mass.size();
-    still.meshes += 1;
-    await pace();
-  }
-  for (const mesh of many) {
-    mesh.userData.flat = mesh.userData.group === 'ground';
-    if (mesh.userData.soft) mesh.renderOrder = -10.4;                  // over the town and the clouds behind it, before the blind is taken out
-    stood.add(mesh);
-    still.triangles += (mesh.geometry.index.count / 3) * mesh.count;
-    still.meshes += 1;
-  }
-  depth = shadeOnce(ctx, stood, uniforms, day ? sun : new THREE.Vector3(...MOON).normalize(), OPEN[mode].sun);
-  group.add(stood);
+  await stand(home, masses, many, (name) => 'village-' + name);
+  await shade(ctx, home, stages, pace);
+  group.add(home.stood);
 
   // ---- the cast ----
 
   const figures = [];
-  for (const actor of CAST) {
-    const f = makeFigure(ctx, actor, uniforms, scenes['town-' + mode].getObjectByName('fig-' + actor[mode].figure) ?? standin(THREE, 'town-' + mode, mode).getObjectByName('fig-' + actor[mode].figure));
-    f.mesh.renderOrder = -11;
-    f.update(0, 0, null, actor.verb === 'call' ? world.pet.at : null);
-    figures.push(f);
-    group.add(f.mesh);
-    await pace();
+  async function people(s, cast, scene) {
+    for (const actor of cast) {
+      const roams = actor.verb === 'call';                              // the companion and its friends go anywhere: lit as the district they are in is
+      const own = roams ? { ...s.uniforms, ...Object.fromEntries(ROAMS.map((k) => [k, { value: s.uniforms[k].value }])) } : s.uniforms;
+      const f = makeFigure(ctx, actor, own, scene?.getObjectByName('fig-' + actor[mode].figure) ?? standin(THREE, 'town-' + mode, mode).getObjectByName('fig-' + actor[mode].figure));
+      f.mesh.renderOrder = -11;
+      f.update(0, 0, null, roams ? world.pet.at : null);
+      f.lit = roams ? own : null;
+      figures.push(f);
+      if (!roams) s.figures.push(f);
+      s.stood.parent === group ? group.add(f.mesh) : s.stood.userData.people.push(f.mesh);
+      await pace();
+    }
   }
+  await people(home, CAST, scenes['town-' + mode]);
+  const roamers = figures.filter((f) => f.lit);
 
   // ---- the air round the lights, the blind, the sign ----
 
@@ -394,7 +479,8 @@ async function build(ctx, world) {
   group.add(...blinds);
   const board = postSign(ctx);
   group.add(board.mesh);
-  const things = THINGS.map((t) => ({ ...t, ...t[mode] })).map((t) => ({ ...t, foot: height(t.at[1]) }));
+  const footed = (t) => { const own = { ...t, ...t[mode] }; return { ...own, foot: own.foot ?? height(...own.at) }; };
+  const things = THINGS.map(footed);
 
   // The room's own things, for what the doorway shows of them from outside.
   const room = [];
@@ -406,21 +492,107 @@ async function build(ctx, world) {
       if (!o.isMesh && !o.isSprite && !o.isPoints) return;
       const s = sphere.setFromObject(o);
       if (s.isEmpty()) return;
+      if (s.max.x - s.min.x > 100) return;                              // the sky and its stars
       const c = s.getCenter(new THREE.Vector3());
       room.push({ o, c, r: s.getSize(world3).length() / 2 + (child.name === 'station-card' ? 1.5 : 0.1) });
     });
   }
   const apron = scene.getObjectByName('door-apron');
-  const village = { figures, things, lights, still, seen: true, update: (t, dt, v) => update(t, dt, v) };
+
+  // ---- the other districts, after it ----
+
+  let gone = false;
+  let landing = null;
+  let since = performance.now();
+  const landed = [];
+  // Its own slices: what is built while the visitor walks gives every frame its turn.
+  const slice = async () => {
+    if (performance.now() - since < SLICE_MS) return;
+    await new Promise((go) => setTimeout(go, 0));
+    since = performance.now();
+  };
+  async function land(d) {
+    if (gone || landed.includes(d.id)) return;
+    const parts = await Promise.all([d.id + '-shell', d.id + '-' + mode].map(async (name) => {
+      const path = pathOf(name);
+      const scene = path && (await rig.loadGlb(path, rawOf(name)));
+      if (scene) unstep(scene);
+      else if (!world.missing.includes(name)) world.missing.push(name);
+      scene?.updateMatrixWorld(true);
+      return scene;
+    }));
+    if (gone || !parts[0]) return;                                    // without its models what stands in for it stays
+    const s = district(d, []);
+    const own = {};
+    const ownMass = (name) => (own[name] ??= gather(ctx));
+    s.stood.userData.people = [];
+    const laid = [];
+    for (const scene of parts) {
+      if (!scene) continue;
+      lampsOf(scene, d, s.own);
+      for (const top of scene.children) {
+        if (/^(part|lay|fig)-/.test(top.name)) continue;
+        top.traverse((o) => { if (o.isMesh) ownMass(top.name).add(o, o.matrixWorld, paintOf(o)); });
+      }
+      await slice();
+      laid.push(...lays(ctx, scene, paint, s.materials, ownMass, (g) => g));
+      await slice();
+    }
+    const shine = s.own.map((l) => ({ ...l }));
+    together(s.own);
+    for (const [x, z] of d.nodes) light('node', 'node-' + d.id, world3.set(x, height(x, z) + 0.5, z), undefined, s.own);
+    await stand(s, own, laid, (name) => 'village-' + d.id + '-' + name);
+    await people(s, d.cast, parts[1]);
+    await slice();
+    const all = [...stages, s];
+    await shade(ctx, s, all, slice);
+    if (gone) {
+      s.depth?.dispose();
+      return;
+    }
+    // In one task: it stands, and what stood for it is gone.
+    stages.push(s);
+    relight(stages);
+    group.add(s.stood, ...s.stood.userData.people);
+    if (!day && shine.some((l) => HALO[l.kind])) group.add(halos(ctx, shine));
+    for (const m of until[d.id] ?? []) m.userData.gone = true;
+    for (const m of home.stood.children) if (m.userData.lent === d.id) m.material = s.materials[Object.keys(home.materials).find((k) => home.materials[k] === m.material)];
+    things.push(...d.things.map(footed));
+    many.push(...laid);
+    landed.push(d.id);
+  }
+  const far = ({ bounds: { x, z } }) => (world.at ? Math.hypot(Math.max(0, x[0] - world.at.x, world.at.x - x[1]), Math.max(0, z[0] - world.at.z, world.at.z - z[1])) : z[0]);
+  // The rest of the town, the nearest first; then every district's shadows again, now that its neighbours stand.
+  const rest = () => (landing ??= (async () => {
+    for (let left = [...DISTRICTS]; left.length; left = left.slice(1)) {
+      left.sort((p, q) => far(p) - far(q));
+      await land(left[0]);
+    }
+    for (const s of stages) {
+      if (gone) return;
+      await shade(ctx, s, stages, slice);
+    }
+    world.ground.path([0, DOOR.hand], [0, 90]);                        // the way round is worked out now, not at the first call for it
+  })().catch((e) => console.warn('world: a district did not come', e)));
+
+  const village = { figures, things, lights, still, seen: true, settled: rest, landed: () => [...landed], waiting: () => Object.fromEntries(DISTRICTS.map((d) => [d.id, (until[d.id] ?? []).filter((m) => !m.userData.gone).length])), shown: () => { let n = 0; let of = 0; for (const s of stages) for (const m of s.stood.children) { of += 1; if (m.visible) n += 1; } return [n, of]; }, update: (t, dt, v) => update(t, dt, v) };
+  const stageAt = (x, z) => stages.find((s) => s.id === districtOf(x, z)) ?? home;
   let masked = false;
 
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
-    for (const [i, f] of figures.entries()) {
-      f.update(t, dt, v, f.actor.verb === 'call' ? world.pet.at : null);
-      const p = f.mesh.position;
-      uniforms.vlBody.value.set([p.x, height(p.z), p.z, f.box.h], i * 4);
-      uniforms.vlBodyR.value[i] = f.box.r;
+    for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);
+    for (const f of roamers) {
+      const s = stageAt(f.mesh.position.x, f.mesh.position.z);
+      for (const k of ROAMS) f.lit[k].value = s.uniforms[k].value;
+    }
+    for (const s of stages) {
+      s.uniforms.vlBody.value.fill(0);
+      for (const [i, f] of [...roamers, ...s.figures].slice(0, BODIES).entries()) {
+        const p = f.mesh.position;
+        s.uniforms.vlBody.value.set([p.x, height(p.x, p.z), p.z, f.box.h], i * 4);
+        s.uniforms.vlBodyR.value[i] = f.box.r;
+      }
     }
     const f = figures.find((q) => q.id === world.line);
     const s = !f && things.find((q) => q.id === world.line);
@@ -444,11 +616,13 @@ async function build(ctx, world) {
   }
   const inCone = (c, r) => planes.every((p) => p.dot(a.copy(c)) > -r);
   const rel = new THREE.Vector3();
-  function mask(eye) {                                                // null: the whole room again
+  function mask(eye, none) {                                          // null: the whole room again; none: nothing of it, from where its door does not show
     if (!eye && !masked) return;
     masked = !!eye;
-    if (eye) cone(eye);
-    for (const { o, c, r } of room) o.layers.mask = !eye || inCone(rel.subVectors(c, eye), r) ? 1 : 0;
+    if (eye && !none) cone(eye);
+    const far = eye ? Math.hypot(eye.x, eye.z - DOOR.to) : 0;
+    const least = Math.max(0, far - 60) * 0.01;                       // from further than any stand on the piazza the small things in there are a few pixels, behind the columns
+    for (const { o, c, r } of room) o.layers.mask = !eye || (!none && r > least && inCone(rel.subVectors(c, eye), r)) ? 1 : 0;
   }
   // Whether any of the doorway is in the frame.
   const clip = corner.map(() => new THREE.Vector4());
@@ -458,38 +632,57 @@ async function build(ctx, world) {
   }
 
   const sky = scene.getObjectByName('sky-dome')?.material.uniforms.open ?? null;
+  const doorway = new THREE.Box3(new THREE.Vector3(-DOOR.half, 0, DOOR.to), new THREE.Vector3(DOOR.half, DOOR.h, DOOR.to + 0.1));
+  const sight = makeSight(ctx, [...HIDES, ...DISTRICTS.flatMap((d) => d.hides)], mode);
   function placeFrame({ eye, walking, shadows, camera, held }) {
-    const out = eye.z > DOOR.to - 0.3;
+    const round = Math.hypot(eye.x, eye.z) > 15.5;                     // past the rotunda's wall, on any side of it
+    const out = eye.z > DOOR.to - 0.3 || round;
+    if (walking) rest();
+    if (walking && out && eye.z <= DOOR.to) camera.near = 0.12;         // engine.js NEAR_OUT, which it gives in front of the door alone
     apron.visible = !walking;
-    if (sky) sky.value = walking ? Math.min(1, Math.max(0, (eye.z - DOOR.to) / 10)) : 0;   // the sky opens as the visitor comes out through the porch
+    if (sky) sky.value = walking ? Math.min(1, Math.max(0, (eye.z - DOOR.to) / 10, round ? (Math.hypot(eye.x, eye.z) - 15.5) / 6 : 0)) : 0;   // the sky opens as the visitor comes out through the porch
     const seen = walking && (out || doorInFrame(camera));
     group.visible = seen;
     village.seen = seen;
     // Nearest first, the ground under them last: what is hidden is then never shaded.
-    for (const m of stood.children) m.userData.near = m.userData.flat ? 1e3 : eye.distanceTo((m.boundingSphere ?? m.geometry.boundingSphere).center) - (m.boundingSphere ?? m.geometry.boundingSphere).radius;
-    stood.children.filter((m) => !m.userData.soft).sort((p, q) => p.userData.near - q.userData.near).forEach((m, i) => { m.renderOrder = -11 + i * 0.002; });
+    const meshes = stages.flatMap((s) => s.stood.children);
+    if (seen) {
+      if (!out) cone(eye);
+      sight(meshes, eye, out ? null : planes);
+      const drawn = meshes.filter((m) => m.visible && !m.userData.soft);
+      for (const m of drawn) m.userData.near = m.userData.flat ? 1e3 : eye.distanceTo((m.boundingSphere ?? m.geometry.boundingSphere).center) - (m.boundingSphere ?? m.geometry.boundingSphere).radius;
+      drawn.sort((p, q) => p.userData.near - q.userData.near).forEach((m, i) => { m.renderOrder = -11 + (i / drawn.length) * 0.4; });
+    }
     for (const m of blinds) m.visible = !out;
     // Outdoors the room is drawn only where the door shows it, except on a frame that draws its shadow maps.
-    mask(walking && !shadows && eye.z > DOOR.to + 0.4 ? eye : null);
+    mask(walking && !shadows && (round || eye.z > DOOR.to + 0.4) ? eye : null, eye.z <= DOOR.to + 0.4 || (out && sight.behind(doorway, eye)));
     if (!seen) return;
-    const w = uniforms.vlLampOf.value;
-    lights.forEach((l, i) => { w[i * 4 + 3] = 1; });
+    for (const l of lights) l.w = 1;
     for (const h of held) {
-      const i = h.i - first;
-      if (i >= 0 && i < lights.length) w[i * 4 + 3] = 1 - h.level * h.level * (3 - 2 * h.level);  // the pool's own easing (engine.js fillPool)
+      const l = lights[h.i - first];
+      if (l) l.w = 1 - h.level * h.level * (3 - 2 * h.level);          // the pool's own easing (engine.js fillPool)
     }
+    for (const s of stages) s.lit.forEach((l, i) => { s.uniforms.vlLampOf.value[i * 4 + 3] = l.w; });
+  }
+
+  // A register built while the visitor is out there comes up with the ground they stand on.
+  world.ground.dress(mode);
+  if (world.at?.out) {
+    const here = DISTRICTS.find((d) => d.id === districtOf(world.at.x, world.at.z));
+    if (here) await land(here);
   }
 
   return {
     group, village, lights,
     place: placeFrame,
     dispose() {
-      depth?.dispose();
+      gone = true;
+      for (const s of stages) s.depth?.dispose();
       table.dispose();
       apron.visible = true;
       if (sky) sky.value = 0;
       for (const mesh of many) mesh.dispose();
-      for (const m of Object.values(materials)) m.dispose();
+      for (const s of stages) for (const m of Object.values(s.materials)) m.dispose();
       for (const f of figures) f.dispose();
     },
   };
@@ -549,46 +742,70 @@ function randoms({ THREE, renderer }) {
   return target;
 }
 
-// The still geometry's depth from the sun, or the moon, once.
-function shadeOnce({ THREE, renderer, rig }, stood, uniforms, sun, [css, k]) {
-  const { size } = SHADOW;
+// Which district a spot is in (world-models/town/export_site.py region()): 'town' is the forecourt.
+function districtOf(x, z) {
+  if (Math.abs(x) < 27.5 && z > 13 && z < 91) return 'town';
+  return x >= 27.5 ? 'east' : x <= -27.5 || z < 50 ? 'west' : 'south';
+}
+
+// The still geometry's depth from the sun, or the moon, over one district's ground: drawn when it is built, and again when its neighbours
+// stand. all: the districts that may throw shade on it. A mesh at a time, so a visitor who is walking meanwhile keeps their frames.
+async function shade({ THREE, renderer }, s, all, pace) {
+  const { bounds: { x, z }, high } = s.d;
+  const sun = s.uniforms.vlSunDir.value;
   const camera = new THREE.OrthographicCamera();
-  const centre = new THREE.Vector3((SHADOW.x[0] + SHADOW.x[1]) / 2, 4, (SHADOW.z[0] + SHADOW.z[1]) / 2);
-  camera.position.copy(centre).addScaledVector(sun, 120);
+  const centre = new THREE.Vector3((x[0] + x[1]) / 2, 4, (z[0] + z[1]) / 2);
+  camera.position.copy(centre).addScaledVector(sun, 160);
   camera.lookAt(centre);
   camera.updateMatrixWorld(true);
   const v = new THREE.Vector3();
   const lo = new THREE.Vector3(Infinity, Infinity, Infinity);
   const hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
-  for (const x of SHADOW.x) for (const y of SHADOW.y) for (const z of SHADOW.z) {
-    v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+  for (const px of x) for (const y of [GROUND, high]) for (const pz of z) {
+    v.set(px, y, pz).applyMatrix4(camera.matrixWorldInverse);
     lo.min(v);
     hi.max(v);
   }
   Object.assign(camera, { left: lo.x, right: hi.x, bottom: lo.y, top: hi.y, near: -hi.z - 40, far: -lo.z + 5 });
   camera.updateProjectionMatrix();
-  const map = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
+  const map = new THREE.DepthTexture(SHADOW, SHADOW, THREE.UnsignedIntType);
   map.compareFunction = 515;                                        // three's LessEqualCompare: the card compares (material.js vlShade)
   map.minFilter = map.magFilter = THREE.LinearFilter;
-  const target = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture: map });
+  const target = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { format: THREE.RedFormat, depthTexture: map });
   const only = new THREE.Scene();
   only.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  for (const m of stood.children) m.visible = !m.userData.soft && CASTS.has(m.userData.group ?? m.name.slice('village-'.length));
-  only.add(stood);
-  const was = renderer.getRenderTarget();
-  renderer.setRenderTarget(target);
-  renderer.clear();
-  renderer.render(only, camera);
-  renderer.setRenderTarget(was);
-  for (const m of stood.children) m.visible = true;
+  const draw = (mesh, clear) => {
+    const was = renderer.getRenderTarget();
+    const auto = renderer.autoClear;
+    const { parent, visible } = mesh ?? {};
+    if (mesh) {
+      mesh.visible = true;
+      only.children = [mesh];                                       // lent, not moved: its own group goes on drawing it between two of these
+    }
+    renderer.autoClear = false;
+    renderer.setRenderTarget(target);
+    if (clear) renderer.clear();
+    if (mesh) renderer.render(only, camera);
+    renderer.setRenderTarget(was);
+    renderer.autoClear = auto;
+    only.children = [];
+    if (mesh) {
+      mesh.visible = visible;
+      mesh.parent = parent;
+    }
+  };
+  draw(null, true);
+  for (const mesh of all.flatMap((o) => o.stood.children)) {
+    if (!mesh.userData.casts || mesh.userData.gone) continue;
+    draw(mesh, false);
+    await pace();
+  }
   only.overrideMaterial.dispose();
   const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-  uniforms.vlShadow = { value: map };
-  uniforms.vlShadowM = { value: bias.multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse) };
-  uniforms.vlTexel = { value: 1 / size };
-  uniforms.vlSunDir = { value: sun.clone() };
-  uniforms.vlSun = { value: rig.color(css, k) };
-  return target;
+  s.depth?.dispose();
+  s.depth = target;
+  s.uniforms.vlShadow.value = map;
+  s.uniforms.vlShadowM.value.copy(bias.multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse));
 }
 
 // The glow in the air round each light: one mesh of quads turned to the eye. Not in the transparent

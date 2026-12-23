@@ -17,22 +17,24 @@ export const COLUMNS = {
   h: 9.6, r: 0.64, base: 0.93,                            // base: half the side of the square base block
   at: [...COLUMN_X.map((x) => [x, 30]), ...[26.4, 22.8].flatMap((z) => [0, 2, 5, 7].map((i) => [COLUMN_X[i], z]))],
 };
-export const ANTAE = { half: [0.6, 0.3], at: [0, 2, 5, 7].map((i) => [COLUMN_X[i], 19.15]) };      // the piers where the porch meets the block
+export const ANTAE = { half: [0.62, 0.36], at: [0, 2, 5, 7].map((i) => [COLUMN_X[i], 19.15]) };      // the piers where the porch meets the block
 export const PASSAGE = { x: [-2.2, 2.2], z: [15.76, 19.0], h: 4.2 };   // through the block, between the bronze leaves folded back
-export const DRUM = { inner: 13.0, outer: 15.6, top: 13.2, door: 5.0 };
+export const DRUM = { inner: 13.0, outer: 15.6, foot: 16.02, top: 13.2, door: 5.0 };
+export const WINGS = { x: [2.2, 11.5], z: [11, 19], top: 13.4 };         // the block the porch stands against, one to each side of the passage
 
 // The piazza and what stands in it.
 export const PIAZZA = { x: [-26.6, 26.6], z: [33, 79.6] };
 export const FOUNTAIN = { at: [0, 55], r: 4.95 };         // its lower step
-// Where a visitor may stand: the stylobate, the steps and the piazza, less every footprint. The street's
-// mouth (x -4..4 at z 79.6) is closed by the cart; the two paths that leave the north corners (z 33..36.2,
-// beyond x -27 and 27) by a pair of cypresses each.
+// The porch and the piazza: the forecourt's own ground. Its street's mouth (x -4..4 at z 79.6) and the two paths that leave the
+// north corners (z 33.5..35.7, beyond x -27 and 27, a cypress either side of each) lead on into the other districts (districts/).
 export const BOUNDS = { x: [-26.6, 26.6], z: [13, 79.6] };
+// What the town wall and the aqueduct enclose, to the middle of each, and the gate's portcullis: nobody stands past it.
+export const TOWN = { x: [-63.9, 57.4], z: [-34.9, 152.3] };
 
 // The floor's commit graph carried outdoors: an inlaid line 0.34 wide. Each run ends in a node.
 export const TRACE = {
   width: 0.34,
-  main: [[[0, 32.3], [0, 49.6]], [[0, 60.4], [0, 100]]],  // from the steps to the fountain's ring, and on down the street
+  main: [[[0, 32.3], [0, 49.6]], [[0, 60.4], [0, 91]]],  // from the steps to the fountain's ring, and on down the street
   ring: { at: [0, 55], r: 5.4 },
   branches: [
     { to: 'grandline', run: [[0, 48.4], [-24.4, 48.4]] },
@@ -48,8 +50,8 @@ export const PLACES = [
   { id: 'smithy', at: [32.6, 44], yaw: -Math.PI / 2, size: [14, 12], project: 'recask' },
   { id: 'counting-house', at: [32.6, 58.4], yaw: -Math.PI / 2, size: [13.2, 12], project: 'mortgage-ops' },
   { id: 'bakery', at: [32.6, 72.2], yaw: -Math.PI / 2, size: [13.6, 12], project: null },
-  { id: 'library', at: [-16, 85.4], yaw: Math.PI, size: [21.2, 18.4], project: null },         // its porch with it
-  { id: 'shrine', at: [16, 88.6], yaw: Math.PI, size: [11, 19], project: null },
+  { id: 'library', at: [-16, 87.6], yaw: Math.PI, size: [21.2, 14], project: null },           // its porch is walked on (SURFACES)
+  { id: 'shrine', at: [16, 92.35], yaw: Math.PI, size: [9.44, 6.6], project: null },           // its closed room, behind the porch at the top of its steps
   { id: 'fountain', at: [0, 55], yaw: 0, size: [10, 10], project: null },
 ];
 
@@ -73,6 +75,52 @@ export const PROPS = [
   ...[[-22, 36.5], [22, 36.5], [-22, 77], [22.5, 77.4]].map((at) => ({ id: 'brazier', at, r: 0.36 })),
   ...[[-25.6, 69.2], [-25.6, 63.03], [-25.6, 56.86], [-25.6, 50.69], [-25.6, 44.52], [-25.6, 38.35], [25.8, 65], [-25.4, 79]].map((at) => ({ id: 'amphora', at, r: 0.5 })),
   ...[[-13, 80], [-19, 80], [26, 39.5], [26, 53], [-26, 39]].map((at) => ({ id: 'pot', at, r: 0.4 })),
+  // The library's porch and the shrine's: columns, a rack, the altar, the cheeks of the steps, and the podium's edges, 1.7 m up.
+  ...[-26, -22, -18, -14, -10, -6].map((x) => ({ id: 'library-column', at: [x, 77.4], r: 0.34 })),
+  ...[-7.6, -24.4].map((x) => ({ id: 'lectern', at: [x, 79.55], r: 0.35 })),
+  { id: 'scroll-rack', at: [-22.4, 80.4], half: [0.85, 0.25] },
+  { id: 'altar', at: [16, 79.1], half: [0.92, 0.62] },
+  ...[-1, 1].flatMap((s) => [
+    { id: 'shrine-cheek', at: [16 + 4.1 * s, 83.8], half: [0.68, 1.38] },
+    { id: 'shrine-edge', from: [16 + 4.7 * s, 85.1], to: [16 + 4.7 * s, 89.1], r: 0.02 },
+    { id: 'shrine-column', at: [16 + 3.95 * s, 85.8], r: 0.5 }, { id: 'shrine-column', at: [16 + 1.32 * s, 85.8], r: 0.5 }, { id: 'shrine-column', at: [16 + 3.95 * s, 88.5], r: 0.5 },
+  ]),
+  // By Office hours the awnings' poles.
+  ...[0, 1, 2, 3, 4, 5].flatMap((i) => [-2.753, 2.753].map((d) => ({ id: 'awning-pole', at: [-24.33, 74.7 - 6.1667 * (i + 0.5) + d], r: 0.09, only: 'day' }))),
+  ...[65.73, 69.6].map((z) => ({ id: 'awning-pole', at: [24.33, z], r: 0.09, only: 'day' })),
+  { id: 'firewood', at: [23.9, 68.6], half: [0.35, 0.25] },
+  ...[-1, 1].map((s) => ({ id: 'porch-niche', at: [7.65 * s, 19.35], r: 0.35 })),
+  // Beside the ways out of it, and round the porch.
+  { id: 'cart', at: [3.3, 84.4], half: [0.85, 1.75] },
+  { id: 'ancestors', at: [9.1, 87], half: [0.55, 4.05] },
+  { id: 'library-tower', at: [-5.1, 82.8], r: 2.5, only: 'night' },
+  { id: 'old-olive', at: [7.9, 81.8], r: 0.8 },
+  ...[-1, 1].flatMap((s) => [32.2, 36.3].map((z) => ({ id: 'cypress', at: [28.4 * s, z], r: 0.5 }))),
+  ...[-1, 1].flatMap((s) => [[23.6, 24.5], [21.2, 30.4]].map(([x, z]) => ({ id: 'cypress', at: [s * (s > 0 && x > 23 ? 24.6 : x), z], r: 0.75 }))),
+  { id: 'olive', at: [-19.5, 27], r: 0.5 },
+  { id: 'olive', at: [20, 27.5], r: 0.5 },
+];
+
+// What is higher than the piazza, metres over it (districts/index.js, surfaces); the Workshop's own porch and steps are STYLOBATE and STEPS.
+export const SURFACES = [
+  { at: [-16, 78.75], half: [10.6, 1.85], y: 0.36 },
+  { ramp: [[-16, 76.2, 0], [-16, 76.9, 0.36]], wide: 21.2 },
+  { at: [16, 87.1], half: [4.7, 2.02], y: 1.7 },
+  { ramp: [[16, 82.5, 0], [16, 85.1, 1.7]], wide: 7 },
+];
+
+// What nothing behind it is seen through: boxes [x, z] with half their size, and how high over the ground they are solid, by day and
+// after hours (sight.js).
+export const HIDES = [
+  { at: [-32.6, 56.2], half: [5.8, 18.3], top: [7.4, 7.4] },
+  { at: [32.6, 44], half: [5.8, 6.8], top: [7.4, 7.4] },
+  { at: [32.6, 58.4], half: [5.8, 6.4], top: [7.4, 7.4] },
+  { at: [32.6, 72.2], half: [5.8, 6.6], top: [7.4, 7.4] },
+  { at: [-16, 87.6], half: [10.4, 6.8], top: [7.4, 7.4] },
+  { at: [0, 0], half: [10.9, 10.9], top: [13, 13] },
+  { at: [0, 0], half: [14.4, 5.8], top: [13, 13] },
+  { at: [0, 0], half: [5.8, 14.4], top: [13, 13] },
+  { at: [0, 15], half: [11.2, 3.8], top: [13.6, 13.6] },
 ];
 
 // The cast. One slot, two occupants: the register changes who stands there, never where or what they do.
@@ -98,7 +146,7 @@ export const CAST = [
 export const KEEPER_VERB = { ask: 'Ask', call: 'Call' };
 
 // The things that offer a piece of writing, as the cast does (posts.js says which): a box about [x, z] on the
-// ground, half: [x, z], and y: from and to, over the ground there. The models are the town's; these are where they
+// ground, half: [x, z], and y: from and to, over the ground there (over foot, for what stands on a porch). The models are the town's; these are where they
 // stand (world-models/town/layout.py, props.py, places.py). kind: the entry in posts.js that several share.
 // reach: from how far the thing can be asked, where 7 m is not it. sign: where its sign stands, where that is not
 // over the middle of its box: top (over the ground), and side, metres to the right as the visitor sees it.
@@ -110,10 +158,10 @@ export const THINGS = [
   { id: 'hoard', at: [24.2, 59.75], half: [0.65, 0.7], y: [0, 1.2], night: { y: [0, 1.6], sign: { top: 1.65 } } },                // a drake sleeps on it after hours
   { id: 'oven', at: [24.6, 66.6], half: [1.4, 1.5], y: [0, 2.4] },
   { id: 'loaves', at: [22.8, 69.2], half: [0.6, 0.95], y: [0.5, 1.1] },
-  { id: 'library', at: [-16, 80.6], half: [1.4, 0.3], y: [0.3, 3.4], reach: 10 },
-  { id: 'scrolls', at: [-22.4, 80.4], half: [0.85, 0.3], y: [0.3, 2.5], reach: 9 },
-  { id: 'lectern-1', kind: 'lectern', at: [-7.6, 79.55], half: [0.4, 0.4], y: [0.3, 1.7], reach: 8 },
-  { id: 'lectern-2', kind: 'lectern', at: [-24.4, 79.55], half: [0.4, 0.4], y: [0.3, 1.7], reach: 8 },
+  { id: 'library', at: [-16, 80.6], half: [1.4, 0.3], y: [0.3, 3.4], foot: GROUND, reach: 10 },
+  { id: 'scrolls', at: [-22.4, 80.4], half: [0.85, 0.3], y: [0.3, 2.5], foot: GROUND, reach: 9 },
+  { id: 'lectern-1', kind: 'lectern', at: [-7.6, 79.55], half: [0.4, 0.4], y: [0.3, 1.7], foot: GROUND, reach: 8 },
+  { id: 'lectern-2', kind: 'lectern', at: [-24.4, 79.55], half: [0.4, 0.4], y: [0.3, 1.7], foot: GROUND, reach: 8 },
   { id: 'shrine', at: [16, 79.1], half: [0.95, 0.7], y: [0, 1.8], reach: 10 },
   { id: 'olive', at: [7.9, 81.8], half: [1.4, 1.4], y: [0, 5], reach: 10, sign: { top: 1.3, side: 2.6 } },
   { id: 'fountain', at: FOUNTAIN.at, half: [2.7, 2.7], y: [0, 4.4], reach: 10, sign: { top: 1.9, side: 4.4 } },
@@ -122,11 +170,11 @@ export const THINGS = [
   { id: 'stall-cream', at: [-15.4, 44.6], half: [1.4, 1.1], y: [0, 2.7] },
   { id: 'stall-red', at: [-14.6, 65.4], half: [1.4, 1.1], y: [0, 2.7] },
   { id: 'stall-violet', at: [14.6, 66.4], half: [1.4, 1.1], y: [0, 2.7] },
-  { id: 'cart', at: [-0.4, 81.6], half: [1.6, 0.85], y: [0, 1.5], reach: 8 },
+  { id: 'cart', at: [3.3, 84.0], half: [0.85, 1.6], y: [0, 1.5], reach: 9 },
   ...several('brazier', 'brazier', { half: [0.4, 0.4], y: [0, 1.8], sign: { top: 2.15 } }),
   ...several('amphora', 'amphora', { half: [0.5, 0.5], y: [0, 0.95] }),
   ...[[-26.05, 46.9], [-26.05, 65.5], [26.05, 46.6], [26.05, 61], [26.05, 74.6]].map((at, i) => ({ id: 'shop-sign-' + (i + 1), kind: 'shop-sign', at, half: [0.4, 0.25], y: [2.65, 3.45], reach: 8 })),
-  ...[-1, 1].map((s, i) => ({ id: 'cypress-' + (i + 1), kind: 'cypress', at: [28.4 * s, 34.75], half: [0.8, 1.8], y: [0, 5], reach: 9, sign: { top: 1.3, side: 3.4 } })),
+  ...[-1, 1].map((s, i) => ({ id: 'cypress-' + (i + 1), kind: 'cypress', at: [28.4 * s, 32.2], half: [0.8, 0.8], y: [0, 5], reach: 9, sign: { top: 1.3, side: 3.4 } })),
   { id: 'fork', at: [0, 43.6], half: [0.6, 0.6], y: [-0.05, 0.1] },
   // On the Workshop's roof: the eagle on the pediment's peak, and after hours the dragon behind it. past: asked from
   // this far south and no nearer, where the Workshop's own front is not in the way; off: how far off is a good look at it.

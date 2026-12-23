@@ -548,8 +548,8 @@ export function createWalk(engine) {
   let town = null;
   let townJob = null;
   let hint = '';                                                      // the actor under the centre: its verb is asked again as it moves
-  const heightOf = (level, x, z) => (level === 'path' ? pathY(unwrap(bearingOf(x, z))) : level === 'town' ? town.ground.height(z) : 0);
-  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : st.level === 'town' ? town.ground.height(st.z) : 0);
+  const heightOf = (level, x, z) => (level === 'path' ? pathY(unwrap(bearingOf(x, z))) : level === 'town' ? town.ground.height(x, z) : 0);
+  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : st.level === 'town' ? town.ground.height(st.x, st.z) : 0);
   const gridOf = (level) => (level === 'path' ? plan.path : level === 'town' ? town.ground : plan.floor);
   // Fetched and built on the first entry, and into any register built between two walks. The room is
   // walked meanwhile, its door shut; without it (a chunk or a build that failed) it stays shut.
@@ -561,7 +561,7 @@ export function createWalk(engine) {
     townJob ??= import('./village/index.js').then(({ createVillage }) => createVillage(engine)).then((made) => {
       if (!made) throw new Error('the village was not built');
       town = made;
-      if (import.meta.env.DEV) window.__village = { ...made.probe(), probe: made.probe, ground: made.ground, aim: made.aim, stand: made.stand, clear: made.ground.clear };  // for scripts/check-village.mjs; not in the build
+      if (import.meta.env.DEV) window.__village = { ...made.probe(), probe: made.probe, ground: made.ground, aim: made.aim, stand: made.stand, settled: made.settled, clear: made.ground.clear };  // for scripts/check-village.mjs; not in the build
       if (plan) opened();
       if (on) town.start(visitor);
       else engine.annex(null);
@@ -657,7 +657,7 @@ export function createWalk(engine) {
     if (!glide) return;
     const eye = glide.eyeY;
     const u = unwrap(bearingOf(st.x, st.z));
-    st.level = town && st.z > DOOR_HAND ? 'town' : u >= STAIR.from && onPath(st.x, st.z) && Math.abs(heightOf('path', st.x, st.z) - (eye - EYE)) < 0.5 ? 'path' : 'floor';
+    st.level = town?.ground.outside(st.x, st.z) ? 'town' : u >= STAIR.from && onPath(st.x, st.z) && Math.abs(heightOf('path', st.x, st.z) - (eye - EYE)) < 0.5 ? 'path' : 'floor';
     const span = st.level === 'path' && u < STAIR.to + 0.5 ? laneAt(u) : null;
     st.stair = !!span;
     if (span) [st.x, st.z] = at(u, clamp(Math.hypot(st.x, st.z), span[0], span[1]));
@@ -963,7 +963,7 @@ export function createWalk(engine) {
       const onIt = Math.abs(u - (225 + 45 * here)) < G.landingHalf;
       to = landing(onIt ? (here + 1) % 7 : here);
     } else to = standAt(id, { gallery: id === 'resume' && pinned && near === 'resume' });
-    const far = st.level === 'town' ? GLIDE_MS + 12 * Math.max(0, st.z - DOOR_HAND) : null;   // the length of the piazza takes longer than the room
+    const far = st.level === 'town' ? GLIDE_MS + 12 * Math.hypot(st.x, st.z - DOOR_HAND) : null;   // the length of the piazza takes longer than the room, and the town longer than that
     glideAlong(route(to), { fov: FOV, ...to, station: id }, far);
   }
 
@@ -1134,7 +1134,10 @@ export function createWalk(engine) {
     mo.widen = Math.abs(next - target) < 0.01 ? target : next;
     if (lift) lift = Math.abs(lift) < 0.003 ? 0 : lift * Math.exp(-dt / 0.09);
     if (go > 0) {
+      const stood = st.level === 'town' ? feet() : null;
       const [mx, mz] = stride(mo.dx * go, mo.dz * go);
+      const rose = stood !== null && st.level === 'town' ? feet() - stood : 0;
+      if (Math.abs(rose) > 0.5 * Math.hypot(mx, mz)) lift -= rose;        // up a kerb, a stair or a row of seats the eye is carried, not jerked
       if (mx || mz) pinned = false;
     }
     return go > 0 || mo.widen !== was || lift !== 0;
@@ -1810,6 +1813,7 @@ export function createWalk(engine) {
       // The walker is left at rest where it ends.
       run({ from, yaw, held: codes, dt, frames }) {
         if (from) Object.assign(st, from);
+        if (from) lift = 0;
         if (yaw !== undefined) st.yaw = yaw;
         glide = null;
         keys.clear();

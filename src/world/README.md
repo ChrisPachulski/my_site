@@ -26,7 +26,7 @@ below. This file describes what is in the code.
 | `src/world/walk.js` | Walk mode's controller, its own chunk. |
 | `src/components/WalkHud.jsx`, `src/world/walk.css` | Walk mode's page side: the entry control, the HUD, the docked panel. The seam between them and `walk.js` is written at the top of `walk.css`. |
 | `src/components/ghostmatch/table-state.js` | The match as the duelling table shows it, emitted by GhostMatch over the bridge. |
-| `src/world/village/` | The forecourt outside the south door, walk mode's alone and a chunk of its own (see [The village](#the-village)). |
+| `src/world/village/` | The walled town outside the south door, walk mode's alone and a chunk of its own (see [The village](#the-village)). |
 | `src/world/doorway.js`, `scripts/render-door-stills.mjs` | What the south door shows before walk mode, and the script that draws its two stills (see [The door and the oculus](#the-door-and-the-oculus)). A lazy chunk. |
 | `src/world/flight.js` | What crosses the oculus at each switch of the register. A lazy chunk. |
 | `world-models/`, `scripts/build-world-models.mjs` | The Blender-modelled props: one script per prop, built to `public/world/models/<prop>.glb`. |
@@ -664,8 +664,9 @@ requests), `tests/e2e/door.spec.js`, `tests/unit/door.test.mjs`; `node scripts/s
 
 ## The village
 
-Outside the south door, in walk mode only, is a forecourt: the Workshop's front and porch, the steps,
-a piazza with a fountain, the houses round it, and people. By day it is Roman; after hours the same plan
+Outside the south door, in walk mode only, is a walled town. First the forecourt: the Workshop's front and porch, the steps,
+a piazza with a fountain, the houses round it, and people. Past it, still empty of people, are the street to the gate, a garden, an odeon,
+a sheepfold, the ground round the back of the rotunda and a walk along the top of the wall (see Districts). By day it is Roman; after hours the same plan
 is kept by animal folk, a wyrmling and the dragon on the roof. It is `src/world/village/`, a chunk of its own that
 `walk.js` fetches, with its models, the first time walk mode is entered. The page without walk mode asks for none of it; its door shows
 a still of it ([The door and the oculus](#the-door-and-the-oculus)).
@@ -674,13 +675,15 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 |---|---|
 | `plan.js` | The plan as plain data: the ground, the columns, what stands in the way, the inlaid line, the cast. Node, the checks and the engine read the same numbers; the models are built from `world-models/town/layout.py`, and the two must agree. |
 | `paint.js` | `TOWN`: what each of the town's materials is painted with, per register. `PAINT`, `GLOW` and `TUNED` are the backdrop's. The lights' colours and strengths. |
+| `districts/` | The town past the forecourt, a file each district: what stands there, what stops a visitor, what they meet and what it opens. `index.js` there says what each entry is. |
+| `sight.js` | What of the still geometry is left out of a frame: what a house hides, what is too small from there, and what is drawn plainer from far off. |
 | `index.js` | `createVillage(engine)`: builds a register's village (`build`), drives its frames, and answers what the centre of the view is on. |
 | `ground.js` | Where one may stand: the clearance to the nearest solid thing, computed from the plan, the height underfoot, and the way round. No three, no DOM. |
 | `companion.js` | What the dog, or the wyrmling, is doing. No three, no DOM. |
 | `batch.js`, `material.js` | The geometry made once, gathered into a few meshes and painted on its vertices; the pieces laid many times (tiles, slates, slabs, dentils, columns, leaves), instanced; and the one material that draws them all. |
 | `finish.js` | What each surface is made of, as shader source: `FINISH`, one per kind (slab, plaster, drum, wood, leaf and so on). See Surfaces. |
 | `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
-| `standins.js` | Plain things of the right size for a file that does not load. |
+| `standins.js` | Plain things of the right size for a file that does not load, and for a district that is not in yet. |
 
 **Into the room and out of it.** `engine.annex(make)` has the village built into the register on screen, and
 into each one built after it while walk mode is on, so a register switch, by the wipe or the crossfade, carries it as it
@@ -701,6 +704,30 @@ turning it would draw those maps with every step.
 The floor's grid is opened through the door's reveal once the village stands, and the two hand over at z 14.3, in
 the middle of it. The steps are a ramp from z 31.2 to 32.4. The nav's glides come in by the door; leaving walk mode from
 outdoors is a cut, since the camera's way back runs through a wall.
+
+**Districts.** The town is the forecourt (`plan.js`, the `town-*` models) and three districts, each by its id: `south` (the street, the gate, the
+garden, the dovecote), `east` (the odeon, the aqueduct) and `west` (the fold, the back of the rotunda, the walls' walk). A district is four files,
+and no other district's work touches them:
+
+| | |
+|---|---|
+| `src/world/village/districts/<id>.js` | its plan: solids, heights, ways, cast, things, posts, lamps |
+| `world-models/town/districts/<id>.py` | what is built there besides what `layout.py` places, and its occupants |
+| `public/world/village/<id>-shell.glb`, `<id>-day.glb`, `<id>-night.glb` | its models |
+| `scripts/village/<id>.mjs` | its stands to photograph, the ways walked by keys and what must stop a visitor |
+
+To add one, add those, a line in each folder's index, a limit in `scripts/build-village-models.mjs`, and open the ground: `TOWN` in `plan.js` is how
+far a visitor may go. One outside the gate needs the portcullis taken from `south.js` too.
+
+Entering walk mode fetches the forecourt alone. The others follow at once, nearest first, and each is swapped in whole. Until then its walls and
+houses are the backdrop's plain ones, and its steps, seats and blocks are drawn from its plan (`districtStandin()`), so the ground is right before the
+models are. `village.settled()` resolves once all are in. A piece in the forecourt's files that stands in a district's ground is in a group named
+`<group>@<id>`: it takes that district's light once it is in. Each district has its own shadow map, lamps and lamp grid; the pool lights stay on
+the forecourt, so a district's lamps are drawn by the shader alone.
+
+**What is not drawn** (`sight.js`). Outdoors, from the visitor's place: what stands wholly behind a house (`HIDES`, `hides`); what would be a
+few pixels; tile by tile roofs past 70 m, which become their plain slopes; half of each tree's cards past 60 m. The room, through its door, goes
+the same way when a house hides the doorway, and round the back of the rotunda.
 
 **Light.** Fragments outdoors take the engine's lights as the room's stone does, and four things more, all uniforms of
 the register (`material.js`, `OPEN` in `index.js`):
@@ -747,11 +774,12 @@ the keeper counts as met. Aim at the companion, up to 30 m off: "Call". It follo
 visitor stands for 2 s it leads to the nearest keeper not yet met, stops 2 m short and looks back. F again, at it or at nothing
 outdoors, and it sits and stays. It waits on the porch while the visitor is in the room.
 
-**Models.** Four files in `public/world/village/`, built by `node scripts/build-village-models.mjs` (`--check` runs only its checks):
+**Models.** Thirteen files in `public/world/village/`, built by `node scripts/build-village-models.mjs` (`--check` runs only its checks):
 - `town-shell.glb`, `town-day.glb`, `town-night.glb`, from `world-models/town/export_site.py`: masonry that never changes, and each
   register's dressing, lamps and occupants. The Workshop and its forecourt are at the storyboard's level of detail, the houses at the
   web's. A visitor fetches the shell and the register on screen; the other register's file comes when it is first built.
-- `backdrop.glb`, from `world-models/village/arch/backdrop.py`: the wall, the hills and the aqueduct. Every range stays within 330 m of the
+- `<id>-shell.glb`, `<id>-day.glb`, `<id>-night.glb`: the same for each other district, by the same script's `--district <id>`.
+- `backdrop.glb`, from `world-models/village/arch/backdrop.py`: the hills, and the plain walls, houses and aqueduct that stand until the districts are in. Every range stays within 330 m of the
   piazza: the room's stars stand 380 m from the room, and shone through the hills that were past them.
 
 The format is at the top of `export_site.py`. In short: a piece laid three times or more is in the file once with a list of where it stands;
@@ -761,17 +789,17 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
 
 **Checks**, against a dev server (`npx vite --port 5191 --strictPort`), which has `window.__village` and `window.__walk`:
 - `node scripts/check-village.mjs`: both registers, 43 checks each: what a page load asks for, the walk out by keys and back,
-  what stops the visitor, the companion, the keepers, a register switch outdoors, frames at rest, leaving.
-- `node scripts/shoot-village.mjs <dir>`: twelve stands in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
-  triangles, for a person to judge. Its `look-back` stands where the storyboard's board 04 does.
+  what stops the visitor, the companion, the keepers, a register switch outdoors, frames at rest, leaving; how the districts come in, each one's walks and
+  stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
+- `node scripts/shoot-village.mjs <dir>`: the forecourt's twelve stands and the districts' (`--district <id>` for one's) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
+  triangles, for a person to judge; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does.
 - `tests/unit/village.test.mjs`: the ground and the companion, and that the models' figures stand where the plan has them, in node.
 
-Measured on the dev server, 2026-12-22, at 2576 x 1079, from `look-back`: 187 draw calls and 765,927 triangles by day, 165 and
-736,923 after hours, the room in the doorway included; with the room out of view, 31 to 51 calls. The still geometry is 44 meshes by day
-and 43 by night, and takes 6 textures, the two of detail maps and the table of random numbers among them. Gzipped, a visitor by day fetches
-1,793 kB, after hours 1,900 kB (271 kB of either is `detail.webp`), and both registers 2,307 kB. The builder's limits: 2,000,000 bytes for one
-register, 300,000 for the maps, and 600,000 triangles as the files lay them. By day that last is 45 triangles away. The card draws more, 653,203
-by day, because `batch.js` lays the leaves again.
+Measured on the dev server, 2026-12-22, at 2576 x 1079, from `look-back`: 244 draw calls and 926,606 triangles by day, 213 and
+885,014 after hours, the room in the doorway included. The town's other stands take 24 to 231 calls and 0.13 to 1.13 million triangles.
+The whole town's still geometry is 219 meshes by day and 197 by night, 1.44 and 1.25 million triangles as the card lays them. Gzipped, entering by
+day fetches 1,964 kB and after hours 2,039 kB (271 kB of either is `detail.webp`); the other three districts, after it, 1,878 and 1,914 kB. The
+builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh no more than it did before the town was opened.
 
 ## Sign textures and memory
 

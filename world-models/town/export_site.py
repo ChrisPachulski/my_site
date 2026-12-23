@@ -37,6 +37,7 @@ import sys
 os.environ['TOWN_LOD'] = 'board'
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import bmesh                                                 # noqa: E402
 import bpy                                                   # noqa: E402
 import numpy as np                                           # noqa: E402
 from mathutils import Matrix, Vector                         # noqa: E402
@@ -317,7 +318,10 @@ def gather():
         if model.name == 'rotunda':
             rotunda_for_site(model)
             # Its foot: the drum and the block stood 0.35 m over the ground, which nobody saw from the piazza.
-            model.add('stone-ashlar', tkit.lathe([(15.3, -0.6), (16.0, -0.6), (16.0, -0.16), (15.92, -0.08), (15.3, -0.08)], 96))
+            foot_ring = tkit.lathe([(15.3, -0.6), (16.0, -0.6), (16.0, -0.16), (15.92, -0.08), (15.3, -0.08)], 96)
+            at_door = [f for f in foot_ring.faces if abs(f.calc_center_median().x) < 2.6 and f.calc_center_median().z > 0]       # it lay in the doorway's floor
+            bmesh.ops.delete(foot_ring, geom=at_door, context='FACES')
+            model.add('stone-ashlar', foot_ring)
             for s in (-1, 1):
                 model.add('stone-ashlar', tkit.block(min(s * 2.6, s * 11.55), max(s * 2.6, s * 11.55), -0.6, 0.0, 12.0, 19.0, bevel=0))
             tkit.LOD = 'web'                                            # the dome's sheets are seen edge-on from the piazza: the web's lathe under the boards' seams

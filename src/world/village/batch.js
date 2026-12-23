@@ -59,6 +59,28 @@ export function unstep(model) {
   });
 }
 
+// A mesh as several over the same points, by where each triangle's middle is: { key: mesh }. to(x, z) names the key.
+export function divide({ THREE }, mesh, to) {
+  const { index, attributes } = mesh.geometry;
+  const by = new Map();
+  const v = new THREE.Vector3();
+  const mid = new THREE.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    mid.set(0, 0, 0);
+    for (let k = 0; k < 3; k += 1) mid.add(v.fromBufferAttribute(attributes.position, index.getX(i + k)));
+    mid.divideScalar(3).applyMatrix4(mesh.matrixWorld);
+    const key = to(mid.x, mid.z);
+    if (!by.has(key)) by.set(key, []);
+    by.get(key).push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+  }
+  return [...by].map(([key, list]) => {
+    const g = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, a);
+    g.setIndex(list);
+    return [key, new THREE.Mesh(g, mesh.material)];
+  });
+}
+
 export function gather({ THREE }) {
   const pieces = [];
   let verts = 0;
@@ -143,12 +165,40 @@ export function gather({ THREE }) {
 const ENOUGH = { times: 24, triangles: 1400 };
 // Cards: always instanced, in a material of their own (finish.js, CUTOUT).
 const CUT = new Set(['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'].map((k) => FINISH[k]));
+const OWN = new Set(['tile', 'slate', 'basalt', 'slab'].map((k) => FINISH[k]));
 const SOFT = new Set(['blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]));
 // A tree's cards are in the file at a third of their number or so: each is laid again here, turned about its own stalk and set
 // a little aside, which costs a visitor nothing to fetch. [turn, aside along x and z, up, size], in the card's own size.
 const AGAIN = [[2.1, 0.22, 0.13, 0.05, 0.92], [4.0, -0.17, -0.21, -0.12, 0.84], [5.3, 0.06, -0.26, -0.24, 0.94]];
 const TWICE = new Map([['frond', 3], ['needle', 3], ['sprig', 3], ['broad', 3], ['blade', 2], ['crown', 1]].map(([k, n]) => [FINISH[k], n]));
-export function lays({ THREE }, model, paint, { material, cut, soft }, massOf) {
+// apart(group, finish): groups whose pieces are drawn on their own, each by the name this gives, so a house out of sight costs nothing; '' for the rest.
+// From afar (sight.js) a house's small things are not worth their triangles. A laid piece no thicker than FINE goes to a mass of its own
+// beside its group's, <group>~fine, which is then left out; one that is much like a box (a shutter, a bracket, a jar) goes there too, and its box
+// into <group>~far, which is drawn then alone.
+const FINE = 0.12;
+const BOXY = { most: 1.5, least: 40, full: 0.6 };                     // metres, triangles, and how much of its box's surface its own must be
+const WHOLE = /^(until-.*|porch|middle|drum.*)$/;                            // the Workshop's front and the fountain are looked at from everywhere
+function boxFor({ THREE }, mesh) {
+  const { position, color } = mesh.geometry.attributes;
+  const { index } = mesh.geometry;
+  mesh.geometry.computeBoundingBox();
+  const size = mesh.geometry.boundingBox.getSize(new THREE.Vector3());
+  const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+  let area = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, index.getX(i + k)));
+    area += b.sub(a).cross(c.sub(a)).length() / 2;
+  }
+  if (index.count / 3 < BOXY.least || area < BOXY.full * 2 * (size.x * size.y + size.y * size.z + size.z * size.x)) return null;
+  const g = new THREE.BoxGeometry(size.x, size.y, size.z);
+  const mid = mesh.geometry.boundingBox.getCenter(new THREE.Vector3());
+  g.translate(mid.x, mid.y, mid.z);
+  let shade = 0;
+  for (let i = 0; i < color.count; i += 1) shade += color.getX(i) / color.count;
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(24 * 4).map((_, i) => (i % 4 === 0 ? shade : i % 4 === 2 ? TONE / 255 : 1)), 4));
+  return new THREE.Mesh(g);
+}
+export function lays({ THREE }, model, paint, { material, cut, soft }, massOf, apart = () => '') {
   const of = new Map();
   for (const o of model.children) if (o.name.startsWith('part-')) of.set(o.name.slice(5), { mesh: o, uses: [] });
   for (const o of model.children) if (o.name.startsWith('lay-')) of.get(o.userData.part)?.uses.push(o);
@@ -168,21 +218,35 @@ export function lays({ THREE }, model, paint, { material, cut, soft }, massOf) {
     const by = new Map();
     for (const u of uses) {
       const { finish } = paint(u.material.name);
-      const key = SOFT.has(finish) ? 'soft' : CUT.has(finish) ? 'cut' + (TWICE.get(finish) ?? 0) : '';
+      const key = (SOFT.has(finish) ? 'soft' : CUT.has(finish) ? 'cut' + (TWICE.get(finish) ?? 0) : '') + '|' + apart(u.userData.group, finish);
       by.set(key, [...(by.get(key) ?? []), u]);
     }
-    return [...by.values()].map((some) => ({ mesh, uses: some }));
+    const all = uses.reduce((n, u) => n + u.geometry.attributes.position.count, 0);
+    return [...by.values()].map((some) => ({ mesh, uses: some, all }));
   });
-  for (const { mesh, uses } of sorts) {
+  for (const { mesh, uses, all } of sorts) {
     const times = uses.reduce((n, u) => n + u.geometry.attributes.position.count, 0);
     const tris = mesh.geometry.index.count / 3;
     mesh.updateMatrixWorld(true);
     const { finish } = paint(uses[0]?.material.name);
     const card = CUT.has(finish) ? cut : SOFT.has(finish) ? soft : null;
-    if (!card && (times < ENOUGH.times || times * tris < ENOUGH.triangles)) {
+    const often = OWN.has(finish) ? all : times;                           // these are painted by the piece (finish.js, vVlOwn): one that is laid often stays a piece in every group
+    if (!card && (often < ENOUGH.times || (often * tris < ENOUGH.triangles && finish !== FINISH.basalt))) {
+      mesh.geometry.computeBoundingBox();
+      const [wide, thick] = mesh.geometry.boundingBox.getSize(new THREE.Vector3()).multiply(mesh.scale).toArray().sort((p, q) => q - p);    // its second side: a slat is as fine as it is narrow
+      let like = null;
       for (const u of uses) {
         const a = u.geometry.attributes;
-        for (let i = 0; i < a.position.count; i += 1) massOf(u.userData.group).add(mesh, at.multiplyMatrices(read(a, i), mesh.matrixWorld), paint(u.material.name), open(own(a.color, i), finish));
+        const group = u.userData.group;
+        const whole = WHOLE.test(group);
+        for (let i = 0; i < a.position.count; i += 1) {
+          const scale = read(a, i).getMaxScaleOnAxis();
+          const box = !whole && wide * scale < BOXY.most ? (like ??= boxFor({ THREE }, mesh) ?? 'none') : null;
+          const plain = open(own(a.color, i), finish);
+          at.multiplyMatrices(M, mesh.matrixWorld);
+          if (box?.isMesh) massOf(group + '~far').add(box, at, paint(u.material.name), plain);
+          massOf(group + (!whole && (box?.isMesh || thick * scale < FINE) ? '~fine' : '')).add(mesh, at, paint(u.material.name), plain);
+        }
       }
       continue;
     }
@@ -205,14 +269,13 @@ export function lays({ THREE }, model, paint, { material, cut, soft }, massOf) {
     const again = AGAIN.slice(0, TWICE.get(finish) ?? 0).map(([turn, x, z, y, s]) => new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(s, s, s)).setPosition(x, y, z));
     const each = 1 + again.length;
     const many = new THREE.InstancedMesh(g, card ?? material, times * each);
-    let k = 0;
-    for (const u of uses) {
+    let k = 0;                                                         // every card once, then every card again: the first of them alone are a thinner tree
+    for (let turn = 0; turn < each; turn += 1) for (const u of uses) {
       const a = u.geometry.attributes;
       const p = paint(u.material.name);
-      for (let i = 0; i < a.position.count * each; i += 1, k += 1) {
-        const j = Math.floor(i / each);
+      for (let j = 0; j < a.position.count; j += 1, k += 1) {
         const { shade, sky, tone } = open(own(a.color, j), p.finish);
-        many.setMatrixAt(k, i % each ? at.multiplyMatrices(read(a, j), again[(i % each) - 1]) : read(a, j));
+        many.setMatrixAt(k, turn ? at.multiplyMatrices(read(a, j), again[turn - 1]) : read(a, j));
         many.setColorAt(k, tint.copy(p.color).multiplyScalar(p.light < 60 ? CREASE(shade) * tone : 1));
         aux.set([p.rough, p.light, p.finish, sky * 255], k * 4);
       }
@@ -221,7 +284,19 @@ export function lays({ THREE }, model, paint, { material, cut, soft }, massOf) {
     many.name = 'village-' + mesh.name;
     many.userData.group = uses[0].userData.group;
     many.userData.soft = card === soft;
+    // How large the largest of them is, and whether they are a roof's covering: sight.js leaves out what is too small or too far to tell.
+    g.computeBoundingBox();
+    const reach = g.boundingBox.getSize(v).length();
+    let size = 0;
+    for (let i = 0; i < k; i += Math.max(1, k >> 5)) {
+      many.getMatrixAt(i, M);
+      size = Math.max(size, reach * M.getMaxScaleOnAxis());
+    }
+    many.userData.size = size;
+    many.userData.cards = each > 1 ? times : 0;
+    many.userData.roof = !card && [FINISH.tile, FINISH.slate].includes(finish);
     many.computeBoundingSphere();
+    many.computeBoundingBox();
     out.push(many);
   }
   return out;

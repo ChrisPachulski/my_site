@@ -14,7 +14,7 @@
 import { CAST } from './plan.js';
 import { actorAt, KEEPERS } from './ground.js';
 
-export const FOLLOW = { back: 1.7, side: 1.05, r: 0.27, rest: 2, stop: 2, start: 0.55, top: 34 };
+export const FOLLOW = { back: 1.7, side: 1.05, r: 0.27, rest: 2, stop: 2, start: 0.55, top: 34, lead: 62 };        // lead: a keeper further than this from the visitor is nowhere to lead them to: across the piazza is 60
 export const FRIEND = { r: 0.22, near: 0.72, far: 1.05, apart: 0.62, shy: 0.75, crumb: 0.2 };   // near, far: how close to it they settle; apart: from each other; shy: from the visitor
 const PORCH = [1.1, 17.4];                                            // where it waits while the visitor is in the room
 const turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -146,6 +146,7 @@ export function makeCompanion(ground) {
   function nextKeeper(v) {
     return KEEPERS.filter((k) => !met.has(k.project))
       .map((k) => ({ k, d: Math.hypot(k.actor.at[0] - v.x, k.actor.at[1] - v.z) }))
+      .filter(({ d }) => d < FOLLOW.lead)
       .sort((a, b) => a.d - b.d)[0]?.k ?? null;
   }
   // Where it wants to be beside the visitor: behind and to one side, else the other, else anywhere near.
