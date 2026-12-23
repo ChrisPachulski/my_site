@@ -171,12 +171,25 @@ async function run(browser, mode) {
   const opened = new Set();
   const spot = () => page.evaluate(() => { const s = window.__walk.state(); return [s.x, s.z, s.yaw, s.pitch, s.eyeY, s.level]; });
   const signless = [];
+  // The sign as drawn: whether each corner of its card is inside the view, and where they are, in the view's own -1 to 1.
+  const card = () => page.evaluate(() => {
+    const { scene, camera } = window.__world.inspect();
+    const m = scene.getObjectByName('village-sign');
+    const half = m.geometry.parameters.width / 2;
+    const at = [[-half, 0], [half, 0], [half, m.userData.tall], [-half, m.userData.tall]].map(([x, y]) => m.position.clone().set(x, y, 0).applyMatrix4(m.matrixWorld).project(camera));
+    return { inside: m.visible && at.every((p) => Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z < 1), at: at.map((p) => p.x.toFixed(2) + ',' + p.y.toFixed(2)).join(' ') };
+  });
+  const cut = [];
   for (const { id, kind } of all) {
     const post = postOf(kind ?? id);
     const place = await page.evaluate((k) => window.__village.stand(k), id);
     if (place) await put(...place.at, [place.look.x, place.look.z], place.look.y - await page.evaluate((z) => window.__village.ground.height(z), place.look.z));
     const sign = !!place && await until(([k, verb]) => window.__village.probe().line === k && document.documentElement.getAttribute('data-walk-aim') === verb + ' forecourt', [id, CAST.some((a) => a.id === id) ? 'ask' : 'read'], 12000);
     if (!sign) signless.push(id);
+    else {
+      const c = await card();
+      if (!c.inside) cut.push(id + ' ' + c.at);
+    }
     if (opened.has(kind ?? id)) continue;
     opened.add(kind ?? id);
     const from = await spot();
@@ -189,6 +202,52 @@ async function run(browser, mode) {
     check(id + ' opens ' + post.slug + ', and Escape gives the spot back', sign && open && back && same, 'at ' + f2(to[0]) + ', ' + f2(to[1]) + (sign && open && back && same ? '' : ': sign ' + sign + ', open ' + open + ', back ' + back + ', same ' + same));
   }
   check('a sign shows at each of the ' + all.length + ' that can be asked', signless.length === 0, signless.join(' ') || opened.size + ' asked, ' + new Set([...opened].map((k) => postOf(k).slug)).size + ' posts');
+  check('each of those signs is whole inside the view', cut.length === 0 && signless.length < all.length, cut.join(' | ') || all.length - signless.length + ' signs');
+  // The signs that stand beside their thing: from close by, from 4.5 m and from far off, at its left edge, its middle
+  // and its right edge, with the view lowered, level and raised, in two shapes of window.
+  const wasSize = page.viewportSize();
+  const beside = THINGS.filter((t) => t.sign?.side);
+  for (const [width, height] of [[1920, 1080], [2576, 1079]]) {
+    await page.setViewportSize({ width, height });
+    const off = [];
+    let looks = 0;
+    for (const { id, at, reach } of beside) {
+      const poses = await page.evaluate(([k, [tx, tz], far]) => {
+        const { ground, aim } = window.__village;
+        const found = [];
+        const from = (d) => {                                         // everything a visitor could aim at it from the first open spot d metres off
+          for (let i = 0; i < 48; i += 1) {
+            const [x, z] = [tx + Math.sin((Math.PI * i) / 24) * d, tz + Math.cos((Math.PI * i) / 24) * d];
+            if (z < 33 || ground.clear(x, z) < 0.31) continue;
+            const hits = [];
+            for (const pitch of [-0.2, 0, 0.6]) {
+              const row = [];
+              for (let turn = -60; turn <= 60; turn += 3) {
+                const yaw = Math.atan2(x - tx, z - tz) + (turn * Math.PI) / 180;
+                const way = { x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
+                if (aim({ x, y: ground.height(z) + 1.6, z }, way)?.id === k) row.push({ x, z, yaw, pitch });
+              }
+              if (row.length) hits.push(row[0], row[row.length >> 1], row[row.length - 1]);
+            }
+            if (hits.length) return hits;
+          }
+          return [];
+        };
+        for (let d = 1; d < far && !found.length; d += 0.25) found.push(...from(d));
+        return [...found, ...from(4.5), ...from(far - 1.5)];
+      }, [id, at, reach]);
+      for (const pose of poses) {
+        const n = await page.evaluate(({ x, z, yaw, pitch }) => { window.__walk.debug().run({ from: { x, z, level: 'town', stair: false, pitch }, yaw, held: [], dt: 0, frames: 0 }); return window.__world.stats().frames; }, pose);
+        const drawn = await until(([k, was]) => window.__village.probe().line === k && window.__world.stats().frames > was + 2, [id, n], 12000);
+        const c = await card();
+        looks += 1;
+        if (!drawn || !c.inside) off.push(id + ' from ' + f2(pose.x) + ', ' + f2(pose.z) + (drawn ? ' ' + c.at : ' no sign'));
+      }
+      if (!poses.length) off.push(id + ' cannot be looked at');
+    }
+    check('a sign beside its thing is whole inside a ' + width + ' x ' + height + ' view from near and far, whichever part is looked at', off.length === 0, off.slice(0, 4).join(' | ') || looks + ' looks at ' + beside.map((t) => t.id).join(', '));
+  }
+  await page.setViewportSize(wasSize);
   const met = (await probe()).companion.met;
   check('the three keepers count as met', met.length === 3, met.join(' '));
 

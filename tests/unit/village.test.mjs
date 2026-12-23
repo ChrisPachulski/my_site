@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ANTAE, BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PLACES, PROPS, STEPS, THINGS } from '../../src/world/village/plan.js';
-import { POSTS, postOf, titled } from '../../src/world/village/posts.js';
+import { POSTS, placeSign, postOf, titled } from '../../src/world/village/posts.js';
 import { CATALOG } from '../../src/lib/catalog.js';
 import { GLOW, PAINT, TOWN } from '../../src/world/village/paint.js';
 import { DOOR, KEEPERS, height, makeGround } from '../../src/world/village/ground.js';
@@ -110,6 +110,18 @@ test('everything that can be asked opens a post of the catalogue, under the post
     const { short, hook } = titled(p);
     assert.equal(hook ? short + ': ' + hook : short, p.title);
   }
+});
+
+test('a sign is whole inside the view wherever its thing is, and where it was put when that is inside', () => {
+  const lens = Math.tan(Math.PI / 6);                                // walk.js FOV, 60 degrees
+  for (const aspect of [0.46, 1, 16 / 9, 2576 / 1079]) for (const tall of [0.08, 0.24]) {
+    const half = [lens * aspect, lens];
+    for (let x = -40; x <= 40; x += 0.37) for (let y = -40; y <= 40; y += 0.37) for (const side of [0, 0.4, 6]) {
+      const s = placeSign([x, y], side, [0.535, tall], half);
+      assert.ok(Math.abs(s.x) + (0.535 * s.k) / 2 <= half[0] && s.y >= -half[1] && s.y + tall * s.k <= half[1], aspect + ': ' + [x, y, side]);
+    }
+  }
+  assert.deepEqual(placeSign([0.1, 0.05], 0.3, [0.535, 0.1], [1.026, lens]), { x: 0.4, y: 0.05, k: 1 });
 });
 
 test('everything that can be asked can be stood before', () => {

@@ -22,7 +22,7 @@
 // room, less the door, laid into the depth buffer before the town and taken out again after it, so
 // a slit window still shows the sky and a wall nobody can see through costs nothing.
 import { CAST, FOUNTAIN, GROUND, KEEPER_VERB, STEPS, THINGS, TRACE } from './plan.js';
-import { postOf, titled } from './posts.js';
+import { placeSign, postOf, titled } from './posts.js';
 import { LIGHT, TOWN } from './paint.js';
 import { DOOR, height, makeGround } from './ground.js';
 import { makeCompanion } from './companion.js';
@@ -419,8 +419,8 @@ async function build(ctx, world) {
     }
     const f = figures.find((q) => q.id === world.line);
     const s = !f && things.find((q) => q.id === world.line);
-    if (f) board.show({ x: f.mesh.position.x, z: f.mesh.position.z, top: f.mesh.position.y + f.box.h + 0.12, side: 0 }, postOf(f.id), v);
-    else board.show(s ? { x: s.at[0], z: s.at[1], top: s.foot + (s.sign?.top ?? s.y[1]), side: s.sign?.side ?? 0 } : null, s && postOf(s.kind ?? s.id), v);
+    if (f) board.show({ x: f.mesh.position.x, z: f.mesh.position.z, top: f.mesh.position.y + f.box.h + 0.12, side: 0 }, postOf(f.id));
+    else board.show(s ? { x: s.at[0], z: s.at[1], top: s.foot + (s.sign?.top ?? s.y[1]), side: s.sign?.side ?? 0 } : null, s && postOf(s.kind ?? s.id));
   }
 
   // The door from where the eye is, as four planes: what lies outside them is not seen through it.
@@ -676,12 +676,11 @@ function blind({ THREE }) {
 // The sign of what the centre of the view is on: the title of the post it opens, set as the broadside in the room
 // sets one (stations/writing.js), the words before its colon large, their pivot word in italics, the rest under them.
 // It keeps one size on screen, whatever the distance, so it reads from wherever its thing can be asked; and it
-// stands over the thing, or beside it, and never higher than the view shows.
+// stands over the thing, or beside it, and whole inside the view (posts.js placeSign()).
 function postSign({ THREE, rig, palette }) {
   const W = 2.2;
   const H = 1.0;                                                      // the most a title takes: its card is as tall as its words, from the foot of this up
   const SPAN = 0.243;                                                 // its scale a metre away: 500 px across on a view 1079 tall
-  const TOP = 0.43;                                                   // radians over the view's middle that its head may reach: clear of the page's nav
   let tall = H;
   const clean = (s) => s.replace(/[^\p{L}\p{N}'-]/gu, '');
   const face = (post) => (g, w, h) => {
@@ -728,25 +727,34 @@ function postSign({ THREE, rig, palette }) {
   mesh.name = 'village-sign';
   mesh.renderOrder = 20;
   mesh.visible = false;
+  mesh.frustumCulled = false;                                         // it is placed after three has asked what is in the view
   let shown = null;
+  const foot = new THREE.Vector3();
+  let side = 0;
+  // Placed as it is drawn, by the camera it is drawn with: the lens widens with the screen's shape and at a run.
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    const p = mesh.position.copy(foot).applyMatrix4(camera.matrixWorldInverse);
+    const far = Math.max(0.6, -p.z);
+    const lens = camera.projectionMatrix.elements;
+    const at = placeSign([p.x / far, p.y / far + 0.1 * SPAN], side / far, [W * SPAN, tall * SPAN], [1 / lens[0], 1 / lens[5]]);
+    p.set(at.x * far, at.y * far, -far).applyMatrix4(camera.matrixWorld);
+    mesh.quaternion.copy(camera.quaternion);                          // square to the view, so a sign to one side does not lean
+    mesh.scale.setScalar(SPAN * at.k * far);
+    mesh.updateMatrixWorld(true);
+    mesh.userData.tall = tall;                                        // for scripts/check-village.mjs
+  };
   return {
     mesh,
-    // over: { x, z, top, side } of what is asked, and its post; v: the visitor's eye and pitch.
-    show(over, post, v) {
+    // over: { x, z, top, side } of what is asked, and its post.
+    show(over, post) {
       mesh.visible = !!over;
       if (!over) return;
       if (post !== shown) {
         shown = post;
         rig.redraw(mesh.material.map, face(post));
       }
-      const dx = over.x - v.x;
-      const dz = over.z - v.z;
-      const far = Math.max(0.6, Math.hypot(dx, dz));
-      const scale = SPAN * Math.max(1.6, Math.hypot(far, over.top - v.y));
-      const most = v.y + Math.tan(Math.min(1.4, v.pitch + TOP)) * far - tall * scale;
-      mesh.scale.setScalar(scale);
-      mesh.position.set(over.x - (dz / far) * over.side, Math.min(over.top + 0.1 * scale, most), over.z + (dx / far) * over.side);
-      mesh.rotation.set(v.pitch, v.yaw, 0, 'YXZ');                    // square to the view, so a sign to one side does not lean
+      foot.set(over.x, over.top, over.z);
+      side = over.side;
     },
   };
 }

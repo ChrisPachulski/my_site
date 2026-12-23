@@ -53,3 +53,16 @@ export function titled(post) {
   const i = post.title.search(/(?<!Magic): /);
   return i > 0 ? { short: post.title.slice(0, i), hook: post.title.slice(i + 2) } : { short: post.title, hook: null };
 }
+
+// Where a sign stands in the view, all of it inside the frame wherever the thing is looked at from. Everything is
+// as wide or as high as it looks a metre away. at: the sign's foot over its thing, [right, up] of the view's middle;
+// side: how far right of that it would stand; size: the card's width and height; half: half the view's.
+// Returns the foot's middle, and what the card shrinks to in a view narrower than it is.
+const EDGE = 0.04;                                                    // clear of the frame's sides
+const HEAD = 0.459;                                                   // its head at most this far over the middle, clear of the page's nav; its foot no further under it, clear of the HUD
+export function placeSign(at, side, size, half) {
+  const k = Math.min(1, (half[0] - EDGE) / (size[0] / 2));
+  const x = Math.max(0, half[0] - EDGE - (size[0] * k) / 2);
+  const y = Math.min(HEAD, half[1] - EDGE);
+  return { x: Math.min(x, Math.max(-x, at[0] + side)), y: Math.max(-y, Math.min(at[1], y - size[1] * k)), k };
+}
