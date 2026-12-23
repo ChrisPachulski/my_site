@@ -726,6 +726,24 @@ models are. `village.settled()` resolves once all are in. A piece in the forecou
 `<group>@<id>`: it takes that district's light once it is in. Each district has its own shadow map, lamps and lamp grid; the pool lights stay on
 the forecourt, so a district's lamps are drawn by the shader alone.
 
+**The west, along the wall.** Four parts, all in `districts/west.js` and `world-models/town/districts/west.py`; `west_things.py` beside it makes the things,
+`west_cast.py` whoever is there:
+
+- the fold: its keeper, seven ewes and two dachshund pups; after hours a goat, hatchlings in straw nests, one on the bales by the way in, and a nest of eggs where the pups' basket is by day.
+  A hay barn behind it;
+- the builders' yard behind the rotunda: a crane whose wheel somebody walks, a scaffold, the masons' lodge, a cart packed with a whole kit, a board of rows and columns;
+- behind the taverns: washing on two lines, crates and a bundle, a well, a coop, wood and wine jars by the back doors, kitchen beds, olives coming in, a walled plot of vines;
+- the wall: four towers with a guard post on each, open to the walk, fire baskets and lamps, a rail on the town's side. A brick arcade runs along its inner face (`civic.py`).
+
+Nine posts are kept here, and `tests/unit/village-west.test.mjs` names them. Four rules, each learnt from a check:
+
+- the spots are written twice, in `west.js` and `west.py`, and must agree;
+- people come before the flock in `cast`: the shader gives only the first ten bodies a shadow. The flock's shadow is a body hidden in each fleece (`flock_shade()`);
+- `figures.js` moves bones by a person's names, so a ewe's neck is called `spine` and a hatchling's wings `upperarm`, `forearm` and `hand`;
+- 56 lamps are the most a district may show, its neighbours' within reach included. The west has 41 of its own after hours.
+
+The files are within 2 kB of the 800 kB a register that the builder allows. The three trees' leaves are 110 kB of it and come from `flora.py`.
+
 **What is not drawn** (`sight.js`). Outdoors, from the visitor's place: what stands wholly behind a house (`HIDES`, `hides`); what would be a
 few pixels; tile by tile roofs past 70 m, which become their plain slopes; half of each tree's leaves past 60 m, or past 30 m from up on the wall. The room, through its door, goes
 the same way when a house hides the doorway, and round the back of the rotunda.
