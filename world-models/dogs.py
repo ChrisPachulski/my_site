@@ -60,19 +60,19 @@ def build(prop):
         prop.add('dark', kit.ring(kit.prof((0.012, -0.0405), (0.012, -0.030), ('v', 0.002, -0.020), (0.0, -0.020), (0.0, -0.008), ('v', 0.006, -0.002), (0.006, 0.0)), 0.330, 0.120), pose)
         prop.add('dark', kit.block(-0.166, 0.166, -0.03, 0.0, -0.061, 0.061, bevel=0), pose)
     # The shelf.
-    prop.add('oak', kit.block(-1.30, 1.30, -0.030, 0, 0.0, 0.300, bevel=0.004), 'shelf', grain='x', dice_to=0.6)
+    prop.add('walnut', kit.block(-1.30, 1.30, -0.030, 0, 0.0, 0.300, bevel=0.004), 'shelf', grain='x', dice_to=0.6)
     edge = kit.prof((0.262, -0.062), (0.268, -0.062), ('v', 0.284, -0.040), (0.288, -0.040), (0.288, -0.028), (0.24, -0.028), (0.24, -0.062))
-    prop.add('oak', kit.prism(edge, 2.572, bevel=0, axis='x'), 'shelf', grain='x')
+    prop.add('walnut', kit.prism(edge, 2.572, bevel=0, axis='x'), 'shelf', grain='x')
     for s in (-1, 1):
-        prop.add('oak', kit.block(*sorted((s * 1.262, s * 1.284)), -0.058, -0.028, 0.0, 0.262, bevel=0.003), 'shelf', grain='z')
-    prop.add('oak', kit.block(-1.24, 1.24, -0.115, -0.029, 0.0, 0.022, bevel=0.004), 'shelf', grain='x', dice_to=0.6)
+        prop.add('walnut', kit.block(*sorted((s * 1.262, s * 1.284)), -0.058, -0.028, 0.0, 0.262, bevel=0.003), 'shelf', grain='z')
+    prop.add('walnut', kit.block(-1.24, 1.24, -0.115, -0.029, 0.0, 0.022, bevel=0.004), 'shelf', grain='x', dice_to=0.6)
     # A bracket: a scroll from the wall to under the edge.
     way = [(z, y) for z, y in ((0.0, -0.300), (0.040, -0.300), (0.052, -0.282), (0.048, -0.262), (0.060, -0.225), (0.095, -0.170), (0.150, -0.118), (0.205, -0.098), (0.232, -0.088), (0.244, -0.068), (0.240, -0.029), (0.0, -0.029))]
     for x in (-0.94, 0.0, 0.94):
-        prop.add('oak', kit.move(kit.prism(way, 0.058, bevel=0.004, axis='x'), x=x), 'shelf', grain='y')
+        prop.add('walnut', kit.move(kit.prism(way, 0.058, bevel=0.004, axis='x'), x=x), 'shelf', grain='y')
         prop.add('bronze', kit.boss(0.017, 0.010, (x, -0.090, 0.226), 'z', n=10, waist=1), 'shelf')
         for s in (-1, 1):
-            prop.add('oak', kit.move(kit.turn(kit.lathe([(0, 0), (0.030, 0), (0.030, 0.006), (0.020, 0.008), (0.012, 0.004), (0, 0.006)], 12), 'z', -90 * s), x + s * 0.028, -0.268, 0.034), 'shelf')
+            prop.add('walnut', kit.move(kit.turn(kit.lathe([(0, 0), (0.030, 0), (0.030, 0.006), (0.020, 0.008), (0.012, 0.004), (0, 0.006)], 12), 'z', -90 * s), x + s * 0.028, -0.268, 0.034), 'shelf')
 
 
 if __name__ == '__main__':

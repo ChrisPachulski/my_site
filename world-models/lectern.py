@@ -25,30 +25,30 @@ def slope(z, y):
 def stand(prop):
     r = 0.212
     six = lambda p: kit.turn(kit.turned(p, 6), 'y', 30)      # noqa: E731  a side to the front
-    prop.add('oak', six(kit.prof((0.372, -0.004), (0.372, 0.046), ('v', 0.350, 0.068), (0.342, 0.068))), 'stand', grain='x', smooth=40)
+    prop.add('walnut', six(kit.prof((0.372, -0.004), (0.372, 0.046), ('v', 0.350, 0.068), (0.342, 0.068))), 'stand', grain='x', smooth=40)
     prop.add('lit-violet', six([(0.336, 0.064), (0.336, 0.076)]), 'stand')
-    prop.add('oak', six(kit.prof((0.330, 0.060), (0.330, 0.092), ('h', 0.246, 0.126), (0.246, 0.134), ('v', 0.226, 0.150), (0.200, 0.150))), 'stand', grain='x', smooth=40)
-    prop.add('oak', six([(r, 0.13), (r, 0.40), (r, 0.70), (r, 1.0)]), 'stand', grain='y', smooth=40)
+    prop.add('walnut', six(kit.prof((0.330, 0.060), (0.330, 0.092), ('h', 0.246, 0.126), (0.246, 0.134), ('v', 0.226, 0.150), (0.200, 0.150))), 'stand', grain='x', smooth=40)
+    prop.add('walnut', six([(r, 0.13), (r, 0.40), (r, 0.70), (r, 1.0)]), 'stand', grain='y', smooth=40)
     for k in range(6):
         for grain, side in kit.ring(kit.prof((0.022, 0.002), (0.022, 0.014), (0.004, 0.014), ('h', -0.014, 0.003), n=2), 0.128, 0.700, plane='xy', at=(0, 0.565, r * FLAT), sides=True):
-            prop.add('oak', kit.turn(side, 'y', 60 * k), 'stand', grain='y' if grain == 'y' else 'x')
+            prop.add('walnut', kit.turn(side, 'y', 60 * k), 'stand', grain='y' if grain == 'y' else 'x')
         prop.add('bronze', kit.turn(kit.boss(0.024, 0.014, (0, 0.565, r * FLAT), 'z', n=10, waist=1), 'y', 60 * k), 'stand')
-    prop.add('oak', six(kit.prof((r + 0.002, 0.972), (r + 0.010, 0.972), (r + 0.010, 0.982), ('v', 0.262, 1.012), (0.268, 1.012), (0.268, 1.030), ('v', 0.236, 1.048), (0.160, 1.048))), 'stand', grain='x', smooth=40)
+    prop.add('walnut', six(kit.prof((r + 0.002, 0.972), (r + 0.010, 0.972), (r + 0.010, 0.982), ('v', 0.262, 1.012), (0.268, 1.012), (0.268, 1.030), ('v', 0.236, 1.048), (0.160, 1.048))), 'stand', grain='x', smooth=40)
     under = -0.058
     outline = [(0.166, 1.040), slope(0.355, under), slope(0.330, under), slope(-0.30, under), slope(-0.34, under - 0.012), slope(-0.32, under - 0.05), slope(-0.10, under - 0.105), (-0.150, 1.200), (-0.140, 1.110), (-0.176, 1.040)]
-    prop.add('oak', kit.prism(outline, 0.150, bevel=0.006, axis='x'), 'stand', grain='y')
-    prop.add('oak', kit.prism([(z * 0.86 + 0.01 * (y < 1.06), y) for z, y in outline], 0.210, bevel=0.005, axis='x'), 'stand', grain='y')
+    prop.add('walnut', kit.prism(outline, 0.150, bevel=0.006, axis='x'), 'stand', grain='y')
+    prop.add('walnut', kit.prism([(z * 0.86 + 0.01 * (y < 1.06), y) for z, y in outline], 0.210, bevel=0.005, axis='x'), 'stand', grain='y')
 
 
 def desk(prop):
-    prop.add('oak', kit.block(-0.66, 0.66, -0.056, -0.007, -0.46, 0.46, bevel=0), 'desk', grain='x')
+    prop.add('walnut', kit.block(-0.66, 0.66, -0.056, -0.007, -0.46, 0.46, bevel=0), 'desk', grain='x')
     for s in (-1, 1):
-        prop.add('oak', kit.block(-0.71, 0.71, -0.030, 0, *sorted((s * 0.405, s * 0.5)), bevel=0.004), 'desk', grain='x', dice_to=0.5)
-        prop.add('oak', kit.block(*sorted((s * 0.625, s * 0.71)), -0.030, -0.0003, -0.4055, 0.4055, bevel=0.004), 'desk', grain='z', dice_to=0.4)
+        prop.add('walnut', kit.block(-0.71, 0.71, -0.030, 0, *sorted((s * 0.405, s * 0.5)), bevel=0.004), 'desk', grain='x', dice_to=0.5)
+        prop.add('walnut', kit.block(*sorted((s * 0.625, s * 0.71)), -0.030, -0.0003, -0.4055, 0.4055, bevel=0.004), 'desk', grain='z', dice_to=0.4)
     for grain, side in kit.ring(kit.prof((-0.036, -0.060), (-0.030, -0.060), ('v', -0.010, -0.036), (-0.006, -0.036), (-0.006, -0.029)), 1.42, 1.0, sides=True):
-        prop.add('oak', side, 'desk', grain=grain)
+        prop.add('walnut', side, 'desk', grain=grain)
     lip = [(0.480, -0.050), (0.516, -0.050), (0.530, -0.034), (0.530, -0.014), (0.518, 0.004), (0.516, 0.030), (0.524, 0.040), (0.524, 0.054), (0.514, 0.062), (0.496, 0.062), (0.486, 0.052), (0.482, 0.020)]
-    prop.add('oak', kit.prism(lip, 1.42, bevel=0.002, axis='x'), 'desk', grain='x', dice_to=0.5)
+    prop.add('walnut', kit.prism(lip, 1.42, bevel=0.002, axis='x'), 'desk', grain='x', dice_to=0.5)
     for s in (-1, 1):
         cap = [(0.505 + (z - 0.505) * 1.09, 0.006 + (y - 0.006) * 1.05) for z, y in lip]
         prop.add('bronze', kit.move(kit.prism(cap, 0.050, bevel=0.0015, axis='x'), x=s * 0.6865), 'desk')

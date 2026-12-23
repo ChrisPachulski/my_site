@@ -323,7 +323,7 @@ export async function build(ctx) {
       // The shadow the frame throws on the wall, a little below it and wider than it.
       put(shadowMat, new THREE.PlaneGeometry((fw + 0.06) / 0.69, (fh + 0.06) / 0.73), sp.x + 0.01, sp.y - 0.045, WALL + STANDOFF / 2);
       // The moulding, and the slip inside it.
-      for (const geo of [...moulding(THREE, sp.w + 2 * SIGHT, sp.h + 2 * SIGHT, RAIL, 'oak'), ...moulding(THREE, sp.w + 2 * SIGHT, sp.h + 2 * SIGHT, SLIP, 'brass')]) put(skin, geo, sp.x, sp.y, z0);
+      for (const geo of [...moulding(THREE, sp.w + 2 * SIGHT, sp.h + 2 * SIGHT, RAIL, 'walnut'), ...moulding(THREE, sp.w + 2 * SIGHT, sp.h + 2 * SIGHT, SLIP, 'brass')]) put(skin, geo, sp.x, sp.y, z0);
       // The mat, set back in the frame, and the picture on it.
       put(matMat, new THREE.PlaneGeometry(sp.w + 2 * FR.mat + 0.01, sp.h + 2 * FR.mat + 0.01), sp.x, sp.y, z0 + 0.018);
       const px = Math.max(64, Math.round(Math.min(1800, sp.w * RES)));

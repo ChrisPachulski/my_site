@@ -12,11 +12,11 @@
 // A corner carries what the shader needs (kit.py): how open the spot is, how much of a rubbed edge, the grain's way and
 // the piece's own number, its finish. The rest is worked out from the spot's place on the thing, in metres, and three
 // small tiling maps (made.webp: oak grain, marble veins, cast metal; world-models/materials/made_maps.py), no UVs.
-export const KIND = { stone: 0, marble: 1, dark: 2, oak: 3, bronze: 4, brass: 5, leather: 6, paper: 7, cloth: 8 };
+export const KIND = { stone: 0, marble: 1, dark: 2, oak: 3, bronze: 4, brass: 5, leather: 6, paper: 7, cloth: 8, walnut: 9 };
 
 const TONES = {
-  day: (p) => [p.stone.trim, '#e4dac8', 'oklch(0.40 0.030 50)', 'oklch(0.43 0.058 57)', 'oklch(0.56 0.066 80)', 'oklch(0.76 0.092 86)', 'oklch(0.35 0.070 32)', '#e6dabb', 'oklch(0.42 0.15 300)'],
-  night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.33 0.030 50)', 'oklch(0.50 0.050 72)', 'oklch(0.70 0.066 82)', 'oklch(0.27 0.045 12)', 'oklch(0.27 0.018 285)', 'oklch(0.42 0.16 300)'],
+  day: (p) => [p.stone.trim, '#e4dac8', 'oklch(0.40 0.030 50)', 'oklch(0.47 0.050 64)', 'oklch(0.56 0.066 80)', 'oklch(0.76 0.092 86)', 'oklch(0.35 0.070 32)', '#e6dabb', 'oklch(0.42 0.15 300)', 'oklch(0.35 0.038 52)'],
+  night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.33 0.030 50)', 'oklch(0.50 0.050 72)', 'oklch(0.70 0.066 82)', 'oklch(0.27 0.045 12)', 'oklch(0.27 0.018 285)', 'oklch(0.42 0.16 300)', 'oklch(0.28 0.026 40)'],
 };
 
 // ---- the maps ----
@@ -48,7 +48,7 @@ const maps = () => (strip ??= fetch(new URL('./made.webp', import.meta.url))
 
 const HEAD = `#include <common>
 varying vec3 vMdP; varying vec3 vMdN; varying float vMdY;
-uniform sampler2D mdMap; uniform vec3 mdTone[9]; uniform vec3 mdHalo; uniform float mdShine;
+uniform sampler2D mdMap; uniform vec3 mdTone[10]; uniform vec3 mdHalo; uniform float mdShine;
 vec2 mdRise = vec2(0.0); float mdRough = 0.8; float mdMetal = 0.0; float mdOpen = 1.0;`;
 const SURFACE = `
 {
@@ -63,22 +63,22 @@ const SURFACE = `
   vec2 way = MD_FACE(vec3(axis < 0.5, axis > 0.5 && axis < 1.5, axis > 1.5));
   vec2 u = MD_FACE(vMdP); vec2 ux = MD_FACE(dx); vec2 uy = MD_FACE(dy);
   if (way.y > 0.5) { u = u.yx; ux = ux.yx; uy = uy.yx; }
-  bool wood = kind == 3; bool metal = kind == 4 || kind == 5; bool veined = kind == 1 || kind == 2;
+  bool wood = kind == 3 || kind == 9; bool metal = kind == 4 || kind == 5; bool veined = kind == 1 || kind == 2;
   bool end = wood && way.x + way.y < 0.5;
   vec3 which = wood ? vec3(1.0, 0.0, 0.0) : veined ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
-  float tile = 1.0 / (wood ? 0.40 : veined ? 1.55 : 0.30);
+  float tile = 1.0 / (wood ? 0.24 : veined ? 1.55 : 0.30);
   u = u * tile + seed * vec2(7.3, 3.9); ux *= tile; uy *= tile;
   float h = dot(textureGrad(mdMap, u, ux, uy).rgb, which) - 0.5;
   float fine = dot(textureGrad(mdMap, u * 2.7 + 0.31, ux * 2.7, uy * 2.7).rgb, which) - 0.5;
   float wide = textureGrad(mdMap, u * 0.19 + 0.63, ux * 0.19, uy * 0.19).b - 0.5;
   float near = 1.0 - smoothstep(0.002, 0.010, px);
-  if (near > 0.0) mdRise = near * vec2(dot(textureGrad(mdMap, u + ux, ux, uy).rgb, which) - 0.5 - h, dot(textureGrad(mdMap, u + uy, ux, uy).rgb, which) - 0.5 - h) * (wood ? 0.0006 : metal ? 0.0004 : veined ? 0.0 : 0.0005);
+  if (near > 0.0) mdRise = near * vec2(dot(textureGrad(mdMap, u + ux, ux, uy).rgb, which) - 0.5 - h, dot(textureGrad(mdMap, u + uy, ux, uy).rgb, which) - 0.5 - h) * (wood ? 0.0003 : metal ? 0.0004 : veined ? 0.0 : 0.0005);
   float worn = clamp(arris * (0.75 + 2.2 * h + 1.6 * wide), 0.0, 1.0);
   float dirt = smoothstep(0.12, 0.90, 1.15 * (1.0 - open) - (veined ? 0.0 : 0.4) * h - 0.4 * wide + 0.16 * exp(-vMdY * 14.0));
   vec3 tone = mdTone[kind]; vec3 c = tone;
   if (wood) {
     float g = h + 0.4 * fine;
-    c *= (0.86 + 0.28 * seed) * (1.0 + 0.85 * g + 0.5 * wide) * mix(vec3(0.86, 0.79, 0.72), vec3(1.07, 1.04, 1.0), smoothstep(-0.24, 0.16, g)) * (end ? 0.66 : 1.0);
+    c *= (0.86 + 0.28 * seed) * (1.0 + 0.45 * g + 0.6 * wide) * mix(vec3(0.91, 0.86, 0.81), vec3(1.04, 1.02, 1.0), smoothstep(-0.24, 0.16, g)) * (end ? 0.66 : 1.0);
     c = mix(c, tone * vec3(1.70, 1.60, 1.46), 0.42 * worn);
     mdRough = 0.50 - 0.35 * g - 0.10 * worn + 0.25 * dirt;
   } else if (metal) {
