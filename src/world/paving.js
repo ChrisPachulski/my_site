@@ -23,7 +23,7 @@ uniform sampler2D pvMask; uniform sampler2D pvContact; uniform sampler2D pvSeen;
 uniform vec4 pvSeenAt; uniform vec4 pvCardAt; uniform vec4 pvCard; uniform float pvCardSize;
 uniform vec3 pvTone[5]; uniform vec4 pvPolish; uniform vec4 pvInk; uniform vec3 pvSeal; uniform vec3 pvGlow; uniform vec2 pvSpill; uniform float pvShine; uniform float pvVein; uniform sampler2D pvStone; uniform float pvDeep;
 ${STONE_GLSL}
-vec3 pvTilt = vec3(0.0); float pvBlur = 0.0; float pvClear = 1.0; vec2 pvSlope = vec2(0.0); float pvGloss = 0.0; float pvM = 0.0; float pvOpen = 1.0; vec3 pvPaint = vec3(1.0);
+vec3 pvTilt = vec3(0.0); float pvBlur = 0.0; float pvClear = 1.0; vec2 pvSlope = vec2(0.0); float pvGloss = 0.0; float pvM = 0.0; float pvOpen = 1.0; float pvWall = 0.0; vec3 pvPaint = vec3(1.0);
 ${'' /* Where a ray from the floor meets the room: the dome or the drum, and, through a mouth, the inside of a bay (deep; w is how */}
 ${'' /* much of the ray goes in there, which runs from none to all over soft metres about the mouth's edge). */}
 vec3 pvHit(vec3 p, vec3 r, float soft, out vec4 deep) {
@@ -61,7 +61,7 @@ vec3 pvRoom(vec3 d, float lod) {
   s = pow(s, vec3(pvDeep));                                            ${'' /* off the screen, so about its square in light */}
   ${'' /* After hours a page of white words, blurred, is a pale block with nothing over it as pale: what has no colour gives less. */}
   float top = max(s.r, max(s.g, s.b)) + 1e-4;
-  return pvDeep > 2.0 ? s * mix(0.14, 1.0, smoothstep(0.35, 0.85, 1.0 - min(s.r, min(s.g, s.b)) / top)) : s;
+  return pvInk.a < 0.5 ? s * mix(0.14, 1.0, smoothstep(0.35, 0.85, 1.0 - min(s.r, min(s.g, s.b)) / top)) : s;
 }
 ${'' /* Seven looks at it, one over another, each blurred enough to run into the next: a polish not quite true draws a light out */}
 ${'' /* toward the eye. (Fewer, each blurred more, showed the picture's own coarse squares.) */}
@@ -196,7 +196,8 @@ const PAVING = (o) => `
     float g = sbMap(vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 0.3, 0.7), lay / 1.1 + n3 * 5.0, wx / 1.1, wy / 1.1, 0.0);
     if (kind < 0.5) {
       ${'' /* Pavonazzetto: a pale body broken up and drawn out, dark in the breaks, ochre soaked in beside them. */}
-      float cut = mix(0.33, 0.56, n3 * n3) + (r < ${f(PAVE.field)} ? 0.13 : 0.0);
+      float drift = sbF2(T * lay * vec2(1.6, 4.0) + id + 30.0);                                        ${'' /* along its length a vein swells, thins out, and changes from blue to brown */}
+      float cut = 0.30 * (0.5 - drift) + mix(0.34, 0.54, n3 * n3) + (r < ${f(PAVE.field)} ? 0.13 : 0.0);
       float wide = smoothstep(cut - w, cut + w, v); float hair = smoothstep(cut - 0.16 - w, cut - 0.10 + w, v); float core = smoothstep(cut + 0.10, cut + 0.36, v);
       float haze = sbF2(T * lay * vec2(2.2, 5.0) + id);
       ${'' /* A break is filled with crushed stone: paler and darker by the grain. */}
@@ -204,14 +205,16 @@ const PAVING = (o) => `
       tone *= 1.0 + 0.07 * (sbN2(lay * 260.0 + 7.0) - 0.5) * near;
       if (day) {
         tone *= (1.0 + 0.34 * g) * mix(vec3(0.80, 0.80, 0.81), vec3(1.0, 0.985, 0.955), smoothstep(0.22, 0.60, haze));
-        float ochre = smoothstep(0.20, 0.42, soak) * smoothstep(0.30, 0.62, sbF2(lay * 2.3 + id)) * (0.25 + 0.75 * n2);
-        tone = mix(tone, tone * vec3(0.96, 0.84, 0.62), 0.75 * ochre);
-        tone = mix(tone, mix(tone, pvTone[4], 0.55), 0.30 * smoothstep(0.24, 0.50, soak));
-        tone = mix(tone, mix(pvTone[4], tone, 0.35) * vec3(1.02, 0.98, 1.0), 0.42 * hair);
-        tone = mix(tone, pvTone[4] * mix(vec3(0.86, 0.86, 1.0), vec3(0.42, 0.42, 0.50), core) * fill, wide * pvVein);
+        float halo = textureLod(pvStone, at, 3.4)[run ? 1 : 0]; float near_ = smoothstep(0.21, 0.44, halo);              ${'' /* the stone beside a vein is stained by it */}
+        float ochre = smoothstep(0.19, 0.36, soak) * smoothstep(0.34, 0.58, sbF2(lay * 2.3 + id)) * (0.35 + 0.65 * n2);
+        tone = mix(tone, tone * vec3(0.93, 0.76, 0.50), 0.80 * ochre * (0.45 + 0.55 * near_));
+        tone = mix(tone, mix(tone, pvTone[4], 0.62) * vec3(0.98, 0.99, 1.04), (0.20 * smoothstep(0.22, 0.48, soak) + 0.42 * near_ * smoothstep(0.62, 0.36, drift)));
+        vec3 blood = mix(pvTone[4], pvTone[4] * vec3(1.45, 1.0, 0.62), smoothstep(0.42, 0.62, drift) * n4);
+        tone = mix(tone, mix(blood, tone, 0.40), 0.40 * hair);
+        tone = mix(tone, blood * mix(vec3(1.25, 1.25, 1.36), vec3(0.46, 0.46, 0.55), core) * fill, wide * pvVein * (0.76 + 0.24 * smoothstep(0.62, 0.40, drift)));
       } else {
         ${'' /* After hours the body is dark and the breaks are pale: thin, sharp and few, or they read as light on water. */}
-        tone *= (1.0 + 0.55 * g) * mix(0.58, 1.12, smoothstep(0.25, 0.68, haze)) * (1.0 - 0.30 * smoothstep(0.22, 0.45, soak));
+        tone *= (1.0 + 0.55 * g) * mix(0.80, 1.36, smoothstep(0.25, 0.68, haze)) * (1.0 - 0.30 * smoothstep(0.22, 0.45, soak));
         float pale = smoothstep(0.35, 0.75, sbF2(lay * 3.1 + id + 8.0));                                ${'' /* a break fills along part of its length and is a dark crack for the rest */}
         tone = mix(tone, tone * 0.45, 0.6 * hair * (1.0 - pale));
         tone = mix(tone, mix(tone * 0.5, pvTone[4] * vec3(0.88, 0.86, 0.80) * fill, pale), smoothstep(cut + 0.05 - w, cut + 0.09 + w, v) * (0.55 + 0.45 * core) * pvVein);
@@ -260,6 +263,7 @@ const PAVING = (o) => `
   ${'' /* The walls themselves: the drum's foot between the mouths, and the three sides of a bay. */}
   float foot = own.y > 0.0 ? min(${f(o.bay.w / 2)} - abs(own.x), nn.y > 0.9 ? 9.0 : ${f(o.bay.d)} - own.y) : abs(own.x) < ${f(o.bay.w / 2)} ? 9.0 : 12.86 - r;
   foot = max(foot, 0.0);
+  float by = own.y > 0.0 ? foot : max(12.88 - r, 0.0); pvWall = (exp(-by / 0.16) + 0.42 * exp(-by / 0.6)) * (own.y > 0.0 ? 0.55 * smoothstep(0.0, 0.5, own.y) : 1.0) * step(r, ${f(o.R + o.bay.d)});       ${'' /* what the slot at the wall's foot, or a bay's at half its strength, gives the floor */}
   pvOpen *= 1.0 - 0.52 * exp(-foot / 0.10) - 0.30 * exp(-foot / 0.55);
   ${'' /* Dust and old wax lie where no foot comes, against the wall. */}
   tone = mix(tone, dot(tone, vec3(0.333)) * vec3(1.0, 0.92, 0.80), 0.45 * exp(-foot / 0.35)) * (1.0 - 0.28 * exp(-foot / 0.22) * sbF2(p * 5.0));
@@ -299,7 +303,7 @@ export function pavingMaterial(p, mode, o) {
     pvTone: { value: [S.marble, S.giallo, S.porphyry, S.granite, S.vein].map((c) => color(c)) },
     pvPolish: { value: new THREE.Vector4(...S.polish) },
     pvVein: { value: S.veins },
-    pvDeep: { value: day ? 2 : 2.8 },
+    pvDeep: { value: day ? 2.4 : 2.7 },
     pvShine: { value: S.shine * (day ? 2.0 : 1.0) },                   // by day more than stone gives: pale on pale hardly shows
     pvInk: { value: new THREE.Vector4(...color(p.ui.inkDim).toArray(), day ? 1 : 0) },
     pvSeal: { value: color(p.role.violet) },
@@ -329,8 +333,7 @@ export function pavingMaterial(p, mode, o) {
   if (pvSpill.x > 0.0 && r < ${f(o.R)}) {
     for (int i = 0; i < 4; i++) { vec2 e = vec2(i < 2 ? -1.0 : 1.0, i == 0 || i == 2 ? -1.0 : 1.0); spread += 0.25 * (0.55 * textureLod(pvMask, uv + e * 0.0022, 4.0).r + 0.6 * textureLod(pvMask, uv + e * 0.0075, 5.6).r); }
   }
-  float wall = r < ${f(o.R)} ? exp(-max(12.88 - r, 0.0) / 0.16) + 0.42 * exp(-max(12.88 - r, 0.0) / 0.6) : 0.0;
-  totalEmissiveRadiance += pvGlow * (1.1 * pvM + (pvSpill.x * spread + pvSpill.y * wall) * pvPaint * 9.0);
+  totalEmissiveRadiance += pvGlow * (1.1 * pvM + (pvSpill.x * spread + pvSpill.y * pvWall) * pvPaint * 9.0);
 }`)
       // The mirror takes the place of the room's rough reflection: a polished floor shows the room itself.
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= 0.15;')
@@ -340,7 +343,7 @@ if (pvSeenAt.w > 0.5) {
   vec3 to = normalize(vPv - cameraPosition);
   vec3 n = normalize(vec3(0.0, 1.0, 0.0) + pvTilt);
   float c = clamp(-dot(to, n), 0.0, 1.0);
-  float fr = min((0.045 + 0.955 * pow(1.0 - c, 5.0)) * pvShine, 0.85) * pvClear * mix(0.15, 1.0, pvOpen);
+  float fr = min((0.045 + 0.955 * pow(1.0 - c, 5.0)) * pvShine, 0.62) * pvClear * mix(0.15, 1.0, pvOpen);
   if (pvSeenAt.w > 1.5) { gl_FragColor.rgb = vec3(pvOpen * pvOpen); fr = 0.0; }
   if (fr > 0.004) {
     vec3 ray = reflect(to, n); ray.y = abs(ray.y);

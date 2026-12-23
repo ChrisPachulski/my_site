@@ -11,6 +11,9 @@ rig.DOME_AGE.glsl = `
   float s = atan(q.y - 10.0, r * 0.5555) * 9.9;                                                ${'' /* metres up the dome, about */}
   vec2 way = q.xz / max(r, 0.1);                                                              ${'' /* what turns with the bearing is read off this, so there is no seam where the angle starts again */}
   vec2 u = way * (16.2 - s);
+  ${'' /* Inside a coffer the stain is the coffer's own, not one laid over the ribs and it alike. */}
+  float sunk = smoothstep(0.004, 0.010, length(vec2(r / 13.0, (q.y - 10.0) / 7.22)) - 1.0) * step(4.5, r); float cell = floor(a * 5.0930 + 0.5) + 40.0 * floor(s * 0.55);
+  float mine = sbH2(vec2(cell, 13.0)); u += sunk * vec2(mine * 40.0, fract(mine * 17.0) * 40.0);
   ${'' /* Lifts 0.62 m high, their line never quite level; each was cast in lengths, and no two batches are one colour. */}
   float wave = 0.12 * (sbN2(way * 5.0) - 0.5) + 0.035 * (sbN2(way * 31.0 + s * 0.7) - 0.5);
   float up = (s + wave) / 0.62; float lift = floor(up);
@@ -29,7 +32,7 @@ rig.DOME_AGE.glsl = `
   vec2 at1 = way * 24.0 + 0.5 * sbN2(u * 0.8); vec2 at2 = way * 66.0 + 0.8 * sbN2(u * 1.4);
   float far = 0.8 + 7.0 * pow(sbN2(way * 9.0 + 70.0), 2.0); float far2 = 0.5 + 6.0 * pow(sbN2(way * 21.0 + 90.0), 3.0);
   float wet = smoothstep(0.46, 0.82, sbN2(at1)) * smoothstep(far, far * 0.2, down) + 0.7 * smoothstep(0.52, 0.86, sbN2(at2 + 33.0)) * smoothstep(far2 * 1.4, far2 * 0.2, down);
-  k *= mix(vec3(1.0), vec3(0.50, 0.485, 0.47), min(0.8 * wet, 0.85));
+  k *= mix(vec3(1.0), vec3(0.50, 0.485, 0.47), min(0.8 * wet, 0.85) * (1.0 - 0.7 * sunk));
   float lime = smoothstep(0.70, 0.90, sbN2(way * 43.0 + 0.5 * sbN2(u) + 11.0)) * smoothstep(0.40, 0.75, sbN2(way * 6.0 + s * 0.45));
   k *= 1.0 + 0.22 * lime;
   ${'' /* Made good: a square metre here and there in a greyer mix, its edge floated out by hand. */}
@@ -39,7 +42,7 @@ rig.DOME_AGE.glsl = `
     float in_ = smoothstep(0.012 + px, -0.012 - px, d);
     k = mix(k, k * mix(vec3(0.80, 0.82, 0.85), vec3(1.15, 1.13, 1.09), step(0.91, pick)), in_) * (1.0 - 0.22 * smoothstep(0.03 + px, 0.0, abs(d)));
   }
-  k *= mix(vec3(0.80, 0.78, 0.75), vec3(1.0), smoothstep(0.4, 2.6, s));
+  k *= mix(vec3(0.80, 0.78, 0.75), vec3(1.0), smoothstep(0.4, 2.6, s)) * (1.0 + sunk * 0.26 * (fract(mine * 5.0) - 0.55));
   ${'' /* The joint where the ring sits on the shell, dirty for a hand's breadth either way; the ring itself is cut in 24. */}
   float at = abs(r - 4.4);
   k *= 1.0 - 0.45 * smoothstep(0.03 + px, 0.0, at) - 0.26 * exp(-at / 0.14);

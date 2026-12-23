@@ -603,7 +603,7 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     vec3 up = normalize(vec3(-q.x / r, 0.0, -q.z / r) - in_ * dot(vec3(-q.x / r, 0.0, -q.z / r), in_) + vec3(0.0, 0.001, 0.0));
     if (up.y < 0.0) up = -up;
     float t = dot(sbGn, up);
-    sbK *= 1.1 * mix(0.62 + (t > 0.0 ? 0.22 : 0.42) * t, 1.0, smoothstep(0.55, 0.9, dot(sbGn, in_)));
+    sbK *= 1.1 * mix(0.50 + (t > 0.0 ? 0.32 : 0.40) * t, 1.0, smoothstep(0.55, 0.9, dot(sbGn, in_)));
   }
   #endif
   #ifdef USE_COLOR

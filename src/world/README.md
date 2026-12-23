@@ -942,7 +942,7 @@ read in world space, so geometry needs no UVs. `o.upright` runs a grain up the p
 
 **The dome** has more than that (`dome.js`, which `rig.js` takes in as `DOME_AGE` for whatever carries the aurora, `o.halo2`: the
 dome and the ring at the oculus). The lifts it was poured in are 0.62 m high, sixteen lengths to a lift, each its own tone; water has run
-down from the oculus, soot lies low, and one square metre and a half in five is a patch in another mix. What turns with the bearing is read
+down from the oculus, soot lies low, and here and there a metre or two is a patch in another mix. A coffer has a stain of its own, or the stains lie over ribs and recesses like a sheet. What turns with the bearing is read
 off the direction (`way`), never off the angle, or a seam shows at the south.
 
 **The floor**: which stone lies where is worked out from where a spot is (`paving.js`), and the bays' floors are the same material. What
@@ -950,7 +950,8 @@ is in the stones is `floor.webp`, four maps of 1024 px in one texture's channels
 
 - Two are veins, broken in a net or drawn out in a run. A vein is kept as how deep inside it a spot is, a half at its edge, and the shader
   cuts it (`cut`), so its edge is sharp at any distance, and one map gives busy slabs and quiet ones. Each slab reads its own place in
-  the map, turned its own way; some of the squares are two leaves opened like a book.
+  the map, turned its own way; some of the squares are two leaves opened like a book. Along its length a vein swells, thins and turns from blue to brown, and stains the
+  stone beside it grey or ochre (the same map read blurred).
 - One is porphyry's crystals, read at 0.40 m a tile and again at 1.9 m for lumps of an older rock; the granite reads it too, under two sizes of
   `stone.webp`'s granite.
 - One is wear: cracks (over 0.7), scuffs and pits (under 0.34). A slab in two is cracked, half of those mended in brown; about one square or
