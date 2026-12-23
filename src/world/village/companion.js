@@ -26,9 +26,9 @@ function walker(ground, at, r) {
 
   // Toward a goal that itself moves at pace: it keeps that pace and closes the gap on top of it. By
   // the gap alone it ran as far behind as the visitor was fast.
-  function go(goal, top, dt, pace = 0) {
+  function go(goal, top, dt, pace = 0, start = FOLLOW.start) {
     const left = Math.hypot(goal.x - at.x, goal.z - at.z);
-    if (!moving && left < FOLLOW.start) {
+    if (!moving && left < start) {
       at.speed = 0;
       return true;
     }
@@ -76,7 +76,7 @@ function makeFriend(ground, actor, i) {
   let nose = 0;
   const side = i ? 1 : -1;
   const free = (x, z) => ground.still(x, z) >= FRIEND.r + 0.06;
-  function settle(lead, v, other) {
+  function settle(lead, v, taken) {
     let best = null;
     for (const far of [FRIEND.near, FRIEND.far]) {
       for (let k = 0; k < 16; k += 1) {
@@ -84,14 +84,14 @@ function makeFriend(ground, actor, i) {
         const x = lead.x + Math.sin(a) * far;
         const z = lead.z + Math.cos(a) * far;
         if (!free(x, z) || !ground.line(lead.x, lead.z, x, z, FRIEND.r)) continue;
-        if (Math.hypot(x - v.x, z - v.z) < FRIEND.shy + 0.25 || (other && Math.hypot(x - other.x, z - other.z) < FRIEND.apart)) continue;
+        if (Math.hypot(x - v.x, z - v.z) < FRIEND.shy + 0.25 || taken.some((o) => Math.hypot(x - o.x, z - o.z) < FRIEND.apart)) continue;
         const cost = Math.hypot(x - at.x, z - at.z) + (Math.cos(a - lead.yaw) > 0.8 ? 0.8 : 0);          // not in between the two
         if (!best || cost < best.cost) best = { x, z, cost };
       }
     }
     return best ?? { x: at.x, z: at.z, cost: 0 };
   }
-  function update(dt, lead, trail, v, pace, other) {
+  function update(dt, lead, trail, v, pace, taken) {
     const near = Math.hypot(v.x - at.x, v.z - at.z);
     at.look = near < 6 ? v : null;
     if (lead.mode === 'home') halt();
@@ -103,8 +103,8 @@ function makeFriend(ground, actor, i) {
       go(free(x, z) && ground.line(crumb.x, crumb.z, x, z, FRIEND.r) ? { x, z } : crumb, FOLLOW.top, dt, Math.max(pace, lead.speed * 0.8));
     } else {
       const shoved = near < FRIEND.shy && v.speed > 0.05;
-      if (!place || shoved || Math.hypot(place.x - lead.x, place.z - lead.z) > FRIEND.far + 0.5) place = settle(lead, v, other);
-      if (go(place, 6, dt) && calm > 0.3) face(near < 6 ? v.x : lead.x, near < 6 ? v.z : lead.z, dt * 0.6);
+      if (!place || shoved || Math.hypot(place.x - lead.x, place.z - lead.z) > FRIEND.far + 0.5) place = settle(lead, v, taken);
+      if (go(place, 6, dt, 0, 0.15) && calm > 0.3) face(near < 6 ? v.x : lead.x, near < 6 ? v.z : lead.z, dt * 0.6);
     }
     calm = at.speed > 0.05 ? 0 : calm + dt;
     if (lead.mode !== 'home') at.rest = calm > (i ? 6 : 4) ? (i || lead.mode !== 'sit' ? 'sit' : 'lie') : calm > 1.2 && !i ? 'sit' : null;
@@ -113,7 +113,8 @@ function makeFriend(ground, actor, i) {
     const want = !at.rest && calm > 0.6 && Math.sin(nose * 0.55 + i) > 0.1 && near > 2 ? 1 : 0;
     at.sniff += (want - at.sniff) * (1 - Math.exp(-dt / 0.35));
   }
-  return { at, update, settled: () => (at.speed > 0.05 ? null : place ?? at) };
+  // The spots the other keeps clear of: the one it has picked, also while it still runs there, and the one it stands on.
+  return { at, update, taken: () => [place, at.speed > 0.05 ? null : at].filter(Boolean) };
 }
 
 export function makeCompanion(ground) {
@@ -200,7 +201,7 @@ export function makeCompanion(ground) {
       trail.length = Math.min(trail.length, 12);
     }
     const run = dt > 0 ? Math.min(gone / dt, FOLLOW.top) : 0;
-    friends.forEach((f, i) => f.update(dt, at, trail, v, run, friends[1 - i]?.settled()));
+    friends.forEach((f, i) => f.update(dt, at, trail, v, run, friends[1 - i]?.taken() ?? []));
     return at.speed > 0;
   }
   return {

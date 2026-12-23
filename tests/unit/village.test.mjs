@@ -117,6 +117,43 @@ test('its two friends wait by it, run with it, settle clear of everything and of
   assert.equal(b.rest, 'sit');
 });
 
+// They stop running together, so each picks its place while the other is still on its way to its own.
+test('its two friends settle clear of each other wherever it stops: all over the piazza, and by every keeper', () => {
+  const g = makeGround();
+  const spots = [];
+  for (let x = -24; x <= 24; x += 6) for (let z = 20; z <= 76; z += 7) if (g.still(x, z) >= 0.35) spots.push({ at: [x, z], keeper: null });
+  for (const keeper of KEEPERS) {
+    for (let k = 0; k < 12; k += 1) {
+      const at = [keeper.actor.at[0] + Math.sin((k * Math.PI) / 6) * 6, keeper.actor.at[1] + Math.cos((k * Math.PI) / 6) * 6];
+      if (g.still(...at) >= 0.35) spots.push({ at, keeper });
+    }
+  }
+  let tried = 0;
+  for (const { at, keeper } of spots) {
+    const way = g.path([0, 33], at, 0.3);
+    if (!way) continue;
+    const ground = makeGround();
+    const pet = makeCompanion(ground);
+    for (const k of KEEPERS) if (k !== keeper) pet.meet(k.project);     // it leads to this one, or stays by the visitor
+    pet.press();
+    let v = { x: 0, z: 33, speed: 5, out: true };
+    for (const [x, z] of way.slice(1)) {
+      const from = v;
+      const n = Math.max(1, Math.ceil(Math.hypot(x - from.x, z - from.z) / (5 / 60)));
+      frames(pet, n, (i) => { v = { ...from, x: from.x + ((x - from.x) * (i + 1)) / n, z: from.z + ((z - from.z) * (i + 1)) / n }; return v; });
+    }
+    v = { ...v, speed: 0 };
+    frames(pet, 60 * 15, () => v);
+    const [a, b] = pet.at.friends;
+    const where = 'the visitor at ' + at.map((n) => n.toFixed(1)) + (keeper ? ' by ' + keeper.project : '');
+    assert.deepEqual([pet.at.speed, a.speed, b.speed], [0, 0, 0], where);
+    const d = Math.hypot(a.x - b.x, a.z - b.z);
+    assert.ok(d >= FRIEND.apart - 0.12, d.toFixed(2) + ' m apart, ' + where);      // each stops within 0.12 m of its place
+    tried += 1;
+  }
+  assert.ok(tried >= 60, 'only ' + tried + ' stands tried');
+});
+
 // The plan and the models are two statements of one town: the figures stand where the plan has them.
 test('every one of the cast is in their register\'s model, on the plan\'s spot, and every material has a paint', () => {
   for (const mode of ['day', 'night']) {

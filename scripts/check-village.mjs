@@ -161,8 +161,8 @@ async function run(browser, mode) {
   check('it stands in nothing solid', heel.clear > 0.2 && lead.clear > 0.2, f2(Math.min(heel.clear, lead.clear)) + ' m clear');
   // By day its two friends come along; after hours it is alone.
   if (mode === 'day') await until(() => window.__village.probe().companion.friends.every((f) => f.speed === 0), null, 8000);
-  const pack = await page.evaluate(() => { const { companion: p, figures } = window.__village.probe(); return { far: p.friends.map((f) => Math.hypot(f.x - p.x, f.z - p.z)), clear: Math.min(...p.friends.map((f) => window.__village.ground.still(f.x, f.z))), drawn: figures.filter((f) => f.id.startsWith('companion') && f.h > 0).length }; });
-  if (mode === 'day') check('its two friends came too, and stand in nothing solid', pack.drawn === 3 && pack.far.every((d) => d < 2.5) && pack.clear > 0.15, pack.far.map(f2).join(' and ') + ' m from it, ' + f2(pack.clear) + ' m clear');
+  const pack = await page.evaluate(() => { const { companion: p, figures } = window.__village.probe(); return { far: p.friends.map((f) => Math.hypot(f.x - p.x, f.z - p.z)), clear: Math.min(...p.friends.map((f) => window.__village.ground.still(f.x, f.z))), apart: p.friends.length === 2 ? Math.hypot(p.friends[0].x - p.friends[1].x, p.friends[0].z - p.friends[1].z) : 0, drawn: figures.filter((f) => f.id.startsWith('companion') && f.h > 0).length }; });
+  if (mode === 'day') check('its two friends came too, and stand in nothing solid nor in each other', pack.drawn === 3 && pack.apart >= 0.5 && pack.far.every((d) => d < 2.5) && pack.clear > 0.15, pack.far.map(f2).join(' and ') + ' m from it, ' + f2(pack.clear) + ' m clear, ' + f2(pack.apart) + ' m apart');
   else check('it comes alone', pack.drawn === 1, pack.drawn + ' drawn');
   await page.keyboard.press('KeyF');
   const told = (await probe()).companion;
