@@ -5,7 +5,7 @@
 // person to judge; nothing here passes or fails them.
 //
 //   node scripts/shoot-village.mjs <outdir> [--url http://127.0.0.1:5191/] [--only name,name | --district id] [--mode day|night]
-//                                  [--size 2576x1079] [--hud] [--door] [--cast] [--cost [n]]
+//                                  [--size 2576x1079] [--hud] [--door] [--cast] [--cost [n]] [--models dir]
 //
 // --cost times the frame at each stand instead of saving it: n frames (40) drawn one after another, each waited for (a pixel
 // is read back), look-back before each stand and after it, so a machine that slows down slows both. It prints the
@@ -16,12 +16,15 @@
 // mode shows it from three places, the same view from the card and from near the door before and after the town
 // has taken the still's place, and three frames of each register's flight, from under the oculus and across the floor.
 //
+// --models dir: a .glb in it takes the place of the one of its name in public/world/village/, to see a build (export_site.py --out dir)
+// before it is put there.
+//
 // --cast shoots the figures instead, each from 2 m and from 6 m, or --far 1.2,3 (1500x1000 unless --size says otherwise),
 // --turn 40 stands that many degrees further round each (its other side, its back).
 //
 // CHROMIUM_PATH names the browser; without it Playwright's own is used.
 import { chromium } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { BOUNDS, CAST } from '../src/world/village/plan.js';
@@ -199,6 +202,10 @@ try {
   for (const mode of MODES) {
     for (const [width, height] of SIZES) {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+      if (flag('models')) await page.route('**/world/village/*.glb*', (r) => {
+        const file = path.join(path.resolve(flag('models')), path.basename(new URL(r.request().url()).pathname));
+        return existsSync(file) ? r.fulfill({ path: file, contentType: 'model/gltf-binary' }) : r.continue();
+      });
       const errors = [];
       page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text()); });
       page.on('pageerror', (e) => errors.push(e.message));
