@@ -18,6 +18,7 @@ from tkit import block, geo, join, move, place, shift, turn, web
 
 T = 0.5                                                        # ground-floor wall thickness
 STREET = ('domus', 'insula-w', 'insula-e', 'house-se')         # the south's houses (districts/south.py): thrift() is for what the site fetches of them
+COAT = dict(zip(STREET, ('stone-plaster-rose', 'stone-plaster-ochre', 'stone-plaster', 'stone-plaster-rose')))      # their upper storeys, as boards 09 and 18 have the street: pale on the side that stands in its own shade, rose where the sun is
 
 
 def courses(proto, mats, most=4):
@@ -122,6 +123,15 @@ def frame(m, F, length, y0, y1, posts, rails, braces, t=0.2, proud=0.05):
         stick(b - a, t * 0.8, proud - 0.005, shift(a, y, 0))
     for a, ya, b, yb in braces:
         stick(math.hypot(b - a, yb - ya), t * 0.72, proud - 0.012, shift(a, ya, 0) @ tkit.rot('z', math.degrees(math.atan2(yb - ya, b - a))))
+
+
+def gable(G, half, slope):
+    """A gable's timbers, every one from joint to joint: rafters, a tie at half height, a king post and two queens, a strut from each queen's foot."""
+    top = half * slope
+    for wide, (a, ya), (b, yb) in ((0.20, (-half, 0.0), (0.0, top)), (0.20, (half, 0.0), (0.0, top)), (0.17, (-half / 2, top / 2), (half / 2, top / 2)), (0.18, (0.0, 0.0), (0.0, top - 0.1)),
+                                   (0.16, (-half / 2, 0.0), (-half / 2, top / 2)), (0.16, (half / 2, 0.0), (half / 2, top / 2)), (0.14, (-half / 2, 0.1), (0.0, top / 2)), (0.14, (half / 2, 0.1), (0.0, top / 2))):
+        long = math.hypot(b - a, yb - ya)
+        keep('night', 'stone-timber', geo(block(0, round(long, 2), -wide / 2, wide / 2, -0.04, 0.03 + 0.1 * wide, bevel=0)), G @ shift(a, ya, 0) @ tkit.rot('z', math.degrees(math.atan2(yb - ya, b - a))))
 
 
 def shutters(m, F, o, seed):
@@ -289,6 +299,8 @@ def house(name, w, d, front, ground=4.3, upper=3.1, floors=1, plaster='stone-pla
          {'kind': 'blank'}
        unlit: the bays whose upper storey has no window to the street.
        Gives the Model, with an anchor 'bay<i>' on the pavement before each bay."""
+    if parts.SKIN and name in STREET:
+        plaster, lit = COAT[name], 0.92
     m = tkit.Model(name)
     r = tkit.rng((name, seed))
     nb = len(front)
@@ -298,7 +310,7 @@ def house(name, w, d, front, ground=4.3, upper=3.1, floors=1, plaster='stone-pla
     # ---- the shell: the ground floor
     openings = []
     for i, bay in enumerate(front):
-        u = bw * (i + 0.5)
+        u = bw * (i + 0.5) - (1.15 if name == 'house-se' and i and parts.SKIN else 0.0)      # the gate's tower stood across half this arch
         kind = bay['kind']
         if kind == 'arch':
             ow = bay.get('w', min(bw - 1.1, 3.0))
@@ -325,7 +337,8 @@ def house(name, w, d, front, ground=4.3, upper=3.1, floors=1, plaster='stone-pla
                 m.add('stone-travertine', geo(block(a, b, 1.3, 1.36, 0.0, 0.035, bevel=0.01)).xf(F))
         for o in ops:
             if o.get('arch'):
-                parts.arch_dress(m, F, o, depth=T)
+                round_ = parts.SKIN and name in STREET and 'bay' in o and front[o['bay']]['kind'] == 'round'      # after hours the round door has a ring of its own, and the arch's keystone stood over it
+                parts.arch_dress(m, F, o, depth=T, layer='day' if round_ else 'shell')
                 parts.dark_room(m, F, o, depth=2.6)
             elif o.get('y0', 0) > 1:                               # a barred window with a stone frame
                 fr = [block(o['u'] - o['w'] / 2 - 0.1, o['u'] + o['w'] / 2 + 0.1, o['y0'] - 0.1, o['y0'], -0.1, 0.07, bevel=0.015),
@@ -425,13 +438,16 @@ def house(name, w, d, front, ground=4.3, upper=3.1, floors=1, plaster='stone-pla
                 frame(m, F, length, y, top, posts, rails, braces)
                 for k, o in enumerate(ops):
                     on = r.random() < (lit if fname == 'front' else lit * 0.6)
-                    once(m, parts.window_casement, F, o, seed=(name, fname, fl, k), lit=on, box=(fname == 'front' and r.random() < flower_boxes), shutters=(not on and r.random() < 0.6))
+                    once(m, parts.window_casement, F, o, seed=(name, fname, fl, k), lit=on, box=(fname == 'front' and r.random() < flower_boxes), shutters=(not on and (r.random() < 0.6 or (parts.SKIN and name in STREET))))
         m.add('stone-dark', block(-hx + 0.3, hx - 0.3, y, top, -hz + 0.3, hz - 0.3 + jf, bevel=0), 'night')
         y = top
     jf = jet * nfl
     rx0, rx1, rz0, rz1 = -hx - js, hx + js, -hz, hz + jf
     with thrift(name, away=False):
-        ridge = parts.roof_slate(m, rx0, rx1, rz0, rz1, y, pitch=night_pitch, style=night_roof, seed=name)
+        own = parts.SKIN and name in STREET
+        ridge = parts.roof_slate(m, rx0, rx1, rz0, rz1, y, pitch=night_pitch, style=night_roof, seed=name, timber=not own)
+        for yaw, half, depth in () if not own else ((90, (rz1 - rz0) / 2, (rx1 - rx0) / 2), (270, (rz1 - rz0) / 2, (rx1 - rx0) / 2)) if night_roof == 'gable_x' else ((0, (rx1 - rx0) / 2, (rz1 - rz0) / 2), (180, (rx1 - rx0) / 2, (rz1 - rz0) / 2)):
+            gable(place((rx0 + rx1) / 2, y, (rz0 + rz1) / 2, yaw) @ shift(0, 0, depth), half, math.tan(night_pitch * tkit.RAD))
     rise = math.tan(night_pitch * tkit.RAD)
     if night_roof == 'gable_x':
         for k in range(dormers):

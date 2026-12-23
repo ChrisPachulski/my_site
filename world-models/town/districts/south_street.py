@@ -36,8 +36,25 @@ def tufts(leaf, mats, k=5, spread=1.35, seed=0):
     return [scatter(g, Ms) for g, Ms in out if Ms]
 
 
+def sprigs(mats, size=0.34, every=3, seed=0, wide=0.95):
+    """What climbs, for the same places tufts() takes: a card at every few of them, lying across the wall or the slats, that the site cuts round leaves out of.
+    Each card is laid alone: the shader finds its way over a card by the piece's own size, so two in one piece come out as smears."""
+    r = tkit.rng(('sprigs', seed))
+    out = []
+    for M in mats[::every]:
+        n = M[:3, 1] / np.linalg.norm(M[:3, 1])
+        d = np.array([r.gauss(0, 1), r.gauss(-0.35, 1), r.gauss(0, 1)])
+        d = d - n * (d @ n)
+        d /= np.linalg.norm(d)
+        s = size * (0.70 + 0.60 * r.random())
+        T = np.eye(4)
+        T[:3, 0], T[:3, 1], T[:3, 2], T[:3, 3] = np.cross(d, n) * s, d * s, n * s, M[:3, 3] - d * s * 0.45 + n * 0.05 * r.random()
+        out.append(T)
+    return scatter(flora.card(wide, 1), out)
+
+
 def climber(m, name, u0, u1, height, count, seed, lean=0.0):
-    """detail.py's ivy, in tufts."""
+    """detail.py's ivy, in cards."""
     F, _, _ = detail.front_of(name)
     r = tkit.rng(('ivy', name, seed))
     stems = []
@@ -52,7 +69,7 @@ def climber(m, name, u0, u1, height, count, seed, lean=0.0):
         p = a + (b - a) * (t % 1) + np.array([r.gauss(0, 0.10 + 0.02 * t), r.gauss(0, 0.13), 0.02 + 0.04 * r.random()])
         if p[1] > 0.1:
             mats.append(F @ flora.outward(p, (r.gauss(0, 0.35), -0.25 + r.gauss(0, 0.35), 1.0), 0.085 + 0.05 * r.random(), r.random() * TAU))
-    m.add('stone-leaf-box', tufts(flora.spray(3, 0.40, 1.2, 'ivy'), mats, seed=(name, seed)))
+    m.add('stone-sprig-box', sprigs(mats, 0.36, 2, (name, seed)))
 
 
 def dress(name, sills, shrine=None, ivies=()):
@@ -83,29 +100,6 @@ def strokes(rows, wide, line, seed, share=(0.10, 0.34)):
     return out
 
 
-GLYPHS = [                                                            # strokes of nobody's alphabet, in a cell 0.7 wide and 1 high: (x, y, long, turned from upright)
-    ((0.12, 0.5, 1.0, 0), (0.42, 0.5, 1.0, 0), (0.27, 0.5, 0.30, 90)), ((0.20, 0.5, 1.02, -16), (0.40, 0.5, 1.02, 16), (0.30, 0.34, 0.24, 90)), ((0.12, 0.5, 1.0, 0), (0.30, 0.97, 0.40, 90), (0.26, 0.52, 0.30, 90), (0.30, 0.03, 0.40, 90)),
-    ((0.28, 0.5, 1.0, 0),), ((0.16, 0.5, 1.02, 18), (0.38, 0.5, 1.02, -18)), ((0.12, 0.5, 1.0, 0), (0.30, 0.03, 0.38, 90)), ((0.12, 0.5, 1.0, 0), (0.30, 0.5, 1.05, 24), (0.48, 0.5, 1.0, 0)),
-    ((0.30, 0.5, 1.0, 0), (0.30, 0.97, 0.56, 90)), ((0.12, 0.5, 0.86, 0), (0.46, 0.5, 0.86, 0), (0.29, 0.95, 0.30, 90), (0.29, 0.05, 0.30, 90)),
-]
-
-
-def lettering(rows, wide, line, seed, bold=0.11):
-    """Painted capitals as a wall has them, from across the street: rows of glyphs that spell nothing. [4x4] of upright strokes."""
-    r = tkit.rng(('letters', seed))
-    out = []
-    for k in range(rows):
-        tall, x = line * 0.70, 0.0
-        while x < wide - 0.6 * tall:
-            if x and r.random() < 0.16:
-                x += tall * 0.42
-                continue
-            for gx, gy, long, turn_ in r.choice(GLYPHS):
-                out.append(shift(x + gx * tall, -line * (k + 1) + gy * tall + 0.1 * line, 0) @ tkit.rot('z', turn_) @ np.diag([bold * tall * (0.8 + 0.5 * r.random()), long * tall, 1.0, 1.0]))
-            x += tall * 0.72
-    return out
-
-
 def news(m):
     """The day's news: a whitewashed board on the garden's wall under a little tiled hood, set in columns, with later sheets pinned over it."""
     F = place(WALL - 0.04, 0, 122.4, 270)
@@ -119,9 +113,9 @@ def news(m):
     marks = []
     for k in range(4):
         x = -w / 2 + 0.16 + 0.78 * k
-        marks += [F @ shift(x, y1 - 0.30 - (0.36 if k == 1 else 0), 0.052) @ S for S in strokes(19 if k != 1 else 13, 0.64, 0.056, ('news', k))]
+        marks += [F @ shift(x, y1 - 0.30 - (0.36 if k == 1 else 0), 0.052) @ S for S in strokes(16 if k != 1 else 11, 0.64, 0.066, ('news', k))]
     m.add('stone-dark', scatter(QUAD, marks))
-    heads = [F @ shift(-w / 2 + 0.16, y1 - 0.03, 0.053) @ S for S in lettering(1, 2.98, 0.25, 'headline')]
+    heads = [F @ shift(-w / 2 + 0.16, y1 - 0.05, 0.053) @ S for S in strokes(1, 2.98, 0.21, 'headline', (0.10, 0.22))]
     m.add('stone-dado', scatter(QUAD, heads))
     r = tkit.rng('sheets')
     sheets, ink, wax = [], [], []
@@ -138,46 +132,65 @@ def news(m):
     m.add('stone-timber', geo(join(block(-1.2, 1.2, 0.40, 0.45, 0.16, 0.46, bevel=0.012), *[block(x - 0.04, x + 0.04, 0, 0.40, 0.19, 0.43, bevel=0.01) for x in (-0.95, 0.95)])).xf(F))
     m.add('stone-clay', geo(move(lathe([(0, 0), (0.07, 0), (0.095, 0.09), (0.085, 0.13), (0.07, 0.12), (0, 0.10)], 12), 0.9, 0.45, 0.3)).xf(F))
     m.add('stone-timber-dark', geo(tube([(0.9, 0.52, 0.3), (0.99, 0.74, 0.26)], 0.008, 4)).xf(F))
-    parts.bracket_lantern(m, F, 1.95, 2.55, 'night', watts=110.0, out=0.5)
-
-
-def loaf_(s):
-    return [(s * 0.34 * math.sin(TAU * k / 16), s * 0.20 * math.cos(TAU * k / 16)) for k in range(16)]
-
-
-EMBLEM = {
-    'amphora': [(0.0, -0.36), (0.05, -0.30), (0.17, -0.02), (0.16, 0.12), (0.06, 0.22), (0.06, 0.32), (0.10, 0.36), (-0.10, 0.36), (-0.06, 0.32), (-0.06, 0.22), (-0.16, 0.12), (-0.17, -0.02), (-0.05, -0.30)],
-    'shoe': [(-0.32, -0.16), (0.36, -0.16), (0.38, -0.06), (0.16, 0.0), (0.02, 0.10), (-0.04, 0.30), (-0.30, 0.30)],
-    'loaf': loaf_(1.0),
-    'fish': [(-0.36, 0.0), (-0.16, 0.13), (0.10, 0.12), (0.24, 0.02), (0.38, 0.14), (0.36, -0.14), (0.24, -0.02), (0.10, -0.12), (-0.16, -0.13)],
-}
+    parts.bracket_lantern(m, F, 1.95, 2.95, 'night', watts=120.0, out=0.9)
 
 
 def notices(m):
-    """Who sells what, painted along the garden's wall: framed panels, a trade's sign in each and the lines under it, one over the last."""
+    """Who sells what, painted along the garden's wall by the trades that paid for it: a wine seller's jars and cups, a baker's scored loaves. No word is spelled."""
     F = place(WALL - 0.03, 0, 133.9, 270)
-    r = tkit.rng('notices')
-    grounds = ('stone-plaster', 'stone-plaster-ochre', 'stone-plaster', 'stone-plaster-rose')
-    inks = ('stone-dado', 'stone-dark', 'stone-dado', 'stone-dado')
-    marks = {}
-    for k, kind in enumerate(('amphora', 'loaf', 'shoe', 'fish')):
-        x, y, w, tall = -2.25 + 1.5 * k, 1.52 + 0.05 * (k % 2), 1.26, 1.62 - 0.12 * (k % 3)
-        G = F @ shift(x, y, 0)
-        m.add(grounds[k], geo(block(-w / 2, w / 2, -tall / 2, tall / 2, 0.0, 0.034, bevel=0)).xf(G))
-        rim = [block(-w / 2 - 0.05, w / 2 + 0.05, s * tall / 2 - 0.025, s * tall / 2 + 0.025, 0, 0.040, bevel=0) for s in (-1, 1)] + [block(s * w / 2 - 0.025, s * w / 2 + 0.025, -tall / 2, tall / 2, 0, 0.040, bevel=0) for s in (-1, 1)]
-        m.add(inks[k], geo(join(*rim)).xf(G))
-        m.add(inks[k], geo(move(prism([(1.05 * a, 1.05 * b) for a, b in EMBLEM[kind]], 0.030, 0.039, 'z'), 0, tall * 0.17, 0)).xf(G))
-        marks.setdefault(inks[k], []).extend(G @ shift(-w * 0.41, -tall * 0.15, 0.036) @ S for S in lettering(3, w * 0.82, 0.155 - 0.02 * (k % 2), ('notice', k)))
-    for k in range(3):                                                  # and last year's, half washed off, between and under
-        marks.setdefault('stone-dado', []).extend(F @ shift(-3.0 + 2.2 * k, 0.62, 0.034) @ S for S in lettering(1, 1.7, 0.24, ('old', k), 0.09) if r.random() < 0.8)
-    for mat, Ms in marks.items():
-        m.add(mat, scatter(QUAD, Ms))
+    w, tall = 2.55, 1.62
+    put = {}
+
+    def paint(mat, shape, G, deep=0.036):
+        put.setdefault(mat, []).append(geo(prism(shape, deep - 0.006, deep, 'z')).xf(G))
+    round__ = lambda rx, ry, n=22, x=0.0, y=0.0: [(x + rx * math.sin(TAU * k / n), y + ry * math.cos(TAU * k / n)) for k in range(n)]      # noqa: E731
+    box_ = lambda x0, x1, y0, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]      # noqa: E731
+    both_ = lambda half: half + [(-x, y) for x, y in reversed(half) if x > 1e-6]      # noqa: E731
+    jar = both_([(0.0, -0.50), (0.035, -0.49), (0.06, -0.38), (0.15, -0.18), (0.215, 0.04), (0.20, 0.17), (0.12, 0.27), (0.065, 0.32), (0.06, 0.46), (0.095, 0.49), (0.095, 0.53)])
+    cup = both_([(0.0, -0.02), (0.075, -0.02), (0.07, 0.0), (0.018, 0.02), (0.018, 0.08), (0.09, 0.115), (0.13, 0.20), (0.135, 0.235)])
+    for k, ground in enumerate(('stone-plaster-ochre', 'stone-plaster')):
+        G = F @ shift(-1.42 + 2.84 * k, 1.50, 0)
+        m.add(ground, geo(tkit.dice(block(-w / 2, w / 2, -tall / 2, tall / 2, 0.0, 0.028, bevel=0), 0.9)).xf(G))
+        for a, b, mat, d in ((0.0, 0.065, 'stone-cloth-red', 0.034), (0.10, 0.115, 'stone-cloth-brown', 0.033)):      # a broad band and a fine line inside it
+            x, y = w / 2 - a, tall / 2 - a
+            for s in (-1, 1):
+                paint(mat, box_(-x, x, min(s * y, s * (y - b + a)), max(s * y, s * (y - b + a))), G, d)
+                paint(mat, box_(min(s * x, s * (x - b + a)), max(s * x, s * (x - b + a)), -y, y), G, d)
+        paint('stone-cloth-brown', box_(-w / 2 + 0.24, w / 2 - 0.24, -0.475, -0.445), G)      # the shelf it all stands on
+        if k == 0:
+            for n, x in enumerate((-0.78, -0.26, 0.26)):
+                J = G @ shift(x, 0.065, 0)
+                paint(('stone-cloth-red', 'stone-clay', 'stone-cloth-red')[n], jar, J, 0.038)
+                for s in (-1, 1):
+                    put.setdefault('stone-cloth-brown', []).append(geo(tube([(s * 0.065, 0.43, 0.036), (s * 0.155, 0.42, 0.036), (s * 0.175, 0.30, 0.036), (s * 0.155, 0.23, 0.036)], 0.012, 4)).xf(J))
+                paint('stone-plaster-ochre', box_(-0.205, 0.205, 0.05, 0.085), J, 0.041)
+                paint('stone-plaster-ochre', box_(-0.19, 0.19, -0.05, -0.035), J, 0.041)
+            for x, y in ((0.70, -0.425), (0.98, -0.425), (0.84, -0.16)):
+                paint('stone-cloth-brown', cup, G @ shift(x, y, 0))
+                paint('stone-fruit-plum', box_(-0.118, 0.118, 0.196, 0.222), G @ shift(x, y, 0), 0.040)
+        else:
+            for x, y in ((-0.80, -0.27), (-0.27, -0.27), (-0.535, 0.09)):      # round loaves, scored in eight as Pompeii's are
+                L = G @ shift(x, y, 0)
+                paint('stone-clay', round__(0.255, 0.175), L, 0.036)
+                paint('stone-bread', round__(0.232, 0.152), L, 0.040)
+                for j in range(4):
+                    put.setdefault('stone-cloth-brown', []).append(geo(block(-0.225, 0.225, -0.006, 0.006, 0.036, 0.0415, bevel=0)).xf(L @ np.diag([1.0, 0.655, 1.0, 1.0]) @ tkit.rot('z', 45 * j + 10)))
+            for j in range(9):                                          # and a sheaf of wheat standing by them
+                A = G @ shift(0.70 + 0.022 * (j - 4), -0.17, 0) @ tkit.rot('z', 24 - 6 * j)
+                paint('stone-cloth-ochre', box_(-0.006, 0.006, -0.28 / math.cos(math.radians(24 - 6 * j)), 0.42), A, 0.036)
+                paint('stone-cloth-ochre', both_([(0.0, 0.40), (0.022, 0.45), (0.024, 0.56), (0.010, 0.65), (0.0, 0.70)]), A, 0.039)
+                for i in range(4):
+                    paint('stone-cloth-brown', [(0.0, 0.44 + 0.055 * i), (0.021, 0.475 + 0.055 * i), (0.0, 0.452 + 0.055 * i), (-0.021, 0.475 + 0.055 * i)], A, 0.0415)
+            paint('stone-cloth-brown', box_(0.60, 0.80, -0.20, -0.14), G, 0.042)
+        put.setdefault('stone-cloth-brown', []).extend(QUAD.xf(G @ shift(-0.92, -0.52, 0.034) @ S) for S in strokes(3, 1.84, 0.062, ('notice', k), (0.05, 0.16)))
+    for mat, geos in put.items():
+        m.add(mat, tkit.merge(geos))
     # the painter's trestle and pots
     m.add('stone-timber', geo(join(block(1.5, 2.7, 0.62, 0.66, 0.14, 0.42, bevel=0.01), *[tube([(x, 0, 0.12 + 0.32 * s), (x, 0.62, 0.28)], 0.022, 5) for x in (1.62, 2.58) for s in (0, 1)])).xf(F))
     for k, mat in enumerate(('stone-cloth-red', 'stone-cloth-blue', 'stone-cloth-ochre')):
         m.add('stone-clay', geo(move(lathe([(0, 0), (0.055, 0), (0.075, 0.08), (0.065, 0.11), (0.055, 0.10), (0, 0.085)], 11), 1.75 + 0.27 * k, 0.66, 0.28)).xf(F))
         m.add(mat, geo(move(cylinder(0.052, 0.012, (0, 0, 0), 10, 0), 1.75 + 0.27 * k, 0.755, 0.28)).xf(F))
-    parts.bracket_lantern(m, F, -3.05, 2.55, 'night', watts=110.0, out=0.5)
+    parts.bracket_lantern(m, F, 0.0, 3.05, 'night', watts=130.0, out=0.95)
 
 
 def cards(m):
@@ -346,8 +359,12 @@ def household(m):
     u = 17.0 / 5 * 2.5
     leaf = [(u - 1.35 + 2.7 * k / 40, 3.02 - 0.24 * math.sin(math.pi * k / 40), 0.09) for k in range(41)]
     m.add('stone-bark', geo(tube(leaf[::4], 0.022, 5)).xf(F))
+    for s in (-1, 1):                                                   # hung by a loop of cord from a nail each side
+        x, y = u + s * 1.35, 3.02
+        m.add('stone-rope', geo(join(tube([(x - 0.045, y - 0.02, 0.09), (x, y + 0.24, 0.05), (x + 0.045, y - 0.02, 0.09)], 0.011, 4), tube([(x - s * 0.02, y, 0.09), (x + s * 0.05, y - 0.30, 0.07)], 0.013, 4))).xf(F))
+        m.add('stone-iron', geo(tube([(x, y + 0.235, -0.02), (x, y + 0.25, 0.085)], 0.014, 5)).xf(F))
     r = tkit.rng('garland')
-    m.add('stone-leaf-box', tufts(flora.spray(3, 0.40, 1.2, 'ivy'), [F @ flora.outward(np.array(leaf[int(r.random() * 41)]) + np.array([0, r.gauss(0, 0.04), 0.03]), (r.gauss(0, 0.6), r.gauss(-0.2, 0.6), 1.0), 0.11 + 0.05 * r.random(), r.random() * TAU) for _ in range(240)], spread=0.9))
+    m.add('stone-sprig-box', sprigs([F @ flora.outward(np.array(leaf[int(r.random() * 41)]) + np.array([0, r.gauss(0, 0.04), 0.03]), (r.gauss(0, 0.6), r.gauss(-0.2, 0.6), 1.0), 1.0, 0) for _ in range(110)], 0.24, 1, 'garland'))
     for s in (-1, 1):
         J = F @ place(u + s * 1.52, FOOT, 0.30, 40 * s)
         m.add('stone-clay', geo(lathe([(0, 0), (0.13, 0), (0.15, 0.04), (0.20, 0.26), (0.215, 0.30), (0.215, 0.35), (0.175, 0.35), (0.15, 0.30), (0, 0.29)], 18)).xf(J))
@@ -362,11 +379,11 @@ def household(m):
         boards += [block(x - 0.016, x + 0.016, 0.04, 0.22, s * 0.15 - 0.016, s * 0.15 + 0.016, bevel=0) for s in (-1, 1)]
     m.add('stone-timber', geo(join(*boards)).xf(C))
     quilt = tkit.box(0.70, 0.15, 0.31, (0.04, 0.35, 0), bevel=0.055)
-    tkit.dice(quilt, 0.10)
+    tkit.dice(quilt, 0.17)
     flora.rough(quilt, 0.022, 9.0, 2)
     m.add('stone-cloth-cream', geo(quilt).xf(C))
     fold = tkit.box(0.40, 0.05, 0.31, (0.16, 0.43, 0), bevel=0.02)
-    tkit.dice(fold, 0.10)
+    tkit.dice(fold, 0.17)
     flora.rough(fold, 0.014, 9.0, 5)
     m.add('stone-cloth-violet', geo(fold).xf(C))
     m.add('stone-cloth-cream', geo(ball(0.115, (-0.25, 0.45, 0), 2, (0.75, 0.5, 1.15))).xf(C))
@@ -379,9 +396,11 @@ def bed_and_verge(road, green):
             road.add('stone-travertine', tkit.dice(block(min(s * a, s * b), max(s * a, s * b), -0.10, y, 91.0, 151.5, bevel=0), 1.6))
         road.add('stone-basalt', tkit.dice(block(min(s * 2.5, s * 4.3), max(s * 2.5, s * 4.3), 0.0, 0.1335, 91.0, 151.5, bevel=0), 3.0))      # under the footways' joints
     road.add('stone-basalt', tkit.dice(block(-2.21, 2.21, -0.12, -0.012, 91.0, 151.6, bevel=0), 3.0))
+    for x, z, q in ((-5.0, 97.0, 0.56), (5.0, 99.6, 0.62), (4.9, 117.2, 0.36), (-5.0, 137.0, 0.56)):      # the jars that wait beside the road stand on a slab, where they hung over the earth
+        road.add('stone-travertine', geo(block(x - q, x + q, -0.12, 0.128, z - q, z + q, bevel=0.03)))
     r = tkit.rng('verge')
     tufts = []
-    for _ in range(330):
+    for _ in range(170):
         z, s = r.uniform(91.5, 151), r.choice((-1, 1))
         where = r.random()
         if where < 0.45:                                                  # in the gutter
@@ -392,15 +411,15 @@ def bed_and_verge(road, green):
                 y = -0.03
             if s > 0 and 125.8 < z < 130.2:
                 continue
-        tufts.append(place(x, y, z, r.random() * 360, q))
-    for _ in range(150):                                                  # and thick by the garden's outer wall and round the dovecote
+        tufts.append(place(x, y - 0.30 * q, z, r.random() * 360, q))
+    for _ in range(90):                                                  # and thick by the garden's outer wall and round the dovecote
         a = r.random()
         x, z = (r.uniform(4.6, 5.6), r.choice((r.uniform(118.8, 125.2), r.uniform(130.8, 137.4)))) if a < 0.5 else (r.uniform(-13.0, -4.5), r.choice((139.75, 146.2)) + 0.12 * r.random())
-        tufts.append(place(x, -0.04, z, r.random() * 360, 0.12 + 0.18 * r.random()))
-    trio = tkit.merge([flora.card(1.0).xf(place(0.55 * math.sin(2.1 * k) * k, 0, 0.55 * math.cos(2.1 * k) * k, 50 * k, 1.0 - 0.18 * k)) for k in range(3)])
-    green.add('stone-blade-grass', scatter(trio, tufts[::3]))
+        q = 0.12 + 0.16 * r.random()
+        tufts.append(place(x, -0.03 - 0.30 * q, z, r.random() * 360, q))
+    green.add('stone-blade-grass', scatter(flora.card(1.0), tufts))
     straw, stones = [], []
-    for _ in range(90):
+    for _ in range(36):
         x, z = r.gauss(-1.1, 0.8), r.gauss(118.6, 2.4)
         if abs(x) < 2.1:
             straw.append(place(x, 0.052, z, r.random() * 360) @ np.diag([0.006, 0.006, 0.05 + 0.07 * r.random(), 1.0]))
@@ -444,7 +463,7 @@ def doves(m):
                 if r.random() < (0.30 if name == 'front' else 0.15):
                     u = -hx + 6.2 * (i + 0.5) / 5 + 0.25 * (j % 2) + r.choice((-0.34, 0.34))
                     (down if r.random() < 0.4 else up).append(G @ place(max(-2.6, min(2.6, u)), 4.4 + 0.95 * j, hx + 0.17, r.uniform(-75, 75)))
-    up += [M @ place(1.02, 1.03, hx + 0.10, 35), M @ place(-0.98, 3.92, hx + 0.12, -20)]
+    up += [M @ place(1.02, 1.03, hx + 0.10, 35), M @ place(-1.52, 4.40, hx + 0.17, -20)]
     white, bill = dove(False)
     white2, bill2 = dove(True)
     ground = [place(-4.9 + 0.5 * math.sin(2.4 * k), -0.01, 142.6 + 0.62 * math.cos(2.4 * k) + 0.3 * k, 137 * k) for k in range(5)]
@@ -466,7 +485,7 @@ def doves(m):
     m.add('stone-cloth-red', scatter(tie, rolls))
     m.light((F0 @ np.array([3.1, 1.95, -1.0, 1.0]))[:3], 'lit-window', 60.0, 0.1, 'night')
     m.light((F0 @ np.array([3.1, 1.95, -1.0, 1.0]))[:3], 'lit-window', 60.0, 0.1, 'day')
-    L = M @ place(-2.35, 0, hx + 0.62, 0) @ tkit.rot('x', -7.5)
+    L = M @ place(-1.90, 0, hx + 0.62, 0) @ tkit.rot('x', -7.5)
     m.add('stone-timber', geo(join(*[tube([(s * 0.21, 0, 0), (s * 0.17, 4.65, 0)], 0.024, 6) for s in (-1, 1)], *[tube([(-0.205 + 0.0008 * k, 0.32 + 0.33 * k, 0), (0.205 - 0.0008 * k, 0.32 + 0.33 * k, 0)], 0.015, 5) for k in range(13)])).xf(L))
     cage = [block(-0.30, 0.30, y, y + 0.02, -0.21, 0.21, bevel=0) for y in (0.0, 0.34)] + [tube([(x, 0.01, z), (x, 0.35, z)], 0.007, 4) for x in np.linspace(-0.29, 0.29, 9) for z in (-0.20, 0.20)] + [tube([(x, 0.01, z), (x, 0.35, z)], 0.007, 4) for z in np.linspace(-0.13, 0.13, 4) for x in (-0.29, 0.29)]
     cage = geo(join(*cage))
@@ -481,8 +500,8 @@ def toll(m):
     F = place(3.36, FOOT, 144.75, 270)
     m.add('stone-timber', geo(join(block(-0.72, 0.72, 0.74, 0.80, -0.34, 0.34, bevel=0.012), *[block(sx * 0.62 - 0.035, sx * 0.62 + 0.035, 0, 0.74, sz * 0.26 - 0.035, sz * 0.26 + 0.035, bevel=0) for sx in (-1, 1) for sz in (-1, 1)], block(-0.62, 0.62, 0.62, 0.72, 0.27, 0.30, bevel=0), block(-0.62, 0.62, 0.16, 0.20, -0.02, 0.02, bevel=0))).xf(F))
     cloth = block(-0.46, 0.46, 0.800, 0.806, -0.345, 0.345, bevel=0)
-    m.add('stone-cloth-red', geo(cloth).xf(F))
-    m.add('stone-cloth-red', geo(prism([(-0.46, 0.80), (0.46, 0.80), (0.46, 0.44), (0.23, 0.36), (0, 0.44), (-0.23, 0.36), (-0.46, 0.44)], 0.342, 0.352, 'z')).xf(F))
+    m.add('stone-cloth-cream', geo(cloth).xf(F))
+    m.add('stone-cloth-cream', geo(prism([(-0.46, 0.80), (0.46, 0.80), (0.46, 0.44), (0.23, 0.36), (0, 0.44), (-0.23, 0.36), (-0.46, 0.44)], 0.342, 0.352, 'z')).xf(F))
     book = [prism([(-0.21, 0.812), (-0.02, 0.832), (0.0, 0.822), (0.02, 0.832), (0.21, 0.812), (0.21, 0.806), (-0.21, 0.806)], -0.30, -0.02, 'z')]
     m.add('stone-cloth-cream', geo(join(*book)).xf(F))
     m.add('stone-cloth-brown', geo(block(-0.225, 0.225, 0.800, 0.808, -0.315, -0.005, bevel=0)).xf(F))
@@ -500,11 +519,12 @@ def toll(m):
     C = place(3.62, FOOT, 143.35, 270)
     m.add('stone-timber', geo(join(block(-0.40, 0.40, 0.04, 0.40, -0.25, 0.25, bevel=0.012), prism([(-0.25, 0.41)] + [(-0.25 * math.cos(a), 0.41 + 0.17 * math.sin(a)) for a in np.linspace(0.15, math.pi - 0.15, 9)] + [(0.25, 0.41)], -0.40, 0.40, 'x'))).xf(C))
     m.add('stone-iron', geo(join(*[prism([(-0.262, 0.03), (-0.262, 0.42)] + [(-0.262 * math.cos(a), 0.42 + 0.178 * math.sin(a)) for a in np.linspace(0.15, math.pi - 0.15, 9)] + [(0.262, 0.42), (0.262, 0.03)], x - 0.022, x + 0.022, 'x') for x in (-0.27, 0.27)], block(-0.06, 0.06, 0.32, 0.48, 0.25, 0.275, bevel=0))).xf(C))
-    # the bar on its post, banded red and white
+    # the bar on its post, shod in bronze
     m.add('stone-timber', geo(join(block(2.52, 2.74, 0.1, 1.18, 146.29, 146.51, bevel=0.02), block(2.50, 2.76, 1.18, 1.24, 146.27, 146.53, bevel=0.01))))
     P = place(2.63, 1.02, 146.22, 0) @ tkit.rot('z', -64) @ shift(0, 0, 0)
-    for k in range(9):
-        m.add('stone-cloth-red' if k % 2 else 'stone-cloth-cream', geo(tube([(-0.55 - 0.36 * k + 0.72, 0, 0), (-0.55 - 0.36 * k + 0.36, 0, 0)], 0.036, 8)).xf(P))
+    m.add('stone-timber', geo(tube([(0.17, 0, 0), (-1.4, 0, 0), (-3.07, 0, 0)], [0.046, 0.040, 0.030], 8)).xf(P))
+    for x, r_ in ((-0.30, 0.047), (-1.55, 0.043), (-2.98, 0.035)):
+        m.add('stone-bronze', geo(tube([(x, 0, 0), (x - 0.13, 0, 0)], r_, 8)).xf(P))
     m.add('stone-tufa', geo(block(0.16, 0.50, -0.14, 0.14, -0.13, 0.13, bevel=0.02)).xf(P))
     lamp = F @ place(-0.55, 0.806, 0.10, 0)
     m.add('stone-clay', geo(lathe([(0, 0), (0.05, 0), (0.085, 0.03), (0.06, 0.06), (0, 0.06)], 10)).xf(lamp))
@@ -539,6 +559,8 @@ def own():
     out = [(dress('domus', (sill, sill2), 4.12, ((16.42, 16.95, 7.4, 390, -0.25),)), here, None, 'domus'),
            (dress('insula-w', (sill, sill2), 7.5, ((14.62, 14.95, 6.4, 300, -0.3),)), here, None, 'insula-w'),
            (dress('insula-e', (sill, sill2), 3.75, ((0.08, 0.62, 7.2, 390, 0.1),)), here, None, 'insula-e')]
+    for (house, *_), z, u in zip((out[0], out[2]), (102.0, 100.9), (8.2, -11.2)):      # a lantern on the end each house turns to the crossing
+        parts.bracket_lantern(house, place(0, 0, z, 180), u, 3.45, 'night', watts=170.0)
     house = tkit.Model('detail-house-se')
     detail.drains(house, 'house-se')
     detail.strings(house, 'house-se')

@@ -40,7 +40,7 @@ const NAMES = Object.values(FILES).flatMap(([name, , more = []]) => [name, ...mo
 // piece every time it is laid, in one register.
 const BUDGET = {
   wire: { day: 2034 * 1024, night: 2108 * 1024 }, maps: 300 * 1000, drawn: 700000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened
-  districts: { south: { wire: 1000 * 1024, drawn: 550000 }, east: { wire: 800 * 1024, drawn: 295000 }, west: { wire: 800 * 1024, drawn: 225000 } },      // a register's, with room for the detail and the figures each has still to get
+  districts: { south: { wire: 1000 * 1024, drawn: 530000 }, east: { wire: 800 * 1024, drawn: 295000 }, west: { wire: 800 * 1024, drawn: 225000 } },      // a register's, with room for the detail and the figures each has still to get
   town: { wire: 6000 * 1000 },
 };
 const MAPS = path.join(ROOT, 'src', 'world', 'village', 'detail.webp');   // world-models/town/detail_maps.py makes it

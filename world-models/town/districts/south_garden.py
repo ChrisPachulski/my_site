@@ -13,7 +13,7 @@ import heads
 import parts
 import sculpt
 import tkit
-from .south_street import round_, tufts
+from .south_street import round_, sprigs, tufts
 from tkit import TAU, ball, block, geo, join, lathe, move, place, prism, scatter, shift, tube, turn
 
 AT = (15.7, 0, 128.0)                                               # layout.py's
@@ -67,7 +67,7 @@ def hedges(m):
                 laid.append((place(u, SOIL - 0.02, c, 180.0 * (k % 2)) if along else place(c, SOIL - 0.02, u, 90 + 180.0 * (k % 2))) @ np.diag([step / 1.0, 1.0, 1.0, 1.0]))
             cores.append(block(a + 0.28, b - 0.28, SOIL - 0.05, SOIL + 0.29, c - 0.085, c + 0.085, bevel=0.03) if along else block(c - 0.085, c + 0.085, SOIL - 0.05, SOIL + 0.29, a + 0.28, b - 0.28, bevel=0.03))
     m.add('stone-sprig-box', scatter(metre, laid))
-    m.add('stone-leaf-box', geo(join(*cores)))
+    m.add('stone-leaf-olive', geo(join(*cores)))
 
 
 def topiary(m):
@@ -78,7 +78,7 @@ def topiary(m):
     doors = [shift(-AT[0], 0, -AT[2]) @ place(-4.3 + 0.30, 0.14 + 0.29, 110.5 - s * 1.52, 40 * s, 0.62) for s in (-1, 1)]
     m.add('stone-sprig-box', scatter(crown, at + doors))
     m.add('stone-bark', scatter(geo(tube([(0, -0.02, 0), (0.012, 0.4, 0.008), (0, 1.5, 0)], [0.036, 0.026, 0.020], 7)), at + doors))
-    m.add('stone-leaf-box', scatter(geo(join(ball(0.33, (0, 1.02, 0), 2), ball(0.19, (0, 1.72, 0), 1))), at + doors))
+    m.add('stone-leaf-olive', scatter(geo(join(ball(0.345, (0, 1.02, 0), 2), ball(0.205, (0, 1.72, 0), 2))), at + doors))
 
 
 def beds(m):
@@ -121,7 +121,7 @@ def beds(m):
     for j in range(7):                                                  # a rose's flowers and a lavender's spikes are fetched with their bush
         a, u = TAU * (j + r.random()) / 7, 0.15 + 0.7 * r.random()
         nrm = np.array([math.sin(a) * math.sqrt(1 - u * u), u, math.cos(a) * math.sqrt(1 - u * u)])
-        some.append(head.xf(flora.outward(np.array([0, 0.33, 0]) + nrm * [0.30, 0.31, 0.30], nrm + [0, 0.5, 0], 1.0, r.random() * TAU) @ np.diag([q := 0.062 + 0.02 * r.random(), q, q, 1.0])))
+        some.append(head.xf(flora.outward(np.array([0, 0.33, 0]) + nrm * [0.30, 0.31, 0.30], nrm + [0, 0.5, 0], 1.0, r.random() * TAU) @ np.diag([q := 0.050 + 0.016 * r.random(), q, q, 1.0])))
     for hue, k in (('stone-cloth-red', 0), ('stone-cloth-cream', 1), ('stone-fruit-red', 2)):
         m.add(hue, scatter(tkit.merge(some), put['rose'][k::3]))
     for j in range(13):
@@ -132,12 +132,12 @@ def beds(m):
     m.add('stone-fruit-plum', scatter(tkit.merge(spikes), put['lav']))
     m.add('stone-leaf-pine', scatter(tkit.merge(stems), put['lav']))
     stems = []
-    m.add('stone-bark', geo(join(*[block(x0 + 0.40, x1 - 0.40, SOIL - 0.06, SOIL + 0.012, z0 + 0.40, z1 - 0.40, bevel=0) for x0, x1, z0, z1 in BED])))      # dug earth
+    m.add('stone-fur-brown', geo(join(*[block(x0 + 0.40, x1 - 0.40, SOIL - 0.06, SOIL + 0.012, z0 + 0.40, z1 - 0.40, bevel=0) for x0, x1, z0, z1 in BED])))      # dug earth
     for n in range(46):                                                 # poppies and marigolds where they please
         x0, x1, z0, z1 = BED[n % 4]
-        x, z, tall = r.uniform(x0 + 0.7, x1 - 0.7), r.uniform(z0 + 0.7, z1 - 0.7), 0.30 + 0.24 * r.random()
+        x, z, tall = r.uniform(x0 + 0.7, x1 - 0.7), r.uniform(z0 + 0.7, z1 - 0.7), 0.26 + 0.18 * r.random()
         stems.append(place(x, SOIL, z, 0, (1, tall, 1)))
-        bloom('stone-fruit-gold' if n % 3 else 'stone-fruit-red', place(x, SOIL + tall - 0.004, z, r.random() * 360) @ tkit.rot('x', 24 * r.random()), 0.066 + 0.022 * r.random())
+        bloom('stone-fruit-gold' if n % 3 else 'stone-fruit-red', place(x, SOIL + tall - 0.004, z, r.random() * 360) @ tkit.rot('x', 24 * r.random()), 0.044 + 0.016 * r.random())
     urns = [place(sx * 9.0, 0.86, sz * 8.5, 80 * k, 1.1) for k, (sx, sz) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1)))]
     m.add('stone-sprig-box', [scatter(rose, put['rose'] + urns), scatter(thyme, put['thyme'])])
     m.add('stone-sprig-olive', [scatter(rose, [M @ np.diag([0.88, 0.62, 0.88, 1.0]) for M in put['sage']]), scatter(lav, put['lav'])])
@@ -150,7 +150,6 @@ def beds(m):
 def vine(m):
     """The pergola's: a stem up every column, canes along the beams, leaves over all of it, grapes under it."""
     r = tkit.rng('vine')
-    leaf = flora.spray(3, 0.40, 1.2, 'ivy')
     px, pz = POST
     leaves, canes = [], []
     for sx, sz in ((-1, -1), (1, 1), (1, -1), (-1, 1)):
@@ -160,21 +159,21 @@ def vine(m):
             t = r.random() ** 0.8 * 9.99
             p = np.array(up[int(t)]) + (np.array(up[int(t) + 1]) - np.array(up[int(t)])) * (t % 1)
             out = p - [sx * px, p[1], sz * pz]
-            leaves.append(flora.outward(p + out * r.uniform(0.1, 0.5), out * 4 + [r.gauss(0, 0.3), r.gauss(-0.1, 0.3), r.gauss(0, 0.3)], 0.10 + 0.05 * r.random(), r.random() * TAU))
+            leaves.append(flora.outward(p + out * r.uniform(0.1, 0.5), out * 4 + [r.gauss(0, 0.3), r.gauss(-0.1, 0.3), r.gauss(0, 0.3)], 0.080 + 0.04 * r.random(), r.random() * TAU))
         for k in range(3):                                              # canes out over the slats from each column's head
             a = math.atan2(-sx, -sz) + (-0.62, 0.0, 0.62)[k]
             line = [(sx * px, 2.78, sz * pz)] + [(sx * px + d * math.sin(a + 0.25 * math.sin(d + k)), 2.93 + 0.05 * math.sin(2.1 * d + k), sz * pz + d * math.cos(a + 0.25 * math.sin(d + k))) for d in (0.6, 1.3, 2.1, 2.9)]
             canes.append(line)
             m.add('stone-bark', geo(tube(line, [0.026, 0.022, 0.017, 0.012, 0.007], 5)))
-    while len(leaves) < 900:
+    while len(leaves) < 1150:
         line = canes[int(r.random() * len(canes))]
         t = r.random() * 3.99
         p = np.array(line[int(t)]) + (np.array(line[int(t) + 1]) - np.array(line[int(t)])) * (t % 1) + np.array([r.gauss(0, 0.34), 0, r.gauss(0, 0.34)])
         if abs(p[0]) > px + 0.55 or abs(p[2]) > pz + 0.6:
             continue
         p[1] = 2.92 + 0.14 * r.random() if r.random() < 0.72 else 2.66 - 0.16 * r.random()      # most lie on the slats, some hang through
-        leaves.append(flora.outward(p, (r.gauss(0, 0.6), r.gauss(0.5, 0.5) if p[1] > 2.8 else -0.6, r.gauss(0, 0.6)), 0.13 + 0.08 * r.random(), r.random() * TAU))
-    m.add('stone-leaf-box', tufts(leaf, leaves, seed='vine'))
+        leaves.append(flora.outward(p, (r.gauss(0, 0.6), r.gauss(0.5, 0.5) if p[1] > 2.8 else -0.6, r.gauss(0, 0.6)), 0.095 + 0.055 * r.random(), r.random() * TAU))
+    m.add('stone-sprig-box', sprigs(leaves, 0.47, 4, 'vine'))
     berry, at = round_(), []
     for k in range(12):
         x, z = r.uniform(-px + 0.3, px - 0.3), r.choice((-pz, pz, r.uniform(-pz, pz))) + 0.05
@@ -200,7 +199,7 @@ def climbers(m):
     panel = geo(join(*lath))
     spots = [place(x, 0.55, -9.0, 0) for x in (-7.6, -1.2, 5.2)] + [place(x + 2.4, 0.55, 9.0, 180) for x in (-7.6, -1.2, 5.2)] + [place(9.42, 0.55, -4.4, 270), place(9.42, 0.55, 6.8, 270)]
     m.add('stone-timber', scatter(panel, spots))
-    leaf, star = flora.spray(3, 0.34, 1.2, 'ivy'), rosette(5, 1.0, 0.25)
+    star = rosette(5, 1.0, 0.25)
     leaves, stars = [], []
     for n, G in enumerate(spots):
         for k in range(3):
@@ -210,10 +209,10 @@ def climbers(m):
             for _ in range(40):
                 t = 1.4 + r.random() ** 0.8 * 6.5
                 p = np.array(path[int(t)]) + (np.array(path[int(t) + 1]) - np.array(path[int(t)])) * (t % 1) + np.array([r.gauss(0, 0.20), r.gauss(0, 0.14), 0.02 + 0.08 * r.random()])
-                leaves.append(G @ flora.outward(p, (r.gauss(0, 0.6), r.gauss(-0.2, 0.5), 1.0), 0.10 + 0.07 * r.random(), r.random() * TAU))
+                leaves.append(G @ flora.outward(p, (r.gauss(0, 0.6), r.gauss(-0.2, 0.5), 1.0), 0.080 + 0.05 * r.random(), r.random() * TAU))
                 if r.random() < 0.14:
                     stars.append(G @ flora.outward(p + [0.03, 0.02, 0.07], (r.gauss(0, 0.4), 0.2, 1.0), 0.036 + 0.012 * r.random(), r.random() * TAU))
-    m.add('stone-leaf-box', tufts(leaf, leaves, 6, seed='climb'))
+    m.add('stone-sprig-box', sprigs(leaves, 0.36, 4, 'climb'))
     m.add('stone-cloth-cream', tufts(star, stars, 3, 2.2, seed='jasmine'))
 
 
@@ -252,7 +251,7 @@ def niche(m):
     m.add('stone-gold', scatter(chip, tess[::3]))
     m.add('stone-cloth-teal', scatter(chip, tess[1::3]))
     m.add('stone-cloth-cream', scatter(chip, tess[2::3]))
-    was, sculpt.LEVEL = sculpt.LEVEL, 0.19                               # weathered marble, seen past a bench
+    was, sculpt.LEVEL = sculpt.LEVEL, 0.16                               # weathered marble, seen past a bench
     head = [g for _, g in heads.human(skin='a', hair='white', cut='none', years=58, nose=1.1, brow=1.15) if isinstance(g, sculpt.Skin)]
     curls = sculpt.within(sculpt.blend(0.03, sculpt.ell((0, 0.119, -0.016), (0.091, 0.094, 0.110)), sculpt.ell((0, 0.070, -0.045), (0.080, 0.070, 0.072))).shifted(lambda P: 0.010 * (np.abs(sculpt.noise(P, 0.030, 1)) - 0.4)), heads.GROWS, 0.006)
     locks = sculpt.blend(0.004, *[sculpt.ell((0.046 * math.sin(a), 0.004 - 0.030 * math.cos(a) * (1 + 0.4 * (k % 2)), 0.074 - 0.030 * abs(math.sin(a)) + 0.004 * (k % 2)), (0.017, 0.022, 0.018)) for k, a in enumerate(np.linspace(-1.75, 1.75, 11))])
@@ -323,11 +322,11 @@ def mushrooms(m):
         skin, glow, ribs = [geo(move(g, 0.05, 0.80 - 0.0 * n, 0)) for g in cap(rr, tall, seg)]
         stalk = sculpt.mould(sculpt.blend(0.05, sculpt.path([(0, 0.0, 0), (0.0, 0.25, 0.01), (0.05, 0.84, 0)], [0.105, 0.070, 0.055]), sculpt.ell((0, 0.03, 0), (0.13, 0.07, 0.13))), 0.030, 260)
         spots = []
-        for k in range(13):
-            a, t = 2.39996 * k, 0.16 + 1.12 * math.sqrt((k + 0.5) / 13)
+        for k in range(9):
+            a, t = 2.39996 * k, 0.16 + 1.12 * math.sqrt((k + 0.5) / 9)
             p = np.array([rr * math.sin(t) * math.sin(a), tall * (1 - (1 - math.cos(t)) ** 1.15), rr * math.sin(t) * math.cos(a)])
             nrm = np.array([p[0] / rr ** 2, max(0.02, p[1]) / tall ** 2, p[2] / rr ** 2])
-            spots.append(flora.outward(p + [0.05, 0.80, 0], nrm, 1.0, 0) @ np.diag([q := 0.030 + 0.030 * r.random(), q * 0.35, q, 1.0]))
+            spots.append(flora.outward(p + [0.05, 0.80, 0], nrm, 1.0, 0) @ np.diag([q := 0.034 + 0.034 * r.random(), q * 0.35, q, 1.0]))
         kinds.append((skin, glow, ribs, stalk, spots))
     dot = geo(lathe([(1.0, 0.0), (0.72, 0.62), (0, 0.9)], 7))
     laid = {}

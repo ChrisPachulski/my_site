@@ -49,7 +49,7 @@ export const south = {
     ...[[-4.22, 102.05], [-4.22, 118.95], [-4.22, 121.05], [-4.22, 135.95], [4.22, 100.95], [4.22, 115.85], [4.22, 139.15]].map((at) => ({ id: 'guard-stone', at, r: 0.18 })),
     { id: 'crier-block', at: [3.05, 103.3], half: [0.35, 0.35] },
     { id: 'toll-table', at: [3.36, 144.75], half: [0.35, 0.73] }, { id: 'toll-chest', at: [3.62, 143.35], half: [0.27, 0.41] }, { id: 'toll-bar', at: [2.63, 146.4], half: [0.14, 0.14] },
-    { id: 'spear-rack', at: [-4.95, 147.55], half: [1.25, 0.35] }, { id: 'news-bench', at: [5.33, 122.4], half: [0.26, 1.7] }, { id: 'paint-bench', at: [5.39, 136], half: [0.2, 0.65] }, { id: 'ivy', at: [4.2, 101.4], r: 0.3 }, { id: 'cages', at: [-6.16, 145.0], half: [0.32, 0.72] }, { id: 'ladder', at: [-5.85, 145.35], half: [0.14, 0.26] },
+    { id: 'spear-rack', at: [-4.95, 147.55], half: [1.25, 0.35] }, { id: 'news-bench', at: [5.33, 122.4], half: [0.26, 1.7] }, { id: 'paint-bench', at: [5.39, 136], half: [0.2, 0.65] }, { id: 'ivy', at: [4.2, 101.4], r: 0.3 }, { id: 'cages', at: [-6.16, 145.0], half: [0.32, 0.72] }, { id: 'ladder', at: [-5.85, 144.9], half: [0.14, 0.26] },
   ],
   surfaces: [
     { at: [0, 115.55], half: [2.2, 35.95], y: 0.03 },
@@ -89,7 +89,7 @@ export const south = {
     'card-tray': 'trading-card-market-analytics-r',                     // cards for sale, and a slate of which are up
     'bid-urn': 'rtb-win-rate-analysis',                                 // sealed offers, one wins
     'news-board': 'mtgban-newspaper-updater',                           // the day's news, painted over each morning
-    notices: 'advertising-analytics-with-r',                            // four advertisements side by side
+    notices: 'advertising-analytics-with-r',                            // two advertisements side by side
     drapery: 'product-level-analysis-with-r',                           // every length with its own tag
     letters: 'google-analytics-gmail-python',                           // the letters the post brings
   },

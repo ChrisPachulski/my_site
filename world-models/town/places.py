@@ -187,6 +187,25 @@ def fold():
     return m
 
 
+def coping(T, H):
+    """1.8 m of a garden wall's coping in tiles, each its own tone: six covers a side, lapped by the ridge."""
+    r = tkit.rng('coping')
+    import export_site
+    V, N, K = [], [], []
+    for i in range(6):
+        x = -0.75 + 0.30 * i
+        for s in (-1, 1):
+            z = -T / 2 + s * (T / 2 + 0.075 + 0.02 * r.random())      # short of the eave: of a tile nobody is sent its underside
+            P, Q, _ = export_site.corners(geo(tkit.tube([(x, H + 0.262, -T / 2 + s * 0.04), (x + 0.015 * (r.random() - 0.5), H + 0.072, z)], [0.056, 0.072], 6)))
+            V.append(P), N.append(Q), K.append(np.tile([255.0, 255.0, 128 + 8 * round(12 * (r.random() - 0.5)), 255.0], (len(P), 1)))
+    for i in range(4):
+        x = -0.9 + 0.45 * i
+        P, Q, _ = export_site.corners(geo(tkit.tube([(x - 0.01, H + 0.246, -T / 2), (x + 0.46, H + 0.256, -T / 2)], [0.098, 0.084], 8)))
+        V.append(P), N.append(Q), K.append(np.tile([255.0, 255.0, 128 + 8 * round(12 * (r.random() - 0.5)), 255.0], (len(P), 1)))
+    V = np.concatenate(V)
+    return flora.Leafage(V, np.arange(len(V)), np.concatenate(N), np.concatenate(K))
+
+
 def garden():
     """The walled garden, round its own centre; the gate is in the -x wall (the cardo side). Coped
     walls, an arched gate with its leaves open, four beds edged in box, gravel walks, a pergola
@@ -206,6 +225,10 @@ def garden():
             if top > H:
                 continue
             m.add('stone-tile', geo(prism([(-T - 0.1, H), (0.1, H), (0.1, H + 0.08), (-T / 2, H + 0.26), (-T - 0.1, H + 0.08)], a - 0.05, b + 0.05, 'x')).xf(G))      # the coping, which stops at the gate
+            if parts.SKIN:                                          # and what it is made of: cover tiles down both slopes, a roll along the ridge
+                n = round((b - a + 0.1) / 1.8)
+                step = (b - a + 0.1) / n
+                m.add('stone-tile', tkit.scatter(coping(T, H), [G @ shift(a - 0.05 + step * (i + 0.5), 0, 0) @ np.diag([step / 1.8, 1.0, 1.0, 1.0]) for i in range(n)]))
         m.add('stone-tufa', geo(parts.wall(l2, -0.1, 0.3, T + 0.1, [dict(gate_o, arch=False, y1=9)] if name == 'left' else [], u0=u0)).xf(G @ shift(0, 0, 0.05)))
     GL = F['left']
     over = [prism([(D / 2 - 2.9, 4.6), (D / 2 + 2.9, 4.6), (D / 2, 5.5)], -T - 0.05, 0.05, 'z', 0.02)]
@@ -492,6 +515,22 @@ def dovecote():
     turn(sp, 'y', 45)
     bmesh.ops.scale(sp, vec=(1.41, 1, 1.41), verts=sp.verts)
     m.add('stone-slate', sp, 'night')
+    if parts.SKIN:                                                  # slated in courses, as the houses are
+        proto = geo(prism([(0.0, 0.0), (0.045, 0.0), (0.014, 1.0), (0.0, 1.0)], -0.5, 0.5, 'x'))
+        rr, laid = tkit.rng('spire'), []
+        for r0, y0, r1, y1 in ((hx + 0.52, H + 0.36, hx * 0.62, H + 2.6), (hx * 0.62, H + 2.6, hx * 0.3, H + 5.6), (0.93, H + 8.13, 0.36, H + 9.4), (0.36, H + 9.4, 0.05, H + 10.75)):
+            L = math.hypot(r0 - r1, y1 - y0)
+            rows = max(2, round(L / 0.42))
+            for yaw in (0, 90, 180, 270):
+                P = place(0, y0, 0, yaw) @ shift(0, 0, r0) @ tkit.rot('x', -math.degrees(math.atan2(r0 - r1, y1 - y0)))
+                for j in range(rows):
+                    half = r0 + (r1 - r0) * j / rows + 0.03
+                    n = max(1, round(2 * half / 0.78))
+                    cuts = [0.0] + sorted(min(0.97, max(0.03, (i + (0.5 if j % 2 else 0.12) + 0.25 * (rr.random() - 0.5)) / n)) for i in range(n)) + [1.0]
+                    for a, b in zip(cuts, cuts[1:]):
+                        if (b - a) * 2 * half > 0.05:
+                            laid.append(P @ shift(-half + (a + b) * half, L * j / rows - 0.02, 0.004 * rr.random()) @ np.diag([(b - a) * 2 * half - 0.012, L / rows * 1.12, 1.0, 1.0]))
+        m.add('stone-slate', tkit.scatter(proto, laid), 'night')
     sub = tkit.Model('spire')
     m.add('stone-timber', [block(sx * 0.7 - 0.08, sx * 0.7 + 0.08, H + 6.4, H + 8.0, sz * 0.7 - 0.08, sz * 0.7 + 0.08, bevel=0.012) for sx in (-1, 1) for sz in (-1, 1)], 'night')
     cap = lathe([(0, H + 8.0), (1.35, H + 8.0), (1.3, H + 8.15), (0.5, H + 9.4), (0.04, H + 10.8), (0, H + 10.8)], 4)

@@ -520,11 +520,12 @@ def gate():
     towers, an arch with a portcullis down, crenellations, banner poles. The banners are red by
     day and violet after hours; braziers burn on the towers at night."""
     m = tkit.Model('gate')
+    wall = 'stone-ashlar' if parts.SKIN else 'stone-tufa'             # pale limestone, as board 17 has it
     TW, TD, TH_ = 7.2, 8.0, 12.0
     pw = 5.2
     for s in (-1, 1):
         cx = s * (pw / 2 + TW / 2)
-        m.add('stone-tufa', block(cx - TW / 2, cx + TW / 2, -0.3, TH_, -TD / 2, TD / 2, bevel=0.03))
+        m.add(wall, block(cx - TW / 2, cx + TW / 2, -0.3, TH_, -TD / 2, TD / 2, bevel=0.03))
         parts.plinth(m, cx - TW / 2, cx + TW / 2, -TD / 2, TD / 2, 0.9)
         for yy in (4.6, 8.6):
             parts.string_course(m, cx - TW / 2, cx + TW / 2, -TD / 2, TD / 2, yy, size=1.3)
@@ -540,7 +541,7 @@ def gate():
                 turn(b, 'y', yaw)
                 move(b, cx, 0, 0)
                 mer.append(b)
-        m.add('stone-tufa', mer)
+        m.add(wall, mer)
         # arrow loops and a guard-room door on the town side
         for yy in (5.6, 9.4):
             for zf, yaw in ((-TD / 2, 180), (TD / 2, 0)):
@@ -564,7 +565,7 @@ def gate():
                 gold += [prism([(0.46 * math.sin(a), 7.9 + 0.46 * math.cos(a)) for a in np.linspace(0.5, TAU - 0.5, 19)] + [(0.10 + 0.36 * math.sin(a), 7.98 + 0.36 * math.cos(a)) for a in np.linspace(TAU - 0.55, 0.55, 15)], 0.236, 0.247, 'z')]
             trim = join(*gold)
             if not web():
-                for sheet, size in ((cloth, 0.45), (trim, 0.62)):
+                for sheet, size in ((cloth, 0.6), (trim, 1.1)):
                     tkit.dice(sheet, size)
                     for v in sheet.verts:
                         v.co.z += 0.06 * math.sin(v.co.x * 3.0 + v.co.y * 0.8) + (0.014 if sheet is trim else 0.0)
@@ -579,11 +580,11 @@ def gate():
     o = {'u': 0.0, 'w': pw - 0.6, 'y0': 0.0, 'y1': 3.6, 'arch': True}
     for zf, yaw in ((TD / 2 - 1.0, 0), (TD / 2 - 1.0, 180)):
         G = place(0, 0, 0, yaw) @ shift(0, 0, zf)
-        m.add('stone-tufa', geo(parts.wall(pw, 0, 9.4, 1.2, [o], u0=-pw / 2)).xf(G))
+        m.add(wall, geo(parts.wall(pw, 0, 9.4, 1.2, [o], u0=-pw / 2)).xf(G))
         parts.arch_dress(m, G, o, depth=1.2, thick=0.55)
         m.add('stone-travertine', geo(block(-pw / 2, pw / 2, 9.4, 9.7, -1.3, 0.15, bevel=0.03)).xf(G))
-    m.add('stone-tufa', block(-pw / 2, pw / 2, 6.6, 9.4, -TD / 2 + 2.0, TD / 2 - 2.0, bevel=0))
-    m.add('stone-tufa', join(*[block(-pw / 2 + 0.3 + i * 1.3, -pw / 2 + 1.1 + i * 1.3, 9.7, 10.7, zf - 0.3, zf + 0.3, bevel=0.03) for i in range(4) for zf in (-TD / 2 + 1.3, TD / 2 - 1.3)]))
+    m.add(wall, block(-pw / 2, pw / 2, 6.6, 9.4, -TD / 2 + 2.0, TD / 2 - 2.0, bevel=0))
+    m.add(wall, join(*[block(-pw / 2 + 0.3 + i * 1.3, -pw / 2 + 1.1 + i * 1.3, 9.7, 10.7, zf - 0.3, zf + 0.3, bevel=0.03) for i in range(4) for zf in (-TD / 2 + 1.3, TD / 2 - 1.3)]))
     # over the arch, to the town: a carved panel, a wreath between two shields; and a cresset on each side, lit after hours
     G = place(0, 0, 0, 180) @ shift(0, 0, TD / 2 - 1.0)
     m.add('stone-marble', geo(join(block(-1.75, 1.75, 6.95, 7.06, -0.02, 0.16, bevel=0.012), block(-1.75, 1.75, 8.44, 8.58, -0.02, 0.20, bevel=0.012), *[block(s * 1.66 - 0.08, s * 1.66 + 0.08, 7.06, 8.44, -0.02, 0.13, bevel=0.012) for s in (-1, 1)])).xf(G))
@@ -598,9 +599,10 @@ def gate():
         K = place(s * (pw / 2 + 0.55), 3.15, -TD / 2, 180)
         m.add('stone-iron', geo(join(block(-0.05, 0.05, -0.55, 0.05, 0, 0.03, bevel=0.006), tube([(0, -0.45, 0.02), (0, -0.30, 0.24), (0, 0.0, 0.34)], 0.022, 6), lathe([(0, -0.02), (0.05, -0.02), (0.15, 0.14), (0.17, 0.24), (0.145, 0.24), (0.04, 0.04), (0, 0.04)], 12))).xf(K @ shift(0, 0, 0)))
         m.add('lit-blaze', props.flames(0.10, 0.34, 6, ('gate', s)).xf(K @ shift(0, 0.14, 0.34)), 'night')
-        m.light((K @ np.array([0, 0.55, 0.75, 1.0]))[:3], 'lit-fire', 70.0, 0.2, 'night')
-    for s in (-1, 1):                                                   # by day the sunlit street throws some light back on it
+        m.light((K @ np.array([0, 0.65, 0.95, 1.0]))[:3], 'lit-window', 90.0, 0.2, 'night')      # as a lamp's light: a fire's halo hid the flame
+    for s in (-1, 1):                                                   # by day the sunlit street throws some light back on it, after hours the torches do, up the towers
         m.light((s * 4.4, 3.4, -TD / 2 - 3.2), 'lit-window', 90.0, 0.1, 'day')
+        m.light((s * 2.9, 6.3, -TD / 2 - 2.0), 'lit-window', 90.0, 0.1, 'night')
     # the portcullis: down
     bars = [tube([(x, 0, 0.3), (x, 6.0, 0.3)], 0.05, 4) for x in [-pw / 2 + 0.5 + 0.47 * i for i in range(10)]]
     bars += [block(-pw / 2 + 0.3, pw / 2 - 0.3, yy, yy + 0.1, 0.27, 0.33, bevel=0) for yy in [0.6 + 0.62 * i for i in range(8)]]
