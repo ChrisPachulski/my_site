@@ -311,7 +311,9 @@ export function buildShell(ctx) {
   const cove = { color: violet, strength: L.cove, height: L.coveHeight, base: ROOM.cornice.y };
   const aurora = { color: mix(p.role.cryo, violet, 0.5), strength: L.auroraTint, height: 1.4, top: ROOM.oculus.y };
   const day = mode === 'day';
-  const insetMat = marble(...(day ? ['#e6dcc4', '#a98f6c', 0.6] : ['oklch(0.265 0.03 290)', 'oklch(0.52 0.07 294)', 0.8]), { ...orderStone, relief: 0, rough: day ? 0.41 : 0.64, env: day ? 1.35 : 0.7 });
+  const insetMat = marble(...(day ? ['#e6dcc4', '#a98f6c', 0.6, 0] : ['oklch(0.265 0.03 290)', 'oklch(0.56 0.06 292)', 0.85, 1]), { ...orderStone, relief: 0, rough: day ? 0.41 : 0.5, env: day ? 1.35 : 0.9 });
+  // The pilasters' shafts are of another stone than their bases and capitals, as the Pantheon's are: honey by day, its bed upright.
+  const shaftMat = fine(stone(day ? '#dfd2b8' : 'oklch(0.315 0.03 300)', { ...orderStone, side: THREE.DoubleSide, upright: true }));
   const bronzeMat = bronze(mode);
   const domeMat = fine(stone(p.stone.dome, { side: THREE.DoubleSide, rough: 0.95, ao: true, shade: true, grain, halo: cove, halo2: aurora }));
   const slot = lit(violet, L.slot);
@@ -581,7 +583,7 @@ export function buildShell(ctx) {
     m.castShadow = day && (solid || !!m.userData.shade);
     m.receiveShadow = solid;
   };
-  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat }, shadows, mode);
+  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat, shaft: shaftMat }, shadows, mode);
   group.traverse(shadows);
   floor.receiveShadow = true;
   return { group, parts, anchors: A };

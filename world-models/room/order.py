@@ -1,5 +1,6 @@
 # The carved parts of the room's order (src/world/order.js), one object each in public/world/models/order.glb:
-#   pilaster  a fluted pilaster from the floor to its capital's foot, 3.69 m: pedestal, attic base, a shaft 0.44 m wide
+#   pilaster  a pilaster's pedestal and attic base, 0.66 m
+#   shaft     its fluted shaft, 0.44 m wide, up to the capital's foot at 3.69 m
 #   capital   its Corinthian capital, 0.51 m high (1.16 of the shaft's width, as the Pantheon's)
 #   <part>-far   the same with less in it, for an eye further off than order.js FAR
 #   newel     the stair's newel, 1.2 m, panelled on its four sides
@@ -198,11 +199,14 @@ PANEL = '0 0 l22 0 l22 16 h36 34 v20 54 l16 56 l16 66 h6 80 l6 88'
 
 
 def pilaster(prop):
+    wrapped(prop, PEDESTAL, D / 2, 0.0)
+    wrapped(prop, BASE, D / 2, 0.42, back=-0.12)
+
+
+def shaft(prop):
     stone = 'stone-trim'
-    foot, neck, cap = 0.66, 3.655, 3.69                      # the shaft's two ends, the capital's foot
+    foot, neck, cap = 0.66, 3.655, 3.69                      # its two ends, the capital's foot
     half = D / 2
-    wrapped(prop, PEDESTAL, half, 0.0)
-    wrapped(prop, BASE, half, 0.42, back=-0.12)
     wrapped(prop, NECK, half, neck, back=-0.12)
     for s in (-1, 1):
         prop.add_sheet(stone, sheet(lambda i, j, s=s: (s * half, (foot, foot + 0.09, neck - 0.09, cap)[j], (-0.12, 0.0)[i]), 1, 3, front=(s, 0, 0)), front=(s, 0, 0))
@@ -224,9 +228,9 @@ def pilaster(prop):
             return (x0 + e + f, y, 0.0)
         c = arc[m - 1]
         return (x0 + e + f / 2 + c * k * f / 2, y, -math.sqrt(max(0.0, 1 - c * c)) * k * f * 0.42)
-    shaft = sheet(at, 50, len(rows) - 1)
-    bmesh.ops.dissolve_degenerate(shaft, dist=1e-5, edges=shaft.edges)
-    prop.add_sheet(stone, shaft, smooth=50)
+    face = sheet(at, 50, len(rows) - 1)
+    bmesh.ops.dissolve_degenerate(face, dist=1e-5, edges=face.edges)
+    prop.add_sheet(stone, face, smooth=50)
 
 
 def newel(prop):
@@ -572,6 +576,7 @@ CAPITAL = {'rays': 72, 'reach': 0.15, 'least': 0.24, 'against': (wall_at(-0.12),
 prop = Parts('order', ['stone-trim'], 12000)
 made = {name: prop.part(name, build, **shade) for name, build, shade in (
     ('pilaster', pilaster, {'rays': 48, 'reach': 0.15, 'against': (wall_at(-0.12, 5.0),)}),
+    ('shaft', shaft, {'rays': 48, 'reach': 0.12, 'least': 0.3, 'against': (wall_at(-0.12, 5.0),)}),
     ('capital', capital, CAPITAL),
     ('capital-far', lambda p: capital(p, fine=False), CAPITAL),
     ('rosette-far', rosette_far, {'rays': 64, 'reach': 0.45, 'against': (wall_at(-0.002),)}),

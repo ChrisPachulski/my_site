@@ -64,6 +64,7 @@ const HEAD = 9.24;                                                   // and ends
 const PLAIN = [1, 1, 1];
 const ROSE = [0.93, 0.85, 0.8];
 const GREY = [0.76, 0.74, 0.79];
+const PORPHYRY = [0.6, 0.45, 0.42];
 const DARK = [0.17, 0.15, 0.14];                                     // nothing behind a window but the dark
 
 const range = (a, b, step) => { const n = Math.max(1, Math.round((b - a) / step)); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
@@ -107,7 +108,7 @@ function carve() {
       const x = s * PILASTER.x;
       block(acc, S, ...(s > 0 ? [2.502, half] : [-half, -2.502]), 0, PILASTER.top, -0.3, ante, 'ends');
       const at0 = m.clone().multiply(m4(x, 0, z));
-      carved.push(['pilaster', at0, turns], ['capital', at0.clone().multiply(m4(0, 3.69, 0)), turns]);
+      carved.push(['pilaster', at0, turns], ['shaft', at0, turns], ['capital', at0.clone().multiply(m4(0, 3.69, 0)), turns]);
     }
   };
   const entablature = (acc, m, { z, half, cap }) => {
@@ -259,6 +260,9 @@ function carve() {
       fields.tint = PLAIN;
     }
     for (const band of bands) band.stamp(acc, once);
+    // The string course's frieze is a dark stone, let in: one band round the room between the bays' labels.
+    fields.tint = PORPHYRY;
+    for (const [a, b] of [[b0 + 0.3, c - slit - 0.2], [c + slit + 0.2, b1 - 0.3]]) fill(fields, S, (a - c) * RAD * R, (b - c) * RAD * R, PILASTER.top + 0.14, PILASTER.top + 0.27, 0.0145, 0.9, 0.7);
     tone.stamp(fields, piers);
   }
 
@@ -465,7 +469,7 @@ function cut(K, scene) {
     const part = name.replace('-far', '');
     const key = part + JSON.stringify(turns);
     const metal = ['post', 'finial', 'bracket', 'knob'].includes(part);
-    if (!sets.has(key)) sets.set(key, [metal || offPath ? 'rail' : 'order', metal ? 'bronze' : 'stone', new Stone(), turns, offPath]);
+    if (!sets.has(key)) sets.set(key, [metal || offPath ? 'rail' : 'order', metal ? 'bronze' : part === 'shaft' ? part : 'stone', new Stone(), turns, offPath]);
     const stone = sets.get(key)[2];
     if (part !== name && !near.has(stone)) near.set(stone, stone.pos.length / 3);
     const one = scene.getObjectByName(name);                         // its places are in 16 bits: the node has its size
@@ -486,7 +490,7 @@ function pick(renderer, scene, camera) {                             // a mesh's
   else geo.setDrawRange(near, Infinity);
 }
 
-// materials: { stone, inset, bronze, collar }; finish(mesh) is called on every mesh as it is added.
+// materials: { stone, inset, bronze, collar, shaft }; finish(mesh) is called on every mesh as it is added.
 export function dress(parts, materials, finish, mode) {
   const K = kept ??= carve();
   const put = ([group, key, geo, turns, offPath]) => {
