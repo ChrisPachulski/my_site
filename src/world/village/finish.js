@@ -269,7 +269,7 @@ export const SURFACE = `
     if (!side && wn.y > 0.0) k *= mix(vec3(1.0), vec3(0.70, 0.69, 0.60), 0.8 * smoothstep(0.45, 0.72, vlF2(q.xz * 1.3 + q.y)));
     float hollow = 1.0 - dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) / dot(vlClean, vec3(0.3, 0.6, 0.1));
     float well_ = length(q.xz - vec2(0.0, 55.0)); float face_ = (fract(atan(q.x, q.z - 55.0) * 1.27324 + 0.5) - 0.5) * 0.7854;
-    bool mask_ = well_ < 4.6 && well_ * cos(face_) > 3.44 && length(vec2(face_ * well_, q.y - 0.315)) < 0.265 && q.y < 0.535;      // a lion's: its hollows are small, and black in them was specks
+    bool mask_ = well_ < 4.6 && well_ * cos(face_) > 3.44 && length(vec2(face_ * well_, q.y - 0.315)) < 0.265 && (q.y < 0.50 || wn.y > -0.25 && q.y < 0.56);      // a lion's: its hollows are small, and black in them was specks
     if (mask_) hollow *= 0.62;
     if (kind == ${FINISH.marble}.0) k *= mix(vec3(1.0), vec3(0.40, 0.34, 0.27), 0.9 * smoothstep(0.10, 0.52, hollow + 0.16 * (body - 0.5)) * mix(0.35, 1.0, smoothstep(0.6, 1.6, q.y)));
     if (kind == ${FINISH.marble}.0 && q.z > 17.0 && q.z < 31.6 && abs(q.x) < 12.9 && q.y > 7.9) {
@@ -341,12 +341,12 @@ export const SURFACE = `
     bool silver = ${is('sprig')};                                    // an olive leaf's back is pale, and nothing in its crown is black
     if (silver) vlDeep = mix(0.62, vlDeep, 0.55);
     k = vec3(vlDeep) * mix(vec3(0.80, 0.90, 0.94), vec3(1.10, 1.05, 0.92), vlNoise(q * 1.1)) * (0.78 + 0.40 * vVlSeed.x);
-    if (kind == ${FINISH.needle}.0) k = vec3(vlDeep) * mix(vec3(0.92, 0.94, 0.72), vec3(1.10, 1.04, 0.80), vlNoise(q * 0.9)) * (0.88 + 0.22 * vVlSeed.x);
+    if (kind == ${FINISH.needle}.0) k = vec3(vlDeep) * mix(vec3(0.84, 0.90, 0.70), vec3(0.98, 0.99, 0.74), vlNoise(q * 0.9)) * (0.88 + 0.22 * vVlSeed.x) * mix(0.30, 1.0, smoothstep(-0.35, 0.30, dot(wn, normalize(cameraPosition - q))));      // the roof's sunny side, seen from under it, is the back of it
     if (silver && !gl_FrontFacing) k *= vec3(1.10, 1.14, 1.24);
     #else
     k = vec3(vlDeep) * mix(vec3(0.62, 0.76, 0.78), vec3(1.18, 1.08, 0.86), vlNoise(q * 1.1)) * (0.66 + 0.60 * vVlSeed.x);
     #endif
-    vlThin = kind == ${FINISH.needle}.0 ? 0.16 : 0.55;
+    vlThin = kind == ${FINISH.needle}.0 ? 0.0 : 0.55; if (kind == ${FINISH.needle}.0) vlGloss = 0.35;      // needles have no broad face to shine
   } else if (${is('crown')}) {
     k = vec3(vlDeep) * mix(vec3(0.62, 0.80, 0.62), vec3(1.18, 1.10, 0.84), vVlSeed.x) * 1.15;
     #ifdef VL_DAY
@@ -530,7 +530,9 @@ export const SURFACE = `
     k *= mix(0.62, 1.0, smoothstep(0.2, 3.2, min(q.x + 62.8, 56.8 - q.x) + 1.5 * (b - 0.5)));                              // damp under the walls
     float tuss = vlN2(q.xz * vec2(7.0, 9.0)) * 0.6 + vlN2(q.xz * vec2(29.0, 23.0)) * 0.4;
     float way = 1.0 - smoothstep(0.012, 0.030, abs(vlF2(q.xz * 0.031 + 17.0) - 0.5) + 0.016 * (b - 0.5) + 0.006 * (tuss - 0.5));      // ways trodden across it
-    float grass = smoothstep(0.46, 0.58, a + 0.46 * (b - 0.5) + 0.35 * clod + 0.30 * (tuss - 0.5) * wide - 0.25 * path - (under ? 0.0 : 0.30 * way));
+    float seen_ = 1.0 - smoothstep(0.10, 0.55, px); float knot = (0.55 * vlN2(q.xz * 1.35 + 21.0) + 0.45 * vlN2(q.xz * 4.1 + 50.0) - 0.5) * seen_ * (under ? 0.0 : 1.0);      // clods and clumps a hand to a pace across: they are what still reads at thirty metres
+    k *= 1.0 + 0.95 * knot - 0.30 * smoothstep(0.09, 0.20, knot);
+    float grass = smoothstep(0.46, 0.58, a + 0.9 * knot + 0.46 * (b - 0.5) + 0.35 * clod + 0.30 * (tuss - 0.5) * wide - 0.25 * path - (under ? 0.0 : 0.30 * way));
     diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * mix(vec3(0.62, 0.72, 0.55), vec3(1.15, 1.02, 0.80), vlF2(q.xz * 0.7 + 30.0)) * (1.0 + 1.2 * vlMap(vlMapB, VL_BARK, u.yx / 1.1, ux.yx / 1.1, uy.yx / 1.1)), 0.80 * grass);
     k *= mix(vec3(1.0), vec3(1.16, 1.12, 1.04), path * (1.0 - grass));
     bool bed_ = abs(q.x) < 4.7 && q.z >= 80.0 && q.z < 153.0;           // what the street's setts are laid in: dark grit, not the yard's sand
@@ -668,7 +670,7 @@ export const SURFACE = `
     vec2 hit = vec2(spout * 0.7854 * well, well - 3.90); float hitR = length(hit);                                   // where the rope of water breaks on the step: froth, and rings running off through the wet
     float froth_ = side || q.y > 0.0 ? 0.0 : smoothstep(0.105, 0.015, hitR + 0.10 * (vlN2(hit * 26.0 + vlTime * 3.0) - 0.5) + 0.05 * (vlN2(hit * 71.0 - vlTime * 5.0) - 0.5)) * (0.55 + 0.45 * vlN2(hit * 60.0 + vlTime * 4.0));
     float runs = side || q.y > 0.0 ? 0.0 : sin(hitR * 95.0 - vlTime * 11.0) * smoothstep(0.42, 0.10, hitR) * wide;
-    bool lion_ = well * cos(spout * 0.7854) > 3.44 && length(vec2(spout * 0.7854 * well, q.y - 0.315)) < 0.265 && q.y < 0.535;              // a mask is all small facets: a stain that asks which way one faces stops dead at its edge
+    bool lion_ = well * cos(spout * 0.7854) > 3.44 && length(vec2(spout * 0.7854 * well, q.y - 0.315)) < 0.265 && (q.y < 0.50 || wn.y > -0.25 && q.y < 0.56);              // a mask is all small facets: a stain that asks which way one faces stops dead at its edge
     if (lion_) { splash = 0.30 * smoothstep(0.40, 0.75, damp); hgt = 0.0; vlRise *= 0.4; }      // its relief is carved, and more of the stone's own worked out across a crease came to black dots
     k *= mix(vec3(1.0), vec3(0.50, 0.55, 0.42), 0.85 * splash) * (1.0 + 0.10 * runs);
     k = mix(k, vec3(1.45, 1.55, 1.62), 0.62 * froth_);
@@ -847,7 +849,7 @@ float vlCov = 0.0;
       float len = R * (0.66 + 0.34 * w) * (0.62 + 0.38 * cos(ang * 1.25));
       float half_ = 0.0046 * off_ * (1.0 - 0.72 * r / len);
       float c = clamp((half_ - abs(fract(v) - 0.5 + 0.35 * (w - 0.5)) * 2.3 / many_ * r) / px + 0.5, 0.0, 1.0) * clamp((len - r) / px + 0.5, 0.0, 1.0) * step(abs(ang), 0.98);
-      float body = clamp((R * (0.26 + 0.70 * vlN2(vec2(ang * 5.0 + sd * 40.0, float(i) * 3.0 + sd * 9.0))) * cos(ang * 0.9) * smoothstep(0.010, 0.040, far) - r) / px + 0.5, 0.0, 1.0) * step(abs(ang), 1.3);      // from far off it is whole
+      float body = clamp((R * (0.26 + 0.70 * vlN2(vec2(ang * 5.0 + sd * 40.0, float(i) * 3.0 + sd * 9.0))) * cos(ang * 0.9) * max(0.62, smoothstep(0.010, 0.040, far)) - r) / px + 0.5, 0.0, 1.0) * step(abs(ang), 1.3);      // from far off it is whole
       float twig = clamp((0.0085 * (1.0 - along_ / (R * 0.7)) - abs(off_x)) / px + 0.5, 0.0, 1.0) * step(along_, R * 0.6);
       c = max(c, body);
       if (c > vlCov) { vlCov = c; vlDeep = mix(0.34, 1.20, smoothstep(0.02, 0.95, r / R)) * (0.72 + 0.5 * w) * (0.66 + 0.48 * t); }

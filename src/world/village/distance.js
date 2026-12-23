@@ -187,7 +187,7 @@ const float FEET = 1.45; const float TALL = 1.25;
 float rose(vec2 p) {                                                   // how hard the air rises: over nought there is cloud
   vec2 w = p + 0.35 * (vec2(vlN2(p * 0.9), vlN2(p * 0.9 + 31.0)) - 0.5);
   float a = vlN2(w * 0.43 + 3.7); float b = vlN2(w * 1.05 + 11.0); float c = vlN2(w * 2.6 + 5.0);
-  return (0.50 * a + 0.36 * b + 0.14 * c - 0.592) * 3.9 - 0.62 * exp(-dot(p, p) / 8.0);      // open sky overhead: a cloud straight above is a flat foot and nothing else
+  return (0.50 * a + 0.36 * b + 0.14 * c - 0.592) * 3.9 - 1.15 * exp(-dot(p, p) / 10.0);      // open sky overhead: a cloud straight above is a flat foot and nothing else
 }
 float lumps(vec3 p, int n) { float s = 0.0; float a = 0.5; for (int i = 0; i < n; i++) { s += a * abs(2.0 * vlNoise(p) - 1.0); p = p.zxy * 2.17 + 7.3; a *= 0.5; } return s; }
 float thick(vec3 p, float up, int n) {
