@@ -27,7 +27,8 @@ const PEDESTAL = profile('24 0 l24 19 l22 20 b2 24 v19 27 h16 32 l16 66 l17 67 h
 const ORDER = profile('-116 0 l-4 0 l-4 7 l-2 7 l-2 14 l0 15 l0 18 h4 21 l5 21 l5 24 l0 24 l0 57 h4 61 l5 61 l5 75 l13 75 h20 81 l35 81 l35 93 l37 94 l37 96 h42 102 v47 108 l48 109 l48 113 l-20 124');
 // The great entablature: an architrave under the frieze's inscription, and the cornice over it (from the drum's face).
 const ARCHITRAVE = profile('0 0 l6 0 l6 12 l8 12 l8 26 l11 26 l11 33 h15 38 l16 38 l16 42 l-4 42');
-const CORNICE = profile('-4 0 l7 0 h15 7 l17 7 l17 24 l30 24 h39 30 l42 31 l42 41 l91 42 l91 56 l94 56 l94 58 h103 66 v113 73 l116 73 l116 78 l-30 78');   // into the wall, or the sun comes in between its chords and the dome's
+const BED = profile('-4 0 l7 0 h15 7 l17 7 l17 24 l30 24 h39 30 l42 31 l42 41 l91 42');                              // what the corona overhangs: into the wall, or the sun comes in between its chords and the dome's
+const CORONA = profile('91 42 l91 56 l94 56 l94 58 h103 66 v113 73 l116 73 l116 78 l-30 78');
 // Round a panel, a window, a coffer: out of the face, then inward from its edge.
 const PANEL = profile('0 0 l4 0 l4 3 h7 7 v4 11 l3 11 l3 13 h1 16 l1 18');
 // The same for the attic and the gallery's underside, never nearer than four metres: its curves are single facets.
@@ -274,7 +275,10 @@ function carve() {
     const y = ROOM.frieze.y1;
     const bs = range(-22.5, 22.5, 3);
     ring(acc, ARCHITRAVE, R, HEAD, bs);
-    ring(acc, CORNICE, R, y, bs);
+    acc.tint = [0.4, 0.36, 0.32];                                    // one dark line all the way round, under a bright lip
+    ring(acc, BED, R, y, bs);
+    acc.tint = PLAIN;
+    ring(acc, CORONA, R, y, bs);
     const S = drum(0);
     const pitch = (22.5 * RAD * R) / 30;
     for (let j = -30; j < 30; j += 1) {

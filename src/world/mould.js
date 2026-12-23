@@ -74,7 +74,7 @@ function shade(segs) {
       }
       sum += Math.cos(t) * (near / reach) ** 0.6;
     }
-    return 0.34 + 0.66 * (sum / 10.2);
+    return 0.12 + 0.88 * (sum / 10.2) ** 1.5;
   };
   return segs.map(([a, b, na, nb]) => {
     const m = 0.12;                                                  // off the corner itself, along the segment

@@ -123,10 +123,10 @@ function cofferRects() {
   return out;
 }
 
-// by day the light falls from the oculus: the coffer's upper riser is in shade and its foot catches it; at
-// night it washes up from the cornice, the other way about.
+// By day the light falls from the oculus: a coffer's head is in shade, down its sides and over the top of its
+// back, and its foot is as bright as the ribs. At night it washes up from the cornice, the other way about.
 export function cofferedDome(acc, day) {
-  const turn = day ? [1.18, 0.9, 0.56, 0.9] : [0.86, 0.96, 1.1, 0.96];   // foot, right, head, left
+  const [foot, head, fall] = day ? [1, 0.36, 0.03] : [0.86, 1.08, 0.08];
   const d = 360 / DOME.per;
   const rects = cofferRects();
   for (const [sa, sb] of DOME.rows) {
@@ -150,26 +150,25 @@ export function cofferedDome(acc, day) {
       };
       // A rectangle's four corners, counter-clockwise from its foot left.
       const corners = ([u0, u1, v0, v1], depth) => [P(u0, v0, depth), P(u1, v0, depth), P(u1, v1, depth), P(u0, v1, depth)];
-      const ring = (outer, inner, ko, ki, riser) => {
+      const ring = (outer, inner, ko, ki, down = foot, up = head) => {
         for (let e = 0; e < 4; e += 1) {
           const f = (e + 1) % 4;
-          const [a, b] = [ko, ki].map((k) => (riser ? Math.min(1, k * turn[e]) : k));
-          acc.quad(outer[e], outer[f], inner[f], inner[e], [a, a, b, b]);
+          const [a, b] = [e, f].map((c) => (c < 2 ? down : up));
+          acc.quad(outer[e], outer[f], inner[f], inner[e], [ko * a, ko * b, ki * b, ki * a]);
         }
       };
       // The field round the coffer, flush with the dome's face.
-      ring(corners([0, 1, 0, 1], 0), corners(rects[0], 0), 1, 1);
+      ring(corners([0, 1, 0, 1], 0), corners(rects[0], 0), 1, 1, 1, 1);
       for (let j = 0; j < rects.length; j += 1) {
-        const top = 1 - 0.08 * j;
-        const foot = 1 - 0.08 * (j + 1);
+        const k = 1 - fall * j;
         // The riser: this step's rectangle carried one step deeper; its deep edge is a concave
         // corner and darker.
-        ring(corners(rects[j], j * dd), corners(rects[j], (j + 1) * dd), top, foot * 0.78, true);
-        if (j + 1 < rects.length) ring(corners(rects[j], (j + 1) * dd), corners(rects[j + 1], (j + 1) * dd), foot * 0.8, foot);
+        ring(corners(rects[j], j * dd), corners(rects[j], (j + 1) * dd), k, k * 0.8);
+        if (j + 1 < rects.length) ring(corners(rects[j], (j + 1) * dd), corners(rects[j + 1], (j + 1) * dd), k * 0.8, k);
       }
       const last = corners(rects[rects.length - 1], rects.length * dd);
-      const kp = (1 - 0.08 * rects.length) * 0.86;
-      acc.quad(last[0], last[1], last[2], last[3], [kp, kp, kp, kp]);
+      const back = (1 - fall * rects.length) * 0.92;
+      acc.quad(...last, [back, back, back * head ** 0.6, back * head ** 0.6]);
     }
   }
   // The plain bands: from the springing to the first ring, from the last ring to the collar.
