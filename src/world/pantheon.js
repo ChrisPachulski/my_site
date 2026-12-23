@@ -7,8 +7,6 @@
 //   DOME                     the coffered dome's layout: rings, cells, steps
 //   cofferedDome(acc)        five rings of 32 stepped coffers and the plain bands between
 //   domeSection()            the dome's inner profile through a coffer column, [r, y] pairs
-//   COLLAR                   the oculus collar's radii and heights (its mouldings are order.js's)
-//   boxIn(acc, m, ...)       a box in a local frame
 //   friezeTexture(...)       the inscription band, one 45 degree segment
 //   LINTELS                  the bay labels, from the site's own section labels
 import { THREE, bearing, canvasTex, font } from './rig.js';
@@ -111,7 +109,7 @@ export const DOME = (() => {
   let lo = 0.3;
   let hi = 2;
   for (let it = 0; it < 50; it += 1) { const k = (lo + hi) / 2; if (rows(k)[4][1] > sTop) hi = k; else lo = k; }
-  return { per: 32, rows: rows((lo + hi) / 2), k: (lo + hi) / 2, collarR, sCollar: sAtR(collarR), steps: 4 };
+  return { per: 32, rows: rows(lo), sCollar: sAtR(collarR), steps: 4 };
 })();
 
 // One coffer's layout in its cell's (u, v) square, v up the dome: the field margins (the ribs
@@ -125,7 +123,10 @@ function cofferRects() {
   return out;
 }
 
-export function cofferedDome(acc) {
+// by day the light falls from the oculus: the coffer's upper riser is in shade and its foot catches it; at
+// night it washes up from the cornice, the other way about.
+export function cofferedDome(acc, day) {
+  const turn = day ? [1.18, 0.9, 0.56, 0.9] : [0.86, 0.96, 1.1, 0.96];   // foot, right, head, left
   const d = 360 / DOME.per;
   const rects = cofferRects();
   for (const [sa, sb] of DOME.rows) {
@@ -149,10 +150,11 @@ export function cofferedDome(acc) {
       };
       // A rectangle's four corners, counter-clockwise from its foot left.
       const corners = ([u0, u1, v0, v1], depth) => [P(u0, v0, depth), P(u1, v0, depth), P(u1, v1, depth), P(u0, v1, depth)];
-      const ring = (outer, inner, ko, ki) => {
+      const ring = (outer, inner, ko, ki, riser) => {
         for (let e = 0; e < 4; e += 1) {
           const f = (e + 1) % 4;
-          acc.quad(outer[e], outer[f], inner[f], inner[e], [ko, ko, ki, ki]);
+          const [a, b] = [ko, ki].map((k) => (riser ? Math.min(1, k * turn[e]) : k));
+          acc.quad(outer[e], outer[f], inner[f], inner[e], [a, a, b, b]);
         }
       };
       // The field round the coffer, flush with the dome's face.
@@ -162,7 +164,7 @@ export function cofferedDome(acc) {
         const foot = 1 - 0.08 * (j + 1);
         // The riser: this step's rectangle carried one step deeper; its deep edge is a concave
         // corner and darker.
-        ring(corners(rects[j], j * dd), corners(rects[j], (j + 1) * dd), top, foot * 0.78);
+        ring(corners(rects[j], j * dd), corners(rects[j], (j + 1) * dd), top, foot * 0.78, true);
         if (j + 1 < rects.length) ring(corners(rects[j], (j + 1) * dd), corners(rects[j + 1], (j + 1) * dd), foot * 0.8, foot);
       }
       const last = corners(rects[rects.length - 1], rects.length * dd);
@@ -221,27 +223,6 @@ export function domeOuter(tFoot, tTop, rEnd) {
   return out.reverse();
 }
 
-// The oculus collar: a ring stepped down twice below the dome's face, the throat open to the sky.
-export const COLLAR = { r: [3.2, 3.75, 4.4], y: [16.35, 16.55], top: 17.6 };
-
-// ---- blocks ----
-
-// A box in a local frame m (Matrix4): x0..x1, y0..y1, z0..z1, +z toward the room. skip lists
-// faces not to draw ('back', 'bottom', ...). Its back face is against the wall: the corners
-// there are darker, and so is the foot.
-const V = new THREE.Vector3();
-export function boxIn(acc, m, x0, x1, y0, y1, z0, z1, skip = 'back') {
-  const p = (x, y, z) => V.set(x, y, z).applyMatrix4(m).toArray();
-  const k = (y, z) => (z === z0 ? 0.8 : 1) * (y === y0 ? 0.9 : 1);
-  const face = (name, pts) => { if (!skip.includes(name)) acc.quad(...pts.map((q) => p(...q)), pts.map((q) => k(q[1], q[2]))); };
-  face('front', [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]);
-  face('back', [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]]);
-  face('top', [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]]);
-  face('bottom', [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]);
-  face('left', [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]);
-  face('right', [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]]);
-}
-
 // ---- inscriptions ----
 
 // The site's own section labels (src/components: AboutSkills.jsx, Sections.jsx), cut on each
@@ -280,24 +261,4 @@ export function friezeTexture(text, length, height, ground, ink, lip) {
     cutText(g, text, w / 2, h / 2, Math.round(h * 0.52), ink, lip, { track: 0.22, maxWidth: w - h });
     for (const x of [0, w]) { g.fillStyle = ink; g.fillRect(x - h * 0.04, h / 2 - h * 0.04, h * 0.08, h * 0.08); }
   });
-}
-
-// A band of the wall's face at radius r with u running with the bearing, seen from the room.
-export function bandGeometry(r, b0, b1, y0, y1, seg = 48) {
-  const pos = [];
-  const uv = [];
-  const nor = [];
-  const idx = [];
-  for (let i = 0; i <= seg; i += 1) {
-    const b = b0 + ((b1 - b0) * i) / seg;
-    const [x, z] = bearing(b);
-    for (const [y, v] of [[y0, 0], [y1, 1]]) { pos.push(x * r, y, z * r); uv.push(i / seg, v); nor.push(-x, 0, -z); }
-    if (i < seg) { const a = i * 2; idx.push(a, a + 2, a + 3, a, a + 3, a + 1); }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  geo.setIndex(idx);
-  return geo;
 }

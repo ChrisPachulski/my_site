@@ -8,9 +8,9 @@
 //   anchors(layout)       each station's world transform { pos, yaw, bearing?, kind }, and landings
 //   buildShell(ctx)       { group, parts, anchors } for ctx = { THREE, rig, palette, mode, layout }
 import { THREE, stone, lit, bar, canvasTex, alpha, bearing, sign, mix, color, RELIEF } from './rig.js';
-import { Acc, cofferedDome, COLLAR, boxIn, LINTELS, cutText, friezeTexture, bandGeometry } from './pantheon.js';
+import { Acc, cofferedDome, LINTELS, cutText, friezeTexture } from './pantheon.js';
 import { dress, windows } from './order.js';
-import { fine } from './mould.js';
+import { Stone, fine } from './mould.js';
 import { bronze } from './bronze.js';
 import { marble } from './marble.js';
 
@@ -132,32 +132,9 @@ function wallPiece(material, b0, b1, y0, y1, r = R) {
 
 // Meshes of one material, moved but not turned, as one.
 function joined(meshes, material) {
-  const all = { position: [], normal: [] };
-  for (const m of meshes) {
-    const g = m.geometry.toNonIndexed().translate(0, m.position.y, 0);
-    for (const k of Object.keys(all)) for (const v of g.attributes[k].array) all[k].push(v);
-  }
-  const geo = new THREE.BufferGeometry();
-  for (const k of Object.keys(all)) geo.setAttribute(k, new THREE.Float32BufferAttribute(all[k], 3));
-  return new THREE.Mesh(geo, material);
-}
-
-// A strip of quads from rows of points: rows[i] = [a, b] edge points; normal per row given.
-function stripGeometry(rows, normals) {
-  const pos = [];
-  const nor = [];
-  for (let i = 0; i < rows.length - 1; i += 1) {
-    const [a0, b0] = rows[i];
-    const [a1, b1] = rows[i + 1];
-    const n0 = normals[i];
-    const n1 = normals[i + 1];
-    pos.push(...a0, ...b0, ...a1, ...a1, ...b0, ...b1);
-    nor.push(...n0, ...n0, ...n1, ...n1, ...n0, ...n1);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  return geo;
+  const all = new Stone();
+  for (const m of meshes) { m.updateMatrix(); all.part(m.geometry.toNonIndexed(), m.matrix); }
+  return all.mesh(material, 'wall');
 }
 
 const at = (b, r, y) => { const [x, z] = bearing(b); return [x * r, y, z * r]; };
@@ -445,9 +422,8 @@ export function buildShell(ctx) {
   // the aurora tints the collar and the upper rings.
   const cove = { color: violet, strength: L.cove, height: L.coveHeight, base: ROOM.cornice.y };
   const aurora = { color: mix(p.role.cryo, violet, 0.5), strength: L.auroraTint, height: 1.4, top: ROOM.oculus.y };
-  const insetMat = mode === 'day'
-    ? marble('#e6dcc4', '#a98f6c', 0.6, { ...orderStone, relief: 0, roughVar: 0.1, rough: 0.42, env: 1.3 })
-    : marble('oklch(0.31 0.018 288)', 'oklch(0.47 0.05 294)', 0.5, { ...orderStone, relief: 0, roughVar: 0.1, rough: 0.4, env: 1.4 });
+  const day = mode === 'day';
+  const insetMat = marble(...(day ? ['#e6dcc4', '#a98f6c', 0.6] : ['oklch(0.31 0.018 288)', 'oklch(0.47 0.05 294)', 0.5]), { ...orderStone, relief: 0, rough: 0.41, env: 1.35 });
   const bronzeMat = bronze(mode);
   const domeMat = fine(stone(p.stone.dome, { side: THREE.DoubleSide, rough: 0.95, ao: true, shade: true, grain, halo: cove, halo2: aurora }));
   const slot = lit(violet, L.slot);
@@ -473,9 +449,8 @@ export function buildShell(ctx) {
     openings.push({ b0: sb - slitHalf, b1: sb + slitHalf, y0: ROOM.slit.y0, y1: ROOM.slit.y1, slit: sb });
   }
   openings.sort((a, b) => a.b0 - b.b0);
-  // Walk the circle from the first opening's start; full-height wall between openings, the
+  // Walk the circle from the first opening on; full-height wall between openings, the
   // wall above and below each opening.
-  const start = openings[0].b0;
   const wall = [];
   for (let i = 0; i < openings.length; i += 1) {
     const o = openings[i];
@@ -495,11 +470,9 @@ export function buildShell(ctx) {
     shade(parts.wall, wallPiece(shadeMat, o.b1, nb0, 0, ROOM.wallTop, R + 0.25));
     if (!o.slit) shade(parts.wall, wallPiece(shadeMat, o.b0, o.b1, o.y1, ROOM.wallTop, R + 0.25));
   }
-  void start;
   parts.wall.add(joined(wall, wallMat));                             // one mesh: the drum is always in view
 
   // The light slot along the foot of the piers' plinth, portal to portal.
-  const order = new Acc();
   const portalHalf = (s) => Math.asin(((s.station ? ROOM.portal.pilaster : 3.35) + 0.1) / R) / RAD;
   for (let i = 0; i < SLOTS.length; i += 1) {
     const a = SLOTS[i];
@@ -519,42 +492,38 @@ export function buildShell(ctx) {
     const d = ROOM.slit.depth;
     // The reveals take the sky's light, so a slit reads as a tall line of it, not a dark post.
     const revealMat = stone(p.stone.trim, { halo: { color: L.slitGlow, strength: L.slitGlowStrength, height: 1000 } });
-    for (const side of [-1, 1]) {
-      const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.4, ROOM.slit.y1 - ROOM.slit.y0, d), revealMat);
-      jamb.position.set(side * (sw / 2 + 0.2), (ROOM.slit.y0 + ROOM.slit.y1) / 2, -d / 2 - 0.02);  // its face just behind the wall's
-      f.add(jamb);
-    }
-    for (const y of [ROOM.slit.y0 - 0.2, ROOM.slit.y1 + 0.2]) {
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.8, 0.4, d), revealMat);
-      sill.position.set(0, y, -d / 2 - 0.02);
-      f.add(sill);
+    const y = (ROOM.slit.y0 + ROOM.slit.y1) / 2;
+    const h = ROOM.slit.y1 - ROOM.slit.y0;
+    for (const s of [-1, 1]) {
+      for (const [w, tall, dx, dy] of [[0.4, h, sw / 2 + 0.2, 0], [sw + 0.8, 0.4, 0, h / 2 + 0.2]]) {
+        const jamb = new THREE.Mesh(new THREE.BoxGeometry(w, tall, d), revealMat);
+        jamb.position.set(s * dx, y + s * dy, -d / 2 - 0.02);        // its face just behind the wall's
+        f.add(jamb);
+      }
     }
     f.userData.slit = o.slit;
     parts.slits.add(f);
   }
 
+  const sheet = (parent, w, h, material, at3, rx = 0, ry = 0) => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+    mesh.rotation.set(rx, ry, 0);
+    mesh.position.set(...at3);
+    parent.add(mesh);
+    return mesh;
+  };
+
   // Bays: recessed alcoves 5 wide, 4.2 high, 3.5 deep, in each station's own frame.
   const A = anchors(ctx.layout ?? 'rotunda');
   const B = ROOM.bay;
-  const bayFloor = stone(p.stone.floor, { rough: mode === 'day' ? 0.62 : 0.5, grain: grain * 0.6, roughVar: 0.16 });
+  const bayFloor = stone(p.stone.floor, { rough: day ? 0.62 : 0.5, grain: grain * 0.6, roughVar: 0.16 });
   for (const s of SLOTS.filter((x) => x.station)) {
     const f = new THREE.Group();
     f.name = 'bay-' + s.station;
     f.applyMatrix4(frame(A[s.station]));
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(B.w, B.h), bayMat);
-    back.position.set(0, B.h / 2, -B.d);
-    f.add(back);
-    for (const side of [-1, 1]) {
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(B.d, B.h), bayMat);
-      wall.rotation.y = side * -Math.PI / 2;
-      wall.position.set(side * B.w / 2, B.h / 2, -B.d / 2);
-      f.add(wall);
-    }
-    const bfloor = new THREE.Mesh(new THREE.PlaneGeometry(B.w, B.d), bayFloor);
-    bfloor.rotation.x = -Math.PI / 2;
-    bfloor.position.set(0, -0.002, -B.d / 2);
-    bfloor.receiveShadow = true;
-    f.add(bfloor);
+    sheet(f, B.w, B.h, bayMat, [0, B.h / 2, -B.d]);
+    for (const side of [-1, 1]) sheet(f, B.d, B.h, bayMat, [side * B.w / 2, B.h / 2, -B.d / 2], 0, side * -Math.PI / 2);
+    sheet(f, B.w, B.d, bayFloor, [0, -0.002, -B.d / 2], -Math.PI / 2);
     hood(f, B.w, B.h + 1.4, B.d, true);                               // over the vault (order.js), whose crown is 1.27 m over the lintel's foot
     // The slot runs on round the bay's foot as a thin glow line the stone catches, at half the
     // room slot's strength, so a close frame does not read it as a tube; hairlines draw the mouth.
@@ -575,14 +544,9 @@ export function buildShell(ctx) {
     f.position.set(0, 0, m);
     f.rotation.y = Math.PI;
     hood(f, D.w, D.h, D.d, false);
-    const dfloor = new THREE.Mesh(new THREE.PlaneGeometry(D.w, D.d + 6), stone(p.stone.floor, { rough: 0.6 }));
-    dfloor.rotation.x = -Math.PI / 2;
-    dfloor.position.set(0, -0.002, -(D.d + 6) / 2);
-    dfloor.name = 'door-apron';                                      // hidden while the village's own porch lies there (village/index.js)
-    f.add(dfloor);
-    // The threshold slab, and on its room edge one violet line, where the commit graph starts.
-    f.updateMatrix();
-    boxIn(order, f.matrix, -D.w / 2 - 0.25, D.w / 2 + 0.25, 0, 0.06, -D.d, 0.55, 'back bottom');
+    // Hidden while the village's own porch lies there (village/index.js).
+    sheet(f, D.w, D.d + 6, stone(p.stone.floor, { rough: 0.6 }), [0, -0.002, -(D.d + 6) / 2], -Math.PI / 2).name = 'door-apron';
+    // On the threshold's room edge one violet line, where the commit graph starts.
     bar(f, [-D.w / 2, 0.072, 0.5], [D.w / 2, 0.072, 0.5], 0.024, slot);
     parts.door.add(f);
   }
@@ -594,32 +558,25 @@ export function buildShell(ctx) {
   const b1 = 225 + 45 * 6 + G.landingHalf;
   const samples = [];
   for (let b = b0; b <= b1 + 1e-6; b += 0.5) samples.push(b);
-  const top = [];
-  const bottom = [];
-  const up = [];
-  const down = [];
-  for (const b of samples) {
-    const y = galleryY(b);
-    const r = galleryInner(b);
-    top.push([at(b, G.outer - 0.01, y), at(b, r, y)]);
-    bottom.push([at(b, r, y - G.thick), at(b, G.outer - 0.01, y - G.thick)]);
-    up.push([0, 1, 0]);
-    down.push([0, -1, 0]);
-  }
-  const galleryMat = stone(p.stone.trim, { side: THREE.DoubleSide });
-  for (const [rows, normals] of [[top, up], [bottom, down]]) {
-    const mesh = new THREE.Mesh(stripGeometry(rows, normals), galleryMat);
-    mesh.receiveShadow = true;
-    parts.gallery.add(mesh);
-  }
-  for (const b of [b0, b1]) {
-    const y = galleryY(b);
-    const r = galleryInner(b);
-    parts.gallery.add(new THREE.Mesh(stripGeometry([[at(b, r, y), at(b, G.outer, y)], [at(b, r, y - G.thick), at(b, G.outer, y - G.thick)]], [[1, 0, 0], [1, 0, 0]]), galleryMat));
-  }
+  const slab = new Acc();
+  const rim = (b, dy) => [at(b, G.outer - 0.01, galleryY(b) + dy), at(b, galleryInner(b), galleryY(b) + dy)];
+  samples.slice(1).forEach((b, i) => {
+    const a = samples[i];
+    slab.quad(...rim(a, 0), ...rim(b, 0).reverse());
+    slab.quad(...rim(b, -G.thick), ...rim(a, -G.thick).reverse());
+  });
+  slab.quad(...rim(b1, 0), ...rim(b1, -G.thick).reverse());
+  parts.gallery.add(slab.mesh(stone(p.stone.trim, { side: THREE.DoubleSide }), 'slab'));
+  // A line of light through points.
+  const thread = (parent, name, points, r, seg, material) => {
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((q) => new THREE.Vector3(...q))), seg, r, 5), material);
+    mesh.name = name;
+    parent.add(mesh);
+  };
+  const hair = lit(L.hairColor, L.hairline);
+  const traceMat = lit(p.role.trace, day ? 1 : 0.42);
   // A hairline along the slab's inner edge draws the climb from SW to SE.
-  const along = (dr, dy) => new THREE.CatmullRomCurve3(samples.map((b) => new THREE.Vector3(...at(b, galleryInner(b) + dr, galleryY(b) + dy))));
-  parts.hairlines.add(new THREE.Mesh(new THREE.TubeGeometry(along(-0.006, -G.thick / 2 - 0.026), 300, 0.008, 5), lit(L.hairColor, L.hairline)));
+  thread(parts.hairlines, 'climb', samples.map((b) => at(b, galleryInner(b) - 0.006, galleryY(b) - G.thick / 2 - 0.026)), 0.008, 300, hair);
 
   // The stair at SSW: a stone flight built into the wall between the door and the first landing,
   // one width from the first step to the last, its open edge on the first landing's own edge.
@@ -650,44 +607,39 @@ export function buildShell(ctx) {
   // the landing's own line.
   {
     const run = [];
-    for (let b = S.from + (0.14 / G.first) * (S.to - S.from); b < S.to; b += 0.5) run.push(new THREE.Vector3(...at(b, S.edge - 0.006, lineY(b) - 0.125)));
-    run.push(new THREE.Vector3(...at(S.to, S.edge - 0.006, G.first - G.thick / 2 - 0.026)));
-    parts.hairlines.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run), 160, 0.008, 5), lit(L.hairColor, L.hairline)));
+    for (let b = S.from + (0.14 / G.first) * (S.to - S.from); b < S.to; b += 0.5) run.push(at(b, S.edge - 0.006, lineY(b) - 0.125));
+    run.push(at(S.to, S.edge - 0.006, G.first - G.thick / 2 - 0.026));
+    thread(parts.hairlines, 'string', run, 0.008, 160, hair);
   }
 
   // The rails themselves are order.js's: bronze, the gallery's brought down the flight's whole open edge to a
   // newel at the first riser, its top rail 0.9 m over the nosings and running into the gallery's at the
   // landing. On the wall, a handrail from past the door's pilaster. Walk mode keeps visitors on the flight by
   // the lane's own edges (walk.js), so on the path neither is in the way (offPath); from the floor both are.
-  {
-    const railTop = G.first + G.rail + 0.014;
-    const railY = (b) => Math.min(lineY(b) + rise + 0.9, railTop);
-    const railR = () => S.edge + 0.06;                               // the gallery's rail line
-    const bs = [];
-    for (let b = S.from; b < S.to; b += 0.5) bs.push(b);
-    bs.push(S.to);
-    // The trace comes down the top rail with it, so the line that climbs the wall starts at the foot.
-    const line = bs.map((b) => new THREE.Vector3(...at(b, railR(b), railY(b) + 0.003)));
-    const down = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 160, 0.006, 5), lit(p.role.trace, mode === 'day' ? 1 : 0.42));
-    down.name = 'stair-trace';
-    parts.trace.add(down);
-  }
-
-  const tracePath = samples.map((b) => new THREE.Vector3(...at(b, galleryInner(b) + 0.06, galleryY(b) + G.rail + 0.017)));
-  const trace = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tracePath), 300, 0.006, 5), lit(p.role.trace, mode === 'day' ? 1 : 0.42));
-  trace.name = 'rail-trace';
-  parts.trace.add(trace);
+  // The trace runs on both: up the wall with the gallery's top rail, and down the stair's, so the line that
+  // climbs the wall starts at the foot.
+  const railTop = G.first + G.rail + 0.014;
+  const down = [];
+  for (let b = S.from; b < S.to; b += 0.5) down.push(b);
+  thread(parts.trace, 'stair-trace', [...down, S.to].map((b) => at(b, S.edge + 0.06, Math.min(lineY(b) + rise + 0.9, railTop))), 0.006, 160, traceMat);
+  thread(parts.trace, 'rail-trace', samples.map((b) => at(b, galleryInner(b) + 0.06, galleryY(b) + G.rail + 0.014)), 0.006, 300, traceMat);
 
   // The coffered dome: five rings of 32 stepped coffers between the springing and the collar,
   // the plain bands faceted on the same 32 (pantheon.js).
   const coffers = new Acc();
-  cofferedDome(coffers);
+  cofferedDome(coffers, day);
+  // Over it a shell for the sun's shadow map, as behind the walls: the coffers are thin sheets, and it let a
+  // broken line of sunlight in along their edges.
+  const over = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 12, 0, Math.PI * 2, 0.33, Math.PI / 2 - 0.33), shadeMat);
+  over.scale.set(13.7, 7.7, 13.7);
+  over.position.y = ROOM.wallTop;
+  shade(parts.dome, over);
   parts.dome.add(coffers.mesh(domeMat, 'coffers'));
   const collarMat = fine(stone(p.stone.trim, { side: THREE.DoubleSide, ao: true, grain, halo2: { ...aurora, strength: L.auroraTint * 2.2 } }));
   // The collar's one hairline, at the throat's lower edge.
-  const lip = new THREE.Mesh(new THREE.RingGeometry(COLLAR.r[0], COLLAR.r[0] + 0.035, 192), lit(L.collarLine, L.collarLineStrength, { side: THREE.DoubleSide }));
+  const lip = new THREE.Mesh(new THREE.RingGeometry(ROOM.oculus.radius, ROOM.oculus.radius + 0.035, 192), lit(L.collarLine, L.collarLineStrength, { side: THREE.DoubleSide }));
   lip.rotation.x = Math.PI / 2;
-  lip.position.y = COLLAR.y[0] - 0.054;                              // under the bronze ring
+  lip.position.y = 16.296;                                           // under the bronze ring
   parts.oculus.add(lip);
 
   // The entablature at the springing: the frieze band with its inscription between order.js's architrave and
@@ -696,11 +648,13 @@ export function buildShell(ctx) {
   const motto = ctx.content.contact.motto;
   const segLen = (FZ.r * Math.PI) / 4;
   const friezeMap = friezeTexture(motto.toUpperCase(), segLen, FZ.y1 - FZ.y0, L.friezeGround, L.cutInk, L.cutLip);
-  const friezeMat = stone('#ffffff', { grain, halo: { color: violet, strength: L.cove * 0.2, height: 0.6, base: FZ.y1 } });
+  const friezeMat = stone('#ffffff', { side: THREE.BackSide, grain, halo: { color: violet, strength: L.cove * 0.2, height: 0.6, base: FZ.y1 } });
   friezeMat.map = friezeMap;
+  friezeMap.repeat.x = -1;                                           // a cylinder's own u, turned to run with the bearing
+  friezeMap.offset.x = 1;
   for (let k = 0; k < 8; k += 1) {
     const c = 22.5 + 45 * k;                           // each phrase centred over a pier, between two portals
-    parts.frieze.add(new THREE.Mesh(bandGeometry(FZ.r, c - 22.5, c + 22.5, FZ.y0, FZ.y1, 48), friezeMat));
+    parts.frieze.add(wallPiece(friezeMat, c - 22.5, c + 22.5, FZ.y0, FZ.y1, FZ.r));
   }
   if (L.cove > 0) {
     const shelf = ROOM.cornice;
@@ -710,12 +664,10 @@ export function buildShell(ctx) {
     strip.name = 'cove';
     parts.cornice.add(strip);
   }
-  parts.order.add(order.mesh(orderMat, 'threshold'));
 
   // Day: every opaque surface of the shell takes the sun's shadow and casts it, so the oculus
   // throws a disc and the coffers, reveals and portals shade themselves. Night: no shadows but
   // the card's.
-  const day = mode === 'day';
   const shadows = (m) => {
     if (!m.isMesh) return;
     const solid = !m.material.transparent && !m.material.isMeshBasicMaterial;

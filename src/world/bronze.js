@@ -4,14 +4,11 @@
 import { THREE, color } from './rig.js';
 import { fine } from './mould.js';
 
-export function bronze(mode) {
-  const day = mode === 'day';
-  return fine(new THREE.MeshStandardMaterial({
-    color: color(day ? '#6f5535' : '#8c6a35'),
-    metalness: day ? 0.8 : 0.62,
-    roughness: day ? 0.38 : 0.42,
-    envMapIntensity: day ? 1.4 : 1.7,
-    side: THREE.DoubleSide,
-    vertexColors: true,
-  }));
-}
+export const bronze = (mode) => fine(new THREE.MeshStandardMaterial({
+  color: color(mode === 'day' ? '#6f5535' : '#8c6a35'),
+  metalness: 0.7,
+  roughness: 0.4,
+  envMapIntensity: 1.5,
+  side: THREE.DoubleSide,
+  vertexColors: true,
+}));
