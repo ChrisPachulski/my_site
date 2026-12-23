@@ -16,10 +16,10 @@ import os
 import re
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bmesh                                                 # noqa: E402
 import bpy                                                   # noqa: E402
-import kit                                                   # noqa: E402
+import _kit as kit                                           # noqa: E402  (the kit as order.py was written for it)
 from mathutils import Matrix, Vector                         # noqa: E402
 
 D = 0.44                                                     # the shaft's width: every size of the capital is a share of it
@@ -312,7 +312,7 @@ def finial(prop):
         return (out * math.sin(a), 0.104 + 0.205 * t + (0.012 if lip and point else 0.0), out * math.cos(a))
     cone = sheet(at, cols, rows, front=None, closed=True)
     bmesh.ops.recalc_face_normals(cone, faces=cone.faces)
-    prop.add(stone, cone, smooth=20)
+    prop.add(stone, cone, smooth=72)
 
 
 def post(prop):

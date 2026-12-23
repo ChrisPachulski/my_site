@@ -434,7 +434,7 @@ function carve() {
     const y = (k + 1) * rise;
     const h = (railY(b) - 0.04 - y) / 0.97;
     carved.push(['post', stand(b, rr(), y).scale(new THREE.Vector3(1, h, 1)), once, true]);
-    if (last) crossed(guard, last, b, rr, low, (q) => railY(q) - 0.05, 20);
+    if (last) crossed(guard, last, b, rr, low, (q) => railY(q) - 0.05, 40);
     last = b;
   }
   // On the wall side a round handrail, returned to the stone at both ends and on a stub every few steps between

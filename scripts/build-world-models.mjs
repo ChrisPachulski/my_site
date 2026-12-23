@@ -20,6 +20,7 @@ const SRC = path.join(ROOT, 'world-models');
 const OUT = path.join(ROOT, 'public', 'world', 'models');
 const BUDGET = { propBytes: 300 * 1024, propTris: 12000, allBytes: 2.5 * 1024 * 1024, allTris: 90000 };
 const NAMES = /^(made|lit-[a-z][a-zA-Z0-9]*)$/;
+const ROOM_NAMES = /^stone-[a-z][a-zA-Z0-9]*$/;                         // room/: the room paints its carved parts itself (order.js)
 const EXTENSIONS = ['KHR_mesh_quantization'];                             // places in 16 bits: three reads them as they are
 
 function blender() {
@@ -47,7 +48,7 @@ function darkest(json, bin, index) {
 
 // The glTF's JSON chunk and what it declares, for the checks. The shade: a made primitive must be darker
 // than white somewhere; a lit-<key> one is drawn unlit (rig.lit) and carries none.
-function inspect(file) {
+function inspect(file, room = false) {
   const buf = readFileSync(file);
   if (buf.readUInt32LE(0) !== 0x46546c67) throw new Error('not a binary glTF');
   const end = 20 + buf.readUInt32LE(12);
@@ -72,7 +73,7 @@ function inspect(file) {
       tris += (count / 3) * sides;
     }
   }
-  for (const m of json.materials ?? []) if (!NAMES.test(m.name)) problems.push('material ' + JSON.stringify(m.name) + ' is not made or lit-<key>');
+  for (const m of json.materials ?? []) if (!(room ? ROOM_NAMES : NAMES).test(m.name)) problems.push('material ' + JSON.stringify(m.name) + (room ? ' is not stone-<key>' : ' is not made or lit-<key>'));
   return { tris, problems, materials: (json.materials ?? []).map((m) => m.name) };
 }
 
@@ -104,7 +105,7 @@ for (const prop of run) {
     if (!lines.some((l) => l.startsWith('FAILED'))) console.log(lines.filter(Boolean).slice(-12).map((l) => '  ' + l).join('\n'));
     continue;
   }
-  const got = inspect(out);
+  const got = inspect(out, prop.startsWith('room/'));
   const bytes = statSync(out).size;
   console.log(prop + ': ' + got.tris + ' triangles, ' + (bytes / 1024).toFixed(1) + ' kB, materials ' + got.materials.join(' ') + ' (' + ((Date.now() - started) / 1000).toFixed(1) + ' s)');
   for (const p of got.problems) { failed += 1; console.log('FAILED: ' + prop + ': ' + p); }

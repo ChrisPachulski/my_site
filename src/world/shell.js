@@ -303,14 +303,15 @@ export function buildShell(ctx) {
   };
   // The order's stone: the wall's halo rises over the plinths and portals as it does the wall.
   // Drawn from both sides: the carving's leaves are single sheets. fine(): mould.js.
-  const orderStone = { ao: true, grain, footAo, halo: { color: violet, strength: L.halo * 0.8, height: L.haloHeight } };
+  // The order's shafts, mouldings and slabs are whole pieces: the wall's bed joint is not drawn through them (beds).
+  const orderStone = { ao: true, grain, footAo, beds: 0, halo: { color: violet, strength: L.halo * 0.8, height: L.haloHeight } };
   const orderMat = fine(stone(p.stone.trim, { ...orderStone, side: THREE.DoubleSide }));
   // The dome: the cove light on the cornice washes up into the lowest coffers and falls off;
   // the aurora tints the collar and the upper rings.
   const cove = { color: violet, strength: L.cove, height: L.coveHeight, base: ROOM.cornice.y };
   const aurora = { color: mix(p.role.cryo, violet, 0.5), strength: L.auroraTint, height: 1.4, top: ROOM.oculus.y };
   const day = mode === 'day';
-  const insetMat = marble(...(day ? ['#e6dcc4', '#a98f6c', 0.6] : ['oklch(0.31 0.018 288)', 'oklch(0.47 0.05 294)', 0.5]), { ...orderStone, relief: 0, rough: 0.41, env: 1.35 });
+  const insetMat = marble(...(day ? ['#e6dcc4', '#a98f6c', 0.6] : ['oklch(0.265 0.03 290)', 'oklch(0.52 0.07 294)', 0.8]), { ...orderStone, relief: 0, rough: day ? 0.41 : 0.64, env: day ? 1.35 : 0.7 });
   const bronzeMat = bronze(mode);
   const domeMat = fine(stone(p.stone.dome, { side: THREE.DoubleSide, rough: 0.95, ao: true, shade: true, grain, halo: cove, halo2: aurora }));
   const slot = lit(violet, L.slot);
@@ -512,8 +513,9 @@ export function buildShell(ctx) {
   const railTop = G.first + G.rail + 0.014;
   const down = [];
   for (let b = S.from; b < S.to; b += 0.5) down.push(b);
-  thread(parts.trace, 'stair-trace', [...down, S.to].map((b) => at(b, S.edge + 0.06, Math.min(lineY(b) + rise + 0.9, railTop))), 0.006, 160, traceMat);
-  thread(parts.trace, 'rail-trace', samples.map((b) => at(b, galleryInner(b) + 0.06, galleryY(b) + G.rail + 0.014)), 0.006, 300, traceMat);
+  // By night only: by day the rails are their own bronze, and a coloured line on them reads as a stray one.
+  if (!day) thread(parts.trace, 'stair-trace', [...down, S.to].map((b) => at(b, S.edge + 0.06, Math.min(lineY(b) + rise + 0.9, railTop))), 0.006, 160, traceMat);
+  if (!day) thread(parts.trace, 'rail-trace', samples.map((b) => at(b, galleryInner(b) + 0.06, galleryY(b) + G.rail + 0.014)), 0.006, 300, traceMat);
 
   // The coffered dome: five rings of 32 stepped coffers between the springing and the collar,
   // the plain bands faceted on the same 32 (pantheon.js).

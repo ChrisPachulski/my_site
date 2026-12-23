@@ -653,7 +653,8 @@ export function stone(css, o = {}) {
   });
   const big = (o.grain ?? 0) > 0 || !!o.joints;                      // a face of the room itself, not a prop
   const plain = big && !o.joints && !o.ao && !o.shade;               // a lining: the door's reveal
-  const beds = o.beds ?? ((o.footAo && !o.joints) || plain ? 1.6 : 0);
+  const bedded = (o.footAo && !o.joints) || plain;                    // it stands before the coursed wall
+  const beds = o.beds ?? (bedded ? 1.6 : 0);
   const smooth = Math.min(1, Math.max(0.25, (rough - 0.15) / 0.4));  // what is polished or glazed shows less of its bed
   const uniforms = {
     sbWhich: { value: new THREE.Vector4(...f.map) },
@@ -661,7 +662,7 @@ export function stone(css, o = {}) {
     sbTile: { value: new THREE.Vector2(...(o.tile ?? f.tile)) },
     sbUpright: { value: o.upright ? 1 : 0 },
     sbAmp: { value: (o.amp ?? f.amp) * (o.finish ? 1 : smooth) },
-    sbPit: { value: f === FINISH.travertine && big ? (o.joints ? 1 : beds ? 0.8 : 0) : 0 },
+    sbPit: { value: f === FINISH.travertine && big ? (o.joints ? 1 : bedded ? 0.8 : 0) : 0 },
     sbWarm: { value: o.finish === 'bronze' ? 0 : 0.6 },
     sbHigh: { value: o.high ?? f.high },
     sbWrap: { value: WRAP[o.wrap ?? (o.shade ? 'dome' : o.joints)] ?? 0 },
