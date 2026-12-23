@@ -5,7 +5,8 @@ its dragons and animal folk After hours. Headless Blender scripts are the source
 the `.glb` files are built artefacts. The method is the room's (`world-models/README.md`,
 `world-models/kit.py`), and this folder stands on that kit without changing it.
 
-`DETAIL-SPEC.md` beside this file says what is modelled, what it measures and what is not done.
+`DETAIL-SPEC.md` beside this file is the boards' own specification: what is modelled for them, what it measures and what is not done.
+What the site shows of the town is made by the same scripts, and by the ones under "What the site loads".
 
 ## Commands
 
@@ -21,9 +22,45 @@ From the repo root, with Blender 5.2 (`blender --background --python FILE -- ARG
 - `--resume` on `boards.py` skips boards already on disk.
 - The builds are deterministic: the same scripts give the same geometry.
 
-- What the site loads is `export_site.py` (run by `node scripts/build-village-models.mjs`): the forecourt slice, three files, format at
-  the top of the script. `export.py` and `export_instanced.py` are not used by the site.
+- `export.py` and `export_instanced.py` are not used by the site.
 - `boards.py` needs `cv2` for its bloom, which Blender's own Python lacks.
+
+## What the site loads
+
+`export_site.py` writes the forecourt slice, from the repo root by `node scripts/build-village-models.mjs` (`--check` runs only its checks):
+`town-shell.glb`, which never changes, and `town-day.glb` and `town-night.glb`, a register's dressing, lamps and figures. The format is at the top of the
+script; `src/world/README.md` ("The village") says what the site does with it.
+
+    blender --background --python world-models/town/export_site.py -- --layers shell --out DIR    # one of the three
+    blender --background --python world-models/town/export_site.py -- --cast --out DIR            # the figures again, in files that are there
+
+It works at the boards' level of detail, leaves out what nobody in the piazza can see, and moves a few things (`CLOSED`, `civic.RING`, `left_out()`).
+`--cast` leaves everything but the figures byte for byte as it was. A whole build is not byte for byte the same as the last one.
+
+| File | What it makes for the site |
+|---|---|
+| `forecourt.py` | The cast: who stands where in each register, their pose, and the work they do over and over. By Office hours seven Romans and three dachshunds; after hours seven animal folk and the wyrmling. |
+| `people.py` | A person: body, hands reached to what they work at, tunic, toga, cloak, apron, made in the pose they hold. |
+| `heads.py` | Heads: the Romans', and cat, boar, mouse, badger, raccoon and fox. |
+| `companions.py` | The dachshunds (`COATS` is the one place their coats are set) and the wyrmling. |
+| `sculpt.py` | What those are sculpted with: solids as distance fields, blended and carved, then skinned (`mould()`) with normals from the solid itself. The lion's mask and the olive's bole are made with it too. |
+| `flora.py` | The trees. See below. |
+| `detail.py` | What use and time have put on the forecourt: shop goods, climbers, strings of lamps, the porch's carving, the lion's mask on each face of the basin (`lion()`), weeds, and the twigs and grass under the trees. |
+| `detail_maps.py` | `src/world/village/detail.webp`: six small tiling maps from CC0 scans. |
+
+`cast.py` and `cast_place.py` are the boards' cast. The site takes the eagle, the great dragon and the hoard's drake from them as they stand.
+
+### Trees
+
+A cypress, a stone pine or an olive is a crown, its wood, and leaves over the crown:
+
+- the crown is a solid: a cypress is fourteen upright flames pressed into one, a pine a pad of needles on each of eight limbs, an olive rounded masses at the ends of its boughs;
+- the wood is grown to meet it: `bole()` for a trunk with ridges and a foot of roots, `limb()` for what leaves it. The olive's bole is several stems wound together, with its boughs grown out of it;
+- `sow()` sets cards over the crown's skin and gives them as one mesh, a `Leafage`: each corner has the crown's normal, how deep in the crown it is, and its card's number. The site's shader
+  cuts the leaves out (`src/world/village/finish.js`, `CUTOUT`).
+
+`export_site.py` makes one young tree of each kind, and the old olive by the library, and lays it whole wherever `layout.py` has one, turned and sized. So a tree by the paving and one at the wall are the
+same tree, and another costs a visitor about a hundred bytes, but its triangles count toward the builder's limit each time. At the web's level of detail a tree is a plain lump.
 
 ## Rules a model follows
 
@@ -32,7 +69,7 @@ From the repo root, with Blender 5.2 (`blender --background --python FILE -- ARG
 - Three layers: `shell` (never changes), `day`, `night`. Put a piece in a register's layer only if
   that register alone has it. Collision, paths and cameras are authored against `shell`.
 - Materials are `stone-<key>` or `lit-<key>` from `palette.py`. A key not in that table fails the build.
-- Every piece is a closed solid of one material. No textures, no UVs, no text.
+- Every piece is a closed solid of one material, but for the cards that leaves, grass, fire and falling water are cut from. No textures, no UVs, no text.
 - A generator reads `tkit.web()` wherever it repeats something small (tiles, slates, flutes,
   lattices, studs) and makes fewer, larger ones at the web level. The silhouette does not change.
 - Seeds go through `tkit.rng()` and `tkit.h()`, never Python's `hash()`.
@@ -46,8 +83,13 @@ One entry in `layout.HOUSES`:
 A bay is `{'kind': 'arch' | 'door' | 'round' | 'window' | 'blank'}`. Options are `buildings.house()`'s
 keywords: `plaster`, `floors`, `day_roof`, `night_roof`, `awnings`, `dormers`, `chimneys`, `jet`.
 
-## Adding one of the cast
+## Adding one of the boards' cast
 
 `cast.biped(name, species=..., dress=..., cloth=..., hat=..., ...)` gives a `Rig`; `rig.pose(POSE)`
 gives a `Model`. `cast_place.pair(M, day, night)` puts two occupants on one spot. A figure's parts
 are each bound to one bone, so any pose is a rotation a bone.
+
+## Adding one of the site's figures
+
+A function in `forecourt.py` that makes a `Person`, sets its pose, reaches its hands (`rests()`, `both_ends()`) and dresses it (`person()`), and an entry in `DAY` or `NIGHT`
+with the stand it takes. `src/world/village/plan.js` must have the same figure in `CAST` at the same place, and `posts.js` what it opens; `tests/unit/village.test.mjs` holds them together.

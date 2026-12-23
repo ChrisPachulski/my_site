@@ -665,18 +665,19 @@ requests), `tests/e2e/door.spec.js`, `tests/unit/door.test.mjs`; `node scripts/s
 ## The village
 
 Outside the south door, in walk mode only, is a forecourt: the Workshop's front and porch, the steps,
-a piazza with a fountain, the houses round it, and people. By day it is Roman; after hours the same plan
-is kept by animal folk, a wyrmling and the dragon on the roof. It is `src/world/village/`, a chunk of its own that
+a piazza with a fountain, the houses round it, and people. By day it is Roman, with three dachshunds by the steps; after hours the same plan
+is kept by animal folk, a wyrmling and the dragon on the roof. Its people, and many of its things, each open a piece of writing. It is `src/world/village/`, a chunk of its own that
 `walk.js` fetches, with its models, the first time walk mode is entered. The page without walk mode asks for none of it; its door shows
 a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 
 | File | What it does |
 |---|---|
-| `plan.js` | The plan as plain data: the ground, the columns, what stands in the way, the inlaid line, the cast. Node, the checks and the engine read the same numbers; the models are built from `world-models/town/layout.py`, and the two must agree. |
+| `plan.js` | The plan as plain data: the ground, the columns, what stands in the way, the inlaid line, the cast (`CAST`), and the things that can be asked (`THINGS`). Node, the checks and the engine read the same numbers; the models are built from `world-models/town/layout.py`, and the two must agree. |
 | `paint.js` | `TOWN`: what each of the town's materials is painted with, per register. `PAINT`, `GLOW` and `TUNED` are the backdrop's. The lights' colours and strengths. |
 | `index.js` | `createVillage(engine)`: builds a register's village (`build`), drives its frames, and answers what the centre of the view is on. |
 | `ground.js` | Where one may stand: the clearance to the nearest solid thing, computed from the plan, the height underfoot, and the way round. No three, no DOM. |
-| `companion.js` | What the dog, or the wyrmling, is doing. No three, no DOM. |
+| `posts.js` | `POSTS`: which piece of writing each figure and thing opens; `placeSign()`: where its sign stands in the view. No three, no DOM. |
+| `companion.js` | What the lead dachshund and its two friends, or the wyrmling, are doing. No three, no DOM. |
 | `batch.js`, `material.js` | The geometry made once, gathered into a few meshes and painted on its vertices; the pieces laid many times (tiles, slates, slabs, dentils, columns, leaves), instanced; and the one material that draws them all. |
 | `finish.js` | What each surface is made of, as shader source: `FINISH`, one per kind (slab, plaster, drum, wood, leaf and so on). See Surfaces. |
 | `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
@@ -732,7 +733,10 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
 - after hours the paving is wet (`MIRROR`): it shows the sky, the rows' lit windows and every lantern, from their places and not from a second render;
 - leaves, grass and the far trees are plain cards with their shape cut out in the shader (`CUTOUT`, the material's `o.cut`), their edges smoothed
   by the canvas's own samples where it has them. A leaf thinner than a pixel runs together with its neighbour, so there are fewer and larger ones
-  further off. `batch.js` lays each tree's cards two to four times over (`AGAIN`), which costs nothing to fetch;
+  further off, and past that the whole tuft. `batch.js` lays scrub, pots and grass two to four times over (`AGAIN`), which costs nothing to fetch;
+- a tree's leaves are one mesh, laid whole at each tree of its kind (`o.sown`). They are sculpted as a crown (`flora.py`, `sow()`): a card takes the light by the
+  crown's normal there and not its own, is darker the deeper it sits, and `leaves()` in `batch.js` sets one or two more beside it as the mesh is made. The shadow map takes cards whole, so a
+  leaf looks for its shade 0.4 m out from the crown;
 - fire and falling water are cards laid over what is behind them (`o.soft`), after everything solid and into no shadow map;
 - figures (`VL_PARTS`) keep the plain finishes they had, and have none of `finish.js`'s variables.
 
@@ -741,36 +745,41 @@ The small modelled things (goods in the shops, shrines, climbers, lamps on strin
 **Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
 second at rest; none while the tab is hidden. Inside with the door out of the frame, only the breath draws.
 
-**People.** Aim at a keeper within 7 m: the HUD says "Ask", and their project's own title question shows over them, drawn
-from `src/content`. F or a click opens the portfolio section as the docked panel with that project's case study open, and
-the keeper counts as met. Aim at the companion, up to 30 m off: "Call". It follows 2 m behind and to one side; when the
+**People and things.** Aim at one of the cast within 7 m ("Ask"), or at a thing ("Read": the tables, the forge, the oven, the stalls, the
+library, the fountain, the benches, the braziers and the rest of `THINGS`; a few can be read from further off, the eagle and the dragon on the roof from across the piazza).
+A sign shows the title of its post, whole inside the view, over the thing or beside it. F or a click opens that post in the
+page's own reader, at its own address; Escape closes it and gives the visitor back the spot they stood on and the way they looked. `POSTS` is the one place that says which opens what, and
+every slug in it is in the catalogue. Opening a keeper's post counts them as met.
+
+**The companion.** Aim at it, up to 30 m off: "Call". By day it is the first of three dachshunds, and the other two go where it goes, settling near it
+and clear of each other; after hours the wyrmling comes alone. It follows 2 m behind and to one side; when the
 visitor stands for 2 s it leads to the nearest keeper not yet met, stops 2 m short and looks back. F again, at it or at nothing
 outdoors, and it sits and stays. It waits on the porch while the visitor is in the room.
 
 **Models.** Four files in `public/world/village/`, built by `node scripts/build-village-models.mjs` (`--check` runs only its checks):
-- `town-shell.glb`, `town-day.glb`, `town-night.glb`, from `world-models/town/export_site.py`: masonry that never changes, and each
-  register's dressing, lamps and occupants. The Workshop and its forecourt are at the storyboard's level of detail, the houses at the
-  web's. A visitor fetches the shell and the register on screen; the other register's file comes when it is first built.
+- `town-shell.glb`, `town-day.glb`, `town-night.glb`, from `world-models/town/export_site.py`: masonry, trees and the ground, which never change, and each
+  register's dressing, lamps and occupants, all at the storyboard's level of detail. The figures are sculpted (`people.py`, `heads.py`, `companions.py`, on `sculpt.py`), and
+  `export_site.py -- --cast` makes them again alone, leaving the rest of the file as it was. A visitor fetches the shell and the register on screen; the other register's file comes when it is first built.
 - `backdrop.glb`, from `world-models/village/arch/backdrop.py`: the wall, the hills and the aqueduct. Every range stays within 330 m of the
   piazza: the room's stars stand 380 m from the room, and shone through the hills that were past them.
 
 The format is at the top of `export_site.py`. In short: a piece laid three times or more is in the file once with a list of where it stands;
 positions are 16 bit and normals 8; an index list is stored as steps, which gzip packs to a third, so another viewer shows these files
-scrambled. `COLOR_0` holds the crevice shade, how much sky the spot sees, the piece's own tone, and a figure's bone.
+scrambled. `COLOR_0` holds the crevice shade, how much sky the spot sees, the piece's own tone, and a fourth number: a figure's bone, the way a board's grain runs, or
+which corner of which card a leaf is.
 A build gzips them beside the room's (`vite.config.js`), and the head guess does not preload them.
 
 **Checks**, against a dev server (`npx vite --port 5191 --strictPort`), which has `window.__village` and `window.__walk`:
-- `node scripts/check-village.mjs`: both registers, 43 checks each: what a page load asks for, the walk out by keys and back,
-  what stops the visitor, the companion, the keepers, a register switch outdoors, frames at rest, leaving.
-- `node scripts/shoot-village.mjs <dir>`: twelve stands in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
-  triangles, for a person to judge. Its `look-back` stands where the storyboard's board 04 does.
-- `tests/unit/village.test.mjs`: the ground and the companion, and that the models' figures stand where the plan has them, in node.
+- `node scripts/check-village.mjs`: both registers, 71 checks each: what a page load asks for, the walk out by keys and back,
+  what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving.
+- `node scripts/shoot-village.mjs <dir>`: twenty-two stands (two of them in one register only) at 2576 x 1079 and 1440 x 900, with draw calls and
+  triangles, for a person to judge. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
+- `tests/unit/village.test.mjs`: the ground and the companion, and that the models' figures stand where the plan has them, and that every figure and thing has a post, in node.
 
-Measured on the dev server, 2026-12-22, at 2576 x 1079, from `look-back`: 187 draw calls and 765,927 triangles by day, 165 and
-736,923 after hours, the room in the doorway included; with the room out of view, 31 to 51 calls. The still geometry is 44 meshes by day
-and 43 by night, and takes 6 textures, the two of detail maps and the table of random numbers among them. Gzipped, a visitor by day fetches
-1,793 kB, after hours 1,900 kB (271 kB of either is `detail.webp`), and both registers 2,307 kB. The builder's limits: 2,000,000 bytes for one
-register, 300,000 for the maps, and 600,000 triangles as the files lay them. By day that last is 45 triangles away. The card draws more, 653,203
+Measured on the dev server, 2026-12-22, from `look-back` by day: 188 draw calls and 832,426 triangles, the room in the doorway included. The still geometry is 47 meshes by day
+and 46 by night, and takes 6 textures, the two of detail maps and the table of random numbers among them. Gzipped, a visitor by day fetches
+2,031 kB, after hours 2,105 kB (271 kB of either is `detail.webp`), and both registers 2,753 kB. The builder's limits: 2,400,000 bytes (2,344 kB) for one
+register, 300,000 for the maps, and 700,000 triangles as the files lay them: 695,230 by day, 652,348 after hours. The card draws more, 727,682 still
 by day, because `batch.js` lays the leaves again.
 
 ## Sign textures and memory
