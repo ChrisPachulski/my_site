@@ -293,8 +293,8 @@ def stone_pine(h=11.0, seed=0):
     crown = ruffled(sculpt.blend(0.16, *pads), 0.11, 0.70, tkit.h(seed))
     trunk = sculpt.blend(0.17, *grown)
     trunk = trunk.shifted(lambda P: 0.018 * sculpt.noise(P * np.array([1, 0.30, 1], dtype=np.float32), 0.16, 5) + 0.012 * sculpt.noise(P * np.array([1, 0.45, 1], dtype=np.float32), 0.07, 9))      # plates of bark, long ones
-    m.add('stone-needle-pine', sow(crown.shifted(lambda P: np.full(len(P), 0.26, dtype=np.float32)), 260, lambda p: 0.84, lambda P, N: N * [0.5, 0.2, 0.5] + np.array([0, 0.45, 0]), wide=1.25, seed=('pine-in', seed), step=0.22, reach=0.40, sink=0.10, swing=80))      # what is behind the needles is more of them, larger and dark
-    m.add('stone-needle-pine', sow(crown, 900, lambda p: 0.53, lambda P, N: N * [0.62, 0.35, 0.62] + np.array([0, 0.72, 0]), wide=1.12, seed=('pine', seed), step=0.18, reach=0.55, sink=0.24, swing=75, keep=lambda P, N: np.clip(0.92 + 0.55 * N[:, 1], 0.62, 1.0)))
+    m.add('stone-needle-pine', sow(crown.shifted(lambda P: np.full(len(P), 0.40, dtype=np.float32)), 260, lambda p: 0.66, lambda P, N: N * [0.5, 0.2, 0.5] + np.array([0, 0.45, 0]), wide=1.75, seed=('pine-in', seed), step=0.22, reach=0.40, sink=0.10, swing=80))      # what is behind the needles is more of them, larger and dark
+    m.add('stone-needle-pine', sow(crown, 900, lambda p: 0.48, lambda P, N: N * [0.62, 0.35, 0.62] + np.array([0, 0.72, 0]), wide=1.28, seed=('pine', seed), step=0.18, reach=0.55, sink=0.13, swing=62, keep=lambda P, N: np.clip(0.92 + 0.55 * N[:, 1], 0.62, 1.0)))
     m.add('stone-bark', sculpt.mould(trunk, 0.058, 2500))
     m.add('stone-bark', tkit.merge(twigs))
     return m
