@@ -1,0 +1,275 @@
+// What is too far off to walk to: the mountains, in both registers, and by day the clouds and the air. Each is painted once by the
+// card, when a register is built, into a panorama laid out by bearing and height, and a frame reads it back with one look a pixel: so a
+// cloud may be marched through and a mountain worn by water, and a frame pays for neither. Nothing of it is fetched.
+//
+//   ranges(ctx, table, sun, pace)   the mountains: { mesh, dispose }
+//   clouds(ctx, table, sun, pace)   by day, cloud and air over the room's sky (sky.js): { mesh, dispose }
+//
+// table: index.js randoms(). pace: awaited between strips of a panorama, so the painting is shared out over the build.
+// Both are looked up by the way a pixel is seen, not by where it lies on its mesh: they stand as far off from the wall as from the piazza.
+import { TABLED } from './finish.js';
+
+const TAU = Math.PI * 2;
+const RANGES = { width: 8192, height: 640, low: -0.026, high: 0.300, strips: 16 };      // radians up from level: what the strip holds
+const CLOUDS = { width: 4096, height: 1024, strips: 32 };
+const glsl = (v) => (Number.isInteger(v) ? v + '.0' : String(v));
+
+// Value noise with its slope, worked out in full: the card's own blending of a table has too few steps for a hillside.
+const TERRAIN = `
+uniform sampler2D vlTable;
+float at(ivec2 p) { return texelFetch(vlTable, p & 255, 0).r; }
+vec3 noised(vec2 x) {
+  ivec2 i = ivec2(floor(x)); vec2 f = fract(x);
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); vec2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+  float a = at(i), b = at(i + ivec2(1, 0)), c = at(i + ivec2(0, 1)), d = at(i + ivec2(1, 1));
+  return vec3(a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y, du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx));
+}
+const mat2 TURN = mat2(0.8, -0.6, 0.6, 0.8);
+// Kilometres up, at p kilometres from the piazza. Steep ground takes less of the finer noise, so ridges stay sharp and valleys fill.
+float land(vec2 p, int octaves) {
+  float r = length(p);
+  if (r < 2.4) return 0.0;
+  vec2 q = p * 0.42 + vec2(11.3, 4.7);
+  q += 0.55 * (vec2(noised(q * 0.7).x, noised(q * 0.7 + 17.0).x) - 0.5);
+  float sum = 0.0, amp = 1.0; vec2 slope = vec2(0.0);
+  for (int i = 0; i < octaves; i++) {
+    vec3 n = noised(q);
+    if (i < 3) { float s = 1.0 - sqrt((2.0 * n.x - 1.0) * (2.0 * n.x - 1.0) + 0.012); sum += amp * mix(n.x, s, 0.40); slope += n.yz * amp * 0.45; }
+    else { slope += n.yz * amp * 1.2; sum += amp * 0.62 * (n.x - 0.30) / (1.0 + dot(slope, slope) * 0.8); }
+    amp *= i < 3 ? 0.42 : 0.48; q = TURN * q * 2.03 + 3.7;
+  }
+  float mass = noised(p * 0.105 + vec2(5.2, 23.1)).x;                    // where the ranges stand high, and where the country opens
+  float mass2 = noised(p * 0.072 + vec2(41.7, 9.4)).x;
+  float near = smoothstep(2.8, 7.4, r) * (1.0 - 0.5 * smoothstep(7.6, 10.5, r)) * mix(0.16, 1.0, smoothstep(0.22, 0.78, mass));
+  float back = smoothstep(9.5, 16.5, r) * mix(0.55, 1.15, smoothstep(0.2, 0.8, mass2));
+  return max(0.0, sum - 0.30) * (1.45 * near + 2.55 * back);
+}`;
+
+// A panorama's target, and a quad or a mesh drawn into it a strip at a time.
+function panorama({ THREE }, { width, height }, depth) {
+  return new THREE.WebGLRenderTarget(width, height, { depthBuffer: depth, colorSpace: 'srgb', generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: 1000 });      // three's RepeatWrapping
+}
+async function paint({ THREE, renderer }, target, mesh, strips, pace, each) {
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera();
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  const color = new THREE.Color();
+  for (let i = 0; i < strips; i += 1) {
+    each(i);
+    const was = { target: renderer.getRenderTarget(), auto: renderer.autoClear, alpha: renderer.getClearAlpha() };
+    renderer.getClearColor(color);
+    renderer.autoClear = false;
+    renderer.setRenderTarget(target);
+    if (!i) {
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+    }
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(was.target);
+    renderer.autoClear = was.auto;
+    renderer.setClearColor(color, was.alpha);
+    await pace();
+  }
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+}
+
+export async function ranges(ctx, table, sun, pace) {
+  const { THREE, mode, renderer } = ctx;
+  const day = mode === 'day';
+  const size = { ...RANGES, width: Math.min(RANGES.width, renderer.capabilities.maxTextureSize) };
+  const target = panorama(ctx, size, true);
+  // One strip's ground, near to far, set out by the vertex shader: [across, out], 0 to 1 each.
+  const [across, out] = [160, 220];
+  const P = new Float32Array((across + 1) * (out + 1) * 3);
+  const I = new Uint32Array(across * out * 6);
+  for (let j = 0, v = 0; j <= out; j += 1) for (let i = 0; i <= across; i += 1, v += 1) P.set([i / across, j / out, 0], v * 3);
+  for (let j = 0, k = 0; j < out; j += 1) for (let i = 0; i < across; i += 1, k += 6) {
+    const a = j * (across + 1) + i;
+    I.set([a, a + 1, a + across + 2, a, a + across + 2, a + across + 1], k);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  g.setIndex(new THREE.BufferAttribute(I, 1));
+  // The light on them comes in lower than the sun's own, which stands so high at this hour that a mountain has no shaded side.
+  const low = sun.clone();
+  low.y = Math.min(low.y, 0.62 * Math.hypot(low.x, low.z));
+  const strip = { value: new THREE.Vector2() };
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { vlTable: { value: table.texture }, strip, sun: { value: low.normalize() } },
+    vertexShader: `uniform vec2 strip; varying vec3 vAt;${TERRAIN}
+void main() {
+  float a = (strip.x + position.x * strip.y) * ${glsl(TAU)} - ${glsl(Math.PI)};
+  float r = 2.4 * pow(24.0 / 2.4, position.y);
+  vec2 p = vec2(sin(a), cos(a)) * r;
+  float h = land(p, 7) - 0.0000785 * r * r;                             // and the world is round
+  vAt = vec3(p.x, h, p.y);
+  float up = atan(h - 0.004, r);
+  gl_Position = vec4((strip.x + position.x * strip.y) * 2.0 - 1.0, (up - ${glsl(size.low)}) / ${glsl(size.high - size.low)} * 2.0 - 1.0, position.y * 1.9 - 0.95, 1.0);
+}`,
+    fragmentShader: `uniform vec3 sun; varying vec3 vAt;${TERRAIN}
+float soft(vec2 p) { return 0.55 * noised(p).x + 0.29 * noised(p * 2.1 + 3.1).x + 0.16 * noised(p * 4.3 + 9.2).x; }
+void main() {
+  vec2 p = vAt.xz; float r = length(p);
+  float e = 0.0045 * r / 3.0;
+  float h = land(p, 10);
+  vec3 n = normalize(vec3(h - land(p + vec2(e, 0.0), 10), e, h - land(p + vec2(0.0, e), 10)));
+  float lit = max(dot(n, sun), 0.0);
+  float shut = 0.0;                                                      // the next spur's shadow
+  for (int i = 1; i <= 7; i++) { float s = 0.055 * float(i * i) * 0.55 + 0.04; vec3 q = vec3(p.x, h, p.y) + sun * s; shut = max(shut, smoothstep(0.0, 0.10 + 0.05 * s, (land(q.xz, 6) - q.y))); }
+  lit *= 1.0 - 0.85 * shut;
+  float hollow = clamp((land(p + vec2(0.16, 0.0), 5) + land(p - vec2(0.16, 0.0), 5) + land(p + vec2(0.0, 0.16), 5) + land(p - vec2(0.0, 0.16), 5) - 4.0 * h) * 2.6, -0.5, 1.0);
+  float steep = 1.0 - n.y;
+  float patch_ = soft(p * 3.1); float fine = soft(p * 14.0);
+  // Woods in the folds and on the lower slopes, thin turf over them, bare limestone where it is steep or high.
+  vec3 wood = vec3(0.060, 0.088, 0.036) * (0.7 + 0.6 * fine);
+  vec3 turf = mix(vec3(0.190, 0.185, 0.080), vec3(0.255, 0.215, 0.115), patch_);
+  vec3 rock = mix(vec3(0.27, 0.25, 0.21), vec3(0.36, 0.335, 0.29), fine);
+  float high = h + 0.35 * (patch_ - 0.5);
+  vec3 c = mix(wood, turf, smoothstep(0.42, 0.62, patch_ + 0.32 * smoothstep(0.35, 1.0, high) - 0.45 * hollow - 0.10));
+  c = mix(c, rock, clamp(smoothstep(0.30, 0.55, steep + 0.30 * (fine - 0.5)) * smoothstep(0.25, 0.75, high) + 0.75 * smoothstep(1.25, 1.75, high + 0.3 * (fine - 0.5)), 0.0, 1.0));
+  c *= 1.0 - 0.45 * clamp(hollow, 0.0, 1.0);
+  float d = r;
+${day ? `  float shade = mix(0.66, 1.0, smoothstep(0.34, 0.60, soft(p * 0.30 + 8.0)));                 // clouds over some of them
+  c *= vec3(2.65, 2.48, 2.12) * lit * shade + vec3(0.36, 0.47, 0.66) * (0.55 + 0.45 * n.y);
+  float facing = 0.5 + 0.5 * dot(normalize(vec2(p)), normalize(sun.xz));
+  vec3 air = mix(vec3(0.215, 0.365, 0.660), vec3(0.36, 0.48, 0.68), 0.55 * facing * facing);
+  float thick = 1.0 - exp(-(d - 1.2) * mix(0.180, 0.128, smoothstep(0.05, 1.5, h)));
+  c = mix(c, air, clamp(thick, 0.0, 0.93));
+  c = mix(c, vec3(0.50, 0.60, 0.72), 0.55 * exp(-max(h, 0.0) * 7.0) * smoothstep(3.0, 8.0, d));                              // haze lies in the valleys` : `  c = mix(c, vec3(dot(c, vec3(0.33))), 0.6) * (vec3(0.085, 0.100, 0.270) * lit * 1.5 + vec3(0.034, 0.028, 0.105) * (0.5 + 0.5 * n.y));
+  float thick = 1.0 - exp(-(d - 1.2) * mix(0.105, 0.060, smoothstep(0.05, 1.5, h)));
+  c = mix(c, vec3(0.0165, 0.0145, 0.0560), clamp(thick, 0.0, 0.92));
+  c = mix(c, vec3(0.034, 0.026, 0.085), 0.7 * exp(-max(h, 0.0) * 6.0) * smoothstep(3.0, 8.0, d));`}
+  gl_FragColor = vec4(c, 1.0);
+}`,
+    toneMapped: false, fog: false, side: THREE.DoubleSide,
+  }));
+  await paint(ctx, target, mesh, size.strips, pace, (i) => strip.value.set(i / size.strips, 1 / size.strips));
+
+  // Round the hills and inside the stars, which stand 380 m from the room.
+  const wall = new THREE.CylinderGeometry(308, 308, 190, 64, 1, true);
+  wall.translate(0, 65, 50);
+  const far = new THREE.Mesh(wall, new THREE.ShaderMaterial({
+    uniforms: { far: { value: target.texture } },
+    vertexShader: 'varying vec3 vWay; void main() { vWay = position - cameraPosition; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D far; varying vec3 vWay;
+void main() {
+  float up = atan(vWay.y, length(vWay.xz));
+  if (up > ${glsl(size.high)}) discard;
+  vec4 c = textureLod(far, vec2(atan(vWay.x, vWay.z) / ${glsl(TAU)} + 0.5, clamp((up - ${glsl(size.low)}) / ${glsl(size.high - size.low)}, 0.03, 0.999)), 0.0);
+  if (c.a < 0.03) discard;
+  gl_FragColor = vec4(c.rgb / c.a, c.a);
+  #include <colorspace_fragment>
+  gl_FragColor.rgb += (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) - 0.5) / 200.0;
+}`,
+    blending: 5, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201,      // three's CustomBlending, SrcAlphaFactor and OneMinusSrcAlphaFactor, which rig.js does not hand on
+    side: THREE.BackSide, toneMapped: false, fog: false,
+  }));
+  far.name = 'village-ranges';
+  far.renderOrder = -10.6;                                             // after the town, so only what is left pays for it, and before the stars
+  far.frustumCulled = false;
+  return { mesh: far, dispose: () => target.dispose() };
+}
+
+export async function clouds(ctx, table, sun, pace) {
+  const { THREE, renderer } = ctx;
+  const size = { ...CLOUDS, width: Math.min(CLOUDS.width, renderer.capabilities.maxTextureSize) };
+  const target = panorama(ctx, size, false);
+  const strip = { value: new THREE.Vector2() };
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    uniforms: { vlTable: { value: table.texture }, strip, sun: { value: sun.clone().normalize() } },
+    vertexShader: 'uniform vec2 strip; varying vec2 vAt; void main() { vAt = vec2(strip.x + (position.x + 0.5) * strip.y, position.y + 0.5); gl_Position = vec4(vAt * 2.0 - 1.0, 0.0, 1.0); }',
+    // Fair-weather cumulus, kilometres: flat feet at one height, heaped heads as high as the air under them rose, cut into lumps by folded
+    // noise. Marched from the piazza, and from each spot a little way toward the sun.
+    fragmentShader: `uniform vec3 sun; varying vec2 vAt;${TABLED}
+const float FEET = 1.45; const float TALL = 1.25;
+float rose(vec2 p) {                                                   // how hard the air rises: over nought there is cloud
+  vec2 w = p + 0.35 * (vec2(vlN2(p * 0.9), vlN2(p * 0.9 + 31.0)) - 0.5);
+  float a = vlN2(w * 0.43 + 3.7); float b = vlN2(w * 1.05 + 11.0); float c = vlN2(w * 2.6 + 5.0);
+  return (0.50 * a + 0.36 * b + 0.14 * c - 0.592) * 3.9 - 1.15 * exp(-dot(p, p) / 10.0);      // open sky overhead: a cloud straight above is a flat foot and nothing else
+}
+float lumps(vec3 p, int n) { float s = 0.0; float a = 0.5; for (int i = 0; i < n; i++) { s += a * abs(2.0 * vlNoise(p) - 1.0); p = p.zxy * 2.17 + 7.3; a *= 0.5; } return s; }
+float thick(vec3 p, float up, int n) {
+  float h = (p.y - FEET) / TALL;
+  if (h < 0.0 || h > 1.0) return 0.0;
+  float body = up - 1.15 * pow(h, 1.35);
+  if (body < -0.05) return 0.0;
+  body = body * 1.5 - (0.20 + 0.42 * smoothstep(0.0, 0.25, h)) * (0.78 - 1.25 * lumps(p * vec3(2.6, 3.0, 2.6), n)) ;
+  return clamp(body * 4.6, 0.0, 1.0) * smoothstep(0.0, 0.05, h);
+}
+void main() {
+  float a = vAt.x * ${glsl(TAU)} - ${glsl(Math.PI)}; float e = vAt.y * ${glsl(Math.PI / 2)};
+  vec3 d = vec3(sin(a) * cos(e), sin(e), cos(a) * cos(e));
+  float s0 = FEET / max(d.y, 0.022); float s1 = min((FEET + TALL) / max(d.y, 0.022), s0 + 16.0);
+  if (s0 > 46.0) { gl_FragColor = vec4(0.0); return; }
+  float jit = vlH(gl_FragCoord.xy);
+  float step_ = max(0.030, (s1 - s0) / 110.0);
+  float left = 1.0; vec3 sum = vec3(0.0); float way = 0.0; float seen = 0.0;
+  float s = s0 + step_ * jit;
+  float toward = dot(d, sun);
+  float gleam = 0.62 + 0.55 * pow(max(toward, 0.0), 8.0);
+  for (int i = 0; i < 130; i++) {
+    if (s > s1 || left < 0.02) break;
+    vec3 p = d * s;
+    float up = rose(p.xz);
+    if (up < -0.02) { s += step_ * 1.5; continue; }
+    float k = thick(p, up, 4);
+    if (k > 0.004) {
+      float over = 0.0; float t = 0.05;
+      for (int j = 0; j < 5; j++) { vec3 q = p + sun * t; over += thick(q, rose(q.xz), 2) * t * 0.75; t *= 1.75; }
+      float h = clamp((p.y - FEET) / TALL, 0.0, 1.0);
+      float direct = 0.80 * exp(-over * 9.0) + 0.24 * exp(-over * 1.8);
+      vec3 c = vec3(1.02, 0.975, 0.90) * direct * gleam * 1.18 + mix(vec3(0.285, 0.330, 0.405), vec3(0.44, 0.52, 0.63), smoothstep(0.0, 0.55, h)) * (0.62 + 0.38 * (1.0 - k));
+      float a_ = 1.0 - exp(-k * step_ * 26.0);
+      sum += left * a_ * c; way += left * a_ * s; seen += left * a_; left *= 1.0 - a_;
+    }
+    s += step_;
+  }
+  float cover = 1.0 - left;
+  if (seen > 0.0) { sum /= seen; way /= seen; }
+  float haze = 1.0 - exp(-way / 19.0);
+  sum = mix(sum, vec3(0.62, 0.70, 0.79), haze);
+  cover *= 1.0 - smoothstep(22.0, 44.0, way);
+  gl_FragColor = vec4(sum * cover, cover);
+}`.replace('void main()', 'float vlH(vec2 p) { return fract(52.9829 * fract(dot(p, vec2(0.06711, 0.00584)))); }\nvoid main()'),
+    depthTest: false, depthWrite: false, toneMapped: false, fog: false,
+  }));
+  await paint(ctx, target, quad, size.strips, pace, (i) => strip.value.set(i / size.strips, 1 / size.strips));
+
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 16, 0, TAU, 0, Math.PI * 0.53), new THREE.ShaderMaterial({
+    uniforms: { sun: { value: sun.clone().normalize() }, vlTable: { value: table.texture }, far: { value: target.texture } },
+    vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 sun; uniform sampler2D far; varying vec3 vAt;${TABLED}
+void main() {
+  vec3 d = normalize(vAt);
+  float up = max(d.y, 0.0);
+  vec2 at = vec2(atan(d.x, d.z) / ${glsl(TAU)} + 0.5, asin(up) / ${glsl(Math.PI / 2)});
+  vec4 c = textureLod(far, clamp(at, vec2(-1.0, 0.0005), vec2(2.0, 0.9995)), 0.0);
+  float a = c.a;
+  if (a > 0.01) {                                                      // finer than the panorama is: its edges curled and frayed by noise of the frame's own
+    vec3 q = d * 46.0; float e = vlNoise(q) - 0.5; float g = vlNoise(q * 2.7 + 3.0) - 0.5; float h = vlNoise(q * 6.1 + 7.0) - 0.5;
+    c = textureLod(far, clamp(at + vec2(e + 0.5 * g, g - 0.5 * e) * vec2(0.0019, 0.0048), vec2(-1.0, 0.0005), vec2(2.0, 0.9995)), 0.0);
+    a = c.a;
+    float edge = 4.0 * a * (1.0 - a);
+    a = clamp(a + edge * (0.30 * g + 0.12 * h) * (1.0 - 0.7 * smoothstep(0.25, 0.65, d.y)), 0.0, 1.0);
+    c.rgb *= (1.0 + 0.07 * g + 0.03 * h) * a / max(c.a, 0.004);
+  }
+  vec3 cloud = c.rgb / max(a, 0.004);
+  float toward = max(dot(normalize(d.xz + 1e-4), normalize(sun.xz)), 0.0);
+  vec3 air = mix(vec3(0.46, 0.60, 0.76), vec3(0.062, 0.182, 0.440), pow(clamp(up * 1.30, 0.0, 1.0), 0.50));      // the room's sky goes grey toward the ground
+  air = mix(air, vec3(0.70, 0.71, 0.69), (0.30 + 0.35 * pow(toward, 3.0)) * exp(-up * 9.0));
+  float veil = mix(0.96, 0.80, smoothstep(0.0, 0.6, up));
+  float both = 1.0 - (1.0 - a) * (1.0 - veil);
+  gl_FragColor = vec4((cloud * a + air * veil * (1.0 - a)) / both, both);
+  #include <colorspace_fragment>
+  gl_FragColor.rgb += (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) - 0.5) / 160.0;      // so its blue does not go down in steps
+}`,
+    blending: 5, blendSrc: 204, blendDst: 205,
+    side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false,
+  }));
+  dome.name = 'village-clouds';                                        // past the hills and inside what a camera sees, so a near far-plane cuts it off (render-door-stills.mjs)
+  dome.renderOrder = -10.65;                                           // behind the mountains
+  dome.frustumCulled = false;
+  return { mesh: dome, dispose: () => target.dispose() };
+}

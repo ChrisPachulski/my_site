@@ -12,7 +12,7 @@ import { FINISH } from './finish.js';
 const FINISH_OF = {
   tile: 'tile', tileDark: 'tile', slate: 'tile', slateCool: 'tile',
   stucco: 'plaster', stuccoRose: 'plaster', stuccoPale: 'plaster', plaster: 'plaster', plasterCool: 'plaster', dado: 'plaster',
-  grass: 'earth', dirt: 'earth', hill: 'hill', hillFar: 'hill', inlay: 'inlay',
+  grass: 'hill', dirt: 'earth', hill: 'hill', inlay: 'inlay',
 };
 const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, room: 0.95, flame: 0.9, counter: 0.5, seal: 0.45, frond: 0.95, sprig: 0.85, blaze: 1, fall: 0.3, spray: 0.3, splash: 0.5, needle: 0.9, broad: 0.8, blade: 0.95, crown: 1, bark: 0.95 };
 const CREASE = (shade) => 1 - 0.62 * (1 - shade);                     // the baked crevice shade at full strength is soot round every window
@@ -79,6 +79,28 @@ export function divide({ THREE }, mesh, to) {
     g.setIndex(list);
     return [key, new THREE.Mesh(g, mesh.material)];
   });
+}
+
+// A mesh of the backdrop's with its facets smoothed over: every corner at one place takes the sum of the faces that meet there.
+export function smoothed({ THREE }, mesh) {
+  const g = (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone());
+  const { position } = g.attributes;
+  const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+  const at = new Map();
+  const keys = [];
+  for (let i = 0; i < position.count; i += 3) {
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, i + k).multiply(mesh.scale));
+    const three = [a, b, c].map((v) => Math.round(v.x * 20) + ',' + Math.round(v.y * 20) + ',' + Math.round(v.z * 20));
+    const n = b.sub(a).cross(c.sub(a));                               // as long as the face is large: a sliver counts for little
+    for (const key of three) {
+      keys.push(key);
+      at.set(key, (at.get(key) ?? new THREE.Vector3()).add(n));
+    }
+  }
+  const N = new Float32Array(position.count * 3);
+  keys.forEach((key, i) => b.copy(at.get(key)).normalize().toArray(N, i * 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  return new THREE.Mesh(g, mesh.material);
 }
 
 export function gather({ THREE }) {

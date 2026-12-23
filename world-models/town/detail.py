@@ -10,6 +10,7 @@ import bpy  # noqa: F401
 import numpy as np
 
 import buildings
+import civic
 import flora
 import layout
 import parts
@@ -19,6 +20,243 @@ import tkit
 from tkit import TAU, ball, block, geo, join, lathe, move, place, prism, scatter, shift, tube, turn
 
 FRONTS = ('row-west', 'smithy', 'counting', 'bakery', 'schola')
+
+
+# -- the forecourt's own: what stands in its shops, on the money-changer's table and over its fountain's lips. The boards' generators
+# build plainer ones; layout.py takes these in their place, and every other house and district keeps the boards'.
+
+_counter, _mensa, _fountain = buildings.shop_counter, props.counting_table, civic.fountain
+DYED = ('stone-cloth-red', 'stone-cloth-blue', 'stone-cloth-ochre', 'stone-cloth-green', 'stone-cloth-cream', 'stone-cloth-teal', 'stone-cloth-violet')
+
+
+def turned(profile, seg=14, *more):
+    """A pot: a profile turned, and whatever is fixed to it."""
+    return geo(join(lathe(profile, seg), *more))
+
+
+def seen(g, keep):
+    """g less its triangles that a wall or the ground hides. keep(corners of each, n x 3 x 3) tells which stay."""
+    skin = isinstance(g, sculpt.Skin)
+    if not skin:
+        i, L = 0, []
+        for c in g.C:                                                   # a fan each: every face here is convex
+            for k in range(1, c - 1):
+                L.append((g.L[i], g.L[i + k], g.L[i + k + 1]))
+            i += c
+        F = np.array(L, dtype=np.int64)
+    else:
+        F = g.L.reshape(-1, 3)
+    on = keep(g.V[F])
+    used, at = np.unique(F[on], return_inverse=True)
+    F = at.reshape(-1, 3)
+    if skin:
+        return sculpt.Skin(g.V[used], F, g.N.reshape(-1, 3, 3)[on].reshape(-1, 3), g.K.reshape(-1, 3)[on].ravel(), g.ramp, g.finish)
+    return tkit.Geo(g.V[used], F.ravel(), np.full(len(F), 3, dtype=np.int64))
+
+
+def fronts(P):
+    """Which triangles look out from the wall at z = 0, or along it: the rest are the backs of things that hang on it."""
+    n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    return n[:, 2] > -0.35 * np.maximum(np.linalg.norm(n, axis=1), 1e-12)
+
+
+def goods(made={}):
+    """{what: (material, its shape at true size, standing on y = 0)}: each is modelled once and laid many times."""
+    if made:
+        return made
+    ear = lambda pts, r=0.010: tube(pts, r, 4, caps=False)
+    loaf = []
+    for r_, y in ((0.126, 0.004), (0.122, 0.040), (0.112, 0.070), (0.052, 0.096), (0.0, 0.100)):      # a loaf of eight parts, tied round its waist
+        loaf.append([(r_ * (1 - 0.13 * (k % 2 == 0) * (y > 0.03)) * math.sin(TAU * k / 12), y - 0.014 * (k % 2 == 0) * (y > 0.05), r_ * (1 - 0.13 * (k % 2 == 0) * (y > 0.03)) * math.cos(TAU * k / 12)) for k in range(12)])
+    fold = [(0.13, 0.004), (0.142, 0.020), (0.130, 0.036), (0.139, 0.052), (0.120, 0.068), (-0.120, 0.070), (-0.135, 0.050), (-0.130, 0.0)]
+    weave = [(0.10, 0.0), (0.128, 0.030), (0.126, 0.040), (0.160, 0.095), (0.156, 0.105), (0.172, 0.140)]
+    made.update({
+        'jug': ('stone-clay', turned([(0.048, 0), (0.052, 0.012), (0.086, 0.070), (0.098, 0.130), (0.082, 0.195), (0.040, 0.240), (0.034, 0.290), (0.056, 0.318), (0.048, 0.320), (0.026, 0.285), (0, 0.270)], 10, ear([(0.034, 0.288, 0), (0.085, 0.300, 0), (0.112, 0.240, 0), (0.088, 0.172, 0)]))),
+        'olla': ('stone-clay', turned([(0.055, 0), (0.105, 0.060), (0.120, 0.120), (0.100, 0.180), (0.072, 0.200), (0.092, 0.225), (0.080, 0.226), (0.060, 0.200), (0, 0.185)], 10)),
+        'tied': ('stone-cloth-cream', turned([(0.112, 0.176), (0.100, 0.205), (0.078, 0.206), (0.094, 0.226), (0.080, 0.244), (0.030, 0.252), (0, 0.252)], 10)),
+        'amphora': ('stone-clay', turned([(0.020, 0.0), (0.028, 0.050), (0.070, 0.150), (0.098, 0.300), (0.092, 0.400), (0.045, 0.470), (0.034, 0.500), (0.034, 0.590), (0.050, 0.600), (0.048, 0.628), (0.030, 0.628), (0, 0.560)], 10, *[ear([(s * 0.034, 0.585, 0), (s * 0.085, 0.575, 0), (s * 0.098, 0.500, 0), (s * 0.080, 0.420, 0)]) for s in (-1, 1)])),
+        'flask': ('stone-clay', turned([(0.028, 0), (0.050, 0.050), (0.040, 0.095), (0.014, 0.120), (0.013, 0.180), (0.026, 0.192), (0, 0.186)], 10)),
+        'bowl': ('stone-clay', turned([(0.040, 0), (0.042, 0.010), (0.096, 0.056), (0.100, 0.064), (0.092, 0.064), (0.040, 0.022), (0, 0.018)], 10)),
+        'loaf': ('stone-bread', geo(tkit.loft(loaf, caps=False))),
+        'basket': ('stone-rope', turned([*weave, (0.186, 0.150), (0.178, 0.160), (0.150, 0.110), (0, 0.090)], 12)),
+        'fruit': ('stone-fruit-red', geo(lathe([(0.026, 0.0), (0.046, 0.034), (0.030, 0.070), (0, 0.066)], 8))),
+        'folded': ('stone-cloth-cream', geo(prism(fold, -0.20, 0.20, 'x', 0.004))),
+        'bolt': ('stone-cloth-cream', geo(turn(lathe([(0, -0.262), (0.020, -0.262), (0.022, -0.300), (0.045, -0.300), (0.048, -0.290), (0.074, -0.290), (0.078, -0.270), (0.078, 0.270), (0.074, 0.290), (0.048, 0.290), (0.045, 0.300), (0.022, 0.300), (0.020, 0.262), (0, 0.262)], 14), 'x', 90))),
+        'ewer': ('stone-bronze', turned([(0.050, 0), (0.044, 0.014), (0.090, 0.090), (0.094, 0.135), (0.062, 0.190), (0.030, 0.225), (0.032, 0.280), (0.060, 0.305), (0.050, 0.306), (0.024, 0.270), (0, 0.262)], 10, ear([(0.034, 0.290, 0), (0.090, 0.330, 0), (0.118, 0.250, 0), (0.092, 0.150, 0)], 0.008))),
+        'pail': ('stone-bronze', turned([(0.070, 0), (0.092, 0.150), (0.104, 0.166), (0.096, 0.168), (0.084, 0.150), (0.062, 0.030), (0, 0.030)], 10, ear([(0.092, 0.160, 0), (0.080, 0.230, 0), (0, 0.262, 0), (-0.080, 0.230, 0), (-0.092, 0.160, 0)], 0.006))),
+        'dish': ('stone-bronze', turned([(0.060, 0), (0.130, 0.024), (0.136, 0.032), (0.126, 0.032), (0.058, 0.010), (0.022, 0.010), (0.014, 0.022), (0, 0.024)], 14)),
+        'lamp': ('stone-clay', geo(join(lathe([(0, 0), (0.040, 0), (0.058, 0.020), (0.046, 0.036), (0.018, 0.030), (0, 0.024)], 12), tube([(0.045, 0.018, 0), (0.090, 0.024, 0)], [0.022, 0.015], 7), ear([(-0.050, 0.014, 0), (-0.085, 0.034, 0), (-0.050, 0.036, 0)], 0.006)))),
+        'sack': ('stone-rope', geo(flora.rough(lathe([(0, 0), (0.17, 0), (0.215, 0.07), (0.205, 0.24), (0.165, 0.36), (0.185, 0.42), (0.200, 0.41), (0.180, 0.36), (0.158, 0.33), (0, 0.31)], 12), 0.022, 5.0, 3))),
+        'grain': ('stone-cloth-ochre', geo(lathe([(0.166, 0.332), (0.110, 0.372), (0.040, 0.398), (0, 0.400)], 10))),
+    })
+    return made
+
+
+def shop_counter(m, M, o, layer='shell', seed=0):
+    """A forecourt shop's inside: a counter of masonry with storage jars sunk in it, two shelves behind it, and one trade's goods
+    on all of them, some within reach of the street."""
+    if m.name not in FRONTS:
+        return _counter(m, M, o, layer, seed)
+    u, w = o['u'], o['w']
+    r = tkit.rng(('goods', seed))
+    kind = buildings.STOCK[(o.get('bay', 0) + len(str(seed[0]))) % len(buildings.STOCK)]
+    x0, x1, top = u - w / 2, u + w / 2, 0.985
+    m.add('stone-counter', geo(join(block(x0 + 0.05, x1 - 0.9, 0, 0.92, -0.75, -0.25, bevel=0.02), block(x0 + 0.05, x0 + 0.6, 0, 0.92, -1.9, -0.75, bevel=0.02))).xf(M), layer)
+    m.add('stone-counter', geo(join(block(x0 + 0.02, x1 - 0.86, 0.915, top, -0.79, -0.2, bevel=0.012), block(x0 + 0.02, x0 + 0.64, 0.915, top, -1.94, -0.79, bevel=0.012))).xf(M), layer)
+    shelves = [block(x0 + 0.3, x1 - 0.3, y, y + 0.045, -2.38, -2.02, bevel=0.008) for y in (1.505, 2.055)] + [prism([(-2.5, y - 0.20), (-2.5, y), (-2.08, y)], x - 0.022, x + 0.022, 'x') for y in (1.505, 2.055) for x in (x0 + 0.55, x1 - 0.55)]
+    m.add('stone-timber', geo(join(*shelves)).xf(M), layer)
+    n = 3 if kind in ('oil', 'jars') else 2
+    sunk = lathe([(0.152, top - 0.004), (0.168, top + 0.020), (0.158, top + 0.040), (0.128, top + 0.036), (0.112, top - 0.010), (0.120, top - 0.10), (0, top - 0.12)], 16)
+    lid = join(lathe([(0, top + 0.036), (0.150, top + 0.036), (0.152, top + 0.054), (0, top + 0.060)], 16), move(ball(0.022, (0, 0, 0), 1), 0, top + 0.072, 0))
+    mouths = [x0 + 0.34 + 0.50 * k for k in range(n)]
+    m.add('stone-clay', scatter(geo(sunk), [np.array(M) @ shift(x, 0, -0.50) for x in mouths]), layer)
+    m.add('stone-timber', geo(move(lid, mouths[n - 2], 0, -0.50)).xf(M), layer)
+    at = {}
+
+    def lay(what, x, y, z, yaw=None, size=1.0, mat=None, tilt=None):
+        L = place(x, y, z, r.random() * 360 if yaw is None else yaw, size)
+        at.setdefault((what, mat), []).append(np.array(M) @ (L if tilt is None else L @ tkit.rot(*tilt)))
+
+    def heap(x, y, z, mats, size=1.0):
+        """A basket heaped with fruit."""
+        lay('basket', x, y, z, size=size)
+        for k in range(9):
+            a, d = 2.4 * k, (0.105 if k < 6 else 0.050 if k < 8 else 0.0)
+            lay('fruit', x + size * d * math.sin(a), y + size * (0.105 + 0.052 * (k > 5) + 0.040 * (k > 7)), z + size * d * math.cos(a), size=size * (0.9 + 0.25 * r.random()), mat=mats[k % len(mats)], tilt=('z', 40 * (r.random() - 0.5)))
+
+    def pile(x, y, z, high, yaw=0.0):
+        """Folded lengths of cloth, one on another."""
+        for k in range(high):
+            lay('folded', x + 0.02 * (r.random() - 0.5), y + 0.068 * k, z + 0.02 * (r.random() - 0.5), yaw + 6 * (r.random() - 0.5), 0.94 + 0.08 * r.random(), r.choice(DYED))
+    fruits = [('stone-fruit-red', 'stone-fruit-red', 'stone-fruit-gold'), ('stone-fruit-gold',), ('stone-fruit-plum', 'stone-fruit-plum', 'stone-leaf-olive'), ('stone-leaf-box', 'stone-fruit-gold')]
+    for level, y in enumerate((1.55, 2.10)):
+        x, k = x0 + 0.46, 0
+        while x < x1 - 0.42:
+            s = 0.74 + 0.50 * r.random()
+            z = -2.20 + 0.09 * (r.random() - 0.5)
+            if k and r.random() < 0.16:                                 # sold
+                x += 0.16 + 0.14 * r.random()
+            if kind == 'jars':
+                what = ('jug', 'olla', 'bowl', 'jug', 'olla', 'flask')[(k + 2 * level) % 6]
+                lay(what, x, y, z, size=s)
+                if what == 'olla':
+                    lay('tied', x, y, z, size=s)
+                elif what == 'bowl':
+                    [lay('bowl', x, y + 0.022 * s * j, z, size=s * 1.04) for j in range(1, 4)]
+                elif what == 'flask':
+                    lay('flask', x + 0.10, y, z + 0.05, size=s * 1.1)
+                x += 0.11 + 0.16 * s
+            elif kind == 'loaves':
+                if (k + level) % 4 == 3:
+                    lay('basket', x + 0.05, y, z, size=1.05)
+                    [lay('loaf', x + 0.05 + 0.05 * (j - 1), y + 0.09 + 0.045 * j, z + 0.02 * j, size=0.92, tilt=('x', 24 - 14 * j)) for j in range(3)]
+                    x += 0.44
+                else:
+                    [lay('loaf', x + 0.015 * j, y + 0.092 * j, z, size=0.96 + 0.1 * r.random()) for j in range(1 + int(2.6 * r.random()))]
+                    x += 0.29
+            elif kind == 'cloth':
+                if (k + level) % 3 == 2:
+                    [lay('bolt', x + dx, y + 0.079 + dy, z, 3 * (r.random() - 0.5), 0.62, r.choice(DYED)) for dx, dy in ((0, -0.03), (0.10, -0.03), (0.05, 0.055))]
+                    x += 0.36
+                else:
+                    pile(x + 0.10, y, z, 2 + int(3 * r.random()))
+                    x += 0.47
+            elif kind == 'bronze':
+                what = r.choice(('ewer', 'ewer', 'dish', 'pail'))
+                if what == 'dish':                                      # a stack of them, or two leaning on the wall, one before the other
+                    if r.random() < 0.5:
+                        [lay(what, x + 0.03, y + 0.016 * j, z, size=0.98 - 0.03 * j) for j in range(4)]
+                    else:
+                        [lay(what, x + 0.02 + 0.10 * j, y + 0.128 - 0.02 * j, -2.315 + 0.045 * j, 0, 1.0 - 0.16 * j, tilt=('x', 72 - 4 * j)) for j in range(2)]
+                    x += 0.33
+                else:
+                    lay(what, x, y, z, size=s)
+                    x += 0.13 + 0.15 * s
+            elif kind == 'fruit':
+                heap(x + 0.05, y, z, fruits[(k + 2 * level) % 4], 0.94)
+                x += 0.42
+            else:
+                lay('flask' if level else 'amphora', x, y, z + (0.0 if level else 0.02), size=1.25 if level else 0.74 + 0.06 * r.random())
+                x += 0.15 if level else 0.205
+            k += 1
+    # on the counter, the near end toward the street
+    a = mouths[-1] + 0.34
+    if kind == 'jars':
+        lay('jug', a, top, -0.40, 200, 0.95)
+        [lay('bowl', a + 0.24, top + 0.02 * j, -0.52) for j in range(5)]
+        lay('jug', x0 + 0.33, top, -1.10, size=1.15)
+        lay('olla', x0 + 0.30, top, -1.45, size=1.2)
+        lay('tied', x0 + 0.30, top, -1.45, size=1.2)
+    elif kind == 'loaves':
+        [lay('loaf', a + 0.02 + 0.27 * (j % 2), top + 0.092 * (j // 4), -0.38 - 0.26 * (j % 4 // 2), size=1.0) for j in range(6)]
+        [lay('loaf', x0 + 0.33 + 0.02 * (j % 2), top + 0.092 * (j // 3), -1.0 - 0.27 * (j % 3), size=1.02) for j in range(5)]
+    elif kind == 'cloth':
+        pile(a + 0.16, top, -0.48, 3, 4)
+        pile(x0 + 0.33, top, -1.10, 4, 88)
+        [lay('bolt', x0 + 0.24 + 0.16 * j, top + 0.078, -1.62, 2, 0.95, DYED[(2 * j + 5) % 7]) for j in range(2)]
+    elif kind == 'bronze':
+        lay('ewer', a, top, -0.42, 150)
+        lay('dish', a + 0.26, top, -0.48, 0)
+        lay('pail', x0 + 0.33, top, -1.15, size=1.1)
+        lay('ewer', x0 + 0.33, top, -1.5, 60, 1.1)
+    elif kind == 'fruit':
+        heap(a + 0.06, top, -0.48, fruits[0])
+        heap(x0 + 0.33, top, -1.08, fruits[1])
+        heap(x0 + 0.33, top, -1.50, fruits[2])
+    else:
+        [lay('lamp', a + 0.14 * (j % 2), top, -0.36 - 0.14 * (j // 2), 100 + 30 * j) for j in range(4)]
+        lay('flask', x0 + 0.26, top, -1.0, size=1.2)
+        lay('jug', x0 + 0.36, top, -1.3, size=1.1)
+    # and on the floor by the passage, what is sold by weight
+    if kind in ('oil', 'jars'):
+        [lay('amphora', x1 - 0.12 - 0.03 * j, 0.03, -1.05 - 0.27 * j, 90, 1.30, tilt=('z', -9)) for j in range(4)]
+    else:
+        for j in range(2):
+            lay('sack', x1 - 0.22, 0.03, -1.10 - 0.46 * j, 50 * j, 1.0)
+            lay('grain', x1 - 0.22, 0.03, -1.10 - 0.46 * j, 50 * j, 1.0, ('stone-cloth-ochre', 'stone-bread')[j])
+    made = goods()
+    for (what, mat), mats in at.items():
+        m.add(mat or made[what][0], scatter(made[what][1], mats), layer)
+    return None
+
+
+def counting_table():
+    """The money-changer's table with struck coins on it: round, one by one, and none quite over the one below."""
+    m = _mensa()
+    coin = geo(lathe([(0.038, 0), (0.038, 0.0078), (0, 0.0098)], 14))
+    r, lean, stacks = tkit.rng('coins'), tkit.rng('stacks'), []
+    for i in range(6):
+        for k in range(3):
+            for j in range(2 + int(r.random() * 7)):
+                stacks.append(place(-0.7 + 0.11 * i + 0.004 * (lean.random() - 0.5), 0.868 + 0.0098 * j, -0.2 + 0.11 * k + 0.004 * (lean.random() - 0.5), lean.random() * 360, (0.80, 1.0, 0.80)))
+    for x, z in ((-0.02, 0.05), (0.03, 0.16), (-0.05, 0.20), (0.02, -0.03), (-0.62, 0.18), (-0.50, 0.23), (-0.33, 0.19)):      # and a few counted out
+        stacks.append(place(x, 0.868, z, lean.random() * 360, (0.80, 1.0, 0.80)))
+    m.parts[('shell', 'stone-gold')] = [scatter(coin, stacks)]
+    heap = [M @ np.diag([0.70, 0.80, 0.70, 1.0]) for g in m.parts[('night', 'stone-gold')] if isinstance(g, tkit.Scattered) for M in g.mats]
+    for M in heap[:]:                                                   # as many again, slid down between them
+        if lean.random() < 0.55:
+            heap.append(shift(0.05 * (lean.random() - 0.5), -0.004 if M[1, 3] < 0.2 else -0.012, 0.05 * (lean.random() - 0.5)) @ M @ tkit.rot('y', 360 * lean.random()) @ tkit.rot('x', 16 * (lean.random() - 0.5)))
+    m.parts[('night', 'stone-gold')] = [scatter(coin, heap), *[g for g in m.parts[('night', 'stone-gold')] if not isinstance(g, tkit.Scattered)]]
+    return m
+
+
+def fountain():
+    """The fountain without its water, which is basin()'s, and with its wall standing square on the step: its foot was cut under, a black gap."""
+    m = _fountain()
+    m.parts.pop(('shell', 'lit-fall'))
+    edge = [(0, -0.09), (0.05, -0.02), (0.045, 0.05), (0, 0.10), (-0.045, 0.05), (-0.05, -0.02)]      # the bronze cone's scales, raised to a ridge and with no backs: ninety-nine of them
+    V = np.array([(x, y, -0.012) for x, y in edge] + [(x * 0.72, y * 0.80, 0.024) for x, y in edge] + [(0, 0.012, 0.034)], dtype=np.float64)
+    scale = tkit.Geo(V, np.array([i for k in range(6) for i in (k, (k + 1) % 6, 6 + (k + 1) % 6, k, 6 + (k + 1) % 6, 6 + k, 6 + k, 6 + (k + 1) % 6, 12)], dtype=np.int64), np.full(18, 3, dtype=np.int64))
+    m.parts[('shell', 'stone-bronze')] = [scatter(scale, g.mats) if isinstance(g, tkit.Scattered) else g for g in m.parts[('shell', 'stone-bronze')]]
+    for g in m.parts[('shell', 'stone-marble')]:
+        away = np.hypot(g.V[:, 0], g.V[:, 2])
+        low = (np.abs(g.V[:, 1] - 0.34) < 1e-4) & (away > 3.6)
+        g.V[low, 0] *= 1 + 0.075 / away[low]
+        g.V[low, 2] *= 1 + 0.075 / away[low]
+    return m
+
+
+buildings.shop_counter, props.counting_table, civic.fountain = shop_counter, counting_table, fountain
 
 
 def front_of(name):
@@ -32,8 +270,8 @@ def shops(m, name):
     F, w, bays = front_of(name)
     bw = w / len(bays)
     r = tkit.rng(('shop', name))
-    ham = geo(lathe([(0, -0.52), (0.07, -0.5), (0.115, -0.38), (0.09, -0.22), (0.035, -0.1), (0.02, 0.0), (0, 0.0)], 7))
-    string = geo(join(*[ball(0.034, (0.028 * math.sin(k * 2.2), -0.05 - 0.04 * k, 0.028 * math.cos(k * 2.2)), 1, (1, 1.2, 1)) for k in range(10)]))
+    ham = geo(lathe([(0, -0.52), (0.07, -0.5), (0.115, -0.38), (0.09, -0.22), (0.035, -0.1), (0.02, 0.0), (0, 0.0)], 12))
+    string = geo(join(*[move(lathe([(0, -0.036), (0.030, -0.022), (0.032, 0.006), (0, 0.044)], 8), 0.030 * math.sin(k * 2.2), -0.05 - 0.04 * k, 0.030 * math.cos(k * 2.2)) for k in range(10)]))
     hams, strings, herbs, pans, baskets = [], [], [], [], []
     pan = geo(join(lathe([(0, -0.1), (0.1, -0.1), (0.14, -0.05), (0.145, -0.045), (0.1, -0.085), (0, -0.085)], 14), tube([(0.14, -0.05, 0), (0.05, 0.12, 0), (0, 0.18, 0)], 0.009, 4), tube([(-0.14, -0.05, 0), (-0.05, 0.12, 0), (0, 0.18, 0)], 0.009, 4)))
     basket = geo(join(lathe([(0, -0.34), (0.1, -0.34), (0.14, -0.18), (0.15, -0.17), (0.125, -0.18), (0, -0.3)], 12), tube([(-0.14, -0.18, 0), (-0.08, -0.04, 0), (0, 0, 0), (0.08, -0.04, 0), (0.14, -0.18, 0)], 0.009, 4)))
@@ -60,17 +298,21 @@ def shops(m, name):
         m.add('lit-fire', geo(tkit.cone(0.022, 0.09, (u + ow * 0.2 + 0.07, 1.03, -0.5), 5)).xf(F), 'night')
         if not shop:                                                    # a workroom: sacks and a bench at the back
             m.add('stone-timber', geo(join(block(u - ow / 2 + 0.1, u + ow / 2 - 1.3, 0.8, 0.88, -2.5, -1.95, bevel=0.01), *[block(x - 0.05, x + 0.05, 0, 0.8, -2.3, -2.15, bevel=0) for x in (u - ow / 2 + 0.25, u + ow / 2 - 1.5)])).xf(F))
-            sack = lathe([(0, 0), (0.24, 0.0), (0.31, 0.12), (0.29, 0.34), (0.17, 0.5), (0.06, 0.56), (0.075, 0.6), (0.13, 0.68), (0, 0.64)], 11)
-            flora.rough(sack, 0.09, 4.0, i)
+            sack = lathe([(0, 0), (0.24, 0.0), (0.31, 0.12), (0.29, 0.34), (0.17, 0.5), (0.06, 0.56), (0.075, 0.6), (0.13, 0.68), (0, 0.64)], 20)
+            flora.rough(sack, 0.035, 4.0, i)
             sack = geo(sack)
             m.add('stone-rope', [sack.at(u - ow / 2 + 0.42 + 0.56 * k, 0, -1.45 + 0.25 * k, 70 * k, 1 - 0.12 * k).xf(F) for k in range(2)])
-            wall = lambda x, y, z=-2.62: (u - ow / 2 + x, y, z)
+            wall = lambda x, y, z=-2.555: (u - ow / 2 + x, y, z)
             if name == 'smithy':                                        # tongs, hammers and blades on the wall, bars on the bench
                 iron = [tube([wall(0.25 + 0.16 * k, 2.0), wall(0.25 + 0.16 * k + 0.02 * (-1) ** k, 1.2 + 0.1 * (k % 3))], 0.014, 5) for k in range(12)]
                 iron += [block(*(v for p, d in zip(wall(0.25 + 0.16 * k, 1.98 - 0.72 * (k % 3 == 1)), (0.055, 0.035, 0.03)) for v in (p - d, p + d)), bevel=0.006) for k in range(0, 12, 2)]
                 iron += [block(u - ow / 2 + 0.35 + 0.11 * k, u - ow / 2 + 0.42 + 0.11 * k, 0.88, 0.93, -2.4, -2.0, bevel=0.006) for k in range(6)]
-                m.add('stone-iron', geo(join(*iron, block(u - ow / 2 + 0.15, u + ow / 2 - 0.9, 1.98, 2.02, -2.64, -2.58, bevel=0))).xf(F))
+                m.add('stone-iron', geo(join(*iron, block(u - ow / 2 + 0.15, u + ow / 2 - 0.9, 1.98, 2.02, -2.60, -2.565, bevel=0))).xf(F))
                 m.add('stone-timber-dark', geo(join(*[move(b, u - ow / 2 + 1.75, 0, -1.9) for b in props.barrel_shape(0.8, 0.28)[:1]])).xf(F))
+                made = goods()
+                for what, spots in (('pail', ((0.45, 0.88, -2.15), (0.72, 0.88, -2.30), (2.30, 0.03, -1.35))), ('dish', ((1.05, 0.90, -2.20), (1.32, 0.90, -2.25))), ('ewer', ((1.62, 0.88, -2.22),)), ('basket', ((2.62, 0.03, -1.70), (2.55, 0.03, -1.05)))):
+                    m.add(made[what][0], scatter(made[what][1], [F @ place(u - ow / 2 + x, y, z, 70 * x, 1.25 if what == 'basket' else 1.15) for x, y, z in spots]))
+                m.add('stone-fur-black', scatter(made['fruit'][1], [F @ place(u - ow / 2 + x + 0.10 * math.sin(2.4 * k), 0.17 + 0.05 * (k > 5), z + 0.10 * math.cos(2.4 * k), 50 * k, 1.5) for x, z in ((2.62, -1.70), (2.55, -1.05)) for k in range(8)]))
             elif name == 'counting':                                    # scrolls in their pigeonholes, a chest under them
                 rack = [block(u - ow / 2 + 0.3, u - ow / 2 + 1.75, y, y + 0.03, -2.6, -2.25, bevel=0) for y in (0.95, 1.25, 1.55, 1.85, 2.15)] + [block(u - ow / 2 + 0.3 + 0.29 * k, u - ow / 2 + 0.32 + 0.29 * k, 0.95, 2.18, -2.6, -2.25, bevel=0) for k in range(6)]
                 m.add('stone-timber', geo(join(*rack)).xf(F))
@@ -122,15 +364,15 @@ def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
         stems.append(pts)
         m.add('stone-bark', geo(tube(pts, [0.035 * (1 - 0.8 * i / 7) for i in range(8)], 5)).xf(F))
     mats = []
-    for _ in range(count):
+    for _ in range(int(count * 0.78)):
         pts = stems[int(r.random() * 4)]
         t = r.random() ** 0.62 * 6.99
         i = int(t)
         a, b = np.array(pts[i]), np.array(pts[i + 1])
         p = a + (b - a) * (t - i) + np.array([r.gauss(0, 0.17 + 0.03 * t), r.gauss(0, 0.13), 0.03 + 0.09 * r.random()])
         if p[1] > 0.1:
-            mats.append(F @ flora.outward(p, (r.gauss(0, 0.5), -0.25 + r.gauss(0, 0.5), 1.0), 0.12 + 0.09 * r.random(), r.random() * TAU))
-    m.add(mat, scatter(flora.spray(4, 0.36, 1.2, 'ivy'), mats))
+            mats.append(F @ flora.outward(p, (r.gauss(0, 0.5), -0.25 + r.gauss(0, 0.5), 1.0), 0.135 + 0.10 * r.random(), r.random() * TAU))
+    m.add(mat, scatter(flora.spray(3, 0.42, 1.2, 'ivy'), mats))
 
 
 def sill_pots(m, name, ys, seed):
@@ -176,9 +418,11 @@ def porch():
     """The portico's carving: swags and rosettes along the frieze, and a relief of a hero in a frame on the wall each side of the door."""
     m = tkit.Model('detail-porch')
     base, px = 0.45 + 9.6, 12.0
-    swag = geo(join(tube([(-0.62, 0.2, 0.03), (-0.36, 0.02, 0.08), (0, -0.07, 0.1), (0.36, 0.02, 0.08), (0.62, 0.2, 0.03)], [0.035, 0.07, 0.09, 0.07, 0.035], 7),
+    swag = geo(join(tube([(-0.62, 0.2, 0.03), (-0.36, 0.02, 0.08), (0, -0.07, 0.1), (0.36, 0.02, 0.08), (0.62, 0.2, 0.03)], [0.035, 0.07, 0.09, 0.07, 0.035], 6),
                     tube([(-0.62, 0.2, 0.03), (-0.66, -0.12, 0.03)], [0.03, 0.045], 5)))
     rose = geo(join(turn(lathe([(0, 0), (0.17, 0), (0.15, 0.05), (0.07, 0.03), (0.05, 0.09), (0, 0.1)], 12), 'x', 90)))
+    rose = seen(rose, lambda P: P[:, :, 2].max(axis=1) > 0.001)
+    swag = seen(swag, fronts)
     y, zf = base + 1.42, 30.8
     n = 15
     xs = [-px + 1.2 + (2 * px - 2.4) * i / n for i in range(n + 1)]
@@ -188,7 +432,7 @@ def porch():
         side = [place(s * (px - 0.45), y, 19.8 + 1.45 * k, 90 * s) for k in range(8)]
         m.add('stone-marble', scatter(swag, side))
         m.add('stone-bronze', scatter(rose, [M @ shift(0.725, 0.2, 0) for M in side]))
-    mod = geo(block(-0.09, 0.09, -0.12, 0.03, 0, 0.38, bevel=0))
+    mod = seen(geo(block(-0.09, 0.09, -0.12, 0.03, 0, 0.38, bevel=0)), lambda P: (P[:, :, 2].max(axis=1) > 0.001) & (P[:, :, 1].min(axis=1) < 0.029))
     m.add('stone-marble', scatter(mod, [place(-px + 0.7 + (2 * px - 1.4) * i / 34, base + 2.37, 30.95) for i in range(35)]))
     for s in (-1, 1):
         G = place(s * 7.7, 0.45, 19.0)
@@ -199,7 +443,7 @@ def porch():
                     tube([(-0.3, 2.95, 0.07), (-0.44, 2.5, 0.12), (-0.3, 2.12, 0.2)], [0.09, 0.075, 0.055], 7), tube([(0.3, 2.95, 0.07), (0.5, 2.75, 0.12), (0.52, 3.25, 0.12)], [0.09, 0.075, 0.055], 7),
                     *[tube([(0.27 - 0.03 * k, 2.98 - 0.02 * k, 0.17 + 0.02 * k), (0.08 - 0.05 * k, 2.55 - 0.07 * k, 0.33), (-0.26, 2.24 - 0.10 * k, 0.24)], 0.028, 5) for k in range(4)],             # the cloak, over one shoulder and round to the other hip
                     *[tube([(-0.24 + 0.08 * k, 2.1 - 0.03 * (k % 3), 0.27 - 0.012 * (k - 3) ** 2), (-0.27 + 0.09 * k, 1.6, 0.31 - 0.014 * (k - 3) ** 2), (-0.32 + 0.107 * k, 1.13, 0.33 - 0.016 * (k - 3) ** 2)], [0.02, 0.03, 0.036], 5) for k in range(7)])
-        m.add('stone-marble', geo(body).xf(G))
+        m.add('stone-marble', seen(geo(body), fronts).xf(G))
         m.add('stone-bronze', geo(tube([(0.52, 1.15, 0.16), (0.52, 3.95, 0.16)], 0.02, 6)).xf(G))
     for s in (-1, 1):                                                   # a bronze lamp on chains between the inner columns
         G = place(s * 3.1, 0.45 + 5.2, 23.6)
@@ -252,30 +496,40 @@ def lion():
     mane = blend(0.0035, *locks)                                        # a sharp valley between lock and lock
     head = blend(0.006, blend(0.012, face, ears), mane, ell((0, 0.0, 0.0), (0.205, 0.210, 0.045)))
     head = sculpt.within(head, sculpt.slab((-0.4, -0.4, -0.02), (0.4, 0.4, 0.4)))
-    return sculpt.mould(head, 0.0060, 8600, eps=0.0045)
+    return seen(sculpt.mould(head, 0.0060, 8600, eps=0.0045), lambda P: P[:, :, 2].max(axis=1) > -0.012)      # its back is inside the wall
 
 
 def basin():
     """The fountain's masks: a lion's head on each face of the basin, spouting."""
     m = tkit.Model('detail-basin')
     d = 3.55 * math.cos(TAU / 16) + 0.12
-    at = [place(0, 0, 55.0, 360.0 * k / 8) @ shift(0, 0.76, d) for k in range(8)]
-    m.add('stone-marble', scatter(lion(), at))
-    # what each spouts: three lengths of a curve, head to tail, and the splash where it lands; and a splash under each thread from the bowls
-    arc = [(-0.105, 0.180), (-0.104, 0.30), (-0.18, 0.42), (-0.415, 0.52)]
-    runs = []
-    for M in at:
-        for (ya, za), (yb, zb) in zip(arc, arc[1:]):
-            d = np.array([0.0, ya - yb, za - zb])                       # a card grows up: from its lower end back toward the mouth
-            L = float(np.linalg.norm(d))
+    at = [place(0, 0, 55.0, 360.0 * k / 8) @ shift(0, 0.765, d + 0.020) @ np.diag([0.90, 0.90, 0.90, 1.0]) for k in range(8)]
+    m.add('stone-marble', scatter(lion(), [place(0, 0, 55.0, 360.0 * k / 8) @ shift(0, 0.76, d) for k in range(8)]))
+    # What each spouts: one rope of water, thrown out and falling faster as it goes, drawn thin by its own fall.
+    rope, n = [], 12
+    for k in range(n + 1):
+        t = k / n
+        rope.append((0.004 * math.sin(7 * t), -0.105 - 0.365 * t * t, 0.172 + 0.36 * t))
+    m.add('lit-spray', scatter(geo(tube(rope, [0.0165 * (1 + 1.36 * math.sqrt(k / n)) ** -0.5 * (1 + 0.10 * math.sin(9.0 * k / n)) for k in range(n + 1)], 6, caps=False)), at))
+    # Over the bowls' lips: sheets that part into threads as they drop, in a curve, broad ones and narrow, bunched and with gaps.
+    drop = [(-0.55, 1.004)] + [(math.sqrt(1 - y), y) for y in (1.0, 0.97, 0.88, 0.72, 0.50, 0.25, 0.0)]
+    V = [(x, y, z) for z, y in drop for x in (-0.5, 0.5)]
+    L = [i for k in range(len(drop) - 1) for i in (2 * k, 2 * k + 2, 2 * k + 3, 2 * k, 2 * k + 3, 2 * k + 1)]
+    ribbon = tkit.Geo(np.array(V, dtype=np.float64), np.array(L, dtype=np.int64), np.full(len(L) // 3, 3, dtype=np.int64))
+    r = tkit.rng('falls-site')
+    falls, drops = [], [M @ place(0, -0.47, 0.532, 40 * k) @ np.diag([0.34, 0.20, 0.34, 1.0]) for M in at for k in range(2)]
+    for rr, y0, y1, n in ((2.088, 3.128, 0.98, 21), (1.188, 4.418, 3.02, 13)):
+        for k in range(n):
+            a = TAU * (k + 0.85 * r.random()) / n
+            wide = (0.16 + 0.52 * r.random() ** 1.8) * (0.72 if rr < 2 else 1.0)
+            out = 0.09 + 0.08 * r.random()
             B = np.eye(4)
-            B[:3, 0], B[:3, 1], B[:3, 2], B[:3, 3] = (0.085, 0, 0), d * (1 + 0.012 / L), np.cross((1.0, 0, 0), d / L) * 0.085, (0, yb, zb)
-            runs.append(M @ B)
-    m.add('lit-spray', scatter(flora.card(1.0), runs))
-    r = tkit.rng('splash')
-    drops = [M @ place(0, -0.44, 0.52, 40 * k) @ np.diag([0.3, 0.17, 0.3, 1.0]) for M in at for k in range(2)]
-    for rr, y, n in ((2.24, 0.965, 40), (1.33, 3.0, 20)):
-        drops += [place(rr * math.sin(a), y, 55.0 + rr * math.cos(a), 180 * r.random()) @ np.diag([0.34, 0.22, 0.34, 1.0]) for a in [TAU * k / n for k in range(n)]]
+            B[:3, 0], B[:3, 1], B[:3, 2], B[:3, 3] = np.array((math.cos(a), 0, -math.sin(a))) * wide, (0, y0 - y1, 0), np.array((math.sin(a), 0, math.cos(a))) * out, (rr * math.sin(a), y1, 55.0 + rr * math.cos(a))
+            falls.append(B)
+            for j in range(1 + int(wide / 0.30)):
+                b = a + (wide * (r.random() - 0.5)) / rr
+                drops.append(place((rr + out) * math.sin(b), y1 - 0.015, 55.0 + (rr + out) * math.cos(b), 180 * r.random()) @ np.diag([0.36, 0.20, 0.36, 1.0]))
+    m.add('lit-fall', scatter(ribbon, falls))
     m.add('lit-splash', scatter(flora.card(1.0), drops))
     return m
 
@@ -341,12 +595,13 @@ def weeds():
     m.add('stone-bark', scatter(geo(tube([(0, 0.1, -1.0), (0, 0.1, 1.0)], 1.0, 3, caps=False)), litter))
     m.add('stone-blade-grass', scatter(flora.card(1.0), small + big))
     stones = []
-    while len(stones) < 420:
+    while len(stones) < 340:                                          # the ground has small ones of its own (finish.js, earth)
         x, z = r.uniform(-50, 50), r.uniform(4, 78)
         if open_ground(x, z) and math.hypot(x, z) > 16.6:
             q = 0.03 + 0.15 * r.random() ** 4
-            stones.append(place(x, -0.05, z, r.random() * 360) @ np.diag([q * 1.4, q * 0.8, q, 1.0]))
-    m.add('stone-tufa', scatter(geo(ball(1.0, (0, 0.2, 0), 1)), stones))
+            stones.append((q, place(x, -0.05, z, r.random() * 360) @ np.diag([q * 1.4, q * 0.8, q, 1.0])))
+    for few, low in ((True, 0.14), (False, 0.34)):                      # the ground is that far up them: a small one is little more than its top
+        m.add('stone-tufa', scatter(seen(geo(ball(1.0, (0, 0.2, 0), 1)), lambda P: P[:, :, 1].max(axis=1) > low), [M for q, M in stones if (q > 0.07) == few]))
     shrubs = []
     for k, (x, z) in enumerate(((-17.2, 28.6), (-30.4, 25.8), (-40.5, 30.2), (-33, 19.5), (17.6, 29.4), (28.6, 26.2), (39.6, 29.6), (33.2, 19.0), (-44, 21), (44, 24), (-19.0, 19.5), (18.6, 20.6), (-48, 34), (48, 36), (41, 47), (-42, 44))):
         s = 0.42 + 0.34 * r.random()
@@ -361,7 +616,7 @@ def weeds():
             if not 23.8 < x + L / 2 < 24.9:                             # the inlaid line crosses here on neither side, but the footpath's gate does
                 kerb.append(place(s * (x + L / 2), 0.02 - 0.03 * r.random(), 32.52 + 0.03 * r.random(), 2.0 * (r.random() - 0.5)) @ np.diag([L - 0.02, 1.0, 1.0, 1.0]))
             x += L
-    m.add('stone-travertine', scatter(geo(block(-0.5, 0.5, -0.25, 0.05, -0.15, 0.15, bevel=0.02)), kerb))
+    m.add('stone-travertine', scatter(seen(geo(block(-0.5, 0.5, -0.25, 0.05, -0.15, 0.15, bevel=0.02)), lambda P: P[:, :, 1].max(axis=1) > -0.05), kerb))
     return m
 
 
@@ -370,22 +625,15 @@ def hillside():
     field edges, and a few farms. Cards all of them, seen from a hundred and fifty metres and more."""
     m = tkit.Model('detail-hills')
     r = tkit.rng('hills')
-    n, r1 = 44, 285.0
-    crest = [12 + 22 * (0.5 + 0.3 * math.sin(3 * TAU * i / n + 2.1) + 0.2 * math.sin(7 * TAU * i / n + 4.2)) for i in range(n)]
-    foot = [205 * (1 + 0.05 * math.sin(5 * TAU * i / n + 2.1)) for i in range(n)]
 
     def on(a, t):
         """Where the slope is at bearing a (in turns) and t of the way up it, in the site's own frame."""
-        i, f = int(a * n) % n, a * n % 1.0
-        j = (i + 1) % n
-
-        def rows(k):
-            return [(foot[k], -0.5), ((foot[k] + r1) / 2, crest[k] * (0.72 if k % 2 else 0.6)), (r1, crest[k])]
-        A, B = rows(i), rows(j)
-        s = min(1, int(t * 2))
-        g = t * 2 - s
-        d, y = [(A[s][c] * (1 - g) + A[s + 1][c] * g) * (1 - f) + (B[s][c] * (1 - g) + B[s + 1][c] * g) * f for c in (0, 1)]
-        return d * math.sin(TAU * a), y, 50 + d * math.cos(TAU * a)
+        w = TAU * a
+        crest = 12.5 + 22 * (0.5 + 0.3 * math.sin(3 * w + 2.1) + 0.2 * math.sin(7 * w + 4.2)) + 1.9 * math.sin(17 * w + 1.0) + 1.1 * math.sin(31 * w + 4.0 * t)
+        fold = 0.62 * math.sin(19 * w + 1.3 + 2.2 * t + math.sin(6 * w)) + 0.38 * math.sin(43 * w + 3.1 * t + 2.0 * math.sin(5 * w))
+        foot = 205 * (1 + 0.05 * math.sin(5 * w + 2.1))
+        d = foot + (285 - foot) * t
+        return d * math.sin(w), -0.5 + crest * t * (1.42 - 0.42 * t) * (1 + 0.30 * fold * (1 - 0.72 * t)), 50 + d * math.cos(w)
     trees = []
 
     def tree(a, t, size, slim=1.0):
@@ -409,7 +657,7 @@ def hillside():
             continue
         size = 2.2 + 5.5 * r.random() ** 1.5
         trees.append(place(x, -0.35, z, math.degrees(math.atan2(-x, 50 - z)) + 20 * (r.random() - 0.5)) @ np.diag([size * 1.2, size, size * 1.2, 1.0]))
-    m.add('stone-crown-far', scatter(flora.card(1.0), trees))
+    m.add('stone-crown-far', scatter(flora.card(1.0, 1), trees))       # one card each, turned to the town: nobody gets round to its edge
     farms = []
     for a in (0.075, 0.16, 0.262, 0.345, 0.43, 0.548, 0.66, 0.79, 0.905):
         x, y, z = on(a, 0.35 + 0.35 * r.random())
