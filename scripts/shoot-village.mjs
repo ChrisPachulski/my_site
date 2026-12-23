@@ -4,8 +4,13 @@
 // (the scene pass) and what the village cost in textures and geometries. The frames are for a
 // person to judge; nothing here passes or fails them.
 //
-//   node scripts/shoot-village.mjs <outdir> [--url http://127.0.0.1:5191/] [--only name,name] [--mode day|night]
-//                                  [--size 2576x1079] [--hud] [--door] [--cast]
+//   node scripts/shoot-village.mjs <outdir> [--url http://127.0.0.1:5191/] [--only name,name | --district id] [--mode day|night]
+//                                  [--size 2576x1079] [--hud] [--door] [--cast] [--cost [n]]
+//
+// --cost times the frame at each stand instead of saving it: n frames (40) drawn one after another, each waited for (a pixel
+// is read back), look-back before each stand and after it, so a machine that slows down slows both. It prints the
+// middle frame and the quickest, and each as a share of look-back's. It shows what a frame costs the processor and the card together, one at a
+// time; not the frame rate, which hides a frame's cost behind the screen's own pace, nor a laptop's slower card.
 //
 // --door takes the door and the oculus instead (src/world/doorway.js, flight.js): the door as the page without walk
 // mode shows it from three places, the same view from the card and from near the door before and after the town
@@ -20,12 +25,13 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { BOUNDS, CAST } from '../src/world/village/plan.js';
+import { DISTRICT_CHECKS } from './village/index.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
 const out = path.resolve(args[0] && !args[0].startsWith('--') ? args[0] : 'village-frames');
 const url = flag('url', 'http://127.0.0.1:5191/');
-const only = flag('only')?.split(',') ?? null;
+const only = flag('only')?.split(',') ?? (flag('district') ? Object.keys(DISTRICT_CHECKS[flag('district')].STANDS) : null);     // a district's stands (scripts/village/)
 const EXE = process.env.CHROMIUM_PATH || undefined;            // undefined: the browser Playwright installed
 const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'];
 const people = args.includes('--cast');
@@ -69,6 +75,7 @@ const SHOTS = people ? Object.fromEntries(CAST.filter((a) => a.friend === undefi
   'sign-library': from([-15.3, 74.6], [-16, 80.6], 1.8),
   'sign-eagle': { ...from([7.2, 57.5], [0, 30.5], 18), mode: 'day' },
   'sign-dragon': { ...from([9, 66], [0, 11], 27.5), mode: 'night' },
+  ...Object.assign({}, ...Object.values(DISTRICT_CHECKS).map((d) => d.STANDS)),
 };
 
 // The door's frames. A view is a place on the document's rail, or an eye and what it looks at.
@@ -127,12 +134,55 @@ async function doorFrames(page, mode, width) {
   }
   await page.evaluate(() => document.querySelector('.walk-enter').click());
   await until(() => window.__village?.probe().built);
+  await page.evaluate(() => window.__village.settled());
   await until(() => !window.__world.inspect().scene.getObjectByName('doorway').visible);
   await page.waitForTimeout(1200);
   for (const name of ['card', 'near']) {
     await view(page, VIEWS[name]);
     await page.waitForTimeout(1200);
     await shot('handover-' + name + '-2-after');
+  }
+}
+
+// Set the visitor down at a stand, looking where it looks.
+const PUT = ({ at, look, y, level }) => {
+  const ground = level === 'floor' ? 0 : window.__village.ground.height(...at);
+  const target = (level === 'floor' ? 0 : window.__village.ground.height(...look)) + y;
+  const dx = look[0] - at[0];
+  const dz = look[1] - at[1];
+  window.__walk.debug().run({ from: { x: at[0], z: at[1], level: level ?? 'town', stair: false, pitch: Math.atan2(target - ground - 1.6, Math.hypot(dx, dz)) }, yaw: Math.atan2(-dx, -dz), held: [], dt: 0, frames: 0 });
+};
+
+async function cost(page, mode, shots) {
+  const n = Number(flag('cost')) || 40;
+  const time = async (s) => {
+    await page.evaluate(PUT, s);
+    await page.waitForTimeout(1300);
+    return page.evaluate((times) => {
+      const { renderer } = window.__world.inspect();
+      const gl = renderer.getContext();
+      const px = new Uint8Array(4);
+      const took = [];
+      for (let i = 0; i < times; i += 1) {
+        const t = performance.now();
+        window.__world.render();
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        took.push(performance.now() - t);
+      }
+      took.sort((a, b) => a - b);
+      return { mid: took[times >> 1], least: took[Math.floor(times / 10)], ...window.__world.stats() };
+    }, n);
+  };
+  let was = await time(shots['look-back']);
+  console.log(mode + ' look-back'.padEnd(28) + was.mid.toFixed(1).padStart(7) + ' ms, quickest ' + was.least.toFixed(1).padStart(6) + String(was.calls).padStart(6) + ' draw calls ' + String(was.triangles).padStart(8) + ' triangles');
+  for (const [name, s] of Object.entries(shots)) {
+    if (name === 'look-back' || (only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
+    const got = await time(s);
+    const now = await time(shots['look-back']);
+    const mid = (was.mid + now.mid) / 2;
+    const least = (was.least + now.least) / 2;
+    console.log((mode + ' ' + name).padEnd(28 + mode.length) + got.mid.toFixed(1).padStart(7) + ' ms, quickest ' + got.least.toFixed(1).padStart(6) + String(got.calls).padStart(6) + ' draw calls ' + String(got.triangles).padStart(8) + ' triangles   ' + (got.mid / mid).toFixed(2) + ' and ' + (got.least / least).toFixed(2) + ' of look-back (' + mid.toFixed(1) + ', ' + least.toFixed(1) + ')');
+    was = now;
   }
 }
 
@@ -162,17 +212,17 @@ try {
       }
       await page.locator('.walk-enter').click();
       await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 180000 });
+      await page.evaluate(() => window.__village.settled());            // every district in
       await page.waitForTimeout(1500);
       if (!args.includes('--hud')) await page.addStyleTag({ content: '.nav, .walk-hud, .walk-shade { display: none !important; }' });
+      if (args.includes('--cost')) {
+        await cost(page, mode, SHOTS);
+        await page.close();
+        continue;
+      }
       for (const [name, s] of Object.entries(SHOTS)) {
         if ((only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
-        await page.evaluate(({ at, look, y, level }) => {
-          const ground = level === 'floor' ? 0 : window.__village.ground.height(at[1]);
-          const target = (level === 'floor' ? 0 : window.__village.ground.height(look[1])) + y;
-          const dx = look[0] - at[0];
-          const dz = look[1] - at[1];
-          window.__walk.debug().run({ from: { x: at[0], z: at[1], level: level ?? 'town', stair: false, pitch: Math.atan2(target - ground - 1.6, Math.hypot(dx, dz)) }, yaw: Math.atan2(-dx, -dz), held: [], dt: 0, frames: 0 });
-        }, s);
+        await page.evaluate(PUT, s);
         await page.waitForTimeout(1400);
         const seen = await page.evaluate(() => window.__world.stats());
         const file = name + '-' + mode + '-' + width + '.png';

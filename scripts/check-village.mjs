@@ -1,9 +1,13 @@
-// The forecourt's behaviour (SPEC.md, "Gates", G3), driven in a headless browser against a running dev
+// The village's behaviour (SPEC.md, "Gates", G3), driven in a headless browser against a running dev
 // server, in both registers: what a page load asks for, the walk out by keys and back, what stops the
-// visitor, the companion, the post that each figure and thing opens, a register switch outdoors, the frames drawn at rest.
+// visitor, the companion, the post that each figure and thing opens, a register switch outdoors, the frames drawn at rest;
+// and the town past the forecourt: how its districts come in, each one's walks and stops (scripts/village/<id>.mjs), and every spot of
+// it against what is drawn there (scripts/village/survey.mjs).
 // Each check prints ok or FAILED with what it measured; the exit code is 1 if any failed.
 //
-//   node scripts/check-village.mjs [--url http://127.0.0.1:5191/] [--mode day|night]
+//   node scripts/check-village.mjs [--url http://127.0.0.1:5191/] [--mode day|night] [--town | --district id]
+//
+// --town leaves out the forecourt's own checks; --district too, and every other district's.
 //
 // It needs the dev server ('npx vite --port 5191 --strictPort'): window.__walk and window.__village are
 // not in a build. Headless Chromium grants no pointer lock, so the mouse looks by its own travel, and
@@ -11,8 +15,11 @@
 // browser; without it Playwright's own is used.
 import { chromium } from '@playwright/test';
 import process from 'node:process';
-import { BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PASSAGE, PROPS, THINGS } from '../src/world/village/plan.js';
+import { CAST, COLUMNS, FOUNTAIN, GROUND, PASSAGE, PROPS, THINGS } from '../src/world/village/plan.js';
 import { postOf } from '../src/world/village/posts.js';
+import { DISTRICTS } from '../src/world/village/districts/index.js';
+import { DISTRICT_CHECKS } from './village/index.mjs';
+import { survey } from './village/survey.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
@@ -20,6 +27,8 @@ const url = flag('url', 'http://127.0.0.1:5191/');
 const EXE = process.env.CHROMIUM_PATH || undefined;            // undefined: the browser Playwright installed
 const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'];
 const EYE = 1.6;
+const DISTRICT = flag('district');
+const TOWN_ONLY = args.includes('--town') || !!DISTRICT;
 const OF_VILLAGE = /\/world\/village\//;                             // its chunk's modules (src/world/village/) and its models (world/village/)
 
 let passed = 0;
@@ -30,6 +39,8 @@ function check(what, ok, seen = '') {
   console.log((ok ? '  ok      ' : '  FAILED  ') + what + (seen === '' ? '' : ' (' + seen + ')'));
 }
 const f2 = (v) => Number(v).toFixed(2);
+const WHOLE = { x: [-64, 58.5], z: [-35, 156] };                      // the survey's ground: a little past the walls
+const few = (list) => list.slice(0, 4).map((g) => g.n + ' at ' + g.at.map((v) => v.toFixed(1)) + ' ' + g.what).join(' | ');
 
 async function run(browser, mode) {
   console.log(mode);
@@ -47,7 +58,7 @@ async function run(browser, mode) {
   // Set down somewhere, looking at a point at a height over the ground there.
   const put = (x, z, to, up = 1.1) => page.evaluate(([px, pz, lx, lz, y]) => {
     const g = window.__village.ground.height;
-    window.__walk.debug().run({ from: { x: px, z: pz, level: 'town', stair: false, pitch: Math.atan2(g(lz) + y - g(pz) - 1.6, Math.hypot(lx - px, lz - pz)) }, yaw: Math.atan2(px - lx, pz - lz), held: [], dt: 0, frames: 0 });
+    window.__walk.debug().run({ from: { x: px, z: pz, level: 'town', stair: false, pitch: Math.atan2(g(lx, lz) + y - g(px, pz) - 1.6, Math.hypot(lx - px, lz - pz)) }, yaw: Math.atan2(px - lx, pz - lz), held: [], dt: 0, frames: 0 });
   }, [x, z, to[0], to[1], up]);
   // The view turned by the mouse, as a visitor turns it: across the room in strokes.
   async function face(yaw) {
@@ -86,10 +97,29 @@ async function run(browser, mode) {
   await page.locator('.walk-enter').click();
   const built = await until(() => window.__village?.probe().built, null, 180000);
   const glbs = asked.filter((p) => p.endsWith('.glb'));
+  // From the first frame it stands, every district is there: its models, or what stands for them.
+  await page.evaluate(() => {
+    window.__came = { from: performance.now(), frames: 0, bare: [], ms: {} };
+    const ids = Object.keys(window.__village.probe().waiting);
+    window.__world.on('frame', () => {
+      const { landed, waiting } = window.__village.probe();
+      window.__came.frames += 1;
+      for (const id of ids) if (landed.includes(id)) window.__came.ms[id] ??= Math.round(performance.now() - window.__came.from); else if (!waiting[id]) window.__came.bare.push(id);
+    });
+  });
+  const early = await page.evaluate(() => window.__village.probe());
+  const first = early.landed.length ? null : await page.evaluate('(' + survey.toString() + ')(' + JSON.stringify({ bounds: WHOLE, holes: true }) + ')');
   check('entering walk mode loads its chunk and its models', built && asked.some((p) => p.endsWith('/village/index.js')) && glbs.length > 0, glbs.length + ' models, stand-ins for ' + ((await probe()).missing.join(' ') || 'none'));
   check('the register is ' + mode, (await probe()).mode === mode);
   await until(() => !window.__walk.state().gliding);
   await page.waitForTimeout(1200);
+
+  await town({ page, mode, state, probe, until, put, face, asked, glbs, first });
+  if (TOWN_ONLY) {
+    check('no console error, no fallback', errors.length === 0, errors.slice(0, 3).join(' | ').slice(0, 600) || '0');
+    await page.close();
+    return;
+  }
 
   // Out by keys: from the card, round to the door, through it, down the steps, to the fountain.
   const start = await state();
@@ -104,22 +134,17 @@ async function run(browser, mode) {
   check('the HUD names the place', (await page.locator('.walk-station-name').textContent()) === 'The forecourt');
 
   // What stops a visitor at a run, by the walker's own strides.
-  const into = (x, z, tx, tz, held = ['KeyW', 'ShiftLeft']) => page.evaluate(([px, pz, lx, lz, keys]) => {
-    const d = window.__walk.debug();
-    const { steps } = d.run({ from: { x: px, z: pz, level: 'town', stair: false, pitch: 0 }, yaw: Math.atan2(px - lx, pz - lz), held: keys, dt: 1 / 30, frames: 60 });
-    const s = window.__walk.state();
-    return { x: s.x, z: s.z, level: s.level, steps: steps.length, clear: Math.min(...steps.map((p) => (p[2] === 'town' ? window.__village.clear(p[0], p[1]) : 1))) };
-  }, [x, z, tx, tz, held]);
+  const into = (...a) => runAt(page, ...a);
   const stall = PROPS.find((p) => p.id === 'stall');
   const [cx, cz] = COLUMNS.at[2];
   const smith = CAST.find((a) => a.id === 'smith').at;
   const runs = [
     ['a column', await into(cx, cz + 6, cx, cz), (s) => s.z > cz + COLUMNS.base],
     ['the fountain', await into(FOUNTAIN.at[0] + 0.01, FOUNTAIN.at[1] + 12, ...FOUNTAIN.at), (s) => Math.hypot(s.x - FOUNTAIN.at[0], s.z - FOUNTAIN.at[1]) > FOUNTAIN.r],
-    ['a building front (the counting house)', await into(20, 56, 40, 56), (s) => s.x < BOUNDS.x[1]],
+    ['a building front (the counting house)', await into(20, 56, 40, 56), (s) => s.x < 26.6],
     ['a stall', await into(stall.at[0] + 6, stall.at[1], ...stall.at), (s) => Math.hypot(s.x - stall.at[0], s.z - stall.at[1]) > stall.r],
-    ['the south bound (the cart across the street)', await into(1, 74, 1, 99), (s) => s.z < BOUNDS.z[1]],
-    ['the north corner', await into(20, 34.6, 40, 34.6), (s) => s.x < BOUNDS.x[1]],
+    ["the cart beside the street's mouth", await into(3.3, 74, 3.3, 99), (s) => s.z < 82.7 || Math.abs(s.x - 3.3) > 0.85],
+    ['the cypress beside the north corner\'s path', await into(24, 32.2, 40, 32.2), (s) => Math.hypot(s.x - 28.4, s.z - 32.2) > 0.5],
     ['a wing beside the passage', await into(0, 17.4, 9, 17.4), (s) => s.x < PASSAGE.x[1]],
     ['a figure (the smith)', await into(smith[0] - 4.2, smith[1], ...smith), (s) => Math.hypot(s.x - smith[0], s.z - smith[1]) > 0.34],
   ];
@@ -188,7 +213,7 @@ async function run(browser, mode) {
   for (const { id, kind } of all) {
     const post = postOf(kind ?? id);
     const place = await page.evaluate((k) => window.__village.stand(k), id);
-    if (place) await put(...place.at, [place.look.x, place.look.z], place.look.y - await page.evaluate((z) => window.__village.ground.height(z), place.look.z));
+    if (place) await put(...place.at, [place.look.x, place.look.z], place.look.y - await page.evaluate((at) => window.__village.ground.height(...at), [place.look.x, place.look.z]));
     const sign = !!place && await until(([k, verb]) => window.__village.probe().line === k && document.documentElement.getAttribute('data-walk-aim') === verb + ' forecourt', [id, CAST.some((a) => a.id === id) ? 'ask' : 'read'], 12000);
     if (!sign) signless.push(id);
     else {
@@ -230,7 +255,7 @@ async function run(browser, mode) {
               for (let turn = -60; turn <= 60; turn += 3) {
                 const yaw = Math.atan2(x - tx, z - tz) + (turn * Math.PI) / 180;
                 const way = { x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
-                if (aim({ x, y: ground.height(z) + 1.6, z }, way)?.id === k) row.push({ x, z, yaw, pitch });
+                if (aim({ x, y: ground.height(x, z) + 1.6, z }, way)?.id === k) row.push({ x, z, yaw, pitch });
               }
               if (row.length) hits.push(row[0], row[row.length >> 1], row[row.length - 1]);
             }
@@ -309,6 +334,115 @@ async function run(browser, mode) {
   check('back on the page nothing of the village is drawn and the room is whole', !shut.drawn && shut.apron && shut.near === 0.05 && shut.masked === 0, JSON.stringify(shut));
   check('no console error, no fallback', errors.length === 0, errors.slice(0, 3).join(' | ').slice(0, 600) || '0');
   await page.close();
+}
+
+// A run from one spot toward another, W and Shift held for two seconds, by the walker's own strides: where it ended, and how near it came to
+// anything solid on the way.
+function runAt(page, x, z, tx, tz, held = ['KeyW', 'ShiftLeft']) {
+  return page.evaluate(([px, pz, lx, lz, keys]) => {
+    const d = window.__walk.debug();
+    const { steps } = d.run({ from: { x: px, z: pz, level: 'town', stair: false, pitch: 0 }, yaw: Math.atan2(px - lx, pz - lz), held: keys, dt: 1 / 30, frames: 60 });
+    const s = window.__walk.state();
+    return { x: s.x, z: s.z, level: s.level, steps: steps.length, clear: Math.min(...steps.map((p) => (p[2] === 'town' ? window.__village.clear(p[0], p[1]) : 1))) };
+  }, [x, z, tx, tz, held]);
+}
+
+// The town past the forecourt.
+async function town({ page, state, probe, until, put, face, asked, glbs, first }) {
+  const ids = DISTRICTS.map((d) => d.id);
+  const lists = Object.entries(DISTRICT_CHECKS).filter(([id]) => !DISTRICT || id === DISTRICT);
+  check('entering walk mode fetches the forecourt and none of the other districts', !glbs.some((p) => ids.some((id) => p.includes('/' + id + '-'))), glbs.map((p) => p.split('/').pop()).join(' '));
+  if (first) check('until they are in, the plan is drawn plain: ground wherever a visitor may stand, at its height', first.hole.length === 0 && first.feet.reduce((n, g) => n + g.n, 0) < 60, first.stood + ' spots; ' + (few(first.hole) || 'no hole') + '; ' + (few(first.feet) || 'none off its height'));
+  const all = await until((n) => window.__village.probe().landed.length === n, ids.length, 240000);
+  await page.evaluate(() => window.__village.settled());
+  const came = await page.evaluate(() => window.__came);
+  check('every district comes in by itself, and on no frame was one neither in nor stood for', all && came.bare.length === 0 && came.frames > 0, Object.entries(came.ms).map(([id, ms]) => id + ' after ' + (ms / 1000).toFixed(1) + ' s').join(', ') + ', ' + came.frames + ' frames');
+  check('  from its own files', ids.every((id) => asked.some((p) => p.endsWith('/' + id + '-shell.glb'))) && (await probe()).missing.length === 0, asked.filter((p) => p.endsWith('.glb')).length + ' models');
+
+  // By keys, as a visitor walks: toward each point in turn, at a run where it is far.
+  async function go(points) {
+    const seen = { low: Infinity, high: -Infinity, clear: Infinity, metres: 0 };
+    let was = await state();
+    for (const [x, z] of points) {
+      for (let tries = 0; tries < 6; tries += 1) {
+        const s = await state();
+        const left = Math.hypot(x - s.x, z - s.z);
+        if (left < 1.3) break;
+        await face(Math.atan2(s.x - x, s.z - z));
+        const fast = left > 14;
+        await page.keyboard.down('KeyW');
+        if (fast) await page.keyboard.down('ShiftLeft');
+        let still = 0;
+        for (let i = 0; i < 2400; i += 1) {
+          await page.waitForTimeout(20);
+          const n = await page.evaluate(() => { const q = window.__walk.state(); return { x: q.x, z: q.z, eye: q.eyeY, clear: window.__village.ground.still(q.x, q.z) }; });
+          seen.low = Math.min(seen.low, n.eye);
+          seen.high = Math.max(seen.high, n.eye);
+          seen.clear = Math.min(seen.clear, n.clear);
+          const gone = Math.hypot(n.x - was.x, n.z - was.z);
+          seen.metres += gone;
+          still = gone < 1e-3 ? still + 1 : 0;
+          was = n;
+          const ahead = (x - n.x) * (x - s.x) + (z - n.z) * (z - s.z);
+          if (still > 40 || ahead <= 0 || Math.hypot(x - n.x, z - n.z) < (fast ? 9 : 0.9)) break;
+        }
+        if (fast) await page.keyboard.up('ShiftLeft');
+        await page.keyboard.up('KeyW');
+        await until(() => window.__walk.state().speed === 0);
+      }
+    }
+    return { ...seen, at: await state() };
+  }
+  for (const [id, { WALKS, STOPS }] of lists) {
+    for (const { name, from, by, high = 0 } of WALKS) {
+      await put(...from, by[0]);
+      const w = await go(by);
+      const [x, z] = by[by.length - 1];
+      const off = Math.hypot(w.at.x - x, w.at.z - z);
+      const top = EYE + GROUND + high;
+      check(id + ': ' + name + ', by keys', off < 2 && w.at.level === 'town' && w.clear > 0.27 && w.low > EYE + GROUND - 0.6 && Math.abs(w.high - Math.max(top, name.includes('door') ? EYE : 0)) < 0.35, f2(off) + ' m from its end after ' + w.metres.toFixed(0) + ' m, the eye ' + f2(w.low) + ' to ' + f2(w.high) + ' m, never nearer anything than ' + f2(w.clear) + ' m');
+    }
+    for (const { name, from, to, held } of STOPS) {
+      const s = await runAt(page, ...from, ...to);
+      check(id + ': ' + name + ' stops the visitor', held(s) && s.clear > 0.3, 'at ' + f2(s.x) + ', ' + f2(s.z) + ', never nearer than ' + f2(s.clear) + ' m over ' + s.steps + ' steps');
+    }
+  }
+  // Every spot.
+  const r = await page.evaluate('(' + survey.toString() + ')(' + JSON.stringify({ bounds: DISTRICT ? DISTRICTS.find((d) => d.id === DISTRICT).bounds : WHOLE }) + ')');
+  const sum = (list) => list.reduce((n, g) => n + g.n, 0);
+  const of = r.stood + ' spots stood on and ' + r.refused + ' refused, ' + r.triangles + ' triangles read';
+  check('nobody stands in anything solid', sum(r.through) <= 6 && r.stood > 1000, of + '; ' + (few(r.through) || 'none'));
+  check('nobody is stopped by nothing', sum(r.nothing) <= 24, few(r.nothing) || 'none');
+  check('the ground is under their feet, at its height', r.hole.length === 0 && sum(r.feet) <= 40, (few(r.hole) || 'no hole') + '; ' + (few(r.feet) || 'none off its height'));
+  // And as a visitor stands on it: a spot every three metres.
+  const stands = await page.evaluate(({ x, z }) => {
+    const { ground } = window.__village;
+    const bad = [];
+    let n = 0;
+    for (let a = x[0]; a <= x[1]; a += 3) for (let b = z[0]; b <= z[1]; b += 3) {
+      if (Math.hypot(a, b) < 16 || ground.still(a, b) < 0.31) continue;
+      n += 1;
+      const h = ground.height(a, b);
+      window.__walk.debug().run({ from: { x: a, z: b, level: 'town', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 });
+      const eye = window.__walk.state().eyeY;
+      if (!Number.isFinite(h) || h < -0.5 || h > 6.2 || Math.abs(eye - h - 1.6) > 0.01) bad.push(a + ',' + b + ' eye ' + eye);
+    }
+    return { n, bad };
+  }, WHOLE);
+  check('and the eye is 1.6 m over it, at a spot every 3 m', stands.n > 400 && stands.bad.length === 0, stands.n + ' spots ' + stands.bad.slice(0, 4).join(' | '));
+  const back = await page.evaluate(async () => {
+    window.__walk.debug().run({ from: { x: -30, z: 0, level: 'town', stair: false, pitch: 0 }, yaw: Math.PI / 2, held: [], dt: 0, frames: 0 });
+    await new Promise((go) => setTimeout(go, 900));
+    const { scene, camera } = window.__world.inspect();
+    let room = 0;
+    let ours = 0;
+    scene.traverseVisible((o) => { if (!o.isMesh || !(o.layers.mask & 1)) return; let p = o; while (p.parent && p.parent !== scene) p = p.parent; if (p.name === 'village') ours += 1; else if (o.geometry.boundingSphere && o.geometry.boundingSphere.radius < 100 && p.name !== 'lights') room += 1; });
+    return { room, ours, near: camera.near, blind: scene.getObjectByName('village-blind').visible };
+  });
+  check('round the back of the rotunda nothing of the room is drawn', back.room <= 2 && back.ours > 20 && !back.blind && back.near > 0.1, JSON.stringify(back));
+  // Back to where the rest of the checks begin.
+  await page.evaluate(() => window.__walk.debug().run({ from: { x: 0, z: 9, level: 'floor', stair: false, pitch: 0 }, yaw: Math.PI, held: [], dt: 0, frames: 0 }));
+  await page.waitForTimeout(600);
 }
 
 const browser = await chromium.launch({ headless: true, executablePath: EXE, args: GPU });

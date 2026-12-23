@@ -58,6 +58,7 @@ async function draw({ max, keep }) {
   const { createVillage } = await import('/src/world/village/index.js');
   const engine = window.__world;
   const village = await createVillage(engine);
+  await village.settled();                                           // the whole town: some of it shows over the forecourt's roofs
   const { renderer, scene, camera, annex } = engine.inspect();
   const { missing } = village.probe();
   if (missing.length) throw new Error('models missing: ' + missing.join(' '));
@@ -80,7 +81,7 @@ async function draw({ max, keep }) {
   // Which of the town's things and whether the sky are in a view.
   const show = (which, withSky = false) => {
     town.visible = true;
-    for (const o of parts) o.visible = !blind(o) && which(o);
+    for (const o of parts) o.visible = !blind(o) && !o.userData.gone && o.userData.part !== 'far' && which(o);
     skyRoot.visible = withSky;
     if (withSky) skyRoot.traverse((o) => { if (o.name === 'shaft') o.visible = false; });
     void sky;
