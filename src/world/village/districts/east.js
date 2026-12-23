@@ -27,13 +27,13 @@ export const east = {
   solids: [
     { id: 'aqueduct', at: [57.4, 59], half: [0.36, 93.5], bulk: 1.1 },          // a low wall in every arch
     ...PIERS.map((z) => ({ id: 'aqueduct-pier', at: [57.4, z], half: [1.27, 1.07] })),
+    ...[PIERS[11], PIERS[20]].map((z) => ({ id: 'ivy', at: [55.85, z], half: [0.3, 0.32] })),                                      // its stems, out of the ground before two of them
     { id: 'town-wall', at: [34.3, 152], half: [24.8, 0.9] },
     { id: 'odeon-wall', at: ODEON, arc: { r: 9.3, from: 0, to: 180, half: 0.42 }, bulk: 3.3 },
     { id: 'odeon-end', from: [46.43, 18.1], to: [46.33, 23.6], r: 0.37, bulk: 2 },
     { id: 'odeon-end', from: [46.43, 9.9], to: [46.33, 4.4], r: 0.37, bulk: 2 },
     { id: 'odeon-back', at: [38.17, 14], half: [1.0, 6.6], bulk: 7.6 },
     { id: 'odeon-store', at: [36.28, 10.35], half: [0.98, 2.75], bulk: 2.6 },
-    { id: 'odeon-ladder', at: [36.85, 19.55], half: [0.45, 0.28] },
     ...[7.05, 20.95].map((z) => ({ id: 'odeon-lamp', at: [42.35, z], r: 0.26 })),
     ...[-5.6, -2.4, -1.5, 1.5, 2.4, 5.6].map((z) => ({ id: 'odeon-column', at: [39.65, 14 + z], r: 0.28 })),
     // The stage stands 1.2 m up: its edges, but for the two flights.
