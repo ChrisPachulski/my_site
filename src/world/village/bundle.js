@@ -339,8 +339,8 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       g.setDrawRange(0, whole);
       g.boundingBox = new THREE.Box3(new THREE.Vector3(...[0, 1, 2].map((j) => Math.min(...chunks.map((c) => c.min[j])))), new THREE.Vector3(...[0, 1, 2].map((j) => Math.max(...chunks.map((c) => c.max[j])))));
       g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-      // The card has its copy: of a wall the places and the index are kept, for whoever asks what stands where (scripts/village/survey.mjs).
-      for (const [name, a] of Object.entries(g.attributes)) if (cards || name !== 'position') a.onUpload(drop);
+      // The card has its copy: of a wall the places, the index and what is lit are kept, for whoever asks what stands where (scripts/village/survey.mjs).
+      for (const [name, a] of Object.entries(g.attributes)) if (cards || (name !== 'position' && name !== 'vlAux')) a.onUpload(drop);
       if (cards) g.index.onUpload(drop);
       return Object.assign(meshOf({ THREE }, g, chunks.map((c) => ({ who: c.who, kind: c.kind, flat: c.flat, box: new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)), levels: c.levels, sides: c.sides, near: 0, hidden: false, level: 0, asked: -1 })), index.BYTES_PER_ELEMENT, whole, cards), { shades });
     },
