@@ -470,8 +470,9 @@ const page = {
   link: (slug) => $('#writing a[href^="/writing/' + CSS.escape(slug) + '"]'),
   async post(slug) {
     let a = page.link(slug);
-    if (!a) {
+    if (!a) {                                                         // hidden by a topic, or by words left in the search
       page.chip(null)?.click();
+      $('#writing .post-search.open .post-search-close')?.click();
       await nextFrame();
       a = page.link(slug);
     }
@@ -560,7 +561,7 @@ export function createWalk(engine) {
     townJob ??= import('./village/index.js').then(({ createVillage }) => createVillage(engine)).then((made) => {
       if (!made) throw new Error('the village was not built');
       town = made;
-      if (import.meta.env.DEV) window.__village = { ...made.probe(), probe: made.probe, ground: made.ground, aim: made.aim, clear: made.ground.clear };  // for scripts/check-village.mjs; not in the build
+      if (import.meta.env.DEV) window.__village = { ...made.probe(), probe: made.probe, ground: made.ground, aim: made.aim, stand: made.stand, clear: made.ground.clear };  // for scripts/check-village.mjs; not in the build
       if (plan) opened();
       if (on) town.start(visitor);
       else engine.annex(null);
@@ -574,7 +575,7 @@ export function createWalk(engine) {
     for (const k of plan.floor.door) plan.floor.block[k] = 0;
     plan.floor.dist = field(plan.floor.block);
   }
-  const visitor = () => ({ x: view.pos.x, y: view.pos.y, z: view.pos.z, yaw: st.yaw, speed: glide ? RUN : mo.speed, out: st.level === 'town' });
+  const visitor = () => ({ x: view.pos.x, y: view.pos.y, z: view.pos.z, yaw: st.yaw, pitch: st.pitch, speed: glide ? RUN : mo.speed, out: st.level === 'town' });
   // Over the door's middle, from the one ground to the other.
   function cross() {
     if (!town || !inDoor(st.x, st.z)) return;
@@ -1350,16 +1351,28 @@ export function createWalk(engine) {
     glide = null;
     glideAlong([from, new THREE.Vector3(s.x, EYE, s.z)], { x: s.x, z: s.z, level: 'floor', yaw: back.yaw, pitch: Math.min(back.pitch, 0), fov: FOV }, SEAT_MS);
   }
-  // A keeper asked: their project's own case study, open in the panel its section docks as.
+  // Asked outdoors: the post its figure or thing offers, open as the room's own broadside opens one. The mouse is
+  // let go for as long as it is open; shut, the visitor stands where they stood and the mouse looks again.
   async function ask(id) {
-    const project = town.press(id);
-    if (!project || !open('projects')) return;
-    await page.project(project);
+    const slug = town.press(id);
+    if (!slug) return;
+    keys.clear();
+    free();
+    await page.post(slug);
     await nextFrame();
     await nextFrame();
-    const box = panelOf('projects');
-    const row = page.row(project);
-    if (box && row && panel() === 'projects') box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - 72;
+    settle();
+    const root = $(OPEN_MODAL)?.closest('.article-modal-backdrop')?.parentElement;
+    if (!root) return;
+    const shut = new MutationObserver(() => {
+      if ($(OPEN_MODAL)) return;
+      shut.disconnect();
+      if (!on) return;
+      settle();
+      pointer = middle();
+      schedulePick();
+    });
+    shut.observe(root, { childList: true });
   }
   function act(id, tag) {
     switch (id) {
