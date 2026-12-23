@@ -75,7 +75,7 @@ def dolphin():
     f = blend(0.004, carve(blend(0.008, f, ring), both(ell((0.078, 0.225, -0.262), (0.012, 0.024, 0.027))), 0.004), eye)
     f = carve(f, both(path(curve([(0.044, 0.108, -0.290), (0.040, 0.062, -0.360), (0.020, 0.030, -0.440)], 4), 0.0060)), 0.008)      # its smile
     f = blend(0.02, f, slab((-0.17, -0.02, -0.40), (0.17, 0.040, 0.02), 0.012), path([(0, 0.02, -0.12), (0, 0.18, -0.10)], [0.110, 0.080]))
-    return mould(f, 0.0125, 2200, eps=0.011)
+    return mould(f, 0.0125, 2200, eps=0.024)
 
 
 def muse():
@@ -111,7 +111,7 @@ def footlight():
 def front():
     """Along the stage: four masks and three little altars in its niches, a row of lamps at its lip after hours."""
     m = tkit.Model('odeon-front')
-    at = lambda k, y: shift(1.33 * (k - 3), y, FRONT - 0.30)             # noqa: E731
+    at = lambda k, y: shift(1.33 * (k - 3), y, FRONT - 0.325)             # noqa: E731
     m.add('stone-marble', scatter(MASK('comic'), [at(0, 0.555) @ np.diag([1.42, 1.42, 1.5, 1]), at(4, 0.555) @ np.diag([1.42, 1.42, 1.5, 1])]))
     m.add('stone-marble', scatter(MASK('tragic'), [at(2, 0.540) @ np.diag([1.42, 1.42, 1.5, 1]), at(6, 0.540) @ np.diag([1.42, 1.42, 1.5, 1])]))
     altar = join(lathe([(0, 0), (0.17, 0), (0.17, 0.03), (0.13, 0.06), (0.115, 0.10), (0.105, 0.34), (0.125, 0.38), (0.16, 0.40), (0.16, 0.44), (0.11, 0.46), (0, 0.44)], 14))
@@ -123,7 +123,7 @@ def front():
         x, y, z = (at(k, 0.80) @ np.array([0, 0, 0.42, 1.0]))[:3]
         m.light((x, y, z), 'lit-window', 60.0, 0.1, 'night')
         m.light((x, y, z), 'lit-window', 330.0, 0.1, 'day')
-    m.light((-1.4, SH + 1.7, FRONT - 0.15), 'lit-lamp', 300.0, 0.1, 'night')      # the player's own: what the row of lamps throws up at whoever stands there
+    m.light((-1.4, SH + 1.7, FRONT - 0.15), 'lit-window', 420.0, 0.1, 'night')      # the player's own: what the row of lamps throws up at whoever stands there
     lamp, flame = footlight()
     spots = [place(-5.9 + 11.8 * k / 8, SH + 0.03, FRONT - 0.20, 180) for k in range(9)]
     m.add('stone-bronze', scatter(geo(lamp), [s @ place(0, 0, 0, 180) for s in spots]))
@@ -310,8 +310,6 @@ def behind():
     m.add('stone-bronze', geo(join(*[block(x - 0.025, x + 0.025, -0.0, 0.468, 0.268, 0.285, bevel=0) for x in (-0.34, 0.34)], block(-0.05, 0.05, 0.28, 0.44, 0.268, 0.292, bevel=0.006))).xf(C_))
     m.add('stone-cloth-red', geo(move(sag(0.40, 0.21, 7), 0, 0.40, 0)).xf(C_))
     m.add('stone-gold', scatter(MASK('comic'), [C_ @ place(0.14, 0.52, 0.06, 20, 0.8) @ tkit.rot('x', -62), S @ place(2.42, shelves[2] + 0.235, 0.50, -8, 0.9)]))
-    ladder = join(*[tube([(s * 0.21, 0, 0), (s * 0.17, 3.0, 0)], 0.028, 6) for s in (-1, 1)], *[tube([(-0.2, 0.28 + 0.31 * k, 0), (0.2, 0.28 + 0.31 * k, 0)], 0.016, 5) for k in range(9)])
-    m.add('stone-timber', geo(turn(ladder, 'x', -11)).xf(B @ shift(5.55, 0.0, 0.78)))
     parts.bracket_lantern(m, S @ shift(0, 0, D - 0.02), 2.72, 2.30, 'night', out=0.38, watts=130.0)
     for layer in ('day', 'night'):                                       # a lamp on the rack
         m.light((S @ np.array([2.3, 1.75, 1.35, 1.0]))[:3], 'lit-window', 60.0, 0.1, layer)

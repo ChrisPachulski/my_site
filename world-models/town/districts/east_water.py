@@ -24,7 +24,7 @@ def run_of(points, mats, card=None):
     """Cards laid head to tail down a line of points: how a jet is drawn. points are (x, y, z), the first where it leaves."""
     out = []
     for M in mats:
-        for p, q, w in zip(points, points[1:], np.linspace(1.0, 1.35, len(points) - 1)):
+        for p, q, w in zip(points, points[1:], np.linspace(1.0, 1.10, len(points) - 1)):
             p, q = np.array(p, dtype=float), np.array(q, dtype=float)
             d = p - q
             long = float(np.linalg.norm(d))
@@ -62,6 +62,9 @@ def castellum():
     m.add('lit-spray', scatter(flora.card(1.0), run_of([(0, 1.30, -0.05), (0, 1.27, 0.12), (0, 1.12, 0.30), (0, 0.84, 0.46), (0, 0.50, 0.56)], jets) + run_of([(0.02, 1.29, -0.05), (0.02, 1.24, 0.10), (0.03, 1.06, 0.26), (0.03, 0.80, 0.40), (0.02, 0.50, 0.49)], jets)))
     m.add('lit-splash', scatter(flora.card(1.0), [shift(u, 0.49, 0.56) @ tkit.rot('y', 45 * k) @ np.diag([0.42, 0.20, 0.42, 1.0]) for u in us for k in range(3)]))
     T0, T1 = 0.16, 1.06
+    m.add('stone-travertine', geo(join(block(-0.17, -0.09, 0.42, 0.56, 1.02, 1.30, bevel=0.012), block(0.09, 0.17, 0.42, 0.56, 1.02, 1.30, bevel=0.012), block(-0.17, 0.17, 0.36, 0.44, 1.02, 1.30, bevel=0.012))).at(-1.8, 0, 0))      # the lip it runs over by, into the gutter
+    m.add('lit-water', block(-1.89, -1.71, 0.43, 0.50, 1.0, 1.295, bevel=0))
+    m.add('lit-spray', scatter(flora.card(1.0), run_of([(0, 0.48, 1.28), (0, 0.38, 1.38), (0, 0.18, 1.45), (0, 0.0, 1.47)], [shift(-1.84, 0, 0), shift(-1.76, 0, 0)])))
     m.add('stone-travertine', tkit.ring_moulding([(-0.17, 0.0), (0.02, 0.0), (0.06, 0.05), (0.06, 0.12), (0, 0.18), (0, 0.46), (0.04, 0.50), (0.04, 0.60), (0.0, 0.62), (-0.17, 0.62)], -W, W, T0, T1))
     m.add('stone-travertine', block(-W + 0.1, W - 0.1, 0.0, 0.2, T0 + 0.1, T1 - 0.1, bevel=0))
     m.add('lit-water', block(-W + 0.14, W - 0.14, 0.2, 0.50, T0 + 0.14, T1 - 0.14, bevel=0))
@@ -154,8 +157,9 @@ def clock():
     m.add('stone-travertine', lathe([(0, -0.1), (1.62, -0.1), (1.62, 0.13), (1.59, 0.16), (1.36, 0.16), (1.36, 0.31), (1.33, 0.34), (0, 0.34)], 30))
     m.add('stone-paving-inset', scatter(geo(prism([(1.68 * math.sin(a), 1.68 * math.cos(a)) for a in np.linspace(-0.155, 0.155, 4)] + [(2.55 * math.sin(a), 2.55 * math.cos(a)) for a in np.linspace(0.160, -0.160, 5)], -0.1, 0.0, 'y')), [place(0, 0, 0, 18 * k) for k in range(20)]))
     m.add('stone-travertine', scatter(kerb(), [place(0, 0.035 - 0.012 * (k % 3), 0, 360 * (k + 0.5) / 26) @ shift(0, 0, 2.62) @ np.diag([0.61, 1.0, 0.19, 1.0]) for k in range(26) if k not in (3, 4)]))      # a kerb round it, open where the gutter comes in
-    m.add('stone-travertine', geo(lathe([(0, 0), (0.17, 0), (0.25, 0.10), (0.27, 0.17), (0.23, 0.17), (0.19, 0.10), (0, 0.06)], 16)).at(0.52, 0.16, 1.02))      # what the spout runs into
-    m.add('lit-water', geo(lathe([(0, 0.13), (0.21, 0.13), (0, 0.135)], 16)).at(0.52, 0.16, 1.02))
+    m.add('stone-travertine', geo(lathe([(0, 0), (0.15, 0), (0.24, 0.08), (0.26, 0.15), (0.22, 0.15), (0.18, 0.09), (0, 0.05)], 16)).at(0.52, 0.34, 0.74))      # what the spout runs into, and over the steps out of
+    m.add('lit-water', geo(join(move(lathe([(0, 0.12), (0.21, 0.12), (0, 0.125)], 16), 0.52, 0.34, 0.74), block(0.47, 0.57, 0.335, 0.347, 0.98, 1.27, bevel=0), block(0.47, 0.57, 0.17, 0.347, 1.262, 1.275, bevel=0), block(0.47, 0.57, 0.155, 0.168, 1.27, 1.53, bevel=0), block(0.47, 0.57, 0.0, 0.168, 1.518, 1.530, bevel=0), block(0.47, 0.57, -0.02, 0.008, 1.52, 2.46, bevel=0))))
+    m.add('lit-splash', scatter(flora.card(1.0), [shift(0.52, 0.45, 0.78) @ tkit.rot('y', 60 * k) @ np.diag([0.26, 0.12, 0.26, 1.0]) for k in range(3)]))
     y0 = 0.34
     # the sundial: a pedestal with a wreath, the block, a bowl cut in its face with the hours in it, a bronze pin
     X = shift(-0.66, y0, 0.0)
@@ -178,7 +182,7 @@ def clock():
     Y = shift(0.52, y0, -0.05)
     m.add('stone-marble', geo(join(block(-0.40, 0.40, 0, 0.12, -0.34, 0.34, bevel=0.02), block(-0.33, 0.33, 0.12, 0.62, -0.27, 0.27, bevel=0.015), block(-0.39, 0.39, 0.62, 0.72, -0.33, 0.33, bevel=0.025))).xf(Y))
     m.add('stone-bronze', geo(turn(lathe([(0, 0), (0.085, 0), (0.11, 0.02), (0.09, 0.05), (0.03, 0.035), (0, 0.06)], 14), 'x', 90)).xf(Y @ shift(0, 0.36, 0.268)))
-    m.add('lit-spray', scatter(flora.card(1.0), run_of([(0, 0.335, 0.32), (0, 0.30, 0.50), (0, 0.16, 0.74), (0, 0.0, 0.90), (0, -0.06, 0.94)], [Y])))
+    m.add('lit-spray', scatter(flora.card(1.0), run_of([(0, 0.335, 0.32), (0, 0.32, 0.50), (0, 0.24, 0.68), (0, 0.11, 0.80)], [Y])))
     G = Y @ shift(-0.13, 0.72, 0)
     m.add('stone-bronze', geo(join(lathe([(0, 0), (0.185, 0), (0.185, 0.035), (0.15, 0.06), (0, 0.06)], 16), lathe([(0.12, 1.08), (0.185, 1.10), (0.19, 1.14), (0.15, 1.20), (0.06, 1.27), (0.03, 1.33), (0.045, 1.37), (0, 1.41), (0, 1.12)], 16),
                                    *[tube([(0.158 * math.sin(a), 0.03, 0.158 * math.cos(a)), (0.158 * math.sin(a), 1.12, 0.158 * math.cos(a))], 0.012, 5) for a in (TAU / 8, 3 * TAU / 8, 5 * TAU / 8, 7 * TAU / 8)], *[lathe([(0.150, y), (0.166, y), (0.166, y + 0.018), (0.150, y + 0.018)], 12) for y in (0.55,)])).xf(G))
@@ -195,4 +199,4 @@ def clock():
 def all_():
     I = np.eye(4)
     x, z, yaw = CLOCK
-    return [(castellum(), TANK, None, 'castellum'), (rill(), I, None, 'rill'), (clock(), place(x, 0, z, yaw), None, 'clock')]
+    return [(castellum(), TANK, None, 'castellum'), (rill(), I, None, 'east-green'), (clock(), place(x, 0, z, yaw), None, 'clock')]

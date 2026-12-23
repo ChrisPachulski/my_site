@@ -7,13 +7,15 @@ import numpy as np
 
 import cast as C
 import companions
+import heads
 import people as P_
 import props
 import tkit
 from districts.east_parts import coarse
 from districts.east_stage import MASK
 from forecourt import both_ends, rests
-from people import GRIP, IRON, PINCH, WOOD, Person, held, person
+from people import GRIP, IRON, WOOD, Person, held, person
+from sculpt import blend, curve, ell, mould, noise, path
 from tkit import RAD, ball, block, cylinder, geo, join, move, place, tube, turn
 
 RISE = 0.42                                                             # a row of seats over the one before it
@@ -46,7 +48,7 @@ def seated(p, feet=((4, -10), (-4, 14)), lean=(8, 0, 0)):
 
 def show(p, reach_to, wide):
     """One arm out over the rows, the other holding a mask up beside the face."""
-    p.pose.update({'spine': (-3, 6, 0), 'chest': (-3, 8, 0), 'head': (13, -4, 0), 'thigh.R': (-12, 0, -5), 'shin.R': (8, 0, 0), 'foot.R': (4, -16, 0), 'thigh.L': (6, 0, 5), 'shin.L': (6, 0, 0), 'foot.L': (-10, 16, 0)})
+    p.pose.update({'spine': (-3, 6, 0), 'chest': (-3, 8, 0), 'head': (13, -4, 0), 'thigh.R': (-7, 0, -3), 'shin.R': (6, 0, 0), 'foot.R': (1, -16, 0), 'thigh.L': (3, 0, 3), 'shin.L': (3, 0, 0), 'foot.L': (-6, 16, 0)})
     rests(p, 'L', reach_to, GRIP, [((0, 0, 1), (0.10, 1.0, 0.05), 0.9), ((0, -1, 0), (-0.10, 0.0, 1.0), 0.5)], elbow=(0.36 * wide, 1.12 * p.s, 0.06))
     base = p.at('upperarm.R')
     way = lambda up, out: base + np.array([-0.36 * out, up, 0.42]) * p.s      # noqa: E731
@@ -76,7 +78,7 @@ def frame_to(z, y, at):
 def actor(M):
     p = Person('east-actor', calm=0.35)
     show(p, (0.33, 1.36, 0.30), 1.0)
-    person(p, ('human', dict(skin='c', hair='black', cut='curls', beard='short', years=34, nose=1.1, brow=1.1, smile=0.8, look=(0, 2))), {'L': 'grip', 'R': 'flat'}, 'long', 'cream', toga='violet', shoe='boot', stripes=True)
+    person(p, ('human', dict(skin='c', hair='black', cut='curls', beard='short', years=34, nose=1.1, brow=1.1, smile=0.8, look=(0, 2))), {'L': 'grip', 'R': 'flat'}, 'long', 'cream', toga='violet')
     mask_up(p, 'comic')
     return p
 
@@ -88,7 +90,7 @@ def leaning(M):
     p.pose.update({'chest': (15, 0, 0), 'head': (-20, 0, 0)})
     rests(p, 'L', (0.030, 0.10, 0.60), (-0.015, -0.085, 0), [((0, -1, 0), (-0.75, 0.10, 0.62), 0.5), ((-1, 0, 0), (-0.45, -0.75, -0.45), 0.3)], elbow=(0.20, 0.20, 0.40))
     rests(p, 'R', (-0.022, 0.14, 0.615), (0.015, -0.085, 0), [((0, -1, 0), (0.75, 0.10, 0.62), 0.5), ((1, 0, 0), (0.45, -0.75, -0.45), 0.3)], elbow=(-0.20, 0.20, 0.40))
-    person(p, ('human', dict(skin='b', hair='black', cut='crop', beard='stubble', years=29, nose=1.0, smile=0.7)), {'L': 'fist', 'R': 'cup'}, 'lap', 'red', girth=1.04)
+    person(p, ('human', dict(skin='b', hair='black', cut='crop', beard='stubble', years=29, nose=1.0, smile=0.7)), {'L': 'fist', 'R': 'cup'}, 'lap', 'red', girth=1.0, sleeves=1.42)
     return p
 
 
@@ -100,7 +102,7 @@ def elder(M):
     rests(p, 'L', (0.235, 0.28, 0.46), GRIP, [((0, 0, 1), (0.02, 1.0, -0.06), 0.9), ((0, -1, 0), (-0.45, -0.2, 0.85), 0.4)], elbow=(0.32, 0.20, 0.14))
     aim = [((0, -1, 0), (0.20, 0.25, 0.94), 0.6), ((1, 0, 0), (0.35, 0.90, 0.10), 0.6)]
     both_ends(p, 'R', (((-0.21, 0.19, 0.48), (0.01, -0.10, 0), aim), {}), (((-0.22, 0.31, 0.54), (0.01, -0.10, 0), aim), {}))
-    person(p, ('human', dict(skin='a', hair='white', cut='fringe', beard='full', years=68, iris='grey', nose=1.25, look=(0, 0))), {'L': 'grip', 'R': 'cup'}, 'lap', 'cream', girth=0.96, belly=0.4)
+    person(p, ('human', dict(skin='a', hair='white', cut='fringe', beard='full', years=68, iris='grey', nose=1.25, look=(0, 0))), {'L': 'grip', 'R': 'cup'}, 'lap', 'cream', girth=0.94, belly=0.4, sleeves=1.5)
     stick = join(tube([(0, 0, 0.16), (0, 0, -0.20), (0.004, 0, -0.62)], [0.015, 0.0135, 0.011], 7), ball(0.026, (0, 0, 0.17), 1))
     held(p, 'L', 'stone-timber', stick, WOOD, 'wood', 0.6)
     return p
@@ -126,10 +128,24 @@ def jar_in(p):
     p.rig.add('hand.L', 'stone-clay', jar.xf(np.linalg.inv(P_.turns(p.rig, p.pose)['hand.L'])))
 
 
+def dressed_hair(p, colour='brown'):
+    """A woman's hair as the portraits have it: a braid round the head and the rest coiled at the nape; pearls at her ears."""
+    s = p.s
+    M = np.diag([s, s, s, 1.0])
+    M[:3, 3] = p.J['head']
+    braid = path(curve([(0, 0.196, 0.018), (0.058, 0.178, 0.006), (0.082, 0.128, -0.030), (0.052, 0.098, -0.092), (0, 0.092, -0.112), (-0.052, 0.098, -0.092), (-0.082, 0.128, -0.030), (-0.058, 0.178, 0.006), (0, 0.196, 0.018)], 6), 0.0165)
+    braid = braid.shifted(lambda P: -0.0042 * np.abs(np.sin(np.arctan2(P[:, 0], P[:, 2] + 0.04) * 13 + P[:, 1] * 60)))
+    coil = blend(0.008, ell((0, 0.088, -0.112), (0.050, 0.046, 0.036)), path([(0, 0.150, -0.088), (0, 0.110, -0.105)], 0.040)).shifted(lambda P: -0.0040 * np.abs(np.sin(np.hypot(P[:, 0], P[:, 1] - 0.088) * 210)))
+    p.rig.add('head', 'stone-hair', mould(blend(0.004, braid, coil), 0.0052, 1500, heads.HAIRS[colour], 'hair', lambda P: np.clip(0.55 + 0.5 * noise(P, 0.014, 4), 0, 1)).xf(M))
+    for sg in (-1, 1):
+        p.rig.add('head', 'stone-fur-white', P_.shell(ball(0.0062, (sg * 0.0815, 0.052, -0.004), 1), [('#cfc4ae', '#a8a2b8'), ('#fbf4e6', '#e6e2f2')], 'plain', 0.9).xf(M))
+
+
 def drawer(M):
     p = Person('east-drawer', h=1.62)
     steady(p, 0.66)
-    person(p, ('human', dict(skin='c', hair='brown', cut='curls', years=22, iris='brown', nose=0.75, jaw=0.80, brow=0.6, smile=0.8, look=(0, -4))), {'L': 'grip', 'R': 'grip'}, 'long', 'teal', girth=0.88, sash='red', sleeves=0.5, hem=0.16)
+    dressed_hair(p)
+    person(p, ('human', dict(skin='c', hair='brown', cut='crop', years=22, iris='brown', nose=0.70, jaw=0.72, brow=0.45, wide=1.04, smile=0.9, look=(0, -4))), {'L': 'grip', 'R': 'grip'}, 'long', 'teal', girth=0.88, sash='red', sleeves=0.5, hem=0.16)
     jar_in(p)
     return p
 
@@ -138,10 +154,10 @@ def join_pipe(p, h=1.0):
     """The left hand on the pipe, the right drawing the iron along the joint."""
     p.pose.update({'spine': (17, 0, 0), 'chest': (10, 0, 0), 'head': (12, 0, 0), 'foot.L': (0, 12, 0), 'foot.R': (0, -12, 0), 'thigh.L': (-6, 0, 4), 'shin.L': (8, 0, 0)})
     pipe = 0.86 + 0.062
-    rests(p, 'L', (0.27, pipe + 0.022, 0.615), (-0.020, -0.100, 0.0), [((-1, 0, 0), (0, -1, 0), 0.8), ((0, -1, 0), (-0.15, -0.25, 0.95), 0.5)], elbow=(0.36, 1.03 * p.s, 0.24))
+    rests(p, 'L', (0.25, pipe + 0.020, 0.560), (-0.024, -0.085, 0.0), [((-1, 0, 0), (0, -1, 0), 0.5), ((0, -1, 0), (-0.15, -0.35, 0.92), 0.3)], elbow=(0.36, 1.03 * p.s, 0.24))
     tip = lambda x: tuple(np.array([x, pipe + 0.045, 0.600]) - 0.262 * p.s * np.array([0.62, -0.56, 0.55]))      # noqa: E731 (where the hand is with the iron's tip on the collar there)
     aim = [((0, 0, 1), (0.62, -0.56, 0.55), 2.5)]
-    both_ends(p, 'R', ((tip(-0.045), (-GRIP[0], GRIP[1], GRIP[2]), aim), dict(elbow=(-0.40, 1.10 * p.s, 0.10))), ((tip(0.050), (-GRIP[0], GRIP[1], GRIP[2]), aim), dict(elbow=(-0.38, 1.10 * p.s, 0.10))))
+    both_ends(p, 'R', ((tip(-0.045), (-GRIP[0], GRIP[1], GRIP[2]), aim), dict(elbow=(-0.40, 1.10 * p.s, 0.10))), ((tip(-0.015), (-GRIP[0], GRIP[1], GRIP[2]), aim), dict(elbow=(-0.38, 1.10 * p.s, 0.10))))
 
 
 def iron_in(p):
@@ -176,7 +192,7 @@ def badger(M):
     p.pose.update({'chest': (10, 0, 0), 'head': (-16, 0, 0)})
     rests(p, 'L', (0.055, 0.14, 0.55), (-0.015, -0.085, 0), [((0, -1, 0), (-0.70, 0.10, 0.68), 0.6), ((-1, 0, 0), (-0.45, -0.75, -0.45), 0.4)], elbow=(0.29, 0.22, 0.34))
     rests(p, 'R', (-0.035, 0.185, 0.565), (0.015, -0.085, 0), [((0, -1, 0), (0.70, 0.10, 0.68), 0.6), ((1, 0, 0), (0.45, -0.75, -0.45), 0.4)], elbow=(-0.29, 0.22, 0.34))
-    person(p, ('badger', dict(look=(0, 2))), {'L': 'fist', 'R': 'cup'}, 'lap', 'brown', girth=1.24, belly=0.9, head_size=1.18, sleeves=0.7)
+    person(p, ('badger', dict(look=(0, 2))), {'L': 'fist', 'R': 'cup'}, 'lap', 'brown', girth=1.24, belly=0.9, head_size=1.18, sleeves=1.55)
     return p
 
 
@@ -221,7 +237,8 @@ def raccoon(M):
 
 DAY = {'east-actor': ('player', actor), 'east-first': ('first', leaning), 'east-second': ('second', elder), 'east-drawer': ('drawer', drawer), 'east-joiner': ('joiner', joiner)}
 NIGHT = {'east-cat': ('player', conjurer), 'east-badger': ('first', badger), 'east-pup': ('second', pup), 'east-mouse': ('drawer', mouse), 'east-raccoon': ('joiner', raccoon)}
-FINER = {'sleeve': 0.66, 'lap': 0.36, 'tunic_top': 0.28, 'arms': 0.26, 'skirt': 0.23, 'drape': 0.22, 'legs': 0.14}
+BETTER = {'east-actor': {'legs': 0.20, 'drape': 0.23}, 'east-cat': {'legs': 0.26}, 'east-badger': {'legs': 0.28, 'arms': 0.32}, 'east-raccoon': {'legs': 0.30, 'arms': 0.32}, 'east-mouse': {'arms': 0.32}}      # whose feet are bare, or furred
+FINER = {'sleeve': 0.56, 'lap': 0.36, 'tunic_top': 0.28, 'arms': 0.26, 'skirt': 0.23, 'drape': 0.22, 'legs': 0.14}
 LEVEL = 0.20                                                            # of the triangles their parts ask for: the forecourt's have 0.37
 
 
@@ -230,10 +247,10 @@ def finer(level, fn):
     return lambda *a, **k: coarse(level, lambda: fn(*a, **k))
 
 
-def made(make, M):
+def made(name_, make, M):
     """A figure, its triangles where they are seen: sleeves, the lap's folds and the arms above the rest, sandals below it."""
     was = {name: getattr(P_, name) for name in FINER}
-    for name, level in FINER.items():
+    for name, level in {**FINER, **BETTER.get(name_, {})}.items():
         setattr(P_, name, finer(level, was[name]))
     try:
         return coarse(LEVEL, lambda: make(M))
@@ -247,7 +264,7 @@ def cast(layer):
     for name, (spot, make) in {'day': DAY, 'night': NIGHT}.get(layer, {}).items():
         x, z, yaw = SPOTS[spot]
         M = place(x, 0.0, z, yaw)
-        p = made(make, M)
+        p = made(name, make, M)
         if isinstance(p, tuple):
             out[name] = (p[0], M, p[1], p[2], {})
         else:

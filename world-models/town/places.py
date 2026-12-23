@@ -230,7 +230,7 @@ def odeon():
         for k in range(9):                                            # after hours: lamps along the stage's lip
             m.add('lit-violet', ball(0.1, (-SW / 2 + 0.6 + (SW - 1.2) * k / 8, SH + 0.14, z1 - 0.2), 1), 'night')
     m.light((0, SH + 3.0, z1 + 0.6), 'lit-violet', 480.0, 0.5, 'night')
-    m.light((0, 2.0, 2.0), 'lit-violet', 220.0, 0.5, 'night')
+    m.light((0, 2.0, 2.0), 'lit-violet', 90.0, 0.5, 'night')
     m.anchor('stage', 0, SH + 0.05, (z0 + z1) / 2 + 0.3, 0)
     for k, (a, tier) in enumerate(((-30, 1), (-18, 3), (22, 2), (34, 4), (-58, 2), (60, 3))):
         tier = min(tier, tiers - 1)

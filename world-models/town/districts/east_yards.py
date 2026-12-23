@@ -45,7 +45,7 @@ def paving(long=3.3, wide=2.0):
             far = math.hypot(dx, dz)
             if far < 1e-6 or far > 1.5:
                 continue
-            edge = far / 2 - 0.022
+            edge = far / 2 - 0.014
             side = [((a - x) * dx + (b - z) * dz) / far - edge for a, b in cell]
             cut = []
             for (a, sa), (b, sb) in zip(zip(cell, side), zip(cell[1:] + cell[:1], side[1:] + side[:1])):
@@ -55,9 +55,9 @@ def paving(long=3.3, wide=2.0):
                     t = sa / (sa - sb)
                     cut.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
             cell = cut
-        high = 0.004 + 0.014 * r.random()
+        high = -0.016 + 0.014 * r.random()                              # the open ground lies at -0.03
         ring = lambda k_, y_: [(x + (a - x) * k_, y_, z + (b - z) * k_) for a, b in cell[::-1]]      # noqa: E731, B023
-        g = geo(loft([ring(1.0, -0.05), ring(0.97, high - 0.014), ring(0.80, high)]))
+        g = geo(loft([ring(1.0, high - 0.024), ring(0.95, high - 0.006), ring(0.78, high)]))
         kinds[(n * 7 + n // 6) % 3].append(g)
     return [tkit.merge(some) for some in kinds]
 
@@ -84,12 +84,12 @@ def way():
         G = place(x, 0, z, (300, 250, 280, 300)[k])
         hung.append(G @ shift(0, 2.70, 0.54))
     foot = [M @ shift(0, -2.70, -0.54) for M in hung]
-    walls = [place(FACE + 0.02, 2.72, z, 90) for z in (43.6, 51.6, 65.0, 73.9)]      # and one on the back of each yard's wall
+    walls = [place(FACE + 0.02, 2.72, z, 90) for z in (43.6, 51.6, 73.9)]      # and one on the back of each yard's wall
     m.add('stone-iron', scatter(geo(join(tube([(0, 0.0, 0), (0, 0.10, 0.16), (0, 0.06, 0.40), (0, 0.0, 0.42)], 0.013, 5), block(-0.04, 0.04, -0.12, 0.12, 0.0, 0.02, bevel=0))), walls))
-    hung += [M @ shift(0, 0.0, 0.42) for M in walls]
     m.add('stone-travertine', scatter(geo(block(-0.17, 0.17, -0.1, 0.30, -0.17, 0.17, bevel=0.035)), foot))
     m.add('stone-timber', scatter(geo(join(block(-0.055, 0.055, 0.28, 2.95, -0.055, 0.055, bevel=0.014), block(-0.035, 0.035, 2.70, 2.78, -0.10, 0.62, bevel=0.01), tube([(0, 2.30, 0.04), (0, 2.70, 0.40)], 0.026, 6), cone(0.085, 0.10, (0, 2.95, 0), 4))), foot))
-    lanterns(m, hung, 240.0)
+    lanterns(m, hung, 240.0, 330.0)
+    lanterns(m, [M @ shift(0, 0.0, 0.42) for M in walls], 240.0)
     return m
 
 
@@ -132,7 +132,7 @@ def planted(m, k, x0, x1, z0, z1):
 
     def cabbage():
         blades = []
-        for ring, (n, tall, lean, wide) in enumerate(((7, 0.26, 62, 0.22), (6, 0.24, 36, 0.20), (4, 0.20, 12, 0.16))):
+        for ring, (n, tall, lean, wide) in enumerate(((6, 0.27, 60, 0.26), (4, 0.23, 28, 0.23))):
             for j in range(n):
                 leaf = prism([(0, 0), (wide * 0.5, tall * 0.45), (wide * 0.42, tall * 0.85), (0, tall), (-wide * 0.42, tall * 0.85), (-wide * 0.5, tall * 0.45)], -0.006, 0.006, 'z')
                 for v in leaf.verts:
@@ -141,11 +141,12 @@ def planted(m, k, x0, x1, z0, z1):
                 blades.append(turn(leaf, 'y', 360 * (j + 0.5 * ring) / n))
         return geo(join(*blades, ball(0.085, (0, 0.10, 0), 1)))
     rows = [(x0 + 0.42 + 0.50 * i, z0 + 0.42 + 0.53 * j) for i in range(5) for j in range(6)]
+    few = [(x0 + 0.55 + 0.85 * i, z0 + 0.50 + 0.83 * j) for i in range(3) for j in range(4)]
     if k:
         heads = [place(x + r.gauss(0, 0.03), 0.17, z + r.gauss(0, 0.03), 360 * r.random(), 0.85 + 0.35 * r.random()) for x, z in rows if r.random() < 0.86]
         m.add('stone-leaf-box', scatter(once('cabbage', cabbage), heads))
     else:
-        m.add('stone-sprig-olive', scatter(leaves(), [place(x + r.gauss(0, 0.04), 0.13, z + r.gauss(0, 0.04), 360 * r.random(), 0.42 + 0.16 * r.random()) for x, z in rows]))
+        m.add('stone-sprig-olive', scatter(leaves(), [place(x + r.gauss(0, 0.04), 0.13, z + r.gauss(0, 0.04), 360 * r.random(), 0.66 + 0.2 * r.random()) for x, z in few]))
         bloom = geo(lathe([(0, 0), (0.030, 0.004), (0.046, 0.020), (0.030, 0.030), (0, 0.026)], 7))
         m.add('stone-fruit-gold', scatter(bloom, [place(x + r.gauss(0, 0.13), 0.40 + 0.14 * r.random(), z + r.gauss(0, 0.13), 0, 0.8 + 0.7 * r.random()) for x, z in rows for _ in range(2)]), 'day')
     stalk, cap, gills = once('mushroom', lambda: [geo(g) for g in flora.mushroom(0.5, 'east')])
@@ -182,8 +183,8 @@ def kitchen():
         for a in (0.4, 0.4 + TAU / 3, 0.4 + 2 * TAU / 3):
             base = np.array([41.9 + 0.36 * math.sin(a), 0.15, z + 0.30 * math.cos(a)])
             canes.append(tube([tuple(base), tuple(top + (top - base) * 0.10)], 0.012, 4))
-            for t in (0.12, 0.42, 0.72):
-                beans.append(place(*(base + (top - base) * (t + 0.12 * r.random())), 360 * r.random()) @ np.diag([0.36, 0.60, 0.36, 1.0]) @ shift(0, -0.42, 0))
+            for t in (0.28,) if a < 2 else (0.62,):
+                beans.append(place(*(base + (top - base) * (t + 0.12 * r.random())), 360 * r.random()) @ np.diag([0.52, 0.95, 0.52, 1.0]) @ shift(0, -0.42, 0))
     m.add('stone-rope', join(*canes))
     m.add('stone-sprig-box', scatter(leaves(), beans))
     G = place(44.6, 0, 58.6, 24)                                        # the barrow
@@ -234,7 +235,7 @@ def bakers():
             hung.setdefault((r.choice(('stone-cloth-cream', 'stone-cloth-cream', 'stone-cloth-ochre', 'stone-cloth-blue', 'stone-cloth-red', 'stone-cloth-violet')), int(r.random() * 2)), []).append(place(x, drop(t), 67.4 + 8.8 * t, 90 + 180 * int(r.random() * 2)) @ np.diag([0.9 + 0.25 * r.random(), 0.85 + 0.3 * r.random(), 1.0, 1.0]))
         detail.lamp_string(m, (x, 3.36, 67.4), (x, 3.36, 76.2), 0.30, 12)
         for z in (69.6, 74.0):
-            m.light((x, 2.35, z), 'lit-lamp', 300.0, 0.1, 'night')
+            m.light((x, 1.7, z), 'lit-window', 330.0, 0.1, 'night')
     for (mat, which), at in hung.items():
         m.add(mat, scatter(sheets[which], at), 'day')
     r = tkit.rng('faggot')
@@ -268,7 +269,7 @@ def masons():
     braces = [tube([(x0, 0.15, z0), (x0, 4.7, zs[1])], 0.032, 5), tube([(x0, 4.75, zs[1]), (x0, 0.4, z1)], 0.032, 5), tube([(x0, 4.8, z0), (x0, 8.2, zs[1])], 0.030, 5)]
     m.add('stone-timber', join(*braces))
     m.add('stone-timber', scatter(geo(block(-0.135, 0.135, 0.045, 0.085, -2.76, 2.76, bevel=0)), [shift(x0 - 0.015 + 0.29 * k, y, (z0 + z1) / 2 + 0.05 * (k % 3) - 0.05) for y in (2.45, 4.75, 7.05) for k in range(4)]))
-    knot = geo(join(*[move(lathe([(0.050, 0), (0.076, 0), (0.076, 0.03), (0.050, 0.03)], 8), 0, 0.036 * k, 0) for k in range(3)]))
+    knot = geo(join(*[move(lathe([(0.050, 0), (0.076, 0), (0.076, 0.03), (0.050, 0.03)], 7), 0, 0.050 * k, 0) for k in range(2)]))
     m.add('stone-rope', scatter(knot, [shift(x, y - 0.06, z) for x in (x0, x1) for y in (2.45, 4.75, 7.05) for z in zs]))
     ladder = join(*[tube([(0, 0, s * 0.22), (0, 5.4, s * 0.19)], 0.030, 6) for s in (-1, 1)], *[tube([(0, 0.3 + 0.31 * k, -0.21), (0, 0.3 + 0.31 * k, 0.21)], 0.017, 4, caps=False) for k in range(16)])
     m.add('stone-timber', geo(turn(ladder, 'z', -11.5)).at(x0 - 1.12, 0, 79.3))
@@ -276,7 +277,7 @@ def masons():
     m.add('stone-travertine', scatter(cut, [*[place(*at) for at in ((36.4, 0, 86.6, 6), (36.5, 0, 87.5, -3), (36.45, 0.5, 87.0, 14), (37.9, 0, 86.3, 48), (34.4, 0, 90.6, 25, 0.8))],
                                             place(53.2, 0, 84.6, 8), place(53.25, 0, 85.5, -4), place(53.2, 0.5, 85.0, 12), place(52.0, 0, 85.2, 50), place(55.35, 2.54, 82.5, 88, 0.62), place(55.45, 4.84, 79.2, 84, 0.62), place(55.4, 4.84, 80.2, 96, 0.58)]))
     m.add('stone-timber', scatter(geo(cylinder(0.075, 1.5, (0, 0.75, 0), 8)), [place(x, y, z, yaw) @ tkit.rot('z', 90) for x, y, z, yaw in ((52.7, 0.07, 83.5, 0), (52.7, 0.07, 83.1, 0), (39.6, 0.07, 88.2, 12), (39.6, 0.07, 88.5, 9), (39.55, 0.20, 88.35, 14))]))
-    lanterns(m, [shift(x0 - 0.02, 2.36, z0 + 0.5), shift(x0 - 0.02, 4.66, z1 - 0.6)], 200.0)
+    lanterns(m, [shift(x0 - 0.02, 2.36, z1 - 0.9)], 260.0)
     tip = (x0 - 0.95, 8.35, zs[1])                                      # the hoist: a spar over the edge, a wheel, a rope, a block in the air
     m.add('stone-timber', join(tube([(x1, 7.95, zs[1]), tip], [0.070, 0.055], 7), tube([(x0, 7.1, zs[1]), (x0 - 0.62, 8.2, zs[1])], 0.036, 6), move(turn(lathe([(0, -0.04), (0.13, -0.04), (0.10, 0), (0.13, 0.04), (0, 0.04)], 14), 'x', 90), tip[0], tip[1] - 0.22, tip[2])))
     m.add('stone-rope', join(tube([(tip[0] - 0.11, tip[1] - 0.22, tip[2]), (tip[0] - 0.11, 5.75, tip[2])], 0.014, 5), tube([(tip[0] + 0.11, tip[1] - 0.22, tip[2]), (x0, 5.0, tip[2]), (x0 + 0.02, 2.6, tip[2])], 0.014, 5),
@@ -289,13 +290,13 @@ def climbers():
     """Ivy up some of the aqueduct's piers and the back of the odeon, and rust-coloured creeper by the smithy."""
     m = tkit.Model('east-climbers')
 
-    def climb(F, wide, high, count, seed, mat='stone-sprig-box'):
+    def climb(F, wide, high, count, seed, foot, mat='stone-sprig-box'):
         r = tkit.rng(('climb', seed))
         stems = []
         for k in range(3):
-            pts = [(wide * (0.2 + 0.3 * k) + 0.20 * math.sin(4.0 * j / 7 + 1.7 * k) + (k - 1) * wide * 0.12 * j / 7, high * j / 7 * (0.70 + 0.14 * k), 0.045) for j in range(8)]
+            pts = [(wide * (0.42 + 0.06 * k) + (k - 1) * wide * 0.34 * (j / 7) ** 0.7 + 0.13 * math.sin(6.0 * j / 7 + 1.7 * k) * (j > 0), high * j / 7 * (0.70 + 0.14 * k), foot - 0.03 * j if j < 2 else 0.035) for j in range(8)]      # out of the ground before the wall's foot, apart as they climb
             stems.append(pts)
-            m.add('stone-bark', geo(tube(pts, [0.034 * (1 - 0.8 * i / 7) for i in range(8)], 3, caps=False)).xf(F))
+            m.add('stone-bark', geo(tube(pts, [0.030 * (1 - 0.86 * i / 7) for i in range(8)], 4, caps=False)).xf(F))
         mats = []
         for _ in range(count):
             pts = stems[int(r.random() * 3)]
@@ -304,11 +305,11 @@ def climbers():
             a, b = np.array(pts[i]), np.array(pts[i + 1])
             p = a + (b - a) * (t - i) + np.array([r.gauss(0, 0.17 + 0.03 * t), r.gauss(0, 0.13), 0.03 + 0.09 * r.random()])
             if p[1] > 0.1:
-                mats.append(F @ shift(p[0], p[1], 0.0) @ tkit.rot('z', 360 * r.random()) @ np.diag([0.62 + 0.4 * r.random(), 0.62 + 0.4 * r.random(), 0.30, 1.0]) @ shift(0, -0.42, 0))
+                mats.append(F @ shift(p[0], p[1], 0.0) @ tkit.rot('z', 360 * r.random()) @ np.diag([0.95 + 0.5 * r.random(), 0.95 + 0.5 * r.random(), 0.24, 1.0]) @ shift(0, -0.42, 0))
         m.add(mat, scatter(leaves(), mats))
-    for z, high, count in ((152 - 6.2 * 11, 6.2, 30), (152 - 6.2 * 20, 7.0, 34)):
-        climb(place(56.16, 0, z - 0.75, 270), 1.5, high, count, z)
-    climb(place(37.25, 0, 20.4, 270) @ shift(-1.35, 0, 0), 1.2, 5.6, 32, 'odeon')
+    for z, high, count in ((152 - 6.2 * 11, 6.2, 14), (152 - 6.2 * 20, 7.0, 16)):
+        climb(place(56.16, 0, z - 0.75, 270), 1.5, high, count, z, 0.42)
+    climb(place(37.25, 0, 20.4, 270) @ shift(-1.35, 0, 0), 1.2, 5.6, 16, 'odeon', 0.24)
     return m
 
 
@@ -345,7 +346,7 @@ def ground():
                 blooms.append((x, z, 0.32 * q))
     m.add('stone-blade-grass', scatter(grass(), tufts))
     low, dry, bits = [], [], []
-    while len(low) < 120 or len(bits) < 40:                             # low growth, thickest by the grass; dry stalks; gravel where the ground is walked bare
+    while len(low) < 110 or len(bits) < 30:                             # low growth, thickest by the grass; dry stalks; gravel where the ground is walked bare
         x, z = r.uniform(28.6, 56.0), 150 - 182 * r.random() ** 0.85
         if not clear(x, z) or z < 91 and x < 39.6 and z > 36.5 or 33.6 < x < 37.6 and 5 < z < 36:
             continue
@@ -371,7 +372,7 @@ def ground():
         if not by_water(L[0, 3], L[2, 3], 0.7):
             (low, bits, bits)[k % 3].append(L @ np.diag([0.55, 0.8, 1.1, 1.0]))
     m.add('stone-sprig-box', scatter(cover(), low))
-    m.add('stone-sprig-olive', scatter(cover(), dry))
+    m.add('stone-sprig-olive', scatter(cover(), dry[::2]))
     m.add('stone-travertine', scatter(gravel(), bits))
     tufts = []
     for _ in range(90):                                                 # along the feet of the houses' backs, the south wall, the odeon's back
@@ -392,9 +393,9 @@ def ground():
             stones.append(place(x, -0.05, z, r.random() * 360) @ np.diag([q * 1.4, q * 0.8, q, 1.0]))
     m.add('stone-tufa', scatter(geo(ball(1.0, (0, 0.2, 0), 1)), stones))
     bushes(m, [(x, -0.05, z, 1.15 + 0.8 * r.random()) for x, z in BUSHES])
-    petal = lambda: tkit.merge([geo(lathe([(0, 0.0), (0.42, 0.20), (0.50, 0.30), (0, 0.10)], 5)).xf(place(0.62 * math.sqrt(k / 7) * math.sin(2.4 * k), 0.06 + 0.035 * (k * 3 % 5), 0.62 * math.sqrt(k / 7) * math.cos(2.4 * k), 50 * k, 0.055 + 0.006 * (k % 4)) @ tkit.rot('x', 25 * math.sin(3 * k))) for k in range(7)])      # noqa: E731
-    for mat in ('stone-fruit-red', 'stone-cloth-cream', 'stone-fruit-gold'):      # poppies, daisies, crowfoot, in patches
-        spots = [place(x, 0, z, 360 * r.random()) @ np.diag([w * 2, 1.0, w * 2, 1.0]) for x, z, w in blooms[('stone-fruit-red', 'stone-cloth-cream', 'stone-fruit-gold').index(mat)::3]]      # they stand in the grass
+    petal = lambda: tkit.merge([geo(lathe([(0, 0.0), (0.42, 0.20), (0.50, 0.30), (0, 0.10)], 5)).xf(place(0.62 * math.sqrt(k / 7) * math.sin(2.4 * k), 0.06 + 0.035 * (k * 3 % 5), 0.62 * math.sqrt(k / 7) * math.cos(2.4 * k), 50 * k, 0.055 + 0.006 * (k % 4)) @ tkit.rot('x', 25 * math.sin(3 * k))) for k in range(4)])      # noqa: E731
+    for mat in ('stone-fruit-red', 'stone-cloth-cream'):      # poppies and daisies, in patches
+        spots = [place(x, 0, z, 360 * r.random()) @ np.diag([w * 2, 1.0, w * 2, 1.0]) for x, z, w in blooms[('stone-fruit-red', 'stone-cloth-cream').index(mat)::2]]      # they stand in the grass
         m.add(mat, scatter(once('blooms', petal), spots), 'day')
     # after hours, lights that drift low over the seats and the garden
     wisp = geo(ball(1.0, (0, 0, 0), 2))
@@ -419,5 +420,6 @@ def seats():
 
 
 def all_():
+    """Two groups, not eight: each is drawn on its own, and the bush, the lantern and the crate are in most of these."""
     I = np.eye(4)
-    return [(f(), I, None, g) for f, g in ((way, 'east-way'), (smiths, 'east-smith'), (kitchen, 'east-garden'), (bakers, 'east-bake'), (masons, 'east-masons'), (climbers, 'east-climbers'), (ground, 'east-green'), (seats, 'east-seats'))]
+    return [(f(), I, None, g) for f, g in ((way, 'east-green'), (smiths, 'east-yards'), (kitchen, 'east-yards'), (bakers, 'east-yards'), (masons, 'east-yards'), (climbers, 'east-green'), (ground, 'east-green'), (seats, 'east-green'))]
