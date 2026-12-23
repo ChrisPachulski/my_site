@@ -14,10 +14,10 @@ import { SUN, sunHit } from './sky.js';
 
 // Each light: kind 'spot' | 'point', role (a palette.role key), pos and target in the station's
 // local frame, intensity (candela at night; day scales by palette.light.hero), and for spots
-// angle and penumbra. shadow marks the card's two side lights.
+// angle and penumbra; day scales it again by day. shadow marks the card's two side lights.
 const bay = (role, extra = []) => [
   { kind: 'spot', role, pos: [0, 4.05, -0.3], target: [0, 0.4, -2.3], intensity: 45, angle: 0.78, penumbra: 0.9, distance: 14 },
-  { kind: 'point', role, pos: [0, 1.7, -2.2], intensity: 11, distance: 6 },           // what the lit things in the bay give its own stone
+  { kind: 'point', role, pos: [0, 0.6, -2.6], intensity: 4, distance: 5 },
   ...extra,
 ];
 export const HERO = {
@@ -45,6 +45,10 @@ export const HERO = {
   ],
   sky: [],
 };
+// What the lit things in a bay give its own stone, whichever hero lights the station brings: a point light before its back
+// wall, in the colour of what is lit there. Candela after hours; by day next to nothing, the bays being lit already.
+const SHINE = { about: ['sapphire', 14], skills: ['fire', 22], engine: ['cryo', 30], projects: ['#e8a08c', 44], writing: ['reading', 16], contact: ['violet', 26], education: ['violet', 12] };
+const shine = (id) => (SHINE[id] ? [{ kind: 'point', role: SHINE[id][0], pos: [0, 1.9, -1.9], intensity: SHINE[id][1], distance: 7.5, day: 0.1 }] : []);
 
 // By day a hero light is sunlight tinted by its role: the role's colour this far toward warm white,
 // so the paper stone takes a hint of the station's colour, not a wash of it.
@@ -75,8 +79,8 @@ export function buildLights(ctx, overrides = {}) {
   sky.castShadow = true;
   sky.shadow.mapSize.set(1024, 1024);
   sky.shadow.camera.near = 1.5;
-  sky.shadow.bias = -0.0012;
-  sky.shadow.normalBias = 0.05;
+  sky.shadow.bias = -0.002;
+  sky.shadow.normalBias = 0.11;
   sky.shadow.radius = S.soft;                                        // its map is drawn once, with the room built (mirror.js shadeSky)
   sky.name = 'sky-light';
   group.add(sky, sky.target);
@@ -123,7 +127,7 @@ export function buildLights(ctx, overrides = {}) {
     if (!anchor) continue;
     const m = frame(anchor);
     // at: 'landings' stands for one light on each landing, in that landing's frame (+z into the room).
-    const lights = given.flatMap((h) => (h.at === 'landings' ? ctx.anchors.landings.map((l) => ({ ...h, at: l })) : [h]));
+    const lights = [...given, ...shine(id)].flatMap((h) => (h.at === 'landings' ? ctx.anchors.landings.map((l) => ({ ...h, at: l })) : [h]));
     for (const h of lights) {
       let local = new THREE.Vector3(...h.pos);
       let at = h.target ? new THREE.Vector3(...h.target) : null;
@@ -138,7 +142,7 @@ export function buildLights(ctx, overrides = {}) {
       if (at) at = at.applyMatrix4(world);
       const c = color(p.role[h.role] ?? h.role);
       if (day) c.lerp(color(DAY_WARM[0]), DAY_WARM[1]);
-      const k = day ? L.hero : 1;
+      const k = day ? L.hero * (h.day ?? 1) : 1;
       let light;
       if (h.kind === 'spot') {
         light = new THREE.SpotLight(c, h.intensity * k, h.distance ?? 0, h.angle ?? 0.6, h.penumbra ?? 0.8, 2);

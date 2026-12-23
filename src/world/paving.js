@@ -4,7 +4,7 @@
 // it costs no picture of its own, and the bays' floors run on in the same stone. It is polished: what stands round it shows
 // in it (mirror.js), sharper on the hard stones than on the worn. The seal and the commit graph lie on it as they
 // were drawn (shell.js floorMask): inked by day, alight after hours, when they light the stone beside them.
-import { THREE, color, STONE_GLSL, STONE_MAPS } from './rig.js';
+import { THREE, color, LAMP_HIT, STONE_GLSL, STONE_MAPS, STONE_TABLE } from './rig.js';
 import { GROUND } from './mirror.js';
 
 export const PAVE = { module: 2.4, field: 3.75, border: 12.28 };     // metres: a square's side, the round field's radius, where the border starts
@@ -52,11 +52,14 @@ vec3 pvRoom(vec3 d, float lod) {
   vec3 s = textureLod(pvSeen, (box.xy + clamp(c, pad, 1.0 - pad) * box.zw) / pvSeenAt.yz, lod).rgb;
   return s * s;                                                        // off the screen, so about its square in light
 }
+// What the ray r from p meets, blurred: three looks at it, one over another, since a polish not quite true draws a light
+// out toward the eye.
 vec3 pvMirror(vec3 p, vec3 r, float blur) {
   vec3 h = pvHit(p, r);
   float t = distance(h, p);
   float lod = clamp(log2(1.0 + blur * t * pvSeenAt.x / 26.0), 0.0, 4.5);
-  vec3 seen = pvRoom(h - vec3(0.0, 0.05, 0.0), lod);
+  vec3 up = vec3(0.0, 1.1 * blur * t, 0.0); h.y -= 0.05;
+  vec3 seen = (pvRoom(h, lod) + pvRoom(h + up, lod) + pvRoom(vec3(h.x, max(h.y - up.y, 0.0), h.z), lod)) / 3.0;
   // The card, wherever it is turned: a picture of it, lit, on black.
   vec3 n = vec3(sin(pvCard.w), 0.0, cos(pvCard.w));
   float rn = dot(r, n);
@@ -65,7 +68,7 @@ vec3 pvMirror(vec3 p, vec3 r, float blur) {
     vec3 x = (p + r * tc - pvCard.xyz) / pvCardSize;
     vec2 uv = vec2(dot(x, vec3(n.z, 0.0, -n.x)), x.y);
     if (abs(uv.x) < pvCardAt.z && abs(uv.y) < pvCardAt.w) {
-      float l = clamp(log2(1.0 + blur * tc * pvCardAt.y / 6.0), 0.0, 4.0);
+      float l = clamp(log2(1.0 + 1.6 * blur * tc * pvCardAt.y / 6.0), 0.0, 4.0);
       vec2 pad = 0.5 * exp2(l) / pvCardAt.xy;
       vec3 s = textureLod(pvSeen, (vec2(0.0, pvSeenAt.x) + clamp(uv / pvCardAt.zw * 0.5 + 0.5, pad, 1.0 - pad) * pvCardAt.xy) / pvSeenAt.yz, l).rgb;
       float e = 0.03 + blur * tc;
@@ -198,7 +201,7 @@ export function pavingMaterial(p, mode, o) {
   mat.name = 'paving';
   mat.userData.floor = u;
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, u, { sbMaps: STONE_MAPS });
+    Object.assign(shader.uniforms, u, { sbMaps: STONE_MAPS, sbTable: STONE_TABLE });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vPv;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvPv = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -221,7 +224,7 @@ export function pavingMaterial(p, mode, o) {
 }`)
       // The mirror takes the place of the room's rough reflection: a polished floor shows the room itself.
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= 0.15;')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.12;')      // the lamps' own glints: there is no lamp to see there
+      .replace('#include <lights_fragment_begin>', () => THREE.ShaderChunk.lights_fragment_begin.replaceAll(LAMP_HIT, 'reflectedLight.directDiffuse += max( dot( geometryNormal, directLight.direction ), 0.0 ) * directLight.color * BRDF_Lambert( material.diffuseContribution );'))      // the lamps' own glints: there is no lamp to see there
       .replace('#include <tonemapping_fragment>', `#include <tonemapping_fragment>
 if (pvSeenAt.w > 0.5) {
   vec3 to = normalize(vPv - cameraPosition);
@@ -230,13 +233,8 @@ if (pvSeenAt.w > 0.5) {
   float fr = (0.045 + 0.955 * pow(1.0 - c, 5.0)) * pvClear * pvShine * mix(0.15, 1.0, pvOpen);
   if (pvSeenAt.w > 1.5) { gl_FragColor.rgb = vec3(pvOpen * pvOpen); fr = 0.0; }
   if (fr > 0.004) {
-    vec3 far = vec3(0.0);
-    for (int i = 0; i < 3; i++) {                                      // a polish not quite true draws a light out toward the eye
-      vec3 m = normalize(n + vec3(to.x, 0.0, to.z) * (float(i) - 1.0) * pvBlur * 0.55);
-      vec3 ray = reflect(to, m); ray.y = abs(ray.y);
-      far += pvMirror(vPv, normalize(ray), pvBlur);
-    }
-    gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - fr) + far / 3.0 * fr;
+    vec3 ray = reflect(to, n); ray.y = abs(ray.y);
+    gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - fr) + pvMirror(vPv, normalize(ray), pvBlur) * fr;
   }
 }`);
   };

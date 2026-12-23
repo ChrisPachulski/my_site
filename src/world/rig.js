@@ -40,6 +40,12 @@ const THREE = import.meta.env.DEV
   : USED;
 export { THREE, UnrealBloomPass, FullScreenQuad };
 
+// three works out the full highlight and body of every lamp in the scene at every spot, those that are out or do not reach
+// it too, and most slots of the engine's light pool are one or the other. Here a lamp that gives a spot nothing is passed
+// over: the picture is the same, to the number, and each lit fragment costs less.
+export const LAMP_HIT = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replaceAll(LAMP_HIT, 'if ( directLight.color != vec3( 0.0 ) ) ' + LAMP_HIT);
+
 // ---- colour ----
 
 // oklch to linear-light sRGB, unclipped (Bjorn Ottosson's OKLab matrices). L in 0..1, C, H in degrees.
@@ -408,6 +414,16 @@ export function glow(parent, css, size, x, y, z, opacity = 1) {
 const STONE_PX = 512;
 const grey = () => new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1);
 export const STONE_MAPS = { value: grey() };                         // one uniform, shared by every material that reads it
+// Random numbers for the surfaces' noise: one read a sample, where working them out took four hashes.
+export const STONE_TABLE = { value: null };
+{
+  const rand = seeded(11);
+  const t = new THREE.DataTexture(Uint8Array.from({ length: 65536 }, () => rand() * 256), 256, 256, THREE.RedFormat);
+  t.wrapS = t.wrapT = 1000;                                          // three's RepeatWrapping
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  STONE_TABLE.value = t;
+}
 let stoneLoad = null;
 export function loadStone() {
   return stoneLoad ??= (async () => {
@@ -427,7 +443,7 @@ export function loadStone() {
     t.magFilter = THREE.LinearFilter;
     t.minFilter = 1008;                                              // and its LinearMipmapLinearFilter
     t.generateMipmaps = true;
-    t.anisotropy = 8;
+    t.anisotropy = 4;
     t.needsUpdate = true;
     STONE_MAPS.value = t;
   })().catch((e) => console.info('world: the room goes without its stone maps', e));
@@ -457,11 +473,11 @@ const FINISH = {
 // where the surface meets the floor, fading out by 1.1 m) and o.ao (true: the geometry carries baked occlusion as
 // vertex colours).
 export const STONE_GLSL = `
-uniform sampler2D sbMaps;
+uniform sampler2D sbMaps; uniform sampler2D sbTable;
 float sbH2(vec2 p) { vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
 float sbN2(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(sbH2(i), sbH2(i + vec2(1.0, 0.0)), f.x), mix(sbH2(i + vec2(0.0, 1.0)), sbH2(i + vec2(1.0, 1.0)), f.x), f.y);
+  vec2 f = fract(p);
+  return textureLod(sbTable, (floor(p) + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r;
 }
 float sbF2(vec2 p) { return 0.6 * sbN2(p) + 0.28 * sbN2(p * 2.17 + 7.1) + 0.12 * sbN2(p * 4.6 + 3.7); }
 // A map at p, in tiles, and over it another (fine) at a size that shares no repeat: above nought brighter and higher. sbRise is how much
@@ -529,15 +545,26 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
   float g = sbMap(sbWhich, sbFine, m + own, mx, my, near);
   sbSlope += sbRelief * sbHigh * near * sbRise;
   sbK *= max(vec3(0.0), 1.0 + sbAmp * g * mix(vec3(1.0), vec3(0.86, 1.0, 1.22), sbWarm));        // the dark of a bed is warmer than its light
+  if (sbPit > 0.0 && mid > 0.0) {
+    // Travertine's voids: slots along the bed, in some beds many and in some none, dark inside.
+    vec2 pt = (m + own) * vec2(3.3, 6.7) + 0.19;
+    pt.x += 7.0 * sbH2(vec2(floor(pt.y), 5.0));                                                 // no bed of them like the next
+    float hole = smoothstep(0.37, 0.25, textureGrad(sbMaps, pt, mx * vec2(3.3, 6.7), my * vec2(3.3, 6.7)).a) * smoothstep(0.42, 0.62, sbN2(vec2(u.x * 0.7, u.y * 6.0) + own));
+    sbK *= 1.0 - 0.46 * sbPit * hole * mid;
+  }
   sbGloss = sbRoughVar * (-1.6 * g + (id - 0.5) * 0.5) + 0.3 * sbEdge;
   if (sbAge > 0.0) {
     // Age, the same for every big face: broad stains, dust and damp at its foot, and water run down from what stands over it.
     float broad = sbF2(u * vec2(0.33, 0.41) + 11.0);
     sbK *= mix(vec3(1.0 - 0.30 * sbAge, 1.0 - 0.33 * sbAge, 1.0 - 0.38 * sbAge), vec3(1.0 + 0.05 * sbAge), smoothstep(0.24, 0.66, broad));
     if (abs(sbGn.y) < 0.7) {
-      float run = sbN2(vec2(u.x * 3.4, u.y * 0.22)) * 0.65 + sbN2(vec2(u.x * 11.0, u.y * 0.5)) * 0.35;
-      sbK *= 1.0 - 0.42 * sbAge * smoothstep(0.50, 0.78, run) * (smoothstep(6.4, 9.3, q.y) * step(q.y, 10.0) + 0.8 * smoothstep(3.0, 4.15, q.y) * step(q.y, 4.25));
-      sbK *= 1.0 - 0.55 * sbAge * exp(-max(q.y, 0.0) / 0.22) * (0.45 + 0.9 * sbN2(u * vec2(2.3, 7.0)));
+      float wet = smoothstep(6.4, 9.3, q.y) * step(q.y, 10.0) + 0.8 * smoothstep(3.0, 4.15, q.y) * step(q.y, 4.25);
+      if (wet > 0.0) {
+        float at = u.x + 0.10 * (sbN2(u * vec2(1.7, 1.1)) - 0.5) + 0.03 * (sbN2(u * vec2(6.0, 4.0)) - 0.5);        // water wanders as it falls
+        float run = sbN2(vec2(at * 3.4, u.y * 0.16)) * 0.55 + sbN2(vec2(at * 12.0, u.y * 0.35)) * 0.30 + 0.15 * sbN2(u * vec2(23.0, 5.0));
+        sbK *= 1.0 - 0.42 * sbAge * smoothstep(0.46, 0.82, run) * wet;
+      }
+      if (q.y < 1.2) sbK *= 1.0 - 0.55 * sbAge * exp(-max(q.y, 0.0) / 0.22) * (0.45 + 0.9 * sbN2(u * vec2(2.3, 7.0)));
     }
   }
   sbK *= mix(sbFoot, 1.0, smoothstep(0.0, 1.1, q.y));
@@ -602,6 +629,7 @@ export function stone(css, o = {}) {
     sbTile: { value: new THREE.Vector2(...(o.tile ?? f.tile)) },
     sbUpright: { value: o.upright ? 1 : 0 },
     sbAmp: { value: (o.amp ?? f.amp) * (o.finish ? 1 : smooth) },
+    sbPit: { value: f === FINISH.travertine && big ? 1 : 0 },
     sbWarm: { value: o.finish === 'bronze' ? 0 : 0.6 },
     sbHigh: { value: o.high ?? f.high },
     sbWrap: { value: WRAP[o.wrap ?? (o.shade ? 'dome' : o.joints)] ?? 0 },
@@ -611,7 +639,7 @@ export function stone(css, o = {}) {
     sbHalo: { value: o.halo ? color(o.halo.color, o.halo.strength ?? 1) : new THREE.Color(0, 0, 0) },
     sbHaloHeight: { value: o.halo?.height ?? 1.2 },
     sbHaloBase: { value: o.halo?.base ?? 0 },
-    sbHaloNear: { value: o.halo?.near ?? (o.halo && !o.shade && !o.halo.base && (o.halo.height ?? 1.2) < 10 ? 1.7 : 0) },
+    sbHaloNear: { value: o.halo?.near ?? (o.halo && !o.shade && !o.halo.base && (o.halo.height ?? 1.2) < 10 ? 1.1 : 0) },
     sbHalo2: { value: o.halo2 ? color(o.halo2.color, o.halo2.strength ?? 1) : new THREE.Color(0, 0, 0) },
     sbHalo2Height: { value: o.halo2?.height ?? 1.2 },
     sbHalo2Top: { value: o.halo2?.top ?? 17 },
@@ -628,7 +656,7 @@ export function stone(css, o = {}) {
   material.defines = { ...(o.shade ? { SB_SHADE: '' } : {}), ...(o.lift ? { SB_LIFT: '' } : {}) };
   material.customProgramCacheKey = () => 'sbstone4';                 // the defines are in three's own key
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { sbMaps: STONE_MAPS });      // not in userData: it outlives the room that is freed
+    Object.assign(shader.uniforms, uniforms, { sbMaps: STONE_MAPS, sbTable: STONE_TABLE });      // not in userData: it outlives the room that is freed
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;\nvarying vec3 vSbLocal;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -641,7 +669,7 @@ vSbWorld = (modelMatrix * sbAt).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vSbWorld; varying vec3 vSbLocal;
-uniform vec4 sbWhich; uniform vec4 sbFine; uniform vec2 sbTile; uniform float sbUpright; uniform float sbAmp; uniform float sbWarm; uniform float sbHigh; uniform float sbWrap; uniform float sbAge; uniform float sbTone; uniform float sbDeep;
+uniform float sbPit; uniform vec4 sbWhich; uniform vec4 sbFine; uniform vec2 sbTile; uniform float sbUpright; uniform float sbAmp; uniform float sbWarm; uniform float sbHigh; uniform float sbWrap; uniform float sbAge; uniform float sbTone; uniform float sbDeep;
 uniform vec3 sbHalo; uniform float sbHaloHeight; uniform float sbHaloBase; uniform float sbHaloNear; uniform vec3 sbHalo2; uniform float sbHalo2Height; uniform float sbHalo2Top;
 uniform float sbCourse; uniform float sbBlock; uniform float sbJoint; uniform float sbFoot; uniform float sbRoughVar; uniform float sbRelief; uniform vec3 sbLift; uniform vec3 sbLiftFrom;
 ${STONE_GLSL}`)
