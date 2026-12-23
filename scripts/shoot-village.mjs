@@ -5,7 +5,11 @@
 // person to judge; nothing here passes or fails them.
 //
 //   node scripts/shoot-village.mjs <outdir> [--url http://127.0.0.1:5191/] [--only name,name] [--mode day|night]
-//                                  [--size 2576x1079] [--hud]
+//                                  [--size 2576x1079] [--hud] [--door]
+//
+// --door takes the door and the oculus instead (src/world/doorway.js, flight.js): the door as the page without walk
+// mode shows it from three places, the same view from the card and from near the door before and after the town
+// has taken the still's place, and three frames of each register's flight, from under the oculus and across the floor.
 //
 // CHROMIUM_PATH names the browser; without it Playwright's own is used.
 import { chromium } from '@playwright/test';
@@ -53,6 +57,71 @@ const SHOTS = {
   'sign-dragon': { ...from([9, 66], [0, 11], 27.5), mode: 'night' },
 };
 
+// The door's frames. A view is a place on the document's rail, or an eye and what it looks at.
+const VIEWS = {
+  card: { at: [0, 1.6, 3.4], look: [0, 1.6, 20], fov: 60 },
+  near: { at: [2.6, 1.6, 8.2], look: [-0.4, 1.6, 17], fov: 60 },
+  contact: { rail: 6.6 },                                             // the camera's way from the writing to the contact section
+  oculus: { at: [0, 1.7, 5.2], look: [0, 17, -0.4], fov: 46 },
+  'floor-day': { at: [-5.6, 2.2, -0.6], look: [-3.1, 0, -9], fov: 60 },
+  'floor-night': { at: [3.2, 2.6, 6.2], look: [-0.6, 0.6, 0], fov: 60 },
+};
+const FLIGHT = { day: [0.36, 0.48, 0.6], night: [0.36, 0.45, 0.54] };
+const view = (page, v) => page.evaluate(({ rail, at, look, fov }) => {
+  const c = window.__world.inspect().camera.clone();
+  c.clearViewOffset();
+  const p = rail == null ? null : window.__world.probe.poseAt(rail);
+  if (p) { c.position.set(...p.pos); c.quaternion.set(...p.quat); } else { c.position.set(...at); c.lookAt(...look); }
+  window.__world.setView({ pos: c.position.clone(), quat: c.quaternion.clone(), fov: p?.fov ?? fov }, 0);
+}, v);
+async function doorFrames(page, mode, width) {
+  const shot = async (name) => {
+    const file = name + '-' + mode + '-' + width + '.png';
+    await page.screenshot({ path: path.join(out, file) });
+    console.log(file);
+  };
+  const until = (fn) => page.waitForFunction(fn, null, { timeout: 180000 });
+  await until(() => window.__world.inspect().scene.getObjectByName('doorway')?.visible);
+  await page.evaluate(() => window.scrollTo({ top: document.getElementById('resume').getBoundingClientRect().top + window.scrollY - 80, behavior: 'instant' }));
+  await page.waitForTimeout(3500);
+  await shot('page-resume');                                         // the one section where the page rests with the door in view
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(3000);
+  await page.addStyleTag({ content: '#root > *:not(.world-stage), main, .nav, footer, .walk-hud, .walk-shade { visibility: hidden !important; } .world-stage { visibility: visible !important; }' });
+  for (const name of ['contact', 'card', 'near']) {
+    await view(page, VIEWS[name]);
+    await page.waitForTimeout(900);
+    await shot(name === 'contact' ? 'page-contact' : 'handover-' + name + '-1-before');
+  }
+  for (const [name, v] of [['oculus', VIEWS.oculus], ['floor', VIEWS['floor-' + mode]]]) {
+    await view(page, v);
+    await page.waitForTimeout(700);
+    for (const [i, k] of FLIGHT[mode].entries()) {
+      await page.evaluate(async (at) => {                              // the crossing held at one moment
+        const [{ THREE }, rig, { fly }, { sunDir, DEFAULT_HOUR }] = await Promise.all(['engine', 'rig', 'flight', 'sky'].map((m) => import('/src/world/' + m + '.js')));
+        const { renderer, camera, scene, mode: m } = window.__world.inspect();
+        let step;
+        window.__stop = await fly({ THREE, rig, renderer, camera, room: { scene, mode: m }, sun: sunDir(DEFAULT_HOUR), tween: (ms, fn) => { step = fn; return () => {}; }, gone: () => false });
+        step(at);
+        renderer.shadowMap.needsUpdate = true;
+        window.__world.render();
+      }, k);
+      await page.waitForTimeout(250);
+      await shot('flight-' + name + '-' + (i + 1));
+      await page.evaluate(() => { window.__stop(); window.__world.inspect().renderer.shadowMap.needsUpdate = true; });
+    }
+  }
+  await page.evaluate(() => document.querySelector('.walk-enter').click());
+  await until(() => window.__village?.probe().built);
+  await until(() => !window.__world.inspect().scene.getObjectByName('doorway').visible);
+  await page.waitForTimeout(1200);
+  for (const name of ['card', 'near']) {
+    await view(page, VIEWS[name]);
+    await page.waitForTimeout(1200);
+    await shot('handover-' + name + '-2-after');
+  }
+}
+
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, executablePath: EXE, args: GPU });
 let bad = 0;
@@ -68,6 +137,15 @@ try {
       await page.waitForSelector('html[data-world="live"]', { timeout: 180000 });
       const was = await page.evaluate(() => { const { renderer, mode: m } = window.__world.inspect(); return { mode: m, ...renderer.info.memory }; });
       if (was.mode !== mode) throw new Error('the room came up as ' + was.mode + ', not ' + mode);
+      if (args.includes('--door')) {
+        await doorFrames(page, mode, width);
+        if (errors.length) {
+          bad += 1;
+          console.log('console: ' + errors.slice(0, 6).join(' | ').slice(0, 1500));
+        }
+        await page.close();
+        continue;
+      }
       await page.locator('.walk-enter').click();
       await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 180000 });
       await page.waitForTimeout(1500);

@@ -27,6 +27,8 @@ below. This file describes what is in the code.
 | `src/components/WalkHud.jsx`, `src/world/walk.css` | Walk mode's page side: the entry control, the HUD, the docked panel. The seam between them and `walk.js` is written at the top of `walk.css`. |
 | `src/components/ghostmatch/table-state.js` | The match as the duelling table shows it, emitted by GhostMatch over the bridge. |
 | `src/world/village/` | The forecourt outside the south door, walk mode's alone and a chunk of its own (see [The village](#the-village)). |
+| `src/world/doorway.js`, `scripts/render-door-stills.mjs` | What the south door shows before walk mode, and the script that draws its two stills (see [The door and the oculus](#the-door-and-the-oculus)). A lazy chunk. |
+| `src/world/flight.js` | What crosses the oculus at each switch of the register. A lazy chunk. |
 | `world-models/`, `scripts/build-world-models.mjs` | The Blender-modelled props: one script per prop, built to `public/world/models/<prop>.glb`. |
 | `scripts/render-world-stills.mjs` | Renders the fallback stills to `public/world/`. |
 | `scripts/check-world-content.mjs` | Runs `content.js`'s checks first in `npm run build`; content that would not fit fails the build. |
@@ -635,12 +637,38 @@ read development-only hooks and so need the dev server (`npx vite --port <port>`
 
 Lint with `npx eslint src scripts`. The baseline is 17 problems, all from before the room.
 
+## The door and the oculus
+
+**The door.** Once the room is up the engine fetches `doorway.js` (a chunk of its own) and one picture,
+`public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. That is all the page
+without walk mode loads of the town. The picture is an atlas (`CELLS`): the passage and the porch's floor seen flat, and the columns, the
+fountain and the town behind seen from one place, `EYE`. One pane closes the far end of the door's reveal, and its shader follows
+each line of sight through it to the passage, the floor, the columns' planes, the piazza or the fronts round it, and reads there what was seen
+of that spot. So the columns slide over the town as the camera moves, and from `EYE` it is the town's own frame.
+
+- The numbers in the shader (the passage 2.5 m to each side, the leaves, the columns' rows, the ground 0.45 m down) are the town's plan
+  (`village/plan.js`, `world-models/town/civic.py`). When the town changes, run `node scripts/render-door-stills.mjs`; when those move, change them here too.
+- On the document's rail the door is in view at rest only in the resume section, from above; it passes by on the way from about to skills
+  and from writing to contact.
+- Entering walk mode, the still stays until the town stands behind it, then goes in 0.6 s (`place()` in `engine.js`, `DOOR_FADE_S`). Leaving, it is
+  back before the town is hidden. What still differs: the polished floor's reflections, water and figures that move, and a little sharpness.
+
+**The oculus.** At each switch of the register `flight.js` runs one crossing: a flock by day (3.6 s), the dragon after hours (5.2 s). It is fetched when
+the visitor reaches for the switch. It runs on the engine's tween, so frames are asked for only while it lasts, a second switch
+replaces the first one's, and there is none under reduced motion. No section's camera has the oculus itself in its frame, so the page shows
+the crossing by its light: the flock is in the sun's shadow map (any tween by day redraws it), and its shadows run over the sun's disc on the floor; the
+dragon dims the pool, the shaft and the stone's fill, and its shadow goes over the seal. A visitor in walk mode can look up.
+
+**Checks**: `node scripts/check-door.mjs --url <server>` (requests, one flight a switch, no frames after it, the hand-over; against a build, only the
+requests), `tests/e2e/door.spec.js`, `tests/unit/door.test.mjs`; `node scripts/shoot-village.mjs <dir> --door` takes the frames to judge by eye.
+
 ## The village
 
 Outside the south door, in walk mode only, is a forecourt: the Workshop's front and porch, the steps,
 a piazza with a fountain, the houses round it, and people. By day it is Roman; after hours the same plan
 is kept by animal folk, a wyrmling and the dragon on the roof. It is `src/world/village/`, a chunk of its own that
-`walk.js` fetches, with its models, the first time walk mode is entered. The page without walk mode asks for none of it.
+`walk.js` fetches, with its models, the first time walk mode is entered. The page without walk mode asks for none of it; its door shows
+a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 
 | File | What it does |
 |---|---|
@@ -658,7 +686,7 @@ is kept by animal folk, a wyrmling and the dragon on the roof. It is `src/world/
 into each one built after it while walk mode is on, so a register switch, by the wipe or the crossfade, carries it as it
 carries the room. `engine.annex(null)` on leaving: registers built for the page go without. A register that has one
 keeps it, hidden, until it is freed. A village that fails to load or build is one `console.warn`; the door
-stays shut and shows the sky.
+stays shut and shows its still.
 
 **The room does not change for it.** Its meshes cast into none of the room's shadow maps, and its lights reach nothing
 inside. Seen from inside, it is drawn in the doorway and nowhere else: a drum round the room with the door cut out

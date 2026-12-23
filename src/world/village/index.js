@@ -1,6 +1,8 @@
 // The village: the forecourt outside the south door (SPEC.md, "the forecourt"), walk mode's alone.
 // This file and everything it imports is a chunk of its own, fetched with its models the first time
-// walk mode is entered (walk.js); the page without walk mode asks for none of it.
+// walk mode is entered (walk.js); the page without walk mode asks for none of it. Its door shows a still made from
+// this (../doorway.js), which gives way once a register's village stands: after a change to what the door shows,
+// run scripts/render-door-stills.mjs.
 //
 //   createVillage(engine)     resolves a village once the register on screen has it built, or null
 //   village.ground            where a visitor may stand out there (ground.js)
