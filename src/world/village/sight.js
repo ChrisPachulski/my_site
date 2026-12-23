@@ -13,10 +13,11 @@
 import { GROUND } from './plan.js';
 import { KIND, SIDES, STEP } from './bundle.js';
 
-const ROOF = 100;                                                      // metres at which a roof's tiles give way to its slopes in one paint (export_site.py, SKIN), and a house's small things to their boxes (batch.js)
+const ROOF = 96;                                                      // metres at which a roof's tiles give way to its slopes in one paint (export_site.py, SKIN), and a house's small things to their boxes (batch.js)
 const AWAY = 60;                                                      // where one of the cast gives way to a still likeness: it is thirty pixels tall
 const THIN = [60, 90, 130, 200];                                       // and at which a crown goes to its next level (bundle.js): thinner, and thinner
 const HIGH = 5;                                                       // up on the wall the whole town's trees are in one view: there from nearer
+const INDOORS = 45;                                                   // from further off nobody sees into a shop
 const ROUGH = 1.15;                                                   // pixels a corner may be out by
 const ASIDE = { off: 105, by: 22 };                                    // from inside the room, what is this far off and this far to a side of the street is a hair's breadth between two houses
 const MOVED = 0.05;                                                   // an eye that has gone less than this sees what it saw
@@ -61,11 +62,11 @@ export function makeSight({ THREE }, hides, mode) {
     far = 1;
     return between(eye.x, x - eye.x, w.x[0], w.x[1]) && between(eye.z, z - eye.z, w.z[0], w.z[1]) && between(eye.y, y - eye.y, w.y[0], w.y[1]);
   }
-  function hidden(b, eye, counts = () => true) {
+  function hidden(b, eye, counts = () => true, off = 0) {
     for (const w of walls) {
       if (!counts(w)) continue;
       if (eye.x > w.x[0] && eye.x < w.x[1] && eye.z > w.z[0] && eye.z < w.z[1] && eye.y < w.y[1]) continue;
-      if (b.min.x > w.x[0] && b.max.x < w.x[1] && b.min.z > w.z[0] && b.max.z < w.z[1]) continue;      // what stands in a house shows through its arches: a shop's shelves
+      if (off < INDOORS && b.min.x < w.x[1] && b.max.x > w.x[0] && b.min.z < w.z[1] && b.max.z > w.z[0]) continue;      // what stands in a house, or is of it, shows through its arches: a shop's shelves, its inner walls
       let all = through(w, eye, (b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2);
       for (let i = 0; i < 8 && all; i += 1) all = through(w, eye, i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z);
       if (all) return true;
@@ -85,8 +86,8 @@ export function makeSight({ THREE }, hides, mode) {
     if (k.who) k.hidden = !(k.who.away = k.near > AWAY);
     if (k.hidden) return;
     const { min, max } = k.box;
-    if (planes) k.hidden = max.z < planes.past || (k.near > ASIDE.off && Math.min(Math.abs(min.x), Math.abs(max.x)) > ASIDE.by) || !planes.every((p) => p.dot(c.set(p.x > 0 ? max.x : min.x, p.y > 0 ? max.y : min.y, p.z > 0 ? max.z : min.z).sub(eye)) > 0) || hidden(k.box, eye, apart);
-    else if (k.near > 0) k.hidden = hidden(k.box, eye);
+    if (planes) k.hidden = max.z < planes.past || (k.near > ASIDE.off && Math.min(Math.abs(min.x), Math.abs(max.x)) > ASIDE.by) || !planes.every((p) => p.dot(c.set(p.x > 0 ? max.x : min.x, p.y > 0 ? max.y : min.y, p.z > 0 ? max.z : min.z).sub(eye)) > 0) || hidden(k.box, eye, apart, k.near);
+    else if (k.near > 0) k.hidden = hidden(k.box, eye, undefined, k.near);
     k.level = 0;
     if (cards) while (k.level < THIN.length && k.near > THIN[k.level] * (eye.y > HIGH ? 0.75 : 1)) k.level += 1;
     else while (k.level < STEP.length && STEP[k.level] < k.near * grain * ROUGH) k.level += 1;

@@ -120,7 +120,8 @@ export const HIDES = [
   { at: [0, 0], half: [10.9, 10.9], top: [13, 13] },
   { at: [0, 0], half: [14.4, 5.8], top: [13, 13] },
   { at: [0, 0], half: [5.8, 14.4], top: [13, 13] },
-  { at: [0, 17.1], half: [11.3, 1.8], top: [13.6, 13.6] },
+  { at: [-6.85, 17.1], half: [4.45, 1.8], top: [13.6, 13.6] },                              // the Workshop's front, either side of its passage
+  { at: [6.85, 17.1], half: [4.45, 1.8], top: [13.6, 13.6] },
 ];
 
 // The cast. One slot, two occupants: the register changes who stands there, never where or what they do.

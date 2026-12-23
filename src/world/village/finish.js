@@ -29,14 +29,12 @@ float vlNoise(vec3 x) {
   return mix(two.x, two.y, f.z);
 }`;
 
-export const HASH = 'float vlH2(vec2 p) { vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }';
 export const SURFACE_HEAD = `
 varying vec4 vVlOwn; varying vec2 vVlSeed;                             // vVlSeed.y: how far up the piece, 0 to 1
 uniform float vlTime; uniform vec3 vlBrick; uniform vec3 vlStucco; uniform vec3 vlMoss; uniform vec4 vlAir[3];
 float vlHigh = 0.0; float vlGloss = 0.0; float vlMirror = 0.0; float vlThin = 0.0; vec3 vlRipple = vec3(0.0); vec3 vlTilt = vec3(0.0);
 uniform vec3 vlClean;                                                  // marble's own paint: how far under it a spot is, is how deep in a hollow
 #ifdef VL_CUT
-uniform sampler2D vlCards;                                             // the sheet of drawn cards (cards.js)
 #endif
 uniform sampler2D vlMapA; uniform sampler2D vlMapB;                    // six detail maps, one a channel (detail_maps.py): A stone, plaster, wood; B bark, ground, rock
 #define VL_STONE vec3(1.0, 0.0, 0.0)
@@ -54,7 +52,7 @@ float vlMap(sampler2D map, vec3 which, vec2 p, vec2 dx, vec2 dy) {
   if (vlNear > 0.0) vlLast = (vec2(dot(textureGrad(map, p + dx, dx, dy).rgb, which), dot(textureGrad(map, p + dy, dx, dy).rgb, which)) - a) * 0.9;
   return 0.72 * (a - 0.5) + 0.62 * (dot(textureGrad(map, p * 3.17 + 0.37, dx * 3.17, dy * 3.17).rgb, which) - 0.5);
 }
-${HASH}
+float vlH2(vec2 p) { vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
 ${TABLED}
 float vlF2(vec2 p) { return 0.56 * vlN2(p) + 0.29 * vlN2(p * 2.13 + 7.1) + 0.15 * vlN2(p * 4.37 + 3.7); }
 // How far gone the drum's stucco is, u along its wall and up it: brick shows past 0.69.
@@ -828,16 +826,21 @@ vec3 vlGlints(vec3 p, vec3 r) {
 // card's own samples (material.js o.cut: alpha to coverage). VL_SOFT, fire and falling water: laid over what is behind them,
 // thin where they are thin (o.soft). vlCov: how much of the spot is covered. vlDeep: how lit a leaf is, how hot a flame, how
 // white the water. A piece knows where it is on its card: s across, from the middle, and t up it.
-export const SHEET = { side: 512, many: 10, rows: 7, levels: 7 };     // cards.js: a card's pixels, how many are drawn of each kind, how many kinds, and at how many sizes
-// How much of a card's spot is covered and how lit it is, its edges px of the card wide, its leaves run together step_ times over; far: how much of it a pixel is, the narrower way: worked out once, when cards.js draws the sheet. grown: an olive tree's sprig
-// and not a bush's.
-// The pixel, in cards, at which leaves first run together, and the sheet's size they are first drawn at so: a size of the sheet for every time they do.
-export const JOINS = { frond: [0.0085, 1], needle: [0.0115, 2], leaf: [0.0065, 1] };
-export const CARD = `
-void vlCardOf(float kind, bool grown, float s, float t, float sd, float px, float far, float step_, out float vlCov, out float vlDeep) {
-  vlCov = 0.0; vlDeep = 1.0;
+export const CUTOUT = `
+float vlDeep = 1.0;
+#ifdef VL_CUT
+bool vlSown = vVl.z > 63.5;                                            // a tree's own leaf, not a bush's (bundle.js)
+#endif
+#if defined(VL_CUT) || defined(VL_SOFT)
+float vlCov = 0.0;
+{
+  float kind = floor(vVl.z + 0.5); if (kind > 63.5) kind -= 64.0;
+  vec2 a = vVlOwn.xy / max(vVlOwn.zw * 2.0, vec2(1e-4));
+  float s = abs(a.x) > abs(a.y) ? a.x : a.y; float t = vVlSeed.y; float sd = vVlSeed.x;
   float side = step(0.0, s); float as = abs(s);
-  float off_ = exp2(clamp(step_, 0.0, 3.0));                              // leaves thinner than a pixel run together two by two, and again: further off it has fewer, larger ones, never a grey
+  #ifdef VL_CUT
+  float px = max(max(fwidth(t), fwidth(s)), 1e-5); float far = min(fwidth(t), fwidth(s));      // a card seen edge-on is no farther off
+  float off_ = exp2(clamp(ceil(log2(px / (kind == ${FINISH.frond}.0 ? 0.0085 : kind == ${FINISH.needle}.0 ? 0.0115 : 0.0065))), 0.0, 3.0));     // leaves thinner than a pixel run together two by two, and again: further off it has fewer, larger ones, never a grey
   if (kind == ${FINISH.frond}.0) {                                        // cypress: a tuft of cords, each toothed with scaled twigs, bent up toward the tip
     vec2 p0 = vec2(s * 0.62 - 0.05 * sin(t * 3.1 + sd * 6.28) * t, t);
     float hand = step(0.0, p0.x); float ax = abs(p0.x);
@@ -887,7 +890,7 @@ void vlCardOf(float kind, bool grown, float s, float t, float sd, float px, floa
   } else if (kind == ${FINISH.sprig}.0 || kind == ${FINISH.broad}.0) {   // olive: narrow leaves in pairs; box and scrub: round ones
     bool round_ = kind == ${FINISH.broad}.0;
     float grow = round_ ? sqrt(off_) : pow(off_, 0.55);
-    float rows_ = (grown ? 13.0 : round_ ? 12.5 : 8.5) / grow; float long_ = grown ? 0.165 * sqrt(grow) : round_ ? 0.165 : 0.23; float half_ = (grown ? 0.0135 : round_ ? 0.026 : 0.021) * grow;      // an olive tree's: many, narrow
+    float rows_ = (vlSown ? 13.0 : round_ ? 12.5 : 8.5) / grow; float long_ = vlSown ? 0.165 * sqrt(grow) : round_ ? 0.165 : 0.23; float half_ = (vlSown ? 0.0135 : round_ ? 0.026 : 0.021) * grow;      // a crown's own: many, narrow
     vlCov = clamp((0.007 - as) / px + 0.5, 0.0, 1.0) * step(t, 0.9); vlDeep = 0.4;
     for (int i = 0; i < 3; i++) {
       float row = floor(t * rows_ + 0.5 * side) - float(i);
@@ -910,35 +913,6 @@ void vlCardOf(float kind, bool grown, float s, float t, float sd, float px, floa
       float c = clamp((0.0085 * off_ * (1.0 - 0.9 * t / tall) + 0.0005 - abs(s - x)) / px + 0.5, 0.0, 1.0) * step(t, tall);
       if (c > vlCov) { vlCov = c; vlDeep = mix(0.30, 1.15, smoothstep(0.0, 0.8, t / tall)) * (0.62 + 0.62 * e); }
     }
-  }
-}`;
-export const CUTOUT = `
-float vlDeep = 1.0;
-#ifdef VL_CUT
-bool vlSown = vVl.z > 63.5;                                            // a tree's own leaf, not a bush's (bundle.js)
-#endif
-#if defined(VL_CUT) || defined(VL_SOFT)
-float vlCov = 0.0;
-{
-  float kind = floor(vVl.z + 0.5); if (kind > 63.5) kind -= 64.0;
-  vec2 a = vVlOwn.xy / max(vVlOwn.zw * 2.0, vec2(1e-4));
-  float s = abs(a.x) > abs(a.y) ? a.x : a.y; float t = vVlSeed.y; float sd = vVlSeed.x;
-  float side = step(0.0, s); float as = abs(s);
-  #ifdef VL_CUT
-  float px = max(max(fwidth(t), fwidth(s)), 1e-5); float far = min(fwidth(t), fwidth(s));      // a card seen edge-on is no farther off
-  if (kind != ${FINISH.crown}.0) {
-    // Read off the sheet of drawn cards (cards.js): one of SHEET.many of its kind, or that one turned about.
-    float row_ = kind == ${FINISH.sprig}.0 ? (vlSown ? 2.0 : 3.0) : kind == ${FINISH.broad}.0 ? (vlSown ? 6.0 : 4.0) : kind == ${FINISH.blade}.0 ? 5.0 : kind == ${FINISH.frond}.0 ? 0.0 : 1.0;
-    float one_ = floor(sd * ${SHEET.many * 2}.0 * 0.9999); float which_ = floor(one_ * 0.5);
-    vec2 join_ = kind == ${FINISH.frond}.0 ? vec2(${JOINS.frond}) : kind == ${FINISH.needle}.0 ? vec2(${JOINS.needle}) : vec2(${JOINS.leaf});
-    float level_ = clamp(ceil(log2(px / join_.x)) + join_.y, 0.0, ${SHEET.levels - 1}.0);      // one size and never two mixed: each has leaves of its own, and between two both would show, half there
-    float rim_ = 0.5 * exp2(level_) / ${SHEET.side}.0;
-    vec2 at_ = clamp(vec2((one_ - 2.0 * which_ > 0.5 ? -s : s) + 0.5, t), rim_, 1.0 - rim_);
-    // A card is mostly seen aslant: the card reads it finer the narrow way than the long one, so its cords and needles stay apart.
-    vec2 in_ = vec2(1.0 / ${SHEET.many}.0, 1.0 / ${SHEET.rows}.0); float keen_ = kind == ${FINISH.frond}.0 || kind == ${FINISH.needle}.0 ? 0.75 : 1.0; float turned_ = one_ - 2.0 * which_ > 0.5 ? -1.0 : 1.0;
-    vec2 got_ = textureGrad(vlCards, (vec2(which_, row_) + at_) * in_, vec2(turned_ * dFdx(s), dFdx(t)) * in_ * keen_, vec2(turned_ * dFdy(s), dFdy(t)) * in_ * keen_).rg;
-    vlDeep = got_.x > 0.004 ? 2.0 * got_.y / got_.x : 1.0;
-    vlCov = clamp((got_.x - (keen_ < 1.0 ? 0.38 : 0.48)) * max(keen_ < 1.0 ? 1.6 : 1.2, 2.0 * rim_ / px) + 0.5, 0.0, 1.0);      // reading between the sheet's pixels blurs an edge: it is sharpened again
   } else {                                                                   // a tree far off: an oak or an olive in lumps, a stone pine or a cypress
     float sort = fract(sd * 7.31);
     bool flat_ = sort > 0.80; bool flame_ = sort > 0.62 && !flat_;

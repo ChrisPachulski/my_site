@@ -37,7 +37,6 @@ import { makeCompanion } from './companion.js';
 import { divide, lays, painter, smoothed, unstep } from './batch.js';
 import { KIND, makeBundle } from './bundle.js';
 import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampGrid, villageMaterial } from './material.js';
-import { cardSheet } from './cards.js';
 import { clouds, ranges } from './distance.js';
 import { sortOf } from './finish.js';
 import { makeFigure } from './figures.js';
@@ -371,9 +370,8 @@ async function build(ctx, world) {
   const tint = ([css, k]) => rig.color(css, k);
   const table = randoms(ctx);
   const maps = await drawnMaps;
-  const sheet = await cardSheet(ctx, table, pace);
   const uniforms = {
-    vlTable: { value: table.texture }, vlCards: { value: sheet.texture }, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
+    vlTable: { value: table.texture }, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
     vlShut: { value: rig.color(...OPEN[mode].shut) },
     vlTime: { value: 0 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlStucco: { value: rig.color(TOWN['stone-drum'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
     vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
@@ -678,7 +676,6 @@ async function build(ctx, world) {
       for (const s of stages) s.depth?.dispose();
       for (const d of distance) d.dispose();
       table.dispose();
-      sheet.dispose();
       apron.visible = true;
       if (sky) sky.value = 0;
       for (const s of stages) for (const m of Object.values(s.materials)) m.dispose();
