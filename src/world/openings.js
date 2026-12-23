@@ -7,6 +7,7 @@
 import { THREE, color, canvasTex } from './rig.js';
 import { at } from './pantheon.js';
 import { Stone, around, block, course, disc, drum, fill, frame, plane, profile, ring, rod, scaled } from './mould.js';
+import { SUN } from './sky.js';
 import { ROOM, galleryY, stairSoffit } from './shell.js';
 
 const RAD = Math.PI / 180;
@@ -66,25 +67,25 @@ void main() {
     float r = h2(vec2(id, float(i) + 2.0)); x -= (h2(vec2(id, 9.0)) - 0.5) * wide * 0.35;
     float tall = 3.0 + 8.0 * h2(vec2(id, float(i) + 5.0));
     float y = (t.y + 0.8) / tall;
-    float ragged = 0.35 * (n2(vec2(round_, t.y) * 2.2) - 0.5);
+    float ragged = 0.42 * (f2(vec2(round_, t.y) * 2.6) - 0.5) + 0.16 * (n2(vec2(round_, t.y) * 17.0) - 0.5);
     float half_ = r > 0.45 ? 0.13 * tall * pow(max(0.0, 1.0 - y), 0.55) * smoothstep(-0.05, 0.18, y)          // a cypress
       : 0.36 * tall * sqrt(max(0.0, 1.0 - pow((y - 0.78) / 0.22, 2.0))) + 0.022 * tall * step(y, 0.62);         // a stone pine
     float w = fwidth(round_) + 0.02;
     float on = r < 0.12 ? 0.0 : smoothstep(half_ + w, half_ - w, abs(x) + ragged * step(0.05, half_)) * step(y, 1.0);
-    lit = mix(lit, clamp(0.5 + x / (0.4 * tall) + ragged * 2.0, 0.0, 1.0), on); tree = max(tree, on);
+    lit = mix(lit, clamp(0.42 + x / (0.4 * tall) + ragged * 2.4 + 0.5 * (y - 0.6), 0.0, 1.0), on); tree = max(tree, on);
   }
   // The grass, out to the trees and on past them.
   float down = d.y < -1e-3 ? (-0.8 - vAt.y) / d.y : 1e4;
   vec2 g = vAt.xz + d.xz * down;
   k = smoothstep(px, -px, up + 0.004);
-  vec3 lawn = mix(vec3(0.27, 0.32, 0.14), vec3(0.47, 0.45, 0.25), f2(g * 0.22)) * (0.82 + 0.36 * n2(g * 3.0 / (1.0 + down * 0.1)));
+  vec3 lawn = mix(vec3(0.27, 0.32, 0.14), vec3(0.47, 0.45, 0.25), f2(g * 0.22)) * (0.8 + 0.4 * mix(0.5, f2(g * vec2(1.9, 2.3)), exp(-down / 30.0)));
   c = mix(c, mix(lawn, vec3(0.45, 0.48, 0.34), smoothstep(20.0, 160.0, down)), k); dark = max(dark, k * 0.92);
   c = mix(c, mix(vec3(0.05, 0.085, 0.045), vec3(0.20, 0.25, 0.11), lit), tree * step(down, 1e5) * (down < s ? 0.0 : 1.0)); dark = max(dark, tree * 0.95);
   // Old glass: dust in the corners of a pane, a pale sheen aslant.
   vec2 e = min(in01, 1.0 - in01) * vec2(0.138, vPane.z);
   float dust = exp(-min(e.x, e.y) / 0.010);
   float sheen = pow(1.0 - abs(dot(eye, vec3(bearingOf().x, 0.0, bearingOf().y))), 3.0);
-  c = mix(c, vec3(0.70, 0.67, 0.60), 0.34 * dust + 0.35 * sheen + 0.05 * h2(cell + 40.0));
+  c = mix(c, vec3(0.70, 0.67, 0.60), 0.30 * dust + 0.35 * sheen + 0.04 * h2(cell + 40.0));
   gl_FragColor = mix(vec4(c, 1.0), vec4(vec3(0.030, 0.022, 0.065) + vec3(0.05, 0.045, 0.09) * (0.5 * dust + sheen), min(1.0, dark + 0.30 * dust + 0.35 * sheen)), night);
   #include <colorspace_fragment>
 }`;
@@ -94,7 +95,7 @@ export function paints(mode) {
   // The shade under the furniture is drawn by the same kind of material (stations/_made.js contact): no program is added.
   const map = canvasTex(64, 64, (g, w, h) => {
     const px = g.createImageData(w, h);
-    const soft = (v) => { const t = Math.min(1, (v < 0.5 ? v : 1 - v) * 2); return t * t * (3 - 2 * t); };
+    const soft = (v) => { const t = Math.min(1, (v < 0.5 ? v : 1 - v) * 2.6); return t * t * (3 - 2 * t); };
     for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) px.data[(y * w + x) * 4 + 3] = 255 * soft((x + 0.5) / w) * soft((y + 0.5) / h);
     g.putImageData(px, 0, 0);
   }, { mips: false });
@@ -109,9 +110,21 @@ export function paints(mode) {
       toneMapped: false,
       fog: false,
     }),
-    shade: new THREE.MeshBasicMaterial({ map, color: color(dayTime ? '#2a1d0e' : '#000000'), transparent: true, opacity: dayTime ? 0.62 : 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+    shade: new THREE.MeshBasicMaterial({ map, color: color(dayTime ? '#2a1d0e' : '#000000'), transparent: true, opacity: dayTime ? 0.62 : 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
   };
 }
+
+// A surface in the lee of the sun: its normals less what of them looks to it. The passage lies past the edge of the sun's
+// shadow map (lights.js), where nothing is in shade, though the town's porch stands over it. A floor's keep enough of their
+// height that the stone is still laid flat on it (rig.js: over 0.7).
+const FLAT = 0.83;
+const lee = (S, share = 1) => ({ ...S, n: (...a) => {
+  const n = S.n(...a);
+  const k = share * Math.max(0, n[0] * SUN.x + n[1] * SUN.y + n[2] * SUN.z);
+  const v = n.map((c, i) => c - k * SUN.getComponent(i));
+  const l = Math.hypot(...v);
+  return v.map((c) => c / l);
+} });
 
 // Quads that each show a part of the shade's soft picture: whole (u and v 0 to 1) a blot, half of it (v 0.5 to 0) a fall from an edge.
 class Veil {
@@ -182,27 +195,28 @@ export function openings() {
     const climb = eight.slice(0, 6).map((i) => [45 * i, G.rise * i]);
     const mould = make('gallery', 'stone', climb);
     const field = make('gallery', 'inset', climb.slice(1));
-    const lip = make('gallery', 'stone', climb.slice(1));
-    for (const [a, b] of [[11.4, 19.9], [25.1, 33.6]]) {
-      const bs = span(c0 + a, c0 + b, 5);
-      ring(mould, BEDMOULD, R, under, bs);
-      ring(lip, STRIPE, R, (q) => under(q) - 0.53, bs);
-      field.tint = [0.72, 0.62, 0.58];
-      const F = { p: (x, y, z) => at(x, R - z, under(x) + y), n: (x, y, u, v, k) => around(x, u, v, k), step: 1.7 };
-      fill(field, F, c0 + a, c0 + b, -0.5, -0.13, 0.008, 0.95, 0.55);
+    const edge = make('gallery', 'stone', climb.slice(1));
+    field.tint = [0.72, 0.62, 0.58];
+    const q = R * RAD;                                               // metres of wall to a degree
+    const F = { p: (x, y, z) => at(x / q, R - z, under(x / q) + y), n: (x, y, u, v, k) => around(x / q, u, v, k), step: 0.42 };
+    for (const [a, b] of [[13.4, 20.3], [24.7, 31.6]]) {                // from the attic's pier to the slit's case
+      ring(mould, BEDMOULD, R, under, span(c0 + a, c0 + b, 4));
+      const [x0, x1] = [(c0 + a) * q, (c0 + b) * q];
+      frame(edge, F, STRIPE, x0, x1, -0.55, -0.12);
+      fill(field, F, x0 + 0.03, x1 - 0.03, -0.52, -0.13, 0.006, 0.95, 0.55);
     }
     for (let i = 0; i < 7; i += 1) {
       const m = c0 + 45 * i;
       fall(span(m - 11, m + 11, 11), under, 0.62, R - 0.012);
-      if (i < 6) for (const [a, b] of [[11, 20], [25, 34]]) fall(span(m + a, m + b, 5), (q) => under(q) - 0.1, 0.62, R - 0.012);
+      if (i < 6) for (const [a, b] of [[11, 20.3], [24.7, 34]]) fall(span(m + a, m + b, 5), (q) => under(q) - 0.1, 0.62, R - 0.012);
     }
     // Round each console, on the wall behind it and on the slab over it.
     for (let i = 0; i < 6; i += 1) for (const off of [15.5, 19, 26, 29.5]) {
       const b = c0 + 45 * i + off;
       const y = under(b);
-      veil.blot(drum(b), -0.27, 0.27, y - 0.95, y + 0.25, 0.014);
+      veil.blot(drum(b), -0.2, 0.2, y - 0.62, y + 0.2, 0.014);
       const S = { p: (x, r, z) => at(b + x / (r * RAD), r, under(b + x / (r * RAD)) - z) };
-      veil.blot(S, -0.26, 0.26, 11.5, 13.9, 0.004);
+      veil.blot(S, -0.19, 0.19, 11.6, 13.7, 0.004);
     }
   }
 
@@ -215,16 +229,7 @@ export function openings() {
     for (let k = 2; k < T.steps; k += 1) {
       const S = drum(T.from + k * arc, T.edge);
       const y = (k + 1) * rise - 0.06;
-      if (y - 0.17 > stairSoffit(T.from + k * arc)) veil.blot(S, -0.035, 0.175, y - 0.19, y + 0.05, 0.002);
-    }
-    // And the wall handrail's, a little under it.
-    const line = (b) => ((b - T.from) / (T.to - T.from)) * ROOM.gallery.first + rise + 0.9;
-    for (const [a, b] of [[T.rail, 200.1], [204.9, T.to]]) {
-      const n = Math.ceil((b - a) / 1.5);
-      for (let i = 0; i < n; i += 1) {
-        const [p, q] = [a + ((b - a) * i) / n, a + ((b - a) * (i + 1)) / n];
-        veil.quad([at(p, R - 0.01, line(p) - 0.24), at(q, R - 0.01, line(q) - 0.24), at(q, R - 0.01, line(q) - 0.02), at(p, R - 0.01, line(p) - 0.02)], [[0.3, 0], [0.3, 0], [0.3, 1], [0.3, 1]]);
-      }
+      if (y - 0.17 > stairSoffit(T.from + k * arc)) veil.blot(S, -0.05, 0.19, y - 0.165, y + 0.06, 0.002);
     }
   }
 
@@ -240,14 +245,15 @@ export function openings() {
     const stone = make('door', 'stone');
     const metal = make('door', 'bronze');
     const inset = make('door', 'inset');
+    metal.tint = [1.5, 1.42, 1.3];                                   // rubbed by more hands than the rails
     const L = z1 - z0;
     const [a, b] = [0.42, L - 0.5];                                    // where the leaf lies
     for (const s of [-1, 1]) {
       const m = new THREE.Matrix4().makeRotationY(-s * Math.PI / 2).setPosition(s * X, 0, z0);
-      const S = plane(m);                                             // x runs to the porch on the east side, back from it on the west
+      const S = lee(plane(m));                                        // x runs to the porch on the east side, back from it on the west
       const E = (u, v) => (s > 0 ? [u, v] : [-v, -u]);
-      for (const [u, v] of [[0.03, a], [b, L]]) {
-        fill(stone, S, ...E(u, v), 0, h, 0.03, 0.8, 0.9);
+      for (const [u, v] of [[0, a], [b, L]]) {
+        block(stone, S, ...E(u, v), 0, h, -0.3, 0.03, 'ends');
         frame(stone, S, STRIPE, ...E(u + 0.07, v - 0.07), 0.56, h - 0.24, 0.03);
         course(stone, S, scaled(JAMB, 1.2), ...E(u, v), 0, 0.03, -0.02, { step: 0 });
       }
@@ -267,27 +273,34 @@ export function openings() {
       for (const y of [0.12, 1.7, 3.28, 4.06]) for (const x of [c0 - 0.08, c0 + 0.27, mid - 0.33, mid, mid + 0.33, c1 - 0.27, c1 + 0.08]) disc(metal, S, STUD, x, y, 0.03, 0.03, null, 8);
     }
     // Overhead: three marble panels in stone, on the room's coffers' line.
-    const C = plane(new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, h - 0.02, z0));
-    fill(stone, C, -X, X, 0.02, L, 0, 0.62);
+    const C = lee(plane(new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, h - 0.02, z0)));
+    fill(stone, C, -w / 2 - 0.05, w / 2 + 0.05, 0.02, L, 0, 0.95);       // past the jambs, or a thread of sun comes down between
     for (let i = 0; i < 3; i += 1) {
       const [x0, x1] = [-X + 0.16 + i * 1.48, -X + 1.6 + i * 1.48];
       for (const [y0, y1] of [[0.18, 1.52], [1.66, 3.0]]) {
         frame(stone, C, RAIL, x0, x1, y0, y1);
-        inset.tint = [0.7, 0.6, 0.55];
-        fill(inset, C, x0 + 0.08, x1 - 0.08, y0 + 0.08, y1 - 0.08, 0.004, 0.62);
+        inset.tint = [1, 0.9, 0.84];
+        fill(inset, C, x0 + 0.08, x1 - 0.08, y0 + 0.08, y1 - 0.08, 0.004, 0.95);
       }
     }
     // Underfoot: a pale border round two dark slabs, either side of the line that runs out of the door.
-    const F = plane(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, 0, z0));
+    const F = lee(plane(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, 0, z0)), FLAT);
     const pave = (acc, tint, x0, x1, y0, y1, z, k = 0.92) => { acc.tint = tint; fill(acc, F, x0, x1, -y1, -y0, z, k); };
-    pave(stone, [1, 1, 1], -X, X, -0.01, L - 0.02, 0.002);
+    pave(stone, [0.8, 0.79, 0.78], -X, X, -0.01, L - 0.02, 0.002);
     for (const s of [-1, 1]) for (const [p, q] of [[0.14, 1.52], [1.66, 3.04]]) {
       const [x0, x1] = s < 0 ? [-2.2, -0.36] : [0.36, 2.2];
       pave(inset, [0.5, 0.45, 0.43], x0, x1, p, q, 0.004);
-      pave(inset, [0.95, 0.9, 0.88], x0 + 0.12, x1 - 0.12, p + 0.12, q - 0.12, 0.006);
+      pave(inset, [0.78, 0.74, 0.72], x0 + 0.12, x1 - 0.12, p + 0.12, q - 0.12, 0.006);
     }
-    // The end of the room's slab, a step down to it.
-    block(stone, plane(new THREE.Matrix4().setPosition(0, 0, z0)), -w / 2, w / 2, 0, 0.06, -0.02, 0.012, 'top');
+    // The threshold, inside: the room's own slab, 60 mm up, inlaid in the same way.
+    const D = lee(plane(new THREE.Matrix4().setPosition(0, 0, z0)), FLAT);
+    block(stone, D, -w / 2 - 0.25, w / 2 + 0.25, 0, 0.06, -d - 0.55, 0, 'top');
+    block(stone, lee(plane(new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, z0 - d - 0.55))), -w / 2 - 0.25, w / 2 + 0.25, 0, 0.06, -0.3, 0, 'ends');
+    for (const [p, q] of [[-0.34, -0.02], [-1.68, -0.62], [-2.86, -1.8]]) for (const s of [-1, 1]) {
+      const [x0, x1] = s < 0 ? [-2.26, -0.4] : [0.4, 2.26];
+      pave(inset, [0.5, 0.45, 0.43], x0, x1, p, q, 0.063);
+      pave(inset, [1, 1, 1], x0 + 0.1, x1 - 0.1, p + 0.1, q - 0.1, 0.065);
+    }
   }
 
   return made.filter(([, , s]) => s.triangles).map(([group, key, s, turns, off]) => [group, key, s.geometry(), turns, off]);

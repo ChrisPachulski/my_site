@@ -106,7 +106,8 @@ function carve() {
     for (const s of [-1, 1]) {
       const x = s * PILASTER.x;
       block(acc, S, ...(s > 0 ? [2.502, half] : [-half, -2.502]), 0, PILASTER.top, -0.3, ante, 'ends');
-      carved.push(['pilaster', m.clone().multiply(m4(x, 0, z)), turns]);
+      const at0 = m.clone().multiply(m4(x, 0, z));
+      carved.push(['pilaster', at0, turns], ['capital', at0.clone().multiply(m4(0, 3.69, 0)), turns]);
     }
   };
   const entablature = (acc, m, { z, half, cap }) => {
@@ -213,18 +214,6 @@ function carve() {
         tone.tint = GREY;
         disc(acc, W, PANEL, (x0 + x1) / 2, (2.64 + h - 0.16) / 2, 0.4, 0.006, tone, 20);
         tone.tint = PLAIN;
-      }
-    }
-    // Its threshold is a slab, inlaid either side of the line that runs out of the door.
-    block(acc, S, -w - 0.25, w + 0.25, 0, 0.06, -d, 0.55, 'ends top');
-    const sill = plane(m.clone().multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, 0.06, 0)));
-    for (const [a, b] of [[0.14, 1.2], [1.32, 2.38], [2.66, 2.98]]) {
-      for (const s of [-1, 1]) {
-        const [x0, x1] = s < 0 ? [-2.26, -0.4] : [0.4, 2.26];
-        tone.tint = [0.5, 0.45, 0.43];
-        fill(tone, sill, x0, x1, a, b, 0.003);
-        tone.tint = PLAIN;
-        fill(tone, sill, x0 + 0.1, x1 - 0.1, a + 0.1, b - 0.1, 0.005);
       }
     }
     const C = plane(m.clone().multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, h, 0)));
@@ -465,18 +454,36 @@ function carve() {
   return { made: made.filter(([, , s]) => s.triangles).map(([group, key, s, turns, off]) => [group, key, s.geometry(), turns, off]), carved, parts: null };
 }
 
-// The carved parts, those of one kind that stand at the same turns together, so a view draws few.
+// The carved parts, those of one kind that stand at the same turns together, so a view draws few. One with a plainer twin
+// (<part>-far) has both in its mesh, the finer first, and draws the one its distance asks for.
+const FAR = 9;                                                       // metres: a capital is 55 pixels wide there on a view 1000 high
 function cut(K, scene) {
   const sets = new Map();
-  for (const [part, m, turns, offPath] of K.carved) {
+  const near = new Map();
+  const twins = K.carved.filter(([part]) => scene.getObjectByName(part + '-far')).map(([part, ...rest]) => [part + '-far', ...rest]);
+  for (const [name, m, turns, offPath] of [...K.carved, ...twins]) {
+    const part = name.replace('-far', '');
     const key = part + JSON.stringify(turns);
     const metal = ['post', 'finial', 'bracket', 'knob'].includes(part);
     if (!sets.has(key)) sets.set(key, [metal || offPath ? 'rail' : 'order', metal ? 'bronze' : 'stone', new Stone(), turns, offPath]);
-    const one = scene.getObjectByName(part);                         // its places are in 16 bits: the node has its size
+    const stone = sets.get(key)[2];
+    if (part !== name && !near.has(stone)) near.set(stone, stone.pos.length / 3);
+    const one = scene.getObjectByName(name);                         // its places are in 16 bits: the node has its size
     one.updateMatrix();
-    sets.get(key)[2].part(one.geometry, m.clone().multiply(one.matrix));
+    stone.part(one.geometry, m.clone().multiply(one.matrix));
   }
-  return [...sets.values()].map(([group, key, s, ...rest]) => [group, key, s.geometry(), ...rest]);
+  return [...sets.values()].map(([group, key, s, ...rest]) => {
+    const geo = s.geometry();
+    geo.userData.near = near.get(s);
+    return [group, key, geo, ...rest];
+  });
+}
+const V = new THREE.Vector3();
+function pick(renderer, scene, camera) {                             // a mesh's onBeforeRender
+  const geo = this.geometry;
+  const { near } = geo.userData;
+  if (V.copy(geo.boundingSphere.center).applyMatrix4(this.matrixWorld).distanceTo(camera.position) < FAR) geo.setDrawRange(0, near);
+  else geo.setDrawRange(near, Infinity);
 }
 
 // materials: { stone, inset, bronze, collar }; finish(mesh) is called on every mesh as it is added.
@@ -489,6 +496,10 @@ export function dress(parts, materials, finish, mode) {
       mesh.rotation.y = -b * RAD;
       mesh.position.y = lift;
       mesh.userData.offPath = offPath;
+      if (geo.userData.near) {
+        geo.computeBoundingSphere();
+        mesh.onBeforeRender = pick;
+      }
       parts[group].add(mesh);
       finish(mesh);
     }

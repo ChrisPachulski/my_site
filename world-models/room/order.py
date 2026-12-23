@@ -1,13 +1,14 @@
 # The carved parts of the room's order (src/world/order.js), one object each in public/world/models/order.glb:
-#   pilaster  a fluted Corinthian pilaster from the floor to the lintel, 4.2 m: pedestal, attic base, a shaft
-#             0.44 m wide, and a capital 0.51 m high (1.16 of the shaft's width, as the Pantheon's)
+#   pilaster  a fluted pilaster from the floor to its capital's foot, 3.69 m: pedestal, attic base, a shaft 0.44 m wide
+#   capital   its Corinthian capital, 0.51 m high (1.16 of the shaft's width, as the Pantheon's)
+#   <part>-far   the same with less in it, for an eye further off than order.js FAR
 #   newel     the stair's newel, 1.2 m, panelled on its four sides
 #   post      a baluster of the stair's and the gallery's rail, 0.97 m, stretched where a step asks for it
 #   console   the scrolled bracket under the gallery, 1.25 m out from the wall
 #   finial    the pine cone on the stair's newel
 #   rosette   the flower in a vault's coffer, 1 m across (scaled where it is set): two rings of petals on sepals
 #   scroll    the console under a tread's end, 42 mm out from the string
-#   bracket   what the wall's handrail stands on: a turned rose, a bent arm and a saddle, 0.2 m out
+#   bracket   what the wall's handrail stands on: a turned rose and a bent arm, 0.2 m out
 #   knob      the turned end of that rail, along +x
 # Each has its own local frame: +z out of the wall it stands on, +y up, its back on z = 0. The shade is
 # baked per object, with the wall, the slab or the coffer it is set on in the way of the light. The room paints
@@ -51,14 +52,15 @@ def sheet(at, nu, nv, front=(0, 0.2, 1), closed=False):
 LOBE = ((0.0, 0.0), (0.24, 0.72), (0.60, 1.0), (0.88, 0.55))   # up one lobe of a leaf's edge: where, and how full it is
 
 
-def leaf(height, width, lean, curl, lobes=4, turn=4, sweep=215, base=0.0, tip=0.56):
+def leaf(height, width, lean, curl, lobes=4, turn=5, sweep=205, base=0.0, tip=0.62, fine=True):
     """An acanthus leaf: a midrib and pipes fanned from the foot, lobes parted by drilled eyes along both edges,
     the tip rolled out and down. height to the bend, width half the leaf's, lean how far the bend stands off the bell."""
-    across = (0.0, 0.16, 0.34, 0.56, 0.80, 1.0)              # from the midrib to the edge: rib, hollow, pipe, hollow (the eyes), lobe, edge
-    lift = (1.0, -0.75, 0.75, -1.0, 0.35, -0.35)
+    across = (0.0, 0.11, 0.24, 0.38, 0.55, 0.80, 1.0) if fine else (0.0, 0.35, 0.60, 1.0)      # from the midrib to the edge: rib, hollow, pipe, hollow (the eyes), lobe, edge
+    lift = (1.0, -0.6, 0.7, -0.7, 0.5, 0.25, -0.45) if fine else (0.8, -0.6, 0.5, -0.4)
+    last = len(across) - 1
     spine = []
     for n in range(lobes):
-        for part, full in LOBE:
+        for part, full in LOBE if fine else LOBE[::2]:
             t = (n + part) / lobes
             spine.append((height * t, base + lean * t ** 2.2, math.atan2(2.2 * lean * t ** 1.2, height), t, full, 0.0))
     slope = math.atan2(2.2 * lean, height)
@@ -72,20 +74,20 @@ def leaf(height, width, lean, curl, lobes=4, turn=4, sweep=215, base=0.0, tip=0.
 
     def at(i, j):
         y, z, a, t, full, rolled = spine[j]
-        k = abs(i - 5)
-        u = across[k] * (1 if i > 5 else -1)
+        k = abs(i - last)
+        u = across[k] * (1 if i > last else -1)
         w = width * (0.60 + 0.46 * math.sin(math.pi * min(1.0, 0.08 + t * 0.80))) * (1 - (1 - tip) * rolled ** 1.4)
-        if k > 3:
-            w *= 0.98 if t < 0.05 else (0.74 + 0.34 * full if rolled == 0 else 0.88 + 0.16 * full)
-        fade = (0.35 + 0.65 * min(1.0, t * 2.2)) * (1 - 0.55 * rolled)
-        n = width * 0.150 * lift[k] * fade - width * 0.26 * u * u * (1 - 0.5 * rolled)
-        if k == 3 and full == 0 and 0.05 < t and rolled == 0:
-            n -= width * 0.17                                # the eye between two lobes, drilled back into the leaf
-        if k == 5 and rolled == 0:
+        if k > last - 2:
+            w *= 0.98 if t < 0.05 else (0.74 + 0.34 * full if rolled == 0 else 0.94 + 0.08 * full)
+        fade = (0.35 + 0.65 * min(1.0, t * 2.2)) * (1 - 0.85 * rolled)
+        n = width * 0.135 * lift[k] * fade - width * 0.26 * u * u * (1 - 0.5 * rolled)
+        if fine and k == 4 and full == 0 and 0.05 < t and rolled == 0:
+            n -= width * 0.16                                # the eye between two lobes, drilled back into the leaf
+        if k == last and rolled == 0:
             n += width * 0.12 * full
         rise = height * 0.080 * u * u * (0.3 + 0.7 * full) * (1 - rolled) * (1 if t < 1 else 0.2)
         return (u * w, y + rise - n * math.sin(a), z + n * math.cos(a))
-    return sheet(at, 10, len(spine) - 1)
+    return sheet(at, 2 * last, len(spine) - 1)
 
 
 def tube(points, across, half_w, half_t, taper=None):
@@ -133,7 +135,7 @@ def petals(count, turn, line, spread):
             for side in (-1, 0, 1):
                 a = TAU * k / count + turn + side * slice_ * s
                 far = r * (1.10 if side == 0 and j == len(line) - 1 else 1.0)
-                row.append(bm.verts.new((far * math.sin(a), far * math.cos(a), z - (0.055 * min(1.0, 2.2 * r) if side == 0 else 0.0))))
+                row.append(bm.verts.new((far * math.sin(a), far * math.cos(a), z - (0.075 * min(1.0, 2.4 * r) if side == 0 else 0.0))))
             rows.append(row)
         for lo, hi in zip(rows, rows[1:]):
             for i in (0, 1):
@@ -225,7 +227,6 @@ def pilaster(prop):
     shaft = sheet(at, 50, len(rows) - 1)
     bmesh.ops.dissolve_degenerate(shaft, dist=1e-5, edges=shaft.edges)
     prop.add_sheet(stone, shaft, smooth=50)
-    capital(prop, cap)
 
 
 def newel(prop):
@@ -244,15 +245,8 @@ def newel(prop):
         prop.add_sheet('stone-trim', turned(sheet(lambda i, j: (box[i][0] * (0.07 - pts[j][1]), 0.25 + pts[j][1] if box[i][1] == 0 else 1.0 - pts[j][1], e + pts[j][0]), 4, len(pts) - 1, closed=True)), front=look, smooth=40)
 
 
-def capital(prop, y):
-    """The capital, its foot at y."""
-    first = len(prop.pieces)
-    carve_capital(prop)
-    for ob in prop.pieces[first:]:
-        ob.data.transform(Matrix.Translation((0, y, 0)))
-
-
-def carve_capital(prop):
+def capital(prop, fine=True):
+    """Its foot on y = 0."""
     stone = 'stone-trim'
     half = D / 2
     bell = [(0.0, half - 0.012, -0.012), (0.16, half - 0.010, -0.010), (0.33, half + 0.004, 0.002), (0.425, half + 0.040, 0.030), (0.440, half + 0.044, 0.034)]
@@ -262,22 +256,22 @@ def carve_capital(prop):
         for s in range(3):
             prop.add_sheet(stone, sheet(lambda i, k, s=s, ring=ring: ring[k][s + i], 1, 1, front=((-1, 0, 0), (0, 0, 1), (1, 0, 0))[s]))
     for x in (-0.111, 0.111):                                # the lower ring: two in front, one on each return
-        prop.add_sheet(stone, put(leaf(0.148, 0.104, 0.034, 0.031), x, 0.0, 0.006))
+        prop.add_sheet(stone, put(leaf(0.146, 0.106, 0.034, 0.033, fine=fine), x, 0.0, 0.006))
     for s in (-1, 1):
-        prop.add_sheet(stone, put(leaf(0.148, 0.062, 0.030, 0.026, lobes=3, turn=3), s * (half + 0.002), 0.0, -0.045, s * 90), front=(s, 0, 0))
-    prop.add_sheet(stone, put(leaf(0.282, 0.096, 0.040, 0.034, lobes=5), 0.0, 0.0, -0.004))
+        prop.add_sheet(stone, put(leaf(0.148, 0.062, 0.030, 0.026, lobes=3, turn=3, fine=False), s * (half + 0.002), 0.0, -0.045, s * 90), front=(s, 0, 0))
+    prop.add_sheet(stone, put(leaf(0.280, 0.098, 0.040, 0.036, lobes=5, fine=fine), 0.0, 0.0, -0.004))
     for s in (-1, 1):                                        # the upper ring's corner leaves, turned to the corner
-        prop.add_sheet(stone, put(leaf(0.286, 0.088, 0.052, 0.032, lobes=5), s * (half - 0.008), 0.0, -0.010, s * 40), front=(s, 0, 1))
+        prop.add_sheet(stone, put(leaf(0.284, 0.090, 0.052, 0.034, lobes=5, fine=fine), s * (half - 0.008), 0.0, -0.010, s * 40), front=(s, 0, 1))
         # the corner volute: up from the stem between the leaves, out to the abacus's horn and round, its eye standing out
         a = math.radians(38)
         way = Vector((-s * math.sin(a), 0, math.cos(a)))
         up = bezier((0.0, 0.0), (0.02, 0.10), (0.07, 0.172), (0.158, 0.172), 5)
-        roll = spiral(0.158, 0.124, 0.048, 0.013, 90, -420, 15)
+        roll = spiral(0.158, 0.124, 0.048, 0.013, 90, -420, 15) if fine else spiral(0.158, 0.124, 0.046, 0.016, 90, -300, 7)
         there = lambda u, v, a=a, s=s: (s * (0.108 + u * math.cos(a)), 0.268 + v, 0.016 + u * math.sin(a) * 0.62)
         prop.add(stone, tube([there(u, v) for u, v in up[:-1] + roll], way, 0.024, 0.0085, taper=lambda t: 0.72 + 0.28 * min(1.0, t * 2.5)))
         heart = Vector(there(0.158, 0.124))
         side = Vector((s * math.cos(a), 0, math.sin(a) * 0.62))
-        for reach, r, n in ((0.012, 0.040, 8), (0.027, 0.012, 6)):       # the snail's cheek behind the turns, and the eye
+        for reach, r, n in ((0.012, 0.040, 8), (0.027, 0.012, 6)) if fine else ():       # the snail's cheek behind the turns, and the eye
             rim = [heart + way * reach + side * (r * math.cos(TAU * i / n)) + Vector((0, r * math.sin(TAU * i / n), 0)) for i in range(n)]
             back = heart - way * reach
             cone = [heart + way * (reach + (0.006 if r < 0.02 else -0.004)), back]
@@ -301,10 +295,11 @@ def carve_capital(prop):
             u = (i - 2) / 2
             w = 0.036 * math.sin(math.pi * (0.22 + 0.70 * t)) * (1.0 + (0.16 if j % 2 else -0.10) * abs(u))
             return p + way * (u * w + 0.006) + Vector((s * 0.018, -0.024, 0.012)) * (1 - 0.8 * u * u + (0.25 if i % 2 else 0.0)) * (0.5 + 0.5 * t)
-        prop.add_sheet(stone, sheet(blade, 4, 5, front=(s, -0.5, 1)), front=(s, -0.5, 1))
+        if fine:
+            prop.add_sheet(stone, sheet(blade, 4, 5, front=(s, -0.5, 1)), front=(s, -0.5, 1))
         # the inner helix, meeting its twin under the flower
         up = bezier((0.0, 0.0), (0.0, 0.08), (0.03, 0.13), (0.062, 0.130), 4)
-        roll = spiral(0.062, 0.100, 0.030, 0.009, 90, -320, 10)
+        roll = spiral(0.062, 0.100, 0.030, 0.009, 90, -320, 10) if fine else spiral(0.062, 0.100, 0.028, 0.012, 90, -230, 5)
         prop.add(stone, tube([(s * (0.102 - u), 0.268 + v, 0.034 + u * 0.12) for u, v in up[:-1] + roll], (0, 0, 1), 0.015, 0.0062))
         prop.add(stone, tube([(s * 0.107, 0.17, 0.014), (s * 0.107, 0.225, 0.026), (s * 0.107, 0.262, 0.030), (s * 0.107, 0.280, 0.030)], (1, 0, 0), 0.020, 0.012, taper=lambda t: 0.62 + 0.62 * t * t))
     # the abacus: hollowed in front, its horns cut; a cavetto, a fillet and an ovolo
@@ -389,10 +384,16 @@ def post(prop):
 
 def rosette(prop):
     stone = 'stone-trim'
-    prop.add_sheet(stone, petals(8, math.pi / 8, ((0.16, 0.02), (0.50, 0.05)), (0.5, 0.30)), smooth=40)                        # the sepals between
-    prop.add_sheet(stone, petals(8, 0.0, ((0.13, 0.03), (0.33, 0.20), (0.45, 0.22), (0.50, 0.12)), (0.95, 0.93, 0.80, 0.46)), smooth=50)
-    prop.add_sheet(stone, petals(6, math.pi / 6, ((0.08, 0.12), (0.19, 0.31), (0.27, 0.29)), (0.95, 0.90, 0.55)), smooth=50)
-    prop.add_sheet(stone, boss(((0.075, 0.18), (0.085, 0.29), (0.055, 0.35), (0.0, 0.37)), 7), smooth=70)
+    prop.add_sheet(stone, petals(8, math.pi / 8, ((0.20, 0.01), (0.42, 0.045), (0.49, 0.02)), (0.8, 0.50, 0.24)), smooth=40)      # the sepals between
+    prop.add_sheet(stone, petals(8, 0.0, ((0.12, 0.05), (0.29, 0.110), (0.405, 0.122), (0.480, 0.062)), (0.98, 1.0, 0.94, 0.60)), smooth=60)
+    prop.add_sheet(stone, petals(6, math.pi / 6, ((0.06, 0.10), (0.15, 0.180), (0.230, 0.192), (0.280, 0.140)), (0.98, 1.0, 0.92, 0.58)), smooth=60)
+    prop.add_sheet(stone, boss(((0.072, 0.14), (0.086, 0.205), (0.062, 0.245), (0.0, 0.26)), 9), smooth=70)
+
+
+def rosette_far(prop):
+    prop.add_sheet('stone-trim', petals(8, 0.0, ((0.12, 0.05), (0.40, 0.122), (0.485, 0.04)), (0.98, 0.94, 0.54)), smooth=60)
+    prop.add_sheet('stone-trim', petals(6, math.pi / 6, ((0.05, 0.12), (0.255, 0.190)), (0.98, 0.78)), smooth=60)
+    prop.add_sheet('stone-trim', boss(((0.075, 0.18), (0.0, 0.29)), 6), smooth=70)
 
 
 def scroll(prop):
@@ -403,7 +404,7 @@ def scroll(prop):
     round_big = spiral(big[0], big[1], big[2], big[2], 158, 318, 9)
     link = bezier(round_big[-1], (0.098, -0.066), (0.100, -0.046), (small[0] - 0.004, small[1] - small[2]), 4)
     round_small = spiral(small[0], small[1], small[2], small[2], -90, 40, 5)
-    line = [(0.004, 0.0), (0.004, -0.026)] + round_big + link[1:] + round_small + [(0.146, 0.0)]
+    line = [(-0.003, 0.0), (-0.003, -0.030)] + round_big + link[1:] + round_small + [(0.146, 0.0)]
     n = len(line)
     soft = 0.004                                             # the arris is taken off
     mid = Vector((0.07, -0.03, 0))
@@ -471,7 +472,6 @@ def bracket(prop):
     prop.add(stone, sheet(arm, 7, 9, front=None, closed=True), smooth=70)
     cup = kit.lathe([(0.0, -0.040), (0.013, -0.040), (0.017, -0.035), (0.012, -0.030), (0.020, -0.018), (0.0, -0.016)], 10)
     prop.add(stone, put(cup, 0, 0, 0.2), smooth=40)
-    prop.add_sheet(stone, sheet(lambda i, j: ((i - 0.5) * 0.072, -0.0225 * math.cos(math.radians(60 * (j - 1.5) / 1.5)), 0.2 + 0.0225 * math.sin(math.radians(60 * (j - 1.5) / 1.5))), 1, 3, front=(0, -1, 0)), front=(0, -1, 0))
 
 
 def knob(prop):
@@ -568,24 +568,28 @@ def roof_at(y, r=2.0):
 
 
 args = kit.arguments()
+CAPITAL = {'rays': 72, 'reach': 0.15, 'least': 0.24, 'against': (wall_at(-0.12), ((-2, 0.512, -1), (2, 0.512, -1), (2, 0.512, -0.02), (-2, 0.512, -0.02)), ((-0.22, 0, -0.1), (0.22, 0, -0.1), (0.22, 0, 0), (-0.22, 0, 0)))}
 prop = Parts('order', ['stone-trim'], 12000)
 made = {name: prop.part(name, build, **shade) for name, build, shade in (
-    ('pilaster', pilaster, {'rays': 72, 'reach': 0.15, 'against': (((-2, 0, -0.12), (2, 0, -0.12), (2, 5, -0.12), (-2, 5, -0.12)), ((-2, 4.202, -1), (2, 4.202, -1), (2, 4.202, -0.02), (-2, 4.202, -0.02)))}),
+    ('pilaster', pilaster, {'rays': 48, 'reach': 0.15, 'against': (wall_at(-0.12, 5.0),)}),
+    ('capital', capital, CAPITAL),
+    ('capital-far', lambda p: capital(p, fine=False), CAPITAL),
+    ('rosette-far', rosette_far, {'rays': 64, 'reach': 0.45, 'against': (wall_at(-0.002),)}),
     ('newel', newel, {'rays': 32, 'reach': 0.14, 'least': 0.35, 'bend': 1.0}),
     ('post', post, {'rays': 48, 'reach': 0.12, 'least': 0.35, 'bend': 1.0}),
-    ('console', console, {'rays': 64, 'reach': 0.34, 'against': (wall_at(-0.001), roof_at(0.006))}),
+    ('console', console, {'rays': 64, 'reach': 0.34, 'least': 0.28, 'against': (wall_at(-0.001), roof_at(0.006))}),
     ('finial', finial, {'rays': 32, 'reach': 0.08, 'least': 0.35, 'bend': 1.0}),
-    ('rosette', rosette, {'rays': 64, 'reach': 0.45, 'against': (wall_at(-0.002),)}),
+    ('rosette', rosette, {'rays': 64, 'reach': 0.45, 'least': 0.24, 'against': (wall_at(-0.002),)}),
     ('scroll', scroll, {'rays': 48, 'reach': 0.05, 'against': (wall_at(-0.001), roof_at(0.002))}),
     ('bracket', bracket, {'rays': 40, 'reach': 0.08, 'least': 0.30, 'bend': 1.0, 'against': (wall_at(-0.001),)}),
     ('knob', knob, {'rays': 32, 'reach': 0.05, 'least': 0.35, 'bend': 1.0}),
 )}
 write_small([ob for ob, _ in made.values()], args['out'] or os.path.join(kit.ROOT, 'public', 'world', 'models', 'order.glb'))
 if args['preview']:
-    views = {'pilaster': ((0.45, 3.78, 1.15), (0, 3.93, 0), 34), 'newel': ((0.9, 1.3, 1.5), (0, 0.6, 0), 44), 'post': ((0.4, 0.8, 1.6), (0, 0.48, 0), 40), 'console': ((0.9, -0.75, 1.9), (0, -0.2, 0.55), 40),
+    views = {'pilaster': ((0.45, 0.9, 1.6), (0, 0.5, 0), 34), 'capital': ((0.35, 0.02, 1.05), (0, 0.25, 0), 34), 'capital-far': ((0.35, 0.02, 1.05), (0, 0.25, 0), 34), 'rosette-far': ((0.5, 0.3, 1.9), (0, 0, 0), 36), 'newel': ((0.9, 1.3, 1.5), (0, 0.6, 0), 44), 'post': ((0.4, 0.8, 1.6), (0, 0.48, 0), 40), 'console': ((0.9, -0.75, 1.9), (0, -0.2, 0.55), 40),
              'finial': ((0.3, 0.35, 0.75), (0, 0.15, 0), 32), 'rosette': ((0.5, 0.3, 1.9), (0, 0, 0), 36), 'scroll': ((0.17, -0.12, 0.34), (0.074, -0.045, 0), 34),
-             'bracket': ((0.32, 0.02, 0.46), (0, -0.04, 0.1), 34), 'knob': ((0.16, 0.10, 0.26), (0.03, 0, 0), 34), 'capital-low': ((0.6, 1.7, 1.9), (0, 3.93, 0), 17)}
+             'bracket': ((0.32, 0.02, 0.46), (0, -0.04, 0.1), 34), 'knob': ((0.16, 0.10, 0.26), (0.03, 0, 0), 34)}
     for name, view in views.items():
         for other, (ob, _) in made.items():
-            ob.hide_render = other != ('pilaster' if name == 'capital-low' else name)
+            ob.hide_render = other != name
         prop.preview(args['preview'], {name: view}, size=1400, ground=False)

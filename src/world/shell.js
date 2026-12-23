@@ -469,7 +469,7 @@ export function buildShell(ctx) {
     // Underneath it is darkest along the wall and lightest at its edge, over the open room.
     const [[p, q], [s, t]] = [rim(a, -G.thick), rim(b, -G.thick)];
     const part = (u, v, k) => u.map((x, j) => x + (v[j] - x) * k);
-    for (const [k0, k1, d0, d1] of [[0, 0.16, 0.24, 0.42], [0.16, 0.45, 0.42, 0.62], [0.45, 1, 0.62, 0.85]]) slab.quad(part(s, t, k0), part(s, t, k1), part(p, q, k1), part(p, q, k0), [d0, d1, d1, d0]);
+    for (const [k0, k1, d0, d1] of [[0, 0.16, 0.32, 0.5], [0.16, 0.45, 0.5, 0.7], [0.45, 1, 0.7, 0.92]]) slab.quad(part(s, t, k0), part(s, t, k1), part(p, q, k1), part(p, q, k0), [d0, d1, d1, d0]);
   });
   slab.quad(...rim(b1, 0), ...rim(b1, -G.thick).reverse());
   parts.gallery.add(slab.mesh(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain }), 'slab'));
