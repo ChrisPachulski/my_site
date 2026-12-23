@@ -119,7 +119,7 @@ export async function build(ctx) {
   stand.name = 'card-stand';
   stand.add(lean);
   g.add(stand);
-  const shade = contact(ctx, g, [[0, 0, W * 0.8, 0.34]], { y: 0.006, out: 0.8, k: day ? 0.75 : 0.5, soft: true });   // on the seal under it, turning as it turns
+  const shade = contact(ctx, g, [[0, 0, W * 0.8, 0.34]], { y: 0.006, out: 0.8, k: day ? 0.4 : 0.5, soft: true });   // on the seal under it, turning as it turns
   const now = { turn: 0, x: 0, y: 0, face: 0, size: 1 };
   const running = {};
   const target = {};
