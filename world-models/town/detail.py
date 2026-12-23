@@ -14,6 +14,7 @@ import flora
 import layout
 import parts
 import props
+import sculpt
 import tkit
 from tkit import TAU, ball, block, geo, join, lathe, move, place, prism, scatter, shift, tube, turn
 
@@ -209,22 +210,59 @@ def porch():
     return m
 
 
+def lion():
+    """A lion's mask as a Roman fountain wears it: a heavy brow drawn together over deep eyes, a broad nose, full lips
+    round an open mouth the water leaves, and a mane of flame-shaped locks in two rows, combed back. It looks toward +z off
+    a wall at z = 0, 0.47 m high. Its forms are cut large: it is seen from two metres, and from above."""
+    ell, path, both, carve, blend = sculpt.ell, sculpt.path, sculpt.both, sculpt.carve, sculpt.blend
+    face = blend(0.05, ell((0, 0.030, 0.050), (0.138, 0.142, 0.092)),                                              # the skull
+                 both(ell((0.082, -0.030, 0.088), (0.052, 0.062, 0.054))),                                         # cheeks
+                 ell((0, -0.140, 0.108), (0.060, 0.040, 0.062)))                                                   # the jaw
+    face = blend(0.020, face,
+                 both(path([(0.016, 0.088, 0.156), (0.054, 0.100, 0.166), (0.104, 0.072, 0.124)], [0.022, 0.029, 0.017])),      # brows
+                 path([(0, 0.088, 0.132), (0, 0.040, 0.168), (0, 0.000, 0.212)], [0.026, 0.029, 0.034]),            # the bridge of the nose
+                 both(ell((0.043, -0.044, 0.180), (0.049, 0.036, 0.052), (0, 14, -16))))                          # the lips' two cushions
+    face = blend(0.008, face, ell((0, -0.004, 0.234), (0.044, 0.023, 0.020)), both(ell((0.034, -0.010, 0.220), (0.019, 0.016, 0.020))))      # the nose's tip and wings
+    face = carve(face, both(ell((0.062, 0.043, 0.168), (0.040, 0.026, 0.034), (0, 0, -14))), 0.010)                  # sockets
+    face = blend(0.003, face, both(ell((0.060, 0.041, 0.130), (0.028, 0.0205, 0.023))),                            # eyes, and their lids
+                 both(path([(0.030, 0.032, 0.146), (0.046, 0.060, 0.156), (0.070, 0.062, 0.150), (0.093, 0.038, 0.124)], [0.0055, 0.0085, 0.0085, 0.005])),
+                 both(path([(0.033, 0.029, 0.146), (0.057, 0.018, 0.150), (0.088, 0.033, 0.126)], [0.0045, 0.0065, 0.0045])))
+    face = carve(face, both(ell((0.056, 0.041, 0.156), (0.0095, 0.0095, 0.014))), 0.002)                            # drilled pupils
+    face = carve(face, both(ell((0.021, -0.016, 0.246), (0.0105, 0.0080, 0.020), (0, 0, 24))), 0.003)               # nostrils
+    face = carve(face, path([(0, -0.028, 0.242), (0, -0.070, 0.226)], [0.0060, 0.0080]), 0.006)                     # the cleft of the lip
+    face = carve(face, path([(0, 0.128, 0.166), (0, 0.086, 0.178)], [0.009, 0.0065]), 0.014)                        # the frown
+    face = carve(face, blend(0.012, ell((0, -0.098, 0.190), (0.052, 0.026, 0.085)), both(path([(0.036, -0.092, 0.186), (0.074, -0.112, 0.136)], [0.016, 0.008]))), 0.006)      # the mouth
+    face = blend(0.006, face, path([(-0.052, -0.122, 0.142), (0, -0.133, 0.174), (0.052, -0.122, 0.142)], [0.010, 0.015, 0.010]))      # its lower lip
+    face = face.through(np.diag([1.13, 1.13, 1.13, 1.0]))
+    ears = both(carve(ell((0.142, 0.146, 0.072), (0.040, 0.042, 0.028), (0, 18, -28)), ell((0.142, 0.143, 0.100), (0.024, 0.027, 0.022), (0, 18, -28)), 0.006))
+    r = tkit.rng('lion')
+    locks = []
+    for row, (n, r0, r1, z0, z1, thick) in enumerate(((17, 0.152, 0.212, 0.070, 0.050, 0.0235), (19, 0.176, 0.244, 0.026, 0.008, 0.0260))):
+        for k in range(n):
+            a = TAU * (k + 0.5 * (row % 2)) / n
+            s = 1.0 if math.sin(a) >= 0 else -1.0                      # combed away from the parting, either side, and down
+            long = 0.92 + 0.16 * r.random() + 0.10 * max(0.0, -math.cos(a))
+            line = []
+            for j in range(6):
+                u = j / 5
+                b = a + s * (0.34 * u * u - 0.12 * math.sin(math.pi * u)) * (0.4 + 0.6 * abs(math.sin(a)))
+                q = r0 + (r1 - r0) * u * long
+                line.append((q * math.sin(b) * 0.98, 0.004 + q * math.cos(b), z0 + (z1 - z0) * u + 0.022 * math.sin(math.pi * u)))
+            locks.append(path(line, [thick * k_ for k_ in (0.70, 0.95, 1.0, 0.82, 0.52, 0.14)]))
+    mane = blend(0.0035, *locks)                                        # a sharp valley between lock and lock
+    head = blend(0.006, blend(0.012, face, ears), mane, ell((0, 0.0, 0.0), (0.205, 0.210, 0.045)))
+    head = sculpt.within(head, sculpt.slab((-0.4, -0.4, -0.02), (0.4, 0.4, 0.4)))
+    return sculpt.mould(head, 0.0060, 8600, eps=0.0045)
+
+
 def basin():
     """The fountain's masks: a lion's head on each face of the basin, spouting."""
     m = tkit.Model('detail-basin')
     d = 3.55 * math.cos(TAU / 16) + 0.12
-    mane = []                                                           # two rings of locks, each a curl that lies over the next
-    for ring, (n, at_, z0, size) in enumerate(((8, 0.135, 0.006, 0.082), (9, 0.118, 0.052, 0.046))):
-        for k in range(n):
-            mane.append(turn(ball(size, (0, at_ + 0.012 * (k % 2), z0), 2 if ring == 0 else 1, (0.86, 1.12, 0.60)), 'z', 360.0 * (k + 0.5 * ring) / n, (0, 0, 0)))
-    mane += [tube([(s * 0.1, 0.075, 0.085), (s * 0.055, 0.092, 0.128), (s * 0.012, 0.06, 0.14)], [0.016, 0.024, 0.016], 5) for s in (-1, 1)]      # the brows
-    mane += [tube([(s * 0.012, -0.045, 0.19), (s * 0.05, -0.05, 0.18), (s * 0.085, -0.075, 0.13)], [0.014, 0.024, 0.01], 5) for s in (-1, 1)]   # and the lip
-    lion = geo(join(ball(0.135, (0, 0.01, 0.03), 2, (1, 1.12, 0.75)), ball(0.075, (0, -0.055, 0.125), 2, (1.15, 0.85, 0.9)), ball(0.028, (0, -0.01, 0.185), 1, (1.3, 0.8, 1)), block(-0.035, 0.035, -0.02, 0.09, 0.08, 0.15, bevel=0.01),
-                    *[ball(0.034, (s * 0.062, 0.06, 0.1), 1, (1.3, 0.7, 1)) for s in (-1, 1)], *[ball(0.04, (s * 0.115, 0.12, 0.04), 1, (1, 1, 0.6)) for s in (-1, 1)], *mane))
     at = [place(0, 0, 55.0, 360.0 * k / 8) @ shift(0, 0.76, d) for k in range(8)]
-    m.add('stone-travertine', scatter(lion, at))
+    m.add('stone-marble', scatter(lion(), at))
     # what each spouts: three lengths of a curve, head to tail, and the splash where it lands; and a splash under each thread from the bowls
-    arc = [(-0.06, 0.2), (-0.075, 0.31), (-0.17, 0.42), (-0.415, 0.51)]
+    arc = [(-0.105, 0.180), (-0.104, 0.30), (-0.18, 0.42), (-0.415, 0.52)]
     runs = []
     for M in at:
         for (ya, za), (yb, zb) in zip(arc, arc[1:]):
@@ -287,6 +325,20 @@ def weeds():
         else:
             x, z = 56.4 - 0.9 * r.random(), r.uniform(5, 82)
         big.append(place(x, -0.05, z, r.random() * 360) @ np.diag([0.8 + 0.7 * r.random(), 0.4 + 0.7 * r.random(), 0.8, 1.0]))
+    litter = []
+    for kind, spots in layout.TREES.items():                            # what gathers under a tree: grass nobody treads, twigs and cones, thickest at its foot
+        for x, z in spots:
+            if not (abs(x) < 60 and -10 < z < 60):
+                continue
+            wide = {'pine': 3.4, 'olive': 2.2}.get(kind, 1.1)
+            for _ in range(8):
+                a, d = r.random() * TAU, 0.35 + wide * 0.5 * r.random() ** 1.4
+                big.append(place(x + d * math.sin(a), -0.05, z + d * math.cos(a), r.random() * 360) @ np.diag([0.30 + 0.3 * r.random(), 0.14 + 0.24 * r.random() ** 2, 0.30, 1.0]))
+            for _ in range(16 if kind == 'pine' else 11):
+                a, d = r.random() * TAU, 0.3 + wide * r.random() ** 1.5
+                q = 0.05 + 0.11 * r.random() ** 2
+                litter.append(place(x + d * math.sin(a), 0.0, z + d * math.cos(a), r.random() * 360) @ np.diag([q * 0.22, q * 0.20, q * (0.5 + 1.6 * r.random()), 1.0]))
+    m.add('stone-bark', scatter(geo(tube([(0, 0.1, -1.0), (0, 0.1, 1.0)], 1.0, 3, caps=False)), litter))
     m.add('stone-blade-grass', scatter(flora.card(1.0), small + big))
     stones = []
     while len(stones) < 420:

@@ -1,5 +1,10 @@
 # What grows: cypress, stone pine, olive, box, vines, flowers and, after hours, lit mushrooms.
 # Each tree is built once per seed and stands in its own frame on y = 0.
+#
+# A tree at the boards' detail is sculpted (sculpt.py): its crown is a solid, sow() sets leaves over that solid's
+# skin as one mesh (Leafage), and its wood is grown to meet them. The form is from photographs: a cypress is many
+# upright flames pressed into one, a stone pine flat pads of needles on bare forked limbs, an old olive a bole of
+# several twisted stems grown together.
 import math
 
 import bpy  # noqa: F401
@@ -7,8 +12,9 @@ import bmesh
 import numpy as np
 from mathutils import Vector, noise
 
+import sculpt
 import tkit
-from tkit import TAU, ball, geo, join, lathe, move, tube, web
+from tkit import TAU, ball, geo, join, lathe, loft, move, tube, web
 
 
 def rough(bm, amount, scale=1.0, seed=0.0):
@@ -96,45 +102,132 @@ def foliage(crown, count, size=1.0, seed=0, droop=0.0, n=2):
     return tkit.scatter(card(n=cards), mats)
 
 
+class Leafage(tkit.Geo):
+    """A crown's leaves: cards the site's shader cuts leaves out of, all of one tree in one mesh, so that a tree is laid whole
+    and its leaves are fetched once. By triangle corner, N is the way out of the crown there, not the card's own; K is the
+    crevice shade, the share of open sky, a tone, and which corner of its card it is with the card's number (corner + 4 * 0..63)."""
+    __slots__ = ('N', 'K')
+
+    def __init__(self, V, L, N, K):
+        super().__init__(V, L, np.full(len(L) // 3, 3, dtype=np.int64))
+        self.N, self.K = N, K
+
+    def xf(self, M):
+        M = np.array(M, dtype=np.float64)
+        N = self.N @ np.linalg.inv(M[:3, :3])
+        return Leafage(self.V @ M[:3, :3].T + M[:3, 3], self.L, N / np.linalg.norm(N, axis=1)[:, None], self.K)
+
+
+def unit(A):
+    return A / np.maximum(np.linalg.norm(A, axis=-1, keepdims=True), 1e-9)
+
+
+def sow(crown, count, size, way, wide=1.0, seed=0, step=0.16, reach=0.5, sink=0.12, swing=50.0, keep=None):
+    """count cards over a crown (a sculpt.Field), each size(point) metres tall and wide times as broad, rooted a little under
+    its skin and growing along way(points, normals). swing: how far, in degrees, a card may turn from facing outward.
+    keep(points, normals): 0 to 1, how likely leaves are there."""
+    r = np.random.default_rng(int(tkit.rng(('sow', seed)).random() * 2 ** 31))
+    V, _ = sculpt.nets(crown, step)
+    N = unit(sculpt.slope(crown, V, step))
+    if keep is not None:
+        some = r.random(len(V)) < keep(V, N)
+        V, N = V[some], N[some]
+    order = np.concatenate([r.permutation(len(V)) for _ in range(count // len(V) + 1)])[:count]
+    P, N = V[order] + r.normal(0, step * 0.35, (count, 3)), N[order]
+    under = sink * (r.random(count) * 2.2 - 0.7)                         # some stand proud and break the outline, some fill behind
+    shade = np.mean([np.clip(crown.d((P + N * d).astype(np.float32)) / d, 0, 1) for d in (0.3 * reach, 0.7 * reach, 1.4 * reach)], axis=0)
+    shade = np.clip(shade * (1.0 - 0.9 * np.maximum(under, 0) / max(sink * 1.5, 1e-6) * 0.6), 0.0, 1.0)
+    P = P - N * under[:, None]
+    up = unit(way(P, N) + r.normal(0, 0.16, (count, 3)))
+    side = unit(np.cross(up, N))
+    a = np.radians(swing) * (r.random(count) * 2 - 1)
+    side = side * np.cos(a)[:, None] + np.cross(up, side) * np.sin(a)[:, None]
+    tall = np.array([size(p) for p in P]) * (0.72 + 0.56 * r.random(count))
+    X, Y = side * (tall * wide / 2)[:, None], up * tall[:, None]
+    C = np.stack([P - X, P + X, P + X + Y, P - X + Y], axis=1).reshape(-1, 3)
+    bow = np.stack([unit(N - 0.45 * side), unit(N + 0.45 * side)] * 2, axis=1)[:, [0, 1, 1, 0]].reshape(-1, 3)      # a card takes the light as a rounded tuft would
+    K = np.zeros((count * 4, 4))
+    K[:, 0] = np.repeat(np.round((0.30 + 0.70 * shade) * 31) * 8, 4)
+    K[:, 1] = np.repeat(np.round((0.45 + 0.55 * shade) * 15) * 17, 4)
+    K[:, 2] = np.repeat(128 + np.round((r.random(count) - 0.5) * 6) * 8, 4)
+    K[:, 3] = np.tile(np.arange(4), count) + 4 * np.repeat(r.integers(0, 64, count), 4)
+    L = (np.arange(count)[:, None] * 4 + np.array([0, 1, 2, 0, 2, 3])).ravel()
+    return Leafage(C, L, bow[L], np.clip(K, 0, 255)[L])
+
+
+def ruffled(field, deep, size, seed):
+    """A crown's skin in lumps."""
+    return field.shifted(lambda P: deep * sculpt.noise(P, size, seed) + 0.5 * deep * sculpt.noise(P, size * 0.42, seed + 3))
+
+
+def bole(path, radii, seed, seg=16, ridges=5, deep=0.12, twist=0.0, flare=0.35, fine=3):
+    """An upright trunk: smooth along its path, its sides in ridges that wind round it, its foot spread into roots."""
+    s0 = tkit.h(seed) / 15.0
+    pts = [np.array(p) for p in sculpt.curve(path, fine)]
+    rad = sculpt.along(radii, len(pts))
+    rings = []
+    for i, (p, r) in enumerate(zip(pts, rad)):
+        u = i / (len(pts) - 1)
+        ring = []
+        for k in range(seg):
+            a = TAU * k / seg
+            w = a + twist * u + s0
+            lobe = math.cos(ridges * w + 0.9 * math.sin(2 * w + s0))
+            q = r * (1 + deep * lobe * (1 - 0.35 * u) + 0.5 * deep * noise.noise(Vector((3 * math.sin(a), 6 * u + s0, 3 * math.cos(a)))))
+            q += r * flare * max(0.0, 1 - u / 0.22) ** 2 * (0.55 + 0.45 * lobe)
+            ring.append((p[0] + q * math.sin(a), p[1], p[2] + q * math.cos(a)))
+        rings.append(ring)
+    return geo(loft(rings))
+
+
+def limb(path, radii, seg=6, fine=3):
+    """A limb or a twig: a smooth bar through its points, open at both ends, which are inside something."""
+    pts = [tuple(p) for p in sculpt.curve(path, fine)]
+    return geo(tube(pts, sculpt.along(radii, len(pts)), seg, caps=False))
+
+
 def trunk_(path, radii, seed, knots=0.03):
-    """A trunk: its path run smooth, spreading into the ground, its sides out of round."""
-    pts, rad, n = [Vector(p) for p in path], list(radii), len(path) - 1
-    fine, rr = [], []
-    for k in range(3 * n + 1):
-        t = min(k / 3, n - 1e-6)
-        i, f = int(t), t - int(t)
-        g = f * f * (3 - 2 * f)
-        a, b = pts[max(0, i - 1)], pts[min(n, i + 2)]
-        fine.append(tuple(pts[i].lerp(pts[i + 1], f) + ((pts[i + 1] - a) * (1 - f) - (b - pts[i]) * f) * 0.12 * f * (1 - f) * 2))
-        rr.append(rad[i] + (rad[i + 1] - rad[i]) * g)
-    return rough(tube(fine, rr, 11), knots, 2.2, seed)
+    """The web boards' trunk."""
+    return rough(tube(path, radii, 11), knots, 2.2, seed)
 
 
 def cypress(h=9.0, seed=0):
     m = tkit.Model('cypress-%s' % (seed,))
     r = tkit.rng(('cyp', seed))
-    w = h * (0.085 + 0.02 * r.random())
-    n = 6 if web() else 18
-    prof = [(0, h * 0.08)]
-    for i in range(n + 1):
-        t = i / n
-        rad = w * (math.sin(math.pi * (0.12 + 0.88 * t) ** 0.8) ** 0.9) * (1.0 + 0.16 * math.sin(t * 23 + tkit.h(seed))) + 0.03
-        prof.append((max(0.02, rad * (1 - t ** 4 * 0.9) * (0.45 + 0.55 * min(1.0, t / 0.16))), h * (0.08 + 0.92 * t)))
-    prof.append((0, h * (1.01 if web() else 0.985)))
-    body = lathe(prof if web() else [(q * 0.66, y) for q, y in prof], 8 if web() else 11)
-    rough(body, w * 0.2, 1.1, seed)
-    m.add('stone-leaf-cypress', body)
-    if not web():                                                   # loose sprays that break the outline
-        n_s, mats = 480, []
-        for k in range(n_s):                                         # and the flame itself: sprays pressed close, all pointing up
-            t = 0.965 * ((k + 0.5) / n_s) ** 1.12 - 0.02
-            a = k * 2.39996
-            i = max(0, min(int(t * n), n - 1))
-            rad = prof[1 + i][0] * (0.62 + 0.34 * r.random())
-            p = (rad * math.sin(a), h * (0.08 + 0.92 * t), rad * math.cos(a))
-            mats.append(outward(p, (math.sin(a) * 0.42, 1.0, math.cos(a) * 0.42), h * 0.058 * (0.7 + 0.6 * r.random()) * (1.0 - 0.60 * t * t), r.random() * TAU))
-        m.add('stone-frond-cypress', tkit.scatter(card(0.5, 1), mats))
-    m.add('stone-bark', trunk_([(0, -0.1, 0), (0.0, 0.12, 0), (0.01, h * 0.06, 0), (0.02, h * 0.13, 0)], [w * 0.36, w * 0.24, w * 0.2, w * 0.17], seed))
+    w = h * (0.074 + 0.012 * r.random())
+
+    def wide_at(t):
+        """The whole tree's half width, t of the way up it: full from a third of the way, drawn out to a point."""
+        t = min(1.0, max(0.0, t))
+        return w * (0.66 + 0.34 * min(1.0, t / 0.30) ** 0.8) * (1.0 if t < 0.34 else max(0.0, 1.0 - ((t - 0.34) / 0.66) ** 1.9))
+    if web():
+        n = 6
+        body = lathe([(0, h * 0.08)] + [(max(0.02, wide_at(i / n)), h * (0.08 + 0.92 * i / n)) for i in range(n + 1)] + [(0, h * 1.01)], 8)
+        m.add('stone-leaf-cypress', rough(body, w * 0.2, 1.1, seed))
+        m.add('stone-bark', trunk_([(0, -0.1, 0), (0.0, 0.12, 0), (0.01, h * 0.06, 0), (0.02, h * 0.13, 0)], [w * 0.36, w * 0.24, w * 0.2, w * 0.17], seed))
+        return m
+
+    def flame(a, y0, y1, off, thick):
+        """One upright flame of the crown, at bearing a, off of the tree's half width out from its middle."""
+        pts, rad = [], []
+        for k in range(8):
+            u = k / 7
+            y = y0 + (y1 - y0) * u
+            e = wide_at(y / h)
+            d = e * off * (0.72 + 0.28 * math.sin(math.pi * min(1.0, u * 1.25)))
+            pts.append((d * math.sin(a + 0.25 * u), y, d * math.cos(a + 0.25 * u)))
+            rad.append(max(0.035, thick * w * (0.45 + 0.55 * min(1.0, u / 0.35)) * (1 - max(0.0, (u - 0.35) / 0.65) ** 1.7)))
+        return sculpt.path(pts, rad)
+    flames = [flame(0, h * 0.06, h * 0.985, 0.04, 0.54)]
+    n = 13
+    for k in range(n):
+        u = k / (n - 1)
+        y0 = h * (0.022 + 0.53 * u ** 1.15)
+        flames.append(flame(k * 2.39996 + 0.5 * r.random(), y0, min(h * 0.95, y0 + h * (0.44 - 0.12 * u + 0.08 * r.random())), 0.60, 0.45 - 0.06 * u))
+    crown = ruffled(sculpt.blend(0.10, *flames), 0.055, 0.42, tkit.h(seed))
+    m.add('stone-frond-cypress', sow(crown, 1050, lambda p: h * 0.050 * (1.0 - 0.42 * max(0.0, p[1] / h - 0.35) / 0.65), lambda P, N: np.array([0, 1.0, 0]) + N * [0.42, 0.10, 0.42], wide=0.62, seed=('cyp', seed), step=0.13, reach=0.34, sink=0.10, swing=48))
+    m.add('stone-leaf-cypress', sculpt.mould(crown.shifted(lambda P: 0.15 + 0.13 * P[:, 1] / h), 0.17, 760))
+    m.add('stone-bark', bole([(0, -0.15, 0), (0.0, h * 0.02, 0), (0.02, h * 0.05, 0), (0.02, h * 0.11, 0)], [w * 0.36, w * 0.29, w * 0.24, w * 0.09], seed, 14, 4, 0.16, 0.8, 0.5, 2))
     return m
 
 
@@ -142,51 +235,100 @@ def stone_pine(h=11.0, seed=0):
     m = tkit.Model('pine-%s' % (seed,))
     r = tkit.rng(('pine', seed))
     lean = (r.random() - 0.5) * 1.2
-    pts = [(0, -0.2, 0), (lean * 0.15, h * 0.3, 0.1), (lean * 0.5, h * 0.55, 0.0), (lean, h * 0.72, 0.0)]
-    m.add('stone-bark', trunk_([pts[0], (0.02, 0.35, 0), *pts[1:]], [0.62, 0.42, 0.34, 0.28, 0.24], seed))
-    top = Vector(pts[-1])
-    crown = []
-    spread = h * 0.34
-    for k in range(5 if web() else 9):
-        a = TAU * k / 9 + r.random() * 0.4
-        d = spread * (0.35 + 0.55 * r.random())
-        tip = top + Vector((d * math.sin(a), h * (0.1 + 0.06 * r.random()), d * math.cos(a)))
-        m.add('stone-bark', tube([top - Vector((0, 0.3, 0)), top + (tip - top) * 0.5 + Vector((0, h * 0.04, 0)), tip], [0.17, 0.11, 0.05], 7))
-        crown.append((tip.x, tip.y + 0.3, tip.z, spread * (0.40 + 0.2 * r.random()), 0.58))
-    crown.append((top.x, top.y + h * 0.15, top.z, spread * 0.66, 0.6))
     if web():
-        m.add('stone-leaf-pine', clump(crown, 1, 0.16, 1.6, seed))
-    else:
-        m.add('stone-needle-pine', foliage(crown, 640, 0.74, 'pine', n=1))
+        pts = [(0, -0.2, 0), (lean * 0.15, h * 0.3, 0.1), (lean * 0.5, h * 0.55, 0.0), (lean, h * 0.72, 0.0)]
+        m.add('stone-bark', trunk_([pts[0], (0.02, 0.35, 0), *pts[1:]], [0.62, 0.42, 0.34, 0.28, 0.24], seed))
+        top, spread, crown = Vector(pts[-1]), h * 0.34, []
+        for k in range(5):
+            a, d = TAU * k / 5 + r.random() * 0.4, spread * (0.35 + 0.55 * r.random())
+            tip = top + Vector((d * math.sin(a), h * (0.1 + 0.06 * r.random()), d * math.cos(a)))
+            m.add('stone-bark', tube([top - Vector((0, 0.3, 0)), top + (tip - top) * 0.5 + Vector((0, h * 0.04, 0)), tip], [0.17, 0.11, 0.05], 7))
+            crown.append((tip.x, tip.y + 0.3, tip.z, spread * (0.40 + 0.2 * r.random()), 0.58))
+        m.add('stone-leaf-pine', clump([*crown, (top.x, top.y + h * 0.15, top.z, spread * 0.66, 0.6)], 1, 0.16, 1.6, seed))
+        return m
+    fork = Vector((lean * 0.6, h * 0.55, 0.05))
+    wood = [bole([(0, -0.2, 0), (0.03, h * 0.10, 0.0), (lean * 0.12, h * 0.28, 0.10), (lean * 0.45, h * 0.46, 0.06), (lean * 0.62, h * 0.65, 0.03)], [0.44, 0.36, 0.32, 0.27, 0.07], seed, 14, 6, 0.06, 0.5, 0.45, 3)]
+    R, pads = h * 0.37, []
+
+    def roof(d):
+        """The umbrella's height d metres out from its middle."""
+        return h * (0.905 - 0.165 * (d / R) ** 2.0)
+    limbs = [(0.0, 0.05)] + [(TAU * (k + 0.5 * r.random()) / 7, 0.60 + 0.10 * r.random()) for k in range(7)]      # each carries a pad of its own, higher or lower than the next
+    for k, (a, out) in enumerate(limbs):
+        d = R * out
+        hub = Vector((fork.x + d * math.sin(a), roof(d) - h * 0.075 + h * 0.050 * ((k * 0.618) % 1.0 - 0.5), fork.z + d * math.cos(a)))
+        low = fork + Vector((0, h * (0.150 * ((k * 0.382) % 1.0) - 0.095), 0))                # they leave the trunk one above another
+        stout = 0.78 + 0.44 * ((k * 0.727 + 0.3) % 1.0)
+        bend = low.lerp(hub, 0.42) + Vector((0.18 * math.sin(k * 2.7), h * 0.018, 0.18 * math.cos(k * 1.9)))
+        wood.append(limb([low - Vector((0, 0.15, 0)), bend, hub], [0.19 * stout, 0.120 * stout, 0.065], 7, 3))
+        for j in range(5 if k else 6):
+            b = TAU * (j + 0.35 * r.random()) / (5 if k else 6) + k
+            e = R * (0.20 + 0.07 * r.random())
+            tip = hub + Vector((e * math.sin(b), h * (0.030 + 0.020 * r.random()), e * math.cos(b)))
+            tip.y -= h * 0.05 * max(0.0, math.hypot(tip.x - fork.x, tip.z - fork.z) / R - 0.72)
+            wood.append(limb([hub - (hub - bend) * 0.16, hub.lerp(tip, 0.55) - Vector((0, 0.05, 0)), tip], [0.05, 0.034, 0.014], 3, 2))
+            q = h * (0.074 + 0.022 * r.random())
+            pads.append(sculpt.ell((tip.x, tip.y + 0.16, tip.z), (q, q * 0.52, q)))
+        pads.append(sculpt.ell((hub.x, hub.y + h * 0.050, hub.z), (h * 0.105, h * 0.042, h * 0.105)))
+    crown = ruffled(sculpt.blend(0.22, *pads), 0.10, 0.62, tkit.h(seed))
+    m.add('stone-needle-pine', sow(crown, 1100, lambda p: 0.64, lambda P, N: N * [0.8, 0.7, 0.8] + np.array([0, 0.55, 0]), wide=1.0, seed=('pine', seed), step=0.20, reach=0.55, sink=0.18, swing=65, keep=lambda P, N: np.clip(0.80 + 0.8 * N[:, 1], 0.46, 1.0)))
+    m.add('stone-bark', tkit.merge(wood))
     return m
 
 
 def olive(h=5.5, seed=0, old=False):
     m = tkit.Model('olive-%s' % (seed,))
     r = tkit.rng(('olive', seed))
-    girth = 0.5 if old else 0.26
-    # a trunk that twists and divides
-    pts = [(0, -0.2, 0), (0.12, h * 0.12, 0.05), (-0.08, h * 0.26, 0.12), (0.1, h * 0.4, 0.0)]
-    m.add('stone-bark', trunk_([pts[0], (0.02, 0.3, 0.0), *pts[1:]], [girth * 1.75, girth * 1.25, girth * 1.02, girth * 0.9, girth * 0.74], seed, 0.3 * girth))
+    girth = 0.5 if old else 0.26 if web() else 0.31
+    pts = [(0, -0.2, 0), (0.12, h * 0.12, 0.05), (-0.08, h * 0.26, 0.12), (0.1, h * 0.4, 0.0)]      # a trunk that twists and divides
     fork = Vector(pts[-1])
-    crown = []
+    crown, wood, boughs = [], [], []
     for k in range(3 if web() else 5):
         a = TAU * k / 5 + r.random() * 0.6
         d = h * (0.26 + 0.16 * r.random())
         mid = fork + Vector((d * 0.5 * math.sin(a), h * 0.16, d * 0.5 * math.cos(a)))
         tip = fork + Vector((d * math.sin(a), h * (0.28 + 0.1 * r.random()), d * math.cos(a)))
-        m.add('stone-bark', tube([fork - Vector((0, 0.2, 0)), mid, tip], [girth * 0.55, girth * 0.34, girth * 0.16], 7))
         m.anchor('bough%d' % k, tip.x * 0.8, tip.y - 0.5, tip.z * 0.8)
+        if web():
+            wood.append(geo(tube([fork - Vector((0, 0.2, 0)), mid, tip], [girth * 0.55, girth * 0.34, girth * 0.16], 7)))
+        else:                                                       # it leaves the bole low, and never runs straight
+            crook = Vector((0.10 * h * math.sin(a + 1.6), 0.0, 0.10 * h * math.cos(a + 1.6))) * (0.5 - r.random()) * 1.2
+            way = [fork + Vector((0.3 * girth * math.sin(a), -h * 0.10, 0.3 * girth * math.cos(a))), fork.lerp(mid, 0.55) + crook, mid - crook * 0.6, tip]
+            wood.append(limb(way, [girth * 0.58, girth * 0.42, girth * 0.30, girth * 0.12], 8, 3))
+            boughs.append(sculpt.path([way[0], way[0].lerp(way[1], 0.55), way[0].lerp(way[1], 0.95)], [girth * 0.66, girth * 0.55, girth * 0.40]))
         for j in range(2 if web() else 3):
             crown.append((tip.x + (r.random() - 0.5) * 1.2, tip.y + 0.2 + 0.5 * r.random(), tip.z + (r.random() - 0.5) * 1.2, h * (0.16 + 0.07 * r.random()), 0.7))
             if not web():                                           # a branch on into each, down to a twig
                 x, y, z, q, _ = crown[-1]
-                m.add('stone-bark', tube([tuple(mid.lerp(tip, 0.7)), tuple(tip.lerp(Vector((x, y, z)), 0.6)), (x + 0.35 * (x - fork.x) * q, y + 0.12 * q, z + 0.35 * (z - fork.z) * q)], [girth * 0.18, girth * 0.09, 0.008], 4))
+                start = mid.lerp(tip, 0.45 + 0.2 * j)
+                wood.append(limb([start, start.lerp(Vector((x, y, z)), 0.5) + Vector((0, 0.10, 0)), (x + 0.3 * (x - fork.x) * q, y + 0.30 * q, z + 0.3 * (z - fork.z) * q)], [girth * 0.17, girth * 0.10, 0.010], 4, 2))
     crown.append((fork.x, fork.y + h * 0.42, fork.z, h * 0.24, 0.7))
-    if web():                                                       # the boards' trees have a body; the site's are leaves through and through
+    if web():
+        m.add('stone-bark', trunk_([pts[0], (0.02, 0.3, 0.0), *pts[1:]], [girth * 1.75, girth * 1.25, girth * 1.02, girth * 0.9, girth * 0.74], seed, 0.3 * girth))
+        m.add('stone-bark', wood)
         m.add('stone-leaf-olive', clump([(x, y, z, q * 0.62, sq) for x, y, z, q, sq in crown], 1, 0.22, 2.2, seed))
-    else:
-        m.add('stone-sprig-olive', foliage(crown, 900 if old else 540, 0.48, 'olive', droop=0.12, n=1))
+        return m
+    # The bole: stems wound round one another and grown together, open between them in places, on a foot of roots.
+    stems, count, top = [], 5 if old else 4, h * 0.41
+    for k in range(count):
+        a0 = TAU * k / count + 0.4
+        line, rad = [], []
+        for j in range(9):
+            u = j / 8
+            a = a0 + (2.5 if old else 1.9) * u
+            out = girth * (1.02 - 0.62 * math.sin(math.pi * min(1.0, 0.15 + 0.75 * u)) + 0.10 * math.sin(5 * u + 2 * k))
+            c = Vector(pts[1]).lerp(Vector(pts[2]), min(1.0, 2 * u)).lerp(fork, max(0.0, 2 * u - 1))
+            line.append((c.x + out * math.sin(a), -0.15 + (top + 0.15) * u, c.z + out * math.cos(a)))
+            rad.append(girth * (0.62 - 0.26 * u + 0.09 * math.sin(7 * u + 3 * k)))
+        stems.append(sculpt.path(line, rad))
+        stems.append(sculpt.path([(line[1][0], 0.30 * girth, line[1][2]), (line[0][0] * 2.0, 0.02, line[0][2] * 2.0), (line[0][0] * 2.9, -0.16, line[0][2] * 2.9)], [girth * 0.42, girth * 0.26, girth * 0.10]))
+    trunk = sculpt.blend(girth * 0.17, *stems, *boughs)                  # and its boughs grown out of it
+    hole = sculpt.ell((pts[2][0] + girth * 0.95 * math.sin(0.9), h * 0.16, pts[2][2] + girth * 0.95 * math.cos(0.9)), (girth * 0.30, girth * 0.85, girth * 0.55), (0, 52, 14))
+    trunk = sculpt.carve(trunk, hole, 0.05).shifted(lambda P: girth * 0.07 * sculpt.noise(P * np.array([1, 0.35, 1], dtype=np.float32), girth * 0.42, 5))
+    m.add('stone-bark', sculpt.mould(trunk, 0.045 if old else 0.032, 4600 if old else 1900))
+    m.add('stone-bark', tkit.merge(wood))
+    solid = ruffled(sculpt.blend(0.18, *[sculpt.ell((x, y, z), (q, q * sq, q)) for x, y, z, q, sq in crown]), 0.11, 0.55, tkit.h(seed))
+    m.add('stone-sprig-olive', sow(solid, 1250 if old else 840, lambda p: 0.44, lambda P, N: N * [0.9, 0.6, 0.9] + np.array([0, 0.05, 0]), wide=0.78, seed=('olive', seed), step=0.15, reach=0.45, sink=0.20, swing=70, keep=lambda P, N: np.clip(0.85 + 0.6 * N[:, 1], 0.35, 1.0)))
     return m
 
 

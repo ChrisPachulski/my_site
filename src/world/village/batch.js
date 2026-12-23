@@ -144,11 +144,76 @@ const ENOUGH = { times: 24, triangles: 1400 };
 // Cards: always instanced, in a material of their own (finish.js, CUTOUT).
 const CUT = new Set(['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'].map((k) => FINISH[k]));
 const SOFT = new Set(['blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]));
-// A tree's cards are in the file at a third of their number or so: each is laid again here, turned about its own stalk and set
+// A tree's leaves are one mesh of cards (flora.py, Leafage; userData.sown), laid tree by tree in a material that knows each card by
+// its corners. Of other cards (scrub, pots, grass) the file has a third or so: each is laid again here, turned about its own stalk and set
 // a little aside, which costs a visitor nothing to fetch. [turn, aside along x and z, up, size], in the card's own size.
 const AGAIN = [[2.1, 0.22, 0.13, 0.05, 0.92], [4.0, -0.17, -0.21, -0.12, 0.84], [5.3, 0.06, -0.26, -0.24, 0.94]];
 const TWICE = new Map([['frond', 3], ['needle', 3], ['sprig', 3], ['broad', 3], ['blade', 2], ['crown', 1]].map(([k, n]) => [FINISH[k], n]));
-export function lays({ THREE }, model, paint, { material, cut, soft }, massOf) {
+// A tree's leaves the same way: each card of its mesh is laid again beside itself, [turn, aside, out, up, size], where the crown is
+// open enough to need it. A corner knows its card (material.js, vlCard): which side, how far up, the card's number, the open sky.
+const THICK = new Map([['frond', 1], ['needle', 2], ['sprig', 2]].map(([k, n]) => [FINISH[k], n]));
+const BESIDE = [[1.25, 0.34, -0.10, 0.16, 0.94], [-1.05, -0.36, -0.16, -0.14, 1.02]];
+function leaves({ THREE }, mesh, more) {
+  const { position, normal, color } = mesh.geometry.attributes;
+  const cards = position.count / 4;                                   // export_site.py writes a card's corners together, round it from its foot
+  const n = cards * 4 * (1 + more);
+  const P = new Float32Array(n * 3);
+  const N = new Int8Array(n * 4);
+  const C = new Uint8Array(n * 4);
+  const K = new Uint8Array(n * 4);
+  const I = new Uint16Array(cards * 6 * (1 + more));
+  const p = [0, 1, 2, 3].map(() => new THREE.Vector3());
+  const [foot, up, side, out, q] = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
+  let v = 0;
+  for (let c = 0; c < cards; c += 1) {
+    p.forEach((a, j) => a.fromBufferAttribute(position, c * 4 + j).applyMatrix4(mesh.matrixWorld));
+    foot.addVectors(p[0], p[1]).multiplyScalar(0.5);
+    up.addVectors(p[2], p[3]).multiplyScalar(0.5).sub(foot);
+    side.subVectors(p[1], p[0]).multiplyScalar(0.5);
+    out.crossVectors(up, side).multiplyScalar(1 / up.length());
+    for (let k = 0; k <= more; k += 1) {
+      const [turn, aside, off, high, size] = k ? BESIDE[k - 1] : [0, 0, 0, 0, 1];
+      I.set([v, v + 1, v + 2, v, v + 2, v + 3], (v / 4) * 6);
+      for (let j = 0; j < 4; j += 1, v += 1) {
+        const i = c * 4 + j;
+        const right = j === 1 || j === 2;
+        const s = (right ? size : -size);
+        q.copy(foot).addScaledVector(side, 2 * aside + s * Math.cos(turn)).addScaledVector(out, 2 * off + s * Math.sin(turn)).addScaledVector(up, high + (j > 1 ? size : 0)).toArray(P, v * 3);
+        for (const [e, get] of ['getX', 'getY', 'getZ'].entries()) N[v * 4 + e] = normal[get](i) * 127;
+        C.fill(color.getX(i) * color.getZ(i) * 255, v * 4, v * 4 + 4);        // its shade, times half its tone (128 is none)
+        K.set([right ? 255 : 0, j > 1 ? 255 : 0, (((Math.round(color.getW(i) * 255) >> 2) + 23 * k) % 64) * 4, color.getY(i) * 255], v * 4);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
+  g.setAttribute('color', new THREE.BufferAttribute(C, 4, true));
+  g.setAttribute('vlCard', new THREE.BufferAttribute(K, 4, true));
+  g.setIndex(new THREE.BufferAttribute(I, 1));
+  return g;
+}
+
+// A piece in its own size, its self-shade a grey the instance's paint is multiplied by.
+function piece({ THREE }, mesh) {
+  const { position, normal, color } = mesh.geometry.attributes;
+  const n = position.count;
+  const g = new THREE.BufferGeometry();
+  const P = new Float32Array(n * 3);
+  const C = new Uint8Array(n * 4);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < n; i += 1) {
+    v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray(P, i * 3);
+    C.fill(CREASE(color.getX(i)) * 255, i * 4, i * 4 + 4);
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  g.setAttribute('normal', normal.clone());
+  g.setAttribute('color', new THREE.BufferAttribute(C, 4, true));
+  g.setIndex(mesh.geometry.index.clone());
+  return g;
+}
+
+export function lays({ THREE }, model, paint, { material, cut, soft, sown }, massOf) {
   const of = new Map();
   for (const o of model.children) if (o.name.startsWith('part-')) of.set(o.name.slice(5), { mesh: o, uses: [] });
   for (const o of model.children) if (o.name.startsWith('lay-')) of.get(o.userData.part)?.uses.push(o);
@@ -178,7 +243,8 @@ export function lays({ THREE }, model, paint, { material, cut, soft }, massOf) {
     const tris = mesh.geometry.index.count / 3;
     mesh.updateMatrixWorld(true);
     const { finish } = paint(uses[0]?.material.name);
-    const card = CUT.has(finish) ? cut : SOFT.has(finish) ? soft : null;
+    const whole = mesh.userData.sown === true;
+    const card = whole ? sown : CUT.has(finish) ? cut : SOFT.has(finish) ? soft : null;
     if (!card && (times < ENOUGH.times || times * tris < ENOUGH.triangles)) {
       for (const u of uses) {
         const a = u.geometry.attributes;
@@ -186,23 +252,10 @@ export function lays({ THREE }, model, paint, { material, cut, soft }, massOf) {
       }
       continue;
     }
-    // The piece in its own size, its self-shade a grey the instance's paint is multiplied by.
-    const { position, normal, color } = mesh.geometry.attributes;
-    const n = position.count;
-    const g = new THREE.BufferGeometry();
-    const P = new Float32Array(n * 3);
-    const C = new Uint8Array(n * 4);
-    const v = new THREE.Vector3();
-    for (let i = 0; i < n; i += 1) {
-      v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray(P, i * 3);
-      C.fill(CREASE(color.getX(i)) * 255, i * 4, i * 4 + 4);
-    }
-    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-    g.setAttribute('normal', normal.clone());
-    g.setAttribute('color', new THREE.BufferAttribute(C, 4, true));
-    g.setIndex(mesh.geometry.index.clone());
-    const aux = new Uint8Array(times * 4 * (1 + (TWICE.get(finish) ?? 0)));
-    const again = AGAIN.slice(0, TWICE.get(finish) ?? 0).map(([turn, x, z, y, s]) => new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(s, s, s)).setPosition(x, y, z));
+    const g = whole ? leaves({ THREE }, mesh, THICK.get(finish) ?? 0) : piece({ THREE }, mesh);
+    const more = whole ? 0 : TWICE.get(finish) ?? 0;
+    const aux = new Uint8Array(times * 4 * (1 + more));
+    const again = AGAIN.slice(0, more).map(([turn, x, z, y, s]) => new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(s, s, s)).setPosition(x, y, z));
     const each = 1 + again.length;
     const many = new THREE.InstancedMesh(g, card ?? material, times * each);
     let k = 0;
@@ -213,7 +266,7 @@ export function lays({ THREE }, model, paint, { material, cut, soft }, massOf) {
         const j = Math.floor(i / each);
         const { shade, sky, tone } = open(own(a.color, j), p.finish);
         many.setMatrixAt(k, i % each ? at.multiplyMatrices(read(a, j), again[(i % each) - 1]) : read(a, j));
-        many.setColorAt(k, tint.copy(p.color).multiplyScalar(p.light < 60 ? CREASE(shade) * tone : 1));
+        many.setColorAt(k, tint.copy(p.color).multiplyScalar(p.light < 60 ? CREASE(shade) * tone * (whole ? 2 : 1) : 1));
         aux.set([p.rough, p.light, p.finish, sky * 255], k * 4);
       }
     }

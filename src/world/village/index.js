@@ -347,7 +347,8 @@ async function build(ctx, world) {
     uniforms.vlLampOf.value.set([c.r, c.g, c.b, 1], i * 4);
   });
   const material = villageMaterial(ctx, mode, uniforms);
-  const materials = { material, cut: villageMaterial(ctx, mode, uniforms, { cut: true, smooth: ctx.renderer.getContextAttributes().antialias }), soft: villageMaterial(ctx, mode, uniforms, { soft: true }) };
+  const smooth = ctx.renderer.getContextAttributes().antialias;
+  const materials = { material, cut: villageMaterial(ctx, mode, uniforms, { cut: true, smooth }), sown: villageMaterial(ctx, mode, uniforms, { cut: true, sown: true, smooth }), soft: villageMaterial(ctx, mode, uniforms, { soft: true }) };
   const many = [];
   for (const name of files(mode)) {
     many.push(...lays(ctx, scenes[name], paint, materials, massOf));

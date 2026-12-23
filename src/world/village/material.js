@@ -112,7 +112,11 @@ uniform vec3 vlSunDir;
 // The still geometry's shadow: sixteen texels weighted as a tent three wide, so an edge is soft by its own
 // width and never stepped. The card compares and blends four texels a read, so it is four reads.
 float vlShade(vec3 n) {
+  #ifdef VL_SOWN
+  vec3 s = (vlShadowM * vec4(vVlPos + n * 0.40, 1.0)).xyz;            // over the leaves about it, which cast as whole cards
+  #else
   vec3 s = (vlShadowM * vec4(vVlPos + n * 0.07, 1.0)).xyz;
+  #endif
   float lit = 1.0;
   if (all(greaterThan(s.xy, vec2(0.004))) && all(lessThan(s.xy, vec2(0.996))) && s.z < 1.0) {
     vec2 g = s.xy / vlTexel - 0.5;
@@ -171,23 +175,27 @@ const need = (source, find, put) => {
 
 // uniforms: the register's (index.js makes them); o.parts: a figure's own turned parts (figures.js);
 // o.cut, o.soft: for the cards that leaves are cut out of, and that fire and falling water are laid on (finish.js, CUTOUT).
+// o.sown: cards gathered into one mesh, a tree's leaves, each corner knowing its card (batch.js, vlCard).
 // o.smooth: the canvas has samples to smooth a cut edge with.
 export function villageMaterial({ THREE }, mode, uniforms, o = {}) {
   const day = mode === 'day';
   const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : uniforms;
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || o.cut || o.soft ? THREE.DoubleSide : THREE.FrontSide });
-  m.name = o.parts ? 'village-figure' : o.cut ? 'village-cut' : o.soft ? 'village-soft' : 'village';
+  m.name = o.parts ? 'village-figure' : o.sown ? 'village-sown' : o.cut ? 'village-cut' : o.soft ? 'village-soft' : 'village';
   // three's CustomBlending (100 is Add): the canvas keeps its own alpha, which the page would show through.
   if (o.cut && o.smooth) Object.assign(m, { alphaToCoverage: true, blending: 5, blendEquation: 100, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 });
   if (o.soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
-  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.cut ? { VL_CUT: '' } : {}), ...(o.cut && o.smooth ? { VL_A2C: '' } : {}), ...(o.soft ? { VL_SOFT: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-4';                       // the defines are in three's own key
+  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.cut ? { VL_CUT: '' } : {}), ...(o.sown ? { VL_SOWN: '' } : {}), ...(o.cut && o.smooth ? { VL_A2C: '' } : {}), ...(o.soft ? { VL_SOFT: '' } : {}) };
+  m.customProgramCacheKey = () => 'village-5';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     let v = shader.vertexShader;
     v = need(v, '#include <common>', `#include <common>
 attribute vec4 vlAux;
+#ifdef VL_SOWN
+attribute vec4 vlCard;
+#endif
 #ifndef VL_PARTS
 varying vec4 vVlOwn; varying vec2 vVlSeed;
 #endif
@@ -205,7 +213,7 @@ objectNormal = mat3(vlTurn) * objectNormal;
 {
   mat3 vlTurned = mat3(instanceMatrix);
   vVlNormal = mat3(modelMatrix) * (vlTurned * (objectNormal / vec3(dot(vlTurned[0], vlTurned[0]), dot(vlTurned[1], vlTurned[1]), dot(vlTurned[2], vlTurned[2]))));
-  #if defined(VL_CUT) || defined(VL_SOFT)
+  #if (defined(VL_CUT) && !defined(VL_SOWN)) || defined(VL_SOFT)
   vVlNormal = normalize(vec3(1.0, 0.5, 1.0) * normalize(vlTurned[1]) + 1e-4);            // a card takes the light as the crown it stands on does, not as a card
   #endif
 }
@@ -226,6 +234,11 @@ if (floor(vVl.z + 0.5) == ${FINISH.hill}.0 && length(position.xz - vec2(0.0, 50.
   vec2 vlSpread = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));
   vVlOwn = vec4(position.xz * vlSpread, vlSpread * 0.5);
   vVlSeed = vec2(fract(sin(dot(floor(instanceMatrix[3].xyz * 16.0 + 0.5), vec3(12.9898, 37.719, 78.233))) * 4375.85), clamp(position.y, 0.0, 1.0));
+  #ifdef VL_SOWN
+  vVlOwn = vec4(vlCard.x - 0.5, 0.0, 0.5, 0.5);
+  vVlSeed = vlCard.zy;
+  vVl.w *= vlCard.w;
+  #endif
 }
 #else
 vVlOwn = vec4(0.0);
