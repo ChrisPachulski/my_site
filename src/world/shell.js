@@ -574,7 +574,7 @@ export function buildShell(ctx) {
     parent.add(mesh);
   };
   const hair = lit(L.hairColor, L.hairline);
-  const traceMat = lit(p.role.trace, day ? 1 : 0.42);
+  const traceMat = lit(p.role.trace, day ? 0.22 : 0.42);
   // A hairline along the slab's inner edge draws the climb from SW to SE.
   thread(parts.hairlines, 'climb', samples.map((b) => at(b, galleryInner(b) - 0.006, galleryY(b) - G.thick / 2 - 0.026)), 0.008, 300, hair);
 

@@ -36,7 +36,7 @@ const HIGH = profile('0 0 l5 0 l7 6 l4 11 l1 16 l1 18');
 const NICHE = profile('0 0 l6 0 l6 3 h10 7 l10 10 l8 10 l8 20 l6 20 l6 28 l-40 28');
 const COFFER = profile('0 0 l0 16 l-9 16 l-9 25 l-18 25 l-18 34 l-26 34 l-26 40');
 const IMPOST = profile('0 0 l2 0 l2 10 l4 11 l4 20 h10 26 l12 26 l12 34 h16 39 l18 39 l18 44 l0 44');
-const CASING = profile('64 0 l64 6 l48 6 l48 10 l-4 10');   // round the door's far end: out toward the room, in over the opening
+const CASING = profile('80 0 l80 8 h74 14 l74 16 l52 16 v47 24 l-4 24');   // round the door's far end: out toward the room, in over the opening
 // The stair and the gallery.
 const NOSE = profile('0 -12 v2 -9 l3 -9 l3 -8 b3 -1 l3 0 l0 0');
 const STRING = profile('-6 0 l4 0 l4 7 h6 10 v2 13 l0 14');
@@ -192,8 +192,9 @@ function carve() {
     const acc = make('order', 'stone');
     const metal = make('door', 'bronze');
     const S = plane(m);
-    pilasters(acc, m, { z: 0.4, ante: 0.3, half: 3.35 }, once);
-    entablature(acc, m, { z: 0.4, half: 3.35 });
+    pilasters(acc, m, { z: 0.4, ante: 0.3, half: 3.2 }, once);
+    entablature(acc, m, { z: 0.4, half: 3.2 });
+    for (const s of [-1, 1]) block(acc, S, ...(s < 0 ? [-3.35, -3.2] : [3.2, 3.35]), 0, PILASTER.top + 0.3, -0.3, 0.14, 'ends top');
     const [w, h, d] = [ROOM.door.w / 2, ROOM.door.h, ROOM.door.d];
     for (const [s, q] of [[-1, m4(-w, 0, 0, Math.PI / 2)], [1, m4(w, 0, 0, -Math.PI / 2)]]) {
       const W = plane(m.clone().multiply(q));
@@ -213,7 +214,7 @@ function carve() {
     // Its threshold is a slab, inlaid either side of the line that runs out of the door.
     block(acc, S, -w - 0.25, w + 0.25, 0, 0.06, -d, 0.55, 'ends top');
     const sill = plane(m.clone().multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, 0.06, 0)));
-    for (const [a, b] of [[0.14, 1.34], [1.5, 2.7]]) {
+    for (const [a, b] of [[0.14, 1.2], [1.32, 2.38], [2.66, 2.98]]) {
       for (const s of [-1, 1]) {
         const [x0, x1] = s < 0 ? [-2.26, -0.4] : [0.4, 2.26];
         tone.tint = [0.5, 0.45, 0.43];
@@ -227,7 +228,7 @@ function carve() {
     fill(acc, C, -w, w, -0.1, 0.3, 0, 0.9);
     const end = plane(m.clone().multiply(m4(0, 0, -d)));               // the casing goes round, its foot under the slab
     frame(acc, end, CASING, -w, w, -0.3, h);
-    frame(metal, end, scaled(CASING, 0.45, 1.7), -w, w, -0.3, h);
+    frame(metal, end, scaled(CASING, 0.4, 1.35), -w, w, -0.3, h);
   }
 
   // A pier, between north and north-east and turned to the rest: plinth, string course, the slit's window case,

@@ -155,8 +155,8 @@ def wrapped(prop, text, half, y, front=0.0, back=-0.6, k=1.0):
     prop.add_sheet('stone-trim', sheet(lambda i, j: (ring[i][0] * (half + pts[j][0] * k), y + pts[j][1] * k, front + pts[j][0] * k if ring[i][1] else back), 3, len(pts) - 1), smooth=40)
 
 
-PEDESTAL = '120 0 l120 95 l112 100 b8 122 v94 134 h78 158 l78 330 l86 334 h108 366 l115 368 l115 402 l100 420 l-100 420'
-BASE = '65 0 l65 70 l43 70 b24 128 l41 128 l41 138 h17 156 v32 172 l34 180 l26 180 b16 210 l20 210 l20 220 h0 240'
+PEDESTAL = '120 0 l120 12 l120 95 l112 100 b8 122 v94 134 h78 158 l78 330 l86 334 h108 366 l115 368 l115 402 l100 420 l-100 420'
+BASE = '65 0 l65 10 l65 70 l43 70 b24 128 l41 128 l41 138 h17 156 v32 172 l34 180 l26 180 b16 210 l20 210 l20 220 h0 240'
 NECK = '0 0 l7 2 l7 10 b12 34 l0 36'
 CAPSTONE = '0 0 l12 0 l12 50 l20 54 l20 100 h48 130 l60 132 l60 172 h80 196 l88 197 l88 220 l-95 220'
 PANEL = '0 0 l22 0 l22 16 h36 34 v20 54 l16 56 l16 66 h6 80 l6 88'
