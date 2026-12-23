@@ -44,7 +44,7 @@ export const GLOW = {
 // ground, lit whole by sun and sky, went to cream: deeper greens come out as the board's.
 export const TUNED = {
   day: { 'paint-hill': ['#64694a', 1, 0], 'paint-grass': ['#666a48', 1, 0] },
-  night: { 'glow-window': ['#e3b988', 0.9, 0.92], 'glow-lantern': ['#ffd9a8', 0.9, 1.0], 'glow-ember': ['#f0682c', 0.9, 1.0] },
+  night: { 'paint-hill': ['#262a3e', 1, 0], 'paint-grass': ['#28323f', 1, 0], 'glow-window': ['#e3b988', 0.9, 0.92], 'glow-lantern': ['#ffd9a8', 0.9, 1.0], 'glow-ember': ['#f0682c', 0.9, 1.0] },
 };
 // The lights the night adds: a pooled point light at every lamp the town's models list (lantern, and
 // ember in both registers), at the fountain (cryo), at each trace node (cryo, faint) and at the seal.
@@ -158,7 +158,7 @@ export const TOWN = {
   'lit-ember': ['#ffb060', '#ffb060', 'flame', 1, 1.35],
   'lit-violet': ['#3a3344', '#c184ff', 'flat', 0, 1.4],
   'lit-cyan': ['#8fc7d8', '#7ff0ff', 'flat', 0, 1.4],
-  'lit-water': ['#8fc0d8', '#4fcfda', 'water', 0, 0.62],
+  'lit-water': ['#8fc0d8', '#4fcfda', 'water', 0, 0.55],
   'lit-wisp': ['#f4efe4', '#fff6c8', 'flat', 0, 1.5],
   'lit-eye': ['#0e0c0c', '#ffd24a', 'flat', 0, 1.8],
   'lit-seal': ['#a48440', '#efe0ff', 'seal', 0, 1.3],

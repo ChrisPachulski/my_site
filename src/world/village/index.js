@@ -54,7 +54,7 @@ const MOON = new Float32Array([-0.62, 0.64, 0.45]);                   // toward 
 // shut: what is left of the fill where no sky is seen.
 const OPEN = {
   day: { sun: ['#fff3e6', 1.0], sky: ['#b4cdf4', 1.12], earth: ['#d2c2a8', 0.9], room: [0, 0.1], shut: ['#c4ac92', 0.38] },
-  night: { sun: ['#cfd0ea', 3.7], sky: ['#7f86b8', 2.0], earth: ['#74687e', 1.5], room: [0.12, 0.4], shut: ['#a094b0', 0.36] },
+  night: { sun: ['#cfd0ea', 3.4], sky: ['#7c86c0', 3.1], earth: ['#74688a', 2.3], room: [0.12, 0.4], shut: ['#a094b0', 0.27] },
 };
 // What wet stone, water and glass show of the sky (finish.js MIRROR): by day the horizon and the zenith, after hours the
 // aurora's three bands; and how strongly.

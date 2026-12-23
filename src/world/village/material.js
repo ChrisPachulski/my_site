@@ -203,7 +203,7 @@ export function villageMaterial({ THREE }, mode, uniforms, o = {}) {
   if (o.soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.cut ? { VL_CUT: '' } : {}), ...(o.sown ? { VL_SOWN: '' } : {}), ...(o.cut && o.smooth ? { VL_A2C: '' } : {}), ...(o.soft ? { VL_SOFT: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-8';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-9';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     let v = shader.vertexShader;
@@ -315,7 +315,7 @@ directLight.color = vlPale(directLight.color);`);
     vec3 vlR = reflect(vlTo, vlRn);
     bool vlFloor = vVlNormal.y > 0.7 && vVlPos.y < 1.2;
     if (vlFloor) vlR.y = abs(vlR.y);
-    float vlF = 0.035 + 0.965 * pow(1.0 - clamp(dot(-vlTo, vlRn), 0.0, 1.0), 5.0);
+    float vlF = (vlMirror > 0.8 ? 0.11 : 0.035) + 0.965 * pow(1.0 - clamp(dot(-vlTo, vlRn), 0.0, 1.0), 5.0);
     if (vlMirror * vlF > 0.012) {
       vec3 vlSee = vlShown(vVlPos, vlR, vlFloor);
       #if VL_LAMPS > 0

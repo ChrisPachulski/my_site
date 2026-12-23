@@ -34,8 +34,8 @@ float land(vec2 p, int octaves) {
   float sum = 0.0, amp = 1.0; vec2 slope = vec2(0.0);
   for (int i = 0; i < octaves; i++) {
     vec3 n = noised(q);
-    if (i < 3) { float s = 1.0 - sqrt((2.0 * n.x - 1.0) * (2.0 * n.x - 1.0) + 0.012); sum += amp * mix(n.x, s, 0.55); slope += n.yz * amp * 0.35; }
-    else { slope += n.yz * amp * 1.2; sum += amp * 0.80 * (n.x - 0.30) / (1.0 + dot(slope, slope) * 0.8); }
+    if (i < 3) { float s = 1.0 - sqrt((2.0 * n.x - 1.0) * (2.0 * n.x - 1.0) + 0.012); sum += amp * mix(n.x, s, 0.40); slope += n.yz * amp * 0.45; }
+    else { slope += n.yz * amp * 1.2; sum += amp * 0.62 * (n.x - 0.30) / (1.0 + dot(slope, slope) * 0.8); }
     amp *= i < 3 ? 0.42 : 0.48; q = TURN * q * 2.03 + 3.7;
   }
   float mass = noised(p * 0.105 + vec2(5.2, 23.1)).x;                    // where the ranges stand high, and where the country opens
@@ -125,17 +125,17 @@ void main() {
   // Woods in the folds and on the lower slopes, thin turf over them, bare limestone where it is steep or high.
   vec3 wood = vec3(0.060, 0.088, 0.036) * (0.7 + 0.6 * fine);
   vec3 turf = mix(vec3(0.190, 0.185, 0.080), vec3(0.255, 0.215, 0.115), patch_);
-  vec3 rock = mix(vec3(0.34, 0.31, 0.27), vec3(0.47, 0.44, 0.39), fine);
+  vec3 rock = mix(vec3(0.27, 0.25, 0.21), vec3(0.36, 0.335, 0.29), fine);
   float high = h + 0.35 * (patch_ - 0.5);
   vec3 c = mix(wood, turf, smoothstep(0.42, 0.62, patch_ + 0.32 * smoothstep(0.35, 1.0, high) - 0.45 * hollow - 0.10));
   c = mix(c, rock, clamp(smoothstep(0.30, 0.55, steep + 0.30 * (fine - 0.5)) * smoothstep(0.25, 0.75, high) + 0.75 * smoothstep(1.25, 1.75, high + 0.3 * (fine - 0.5)), 0.0, 1.0));
   c *= 1.0 - 0.45 * clamp(hollow, 0.0, 1.0);
   float d = r;
-${day ? `  float shade = mix(0.42, 1.0, smoothstep(0.36, 0.56, soft(p * 0.36 + 8.0)));                 // clouds over some of them
+${day ? `  float shade = mix(0.66, 1.0, smoothstep(0.34, 0.60, soft(p * 0.30 + 8.0)));                 // clouds over some of them
   c *= vec3(2.65, 2.48, 2.12) * lit * shade + vec3(0.36, 0.47, 0.66) * (0.55 + 0.45 * n.y);
   float facing = 0.5 + 0.5 * dot(normalize(vec2(p)), normalize(sun.xz));
   vec3 air = mix(vec3(0.215, 0.365, 0.660), vec3(0.36, 0.48, 0.68), 0.55 * facing * facing);
-  float thick = 1.0 - exp(-(d - 1.2) * mix(0.165, 0.098, smoothstep(0.05, 1.5, h)));
+  float thick = 1.0 - exp(-(d - 1.2) * mix(0.180, 0.128, smoothstep(0.05, 1.5, h)));
   c = mix(c, air, clamp(thick, 0.0, 0.93));
   c = mix(c, vec3(0.50, 0.60, 0.72), 0.55 * exp(-max(h, 0.0) * 7.0) * smoothstep(3.0, 8.0, d));                              // haze lies in the valleys` : `  c = mix(c, vec3(dot(c, vec3(0.33))), 0.6) * (vec3(0.085, 0.100, 0.270) * lit * 1.5 + vec3(0.034, 0.028, 0.105) * (0.5 + 0.5 * n.y));
   float thick = 1.0 - exp(-(d - 1.2) * mix(0.105, 0.060, smoothstep(0.05, 1.5, h)));
@@ -187,7 +187,7 @@ const float FEET = 1.45; const float TALL = 1.25;
 float rose(vec2 p) {                                                   // how hard the air rises: over nought there is cloud
   vec2 w = p + 0.35 * (vec2(vlN2(p * 0.9), vlN2(p * 0.9 + 31.0)) - 0.5);
   float a = vlN2(w * 0.43 + 3.7); float b = vlN2(w * 1.05 + 11.0); float c = vlN2(w * 2.6 + 5.0);
-  return (0.50 * a + 0.36 * b + 0.14 * c - 0.598) * 3.9;
+  return (0.50 * a + 0.36 * b + 0.14 * c - 0.592) * 3.9 - 0.62 * exp(-dot(p, p) / 8.0);      // open sky overhead: a cloud straight above is a flat foot and nothing else
 }
 float lumps(vec3 p, int n) { float s = 0.0; float a = 0.5; for (int i = 0; i < n; i++) { s += a * abs(2.0 * vlNoise(p) - 1.0); p = p.zxy * 2.17 + 7.3; a *= 0.5; } return s; }
 float thick(vec3 p, float up, int n) {
@@ -237,9 +237,9 @@ void main() {
   }));
   await paint(ctx, target, quad, size.strips, pace, (i) => strip.value.set(i / size.strips, 1 / size.strips));
 
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(385, 48, 16, 0, TAU, 0, Math.PI * 0.53), new THREE.ShaderMaterial({
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 16, 0, TAU, 0, Math.PI * 0.53), new THREE.ShaderMaterial({
     uniforms: { sun: { value: sun.clone().normalize() }, vlTable: { value: table.texture }, far: { value: target.texture } },
-    vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }',
+    vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); }',
     fragmentShader: `uniform vec3 sun; uniform sampler2D far; varying vec3 vAt;${TABLED}
 void main() {
   vec3 d = normalize(vAt);
@@ -252,7 +252,7 @@ void main() {
     c = textureLod(far, clamp(at + vec2(e + 0.5 * g, g - 0.5 * e) * vec2(0.0019, 0.0048), vec2(-1.0, 0.0005), vec2(2.0, 0.9995)), 0.0);
     a = c.a;
     float edge = 4.0 * a * (1.0 - a);
-    a = clamp(a + edge * (0.42 * g + 0.14 * h), 0.0, 1.0);
+    a = clamp(a + edge * (0.30 * g + 0.12 * h) * (1.0 - 0.7 * smoothstep(0.25, 0.65, d.y)), 0.0, 1.0);
     c.rgb *= (1.0 + 0.07 * g + 0.03 * h) * a / max(c.a, 0.004);
   }
   vec3 cloud = c.rgb / max(a, 0.004);
@@ -268,7 +268,7 @@ void main() {
     blending: 5, blendSrc: 204, blendDst: 205,
     side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false,
   }));
-  dome.name = 'village-clouds';
+  dome.name = 'village-clouds';                                        // past the hills and inside what a camera sees, so a near far-plane cuts it off (render-door-stills.mjs)
   dome.renderOrder = -10.65;                                           // behind the mountains
   dome.frustumCulled = false;
   return { mesh: dome, dispose: () => target.dispose() };
