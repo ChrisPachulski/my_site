@@ -60,10 +60,11 @@ export function makeSight({ THREE }, hides, mode) {
     const thin = eye.y > HIGH ? THIN / 2 : THIN;
     for (const m of meshes) {
       const b = (m.userData.box ??= m.boundingBox ?? (m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox)));
-      const { size, roof, part, cards } = m.userData;
+      const { size, roof, part, cards, crown } = m.userData;
       const near = b.distanceToPoint(eye);
       let seen = !(size && near > size * SMALL) && !((roof || part === 'fine') && near > ROOF) && !(part === 'far' && near <= ROOF);
       if (cards) m.count = near > thin * 2 ? cards : near > thin ? Math.max(cards, m.instanceMatrix.count >> 1) : m.instanceMatrix.count;
+      if (crown) m.geometry.setDrawRange(0, near > thin * 2 ? crown : near > thin ? Math.max(crown, 6 * Math.floor(m.geometry.index.count / 12)) : Infinity);
       if (seen && planes) {
         b.getCenter(c).sub(eye);
         const r = b.min.distanceTo(b.max) / 2;

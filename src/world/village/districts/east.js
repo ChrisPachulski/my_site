@@ -8,6 +8,7 @@ const PIERS = Array.from({ length: 31 }, (_, i) => 152 - 6.2 * i);
 
 export const east = {
   id: 'east',
+  name: 'The odeon',
   bounds: { x: [27.5, 59], z: [-35, 153] },
   high: 14,
   solids: [

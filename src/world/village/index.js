@@ -176,7 +176,7 @@ export async function createVillage(engine) {
   const postAt = (id) => postOf(thing(id)?.kind ?? id);
 
   return {
-    ground, aim,
+    ground, aim, placeAt,
     verb(aimed) {
       if (aimed && thing(aimed.id)) return 'read';
       const a = aimed && actor(aimed.id);
@@ -384,7 +384,8 @@ async function build(ctx, world) {
     };
     const stood = new THREE.Group();
     stood.name = 'village-' + d.id;
-    const materials = { material: villageMaterial(ctx, mode, mine), cut: villageMaterial(ctx, mode, mine, { cut: true, smooth: ctx.renderer.getContextAttributes().antialias }), soft: villageMaterial(ctx, mode, mine, { soft: true }) };
+    const smooth = ctx.renderer.getContextAttributes().antialias;
+    const materials = { material: villageMaterial(ctx, mode, mine), cut: villageMaterial(ctx, mode, mine, { cut: true, smooth }), sown: villageMaterial(ctx, mode, mine, { cut: true, sown: true, smooth }), soft: villageMaterial(ctx, mode, mine, { soft: true }) };
     return { id: d.id, d, own, uniforms: mine, materials, stood, lit: [], figures: [], depth: null };
   }
   // Each district is lit by its own lamps and by its neighbours' that reach it.
@@ -740,6 +741,17 @@ function randoms({ THREE, renderer }) {
   m.geometry.dispose();
   m.material.dispose();
   return target;
+}
+
+// What the part of the town a visitor stands in is called. On a district's own way over something (the wall's walk) it is that district's;
+// was, the name they have now, holds until they are EDGE metres into the next.
+const EDGE = 1.5;
+const NAMES = { town: 'The forecourt', ...Object.fromEntries(DISTRICTS.map((d) => [d.id, d.name])) };
+const within = (outline, x, z) => outline.reduce((odd, [ax, az], i) => { const [bx, bz] = outline[(i + 1) % outline.length]; return (az > z) !== (bz > z) && x < ax + ((bx - ax) * (z - az)) / (bz - az) ? !odd : odd; }, false);
+function placeAt(x, z, was = '') {
+  const nameAt = (px, pz) => NAMES[DISTRICTS.find((d) => d.ways.some((w) => within(w.outline, px, pz)))?.id ?? districtOf(px, pz)];
+  const now = nameAt(x, z);
+  return !was || now === was || [[EDGE, 0], [-EDGE, 0], [0, EDGE], [0, -EDGE]].every(([a, b]) => nameAt(x + a, z + b) !== was) ? now : was;
 }
 
 // Which district a spot is in (world-models/town/export_site.py region()): 'town' is the forecourt.

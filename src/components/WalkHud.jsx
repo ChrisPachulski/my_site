@@ -34,12 +34,13 @@ const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown
 // The nav link that stands for each station, marked current while walking.
 const NAV_OF = { card: 'home', table: 'home', sky: 'home', forecourt: 'home', about: 'about', skills: 'skills', engine: 'portfolio', projects: 'portfolio', resume: 'resume', education: 'resume', writing: 'writing', contact: 'contact' };
 
-const ATTRS = ['data-walk', 'data-walk-station', 'data-walk-panel', 'data-world', 'data-walk-look', 'data-walk-aim'];
+// data-walk-place: outdoors, what the part of the town the visitor is in is called (src/world/village/districts/), shown for the forecourt's name.
+const ATTRS = ['data-walk', 'data-walk-station', 'data-walk-panel', 'data-world', 'data-walk-look', 'data-walk-aim', 'data-walk-place'];
 const NAV_H = 80;
 
 const html = () => document.documentElement;
 const readAttrs = () => ATTRS.map((a) => html().getAttribute(a) ?? '').join('|');
-const noAttrs = () => '|||||';
+const noAttrs = () => '||||||';
 function watchAttrs(fn) {
   const mo = new MutationObserver(fn);
   mo.observe(html(), { attributes: true, attributeFilter: ATTRS });
@@ -95,7 +96,7 @@ const stop = (e) => e.stopPropagation();
 
 export default function WalkHud() {
   const attrs = useSyncExternalStore(watchAttrs, readAttrs, noAttrs);
-  const [walk, station, panel, world, look, aim] = attrs.split('|');
+  const [walk, station, panel, world, look, aim, place] = attrs.split('|');
   const on = walk === 'on';
   const [aimVerb, aimAt] = aim.split(' ');
   const aimed = look === 'mouse' && AIM[aimVerb] && STATIONS[aimAt] ? AIM[aimVerb] + (AIM_AT.has(aimVerb) ? ' ' + STATIONS[aimAt].at : '') : '';
@@ -279,7 +280,7 @@ export default function WalkHud() {
               {meta.num && <span className="num">{meta.num}</span>}
               <span>/ {meta.sec}</span>
             </div>
-            <div className="walk-station-name">{meta.name}</div>
+            <div className="walk-station-name">{(station === 'forecourt' && place) || meta.name}</div>
           </div>
         )}
         {brief ? (

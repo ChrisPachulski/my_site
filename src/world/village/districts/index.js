@@ -4,6 +4,7 @@
 //
 // A district:
 //   id, bounds     { x: [from, to], z: [from, to] }: its ground, and what its shadow map covers
+//   name           what the HUD calls it while a visitor is in it
 //   areas          where that is not one oblong: its parts, each as bounds
 //   high           how tall its tallest thing is, for that map
 //   solids         what stops a visitor: { id, at: [x, z] } and one of r, half: [x, z] (with yaw, degrees from +z toward +x) or

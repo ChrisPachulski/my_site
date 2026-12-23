@@ -754,7 +754,15 @@ export function createWalk(engine) {
     return best ?? ids.reduce((a, b) => (reachOf(b) < reachOf(a) ? b : a));
   }
   let pinned = false;                                                 // arrived by glide: that station holds until the visitor moves
+  let place = '';
   function track() {
+    // Outdoors, what the part of the town the visitor is in is called: the HUD shows it for the station's name.
+    const here = st.level === 'town' ? town.placeAt(st.x, st.z, place) : '';
+    if (here !== place) {
+      place = here;
+      if (place) html().setAttribute('data-walk-place', place);
+      else html().removeAttribute('data-walk-place');
+    }
     if (pinned) return;
     const id = nearest();
     if (id !== near) {
@@ -1784,7 +1792,8 @@ export function createWalk(engine) {
     engine.annex(null);                                               // registers built for the page go without the village
     canvas.style.cursor = '';
     aimKey = '';
-    for (const a of ['data-walk-panel', 'data-walk', 'data-walk-station', 'data-walk-look', 'data-walk-aim']) html().removeAttribute(a);
+    place = '';
+    for (const a of ['data-walk-panel', 'data-walk', 'data-walk-station', 'data-walk-place', 'data-walk-look', 'data-walk-aim']) html().removeAttribute(a);
     engine.setView(null, quiet || st.level === 'town' ? 0 : EXIT_MS);  // from outdoors a cut: the way back runs through the wall
     emit('card', { eye: null });                                       // the card back to its document pose
     if (fromPop || quiet || window.location.hash !== '#walk') return;

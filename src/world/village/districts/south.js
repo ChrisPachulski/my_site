@@ -11,6 +11,7 @@ const inGarden = (x, z) => [GARDEN.at[0] + x, GARDEN.at[1] + z];
 
 export const south = {
   id: 'south',
+  name: 'The street',
   bounds: { x: [-27.5, 27.5], z: [91, 156] },
   high: 17,
   solids: [

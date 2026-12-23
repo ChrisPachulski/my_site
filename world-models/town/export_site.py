@@ -5,7 +5,7 @@
 #   <id>-day.glb, <id>-night.glb   a register's dressing, its lamps and its occupants
 # The forecourt (no --district) is town-shell, town-day and town-night: what a visitor fetches first. The rest, south, east and
 # west, come after it. What is whose: region() below; what a district adds to the plan: districts/<id>.py. In the forecourt's
-# files a group until-<id> is what stands for a district until its own files are in: its earth, and its trees thinned.
+# files a group until-<id> is what stands for a district until its own files are in: its earth, and its trees.
 # Everything is at the boards' level of detail: at the web's a roof is planks and a bush a lump. What nobody
 # can see of a tile, a slate or a slab (its underside, its buried end) is left out.
 #
@@ -16,6 +16,7 @@
 # In each file:
 #   node <group>              the geometry made once, one primitive a material; group is what is drawn together
 #   node part-<key>           a piece that is laid more than once, about its own foot, one mesh
+#                             a tree's leaves are a part of their own, extras { sown }: see flora.py Leafage
 #   node lay-<n>              where: a POINTS primitive, one point an instance. POSITION is where it stands,
 #                             _X, _Y and _Z are its matrix's columns; extras says { part, group }
 #   node fig-<id>             one of the cast, every vertex in its bone's bind frame; extras has the bones, the pose
@@ -52,6 +53,7 @@ import forecourt                                             # noqa: E402
 import layout                                                # noqa: E402
 import parts as parts_                                       # noqa: E402
 import props                                                 # noqa: E402
+import sculpt                                                # noqa: E402
 import tkit                                                  # noqa: E402
 
 GROUND = -0.45                                               # the town's ground in the site's frame
@@ -189,6 +191,15 @@ def fountain_for_site(model):
             g.V[:, 2] *= 0.93
 
 
+def one(grow, made={}):
+    """One young tree of a kind, turned and sized where it stands: three would cost a visitor 100 kB."""
+    return lambda h, seed=0, **k: grow(h, seed, **k) if k else made.setdefault(grow, None) or made.update({grow: grow(h, seed)}) or made[grow]
+
+
+for _kind in ('stone_pine', 'cypress', 'olive'):
+    setattr(flora, _kind, one(getattr(flora, _kind)))
+
+
 def in_ground(M):
     return abs(M[0, 3]) <= 38.0 and M[2, 3] <= SOUTH
 
@@ -236,10 +247,6 @@ def earth(which, step):
 CUT = ('stone-frond', 'stone-sprig', 'stone-needle', 'stone-blade', 'stone-crown', 'lit-blaze', 'lit-fall', 'lit-spray', 'lit-splash')       # cards the shader cuts a shape out of: always laid, so each knows itself
 
 
-def tree_far(name, M):
-    far = -8 if name.startswith('pine') else 20                       # a pine's crown is over every roof
-    return name.startswith(('pine', 'cypress', 'olive')) and not (abs(M[0, 3]) < (42 if far < 0 else 34) and far < M[2, 3] < 90 and region(name, M[0, 3], M[2, 3]) == 'forecourt')
-
 
 def unseen(name, g, T):
     """Behind a house's ridge, away from its ends: nobody in the piazza can see it."""
@@ -259,12 +266,8 @@ def gather():
     """[(name, group, layer, material, Geo, 4x4)]: every piece, scattered ones once an instance."""
     pieces, lamps = [], []
 
-    trees = {}
-
     def take(model, M, only, beside=False):
         name = model.name
-        if name.startswith(('pine', 'cypress', 'olive')) and name[-1].isdigit():       # one tree of a kind, turned and sized: three would cost a visitor 100 kB
-            model = trees.setdefault(name[:-2], model)
         M = tkit.shift(0, GROUND, 0) @ np.array(M)
         grp = group_of(name, M)
         if name.startswith(('pine', 'cypress', 'olive')) and not beside and region(name, M[0, 3], M[2, 3]) != 'forecourt':
@@ -275,8 +278,6 @@ def gather():
             if only and lay == 'shell':
                 lay = only
             for g in geos:
-                if mat.startswith(CUT) and isinstance(g, tkit.Scattered) and tree_far(name, M):
-                    g = tkit.scatter(g.proto, [m @ np.diag([1.9, 1.6, 1.9, 1.0]) for m in g.mats[::5]])       # a tree nobody can walk up to: a fifth of its cards, larger
                 if isinstance(g, tkit.Scattered) and len(g.mats) > 1:
                     proto = top_faces(g.proto) if name == 'ground' else showing(g.proto) if mat in ('stone-tile', 'stone-slate') else g.proto
                     for m in g.mats:
@@ -376,13 +377,10 @@ def gather_district(which):
     """What gather() gives, for a district: its pieces, its lamps, and what else throws shade on it."""
     own = districts.BY_ID[which]
     pieces, lamps, near = [], [], []
-    trees = {}
 
     def take(model, M, only, group=None):
         name = model.name
         tree = name.startswith(('pine', 'cypress', 'olive')) and name[-1].isdigit()
-        if tree:
-            model = trees.setdefault(name[:-2], model)
         M = tkit.shift(0, GROUND, 0) @ np.array(M)
         if name.startswith('amphorae'):
             M = tkit.shift(0, -0.05, 0) @ M
@@ -466,6 +464,7 @@ def rays(n):
 
 QUICK = '--quick' in sys.argv
 NEAR_RAYS, FAR_RAYS = (rays(3), rays(5)) if QUICK else (rays(R_NEAR), rays(R_FAR))
+FINE, WIDE = rays(26), rays(26)                              # a cheek is seen from nearer than a wall: more looks, less grain
 
 
 def tree_of(items):
@@ -482,7 +481,7 @@ def tree_of(items):
     return BVHTree.FromPolygons(pts, faces)
 
 
-def seen(tree, p, n, floor=None, wall=False, near=None, far=None):
+def seen(tree, p, n, floor=None, wall=False, near=None, far=None, reach=NEAR):
     """(crevice shade, share of the open air) of a spot p that faces n. A wall is looked at from half a
     metre out and has no crevices: its few large faces drew the shade of every shutter into soot."""
     n = Vector(n)
@@ -498,7 +497,7 @@ def seen(tree, p, n, floor=None, wall=False, near=None, far=None):
     near, far = near or NEAR_RAYS, far or FAR_RAYS
     for x, y, z in () if wall else near:
         d = t * x + b * y + n * z
-        if tree.ray_cast(start, d, NEAR)[0] is not None or (floor is not None and d.y < 0 and (start.y - floor) / -d.y < NEAR):
+        if tree.ray_cast(start, d, reach)[0] is not None or (floor is not None and d.y < 0 and (start.y - floor) / -d.y < reach):
             met += 1
     shut = 0.0
     for x, y, z in far:
@@ -512,6 +511,8 @@ def seen(tree, p, n, floor=None, wall=False, near=None, far=None):
 
 def corners(g, smooth=38.0):
     """A Geo's triangles as (vertex of each corner, normal of each corner), in the site's axes."""
+    if isinstance(g, (sculpt.Skin, flora.Leafage)):                      # these know their own normals
+        return g.V[g.L], g.N, g.L
     mesh = tkit.mesh_from(g, 'tmp', smooth=smooth)
     mesh.calc_loop_triangles()
     n = len(mesh.loop_triangles)
@@ -603,7 +604,7 @@ class Glb:
             self.mats.append(name)
         return self.mats.index(name)
 
-    def mesh(self, name, prims, extras=None, close=False):
+    def mesh(self, name, prims, extras=None, close=False, grain=GRAIN):
         """prims: [(material, P, N, RGBA)] by triangle corner, and after them the primitive's own extras if it has any."""
         lo = np.min([p[1].min(axis=0) for p in prims], axis=0)
         hi = np.max([p[1].max(axis=0) for p in prims], axis=0)
@@ -612,7 +613,7 @@ class Glb:
         for mat, P, N, K, *own in prims:                                 # close: each vertex as its steps from the one before (see STEPS)
             Q = np.zeros((len(P), 4), dtype=np.int16)
             soft = close and own[0]['finish'] in SOFT                                  # wool and fur: half as fine
-            step = max(1.0, 2.0 ** math.floor(math.log2(max(1.0, GRAIN * (2 if soft else 1) / half * 32767))))     # finer than the grain is noise the gzip cannot pack
+            step = max(1.0, 2.0 ** math.floor(math.log2(max(1.0, grain * (2 if soft else 1) / half * 32767))))     # finer than the grain is noise the gzip cannot pack
             Q[:, :3] = np.clip(np.round((P - mid) / half * 32767 / step) * step, -32767, 32767)
             M = np.zeros((len(P), 4), dtype=np.int8)
             ln = np.linalg.norm(N, axis=1)
@@ -787,14 +788,26 @@ def write_layer(glb, pieces, tree):
     for k, uses in laid:
         q = uses[0][1]
         own = tree_of([(q, np.eye(4))])
-        P, N, vi = corners(q)
+        made = uses[0][0][4]
+        if isinstance(made, flora.Leafage):
+            glb.mesh('part-' + k, [('stone-travertine', q.V[q.L], made.N, made.K)], {'sown': True}, grain=0.005)
+            rows = {}
+            for (name, grp, lay, mat, *_), _, T in uses:
+                rows.setdefault((grp, mat), []).append(T)
+            for (grp, mat), Ts in rows.items():
+                K = np.array([[255, 255, tone('%s-%s-%d' % (k, grp, i), 0.8), 255] for i in range(len(Ts))])
+                glb.lay('lay-%d' % n, k, grp, mat, Ts, K)
+                n += 1
+            continue
+        P, N, vi = corners(sculpt.Skin(q.V, q.L.reshape(-1, 3), made.N, None, None, None) if isinstance(made, sculpt.Skin) else q)
+        look = dict(near=FINE, reach=0.16) if isinstance(made, sculpt.Skin) else {}      # carving: its hollows, not the whole head's
         K = np.full((len(P), 4), 255.0)
         K[:, 2] = 128
         memo = {}
         for i in range(len(P)):
             key = (int(vi[i]), *(int(v) for v in np.round(N[i] * 4)))
             if key not in memo:
-                memo[key] = seen(own, P[i], N[i])[0]
+                memo[key] = seen(own, P[i], N[i], **look)[0]
             K[i, 0] = round(memo[key] * 255 / 4) * 4
         glb.mesh('part-' + k, [('stone-travertine', P, N, np.clip(K, 0, 255))])
         sample = np.unique(vi[::max(1, len(vi) // 7)])[:8]
@@ -828,9 +841,6 @@ def write_layer(glb, pieces, tree):
 
 
 # -- the cast
-
-FINE, WIDE = rays(26), rays(26)                              # a cheek is seen from nearer than a wall: more looks, less grain
-
 
 def figure(glb, id_, rig, M, pose, lift, more):
     """One of the cast: its parts as they were sculpted, each shaded where it is in the pose the figure holds."""

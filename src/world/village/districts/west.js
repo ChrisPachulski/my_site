@@ -8,6 +8,7 @@ const every = (from, to, step) => Array.from({ length: Math.floor((to - from) / 
 
 export const west = {
   id: 'west',
+  name: 'The town wall',
   bounds: { x: [-64, 27.5], z: [-35, 153] },
   areas: [{ x: [-64, -27.5], z: [-35, 153] }, { x: [-27.5, 27.5], z: [-35, 13] }],      // its two arms, down the west side and round the back
   high: 14,

@@ -410,6 +410,15 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
       check(id + ': ' + name + ' stops the visitor', held(s) && s.clear > 0.3, 'at ' + f2(s.x) + ', ' + f2(s.z) + ', never nearer than ' + f2(s.clear) + ' m over ' + s.steps + ' steps');
     }
   }
+  // The HUD says where: each district by its own name, at the end of its last walk.
+  const said = [];
+  for (const d of DISTRICTS) {
+    const [from, to] = DISTRICT_CHECKS[d.id].WALKS.at(-1).by.slice(-2);
+    await put(...from, to);
+    await go([to]);
+    said.push([d.name, await page.locator('.walk-station-name').textContent()]);
+  }
+  check('the HUD names each district', said.every(([name, shown]) => name === shown), said.map(([, shown]) => shown).join(', '));
   // Every spot.
   const r = await page.evaluate('(' + survey.toString() + ')(' + JSON.stringify({ bounds: DISTRICT ? DISTRICTS.find((d) => d.id === DISTRICT).bounds : WHOLE }) + ')');
   const sum = (list) => list.reduce((n, g) => n + g.n, 0);

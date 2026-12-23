@@ -301,10 +301,20 @@ export const SURFACE = `
   } else if (${is('bark')}) {
     vec2 size = vec2(0.62, 0.95);
     float ridge = vlMap(vlMapB, VL_BARK, u / size, ux / size, uy / size); vlRise += 0.026 * vlLast;
-    k *= (0.86 + 1.9 * ridge) * mix(vec3(0.80, 0.84, 0.80), vec3(1.10, 1.0, 0.92), vlF2(u * 0.9));
+    float crackle = 1.0 - abs(2.0 * (0.72 * vlN2(u * vec2(9.0, 1.9)) + 0.28 * vlN2(u * vec2(23.0, 7.0) + 5.0)) - 1.0);      // long plates, dark between
+    float rift = smoothstep(0.80, 0.98, crackle) * mid;
+    k *= (0.86 + 1.9 * ridge) * mix(vec3(0.84, 0.88, 0.90), vec3(1.12, 1.0, 0.90), vlF2(u * 0.9)) * (1.0 - 0.55 * rift);
+    hgt = -0.016 * rift;
     dirt = 0.4;
   } else if (${is('frond', 'sprig', 'needle', 'broad', 'blade')}) {
+    #ifdef VL_SOWN
+    bool silver = ${is('sprig')};                                    // an olive leaf's back is pale, and nothing in its crown is black
+    if (silver) vlDeep = mix(0.62, vlDeep, 0.55);
+    k = vec3(vlDeep) * mix(vec3(0.80, 0.90, 0.94), vec3(1.10, 1.05, 0.92), vlNoise(q * 1.1)) * (0.78 + 0.40 * vVlSeed.x);
+    if (silver && !gl_FrontFacing) k *= vec3(1.10, 1.14, 1.24);
+    #else
     k = vec3(vlDeep) * mix(vec3(0.62, 0.76, 0.78), vec3(1.18, 1.08, 0.86), vlNoise(q * 1.1)) * (0.66 + 0.60 * vVlSeed.x);
+    #endif
     vlThin = 0.55;
   } else if (${is('crown')}) {
     k = vec3(vlDeep) * mix(vec3(0.60, 0.74, 0.72), vec3(1.20, 1.04, 0.74), vVlSeed.x);
@@ -669,31 +679,55 @@ float vlCov = 0.0;
   float s = abs(a.x) > abs(a.y) ? a.x : a.y; float t = vVlSeed.y; float sd = vVlSeed.x;
   float side = step(0.0, s); float as = abs(s);
   #ifdef VL_CUT
-  float px = max(max(fwidth(t), fwidth(s)), 1e-5);
-  float off_ = exp2(clamp(ceil(log2(px / (kind == ${FINISH.frond}.0 ? 0.0085 : 0.0065))), 0.0, 3.0));     // leaves thinner than a pixel run together two by two, and again: further off it has fewer, larger ones, never a grey
-  if (kind == ${FINISH.frond}.0) {                                        // cypress: a plume of scaled twigs, all but upright
-    float env = 0.21 * pow(sin(3.1416 * min(0.999, 0.07 + 0.93 * t)), 0.6) * (0.75 + 0.5 * sd);
-    float v = (t * 23.0 - as * 42.0) / off_ + 0.43 * side + sd * 7.0 + 1.1 * (vlN2(vec2(as * 9.0 + sd * 31.0, t * 6.0 + side * 7.0)) - 0.5);
-    float id = floor(v); float f = abs(fract(v) - 0.5);
-    float len = env * (0.50 + 0.65 * vlH2(vec2(id, side + sd * 50.0)));
-    float body = 0.40 * (1.0 - 0.8 * as / len) - 0.13 * abs(fract(as * 70.0 / off_ + id * 0.37) - 0.5);
-    float fv = max(42.0 / off_ * px, 1e-4);
-    vlCov = clamp((body - f) / fv + 0.5, 0.0, 1.0) * clamp((len - as) / px + 0.5, 0.0, 1.0);
-    vlCov = max(vlCov, clamp((0.007 - as) / px + 0.5, 0.0, 1.0) * step(t, 0.93));
-    vlDeep = mix(0.26, 1.02, t * 0.6 + 0.4 * as / max(env, 1e-3)) * (0.72 + 0.56 * vlH2(vec2(id, side * 3.0 + sd * 20.0)));
-  } else if (kind == ${FINISH.needle}.0) {                                // stone pine: needles in a fan from the twig's end
-    vec2 p = vec2(s, t); float r = length(p); float ang = atan(s, t + 0.03);
-    for (int i = 0; i < 2; i++) {
-      float many_ = (13.0 + 3.0 * float(i)) / off_; float v = ang * many_ + sd * 9.0 + 0.5 * float(i); float id = floor(v); float h = vlH2(vec2(id, sd * 60.0 + float(i)));
-      float len = min(0.60 + 0.40 * h, 0.31 / max(abs(sin(ang)), 0.31));
-      float half_ = 0.0085 * off_ * (1.0 - 0.75 * r / len);
-      float off = abs(fract(v) - 0.5) / many_ * max(r, 0.02);
-      float c = clamp((half_ - off) / px + 0.5, 0.0, 1.0) * clamp((len - r) / px + 0.5, 0.0, 1.0);
-      if (c > vlCov) { vlCov = c; vlDeep = mix(0.30, 1.12, r) * (0.72 + 0.5 * h); }
+  float px = max(max(fwidth(t), fwidth(s)), 1e-5); float far = min(fwidth(t), fwidth(s));      // a card seen edge-on is no farther off
+  float off_ = exp2(clamp(ceil(log2(px / (kind == ${FINISH.frond}.0 ? 0.0085 : kind == ${FINISH.needle}.0 ? 0.0115 : 0.0065))), 0.0, 3.0));     // leaves thinner than a pixel run together two by two, and again: further off it has fewer, larger ones, never a grey
+  if (kind == ${FINISH.frond}.0) {                                        // cypress: a tuft of cords, each toothed with scaled twigs, bent up toward the tip
+    vec2 p0 = vec2(s * 0.62 - 0.05 * sin(t * 3.1 + sd * 6.28) * t, t);
+    float hand = step(0.0, p0.x); float ax = abs(p0.x);
+    float grow = pow(off_, 0.6); float rows_ = 12.0 / grow;
+    vlCov = clamp((0.010 * (1.0 - 0.7 * t) * grow - ax) / px + 0.5, 0.0, 1.0) * step(t, 0.96); vlDeep = 0.35 + 0.5 * t;
+    for (int i = 0; i < 5; i++) {
+      float row = floor(t * rows_ + 0.5 * hand) - float(i);
+      if (row < -0.5) break;
+      float h = vlH2(vec2(row, hand) + sd * 40.0); float g = fract(h * 17.3);
+      float by = (row - 0.5 * hand + 0.35 * (g - 0.5)) / rows_;
+      float turn_ = 0.42 + 0.50 * g; vec2 dir = vec2(sin(turn_), cos(turn_));
+      vec2 p = vec2(ax, t - by);
+      float len = (0.15 + 0.24 * h) * (1.0 - 0.45 * by);
+      float al = dot(p, dir) / len; float ac = p.x * dir.y - p.y * dir.x;
+      if (al <= 0.0 || al >= 1.0) continue;
+      ac += 0.05 * al * al;
+      float tooth = fract(al * (6.0 + 3.0 * h) / grow + abs(ac) * 26.0 / grow + g * 5.0);
+      float half_ = grow * (0.006 + 0.021 * (1.0 - tooth)) * (1.0 - 0.55 * al);
+      float c = clamp((half_ - abs(ac)) / px + 0.5, 0.0, 1.0);
+      if (c > vlCov) { vlCov = c; vlDeep = mix(0.34, 1.18, 0.60 * al + 0.40 * t) * (0.74 + 0.52 * g) * (0.80 + 0.35 * tooth); }
+    }
+    float plume = 0.27 * pow(sin(3.1416 * min(0.999, 0.10 + 0.90 * t)), 0.7) * (0.26 + 1.25 * vlN2(vec2(t * 34.0 - ax * 30.0 + sd * 31.0, hand * 5.0 + sd * 17.0)));      // too far off for its cords: the tuft whole, its edge ragged
+    float whole = clamp((plume * smoothstep(0.012, 0.036, far) - 0.02 - ax) / px + 0.5, 0.0, 1.0);
+    if (whole > vlCov) { vlCov = whole; vlDeep = (0.34 + 0.56 * t) * (0.45 + 1.1 * vlN2(vec2(ax * 12.0 + sd * 40.0, t * 34.0 - ax * 30.0))); }
+  } else if (kind == ${FINISH.needle}.0) {                                // stone pine: tufts of needles at the twigs' ends, six or so to a card
+    for (int i = 0; i < 6; i++) {
+      float h = vlH2(vec2(float(i) + 3.0, sd * 60.0)); float g = fract(h * 23.7);
+      vec2 p = vec2(s, t) - vec2((h - 0.5) * 0.58, 0.20 + 0.105 * float(i) + 0.10 * (g - 0.5));
+      float R = 0.25 + 0.09 * g; float r = length(p);
+      if (r > R) continue;
+      float ang = atan(p.x, p.y + 1e-5); float many_ = 30.0 / off_;
+      float v = ang * many_ / 6.2832 + h * 9.0; float id = floor(v); float w = vlH2(vec2(id, float(i) + sd * 60.0));
+      float len = R * (0.60 + 0.40 * w) * (0.80 + 0.20 * cos(ang));
+      float half_ = 0.0068 * off_ * (1.0 - 0.65 * r / len);
+      float c = clamp((half_ - abs(fract(v) - 0.5) * 6.2832 / many_ * r) / px + 0.5, 0.0, 1.0) * clamp((len - r) / px + 0.5, 0.0, 1.0);
+      float tuft = vlN2(vec2(ang * 8.0 + sd * 40.0, float(i) * 3.0 + sd * 9.0));
+      c = max(c, clamp((R * mix(0.14, 0.30 + 0.85 * tuft, smoothstep(0.016, 0.050, far)) - r) / px + 0.5, 0.0, 1.0));      // close about the twig, and whole from far off
+      if (c > vlCov) { vlCov = c; vlDeep = mix(0.26, 1.16, r / R) * (0.70 + 0.5 * w) * (0.78 + 0.34 * t); }
     }
   } else if (kind == ${FINISH.sprig}.0 || kind == ${FINISH.broad}.0) {   // olive: narrow leaves in pairs; box and scrub: round ones
     bool round_ = kind == ${FINISH.broad}.0;
-    float grow = round_ ? sqrt(off_) : pow(off_, 0.55); float rows_ = (round_ ? 8.5 : 8.5) / grow; float long_ = round_ ? 0.15 : 0.23; float half_ = (round_ ? 0.036 : 0.021) * grow;
+    float grow = round_ ? sqrt(off_) : pow(off_, 0.55);
+    #ifdef VL_SOWN
+    float rows_ = 13.0 / grow; float long_ = 0.165 * sqrt(grow); float half_ = 0.0135 * grow;                // an olive tree's: many, narrow
+    #else
+    float rows_ = 8.5 / grow; float long_ = round_ ? 0.15 : 0.23; float half_ = (round_ ? 0.036 : 0.021) * grow;
+    #endif
     vlCov = clamp((0.007 - as) / px + 0.5, 0.0, 1.0) * step(t, 0.9); vlDeep = 0.4;
     for (int i = 0; i < 3; i++) {
       float row = floor(t * rows_ + 0.5 * side) - float(i);
