@@ -817,11 +817,12 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
 - `tests/unit/village.test.mjs`: the ground and the companion, that the models' figures stand where the plan has them, and that every figure and thing has a post, in node.
 
-Measured on the dev server, 2026-12-22, at 2576 x 1079, from `look-back`: 253 draw calls and 989,001 triangles by day, 222 and
-947,435 after hours, the room in the doorway included. The town's other stands take 26 to 236 calls and 0.14 to 1.19 million triangles.
-The whole town's still geometry is 244 meshes by day and 213 by night, 1.62 and 1.43 million triangles as the card lays them. Gzipped, entering by
-day fetches 2,031 kB and after hours 2,107 kB (271 kB of either is `detail.webp`); the other three districts, after it, 1,390 and 1,427 kB. The
-builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh no more than it did before the town was opened.
+Measured on the dev server, 2026-12-23, at 2576 x 1079, from `look-back`: 262 draw calls and 1,011,177 triangles by day, 231 and
+969,611 after hours, the room in the doorway included, with the west and east districts built from the pine as it is now. The forecourt's other stands and the street, the wall's walk and the back of the rotunda take 36 to 359 calls and 0.16 to 1.15 million triangles.
+The whole town's still geometry is 262 meshes by day and 231 by night, 1.66 and 1.48 million triangles as the card lays them. Gzipped, entering by
+day fetches 1,987 kB and after hours 2,065 kB (271 kB of either is `detail.webp`); the other three districts, after it, 1,390 and 1,427 kB. The
+builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh no more than it did before the town was opened, and draw 720,000 triangles
+(719,808 by day, 688,251 after hours). The panoramas of The distance are memory on the card and not bytes fetched: 8192 x 640 and, by day, 4096 x 1024, four bytes a pixel.
 
 ## Sign textures and memory
 
