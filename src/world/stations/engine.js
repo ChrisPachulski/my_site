@@ -16,6 +16,8 @@
 // centre of the mouth on the floor, the bay runs back to z = -3.5, 5 wide, 4.2 high; the visitor
 // stands at +z.
 
+import { blocks, contact, prop } from './_made.js';
+
 export const id = 'engine';
 
 // What the room prints, word for word from the primer (2021). Nothing here comes from FEATURE in
@@ -37,7 +39,6 @@ const BEAM = 1.15;                // half its length, pivot to hook
 const TILT = 0.13;
 const HOOK = 0.12;
 const ROD = 1.8;
-const PAN = { r: 0.52, rod: 0.47 };
 const CARD = { w: 0.72, h: 1.0, t: 0.022 };
 // The cards, the dais and the needle's scale are read from the doc camera at its fit; at 1728 x
 // 1117 the subject's 3.9 m of height take about 870 px, so 0.085 m of type is 19 px. Nothing is set
@@ -160,29 +161,6 @@ function daisFace(ctx) {
   };
 }
 
-// ---- geometry ----
-
-// A turned profile ([[r, y], ...] from the foot up) as a lathe, 48 round.
-const lathe = (THREE, prof, seg = 48) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg);
-
-// The beam: a lozenge in elevation, deep at the pivot and tapering to each end, extruded thin.
-function beamGeo(THREE) {
-  const s = new THREE.Shape();
-  const L = BEAM + 0.05;
-  s.moveTo(-L, -0.018);
-  s.lineTo(-0.16, -0.05);
-  s.quadraticCurveTo(0, -0.075, 0.16, -0.05);
-  s.lineTo(L, -0.018);
-  s.lineTo(L, 0.018);
-  s.lineTo(0.16, 0.05);
-  s.quadraticCurveTo(0, 0.075, -0.16, 0.05);
-  s.lineTo(-L, 0.018);
-  s.closePath();
-  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 });
-  geo.translate(0, 0, -0.025);
-  return geo;
-}
-
 // ---- the weighing ----
 
 // update(state) for the beam: the pipeline's step i of n (state.step, or the whole snapshot's
@@ -213,7 +191,7 @@ function weigh(ctx, n, now, pose) {
 
 // ---- build ----
 
-export function build(ctx) {
+export async function build(ctx) {
   const { THREE, rig, palette, mode } = ctx;
   const day = mode === 'day';
   const role = palette.role;
@@ -221,53 +199,25 @@ export function build(ctx) {
   const g = new THREE.Group();
   const ppm = rig.resFor(NEAR, { fov: cams.close.fov });
 
-  // By night the cryo key on polished steel clipped the beam to a white blade: a satin finish and a
-  // darker steel spread the highlight along it, so the beam reads as machined metal.
-  const steel = new THREE.MeshStandardMaterial({ color: rig.color(day ? 'oklch(0.62 0.012 270)' : 'oklch(0.70 0.012 270)'), metalness: 0.88, roughness: day ? 0.3 : 0.42, envMapIntensity: day ? 1.1 : 1.3 });
-  // The beam takes the key straight on from above: by night a rougher, darker finish than the
-  // column's, so it shows its taper and bevel instead of clipping to a white blade.
-  const beamSteel = day ? null : new THREE.MeshStandardMaterial({ color: rig.color('oklch(0.58 0.012 270)'), metalness: 0.8, roughness: 0.56, envMapIntensity: 1.1 });
-  const dark = new THREE.MeshStandardMaterial({ color: rig.color(day ? ui.inkDim : palette.stone.seam), metalness: 0.6, roughness: 0.4, envMapIntensity: 1.2 });
-  const stoneMat = rig.stone(day ? palette.stone.trim : palette.stone.seam, { rough: 0.7, halo: { color: role.violet, strength: palette.light.halo * 1.2, height: 0.4 } });
-  const stoneTop = rig.stone(day ? palette.stone.trim : palette.stone.trim, { rough: 0.62 });
   const slab = rig.stone(day ? ui.bgElev : ui.bgCard, { rough: 0.6 });
 
-  // The dais: a stepped stone block, the inscription on its front, a cryo hairline at its foot.
-  rig.box(g, DAIS.w + 0.16, 0.08, DAIS.d + 0.14, stoneMat, 0, 0, CZ);
-  rig.box(g, DAIS.w, DAIS.h - 0.08, DAIS.d, stoneTop, 0, 0.08, CZ);
+  // The balance (world-models/scale.py): the marble dais, with the inscription on its front and a cryo hairline at
+  // its foot, and on it the brass column with the fork the beam rocks in. The stand-in is a block, a post and a bar.
+  const kit = await prop(ctx, 'scale');
+  const base = kit?.base ?? await blocks(ctx, 'marble', [[DAIS.w, DAIS.h, DAIS.d], [0.12, PY - DAIS.h, 0.12, 0, DAIS.h, 0]]);
+  base.position.z = CZ;
+  if (kit) base.add(kit.front);
+  g.add(base);
+  contact(ctx, g, [[0, CZ, DAIS.w + 0.16, DAIS.d + 0.14]], { out: 0.5 });
   const front = CZ + DAIS.d / 2;
   rig.sign(g, DAIS.w - 0.04, DAIS.h - 0.12, daisFace(ctx), { ppm: Math.min(ppm, 420), x: 0, y: 0.08 + (DAIS.h - 0.08) / 2, z: front + 0.002, emissive: day ? 0.12 : 0.5 });
   rig.bar(g, [-(DAIS.w + 0.16) / 2, 0.004, front + 0.071], [(DAIS.w + 0.16) / 2, 0.004, front + 0.071], 0.006, rig.lit(role.cryo, day ? 0.8 : 0.55));
 
-  // The column: a turned steel standard from the dais to the pivot, a fork at its head.
-  const sy = (PY - 0.1 - DAIS.h) / 2.24;                     // the profile drawn 2.24 tall, stretched to the pivot
-  const col = new THREE.Mesh(lathe(THREE, [
-    [0.0, 0], [0.24, 0], [0.24, 0.035], [0.2, 0.05], [0.13, 0.09], [0.1, 0.13], [0.065, 0.2],
-    [0.05, 1.0], [0.075, 1.04], [0.075, 1.08], [0.05, 1.12], [0.045, 2.05], [0.07, 2.1], [0.07, 2.16], [0.055, 2.2], [0.0, 2.24],
-  ].map(([r, y]) => [r, y * sy])), steel);
-  col.position.set(0, DAIS.h, CZ);
-  g.add(col);
-  const headY = DAIS.h + 2.22 * sy;
-  for (const s of [-1, 1]) rig.box(g, 0.03, PY - headY + 0.05, 0.03, steel, 0, headY, CZ + s * 0.05);
-  rig.box(g, 0.03, 0.03, 0.14, steel, 0, headY - 0.02, CZ);
-
   // The beam, its needle and the hooks at its ends: one group turned about the pivot.
-  const arm = new THREE.Group();
+  const arm = kit?.beam ?? await blocks(ctx, 'brass', [[2 * BEAM, 0.08, 0.04, 0, -0.04, 0]]);
   arm.position.set(0, PY, CZ);
   arm.rotation.z = -TILT;                                      // the right (sell) side down
   g.add(arm);
-  arm.add(new THREE.Mesh(beamGeo(THREE), beamSteel ?? steel));
-  const pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.14, 20), dark);
-  pivot.rotation.x = Math.PI / 2;
-  arm.add(pivot);
-  const needle = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.46, 12), steel);
-  needle.position.y = 0.06 + 0.23;
-  arm.add(needle);
-  for (const s of [-1, 1]) {
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 20, 14), steel);
-    knob.position.x = s * (BEAM + 0.05);
-    arm.add(knob);
-  }
   // The scale the needle reads against: an arc on the fork's head with ticks, the middle one long.
   const R = 0.5;
   const scale = new THREE.Group();
@@ -282,28 +232,17 @@ export function build(ctx) {
     rig.bar(scale, [Math.cos(a) * R, Math.sin(a) * R, 0], [Math.cos(a) * (R + len), Math.sin(a) * (R + len), 0], 0.006, arcMat);
   }
 
-  // A pan on its stirrup from each end of the beam, hanging plumb whatever the beam's angle, and
+  // A pan in its bow from each end of the beam, hanging plumb whatever the beam's angle, and
   // the price card standing in it.
-  const panGeo = lathe(THREE, [[0.0, 0], [0.32, 0.0], [0.46, 0.035], [PAN.r, 0.075], [PAN.r + 0.012, 0.085], [PAN.r - 0.01, 0.085], [0.45, 0.05], [0.3, 0.018], [0.0, 0.018]]);
   const sides = [[-1, SPREAD.buy], [1, SPREAD.sell]];
   const hangs = [];
   for (const [s, card] of sides) {
-    const hang = new THREE.Group();
+    const hang = kit ? kit.hang.clone(true) : new THREE.Group();
     hangs.push([s, hang]);
     g.add(hang);
-    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 8, 20), dark);
-    hook.position.y = -0.02;
-    hang.add(hook);
-    rig.bar(hang, [0, -0.05, 0], [0, -HOOK, 0], 0.012, dark);
-    rig.bar(hang, [-PAN.rod - 0.012, -HOOK, 0], [PAN.rod + 0.012, -HOOK, 0], 0.016, steel);
-    for (const r of [-1, 1]) rig.bar(hang, [r * PAN.rod, -HOOK, 0], [r * PAN.rod, -HOOK - ROD + 0.06, 0], 0.01, steel);
-    const panY = -HOOK - ROD;
-    const pan = new THREE.Mesh(panGeo, steel);
-    pan.position.y = panY;
-    hang.add(pan);
     // The card leans back a touch in its pan.
     const c = new THREE.Group();
-    c.position.set(0, panY + 0.03, 0.02);
+    c.position.set(0, -HOOK - ROD + 0.03, 0.02);
     c.rotation.x = -0.05;
     hang.add(c);
     rig.box(c, CARD.w, CARD.h, CARD.t, slab, 0, 0, 0);

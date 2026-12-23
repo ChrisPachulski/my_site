@@ -13,6 +13,8 @@
 // default hero lights in lights.js HERO). Bay frame: origin at the centre of the mouth on the
 // floor, the bay runs back to z = -3.5, 5 wide, 4.2 high; the visitor stands at +z.
 
+import { blocks, contact, prop } from './_made.js';
+
 export const id = 'about';
 
 const LECTERN_Z = -1.55;              // the book's centre line over the floor
@@ -49,10 +51,6 @@ const DOGS = {
 };
 export const DOG_WORDS = Object.keys(DOGS);
 const EASE_MS = 260;                  // a fact row's lift, inside the spec's 180 to 320 ms
-
-// The desk's normal (toward the walker) and a point on its back face at a given z, in the bay frame.
-const N = [0, Math.cos(TILT), Math.sin(TILT)];
-const backY = (z) => DESK_Y + (-0.05 - N[2] * (z - LECTERN_Z)) / N[1];
 
 export const cams = {
   walk: { pos: [0, 1.7, 2.8], look: [0, 1.45, -1.8], fov: 42 },
@@ -361,35 +359,6 @@ const pageColour = (ctx) => (ctx.mode === 'day' ? ctx.palette.ui.bg : ctx.palett
 
 // ---- figures ----
 
-// A dachshund figurine about 0.3 m long, facing +x, on a stepped plinth with a hairline at its foot,
-// the way a museum mounts a small piece.
-function dachshund(THREE, rig, mat, baseMat, hairMat) {
-  const d = new THREE.Group();
-  const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0, s = [1, 1, 1]) => {
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.position.set(x, y, z);
-    mesh.rotation.set(rx, ry, rz);
-    mesh.scale.set(...s);
-    d.add(mesh);
-    return mesh;
-  };
-  add(new THREE.BoxGeometry(0.34, 0.04, 0.13), baseMat, 0, -0.02, 0);                                      // plinth
-  add(new THREE.BoxGeometry(0.3, 0.012, 0.1), baseMat, 0, 0.006, 0);                                         // base
-  add(new THREE.BoxGeometry(0.342, 0.003, 0.132), hairMat, 0, -0.0385, 0);                                   // its hairline
-  add(new THREE.CapsuleGeometry(0.036, 0.16, 6, 18), mat, 0, 0.085, 0, 0, 0, Math.PI / 2);                   // body
-  for (const [x, z] of [[0.075, 0.02], [0.075, -0.02], [-0.075, 0.02], [-0.075, -0.02]]) {
-    add(new THREE.CylinderGeometry(0.011, 0.012, 0.052, 10), mat, x, 0.038, z);                              // legs
-  }
-  add(new THREE.CylinderGeometry(0.02, 0.026, 0.06, 14), mat, 0.112, 0.118, 0, 0, 0, -0.75);                 // neck
-  add(new THREE.SphereGeometry(0.03, 18, 14), mat, 0.134, 0.15, 0, 0, 0, 0, [1.15, 0.95, 0.9]);              // head
-  add(new THREE.CylinderGeometry(0.011, 0.019, 0.055, 12), mat, 0.18, 0.141, 0, 0, 0, -Math.PI / 2 - 0.12);  // muzzle
-  for (const z of [0.026, -0.026]) {
-    add(new THREE.SphereGeometry(0.02, 12, 10), mat, 0.122, 0.132, z, 0, 0, 0.25, [0.6, 1.35, 0.32]);        // ears
-  }
-  add(new THREE.CylinderGeometry(0.004, 0.009, 0.075, 8), mat, -0.122, 0.112, 0, 0, 0, 0.95);                // tail
-  return d;
-}
-
 // The fact row the state points at, or -1. Anything that is not a row index is none.
 function factOf(state, n) {
   const own = state && typeof state[id] === 'object' && state[id] !== null ? state[id] : state;
@@ -410,47 +379,33 @@ function ease(ctx, ms, step) {
 
 // ---- build ----
 
-export function build(ctx) {
+export async function build(ctx) {
   const { THREE, rig, palette, mode } = ctx;
   const day = mode === 'day';
   const role = palette.role;
   const g = new THREE.Group();
 
-  const halo = { color: role.violet, strength: palette.light.halo * 1.2, height: 0.4 };
-  const basalt = rig.stone(palette.stone.seam, { rough: 0.7, halo });
-  const basaltTop = rig.stone(palette.stone.seam, { rough: 0.62 });
-  const hair = rig.lit(day ? palette.light.hairColor : role.violet, day ? 1 : 0.55);
+  const [kit, dogs] = await Promise.all([prop(ctx, 'lectern', day ? 0.6 : 0.8), prop(ctx, 'dogs')]);
 
-  // The lectern: a plinth, a column whose top is cut to the desk's slope, and the steep desk with
-  // a ledge at its foot that the book rests on, all sharp edged.
+  // The lectern (world-models/lectern.py): a six-sided oak pedestal and the steep desk on it, with the ledge at
+  // its foot that the book stands on. The stand-in is a post and a board.
   const desk = new THREE.Group();
   desk.position.set(0, DESK_Y, LECTERN_Z);
   desk.rotation.x = TILT;
   g.add(desk);
-  const foot = LECTERN_Z + 0.12;                                       // the column's front and back faces
-  const heel = LECTERN_Z - 0.24;
-  rig.box(g, 1.05, 0.08, 0.72, basalt, 0, 0, LECTERN_Z - 0.06);
-  const prof = [[foot, 0.08], [foot, backY(foot)], [heel, backY(heel)], [heel, 0.08]];
-  const shape = new THREE.Shape();
-  prof.forEach(([z, y], i) => (i ? shape.lineTo(-z, y) : shape.moveTo(-z, y)));
-  const colGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.5, bevelEnabled: false });
-  colGeo.rotateY(Math.PI / 2);
-  colGeo.translate(-0.25, 0, 0);
-  g.add(new THREE.Mesh(colGeo, basalt));
-  rig.bar(g, [-0.525, 0.081, LECTERN_Z + 0.301], [0.525, 0.081, LECTERN_Z + 0.301], 0.006, hair);  // where plinth meets floor light
-  rig.box(desk, 1.42, 0.05, 1.0, basaltTop, 0, -0.05, 0);
-  rig.box(desk, 1.42, 0.11, 0.05, basaltTop, 0, -0.05, 0.5);                                         // the ledge the book stands on
-  rig.bar(desk, [-0.71, -0.052, 0.526], [0.71, -0.052, 0.526], 0.006, hair);                         // hairline under the ledge
+  const stand = kit?.stand ?? await blocks(ctx, 'oak', [[0.7, 0.08, 0.6], [0.3, 1.2, 0.3]]);
+  stand.position.z = LECTERN_Z;
+  g.add(stand);
+  desk.add(kit?.desk ?? await blocks(ctx, 'oak', [[1.42, 0.05, 1.0, 0, -0.05, 0], [1.42, 0.11, 0.05, 0, -0.05, 0.5]]));
+  if (kit) desk.add(kit.ribbon);
+  contact(ctx, g, [[0, LECTERN_Z, 0.68, 0.64]], { out: 0.45 });
 
-  // The grimoire: two boards, two page blocks rising a little from the spine, the pages as signs.
-  const cover = rig.stone(day ? palette.ui.inkDim : palette.ui.bgElev, { rough: 0.55 });
-  const block = rig.stone(day ? palette.ui.bgElev : palette.stone.trim, { rough: 0.95 });
+  // The grimoire: two boards with their page blocks, rising a little from the spine, the pages as signs.
   const sideOf = (s) => {
     const half = new THREE.Group();
     half.rotation.z = s * 0.06;  // outer edge a little higher: the page curl, flattened
     desk.add(half);
-    rig.box(half, PAGE_W + 0.03, 0.016, PAGE_D + 0.05, cover, s * (PAGE_W / 2 + 0.012), 0, 0);
-    rig.box(half, PAGE_W, 0.03, PAGE_D, block, s * (PAGE_W / 2 + 0.008), 0.016, 0);
+    if (kit) half.add(s < 0 ? kit.left : kit.right);
     return half;
   };
   const L = sideOf(-1);
@@ -537,26 +492,21 @@ export function build(ctx) {
   };
   g.userData.update = (state) => update(state);
   update(ctx.state, true);
-  const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, PAGE_D + 0.05, 16, 1, false, Math.PI / 2, Math.PI), cover);
-  spine.rotation.x = Math.PI / 2;
-  spine.position.set(0, 0.004, 0);
-  desk.add(spine);
 
-  // The ledge on the back wall and the dachshunds, as many as the About copy names.
-  rig.box(g, 2.6, 0.06, 0.3, basaltTop, 0, SHELF_Y - 0.06, BACK + 0.15);
-  rig.bar(g, [-1.3, SHELF_Y - 0.062, BACK + 0.301], [1.3, SHELF_Y - 0.062, BACK + 0.301], 0.005, rig.lit(day ? palette.light.hairColor : role.violet, day ? 1 : 0.3));
-  // Glazed stoneware: smooth enough that the ledge light and the room draw a highlight along each
-  // back and head, so the figures read as made things and not as silhouettes.
-  const ceramic = rig.stone(day ? palette.ui.inkDim : palette.stone.trim, { rough: 0.24, env: day ? 2.2 : 1.6 });
-  const base = rig.stone(day ? palette.stone.trim : palette.stone.seam, { rough: 0.55 });
-  const dogHair = rig.lit(day ? palette.light.hairColor : role.sapphire, day ? 1 : 0.5);
-  for (const [x, yaw] of DOGS[String(ctx.content.about.dachshunds).toLowerCase()] ?? []) {
-    const dog = dachshund(THREE, rig, ceramic, base, dogHair);
-    dog.position.set(x, SHELF_Y + 0.04, BACK + 0.15);
-    dog.rotation.y = yaw;
-    dog.scale.setScalar(1.05);
-    g.add(dog);
+  // The shelf on the back wall and the dachshunds, as many as the About copy names (world-models/dogs.py): cast
+  // bronzes, standing, sitting and lying down in turn, each on its marble plinth.
+  if (dogs) {
+    dogs.shelf.position.set(0, SHELF_Y, BACK);
+    g.add(dogs.shelf);
+    (DOGS[String(ctx.content.about.dachshunds).toLowerCase()] ?? []).forEach(([x, yaw], i) => {
+      const dog = [dogs.stand, dogs.sit, dogs.lie][i % 3].clone(true);
+      dog.position.set(x, SHELF_Y + 0.04, BACK + 0.155);
+      dog.rotation.y = yaw;
+      g.add(dog);
+      contact(ctx, g, [[x, BACK + 0.155, 0.34, 0.14]], { y: SHELF_Y + 0.0015, out: 0.05, k: 0.8 });
+    });
   }
+  contact(ctx, g, [[0, SHELF_Y - 0.13, 2.5, 0.16]], { wall: BACK + 0.004, out: 0.3, k: 0.7 });
 
   // The Izzet seal inlaid in the bay floor round the lectern: a sapphire hairline and corner arms.
   const inlay = rig.lit(role.sapphire, day ? 0.9 : 0.6);

@@ -13,6 +13,7 @@
 // The bay mouth is z = 0, the back wall z = -3.5, the bay 5 wide and 4.2 high; the visitor stands at +z.
 
 import { LIMITS } from '../content.js';
+import { dress, made, merged } from './_made.js';
 
 export const id = 'projects';
 
@@ -152,31 +153,22 @@ export function layout(aspects, area = HANG) {
 
 // ---- drawing ----
 
-export function merged(THREE, parts) {
-  const geos = parts.map(({ geo, m }) => {
-    const gg = geo.index ? geo.toNonIndexed() : geo.clone();
-    if (!gg.attributes.normal) gg.computeVertexNormals();
-    if (m) gg.applyMatrix4(m);
-    return gg;
+// A frame's moulding as [out from its opening, up from its back] in metres: a walnut rail, and the gilt slip inside it.
+const RAIL = [[0.011, 0], [0.011, 0.040], [0.015, 0.046], [0.020, 0.048], [0.024, 0.049], [0.030, 0.053], [0.034, 0.059], [0.037, 0.065], [0.044, 0.065], [0.048, 0.062], [0.050, 0.056], [0.050, 0]];
+const SLIP = [[0, 0.012], [0, 0.030], [0.003, 0.036], [0.008, 0.039], [0.012, 0.039]];
+// It is run round an opening w by h, mitred, a length a side with its own grain.
+function moulding(THREE, w, h, profile, kind) {
+  const corner = (k, [out, up]) => [[1, -1, -1, 1][k % 4] * (w / 2 + out), [1, 1, -1, -1][k % 4] * (h / 2 + out), up];
+  return [0, 1, 2, 3].map((k) => {
+    const pos = profile.slice(1).flatMap((b, j) => {
+      const [p, q, r, s] = [corner(k, profile[j]), corner(k, b), corner(k + 1, b), corner(k + 1, profile[j])];
+      return [...p, ...q, ...r, ...p, ...r, ...s];
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    return dress(THREE, geo, kind, k % 2, 0.3);
   });
-  const n = geos.reduce((s, gg) => s + gg.attributes.position.count, 0);
-  const pos = new Float32Array(n * 3);
-  const nor = new Float32Array(n * 3);
-  const uv = new Float32Array(n * 2);
-  let at = 0;
-  for (const gg of geos) {
-    pos.set(gg.attributes.position.array, at * 3);
-    nor.set(gg.attributes.normal.array, at * 3);
-    if (gg.attributes.uv) uv.set(gg.attributes.uv.array, at * 2);
-    at += gg.attributes.position.count;
-    gg.dispose();
-  }
-  for (const { geo } of parts) geo.dispose();
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  return out;
 }
 
 // ---- the pictures ----
@@ -254,23 +246,23 @@ export async function build(ctx) {
     return out;
   };
 
-  // Per register, the frame's lacquer, the mat, the lamp's brass; light the pictures give off.
+  // Per register, the mat and the light the pictures give off.
   const LOOK = day
-    ? { frame: '#2a241e', frameRough: 0.42, mat: '#fbf8f1', brass: '#a98a55', pic: 0.38, lip: 0.55, pool: 0 }
-    : { frame: '#15121f', frameRough: 0.3, mat: '#0b0a14', brass: '#b79a66', pic: 0.62, lip: 0.55, pool: 0.32 };
-  const frameMat = new THREE.MeshStandardMaterial({ color: rig.color(LOOK.frame), roughness: LOOK.frameRough, metalness: 0.15, envMapIntensity: 1.4 });
+    ? { mat: '#fbf8f1', pic: 0.38, lip: 0.55, pool: 0 }
+    : { mat: '#0b0a14', pic: 0.62, lip: 0.55, pool: 0.32 };
+  const skin = await made(ctx);
   const matMat = rig.stone(LOOK.mat, { rough: 0.95 });
-  const brass = new THREE.MeshStandardMaterial({ color: rig.color(LOOK.brass), roughness: 0.32, metalness: 1, envMapIntensity: 1.2 });
   const lampLight = rig.lit(p.role.reading, day ? 0.9 : 1.6);
 
   // The pool each lamp throws on the wall over its picture (night): one soft gradient, shared.
   const poolTex = day ? null : rig.canvasTex(128, 256, (c, w, h) => {
-    const r = c.createRadialGradient(w / 2, 0, 0, w / 2, 0, h);
+    c.scale(w / 2 / h, 1);                                             // to nothing at its sides, as at its foot
+    const r = c.createRadialGradient(h, 0, 0, h, 0, h);
     r.addColorStop(0, 'rgba(255,255,255,0.9)');
     r.addColorStop(0.35, 'rgba(255,255,255,0.35)');
     r.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = r;
-    c.fillRect(0, 0, w, h);
+    c.fillRect(0, 0, 2 * h, h);
   });
 
   // The soft shadow under each frame, one blurred rectangle shared by every frame of every hang.
@@ -306,12 +298,6 @@ export async function build(ctx) {
       if (!buckets.has(material)) buckets.set(material, []);
       buckets.get(material).push({ geo, m: scratch.matrix.clone() });
     };
-    const putMesh = (material, mesh) => {
-      mesh.updateMatrix();
-      if (!buckets.has(material)) buckets.set(material, []);
-      buckets.get(material).push({ geo: mesh.geometry, m: mesh.matrix.clone() });
-    };
-    const tmp = new THREE.Group();
     // One lip and one pool material for the hang: its lights go up and down together.
     const lipMat = lit(rig.lit(p.role.violet, LOOK.lip), LOOK.lip, 'color');
     lipMat.userData.css = p.role.violet;
@@ -327,18 +313,8 @@ export async function build(ctx) {
       const z0 = WALL + STANDOFF;
       // The shadow the frame throws on the wall, a little below it and wider than it.
       put(shadowMat, new THREE.PlaneGeometry((fw + 0.03) / 0.69, (fh + 0.03) / 0.73), sp.x + 0.01, sp.y - 0.045, WALL + STANDOFF / 2);
-      // The moulding: a rectangle with the picture's opening cut out, extruded and beveled.
-      const shape = new THREE.Shape();
-      const bev = 0.012;
-      const ow = fw / 2 - bev;
-      const oh = fh / 2 - bev;
-      shape.moveTo(-ow, -oh); shape.lineTo(ow, -oh); shape.lineTo(ow, oh); shape.lineTo(-ow, oh); shape.lineTo(-ow, -oh);
-      const iw = sp.w / 2 + FR.mat + bev;
-      const ih = sp.h / 2 + FR.mat + bev;
-      const hole = new THREE.Shape();
-      hole.moveTo(-iw, -ih); hole.lineTo(-iw, ih); hole.lineTo(iw, ih); hole.lineTo(iw, -ih); hole.lineTo(-iw, -ih);
-      shape.holes.push(hole);
-      put(frameMat, new THREE.ExtrudeGeometry(shape, { depth: FR.depth - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 1 }), sp.x, sp.y, z0 + bev);
+      // The moulding, and the slip inside it.
+      for (const geo of [...moulding(THREE, sp.w + 2 * FR.mat, sp.h + 2 * FR.mat, RAIL, 'oak'), ...moulding(THREE, sp.w + 2 * FR.mat, sp.h + 2 * FR.mat, SLIP, 'brass')]) put(skin, geo, sp.x, sp.y, z0);
       // The mat, set back in the frame, and the picture on it.
       put(matMat, new THREE.PlaneGeometry(sp.w + 2 * FR.mat + 0.01, sp.h + 2 * FR.mat + 0.01), sp.x, sp.y, z0 + 0.018);
       const px = Math.max(64, Math.round(Math.min(1800, sp.w * RES)));
@@ -370,15 +346,18 @@ export async function build(ctx) {
       const lampW = Math.min(fw * 0.62, 1.1);
       const ly = sp.y + fh / 2 + FR.lamp * 0.55;
       const lz = WALL + 0.19;
-      const tube = new THREE.CylinderGeometry(0.02, 0.02, lampW, 16);
-      tube.rotateZ(Math.PI / 2);
-      put(brass, tube, sp.x, ly, lz);
+      const half = lampW / 2;
+      const turned = (points) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 16);
+      const end = [[0.020, 0.040], [0.0235, 0.036], [0.0235, 0.026], [0.020, 0.022], [0.020, 0.006], [0.014, 0.001], [0, 0]];
+      put(skin, dress(THREE, turned([...[...end].reverse().map(([r, y]) => [r, y - half]), ...end.map(([r, y]) => [r, half - y])]).rotateZ(Math.PI / 2), 'brass', 0, 0.2), sp.x, ly, lz);
       put(lampLight, new THREE.PlaneGeometry(lampW * 0.94, 0.012), sp.x, ly - 0.0205, lz, Math.PI / 2);
-      putMesh(brass, rig.bar(tmp, [sp.x, ly, lz - 0.01], [sp.x, ly - 0.02, WALL + 0.01], 0.012, brass));
-      putMesh(brass, rig.bar(tmp, [sp.x - lampW * 0.08, ly - 0.06, WALL + 0.003], [sp.x + lampW * 0.08, ly - 0.06, WALL + 0.003], 0.03, brass));
+      // The arm: a swan neck from a rose on the wall.
+      const neck = [[ly - 0.045, WALL + 0.012], [ly - 0.045, WALL + 0.045], [ly + 0.022, WALL + 0.095], [ly + 0.044, WALL + 0.150], [ly + 0.018, lz]].map(([y, z]) => new THREE.Vector3(0, y, z));
+      put(skin, dress(THREE, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(neck), 14, 0.0062, 8), 'brass', 1), sp.x, 0, 0);
+      put(skin, dress(THREE, turned([[0, 0.020], [0.010, 0.018], [0.013, 0.012], [0.026, 0.008], [0.028, 0.003], [0.028, 0]].reverse()).rotateX(Math.PI / 2), 'brass', 1, 0.2), sp.x, ly - 0.045, WALL);
       if (poolMat) {
         const ph2 = Math.min(fh * 0.9, 1.6);
-        put(poolMat, new THREE.PlaneGeometry(Math.min(fw * 1.15, 2.6), ph2), sp.x, ly - ph2 / 2 + 0.02, WALL + 0.003);
+        put(poolMat, new THREE.PlaneGeometry(Math.min(fw * 1.5, 3.2), ph2), sp.x, ly - ph2 / 2 + 0.02, WALL + 0.003);
       }
     });
     for (const [material, parts] of buckets) {

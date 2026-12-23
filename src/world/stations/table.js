@@ -10,6 +10,7 @@
 // content, landings, anchor, asset, texture, shell }. The default violet hero spot in lights.js
 // HERO is kept. Local frame: +z toward the door (the visitor's seat), -z toward the card.
 import { drawBack, pip, GM_PIPS } from './_cardface.js';
+import { blocks, contact, prop } from './_made.js';
 
 export const id = 'table';
 
@@ -256,40 +257,6 @@ function drawCountered(g, w, h, rig, palette) {
   g.restore();
 }
 
-// A model's materials repainted by name for this register (world-models/README.md): stone-<key>
-// takes palette.stone[key] with the baked occlusion, lit-<key> the self-lit palette.role[key].
-// One material per name, shared by every copy of the model.
-function painter(rig, palette, rough, strength) {
-  const made = {};
-  return (model) => {
-    model.traverse((o) => {
-      if (!o.isMesh) return;
-      o.userData.paint ??= o.material.name;                           // the model's own name, kept if painted again
-      const name = o.userData.paint;
-      if (!made[name]) {
-        const [kind, key] = name.split('-');
-        made[name] = kind === 'lit'
-          ? rig.lit(palette.role[key], strength)
-          : rig.stone(palette.stone[key], { rough: rough[key] ?? 0.85, ao: true });
-      }
-      o.material = made[name];
-      o.castShadow = false;
-      o.receiveShadow = true;
-    });
-    return model;
-  };
-}
-
-// The modelled table and seats, or null for either that does not load (the stand-ins are used).
-async function models(rig) {
-  if (typeof rig.loadModel !== 'function') return [null, null];
-  try {
-    return await Promise.all([rig.loadModel('table'), rig.loadModel('chair')]);
-  } catch {
-    return [null, null];
-  }
-}
-
 export async function build(ctx) {
   const { THREE, rig, palette, mode, content } = ctx;
   const day = mode === 'day';
@@ -297,29 +264,12 @@ export async function build(ctx) {
   const t = content.table;
   const byId = Object.fromEntries(t.cards.map((c) => [c.id, c]));
   const g = new THREE.Group();
-  const [tableModel, chairModel] = await models(rig);
-  const paint = painter(rig, palette, { trim: 0.8, seam: 0.9 }, day ? 0.5 : 0.7);
+  const [tableModel, chairModel] = await Promise.all([prop(ctx, 'table', day ? 0.5 : 0.8), prop(ctx, 'chair', day ? 0.5 : 0.7)]);
 
-  // The table. Modelled (world-models/table.py): a stone top with the playmat in a recess whose
-  // floor is the playing surface (TOP), a shadow-line reveal under the top with the violet
-  // hairline in it, and a joined trestle base. Its stand-in: a thick top on a narrower plinth,
-  // both sharp-edged stone, the violet hairline round the top's lip.
-  if (tableModel) {
-    g.add(paint(tableModel));
-  } else {
-    const stoneTop = rig.stone(palette.stone.trim, { rough: 0.8 });
-    const stoneBase = rig.stone(palette.stone.seam, { rough: 0.9 });
-    rig.box(g, 1.1, TOP - 0.08, 0.56, stoneBase, 0, 0, 0);
-    rig.box(g, TW, 0.08, TD, stoneTop, 0, TOP - 0.08, 0);
-    const lip = rig.lit(palette.role.violet, day ? 0.5 : 0.7);
-    const y0 = TOP - 0.004;
-    const hx = TW / 2 + 0.002;
-    const hz = TD / 2 + 0.002;
-    rig.bar(g, [-hx, y0, hz], [hx, y0, hz], 0.006, lip);
-    rig.bar(g, [-hx, y0, -hz], [hx, y0, -hz], 0.006, lip);
-    rig.bar(g, [-hx, y0, -hz], [-hx, y0, hz], 0.006, lip);
-    rig.bar(g, [hx, y0, -hz], [hx, y0, hz], 0.006, lip);
-  }
+  // The table (world-models/table.py): an oak trestle table, a leather bed let into its top whose face is the
+  // playing surface (TOP), bronze straps, the violet hairline under its boards. Its stand-in is three boxes.
+  g.add(tableModel?.main ?? await blocks(ctx, 'oak', [[TW, 0.08, TD, 0, TOP - 0.08, 0], [0.08, TOP - 0.08, 0.9, -0.66], [0.08, TOP - 0.08, 0.9, 0.66]]));
+  contact(ctx, g, [[-0.66, 0, 0.1, 0.92], [0.66, 0, 0.1, 0.92], [0, 0, 1.5, 0.8, false, 0.35]], { out: 0.42 });
 
   // The playmat: line art on the table's dark ground. Each half has its ribbon at the outer edge
   // (name and life in Orbitron on the left, the deck name in the centre, the deck's zone on the
@@ -563,27 +513,16 @@ export async function build(ctx) {
   g.userData.update(ctx.state?.table);
 
   // Two seats, yours pulled out toward the door and turned a little, the invitation; theirs
-  // tucked in. Modelled (world-models/chair.py): a stone chair, its sitter facing the table. Its
-  // stand-in: a stone slab on a narrower foot, a violet hairline under the seat's lip.
-  const seatTop = rig.stone(palette.stone.trim, { rough: 0.85 });
-  const seatFoot = rig.stone(palette.stone.seam, { rough: 0.9 });
-  const seatAt = (x, z, yaw) => {
-    if (chairModel) {
-      const chair = paint(chairModel.clone());
-      chair.position.set(x, 0, z);
-      chair.rotation.y = yaw + Math.PI;                               // the model's sitter faces +z; the stand-in's yaws face the other way
-      g.add(chair);
-      return;
-    }
+  // tucked in (world-models/chair.py: a klismos, its sitter facing +z). The stand-in is a stool.
+  const seatAt = async (x, z, yaw) => {
     const s = new THREE.Group();
-    rig.box(s, 0.34, 0.36, 0.26, seatFoot, 0, 0, 0);
-    rig.box(s, 0.52, 0.07, 0.4, seatTop, 0, 0.36, 0);
-    rig.bar(s, [-0.26, 0.358, 0.2], [0.26, 0.358, 0.2], 0.005, rig.lit(palette.role.violet, day ? 0.4 : 0.6));
+    s.add(chairModel ? chairModel.main.clone(true) : await blocks(ctx, 'oak', [[0.46, 0.05, 0.42, 0, 0.4, 0], [0.34, 0.4, 0.26]]));
+    contact(ctx, s, [[-0.21, 0.21, 0.04, 0.04], [0.21, 0.21, 0.04, 0.04], [-0.21, -0.215, 0.04, 0.04], [0.21, -0.215, 0.04, 0.04], [0, 0, 0.36, 0.36, false, 0.4]], { out: 0.22 });
     s.position.set(x, 0, z);
-    s.rotation.y = yaw;
+    s.rotation.y = yaw + Math.PI;
     g.add(s);
   };
-  seatAt(0.14, 1.08, 0.2);
-  seatAt(0, -0.86, Math.PI);
+  await seatAt(0.14, 1.08, 0.2);
+  await seatAt(0, -0.86, Math.PI);
   return g;
 }
