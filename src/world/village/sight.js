@@ -89,7 +89,7 @@ export function makeSight({ THREE }, hides, mode) {
     if (planes) k.hidden = max.z < planes.past || (k.near > ASIDE.off && Math.min(Math.abs(min.x), Math.abs(max.x)) > ASIDE.by) || !planes.every((p) => p.dot(c.set(p.x > 0 ? max.x : min.x, p.y > 0 ? max.y : min.y, p.z > 0 ? max.z : min.z).sub(eye)) > 0) || hidden(k.box, eye, apart, k.near);
     else if (k.near > 0) k.hidden = hidden(k.box, eye, undefined, k.near);
     k.level = 0;
-    if (cards) while (k.level < THIN.length && k.near > THIN[k.level] * (eye.y > HIGH ? 0.75 : 1)) k.level += 1;
+    if (cards) while (k.level < THIN.length && k.near > THIN[k.level] * (eye.y > HIGH ? 0.65 : 1)) k.level += 1;
     else while (k.level < STEP.length && STEP[k.level] < k.near * grain * ROUGH) k.level += 1;
   }
   function inView({ min, max }) {

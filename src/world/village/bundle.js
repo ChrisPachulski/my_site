@@ -21,6 +21,7 @@
 import { FINISH } from './finish.js';
 
 export const KIND = { all: 0, near: 1, far: 2, away: 3 };            // near: left out past sight.js's ROOF; far: drawn past it alone; away: one of the cast, still, from where it is too small to be seen to move
+const LIT = 0.035;                                                   // metres: the bulbs on a string are smaller than a further level's cell, and seen from the far wall
 const LEAN = 0.045;                                                   // how far off an axis a face may look and still count as square to it
 export const STEP = [0.028, 0.07, 0.16, 0.36];                       // metres
 const SIDE = { solid: 6, cards: 7, vast: 64 };                                 // a chunk's side
@@ -425,9 +426,10 @@ function welder(P, N, A, whose, deepness) {
   function to(v, step, mask) {
     if (pass[v] === turn) return at[v];
     pass[v] = turn;
-    const x = Math.floor(P[v * 3] / step);
-    const y = Math.floor(P[v * 3 + 1] / step);
-    const z = Math.floor(P[v * 3 + 2] / step);
+    const cell = A[v * 4 + 1] > 60 ? Math.min(step, LIT) : step;
+    const x = Math.floor(P[v * 3] / cell);
+    const y = Math.floor(P[v * 3 + 1] / cell);
+    const z = Math.floor(P[v * 3 + 2] / cell);
     const w = way(N[v * 4]) + 3 * way(N[v * 4 + 1]) + 9 * way(N[v * 4 + 2]) + 27 * A[v * 4 + 2] + 6912 * whose[v] + (deepness && step < 0.1 ? 452984832 * deepness[v] : 0);
     let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(w, 40503);
     h = (h ^ (h >>> 15)) & mask;
