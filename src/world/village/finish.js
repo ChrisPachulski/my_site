@@ -475,12 +475,12 @@ export const SURFACE = `
         float to_ = length(vec2(at - 0.06, x - 0.085)); float screw = 1.0 - smoothstep(0.0012, 0.003 + px, abs(to_ - 0.013)); float slot = (1.0 - smoothstep(0.001, 0.0025 + px, abs((at - 0.06) * 0.8 + (x - 0.085) * 0.6))) * step(to_, 0.012);
         float grime = clamp(exp(-rim / 0.010) + 0.8 * exp(-at / 0.014) + 0.3 * exp(-abs(x - 0.146) / 0.004) + 0.5 * smoothstep(0.62, 0.80, broad), 0.0, 1.0) * mid;
         float rubbed = smoothstep(0.16, 0.06, x) * (0.65 + 0.35 * smoothstep(0.35, 0.65, broad));
-        k = mix(vec3(0.92, 0.86, 0.80), vec3(1.40, 1.34, 1.25), rubbed) * (0.86 + 0.28 * plate) * (1.0 + 0.30 * brushed * fine);
+        k = mix(vec3(0.58, 0.56, 0.60), vec3(0.98, 0.95, 1.00), rubbed) * (0.86 + 0.28 * plate) * (1.0 + 0.16 * brushed * fine);
         k = mix(k, vec3(0.34, 0.40, 0.52), 0.62 * grime);
         k *= 1.0 - 0.72 * max(max(seam, cutline), max(screw, slot)) * min(1.0, 0.004 / px + 0.3);
-        vlMetal = mix(vec3(0.40, 0.27, 0.12), vec3(0.72, 0.51, 0.25), rubbed) * (1.0 - 0.75 * grime) * (1.0 - 0.8 * max(seam, cutline)) * (0.90 + 0.2 * plate) * (side ? 0.3 : 1.0); vlMirror = 1.0;
+        vlMetal = mix(vec3(0.40, 0.27, 0.12), vec3(0.70, 0.50, 0.28), rubbed) * (1.0 - 0.75 * grime) * (1.0 - 0.8 * max(seam, cutline)) * (0.90 + 0.2 * plate) * (side ? 0.3 : 1.0); vlMirror = 1.0;
         vlRipple = vec3(brushed * 0.035 * fine + (broad - 0.5) * 0.02, 0.0, (vlN2(vec2(ln * 2.3, q.x * 5.0)) - 0.5) * 0.05 + (plate - 0.5) * 0.012);
-        vlGloss = mix(-0.06, -0.20, rubbed) + 0.2 * grime; stud = 0.0;
+        vlGloss = mix(-0.06, -0.20, rubbed) + 0.2 * grime; stud = 0.0; cutline = 0.0; seam *= 0.4;
       }
       #endif
       hgt = -0.004 * max(seam, cutline) + 0.004 * stud;
@@ -895,7 +895,11 @@ vec3 vlPorch(vec3 p, vec3 r) {
     way_ = smoothstep(0.45, -0.45, m.y - 4.2) * smoothstep(0.25, -0.25, abs(m.x) - 2.2);
     if (way_ <= 0.0) return over * 1.5;
   }
-  vec3 c = mix(town, vlSkyAt(r), smoothstep(0.16, 0.26, r.y / length(r.xz)));
+  vec3 sky_ = vlSkyAt(r);
+  #ifndef VL_DAY
+  sky_ = mix(sky_, vec3(dot(sky_, vec3(0.33))), 0.35) * 0.62;          // under a roof the aurora is a sheen, or it lies on the floor in patches of no shape
+  #endif
+  vec3 c = mix(town, sky_, smoothstep(0.16, 0.26, r.y / length(r.xz)));
   float te = r.z > 0.0 ? (31.0 - p.z) / max(r.z, 1e-3) : (19.0 - p.z) / min(r.z, -1e-3); float ts = (12.2 - (r.x > 0.0 ? p.x : -p.x)) / max(abs(r.x), 1e-3); float t = min(te, ts);
   vec3 h = p + r * t; float soft_ = 0.05 + 0.03 * t;
   if (r.z < 0.0 && te < ts) c = mix(wall, door, smoothstep(soft_, -soft_, max(abs(h.x) - 2.2, h.y - 4.2)));

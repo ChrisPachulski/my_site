@@ -344,7 +344,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     vec3 vlF = vlMetal.r > 0.0 ? vlMetal + (1.0 - vlMetal) * vlGraze : vec3((vlMirror > 0.8 ? 0.11 : 0.035) + 0.965 * vlGraze);
     if (vlMirror * vlF.r > 0.012) {
       vec3 vlSee = vlShown(vVlPos, vlR, vlFloor);
-      if (vlMetal.r > 0.0) vlSee = mix(vlSee, vec3(0.30, 0.285, 0.26), 0.5);       // rubbed, not a looking glass: half of what it gives back is all that is round it at once
+      if (vlMetal.r > 0.0) vlSee = mix(vlSee, vec3(0.24, 0.225, 0.20), 0.36);       // rubbed, not a looking glass: a third of what it gives back is all that is round it at once
       #if VL_LAMPS > 0
       if (vlFloor) vlSee += vlGlints(vVlPos, vlR) * 0.055;
       #endif
