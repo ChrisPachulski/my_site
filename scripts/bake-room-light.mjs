@@ -249,7 +249,7 @@ void main() {
     const all = [];
     for (let i = 0; i < a.length; i += 4) if (okSmall[i / 4]) all.push(Math.max(a[i], a[i + 1], a[i + 2]));
     all.sort((x, y) => x - y);
-    const peak = all[Math.floor(all.length * 0.9995)] || 1;
+    const peak = all[Math.floor(all.length * (name === 'bounce-day' ? 0.995 : 0.985))] || 1;
     peaks[name] = peak;
     log.push(name + ': peak ' + peak.toExponential(3) + ', middle ' + all[all.length >> 1].toExponential(3));
     files[name] = grey(a, SMALL[0], SMALL[1] * SMALL[2], (b, i) => [0, 1, 2].map((k) => Math.round(255 * Math.sqrt(Math.min(1, b[i * 4 + k] / peak)))));
@@ -279,7 +279,7 @@ function sources({ inBay, out3, put, day, night }) {
   // The picture lamps: a bar over each frame that shines down and back on the wall it hangs from.
   for (const [deg, x, y, half, k] of window.__lamps) for (const list of [day, night]) for (let i = 0; i < 4; i += 1) {
     const n = out3(deg, 0, 0, -0.55); n[1] = -0.835;
-    put(list, inBay(deg, x + half * (i / 1.5 - 1), y, -3.3), n, '#ffc98a', (list === day ? 0.02 : 0.035) * k);
+    put(list, inBay(deg, x + half * (i / 1.5 - 1), y, -3.3), n, '#ffc98a', (list === day ? 0.05 : 0.10) * k);
   }
 }
 

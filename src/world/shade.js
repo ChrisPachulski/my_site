@@ -72,6 +72,24 @@ export const SHADE_AT = `
   sbSky = mix(1.0, got.g, sbIn) * max(0.0, 1.0 + dot(p.xz, sbSoft.yz) / 13.0);
 }
 #endif`;
+
+// The same shade for a surface that is not rig.js's stone (the bronze).
+export function soften(material, chunk) {
+  const build = material.onBeforeCompile;
+  const key = material.customProgramCacheKey() + 'soft';
+  const soft = shadeUniforms();
+  material.onBeforeCompile = (shader, renderer) => {
+    build.call(material, shader, renderer);
+    Object.assign(shader.uniforms, soft);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;').replace('#include <project_vertex>', '#include <project_vertex>\nvSbWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;' + SHADE_PARS)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + SHADE_AT)
+      .replace('#include <lights_fragment_begin>', lightsWithSky(chunk))
+      .replace('#include <aomap_fragment>', SHADE_BACK);
+  };
+  material.customProgramCacheKey = () => key;
+}
 // The oculus's light is the first of the spots (lights.js): what the grid says of it is laid over its own shadow map.
 const SPOT = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
 export const lightsWithSky = (chunk) => chunk.replace(SPOT, SPOT + '\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= sbSky;\n#endif');

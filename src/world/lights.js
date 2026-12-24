@@ -47,7 +47,7 @@ export const HERO = {
 };
 // What the lit things in a bay give its own stone, whichever hero lights the station brings: a point light before its back
 // wall, in the colour of what is lit there. Candela after hours; by day next to nothing, the bays being lit already.
-const SHINE = { about: ['sapphire', 14], skills: ['fire', 22], engine: ['cryo', 30], projects: ['#e8a08c', 44], writing: ['reading', 16], contact: ['violet', 26], education: ['violet', 12] };
+const SHINE = { about: ['sapphire', 14], skills: ['fire', 22], engine: ['cryo', 30], projects: ['#e8a08c', 7], writing: ['reading', 16], contact: ['violet', 26], education: ['violet', 12] };
 const shine = (id) => (SHINE[id] ? [{ kind: 'point', role: SHINE[id][0], pos: [0, 1.9, -1.9], intensity: SHINE[id][1], distance: 7.5, day: 0.1 }] : []);
 
 // By day a hero light is sunlight tinted by its role: the role's colour this far toward warm white,
@@ -109,8 +109,8 @@ export function buildLights(ctx, overrides = {}) {
     // standing in for the light the sunlit stone throws back into the room.
     const hit = sunHit(SUN);
     const back = new THREE.Vector3(-hit.point.x, 9 - hit.point.y, -hit.point.z).normalize();
-    const bounce = new THREE.PointLight(color('#ffe3bf'), L.bounce, 18, 2);
-    bounce.position.copy(hit.point).addScaledVector(back, 1.8);
+    const bounce = new THREE.PointLight(color('#ffe3bf'), L.bounce, 24, 2);
+    bounce.position.copy(hit.point).addScaledVector(back, 4.2);          // high enough to leave no hot spot on the paving
     bounce.name = 'sun-bounce-' + hit.on;
     group.add(bounce);
     list.push({ station: 'sky', light: bounce });

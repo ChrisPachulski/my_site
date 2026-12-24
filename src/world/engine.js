@@ -50,7 +50,7 @@ import { DOME } from './pantheon.js';
 import { buildLights, makeEnvironment } from './lights.js';
 import { createGlow } from './glow.js';
 import { setHour, sunDir, DEFAULT_HOUR } from './sky.js';
-import { register } from './shade.js';
+import { register, soften } from './shade.js';
 import { STATIONS, STATION_IDS } from './stations/index.js';
 import { content } from './content.js';
 
@@ -457,6 +457,10 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
   const shell = buildShell({ THREE, rig, palette: p, mode, layout: 'rotunda', content, paving: ground.pavingMaterial });
   scene.add(shell.group);
   if (yieldEach) await yieldEach();
+
+  const bronze = new Set();
+  for (const part of [shell.parts.order, shell.parts.gallery]) part.traverse((o) => { if (o.isMesh && o.material.metalness > 0.5) bronze.add(o.material); });
+  for (const m of bronze) soften(m, THREE.ShaderChunk.lights_fragment_begin);
 
   // ctx.tween: the engine's while the register is on screen and live, at once otherwise (building,
   // applying the snapshot, or not the register on screen).
