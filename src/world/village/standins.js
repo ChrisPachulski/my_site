@@ -2,7 +2,7 @@
 // in its place, with the same node and material names, so nothing downstream knows the difference (the
 // room's rule: a model that fails is null, not an error). The ground and what stops a visitor are plan.js's
 // either way.
-import { ANTAE, CAST, COLUMNS, DRUM, GROUND, PASSAGE, PIAZZA, PLACES, PROPS, STEPS, STYLOBATE, TRACE } from './plan.js';
+import { ANTAE, CAST, COLUMNS, DRUM, GROUND, PASSAGE, PIAZZA, PLACES, PROPS, STEPS, STYLOBATE } from './plan.js';
 
 // A district of which nothing is in yet, as its plan has it (districts/): what is climbed on as plain steps and blocks, and what stops a
 // visitor and is large enough to be missed (bulk: how high) as a block. The far walls and houses are the backdrop's. put(box, matrix) takes each.
@@ -68,8 +68,6 @@ export function standin(THREE, name, mode) {
     const ground = node('ground');
     put(ground, 'stone-earth', 122, 0.2, 186, -3, GROUND - 0.25, 59);
     put(ground, 'stone-paving', PIAZZA.x[1] * 2, 0.2, PIAZZA.z[1] - PIAZZA.z[0], 0, GROUND - 0.2, (PIAZZA.z[0] + PIAZZA.z[1]) / 2);
-    const line = node('line');
-    for (const [[ax, az], [bx, bz]] of [...TRACE.main, ...TRACE.branches.map((b) => b.run)]) put(line, 'lit-line', Math.abs(bx - ax) + TRACE.width, 0.02, Math.abs(bz - az) + TRACE.width, (ax + bx) / 2, GROUND - 0.006, (az + bz) / 2);
     const middle = node('middle');
     put(middle, 'stone-marble', 7, 1.1, 7, 0, GROUND, 55);
     put(middle, 'lit-water', 6, 0.02, 6, 0, GROUND + 1.1, 55);

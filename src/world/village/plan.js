@@ -31,15 +31,27 @@ export const BOUNDS = { x: [-26.6, 26.6], z: [13, 79.6] };
 // What the town wall and the aqueduct enclose, to the middle of each, and the gate's portcullis: nobody stands past it.
 export const TOWN = { x: [-63.9, 57.4], z: [-34.9, 152.3] };
 
-// The floor's commit graph carried outdoors: an inlaid line 0.34 wide. Each run ends in a node.
+// The floor's commit graph carried outdoors: an inlaid line (index.js wayLine()), every run by its middle. A branch starts on the main line
+// and ends in a node, which is the models' (world-models/town/civic.py graph_line()).
 export const TRACE = {
-  width: 0.34,
-  main: [[[0, 32.3], [0, 49.6]], [[0, 60.4], [0, 91]]],  // from the steps to the fountain's ring, and on down the street
+  width: 0.22, plate: 1.2, node: 0.55,                    // its plates' length, about; and a node's radius
+  main: [[[0, 32.44], [0, 49.6]], [[0, 60.4], [0, 151]]],  // from the steps to the fountain's ring, and on down the street to the gate
   ring: { at: [0, 55], r: 5.4 },
   branches: [
     { to: 'grandline', run: [[0, 48.4], [-24.4, 48.4]] },
     { to: 'recask', run: [[0, 43.6], [24.4, 43.6]] },
     { to: 'mortgage-ops', run: [[0, 62.4], [24.4, 62.4]] },
+  ],
+  more: [                                                 // to places that keep no project
+    { to: 'fold', run: [[0, 34.6], [-36, 34.6], [-36, 19], [-38, 19]] },
+    { to: 'odeon', run: [[0, 34.6], [36, 34.6], [36, 22.4], [40.6, 22.4]] },
+    { to: 'library', run: [[0, 75.6], [-16, 75.6], [-16, 77.4]] },
+    { to: 'shrine', run: [[0, 77], [7.2, 77], [7.2, 78.6]] },
+  ],
+  street: [                                               // over the road, up its kerb and across the footway
+    { to: 'domus', run: [[0, 110.5], [-3.2, 110.5]] },
+    { to: 'garden', run: [[0, 128], [3.8, 128]] },
+    { to: 'post', run: [[0, 143], [-5.6, 143]] },
   ],
 };
 

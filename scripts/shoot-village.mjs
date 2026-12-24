@@ -72,6 +72,18 @@ const SHOTS = people ? Object.fromEntries(CAST.filter((a) => a.friend === undefi
   'porch-line': from([0.8, 18.6], [0.2, 15.2], 0),
   'porch-steps': from([1.6, 35.4], [0, 28], 0.9),
   'porch-front': from([-4.6, 39.5], [0.6, 22], 3.2),
+  // The way line from the foot of the steps to its ends: down the piazza and back up at the steps, where a branch leaves it, at the fountain's ring,
+  // round a corner, on a node, and where it goes up onto the street and over its kerb.
+  'line-foot': from([0.9, 33.2], [0.1, 37.4], 0),
+  'line-steps': from([1.3, 36.4], [0, 32.2], 0),
+  'line-piazza': from([0.7, 37.2], [0, 50], 0.4),
+  'line-branch': from([-1.4, 41.5], [0.5, 44], 0),
+  'line-ring': from([1.5, 47.4], [0.3, 50.2], 0),
+  'line-round': from([7.6, 56.8], [4.4, 52.6], 0),
+  'line-corner': from([-14.2, 73.7], [-16, 76], 0),
+  'line-node': from([22, 41.9], [24.3, 43.6], 0),
+  'line-street': from([1.3, 76.8], [0, 82], 0),
+  'line-kerb': from([1.6, 107.6], [-1.6, 110.9], 0),
   piazza: from([0, 40], [0, 80], 3),
   'look-back': from([-5.6, 63.6], [-0.6, 26], 9.4),                     // the storyboard's board 04
   dome: from([-20.6, 41.2], [-2.5, 13], 13.6),
