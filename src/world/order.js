@@ -466,6 +466,7 @@ function cut(K, scenes) {
   const find = (name) => scenes.map((s) => s?.getObjectByName(name)).find(Boolean);
   const sets = new Map();
   const near = new Map();
+  const hung = new Set();                                            // the brackets: off the wall, and out of the wide light's shade (engine.js)
   const twins = K.carved.filter(([part]) => find(part + '-far')).map(([part, ...rest]) => [part + '-far', ...rest]);
   for (const [name, m, turns, offPath] of [...K.carved, ...twins]) {
     const part = name.replace('-far', '');
@@ -477,6 +478,7 @@ function cut(K, scenes) {
     const key = kin + JSON.stringify([turns, offPath]);
     if (!sets.has(key)) sets.set(key, [metal || offPath ? 'rail' : 'order', metal ? 'bronze' : part === 'shaft' ? part : 'stone', new Stone(), turns, offPath]);
     const stone = sets.get(key)[2];
+    if (kin === 'console') hung.add(stone);
     if (part !== name && !near.has(stone)) near.set(stone, stone.pos.length / 3);
     one.updateMatrix();
     stone.part(one.geometry, m.clone().multiply(one.matrix));
@@ -484,6 +486,7 @@ function cut(K, scenes) {
   return [...sets.values()].map(([group, key, s, ...rest]) => {
     const geo = s.geometry();
     geo.userData.near = near.get(s);
+    geo.userData.hung = hung.has(s);
     geo.userData.far = key === 'bronze' && !rest[1] ? FAR_CAST : FAR;
     return [group, key, geo, ...rest];
   });
@@ -507,6 +510,7 @@ export function dress(parts, materials, finish, mode) {
       mesh.rotation.y = -b * RAD;
       mesh.position.y = lift;
       mesh.userData.offPath = offPath;
+      mesh.userData.hung = !!geo.userData.hung;
       if (geo.userData.near) {
         geo.computeBoundingSphere();
         mesh.onBeforeRender = pick;
