@@ -110,6 +110,12 @@ bronze leaves folded back against it. The slits are glazed in bronze bars.
   view draws only those it sees. The whole of it is built once and kept for both registers (under 50 ms); a register brings its own materials.
 - **The education bay's entablature** is cut under the stair that passes over it (`cap` in `order.js`), as the lintel was.
 - **Windows** in the attic are cut through the wall by `shell.js` where `windows(bearing)` in `order.js` says.
+- **No drawn outlines.** Two things drew a dark line round every moulding from across the room, neither of them a joint: the baked shade, down
+  to 0.12 in a quirk 5 mm wide, and the normals of faces thinner than a pixel, turned up or down. `fine` now lifts the shade as pale stone does
+  (light goes from face to face), and where a pixel is wider than 4 to 14 mm it takes the moulding's middle tone and turns its normal 85 % of the
+  way to the wall it is laid on (`sbFace`, `rig.js`). The great entablature and the carving keep theirs. A tint browner than 1.2 stays as dark as it is painted.
+- **The skirting past a bay's jamb** runs on to the pilaster: its die stops at 0.295 m, under what a body meets, and its cap is cut 1.5 mm deep
+  with the shade of the full one (`DIE`, `DADO`). A face even a millimetre inside the 5 m mouth from 0.3 m up takes 5 cm of floor; the bays' walls stand 4 mm back so the cap shows.
 - **`fine(material)`** goes round every material the order is drawn in. A moulding across the room is thinner than a pixel, and the
   shade and normal carried on past such a triangle's corners came out as dots of black and white along every line; read at the
   covered part of the pixel (`centroid`), they do not.
@@ -945,11 +951,31 @@ builder's limits are at the top of `scripts/build-village-models.mjs`: the first
 ## Stone, floor and light
 
 **Stone.** `rig.stone(css, o)` draws every stone, and bronze and wood if asked. `o.finish` names what it is made of:
-`travertine` (a pale colour's default), `basalt` (a dark one's), `marble`, `granite`, `plaster` (the dome's), `bronze`,
-`wood`; `FINISH` in `rig.js` has each one's numbers. The grain is `stone.webp`, four small maps in one texture's channels,
-read in world space, so geometry needs no UVs. `o.upright` runs a grain up the piece. The room's own big faces (`o.grain` or
-`o.joints`) also take stains, water runs and dust at the foot (`o.age`), and `o.footAo` gives a pier the wall's bed joints
-(`o.beds`). Horizontal faces over 3.9 m, and the door's sill, are jointed as slabs. Every pattern fades where a pixel covers more than it.
+`cut` (the room's own faces, both registers), `travertine` (a pale prop's default), `basalt` (a dark one's), `marble`,
+`plaster` (the dome's); `FINISH` in `rig.js` has each one's numbers. The grain is `stone.webp`, four small maps in one texture's
+channels, read in world space, so geometry needs no UVs. The room's own big faces (`o.grain` or `o.joints`) also take stains, water
+runs, and dirt along the floor (`o.age`). Horizontal faces over 3.9 m, and the door's sill, are jointed as slabs. Every pattern
+fades where a pixel covers more than it.
+
+**The walls are laid, piece by piece.** `SURFACE` in `rig.js` works out for each spot which piece it is in (`id`), and how far from
+that piece's edges (`e`); one stretch of code then gives every piece its own tone, its own place and turn in the maps, a joint
+3 mm wide and here and there a chip. So a new way of laying needs an `id` and an `e`, nothing else.
+
+- The drum (`joints: 'wall'`): a rail under the panels to 0.58 m, slabs as tall as the panels to 2.86 m and to the string course, and
+  courses of 1.26 by 1.70 m over it. No bond pattern where a visitor stands: at that size it read as tile.
+- A bay (`'plane'`): slabs 1.25 m wide from the skirting to the vault, two to a block, mirrored.
+- The order (`laid`): the plinth in base, die and cap, in lengths of 1.34 m, the die's joints between the others'; the string course
+  1.06 m, the bays' skirting 0.875 m, the great entablature 1.28 m; a window's case in lengths up each side, mitred. No joint is drawn
+  through a capital, a pilaster's foot or the lintels, and a panel's frame has its four sides a tone apart (`frame` in `mould.js`).
+- The grey veins, cracks and scuffs are out of `floor.webp`, the floor's own maps, so they cost no download.
+
+**The coloured marbles** (`marble.js`) are cut out of the floor's maps too: giallo antico, broken into pieces and the pieces broken again
+(`mbCells`); pavonazzetto; porphyry; serpentine; and the shafts' own, one block to a shaft. Which one a face is of goes by the hue of
+its tint, since `order.js` and `openings.mjs` paint them all with one material: `ROSE` (red over blue 1.16) is giallo or pavonazzetto turn
+about, `GREY` (0.96) porphyry or serpentine pier by pier, `PORPHYRY` (1.43) porphyry, `DEEP` (1.24) serpentine, no tint giallo on the drum and
+pavonazzetto in a bay. **A new tint has to fall in one of those.** Each panel is a slab of its own; a bay's side is two leaves of one
+block. After hours they are dark, with dark veins and one or two pale seams that wander: a seam is a line `y + bend(x, y)`, and `bend`
+rises by less than `y` does, so it never closes into a ring (keep the sum of its amplitudes times 1.5 times their frequencies under 1).
 
 **The dome** has more than that (`dome.js`, which `rig.js` takes in as `DOME_AGE` for whatever carries the aurora, `o.halo2`: the
 dome and the ring at the oculus). The lifts it was poured in are 0.62 m high, sixteen lengths to a lift, each its own tone; water has run
@@ -1025,7 +1051,7 @@ Last measured values, by the orchestrator on the final production build (`implem
 |---|---|---|
 | Initial JS growth over master | 4 kB gzip | +3.1 kB (140,532 B against 137,395 B) |
 | CSS growth over master | 12 kB | +11.1 kB raw (main CSS 119,418 B) |
-| World chunks (three, engine, stations, loader, walk) | 290 kB gzip (raised from 270 kB on 2026-12-23 for the room's third round, on the owner's word that more may be spent; from 260 kB on 2026-12-20 for the relit room; not checked by the build) | 269.4 kB (269,445 B by gzip -9, 2026-12-23: three 153,748, engine and stations 97,982, loader 3,919, walk 13,796); the room's lazy chunks beside them: paving 9,246, openings 2,477 |
+| World chunks (three, engine, stations, loader, walk) | 290 kB gzip (raised from 270 kB on 2026-12-23 for the room's third round, on the owner's word that more may be spent; from 260 kB on 2026-12-20 for the relit room; not checked by the build) | 273.4 kB (273,449 B by gzip -9, 2026-12-23, the walls' lane alone: three 153,748, engine and stations 101,987, loader 3,918, walk 13,796); the room's lazy chunks beside them: paving 11,396, openings 2,477 |
 | Night frame, document mode | 16.7 ms p95, under 400 draw calls | **missed by 0.1 ms**: frame interval p95 16.8 ms (median 8.3); render with a forced GPU sync p95 20.1 ms; at most 235 draw calls. It holds 60 fps and drops some 120 Hz frames. |
 | Day frame | 16.7 ms p95 | frame interval p95 9.5 ms, render p95 8.8 ms; at most 212 draw calls |
 | Walk mode frame | 16.7 ms p95 | p95 9.0 to 9.9 ms walking, dragging and gliding; one long task of 119 ms at entry |

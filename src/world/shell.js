@@ -275,8 +275,8 @@ export function buildShell(ctx) {
   const grain = L.grain;
   const footAo = L.footAo;
   const wallMat = stone(p.stone.wall, { side: THREE.BackSide, joints: 'wall', jointDepth: L.joints, course: 1.26, block: (Math.PI * 2 * R) / 48, grain, footAo, halo: { color: violet, strength: L.halo, height: L.haloHeight } });
-  // The bays' walls are flat: their blocks are laid along each face (joints 'plane'), in courses of
-  // ashlar a third the drum's, so a close frame reads cut stone, not a stretched grid. By night a
+  // The bays' walls are flat: each face (joints 'plane') is upright slabs 1.25 m wide from the skirting to the
+  // vault, in pairs sawn from one block and opened like a book, more veined than the drum's. By night a
   // faint warm light from the room reaches in over the violet rising from its foot.
   const bayMat = stone(p.stone.bay, { side: THREE.DoubleSide, joints: 'plane', jointDepth: L.joints * 0.75, course: 4.2, block: 1.25, vein: 1.3, grain, footAo, halo: { color: violet, strength: L.halo * 0.9, height: L.haloHeight * 0.7 }, ...(L.bayLiftStrength > 0 ? { lift: { color: L.bayLift, strength: L.bayLiftStrength, from: [0, 6, 0] } } : {}) });
   // By day the wall, the bays and the door get a back: unseen faces a quarter metre behind the
@@ -320,7 +320,7 @@ export function buildShell(ctx) {
   const marbles = { ...orderStone, laid: false, tones, vein: 0, relief: 0, amp: 0.3 };
   const insetMat = marble(tones[0], day ? '#5a5566' : 'oklch(0.44 0.045 288)', day ? 0.78 : 0.5, day ? 0 : 1, { ...marbles, rough: day ? 0.29 : 0.4, env: day ? 1.6 : 1.0 });
   const bare = { ...orderStone, halo: { ...orderStone.halo, strength: L.halo * 0.07 } };     // the door's floor: its normals look down (openings.mjs), where the glow is strongest
-  // The pilasters' shafts are of another stone than their bases and capitals, as the Pantheon's are: honey by day, its bed upright.
+  // The pilasters' shafts are of another stone than their bases and capitals, as the Pantheon's are: a warm veined one, one block to a shaft.
   const shaftMat = marble(tones[4], day ? '#666674' : 'oklch(0.44 0.045 288)', day ? 0.44 : 0.5, day ? 0 : 1, { ...marbles, kind: 4, side: THREE.DoubleSide, rough: day ? 0.34 : 0.42 });
   const bronzeMat = bronze(mode);
   const domeMat = fine(stone(p.stone.dome, { side: THREE.DoubleSide, rough: 0.95, ao: true, shade: true, grain, halo: cove, halo2: aurora }));

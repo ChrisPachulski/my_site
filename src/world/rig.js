@@ -470,12 +470,13 @@ const FINISH = {
   plaster: { map: [0, 0, 0, 1], tile: [2.3, 2.3], amp: 0.6, high: 0.004, rough: 0.95, swing: 0.1 },
 };
 
-// Stone (or bronze, or wood) in a CSS colour. o.finish is a FINISH by name (when absent, travertine for a pale colour and basalt for a dark one); o.amp, o.tile and
-// o.high override its numbers. o.rough, o.env (environment
-// reflection), o.side, o.joints ('wall': coursed blocks round the drum; 'plane': the same on a flat face, along its own
-// x) of o.course by o.block metres, o.jointDepth how dark the joint is; o.beds (metres: the bed joints alone, up to the lintels, for what stands before the
+// Stone in a CSS colour. o.finish is a FINISH by name (when absent, cut for the room's own faces, travertine for a pale prop and
+// basalt for a dark one); o.amp overrides how far its map swings the paint. o.rough, o.env (environment
+// reflection), o.side, o.joints ('wall': the drum's slabs and, over the string course, blocks of o.course by o.block metres;
+// 'plane': a flat face's, upright slabs o.block wide along its own x, in pairs opened like a book), o.vein how grey the marble's veins
+// are, o.laid the order's: its mouldings in lengths, o.jointDepth how dark the joint is; o.beds (metres: the bed joints alone, up to the lintels, for what stands before the
 // coursed wall; 1.6, the wall's own, where there is a footAo); o.wrap ('dome': laid on the dome's own sphere);
-// o.roughVar and o.relief scale the finish's roughness swing and relief; o.lift ({ color, strength, from }: the room's
+// o.relief scales the finish's relief; o.lift ({ color, strength, from }: the room's
 // light reaching in from a point); o.halo ({ color, strength, height, base }: light that rises from the foot of the
 // surface, as the site's panels are lit from underneath); o.halo2 ({ color, strength, height, top }: light that falls
 // from a height, the aurora on the oculus); o.grain (over 0: the big faces of the room, which also take the stains and
