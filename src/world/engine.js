@@ -573,7 +573,7 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
   // has no edge, and the soft grid has it (shade.js). In the shadow map, which knows a point of light, they would cut it out in black.
   const hung = [];
   const at = new THREE.Box3();
-  for (const g of [shell.parts.gallery, shell.parts.rail, groups.resume]) g.traverse((o) => { if (o.isMesh && o.visible && at.setFromObject(o).min.y > 3) hung.push(o); });
+  for (const g of [shell.parts.gallery, shell.parts.rail, groups.resume]) g.traverse((o) => { if (o.isMesh && o.visible && (g === shell.parts.rail || at.setFromObject(o).min.y > 3)) hung.push(o); });   // and the stair's thin rails, which it could only speckle
   shell.parts.order.traverse((o) => {                                 // its consoles, which the order carves
     if (!o.isMesh) return;
     const b = o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox);

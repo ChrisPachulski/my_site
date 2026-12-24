@@ -105,6 +105,18 @@ export function buildLights(ctx, overrides = {}) {
     sun.shadow.normalBias = 0.06;
     group.add(sun, sun.target);
     list.push({ station: 'sky', light: sun });
+    // The town takes the sun's own strength from this light, so what the pool in here has over it comes from a beam of its own: a
+    // cone from far up the sun's way that passes the oculus and falls whole on the paving.
+    const land = sunHit(SUN).point;
+    const far = 240;                                                 // so far that it hardly spreads on its way down
+    const eye = new THREE.Vector3(0, OC.y, 0);
+    const run = far + eye.distanceTo(land);
+    const beam = new THREE.SpotLight(color('#fff0d6'), L.beam * run * run, 0, Math.atan((OC.radius * 0.96 * SUN.y) / far), 0.1, 2);
+    beam.position.copy(eye).addScaledVector(SUN, far);
+    beam.target.position.copy(land);
+    beam.name = 'sun-beam';
+    group.add(beam, beam.target);
+    list.push({ station: 'sky', light: beam });
     // The bounce: a warm point light a little off where the disc lands, toward the room's centre,
     // standing in for the light the sunlit stone throws back into the room.
     const hit = sunHit(SUN);

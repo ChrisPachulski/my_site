@@ -301,7 +301,7 @@ function sources({ inBay, out3, put, day, night }) {
   behind(45, -1.0, 1.0, 0.8, 2.6, -2.2, '#1fd8e0', 0.5);
   behind(135, -0.8, 0.8, 0.6, 2.2, -2.0, '#a45cff', 0.5);
   // The violet line at the wall's foot and its shine on the polished floor: what comes up from it holds the undersides overhead.
-  for (let i = 0; i < 64; i += 1) { const a = ((i + 0.5) / 64) * 2 * Math.PI; put(night, [Math.sin(a) * 11.9, 0.06, -Math.cos(a) * 11.9], [0, 1, 0], '#9a63ff', 0.05); }
+  for (let i = 0; i < 64; i += 1) { const a = ((i + 0.5) / 64) * 2 * Math.PI; put(night, [Math.sin(a) * 11.9, 0.06, -Math.cos(a) * 11.9], [0, 1, 0], '#9a63ff', 0.03); }
   // The windows' aurora, each its own mixture, from sill to head.
   const sky = ['#b44cff', '#2fd9d2', '#ff4fb4', '#8f5cff'];
   for (let w = 0; w < 8; w += 1) for (let j = 0; j < 24; j += 1) {
