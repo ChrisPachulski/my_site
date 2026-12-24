@@ -136,7 +136,7 @@ def save_under(strip: Image.Image, out: str, limit: int) -> tuple[int, int]:
 
 ############### Build ###############
 fields = {
-    "net": breccia(1.7, NET, 0.030, 0.0012, 100),
+    "net": breccia(1.7, NET, 0.030, 0.0012, 140),
     "run": breccia(4.5, RUN, 0.030, 0.0010, 300),
     "crystals": crystals(5200, 900),
     "wear": wear(1200),

@@ -215,9 +215,9 @@ const PAVING = (o) => `
       float drift = sbF2(T * lay * vec2(1.6, 4.0) + id + 30.0);                                        ${'' /* along its length a vein swells, thins out, and changes from blue to brown */}
       float cut = 0.30 * (0.5 - drift) + mix(0.34, 0.54, n3 * n3) + (r < ${f(PAVE.field)} ? 0.13 : 0.0);
       float wide = smoothstep(cut - w, cut + w, v); float hair = smoothstep(cut - 0.16 - w, cut - 0.10 + w, v); float core = smoothstep(cut + 0.10, cut + 0.36, v);
-      float haze = sbF2(T * lay * vec2(1.3, 3.0) + id);
+      vec2 bedded = T * lay; float haze = sbF2(T * lay * vec2(1.3, 3.0) + id);
       ${'' /* A break is filled with crushed stone: paler and darker by the grain. */}
-      float fill = 0.62 + 0.50 * sbN2(lay * 34.0 + id) + (0.34 * (sbN2(lay * 150.0) - 0.5)) * near + 0.8 * g;
+      float fill = 0.44 + 0.62 * sbN2(lay * 34.0 + id) + 0.30 * sbN2(bedded * vec2(26.0, 90.0)) + (0.34 * (sbN2(lay * 150.0) - 0.5)) * near + 0.8 * g;
       tone *= 1.0 + 0.07 * (sbN2(lay * 260.0 + 7.0) - 0.5) * near;
       if (day) {
         tone *= 0.95 * (1.0 + 0.34 * g) * mix(vec3(0.74, 0.745, 0.765), vec3(1.05, 1.03, 0.995), smoothstep(0.24, 0.60, haze));
@@ -225,9 +225,9 @@ const PAVING = (o) => `
         float ochre = smoothstep(0.19, 0.36, soak) * smoothstep(0.34, 0.58, sbF2(lay * 2.3 + id)) * (0.35 + 0.65 * n2);
         tone = mix(tone, tone * vec3(0.93, 0.76, 0.50), 0.80 * ochre * (0.45 + 0.55 * near_));
         tone = mix(tone, mix(tone, pvTone[4], 0.62) * vec3(0.98, 0.99, 1.04), (0.20 * smoothstep(0.22, 0.48, soak) + 0.42 * near_ * smoothstep(0.62, 0.36, drift)));
-        vec3 blood = mix(pvTone[4], pvTone[4] * vec3(1.45, 1.0, 0.62), smoothstep(0.42, 0.62, drift) * n4);
+        vec3 blood = mix(pvTone[4], pvTone[4] * vec3(1.42, 0.98, 0.58), smoothstep(0.42, 0.62, drift) * (0.35 + 0.65 * n4));
         tone = mix(tone, mix(blood, tone, 0.40), 0.40 * hair);
-        tone = mix(tone, blood * mix(vec3(1.25, 1.25, 1.36), vec3(0.46, 0.46, 0.55), core) * fill, wide * pvVein * (0.52 + 0.48 * smoothstep(0.62, 0.42, drift)));
+        tone = mix(tone, blood * mix(vec3(1.25, 1.25, 1.36), vec3(0.46, 0.46, 0.55), core) * fill, wide * pvVein * (0.66 + 0.34 * smoothstep(0.62, 0.42, drift)));
       } else {
         ${'' /* After hours the body is dark and the breaks are pale: thin, sharp and few, or they read as light on water. */}
         tone *= (1.0 + 0.55 * g) * mix(0.80, 1.36, smoothstep(0.25, 0.68, haze)) * (0.74 + 0.52 * n4) * (1.0 - 0.30 * smoothstep(0.22, 0.45, soak));
@@ -311,7 +311,7 @@ const PAVING = (o) => `
 
 // After hours everything that falls on the floor is blue or violet, and a stone of a sober colour comes out as one of those: the
 // four are told apart by more colour than they show. Marble, giallo, porphyry, granite, and a vein.
-const NIGHT = ['oklch(0.385 0.012 275)', 'oklch(0.445 0.062 74)', 'oklch(0.285 0.072 14)', 'oklch(0.335 0.014 235)', 'oklch(0.56 0.03 285)'];
+const NIGHT = ['oklch(0.385 0.012 275)', 'oklch(0.43 0.054 76)', 'oklch(0.262 0.050 28)', 'oklch(0.335 0.014 235)', 'oklch(0.56 0.03 285)'];
 
 // p: the register's palette. o: the room's sizes (shell.js) and mask, the seal and the graph in one channel.
 export function pavingMaterial(p, mode, o) {
