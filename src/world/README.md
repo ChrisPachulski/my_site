@@ -25,6 +25,8 @@ below. This file describes what is in the code.
 | `src/world/marble.js`, `bronze.js` | The order's second stone and its metal. |
 | `src/world/paving.js`, `mirror.js` | The floor: its coloured stones, what shades it, and what its polish gives back (see [Stone, floor and light](#stone-floor-and-light)). A chunk of its own, loaded with the room's fonts. |
 | `src/world/stone.webp`, `scripts/room-stone-maps.py` | The four stone maps every surface of the room reads, and the script that makes them from CC0 scans. |
+| `src/world/floor.webp`, `scripts/room-floor-maps.py` | The floor's own four maps (veins in a net, veins in a run, crystals, wear), and the script that draws them from numbers. |
+| `src/world/dome.js` | The dome's age: lifts, streaks, patches and soot, over the dome and the ring at the oculus. In the floor's chunk. |
 | `src/world/sky.js`, `lights.js`, `glow.js` | The sky through the oculus and slits, the lights per mode (one hero light per station, one that lights each bay's own stone, and the oculus's), selective bloom. |
 | `src/world/stations/` | One module per station; `index.js` imports them all and checks the contract. `_cardface.js` draws the site's card (face and back) for the card, contact and table stations; `_made.js` gives the furniture its material, models and shade ([Modelled props](#modelled-props)). |
 | `src/world/world.css` | The page over the room: the split layout, the scrims, the hand-over of the page's hero and contact cards to the room's. Loaded with the page. |
@@ -949,15 +951,34 @@ read in world space, so geometry needs no UVs. `o.upright` runs a grain up the p
 `o.joints`) also take stains, water runs and dust at the foot (`o.age`), and `o.footAo` gives a pier the wall's bed joints
 (`o.beds`). Horizontal faces over 3.9 m, and the door's sill, are jointed as slabs. Every pattern fades where a pixel covers more than it.
 
-**The floor** is worked out from where a spot is (`paving.js`): no picture of its own, and the bays' floors are the same
-material. Its stones and their polish are `stone.paving` in `palette.js`. Three things are made when a register is built (`mirror.js`):
+**The dome** has more than that (`dome.js`, which `rig.js` takes in as `DOME_AGE` for whatever carries the aurora, `o.halo2`: the
+dome and the ring at the oculus). The lifts it was poured in are 0.62 m high, sixteen lengths to a lift, each its own tone; water has run
+down from the oculus, soot lies low, and here and there a metre or two is a patch in another mix. A coffer has a stain of its own, or the stains lie over ribs and recesses like a sheet. What turns with the bearing is read
+off the direction (`way`), never off the angle, or a seam shows at the south.
+
+**The floor**: which stone lies where is worked out from where a spot is (`paving.js`), and the bays' floors are the same material. What
+is in the stones is `floor.webp`, four maps of 1024 px in one texture's channels, about 2 m of marble a tile:
+
+- Two are veins, broken in a net or drawn out in a run. A vein is kept as how deep inside it a spot is, a half at its edge, and the shader
+  cuts it (`cut`), so its edge is sharp at any distance, and one map gives busy slabs and quiet ones. Each slab reads its own place in
+  the map, turned its own way; some of the squares are two leaves opened like a book. Along its length a vein swells, thins and turns from blue to brown, and stains the
+  stone beside it grey or ochre (the same map read blurred).
+- One is porphyry's crystals, read at 0.40 m a tile and again at 1.9 m for lumps of an older rock; the granite reads it too, under two sizes of
+  `stone.webp`'s granite.
+- One is wear: cracks (over 0.7), scuffs and pits (under 0.34). Four marble slabs in ten may carry a crack, one in five of the red and grey, half of them mended in brown; about one square or
+  disc in four has a piece let in.
+- By night the marble is dark and its veins pale for part of their length and dark for the rest: pale all along, they read as light on water.
+
+Its colours and polish are `stone.paving` in `palette.js`. Each slab takes the polish its own way and is duller where feet go. By day the
+floor gives back twice what stone would, since pale walls on pale stone hardly show; by night what has no colour gives less, or a page of
+white words is a pale block on the floor. Three things are made when a register is built (`mirror.js`):
 
 - `contactMap`: 1024 square, one channel: how much broad light reaches each spot past what stands on the floor or hangs under 1.5 m.
 - `shadeCoffers`: each corner of a coffer shaded by how near under the coffer's upper lip it is.
 - `createMirror`: the room seen from the middle of its floor, four sides and up, and the card, in one picture. A mirrored ray is met
   with the drum, a bay or the dome, and what is there is looked up. The pictures are drawn on the canvas in the task of the
   first frame, which is then drawn over them: drawn to a target, three would compile every material a second time. What stands on
-  the open floor (the table) is not in them, and a station that changes later is shown as it was.
+  the open floor (the table) is not in them, a sign the page has hidden (`docHide`) is, and a station that changes later is shown as it was.
 
 **Light.** Most of what models the room is one spot light in the oculus (`light.sky` in `palette.js`), in both registers. Its shadow map
 (1536 square, 33 mm a texel on the wall) holds everything solid and is drawn once (`shadeSky`); what moves later throws no shade
