@@ -3,7 +3,7 @@
 // the floor's own four maps (rig.js FLOOR_MAPS: veins in a net, veins in a run, crystals, wear) and a polish.
 //
 // Which marble a face is of goes by its paint: a tint's hue says so (order.js and openings.mjs have the tints), and in the plain
-// panels, where they are. A slab reads its own place in the maps, turned its own way; the two tall panels of a pier are the
+// panels, where they are. A slab reads its own place in the maps, turned its own way; a bay's side is two
 // leaves of one block, opened like a book.
 import { stone, color, FLOOR_MAPS } from './rig.js';
 import { fine, patched } from './mould.js';
@@ -40,12 +40,12 @@ const VEINS = `
     float o = mod(a + 3.2, 45.0); under = 1.0 + step(6.4, o) + step(13.8, o) + step(18.6, o) + step(22.2, o) + step(29.2, o) + step(33.0, o) + step(37.6, o);
     id = r < 13.05 ? mod(floor((a + 3.2) / 45.0), 8.0) * 9.0 + under + 500.0 : floor((w.x + 2.27) / 1.48) + 5.0 * step(17.35, w.z) + 600.0;
   }
-  if (mbKind < 0.0 && !level && (r > 13.05 || zone < 0.5)) {
+  if (mbKind < 0.0 && !level && r > 13.05) {
     vec2 s = vec2(cos(bay * 0.7853982), sin(bay * 0.7853982));
-    bool side = r > 13.05 && abs(dot(way, s)) < 0.5; bool door = abs(bay) > 3.5;
+    bool side = abs(dot(way, s)) < 0.5; bool door = abs(bay) > 3.5;
     if (side) { way = vec2(s.y, -s.x); p.x = dot(w.xz, way) - (door ? 14.247 : 14.617); dx.x = dot(wx.xz, way); dy.x = dot(wy.xz, way); if (!door) joint = sbLineAt(abs(p.x), 0.0012, px); }
-    else p.x = r > 13.05 ? dot(w.xz, s) + 3.0 : (a - pier * 45.0 - 22.5) * 0.22689;
-    id = side ? mod(bay, 8.0) * 11.0 + 700.0 + step(0.0, c) : r > 13.05 ? bay + 800.0 : mod(pier, 8.0) + 300.0;
+    else p.x = dot(w.xz, s) + 3.0;
+    id = side ? mod(bay, 8.0) * 11.0 + 700.0 + step(0.0, c) : bay + 800.0;
     if (p.x < 0.0) { p.x = -p.x; dx.x = -dx.x; dy.x = -dy.x; }
   }
   ${'' /* 0 pavonazzetto, 1 giallo antico, 2 porphyry, 3 serpentine, 4 a shaft's; shade is the tint's, taken out. */}
@@ -58,7 +58,7 @@ const VEINS = `
     else if (hue > 1.08) { kind = level ? step(13.05, r) : mod(floor(abs(c) / 12.9) + bay, 2.0) < 0.5 ? 1.0 : 0.0; shade /= 0.85; }
     else if (hue < 0.985) { kind = level ? (under < 1.5 ? 2.0 : 3.0) : mod(r > 13.05 ? bay : pier, 2.0) < 0.5 ? 2.0 : 3.0; shade /= 0.74; }
   }
-  if (kind > 3.5 && kind < 4.5) { id = mod(bay, 8.0) * 13.0 + 900.0 + 5.0 * step(0.0, c); joint = 0.7 * sbLineAt(abs(w.y - 1.6 - fract(id * 0.37) * 1.2), 0.0012, px); shade = pow(vColor.g, 1.5); }
+  if (kind > 3.5 && kind < 4.5) { id = mod(bay, 8.0) * 13.0 + 900.0 + 5.0 * step(0.0, c); p += 0.6 * dot(w.xz, vec2(sin(bay * 0.7853982), -cos(bay * 0.7853982))); joint = 0.7 * sbLineAt(abs(w.y - 1.6 - fract(id * 0.37) * 1.2), 0.0012, px); shade = pow(vColor.g, 1.5); }
   float n1 = sbH2(vec2(id, 3.0)); float n2 = fract(n1 * 57.31); float n3 = fract(n1 * 191.7); float n4 = fract(n1 * 733.1);
   float g = sbMap(vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 0.3, 0.7), p / 1.1 + n3 * 5.0, dx / 1.1, dy / 1.1, 0.0);
   vec3 tone = mbTone[int(min(kind, 4.0) + 0.5)];
@@ -85,13 +85,13 @@ const VEINS = `
     } else if (kind > 0.5 && kind < 1.5) {
       ${'' /* Giallo antico: ochre, cream where it is bleached, broken by rust and a little purple. */}
       vec2 l = T * p * size * 1.15; vec2 q = l + 0.09 * vec2(sbN2(l * 5.0 + id), sbN2(l * 5.0 + id + 40.0)) + 0.022 * vec2(sbN2(l * 23.0), sbN2(l * 23.0 + 9.0));
-      vec3 big = mbCells(q / vec2(0.30, 0.19) + id * 3.0); vec3 small = mbCells(q / vec2(0.105, 0.075) + id * 5.0);
+      q *= 0.75 + 0.7 * n4; vec3 big = mbCells(q / vec2(0.30, 0.19) + id * 3.0); vec3 small = mbCells(q / vec2(0.105, 0.075) + id * 5.0);
       bool crushed = fract(big.z * 7.0) > 0.45; float one = crushed ? fract(big.z * 0.6 + small.z) : big.z;                  ${'' /* some of the pieces are broken again */}
       float wide = mix(0.0010, 0.0075, pow(sbN2(l * 3.3 + id + 60.0), 2.0)); float soft = 0.6 * px + 0.0006;
       float seam = 1.0 - smoothstep(wide - soft, wide + soft, big.x * 0.19); float hair = crushed ? 1.0 - smoothstep(0.0009 - soft, 0.0011 + soft, small.x * 0.075) : 0.0;
       tone *= (1.0 + 0.55 * g) * (0.93 + 0.14 * fract(one * 13.0));
-      float pale = smoothstep(0.34, 0.72, sbF2(l * vec2(1.1, 2.4) + id) + 0.26 * (fract(one * 5.0) - 0.5) + 0.3 * (n1 - 0.5));      ${'' /* bleached in clouds, piece by piece */}
-      tone = mix(tone, mbTone[0] * vec3(1.02, 0.94, 0.79), 0.74 * pale); tone *= mix(vec3(1.0), vec3(0.97, 0.87, 0.74), step(0.80, fract(one * 31.0)));
+      float pale = smoothstep(0.34, 0.72, sbF2(l * vec2(1.1, 2.4) + id) + 0.26 * (fract(one * 5.0) - 0.5) + 0.5 * (n1 - 0.5));      ${'' /* bleached in clouds, piece by piece */}
+      tone = mix(tone, mbTone[0] * vec3(1.02, 0.94, 0.79), 0.74 * pale);
       tone = mix(tone, tone * vec3(0.55, 0.38, 0.30), (0.45 + 0.55 * near) * min(1.0, 0.85 * seam * (0.35 + 0.65 * sbN2(l * 6.0 + 7.0)) + 0.40 * hair + 0.45 * smoothstep(0.40 - wd, 0.46 + wd, m.r + grain)));
     } else {
       ${'' /* Pavonazzetto: a pale body broken up and drawn out, violet and grey in the breaks, ochre soaked in beside them. */}
@@ -110,14 +110,14 @@ const VEINS = `
       ${'' /* and goes faint along its length, in its own places. */}
       float lean = (n3 < 0.5 ? -1.0 : 1.0) * (0.25 + 0.85 * n1); vec2 f = mat2(cos(lean), -sin(lean), sin(lean), cos(lean)) * p + vec2(n1 * 7.0, n3 * 5.0);
       float bend = 0.16 * sbN2(f * 1.3 + 9.0) + 0.05 * sbN2(f * 3.7 + 9.0) + 0.012 * sbN2(f * 9.0 + 5.0);
-      float every = 1.5 + 1.1 * n2; float s = (f.y + bend) * every;
-      float along = smoothstep(0.34, 0.66, sbN2(vec2(f.x * 1.7, floor(s) * 7.3 + 2.5)));
+      float every = 0.8 + 0.9 * n2; float s = (f.y + bend) * every;
+      float along = smoothstep(0.42, 0.72, sbN2(vec2(f.x * 1.7, floor(s) * 7.3 + 2.5)));
       float da = abs(fract(s) - 0.5) / every; float girth = sbN2(f * 4.1 + 13.0);
       float v = (0.05 + 0.75 * along) * (0.25 + 0.75 * girth) * (1.0 - smoothstep(0.0005, 0.0012 + 0.0085 * girth * along + px * 0.6, da));
       tone = mix(tone, mbVein, min(v, 1.0) * mbDepth);
     }
   }
-  tone *= mix(vec3(1.025, 1.0, 0.96), vec3(0.98, 1.0, 1.03), n3) * (0.93 + 0.14 * n1) * (1.0 - 0.6 * joint);
+  tone *= mix(vec3(1.025, 1.0, 0.96), vec3(0.98, 1.0, 1.03), n3) * (0.88 + 0.24 * n1) * (1.0 - 0.6 * joint);
   if (mbKind > 4.5) tone *= tint / max(tint.g, 1e-3);
   diffuseColor.rgb = tone * shade * sbK;
   sbK *= clamp(tone / mbTone[0], 0.0, 1.5);                                                          ${'' /* what glows at its foot shows its veins, and glows less in a darker stone */}

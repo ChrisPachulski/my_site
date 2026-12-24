@@ -598,11 +598,11 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     float chip = (0.0028 * smoothstep(0.66, 0.85, rag) + 0.009 * smoothstep(0.84, 0.97, sbN2(u * 6.7 + own)) * smoothstep(0.35, 0.6, rag)) * near;
     sbEdge = sbLineAt(max(d, 0.0), 0.0016, px);
     sbK *= (1.0 - sbJoint * 2.6 * sbEdge) * (1.0 - sbJoint * 0.9 * exp(-max(d, 0.0) / 0.028) * mid);
-    sbK *= 1.0 + (sbTone + 0.12 * sbLaid) * (id - 0.5);
+    sbK *= 1.0 + (w > 0.0 ? sbTone + 0.12 * sbLaid : 0.1) * (id - 0.5);
     sbK *= mix(vec3(1.022, 1.0, 0.965), vec3(0.982, 1.0, 1.03), fract(id * 5.3));                ${'' /* no two blocks from one bed */}
     lip = 0.006 * smoothstep(0.0, 0.012, d) + 0.004 * smoothstep(-0.003, 0.003, d - chip);
   }
-  sbSlope += near * vec2(dFdx(lip), dFdy(lip));                       ${'' /* out here: a slope taken inside the branch broke the joints into dashes */}
+  sbSlope += (1.0 - smoothstep(0.0007, 0.0018, px)) * vec2(dFdx(lip), dFdy(lip));                       ${'' /* out here: a slope taken inside the branch broke the joints into dashes */}
   vec2 u0 = u;                                                      ${'' /* what lies on the stone, not in it, does not turn with it */}
   if (turn != 0.0) { mat2 T = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)); u = T * u; ux = T * ux; uy = T * uy; }      ${'' /* a block is laid with its bed any way up */}
   vec2 m = u / sbTile; vec2 mx = ux / sbTile; vec2 my = uy / sbTile;
@@ -614,7 +614,7 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     ${'' /* map's fourth part is wear: scuffs, where feet and brooms reach. */}
     const vec2 per = vec2(0.42, 0.62); vec2 at = u * per + own; vec2 ax = ux * per; vec2 ay = uy * per;
     vec4 v = textureGrad(sbVeins, at, ax, ay); float soak = textureLod(sbVeins, at, 5.0).g;
-    float some = sbF2(u * 0.9 + own) + 0.5 * (fract(id * 41.3) - 0.5); w = 0.05 + 85.0 * max(length(ax), length(ay));
+    float some = sbF2(u * 0.9 + own) + (sbWrap > 1.5 ? 0.2 : 0.5 * (fract(id * 41.3) - 0.5)); w = 0.05 + 85.0 * max(length(ax), length(ay));
     float vein = smoothstep(0.40 - w, 0.46 + w, v.g) * smoothstep(0.40, 0.80, some);
     sbK *= mix(vec3(1.0), vec3(0.68, 0.70, 0.74), sbVein * vein) * mix(vec3(1.0), vec3(0.84, 0.86, 0.89), sbVein * smoothstep(0.16, 0.42, soak) * smoothstep(0.3, 0.6, some));
     float kick = textureGrad(sbVeins, u0 * 2.4 * per + own.yx, ax * 2.4, ay * 2.4).a;
@@ -633,7 +633,7 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
         float run = sbN2(vec2(at * 3.4, u0.y * 0.16)) * 0.55 + sbN2(vec2(at * 12.0, u0.y * 0.35)) * 0.30 + 0.15 * sbN2(u0 * vec2(23.0, 5.0));
         sbK *= 1.0 - 0.42 * sbAge * smoothstep(0.46, 0.82, run) * wet;
       }
-      if (q.y < 1.2) sbK *= mix(vec3(1.0), vec3(0.36, 0.30, 0.24), min(1.0, sbAge * (1.2 * exp(-max(q.y, 0.0) / 0.16) * (0.3 + sbN2(u0 * vec2(2.3, 7.0))) + 1.7 * exp(-max(q.y, 0.0) / (0.016 + 0.10 * pow(sbN2(u0 * 3.1 + 40.0), 2.0) + 0.012 * sbN2(u0 * 27.0))))));
+      if (q.y < 1.2) sbK *= mix(vec3(1.0), vec3(0.27, 0.22, 0.17), min(1.0, sbAge * (1.2 * exp(-max(q.y, 0.0) / 0.16) * (0.3 + sbN2(u0 * vec2(2.3, 7.0))) + 1.7 * exp(-max(q.y, 0.0) / (0.022 + 0.12 * pow(sbN2(u0 * 3.1 + 40.0), 2.0) + 0.012 * sbN2(u0 * 27.0))))));
     }
   }
   sbK *= mix(sbFoot, 1.0, smoothstep(0.0, 1.1, q.y));
