@@ -461,26 +461,31 @@ export const SURFACE = `
       ${'' /* The way line (index.js wayLine()): plates let into the paving, each its own tone, a rubbed field between two cut lines, a bead down either edge */}
       ${'' /* that catches what light there is, two countersunk screws at each end; dark only where a cloth does not reach, at the joints and the edges. After hours */}
       ${'' /* the light is in the field. A plate knows its place on itself; a cast corner is square, and the ring's plates, told by their length, are bent. */}
-      vec2 o = vVlOwn.xy; vec2 h = vVlOwn.zw; float turn_ = atan(q.x, q.z - 55.0) * 4.45634; bool bent = abs(h.y - 0.65) < 0.004; bool corner = abs(h.y - h.x) < 0.002;
-      float off_ = bent ? length(q.xz - vec2(0.0, 55.0)) - 5.4 : corner ? max(o.x, o.y) : o.x; float x = abs(off_); float rim = h.x - x;
-      float at = bent ? (0.5 - abs(fract(turn_) - 0.5)) * 1.2118 : corner ? h.x + min(o.x, o.y) : h.y - abs(o.y);
+      vec2 o = vVlOwn.xy; vec2 h = vVlOwn.zw; float turn_ = atan(q.x, q.z - 55.0) * 4.45634; bool bent = abs(h.y - 0.65) < 0.004; float more = h.y - h.x; bool corner = abs(more) < 0.002; bool meets = more > 0.002 && more < 0.010;
+      float off_ = bent ? length(q.xz - vec2(0.0, 55.0)) - 5.4 : corner ? max(o.x, o.y) : o.x; vec2 a_ = abs(o); bool opens = bent && off_ > 0.0 && abs(q.x) < h.x;      ${'' /* where branches leave it the field runs on into theirs, and the beads turn the corner */}
+      if (opens) off_ = min(off_, abs(q.x)); if (meets && (more > 0.006 || o.x > 0.0)) off_ = min(a_.x, a_.y);
+      float x = abs(off_); float rim = h.x - x;
+      float at = bent ? (opens ? 5.4 + h.x - length(q.xz - vec2(0.0, 55.0)) : abs(fract(turn_) - 0.5) * 1.2118) : corner ? h.x + min(o.x, o.y) : meets ? min(h.y - a_.y, more > 0.006 ? h.x - a_.x : h.x - o.x) : h.y - a_.y;
       float ln = (bent ? turn_ * 1.2118 : o.y) + vVlSeed.x * 60.0; float plate = vVlSeed.x;
       vec3 over_ = cross(qy, wn) * dFdx(off_) + cross(wn, qx) * dFdy(off_); over_ *= sign(dot(qx, cross(qy, wn))) / max(length(over_), 1e-9); vec3 on_ = cross(wn, over_);
       float bead = (x - 0.092) / 0.010; float round_ = max(1.0 - bead * bead, 0.0); float swell = 2.4 * bead * round_ * (1.0 - smoothstep(0.0016, 0.0055, px));
       float brushed = vlN2(vec2(off_ * 620.0, ln * 2.1)) - 0.5; float broad = vlF2(vec2(off_ * 9.0, ln * 1.3)); float dull = smoothstep(0.42, 0.66, vlF2(vec2(off_ * 17.0, ln * 6.0) + 40.0));      ${'' /* handled, scuffed, and dull again in spots */}
       float pitted = vlMap(vlMapB, VL_ROCK, u / 0.37, ux / 0.37, uy / 0.37); vlRise += 0.0008 * vlLast;
       float seam = 1.0 - smoothstep(0.0012, 0.0026 + px, at); float cutline = max(0.45 * (1.0 - smoothstep(0.0008, 0.0020 + px, abs(x - 0.079))), 1.0 - smoothstep(0.0015, 0.003 + px, rim));
-      vec2 s_ = vec2(at - 0.045, x - 0.050); float to_ = length(s_); float screw = corner || h.y < 0.09 ? 0.0 : max(1.0 - smoothstep(0.0012, 0.003 + px, abs(to_ - 0.010)), (1.0 - smoothstep(0.001, 0.0025 + px, abs(s_.x * 0.8 + s_.y * 0.6))) * step(to_, 0.009));
+      vec2 s_ = vec2(at - 0.045, x - 0.050); float to_ = length(s_); float screw = corner || meets || opens || h.y < 0.09 ? 0.0 : max(1.0 - smoothstep(0.0012, 0.003 + px, abs(to_ - 0.010)), (1.0 - smoothstep(0.001, 0.0025 + px, abs(s_.x * 0.8 + s_.y * 0.6))) * step(to_, 0.009));
       float grime = clamp(exp(-rim / 0.008) + 0.8 * exp(-at / 0.014) + 0.5 * exp(-abs(x - 0.079) / 0.004) + 0.5 * smoothstep(0.62, 0.80, broad), 0.0, 1.0) * mid;
       float rubbed = smoothstep(0.100, 0.040, x) * (0.65 + 0.35 * smoothstep(0.35, 0.65, broad)); rubbed = max(rubbed * (1.0 - 0.45 * dull * mid), 0.9 * round_);
-      k = mix(vec3(0.34, 0.28, 0.23), vec3(0.74, 0.58, 0.40), rubbed) * (0.86 + 0.28 * plate) * (1.0 + 0.55 * pitted) * (1.0 + 0.16 * brushed * fine);
+      k = mix(vec3(0.27, 0.25, 0.20), vec3(0.68, 0.54, 0.33), rubbed) * (0.86 + 0.28 * plate) * (1.0 + 0.55 * pitted) * (1.0 + 0.16 * brushed * fine);
       k = mix(k, vec3(0.34, 0.40, 0.52), 0.62 * grime) * (1.0 - 0.72 * max(max(seam, cutline), screw) * min(1.0, 0.004 / px + 0.3));
       #ifdef VL_DAY
-      vlMetal = mix(vec3(0.34, 0.20, 0.07), vec3(0.80, 0.50, 0.19), rubbed) * (1.0 - 0.75 * grime) * (1.0 - 0.8 * max(seam, cutline)) * (0.90 + 0.2 * plate); vlMirror = 1.0;
+      vlMetal = mix(vec3(0.32, 0.22, 0.09), vec3(0.82, 0.54, 0.19), rubbed) * (1.0 - 0.75 * grime) * (1.0 - 0.8 * max(seam, cutline)) * (0.90 + 0.2 * plate); vlMirror = 1.0;
       vlRipple = over_ * (brushed * 0.018 * fine + (broad - 0.5) * 0.05 + off_ * 0.85 + sign(off_) * swell * 0.75) + on_ * ((vlN2(vec2(ln * 2.3, off_ * 5.0)) - 0.5) * 0.07 + (plate - 0.5) * 0.05); vlTilt = vlRipple * 0.7;
+      #else
+      float shut = smoothstep(0.077, 0.081, x) * wide;                    ${'' /* the light is behind glass in the field, held by the bronze either side of it */}
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.135, 0.12), shut); vlLit *= 1.0 - 0.86 * shut; vlPaint *= mix(1.0, 1.0 - 0.30 * smoothstep(0.030, 0.077, x), wide) * (1.0 - 0.75 * screw);
       #endif
       vlGloss = mix(-0.06, -0.20, rubbed) + 0.2 * grime; hgt = -0.0016 * seam;
-      vlPaint *= (1.0 - 0.72 * smoothstep(0.068, 0.100, x) * wide) * (1.0 - 0.5 * max(seam, cutline) * wide) * (0.80 + 0.32 * vlN2(vec2(ln * 1.3, 2.0)));
+      vlPaint *= (1.0 - 0.6 * seam * wide) * (0.80 + 0.32 * vlN2(vec2(ln * 1.3, 2.0)));
     } else {
       k *= mix(vec3(0.62, 0.86, 0.80), vec3(1.14, 1.04, 0.92), smoothstep(0.34, 0.62, patina));
       k *= 0.84 + 0.32 * vlN2(u * vec2(12.0, 2.0));
@@ -686,13 +691,15 @@ ${ENDS.map((at) => '    if (distance(q.xz, vec2(' + at + ')) < 0.7) o = q.xz - v
     k *= (0.70 + 0.5 * vlF2(q.xz * 5.0)) * (r < star ? vec3(1.5, 1.35, 1.0) : vec3(0.72, 0.86, 0.80));
     if (r > 0.42) {                                                   ${'' /* the rim is the line's own bronze, with a bead round it */}
       float bead = (r - 0.485) / 0.012; float round_ = max(1.0 - bead * bead, 0.0); float swell = 2.4 * bead * round_ * (1.0 - smoothstep(0.0016, 0.0055, px)); float rubbed = max(0.65 * smoothstep(0.03, 0.0, abs(r - 0.45)), 0.9 * round_);
-      diffuseColor.rgb = vlBronze; k = mix(vec3(0.34, 0.28, 0.23), vec3(0.74, 0.58, 0.40), rubbed) * (0.8 + 0.4 * vlF2(q.xz * 7.0));
+      diffuseColor.rgb = vlBronze; k = mix(vec3(0.27, 0.25, 0.20), vec3(0.68, 0.54, 0.33), rubbed) * (0.8 + 0.4 * vlF2(q.xz * 7.0));
       #ifdef VL_DAY
-      vlPaint = vlBronze; vlMetal = mix(vec3(0.34, 0.20, 0.07), vec3(0.80, 0.50, 0.19), rubbed); vlMirror = side ? 0.0 : 1.0; vlRipple = vec3(o.x, 0.0, o.y) / r * (swell * 0.75 + (r - 0.485) * 0.9);
+      vlPaint = vlBronze; vlMetal = mix(vec3(0.32, 0.22, 0.09), vec3(0.82, 0.54, 0.19), rubbed); vlMirror = side ? 0.0 : 1.0; vlRipple = vec3(o.x, 0.0, o.y) / r * (swell * 0.75 + (r - 0.485) * 0.9);
+      #else
+      diffuseColor.rgb = vec3(0.24, 0.135, 0.12); vlLit *= 0.14;
       #endif
     }
     k *= 1.0 - 0.6 * (1.0 - smoothstep(0.004, 0.008 + px, cutline)) * wide;
-    vlPaint *= (r < star ? 1.0 : r > 0.42 ? 0.20 + 0.42 * max(1.0 - pow((r - 0.485) / 0.022, 2.0), 0.0) : 0.72) * (1.0 - 0.5 * (1.0 - smoothstep(0.006, 0.012 + px, cutline)) * wide);
+    vlPaint *= (r < star ? 1.0 : r > 0.42 ? 0.55 : 0.72) * (1.0 - 0.5 * (1.0 - smoothstep(0.006, 0.012 + px, cutline)) * wide);
     vlGloss = -0.3;
   }
 

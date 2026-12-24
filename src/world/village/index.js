@@ -277,7 +277,7 @@ async function build(ctx, world) {
     if (!scenes[name]) {
       if (!world.missing.includes(name)) world.missing.push(name);
       scenes[name] = standin(THREE, name, mode);
-    } else if (name.startsWith('town-')) unstep(scenes[name]);
+    } else if (name.startsWith('town-')) unstep(lineless(scenes[name]));
     scenes[name].updateMatrixWorld(true);
   }));
   const pace = async () => { if (yieldEach) await yieldEach(); };
@@ -331,7 +331,7 @@ async function build(ctx, world) {
   for (const name of files(mode)) {
     for (const top of scenes[name].children) {
       if (/^(part|lay|fig)-/.test(top.name)) continue;
-      if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh && !drawnHere(o)) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
+      if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
       else top.traverse((o) => {
         if (!o.isMesh) return;
         if (COUNTRY.test(o.userData.paint ?? o.material.name)) heaps.pile('solid', 'far').add(/hill$/.test(o.userData.paint ?? o.material.name) ? smoothed(ctx, o) : o, o.matrixWorld, farOf(o), { vast: true });
@@ -492,7 +492,7 @@ async function build(ctx, world) {
     const parts = await Promise.all([d.id + '-shell', d.id + '-' + mode].map(async (name) => {
       const path = pathOf(name);
       const scene = path && (await rig.loadGlb(path, rawOf(name)));
-      if (scene) unstep(scene);
+      if (scene) unstep(lineless(scene));
       else if (!world.missing.includes(name)) world.missing.push(name);
       scene?.updateMatrixWorld(true);
       return scene;
@@ -505,7 +505,7 @@ async function build(ctx, world) {
       lampsOf(scene, d, s.own);
       for (const top of scene.children) {
         if (/^(part|lay|fig)-/.test(top.name)) continue;
-        top.traverse((o) => { if (o.isMesh && !drawnHere(o)) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
+        top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
       }
       await slice();
       lays(ctx, scene, paint, own.pile, (g) => g);
@@ -674,14 +674,20 @@ async function build(ctx, world) {
 //
 // The commit graph from the room's floor (shell.js) to the ends of its branches (plan.js TRACE): bronze plates let into the stone, one width and
 // one make from the door to the last node. Each is a piece that knows its place on itself (bundle.js, o.own), from which finish.js ('brass') cuts
-// its joints, beads and screws, so a plate may lie any way round. The models' own strips are left out (drawnHere()); their nodes are theirs.
-const drawnHere = (o) => (o.userData.paint ?? o.material.name) === 'lit-line';
+// its joints, beads and screws, so a plate may lie any way round. The models' own strips and nodes are left out as they load.
+function lineless(model) {
+  const theirs = [];
+  model.traverse((o) => { if (/^lit-(line|node)$/.test(o.userData.paint ?? o.material?.name)) theirs.push(o); });
+  for (const o of theirs) o.removeFromParent();
+  return model;
+}
 const FALL = 1.6;                                                     // metres the line takes to come down off the threshold
-const PROUD = 0.012;                                                  // how far it stands over rough stone; over the porch's polished floor half that
-const OVER = { door: 0.064, porch: 0.006, paving: GROUND + PROUD, road: GROUND + 0.05 + PROUD, kerb: GROUND + 0.16 + PROUD, yard: GROUND };
+const PROUD = 0.006;                                                  // how far it stands over whatever it is let into
+const OVER = { door: 0.06 + PROUD, porch: PROUD, paving: GROUND + PROUD, road: GROUND + 0.05 + PROUD, kerb: GROUND + 0.16 + PROUD, yard: GROUND };
 const HANDS = 91;                                                     // where the forecourt's part of the street hands over to the south's (export_site.py SOUTH)
 const UNDER = [0.006, 0.0008];                                        // a plate that butts against another's side goes this far under its edge, this much lower: flush, the paving showed through in dots
 const RINGS = 28;                                                     // plates in the fountain's ring (finish.js counts them too)
+const MEETS = [0.004, 0.008];                                         // a casting where one branch leaves the main line, or two: this much longer each way than it is wide, by which finish.js tells them
 function wayLine({ THREE }, pile, paint, part) {
   const [W, H, DEEP] = [TRACE.width, TRACE.width / 2, 0.05];
   const UP = new THREE.Vector3(0, 1, 0);
@@ -717,8 +723,8 @@ function wayLine({ THREE }, pile, paint, part) {
     const many = Math.max(1, Math.ceil(a.distanceTo(b) / TRACE.plate - 0.06));
     for (let i = 0; i < many; i += 1) plate(a.clone().lerp(b, i / many), a.clone().lerp(b, (i + 1) / many));
   };
-  // Cast in a double curve from one height to another: cut square, the line stopped at the threshold's edge and went on 60 mm lower, which from the
-  // room was a jog to one side.
+  // Off the threshold it is cast in a double curve: cut square, the line stopped at the edge and went on 60 mm lower, which from the room was a jog to
+  // one side.
   const curve = (z0, y0, z1, y1) => {
     const [L, D] = [z1 - z0, y0 - y1];
     const cuts = Array.from({ length: 13 }, (_, i) => {
@@ -734,6 +740,31 @@ function wayLine({ THREE }, pile, paint, part) {
     [[[0.5, 0, -0.5], [0.5, 0, 0.5], [0.5, -1, 0.5], [0.5, -1, -0.5]], flat([1, 0, 0])],
     [[[0.5, 0, 0.5], [-0.5, 0, 0.5], [-0.5, -1, 0.5], [0.5, -1, 0.5]], flat([0, 0, 1])],
   ]);
+  // Down the main line from z to z: a casting where branches leave it, whose field runs on into theirs, and plates between.
+  const main = (z0, z1, y, branches) => {
+    const sides = new Map();
+    for (const { run: [[, z], [to]] } of branches) if (z > z0 && z < z1) sides.set(z, [...(sides.get(z) ?? []), Math.sign(to)]);
+    let from = z0;
+    for (const [z, to] of [...sides].sort(([p], [q]) => p - q)) {
+      const half_ = H + MEETS[to.length - 1];
+      run([0, y, from], [0, y, z - half_]);
+      add(straight, frame(new THREE.Vector3(to[0] * W, 0, 0), new THREE.Vector3(0, DEEP, 0), new THREE.Vector3(0, 0, to[0] * half_ * 2), new THREE.Vector3(0, y, z)));
+      from = z + half_;
+    }
+    run([0, y, from], [0, y, z1]);
+  };
+  // A node: a roundel whose rim is let in as the line is, and rises 8 mm to its enamel.
+  const SEGS = 48;
+  const rings = [[0, 0.008], [0.42, 0.008], [TRACE.node, 0], [TRACE.node, -DEEP]];
+  const disc = made(Array.from({ length: SEGS }, (_, i) => rings.slice(1).map(([r1, y1], k) => {
+    const [r0, y0] = rings[k];
+    const at = (r, y, a) => [r * Math.sin(a), y, r * Math.cos(a)];
+    const [a, b] = [i, i + 1].map((v) => (v * 2 * Math.PI) / SEGS);
+    const [rise, over] = r1 === r0 ? [0, 1] : [1, (y0 - y1) / (r1 - r0)];
+    const m = (v) => at(over, rise, v).map((n_) => n_ / Math.hypot(rise, over));
+    return [[at(r0, y0, a), at(r1, y1, a), at(r1, y1, b), at(r0, y0, b)], [m(a), m(a), m(b), m(b)]];
+  })).flat());
+  const node = (x, y, z) => pile.add({ geometry: disc }, new THREE.Matrix4().makeTranslation(x, y, z), paint('lit-node'));
   // Along a branch, from the main line's edge, with a cast corner where it turns, to under its node's rim.
   const branch = (points, y) => points.slice(1).forEach(([bx, bz], i) => {
     const [ax, az] = points[i];
@@ -742,6 +773,7 @@ function wayLine({ THREE }, pile, paint, part) {
     const short = next ? H : TRACE.node - 0.03;
     const start = i ? H : H - UNDER[0];
     run([ax + dx * start, y, az + dz * start], [bx - dx * short, y, bz - dz * short]);
+    if (!next) node(bx, y, bz);
     if (!next) return;
     const [p, q] = [new THREE.Vector3(dx, 0, dz), new THREE.Vector3(bx - next[0], 0, bz - next[1]).normalize()];      // out of the turn, which finish.js has at the corner's + and +
     const [x, z] = p.clone().cross(UP).dot(q) > 0 ? [p, q] : [q, p];
@@ -762,22 +794,25 @@ function wayLine({ THREE }, pile, paint, part) {
     const [[[, from], [, ring]], [[, past]]] = TRACE.main;
     const { at, r } = TRACE.ring;
     const road = PIAZZA.z[1];
-    run([0, OVER.paving, from + PROUD], [0, OVER.paving, ring - H + UNDER[0]]);
-    run([0, OVER.paving, past + H - UNDER[0]], [0, OVER.paving, road - 0.6]);
-    curve(road - 0.6, OVER.paving, road, OVER.road);
-    run([0, OVER.road, road], [0, OVER.road, HANDS]);
+    const all = [...TRACE.branches, ...TRACE.more];
+    main(from + PROUD, ring - H + UNDER[0], OVER.paving, all);
+    main(past + H - UNDER[0], road - PROUD, OVER.paving, all);
+    plate(new THREE.Vector3(0, OVER.road, road - PROUD), new THREE.Vector3(0, OVER.paving, road - PROUD), new THREE.Vector3(0, 0, -1));      // the street's setts begin a step up
+    run([0, OVER.road, road - PROUD], [0, OVER.road, HANDS]);
     // The ring's plates are bent: laid in a frame longer than any straight one, by which finish.js tells them.
     const [half, long] = [Math.PI / RINGS, 1.3];
     const cut = (a, w) => [((r + w) * Math.cos(a) - r) / W, 0, (-(r + w) * Math.sin(a)) / long];
     const bent = drawn(Array.from({ length: 6 }, (_, i) => half * (1 - i * 0.4)).map((a) => [cut(a, -H), cut(a, H), [0, 1, 0]]), -1);
     for (let i = 0; i < RINGS; i += 1) {
-      const a = (2 * i + 1) * half;
+      const a = 2 * i * half;                                         // the main line meets the middle of one
       const out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
       add(bent, frame(out.clone().multiplyScalar(W), UP.clone().multiplyScalar(DEEP), out.clone().cross(UP).multiplyScalar(long), out.multiplyScalar(r).add(new THREE.Vector3(at[0], OVER.paving + UNDER[1], at[1]))));
     }
-    for (const b of [...TRACE.branches, ...TRACE.more]) branch(b.run, OVER.paving - UNDER[1]);
+    for (const b of all) branch(b.run, OVER.paving - UNDER[1]);
   } else {
-    run([0, OVER.road, HANDS], [0, OVER.road, TRACE.main[1][1][1]]);
+    const gate = TRACE.main[1][1][1];
+    main(HANDS, gate - TRACE.node + 0.03, OVER.road, TRACE.street);
+    node(0, OVER.road, gate);
     // Down the road's camber (civic.py ground()), up the kerb's face, across the footway, and at the last one down onto the yard.
     const camber = (x) => OVER.road - UNDER[1] - 0.05 * (Math.max(0, x - 0.45) / 2.2) ** 2;
     const [kerb, walk] = [2.2 - PROUD, 4.3 + PROUD];
@@ -789,9 +824,11 @@ function wayLine({ THREE }, pile, paint, part) {
       plate(at(1.15, camber(1.15)), at(kerb, camber(kerb)));
       plate(at(kerb, OVER.kerb), at(kerb, camber(kerb)), new THREE.Vector3(-s, 0, 0));
       run(at(kerb, OVER.kerb).toArray(), at(Math.min(end, walk), OVER.kerb).toArray());
-      if (end < walk) continue;
-      plate(at(walk, OVER.kerb), at(walk, OVER.yard), new THREE.Vector3(s, 0, 0));
-      plate(at(walk, OVER.yard), at(end, OVER.yard));
+      if (end > walk) {
+        plate(at(walk, OVER.kerb), at(walk, OVER.yard), new THREE.Vector3(s, 0, 0));
+        plate(at(walk, OVER.yard), at(end, OVER.yard));
+      }
+      node(to, end > walk ? OVER.yard : OVER.kerb, z);
     }
   }
 }

@@ -32,7 +32,7 @@ export const BOUNDS = { x: [-26.6, 26.6], z: [13, 79.6] };
 export const TOWN = { x: [-63.9, 57.4], z: [-34.9, 152.3] };
 
 // The floor's commit graph carried outdoors: an inlaid line (index.js wayLine()), every run by its middle. A branch starts on the main line
-// and ends in a node, which is the models' (world-models/town/civic.py graph_line()).
+// and ends in a node.
 export const TRACE = {
   width: 0.22, plate: 1.2, node: 0.55,                    // its plates' length, about; and a node's radius
   main: [[[0, 32.44], [0, 49.6]], [[0, 60.4], [0, 151]]],  // from the steps to the fountain's ring, and on down the street to the gate
