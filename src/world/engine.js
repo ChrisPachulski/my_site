@@ -574,6 +574,11 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
   const hung = [];
   const at = new THREE.Box3();
   for (const g of [shell.parts.gallery, shell.parts.rail, groups.resume]) g.traverse((o) => { if (o.isMesh && o.visible && at.setFromObject(o).min.y > 3) hung.push(o); });
+  shell.parts.order.traverse((o) => {                                 // its consoles, which the order carves
+    if (!o.isMesh) return;
+    const b = o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
+    if (b.min.y > 4.2 && b.max.x < -10) hung.push(o);                // cut for the first ramp, west-south-west, and turned to the others
+  });
   for (const o of hung) o.visible = false;
   ground.shadeSky(renderer, scene);
   for (const o of hung) o.visible = true;

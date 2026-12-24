@@ -49,7 +49,7 @@ function bake() {
       if (!o.isMesh || skip.has(o)) return;
       const m = o.material;
       if (o.userData.shade || o.userData.floor || m.transparent || m.isMeshBasicMaterial || m.isShaderMaterial) return;
-      small = (o.parent?.name === 'gallery' && o.name !== 'slab') || o.parent?.name === 'rail';
+      small = (o.parent?.name === 'gallery' && o.name !== 'slab') || o.parent?.name === 'rail' || (o.parent?.name === 'order' && !o.isInstancedMesh && (o.geometry.computeBoundingBox(), o.geometry.boundingBox.min.y > 4.2 && o.geometry.boundingBox.max.x < -10));
       const p = o.geometry.getAttribute('position');
       const ix = o.geometry.index;
       const n = ix ? ix.count : p.count;
