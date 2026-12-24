@@ -305,13 +305,18 @@ export function buildShell(ctx) {
   // Drawn from both sides: the carving's leaves are single sheets. fine(): mould.js.
   // The order's shafts, mouldings and slabs are whole pieces: the wall's bed joint is not drawn through them (beds).
   const orderStone = { ao: true, grain, footAo, beds: 0, halo: { color: violet, strength: L.halo * 0.8, height: L.haloHeight } };
-  const orderMat = fine(stone(p.stone.trim, { ...orderStone, side: THREE.DoubleSide }));
+  // After hours a little of the cove's light comes down over it, or its carving goes black between the two glows.
+  const orderMat = fine(stone(p.stone.trim, { ...orderStone, side: THREE.DoubleSide, ...(mode === 'day' ? {} : { halo2: { color: mix(p.role.sapphire, violet, 0.6), strength: 0.085, height: 5, top: 9.4 } }) }));
   // The dome: the cove light on the cornice washes up into the lowest coffers and falls off;
   // the aurora tints the collar and the upper rings.
   const cove = { color: violet, strength: L.cove, height: L.coveHeight, base: ROOM.cornice.y };
   const aurora = { color: mix(p.role.cryo, violet, 0.5), strength: L.auroraTint, height: 1.4, top: ROOM.oculus.y };
   const day = mode === 'day';
-  const insetMat = marble(...(day ? ['#e6dcc4', '#a98f6c', 0.6] : ['oklch(0.265 0.03 290)', 'oklch(0.52 0.07 294)', 0.8]), { ...orderStone, relief: 0, rough: day ? 0.41 : 0.64, env: day ? 1.35 : 0.7 });
+  const inset = day ? ['#e6dcc4', '#a98f6c', 0.6, 0] : ['oklch(0.265 0.03 290)', 'oklch(0.44 0.045 288)', 0.75, 1];
+  const insetMat = marble(...inset, { ...orderStone, relief: 0, rough: day ? 0.41 : 0.5, env: day ? 1.35 : 0.9 });
+  const bare = { ...orderStone, halo: { ...orderStone.halo, strength: L.halo * 0.07 } };     // the door's floor: its normals look down (openings.mjs), where the glow is strongest
+  // The pilasters' shafts are of another stone than their bases and capitals, as the Pantheon's are: honey by day, its bed upright.
+  const shaftMat = fine(stone(day ? '#dfd2b8' : 'oklch(0.315 0.03 300)', { ...orderStone, side: THREE.DoubleSide, upright: true, finish: 'marble', rough: 0.5, amp: 0.6 }));
   const bronzeMat = bronze(mode);
   const domeMat = fine(stone(p.stone.dome, { side: THREE.DoubleSide, rough: 0.95, ao: true, shade: true, grain, halo: cove, halo2: aurora }));
   const slot = lit(violet, L.slot);
@@ -371,28 +376,8 @@ export function buildShell(ctx) {
     parts.slot.add(wallPiece(slot, from, to, 0.0, 0.03, ROOM.plinth.r - 0.01));
   }
 
-  // Slit windows: deep reveals so the wall reads thick, sky beyond.
-  for (const o of openings.filter((x) => x.slit)) {
-    const f = new THREE.Group();
-    const [x, z] = bearing(o.slit);
-    f.position.set(x * R, 0, z * R);
-    f.rotation.y = -o.slit * RAD;
-    const sw = ROOM.slit.w;
-    const d = ROOM.slit.depth;
-    // The reveals take the sky's light, so a slit reads as a tall line of it, not a dark post.
-    const revealMat = stone(p.stone.trim, { halo: { color: L.slitGlow, strength: L.slitGlowStrength, height: 1000 } });
-    const y = (ROOM.slit.y0 + ROOM.slit.y1) / 2;
-    const h = ROOM.slit.y1 - ROOM.slit.y0;
-    for (const s of [-1, 1]) {
-      for (const [w, tall, dx, dy] of [[0.4, h, sw / 2 + 0.2, 0], [sw + 0.8, 0.4, 0, h / 2 + 0.2]]) {
-        const jamb = new THREE.Mesh(new THREE.BoxGeometry(w, tall, d), revealMat);
-        jamb.position.set(s * dx, y + s * dy, -d / 2 - 0.02);        // its face just behind the wall's
-        f.add(jamb);
-      }
-    }
-    f.userData.slit = o.slit;
-    parts.slits.add(f);
-  }
+  // The slits' reveals (openings.glb) take the sky's light, so a slit reads as a tall line of it, not a dark post.
+  const revealMat = stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain, footAo: 1, beds: 0, ...(day ? { relief: 0, amp: 0.26 } : {}), halo: { color: L.slitGlow, strength: L.slitGlowStrength, height: 1000 } });
 
   const sheet = (parent, w, h, material, at3, rx = 0, ry = 0) => {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
@@ -419,7 +404,7 @@ export function buildShell(ctx) {
     // room slot's strength, so a close frame does not read it as a tube; hairlines draw the mouth.
     const e = 0.055;                                                 // clear of the skirting
     bar(f, [-B.w / 2 + e, 0.009, -B.d + e], [B.w / 2 - e, 0.009, -B.d + e], 0.016, baySlot);
-    for (const side of [-1, 1]) bar(f, [side * (B.w / 2 - e), 0.009, -B.d + e], [side * (B.w / 2 - e), 0.009, -0.3], 0.016, baySlot);
+    for (const side of [-1, 1]) bar(f, [side * (B.w / 2 - e), 0.009, -B.d + e], [side * (B.w / 2 - e), 0.009, 0.18], 0.016, baySlot);
     parts.bays.add(f);
     const P = ROOM.portal;                                           // the pilasters and the entablature are order.js's; the label is cut in its frieze
     const label = LINTELS[s.station];
@@ -455,10 +440,13 @@ export function buildShell(ctx) {
   samples.slice(1).forEach((b, i) => {
     const a = samples[i];
     slab.quad(...rim(a, 0), ...rim(b, 0).reverse());
-    slab.quad(...rim(b, -G.thick), ...rim(a, -G.thick).reverse());
+    // Underneath it is darkest along the wall and lightest at its edge, over the open room.
+    const [[p, q], [s, t]] = [rim(a, -G.thick), rim(b, -G.thick)];
+    const part = (u, v, k) => u.map((x, j) => x + (v[j] - x) * k);
+    for (const [k0, k1, d0, d1] of [[0, 0.16, 0.32, 0.5], [0.16, 0.45, 0.5, 0.7], [0.45, 1, 0.7, 0.92]]) slab.quad(part(s, t, k0), part(s, t, k1), part(p, q, k1), part(p, q, k0), [d0, d1, d1, d0]);
   });
   slab.quad(...rim(b1, 0), ...rim(b1, -G.thick).reverse());
-  parts.gallery.add(slab.mesh(stone(p.stone.trim, { side: THREE.DoubleSide }), 'slab'));
+  parts.gallery.add(slab.mesh(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain }), 'slab'));
   // A line of light through points.
   const thread = (parent, name, points, r, seg, material) => {
     const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((q) => new THREE.Vector3(...q))), seg, r, 5), material);
@@ -567,7 +555,7 @@ export function buildShell(ctx) {
     m.castShadow = day && (solid || !!m.userData.shade);
     m.receiveShadow = solid;
   };
-  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat }, shadows);
+  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat, shaft: shaftMat, reveal: revealMat, sill: fine(stone(p.stone.trim, { ...bare, side: THREE.DoubleSide })), sillInset: marble(...inset, bare) }, shadows, mode);
   group.traverse(shadows);
   floor.receiveShadow = true;
   return { group, parts, anchors: A };

@@ -255,13 +255,14 @@ class Prop:
         bpy.context.scene.collection.objects.link(ob)
         self.pieces.append(ob)
 
-    def shade_in(self, rays=24, reach=0.25, floor=0.12, ground=True):
+    def shade_in(self, rays=24, reach=0.25, floor=0.12, ground=True, against=(), least=0.35, bend=1.0):
         """Bakes onto every vertex how open it is to the light round it (herdr-world's bake): each
         vertex looks out along rays spread over the half of the sky it faces and counts those that
         meet the prop (or, with ground, the floor at y = 0) within reach. Creases, the underside of
         a top, the feet and the inside of a recess come out darker. floor is a height under which
-        it darkens a little more (contact with the floor); 0 leaves that out. The room multiplies
-        each surface's colour by it (COLOR_0)."""
+        it darkens a little more (contact with the floor); 0 leaves that out. against: four-cornered
+        faces of what the piece is set on (a wall, a slab), for the rays only. least is the shade where
+        nothing is open, bend how fast it gets there. The room multiplies each surface's colour by it (COLOR_0)."""
         from mathutils.bvhtree import BVHTree
         points, faces = [], []
         for ob in self.pieces:
@@ -271,6 +272,10 @@ class Prop:
         if ground:                                         # the floor the prop stands on, for the rays only
             base = len(points)
             points.extend(Vector(p) for p in ((-9, 0, -9), (9, 0, -9), (9, 0, 9), (-9, 0, 9)))
+            faces.append([base, base + 1, base + 2, base + 3])
+        for corners in against:
+            base = len(points)
+            points.extend(Vector(p) for p in corners)
             faces.append([base, base + 1, base + 2, base + 3])
         tree = BVHTree.FromPolygons(points, faces)
         spread = []
@@ -288,7 +293,7 @@ class Prop:
                 start = v.co + n * 0.0015
                 met = sum(1 for x, y, z in spread if tree.ray_cast(start, t * x + b * y + n * z, reach)[0] is not None)
                 low = max(0.0, min(1.0, (floor - v.co.y) / floor)) if floor > 0 else 0.0
-                shades.append((0.35 + 0.65 * (1.0 - met / rays)) * (1.0 - 0.25 * low))
+                shades.append((least + (1.0 - least) * (1.0 - met / rays) ** bend) * (1.0 - 0.25 * low))
             layer = mesh.color_attributes.new(SHADE, 'BYTE_COLOR', 'CORNER')
             flat = []
             for loop in mesh.loops:
@@ -329,7 +334,7 @@ class Prop:
                                   export_extras=False)
         print('WROTE', os.path.relpath(path, ROOT), os.path.getsize(path), flush=True)
 
-    def preview(self, outdir, views, size=900):
+    def preview(self, outdir, views, size=900, ground=True):
         """Quick look renders in Workbench (no lights to set up, a second or two each): the shade
         shown as the vertex colour, so what the bake did is what you see. views is
         {name: (camera position, target, fov degrees)} in the room's axes. Writes
@@ -353,6 +358,7 @@ class Prop:
         bm.to_mesh(floor.data)
         bm.free()
         scene.collection.objects.link(floor)
+        floor.hide_render = not ground
         for name, (at, target, fov) in views.items():
             pos, aim = TO_BLENDER @ Vector(at), TO_BLENDER @ Vector(target)
             cam.location = pos
