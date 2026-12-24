@@ -1055,6 +1055,8 @@ change**. `node scripts/bake-room-light.mjs --check` says whether they still fit
 against what the last bake saw (`shade.fit.json`), and exits 1 when the room has moved (a bracket that should throw no shade and does is
 enough). It needs the dev server and a graphics card, so it is not in the build: run it with the room's other checks. Mouldings under 8 cm are not in them; their shade is the vertex
 shade's and the shadow map's. The floor and the dome do not read them.
+The door's outer end stands past the sun's shadow map and under the porch's roof: by day the stone's upright faces there (`SHADE_UNDER`, from
+14.6 m south) lose the sun and most of the room's own light, as the passage's floor does in `paving.js`, or the jambs stand white from the porch.
 
 By day the pool on the paving has a beam of its own (`light.beam`), a narrow cone from far up the sun's way: the town takes its
 sunlight from the room's sun (`village/material.js`), so that cannot be raised for the room alone.
