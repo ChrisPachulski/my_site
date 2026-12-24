@@ -51,8 +51,8 @@ export const notes = {
 // Hero light: a warm gallery wash on the hang from the bay's head, and a violet graze down the
 // wall from the left so the frames throw their depth.
 export const hero = [
-  { kind: 'spot', role: 'reading', pos: [0, 4.05, -0.4], target: [0, 1.9, -3.5], intensity: 34, angle: 0.78, penumbra: 0.95, distance: 9 },
-  { kind: 'spot', role: 'violet', pos: [-2.2, 3.9, -1.6], target: [0.8, 1.8, -3.5], intensity: 22, angle: 0.75, penumbra: 0.95, distance: 8 },
+  { kind: 'spot', role: 'reading', pos: [0, 4.05, -0.4], target: [0, 1.9, -3.5], intensity: 10, angle: 0.78, penumbra: 0.95, distance: 9 },
+  { kind: 'spot', role: 'violet', pos: [-2.2, 3.9, -1.6], target: [0.8, 1.8, -3.5], intensity: 10, angle: 0.75, penumbra: 0.95, distance: 8 },
 ];
 
 const MS = { down: 160, up: 300 };                                    // the lights going down and coming up (SPEC: 180 to 320 ms each)

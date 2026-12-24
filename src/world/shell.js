@@ -306,11 +306,11 @@ export function buildShell(ctx) {
   // The order's shafts, mouldings and slabs are whole pieces: the wall's bed joint is not drawn through them (beds).
   const orderStone = { ao: true, grain, footAo, beds: 0, halo: { color: violet, strength: L.halo * 0.8, height: L.haloHeight } };
   // After hours a little of the cove's light comes down over it, or its carving goes black between the two glows.
-  const orderMat = fine(stone(p.stone.trim, { ...orderStone, side: THREE.DoubleSide, ...(mode === 'day' ? {} : { halo2: { color: mix(p.role.sapphire, violet, 0.6), strength: 0.085, height: 5, top: 9.4 } }) }));
+  const orderMat = fine(stone(p.stone.trim, { ...orderStone, side: THREE.DoubleSide, ...(mode === 'day' ? {} : { halo2: { color: mix(p.role.sapphire, violet, 0.6), strength: 0.21, height: 6, top: 8.6 } }) }));
   // The dome: the cove light on the cornice washes up into the lowest coffers and falls off;
   // the aurora tints the collar and the upper rings.
   const cove = { color: violet, strength: L.cove, height: L.coveHeight, base: ROOM.cornice.y };
-  const aurora = { color: mix(p.role.cryo, violet, 0.5), strength: L.auroraTint, height: 1.4, top: ROOM.oculus.y };
+  const aurora = mode === 'day' ? { color: '#fff4e0', strength: L.auroraTint, height: 1.9, top: ROOM.oculus.y } : { color: mix(p.role.cryo, violet, 0.5), strength: L.auroraTint, height: 1.4, top: ROOM.oculus.y };
   const day = mode === 'day';
   const inset = day ? ['#e6dcc4', '#a98f6c', 0.6, 0] : ['oklch(0.265 0.03 290)', 'oklch(0.44 0.045 288)', 0.75, 1];
   const insetMat = marble(...inset, { ...orderStone, relief: 0, rough: day ? 0.41 : 0.5, env: day ? 1.35 : 0.9 });

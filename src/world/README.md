@@ -24,6 +24,7 @@ below. This file describes what is in the code.
 | `src/world/openings.js` | What `openings.glb` holds, set down: the slits' windows and what is seen through them, the door's passage, the gallery's underside. A lazy chunk. |
 | `src/world/marble.js`, `bronze.js` | The order's second stone and its metal. |
 | `src/world/paving.js`, `mirror.js` | The floor: its coloured stones, what shades it, and what its polish gives back (see [Stone, floor and light](#stone-floor-and-light)). A chunk of its own, loaded with the room's fonts. |
+| `src/world/shade.js`, `shade.webp`, `bounce-day.webp`, `bounce-night.webp`, `scripts/bake-room-light.mjs` | The room's soft light, worked out from its own geometry, and the script that does it (see [Stone, floor and light](#stone-floor-and-light)). |
 | `src/world/stone.webp`, `scripts/room-stone-maps.py` | The four stone maps every surface of the room reads, and the script that makes them from CC0 scans. |
 | `src/world/floor.webp`, `scripts/room-floor-maps.py` | The floor's own four maps (veins in a net, veins in a run, crystals, wear), and the script that draws them from numbers. |
 | `src/world/dome.js` | The dome's age: lifts, streaks, patches and soot, over the dome and the ring at the oculus. In the floor's chunk. |
@@ -992,10 +993,33 @@ white words is a pale block on the floor. Three things are made when a register 
   the open floor (the table) is not in them, a sign the page has hidden (`docHide`) is, and a station that changes later is shown as it was.
 
 **Light.** Most of what models the room is one spot light in the oculus (`light.sky` in `palette.js`), in both registers. Its shadow map
-(1536 square, 33 mm a texel on the wall) holds everything solid and is drawn once (`shadeSky`); what moves later throws no shade
-by it. The dome is over its cone, so its shade is worked out in `rig.js` (`SB_SHADE`). Each bay has a point light in the
+(2048 square, 25 mm a texel on the wall) is drawn once (`shadeSky`) and holds everything solid but what hangs clear of the wall: the
+gallery, its consoles, its plaques and every rail, which `engine.js` hides while it is drawn. Under a light as wide as the oculus
+their shade has no edge, and a map that knows only a point cut it out in black. What moves later throws no shade by it. The dome is
+over its cone, so its shade is worked out in `rig.js` (`SB_SHADE`). Each bay has a point light in the
 colour of what is lit in it (`SHINE` in `lights.js`). `rig.js` patches three's light loop so that a lamp giving a spot nothing
 is skipped: most of the light pool's slots are out, and each cost a full highlight.
+
+**The soft light** (`shade.js`) is what lamps and one shadow map cannot give: recesses that lose the broad light, the wide shade under
+the gallery, and light thrown back. `node scripts/bake-room-light.mjs --url <dev server>` stands the built room in cells of 8 cm, walks
+rays through them on the GPU (a few seconds) and writes three pictures, 115 kB together:
+
+- `shade.webp`: how open each spot is to the room, and how much of the oculus's disc it sees. One grid for both registers.
+- `bounce-day.webp`, `bounce-night.webp`: by day what comes off the sun's disc on the paving, in at the south door and from the
+  picture lamps; after hours what comes off the lit bays, the windows, the lamps and the foot line. `sources()` in the script says
+  where each shines, in what colour and how strongly.
+
+The grids wrap the ring from 10.4 m out to the bays' backs, up to 10.4 m, closest set at the wall's face. Every `rig.stone` reads them
+a hand's breadth off its face: the openness dims the hemisphere, the environment and the foot line's glow, the oculus's share is laid
+over the sky light's shadow, the bounce is added on the side that faces it. `soften()` gives the bronze and the lintels' labels the same.
+`light.soft` in `palette.js` sets how strongly (`back` is over the peak the script prints for each bounce: when a new bake moves the peak,
+move `back` with it), and how far the sky's light leans to the side away from the sun, so one side of the
+room is lit and the other shaded. **Run the bake again when a wall, a cornice, the gallery, a station's large pieces or the sun's hour
+change**: nothing checks that the pictures still fit the room. Mouldings under 8 cm are not in them; their shade is the vertex
+shade's and the shadow map's. The floor and the dome do not read them.
+
+By day the pool on the paving has a beam of its own (`light.beam`), a narrow cone from far up the sun's way: the town takes its
+sunlight from the room's sun (`village/material.js`), so that cannot be raised for the room alone.
 
 **The glow** is laid on as a screen, under a ceiling, and the card's aura fades to nothing for an eye within 1.4 m of the card.
 
@@ -1061,7 +1085,8 @@ The cuts left, measured and reverted:
   touches every station.
 
 Counted by the allocation calls (2026-12-23, 1440 x 900 at 2x), the new stone, floor and light add 5.9 MB in either register: 280.3 to
-286.2 by day, 303.2 to 309.1 after hours.
+286.2 by day, 303.2 to 309.1 after hours. The soft light's three grids add 5.8 MB by their sizes (512 x 64 x 28 at two bytes, twice
+512 x 40 x 24 at four); the bounce of the register not on screen is held in that, and goes to the card only once it is drawn.
 
 The memory budget's miss was accepted at the end of the run. Whether to take one of these cuts is the owner's call.
 

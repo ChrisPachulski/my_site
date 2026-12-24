@@ -101,6 +101,17 @@ function skyMaterial(p, night) {
       '    col = mix(col, col * vec3(1.0, 0.97, 0.9), 0.4) * 0.9;',
       // Low sky is what the slits see: kept below the paper stone so they read as windows.
       '    col *= mix(mix(0.7, 1.0, open), 1.0, smoothstep(0.05, 0.7, d.y));',
+      // Overhead, where the oculus frames it: a deeper blue away from the sun, a white haze on its side, and fair-weather cloud.
+      '    float over = smoothstep(0.55, 0.85, d.y) * (1.0 - open);',
+      '    if (over > 0.0) {',
+      '      vec2 q = d.xz / d.y * 3.4;',
+      '      float side = dot(d.xz, normalize(sun.xz)) / 0.24;',
+      '      vec3 blue = mix(vec3(0.27, 0.49, 0.86), vec3(0.66, 0.81, 0.97), smoothstep(-1.1, 1.2, side));',
+      '      float puff = sbFbm(vec3(q * 1.15 + vec2(1.7, 0.4), 1.3) + 0.35 * sbFbm(vec3(q * 2.6, 7.0)));',
+      '      float cloud = smoothstep(0.52, 0.74, puff);',
+      '      float shade = smoothstep(0.55, 0.95, sbFbm(vec3(q * 1.15 + vec2(1.7, 0.4) + normalize(sun.xz) * 0.22, 1.3) + 0.3));',
+      '      col = mix(col, mix(blue, mix(vec3(1.0, 0.985, 0.95), vec3(0.76, 0.81, 0.88), shade), cloud), over);',
+      '    }',
       '    col += sunTint * (pow(s, 256.0) * 0.15 + pow(s, 6.0) * 0.05);',
       '  }',
       '  gl_FragColor = vec4(max(col, 0.0), 1.0);',
