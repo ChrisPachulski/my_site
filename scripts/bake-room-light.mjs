@@ -1,7 +1,10 @@
 // The room's soft light, worked out once from the room itself and shipped as three small pictures (src/world/light.js reads
 // them): opens the running dev server, stands the built room in a grid of 8 cm cells and walks rays through it on the GPU.
 //
-//   node scripts/bake-room-light.mjs [--url http://localhost:5243/] [--out src/world] [--raw dir]
+//   node scripts/bake-room-light.mjs [--url http://localhost:5191/] [--out src/world] [--raw dir] [--check]
+//
+// --check bakes nothing: it stands the room in the same cells and compares what fills them with what the last bake saw
+// (shade.fit.json, written beside the pictures), and exits 1 when the room has moved under its light.
 //
 //   shade.webp          two grey atlases, one over the other: how much of the room's broad light reaches each spot of the ring
 //                       the wall, the bays and the gallery stand in, and how much of the oculus it sees
@@ -10,11 +13,12 @@
 //
 // Run it again when a wall, a cornice, the gallery or a station's large pieces move. Mouldings under 8 cm are not in it.
 import { chromium } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 const args = process.argv.slice(2);
 const flag = (n, or = null) => { const i = args.indexOf('--' + n); return i < 0 ? or : args[i + 1]; };
-const url = flag('url', 'http://localhost:5243/');
+const url = flag('url', 'http://localhost:5191/');
+const check = args.includes('--check');
 const out = path.resolve(flag('out', 'src/world'));
 const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader'];
 
@@ -70,6 +74,15 @@ function bake() {
     });
   }
   log.push('triangles ' + tris + ', cells filled ' + cells.reduce((a, b) => a + (b ? 1 : 0), 0));
+  // What the bake stood in, as a few numbers a later run can be held against: how many cells are stone, how many of them throw the
+  // wide light's shade, and where those lie on the whole.
+  const fit = { triangles: tris, cells: 0, plain: 0, at: [0, 0, 0] };
+  for (let k = 0, q = 0; k < N[2]; k += 1) for (let j = 0; j < N[1]; j += 1) for (let i = 0; i < N[0]; i += 1, q += 1) {
+    if (cells[q]) fit.cells += 1;
+    if (plainCells[q]) { fit.plain += 1; fit.at[0] += i; fit.at[1] += j; fit.at[2] += k; }
+  }
+  fit.at = fit.at.map((v) => +(v / Math.max(1, fit.plain)).toFixed(4));
+  if (window.__fitOnly) return { fit, log };
   // ---- what shines ----
   const lin = (h) => [1, 3, 5].map((i) => { const x = parseInt(h.slice(i, i + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
   const day = []; const night = [];                                  // each: position, normal, colour times its share of candela
@@ -276,7 +289,7 @@ void main() {
     log.push(name + ': peak ' + peak.toExponential(3) + ', middle ' + all[all.length >> 1].toExponential(3));
     files[name] = grey(a, SMALL[0], SMALL[1] * SMALL[2], (b, i) => [0, 1, 2].map((k) => Math.round(255 * Math.sqrt(Math.min(1, b[i * 4 + k] / peak)))));
   }
-  return { files, log, peaks };
+  return { files, log, peaks, fit };
 }
 
 // What shines in the room, by register: candela a square metre are not needed, only the lamps' shares of each other.
@@ -329,13 +342,35 @@ try {
   });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('html[data-world="live"]', { timeout: 60000 });
+  // The carving and the openings come after the room: both are in the cells.
+  await page.waitForFunction(() => {
+    const s = window.__scenes.filter((x) => x.getObjectByName('shell')).at(-1);
+    if (!s?.getObjectByName('order-sill')) return false;
+    let n = 0;
+    s.traverse(() => { n += 1; });
+    if (n !== window.__count) { window.__count = n; window.__since = performance.now(); }
+    return performance.now() - window.__since > 2500;                 // nothing more has come for a while
+  }, null, { timeout: 120000, polling: 500 });
   await page.waitForTimeout(3000);
   await page.evaluate(async () => { window.__sun = (await import('/src/world/sky.js')).sunDir(11).toArray(); });
   // Each: its bay's bearing, how far along the wall, how high, half its length, its share.
   await page.evaluate(() => { window.__lamps = [[0, 0, 3.93, 0.5, 1.5], [0, -0.9, 1.75, 0.45, 0.8], [0, 0.9, 1.75, 0.45, 0.8], [315, 0, 3.55, 0.4, 1.4]]; });
   await page.evaluate('window.__sources = ' + sources.toString());
   if (flag('q')) await page.evaluate((q) => { window.__q = q; }, Number(flag('q')));
+  if (check) await page.evaluate(() => { window.__fitOnly = true; });
   const got = await page.evaluate(bake);
+  const fitPath = path.join(out, 'shade.fit.json');
+  if (check) {
+    const was = JSON.parse(readFileSync(fitPath, 'utf8'));
+    const now = got.fit;
+    const share = (a, b) => Math.abs(a - b) / Math.max(1, b);
+    const moved = Math.max(...now.at.map((v, i) => Math.abs(v - was.at[i])));
+    const stale = share(now.plain, was.plain) > 0.002 || share(now.cells, was.cells) > 0.005 || moved > 0.02;
+    console.log('baked on  ' + JSON.stringify(was));
+    console.log('the room  ' + JSON.stringify(now));
+    console.log(stale ? 'STALE: the room has moved under its soft light; run the bake again (without --check) and look at the frames' : 'the soft light fits the room');
+    process.exitCode = stale ? 1 : 0;
+  } else {
   mkdirSync(out, { recursive: true });
   for (const [name, data] of Object.entries(got.files)) {
     const bytes = Buffer.from(data.split(',')[1], 'base64');
@@ -344,4 +379,6 @@ try {
   }
   console.log(got.log.join('\n'));
   console.log('peaks ' + JSON.stringify(got.peaks));
+  writeFileSync(fitPath, JSON.stringify({ ...got.fit, peaks: got.peaks }) + '\n');
+  }
 } finally { await browser.close(); }
