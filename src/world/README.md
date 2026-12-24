@@ -1072,7 +1072,7 @@ Last measured values, by the orchestrator on the final production build (`implem
 |---|---|---|
 | Initial JS growth over master | 4 kB gzip | +3.1 kB (140,532 B against 137,395 B) |
 | CSS growth over master | 12 kB | +11.1 kB raw (main CSS 119,418 B) |
-| World chunks (three, engine, stations, loader, walk) | 290 kB gzip (raised from 270 kB on 2026-12-23 for the room's third round, on the owner's word that more may be spent; from 260 kB on 2026-12-20 for the relit room; not checked by the build) | 272.3 kB (272,305 B by gzip -9, 2026-12-23: three 153,748, engine and stations 100,840, loader 3,921, walk 13,796); the room's lazy chunks beside them: paving 9,246, openings 2,477 |
+| World chunks (three, engine, stations, loader, walk) | 290 kB gzip (raised from 270 kB on 2026-12-23 for the room's third round, on the owner's word that more may be spent; from 260 kB on 2026-12-20 for the relit room; not checked by the build) | 278.3 kB (278,348 B by gzip -9, 2026-12-23, the four lanes merged: three 153,751, engine and stations 106,886, loader 3,919, walk 13,792); the room's lazy chunks beside them: paving 13,903, openings 2,641 |
 | Night frame, document mode | 16.7 ms p95, under 400 draw calls | **missed by 0.1 ms**: frame interval p95 16.8 ms (median 8.3); render with a forced GPU sync p95 20.1 ms; at most 235 draw calls. It holds 60 fps and drops some 120 Hz frames. |
 | Day frame | 16.7 ms p95 | frame interval p95 9.5 ms, render p95 8.8 ms; at most 212 draw calls |
 | Walk mode frame | 16.7 ms p95 | p95 9.0 to 9.9 ms walking, dragging and gliding; one long task of 119 ms at entry |
