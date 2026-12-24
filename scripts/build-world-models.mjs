@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'world-models');
 const OUT = path.join(ROOT, 'public', 'world', 'models');
-const BUDGET = { propBytes: 300 * 1024, propTris: 12000, allBytes: 2.5 * 1024 * 1024, allTris: 90000 };
+const BUDGET = { propBytes: 300 * 1024, propTris: 12000, allBytes: 2.5 * 1024 * 1024, allTris: 120000 };
 const NAMES = /^(made|lit-[a-z][a-zA-Z0-9]*)$/;
 const ROOM_NAMES = /^stone-[a-z][a-zA-Z0-9]*$/;                         // room/: the room paints its carved parts itself (order.js)
 const EXTENSIONS = ['KHR_mesh_quantization'];                             // places in 16 bits: three reads them as they are

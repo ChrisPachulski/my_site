@@ -118,15 +118,9 @@ const lee = (S) => ({ ...S, n: (...a) => {
   }
 }
 
-// The stair's foot: a plate where the bronze handrail goes into the newel, and a block for the string to stand on.
+// The stair's foot: a block for the string to stand on.
 {
   const T = ROOM.stair;
-  const newel = T.from - 0.62;                                       // as order.js has it, and the rail's height there
-  const m = stand(newel, T.edge + 0.06, 0).multiply(m4(0.095, 0, 0, Math.PI / 2));
-  const y = (-0.12 / (T.to - T.from) + 1 / T.steps) * ROOM.gallery.first + 0.885;
-  const metal = make('rail', 'bronze', 'once');
-  block(metal, plane(m), -0.058, 0.058, y - 0.105, y + 0.105, 0, 0.026);              // proud of the newel's panel
-  for (const a of [-0.044, 0.044]) for (const b of [-0.088, 0.088]) disc(metal, plane(m), profile('0 0 l1 2'), a, y + b, 0.01, 0.026, null, 6);
   course(make('stair', 'stone', 'once'), drum(T.from, T.edge), scaled(PEDESTAL, 0.34, 0.35), -0.02, 0.44, 0, 0, -0.02);
 }
 

@@ -4,8 +4,8 @@
 // the dome; a coffered vault over each bay; and the stair and the gallery dressed to match. After the
 // Pantheon in Rome; its proportions are in README.md, "The order".
 //
-// Everything a ruler could draw is run from profiles here (mould.js); what is carved (capitals, consoles,
-// rosettes, the finial) comes from world-models/room/order.py as order.glb. What repeats round the room (a
+// Everything a ruler could draw is run from profiles here (mould.js); what is carved or cast (capitals, rosettes; brackets,
+// the rails' posts and knots, the finial) comes from world-models/room/order.py and fittings.py as order.glb and fittings.glb. What repeats round the room (a
 // bay, a pier, an eighth of the cornice, a landing with its ramp) is made once and set in place as many
 // meshes of one geometry, so a view draws only the ones it sees; and all of it is made once for both registers.
 //
@@ -17,7 +17,7 @@
 import { THREE, loadModel, color, canvasTex } from './rig.js';
 import { at } from './pantheon.js';
 import { Stone, around, profile, scaled, plane, drum, vault, arch, ring, course, frame, fill, block, disc, rod } from './mould.js';
-import { ROOM, SLOTS, anchors, frame as placed, galleryY, galleryInner, stairSoffit } from './shell.js';
+import { ROOM, SLOTS, anchors, frame as placed, galleryY, galleryInner, stairSoffit, treadWear } from './shell.js';
 
 const later = import('./openings.js').catch(() => null);               // asked for at once, so it is there before the models are
 const RAD = Math.PI / 180;
@@ -47,7 +47,7 @@ const STRING = profile('-6 0 l4 0 l4 7 h6 10 v2 13 l0 14');
 const EDGE = profile('-10 -34 l2 -34 b2 -29 l0 -29 l0 -10 h5 -5 l6 -5 l6 0 l-2 0');
 const SKIRT = profile('4 0 l4 20 h1 26 l0 26');
 const HANDRAIL = profile('-4 -11 l4 -11 l4 -8 h8 -5 v0 0 h-8 -5 v-4 -8 l-4 -11');
-const LOWRAIL = scaled(HANDRAIL, 0.4, 0.3);
+const LOWRAIL = scaled(HANDRAIL, 0.5, 0.4);
 const WALLRAIL = profile('0 -4 h4 0 v0 4 h-4 0 v0 -4');
 const LEDGE = profile('-12 -26 l11 -26 l11 -14 h17 -8 l17 0 l-12 0 l-12 -26');
 // The oculus: from the dome's last band in and down to the throat (out toward the axis from r 4.4, up from the
@@ -342,14 +342,22 @@ function carve() {
   // moulded edge, a skirting along its wall, panels between the consoles underneath, a ledge under the plaque,
   // and a bronze rail, crossed bars and a ring between turned posts, as the Romans railed a precinct.
   const G = ROOM.gallery;
-  const HOOP = profile('0 0 l2 2 l0 5');
-  const KNOP = profile('0 0 h3 3 v4 6');                              // the cast boss the bars cross under
-  const crossed = (acc, a, b, rOf, lo, hi, round = 10) => {
-    const p = [at(a, rOf(a), lo(a)), at(b, rOf(b), hi(b)), at(a, rOf(a), hi(a)), at(b, rOf(b), lo(b))];
+  // Two bars crossed under a cast rosette in a ring, sleeved where a post or the ring holds them (end: how far
+  // from the post, ring: how far from the middle, in metres).
+  const crossed = (acc, a, b, rOf, lo, hi, turns, offPath, end = 0.045, ring = 0) => {
+    const p = [at(a, rOf(a), lo(a)), at(b, rOf(b), hi(b)), at(a, rOf(a), hi(a)), at(b, rOf(b), lo(b))].map((q) => new THREE.Vector3(...q));
     const c = (a + b) / 2;
-    for (const i of [0, 2]) rod(acc, p[i], p[i + 1], 0.012, 0.018, at(c, 1, 0));
-    disc(acc, plane(stand(c, rOf(c), (lo(a) + lo(b) + hi(a) + hi(b)) / 4)), HOOP, 0, 0, 0.1, -0.012, null, round);
-    disc(acc, plane(stand(c, rOf(c), (lo(a) + lo(b) + hi(a) + hi(b)) / 4)), KNOP, 0, 0, 0.03, 0.007, null, round > 20 ? 12 : 6);
+    const out = new THREE.Vector3(...around(c, 0, 0, 1));
+    for (const i of [0, 2]) {
+      rod(acc, p[i].toArray(), p[i + 1].toArray(), 0.012, 0.018, at(c, 1, 0));
+      const way = p[i + 1].clone().sub(p[i]);
+      const long = way.length();
+      way.normalize();
+      const across = new THREE.Vector3().crossVectors(way, out).normalize();
+      const turned = new THREE.Matrix4().makeBasis(across, way, new THREE.Vector3().crossVectors(across, way));
+      for (const t of [end, long - end, ...(ring ? [long / 2 - ring, long / 2 + ring] : [])]) carved.push(['clasp', turned.clone().setPosition(p[i].clone().addScaledVector(way, t)), turns, offPath]);
+    }
+    carved.push(['knot', stand(c, rOf(c), (lo(a) + lo(b) + hi(a) + hi(b)) / 4), turns, offPath]);
   };
   const railR = (b) => galleryInner(b) + 0.06;
   const MID = 11.9 * RAD;                                             // metres of arc to a degree under the slab and the flight
@@ -368,7 +376,7 @@ function carve() {
     for (let k = 0; k <= posts; k += 1) {
       const b = c0 - 10.7 + k * pitch;
       carved.push(['post', stand(b, railR(b), galleryY(b)), turns]);
-      if (k < posts || end > 12) crossed(metal, b, b + pitch, railR, (q) => galleryY(q) + 0.12, (q) => galleryY(q) + G.rail - 0.05);
+      if (k < posts || end > 12) crossed(metal, b, b + pitch, railR, (q) => galleryY(q) + 0.12, (q) => galleryY(q) + G.rail - 0.05, turns);
     }
   };
   // The first landing takes the flight at full width, so it is made by itself; the others narrow at both ends.
@@ -382,6 +390,8 @@ function carve() {
     const m = stand(b, R, y);
     carved.push(['console', m, climb(6).slice(1)], ['console', m.clone().scale(new THREE.Vector3(1, k, 1)), once]);
   }
+  // Two corbels under each sign's front, from the slab.
+  for (const turns of [climb(6).slice(1), once, climb(7).slice(6)]) for (const s of [-1, 1]) carved.push(['corbel', stand(c0 + s * 6.2, 11.5, galleryY(c0) - G.thick), turns]);
 
   // The stair: each tread with a moulded nosing returned round its end over a carved scroll, the string's
   // foot moulded, its soffit panelled, a pedestal and a bronze pine cone at its foot.
@@ -394,7 +404,8 @@ function carve() {
     const b = T.from + k * arc;
     const y = (k + 1) * rise;
     const S = plane(m4(0, 0, 0, Math.PI / 2 - b * RAD).scale(new THREE.Vector3(1, 1, -1)));
-    course(flight, S, NOSE, T.edge - 0.032, T.outer, y, 0, -arc * RAD * T.edge - 0.01, { ends: [-1] });
+    const worn = { p: (x, h, z) => S.p(x, h - treadWear(k, x - T.edge) * Math.max(0, 1 - (y - h) / 0.05), z), n: S.n };       // down with its tread, less at its foot
+    course(flight, worn, NOSE, T.edge - 0.032, T.outer, y, 0, -arc * RAD * T.edge - 0.01, { ends: [-1], xs: [T.edge - 0.032, ...[0.55, 0.98, 1.42].map((d) => T.edge + d), T.outer] });
     if (k > 1) carved.push(['scroll', stand(b, T.edge, y - 0.06), once]);
   }
   ring(flight, scaled(STRING, 0.6, 0.6), T.edge, (q) => stairSoffit(q) - 0.001, range(T.from + (T.waist / G.first) * (T.to - T.from), T.to, 1.5));
@@ -414,8 +425,14 @@ function carve() {
     const y = (k + 1) * rise;
     const h = (railY(b) - 0.04 - y) / 0.97;
     carved.push(['post', stand(b, rr(), y).scale(new THREE.Vector3(1, h, 1)), once, true]);
-    if (last) crossed(guard, last, b, rr, low, (q) => railY(q) - 0.05, 40);
+    if (last) crossed(guard, last, b, rr, low, (q) => railY(q) - 0.05, once, true, 0.05, 0.1);
     last = b;
+  }
+  // The low rail stands on every tread: a foot where there is no post.
+  for (let k = 2; k < T.steps; k += 1) {
+    if (k % 3 === 1) continue;
+    const b = T.from + (k + 0.5) * arc;
+    carved.push(['foot', stand(b, rr(), (k + 1) * rise).scale(new THREE.Vector3(1, (low(b) - (k + 1) * rise) / 0.18, 1)), once, true]);
   }
   // On the wall side a round handrail, turned at both ends, on a bracket every few steps (clear of the slit at 202.5).
   const wallY = (b) => line(b) + rise + 0.9;
@@ -429,6 +446,7 @@ function carve() {
 
   const foot = stand(nb, rr(), 0);
   const tall = new THREE.Vector3(1, 1.07, 1);                         // its cap clear of the handrail let into it
+  carved.push(['socket', foot.clone().multiply(m4(0.095, railY(nb), 0, Math.PI / 2)), once, true]);
   carved.push(['newel', foot.clone().scale(tall), once, true], ['finial', foot.clone().multiply(m4(0, 1.284, 0)), once, true]);
   return { made: made.filter(([, , s]) => s.triangles).map(([group, key, s, turns, off]) => [group, key, s.geometry(), turns, off]), carved, parts: null };
 }
@@ -436,32 +454,39 @@ function carve() {
 // The carved parts, those of one kind that stand at the same turns together, so a view draws few. One with a plainer twin
 // (<part>-far) has both in its mesh, the finer first, and draws the one its distance asks for.
 const FAR = 9;                                                       // metres: a capital is 55 pixels wide there on a view 1000 high
-function cut(K, scene) {
+const CAST = ['post', 'knot', 'clasp', 'foot', 'socket', 'finial', 'bracket', 'knob'];
+function cut(K, scenes) {
+  const find = (name) => scenes.map((s) => s?.getObjectByName(name)).find(Boolean);
   const sets = new Map();
   const near = new Map();
-  const twins = K.carved.filter(([part]) => scene.getObjectByName(part + '-far')).map(([part, ...rest]) => [part + '-far', ...rest]);
+  const twins = K.carved.filter(([part]) => find(part + '-far')).map(([part, ...rest]) => [part + '-far', ...rest]);
   for (const [name, m, turns, offPath] of [...K.carved, ...twins]) {
     const part = name.replace('-far', '');
-    const key = part + JSON.stringify([turns, offPath]);
-    const metal = ['post', 'finial', 'bracket', 'knob'].includes(part);
+    const one = find(name);                                          // its places are in 16 bits: the node has its size
+    if (!one) continue;
+    // What is cast is one mesh, but for what is drawn at any distance; and the brackets one.
+    const metal = CAST.includes(part);
+    const kin = metal ? (part === 'clasp' || find(part + '-far') ? 'rail' : 'cast') : part === 'corbel' ? 'console' : part;
+    const key = kin + JSON.stringify([turns, offPath]);
     if (!sets.has(key)) sets.set(key, [metal || offPath ? 'rail' : 'order', metal ? 'bronze' : part === 'shaft' ? part : 'stone', new Stone(), turns, offPath]);
     const stone = sets.get(key)[2];
     if (part !== name && !near.has(stone)) near.set(stone, stone.pos.length / 3);
-    const one = scene.getObjectByName(name);                         // its places are in 16 bits: the node has its size
     one.updateMatrix();
     stone.part(one.geometry, m.clone().multiply(one.matrix));
   }
   return [...sets.values()].map(([group, key, s, ...rest]) => {
     const geo = s.geometry();
     geo.userData.near = near.get(s);
+    geo.userData.far = key === 'bronze' && !rest[1] ? FAR_CAST : FAR;
     return [group, key, geo, ...rest];
   });
 }
+const FAR_CAST = 5;                                                   // the gallery's rail, whose posts are 5 cm thick
 const V = new THREE.Vector3();
 function pick(renderer, scene, camera) {                             // a mesh's onBeforeRender
   const geo = this.geometry;
-  const { near } = geo.userData;
-  if (V.copy(geo.boundingSphere.center).applyMatrix4(this.matrixWorld).distanceTo(camera.position) < FAR) geo.setDrawRange(0, near);
+  const { near, far } = geo.userData;
+  if (V.copy(geo.boundingSphere.center).applyMatrix4(this.matrixWorld).distanceTo(camera.position) < far) geo.setDrawRange(0, near);
   else geo.setDrawRange(near, Infinity);
 }
 
@@ -486,8 +511,8 @@ export function dress(parts, materials, finish, mode) {
   K.made.forEach(put);
   // The carving comes with the props' own load (rig.warmModels). Without it the walls stand plain: antae under the
   // lintels, empty coffers.
-  loadModel('order').then((scene) => {
-    if (scene) (K.parts ??= cut(K, scene)).forEach(put);
+  Promise.all([loadModel('order'), loadModel('fittings')]).then((scenes) => {
+    if (scenes[0]) (K.parts ??= cut(K, scenes)).forEach(put);
   });
   Promise.all([later, loadModel('openings')]).then(([mod, scene]) => {
     if (!mod || !scene) return;

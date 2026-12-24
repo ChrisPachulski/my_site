@@ -57,6 +57,14 @@ export const CLOSE = {
   'stele-close': from([-2.9, 7.3], [-4.2, 9.0], 0.45),
   'sign-close': from([-7.2, 0.6], [-10.8, 0], 6.2),
   'graph-close': from([1.2, 6.5], [0, 12.4], 6.2),
+  'sign-under': from([-7.9, 1.6], [-11.2, 0.2], 5.2),
+  'console-close': from([-8.13, -2.49], [-11.76, -3.6], 5.45),
+  'newel-close': from([-1.35, 9.75], [-2.25, 10.85], 1.25),
+  'rail-close': from([-2.6, 9.2], [-3.45, 10.4], 1.75),
+  'tread-close': from([-1.75, 11.75], [-3.5, 11.75], 0.62),
+  'capital-close': from([2.2, -10.7], [2.845, -12.6], 3.92),
+  'frame-close': from([0.9, -14.2], [0.55, -16.2], 2.75),
+  'table-foot': from([4.7, 8.1], [3.3, 6.7], 0.3),
 };
 const PUT = ({ at, look, y }) => {
   const dx = look[0] - at[0]; const dz = look[1] - at[1];
