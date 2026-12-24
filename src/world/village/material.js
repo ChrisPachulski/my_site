@@ -27,6 +27,7 @@
 //                     shadow along the sun, or the moon
 // The lamps are many and each reaches a few metres, so the ground is a grid whose cells each list the
 // lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
+import { TRACE } from './plan.js';
 import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, surfaceOf } from './finish.js';
 
 export { FINISH };
@@ -186,6 +187,18 @@ vec3 vlLamps(vec3 n) {
 }
 #endif`;
 
+// How far a spot is from the way line's edge, or a node's (plan.js TRACE).
+const RUNS = [...TRACE.branches, ...TRACE.more, ...TRACE.street].map((b) => b.run);
+const spot = (at) => 'vec2(' + at.map((v) => v.toFixed(1)) + ')';
+const WAY = `
+float vlWay(vec2 p) {
+  float d = abs(length(p - ${spot(TRACE.ring.at)}) - ${TRACE.ring.r});
+${[[[0, 12], TRACE.main[0][1]], TRACE.main[1], ...RUNS].flatMap((run) => run.slice(1).map((b, i) => `d = min(d, distance(p, clamp(p, min(${spot(run[i])}, ${spot(b)}), max(${spot(run[i])}, ${spot(b)}))));`)).join('\n')}
+  d -= ${TRACE.width / 2};
+${RUNS.map((run) => `d = min(d, distance(p, ${spot(run.at(-1))}) - ${TRACE.node});`).join('\n')}
+  return max(d, 0.0);
+}`;
+
 const PORCH = 34;                                                    // metres from the room's middle that its spot lights are asked for
 const need = (source, find, put) => {
   if (!source.includes(find)) throw new Error('village/material.js: three no longer has ' + JSON.stringify(find));
@@ -207,7 +220,7 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-21';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-22';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
@@ -252,10 +265,10 @@ uniform vec4 vlBody[VL_BODIES]; uniform float vlBodyR[VL_BODIES];
 #if VL_LAMPS > 0
 uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}]; uniform vec4 vlGrid;
 #endif
-` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + LAMPS + (wet ? MIRROR : ''));
+` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + LAMPS + (day ? '' : WAY) + (wet ? MIRROR : ''));
     f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + surfaceOf(sort)) + BODY_AO);
     f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
-    if (sort === 'stone') f = need(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vlMetal.r > 0.0) metalnessFactor = 0.42;');      // what the sun and the lamps find on bronze is in its own colour
+    if (wet) f = need(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vlMetal.r > 0.0) metalnessFactor = 0.55;');      // what the sun and the lamps find on bronze is in its own colour
     if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (cut || soft ? 'normal = normalize((viewMatrix * vec4(normalize(vVlNormal), 0.0)).xyz);' : RELIEF));
     // The room's own lamps, the pool's, the sun: three's loops over them, each kind once over with nothing done for a lamp that is out or out of reach, which out
     // here most are. Unrolled, as three has them, every lamp's highlight was worked out in line, a dozen over, and the shader was the dearer for it by all it held.
@@ -325,8 +338,8 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   }
   #endif
   #ifndef VL_DAY
-  ${'' /* The way line lights the stone it is let into, from the threshold to the foot of the steps. */}
-  if (vVlPos.z > 18.9 && vVlPos.z < 32.5 && abs(vVlPos.x) < 1.3 && vVlPos.y > -0.5 && vVlPos.y < 0.05) irradiance += vec3(0.10, 0.62, 0.70) * (9.0 * exp(-max(abs(vVlPos.x) - 0.17, 0.0) / 0.11) + 2.4 * exp(-max(abs(vVlPos.x) - 0.17, 0.0) / 0.42));
+  ${'' /* The way line lights the stone it is let into, from the porch to the last of its nodes. */}
+  if (vVlPos.z > 15.8 && vVlPos.y > -0.5 && vVlPos.y < (vVlPos.z < 32.5 ? 0.05 : -0.24)) { float vlD = vlWay(vVlPos.xz); irradiance += vec3(0.10, 0.62, 0.70) * (9.0 * exp(-vlD / 0.11) + 2.4 * exp(-vlD / 0.42)); }
   float vlMoon = dot(vlN, vlSunDir);
   if (vlMoon > 0.0) reflectedLight.directDiffuse += vlSun * vlMoon * vlShade(vlN) * smoothstep(0.0, 0.10, dot(normalize(vVlNormal), vlSunDir)) * diffuseColor.rgb * RECIPROCAL_PI;
   #endif
@@ -343,10 +356,10 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     bool vlFloor = vVlNormal.y > 0.7 && vVlPos.y < 1.2;
     if (vlFloor) vlR.y = abs(vlR.y);
     float vlGraze = pow(1.0 - clamp(dot(-vlTo, vlRn), 0.0, 1.0), 5.0);
-    vec3 vlF = vlMetal.r > 0.0 ? vlMetal + (1.0 - vlMetal) * vlGraze : vec3((vlMirror > 0.8 ? 0.11 : 0.035) + 0.965 * vlGraze);
+    vec3 vlF = vlMetal.r > 0.0 ? vlMetal * (1.0 + 0.4 * vlGraze) : vec3((vlMirror > 0.8 ? 0.11 : 0.035) + 0.965 * vlGraze);
     if (vlMirror * vlF.r > 0.012) {
       vec3 vlSee = vlShown(vVlPos, vlR, vlFloor);
-      if (vlMetal.r > 0.0) vlSee = mix(vlSee, vec3(0.24, 0.225, 0.20), 0.36);       ${'' /* rubbed, not a looking glass: a third of what it gives back is all that is round it at once */}
+      if (vlMetal.r > 0.0) vlSee = mix(mix(vec3(0.17, 0.15, 0.13), vlSee, smoothstep(-0.15, 0.10, vlR.y)) * (1.0 - 0.55 * smoothstep(26.0, 30.0, abs(vVlPos.x))) * (1.0 - 0.70 * smoothstep(141.0, 149.0, vVlPos.z)),  vec3(0.24, 0.225, 0.20), 0.36);       ${'' /* rubbed, not a looking glass: a third of what it gives back is all that is round it at once */}
       #if VL_LAMPS > 0
       if (vlFloor) vlSee += vlGlints(vVlPos, vlR) * 0.055;
       #endif
