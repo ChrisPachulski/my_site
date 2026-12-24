@@ -52,12 +52,12 @@ export const loadShade = (three) => load ??= Promise.all([
 // the sun, and less on the sun's), toward (the way it leans, [x, z]), back (the bounce's strength), from (where most of it comes from).
 export function register(p) {
   const s = p.light.soft;
-  now = { sbShadeMap: RING.shade, sbBounceMap: RING[p.mode], sbSoft: { value: [s.open, s.lean * s.toward[0], s.lean * s.toward[1], s.back] }, sbFrom: { value: s.from } };
+  now = { sbShadeMap: RING.shade, sbBounceMap: RING[p.mode], sbSoft: { value: [s.open, s.lean * s.toward[0], s.lean * s.toward[1], s.back] }, sbFrom: { value: s.from }, sbUnder: { value: p.mode === 'day' ? 1 : 0 } };
 }
 export const shadeUniforms = () => now ?? register({ mode: 'day', light: { soft: { open: 0, lean: 0, toward: [0, 0], back: 0, from: [0, 0, 0] } } }) ?? now;
 
 export const SHADE_PARS = `
-uniform highp sampler3D sbShadeMap; uniform highp sampler3D sbBounceMap; uniform vec4 sbSoft; uniform vec3 sbFrom;
+uniform highp sampler3D sbShadeMap; uniform highp sampler3D sbBounceMap; uniform vec4 sbSoft; uniform vec3 sbFrom; uniform float sbUnder;
 float sbOpen = 1.0; float sbSky = 1.0; vec3 sbRingAt = vec3(0.0); float sbIn = 0.0;`;
 // Read a hand's breadth off the face, where the grid holds the light in front of it and not the stone.
 export const SHADE_AT = `
@@ -72,6 +72,16 @@ export const SHADE_AT = `
   sbSky = mix(1.0, got.g, sbIn) * max(0.0, 1.0 + dot(p.xz, sbSoft.yz) / 13.0);
 }
 #endif`;
+
+// The door's outer face stands past the sun's shadow map (lights.js) and under the porch's roof: seen from the porch its jambs were
+// lit white by a sun that cannot reach them. There the sun is taken off the stone and the sky's light left, as paving.js does for
+// the passage's floor. By day only: after hours no sun is in the room.
+export const SHADE_UNDER = `
+{
+  float under = sbUnder * smoothstep(14.6, 15.4, vSbWorld.z) * step(abs(vSbWorld.x), 4.2) * (1.0 - abs(inverseTransformDirection(normal, viewMatrix).y));      // its upright faces: the soffit has the paving's light from below
+  reflectedLight.directDiffuse *= 1.0 - 0.88 * under; reflectedLight.directSpecular *= 1.0 - 0.88 * under;
+  reflectedLight.indirectDiffuse *= 1.0 - 0.62 * under; reflectedLight.indirectSpecular *= 1.0 - 0.7 * under;
+}`;
 
 // The same shade for a surface that is not rig.js's stone (the bronze).
 export function soften(material, chunk) {

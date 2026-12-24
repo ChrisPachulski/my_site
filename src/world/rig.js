@@ -15,7 +15,7 @@ import {
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { Data3DTexture } from 'three';
-import { loadShade as shadeOf, shadeUniforms, lightsWithSky, SHADE_PARS, SHADE_AT, SHADE_BACK } from './shade.js';
+import { loadShade as shadeOf, shadeUniforms, lightsWithSky, SHADE_PARS, SHADE_AT, SHADE_BACK, SHADE_UNDER } from './shade.js';
 
 // The only module that imports three: everything else in src/world takes it from here. THREE is
 // the part of three the room uses, named one by one so the bundle carries only that (a namespace
@@ -789,7 +789,7 @@ ${STONE_GLSL}${SHADE_PARS}`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = sbBend(-vViewPosition, normal, sbSlope, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + SHADE_AT + '\n' + HALO)
       .replace('#include <lights_fragment_begin>', lightsWithSky(ShaderChunk.lights_fragment_begin))
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + SHADE_BACK);
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + SHADE_BACK + SHADE_UNDER);
   };
   return material;
 }
