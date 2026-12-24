@@ -341,7 +341,7 @@ async function build(ctx, world) {
     await pace();
   }
   for (const d of DISTRICTS) districtStandin(THREE, d, (box, at) => heaps.pile('solid', 'until-' + d.id).add(box, at, paint('stone-tufa')));
-  const FALL = 0.36;                                                 // metres the line takes to come down off the threshold
+  const FALL = 0.9;                                                  // metres the line takes to come down off the threshold
   // The commit graph from the room's floor (shell.js) to the piazza: over the threshold's slab, through the
   // porch, and down the steps.
   const strip = (y0, y1, z0, z1) => {
@@ -355,7 +355,7 @@ async function build(ctx, world) {
   // Down off the threshold it is a cast plate, drawn out in a double curve: cut square, the line stopped at the edge and went on 60 mm lower,
   // which from the room was a jog to one side.
   {
-    const [n, w] = [8, TRACE.width / 2];
+    const [n, w] = [12, TRACE.width / 2];
     const line = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [DOOR.to + FALL * t, 0.064 - 0.058 * t * t * (3 - 2 * t), (0.058 * 6 * t * (1 - t)) / FALL]; });
     const [P, N, I] = [[], [], []];
     const quad = (points, normals) => { const o = P.length / 3; P.push(...points.flat()); N.push(...normals.flat()); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };

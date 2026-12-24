@@ -319,6 +319,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     vec3 vlTo = vec3(0.0, -0.2 - vVlPos.y, 28.8 - vVlPos.z); float vlD2 = dot(vlTo, vlTo) + 1.2;
     float vlSide = clamp(vlN.x * sign(vVlPos.x), 0.0, 1.0) * smoothstep(0.0, 12.0, abs(vVlPos.x)) + 0.45 * abs(vlN.x);
     irradiance += vlSky * (0.20 * smoothstep(-0.5, 1.0, vlN.z) * mix(0.5, 1.0, smoothstep(19.0, 30.0, vVlPos.z)) + 0.30 * vlSide)
+      + vlEarth * (0.30 * smoothstep(0.7, 1.0, vlN.y) + 0.34 * smoothstep(0.7, 0.1, vVlPos.y) * (1.0 - abs(vlN.y)))
       + vlEarth * 1.15 * max(0.18 + 0.82 * dot(vlN, vlTo) / sqrt(vlD2), 0.0) / (1.0 + 0.085 * vlD2);
   }
   #endif
@@ -342,6 +343,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     vec3 vlF = vlMetal.r > 0.0 ? vlMetal + (1.0 - vlMetal) * vlGraze : vec3((vlMirror > 0.8 ? 0.11 : 0.035) + 0.965 * vlGraze);
     if (vlMirror * vlF.r > 0.012) {
       vec3 vlSee = vlShown(vVlPos, vlR, vlFloor);
+      if (vlMetal.r > 0.0) vlSee = mix(vlSee, vec3(0.30, 0.285, 0.26), 0.5);       // rubbed, not a looking glass: half of what it gives back is all that is round it at once
       #if VL_LAMPS > 0
       if (vlFloor) vlSee += vlGlints(vVlPos, vlR) * 0.055;
       #endif

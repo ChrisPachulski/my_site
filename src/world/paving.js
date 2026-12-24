@@ -314,6 +314,7 @@ const PAVING = (o) => `
   ${'' /* No two slabs took the same polish, and feet have dulled some. */}
   float slab = (0.90 + 0.14 * n3) * (kind > 2.5 ? 0.75 : kind > 1.5 ? 0.72 : 1.0);
   pvClear = polish * slab * (1.0 - 0.55 * feet) * (1.0 - 0.9 * joint) * (1.0 - dull) * (1.0 - 0.7 * crack) * (1.0 - 0.55 * smoothstep(0.34, 0.10, scuff));
+  if (sill && !day) pvClear *= 0.42;                                    ${'' /* the aurora through the door: a sheen on its floor, no more, or it lies there in patches of no shape */}
   pvBlur = 0.0035 + 0.0025 * (1.0 - n3) + 0.022 * feet + (kind > 2.5 ? 0.014 : 0.0) + 0.05 * joint;
   pvGloss = 0.62 - 0.40 * pvClear;
   pvTilt = vec3(n2 - 0.5, 0.0, n3 - 0.5) * 0.0016 + vec3(sbN2(p * 1.7) - 0.5, 0.0, sbN2(p * 1.7 + 9.0) - 0.5) * 0.0035;      ${'' /* no slab lies quite true */}
