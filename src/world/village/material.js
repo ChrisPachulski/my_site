@@ -268,7 +268,7 @@ uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 v
 ` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + LAMPS + (day ? '' : WAY) + (wet ? MIRROR : ''));
     f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + surfaceOf(sort)) + BODY_AO);
     f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
-    if (wet) f = need(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vlMetal.r > 0.0) metalnessFactor = 0.42;');      // what the sun and the lamps find on bronze is in its own colour
+    if (wet) f = need(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vlMetal.r > 0.0) metalnessFactor = 0.55;');      // what the sun and the lamps find on bronze is in its own colour
     if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (cut || soft ? 'normal = normalize((viewMatrix * vec4(normalize(vVlNormal), 0.0)).xyz);' : RELIEF));
     // The room's own lamps, the pool's, the sun: three's loops over them, each kind once over with nothing done for a lamp that is out or out of reach, which out
     // here most are. Unrolled, as three has them, every lamp's highlight was worked out in line, a dozen over, and the shader was the dearer for it by all it held.

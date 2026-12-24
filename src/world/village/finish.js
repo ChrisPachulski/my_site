@@ -473,10 +473,10 @@ export const SURFACE = `
       vec2 s_ = vec2(at - 0.045, x - 0.050); float to_ = length(s_); float screw = corner || h.y < 0.09 ? 0.0 : max(1.0 - smoothstep(0.0012, 0.003 + px, abs(to_ - 0.010)), (1.0 - smoothstep(0.001, 0.0025 + px, abs(s_.x * 0.8 + s_.y * 0.6))) * step(to_, 0.009));
       float grime = clamp(exp(-rim / 0.008) + 0.8 * exp(-at / 0.014) + 0.5 * exp(-abs(x - 0.079) / 0.004) + 0.5 * smoothstep(0.62, 0.80, broad), 0.0, 1.0) * mid;
       float rubbed = smoothstep(0.100, 0.040, x) * (0.65 + 0.35 * smoothstep(0.35, 0.65, broad)); rubbed = max(rubbed * (1.0 - 0.45 * dull * mid), 0.9 * round_);
-      k = mix(vec3(0.44, 0.38, 0.33), vec3(0.88, 0.75, 0.57), rubbed) * (0.86 + 0.28 * plate) * (1.0 + 0.55 * pitted) * (1.0 + 0.16 * brushed * fine);
+      k = mix(vec3(0.34, 0.28, 0.23), vec3(0.74, 0.58, 0.40), rubbed) * (0.86 + 0.28 * plate) * (1.0 + 0.55 * pitted) * (1.0 + 0.16 * brushed * fine);
       k = mix(k, vec3(0.34, 0.40, 0.52), 0.62 * grime) * (1.0 - 0.72 * max(max(seam, cutline), screw) * min(1.0, 0.004 / px + 0.3));
       #ifdef VL_DAY
-      vlMetal = mix(vec3(0.42, 0.26, 0.09), vec3(0.86, 0.58, 0.24), rubbed) * (1.0 - 0.75 * grime) * (1.0 - 0.8 * max(seam, cutline)) * (0.90 + 0.2 * plate); vlMirror = 1.0;
+      vlMetal = mix(vec3(0.34, 0.20, 0.07), vec3(0.80, 0.50, 0.19), rubbed) * (1.0 - 0.75 * grime) * (1.0 - 0.8 * max(seam, cutline)) * (0.90 + 0.2 * plate); vlMirror = 1.0;
       vlRipple = over_ * (brushed * 0.018 * fine + (broad - 0.5) * 0.05 + off_ * 0.85 + sign(off_) * swell * 0.75) + on_ * ((vlN2(vec2(ln * 2.3, off_ * 5.0)) - 0.5) * 0.07 + (plate - 0.5) * 0.05); vlTilt = vlRipple * 0.7;
       #endif
       vlGloss = mix(-0.06, -0.20, rubbed) + 0.2 * grime; hgt = -0.0016 * seam;
@@ -686,9 +686,9 @@ ${ENDS.map((at) => '    if (distance(q.xz, vec2(' + at + ')) < 0.7) o = q.xz - v
     k *= (0.70 + 0.5 * vlF2(q.xz * 5.0)) * (r < star ? vec3(1.5, 1.35, 1.0) : vec3(0.72, 0.86, 0.80));
     if (r > 0.42) {                                                   ${'' /* the rim is the line's own bronze, with a bead round it */}
       float bead = (r - 0.485) / 0.012; float round_ = max(1.0 - bead * bead, 0.0); float swell = 2.4 * bead * round_ * (1.0 - smoothstep(0.0016, 0.0055, px)); float rubbed = max(0.65 * smoothstep(0.03, 0.0, abs(r - 0.45)), 0.9 * round_);
-      diffuseColor.rgb = vlBronze; k = mix(vec3(0.44, 0.38, 0.33), vec3(0.88, 0.75, 0.57), rubbed) * (0.8 + 0.4 * vlF2(q.xz * 7.0));
+      diffuseColor.rgb = vlBronze; k = mix(vec3(0.34, 0.28, 0.23), vec3(0.74, 0.58, 0.40), rubbed) * (0.8 + 0.4 * vlF2(q.xz * 7.0));
       #ifdef VL_DAY
-      vlPaint = vlBronze; vlMetal = mix(vec3(0.42, 0.26, 0.09), vec3(0.86, 0.58, 0.24), rubbed); vlMirror = side ? 0.0 : 1.0; vlRipple = vec3(o.x, 0.0, o.y) / r * (swell * 0.75 + (r - 0.485) * 0.9);
+      vlPaint = vlBronze; vlMetal = mix(vec3(0.34, 0.20, 0.07), vec3(0.80, 0.50, 0.19), rubbed); vlMirror = side ? 0.0 : 1.0; vlRipple = vec3(o.x, 0.0, o.y) / r * (swell * 0.75 + (r - 0.485) * 0.9);
       #endif
     }
     k *= 1.0 - 0.6 * (1.0 - smoothstep(0.004, 0.008 + px, cutline)) * wide;
