@@ -282,7 +282,10 @@ export const SURFACE = `
       if (q.y < 9.58) k *= mix(vec3(1.06), vec3(0.34, 0.29, 0.23), 0.85 * smoothstep(0.02, 0.30, hollow + 0.10 * (vlN2(u * 9.0) - 0.5)));      // the capitals: black in every fold
       k *= 1.0 - 0.62 * (1.0 - smoothstep(0.004, 0.050, abs(q.y - 9.60)));               // and the bed the beam lies on
     }
-    if (q.y > 0.0 && q.y < 0.62 && q.z > 21.0 && q.z < 31.2 && abs(q.x) < 12.0) diffuseColor.rgb = mix(diffuseColor.rgb, vlClean, 0.62);       // a shaft's base: the bake left the hollow between its two rolls black
+    if (q.y > 0.0 && q.y < 0.62 && q.z > 21.0 && q.z < 31.2 && abs(q.x) < 12.0) {                 // a shaft's base: the bake left the hollow between its two rolls black, and the model's rolls have twenty-four sides
+      diffuseColor.rgb = mix(diffuseColor.rgb, vlClean, 0.62);
+      if (q.y > 0.195) { vec2 o = normalize(q.xz - vlShaft(q.xz)); float l = length(wn.xz); vlTilt = vec3(o.x * l, wn.y, o.y * l) - wn; }
+    }
     dirt = 0.7; run = 1.0;
     #ifndef VL_DAY
     if (wn.y > 0.7 && q.y < 0.4) { vlMirror = 0.40 * smoothstep(0.35, 0.7, vVl.w / 255.0); vlGloss = -0.38; vlRipple = vec3(vlN2(q.xz * 7.0) - 0.5, 0.0, vlN2(q.xz * 7.0 + 9.0) - 0.5) * 0.09; }
@@ -303,10 +306,14 @@ export const SURFACE = `
     if (q.z > 21.0 && q.z < 31.0 && abs(q.x) < 12.0) {
       // Grey granite, crystal by crystal, and the shade in each of its twenty-four flutes, whose arrises hands and carts have rubbed pale.
       vec2 o = q.xz - vlShaft(q.xz); float round_ = atan(o.x, o.y); float deep = 0.5 - 0.5 * cos(round_ * 24.0); deep *= smoothstep(0.58, 1.6, q.y) * smoothstep(8.1, 7.2, q.y);
-      vec2 l = vec2(round_ * 0.62, q.y) + n * 7.0; vec2 lx = vec2(length(qx.xz), qx.y); vec2 ly = vec2(length(qy.xz), qy.y);
-      float grain = textureGrad(vlVeins, l / 0.42, lx / 0.42, ly / 0.42).b; float lump = textureGrad(vlVeins, l / 1.7 + 0.4, lx / 1.7, ly / 1.7).b;
+      // Nine tiles of the crystals go round it, and two of the large lumps: no seam down its back.
+      vec2 l = vec2(round_ * 0.6016, q.y) + n * 7.0; vec2 lx = vec2(length(qx.xz), qx.y); vec2 ly = vec2(length(qy.xz), qy.y);
+      float grain = textureGrad(vlVeins, l / 0.42, lx / 0.42, ly / 0.42).b; float lump = textureGrad(vlVeins, l / 1.89 + 0.4, lx / 1.89, ly / 1.89).b;
       k *= vec3(0.90, 0.92, 0.95) * (1.0 + 1.1 * (min(grain, 0.47) - 0.30) + 0.4 * (min(lump, 0.47) - 0.30)) * (1.0 + 0.45 * smoothstep(0.47, 0.72, grain));
       k *= mix(1.10, 0.66, deep);
+      // The model has a flute in four flat strips: its hollow is turned here, so the light goes round in it.
+      float cut_ = min(smoothstep(0.58, 1.9, q.y), smoothstep(8.1, 6.6, q.y)); vec2 r_ = normalize(o); vec2 n_ = normalize(r_ + 0.85 * cut_ * sin(round_ * 24.0) * vec2(r_.y, -r_.x));
+      vlTilt = vec3(n_.x, wn.y, n_.y) - wn;
     }
   } else if (${is('tile', 'clay')}) {
     float seed = vVlOwn.z > 0.0 ? vVlSeed.x : vlH2(floor(u / vec2(0.52, 0.62)));

@@ -319,7 +319,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     vec3 vlTo = vec3(0.0, -0.2 - vVlPos.y, 28.8 - vVlPos.z); float vlD2 = dot(vlTo, vlTo) + 1.2;
     float vlSide = clamp(vlN.x * sign(vVlPos.x), 0.0, 1.0) * smoothstep(0.0, 12.0, abs(vVlPos.x)) + 0.45 * abs(vlN.x);
     irradiance += vlSky * (0.20 * smoothstep(-0.5, 1.0, vlN.z) * mix(0.5, 1.0, smoothstep(19.0, 30.0, vVlPos.z)) + 0.30 * vlSide)
-      + vlEarth * (0.30 * smoothstep(0.7, 1.0, vlN.y) + 0.34 * smoothstep(0.7, 0.1, vVlPos.y) * (1.0 - abs(vlN.y)))
+      + vlEarth * (0.30 * smoothstep(0.7, 1.0, vlN.y) + smoothstep(0.75, 0.1, vVlPos.y) * (0.34 * (1.0 - abs(vlN.y)) + (0.16 + 0.44 * smoothstep(28.6, 30.4, vVlPos.z)) * max(-vlN.y, 0.0)))
       + vlEarth * 1.15 * max(0.18 + 0.82 * dot(vlN, vlTo) / sqrt(vlD2), 0.0) / (1.0 + 0.085 * vlD2);
   }
   #endif
