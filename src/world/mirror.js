@@ -213,7 +213,7 @@ export function createMirror(renderer, scene, uniforms, { stand, hide }) {
       texture.minFilter = 1008;                                      // three's LinearMipmapLinearFilter
       texture.magFilter = THREE.LinearFilter;
       renderer.initTexture(texture);
-      const bound = (use) => { renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(texture).__webglTexture); use(); renderer.state.unbindTexture(); };
+      const onTexture = (work) => { renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(texture).__webglTexture); work(); renderer.state.unbindTexture(); };
       const k = 1 / renderer.getPixelRatio();
       const auto = renderer.autoClear;
       const colour = renderer.getClearColor(new THREE.Color());
@@ -227,7 +227,7 @@ export function createMirror(renderer, scene, uniforms, { stand, hide }) {
         renderer.setScissor(0, 0, w * k, h * k);
         renderer.clear();
         renderer.render(scene, camera);
-        bound(() => gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x, y, 0, 0, w, h));
+        onTexture(() => gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x, y, 0, 0, w, h));
       };
       renderer.autoClear = false;
       renderer.setScissorTest(true);
@@ -263,7 +263,7 @@ export function createMirror(renderer, scene, uniforms, { stand, hide }) {
           view(up, n, cw, ch);
         }
         renderer.setViewport(0, 0, size.x * k, size.y * k);
-        bound(() => gl.generateMipmap(gl.TEXTURE_2D));               // three makes a picture's smaller sizes only when it uploads one
+        onTexture(() => gl.generateMipmap(gl.TEXTURE_2D));               // three makes a picture's smaller sizes only when it uploads one
         uniforms.pvSeen.value = texture;
         uniforms.pvSeenAt.value.set(n, 2 * n, n + up, 1);
         uniforms.pvUp.value = up;

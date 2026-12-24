@@ -217,8 +217,11 @@ const PAVING = (o) => `
       ${'' /* Pavonazzetto: a pale body broken up and drawn out, dark in the breaks, ochre soaked in beside them. */}
       float drift = sbF2(T * lay * vec2(1.6, 4.0) + id + 30.0);                                        ${'' /* along its length a vein swells, thins out, and changes from blue to brown */}
       float cut = 0.30 * (0.5 - drift) + mix(0.34, 0.54, n3 * n3) + (r < ${f(PAVE.field)} ? 0.13 : 0.0);
-      vec4 fine_ = textureGrad(pvStone, at * 3.3 + n4 * 7.0, ax * 3.3, ay * 3.3);                    ${'' /* in a mass of it small lumps are left */}
-      float wide = smoothstep(cut - w, cut + w, v) * mix(1.0, 0.16 + 0.84 * smoothstep(0.24, 0.40, max(fine_.r, fine_.g)), smoothstep(cut + 0.04, cut + 0.26, v) * (1.0 - 0.7 * smoothstep(1.5, 4.0, tx))); float hair = smoothstep(cut - 0.16 - w, cut - 0.10 + w, v); float core = smoothstep(cut + 0.10, cut + 0.36, v);
+      float wide = smoothstep(cut - w, cut + w, v); float hair = smoothstep(cut - 0.16 - w, cut - 0.10 + w, v); float core = smoothstep(cut + 0.10, cut + 0.36, v);
+      if (v > cut + 0.04 && tx < 4.0) {                                                         ${'' /* in a mass of it small lumps are left */}
+        vec4 lumps = textureGrad(pvStone, at * 3.3 + n4 * 7.0, ax * 3.3, ay * 3.3);
+        wide *= mix(1.0, 0.16 + 0.84 * smoothstep(0.24, 0.40, max(lumps.r, lumps.g)), smoothstep(cut + 0.04, cut + 0.26, v) * (1.0 - 0.7 * smoothstep(1.5, 4.0, tx)));
+      }
       vec2 bedded = T * lay; float haze = sbF2(T * lay * vec2(1.3, 3.0) + id);
       ${'' /* A break is filled with crushed stone: paler and darker by the grain. */}
       float fill = 0.44 + 0.62 * sbN2(lay * 34.0 + id) + 0.30 * sbN2(bedded * vec2(26.0, 90.0)) + (0.34 * (sbN2(lay * 150.0) - 0.5)) * near + 0.8 * g;
@@ -256,7 +259,9 @@ const PAVING = (o) => `
     float size = red ? 0.34 : 0.50;
     ${'' /* read twice, turned and at two sizes, now the one and now the other: a tile of it is a hand wide and would be known again */}
     const mat2 T2 = mat2(0.5403, 0.8415, -0.8415, 0.5403); float size2 = size * 0.83;
-    float c1 = mix(textureGrad(pvStone, l1 / size + o1, x1 / size, y1 / size).b, textureGrad(pvStone, T2 * l1 / size2 + o1.yx, T2 * x1 / size2, T2 * y1 / size2).b, smoothstep(0.46, 0.54, sbF2(l1 * 4.3 + o1)));                                ${'' /* the crystals */}
+    float other = smoothstep(0.46, 0.54, sbF2(l1 * 4.3 + o1)); float c1 = 0.0;
+    if (other < 1.0) c1 += (1.0 - other) * textureGrad(pvStone, l1 / size + o1, x1 / size, y1 / size).b;
+    if (other > 0.0) c1 += other * textureGrad(pvStone, T2 * l1 / size2 + o1.yx, T2 * x1 / size2, T2 * y1 / size2).b;                                ${'' /* the crystals */}
     float c2 = textureGrad(pvStone, l1 / 1.9 + o1.yx, x1 / 1.9, y1 / 1.9).b;                                ${'' /* and the same three times the size: lumps of an older rock */}
     float bed = min(c1, 0.47) - 0.30; float lump = min(c2, 0.47) - 0.30;
     float lath = smoothstep(0.47, 0.74, c1); float big = smoothstep(0.47, 0.70, c2);
