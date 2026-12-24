@@ -7,7 +7,8 @@
 import { THREE, color, STONE_MAPS } from './rig.js';
 import { fine, patched } from './mould.js';
 
-const SURFACE = `
+// The night has less light to lose: its closed spots are left lighter.
+const surface = (GRIME) => `
 float bzOpen = 1.0; float bzGrime = 0.0; float bzWorn = 0.0; float bzFine = 0.0;
 {
   vec3 up = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_FrontFacing ? 1.0 : -1.0);
@@ -16,7 +17,7 @@ float bzOpen = 1.0; float bzGrime = 0.0; float bzWorn = 0.0; float bzFine = 0.0;
   float arris = clamp(2.0 * (1.0 - vColor.g / max(vColor.r, 0.01)), 0.0, 1.0);
   float wide = texture2D(sbMaps, u * 0.9).a + texture2D(sbMaps, u * 3.1 + 0.4).a - 1.0;
   bzFine = texture2D(sbMaps, u * 5.3).b - 0.5;
-  bzGrime = smoothstep(0.10, 0.80, 1.35 * (1.0 - bzOpen) + 0.55 * wide + 0.30 * bzFine - 0.35 * arris + 0.10);
+  bzGrime = smoothstep(0.10, 0.80, 1.35 * (1.0 - bzOpen) + 0.55 * wide + 0.30 * bzFine - 0.35 * arris + ${GRIME});
   bzWorn = clamp(arris * (0.85 + 1.4 * bzFine + 1.2 * wide) + smoothstep(0.45, 0.95, up.y) * (0.46 + 0.9 * wide), 0.0, 1.0) * (1.0 - 0.5 * bzGrime);
   vec3 tone = diffuseColor.rgb * max(vColor.rgb, 1.0);
   vec3 c = tone * (0.95 + 0.45 * wide + 0.22 * bzFine);
@@ -26,21 +27,21 @@ float bzOpen = 1.0; float bzGrime = 0.0; float bzWorn = 0.0; float bzFine = 0.0;
 
 export const bronze = (mode) => {
   const material = new THREE.MeshStandardMaterial({
-    color: color(mode === 'day' ? '#6f5535' : '#7d5f33'),
+    color: color(mode === 'day' ? '#6f5535' : '#8c6c34'),
     metalness: 0.8,
     roughness: 0.4,
-    envMapIntensity: 1.6,
+    envMapIntensity: mode === 'day' ? 1.6 : 2.4,
     side: THREE.DoubleSide,
     vertexColors: true,
   });
   // A lamp's own glint on a turned post is held down: at night it made one baluster white beside its brown neighbours.
-  const glint = mode === 'day' ? '1.4' : '0.40';
-  return patched(fine(material), 'bronze', (shader) => {
+  const glint = mode === 'day' ? '1.4' : '0.55';
+  return patched(fine(material), 'bronze' + mode, (shader) => {
     shader.uniforms.sbMaps = STONE_MAPS;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBz;').replace('#include <project_vertex>', '#include <project_vertex>\nvBz = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     const swap = {
       common: '#include <common>\nvarying vec3 vBz; uniform sampler2D sbMaps;',
-      color_fragment: SURFACE,
+      color_fragment: surface(mode === 'day' ? '0.10' : '-0.06'),
       roughnessmap_fragment: 'float roughnessFactor = clamp(0.42 + 0.34 * bzGrime - 0.14 * bzWorn + 0.20 * bzFine, 0.2, 1.0);',
       metalnessmap_fragment: 'float metalnessFactor = metalness * (1.0 - 0.6 * bzGrime);',
       lights_fragment_end: '#include <lights_fragment_end>\n{ vec3 s = reflectedLight.directSpecular; reflectedLight.directSpecular = s / (1.0 + max(s.r, max(s.g, s.b)) / ' + glint + '); }',

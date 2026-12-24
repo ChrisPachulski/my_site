@@ -40,7 +40,7 @@ def build(prop):
 
     for sx in (-1, 1):                                       # the pegs that hold the cross boards on, sawn off flush
         for z in (-0.40, -0.25, -0.09, 0.09, 0.25, 0.40):
-            prop.add('walnut', kit.boss(0.0068, 0.0012, (sx * (BED_W / 2 + 0.026), RIM, z), 'y', n=9), grain='y')
+            prop.add('walnut', kit.move(kit.lathe([(0, -0.002), (0.0068, -0.002), (0.0068, 0.0006), (0, 0.0009)], 8), sx * (BED_W / 2 + 0.026), RIM, z), grain='y')
 
     # The straps: a plate over each corner, turned down both edges, three nails.
     for sx in (-1, 1):

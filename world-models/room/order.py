@@ -255,7 +255,7 @@ def knob(prop):
 
 
 args = kit.arguments()
-CAPITAL = {'rays': 80, 'reach': 0.17, 'least': 0.07, 'bend': 1.75, 'against': (wall_at(-0.12), ((-2, 0.512, -1), (2, 0.512, -1), (2, 0.512, -0.02), (-2, 0.512, -0.02)), ((-0.22, 0, -0.1), (0.22, 0, -0.1), (0.22, 0, 0), (-0.22, 0, 0)))}
+CAPITAL = {'crease': 0.03, 'rays': 80, 'reach': 0.17, 'least': 0.12, 'bend': 1.5, 'against': (wall_at(-0.12), ((-2, 0.512, -1), (2, 0.512, -1), (2, 0.512, -0.02), (-2, 0.512, -0.02)), ((-0.22, 0, -0.1), (0.22, 0, -0.1), (0.22, 0, 0), (-0.22, 0, 0)))}
 prop = Parts('order', ['stone-trim'], 12000)
 made = {name: prop.part(name, build, **shade) for name, build, shade in (
     ('pilaster', pilaster, {'rays': 48, 'reach': 0.15, 'against': (wall_at(-0.12, 5.0),)}),
@@ -265,7 +265,7 @@ made = {name: prop.part(name, build, **shade) for name, build, shade in (
     ('rosette-far', rosette_far, {'rays': 64, 'reach': 0.45, 'against': (wall_at(-0.002),)}),
     ('newel', newel, {'rays': 32, 'reach': 0.14, 'least': 0.35, 'bend': 1.0}),
     ('rosette', rosette, {'rays': 64, 'reach': 0.45, 'least': 0.24, 'against': (wall_at(-0.002),)}),
-    ('scroll', scroll, {'rays': 48, 'reach': 0.05, 'against': (wall_at(-0.001), roof_at(0.002))}),
+    ('scroll', scroll, {'crease': 0.012, 'rays': 48, 'reach': 0.05, 'against': (wall_at(-0.001), roof_at(0.002))}),
     ('bracket', bracket, {'metal': True, 'rays': 40, 'reach': 0.08, 'least': 0.30, 'bend': 1.0, 'against': (wall_at(-0.001),)}),
     ('knob', knob, {'metal': True, 'rays': 32, 'reach': 0.05, 'least': 0.35, 'bend': 1.0}),
 )}

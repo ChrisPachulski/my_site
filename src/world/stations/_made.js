@@ -148,7 +148,7 @@ const SURFACE = `
   }
   c *= mix(vec3(1.0), kind == 1 || kind == 0 ? vec3(0.56, 0.47, 0.36) : vec3(0.42, 0.37, 0.33), (metal ? 0.40 : veined ? 0.62 : 0.72) * dirt);
   mdOpen = open;
-  diffuseColor.rgb = max(c, 0.0) * mix(1.0, open, 0.5);
+  diffuseColor.rgb = max(c, 0.0) * mix(1.0, open, veined ? 0.85 : 0.5);
 }`;
 const need = (source, find, put) => {
   if (!source.includes(find)) throw new Error('stations/_made.js: three no longer has ' + JSON.stringify(find));

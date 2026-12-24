@@ -111,7 +111,7 @@ def corbel(prop, fine=True):
 
 def post(prop, fine=True):
     if not fine:
-        prop.add(STONE, kit.lathe([(0.0, 0.0), (0.026, 0.0), (0.024, 0.045), (0.011, 0.07), (0.018, 0.47), (0.012, 0.87), (0.023, 0.9), (0.021, 0.97)], 5), smooth=60)
+        prop.add(STONE, kit.lathe([(0.026, 0.012), (0.011, 0.07), (0.019, 0.47), (0.012, 0.87), (0.023, 0.91), (0.021, 0.97)], 5), smooth=60)
         return prop.add(STONE, kit.block(-0.038, 0.038, 0.0, 0.014, -0.038, 0.038, bevel=0))
     prop.add(STONE, kit.block(-0.040, 0.040, -0.002, 0.010, -0.040, 0.040, bevel=0.003))
     prop.add(STONE, kit.lathe([(0.030, 0.008), (0.030, 0.016), (0.022, 0.020), (0.026, 0.034), (0.0125, 0.056), (0.0115, 0.088), (0.0175, 0.095), (0.0125, 0.106), (0.0185, 0.440), (0.0245, 0.462), (0.0245, 0.482), (0.0185, 0.504), (0.0115, 0.850), (0.0185, 0.864), (0.0130, 0.878), (0.0150, 0.905), (0.0245, 0.935), (0.0245, 0.97)], 8), smooth=50)
@@ -128,8 +128,8 @@ def hoop(prop, r, round_, section):
 
 def knot(prop, fine=True):
     if not fine:
-        hoop(prop, 0.1, 10, [(-0.010, 0.0), (0.0, 0.012), (0.010, 0.0)])
-        return prop.add(STONE, spun([(0.0, -0.014), (0.026, -0.010), (0.026, 0.012), (0.0, 0.024)], 6), smooth=70)
+        hoop(prop, 0.1, 14, [(-0.010, 0.0), (0.0, 0.012), (0.010, 0.0)])
+        return prop.add(STONE, spun([(0.030, -0.010), (0.030, 0.012), (0.0, 0.024)], 6), smooth=70)
     hoop(prop, 0.1, 20, [(-0.012, -0.005), (-0.009, 0.010), (0.0, 0.0135), (0.009, 0.010), (0.012, -0.005)])
     prop.add(STONE, spun([(0.0, -0.017), (0.036, -0.017), (0.038, -0.013), (0.038, 0.011), (0.035, 0.015), (0.0, 0.015)], 10), smooth=50)
     prop.add_sheet(STONE, put(sized(petals(8, 0.0, ((0.10, 0.10), (0.30, 0.24), (0.44, 0.10)), (0.96, 1.0, 0.62)), 0.078, 0.046), 0, 0, 0.013), smooth=60)
@@ -196,8 +196,8 @@ def finial(prop):
 
 
 args = kit.arguments()
-CONSOLE = {'rays': 80, 'reach': 0.20, 'least': 0.10, 'bend': 1.6, 'against': (wall_at(-0.001), roof_at(0.003))}
-CORBEL = {'rays': 80, 'reach': 0.20, 'least': 0.10, 'bend': 1.5, 'against': (roof_at(0.001), ((-0.4, -0.585, 0.56), (0.4, -0.585, 0.56), (0.4, -0.585, 0.72), (-0.4, -0.585, 0.72)))}
+CONSOLE = {'crease': 0.035, 'rays': 80, 'reach': 0.20, 'least': 0.10, 'bend': 1.6, 'against': (wall_at(-0.001), roof_at(0.003))}
+CORBEL = {'crease': 0.035, 'rays': 80, 'reach': 0.20, 'least': 0.10, 'bend': 1.5, 'against': (roof_at(0.001), ((-0.4, -0.585, 0.56), (0.4, -0.585, 0.56), (0.4, -0.585, 0.72), (-0.4, -0.585, 0.72)))}
 CAST = {'metal': True, 'rays': 48, 'reach': 0.05, 'least': 0.20, 'bend': 1.2}
 prop = Parts('fittings', ['stone-trim'], 12000)
 made = {name: prop.part(name, build, **shade) for name, build, shade in (
@@ -208,7 +208,7 @@ made = {name: prop.part(name, build, **shade) for name, build, shade in (
     ('post', post, CAST),
     ('post-far', lambda p: post(p, fine=False), CAST),
     ('knot', knot, CAST),
-    ('knot-far', lambda p: knot(p, fine=False), CAST),
+    ('knot-far', lambda p: knot(p, fine=False), {**CAST, 'reach': 0.12, 'against': (wall_at(-0.03),)}),
     ('clasp', clasp, {**CAST, 'against': (wall_at(-0.020), )}),
     ('foot', foot, CAST),
     ('socket', socket, CAST),

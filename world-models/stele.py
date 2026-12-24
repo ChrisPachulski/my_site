@@ -19,7 +19,7 @@ def bolster(leaves=8):
     half = [(0.000, 0.047, 0), (0.016, 0.050, 0), (0.019, 0.043, 0), (0.026, 0.045, 0), (0.029, 0.038, 0)]
     for k in range(3):
         z, r = 0.030 + 0.058 * k, 0.038 + 0.0035 * k
-        half += [(z + 0.004, r + 0.001, 0), (z + 0.050, r + 0.0105, 1), (z + 0.052, r + 0.0015, 2)]
+        half += [(z + 0.004, r + 0.001, 0), (z + 0.050, r + 0.0085, 1), (z + 0.052, r + 0.0015, 2)]
     half += [(0.208, 0.049, 0), (0.214, 0.053, 0), (0.230, 0.053, 0), (0.236, 0.048, 0)]
     line = [(-z, r, tip) for z, r, tip in reversed(half[1:])] + half
     n = 2 * leaves
@@ -30,8 +30,8 @@ def bolster(leaves=8):
         for i in range(n):
             a = math.tau * i / n
             on = (i + (abs(z) // 0.058 if tip else 0)) % 2 == 0
-            back = 0.0 if not tip or on else 0.026 * (1 if z > 0 else -1)          # between two leaves the edge runs back
-            ring.append(bm.verts.new(((r - (0.005 if tip == 1 and not on else 0.0)) * math.cos(a), (r - (0.005 if tip == 1 and not on else 0.0)) * math.sin(a), z - back)))
+            back = 0.0 if not tip or on else 0.015 * (1 if z > 0 else -1)          # between two leaves the edge runs back
+            ring.append(bm.verts.new(((r - (0.003 if tip == 1 and not on else 0.0)) * math.cos(a), (r - (0.003 if tip == 1 and not on else 0.0)) * math.sin(a), z - back)))
         rows.append(ring)
     for a, b in zip(rows, rows[1:]):
         for i in range(n):
@@ -55,13 +55,13 @@ def build(prop):
     # Each lies in a bed of its own, let a few millimetres into it.
     for s in (-1, 1):
         x = s * (W / 2 - 0.045)
-        prop.add('marble', kit.block(x - 0.066, x + 0.066, 0.946, 0.9595, -D / 2 - 0.012, D / 2 + 0.012, bevel=0.003), dice_to=0.045)
+        prop.add('marble', kit.block(x - 0.066, x + 0.066, 0.946, 0.9595, -D / 2 - 0.012, D / 2 + 0.012, bevel=0), dice_to=0.06)
         prop.add('marble', kit.move(bolster(), x, 1.003, 0), smooth=66)
         for z, way in ((0.2365, 0), (-0.2365, 180)):
-            prop.add('marble', kit.move(kit.turn(kit.flower(0.036, 0.0, 0.013), 'y', way), x, 1.003, z), smooth=66)
+            prop.add('marble', kit.move(kit.turn(kit.flower(0.036, 0.0, 0.013, 6), 'y', way), x, 1.003, z), smooth=66)
             prop.add('marble', kit.boss(0.010, 0.017, (x, 1.003, z), 'z' if way == 0 else '-z', n=8))
     prop.add('marble', kit.ring(kit.prof((-0.002, 0.003), (-0.002, 0.007), ('h', 0.020, 0.016), (0.024, 0.016), (0.024, 0.022), (0.036, 0.022), (0.040, 0.018), (0.040, 0.003)), W - 0.16, 0.690, plane='xy', at=(0, 0.495, D / 2)), 'front')
 
 
 if __name__ == '__main__':
-    kit.run('stele', build, views={'front': ((0.9, 1.1, 2.2), (0, 0.45, 0), 45), 'end': ((1.9, 1.3, 1.1), (0.9, 0.7, 0), 40)}, shade={'reach': 0.16})
+    kit.run('stele', build, views={'front': ((0.9, 1.1, 2.2), (0, 0.45, 0), 45), 'end': ((1.9, 1.3, 1.1), (0.9, 0.7, 0), 40)}, shade={'reach': 0.09})

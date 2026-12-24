@@ -87,9 +87,9 @@ def laid(line, width, lobes=6, fine=True, curl=0.0, stand=0.004):
         p = a.lerp(b, (d - far[i]) / max(1e-9, far[i + 1] - far[i]))
         a, b = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 2)]
         return p, (b - a).normalized()
-    across = (0.0, 0.13, 0.30, 0.48, 0.68, 0.88, 1.0) if fine else (0.0, 0.45, 1.0)
-    lift = (1.0, -0.2, 0.62, -0.35, 0.40, 0.10, -0.5) if fine else (0.9, 0.2, -0.4)
+    across = (0.0, 0.09, 0.26, 0.50, 0.74, 1.0) if fine else (0.0, 0.45, 1.0)
     last = len(across) - 1
+    lobes = lobes if fine else 3
     rows = [((n + part) / lobes, full) for n in range(lobes) for part, full in (LOBE if fine else (LOBE[0], LOBE[2]))] + [(1.0, 0.2)]
 
     def at(i, j):
@@ -98,14 +98,13 @@ def laid(line, width, lobes=6, fine=True, curl=0.0, stand=0.004):
         out = Vector((run.y, -run.x))
         k = abs(i - last)
         u = across[k] * (1 if i > last else -1)
-        w = width * (0.62 + 0.42 * math.sin(math.pi * min(1.0, 0.10 + t * 0.78))) * (1.0 if t < 0.93 else 0.62)
-        if k > last - 2:
-            w *= 0.72 + 0.30 * full
-        n = stand + width * (0.21 * lift[k] + 0.22 * (1 - u * u))
-        if fine and k in (3, 5) and full == 0 and 0 < t < 1:
-            n = stand * 0.4                                  # the eye between two lobes, drilled to the ground
+        w = width * (0.66 + 0.40 * math.sin(math.pi * min(1.0, 0.10 + t * 0.78))) * (1.0 if t < 0.93 else 0.62)
+        if k >= last - 1:
+            w *= 0.70 + 0.32 * full
+        # A round rib up the middle with a groove either side; each lobe a cushion of its own, cut down to the ground from the next.
+        n = stand + width * ((0.34 if k == 0 else 0.10 if k == 1 else (0.04 + (0.34, 0.12, 0.30)[min(2, k - 2)] * full) * (1 - 0.7 * u ** 6)) if fine else 0.22 * (1 - u * u) * (0.5 + 0.5 * full) + (0.10 if k == 0 else 0.0))
         n += curl * max(0.0, (t - 0.8) / 0.2) ** 1.6 * (1 - 0.35 * u * u)
-        back = width * 0.30 * u * u * full                     # the lobes sweep on toward the tip
+        back = width * 0.42 * u * u * full                     # the lobes sweep on toward the tip
         q = p + run * back + out * n
         return (u * w, q.y, q.x)
     return sheet(at, 2 * last, len(rows) - 1, front=None)
@@ -222,12 +221,21 @@ class Parts(kit.Prop):
         if sum(p.normal.dot(look) * p.area for p in mesh.polygons) < 0:
             mesh.flip_normals()
 
-    def part(self, name, build, metal=False, **shade):
+    def part(self, name, build, metal=False, crease=0.0, **shade):
         """metal: green carries the shade less what hands have rubbed (bronze.js reads the wear as 1 - green / red); on stone the closed
         spots are not only darker but browner, as dust and lamp smoke leave them."""
         self.pieces = []
         build(self)
         self.shade_in(ground=False, floor=0, **{'least': 0.16, 'bend': 1.25, **shade})
+        if crease:                                           # and once more for what is cut into it, a finger deep
+            for ob in self.pieces:
+                ob.data.color_attributes[kit.SHADE].name = 'broad'
+            self.shade_in(ground=False, floor=0, rays=48, reach=crease, least=0.30, bend=1.3)
+            for ob in self.pieces:
+                broad, fine = ([c.color[0] for c in ob.data.color_attributes[key].data] for key in ('broad', kit.SHADE))
+                for corner, k in zip(ob.data.color_attributes[kit.SHADE].data, (a * b for a, b in zip(broad, fine))):
+                    corner.color = (k, k, k, 1.0)
+                ob.data.color_attributes.remove(ob.data.color_attributes['broad'])
         for ob in self.pieces:
             mesh = ob.data
             edge = [0.0] * len(mesh.vertices)
