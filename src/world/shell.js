@@ -477,17 +477,17 @@ export function buildShell(ctx) {
     flight.quad(at(a, r0, y), at(b, r0, y), at(b, r1, y), at(a, r1, y), [1, 1, 0.8, 0.8]);                                                      // the tread; its nosing is order.js's
     flight.quad(at(a, r1, y - rise), at(a, r0, y - rise), at(a, r0, y - 0.05), at(a, r1, y - 0.05), [0.72, 0.8, 0.5, 0.42]);             // the riser
     flight.quad(at(a, r0, sa), at(b, r0, sb), at(b, r0, y), at(a, r0, y), [0.8, 0.8, 0.96, 0.96]);                                              // the string, cut to the step
-    if (sb > 0) flight.quad(at(a, r1, sa), at(b, r1, sb), at(b, r0, sb), at(a, r0, sa), [0.6, 0.6, 0.74, 0.74]);                                // the soffit
+    if (sb > 0) flight.quad(at(a, r1, sa), at(b, r1, sb), at(b, r0, sb), at(a, r0, sa), [0.34, 0.34, 0.5, 0.5]);                                // the soffit
   }
   // The flight's head, from its soffit up to the landing's underside, so the slab and the flight
   // meet as one piece seen from below.
   flight.quad(at(S.to, r0, stairSoffit(S.to)), at(S.to, r1, stairSoffit(S.to)), at(S.to, r1, G.first - G.thick), at(S.to, r0, G.first - G.thick), [0.6, 0.6, 0.7, 0.7]);
   parts.stair.add(flight.mesh(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain }), 'flight'));
-  // One hairline on the string, under the steps' corners, from just over the floor at the foot to
-  // the landing's own line.
+  // One hairline on the string's foot moulding, under the scrolls and clear of them, from where the
+  // soffit leaves the floor to the landing's own line.
   {
     const run = [];
-    for (let b = S.from + (0.14 / G.first) * (S.to - S.from); b < S.to; b += 0.5) run.push(at(b, S.edge - 0.006, lineY(b) - 0.125));
+    for (let b = S.from + (S.waist / G.first) * (S.to - S.from); b < S.to; b += 0.5) run.push(at(b, S.edge - 0.016, stairSoffit(b) + 0.011));
     run.push(at(S.to, S.edge - 0.006, G.first - G.thick / 2 - 0.026));
     thread(parts.hairlines, 'string', run, 0.008, 160, hair);
   }
@@ -555,7 +555,7 @@ export function buildShell(ctx) {
     m.castShadow = day && (solid || !!m.userData.shade);
     m.receiveShadow = solid;
   };
-  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat, shaft: shaftMat, reveal: revealMat, sill: fine(stone(p.stone.trim, { ...bare, side: THREE.DoubleSide })), sillInset: marble(...inset, bare) }, shadows, mode);
+  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat, shaft: shaftMat, reveal: revealMat, sill: marble(day ? p.stone.trim : 'oklch(0.25 0.03 290)', day ? '#7d7263' : 'oklch(0.44 0.045 288)', day ? 0.7 : 0.7, day ? 0 : 1, { ...bare, halo: null, side: THREE.DoubleSide, relief: 0, rough: day ? 0.36 : 0.46, env: day ? 1.5 : 1.0 }), sillInset: marble(day ? inset[0] : 'oklch(0.22 0.03 290)', inset[1], inset[2], inset[3], { ...bare, halo: null, relief: 0, rough: day ? 0.34 : 0.44, env: day ? 1.6 : 1.1 }) }, shadows, mode);
   group.traverse(shadows);
   floor.receiveShadow = true;
   return { group, parts, anchors: A };

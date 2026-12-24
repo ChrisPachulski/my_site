@@ -53,7 +53,7 @@ const NIGHT = {
   light: {
     // Little broad light, cool above and violet off the floor: what models the stone is the sky's light from the oculus
     // (sky, below), the slot at the wall's foot and the lamps of the bays.
-    hemiSky: 'oklch(0.62 0.035 268)', hemiGround: 'oklch(0.50 0.06 300)', hemi: 4.2,
+    hemiSky: 'oklch(0.62 0.035 268)', hemiGround: 'oklch(0.60 0.07 300)', hemi: 4.7,
     slot: 0.85, halo: 0.24, haloHeight: 0.9, domeHalo: 0.05, hairColor: 'oklch(0.70 0.26 300)', hairline: 0.3, lineFloor: 0.55, lineSpill: 1.0, slotSpill: 0.95, seal: 0.9,
     slitGlow: '#8b95c4', slitGlowStrength: 0.09, joints: 0.22,
     // The bays take a faint warm light reaching in from the room (rig.stone's lift), so each alcove

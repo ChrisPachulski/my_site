@@ -397,7 +397,7 @@ function carve() {
     course(flight, S, NOSE, T.edge - 0.032, T.outer, y, 0, -arc * RAD * T.edge - 0.01, { ends: [-1] });
     if (k > 1) carved.push(['scroll', stand(b, T.edge, y - 0.06), once]);
   }
-  ring(flight, STRING, T.edge, (q) => stairSoffit(q) - 0.001, range(T.from + (T.waist / G.first) * (T.to - T.from), T.to, 1.5));
+  ring(flight, scaled(STRING, 0.6, 0.6), T.edge, (q) => stairSoffit(q) - 0.001, range(T.from + (T.waist / G.first) * (T.to - T.from), T.to, 1.5));
   for (const [a, b] of [[197, 200.2], [200.6, 203.8], [204.2, 207.4], [207.8, 211]]) frame(flight, slab(stairSoffit), PANEL, a * MID, b * MID, T.edge + 0.16, T.outer - 0.12);
 
   const nb = T.from - 0.62;                                          // the newel's bearing
