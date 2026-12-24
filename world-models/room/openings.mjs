@@ -227,15 +227,14 @@ const lee = (S) => ({ ...S, n: (...a) => {
     const W = plane(m.clone().multiply(q));
     const X = (a, b) => (s < 0 ? [a, b] : [-b, -a]);
     fill(stone, W, ...X(-0.298, d), 0, h, 0, 0.78, 0.9);
-    course(stone, W, scaled(PEDESTAL, 0.32), ...X(0.077, d - 0.395), 0, 0, 0);
-    course(stone, W, scaled(PLINTH, 0.32), ...X(-0.28, 0.077), 0, 0, 0, { ends: [s] });                   // its base goes on to the pilaster's
+    course(stone, W, scaled(PEDESTAL, 0.32), ...X(-0.28, d - 0.395), 0, 0, 0);                         // whole, on to the pilaster's pedestal
     for (const [a, b] of [[0.42, 1.42], [1.56, 2.56]]) {
       const [x0, x1] = X(a, b);
       frame(stone, W, PANEL, x0, x1, 0.64, 2.5);
       fill(inset, W, x0 + 0.088, x1 - 0.088, 0.728, 2.412, 0.006, 0.9);
       frame(stone, W, PANEL, x0, x1, 2.64, h - 0.16);
       inset.tint = GREY;
-      disc(stone, W, PANEL, (x0 + x1) / 2, (2.64 + h - 0.16) / 2, 0.4, 0.006, inset, 20);
+      disc(stone, W, PANEL, (x0 + x1) / 2, (2.64 + h - 0.16) / 2, 0.4, 0.006, inset, 44);
       inset.tint = PLAIN;
     }
   }

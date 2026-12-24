@@ -207,7 +207,7 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-20';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-21';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
@@ -312,6 +312,16 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   vec3 vlN = inverseTransformDirection(normal, viewMatrix);
   float vlOpen = vVl.w / 255.0;                                      // under a porch or an eave only what the stone round it gives back
   irradiance = (irradiance * vlRoom.x + mix(vlEarth, vlSky, 0.5 + 0.5 * vlN.y)) * mix(vlShut, vec3(1.0), smoothstep(0.0, 0.95, vlOpen));
+  #if defined(VL_DAY) && !defined(VL_PARTS)
+  // Under the Workshop's porch by day: the open side's sky, which leaves a shaft's flanks paler than its middle, and what the sunlit paving
+  // along the porch's front throws back under the beam, strongest at the foot of things and on the side that looks to it.
+  if (vVlPos.z > 18.9 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y > -0.02 && vVlPos.y < 9.7) {
+    vec3 vlTo = vec3(0.0, -0.2 - vVlPos.y, 28.8 - vVlPos.z); float vlD2 = dot(vlTo, vlTo) + 1.2;
+    float vlSide = clamp(vlN.x * sign(vVlPos.x), 0.0, 1.0) * smoothstep(0.0, 12.0, abs(vVlPos.x)) + 0.45 * abs(vlN.x);
+    irradiance += vlSky * (0.20 * smoothstep(-0.5, 1.0, vlN.z) * mix(0.5, 1.0, smoothstep(19.0, 30.0, vVlPos.z)) + 0.30 * vlSide)
+      + vlEarth * 1.15 * max(0.18 + 0.82 * dot(vlN, vlTo) / sqrt(vlD2), 0.0) / (1.0 + 0.085 * vlD2);
+  }
+  #endif
   #ifndef VL_DAY
   float vlMoon = dot(vlN, vlSunDir);
   if (vlMoon > 0.0) reflectedLight.directDiffuse += vlSun * vlMoon * vlShade(vlN) * smoothstep(0.0, 0.10, dot(normalize(vVlNormal), vlSunDir)) * diffuseColor.rgb * RECIPROCAL_PI;
@@ -328,8 +338,9 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     vec3 vlR = reflect(vlTo, vlRn);
     bool vlFloor = vVlNormal.y > 0.7 && vVlPos.y < 1.2;
     if (vlFloor) vlR.y = abs(vlR.y);
-    float vlF = (vlMirror > 0.8 ? 0.11 : 0.035) + 0.965 * pow(1.0 - clamp(dot(-vlTo, vlRn), 0.0, 1.0), 5.0);
-    if (vlMirror * vlF > 0.012) {
+    float vlGraze = pow(1.0 - clamp(dot(-vlTo, vlRn), 0.0, 1.0), 5.0);
+    vec3 vlF = vlMetal.r > 0.0 ? vlMetal + (1.0 - vlMetal) * vlGraze : vec3((vlMirror > 0.8 ? 0.11 : 0.035) + 0.965 * vlGraze);
+    if (vlMirror * vlF.r > 0.012) {
       vec3 vlSee = vlShown(vVlPos, vlR, vlFloor);
       #if VL_LAMPS > 0
       if (vlFloor) vlSee += vlGlints(vVlPos, vlR) * 0.055;
