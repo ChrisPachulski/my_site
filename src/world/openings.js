@@ -80,7 +80,17 @@ export default ({ THREE, color, canvasTex, Stone, climb }) => ({
   // A mesh's name says where it belongs and the turns it is set at.
   place(scene) {
     const turns = { once: [[0, 0]], piers: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [45 * i, 0]), all: climb(7), climb: climb(6), later: climb(6).slice(1) };
-    return scene.children.map((o) => {
+    // The passage's floor is the room's own paving (paving.js), in place of the slabs the model has: the threshold, 60 mm up between
+    // the pilasters' feet, and the way on out to the porch.
+    const floor = new Stone();
+    const [z0, z1, z2] = [12.207, 15.7575, 19.0];
+    const level = (w, a, b, y) => floor.face([[-w, y, a], [w, y, a], [w, y, b], [-w, y, b]], Array(4).fill([0, 1, 0]));
+    const riser = (z, s) => floor.face([[-2.5, 0, z], [2.5, 0, z], [2.5, 0.06, z], [-2.5, 0.06, z]], Array(4).fill([0, 0.8, 0.6 * s]));      // lit as the top is, nearly
+    level(2.5, z0, z1, 0.06);
+    level(2.36, z1, z2, 0.002);
+    riser(z0, -1);
+    riser(z1, 1);
+    return scene.children.filter((o) => !/-sill/.test(o.name)).map((o) => {
       const [group, key, set] = o.name.split('-');
       const drawn = key === 'shade' || key === 'glass';
       const s = new Stone();
@@ -89,7 +99,7 @@ export default ({ THREE, color, canvasTex, Stone, climb }) => ({
       const geo = s.geometry();
       if (drawn) geo.setAttribute('uv', new THREE.Float32BufferAttribute(s.col.filter((_, i) => i % 3 < 2), 2));
       return [group, key, geo, turns[set], true];
-    });
+    }).concat([['door', 'sill', floor.geometry(), turns.once, true]]);
   },
   paints(mode) {
     const dayTime = mode === 'day';

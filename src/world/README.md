@@ -102,7 +102,7 @@ bronze leaves folded back against it. The slits are glazed in bronze bars.
 - **`openings.glb`** is drawn by `world-models/room/openings.mjs` in node, with `mould.js` and the room's own measures (through Vite), so the page fetches
   its shapes and none of the code that makes them. A mesh is named `<group>-<material>-<set>`, a set being the turns it stands at (`openings.js`).
   Build it again after a change to `ROOM` or to a profile it repeats (its pedestal is order.js's).
-- **The passage is out of the sun's shadow map**, so nothing would shade it: its normals have the sun's part taken out (`lee`), its floor's look down.
+- **The passage is out of the sun's shadow map**, so nothing would shade it: its normals have the sun's part taken out (`lee`). Its floor is the room's own paving, laid in `openings.js` in place of the model's `sill` pieces, and the paving's shader puts it out of the sun past z 14.4.
 - **The slits by day** look on a painted country, worked out in the glass's shader and moved by where the visitor stands; after hours the glass is clear on the aurora.
 - **The walk reads this geometry** (`walk.js`, bodies from 0.3 to 1.85 m): a moulding that stands out into the room between those heights takes 5 cm off where a visitor can stand.
   The plinths that run on past the bays' mouths are lower than that, and the stair's balustrade is `offPath`.
@@ -956,27 +956,38 @@ dome and the ring at the oculus). The lifts it was poured in are 0.62 m high, si
 down from the oculus, soot lies low, and here and there a metre or two is a patch in another mix. A coffer has a stain of its own, or the stains lie over ribs and recesses like a sheet. What turns with the bearing is read
 off the direction (`way`), never off the angle, or a seam shows at the south.
 
+A coffer's shade is worked out at each spot (`COFFER` in `dome.js`) from where in its coffer the spot lies: across it, up it and how many steps
+deep, which `mirror.js` `shadeCoffers` gives each corner as the attribute `sbCell`, in the order `pantheon.js` lays them down (a change to
+`cofferedDome` or to its margins has to be made there too). The head's lip throws an edge down over each step, further on the deeper ones, so it breaks on every step;
+it is longest on the side the sun stands over. After hours the low rings are lit from the cornice, so there the foot throws it, softly.
+`shadeCoffers` also cuts the smaller coffers deeper, each ring by 0.175 of a step more than the one under it, or from the floor their steps close up.
+
 **The floor**: which stone lies where is worked out from where a spot is (`paving.js`), and the bays' floors are the same material. What
 is in the stones is `floor.webp`, four maps of 1024 px in one texture's channels, about 2 m of marble a tile:
 
-- Two are veins, broken in a net or drawn out in a run. A vein is kept as how deep inside it a spot is, a half at its edge, and the shader
+- Two are veins, broken in a net or drawn out in a run (one marble slab in four): big lumps parted by threads, and swarms where small lumps float in the dark. A vein is kept as how deep inside it a spot is, a half at its edge, and the shader
   cuts it (`cut`), so its edge is sharp at any distance, and one map gives busy slabs and quiet ones. Each slab reads its own place in
-  the map, turned its own way; some of the squares are two leaves opened like a book. Along its length a vein swells, thins and turns from blue to brown, and stains the
-  stone beside it grey or ochre (the same map read blurred).
-- One is porphyry's crystals, read at 0.40 m a tile and again at 1.9 m for lumps of an older rock; the granite reads it too, under two sizes of
+  the map, turned its own way; some of the squares are two slabs butted. Along its length a vein swells, thins and fades, and stains the
+  stone beside it grey or ochre (the same map read blurred). The yellow marble reads the second map for a trace of rust; its clouds and pale feathers are noise.
+- One is porphyry's crystals, read at 0.34 m a tile and, turned, at 0.28 m, now the one and now the other (one tile alone showed as a lattice), and again at 1.9 m for lumps of an older rock; the granite reads it too, under two sizes of
   `stone.webp`'s granite.
-- One is wear: cracks (over 0.7), scuffs and pits (under 0.34). Four marble slabs in ten may carry a crack, one in five of the red and grey, half of them mended in brown; about one square or
-  disc in four has a piece let in.
-- By night the marble is dark and its veins pale for part of their length and dark for the rest: pale all along, they read as light on water.
+- One is wear: cracks (over 0.7), scuffs and pits (under 0.34). One marble slab in six may carry a crack, one in ten of the red and grey, half of them mended in brown. Half the
+  discs are sawn from two blocks.
+- By night the marble is dark and the same veins are pale, each as strong as it is by day.
 
-Its colours and polish are `stone.paving` in `palette.js`. Each slab takes the polish its own way and is duller where feet go. By day the
-floor gives back twice what stone would, since pale walls on pale stone hardly show; by night what has no colour gives less, or a page of
+The door's floor is the same material: a threshold in three lengths of the marble, 60 mm up, and past it smaller squares in two files either side of the
+town's line. `sill` in the shader is that part.
+
+Its polish and its day colours are `stone.paving` in `palette.js`, but for the red porphyry (`PORPHYRY`) and the four stones after hours (`NIGHT`), which are in
+`paving.js`: under blue and violet light they need more colour than they show. Slabs lie within 0.05 degrees of true and take nearly the same polish, so a reflection runs on across a joint; it is
+duller where feet go, sharp near what stands on the floor and softer further off. By day the
+floor gives back four times what stone would straight down and less than it would aslant (`pvShine`, `pvFar`): pale walls on pale stone hardly show, and a far floor that is all reflection is a veil. By night what has no colour gives less, or a page of
 white words is a pale block on the floor. Three things are made when a register is built (`mirror.js`):
 
 - `contactMap`: 1024 square, one channel: how much broad light reaches each spot past what stands on the floor or hangs under 1.5 m.
-- `shadeCoffers`: each corner of a coffer shaded by how near under the coffer's upper lip it is.
-- `createMirror`: the room seen from the middle of its floor, four sides and up, and the card, in one picture. A mirrored ray is met
-  with the drum, a bay or the dome, and what is there is looked up. The pictures are drawn on the canvas in the task of the
+- `shadeCoffers`: each corner of a coffer told where in it it lies (The dome, above).
+- `createMirror`: the room seen from the middle of its floor, four sides and up, and the card, in one picture (a side 800 x 400, up 512 square). A mirrored ray is met
+  with the drum, a bay or the dome, and what is there is looked up. The pictures are drawn one after another in the canvas's corner, and each copied to its place, in the task of the
   first frame, which is then drawn over them: drawn to a target, three would compile every material a second time. What stands on
   the open floor (the table) is not in them, a sign the page has hidden (`docHide`) is, and a station that changes later is shown as it was.
 
@@ -988,7 +999,7 @@ is skipped: most of the light pool's slots are out, and each cost a full highlig
 
 **The glow** is laid on as a screen, under a ceiling, and the card's aura fades to nothing for an eye within 1.4 m of the card.
 
-`node scripts/shoot-room.mjs <dir>` takes seventeen stands in each register, with draw calls and triangles, for a person to judge.
+`node scripts/shoot-room.mjs <dir>` takes nineteen stands in each register, with draw calls and triangles, for a person to judge.
 
 ## Sign textures and memory
 

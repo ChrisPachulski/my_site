@@ -597,13 +597,16 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
   #ifdef SB_SHADE
   {
     ${'' /* The dome is over the oculus light's cone (lights.js), so what the sky gives a coffer is worked out from which way each */}
-    ${'' /* face looks: the lower faces lit, the sides half, the upper in shade, and the panel at the back near the rib's own light. */}
+    ${'' /* face looks: the lower faces lit, the sides half, the upper in shade. After hours the low rings are lit from the cornice, the */}
+    ${'' /* other way about. What the coffer's own edges throw is dome.js's. */}
     r = max(r, 0.1);
     vec3 in_ = -normalize(vec3(q.x / 169.0, (q.y - 10.0) / 52.0, q.z / 169.0));
     vec3 up = normalize(vec3(-q.x / r, 0.0, -q.z / r) - in_ * dot(vec3(-q.x / r, 0.0, -q.z / r), in_) + vec3(0.0, 0.001, 0.0));
     if (up.y < 0.0) up = -up;
-    float t = dot(sbGn, up);
-    sbK *= 1.1 * mix(0.50 + (t > 0.0 ? 0.32 : 0.40) * t, 1.0, smoothstep(0.55, 0.9, dot(sbGn, in_)));
+    float t = dot(sbGn, up); bool night = sbHalo.r + sbHalo.b > 0.0;
+    if (night) t *= mix(-1.0, 1.0, smoothstep(12.2, 15.0, q.y));
+    float face = night ? 0.62 + 0.42 * t : 0.50 + (t > 0.0 ? 0.68 : 0.36) * t;
+    sbK *= 1.1 * mix(face, 1.0, smoothstep(0.55, 0.9, dot(sbGn, in_)));
   }
   #endif
   #ifdef USE_COLOR
@@ -701,8 +704,11 @@ export function stone(css, o = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { sbMaps: STONE_MAPS, sbTable: STONE_TABLE });      // not in userData: it outlives the room that is freed
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;\nvarying vec3 vSbLocal;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;\nvarying vec3 vSbLocal;\n#ifdef SB_SHADE\nattribute vec4 sbCell; varying vec4 vSbCell;\n#endif')
       .replace('#include <project_vertex>', `#include <project_vertex>
+#ifdef SB_SHADE
+vSbCell = sbCell;
+#endif
 vSbLocal = transformed;
 vec4 sbAt = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -712,6 +718,9 @@ vSbWorld = (modelMatrix * sbAt).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vSbWorld; varying vec3 vSbLocal;
+#ifdef SB_SHADE
+varying vec4 vSbCell;
+#endif
 uniform float sbPit; uniform vec4 sbWhich; uniform vec4 sbFine; uniform vec2 sbTile; uniform float sbUpright; uniform float sbAmp; uniform float sbWarm; uniform float sbHigh; uniform float sbWrap; uniform float sbAge; uniform float sbTone; uniform float sbDeep;
 uniform vec3 sbHalo; uniform float sbHaloHeight; uniform float sbHaloBase; uniform float sbHaloNear; uniform vec3 sbHalo2; uniform float sbHalo2Height; uniform float sbHalo2Top;
 uniform float sbCourse; uniform float sbBlock; uniform float sbJoint; uniform float sbFoot; uniform float sbRoughVar; uniform float sbRelief; uniform vec3 sbLift; uniform vec3 sbLiftFrom;

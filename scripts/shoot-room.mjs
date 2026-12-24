@@ -32,6 +32,8 @@ export const SHOTS = {
   'door-out': from([0, 4], [0, 30], 1.9),
   'door-jamb': from([1.2, 9.5], [2.6, 12.6], 1.6),
   table: from([2.6, 3.2], [0, 0], 0.9),
+  'floor-down': from([6.2, -1.6], [7.0, -2.3], -0.2),
+  'door-floor': from([0.9, 10.9], [1.6, 14.6], -0.6),
 };
 // One stand close to each station's furniture, taken with --close (or by name, with --only). Those of a bay are given in its own
 // frame: across its mouth, and in from it (below nought).
