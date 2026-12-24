@@ -12,13 +12,13 @@ from PIL import Image
 
 ############### Constants ###############
 N = 1024          # px, a map's side
-LIMIT = 119_000   # bytes, the whole strip
+LIMIT = 205_000   # bytes, the whole strip
 QUIET = 0.2       # what lies under this in a vein map is never drawn
 OUT = sys.argv[1]
-KEPT = {"net": 1024, "run": 512, "crystals": 512, "wear": 384}  # px, the detail each map keeps
-# cells across and along the bed, a vein's half width in tiles (about 2 m each), how patchy it comes, how deep it can go
-NET = [(4, 7, 0.0040, -0.35, 1.0), (10, 17, 0.0030, -0.2, 0.96), (24, 40, 0.0020, 0.15, 0.9), (52, 88, 0.0013, 1.1, 0.8)]
-RUN = [(3, 12, 0.0042, -0.3, 1.0), (6, 27, 0.0032, -0.1, 0.96), (13, 58, 0.0020, 0.25, 0.9), (26, 116, 0.0012, 1.0, 0.8)]
+KEPT = {"net": 1024, "run": 1024, "crystals": 512, "wear": 384}  # px, the detail each map keeps
+# lumps across and along the bed; the matrix's half width between them in tiles (about 2 m each), where it is quiet and in a swarm; how deep it can go
+NET = [(4, 7, 0.0008, 0.0105, 1.0), (9, 16, 0.0002, 0.0078, 0.97), (21, 37, 0.0, 0.0048, 0.92), (46, 80, 0.0, 0.0024, 0.84)]
+RUN = [(2, 9, 0.0008, 0.0072, 1.0), (4, 21, 0.0002, 0.0056, 0.97), (8, 46, 0.0, 0.0034, 0.92), (17, 98, 0.0, 0.0018, 0.84)]
 ROWS, COLS = np.mgrid[0:N, 0:N]
 X = (COLS + 0.5) / N
 Y = (ROWS + 0.5) / N
@@ -66,18 +66,18 @@ def cells(x: np.ndarray, y: np.ndarray, grid: tuple[int, int], seed: int) -> tup
     return wall / scale, value, lie
 
 
-def veins(shear: float, nets: list[tuple[int, int, float, float, float]], bend: float, rough: float, seed: int) -> np.ndarray:
-    """A pale stone broken and drawn out along its bed, each net of breaks finer and patchier than the last."""
-    off_x = bend * spread(1, 6, 1.6, seed) + 0.25 * bend * spread(5, 30, 1.6, seed + 1) + rough * spread(25, 200, 1.4, seed + 2)
-    off_y = bend / shear * spread(1, 6, 1.6, seed + 3) + 0.18 * bend * spread(5, 30, 1.6, seed + 4) + rough * spread(25, 200, 1.4, seed + 5)
-    swarm = spread(1, 5, 1.2, seed + 6, stretch=shear)
+def breccia(shear: float, nets: list[tuple[int, int, float, float, float]], bend: float, rough: float, seed: int) -> np.ndarray:
+    """A pale stone crushed and drawn out along its bed: big lumps parted by threads, and swarms where small ones float in the dark."""
+    off_x = bend * spread(1, 6, 1.6, seed) + 0.30 * bend * spread(5, 30, 1.6, seed + 1) + rough * spread(25, 200, 1.4, seed + 2)
+    off_y = bend / shear * spread(1, 6, 1.6, seed + 3) + 0.22 * bend * spread(5, 30, 1.6, seed + 4) + rough * spread(25, 200, 1.4, seed + 5)
+    swarm = rise(2.4 * spread(1.5, 8, 0.9, seed + 6, stretch=0.8 * shear) - 1.0)
     layers = []
-    for k, (gx, gy, half, patchy, deep) in enumerate(nets):
-        away, _, along = cells(X + off_x, Y + off_y, (gx, gy), seed + 20 + k)
-        here = rise(2.2 * (0.55 * swarm + 0.75 * spread(2, 9, 1.0, seed + 40 + k, stretch=shear) - patchy))
-        broken = rise(2.5 * (spread(6, 40, 1.0, seed + 60 + k) + 1.0))
-        width = half * (0.12 + 1.7 * here**2) * (0.3 + 0.7 * broken) * (0.3 + 0.7 * along)
-        layers.append(np.clip(0.5 + 0.5 * (width - away) / (1.7 * half) - 0.32 * (1 - here) ** 2, 0, 1) * deep)
+    for k, (gx, gy, quiet, crowd, deep) in enumerate(nets):
+        away, value, along = cells(X + off_x, Y + off_y, (gx, gy), seed + 20 + k)
+        here = np.clip(swarm + 0.22 * spread(2, 12, 1.0, seed + 40 + k, stretch=shear), 0, 1) ** (1.2 + 0.5 * k)
+        wisp = rise(1.8 * spread(5, 70, 0.9, seed + 60 + k, stretch=2 * shear) - 0.2)
+        width = (quiet + crowd * here * (0.35 + 1.3 * value)) * (0.25 + 1.3 * wisp) * (0.35 + 0.65 * along)
+        layers.append(np.clip(0.5 + 0.5 * (width - away) / (0.0018 + 0.35 * crowd * (0.4 + here)) - 0.20 * (1 - here) ** 3, 0, 1) * deep)
     return np.maximum(np.maximum.reduce(layers), QUIET)
 
 
@@ -136,8 +136,8 @@ def save_under(strip: Image.Image, out: str, limit: int) -> tuple[int, int]:
 
 ############### Build ###############
 fields = {
-    "net": veins(1.7, NET, 0.020, 0.0010, 100),
-    "run": veins(4.5, RUN, 0.020, 0.0008, 300),
+    "net": breccia(1.7, NET, 0.030, 0.0012, 100),
+    "run": breccia(4.5, RUN, 0.030, 0.0010, 300),
     "crystals": crystals(5200, 900),
     "wear": wear(1200),
 }

@@ -8,40 +8,53 @@
 //                                 and looks up what is there, so nothing is drawn twice in a frame
 //
 // Neither is drawn again: what stands in the room does not move. The card does, and its picture is one the shader turns with it.
-import { THREE, ROOM, DOME, rig } from './engine.js';
+import { THREE, DOME, rig } from './engine.js';
 
 const { FullScreenQuad } = rig;
 
 // ---- the coffers' own shade ----
 
-// The sky's light comes to the dome from its top, so the upper lip of a coffer throws a shade down over its upper steps and
-// the head of its panel. Worked out once a corner, off the finished dome (pantheon.js): each corner that lies behind the
-// dome's face is shaded by how deep it lies and how near under its coffer's upper end.
-const LIP = 2.1;                                                     // metres of shade down the panel for one of depth
+// The dome's shader (dome.js) works out what light a spot in a coffer gets, and for that it has to know where in its coffer the
+// spot is: across it and up it (0 to 1 of its cell), how many steps deep, and how wide the cell is in metres (with ten for its ring). Each corner of the
+// dome is given that here, in the order pantheon.js lays them down: the rib round a coffer, then a riser and a tread for each
+// step, then the panel. The smaller coffers near the top are cut deeper on the way, or from the floor their steps close up.
+const FIELD = { u: 0.09, foot: 0.085, head: 0.075 };                 // these two as pantheon.js has them
+const STEP = { u: 0.062, foot: 0.07, head: 0.04 };
+export const DEEPER = 0.175;                                          // of a step's depth, more for each ring up
 export function shadeCoffers(mesh) {
   const pos = mesh.geometry.getAttribute('position');
   const col = mesh.geometry.getAttribute('color');
-  if (!pos || !col) return;
-  const { radius: R, wallTop, oculus } = ROOM;
-  const rise = (oculus.y - wallTop) / Math.sqrt(1 - (oculus.radius / R) ** 2);
-  const N = 512;
-  const arc = [0];                                                   // metres up the dome at each step of its angle
-  for (let k = 1; k <= N; k += 1) {
-    const a = ((k - 0.5) / N) * Math.PI / 2;
-    arc.push(arc[k - 1] + Math.hypot(R * Math.sin(a), rise * Math.cos(a)) * (Math.PI / 2 / N));
+  const each = 24 * (2 * DOME.steps) + 6;                            // corners to a coffer
+  const cell = new Float32Array(pos.count * 4);
+  mesh.geometry.setAttribute('sbCell', new THREE.BufferAttribute(cell, 4));
+  if (pos.count < each * DOME.per * DOME.rows.length) return;
+  const rect = (j) => [FIELD.u + STEP.u * j, 1 - FIELD.u - STEP.u * j, FIELD.foot + STEP.foot * j, 1 - FIELD.head - STEP.head * j];
+  const corners = ([u0, u1, v0, v1], deep) => [[u0, v0, deep], [u1, v0, deep], [u1, v1, deep], [u0, v1, deep]];
+  const plan = [];                                                   // u, v and steps deep of a coffer's corners, in order
+  const quad = (a, b, c, d) => plan.push(a, b, c, a, c, d);
+  const ring = (o, i) => { for (let e = 0; e < 4; e += 1) { const f = (e + 1) % 4; quad(o[e], o[f], i[f], i[e]); } };
+  ring(corners([0, 1, 0, 1], 0), corners(rect(0), 0));
+  for (let j = 0; j < DOME.steps; j += 1) {
+    ring(corners(rect(j), j), corners(rect(j), j + 1));
+    if (j + 1 < DOME.steps) ring(corners(rect(j), j + 1), corners(rect(j + 1), j + 1));
   }
-  for (let v = 0; v < pos.count; v += 1) {
-    const r = Math.hypot(pos.getX(v), pos.getZ(v)) / R;
-    const h = (pos.getY(v) - wallTop) / rise;
-    const deep = (Math.hypot(r, h) - 1) * 9;
-    if (deep < 0.02) continue;
-    const s = arc[Math.min(N, Math.round((Math.atan2(h, r) / (Math.PI / 2)) * N))];
-    const row = DOME.rows.find(([a, b]) => s >= a && s <= b);
-    if (!row) continue;
-    const lip = row[1] - 0.075 * (row[1] - row[0]);
-    const k = Math.min(1, Math.max(0, (lip - s) / (LIP * deep)));
-    const shade = 0.36 + 0.72 * k * k * (3 - 2 * k);
-    col.setXYZ(v, col.getX(v) * shade, col.getY(v) * shade, col.getZ(v) * shade);
+  quad(...corners(rect(DOME.steps - 1), DOME.steps));
+  const [a, b, n] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const at = (v, to) => to.fromBufferAttribute(pos, v);
+  for (let c = 0; c < DOME.per * DOME.rows.length; c += 1) {
+    const from = c * each;
+    const row = Math.floor(c / DOME.per);
+    const deeper = DEEPER * row;
+    at(from, a);                                                     // the cell's foot, left and right: its width
+    const wide = a.distanceTo(at(from + 1, b));
+    // One step into the stone: from the first riser's near edge to its far one.
+    n.copy(at(from + 24 + 2, b)).sub(at(from + 24 + 1, a));
+    for (let i = 0; i < each; i += 1) {
+      const [u, v, deep] = plan[i];
+      cell.set([u, v, deep, wide + 10 * (row + 1)], (from + i) * 4);
+      pos.setXYZ(from + i, pos.getX(from + i) + n.x * deep * deeper, pos.getY(from + i) + n.y * deep * deeper, pos.getZ(from + i) + n.z * deep * deeper);
+      col.setXYZ(from + i, 1, 1, 1);
+    }
   }
 }
 
@@ -59,7 +72,7 @@ export function contactMap(renderer, scene) {
   const box = new THREE.Box3();
   const shown = [];
   scene.traverse((o) => {
-    if (!o.isMesh || o.userData.floor || o.userData.shade || o.material.transparent || o.material.isMeshBasicMaterial || o.material.isShaderMaterial || o.material.side === THREE.BackSide) return;
+    if (!o.isMesh || o.userData.floor || o.material.name === 'paving' || o.userData.shade || o.material.transparent || o.material.isMeshBasicMaterial || o.material.isShaderMaterial || o.material.side === THREE.BackSide) return;
     o.geometry.boundingBox ?? o.geometry.computeBoundingBox();
     if (box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).min.y > LOW) return;
     o.layers.enable(LAYER);
@@ -168,6 +181,7 @@ export function shadeSky(renderer, scene) {
 
 // ---- the mirror ----
 
+const [SIDE, UP] = [800, 512];                                       // px: a side's picture (half as high), and the one straight up
 const EYE = 0.05;                                                    // metres over the floor: the room is seen from here, and only upward
 const CARD_VIEW = { mid: 2.7, w: 2.4, h: 3.0, from: 9 };             // the card's picture: its centre's height, half the picture, how far back
 const FACES = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]];        // north, east, south, west: the upper half of each; then straight up
@@ -188,21 +202,32 @@ export function createMirror(renderer, scene, uniforms, { stand, hide }) {
     done: false,
     take() {
       renderer.getDrawingBufferSize(size);
-      const n = Math.min(512, Math.floor(size.x / 3), Math.floor(size.y / 1.7)) & ~1;
-      if (n < 64) return;                                            // a canvas too small to draw them on: the floor goes without
+      const n = Math.min(SIDE, Math.floor(size.x), size.y * 2) & ~3;
+      const up = Math.min(UP, n, Math.floor(size.y)) & ~1;
+      if (n < 128) return;                                            // a canvas too small to draw them on: the floor goes without
       mirror.done = true;
-      const [ch, cw] = [Math.floor(n * 0.7), Math.floor(n * 0.7 * CARD_VIEW.w / CARD_VIEW.h)];
+      const [ch, cw] = [Math.floor(up * 0.7), Math.floor(up * 0.7 * CARD_VIEW.w / CARD_VIEW.h)];
+      const gl = renderer.getContext();
+      texture = new THREE.FramebufferTexture(2 * n, n + up);
+      texture.generateMipmaps = true;
+      texture.minFilter = 1008;                                      // three's LinearMipmapLinearFilter
+      texture.magFilter = THREE.LinearFilter;
+      renderer.initTexture(texture);
+      const bound = (use) => { renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(texture).__webglTexture); use(); renderer.state.unbindTexture(); };
       const k = 1 / renderer.getPixelRatio();
       const auto = renderer.autoClear;
       const colour = renderer.getClearColor(new THREE.Color());
       const alpha = renderer.getClearAlpha();
       const seen = new Map();
       const show = (o, on) => { if (!seen.has(o)) seen.set(o, o.visible); o.visible = on; };
+      // Each is drawn in the canvas's own corner, so it can be as big as the canvas, and copied to its place.
       const view = (x, y, w, h) => {
-        renderer.setViewport(x * k, y * k, w * k, h * k);
-        renderer.setScissor(x * k, y * k, w * k, h * k);
+        renderer.setRenderTarget(null);
+        renderer.setViewport(0, 0, w * k, h * k);
+        renderer.setScissor(0, 0, w * k, h * k);
         renderer.clear();
         renderer.render(scene, camera);
+        bound(() => gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x, y, 0, 0, w, h));
       };
       renderer.autoClear = false;
       renderer.setScissorTest(true);
@@ -220,7 +245,7 @@ export function createMirror(renderer, scene, uniforms, { stand, hide }) {
         camera.clearViewOffset();
         camera.up.set(0, 0, -1);
         camera.lookAt(0, 10, 0);
-        view(2 * n, 0, n, n);
+        view(0, n, up, up);
         if (stand) {
           for (const o of scene.children) show(o, false);
           for (let o = stand; o && o !== scene; o = o.parent) show(o, true);
@@ -235,20 +260,13 @@ export function createMirror(renderer, scene, uniforms, { stand, hide }) {
           camera.fov = Math.atan(CARD_VIEW.h / CARD_VIEW.from) * 360 / Math.PI;
           camera.aspect = CARD_VIEW.w / CARD_VIEW.h;
           camera.updateProjectionMatrix();
-          view(0, n, cw, ch);
+          view(up, n, cw, ch);
         }
         renderer.setViewport(0, 0, size.x * k, size.y * k);
-        texture = new THREE.FramebufferTexture(3 * n, n + ch);
-        texture.generateMipmaps = true;
-        texture.minFilter = 1008;                                    // three's LinearMipmapLinearFilter
-        texture.magFilter = THREE.LinearFilter;
-        renderer.copyFramebufferToTexture(texture);
-        const gl = renderer.getContext();
-        renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(texture).__webglTexture);
-        gl.generateMipmap(gl.TEXTURE_2D);                            // three makes a picture's smaller sizes only when it uploads one
-        renderer.state.unbindTexture();
+        bound(() => gl.generateMipmap(gl.TEXTURE_2D));               // three makes a picture's smaller sizes only when it uploads one
         uniforms.pvSeen.value = texture;
-        uniforms.pvSeenAt.value.set(n, 3 * n, n + ch, 1);
+        uniforms.pvSeenAt.value.set(n, 2 * n, n + up, 1);
+        uniforms.pvUp.value = up;
         uniforms.pvCardAt.value.set(cw, ch, CARD_VIEW.w, CARD_VIEW.h);
       } finally {
         for (const [o, on] of seen) o.visible = on;

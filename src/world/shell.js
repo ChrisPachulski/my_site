@@ -314,7 +314,6 @@ export function buildShell(ctx) {
   const day = mode === 'day';
   const inset = day ? ['#e6dcc4', '#a98f6c', 0.6, 0] : ['oklch(0.265 0.03 290)', 'oklch(0.44 0.045 288)', 0.75, 1];
   const insetMat = marble(...inset, { ...orderStone, relief: 0, rough: day ? 0.41 : 0.5, env: day ? 1.35 : 0.9 });
-  const bare = { ...orderStone, halo: { ...orderStone.halo, strength: L.halo * 0.07 } };     // the door's floor: its normals look down (openings.mjs), where the glow is strongest
   // The pilasters' shafts are of another stone than their bases and capitals, as the Pantheon's are: honey by day, its bed upright.
   const shaftMat = fine(stone(day ? '#dfd2b8' : 'oklch(0.315 0.03 300)', { ...orderStone, side: THREE.DoubleSide, upright: true, finish: 'marble', rough: 0.5, amp: 0.6 }));
   const bronzeMat = bronze(mode);
@@ -555,7 +554,7 @@ export function buildShell(ctx) {
     m.castShadow = day && (solid || !!m.userData.shade);
     m.receiveShadow = solid;
   };
-  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat, shaft: shaftMat, reveal: revealMat, sill: marble(day ? p.stone.trim : 'oklch(0.25 0.03 290)', day ? '#7d7263' : 'oklch(0.44 0.045 288)', day ? 0.7 : 0.7, day ? 0 : 1, { ...bare, halo: null, side: THREE.DoubleSide, relief: 0, rough: day ? 0.36 : 0.46, env: day ? 1.5 : 1.0 }), sillInset: marble(day ? inset[0] : 'oklch(0.22 0.03 290)', inset[1], inset[2], inset[3], { ...bare, halo: null, relief: 0, rough: day ? 0.34 : 0.44, env: day ? 1.6 : 1.1 }) }, shadows, mode);
+  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat, shaft: shaftMat, reveal: revealMat, sill: floorMat }, shadows, mode);
   group.traverse(shadows);
   floor.receiveShadow = true;
   return { group, parts, anchors: A };

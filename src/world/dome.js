@@ -3,19 +3,70 @@
 // the next began; streaks where water has run down from the oculus; patches made good in another mix; soot low down.
 // Everything is worked out from where a spot is, once, in the surface's shader (rig.js DOME_AGE).
 import { ROOM, DOME, rig } from './engine.js';
+import { DEEPER } from './mirror.js';
+import { SUN, sunHit } from './sky.js';
 
 // The rows of coffers (pantheon.js DOME, in metres up the profile) in this shader's own measure of the way up.
 const UP = 9.9;
 const { radius: R, wallTop, oculus } = ROOM;
 const flat = (oculus.y - wallTop) / Math.sqrt(1 - (oculus.radius / R) ** 2) / R;
-const rows = (() => {
-  const at = [[0, 0]];
+const at = [[0, 0]];                                                 // metres up the profile, and the angle there
+{
   for (let k = 1; k <= 600; k += 1) {
     const [a, b] = [k - 1, k].map((i) => (i / 600) * Math.PI / 2);
     at.push([at[k - 1][0] + R * Math.hypot(Math.cos(b) - Math.cos(a), flat * (Math.sin(b) - Math.sin(a))), b]);
   }
-  return DOME.rows.map((row) => row.map((m) => (at.find(([s]) => s >= m)[1] * UP).toFixed(3)));
+}
+const rows = DOME.rows.map((row) => row.map((m) => (at.find(([s]) => s >= m)[1] * UP).toFixed(3)));
+
+// How much taller than wide a cell is, the same in every ring.
+const TALL = (() => {
+  const [a, b] = DOME.rows[0];
+  const [, turn] = at.find(([s]) => s >= (a + b) / 2);
+  return (b - a) / ((2 * Math.PI * R * Math.cos(turn)) / DOME.per);
 })();
+// Where the sun lies in the room: the stone there throws a warm light back up, by day (lights.js bounce).
+const HIT = sunHit(SUN).point.toArray().map((v) => v.toFixed(2)).join(', ');
+
+// What falls on a spot of a coffer (mirror.js shadeCoffers gives it its place there). The light comes from over its head, the oculus, so
+// the head's lip throws an edge down over each step as deep as the step lies and further on the panel; the sides throw a soft shade;
+// dirt and shade gather where a tread meets the next riser, and the edges of the steps are worn pale.
+const COFFER = `
+  #ifdef SB_SHADE
+  if (vSbCell.w > 1.0) {
+    vec4 c = vSbCell; float ring = floor(c.w / 10.0); float wide = c.w - 10.0 * ring; float tall = wide * ${TALL.toFixed(4)};
+    float dd = 0.045 * wide * (1.0 + ${DEEPER} * (ring - 1.0)); float deep = max(c.z, 0.0);
+    bool night = sbHalo.r + sbHalo.b > 0.0; float low = night ? 1.0 - smoothstep(12.2, 15.0, q.y) : 0.0;
+    float rough = 0.012 * (sbN2(u * 7.0) - 0.5);
+    float head = (0.925 - c.y) * tall + rough; float foot = (c.y - 0.085) * tall + rough; float hand = (min(c.x, 1.0 - c.x) - 0.09) * wide + rough;
+    if (deep > 0.02) {
+      float soft = 0.012 + 0.10 * dd * deep + px;
+      float thrown = 1.9 * dd * deep;
+      float day_ = smoothstep(thrown - soft, thrown + soft, head); float up_ = smoothstep(thrown - soft, thrown + soft, foot);
+      float open = mix(day_, up_, low);
+      float flank = smoothstep(0.0, 1.5 * dd * deep, hand);
+      float k_ = mix(night ? 0.50 : 0.30, 1.0, open) * mix(night ? 0.72 : 0.62, 1.0, flank);
+      float lvl = floor(deep + 0.02);
+      if (abs(deep - lvl) < 0.03) {
+        ${'' /* on a tread: how far its riser is, and its own edge */}
+        float j = lvl - 1.0;
+        float in_ = min(min(head - 0.04 * j * tall, foot - 0.07 * j * tall), hand - 0.062 * j * wide);
+        k_ *= 1.0 - 0.42 * exp(-max(in_, 0.0) / 0.022) - 0.14 * exp(-max(in_, 0.0) / 0.09);
+        if (lvl < 3.5) {
+          float out_ = min(min(head - 0.04 * lvl * tall, foot - 0.07 * lvl * tall), hand - 0.062 * lvl * wide);
+          k_ *= 1.0 + 0.30 * open * exp(-abs(min(out_, 0.0)) / (0.010 + 0.7 * px));
+        }
+      } else k_ *= mix(1.0, 0.72, smoothstep(0.35, 1.0, fract(deep)));                            ${'' /* a riser is darker into its corner */}
+      k *= k_;
+      vec3 to_ = normalize(vec3(${HIT}) - q);
+      if (!night) k += k * vec3(0.95, 0.66, 0.36) * max(dot(sbGn, to_), 0.0) * (1.0 - 0.75 * smoothstep(-0.2, 0.5, dot(sbGn, -normalize(vec3(q.x / 169.0, (q.y - 10.0) / 52.0, q.z / 169.0))) - 0.35)) ;
+      else k *= 1.25;
+    } else {
+      float lip_ = min(min(head, foot), hand);
+      k *= 1.0 + 0.16 * exp(-abs(lip_) / (0.012 + 0.7 * px));
+    }
+  }
+  #endif`;
 
 rig.DOME_AGE.glsl = `
 {
@@ -34,7 +85,7 @@ rig.DOME_AGE.glsl = `
   float run = a * 2.546 + sbH2(vec2(lift, 4.0)) * 7.0; float batch = sbH2(vec2(mod(floor(run), 16.0), lift) + 9.0);
   float seam = min(fract(up), 1.0 - fract(up)) * 0.62; float end = min(fract(run), 1.0 - fract(run)) * 0.393 * max(r, 3.0);
   float line = sbLineAt(seam, 0.011, px) * (0.35 + 0.65 * sbN2(way * 17.0 + lift * 3.1)) + 0.35 * sbLineAt(end, 0.008, px);
-  batch = mix(batch, fract(mine * 3.0), sunk); line *= 1.0 - 0.85 * sunk;                    ${'' /* a coffer was cast in one, in its own mould */}
+  batch = mix(batch, fract(mine * 3.0), sunk); line *= (1.0 - 0.85 * sunk) * smoothstep(4.5, 5.6, r);                    ${'' /* a coffer was cast in one, in its own mould */}
   vec3 k = vec3(1.0 + 0.20 * (batch - 0.5)) * mix(vec3(1.02, 1.0, 0.965), vec3(0.975, 1.0, 1.035), fract(batch * 7.3));
   k *= 1.0 - 0.34 * line;
   k *= 1.0 - 0.10 * exp(-fract(up) * 0.62 / 0.05);                                            ${'' /* lime and dust along the foot of a lift */}
@@ -44,11 +95,11 @@ rig.DOME_AGE.glsl = `
   k *= 1.0 + 0.26 * (sbN2(u * 24.0) - 0.5) * (1.0 - smoothstep(0.03, 0.09, px)) + 0.30 * (sbN2(u * 63.0) - 0.5) * (1.0 - smoothstep(0.010, 0.035, px));
   ${'' /* Water from the oculus: each run starts at the ring and gives out where it will. */}
   float down = max(13.0 - s, 0.0);
-  vec2 at1 = way * 24.0 + 0.5 * sbN2(u * 0.8); vec2 at2 = way * 66.0 + 0.8 * sbN2(u * 1.4);
+  vec2 at1 = way * 19.0 + 0.9 * sbN2(u * 0.8) + 0.25 * sbN2(u * 3.1); vec2 at2 = way * 41.0 + 1.5 * sbN2(u * 1.1) + 0.5 * sbN2(u * 4.3);          ${'' /* a run wanders, or it is a ruled line */}
   float far = 0.8 + 7.0 * pow(sbN2(way * 9.0 + 70.0), 2.0); float far2 = 0.5 + 6.0 * pow(sbN2(way * 21.0 + 90.0), 3.0);
   float wet = smoothstep(0.46, 0.82, sbN2(at1)) * smoothstep(far, far * 0.2, down) + 0.7 * smoothstep(0.52, 0.86, sbN2(at2 + 33.0)) * smoothstep(far2 * 1.4, far2 * 0.2, down);
   k *= mix(vec3(1.0), vec3(0.50, 0.485, 0.47), min(0.8 * wet, 0.85) * (1.0 - 0.7 * sunk));
-  float lime = smoothstep(0.70, 0.90, sbN2(way * 43.0 + 0.5 * sbN2(u) + 11.0)) * smoothstep(0.40, 0.75, sbN2(way * 6.0 + s * 0.45));
+  float lime = smoothstep(0.70, 0.90, sbN2(way * 27.0 + 1.6 * sbN2(u * 1.3) + 11.0)) * smoothstep(0.40, 0.75, sbN2(way * 6.0 + s * 0.45));
   k *= 1.0 + 0.22 * lime;
   ${'' /* Made good: a square metre here and there in a greyer mix, its edge floated out by hand. */}
   vec2 g = u / vec2(1.9, 1.45) + 0.35 * vec2(sbN2(u * 0.9), sbN2(u * 0.9 + 9.0)); vec2 c = floor(g); float pick = sbH2(c + 51.0);
@@ -63,7 +114,8 @@ rig.DOME_AGE.glsl = `
   k *= 1.0 - 0.45 * smoothstep(0.03 + px, 0.0, at) - 0.26 * exp(-at / 0.14);
   if (r < 4.4) {
     float v = a * 3.8197; float e = min(fract(v), 1.0 - fract(v)) * 0.2618 * r;
-    k *= (1.0 - 0.45 * sbLineAt(e, 0.006, px)) * (1.0 - 0.12 * exp(-e / 0.04)) * (0.86 + 0.22 * sbH2(vec2(floor(v), 6.0)));
+    k *= (1.0 - 0.30 * sbLineAt(e, 0.005, px)) * (1.0 - 0.10 * exp(-e / 0.05)) * (0.86 + 0.22 * sbH2(vec2(floor(v), 6.0)));
   }
+${COFFER}
   k = max(k, 0.0); diffuseColor.rgb *= k; sbK *= 1.10 * pow(k, vec3(0.7));                                          ${'' /* sbK: what the cove's light and the aurora fall on */}
 }`;
