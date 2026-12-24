@@ -377,6 +377,7 @@ export function pavingMaterial(p, mode, o) {
     for (int i = 0; i < 4; i++) { vec2 e = vec2(i < 2 ? -1.0 : 1.0, i == 0 || i == 2 ? -1.0 : 1.0); spread += 0.25 * (0.55 * textureLod(pvMask, uv + e * 0.0022, 4.0).r + 0.6 * textureLod(pvMask, uv + e * 0.0075, 5.6).r); }
   }
   totalEmissiveRadiance += pvGlow * (1.1 * pvM + (pvSpill.x * spread + pvSpill.y * pvWall) * pvPaint * 9.0);
+  if (pvInk.a < 0.5 && vPv.z > 12.21 && r > 12.2) { float e = max(abs(vPv.x) - 0.17, 0.0); totalEmissiveRadiance += vec3(0.05, 0.31, 0.35) * pvPaint * (2.6 * exp(-e / 0.11) + 0.7 * exp(-e / 0.42)); }      ${'' /* and so does the town's line, on the door's floor */}
 }`)
       // The mirror takes the place of the room's rough reflection: a polished floor shows the room itself.
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= 0.15;')

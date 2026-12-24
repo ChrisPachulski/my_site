@@ -319,12 +319,14 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   if (vVlPos.z > 18.9 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y > -0.02 && vVlPos.y < 9.7) {
     vec3 vlTo = vec3(0.0, -0.2 - vVlPos.y, 28.8 - vVlPos.z); float vlD2 = dot(vlTo, vlTo) + 1.2;
     float vlSide = clamp(vlN.x * sign(vVlPos.x), 0.0, 1.0) * smoothstep(0.0, 12.0, abs(vVlPos.x)) + 0.45 * abs(vlN.x);
-    irradiance += vlSky * (0.20 * smoothstep(-0.5, 1.0, vlN.z) * mix(0.5, 1.0, smoothstep(19.0, 30.0, vVlPos.z)) + 0.55 * vlSide)
+    irradiance += mix(vlSky, vec3(dot(vlSky, vec3(0.3, 0.6, 0.1))), 0.55) * (0.20 * smoothstep(-0.5, 1.0, vlN.z) * mix(0.5, 1.0, smoothstep(19.0, 30.0, vVlPos.z)) + 0.55 * vlSide)
       + vlEarth * (0.30 * smoothstep(0.7, 1.0, vlN.y) + smoothstep(0.75, 0.1, vVlPos.y) * (0.34 * (1.0 - abs(vlN.y)) + (0.16 + 0.80 * smoothstep(28.6, 30.4, vVlPos.z)) * max(-vlN.y, 0.0)))
       + vlEarth * 1.15 * max(0.18 + 0.82 * dot(vlN, vlTo) / sqrt(vlD2), 0.0) / (1.0 + 0.085 * vlD2);
   }
   #endif
   #ifndef VL_DAY
+  // The way line lights the stone it is let into, from the threshold to the foot of the steps.
+  if (vVlPos.z > 18.9 && vVlPos.z < 32.5 && abs(vVlPos.x) < 1.3 && vVlPos.y > -0.5 && vVlPos.y < 0.05) irradiance += vec3(0.10, 0.62, 0.70) * (9.0 * exp(-max(abs(vVlPos.x) - 0.17, 0.0) / 0.11) + 2.4 * exp(-max(abs(vVlPos.x) - 0.17, 0.0) / 0.42));
   float vlMoon = dot(vlN, vlSunDir);
   if (vlMoon > 0.0) reflectedLight.directDiffuse += vlSun * vlMoon * vlShade(vlN) * smoothstep(0.0, 0.10, dot(normalize(vVlNormal), vlSunDir)) * diffuseColor.rgb * RECIPROCAL_PI;
   #endif
