@@ -82,9 +82,9 @@ def ancon(prop, half, wall, nose, seat, leave, meet, grip, over, top, leafy, fin
     for s in (-1, 1):
         # The channel's rib: out of one eye, along the belly, into the other.
         turns = 500 if fine else 330
-        k = 0.016
+        k = 0.018
         rib = spiral(*wall[:2], 0.17 * wall[2], wall[2] - k, leave - turns, leave, steps(15)) + inset(back + under + front, k)[len(back) + 1:len(back) + len(under) - 1] + spiral(*nose[:2], nose[2] - k, 0.17 * nose[2], meet, meet + turns, steps(14))
-        prop.add_sheet(STONE, ribbon([(s * (half - 0.002), y, z) for z, y in rib], (s, 0, 0), 0.0165, 0.0085), front=(s, 0, 0), smooth=40)
+        prop.add_sheet(STONE, ribbon([(s * (half - 0.002), y, z) for z, y in rib], (s, 0, 0), 0.0190, 0.0110), front=(s, 0, 0), smooth=40)
         for z, y, r in (wall, nose):
             prop.add_sheet(STONE, put(sized(boss(((1.0, 0.0), (0.72, 0.85), (0.0, 1.1)) if fine else ((1.0, 0.0), (0.0, 1.0)), 7 if fine else 5), 0.19 * r, 0.016), s * (half - 0.001), y, z, s * 90), front=(s, 0, 0), smooth=60)
         if not fine:
@@ -100,8 +100,8 @@ def ancon(prop, half, wall, nose, seat, leave, meet, grip, over, top, leafy, fin
 
 
 def console(prop, fine=True):
-    ancon(prop, 0.072, (0.155, -0.300, 0.152), (1.128, -0.146, 0.090), 190, 288, 262, (0.40, 0.34), 450, [(0.0, -0.056)], (0.0, 300, 5, 0.030), fine)
-    wrapped(prop, '-60 0 l6 0 l6 9 h22 24 l24 24 l24 60 l-60 60' if fine else '-60 0 l0 0 l20 24 l24 60', 0.072, -0.058, front=1.212, back=-0.01)
+    ancon(prop, 0.105, (0.155, -0.300, 0.152), (1.128, -0.146, 0.090), 190, 288, 262, (0.40, 0.34), 450, [(0.0, -0.056)], (0.0, 300, 5, 0.030), fine)
+    wrapped(prop, '-60 0 l6 0 l6 9 h22 24 l24 24 l24 60 l-60 60' if fine else '-60 0 l0 0 l20 24 l24 60', 0.105, -0.058, front=1.212, back=-0.01)
 
 
 def corbel(prop, fine=True):
@@ -114,7 +114,7 @@ def post(prop, fine=True):
         prop.add(STONE, kit.lathe([(0.026, 0.012), (0.011, 0.07), (0.019, 0.47), (0.012, 0.87), (0.023, 0.91), (0.021, 0.97)], 5), smooth=60)
         return prop.add(STONE, kit.block(-0.038, 0.038, 0.0, 0.014, -0.038, 0.038, bevel=0))
     prop.add(STONE, kit.block(-0.040, 0.040, -0.002, 0.010, -0.040, 0.040, bevel=0.003))
-    prop.add(STONE, kit.lathe([(0.030, 0.008), (0.030, 0.016), (0.022, 0.020), (0.026, 0.034), (0.0125, 0.056), (0.0115, 0.088), (0.0175, 0.095), (0.0125, 0.106), (0.0185, 0.440), (0.0245, 0.462), (0.0245, 0.482), (0.0185, 0.504), (0.0115, 0.850), (0.0185, 0.864), (0.0130, 0.878), (0.0150, 0.905), (0.0245, 0.935), (0.0245, 0.97)], 8), smooth=50)
+    prop.add(STONE, kit.lathe([(0.030, 0.008), (0.030, 0.016), (0.022, 0.020), (0.026, 0.034), (0.0125, 0.056), (0.0115, 0.088), (0.0190, 0.098), (0.0190, 0.116), (0.0130, 0.126), (0.0130, 0.160), (0.0205, 0.168), (0.0205, 0.192), (0.0130, 0.200), (0.0185, 0.440), (0.0245, 0.462), (0.0245, 0.482), (0.0185, 0.504), (0.0115, 0.850), (0.0185, 0.864), (0.0130, 0.878), (0.0150, 0.905), (0.0245, 0.935), (0.0245, 0.97)], 8), smooth=50)
     for x in (-1, 1):
         for z in (-1, 1):
             prop.add(STONE, kit.move(kit.lathe([(0.0062, 0.008), (0.0050, 0.0130), (0.0, 0.0145)], 5), x * 0.031, 0, z * 0.031), smooth=70)
@@ -130,7 +130,7 @@ def knot(prop, fine=True):
     if not fine:
         hoop(prop, 0.1, 14, [(-0.010, 0.0), (0.0, 0.012), (0.010, 0.0)])
         return prop.add(STONE, spun([(0.030, -0.010), (0.030, 0.012), (0.0, 0.024)], 6), smooth=70)
-    hoop(prop, 0.1, 20, [(-0.012, -0.005), (-0.009, 0.010), (0.0, 0.0135), (0.009, 0.010), (0.012, -0.005)])
+    hoop(prop, 0.1, 28, [(-0.012, -0.005), (-0.009, 0.010), (0.0, 0.0135), (0.009, 0.010), (0.012, -0.005)])
     prop.add(STONE, spun([(0.0, -0.017), (0.036, -0.017), (0.038, -0.013), (0.038, 0.011), (0.035, 0.015), (0.0, 0.015)], 10), smooth=50)
     prop.add_sheet(STONE, put(sized(petals(8, 0.0, ((0.10, 0.10), (0.30, 0.24), (0.44, 0.10)), (0.96, 1.0, 0.62)), 0.078, 0.046), 0, 0, 0.013), smooth=60)
     prop.add_sheet(STONE, put(boss(((0.0115, 0.0), (0.0110, 0.0075), (0.0065, 0.0120), (0.0, 0.0135)), 9), 0, 0, 0.0145), smooth=70)
@@ -166,7 +166,7 @@ def finial(prop):
         a = TAU * k / 9
         rows = ((0.034, 0.000, 0.018), (0.062, 0.012, 0.024), (0.080, 0.036, 0.018), (0.090, 0.050, 0.001))
         prop.add_sheet(STONE, sheet(lambda i, j, a=a: ((rows[j][0] + (0.004 if i == 1 else 0.0)) * math.sin(a) + (i - 1) * rows[j][2] * math.cos(a), low - 0.004 + rows[j][1], (rows[j][0] + (0.004 if i == 1 else 0.0)) * math.cos(a) - (i - 1) * rows[j][2] * math.sin(a)), 2, 3, front=(math.sin(a), 0, math.cos(a))), front=(math.sin(a), 0.2, math.cos(a)), smooth=70)
-    n = 90
+    n = 84
     for k in range(n):
         t = 0.10 + 0.88 * ((k + 0.5) / n) ** 1.06
         a = k * math.radians(137.50776)

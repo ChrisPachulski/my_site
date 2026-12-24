@@ -31,7 +31,7 @@ def sheet(at, nu, nv, front=(0, 0.2, 1), closed=False):
     return bm
 
 
-LOBE = ((0.0, 0.0), (0.20, 0.74), (0.55, 1.0), (0.87, 0.52))   # up one lobe of a leaf's edge: where, and how full it is
+LOBE = ((0.0, 0.0), (0.30, 0.95), (0.70, 0.85))   # up one lobe of a leaf's edge: where, and how full it is
 
 
 def leaf(height, width, lean, curl, lobes=4, turn=5, sweep=205, base=0.0, tip=0.62, fine=True):
@@ -42,7 +42,7 @@ def leaf(height, width, lean, curl, lobes=4, turn=5, sweep=205, base=0.0, tip=0.
     last = len(across) - 1
     spine = []
     for n in range(lobes):
-        for part, full in LOBE if fine else (LOBE[0], LOBE[2]):
+        for part, full in LOBE if fine else ((0.0, 0.0), (0.55, 1.0)):
             t = (n + part) / lobes
             spine.append((height * t, base + lean * t ** 2.2, math.atan2(2.2 * lean * t ** 1.2, height), t, full, 0.0))
     slope = math.atan2(2.2 * lean, height)
@@ -60,11 +60,11 @@ def leaf(height, width, lean, curl, lobes=4, turn=5, sweep=205, base=0.0, tip=0.
         u = across[k] * (1 if i > last else -1)
         w = width * (0.60 + 0.46 * math.sin(math.pi * min(1.0, 0.08 + t * 0.80))) * (1 - (1 - tip) * rolled ** 1.4)
         if k > last - 2:
-            w *= 0.98 if t < 0.05 else (0.74 + 0.34 * full if rolled == 0 else 0.94 + 0.08 * full)
+            w *= 0.98 if t < 0.05 else (0.80 + 0.24 * full if rolled == 0 else 0.94 + 0.08 * full)
         fade = (0.35 + 0.65 * min(1.0, t * 2.2)) * (1 - 0.85 * rolled)
         n = width * 0.155 * lift[k] * fade - width * 0.26 * u * u * (1 - 0.5 * rolled)
         if fine and k == 4 and full == 0 and 0.05 < t and rolled == 0:
-            n -= width * 0.30                                # the eye between two lobes, drilled back into the leaf
+            n -= width * 0.15                                # the eye between two lobes, drilled back into the leaf
         if k == last and rolled == 0:
             n += width * 0.12 * full
         rise = height * 0.100 * u * u * (0.3 + 0.7 * full) * (1 - rolled) * (1 if t < 1 else 0.2)
@@ -90,7 +90,7 @@ def laid(line, width, lobes=6, fine=True, curl=0.0, stand=0.004):
     across = (0.0, 0.09, 0.26, 0.50, 0.74, 1.0) if fine else (0.0, 0.45, 1.0)
     last = len(across) - 1
     lobes = lobes if fine else 3
-    rows = [((n + part) / lobes, full) for n in range(lobes) for part, full in (LOBE if fine else (LOBE[0], LOBE[2]))] + [(1.0, 0.2)]
+    rows = [((n + part) / lobes, full) for n in range(lobes) for part, full in (((0.0, 0.0), (0.20, 0.74), (0.55, 1.0), (0.87, 0.52)) if fine else ((0.0, 0.0), (0.55, 1.0)))] + [(1.0, 0.2)]
 
     def at(i, j):
         t, full = rows[j]
@@ -230,7 +230,7 @@ class Parts(kit.Prop):
         if crease:                                           # and once more for what is cut into it, a finger deep
             for ob in self.pieces:
                 ob.data.color_attributes[kit.SHADE].name = 'broad'
-            self.shade_in(ground=False, floor=0, rays=48, reach=crease, least=0.30, bend=1.3)
+            self.shade_in(ground=False, floor=0, rays=48, reach=crease, least=0.42, bend=1.2)
             for ob in self.pieces:
                 broad, fine = ([c.color[0] for c in ob.data.color_attributes[key].data] for key in ('broad', kit.SHADE))
                 for corner, k in zip(ob.data.color_attributes[kit.SHADE].data, (a * b for a, b in zip(broad, fine))):

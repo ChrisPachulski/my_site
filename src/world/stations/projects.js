@@ -166,7 +166,8 @@ const RAILS = [
   [[[0.072, 0.069], [0.074, 0.064], [0.082, 0.063], [0.088, 0.058], [0.091, 0.049], [0.093, 0.040], [0.100, 0.037], [0.100, 0]], 'walnut'],
 ];
 // It is run round an opening w by h, mitred, a length a side with its own grain.
-function moulding(THREE, w, h, profile, kind, beads) {
+function moulding(THREE, w, h, cut, k_, kind, beads) {
+  const profile = cut.map(([out, up]) => [out * k_, up * (0.6 + 0.4 * k_)]);
   const corner = (k, [out, up]) => [[1, -1, -1, 1][k % 4] * (w / 2 + out), [1, 1, -1, -1][k % 4] * (h / 2 + out), up];
   return [0, 1, 2, 3].map((k) => {
     const pos = profile.slice(1).flatMap((b, j) => {
@@ -176,7 +177,7 @@ function moulding(THREE, w, h, profile, kind, beads) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.computeVertexNormals();
-    if (kind === 'carved') return moulded(THREE, geo, k % 2, beads, profile.slice(1).flatMap((_, j) => [0, 1, 1, 0, 1, 0].map((q) => 1 - (j + q) / (profile.length - 1))));
+    if (kind === 'carved') return moulded(THREE, geo, k % 2, beads, k_, profile.slice(1).flatMap((_, j) => [0, 1, 1, 0, 1, 0].map((q) => 1 - (j + q) / (profile.length - 1))));
     return dress(THREE, geo, kind, k % 2, kind === 'walnut' ? 0.45 : 0.3);
   });
 }
@@ -333,11 +334,12 @@ export async function build(ctx) {
       const fh = sp.h + 2 * BORDER;
       const z0 = WALL + STANDOFF;
       // The shadow the frame throws on the wall, a little below it and wider than it.
-      put(shadowMat, new THREE.PlaneGeometry((fw + 0.15) / 0.69, (fh + 0.13) / 0.73), sp.x + 0.012, sp.y - 0.05, WALL + STANDOFF / 2);
+      put(shadowMat, new THREE.PlaneGeometry((fw + (sp.w > 2 ? 0.29 : 0.2)) / 0.69, (fh + (sp.w > 2 ? 0.27 : 0.18)) / 0.73), sp.x + 0.012, sp.y - 0.05, WALL + STANDOFF / 2);
       // The moulding, and the slip inside it.
       const [ow, oh] = [sp.w + 2 * SIGHT, sp.h + 2 * SIGHT];
-      for (const [profile, kind, beads] of RAILS) for (const geo of moulding(THREE, ow, oh, profile, kind, beads)) put(skin, geo, sp.x, sp.y, z0);
-      for (let k = 0; cast && k < 4; k += 1) stamp(cast.corner, new THREE.Matrix4().makeRotationZ((k * Math.PI) / 2).setPosition(sp.x + (k % 3 ? -ow : ow) / 2, sp.y + (k > 1 ? -oh : oh) / 2, z0));
+      const bold = sp.w > 2 ? 1.7 : 1.25;                             // a moulding as wide as its picture asks
+      for (const [profile, kind, beads] of RAILS) for (const geo of moulding(THREE, ow, oh, profile, bold, kind, beads)) put(skin, geo, sp.x, sp.y, z0);
+      for (let k = 0; cast && k < 4; k += 1) stamp(cast.corner, new THREE.Matrix4().makeRotationZ((k * Math.PI) / 2).multiply(new THREE.Matrix4().makeScale(bold, bold, 0.6 + 0.4 * bold)).setPosition(sp.x + (k % 3 ? -ow : ow) / 2, sp.y + (k > 1 ? -oh : oh) / 2, z0));
       // The mat, set back in the frame, and the picture on it.
       put(matMat, new THREE.PlaneGeometry(sp.w + 2 * FR.mat + 0.01, sp.h + 2 * FR.mat + 0.01), sp.x, sp.y, z0 + 0.018);
       const px = Math.max(64, Math.round(Math.min(1800, sp.w * RES)));
@@ -367,7 +369,7 @@ export async function build(ctx) {
       put(lipMat, new THREE.ShapeGeometry(lshape), sp.x, sp.y, z0 + 0.0205);
       // The lamp: a brass bar over the frame on a short arm, lit along its underside.
       const lampW = Math.min(fw * 0.62, 1.1);
-      const ly = sp.y + fh / 2 + FR.lamp * 0.55;
+      const ly = sp.y + sp.h / 2 + (sp.w > 2 ? 0.205 : 0.165);
       const lz = WALL + 0.19;
       const half = lampW / 2;
       put(lampLight, new THREE.PlaneGeometry(lampW * 0.94, 0.026), sp.x, ly + 0.002, lz, Math.PI / 2);

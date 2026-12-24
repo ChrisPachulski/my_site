@@ -18,10 +18,10 @@ R = 0.027
 
 
 def corner(prop):
-    at = 0.0705
-    prop.add('brass', kit.block(at - 0.031, at + 0.031, at - 0.031, at + 0.031, 0.020, 0.0755, bevel=0), 'corner')
-    prop.add('brass', kit.ring(kit.prof((-0.004, 0.0745), (-0.004, 0.0790), (-0.009, 0.0790), (-0.011, 0.0745)), 0.062, 0.062, plane='xy', at=(at, at, 0)), 'corner')
-    prop.add('brass', kit.move(kit.flower(0.0200, 0.0755, 0.0860), at, at), 'corner', smooth=70)
+    at = 0.0665
+    prop.add('brass', kit.block(at - 0.0275, at + 0.0275, at - 0.0275, at + 0.0275, 0.020, 0.0740, bevel=0), 'corner')
+    prop.add('brass', kit.ring(kit.prof((-0.004, 0.0730), (-0.004, 0.0775), (-0.009, 0.0775), (-0.011, 0.0730)), 0.055, 0.055, plane='xy', at=(at, at, 0)), 'corner')
+    prop.add('brass', kit.move(kit.flower(0.0175, 0.0740, 0.0830), at, at), 'corner', smooth=70)
 
 
 def lamp(prop):

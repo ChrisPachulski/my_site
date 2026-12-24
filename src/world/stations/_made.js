@@ -17,7 +17,7 @@ export const KIND = { stone: 0, marble: 1, dark: 2, oak: 3, bronze: 4, brass: 5,
 
 const TONES = {
   day: (p) => [p.stone.trim, '#e4dac8', 'oklch(0.40 0.030 50)', 'oklch(0.55 0.068 66)', 'oklch(0.56 0.066 80)', 'oklch(0.76 0.092 86)', 'oklch(0.35 0.070 32)', '#e6dabb', 'oklch(0.42 0.15 300)', 'oklch(0.45 0.058 56)', 'oklch(0.72 0.098 82)'],
-  night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.355 0.052 72)', 'oklch(0.50 0.050 72)', 'oklch(0.70 0.066 82)', 'oklch(0.27 0.045 12)', 'oklch(0.27 0.018 285)', 'oklch(0.42 0.16 300)', 'oklch(0.32 0.046 62)', 'oklch(0.56 0.070 78)'],
+  night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.355 0.052 72)', 'oklch(0.50 0.050 72)', 'oklch(0.62 0.085 80)', 'oklch(0.27 0.045 12)', 'oklch(0.27 0.018 285)', 'oklch(0.42 0.16 300)', 'oklch(0.32 0.046 62)', 'oklch(0.56 0.070 78)'],
 };
 
 // ---- the maps ----
@@ -83,12 +83,12 @@ const SURFACE = `
   float near = 1.0 - smoothstep(0.002, 0.010, px);
   if (near > 0.0) mdRise = near * vec2(dot(textureGrad(mdMap, u + ux, ux, uy).rgb, which) - 0.5 - h, dot(textureGrad(mdMap, u + uy, ux, uy).rgb, which) - 0.5 - h) * (wood ? 0.0003 : metal ? 0.0004 : veined ? 0.0 : 0.0005);
   if (cut) {
-    vec3 along = vec3(axis < 0.5, axis > 0.5 && axis < 1.5, axis > 1.5); bool beads = seed < 0.5; float pitch = beads ? 0.017 : 0.030;
+    vec3 along = vec3(axis < 0.5, axis > 0.5 && axis < 1.5, axis > 1.5); bool beads = seed < 0.5; float pitch = (beads ? 0.017 : 0.030) * (1.0 + (seed - (beads ? 0.0 : 0.5)) * 2.1);
     vec2 p = vec2(dot(vMdP, along) / pitch, arris); vec2 px2 = vec2(dot(dx, along) / pitch, dFdx(arris)); vec2 py2 = vec2(dot(dy, along) / pitch, dFdy(arris));
     float far = smoothstep(0.25, 0.7, length(vec2(px2.x, py2.x)));
     float high = mdCut(p, beads);
     mdRise = (1.0 - far) * (beads ? 0.004 : 0.0035) * (vec2(mdCut(p + px2, beads), mdCut(p + py2, beads)) - high);
-    open *= mix(0.30 + 0.70 * high, 0.62, far); arris = mix(0.9 * high * high, 0.35, far); seed = 0.4;
+    open *= mix(0.52 + 0.48 * high, 0.75, far); arris = mix(0.9 * high * high, 0.35, far); seed = 0.4;
   }
   float worn = clamp(arris * (0.75 + 2.2 * h + 1.6 * wide), 0.0, 1.0);
   float dirt = smoothstep(0.12, 0.90, 1.15 * (1.0 - open) - (veined ? 0.0 : 0.4) * h - 0.4 * wide + 0.16 * exp(-vMdY * 14.0));
@@ -114,6 +114,7 @@ const SURFACE = `
   } else if (metal) {
     bool gilt = kind == 5 || cut;
     float old = smoothstep(0.30, 1.05, (gilt ? 0.06 : 0.36) + 1.4 * (1.0 - open) + (gilt ? 0.45 : 1.0) * h + (gilt ? 0.6 : 1.1) * wide - 0.75 * arris);
+    if (cut) old *= 0.45;
     c = mix(tone * (1.0 + 0.45 * h), mix(tone * vec3(0.50, 0.42, 0.34), vec3(0.13, 0.19, 0.15) * (0.3 + 2.0 * tone.g) + 0.30 * tone * tone, smoothstep(0.0, 0.18, wide + 0.4 * h)), old);
     c = mix(c, min(tone * 1.6, vec3(0.95)), 0.75 * worn * (1.0 - 0.6 * old));
     mdMetal = mdShine * (1.0 - 0.75 * old);
@@ -173,7 +174,7 @@ function skin(ctx, px) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, envMapIntensity: mode === 'day' ? 1.25 : 1.6 });
   m.name = 'made';
   m.userData.made = uniforms;                                          // where the engine finds the map to free
-  m.customProgramCacheKey = () => 'made-2';
+  m.customProgramCacheKey = () => 'made-3';
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = need(need(shader.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vMdP; varying vec3 vMdN; varying float vMdY;'), '#include <project_vertex>', `#include <project_vertex>
@@ -189,6 +190,8 @@ vMdN = normal; vMdY = max((modelMatrix * vec4(transformed, 1.0)).y, 0.0);`);
   normal = normalize(abs(det) * normal - sign(det) * (mdRise.x * r1 + mdRise.y * r2));
 }`);
     f = need(f, '#include <emissivemap_fragment>', 'totalEmissiveRadiance += mdHalo * mix(vec3(0.12 + 1.6 * dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.03 + 2.2 * diffuseColor.rgb, mdWood) * exp(-vMdY / 0.45) * mdOpen * mdOpen * (1.0 - 0.7 * mdMetal);');
+    // By night a lamp close by would bleach gilt and brass white: its glint is held to their own colour.
+    f = need(f, '#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 s = reflectedLight.directSpecular; reflectedLight.directSpecular = s / (1.0 + max(s.r, max(s.g, s.b)) * mdMetal / (mdShine < 0.9 ? 0.32 : 4.0)); if (mdShine < 0.9) reflectedLight.directDiffuse *= 1.0 - 0.9 * mdMetal; }');
     f = need(f, '#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mdOpen; reflectedLight.indirectSpecular *= mdOpen * mdOpen;');
     shader.fragmentShader = f;
   };
@@ -287,11 +290,12 @@ export async function inked(ctx, face, ground, w, h, y = 0) {
   face.add(field);
 }
 
-// A length of moulding for dress()'s 'carved' finish: band says for each corner how far across it lies, 0 to 1.
-export function moulded(THREE, geo, axis, beads, band) {
+// A length of moulding for dress()'s 'carved' finish: band says for each corner how far across it lies, 0 to 1; bold (1 to 2): how much
+// larger than drawn the moulding is, and its repeats with it.
+export function moulded(THREE, geo, axis, beads, bold, band) {
   dress(THREE, geo, 'carved', axis);
   const { color } = geo.attributes;
-  for (let i = 0; i < color.count; i += 1) { color.setY(i, band[i]); color.setZ(i, (axis * 80 + (beads ? 10 : 60)) / 255); }
+  for (let i = 0; i < color.count; i += 1) { color.setY(i, band[i]); color.setZ(i, (axis * 80 + (beads ? 0 : 40) + Math.round((bold - 1) * 38)) / 255); }
   return geo;
 }
 

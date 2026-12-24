@@ -99,12 +99,12 @@ def capital(prop, fine=True):
         for s in range(3):
             prop.add_sheet(stone, sheet(lambda i, k, s=s, ring=ring: ring[k][s + i], 1, 1, front=((-1, 0, 0), (0, 0, 1), (1, 0, 0))[s]))
     for x in (-0.111, 0.111):                                # the lower ring: two in front, one on each return
-        prop.add_sheet(stone, put(leaf(0.146, 0.106, 0.034, 0.033, fine=fine), x, 0.0, 0.006), smooth=78)
+        prop.add_sheet(stone, put(leaf(0.146, 0.106, 0.036, 0.035, lobes=6 if fine else 4, fine=fine), x, 0.0, 0.006), smooth=78)
     for s in (-1, 1):
-        prop.add_sheet(stone, put(leaf(0.148, 0.062, 0.030, 0.026, lobes=3, turn=3, fine=False), s * (half + 0.002), 0.0, -0.045, s * 90), front=(s, 0, 0))
-    prop.add_sheet(stone, put(leaf(0.280, 0.098, 0.040, 0.036, lobes=5, fine=fine), 0.0, 0.0, -0.004), smooth=78)
+        prop.add_sheet(stone, put(leaf(0.148, 0.066, 0.028, 0.026, lobes=4 if fine else 3, turn=4 if fine else 3, fine=fine), s * (half + 0.002), 0.0, -0.045, s * 90), front=(s, 0, 0), smooth=78)
+    prop.add_sheet(stone, put(leaf(0.280, 0.098, 0.042, 0.038, lobes=6 if fine else 5, fine=fine), 0.0, 0.0, -0.004), smooth=78)
     for s in (-1, 1):                                        # the upper ring's corner leaves, turned to the corner
-        prop.add_sheet(stone, put(leaf(0.284, 0.090, 0.052, 0.034, lobes=5, fine=fine), s * (half - 0.008), 0.0, -0.010, s * 40), front=(s, 0, 1), smooth=78)
+        prop.add_sheet(stone, put(leaf(0.284, 0.090, 0.052, 0.036, lobes=6 if fine else 5, fine=fine), s * (half - 0.008), 0.0, -0.010, s * 40), front=(s, 0, 1), smooth=78)
         # the corner volute: up from the stem between the leaves, out to the abacus's horn and round, its eye standing out
         a = math.radians(38)
         way = Vector((-s * math.sin(a), 0, math.cos(a)))
@@ -158,8 +158,8 @@ def capital(prop, fine=True):
         return (x * k, y, z + (o if z > 0 else 0))
     prop.add_sheet(stone, sheet(edge, len(plan) - 1, len(steps) - 1), smooth=40)
     prop.add_sheet(stone, sheet(lambda i, j: (plan[i][0] * 0.90, 0.440, (plan[i][1] - 0.030 if j else -0.10)), len(plan) - 1, 1, front=(0, -1, 0)), front=(0, -1, 0))
-    for bm in (petals(8, 0.0, ((0.12, 0.10), (0.36, 0.34), (0.50, 0.20)), (0.9, 0.92, 0.55)), boss(((0.17, 0.18), (0.13, 0.42), (0.0, 0.50)), 6)):
-        prop.add_sheet(stone, put(sized(bm, 0.105, 0.085), 0.0, 0.474, 0.034))
+    for bm in (petals(8, 0.0, ((0.12, 0.16), (0.34, 0.34), (0.50, 0.16)), (0.96, 0.98, 0.66)), boss(((0.17, 0.18), (0.13, 0.42), (0.0, 0.50)), 6)):
+        prop.add_sheet(stone, put(sized(bm, 0.135, 0.100), 0.0, 0.472, 0.034))
 
 
 def rosette(prop):
