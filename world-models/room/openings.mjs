@@ -249,10 +249,12 @@ const lee = (S) => ({ ...S, n: (...a) => {
     const S = lee(plane(m));                                        // x runs to the porch on the east side, back from it on the west
     const E = (u, v) => (s > 0 ? [u, v] : [-v, -u]);
     for (const [u, v] of [[0, a], [b, L]]) {
+      stone.tint = u ? [0.60, 0.60, 0.62] : [0.86, 0.86, 0.87];        // under the porch's roof
       block(stone, S, ...E(u, v), 0, h, -0.3, 0.03, 'ends');
       frame(stone, S, STRIPE, ...E(u + 0.07, v - 0.07), 0.56, h - 0.24, 0.03);
       course(stone, S, scaled(JAMB, 1.2), ...E(u, v), 0, 0.03, -0.02, { step: 0 });
     }
+    stone.tint = PLAIN;
     const [u0, u1] = E(a, b);
     fill(metal, S, u0, u1, 0, h, -0.03, 0.42);
     block(metal, S, u0 + 0.03, u1 - 0.03, 0.03, h - 0.05, -0.03, 0.03, 'ends top');

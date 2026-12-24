@@ -269,7 +269,21 @@ export const SURFACE = `
     float face = kind == ${FINISH.marble}.0 ? 0.55 * vlMap(vlMapB, VL_ROCK, u / 1.2, ux / 1.2, uy / 1.2) + 0.25 * vlMap(vlMapA, VL_STONE, u / 2.1, ux / 2.1, uy / 2.1) : 1.05 * vlMap(vlMapA, VL_STONE, u / 0.95, ux / 0.95, uy / 0.95);
     k *= 1.0 + 0.85 * face;
     vlRise += 0.009 * vlLast;
-    if (kind == ${FINISH.marble}.0 && side && vVlOwn.z <= 0.0 && q.z > 15.5 && q.z < 31.0 && q.y > 0.7 && q.y < 9.0) {      // its piers: built in courses like the wall behind them
+    if (kind == ${FINISH.marble}.0 && side && q.z > 18.9 && q.z < 19.6 && q.y > 0.0 && q.y < 0.62 && min(abs(abs(q.x) - 4.6286), abs(abs(q.x) - 10.8)) < 0.68) {
+      // The antae stand on the shafts' own base, cut in their face: a plinth, a roll, a hollow, a roll.
+      float s = q.y < 0.19 ? 0.0 : q.y < 0.358 ? (q.y - 0.275) / 0.083 : q.y < 0.422 ? (0.390 - q.y) / 0.040 : q.y < 0.589 ? (q.y - 0.5055) / 0.0835 : 0.0; s = clamp(s, -0.94, 0.94) * mid; float l = sqrt(1.0 - s * s);
+      vlTilt = vec3(wn.x * l, s, wn.z * l) - wn; vec3 cuts = abs(q.y - vec3(0.193, 0.390, 0.596)); k *= 1.0 - 0.58 * max(exp(-cuts.x / 0.010), max(exp(-cuts.y / 0.022), exp(-cuts.z / 0.010))) * mid; k *= 1.10;
+    }
+    bool case_ = q.z > 18.9 && q.z < 19.4 && abs(q.x) < 3.3 && q.y < 5.02;
+    if (kind == ${FINISH.marble}.0 && case_ && wn.z > 0.6 && q.y < 4.81) {
+      // The door's case: a jamb and a lintel each of one stone, cut in three faces that step out from the opening, and a roll round them.
+      float m = max(abs(q.x) - 2.5, q.y - 4.2); vec3 e = vec3(0.110, 0.245, 0.385) - m;
+      vec3 under_ = exp(-max(e, 0.0) / 0.011) * step(0.0, e); vec3 nose = exp(-max(-e, 0.0) / 0.006) * step(e, vec3(0.0));
+      k *= (1.0 - 0.60 * max(under_.x, max(under_.y, under_.z)) * mid) * (1.0 + 0.22 * max(nose.x, max(nose.y, nose.z)) * mid) * (0.94 + 0.10 * step(e.x, 0.0) * step(0.0, e.y));
+      float roll = clamp((m - 0.385) / 0.055, 0.0, 1.0); k *= m > 0.385 && m < 0.44 ? 0.80 + 0.36 * sin(3.1416 * roll) : 1.0; k *= 1.0 - 0.5 * exp(-abs(m - 0.446) / 0.006) * mid;
+      if (q.y > 4.2 && m < 0.44) k *= 1.0 - 0.5 * (1.0 - smoothstep(0.001, 0.002 + px, abs(abs(q.x) - 2.5 - q.y + 4.2))) * wide;
+    }
+    if (kind == ${FINISH.marble}.0 && side && !case_ && vVlOwn.z <= 0.0 && q.z > 15.5 && q.z < 31.0 && q.y > 0.8 && q.y < 9.0) {      // its piers: built in courses like the wall behind them
       vec2 pier = vlCourse(u, 0.78, 1.55, 0.3);
       k *= (0.84 + 0.26 * pier.y) * (1.0 - 0.55 * (1.0 - smoothstep(0.003, 0.010 + px, pier.x)) * wide);
       hgt += 0.010 * smoothstep(0.0, 0.03, pier.x);
@@ -284,7 +298,7 @@ export const SURFACE = `
     }
     if (q.y > 0.0 && q.y < 0.62 && q.z > 21.0 && q.z < 31.2 && abs(q.x) < 12.0) {                 // a shaft's base: the bake left the hollow between its two rolls black, and the model's rolls have twenty-four sides
       diffuseColor.rgb = mix(diffuseColor.rgb, vlClean, 0.62);
-      if (q.y > 0.195) { vec2 o = normalize(q.xz - vlShaft(q.xz)); float l = length(wn.xz); vlTilt = vec3(o.x * l, wn.y, o.y * l) - wn; }
+      if (q.y > 0.195) { vec2 o = normalize(q.xz - vlShaft(q.xz)); float s = q.y < 0.358 ? (q.y - 0.275) / 0.083 : q.y < 0.422 ? (0.390 - q.y) / 0.040 : (q.y - 0.5055) / 0.0835; s = clamp(s, -0.94, 0.94); if (abs(wn.y) > 0.97) s = wn.y; float l = sqrt(max(1.0 - s * s, 0.0)); vlTilt = vec3(o.x * l, s, o.y * l) - wn; }
     }
     dirt = 0.7; run = 1.0;
     #ifndef VL_DAY
@@ -299,20 +313,23 @@ export const SURFACE = `
     float bed = vlMap(vlMapA, VL_STONE, u / 1.3 + n * 11.0, ux / 1.3, uy / 1.3); vlRise += 0.006 * vlLast; float face = vlMap(vlMapB, VL_ROCK, u / 0.9 + n * 5.0, ux / 0.9, uy / 0.9); vlRise += 0.005 * vlLast;
     k *= mix(vec3(0.90, 0.88, 0.84), vec3(1.06, 1.05, 1.03), n) * mix(vec3(0.88, 0.84, 0.77), vec3(1.05), smoothstep(0.25, 0.70, vlF2(u * vec2(1.3, 0.35) + n)));
     k *= 1.0 + 0.55 * bed + 0.45 * face;
-    k *= 1.0 - 0.55 * (1.0 - smoothstep(0.002, 0.005 + px, edge + 0.004 * (vlN2(u * 27.0) - 0.5))) * wide;
+    k *= 1.0 - (q.z > 21.0 && q.z < 31.0 ? 0.36 : 0.55) * (1.0 - smoothstep(0.002, 0.005 + px, edge + 0.004 * (vlN2(u * 27.0) - 0.5))) * wide;
     k *= mix(vec3(1.0), vec3(0.60, 0.58, 0.55), 0.7 * smoothstep(0.50, 0.82, vlN2(vec2(along * 7.0, q.y * 0.22 + vVlSeed.x * 9.0))) * smoothstep(3.5, 9.4, q.y));
     hgt = -0.006 * (1.0 - smoothstep(0.0, 0.012, edge));
     dirt = 0.8;
     if (q.z > 21.0 && q.z < 31.0 && abs(q.x) < 12.0) {
       // Grey granite, crystal by crystal, and the shade in each of its twenty-four flutes, whose arrises hands and carts have rubbed pale.
-      vec2 o = q.xz - vlShaft(q.xz); float round_ = atan(o.x, o.y); float deep = 0.5 - 0.5 * cos(round_ * 24.0); deep *= smoothstep(0.58, 1.6, q.y) * smoothstep(8.1, 7.2, q.y);
+      vec2 o = q.xz - vlShaft(q.xz); float round_ = atan(o.x, o.y); float turn_ = round_ * 3.8197; float c = (fract(turn_) - 0.5) / 0.41;
+      // Twenty-four flutes, each a true hollow between two narrow flats, its ends round: how far over it a spot is, -1 to 1, and how deep.
+      float end_ = clamp(1.0 - min(q.y - 0.74, 8.02 - q.y) / 0.069, 0.0, 1.0); float room_ = sqrt(max(1.0 - end_ * end_, 0.0)); float soft_ = 1.0 / 0.41 * px * 6.2 + 0.03;
+      float in_ = smoothstep(room_ + soft_, room_ - soft_, abs(c)) * step(0.74, q.y) * step(q.y, 8.02); float deep = in_ * (0.35 + 0.65 * (1.0 - c * c));
       // Nine tiles of the crystals go round it, and two of the large lumps: no seam down its back.
       vec2 l = vec2(round_ * 0.6016, q.y) + n * 7.0; vec2 lx = vec2(length(qx.xz), qx.y); vec2 ly = vec2(length(qy.xz), qy.y);
       float grain = textureGrad(vlVeins, l / 0.42, lx / 0.42, ly / 0.42).b; float lump = textureGrad(vlVeins, l / 1.89 + 0.4, lx / 1.89, ly / 1.89).b;
       k *= vec3(0.90, 0.92, 0.95) * (1.0 + 1.1 * (min(grain, 0.47) - 0.30) + 0.4 * (min(lump, 0.47) - 0.30)) * (1.0 + 0.45 * smoothstep(0.47, 0.72, grain));
-      k *= mix(1.10, 0.66, deep);
+      k *= mix(1.08, 0.70, deep); hgt *= 0.3;
       // The model has a flute in four flat strips: its hollow is turned here, so the light goes round in it.
-      float cut_ = min(smoothstep(0.58, 1.9, q.y), smoothstep(8.1, 6.6, q.y)); vec2 r_ = normalize(o); vec2 n_ = normalize(r_ + 0.85 * cut_ * sin(round_ * 24.0) * vec2(r_.y, -r_.x));
+      vec2 r_ = normalize(o); vec2 n_ = normalize(r_ - 1.05 * in_ * c * vec2(r_.y, -r_.x));
       vlTilt = vec3(n_.x, wn.y, n_.y) - wn;
     }
   } else if (${is('tile', 'clay')}) {
@@ -454,16 +471,16 @@ export const SURFACE = `
         ln = q.z - q.y; float at = abs(fract(ln / 1.2 + 0.5) - 0.5) * 1.2;
         float plate = vlH2(vec2(floor(ln / 1.2 + 0.5), 7.0)); float x = abs(q.x); float rim = 0.17 - x;
         float brushed = vlN2(vec2(q.x * 620.0, ln * 2.1)) - 0.5; float broad = vlF2(vec2(q.x * 9.0, ln * 1.3) + plate * 9.0);
-        seam = 1.0 - smoothstep(0.0012, 0.0026 + px, at); cutline = 1.0 - smoothstep(0.0012, 0.0028 + px, abs(x - 0.138));
+        seam = 1.0 - smoothstep(0.0012, 0.0026 + px, at); cutline = max(0.45 * (1.0 - smoothstep(0.0008, 0.0020 + px, abs(x - 0.146))), 1.0 - smoothstep(0.0015, 0.003 + px, rim));
         float to_ = length(vec2(at - 0.06, x - 0.085)); float screw = 1.0 - smoothstep(0.0012, 0.003 + px, abs(to_ - 0.013)); float slot = (1.0 - smoothstep(0.001, 0.0025 + px, abs((at - 0.06) * 0.8 + (x - 0.085) * 0.6))) * step(to_, 0.012);
-        float grime = clamp(exp(-rim / 0.010) + 0.8 * exp(-at / 0.014) + 0.6 * exp(-abs(x - 0.138) / 0.006) + 0.7 * smoothstep(0.62, 0.80, broad), 0.0, 1.0) * mid;
+        float grime = clamp(exp(-rim / 0.010) + 0.8 * exp(-at / 0.014) + 0.3 * exp(-abs(x - 0.146) / 0.004) + 0.5 * smoothstep(0.62, 0.80, broad), 0.0, 1.0) * mid;
         float rubbed = smoothstep(0.16, 0.06, x) * (0.65 + 0.35 * smoothstep(0.35, 0.65, broad));
-        k = mix(vec3(0.74, 0.68, 0.62), vec3(1.16, 1.10, 1.02), rubbed) * (0.86 + 0.28 * plate) * (1.0 + 0.30 * brushed * fine);
+        k = mix(vec3(0.92, 0.86, 0.80), vec3(1.40, 1.34, 1.25), rubbed) * (0.86 + 0.28 * plate) * (1.0 + 0.30 * brushed * fine);
         k = mix(k, vec3(0.34, 0.40, 0.52), 0.62 * grime);
         k *= 1.0 - 0.72 * max(max(seam, cutline), max(screw, slot)) * min(1.0, 0.004 / px + 0.3);
         vlMetal = mix(vec3(0.40, 0.27, 0.12), vec3(0.72, 0.51, 0.25), rubbed) * (1.0 - 0.75 * grime) * (1.0 - 0.8 * max(seam, cutline)) * (0.90 + 0.2 * plate) * (side ? 0.3 : 1.0); vlMirror = 1.0;
         vlRipple = vec3(brushed * 0.035 * fine + (broad - 0.5) * 0.02, 0.0, (vlN2(vec2(ln * 2.3, q.x * 5.0)) - 0.5) * 0.05 + (plate - 0.5) * 0.012);
-        vlGloss = mix(-0.02, -0.24, rubbed) + 0.2 * grime; stud = 0.0;
+        vlGloss = mix(-0.06, -0.20, rubbed) + 0.2 * grime; stud = 0.0;
       }
       #endif
       hgt = -0.004 * max(seam, cutline) + 0.004 * stud;
@@ -680,7 +697,8 @@ export const SURFACE = `
   if (kind == ${FINISH.marble}.0 && wn.y > 0.7 && abs(q.y) < 0.03 && q.z > 19.0 && q.z < 31.2 && abs(q.x) < 12.25) {
     // The porch's floor: squares and rounds of coloured stone, a column's pitch across (the Pantheon's), laid in the slabs such a floor is
     // cut in. What is in each stone comes of the room's own floor maps (paving.js): veins as how deep in one a spot is, crystals, wear.
-    vec2 p = q.xz; vec2 c = p / 3.0857 + vec2(0.5, 0.28); vec2 e = floor(c + 0.5); vec2 o = (fract(c) - 0.5) * 3.0857; vec2 b = abs(c - e) * 3.0857; c = floor(c);
+    vec2 p = q.xz; vec2 c = vec2(p.x / 3.0857 + 0.5, (p.y - 19.0) / 3.05);            // four rows whole between the wall and the first step
+    vec2 e = floor(c + 0.5); vec2 o = (fract(c) - 0.5) * 3.0857; vec2 b = abs(c - e) * 3.0857; c = floor(c);
     vec2 at = abs(o); float sq = max(at.x, at.y); bool up = at.x > at.y;
     float st = 0.0; float d; float id = c.x * 7.0 + c.y * 13.0 + 80.0; float field = mod(c.x, 2.0) > 0.5 ? 0.0 : 1.0;      // 0 marble, 1 giallo, 2 porphyry, 3 granite
     if (sq > 1.24) {
@@ -696,20 +714,20 @@ export const SURFACE = `
     float turn_ = (n3 < 0.5 ? -1.0 : 1.0) * (0.15 + 0.62 * n2) + (up ? 1.5708 : 0.0); mat2 T = mat2(cos(turn_), sin(turn_), -sin(turn_), cos(turn_));
     vec2 l = T * p; vec2 lx = T * ux; vec2 ly = T * uy;
     float cloud = vlF2(l * vec2(0.9, 2.1) + id); float worn = textureGrad(vlVeins, p / 2.9, ux / 2.9, uy / 2.9).a; float tread = smoothstep(0.40, 0.70, vlF2(p * 0.5 + 20.0));
-    d -= (0.0022 * smoothstep(0.70, 0.85, vlN2(p * 23.0 + id)) + 0.007 * smoothstep(0.84, 0.96, vlN2(p * 6.7 + id))) * mid;                    // chips along the arrises
+    d -= (0.0010 * smoothstep(0.70, 0.85, vlN2(p * 23.0 + id)) + 0.004 * smoothstep(0.88, 0.97, vlN2(p * 6.7 + id))) * fine;                    // chips along the arrises
     float polish = 1.0;
     if (st < 1.5) {
       vec2 s = vec2(1.0, 1.35) / (st > 0.5 ? 1.6 : 2.0 + 0.8 * n4); vec2 m = l * s + vec2(n1 * 7.3, n2 * 5.1);
       vec4 v4 = textureGrad(vlVeins, m, lx * s, ly * s); vec4 soft_ = textureLod(vlVeins, m, 4.0); bool run_ = st > 0.5 || n4 > 0.6;
       float v = run_ ? v4.g : v4.r; float soak = run_ ? soft_.g : soft_.r; float w = 0.085 + 0.085 * clamp(max(length(lx * s), length(ly * s)) * 1024.0 - 0.7, 0.0, 3.5);
       if (st < 0.5) {
-        float cut = 0.46 + 0.13 * n3 + 0.24 * (0.5 - cloud); float vein = smoothstep(cut - w, cut + w, v);
+        float cut = 0.46 + 0.13 * n3 + 0.24 * (0.5 - cloud); float vein = 0.45 * smoothstep(cut - w - 0.13, cut + w, v) + 0.55 * smoothstep(cut - w, cut + w + 0.05, v);
         k = vec3(1.02, 0.99, 0.92) * mix(vec3(0.76, 0.77, 0.80), vec3(1.07, 1.05, 1.0), smoothstep(0.26, 0.62, cloud)) * (0.82 + 0.30 * n1);
         k *= mix(vec3(1.0), vec3(0.86, 0.80, 0.70), smoothstep(0.20, 0.42, soak) * n2);
         #ifdef VL_DAY
-        k = mix(k, k * mix(vec3(0.34, 0.35, 0.40), vec3(0.52, 0.43, 0.32), step(0.6, n4)), vein * (0.45 + 0.40 * smoothstep(0.60, 0.40, cloud)));
+        k = mix(k, k * mix(vec3(0.34, 0.35, 0.40), vec3(0.52, 0.43, 0.32), step(0.6, n4)), vein * (0.35 + 0.35 * smoothstep(0.60, 0.40, cloud)) * (0.72 + 0.56 * vlN2(l * 31.0)));
         #else
-        k = mix(k * 0.56, vec3(1.15, 1.12, 1.10), vein * (0.30 + 0.45 * smoothstep(0.60, 0.40, cloud)) * (0.5 + 0.5 * n4));       // after hours a dark body and pale veins, as the room's
+        k = mix(k * 0.72, vec3(1.25, 1.22, 1.20), vein * (0.25 + 0.45 * smoothstep(0.60, 0.40, cloud)) * (0.5 + 0.5 * n4));       // after hours a dark body and pale veins, as the room's
         #endif
         polish -= 0.3 * vein;
       } else {
@@ -723,15 +741,18 @@ export const SURFACE = `
       }
     } else {
       float size_ = st > 2.5 ? 0.50 : 0.34; float grain = textureGrad(vlVeins, l / size_ + n2 * 11.0, lx / size_, ly / size_).b; float lump = textureGrad(vlVeins, l / 1.9 + n3 * 7.0, lx / 1.9, ly / 1.9).b;
-      float bed = min(grain, 0.47) - 0.30 + 0.45 * (min(lump, 0.47) - 0.30); float lath = smoothstep(0.47, 0.72, grain);
-      if (st > 2.5) { k = vec3(0.37, 0.375, 0.385) * (0.80 + 0.45 * n1) * (1.0 + 2.2 * bed + 0.5 * (cloud - 0.5)); k = mix(k, k * 1.7 + 0.03, 0.7 * lath); polish = 0.62; }
+      float bed = min(grain, 0.47) - 0.30 + 0.22 * (min(lump, 0.47) - 0.30); float lath = smoothstep(0.47, 0.72, grain);
+      if (st > 2.5) { k = vec3(0.37, 0.375, 0.385) * (0.80 + 0.45 * n1) * (1.0 + 2.2 * bed + 0.3 * (cloud - 0.5)); k = mix(k, k * 1.7 + 0.03, 0.7 * lath); polish = 0.62; }
       else { k = vec3(0.35, 0.185, 0.175) * (0.86 + 0.30 * n1) * (1.0 + 1.5 * bed + 0.3 * (cloud - 0.5)); k = mix(k, vec3(0.80, 0.56, 0.52), 0.55 * lath); polish = 0.85; }
+      #ifndef VL_DAY
+      k *= 0.72;
+      #endif
     }
     // Three things use does: feet dull it, dirt lies in the joints and where no foot comes, round the plinths and along the wall.
-    float joint = 1.0 - smoothstep(0.0022, 0.0034 + px, max(d, 0.0));
+    float joint = 1.0 - smoothstep(0.0014, 0.0024 + px, max(d, 0.0));
     k *= mix(vec3(1.0), vec3(0.86, 0.83, 0.78), tread) * (1.0 - 0.28 * smoothstep(0.34, 0.10, worn) * mid);
-    k *= mix(vec3(1.0), vec3(0.58, 0.51, 0.42), 0.66 * exp(-max(d, 0.0) / (0.004 + 0.016 * smoothstep(0.35, 0.8, vlF2(p * 2.9 + 3.0)))) * mid);
-    k *= 1.0 - 0.62 * joint * min(1.0, 0.0056 / px + 0.25);
+    k *= mix(vec3(1.0), vec3(0.58, 0.51, 0.42), 0.55 * exp(-max(d, 0.0) / (0.003 + 0.010 * smoothstep(0.35, 0.8, vlF2(p * 2.9 + 3.0)))) * mid);
+    k *= 1.0 - 0.52 * joint * min(1.0, 0.0056 / px + 0.25);
     vec2 near_ = abs(p - vlShaft(p)) - 0.93; float off_ = min(length(max(near_, 0.0)), min(p.y - 19.0 + 3.0 * step(abs(p.x), 2.3), 9.0));
     k *= 1.0 - 0.52 * exp(-off_ / 0.07) - 0.26 * exp(-off_ / 0.45);
     hgt = 0.0022 * smoothstep(0.0, 0.007, d) * (1.0 - smoothstep(0.0012, 0.0035, px)); vlRise = vec2(0.0);

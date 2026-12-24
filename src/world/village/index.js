@@ -341,7 +341,7 @@ async function build(ctx, world) {
     await pace();
   }
   for (const d of DISTRICTS) districtStandin(THREE, d, (box, at) => heaps.pile('solid', 'until-' + d.id).add(box, at, paint('stone-tufa')));
-  const FALL = 0.9;                                                  // metres the line takes to come down off the threshold
+  const FALL = 1.6;                                                  // metres the line takes to come down off the threshold
   // The commit graph from the room's floor (shell.js) to the piazza: over the threshold's slab, through the
   // porch, and down the steps.
   const strip = (y0, y1, z0, z1) => {
