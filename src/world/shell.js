@@ -506,7 +506,7 @@ export function buildShell(ctx) {
   for (const key of ['pos', 'nor', 'col']) for (const v of steps[key]) flight[key].push(v);
   // three softens a shadow's edge by turning its five reads by a noise that changes with each pixel; over a wide flat tread half in the
   // gallery's shade that shows as a weave. Here the five keep still.
-  const flightMat = patched(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain, finish: 'marble', rough: 0.5, amp: 0.7 }), 'still', (shader) => {
+  const flightMat = patched(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain, finish: 'marble', rough: 0.74, amp: 0.7 }), 'still', (shader) => {
     const calm = THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.7');
     shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', () => calm);
   });

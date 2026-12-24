@@ -167,7 +167,7 @@ def finial(prop):
         a = TAU * k / 9
         rows = ((0.034, 0.000, 0.018), (0.062, 0.012, 0.024), (0.080, 0.036, 0.018), (0.090, 0.050, 0.001))
         prop.add_sheet(STONE, sheet(lambda i, j, a=a: ((rows[j][0] + (0.004 if i == 1 else 0.0)) * math.sin(a) + (i - 1) * rows[j][2] * math.cos(a), low - 0.004 + rows[j][1], (rows[j][0] + (0.004 if i == 1 else 0.0)) * math.cos(a) - (i - 1) * rows[j][2] * math.sin(a)), 2, 3, front=(math.sin(a), 0, math.cos(a))), front=(math.sin(a), 0.2, math.cos(a)), smooth=70)
-    n = 98
+    n = 80
     for k in range(n):
         t = 0.10 + 0.88 * ((k + 0.5) / n) ** 1.06
         a = k * math.radians(137.50776)
@@ -181,13 +181,13 @@ def finial(prop):
         if t >= 0.9 and out.y < 0:
             out = -out
         at = Vector((r * math.sin(a), low + tall * t, r * math.cos(a)))
-        w = max(0.0080, 0.34 * r ** 0.92)
+        w = max(0.0080, 0.36 * r ** 0.92)
         h = min(0.021, max(0.010, 1.05 * w))
         shape = ((0.0, -1.0, -0.004), (0.82, -0.40, -0.002), (0.86, 0.45, 0.002), (0.0, 1.10, 0.0075), (-0.86, 0.45, 0.002), (-0.82, -0.40, -0.002))
         bm = bmesh.new()
         rim = [bm.verts.new(at + side * (w * x) + up * (h * y) + out * z) for x, y, z in shape]
-        mid = [bm.verts.new(at + side * (w * 0.42 * x) + up * (h * (0.42 * y + 0.12)) + out * (0.0075 + 0.2 * z)) for x, y, z in shape[::2]]
-        tip = bm.verts.new(at + up * (h * 0.2) + out * 0.0145)
+        mid = [bm.verts.new(at + side * (w * 0.42 * x) + up * (h * (0.42 * y + 0.12)) + out * (0.0088 + 0.2 * z)) for x, y, z in shape[::2]]
+        tip = bm.verts.new(at + up * (h * 0.2) + out * 0.0118)
         for i in range(3):
             k = (i + 1) % 3
             for face in ((rim[2 * i], rim[2 * i + 1], mid[i]), (rim[2 * i + 1], rim[2 * k], mid[k]), (rim[2 * i + 1], mid[k], mid[i]), (mid[i], mid[k], tip)):
