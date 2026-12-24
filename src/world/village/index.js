@@ -683,152 +683,130 @@ function lineless(model) {
 }
 const FALL = 1.6;                                                     // metres the line takes to come down off the threshold
 const PROUD = 0.006;                                                  // how far it stands over whatever it is let into
-const OVER = { door: 0.06 + PROUD, porch: PROUD, paving: GROUND + PROUD, road: GROUND + 0.05 + PROUD, kerb: GROUND + 0.16 + PROUD, yard: GROUND };
+const OVER = { door: 0.06 + PROUD, porch: PROUD, paving: GROUND + PROUD, road: GROUND + 0.05 + PROUD, kerb: GROUND + 0.16 + PROUD };
 const HANDS = 91;                                                     // where the forecourt's part of the street hands over to the south's (export_site.py SOUTH)
 const UNDER = [0.006, 0.0008];                                        // a plate that butts against another's side goes this far under its edge, this much lower: flush, the paving showed through in dots
 const RINGS = 28;                                                     // plates in the fountain's ring (finish.js counts them too)
 const MEETS = [0.004, 0.008];                                         // a casting where one branch leaves the main line, or two: this much longer each way than it is wide, by which finish.js tells them
 function wayLine({ THREE }, pile, paint, part) {
   const [W, H, DEEP] = [TRACE.width, TRACE.width / 2, 0.05];
-  const UP = new THREE.Vector3(0, 1, 0);
   // Five of it in turn: corners are only joined, from far off, within one paint (bundle.js), and two plates that meet are not to be.
   const coats = Array.from({ length: 5 }, () => ({ ...paint('lit-line') }));
   let n = 0;
-  const add = (geometry, matrix) => pile.add({ geometry }, matrix, coats[(n += 1) % 5], { own: true });
-  // A plate's faces, less the one it lies on: quads of [x, y, z] corners with their normals, in a frame one wide, one deep and one long.
-  const made = (quads) => {
+  // What lies between cuts across a plate, each [its left edge, its right edge, which way is up there], and its two sides down to the foot: in a frame one
+  // wide, one deep and one long. Its ends are against its neighbours'.
+  const drawn = (cuts, foot) => {
+    const [P, N, I] = [[], [], []];
+    cuts.slice(1).forEach(([l1, r1, u1], i) => {
+      const [l0, r0, u0] = cuts[i];
+      const down = ([x, , z]) => [x, foot, z];
+      for (const [p, m] of [[[l0, l1, r1, r0], [u0, u1, u1, u0]], [[down(l0), down(l1), l1, l0], Array(4).fill([-1, 0, 0])], [[r0, r1, down(r1), down(r0)], Array(4).fill([1, 0, 0])]]) {
+        I.push(...[0, 1, 2, 0, 2, 3].map((k) => P.length / 3 + k));
+        P.push(...p.flat());
+        N.push(...m.flat());
+      }
+    });
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(quads.flatMap(([p]) => p.flat()), 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(quads.flatMap(([, m]) => m.flat()), 3));
-    g.setIndex(quads.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    g.setIndex(I);
     return g;
   };
-  const flat = (m) => [m, m, m, m];
-  // Along a line of cuts across it, each [its left edge, its right edge, which way is up there] at the face.
-  const drawn = (cuts, foot) => made(cuts.slice(1).flatMap(([l1, r1, u1], i) => {
-    const [l0, r0, u0] = cuts[i];
-    const down = (p) => [p[0], foot, p[2]];
-    return [[[l0, l1, r1, r0], [u0, u1, u1, u0]], [[down(l0), down(l1), l1, l0], flat([-1, 0, 0])], [[r0, r1, down(r1), down(r0)], flat([1, 0, 0])]];
-  }));
-  const straight = drawn([-0.5, 0.5].map((z) => [[-0.5, 0, z], [0.5, 0, z], [0, 1, 0]]), -1);       // its ends are against its neighbours'
-  const frame = (across, up, along, at) => new THREE.Matrix4().makeBasis(across, up, along).setPosition(at);
+  const straight = drawn([-0.5, 0.5].map((z) => [[-0.5, 0, z], [0.5, 0, z], [0, 1, 0]]), -1);
+  const vec = (p) => new THREE.Vector3(...p);
+  const add = (geometry, across, up, along, at) => pile.add({ geometry }, new THREE.Matrix4().makeBasis(across.multiplyScalar(W), up.multiplyScalar(DEEP), along).setPosition(at), coats[(n += 1) % 5], { own: true });
   // One plate from a to b, the middle of its face; up: the way it looks.
-  const plate = (a, b, up = UP) => {
-    const along = b.clone().sub(a);
-    const over = up.clone().addScaledVector(along, -up.dot(along) / along.lengthSq()).normalize();
-    add(straight, frame(over.clone().cross(along).normalize().multiplyScalar(W), over.multiplyScalar(DEEP), along, a.clone().add(b).multiplyScalar(0.5)));
+  const plate = (a, b, up = [0, 1, 0]) => {
+    const along = vec(b).sub(vec(a));
+    const over = vec(up).addScaledVector(along, -vec(up).dot(along) / along.lengthSq()).normalize();
+    add(straight, over.clone().cross(along).normalize(), over, along, vec(a).lerp(vec(b), 0.5));
   };
-  const run = (from, to) => {
-    const [a, b] = [new THREE.Vector3(...from), new THREE.Vector3(...to)];
-    const many = Math.max(1, Math.ceil(a.distanceTo(b) / TRACE.plate - 0.06));
-    for (let i = 0; i < many; i += 1) plate(a.clone().lerp(b, i / many), a.clone().lerp(b, (i + 1) / many));
+  const run = (a, b) => {
+    const many = Math.ceil(vec(a).distanceTo(vec(b)) / TRACE.plate - 0.06) || 1;
+    const at = (i) => a.map((v, k) => v + ((b[k] - v) * i) / many);
+    for (let i = 0; i < many; i += 1) plate(at(i), at(i + 1));
   };
-  // Off the threshold it is cast in a double curve: cut square, the line stopped at the edge and went on 60 mm lower, which from the room was a jog to
-  // one side.
-  const curve = (z0, y0, z1, y1) => {
-    const [L, D] = [z1 - z0, y0 - y1];
-    const cuts = Array.from({ length: 13 }, (_, i) => {
-      const t = i / 12;
-      const y = -D * t * t * (3 - 2 * t);
-      const m = [0, 1, D * 6 * t * (1 - t)];
-      return [[-0.5, y, t - 0.5], [0.5, y, t - 0.5], m];
-    });
-    add(drawn(cuts, Math.min(0, -D) - DEEP), new THREE.Matrix4().makeScale(W, 1, L).setPosition(0, y0, (z0 + z1) / 2));
-  };
-  const cast = made([
-    [[[-0.5, 0, -0.5], [-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 0, -0.5]], flat([0, 1, 0])],
-    [[[0.5, 0, -0.5], [0.5, 0, 0.5], [0.5, -1, 0.5], [0.5, -1, -0.5]], flat([1, 0, 0])],
-    [[[0.5, 0, 0.5], [-0.5, 0, 0.5], [-0.5, -1, 0.5], [0.5, -1, 0.5]], flat([0, 0, 1])],
-  ]);
   // Down the main line from z to z: a casting where branches leave it, whose field runs on into theirs, and plates between.
-  const main = (z0, z1, y, branches) => {
-    const sides = new Map();
-    for (const { run: [[, z], [to]] } of branches) if (z > z0 && z < z1) sides.set(z, [...(sides.get(z) ?? []), Math.sign(to)]);
-    let from = z0;
-    for (const [z, to] of [...sides].sort(([p], [q]) => p - q)) {
-      const half_ = H + MEETS[to.length - 1];
-      run([0, y, from], [0, y, z - half_]);
-      add(straight, frame(new THREE.Vector3(to[0] * W, 0, 0), new THREE.Vector3(0, DEEP, 0), new THREE.Vector3(0, 0, to[0] * half_ * 2), new THREE.Vector3(0, y, z)));
-      from = z + half_;
+  const main = (from, z1, y, branches) => {
+    for (const z of [...new Set(branches.map((b) => b.run[0][1]))].filter((v) => v > from && v < z1).sort((p, q) => p - q)) {
+      const to = branches.filter((b) => b.run[0][1] === z).map((b) => Math.sign(b.run[1][0]));
+      const half = H + MEETS[to.length - 1];
+      run([0, y, from], [0, y, z - half]);
+      plate([0, y, z - to[0] * half], [0, y, z + to[0] * half]);
+      from = z + half;
     }
     run([0, y, from], [0, y, z1]);
   };
-  // A node: a roundel whose rim is let in as the line is, and rises 8 mm to its enamel.
-  const SEGS = 48;
-  const rings = [[0, 0.008], [0.42, 0.008], [TRACE.node, 0], [TRACE.node, -DEEP]];
-  const disc = made(Array.from({ length: SEGS }, (_, i) => rings.slice(1).map(([r1, y1], k) => {
-    const [r0, y0] = rings[k];
-    const at = (r, y, a) => [r * Math.sin(a), y, r * Math.cos(a)];
-    const [a, b] = [i, i + 1].map((v) => (v * 2 * Math.PI) / SEGS);
-    const [rise, over] = r1 === r0 ? [0, 1] : [1, (y0 - y1) / (r1 - r0)];
-    const m = (v) => at(over, rise, v).map((n_) => n_ / Math.hypot(rise, over));
-    return [[at(r0, y0, a), at(r1, y1, a), at(r1, y1, b), at(r0, y0, b)], [m(a), m(a), m(b), m(b)]];
-  })).flat());
-  const node = (x, y, z) => pile.add({ geometry: disc }, new THREE.Matrix4().makeTranslation(x, y, z), paint('lit-node'));
+  const roundel = new THREE.CylinderGeometry(TRACE.node, TRACE.node, DEEP, 48).translate(0, 0.002 - DEEP / 2, 0);      // a node, a hair over the plate that ends under it
+  const node = (x, y, z) => pile.add({ geometry: roundel }, new THREE.Matrix4().setPosition(x, y, z), paint('lit-node'), { own: true });
+  const SHORT = TRACE.node - 0.03;
   // Along a branch, from the main line's edge, with a cast corner where it turns, to under its node's rim.
   const branch = (points, y) => points.slice(1).forEach(([bx, bz], i) => {
     const [ax, az] = points[i];
-    const [dx, dz] = [Math.sign(bx - ax), Math.sign(bz - az)];
     const next = points[i + 2];
-    const short = next ? H : TRACE.node - 0.03;
-    const start = i ? H : H - UNDER[0];
+    const [dx, dz] = [Math.sign(bx - ax), Math.sign(bz - az)];
+    const [start, short] = [i ? H : H - UNDER[0], next ? H : SHORT];
     run([ax + dx * start, y, az + dz * start], [bx - dx * short, y, bz - dz * short]);
-    if (!next) node(bx, y, bz);
-    if (!next) return;
-    const [p, q] = [new THREE.Vector3(dx, 0, dz), new THREE.Vector3(bx - next[0], 0, bz - next[1]).normalize()];      // out of the turn, which finish.js has at the corner's + and +
-    const [x, z] = p.clone().cross(UP).dot(q) > 0 ? [p, q] : [q, p];
-    add(cast, frame(x.multiplyScalar(W), UP.clone().multiplyScalar(DEEP), z.multiplyScalar(W), new THREE.Vector3(bx, y, bz)));
+    if (!next) return node(bx, y, bz);
+    const [ex, ez] = [Math.sign(bx - next[0]), Math.sign(bz - next[1])];
+    const [x, z] = dz * ex - dx * ez > 0 ? [dx * H, dz * H] : [ex * H, ez * H];       // laid the way round that has the outside of the turn at its + and +, where finish.js has it
+    plate([bx - x, y, bz - z], [bx + x, y, bz + z]);
   });
 
   if (part === 'town') {
     run([0, OVER.door, 12.24], [0, OVER.door, DOOR.to]);
-    curve(DOOR.to, OVER.door, DOOR.to + FALL, OVER.porch);
+    // Off the threshold it is cast in a double curve: cut square, the line stopped at the edge and went on 60 mm lower, which from the room was a jog to
+    // one side.
+    const D = (OVER.door - OVER.porch) / DEEP;
+    add(drawn(Array.from({ length: 13 }, (_, i) => {
+      const t = i / 12;
+      const y = -D * t * t * (3 - 2 * t);
+      return [[-0.5, y, t - 0.5], [0.5, y, t - 0.5], [0, 1, D * 6 * t * (1 - t)]];
+    }), -D - 1), vec([1, 0, 0]), vec([0, 1, 0]), vec([0, 0, FALL]), vec([0, OVER.door, DOOR.to + FALL / 2]));
     run([0, OVER.porch, DOOR.to + FALL], [0, OVER.porch, STEPS.z[0] + PROUD]);
     for (let i = 0; i < STEPS.risers; i += 1) {
       const z = STEPS.z[0] + STEPS.tread * i + PROUD;
       const y = PROUD - STEPS.rise * (i + 1);
-      const [top, foot] = [new THREE.Vector3(0, i ? y + STEPS.rise : OVER.porch, z), new THREE.Vector3(0, y, z)];
-      plate(top, foot, new THREE.Vector3(0, 0, 1));
-      if (i < STEPS.risers - 1) plate(foot, new THREE.Vector3(0, y, z + STEPS.tread));
+      plate([0, y + STEPS.rise, z], [0, y, z], [0, 0, 1]);
+      if (i < STEPS.risers - 1) plate([0, y, z], [0, y, z + STEPS.tread]);
     }
     const [[[, from], [, ring]], [[, past]]] = TRACE.main;
     const { at, r } = TRACE.ring;
-    const road = PIAZZA.z[1];
+    const road = PIAZZA.z[1] - PROUD;
     const all = [...TRACE.branches, ...TRACE.more];
     main(from + PROUD, ring - H + UNDER[0], OVER.paving, all);
-    main(past + H - UNDER[0], road - PROUD, OVER.paving, all);
-    plate(new THREE.Vector3(0, OVER.road, road - PROUD), new THREE.Vector3(0, OVER.paving, road - PROUD), new THREE.Vector3(0, 0, -1));      // the street's setts begin a step up
-    run([0, OVER.road, road - PROUD], [0, OVER.road, HANDS]);
-    // The ring's plates are bent: laid in a frame longer than any straight one, by which finish.js tells them.
-    const [half, long] = [Math.PI / RINGS, 1.3];
+    main(past + H - UNDER[0], road, OVER.paving, all);
+    plate([0, OVER.road, road], [0, OVER.paving, road], [0, 0, -1]);       // the street's setts begin a step up
+    run([0, OVER.road, road], [0, OVER.road, HANDS]);
+    // The ring's plates are bent: laid in a frame longer than any straight one, by which finish.js tells them. The main line meets the middle of one.
+    const [each, long] = [(2 * Math.PI) / RINGS, 1.3];
     const cut = (a, w) => [((r + w) * Math.cos(a) - r) / W, 0, (-(r + w) * Math.sin(a)) / long];
-    const bent = drawn(Array.from({ length: 6 }, (_, i) => half * (1 - i * 0.4)).map((a) => [cut(a, -H), cut(a, H), [0, 1, 0]]), -1);
+    const bent = drawn([0.5, 0.3, 0.1, -0.1, -0.3, -0.5].map((a) => [cut(a * each, -H), cut(a * each, H), [0, 1, 0]]), -1);
     for (let i = 0; i < RINGS; i += 1) {
-      const a = 2 * i * half;                                         // the main line meets the middle of one
-      const out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
-      add(bent, frame(out.clone().multiplyScalar(W), UP.clone().multiplyScalar(DEEP), out.clone().cross(UP).multiplyScalar(long), out.multiplyScalar(r).add(new THREE.Vector3(at[0], OVER.paving + UNDER[1], at[1]))));
+      const [x, z] = [Math.sin(i * each), Math.cos(i * each)];
+      add(bent, vec([x, 0, z]), vec([0, 1, 0]), vec([-z * long, 0, x * long]), vec([at[0] + x * r, OVER.paving + UNDER[1], at[1] + z * r]));
     }
     for (const b of all) branch(b.run, OVER.paving - UNDER[1]);
   } else {
-    const gate = TRACE.main[1][1][1];
-    main(HANDS, gate - TRACE.node + 0.03, OVER.road, TRACE.street);
-    node(0, OVER.road, gate);
+    const [, z1] = TRACE.main[1][1];
+    main(HANDS, z1 - SHORT, OVER.road, TRACE.street);
+    node(0, OVER.road, z1);
     // Down the road's camber (civic.py ground()), up the kerb's face, across the footway, and at the last one down onto the yard.
     const camber = (x) => OVER.road - UNDER[1] - 0.05 * (Math.max(0, x - 0.45) / 2.2) ** 2;
     const [kerb, walk] = [2.2 - PROUD, 4.3 + PROUD];
     for (const { run: [[, z], [to]] } of TRACE.street) {
       const s = Math.sign(to);
-      const end = Math.abs(to) - TRACE.node + 0.03;
-      const at = (x, y) => new THREE.Vector3(s * x, y, z);
+      const end = Math.abs(to) - SHORT;
+      const at = (x, y) => [s * x, y, z];
       plate(at(H - UNDER[0], camber(H)), at(1.15, camber(1.15)));
       plate(at(1.15, camber(1.15)), at(kerb, camber(kerb)));
-      plate(at(kerb, OVER.kerb), at(kerb, camber(kerb)), new THREE.Vector3(-s, 0, 0));
-      run(at(kerb, OVER.kerb).toArray(), at(Math.min(end, walk), OVER.kerb).toArray());
+      plate(at(kerb, OVER.kerb), at(kerb, camber(kerb)), [-s, 0, 0]);
+      run(at(kerb, OVER.kerb), at(Math.min(end, walk), OVER.kerb));
       if (end > walk) {
-        plate(at(walk, OVER.kerb), at(walk, OVER.yard), new THREE.Vector3(s, 0, 0));
-        plate(at(walk, OVER.yard), at(end, OVER.yard));
+        plate(at(walk, OVER.kerb), at(walk, GROUND), [s, 0, 0]);
+        plate(at(walk, GROUND), at(end, GROUND));
       }
-      node(to, end > walk ? OVER.yard : OVER.kerb, z);
+      node(to, end > walk ? GROUND : OVER.kerb, z);
     }
   }
 }

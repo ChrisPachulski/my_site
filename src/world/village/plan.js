@@ -42,16 +42,16 @@ export const TRACE = {
     { to: 'recask', run: [[0, 43.6], [24.4, 43.6]] },
     { to: 'mortgage-ops', run: [[0, 62.4], [24.4, 62.4]] },
   ],
-  more: [                                                 // to places that keep no project
-    { to: 'fold', run: [[0, 34.6], [-36, 34.6], [-36, 19], [-38, 19]] },
-    { to: 'odeon', run: [[0, 34.6], [36, 34.6], [36, 22.4], [40.6, 22.4]] },
-    { to: 'library', run: [[0, 75.6], [-16, 75.6], [-16, 77.4]] },
-    { to: 'shrine', run: [[0, 77], [7.2, 77], [7.2, 78.6]] },
+  more: [                                                 // to the fold, the odeon, the library and the shrine, which keep no project
+    { run: [[0, 34.6], [-36, 34.6], [-36, 19], [-38, 19]] },
+    { run: [[0, 34.6], [36, 34.6], [36, 22.4], [40.6, 22.4]] },
+    { run: [[0, 75.6], [-16, 75.6], [-16, 77.4]] },
+    { run: [[0, 77], [7.2, 77], [7.2, 78.6]] },
   ],
-  street: [                                               // over the road, up its kerb and across the footway
-    { to: 'domus', run: [[0, 110.5], [-3.2, 110.5]] },
-    { to: 'garden', run: [[0, 128], [3.8, 128]] },
-    { to: 'post', run: [[0, 143], [-5.6, 143]] },
+  street: [                                               // to the domus, the garden and the post, over the road, up its kerb and across the footway
+    { run: [[0, 110.5], [-3.2, 110.5]] },
+    { run: [[0, 128], [3.8, 128]] },
+    { run: [[0, 143], [-5.6, 143]] },
   ],
 };
 

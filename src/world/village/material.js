@@ -187,15 +187,15 @@ vec3 vlLamps(vec3 n) {
 }
 #endif`;
 
-// How far a spot is from the way line's edge (plan.js TRACE).
-const LEGS = [[[0, 12], TRACE.main[0][1]], TRACE.main[1], ...[...TRACE.branches, ...TRACE.more, ...TRACE.street].flatMap(({ run }) => run.slice(1).map((b, i) => [run[i], b]))];
-const ENDS = [...TRACE.branches, ...TRACE.more, ...TRACE.street].map(({ run }) => run.at(-1));
+// How far a spot is from the way line's edge, or a node's (plan.js TRACE).
+const RUNS = [...TRACE.branches, ...TRACE.more, ...TRACE.street].map((b) => b.run);
+const spot = (at) => 'vec2(' + at.map((v) => v.toFixed(1)) + ')';
 const WAY = `
 float vlWay(vec2 p) {
-  float d = abs(length(p - vec2(${TRACE.ring.at.map((v) => v.toFixed(1))})) - ${TRACE.ring.r.toFixed(1)});
-${LEGS.map(([a, b]) => '  d = min(d, distance(p, clamp(p, vec2(' + [0, 1].map((i) => Math.min(a[i], b[i]).toFixed(1)) + '), vec2(' + [0, 1].map((i) => Math.max(a[i], b[i]).toFixed(1)) + '))));').join('\n')}
-  d -= ${(TRACE.width / 2).toFixed(2)};
-${ENDS.map((b) => '  d = min(d, distance(p, vec2(' + b.map((v) => v.toFixed(1)) + ')) - ' + TRACE.node.toFixed(2) + ');').join('\n')}
+  float d = abs(length(p - ${spot(TRACE.ring.at)}) - ${TRACE.ring.r});
+${[[[0, 12], TRACE.main[0][1]], TRACE.main[1], ...RUNS].flatMap((run) => run.slice(1).map((b, i) => `d = min(d, distance(p, clamp(p, min(${spot(run[i])}, ${spot(b)}), max(${spot(run[i])}, ${spot(b)}))));`)).join('\n')}
+  d -= ${TRACE.width / 2};
+${RUNS.map((run) => `d = min(d, distance(p, ${spot(run.at(-1))}) - ${TRACE.node});`).join('\n')}
   return max(d, 0.0);
 }`;
 
