@@ -318,10 +318,10 @@ export function buildShell(ctx) {
     ? ['#dcd4c6', '#c8a873', '#633f39', '#617065', '#ded1b8']
     : ['oklch(0.31 0.022 285)', 'oklch(0.28 0.032 300)', 'oklch(0.25 0.035 335)', 'oklch(0.265 0.022 230)', 'oklch(0.33 0.03 300)'];
   const marbles = { ...orderStone, laid: false, tones, vein: 0, relief: 0, amp: 0.3 };
-  const insetMat = marble(tones[0], day ? '#5a5566' : 'oklch(0.44 0.045 288)', day ? 0.78 : 0.5, day ? 0 : 1, { ...marbles, rough: day ? 0.24 : 0.4, env: day ? 1.6 : 1.0 });
+  const insetMat = marble(tones[0], day ? '#5a5566' : 'oklch(0.44 0.045 288)', day ? 0.78 : 0.5, day ? 0 : 1, { ...marbles, rough: day ? 0.29 : 0.4, env: day ? 1.6 : 1.0 });
   const bare = { ...orderStone, halo: { ...orderStone.halo, strength: L.halo * 0.07 } };     // the door's floor: its normals look down (openings.mjs), where the glow is strongest
   // The pilasters' shafts are of another stone than their bases and capitals, as the Pantheon's are: honey by day, its bed upright.
-  const shaftMat = marble(tones[4], day ? '#666674' : 'oklch(0.44 0.045 288)', day ? 0.55 : 0.6, day ? 0 : 1, { ...marbles, kind: 4, side: THREE.DoubleSide, rough: day ? 0.34 : 0.42 });
+  const shaftMat = marble(tones[4], day ? '#666674' : 'oklch(0.44 0.045 288)', day ? 0.44 : 0.5, day ? 0 : 1, { ...marbles, kind: 4, side: THREE.DoubleSide, rough: day ? 0.34 : 0.42 });
   const bronzeMat = bronze(mode);
   const domeMat = fine(stone(p.stone.dome, { side: THREE.DoubleSide, rough: 0.95, ao: true, shade: true, grain, halo: cove, halo2: aurora }));
   const slot = lit(violet, L.slot);
@@ -399,7 +399,7 @@ export function buildShell(ctx) {
     const f = new THREE.Group();
     f.name = 'bay-' + s.station;
     f.applyMatrix4(frame(A[s.station]));
-    sheet(f, B.w, B.h, bayMat, [0, B.h / 2, -B.d]);
+    sheet(f, B.w + 0.008, B.h, bayMat, [0, B.h / 2, -B.d]);
     for (const side of [-1, 1]) sheet(f, B.d, B.h, bayMat, [side * (B.w / 2 + 0.004), B.h / 2, -B.d / 2], 0, side * -Math.PI / 2);      // a hair behind the jamb and the cap cut in it (order.js DADO)
     const bfloor = sheet(f, B.w, B.d, floorMat, [0, -0.002, -B.d / 2], -Math.PI / 2);
     bfloor.userData.floor = true;

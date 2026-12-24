@@ -107,12 +107,12 @@ vec3 fnShade = vColor.rgb; float fnFar;
   fnFar = smoothstep(0.004, 0.014, max(length(dFdx(vSbWorld)), length(dFdy(vSbWorld))));
   float k = max(fnShade.r, max(fnShade.g, fnShade.b));
   float to = k / (0.58 + 0.42 * min(k, 1.0));
-  if (fnShade.r < 1.2 * fnShade.b) fnShade *= mix(to, max(to, 0.74), fnFar) / max(k, 1e-3);
+  if (fnShade.r < 1.2 * fnShade.b) fnShade *= mix(to, max(to, 0.8), fnFar) / max(k, 1e-3);
 }
 diffuseColor.rgb *= fnShade;`;
 // And from there its faces, thinner than a pixel, are lit nearly as the wall they stand on, for the same reason: what is laid on
 // the drum and on a bay's walls turns to the wall's own way.
-const FLATTER = 'if (sbFace != vec3(0.0)) normal = normalize(mix(normal, (viewMatrix * vec4(sbFace, 0.0)).xyz, 0.7 * fnFar));';
+const FLATTER = 'if (sbFace != vec3(0.0)) normal = normalize(mix(normal, (viewMatrix * vec4(sbFace, 0.0)).xyz, 0.85 * fnFar));';
 // A material whose shader is changed once more, after what it does itself.
 export function patched(material, name, change) {
   const build = material.onBeforeCompile;

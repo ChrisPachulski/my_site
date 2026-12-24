@@ -534,12 +534,18 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
   }
   float id = 0.5; vec2 own = vec2(0.0); float lip = 0.006; vec2 e = vec2(9.0); float turn = 0.0; bool laid = false; float x = 0.0; float w = 0.0;
   float r = length(q.xz);
+  ${'' /* n and s: into the bay that is nearest, and across it. */}
+  float yaw = floor(atan(q.x, -q.z) / 0.7853982 + 0.5) * 0.7853982; vec2 n = vec2(sin(yaw), -cos(yaw)); vec2 s = vec2(cos(yaw), sin(yaw)); float ds = dot(q.xz, s);
+  ${'' /* Which way the wall looks that a moulding is laid on (mould.js FLATTER), where it lies close to one. */}
+  if (sbLaid > 0.0 && q.y < 9.2) {
+    if (r > (abs(q.y - 4.6) < 0.5 ? 12.7 : 12.86) && r < 13.02 && abs(ds) > 3.2) sbFace.xz = -q.xz / r;
+    else if (abs(q.y - 4.53) < 0.34) sbFace.xz = -n;
+    else if (r > 13.02 && q.y < 4.1) sbFace.xz = abs(ds) > 2.4 ? -sign(ds) * s : -n;
+  }
   if (abs(sbGn.y) > 0.7 && r > 10.7 && sbWrap < 2.5 && (q.y > 3.9 || (sbCourse > 0.0 && q.y < 0.1))) {
     ${'' /* Soffits, the gallery's own deck and the door's sill are slabs: across a bay, or round the drum. */}
-    float yaw = floor(atan(q.x, -q.z) / 0.7853982 + 0.5) * 0.7853982;
-    vec2 n = vec2(sin(yaw), -cos(yaw)); vec2 s = vec2(cos(yaw), sin(yaw));
-    bool in_ = dot(q.xz, n) > 12.76 && abs(dot(q.xz, s)) < 2.6;
-    vec2 c = in_ ? vec2(dot(q.xz, s) + 2.5, dot(q.xz, n) - 12.76) : vec2(atan(q.x, -q.z) * 12.0, r - 9.6);
+    bool in_ = dot(q.xz, n) > 12.76 && abs(ds) < 2.6;
+    vec2 c = in_ ? vec2(ds + 2.5, dot(q.xz, n) - 12.76) : vec2(atan(q.x, -q.z) * 12.0, r - 9.6);
     vec2 size = in_ ? vec2(1.25, 1.1667) : vec2(1.5708, 20.0);
     vec2 k = floor(c / size); vec2 f = c - k * size; e = min(f, size - f); laid = true;
     id = sbH2(k + yaw * 3.0);
@@ -556,16 +562,13 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     } else {
       ${'' /* A bay is faced in slabs from the skirting to the vault, sawn in pairs from one block and opened like a book. */}
       float pair = floor(x * 0.5) * 2.0 + 1.0;
-      id = sbH2(vec2(pair + floor(atan(q.x, -q.z) / 0.7853982 + 0.5) * 5.0, sbGn.x + sbGn.z * 2.0) + 3.0);
+      id = sbH2(vec2(pair + yaw * 6.0, sbGn.x + sbGn.z * 2.0) + 3.0);
       if (x > pair) { u.x = 2.0 * pair * w - u.x; ux.x = -ux.x; uy.x = -uy.x; }
     }
   } else if (!laid && sbLaid > 0.0) {
     laid = true;
     ${'' /* The order's mouldings are laid in lengths: a = degrees from the middle of a pier, s and n across a bay and into it. */}
     float a = atan(q.x, -q.z) * 57.29578; float k = floor(a / 45.0); a -= 45.0 * k + 22.5; k = mod(k, 8.0);
-    float yaw = floor(atan(q.x, -q.z) / 0.7853982 + 0.5) * 0.7853982; vec2 n = vec2(sin(yaw), -cos(yaw)); vec2 s = vec2(cos(yaw), sin(yaw)); float ds = dot(q.xz, s);
-    ${'' /* Which way the wall looks that this is laid on (mould.js FLATTER), where it lies close to one. */}
-    if (q.y < 9.2) { if (r > 12.86 && r < 13.02) sbFace.xz = -q.xz / r; else if (r > 13.02 && q.y < 4.1) sbFace.xz = abs(ds) > 2.4 ? -sign(ds) * s : -n; }
     float row = 0.0;
     if (q.y > 9.2) { row = 30.0 + step(9.7, q.y) + step(9.9, q.y); w = 1.2763; x = a * 0.22689; }
     else if (abs(a) < (r > 12.84 ? 9.4 : 8.3) && r < 13.02) {
