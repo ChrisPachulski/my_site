@@ -30,6 +30,8 @@ function bake() {
   const N = [420, 132, 420];
   const HALF = (N[0] * CELL) / 2;
   const cells = new Uint8Array(N[0] * N[1] * N[2]);
+  const plainCells = new Uint8Array(cells.length);                    // without the gallery's brackets and rail: under so wide a light each threw a blot on the wall
+  let small = false;
   const scene = window.__scenes.filter((s) => s.getObjectByName('shell')).at(-1);
   scene.updateMatrixWorld(true);
   const card = scene.getObjectByName('card-stand');
@@ -39,7 +41,7 @@ function bake() {
   const M = scene.matrixWorld.clone();
   const mark = (x, y, z) => {
     const i = Math.floor((x + HALF) / CELL); const j = Math.floor(y / CELL); const k = Math.floor((z + HALF) / CELL);
-    if (i >= 0 && j >= 0 && k >= 0 && i < N[0] && j < N[1] && k < N[2]) cells[(k * N[1] + j) * N[0] + i] = 255;
+    if (i >= 0 && j >= 0 && k >= 0 && i < N[0] && j < N[1] && k < N[2]) { cells[(k * N[1] + j) * N[0] + i] = 255; if (!small) plainCells[(k * N[1] + j) * N[0] + i] = 255; }
   };
   for (const root of scene.children) {
     if (root.name !== 'shell' && !root.name.startsWith('station-')) continue;
@@ -47,6 +49,7 @@ function bake() {
       if (!o.isMesh || skip.has(o)) return;
       const m = o.material;
       if (o.userData.shade || o.userData.floor || m.transparent || m.isMeshBasicMaterial || m.isShaderMaterial) return;
+      small = (o.parent?.name === 'gallery' && o.name !== 'slab') || o.parent?.name === 'rail';
       const p = o.geometry.getAttribute('position');
       const ix = o.geometry.index;
       const n = ix ? ix.count : p.count;
@@ -156,6 +159,9 @@ void main() {
   }
   o = vec4(near_ / 96.0, room / 96.0, solid(p), 0.0) * vec4(1.0, 1.0, 1.0 / 3.0, 1.0);
 }`, BIG, 3);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_3D, tex);
+  gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, N[0], N[1], N[2], gl.RED, gl.UNSIGNED_BYTE, plainCells);
   const seen = run(`
 void main() {
   vec3 p = at(); float k = 0.0;
@@ -167,6 +173,9 @@ void main() {
   }
   o = vec4(k / 48.0, 0.0, 0.0, 0.0);
 }`, BIG, 3);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_3D, tex);
+  gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, N[0], N[1], N[2], gl.RED, gl.UNSIGNED_BYTE, cells);
   const light = (list) => run(`
 uniform vec4 from[96];
 void main() {
@@ -276,14 +285,14 @@ function sources({ inBay, out3, put, day, night }) {
     for (let i = 0; i < nx; i += 1) for (let j = 0; j < ny; j += 1) put(list, inBay(deg, x0 + ((i + 0.5) / nx) * (x1 - x0), y0 + ((j + 0.5) / ny) * (y1 - y0), z), out3(deg, 0, 0, 1), css, k / nx / ny);
   };
   // The south door stands open: the day comes in along the passage, off the sky outside and off its sunlit paving.
-  for (let i = 0; i < 12; i += 1) put(day, inBay(180, -2.0 + (i % 4) * 1.33, 0.5 + Math.floor(i / 4) * 1.3, -3.3), out3(180, 0, 0, 1), '#e6ecf5', 0.035);
-  for (let i = 0; i < 12; i += 1) put(day, inBay(180, -2.0 + (i % 4) * 1.33, 0.04, -3.4 + Math.floor(i / 4) * 0.5), [0, 1, 0], '#ffe9c8', 0.028);
+  for (let i = 0; i < 12; i += 1) put(day, inBay(180, -2.0 + (i % 4) * 1.33, 0.5 + Math.floor(i / 4) * 1.3, -3.3), out3(180, 0, 0, 1), '#e6ecf5', 0.017);
+  for (let i = 0; i < 12; i += 1) put(day, inBay(180, -2.0 + (i % 4) * 1.33, 0.04, -3.4 + Math.floor(i / 4) * 0.5), [0, 1, 0], '#ffe9c8', 0.013);
   // The bays' lit things: where they hang, their colour and their share.
   panel(night, 0, -1.9, 1.9, 0.4, 3.9, -3.38, '#ff9a72', 1.25, 5, 4);
   panel(night, 90, -1.75, 1.75, 0.35, 3.6, -3.3, '#ff3b26', 1.35, 4, 4);
   panel(night, 45, -1.0, 1.0, 0.6, 2.6, -1.9, '#1fd8e0', 1.2);
   panel(night, 270, -0.8, 0.8, 1.0, 2.0, -1.5, '#4a8dff', 0.7);
-  panel(night, 315, -0.85, 0.85, 0.7, 3.2, -3.3, '#d9a678', 0.8);
+  panel(night, 315, -0.85, 0.85, 0.7, 3.2, -3.3, '#d9a678', 1.2);
   panel(night, 135, -0.9, 0.9, 0.5, 2.2, -1.5, '#a45cff', 0.85);
   panel(night, 225, -0.9, 0.9, 1.1, 2.1, -3.35, '#a45cff', 0.6);
   // What stands free in its bay lights the wall behind it too.
@@ -297,7 +306,7 @@ function sources({ inBay, out3, put, day, night }) {
   const sky = ['#b44cff', '#2fd9d2', '#ff4fb4', '#8f5cff'];
   for (let w = 0; w < 8; w += 1) for (let j = 0; j < 24; j += 1) {
     const b = ((22.5 + 45 * w) * Math.PI) / 180;
-    put(night, [Math.sin(b) * 12.93, 1.1 + j * 0.33, -Math.cos(b) * 12.93], [-Math.sin(b), 0, Math.cos(b)], sky[(w * 3 + Math.floor(j / 6)) % 4], 0.018);
+    put(night, [Math.sin(b) * 12.93, 1.1 + j * 0.33, -Math.cos(b) * 12.93], [-Math.sin(b), 0, Math.cos(b)], sky[(w * 3 + Math.floor(j / 6)) % 4], 0.0145);
   }
   // The picture lamps: a bar over each frame that shines down and back on the wall it hangs from.
   for (const [deg, x, y, half, k] of window.__lamps) for (const list of [day, night]) for (let i = 0; i < 4; i += 1) {
