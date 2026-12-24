@@ -17,7 +17,7 @@ export const KIND = { stone: 0, marble: 1, dark: 2, oak: 3, bronze: 4, brass: 5,
 
 const TONES = {
   day: (p) => [p.stone.trim, '#e4dac8', 'oklch(0.40 0.030 50)', 'oklch(0.55 0.068 66)', 'oklch(0.56 0.066 80)', 'oklch(0.76 0.092 86)', 'oklch(0.35 0.070 32)', '#e6dabb', 'oklch(0.42 0.15 300)', 'oklch(0.45 0.058 56)', 'oklch(0.72 0.098 82)'],
-  night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.42 0.075 74)', 'oklch(0.50 0.050 72)', 'oklch(0.70 0.066 82)', 'oklch(0.27 0.045 12)', 'oklch(0.27 0.018 285)', 'oklch(0.42 0.16 300)', 'oklch(0.38 0.070 66)', 'oklch(0.62 0.085 78)'],
+  night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.355 0.052 72)', 'oklch(0.50 0.050 72)', 'oklch(0.70 0.066 82)', 'oklch(0.27 0.045 12)', 'oklch(0.27 0.018 285)', 'oklch(0.42 0.16 300)', 'oklch(0.32 0.046 62)', 'oklch(0.56 0.070 78)'],
 };
 
 // ---- the maps ----

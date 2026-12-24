@@ -31,7 +31,7 @@ def sheet(at, nu, nv, front=(0, 0.2, 1), closed=False):
     return bm
 
 
-LOBE = ((0.0, 0.0), (0.14, 0.62), (0.40, 0.96), (0.68, 0.94), (0.90, 0.50))   # up one lobe of a leaf's edge: where, and how full it is
+LOBE = ((0.0, 0.0), (0.20, 0.74), (0.55, 1.0), (0.87, 0.52))   # up one lobe of a leaf's edge: where, and how full it is
 
 
 def leaf(height, width, lean, curl, lobes=4, turn=5, sweep=205, base=0.0, tip=0.62, fine=True):

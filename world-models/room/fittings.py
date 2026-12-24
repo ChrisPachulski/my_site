@@ -64,9 +64,9 @@ def ancon(prop, half, wall, nose, seat, leave, meet, grip, over, top, leafy, fin
     steps = lambda k: max(3, round(k * n))                   # noqa: E731
     a, b = [(c[0] + c[2] * math.cos(math.radians(t)), c[1] + c[2] * math.sin(math.radians(t))) for c, t in ((wall, leave), (nose, meet))]
     (ux, uy), (vx, vy) = heading(leave), heading(meet)
-    under = bezier(a, (a[0] + ux * grip[0], a[1] + uy * grip[0]), (b[0] - vx * grip[1], b[1] - vy * grip[1]), b, steps(10))
+    under = bezier(a, (a[0] + ux * grip[0], a[1] + uy * grip[0]), (b[0] - vx * grip[1], b[1] - vy * grip[1]), b, steps(8))
     back = spiral(*wall[:2], wall[2], wall[2], seat, leave, steps(6))
-    front = spiral(*nose[:2], nose[2], nose[2], meet, over, steps(12))
+    front = spiral(*nose[:2], nose[2], nose[2], meet, over, steps(10))
     line = back + under[1:] + front[1:] + top
     soft = 0.006
     small = inset(line, soft)
@@ -83,10 +83,10 @@ def ancon(prop, half, wall, nose, seat, leave, meet, grip, over, top, leafy, fin
         # The channel's rib: out of one eye, along the belly, into the other.
         turns = 500 if fine else 330
         k = 0.016
-        rib = spiral(*wall[:2], 0.17 * wall[2], wall[2] - k, leave - turns, leave, steps(18)) + inset(back + under + front, k)[len(back) + 1:len(back) + len(under) - 1] + spiral(*nose[:2], nose[2] - k, 0.17 * nose[2], meet, meet + turns, steps(17))
+        rib = spiral(*wall[:2], 0.17 * wall[2], wall[2] - k, leave - turns, leave, steps(15)) + inset(back + under + front, k)[len(back) + 1:len(back) + len(under) - 1] + spiral(*nose[:2], nose[2] - k, 0.17 * nose[2], meet, meet + turns, steps(14))
         prop.add_sheet(STONE, ribbon([(s * (half - 0.002), y, z) for z, y in rib], (s, 0, 0), 0.0165, 0.0085), front=(s, 0, 0), smooth=40)
         for z, y, r in (wall, nose):
-            prop.add_sheet(STONE, put(sized(boss(((1.0, 0.0), (0.92, 0.6), (0.55, 0.95), (0.0, 1.1)) if fine else ((1.0, 0.0), (0.0, 1.0)), 9 if fine else 5), 0.19 * r, 0.016), s * (half - 0.001), y, z, s * 90), front=(s, 0, 0), smooth=60)
+            prop.add_sheet(STONE, put(sized(boss(((1.0, 0.0), (0.72, 0.85), (0.0, 1.1)) if fine else ((1.0, 0.0), (0.0, 1.0)), 7 if fine else 5), 0.19 * r, 0.016), s * (half - 0.001), y, z, s * 90), front=(s, 0, 0), smooth=60)
         if not fine:
             continue
         # A fillet down each edge of the belly, the leaf sunk between them.
@@ -131,18 +131,18 @@ def knot(prop, fine=True):
         hoop(prop, 0.1, 10, [(-0.010, 0.0), (0.0, 0.012), (0.010, 0.0)])
         return prop.add(STONE, spun([(0.0, -0.014), (0.026, -0.010), (0.026, 0.012), (0.0, 0.024)], 6), smooth=70)
     hoop(prop, 0.1, 20, [(-0.012, -0.005), (-0.009, 0.010), (0.0, 0.0135), (0.009, 0.010), (0.012, -0.005)])
-    prop.add(STONE, spun([(0.0, -0.017), (0.036, -0.017), (0.038, -0.013), (0.038, 0.011), (0.035, 0.015), (0.0, 0.015)], 14), smooth=50)
+    prop.add(STONE, spun([(0.0, -0.017), (0.036, -0.017), (0.038, -0.013), (0.038, 0.011), (0.035, 0.015), (0.0, 0.015)], 10), smooth=50)
     prop.add_sheet(STONE, put(sized(petals(8, 0.0, ((0.10, 0.10), (0.30, 0.24), (0.44, 0.10)), (0.96, 1.0, 0.62)), 0.078, 0.046), 0, 0, 0.013), smooth=60)
     prop.add_sheet(STONE, put(boss(((0.0115, 0.0), (0.0110, 0.0075), (0.0065, 0.0120), (0.0, 0.0135)), 9), 0, 0, 0.0145), smooth=70)
 
 
 def clasp(prop):
-    prop.add(STONE, kit.lathe([(0.0115, -0.017), (0.0170, -0.012), (0.0170, 0.012), (0.0115, 0.017)], 6), smooth=44)
+    prop.add(STONE, kit.lathe([(0.0115, -0.017), (0.0170, -0.012), (0.0170, 0.012), (0.0115, 0.017)], 5), smooth=44)
 
 
 def foot(prop):
     prop.add(STONE, kit.block(-0.027, 0.027, -0.002, 0.008, -0.027, 0.027, bevel=0))
-    prop.add(STONE, kit.lathe([(0.021, 0.006), (0.020, 0.014), (0.0095, 0.026), (0.0075, 0.108), (0.0135, 0.120), (0.0135, 0.132), (0.0085, 0.142), (0.0150, 0.172), (0.0110, 0.192)], 6), smooth=50)
+    prop.add(STONE, kit.lathe([(0.021, 0.006), (0.0095, 0.024), (0.0075, 0.108), (0.0140, 0.126), (0.0085, 0.142), (0.0150, 0.172), (0.0110, 0.192)], 6), smooth=50)
 
 
 def socket(prop):
@@ -182,17 +182,15 @@ def finial(prop):
         at = Vector((r * math.sin(a), low + tall * t, r * math.cos(a)))
         w = max(0.0085, 0.33 * r ** 0.92 * 1.18)
         h = min(0.021, max(0.010, 1.05 * w))
-        shape = ((0.0, -1.0, -0.004), (0.72, -0.52, -0.003), (1.0, 0.10, -0.001), (0.62, 0.72, 0.0045), (0.0, 1.10, 0.0075), (-0.62, 0.72, 0.0045), (-1.0, 0.10, -0.001), (-0.72, -0.52, -0.003))
+        shape = ((0.0, -1.0, -0.004), (0.82, -0.40, -0.002), (0.86, 0.45, 0.002), (0.0, 1.10, 0.0075), (-0.86, 0.45, 0.002), (-0.82, -0.40, -0.002))
         bm = bmesh.new()
         rim = [bm.verts.new(at + side * (w * x) + up * (h * y) + out * z) for x, y, z in shape]
         mid = [bm.verts.new(at + side * (w * 0.42 * x) + up * (h * (0.42 * y + 0.12)) + out * (0.0085 + 0.2 * z)) for x, y, z in shape[::2]]
         tip = bm.verts.new(at + up * (h * 0.2) + out * 0.0125)
-        for i in range(4):
-            a0, b0, c0 = rim[2 * i], rim[2 * i + 1], rim[(2 * i + 2) % 8]
-            bm.faces.new((a0, b0, mid[i]))
-            bm.faces.new((b0, c0, mid[(i + 1) % 4]))
-            bm.faces.new((b0, mid[(i + 1) % 4], mid[i]))
-            bm.faces.new((mid[i], mid[(i + 1) % 4], tip))
+        for i in range(3):
+            k = (i + 1) % 3
+            for face in ((rim[2 * i], rim[2 * i + 1], mid[i]), (rim[2 * i + 1], rim[2 * k], mid[k]), (rim[2 * i + 1], mid[k], mid[i]), (mid[i], mid[k], tip)):
+                bm.faces.new(face)
         bm.normal_update()
         prop.add_sheet(STONE, bm, front=out, smooth=75)
 

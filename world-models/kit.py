@@ -31,7 +31,7 @@ TO_BLENDER = Matrix.Rotation(math.radians(90), 4, 'X')      # the room's +y up t
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The finishes, by the number _made.js knows them by, and what the previews paint them with.
 KINDS = {'stone': 0, 'marble': 1, 'dark': 2, 'oak': 3, 'bronze': 4, 'brass': 5, 'leather': 6, 'paper': 7, 'cloth': 8, 'walnut': 9}
-PREVIEW = [(0.70, 0.67, 0.60), (0.82, 0.80, 0.76), (0.22, 0.22, 0.26), (0.36, 0.20, 0.10), (0.30, 0.24, 0.14), (0.66, 0.48, 0.20), (0.25, 0.10, 0.07), (0.85, 0.80, 0.66), (0.40, 0.12, 0.50)]
+PREVIEW = [(0.70, 0.67, 0.60), (0.82, 0.80, 0.76), (0.22, 0.22, 0.26), (0.36, 0.20, 0.10), (0.30, 0.24, 0.14), (0.66, 0.48, 0.20), (0.25, 0.10, 0.07), (0.85, 0.80, 0.66), (0.40, 0.12, 0.50), (0.30, 0.17, 0.09)]
 
 
 def arguments():
@@ -346,6 +346,22 @@ def boss(r, h, at=(0, 0, 0), way='z', n=10, waist=0.0):
     if turnings:
         turn(bm, *turnings)
     return move(bm, *at)
+
+
+def flower(r, low, high, n=8):
+    """A round of n petals about +z, their middles raised, on a disc closed under it."""
+    bm = bmesh.new()
+    rows = []
+    for k, z in ((1.0, 0.10), (0.86, 0.72), (0.55, 1.0), (0.26, 0.35)):
+        rows.append([bm.verts.new((r * k * (1.0 if i % 2 else (0.80 if k > 0.5 else 0.94)) * math.sin(math.pi * i / n), r * k * (1.0 if i % 2 else (0.80 if k > 0.5 else 0.94)) * math.cos(math.pi * i / n), low + (high - low) * z * (1.0 if i % 2 else 0.25))) for i in range(2 * n)])
+    foot = [bm.verts.new((v.co.x, v.co.y, low - 0.003)) for v in rows[0]]
+    for a, b in zip([foot] + rows, rows):
+        for i in range(2 * n):
+            k = (i + 1) % (2 * n)
+            bm.faces.new((a[i], b[i], b[k], a[k]))
+    bm.faces.new(foot)
+    bm.faces.new(rows[-1])
+    return bm
 
 
 def arc(r0, r1, a0, a1, y0, y1, step=0.75):
