@@ -17,8 +17,8 @@ QUIET = 0.2       # what lies under this in a vein map is never drawn
 OUT = sys.argv[1]
 KEPT = {"net": 1024, "run": 1024, "crystals": 512, "wear": 384}  # px, the detail each map keeps
 # lumps across and along the bed; the matrix's half width between them in tiles (about 2 m each), where it is quiet and in a swarm; how deep it can go
-NET = [(4, 7, 0.0008, 0.0105, 1.0), (9, 16, 0.0002, 0.0078, 0.97), (21, 37, 0.0, 0.0048, 0.92), (46, 80, 0.0, 0.0024, 0.84)]
-RUN = [(2, 9, 0.0008, 0.0072, 1.0), (4, 21, 0.0002, 0.0056, 0.97), (8, 46, 0.0, 0.0034, 0.92), (17, 98, 0.0, 0.0018, 0.84)]
+NET = [(4, 7, 0.0012, 0.0085, 1.0), (9, 16, 0.0004, 0.0078, 0.97), (21, 37, 0.0, 0.0048, 0.92), (46, 80, 0.0, 0.0024, 0.84)]
+RUN = [(2, 9, 0.0010, 0.0060, 1.0), (4, 21, 0.0004, 0.0054, 0.97), (8, 46, 0.0, 0.0034, 0.92), (17, 98, 0.0, 0.0018, 0.84)]
 ROWS, COLS = np.mgrid[0:N, 0:N]
 X = (COLS + 0.5) / N
 Y = (ROWS + 0.5) / N
@@ -70,14 +70,14 @@ def breccia(shear: float, nets: list[tuple[int, int, float, float, float]], bend
     """A pale stone crushed and drawn out along its bed: big lumps parted by threads, and swarms where small ones float in the dark."""
     off_x = bend * spread(1, 6, 1.6, seed) + 0.30 * bend * spread(5, 30, 1.6, seed + 1) + rough * spread(25, 200, 1.4, seed + 2)
     off_y = bend / shear * spread(1, 6, 1.6, seed + 3) + 0.22 * bend * spread(5, 30, 1.6, seed + 4) + rough * spread(25, 200, 1.4, seed + 5)
-    swarm = rise(2.4 * spread(1.5, 8, 0.9, seed + 6, stretch=0.8 * shear) - 1.0)
+    swarm = rise(1.9 * spread(1.5, 12, 0.8, seed + 6, stretch=1.9 * shear) - 0.75)
     layers = []
     for k, (gx, gy, quiet, crowd, deep) in enumerate(nets):
         away, value, along = cells(X + off_x, Y + off_y, (gx, gy), seed + 20 + k)
-        here = np.clip(swarm + 0.22 * spread(2, 12, 1.0, seed + 40 + k, stretch=shear), 0, 1) ** (1.2 + 0.5 * k)
+        here = np.clip(swarm + 0.22 * spread(2, 12, 1.0, seed + 40 + k, stretch=shear), 0, 1) ** (1.0 + 0.4 * k)
         wisp = rise(1.8 * spread(5, 70, 0.9, seed + 60 + k, stretch=2 * shear) - 0.2)
         width = (quiet + crowd * here * (0.35 + 1.3 * value)) * (0.25 + 1.3 * wisp) * (0.35 + 0.65 * along)
-        layers.append(np.clip(0.5 + 0.5 * (width - away) / (0.0018 + 0.35 * crowd * (0.4 + here)) - 0.20 * (1 - here) ** 3, 0, 1) * deep)
+        layers.append(np.clip(0.5 + 0.5 * (width - away) / (0.0018 + 0.35 * crowd * (0.4 + here)) - 0.13 * (1 - here) ** 3, 0, 1) * deep)
     return np.maximum(np.maximum.reduce(layers), QUIET)
 
 

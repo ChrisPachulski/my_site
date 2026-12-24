@@ -40,11 +40,13 @@ const COFFER = `
     float rough = 0.012 * (sbN2(u * 7.0) - 0.5);
     float head = (0.925 - c.y) * tall + rough; float foot = (c.y - 0.085) * tall + rough; float hand = (min(c.x, 1.0 - c.x) - 0.09) * wide + rough;
     if (deep > 0.02) {
-      float soft = 0.012 + 0.10 * dd * deep + px;
-      float thrown = 1.9 * dd * deep;
-      float day_ = smoothstep(thrown - soft, thrown + soft, head); float up_ = smoothstep(thrown - soft, thrown + soft, foot);
+      ${'' /* The sky is brighter about the sun, so the edge is long on that side of the dome and short across from it, and leans. */}
+      float turn_ = a - ${Math.atan2(SUN.x, -SUN.z).toFixed(3)}; float lean = sin(turn_); float aside = (c.x - 0.5) * wide;
+      float thrown = (1.45 + 0.45 * cos(turn_)) * dd * deep; float soft = 0.02 + 0.34 * dd * deep + px;
+      float day_ = smoothstep(thrown - soft, thrown + soft, head + 0.45 * lean * aside); float up_ = smoothstep(thrown - soft, thrown + soft, foot);
       float open = mix(day_, up_, low);
-      float flank = smoothstep(0.0, 1.5 * dd * deep, hand);
+      float one = (c.x - 0.09) * wide + rough; float other = (0.91 - c.x) * wide + rough;
+      float flank = smoothstep(0.0, (1.2 + 1.1 * lean) * dd * deep + 0.01, one) * smoothstep(0.0, (1.2 - 1.1 * lean) * dd * deep + 0.01, other);
       float k_ = mix(night ? 0.50 : 0.30, 1.0, open) * mix(night ? 0.72 : 0.62, 1.0, flank);
       float lvl = floor(deep + 0.02);
       if (abs(deep - lvl) < 0.03) {

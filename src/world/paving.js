@@ -220,7 +220,7 @@ const PAVING = (o) => `
       float fill = 0.62 + 0.50 * sbN2(lay * 34.0 + id) + (0.34 * (sbN2(lay * 150.0) - 0.5)) * near + 0.8 * g;
       tone *= 1.0 + 0.07 * (sbN2(lay * 260.0 + 7.0) - 0.5) * near;
       if (day) {
-        tone *= (1.0 + 0.34 * g) * mix(vec3(0.74, 0.745, 0.765), vec3(1.05, 1.03, 0.995), smoothstep(0.24, 0.60, haze));
+        tone *= 0.95 * (1.0 + 0.34 * g) * mix(vec3(0.74, 0.745, 0.765), vec3(1.05, 1.03, 0.995), smoothstep(0.24, 0.60, haze));
         float halo = textureLod(pvStone, at, 3.4)[run ? 1 : 0]; float near_ = smoothstep(0.21, 0.44, halo);              ${'' /* the stone beside a vein is stained by it */}
         float ochre = smoothstep(0.19, 0.36, soak) * smoothstep(0.34, 0.58, sbF2(lay * 2.3 + id)) * (0.35 + 0.65 * n2);
         tone = mix(tone, tone * vec3(0.93, 0.76, 0.50), 0.80 * ochre * (0.45 + 0.55 * near_));
@@ -311,7 +311,7 @@ const PAVING = (o) => `
 
 // After hours everything that falls on the floor is blue or violet, and a stone of a sober colour comes out as one of those: the
 // four are told apart by more colour than they show. Marble, giallo, porphyry, granite, and a vein.
-const NIGHT = ['oklch(0.40 0.012 270)', 'oklch(0.50 0.115 72)', 'oklch(0.33 0.125 22)', 'oklch(0.36 0.022 215)', 'oklch(0.56 0.03 285)'];
+const NIGHT = ['oklch(0.385 0.012 275)', 'oklch(0.445 0.062 74)', 'oklch(0.285 0.072 14)', 'oklch(0.335 0.014 235)', 'oklch(0.56 0.03 285)'];
 
 // p: the register's palette. o: the room's sizes (shell.js) and mask, the seal and the graph in one channel.
 export function pavingMaterial(p, mode, o) {
@@ -330,8 +330,8 @@ export function pavingMaterial(p, mode, o) {
     pvPolish: { value: new THREE.Vector4(...S.polish) },
     pvVein: { value: S.veins },
     pvDeep: { value: day ? 3.3 : 2.7 },                                // by day deeper than the room is: pale on pale hardly shows
-    pvShine: { value: S.shine * (day ? 2.6 : 1.3) },                   // straight down, more than stone gives, and so by day too
-    pvFar: { value: S.shine * (day ? 0.72 : 0.9) },                    // aslant, less by day: a far floor that is all reflection is a veil over its stones
+    pvShine: { value: S.shine * (day ? 3.4 : 1.3) },                   // straight down, more than stone gives, and so by day too
+    pvFar: { value: S.shine * (day ? 0.86 : 0.9) },                    // aslant, less by day: a far floor that is all reflection is a veil over its stones
     pvUp: { value: 1 },
     pvInk: { value: new THREE.Vector4(...color(p.ui.inkDim).toArray(), day ? 1 : 0) },
     pvSeal: { value: color(p.role.violet) },
@@ -365,7 +365,13 @@ export function pavingMaterial(p, mode, o) {
 }`)
       // The mirror takes the place of the room's rough reflection: a polished floor shows the room itself.
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= 0.15;')
-      .replace('#include <lights_fragment_begin>', () => THREE.ShaderChunk.lights_fragment_begin.replaceAll(LAMP_HIT, 'reflectedLight.directDiffuse += max( dot( geometryNormal, directLight.direction ), 0.0 ) * directLight.color * BRDF_Lambert( material.diffuseContribution );'))      // the lamps' own glints: there is no lamp to see there
+      .replace('#include <lights_fragment_begin>', () => THREE.ShaderChunk.lights_fragment_begin.replaceAll(LAMP_HIT, 'reflectedLight.directDiffuse += max( dot( geometryNormal, directLight.direction ), 0.0 ) * directLight.color * BRDF_Lambert( material.diffuseContribution );') + `
+{
+  ${'' /* The door's passage lies past the edge of the sun's shadow map (lights.js), under a roof: the sky's light comes in along it from the porch. */}
+  float under = smoothstep(14.4, 15.2, vPv.z) * step(abs(vPv.x), 2.6) * step(vPv.z, 19.05);
+  reflectedLight.directDiffuse *= 1.0 - under * (pvInk.a > 0.5 ? 0.93 : 0.0);
+  reflectedLight.directDiffuse += (pvInk.a > 0.5 ? 1.0 : 0.0) * under * vec3(0.20, 0.215, 0.24) * mix(0.8, 2.2, smoothstep(14.6, 19.0, vPv.z)) * material.diffuseContribution;
+}`)      // the lamps' own glints: there is no lamp to see there
       .replace('#include <tonemapping_fragment>', `#include <tonemapping_fragment>
 if (pvSeenAt.w > 0.5) {
   vec3 to = normalize(vPv - cameraPosition);
@@ -375,7 +381,7 @@ if (pvSeenAt.w > 0.5) {
   if (pvSeenAt.w > 1.5) { gl_FragColor.rgb = vec3(pvOpen * pvOpen); fr = 0.0; }
   if (fr > 0.004) {
     vec3 ray = reflect(to, n); ray.y = abs(ray.y);
-    gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - fr) + pvMirror(vPv, normalize(ray), pvBlur) * fr;
+    gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - min(1.0, (pvInk.a > 0.5 ? 1.45 : 1.0) * fr)) + pvMirror(vPv, normalize(ray), pvBlur) * (pvInk.a > 0.5 ? 1.3 : 1.0) * fr;
   }
 }`);
   };
