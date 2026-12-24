@@ -1025,12 +1025,12 @@ Last measured values, by the orchestrator on the final production build (`implem
 |---|---|---|
 | Initial JS growth over master | 4 kB gzip | +3.1 kB (140,532 B against 137,395 B) |
 | CSS growth over master | 12 kB | +11.1 kB raw (main CSS 119,418 B) |
-| World chunks (three, engine, stations, loader, walk) | 270 kB gzip (raised from 260 kB on 2026-12-20 for the relit room; not checked by the build) | 269.8 kB (269,829 B by gzip, 2026-12-23: three 154,398, engine and stations 97,715, loader 3,920, walk 13,796); the room's lazy chunks beside them: paving 9,246, openings 2,477 |
+| World chunks (three, engine, stations, loader, walk) | 290 kB gzip (raised from 270 kB on 2026-12-23 for the room's third round, on the owner's word that more may be spent; from 260 kB on 2026-12-20 for the relit room; not checked by the build) | 269.4 kB (269,445 B by gzip -9, 2026-12-23: three 153,748, engine and stations 97,982, loader 3,919, walk 13,796); the room's lazy chunks beside them: paving 9,246, openings 2,477 |
 | Night frame, document mode | 16.7 ms p95, under 400 draw calls | **missed by 0.1 ms**: frame interval p95 16.8 ms (median 8.3); render with a forced GPU sync p95 20.1 ms; at most 235 draw calls. It holds 60 fps and drops some 120 Hz frames. |
 | Day frame | 16.7 ms p95 | frame interval p95 9.5 ms, render p95 8.8 ms; at most 212 draw calls |
 | Walk mode frame | 16.7 ms p95 | p95 9.0 to 9.9 ms walking, dragging and gliding; one long task of 119 ms at entry |
 | One prop | 300 kB, 12,000 triangles | largest file `order.glb`, 265.3 kB on disk, 118 kB gzipped, 11,105 triangles; most triangles `scale.glb`, 11,560 (2026-12-23) |
-| All props | 2.5 MB, 90,000 triangles | 14 GLBs, 1,163.1 kB on disk, 83,425 triangles (2026-12-23: the furniture's twelve, the room's `order.glb` and `openings.glb`, 240.0 kB, 74 kB gzipped) |
+| All props | 2.5 MB, 120,000 triangles (raised from 90,000 on 2026-12-23 for the room's third round) | 14 GLBs, 1,163.1 kB on disk, 83,425 triangles (2026-12-23: the furniture's twelve, the room's `order.glb` and `openings.glb`, 240.0 kB, 74 kB gzipped) |
 | Stills | 250 kB each | 88 to 128 kB (re-rendered 2026-12-20) |
 | Memory, room live, all browser processes | master + 600 MB | **missed by about 50 MB**: master 446 MB, the room 1,098 MB at rest (+652 MB). After a scroll, 1,211 MB; master grows too (Chrome's tile cache), so like for like the room is +620 to +700 MB. Before Phase 5: 3,697 MB. |
 | Idle | no frames without input, apart from the breath at 12 fps or less | the breath at 10 fps, night and day |
