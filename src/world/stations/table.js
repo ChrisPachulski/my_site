@@ -517,7 +517,7 @@ export async function build(ctx) {
   const seatAt = async (x, z, yaw) => {
     const s = new THREE.Group();
     s.add(chairModel ? chairModel.main.clone(true) : await blocks(ctx, 'oak', [[0.46, 0.05, 0.42, 0, 0.4, 0], [0.34, 0.4, 0.26]]));
-    contact(ctx, s, [[-0.21, 0.21, 0.04, 0.04], [0.21, 0.21, 0.04, 0.04], [-0.21, -0.215, 0.04, 0.04], [0.21, -0.215, 0.04, 0.04], [0, 0, 0.36, 0.36, false, 0.4]], { out: 0.22 });
+    contact(ctx, s, [[-0.21, 0.21, 0.04, 0.04], [0.21, 0.21, 0.04, 0.04], [-0.21, -0.215, 0.04, 0.04], [0.21, -0.215, 0.04, 0.04], [0, 0, 0.36, 0.36, false, 0.4]], { out: 0.22, k: 1.2 });
     s.position.set(x, 0, z);
     s.rotation.y = yaw + Math.PI;
     g.add(s);

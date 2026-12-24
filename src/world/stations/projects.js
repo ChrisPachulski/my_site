@@ -13,7 +13,7 @@
 // The bay mouth is z = 0, the back wall z = -3.5, the bay 5 wide and 4.2 high; the visitor stands at +z.
 
 import { LIMITS } from '../content.js';
-import { dress, made, merged } from './_made.js';
+import { dress, made, merged, moulded, pieces, prop } from './_made.js';
 
 export const id = 'projects';
 
@@ -43,7 +43,7 @@ export const subject = { min: [HANG.x0 - 0.03, HANG.y0 - 0.04, WALL], max: [HANG
 export const notes = {
   see: "An exhibition of one case study's pictures on the bay's back wall, floor to head: its first three screenshots that are not the card's cover, framed, matted and lit by brass picture lamps, the first largest over the other two. No words: the page beside it carries them.",
   input: 'The case study open on the page hangs; with none open, the one the pointer rests on, else the first of the category picked. The lamps answer a hover at once (up on the hung card, down on another). The lights go down on the old pictures and come up on the new ones.',
-  modelled: 'Code-built: a walnut moulding with a gilt slip mitred round each picture, a brass picture lamp on a swan neck over each frame. Pictures are the site images drawn into canvases at the size the camera needs.',
+  modelled: 'A walnut moulding with a run of gilt beads and one of gilt leaves, mitred round each picture in code; in Blender (world-models/frame.py) the brass picture lamp on its swan necks. Pictures are the site images drawn into canvases at the size the camera needs.',
   content: "src/content/site.js PROJECTS: each project's shots (src) as listed at run time, compared at run time with its cover so the card's own picture is left out; its cover when it lists no others.",
   fallback: 'The Projects section unchanged; the still frame shows the bay with the first case study hung.',
 };
@@ -156,10 +156,18 @@ export function layout(aspects, area = HANG) {
 // A frame's moulding as [out from its opening, up from its back] in metres: a walnut rail, and the gilt slip inside it.
 // It laps all but SIGHT of the mat, and stands 16 mm past the frame's own size.
 const SIGHT = 0.006;
-const RAIL = [[0.023, 0], [0.023, 0.032], [0.028, 0.035], [0.050, 0.037], [0.053, 0.041], [0.055, 0.050], [0.060, 0.059], [0.067, 0.065], [0.075, 0.066], [0.083, 0.062], [0.088, 0.053], [0.090, 0.046], [0.090, 0]];
-const SLIP = [[0, 0.020], [0, 0.028], [0.003, 0.033], [0.007, 0.034], [0.009, 0.038], [0.013, 0.043], [0.018, 0.043], [0.022, 0.039], [0.024, 0.034]];
+// Out from the picture: a gilt slip, beads, a walnut hollow, gilt water leaves, and a walnut back edge. The third says whether a length is
+// carved, and with what.
+const RAILS = [
+  [[[0, 0.020], [0, 0.028], [0.004, 0.034]], 'brass'],
+  [[[0.004, 0.034], [0.006, 0.041], [0.010, 0.044], [0.014, 0.041], [0.016, 0.034]], 'carved', true],
+  [[[0.016, 0.034], [0.019, 0.032], [0.028, 0.035], [0.037, 0.043], [0.043, 0.055], [0.046, 0.055]], 'walnut'],
+  [[[0.046, 0.055], [0.049, 0.064], [0.056, 0.071], [0.065, 0.073], [0.072, 0.069]], 'carved', false],
+  [[[0.072, 0.069], [0.074, 0.064], [0.082, 0.063], [0.088, 0.058], [0.091, 0.049], [0.093, 0.040], [0.100, 0.037], [0.100, 0]], 'walnut'],
+];
 // It is run round an opening w by h, mitred, a length a side with its own grain.
-function moulding(THREE, w, h, profile, kind) {
+function moulding(THREE, w, h, cut, k_, kind, beads) {
+  const profile = cut.map(([out, up]) => [out * k_, up * (0.6 + 0.4 * k_)]);
   const corner = (k, [out, up]) => [[1, -1, -1, 1][k % 4] * (w / 2 + out), [1, 1, -1, -1][k % 4] * (h / 2 + out), up];
   return [0, 1, 2, 3].map((k) => {
     const pos = profile.slice(1).flatMap((b, j) => {
@@ -169,7 +177,8 @@ function moulding(THREE, w, h, profile, kind) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.computeVertexNormals();
-    return dress(THREE, geo, kind, k % 2, 0.3);
+    if (kind === 'carved') return moulded(THREE, geo, k % 2, beads, k_, profile.slice(1).flatMap((_, j) => [0, 1, 1, 0, 1, 0].map((q) => 1 - (j + q) / (profile.length - 1))));
+    return dress(THREE, geo, kind, k % 2, kind === 'walnut' ? 0.45 : 0.3);
   });
 }
 
@@ -252,7 +261,7 @@ export async function build(ctx) {
   const LOOK = day
     ? { mat: '#fbf8f1', pic: 0.38, lip: 0.55, pool: 0 }
     : { mat: '#0b0a14', pic: 0.62, lip: 0.55, pool: 0.32 };
-  const skin = await made(ctx);
+  const [skin, cast] = await Promise.all([made(ctx), prop(ctx, 'frame')]);      // world-models/frame.py: the lamp
   const matMat = rig.stone(LOOK.mat, { rough: 0.95 });
   const lampLight = rig.lit(p.role.reading, day ? 0.9 : 1.6);
 
@@ -277,7 +286,7 @@ export async function build(ctx) {
   // The soft shadow under each frame, one blurred rectangle shared by every frame of every hang.
   const shadowMat = new THREE.MeshBasicMaterial({
     map: rig.canvasTex(128, 128, (c, w, h) => rig.blurred(c, 9, (s) => { s.fillStyle = '#000'; s.fillRect(20, 18, w - 40, h - 34); })),
-    color: rig.color('#000000'), transparent: true, opacity: day ? 0.46 : 0.6, depthWrite: false,
+    color: rig.color('#000000'), transparent: true, opacity: day ? 0.72 : 0.85, depthWrite: false,
   });
 
   // Pixels a metre the closest camera in front of the wall needs (rig.resFor at its distance).
@@ -307,6 +316,10 @@ export async function build(ctx) {
       if (!buckets.has(material)) buckets.set(material, []);
       buckets.get(material).push({ geo, m: scratch.matrix.clone() });
     };
+    const stamp = (part, m) => {
+      if (!buckets.has(skin)) buckets.set(skin, []);
+      buckets.get(skin).push(...pieces(part, m));
+    };
     // One lip and one pool material for the hang: its lights go up and down together.
     const lipMat = lit(rig.lit(p.role.violet, LOOK.lip), LOOK.lip, 'color');
     lipMat.userData.css = p.role.violet;
@@ -321,10 +334,11 @@ export async function build(ctx) {
       const fh = sp.h + 2 * BORDER;
       const z0 = WALL + STANDOFF;
       // The shadow the frame throws on the wall, a little below it and wider than it.
-      put(shadowMat, new THREE.PlaneGeometry((fw + 0.06) / 0.69, (fh + 0.06) / 0.73), sp.x + 0.01, sp.y - 0.045, WALL + STANDOFF / 2);
+      put(shadowMat, new THREE.PlaneGeometry((fw + (sp.w > 2 ? 0.26 : 0.16)) / 0.69, (fh + (sp.w > 2 ? 0.24 : 0.14)) / 0.73), sp.x + 0.012, sp.y - 0.05, WALL + STANDOFF / 2);
       // The moulding, and the slip inside it.
-      for (const geo of [...moulding(THREE, sp.w + 2 * SIGHT, sp.h + 2 * SIGHT, RAIL, 'walnut'), ...moulding(THREE, sp.w + 2 * SIGHT, sp.h + 2 * SIGHT, SLIP, 'brass')]) put(skin, geo, sp.x, sp.y, z0);
-      // The mat, set back in the frame, and the picture on it.
+      const [ow, oh] = [sp.w + 2 * SIGHT, sp.h + 2 * SIGHT];
+      const bold = sp.w > 2 ? 1.5 : 1.0;                              // a moulding as wide as its picture asks
+      for (const [profile, kind, beads] of RAILS) for (const geo of moulding(THREE, ow, oh, profile, bold, kind, beads)) put(skin, geo, sp.x, sp.y, z0);      // The mat, set back in the frame, and the picture on it.
       put(matMat, new THREE.PlaneGeometry(sp.w + 2 * FR.mat + 0.01, sp.h + 2 * FR.mat + 0.01), sp.x, sp.y, z0 + 0.018);
       const px = Math.max(64, Math.round(Math.min(1800, sp.w * RES)));
       const ph = Math.max(64, Math.round(px * sp.h / sp.w));
@@ -353,17 +367,16 @@ export async function build(ctx) {
       put(lipMat, new THREE.ShapeGeometry(lshape), sp.x, sp.y, z0 + 0.0205);
       // The lamp: a brass bar over the frame on a short arm, lit along its underside.
       const lampW = Math.min(fw * 0.62, 1.1);
-      const ly = sp.y + fh / 2 + FR.lamp * 0.55;
+      const ly = sp.y + sp.h / 2 + (sp.w > 2 ? 0.19 : 0.145);
       const lz = WALL + 0.19;
       const half = lampW / 2;
-      const turned = (points) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 16);
-      const end = [[0.020, 0.040], [0.0235, 0.036], [0.0235, 0.026], [0.020, 0.022], [0.020, 0.006], [0.014, 0.001], [0, 0]];
-      put(skin, dress(THREE, turned([...[...end].reverse().map(([r, y]) => [r, y - half]), ...end.map(([r, y]) => [r, half - y])]).rotateZ(Math.PI / 2), 'brass', 0, 0.2), sp.x, ly, lz);
-      put(lampLight, new THREE.PlaneGeometry(lampW * 0.94, 0.012), sp.x, ly - 0.0205, lz, Math.PI / 2);
-      // The arm: a swan neck from a rose on the wall.
-      const neck = [[ly - 0.045, WALL + 0.012], [ly - 0.045, WALL + 0.045], [ly + 0.022, WALL + 0.095], [ly + 0.044, WALL + 0.150], [ly + 0.018, lz]].map(([y, z]) => new THREE.Vector3(0, y, z));
-      put(skin, dress(THREE, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(neck), 14, 0.0062, 8), 'brass', 1), sp.x, 0, 0);
-      put(skin, dress(THREE, turned([[0, 0.020], [0.010, 0.018], [0.013, 0.012], [0.026, 0.008], [0.028, 0.003], [0.028, 0]].reverse()).rotateX(Math.PI / 2), 'brass', 1, 0.2), sp.x, ly - 0.045, WALL);
+      put(lampLight, new THREE.PlaneGeometry(lampW * 0.94, 0.026), sp.x, ly + 0.002, lz, Math.PI / 2);
+      if (cast) {
+        const at = (x, y, z, sx = 1) => new THREE.Matrix4().makeScale(sx, 1, 1).setPosition(sp.x + x, y, z);
+        stamp(cast.hood, at(0, ly, lz, lampW));
+        for (const s of [-1, 1]) stamp(cast.cap, new THREE.Matrix4().makeRotationY(s < 0 ? Math.PI : 0).setPosition(sp.x + s * half, ly, lz));
+        for (const x of lampW > 0.8 ? [-0.32 * lampW, 0.32 * lampW] : [0]) stamp(cast.arm, at(x, ly, WALL));
+      }
       if (poolMat) {
         const ph2 = Math.min(fh * 0.9, 1.6);
         put(poolMat, new THREE.PlaneGeometry(Math.min(fw * 1.5, 3.2), ph2), sp.x, ly - ph2 * (0.5 - POOL_UP), WALL + 0.003);

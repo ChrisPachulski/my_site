@@ -1,7 +1,7 @@
 # A commit plaque's mount on the helical gallery (station resume, src/world/stations/resume.js, used once per landing):
 # the marble body on the landing's inner edge, a bronze frame round its room face between two turned bronze posts with a
 # drop at the foot of each, a moulded coping with a bronze collar for the commit's node, and a moulded foot with the
-# room's violet hairline along its lip. The words are the station's two faces, 4 mm proud of the body inside the frame.
+# room's violet hairline along its lip. What carries it is the order's (room/fittings.py, corbel). The words are the station's two faces, 4 mm proud of the body inside the frame.
 #
 # Drawn where it stands on the rotunda's circle: centred on bearing 0 (north, -z), radius about 10.8 m, y from the
 # landing's top. The station turns each copy to its landing. What the frame laps of the room face, 0.061 m at its head
@@ -54,10 +54,6 @@ def build(prop):
         a, b = sorted((s * (HALF + deg(0.050)), s * (HALF - deg(0.055))))
         prop.add('bronze', kit.arc_run(shoe, a, b, step=1.0))
     prop.add('lit-violet', kit.arc(RF - 0.0665, RF - 0.0575, -HALF, HALF, FOOT - 0.020, FOOT - 0.006, step=1.0))
-    # Two consoles carry it: a scroll from under the foot back and up to the landing's slab.
-    scroll = [(10.842, -0.716), (10.842, -0.800), (10.856, -0.846), (10.892, -0.876), (10.936, -0.872), (10.966, -0.838), (10.972, -0.790), (10.996, -0.700), (11.050, -0.560), (11.130, -0.430), (11.240, -0.330), (11.340, -0.276), (11.392, -0.226), (11.392, -0.134), (10.920, -0.134), (10.920, -0.716)]
-    for s in (-1, 1):
-        prop.add('marble', kit.turn(kit.prism([(-r, y) for r, y in scroll], 0.170, bevel=0.007, axis='x'), 'y', -s * 6.2), grain='y')
     collar = kit.prof((0.075, TOP + 0.026), (0.108, TOP + 0.030), (0.108, TOP + 0.040), ('v', 0.092, TOP + 0.062), (0.080, TOP + 0.062))
     prop.add('bronze', kit.move(kit.turned(collar, 20), 0, 0, -(10.85 + 0.05)))
 

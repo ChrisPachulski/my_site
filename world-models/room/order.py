@@ -4,191 +4,30 @@
 #   capital   its Corinthian capital, 0.51 m high (1.16 of the shaft's width, as the Pantheon's)
 #   <part>-far   the same with less in it, for an eye further off than order.js FAR
 #   newel     the stair's newel, 1.2 m, panelled on its four sides
-#   post      a baluster of the stair's and the gallery's rail, 0.97 m, stretched where a step asks for it
-#   console   the scrolled bracket under the gallery, 1.25 m out from the wall
-#   finial    the pine cone on the stair's newel
 #   rosette   the flower in a vault's coffer, 1 m across (scaled where it is set): two rings of petals on sepals
 #   scroll    the console under a tread's end, 42 mm out from the string
 #   bracket   what the wall's handrail stands on: a turned rose and a bent arm, 0.2 m out
 #   knob      the turned end of that rail, along +x
 # Each has its own local frame: +z out of the wall it stands on, +y up, its back on z = 0. The shade is
 # baked per object, with the wall, the slab or the coffer it is set on in the way of the light. The room paints
-# them itself (stone, or bronze for the post, the finial, the bracket and the knob). Places are written in 16 bits,
+# them itself (stone, or bronze for the bracket and the knob). The rest of what is carved or cast is fittings.py's.
+# Places are written in 16 bits,
 # normals and shade in 8 (write_small), so a part's node carries its size: order.js takes it from there.
 #
 #   node scripts/build-world-models.mjs room/order
-import json
 import math
 import os
-import re
-import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bmesh                                                 # noqa: E402
-import bpy                                                   # noqa: E402
 import _kit as kit                                           # noqa: E402  (the kit as order.py was written for it)
+from _carve import Parts, bezier, boss, leaf, petals, profile, put, roof_at, sheet, sized, spiral, spun, tube, wall_at, wrapped, write_small  # noqa: E402
 from mathutils import Matrix, Vector                         # noqa: E402
 
 D = 0.44                                                     # the shaft's width: every size of the capital is a share of it
 CAP = 0.51                                                   # its height
 TAU = math.tau
-
-
-def sheet(at, nu, nv, front=(0, 0.2, 1), closed=False):
-    """A grid of quads through at(i, j), i in 0..nu, j in 0..nv; its faces look toward front."""
-    bm = bmesh.new()
-    cols = nu if closed else nu + 1
-    rows = [[bm.verts.new(at(i, j)) for i in range(cols)] for j in range(nv + 1)]
-    for j in range(nv):
-        for i in range(nu):
-            k = (i + 1) % cols
-            bm.faces.new((rows[j][i], rows[j][k], rows[j + 1][k], rows[j + 1][i]))
-    bm.normal_update()
-    if front and sum((f.normal.dot(Vector(front)) * f.calc_area() for f in bm.faces), 0.0) < 0:
-        bmesh.ops.reverse_faces(bm, faces=bm.faces)
-    return bm
-
-
-LOBE = ((0.0, 0.0), (0.24, 0.72), (0.60, 1.0), (0.88, 0.55))   # up one lobe of a leaf's edge: where, and how full it is
-
-
-def leaf(height, width, lean, curl, lobes=4, turn=5, sweep=205, base=0.0, tip=0.62, fine=True):
-    """An acanthus leaf: a midrib and pipes fanned from the foot, lobes parted by drilled eyes along both edges,
-    the tip rolled out and down. height to the bend, width half the leaf's, lean how far the bend stands off the bell."""
-    across = (0.0, 0.11, 0.24, 0.38, 0.55, 0.80, 1.0) if fine else (0.0, 0.35, 0.60, 1.0)      # from the midrib to the edge: rib, hollow, pipe, hollow (the eyes), lobe, edge
-    lift = (1.0, -0.6, 0.7, -0.7, 0.5, 0.25, -0.45) if fine else (0.8, -0.6, 0.5, -0.4)
-    last = len(across) - 1
-    spine = []
-    for n in range(lobes):
-        for part, full in LOBE if fine else LOBE[::2]:
-            t = (n + part) / lobes
-            spine.append((height * t, base + lean * t ** 2.2, math.atan2(2.2 * lean * t ** 1.2, height), t, full, 0.0))
-    slope = math.atan2(2.2 * lean, height)
-    y, z = height, base + lean
-    spine.append((y, z, slope, 1.0, 0.3, 0.0))
-    for j in range(1, turn + 1):
-        mid = slope + math.radians(sweep) * (j - 0.5) / turn
-        step = curl * math.radians(sweep) / turn * (1 - 0.12 * j)
-        y, z = y + step * math.cos(mid), z + step * math.sin(mid)
-        spine.append((y, z, slope + math.radians(sweep) * j / turn, 1.0, float(j % 2), j / turn))
-
-    def at(i, j):
-        y, z, a, t, full, rolled = spine[j]
-        k = abs(i - last)
-        u = across[k] * (1 if i > last else -1)
-        w = width * (0.60 + 0.46 * math.sin(math.pi * min(1.0, 0.08 + t * 0.80))) * (1 - (1 - tip) * rolled ** 1.4)
-        if k > last - 2:
-            w *= 0.98 if t < 0.05 else (0.74 + 0.34 * full if rolled == 0 else 0.94 + 0.08 * full)
-        fade = (0.35 + 0.65 * min(1.0, t * 2.2)) * (1 - 0.85 * rolled)
-        n = width * 0.135 * lift[k] * fade - width * 0.26 * u * u * (1 - 0.5 * rolled)
-        if fine and k == 4 and full == 0 and 0.05 < t and rolled == 0:
-            n -= width * 0.16                                # the eye between two lobes, drilled back into the leaf
-        if k == last and rolled == 0:
-            n += width * 0.12 * full
-        rise = height * 0.080 * u * u * (0.3 + 0.7 * full) * (1 - rolled) * (1 if t < 1 else 0.2)
-        return (u * w, y + rise - n * math.sin(a), z + n * math.cos(a))
-    return sheet(at, 2 * last, len(spine) - 1)
-
-
-def tube(points, across, half_w, half_t, taper=None):
-    """A rectangular band along points, half_w wide along across, half_t thick in the plane of its run."""
-    across = Vector(across).normalized()
-    pts = [Vector(p) for p in points]
-    k = len(pts)
-    rings = []
-    for i, p in enumerate(pts):
-        run = (pts[min(k - 1, i + 1)] - pts[max(0, i - 1)]).normalized()
-        out = run.cross(across).normalized()
-        f = taper(i / (k - 1)) if taper else 1.0
-        rings.append([p + across * (half_w * f * sx) + out * (half_t * f * sy) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
-    bm = sheet(lambda i, j: rings[j][i], 4, k - 1, front=None, closed=True)
-    bmesh.ops.contextual_create(bm, geom=[e for e in bm.edges if e.is_boundary and e.verts[0].co in rings[-1]])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return bm
-
-
-def spiral(cx, cy, r0, r1, a0, a1, n):
-    """Points (x, y) of a spiral about (cx, cy), radius r0 to r1 while the angle runs a0 to a1 (degrees)."""
-    return [(cx + (r0 + (r1 - r0) * i / n) * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
-             cy + (r0 + (r1 - r0) * i / n) * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
-
-
-def bezier(p0, p1, p2, p3, n):
-    return [tuple(sum(c * p[k] for c, p in zip(((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3), (p0, p1, p2, p3))) for k in range(len(p0)))
-            for t in (i / n for i in range(n + 1))]
-
-
-def put(bm, x=0.0, y=0.0, z=0.0, turn=0.0):
-    bm.transform(Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, 'Y'))
-    return bm
-
-
-def petals(count, turn, line, spread):
-    """A ring of petals about +z, each two facets wide, parted from the next by a gap: line is (radius, height) from its root to its tip,
-    spread the share of its slice it fills at each, its middle a groove and its tip round."""
-    bm = bmesh.new()
-    slice_ = math.pi / count
-    for k in range(count):
-        rows = []
-        for j, ((r, z), s) in enumerate(zip(line, spread)):
-            row = []
-            for side in (-1, 0, 1):
-                a = TAU * k / count + turn + side * slice_ * s
-                far = r * (1.10 if side == 0 and j == len(line) - 1 else 1.0)
-                row.append(bm.verts.new((far * math.sin(a), far * math.cos(a), z - (0.075 * min(1.0, 2.4 * r) if side == 0 else 0.0))))
-            rows.append(row)
-        for lo, hi in zip(rows, rows[1:]):
-            for i in (0, 1):
-                bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
-    bm.normal_update()
-    if sum(f.normal.z * f.calc_area() for f in bm.faces) < 0:
-        bmesh.ops.reverse_faces(bm, faces=bm.faces)
-    return bm
-
-
-def boss(rings, seg):
-    """A knob about +z: (radius, height) from its foot to its crown."""
-    bm = sheet(lambda i, j: (rings[j][0] * math.sin(TAU * i / seg), rings[j][0] * math.cos(TAU * i / seg), rings[j][1]), seg, len(rings) - 1, front=(0, 0, 1), closed=True)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
-    return bm
-
-
-def sized(bm, k, depth=None):
-    bm.transform(Matrix.Diagonal((k, k, depth if depth is not None else k, 1)))
-    return bm
-
-
-def profile(text):
-    """order.js's notation, in millimetres: 'o y l o y h o y b o y'. Gives back points (o, y) in metres."""
-    words = re.findall(r'([lhvb]?)(-?[\d.]+) (-?[\d.]+)', text)
-    pts = []
-
-    def quarter(kind, a, b):
-        for i in range(1, 4):
-            t = i / 3 * math.pi / 2
-            s, c = math.sin(t), 1 - math.cos(t)
-            u, v = (s, c) if kind == 'h' else (c, s)
-            pts.append((a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * v))
-    for kind, o, y in words:
-        p = (float(o) / 1000, float(y) / 1000)
-        if kind in ('', 'l'):
-            pts.append(p)
-        elif kind == 'b':
-            a = pts[-1]
-            mid = (a[0] + p[0], (a[1] + p[1]) / 2)
-            quarter('h', a, mid)
-            quarter('v', mid, (a[0], p[1]))
-        else:
-            quarter(kind, pts[-1], p)
-    return pts
-
-
-def wrapped(prop, text, half, y, front=0.0, back=-0.6, k=1.0):
-    """A profile round the front and the two sides of a post half wide each way, standing on y."""
-    pts = profile(text)
-    ring = [(-1, 0), (-1, 1), (1, 1), (1, 0)]
-    prop.add_sheet('stone-trim', sheet(lambda i, j: (ring[i][0] * (half + pts[j][0] * k), y + pts[j][1] * k, front + pts[j][0] * k if ring[i][1] else back), 3, len(pts) - 1), smooth=40)
 
 
 PEDESTAL = '120 0 l120 12 l120 95 l112 100 b8 122 v94 134 h78 158 l78 330 l86 334 h108 366 l115 368 l115 402 l100 420 l-100 420'
@@ -260,12 +99,12 @@ def capital(prop, fine=True):
         for s in range(3):
             prop.add_sheet(stone, sheet(lambda i, k, s=s, ring=ring: ring[k][s + i], 1, 1, front=((-1, 0, 0), (0, 0, 1), (1, 0, 0))[s]))
     for x in (-0.111, 0.111):                                # the lower ring: two in front, one on each return
-        prop.add_sheet(stone, put(leaf(0.146, 0.106, 0.034, 0.033, fine=fine), x, 0.0, 0.006))
+        prop.add_sheet(stone, put(leaf(0.146, 0.106, 0.036, 0.035, lobes=6 if fine else 4, fine=fine), x, 0.0, 0.006), smooth=78)
     for s in (-1, 1):
-        prop.add_sheet(stone, put(leaf(0.148, 0.062, 0.030, 0.026, lobes=3, turn=3, fine=False), s * (half + 0.002), 0.0, -0.045, s * 90), front=(s, 0, 0))
-    prop.add_sheet(stone, put(leaf(0.280, 0.098, 0.040, 0.036, lobes=5, fine=fine), 0.0, 0.0, -0.004))
+        prop.add_sheet(stone, put(leaf(0.148, 0.066, 0.028, 0.026, lobes=4 if fine else 3, turn=4 if fine else 3, fine=fine), s * (half + 0.002), 0.0, -0.045, s * 90), front=(s, 0, 0), smooth=78)
+    prop.add_sheet(stone, put(leaf(0.280, 0.098, 0.042, 0.038, lobes=6 if fine else 5, fine=fine), 0.0, 0.0, -0.004), smooth=78)
     for s in (-1, 1):                                        # the upper ring's corner leaves, turned to the corner
-        prop.add_sheet(stone, put(leaf(0.284, 0.090, 0.052, 0.034, lobes=5, fine=fine), s * (half - 0.008), 0.0, -0.010, s * 40), front=(s, 0, 1))
+        prop.add_sheet(stone, put(leaf(0.284, 0.090, 0.052, 0.036, lobes=6 if fine else 5, fine=fine), s * (half - 0.008), 0.0, -0.010, s * 40), front=(s, 0, 1), smooth=78)
         # the corner volute: up from the stem between the leaves, out to the abacus's horn and round, its eye standing out
         a = math.radians(38)
         way = Vector((-s * math.sin(a), 0, math.cos(a)))
@@ -319,71 +158,8 @@ def capital(prop, fine=True):
         return (x * k, y, z + (o if z > 0 else 0))
     prop.add_sheet(stone, sheet(edge, len(plan) - 1, len(steps) - 1), smooth=40)
     prop.add_sheet(stone, sheet(lambda i, j: (plan[i][0] * 0.90, 0.440, (plan[i][1] - 0.030 if j else -0.10)), len(plan) - 1, 1, front=(0, -1, 0)), front=(0, -1, 0))
-    for bm in (petals(8, 0.0, ((0.12, 0.10), (0.36, 0.34), (0.50, 0.20)), (0.9, 0.92, 0.55)), boss(((0.17, 0.18), (0.13, 0.42), (0.0, 0.50)), 6)):
-        prop.add_sheet(stone, put(sized(bm, 0.105, 0.085), 0.0, 0.474, 0.034))
-
-
-def console(prop):
-    stone = 'stone-trim'
-    half = 0.075
-    wall, nose = (0.155, -0.292, 0.158), (1.125, -0.128, 0.088)  # the two scrolls: out from the wall, down, radius
-    under = bezier((wall[0] + 0.062, wall[1] - 0.146), (0.52, -0.40), (0.72, -0.13), (nose[0] - 0.02, nose[1] - nose[2] + 0.002), 9)
-    front = spiral(nose[0], nose[1], nose[2], nose[2], -90, 90, 6)
-    back = spiral(wall[0], wall[1], wall[2], wall[2], -168, -72, 4)
-    bottom = [(0.0, wall[1] - 0.04)] + back + under[1:] + front[1:]
-    n = len(bottom)
-    top = [(max(0.0, min(z, 1.2)), -0.038) for z, _ in bottom]
-    prop.add_sheet(stone, sheet(lambda i, j: ((half if i else -half), bottom[j][1], bottom[j][0]), 1, n - 1, front=(0, -1, 0.3)))
-    for s in (-1, 1):
-        prop.add_sheet(stone, sheet(lambda i, j, s=s: (s * half, (top if i else bottom)[j][1], (top if i else bottom)[j][0]), 1, n - 1, front=(s, 0, 0)), front=(s, 0, 0))
-        # the scrolls and the rib that joins them, standing off each cheek
-        line = spiral(wall[0], wall[1], 0.030, wall[2] - 0.014, 250 - 430, 285, 13) + [(z, y + 0.016) for z, y in under[2:-1:2]] + spiral(nose[0], nose[1], nose[2] - 0.012, 0.022, -90, 300, 10)
-        prop.add(stone, tube([(s * (half + 0.004), y, z) for z, y in line], (1, 0, 0), 0.011, 0.011))
-    prop.add(stone, kit.block(-half - 0.024, half + 0.024, -0.040, 0.004, -0.01, 1.235, bevel=0))
-    prop.add(stone, kit.block(-half - 0.012, half + 0.012, -0.056, -0.038, -0.01, 1.222, bevel=0))
-    # the leaf along its underside, foot at the wall's scroll, lobed, its tip curled under the nose
-    run = [back[-1]] + under
-    k = len(run) - 1
-
-    def at(i, j):
-        z, y = run[j]
-        z0, y0 = run[max(0, j - 1)]
-        z1, y1 = run[min(k, j + 1)]
-        a = math.atan2(y1 - y0, z1 - z0)
-        t = j / k
-        u = 2 * i / 8 - 1
-        lobe = j % 2 == 0
-        w = half * (0.60 + 0.62 * math.sin(math.pi * min(1, 0.15 + t * 0.8))) * (1 + abs(u) ** 3 * (0.10 if lobe else -0.24))
-        off = 0.014 + 0.007 * (1 if i % 4 == 0 else -1) + 0.018 * (1 - u * u) + 0.034 * max(0.0, t - 0.7) / 0.3 - (0.0 if lobe or abs(u) < 0.6 else 0.012)
-        return (u * w, y - off * math.cos(a), z + off * math.sin(a))
-    prop.add_sheet(stone, sheet(at, 8, k, front=(0, -1, 0)), front=(0, -1, 0))
-    for s in (-1, 1):                                        # the scrolls' eyes
-        for (z, y, r) in ((wall[0], wall[1], 0.030), (nose[0], nose[1], 0.022)):
-            prop.add_sheet(stone, put(sized(boss(((1.0, 0.0), (0.8, 0.5), (0.0, 0.7)), 8), r), s * (half - 0.002), y, z, s * 90), front=(s, 0, 0))
-
-
-def finial(prop):
-    stone = 'stone-trim'
-    prop.add(stone, kit.lathe([(0.0, 0.0), (0.085, 0.0), (0.085, 0.022), (0.070, 0.030), (0.050, 0.046), (0.034, 0.070), (0.046, 0.084), (0.052, 0.094), (0.046, 0.104), (0.030, 0.110), (0.0, 0.110)], 20))
-    rows, cols = 16, 20
-
-    def at(i, j):                                            # tiers of scales, each lip standing over the tier under it
-        tier, lip = j // 2, j % 2
-        t = min(1.0, (tier + (0.72 if lip else 0.0)) / (rows / 2))
-        r = 0.080 * math.sin(math.pi * (0.16 + 0.84 * t) ** 0.82) ** 0.75 if j < rows else 0.002
-        point = (i + tier) % 2 == 0
-        a = TAU * i / cols
-        out = r * ((1.02 if point else 0.84) if lip else 0.90)
-        return (out * math.sin(a), 0.104 + 0.205 * t + (0.012 if lip and point else 0.0), out * math.cos(a))
-    cone = sheet(at, cols, rows, front=None, closed=True)
-    bmesh.ops.recalc_face_normals(cone, faces=cone.faces)
-    prop.add(stone, cone, smooth=72)
-
-
-def post(prop):
-    rings = [(0.0, 0.0), (0.026, 0.0), (0.026, 0.045), (0.013, 0.07), (0.019, 0.47), (0.012, 0.87), (0.022, 0.9), (0.022, 0.97)]
-    prop.add('stone-trim', kit.lathe(rings, 5), smooth=60)
-    prop.add('stone-trim', kit.block(-0.036, 0.036, 0.0, 0.014, -0.036, 0.036, bevel=0))
+    for bm in (petals(8, 0.0, ((0.12, 0.16), (0.34, 0.34), (0.50, 0.16)), (0.96, 0.98, 0.66)), boss(((0.17, 0.18), (0.13, 0.42), (0.0, 0.50)), 6)):
+        prop.add_sheet(stone, put(sized(bm, 0.135, 0.100), 0.0, 0.472, 0.034))
 
 
 def rosette(prop):
@@ -430,29 +206,6 @@ def scroll(prop):
     prop.add(stone, tube([(x, y, deep + 0.002) for x, y in roll + over[1:-1] + tail], (0, 0, 1), 0.0068, 0.0046), smooth=40)
     for x, y, r in ((big[0], big[1], 0.0105), (small[0], small[1], 0.006)):
         prop.add_sheet(stone, put(sized(boss(((1.0, 0.0), (0.8, 0.9), (0.0, 1.1)), 7), r), x, y, deep - 0.001))
-    # a leaf laid along its belly
-    belly = line[4:-4]
-    k = len(belly) - 1
-
-    def laid(i, j):
-        x, y = belly[j]
-        x0, y0 = belly[max(0, j - 1)]
-        x1, y1 = belly[min(k, j + 1)]
-        run = Vector((x1 - x0, y1 - y0, 0)).normalized()
-        out = Vector((run.y, -run.x, 0))
-        t = j / k
-        u = i / 2 - 1
-        w = 0.5 * deep * (0.5 + 0.55 * math.sin(math.pi * (0.1 + 0.85 * t))) * (1 + (0.12 if j % 2 else -0.22) * abs(u))
-        lift = 0.0035 + 0.0035 * (1 if i % 2 == 0 else -1) * (0.4 if abs(u) == 1 else 1) + 0.004 * (1 - u * u)
-        return (x + out.x * lift, y + out.y * lift, 0.5 * deep + u * w)
-    prop.add_sheet(stone, sheet(laid, 4, k, front=(0, -1, 0)), front=(0, -1, 0))
-
-
-def spun(rings, seg):
-    """(radius, z) turned about +z."""
-    bm = kit.lathe([(r, z) for r, z in rings], seg)
-    bm.transform(Matrix.Rotation(math.radians(90), 4, 'X'))
-    return bm
 
 
 def bracket(prop):
@@ -485,94 +238,8 @@ def knob(prop):
     prop.add('stone-trim', bm, smooth=45)
 
 
-class Parts(kit.Prop):
-    """kit.Prop with several objects: each made, shaded and named on its own, all written together."""
-
-    def add_sheet(self, material, bm, front=(0, 0, 1), smooth=50.0):
-        """An open sheet, whose faces keep the side they were made to look to."""
-        self.add(material, bm, smooth)
-        mesh = self.pieces[-1].data
-        look = Vector(front)
-        if sum(p.normal.dot(look) * p.area for p in mesh.polygons) < 0:
-            mesh.flip_normals()
-
-    def part(self, name, build, **shade):
-        self.pieces = []
-        build(self)
-        self.shade_in(ground=False, floor=0, **{'least': 0.16, 'bend': 1.25, **shade})
-        obs = self.pieces
-        if len(obs) > 1:
-            with bpy.context.temp_override(active_object=obs[0], selected_editable_objects=obs, selected_objects=obs, object=obs[0]):
-                bpy.ops.object.join()
-        ob = obs[0]
-        ob.data.transform(kit.TO_BLENDER)
-        ob.name = ob.data.name = name
-        tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
-        print('PART', name, tris, flush=True)
-        return ob, tris
-
-
-def write_small(obs, path):
-    """Every part as one primitive: places in 16 bits over the part's own half extent (the node's scale), normals and shade in 8, each
-    corner that is the same in all three written once."""
-    data, views, accessors, meshes, nodes = bytearray(), [], [], [], []
-
-    def view(raw, target, stride=None):
-        while len(data) % 4:
-            data.append(0)
-        views.append({'buffer': 0, 'byteOffset': len(data), 'byteLength': len(raw), 'target': target, **({'byteStride': stride} if stride else {})})
-        data.extend(raw)
-        return len(views) - 1
-    for ob in obs:
-        mesh = ob.data
-        mesh.calc_loop_triangles()
-        back = kit.TO_BLENDER.inverted()
-        turn = back.to_3x3()
-        places = [back @ v.co for v in mesh.vertices]
-        size = max(max(abs(c) for c in p) for p in places)
-        shade = mesh.color_attributes[kit.SHADE].data
-        seen, corners, index = {}, [], []
-        for tri in mesh.loop_triangles:
-            for loop in tri.loops:
-                n = turn @ mesh.corner_normals[loop].vector
-                key = (*(round(c / size * 32767) for c in places[mesh.loops[loop].vertex_index]), *(round(c * 127) for c in n), min(255, round(shade[loop].color[0] * 255)))
-                if key not in seen:
-                    seen[key] = len(corners)
-                    corners.append(key)
-                index.append(seen[key])
-        places, normals, shades = (view(b''.join(raw), 34962, stride) for raw, stride in (               # apart: they gzip a third smaller
-            ((struct.pack('<hhhxx', *c[:3]) for c in corners), 8), ((struct.pack('<bbbx', *c[3:6]) for c in corners), 4), ((struct.pack('<BBBB', c[6], c[6], c[6], 255) for c in corners), 4)))
-        lo, hi = [[f(c[i] for c in corners) for i in range(3)] for f in (min, max)]
-        first = len(accessors)
-        accessors.extend([
-            {'bufferView': places, 'componentType': 5122, 'count': len(corners), 'type': 'VEC3', 'min': lo, 'max': hi},
-            {'bufferView': normals, 'componentType': 5120, 'normalized': True, 'count': len(corners), 'type': 'VEC3'},
-            {'bufferView': shades, 'componentType': 5121, 'normalized': True, 'count': len(corners), 'type': 'VEC4'},
-            {'bufferView': view(struct.pack('<%dH' % len(index), *index), 34963), 'componentType': 5123, 'count': len(index), 'type': 'SCALAR'}])
-        meshes.append({'name': ob.name, 'primitives': [{'attributes': {'POSITION': first, 'NORMAL': first + 1, 'COLOR_0': first + 2}, 'indices': first + 3, 'material': 0}]})
-        nodes.append({'name': ob.name, 'mesh': len(meshes) - 1, 'scale': [size / 32767] * 3})
-    while len(data) % 4:
-        data.append(0)
-    doc = {'asset': {'version': '2.0', 'generator': 'world-models/room/order.py'}, 'extensionsUsed': ['KHR_mesh_quantization'], 'extensionsRequired': ['KHR_mesh_quantization'], 'scene': 0,
-           'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes, 'materials': [{'name': 'stone-trim', 'doubleSided': True}], 'accessors': accessors, 'bufferViews': views,
-           'buffers': [{'byteLength': len(data)}]}
-    text = json.dumps(doc, separators=(',', ':')).encode()
-    text += b' ' * (-len(text) % 4)
-    with open(path, 'wb') as f:
-        f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(text) + len(data)) + struct.pack('<II', len(text), 0x4E4F534A) + text + struct.pack('<II', len(data), 0x004E4942) + data)
-    print('WROTE', os.path.basename(path), os.path.getsize(path), flush=True)
-
-
-def wall_at(z, r=2.0):
-    return ((-r, -r, z), (r, -r, z), (r, r, z), (-r, r, z))
-
-
-def roof_at(y, r=2.0):
-    return ((-r, y, -r), (r, y, -r), (r, y, r), (-r, y, r))
-
-
 args = kit.arguments()
-CAPITAL = {'rays': 72, 'reach': 0.15, 'least': 0.24, 'against': (wall_at(-0.12), ((-2, 0.512, -1), (2, 0.512, -1), (2, 0.512, -0.02), (-2, 0.512, -0.02)), ((-0.22, 0, -0.1), (0.22, 0, -0.1), (0.22, 0, 0), (-0.22, 0, 0)))}
+CAPITAL = {'crease': 0.03, 'rays': 80, 'reach': 0.17, 'warm': 0.96, 'least': 0.26, 'bend': 1.35, 'against': (wall_at(-0.12), ((-2, 0.512, -1), (2, 0.512, -1), (2, 0.512, -0.02), (-2, 0.512, -0.02)), ((-0.22, 0, -0.1), (0.22, 0, -0.1), (0.22, 0, 0), (-0.22, 0, 0)))}
 prop = Parts('order', ['stone-trim'], 12000)
 made = {name: prop.part(name, build, **shade) for name, build, shade in (
     ('pilaster', pilaster, {'rays': 48, 'reach': 0.15, 'against': (wall_at(-0.12, 5.0),)}),
@@ -581,18 +248,15 @@ made = {name: prop.part(name, build, **shade) for name, build, shade in (
     ('capital-far', lambda p: capital(p, fine=False), CAPITAL),
     ('rosette-far', rosette_far, {'rays': 64, 'reach': 0.45, 'against': (wall_at(-0.002),)}),
     ('newel', newel, {'rays': 32, 'reach': 0.14, 'least': 0.35, 'bend': 1.0}),
-    ('post', post, {'rays': 48, 'reach': 0.12, 'least': 0.35, 'bend': 1.0}),
-    ('console', console, {'rays': 64, 'reach': 0.34, 'least': 0.28, 'against': (wall_at(-0.001), roof_at(0.006))}),
-    ('finial', finial, {'rays': 32, 'reach': 0.08, 'least': 0.35, 'bend': 1.0}),
     ('rosette', rosette, {'rays': 64, 'reach': 0.45, 'least': 0.24, 'against': (wall_at(-0.002),)}),
-    ('scroll', scroll, {'rays': 48, 'reach': 0.05, 'against': (wall_at(-0.001), roof_at(0.002))}),
-    ('bracket', bracket, {'rays': 40, 'reach': 0.08, 'least': 0.30, 'bend': 1.0, 'against': (wall_at(-0.001),)}),
-    ('knob', knob, {'rays': 32, 'reach': 0.05, 'least': 0.35, 'bend': 1.0}),
+    ('scroll', scroll, {'crease': 0.012, 'rays': 48, 'reach': 0.05, 'against': (wall_at(-0.001), roof_at(0.002))}),
+    ('bracket', bracket, {'metal': True, 'rays': 40, 'reach': 0.08, 'least': 0.30, 'bend': 1.0, 'against': (wall_at(-0.001),)}),
+    ('knob', knob, {'metal': True, 'rays': 32, 'reach': 0.05, 'least': 0.35, 'bend': 1.0}),
 )}
-write_small([ob for ob, _ in made.values()], args['out'] or os.path.join(kit.ROOT, 'public', 'world', 'models', 'order.glb'))
+write_small([ob for ob, _ in made.values()], args['out'] or os.path.join(kit.ROOT, 'public', 'world', 'models', 'order.glb'), 'order.py')
 if args['preview']:
-    views = {'pilaster': ((0.45, 0.9, 1.6), (0, 0.5, 0), 34), 'capital': ((0.35, 0.02, 1.05), (0, 0.25, 0), 34), 'capital-far': ((0.35, 0.02, 1.05), (0, 0.25, 0), 34), 'rosette-far': ((0.5, 0.3, 1.9), (0, 0, 0), 36), 'newel': ((0.9, 1.3, 1.5), (0, 0.6, 0), 44), 'post': ((0.4, 0.8, 1.6), (0, 0.48, 0), 40), 'console': ((0.9, -0.75, 1.9), (0, -0.2, 0.55), 40),
-             'finial': ((0.3, 0.35, 0.75), (0, 0.15, 0), 32), 'rosette': ((0.5, 0.3, 1.9), (0, 0, 0), 36), 'scroll': ((0.17, -0.12, 0.34), (0.074, -0.045, 0), 34),
+    views = {'pilaster': ((0.45, 0.9, 1.6), (0, 0.5, 0), 34), 'capital': ((0.35, 0.02, 1.05), (0, 0.25, 0), 34), 'capital-far': ((0.35, 0.02, 1.05), (0, 0.25, 0), 34), 'rosette-far': ((0.5, 0.3, 1.9), (0, 0, 0), 36), 'newel': ((0.9, 1.3, 1.5), (0, 0.6, 0), 44),
+             'rosette': ((0.5, 0.3, 1.9), (0, 0, 0), 36), 'scroll': ((0.17, -0.12, 0.34), (0.074, -0.045, 0), 34),
              'bracket': ((0.32, 0.02, 0.46), (0, -0.04, 0.1), 34), 'knob': ((0.16, 0.10, 0.26), (0.03, 0, 0), 34)}
     for name, view in views.items():
         for other, (ob, _) in made.items():

@@ -815,6 +815,7 @@ export async function build(ctx) {
   stele.add(altar?.main ?? await blocks(ctx, 'marble', [[sw, sh, sd]]));
   if (altar) stele.add(altar.front);
   contact(ctx, stele, [[0, 0, sw + 0.18, sd + 0.18]], { out: 0.45 });
+  if (altar) contact(ctx, stele, [[-sw / 2 + 0.045, 0, 0.075, 0.47], [sw / 2 - 0.045, 0, 0.075, 0.47]], { y: 0.9605, out: 0.07 });      // the bolsters' own, on their beds
   stele.updateMatrixWorld(true);
   const sc = stele.localToWorld(new THREE.Vector3(0, sh / 2, sd / 2 + 0.002)).toArray();
   const sres = needRes(rig, cams, sc, [0.6 - stele.position.x, 0, 3.0 - stele.position.z]);  // it looks at (0.6, 0, 3.0)

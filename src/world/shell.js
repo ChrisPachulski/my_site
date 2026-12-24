@@ -10,7 +10,7 @@
 import { THREE, stone, lit, bar, canvasTex, alpha, bearing, sign, mix } from './rig.js';
 import { Acc, cofferedDome, LINTELS, cutText, friezeTexture } from './pantheon.js';
 import { dress, windows } from './order.js';
-import { Stone, fine } from './mould.js';
+import { Stone, around, fine, patched } from './mould.js';
 import { bronze } from './bronze.js';
 import { marble } from './marble.js';
 
@@ -76,6 +76,11 @@ export function stairSoffit(b) {
   const s = ROOM.stair;
   return Math.max(0, ((b - s.from) / (s.to - s.from)) * ROOM.gallery.first - s.waist);
 }
+
+// Where across the flight a worn tread is cut, its nosing (order.js) at the same places, or light comes in between the two.
+export const TROD = [0.07, 0.46, 0.75, 1.0, 1.25, 1.54, 2.0];
+// How far a tread is worn down, in metres, d from the flight's open edge: a hollow where feet go, a little different on each.
+export const treadWear = (k, d) => (0.022 + 0.006 * Math.sin(k * 2.4)) * Math.exp(-(((d - 1.0 - 0.08 * Math.sin(k * 1.7)) / 0.42) ** 2));
 
 // The gallery's inner edge at a bearing: the landings step out into the room, the ramps run
 // narrower. The first landing's stair side does not taper: the flight arrives there at full width.
@@ -467,21 +472,44 @@ export function buildShell(ctx) {
   const rise = G.first / S.steps;
   const lineY = (b) => ((b - S.from) / (S.to - S.from)) * G.first;  // the pitch line, through each step's inner corner
   const flight = new Acc();
+  const steps = new Stone();
   const [r0, r1] = [S.edge, S.outer];
+  // The treads are worn hollow where feet go (treadWear) and pale there, with the dirt left along the wall, the string and the riser; a riser
+  // is darkest close under the nosing over it.
+  const across = [0, ...TROD, r1 - r0];
+  const step = (line, up, shade) => {
+    for (let i = 1; i < line.length; i += 1) {
+      for (let j = 1; j < across.length; j += 1) {
+        const four = [[i - 1, j - 1], [i, j - 1], [i, j], [i - 1, j]];
+        steps.face(four.map(([p, q]) => line[p](r0 + across[q])), four.map(() => up), four.map(([p, q]) => shade(p, across[q])));
+      }
+    }
+  };
+  const trod = (d) => Math.exp(-(((d - 1.02) / 0.5) ** 2));
+  const ends = (d) => 1 - 0.42 * Math.exp(-(r1 - r0 - d) / 0.09) - 0.16 * Math.exp(-d / 0.10);
   for (let k = 0; k < S.steps; k += 1) {
     const a = S.from + k * treadArc;
     const b = a + treadArc;
     const y = (k + 1) * rise;
     const [sa, sb] = [stairSoffit(a), stairSoffit(b)];
-    flight.quad(at(a, r0, y), at(b, r0, y), at(b, r1, y), at(a, r1, y), [1, 1, 0.8, 0.8]);                                                      // the tread; its nosing is order.js's
-    flight.quad(at(a, r1, y - rise), at(a, r0, y - rise), at(a, r0, y - 0.05), at(a, r1, y - 0.05), [0.72, 0.8, 0.5, 0.42]);             // the riser
+    steps.tint = [1, 0.985, 0.955];
+    step([0, 0.6, 1].map((t) => (r) => at(a + t * treadArc, r, y - treadWear(k, r - r0) * (1 - 0.5 * t * t))), [0, 1, 0], (i, d) => ends(d) * [0.62 + 0.44 * trod(d), 0.56 + 0.44 * trod(d), 0.28 + 0.10 * trod(d)][i]);      // the tread; its nosing is order.js's
+    steps.tint = [1, 0.96, 0.90];
+    step([-0.03, 0.035, rise - 0.075, rise - 0.045].map((h) => (r) => at(a, r, y - rise + h)), around(a + 90, 0, 0, 1), (i, d) => ends(d) * [0.36, 0.74, 0.52, 0.16][i]);             // the riser
     flight.quad(at(a, r0, sa), at(b, r0, sb), at(b, r0, y), at(a, r0, y), [0.8, 0.8, 0.96, 0.96]);                                              // the string, cut to the step
     if (sb > 0) flight.quad(at(a, r1, sa), at(b, r1, sb), at(b, r0, sb), at(a, r0, sa), [0.34, 0.34, 0.5, 0.5]);                                // the soffit
   }
   // The flight's head, from its soffit up to the landing's underside, so the slab and the flight
   // meet as one piece seen from below.
   flight.quad(at(S.to, r0, stairSoffit(S.to)), at(S.to, r1, stairSoffit(S.to)), at(S.to, r1, G.first - G.thick), at(S.to, r0, G.first - G.thick), [0.6, 0.6, 0.7, 0.7]);
-  parts.stair.add(flight.mesh(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain }), 'flight'));
+  for (const key of ['pos', 'nor', 'col']) for (const v of steps[key]) flight[key].push(v);
+  // three softens a shadow's edge by turning its five reads by a noise that changes with each pixel; over a wide flat tread half in the
+  // gallery's shade that shows as a weave. Here the five keep still.
+  const flightMat = patched(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain, finish: 'marble', rough: 0.74, amp: 0.7 }), 'still', (shader) => {
+    const calm = THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.7');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', () => calm);
+  });
+  parts.stair.add(flight.mesh(flightMat, 'flight'));
   // One hairline on the string's foot moulding, under the scrolls and clear of them, from where the
   // soffit leaves the floor to the landing's own line.
   {
@@ -550,8 +578,7 @@ export function buildShell(ctx) {
   // the card's.
   const shadows = (m) => {
     if (!m.isMesh) return;
-    const solid = !m.material.transparent && !m.material.isMeshBasicMaterial;
-    m.castShadow = day && (solid || !!m.userData.shade);
+    const solid = !m.material.transparent && !m.material.isMeshBasicMaterial;    m.castShadow = day && (solid || !!m.userData.shade);
     m.receiveShadow = solid;
   };
   dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat, shaft: shaftMat, reveal: revealMat, sill: floorMat }, shadows, mode);

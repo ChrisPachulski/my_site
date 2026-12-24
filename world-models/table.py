@@ -38,6 +38,10 @@ def build(prop):
         for x in (-LEG_X, 0, LEG_X):
             prop.add('bronze', kit.boss(0.017, 0.010, (x, (foot + low) / 2, s * (D / 2 - 0.045)), 'z' if s > 0 else '-z', n=12, waist=1))
 
+    for sx in (-1, 1):                                       # the pegs that hold the cross boards on, sawn off flush
+        for z in (-0.40, -0.25, -0.09, 0.09, 0.25, 0.40):
+            prop.add('walnut', kit.move(kit.lathe([(0, -0.002), (0.0068, -0.002), (0.0068, 0.0006), (0, 0.0009)], 8), sx * (BED_W / 2 + 0.026), RIM, z), grain='y')
+
     # The straps: a plate over each corner, turned down both edges, three nails.
     for sx in (-1, 1):
         for sz in (-1, 1):
@@ -58,7 +62,9 @@ def build(prop):
     sole = [(-0.335, -0.004), (-0.300, 0.014), (0.300, 0.014), (0.335, -0.004)]
     for s in (-1, 1):
         x = s * LEG_X
-        prop.add('oak', kit.move(kit.prism(post + [(-z, y) for z, y in reversed(post)], 0.052, bevel=0.005, axis='x'), x=x), grain='y', dice_to=0.24)
+        for sz in (-1, 1):                                   # two boards, side by side
+            board = kit.prism(post + [(0.0002, post[-1][1]), (0.0002, post[0][1])], 0.052, bevel=0.005, axis='x')
+            prop.add('oak', kit.move(board if sz > 0 else kit.mirror(board, 'z'), x=x), grain='y', dice_to=0.24)
         prop.add('oak', kit.move(kit.prism(foot_half + [(-z, y) for z, y in reversed(foot_half)] + sole, 0.098, bevel=0.005, axis='x'), x=x), grain='z', dice_to=0.3)
         prop.add('oak', kit.block(x - 0.040, x + 0.040, 0.538, UNDER, -0.50, 0.50, bevel=0.006), grain='z')
         for sz in (-1, 1):
