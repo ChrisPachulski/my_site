@@ -635,6 +635,8 @@ const HALO = [
   '  sbH *= clamp(0.3 - 1.1 * sbNw.y, 0.0, 1.0); sbH2_ *= max(0.0, 1.0 + dot(vSbWorld.xz, sbSoft.yz) / 3.6);',
   '#else',
   '  sbH *= clamp(1.0 - 0.95 * sbGn.y, 0.05, 1.6) * clamp(1.0 + 5.0 * (sbGn.y - sbNw.y), 0.25, 2.2) * sbOpen * sbOpen;',
+  // The light from high up reaches an order's carving off the room: from before it and a little under, so it models what it lifts.
+  '  sbH2_ *= 0.25 + 0.95 * max(dot(sbNw, normalize(vec3(-vSbWorld.x, -0.6 * length(vSbWorld.xz), -vSbWorld.z))), 0.0);',
   '#endif',
   '#ifdef USE_COLOR',
   '  vec3 sbAo = vColor.rgb * vColor.rgb;',

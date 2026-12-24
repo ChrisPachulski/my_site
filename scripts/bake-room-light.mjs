@@ -83,7 +83,7 @@ function bake() {
   log.push('sun disc at ' + hit.map((v) => v.toFixed(2)));
   for (let i = 0; i < 28; i += 1) {
     const r = 3.0 * Math.sqrt((i + 0.5) / 28); const a = i * 2.399963;
-    put(day, [hit[0] + r * Math.cos(a), 0.03, hit[1] + r * Math.sin(a)], [0, 1, 0], '#ffe3bf', 1 / 28);
+    put(day, [hit[0] + r * Math.cos(a), 0.03, hit[1] + r * Math.sin(a)], [0, 1, 0], '#ffe3bf', 0.55 / 28);
   }
   window.__lit = { inBay, out3, put, day, night };
   window.__sources({ inBay, out3, put, day, night });
@@ -166,7 +166,7 @@ void main() {
 void main() {
   vec3 p = at(); float k = 0.0;
   for (int i = part * 16; i < part * 16 + 16; i++) {
-    float r = 3.05 * sqrt((float(i) + 0.5) / 48.0); float a = float(i) * 2.399963;
+    float r = 1.5 * sqrt((float(i) + 0.5) / 48.0); float a = float(i) * 2.399963;
     vec3 to = vec3(cos(a) * r, 16.4, sin(a) * r) - p; vec3 d = normalize(to); float t = 0.16; float got = 1.0;
     for (int s = 0; s < 260; s++) { vec3 q = p + d * t; if (q.y > 10.45) break; if (solid(q) > 0.5) { got = 0.0; break; } t += 0.06; }
     k += got;
@@ -284,8 +284,10 @@ function sources({ inBay, out3, put, day, night }) {
   const panel = (list, deg, x0, x1, y0, y1, z, css, k, nx = 4, ny = 3) => {
     for (let i = 0; i < nx; i += 1) for (let j = 0; j < ny; j += 1) put(list, inBay(deg, x0 + ((i + 0.5) / nx) * (x1 - x0), y0 + ((j + 0.5) / ny) * (y1 - y0), z), out3(deg, 0, 0, 1), css, k / nx / ny);
   };
+  // The whole paving, lit by the oculus, lights what looks down on it: soffits, vaults, the capitals' undersides.
+  for (let i = 0; i < 40; i += 1) { const r = 11.3 * Math.sqrt((i + 0.5) / 40); const a = i * 2.399963; put(day, [r * Math.cos(a), 0.03, r * Math.sin(a)], [0, 1, 0], '#fff0d8', 2.5 / 40); }
   // The south door stands open: the day comes in along the passage, off the sky outside and off its sunlit paving.
-  for (let i = 0; i < 12; i += 1) put(day, inBay(180, -2.0 + (i % 4) * 1.33, 0.5 + Math.floor(i / 4) * 1.3, -3.3), out3(180, 0, 0, 1), '#e6ecf5', 0.017);
+  for (let i = 0; i < 12; i += 1) put(day, inBay(180, -2.0 + (i % 4) * 1.33, 0.5 + Math.floor(i / 4) * 1.3, -3.3), out3(180, 0, 0, 1), '#f5efe3', 0.017);
   for (let i = 0; i < 12; i += 1) put(day, inBay(180, -2.0 + (i % 4) * 1.33, 0.04, -3.4 + Math.floor(i / 4) * 0.5), [0, 1, 0], '#ffe9c8', 0.013);
   // The bays' lit things: where they hang, their colour and their share.
   panel(night, 0, -1.9, 1.9, 0.4, 3.9, -3.38, '#ff9a72', 1.25, 5, 4);
@@ -297,7 +299,7 @@ function sources({ inBay, out3, put, day, night }) {
   panel(night, 225, -0.9, 0.9, 1.1, 2.1, -3.35, '#a45cff', 0.6);
   // What stands free in its bay lights the wall behind it too.
   const behind = (deg, x0, x1, y0, y1, z, css, k) => { for (let i = 0; i < 6; i += 1) put(night, inBay(deg, x0 + ((i % 3) + 0.5) / 3 * (x1 - x0), y0 + (i < 3 ? 0.25 : 0.75) * (y1 - y0), z), out3(deg, 0, 0, -1), css, k / 6); };
-  behind(270, -0.7, 0.7, 1.2, 2.3, -2.5, '#4a8dff', 0.42);
+  behind(270, -0.7, 0.7, 1.2, 2.3, -2.5, '#86a9f2', 0.2);
   behind(45, -1.0, 1.0, 0.8, 2.6, -2.2, '#1fd8e0', 0.5);
   behind(135, -0.8, 0.8, 0.6, 2.2, -2.0, '#a45cff', 0.5);
   // The violet line at the wall's foot and its shine on the polished floor: what comes up from it holds the undersides overhead.
@@ -306,7 +308,7 @@ function sources({ inBay, out3, put, day, night }) {
   const sky = ['#b44cff', '#2fd9d2', '#ff4fb4', '#8f5cff'];
   for (let w = 0; w < 8; w += 1) for (let j = 0; j < 24; j += 1) {
     const b = ((22.5 + 45 * w) * Math.PI) / 180;
-    put(night, [Math.sin(b) * 12.93, 1.1 + j * 0.33, -Math.cos(b) * 12.93], [-Math.sin(b), 0, Math.cos(b)], sky[(w * 3 + Math.floor(j / 6)) % 4], 0.0145);
+    put(night, [Math.sin(b) * 12.93, 1.1 + j * 0.33, -Math.cos(b) * 12.93], [-Math.sin(b), 0, Math.cos(b)], sky[(w * 3 + Math.floor(j / 6)) % 4], 0.011);
   }
   // The picture lamps: a bar over each frame that shines down and back on the wall it hangs from.
   for (const [deg, x, y, half, k] of window.__lamps) for (const list of [day, night]) for (let i = 0; i < 4; i += 1) {
