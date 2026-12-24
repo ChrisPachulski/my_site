@@ -574,23 +574,24 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
       e.x = (0.5 - abs(fract(x) - 0.5)) * w;
       id = sbH2(vec2(floor(x) + 7.0 * k, row) + 5.0);
     } else {
-      float ds = dot(q.xz, s); float one = q.y < 4.19 ? step(r, 13.1) : step(4.97, q.y) * step(2.6, abs(ds));
-      id = sbH2(vec2(yaw * 5.0, one * sign(ds) + 3.0 * step(4.19, q.y) + 3.0 * step(4.97, q.y)) + 9.0);
+      float ds = dot(q.xz, s); float one = q.y < 4.19 ? step(r, 13.33) : step(4.97, q.y) * step(2.6, abs(ds));
+      id = sbH2(vec2(mod(yaw * 1.2732396 + 8.5, 8.0), one * sign(ds) + 3.0 * step(4.19, q.y) + 3.0 * step(4.97, q.y) * step(r, 13.05)) + 9.0);
     }
   }
   if (laid) {
     own = vec2(id * 17.3, fract(id * 7.7) * 9.1); turn = (fract(id * 23.7) - 0.5) * (sbLaid > 0.0 ? 1.0 : 3.1416);
     float rag = sbN2(u * 23.0 + own);
     float d = min(e.x, e.y) + (sbN2(u * 9.0) - 0.5) * 0.004 * near;                             ${'' /* the arris is worn, not ruled, and chipped here and there */}
-    d -= (0.0028 * smoothstep(0.66, 0.85, rag) + 0.012 * smoothstep(0.78, 0.95, sbN2(u * 6.7 + own)) * smoothstep(0.35, 0.6, rag)) * near;
+    float chip = (0.0028 * smoothstep(0.66, 0.85, rag) + 0.015 * smoothstep(0.76, 0.95, sbN2(u * 6.7 + own)) * smoothstep(0.35, 0.6, rag)) * near;
+    sbK *= 1.0 - 0.20 * smoothstep(0.0, 0.0025, chip - d) * step(0.0006, chip);                ${'' /* the break itself is rough and holds dust; only the joint is black */}
     sbEdge = sbLineAt(max(d, 0.0), 0.0032, px);
     sbK *= (1.0 - sbJoint * 2.6 * sbEdge) * (1.0 - sbJoint * 0.9 * exp(-max(d, 0.0) / 0.028) * mid);
     sbK *= 1.0 + (sbTone + 0.12 * sbLaid) * (id - 0.5);
     sbK *= mix(vec3(1.022, 1.0, 0.965), vec3(0.982, 1.0, 1.03), fract(id * 5.3));                ${'' /* no two blocks from one bed */}
-    lip = 0.006 * smoothstep(0.0, 0.012, d);
+    lip = 0.006 * smoothstep(0.0, 0.012, d) + 0.004 * smoothstep(-0.003, 0.003, d - chip);
   }
   sbSlope += near * vec2(dFdx(lip), dFdy(lip));                       ${'' /* out here: a slope taken inside the branch broke the joints into dashes */}
-  vec2 u0 = u;
+  vec2 u0 = u;                                                      ${'' /* what lies on the stone, not in it, does not turn with it */}
   if (turn != 0.0) { mat2 T = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)); u = T * u; ux = T * ux; uy = T * uy; }      ${'' /* a block is laid with its bed any way up */}
   vec2 tile = sbUpright > 0.5 ? sbTile.yx : sbTile;
   vec2 m = u / tile; vec2 mx = ux / tile; vec2 my = uy / tile;
@@ -606,13 +607,15 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     float some = sbF2(u * 0.9 + own) + 0.5 * (fract(id * 41.3) - 0.5); float w = 0.05 + 85.0 * max(length(ax), length(ay));
     float vein = smoothstep(0.40 - w, 0.46 + w, v.g) * smoothstep(0.40, 0.80, some);
     sbK *= mix(vec3(1.0), vec3(0.68, 0.70, 0.74), sbVein * vein) * mix(vec3(1.0), vec3(0.84, 0.86, 0.89), sbVein * smoothstep(0.16, 0.42, soak) * smoothstep(0.3, 0.6, some));
-    sbK *= 1.0 - 0.5 * smoothstep(0.36, 0.12, v.a) * mid * smoothstep(0.75, 0.05, q.y);
+    float kick = textureGrad(sbVeins, u0 * vec2(0.9, 1.7) + own.yx, ux * vec2(0.9, 1.7), uy * vec2(0.9, 1.7)).a;
+    sbK *= 1.0 - (0.4 * smoothstep(0.36, 0.12, kick) + 0.5 * step(0.55, fract(id * 71.3)) * smoothstep(0.62, 0.90, kick)) * mid * smoothstep(0.55, 0.05, q.y);
   }
   sbGloss = sbRoughVar * (-1.6 * g + (id - 0.5) * 0.5) + 0.3 * sbEdge;
   if (sbAge > 0.0) {
     ${'' /* Age, the same for every big face: broad stains, dust and damp at its foot, and water run down from what stands over it. */}
     float broad = sbF2(u0 * vec2(0.33, 0.41) + 11.0);
     sbK *= mix(vec3(1.0 - 0.30 * sbAge, 1.0 - 0.33 * sbAge, 1.0 - 0.38 * sbAge), vec3(1.0 + 0.05 * sbAge), smoothstep(0.24, 0.66, broad));
+    if (sbLaid > 0.0 && sbGn.y > 0.7 && q.y < 0.6) sbK *= vec3(0.86, 0.83, 0.79) * (0.85 + 0.3 * sbN2(u0 * 9.0));       ${'' /* dust on a ledge */}
     if (abs(sbGn.y) < 0.7) {
       float wet = smoothstep(6.4, 9.3, q.y) * step(q.y, 10.0) + 0.8 * smoothstep(3.0, 4.15, q.y) * step(q.y, 4.25);
       if (wet > 0.0) {
@@ -620,7 +623,7 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
         float run = sbN2(vec2(at * 3.4, u0.y * 0.16)) * 0.55 + sbN2(vec2(at * 12.0, u0.y * 0.35)) * 0.30 + 0.15 * sbN2(u0 * vec2(23.0, 5.0));
         sbK *= 1.0 - 0.42 * sbAge * smoothstep(0.46, 0.82, run) * wet;
       }
-      if (q.y < 1.2) sbK *= mix(vec3(1.0), vec3(0.50, 0.44, 0.37), min(1.0, sbAge * (0.75 * exp(-max(q.y, 0.0) / 0.20) * (0.45 + 0.9 * sbN2(u0 * vec2(2.3, 7.0))) + 1.1 * exp(-max(q.y, 0.0) / (0.012 + 0.05 * sbN2(u0 * 3.1 + 40.0))))));
+      if (q.y < 1.2) sbK *= mix(vec3(1.0), vec3(0.36, 0.30, 0.24), min(1.0, sbAge * (0.85 * exp(-max(q.y, 0.0) / 0.20) * (0.45 + 0.9 * sbN2(u0 * vec2(2.3, 7.0))) + 1.7 * exp(-max(q.y, 0.0) / (0.010 + 0.075 * pow(sbN2(u0 * 3.1 + 40.0), 2.0) + 0.012 * sbN2(u0 * 27.0))))));
     }
   }
   sbK *= mix(sbFoot, 1.0, smoothstep(0.0, 1.1, q.y));
@@ -728,7 +731,7 @@ export function stone(css, o = {}) {
   };
   material.userData.uniforms = uniforms;
   material.defines = { ...(o.shade ? { SB_SHADE: '' } : {}), ...(o.lift ? { SB_LIFT: '' } : {}), ...(o.halo2 ? { SB_TOP: '' } : {}) };
-  material.customProgramCacheKey = () => 'sbstone4';                 // the defines are in three's own key
+  material.customProgramCacheKey = () => (o.halo2 && o.laid ? 'sbstone5' : 'sbstone4');                 // the defines are in three's own key
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { sbMaps: STONE_MAPS, sbTable: STONE_TABLE, sbVeins: FLOOR_MAPS });      // not in userData: it outlives the room that is freed
     shader.vertexShader = shader.vertexShader
@@ -747,7 +750,7 @@ uniform sampler2D sbVeins; uniform float sbVein; uniform float sbLaid; uniform v
 uniform vec3 sbHalo; uniform float sbHaloHeight; uniform float sbHaloBase; uniform float sbHaloNear; uniform vec3 sbHalo2; uniform float sbHalo2Height; uniform float sbHalo2Top;
 uniform float sbCourse; uniform float sbBlock; uniform float sbJoint; uniform float sbFoot; uniform float sbRoughVar; uniform float sbRelief; uniform vec3 sbLift; uniform vec3 sbLiftFrom;
 ${STONE_GLSL}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + SURFACE + (o.halo2 ? DOME_AGE.glsl : ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + SURFACE + (o.halo2 && !o.laid ? DOME_AGE.glsl : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + sbGloss, 0.08, 1.0);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = sbBend(-vViewPosition, normal, sbSlope, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + HALO);

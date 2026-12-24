@@ -337,7 +337,7 @@ export function buildShell(ctx) {
   parts.floorMesh = floor;
 
   // Openings round the wall, in bearings: bays, door and the slits between them.
-  const bayHalf = halfChord(ROOM.bay.w);
+  const bayHalf = halfChord(ROOM.bay.w + 0.008);                     // its walls stand as far back (sheet, below)
   const doorHalf = halfChord(ROOM.door.w);
   const slitHalf = halfChord(ROOM.slit.w);
   const openings = [];
@@ -400,7 +400,7 @@ export function buildShell(ctx) {
     f.name = 'bay-' + s.station;
     f.applyMatrix4(frame(A[s.station]));
     sheet(f, B.w, B.h, bayMat, [0, B.h / 2, -B.d]);
-    for (const side of [-1, 1]) sheet(f, B.d, B.h, bayMat, [side * B.w / 2, B.h / 2, -B.d / 2], 0, side * -Math.PI / 2);
+    for (const side of [-1, 1]) sheet(f, B.d, B.h, bayMat, [side * (B.w / 2 + 0.004), B.h / 2, -B.d / 2], 0, side * -Math.PI / 2);      // a hair behind the jamb and the cap cut in it (order.js DADO)
     const bfloor = sheet(f, B.w, B.d, floorMat, [0, -0.002, -B.d / 2], -Math.PI / 2);
     bfloor.userData.floor = true;
     bfloor.receiveShadow = true;
@@ -560,7 +560,7 @@ export function buildShell(ctx) {
     m.castShadow = day && (solid || !!m.userData.shade);
     m.receiveShadow = solid;
   };
-  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat, shaft: shaftMat, reveal: revealMat, sill: marble(day ? p.stone.trim : 'oklch(0.25 0.03 290)', day ? '#7d7263' : 'oklch(0.44 0.045 288)', day ? 0.7 : 0.7, day ? 0 : 1, { ...bare, halo: null, side: THREE.DoubleSide, relief: 0, rough: day ? 0.36 : 0.46, env: day ? 1.5 : 1.0 }), sillInset: marble(day ? inset[0] : 'oklch(0.22 0.03 290)', inset[1], inset[2], inset[3], { ...bare, halo: null, relief: 0, rough: day ? 0.34 : 0.44, env: day ? 1.6 : 1.1 }) }, shadows, mode);
+  dress(parts, { stone: orderMat, inset: insetMat, bronze: bronzeMat, collar: collarMat, shaft: shaftMat, reveal: revealMat, sill: marble(day ? p.stone.trim : 'oklch(0.25 0.03 290)', day ? '#7d7263' : 'oklch(0.44 0.045 288)', day ? 0.4 : 0.7, day ? 0 : 1, { ...bare, laid: false, kind: 5, vein: 0, halo: null, side: THREE.DoubleSide, relief: 0, rough: day ? 0.36 : 0.46, env: day ? 1.5 : 1.0 }), sillInset: marble(day ? inset[0] : 'oklch(0.22 0.03 290)', inset[1], day ? 0.45 : inset[2], inset[3], { ...bare, laid: false, kind: 5, vein: 0, halo: null, relief: 0, rough: day ? 0.34 : 0.44, env: day ? 1.6 : 1.1 }) }, shadows, mode);
   group.traverse(shadows);
   floor.receiveShadow = true;
   return { group, parts, anchors: A };

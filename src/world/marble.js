@@ -30,6 +30,7 @@ const VEINS = `
   float zone = w.y < 2.86 ? 0.0 : w.y < 4.3 ? 1.0 : w.y < 5.0 + mod(a - 214.0, 360.0) / 75.0 ? 2.0 : 3.0;
   float id = mod(bay, 8.0) * 11.0 + zone * 131.0 + step(-12.9, c) + step(-3.6, c) + step(3.6, c) + step(12.9, c);
   float pier = floor(a / 45.0); float joint = 0.0;
+  if (mbKind > 4.5) id = 1000.0 + floor(p.x / 2.0) * 3.0;
   if (mbKind < 0.0 && !level && (r > 13.05 || zone < 0.5)) {
     vec2 s = vec2(cos(bay * 0.7853982), sin(bay * 0.7853982));
     bool side = r > 13.05 && abs(dot(way, s)) < 0.5; bool door = abs(bay) > 3.5;
@@ -51,7 +52,7 @@ const VEINS = `
   if (kind > 3.5 && kind < 4.5) { float y = (w.y - 0.66) / 1.01; float k = floor(y); id = mod(bay, 8.0) * 13.0 + 900.0 + 5.0 * step(0.0, c) + k; joint = sbLineAt((0.5 - abs(fract(y) - 0.5)) * 1.01, 0.0028, px) * step(0.5, y) * step(y, 2.6); }
   float n1 = sbH2(vec2(id, 3.0)); float n2 = fract(n1 * 57.31); float n3 = fract(n1 * 191.7); float n4 = fract(n1 * 733.1);
   float g = sbMap(vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 0.3, 0.7), p / 1.1 + n3 * 5.0, dx / 1.1, dy / 1.1, 0.0);
-  vec3 tone = mbTone[int(kind + 0.5)];
+  vec3 tone = mbTone[int(min(kind, 4.0) + 0.5)];
   if (vColor.g < 0.19 && hue > 1.0) tone = diffuseColor.rgb;                                        ${'' /* the dark behind a window's lattice */}
   else if (kind > 1.5 && kind < 3.5) {
     float t = n1 * 6.2832; mat2 T = mat2(cos(t), sin(t), -sin(t), cos(t)); vec2 l = T * p; vec2 lx = T * dx; vec2 ly = T * dy; vec2 o = vec2(n2, n3) * 11.0;
@@ -71,6 +72,8 @@ const VEINS = `
     float haze = sbF2(T * p * vec2(2.2, 5.0) + id);
     if (mbCrack > 0.0) {
       tone *= (1.0 + 0.5 * g) * mix(0.78, 1.30, smoothstep(0.25, 0.68, haze)) * (0.86 + 0.30 * n4);
+      float cut = 0.42 + 0.30 * (0.5 - sbF2(T * p * vec2(1.6, 4.0) + id + 30.0));
+      tone *= 1.0 - 0.42 * smoothstep(cut - wd, cut + wd, m.g + grain);
     } else if (kind > 0.5 && kind < 1.5) {
       ${'' /* Giallo antico: ochre, cream where it is bleached, broken by rust and a little purple. */}
       float v = m.r + grain;
@@ -104,12 +107,13 @@ const VEINS = `
       float da = abs(fract(s) - 0.5) / 1.7; vec2 db = abs(fract(u) - 0.5) / vec2(3.0, 4.4);
       float girth = mbNoise(f * 3.1 + 13.0);
       vec2 thread = (1.0 - smoothstep(vec2(0.0003), vec2(0.0016 + px * 0.6), db)) * vec2(0.4 + 0.6 * n2, 1.0 - 0.6 * n2) * alongB;
-      float v = max((0.2 + 0.8 * along) * (0.45 + 0.55 * girth) * (1.0 - smoothstep(0.0006, 0.0014 + 0.0075 * girth * along + px * 0.6, da)), 0.45 * max(thread.x, thread.y));
+      float v = max((0.2 + 0.8 * along) * (0.45 + 0.55 * girth) * (1.0 - smoothstep(0.0006, 0.0014 + 0.0075 * girth * along + px * 0.6, da)), 0.2 * max(thread.x, thread.y));
       v = max(v, 0.3 * along * exp(-da / 0.035) * haze);
       tone = mix(tone, mbVein, min(v, 1.0) * mbDepth);
     }
   }
   tone *= mix(vec3(1.025, 1.0, 0.96), vec3(0.98, 1.0, 1.03), n3) * (0.93 + 0.14 * n1) * (1.0 - 0.6 * joint);
+  if (mbKind > 4.5) tone *= tint / max(tint.g, 1e-3);
   diffuseColor.rgb = tone * shade * sbK;
   sbK *= clamp(tone / mbTone[0], 0.0, 1.5);                                                          ${'' /* what glows at its foot shows its veins, and glows less in a darker stone */}
   sbGloss += 0.34 * smoothstep(4.6, 5.4, w.y);                                                       ${'' /* up there no hand has polished it for a while: the sky's lamp in it was a white sheet */}
