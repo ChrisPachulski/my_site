@@ -954,7 +954,7 @@ is in the stones is `floor.webp`, four maps of 1024 px in one texture's channels
   stone beside it grey or ochre (the same map read blurred).
 - One is porphyry's crystals, read at 0.40 m a tile and again at 1.9 m for lumps of an older rock; the granite reads it too, under two sizes of
   `stone.webp`'s granite.
-- One is wear: cracks (over 0.7), scuffs and pits (under 0.34). A slab in two is cracked, half of those mended in brown; about one square or
+- One is wear: cracks (over 0.7), scuffs and pits (under 0.34). Four marble slabs in ten may carry a crack, one in five of the red and grey, half of them mended in brown; about one square or
   disc in four has a piece let in.
 - By night the marble is dark and its veins pale for part of their length and dark for the rest: pale all along, they read as light on water.
 
