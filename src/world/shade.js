@@ -100,6 +100,6 @@ reflectedLight.indirectDiffuse *= sbOpen; reflectedLight.indirectSpecular *= sbO
   vec3 back = texture(sbBounceMap, sbRingAt).rgb;
   vec3 n = inverseTransformDirection(normal, viewMatrix);
   float facing = 0.3 + 0.95 * max(dot(n, normalize(sbFrom - vSbWorld)), 0.0);
-  reflectedLight.indirectDiffuse += back * back * (sbSoft.w * sbIn * facing) * material.diffuseColor;
+  reflectedLight.indirectDiffuse += back * back * (sbSoft.w * sbIn * facing * (1.0 - metalnessFactor)) * material.diffuseColor;
 }
 #endif`;

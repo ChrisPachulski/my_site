@@ -150,7 +150,7 @@ void main() {
   for (int i = part * 32; i < part * 32 + 32; i++) {
     float y = 1.0 - (float(i) + 0.5) / 96.0; float a = float(i) * 2.399963; float r = sqrt(max(0.0, 1.0 - y * y));
     vec3 d = vec3(cos(a) * r, y, sin(a) * r); float t = 0.10; float got = -1.0;
-    for (int s = 0; s < 120; s++) { vec3 q = p + d * t; if (solid(q) > 0.5) { got = t; break; } if (length(q.xz) < 10.3 && q.y > 0.0) { if (t > 1.6) { got = 100.0; break; } } if (q.y > 10.5) { got = 100.0; break; } t += t < 1.6 ? 0.05 : 0.09; if (t > 9.0) break; }
+    for (int s = 0; s < 120; s++) { vec3 q = p + d * t; if (solid(q) > 0.5) { got = t; break; } if (q.z > 15.7 && abs(q.x) < 2.6 && q.y > 0.0) { got = 100.0; break; } if (length(q.xz) < 10.3 && q.y > 0.0) { if (t > 1.6) { got = 100.0; break; } } if (q.y > 10.5) { got = 100.0; break; } t += t < 1.6 ? 0.05 : 0.09; if (t > 9.0) break; }
     if (got > 0.0 && got < 1.6) near_ += pow(1.0 - got / 1.6, 1.5);
     if (got > 50.0) room += 1.0;
   }
@@ -202,7 +202,7 @@ void main() {
   const spread = (data, size, ok, n) => {
     let good = ok.slice();
     const [w, h, d] = size;
-    for (let pass = 0; pass < 14; pass += 1) {
+    for (let pass = 0; pass < 3; pass += 1) {
       const next = good.slice();
       for (let s = 0; s < d; s += 1) for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) {
         const at = (s * h + j) * w + i;
@@ -218,8 +218,20 @@ void main() {
       }
       good = next;
     }
-    // Deeper in the stone nothing reads it: each cell there repeats the one before it, which costs the picture nothing.
+    // Deeper in the stone nothing reads it: it is filled as smoothly as can be, which costs the picture least.
     for (let s = 1; s < d; s += 1) for (let at = s * w * h; at < (s + 1) * w * h; at += 1) if (!good[at]) for (let k = 0; k < n; k += 1) data[at * 4 + k] = data[(at - w * h) * 4 + k];
+    for (let pass = 0; pass < 50; pass += 1) for (let s = 0; s < d; s += 1) for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) {
+      const row = (s * h + j) * w;
+      if (good[row + i]) continue;
+      const [a, b, c, e] = [row + ((i + 1) % w), row + ((i + w - 1) % w), j > 0 ? row + i - w : row + i, j < h - 1 ? row + i + w : row + i];
+      for (let k = 0; k < n; k += 1) data[(row + i) * 4 + k] = 0.25 * (data[a * 4 + k] + data[b * 4 + k] + data[c * 4 + k] + data[e * 4 + k]);
+    }
+  };
+  // One step of a blur round the room and up it: the light is that soft already, and the picture packs to half.
+  const ease = (a, from, [w, h, d]) => {
+    const was = a.slice(from, from + w * h * d);
+    const at = (i, j, s) => was[(s * h + Math.min(h - 1, Math.max(0, j))) * w + ((i + w) % w)];
+    for (let s = 0; s < d; s += 1) for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) a[from + (s * h + j) * w + i] = 0.36 * at(i, j, s) + 0.11 * (at(i + 1, j, s) + at(i - 1, j, s) + at(i, j + 1, s) + at(i, j - 1, s)) + 0.05 * (at(i + 1, j + 1, s) + at(i - 1, j + 1, s) + at(i + 1, j - 1, s) + at(i - 1, j - 1, s));
   };
   const okBig = inRoom(BIG); const okSmall = inRoom(SMALL);
   spread(open, BIG, okBig, 2); spread(seen, BIG, okBig, 1); spread(suns, SMALL, okSmall, 3); spread(lamps, SMALL, okSmall, 3);
@@ -236,12 +248,13 @@ void main() {
     big[i] = Math.min(1, 0.86 * Math.max(0, near) ** 2.2 * (0.3 + 0.7 * room ** 0.7));
     big[count + i] = seen[i * 4];
   }
+  ease(big, 0, BIG); ease(big, count, BIG);
   const grey = (a, w, h, get) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'); const px = g.createImageData(w, h);
     for (let i = 0; i < w * h; i += 1) { const v = get(a, i); px.data.set([v[0], v[1], v[2], 255], i * 4); }
     g.putImageData(px, 0, 0);
-    return c.toDataURL('image/webp', h > 2000 ? 0.45 : 0.7);
+    return c.toDataURL('image/webp', h > 2000 ? (window.__q ?? 0.3) : 0.6);
   };
   const files = { shade: grey(big, BIG[0], BIG[1] * BIG[2] * 2, (a, i) => { const v = Math.round(a[i] * 255); return [v, v, v]; }) };
   const peaks = {};
@@ -262,6 +275,9 @@ function sources({ inBay, out3, put, day, night }) {
   const panel = (list, deg, x0, x1, y0, y1, z, css, k, nx = 4, ny = 3) => {
     for (let i = 0; i < nx; i += 1) for (let j = 0; j < ny; j += 1) put(list, inBay(deg, x0 + ((i + 0.5) / nx) * (x1 - x0), y0 + ((j + 0.5) / ny) * (y1 - y0), z), out3(deg, 0, 0, 1), css, k / nx / ny);
   };
+  // The south door stands open: the day comes in along the passage, off the sky outside and off its sunlit paving.
+  for (let i = 0; i < 12; i += 1) put(day, inBay(180, -2.0 + (i % 4) * 1.33, 0.5 + Math.floor(i / 4) * 1.3, -3.3), out3(180, 0, 0, 1), '#e6ecf5', 0.035);
+  for (let i = 0; i < 12; i += 1) put(day, inBay(180, -2.0 + (i % 4) * 1.33, 0.04, -3.4 + Math.floor(i / 4) * 0.5), [0, 1, 0], '#ffe9c8', 0.028);
   // The bays' lit things: where they hang, their colour and their share.
   panel(night, 0, -1.9, 1.9, 0.4, 3.9, -3.38, '#ff9a72', 1.25, 5, 4);
   panel(night, 90, -1.75, 1.75, 0.35, 3.6, -3.3, '#ff3b26', 1.35, 4, 4);
@@ -276,7 +292,7 @@ function sources({ inBay, out3, put, day, night }) {
   behind(45, -1.0, 1.0, 0.8, 2.6, -2.2, '#1fd8e0', 0.5);
   behind(135, -0.8, 0.8, 0.6, 2.2, -2.0, '#a45cff', 0.5);
   // The violet line at the wall's foot and its shine on the polished floor: what comes up from it holds the undersides overhead.
-  for (let i = 0; i < 64; i += 1) { const a = ((i + 0.5) / 64) * 2 * Math.PI; put(night, [Math.sin(a) * 11.9, 0.06, -Math.cos(a) * 11.9], [0, 1, 0], '#9a63ff', 0.03); }
+  for (let i = 0; i < 64; i += 1) { const a = ((i + 0.5) / 64) * 2 * Math.PI; put(night, [Math.sin(a) * 11.9, 0.06, -Math.cos(a) * 11.9], [0, 1, 0], '#9a63ff', 0.05); }
   // The windows' aurora, each its own mixture, from sill to head.
   const sky = ['#b44cff', '#2fd9d2', '#ff4fb4', '#8f5cff'];
   for (let w = 0; w < 8; w += 1) for (let j = 0; j < 24; j += 1) {
@@ -307,6 +323,7 @@ try {
   // Each: its bay's bearing, how far along the wall, how high, half its length, its share.
   await page.evaluate(() => { window.__lamps = [[0, 0, 3.93, 0.5, 1.5], [0, -0.9, 1.75, 0.45, 0.8], [0, 0.9, 1.75, 0.45, 0.8], [315, 0, 3.55, 0.4, 1.4]]; });
   await page.evaluate('window.__sources = ' + sources.toString());
+  if (flag('q')) await page.evaluate((q) => { window.__q = q; }, Number(flag('q')));
   const got = await page.evaluate(bake);
   mkdirSync(out, { recursive: true });
   for (const [name, data] of Object.entries(got.files)) {
