@@ -12,11 +12,12 @@
 // A corner carries what the shader needs (kit.py): how open the spot is, how much of a rubbed edge, the grain's way and
 // the piece's own number, its finish. The rest is worked out from the spot's place on the thing, in metres, and three
 // small tiling maps (made.webp: oak grain, marble veins, cast metal; world-models/materials/made_maps.py), no UVs.
-export const KIND = { stone: 0, marble: 1, dark: 2, oak: 3, bronze: 4, brass: 5, leather: 6, paper: 7, cloth: 8, walnut: 9 };
+// carved: a gilt moulding whose ornament the shader cuts (moulded, below).
+export const KIND = { stone: 0, marble: 1, dark: 2, oak: 3, bronze: 4, brass: 5, leather: 6, paper: 7, cloth: 8, walnut: 9, carved: 10 };
 
 const TONES = {
-  day: (p) => [p.stone.trim, '#e4dac8', 'oklch(0.40 0.030 50)', 'oklch(0.47 0.050 64)', 'oklch(0.56 0.066 80)', 'oklch(0.76 0.092 86)', 'oklch(0.35 0.070 32)', '#e6dabb', 'oklch(0.42 0.15 300)', 'oklch(0.40 0.044 54)'],
-  night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.33 0.030 50)', 'oklch(0.50 0.050 72)', 'oklch(0.70 0.066 82)', 'oklch(0.27 0.045 12)', 'oklch(0.27 0.018 285)', 'oklch(0.42 0.16 300)', 'oklch(0.33 0.030 44)'],
+  day: (p) => [p.stone.trim, '#e4dac8', 'oklch(0.40 0.030 50)', 'oklch(0.55 0.068 66)', 'oklch(0.56 0.066 80)', 'oklch(0.76 0.092 86)', 'oklch(0.35 0.070 32)', '#e6dabb', 'oklch(0.42 0.15 300)', 'oklch(0.45 0.058 56)', 'oklch(0.72 0.098 82)'],
+  night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.42 0.075 74)', 'oklch(0.50 0.050 72)', 'oklch(0.70 0.066 82)', 'oklch(0.27 0.045 12)', 'oklch(0.27 0.018 285)', 'oklch(0.42 0.16 300)', 'oklch(0.38 0.070 66)', 'oklch(0.62 0.085 78)'],
 };
 
 // ---- the maps ----
@@ -48,8 +49,16 @@ const maps = () => (strip ??= fetch(new URL('./made.webp', import.meta.url))
 
 const HEAD = `#include <common>
 varying vec3 vMdP; varying vec3 vMdN; varying float vMdY;
-uniform sampler2D mdMap; uniform vec3 mdTone[10]; uniform vec3 mdHalo; uniform float mdShine;
-vec2 mdRise = vec2(0.0); float mdRough = 0.8; float mdMetal = 0.0; float mdOpen = 1.0;`;
+uniform sampler2D mdMap; uniform vec3 mdTone[11]; uniform vec3 mdHalo; uniform float mdShine;
+vec2 mdRise = vec2(0.0); float mdRough = 0.8; float mdMetal = 0.0; float mdOpen = 1.0; float mdWood = 0.0;
+${'' /* A gilt moulding's carving at p, repeats along it and 0 to 1 across: beads and reels, or water leaves with a dart between. How high, 0 to 1. */}
+float mdCut(vec2 p, bool beads) {
+  float a = abs(fract(p.x) - 0.5) * 2.0; float b = p.y - 0.5;
+  if (beads) return max(sqrt(max(0.0, 1.0 - a * a / 0.50 - b * b / 0.24)), 0.55 * smoothstep(0.80, 0.86, a) * sqrt(max(0.0, 1.0 - b * b / 0.14)));
+  float w = 0.88 * sqrt(max(0.0, 1.0 - p.y * p.y)); float q = a / max(w, 0.01);
+  float leaf = smoothstep(1.0, 0.72, q) * (0.55 + 0.45 * abs(q - 0.12)) * (0.7 + 0.3 * smoothstep(0.0, 0.10, a)) * (0.75 + 0.25 * cos(26.0 * (p.y + 0.35 * q)));
+  return max(leaf, 0.75 * smoothstep(0.80, 0.95, a) * smoothstep(0.35, 0.75, p.y));
+}`;
 const SURFACE = `
 {
   int kind = int(vColor.a * 15.94);
@@ -63,7 +72,7 @@ const SURFACE = `
   vec2 way = MD_FACE(vec3(axis < 0.5, axis > 0.5 && axis < 1.5, axis > 1.5));
   vec2 u = MD_FACE(vMdP); vec2 ux = MD_FACE(dx); vec2 uy = MD_FACE(dy);
   if (way.y > 0.5) { u = u.yx; ux = ux.yx; uy = uy.yx; }
-  bool wood = kind == 3 || kind == 9; bool metal = kind == 4 || kind == 5; bool veined = kind == 1 || kind == 2;
+  bool wood = kind == 3 || kind == 9; bool cut = kind == 10; bool metal = kind == 4 || kind == 5 || cut; bool veined = kind == 1 || kind == 2;
   bool end = wood && way.x + way.y < 0.5;
   vec3 which = wood ? vec3(1.0, 0.0, 0.0) : veined ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
   float tile = 1.0 / (wood ? 0.24 : veined ? 1.55 : 0.30);
@@ -73,16 +82,37 @@ const SURFACE = `
   float wide = textureGrad(mdMap, u * 0.19 + 0.63, ux * 0.19, uy * 0.19).b - 0.5;
   float near = 1.0 - smoothstep(0.002, 0.010, px);
   if (near > 0.0) mdRise = near * vec2(dot(textureGrad(mdMap, u + ux, ux, uy).rgb, which) - 0.5 - h, dot(textureGrad(mdMap, u + uy, ux, uy).rgb, which) - 0.5 - h) * (wood ? 0.0003 : metal ? 0.0004 : veined ? 0.0 : 0.0005);
+  if (cut) {
+    vec3 along = vec3(axis < 0.5, axis > 0.5 && axis < 1.5, axis > 1.5); bool beads = seed < 0.5; float pitch = beads ? 0.017 : 0.030;
+    vec2 p = vec2(dot(vMdP, along) / pitch, arris); vec2 px2 = vec2(dot(dx, along) / pitch, dFdx(arris)); vec2 py2 = vec2(dot(dy, along) / pitch, dFdy(arris));
+    float far = smoothstep(0.25, 0.7, length(vec2(px2.x, py2.x)));
+    float high = mdCut(p, beads);
+    mdRise = (1.0 - far) * (beads ? 0.004 : 0.0035) * (vec2(mdCut(p + px2, beads), mdCut(p + py2, beads)) - high);
+    open *= mix(0.30 + 0.70 * high, 0.62, far); arris = mix(0.9 * high * high, 0.35, far); seed = 0.4;
+  }
   float worn = clamp(arris * (0.75 + 2.2 * h + 1.6 * wide), 0.0, 1.0);
   float dirt = smoothstep(0.12, 0.90, 1.15 * (1.0 - open) - (veined ? 0.0 : 0.4) * h - 0.4 * wide + 0.16 * exp(-vMdY * 14.0));
   vec3 tone = mdTone[kind]; vec3 c = tone;
   if (wood) {
+    mdWood = 1.0;
     float g = h + 0.4 * fine;
-    c *= (0.86 + 0.28 * seed) * (1.0 + 0.45 * g + 0.6 * wide) * mix(vec3(0.91, 0.86, 0.81), vec3(1.04, 1.02, 1.0), smoothstep(-0.24, 0.16, g)) * (end ? 0.66 : 1.0);
-    c = mix(c, tone * vec3(1.70, 1.60, 1.46), 0.42 * worn);
-    mdRough = 0.50 - 0.35 * g - 0.10 * worn + 0.25 * dirt;
+    if (end) {
+      // Sawn across: the years about a heart outside the piece, a pale ring and a dark line each, and checks that run out from it.
+      vec2 q = MD_FACE(vMdP) - vec2(0.05 * seed - 0.02, -0.045 - 0.04 * seed); float r = length(q) + 0.0035 * h;
+      float year = fract(r / 0.0046); float seen = 1.0 - smoothstep(0.0010, 0.0035, px);
+      float ring = smoothstep(0.35, 0.92, year) * smoothstep(1.0, 0.94, year);
+      float check = smoothstep(0.06, 0.0, abs(fract(atan(q.y, q.x) * 5.0 + 3.0 * seed + 0.4 * wide) - 0.5)) * smoothstep(0.0, 0.25, h + 0.3 * wide);
+      c *= (0.60 + 0.20 * seed + 0.3 * h) * mix(vec3(0.80), mix(vec3(1.18, 1.12, 1.0), vec3(0.52, 0.45, 0.38), ring), seen) * (1.0 - 0.7 * check * seen);
+      g = -0.2;
+    } else {
+      // A board's own colour, its figure, and its pores: short dark strokes along it.
+      float pore = smoothstep(0.10, 0.34, -fine - 0.3 * h);
+      c *= (0.76 + 0.44 * seed) * (1.0 + 0.85 * g + 0.9 * wide) * mix(vec3(0.74, 0.66, 0.58), vec3(1.12, 1.07, 1.0), smoothstep(-0.26, 0.20, g)) * (1.0 - 0.35 * pore * near);
+    }
+    c = mix(c, tone * vec3(1.95, 1.80, 1.58), 0.62 * worn);
+    mdRough = 0.52 - 0.35 * g - 0.14 * worn + 0.25 * dirt;
   } else if (metal) {
-    bool gilt = kind == 5;
+    bool gilt = kind == 5 || cut;
     float old = smoothstep(0.30, 1.05, (gilt ? 0.06 : 0.36) + 1.4 * (1.0 - open) + (gilt ? 0.45 : 1.0) * h + (gilt ? 0.6 : 1.1) * wide - 0.75 * arris);
     c = mix(tone * (1.0 + 0.45 * h), mix(tone * vec3(0.50, 0.42, 0.34), vec3(0.13, 0.19, 0.15) * (0.3 + 2.0 * tone.g) + 0.30 * tone * tone, smoothstep(0.0, 0.18, wide + 0.4 * h)), old);
     c = mix(c, min(tone * 1.6, vec3(0.95)), 0.75 * worn * (1.0 - 0.6 * old));
@@ -143,7 +173,7 @@ function skin(ctx, px) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, envMapIntensity: mode === 'day' ? 1.25 : 1.6 });
   m.name = 'made';
   m.userData.made = uniforms;                                          // where the engine finds the map to free
-  m.customProgramCacheKey = () => 'made-1';
+  m.customProgramCacheKey = () => 'made-2';
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = need(need(shader.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vMdP; varying vec3 vMdN; varying float vMdY;'), '#include <project_vertex>', `#include <project_vertex>
@@ -158,7 +188,7 @@ vMdN = normal; vMdY = max((modelMatrix * vec4(transformed, 1.0)).y, 0.0);`);
   float det = dot(dFdx(-vViewPosition), r1) * faceDirection;
   normal = normalize(abs(det) * normal - sign(det) * (mdRise.x * r1 + mdRise.y * r2));
 }`);
-    f = need(f, '#include <emissivemap_fragment>', 'totalEmissiveRadiance += mdHalo * (0.12 + 1.6 * dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * exp(-vMdY / 0.45) * mdOpen * mdOpen * (1.0 - 0.7 * mdMetal);');
+    f = need(f, '#include <emissivemap_fragment>', 'totalEmissiveRadiance += mdHalo * mix(vec3(0.12 + 1.6 * dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.03 + 2.2 * diffuseColor.rgb, mdWood) * exp(-vMdY / 0.45) * mdOpen * mdOpen * (1.0 - 0.7 * mdMetal);');
     f = need(f, '#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mdOpen; reflectedLight.indirectSpecular *= mdOpen * mdOpen;');
     shader.fragmentShader = f;
   };
@@ -257,6 +287,14 @@ export async function inked(ctx, face, ground, w, h, y = 0) {
   face.add(field);
 }
 
+// A length of moulding for dress()'s 'carved' finish: band says for each corner how far across it lies, 0 to 1.
+export function moulded(THREE, geo, axis, beads, band) {
+  dress(THREE, geo, 'carved', axis);
+  const { color } = geo.attributes;
+  for (let i = 0; i < color.count; i += 1) { color.setY(i, band[i]); color.setZ(i, (axis * 80 + (beads ? 10 : 60)) / 255); }
+  return geo;
+}
+
 let count = 0;
 export function dress(THREE, geo, kind, axis = 0, edge = 0) {
   count = (count + 37) % 80;
@@ -324,7 +362,7 @@ export function contact(ctx, parent, at, o = {}) {
   const px = 160 / Math.max(x1 - x0, z1 - z0);
   const flip = o.wall !== undefined;                                    // a wall's picture is read from its top
   const map = rig.canvasTex(Math.ceil((x1 - x0) * px), Math.ceil((z1 - z0) * px), (g) => {
-    for (const [sigma, strength, grow] of o.soft ? [[out * 0.36, 0.9, 0]] : [[out * 0.30, 0.55, 0.02], [out * 0.09, 0.75, 0.0]]) {   // soft: under a thing that hangs clear
+    for (const [sigma, strength, grow] of o.soft ? [[out * 0.36, 0.9, 0]] : [[out * 0.30, 0.50, 0.02], [out * 0.10, 0.62, 0.0], [out * 0.035, 0.80, 0.0]]) {   // soft: under a thing that hangs clear
       rig.blurred(g, sigma * px, (b) => {
         for (const [x, z, w, d, round, share = 1] of at) {
           b.fillStyle = 'rgba(0,0,0,' + strength * share + ')';
@@ -337,7 +375,7 @@ export function contact(ctx, parent, at, o = {}) {
       });
     }
   }, { mips: false });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshBasicMaterial({ map, color: rig.color(mode === 'day' ? '#2a1d0e' : '#000000'), transparent: true, opacity: (o.k ?? 1) * (mode === 'day' ? 0.62 : 0.85), depthWrite: false }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshBasicMaterial({ map, color: rig.color(mode === 'day' ? '#2a1d0e' : '#000000'), transparent: true, opacity: (o.k ?? 1) * (mode === 'day' ? 0.80 : 0.92), depthWrite: false }));
   mesh.name = 'contact';
   if (flip) mesh.position.set((x0 + x1) / 2, (z0 + z1) / 2, o.wall);
   else {
