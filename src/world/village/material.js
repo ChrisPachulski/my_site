@@ -116,11 +116,11 @@ uniform mat4 vlShadowM;
 uniform float vlTexel;
 uniform vec3 vlSun;
 uniform vec3 vlSunDir;
-// The still geometry's shadow: sixteen texels weighted as a tent three wide, so an edge is soft by its own
-// width and never stepped. The card compares and blends four texels a read, so it is four reads.
+${'' /* The still geometry's shadow: sixteen texels weighted as a tent three wide, so an edge is soft by its own */}
+${'' /* width and never stepped. The card compares and blends four texels a read, so it is four reads. */}
 float vlShade(vec3 n) {
   #ifdef VL_CUT
-  vec3 s = (vlShadowM * vec4(vVlPos + n * (vVl.z > 63.5 ? 0.40 : 0.07), 1.0)).xyz;            // a tree's: over the leaves about it, which cast as whole cards
+  vec3 s = (vlShadowM * vec4(vVlPos + n * (vVl.z > 63.5 ? 0.40 : 0.07), 1.0)).xyz;            ${'' /* a tree's: over the leaves about it, which cast as whole cards */}
   #else
   vec3 s = (vlShadowM * vec4(vVlPos + n * 0.07, 1.0)).xyz;
   #endif
@@ -136,7 +136,7 @@ float vlShade(vec3 n) {
       + w0.x * w1.y * texture(vlShadow, vec3(at.xw, z)) + w1.x * w1.y * texture(vlShadow, vec3(at.zw, z))) / 16.0;
   }
   #ifndef VL_PARTS
-  if (vVlPos.y > 3.4) return lit;                                    // over every head
+  if (vVlPos.y > 3.4) return lit;                                    ${'' /* over every head */}
   vec2 h = vlSunDir.xz;
   float hh = dot(h, h);
   for (int i = 0; i < VL_BODIES; i++) {
@@ -153,8 +153,8 @@ float vlShade(vec3 n) {
 }`;
 
 const LAMPS = `
-// The fountain's light is over its pool, and the basin's wall keeps it in: down the outside of the wall none of it, and out over the paving less the
-// lower the spot; what the lit water of the spouts gives there is what is left.
+${'' /* The fountain's light is over its pool, and the basin's wall keeps it in: down the outside of the wall none of it, and out over the paving less the */}
+${'' /* lower the spot; what the lit water of the spouts gives there is what is left. */}
 const vec3 VL_WELL = vec3(0.0, ${GLOW_AT}, 55.0);
 float vlOver(vec3 p) {
   vec2 w = p.xz - VL_WELL.xz; float r = length(w);
@@ -215,7 +215,7 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
     v = need(v, '#include <common>', `#include <common>
 attribute vec4 vlAux;
 #ifndef VL_PARTS
-attribute vec4 vlOwn; attribute vec4 vlSeed;                           // a corner's place on its piece or its card (bundle.js)
+attribute vec4 vlOwn; attribute vec4 vlSeed;                           ${'' /* a corner's place on its piece or its card (bundle.js) */}
 varying vec4 vVlOwn; varying vec2 vVlSeed;
 #endif
 varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
@@ -236,7 +236,7 @@ transformed = (vlTurn * vec4(transformed, 1.0)).xyz;
 vVl = vlAux;
 #ifndef VL_PARTS
 vVlOwn = vlOwn * 0.001;
-// A piece's own number comes of where it is laid. It is worked out here, since a card's sine of a number so large is its own and no other's.
+${'' /* A piece's own number comes of where it is laid. It is worked out here, since a card's sine of a number so large is its own and no other's. */}
 vVlSeed = vlSeed.w < -0.5 ? vec2(vlSeed.x / 32767.0, (-vlSeed.w - 1.0) / 32766.0) : vec2(fract(sin(dot(vlSeed.xyz, vec3(12.9898, 37.719, 78.233))) * 4375.85), vlSeed.w / 32767.0);
 #endif
 vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
@@ -311,11 +311,11 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     f = need(f, '#include <lights_fragment_begin>', lights + `
 {
   vec3 vlN = inverseTransformDirection(normal, viewMatrix);
-  float vlOpen = vVl.w / 255.0;                                      // under a porch or an eave only what the stone round it gives back
+  float vlOpen = vVl.w / 255.0;                                      ${'' /* under a porch or an eave only what the stone round it gives back */}
   irradiance = (irradiance * vlRoom.x + mix(vlEarth, vlSky, 0.5 + 0.5 * vlN.y)) * mix(vlShut, vec3(1.0), smoothstep(0.0, 0.95, vlOpen));
   #if defined(VL_DAY) && !defined(VL_PARTS)
-  // Under the Workshop's porch by day: the open side's sky, which leaves a shaft's flanks paler than its middle, and what the sunlit paving
-  // along the porch's front throws back under the beam, strongest at the foot of things and on the side that looks to it.
+  ${'' /* Under the Workshop's porch by day: the open side's sky, which leaves a shaft's flanks paler than its middle, and what the sunlit paving */}
+  ${'' /* along the porch's front throws back under the beam, strongest at the foot of things and on the side that looks to it. */}
   if (vVlPos.z > 18.9 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y > -0.02 && vVlPos.y < 9.7) {
     vec3 vlTo = vec3(0.0, -0.2 - vVlPos.y, 28.8 - vVlPos.z); float vlD2 = dot(vlTo, vlTo) + 1.2;
     float vlSide = clamp(vlN.x * sign(vVlPos.x), 0.0, 1.0) * smoothstep(0.0, 12.0, abs(vVlPos.x)) + 0.45 * abs(vlN.x);
@@ -325,14 +325,14 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   }
   #endif
   #ifndef VL_DAY
-  // The way line lights the stone it is let into, from the threshold to the foot of the steps.
+  ${'' /* The way line lights the stone it is let into, from the threshold to the foot of the steps. */}
   if (vVlPos.z > 18.9 && vVlPos.z < 32.5 && abs(vVlPos.x) < 1.3 && vVlPos.y > -0.5 && vVlPos.y < 0.05) irradiance += vec3(0.10, 0.62, 0.70) * (9.0 * exp(-max(abs(vVlPos.x) - 0.17, 0.0) / 0.11) + 2.4 * exp(-max(abs(vVlPos.x) - 0.17, 0.0) / 0.42));
   float vlMoon = dot(vlN, vlSunDir);
   if (vlMoon > 0.0) reflectedLight.directDiffuse += vlSun * vlMoon * vlShade(vlN) * smoothstep(0.0, 0.10, dot(normalize(vVlNormal), vlSunDir)) * diffuseColor.rgb * RECIPROCAL_PI;
   #endif
   #ifndef VL_PARTS
   #if defined(VL_DAY) && NUM_DIR_LIGHTS > 0
-  // The sun comes through an awning, and through leaves.
+  ${'' /* The sun comes through an awning, and through leaves. */}
   if (vlThin > 0.0) reflectedLight.directDiffuse += directionalLights[0].color * vlSun * (vlThin * 0.55 * max(-dot(vlN, vlSunDir), 0.0) * vlShade(vlSunDir * 2.0)) * diffuseColor.rgb * RECIPROCAL_PI;
   #endif
   #if defined(VL_OF_FLOOR) || defined(VL_OF_STONE)
@@ -346,7 +346,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     vec3 vlF = vlMetal.r > 0.0 ? vlMetal + (1.0 - vlMetal) * vlGraze : vec3((vlMirror > 0.8 ? 0.11 : 0.035) + 0.965 * vlGraze);
     if (vlMirror * vlF.r > 0.012) {
       vec3 vlSee = vlShown(vVlPos, vlR, vlFloor);
-      if (vlMetal.r > 0.0) vlSee = mix(vlSee, vec3(0.24, 0.225, 0.20), 0.36);       // rubbed, not a looking glass: a third of what it gives back is all that is round it at once
+      if (vlMetal.r > 0.0) vlSee = mix(vlSee, vec3(0.24, 0.225, 0.20), 0.36);       ${'' /* rubbed, not a looking glass: a third of what it gives back is all that is round it at once */}
       #if VL_LAMPS > 0
       if (vlFloor) vlSee += vlGlints(vVlPos, vlR) * 0.055;
       #endif
