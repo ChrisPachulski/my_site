@@ -21,6 +21,7 @@ below. This file describes what is in the code.
 | `src/world/palette.js` | Both registers' colours as CSS strings. The page tokens and accents are copied from `src/styles.css`; the stone, sky and light tones are the room's own. |
 | `src/world/shell.js`, `pantheon.js` | The room itself: floor, wall, bays, gallery slab and stair, dome and oculus, the inscriptions. Also `anchors()` (where each station stands) and `SLOTS`. |
 | `src/world/order.js`, `mould.js` | The order over all of it, pilasters to cornice, attic, vaults, stair and rails, and the mouldings it is run from (see [The order](#the-order)). |
+| `src/world/openings.js` | What `openings.glb` holds, set down: the slits' windows and what is seen through them, the door's passage, the gallery's underside. A lazy chunk. |
 | `src/world/marble.js`, `bronze.js` | The order's second stone and its metal. |
 | `src/world/paving.js`, `mirror.js` | The floor: its coloured stones, what shades it, and what its polish gives back (see [Stone, floor and light](#stone-floor-and-light)). A chunk of its own, loaded with the room's fonts. |
 | `src/world/stone.webp`, `scripts/room-stone-maps.py` | The four stone maps every surface of the room reads, and the script that makes them from CC0 scans. |
@@ -33,7 +34,7 @@ below. This file describes what is in the code.
 | `src/world/village/` | The walled town outside the south door, walk mode's alone and a chunk of its own (see [The village](#the-village)). |
 | `src/world/doorway.js`, `scripts/render-door-stills.mjs` | What the south door shows before walk mode, and the script that draws its two stills (see [The door and the oculus](#the-door-and-the-oculus)). A lazy chunk. |
 | `src/world/flight.js` | What crosses the oculus at each switch of the register. A lazy chunk. |
-| `world-models/`, `scripts/build-world-models.mjs` | The Blender-modelled props: one script per prop, built to `public/world/models/<prop>.glb`. |
+| `world-models/`, `scripts/build-world-models.mjs` | The modelled props: one script per prop, Blender's (`.py`) or node's (`.mjs`), built to `public/world/models/<prop>.glb`. |
 | `scripts/render-world-stills.mjs` | Renders the fallback stills to `public/world/`. |
 | `scripts/check-world-content.mjs` | Runs `content.js`'s checks first in `npm run build`; content that would not fit fails the build. |
 
@@ -81,7 +82,8 @@ After the Pantheon: a pilaster of the Corinthian order either side of every bay 
 the piers as their plinth; an entablature over it that runs on as a string course and carries the bay's label in its frieze; an
 attic of narrow piers, panels and windows with bronze gratings that climbs with the gallery; the great entablature under the
 dome, with the inscription in its frieze. Each bay has a coffered vault on a segmental arch over an impost, closed by a lunette. The
-door's reveal is panelled, its head coffered, and a bronze casing at its far end takes the town's timber frame.
+door's reveal is panelled and its head coffered, and past a bronze casing the passage out to the town is lined with the same stone, its
+bronze leaves folded back against it. The slits are glazed in bronze bars.
 
 - **Proportions** (metres). Shaft 0.44 wide (D); pedestal 0.42; base 0.24, 0.55 D; capital 0.51, 1.16 D; seven flutes, each three
   times its fillet. Entablature 0.62. Attic 4.96 to 9.24. Vault: span 5, rise 1.05, 7 by 4 coffers. Everything keeps the clear 5 x 4.2
@@ -90,9 +92,18 @@ door's reveal is panelled, its head coffered, and a bronze casing at its far end
   5 mm, the smallest thing seen from where a visitor stands (`profile` in `mould.js` says how to read one). `mould.js`
   runs it round the drum (`ring`), along a course with its returns (`course`), round a panel (`frame`) or a disc (`disc`), on a surface that is
   flat (`plane`), the drum's (`drum`), an arch's or a disc's (`arch`) or a vault's (`vault`). Its shade is worked out once from the profile itself, by rays across the line.
-- **What is modelled** (the pilasters whole, consoles, rosettes, the scrolls on the string, the newel and its pine cone, the balusters) is
-  `world-models/room/order.py`, one `order.glb` with an object for each. It comes with the props' load; without it the walls stand plain
+- **What is modelled** (the pilaster's foot, shaft and capital, consoles, rosettes, the scrolls under the treads, the newel and its pine cone, the balusters,
+  the wall rail's brackets and ends) is `world-models/room/order.py`, one `order.glb` with an object for each. It comes with the props' load; without it the walls stand plain
   between the mouldings, and nothing else changes. Its pedestal is the plinth's profile over again: change both.
+- **A plainer twin.** A part with a `<part>-far` beside it (capital, rosette) is drawn by that one past 9 m (`FAR`): both lie in one mesh, and it picks its
+  range as it is drawn, by the distance to the mesh's middle.
+- **`openings.glb`** is drawn by `world-models/room/openings.mjs` in node, with `mould.js` and the room's own measures (through Vite), so the page fetches
+  its shapes and none of the code that makes them. A mesh is named `<group>-<material>-<set>`, a set being the turns it stands at (`openings.js`).
+  Build it again after a change to `ROOM` or to a profile it repeats (its pedestal is order.js's).
+- **The passage is out of the sun's shadow map**, so nothing would shade it: its normals have the sun's part taken out (`lee`), its floor's look down.
+- **The slits by day** look on a painted country, worked out in the glass's shader and moved by where the visitor stands; after hours the glass is clear on the aurora.
+- **The walk reads this geometry** (`walk.js`, bodies from 0.3 to 1.85 m): a moulding that stands out into the room between those heights takes 5 cm off where a visitor can stand.
+  The plinths that run on past the bays' mouths are lower than that, and the stair's balustrade is `offPath`.
 - **Repeats** (a bay, a pier, an eighth of the cornice, a landing with its ramp) are made once and set round as meshes of one geometry, so a
   view draws only those it sees. The whole of it is built once and kept for both registers (under 50 ms); a register brings its own materials.
 - **The education bay's entablature** is cut under the stair that passes over it (`cap` in `order.js`), as the lintel was.
@@ -993,12 +1004,12 @@ Last measured values, by the orchestrator on the final production build (`implem
 |---|---|---|
 | Initial JS growth over master | 4 kB gzip | +3.1 kB (140,532 B against 137,395 B) |
 | CSS growth over master | 12 kB | +11.1 kB raw (main CSS 119,418 B) |
-| World chunks (three, engine, stations, loader, walk) | 270 kB gzip (raised from 260 kB on 2026-12-20 for the relit room; not checked by the build) | 264.6 kB (264,610 B by gzip, 2026-12-20: three 154,374, engine and stations 84,091, loader 13,551, walk 12,594) |
+| World chunks (three, engine, stations, loader, walk) | 270 kB gzip (raised from 260 kB on 2026-12-20 for the relit room; not checked by the build) | 269.8 kB (269,829 B by gzip, 2026-12-23: three 154,398, engine and stations 97,715, loader 3,920, walk 13,796); the room's lazy chunks beside them: paving 9,246, openings 2,477 |
 | Night frame, document mode | 16.7 ms p95, under 400 draw calls | **missed by 0.1 ms**: frame interval p95 16.8 ms (median 8.3); render with a forced GPU sync p95 20.1 ms; at most 235 draw calls. It holds 60 fps and drops some 120 Hz frames. |
 | Day frame | 16.7 ms p95 | frame interval p95 9.5 ms, render p95 8.8 ms; at most 212 draw calls |
 | Walk mode frame | 16.7 ms p95 | p95 9.0 to 9.9 ms walking, dragging and gliding; one long task of 119 ms at entry |
-| One prop | 300 kB, 12,000 triangles | largest file `order.glb`, 294.8 kB on disk, 77 kB gzipped, 5,583 triangles; most triangles `scale.glb`, 11,560 (2026-12-23) |
-| All props | 2.5 MB, 90,000 triangles | 13 GLBs, 980.5 kB on disk, 69,395 triangles (2026-12-23: the furniture's twelve and the room's `order.glb`) |
+| One prop | 300 kB, 12,000 triangles | largest file `order.glb`, 265.3 kB on disk, 118 kB gzipped, 11,105 triangles; most triangles `scale.glb`, 11,560 (2026-12-23) |
+| All props | 2.5 MB, 90,000 triangles | 14 GLBs, 1,163.1 kB on disk, 83,425 triangles (2026-12-23: the furniture's twelve, the room's `order.glb` and `openings.glb`, 234.4 kB, 74 kB gzipped) |
 | Stills | 250 kB each | 88 to 128 kB (re-rendered 2026-12-20) |
 | Memory, room live, all browser processes | master + 600 MB | **missed by about 50 MB**: master 446 MB, the room 1,098 MB at rest (+652 MB). After a scroll, 1,211 MB; master grows too (Chrome's tile cache), so like for like the room is +620 to +700 MB. Before Phase 5: 3,697 MB. |
 | Idle | no frames without input, apart from the breath at 12 fps or less | the breath at 10 fps, night and day |

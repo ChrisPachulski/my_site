@@ -38,7 +38,6 @@ const CORONA = profile('91 42 l91 56 l94 56 l94 58 h103 66 v113 73 l116 73 l116 
 const PANEL = profile('0 0 l4 0 l4 3 h7 7 v4 11 l3 11 l3 13 h1 16 l1 18');
 // The same for the attic and the gallery's underside, never nearer than four metres: its curves are single facets.
 const HIGH = profile('0 0 l5 0 l7 6 l4 11 l1 16 l1 18');
-const SOFFIT = profile('0 0 l8 0 l8 9 l6 9 l6 13 h1 21 l1 26');           // the rails of the panels under the gallery: 40 mm down from the slab
 const NICHE = profile('0 0 l6 0 l6 3 h10 7 l10 10 l8 10 l8 20 l6 20 l6 28 l-40 28');
 const COFFER = profile('0 0 l0 16 l-9 16 l-9 25 l-18 25 l-18 34 l-26 34 l-26 40');
 const IMPOST = profile('0 0 l2 0 l2 10 l4 11 l4 20 h10 26 l12 26 l12 34 h16 39 l18 39 l18 44 l0 44');
@@ -65,7 +64,6 @@ const HEAD = 9.24;                                                   // and ends
 const PLAIN = [1, 1, 1];
 const ROSE = [0.93, 0.85, 0.8];
 const GREY = [0.76, 0.74, 0.79];
-const PORPHYRY = [0.6, 0.45, 0.42];
 const DARK = [0.17, 0.15, 0.14];                                     // nothing behind a window but the dark
 
 const range = (a, b, step) => { const n = Math.max(1, Math.round((b - a) / step)); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
@@ -247,9 +245,6 @@ function carve() {
       fields.tint = PLAIN;
     }
     for (const band of bands) band.stamp(acc, once);
-    // The string course's frieze is a dark stone, let in: one band round the room between the bays' labels.
-    fields.tint = PORPHYRY;
-    for (const [a, b] of [[b0 + 0.3, c - slit - 0.2], [c + slit + 0.2, b1 - 0.3]]) fill(fields, S, (a - c) * RAD * R, (b - c) * RAD * R, PILASTER.top + 0.14, PILASTER.top + 0.27, 0.0145, 0.9, 0.7);
     tone.stamp(fields, piers);
   }
 
@@ -363,7 +358,6 @@ function carve() {
   const flightOf = (c0, end, turns, posts) => {
     const acc = make('gallery', 'stone', turns);
     const metal = make('rail', 'bronze', turns);
-    const soffit = make('gallery', 'inset', turns);
     const path = [-11, -9.5, -6, -3, 0, 3, 6, 9.5, ...range(11, 34, 2)].filter((o) => o <= end).map((o) => c0 + o);
     ring(acc, EDGE, galleryInner, galleryY, path);
     ring(acc, SKIRT, R - 0.004, galleryY, path);
@@ -375,12 +369,6 @@ function carve() {
       const b = c0 - 10.7 + k * pitch;
       carved.push(['post', stand(b, railR(b), galleryY(b)), turns]);
       if (k < posts || end > 12) crossed(metal, b, b + pitch, railR, (q) => galleryY(q) + 0.12, (q) => galleryY(q) + G.rail - 0.05);
-    }
-    const under = slab((x) => galleryY(x) - G.thick);
-    for (const [a, b, r] of [[-9.4, -3.4, 11.02], [-3, 3, 11.02], [3.4, 9.4, 11.02], [12, 14.9, 11.62], [15.9, 18.5, 11.62], [19.5, 25.5, 11.62], [26.5, 29.1, 11.62], [30.1, 33, 11.62]]) if (b < end) {
-      frame(acc, under, SOFFIT, (c0 + a) * MID, (c0 + b) * MID, r, 12.8);
-      soffit.tint = r < 11.5 ? GREY : ROSE;
-      fill(soffit, under, (c0 + a) * MID + 0.13, (c0 + b) * MID - 0.13, r + 0.13, 12.67, 0.004, 0.95, 0.5);
     }
   };
   // The first landing takes the flight at full width, so it is made by itself; the others narrow at both ends.
@@ -398,7 +386,6 @@ function carve() {
   // The stair: each tread with a moulded nosing returned round its end over a carved scroll, the string's
   // foot moulded, its soffit panelled, a pedestal and a bronze pine cone at its foot.
   const T = ROOM.stair;
-  const LAP = 0.032;
   const arc = (T.to - T.from) / T.steps;
   const rise = G.first / T.steps;
   const line = (b) => ((b - T.from) / (T.to - T.from)) * G.first;
@@ -407,10 +394,7 @@ function carve() {
     const b = T.from + k * arc;
     const y = (k + 1) * rise;
     const S = plane(m4(0, 0, 0, Math.PI / 2 - b * RAD).scale(new THREE.Vector3(1, 1, -1)));
-    course(flight, S, NOSE, T.edge - LAP, T.outer, y, 0, -arc * RAD * T.edge - 0.01, { ends: [-1] });
-    const lap = (r, h) => [at(b, r, y + h), at(b + arc, r, y + h)];    // the tread laps its string by as much as the console under its end stands out
-    flight.quad(...lap(T.edge - LAP, 0), ...lap(T.edge + 0.002, 0).reverse());
-    flight.quad(...lap(T.edge - LAP, -0.06), ...lap(T.edge + 0.002, -0.06).reverse(), [0.6, 0.6, 0.3, 0.3]);
+    course(flight, S, NOSE, T.edge - 0.032, T.outer, y, 0, -arc * RAD * T.edge - 0.01, { ends: [-1] });
     if (k > 1) carved.push(['scroll', stand(b, T.edge, y - 0.06), once]);
   }
   ring(flight, STRING, T.edge, (q) => stairSoffit(q) - 0.001, range(T.from + (T.waist / G.first) * (T.to - T.from), T.to, 1.5));
@@ -423,7 +407,7 @@ function carve() {
   const rr = () => T.edge + 0.06;
   const low = (b) => Math.min(line(b) + rise + 0.09, G.first + 0.11);
   ring(guard, HANDRAIL, rr, railY, [nb, ...bs]);                      // let into the newel at its foot
-  ring(guard, LOWRAIL, rr, low, range(T.from + 0.7, T.to, 1.5));
+  ring(guard, LOWRAIL, rr, low, range(T.from + 1.5 * arc, T.to, 1.5));      // from its first post
   let last = null;
   for (let k = 1; k < T.steps; k += 3) {
     const b = T.from + (k + 0.5) * arc;

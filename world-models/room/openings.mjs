@@ -27,7 +27,9 @@ const R = ROOM.radius;
 const eight = [0, 1, 2, 3, 4, 5, 6, 7];
 const SETS = { piers: eight.map((i) => [45 * i, 0]) };
 const PLAIN = [1, 1, 1];
-const GREY = [0.76, 0.74, 0.79];                                       // as order.js has it
+const GREY = [0.76, 0.74, 0.79];                                       // as order.js has these two
+const ROSE = [0.93, 0.85, 0.8];
+const PORPHYRY = [0.6, 0.45, 0.42];
 const PALE = [1.44, 1.48, 1.58];                                      // the passage floor's stones, over what the shade takes
 const DEEP = [0.72, 0.62, 0.58];
 
@@ -38,7 +40,8 @@ const BEDMOULD = profile('0 -26 l2 -26 l2 -22 h7 -15 l8 -15 l8 -11 v15 -4 l15 0 
 const RAIL = profile('0 0 l5 0 l5 2 l8 5 l5 8 l2 10 l2 14 l0 16');      // round a panel of the door's leaf
 const JAMB = profile('0 0 l0 62 l3 62 l3 66 h6 70 l6 72 l0 72');
 const STRIPE = profile('0 0 l3 0 l3 3 h0 6');
-const STUD = profile('0 0 l4 3 l5 6');
+const SOFFIT = profile('0 0 l8 0 l8 9 l6 9 l6 13 h1 21 l1 26');         // the rails of the panels under the gallery: 40 mm down from the slab
+const STUD = profile('0 0 l5 5');
 const PEDESTAL = profile('24 0 l24 19 l22 20 b2 24 v19 27 h16 32 l16 66 l17 67 h22 73 l23 74 l23 80 l20 84 l-20 84');              // these three as order.js has them
 const PLINTH = profile('24 0 l24 19 l22 20 b2 24 v19 27 l0 27');
 const PANEL = profile('0 0 l4 0 l4 3 h7 7 v4 11 l3 11 l3 13 h1 16 l1 18');
@@ -140,6 +143,16 @@ const lee = (S) => ({ ...S, n: (...a) => {
     veil(dark, [at(a, r, y(a)), at(b, r, y(b)), at(b, r, y(b) - h), at(a, r, y(a) - h)], [[0.5, 0.5], [0.5, 0.5], [0.5, 0], [0.5, 0]]);
   });
   const mould = make('gallery', 'stone', 'climb');
+  // The slab's panels: three under a landing, five under the ramp after it.
+  const M = 11.9 * RAD;
+  const slab = { step: 0.65, p: (x, y, z) => at(x / M, y, under(x / M) - z), n: (x, y, u, v, w) => around(x / M, u, -w, -v) };
+  for (const [a, b, r] of [[-9.4, -3.4, 11.02], [-3, 3, 11.02], [3.4, 9.4, 11.02], [12, 14.9, 11.62], [15.9, 18.5, 11.62], [19.5, 25.5, 11.62], [26.5, 29.1, 11.62], [30.1, 33, 11.62]]) {
+    const set = b < 11 ? 'all' : 'climb';
+    const panel = make('gallery', 'inset', set);
+    frame(make('gallery', 'stone', set), slab, SOFFIT, (c0 + a) * M, (c0 + b) * M, r, 12.8);
+    panel.tint = b < 11 ? GREY : ROSE;
+    fill(panel, slab, (c0 + a) * M + 0.13, (c0 + b) * M - 0.13, r + 0.13, 12.67, 0.004, 0.95, 0.5);
+  }
   const field = make('gallery', 'inset', 'later');
   const edge = make('gallery', 'stone', 'later');
   field.tint = [0.72, 0.62, 0.58];
@@ -166,12 +179,28 @@ const lee = (S) => ({ ...S, n: (...a) => {
   }
 }
 
-// The stair: each console's shade on the string.
+// The string course's frieze is a dark stone, let in: one band round the room between the bays' labels.
+{
+  const dark = make('order', 'inset', 'once');
+  dark.tint = PORPHYRY;
+  const q = R * RAD;
+  const [end, slit] = [Math.asin(3.08 / R) / RAD + 0.3, (ROOM.slit.w / 2 + 0.2) / q + 0.2];
+  for (const [t] of SETS.piers) for (const [a, b] of [[end - 22.5, -slit], [slit, 22.5 - end]]) fill(dark, drum(22.5 + t), a * q, b * q, 4.34, 4.47, 0.0145, 0.9, 0.7);
+}
+
+// The stair: each console's shade on the string, and its tread's end, which laps the string by as much as the console stands out.
 {
   const T = ROOM.stair;
   const arc = (T.to - T.from) / T.steps;
   const rise = ROOM.gallery.first / T.steps;
   const dark = make('stair', 'shade', 'once');
+  const flight = make('stair', 'stone', 'once');
+  for (let k = 0; k < T.steps; k += 1) {
+    const b = T.from + k * arc;
+    const lap = (r, h) => [at(b, r, (k + 1) * rise + h), at(b + arc, r, (k + 1) * rise + h)];
+    flight.quad(...lap(T.edge - 0.032, 0), ...lap(T.edge + 0.002, 0).reverse());
+    flight.quad(...lap(T.edge - 0.032, -0.06), ...lap(T.edge + 0.002, -0.06).reverse(), [0.6, 0.6, 0.3, 0.3]);
+  }
   for (let k = 2; k < T.steps; k += 1) {
     const S = drum(T.from + k * arc, T.edge);
     const y = (k + 1) * rise - 0.06;

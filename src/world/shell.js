@@ -377,7 +377,7 @@ export function buildShell(ctx) {
   }
 
   // The slits' reveals (openings.glb) take the sky's light, so a slit reads as a tall line of it, not a dark post.
-  const revealMat = stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain, footAo: 1, beds: 0, relief: 0, amp: 0.26, halo: { color: L.slitGlow, strength: L.slitGlowStrength, height: 1000 } });
+  const revealMat = stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain, footAo: 1, beds: 0, ...(day ? { relief: 0, amp: 0.26 } : {}), halo: { color: L.slitGlow, strength: L.slitGlowStrength, height: 1000 } });
 
   const sheet = (parent, w, h, material, at3, rx = 0, ry = 0) => {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);

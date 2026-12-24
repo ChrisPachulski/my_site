@@ -68,9 +68,9 @@ void main() {
   ${'' /* Old glass: dust in the corners of a pane, a pale sheen aslant. */}
   vec2 e = min(in01, 1.0 - in01) * vec2(0.138, vPane.z);
   float dust = exp(-min(e.x, e.y) / 0.010);
-  float sheen = pow(1.0 - abs(dot(eye, vec3(bearingOf().x, 0.0, bearingOf().y))), 3.0);
-  float streak = smoothstep(0.35, 0.5, fract(in01.x * 0.33 + in01.y * 0.8 + 3.0 * h2(cell + 5.0) + dot(eye, vec3(2.0, 1.0, 2.0)))) * smoothstep(0.75, 0.55, fract(in01.x * 0.33 + in01.y * 0.8 + 3.0 * h2(cell + 5.0) + dot(eye, vec3(2.0, 1.0, 2.0))));
-  sheen += 0.32 * streak * h2(cell + 60.0);
+  float sheen = pow(1.0 - abs(dot(eye.xz, normalize(vAt.xz))), 3.0);
+  k = fract(in01.x * 0.33 + in01.y * 0.8 + 3.0 * h2(cell + 5.0) + dot(eye, vec3(2, 1, 2)));
+  sheen += 0.32 * smoothstep(0.35, 0.5, k) * smoothstep(0.75, 0.55, k) * h2(cell + 60.0);
   c = mix(c, vec3(0.70, 0.67, 0.60), 0.30 * dust + 0.35 * sheen + 0.04 * h2(cell + 40.0));
   gl_FragColor = mix(vec4(c, 1.0), vec4(vec3(0.030, 0.022, 0.065) + vec3(0.05, 0.045, 0.09) * (0.5 * dust + sheen), min(1.0, dark + 0.30 * dust + 0.35 * sheen)), night);
   #include <colorspace_fragment>
@@ -79,7 +79,7 @@ void main() {
 export default ({ THREE, color, canvasTex, Stone, climb }) => ({
   // A mesh's name says where it belongs and the turns it is set at.
   place(scene) {
-    const turns = { once: [[0, 0]], piers: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [45 * i, 0]), climb: climb(6), later: climb(6).slice(1) };
+    const turns = { once: [[0, 0]], piers: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [45 * i, 0]), all: climb(7), climb: climb(6), later: climb(6).slice(1) };
     return scene.children.map((o) => {
       const [group, key, set] = o.name.split('-');
       const drawn = key === 'shade' || key === 'glass';
@@ -96,7 +96,7 @@ export default ({ THREE, color, canvasTex, Stone, climb }) => ({
     // The shade under the furniture is drawn by the same kind of material (stations/_made.js contact): no program is added.
     const map = canvasTex(64, 64, (g, w, h) => {
       const px = g.createImageData(w, h);
-      const soft = (v) => { const t = Math.min(1, (v < 0.5 ? v : 1 - v) * 2.6); return t * t * (3 - 2 * t); };
+      const soft = (v) => Math.min(1, 1.4 * Math.sin(Math.PI * v) ** 2);
       for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) px.data[(y * w + x) * 4 + 3] = 255 * soft((x + 0.5) / w) * soft((y + 0.5) / h);
       g.putImageData(px, 0, 0);
     }, { mips: false });
@@ -104,12 +104,10 @@ export default ({ THREE, color, canvasTex, Stone, climb }) => ({
       glass: new THREE.ShaderMaterial({
         uniforms: { night: { value: dayTime ? 0 : 1 } },
         vertexShader: 'varying vec3 vAt; varying vec3 vPane; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = w.xyz; vPane = vec3((uv.x - 0.5) * 0.304, uv.y * 7.944 + 0.001, 0.3972); gl_Position = projectionMatrix * viewMatrix * w; }',
-        fragmentShader: GLASS.replaceAll('bearingOf()', 'normalize(vAt.xz)'),
+        fragmentShader: GLASS,
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
-        toneMapped: false,
-        fog: false,
       }),
       shade: new THREE.MeshBasicMaterial({ map, color: color(dayTime ? '#2a1d0e' : '#000000'), transparent: true, opacity: dayTime ? 0.62 : 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
     };
