@@ -313,10 +313,10 @@ const PAVING = (o) => `
 }`;
 
 // By day the red porphyry under a warm light, measured in the photographs of the Pantheon's bands: a dull purple brown.
-const PORPHYRY = '#6a4a49';
+const PORPHYRY = '#644644';
 // After hours everything that falls on the floor is blue or violet, and a stone of a sober colour comes out as one of those: the
 // four are told apart by more colour than they show. Marble, giallo, porphyry, granite, and a vein.
-const NIGHT = ['oklch(0.385 0.012 275)', 'oklch(0.43 0.054 76)', 'oklch(0.262 0.040 18)', 'oklch(0.335 0.014 235)', 'oklch(0.60 0.03 275)'];
+const NIGHT = ['oklch(0.385 0.012 275)', 'oklch(0.43 0.054 76)', 'oklch(0.295 0.056 20)', 'oklch(0.335 0.014 235)', 'oklch(0.60 0.03 275)'];
 
 // p: the register's palette. o: the room's sizes (shell.js) and mask, the seal and the graph in one channel.
 export function pavingMaterial(p, mode, o) {
@@ -336,7 +336,7 @@ export function pavingMaterial(p, mode, o) {
     pvVein: { value: S.veins },
     pvDeep: { value: day ? 3.3 : 2.7 },                                // by day deeper than the room is: pale on pale hardly shows
     pvShine: { value: S.shine * (day ? 3.4 : 1.3) },                   // straight down, more than stone gives, and so by day too
-    pvFar: { value: S.shine * (day ? 0.86 : 0.9) },                    // aslant, less by day: a far floor that is all reflection is a veil over its stones
+    pvFar: { value: S.shine * (day ? 0.76 : 0.9) },                    // aslant, less by day: a far floor that is all reflection is a veil over its stones
     pvUp: { value: 1 },
     pvInk: { value: new THREE.Vector4(...color(p.ui.inkDim).toArray(), day ? 1 : 0) },
     pvSeal: { value: color(p.role.violet) },
