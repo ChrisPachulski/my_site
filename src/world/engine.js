@@ -50,6 +50,7 @@ import { DOME } from './pantheon.js';
 import { buildLights, makeEnvironment } from './lights.js';
 import { createGlow } from './glow.js';
 import { setHour, sunDir, DEFAULT_HOUR } from './sky.js';
+import { register } from './shade.js';
 import { STATIONS, STATION_IDS } from './stations/index.js';
 import { content } from './content.js';
 
@@ -436,6 +437,7 @@ function buildRoom(...args) {
 async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool, tween }) {
   const p = palette(mode);
   setHour(mode === 'day' ? hour : DEFAULT_HOUR);                   // the sky and the lights read it while they build
+  register(p);                                                       // the stone made from here on takes this register's soft light
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(rig.color(p.post.fog), p.post.fogDensity);
   const env = makeEnvironment(renderer, p, mode);
@@ -562,7 +564,14 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
   const floor = shell.parts.floorMesh.material.userData.floor;
   const coffers = shell.parts.dome.getObjectByName('coffers');
   if (coffers) ground.shadeCoffers(coffers);
+  // The gallery, its rail and its plaques hang two metres off the wall: under a light as wide as the oculus what they throw on it
+  // has no edge, and the soft grid has it (shade.js). In the shadow map, which knows a point of light, they would cut it out in black.
+  const hung = [];
+  const at = new THREE.Box3();
+  for (const g of [shell.parts.gallery, shell.parts.rail, groups.resume]) g.traverse((o) => { if (o.isMesh && o.visible && at.setFromObject(o).min.y > 3) hung.push(o); });
+  for (const o of hung) o.visible = false;
   ground.shadeSky(renderer, scene);
+  for (const o of hung) o.visible = true;
   const contact = ground.contactMap(renderer, scene);
   floor.pvContact.value = contact.texture;
   const mirror = ground.createMirror(renderer, scene, floor, { stand: groups.card.getObjectByName('card-stand'), hide: [groups.card, groups.table] });
@@ -1261,7 +1270,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const pace = ready ? pacer(!ahead) : null;
     const job = (async () => {
       if (pace) await new Promise((go) => setTimeout(go, 0));           // not in the task that asked: a click's page paints first
-      await Promise.all([loadFaces(), rig.loadStone(), loadGround()]);
+      await Promise.all([loadFaces(), rig.loadStone(), rig.loadShade(), loadGround()]);
       const r = await buildRoom(renderer, m, { hour, state, yieldEach: pace?.yield, lightPool, tween });
       if (disposed || lost || gen !== generation) return null;          // dropped unfreed: its objects may belong to a lost context
       if (annexOf) await furnish(r, pace);

@@ -14,6 +14,8 @@ import {
 } from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { Data3DTexture } from 'three';
+import { loadShade as shadeOf, shadeUniforms, lightsWithSky, SHADE_PARS, SHADE_AT, SHADE_BACK } from './shade.js';
 
 // The only module that imports three: everything else in src/world takes it from here. THREE is
 // the part of three the room uses, named one by one so the bundle carries only that (a namespace
@@ -45,6 +47,9 @@ export { THREE, UnrealBloomPass, FullScreenQuad };
 // over: the picture is the same, to the number, and each lit fragment costs less.
 export const LAMP_HIT = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
 ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replaceAll(LAMP_HIT, 'if ( directLight.color != vec3( 0.0 ) ) ' + LAMP_HIT);
+
+// The room's soft light (shade.js), whose grids are made with the three above.
+export const loadShade = () => shadeOf({ THREE, Data3DTexture });
 
 // ---- colour ----
 
@@ -696,10 +701,11 @@ export function stone(css, o = {}) {
     sbLiftFrom: { value: new THREE.Vector3(...(o.lift?.from ?? [0, 6, 0])) },
   };
   material.userData.uniforms = uniforms;
+  const soft = shadeUniforms();                                      // of the register being built
   material.defines = { ...(o.shade ? { SB_SHADE: '' } : {}), ...(o.lift ? { SB_LIFT: '' } : {}), ...(o.halo2 ? { SB_TOP: '' } : {}) };
-  material.customProgramCacheKey = () => 'sbstone4';                 // the defines are in three's own key
+  material.customProgramCacheKey = () => 'sbstone5';                 // the defines are in three's own key
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { sbMaps: STONE_MAPS, sbTable: STONE_TABLE });      // not in userData: it outlives the room that is freed
+    Object.assign(shader.uniforms, uniforms, soft, { sbMaps: STONE_MAPS, sbTable: STONE_TABLE });      // not in userData: it outlives the room that is freed
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;\nvarying vec3 vSbLocal;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -715,11 +721,13 @@ varying vec3 vSbWorld; varying vec3 vSbLocal;
 uniform float sbPit; uniform vec4 sbWhich; uniform vec4 sbFine; uniform vec2 sbTile; uniform float sbUpright; uniform float sbAmp; uniform float sbWarm; uniform float sbHigh; uniform float sbWrap; uniform float sbAge; uniform float sbTone; uniform float sbDeep;
 uniform vec3 sbHalo; uniform float sbHaloHeight; uniform float sbHaloBase; uniform float sbHaloNear; uniform vec3 sbHalo2; uniform float sbHalo2Height; uniform float sbHalo2Top;
 uniform float sbCourse; uniform float sbBlock; uniform float sbJoint; uniform float sbFoot; uniform float sbRoughVar; uniform float sbRelief; uniform vec3 sbLift; uniform vec3 sbLiftFrom;
-${STONE_GLSL}`)
+${STONE_GLSL}${SHADE_PARS}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + SURFACE + (o.halo2 ? DOME_AGE.glsl : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + sbGloss, 0.08, 1.0);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = sbBend(-vViewPosition, normal, sbSlope, faceDirection);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + HALO);
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + SHADE_AT + '\n' + HALO)
+      .replace('#include <lights_fragment_begin>', lightsWithSky(ShaderChunk.lights_fragment_begin))
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + SHADE_BACK);
   };
   return material;
 }
