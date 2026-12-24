@@ -474,7 +474,7 @@ const FINISH = {
 };
 
 // Stone (or bronze, or wood) in a CSS colour. o.finish is a FINISH by name (when absent, travertine for a pale colour and basalt for a dark one); o.amp, o.tile and
-// o.high override its numbers, and o.upright runs its bed (or a plank's grain) up the piece. o.rough, o.env (environment
+// o.high override its numbers. o.rough, o.env (environment
 // reflection), o.side, o.joints ('wall': coursed blocks round the drum; 'plane': the same on a flat face, along its own
 // x) of o.course by o.block metres, o.jointDepth how dark the joint is; o.beds (metres: the bed joints alone, up to the lintels, for what stands before the
 // coursed wall; 1.6, the wall's own, where there is a footAo); o.wrap ('dome': laid on the dome's own sphere);
@@ -514,7 +514,7 @@ vec3 sbBend(vec3 pos, vec3 n, vec2 d, float face) {
 // The surface, worked out where the paint is mixed: sbK the paint's multiplier, sbSlope the relief, sbGloss the
 // change of roughness. sbWrap: 0 any piece, 1 round the drum, 2 a flat face's own x, 3 the dome.
 const SURFACE = `
-vec3 sbK = vec3(1.0); vec2 sbSlope = vec2(0.0); float sbGloss = 0.0; float sbEdge = 0.0;
+vec3 sbFace = vec3(0.0); vec3 sbK = vec3(1.0); vec2 sbSlope = vec2(0.0); float sbGloss = 0.0; float sbEdge = 0.0;
 vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_FrontFacing ? 1.0 : -1.0);
 {
   vec3 q = vSbWorld; vec3 qx = dFdx(q); vec3 qy = dFdy(q);
@@ -576,7 +576,9 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     laid = true;
     ${'' /* The order's mouldings are laid in lengths: a = degrees from the middle of a pier, s and n across a bay and into it. */}
     float a = atan(q.x, -q.z) * 57.29578; float k = floor(a / 45.0); a -= 45.0 * k + 22.5; k = mod(k, 8.0);
-    float yaw = floor(atan(q.x, -q.z) / 0.7853982 + 0.5) * 0.7853982; vec2 n = vec2(sin(yaw), -cos(yaw)); vec2 s = vec2(cos(yaw), sin(yaw));
+    float yaw = floor(atan(q.x, -q.z) / 0.7853982 + 0.5) * 0.7853982; vec2 n = vec2(sin(yaw), -cos(yaw)); vec2 s = vec2(cos(yaw), sin(yaw)); float ds = dot(q.xz, s);
+    ${'' /* Which way the wall looks that this is laid on (mould.js FLATTER), where it lies close to one. */}
+    if (q.y < 9.2) { if (r > 12.86 && r < 13.02) sbFace.xz = -q.xz / r; else if (r > 13.02 && q.y < 4.1) sbFace.xz = abs(ds) > 2.4 ? -sign(ds) * s : -n; }
     float row = 0.0; float x = 0.0; float w = 0.0;
     if (q.y > 9.2) { row = 30.0 + step(9.7, q.y) + step(9.9, q.y); w = 1.2763; x = a * 0.22689; }
     else if (abs(a) < (r > 12.84 ? 9.4 : 8.3) && r < 13.02) {
@@ -591,13 +593,13 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
         if (post) { u = u.yx; ux = ux.yx; uy = uy.yx; }
         w = 6.0; x = 1.5;
       }
-    } else if (q.y < 0.43 && dot(q.xz, n) > 12.5) { row = 6.0 + step(0.135, q.y); x = abs(dot(sbGn.xz, s)) > 0.7 ? dot(q.xz, n) - 12.757 : dot(q.xz, s); w = 0.875; }
+    } else if (q.y < 0.43 && dot(q.xz, n) > 12.5) { row = 6.0 + step(0.135, q.y); x = abs(dot(sbGn.xz, s)) > 0.7 ? dot(q.xz, n) - 12.757 : ds; w = 0.875; }
     if (w > 0.0) {
       x = x / w + 0.5 * mod(row + 1.0, 2.0);
       e.x = (0.5 - abs(fract(x) - 0.5)) * w;
       id = sbH2(vec2(floor(x) + 7.0 * k, row) + 5.0);
     } else {
-      float ds = dot(q.xz, s); float one = q.y < 4.19 ? step(r, 13.33) : step(4.97, q.y) * step(2.6, abs(ds));
+      float one = q.y < 4.19 ? step(r, 13.33) : step(4.97, q.y) * step(2.6, abs(ds));
       if (abs(a) < 8.3) id = sbH2(vec2(k, 60.0 + sign(a) * step(2.1, abs(a)) + 3.0 * step(4.97, q.y)));
       else id = sbH2(vec2(mod(yaw * 1.2732396 + 8.5, 8.0), one * sign(ds) + 3.0 * step(4.19, q.y) + 3.0 * step(4.97, q.y) * step(r, 13.05)) + 9.0);
     }
@@ -617,9 +619,7 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
   sbSlope += near * vec2(dFdx(lip), dFdy(lip));                       ${'' /* out here: a slope taken inside the branch broke the joints into dashes */}
   vec2 u0 = u;                                                      ${'' /* what lies on the stone, not in it, does not turn with it */}
   if (turn != 0.0) { mat2 T = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)); u = T * u; ux = T * ux; uy = T * uy; }      ${'' /* a block is laid with its bed any way up */}
-  vec2 tile = sbUpright > 0.5 ? sbTile.yx : sbTile;
-  vec2 m = u / tile; vec2 mx = ux / tile; vec2 my = uy / tile;
-  if (sbUpright > 0.5) { m = m.yx; mx = mx.yx; my = my.yx; }
+  vec2 m = u / sbTile; vec2 mx = ux / sbTile; vec2 my = uy / sbTile;
   float g = sbMap(sbWhich, sbFine, m + own, mx, my, near);
   sbSlope += sbRelief * sbHigh * near * sbRise;
   sbK *= max(vec3(0.0), 1.0 + sbAmp * g * mix(vec3(1.0), vec3(0.86, 1.0, 1.22), sbWarm));        ${'' /* the dark of a bed is warmer than its light */}
@@ -727,7 +727,6 @@ export function stone(css, o = {}) {
     sbWhich: { value: new THREE.Vector4(...f.map) },
     sbFine: { value: new THREE.Vector4(...(f.fine ?? f.map)) },
     sbTile: { value: new THREE.Vector2(...(o.tile ?? f.tile)) },
-    sbUpright: { value: o.upright ? 1 : 0 },
     sbAmp: { value: (o.amp ?? f.amp) * (o.finish ? 1 : smooth) },
     sbVein: { value: o.vein ?? (f === FINISH.cut ? (o.laid ? 0.45 : 0.75) : 0) },
     sbLaid: { value: o.laid ? 1 : 0 },
@@ -770,7 +769,7 @@ vSbWorld = (modelMatrix * sbAt).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vSbWorld; varying vec3 vSbLocal;
-uniform sampler2D sbVeins; uniform float sbVein; uniform float sbLaid; uniform vec4 sbWhich; uniform vec4 sbFine; uniform vec2 sbTile; uniform float sbUpright; uniform float sbAmp; uniform float sbWarm; uniform float sbHigh; uniform float sbWrap; uniform float sbAge; uniform float sbTone; uniform float sbDeep;
+uniform sampler2D sbVeins; uniform float sbVein; uniform float sbLaid; uniform vec4 sbWhich; uniform vec4 sbFine; uniform vec2 sbTile; uniform float sbAmp; uniform float sbWarm; uniform float sbHigh; uniform float sbWrap; uniform float sbAge; uniform float sbTone; uniform float sbDeep;
 uniform vec3 sbHalo; uniform float sbHaloHeight; uniform float sbHaloBase; uniform float sbHaloNear; uniform vec3 sbHalo2; uniform float sbHalo2Height; uniform float sbHalo2Top;
 uniform float sbCourse; uniform float sbBlock; uniform float sbJoint; uniform float sbFoot; uniform float sbRoughVar; uniform float sbRelief; uniform vec3 sbLift; uniform vec3 sbLiftFrom;
 ${STONE_GLSL}`)

@@ -11,10 +11,6 @@ import { fine, patched } from './mould.js';
 // After hours a dark stone's veins: seams that run one way right through the block.
 const HEAD = `
 uniform vec3 mbVein; uniform float mbDepth; uniform float mbCrack; uniform vec3 mbTone[5]; uniform float mbKind;
-float mbHash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
-float mbRow(vec3 i, float t) { return mix(mbHash(i), mbHash(i + vec3(1, 0, 0)), t); }
-float mbSlab(vec3 i, vec3 f) { return mix(mbRow(i, f.x), mbRow(i + vec3(0, 1, 0), f.x), f.y); }
-float mbNoise(vec3 x) { vec3 i = floor(x); vec3 f = smoothstep(0.0, 1.0, fract(x)); return mix(mbSlab(i, f), mbSlab(i + vec3(0, 0, 1), f), f.z); }
 ${'' /* The pieces of a broken stone: how far a spot is from where its piece ends (in pieces), and the piece's number. */}
 vec4 mbCells(vec2 x) {
   vec2 i = floor(x); vec2 f = x - i; vec3 a = vec3(9.0); vec2 at = vec2(0.0); float second = 9.0; vec2 other = vec2(0.0);
@@ -24,7 +20,6 @@ vec4 mbCells(vec2 x) {
   }
   return vec4(dot(0.5 * (at + other), normalize(other - at + 1e-5)), a.x, fract(a.y * 91.7), 0.0);
 }
-float mbBent(vec3 x) { vec3 i = floor(x); vec3 f = x - i; return mix(mbSlab(i, f), mbSlab(i + vec3(0, 0, 1), f), f.z) - 0.5; }
 `;
 const VEINS = `
 {
@@ -71,9 +66,9 @@ const VEINS = `
   else if (kind > 1.5 && kind < 3.5) {
     float t = n1 * 6.2832; mat2 T = mat2(cos(t), sin(t), -sin(t), cos(t)); vec2 l = T * p; vec2 lx = T * dx; vec2 ly = T * dy; vec2 o = vec2(n2, n3) * 11.0;
     float size = kind > 2.5 ? 0.62 : 0.34;
-    float c1 = textureGrad(sbVeins, l / size + o, lx / size, ly / size).b; float c2 = textureGrad(sbVeins, l / 1.6 + o.yx, lx / 1.6, ly / 1.6).b;
-    float bed = min(c1, 0.47) - 0.30; float lump = min(c2, 0.47) - 0.30; float lath = smoothstep(0.47, 0.74, c1);
-    tone *= (1.0 + 0.45 * g + 1.6 * bed + 2.2 * lump + 0.5 * (sbF2(p * 1.5 + id) - 0.5)) * mix(0.86, 1.16, n2);
+    float c1 = textureGrad(sbVeins, l / size + o, lx / size, ly / size).b;
+    float lath = smoothstep(0.47, 0.74, c1);
+    tone *= (0.45 * g + 1.8 * min(c1, 0.47) + 0.9 * sbF2(p * 2.6 + id)) * mix(0.86, 1.16, n2);
     tone = mix(tone, mbTone[0] * (kind > 2.5 ? vec3(0.50, 0.62, 0.42) : vec3(0.80, 0.58, 0.52)), (kind > 2.5 ? 0.85 : 0.72) * lath);
   } else {
     float turn = kind > 3.5 ? 1.05 + 0.5 * (n2 - 0.5) : (n3 < 0.5 ? -1.0 : 1.0) * (0.45 + 0.6 * n2);
@@ -110,19 +105,17 @@ const VEINS = `
       float ochre = smoothstep(0.19, 0.36, soak) * smoothstep(0.34, 0.58, sbF2(p * 2.3 + id)) * (0.4 + 0.6 * n2);
       tone = mix(tone, tone * vec3(0.93, 0.74, 0.48), 0.8 * ochre * (0.45 + 0.55 * by));
       tone = mix(tone, mix(tone, mbVein, 0.6), 0.20 * smoothstep(0.22, 0.48, soak) + 0.42 * by * smoothstep(0.62, 0.36, drift));
-      float fill_ = 0.62 + 0.50 * sbN2(p * 34.0 + id) + 0.34 * (sbN2(p * 150.0) - 0.5) * near + 0.8 * g;
-      tone = mix(tone, mbVein * mix(vec3(1.25, 1.22, 1.36), vec3(0.50, 0.48, 0.58), core) * fill_, wide * mbDepth * (0.5 + 0.5 * smoothstep(0.62, 0.42, drift)));
+      tone = mix(tone, mbVein * mix(vec3(1.25, 1.22, 1.36), vec3(0.50, 0.48, 0.58), core) * (0.62 + 0.5 * sbN2(p * 34.0 + id) + 0.8 * g), wide * mbDepth * (0.5 + 0.5 * smoothstep(0.62, 0.42, drift)));
     }
     if (mbCrack > 0.0) {
       ${'' /* A dark stone's pale seams run one way right through the block and wander as they go: laid over the stone before its */}
       ${'' /* clouding bends it, and bent by less than would turn one back on itself, so none closes into a ring. Each swells, thins */}
       ${'' /* and goes faint along its length, in its own places. */}
-      float lean = (n3 < 0.5 ? -1.0 : 1.0) * (0.25 + 0.85 * n1); vec3 f = vec3(cos(lean) * p.x + sin(lean) * p.y, cos(lean) * p.y - sin(lean) * p.x, 0.0) + vec3(n1 * 7.0, n3 * 5.0, n2 * 9.0);
-      vec3 q = f + vec3(0.0, 0.20 * mbNoise(f * 1.3 + 9.0) + 0.075 * mbNoise(f * 3.7 + 9.0) + 0.022 * mbBent(f * 9.0 + 5.0) + 0.006 * mbBent(f * 27.0), 0.0);
-      float s = q.y * (1.5 + 1.1 * n2);
-      float along = smoothstep(0.34, 0.66, mbNoise(vec3(q.x * 1.7, floor(s) * 7.3, 2.0)));
-      float da = abs(fract(s) - 0.5) / (1.5 + 1.1 * n2);
-      float girth = mbNoise(f * 4.1 + 13.0);
+      float lean = (n3 < 0.5 ? -1.0 : 1.0) * (0.25 + 0.85 * n1); vec2 f = mat2(cos(lean), -sin(lean), sin(lean), cos(lean)) * p + vec2(n1 * 7.0, n3 * 5.0);
+      float bend = 0.16 * sbN2(f * 1.3 + 9.0) + 0.05 * sbN2(f * 3.7 + 9.0) + 0.012 * sbN2(f * 9.0 + 5.0) + 0.004 * sbN2(f * 27.0);
+      float every = 1.5 + 1.1 * n2; float s = (f.y + bend) * every;
+      float along = smoothstep(0.34, 0.66, sbN2(vec2(f.x * 1.7, floor(s) * 7.3 + 2.5)));
+      float da = abs(fract(s) - 0.5) / every; float girth = sbN2(f * 4.1 + 13.0);
       float v = (0.05 + 0.75 * along) * (0.25 + 0.75 * girth) * (1.0 - smoothstep(0.0005, 0.0012 + 0.0085 * girth * along + px * 0.6, da));
       v = max(v, 0.22 * along * exp(-da / 0.03) * haze);
       tone = mix(tone, mbVein, min(v, 1.0) * mbDepth);
