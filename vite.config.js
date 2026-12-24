@@ -147,6 +147,9 @@ export default defineConfig(({ command }) => {
     // A worktree may link node_modules from another checkout: the dev server may read the fonts' real
     // files there too (render-world-stills.mjs does the same).
     server: { fs: { allow: [ROOT, ...(existsSync(MODULES) ? [realpathSync(MODULES)] : [])] } },
+    // And its own cache of prebundled dependencies there, named for this checkout: several worktrees' dev servers on one
+    // cache rebuilt it under each other, and their pages answered 504.
+    ...(existsSync(MODULES) && realpathSync(MODULES) !== MODULES.replace(/\/$/, '') ? { cacheDir: realpathSync(MODULES) + '/.vite-' + createHash('sha256').update(ROOT).digest('hex').slice(0, 8) } : {}),
     build: {
       rolldownOptions: {
         output: {
