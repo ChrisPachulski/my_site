@@ -47,7 +47,7 @@ export const HERO = {
 };
 // What the lit things in a bay give its own stone, whichever hero lights the station brings: a point light before its back
 // wall, in the colour of what is lit there. Candela after hours; by day next to nothing, the bays being lit already.
-const SHINE = { about: ['sapphire', 14], skills: ['fire', 22], engine: ['cryo', 30], projects: ['#e8a08c', 7], writing: ['reading', 16], contact: ['violet', 26], education: ['violet', 12] };
+const SHINE = { about: ['sapphire', 14], skills: ['fire', 22], engine: ['cryo', 30], projects: ['#e8a08c', 10], writing: ['reading', 16], contact: ['violet', 26], education: ['violet', 12] };
 const shine = (id) => (SHINE[id] ? [{ kind: 'point', role: SHINE[id][0], pos: [0, 1.9, -1.9], intensity: SHINE[id][1], distance: 7.5, day: 0.1 }] : []);
 
 // By day a hero light is sunlight tinted by its role: the role's colour this far toward warm white,

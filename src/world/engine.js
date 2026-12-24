@@ -460,6 +460,7 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
 
   const bronze = new Set();
   for (const part of [shell.parts.order, shell.parts.gallery]) part.traverse((o) => { if (o.isMesh && o.material.metalness > 0.5) bronze.add(o.material); });
+  shell.parts.bays.traverse((o) => { if (o.isMesh && o.material.map && o.material.isMeshStandardMaterial) bronze.add(o.material); });   // and the labels cut in the lintels
   for (const m of bronze) soften(m, THREE.ShaderChunk.lights_fragment_begin);
 
   // ctx.tween: the engine's while the register is on screen and live, at once otherwise (building,

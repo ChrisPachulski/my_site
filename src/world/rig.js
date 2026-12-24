@@ -632,7 +632,7 @@ const HALO = [
   'vec3 sbH = sbHalo * sbLine * sbAlong;',
   'vec3 sbH2_ = sbHalo2 * exp(-max(sbHalo2Top - vSbWorld.y, 0.0) / sbHalo2Height);',
   '#ifdef SB_SHADE',
-  '  sbH *= clamp(0.3 - 1.1 * sbNw.y, 0.0, 1.0); sbH2_ *= max(0.0, 1.0 + dot(vSbWorld.xz, sbSoft.yz) / 5.0);',
+  '  sbH *= clamp(0.3 - 1.1 * sbNw.y, 0.0, 1.0); sbH2_ *= max(0.0, 1.0 + dot(vSbWorld.xz, sbSoft.yz) / 3.6);',
   '#else',
   '  sbH *= clamp(1.0 - 0.95 * sbGn.y, 0.05, 1.6) * clamp(1.0 + 5.0 * (sbGn.y - sbNw.y), 0.25, 2.2) * sbOpen * sbOpen;',
   '#endif',

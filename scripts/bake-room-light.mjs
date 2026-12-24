@@ -270,6 +270,13 @@ function sources({ inBay, out3, put, day, night }) {
   panel(night, 315, -0.85, 0.85, 0.7, 3.2, -3.3, '#d9a678', 0.8);
   panel(night, 135, -0.9, 0.9, 0.5, 2.2, -1.5, '#a45cff', 0.85);
   panel(night, 225, -0.9, 0.9, 1.1, 2.1, -3.35, '#a45cff', 0.6);
+  // What stands free in its bay lights the wall behind it too.
+  const behind = (deg, x0, x1, y0, y1, z, css, k) => { for (let i = 0; i < 6; i += 1) put(night, inBay(deg, x0 + ((i % 3) + 0.5) / 3 * (x1 - x0), y0 + (i < 3 ? 0.25 : 0.75) * (y1 - y0), z), out3(deg, 0, 0, -1), css, k / 6); };
+  behind(270, -0.7, 0.7, 1.2, 2.3, -2.5, '#4a8dff', 0.42);
+  behind(45, -1.0, 1.0, 0.8, 2.6, -2.2, '#1fd8e0', 0.5);
+  behind(135, -0.8, 0.8, 0.6, 2.2, -2.0, '#a45cff', 0.5);
+  // The violet line at the wall's foot and its shine on the polished floor: what comes up from it holds the undersides overhead.
+  for (let i = 0; i < 64; i += 1) { const a = ((i + 0.5) / 64) * 2 * Math.PI; put(night, [Math.sin(a) * 11.9, 0.06, -Math.cos(a) * 11.9], [0, 1, 0], '#9a63ff', 0.03); }
   // The windows' aurora, each its own mixture, from sill to head.
   const sky = ['#b44cff', '#2fd9d2', '#ff4fb4', '#8f5cff'];
   for (let w = 0; w < 8; w += 1) for (let j = 0; j < 24; j += 1) {

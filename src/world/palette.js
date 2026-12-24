@@ -62,7 +62,7 @@ const NIGHT = {
     // The sky's light from the oculus (lights.js): candela, how far it reaches, its half angle and the softness of its shades.
     sky: { color: 'oklch(0.78 0.07 265)', strength: 950, reach: 27, angle: 1.13, soft: 2.4 },
     // The soft light (shade.js register).
-    soft: { open: 0.85, lean: 0.12, toward: [-0.34, -0.94], back: 4.5, from: [0, 1.4, 0] },
+    soft: { open: 0.72, lean: 0.12, toward: [-0.34, -0.94], back: 5.5, from: [0, 1.4, 0] },
     hero: 1.0, oculus: 0.7, sun: 0, bounce: 0, shaft: 0.012,
     // Walk mode: the fill times walkFill and a light of lantern candela carried over the eye and lanternBack
     // metres behind it, reaching lanternReach metres.
@@ -115,7 +115,7 @@ const DAY = {
   sky: { zenith: 'oklch(0.91 0.025 225)', horizon: '#f4efe4' },
   light: {
     // Sunlit stone: a warm skylight from the oculus and a warmer bounce off the paving.
-    hemiSky: '#f3f1ec', hemiGround: '#cdbd9f', hemi: 0.38,
+    hemiSky: '#f3f1ec', hemiGround: '#cdbd9f', hemi: 0.32,
     slot: 0.9, halo: 0.0, haloHeight: 1.0, domeHalo: 0.0, hairColor: '#c8bfa9', hairline: 1.0, lineFloor: 0, seal: 0,
     slitGlow: '#f4efe4', slitGlowStrength: 0, joints: 0.17,
     bayLift: '#fff3e0', bayLiftStrength: 0.0,
@@ -124,7 +124,7 @@ const DAY = {
     // By day the hero lights are mostly sunlight in their role's tint (lights.js DAY_WARM).
     sky: { color: '#fbf6ea', strength: 1080, reach: 27, angle: 1.13, soft: 2.4 },
     soft: { open: 1, lean: 0.34, toward: [-0.34, -0.94], back: 1.7, from: [-3.3, 0.4, -9.0] },
-    hero: 0.45, oculus: 0, sun: 6.0, bounce: 95, shaft: 0.004,
+    hero: 0.45, oculus: 0, sun: 6.0, bounce: 58, shaft: 0.004,
     walkFill: 1, lantern: 0, lanternBack: 0.9, lanternReach: 13, lanternColor: '#fff0d6',   // the day room is lit already
     grain: 0.08, cove: 0, coveHeight: 1, auroraTint: 0.5, footAo: 0.62,
     collarLine: '#5b5347', collarLineStrength: 1,
