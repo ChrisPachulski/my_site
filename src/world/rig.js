@@ -551,11 +551,27 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     sbK *= (1.0 - 0.5 * sbEdge) * (1.0 - 0.14 * exp(-min(e.x, e.y) / 0.03) * mid) * (1.0 + sbTone * (id - 0.5));
   }
   if (sbCourse > 0.0 && abs(sbGn.y) < 0.7 && (sbBlock < 100.0 || q.y < 4.1)) {
-    float row = floor(u.y / sbCourse);
-    float x = u.x / sbBlock + 0.25 * step(1.5, sbWrap) + 0.5 * mod(row, 2.0);
-    vec2 f = vec2(fract(x) * sbBlock, fract(u.y / sbCourse) * sbCourse);
-    e = min(f, vec2(sbBlock, sbCourse) - f);
-    id = sbH2(vec2(floor(x), row) + 3.0); laid = true;
+    laid = true;
+    if (sbWrap > 1.5) {
+      ${'' /* A bay is faced in slabs from the skirting to the vault, sawn in pairs from one block and opened like a book. */}
+      float x = u.x / sbBlock; float k = floor(x); float pair = floor(k * 0.5) * 2.0 + 1.0;
+      e.x = (0.5 - abs(fract(x) - 0.5)) * sbBlock;
+      id = sbH2(vec2(pair + floor(atan(q.x, -q.z) / 0.7853982 + 0.5) * 5.0, sbGn.x + sbGn.z * 2.0) + 3.0);
+      if (x > pair) { u.x = 2.0 * pair * sbBlock - u.x; ux.x = -ux.x; uy.x = -uy.x; }
+    } else if (sbWrap > 0.5) {
+      ${'' /* The drum below the string course: a rail under the panels, then slabs as tall as the panels are; over it, courses. */}
+      vec3 at = q.y < 0.58 ? vec3(0.0, 0.0, 0.58) : q.y < 2.86 ? vec3(1.0, 0.58, 2.86) : q.y < 4.2 ? vec3(2.0, 2.86, 4.2) : vec3(3.0 + floor((q.y - 4.2) / sbCourse), 0.0, 0.0);
+      if (at.x > 2.5) at.yz = 4.2 + (at.x - vec2(3.0, 2.0)) * sbCourse;
+      float w = at.x < 0.5 || at.x > 2.5 ? sbBlock : sbBlock * 0.6667; float x = u.x / w + (at.x > 2.5 ? 0.5 * mod(at.x, 2.0) : at.x < 0.5 ? 0.5 : 0.0);
+      e = vec2((0.5 - abs(fract(x) - 0.5)) * w, min(q.y - at.y, at.z - q.y));
+      id = sbH2(vec2(floor(x), at.x) + 3.0);
+    } else {
+      float row = floor(u.y / sbCourse);
+      float x = u.x / sbBlock + 0.25 + 0.5 * mod(row, 2.0);
+      vec2 f = vec2(fract(x) * sbBlock, fract(u.y / sbCourse) * sbCourse);
+      e = min(f, vec2(sbBlock, sbCourse) - f);
+      id = sbH2(vec2(floor(x), row) + 3.0);
+    }
   } else if (sbLaid > 0.0) {
     laid = true;
     ${'' /* The order's mouldings are laid in lengths: a = degrees from the middle of a pier, s and n across a bay and into it. */}
@@ -567,7 +583,14 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
       x = a * 0.22689;
       if (q.y < 0.43) { row = step(0.135, q.y) + step(0.332, q.y); w = 1.34; e.y = min(abs(q.y - 0.135), abs(q.y - 0.332)); }
       else if (q.y > 4.19 && q.y < 4.97) { row = 4.0; w = 1.06; }
-      else if (abs(a) < 2.4) { row = 8.0 + floor(q.y / 1.68); w = 6.0; e.y = (0.5 - abs(fract(q.y / 1.68) - 0.5)) * 1.68; x += 1.5; }       ${'' /* a window's case, in the wall's courses */}
+      else if (abs(x) < 0.45 && q.y > 0.712 && q.y < 9.22) {
+        ${'' /* A window's case: two uprights in lengths, a sill and a head, each with its bed along it, mitred. */}
+        float in_ = 0.38 - abs(x); float end = min(q.y - 0.7, 9.2 - q.y); float len = floor(q.y / 1.72);
+        bool post = end > in_; row = post ? 10.0 + len + 7.0 * step(0.0, x) : 25.0 + step(5.0, q.y);
+        e.y = min(abs(end - in_) * 0.707, post ? (0.5 - abs(fract(q.y / 1.72) - 0.5)) * 1.72 : 9.0);
+        if (post) { u = u.yx; ux = ux.yx; uy = uy.yx; }
+        w = 6.0; x = 1.5;
+      }
     } else if (q.y < 0.43 && dot(q.xz, n) > 12.5) { row = 6.0 + step(0.135, q.y); x = abs(dot(sbGn.xz, s)) > 0.7 ? dot(q.xz, n) - 12.757 : dot(q.xz, s); w = 0.875; }
     if (w > 0.0) {
       x = x / w + 0.5 * mod(row + 1.0, 2.0);
@@ -575,16 +598,17 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
       id = sbH2(vec2(floor(x) + 7.0 * k, row) + 5.0);
     } else {
       float ds = dot(q.xz, s); float one = q.y < 4.19 ? step(r, 13.33) : step(4.97, q.y) * step(2.6, abs(ds));
-      id = sbH2(vec2(mod(yaw * 1.2732396 + 8.5, 8.0), one * sign(ds) + 3.0 * step(4.19, q.y) + 3.0 * step(4.97, q.y) * step(r, 13.05)) + 9.0);
+      if (abs(a) < 8.3) id = sbH2(vec2(k, 60.0 + sign(a) * step(2.1, abs(a)) + 3.0 * step(4.97, q.y)));
+      else id = sbH2(vec2(mod(yaw * 1.2732396 + 8.5, 8.0), one * sign(ds) + 3.0 * step(4.19, q.y) + 3.0 * step(4.97, q.y) * step(r, 13.05)) + 9.0);
     }
   }
   if (laid) {
-    own = vec2(id * 17.3, fract(id * 7.7) * 9.1); turn = (fract(id * 23.7) - 0.5) * (sbLaid > 0.0 ? 1.0 : 3.1416);
+    own = vec2(id * 17.3, fract(id * 7.7) * 9.1); turn = (fract(id * 23.7) - 0.5) * (sbLaid > 0.0 ? 0.6 : 3.1416);
     float rag = sbN2(u * 23.0 + own);
-    float d = min(e.x, e.y) + (sbN2(u * 9.0) - 0.5) * 0.004 * near;                             ${'' /* the arris is worn, not ruled, and chipped here and there */}
-    float chip = (0.0028 * smoothstep(0.66, 0.85, rag) + 0.015 * smoothstep(0.76, 0.95, sbN2(u * 6.7 + own)) * smoothstep(0.35, 0.6, rag)) * near;
+    float d = min(e.x, e.y) + (sbN2(u * 9.0) - 0.5) * 0.002 * near;                             ${'' /* the arris is worn, not ruled, and chipped here and there */}
+    float chip = (0.0028 * smoothstep(0.66, 0.85, rag) + 0.009 * smoothstep(0.84, 0.97, sbN2(u * 6.7 + own)) * smoothstep(0.35, 0.6, rag)) * near;
     sbK *= 1.0 - 0.20 * smoothstep(0.0, 0.0025, chip - d) * step(0.0006, chip);                ${'' /* the break itself is rough and holds dust; only the joint is black */}
-    sbEdge = sbLineAt(max(d, 0.0), 0.0032, px);
+    sbEdge = sbLineAt(max(d, 0.0), 0.0016, px);
     sbK *= (1.0 - sbJoint * 2.6 * sbEdge) * (1.0 - sbJoint * 0.9 * exp(-max(d, 0.0) / 0.028) * mid);
     sbK *= 1.0 + (sbTone + 0.12 * sbLaid) * (id - 0.5);
     sbK *= mix(vec3(1.022, 1.0, 0.965), vec3(0.982, 1.0, 1.03), fract(id * 5.3));                ${'' /* no two blocks from one bed */}

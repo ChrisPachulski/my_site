@@ -242,7 +242,10 @@ export function frame(acc, S, segs, x0, x1, y0, y1, z = 0) {
     const j = (i + 1) % 4;
     const to = (t, u) => [0, 1].map((k) => a[k] + inn[i][k] * u + (c[j][k] + inn[j][k] * u - a[k] - inn[i][k] * u) * t);
     const side = [[0, 1], [-1, 0], [0, -1], [1, 0]][i];
+    const whole = acc.tint;
+    acc.tint = whole.map((v) => v * [1, 0.95, 0.985, 0.965][i]);     // four lengths, mitred: no two of one tone
     course(acc, along(S, to, () => side), segs, 0, 1, 0, z, 0, { ends: [], step: i % 2 ? (S.stepY ?? 0) / (y1 - y0) : (S.step ?? 0) / (x1 - x0) });
+    acc.tint = whole;
   });
 }
 
