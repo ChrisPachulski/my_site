@@ -34,6 +34,7 @@ rig.DOME_AGE.glsl = `
   float run = a * 2.546 + sbH2(vec2(lift, 4.0)) * 7.0; float batch = sbH2(vec2(mod(floor(run), 16.0), lift) + 9.0);
   float seam = min(fract(up), 1.0 - fract(up)) * 0.62; float end = min(fract(run), 1.0 - fract(run)) * 0.393 * max(r, 3.0);
   float line = sbLineAt(seam, 0.011, px) * (0.35 + 0.65 * sbN2(way * 17.0 + lift * 3.1)) + 0.35 * sbLineAt(end, 0.008, px);
+  batch = mix(batch, fract(mine * 3.0), sunk); line *= 1.0 - 0.85 * sunk;                    ${'' /* a coffer was cast in one, in its own mould */}
   vec3 k = vec3(1.0 + 0.20 * (batch - 0.5)) * mix(vec3(1.02, 1.0, 0.965), vec3(0.975, 1.0, 1.035), fract(batch * 7.3));
   k *= 1.0 - 0.34 * line;
   k *= 1.0 - 0.10 * exp(-fract(up) * 0.62 / 0.05);                                            ${'' /* lime and dust along the foot of a lift */}
@@ -53,8 +54,8 @@ rig.DOME_AGE.glsl = `
   vec2 g = u / vec2(1.9, 1.45) + 0.35 * vec2(sbN2(u * 0.9), sbN2(u * 0.9 + 9.0)); vec2 c = floor(g); float pick = sbH2(c + 51.0);
   if (pick > 0.80) {
     vec2 e = abs(fract(g) - 0.5) - vec2(0.24 + 0.16 * fract(pick * 31.0), 0.20 + 0.18 * fract(pick * 77.0)); float d = max(e.x, e.y) + 0.10 * (sbN2(u * 4.0) - 0.5) + 0.03 * (sbN2(u * 17.0) - 0.5);
-    float in_ = smoothstep(0.012 + px, -0.012 - px, d);
-    k = mix(k, k * mix(vec3(0.80, 0.82, 0.85), vec3(1.15, 1.13, 1.09), step(0.91, pick)), in_) * (1.0 - 0.22 * smoothstep(0.03 + px, 0.0, abs(d)));
+    float in_ = smoothstep(0.03 + px, -0.03 - px, d) * (1.0 - sunk);
+    k = mix(k, k * mix(vec3(0.80, 0.82, 0.85), vec3(1.15, 1.13, 1.09), step(0.91, pick)), in_) * (1.0 - 0.14 * smoothstep(0.03 + px, 0.0, abs(d)) * (1.0 - sunk));
   }
   k *= mix(vec3(0.80, 0.78, 0.75), vec3(1.0), smoothstep(0.4, 2.6, s)) * (1.0 + sunk * 0.26 * (fract(mine * 5.0) - 0.55));
   ${'' /* The joint where the ring sits on the shell, dirty for a hand's breadth either way; the ring itself is cut in 24. */}

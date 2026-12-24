@@ -172,7 +172,7 @@ const PAVING = (o) => `
   bool day = pvInk.a > 0.5;
   float rag = sbN2(p * 23.0 + id);
   d += ((sbN2(p * 17.0) - 0.5) * 0.0012 + (sbN2(p * 71.0) - 0.5) * 0.0010) * mid;
-  d -= (0.0028 * smoothstep(0.70, 0.85, rag) + 0.010 * smoothstep(0.84, 0.95, sbN2(p * 6.7 + id)) * smoothstep(0.35, 0.6, rag)) * near;      ${'' /* chips along the arrises */}
+  d -= (0.0028 * smoothstep(0.70, 0.85, rag) + 0.010 * smoothstep(0.84, 0.95, sbN2(p * 6.7 + id)) * smoothstep(0.35, 0.6, rag)) * near * (kind > 2.5 ? 2.2 : 1.0);      ${'' /* chips along the arrises */}
   float joint = sbLineAt(max(d, 0.0), 0.0026, px);
   vec2 dx = dFdx(p); vec2 dy = dFdy(p); vec2 wx = way * dx; vec2 wy = way * dy;
   ${'' /* Wear: cracks run in the slab, scuffs and clouds across the floor. */}
@@ -246,7 +246,7 @@ const PAVING = (o) => `
       tone = mix(tone, rose, 0.80 * lath); tone = mix(tone, tone * 1.7, 0.45 * big);
     } else {
       float grain = sbMap(vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), l1.yx / 1.35 + o1.yx, x1.yx / 1.35, y1.yx / 1.35, 0.0);
-      tone *= (1.0 + 1.3 * g + 2.0 * grain + 1.2 * bed + 2.0 * lump + 0.55 * cloud) * mix(vec3(0.84, 0.86, 0.90), vec3(1.16, 1.12, 1.06), n2);
+      tone *= (1.0 + 1.3 * g + 2.0 * grain + 1.2 * bed + 2.0 * lump + 0.9 * cloud) * mix(vec3(0.72, 0.75, 0.80), vec3(1.30, 1.23, 1.12), n2);
       tone *= 1.0 - 0.45 * smoothstep(-0.10, -0.24, grain); tone = mix(tone, tone * 1.5 + 0.02, 0.6 * lath);
     }
   }
