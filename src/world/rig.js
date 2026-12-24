@@ -623,7 +623,7 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
         float run = sbN2(vec2(at * 3.4, u0.y * 0.16)) * 0.55 + sbN2(vec2(at * 12.0, u0.y * 0.35)) * 0.30 + 0.15 * sbN2(u0 * vec2(23.0, 5.0));
         sbK *= 1.0 - 0.42 * sbAge * smoothstep(0.46, 0.82, run) * wet;
       }
-      if (q.y < 1.2) sbK *= mix(vec3(1.0), vec3(0.36, 0.30, 0.24), min(1.0, sbAge * (0.85 * exp(-max(q.y, 0.0) / 0.20) * (0.45 + 0.9 * sbN2(u0 * vec2(2.3, 7.0))) + 1.7 * exp(-max(q.y, 0.0) / (0.010 + 0.075 * pow(sbN2(u0 * 3.1 + 40.0), 2.0) + 0.012 * sbN2(u0 * 27.0))))));
+      if (q.y < 1.2) sbK *= mix(vec3(1.0), vec3(0.36, 0.30, 0.24), min(1.0, sbAge * (0.85 * exp(-max(q.y, 0.0) / 0.20) * (0.45 + 0.9 * sbN2(u0 * vec2(2.3, 7.0))) + 1.7 * exp(-max(q.y, 0.0) / (0.016 + 0.10 * pow(sbN2(u0 * 3.1 + 40.0), 2.0) + 0.012 * sbN2(u0 * 27.0))))));
     }
   }
   sbK *= mix(sbFoot, 1.0, smoothstep(0.0, 1.1, q.y));

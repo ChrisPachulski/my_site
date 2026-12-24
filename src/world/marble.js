@@ -31,6 +31,11 @@ const VEINS = `
   float id = mod(bay, 8.0) * 11.0 + zone * 131.0 + step(-12.9, c) + step(-3.6, c) + step(3.6, c) + step(12.9, c);
   float pier = floor(a / 45.0); float joint = 0.0;
   if (mbKind > 4.5) id = 1000.0 + floor(p.x / 2.0) * 3.0;
+  float under = 0.0;                                                                                  ${'' /* the panels under the gallery: three to a landing, five to a ramp */}
+  if (mbKind < 0.0 && level) {
+    float o = mod(a + 3.2, 45.0); under = 1.0 + step(6.4, o) + step(13.8, o) + step(18.6, o) + step(22.2, o) + step(29.2, o) + step(33.0, o) + step(37.6, o);
+    id = r < 13.05 ? mod(floor((a + 3.2) / 45.0), 8.0) * 9.0 + under + 500.0 : floor((w.x + 2.27) / 1.48) + 5.0 * step(17.35, w.z) + 600.0;
+  }
   if (mbKind < 0.0 && !level && (r > 13.05 || zone < 0.5)) {
     vec2 s = vec2(cos(bay * 0.7853982), sin(bay * 0.7853982));
     bool side = r > 13.05 && abs(dot(way, s)) < 0.5; bool door = abs(bay) > 3.5;
@@ -46,8 +51,8 @@ const VEINS = `
     kind = r > 13.05 && abs(bay) < 3.5 ? 0.0 : 1.0;
     if (hue > 1.35) { kind = 2.0; shade /= 0.45; }
     else if (hue > 1.2) { kind = 3.0; shade /= 0.62; }
-    else if (hue > 1.08) { kind = mod(floor(abs(c) / 12.9) + bay, 2.0) < 0.5 ? 1.0 : 0.0; shade /= 0.85; }
-    else if (hue < 0.985) { kind = mod(r > 13.05 ? bay : pier, 2.0) < 0.5 ? 2.0 : 3.0; shade /= 0.74; }
+    else if (hue > 1.08) { kind = level ? step(13.05, r) : mod(floor(abs(c) / 12.9) + bay, 2.0) < 0.5 ? 1.0 : 0.0; shade /= 0.85; }
+    else if (hue < 0.985) { kind = level ? (under < 1.5 ? 2.0 : 3.0) : mod(r > 13.05 ? bay : pier, 2.0) < 0.5 ? 2.0 : 3.0; shade /= 0.74; }
   }
   if (kind > 3.5 && kind < 4.5) { float y = (w.y - 0.66) / 1.01; float k = floor(y); id = mod(bay, 8.0) * 13.0 + 900.0 + 5.0 * step(0.0, c) + k; joint = sbLineAt((0.5 - abs(fract(y) - 0.5)) * 1.01, 0.0028, px) * step(0.5, y) * step(y, 2.6); }
   float n1 = sbH2(vec2(id, 3.0)); float n2 = fract(n1 * 57.31); float n3 = fract(n1 * 191.7); float n4 = fract(n1 * 733.1);
@@ -77,14 +82,14 @@ const VEINS = `
     } else if (kind > 0.5 && kind < 1.5) {
       ${'' /* Giallo antico: ochre, cream where it is bleached, broken by rust and a little purple. */}
       float v = m.r + grain;
-      float pale = smoothstep(0.34, 0.76, sbF2(T * p * vec2(1.7, 4.2) + id) + 0.5 * g);
+      float pale = smoothstep(0.34, 0.76, sbF2(T * p * vec2(1.7, 4.2) + id) + 0.5 * g + 0.34 * (n1 - 0.5));
       float net = smoothstep(0.38 - wd, 0.44 + wd, v); float thin = smoothstep(0.22 - wd, 0.32 + wd, v);
       tone *= (1.0 + 0.5 * g) * mix(vec3(0.86, 0.80, 0.72), vec3(1.05), smoothstep(0.30, 0.62, sbF2(p * 1.3 + id + 4.0)));
       tone = mix(tone, mix(tone, mbTone[0], 0.75), 0.85 * pale);
       tone *= mix(vec3(1.0), vec3(0.82, 0.66, 0.54), 0.5 * thin); tone *= mix(vec3(1.0), vec3(0.52, 0.36, 0.34), 0.8 * net * smoothstep(0.62, 0.36, haze));
     } else {
       ${'' /* Pavonazzetto: a pale body broken up and drawn out, violet and grey in the breaks, ochre soaked in beside them. */}
-      bool run = n4 > 0.45 || kind > 3.5; float v = (run ? m.g : m.r) + grain; float soak = run ? b.g : b.r; float halo = run ? h.g : h.r;
+      bool run = n4 > 0.62 || kind > 3.5; float v = (run ? m.g : m.r) + grain; float soak = run ? b.g : b.r; float halo = run ? h.g : h.r;
       float drift = sbF2(T * p * vec2(1.6, 4.0) + id + 30.0); float cut = 0.30 * (0.5 - drift) + (kind > 3.5 ? 0.50 : mix(0.42, 0.56, n3 * n3));
       float wide = smoothstep(cut - wd, cut + wd, v); float core = smoothstep(cut + 0.10, cut + 0.36, v); float by = smoothstep(0.21, 0.44, halo);
       tone *= (1.0 + 0.34 * g) * mix(vec3(0.82, 0.81, 0.81), vec3(1.0, 0.985, 0.955), smoothstep(0.22, 0.60, haze));
