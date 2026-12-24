@@ -241,7 +241,7 @@ function carve() {
       fill(fields, S, x[0] + 0.088, x[1] - 0.088, 0.708, 2.692, 0.006, 0.86, 1);
       frame(acc, S, PANEL, ...x, 2.94, 4.04);
       fields.tint = GREY;
-      disc(acc, S, PANEL, (x[0] + x[1]) / 2, 3.49, Math.min(0.42, (x[1] - x[0]) / 2 - 0.13), 0.004, fields, 28);
+      disc(acc, S, PANEL, (x[0] + x[1]) / 2, 3.49, Math.min(0.42, (x[1] - x[0]) / 2 - 0.13), 0.004, fields, 44);
       fields.tint = PLAIN;
     }
     for (const band of bands) band.stamp(acc, once);

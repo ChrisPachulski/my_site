@@ -274,7 +274,7 @@ export function buildShell(ctx) {
   const violet = p.role.violet;
   const grain = L.grain;
   const footAo = L.footAo;
-  const wallMat = stone(p.stone.wall, { side: THREE.BackSide, joints: 'wall', jointDepth: L.joints, course: 1.6, block: 3.25, grain, footAo, halo: { color: violet, strength: L.halo, height: L.haloHeight } });
+  const wallMat = stone(p.stone.wall, { side: THREE.BackSide, joints: 'wall', jointDepth: L.joints, course: 0.84, block: (Math.PI * 2 * R) / 48, grain, footAo, halo: { color: violet, strength: L.halo, height: L.haloHeight } });
   // The bays' walls are flat: their blocks are laid along each face (joints 'plane'), in courses of
   // ashlar a third the drum's, so a close frame reads cut stone, not a stretched grid. By night a
   // faint warm light from the room reaches in over the violet rising from its foot.
@@ -304,7 +304,7 @@ export function buildShell(ctx) {
   // The order's stone: the wall's halo rises over the plinths and portals as it does the wall.
   // Drawn from both sides: the carving's leaves are single sheets. fine(): mould.js.
   // The order's shafts, mouldings and slabs are whole pieces: the wall's bed joint is not drawn through them (beds).
-  const orderStone = { ao: true, grain, footAo, beds: 0, halo: { color: violet, strength: L.halo * 0.8, height: L.haloHeight } };
+  const orderStone = { ao: true, grain, footAo, beds: 0, laid: true, halo: { color: violet, strength: L.halo * 0.8, height: L.haloHeight } };
   // After hours a little of the cove's light comes down over it, or its carving goes black between the two glows.
   const orderMat = fine(stone(p.stone.trim, { ...orderStone, side: THREE.DoubleSide, ...(mode === 'day' ? {} : { halo2: { color: mix(p.role.sapphire, violet, 0.6), strength: 0.085, height: 5, top: 9.4 } }) }));
   // The dome: the cove light on the cornice washes up into the lowest coffers and falls off;
@@ -313,10 +313,15 @@ export function buildShell(ctx) {
   const aurora = { color: mix(p.role.cryo, violet, 0.5), strength: L.auroraTint, height: 1.4, top: ROOM.oculus.y };
   const day = mode === 'day';
   const inset = day ? ['#e6dcc4', '#a98f6c', 0.6, 0] : ['oklch(0.265 0.03 290)', 'oklch(0.44 0.045 288)', 0.75, 1];
-  const insetMat = marble(...inset, { ...orderStone, relief: 0, rough: day ? 0.41 : 0.5, env: day ? 1.35 : 0.9 });
+  // The marbles let into it (marble.js): pavonazzetto, giallo antico, porphyry, serpentine and the shafts' own.
+  const tones = day
+    ? ['#dcd4c6', '#c8a873', '#633f39', '#566358', '#dfcfae']
+    : ['oklch(0.31 0.022 285)', 'oklch(0.28 0.032 300)', 'oklch(0.215 0.035 335)', 'oklch(0.235 0.022 230)', 'oklch(0.33 0.03 300)'];
+  const marbles = { ...orderStone, laid: false, tones, vein: 0, relief: 0, amp: 0.3 };
+  const insetMat = marble(tones[0], day ? '#5a5566' : 'oklch(0.44 0.045 288)', day ? 0.78 : 0.75, day ? 0 : 1, { ...marbles, rough: day ? 0.24 : 0.4, env: day ? 1.6 : 1.0 });
   const bare = { ...orderStone, halo: { ...orderStone.halo, strength: L.halo * 0.07 } };     // the door's floor: its normals look down (openings.mjs), where the glow is strongest
   // The pilasters' shafts are of another stone than their bases and capitals, as the Pantheon's are: honey by day, its bed upright.
-  const shaftMat = fine(stone(day ? '#dfd2b8' : 'oklch(0.315 0.03 300)', { ...orderStone, side: THREE.DoubleSide, upright: true, finish: 'marble', rough: 0.5, amp: 0.6 }));
+  const shaftMat = marble(tones[4], day ? '#6d6470' : 'oklch(0.44 0.045 288)', day ? 0.55 : 0.6, day ? 0 : 1, { ...marbles, kind: 4, side: THREE.DoubleSide, rough: day ? 0.34 : 0.42 });
   const bronzeMat = bronze(mode);
   const domeMat = fine(stone(p.stone.dome, { side: THREE.DoubleSide, rough: 0.95, ao: true, shade: true, grain, halo: cove, halo2: aurora }));
   const slot = lit(violet, L.slot);
