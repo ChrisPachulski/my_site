@@ -43,7 +43,7 @@ export const subject = { min: [HANG.x0 - 0.03, HANG.y0 - 0.04, WALL], max: [HANG
 export const notes = {
   see: "An exhibition of one case study's pictures on the bay's back wall, floor to head: its first three screenshots that are not the card's cover, framed, matted and lit by brass picture lamps, the first largest over the other two. No words: the page beside it carries them.",
   input: 'The case study open on the page hangs; with none open, the one the pointer rests on, else the first of the category picked. The lamps answer a hover at once (up on the hung card, down on another). The lights go down on the old pictures and come up on the new ones.',
-  modelled: 'A walnut moulding with a run of gilt beads and one of gilt leaves, mitred round each picture in code; in Blender (world-models/frame.py) the flowered squares on its mitres and the brass picture lamp on its swan necks. Pictures are the site images drawn into canvases at the size the camera needs.',
+  modelled: 'A walnut moulding with a run of gilt beads and one of gilt leaves, mitred round each picture in code; in Blender (world-models/frame.py) the brass picture lamp on its swan necks. Pictures are the site images drawn into canvases at the size the camera needs.',
   content: "src/content/site.js PROJECTS: each project's shots (src) as listed at run time, compared at run time with its cover so the card's own picture is left out; its cover when it lists no others.",
   fallback: 'The Projects section unchanged; the still frame shows the bay with the first case study hung.',
 };
@@ -261,7 +261,7 @@ export async function build(ctx) {
   const LOOK = day
     ? { mat: '#fbf8f1', pic: 0.38, lip: 0.55, pool: 0 }
     : { mat: '#0b0a14', pic: 0.62, lip: 0.55, pool: 0.32 };
-  const [skin, cast] = await Promise.all([made(ctx), prop(ctx, 'frame')]);      // world-models/frame.py: the squares on the mitres, the lamp
+  const [skin, cast] = await Promise.all([made(ctx), prop(ctx, 'frame')]);      // world-models/frame.py: the lamp
   const matMat = rig.stone(LOOK.mat, { rough: 0.95 });
   const lampLight = rig.lit(p.role.reading, day ? 0.9 : 1.6);
 
@@ -338,9 +338,7 @@ export async function build(ctx) {
       // The moulding, and the slip inside it.
       const [ow, oh] = [sp.w + 2 * SIGHT, sp.h + 2 * SIGHT];
       const bold = sp.w > 2 ? 1.5 : 1.0;                              // a moulding as wide as its picture asks
-      for (const [profile, kind, beads] of RAILS) for (const geo of moulding(THREE, ow, oh, profile, bold, kind, beads)) put(skin, geo, sp.x, sp.y, z0);
-      for (let k = 0; cast && k < 4; k += 1) stamp(cast.corner, new THREE.Matrix4().makeRotationZ((k * Math.PI) / 2).multiply(new THREE.Matrix4().makeScale(bold, bold, 0.6 + 0.4 * bold)).setPosition(sp.x + (k % 3 ? -ow : ow) / 2, sp.y + (k > 1 ? -oh : oh) / 2, z0));
-      // The mat, set back in the frame, and the picture on it.
+      for (const [profile, kind, beads] of RAILS) for (const geo of moulding(THREE, ow, oh, profile, bold, kind, beads)) put(skin, geo, sp.x, sp.y, z0);      // The mat, set back in the frame, and the picture on it.
       put(matMat, new THREE.PlaneGeometry(sp.w + 2 * FR.mat + 0.01, sp.h + 2 * FR.mat + 0.01), sp.x, sp.y, z0 + 0.018);
       const px = Math.max(64, Math.round(Math.min(1800, sp.w * RES)));
       const ph = Math.max(64, Math.round(px * sp.h / sp.w));

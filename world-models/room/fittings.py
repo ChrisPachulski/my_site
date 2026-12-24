@@ -100,12 +100,12 @@ def ancon(prop, half, wall, nose, seat, leave, meet, grip, over, top, leafy, fin
 
 
 def console(prop, fine=True):
-    ancon(prop, 0.105, (0.155, -0.300, 0.152), (1.128, -0.146, 0.090), 190, 288, 262, (0.40, 0.34), 450, [(0.0, -0.056)], (0.0, 300, 8, 0.030), fine)
+    ancon(prop, 0.105, (0.155, -0.300, 0.152), (1.128, -0.146, 0.090), 190, 288, 262, (0.40, 0.34), 450, [(0.0, -0.056)], (0.0, 300, 6, 0.030), fine)
     wrapped(prop, '-60 0 l6 0 l6 9 h22 24 l24 24 l24 60 l-60 60' if fine else '-60 0 l0 0 l20 24 l24 60', 0.105, -0.058, front=1.212, back=-0.01)
 
 
 def corbel(prop, fine=True):
-    ancon(prop, 0.105, (0.112, -0.114, 0.110), (0.600, -0.752, 0.114), 176, 262, 214, (0.36, 0.32), 450, [(0.56, -0.560), (0.56, 0.0), (0.0, 0.0)], (0.30, 372, 8, 0.030), fine)
+    ancon(prop, 0.105, (0.112, -0.114, 0.110), (0.600, -0.752, 0.114), 176, 262, 214, (0.36, 0.32), 450, [(0.56, -0.560), (0.56, 0.0), (0.0, 0.0)], (0.30, 338, 6, 0.012), fine)
     wrapped(prop, '-80 0 l5 0 l5 10 h18 28 l22 28 l22 58 l-60 58' if fine else '-80 0 l0 0 l18 28 l22 58 l-60 58', 0.105, -0.640, front=0.706, back=0.50)
 
 
@@ -137,7 +137,7 @@ def knot(prop, fine=True):
 
 
 def clasp(prop):
-    prop.add(STONE, kit.lathe([(0.0150, -0.017), (0.0205, -0.012), (0.0205, 0.012), (0.0150, 0.017)], 4), smooth=44)
+    prop.add(STONE, kit.lathe([(0.0118, -0.017), (0.0176, -0.011), (0.0176, 0.011), (0.0118, 0.017)], 7), smooth=44)
 
 
 def foot(prop):
@@ -167,7 +167,7 @@ def finial(prop):
         a = TAU * k / 9
         rows = ((0.034, 0.000, 0.018), (0.062, 0.012, 0.024), (0.080, 0.036, 0.018), (0.090, 0.050, 0.001))
         prop.add_sheet(STONE, sheet(lambda i, j, a=a: ((rows[j][0] + (0.004 if i == 1 else 0.0)) * math.sin(a) + (i - 1) * rows[j][2] * math.cos(a), low - 0.004 + rows[j][1], (rows[j][0] + (0.004 if i == 1 else 0.0)) * math.cos(a) - (i - 1) * rows[j][2] * math.sin(a)), 2, 3, front=(math.sin(a), 0, math.cos(a))), front=(math.sin(a), 0.2, math.cos(a)), smooth=70)
-    n = 76
+    n = 98
     for k in range(n):
         t = 0.10 + 0.88 * ((k + 0.5) / n) ** 1.06
         a = k * math.radians(137.50776)
@@ -181,13 +181,13 @@ def finial(prop):
         if t >= 0.9 and out.y < 0:
             out = -out
         at = Vector((r * math.sin(a), low + tall * t, r * math.cos(a)))
-        w = max(0.0085, 0.33 * r ** 0.92 * 1.18)
+        w = max(0.0080, 0.34 * r ** 0.92)
         h = min(0.021, max(0.010, 1.05 * w))
         shape = ((0.0, -1.0, -0.004), (0.82, -0.40, -0.002), (0.86, 0.45, 0.002), (0.0, 1.10, 0.0075), (-0.86, 0.45, 0.002), (-0.82, -0.40, -0.002))
         bm = bmesh.new()
         rim = [bm.verts.new(at + side * (w * x) + up * (h * y) + out * z) for x, y, z in shape]
-        mid = [bm.verts.new(at + side * (w * 0.42 * x) + up * (h * (0.42 * y + 0.12)) + out * (0.0085 + 0.2 * z)) for x, y, z in shape[::2]]
-        tip = bm.verts.new(at + up * (h * 0.2) + out * 0.0125)
+        mid = [bm.verts.new(at + side * (w * 0.42 * x) + up * (h * (0.42 * y + 0.12)) + out * (0.0075 + 0.2 * z)) for x, y, z in shape[::2]]
+        tip = bm.verts.new(at + up * (h * 0.2) + out * 0.0145)
         for i in range(3):
             k = (i + 1) % 3
             for face in ((rim[2 * i], rim[2 * i + 1], mid[i]), (rim[2 * i + 1], rim[2 * k], mid[k]), (rim[2 * i + 1], mid[k], mid[i]), (mid[i], mid[k], tip)):
@@ -197,7 +197,7 @@ def finial(prop):
 
 
 args = kit.arguments()
-CONSOLE = {'crease': 0.035, 'rays': 80, 'reach': 0.20, 'least': 0.10, 'bend': 1.6, 'against': (wall_at(-0.001), roof_at(0.003))}
+CONSOLE = {'crease': 0.035, 'rays': 80, 'reach': 0.20, 'least': 0.18, 'bend': 1.5, 'against': (wall_at(-0.001), roof_at(0.003))}
 CORBEL = {'crease': 0.035, 'rays': 80, 'reach': 0.20, 'least': 0.10, 'bend': 1.5, 'against': (roof_at(0.001), ((-0.4, -0.585, 0.56), (0.4, -0.585, 0.56), (0.4, -0.585, 0.72), (-0.4, -0.585, 0.72)))}
 CAST = {'metal': True, 'rays': 48, 'reach': 0.05, 'least': 0.20, 'bend': 1.2}
 prop = Parts('fittings', ['stone-trim'], 12000)

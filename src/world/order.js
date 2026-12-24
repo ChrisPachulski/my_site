@@ -17,7 +17,7 @@
 import { THREE, loadModel, color, canvasTex } from './rig.js';
 import { at } from './pantheon.js';
 import { Stone, around, profile, scaled, plane, drum, vault, arch, ring, course, frame, fill, block, disc, rod } from './mould.js';
-import { ROOM, SLOTS, anchors, frame as placed, galleryY, galleryInner, stairSoffit, treadWear } from './shell.js';
+import { ROOM, SLOTS, anchors, frame as placed, galleryY, galleryInner, stairSoffit, treadWear, TROD } from './shell.js';
 
 const later = import('./openings.js').catch(() => null);               // asked for at once, so it is there before the models are
 const RAD = Math.PI / 180;
@@ -405,7 +405,7 @@ function carve() {
     const y = (k + 1) * rise;
     const S = plane(m4(0, 0, 0, Math.PI / 2 - b * RAD).scale(new THREE.Vector3(1, 1, -1)));
     const worn = { p: (x, h, z) => S.p(x, h - treadWear(k, x - T.edge) * Math.max(0, 1 - (y - h) / 0.05), z), n: S.n };       // down with its tread, less at its foot
-    course(flight, worn, NOSE, T.edge - 0.032, T.outer, y, 0, -arc * RAD * T.edge - 0.01, { ends: [-1], xs: [T.edge - 0.032, ...[0.55, 0.98, 1.42].map((d) => T.edge + d), T.outer] });
+    course(flight, worn, NOSE, T.edge - 0.032, T.outer, y, 0, -arc * RAD * T.edge - 0.01, { ends: [-1], xs: [T.edge - 0.032, ...TROD.map((d) => T.edge + d), T.outer] });
     if (k > 1) carved.push(['scroll', stand(b, T.edge, y - 0.06), once]);
   }
   ring(flight, scaled(STRING, 0.6, 0.6), T.edge, (q) => stairSoffit(q) - 0.001, range(T.from + (T.waist / G.first) * (T.to - T.from), T.to, 1.5));

@@ -206,22 +206,6 @@ def scroll(prop):
     prop.add(stone, tube([(x, y, deep + 0.002) for x, y in roll + over[1:-1] + tail], (0, 0, 1), 0.0068, 0.0046), smooth=40)
     for x, y, r in ((big[0], big[1], 0.0105), (small[0], small[1], 0.006)):
         prop.add_sheet(stone, put(sized(boss(((1.0, 0.0), (0.8, 0.9), (0.0, 1.1)), 7), r), x, y, deep - 0.001))
-    # a leaf laid along its belly
-    belly = line[4:-4]
-    k = len(belly) - 1
-
-    def laid(i, j):
-        x, y = belly[j]
-        x0, y0 = belly[max(0, j - 1)]
-        x1, y1 = belly[min(k, j + 1)]
-        run = Vector((x1 - x0, y1 - y0, 0)).normalized()
-        out = Vector((run.y, -run.x, 0))
-        t = j / k
-        u = i / 2 - 1
-        w = 0.5 * deep * (0.5 + 0.55 * math.sin(math.pi * (0.1 + 0.85 * t))) * (1 + (0.12 if j % 2 else -0.22) * abs(u))
-        lift = 0.0035 + 0.0035 * (1 if i % 2 == 0 else -1) * (0.4 if abs(u) == 1 else 1) + 0.004 * (1 - u * u)
-        return (x + out.x * lift, y + out.y * lift, 0.5 * deep + u * w)
-    prop.add_sheet(stone, sheet(laid, 4, k, front=(0, -1, 0)), front=(0, -1, 0))
 
 
 def bracket(prop):
@@ -255,7 +239,7 @@ def knob(prop):
 
 
 args = kit.arguments()
-CAPITAL = {'crease': 0.03, 'rays': 80, 'reach': 0.17, 'warm': 0.90, 'least': 0.24, 'bend': 1.35, 'against': (wall_at(-0.12), ((-2, 0.512, -1), (2, 0.512, -1), (2, 0.512, -0.02), (-2, 0.512, -0.02)), ((-0.22, 0, -0.1), (0.22, 0, -0.1), (0.22, 0, 0), (-0.22, 0, 0)))}
+CAPITAL = {'crease': 0.03, 'rays': 80, 'reach': 0.17, 'warm': 0.96, 'least': 0.26, 'bend': 1.35, 'against': (wall_at(-0.12), ((-2, 0.512, -1), (2, 0.512, -1), (2, 0.512, -0.02), (-2, 0.512, -0.02)), ((-0.22, 0, -0.1), (0.22, 0, -0.1), (0.22, 0, 0), (-0.22, 0, 0)))}
 prop = Parts('order', ['stone-trim'], 12000)
 made = {name: prop.part(name, build, **shade) for name, build, shade in (
     ('pilaster', pilaster, {'rays': 48, 'reach': 0.15, 'against': (wall_at(-0.12, 5.0),)}),

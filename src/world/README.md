@@ -536,7 +536,7 @@ The furniture is modelled in Blender by scripts: `world-models/<prop>.py` over t
 | `rail` | writing | the rod, brackets, clips and lamp the sheet hangs from |
 | `pedestal` | contact | the fluted marble drum and the bronze clamp under the card |
 | `edu-plaque`, `resume-plaque` | education, resume | a plaque's mount, one a degree; a commit's mount, one a landing (its corbels are the order's) |
-| `frame` | projects | the flowered square on a picture frame's mitre, and the picture lamp (`hood`, `cap`, `arm`) |
+| `frame` | projects | the picture lamp over each frame (`hood`, `cap`, `arm`) |
 | `stele`, `graph` | resume | the altar before the stair; the frame round the career graph |
 
 - Rebuild every prop: `node scripts/build-world-models.mjs`. It checks each GLB and the budgets and exits 1 on a

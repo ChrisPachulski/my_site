@@ -17,7 +17,7 @@ export const KIND = { stone: 0, marble: 1, dark: 2, oak: 3, bronze: 4, brass: 5,
 
 const TONES = {
   day: (p) => [p.stone.trim, '#e4dac8', 'oklch(0.40 0.030 50)', 'oklch(0.52 0.056 68)', 'oklch(0.56 0.066 80)', 'oklch(0.76 0.092 86)', 'oklch(0.35 0.070 32)', '#e6dabb', 'oklch(0.42 0.15 300)', 'oklch(0.41 0.046 61)', 'oklch(0.72 0.098 82)'],
-  night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.355 0.052 72)', 'oklch(0.50 0.050 72)', 'oklch(0.62 0.085 80)', 'oklch(0.27 0.045 12)', 'oklch(0.27 0.018 285)', 'oklch(0.42 0.16 300)', 'oklch(0.32 0.046 62)', 'oklch(0.56 0.070 78)'],
+  night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.355 0.052 72)', 'oklch(0.54 0.085 76)', 'oklch(0.62 0.085 80)', 'oklch(0.27 0.045 12)', 'oklch(0.27 0.018 285)', 'oklch(0.42 0.16 300)', 'oklch(0.32 0.046 62)', 'oklch(0.56 0.070 78)'],
 };
 
 // ---- the maps ----
@@ -75,7 +75,7 @@ const SURFACE = `
   bool wood = kind == 3 || kind == 9; bool cut = kind == 10; bool metal = kind == 4 || kind == 5 || cut; bool veined = kind == 1 || kind == 2;
   bool end = wood && way.x + way.y < 0.5;
   vec3 which = wood ? vec3(1.0, 0.0, 0.0) : veined ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
-  float tile = 1.0 / (wood ? 0.24 : veined ? 1.55 : 0.30);
+  float tile = 1.0 / (wood ? 0.17 : veined ? 1.55 : 0.30);
   u = u * tile + seed * vec2(7.3, 3.9); ux *= tile; uy *= tile;
   if (wood && !end) { u.x *= 0.42; ux.x *= 0.42; uy.x *= 0.42; }        // the figure drawn out along the board
   float h = dot(textureGrad(mdMap, u, ux, uy).rgb, which) - 0.5;
@@ -84,7 +84,7 @@ const SURFACE = `
   float near = 1.0 - smoothstep(0.002, 0.010, px);
   if (near > 0.0) mdRise = near * vec2(dot(textureGrad(mdMap, u + ux, ux, uy).rgb, which) - 0.5 - h, dot(textureGrad(mdMap, u + uy, ux, uy).rgb, which) - 0.5 - h) * (wood ? 0.0003 : metal ? 0.0004 : veined ? 0.0 : 0.0005);
   if (cut) {
-    vec3 along = vec3(axis < 0.5, axis > 0.5 && axis < 1.5, axis > 1.5); bool beads = seed < 0.5; float pitch = (beads ? 0.017 : 0.030) * (1.0 + (seed - (beads ? 0.0 : 0.5)) * 2.1);
+    vec3 along = vec3(axis < 0.5, axis > 0.5 && axis < 1.5, axis > 1.5); bool beads = seed < 0.5; float pitch = (beads ? 0.017 : 0.036) * (1.0 + (seed - (beads ? 0.0 : 0.5)) * 2.1);
     vec2 p = vec2(dot(vMdP, along) / pitch, arris); vec2 px2 = vec2(dot(dx, along) / pitch, dFdx(arris)); vec2 py2 = vec2(dot(dy, along) / pitch, dFdy(arris));
     float far = smoothstep(0.25, 0.7, length(vec2(px2.x, py2.x)));
     float high = mdCut(p, beads);
@@ -108,7 +108,7 @@ const SURFACE = `
     } else {
       // A board's own colour, its figure, and its pores: short dark strokes along it.
       float pore = smoothstep(0.10, 0.34, -fine - 0.3 * h);
-      c *= (0.80 + 0.36 * seed) * (1.0 + 0.62 * g + 0.30 * wide) * mix(vec3(0.80, 0.74, 0.67), vec3(1.08, 1.05, 1.0), smoothstep(-0.26, 0.20, g)) * (1.0 - 0.35 * pore * near);
+      c *= (0.80 + 0.36 * seed) * (1.0 + 0.52 * g + 0.30 * wide) * mix(vec3(0.80, 0.74, 0.67), vec3(1.08, 1.05, 1.0), smoothstep(-0.26, 0.20, g)) * (1.0 - 0.35 * pore * near);
     }
     c = mix(c, tone * vec3(1.95, 1.80, 1.58), 0.62 * worn);
     mdRough = 0.52 - 0.35 * g - 0.14 * worn + 0.25 * dirt;
@@ -175,7 +175,7 @@ function skin(ctx, px) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, envMapIntensity: mode === 'day' ? 1.25 : 1.6 });
   m.name = 'made';
   m.userData.made = uniforms;                                          // where the engine finds the map to free
-  m.customProgramCacheKey = () => 'made-4';
+  m.customProgramCacheKey = () => 'made-5';
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = need(need(shader.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vMdP; varying vec3 vMdN; varying float vMdY;'), '#include <project_vertex>', `#include <project_vertex>

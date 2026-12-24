@@ -100,11 +100,11 @@ def laid(line, width, lobes=6, fine=True, curl=0.0, stand=0.004):
         u = across[k] * (1 if i > last else -1)
         w = width * (0.66 + 0.40 * math.sin(math.pi * min(1.0, 0.10 + t * 0.78))) * (1.0 if t < 0.93 else 0.62)
         if k >= last - 1:
-            w *= 0.80 + 0.22 * full
+            w *= 0.74 + 0.28 * full
         # A round rib up the middle with a groove either side; the lobes sweep out and on from it, cut deeper the nearer the edge.
-        n = stand + width * ((0.36 if k == 0 else 0.10 if k == 1 else (0.17 + 0.20 * full - 0.13 * (1 - full) * abs(u) - (0.06 if k == 3 else 0.0) * full) * (1 - 0.45 * u ** 4)) if fine else 0.22 * (1 - u * u) * (0.5 + 0.5 * full) + (0.10 if k == 0 else 0.0))
+        n = stand + width * ((0.36 if k == 0 else 0.10 if k == 1 else (0.15 + 0.18 * full - 0.12 * (1 - full) * abs(u) - (0.07 if k == 3 else 0.0) * full) * (1 - 0.45 * u ** 4)) if fine else 0.22 * (1 - u * u) * (0.5 + 0.5 * full) + (0.10 if k == 0 else 0.0))
         n += curl * max(0.0, (t - 0.8) / 0.2) ** 1.6 * (1 - 0.35 * u * u)
-        back = width * (0.75 * abs(u) ** 1.3 if fine else 0.42 * u * u * full)                     # the lobes sweep on toward the tip
+        back = width * (0.52 * abs(u) ** 1.4 if fine else 0.42 * u * u * full)                     # the lobes sweep on toward the tip
         q = p + run * back + out * n
         return (u * w, q.y, q.x)
     return sheet(at, 2 * last, len(rows) - 1, front=None)

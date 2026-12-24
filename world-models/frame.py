@@ -1,8 +1,7 @@
-# What is carved and cast on the exhibit's picture frames (station projects, src/world/stations/projects.js), which runs their
-# mouldings itself, as long as each picture asks: the gilt squares over a mitre, and the brass lamp over the frame.
+# The brass picture lamp over each of the exhibit's frames (station projects, src/world/stations/projects.js), which runs the frames'
+# mouldings itself, as long as each picture asks.
 #
 # Parts, each in its own frame, +z out of the wall:
-#   corner  a square with a flower on the mitre at the top right, x and y out from the picture's opening's corner, z from the moulding's back
 #   hood    the lamp's shade, 1 m of it along x about its axis: a trough open downward (the station stretches it)
 #   cap     its end, at x = 0, the hood toward -x
 #   arm     from a plate on the wall (z = 0) to a knuckle on the hood, whose axis is at y = 0, z = 0.19
@@ -15,13 +14,6 @@ import kit                                                   # noqa: E402
 
 REACH = 0.19                                                 # the hood's axis off the wall
 R = 0.027
-
-
-def corner(prop):
-    at = 0.0665
-    prop.add('brass', kit.block(at - 0.0275, at + 0.0275, at - 0.0275, at + 0.0275, 0.020, 0.0740, bevel=0), 'corner')
-    prop.add('brass', kit.ring(kit.prof((-0.004, 0.0730), (-0.004, 0.0775), (-0.009, 0.0775), (-0.011, 0.0730)), 0.055, 0.055, plane='xy', at=(at, at, 0)), 'corner')
-    prop.add('brass', kit.move(kit.flower(0.0175, 0.0740, 0.0830), at, at), 'corner', smooth=70)
 
 
 def lamp(prop):
@@ -49,11 +41,6 @@ def lamp(prop):
     prop.add('bronze', kit.boss(0.0085, 0.013, (0.004, 0.044, REACH), 'x', n=8, waist=1), 'arm')
 
 
-def build(prop):
-    corner(prop)
-    lamp(prop)
-
-
-kit.run('frame', build,
-        views={'corner': ((0.06, -0.10, 0.42), (0.02, 0.02, 0.06), 34, 'corner'), 'arm': ((0.26, 0.02, 0.36), (0, -0.01, 0.10), 36, 'arm')},
+kit.run('frame', lamp,
+        views={'arm': ((0.26, 0.02, 0.36), (0, -0.01, 0.10), 36, 'arm')},
         shade={'rays': 32, 'reach': 0.06, 'ground': None, 'edge': 0.005})
