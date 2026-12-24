@@ -468,21 +468,20 @@ export const loadStone = () => stoneLoad ??= Promise.all([loadMaps(new URL('./st
 // What a surface is made of: the map it reads, the one laid fine over it (the same when absent), a tile's size in metres [along, up], how far the map swings the paint
 // (amp), how high it stands in metres (high), its roughness and how far that swings, and metal.
 const FINISH = {
+  cut: { map: [0, 0.8, 0, 0.2], fine: [0, 0.2, 0.3, 0.5], tile: [1.7, 1.7], amp: 0.3, high: 0.0005, rough: 0.66, swing: 0.16 },
   travertine: { map: [0.62, 0, 0, 0.38], fine: [0, 0, 0.3, 0.7], tile: [4.6, 1.7], amp: 0.52, high: 0.0022, rough: 0.92, swing: 0.2 },
   basalt: { map: [0, 0.75, 0, 0.25], fine: [0, 0.4, 0, 0.6], tile: [2.6, 2.1], amp: 0.95, high: 0.0022, rough: 0.86, swing: 0.26 },
   marble: { map: [0, 1, 0, 0], tile: [1.25, 1.25], amp: 0.75, high: 0, rough: 0.3, swing: 0.08 },
-  granite: { map: [0, 0, 1, 0], tile: [0.6, 0.6], amp: 0.8, high: 0.0006, rough: 0.45, swing: 0.12 },
   plaster: { map: [0, 0, 0, 1], tile: [2.3, 2.3], amp: 0.6, high: 0.004, rough: 0.95, swing: 0.1 },
-  bronze: { map: [0, 0, 0, 1], fine: [0, 0, 1, 0], tile: [0.7, 0.7], amp: 0.8, high: 0.0004, rough: 0.42, swing: 0.3, metal: 1 },
-  wood: { map: [1, 0, 0, 0], tile: [1.6, 0.17], amp: 0.6, high: 0.0006, rough: 0.6, swing: 0.2 },
 };
 
-// Stone (or bronze, or wood) in a CSS colour. o.finish is a FINISH by name (when absent, travertine for a pale colour and basalt for a dark one); o.amp, o.tile and
-// o.high override its numbers, and o.upright runs its bed (or a plank's grain) up the piece. o.rough, o.env (environment
-// reflection), o.side, o.joints ('wall': coursed blocks round the drum; 'plane': the same on a flat face, along its own
-// x) of o.course by o.block metres, o.jointDepth how dark the joint is; o.beds (metres: the bed joints alone, up to the lintels, for what stands before the
+// Stone in a CSS colour. o.finish is a FINISH by name (when absent, cut for the room's own faces, travertine for a pale prop and
+// basalt for a dark one); o.amp overrides how far its map swings the paint. o.rough, o.env (environment
+// reflection), o.side, o.joints ('wall': the drum's slabs and, over the string course, blocks of o.course by o.block metres;
+// 'plane': a flat face's, upright slabs o.block wide along its own x, in pairs opened like a book), o.vein how grey the marble's veins
+// are, o.laid the order's: its mouldings in lengths, o.jointDepth how dark the joint is; o.beds (metres: the bed joints alone, up to the lintels, for what stands before the
 // coursed wall; 1.6, the wall's own, where there is a footAo); o.wrap ('dome': laid on the dome's own sphere);
-// o.roughVar and o.relief scale the finish's roughness swing and relief; o.lift ({ color, strength, from }: the room's
+// o.relief scales the finish's relief; o.lift ({ color, strength, from }: the room's
 // light reaching in from a point); o.halo ({ color, strength, height, base }: light that rises from the foot of the
 // surface, as the site's panels are lit from underneath); o.halo2 ({ color, strength, height, top }: light that falls
 // from a height, the aurora on the oculus); o.grain (over 0: the big faces of the room, which also take the stains and
@@ -518,7 +517,7 @@ vec3 sbBend(vec3 pos, vec3 n, vec2 d, float face) {
 // The surface, worked out where the paint is mixed: sbK the paint's multiplier, sbSlope the relief, sbGloss the
 // change of roughness. sbWrap: 0 any piece, 1 round the drum, 2 a flat face's own x, 3 the dome.
 const SURFACE = `
-vec3 sbK = vec3(1.0); vec2 sbSlope = vec2(0.0); float sbGloss = 0.0; float sbEdge = 0.0;
+vec3 sbFace = vec3(0.0); vec3 sbK = vec3(1.0); vec2 sbSlope = vec2(0.0); float sbGloss = 0.0; float sbEdge = 0.0;
 vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_FrontFacing ? 1.0 : -1.0);
 {
   vec3 q = vSbWorld; vec3 qx = dFdx(q); vec3 qy = dFdy(q);
@@ -539,63 +538,111 @@ vec3 sbGn = inverseTransformDirection(normalize(vNormal), viewMatrix) * (gl_Fron
     u = vec2(sbWrap > 1.5 ? vSbLocal.x : sbWrap > 0.5 ? atan(q.x, -q.z) * 13.0 : dot(q.xz, t), q.y);
     ux = vec2(dot(qx.xz, t), qx.y); uy = vec2(dot(qy.xz, t), qy.y);
   }
-  float id = 0.5; vec2 own = vec2(0.0); float lip = 0.006;
+  float id = 0.5; vec2 own = vec2(0.0); float lip = 0.006; vec2 e = vec2(9.0); float turn = 0.0; bool laid = false; float x = 0.0; float w = 0.0;
   float r = length(q.xz);
+  ${'' /* n and s: into the bay that is nearest, and across it. */}
+  float yaw = floor(atan(q.x, -q.z) / 0.7853982 + 0.5) * 0.7853982; vec2 n = vec2(sin(yaw), -cos(yaw)); vec2 s = vec2(cos(yaw), sin(yaw)); float ds = dot(q.xz, s);
+  ${'' /* Which way the wall looks that a moulding is laid on (mould.js FLATTER), where it lies close to one. */}
+  if (sbLaid > 0.0 && q.y < 9.2) {
+    if (r > (abs(q.y - 4.6) < 0.5 ? 12.7 : 12.86) && r < 13.02 && abs(ds) > 3.2) sbFace.xz = -q.xz / r;
+    else if (abs(q.y - 4.53) < 0.34) sbFace.xz = -n;
+    else if (r > 13.02 && q.y < 4.1) sbFace.xz = abs(ds) > 2.4 ? -sign(ds) * s : -n;
+  }
   if (abs(sbGn.y) > 0.7 && r > 10.7 && sbWrap < 2.5 && (q.y > 3.9 || (sbCourse > 0.0 && q.y < 0.1))) {
     ${'' /* Soffits, the gallery's own deck and the door's sill are slabs: across a bay, or round the drum. */}
-    float yaw = floor(atan(q.x, -q.z) / 0.7853982 + 0.5) * 0.7853982;
-    vec2 n = vec2(sin(yaw), -cos(yaw)); vec2 s = vec2(cos(yaw), sin(yaw));
-    bool in_ = dot(q.xz, n) > 12.76 && abs(dot(q.xz, s)) < 2.6;
-    vec2 c = in_ ? vec2(dot(q.xz, s) + 2.5, dot(q.xz, n) - 12.76) : vec2(atan(q.x, -q.z) * 12.0, r - 9.6);
+    bool in_ = dot(q.xz, n) > 12.76 && abs(ds) < 2.6;
+    vec2 c = in_ ? vec2(ds + 2.5, dot(q.xz, n) - 12.76) : vec2(atan(q.x, -q.z) * 12.0, r - 9.6);
     vec2 size = in_ ? vec2(1.25, 1.1667) : vec2(1.5708, 20.0);
-    vec2 k = floor(c / size); vec2 f = c - k * size; vec2 e = min(f, size - f);
-    id = sbH2(k + yaw * 3.0); own = vec2(id * 17.3, fract(id * 7.7) * 9.1);
-    if (id > 0.5) { u = u.yx; ux = ux.yx; uy = uy.yx; }
-    sbEdge = sbLineAt(min(e.x, e.y), 0.0035, px);
-    sbK *= (1.0 - 0.5 * sbEdge) * (1.0 - 0.14 * exp(-min(e.x, e.y) / 0.03) * mid) * (1.0 + sbTone * (id - 0.5));
+    vec2 k = floor(c / size); vec2 f = c - k * size; e = min(f, size - f); laid = true;
+    id = sbH2(k + yaw * 3.0);
   }
   if (sbCourse > 0.0 && abs(sbGn.y) < 0.7 && (sbBlock < 100.0 || q.y < 4.1)) {
-    float row = floor(u.y / sbCourse);
-    float x = u.x / sbBlock + 0.25 + 0.5 * mod(row, 2.0);
-    vec2 f = vec2(fract(x) * sbBlock, fract(u.y / sbCourse) * sbCourse);
-    vec2 e = min(f, vec2(sbBlock, sbCourse) - f);
-    id = sbH2(vec2(floor(x), row) + 3.0);
-    own = vec2(id * 17.3, fract(id * 7.7) * 9.1);
-    float d = min(e.x, e.y) + (sbN2(u * 9.0) - 0.5) * 0.005 * near;                             ${'' /* the arris is worn, not ruled */}
-    sbEdge = sbLineAt(max(d, 0.0), 0.0032, px);
-    sbK *= (1.0 - sbJoint * 2.6 * sbEdge) * (1.0 - sbJoint * 0.9 * exp(-max(d, 0.0) / 0.028) * mid);
-    sbK *= 1.0 + sbTone * (id - 0.5);
-    sbK *= mix(vec3(1.022, 1.0, 0.965), vec3(0.982, 1.0, 1.03), fract(id * 5.3));                ${'' /* no two blocks from one bed */}
-    lip = 0.006 * smoothstep(0.0, 0.012, d);
+    laid = true; w = sbBlock; x = u.x / w;
+    if (sbWrap > 0.5 && sbWrap < 1.5) {
+      ${'' /* The drum below the string course: a rail under the panels, then slabs as tall as the panels are; over it, courses. */}
+      float row = q.y < 4.2 ? step(0.58, q.y) + step(2.86, q.y) : 3.0 + floor((q.y - 4.2) / sbCourse);
+      if (row > 0.5 && row < 2.5) x *= 1.5; else x += 0.5 * mod(row + 1.0, 2.0);
+      if (row > 0.5 && row < 2.5) w *= 0.6667;
+      e.y = row > 2.5 ? (0.5 - abs(fract((q.y - 4.2) / sbCourse) - 0.5)) * sbCourse : min(abs(q.y - 0.58), abs(q.y - 2.86));
+      id = sbH2(vec2(floor(x), row) + 3.0);
+    } else {
+      ${'' /* A bay is faced in slabs from the skirting to the vault, sawn in pairs from one block and opened like a book. */}
+      float pair = floor(x * 0.5) * 2.0 + 1.0;
+      id = sbH2(vec2(pair + yaw * 6.0, sbGn.x + sbGn.z * 2.0) + 3.0);
+      if (x > pair) { u.x = 2.0 * pair * w - u.x; ux.x = -ux.x; uy.x = -uy.x; }
+    }
+  } else if (!laid && sbLaid > 0.0) {
+    laid = true;
+    ${'' /* The order's mouldings are laid in lengths: a = degrees from the middle of a pier, s and n across a bay and into it. */}
+    float a = atan(q.x, -q.z) * 57.29578; float k = floor(a / 45.0); a -= 45.0 * k + 22.5; k = mod(k, 8.0);
+    float row = 0.0;
+    if (q.y > 9.2) { row = 30.0 + step(9.7, q.y) + step(9.9, q.y); w = 1.2763; x = a * 0.22689; }
+    else if (abs(a) < (r > 12.84 ? 9.4 : 8.3) && r < 13.02) {
+      x = a * 0.22689;
+      if (q.y < 0.43) { row = step(0.135, q.y) + step(0.332, q.y); w = 1.34; e.y = min(abs(q.y - 0.135), abs(q.y - 0.332)); }
+      else if (q.y > 4.19 && q.y < 4.97) { row = 4.0; w = 1.06; }
+      else if (abs(x) < 0.45 && q.y > 0.712 && q.y < 9.22) {
+        ${'' /* A window's case: two uprights in lengths, a sill and a head, each with its bed along it, mitred. */}
+        float in_ = 0.38 - abs(x); float end = min(q.y - 0.7, 9.2 - q.y); float len = floor(q.y / 1.72);
+        bool post = end > in_; row = post ? 10.0 + len + 7.0 * step(0.0, x) : 25.0 + step(5.0, q.y);
+        e.y = min(abs(end - in_) * 0.707, post ? (0.5 - abs(fract(q.y / 1.72) - 0.5)) * 1.72 : 9.0);
+        if (post) { u = u.yx; ux = ux.yx; uy = uy.yx; }
+        w = 6.0; x = 1.5;
+      }
+    } else if (q.y < 0.43 && dot(q.xz, n) > 12.5) { row = 6.0 + step(0.135, q.y); x = abs(dot(sbGn.xz, s)) > 0.7 ? dot(q.xz, n) - 12.757 : ds; w = 0.875; }
+    if (w > 0.0) {
+      x = x / w + 0.5 * mod(row + 1.0, 2.0);
+      id = sbH2(vec2(floor(x) + 7.0 * k, row) + 5.0);
+    } else {
+    float one = q.y < 4.19 ? step(r, 13.33) : step(4.97, q.y) * step(2.6, abs(ds));
+      if (abs(a) < 8.3) id = sbH2(vec2(k, 60.0 + sign(a) * step(2.1, abs(a)) + 3.0 * step(4.97, q.y)));
+      else id = sbH2(vec2(mod(yaw * 1.2732396 + 8.5, 8.0), one * sign(ds) + 3.0 * step(4.19, q.y) + 3.0 * step(4.97, q.y) * step(r, 13.05)) + 9.0);
+    }
   }
-  sbSlope += near * vec2(dFdx(lip), dFdy(lip));                       ${'' /* out here: a slope taken inside the branch broke the joints into dashes */}
-  vec2 tile = sbUpright > 0.5 ? sbTile.yx : sbTile;
-  vec2 m = u / tile; vec2 mx = ux / tile; vec2 my = uy / tile;
-  if (sbUpright > 0.5) { m = m.yx; mx = mx.yx; my = my.yx; }
+  if (laid) {
+    if (w > 0.0) e.x = (0.5 - abs(fract(x) - 0.5)) * w;
+    own = vec2(id * 17.3, fract(id * 7.7) * 9.1); turn = (fract(id * 23.7) - 0.5) * (sbLaid > 0.0 ? 0.6 : 3.1416);
+    float rag = sbN2(u * 23.0 + own);
+    float d = min(e.x, e.y) + (sbN2(u * 9.0) - 0.5) * 0.002 * near;                             ${'' /* the arris is worn, not ruled, and chipped here and there */}
+    float chip = (0.0028 * smoothstep(0.66, 0.85, rag) + 0.009 * smoothstep(0.84, 0.97, sbN2(u * 6.7 + own)) * smoothstep(0.35, 0.6, rag)) * near;
+    sbEdge = sbLineAt(max(d, 0.0), 0.0016, px);
+    sbK *= (1.0 - sbJoint * 2.6 * sbEdge) * (1.0 - sbJoint * 0.9 * exp(-max(d, 0.0) / 0.028) * mid);
+    sbK *= 1.0 + (w > 0.0 ? sbTone + 0.12 * sbLaid : 0.1) * (id - 0.5);
+    sbK *= mix(vec3(1.022, 1.0, 0.965), vec3(0.982, 1.0, 1.03), fract(id * 5.3));                ${'' /* no two blocks from one bed */}
+    lip = 0.006 * smoothstep(0.0, 0.012, d) + 0.004 * smoothstep(-0.003, 0.003, d - chip);
+  }
+  sbSlope += (1.0 - smoothstep(0.0007, 0.0018, px)) * vec2(dFdx(lip), dFdy(lip));                       ${'' /* out here: a slope taken inside the branch broke the joints into dashes */}
+  vec2 u0 = u;                                                      ${'' /* what lies on the stone, not in it, does not turn with it */}
+  if (turn != 0.0) { mat2 T = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)); u = T * u; ux = T * ux; uy = T * uy; }      ${'' /* a block is laid with its bed any way up */}
+  vec2 m = u / sbTile; vec2 mx = ux / sbTile; vec2 my = uy / sbTile;
   float g = sbMap(sbWhich, sbFine, m + own, mx, my, near);
   sbSlope += sbRelief * sbHigh * near * sbRise;
-  sbK *= max(vec3(0.0), 1.0 + sbAmp * g * mix(vec3(1.0), vec3(0.86, 1.0, 1.22), sbWarm));        ${'' /* the dark of a bed is warmer than its light */}
-  if (sbPit > 0.0 && mid > 0.0) {
-    ${'' /* Travertine's voids: slots along the bed, in some beds many and in some none, dark inside. */}
-    vec2 pt = (m + own) * vec2(3.3, 6.7) + 0.19;
-    pt.x += 7.0 * sbH2(vec2(floor(pt.y), 5.0));
-    vec2 cell = floor(pt); float turn = sbH2(cell + own);                                        ${'' /* each patch of them from its own place in the scan, half of them turned about */}
-    pt = (turn < 0.5 ? pt : -pt) + vec2(fract(turn * 31.0), 0.0) * 0.8;
-    float hole = smoothstep(0.40, 0.21, textureGrad(sbMaps, pt, mx * vec2(3.3, 6.7), my * vec2(3.3, 6.7)).a) * smoothstep(0.42, 0.62, sbN2(vec2(u.x * 0.7, u.y * 6.0) + own));
-    sbK *= mix(vec3(1.0), vec3(0.57, 0.52, 0.46), sbPit * hole * mid);  }
+  sbK *= max(vec3(0.0), 1.0 + sbAmp * g * vec3(0.916, 1.0, 1.132));        ${'' /* the dark of a bed is warmer than its light */}
+  if (sbVein > 0.0) {
+    ${'' /* A white marble's grey: drawn-out veins, in some blocks many and in some hardly any, and the stone clouded round them. The same */}
+    ${'' /* map's fourth part is wear: scuffs, where feet and brooms reach. */}
+    const vec2 per = vec2(0.42, 0.62); vec2 at = u * per + own; vec2 ax = ux * per; vec2 ay = uy * per;
+    vec4 v = textureGrad(sbVeins, at, ax, ay); float soak = textureLod(sbVeins, at, 5.0).g;
+    float some = sbF2(u * 0.9 + own) + (sbWrap > 1.5 ? 0.2 : 0.5 * (fract(id * 41.3) - 0.5)); w = 0.05 + 85.0 * max(length(ax), length(ay));
+    float vein = smoothstep(0.40 - w, 0.46 + w, v.g) * smoothstep(0.40, 0.80, some);
+    sbK *= mix(vec3(1.0), vec3(0.68, 0.70, 0.74), sbVein * vein) * mix(vec3(1.0), vec3(0.84, 0.86, 0.89), sbVein * smoothstep(0.16, 0.42, soak) * smoothstep(0.3, 0.6, some));
+    float kick = textureGrad(sbVeins, u0 * 2.4 * per + own.yx, ax * 2.4, ay * 2.4).a;
+    sbK *= 1.0 - (0.4 * smoothstep(0.36, 0.12, kick) + 0.5 * step(0.55, fract(id * 71.3)) * smoothstep(0.62, 0.90, kick)) * mid * smoothstep(0.55, 0.05, q.y);
+  }
   sbGloss = sbRoughVar * (-1.6 * g + (id - 0.5) * 0.5) + 0.3 * sbEdge;
   if (sbAge > 0.0) {
     ${'' /* Age, the same for every big face: broad stains, dust and damp at its foot, and water run down from what stands over it. */}
-    float broad = sbF2(u * vec2(0.33, 0.41) + 11.0);
+    float broad = sbF2(u0 * vec2(0.33, 0.41) + 11.0);
     sbK *= mix(vec3(1.0 - 0.30 * sbAge, 1.0 - 0.33 * sbAge, 1.0 - 0.38 * sbAge), vec3(1.0 + 0.05 * sbAge), smoothstep(0.24, 0.66, broad));
+    if (sbLaid > 0.0 && sbGn.y > 0.7 && q.y < 0.6) sbK *= vec3(0.86, 0.83, 0.79) * (0.85 + 0.3 * sbN2(u0 * 9.0));       ${'' /* dust on a ledge */}
     if (abs(sbGn.y) < 0.7) {
       float wet = smoothstep(6.4, 9.3, q.y) * step(q.y, 10.0) + 0.8 * smoothstep(3.0, 4.15, q.y) * step(q.y, 4.25);
       if (wet > 0.0) {
-        float at = u.x + 0.10 * (sbN2(u * vec2(1.7, 1.1)) - 0.5) + 0.03 * (sbN2(u * vec2(6.0, 4.0)) - 0.5);        ${'' /* water wanders as it falls */}
-        float run = sbN2(vec2(at * 3.4, u.y * 0.16)) * 0.55 + sbN2(vec2(at * 12.0, u.y * 0.35)) * 0.30 + 0.15 * sbN2(u * vec2(23.0, 5.0));
+        float at = u0.x + 0.10 * (sbN2(u0 * vec2(1.7, 1.1)) - 0.5) + 0.03 * (sbN2(u0 * vec2(6.0, 4.0)) - 0.5);        ${'' /* water wanders as it falls */}
+        float run = sbN2(vec2(at * 3.4, u0.y * 0.16)) * 0.55 + sbN2(vec2(at * 12.0, u0.y * 0.35)) * 0.30 + 0.15 * sbN2(u0 * vec2(23.0, 5.0));
         sbK *= 1.0 - 0.42 * sbAge * smoothstep(0.46, 0.82, run) * wet;
       }
-      if (q.y < 1.2) sbK *= 1.0 - 0.55 * sbAge * exp(-max(q.y, 0.0) / 0.22) * (0.45 + 0.9 * sbN2(u * vec2(2.3, 7.0)));
+      if (q.y < 1.2) sbK *= mix(vec3(1.0), vec3(0.27, 0.22, 0.17), min(1.0, sbAge * (1.2 * exp(-max(q.y, 0.0) / 0.16) * (0.3 + sbN2(u0 * vec2(2.3, 7.0))) + 1.7 * exp(-max(q.y, 0.0) / (0.022 + 0.12 * pow(sbN2(u0 * 3.1 + 40.0), 2.0) + 0.012 * sbN2(u0 * 27.0))))));
     }
   }
   sbK *= mix(sbFoot, 1.0, smoothstep(0.0, 1.1, q.y));
@@ -666,17 +713,17 @@ export const DOME_AGE = { glsl: '' };
 export function stone(css, o = {}) {
   const paint = color(css);
   const dark = 0.21 * paint.r + 0.72 * paint.g + 0.07 * paint.b < 0.12;
-  const f = FINISH[o.finish ?? (o.shade ? 'plaster' : dark ? 'basalt' : 'travertine')];  // the dome is poured, not laid; a dark stone is no travertine
+  const big = (o.grain ?? 0) > 0 || !!o.joints;                      // a face of the room itself, not a prop
+  const f = FINISH[o.finish ?? (o.shade ? 'plaster' : big ? 'cut' : dark ? 'basalt' : 'travertine')];  // the dome is poured, not laid; the room's own faces are cut marble
   const rough = o.rough ?? f.rough;
   const material = new THREE.MeshStandardMaterial({
     color: paint,
     roughness: rough,
-    metalness: o.metal ?? f.metal ?? 0,
+    metalness: 0,
     envMapIntensity: o.env ?? 1,
     side: o.side ?? THREE.FrontSide,
     vertexColors: !!o.ao,
   });
-  const big = (o.grain ?? 0) > 0 || !!o.joints;                      // a face of the room itself, not a prop
   const plain = big && !o.joints && !o.ao && !o.shade;               // a lining: the door's reveal
   const bedded = (o.footAo && !o.joints) || plain;                    // it stands before the coursed wall
   const beds = o.beds ?? (bedded ? 1.6 : 0);
@@ -684,12 +731,11 @@ export function stone(css, o = {}) {
   const uniforms = {
     sbWhich: { value: new THREE.Vector4(...f.map) },
     sbFine: { value: new THREE.Vector4(...(f.fine ?? f.map)) },
-    sbTile: { value: new THREE.Vector2(...(o.tile ?? f.tile)) },
-    sbUpright: { value: o.upright ? 1 : 0 },
+    sbTile: { value: new THREE.Vector2(...f.tile) },
     sbAmp: { value: (o.amp ?? f.amp) * (o.finish ? 1 : smooth) },
-    sbPit: { value: f === FINISH.travertine && big ? (o.joints ? 1 : bedded ? 0.8 : 0) : 0 },
-    sbWarm: { value: o.finish === 'bronze' ? 0 : 0.6 },
-    sbHigh: { value: o.high ?? f.high },
+    sbVein: { value: o.vein ?? (f === FINISH.cut ? (o.laid ? 0.45 : 0.75) : 0) },
+    sbLaid: { value: o.laid ? 1 : 0 },
+    sbHigh: { value: f.high },
     sbWrap: { value: WRAP[o.wrap ?? (o.shade ? 'dome' : o.joints)] ?? 0 },
     sbAge: { value: o.age ?? (big ? 0.55 : 0) },
     sbTone: { value: o.tone ?? 0.24 },
@@ -705,7 +751,7 @@ export function stone(css, o = {}) {
     sbBlock: { value: o.joints ? o.block ?? 3.2 : plain ? 1.5 : 1000 },
     sbJoint: { value: o.jointDepth ?? 0.22 },
     sbFoot: { value: o.footAo ?? 1 },
-    sbRoughVar: { value: o.roughVar ?? f.swing },
+    sbRoughVar: { value: f.swing },
     sbRelief: { value: o.relief ?? (big ? 1 : 0.5) },
     sbLift: { value: o.lift ? color(o.lift.color, o.lift.strength ?? 1) : new THREE.Color(0, 0, 0) },
     sbLiftFrom: { value: new THREE.Vector3(...(o.lift?.from ?? [0, 6, 0])) },
@@ -713,9 +759,9 @@ export function stone(css, o = {}) {
   material.userData.uniforms = uniforms;
   const soft = shadeUniforms();                                      // of the register being built
   material.defines = { ...(o.shade ? { SB_SHADE: '' } : {}), ...(o.lift ? { SB_LIFT: '' } : {}), ...(o.halo2 ? { SB_TOP: '' } : {}) };
-  material.customProgramCacheKey = () => 'sbstone5';                 // the defines are in three's own key
+  material.customProgramCacheKey = () => (o.halo2 && o.laid ? 'sbstone6' : 'sbstone5');                 // the defines are in three's own key
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, soft, { sbMaps: STONE_MAPS, sbTable: STONE_TABLE });      // not in userData: it outlives the room that is freed
+    Object.assign(shader.uniforms, uniforms, soft, { sbMaps: STONE_MAPS, sbTable: STONE_TABLE, sbVeins: FLOOR_MAPS });      // not in userData: it outlives the room that is freed
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSbWorld;\nvarying vec3 vSbLocal;\n#ifdef SB_SHADE\nattribute vec4 sbCell; varying vec4 vSbCell;\n#endif')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -734,11 +780,11 @@ varying vec3 vSbWorld; varying vec3 vSbLocal;
 #ifdef SB_SHADE
 varying vec4 vSbCell;
 #endif
-uniform float sbPit; uniform vec4 sbWhich; uniform vec4 sbFine; uniform vec2 sbTile; uniform float sbUpright; uniform float sbAmp; uniform float sbWarm; uniform float sbHigh; uniform float sbWrap; uniform float sbAge; uniform float sbTone; uniform float sbDeep;
+uniform sampler2D sbVeins; uniform float sbVein; uniform float sbLaid; uniform vec4 sbWhich; uniform vec4 sbFine; uniform vec2 sbTile; uniform float sbAmp; uniform float sbHigh; uniform float sbWrap; uniform float sbAge; uniform float sbTone; uniform float sbDeep;
 uniform vec3 sbHalo; uniform float sbHaloHeight; uniform float sbHaloBase; uniform float sbHaloNear; uniform vec3 sbHalo2; uniform float sbHalo2Height; uniform float sbHalo2Top;
 uniform float sbCourse; uniform float sbBlock; uniform float sbJoint; uniform float sbFoot; uniform float sbRoughVar; uniform float sbRelief; uniform vec3 sbLift; uniform vec3 sbLiftFrom;
 ${STONE_GLSL}${SHADE_PARS}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + SURFACE + (o.halo2 ? DOME_AGE.glsl : ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + SURFACE + (o.halo2 && !o.laid ? DOME_AGE.glsl : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + sbGloss, 0.08, 1.0);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = sbBend(-vViewPosition, normal, sbSlope, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + SHADE_AT + '\n' + HALO)

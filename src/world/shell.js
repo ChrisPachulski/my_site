@@ -279,11 +279,11 @@ export function buildShell(ctx) {
   const violet = p.role.violet;
   const grain = L.grain;
   const footAo = L.footAo;
-  const wallMat = stone(p.stone.wall, { side: THREE.BackSide, joints: 'wall', jointDepth: L.joints, course: 1.6, block: 3.25, grain, footAo, halo: { color: violet, strength: L.halo, height: L.haloHeight } });
-  // The bays' walls are flat: their blocks are laid along each face (joints 'plane'), in courses of
-  // ashlar a third the drum's, so a close frame reads cut stone, not a stretched grid. By night a
+  const wallMat = stone(p.stone.wall, { side: THREE.BackSide, joints: 'wall', jointDepth: L.joints, course: 1.26, block: (Math.PI * 2 * R) / 48, grain, footAo, halo: { color: violet, strength: L.halo, height: L.haloHeight } });
+  // The bays' walls are flat: each face (joints 'plane') is upright slabs 1.25 m wide from the skirting to the
+  // vault, in pairs sawn from one block and opened like a book, more veined than the drum's. By night a
   // faint warm light from the room reaches in over the violet rising from its foot.
-  const bayMat = stone(p.stone.bay, { side: THREE.DoubleSide, joints: 'plane', jointDepth: L.joints * 0.75, course: 0.7, block: 1.45, grain, footAo, halo: { color: violet, strength: L.halo * 0.9, height: L.haloHeight * 0.7 }, ...(L.bayLiftStrength > 0 ? { lift: { color: L.bayLift, strength: L.bayLiftStrength, from: [0, 6, 0] } } : {}) });
+  const bayMat = stone(p.stone.bay, { side: THREE.DoubleSide, joints: 'plane', jointDepth: L.joints * 0.75, course: 4.2, block: 1.25, vein: 1.3, grain, footAo, halo: { color: violet, strength: L.halo * 0.9, height: L.haloHeight * 0.7 }, ...(L.bayLiftStrength > 0 ? { lift: { color: L.bayLift, strength: L.bayLiftStrength, from: [0, 6, 0] } } : {}) });
   // By day the wall, the bays and the door get a back: unseen faces a quarter metre behind the
   // ones the room shows, drawn only into the sun's shadow map. That map otherwise holds single
   // thin sheets, and where another surface meets one (the stair's treads and the gallery's slab
@@ -309,7 +309,7 @@ export function buildShell(ctx) {
   // The order's stone: the wall's halo rises over the plinths and portals as it does the wall.
   // Drawn from both sides: the carving's leaves are single sheets. fine(): mould.js.
   // The order's shafts, mouldings and slabs are whole pieces: the wall's bed joint is not drawn through them (beds).
-  const orderStone = { ao: true, grain, footAo, beds: 0, halo: { color: violet, strength: L.halo * 0.8, height: L.haloHeight } };
+  const orderStone = { ao: true, grain, footAo, beds: 0, laid: true, halo: { color: violet, strength: L.halo * 0.8, height: L.haloHeight } };
   // After hours a little of the cove's light comes down over it, or its carving goes black between the two glows.
   const orderMat = fine(stone(p.stone.trim, { ...orderStone, side: THREE.DoubleSide, ...(mode === 'day' ? {} : { halo2: { color: mix(p.role.sapphire, violet, 0.6), strength: 0.21, height: 6, top: 8.6 } }) }));
   // The dome: the cove light on the cornice washes up into the lowest coffers and falls off;
@@ -317,10 +317,14 @@ export function buildShell(ctx) {
   const cove = { color: violet, strength: L.cove, height: L.coveHeight, base: ROOM.cornice.y };
   const aurora = mode === 'day' ? { color: '#fff4e0', strength: L.auroraTint, height: 1.9, top: ROOM.oculus.y } : { color: mix(p.role.cryo, violet, 0.5), strength: L.auroraTint, height: 1.4, top: ROOM.oculus.y };
   const day = mode === 'day';
-  const inset = day ? ['#e6dcc4', '#a98f6c', 0.6, 0] : ['oklch(0.265 0.03 290)', 'oklch(0.44 0.045 288)', 0.75, 1];
-  const insetMat = marble(...inset, { ...orderStone, relief: 0, rough: day ? 0.41 : 0.5, env: day ? 1.35 : 0.9 });
-  // The pilasters' shafts are of another stone than their bases and capitals, as the Pantheon's are: honey by day, its bed upright.
-  const shaftMat = fine(stone(day ? '#dfd2b8' : 'oklch(0.315 0.03 300)', { ...orderStone, side: THREE.DoubleSide, upright: true, finish: 'marble', rough: 0.5, amp: 0.6 }));
+  // The marbles let into it (marble.js): pavonazzetto, giallo antico, porphyry, serpentine and the shafts' own.
+  const tones = day
+    ? ['#dcd4c6', '#c8a873', '#633f39', '#617065', '#ded1b8']
+    : ['oklch(0.31 0.022 285)', 'oklch(0.28 0.032 300)', 'oklch(0.25 0.035 335)', 'oklch(0.265 0.022 230)', 'oklch(0.33 0.03 300)'];
+  const marbles = { ...orderStone, laid: false, tones, vein: 0, relief: 0, amp: 0.3 };
+  const insetMat = marble(tones[0], day ? '#5a5566' : 'oklch(0.44 0.045 288)', day ? 0.78 : 0.5, day ? 0 : 1, { ...marbles, rough: day ? 0.29 : 0.4, env: day ? 1.6 : 1.0 });
+  // The pilasters' shafts are of another stone than their bases and capitals, as the Pantheon's are: a warm veined one, one block to a shaft.
+  const shaftMat = marble(tones[4], day ? '#666674' : 'oklch(0.44 0.045 288)', day ? 0.44 : 0.5, day ? 0 : 1, { ...marbles, kind: 4, side: THREE.DoubleSide, rough: day ? 0.34 : 0.42 });
   const bronzeMat = bronze(mode);
   const domeMat = fine(stone(p.stone.dome, { side: THREE.DoubleSide, rough: 0.95, ao: true, shade: true, grain, halo: cove, halo2: aurora }));
   const slot = lit(violet, L.slot);
@@ -336,7 +340,7 @@ export function buildShell(ctx) {
   parts.floorMesh = floor;
 
   // Openings round the wall, in bearings: bays, door and the slits between them.
-  const bayHalf = halfChord(ROOM.bay.w);
+  const bayHalf = halfChord(ROOM.bay.w + 0.008);                     // its walls stand as far back (sheet, below)
   const doorHalf = halfChord(ROOM.door.w);
   const slitHalf = halfChord(ROOM.slit.w);
   const openings = [];
@@ -398,8 +402,8 @@ export function buildShell(ctx) {
     const f = new THREE.Group();
     f.name = 'bay-' + s.station;
     f.applyMatrix4(frame(A[s.station]));
-    sheet(f, B.w, B.h, bayMat, [0, B.h / 2, -B.d]);
-    for (const side of [-1, 1]) sheet(f, B.d, B.h, bayMat, [side * B.w / 2, B.h / 2, -B.d / 2], 0, side * -Math.PI / 2);
+    sheet(f, B.w + 0.008, B.h, bayMat, [0, B.h / 2, -B.d]);
+    for (const side of [-1, 1]) sheet(f, B.d, B.h, bayMat, [side * (B.w / 2 + 0.004), B.h / 2, -B.d / 2], 0, side * -Math.PI / 2);      // a hair behind the jamb and the cap cut in it (order.js DADO)
     const bfloor = sheet(f, B.w, B.d, floorMat, [0, -0.002, -B.d / 2], -Math.PI / 2);
     bfloor.userData.floor = true;
     bfloor.receiveShadow = true;

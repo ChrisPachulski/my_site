@@ -28,6 +28,10 @@ const R = 13;
 // The plinth round the piers, which runs on as each pilaster's pedestal (order.py has it too, in millimetres): base, die and cap.
 const PEDESTAL = profile('24 0 l24 19 l22 20 b2 24 v19 27 h16 32 l16 66 l17 67 h22 73 l23 74 l23 80 l20 84 l-20 84');
 const PLINTH = profile('24 0 l24 19 l22 20 b2 24 v19 27 l0 27');      // its base alone
+// And the rest of it, past a mouth's jamb, where it may take no floor (walk.js: a face in the opening from 0.3 m up shuts five
+// centimetres of it): its die as far as that, and its cap cut a millimetre and a half deep and shaded as the cap it carries on.
+const DIE = profile('19 27 h16 32 l16 55 v13 59 l0 59');
+const DADO = scaled(profile('16 59 l16 66 l17 67 h22 73 l23 74 l23 80 l20 84'), 0.36).map(([a, b, ...rest]) => [[a[0] / 30, a[1]], [b[0] / 30, b[1]], ...rest]);
 // The entablature over the pilasters: three fasciae, the frieze the label is cut in, dentils, corona, cyma.
 const ORDER = profile('-116 0 l-4 0 l-4 7 l-2 7 l-2 14 l0 15 l0 18 h4 21 l5 21 l5 24 l0 24 l0 57 h4 61 l5 61 l5 75 l13 75 h20 81 l35 81 l35 93 l37 94 l37 96 h42 102 v47 108 l48 109 l48 113 l-20 124');
 // The great entablature: an architrave under the frieze's inscription, and the cornice over it (from the drum's face).
@@ -168,6 +172,8 @@ function carve() {
       const W = plane(m.clone().multiply(q));
       course(acc, W, foot, x0, x1, 0, 0, 0, { ends: [-s] });
       course(acc, W, scaled(PLINTH, 0.36), ...(s > 0 ? [-0.18, 0.3] : [-0.3, 0.18]), 0, 0, 0, { ends: [-s] });      // its base goes on to the pilaster's, lower than a body meets (walk.js BODY)
+      course(acc, W, scaled(DIE, 0.36), ...(s > 0 ? [-0.18, 0.3] : [-0.3, 0.18]), 0, 0, 0, { ends: [-s] });
+      course(acc, W, DADO, ...(s > 0 ? [-0.18, 0.3] : [-0.3, 0.18]), 0, -0.0016, 0, { ends: [] });
       course(acc, W, IMPOST, ...(x0 > 0 ? [0.4, d] : [-d, -0.4]), h, 0, 0, { ends: [] });
       const a = x0 < 0 ? x0 + 0.3 : x0 + 0.22;
       frame(acc, W, PANEL, a, a + d - 0.82, 0.68, h - 0.24);
@@ -205,6 +211,7 @@ function carve() {
     entablature(acc, m, { z: 0.4, half: 3.2 });
     for (const s of [-1, 1]) block(acc, S, ...(s < 0 ? [-3.35, -3.2] : [3.2, 3.35]), 0, PILASTER.top + 0.3, -0.3, 0.14, 'ends top');
     const [w, h, d] = [ROOM.door.w / 2, ROOM.door.h, ROOM.door.d];
+    for (const s of [-1, 1]) course(acc, plane(m.clone().multiply(m4(s * w, 0, 0, -s * Math.PI / 2))), scaled(DIE, 0.32), ...(s < 0 ? [-0.28, 0.077] : [-0.077, 0.28]), 0, 0, 0, { ends: [s] });      // the rest of it is openings.glb's
     const C = plane(m.clone().multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, h, 0)));
     coffers(acc, C, -w, w, -(d - 0.32), -0.1, 5, 3, once);
     fill(acc, C, -w, w, -0.1, 0.3, 0, 0.9);
@@ -241,7 +248,7 @@ function carve() {
       fill(fields, S, x[0] + 0.088, x[1] - 0.088, 0.708, 2.692, 0.006, 0.86, 1);
       frame(acc, S, PANEL, ...x, 2.94, 4.04);
       fields.tint = GREY;
-      disc(acc, S, PANEL, (x[0] + x[1]) / 2, 3.49, Math.min(0.42, (x[1] - x[0]) / 2 - 0.13), 0.004, fields, 28);
+      disc(acc, S, PANEL, (x[0] + x[1]) / 2, 3.49, Math.min(0.42, (x[1] - x[0]) / 2 - 0.13), 0.004, fields, 44);
       fields.tint = PLAIN;
     }
     for (const band of bands) band.stamp(acc, once);

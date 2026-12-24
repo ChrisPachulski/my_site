@@ -96,7 +96,23 @@ export const fine = (material) => patched(material, 'fine', (shader) => {
   for (const stage of ['vertex', 'fragment']) {
     for (const c of ['color_pars_', 'normal_pars_']) shader[stage + 'Shader'] = shader[stage + 'Shader'].replace('#include <' + c + stage + '>', () => THREE.ShaderChunk[c + stage].replaceAll('varying', 'centroid varying'));
   }
+  if (material.userData.uniforms && material.vertexColors && !('SB_SHADE' in material.defines)) shader.fragmentShader = shader.fragmentShader.replaceAll('vColor.rgb', 'fnShade').replace('#include <color_fragment>', SHADE).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + FLATTER);
 });
+// The baked shade as pale stone wears it: light goes from face to face in a hollow, so it is never as dark as the share of the
+// room it sees; and where a pixel takes in a whole moulding it is the moulding's middle tone, or every arris is a drawn line.
+// (A tint as brown as the great cornice's dark bed is meant to be dark.)
+const SHADE = `
+vec3 fnShade = vColor.rgb; float fnFar;
+{
+  fnFar = smoothstep(0.004, 0.014, max(length(dFdx(vSbWorld)), length(dFdy(vSbWorld))));
+  float k = max(fnShade.r, max(fnShade.g, fnShade.b));
+  float to = k / (0.58 + 0.42 * min(k, 1.0));
+  if (fnShade.r < 1.2 * fnShade.b) fnShade *= mix(to, max(to, 0.8), fnFar) / max(k, 1e-3);
+}
+diffuseColor.rgb *= fnShade;`;
+// And from there its faces, thinner than a pixel, are lit nearly as the wall they stand on, for the same reason: what is laid on
+// the drum and on a bay's walls turns to the wall's own way.
+const FLATTER = 'if (sbFace != vec3(0.0)) normal = normalize(mix(normal, (viewMatrix * vec4(sbFace, 0.0)).xyz, 0.85 * fnFar));';
 // A material whose shader is changed once more, after what it does itself.
 export function patched(material, name, change) {
   const build = material.onBeforeCompile;
@@ -219,7 +235,10 @@ export function frame(acc, S, segs, x0, x1, y0, y1, z = 0) {
     const j = (i + 1) % 4;
     const to = (t, u) => [0, 1].map((k) => a[k] + inn[i][k] * u + (c[j][k] + inn[j][k] * u - a[k] - inn[i][k] * u) * t);
     const side = [[0, 1], [-1, 0], [0, -1], [1, 0]][i];
+    const whole = acc.tint;
+    acc.tint = whole.map((v) => v * [1, 0.95, 0.985, 0.965][i]);     // four lengths, mitred: no two of one tone
     course(acc, along(S, to, () => side), segs, 0, 1, 0, z, 0, { ends: [], step: i % 2 ? (S.stepY ?? 0) / (y1 - y0) : (S.step ?? 0) / (x1 - x0) });
+    acc.tint = whole;
   });
 }
 
