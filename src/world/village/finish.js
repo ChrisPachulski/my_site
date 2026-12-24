@@ -771,7 +771,7 @@ export const SURFACE = `
   float well = length(q.xz - vec2(0.0, 55.0));
   ${'' /* Long courses are not one stone: the joints across the porch's steps and round the fountain's. */}
   float across = -1.0;
-  if (q.z > 31.1 && q.z < 32.5 && abs(q.x) < 12.25 && q.y < 0.02) across = abs(fract(q.x / 1.86 + 0.37 * floor((q.z + (side ? 0.1 : 0.0) - 31.2) / 0.62) + 0.13) - 0.5) * 1.86;
+  if (kind == ${FINISH.marble}.0 && q.z > 31.1 && q.z < 32.5 && abs(q.x) < 12.25 && q.y < 0.02) across = abs(fract(q.x / 1.86 + 0.37 * floor((q.z + (side ? 0.1 : 0.0) - 31.2) / 0.62) + 0.13) - 0.5) * 1.86;
   else if (well > 3.3 && well < 5.6 && q.y < 0.0 && kind == ${FINISH.stone}.0) across = abs(fract(atan(q.x, q.z - 55.0) * 3.8197 + (q.y > -0.25 ? 0.5 : 0.0)) - 0.5) * 0.262 * well;
   if (q.z > 31.2 && q.z < 32.5 && abs(q.x) < 12.25 && q.y < -0.05 && q.y > -0.44 && kind == ${FINISH.marble}.0) {      ${'' /* the steps: shade in the angle, a nosing feet have rounded, a way worn up the middle */}
     float t = fract((q.z - 31.2) / 0.62) * 0.62; float worn = textureGrad(vlVeins, u / 2.3, ux / 2.3, uy / 2.3).a; float foot = exp(-q.x * q.x / 5.0);
