@@ -42,12 +42,12 @@ const COFFER = `
     if (deep > 0.02) {
       ${'' /* The sky is brighter about the sun, so the edge is long on that side of the dome and short across from it, and leans. */}
       float turn_ = a - ${Math.atan2(SUN.x, -SUN.z).toFixed(3)}; float lean = sin(turn_); float aside = (c.x - 0.5) * wide;
-      float thrown = (1.45 + 0.45 * cos(turn_)) * dd * deep; float soft = 0.02 + 0.34 * dd * deep + px;
-      float day_ = smoothstep(thrown - soft, thrown + soft, head + 0.45 * lean * aside); float up_ = smoothstep(thrown - soft, thrown + soft, foot);
+      float thrown = (1.55 + 0.55 * cos(turn_)) * dd * deep; float soft = 0.012 + 0.11 * dd * deep + px;
+      float day_ = smoothstep(thrown - soft, thrown + soft, head + 0.16 * lean * aside); float up_ = smoothstep(thrown - soft, thrown + soft, foot);
       float open = mix(day_, up_, low);
       float one = (c.x - 0.09) * wide + rough; float other = (0.91 - c.x) * wide + rough;
       float flank = smoothstep(0.0, (1.2 + 1.1 * lean) * dd * deep + 0.01, one) * smoothstep(0.0, (1.2 - 1.1 * lean) * dd * deep + 0.01, other);
-      float k_ = mix(night ? 0.50 : 0.30, 1.0, open) * mix(night ? 0.72 : 0.62, 1.0, flank);
+      float k_ = mix(night ? 0.42 : 0.27, night ? 1.12 : 1.06, open) * mix(night ? 0.60 : 0.58, 1.0, flank);
       float lvl = floor(deep + 0.02);
       if (abs(deep - lvl) < 0.03) {
         ${'' /* on a tread: how far its riser is, and its own edge */}
@@ -62,7 +62,7 @@ const COFFER = `
       k *= k_;
       vec3 to_ = normalize(vec3(${HIT}) - q);
       if (!night) k += k * vec3(0.95, 0.66, 0.36) * max(dot(sbGn, to_), 0.0) * (1.0 - 0.75 * smoothstep(-0.2, 0.5, dot(sbGn, -normalize(vec3(q.x / 169.0, (q.y - 10.0) / 52.0, q.z / 169.0))) - 0.35)) ;
-      else k *= 1.25;
+      else k *= 1.42;
     } else {
       float lip_ = min(min(head, foot), hand);
       k *= 1.0 + 0.16 * exp(-abs(lip_) / (0.012 + 0.7 * px));
@@ -100,7 +100,7 @@ rig.DOME_AGE.glsl = `
   vec2 at1 = way * 19.0 + 0.9 * sbN2(u * 0.8) + 0.25 * sbN2(u * 3.1); vec2 at2 = way * 41.0 + 1.5 * sbN2(u * 1.1) + 0.5 * sbN2(u * 4.3);          ${'' /* a run wanders, or it is a ruled line */}
   float far = 0.8 + 7.0 * pow(sbN2(way * 9.0 + 70.0), 2.0); float far2 = 0.5 + 6.0 * pow(sbN2(way * 21.0 + 90.0), 3.0);
   float wet = smoothstep(0.46, 0.82, sbN2(at1)) * smoothstep(far, far * 0.2, down) + 0.7 * smoothstep(0.52, 0.86, sbN2(at2 + 33.0)) * smoothstep(far2 * 1.4, far2 * 0.2, down);
-  k *= mix(vec3(1.0), vec3(0.50, 0.485, 0.47), min(0.8 * wet, 0.85) * (1.0 - 0.7 * sunk));
+  k *= mix(vec3(1.0), vec3(0.50, 0.485, 0.47), min(0.8 * wet * (0.62 + 0.76 * sbN2(vec2(u.x * 9.0, u.y * 3.0))), 0.85) * (1.0 - 0.7 * sunk));
   float lime = smoothstep(0.70, 0.90, sbN2(way * 27.0 + 1.6 * sbN2(u * 1.3) + 11.0)) * smoothstep(0.40, 0.75, sbN2(way * 6.0 + s * 0.45));
   k *= 1.0 + 0.22 * lime;
   ${'' /* Made good: a square metre here and there in a greyer mix, its edge floated out by hand. */}
