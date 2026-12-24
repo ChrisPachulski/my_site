@@ -77,7 +77,7 @@ const SHOTS = people ? Object.fromEntries(CAST.filter((a) => a.friend === undefi
   'line-foot': from([0.9, 33.2], [0.1, 37.4], 0),
   'line-steps': from([1.3, 36.4], [0, 32.2], 0),
   'line-piazza': from([0.7, 37.2], [0, 50], 0.4),
-  'line-branch': from([-1.4, 41.5], [0.5, 44], 0),
+  'line-branch': from([-1.4, 41.3], [1.5, 43.9], 0),
   'line-ring': from([1.5, 47.4], [0.3, 50.2], 0),
   'line-round': from([7.6, 56.8], [4.4, 52.6], 0),
   'line-corner': from([-14.2, 73.7], [-16, 76], 0),

@@ -680,6 +680,7 @@ const FALL = 1.6;                                                     // metres 
 const PROUD = 0.012;                                                  // how far it stands over rough stone; over the porch's polished floor half that
 const OVER = { door: 0.064, porch: 0.006, paving: GROUND + PROUD, road: GROUND + 0.05 + PROUD, kerb: GROUND + 0.16 + PROUD, yard: GROUND };
 const HANDS = 91;                                                     // where the forecourt's part of the street hands over to the south's (export_site.py SOUTH)
+const UNDER = [0.006, 0.0008];                                        // a plate that butts against another's side goes this far under its edge, this much lower: flush, the paving showed through in dots
 const RINGS = 28;                                                     // plates in the fountain's ring (finish.js counts them too)
 function wayLine({ THREE }, pile, paint, part) {
   const [W, H, DEEP] = [TRACE.width, TRACE.width / 2, 0.05];
@@ -739,7 +740,8 @@ function wayLine({ THREE }, pile, paint, part) {
     const [dx, dz] = [Math.sign(bx - ax), Math.sign(bz - az)];
     const next = points[i + 2];
     const short = next ? H : TRACE.node - 0.03;
-    run([ax + dx * H, y, az + dz * H], [bx - dx * short, y, bz - dz * short]);
+    const start = i ? H : H - UNDER[0];
+    run([ax + dx * start, y, az + dz * start], [bx - dx * short, y, bz - dz * short]);
     if (!next) return;
     const [p, q] = [new THREE.Vector3(dx, 0, dz), new THREE.Vector3(bx - next[0], 0, bz - next[1]).normalize()];      // out of the turn, which finish.js has at the corner's + and +
     const [x, z] = p.clone().cross(UP).dot(q) > 0 ? [p, q] : [q, p];
@@ -760,8 +762,8 @@ function wayLine({ THREE }, pile, paint, part) {
     const [[[, from], [, ring]], [[, past]]] = TRACE.main;
     const { at, r } = TRACE.ring;
     const road = PIAZZA.z[1];
-    run([0, OVER.paving, from + PROUD], [0, OVER.paving, ring - H]);
-    run([0, OVER.paving, past + H], [0, OVER.paving, road - 0.6]);
+    run([0, OVER.paving, from + PROUD], [0, OVER.paving, ring - H + UNDER[0]]);
+    run([0, OVER.paving, past + H - UNDER[0]], [0, OVER.paving, road - 0.6]);
     curve(road - 0.6, OVER.paving, road, OVER.road);
     run([0, OVER.road, road], [0, OVER.road, HANDS]);
     // The ring's plates are bent: laid in a frame longer than any straight one, by which finish.js tells them.
@@ -771,19 +773,19 @@ function wayLine({ THREE }, pile, paint, part) {
     for (let i = 0; i < RINGS; i += 1) {
       const a = (2 * i + 1) * half;
       const out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
-      add(bent, frame(out.clone().multiplyScalar(W), UP.clone().multiplyScalar(DEEP), out.clone().cross(UP).multiplyScalar(long), out.multiplyScalar(r).add(new THREE.Vector3(at[0], OVER.paving, at[1]))));
+      add(bent, frame(out.clone().multiplyScalar(W), UP.clone().multiplyScalar(DEEP), out.clone().cross(UP).multiplyScalar(long), out.multiplyScalar(r).add(new THREE.Vector3(at[0], OVER.paving + UNDER[1], at[1]))));
     }
-    for (const b of [...TRACE.branches, ...TRACE.more]) branch(b.run, OVER.paving);
+    for (const b of [...TRACE.branches, ...TRACE.more]) branch(b.run, OVER.paving - UNDER[1]);
   } else {
     run([0, OVER.road, HANDS], [0, OVER.road, TRACE.main[1][1][1]]);
     // Down the road's camber (civic.py ground()), up the kerb's face, across the footway, and at the last one down onto the yard.
-    const camber = (x) => OVER.road - 0.05 * (Math.max(0, x - 0.45) / 2.2) ** 2;
+    const camber = (x) => OVER.road - UNDER[1] - 0.05 * (Math.max(0, x - 0.45) / 2.2) ** 2;
     const [kerb, walk] = [2.2 - PROUD, 4.3 + PROUD];
     for (const { run: [[, z], [to]] } of TRACE.street) {
       const s = Math.sign(to);
       const end = Math.abs(to) - TRACE.node + 0.03;
       const at = (x, y) => new THREE.Vector3(s * x, y, z);
-      plate(at(H, camber(H)), at(1.15, camber(1.15)));
+      plate(at(H - UNDER[0], camber(H)), at(1.15, camber(1.15)));
       plate(at(1.15, camber(1.15)), at(kerb, camber(kerb)));
       plate(at(kerb, OVER.kerb), at(kerb, camber(kerb)), new THREE.Vector3(-s, 0, 0));
       run(at(kerb, OVER.kerb).toArray(), at(Math.min(end, walk), OVER.kerb).toArray());

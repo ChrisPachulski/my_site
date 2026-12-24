@@ -466,13 +466,14 @@ export const SURFACE = `
       float at = bent ? (0.5 - abs(fract(turn_) - 0.5)) * 1.2118 : corner ? h.x + min(o.x, o.y) : h.y - abs(o.y);
       float ln = (bent ? turn_ * 1.2118 : o.y) + vVlSeed.x * 60.0; float plate = vVlSeed.x;
       vec3 over_ = cross(qy, wn) * dFdx(off_) + cross(wn, qx) * dFdy(off_); over_ *= sign(dot(qx, cross(qy, wn))) / max(length(over_), 1e-9); vec3 on_ = cross(wn, over_);
-      float bead = (x - 0.092) / 0.010; float swell = abs(bead) < 1.0 ? bead * (1.0 - smoothstep(0.0016, 0.0055, px)) : 0.0;
-      float brushed = vlN2(vec2(off_ * 620.0, ln * 2.1)) - 0.5; float broad = vlF2(vec2(off_ * 9.0, ln * 1.3));
+      float bead = (x - 0.092) / 0.010; float round_ = max(1.0 - bead * bead, 0.0); float swell = 2.4 * bead * round_ * (1.0 - smoothstep(0.0016, 0.0055, px));
+      float brushed = vlN2(vec2(off_ * 620.0, ln * 2.1)) - 0.5; float broad = vlF2(vec2(off_ * 9.0, ln * 1.3)); float dull = smoothstep(0.42, 0.66, vlF2(vec2(off_ * 17.0, ln * 6.0) + 40.0));      ${'' /* handled, scuffed, and dull again in spots */}
+      float pitted = vlMap(vlMapB, VL_ROCK, u / 0.37, ux / 0.37, uy / 0.37); vlRise += 0.0008 * vlLast;
       float seam = 1.0 - smoothstep(0.0012, 0.0026 + px, at); float cutline = max(0.45 * (1.0 - smoothstep(0.0008, 0.0020 + px, abs(x - 0.079))), 1.0 - smoothstep(0.0015, 0.003 + px, rim));
-      vec2 s_ = vec2(at - 0.045, x - 0.050); float to_ = length(s_); float screw = corner ? 0.0 : max(1.0 - smoothstep(0.0012, 0.003 + px, abs(to_ - 0.010)), (1.0 - smoothstep(0.001, 0.0025 + px, abs(s_.x * 0.8 + s_.y * 0.6))) * step(to_, 0.009));
+      vec2 s_ = vec2(at - 0.045, x - 0.050); float to_ = length(s_); float screw = corner || h.y < 0.09 ? 0.0 : max(1.0 - smoothstep(0.0012, 0.003 + px, abs(to_ - 0.010)), (1.0 - smoothstep(0.001, 0.0025 + px, abs(s_.x * 0.8 + s_.y * 0.6))) * step(to_, 0.009));
       float grime = clamp(exp(-rim / 0.008) + 0.8 * exp(-at / 0.014) + 0.5 * exp(-abs(x - 0.079) / 0.004) + 0.5 * smoothstep(0.62, 0.80, broad), 0.0, 1.0) * mid;
-      float rubbed = smoothstep(0.100, 0.040, x) * (0.65 + 0.35 * smoothstep(0.35, 0.65, broad)); rubbed = max(rubbed, 0.9 * (1.0 - bead * bead) * step(abs(bead), 1.0));
-      k = mix(vec3(0.46, 0.38, 0.32), vec3(0.92, 0.76, 0.55), rubbed) * (0.86 + 0.28 * plate) * (1.0 + 0.16 * brushed * fine);
+      float rubbed = smoothstep(0.100, 0.040, x) * (0.65 + 0.35 * smoothstep(0.35, 0.65, broad)); rubbed = max(rubbed * (1.0 - 0.45 * dull * mid), 0.9 * round_);
+      k = mix(vec3(0.44, 0.38, 0.33), vec3(0.88, 0.75, 0.57), rubbed) * (0.86 + 0.28 * plate) * (1.0 + 0.55 * pitted) * (1.0 + 0.16 * brushed * fine);
       k = mix(k, vec3(0.34, 0.40, 0.52), 0.62 * grime) * (1.0 - 0.72 * max(max(seam, cutline), screw) * min(1.0, 0.004 / px + 0.3));
       #ifdef VL_DAY
       vlMetal = mix(vec3(0.42, 0.26, 0.09), vec3(0.86, 0.58, 0.24), rubbed) * (1.0 - 0.75 * grime) * (1.0 - 0.8 * max(seam, cutline)) * (0.90 + 0.2 * plate); vlMirror = 1.0;
@@ -684,14 +685,14 @@ ${ENDS.map((at) => '    if (distance(q.xz, vec2(' + at + ')) < 0.7) o = q.xz - v
     float cutline = min(abs(r - 0.40), abs(r - star));
     k *= (0.70 + 0.5 * vlF2(q.xz * 5.0)) * (r < star ? vec3(1.5, 1.35, 1.0) : vec3(0.72, 0.86, 0.80));
     if (r > 0.42) {                                                   ${'' /* the rim is the line's own bronze, with a bead round it */}
-      float bead = (r - 0.485) / 0.012; float swell = abs(bead) < 1.0 ? bead * (1.0 - smoothstep(0.0016, 0.0055, px)) : 0.0; float rubbed = max(0.65 * smoothstep(0.03, 0.0, abs(r - 0.45)), 0.9 * (1.0 - bead * bead) * step(abs(bead), 1.0));
-      diffuseColor.rgb = vlBronze; k = mix(vec3(0.46, 0.38, 0.32), vec3(0.92, 0.76, 0.55), rubbed) * (0.8 + 0.4 * vlF2(q.xz * 7.0));
+      float bead = (r - 0.485) / 0.012; float round_ = max(1.0 - bead * bead, 0.0); float swell = 2.4 * bead * round_ * (1.0 - smoothstep(0.0016, 0.0055, px)); float rubbed = max(0.65 * smoothstep(0.03, 0.0, abs(r - 0.45)), 0.9 * round_);
+      diffuseColor.rgb = vlBronze; k = mix(vec3(0.44, 0.38, 0.33), vec3(0.88, 0.75, 0.57), rubbed) * (0.8 + 0.4 * vlF2(q.xz * 7.0));
       #ifdef VL_DAY
-      vlMetal = mix(vec3(0.42, 0.26, 0.09), vec3(0.86, 0.58, 0.24), rubbed); vlMirror = side ? 0.0 : 1.0; vlRipple = vec3(o.x, 0.0, o.y) / r * (swell * 0.75 + (r - 0.485) * 0.9);
+      vlPaint = vlBronze; vlMetal = mix(vec3(0.42, 0.26, 0.09), vec3(0.86, 0.58, 0.24), rubbed); vlMirror = side ? 0.0 : 1.0; vlRipple = vec3(o.x, 0.0, o.y) / r * (swell * 0.75 + (r - 0.485) * 0.9);
       #endif
     }
     k *= 1.0 - 0.6 * (1.0 - smoothstep(0.004, 0.008 + px, cutline)) * wide;
-    vlPaint *= (r < star ? 1.0 : r > 0.42 ? 0.55 : 0.72) * (1.0 - 0.5 * (1.0 - smoothstep(0.006, 0.012 + px, cutline)) * wide);
+    vlPaint *= (r < star ? 1.0 : r > 0.42 ? 0.20 + 0.42 * max(1.0 - pow((r - 0.485) / 0.022, 2.0), 0.0) : 0.72) * (1.0 - 0.5 * (1.0 - smoothstep(0.006, 0.012 + px, cutline)) * wide);
     vlGloss = -0.3;
   }
 

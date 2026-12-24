@@ -883,9 +883,18 @@ the slits need gives way to a bluer one, and the village lays its own haze and f
   (`vlTilt`), and the antae and the door's case have theirs cut in a flat face, so in outline they are still blocks.
 - By day two things light what stands in its shade (`material.js`): the sky by its open sides, and the sunlit strip of paving along its front.
 - What it reflects is worked out (`vlPorch()`): the sixteen shafts, the wall, the door, the ceiling and the open side, not the bare sky.
-- The way line from the threshold to the foot of the steps is bronze by day (`vlMetal`): plates 1.2 m long with a bead down each edge. Off the threshold
-  it comes down 58 mm over 1.6 m in a double curve (`index.js`, `FALL`); the ground a visitor walks on (`ground.js`) is as it was. After hours it is the
-  cyan line, and lights the stone beside it. Past the steps it is the piazza's, plainer and more orange.
+
+**The way line.** The room's commit graph carried out of the door, over the porch and the piazza, round the fountain and down the street to a node at each
+place (`plan.js`, `TRACE`: every run by its middle, 220 mm wide throughout). `wayLine()` in `index.js` draws all of it, the forecourt's part with the
+forecourt and the street's with the south, into the piles that stand already; the models hold only the nodes, and what is left in them of the old strips
+(`lit-line`) is left out as they load.
+- It is plates about 1.2 m long, a run cut into equal ones, 28 round the ring, with a square casting at each corner. Each is one of many (`vVlOwn`), and
+  `finish.js` (`brass`) cuts its joints, beads and screws from its place on itself, so a plate may lie any way round or stand on a riser.
+- Its face is 6 mm over the porch's floor and 12 mm over rough stone. It changes height in a double curve off the threshold (58 mm in 1.6 m, `FALL`) and up onto
+  the street (50 mm in 0.6 m), and with a plate up the face of a step or a kerb. The ground a visitor walks on (`ground.js`) knows nothing of it.
+- By day it is bronze (`vlMetal`), and so is a node's rim. After hours it is the cyan line, and lights the stone beside it: `vlWay()` in `material.js` is how
+  far a spot is from any of `TRACE`. Move a run there and its plates, its light and its node's star follow; the node itself is `civic.py`'s.
+- The door's still and the line drawn over its threshold (`../doorway.js`, `LINE`) have its width of their own.
 
 **The distance** (`distance.js`). The mountains, in both registers, and the day's clouds are painted once by the card when a register is built, into
 panoramas laid out by bearing and height (8192 x 640 and 4096 x 1024), and a frame reads them back with one or two looks a pixel. So the clouds are
@@ -953,7 +962,7 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
 - `node scripts/check-village.mjs`: both registers, 99 checks each: what a page load asks for, the walk out by keys and back,
   what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving;
   how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
-- `node scripts/shoot-village.mjs <dir>`: the forecourt's twenty-two stands and the districts' (`--district <id>` for one's) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
+- `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
 - `tests/unit/village-east.test.mjs`: that each of the east's posts has its thing or figure, and that the built files hold everybody, in node.
 - `tests/unit/village-bundle.test.mjs`: that a bundle holds every triangle once, that a frame draws what is in the view and nothing behind a house, and that every finish has a program, in node.
