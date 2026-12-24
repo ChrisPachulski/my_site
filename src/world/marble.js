@@ -81,7 +81,7 @@ const VEINS = `
     if (mbCrack > 0.0) {
       tone *= (1.0 + 0.5 * g) * mix(0.78, 1.30, smoothstep(0.25, 0.68, haze)) * (0.86 + 0.30 * n4);
       float cut = 0.42 + 0.30 * (0.5 - sbF2(T * p * vec2(1.6, 4.0) + id + 30.0));
-      tone *= 1.0 - 0.42 * smoothstep(cut - wd, cut + wd, m.g + grain);
+      tone *= 1.0 - 0.27 * smoothstep(cut - wd - 0.07, cut + wd + 0.09, m.g + grain);
     } else if (kind > 0.5 && kind < 1.5) {
       ${'' /* Giallo antico: ochre, cream where it is bleached, broken by rust and a little purple. */}
       vec2 l = T * p * size * 1.15; vec2 q = l + 0.09 * vec2(sbN2(l * 5.0 + id), sbN2(l * 5.0 + id + 40.0)) + 0.022 * vec2(sbN2(l * 23.0), sbN2(l * 23.0 + 9.0));
@@ -89,10 +89,10 @@ const VEINS = `
       bool crushed = fract(big.z * 7.0) > 0.45; float one = crushed ? fract(big.z * 0.6 + small.z) : big.z;                  ${'' /* some of the pieces are broken again */}
       float wide = mix(0.0010, 0.0075, pow(sbN2(l * 3.3 + id + 60.0), 2.0)); float soft = 0.6 * px + 0.0006;
       float seam = 1.0 - smoothstep(wide - soft, wide + soft, big.x * 0.19); float hair = crushed ? 1.0 - smoothstep(0.0009 - soft, 0.0011 + soft, small.x * 0.075) : 0.0;
-      tone *= (1.0 + 0.55 * g) * (0.93 + 0.14 * fract(one * 13.0));
-      float pale = smoothstep(0.34, 0.72, sbF2(l * vec2(1.1, 2.4) + id) + 0.26 * (fract(one * 5.0) - 0.5) + 0.5 * (n1 - 0.5));      ${'' /* bleached in clouds, piece by piece */}
+      tone *= (1.0 + 0.55 * g) * (0.965 + 0.07 * fract(one * 13.0)) * mix(0.90, 1.08, smoothstep(0.25, 0.70, haze));
+      float pale = smoothstep(0.34, 0.72, sbF2(l * vec2(1.1, 2.4) + id) + 0.10 * (fract(one * 5.0) - 0.5) + 0.5 * (n1 - 0.5));      ${'' /* bleached in clouds, piece by piece */}
       tone = mix(tone, mbTone[0] * vec3(1.02, 0.94, 0.79), 0.74 * pale);
-      tone = mix(tone, tone * vec3(0.55, 0.38, 0.30), (0.45 + 0.55 * near) * min(1.0, 0.85 * seam * (0.35 + 0.65 * sbN2(l * 6.0 + 7.0)) + 0.40 * hair + 0.45 * smoothstep(0.40 - wd, 0.46 + wd, m.r + grain)));
+      tone = mix(tone, tone * vec3(0.64, 0.47, 0.37), (0.45 + 0.55 * near) * min(1.0, 0.72 * seam * (0.35 + 0.65 * sbN2(l * 6.0 + 7.0)) + 0.34 * hair + 0.20 * smoothstep(0.30 - wd, 0.62 + wd, m.r + grain)));
     } else {
       ${'' /* Pavonazzetto: a pale body broken up and drawn out, violet and grey in the breaks, ochre soaked in beside them. */}
       bool run = n4 > 0.62 || kind > 3.5; float v = (run ? m.g : m.r) + grain; float soak = run ? b.g : b.r; float halo = run ? h.g : h.r;
@@ -113,7 +113,7 @@ const VEINS = `
       float every = 0.8 + 0.9 * n2; float s = (f.y + bend) * every;
       float along = smoothstep(0.42, 0.72, sbN2(vec2(f.x * 1.7, floor(s) * 7.3)));
       float da = abs(fract(s) - 0.5) / every; float girth = sbN2(f * 4.1 + 13.0);
-      float v = (0.05 + 0.75 * along) * (0.25 + 0.75 * girth) * (1.0 - smoothstep(0.0005, 0.0012 + 0.0085 * girth * along + px * 0.6, da));
+      float v = 0.55 * (0.05 + 0.75 * along) * (0.25 + 0.75 * girth) * (1.0 - smoothstep(0.0008, 0.0035 + 0.012 * girth * along + px * 0.8, da));
       tone = mix(tone, mbVein, min(v, 1.0) * mbDepth);
     }
   }

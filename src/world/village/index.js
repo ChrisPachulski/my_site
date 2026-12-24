@@ -349,8 +349,8 @@ async function build(ctx, world) {
     m.updateMatrix();
     heaps.pile('solid', 'line').add(m, m.matrix, paint('lit-line'));
   };
-  strip(0.054, 0.074, 12.24, DOOR.to);
-  strip(-0.01, 0.012, DOOR.to, STEPS.z[0] + 0.012);
+  strip(0.044, 0.064, 12.24, DOOR.to);                              // let into the threshold, 4 mm proud: a bar 14 mm high read as a step in the way
+  strip(-0.01, 0.006, DOOR.to, STEPS.z[0] + 0.012);
   for (let i = 0; i < STEPS.risers; i += 1) {
     const y = -STEPS.rise * i;
     const z = STEPS.z[0] + STEPS.tread * i;

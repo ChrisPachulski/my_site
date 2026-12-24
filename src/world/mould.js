@@ -104,7 +104,8 @@ export const fine = (material) => patched(material, 'fine', (shader) => {
 const SHADE = `
 vec3 fnShade = vColor.rgb; float fnFar;
 {
-  fnFar = smoothstep(0.004, 0.014, max(length(dFdx(vSbWorld)), length(dFdy(vSbWorld))));
+  vec2 fnT = vViewPosition.xy / vViewPosition.z;                     // a pixel's width where the face stands, not along a face seen edge on: that one sparkled
+  fnFar = smoothstep(0.004, 0.014, abs(vViewPosition.z) * max(abs(dFdx(fnT.x)), abs(dFdy(fnT.y))));
   float k = max(fnShade.r, max(fnShade.g, fnShade.b));
   float to = k / (0.58 + 0.42 * min(k, 1.0));
   if (fnShade.r < 1.2 * fnShade.b) fnShade *= mix(to, max(to, 0.8), fnFar) / max(k, 1e-3);

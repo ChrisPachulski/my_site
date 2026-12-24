@@ -175,6 +175,7 @@ function carve() {
       course(acc, W, scaled(DIE, 0.36), ...(s > 0 ? [-0.18, 0.3] : [-0.3, 0.18]), 0, 0, 0, { ends: [-s] });
       course(acc, W, DADO, ...(s > 0 ? [-0.18, 0.3] : [-0.3, 0.18]), 0, -0.0016, 0, { ends: [] });
       course(acc, W, IMPOST, ...(x0 > 0 ? [0.4, d] : [-d, -0.4]), h, 0, 0, { ends: [] });
+      fill(acc, W, ...(x0 > 0 ? [0.4, d] : [-d, -0.4]), h - 0.1, h + 0.3, -0.006, 0.45, 0.45);      // behind the impost's foot: the bay's wall stands a hair back from it (shell.js), and the sky showed between the two
       const a = x0 < 0 ? x0 + 0.3 : x0 + 0.22;
       frame(acc, W, PANEL, a, a + d - 0.82, 0.68, h - 0.24);
       fill(fields, W, a + 0.088, a + d - 0.908, 0.768, h - 0.328, 0.006, 0.82, 0.95);
