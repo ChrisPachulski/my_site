@@ -116,7 +116,7 @@ export function contactMap(renderer, scene) {
       '    if (h < 0.10) stands += w;',
       '    else if (h < ' + (LOW - 0.01).toFixed(2) + ') { float s = h * h + r * r; over += h * h / (s * s) * 2.0 * r * 1.5 * 1.5 * sqrt(k) / 200.0; }',
       '  }',
-      '  gl_FragColor = vec4(1.0 - clamp(3.1 * stands / all + 1.35 * over, 0.0, 0.95));',
+      '  gl_FragColor = vec4(1.0 - clamp(4.2 * stands / all + 1.7 * over, 0.0, 0.95));',
       '}',
     ].join('\n'),
     depthTest: false,

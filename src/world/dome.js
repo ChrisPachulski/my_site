@@ -42,7 +42,7 @@ const COFFER = `
     if (deep > 0.02) {
       ${'' /* The sky is brighter about the sun, so the edge is long on that side of the dome and short across from it, and leans. */}
       float turn_ = a - ${Math.atan2(SUN.x, -SUN.z).toFixed(3)}; float lean = sin(turn_); float aside = (c.x - 0.5) * wide;
-      float thrown = (1.55 + 0.55 * cos(turn_)) * dd * deep; float soft = 0.012 + 0.11 * dd * deep + px;
+      float thrown = (1.55 + 0.55 * cos(turn_)) * dd * deep; float soft = 0.014 + (night ? 0.55 : 0.19) * dd * deep + px;
       float day_ = smoothstep(thrown - soft, thrown + soft, head + 0.16 * lean * aside); float up_ = smoothstep(thrown - soft, thrown + soft, foot);
       float open = mix(day_, up_, low);
       float one = (c.x - 0.09) * wide + rough; float other = (0.91 - c.x) * wide + rough;
@@ -97,10 +97,10 @@ rig.DOME_AGE.glsl = `
   k *= 1.0 + 0.26 * (sbN2(u * 24.0) - 0.5) * (1.0 - smoothstep(0.03, 0.09, px)) + 0.30 * (sbN2(u * 63.0) - 0.5) * (1.0 - smoothstep(0.010, 0.035, px));
   ${'' /* Water from the oculus: each run starts at the ring and gives out where it will. */}
   float down = max(13.0 - s, 0.0);
-  vec2 at1 = way * 19.0 + 0.9 * sbN2(u * 0.8) + 0.25 * sbN2(u * 3.1); vec2 at2 = way * 41.0 + 1.5 * sbN2(u * 1.1) + 0.5 * sbN2(u * 4.3);          ${'' /* a run wanders, or it is a ruled line */}
+  vec2 at1 = way * 27.0 + 0.5 * sbN2(u * 0.8) + 0.2 * sbN2(u * 3.1); vec2 at2 = way * 41.0 + 1.5 * sbN2(u * 1.1) + 0.5 * sbN2(u * 4.3);          ${'' /* a run wanders, or it is a ruled line */}
   float far = 0.8 + 7.0 * pow(sbN2(way * 9.0 + 70.0), 2.0); float far2 = 0.5 + 6.0 * pow(sbN2(way * 21.0 + 90.0), 3.0);
   float wet = smoothstep(0.46, 0.82, sbN2(at1)) * smoothstep(far, far * 0.2, down) + 0.7 * smoothstep(0.52, 0.86, sbN2(at2 + 33.0)) * smoothstep(far2 * 1.4, far2 * 0.2, down);
-  k *= mix(vec3(1.0), vec3(0.50, 0.485, 0.47), min(0.8 * wet * (0.62 + 0.76 * sbN2(vec2(u.x * 9.0, u.y * 3.0))), 0.85) * (1.0 - 0.7 * sunk));
+  k *= mix(vec3(1.0), vec3(0.50, 0.485, 0.47), min(0.62 * wet * (0.62 + 0.76 * sbN2(vec2(u.x * 9.0, u.y * 3.0))), 0.85) * (1.0 - 0.7 * sunk));
   float lime = smoothstep(0.70, 0.90, sbN2(way * 27.0 + 1.6 * sbN2(u * 1.3) + 11.0)) * smoothstep(0.40, 0.75, sbN2(way * 6.0 + s * 0.45));
   k *= 1.0 + 0.22 * lime;
   ${'' /* Made good: a square metre here and there in a greyer mix, its edge floated out by hand. */}
