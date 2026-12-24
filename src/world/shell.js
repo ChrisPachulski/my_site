@@ -78,7 +78,7 @@ export function stairSoffit(b) {
 }
 
 // How far a tread is worn down, in metres, d from the flight's open edge: a hollow where feet go, a little different on each.
-export const treadWear = (k, d) => (0.007 + 0.004 * Math.sin(k * 2.4)) * Math.exp(-(((d - 1.0 - 0.08 * Math.sin(k * 1.7)) / 0.42) ** 2));
+export const treadWear = (k, d) => (0.022 + 0.006 * Math.sin(k * 2.4)) * Math.exp(-(((d - 1.0 - 0.08 * Math.sin(k * 1.7)) / 0.42) ** 2));
 
 // The gallery's inner edge at a bearing: the landings step out into the room, the ramps run
 // narrower. The first landing's stair side does not taper: the flight arrives there at full width.
@@ -492,7 +492,7 @@ export function buildShell(ctx) {
     const y = (k + 1) * rise;
     const [sa, sb] = [stairSoffit(a), stairSoffit(b)];
     steps.tint = [1, 0.985, 0.955];
-    step([0, 0.6, 1].map((t) => (r) => at(a + t * treadArc, r, y - treadWear(k, r - r0) * (1 - 0.5 * t * t))), [0, 1, 0], (i, d) => ends(d) * [0.72 + 0.34 * trod(d), 0.64 + 0.34 * trod(d), 0.32][i]);      // the tread; its nosing is order.js's
+    step([0, 0.6, 1].map((t) => (r) => at(a + t * treadArc, r, y - treadWear(k, r - r0) * (1 - 0.5 * t * t))), [0, 1, 0], (i, d) => ends(d) * [0.62 + 0.44 * trod(d), 0.56 + 0.44 * trod(d), 0.28 + 0.10 * trod(d)][i]);      // the tread; its nosing is order.js's
     steps.tint = [1, 0.96, 0.90];
     step([0, 0.035, rise - 0.10, rise - 0.066, rise - 0.045].map((h) => (r) => at(a, r, y - rise + h)), around(a + 90, 0, 0, 1), (i, d) => ends(d) * [0.42, 0.74, 0.70, 0.40, 0.16][i]);             // the riser
     flight.quad(at(a, r0, sa), at(b, r0, sb), at(b, r0, y), at(a, r0, y), [0.8, 0.8, 0.96, 0.96]);                                              // the string, cut to the step
@@ -504,7 +504,7 @@ export function buildShell(ctx) {
   for (const key of ['pos', 'nor', 'col']) for (const v of steps[key]) flight[key].push(v);
   // three softens a shadow's edge by turning its five reads by a noise that changes with each pixel; over a wide flat tread half in the
   // gallery's shade that shows as a weave. Here the five keep still.
-  const flightMat = patched(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain, amp: 0.85, relief: 0.6 }), 'still', (shader) => {
+  const flightMat = patched(stone(p.stone.trim, { ao: true, side: THREE.DoubleSide, grain, finish: 'marble', rough: 0.5, amp: 0.7 }), 'still', (shader) => {
     const calm = THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.7');
     shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', () => calm);
   });

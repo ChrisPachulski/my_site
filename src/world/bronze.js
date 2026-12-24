@@ -17,10 +17,10 @@ float bzOpen = 1.0; float bzGrime = 0.0; float bzWorn = 0.0; float bzFine = 0.0;
   float arris = clamp(2.0 * (1.0 - vColor.g / max(vColor.r, 0.01)), 0.0, 1.0);
   float wide = texture2D(sbMaps, u * 0.9).a + texture2D(sbMaps, u * 3.1 + 0.4).a - 1.0;
   bzFine = texture2D(sbMaps, u * 5.3).b - 0.5;
-  bzGrime = smoothstep(0.10, 0.80, 1.35 * (1.0 - bzOpen) + 0.55 * wide + 0.30 * bzFine - 0.35 * arris + ${GRIME});
-  bzWorn = clamp(arris * (0.85 + 1.4 * bzFine + 1.2 * wide) + smoothstep(0.45, 0.95, up.y) * (0.46 + 0.9 * wide), 0.0, 1.0) * (1.0 - 0.5 * bzGrime);
+  bzGrime = smoothstep(0.10, 0.80, 1.35 * (1.0 - bzOpen) + 0.26 * wide + 0.14 * bzFine - 0.35 * arris + ${GRIME});
+  bzWorn = clamp(arris * (0.95 + 0.7 * bzFine + 0.5 * wide) + smoothstep(0.45, 0.95, up.y) * (0.55 + 0.45 * wide), 0.0, 1.0) * (1.0 - 0.5 * bzGrime);
   vec3 tone = diffuseColor.rgb * max(vColor.rgb, 1.0);
-  vec3 c = tone * (0.95 + 0.45 * wide + 0.22 * bzFine);
+  vec3 c = tone * (1.0 + 0.22 * wide + 0.12 * bzFine);
   c = mix(c, tone * vec3(0.24, 0.25, 0.24) + vec3(0.004, 0.009, 0.006), 0.88 * bzGrime);
   diffuseColor.rgb = max(mix(c, mix(tone * 2.0, vec3(0.50, 0.34, 0.15), 0.6), 0.90 * bzWorn), 0.0) * mix(1.0, bzOpen, 0.6);
 }`;
@@ -42,7 +42,7 @@ export const bronze = (mode) => {
     const swap = {
       common: '#include <common>\nvarying vec3 vBz; uniform sampler2D sbMaps;',
       color_fragment: surface(mode === 'day' ? '0.10' : '-0.06'),
-      roughnessmap_fragment: 'float roughnessFactor = clamp(0.36 + 0.36 * bzGrime - 0.14 * bzWorn + 0.20 * bzFine, 0.2, 1.0);',
+      roughnessmap_fragment: 'float roughnessFactor = clamp(0.36 + 0.36 * bzGrime - 0.14 * bzWorn + 0.10 * bzFine, 0.2, 1.0);',
       metalnessmap_fragment: 'float metalnessFactor = metalness * (1.0 - 0.6 * bzGrime);',
       lights_fragment_end: '#include <lights_fragment_end>\n{ vec3 s = reflectedLight.directSpecular; reflectedLight.directSpecular = s / (1.0 + max(s.r, max(s.g, s.b)) / ' + glint + '); }',
       aomap_fragment: 'reflectedLight.indirectDiffuse *= bzOpen; reflectedLight.indirectSpecular *= bzOpen * bzOpen;',

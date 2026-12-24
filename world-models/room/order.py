@@ -255,7 +255,7 @@ def knob(prop):
 
 
 args = kit.arguments()
-CAPITAL = {'crease': 0.03, 'rays': 80, 'reach': 0.17, 'least': 0.12, 'bend': 1.5, 'against': (wall_at(-0.12), ((-2, 0.512, -1), (2, 0.512, -1), (2, 0.512, -0.02), (-2, 0.512, -0.02)), ((-0.22, 0, -0.1), (0.22, 0, -0.1), (0.22, 0, 0), (-0.22, 0, 0)))}
+CAPITAL = {'crease': 0.03, 'rays': 80, 'reach': 0.17, 'warm': 0.90, 'least': 0.24, 'bend': 1.35, 'against': (wall_at(-0.12), ((-2, 0.512, -1), (2, 0.512, -1), (2, 0.512, -0.02), (-2, 0.512, -0.02)), ((-0.22, 0, -0.1), (0.22, 0, -0.1), (0.22, 0, 0), (-0.22, 0, 0)))}
 prop = Parts('order', ['stone-trim'], 12000)
 made = {name: prop.part(name, build, **shade) for name, build, shade in (
     ('pilaster', pilaster, {'rays': 48, 'reach': 0.15, 'against': (wall_at(-0.12, 5.0),)}),

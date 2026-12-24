@@ -90,7 +90,7 @@ def laid(line, width, lobes=6, fine=True, curl=0.0, stand=0.004):
     across = (0.0, 0.09, 0.26, 0.50, 0.74, 1.0) if fine else (0.0, 0.45, 1.0)
     last = len(across) - 1
     lobes = lobes if fine else 3
-    rows = [((n + part) / lobes, full) for n in range(lobes) for part, full in (((0.0, 0.0), (0.20, 0.74), (0.55, 1.0), (0.87, 0.52)) if fine else ((0.0, 0.0), (0.55, 1.0)))] + [(1.0, 0.2)]
+    rows = [((n + part) / lobes, full) for n in range(lobes) for part, full in (((0.0, 0.0), (0.35, 0.90), (0.75, 1.0)) if fine else ((0.0, 0.0), (0.55, 1.0)))] + [(1.0, 0.2)]
 
     def at(i, j):
         t, full = rows[j]
@@ -100,11 +100,11 @@ def laid(line, width, lobes=6, fine=True, curl=0.0, stand=0.004):
         u = across[k] * (1 if i > last else -1)
         w = width * (0.66 + 0.40 * math.sin(math.pi * min(1.0, 0.10 + t * 0.78))) * (1.0 if t < 0.93 else 0.62)
         if k >= last - 1:
-            w *= 0.70 + 0.32 * full
-        # A round rib up the middle with a groove either side; each lobe a cushion of its own, cut down to the ground from the next.
-        n = stand + width * ((0.34 if k == 0 else 0.10 if k == 1 else (0.04 + (0.34, 0.12, 0.30)[min(2, k - 2)] * full) * (1 - 0.7 * u ** 6)) if fine else 0.22 * (1 - u * u) * (0.5 + 0.5 * full) + (0.10 if k == 0 else 0.0))
+            w *= 0.80 + 0.22 * full
+        # A round rib up the middle with a groove either side; the lobes sweep out and on from it, cut deeper the nearer the edge.
+        n = stand + width * ((0.36 if k == 0 else 0.10 if k == 1 else (0.17 + 0.20 * full - 0.13 * (1 - full) * abs(u) - (0.06 if k == 3 else 0.0) * full) * (1 - 0.45 * u ** 4)) if fine else 0.22 * (1 - u * u) * (0.5 + 0.5 * full) + (0.10 if k == 0 else 0.0))
         n += curl * max(0.0, (t - 0.8) / 0.2) ** 1.6 * (1 - 0.35 * u * u)
-        back = width * 0.42 * u * u * full                     # the lobes sweep on toward the tip
+        back = width * (0.75 * abs(u) ** 1.3 if fine else 0.42 * u * u * full)                     # the lobes sweep on toward the tip
         q = p + run * back + out * n
         return (u * w, q.y, q.x)
     return sheet(at, 2 * last, len(rows) - 1, front=None)
@@ -221,7 +221,7 @@ class Parts(kit.Prop):
         if sum(p.normal.dot(look) * p.area for p in mesh.polygons) < 0:
             mesh.flip_normals()
 
-    def part(self, name, build, metal=False, crease=0.0, **shade):
+    def part(self, name, build, metal=False, crease=0.0, warm=1.0, **shade):
         """metal: green carries the shade less what hands have rubbed (bronze.js reads the wear as 1 - green / red); on stone the closed
         spots are not only darker but browner, as dust and lamp smoke leave them."""
         self.pieces = []
@@ -250,7 +250,7 @@ class Parts(kit.Prop):
             data = mesh.color_attributes[kit.SHADE].data
             for loop in mesh.loops:
                 s = data[loop.index].color[0]
-                data[loop.index].color = (s, s * (1 - 0.5 * edge[loop.vertex_index]), s, 1.0) if metal else (s, s * (1 - 0.10 * (1 - s)), s * (1 - 0.24 * (1 - s)), 1.0)
+                data[loop.index].color = (s, s * (1 - 0.5 * edge[loop.vertex_index]), s, 1.0) if metal else (s, s * (1 - (1 - warm) * 0.45) * (1 - 0.10 * (1 - s)), s * warm * (1 - 0.24 * (1 - s)), 1.0)
         obs = self.pieces
         if len(obs) > 1:
             with bpy.context.temp_override(active_object=obs[0], selected_editable_objects=obs, selected_objects=obs, object=obs[0]):

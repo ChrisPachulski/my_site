@@ -16,7 +16,7 @@
 export const KIND = { stone: 0, marble: 1, dark: 2, oak: 3, bronze: 4, brass: 5, leather: 6, paper: 7, cloth: 8, walnut: 9, carved: 10 };
 
 const TONES = {
-  day: (p) => [p.stone.trim, '#e4dac8', 'oklch(0.40 0.030 50)', 'oklch(0.55 0.068 66)', 'oklch(0.56 0.066 80)', 'oklch(0.76 0.092 86)', 'oklch(0.35 0.070 32)', '#e6dabb', 'oklch(0.42 0.15 300)', 'oklch(0.45 0.058 56)', 'oklch(0.72 0.098 82)'],
+  day: (p) => [p.stone.trim, '#e4dac8', 'oklch(0.40 0.030 50)', 'oklch(0.52 0.056 68)', 'oklch(0.56 0.066 80)', 'oklch(0.76 0.092 86)', 'oklch(0.35 0.070 32)', '#e6dabb', 'oklch(0.42 0.15 300)', 'oklch(0.41 0.046 61)', 'oklch(0.72 0.098 82)'],
   night: (p) => [p.stone.trim, 'oklch(0.46 0.016 285)', 'oklch(0.24 0.015 285)', 'oklch(0.355 0.052 72)', 'oklch(0.50 0.050 72)', 'oklch(0.62 0.085 80)', 'oklch(0.27 0.045 12)', 'oklch(0.27 0.018 285)', 'oklch(0.42 0.16 300)', 'oklch(0.32 0.046 62)', 'oklch(0.56 0.070 78)'],
 };
 
@@ -77,6 +77,7 @@ const SURFACE = `
   vec3 which = wood ? vec3(1.0, 0.0, 0.0) : veined ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
   float tile = 1.0 / (wood ? 0.24 : veined ? 1.55 : 0.30);
   u = u * tile + seed * vec2(7.3, 3.9); ux *= tile; uy *= tile;
+  if (wood && !end) { u.x *= 0.42; ux.x *= 0.42; uy.x *= 0.42; }        // the figure drawn out along the board
   float h = dot(textureGrad(mdMap, u, ux, uy).rgb, which) - 0.5;
   float fine = dot(textureGrad(mdMap, u * 2.7 + 0.31, ux * 2.7, uy * 2.7).rgb, which) - 0.5;
   float wide = textureGrad(mdMap, u * 0.19 + 0.63, ux * 0.19, uy * 0.19).b - 0.5;
@@ -107,7 +108,7 @@ const SURFACE = `
     } else {
       // A board's own colour, its figure, and its pores: short dark strokes along it.
       float pore = smoothstep(0.10, 0.34, -fine - 0.3 * h);
-      c *= (0.76 + 0.44 * seed) * (1.0 + 0.85 * g + 0.9 * wide) * mix(vec3(0.74, 0.66, 0.58), vec3(1.12, 1.07, 1.0), smoothstep(-0.26, 0.20, g)) * (1.0 - 0.35 * pore * near);
+      c *= (0.80 + 0.36 * seed) * (1.0 + 0.62 * g + 0.30 * wide) * mix(vec3(0.80, 0.74, 0.67), vec3(1.08, 1.05, 1.0), smoothstep(-0.26, 0.20, g)) * (1.0 - 0.35 * pore * near);
     }
     c = mix(c, tone * vec3(1.95, 1.80, 1.58), 0.62 * worn);
     mdRough = 0.52 - 0.35 * g - 0.14 * worn + 0.25 * dirt;
@@ -174,7 +175,7 @@ function skin(ctx, px) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, envMapIntensity: mode === 'day' ? 1.25 : 1.6 });
   m.name = 'made';
   m.userData.made = uniforms;                                          // where the engine finds the map to free
-  m.customProgramCacheKey = () => 'made-3';
+  m.customProgramCacheKey = () => 'made-4';
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = need(need(shader.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vMdP; varying vec3 vMdN; varying float vMdY;'), '#include <project_vertex>', `#include <project_vertex>
@@ -191,7 +192,7 @@ vMdN = normal; vMdY = max((modelMatrix * vec4(transformed, 1.0)).y, 0.0);`);
 }`);
     f = need(f, '#include <emissivemap_fragment>', 'totalEmissiveRadiance += mdHalo * mix(vec3(0.12 + 1.6 * dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.03 + 2.2 * diffuseColor.rgb, mdWood) * exp(-vMdY / 0.45) * mdOpen * mdOpen * (1.0 - 0.7 * mdMetal);');
     // By night a lamp close by would bleach gilt and brass white: its glint is held to their own colour.
-    f = need(f, '#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 s = reflectedLight.directSpecular; reflectedLight.directSpecular = s / (1.0 + max(s.r, max(s.g, s.b)) * mdMetal / (mdShine < 0.9 ? 0.32 : 4.0)); if (mdShine < 0.9) reflectedLight.directDiffuse *= 1.0 - 0.9 * mdMetal; }');
+    f = need(f, '#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 s = reflectedLight.directSpecular; reflectedLight.directSpecular = s / (1.0 + max(s.r, max(s.g, s.b)) * mdMetal / (mdShine < 0.9 ? 0.60 : 4.0)); if (mdShine < 0.9) reflectedLight.directDiffuse *= 1.0 - 0.9 * mdMetal; }');
     f = need(f, '#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mdOpen; reflectedLight.indirectSpecular *= mdOpen * mdOpen;');
     shader.fragmentShader = f;
   };
@@ -366,7 +367,7 @@ export function contact(ctx, parent, at, o = {}) {
   const px = 160 / Math.max(x1 - x0, z1 - z0);
   const flip = o.wall !== undefined;                                    // a wall's picture is read from its top
   const map = rig.canvasTex(Math.ceil((x1 - x0) * px), Math.ceil((z1 - z0) * px), (g) => {
-    for (const [sigma, strength, grow] of o.soft ? [[out * 0.36, 0.9, 0]] : [[out * 0.30, 0.50, 0.02], [out * 0.10, 0.62, 0.0], [out * 0.035, 0.80, 0.0]]) {   // soft: under a thing that hangs clear
+    for (const [sigma, strength, grow] of o.soft ? [[out * 0.36, 0.9, 0]] : [[out * 0.30, 0.55, 0.03], [out * 0.10, 0.72, 0.016], [out * 0.035, 0.85, 0.005]]) {   // soft: under a thing that hangs clear
       rig.blurred(g, sigma * px, (b) => {
         for (const [x, z, w, d, round, share = 1] of at) {
           b.fillStyle = 'rgba(0,0,0,' + strength * share + ')';

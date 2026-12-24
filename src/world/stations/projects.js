@@ -286,7 +286,7 @@ export async function build(ctx) {
   // The soft shadow under each frame, one blurred rectangle shared by every frame of every hang.
   const shadowMat = new THREE.MeshBasicMaterial({
     map: rig.canvasTex(128, 128, (c, w, h) => rig.blurred(c, 9, (s) => { s.fillStyle = '#000'; s.fillRect(20, 18, w - 40, h - 34); })),
-    color: rig.color('#000000'), transparent: true, opacity: day ? 0.66 : 0.7, depthWrite: false,
+    color: rig.color('#000000'), transparent: true, opacity: day ? 0.72 : 0.85, depthWrite: false,
   });
 
   // Pixels a metre the closest camera in front of the wall needs (rig.resFor at its distance).
@@ -334,10 +334,10 @@ export async function build(ctx) {
       const fh = sp.h + 2 * BORDER;
       const z0 = WALL + STANDOFF;
       // The shadow the frame throws on the wall, a little below it and wider than it.
-      put(shadowMat, new THREE.PlaneGeometry((fw + (sp.w > 2 ? 0.29 : 0.2)) / 0.69, (fh + (sp.w > 2 ? 0.27 : 0.18)) / 0.73), sp.x + 0.012, sp.y - 0.05, WALL + STANDOFF / 2);
+      put(shadowMat, new THREE.PlaneGeometry((fw + (sp.w > 2 ? 0.26 : 0.16)) / 0.69, (fh + (sp.w > 2 ? 0.24 : 0.14)) / 0.73), sp.x + 0.012, sp.y - 0.05, WALL + STANDOFF / 2);
       // The moulding, and the slip inside it.
       const [ow, oh] = [sp.w + 2 * SIGHT, sp.h + 2 * SIGHT];
-      const bold = sp.w > 2 ? 1.7 : 1.25;                             // a moulding as wide as its picture asks
+      const bold = sp.w > 2 ? 1.5 : 1.0;                              // a moulding as wide as its picture asks
       for (const [profile, kind, beads] of RAILS) for (const geo of moulding(THREE, ow, oh, profile, bold, kind, beads)) put(skin, geo, sp.x, sp.y, z0);
       for (let k = 0; cast && k < 4; k += 1) stamp(cast.corner, new THREE.Matrix4().makeRotationZ((k * Math.PI) / 2).multiply(new THREE.Matrix4().makeScale(bold, bold, 0.6 + 0.4 * bold)).setPosition(sp.x + (k % 3 ? -ow : ow) / 2, sp.y + (k > 1 ? -oh : oh) / 2, z0));
       // The mat, set back in the frame, and the picture on it.
@@ -369,7 +369,7 @@ export async function build(ctx) {
       put(lipMat, new THREE.ShapeGeometry(lshape), sp.x, sp.y, z0 + 0.0205);
       // The lamp: a brass bar over the frame on a short arm, lit along its underside.
       const lampW = Math.min(fw * 0.62, 1.1);
-      const ly = sp.y + sp.h / 2 + (sp.w > 2 ? 0.205 : 0.165);
+      const ly = sp.y + sp.h / 2 + (sp.w > 2 ? 0.19 : 0.145);
       const lz = WALL + 0.19;
       const half = lampW / 2;
       put(lampLight, new THREE.PlaneGeometry(lampW * 0.94, 0.026), sp.x, ly + 0.002, lz, Math.PI / 2);

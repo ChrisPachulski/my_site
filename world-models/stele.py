@@ -19,7 +19,7 @@ def bolster(leaves=10):
     half = [(0.000, 0.062, 0), (0.014, 0.062, 0), (0.019, 0.055, 0), (0.024, 0.053, 0)]
     for k in range(2):
         z = 0.026 + 0.088 * k
-        half += [(z + 0.040, 0.061, 0), (z + 0.082, 0.0635, 1), (z + 0.084, 0.056, 2)]
+        half += [(z + 0.030, 0.0595, 0), (z + 0.081, 0.0625, 1), (z + 0.086, 0.0575, 2)]
     half += [(0.206, 0.057, 0), (0.210, 0.066, 0), (0.230, 0.066, 0), (0.236, 0.061, 0)]
     line = [(-z, r, tip) for z, r, tip in reversed(half[1:])] + half
     n = 2 * leaves
@@ -30,7 +30,7 @@ def bolster(leaves=10):
         for i in range(n):
             a = math.tau * i / n
             on = (i + (1 if tip and abs(z) > 0.15 else 0)) % 2 == 0
-            back = 0.0 if not tip or on else 0.022 * (1 if z > 0 else -1)          # between two leaves the edge runs back
+            back = 0.0 if not tip or on else 0.018 * (1 if z > 0 else -1)          # between two leaves the edge runs back
             ring.append(bm.verts.new((r * math.cos(a), r * math.sin(a), z - back)))
         rows.append(ring)
     for a, b in zip(rows, rows[1:]):

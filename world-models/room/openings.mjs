@@ -200,6 +200,11 @@ const lee = (S) => ({ ...S, n: (...a) => {
     const y = (k + 1) * rise - 0.06;
     if (y - 0.17 > stairSoffit(T.from + k * arc)) blot(dark, S, -0.05, 0.19, y - 0.165, y + 0.06, 0.002);
   }
+  for (let k = 1; k < T.steps; k += 1) {                             // and what stands on the treads: order.js's posts and the low rail's feet
+    const [b, r, y, half] = [T.from + (k + 0.5) * arc, T.edge + 0.06, (k + 1) * rise + 0.002, k % 3 === 1 ? 0.085 : 0.062];
+    const w = half / r / RAD;
+    veil(dark, [at(b - w, r - half, y), at(b + w, r - half, y), at(b + w, r + half, y), at(b - w, r + half, y)], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  }
 }
 
 // The door's passage, from the room's casing out to the porch: the room's own pale stone carried on as a jamb at either end,

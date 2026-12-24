@@ -446,7 +446,7 @@ function carve() {
 
   const foot = stand(nb, rr(), 0);
   const tall = new THREE.Vector3(1, 1.07, 1);                         // its cap clear of the handrail let into it
-  carved.push(['socket', foot.clone().multiply(m4(0.095, railY(nb), 0, Math.PI / 2)), once, true]);
+  carved.push(['socket', foot.clone().multiply(m4(0.095, railY(nb + 0.095 / rr() / RAD) - 0.035, 0, Math.PI / 2)), once, true]);
   carved.push(['newel', foot.clone().scale(tall), once, true], ['finial', foot.clone().multiply(m4(0, 1.284, 0)), once, true]);
   return { made: made.filter(([, , s]) => s.triangles).map(([group, key, s, turns, off]) => [group, key, s.geometry(), turns, off]), carved, parts: null };
 }
