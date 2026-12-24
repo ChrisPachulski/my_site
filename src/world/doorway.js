@@ -35,7 +35,7 @@ export const CELLS = {
   sideCut: { at: [1325, 616], size: [100, 385], of: 'side' },
 };
 const DOOR = { half: 2.5, h: 4.2, z: 15.76, from: 12.24 };           // shell.js ROOM.door: its far end, and where the inlaid line starts
-const LINE = { half: 0.17, y: 0.0745 };                              // over the threshold's slab (village/index.js strip())
+const LINE = { half: 0.11, y: 0.0665 };                              // over the threshold's slab, as wide as the town lays it (village/plan.js TRACE, index.js wayLine())
 
 const SHEEN = { day: [0.42, 0.4, 0.38], night: [0.5, 0.42, 0.51] };     // what the porch's floor shows from low down, as the screen has it
 
