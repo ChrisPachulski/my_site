@@ -41,31 +41,38 @@ const NIGHT = {
     wall: 'oklch(0.31 0.012 285)',
     bay: 'oklch(0.30 0.012 285)',
     dome: 'oklch(0.27 0.012 285)',
-    trim: 'oklch(0.36 0.012 285)',
+    trim: 'oklch(0.352 0.014 288)',
     massing: 'oklch(0.46 0.01 285)',
     seam: 'oklch(0.21 0.012 285)',
-    inset: 'oklch(0.285 0.012 285)',                  // the paving's second tone
+    inset: 'oklch(0.285 0.012 285)',
+    // The paving's stones (paving.js) after hours, dark and polished; polish is each one's (marble, giallo, porphyry,
+    // granite), shine how much of the room the floor gives back, veins how strongly the marble is drawn.
+    paving: { marble: 'oklch(0.33 0.016 280)', vein: 'oklch(0.44 0.035 285)', giallo: 'oklch(0.30 0.035 310)', porphyry: 'oklch(0.21 0.045 320)', granite: 'oklch(0.25 0.014 260)', polish: [1.0, 0.95, 1.0, 0.7], shine: 1.45, veins: 0.75 },
   },
   sky: { zenith: 'oklch(0.13 0.05 280)', horizon: '#0d0b18' },
   light: {
-    // Cool above, a warm low bounce from the floor: the stone's value varies warm to cool while the
-    // violet slot and halos keep the voice.
-    hemiSky: 'oklch(0.62 0.025 270)', hemiGround: 'oklch(0.42 0.03 60)', hemi: 3.4,
-    slot: 0.85, halo: 0.14, haloHeight: 1.3, domeHalo: 0.05, hairColor: 'oklch(0.70 0.26 300)', hairline: 0.3, lineFloor: 0.55, seal: 0.9,
+    // Little broad light, cool above and violet off the floor: what models the stone is the sky's light from the oculus
+    // (sky, below), the slot at the wall's foot and the lamps of the bays.
+    hemiSky: 'oklch(0.62 0.035 268)', hemiGround: 'oklch(0.60 0.07 300)', hemi: 4.7,
+    slot: 0.85, halo: 0.24, haloHeight: 0.9, domeHalo: 0.05, hairColor: 'oklch(0.70 0.26 300)', hairline: 0.3, lineFloor: 0.55, lineSpill: 1.0, slotSpill: 0.95, seal: 0.9,
     slitGlow: '#8b95c4', slitGlowStrength: 0.09, joints: 0.22,
     // The bays take a faint warm light reaching in from the room (rig.stone's lift), so each alcove
     // reads as a volume over the violet at its foot in neutral night stone, not a black void.
     bayLift: 'oklch(0.62 0.02 260)', bayLiftStrength: 0.06,
+    // The sky's light from the oculus (lights.js): candela, how far it reaches, its half angle and the softness of its shades.
+    sky: { color: 'oklch(0.78 0.07 265)', strength: 950, reach: 27, angle: 1.13, soft: 2.4 },
+    // The soft light (shade.js register).
+    soft: { open: 0.5, lean: 0.12, toward: [-0.34, -0.94], back: 7.6, from: [0, 1.4, 0] },
     hero: 1.0, oculus: 0.7, sun: 0, bounce: 0, shaft: 0.012,
     // Walk mode: the fill times walkFill and a light of lantern candela carried over the eye and lanternBack
     // metres behind it, reaching lanternReach metres.
-    walkFill: 2.3, lantern: 55, lanternBack: 0.9, lanternReach: 13, lanternColor: '#cbbcff',
+    walkFill: 1.5, lantern: 34, lanternBack: 0.9, lanternReach: 13, lanternColor: '#cbbcff',
     // The order: travertine grain, the cove light on the cornice (into the lowest coffers), the
     // aurora's tint on the collar, the collar's one hairline, letters cut in the stone.
     grain: 0.05, cove: 0.225, coveHeight: 2.6, auroraTint: 0.06, footAo: 0.85,
     collarLine: 'oklch(0.70 0.26 300)', collarLineStrength: 0.45,
     // Night letters catch the cove light: lighter than the frieze face, never emissive; the lip is the cut's shadow.
-    cutInk: 'oklch(0.56 0.05 295)', cutLip: 'oklch(0.20 0.012 285)', friezeGround: 'oklch(0.31 0.012 285)',
+    cutInk: 'oklch(0.78 0.06 295)', cutLip: 'oklch(0.20 0.012 285)', friezeGround: 'oklch(0.31 0.012 285)',
   },
   post: { exposure: 1.3, bloom: 0.5, bloomRadius: 0.42, fog: '#0d0b18', fogDensity: 0.0065, env: 0.45 },
 };
@@ -96,31 +103,34 @@ const DAY = {
   ],
   stone: {
     floor: '#d8ceb6',
-    wall: '#ebe5d6',
-    bay: '#ebe5d6',
+    wall: '#e4dcc9',
+    bay: '#e8e1d0',
     dome: '#f4efe4',
     trim: '#f4efe4',
     massing: '#c8bfa9',
     seam: '#c8bfa9',
-    inset: '#cdc1a6',
+    inset: '#cdc1a6',                                 // the card's paper, a shade down
+    paving: { marble: '#ded7c9', vein: '#5b5a62', giallo: '#bb9a5e', porphyry: '#64463f', granite: '#837f7b', polish: [0.95, 0.9, 1.0, 0.6], shine: 1.0, veins: 0.9 },
   },
   sky: { zenith: 'oklch(0.91 0.025 225)', horizon: '#f4efe4' },
   light: {
     // Sunlit stone: a warm skylight from the oculus and a warmer bounce off the paving.
-    hemiSky: '#fbf4e6', hemiGround: '#c4b292', hemi: 1.0,
+    hemiSky: '#f3f1ec', hemiGround: '#cdbd9f', hemi: 0.2,
     slot: 0.9, halo: 0.0, haloHeight: 1.0, domeHalo: 0.0, hairColor: '#c8bfa9', hairline: 1.0, lineFloor: 0, seal: 0,
-    slitGlow: '#f4efe4', slitGlowStrength: 0, joints: 0.12,
+    slitGlow: '#f4efe4', slitGlowStrength: 0, joints: 0.17,
     bayLift: '#fff3e0', bayLiftStrength: 0.0,
     // The sun: a directional light whose only way in is the oculus (and the slits and the door),
     // so it throws a crisp disc; the bounce is a warm point light just off where the disc lands.
     // By day the hero lights are mostly sunlight in their role's tint (lights.js DAY_WARM).
-    hero: 0.8, oculus: 0, sun: 9.0, bounce: 60, shaft: 0.014,
+    sky: { color: '#fbf6ea', strength: 800, reach: 27, angle: 1.13, soft: 2.4 },
+    soft: { open: 0.9, lean: 0.14, toward: [-0.34, -0.94], back: 0.97, from: [-3.3, 0.4, -9.0] },
+    hero: 0.45, oculus: 0, sun: 6.0, beam: 11, bounce: 9, shaft: 0.004,
     walkFill: 1, lantern: 0, lanternBack: 0.9, lanternReach: 13, lanternColor: '#fff0d6',   // the day room is lit already
-    grain: 0.08, cove: 0, coveHeight: 1, auroraTint: 0, footAo: 0.62,
+    grain: 0.08, cove: 0, coveHeight: 1, auroraTint: 0.27, footAo: 0.62,
     collarLine: '#5b5347', collarLineStrength: 1,
-    cutInk: '#5b5347', cutLip: '#f4efe4', friezeGround: '#ebe5d6',
+    cutInk: '#463d31', cutLip: '#f4efe4', friezeGround: '#ebe5d6',
   },
-  post: { exposure: 0.95, bloom: 0, bloomRadius: 0.35, fog: '#efe7d6', fogDensity: 0.0035, env: 0.45 },
+  post: { exposure: 0.95, bloom: 0, bloomRadius: 0.35, fog: '#efe7d6', fogDensity: 0.0022, env: 0.2 },
 };
 
 export function palette(mode = 'night') {

@@ -13,6 +13,7 @@
 // The bay mouth is z = 0, the back wall z = -3.5, the bay 5 wide and 4.2 high; the visitor stands at +z.
 
 import { LIMITS } from '../content.js';
+import { dress, made, merged, moulded, pieces, prop } from './_made.js';
 
 export const id = 'projects';
 
@@ -42,7 +43,7 @@ export const subject = { min: [HANG.x0 - 0.03, HANG.y0 - 0.04, WALL], max: [HANG
 export const notes = {
   see: "An exhibition of one case study's pictures on the bay's back wall, floor to head: its first three screenshots that are not the card's cover, framed, matted and lit by brass picture lamps, the first largest over the other two. No words: the page beside it carries them.",
   input: 'The case study open on the page hangs; with none open, the one the pointer rests on, else the first of the category picked. The lamps answer a hover at once (up on the hung card, down on another). The lights go down on the old pictures and come up on the new ones.',
-  modelled: 'Code-built: beveled frame mouldings extruded round each picture, a mat, a brass picture lamp on an arm over each frame. Pictures are the site images drawn into canvases at the size the camera needs.',
+  modelled: 'A walnut moulding with a run of gilt beads and one of gilt leaves, mitred round each picture in code; in Blender (world-models/frame.py) the brass picture lamp on its swan necks. Pictures are the site images drawn into canvases at the size the camera needs.',
   content: "src/content/site.js PROJECTS: each project's shots (src) as listed at run time, compared at run time with its cover so the card's own picture is left out; its cover when it lists no others.",
   fallback: 'The Projects section unchanged; the still frame shows the bay with the first case study hung.',
 };
@@ -50,8 +51,8 @@ export const notes = {
 // Hero light: a warm gallery wash on the hang from the bay's head, and a violet graze down the
 // wall from the left so the frames throw their depth.
 export const hero = [
-  { kind: 'spot', role: 'reading', pos: [0, 4.05, -0.4], target: [0, 1.9, -3.5], intensity: 34, angle: 0.78, penumbra: 0.95, distance: 9 },
-  { kind: 'spot', role: 'violet', pos: [-2.2, 3.9, -1.6], target: [0.8, 1.8, -3.5], intensity: 22, angle: 0.75, penumbra: 0.95, distance: 8 },
+  { kind: 'spot', role: 'reading', pos: [0, 4.05, -0.4], target: [0, 1.9, -3.5], intensity: 10, angle: 0.78, penumbra: 0.95, distance: 9 },
+  { kind: 'spot', role: 'violet', pos: [-2.2, 3.9, -1.6], target: [0.8, 1.8, -3.5], intensity: 10, angle: 0.75, penumbra: 0.95, distance: 8 },
 ];
 
 const MS = { down: 160, up: 300 };                                    // the lights going down and coming up (SPEC: 180 to 320 ms each)
@@ -152,31 +153,33 @@ export function layout(aspects, area = HANG) {
 
 // ---- drawing ----
 
-export function merged(THREE, parts) {
-  const geos = parts.map(({ geo, m }) => {
-    const gg = geo.index ? geo.toNonIndexed() : geo.clone();
-    if (!gg.attributes.normal) gg.computeVertexNormals();
-    if (m) gg.applyMatrix4(m);
-    return gg;
+// A frame's moulding as [out from its opening, up from its back] in metres: a walnut rail, and the gilt slip inside it.
+// It laps all but SIGHT of the mat, and stands 16 mm past the frame's own size.
+const SIGHT = 0.006;
+// Out from the picture: a gilt slip, beads, a walnut hollow, gilt water leaves, and a walnut back edge. The third says whether a length is
+// carved, and with what.
+const RAILS = [
+  [[[0, 0.020], [0, 0.028], [0.004, 0.034]], 'brass'],
+  [[[0.004, 0.034], [0.006, 0.041], [0.010, 0.044], [0.014, 0.041], [0.016, 0.034]], 'carved', true],
+  [[[0.016, 0.034], [0.019, 0.032], [0.028, 0.035], [0.037, 0.043], [0.043, 0.055], [0.046, 0.055]], 'walnut'],
+  [[[0.046, 0.055], [0.049, 0.064], [0.056, 0.071], [0.065, 0.073], [0.072, 0.069]], 'carved', false],
+  [[[0.072, 0.069], [0.074, 0.064], [0.082, 0.063], [0.088, 0.058], [0.091, 0.049], [0.093, 0.040], [0.100, 0.037], [0.100, 0]], 'walnut'],
+];
+// It is run round an opening w by h, mitred, a length a side with its own grain.
+function moulding(THREE, w, h, cut, k_, kind, beads) {
+  const profile = cut.map(([out, up]) => [out * k_, up * (0.6 + 0.4 * k_)]);
+  const corner = (k, [out, up]) => [[1, -1, -1, 1][k % 4] * (w / 2 + out), [1, 1, -1, -1][k % 4] * (h / 2 + out), up];
+  return [0, 1, 2, 3].map((k) => {
+    const pos = profile.slice(1).flatMap((b, j) => {
+      const [p, q, r, s] = [corner(k, profile[j]), corner(k, b), corner(k + 1, b), corner(k + 1, profile[j])];
+      return [...p, ...q, ...r, ...p, ...r, ...s];
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    if (kind === 'carved') return moulded(THREE, geo, k % 2, beads, k_, profile.slice(1).flatMap((_, j) => [0, 1, 1, 0, 1, 0].map((q) => 1 - (j + q) / (profile.length - 1))));
+    return dress(THREE, geo, kind, k % 2, kind === 'walnut' ? 0.45 : 0.3);
   });
-  const n = geos.reduce((s, gg) => s + gg.attributes.position.count, 0);
-  const pos = new Float32Array(n * 3);
-  const nor = new Float32Array(n * 3);
-  const uv = new Float32Array(n * 2);
-  let at = 0;
-  for (const gg of geos) {
-    pos.set(gg.attributes.position.array, at * 3);
-    nor.set(gg.attributes.normal.array, at * 3);
-    if (gg.attributes.uv) uv.set(gg.attributes.uv.array, at * 2);
-    at += gg.attributes.position.count;
-    gg.dispose();
-  }
-  for (const { geo } of parts) geo.dispose();
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  return out;
 }
 
 // ---- the pictures ----
@@ -254,29 +257,36 @@ export async function build(ctx) {
     return out;
   };
 
-  // Per register, the frame's lacquer, the mat, the lamp's brass; light the pictures give off.
+  // Per register, the mat and the light the pictures give off.
   const LOOK = day
-    ? { frame: '#2a241e', frameRough: 0.42, mat: '#fbf8f1', brass: '#a98a55', pic: 0.38, lip: 0.55, pool: 0 }
-    : { frame: '#15121f', frameRough: 0.3, mat: '#0b0a14', brass: '#b79a66', pic: 0.62, lip: 0.55, pool: 0.32 };
-  const frameMat = new THREE.MeshStandardMaterial({ color: rig.color(LOOK.frame), roughness: LOOK.frameRough, metalness: 0.15, envMapIntensity: 1.4 });
+    ? { mat: '#fbf8f1', pic: 0.38, lip: 0.55, pool: 0 }
+    : { mat: '#0b0a14', pic: 0.62, lip: 0.55, pool: 0.32 };
+  const [skin, cast] = await Promise.all([made(ctx), prop(ctx, 'frame')]);      // world-models/frame.py: the lamp
   const matMat = rig.stone(LOOK.mat, { rough: 0.95 });
-  const brass = new THREE.MeshStandardMaterial({ color: rig.color(LOOK.brass), roughness: 0.32, metalness: 1, envMapIntensity: 1.2 });
   const lampLight = rig.lit(p.role.reading, day ? 0.9 : 1.6);
 
   // The pool each lamp throws on the wall over its picture (night): one soft gradient, shared.
+  const POOL_UP = 0.16;                                                 // the share of it over the lamp
   const poolTex = day ? null : rig.canvasTex(128, 256, (c, w, h) => {
-    const r = c.createRadialGradient(w / 2, 0, 0, w / 2, 0, h);
-    r.addColorStop(0, 'rgba(255,255,255,0.9)');
-    r.addColorStop(0.35, 'rgba(255,255,255,0.35)');
-    r.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = r;
-    c.fillRect(0, 0, w, h);
+    // To nothing on every side: long under the lamp, a short spill over it.
+    for (const [way, reach] of [[-1, POOL_UP], [1, 1 - POOL_UP]]) {
+      c.save();
+      c.translate(w / 2, h * POOL_UP);
+      c.scale(w / 2, h * reach);
+      const r = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      r.addColorStop(0, 'rgba(255,255,255,0.9)');
+      r.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+      r.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = r;
+      c.fillRect(-1, Math.min(0, way), 2, 1);
+      c.restore();
+    }
   });
 
   // The soft shadow under each frame, one blurred rectangle shared by every frame of every hang.
   const shadowMat = new THREE.MeshBasicMaterial({
     map: rig.canvasTex(128, 128, (c, w, h) => rig.blurred(c, 9, (s) => { s.fillStyle = '#000'; s.fillRect(20, 18, w - 40, h - 34); })),
-    color: rig.color('#000000'), transparent: true, opacity: day ? 0.3 : 0.55, depthWrite: false,
+    color: rig.color('#000000'), transparent: true, opacity: day ? 0.72 : 0.85, depthWrite: false,
   });
 
   // Pixels a metre the closest camera in front of the wall needs (rig.resFor at its distance).
@@ -306,12 +316,10 @@ export async function build(ctx) {
       if (!buckets.has(material)) buckets.set(material, []);
       buckets.get(material).push({ geo, m: scratch.matrix.clone() });
     };
-    const putMesh = (material, mesh) => {
-      mesh.updateMatrix();
-      if (!buckets.has(material)) buckets.set(material, []);
-      buckets.get(material).push({ geo: mesh.geometry, m: mesh.matrix.clone() });
+    const stamp = (part, m) => {
+      if (!buckets.has(skin)) buckets.set(skin, []);
+      buckets.get(skin).push(...pieces(part, m));
     };
-    const tmp = new THREE.Group();
     // One lip and one pool material for the hang: its lights go up and down together.
     const lipMat = lit(rig.lit(p.role.violet, LOOK.lip), LOOK.lip, 'color');
     lipMat.userData.css = p.role.violet;
@@ -326,20 +334,11 @@ export async function build(ctx) {
       const fh = sp.h + 2 * BORDER;
       const z0 = WALL + STANDOFF;
       // The shadow the frame throws on the wall, a little below it and wider than it.
-      put(shadowMat, new THREE.PlaneGeometry((fw + 0.03) / 0.69, (fh + 0.03) / 0.73), sp.x + 0.01, sp.y - 0.045, WALL + STANDOFF / 2);
-      // The moulding: a rectangle with the picture's opening cut out, extruded and beveled.
-      const shape = new THREE.Shape();
-      const bev = 0.012;
-      const ow = fw / 2 - bev;
-      const oh = fh / 2 - bev;
-      shape.moveTo(-ow, -oh); shape.lineTo(ow, -oh); shape.lineTo(ow, oh); shape.lineTo(-ow, oh); shape.lineTo(-ow, -oh);
-      const iw = sp.w / 2 + FR.mat + bev;
-      const ih = sp.h / 2 + FR.mat + bev;
-      const hole = new THREE.Shape();
-      hole.moveTo(-iw, -ih); hole.lineTo(-iw, ih); hole.lineTo(iw, ih); hole.lineTo(iw, -ih); hole.lineTo(-iw, -ih);
-      shape.holes.push(hole);
-      put(frameMat, new THREE.ExtrudeGeometry(shape, { depth: FR.depth - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 1 }), sp.x, sp.y, z0 + bev);
-      // The mat, set back in the frame, and the picture on it.
+      put(shadowMat, new THREE.PlaneGeometry((fw + (sp.w > 2 ? 0.26 : 0.16)) / 0.69, (fh + (sp.w > 2 ? 0.24 : 0.14)) / 0.73), sp.x + 0.012, sp.y - 0.05, WALL + STANDOFF / 2);
+      // The moulding, and the slip inside it.
+      const [ow, oh] = [sp.w + 2 * SIGHT, sp.h + 2 * SIGHT];
+      const bold = sp.w > 2 ? 1.5 : 1.0;                              // a moulding as wide as its picture asks
+      for (const [profile, kind, beads] of RAILS) for (const geo of moulding(THREE, ow, oh, profile, bold, kind, beads)) put(skin, geo, sp.x, sp.y, z0);      // The mat, set back in the frame, and the picture on it.
       put(matMat, new THREE.PlaneGeometry(sp.w + 2 * FR.mat + 0.01, sp.h + 2 * FR.mat + 0.01), sp.x, sp.y, z0 + 0.018);
       const px = Math.max(64, Math.round(Math.min(1800, sp.w * RES)));
       const ph = Math.max(64, Math.round(px * sp.h / sp.w));
@@ -368,17 +367,19 @@ export async function build(ctx) {
       put(lipMat, new THREE.ShapeGeometry(lshape), sp.x, sp.y, z0 + 0.0205);
       // The lamp: a brass bar over the frame on a short arm, lit along its underside.
       const lampW = Math.min(fw * 0.62, 1.1);
-      const ly = sp.y + fh / 2 + FR.lamp * 0.55;
+      const ly = sp.y + sp.h / 2 + (sp.w > 2 ? 0.19 : 0.145);
       const lz = WALL + 0.19;
-      const tube = new THREE.CylinderGeometry(0.02, 0.02, lampW, 16);
-      tube.rotateZ(Math.PI / 2);
-      put(brass, tube, sp.x, ly, lz);
-      put(lampLight, new THREE.PlaneGeometry(lampW * 0.94, 0.012), sp.x, ly - 0.0205, lz, Math.PI / 2);
-      putMesh(brass, rig.bar(tmp, [sp.x, ly, lz - 0.01], [sp.x, ly - 0.02, WALL + 0.01], 0.012, brass));
-      putMesh(brass, rig.bar(tmp, [sp.x - lampW * 0.08, ly - 0.06, WALL + 0.003], [sp.x + lampW * 0.08, ly - 0.06, WALL + 0.003], 0.03, brass));
+      const half = lampW / 2;
+      put(lampLight, new THREE.PlaneGeometry(lampW * 0.94, 0.026), sp.x, ly + 0.002, lz, Math.PI / 2);
+      if (cast) {
+        const at = (x, y, z, sx = 1) => new THREE.Matrix4().makeScale(sx, 1, 1).setPosition(sp.x + x, y, z);
+        stamp(cast.hood, at(0, ly, lz, lampW));
+        for (const s of [-1, 1]) stamp(cast.cap, new THREE.Matrix4().makeRotationY(s < 0 ? Math.PI : 0).setPosition(sp.x + s * half, ly, lz));
+        for (const x of lampW > 0.8 ? [-0.32 * lampW, 0.32 * lampW] : [0]) stamp(cast.arm, at(x, ly, WALL));
+      }
       if (poolMat) {
         const ph2 = Math.min(fh * 0.9, 1.6);
-        put(poolMat, new THREE.PlaneGeometry(Math.min(fw * 1.15, 2.6), ph2), sp.x, ly - ph2 / 2 + 0.02, WALL + 0.003);
+        put(poolMat, new THREE.PlaneGeometry(Math.min(fw * 1.5, 3.2), ph2), sp.x, ly - ph2 * (0.5 - POOL_UP), WALL + 0.003);
       }
     });
     for (const [material, parts] of buckets) {

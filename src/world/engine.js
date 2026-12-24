@@ -20,6 +20,9 @@
 //   engine.setInput(pointer)            the pointer in -1..1 on both axes (unused since walk mode reads its own)
 //   engine.setView(view, ms)            walk mode's camera { pos, quat, fov, lamp } over the rail, eased in over ms; null
 //                                       eases back to the rail over ms
+//   engine.annex(make)                  what stands outside the door (src/world/village/, walk mode's alone): make(ctx)
+//                                       builds it for a register, now for those in memory and with every one built after;
+//                                       null: registers built from here on go without. See furnish()
 //   engine.drive(fn)                    fn(now) runs before each frame is placed; while any returns true, frames
 //                                       keep coming; returns an off()
 //   engine.wake()                       asks for one frame
@@ -43,14 +46,17 @@ import * as rig from './rig.js';
 import { THREE } from './rig.js';
 import { palette } from './palette.js';
 import { buildShell, anchors, frame, ROOM, SLOTS, galleryY, galleryInner } from './shell.js';
+import { DOME } from './pantheon.js';
 import { buildLights, makeEnvironment } from './lights.js';
 import { createGlow } from './glow.js';
-import { setHour, DEFAULT_HOUR } from './sky.js';
+import { setHour, sunDir, DEFAULT_HOUR } from './sky.js';
+import { register, soften } from './shade.js';
 import { STATIONS, STATION_IDS } from './stations/index.js';
 import { content } from './content.js';
 
 // What walk mode (walk.js, its own chunk) reads of the room, re-exported so it shares this chunk's modules.
-export { THREE, STATIONS, content, anchors, frame, ROOM, SLOTS, galleryY, galleryInner };
+// So does the floor's (paving.js, mirror.js).
+export { THREE, STATIONS, content, anchors, frame, ROOM, SLOTS, galleryY, galleryInner, rig, DOME };
 
 // The page's sections in scroll order and the station whose doc camera is each one's pose.
 export const SECTIONS = [
@@ -86,6 +92,10 @@ const SLICE_MS = 10;
 // (the hero lights of lights.js, none of them shadow casters) are therefore kept as data, and a
 // fixed set of SPOT_SLOTS spots and POINT_SLOTS points carries, at each camera pose, the ones
 // that reach the frame most. The count never changes, so no shader is ever rebuilt for it.
+const NEAR = 0.05;                                                   // the camera's near plane, and outdoors, where a hundred metres of
+const NEAR_OUT = 0.12;                                               // town share the depth buffer with an inlay 12 mm proud of its paving
+const DOOR_FADE_S = 0.6;                                             // the door's still giving way to the town, seconds
+const DOOR_WAIT_MS = 1500;                                           // a register built for a switch waits this long for its still
 const SPOT_SLOTS = 8;
 const POINT_SLOTS = 6;
 const easeOut = (t) => 1 - (1 - t) ** 3;                           // ctx.tween's curve
@@ -141,6 +151,12 @@ const FACES = [
 
 async function loadFaces() {
   await Promise.all(FACES.map((f) => document.fonts.load(f).catch(() => [])));
+}
+
+// The floor's stone and what it shows of the room (paving.js, mirror.js): a chunk of its own, there before the first room is built.
+let ground = null;
+async function loadGround() {
+  ground ??= await import('./paving.js');
 }
 
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -350,6 +366,8 @@ function disposeMaterial(m, keep = null) {
   else m.dispose();
 }
 function disposeRoom(room, keep = null) {
+  room.freed = true;
+  room.annex?.dispose();
   // Stop station timers and pending image swaps before freeing their textures.
   for (const g of Object.values(room.groups)) g.userData.stopUpdates?.();
   room.scene.traverse((o) => {
@@ -360,6 +378,7 @@ function disposeRoom(room, keep = null) {
   });
   room.env.userData.target?.dispose();
   room.env.dispose();
+  room.contact.dispose();
   room.glow.dispose();
 }
 
@@ -381,6 +400,12 @@ function describeLight(light) {
   }
   return d;
 }
+
+// Walking, the lights of the side of the door the visitor stands on come first: the annex's outdoors, the
+// room's inside. The other side's, seen only through the door, take the slots that are left.
+const DOOR_Z = 15.3;                                                 // in the door's reveal (shell.js ROOM.door)
+const OTHER_SIDE = 0.05;
+const walkScore = (d, pose) => lightScore(d, pose) * (pose.pos.z > DOOR_Z === !!d.out ? 1 : OTHER_SIDE);
 
 // How much of a light a pose sees: nothing when its region is wholly outside a generous cone round
 // the view direction, else its intensity weighted by how much of the frame its region covers.
@@ -412,6 +437,7 @@ function buildRoom(...args) {
 async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool, tween }) {
   const p = palette(mode);
   setHour(mode === 'day' ? hour : DEFAULT_HOUR);                   // the sky and the lights read it while they build
+  register(p);                                                       // the stone made from here on takes this register's soft light
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(rig.color(p.post.fog), p.post.fogDensity);
   const env = makeEnvironment(renderer, p, mode);
@@ -428,9 +454,14 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
     pending.push(job);
     return job;
   };
-  const shell = buildShell({ THREE, rig, palette: p, mode, layout: 'rotunda', content });
+  const shell = buildShell({ THREE, rig, palette: p, mode, layout: 'rotunda', content, paving: ground.pavingMaterial });
   scene.add(shell.group);
   if (yieldEach) await yieldEach();
+
+  const bronze = new Set();
+  for (const part of [shell.parts.order, shell.parts.gallery]) part.traverse((o) => { if (o.isMesh && o.material.metalness > 0.5) bronze.add(o.material); });
+  shell.parts.bays.traverse((o) => { if (o.isMesh && o.material.map && o.material.isMeshStandardMaterial) bronze.add(o.material); });   // and the labels cut in the lintels
+  for (const m of bronze) soften(m, THREE.ShaderChunk.lights_fragment_begin);
 
   // ctx.tween: the engine's while the register is on screen and live, at once otherwise (building,
   // applying the snapshot, or not the register on screen).
@@ -532,10 +563,26 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
     for (const s of spots) lights.group.add(s, s.target);
     for (const pt of points) lights.group.add(pt);
     const scores = (pose) => data.map((d) => lightScore(d, pose));
-    pool = { data, spots, points, scores, rail: poses.map(scores), named: Object.fromEntries(Object.entries(named).map(([k, v]) => [k, scores(v)])), edu: scores(eduPose), table: scores(tablePose), key: '' };
+    pool = { data, spots, points, walkScores: (pose) => data.map((d) => walkScore(d, pose)), rail: poses.map(scores), named: Object.fromEntries(Object.entries(named).map(([k, v]) => [k, scores(v)])), edu: scores(eduPose), table: scores(tablePose), key: '' };
   }
+  // What the floor shows of the room on it (mirror.js): what stands on it shades it, and its polish gives the room back.
+  const floor = shell.parts.floorMesh.material.userData.floor;
+  const coffers = shell.parts.dome.getObjectByName('coffers');
+  if (coffers) ground.shadeCoffers(coffers);
+  // The gallery, its rail and its plaques hang two metres off the wall: under a light as wide as the oculus what they throw on it
+  // has no edge, and the soft grid has it (shade.js). In the shadow map, which knows a point of light, they would cut it out in black.
+  const hung = [];
+  const at = new THREE.Box3();
+  for (const g of [shell.parts.gallery, shell.parts.rail, groups.resume]) g.traverse((o) => { if (o.isMesh && o.visible && (g === shell.parts.rail || at.setFromObject(o).min.y > 3)) hung.push(o); });   // and the stair's thin rails, which it could only speckle
+  shell.parts.order.traverse((o) => { if (o.isMesh && o.userData.hung) hung.push(o); });   // its consoles and the signs' corbels, which the order carves and marks (order.js)
+  for (const o of hung) o.visible = false;
+  ground.shadeSky(renderer, scene);
+  for (const o of hung) o.visible = true;
+  const contact = ground.contactMap(renderer, scene);
+  floor.pvContact.value = contact.texture;
+  const mirror = ground.createMirror(renderer, scene, floor, { stand: groups.card.getObjectByName('card-stand'), hide: [groups.card, groups.table] });
   const glow = createGlow(renderer, { strength: p.post.bloom, radius: p.post.bloomRadius });
-  return { mode, palette: p, scene, env, glow, poses, named, eduPose, tablePose, subjects, docs, fitGen: -1, fitted: false, breath, docHide, pool, groups, gate, walkLight: { hemi: lights.hemi, lantern: lights.lantern } };
+  return { contact, mirror, mode, palette: p, scene, env, glow, poses, named, eduPose, tablePose, subjects, docs, fitGen: -1, fitted: false, breath, docHide, pool, groups, gate, walkLight: { hemi: lights.hemi, lantern: lights.lantern } };
 }
 
 // Fill the pool's slots with the lights that score highest for these scores; empty slots go dark.
@@ -638,7 +685,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     fail(new Error('world: a shader did not compile: ' + log.slice(0, 400)));
   };
 
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 1200);
+  const camera = new THREE.PerspectiveCamera(50, 1, NEAR, 1200);
   const pose = newPose();
   let rail = 0;                                                      // the rail as drawn
   let railTo = 0;                                                    // and where the page has it
@@ -749,6 +796,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     if (room && room !== r) room.gate.live = false;
     settle(r);
     room = r;
+    if (r.door) r.door.k = r.annex && freeTo ? 0 : 1;
     const p = r.palette;
     renderer.toneMappingExposure = p.post.exposure;
     renderer.setClearColor(rig.color(p.ui.bg));
@@ -940,7 +988,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         pose.sy = 0;                                                     // eases out with the hand-over (blend())
       } else blend(pose, free, fk, pose);
       if (room.pool) {
-        if (freeScores?.room !== room) freeScores = { room, scores: room.pool.scores(free) };
+        if (freeScores?.room !== room) freeScores = { room, scores: room.pool.walkScores(free) };
         scores = fk >= 1 || !scores ? freeScores.scores : scores.map((s, n) => s * (1 - fk) + freeScores.scores[n] * fk);
       }
     }
@@ -949,7 +997,21 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       busy = fillPool(room.pool, scores, Math.min(0.05, Math.max(0, (now - poolClock) / 1000)), poolInstant);
       poolInstant = false;
     }
+    // The door's still (hang()): whole on the page, gone in walk mode once the town stands behind it.
+    if (room.door) {
+      const d = room.door;
+      const step = Math.min(0.05, Math.max(0, (now - poolClock) / 1000)) / DOOR_FADE_S;
+      const open = fk > 0 && !!room.annex;
+      d.k = open ? Math.max(1 - fk, d.k - step) : room.annex ? 1 : Math.min(1, d.k + step);
+      d.fade(smooth(d.k));
+      if (d.k !== (open ? 0 : 1)) busy = true;
+    }
     poolClock = now;
+    camera.near = NEAR;
+    if (room.annex) {
+      if (fk > 0 && pose.pos.z > DOOR_Z) camera.near = NEAR_OUT;
+      room.annex.place({ eye: pose.pos, walking: fk > 0, shadows: renderer.shadowMap.needsUpdate, camera, held: room.pool?.held.point ?? [] });
+    }
     const { w, h } = size();
     const aspect = w / h;
     camera.aspect = aspect;
@@ -1010,6 +1072,8 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       if (advance(now) && room.mode === 'day') renderer.shadowMap.needsUpdate = true;  // the card casts the sun's one shadow and may be moving
       const moving = stepRail(now);
       if (place(now, moving) || moving) driven = true;
+      if (!room.mirror.done) room.mirror.take();
+      room.mirror.place(camera.position);
       renderer.render(room.scene, camera);
       last = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
       room.glow.render();
@@ -1096,6 +1160,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       applyRoom(r);
       draw();
       breathing();
+      hung(r);
     }).catch(fail);
   };
   canvas.addEventListener('webglcontextlost', onLost);
@@ -1120,8 +1185,88 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // before it resolves, in slices between the page's frames: at idle times when built ahead
   // (ahead), at once when a switch wants it. A switch that finds it on the way hurries it. Resolves
   // null when the context was lost or the engine disposed while it built.
+  // The annex: what stands outside the door, built by make (village/index.js) into a register for walk
+  // mode alone, so the page without it carries none of it. make(ctx) resolves
+  //   { group, lights, place({ eye, walking, shadows, camera, held }), dispose() }
+  // group joins the scene; lights ([{ name, color, candela, distance, pos }]) join the pool's points,
+  // scored only while walking; place() runs with every placed frame, before it is drawn (held: the
+  // pool's point slots, each { i, level }, i counting on from first); dispose() frees what the scene's
+  // traversal does not reach. A register that is on screen gets it compiled and uploaded first.
+  let annexOf = null;
+  function furnish(r, pace) {
+    if (!annexOf || r.annex) return Promise.resolve();
+    const make = annexOf;
+    const gen = generation;
+    r.furnishing ??= (async () => {
+      const annex = await make({ THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), first: r.pool?.data.length ?? 0, yieldEach: pace?.yield });
+      const gone = () => disposed || lost || gen !== generation || r.freed;
+      if (rooms[r.mode] === r && !gone()) {
+        await renderer.compileAsync(annex.group, camera, r.scene);
+        for (const program of gone() ? [] : [...renderer.info.programs]) {
+          program.getUniforms();
+          await pace?.yield();
+          if (gone()) break;
+        }
+      }
+      if (gone()) {
+        annex.dispose();
+        return;
+      }
+      if (r.pool) {
+        const more = annex.lights.map((l) => ({ kind: 'point', name: l.name, color: rig.color(l.color), intensity: l.candela, distance: l.distance, decay: 2, pos: l.pos, reach: l.distance, centre: l.pos, out: true }));
+        r.pool.data.push(...more);
+        for (const s of [...r.pool.rail, ...Object.values(r.pool.named), r.pool.edu, r.pool.table]) s.push(...more.map(() => 0));
+      }
+      r.annex = annex;
+      r.scene.add(annex.group);
+      freeScores = null;
+      request();
+    })().catch((e) => {
+      if (disposed || lost) return;
+      console.warn('world: the village did not build', e);             // the room goes on without it, its door on the sky
+      annexOf = null;
+    }).finally(() => { r.furnishing = null; });
+    return r.furnishing;
+  }
+
+  // Something crosses the oculus once at each switch (flight.js, its own chunk): a flock, or the dragon. Never under
+  // reduced motion.
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let flight = null;
+  let flights = 0;
+  listeners.mode.add(async () => {
+    const mine = ++flights;
+    flight?.();
+    flight = null;
+    if (calm.matches) return;
+    try {
+      const { fly } = await import('./flight.js');
+      const r = room;
+      const gone = () => mine !== flights || r !== room || !r || disposed || lost;
+      if (gone()) return;
+      const stop = await fly({ THREE, rig, renderer, camera, room: r, sun: sunDir(hour), tween, gone });
+      if (gone()) stop();
+      else flight = stop;
+    } catch (e) {
+      console.warn('world: nothing flew', e);
+    }
+  });
+
+  // What the south door shows until the town stands there (doorway.js, a chunk and one still a register,
+  // fetched once the room is up): r.door, { k, fade }, k how much of it shows (place()). Without it the door is on the sky.
+  async function hang(r) {
+    const { openDoor } = await import('./doorway.js');
+    const door = await openDoor({ THREE, renderer, camera, scene: r.scene, mode: r.mode, url: import.meta.env.BASE_URL + 'world/door-' + r.mode + '.webp', gone: () => r.freed || lost || disposed });
+    if (!door) return;
+    door.k = 0;
+    r.door = door;
+    request();
+  }
+  const hung = (r) => hang(r).catch((e) => console.warn('world: the door shows the sky', e));
+
   const building = {};
   function roomFor(m, { warm: ready = false, ahead = false } = {}) {
+    if (rooms[m] && annexOf && !rooms[m].annex) return furnish(rooms[m], pacer(!ahead)).then(() => rooms[m] ?? null);
     if (rooms[m]) return Promise.resolve(rooms[m]);
     if (building[m]) {
       if (!ahead && building[m].pace) building[m].pace.urgent = true;
@@ -1131,9 +1276,12 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const pace = ready ? pacer(!ahead) : null;
     const job = (async () => {
       if (pace) await new Promise((go) => setTimeout(go, 0));           // not in the task that asked: a click's page paints first
-      await loadFaces();
+      await Promise.all([loadFaces(), rig.loadStone(), rig.loadShade(), loadGround()]);
       const r = await buildRoom(renderer, m, { hour, state, yieldEach: pace?.yield, lightPool, tween });
       if (disposed || lost || gen !== generation) return null;          // dropped unfreed: its objects may belong to a lost context
+      if (annexOf) await furnish(r, pace);
+      if (pace) await Promise.race([hung(r), new Promise((go) => setTimeout(go, DOOR_WAIT_MS))]);
+      if (disposed || lost || gen !== generation) return null;
       if (pace && !(await warm(r, pace, gen))) return null;
       rooms[m] = r;
       trim();                                                           // built ahead for a visitor who has since gone
@@ -1192,6 +1340,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     }
     const pending = renderer.shadowMap.needsUpdate;
     renderer.shadowMap.needsUpdate = true;
+    if (!r.mirror.done) r.mirror.take();
     renderer.render(r.scene, camera);
     r.glow.render();
     renderer.shadowMap.needsUpdate = pending;
@@ -1328,6 +1477,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     // A shader that failed while the room was built, or a first frame that threw, was caught by
     // fail() before anyone could listen: the engine is not to be.
     if (failed) throw failed;
+    hung(r);
   } catch (e) {
     dispose();
     throw e;
@@ -1375,6 +1525,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     // the other register is built now, at idle times, and kept until HOLD_MS after the last call.
     prepare() {
       if (disposed || lost || failed || !room) return;
+      if (!calm.matches) import('./flight.js').catch(() => {});         // there by the switch
       clearTimeout(holdTimer);
       holdTimer = setTimeout(() => {
         holdTimer = 0;
@@ -1386,7 +1537,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     // in it, so the room must be in the new register, drawn, before its update callback returns.
     // Only a register prepare() has already built and warmed can be; any other switch crossfades.
     ready(next) {
-      return !disposed && !lost && !failed && !!room && room.mode !== next && !!rooms[next] && switching === null;
+      return !disposed && !lost && !failed && !!room && room.mode !== next && !!rooms[next] && (!annexOf || !!rooms[next].annex) && switching === null;
     },
     swap(next) {
       if (!this.ready(next)) return false;
@@ -1469,6 +1620,11 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       }
       request();
     },
+    async annex(make) {
+      annexOf = make;
+      if (make) await Promise.all(Object.values(rooms).map((r) => furnish(r, pacer(true))));
+      return !!room?.annex;
+    },
     drive(fn) {
       drivers.add(fn);
       request();
@@ -1486,7 +1642,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       return () => listeners[event].delete(fn);
     },
     stats: () => ({ ...last, frames, mode: room?.mode ?? null }),
-    inspect: () => ({ renderer, scene: room?.scene ?? null, camera, groups: room?.groups ?? null, mode: room?.mode ?? null }),  // the stills script, probes and walk mode
+    inspect: () => ({ renderer, scene: room?.scene ?? null, camera, groups: room?.groups ?? null, mode: room?.mode ?? null, annex: room?.annex ?? null }),  // the stills script, probes and walk mode
     render: () => draw(),
     dispose,
     // The rail probes (storyboard/qa-rail.mjs): the camera's pose at any place on the rail, and the

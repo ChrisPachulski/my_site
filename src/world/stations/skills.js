@@ -19,6 +19,7 @@
 // floor, the bay runs back to z = -3.5, 5 wide, 4.2 high; the visitor stands at +z.
 
 import { proofOf, countGrid, fieldBlocks, BLOCK, GLYPHS, MORE } from '../../lib/skillProof.js';
+import { blocks, contact, made, merged, pieces, prop } from './_made.js';
 
 export const id = 'skills';
 
@@ -45,6 +46,7 @@ export const BOARD = {
   marks: { x: 0.08, y: 0.44, w: 1.435, h: 0.44 },
 };
 const PROUD = 0.03;                                        // how far a board-set mark stands off the board
+const SINK = CH - BOARD.marks.y - BOARD.marks.h;             // the marks' region ends this far over the shelf: what stands goes down to it
 const SHELF_D = CAB.zFront - BOARD_Z;                      // the cubby's floor, board to lip, 0.18 m
 const LIFT = 0.06;                                         // how far a pointed cubby's marks come forward
 const EASE_MS = 260;                                       // inside the spec's 180 to 320 ms
@@ -67,7 +69,7 @@ export const subject = { min: [-1.76, 0.3, -3.48], max: [1.76, 3.45, -3.04] };
 export const notes = {
   see: 'A stone cabinet filling the fire-lit east bay: six lit cubbies, two across and three high, each with a proof figure and its unit large, and what it counts as objects: crates stacked on the shelf, monitors standing on it, a release flag planted on it, ticked tiles and year blocks on the board, a lit matrix of 2,100 pairs; the headline "Here\'s where I can help." on the wall above. The names and what each skill covers are on the page beside it, not here.',
   input: 'Pointing at a skill on the page lights its cubby, brings its objects forward and steps the other five back; a click or F opens the Skills section.',
-  modelled: 'Code-built: the cabinet\'s stiles, rails, cap and plinth; crates, monitors, tiles, year blocks, the pair matrix (one instanced mesh) and the flag, in the room\'s stone and lit fire; boards and glyphs as canvas faces.',
+  modelled: 'In Blender (world-models/cabinet.py): the oak cabinet, the crates, the monitors and the flag\'s pole. The marble tiles, year blocks, pair matrix and flag are code-built; boards and glyphs are canvas faces.',
   content: 'AboutSkills.jsx Skills, in the page\'s order: 7+ years, 14 packages, 2.1K bench pairs, 10 criteria, 5 machines, v1.0 App Store (figures, units and marks only; the names and uses are the page\'s); the h2 with "where" as the pivot and the // SELECT skill, proof FROM work; label on the wall.',
   fallback: 'Without the live room the page\'s Skills tiles carry everything: name, figure, unit, marks and what it covers.',
 };
@@ -286,25 +288,25 @@ export async function build(ctx) {
   const g = new THREE.Group();
   const PPM = Object.fromEntries(Object.entries(NEAR).map(([k, d]) => [k, rig.resFor(d, { fov: cams.close.fov })]));
 
-  const seam = rig.stone(palette.stone.seam, { rough: 0.62, halo: { color: role.violet, strength: palette.light.halo * 1.2, height: 0.5 } });
-  // By night the frame is the room's lighter massing stone, so the stiles and rails read round the
-  // lit cubbies instead of vanishing into the bay.
-  const trim = rig.stone(day ? palette.stone.trim : palette.stone.massing, { rough: 0.45, env: 1.3 });
-  // The things' bodies: by night dark stone that catches the fire key; by day paper stone a shade
-  // under the board's, lit like the board.
-  const body = day ? rig.stone(ui.bgElev, { rough: 0.6, env: 1.1 }) : rig.stone(palette.stone.seam, { rough: 0.5, env: 1.2 });
-  const hair = rig.lit(day ? palette.light.hairColor : role.violet, day ? 1 : 0.5);
-
-  // The plinth: a recessed toe with a violet hairline where it meets the floor's light.
-  rig.box(g, CAB.x1 - CAB.x0 - 0.12, CAB.y0, CAB.zFront - CAB.zBack - 0.08, seam, 0, 0, (CAB.zBack + CAB.zFront) / 2 - 0.04);
-  rig.bar(g, [CAB.x0 + 0.06, 0.012, CAB.zFront - 0.079], [CAB.x1 - 0.06, 0.012, CAB.zFront - 0.079], 0.006, hair);
-  // The carcass: a back slab, stiles and rails (their faces in trim), and a cap.
-  const depth = CAB.zFront - BOARD_Z + 0.01;
-  const zMid = (CAB.zFront + BOARD_Z) / 2;
-  rig.box(g, CAB.x1 - CAB.x0, CAB.y1 - CAB.y0, BOARD_Z - CAB.zBack - 0.004, seam, 0, CAB.y0, (CAB.zBack + BOARD_Z) / 2 - 0.002);
-  for (let c = 0; c <= COLS; c++) rig.box(g, FR, CAB.y1 - CAB.y0, depth, trim, CAB.x0 + FR / 2 + c * (CW + FR), CAB.y0, zMid);
-  for (let r = 0; r <= ROWS; r++) rig.box(g, CAB.x1 - CAB.x0, FR, depth, trim, 0, CAB.y0 + r * (CH + FR), zMid);
-  rig.box(g, CAB.x1 - CAB.x0 + 0.1, 0.05, CAB.zFront - CAB.zBack + 0.06, seam, 0, CAB.y1, (CAB.zBack + CAB.zFront) / 2 + 0.03);
+  // The case (world-models/cabinet.py): an oak cabinet with a cornice, a plinth and bronze bosses, a violet hairline where
+  // it meets the floor's light. Its stand-in is the back, the stiles and the rails as plain boards.
+  const kit = await prop(ctx, 'cabinet', day ? 1 : 0.6);
+  const depth = CAB.zFront - BOARD_Z;
+  const boards = [[CAB.x1 - CAB.x0, CAB.y1, 0.2, 0, 0, -0.32]];
+  for (let c = 0; c <= COLS; c++) boards.push([FR, CAB.y1 - CAB.y0, depth, CAB.x0 + FR / 2 + c * (CW + FR), CAB.y0, -depth / 2]);
+  for (let r = 0; r <= ROWS; r++) boards.push([CAB.x1 - CAB.x0, FR, depth, 0, CAB.y0 + r * (CH + FR), -depth / 2]);
+  const carcass = kit?.case ?? await blocks(ctx, 'oak', boards);
+  carcass.position.z = CAB.zFront;
+  g.add(carcass);
+  contact(ctx, g, [[0, (CAB.zBack + CAB.zFront) / 2, CAB.x1 - CAB.x0, CAB.zFront - CAB.zBack]], { out: 0.45 });
+  // The things' finish: one mesh a cubby, however many it holds. A tile, a label and a plate are the pale marble by day and the
+  // dark one by night, so the fire glyphs on them keep their contrast.
+  const skin = await made(ctx);
+  const plain = kit ? null : pieces(await blocks(ctx, day ? 'marble' : 'dark', [[1, 1, 1, 0, -0.5, 0]]));
+  const shapes = {
+    crate: kit && pieces(kit.crate), monitor: kit && pieces(kit.monitor), pole: kit && pieces(kit.pole),
+    plate: kit ? pieces(day ? kit.plate : kit.plateNight) : plain,
+  };
 
   // Self light by state: at rest (nothing pointed), lit (the pointed cubby) and aside (the others
   // while one is pointed), so the pointed proof stands out of the six.
@@ -363,20 +365,26 @@ export async function build(ctx) {
     const ry = top - R.y;
     const X = (t) => rx + t.x + t.w / 2;                           // a thing's centre in the bay
     const Y = (t) => ry - t.y - t.h / 2;
-    const glyphPlane = (name, s, x, y, z) => {
-      const mat = new THREE.MeshBasicMaterial({ map: glyphOf(name), transparent: true, depthWrite: false, toneMapped: false, fog: false });
-      glows.push(mat);
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(s, s), mat);
-      mesh.position.set(x, y, z);
-      mesh.renderOrder = 2;
-      marks.add(mesh);
+    // The cubby's things and its glyphs, each gathered here and drawn as one mesh.
+    const things = [];
+    const faces = [];
+    const feet = [];
+    const shelfY = ry - R.h - SINK;
+    const put = (shape, w, h, d, x, y, z) => {
+      const at = new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z);
+      for (const { geo, m } of shapes[shape] ?? []) things.push({ geo, m: at.clone().multiply(m) });
     };
+    const plate = (w, h, d, x, y, z) => put('plate', w, h, d, x, y, z);      // about its middle
+    const glyphPlane = (s, x, y, z) => faces.push({ geo: new THREE.PlaneGeometry(s, s).translate(x, y, z) });
     if (L.kind === 'crates') {
       // Crates on the shelf, the stack centred in the cubby's depth; each with its glyph on its face.
       const zc = SHELF_D * 0.45;
       for (const t of L.tiles) {
-        rig.box(marks, t.w, t.h, t.w, body, X(t), ry - t.y - t.h, zc);
-        glyphPlane('package', t.w * 0.72, X(t), Y(t), zc + t.w / 2 + 0.002);
+        const y = Y(t) - SINK;
+        put('crate', t.w, t.h, t.w, X(t), y - t.h / 2, zc);
+        plate(t.w * 0.8, t.h * 0.8, 0.012, X(t), y, zc + t.w / 2);
+        glyphPlane(t.w * 0.72, X(t), y, zc + t.w / 2 + 0.008);
+        if (t.y + t.h > R.h - 0.01) feet.push([X(t), zc, t.w, t.w]);
       }
     } else if (L.kind === 'machines') {
       // Monitors standing on the shelf: a foot, a neck, a bezel and a screen showing a few lines
@@ -386,14 +394,12 @@ export async function build(ctx) {
       glows.push(screenMat);
       for (const t of L.tiles) {
         const s = t.w;
-        const shelfY = ry - R.h;
-        rig.box(marks, s * 0.42, 0.012, 0.08, body, X(t), shelfY, zc);
-        rig.box(marks, s * 0.07, s * 0.4, 0.02, body, X(t), shelfY + 0.012, zc - 0.01);
+        const by = shelfY + s * 0.445;
         const bez = { w: s, h: s * 0.88 };
-        const by = shelfY + 0.012 + s * 0.4;
-        rig.box(marks, bez.w, bez.h, 0.03, body, X(t), by, zc);
+        put('monitor', s, s, s, X(t), shelfY, zc);
+        feet.push([X(t), zc, s * 0.48, s * 0.48, true]);
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(bez.w * 0.88, bez.h * 0.82), screenMat);
-        screen.position.set(X(t), by + bez.h / 2, zc + 0.019);
+        screen.position.set(X(t), by + bez.h / 2, zc + s * 0.030 + 0.004);
         screen.renderOrder = 2;
         marks.add(screen);
       }
@@ -401,8 +407,8 @@ export async function build(ctx) {
       // Tiles set on the board, each with its glyph (a dashed cell for the open "+", on the face).
       for (const t of L.tiles) {
         if (t.more) continue;
-        rig.box(marks, t.w, t.h, PROUD, body, X(t), ry - t.y - t.h, PROUD / 2);
-        glyphPlane(p.glyph, t.w * 0.86, X(t), Y(t), PROUD + 0.002);
+        plate(t.w, t.h, PROUD, X(t), Y(t), PROUD / 2);
+        glyphPlane(t.w * 0.86, X(t), Y(t), PROUD + 0.002);
       }
     } else if (L.kind === 'span') {
       // Year blocks: lit fire, set on the board in a row.
@@ -410,20 +416,28 @@ export async function build(ctx) {
     } else if (L.kind === 'field') {
       // The pairs: blocks of a hundred on dark plates; the marks themselves are drawn on the marks'
       // face (marksFace), filtered like any face, so the fine matrix never shimmers.
-      for (const t of L.tiles) rig.box(marks, t.w + 0.012, t.h + 0.012, 0.012, body, X(t), ry - t.y - t.h - 0.006, 0.006);
+      for (const t of L.tiles) plate(t.w + 0.012, t.h + 0.012, 0.012, X(t), Y(t), 0.006);
     } else if (L.kind === 'release') {
       // The release flag planted on the shelf at the line's node: a foot, a pole, a lit flag.
       const zc = SHELF_D * 0.4;
       const x = rx + L.line.node;
-      const shelfY = ry - R.h;
-      rig.cyl(marks, 0.05, 0.06, 0.02, body, x, shelfY, zc, 24);
-      rig.cyl(marks, 0.007, 0.007, L.pole, body, x, shelfY, zc, 12);
+      put('pole', 1, (L.pole + SINK) / 0.41, 1, x, shelfY, zc);
+      feet.push([x, zc, 0.12, 0.12, true]);
       const fw = 0.38;
       const fh = 0.22;
       const shape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(fw, 0), new THREE.Vector2(fw - 0.05, -fh / 2), new THREE.Vector2(fw, -fh), new THREE.Vector2(0, -fh)]);
       const flag = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false }), lit);
-      flag.position.set(x + 0.007, shelfY + L.pole - 0.01, zc - 0.006);
+      flag.position.set(x + 0.007, shelfY + SINK + L.pole - 0.01, zc - 0.006);
       marks.add(flag);
+    }
+    if (feet.length) contact(ctx, marks, feet, { y: shelfY + 0.0015, out: 0.035 });
+    if (things.length) marks.add(new THREE.Mesh(merged(THREE, things), skin));
+    if (faces.length) {
+      const mat = new THREE.MeshBasicMaterial({ map: glyphOf(L.kind === 'crates' ? 'package' : p.glyph), transparent: true, depthWrite: false, toneMapped: false, fog: false });
+      glows.push(mat);
+      const mesh = new THREE.Mesh(merged(THREE, faces), mat);
+      mesh.renderOrder = 2;
+      marks.add(mesh);
     }
     const face = rig.sign(marks, R.w, R.h, marksFace(ctx, p, L, PPM.board), { ppm: PPM.board, glow: true, x: rx + R.w / 2, y: ry - R.h / 2, z: L.kind === 'field' ? 0.0135 : 0.003 });
     face.renderOrder = 2;

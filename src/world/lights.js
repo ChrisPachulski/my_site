@@ -14,7 +14,7 @@ import { SUN, sunHit } from './sky.js';
 
 // Each light: kind 'spot' | 'point', role (a palette.role key), pos and target in the station's
 // local frame, intensity (candela at night; day scales by palette.light.hero), and for spots
-// angle and penumbra. shadow marks the card's two side lights.
+// angle and penumbra; day scales it again by day. shadow marks the card's two side lights.
 const bay = (role, extra = []) => [
   { kind: 'spot', role, pos: [0, 4.05, -0.3], target: [0, 0.4, -2.3], intensity: 45, angle: 0.78, penumbra: 0.9, distance: 14 },
   { kind: 'point', role, pos: [0, 0.6, -2.6], intensity: 4, distance: 5 },
@@ -45,6 +45,10 @@ export const HERO = {
   ],
   sky: [],
 };
+// What the lit things in a bay give its own stone, whichever hero lights the station brings: a point light before its back
+// wall, in the colour of what is lit there. Candela after hours; by day next to nothing, the bays being lit already.
+const SHINE = { about: ['sapphire', 14], skills: ['fire', 22], engine: ['cryo', 30], projects: ['#e8a08c', 10], writing: ['reading', 16], contact: ['violet', 26], education: ['violet', 12] };
+const shine = (id) => (SHINE[id] ? [{ kind: 'point', role: SHINE[id][0], pos: [0, 1.9, -1.9], intensity: SHINE[id][1], distance: 7.5, day: 0.1 }] : []);
 
 // By day a hero light is sunlight tinted by its role: the role's colour this far toward warm white,
 // so the paper stone takes a hint of the station's colour, not a wash of it.
@@ -66,6 +70,22 @@ export function buildLights(ctx, overrides = {}) {
   lantern.name = 'walk-lantern';
   group.add(lantern);
 
+  // The sky's own light, in both registers: it falls from the oculus on everything that can see it, and what stands in its
+  // way (the gallery, a cornice, a lintel, a table) shades what is under it. It is most of what models the room.
+  const S = L.sky;
+  const sky = new THREE.SpotLight(color(S.color), S.strength, S.reach, S.angle, 0.16, 2);
+  sky.position.set(0, ROOM.oculus.y - 0.7, 0);
+  sky.target.position.set(0, 0, 0);
+  sky.castShadow = true;
+  sky.shadow.mapSize.set(2048, 2048);                                // 25 mm a texel on the wall, so a moulding throws its own shade
+  sky.shadow.camera.near = 1.5;
+  sky.shadow.bias = -0.0008;
+  sky.shadow.normalBias = 0.035;
+  sky.shadow.radius = S.soft;                                        // its map is drawn once, with the room built (mirror.js shadeSky)
+  sky.name = 'sky-light';
+  group.add(sky, sky.target);
+  list.push({ station: 'sky', light: sky });
+
   // The oculus: by night a cool violet pool from the aurora on the seal and the card; by day the
   // sun, a narrow beam whose cone is the oculus itself, casting the card's shadow.
   const OC = ROOM.oculus;
@@ -85,12 +105,24 @@ export function buildLights(ctx, overrides = {}) {
     sun.shadow.normalBias = 0.06;
     group.add(sun, sun.target);
     list.push({ station: 'sky', light: sun });
+    // The town takes the sun's own strength from this light, so what the pool in here has over it comes from a beam of its own: a
+    // cone from far up the sun's way that passes the oculus and falls whole on the paving.
+    const land = sunHit(SUN).point;
+    const far = 240;                                                 // so far that it hardly spreads on its way down
+    const eye = new THREE.Vector3(0, OC.y, 0);
+    const run = far + eye.distanceTo(land);
+    const beam = new THREE.SpotLight(color('#fff0d6'), L.beam * run * run, 0, Math.atan((OC.radius * 0.96 * SUN.y) / far), 0.1, 2);
+    beam.position.copy(eye).addScaledVector(SUN, far);
+    beam.target.position.copy(land);
+    beam.name = 'sun-beam';
+    group.add(beam, beam.target);
+    list.push({ station: 'sky', light: beam });
     // The bounce: a warm point light a little off where the disc lands, toward the room's centre,
     // standing in for the light the sunlit stone throws back into the room.
     const hit = sunHit(SUN);
     const back = new THREE.Vector3(-hit.point.x, 9 - hit.point.y, -hit.point.z).normalize();
-    const bounce = new THREE.PointLight(color('#ffe3bf'), L.bounce, 18, 2);
-    bounce.position.copy(hit.point).addScaledVector(back, 1.8);
+    const bounce = new THREE.PointLight(color('#ffe3bf'), L.bounce, 24, 2);
+    bounce.position.copy(hit.point).addScaledVector(back, 4.2);          // high enough to leave no hot spot on the paving
     bounce.name = 'sun-bounce-' + hit.on;
     group.add(bounce);
     list.push({ station: 'sky', light: bounce });
@@ -107,7 +139,7 @@ export function buildLights(ctx, overrides = {}) {
     if (!anchor) continue;
     const m = frame(anchor);
     // at: 'landings' stands for one light on each landing, in that landing's frame (+z into the room).
-    const lights = given.flatMap((h) => (h.at === 'landings' ? ctx.anchors.landings.map((l) => ({ ...h, at: l })) : [h]));
+    const lights = [...given, ...shine(id)].flatMap((h) => (h.at === 'landings' ? ctx.anchors.landings.map((l) => ({ ...h, at: l })) : [h]));
     for (const h of lights) {
       let local = new THREE.Vector3(...h.pos);
       let at = h.target ? new THREE.Vector3(...h.target) : null;
@@ -122,7 +154,7 @@ export function buildLights(ctx, overrides = {}) {
       if (at) at = at.applyMatrix4(world);
       const c = color(p.role[h.role] ?? h.role);
       if (day) c.lerp(color(DAY_WARM[0]), DAY_WARM[1]);
-      const k = day ? L.hero : 1;
+      const k = day ? L.hero * (h.day ?? 1) : 1;
       let light;
       if (h.kind === 'spot') {
         light = new THREE.SpotLight(c, h.intensity * k, h.distance ?? 0, h.angle ?? 0.6, h.penumbra ?? 0.8, 2);

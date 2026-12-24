@@ -9,6 +9,7 @@
 // commit cards carry these entries' hashes, and the one pointed at or focused lights its plaque.
 // Nothing here moves; the Education view moving the document camera is the engine's.
 
+import { blocks, contact, prop } from './_made.js';
 import { lightUp, needRes } from './resume.js';
 
 export const id = 'education';
@@ -78,22 +79,18 @@ export async function build(ctx) {
   const night = mode !== 'day';
   const g = new THREE.Group();
   const list = content.resume.education;
-  const slab = rig.stone(p.stone.trim, { rough: 0.9 });
-  // world-models/edu-plaque.py: back panel, two-step frame, recessed slab, stepped sill; null when
-  // it does not load, and a plain slab stands in.
-  const model = await rig.loadModel('edu-plaque', { palette: p, rough: { trim: 0.9, seam: 0.9 }, strength: night ? 0.7 : 0.5 });
+  // world-models/edu-plaque.py; when it does not load a plain slab stands in.
+  const model = await prop(ctx, 'edu-plaque', night ? 0.7 : 0.5);
+  const slab = model ? null : await blocks(ctx, 'marble', [[PW, PH, PD, 0, PY, PD / 2]]);
   // The canvas face: 1 mm before the modelled slab, or before the stand-in's.
   const faceZ = model ? -3.5 + FACE_Z : -3.5 + PD + 0.001;
+  contact(ctx, g, [[0, PY + PH / 2 - 0.05, list.length * STEP, PH + 0.2]], { wall: -3.496, out: 0.3, k: 0.8 });
   const plaques = [];                                     // { hash, face, k }, for update()
   list.forEach((e, i) => {
     const x = (i - (list.length - 1) / 2) * STEP;
-    if (model) {
-      const m = model.clone(true);                        // a copy each: the loaded one stays a clean template
-      m.position.set(x, 0, -3.5);
-      g.add(m);
-    } else {
-      rig.box(g, PW, PH, PD, slab, x, PY, -3.5 + PD / 2);
-    }
+    const m = (model?.main ?? slab).clone(true);          // a copy each: the loaded one stays a clean template
+    m.position.set(x, 0, -3.5);
+    g.add(m);
     // One canvas at what the plaque's closest camera needs; by night its letters light themselves
     // from it (rig.inkGlow), the stone ground dark.
     const res = needRes(rig, cams, [x, PY + PH / 2, faceZ], [0, 0, 1]);

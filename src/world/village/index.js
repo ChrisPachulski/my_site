@@ -1,0 +1,1020 @@
+// The village: the forecourt outside the south door (SPEC.md, "the forecourt"), walk mode's alone.
+// This file and everything it imports is a chunk of its own, fetched with its models the first time
+// walk mode is entered (walk.js); the page without walk mode asks for none of it. Its door shows a still made from
+// this (../doorway.js), which gives way once a register's village stands: after a change to what the door shows,
+// run scripts/render-door-stills.mjs.
+//
+//   createVillage(engine)     resolves a village once the register on screen has it built, or null
+//   village.ground            where a visitor may stand out there (ground.js)
+//   village.start(visitor)    walk mode is on: frames are driven from now; visitor() returns
+//                             { x, y, z, yaw, pitch, speed, out }: the eye, its pace, and whether it is past the door
+//   village.stop()            walk mode is off
+//   village.aim(from, way)    the figure or thing a ray meets: { id, point, distance }, or null
+//   village.verb(aimed)       what F would do there: 'ask' (a figure), 'read' (a thing), 'call', 'stay', or ''
+//   village.press(id)         does it; an 'ask' or a 'read' returns the slug of the post that is to open (posts.js)
+//   village.point(id)         what the centre is on (the sign with its post's title shows by it), or null
+//   village.settled()         resolves once every district is in, for the register on screen
+//
+// The town is the forecourt and the districts round it (districts/). Entering walk mode fetches and builds the forecourt alone, which
+// has a plain stand-in for each of the others (its models' groups until-<id>, and the backdrop); they are fetched and built after
+// it, in slices between frames, the nearest first, each taking its stand-in's place in one frame (land() in build). A register that is
+// built while the visitor is outside waits for the district they stand in.
+// The engine builds it into each register (engine.annex, engine.js furnish()), so a register switch
+// carries it as it carries the room: build() is that. What must outlive a register, the companion
+// and who has been met, is kept by createVillage.
+//
+// The room does not change for it. Nothing here casts into the room's shadow maps; its lights are the
+// pool's, outdoors; the threshold's old apron is the one thing of the room's that is hidden. Seen from
+// inside, the town is drawn in the doorway and nowhere else, through a blind: the drum round the
+// room, less the door, laid into the depth buffer before the town and taken out again after it, so
+// a slit window still shows the sky and a wall nobody can see through costs nothing.
+import { BOUNDS, CAST, FOUNTAIN, GROUND, HIDES, KEEPER_VERB, STEPS, THINGS, TRACE } from './plan.js';
+import { DISTRICTS } from './districts/index.js';
+import { placeSign, postOf, titled } from './posts.js';
+import { LIGHT, TOWN } from './paint.js';
+import { DOOR, FOLK, height, makeGround, outside } from './ground.js';
+import { makeCompanion } from './companion.js';
+import { divide, lays, painter, smoothed, unstep } from './batch.js';
+import { KIND, makeBundle } from './bundle.js';
+import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampGrid, villageMaterial } from './material.js';
+import { clouds, ranges } from './distance.js';
+import { sortOf } from './finish.js';
+import { makeFigure } from './figures.js';
+import { districtStandin, standin } from './standins.js';
+import { makeSight } from './sight.js';
+
+const SLICE_MS = 7;                                                   // how long a district's building holds the thread at a time
+const REST_MS = 34;                                                   // frames while the visitor stands: at most 30 a second, the room's breath included
+const ASK_REACH = 7;
+const CALL_REACH = 30;
+const SHADOW = 2048;                                                  // a side of each district's shadow map
+const FORECOURT = { id: 'town', bounds: { x: [-42, 42], z: [14, 97] }, high: 17, lamps: { x: [-32, 32], z: [14, 84] } };      // what its map covers, and its grid of lamps
+const MOON = new Float32Array([-0.62, 0.64, 0.45]);                   // toward it: the south-west, over the west row (the storyboard's)
+// Light outdoors, per register (material.js): sun scales the room's sun (by night it is the moon's own), sky and earth are the fill, room
+// how much of the room's own fill comes out here (its hemisphere light, its environment).
+// shut: what is left of the fill where no sky is seen.
+const OPEN = {
+  day: { sun: ['#fff3e6', 1.0], sky: ['#b4cdf4', 1.12], earth: ['#d2c2a8', 0.9], room: [0, 0.1], shut: ['#c4ac92', 0.38] },
+  night: { sun: ['#cfd0ea', 3.4], sky: ['#7c86c0', 3.1], earth: ['#74688a', 2.3], room: [0.12, 0.4], shut: ['#a094b0', 0.27] },
+};
+// What wet stone, water and glass show of the sky (finish.js MIRROR): by day the horizon and the zenith, after hours the
+// aurora's three bands; and how strongly.
+const AIRS = { day: [['#f3ead9', 1], ['#5f9bd6', 1], ['#ffffff', 1]], night: [['#b45cff', 0.7], ['#ff4fc0', 0.6], ['#2fe3e6', 0.7]] };
+const SHINE = { day: 0.9, night: 2.4 };
+const HALO = { lantern: 1.5, porch: 1.6, ember: 2.2, fountain: 2.6, seal: 5 };    // metres across: the glow in the air round a light, by night
+const AIR = { lantern: 0.26, porch: 0.24, ember: 0.34, fountain: 0.3, seal: 0.3, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
+// What a lamp in the models' lists is out here (paint.js LIGHT); the rest of the list was for the boards.
+const LAMP = { 'lit-lamp': 'lantern', 'lit-fire': 'ember', 'lit-ember': 'ember', 'lit-water': 'fountain', 'lit-seal': 'seal', 'lit-window': 'shop' };
+// And in the other districts, where the garden's and the stage's own colours light the ground too.
+const LAMP_MORE = { 'lit-cyan': 'cyan', 'lit-magenta': 'magenta', 'lit-violet': 'violet', 'lit-wisp': 'wisp' };
+const ROAMS = ['vlShadow', 'vlShadowM', 'vlLampAt', 'vlLampOf', 'vlCell', 'vlGrid'];     // what of a district's uniforms a figure takes with it from one to the next
+const LAMP_SKIP = /^(table-|wisps)/;                                 // a candle on a table, a wisp: they glow, and light nothing
+const CASTS = new Set(['porch', 'drum', 'middle', 'west', 'east', 'south']);
+const LEAST = 0.0085;                                                // of the room through its door, a thing's half size over its distance: under this it is not drawn, 16 pixels on a screen 1080 tall
+const FAR = ['backdrop'];                                            // what is behind the houses, painted by paint-<key>
+const COUNTRY = /^paint-(hill|grass)$/;                       // and what of that is past the wall: the rest stands in for the districts until they are here
+const files = (mode) => ['town-shell', 'town-' + mode, ...FAR];      // a visitor in one register fetches nothing of the other's dressing
+/* global __VILLAGE_MODELS__ */
+const rawOf = (name) => 'world/village/' + name + '.glb';
+// In a build only the models it found are fetched; in development any may turn up while the server runs.
+const pathOf = (name) => __VILLAGE_MODELS__[name] ?? (import.meta.env.DEV ? rawOf(name) : null);
+
+export async function createVillage(engine) {
+  const ground = makeGround();
+  const pet = makeCompanion(ground);
+  const world = { pet, ground, missing: [], line: null, at: null };
+  let visitor = null;
+  let off = null;
+  let offFrame = null;
+  let timer = 0;
+  let last = 0;
+
+  const now = () => engine.inspect().annex?.village ?? null;
+  const make = (ctx) => build(ctx, world);
+  if (!(await engine.annex(make))) return null;
+
+  // Frames: the engine draws on input; out here the figures move, so while the visitor is outside, or
+  // can see out of the door, a frame follows REST_MS after the last. None while the tab is hidden.
+  const awake = () => visitor && document.visibilityState === 'visible' && now()?.seen;
+  function tock() {
+    clearTimeout(timer);
+    timer = awake() ? setTimeout(() => { if (awake()) engine.wake(); }, REST_MS) : 0;
+  }
+  function tick(t) {
+    const v = visitor?.();
+    const here = now();
+    if (!v || !here) return false;
+    const dt = last ? Math.min(0.1, Math.max(0, (t - last) / 1000)) : 0;
+    last = t;
+    world.at = v;
+    pet.update(dt, v);
+    here.update(t / 1000, dt, v);
+    return false;
+  }
+
+  // ---- what the centre of the view is on ----
+
+  const COLUMN = ground.solids.filter((s) => s.id === 'column');
+  function screened(from, way, reach) {                               // a column between
+    for (let s = 0.2; s < reach; s += 0.2) {
+      const x = from.x + way.x * s;
+      const z = from.z + way.z * s;
+      if (COLUMN.some((c) => Math.abs(x - c.x) < 0.6 && Math.abs(z - c.z) < 0.6)) return true;
+    }
+    return false;
+  }
+  const throughDoor = (from, way) => {
+    if (from.z >= DOOR.to || outside(from.x, from.z)) return true;
+    if (way.z <= 0) return false;
+    return [DOOR.from, DOOR.to].every((z) => {
+      const s = Math.max(0, (z - from.z) / way.z);
+      return Math.abs(from.x + way.x * s) < DOOR.half && from.y + way.y * s < DOOR.h && from.y + way.y * s > 0;
+    });
+  };
+  function aim(from, way) {
+    const here = now();
+    if (!here || !throughDoor(from, way)) return null;
+    const flat = way.x * way.x + way.z * way.z;
+    if (flat < 1e-6) return null;
+    let best = null;
+    for (const f of here.figures) {
+      const { x, y, z } = f.mesh.position;
+      const s = ((x - from.x) * way.x + (z - from.z) * way.z) / flat;
+      if (s <= 0 || (best && s > best.distance)) continue;
+      const call = f.actor.verb === 'call';
+      if (s > (call ? CALL_REACH : ASK_REACH)) continue;
+      const wide = call ? Math.max(0.42, s * 0.035) : f.box.r + 0.12;
+      const at = from.y + way.y * s;
+      if (Math.hypot(from.x + way.x * s - x, from.z + way.z * s - z) > wide || at < y - 0.1 || at > y + f.box.h + (call ? wide * 0.6 : 0.12)) continue;
+      if (screened(from, way, s)) continue;
+      best = { id: f.id, distance: s, point: { x, y: at, z } };
+    }
+    for (const t of here.things) {
+      const s = meet(from, way, t);
+      if (s === null || (best && s > best.distance) || screened(from, way, s)) continue;
+      best = { id: t.id, distance: s, point: { x: from.x + way.x * s, y: from.y + way.y * s, z: from.z + way.z * s } };
+    }
+    return best;
+  }
+  // How far along the ray it enters a thing's box, or null: past its reach, beside it, or from inside it.
+  function meet(from, way, t) {
+    if (from.z < (t.past ?? 0)) return null;
+    let near = 0;
+    let far = t.reach ?? ASK_REACH;
+    for (const [o, d, lo, hi] of [[from.x, way.x, t.at[0] - t.half[0], t.at[0] + t.half[0]], [from.y, way.y, t.foot + t.y[0], t.foot + t.y[1]], [from.z, way.z, t.at[1] - t.half[1], t.at[1] + t.half[1]]]) {
+      if (Math.abs(d) < 1e-9) {
+        if (o < lo || o > hi) return null;
+        continue;
+      }
+      const [a, b] = d > 0 ? [(lo - o) / d, (hi - o) / d] : [(hi - o) / d, (lo - o) / d];
+      near = Math.max(near, a);
+      far = Math.min(far, b);
+      if (near > far) return null;
+    }
+    return near > 0 ? near : null;
+  }
+  const everything = [...THINGS, ...DISTRICTS.flatMap((d) => d.things)];
+  const actor = (id) => FOLK.find((a) => a.id === id);
+  const thing = (id) => everything.find((t) => t.id === id);
+  const postAt = (id) => postOf(thing(id)?.kind ?? id);
+
+  return {
+    ground, aim, placeAt,
+    verb(aimed) {
+      if (aimed && thing(aimed.id)) return 'read';
+      const a = aimed && actor(aimed.id);
+      if (!a || !KEEPER_VERB[a.verb]) return '';
+      if (a.verb === 'call') return pet.at.mode === 'follow' || pet.at.mode === 'lead' ? 'stay' : 'call';
+      return postOf(a.id) ? 'ask' : '';
+    },
+    press(id) {
+      const a = actor(id);
+      if (a?.verb === 'call') {
+        pet.press();
+        engine.wake();
+        return null;
+      }
+      if (a?.keeper) pet.meet(a.keeper);
+      return postAt(id)?.slug ?? null;
+    },
+    settled: () => now()?.settled() ?? Promise.resolve(),
+    following: () => pet.at.mode === 'follow' || pet.at.mode === 'lead',
+    point(id) {
+      const asked = id && postAt(id) ? id : null;
+      if (asked === world.line) return;
+      world.line = asked;
+      engine.wake();
+    },
+    start(fn) {
+      visitor = fn;
+      last = 0;
+      off = engine.drive(tick);
+      offFrame = engine.on('frame', tock);
+      document.addEventListener('visibilitychange', tock);
+      engine.wake();
+    },
+    stop() {
+      visitor = null;
+      world.at = null;
+      world.line = null;
+      off?.();
+      offFrame?.();
+      document.removeEventListener('visibilitychange', tock);
+      clearTimeout(timer);
+      timer = 0;
+    },
+    again: () => engine.annex(make),                                 // walk mode entered again: a register built meanwhile has none
+    // For the scripts (window.__village, development only). stand(id): an open spot that something can be asked
+    // from and what to look at, [x, z] and { x, y, z }, about 4.5 m off, or as near to that as there is.
+    stand(id) {
+      const here = now();
+      const f = here.figures.find((q) => q.id === id);
+      const t = here.things.find((q) => q.id === id);
+      const look = f ? { x: f.mesh.position.x, y: f.mesh.position.y + f.box.h * 0.7, z: f.mesh.position.z } : { x: t.at[0], y: t.foot + (t.y[0] + t.y[1]) / 2, z: t.at[1] };
+      let best = null;
+      for (let d = 1.5; d <= (t?.reach ?? 7); d += 0.5) {
+        for (let k = 0; k < 48; k += 1) {
+          const x = look.x + Math.sin((Math.PI * k) / 24) * d;
+          const z = look.z + Math.cos((Math.PI * k) / 24) * d;
+          if (!outside(x, z) || ground.clear(x, z) < 0.45) continue;
+          const from = { x, y: height(x, z) + 1.6, z };
+          const l = Math.hypot(look.x - x, look.y - from.y, look.z - z);
+          if (aim(from, { x: (look.x - x) / l, y: (look.y - from.y) / l, z: (look.z - z) / l })?.id !== id) continue;
+          const off = Math.abs(d - (t?.off ?? 4.5)) + 0.1 * Math.hypot(x - FOUNTAIN.at[0], z - FOUNTAIN.at[1]);   // from the open side
+          if (off >= (best?.off ?? Infinity)) continue;
+          best = { at: [x, z], look, off };
+        }
+      }
+      return best;
+    },
+    probe: () => {
+      const here = now();
+      return {
+        mode: engine.inspect().mode, built: !!here, seen: !!here?.seen, awake: !!timer, missing: [...world.missing], line: world.line,
+        companion: { ...pet.at, look: !!pet.at.look, met: [...pet.met] },
+        things: here?.things.map((t) => ({ id: t.id, post: postAt(t.id)?.slug ?? null, at: t.at, y: [t.foot + t.y[0], t.foot + t.y[1]] })) ?? [],
+        lights: here?.lights.map((l) => l.name) ?? [],
+        landed: here?.landed() ?? [],
+        waiting: here?.waiting() ?? {},                             // what stands for each district that is not in yet
+        visible: here?.shown() ?? null,
+        figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, tris: Math.min(f.mesh.geometry.index.count, f.mesh.geometry.drawRange.count) / 3 })) ?? [],
+        still: here?.still ?? null,
+      };
+    },
+  };
+}
+
+// ---- one register of it ----
+
+async function build(ctx, world) {
+  const { THREE, rig, palette, mode, scene, sun, first, yieldEach, renderer } = ctx;
+  const day = mode === 'day';
+  const scenes = {};
+  const drawnMaps = (world.maps ??= detailMaps(ctx));                    // the same for both registers
+  await Promise.all(files(mode).map(async (name) => {
+    const path = pathOf(name);
+    scenes[name] = path && (await rig.loadGlb(path, rawOf(name)));
+    if (!scenes[name]) {
+      if (!world.missing.includes(name)) world.missing.push(name);
+      scenes[name] = standin(THREE, name, mode);
+    } else if (name.startsWith('town-')) unstep(scenes[name]);
+    scenes[name].updateMatrixWorld(true);
+  }));
+  const pace = async () => { if (yieldEach) await yieldEach(); };
+
+  // ---- everything that stands still ----
+
+  const group = new THREE.Group();
+  group.name = 'village';
+  const paint = painter({ rig, palette, mode });
+  const heaps = piles(ctx, (name) => !CASTS.has(name));
+  const world3 = new THREE.Vector3();
+  const paintOf = (o) => paint(o.userData.paint ?? o.material.name);
+  const until = {};                                                   // what stands for each district until it is in: meshes, by its id
+  const farOf = (o) => paint(String(o.userData.paint ?? o.material.name).replace(/^stone-(?!dark).*/, 'stone-tufa'));   // the wall and the aqueduct are the town's own stone
+  const lights = [];
+  const light = (kind, name, pos, seen = pos, list = lights) => {     // seen: where the thing that burns is, for its halo
+    const l = LIGHT[kind];
+    const candela = l.candela * (day ? l.day ?? 0 : 1);
+    if (candela > 0) list.push({ name, kind, color: l.color, candela, distance: l.distance, pos: pos.clone(), seen: seen.clone(), w: 1 });      // w: the part of it the engine's pool is not carrying
+  };
+  // The lamps a model file lists, as lights. d: the district whose file it is, or null for the forecourt.
+  function lampsOf(scene, d = null, list = lights) {
+    for (const [at, key, watts, whose] of scene.userData.lamps ?? []) {
+      const kind = whose === 'detail-porch' ? 'porch' : LAMP[key] ?? (d && LAMP_MORE[key]);
+      if (!kind || LAMP_SKIP.test(whose)) continue;
+      const seen = new THREE.Vector3(...at);
+      const pos = seen.clone();
+      if (whose === 'mensa') pos.add(world3.set(-1.3, 1.5, 0));         // over the hoard, not in the drake that lies on it
+      if (kind === 'fountain') pos.y = WELL_LIGHT;                 // under the big bowl: at the water it lit half the pedestal
+      if (kind === 'ember' && (whose === 'forge' || whose === 'oven')) pos.x -= 1.1;     // a hearth's light stands out of its mouth: at the coals it burnt the hearth's own walls white
+      const before = list.length;
+      light(kind, whose + '@' + at[0] + ',' + at[2], pos, seen, list);
+      if (list.length === before) continue;
+      if (kind === 'lantern') list[before].candela *= whose === 'mensa' ? 0.2 : Math.min(1.1, Math.max(0.35, watts / 130));
+      list[before].candela *= d?.lamps[whose] ?? 1;
+    }
+  }
+  function together(list) {
+    for (let i = 0; i < list.length; i += 1) {
+      if (list[i].kind !== 'lantern') continue;
+      const near = list.filter((l) => l.kind === 'lantern' && l.pos.distanceTo(list[i].pos) < 4.2);
+      if (near.length < 2) continue;
+      const sum = near.reduce((n, l) => n + l.candela, 0);
+      const pos = near.reduce((v, l) => v.addScaledVector(l.pos, l.candela / sum), new THREE.Vector3());
+      const one = { ...list[i], pos, candela: Math.min(sum * 0.75, LIGHT.lantern.candela * 2) };
+      const first = list.indexOf(near[0]);
+      for (const l of near) list.splice(list.indexOf(l), 1);
+      list.splice(first, 0, one);
+    }
+  }
+  for (const name of files(mode)) {
+    for (const top of scenes[name].children) {
+      if (/^(part|lay|fig)-/.test(top.name)) continue;
+      if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
+      else top.traverse((o) => {
+        if (!o.isMesh) return;
+        if (COUNTRY.test(o.userData.paint ?? o.material.name)) heaps.pile('solid', 'far').add(/hill$/.test(o.userData.paint ?? o.material.name) ? smoothed(ctx, o) : o, o.matrixWorld, farOf(o), { vast: true });
+        else for (const [key, some] of divide(ctx, o, (x, z) => ((x > 4.6 && x < 17 && z > 117 && z < 136.6) || (x < -4.6 && x > -13.5 && z > 137 && z < 147.6) ? '' : districtOf(x, z)))) if (key) heaps.pile('solid', 'until-' + key).add(some, o.matrixWorld, farOf(o));     // where it has a house the garden is, and the dovecote: their own stand-ins do
+      });
+    }
+    await pace();
+  }
+  for (const d of DISTRICTS) districtStandin(THREE, d, (box, at) => heaps.pile('solid', 'until-' + d.id).add(box, at, paint('stone-tufa')));
+  // The commit graph from the room's floor (shell.js) to the piazza: over the threshold's slab, through the
+  // porch, and down the steps.
+  const strip = (y0, y1, z0, z1) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(TRACE.width, y1 - y0, z1 - z0));
+    m.position.set(0, (y0 + y1) / 2, (z0 + z1) / 2);
+    m.updateMatrix();
+    heaps.pile('solid', 'line').add(m, m.matrix, paint('lit-line'));
+  };
+  strip(0.044, 0.064, 12.24, DOOR.to);                              // let into the threshold, 4 mm proud: a bar 14 mm high read as a step in the way
+  strip(-0.01, 0.006, DOOR.to, STEPS.z[0] + 0.012);
+  for (let i = 0; i < STEPS.risers; i += 1) {
+    const y = -STEPS.rise * i;
+    const z = STEPS.z[0] + STEPS.tread * i;
+    strip(y - STEPS.rise, y + 0.012, z, z + 0.012);
+    if (i < STEPS.risers - 1) strip(y - STEPS.rise - 0.01, y - STEPS.rise + 0.012, z, z + STEPS.tread + 0.012);
+  }
+
+  for (const name of files(mode)) lampsOf(scenes[name]);
+  // Lanterns that hang together light together: each keeps its own halo, but every light is worked out for
+  // every spot outdoors, and nine in one tree are one glow on the ground.
+  const glows = lights.map((l) => ({ ...l }));
+  together(lights);
+  for (const b of TRACE.branches) light('node', 'node-' + b.to, world3.set(b.run[1][0], GROUND + 0.5, b.run[1][1]));
+
+  // ---- the register's light (material.js) ----
+
+  const tint = ([css, k]) => rig.color(css, k);
+  const table = randoms(ctx);
+  const maps = await drawnMaps;
+  const uniforms = {
+    vlTable: { value: table.texture }, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
+    vlShut: { value: rig.color(...OPEN[mode].shut) },
+    vlTime: { value: 0 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlStucco: { value: rig.color(TOWN['stone-drum'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
+    vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
+  };
+  const toSun = day ? sun.clone().normalize() : new THREE.Vector3(...MOON).normalize();
+  // A district as it stands in this register: its meshes, and the uniforms that are its own, its shadow map, its lamps and who is in it.
+  function district(d, own) {
+    const mine = {
+      ...uniforms, vlSunDir: { value: toSun }, vlSun: { value: rig.color(...OPEN[mode].sun) }, vlTexel: { value: 1 / SHADOW }, vlShadow: { value: null }, vlShadowM: { value: new THREE.Matrix4() },
+      vlLampAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlCell: { value: lampGrid([], { x: 0, z: 0, step: 1, deep: 1 }, LAMP_ROOM[mode].rows) }, vlGrid: { value: new THREE.Vector4() },
+      vlBody: { value: new Float32Array(BODIES * 4) }, vlBodyR: { value: new Float32Array(BODIES) },
+    };
+    const stood = new THREE.Group();
+    stood.name = 'village-' + d.id;
+    const smooth = ctx.renderer.getContextAttributes().antialias;
+    const materials = Object.fromEntries(['wall', 'floor', 'stone', 'cards', 'soft'].map((sort) => [sort, villageMaterial(ctx, mode, mine, { sort, smooth })]));
+    return { id: d.id, d, own, uniforms: mine, materials, stood, lit: [], figures: [], people: [], depth: null };
+  }
+  // Each district is lit by its own lamps and by its neighbours' that reach it.
+  function relight(all) {
+    for (const s of all) {
+      const at = s.d.lamps?.x ? s.d.lamps : s.d.bounds;
+      const reaches = (l) => (s.d.areas ?? [at]).some(({ x, z }) => Math.hypot(Math.max(0, x[0] - l.pos.x, l.pos.x - x[1]), Math.max(0, z[0] - l.pos.z, l.pos.z - z[1])) < l.distance);
+      // Its own come first; of its neighbours', the nearest, as many as there is room for. Only its own can be too many.
+      const far = (l) => Math.min(...(s.d.areas ?? [at]).map(({ x, z }) => Math.hypot(Math.max(0, x[0] - l.pos.x, l.pos.x - x[1]), Math.max(0, z[0] - l.pos.z, l.pos.z - z[1])))) / l.distance;
+      const near = all.filter((o) => o !== s).flatMap((o) => o.own.filter(reaches)).sort((a, b) => far(a) - far(b));
+      if (s.own.length > LAMP_ROOM[mode].most) console.info('world: ' + s.id + ' has ' + s.own.length + ' lamps, more than it can show');
+      s.lit = [...s.own, ...near].slice(0, LAMP_ROOM[mode].most);
+      const grid = gridOver(at);
+      s.uniforms.vlLampAt.value.fill(0);
+      s.uniforms.vlLampOf.value.fill(0);
+      s.lit.forEach((l, i) => {
+        const c = rig.color(l.color, l.candela);
+        s.uniforms.vlLampAt.value.set([l.pos.x, l.pos.y, l.pos.z, l.distance], i * 4);
+        s.uniforms.vlLampOf.value.set([c.r, c.g, c.b, l.w], i * 4);
+      });
+      s.uniforms.vlGrid.value.set(grid.x, grid.z, grid.step, grid.deep);
+      s.uniforms.vlCell.value.set(lampGrid(s.lit, grid, LAMP_ROOM[mode].rows));
+    }
+  }
+  const home = district(FORECOURT, lights);
+  const stages = [home];                                             // the forecourt, and each district as it comes in
+  relight(stages);
+  const still = { triangles: 0, meshes: 0 };
+  // A district's piles as meshes, into its group.
+  async function stand(s, own, pace_) {
+    for (const [key, bundle] of own.all) {
+      const [sort, place, lent] = key.split('|');
+      const mesh = await bundle.build(pace_);
+      if (!mesh) continue;
+      mesh.material = s.materials[sort];
+      mesh.name = 'village-' + (s === home ? '' : s.id + '-') + place + (lent && '@' + lent) + '-' + sort;
+      Object.assign(mesh.userData, { group: place, sort, soft: sort === 'soft', lent: lent || null });
+      if (place.startsWith('until-')) (until[place.slice(6)] ??= []).push(mesh);
+      s.stood.add(mesh);
+      still.triangles += mesh.geometry.drawRange.count / 3;
+      still.meshes += 1;
+      await pace_();
+    }
+  }
+  for (const name of files(mode)) {
+    lays(ctx, scenes[name], paint, heaps.pile, (g) => (/^until-|@/.test(g) ? g : ''));
+    await pace();
+  }
+
+  // ---- the cast ----
+
+  const figures = [];
+  async function people(s, cast, scene, own_) {
+    for (const actor of cast) {
+      const roams = actor.verb === 'call';                              // the companion and its friends go anywhere: lit as the district they are in is
+      const own = roams ? { ...s.uniforms, ...Object.fromEntries(ROAMS.map((k) => [k, { value: s.uniforms[k].value }])) } : s.uniforms;
+      const f = makeFigure(ctx, actor, own, scene?.getObjectByName('fig-' + actor[mode].figure) ?? standin(THREE, 'town-' + mode, mode).getObjectByName('fig-' + actor[mode].figure));
+      f.mesh.renderOrder = -11;
+      f.update(0, 0, null, roams ? world.pet.at : null);
+      f.lit = roams ? own : null;
+      figures.push(f);
+      if (!roams) s.figures.push(f);
+      s.people.push(f.mesh);
+      if (!roams && f.box.h) for (const { geometry, paint: as, dyed } of f.likeness()) own_.pile('solid', 'cast').add({ geometry }, f.mesh.matrixWorld.clone().identity(), as, { kind: KIND.away, who: f, dyed });
+      await pace();
+    }
+  }
+  await people(home, CAST, scenes['town-' + mode], heaps);
+  const roamers = figures.filter((f) => f.lit);
+
+  await stand(home, heaps, pace);
+  await shade(ctx, home, stages, pace);
+  group.add(home.stood, ...home.people);
+
+  // ---- the air round the lights, the blind, the sign ----
+
+  const distance = [await ranges(ctx, table, toSun, pace), ...(day ? [await clouds(ctx, table, toSun, pace)] : [])];
+  group.add(...distance.map((d) => d.mesh), ...(day ? [] : [halos(ctx, glows), beam(ctx)]));
+  const blinds = blind(ctx);
+  group.add(...blinds);
+  const board = postSign(ctx);
+  group.add(board.mesh);
+  const footed = (t) => { const own = { ...t, ...t[mode] }; return { ...own, foot: own.foot ?? height(...own.at) }; };
+  const things = THINGS.map(footed);
+
+  // The room's own things, for what the doorway shows of them from outside.
+  const room = [];
+  const sphere = new THREE.Box3();
+  scene.updateMatrixWorld(true);
+  for (const child of scene.children) {
+    if (child.name === 'sky' || child.name === 'lights' || child === group) continue;
+    child.traverse((o) => {
+      if (!o.isMesh && !o.isSprite && !o.isPoints) return;
+      const s = sphere.setFromObject(o);
+      if (s.isEmpty()) return;
+      if (s.max.x - s.min.x > 100) return;                              // the sky and its stars
+      const more = child.name === 'station-card' ? 1.5 : 0.1;            // the card turns and leans
+      room.push({ o, built: child.name === 'shell', box: s.clone().expandByScalar(more), r: s.getSize(world3).length() / 2 + more });
+    });
+  }
+  const apron = scene.getObjectByName('door-apron');
+
+  // ---- the other districts, after it ----
+
+  let gone = false;
+  let landing = null;
+  let since = performance.now();
+  const landed = [];
+  // Its own slices: what is built while the visitor walks gives every frame its turn.
+  const slice = async () => {
+    if (performance.now() - since < SLICE_MS) return;
+    await new Promise((go) => setTimeout(go, 0));
+    since = performance.now();
+  };
+  async function land(d) {
+    if (gone || landed.includes(d.id)) return;
+    const parts = await Promise.all([d.id + '-shell', d.id + '-' + mode].map(async (name) => {
+      const path = pathOf(name);
+      const scene = path && (await rig.loadGlb(path, rawOf(name)));
+      if (scene) unstep(scene);
+      else if (!world.missing.includes(name)) world.missing.push(name);
+      scene?.updateMatrixWorld(true);
+      return scene;
+    }));
+    if (gone || !parts[0]) return;                                    // without its models what stands in for it stays
+    const s = district(d, []);
+    const own = piles(ctx, (name) => name === 'ground' || name === 'line');
+    for (const scene of parts) {
+      if (!scene) continue;
+      lampsOf(scene, d, s.own);
+      for (const top of scene.children) {
+        if (/^(part|lay|fig)-/.test(top.name)) continue;
+        top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
+      }
+      await slice();
+      lays(ctx, scene, paint, own.pile, (g) => g);
+      await slice();
+    }
+    const shine = s.own.map((l) => ({ ...l }));
+    together(s.own);
+    for (const [x, z] of d.nodes) light('node', 'node-' + d.id, world3.set(x, height(x, z) + 0.5, z), undefined, s.own);
+    await people(s, d.cast, parts[1], own);
+    await stand(s, own, slice);
+    await slice();
+    const all = [...stages, s];
+    await shade(ctx, s, all, slice);
+    if (gone) {
+      s.depth?.dispose();
+      return;
+    }
+    // In one task: it stands, and what stood for it is gone.
+    stages.push(s);
+    relight(stages);
+    group.add(s.stood, ...s.people);
+    if (!day && shine.some((l) => HALO[l.kind])) group.add(halos(ctx, shine));
+    for (const m of until[d.id] ?? []) m.userData.gone = true;
+    for (const m of home.stood.children) if (m.userData.lent === d.id) m.material = s.materials[m.userData.sort];
+    things.push(...d.things.map(footed));
+    landed.push(d.id);
+  }
+  const far = ({ bounds: { x, z } }) => (world.at ? Math.hypot(Math.max(0, x[0] - world.at.x, world.at.x - x[1]), Math.max(0, z[0] - world.at.z, world.at.z - z[1])) : z[0]);
+  // The rest of the town, the nearest first; then every district's shadows again, now that its neighbours stand.
+  const rest = () => (landing ??= (async () => {
+    for (let left = [...DISTRICTS]; left.length; left = left.slice(1)) {
+      left.sort((p, q) => far(p) - far(q));
+      await land(left[0]);
+    }
+    for (const s of stages) {
+      if (gone) return;
+      await shade(ctx, s, stages, slice);
+    }
+    world.ground.path([0, DOOR.hand], [0, 90]);                        // the way round is worked out now, not at the first call for it
+  })().catch((e) => console.warn('world: a district did not come', e)));
+
+  const village = { figures, things, lights, still, seen: true, settled: rest, landed: () => [...landed], waiting: () => Object.fromEntries(DISTRICTS.map((d) => [d.id, (until[d.id] ?? []).filter((m) => !m.userData.gone).length])), shown: () => { let n = 0; let of = 0; for (const s of stages) for (const m of s.stood.children) { of += 1; if (m.visible) n += 1; } return [n, of]; }, update: (t, dt, v) => update(t, dt, v) };
+  const stageAt = (x, z) => stages.find((s) => s.id === districtOf(x, z)) ?? home;
+  let masked = false;
+
+  function update(t, dt, v) {
+    uniforms.vlTime.value = t % 600;
+    for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);
+    for (const f of roamers) {
+      const s = stageAt(f.mesh.position.x, f.mesh.position.z);
+      for (const k of ROAMS) f.lit[k].value = s.uniforms[k].value;
+    }
+    for (const s of stages) {
+      s.uniforms.vlBody.value.fill(0);
+      for (const [i, f] of [...roamers, ...s.figures].slice(0, BODIES).entries()) {
+        const p = f.mesh.position;
+        s.uniforms.vlBody.value.set([p.x, height(p.x, p.z), p.z, f.box.h], i * 4);
+        s.uniforms.vlBodyR.value[i] = f.box.r;
+      }
+    }
+    const f = figures.find((q) => q.id === world.line);
+    const s = !f && things.find((q) => q.id === world.line);
+    if (f) board.show({ x: f.mesh.position.x, z: f.mesh.position.z, top: f.mesh.position.y + f.box.h + 0.12, side: 0 }, postOf(f.id));
+    else board.show(s ? { x: s.at[0], z: s.at[1], top: s.foot + (s.sign?.top ?? s.y[1]), side: s.sign?.side ?? 0 } : null, s && postOf(s.kind ?? s.id));
+  }
+
+  // The door from where the eye is, as four planes: what lies outside them is not seen through it.
+  const corner = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector3(x * DOOR.half, y * DOOR.h + (y ? 0.05 : -0.5), DOOR.to));
+  const planes = Object.assign(corner.map(() => new THREE.Vector3()), { past: DOOR.to });      // and nothing north of it is seen through it
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  function cone(eye) {
+    corner.forEach((c, i) => {
+      a.subVectors(c, eye);
+      b.subVectors(corner[(i + 1) % 4], eye);
+      planes[i].crossVectors(a, b).normalize();
+    });
+    a.set(0, DOOR.h / 2, DOOR.to).sub(eye);
+    if (planes[0].dot(a) < 0) for (const p of planes) p.negate();
+  }
+  const size = new THREE.Vector2();
+  const boxInCone = ({ min, max }, eye) => planes.every((p) => p.dot(a.set(p.x > 0 ? max.x : min.x, p.y > 0 ? max.y : min.y, p.z > 0 ? max.z : min.z).sub(eye)) > 0);
+  const inCone = (c, r) => planes.every((p) => p.dot(a.copy(c)) > -r);
+  const rel = new THREE.Vector3();
+  function mask(eye, none) {                                          // null: the whole room again; none: nothing of it, from where its door does not show
+    if (!eye && !masked) return;
+    masked = !!eye;
+    if (eye && !none) cone(eye);
+    const far = eye ? Math.hypot(eye.x, eye.z - DOOR.to) : 0;
+    const least = Math.min(1, Math.max(0, far - 6) / 12) * far * LEAST;    // from out on the piazza the small things in there are a few pixels, behind the columns
+    for (const { o, box, r } of room) o.layers.mask = !eye || (!none && r > least && boxInCone(box, eye)) ? 1 : 0;
+  }
+  // Inside, with the door in the frame: the room's own walls and stairs that are not in it. three asks that of the ball round each, and most are long and thin.
+  function trim() {
+    masked = true;
+    for (const { o, box, built } of room) o.layers.mask = built && !sight.inView(box) ? 0 : 1;
+  }
+  // Whether any of the doorway is in the frame.
+  const clip = corner.map(() => new THREE.Vector4());
+  function doorInFrame(camera) {
+    corner.forEach((c, i) => clip[i].set(c.x, c.y, c.z, 1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix));
+    return !['x', 'y'].some((k) => clip.every((p) => p[k] > p.w) || clip.every((p) => p[k] < -p.w));
+  }
+
+  const sky = scene.getObjectByName('sky-dome')?.material.uniforms.open ?? null;
+  const doorway = new THREE.Box3(new THREE.Vector3(-DOOR.half, 0, DOOR.to), new THREE.Vector3(DOOR.half, DOOR.h, DOOR.to + 0.1));
+  const sight = makeSight(ctx, [...HIDES, ...DISTRICTS.flatMap((d) => d.hides)], mode);
+  function placeFrame({ eye, walking, shadows, camera, held }) {
+    const round = Math.hypot(eye.x, eye.z) > 15.5;                     // past the rotunda's wall, on any side of it
+    const out = eye.z > DOOR.to - 0.3 || round;
+    if (walking) rest();
+    if (walking && out && eye.z <= DOOR.to) camera.near = 0.12;         // engine.js NEAR_OUT, which it gives in front of the door alone
+    apron.visible = !walking;
+    if (sky) sky.value = walking ? Math.min(1, Math.max(0, (eye.z - DOOR.to) / 10, round ? (Math.hypot(eye.x, eye.z) - 15.5) / 6 : 0)) : 0;   // the sky opens as the visitor comes out through the porch
+    const seen = walking && (out || doorInFrame(camera));
+    group.visible = seen;
+    village.seen = seen;
+    // Nearest first, the leaves after everything solid, the ground under them last: what is hidden is then never shaded.
+    const meshes = stages.flatMap((s) => s.stood.children);
+    if (seen) {
+      if (!out) cone(eye);
+      sight(meshes, eye, out ? null : planes, camera, renderer.getSize(size).y);
+      for (const f of figures) if (f.box.h) f.show(eye, out ? sight.behind(f.around(), eye) : !inCone(rel.subVectors(f.mesh.position, eye), 2.4));
+      const drawn = meshes.filter((m) => m.visible && !m.userData.soft);
+      for (const m of drawn) m.userData.near += m.userData.sort === 'cards' ? 1e3 : 0;
+      drawn.sort((p, q) => p.userData.near - q.userData.near).forEach((m, i) => { m.renderOrder = -11 + (i / drawn.length) * 0.4; });
+    }
+    for (const m of blinds) m.visible = !out;
+    // Outdoors the room is drawn only where the door shows it, except on a frame that draws its shadow maps.
+    if (walking && !shadows && seen && !out) trim();
+    else mask(walking && !shadows && (round || eye.z > DOOR.to + 0.4) ? eye : null, eye.z <= DOOR.to + 0.4 || (out && sight.behind(doorway, eye)));
+    if (!seen) return;
+    for (const l of lights) l.w = 1;
+    for (const h of held) {
+      const l = lights[h.i - first];
+      if (l) l.w = 1 - h.level * h.level * (3 - 2 * h.level);          // the pool's own easing (engine.js fillPool)
+    }
+    for (const s of stages) s.lit.forEach((l, i) => { s.uniforms.vlLampOf.value[i * 4 + 3] = l.w; });
+  }
+
+  // A register built while the visitor is out there comes up with the ground they stand on.
+  world.ground.dress(mode);
+  if (world.at?.out) {
+    const here = DISTRICTS.find((d) => d.id === districtOf(world.at.x, world.at.z));
+    if (here) await land(here);
+  }
+
+  return {
+    group, village, lights,
+    place: placeFrame,
+    dispose() {
+      gone = true;
+      for (const s of stages) s.depth?.dispose();
+      for (const d of distance) d.dispose();
+      table.dispose();
+      apron.visible = true;
+      if (sky) sky.value = 0;
+      for (const s of stages) for (const m of Object.values(s.materials)) m.dispose();
+      for (const f of figures) f.dispose();
+    },
+  };
+}
+
+// What a district's things are gathered into (bundle.js), one draw call each: by sort (finish.js, SORTS), and by what becomes of them
+// later (until-<id> goes when that district comes; <group>@<id> is lit as that district is once it is in). Of the rest only the fountain
+// (scripts/render-door-stills.mjs asks for it) and what is in the air (nothing to walk into) are kept apart. flat(name): whether a group is ground.
+function piles(ctx, flat) {
+  const all = new Map();
+  const ways = new Map();
+  return {
+    all,
+    pile(sort, group) {
+      const way = sort + '|' + group;
+      if (!ways.has(way)) {
+        const [name, lent = ''] = group.split('@');
+        const place = (name.startsWith('until-') && name !== 'until-town') || name === 'middle' ? name : /wisp|pigeon/.test(name) ? 'air' : 'town';
+        const under = flat(name);
+        const heap = (of) => {
+          const key = of + '|' + place + '|' + lent;
+          if (!all.has(key)) all.set(key, makeBundle(ctx, { cards: of === 'cards' || of === 'soft', whole: of === 'soft' }));
+          return all.get(key);
+        };
+        ways.set(way, { add: (mesh, matrix, paint, o) => heap(sort === 'solid' ? sortOf(paint.finish) : sort).add(mesh, matrix, paint, { ...o, flat: under }), tree: (leaves, matrix, paint, laid) => heap(sort).tree(leaves, matrix, paint, laid, { flat: under }) });
+      }
+      return ways.get(way);
+    },
+  };
+}
+
+// The six detail maps (world-models/town/detail_maps.py): one grey strip in the file, three to a texture here, a channel each.
+// Without the file every spot is the middle grey, and the surfaces are plainer.
+async function detailMaps({ THREE }) {
+  const N = 512;
+  const pixels = document.createElement('canvas');
+  pixels.width = N;
+  pixels.height = N * 6;
+  const g = pixels.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#808080';
+  g.fillRect(0, 0, N, N * 6);
+  try {
+    const res = await fetch(new URL('./detail.webp', import.meta.url));
+    if (!res.ok) throw new Error('detail.webp ' + res.status);
+    g.drawImage(await createImageBitmap(await res.blob()), 0, 0);
+  } catch (e) {
+    console.info('world: the village goes without its detail maps', e);
+  }
+  const from = g.getImageData(0, 0, N, N * 6).data;
+  return [0, 3].map((first) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = N;
+    const to = c.getContext('2d').createImageData(N, N);
+    for (let i = 0; i < N * N; i += 1) {
+      for (let k = 0; k < 3; k += 1) to.data[i * 4 + k] = from[(i + (first + k) * N * N) * 4];
+      to.data[i * 4 + 3] = 255;
+    }
+    c.getContext('2d').putImageData(to, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = 1000;                                          // three's RepeatWrapping
+    t.anisotropy = 8;
+    return t;
+  });
+}
+
+// Random numbers for the surfaces' noise (finish.js TABLED), drawn once: the second channel is the first, shifted.
+function randoms({ THREE, renderer }) {
+  const target = new THREE.WebGLRenderTarget(256, 256, { wrapS: 1000, wrapT: 1000, depthBuffer: false });   // three's RepeatWrapping
+  const scene = new THREE.Scene();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'float h(vec2 p) { p = mod(p, 256.0); vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); } void main() { vec2 p = floor(gl_FragCoord.xy); gl_FragColor = vec4(h(p), h(p + vec2(37.0, 17.0)), 0.0, 1.0); }',
+    depthTest: false, depthWrite: false, toneMapped: false,
+  }));
+  m.frustumCulled = false;
+  scene.add(m);
+  const was = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  renderer.render(scene, new THREE.OrthographicCamera());
+  renderer.setRenderTarget(was);
+  m.geometry.dispose();
+  m.material.dispose();
+  return target;
+}
+
+// What the part of the town a visitor stands in is called. On a district's own way over something (the wall's walk) it is that district's;
+// was, the name they have now, holds until they are EDGE metres into the next.
+const EDGE = 1.5;
+const NAMES = { town: 'The forecourt', ...Object.fromEntries(DISTRICTS.map((d) => [d.id, d.name])) };
+const within = (outline, x, z) => outline.reduce((odd, [ax, az], i) => { const [bx, bz] = outline[(i + 1) % outline.length]; return (az > z) !== (bz > z) && x < ax + ((bx - ax) * (z - az)) / (bz - az) ? !odd : odd; }, false);
+function placeAt(x, z, was = '') {
+  const nameAt = (px, pz) => NAMES[DISTRICTS.find((d) => d.ways.some((w) => within(w.outline, px, pz)))?.id ?? districtOf(px, pz)];
+  const now = nameAt(x, z);
+  return !was || now === was || [[EDGE, 0], [-EDGE, 0], [0, EDGE], [0, -EDGE]].every(([a, b]) => nameAt(x + a, z + b) !== was) ? now : was;
+}
+
+// Which district a spot is in (world-models/town/export_site.py region()): 'town' is the forecourt.
+function districtOf(x, z) {
+  if (Math.abs(x) < 27.5 && z > 13 && z < 91) return 'town';
+  return x >= 27.5 ? 'east' : x <= -27.5 || z < 50 ? 'west' : 'south';
+}
+
+// The still geometry's depth from the sun, or the moon, over one district's ground: drawn when it is built, and again when its neighbours
+// stand. all: the districts that may throw shade on it. A mesh at a time, so a visitor who is walking meanwhile keeps their frames.
+async function shade({ THREE, renderer }, s, all, pace) {
+  const { bounds: { x, z }, high } = s.d;
+  const sun = s.uniforms.vlSunDir.value;
+  const camera = new THREE.OrthographicCamera();
+  const centre = new THREE.Vector3((x[0] + x[1]) / 2, 4, (z[0] + z[1]) / 2);
+  camera.position.copy(centre).addScaledVector(sun, 160);
+  camera.lookAt(centre);
+  camera.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  const lo = new THREE.Vector3(Infinity, Infinity, Infinity);
+  const hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+  for (const px of x) for (const y of [GROUND, high]) for (const pz of z) {
+    v.set(px, y, pz).applyMatrix4(camera.matrixWorldInverse);
+    lo.min(v);
+    hi.max(v);
+  }
+  Object.assign(camera, { left: lo.x, right: hi.x, bottom: lo.y, top: hi.y, near: -hi.z - 40, far: -lo.z + 5 });
+  camera.updateProjectionMatrix();
+  const map = new THREE.DepthTexture(SHADOW, SHADOW, THREE.UnsignedIntType);
+  map.compareFunction = 515;                                        // three's LessEqualCompare: the card compares (material.js vlShade)
+  map.minFilter = map.magFilter = THREE.LinearFilter;
+  const target = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { format: THREE.RedFormat, depthTexture: map });
+  const only = new THREE.Scene();
+  only.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const draw = (mesh, clear) => {
+    const was = renderer.getRenderTarget();
+    const auto = renderer.autoClear;
+    const { parent, visible } = mesh ?? {};
+    const range = { ...mesh?.geometry.drawRange };
+    if (mesh) {
+      mesh.visible = true;
+      mesh.isBatchedMesh = false;                                     // whole, as any mesh, but for the ground
+      mesh.geometry.setDrawRange(0, mesh.shades);
+      only.children = [mesh];                                       // lent, not moved: its own group goes on drawing it between two of these
+    }
+    renderer.autoClear = false;
+    renderer.setRenderTarget(target);
+    if (clear) renderer.clear();
+    if (mesh) renderer.render(only, camera);
+    renderer.setRenderTarget(was);
+    renderer.autoClear = auto;
+    only.children = [];
+    if (mesh) {
+      mesh.visible = visible;
+      mesh.isBatchedMesh = true;
+      mesh.geometry.setDrawRange(range.start, range.count);
+      mesh.parent = parent;
+    }
+  };
+  draw(null, true);
+  for (const mesh of all.flatMap((o) => o.stood.children)) {
+    if (!mesh.shades || mesh.userData.soft || mesh.userData.gone) continue;
+    draw(mesh, false);
+    await pace();
+  }
+  only.overrideMaterial.dispose();
+  const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+  s.depth?.dispose();
+  s.depth = target;
+  s.uniforms.vlShadow.value = map;
+  s.uniforms.vlShadowM.value.copy(bias.multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse));
+}
+
+// The glow in the air round each light: one mesh of quads turned to the eye. Not in the transparent
+// list, whose things are drawn after the blind is taken out: these would then show in a slit window.
+function halos({ THREE, rig }, lights) {
+  const lit = lights.filter((l) => HALO[l.kind]);
+  const at = new Float32Array(lit.length * 12);
+  const uv = new Float32Array(lit.length * 12);
+  const color = new Float32Array(lit.length * 12);
+  const index = [];
+  lit.forEach((l, i) => {
+    const c = rig.color(l.color, l.seen.equals(l.pos) ? AIR[l.kind] : AIR.hearth);
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y], k) => {
+      at.set(l.seen.toArray(), (i * 4 + k) * 3);
+      uv.set([x, y, HALO[l.kind] / 2], (i * 4 + k) * 3);
+      color.set([c.r, c.g, c.b], (i * 4 + k) * 3);
+    });
+    index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(at, 3));
+  g.setAttribute('corner', new THREE.BufferAttribute(uv, 3));
+  g.setAttribute('tint', new THREE.BufferAttribute(color, 3));
+  g.setIndex(index);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    vertexShader: 'attribute vec3 corner; attribute vec3 tint; varying vec2 vAt; varying vec3 vTint; void main() { vAt = corner.xy; vTint = tint; vec4 p = viewMatrix * vec4(position, 1.0); p.xyz += vec3(corner.xy * corner.z, 0.0) - normalize(p.xyz) * 0.25; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'varying vec2 vAt; varying vec3 vTint; void main() { float r = length(vAt); float a = pow(max(1.0 - r, 0.0), 2.4); gl_FragColor = vec4(vTint * a, 1.0);\n#include <colorspace_fragment>\n}',
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false,
+  }));
+  m.name = 'village-halos';
+  m.renderOrder = -10.5;
+  m.frustumCulled = false;
+  return m;
+}
+
+// After hours the oculus sends its column up: a shaft of light, thickest at its middle, gone into the sky.
+// Drawn with the halos, for their reason.
+function beam({ THREE, rig }) {
+  const from = 18.1;
+  const tall = 130;
+  const g = new THREE.CylinderGeometry(4.8, 3.05, tall, 40, 1, true);
+  g.translate(0, from + tall / 2, 0);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { tint: { value: rig.color(TOWN['lit-beam'][1], 0.42) } },
+    vertexShader: 'varying float vUp; varying vec3 vN; varying vec3 vAt; void main() { vUp = uv.y; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vAt = p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform vec3 tint; varying float vUp; varying vec3 vN; varying vec3 vAt; void main() { float through = abs(dot(normalize(vN.xz), normalize(vAt.xz))); float a = pow(through, 1.6) * pow(1.0 - vUp, 2.2) * (0.75 + 0.25 * exp(-vUp * 40.0)); gl_FragColor = vec4(tint * a, 1.0);\n#include <colorspace_fragment>\n}',
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.FrontSide,
+  }));
+  m.name = 'village-beam';
+  m.renderOrder = -10.6;
+  return m;
+}
+
+// The blind: a drum round the room with the doorway cut out of it, drawn into depth alone before the
+// town (order -12), and once more after it (-10) at the far plane, which gives the room a clean slate.
+function blind({ THREE }) {
+  const R = 15.5;                                                     // inside the drum's plinth and cornices, which start at 15.55
+  const TOP = 34;
+  const half = Math.asin((DOOR.half + 0.01) / R);
+  const P = [];
+  const wall = (b0, b1, y0, y1) => {                                  // b: radians from south
+    const p = (b, y) => [Math.sin(b) * R, y, Math.cos(b) * R];
+    P.push(...p(b0, y0), ...p(b1, y0), ...p(b1, y1), ...p(b0, y0), ...p(b1, y1), ...p(b0, y1));
+  };
+  const n = 40;
+  for (let i = 0; i < n; i += 1) {
+    const span = 2 * Math.PI - 2 * half;
+    const [b0, b1] = [half + (span * i) / n, half + (span * (i + 1)) / n];
+    wall(b0, b1, -3, TOP);
+    P.push(0, TOP, 0, Math.sin(b0) * R, TOP, Math.cos(b0) * R, Math.sin(b1) * R, TOP, Math.cos(b1) * R);
+  }
+  for (let i = 0; i < 4; i += 1) wall(-half + (half * i) / 2, -half + (half * (i + 1)) / 2, DOOR.h, TOP);
+  P.push(0, TOP, 0, Math.sin(-half) * R, TOP, Math.cos(half) * R, Math.sin(half) * R, TOP, Math.cos(half) * R);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+  const down = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, fog: false }));
+  const up = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }',
+    fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
+    colorWrite: false, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide, fog: false,
+  }));
+  down.name = 'village-blind';
+  up.name = 'village-blind-off';
+  down.renderOrder = -12;
+  up.renderOrder = -10;
+  for (const m of [down, up]) m.frustumCulled = false;
+  return [down, up];
+}
+
+// The sign of what the centre of the view is on: the title of the post it opens, set as the broadside in the room
+// sets one (stations/writing.js), the words before its colon large, their pivot word in italics, the rest under them.
+// It keeps one size on screen, whatever the distance, so it reads from wherever its thing can be asked; and it
+// stands over the thing, or beside it, and whole inside the view (posts.js placeSign()).
+function postSign({ THREE, rig, palette }) {
+  const W = 2.2;
+  const H = 1.0;                                                      // the most a title takes: its card is as tall as its words, from the foot of this up
+  const SPAN = 0.243;                                                 // its scale a metre away: 500 px across on a view 1079 tall
+  let tall = H;
+  const clean = (s) => s.replace(/[^\p{L}\p{N}'-]/gu, '');
+  const face = (post) => (g, w, h) => {
+    const u = w / W;
+    const pad = 0.08 * u;
+    const inner = w - pad * 2;
+    g.clearRect(0, 0, w, h);
+    const { short, hook } = titled(post);
+    const big = Math.round(0.142 * u);
+    const small = Math.round(0.09 * u);
+    g.font = rig.font('serif', big);
+    const head = rig.wrap(g, short, inner);
+    g.font = rig.font('serif', small);
+    const rest = hook ? rig.wrap(g, hook, inner) : [];
+    const high = pad * 1.7 + head.length * big * 1.06 + (rest.length ? 0.03 * u + rest.length * small * 1.2 : 0);
+    tall = high / u;
+    let y = h - high;
+    g.fillStyle = palette.ui.bgCard;
+    g.fillRect(0, y, w, high);
+    g.strokeStyle = palette.ui.accent;
+    g.lineWidth = 0.008 * u;
+    g.strokeRect(g.lineWidth / 2, y + g.lineWidth / 2, w - g.lineWidth, high - g.lineWidth);
+    y += pad * 0.75;
+    let turned = !post.pivot;
+    for (const line of head) {
+      y += big * 1.06;
+      let x = pad;
+      for (const word of line.split(' ')) {
+        const italic = !turned && clean(word) === clean(post.pivot);
+        turned ||= italic;
+        const font = rig.font('serif', big, { italic });
+        x += rig.text(g, word, x, y - big * 0.2, { font, color: italic ? palette.ui.accent : palette.ui.ink }) + big * 0.24;
+      }
+    }
+    y += 0.03 * u;
+    for (const line of rest) {
+      y += small * 1.2;
+      rig.text(g, line, pad, y - small * 0.25, { font: rig.font('serif', small), color: palette.ui.inkDim });
+    }
+  };
+  const mesh = rig.sign(new THREE.Group(), W, H, (g, w, h) => g.clearRect(0, 0, w, h), { ppm: 460, glow: true, transparent: true });
+  mesh.geometry.translate(0, H / 2, 0);                               // it stands on its foot
+  mesh.material.depthTest = false;                                    // an awning or a string of lamps does not hang over the words
+  mesh.name = 'village-sign';
+  mesh.renderOrder = 20;
+  mesh.visible = false;
+  mesh.frustumCulled = false;                                         // it is placed after three has asked what is in the view
+  let shown = null;
+  const foot = new THREE.Vector3();
+  let side = 0;
+  // Placed as it is drawn, by the camera it is drawn with: the lens widens with the screen's shape and at a run.
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    const p = mesh.position.copy(foot).applyMatrix4(camera.matrixWorldInverse);
+    const far = Math.max(0.6, -p.z);
+    const lens = camera.projectionMatrix.elements;
+    const at = placeSign([p.x / far, p.y / far + 0.1 * SPAN], side / far, [W * SPAN, tall * SPAN], [1 / lens[0], 1 / lens[5]]);
+    p.set(at.x * far, at.y * far, -far).applyMatrix4(camera.matrixWorld);
+    mesh.quaternion.copy(camera.quaternion);                          // square to the view, so a sign to one side does not lean
+    mesh.scale.setScalar(SPAN * at.k * far);
+    mesh.updateMatrixWorld(true);
+    mesh.userData.tall = tall;                                        // for scripts/check-village.mjs
+  };
+  return {
+    mesh,
+    // over: { x, z, top, side } of what is asked, and its post.
+    show(over, post) {
+      mesh.visible = !!over;
+      if (!over) return;
+      if (post !== shown) {
+        shown = post;
+        rig.redraw(mesh.material.map, face(post));
+      }
+      foot.set(over.x, over.top, over.z);
+      side = over.side;
+    },
+  };
+}

@@ -19,14 +19,25 @@ below. This file describes what is in the code.
 | `src/world/content.js` | The site's content (`src/content/`, the post catalog, the duelling table's cards) in the shape the stations take. Its checks (and `LIMITS`, what the room can hold) throw one Error naming every problem before any station builds. Plain node can import it. |
 | `src/world/rig.js` | The only module that imports `three`. Colour, fonts, stone and lit materials, canvas signs and text (`canvasTex`, `redraw`, `resFor`, `inkGlow`), `loadModel`. Stations get it as `ctx.rig`. |
 | `src/world/palette.js` | Both registers' colours as CSS strings. The page tokens and accents are copied from `src/styles.css`; the stone, sky and light tones are the room's own. |
-| `src/world/shell.js`, `pantheon.js` | The room itself: floor, wall, bays, gallery and stair, dome and oculus, and the stepped order over them. Also `anchors()` (where each station stands) and `SLOTS`. |
-| `src/world/sky.js`, `lights.js`, `glow.js` | The sky through the oculus and slits, the lights per mode (one hero light per station), selective bloom. |
-| `src/world/stations/` | One module per station; `index.js` imports them all and checks the contract. `_cardface.js` draws the site's card (face and back) for the card, contact and table stations. |
+| `src/world/shell.js`, `pantheon.js` | The room itself: floor, wall, bays, gallery slab and stair, dome and oculus, the inscriptions. Also `anchors()` (where each station stands) and `SLOTS`. |
+| `src/world/order.js`, `mould.js` | The order over all of it, pilasters to cornice, attic, vaults, stair and rails, and the mouldings it is run from (see [The order](#the-order)). |
+| `src/world/openings.js` | What `openings.glb` holds, set down: the slits' windows and what is seen through them, the door's passage, the gallery's underside. A lazy chunk. |
+| `src/world/marble.js`, `bronze.js` | The order's second stone and its metal. |
+| `src/world/paving.js`, `mirror.js` | The floor: its coloured stones, what shades it, and what its polish gives back (see [Stone, floor and light](#stone-floor-and-light)). A chunk of its own, loaded with the room's fonts. |
+| `src/world/shade.js`, `shade.webp`, `bounce-day.webp`, `bounce-night.webp`, `scripts/bake-room-light.mjs` | The room's soft light, worked out from its own geometry, and the script that does it (see [Stone, floor and light](#stone-floor-and-light)). |
+| `src/world/stone.webp`, `scripts/room-stone-maps.py` | The four stone maps every surface of the room reads, and the script that makes them from CC0 scans. |
+| `src/world/floor.webp`, `scripts/room-floor-maps.py` | The floor's own four maps (veins in a net, veins in a run, crystals, wear), and the script that draws them from numbers. |
+| `src/world/dome.js` | The dome's age: lifts, streaks, patches and soot, over the dome and the ring at the oculus. In the floor's chunk. |
+| `src/world/sky.js`, `lights.js`, `glow.js` | The sky through the oculus and slits, the lights per mode (one hero light per station, one that lights each bay's own stone, and the oculus's), selective bloom. |
+| `src/world/stations/` | One module per station; `index.js` imports them all and checks the contract. `_cardface.js` draws the site's card (face and back) for the card, contact and table stations; `_made.js` gives the furniture its material, models and shade ([Modelled props](#modelled-props)). |
 | `src/world/world.css` | The page over the room: the split layout, the scrims, the hand-over of the page's hero and contact cards to the room's. Loaded with the page. |
 | `src/world/walk.js` | Walk mode's controller, its own chunk. |
 | `src/components/WalkHud.jsx`, `src/world/walk.css` | Walk mode's page side: the entry control, the HUD, the docked panel. The seam between them and `walk.js` is written at the top of `walk.css`. |
 | `src/components/ghostmatch/table-state.js` | The match as the duelling table shows it, emitted by GhostMatch over the bridge. |
-| `world-models/`, `scripts/build-world-models.mjs` | The Blender-modelled props: one script per prop, built to `public/world/models/<prop>.glb`. |
+| `src/world/village/` | The walled town outside the south door, walk mode's alone and a chunk of its own (see [The village](#the-village)). |
+| `src/world/doorway.js`, `scripts/render-door-stills.mjs` | What the south door shows before walk mode, and the script that draws its two stills (see [The door and the oculus](#the-door-and-the-oculus)). A lazy chunk. |
+| `src/world/flight.js` | What crosses the oculus at each switch of the register. A lazy chunk. |
+| `world-models/`, `scripts/build-world-models.mjs` | The modelled props: one script per prop, Blender's (`.py`) or node's (`.mjs`), built to `public/world/models/<prop>.glb`. |
 | `scripts/render-world-stills.mjs` | Renders the fallback stills to `public/world/`. |
 | `scripts/check-world-content.mjs` | Runs `content.js`'s checks first in `npm run build`; content that would not fit fails the build. |
 
@@ -67,6 +78,51 @@ scrim, and the station is on the other side:
 The scrims are 72% of the page colour on document sides at night and 86% on the hero. By day
 every scrim is 92%, and the header bar is 97% in both registers. A live window narrower than
 1040 px keeps the page as it was, over a full scrim.
+
+## The order
+
+After the Pantheon: a pilaster of the Corinthian order either side of every bay and of the door, on a pedestal that runs round
+the piers as their plinth; an entablature over it that runs on as a string course and carries the bay's label in its frieze; an
+attic of narrow piers, panels and windows with bronze gratings that climbs with the gallery; the great entablature under the
+dome, with the inscription in its frieze. Each bay has a coffered vault on a segmental arch over an impost, closed by a lunette. The
+door's reveal is panelled and its head coffered, and past a bronze casing the passage out to the town is lined with the same stone, its
+bronze leaves folded back against it. The slits are glazed in bronze bars.
+
+- **Proportions** (metres). Shaft 0.44 wide (D); pedestal 0.42; base 0.24, 0.55 D; capital 0.51, 1.16 D; seven flutes, each three
+  times its fillet. Entablature 0.62. Attic 4.96 to 9.24. Vault: span 5, rise 1.05, 7 by 4 coffers. Everything keeps the clear 5 x 4.2
+  opening of the bays and the door.
+- **A moulding is a profile**: a line of points, straight pieces and quarter rounds, written at the top of `order.js` as (out, up) in steps of
+  5 mm, the smallest thing seen from where a visitor stands (`profile` in `mould.js` says how to read one). `mould.js`
+  runs it round the drum (`ring`), along a course with its returns (`course`), round a panel (`frame`) or a disc (`disc`), on a surface that is
+  flat (`plane`), the drum's (`drum`), an arch's or a disc's (`arch`) or a vault's (`vault`). Its shade is worked out once from the profile itself, by rays across the line.
+- **What is modelled** is one file of objects from each of two scripts, over the shared shapes in `world-models/room/_carve.py`: `order.py` (the pilaster's foot,
+  shaft and capital, rosettes, the scrolls under the treads, the newel, the wall rail's brackets and ends) and `fittings.py` (the gallery's consoles, the corbels
+  under the signs, and the rail's castings: posts, the knots where its bars cross, the clasps on them, the low rail's feet, the socket in the newel, the pine cone). It comes with the props' load; without it the walls stand plain
+  between the mouldings, and nothing else changes. Its pedestal is the plinth's profile over again: change both.
+- **A plainer twin.** A part with a `<part>-far` beside it (capital, rosette) is drawn by that one past 9 m (`FAR`): both lie in one mesh, and it picks its
+  range as it is drawn, by the distance to the mesh's middle.
+- **The bronze** (`bronze.js`) goes dark where a casting is closed in and bright where it is rubbed: a cast part's green is its shade less how much of an
+  arris it is, and a face that looks up is worn too. A lamp's glint on it is held down, more so at night, or one post stands white among brown ones.
+- **What is cast is one mesh** for a ramp of the gallery and two for the stair (`cut`): what has a plainer twin, with the clasps, which are not drawn past `FAR`
+  (`FAR_CAST` on the gallery), and what is drawn at any distance.
+- **The stair is worn**: `treadWear` in `shell.js` hollows each tread by 16 to 28 mm, and the nosing over it goes down with it. Its stone keeps the five reads of
+  a soft shadow still (`still`), where three turns them by a noise that shows as a weave on a wide flat tread.
+- **`openings.glb`** is drawn by `world-models/room/openings.mjs` in node, with `mould.js` and the room's own measures (through Vite), so the page fetches
+  its shapes and none of the code that makes them. A mesh is named `<group>-<material>-<set>`, a set being the turns it stands at (`openings.js`).
+  Build it again after a change to `ROOM` or to a profile it repeats (its pedestal is order.js's).
+- **The passage is out of the sun's shadow map**, so nothing would shade it: its normals have the sun's part taken out (`lee`). Its floor is the room's own paving, laid in `openings.js` in place of the model's `sill` pieces, and the paving's shader puts it out of the sun past z 14.4.
+- **The slits by day** look on a painted country, worked out in the glass's shader and moved by where the visitor stands; after hours the glass is clear on the aurora.
+- **The walk reads this geometry** (`walk.js`, bodies from 0.3 to 1.85 m): a moulding that stands out into the room between those heights takes 5 cm off where a visitor can stand.
+  The plinths that run on past the bays' mouths are lower than that, and the stair's balustrade is `offPath`.
+- **Repeats** (a bay, a pier, an eighth of the cornice, a landing with its ramp) are made once and set round as meshes of one geometry, so a
+  view draws only those it sees. The whole of it is built once and kept for both registers (under 50 ms); a register brings its own materials.
+- **The education bay's entablature** is cut under the stair that passes over it (`cap` in `order.js`), as the lintel was.
+- **Windows** in the attic are cut through the wall by `shell.js` where `windows(bearing)` in `order.js` says.
+- **`fine(material)`** goes round every material the order is drawn in. A moulding across the room is thinner than a pixel, and the
+  shade and normal carried on past such a triangle's corners came out as dots of black and white along every line; read at the
+  covered part of the pixel (`centroid`), they do not.
+- **By day the sun finds every gap.** A ring's chords are not the dome's: a profile that closes against the wall or the dome ends
+  behind it (a negative "out"), or a row of bright specks shows on the floor.
 
 ## The document camera
 
@@ -349,8 +405,8 @@ card (see [The checks](#the-checks)).
 - Both ends are open (same owner, 2026-12-03: "the problem with the stairs is the entrance and
   exit being cut off"). The foot is the flight's own first step, 2.1 m long, entered from the
   floor before it, from the door side or from the room; the top is the landing's full width. The
-  education portal's lintel and head are laid in short lengths that stop under the flight's
-  soffit (`course`), so nothing stands up through the steps.
+  education portal's entablature is laid in short lengths that stop under the flight's
+  soffit (`cap` in `order.js`), so nothing stands up through the steps.
 - The gallery's balustrade comes down the whole open edge to a newel at the first riser, its top
   rail 0.9 m over the nosings on the gallery rail's own line, and runs straight into the
   gallery's rail at the landing, the trace on its top rail with it; the hairline on the string
@@ -363,8 +419,8 @@ card (see [The checks](#the-checks)).
   (`STAIR_CLEAR`, a body turned to climb; the floor's `CLEAR` at the two ends). Its room side is
   `pathInner`: the apron before the foot (`APRON`, a metre inside the open edge, room for the
   funnel), then the open edge, which holds the visitor a hand's width off the rail. On the
-  flight the span is 11.17 to 12.74 m, the flight's width less a body each side; at the foot,
-  beside the door's pilaster, 11.16 to 12.2 m. The balustrade and the wall's handrail are marked
+  flight the span is 11.18 to 12.65 m, the flight's width less a body and the wall's mouldings; at the foot,
+  beside the door's pilaster, 11.16 to 12.25 m. The balustrade and the wall's handrail are marked
   `userData.offPath` and left out of the path's grid, and stand in the floor's, so nobody walks
   through them from the room: a visitor heading at the flight's side is stopped by the string or
   the balustrade and slides along it, and where the soffit is over the head (past bearing 201)
@@ -468,39 +524,49 @@ the page inert). With the still or no room, the match is the full-screen overlay
 
 ## Modelled props
 
-`world-models/README.md` is the full guide: the kit, the coordinate and material rules, the
-budgets, and the comparison tool.
+The furniture is modelled in Blender by scripts: `world-models/<prop>.py` over the kit, `world-models/kit.py`, built to
+`public/world/models/<prop>.glb`. (`world-models/README.md` describes the kit before 2026-12-23, when each prop named
+`stone-<key>` materials; what is here is what holds.)
 
-- Rebuild every prop: `node scripts/build-world-models.mjs`. It builds each
-  `world-models/<prop>.py` except `kit.py` and the scripts whose names start with `_` (props that lost
-  their side-by-side and are not loaded, kept for reference), checks every GLB and the budgets,
-  and exits 1 on a `FAILED:` line. A `stone-<key>` primitive whose baked shade is all white fails:
-  Blender 5.2's exporter drops the shade of a mesh's second and later materials unless the kit names
-  its colour attribute `COLOR_0` (`kit.SHADE`). It keeps Blender from writing `world-models/__pycache__` and
-  fails if one appears.
-- Rebuild only some: `node scripts/build-world-models.mjs <prop> ...`.
-- Render previews too: add `--preview DIR`.
+| prop | station | what it is |
+|---|---|---|
+| `table`, `chair` | table | an oak trestle table with brass corners; a walnut klismos chair with a leather seat, placed twice |
+| `lectern`, `dogs` | about | the walnut lectern (`stand`, `desk`), the book's boards and page blocks; the shelf and the three bronze dogs |
+| `cabinet` | skills | the oak case, and the `crate`, `monitor` and `pole` its counts are made of |
+| `scale` | engine | the marble dais, the brass column (`base`, `front`), the `beam`, a pan in its bow (`hang`, used twice) |
+| `rail` | writing | the rod, brackets, clips and lamp the sheet hangs from |
+| `pedestal` | contact | the fluted marble drum and the bronze clamp under the card |
+| `edu-plaque`, `resume-plaque` | education, resume | a plaque's mount, one a degree; a commit's mount, one a landing (its corbels are the order's) |
+| `frame` | projects | the picture lamp over each frame (`hood`, `cap`, `arm`) |
+| `stele`, `graph` | resume | the altar before the stair; the frame round the career graph |
 
-Blender comes from `BLENDER`, else the platform's default install. The builds are
-deterministic. A station loads a prop with:
+- Rebuild every prop: `node scripts/build-world-models.mjs`. It checks each GLB and the budgets and exits 1 on a
+  `FAILED:` line. Name props to rebuild only those; `--preview DIR` renders views. Blender comes from `BLENDER`, else the
+  platform's default install.
+- **One material.** `stations/_made.js` paints every prop, and what a station builds itself (`dress()`), with one
+  material and one program a register. The kit bakes four numbers into each vertex (`COLOR_0`): how open the spot is, how
+  much of a rubbed edge, which way the grain runs with the piece's own number, and the finish (`KIND`: stone, marble,
+  dark, oak, bronze, brass, leather, paper, cloth, walnut; the same list as `KINDS` in the kit; and `carved`, for what a station runs itself: see below). The shader works out grain,
+  veins, patina, wear and dirt from the spot's place in metres and `stations/made.webp`, three tiling grey maps (built by
+  `world-models/materials/made_maps.py` from CC0 scans by ambientCG: Wood051, Marble012, Metal046A). No UVs, no textures in a model.
+- **Wood** has its end grain (years about a heart, checks) wherever a face lies across the piece's own grain, pores along it, and pale rubbed edges. By night
+  the foot glow reaches it through its own colour only, and its paint is kept off red, or the violet light makes it mauve.
+- **Carved mouldings.** `moulded(THREE, geo, axis, beads, bold, band)` gives a run of moulding a gilt ornament cut by the shader (`mdCut`: beads and reels, or water
+  leaves), relief and shade, for no triangles: the picture frames' two bands. `band` says how far across the moulding each corner lies.
+- **Loading.** `await prop(ctx, '<prop>', glow)` gives the model's parts by name, each in its own group, or null when the
+  file does not load; the station then stands plain `blocks()` in. `lit-<key>` primitives become `rig.lit` lines.
+- **Shade.** `contact(ctx, parent, footprints, { y | wall, out, k, soft })` lays the shade under what stands or behind what hangs.
+  Whatever stands is let a few millimetres into what it stands on.
+- **Words on stone.** `inked(ctx, face, ground, w, h, y)` makes a face's words, by day, ink on a marble field. The canvas is not redrawn.
+- **Small files.** The writer in the kit keeps places in 16 bits (`KHR_mesh_quantization`), codes each index as its distance
+  under the next new one, and keeps a symmetric part as its half or quarter (`prop.fold(part, 'x' | 'xz')`, in the node's name);
+  `prop()` undoes the last two. Another loader sees scrambled triangles.
+- GLTFLoader is in its own chunk, fetched with the first model. A build gzips every GLB into
+  `assets/models/<prop>-<hash>.glb.gz` (`vite.config.js`), because the host sends a .glb uncompressed; `loadModel` fetches that
+  and gunzips it itself, and tries the raw file once if that fails. Dev serves the raw files.
 
-```js
-const model = await ctx.rig.loadModel('<prop>', { palette: ctx.palette, rough: { trim: 0.9 }, strength: 1 });
-```
-
-- It resolves a fresh clone each call, or null when the file does not load. It never rejects,
-  and the station then keeps its code-built stand-in.
-- It re-tints `stone-<key>` and `lit-<key>` materials by name, so one GLB serves both
-  registers.
-- GLTFLoader is in its own chunk, fetched with the first model.
-- A build gzips every `public/world/models/<prop>.glb` into `assets/models/<prop>-<hash>.glb.gz`
-  (`vite.config.js`), because the host sends a .glb uncompressed. `loadModel` fetches that file
-  and gunzips it itself (`DecompressionStream`); if that fails it tries the raw
-  `world/models/<prop>.glb` once, which the build still ships. Dev serves the raw files.
-
-A model replaces its stand-in only where the side-by-side at the station's close camera, in both
-registers, shows it plainly better. To make that side-by-side, run
-`node world-models/compare.mjs <station> [cam ...]`; it writes to `world-models/evidence/`.
+Look at a change where a visitor stands: `node scripts/shoot-room.mjs <outdir> --url <dev server>` shoots the 17 stands in both
+registers with their draw calls and triangles, and `--close` the 23 stands up against the furniture and the order's made things.
 
 ## The stills
 
@@ -634,6 +700,345 @@ read development-only hooks and so need the dev server (`npx vite --port <port>`
 
 Lint with `npx eslint src scripts`. The baseline is 17 problems, all from before the room.
 
+## The door and the oculus
+
+**The door.** Once the room is up the engine fetches `doorway.js` (a chunk of its own) and one picture,
+`public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. That is all the page
+without walk mode loads of the town. The picture is an atlas (`CELLS`): the passage and the porch's floor seen flat, and the columns, the
+fountain and the town behind seen from one place, `EYE`. One pane closes the far end of the door's reveal, and its shader follows
+each line of sight through it to the passage, the floor, the columns' planes, the piazza or the fronts round it, and reads there what was seen
+of that spot. So the columns slide over the town as the camera moves, and from `EYE` it is the town's own frame.
+
+- The numbers in the shader (the passage 2.5 m to each side, the leaves, the columns' rows, the ground 0.45 m down) are the town's plan
+  (`village/plan.js`, `world-models/town/civic.py`). When the town changes, run `node scripts/render-door-stills.mjs`; when those move, change them here too.
+- On the document's rail the door is in view at rest only in the resume section, from above; it passes by on the way from about to skills
+  and from writing to contact.
+- Entering walk mode, the still stays until the town stands behind it, then goes in 0.6 s (`place()` in `engine.js`, `DOOR_FADE_S`). Leaving, it is
+  back before the town is hidden. What still differs: the polished floor's reflections, water and figures that move, and a little sharpness.
+
+**The oculus.** At each switch of the register `flight.js` runs one crossing: a flock by day (3.6 s), the dragon after hours (5.2 s). It is fetched when
+the visitor reaches for the switch. It runs on the engine's tween, so frames are asked for only while it lasts, a second switch
+replaces the first one's, and there is none under reduced motion. No section's camera has the oculus itself in its frame, so the page shows
+the crossing by its light: the flock is in the sun's shadow map (any tween by day redraws it), and its shadows run over the sun's disc on the floor; the
+dragon dims the pool, the shaft and the stone's fill, and its shadow goes over the seal. A visitor in walk mode can look up.
+
+**Checks**: `node scripts/check-door.mjs --url <server>` (requests, one flight a switch, no frames after it, the hand-over; against a build, only the
+requests), `tests/e2e/door.spec.js`, `tests/unit/door.test.mjs`; `node scripts/shoot-village.mjs <dir> --door` takes the frames to judge by eye.
+
+## The village
+
+Outside the south door, in walk mode only, is a walled town. First the forecourt: the Workshop's front and porch, the steps,
+a piazza with a fountain, the houses round it, and people. Past it, still empty of people, are the street to the gate, a garden, an odeon,
+a sheepfold, the ground round the back of the rotunda and a walk along the top of the wall (see Districts). By day it is Roman, with three dachshunds by the steps; after hours the same plan
+is kept by animal folk, a wyrmling and the dragon on the roof. Its people, and many of its things, each open a piece of writing. It is `src/world/village/`, a chunk of its own that
+`walk.js` fetches, with its models, the first time walk mode is entered. The page without walk mode asks for none of it; its door shows
+a still of it ([The door and the oculus](#the-door-and-the-oculus)).
+
+| File | What it does |
+|---|---|
+| `plan.js` | The plan as plain data: the ground, the columns, what stands in the way, the inlaid line, the cast (`CAST`), and the things that can be asked (`THINGS`). Node, the checks and the engine read the same numbers; the models are built from `world-models/town/layout.py`, and the two must agree. |
+| `paint.js` | `TOWN`: what each of the town's materials is painted with, per register. `PAINT`, `GLOW` and `TUNED` are the backdrop's. The lights' colours and strengths. |
+| `districts/` | The town past the forecourt, a file each district: what stands there, what stops a visitor, what they meet and what it opens. `index.js` there says what each entry is. |
+| `sight.js` | What of the still geometry a frame draws: the chunks in the view and not behind a house, the nearest first, each at the level its distance asks for. |
+| `index.js` | `createVillage(engine)`: builds a register's village (`build`), drives its frames, and answers what the centre of the view is on. |
+| `ground.js` | Where one may stand: the clearance to the nearest solid thing, computed from the plan, the height underfoot, and the way round. No three, no DOM. |
+| `posts.js` | `POSTS`: which piece of writing each figure and thing opens; `placeSign()`: where its sign stands in the view. No three, no DOM. |
+| `companion.js` | What the lead dachshund and its two friends, or the wyrmling, are doing. No three, no DOM. |
+| `batch.js`, `bundle.js` | `lays()`: the pieces the files lay many times (tiles, slabs, dentils, columns, leaves), written out where they stand. `makeBundle()`: a district's things joined into a few meshes, painted on their vertices, each drawn a chunk of ground at a time in one call. See What is not drawn. |
+| `material.js` | The material that draws them all, compiled in a few sorts. |
+| `distance.js` | What is too far to walk to: the mountains, and by day the clouds and the air. See The distance. |
+| `finish.js` | What each surface is made of, as shader source: `FINISH`, one per kind (slab, plaster, drum, wood, leaf and so on). See Surfaces. |
+| `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
+| `standins.js` | Plain things of the right size for a file that does not load, and for a district that is not in yet. |
+
+**Into the room and out of it.** `engine.annex(make)` has the village built into the register on screen, and
+into each one built after it while walk mode is on, so a register switch, by the wipe or the crossfade, carries it as it
+carries the room. `engine.annex(null)` on leaving: registers built for the page go without. A register that has one
+keeps it, hidden, until it is freed. A village that fails to load or build is one `console.warn`; the door
+stays shut and shows its still.
+
+**The room does not change for it.** Its meshes cast into none of the room's shadow maps, and its lights reach nothing
+inside. Seen from inside, it is drawn in the doorway and nowhere else: a drum round the room with the door cut out
+of it (`blind()`) is laid into the depth buffer before the town and taken out after it, so the slit windows still show
+the sky. The threshold's old apron (`door-apron`, `shell.js`) is hidden while walking, where the porch's paving lies. From
+outside, the room is drawn only where the door shows it (each mesh's box against the doorway's four planes, by
+`layers`), less what would be under some 16 pixels from there (`LEAST`), except on a frame that draws its shadow maps. From inside, with the door in the
+view, the room's own walls and stairs are asked for by their boxes too (`trim()`). Outdoors the card is told the visitor stands at the door:
+turning it would draw those maps with every step.
+
+**The ground.** Walking has a third level, `town`, beside the floor and the path. Its clearance comes from
+`ground.js`, read through the same `room()` as the grids, so sliding, jumping, running and the carried lamp are the room's own.
+The floor's grid is opened through the door's reveal once the village stands, and the two hand over at z 14.3, in
+the middle of it. The steps are a ramp from z 31.2 to 32.4. The nav's glides come in by the door; leaving walk mode from
+outdoors is a cut, since the camera's way back runs through a wall.
+
+**Districts.** The town is the forecourt (`plan.js`, the `town-*` models) and three districts, each by its id: `south` (the street, the gate, the
+garden, the dovecote), `east` (the odeon, the aqueduct) and `west` (the fold, the back of the rotunda, the walls' walk). A district is four files,
+and no other district's work touches them:
+
+| | |
+|---|---|
+| `src/world/village/districts/<id>.js` | its plan: solids, heights, ways, cast, things, posts, lamps |
+| `world-models/town/districts/<id>.py` | what is built there besides what `layout.py` places, and its occupants |
+| `public/world/village/<id>-shell.glb`, `<id>-day.glb`, `<id>-night.glb` | its models |
+| `scripts/village/<id>.mjs` | its stands to photograph, the ways walked by keys and what must stop a visitor |
+
+To add one, add those, a line in each folder's index, a limit in `scripts/build-village-models.mjs`, and open the ground: `TOWN` in `plan.js` is how
+far a visitor may go. One outside the gate needs the portcullis taken from `south.js` too.
+
+Entering walk mode fetches the forecourt alone. The others follow at once, nearest first, and each is swapped in whole. Until then its walls and
+houses are the backdrop's plain ones, and its steps, seats and blocks are drawn from its plan (`districtStandin()`), so the ground is right before the
+models are. `village.settled()` resolves once all are in. A piece in the forecourt's files that stands in a district's ground is in a group named
+`<group>@<id>`: it takes that district's light once it is in. Each district has its own shadow map, lamps and lamp grid; the pool lights stay on
+the forecourt, so a district's lamps are drawn by the shader alone.
+
+**The west, along the wall.** Four parts, all in `districts/west.js` and `world-models/town/districts/west.py`; `west_things.py` beside it makes the things,
+`west_cast.py` whoever is there:
+
+- the fold: its keeper, seven ewes and two dachshund pups; after hours a goat, hatchlings in nests of twigs, one on the bales by the way in, and a nest of eggs where the pups' basket is by day.
+  A hay barn behind it;
+- the builders' yard behind the rotunda: a crane whose wheel somebody walks, a scaffold, the masons' lodge, a cart packed with a whole kit, a board of rows and columns;
+- behind the taverns: washing on two lines, crates and a bundle, a well, a coop, wood and wine jars by the back doors, kitchen beds, olives coming in, a walled plot of vines;
+- the wall: four towers with a guard post on each, open to the walk, fire baskets and lamps, a rail on the town's side. A brick arcade runs along its inner face (`civic.py`).
+
+Nine posts are kept here, and `tests/unit/village-west.test.mjs` names them. Four rules, each learnt from a check:
+
+- the spots are written twice, in `west.js` and `west.py`, and must agree;
+- people come before the flock in `cast`: the shader gives only the first ten bodies a shadow. The flock's shadow is a body hidden in each fleece (`flock_shade()`);
+- `figures.js` moves bones by a person's names, so a ewe's neck is called `spine` and a hatchling's wings `upperarm`, `forearm` and `hand`;
+- 56 lamps are the most a district may show, its neighbours' within reach included. The west has 41 of its own after hours.
+
+The files are within 2 kB of the 800 kB a register that the builder allows. The three trees' leaves are 110 kB of it and come from `flora.py`.
+
+**The east** (`districts/east.js`). Three places: the odeon (its building is `odeon()` in `places.py`), the water side, where the aqueduct
+(`civic.py`) is tapped into a tank with four lions, a trough, a gutter and two clocks, and the yards behind the smithy, the counting house and
+the bakery. What stands there besides is in files beside `east.py`:
+
+| | |
+|---|---|
+| `east_stage.py` | on and round the odeon: masks and altars in the stage front, statues, the painted scene, cushions, masts, the players' store against its back |
+| `east_water.py` | the tank and its fall, the plumber's pipes, the gutter, the sundial and water clock with its own little channel |
+| `east_yards.py` | the flagged way, wood and coal, the kitchen garden, washing, the masons' scaffold, climbers, grass and bushes |
+| `east_cast.py` | the five who are met, by day and after hours. `SPOTS` there and `cast` in `east.js` hold the same places: change both |
+| `east_parts.py` | what those share: a piece made once and laid many times (`once`), a bush, a drift of grass, a lantern |
+
+The district is close to its 800 kB a register: a thing used three times or more goes through `scatter`, which stores it once. Those on the seats
+sit on the second row with their feet on the first: `seated()` in `east_cast.py` bends the legs for the 0.42 m between rows. Why each post
+is where it is stands beside its line in `posts`.
+
+**The south.** `south.js` says who and what is met there, and which post each opens. Its models come from three files beside
+`districts/south.py`: `south_street.py` (what is set out along the street, the toll, the dovecote's fittings, the notices on the garden's wall),
+`south_garden.py` (all that grows, the pool, the niche, the mushrooms after hours) and `south_people.py` (six people and a sleeper a register). The boards
+keep the planting `places.py` gives the garden; the site has this one. What to know before changing it:
+- The bytes are the limit, 1,000 kB a register, and the GLB's own index is a tenth of them: a piece laid is about 190 bytes before it has any
+  shape. So a climber's flowers are laid in tufts (`tufts()`), roofs in runs of four with a tone for each (`courses()` in `buildings.py`), and a street's windows,
+  shutters and posts are one of each (`keep()`). These hold for the four houses named in `STREET` there and no others.
+- Its figures are made at a fifth of the triangles their parts ask for (`SHARE`), where the forecourt's have 0.37. A thin shell (a veil, a hat) needs a coarser
+  step to thin at all; a small part that comes apart is made at the forecourt's share (`bib()`), and heads at more than bodies (`fine()`).
+- What climbs is one card a sprig (`sprigs()`), and so is grass: the shader finds its way over a cut-out card by the size of the piece it is in, so two cards
+  merged into one piece come out as smears.
+- Lanterns within 4.2 m of each other light as one, from between them (`together()`, `index.js`). One hung round a corner from another puts both lights inside the
+  house. The gate's torches are lit as lamps (`lit-window`): a `lit-fire` has a halo two metres wide, which hid the flame.
+- A figure's place is in `south.js` and in `AT` in `south_people.py`; `tests/unit/village-south.test.mjs` holds them together.
+- `check-village.mjs` asks for the forecourt's posts. `node scripts/village/south.mjs --url <address>` asks for the south's.
+
+**What is not drawn** (`bundle.js`, `sight.js`). A district's things are joined into one mesh for each sort of finish (`SORTS`, `finish.js`), and its triangles stand in the index by chunk: a
+square of ground 6 m a side, or one tree. A frame draws of it, in one call (`WEBGL_multi_draw`; a call a run where the browser has none):
+- the chunks in the view and not wholly behind a house (`HIDES`, `hides`), the nearest first and the ground last, so little is shaded twice. A house does not hide what touches it from
+  nearer than 45 m: a shop's shelves and inner walls show through its arches. A box in `HIDES` is a wall that is there, with no door in it;
+- of a chunk the sides that face the eye (`sided()`): the town is square to the axes, and a wall or a slope that looks away is a run of the index left out;
+- each at one of five levels. A level is the same corners with those in one cell of a grid joined, 0.028 to 0.36 m wide, and what is then flat left out; it costs its index and
+  nothing a visitor fetches. It is drawn from where its cell is about a pixel (`ROUGH`). Never joined: two paints, two facings, two tiles, near by two depths of shade, and a figure's two
+  dyes. A strip thinner than a cell stays if it covers one (a window's bar), and a bulb keeps a cell of its own size (`LIT`);
+- of a tree or a bush fewer cards from 60 m (`THIN`; sooner from up on the wall). Its cards are in an order of no meaning, so any first part of them is a thinner crown;
+- a roof's tiles to 96 m and its plain slopes from there; a house's small things to there, or their boxes past it (`KIND`).
+
+A figure is not drawn behind a house, has fewer corners from 11, 26 and 60 m, and past 60 m is a still likeness of itself in its district's mesh (`likeness()`). The room, through its door, goes
+when a house hides the doorway, and round the back of the rotunda. A camera that `sight.js` has not seen (the stills script's) gets the whole of a bundle at its finest.
+
+**Light.** Fragments outdoors take the engine's lights as the room's stone does, and four things more, all uniforms of
+the register (`material.js`, `OPEN` in `index.js`):
+- the sun: the room's own directional light at 0.66 of its strength. By night there is a moon, in this shader alone;
+- a shadow map of the still geometry, 2048 square, drawn once when the register is built. Figures throw theirs as capsules,
+  worked out in the shader;
+- the open sky's fill, in place of most of the room's hemisphere light and environment, less where the models' bake says little
+  sky is seen (under the porch, an awning, an eave);
+- every lantern, fire and node of the inlaid line. They are pool lights (`engine.js`, `POINT_SLOTS`), scored so that the
+  side of the door the visitor stands on comes first. What the pool is not carrying of a lantern is drawn by the
+  same law in the shader, so the count of lights never changes and none goes out as the slots change hands. Lanterns that hang
+  together are one light, and the shader reads only the lamps that reach the patch it is on (`lampGrid()`).
+
+By night light on a surface is bent under a ceiling, lower for strong colour (`BEND`, `material.js`), so what stands next to
+a lantern or a fire keeps its hue and stays out of the bloom; and a lamp is nearer white on a figure than on stone.
+
+The sky is the room's. As the visitor comes out through the porch it opens (`sky.js`, `open`): by day the dimmed low sky
+the slits need gives way to a bluer one, and the village lays its own haze and fair-weather cloud over it.
+
+**The distance** (`distance.js`). The mountains, in both registers, and the day's clouds are painted once by the card when a register is built, into
+panoramas laid out by bearing and height (8192 x 640 and 4096 x 1024), and a frame reads them back with one or two looks a pixel. So the clouds are
+marched through and the mountains are a worn height field with its own shadows and haze, and neither costs a frame anything or a visitor a byte. Both
+are looked up by the way a pixel is seen, so they stand as far off from the wall's walk as from the piazza. They are drawn after the town, over
+what sky is left; the mountains' mesh stands between the near hills and the stars, which are 380 m from the room. The near hills are the backdrop's
+mesh, its facets smoothed as it is loaded (`smoothed()`), with the trees and farms of `detail.py` on it: the two have one formula for the slope, `slope()` and `on()`.
+
+**Surfaces.** No UVs, and one image: `detail.webp`, six small tiling maps (stone, plaster, wood, bark, ground, rock) in a grey strip, which
+`index.js` unpacks three to a texture and both registers share. `world-models/town/detail_maps.py` makes it from CC0 scans. `vlMap()` lays a
+map in world space, twice, at sizes that do not share a repeat. A texture unwrapped for one model stays out. A material in `paint.js` names
+a finish, and `finish.js` works it out from where the spot stands in the world: courses and joints, wear, stains, relief, how rough it is and how much it mirrors. So two walls of one
+paint are never alike, and only the maps add to what a visitor fetches. Rules to keep when adding one:
+- a pattern fades out where a pixel covers more than it (`fine`, `mid`, `wide`), or it crawls as the visitor walks;
+- a piece that is one of many knows its place on itself and a number of its own (`vVlOwn`, `vVlSeed`), which is where its shade comes from;
+- a finish belongs to one sort (`SORTS`), and each sort is a program and a draw call a district. With all of them in one program every surface was a quarter to a half dearer, whichever it was:
+  a new finish goes in the smallest sort that will have it, and only `floor` and `stone` can mirror;
+- a map's slope goes in `vlRise`, not in `hgt`: a height read by `dFdx` has one slope for every four pixels, and shows as blocks close to;
+- noise is read from one table of random numbers the card draws once (`randoms()`); worked out in the shader it doubled the frame;
+- after hours the paving is wet (`MIRROR`): it shows the sky, the rows' lit windows and every lantern, from their places and not from a second render;
+- leaves, grass and the far trees are plain cards with their shape cut out in the shader (`CUTOUT`, the sort `cards`), their edges smoothed
+  by the canvas's own samples where it has them. They take light without highlights (`hit`, `material.js`). A leaf thinner than a pixel runs together with its neighbour, so there are fewer and larger ones
+  further off, and past that the whole tuft. `batch.js` lays scrub, pots and grass two to four times over (`AGAIN`), which costs nothing to fetch;
+- a tree's leaves are one mesh, laid whole at each tree of its kind (`vlSown`). They are sculpted as a crown (`flora.py`, `sow()`): a card takes the light by the
+  crown's normal there and not its own, is darker the deeper it sits, and `leaves()` in `batch.js` sets one or two more beside it as the mesh is made. The shadow map takes cards whole, so a
+  leaf looks for its shade 0.4 m out from the crown;
+- fire and falling water are laid over what is behind them (the sort `soft`), after everything solid and into no shadow map. Water over a bowl's lip is a curved
+  ribbon whose pattern is told by when a drop left the lip, so it stretches as it falls; a lion's spout is a thin tube, clear in its middle and bright at its rim;
+- the fountain's light is kept in by its basin's wall (`vlOver()`, `material.js`): lamps have no shadows, and it lit the lions' faces through the stone;
+- plaster comes off in plates, the finish coat before the rough one, and a coin's face is struck by `bronze` on any piece as small as one;
+- figures (`VL_PARTS`) keep the plain finishes they had, and have none of `finish.js`'s variables.
+
+The small modelled things (goods in the shops, shrines, climbers, lamps on strings, the porch's carving, the lions and the water) are `world-models/town/detail.py`.
+It also takes the place of three of the boards' generators, for the forecourt alone: a shop's counter and shelves, the money-changer's table and the fountain.
+
+**Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
+second at rest; none while the tab is hidden. Inside with the door out of the frame, only the breath draws.
+
+**People and things.** Aim at one of the cast within 7 m ("Ask"), or at a thing ("Read": the tables, the forge, the oven, the stalls, the
+library, the fountain, the benches, the braziers and the rest of `THINGS`; a few can be read from further off, the eagle and the dragon on the roof from across the piazza).
+A sign shows the title of its post, whole inside the view, over the thing or beside it. F or a click opens that post in the
+page's own reader, at its own address; Escape closes it and gives the visitor back the spot they stood on and the way they looked. `POSTS` is the one place that says which opens what, and
+every slug in it is in the catalogue. Opening a keeper's post counts them as met.
+
+**The companion.** Aim at it, up to 30 m off: "Call". By day it is the first of three dachshunds, and the other two go where it goes, settling near it
+and clear of each other; after hours the wyrmling comes alone. It follows 2 m behind and to one side; when the
+visitor stands for 2 s it leads to the nearest keeper not yet met, stops 2 m short and looks back. F again, at it or at nothing
+outdoors, and it sits and stays. It waits on the porch while the visitor is in the room.
+
+**Models.** Thirteen files in `public/world/village/`, built by `node scripts/build-village-models.mjs` (`--check` runs only its checks):
+- `town-shell.glb`, `town-day.glb`, `town-night.glb`, from `world-models/town/export_site.py`: masonry, trees and the ground, which never change, and each
+  register's dressing, lamps and occupants, all at the storyboard's level of detail. The figures are sculpted (`people.py`, `heads.py`, `companions.py`, on `sculpt.py`), and
+  `export_site.py -- --cast` makes them again alone, leaving the rest of the file as it was. A visitor fetches the shell and the register on screen; the other register's file comes when it is first built.
+- `<id>-shell.glb`, `<id>-day.glb`, `<id>-night.glb`: the same for each other district, by the same script's `--district <id>`.
+- `backdrop.glb`, from `world-models/village/arch/backdrop.py`: the near hills, and the plain walls, houses and aqueduct that stand until the districts are in. The hills stay within 300 m of the
+  piazza: the mountains stand past them (`distance.js`), and past those the room's stars.
+
+The format is at the top of `export_site.py`. In short: a piece laid three times or more is in the file once with a list of where it stands;
+positions are 16 bit and normals 8; an index list is stored as steps, which gzip packs to a third, so another viewer shows these files
+scrambled. `COLOR_0` holds the crevice shade, how much sky the spot sees, the piece's own tone, and a fourth number: a figure's bone, the way a board's grain runs, or
+which corner of which card a leaf is.
+A build gzips them beside the room's (`vite.config.js`), and the head guess does not preload them.
+
+**Checks**, against a dev server (`npx vite --port 5191 --strictPort`), which has `window.__village` and `window.__walk`:
+- `node scripts/check-village.mjs`: both registers, 99 checks each: what a page load asks for, the walk out by keys and back,
+  what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving;
+  how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
+- `node scripts/shoot-village.mjs <dir>`: the forecourt's twenty-two stands and the districts' (`--district <id>` for one's) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
+  triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
+- `tests/unit/village-east.test.mjs`: that each of the east's posts has its thing or figure, and that the built files hold everybody, in node.
+- `tests/unit/village-bundle.test.mjs`: that a bundle holds every triangle once, that a frame draws what is in the view and nothing behind a house, and that every finish has a program, in node.
+- `tests/unit/village.test.mjs`: the ground and the companion, that the models' figures stand where the plan has them, and that every figure and thing has a post, in node.
+
+Measured on the dev server, 2026-12-23, at 2576 x 1079, from `look-back`: 108 draw calls and 638,884 triangles by day, 98 and
+627,219 after hours, the room in the doorway included. Every stand is to stay under 160 calls and 800,000 triangles; the most are 157 (`from-card` by day, nearly all of them the room's) and
+791,539 (`wall-walk` after hours, the whole town in one view). On an M4 Pro the ten dearest stands take 20 to 34 ms a frame at that size, 0.42 to 0.61 of what they did before the bundles.
+Laying them out has its price: the districts are in 3.5 s after walk mode is entered, where they were in 1.4, and the page holds about 100 MB more.
+The whole town's still geometry is 36 meshes by day and 35 by night. Gzipped, entering by
+day fetches 1,975 kB and after hours 2,041 kB (271 kB of either is `detail.webp`); the other three districts, after it, 2,675 and 2,642 kB. The
+builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh no more than it did before the town was opened, and draw 717,000 triangles
+(716,507 by day, 681,972 after hours). The panoramas of The distance are memory on the card and not bytes fetched: 8192 x 640 and, by day, 4096 x 1024, four bytes a pixel.
+
+## Stone, floor and light
+
+**Stone.** `rig.stone(css, o)` draws every stone, and bronze and wood if asked. `o.finish` names what it is made of:
+`travertine` (a pale colour's default), `basalt` (a dark one's), `marble`, `granite`, `plaster` (the dome's), `bronze`,
+`wood`; `FINISH` in `rig.js` has each one's numbers. The grain is `stone.webp`, four small maps in one texture's channels,
+read in world space, so geometry needs no UVs. `o.upright` runs a grain up the piece. The room's own big faces (`o.grain` or
+`o.joints`) also take stains, water runs and dust at the foot (`o.age`), and `o.footAo` gives a pier the wall's bed joints
+(`o.beds`). Horizontal faces over 3.9 m, and the door's sill, are jointed as slabs. Every pattern fades where a pixel covers more than it.
+
+**The dome** has more than that (`dome.js`, which `rig.js` takes in as `DOME_AGE` for whatever carries the aurora, `o.halo2`: the
+dome and the ring at the oculus). The lifts it was poured in are 0.62 m high, sixteen lengths to a lift, each its own tone; water has run
+down from the oculus, soot lies low, and here and there a metre or two is a patch in another mix. A coffer has a stain of its own, or the stains lie over ribs and recesses like a sheet. What turns with the bearing is read
+off the direction (`way`), never off the angle, or a seam shows at the south.
+
+A coffer's shade is worked out at each spot (`COFFER` in `dome.js`) from where in its coffer the spot lies: across it, up it and how many steps
+deep, which `mirror.js` `shadeCoffers` gives each corner as the attribute `sbCell`, in the order `pantheon.js` lays them down (a change to
+`cofferedDome` or to its margins has to be made there too). The head's lip throws an edge down over each step, further on the deeper ones, so it breaks on every step;
+it is longest on the side the sun stands over. After hours the low rings are lit from the cornice, so there the foot throws it, softly.
+`shadeCoffers` also cuts the smaller coffers deeper, each ring by 0.175 of a step more than the one under it, or from the floor their steps close up.
+
+**The floor**: which stone lies where is worked out from where a spot is (`paving.js`), and the bays' floors are the same material. What
+is in the stones is `floor.webp`, four maps of 1024 px in one texture's channels, about 2 m of marble a tile:
+
+- Two are veins, broken in a net or drawn out in a run (one marble slab in four): big lumps parted by threads, and swarms where small lumps float in the dark. A vein is kept as how deep inside it a spot is, a half at its edge, and the shader
+  cuts it (`cut`), so its edge is sharp at any distance, and one map gives busy slabs and quiet ones. Each slab reads its own place in
+  the map, turned its own way; some of the squares are two slabs butted. Along its length a vein swells, thins and fades, and stains the
+  stone beside it grey or ochre (the same map read blurred). The yellow marble reads the second map for a trace of rust; its clouds and pale feathers are noise.
+- One is porphyry's crystals, read at 0.34 m a tile and, turned, at 0.28 m, now the one and now the other (one tile alone showed as a lattice), and again at 1.9 m for lumps of an older rock; the granite reads it too, under two sizes of
+  `stone.webp`'s granite.
+- One is wear: cracks (over 0.7), scuffs and pits (under 0.34). One marble slab in six may carry a crack, one in ten of the red and grey, half of them mended in brown. Half the
+  discs are sawn from two blocks.
+- By night the marble is dark and the same veins are pale, each as strong as it is by day.
+
+The door's floor is the same material: a threshold in three lengths of the marble, 60 mm up, and past it smaller squares in two files either side of the
+town's line. `sill` in the shader is that part.
+
+Its polish and its day colours are `stone.paving` in `palette.js`, but for the red porphyry (`PORPHYRY`) and the four stones after hours (`NIGHT`), which are in
+`paving.js`: under blue and violet light they need more colour than they show. Slabs lie within 0.05 degrees of true and take nearly the same polish, so a reflection runs on across a joint; it is
+duller where feet go, sharp near what stands on the floor and softer further off. By day the
+floor gives back four times what stone would straight down and less than it would aslant (`pvShine`, `pvFar`): pale walls on pale stone hardly show, and a far floor that is all reflection is a veil. By night what has no colour gives less, or a page of
+white words is a pale block on the floor. Three things are made when a register is built (`mirror.js`):
+
+- `contactMap`: 1024 square, one channel: how much broad light reaches each spot past what stands on the floor or hangs under 1.5 m.
+- `shadeCoffers`: each corner of a coffer told where in it it lies (The dome, above).
+- `createMirror`: the room seen from the middle of its floor, four sides and up, and the card, in one picture (a side 800 x 400, up 512 square). A mirrored ray is met
+  with the drum, a bay or the dome, and what is there is looked up. The pictures are drawn one after another in the canvas's corner, and each copied to its place, in the task of the
+  first frame, which is then drawn over them: drawn to a target, three would compile every material a second time. What stands on
+  the open floor (the table) is not in them, a sign the page has hidden (`docHide`) is, and a station that changes later is shown as it was.
+
+**Light.** Most of what models the room is one spot light in the oculus (`light.sky` in `palette.js`), in both registers. Its shadow map
+(2048 square, 25 mm a texel on the wall) is drawn once (`shadeSky`) and holds everything solid but what hangs clear of the wall: the
+gallery, its consoles, its plaques and every rail, which `engine.js` hides while it is drawn. Under a light as wide as the oculus
+their shade has no edge, and a map that knows only a point cut it out in black. What moves later throws no shade by it. The dome is
+over its cone, so its shade is worked out in `rig.js` (`SB_SHADE`). Each bay has a point light in the
+colour of what is lit in it (`SHINE` in `lights.js`). `rig.js` patches three's light loop so that a lamp giving a spot nothing
+is skipped: most of the light pool's slots are out, and each cost a full highlight.
+
+**The soft light** (`shade.js`) is what lamps and one shadow map cannot give: recesses that lose the broad light, the wide shade under
+the gallery, and light thrown back. `node scripts/bake-room-light.mjs --url <dev server>` stands the built room in cells of 8 cm, walks
+rays through them on the GPU (a few seconds) and writes three pictures, 115 kB together:
+
+- `shade.webp`: how open each spot is to the room, and how much of the oculus's disc it sees. One grid for both registers.
+- `bounce-day.webp`, `bounce-night.webp`: by day what comes off the sun's disc on the paving, in at the south door and from the
+  picture lamps; after hours what comes off the lit bays, the windows, the lamps and the foot line. `sources()` in the script says
+  where each shines, in what colour and how strongly.
+
+The grids wrap the ring from 10.4 m out to the bays' backs, up to 10.4 m, closest set at the wall's face. Every `rig.stone` reads them
+a hand's breadth off its face: the openness dims the hemisphere, the environment and the foot line's glow, the oculus's share is laid
+over the sky light's shadow, the bounce is added on the side that faces it. `soften()` gives the bronze and the lintels' labels the same.
+`light.soft` in `palette.js` sets how strongly (`back` is over the peak the script prints for each bounce: when a new bake moves the peak,
+move `back` with it), and how far the sky's light leans to the side away from the sun, so one side of the
+room is lit and the other shaded. **Run the bake again when a wall, a cornice, the gallery, a station's large pieces or the sun's hour
+change**. `node scripts/bake-room-light.mjs --check` says whether they still fit: it stands the room in the bake's cells and holds what fills them
+against what the last bake saw (`shade.fit.json`), and exits 1 when the room has moved (a bracket that should throw no shade and does is
+enough). It needs the dev server and a graphics card, so it is not in the build: run it with the room's other checks. Mouldings under 8 cm are not in them; their shade is the vertex
+shade's and the shadow map's. The floor and the dome do not read them.
+
+By day the pool on the paving has a beam of its own (`light.beam`), a narrow cone from far up the sun's way: the town takes its
+sunlight from the room's sun (`village/material.js`), so that cannot be raised for the room alone.
+
+**The glow** is laid on as a screen, under a ceiling, and the card's aura fades to nothing for an eye within 1.4 m of the card.
+
+`node scripts/shoot-room.mjs <dir>` takes nineteen stands in each register, with draw calls and triangles, for a person to judge.
+
 ## Sign textures and memory
 
 Every word in the room is a canvas texture, so the canvases are most of the room's memory: about
@@ -669,19 +1074,19 @@ Last measured values, by the orchestrator on the final production build (`implem
 |---|---|---|
 | Initial JS growth over master | 4 kB gzip | +3.1 kB (140,532 B against 137,395 B) |
 | CSS growth over master | 12 kB | +11.1 kB raw (main CSS 119,418 B) |
-| World chunks (three, engine, stations, loader, walk) | 270 kB gzip (raised from 260 kB on 2026-12-20 for the relit room; not checked by the build) | 264.6 kB (264,610 B by gzip, 2026-12-20: three 154,374, engine and stations 84,091, loader 13,551, walk 12,594) |
+| World chunks (three, engine, stations, loader, walk) | 290 kB gzip (raised from 270 kB on 2026-12-23 for the room's third round, on the owner's word that more may be spent; from 260 kB on 2026-12-20 for the relit room; not checked by the build) | 278.3 kB (278,348 B by gzip -9, 2026-12-23, the four lanes merged: three 153,751, engine and stations 106,886, loader 3,919, walk 13,792); the room's lazy chunks beside them: paving 13,903, openings 2,641 |
 | Night frame, document mode | 16.7 ms p95, under 400 draw calls | **missed by 0.1 ms**: frame interval p95 16.8 ms (median 8.3); render with a forced GPU sync p95 20.1 ms; at most 235 draw calls. It holds 60 fps and drops some 120 Hz frames. |
 | Day frame | 16.7 ms p95 | frame interval p95 9.5 ms, render p95 8.8 ms; at most 212 draw calls |
 | Walk mode frame | 16.7 ms p95 | p95 9.0 to 9.9 ms walking, dragging and gliding; one long task of 119 ms at entry |
-| One prop | 300 kB, 12,000 triangles | largest now `table.glb`, 121,484 B (measured 2026-12-17 after the vitrine, bench and vault props were removed; triangles not recounted) |
-| All props | 2.5 MB, 90,000 triangles | 4 GLBs, 364,976 B on disk (2026-12-17, after seven unused props were removed; triangles not recounted) |
+| One prop | 300 kB, 12,000 triangles | largest file `openings.glb`, 232.0 kB on disk, 8,450 triangles; most triangles `scale.glb`, 11,560 (2026-12-23) |
+| All props | 2.5 MB, 120,000 triangles (raised from 90,000 on 2026-12-23 for the room's third round) | 16 GLBs, 1,304 kB on disk, 91,465 triangles (2026-12-23: the furniture's twelve and `frame.glb`; the room's `order.glb`, `openings.glb` and `fittings.glb`, 101, 75 and 74 kB gzipped) |
 | Stills | 250 kB each | 88 to 128 kB (re-rendered 2026-12-20) |
 | Memory, room live, all browser processes | master + 600 MB | **missed by about 50 MB**: master 446 MB, the room 1,098 MB at rest (+652 MB). After a scroll, 1,211 MB; master grows too (Chrome's tile cache), so like for like the room is +620 to +700 MB. Before Phase 5: 3,697 MB. |
 | Idle | no frames without input, apart from the breath at 12 fps or less | the breath at 10 fps, night and day |
 
 **Memory, where it goes** (night, at rest):
 - GL textures and render targets: 296 MB. About 217 MB of that is the station faces and the
-  frieze, 43 MB the floor, 16 MB the two spot shadows, and the rest the bloom chain, the glow
+  frieze, 21 MB the floor (its mask of lines; 43 before its stone was worked out in the shader), 16 MB the two spot shadows, 18 MB the oculus light's, and the rest the bloom chain, the glow
   target and the environment.
 - Canvas compositing: 88 MB. ANGLE, Metal and page compositing: about 130 MB, which the runtime
   lane could not reduce.
@@ -693,7 +1098,11 @@ The cuts left, measured and reverted:
 - untested: greyscale faces stored as one channel plus a tint, estimated 50 to 80 MB, which
   touches every station.
 
-The floor was accepted at the end of the run. Whether to take one of these cuts is the owner's call.
+Counted by the allocation calls (2026-12-23, 1440 x 900 at 2x), the new stone, floor and light add 5.9 MB in either register: 280.3 to
+286.2 by day, 303.2 to 309.1 after hours. The soft light's three grids add 5.8 MB by their sizes (512 x 64 x 28 at two bytes, twice
+512 x 40 x 24 at four); the bounce of the register not on screen is held in that, and goes to the card only once it is drawn.
+
+The memory budget's miss was accepted at the end of the run. Whether to take one of these cuts is the owner's call.
 
 **Registers and switches.** Only the mode on screen is in memory, apart from the hold in
 [The document camera](#the-document-camera): from the moment the visitor reaches for the switch

@@ -20,6 +20,10 @@ import { createServer } from 'vite';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'world');
 const MAX_BYTES = 250 * 1024;
+// A phone is sent the portrait one, and its whole page may weigh 750,000 bytes (scripts/measure-browser.mjs): the richer
+// room took the night's to 230 kB and the page over.
+const PORTRAIT_BYTES = 200 * 1024;
+const cap = (shot) => (shot.orientation === 'portrait' ? PORTRAIT_BYTES : MAX_BYTES);
 const SHOTS = [
   { mode: 'night', orientation: 'landscape', width: 1600, height: 900 },
   { mode: 'night', orientation: 'portrait', width: 780, height: 1688 },
@@ -98,7 +102,7 @@ try {
       }
       engine.dispose();
       return { url, quality };
-    }, { mode: shot.mode, sheets: FONT_SHEETS, max: MAX_BYTES });
+    }, { mode: shot.mode, sheets: FONT_SHEETS, max: cap(shot) });
     await page.close();
     if (errors.length) {
       failed += 1;
@@ -107,7 +111,7 @@ try {
     }
     if (!result.url.startsWith('data:image/webp')) throw new Error('FAILED: the browser did not encode WebP (' + result.url.slice(0, 30) + ')');
     const bytes = Buffer.from(result.url.slice(result.url.indexOf(',') + 1), 'base64');
-    if (bytes.length > MAX_BYTES) {
+    if (bytes.length > cap(shot)) {
       failed += 1;
       console.log('FAILED: ' + shot.mode + ' ' + shot.orientation + ' is ' + bytes.length + ' bytes at the lowest quality');
       continue;

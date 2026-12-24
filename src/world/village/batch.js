@@ -1,0 +1,335 @@
+// The village's geometry, gathered: every mesh painted by its material's name and joined into a few large ones, which are drawn by the
+// piece of ground (bundle.js); a piece that the files lay many times is written out as often as it stands (lays()). A figure's parts are
+// gathered into a mesh of its own, each vertex numbered with the bone it turns with (gather()).
+//
+// A model's COLOR_0 is four numbers (world-models/town/export_site.py): the crevice shade, how much of the
+// open sky the spot sees, the piece's own tone, and a figure's bone or the way a board's grain runs. The backdrop's (world-models/village)
+// is a grey: the shade alone.
+import { GLOW, PAINT, TOWN, TUNED } from './paint.js';
+import { FINISH } from './finish.js';
+import { KIND } from './bundle.js';
+
+const FINISH_OF = {
+  tile: 'tile', tileDark: 'tile', slate: 'tile', slateCool: 'tile',
+  stucco: 'plaster', stuccoRose: 'plaster', stuccoPale: 'plaster', plaster: 'plaster', plasterCool: 'plaster', dado: 'plaster',
+  grass: 'hill', dirt: 'earth', hill: 'hill', inlay: 'inlay',
+};
+const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, room: 0.95, flame: 0.9, counter: 0.5, seal: 0.45, frond: 0.95, sprig: 0.85, blaze: 1, fall: 0.3, spray: 0.3, splash: 0.5, needle: 0.9, broad: 0.8, blade: 0.95, crown: 1, bark: 0.95 };
+const CREASE = (shade) => 1 - 0.62 * (1 - shade);                     // the baked crevice shade at full strength is soot round every window
+const TONE = 128;                                                     // COLOR_0's third byte: a piece of no tone of its own
+
+// The paint a material name stands for in a register: { color, rough, light, finish }.
+export function painter({ rig, palette, mode }) {
+  const made = new Map();
+  const read = (name) => {
+    const town = TOWN[name];
+    if (town) return [town[mode === 'day' ? 0 : 1], ROUGH[town[2]] ?? 0.88, town[mode === 'day' ? 3 : 4], FINISH[town[2]] ? town[2] : 'none'];
+    const [kind, key] = String(name).split(/-(.*)/);
+    if (kind === 'stone' && palette.stone[key]) return [palette.stone[key], key === 'floor' || key === 'inset' ? 0.8 : 0.88, 0, key === 'floor' || key === 'inset' ? 'paving' : 'stone'];
+    if (kind === 'lit' && palette.role[key]) return [palette.role[key], 0.9, 1, 'none'];
+    const spec = TUNED[mode][name] ?? (kind === 'glow' ? GLOW[mode][key] ?? GLOW.day[key] : kind === 'paint' ? PAINT[mode][key] ?? PAINT.day[key] : null);
+    return spec ? [...spec, FINISH_OF[key] ?? 'none'] : [palette.stone.massing, 0.9, 0, 'stone'];
+  };
+  return (name) => {
+    if (!made.has(name)) {
+      const [css, rough, light, finish] = read(name);
+      made.set(name, { color: rig.color(css), rough: Math.round(rough * 255), light: Math.min(255, Math.round(light * 60)), finish: FINISH[finish] });
+    }
+    return made.get(name);
+  };
+}
+
+// The town's index lists are stored as the steps between their numbers (export_site.py, STEPS): turned back
+// into numbers, once, in place.
+export function unstep(model) {
+  if (model.userData.whole) return;
+  model.userData.whole = true;
+  const done = new Set();
+  model.traverse((o) => {
+    const index = o.geometry?.index;
+    if (!index || done.has(index)) return;
+    done.add(index);
+    const a = index.array;
+    let at = 0;
+    for (let i = 0; i < a.length; i += 1) {
+      at += (a[i] & 1) ? -((a[i] + 1) >> 1) : a[i] >> 1;
+      a[i] = at;                                                      // a Uint16Array: modulo 65536
+      at = a[i];
+    }
+  });
+}
+
+// A mesh as several over the same points, by where each triangle's middle is: { key: mesh }. to(x, z) names the key.
+export function divide({ THREE }, mesh, to) {
+  const { index, attributes } = mesh.geometry;
+  const by = new Map();
+  const v = new THREE.Vector3();
+  const mid = new THREE.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    mid.set(0, 0, 0);
+    for (let k = 0; k < 3; k += 1) mid.add(v.fromBufferAttribute(attributes.position, index.getX(i + k)));
+    mid.divideScalar(3).applyMatrix4(mesh.matrixWorld);
+    const key = to(mid.x, mid.z);
+    if (!by.has(key)) by.set(key, []);
+    by.get(key).push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+  }
+  return [...by].map(([key, list]) => {
+    const g = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, a);
+    g.setIndex(list);
+    return [key, new THREE.Mesh(g, mesh.material)];
+  });
+}
+
+// A mesh of the backdrop's with its facets smoothed over: every corner at one place takes the sum of the faces that meet there.
+export function smoothed({ THREE }, mesh) {
+  const g = (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone());
+  const { position } = g.attributes;
+  const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+  const at = new Map();
+  const keys = [];
+  for (let i = 0; i < position.count; i += 3) {
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, i + k).multiply(mesh.scale));
+    const three = [a, b, c].map((v) => Math.round(v.x * 20) + ',' + Math.round(v.y * 20) + ',' + Math.round(v.z * 20));
+    const n = b.sub(a).cross(c.sub(a));                               // as long as the face is large: a sliver counts for little
+    for (const key of three) {
+      keys.push(key);
+      at.set(key, (at.get(key) ?? new THREE.Vector3()).add(n));
+    }
+  }
+  const N = new Float32Array(position.count * 3);
+  keys.forEach((key, i) => b.copy(at.get(key)).normalize().toArray(N, i * 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  return new THREE.Mesh(g, mesh.material);
+}
+
+export function gather({ THREE }) {
+  const pieces = [];
+  let verts = 0;
+  let count = 0;
+  const v = new THREE.Vector3();
+  const flat = new THREE.Matrix4();
+  return {
+    // One mesh, placed by matrix, in a paint (painter()).
+    add(mesh, matrix, paint) {
+      const { position, normal, color } = mesh.geometry.attributes;
+      const index = mesh.geometry.index;
+      pieces.push({ position, normal, color, index, matrix: matrix.clone(), paint });
+      verts += position.count;
+      count += index ? index.count : position.count;
+    },
+    build() {
+      const P = new Float32Array(verts * 3);
+      const N = new Int8Array(verts * 4);
+      const C = new Float32Array(verts * 3);
+      const A = new Uint8Array(verts * 4);
+      const K = new Uint8Array(verts * 4);
+      const I = verts > 65535 ? new Uint32Array(count) : new Uint16Array(count);
+      let o = 0;
+      let e = 0;
+      for (const { position, normal, color, index, matrix, paint } of pieces) {
+        flat.copy(matrix).invert().transpose();                      // normals under a matrix that also scales
+        const four = color?.itemSize === 4;
+        for (let i = 0; i < position.count; i += 1) {
+          const k = o + i;
+          v.fromBufferAttribute(position, i).applyMatrix4(matrix).toArray(P, k * 3);
+          v.fromBufferAttribute(normal, i).transformDirection(flat);
+          N[k * 4] = v.x * 127;
+          N[k * 4 + 1] = v.y * 127;
+          N[k * 4 + 2] = v.z * 127;
+          let shade = 1;
+          let sky = 1;
+          if (color && paint.light < 60) {                           // a light has no shade
+            if (four) {
+              shade = CREASE(color.getX(i)) * (color.getZ(i) * 255) / TONE;
+              sky = color.getY(i);
+            } else shade = 1 - 0.68 * (1 - color.getX(i));
+          }
+          C[k * 3] = paint.color.r * shade;
+          C[k * 3 + 1] = paint.color.g * shade;
+          C[k * 3 + 2] = paint.color.b * shade;
+          A[k * 4] = paint.rough;
+          A[k * 4 + 1] = paint.light;
+          A[k * 4 + 2] = paint.finish;
+          A[k * 4 + 3] = sky * 255;
+          K[k * 4] = color ? Math.round(color.getW(i) * 255) : 0;
+        }
+        const n = index ? index.count : position.count;
+        for (let i = 0; i < n; i += 1) I[e + i] = o + (index ? index.getX(i) : i);
+        o += position.count;
+        e += n;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
+      g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+      g.setAttribute('vlAux', new THREE.BufferAttribute(A, 4));
+      g.setAttribute('vlPart', new THREE.BufferAttribute(K, 4));
+      g.setIndex(new THREE.BufferAttribute(I, 1));
+      g.computeBoundingSphere();
+      return g;
+    },
+  };
+}
+
+// The pieces a model file lays more than once: its part-<key> meshes and its lay-<n> points, one point an
+// instance. Each is written out into its group's pile (index.js), a leaf's or a blade's card into the cards'. A piece laid often keeps what the
+// shader is to know of it, its place on itself and a number of its own (finish.js, vVlOwn); one laid a few times is as the wall it stands by.
+const ENOUGH = { times: 24, triangles: 1400 };
+const CUT = new Set(['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'].map((k) => FINISH[k]));
+const OWN = new Set(['tile', 'slate', 'basalt', 'slab'].map((k) => FINISH[k]));
+const SOFT = new Set(['blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]));      // fire and falling water: laid over what is behind them
+// A tree's leaves are one mesh of cards (flora.py, Leafage; userData.sown), written out tree by tree in a material that knows each card by
+// its corners. Of other cards (scrub, pots, grass) the file has a third or so: each is laid again here, turned about its own stalk and set
+// a little aside, which costs a visitor nothing to fetch. [turn, aside along x and z, up, size], in the card's own size.
+const AGAIN = [[2.1, 0.22, 0.13, 0.05, 0.92], [4.0, -0.17, -0.21, -0.12, 0.84], [5.3, 0.06, -0.26, -0.24, 0.94]];
+const TWICE = new Map([['frond', 3], ['needle', 3], ['sprig', 3], ['broad', 3], ['blade', 2], ['crown', 1]].map(([k, n]) => [FINISH[k], n]));
+// A tree's leaves the same way: each card of its mesh is laid again beside itself, [turn, aside, out, up, size], where the crown is
+// open enough to need it.
+const THICK = new Map([['frond', 1], ['needle', 2], ['sprig', 2]].map(([k, n]) => [FINISH[k], n]));
+const BESIDE = [[1.25, 0.34, -0.10, 0.16, 0.94], [-1.05, -0.36, -0.16, -0.14, 1.02]];
+// What bundle.js tree() takes: C a corner's shade, side of its card and open sky, K how far up its card it is and the card's number. The cards are
+// in an order of no meaning, every card once before any again, so any first part of them is a thinner crown.
+function leaves({ THREE }, mesh, more) {
+  const { position, normal, color } = mesh.geometry.attributes;
+  const cards = position.count / 4;                                   // export_site.py writes a card's corners together, round it from its foot
+  const n = cards * 4 * (1 + more);
+  const out = { n, P: new Float32Array(n * 3), N: new Float32Array(n * 3), C: new Float32Array(n * 4), K: new Float32Array(n * 2), I: new Uint32Array(cards * 6 * (1 + more)), once: cards * 6 };
+  const p = [0, 1, 2, 3].map(() => new THREE.Vector3());
+  const [foot, up, side, away, q] = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
+  let stride = Math.max(1, Math.round(cards * 0.618));
+  const shares = (a, b) => (b ? shares(b, a % b) : a);
+  while (shares(stride, cards) !== 1) stride += 1;
+  let v = 0;
+  for (let k = 0; k <= more; k += 1) for (let at = 0; at < cards; at += 1) {
+    const c = (at * stride) % cards;
+    p.forEach((a, j) => a.fromBufferAttribute(position, c * 4 + j).applyMatrix4(mesh.matrixWorld));
+    foot.addVectors(p[0], p[1]).multiplyScalar(0.5);
+    up.addVectors(p[2], p[3]).multiplyScalar(0.5).sub(foot);
+    side.subVectors(p[1], p[0]).multiplyScalar(0.5);
+    away.crossVectors(up, side).multiplyScalar(1 / up.length());
+    const [turn, aside, off, high, size] = k ? BESIDE[k - 1] : [0, 0, 0, 0, 1];
+    out.I.set([v, v + 1, v + 2, v, v + 2, v + 3], (v / 4) * 6);
+    for (let j = 0; j < 4; j += 1, v += 1) {
+      const i = c * 4 + j;
+      const right = j === 1 || j === 2;
+      const s = (right ? size : -size);
+      q.copy(foot).addScaledVector(side, 2 * aside + s * Math.cos(turn)).addScaledVector(away, 2 * off + s * Math.sin(turn)).addScaledVector(up, high + (j > 1 ? size : 0)).toArray(out.P, v * 3);
+      out.N.set([normal.getX(i), normal.getY(i), normal.getZ(i)], v * 3);
+      out.C.set([color.getX(i) * color.getZ(i), right ? 1 : 0, 0, color.getY(i)], v * 4);        // its shade, times half its tone (128 is none)
+      out.K.set([j > 1 ? 1 : 0, ((((Math.round(color.getW(i) * 255) >> 2) + 23 * k) % 64) * 4) / 255], v * 2);
+    }
+  }
+  return out;
+}
+
+// A laid piece in its own size.
+function seated({ THREE }, mesh) {
+  const g = mesh.geometry.clone();
+  const { position } = mesh.geometry.attributes;
+  const P = new Float32Array(position.count * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < position.count; i += 1) v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray(P, i * 3);
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  return { geometry: g };
+}
+// From afar (sight.js) a house's small things are not worth their triangles. A laid piece no thicker than FINE is drawn near by alone, and one
+// that is much like a box (a shutter, a bracket, a jar) has its box drawn for it from there on.
+const FINE = 0.12;
+const BOXY = { most: 1.5, least: 40, full: 0.6 };                     // metres, triangles, and how much of its box's surface its own must be
+const WHOLE = /^(until-.*|porch|middle|drum.*)$/;                            // the Workshop's front and the fountain are looked at from everywhere
+function boxFor({ THREE }, mesh) {
+  const { position, color } = mesh.geometry.attributes;
+  const { index } = mesh.geometry;
+  mesh.geometry.computeBoundingBox();
+  const size = mesh.geometry.boundingBox.getSize(new THREE.Vector3());
+  const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+  let area = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, index.getX(i + k)));
+    area += b.sub(a).cross(c.sub(a)).length() / 2;
+  }
+  if (index.count / 3 < BOXY.least || area < BOXY.full * 2 * (size.x * size.y + size.y * size.z + size.z * size.x)) return null;
+  const g = new THREE.BoxGeometry(size.x, size.y, size.z);
+  const mid = mesh.geometry.boundingBox.getCenter(new THREE.Vector3());
+  g.translate(mid.x, mid.y, mid.z);
+  let shade = 0;
+  for (let i = 0; i < color.count; i += 1) shade += color.getX(i) / color.count;
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(24 * 4).map((_, i) => (i % 4 === 0 ? shade : i % 4 === 2 ? TONE / 255 : 1)), 4));
+  return new THREE.Mesh(g);
+}
+
+// pile(sort, group): where a group's 'solid' pieces go, its 'cards' (leaves and grass) and its 'soft' (fire and falling water). apart(group): the groups that
+// count together for how often a piece is laid have one name here.
+export function lays(ctx, model, paint, pile, apart) {
+  const { THREE } = ctx;
+  const of = new Map();
+  for (const o of model.children) if (o.name.startsWith('part-')) of.set(o.name.slice(5), { mesh: o, uses: [] });
+  for (const o of model.children) if (o.name.startsWith('lay-')) of.get(o.userData.part)?.uses.push(o);
+  const M = new THREE.Matrix4();
+  const at = new THREE.Matrix4();
+  const read = ({ position, _x: x, _y: y, _z: z }, i) => M.set(
+    x.getX(i), y.getX(i), z.getX(i), position.getX(i),
+    x.getY(i), y.getY(i), z.getY(i), position.getY(i),
+    x.getZ(i), y.getZ(i), z.getZ(i), position.getZ(i), 0, 0, 0, 1);
+  const own = (color, i) => ({ shade: color.getX(i), sky: color.getY(i), tone: (color.getZ(i) * 255) / TONE });
+  // One shade for a whole paving stone would darken it to its edges under a table's leg or a jar.
+  const open = (o, finish) => (finish === FINISH.slab ? { ...o, shade: Math.max(o.shade, 0.86), sky: Math.max(o.sky, 0.8) } : o);
+  const count = (uses) => uses.reduce((n, u) => n + u.geometry.attributes.position.count, 0);
+  for (const { mesh, uses } of of.values()) {
+    mesh.updateMatrixWorld(true);
+    const tris = mesh.geometry.index.count / 3;
+    const all = count(uses);
+    const by = new Map();                                             // one card shape serves leaves and water alike, one shape several groups
+    for (const u of uses) {
+      const { finish } = paint(u.material.name);
+      const key = finish + '|' + u.userData.group;
+      by.set(key, [...(by.get(key) ?? []), u]);
+    }
+    let like = null;
+    let own_ = null;
+    const grown = new Map();
+    for (const some of by.values()) {
+      const { finish } = paint(some[0].material.name);
+      const group = some[0].userData.group;
+      if (mesh.userData.sown === true) {
+        const more = THICK.get(paint(uses[0].material.name).finish) ?? 0;      // a mesh is thickened once, for whatever is laid of it first
+        if (!grown.has(more)) grown.set(more, leaves(ctx, mesh, more));
+        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('cards', group).tree(grown.get(more), read(u.geometry.attributes, i), paint(u.material.name), own(u.geometry.attributes.color, i));
+        continue;
+      }
+      if (SOFT.has(finish)) {
+        own_ ??= seated(ctx, mesh);
+        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('soft', group).add(own_, read(u.geometry.attributes, i), paint(u.material.name), { laid: own(u.geometry.attributes.color, i), own: true, card: finish === FINISH.spray ? undefined : 0 });      // a rope of water is round
+        continue;
+      }
+      if (CUT.has(finish)) {
+        own_ ??= seated(ctx, mesh);
+        const again = [null, ...AGAIN.slice(0, TWICE.get(finish)).map(([turn, x, z, y, s]) => new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(s, s, s)).setPosition(x, y, z))];
+        for (const [card, turned] of again.entries()) for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) {
+          read(u.geometry.attributes, i);
+          pile('cards', group).add(own_, turned ? at.multiplyMatrices(M, turned) : M, paint(u.material.name), { laid: own(u.geometry.attributes.color, i), own: true, card, vast: finish === FINISH.crown });
+        }
+        continue;
+      }
+      const often = OWN.has(finish) ? all : count(uses.filter((u) => apart(u.userData.group) === apart(group) && !CUT.has(paint(u.material.name).finish) && !SOFT.has(paint(u.material.name).finish)));      // the first are painted by the piece (finish.js): one that is laid often stays a piece in every group
+      if (often >= ENOUGH.times && (often * tris >= ENOUGH.triangles || finish === FINISH.basalt)) {
+        own_ ??= seated(ctx, mesh);
+        const kind = finish === FINISH.tile || finish === FINISH.slate ? KIND.near : KIND.all;      // a roof's covering lies on its slopes in one paint
+        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('solid', group).add(own_, read(u.geometry.attributes, i), paint(u.material.name), { laid: open(own(u.geometry.attributes.color, i), finish), own: true, kind });
+        continue;
+      }
+      mesh.geometry.computeBoundingBox();
+      const [wide, thick] = mesh.geometry.boundingBox.getSize(new THREE.Vector3()).multiply(mesh.scale).toArray().sort((p, q) => q - p);    // its second side: a slat is as fine as it is narrow
+      const whole = WHOLE.test(group);
+      for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) {
+        const scale = read(u.geometry.attributes, i).getMaxScaleOnAxis();
+        const box = !whole && wide * scale < BOXY.most ? (like ??= boxFor({ THREE }, mesh) ?? 'none') : null;
+        const laid = open(own(u.geometry.attributes.color, i), finish);
+        at.multiplyMatrices(M, mesh.matrixWorld);
+        if (box?.isMesh) pile('solid', group).add(box, at, paint(u.material.name), { laid, kind: KIND.far });
+        pile('solid', group).add(mesh, at, paint(u.material.name), { laid, kind: !whole && (box?.isMesh || thick * scale < FINE) ? KIND.near : KIND.all });
+      }
+    }
+  }
+}

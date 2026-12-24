@@ -2,7 +2,8 @@
 import { chromium, expect } from '@playwright/test';
 import process from 'node:process';
 
-const browser = await chromium.launch();
+// The flags the other checks use: without them a headless Chromium has no graphics card the room will take, and the walk button never shows.
+const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];

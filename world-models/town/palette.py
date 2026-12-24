@@ -1,0 +1,134 @@
+# The town's materials: every key a model may use, with what each register paints it.
+#
+# The room's rule stands (world-models/README.md): stone-<key> is a matte surface the register
+# re-tints at load, lit-<key> a self-lit one. A lit key may be unlit in one register: the line in
+# the paving is bronze by day and light after hours, and it is one material.
+#
+#   key: (day colour, night colour, finish, day glow, night glow)
+#
+# finish picks how the boards shade it (stage.py) and nothing else; the site paints by key alone.
+# Glow is emission strength in the boards; 0 is unlit. The same table is written out as
+# town-palette.json for src/world/palette.js to take in.
+
+TOWN = {
+    # Masonry: the shell. The night tones are the room's night stone, a little lifted.
+    'stone-travertine':   ('#e6dcc6', '#55546c', 'stone', 0, 0),
+    'stone-marble':       ('#f1ece0', '#646380', 'stone', 0, 0),
+    'stone-tufa':         ('#cdbf9f', '#454458', 'stone', 0, 0),      # wall cores, the aqueduct, the town wall
+    'stone-brick':        ('#c98d63', '#4c4152', 'brick', 0, 0),      # relieving arches, the rotunda's drum bands
+    'stone-granite':      ('#b9b2a8', '#4e4d66', 'stone', 0, 0),      # the portico's shafts
+    'stone-lead':         ('#aeb0ac', '#484a62', 'metal', 0, 0),      # the dome's sheets
+    'stone-plaster':      ('#efe5cf', '#5d5a70', 'plaster', 0, 0),
+    'stone-plaster-ochre': ('#e6c486', '#686074', 'plaster', 0, 0),
+    'stone-plaster-rose': ('#dfa487', '#6a5a6c', 'plaster', 0, 0),
+    'stone-dado':         ('#a23c26', '#57394a', 'plaster', 0, 0),    # the red band at the foot of a Roman wall
+    'stone-paving':       ('#d0c4a9', '#3d3d55', 'stone', 0, 0),
+    'stone-paving-inset': ('#bcad8c', '#34344c', 'stone', 0, 0),
+    'stone-basalt':       ('#8d8880', '#2f2f43', 'stone', 0, 0),      # the cardo's road stones
+    'stone-earth':        ('#d6c19c', '#2b2b3c', 'earth', 0, 0),
+    'stone-grass':        ('#98ad6f', '#1f2c36', 'earth', 0, 0),
+    'stone-hill':         ('#a3b57c', '#20283a', 'earth', 0, 0),
+    'stone-ashlar':       ('#d9cdb4', '#525068', 'stone', 0, 0),      # cut stone in courses: the block, the pediment's field, the stepped rings
+    'stone-drum':         ('#cfae8c', '#4e4a60', 'stone', 0, 0),      # the rotunda's wall: brick under what is left of its stucco
+    'stone-room':         ('#b79a70', '#6b5548', 'plaster', 0, 0),    # the inside of a shop, seen through its arch
+    'stone-counter':      ('#c9c0b0', '#66627a', 'stone', 0, 0),      # a food counter's face: broken pieces of coloured marble
+    'stone-dark':         ('#1e1712', '#0c0a13', 'flat', 0, 0),       # what is behind an opening
+    # The registers' dressing.
+    'stone-tile':         ('#c7603a', '#5a3c44', 'tile', 0, 0),       # day: tegula and imbrex
+    'stone-slate':        ('#4a4c5e', '#2b2c45', 'slate', 0, 0),      # night: slate courses
+    'stone-timber':       ('#74502f', '#3e2f33', 'wood', 0, 0),
+    'stone-timber-dark':  ('#40291a', '#251c24', 'wood', 0, 0),
+    'stone-infill':       ('#ece4d2', '#8d889f', 'plaster', 0, 0),    # night: the panels between the timbers
+    'stone-thatch':       ('#b99a5a', '#4a4350', 'earth', 0, 0),
+    # Metal, clay, cloth, growth, water.
+    'stone-bronze':       ('#a07a35', '#6d5c4c', 'metal', 0, 0),
+    'stone-iron':         ('#3b3b40', '#1f1f28', 'metal', 0, 0),
+    'stone-gold':         ('#e0b03a', '#c79a3a', 'metal', 0, 0),
+    'stone-clay':         ('#c06a42', '#5e4048', 'tile', 0, 0),       # amphorae, pots
+    'stone-rope':         ('#b59a6a', '#4b4450', 'cloth', 0, 0),
+    'stone-cloth-violet': ('#7447bd', '#7a44d6', 'cloth', 0, 0),      # the site's accent: awnings, banners
+    'stone-cloth-red':    ('#b03a2a', '#70283a', 'cloth', 0, 0),
+    'stone-cloth-cream':  ('#f0e9d8', '#8f8aa0', 'cloth', 0, 0),
+    'stone-cloth-blue':   ('#2f5f9a', '#2a3c78', 'cloth', 0, 0),
+    'stone-cloth-ochre':  ('#d49a2a', '#8a6a3a', 'cloth', 0, 0),
+    'stone-cloth-green':  ('#4f8a4a', '#2c5648', 'cloth', 0, 0),
+    'stone-cloth-brown':  ('#7a5536', '#4a3838', 'cloth', 0, 0),
+    'stone-cloth-teal':   ('#2f8c8c', '#237078', 'cloth', 0, 0),
+    # Cards the site's shader cuts leaves, water and fire out of (src/world/village/finish.js, CUTOUT); the boards draw them whole.
+    'stone-frond-cypress': ('#2e5a3a', '#12222a', 'leaf', 0, 0),
+    'stone-frond-pine':   ('#3d8748', '#16302e', 'leaf', 0, 0),
+    'stone-sprig-olive':  ('#8ba368', '#22323a', 'leaf', 0, 0),
+    'stone-needle-pine':  ('#3d8748', '#16302e', 'leaf', 0, 0),
+    'stone-blade-grass':  ('#8ba368', '#22323a', 'leaf', 0, 0),
+    'stone-crown-far':    ('#5f7d45', '#16222a', 'leaf', 0, 0),
+    'lit-spray':          ('#8fc0d8', '#63dfe8', 'water', 0, 1.6),
+    'lit-splash':         ('#8fc0d8', '#63dfe8', 'water', 0, 1.6),
+    'stone-sprig-box':    ('#5f8a45', '#1a2e30', 'leaf', 0, 0),
+    'lit-blaze':          ('#ff7a2e', '#ff7a2e', 'flat', 9.0, 14.0),
+    'lit-fall':           ('#8fc0d8', '#63dfe8', 'water', 0, 1.6),
+    'stone-leaf-cypress': ('#2e5a3a', '#12222a', 'leaf', 0, 0),
+    'stone-leaf-pine':    ('#3d8748', '#16302e', 'leaf', 0, 0),
+    'stone-leaf-olive':   ('#8ba368', '#22323a', 'leaf', 0, 0),
+    'stone-leaf-box':     ('#5f8a45', '#1a2e30', 'leaf', 0, 0),
+    'stone-bark':         ('#6b4b31', '#2a2028', 'wood', 0, 0),
+    'stone-bread':        ('#d9a65a', '#8a6a4a', 'cloth', 0, 0),
+    'stone-fruit-red':    ('#c8402e', '#7a2c3a', 'flat', 0, 0),
+    'stone-fruit-gold':   ('#e0a52e', '#8f6c36', 'flat', 0, 0),
+    'stone-fruit-plum':   ('#5a3a9a', '#3f2a78', 'flat', 0, 0),
+    # The cast: skin, hair, fur, feather, scale. One table for both registers' occupants.
+    'stone-skin':         ('#d9a27e', '#8a6a6c', 'flat', 0, 0),
+    'stone-skin-deep':    ('#8f5c3e', '#5a4048', 'flat', 0, 0),
+    'stone-hair':         ('#2c221c', '#17131b', 'flat', 0, 0),
+    'stone-hair-grey':    ('#9a968e', '#5a5868', 'flat', 0, 0),
+    'stone-fur-tan':      ('#c48a4e', '#8a6248', 'flat', 0, 0),
+    'stone-fur-brown':    ('#6e4a30', '#4c3632', 'flat', 0, 0),
+    'stone-fur-grey':     ('#8d8d94', '#5c5c6e', 'flat', 0, 0),
+    'stone-fur-white':    ('#efeadf', '#a5a2b8', 'flat', 0, 0),
+    'stone-fur-black':    ('#26242a', '#15141c', 'flat', 0, 0),
+    'stone-fur-fox':      ('#d0672a', '#9a4c2e', 'flat', 0, 0),
+    'stone-fur-green':    ('#6f9a4a', '#4a7a48', 'flat', 0, 0),       # frog, lizard, dragon-kin
+    'stone-scale-teal':   ('#2f8a8a', '#2a7c84', 'scale', 0, 0),      # the wyrmling and its kind
+    'stone-scale-red':    ('#8a1f24', '#7a1c28', 'scale', 0, 0),      # the great dragon
+    'stone-scale-gold':   ('#c79632', '#a87c30', 'scale', 0, 0),      # bellies, the hoard drake
+    'stone-membrane':     ('#5a1620', '#4a1424', 'cloth', 0, 0),
+    'stone-horn':         ('#e6dcc4', '#b0a8b0', 'flat', 0, 0),
+    'stone-beak':         ('#e0a030', '#b07a30', 'flat', 0, 0),
+    'stone-feather':      ('#4a3220', '#2a2026', 'flat', 0, 0),
+    'stone-eye':          ('#0e0c0c', '#0a0810', 'gloss', 0, 0),
+    # Self-lit.
+    'lit-line':           ('#a48440', '#58e2ee', 'metal', 0, 3.2),   # the commit graph: bronze inlay, then light
+    'lit-node':           ('#6fae46', '#b8fbff', 'flat', 0.6, 4.0),  # where a branch ends: green, then white
+    'lit-window':         ('#241a12', '#ffd29a', 'glass', 0, 5.5),
+    'lit-lamp':           ('#e9e2d0', '#ffe2b0', 'glass', 0, 14.0),
+    'lit-fire':           ('#ff7a2e', '#ff7a2e', 'flat', 9.0, 14.0),  # the furnace: on in both registers
+    'lit-ember':          ('#ffb060', '#ffb060', 'flat', 3.0, 6.0),
+    'lit-violet':         ('#3a3344', '#c184ff', 'flat', 0, 8.0),     # the rotunda's slits, the seal, the oculus
+    'lit-cyan':           ('#8fc7d8', '#7ff0ff', 'flat', 0, 6.0),     # mushrooms, runes, the channel
+    'lit-water':          ('#8fc0d8', '#63dfe8', 'water', 0, 1.6),
+    'lit-wisp':           ('#f4efe4', '#fff6c8', 'flat', 0, 18.0),
+    'lit-eye':            ('#0e0c0c', '#ffd24a', 'flat', 0, 10.0),    # creatures' eyes after hours
+    'lit-seal':           ('#a48440', '#efe0ff', 'metal', 0, 9.0),    # the seal in the pediment: bronze, then lit
+    'lit-beam':           ('#ffffff', '#b89cff', 'beam', 0, 0.5),     # the oculus's column, after hours only
+    'lit-magenta':        ('#b06aa0', '#ff6ad8', 'flat', 0, 6.0),
+}
+
+
+def hex_rgb(h):
+    h = h.lstrip('#')
+    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+def lin(c):
+    return tuple(((v / 12.92) if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for v in c)
+
+
+def colour(key, register):
+    day, night = TOWN[key][:2]
+    return lin(hex_rgb(night if register == 'night' else day))
+
+
+def write_json(path):
+    import json
+    out = {k: {'day': v[0], 'night': v[1], 'finish': v[2], 'glow': {'day': v[3], 'night': v[4]}} for k, v in TOWN.items()}
+    with open(path, 'w') as f:
+        json.dump(out, f, indent=1)

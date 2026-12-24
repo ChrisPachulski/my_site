@@ -1,0 +1,371 @@
+// The village's material (SPEC.md, "Engine", 5): every wall, roof, stone, tree and figure outdoors is
+// drawn by it, its paint carried on the vertices, so a district is a few draw calls. It is compiled in a few sorts, each with the finishes it
+// is for and no others (finish.js, SORTS), and once for figures, whose parts turn.
+//
+// Per vertex: color (the paint, times the model's baked shade) and vlAux (roughness 0..255, light
+// 0..255 at 60 a unit, finish, how much of the open sky the spot sees). A piece that is one of many also
+// knows its place on itself and a number of its own (vlOwn, vlSeed; bundle.js). A fragment's light is what palette.js calls lit: at 1 and over it is
+// the paint's own colour, past the tone mapping, as rig.lit draws it, so the trace, the windows and
+// the lanterns reach the bloom; under 1 it is mixed in.
+//
+// The light outdoors. The room's own lights reach these surfaces as they reach the room's; to them
+// this adds, each a uniform of the register:
+//   vlSun, vlShadow   by day the room's directional light times vlSun (at the room's strength, meant
+//                     for what comes in by the oculus, open paving burnt out); by night, when the
+//                     room has none, a moon, vlSun itself. Either is shut out by a depth map of the
+//                     still geometry, drawn once when the register is built. The room's own shadow
+//                     map neither sees the village nor is drawn for it
+//   vlSky, vlEarth    the open sky's fill, from above and off the ground
+//   vlShut            what is left of that fill where no sky is seen
+//   vlRoom            how much of the room's own fill reaches out here: its hemisphere light, its
+//                     environment (a picture of the inside of the rotunda)
+//   vlLamp            every lantern, ember and node light. The nearest few are in the engine's light pool;
+//                     each is drawn here by the same law for the part of it the pool is not carrying
+//                     (vlLamp.w of the second row), so a lantern across the piazza still lights its wall
+//                     and none goes out, or comes on, as the pool's slots change hands
+//   vlBody            the figures, as upright capsules: they darken the ground they stand on and throw a
+//                     shadow along the sun, or the moon
+// The lamps are many and each reaches a few metres, so the ground is a grid whose cells each list the
+// lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
+import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, surfaceOf } from './finish.js';
+
+export { FINISH };
+export const BODIES = 10;
+export const WELL_LIGHT = 1.85;                                      // how high over the room's floor the fountain's light is (index.js lampsOf)
+const GLOW_AT = WELL_LIGHT.toFixed(2);
+// The lamps of one stretch of ground, a district's: a grid of cells over it (grid: { x, z, step, deep }, its corner and a cell's sides). Every
+// district's is as large as every other's, and so are the lists, so one program draws them all.
+const GRID = { across: 4, down: 5 };
+export const LAMP_ROOM = { day: { most: 16, rows: 2 }, night: { most: 56, rows: 6 } };          // how many a district may have, and fours of them a cell
+export function gridOver({ x, z }) {
+  return { x: x[0], z: z[0], step: (x[1] - x[0]) / GRID.across, deep: (z[1] - z[0]) / GRID.down };
+}
+export function lampGrid(lights, grid, rows) {
+  const cells = [];
+  for (let j = 0; j < GRID.down; j += 1) {
+    for (let i = 0; i < GRID.across; i += 1) {
+      const [x0, z0] = [grid.x + i * grid.step, grid.z + j * grid.deep];
+      // The outermost cells run on for ever: a spot past the grid reads its nearest.
+      const [ax, bx] = [i ? x0 : -Infinity, i < GRID.across - 1 ? x0 + grid.step : Infinity];
+      const [az, bz] = [j ? z0 : -Infinity, j < GRID.down - 1 ? z0 + grid.deep : Infinity];
+      cells.push(lights.map((l, n) => [n, Math.hypot(l.pos.x - Math.min(bx, Math.max(ax, l.pos.x)), l.pos.z - Math.min(bz, Math.max(az, l.pos.z))) < l.distance]).filter(([, near]) => near).map(([n]) => n));
+    }
+  }
+  const out = new Float32Array(cells.length * rows * 4).fill(-1);
+  cells.forEach((c, i) => out.set(c.slice(0, rows * 4), i * rows * 4));
+  return out;
+}
+export const PARTS = 32;
+// Light on a surface by night: where it starts to bend, and the most it gains over that, for grey and
+// for full colour. Colour is held lower: it is what the bloom takes (glow.js).
+const BEND = { knee: [0.42, 0.16], over: [0.5, 0.16] };
+
+const RULE = `
+float vlRule(float v, float w) { float e = fwidth(v) * 1.2; return (1.0 - smoothstep(w, w + e, abs(fract(v + 0.5) - 0.5))) * (1.0 - smoothstep(0.15, 0.5, e)); }`;
+const NOISE = `
+float vlHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vlNoise(vec3 x) {
+  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(vlHash(i), vlHash(i + vec3(1, 0, 0)), f.x), mix(vlHash(i + vec3(0, 1, 0)), vlHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(vlHash(i + vec3(0, 0, 1)), vlHash(i + vec3(1, 0, 1)), f.x), mix(vlHash(i + vec3(0, 1, 1)), vlHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}`;
+
+// A figure's own finish: plain, as the character sheets that will replace it want. Everything that stands still
+// has finish.js.
+const FINISHES = `
+{
+  float kind = floor(vVl.z + 0.5);
+  vec3 q = vVlPos;
+  float px = length(fwidth(q));
+  vec3 wn = normalize(vVlNormal);
+  float k = 1.0;
+  if (kind == 1.0) k += 0.10 * (vlNoise(q * vec3(0.9, 6.5, 0.9)) - 0.5) * (1.0 - smoothstep(0.1, 0.6, px));
+  else if (kind == 2.0) k += 0.10 * (vlNoise(q * 0.8) - 0.5) + 0.05 * (vlNoise(q * 5.0) - 0.5) * (1.0 - smoothstep(0.06, 0.3, px));
+  else if (kind == 3.0) {
+    float along = dot(q.xz, normalize(vec2(-wn.z, wn.x) + vec2(1e-5, 0.0)));
+    k -= 0.20 * vlRule(q.y / 0.26, 0.07) + 0.12 * vlRule(along / 0.34, 0.10);
+    k += 0.14 * (vlHash(vec3(floor(along / 0.34 + 0.5), floor(q.y / 0.26 + 0.5), 3.0)) - 0.5) * (1.0 - smoothstep(0.08, 0.35, px));
+  } else if (kind == 4.0 && wn.y > 0.7) {
+    vec2 slab = q.xz / vec2(2.0, 1.5);
+    slab.x += 0.5 * mod(floor(slab.y), 2.0);
+    k += 0.07 * (vlHash(vec3(floor(slab), 7.0)) - 0.5) * (1.0 - smoothstep(0.3, 1.2, px));
+    k -= 0.13 * max(vlRule(slab.x, 0.006), vlRule(slab.y, 0.008));
+    k += 0.06 * (vlNoise(q * vec3(3.0)) - 0.5) * (1.0 - smoothstep(0.1, 0.4, px));
+  } else if (kind == 5.0) k += 0.16 * (vlNoise(q * 0.35) - 0.5) + 0.10 * (vlNoise(q * 1.7) - 0.5) * (1.0 - smoothstep(0.2, 0.9, px));
+  else if (kind == 6.0) k += 0.22 * (vlNoise(q * vec3(4.0, 4.0, 4.0) + vec3(0.0, 0.0, q.y * 9.0)) - 0.5) * (1.0 - smoothstep(0.05, 0.25, px));
+  else if (kind == 7.0) k += 0.5 * (vlNoise(q * 1.3) - 0.5) + 0.35 * (vlNoise(q * 5.0) - 0.5) * (1.0 - smoothstep(0.08, 0.4, px));
+  else if (kind == 8.0) k += 0.18 * (vlNoise(q * vec3(3.0, 1.0, 3.0)) - 0.4) * (1.0 - smoothstep(0.1, 0.6, px));
+  diffuseColor.rgb *= k;
+}`;
+
+const BODY_AO = `
+#ifndef VL_PARTS
+if (vVlPos.y < 1.6) for (int i = 0; i < VL_BODIES; i++) {
+  vec4 b = vlBody[i];
+  if (b.w <= 0.0) continue;
+  float r = vlBodyR[i];
+  float d = length(vVlPos.xz - b.xz) / r;
+  float up = (vVlPos.y - b.y) / (r * 2.0);
+  if (up > -0.3 && up < 1.0 && d < 3.0) diffuseColor.rgb *= 1.0 - 0.62 * exp(-d * d * 0.9) * (1.0 - max(up, 0.0));
+}
+#endif`;
+
+const SUN = `
+uniform highp sampler2DShadow vlShadow;
+uniform mat4 vlShadowM;
+uniform float vlTexel;
+uniform vec3 vlSun;
+uniform vec3 vlSunDir;
+// The still geometry's shadow: sixteen texels weighted as a tent three wide, so an edge is soft by its own
+// width and never stepped. The card compares and blends four texels a read, so it is four reads.
+float vlShade(vec3 n) {
+  #ifdef VL_CUT
+  vec3 s = (vlShadowM * vec4(vVlPos + n * (vVl.z > 63.5 ? 0.40 : 0.07), 1.0)).xyz;            // a tree's: over the leaves about it, which cast as whole cards
+  #else
+  vec3 s = (vlShadowM * vec4(vVlPos + n * 0.07, 1.0)).xyz;
+  #endif
+  float lit = 1.0;
+  if (all(greaterThan(s.xy, vec2(0.004))) && all(lessThan(s.xy, vec2(0.996))) && s.z < 1.0) {
+    vec2 g = s.xy / vlTexel - 0.5;
+    vec2 f = fract(g);
+    vec2 base = (floor(g) + 0.5) * vlTexel;
+    vec2 w0 = 3.0 - 2.0 * f; vec2 w1 = 1.0 + 2.0 * f;
+    vec4 at = vec4(base + ((2.0 - f) / w0 - 1.0) * vlTexel, base + (f / w1 + 1.0) * vlTexel);
+    float z = s.z - 0.0006;
+    lit = (w0.x * w0.y * texture(vlShadow, vec3(at.xy, z)) + w1.x * w0.y * texture(vlShadow, vec3(at.zy, z))
+      + w0.x * w1.y * texture(vlShadow, vec3(at.xw, z)) + w1.x * w1.y * texture(vlShadow, vec3(at.zw, z))) / 16.0;
+  }
+  #ifndef VL_PARTS
+  if (vVlPos.y > 3.4) return lit;                                    // over every head
+  vec2 h = vlSunDir.xz;
+  float hh = dot(h, h);
+  for (int i = 0; i < VL_BODIES; i++) {
+    vec4 b = vlBody[i];
+    if (b.w <= 0.0) continue;
+    float t = max(0.0, dot(b.xz - vVlPos.xz, h) / hh);
+    vec3 at = vVlPos + vlSunDir * t;
+    float r = vlBodyR[i];
+    float over = max(0.0, max(b.y + r * 0.5 - at.y, at.y - (b.y + b.w - r))) * 0.75;
+    lit *= smoothstep(r * 0.62, r * (1.05 + 0.12 * t), length(vec2(length(at.xz - b.xz), over)));
+  }
+  #endif
+  return lit;
+}`;
+
+const LAMPS = `
+// The fountain's light is over its pool, and the basin's wall keeps it in: down the outside of the wall none of it, and out over the paving less the
+// lower the spot; what the lit water of the spouts gives there is what is left.
+const vec3 VL_WELL = vec3(0.0, ${GLOW_AT}, 55.0);
+float vlOver(vec3 p) {
+  vec2 w = p.xz - VL_WELL.xz; float r = length(w);
+  if (r < 3.42 || r > 13.0 || p.y > 0.9) return 1.0;
+  float rim = VL_WELL.y + (p.y - VL_WELL.y) * (3.50 / r);
+  return mix(smoothstep(4.0, 4.9, r) * 0.34, 1.0, smoothstep(0.62, 0.86, rim));
+}
+vec3 vlPale(vec3 c) { return mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 0.75); }
+#if VL_LAMPS > 0
+vec3 vlLamps(vec3 n) {
+  vec3 sum = vec3(0.0);
+  vec2 cell = clamp(floor((vVlPos.xz - vlGrid.xy) / vlGrid.zw), vec2(0.0), vec2(${GRID.across - 1}.0, ${GRID.down - 1}.0));
+  int from = int(cell.x + cell.y * ${GRID.across}.0 + 0.5) * VL_ROWS;
+  if (vlCell[from].x < 0.0) return sum;
+  for (int k = 0; k < VL_ROWS * 4; k++) {
+    vec4 four = vlCell[from + (k >> 2)]; int j = k & 3;
+    float id = j == 0 ? four.x : j == 1 ? four.y : j == 2 ? four.z : four.w;
+    if (id < 0.0) break;
+    vec4 p = vlLampAt[int(id + 0.5)];
+    vec4 c = vlLampOf[int(id + 0.5)];
+    vec3 to = p.xyz - vVlPos;
+    float d2 = dot(to, to);
+    if (c.w <= 0.0 || d2 > p.w * p.w) continue;
+    float cut = d2 / (p.w * p.w);
+    cut = clamp(1.0 - cut * cut, 0.0, 1.0);
+    sum += c.rgb * (c.w * cut * cut / max(d2, 0.01) * max(dot(n, to) / sqrt(d2), 0.0)) * (distance(p.xyz, VL_WELL) < 0.2 ? vlOver(vVlPos) : 1.0);
+  }
+  return sum;
+}
+#endif`;
+
+const PORCH = 34;                                                    // metres from the room's middle that its spot lights are asked for
+const need = (source, find, put) => {
+  if (!source.includes(find)) throw new Error('village/material.js: three no longer has ' + JSON.stringify(find));
+  return source.replace(find, () => put);
+};
+
+// uniforms: the register's (index.js makes them); o.parts: a figure's own turned parts (figures.js);
+// o.sort: which finishes it has (finish.js, SORTS): 'wall', 'floor' or 'stone'; 'cards', which leaves are cut out of; or 'soft', fire and falling water, laid over
+// what is behind them (finish.js, CUTOUT).
+// o.smooth: the canvas has samples to smooth a cut edge with.
+export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o } = {}) {
+  const [cut, soft, wet] = [sort === 'cards', sort === 'soft', sort === 'floor' || sort === 'stone'];      // wet: some of it mirrors
+  const day = mode === 'day';
+  const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : uniforms;
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || cut || soft ? THREE.DoubleSide : THREE.FrontSide });
+  m.name = o.parts ? 'village-figure' : cut ? 'village-cut' : soft ? 'village-soft' : 'village';
+  // three's CustomBlending (100 is Add): the canvas keeps its own alpha, which the page would show through.
+  if (cut && o.smooth) Object.assign(m, { alphaToCoverage: true, blending: 5, blendEquation: 100, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 });
+  if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
+  m.userData.uniforms = own;
+  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
+  m.customProgramCacheKey = () => 'village-20';                       // the defines are in three's own key
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, own);
+    // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
+    let v = (o.parts ? '' : '#undef USE_BATCHING\n') + shader.vertexShader;
+    v = need(v, '#include <common>', `#include <common>
+attribute vec4 vlAux;
+#ifndef VL_PARTS
+attribute vec4 vlOwn; attribute vec4 vlSeed;                           // a corner's place on its piece or its card (bundle.js)
+varying vec4 vVlOwn; varying vec2 vVlSeed;
+#endif
+varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
+#ifdef VL_PARTS
+attribute float vlPart;
+uniform mat4 vlParts[VL_PARTS];
+#endif`);
+    v = need(v, '#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+#ifdef VL_PARTS
+mat4 vlTurn = vlParts[int(vlPart + 0.5)];
+objectNormal = mat3(vlTurn) * objectNormal;
+#endif
+vVlNormal = mat3(modelMatrix) * objectNormal;`);
+    v = need(v, '#include <begin_vertex>', `#include <begin_vertex>
+#ifdef VL_PARTS
+transformed = (vlTurn * vec4(transformed, 1.0)).xyz;
+#endif
+vVl = vlAux;
+#ifndef VL_PARTS
+vVlOwn = vlOwn * 0.001;
+// A piece's own number comes of where it is laid. It is worked out here, since a card's sine of a number so large is its own and no other's.
+vVlSeed = vlSeed.w < -0.5 ? vec2(vlSeed.x / 32767.0, (-vlSeed.w - 1.0) / 32766.0) : vec2(fract(sin(dot(vlSeed.xyz, vec3(12.9898, 37.719, 78.233))) * 4375.85), vlSeed.w / 32767.0);
+#endif
+vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    // A pane that lies in the plane of the wall behind it is a hair nearer the eye than that wall.
+    if (!o.parts) v = need(v, '#include <project_vertex>', `#include <project_vertex>
+if (abs(vlAux.z - ${FINISH.window}.0) < 0.5) gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 0.006 / max(length(mvPosition.xyz), 0.1)), 1.0);`);
+    shader.vertexShader = v;
+    let f = shader.fragmentShader;
+    f = need(f, '#include <common>', `#include <common>
+varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
+uniform vec3 vlSky; uniform vec3 vlEarth; uniform vec2 vlRoom; uniform vec3 vlShut;
+uniform vec4 vlBody[VL_BODIES]; uniform float vlBodyR[VL_BODIES];
+#if VL_LAMPS > 0
+uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}]; uniform vec4 vlGrid;
+#endif
+` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + LAMPS + (wet ? MIRROR : ''));
+    f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + surfaceOf(sort)) + BODY_AO);
+    f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
+    if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (cut || soft ? 'normal = normalize((viewMatrix * vec4(normalize(vVlNormal), 0.0)).xyz);' : RELIEF));
+    // The room's own lamps, the pool's, the sun: three's loops over them, each kind once over with nothing done for a lamp that is out or out of reach, which out
+    // here most are. Unrolled, as three has them, every lamp's highlight was worked out in line, a dozen over, and the shader was the dearer for it by all it held.
+    // Round the back of the rotunda the engine's pool still holds the room's own lamps, a wall away: none of them comes through it. The
+    // lamp the visitor carries is out here with them. The room's spot lights reach no further than its porch.
+    // On figures a lamp is nearer white than on stone, as the eye takes it: under the lantern's own amber violet cloth was pink.
+    const chunk = THREE.ShaderChunk.lights_fragment_begin;
+    const [head, tail] = [chunk.slice(0, chunk.indexOf('#if ( NUM_POINT_LIGHTS > 0 )')), chunk.slice(chunk.indexOf('#if defined( RE_IndirectDiffuse )'))];
+    if (!head.includes('IncidentLight directLight;') || !tail.includes('vec3 irradiance')) throw new Error('village/material.js: three lights a surface another way now');
+    // A leaf's highlight is as wide as the leaf is rough: the same all over, near enough, and over so dark a green a third of what the eye gets.
+    const hit = cut ? 'reflectedLight.directDiffuse += directLight.color * max(dot(normal, directLight.direction), 0.0) * (BRDF_Lambert(material.diffuseContribution) + 0.0075);' : 'RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);';
+    const lights = (cut ? 'vec3 geometryPosition = -vViewPosition; vec3 geometryNormal = normal; IncidentLight directLight;' : head) + `
+bool vlBehind = vVlPos.z < 15.3 && dot(vVlPos.xz, vVlPos.xz) > 225.0;
+#ifndef VL_DAY
+bool vlByWell = distance(vVlPos.xz, VL_WELL.xz) < 13.0; vec3 vlWellAt = (viewMatrix * vec4(VL_WELL, 1.0)).xyz;
+#endif
+#if NUM_POINT_LIGHTS > 0
+for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+  PointLight pointLight = pointLights[i];
+  if (pointLight.color == vec3(0.0)) continue;
+  vec3 vlOff = pointLight.position - geometryPosition;
+  if (pointLight.distance > 0.0 && dot(vlOff, vlOff) > pointLight.distance * pointLight.distance) continue;
+  if (vlBehind) { vec3 vlFrom = cameraPosition + inverseTransformDirection(pointLight.position, viewMatrix) * length(pointLight.position); if (dot(vlFrom.xz, vlFrom.xz) < 225.0) continue; }
+  getPointLightInfo(pointLight, geometryPosition, directLight);
+  #ifndef VL_DAY
+  if (vlByWell && distance(pointLight.position, vlWellAt) < 0.2) directLight.color *= vlOver(vVlPos);
+  ${o.parts ? 'directLight.color = vlPale(directLight.color);' : ''}
+  #endif
+  ${hit}
+}
+#endif
+#if NUM_SPOT_LIGHTS > 0
+if (!vlBehind && dot(vVlPos.xz, vVlPos.xz) < ${PORCH * PORCH}.0) for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+  SpotLight spotLight = spotLights[i];
+  if (spotLight.color == vec3(0.0)) continue;
+  getSpotLightInfo(spotLight, geometryPosition, directLight);
+  if (!directLight.visible) continue;
+  ${hit}
+}
+#endif
+#if NUM_DIR_LIGHTS > 0
+for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+  DirectionalLight directionalLight = directionalLights[i];
+  if (directionalLight.color == vec3(0.0)) continue;
+  getDirectionalLightInfo(directionalLight, directLight);
+  #ifdef VL_DAY
+  directLight.color *= vlSun * (dot(vVlNormal, vlSunDir) > -0.25 ? vlShade(normalize(vVlNormal)) : 0.0)${o.parts ? '' : ' * smoothstep(-0.02, 0.10, dot(normalize(vVlNormal), vlSunDir) + (vlThin > 0.0 ? 1.0 : 0.0))'};
+  #endif
+  if (directLight.color != vec3(0.0)) { ${hit} }
+}
+#endif
+` + tail;
+    f = need(f, '#include <lights_fragment_begin>', lights + `
+{
+  vec3 vlN = inverseTransformDirection(normal, viewMatrix);
+  float vlOpen = vVl.w / 255.0;                                      // under a porch or an eave only what the stone round it gives back
+  irradiance = (irradiance * vlRoom.x + mix(vlEarth, vlSky, 0.5 + 0.5 * vlN.y)) * mix(vlShut, vec3(1.0), smoothstep(0.0, 0.95, vlOpen));
+  #ifndef VL_DAY
+  float vlMoon = dot(vlN, vlSunDir);
+  if (vlMoon > 0.0) reflectedLight.directDiffuse += vlSun * vlMoon * vlShade(vlN) * smoothstep(0.0, 0.10, dot(normalize(vVlNormal), vlSunDir)) * diffuseColor.rgb * RECIPROCAL_PI;
+  #endif
+  #ifndef VL_PARTS
+  #if defined(VL_DAY) && NUM_DIR_LIGHTS > 0
+  // The sun comes through an awning, and through leaves.
+  if (vlThin > 0.0) reflectedLight.directDiffuse += directionalLights[0].color * vlSun * (vlThin * 0.55 * max(-dot(vlN, vlSunDir), 0.0) * vlShade(vlSunDir * 2.0)) * diffuseColor.rgb * RECIPROCAL_PI;
+  #endif
+  #if defined(VL_OF_FLOOR) || defined(VL_OF_STONE)
+  if (vlMirror > 0.02) {
+    vec3 vlTo = normalize(vVlPos - cameraPosition);
+    vec3 vlRn = normalize(normalize(vVlNormal) + vlRipple + vlTilt * 0.6);
+    vec3 vlR = reflect(vlTo, vlRn);
+    bool vlFloor = vVlNormal.y > 0.7 && vVlPos.y < 1.2;
+    if (vlFloor) vlR.y = abs(vlR.y);
+    float vlF = (vlMirror > 0.8 ? 0.11 : 0.035) + 0.965 * pow(1.0 - clamp(dot(-vlTo, vlRn), 0.0, 1.0), 5.0);
+    if (vlMirror * vlF > 0.012) {
+      vec3 vlSee = vlShown(vVlPos, vlR, vlFloor);
+      #if VL_LAMPS > 0
+      if (vlFloor) vlSee += vlGlints(vVlPos, vlR) * 0.055;
+      #endif
+      reflectedLight.indirectSpecular += vlSee * (vlMirror * vlF * vlAir[2].w);
+    }
+  }
+  #endif
+  #endif
+  #if VL_LAMPS > 0
+  #ifdef VL_PARTS
+  reflectedLight.directDiffuse += vlPale(vlLamps(vlN)) * diffuseColor.rgb * RECIPROCAL_PI;
+  #else
+  reflectedLight.directDiffuse += vlLamps(vlN) * diffuseColor.rgb * RECIPROCAL_PI;
+  #endif
+  #endif
+}`);
+    f = need(f, '#include <lights_fragment_maps>', cut ? 'iblIrradiance = getIBLIrradiance(normal) * vlRoom.y;' : '#include <lights_fragment_maps>\niblIrradiance *= vlRoom.y; radiance *= mix(vlRoom.y, 1.0, 0.4);');
+    // A leaf has no highlight to speak of: what little it gives back of what is round it is taken from the light that falls on it.
+    if (cut) f = need(f, '#include <lights_fragment_end>', 'reflectedLight.indirectDiffuse += (irradiance + iblIrradiance) * BRDF_Lambert(material.diffuseContribution) + iblIrradiance * RECIPROCAL_PI * 0.04 * mix(vlRoom.y, 1.0, 0.4) / vlRoom.y;');
+    // By night what stands close to a lantern or a fire took more light than the screen has: gold went
+    // to cream and violet cloth to pink. Over a knee the light is bent under a ceiling, the whole
+    // colour together, so it keeps its hue; under the knee nothing changes.
+    if (!day) f = need(f, '#include <opaque_fragment>', `{
+  float vlTop = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
+  float vlSat = vlTop > 0.0 ? 1.0 - min(outgoingLight.r, min(outgoingLight.g, outgoingLight.b)) / vlTop : 0.0;
+  float vlKnee = mix(${BEND.knee[0].toFixed(2)}, ${BEND.knee[1].toFixed(2)}, vlSat);
+  float vlOver = mix(${BEND.over[0].toFixed(2)}, ${BEND.over[1].toFixed(2)}, vlSat);
+  if (vlTop > vlKnee) outgoingLight *= (vlKnee + vlOver * (1.0 - exp((vlKnee - vlTop) / vlOver))) / vlTop;
+}
+#include <opaque_fragment>`);
+    f = need(f, '#include <tonemapping_fragment>', '#include <tonemapping_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, vlPaint * max(vlLit, 1.0), min(vlLit, 1.0));');
+    // The room's air is thick for a room: over a town it was whole at the hills, which stood there in its
+    // colour and none of their own. Thinner, and never more than a third. A light carries further yet.
+    f = need(f, '#include <fog_fragment>', need(THREE.ShaderChunk.fog_fragment, 'fogColor, fogFactor', 'fogColor, min(1.0 - pow(1.0 - fogFactor, 0.35), floor(vVl.z + 0.5) == ' + FINISH.hill + '.0 ? 0.20 : 0.34) * (1.0 - 0.6 * min(vlLit, 1.0))'));
+    shader.fragmentShader = f;
+  };
+  return m;
+}

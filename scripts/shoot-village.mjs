@@ -1,0 +1,258 @@
+// The forecourt's frames (SPEC.md, "Gates", G4), from where a visitor stands: walks into the live page in
+// a headless browser against a running dev server, stands at each place below, and saves what the
+// screen shows, in both registers and at both sizes. Prints each frame's draw calls and triangles
+// (the scene pass) and what the village cost in textures and geometries. The frames are for a
+// person to judge; nothing here passes or fails them.
+//
+//   node scripts/shoot-village.mjs <outdir> [--url http://127.0.0.1:5191/] [--only name,name | --district id] [--mode day|night]
+//                                  [--size 2576x1079] [--hud] [--door] [--cast] [--cost [n]] [--models dir]
+//
+// --cost times the frame at each stand instead of saving it: n frames (40) drawn one after another, each waited for (a pixel
+// is read back), look-back before each stand and after it, so a machine that slows down slows both. It prints the
+// middle frame and the quickest, and each as a share of look-back's. It shows what a frame costs the processor and the card together, one at a
+// time; not the frame rate, which hides a frame's cost behind the screen's own pace, nor a laptop's slower card.
+//
+// --door takes the door and the oculus instead (src/world/doorway.js, flight.js): the door as the page without walk
+// mode shows it from three places, the same view from the card and from near the door before and after the town
+// has taken the still's place, and three frames of each register's flight, from under the oculus and across the floor.
+//
+// --models dir: a .glb in it takes the place of the one of its name in public/world/village/, to see a build (export_site.py --out dir)
+// before it is put there.
+//
+// --cast shoots the figures instead, each from 2 m and from 6 m, or --far 1.2,3 (1500x1000 unless --size says otherwise),
+// --turn 40 stands that many degrees further round each (its other side, its back).
+//
+// CHROMIUM_PATH names the browser; without it Playwright's own is used.
+import { chromium } from '@playwright/test';
+import { existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import { BOUNDS, CAST } from '../src/world/village/plan.js';
+import { DISTRICT_CHECKS } from './village/index.mjs';
+
+const args = process.argv.slice(2);
+const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
+const out = path.resolve(args[0] && !args[0].startsWith('--') ? args[0] : 'village-frames');
+const url = flag('url', 'http://127.0.0.1:5191/');
+const only = flag('only')?.split(',') ?? (flag('district') ? Object.keys(DISTRICT_CHECKS[flag('district')].STANDS) : null);     // a district's stands (scripts/village/)
+const EXE = process.env.CHROMIUM_PATH || undefined;            // undefined: the browser Playwright installed
+const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'];
+const people = args.includes('--cast');
+const SIZES = (flag('size') ? [flag('size')] : people ? ['1500x1000'] : ['2576x1079', '1440x900']).map((s) => s.split('x').map(Number));
+const MODES = flag('mode') ? [flag('mode')] : ['day', 'night'];
+
+// A stand and what it looks at: [x, z] each, the look's height over the ground there.
+const from = (at, look, y = 1.6) => ({ at, look, y });
+const keeper = (project, at) => {
+  const a = CAST.find((c) => c.keeper === project);
+  return from(at, a.at, a.pose === 'sit' ? 0.75 : 1.15);
+};
+const pet = CAST.find((c) => c.id === 'companion');
+// One of the cast, d metres off, a few degrees round from the way it faces: what it works at is then not before it.
+const ROUND = { companion: 25, 'player-a': 38, 'player-b': -38, watcher: 60, smith: -35, apprentice: 40, banker: 30, client: -50 };
+const LOOK = { sit: 0.78, wait: 0.24 };
+const FAR = flag('far', '2,6').split(',').map(Number);
+function portrait(a, d) {
+  const round = a.id === 'companion' && d > 4 ? 150 : ROUND[a.id];     // six metres before it a column stands
+  const turn = Math.atan2(a.faces[0] - a.at[0], a.faces[1] - a.at[1]) + ((round + Number(flag('turn', 0))) * Math.PI) / 180;
+  const x = Math.min(BOUNDS.x[1], Math.max(BOUNDS.x[0], a.at[0] + Math.sin(turn) * d));
+  return from([x, a.at[1] + Math.cos(turn) * d], a.at, LOOK[a.pose] ?? (d < 4 ? 1.0 : 0.9));
+}
+const SHOTS = people ? Object.fromEntries(CAST.filter((a) => a.friend === undefined).flatMap((a) => FAR.map((d) => [a.id + '-' + d + 'm', portrait(a, d)]))) : {
+  'from-card': { ...from([0, 3.4], [0, 20], 1.6), level: 'floor' },
+  threshold: from([0, 29.4], [0, 60], 2.6),
+  steps: from([0, 31.3], [0, 60], 1.8),
+  piazza: from([0, 40], [0, 80], 3),
+  'look-back': from([-5.6, 63.6], [-0.6, 26], 9.4),                     // the storyboard's board 04
+  dome: from([-20.6, 41.2], [-2.5, 13], 13.6),
+  'west-row': from([-18.6, 68.2], [-27.5, 55], 2.4),
+  'east-row': from([15.5, 49.5], [27, 45.5], 2.2),
+  companion: from([-2.6, 37.2], pet.at, 0.45),
+  'keeper-grandline': keeper('grandline', [-20.3, 45.2]),
+  'keeper-recask': keeper('recask', [20.4, 46.4]),
+  'keeper-mortgage-ops': keeper('mortgage-ops', [21.6, 60.6]),
+  // The sign of what the view is on, with its post's title (posts.js), from where a visitor would ask.
+  'sign-smith': from([19.4, 49.3], CAST.find((c) => c.id === 'smith').at, 1.15),
+  'sign-hoard': from([19.7, 59.2], [24.2, 59.75], 0.7),
+  'sign-fountain': from([0.7, 62.4], [0, 55], 1.8),
+  'sign-library': from([-15.3, 74.6], [-16, 80.6], 1.8),
+  'sign-eagle': { ...from([7.2, 57.5], [0, 30.5], 18), mode: 'day' },
+  'sign-dragon': { ...from([9, 66], [0, 11], 27.5), mode: 'night' },
+  // Close to: a cypress from the paving's edge, a stone pine from the porch, the nearest a visitor comes to one, and
+  // from beneath one by the town's wall (off the paving: only the camera goes there), a lion's mask from the fountain's step.
+  'near-cypress': from([20.4, 34.4], [21.4, 30.4], 4.2),
+  'near-pine': from([-11.7, 21.4], [-34, -2], 6),
+  'under-pine': from([-50.5, 31.5], [-58, 27], 6.4),
+  'near-lion': from([0.75, 60.25], [0, 58.4], 0.78),
+  ...Object.assign({}, ...Object.values(DISTRICT_CHECKS).map((d) => d.STANDS)),
+};
+
+// The door's frames. A view is a place on the document's rail, or an eye and what it looks at.
+const VIEWS = {
+  card: { at: [0, 1.6, 3.4], look: [0, 1.6, 20], fov: 60 },
+  near: { at: [2.6, 1.6, 8.2], look: [-0.4, 1.6, 17], fov: 60 },
+  contact: { rail: 6.6 },                                             // the camera's way from the writing to the contact section
+  oculus: { at: [0, 1.7, 5.2], look: [0, 17, -0.4], fov: 46 },
+  'floor-day': { at: [-5.6, 2.2, -0.6], look: [-3.1, 0, -9], fov: 60 },
+  'floor-night': { at: [3.2, 2.6, 6.2], look: [-0.6, 0.6, 0], fov: 60 },
+};
+const FLIGHT = { day: [0.36, 0.48, 0.6], night: [0.36, 0.45, 0.54] };
+const view = (page, v) => page.evaluate(({ rail, at, look, fov }) => {
+  const c = window.__world.inspect().camera.clone();
+  c.clearViewOffset();
+  const p = rail == null ? null : window.__world.probe.poseAt(rail);
+  if (p) { c.position.set(...p.pos); c.quaternion.set(...p.quat); } else { c.position.set(...at); c.lookAt(...look); }
+  window.__world.setView({ pos: c.position.clone(), quat: c.quaternion.clone(), fov: p?.fov ?? fov }, 0);
+}, v);
+async function doorFrames(page, mode, width) {
+  const shot = async (name) => {
+    const file = name + '-' + mode + '-' + width + '.png';
+    await page.screenshot({ path: path.join(out, file) });
+    console.log(file);
+  };
+  const until = (fn) => page.waitForFunction(fn, null, { timeout: 180000 });
+  await until(() => window.__world.inspect().scene.getObjectByName('doorway')?.visible);
+  await page.evaluate(() => window.scrollTo({ top: document.getElementById('resume').getBoundingClientRect().top + window.scrollY - 80, behavior: 'instant' }));
+  await page.waitForTimeout(3500);
+  await shot('page-resume');                                         // the one section where the page rests with the door in view
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(3000);
+  await page.addStyleTag({ content: '#root > *:not(.world-stage), main, .nav, footer, .walk-hud, .walk-shade { visibility: hidden !important; } .world-stage { visibility: visible !important; }' });
+  for (const name of ['contact', 'card', 'near']) {
+    await view(page, VIEWS[name]);
+    await page.waitForTimeout(900);
+    await shot(name === 'contact' ? 'page-contact' : 'handover-' + name + '-1-before');
+  }
+  for (const [name, v] of [['oculus', VIEWS.oculus], ['floor', VIEWS['floor-' + mode]]]) {
+    await view(page, v);
+    await page.waitForTimeout(700);
+    for (const [i, k] of FLIGHT[mode].entries()) {
+      await page.evaluate(async (at) => {                              // the crossing held at one moment
+        const [{ THREE }, rig, { fly }, { sunDir, DEFAULT_HOUR }] = await Promise.all(['engine', 'rig', 'flight', 'sky'].map((m) => import('/src/world/' + m + '.js')));
+        const { renderer, camera, scene, mode: m } = window.__world.inspect();
+        let step;
+        window.__stop = await fly({ THREE, rig, renderer, camera, room: { scene, mode: m }, sun: sunDir(DEFAULT_HOUR), tween: (ms, fn) => { step = fn; return () => {}; }, gone: () => false });
+        step(at);
+        renderer.shadowMap.needsUpdate = true;
+        window.__world.render();
+      }, k);
+      await page.waitForTimeout(250);
+      await shot('flight-' + name + '-' + (i + 1));
+      await page.evaluate(() => { window.__stop(); window.__world.inspect().renderer.shadowMap.needsUpdate = true; });
+    }
+  }
+  await page.evaluate(() => document.querySelector('.walk-enter').click());
+  await until(() => window.__village?.probe().built);
+  await page.evaluate(() => window.__village.settled());
+  await until(() => !window.__world.inspect().scene.getObjectByName('doorway').visible);
+  await page.waitForTimeout(1200);
+  for (const name of ['card', 'near']) {
+    await view(page, VIEWS[name]);
+    await page.waitForTimeout(1200);
+    await shot('handover-' + name + '-2-after');
+  }
+}
+
+// Set the visitor down at a stand, looking where it looks.
+const PUT = ({ at, look, y, level }) => {
+  const ground = level === 'floor' ? 0 : window.__village.ground.height(...at);
+  const target = (level === 'floor' ? 0 : window.__village.ground.height(...look)) + y;
+  const dx = look[0] - at[0];
+  const dz = look[1] - at[1];
+  window.__walk.debug().run({ from: { x: at[0], z: at[1], level: level ?? 'town', stair: false, pitch: Math.atan2(target - ground - 1.6, Math.hypot(dx, dz)) }, yaw: Math.atan2(-dx, -dz), held: [], dt: 0, frames: 0 });
+};
+
+async function cost(page, mode, shots) {
+  const n = Number(flag('cost')) || 40;
+  const time = async (s) => {
+    await page.evaluate(PUT, s);
+    await page.waitForTimeout(1300);
+    return page.evaluate((times) => {
+      const { renderer } = window.__world.inspect();
+      const gl = renderer.getContext();
+      const px = new Uint8Array(4);
+      const took = [];
+      for (let i = 0; i < times; i += 1) {
+        const t = performance.now();
+        window.__world.render();
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        took.push(performance.now() - t);
+      }
+      took.sort((a, b) => a - b);
+      return { mid: took[times >> 1], least: took[Math.floor(times / 10)], ...window.__world.stats() };
+    }, n);
+  };
+  let was = await time(shots['look-back']);
+  console.log(mode + ' look-back'.padEnd(28) + was.mid.toFixed(1).padStart(7) + ' ms, quickest ' + was.least.toFixed(1).padStart(6) + String(was.calls).padStart(6) + ' draw calls ' + String(was.triangles).padStart(8) + ' triangles');
+  for (const [name, s] of Object.entries(shots)) {
+    if (name === 'look-back' || (only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
+    const got = await time(s);
+    const now = await time(shots['look-back']);
+    const mid = (was.mid + now.mid) / 2;
+    const least = (was.least + now.least) / 2;
+    console.log((mode + ' ' + name).padEnd(28 + mode.length) + got.mid.toFixed(1).padStart(7) + ' ms, quickest ' + got.least.toFixed(1).padStart(6) + String(got.calls).padStart(6) + ' draw calls ' + String(got.triangles).padStart(8) + ' triangles   ' + (got.mid / mid).toFixed(2) + ' and ' + (got.least / least).toFixed(2) + ' of look-back (' + mid.toFixed(1) + ', ' + least.toFixed(1) + ')');
+    was = now;
+  }
+}
+
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ headless: true, executablePath: EXE, args: GPU });
+let bad = 0;
+try {
+  for (const mode of MODES) {
+    for (const [width, height] of SIZES) {
+      const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+      if (flag('models')) await page.route('**/world/village/*.glb*', (r) => {
+        const file = path.join(path.resolve(flag('models')), path.basename(new URL(r.request().url()).pathname));
+        return existsSync(file) ? r.fulfill({ path: file, contentType: 'model/gltf-binary' }) : r.continue();
+      });
+      const errors = [];
+      page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text()); });
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.addInitScript((theme) => localStorage.setItem('display-mode', theme), mode === 'day' ? 'office-hours' : 'after-hours');
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('html[data-world="live"]', { timeout: 180000 });
+      const was = await page.evaluate(() => { const { renderer, mode: m } = window.__world.inspect(); return { mode: m, ...renderer.info.memory }; });
+      if (was.mode !== mode) throw new Error('the room came up as ' + was.mode + ', not ' + mode);
+      if (args.includes('--door')) {
+        await doorFrames(page, mode, width);
+        if (errors.length) {
+          bad += 1;
+          console.log('console: ' + errors.slice(0, 6).join(' | ').slice(0, 1500));
+        }
+        await page.close();
+        continue;
+      }
+      await page.locator('.walk-enter').click();
+      await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 180000 });
+      await page.evaluate(() => window.__village.settled());            // every district in
+      await page.waitForTimeout(1500);
+      if (!args.includes('--hud')) await page.addStyleTag({ content: '.nav, .walk-hud, .walk-shade { display: none !important; }' });
+      if (args.includes('--cost')) {
+        await cost(page, mode, SHOTS);
+        await page.close();
+        continue;
+      }
+      for (const [name, s] of Object.entries(SHOTS)) {
+        if ((only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
+        await page.evaluate(PUT, s);
+        await page.waitForTimeout(1400);
+        const seen = await page.evaluate(() => window.__world.stats());
+        const file = name + '-' + mode + '-' + width + '.png';
+        await page.screenshot({ path: path.join(out, file) });
+        console.log(file.padEnd(40) + String(seen.calls).padStart(5) + ' draw calls ' + String(seen.triangles).padStart(8) + ' triangles');
+      }
+      const end = await page.evaluate(() => { const { renderer } = window.__world.inspect(); const p = window.__village.probe(); return { ...renderer.info.memory, programs: renderer.info.programs.length, missing: p.missing, still: p.still, lights: p.lights.length, figures: p.figures.reduce((n, f) => n + f.tris, 0) }; });
+      console.log(mode + ' ' + width + ': textures ' + was.textures + ' -> ' + end.textures + ', geometries ' + was.geometries + ' -> ' + end.geometries + ', programs ' + end.programs + '; still ' + end.still.triangles + ' triangles in ' + end.still.meshes + ' meshes, figures ' + end.figures + ' triangles, ' + end.lights + ' lights; stand-ins: ' + (end.missing.join(' ') || 'none'));
+      if (errors.length) {
+        bad += 1;
+        console.log('console: ' + errors.slice(0, 6).join(' | ').slice(0, 1500));
+      }
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
+console.log('frames in ' + out);
+if (bad) process.exitCode = 1;

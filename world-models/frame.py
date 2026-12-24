@@ -1,0 +1,46 @@
+# The brass picture lamp over each of the exhibit's frames (station projects, src/world/stations/projects.js), which runs the frames'
+# mouldings itself, as long as each picture asks.
+#
+# Parts, each in its own frame, +z out of the wall:
+#   hood    the lamp's shade, 1 m of it along x about its axis: a trough open downward (the station stretches it)
+#   cap     its end, at x = 0, the hood toward -x
+#   arm     from a plate on the wall (z = 0) to a knuckle on the hood, whose axis is at y = 0, z = 0.19
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kit                                                   # noqa: E402
+
+REACH = 0.19                                                 # the hood's axis off the wall
+R = 0.027
+
+
+def lamp(prop):
+    turn = [math.radians(a) for a in range(-8, 189, 28)]
+    section = [(R * math.cos(a), -R * math.sin(a)) for a in turn] + [((R - 0.0035) * math.cos(a), -(R - 0.0035) * math.sin(a)) for a in reversed(turn)]
+    prop.add('brass', kit.sweep([(-0.5, 0, 0), (0.5, 0, 0)], section, side=(0, 0, 1)), 'hood', grain='x')
+    for z in (-1, 1):                                        # its rolled lips
+        prop.add('brass', kit.sweep([(-0.5, -0.004, z * (R - 0.001)), (0.5, -0.004, z * (R - 0.001))], kit.circle(0.0036, 6), side=(0, 0, 1)), 'hood', grain='x')
+    face = [((R + 0.003) * math.cos(a), (R + 0.003) * math.sin(a)) for a in turn]
+    prop.add('brass', kit.prism(face, 0.007, bevel=0.0015, axis='x'), 'cap')
+    prop.add('bronze', kit.boss(0.0095, 0.012, (0.003, 0.010, 0), 'x', n=8, waist=1), 'cap')
+    # The arm: an oval plate and its two screws, a swan neck with a collar where it leaves, a scroll under it, and the knuckle.
+    plate = kit.turned(kit.prof((0.030, -0.003), (0.030, 0.004), ('v', 0.024, 0.009), (0.020, 0.009), ('h', 0.011, 0.016), n=1), 12)
+    for v in kit.turn(plate, 'x', 90).verts:
+        v.co.y *= 1.55
+    prop.add('brass', kit.move(plate, y=-0.055), 'arm')
+    for y in (-0.090, -0.020):
+        prop.add('bronze', kit.boss(0.0045, 0.004, (0, y, 0.0065), 'z', n=6), 'arm')
+    neck = kit.spline([(0, -0.055, 0.010), (0, -0.057, 0.040), (0, -0.030, 0.082), (0, 0.022, 0.108), (0, 0.054, 0.146), (0, 0.054, 0.180), (0, 0.030, REACH)], 2)
+    prop.add('brass', kit.sweep(neck, kit.circle(0.0085, 6), [1.25 - 0.45 * i / (len(neck) - 1) for i in range(len(neck))], side=(1, 0, 0)), 'arm')
+    prop.add('bronze', kit.move(kit.turn(kit.turned(kit.prof((0.010, 0), (0.0155, 0.003), (0.0155, 0.009), (0.010, 0.012)), 8), 'x', 90), y=-0.0555, z=0.022), 'arm')
+    curl = kit.spline([(0, -0.052, 0.046), (0, -0.082, 0.064), (0, -0.092, 0.094), (0, -0.070, 0.110), (0, -0.054, 0.096), (0, -0.064, 0.084)], 2)
+    prop.add('brass', kit.sweep(curl, kit.circle(0.0062, 5), [1.1 - 0.5 * i / (len(curl) - 1) for i in range(len(curl))], side=(1, 0, 0)), 'arm')
+    prop.add('bronze', kit.move(kit.turned(kit.prof((0.013, 0.022), (0.017, 0.026), (0.017, 0.032), (0.009, 0.036), (0.014, 0.044), (0.006, 0.054)), 8), z=REACH), 'arm')
+    prop.add('bronze', kit.boss(0.0085, 0.013, (0.004, 0.044, REACH), 'x', n=8, waist=1), 'arm')
+
+
+kit.run('frame', lamp,
+        views={'arm': ((0.26, 0.02, 0.36), (0, -0.01, 0.10), 36, 'arm')},
+        shade={'rays': 32, 'reach': 0.06, 'ground': None, 'edge': 0.005})
