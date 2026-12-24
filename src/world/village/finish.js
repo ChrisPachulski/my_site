@@ -465,16 +465,16 @@ export const SURFACE = `
       float ln = (bent ? turn_ * 1.2118 : o.y) + vVlSeed.x * 60.0;
       vec3 over_ = cross(qy, wn) * dFdx(off_) + cross(wn, qx) * dFdy(off_); over_ *= sign(dot(qx, cross(qy, wn))) / max(length(over_), 1e-9);
       float bead = (x - 0.092) / 0.010; float round_ = max(1.0 - bead * bead, 0.0); float swell = 2.4 * bead * round_ * (1.0 - smoothstep(0.0016, 0.0055, px));
-      float brushed = vlN2(vec2(off_ * 620.0, ln * 2.1)) - 0.5; float broad = vlF2(vec2(off_ * 9.0, ln * 1.3));
+      float brushed = vlN2(vec2(off_ * 620.0, ln * 2.1)) - 0.5; float broad = vlF2(vec2(off_ * 5.0, ln * 4.0));      ${'' /* its tone lies in blotches, as a patina does: in long streaks it was a board's grain */}
       float pitted = vlMap(vlMapB, VL_ROCK, u / 0.37, ux / 0.37, uy / 0.37); vlRise += 0.0008 * vlLast;
       float seam = 1.0 - smoothstep(0.0012, 0.0026 + px, at); float cutline = max(0.45 * (1.0 - smoothstep(0.0008, 0.0020 + px, abs(x - 0.079))), 1.0 - smoothstep(0.0015, 0.003 + px, rim));
       vec2 s_ = vec2(at - 0.045, x - 0.050); float to_ = length(s_); float screw = corner || meets || opens || h.y < 0.09 ? 0.0 : max(1.0 - smoothstep(0.0012, 0.003 + px, abs(to_ - 0.010)), (1.0 - smoothstep(0.001, 0.0025 + px, abs(s_.x * 0.8 + s_.y * 0.6))) * step(to_, 0.009));
       float grime = clamp(exp(-rim / 0.008) + 0.8 * exp(-at / 0.014) + 0.5 * exp(-abs(x - 0.079) / 0.004) + 0.5 * smoothstep(0.62, 0.80, broad), 0.0, 1.0) * mid;
       float rubbed = smoothstep(0.100, 0.040, x) * smoothstep(-0.40, 0.65, broad); rubbed = max(rubbed, 0.9 * round_);
-      k = mix(vec3(0.27, 0.25, 0.20), vec3(0.68, 0.54, 0.33), rubbed) * (0.86 + 0.28 * vVlSeed.x) * (1.0 + 0.55 * pitted + 0.16 * brushed * fine);
+      k = mix(vec3(0.20, 0.17, 0.12), vec3(0.47, 0.35, 0.16), rubbed) * (0.86 + 0.28 * vVlSeed.x) * (1.0 + 0.55 * pitted + 0.05 * brushed * fine);
       k = mix(k, vec3(0.34, 0.40, 0.52), 0.62 * grime) * (1.0 - 0.72 * max(max(seam, cutline), screw) * min(1.0, 0.004 / px + 0.3));
       #ifdef VL_DAY
-      vlMetal = mix(vec3(0.32, 0.22, 0.09), vec3(0.82, 0.54, 0.19), rubbed) * (1.0 - 0.75 * grime) * (1.0 - 0.8 * max(seam, cutline)); vlMirror = 1.0;
+      vlMetal = mix(vec3(0.26, 0.18, 0.08), vec3(0.62, 0.40, 0.14), rubbed) * (1.0 - 0.75 * grime) * (1.0 - 0.8 * max(seam, cutline)); vlMirror = 1.0;
       vlRipple = over_ * (brushed * 0.018 * fine + off_ * 0.85 + sign(off_) * swell * 0.75) + cross(wn, over_) * ((broad - 0.5) * 0.07 + (vVlSeed.x - 0.5) * 0.05); vlTilt = vlRipple * 0.7;
       #else
       float shut = smoothstep(0.077, 0.081, x) * wide;                    ${'' /* the light is behind glass in the field, held by the bronze either side of it */}
@@ -687,7 +687,7 @@ export const SURFACE = `
       float bead = (r - 0.485) / 0.012; float round_ = max(1.0 - bead * bead, 0.0); float rubbed = max(0.65 * smoothstep(0.03, 0.0, abs(r - 0.45)), 0.9 * round_);
       diffuseColor.rgb = vlBronze; k = mix(vec3(0.27, 0.25, 0.20), vec3(0.68, 0.54, 0.33), rubbed) * (0.86 + 0.28 * vVlSeed.x);
       #ifdef VL_DAY
-      vlMetal = mix(vec3(0.32, 0.22, 0.09), vec3(0.82, 0.54, 0.19), rubbed); vlMirror = 1.0; vlRipple = vec3(o.x, 0.0, o.y) / r * (1.5 * bead * round_ * mid);
+      vlMetal = mix(vec3(0.26, 0.18, 0.08), vec3(0.62, 0.40, 0.14), rubbed); vlMirror = 1.0; vlRipple = vec3(o.x, 0.0, o.y) / r * (1.5 * bead * round_ * mid);
       #else
       diffuseColor.rgb = vec3(0.24, 0.135, 0.12); vlLit *= 0.14;
       #endif

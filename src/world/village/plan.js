@@ -35,6 +35,7 @@ export const TOWN = { x: [-63.9, 57.4], z: [-34.9, 152.3] };
 // and ends in a node.
 export const TRACE = {
   width: 0.22, plate: 1.2, node: 0.55,                    // its plates' length, about; and a node's radius
+  stones: { z: [84, 118, 140], half: 0.47 },              // the street's stepping stones stand on its way (civic.py ground()): each carries its own length of it
   main: [[[0, 32.44], [0, 49.6]], [[0, 60.4], [0, 151]]],  // from the steps to the fountain's ring, and on down the street to the gate
   ring: { at: [0, 55], r: 5.4 },
   branches: [
