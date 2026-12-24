@@ -62,7 +62,7 @@ const COFFER = `
       k *= k_;
       vec3 to_ = normalize(vec3(${HIT}) - q);
       if (!night) k += k * vec3(0.95, 0.66, 0.36) * max(dot(sbGn, to_), 0.0) * (1.0 - 0.75 * smoothstep(-0.2, 0.5, dot(sbGn, -normalize(vec3(q.x / 169.0, (q.y - 10.0) / 52.0, q.z / 169.0))) - 0.35)) ;
-      else k *= 1.42;
+      else k *= mix(1.42, 0.92, low);
     } else {
       float lip_ = min(min(head, foot), hand);
       k *= 1.0 + 0.16 * exp(-abs(lip_) / (0.012 + 0.7 * px));
