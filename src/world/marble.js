@@ -12,13 +12,13 @@ import { fine, patched } from './mould.js';
 const HEAD = `
 uniform vec3 mbVein; uniform float mbDepth; uniform float mbCrack; uniform vec3 mbTone[5]; uniform float mbKind;
 ${'' /* The pieces of a broken stone: how far a spot is from where its piece ends (in pieces), and the piece's number. */}
-vec4 mbCells(vec2 x) {
-  vec2 i = floor(x); vec2 f = x - i; vec3 a = vec3(9.0); vec2 at = vec2(0.0); float second = 9.0; vec2 other = vec2(0.0);
+vec3 mbCells(vec2 x) {
+  vec2 i = floor(x); vec2 f = x - i; vec2 a = vec2(9.0); vec2 at = vec2(0.0); float second = 9.0; vec2 other = vec2(0.0);
   for (int k = 0; k < 9; k++) {
     vec2 c = vec2(float(k % 3), float(k / 3)) - 1.0; float h = sbH2(i + c); vec2 to = c + 0.1 + 0.8 * vec2(h, fract(h * 57.3)) - f; float d = dot(to, to);
-    if (d < a.x) { second = a.x; other = at; a = vec3(d, h, 0.0); at = to; } else if (d < second) { second = d; other = to; }
+    if (d < a.x) { second = a.x; other = at; a = vec2(d, h); at = to; } else if (d < second) { second = d; other = to; }
   }
-  return vec4(dot(0.5 * (at + other), normalize(other - at + 1e-5)), a.x, fract(a.y * 91.7), 0.0);
+  return vec3(dot(0.5 * (at + other), normalize(other - at + 1e-5)), a.y, fract(a.y * 91.7));
 }
 `;
 const VEINS = `
@@ -43,7 +43,7 @@ const VEINS = `
   if (mbKind < 0.0 && !level && (r > 13.05 || zone < 0.5)) {
     vec2 s = vec2(cos(bay * 0.7853982), sin(bay * 0.7853982));
     bool side = r > 13.05 && abs(dot(way, s)) < 0.5; bool door = abs(bay) > 3.5;
-    if (side) { p.x = dot(w.xz, vec2(s.y, -s.x)) - (door ? 14.247 : 14.617); way = vec2(s.y, -s.x); dx.x = dot(wx.xz, way); dy.x = dot(wy.xz, way); if (!door) joint = sbLineAt(abs(p.x), 0.0012, px); }
+    if (side) { way = vec2(s.y, -s.x); p.x = dot(w.xz, way) - (door ? 14.247 : 14.617); dx.x = dot(wx.xz, way); dy.x = dot(wy.xz, way); if (!door) joint = sbLineAt(abs(p.x), 0.0012, px); }
     else p.x = r > 13.05 ? dot(w.xz, s) + 3.0 : (a - pier * 45.0 - 22.5) * 0.22689;
     id = side ? mod(bay, 8.0) * 11.0 + 700.0 + step(0.0, c) : r > 13.05 ? bay + 800.0 : mod(pier, 8.0) + 300.0;
     if (p.x < 0.0) { p.x = -p.x; dx.x = -dx.x; dy.x = -dy.x; }
@@ -67,9 +67,8 @@ const VEINS = `
     float t = n1 * 6.2832; mat2 T = mat2(cos(t), sin(t), -sin(t), cos(t)); vec2 l = T * p; vec2 lx = T * dx; vec2 ly = T * dy; vec2 o = vec2(n2, n3) * 11.0;
     float size = kind > 2.5 ? 0.62 : 0.34;
     float c1 = textureGrad(sbVeins, l / size + o, lx / size, ly / size).b;
-    float lath = smoothstep(0.47, 0.74, c1);
     tone *= (0.45 * g + 1.8 * min(c1, 0.47) + 0.9 * sbF2(p * 2.6 + id)) * mix(0.86, 1.16, n2);
-    tone = mix(tone, mbTone[0] * (kind > 2.5 ? vec3(0.50, 0.62, 0.42) : vec3(0.80, 0.58, 0.52)), (kind > 2.5 ? 0.85 : 0.72) * lath);
+    tone = mix(tone, mbTone[0] * (kind > 2.5 ? vec3(0.50, 0.62, 0.42) : vec3(0.80, 0.58, 0.52)), 0.78 * smoothstep(0.47, 0.74, c1));
   } else {
     float turn = kind > 3.5 ? 1.05 + 0.5 * (n2 - 0.5) : (n3 < 0.5 ? -1.0 : 1.0) * (0.45 + 0.6 * n2);
     float size = kind > 0.5 && kind < 1.5 ? 1.5 : 1.9 + 0.6 * n4;
@@ -86,24 +85,22 @@ const VEINS = `
     } else if (kind > 0.5 && kind < 1.5) {
       ${'' /* Giallo antico: ochre, cream where it is bleached, broken by rust and a little purple. */}
       vec2 l = T * p * size * 1.15; vec2 q = l + 0.09 * vec2(sbN2(l * 5.0 + id), sbN2(l * 5.0 + id + 40.0)) + 0.022 * vec2(sbN2(l * 23.0), sbN2(l * 23.0 + 9.0));
-      vec4 big = mbCells(q / vec2(0.30, 0.19) + id * 3.0); vec4 small = mbCells(q / vec2(0.105, 0.075) + id * 5.0);
+      vec3 big = mbCells(q / vec2(0.30, 0.19) + id * 3.0); vec3 small = mbCells(q / vec2(0.105, 0.075) + id * 5.0);
       bool crushed = fract(big.z * 7.0) > 0.45; float one = crushed ? fract(big.z * 0.6 + small.z) : big.z;                  ${'' /* some of the pieces are broken again */}
       float wide = mix(0.0010, 0.0075, pow(sbN2(l * 3.3 + id + 60.0), 2.0)); float soft = 0.6 * px + 0.0006;
       float seam = 1.0 - smoothstep(wide - soft, wide + soft, big.x * 0.19); float hair = crushed ? 1.0 - smoothstep(0.0009 - soft, 0.0011 + soft, small.x * 0.075) : 0.0;
       tone *= (1.0 + 0.55 * g) * (0.93 + 0.14 * fract(one * 13.0));
       float pale = smoothstep(0.34, 0.72, sbF2(l * vec2(1.1, 2.4) + id) + 0.26 * (fract(one * 5.0) - 0.5) + 0.3 * (n1 - 0.5));      ${'' /* bleached in clouds, piece by piece */}
       tone = mix(tone, mbTone[0] * vec3(1.02, 0.94, 0.79), 0.74 * pale); tone *= mix(vec3(1.0), vec3(0.97, 0.87, 0.74), step(0.80, fract(one * 31.0)));
-      tone *= 1.0 + 0.16 * (sbN2(q * vec2(16.0, 60.0) + one * 50.0) - 0.5);
-      float net = smoothstep(0.40 - wd, 0.46 + wd, m.r + grain);
-      tone = mix(tone, tone * vec3(0.55, 0.38, 0.30), (0.45 + 0.55 * near) * min(1.0, 0.85 * seam * (0.35 + 0.65 * sbN2(l * 6.0 + 7.0)) + 0.40 * hair / (1.0 + 250.0 * px) + 0.45 * net));
+      tone = mix(tone, tone * vec3(0.55, 0.38, 0.30), (0.45 + 0.55 * near) * min(1.0, 0.85 * seam * (0.35 + 0.65 * sbN2(l * 6.0 + 7.0)) + 0.40 * hair + 0.45 * smoothstep(0.40 - wd, 0.46 + wd, m.r + grain)));
     } else {
       ${'' /* Pavonazzetto: a pale body broken up and drawn out, violet and grey in the breaks, ochre soaked in beside them. */}
       bool run = n4 > 0.62 || kind > 3.5; float v = (run ? m.g : m.r) + grain; float soak = run ? b.g : b.r; float halo = run ? h.g : h.r;
       float drift = sbF2(T * p * vec2(1.6, 4.0) + id + 30.0); float cut = 0.30 * (0.5 - drift) + (kind > 3.5 ? 0.50 : mix(0.42, 0.56, n3 * n3));
       float wide = smoothstep(cut - wd, cut + wd, v); float core = smoothstep(cut + 0.10, cut + 0.36, v); float by = smoothstep(0.21, 0.44, halo);
       tone *= (1.0 + 0.34 * g) * mix(vec3(0.82, 0.81, 0.81), vec3(1.0, 0.985, 0.955), smoothstep(0.22, 0.60, haze));
-      float ochre = smoothstep(0.19, 0.36, soak) * smoothstep(0.34, 0.58, sbF2(p * 2.3 + id)) * (0.4 + 0.6 * n2);
-      tone = mix(tone, tone * vec3(0.93, 0.74, 0.48), 0.8 * ochre * (0.45 + 0.55 * by));
+      float ochre = smoothstep(0.19, 0.36, soak) * smoothstep(0.34, 0.58, sbF2(p * 2.3 + id)) * (0.4 + 0.6 * n2) * (0.45 + 0.55 * by);
+      tone = mix(tone, tone * vec3(0.93, 0.74, 0.48), 0.8 * ochre);
       tone = mix(tone, mix(tone, mbVein, 0.6), 0.20 * smoothstep(0.22, 0.48, soak) + 0.42 * by * smoothstep(0.62, 0.36, drift));
       tone = mix(tone, mbVein * mix(vec3(1.25, 1.22, 1.36), vec3(0.50, 0.48, 0.58), core) * (0.62 + 0.5 * sbN2(p * 34.0 + id) + 0.8 * g), wide * mbDepth * (0.5 + 0.5 * smoothstep(0.62, 0.42, drift)));
     }
@@ -112,12 +109,11 @@ const VEINS = `
       ${'' /* clouding bends it, and bent by less than would turn one back on itself, so none closes into a ring. Each swells, thins */}
       ${'' /* and goes faint along its length, in its own places. */}
       float lean = (n3 < 0.5 ? -1.0 : 1.0) * (0.25 + 0.85 * n1); vec2 f = mat2(cos(lean), -sin(lean), sin(lean), cos(lean)) * p + vec2(n1 * 7.0, n3 * 5.0);
-      float bend = 0.16 * sbN2(f * 1.3 + 9.0) + 0.05 * sbN2(f * 3.7 + 9.0) + 0.012 * sbN2(f * 9.0 + 5.0) + 0.004 * sbN2(f * 27.0);
+      float bend = 0.16 * sbN2(f * 1.3 + 9.0) + 0.05 * sbN2(f * 3.7 + 9.0) + 0.012 * sbN2(f * 9.0 + 5.0);
       float every = 1.5 + 1.1 * n2; float s = (f.y + bend) * every;
       float along = smoothstep(0.34, 0.66, sbN2(vec2(f.x * 1.7, floor(s) * 7.3 + 2.5)));
       float da = abs(fract(s) - 0.5) / every; float girth = sbN2(f * 4.1 + 13.0);
       float v = (0.05 + 0.75 * along) * (0.25 + 0.75 * girth) * (1.0 - smoothstep(0.0005, 0.0012 + 0.0085 * girth * along + px * 0.6, da));
-      v = max(v, 0.22 * along * exp(-da / 0.03) * haze);
       tone = mix(tone, mbVein, min(v, 1.0) * mbDepth);
     }
   }
