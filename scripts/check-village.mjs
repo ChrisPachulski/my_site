@@ -361,7 +361,7 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
 
   // By keys, as a visitor walks: toward each point in turn, at a run where it is far.
   async function go(points) {
-    const seen = { low: Infinity, high: -Infinity, clear: Infinity, metres: 0 };
+    const seen = { low: Infinity, high: -Infinity, clear: Infinity, metres: 0, trail: [] };   // trail: where it went, printed when a walk fails
     let was = await state();
     for (const [x, z] of points) {
       for (let tries = 0; tries < 6; tries += 1) {
@@ -383,6 +383,7 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
           seen.metres += gone;
           still = gone < 1e-3 ? still + 1 : 0;
           was = n;
+          if (i % 40 === 0) seen.trail.push([n.x, n.z, n.eye].map((v) => +v.toFixed(1)));
           const ahead = (x - n.x) * (x - s.x) + (z - n.z) * (z - s.z);
           if (still > 40 || ahead <= 0 || Math.hypot(x - n.x, z - n.z) < (fast ? 9 : 0.9)) break;
         }
@@ -403,7 +404,9 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
       const [x, z] = by[by.length - 1];
       const off = Math.hypot(w.at.x - x, w.at.z - z);
       const top = EYE + GROUND + high;
-      check(id + ': ' + name + ', by keys', off < 2 && w.at.level === 'town' && w.clear > 0.27 && w.low > EYE + GROUND - 0.6 && Math.abs(w.high - Math.max(top, name.includes('door') ? EYE : 0)) < 0.35, f2(off) + ' m from its end after ' + w.metres.toFixed(0) + ' m, the eye ' + f2(w.low) + ' to ' + f2(w.high) + ' m, never nearer anything than ' + f2(w.clear) + ' m');
+      const held = off < 2 && w.at.level === 'town' && w.clear > 0.27 && w.low > EYE + GROUND - 0.6 && Math.abs(w.high - Math.max(top, name.includes('door') ? EYE : 0)) < 0.35;
+      if (!held) console.log('          its trail (x, z, eye): ' + JSON.stringify(w.trail));
+      check(id + ': ' + name + ', by keys', held, f2(off) + ' m from its end after ' + w.metres.toFixed(0) + ' m, the eye ' + f2(w.low) + ' to ' + f2(w.high) + ' m, never nearer anything than ' + f2(w.clear) + ' m');
     }
     for (const { name, from, to, held } of STOPS) {
       const s = await runAt(page, ...from, ...to);
