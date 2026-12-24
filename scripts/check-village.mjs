@@ -359,15 +359,16 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
   check('every district comes in by itself, and on no frame was one neither in nor stood for', all && came.bare.length === 0 && came.frames > 0, Object.entries(came.ms).map(([id, ms]) => id + ' after ' + (ms / 1000).toFixed(1) + ' s').join(', ') + ', ' + came.frames + ' frames');
   check('  from its own files', ids.every((id) => asked.some((p) => p.endsWith('/' + id + '-shell.glb'))) && (await probe()).missing.length === 0, asked.filter((p) => p.endsWith('.glb')).length + ' models');
 
-  // By keys, as a visitor walks: toward each point in turn, at a run where it is far.
+  // By keys, as a visitor walks: toward each point in turn, at a run where it is far. A point may say how near is near enough
+  // ([x, z, metres], 0.9 without): the turn on to a wall walk a metre wide has to be made on it, not 0.9 m short of it.
   async function go(points) {
     const seen = { low: Infinity, high: -Infinity, clear: Infinity, metres: 0, trail: [] };   // trail: where it went, printed when a walk fails
     let was = await state();
-    for (const [x, z] of points) {
+    for (const [x, z, near = 0.9] of points) {
       for (let tries = 0; tries < 6; tries += 1) {
         const s = await state();
         const left = Math.hypot(x - s.x, z - s.z);
-        if (left < 1.3) break;
+        if (left < near + 0.4) break;
         await face(Math.atan2(s.x - x, s.z - z));
         const fast = left > 14;
         await page.keyboard.down('KeyW');
@@ -385,7 +386,7 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
           was = n;
           if (i % 40 === 0) seen.trail.push([n.x, n.z, n.eye].map((v) => +v.toFixed(1)));
           const ahead = (x - n.x) * (x - s.x) + (z - n.z) * (z - s.z);
-          if (still > 40 || ahead <= 0 || Math.hypot(x - n.x, z - n.z) < (fast ? 9 : 0.9)) break;
+          if (still > 40 || ahead <= 0 || Math.hypot(x - n.x, z - n.z) < (fast ? 9 : near)) break;
         }
         if (fast) await page.keyboard.up('ShiftLeft');
         await page.keyboard.up('KeyW');

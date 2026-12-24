@@ -227,15 +227,14 @@ const lee = (S) => ({ ...S, n: (...a) => {
     const W = plane(m.clone().multiply(q));
     const X = (a, b) => (s < 0 ? [a, b] : [-b, -a]);
     fill(stone, W, ...X(-0.298, d), 0, h, 0, 0.78, 0.9);
-    course(stone, W, scaled(PEDESTAL, 0.32), ...X(0.077, d - 0.395), 0, 0, 0);
-    course(stone, W, scaled(PLINTH, 0.32), ...X(-0.28, 0.077), 0, 0, 0, { ends: [s] });                   // its base goes on to the pilaster's
+    course(stone, W, scaled(PEDESTAL, 0.32), ...X(-0.28, d - 0.395), 0, 0, 0);                         // whole, on to the pilaster's pedestal
     for (const [a, b] of [[0.42, 1.42], [1.56, 2.56]]) {
       const [x0, x1] = X(a, b);
       frame(stone, W, PANEL, x0, x1, 0.64, 2.5);
       fill(inset, W, x0 + 0.088, x1 - 0.088, 0.728, 2.412, 0.006, 0.9);
       frame(stone, W, PANEL, x0, x1, 2.64, h - 0.16);
       inset.tint = GREY;
-      disc(stone, W, PANEL, (x0 + x1) / 2, (2.64 + h - 0.16) / 2, 0.4, 0.006, inset, 20);
+      disc(stone, W, PANEL, (x0 + x1) / 2, (2.64 + h - 0.16) / 2, 0.4, 0.006, inset, 44);
       inset.tint = PLAIN;
     }
   }
@@ -250,10 +249,12 @@ const lee = (S) => ({ ...S, n: (...a) => {
     const S = lee(plane(m));                                        // x runs to the porch on the east side, back from it on the west
     const E = (u, v) => (s > 0 ? [u, v] : [-v, -u]);
     for (const [u, v] of [[0, a], [b, L]]) {
+      stone.tint = u ? [0.60, 0.60, 0.62] : [0.86, 0.86, 0.87];        // under the porch's roof
       block(stone, S, ...E(u, v), 0, h, -0.3, 0.03, 'ends');
       frame(stone, S, STRIPE, ...E(u + 0.07, v - 0.07), 0.56, h - 0.24, 0.03);
       course(stone, S, scaled(JAMB, 1.2), ...E(u, v), 0, 0.03, -0.02, { step: 0 });
     }
+    stone.tint = PLAIN;
     const [u0, u1] = E(a, b);
     fill(metal, S, u0, u1, 0, h, -0.03, 0.42);
     block(metal, S, u0 + 0.03, u1 - 0.03, 0.03, h - 0.05, -0.03, 0.03, 'ends top');

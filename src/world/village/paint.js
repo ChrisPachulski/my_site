@@ -50,7 +50,7 @@ export const TUNED = {
 // ember in both registers), at the fountain (cryo), at each trace node (cryo, faint) and at the seal.
 export const LIGHT = {
   lantern: { color: '#ffb873', candela: 13, distance: 8 },
-  porch: { color: '#ffa552', candela: 62, distance: 13 },
+  porch: { color: '#ffa552', candela: 48, distance: 13 },
   shop: { color: '#ffae62', candela: 9, distance: 6, day: 0.14 },   // a lamp back in a shop, seen by what it lights
   ember: { color: '#ff6a2a', candela: 42, distance: 10, day: 0.13 },
   fountain: { color: '#2fe3e6', candela: 27, distance: 13 },

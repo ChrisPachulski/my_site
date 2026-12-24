@@ -874,6 +874,19 @@ a lantern or a fire keeps its hue and stays out of the bloom; and a lamp is near
 The sky is the room's. As the visitor comes out through the porch it opens (`sky.js`, `open`): by day the dimmed low sky
 the slits need gives way to a bluer one, and the village lays its own haze and fair-weather cloud over it.
 
+**The Workshop's porch.** Its floor, shafts and bases are the model's plain shapes; what makes them stone is `finish.js`, by where a spot is
+(`plan.js`, `COLUMNS`, `ANTAE`), so it costs no triangle and no byte.
+- The floor (`marble`, between the wall at z 19 and the first step at 31.2) is four rows of whole squares, 3.09 by 3.05 m, a square of porphyry and a round of
+  granite turn about, in slabs with 2 mm joints. The veins, crystals and wear are the room's own floor maps (`rig.js` `FLOOR_MAPS`), which are on the
+  card already.
+- The shafts (`granite`) have 24 flutes turned in the shader over the model's flat strips, with round ends; the bases' rolls and hollow are turned the same way
+  (`vlTilt`), and the antae and the door's case have theirs cut in a flat face, so in outline they are still blocks.
+- By day two things light what stands in its shade (`material.js`): the sky by its open sides, and the sunlit strip of paving along its front.
+- What it reflects is worked out (`vlPorch()`): the sixteen shafts, the wall, the door, the ceiling and the open side, not the bare sky.
+- The way line from the threshold to the foot of the steps is bronze by day (`vlMetal`): plates 1.2 m long with a bead down each edge. Off the threshold
+  it comes down 58 mm over 1.6 m in a double curve (`index.js`, `FALL`); the ground a visitor walks on (`ground.js`) is as it was. After hours it is the
+  cyan line, and lights the stone beside it. Past the steps it is the piazza's, plainer and more orange.
+
 **The distance** (`distance.js`). The mountains, in both registers, and the day's clouds are painted once by the card when a register is built, into
 panoramas laid out by bearing and height (8192 x 640 and 4096 x 1024), and a frame reads them back with one or two looks a pixel. So the clouds are
 marched through and the mountains are a worn height field with its own shadows and haze, and neither costs a frame anything or a visitor a byte. Both
@@ -989,7 +1002,8 @@ is in the stones is `floor.webp`, four maps of 1024 px in one texture's channels
 - By night the marble is dark and the same veins are pale, each as strong as it is by day.
 
 The door's floor is the same material: a threshold in three lengths of the marble, 60 mm up, and past it smaller squares in two files either side of the
-town's line. `sill` in the shader is that part.
+town's line. `sill` in the shader is that part. After hours it takes under half the room's polish, so the aurora through the door is a sheen on it and
+no patches of colour, and the town's line lights the stone either side of it.
 
 Its polish and its day colours are `stone.paving` in `palette.js`, but for the red porphyry (`PORPHYRY`) and the four stones after hours (`NIGHT`), which are in
 `paving.js`: under blue and violet light they need more colour than they show. Slabs lie within 0.05 degrees of true and take nearly the same polish, so a reflection runs on across a joint; it is

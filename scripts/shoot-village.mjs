@@ -60,8 +60,18 @@ function portrait(a, d) {
 }
 const SHOTS = people ? Object.fromEntries(CAST.filter((a) => a.friend === undefined).flatMap((a) => FAR.map((d) => [a.id + '-' + d + 'm', portrait(a, d)]))) : {
   'from-card': { ...from([0, 3.4], [0, 20], 1.6), level: 'floor' },
+  'door-jamb': { ...from([1.2, 9.5], [2.6, 12.6], 1.6), level: 'floor' },   // shoot-room.mjs's, for --cost
   threshold: from([0, 29.4], [0, 60], 2.6),
   steps: from([0, 31.3], [0, 60], 1.8),
+  // The Workshop's front from its own floor: the door looked back at, the paving underfoot, the shafts, the way line over the threshold and
+  // down the steps.
+  'porch-back': from([1.3, 28.6], [-0.4, 15], 1.5),
+  'porch-floor': from([1.5, 26.6], [0.5, 23.6], 0),
+  'porch-shafts': from([-1.2, 20.4], [4.6, 27.4], 2.6),
+  'porch-shaft': from([3.4, 24.6], [4.63, 26.4], 1.1),
+  'porch-line': from([0.8, 18.6], [0.2, 15.2], 0),
+  'porch-steps': from([1.6, 35.4], [0, 28], 0.9),
+  'porch-front': from([-4.6, 39.5], [0.6, 22], 3.2),
   piazza: from([0, 40], [0, 80], 3),
   'look-back': from([-5.6, 63.6], [-0.6, 26], 9.4),                     // the storyboard's board 04
   dome: from([-20.6, 41.2], [-2.5, 13], 13.6),

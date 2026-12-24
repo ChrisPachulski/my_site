@@ -23,7 +23,7 @@ export const WALKS = [
   { name: 'through the builders\' yard, between the crane, the lodge and the board', from: [-20.5, -20], by: [[-18, -24], [-13, -27.6], [-6, -28.4], [0.8, -28], [4.2, -30.4], [6.8, -24.6], [13, -24]] },
   { name: 'behind the taverns, past the washing, and in among the vines', from: [-47.4, 36], by: [[-48, 60], [-47.4, 66], [-43.6, 84], [-43.6, 113.8], [-46.15, 113.8]] },
   { name: 'along the wall and in at a tower\'s guard post', from: [-62.66, 120], by: [[-62.66, 84], [-60.9, 84]], high: 6.52 },
-  { name: 'up on to the wall by the gate, along it, and down behind the rotunda', from: [-24, 146], by: [[-23.2, 150.35], [-12.3, 150.35], [-13.5, 151.66], [-62.6, 151.6], [-62.6, -33.6], [16.5, -33.66], [17.5, -32.3], [4, -32.4]], high: 6.52 },
+  { name: 'up on to the wall by the gate, along it, and down behind the rotunda', from: [-24, 146], by: [[-23.2, 150.35], [-12.3, 150.35], [-13.5, 151.66, 0.3], [-62.6, 151.6], [-62.6, -33.6], [16.5, -33.66], [17.5, -32.3], [4, -32.4]], high: 6.52 },
 ];
 export const STOPS = [
   { name: 'the west wall', from: [-50, 60], to: [-90, 60], held: (s) => s.x > -62 },

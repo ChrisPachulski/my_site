@@ -341,6 +341,7 @@ async function build(ctx, world) {
     await pace();
   }
   for (const d of DISTRICTS) districtStandin(THREE, d, (box, at) => heaps.pile('solid', 'until-' + d.id).add(box, at, paint('stone-tufa')));
+  const FALL = 1.6;                                                  // metres the line takes to come down off the threshold
   // The commit graph from the room's floor (shell.js) to the piazza: over the threshold's slab, through the
   // porch, and down the steps.
   const strip = (y0, y1, z0, z1) => {
@@ -350,7 +351,26 @@ async function build(ctx, world) {
     heaps.pile('solid', 'line').add(m, m.matrix, paint('lit-line'));
   };
   strip(0.044, 0.064, 12.24, DOOR.to);                              // let into the threshold, 4 mm proud: a bar 14 mm high read as a step in the way
-  strip(-0.01, 0.006, DOOR.to, STEPS.z[0] + 0.012);
+  strip(-0.01, 0.006, DOOR.to + FALL, STEPS.z[0] + 0.012);
+  // Down off the threshold it is a cast plate, drawn out in a double curve: cut square, the line stopped at the edge and went on 60 mm lower,
+  // which from the room was a jog to one side.
+  {
+    const [n, w] = [12, TRACE.width / 2];
+    const line = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [DOOR.to + FALL * t, 0.064 - 0.058 * t * t * (3 - 2 * t), (0.058 * 6 * t * (1 - t)) / FALL]; });
+    const [P, N, I] = [[], [], []];
+    const quad = (points, normals) => { const o = P.length / 3; P.push(...points.flat()); N.push(...normals.flat()); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+    line.slice(1).forEach(([z1, y1, s1], i) => {
+      const [z0, y0, s0] = line[i];
+      const [a, b] = [s0, s1].map((s) => [0, 1 / Math.hypot(1, s), s / Math.hypot(1, s)]);
+      quad([[-w, y0, z0], [-w, y1, z1], [w, y1, z1], [w, y0, z0]], [a, b, b, a]);
+      for (const s of [-1, 1]) quad(s < 0 ? [[-w, 0, z0], [-w, 0, z1], [-w, y1, z1], [-w, y0, z0]] : [[w, y0, z0], [w, y1, z1], [w, 0, z1], [w, 0, z0]], Array(4).fill([s, 0, 0]));
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    g.setIndex(I);
+    heaps.pile('solid', 'line').add(new THREE.Mesh(g), new THREE.Matrix4(), paint('lit-line'));
+  }
   for (let i = 0; i < STEPS.risers; i += 1) {
     const y = -STEPS.rise * i;
     const z = STEPS.z[0] + STEPS.tread * i;
@@ -371,7 +391,7 @@ async function build(ctx, world) {
   const table = randoms(ctx);
   const maps = await drawnMaps;
   const uniforms = {
-    vlTable: { value: table.texture }, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
+    vlTable: { value: table.texture }, vlVeins: rig.FLOOR_MAPS, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
     vlShut: { value: rig.color(...OPEN[mode].shut) },
     vlTime: { value: 0 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlStucco: { value: rig.color(TOWN['stone-drum'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
     vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
