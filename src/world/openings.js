@@ -85,7 +85,7 @@ export default ({ THREE, color, canvasTex, Stone, climb }) => ({
     const floor = new Stone();
     const [z0, z1, z2] = [12.207, 15.7575, 19.0];
     const level = (w, a, b, y) => floor.face([[-w, y, a], [w, y, a], [w, y, b], [-w, y, b]], Array(4).fill([0, 1, 0]));
-    const riser = (z, s) => floor.face([[-2.5, 0, z], [2.5, 0, z], [2.5, 0.06, z], [-2.5, 0.06, z]], Array(4).fill([0, 0, s]));
+    const riser = (z, s) => floor.face([[-2.5, 0, z], [2.5, 0, z], [2.5, 0.06, z], [-2.5, 0.06, z]], Array(4).fill([0, 0.8, 0.6 * s]));      // lit as the top is, nearly
     level(2.5, z0, z1, 0.06);
     level(2.36, z1, z2, 0.002);
     riser(z0, -1);
