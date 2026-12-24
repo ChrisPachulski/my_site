@@ -1041,7 +1041,9 @@ over the sky light's shadow, the bounce is added on the side that faces it. `sof
 `light.soft` in `palette.js` sets how strongly (`back` is over the peak the script prints for each bounce: when a new bake moves the peak,
 move `back` with it), and how far the sky's light leans to the side away from the sun, so one side of the
 room is lit and the other shaded. **Run the bake again when a wall, a cornice, the gallery, a station's large pieces or the sun's hour
-change**: nothing checks that the pictures still fit the room. Mouldings under 8 cm are not in them; their shade is the vertex
+change**. `node scripts/bake-room-light.mjs --check` says whether they still fit: it stands the room in the bake's cells and holds what fills them
+against what the last bake saw (`shade.fit.json`), and exits 1 when the room has moved (a bracket that should throw no shade and does is
+enough). It needs the dev server and a graphics card, so it is not in the build: run it with the room's other checks. Mouldings under 8 cm are not in them; their shade is the vertex
 shade's and the shadow map's. The floor and the dome do not read them.
 
 By day the pool on the paving has a beam of its own (`light.beam`), a narrow cone from far up the sun's way: the town takes its
