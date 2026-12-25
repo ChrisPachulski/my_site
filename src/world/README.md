@@ -838,7 +838,7 @@ the bakery. What stands there besides is in files beside `east.py`:
 The district's bytes are its limit. `own()` in `east.py` passes everything it made through `polish/east/kit.py`: `spared()` thins round shapes to what their size is
 worth (`fine()` keeps a carving that is looked in the face), rounds bevels by their normals (`eased()`: a bevelled block is 24 vertices, and was 96), puts what is
 the same by day and at night in the shell, and makes small, seldom laid shapes in place, and lays every small box as one shared box (`crated()`); `unhidden()` drops what the ground or a wall hides; `on_lattice()` puts single things on
-a grid of two millimetres, which gzip packs better. A new maker needs none of this itself. Those on the seats
+a grid of two millimetres, which gzip packs better. A new maker needs none of this itself. `square.facing()` turns a face by its first three corners, so a sheet of more, hollow there, can come out face down and unseen: look at it from above. Those on the seats
 sit on the second row with their feet on the first: `seated()` in `east_cast.py` bends the legs for the 0.42 m between rows. Why each post
 is where it is stands beside its line in `posts`.
 
