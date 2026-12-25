@@ -280,7 +280,7 @@ def charcoal(m, x, z):
         h = 0.56 * float(np.interp(d, [0.02, 0.22, 0.42, 0.62, 0.80, 0.93, 1.0, 1.3], [1.0, 0.90, 0.70, 0.42, 0.17, 0.035, 0, 0])) - 0.03
         d *= 1.0 if i % 9 else 1.28
         q = (0.75 + 0.95 * r.random() ** 2) * (0.6 if d > 1 else 1.0)
-        X, Z = x + 0.74 * d * math.sin(a), z + 0.98 * d * math.cos(a)
+        X, _, Z, _ = place(x, 0, z, 20) @ np.array([0.74 * d * math.sin(a), 0, 0.98 * d * math.cos(a), 1.0])
         if X > FACE + 0.06:
             sets[names[i % 3]].append(place(X, h + 0.006, Z, 360 * r.random()) @ rot('x', 40 * (r.random() - 0.5)) @ rot('z', 40 * (r.random() - 0.5)) @ size(q * 0.075))
     for k in names:

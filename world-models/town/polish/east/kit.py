@@ -233,7 +233,7 @@ def best(p, k, share):
     return p if skin and corners_of(p) <= corners_of(lean) else lean
 
 
-def spared(models, share=0.108):
+def spared(models, share=0.092):
     """What the district's models are given to a visitor as: large round shapes leaner(), each once however many models lay it; and a shape that is
     laid just twice is laid a third time as a speck, since export_site.py stores what is laid less than three times over again at each place."""
     for m in models:                                                   # what a lamp is made of is there by day and at night: fetched once

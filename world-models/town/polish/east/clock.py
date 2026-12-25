@@ -172,7 +172,7 @@ def tablet(m, M, seed):
 def clock():
     m = tkit.Model('clock')
     r = tkit.rng('clock')
-    m.add('stone-travertine', lathe([(0, -0.1), (1.60, -0.1), (1.60, 0.055), (1.625, 0.070), (1.635, 0.105), (1.622, 0.145), (1.595, 0.160), (1.345, 0.165), (1.340, 0.235), (1.365, 0.250), (1.375, 0.290), (1.360, 0.325), (1.330, 0.340), (0.70, 0.343), (0, 0.343)], 40))
+    lay(m, 'stone-travertine', kit.fine(geo(lathe([(0, -0.1), (1.60, -0.1), (1.60, 0.055), (1.625, 0.070), (1.635, 0.105), (1.622, 0.145), (1.595, 0.160), (1.345, 0.165), (1.340, 0.235), (1.365, 0.250), (1.375, 0.290), (1.360, 0.325), (1.330, 0.340), (0.70, 0.343), (0, 0.343)], 40)), 6.0), [np.eye(4)])
     m.add('stone-paving-inset', scatter(geo(prism([(1.60 * math.sin(a), 1.60 * math.cos(a)) for a in np.linspace(-0.155, 0.155, 4)] + [(2.55 * math.sin(a), 2.55 * math.cos(a)) for a in np.linspace(0.160, -0.160, 5)], -0.1, 0.0, 'y')), [place(0, -0.006 * r.random(), 0, 18 * k) for k in range(20)]))
     kerbs = [k for k in range(26) if k not in (3, 4)]
     lay(m, 'stone-travertine', made('round-kerb', kerb_piece), [place(0, 0.040 - 0.022 * r.random(), 0, 360 * (k + 0.5) / 26) @ shift(0, 0, 2.62) @ rot('x', 3 * (r.random() - 0.5)) @ rot('y', 180 * (k % 2)) @ size(1.0 + 0.02 * r.random(), 1, 1) for k in kerbs])      # a kerb round it, open where the gutter comes in

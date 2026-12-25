@@ -31,8 +31,10 @@ def scale_(q, half):
     """One dart of the floor, its foot on a circle 1 m in radius and its point on the next, q as wide: laid larger ring by ring."""
     foot = [(math.sin(a), math.cos(a)) for a in np.linspace(-half, half, 4)]
     side = [(q ** t * math.sin(half * (1 - t) ** 0.8), q ** t * math.cos(half * (1 - t) ** 0.8)) for t in (0.35, 0.7)]
-    poly = foot + side + [(0, q)] + [(-x, z) for x, z in side[::-1]]
-    return square.facing(tkit.Geo(np.array([(x, 0.0, z) for x, z in poly], dtype=np.float64), np.arange(len(poly)), np.array([len(poly)])), 'y')
+    poly = [(0, q)] + side[::-1] + foot[::-1] + [(-x, z) for x, z in side]                    # from the point on: its foot is hollow, and a fan begun there folds over
+    P = np.array([(x, 0.0, z) for x, z in poly], dtype=np.float64)
+    up = sum(np.cross(P[i] - P[0], P[i + 1] - P[0])[1] for i in range(1, len(P) - 1)) > 0       # square.facing() goes by three corners, and was wrong here
+    return tkit.Geo(P, np.arange(len(P)) if up else np.arange(len(P))[::-1], np.array([len(P)]))
 
 
 def floor(m):
