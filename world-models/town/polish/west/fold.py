@@ -8,9 +8,8 @@ import numpy as np
 import flora
 import parts
 import places
-import props
 import tkit
-from polish import fronts, market, trades, walls
+from polish import fronts, market, walls
 from polish.square import basket, bucket, lay, made, size
 from polish.west import wall as wall_
 from polish.west.kit import candles, glow_ring, moss
@@ -128,7 +127,7 @@ def straws(m, at, layer='shell'):
 def bales(m, at):
     """Bales at 4x4s, each with its two strings."""
     band = made('west-strings', lambda: join(*[tkit.loft([[(x + dx, y, z) for dx in (-0.007, 0.007)] + [(x + dx, y * 0.965 + 0.008, z * 0.965) for dx in (0.007, -0.007)] for y, z in ((-0.004, -0.300), (0.12, -0.309), (0.36, -0.306), (0.452, -0.262), (0.449, 0.0), (0.452, 0.262), (0.36, 0.306), (0.12, 0.309), (-0.004, 0.300))]) for x in (-0.25, 0.25)]))
-    lay(m, 'stone-straw', made('west-bale', bale, 1), [M @ rot('y', 180 * (k % 2)) for k, M in enumerate(at)])
+    lay(m, 'stone-hay', made('west-bale', bale, 1), [M @ rot('y', 180 * (k % 2)) for k, M in enumerate(at)])
     lay(m, ROPE, band, at)
     r = tkit.rng(('west-bales', len(at)))
     straws(m, [M @ shift(0.9 * (r.random() - 0.5), y, z) @ rot('y', 360 * r.random()) for M in at for y, z in ((0.44, 0.1), (0.0, 0.42), (0.0, -0.40))])
@@ -183,7 +182,7 @@ def shed(m):
     tkit.dice(feed, 0.26)
     for v in feed.verts:
         v.co.z -= 0.34 * max(0.0, (1.60 - v.co.y)) * (v.co.z > back + 0.25)
-    s.add('stone-straw', flora.rough(flora.rough(feed, 0.08, 7, 3), 0.03, 26, 4))
+    s.add('stone-hay', flora.rough(flora.rough(feed, 0.08, 7, 3), 0.03, 26, 4))
     s.add(WOOD, geo(join(prism([(back + 0.06, 0.62), (back + 0.06, 0.30), (back + 0.14, 0.22), (back + 0.42, 0.22), (back + 0.52, 0.62), (back + 0.48, 0.62), (back + 0.39, 0.27), (back + 0.16, 0.27), (back + 0.10, 0.62)], -1.30, 1.30, 'x'))))
     straws(s, [shift(x, 0.02, back + z) @ rot('y', 70 * k) for k, (x, z) in enumerate(((-0.6, 0.9), (0.2, 1.1), (0.7, 0.8), (-0.1, 1.5), (0.5, 1.6), (-0.6, 1.5), (0.1, 0.75), (0.3, 2.05), (-0.3, 2.15)))])
     # the frame: two trunks squared by eye and a beam that sits on them
@@ -234,8 +233,8 @@ def thatch(s):
             rim.append((sq(q), sq(c), 0.030 * r.gauss(0, 1), 0.050 * r.gauss(0, 1)))
         ring = lambda ax, az, yy, k, o: [(p * (ax + o + k * e), yy + k * f, w * (az + o + k * e)) for p, w, e, f in rim]
         cap = tkit.loft([ring(hx - 0.13, hz - 0.13, y - 0.10, 1.0, 0), ring(hx + 0.01, hz + 0.01, y - 0.04, 1.0, 0), ring(hx - 0.10, hz - 0.10, y + 0.17, 0.5, 0), ring(lx, max(lz, 0.10), y + up, 0.2, 0)], caps=j == 3)
-        s.add('stone-straw', geo(cap), 'night')
-    s.add('stone-straw', tube([(-0.62, 5.93, 0), (0, 6.00, 0), (0.62, 5.93, 0)], [0.15, 0.17, 0.15], 12), 'night')
+        s.add('stone-hay', geo(cap), 'night')
+    s.add('stone-hay', tube([(-0.62, 5.93, 0), (0, 6.00, 0), (0.62, 5.93, 0)], [0.15, 0.17, 0.15], 12), 'night')
     s.add(GREY, geo(join(*[tube([(x - 0.12 * q, 5.72, 0.36 * w), (x, 6.14, 0.0), (x + 0.12 * q, 5.72, -0.36 * w)], 0.017, 5) for x in (-0.44, 0.0, 0.44) for q, w in ((1, 1), (-1, 1))])), 'night')
     s.add('stone-dark', block(-SW / 2 - 0.10, SW / 2 + 0.10, 2.66, 2.72, -SD / 2 - 0.10, SD / 2 + 0.10, bevel=0), 'night')
 

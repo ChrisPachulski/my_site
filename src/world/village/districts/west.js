@@ -165,5 +165,5 @@ export const west = {
     packing: 'r-vs-python-package-management',                       // crates in squares beside a bundle: two ways to pack
     lookout: 'traffic-flow-python-sql',                              // counts who comes along the road
   },
-  lamps: { cresset: 1.4, 'wall-lamp': 2.6, 'tower-own': 2.2, 'post-day': 4, 'wall-stair': 2, 'wall-dress': 1.0, 'drum-dress': 1.25, crane: 3.2, scaffold: 3.6, lodge: 2.2, 'lodge-day': 9, brazier: 0.9, 'works-board': 1.3, 'kit-cart': 0.6, drying: 1.1, well: 1.6, 'hay-barn': 2.4, fold: 4.0, 'kitchen-bed': 1.8, 'kitchen-bed-0': 1.8, 'back-wall': 2, vineyard: 3.0, harvest: 2.4, 'west-small': 2.4, 'crook-light': 1.1 },
+  lamps: { cresset: 1.4, 'wall-lamp': 2.6, 'tower-own': 2.2, 'post-day': 4, 'wall-stair': 2, 'wall-dress': 1.0, 'drum-dress': 1.25, crane: 3.2, scaffold: 3.6, lodge: 2.2, 'lodge-day': 6.5, brazier: 0.9, 'works-board': 1.3, 'kit-cart': 0.6, drying: 1.1, well: 1.6, 'hay-barn': 2.4, fold: 4.0, 'kitchen-bed': 1.8, 'kitchen-bed-0': 1.8, 'back-wall': 2, vineyard: 3.0, harvest: 2.4, 'west-small': 2.4, 'crook-light': 1.1 },
 };

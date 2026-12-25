@@ -6,11 +6,10 @@ import math
 import numpy as np
 
 import tkit
-from districts import west_things as things
 from polish import fronts, market, square, walls
 from polish.west import backs_kit as kit
 from polish.west.backs_field import field_wall, harvest, hay_barn, kitchen_bed, vineyard  # noqa: F401
-from polish.west.backs_kit import DARK, GREY, IRON, ROPE, STRAW, WORN, bar, lay, near, once, poles, size
+from polish.west.backs_kit import DARK, GREY, IRON, ROPE, WORN, bar, lay, near, once, poles, size
 from polish.west.backs_wall import back_wall, jars, strap_, woodpile  # noqa: F401
 from tkit import TAU, ball, block, geo, lathe, loft, move, place, rot, shift, tube, turn
 
@@ -375,7 +374,7 @@ def coop():
 def ridge_roll(m, half, y, r0, count, z=0.0):
     """What closes a thatched ridge: a long roll of straw, bound down under hazel spars that cross over it."""
     n = 9
-    m.add(STRAW, loft([[(x, y + 0.014 * math.sin(5 * x) + r0 * (1.0 if math.sin(a) > 0 else 0.6) * math.sin(a) * (1 + 0.08 * (-1) ** (i + k)), z + 1.45 * r0 * math.cos(a)) for k, a in enumerate([TAU * j / 8 for j in range(8)])] for i, x in enumerate(np.linspace(-half, half, n))]))
+    m.add('stone-hay', loft([[(x, y + 0.014 * math.sin(5 * x) + r0 * (1.0 if math.sin(a) > 0 else 0.6) * math.sin(a) * (1 + 0.08 * (-1) ** (i + k)), z + 1.45 * r0 * math.cos(a)) for k, a in enumerate([TAU * j / 8 for j in range(8)])] for i, x in enumerate(np.linspace(-half, half, n))]))
     spar = []
     for k in range(count):
         x = -half + 0.16 + (2 * half - 0.32) * k / (count - 1)

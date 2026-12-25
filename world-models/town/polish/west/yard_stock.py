@@ -148,7 +148,7 @@ def _():
 
 # -- sand and lime
 
-SAND = 'stone-plaster-ochre'
+SAND = 'stone-sand'
 
 
 def heap_height(x, z):
@@ -163,10 +163,10 @@ def heap_height(x, z):
 
 def heap():
     rings = []
-    for f in (1.09, 1.0, 0.88, 0.72, 0.55, 0.38, 0.20, 0.05):          # its foot runs out thin: nothing of it stands up steep
+    for f in (1.09, 1.0, 0.84, 0.62, 0.40, 0.20, 0.05):          # its foot runs out thin: nothing of it stands up steep
         ring = []
-        for k in range(20):
-            a = TAU * k / 20
+        for k in range(26):
+            a = TAU * k / 26
             q = 1.42 * f * (1 + 0.15 * trades.rough(2.1 * math.sin(a), 2.0, 2.1 * math.cos(a)))
             x, z = q * math.sin(a), q * math.cos(a)
             ring.append((x, -0.02 if f > 1.0 else min(heap_height(x, z), 0.028) if f == 1.0 else heap_height(x, z) + 0.004, z))

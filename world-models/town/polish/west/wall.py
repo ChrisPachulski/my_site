@@ -12,9 +12,9 @@ import parts
 import props
 import tkit
 from polish import fronts, market, trades, walls
-from polish.square import bucket, jug, lay, made, size
+from polish.square import jug, lay, made, size
 from polish.west.kit import candles, climb, garland, glow_ring, lion, moss, whole
-from tkit import TAU, ball, block, geo, join, lathe, move, place, prism, rot, scatter, shift, tube, turn
+from tkit import TAU, ball, block, geo, join, lathe, move, place, prism, rot, shift, tube, turn
 
 STONE, WOOD, DARK, WORN, GREY, IRON, ROPE = 'stone-travertine', 'stone-timber', 'stone-timber-dark', 'stone-wood-worn', 'stone-wood-grey', 'stone-iron', 'stone-rope'
 TOWER = dict(w=5.2, d=3.3, h=6.52)
@@ -142,14 +142,14 @@ def curved_brace():
     return prism(out + inn[::-1], -0.045, 0.045, 'z', 0.008)
 
 
-LEAVES = (('stone-paint-green', 'stone-cloth-green'), ('stone-paint-red', 'stone-cloth-red'), ('stone-wood-worn', 'stone-cloth-violet'), ('stone-paint-blue', 'stone-cloth-blue'))
+LEAVES = 'stone-paint-green', 'stone-paint-red', 'stone-wood-worn', 'stone-paint-blue'
 
 
 def tower(k=0):
     """What is one tower's own: its door in its own paint, its number, what stands by it and in the post over it. k is its place in west.py's TOWERS."""
     m = tkit.Model('tower-own')
     d, h = TOWER['d'], TOWER['h']
-    paint, cloth = LEAVES[k]
+    paint = LEAVES[k]
     G = shift(-0.90, 0, d)                                         # the door, 1.12 by 2.06
     half, tall = 0.56, 2.02
     st = []
@@ -181,7 +181,6 @@ def tower(k=0):
     fronts.bracket_lantern(arm, shift(0, 0, d), 0.38, 3.05, 'night', out=0.85, watts=143.0)
     m.take(arm)
     # what stands by the door
-    r = tkit.rng(('tower', k))
     if k in (0, 2):                                                # a bench for whoever is off watch, a jug on it
         B = place(1.52, 0, d + 0.30)
         lay(m, STONE, made('west-bench', lambda: join(prism([(-0.21, 0.37), (-0.21, 0.44), (-0.18, 0.465), (0.18, 0.465), (0.21, 0.44), (0.21, 0.37)], -0.72, 0.72, 'x'), *[block(x - 0.10, x + 0.10, -0.05, 0.38, -0.17, 0.17, bevel=0.02) for x in (-0.46, 0.46)])), [B])
@@ -190,14 +189,13 @@ def tower(k=0):
         cask(m, place(1.55, 0, d + 0.42, 30 * k))
         lay(m, WORN, made('west-broomstick', lambda: tube([(0, 0.34, 0), (0, 1.0, 0), (0, 1.55, 0)], [0.014, 0.013, 0.011], 8)), [shift(2.18, 0, d + 0.42) @ rot('x', -11)])
         lay(m, 'stone-straw', made('west-broom', lambda: join(*[tube([(0, 0.40, 0), (0.05 * math.sin(a), 0.20, 0.03 * math.cos(a)), (0.10 * math.sin(a), 0.0, 0.055 * math.cos(a))], [0.019, 0.016, 0.009], 3) for a in np.linspace(0, TAU, 9)[:-1]], lathe([(0.02, 0.33), (0.034, 0.35), (0.034, 0.41), (0.02, 0.43)], 9))), [shift(2.18, 0, d + 0.42) @ rot('x', -11)])
-    # and in the post: a shield on the middle post, a cloak on its nail, a cup on the bench
+    # and in the post: a shield on the middle post, a cup on the bench
     px, z1 = TOWER['w'] / 2 - 0.2, d - 0.2
     S = place(0, h + 1.36, z1 - 0.10, 180)
     face = lathe([(0, 0.105), (0.05, 0.100), (0.22, 0.072), (0.335, 0.022), (0.345, 0.0), (0, 0.0)], 30)
     m.add(paint, geo(turn(face, 'x', 90)).xf(S))
     m.add('stone-bronze', geo(join(turn(market.torus(0.342, 0.014, 30, 6), 'x', 90), move(turn(lathe([(0, 0), (0.095, 0), (0.090, 0.020), (0.060, 0.055), (0, 0.075)], 18), 'x', 90), 0, 0, 0.085))).xf(S))
     lay(m, 'stone-gold', made('west-ray', lambda: prism([(-0.028, 0.115), (0.028, 0.115), (0.010, 0.27), (0, 0.30), (-0.010, 0.27)], 0, 0.012, 'z')), [S @ rot('z', 45 * j) @ shift(0, 0, 0.082) @ rot('x', 15) for j in range(8)])
-    hung(m, cloth, place(px - 0.13, h + 1.72, 1.55, 270) @ size(0.92 + 0.08 * (-1) ** k, 0.94 + 0.05 * (k % 3), 1.0 + 0.1 * (k % 2)))
     lay(m, 'stone-copper', market.made('cup'), [shift(px - 0.62, h + 0.478, z1 - 0.34) @ size(0.95)])
     fronts.lantern(m, place(px - 0.7, h + 2.28, z1 - 0.62, 20), 'night', 90.0, kind=2 * (k % 2))
     if k % 2:                                                      # one watch has a stack of stones to throw, the other apples on the bench
@@ -412,7 +410,6 @@ def dress():
             if i % 2 == 0:
                 spouts.append(wall_at(run, u) @ shift(0, 5.44, 0))
     lay(m, STONE, spout, spouts)
-    moss(m, [S @ shift(0.05 * r.gauss(0, 1), -0.16 - 0.30 * j - 0.1 * r.random(), 0.0) @ rot('x', 90) @ rot('y', 360 * r.random()) @ size(0.13 - 0.03 * j, 0.10, 0.22 - 0.04 * j) for S in spouts for j in range(2)])
     # stones that came down or were never moved, along the foot
     rubble = made('west-rubble', lambda: flora.rough(tkit.bev(block(-0.5, 0.5, -0.12, 0.88, -0.5, 0.5, bevel=0), 0.16), 0.15, 2.1, 1))
     at = []

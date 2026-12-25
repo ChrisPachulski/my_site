@@ -8,8 +8,9 @@ import numpy as np
 import sculpt
 import tkit
 from polish import market, square
-from tkit import TAU, ball, block, geo, join, lathe, loft, move, place, prism, rot, shift, tube, turn
+from tkit import TAU, block, geo, join, lathe, loft, move, place, prism, rot, shift, tube, turn
 
+HAY = 'stone-hay'
 lay, once, size, span = square.lay, square.made, square.size, square.span
 thing, bar, sheet = market.thing, market.bar, market.sheet
 WORN, GREY, RED, DARK, IRON, ROPE, STRAW = 'stone-wood-worn', 'stone-wood-grey', 'stone-wood-red', 'stone-timber-dark', 'stone-iron', 'stone-rope', 'stone-straw'
@@ -200,10 +201,10 @@ def ball_():
 def suds(m, M, wide):
     """A raft of bubbles on water at M's y = 0, crowded in the middle."""
     r, out = tkit.rng(('suds', round(wide, 3))), []
-    for k in range(9):
-        d = 0.46 * math.sqrt((k + 0.2) / 9)
-        out.append(M @ shift(wide * d * math.sin(2.4 * k), 0, wide * d * math.cos(2.4 * k)) @ size(wide * (0.19 - 0.20 * d) * near(r, 0.65, 1.2)))
-    lay(m, 'stone-petal-white', once('w-ball', ball_), [M @ shift(0, -0.25, 0) for M in out])
+    for k in range(6):
+        d = 0.40 * math.sqrt((k + 0.2) / 6)
+        out.append(M @ shift(wide * d * math.sin(2.4 * k), 0.022, wide * d * math.cos(2.4 * k)) @ rot('y', 71 * k) @ size(wide * (0.30 - 0.36 * d) * near(r, 0.8, 1.2)))
+    lay(m, 'stone-petal-white', once('moss-cushion', cushion), out)
 
 
 # -- wood
@@ -326,7 +327,7 @@ def skin(cols):
     return V, np.array(L, dtype=np.int64), np.full(len(L) // 4, 4, dtype=np.int64)
 
 
-def thatched(m, M, x0, x1, down, rows, seed=0, mat=STRAW, layer='shell', thick=1.0, eave=0.05):
+def thatched(m, M, x0, x1, down, rows, seed=0, mat=HAY, layer='shell', thick=1.0, eave=0.05):
     """A slope of thatch in courses. M: the ridge's middle at the origin, the slope falling along +z, x along the ridge."""
     r, laid = tkit.rng(('thatched', seed)), []
     n = round((x1 - x0) / 0.39)
@@ -355,7 +356,7 @@ def strewn(m, spots, layer='shell', mat=STRAW):
     lots(m, mat, once('w-tuft', tuft), [place(x, y, z, 360 * r.random(), (s, s * near(r, 0.7, 1.2), s)) for x, y, z, s in spots], layer)
 
 
-def beds(m, Ms, mat=STRAW):
+def beds(m, Ms, mat=HAY):
     """What a crate or a nest is packed with, a metre each way with its top at y = 0: a bale pressed flat."""
     lay(m, mat, once('hay-bale', hay_bale), [M @ shift(0, -0.10, 0) @ size(1.0, 0.33, 1.66) for M in Ms])
 
@@ -435,7 +436,7 @@ def field_stone(k):
 
 def cushion():
     """Moss in a cushion 1 m across on y = 0, its edge lobed and thin."""
-    return square.soft(square.whirl([(0, 0.26), (0.62, 0.19), (1.0, -0.03)], 9, lambda k, a, q, y: (q * (1 + 0.24 * math.sin(3 * a + 1) + 0.10 * math.sin(5 * a)), y)))
+    return square.soft(square.whirl([(1.0, -0.03), (0.62, 0.19), (0, 0.26)], 9, lambda k, a, q, y: (q * (1 + 0.24 * math.sin(3 * a + 1) + 0.10 * math.sin(5 * a)), y)))
 
 
 # -- a hen

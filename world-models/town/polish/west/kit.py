@@ -196,8 +196,8 @@ def garland(m, at, seed, ribbon='stone-cloth-violet', lamps=False):
 def ring(part):
     """Seven mushrooms as they come up together, a metre across: their stalks, or their caps."""
     r, out = tkit.rng('west-ring'), []
-    stalk = geo(lathe([(0, 0), (0.16, 0), (0.09, 0.14), (0.08, 0.80), (0, 0.82)], 7))
-    cap = geo(lathe([(0.06, 0.80), (0.20, 0.74), (0.40, 0.70), (0.43, 0.735), (0.38, 0.86), (0.24, 0.99), (0, 1.055)], 11))
+    stalk = geo(lathe([(0.15, 0), (0.085, 0.16), (0.075, 0.80)], 6))
+    cap = geo(lathe([(0.06, 0.79), (0.42, 0.71), (0.39, 0.86), (0.23, 0.99), (0, 1.055)], 9))
     for k in range(7):
         a, d, h = 2.4 * k + 0.5 * r.random(), 0.5 * ((k + 0.3) / 7) ** 0.5, (0.27, 0.12, 0.20, 0.09, 0.15, 0.10, 0.23)[k]
         out.append((stalk if part == 'stalks' else cap).xf(shift(d * math.sin(a), -0.01, d * math.cos(a)) @ rot('x', 14 * (r.random() - 0.5)) @ size(0.95 * h, h, 0.95 * h)))

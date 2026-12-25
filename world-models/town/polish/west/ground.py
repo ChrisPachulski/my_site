@@ -12,8 +12,8 @@ import tkit
 from polish import beds, fronts, trades, walls
 from polish.square import basket, bucket, lay, leaves, made, size
 from polish.west import fold, wall
-from polish.west.kit import glow_ring, moss, thin
-from tkit import TAU, ball, block, geo, join, lathe, place, rot, scatter, shift, tube
+from polish.west.kit import glow_ring, thin
+from tkit import TAU, ball, geo, join, lathe, place, rot, scatter, shift, tube
 
 GROUND = -0.03                                                     # the open earth's own height
 PINES, CYPRESSES, OLIVES = [(-40, -22), (-34, -2), (-58, 27), (-30, 100), (-52, 136)], [(-60, 40), (-60, 70), (-60, 100), (-60, 130), (-60, 6)], [(-52, 52), (-48, 88), (-36, 118), (-44, 140), (-50, -12)]
@@ -225,7 +225,7 @@ def cone():
 def litter(m, r):
     """Under each tree its own: needles and cones, or leaves and what fell of the olives."""
     lay(m, 'stone-bark', made(('west-roots', 0), roots, 0), [place(x, -0.05, z, 70 * k) @ size(s) for k, (x, z, s) in enumerate([(x, z, 1.0) for x, z in PINES] + [(x, z, 0.62) for x, z in CYPRESSES[::2]] + [(x, z, 0.92) for x, z in OLIVES[::2]])])
-    lay(m, 'stone-bark', made(('west-roots', 1), roots, 1), [place(x, -0.05, z, 50 * k) @ size(s) for k, (x, z, s) in enumerate([(x, z, 0.62) for x, z in CYPRESSES[1::2]] + [(x, z, 0.92) for x, z in OLIVES[1::2]])])
+    lay(m, 'stone-bark', made(('west-roots', 1), roots, 1), [place(x, -0.05, z, 50 * k) @ size(s) for k, (x, z, s) in enumerate([(x, z, 0.62) for x, z in CYPRESSES[1::2]] + [(x, z, 0.92) for x, z in OLIVES[3::2]])])
     ring = lambda x, z, near, far: (lambda a, d: (x + d * math.sin(a), z + d * math.cos(a)))(TAU * r.random(), near + (far - near) * r.random() ** 1.5)
     needles, cones, dead = [], [], {'stone-leaf-olive': [], 'stone-straw': [], 'stone-bark': []}
     for x, z in PINES:

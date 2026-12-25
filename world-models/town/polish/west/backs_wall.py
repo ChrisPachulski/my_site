@@ -128,6 +128,8 @@ def jars():
     up = lambda z, out, lean, k, yaw, tip=0.0: shift(FACE - out, -0.13, z) @ rot('z', -lean) @ rot('x', tip) @ rot('y', yaw) @ size(k)
     lay(m, 'stone-clay', jar, [up(68.72, 0.40, 15, 1.10, 20), up(69.49, 0.43, 15, 1.0, 10), up(69.84, 0.42, 16, 1.06, 150, 5), place(-39.66, 0.125, 69.78, 205) @ rot('x', 87) @ size(1.04)])
     lay(m, 'stone-skin', jar, [up(69.12, 0.44, 17, 1.14, 95)])
+    for z, long, k in ((69.36, 0.62, 1), (41.12, 0.42, 2)):              # the earth they are dug into
+        m.add('stone-earth', geo(flora.rough(ball(1.0, (0, 0, 0), 2, (0.26, 0.115, long)), 0.05, 5, k)).xf(shift(FACE - 0.44, -0.01, z)))
     snapped = lambda k, a, q, y: (q, min(y, 0.40 + 0.075 * math.sin(2 * a + 0.8) + 0.04 * math.sin(5 * a)) if y > 0.3 else y)
     m.add('stone-clay', square.creased(square.whirl([(0, 0.0), (0.08, 0.03), (0.20, 0.16), (0.238, 0.32), (0.236, 0.50), (0.212, 0.50), (0.215, 0.30), (0.10, 0.06), (0, 0.04)], 13, snapped)).xf(place(-39.52, -0.05, 68.86, 200) @ rot('z', 9)))
     piece = once('w-chip', lambda: prism([(-0.5, -0.22), (0.3, -0.26), (0.5, 0.05), (0.1, 0.24), (-0.42, 0.16)], 0, 0.12, 'y'))

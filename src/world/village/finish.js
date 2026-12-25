@@ -15,7 +15,7 @@ export const FINISH = {
   window: 19, ashlar: 20, drum: 21, brass: 22, hill: 23, inlay: 24, clay: 25, room: 26, flame: 27, counter: 28, seal: 29,
   glaze: 30, glass: 31, phial: 32, wicker: 33, leather: 34, painted: 35, metal: 36, bread: 37, straw: 38, ware: 39,
   frond: 40, sprig: 41, blaze: 42, fall: 43, needle: 44, broad: 45, blade: 46, crown: 47, spray: 48, splash: 49,   // cut out of cards (CUTOUT)
-  bark: 50, lamp: 51, glow: 52,
+  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54,
 };
 const is = (...names) => '(' + names.map((n) => 'kind == ' + FINISH[n] + '.0').join(' || ') + ')';
 
@@ -592,6 +592,20 @@ export const SURFACE = `
     float stalk = mix(a, b, top);
     k *= mix(vec3(0.62, 0.58, 0.50), vec3(1.22, 1.18, 1.08), mix(0.55, smoothstep(0.15, 0.85, stalk), mid)) * (0.84 + 0.32 * vlF2(u * 5.0));
     hgt = 0.003 * stalk * mid; vlGloss = -0.10;
+  } else if (${is('hay')}) {
+    ${'' /* Hay and thatch: stalks at three slants, whichever lies uppermost, most of them running up. (straw is laid in squares: rope, a hat.) */}
+    float s1 = vlN2(vec2(dot(u, vec2(0.970, 0.242)) * 430.0, dot(u, vec2(-0.242, 0.970)) * 9.0));
+    float s2 = vlN2(vec2(dot(u, vec2(0.915, -0.403)) * 390.0 + 31.0, dot(u, vec2(0.403, 0.915)) * 11.0));
+    float s3 = vlN2(vec2(dot(u, vec2(0.342, 0.940)) * 410.0 + 57.0, dot(u, vec2(-0.940, 0.342)) * 13.0));
+    float stalk = max(max(s1, 0.96 * s2), 0.88 * s3);
+    k *= mix(vec3(0.46, 0.41, 0.32), vec3(1.20, 1.16, 1.04), mix(0.62, smoothstep(0.42, 0.92, stalk), mid)) * (0.70 + 0.56 * vlF2(u * 1.9 + 3.0));
+    hgt = 0.003 * stalk * mid; vlGloss = -0.10;
+  } else if (${is('grit')}) {
+    ${'' /* Loose sand and dug soil: grains, crumbs, damp in patches. */}
+    float crumb = vlN2(u * 41.0 + 9.0); float grain = mix(0.5, 0.55 * vlN2(u * 330.0) + 0.45 * vlN2(u * 131.0 + 4.0), fine); float lump = vlF2(u * 2.7);
+    float damp = smoothstep(0.46, 0.68, vlF2(u * 1.15 + 8.0) + 0.10 * (crumb - 0.5));
+    k *= (0.55 + 0.80 * grain) * (0.70 + 0.52 * lump) * (1.0 - 0.15 * (1.0 - smoothstep(0.0, 0.60, crumb)) * mid) * mix(vec3(1.0), vec3(0.72, 0.68, 0.64), damp);
+    hgt = 0.006 * (0.6 * crumb + lump) * mid; vlGloss = -0.12;
   } else if (${is('leather')}) {
     ${'' /* Leather: a pebbled grain, creases where it folds, rubbed pale along every edge and dark with hands. */}
     float bend_ = vlBend(wn, qx, qy) * mid; float grain = vlNoise(q * 460.0) * fine + 0.5 * (1.0 - fine);

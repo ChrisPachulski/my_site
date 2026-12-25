@@ -7,10 +7,10 @@ import numpy as np
 import tkit
 from polish import fronts, market, square, walls
 from polish.west import backs_kit as kit
-from polish.west.backs_kit import DARK, GREY, IRON, ROPE, STRAW, WORN, bar, curve, lay, near, once, poles, size
+from polish.west.backs_kit import DARK, GREY, IRON, ROPE, WORN, bar, curve, lay, near, once, poles, size
 from tkit import TAU, block, geo, join, lathe, loft, move, place, prism, rot, shift, tube, turn
 
-BARK, SOIL = 'stone-bark', 'stone-earth'
+BARK, SOIL, HAY = 'stone-bark', 'stone-soil', 'stone-hay'
 
 
 # -- the hay barn
@@ -66,11 +66,11 @@ def hay_barn(bays=4, bay=1.75, d=2.4):
     bale, cords = once('hay-bale', kit.hay_bale), once('hay-cords', kit.bale_cords)
     at = [place(-W / 2 + bay * (k + 0.5) + 0.05 * (j % 2) + 0.03 * (r.random() - 0.5), 0.44 * (j // 2) - 0.025, -0.60 + 0.64 * (j % 2) + 0.05 * (r.random() - 0.5), 180 * (j % 2) + near(r, -2.5, 2.5), (1.34 * near(r, 0.96, 1.02), 1, 1.02)) for k, n in enumerate((8, 7, 6, 2)) for j in range(n) if j % 2 or j >= n - 2]
     at += [place(1.0, 0, 2.3, 24, (1.2, 1, 1)), place(2.4, 0, 2.7, -38, (1.2, 1, 1))]      # today's: left where it fell
-    lay(m, STRAW, bale, at)
+    lay(m, HAY, bale, at)
     lay(m, ROPE, cords, at)
     # the last bay is still being filled, loose
     heap = square.whirl([(0, -0.05), (0.80, -0.05), (0.78, 0.12), (0.62, 0.38), (0, 0.70)], 13, lambda k, a, q, y: (q * (1 + 0.10 * math.sin(3 * a) + 0.07 * math.sin(8 * a + 4 * y)), y * (1 + 0.10 * math.sin(4 * a + 1))))
-    m.add(STRAW, heap.xf(shift(2.66, 0.0, 0.42) @ size(1.0, 1.0, 0.92)))
+    m.add(HAY, heap.xf(shift(2.66, 0.0, 0.42) @ size(1.0, 1.0, 0.92)))
     loose = []
     for _ in range(9):
         a, t = TAU * r.random(), r.random()
@@ -112,7 +112,7 @@ def hay_barn(bays=4, bay=1.75, d=2.4):
 def ridge(m, half, y, r0, count):
     """What closes the barn's ridge: a roll of straw bound down under hazel spars that cross over it."""
     n = 11
-    m.add(STRAW, loft([[(x, y + 0.03 * math.sin(1.4 * x) + r0 * (1.0 if math.sin(a) > 0 else 0.6) * math.sin(a) * (1 + 0.08 * (-1) ** (i + k)), 1.6 * r0 * math.cos(a)) for k, a in enumerate([TAU * j / 8 for j in range(8)])] for i, x in enumerate(np.linspace(-half, half, n))]))
+    m.add(HAY, loft([[(x, y + 0.03 * math.sin(1.4 * x) + r0 * (1.0 if math.sin(a) > 0 else 0.6) * math.sin(a) * (1 + 0.08 * (-1) ** (i + k)), 1.6 * r0 * math.cos(a)) for k, a in enumerate([TAU * j / 8 for j in range(8)])] for i, x in enumerate(np.linspace(-half, half, n))]))
     spar = []
     for k in range(count):
         x = -half + 0.25 + (2 * half - 0.5) * k / (count - 1)
@@ -180,11 +180,11 @@ def vineyard(rows, long, gap, seed='vines'):
     shoots, fruit = [], []
     for i, (V, _) in enumerate(vines):
         x, z = V[0, 3], V[2, 3]
-        for k in range(7):
+        for k in range(9):
             y = 0.80 + 0.74 * r.random() ** 0.8
             s = 1 if r.random() < 0.5 else -1
-            p = (x + s * near(r, 0.02, 0.13), y, z - 1.25 + 2.5 * (k + r.random()) / 7)
-            shoots.append(walls.facing(p, (0.55 * s + r.gauss(0, 0.35), near(r, -0.75, 0.25), r.gauss(0, 0.6)), (s * 0.8, 0.75 + r.gauss(0, 0.3), r.gauss(0, 0.4)), 0.27 * near(r, 0.75, 1.3)))
+            p = (x + s * near(r, 0.02, 0.13), y, z - 1.25 + 2.5 * (k + r.random()) / 9)
+            shoots.append(walls.facing(p, (0.55 * s + r.gauss(0, 0.35), near(r, -0.75, 0.25), r.gauss(0, 0.6)), (s * 0.8, 0.75 + r.gauss(0, 0.3), r.gauss(0, 0.4)), 0.215 * near(r, 0.7, 1.35)))
         for k in range(1 if i % 3 else 0):
             side = 1 if (i + k) % 2 else -1
             fruit.append(place(x + 0.055 * side, near(r, 0.76, 0.83), z + (-0.62, 0.55)[k] + near(r, -0.25, 0.25), 360 * r.random(), near(r, 0.92, 1.2)))
@@ -269,7 +269,7 @@ def harvest():
         a, d = math.atan2(x, z), math.hypot(x, z)
         ruck = max(0.0, math.sin(7 * a + 1.8 * math.sin(2 * a) + 0.9 * d)) ** 3 * math.exp(-((d - 0.95) / 0.65) ** 2)
         wave = max(0.0, math.sin(2.1 * x + 3.3 * z + 1.6 * math.sin(1.9 * x))) ** 4
-        return -0.022 + 0.075 * ruck + 0.030 * wave + 0.006 * math.sin(9 * x + 2 * z) * math.sin(7 * z)
+        return 0.014 + 0.075 * ruck + 0.030 * wave + 0.006 * math.sin(9 * x + 2 * z) * math.sin(7 * z)
 
     def cloth(u, v):
         x, z = -2.25 + 4.1 * u, -1.85 + 3.9 * v
@@ -297,6 +297,7 @@ def harvest():
     for x, z, s in ((-1.35, 1.5, 1.0), (-2.0, 0.9, 0.85), (1.75, 0.6, 1.0)):
         kit.basket(m, place(x, 0.0, z, 40 * x), 0.30 * s, 0.31 * s, s == 1.0)
         level = 0.70 if x < -1.5 else 0.93
+        lay(m, 'stone-fruit-plum', once('w-bed-of-olives', lathe, [(0.278, -0.045), (0.262, -0.030), (0.12, 0.030), (0, 0.045)], 9), shift(x, 0.29 * s * level - 0.030, z) @ size(s, 1, s))
         lay(m, 'stone-fruit-plum', once('w-olives', kit.heap_of, 42, 0.262, 0.030, 0.030, 1.2), shift(x, 0.29 * s * level - 0.016, z) @ rot('y', 70 * x) @ size(s, 1, s))
         for k in range(6):
             d = 0.22 * s * math.sqrt((k + 0.5) / 6)

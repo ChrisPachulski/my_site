@@ -93,6 +93,8 @@ forecourt alone, so the boards and the other three districts keep the plain ones
 | `kit.py` | What they share: a climber for any wall, garlands, candles, moss, rings of lit mushrooms, and `thin()`: a shape in fewer triangles. |
 | `thrift.py` | What is done to all of it before it is packed: vertices and 4x4s on a grid the eye cannot see, fewer triangles where that saves bytes or many of them, a tree's leaves in the order of where they are. |
 
+Hay and thatch, sand, and dug earth have finishes and paints of their own (`hay` and `grit` in `finish.js`; `stone-hay`, `stone-sand` and `stone-soil` in `paint.js`).
+
 `TOWN_WEST=crane,lodge` builds only those of `own()`, and of the plan only the wall and the ground; `TOWN_PLAN=fold,row-west` adds others of the plan. It is a look at a few things in a minute, never what the site loads.
 
 ### Trees

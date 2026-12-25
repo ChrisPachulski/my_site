@@ -200,4 +200,8 @@ export const TOWN = {
   'lit-phial-amber': ['#d79a3e', '#ffb347', 'phial', 0, 1.1],
   'lit-phial-green': ['#6aa860', '#5ff08a', 'phial', 0, 1.1],
   'lit-phial-violet': ['#7a5ab8', '#a878ff', 'phial', 0, 1.1],
+  // Along the wall (world-models/town/polish/west/).
+  'stone-hay': ['#c2a868', '#8c7a5c', 'hay', 0, 0],
+  'stone-sand': ['#c6a368', '#625968', 'grit', 0, 0],
+  'stone-soil': ['#59442f', '#2a2630', 'grit', 0, 0],
 };
