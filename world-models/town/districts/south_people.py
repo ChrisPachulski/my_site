@@ -653,7 +653,7 @@ def mother_day():
 def mother_night():
     p = Person('mother-n', h=1.18, bulk=0.96)
     cradle(p, p.s)
-    P_.person(p, ('mouse', dict(look=(6, -12))), {'L': 'cup', 'R': 'flat'}, 'long', 'red', girth=0.92, head_size=1.36, sash='leather', sleeves=0.72, hem=0.15)
+    P_.person(p, ('mouse', dict(look=(6, -12), coat='cinnamon')), {'L': 'cup', 'R': 'flat'}, 'long', 'red', girth=0.92, head_size=1.36, sash='leather', sleeves=0.72, hem=0.15)
     mantle(p, 'blue')
     child(p, (0.055 * p.s, 1.190 * p.s, 0.240 * p.s), (1.0, 0.22, -0.06), 'ochre', mouse=True)
     return p

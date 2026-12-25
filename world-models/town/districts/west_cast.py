@@ -441,7 +441,7 @@ def mouse_laundress():
     box = 0.55
     p = Person('mouse-laundress', h=1.24, lift=box)
     hanging(p, (1.905, 0.385))
-    P_.person(p, ('mouse', dict(look=(0, 6))), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.92, head_size=1.34, hem=0.16, sash='cream', sleeves=0.8)
+    P_.person(p, ('mouse', dict(look=(0, 6), coat='hazel')), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.92, head_size=1.34, hem=0.16, sash='cream', sleeves=0.8)
     s = 1.0
     crate = join(*[block(-0.27 * s, 0.27 * s, -box + 0.01 + 0.18 * k, -box + 0.16 + 0.18 * k, sz * 0.19 - 0.012, sz * 0.19 + 0.012, bevel=0.004) for k in range(3) for sz in (-1, 1)], *[block(sx * 0.258 - 0.012, sx * 0.258 + 0.012, -box + 0.01 + 0.18 * k, -box + 0.16 + 0.18 * k, -0.18, 0.18, bevel=0.004) for k in range(3) for sx in (-1, 1)], *[block(-0.275, 0.275, -0.022, -0.002, -0.205 + 0.104 * k, -0.107 + 0.104 * k, bevel=0.004) for k in range(4)])
     p.rig.add('pelvis', 'stone-timber', P_.shell(crate, WOOD, 'wood', 0.75, 25))
