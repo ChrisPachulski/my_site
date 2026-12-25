@@ -482,6 +482,9 @@ async function primed(renderer, root, scene, yieldEach, after = () => {}) {
   });
   const alone = Object.assign(new THREE.Scene(), { fog: scene.fog, environment: scene.environment, matrixWorldAutoUpdate: false });
   const left = [...kinds.values()];
+  let round = 3;                                                       // how many before the card is waited for: one at a time where each takes it long, all together where it has had them before
+  let drawn = 0;
+  let from = performance.now();
   const lamps = [];
   scene.traverse((o) => { if (o.isLight) lamps.push(o); });
   const was = renderer.getScissorTest();
@@ -504,11 +507,17 @@ async function primed(renderer, root, scene, yieldEach, after = () => {}) {
     renderer.shadowMap.needsUpdate = pending;
     Object.assign(o, { frustumCulled, visible, children });
     after();
+    drawn += 1;
+    if (drawn < round && left.some(({ programs }) => programs.every((p) => p.isReady()))) continue;
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     for (let t = 0; fence && t < 2500 && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED; t += 1) await new Promise((go) => setTimeout(go, 4));
     gl.deleteSync(fence);
+    const each = (performance.now() - from) / drawn;
+    round = each < 15 ? round * 2 : each > 50 ? 1 : round;
+    drawn = 0;
     if (yieldEach) await yieldEach();
+    from = performance.now();
   }
   alone.children = [];
 }
