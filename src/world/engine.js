@@ -1,6 +1,6 @@
 // The room's runtime: one WebGL renderer behind the page, the scene built for a mode, and a frame
 // drawn only when something asks for one (scroll, pointer, resize, a mode change), apart from the
-// halo breath, which runs at a low frame rate while the tab is visible and the canvas on screen.
+// halo breath, which runs at a low frame rate while the tab is visible, the canvas on screen and somebody there (SLEEP_S).
 //
 //   createEngine(host, { mode, hour })  appends its canvases to host; resolves after the first frame
 //   engine.setMode(mode, follow)        crossfades to the other register; follow (an Animation: the page's own
@@ -26,6 +26,8 @@
 //   engine.drive(fn)                    fn(now) runs before each frame is placed; while any returns true, frames
 //                                       keep coming; returns an off()
 //   engine.wake()                       asks for one frame
+//   engine.asleep(), slept()            whether nobody has touched the page for SLEEP_S, and the milliseconds slept so far: what moves by itself
+//                                       stops meanwhile and leaves them out of its clock
 //   engine.resize()                     re-reads the host's size (a ResizeObserver also calls it)
 //   engine.on(event, fn)                'frame' (stats), 'mode' (mode), 'error' (Error); returns an off()
 //   engine.stats()                      draw calls and triangles of the last scene pass, frames drawn
@@ -42,6 +44,7 @@
 // cancel() came first (then no further call, the value stays where it was). Frames are requested only
 // while a tween runs. While a register is being built or its snapshot applied, and for ms <= 0, a
 // tween lands at once: step(1) synchronously and a no-op cancel. Stations use 180 to 320 ms (SPEC).
+import { MeshDepthMaterial } from 'three';
 import * as rig from './rig.js';
 import { THREE } from './rig.js';
 import { palette } from './palette.js';
@@ -79,6 +82,8 @@ const BOARD_ASPECT = 16 / 9;                   // the boards' frame: the horizon
 const FADE_MS = 520;                           // the page's mode transition (App.jsx TRANSITION_MS), when none is given to follow
 const FADE_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';  // and its easing (styles.css, mode transition choreography)
 const BREATH = { period: 7000, fps: 10, depth: 0.12 };  // the halos' slow colour breath (storyboard SPEC: 7 s)
+const SLEEP_S = 60;                              // this long with no hand on the mouse or the keys, and what moves by itself stands still until the next touch; 0: it never does
+const TOUCHES = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'focus'];
 const MAX_PIXEL_RATIO = 2;
 // The register not on screen: built ahead while the visitor reaches for the switch (prepare), and
 // kept until HOLD_MS after they last did, so a switch finds it ready and a second one finds the
@@ -432,6 +437,42 @@ function buildRoom(...args) {
   return job;
 }
 
+// Programs asked for ahead of their first use. Drawn without that, each material has its program made and read back in one step, so the page's
+// thread waits out every compile in turn; asked for together and left until the browser says they are done (KHR_parallel_shader_compile), they
+// are made side by side, off the thread. A visitor's first visit, whose system has none of them yet, waits several seconds for them one by one.
+const nobody = new THREE.PerspectiveCamera();
+const SHOWN_BY = [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide];  // three's own: which side of a face its shadow map is drawn with, by the side it is seen from
+function ask(renderer, part, scene, target = null) {                   // target: a program that draws to a picture, not the screen, is another one
+  const was = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  renderer.compile(part, nobody, scene);
+  renderer.setRenderTarget(was);
+}
+async function made(renderer) {
+  const gl = renderer.getContext();
+  while (!gl.isContextLost() && !renderer.info.programs.every((p) => p.isReady())) await new Promise((go) => setTimeout(go, 8));
+}
+// The shadow maps' programs, one for each kind of thing that casts: as the shadow pass draws it, with no fog and no air of the room's.
+function askShades(renderer, scene, target) {
+  const kinds = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material) || o.material.transparent || o.material.isMeshBasicMaterial || o.material.isShaderMaterial) return;
+    const { side, shadowSide, alphaTest, map } = o.material;
+    const face = shadowSide ?? SHOWN_BY[side];
+    const cut = alphaTest > 0 ? map : null;
+    const key = [face, !!o.isInstancedMesh, !!cut, !!o.instanceColor].join();
+    if (!kinds.has(key)) kinds.set(key, Object.assign(Object.create(o), { material: Object.assign(new MeshDepthMaterial(), { side: face, alphaTest, map: cut }), children: [] }));
+  });
+  const all = new THREE.Scene();
+  all.children = [...kinds.values()];
+  const { fog, environment } = scene;
+  scene.fog = scene.environment = null;
+  ask(renderer, all, scene, target);
+  scene.fog = fog;
+  scene.environment = environment;
+  return () => { for (const o of all.children) o.material.dispose(); };
+}
+
 // One register of the room, built whole: shell, stations at their anchors, lights, environment,
 // the document camera's poses and the materials that breathe.
 async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool, tween }) {
@@ -569,6 +610,19 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
   const floor = shell.parts.floorMesh.material.userData.floor;
   const coffers = shell.parts.dome.getObjectByName('coffers');
   if (coffers) ground.shadeCoffers(coffers);
+  const glow = createGlow(renderer, { strength: p.post.bloom, radius: p.post.bloomRadius });
+  // Everything it is drawn with, made before anything is.
+  scene.updateMatrixWorld(true);
+  for (const child of scene.children) {
+    if (child.isLight || child === lights.group) continue;
+    ask(renderer, child, scene);
+    if (yieldEach) await yieldEach();
+  }
+  const paper = new THREE.WebGLRenderTarget(1, 1);
+  const done = askShades(renderer, scene, paper);
+  glow.ask((part, screen) => ask(renderer, part, part, screen ? null : paper));
+  await made(renderer);
+  paper.dispose();
   // The gallery, its rail and its plaques hang two metres off the wall: under a light as wide as the oculus what they throw on it
   // has no edge, and the soft grid has it (shade.js). In the shadow map, which knows a point of light, they would cut it out in black.
   const hung = [];
@@ -578,10 +632,10 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
   for (const o of hung) o.visible = false;
   ground.shadeSky(renderer, scene);
   for (const o of hung) o.visible = true;
+  done();
   const contact = ground.contactMap(renderer, scene);
   floor.pvContact.value = contact.texture;
   const mirror = ground.createMirror(renderer, scene, floor, { stand: groups.card.getObjectByName('card-stand'), hide: [groups.card, groups.table] });
-  const glow = createGlow(renderer, { strength: p.post.bloom, radius: p.post.bloomRadius });
   return { contact, mirror, mode, palette: p, scene, env, glow, poses, named, eduPose, tablePose, subjects, docs, fitGen: -1, fitted: false, breath, docHide, pool, groups, gate, walkLight: { hemi: lights.hemi, lantern: lights.lantern } };
 }
 
@@ -1098,8 +1152,37 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     request();
   }
 
+  // The world sleeps. A tab nobody has touched for SLEEP_S draws nothing: the breath, the town's people and its water stop where they are, and go
+  // on from there at the next touch, so nothing jumps. slept: the milliseconds slept so far, which what moves by the clock leaves out.
+  let slept = 0;
+  let sleptAt = 0;                                                     // since when, while it sleeps
+  let sleepTimer = 0;
+  let touchedAt = performance.now();
+  function rest() {
+    clearTimeout(sleepTimer);
+    if (!SLEEP_S || disposed) return;
+    const left = SLEEP_S * 1000 - (performance.now() - touchedAt);
+    if (left > 0) {
+      sleepTimer = setTimeout(rest, left + 20);
+      return;
+    }
+    sleptAt = performance.now();
+    breathing();
+  }
+  function touch() {
+    touchedAt = performance.now();
+    if (!sleptAt) return;
+    slept += touchedAt - sleptAt;
+    sleptAt = 0;
+    rest();
+    breathing();
+    request();
+  }
+  for (const type of TOUCHES) window.addEventListener(type, touch, { passive: true, capture: true });
+  rest();
+
   // The breath: colour only, a sine over BREATH.period, drawn at BREATH.fps while the tab is
-  // visible and the canvas on screen; nothing else in the room moves by itself.
+  // visible, the canvas on screen and the world awake; nothing else in the room moves by itself.
   function breathe(now) {
     if (!room) return;
     const k = 1 + BREATH.depth * Math.sin((2 * Math.PI * now) / BREATH.period);
@@ -1109,9 +1192,9 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     }
   }
   function breathing() {
-    const should = !disposed && !lost && !failed && onScreen && document.visibilityState === 'visible';
+    const should = !disposed && !lost && !failed && onScreen && !sleptAt && document.visibilityState === 'visible';
     if (should && !breathTimer) {
-      breathTimer = setInterval(() => { breathe(performance.now()); request(); }, 1000 / BREATH.fps);
+      breathTimer = setInterval(() => { breathe(performance.now() - slept); request(); }, 1000 / BREATH.fps);
     } else if (!should && breathTimer) {
       clearInterval(breathTimer);
       breathTimer = 0;
@@ -1219,6 +1302,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       }
       r.annex = annex;
       r.scene.add(annex.group);
+      performance.mark('walk:town');                                    // for scripts/measure-walk.mjs, which has no other way to know on a build
       freeScores = null;
       request();
     })().catch((e) => {
@@ -1265,7 +1349,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   const hung = (r) => hang(r).catch((e) => console.warn('world: the door shows the sky', e));
 
   const building = {};
-  function roomFor(m, { warm: ready = false, ahead = false } = {}) {
+  function roomFor(m, { warm: ready = false, ahead = false, first = false } = {}) {
     if (rooms[m] && annexOf && !rooms[m].annex) return furnish(rooms[m], pacer(!ahead)).then(() => rooms[m] ?? null);
     if (rooms[m]) return Promise.resolve(rooms[m]);
     if (building[m]) {
@@ -1280,9 +1364,9 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       const r = await buildRoom(renderer, m, { hour, state, yieldEach: pace?.yield, lightPool, tween });
       if (disposed || lost || gen !== generation) return null;          // dropped unfreed: its objects may belong to a lost context
       if (annexOf) await furnish(r, pace);
-      if (pace) await Promise.race([hung(r), new Promise((go) => setTimeout(go, DOOR_WAIT_MS))]);
+      if (pace && !first) await Promise.race([hung(r), new Promise((go) => setTimeout(go, DOOR_WAIT_MS))]);
       if (disposed || lost || gen !== generation) return null;
-      if (pace && !(await warm(r, pace, gen))) return null;
+      if (pace && !(await warm(r, pace, gen, first))) return null;
       rooms[m] = r;
       trim();                                                           // built ahead for a visitor who has since gone
       return rooms[m] ?? null;
@@ -1301,9 +1385,6 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     });
     return out;
   }
-  function upload(r) {
-    for (const t of texturesOf(r)) renderer.initTexture(t);
-  }
   // A register made ready before it is shown, so its first frame on screen compiles, links and
   // uploads nothing. Each step gives the page the thread (pace) between stations, programs and
   // textures:
@@ -1317,7 +1398,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   //     render target instead, three would compile every material a second time, for a target's
   //     tone mapping and colour space, and leave the screen's programs to the switch.
   // False when the context went or the engine was disposed meanwhile.
-  async function warm(r, pace, gen) {
+  async function warm(r, pace, gen, first) {
     const gone = () => disposed || lost || gen !== generation;
     place();
     for (const child of r.scene.children) {
@@ -1338,6 +1419,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       await pace.yield();
       if (gone()) return false;
     }
+    if (first) return true;                                            // nothing is on the screen yet: the page's first frame draws the rest
     const pending = renderer.shadowMap.needsUpdate;
     renderer.shadowMap.needsUpdate = true;
     if (!r.mirror.done) r.mirror.take();
@@ -1468,12 +1550,17 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
 
   // The first register, then the first frame.
   try {
-    const r = await roomFor(mode);
+    resize();
+    const r = await roomFor(mode, { warm: true, first: true });
+    if (failed) throw failed;
     if (!r) throw new Error('world: the context was lost while the room was built');
     applyRoom(r);
-    resize();
+    // What the floor shows of the room, lit as the first frame lights it, and that frame, in a task each.
+    place();
+    r.mirror.take();
+    await new Promise((go) => setTimeout(go, 0));
+    if (disposed || lost) throw new Error('world: the context was lost before the first frame');
     draw();
-    upload(r);
     // A shader that failed while the room was built, or a first frame that threw, was caught by
     // fail() before anyone could listen: the engine is not to be.
     if (failed) throw failed;
@@ -1490,6 +1577,8 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     clearTimeout(recoveryTimer);
     if (frameReq) cancelAnimationFrame(frameReq);
     if (breathTimer) clearInterval(breathTimer);
+    clearTimeout(sleepTimer);
+    for (const type of TOUCHES) window.removeEventListener(type, touch, { capture: true });
     fading?.cancel();
     tweens.clear();
     drivers.clear();
@@ -1600,6 +1689,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       for (const [station, next] of Object.entries(all ?? {})) this.setState(station, next);
     },
     setView(next, ms = 0) {
+      touch();
       if (next) {
         free ??= { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 50 };
         free.pos.copy(next.pos);
@@ -1631,6 +1721,8 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       return () => drivers.delete(fn);
     },
     wake: () => request(),
+    asleep: () => sleptAt > 0,
+    slept: () => slept,
     setInput(next) {
       pointer = { x: next?.x ?? 0, y: next?.y ?? 0 };
       return pointer;

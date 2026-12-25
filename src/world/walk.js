@@ -85,6 +85,8 @@ const DOOR_HALF = ROOM.door.w / 2;                  // the south door, once the 
 const DOOR_HAND = 14.3;                             // z in its reveal where the floor's grid hands over to the town's ground (village/ground.js DOOR.hand)
 const DOOR_LEG = [0, 12];                           // where a route between the two passes, on the floor's side
 const SEAT_MS = 700;
+const PICK_STILL_MS = 700;                          // this long after the last step the card may still be turning to the eye, and what the centre is on is asked every frame;
+const PICK_REST_MS = 250;                           // after it only this often: it is a ray through the whole room, and only what moves by itself can come under the centre
 const FREED = 300;                                  // ms after the browser lets the mouse go in which an Escape was the one that did it
 const CELL = 0.05;                                  // the footprint grids
 const HALF = 16.8;                                  // their half extent: the bays' backs are at 16.26
@@ -1194,9 +1196,14 @@ export function createWalk(engine) {
     const flew = fly(dt);
     if (!moved && !turned && !flew) {
       last = 0;
-      after();
+      restedAt ||= now;
+      if (Math.abs(now - restedAt) < PICK_STILL_MS || Math.abs(now - pickedAt) > PICK_REST_MS) {
+        pickedAt = now;
+        after();
+      }
       return false;
     }
+    restedAt = 0;
     commit();
     if (moved) track();
     if (aimed() && now - pickedAt > 150) {                            // the keys carry the centre over the room: the dot answers as they do
@@ -1207,6 +1214,7 @@ export function createWalk(engine) {
     return true;
   }
   let pickedAt = 0;
+  let restedAt = 0;                                                   // since when there has been no step, turn or jump
 
   // ---- what the pointer is over ----
 

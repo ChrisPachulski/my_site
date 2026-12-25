@@ -58,6 +58,15 @@ export function createGlow(renderer, { strength = 0.7, radius = 0.5, bright = [0
       add.material.dispose();
       add.dispose();
     },
+    // Its programs, ahead of the first frame (engine.js ask()): what draws to a picture, and what lays it on the screen.
+    ask(one) {
+      if (strength <= 0) return;
+      const all = new THREE.Scene();
+      const sheet = bloom._fsQuad._mesh.geometry;
+      for (const m of [copy.material, bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]) all.add(new THREE.Mesh(sheet, m));
+      one(all, false);
+      one(new THREE.Scene().add(new THREE.Mesh(sheet, add.material)), true);
+    },
     render() {
       if (strength <= 0) return;
       fit();
