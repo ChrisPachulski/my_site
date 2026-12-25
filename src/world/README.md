@@ -838,11 +838,18 @@ The district is close to its 800 kB a register: a thing used three times or more
 sit on the second row with their feet on the first: `seated()` in `east_cast.py` bends the legs for the 0.42 m between rows. Why each post
 is where it is stands beside its line in `posts`.
 
-**The south.** `south.js` says who and what is met there, and which post each opens. Its models come from three files beside
-`districts/south.py`: `south_street.py` (what is set out along the street, the toll, the dovecote's fittings, the notices on the garden's wall),
-`south_garden.py` (all that grows, the pool, the niche, the mushrooms after hours) and `south_people.py` (six people and a sleeper a register). The boards
-keep the planting `places.py` gives the garden; the site has this one. What to know before changing it:
-- The bytes are the limit, 1,000 kB a register, and the GLB's own index is a tenth of them: a piece laid is about 190 bytes before it has any
+**The south.** `south.js` says who and what is met there, and which post each opens. Its models come from `world-models/town/polish/south/`, the
+street's own makers: `houses.py` (the four houses, their shops, doors, signs and what climbs them), `wares.py` (the card seller, the urn, the draper, the news, the
+notices, crates and baskets, the road, and the street's mouth), `gate.py` (the gate and its watch, the toll, the dovecote that is the post) and `garden.py`. Beside
+`districts/south.py`, `south_street.py` and `south_garden.py` still make what those do not name in their `GONE`, and `south_people.py` makes six people and a sleeper a
+register. The boards keep the planting `places.py` gives the garden; the site has this one. What to know before changing it:
+- It may show 56 lamps after hours (`LAMP_ROOM`, `material.js`), counted once those near each other are one (`together()`), and 24 to a cell of its grid: past either the last on
+  the list go dark, the second without a word. `SPENT` in `polish/south/__init__.py` lists the kit's lamps it does without. The
+  piazza takes a neighbour's lamp only from north of z 92 (`FORECOURT.lamps`, `index.js`), so the posts behind the library and the shrine light the ground and what the
+  south has growing there, and not those two walls.
+- Nothing solid may stand north of z 90: a district's solids end at its bounds (`tests/unit/village.test.mjs`).
+- Its footways, road and beds take their contact shade from a foot map of their own (`STREET`, `batch.js`), as the piazza's paving does from `FOOT`.
+- The bytes are the limit, 1,300 kB a register, and the GLB's own index is a tenth of them: a piece laid is about 190 bytes before it has any
   shape. So a climber's flowers are laid in tufts (`tufts()`), roofs in runs of four with a tone for each (`courses()` in `buildings.py`), and a street's windows,
   shutters and posts are one of each (`keep()`). These hold for the four houses named in `STREET` there and no others.
 - Its figures are made at a fifth of the triangles their parts ask for (`SHARE`), where the forecourt's have 0.37. A thin shell (a veil, a hat) needs a coarser
@@ -981,7 +988,8 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 The format is at the top of `export_site.py`. In short: a piece laid three times or more is in the file once with a list of where it stands;
 positions are 16 bit and normals 8; an index list is stored as steps, which gzip packs to a third, and in a file whose scene says `planes` every list
 is stored column by column, points and normals as steps too, a quarter less again: `batch.js` `unstep()` turns it all back, and another viewer shows these files
-scrambled. `COLOR_0` holds the crevice shade, how much sky the spot sees, the piece's own tone, and a fourth number: a figure's bone, the way a board's grain runs, or
+scrambled. The south's files go further (`world-models/town/README.md`, "The south's own makers"): they hold no corner's way of facing, and each point as how far it
+is from where its neighbours foretell it. `foretold()` and `creased()` in `batch.js` put both back, for a mesh whose extras say `foretold`. `COLOR_0` holds the crevice shade, how much sky the spot sees, the piece's own tone, and a fourth number: a figure's bone, the way a board's grain runs, or
 which corner of which card a leaf is.
 A build gzips them beside the room's (`vite.config.js`), and the head guess does not preload them.
 

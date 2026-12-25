@@ -17,6 +17,7 @@ import sculpt
 import tkit
 from polish import fronts, market, square, walls
 from polish.fronts import GLAZE, lay, proto, sized, torus
+from polish.south import whole
 from polish.south.houses import FOOT, HUES, card, carton
 from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, move, place, prism, rot, scatter, shift, tube, turn
 
@@ -279,7 +280,8 @@ def draper(m):
     C = F @ place(1.27, 0.762, 0.52, 118)
     m.add(IRON, geo(join(*[turn(join(prism([(-0.004, 0.0), (0.014, 0.0), (0.004, 0.165), (0.0, 0.168)], 0.001 + 0.004 * (s > 0), 0.005 + 0.004 * (s > 0), 'y'), tube([(0.004, 0.005, 0.0), (0.014, 0.006, -0.05), (0.024, 0.006, -0.09)], 0.005, 6), move(turn(tkit.to_bm(torus(0.021, 0.005, 12, 5)), 'x', 90), 0.030, 0.006, -0.112)), 'y', s * 11) for s in (-1, 1)])).xf(C))
     m.add('stone-paint-red', geo(lathe([(0, 0), (0.034, 0.003), (0.042, 0.018), (0.034, 0.034), (0, 0.040)], 16)).xf(F @ shift(1.27, 0.76, 0.24)))
-    parts.bracket_lantern(m, F, 1.86, 3.1, 'night', watts=120.0, out=0.62)
+    lamp(m, F @ place(0.36, 0.762, 0.26, 200) @ sized(1.1, 1.1, 1.1), 1.0, 0)
+    m.light((F @ np.array([0.34, 1.45, 0.75, 1.0]))[:3], 'lit-window', 120.0, 0.1, 'night')      # on the cloth, where a lantern of its own hung in the house's
 
 
 # -- the garden's wall: the news, and two notices
@@ -397,8 +399,8 @@ def notices(m):
             jar = [(0, -0.500), (0.030, -0.495), (0.044, -0.450), (0.060, -0.380), (0.150, -0.180), (0.212, 0.020), (0.214, 0.090), (0.190, 0.180), (0.122, 0.270), (0.070, 0.315), (0.058, 0.360), (0.058, 0.450), (0.088, 0.470), (0.098, 0.490), (0.096, 0.520), (0.070, 0.525), (0, 0.515)]
             for n, x in enumerate((-0.80, -0.26, 0.28)):
                 J = G @ shift(x, 0.060, 0.018)
-                lay(m, ('stone-paint-red', 'stone-clay', 'stone-glaze-honey')[n], proto('jar-relief', lambda: relief(jar, 26, 0.40)), [J])
-                lay(m, ('stone-paint-red', 'stone-clay', 'stone-glaze-honey')[n], proto('jar-ear', lambda: tube(kit.spline([(0.060, 0.440, 0.012), (0.140, 0.440, 0.016), (0.182, 0.370, 0.018), (0.170, 0.260, 0.024), (0.150, 0.225, 0.030)], 3), 0.0135, 7)), [J @ sized(s, 1, 1) for s in (-1, 1)])
+                lay(m, ('stone-paint-red', 'stone-clay', 'stone-paint-black')[n], proto('jar-relief', lambda: relief(jar, 26, 0.40)), [J])
+                lay(m, ('stone-paint-red', 'stone-clay', 'stone-paint-black')[n], proto('jar-ear', lambda: tube(kit.spline([(0.060, 0.440, 0.012), (0.140, 0.440, 0.016), (0.182, 0.370, 0.018), (0.170, 0.260, 0.024), (0.150, 0.225, 0.030)], 3), 0.0135, 7)), [J @ sized(s, 1, 1) for s in (-1, 1)])
                 lay(m, 'stone-paint-cream', proto('jar-band', lambda: join(tkit.to_bm(relief([(0.2145, 0.020), (0.2175, 0.024), (0.2175, 0.066), (0.2145, 0.070)], 26, 0.40)), tkit.to_bm(relief([(0.196, -0.060), (0.1985, -0.057), (0.2035, -0.040), (0.2005, -0.037)], 26, 0.40)))), [J])
                 lay(m, 'stone-wax', proto('jar-stop', lambda: relief([(0.060, 0.518), (0.064, 0.545), (0.034, 0.560), (0, 0.565)], 18, 0.40)), [J])
             cup = [(0, -0.030), (0.074, -0.030), (0.074, -0.018), (0.024, 0.000), (0.016, 0.030), (0.020, 0.075), (0.060, 0.094), (0.104, 0.130), (0.132, 0.200), (0.136, 0.236), (0.126, 0.236), (0, 0.215)]
@@ -661,9 +663,12 @@ def line_across(span, kind='laundry', seed=0, sag=0.5):
     a, b = np.array(at(0.0)), np.array(at(1.0))
     detail.lamp_string(m, a, b, sag, n)
     x, y, _ = at(0.5)
-    m.light((x, y - 0.2, 0), 'lit-lamp', 70.0, 0.08, 'night')            # one for the string: a district may have fifty-six lamps in all
+    if seed:                                                             # the first string is over the crossing, by the fingerpost's lantern
+        m.light((x, y - 0.2, 0), 'lit-lamp', 70.0, 0.08, 'night')            # one for the string: a district may have fifty-six lamps in all
     return m
 
+
+POSTS = ((12.6, 97.7, 205), (-8.6, 97.4, 170))                        # districts/south.js 'lamp-post'
 
 # -- where the street begins
 
@@ -745,10 +750,23 @@ def mouth(m):
     m.add('stone-blade-grass', scatter(flora.card(1.0), [place(4.6 + 5.0 * r.random(), -0.06, 80.6 + 9.8 * r.random(), 360 * r.random(), 0.10 + 0.16 * r.random()) for _ in range(90)]))
 
 
+def backs(m):
+    """What lights the shrine's back and the library's after hours: a lantern on a post before each, two metres off the wall."""
+    for x, z, yaw in POSTS:
+        Q = place(x, 0, z, yaw)
+        lay(m, 'stone-tufa', proto('post-stone', lambda: flora.rough(tkit.box(0.36, 0.22, 0.36, (0, 0.05, 0), bevel=0.04), 0.014, 8.0, 5)), [Q])
+        post = lambda: join(walls.bar([(-0.050, -0.036), (-0.036, -0.050), (0.036, -0.050), (0.050, -0.036), (0.050, 0.036), (0.036, 0.050), (-0.036, 0.050), (-0.050, 0.036)], [0.12, 0.7, 1.3, 1.9, 2.42], 'y', 0.006, 'lamp post'), lathe([(0, 2.42), (0.066, 2.42), (0.070, 2.45), (0.030, 2.50), (0, 2.51)], 12))      # noqa: E731
+        lay(m, 'stone-timber', proto('lamp-post', post), [Q])
+        lay(m, IRON, proto('post-arm', lambda: tube([(0, 2.34, 0.0), (0, 2.42, 0.16), (0, 2.38, 0.32), (0, 2.27, 0.34)], 0.010, 6)), [Q])
+        parts.lantern(m, Q @ shift(0, 2.27, 0.34), 'night', 230.0, size=0.95)
+    # and an ivy on the library's wall for it to fall on: the piazza takes no lamp from south of z 92 (index.js FORECOURT), so its walls stay as the moon leaves them
+    flank(m, place(-26.6, 0, 94.6, 0), 21.2, ((16.3, 18.1, 4.4, 120, 'ivy', 0.35),), (), 'library-south')
+
+
 def own():
     here = np.eye(4)
     out = []
-    for name, fn, group in (('cards', cards, 'wares-north'), ('bids', bids, 'wares-mid'), ('draper', draper, 'wares-mid'), ('news', news, 'garden-front'), ('notices', notices, 'garden-front'), ('wares', wares, 'wares'), ('mouth', mouth, 'mouth')):
+    for name, fn, group in (('backs', backs, 'mouth'), ('cards', cards, 'wares-north'), ('bids', bids, 'wares-mid'), ('draper', draper, 'wares-mid'), ('news', news, 'garden-front'), ('notices', notices, 'garden-front'), ('wares', wares, 'wares'), ('mouth', mouth, 'mouth')):
         m = tkit.Model('south-' + name)
         fn(m)
         out.append((m, here, None, group))
@@ -757,7 +775,53 @@ def own():
     return out + [(road, here, None, 'ground'), (green, here, None, 'verge')]
 
 
+# -- what lies at arm's reach on the tables, with as many sides as it takes to look round and no more: whole() keeps thrifty() off it
+
+def apple():
+    return lathe([(0.010, 0.003), (0.034, 0.018), (0.036, 0.042), (0.023, 0.062), (0, 0.055)], 8)
+
+
+def cabbage():
+    """A head with its outer leaves about it, their rims turned out and ruffled: one skin."""
+    rings = []
+    for q, y, ruffle in ((0.030, 0.004, 0.0), (0.078, 0.034, 0.05), (0.118, 0.092, 0.13), (0.084, 0.080, 0.05), (0.074, 0.118, 0.02), (0.042, 0.150, 0.0)):
+        rings.append([(q * (1 + ruffle * math.sin(5 * a)) * math.sin(a), y + 0.16 * ruffle * math.cos(5 * a + 1), q * (1 + ruffle * math.sin(5 * a)) * math.cos(a)) for a in [TAU * j / 14 for j in range(14)]])
+    return loft(rings)
+
+
+def roll():
+    """A roll of cloth about the x axis, its windings at the +x end."""
+    return join(turn(lathe([(0, -0.300), (0.058, -0.300), (0.061, -0.10), (0.060, 0.300), (0.049, 0.301), (0.046, 0.288), (0.034, 0.300), (0.031, 0.288), (0.018, 0.299), (0, 0.290)], 14), 'z', -90), prism([(0.052, 0.026), (0.030, 0.056), (0.044, 0.062), (0.066, 0.034)], -0.297, 0.297, 'x'))
+
+
+def folded():
+    """A length of cloth folded twice and laid down: four layers, each soft at its edges, no two quite over one another."""
+    out = []
+    for k in range(4):
+        a, b, dx, dz = 0.186 - 0.003 * (k % 2), 0.130 - 0.003 * ((k + 1) % 2), 0.003 * math.sin(2.1 * k), 0.003 * math.cos(1.7 * k)
+        rim = [(sx * (a - i), sz * (b - j)) for sx, sz, turned in ((1, 1, 0), (1, -1, 1), (-1, -1, 0), (-1, 1, 1)) for i, j in (((0.012, 0.0), (0.0, 0.012)) if not turned else ((0.0, 0.012), (0.012, 0.0)))]
+        rim = [p for n, p in enumerate(rim) for p in ((p, ((p[0] + rim[(n + 1) % 8][0]) / 2, (p[1] + rim[(n + 1) % 8][1]) / 2)) if n % 2 else (p,))]
+        sag = lambda x, z: -0.004 * (abs(x) / a) ** 3 - 0.002 * (abs(z) / b) ** 3 + 0.0012 * math.sin(23 * x + 11 * z + k)      # noqa: B023, E731
+        out.append(loft([[(x * w + dx, 0.0165 * k + 0.005 + h + sag(x, z), z * w + dz) for x, z in rim] for w, h in ((0.965, 0.0), (1.0, 0.0075), (0.965, 0.0150))]))
+    return join(*out)
+
+
+def rounder():
+    goods = fronts.goods()
+    goods['wheel'] = (goods['wheel'][0], geo(lathe([(0.150, 0), (0.166, 0.010), (0.172, 0.045), (0.165, 0.080), (0.148, 0.092), (0, 0.094)], 26)))
+    goods['cut'] = (goods['cut'][0], geo(prism([(0, 0)] + [(0.150 * math.sin(a), 0.150 * math.cos(a)) for a in [0.9 * j / 7 for j in range(8)]], 0.0, 0.085, 'y', 0.007)))
+    for what, fn in (('pippin', apple), ('cabbage', cabbage), ('roll', roll), ('folded', folded)):
+        market.THINGS[what] = (market.THINGS[what][0], fn)
+        market.MADE.pop(what, None)
+        whole(market.made(what))
+    for what in ('truckle', 'cheese', 'rind', 'lemon'):
+        whole(market.made(what))
+    for what in ('wheel', 'cut', 'bolt'):
+        whole(goods[what][1])
+
+
 def install():
     square.install()
     market.install()
+    rounder()
     props.line_across = line_across

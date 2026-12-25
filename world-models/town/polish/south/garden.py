@@ -16,6 +16,7 @@ import places
 import sculpt
 import tkit
 from polish import fronts, market, square, walls
+from polish.south import whole
 from tkit import TAU, ball, block, geo, join, lathe, loft, merge, move, place, prism, rot, scatter, shift, tube, turn
 
 GONE = ('detail-garden-beds', 'detail-garden-vine', 'detail-garden-walls', 'detail-garden-mushrooms')
@@ -536,9 +537,10 @@ def pergola(m):
         i = int(t)
         p = np.array(w_[i]) + (np.array(w_[i + 1]) - np.array(w_[i])) * (t - i)
         if len(w_) == 5:
-            p = p + np.array([r.gauss(0, 0.30), 0.0, r.gauss(0, 0.30)])
             under = r.random() < 0.42
-            p[1] = 2.62 - 0.12 * r.random() if under else 2.90 + 0.10 * r.random()
+            near_ = 0.30 if under else 0.12                              # what is over the poles is on its cane: further off it hung in the sky
+            p = p + np.array([r.gauss(0, near_), 0.0, r.gauss(0, near_)])
+            p[1] = 2.62 - 0.12 * r.random() if under else 2.87 + 0.05 * r.random()
             if abs(p[0]) > px + 0.6 or abs(p[2]) > pz + 0.7:
                 continue
             face = (r.gauss(0, 0.5), 0.9, r.gauss(0, 0.5)) if not under else (r.gauss(0, 1.0), 0.45, r.gauss(0, 1.0))
@@ -592,17 +594,9 @@ def pool(m):
     m.add('stone-bronze', geo(lathe([(0, 0.90), (0.075, 0.90), (0.055, 0.945), (0.030, 0.970), (0.034, 0.990), (0.060, 1.010), (0.076, 1.050), (0.070, 1.100), (0.042, 1.150), (0.012, 1.180), (0, 1.182)], 20)))
     knob = square.made('knob', ball, 1.0, (0, 0, 0), 2)
     lay(m, 'stone-bronze', knob, [shift(0, 1.022 + 0.027 * j, 0) @ rot('y', 360 * (k + 0.5 * (j % 2)) / 9) @ shift(0, 0, (0.066, 0.074, 0.070, 0.056, 0.036)[j]) @ rot('x', -25) @ size(0.021, 0.018, 0.010) for j in range(5) for k in range(9)])
-    arcs = [(0.945, 0.480), (0.88, 0.60), (0.68, 0.70), (0.33, 0.755)]
-    runs = []
-    for k in range(8):
-        M = place(0, 0, 0, 45 * k + 20)
-        for (ya, za), (yb, zb) in zip(arcs, arcs[1:]):
-            d = np.array([0.0, ya - yb, za - zb])
-            L = float(np.linalg.norm(d))
-            Q = np.eye(4)
-            Q[:3, 0], Q[:3, 1], Q[:3, 2], Q[:3, 3] = (0.075, 0, 0), d * (1 + 0.012 / L), np.cross((1.0, 0, 0), d / L) * 0.075, (0, yb, zb)
-            runs.append(M @ Q)
-    m.add('lit-spray', scatter(flora.card(1.0), runs))
+    way = [(0, 0.930, 0.440), (0, 0.950, 0.490), (0, 0.925, 0.555), (0, 0.845, 0.622), (0, 0.705, 0.683), (0, 0.515, 0.727), (0, 0.300, 0.755)]
+    spout = whole(geo(tube(way, [0.017, 0.016, 0.0145, 0.013, 0.012, 0.011, 0.010], 6, caps=False)))      # a rope of water, as the finish draws one: on flat cards it was a chain of blocks
+    m.add('lit-spray', scatter(spout, [place(0, 0, 0, 45 * k + 20) for k in range(8)]))
     m.add('lit-splash', scatter(flora.card(1.0), [place(0.755 * math.sin(a), 0.29, 0.755 * math.cos(a), math.degrees(a)) @ size(0.22, 0.13, 0.22) for a in [(45 * k + 20) * tkit.RAD for k in range(8)]]))
     # lilies
     pad = two_sided(grid(lambda u, v: ((0.03 + 0.97 * v) * math.sin(0.24 + u * (TAU - 0.48)), 0.10 * v ** 6 + 0.018 * math.sin(9 * u * TAU) * v * v, (0.03 + 0.97 * v) * math.cos(0.24 + u * (TAU - 0.48))), 18, 3))
@@ -825,18 +819,17 @@ def lily():
 
 @cache
 def acanthus():
-    """A clump of acanthus: nine great leaves, lobed and arching, about a foot 1 m across."""
+    """A clump of acanthus: eight leaves about a foot, each folded along its rib and cut into five pairs of lobes that point to its tip."""
     def leaf(u, v):
-        s = 2 * u - 1
-        w = (0.05 + 0.23 * math.sin(math.pi * v ** 0.8) ** 0.7) * (1.0 if round(v * 12) % 2 else 0.62) if v < 0.99 else 0.0
-        reach = 0.72 * v
-        return (s * w, 0.06 + 0.62 * v - 0.52 * v ** 2.4 + 0.10 * abs(s) * w / 0.28, reach)
-    g = two_sided(grid(leaf, 2, 12))
+        s, k = 2 * u - 1, round(v * 11)
+        lobe = k % 2
+        w = 0.0 if k == 11 else 0.022 if k == 0 else (0.050 + 0.125 * math.sin(math.pi * v ** 0.75) ** 0.8) * (1.0 if lobe else 0.42)
+        return (s * w, 0.05 + 0.80 * v - 0.78 * v ** 2.6 + 0.42 * abs(s) * w * (1 - 0.8 * lobe * v), 0.66 * v + 0.055 * abs(s) * lobe)
+    g = two_sided(grid(leaf, 2, 11))
     r = tkit.rng('acanthus')
-    return merge([g.xf(rot('y', 40 * k + 12 * r.random()) @ rot('x', -10 * r.random()) @ size(1.0, 0.8 + 0.4 * r.random(), 0.70 + 0.35 * r.random())) for k in range(9)])
+    return whole(merge([g.xf(rot('y', 45 * k + 14 * r.random()) @ rot('x', -8 - 14 * r.random() * (k % 2)) @ size(1.0, 0.85 + 0.35 * r.random(), 0.75 + 0.35 * r.random())) for k in range(8)]))
 
 
-@cache
 def cabbage():
     """A cabbage as it grows, 0.62 m across: outer leaves flat on the earth, the next cupped, the heart shut."""
     def leaf(u, v):
@@ -1224,6 +1217,14 @@ def garden():
     return m
 
 
+def crooks(m):
+    """After hours: a lantern on an iron crook in the bed before each corner urn of the street's side, for the urn, the walls behind it and the walk."""
+    for k, s in enumerate((-1, 1)):
+        C = place(-8.22, 0, 7.74 * s, 225 if s < 0 else 315)
+        m.add(IRON, geo(tube(sculpt.curve([(0, 0.05, 0), (0, 0.8, 0.0), (0.004, 1.60, 0.0), (0, 1.90, 0.05), (0, 1.99, 0.17), (0, 1.92, 0.28), (0, 1.82, 0.29)], 4), 0.0095, 7)).xf(C), 'night')
+        fronts.lantern(m, C @ shift(0, 1.80, 0.29), 'night', 200.0, size=0.78, kind=(1, 3)[k])
+
+
 def own():
     from districts import south_garden
     M = place(*AT)
@@ -1233,4 +1234,6 @@ def own():
         for fn in fns:
             fn(m)
         out.append((m, M, None, group))
-    return out
+    m = tkit.Model('garden-crooks')
+    crooks(m)
+    return [*out, (m, M, None, 'garden')]

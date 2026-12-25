@@ -31,7 +31,33 @@ def using():
     return [importlib.import_module('polish.south.' + n) for n in names if os.path.exists(os.path.join(here, n + '.py'))]
 
 
+WHOLE = {}                                                            # shapes by their id, held so that it stays theirs
+
+
+def whole(g):
+    """A shape made with few faces already: thrifty() leaves it as it is."""
+    WHOLE[id(g)] = g
+    return g
+
+
+# The kit's lamps this district does without, {(model, which key): whether it is one of them, by where it is in the model}: a district shows fifty-six
+# after hours, and each of these has another within two metres. Their lanterns still glow.
+SPENT = {
+    ('gate', 'lit-window'): lambda x, y, z: y > 5.0,                     # over the arch, above the pair beside it
+    ('insula-w', 'lit-lamp'): lambda x, y, z: 1.7 < abs(x) < 2.1,
+    ('insula-e', 'lit-lamp'): lambda x, y, z: x > 5.0,
+}
+
+
 def install():
+    import tkit
+    lit = tkit.Model.light
+
+    def light(self, at, key='lamp', *a, **k):
+        spent = SPENT.get((self.name, key))
+        if not spent or not spent(*at):
+            lit(self, at, key, *a, **k)
+    tkit.Model.light = light
     for module in using():
         module.install()
     exporter = sys.modules.get('export_site') or sys.modules['__main__']
@@ -74,7 +100,7 @@ def thrifty(pieces):
         mid = M[:3, 3] + M[:3, :3] @ ((g.V.min(axis=0) + g.V.max(axis=0)) / 2) if own == 'street' else None
         if own == 'street' and mat == 'stone-wood-worn' and g.tris < 9 and mid[1] > 3.3 and abs(mid[0]) > 4.25 and mid[2] < 153:      # the pegs of the framing that faces no street
             continue
-        if own == 'street' and mat not in FAR and mat not in WALLS and not mat.startswith(CUT_OUT) and type(g).__name__ != 'Leafage' and g.tris >= (28 if mat.startswith(GROWN) else 16 if mat == 'stone-bark' else 48):
+        if own == 'street' and id(g) not in WHOLE and mat not in FAR and mat not in WALLS and not mat.startswith(CUT_OUT) and type(g).__name__ != 'Leafage' and g.tris >= (28 if mat.startswith(GROWN) else 16 if mat == 'stone-bark' else 48):
             of_all, wide = all_[layer, id(g)]                          # one answer for all its copies: a thing thinned six ways is six things to fetch
             thick, wide = np.sort(np.ptp(g.V, axis=0))[[0, 2]] * wide
             share = min(seen_from(mid) if many or g.tris >= 120 else 1, max(0.55 if g.tris < 48 else 0.3, round(MOST / of_all, 2)) if of_all > MOST else 1)

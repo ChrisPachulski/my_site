@@ -18,6 +18,7 @@ import props
 import sculpt
 import tkit
 from polish import fronts, walls
+from polish.south import whole
 from polish.fronts import circle, leaf_relief, lay, proto, rim, shield, sized, torus
 from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, move, place, prism, rot, scatter, shift, tube, turn
 
@@ -47,7 +48,7 @@ TRADES = {('domus', 0): 'loaves', ('domus', 4): 'cards', ('insula-w', 0): 'cloth
 AWNING = {('domus', 0): ('striped', 'stone-cloth-violet'), ('insula-w', 1): ('cream', 'stone-cloth-cream'),
           ('insula-e', 1): ('fringe', 'stone-cloth-violet'), ('insula-e', 2): ('patched', 'stone-cloth-green'), ('insula-e', 3): ('bordered', 'stone-cloth-violet')}
 SIGN = {('domus', 13.55): 'cards', ('domus', 3.62): 'loaf', ('insula-w', 1.88): 'shears', ('insula-w', 5.70): 'amphora', ('insula-w', 11.30): 'jug',
-        ('insula-e', 3.86): 'apple', ('insula-e', 9.38): 'cheese', ('insula-e', 13.12): 'mortar'}      # by the house and how far along its front
+        ('insula-e', 3.86): 'apple', ('insula-e', 9.38): 'cheese', ('insula-e', 14.05): 'mortar'}      # by the house and how far along its front
 
 
 # -- the kit's makers, told of the street
@@ -337,9 +338,9 @@ def round_door(m, M, u, layer='night', r=1.02, y=1.1):
 
 def ring_pull():
     """What a street's door is pulled by where the bakery has a lion: a turned boss, and a ring hung from it."""
-    boss = turn(lathe([(0.47, 0.0), (0.47, 0.07), (0.41, 0.12), (0.35, 0.07), (0.23, 0.10), (0.17, 0.27), (0.10, 0.34), (0, 0.36)], 16), 'x', 90)
-    ring = tube([(0.33 * math.sin(a), -0.33 + 0.33 * math.cos(a), 0.30 + 0.06 * math.cos(a)) for a in np.linspace(0, TAU, 15)], 0.050, 6)
-    return geo(join(boss, ring)).xf(sized(0.68, 0.68, 0.68))
+    boss = turn(lathe([(0.47, 0.0), (0.47, 0.07), (0.41, 0.12), (0.35, 0.07), (0.23, 0.10), (0.17, 0.27), (0.10, 0.34), (0, 0.36)], 22), 'x', 90)
+    ring = tube([(0.33 * math.sin(a), -0.33 + 0.33 * math.cos(a), 0.30 + 0.06 * math.cos(a)) for a in np.linspace(0, TAU, 19)], 0.044, 7)
+    return whole(geo(join(boss, ring)).xf(sized(0.68, 0.68, 0.68)))
 
 
 DOORS = {}
@@ -543,6 +544,8 @@ def dress(name):
     u = {'domus': 4.12, 'insula-w': 7.62, 'insula-e': 3.75}.get(name)
     if u is not None:
         detail.street_shrine(m, name, u)
+        if name == 'domus':                                              # its lamp shows the footway below, dark between the two brackets
+            m.light((detail.front_of(name)[0] @ np.array([u, 1.62, 0.62, 1.0]))[:3], 'lit-window', 120.0, 0.08, 'night')
     for u0, u1, tall, count, lean in {'domus': ((16.10, 16.95, 6.9, 120, -0.25),), 'insula-w': ((14.05, 14.95, 5.8, 105, -0.3),), 'insula-e': ((0.08, 0.92, 6.4, 120, 0.1),)}.get(name, ()):
         climb(m, name, u0, u1, tall, count, 20, lean)
     F, _, _ = detail.front_of(name)
