@@ -44,9 +44,75 @@ const BEAST = {
 
 // What a figure's skin is: a number for the shader, how rough, how much it gives light of itself (60 is its own colour).
 const WEAR = {
-  plain: [50, 0.72], skin: [51, 0.52], fur: [52, 0.86], coat: [53, 0.50], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], hide: [57, 0.62],
+  plain: [50, 0.72], skin: [51, 0.52], nail: [50, 0.30], fur: [52, 0.86], coat: [53, 0.50], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], hide: [57, 0.62],
   scale: [58, 0.42], sail: [59, 0.7], eye: [60, 0.10], glow: [60, 0.10, 34], wet: [61, 0.24], metal: [62, 0.34], wood: [50, 0.8], lit: [50, 0.9, 72],
 };
+const FACE = `
+// A person's face, drawn on the skin a pixel at a time by the curves it was sculpted to (world-models/town/polish/faces.py: brow_y(), LID, lips()): the brows
+// hair by hair, the lashes, the lips and their seam, blood in the cheeks, stubble, what years leave. Nothing of it is downloaded.
+// q: the spot off the head's joint, a grown head's metres; px: a pixel's width there. Gives the skin's relief; fgGloss, how much smoother it is.
+uniform vec4 fgHead; uniform float fgHeadPart; uniform vec3 fgAt[3]; uniform vec3 fgHairs;
+varying float vFgPart;
+float fgGloss = 0.0;
+float fgFace(vec3 q, float px, inout vec3 paint) {
+  float ew = fgAt[0].x; float wide = fgAt[0].y; float brow = fgAt[0].z; float old = fgAt[1].x; float smile = fgAt[1].y; float beard = fgAt[1].z; float red = fgAt[2].x; float bald = fgAt[2].y; float tall = fgAt[2].z;
+  float ax = abs(q.x); float front = smoothstep(0.040, 0.062, q.z); float relief = 0.0;
+  float blot = vlNoise(q * 130.0 + 5.0); float fine = vlNoise(q * 420.0);
+  paint *= 1.0 + 0.10 * (blot - 0.5) * vec3(0.6, 1.0, 1.1) + 0.05 * (fine - 0.5) * fgFade(0.0024, px);
+  // blood: cheeks, the nose's end, ears, chin; and paler over the brow's bone
+  vec3 c = (vec3(ax, q.yz) - vec3(0.046 * wide, 0.060, 0.062)) / vec3(0.017, 0.015, 0.022);
+  float warm = 0.75 * exp(-dot(c, c)) + 0.85 * exp(-dot(q - vec3(0.0, 0.052, 0.112), q - vec3(0.0, 0.052, 0.112)) / 0.00018) + 0.35 * exp(-dot(q - vec3(0.0, -0.006, 0.090), q - vec3(0.0, -0.006, 0.090)) / 0.00020) + 0.6 * smoothstep(0.080, 0.088, ax) * step(q.z, 0.02);
+  paint *= mix(vec3(1.0), vec3(1.03, 0.80, 0.74), clamp(warm, 0.0, 1.0) * (0.75 + 0.5 * blot));
+  // stubble, or the shadow a razor leaves; its dots go before a pixel covers one
+  float jaw = max(smoothstep(0.050, 0.030, q.y - 0.60 * max(0.0, ax - 0.034)), 0.85 * smoothstep(0.036, 0.018, ax) * smoothstep(0.0460, 0.036, q.y)) * smoothstep(-0.016, 0.016, q.z) * smoothstep(-0.050, -0.022, q.y);
+  // the lips
+  float w = 0.0252 * wide; float u = clamp(ax / w, 0.0, 1.0);
+  float seam = 0.0212 + 0.0052 * smile * u * u - 0.0006 * cos(u * 9.0) * (1.0 - u);
+  float top = seam + 0.0076 * (1.0 - pow(u, 1.7)) * (1.0 - 0.16 * exp(-(q.x * q.x) / 0.0000068));
+  float low = seam - 0.0094 * (1.0 - pow(u, 2.4));
+  float lip = smoothstep(-0.0008, 0.0009, min(top - q.y, q.y - low)) * (1.0 - smoothstep(0.93, 1.02, ax / w)) * front;
+  float dots = mix(0.5, smoothstep(0.45, 0.70, vlNoise(q * 950.0)), fgFade(0.0011, px));
+  paint *= mix(vec3(1.0), vec3(0.55, 0.57, 0.62), jaw * (1.0 - lip) * beard * (0.45 + 0.75 * dots));
+  float cracks = vlNoise(vec3(q.x / 0.0010, q.y / 0.0075, 2.0)) - 0.5;
+  paint *= mix(vec3(1.0), (q.y > seam ? vec3(0.80, 0.47, 0.44) : vec3(0.95, 0.60, 0.56)) * (1.0 + 0.22 * cracks * fgFade(0.0020, px)), lip * red);
+  relief += lip * cracks * 0.22 * fgFade(0.0020, px);
+  paint *= 1.0 - 0.72 * (1.0 - smoothstep(0.0002, 0.0013, abs(q.y - seam))) * (1.0 - smoothstep(0.97, 1.06, ax / w)) * front;
+  fgGloss += 0.16 * lip + 0.10 * exp(-dot(q - vec3(0.0, 0.052, 0.112), q - vec3(0.0, 0.052, 0.112)) / 0.00020) + 0.07 * smoothstep(0.118, 0.140, q.y) * front + 0.10 * bald * smoothstep(0.150, 0.175, q.y);
+  // the eyes: a line of lashes on the upper lid, a thin one under, the lid itself darker and a little red, the fold over it
+  float e = (ax - ew) / 0.0146; float y = q.y - 0.0880 - 0.0014 * e; float open_ = clamp(1.0 - pow(abs(e), 2.3), 0.0, 1.0);
+  float up = y - 0.0046 * tall * open_; float dn = -y - 0.0037 * open_; float by = (1.0 - smoothstep(1.00, 1.16, abs(e))) * front;
+  paint *= mix(vec3(1.0), vec3(0.86, 0.72, 0.70), by * (smoothstep(0.0085, 0.0010, up) * step(0.0, up) + 0.7 * smoothstep(0.0060, 0.0008, dn) * step(0.0, dn)));
+  paint = mix(paint, vec3(0.022, 0.013, 0.010), by * 0.92 * (1.0 - smoothstep(0.0006, 0.0017, abs(up - 0.0004))));
+  paint = mix(paint, paint * vec3(0.40, 0.28, 0.26), by * 0.75 * (1.0 - smoothstep(0.0003, 0.0011, abs(dn - 0.0003))));
+  paint *= 1.0 - 0.30 * by * (1.0 - smoothstep(0.0003, 0.0014, abs(up - 0.0056 + 0.0020 * e * e)));
+  // the brows
+  float t = (ax - 0.0090) / (0.0435 * wide); float tc = clamp(t, 0.0, 1.0);
+  float over = q.y - (0.1040 + 0.0076 * sin(2.2 * tc) - 0.0070 * tc * tc * tc);
+  vec2 way = normalize(vec2(0.50 + 0.70 * tc, 0.62 - 0.90 * tc)); vec2 at = vec2(ax - 0.030, over);
+  float hair = vlNoise(vec3(dot(at, vec2(-way.y, way.x)) / 0.00062, dot(at, way) / 0.0060, q.x > 0.0 ? 3.0 : 11.0));
+  hair = mix(0.5, hair, fgFade(0.0013, px));
+  float thick = 0.0060 * brow * (1.0 - 0.55 * tc);
+  float line = (1.0 - smoothstep(thick * 0.50, thick * 1.25, abs(over) + (hair - 0.5) * thick * 1.3)) * smoothstep(-0.07, 0.10, t) * (1.0 - smoothstep(0.90, 1.05, t)) * front;
+  paint = mix(paint, fgHairs * (0.55 + 0.9 * hair), line * (0.93 - 0.25 * old));
+  relief += line * (hair - 0.5) * 0.9;
+  // years: lines over the brow, at the eyes' corners, spots
+  float lines = pow(0.5 + 0.5 * sin((q.y + 0.0016 * vlNoise(vec3(q.x * 55.0, q.y * 60.0, 1.0))) * 640.0), 5.0) * smoothstep(0.119, 0.124, q.y) * smoothstep(0.158, 0.146, q.y) * smoothstep(0.052, 0.034, ax) * front;
+  vec2 feet = vec2(ax - ew - 0.0150, q.y - 0.0870); float far_ = length(feet);
+  float crow = pow(0.5 + 0.5 * cos(atan(feet.y, max(feet.x, 1e-4)) * 8.0 + 0.4), 5.0) * smoothstep(0.0030, 0.0060, far_) * smoothstep(0.0170, 0.0100, far_) * step(0.0, feet.x);
+  relief -= old * (0.75 * lines + 0.35 * crow); paint *= 1.0 - old * (0.13 * lines + 0.07 * crow);
+  paint *= mix(vec3(1.0), vec3(0.90, 0.84, 0.80), old * smoothstep(0.62, 0.86, vlNoise(q * 62.0 + 21.0)) * smoothstep(0.110, 0.140, q.y));
+  return relief;
+}
+// Hair from the crown out and down, and a beard straight down: strands across the way they lie.
+vec2 fgStrands(vec3 q, float px, out vec3 lie) {
+  vec3 d = q - vec3(0.006, 0.206, -0.052);
+  bool chin = q.y < 0.076 && q.z > 0.004;
+  lie = normalize(chin ? vec3(-3.0 * q.x, -1.0, 0.2) : normalize(d) + vec3(0.0, -0.35, 0.10));
+  float round_ = atan(d.x, d.z + 0.0001); float fall = length(d);
+  vec3 s = chin ? vec3(q.x / 0.0019 + q.y * 60.0, q.y / 0.0130, q.z / 0.0032) : vec3(round_ * 38.0, fall / 0.0130, length(q - vec3(0.0, 0.1, -0.02)) / 0.0040);
+  float a = vlNoise(s) - 0.5; float b = vlNoise(s * vec3(0.31, 0.6, 0.4) + 7.0) - 0.5;
+  return vec2(a * fgFade(0.0026, px), b * fgFade(0.0075, px));
+}`;
 const GRAIN = `
 varying vec3 vFg; varying vec3 vFgN;
 float fgFade(float each, float px) { return 1.0 - smoothstep(0.22, 0.85, px / each); }       // a pattern goes before a pixel covers one of it
@@ -60,7 +126,7 @@ float fgCells(vec3 p) {                                              // scales: 
   vec3 i = floor(p); float a = 9.0; float b = 9.0;
   for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) for (int z = -1; z < 2; z++) {
     vec3 c = i + vec3(x, y, z);
-    vec3 d = c + 0.5 + 0.32 * (vec3(vlHash(c), vlHash(c + 31.0), vlHash(c + 57.0)) - 0.5) - p;
+    vec3 d = c + 0.5 + 0.80 * (vec3(vlHash(c), vlHash(c + 31.0), vlHash(c + 57.0)) - 0.5) - p;
     float l = dot(d, d);
     if (l < a) { b = a; a = l; } else if (l < b) b = l;
   }
@@ -72,38 +138,63 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
   if (kind == 52.0) {                                                 // hairs, and the clumps they lie in
     float h = fgHair(p, vec3(0.0, -1.0, -0.45), 0.0052, px);
     float c = fgHair(p + 3.0, vec3(0.0, -1.0, -0.45), 0.017, px);
-    return vec2(h + 3.0 * c, 0.42 * h + 0.34 * c);
+    return vec2(h + 3.0 * c, 0.62 * h + 0.36 * c);
   }
-  if (kind == 53.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0034, px); return vec2(0.34 * h, 0.09 * h); }
+  if (kind == 53.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0034, px); float b = vlNoise(p * 55.0) - 0.5; return vec2(0.55 * h + 0.5 * b, 0.24 * h + 0.16 * b); }      // short and close: a sheen that breaks over the muscle
   if (kind == 54.0) { float h = fgHair(p, vec3(0.0, -0.80, -0.75), 0.0085, px); return vec2(1.9 * h, 0.90 * h); }
   if (kind == 55.0) { float h = fgHair(p, vec3(0.0, -1.0, 0.35), 0.0056, px); return vec2(1.5 * h, 0.85 * h); }
   if (kind == 56.0) {                                                 // a thread, and the small folds between those that are modelled
-    float slub = (vlNoise(p * vec3(420.0, 42.0, 420.0)) + vlNoise(p * vec3(48.0, 420.0, 48.0)) - 1.0) * fgFade(0.0024, px);
-    float w = vlNoise(p * vec3(24.0, 2.6, 24.0) + 1.6 * vlNoise(p * 5.0));
+    float turn = n.x * n.x / max(n.x * n.x + n.z * n.z, 0.001);        // the warp hangs, the weft goes round: across it is x before and behind, z at the sides
+    float over = mix(sin(p.x * 2620.0), sin(p.z * 2620.0), turn) * sin(p.y * 2620.0) * fgFade(0.0024, px);
+    float slub = (mix(vlNoise(vec3(p.x * 480.0, p.y * 110.0, 3.0)), vlNoise(vec3(p.z * 480.0, p.y * 110.0, 5.0)), turn) + mix(vlNoise(vec3(p.x * 110.0, p.y * 480.0, 7.0)), vlNoise(vec3(p.z * 110.0, p.y * 480.0, 9.0)), turn) - 1.0) * fgFade(0.0028, px);      // thick and thin places of the yarn, both ways alike
+    float w = vlNoise(p * vec3(26.0, 5.0, 26.0) + 2.2 * vlNoise(p * 7.0));
     float fold = 1.0 - 2.0 * abs(w - 0.5);
     fold = fold * fold * fgFade(0.05, px);
-    return vec2(0.34 * slub + 4.6 * fold, 0.07 * slub + 0.20 * (fold - 0.45));
+    float worn = vlNoise(p * 9.0) + 0.5 * vlNoise(p * 31.0) - 0.75;    // washed and faded, never evenly
+    float mud = smoothstep(0.62, 0.10, p.y) * smoothstep(0.35, 0.75, vlNoise(p * vec3(14.0, 6.0, 14.0)) + 0.3 * smoothstep(0.30, 0.12, p.y));
+    return vec2(0.07 * over + 0.22 * slub + 2.4 * fold, 0.035 * over + 0.12 * slub + 0.13 * (fold - 0.45) + 0.16 * worn - 0.26 * mud);
   }
-  if (kind == 57.0) { float h = 0.55 * (vlNoise(p * 170.0) - 0.5) * fgFade(0.006, px) + 0.8 * (vlNoise(p * 28.0) - 0.5); return vec2(h, 0.42 * h); }
-  if (kind == 58.0) { float h = (smoothstep(0.02, 0.34, fgCells(p / 0.0145)) - 0.7) * fgFade(0.0145, px); return vec2(1.5 * h, 0.63 * h); }
-  if (kind == 59.0) { float h = (vlNoise(p * vec3(60.0, 60.0, 18.0)) - 0.5) * fgFade(0.016, px); return vec2(0.9 * h, 0.5 * h); }
+  if (kind == 57.0) {                                                 // hide: pores, the wrinkles between them, and where it is rubbed pale
+    float pore = (vlNoise(p * 420.0) - 0.5) * fgFade(0.0024, px);
+    float crack = (smoothstep(0.0, 0.22, fgCells(p * vec3(150.0, 110.0, 150.0) + 1.5 * vlNoise(p * 40.0))) - 0.8) * fgFade(0.007, px);
+    float rub = smoothstep(0.52, 0.80, vlNoise(p * 19.0) * 0.6 + vlNoise(p * vec3(75.0, 40.0, 75.0)) * 0.4);
+    return vec2(0.30 * pore + 0.28 * crack + 0.8 * (vlNoise(p * 28.0) - 0.5), 0.16 * pore + 0.07 * crack + 0.38 * (vlNoise(p * 28.0) - 0.5) + 0.45 * rub);
+  }
+  if (kind == 58.0) { float h = (smoothstep(0.02, 0.34, fgCells(p / 0.0085)) - 0.7) * fgFade(0.0085, px); return vec2(0.8 * h, 0.36 * h); }      // the grain between the plates that are laid
+  if (kind == 59.0) {                                                  // thin skin: veins that branch, and the slack of it between them
+    float a = abs(vlNoise(p * 34.0 + 0.6 * vlNoise(p * 90.0)) - 0.5);
+    float v = 1.0 - smoothstep(0.0, 0.10, a);
+    float s = vlNoise(p * vec3(60.0, 60.0, 18.0)) - 0.5;
+    v *= fgFade(0.010, px); s *= fgFade(0.016, px);
+    return vec2(0.35 * v + 0.6 * s, 0.34 * s - 0.24 * v * v);
+  }
   return vec2(0.0);
-}`;
+}` + FACE;
 
 const need = (source, find, put) => {
   if (!source.includes(find)) throw new Error('village/figures.js: the material no longer has ' + JSON.stringify(find));
   return source.replace(find, () => put);
 };
-function dress(material) {
+// face: what the figure's file says of its face (faces.py, card()), if it has one; head: the number of its head's bone.
+function dress(material, { rig, mode }, face, head) {
+  const [at, hair] = face ? [face.at, rig.color(mode === 'day' ? face.hair[0][0] : face.hair[0][1])] : [Array(9).fill(0), { r: 0, g: 0, b: 0 }];
+  const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] } };
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => 'village-figure-1';
+  material.customProgramCacheKey = () => 'village-figure-2';
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
-    shader.vertexShader = need(need(shader.vertexShader, 'attribute float vlPart;', 'attribute float vlPart;\nvarying vec3 vFg; varying vec3 vFgN;'), 'vVl = vlAux;', 'vVl = vlAux;\nvFg = position; vFgN = normal;');
+    Object.assign(shader.uniforms, own);
+    shader.vertexShader = need(need(shader.vertexShader, 'attribute float vlPart;', 'attribute float vlPart;\nvarying vec3 vFg; varying vec3 vFgN; varying float vFgPart;'), 'vVl = vlAux;', 'vVl = vlAux;\nvFg = position; vFgN = normal; vFgPart = vlPart;');
     let f = need(shader.fragmentShader, 'uniform highp sampler2DShadow vlShadow;', GRAIN + '\nuniform highp sampler2DShadow vlShadow;');
     f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `float fgKind = floor(vVl.z + 0.5);
 float fgPx = length(fwidth(vFg));
 vec2 fgUp = fgRelief(fgKind, vFg, normalize(vFgN), fgPx);
+vec3 fgLie = vec3(0.0, -1.0, 0.0); float fgSheen = 0.0;
+if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
+  vec3 q = (vFg - fgHead.xyz) / fgHead.w; float px = fgPx / fgHead.w;
+  if (fgKind == 51.0) fgUp = vec2(fgUp.x + fgFace(q, px, diffuseColor.rgb), fgUp.y);
+  else if (fgKind == 55.0) { vec2 s = fgStrands(q, px, fgLie); fgUp = vec2(0.9 * s.x + 0.9 * s.y, 1.25 * s.x + 0.70 * s.y); fgSheen = max(0.0, 1.0 + 2.6 * s.x); }
+}
 diffuseColor.rgb *= max(0.25, 1.0 + fgUp.y);
 vec3 vlPaint = diffuseColor.rgb;`);
     f = need(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -114,9 +205,11 @@ vec3 vlPaint = diffuseColor.rgb;`);
   float det = dot(sx, r1);
   normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
 }`);
+    f = need(f, 'float roughnessFactor = vVl.x / 255.0;', 'float roughnessFactor = clamp(vVl.x / 255.0 - fgGloss, 0.08, 1.0);');
     f = need(f, '#include <aomap_fragment>', `#include <aomap_fragment>
 {
-  float edge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+  float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));       // a normal that leans past the edge is as near it as one that does not: taken as none, it had the whole of the light in teeth
+  if (fgKind == 55.0 && fgSheen > 0.0) reflectedLight.directSpecular *= 0.8 * fgSheen;                 // the ring of light on combed hair, broken by its strands
   if (fgKind == 52.0 || fgKind == 54.0 || fgKind == 56.0) reflectedLight.directSpecular *= 0.2;        // by the forge black fur shone white
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   // Fur and wool catch the light along their edge; blood shows through skin where it turns away.
@@ -194,7 +287,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
       for (const [j, key] of ['r', 'g', 'b'].entries()) c[done * 3 + j] *= a[key] + (b[key] - a[key]) * (k % 1);
     }
   }
-  const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns })));
+  const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, source.userData.face, bones.findIndex(([name]) => name === 'head')));
   mesh.name = 'actor-' + actor.id;
 
   const root = new THREE.Group();

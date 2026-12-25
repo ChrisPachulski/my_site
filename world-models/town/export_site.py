@@ -56,6 +56,7 @@ import flora                                                 # noqa: E402
 import forecourt                                             # noqa: E402
 import layout                                                # noqa: E402
 import parts as parts_                                       # noqa: E402
+import people                                                # noqa: E402
 import props                                                 # noqa: E402
 import sculpt                                                # noqa: E402
 import tkit                                                  # noqa: E402
@@ -469,7 +470,7 @@ def rays(n):
 
 QUICK = '--quick' in sys.argv
 NEAR_RAYS, FAR_RAYS = (rays(3), rays(5)) if QUICK else (rays(R_NEAR), rays(R_FAR))
-FINE, WIDE = rays(26), rays(26)                              # a cheek is seen from nearer than a wall: more looks, less grain
+FINE, WIDE, FEW = rays(20), rays(12), rays(9)                              # a cheek is seen from nearer than a wall: more looks, less grain
 
 
 def tree_of(items):
@@ -906,10 +907,12 @@ def figure(glb, id_, rig, M, pose, lift, more):
         K[:, 2] = np.round(np.clip(g.K / max(1, last), 0, 1) * 255 / fine * 2) * fine / 2
         K[:, 3] = names.index(b)
         memo = {}
+        near, cell = (FEW, 0.006) if g.finish in ('hair', 'metal', 'nail') else (FINE, 0.003)      # of a lock of hair the ramp says most of what is dark
+        at = np.round(np.concatenate([P / cell, g.N * 2], axis=1)).astype(int).tolist()
         for i in range(len(P)):
-            key = (int(vi[i]), *(int(v) for v in np.round(g.N[i] * 2)))
+            key = tuple(at[i])                                       # spots this near each other that face one way are shaded as one
             if key not in memo:
-                memo[key] = seen(tree, T[:3, :3] @ P[i] + T[:3, 3], g.N[i] @ R, near=FINE, far=WIDE)
+                memo[key] = seen(tree, T[:3, :3] @ P[i] + T[:3, 3], g.N[i] @ R, near=near, far=WIDE)
             K[i, 0] = round((0.25 + 0.75 * memo[key][0]) * 255 / fine) * fine
             K[i, 1] = round(memo[key][1] * 255 / 32) * 32
         by.setdefault((mat, g.finish, tuple(g.ramp)), []).append((P, g.N, np.clip(K, 0, 255)))
@@ -920,6 +923,7 @@ def figure(glb, id_, rig, M, pose, lift, more):
         'pose': {b: [round(float(v), 1) for v in r] for b, r in pose.items()}, 'lift': round(lift, 4),      # over the ground: the seated are sunk to their stools
         'at': [round(float(A[0, 3]), 3), round(float(A[2, 3]), 3)], 'yaw': round(math.atan2(A[0, 2], A[2, 2]), 4),
         **{k: {b: [round(float(v), 1) for v in r] for b, r in v.items()} if k == 'act' else v for k, v in more.items()},
+        **({'face': rig.face} if hasattr(rig, 'face') else {}),
     }, close=True)
     return rig.tris()
 
@@ -975,6 +979,7 @@ def dressed():
     """A district's people have the forecourt's makers for their hair, hands and clothes; nothing else of the district is made with them."""
     from polish import folk
     folk.install()
+    people.RICH = 0.68
 
 
 def write_cast(glb, path, lay, cast=None):

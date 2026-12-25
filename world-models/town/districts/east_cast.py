@@ -145,7 +145,7 @@ def drawer(M):
     p = Person('east-drawer', h=1.62)
     steady(p, 0.66)
     dressed_hair(p)
-    P_.person(p, ('human', dict(skin='c', hair='brown', cut='crop', years=22, iris='brown', nose=0.70, jaw=0.72, brow=0.45, wide=1.04, smile=0.9, look=(0, -4))), {'L': 'grip', 'R': 'grip'}, 'long', 'teal', girth=0.88, sash='red', sleeves=0.5, hem=0.16)
+    P_.person(p, ('human', dict(skin='c', hair='brown', cut='parted', years=22, iris='brown', nose=0.70, jaw=0.72, brow=0.45, wide=1.04, smile=0.9, look=(0, -4))), {'L': 'grip', 'R': 'grip'}, 'long', 'teal', girth=0.88, sash='red', sleeves=0.5, hem=0.16)
     jar_in(p)
     return p
 

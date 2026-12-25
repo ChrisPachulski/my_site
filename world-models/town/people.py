@@ -17,6 +17,7 @@ import heads
 from sculpt import F32, Field, blend, both, carve, curve, ell, mirrored, mould, noise, path, shell, slab, within
 from tkit import RAD
 
+RICH = 1.0                                                            # how many triangles a grid of cloth, a head of hair or a hand gets, of what it is made for: the forecourt's 1, a district's less (export_site.py dressed())
 CLOTH = {
     # in the folds, on the light, the border: [(day, night), ...]
     'cream': [('#8f8264', '#5f5a70'), ('#d3c5a4', '#a8a2b4'), ('#7d2f4e', '#6a3a78')],

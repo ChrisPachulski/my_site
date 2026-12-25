@@ -267,8 +267,9 @@ def slope(field, V, h):
     return g / (2 * h)
 
 
-def thinned(V, Q, tris, dear=None):
-    """The mesh collapsed to tris triangles, the last of all where dear(points) nears 1."""
+def thinned(V, Q, tris, dear=None, hold=1.0):
+    """The mesh collapsed to tris triangles, the last of all where dear(points) nears 1. hold: how much that outweighs the shape: at 1 what is not dear
+    goes to nothing first; at 0.0002 a face keeps its skull and a finer mesh round its eyes."""
     mesh = bpy.data.meshes.new('mould')
     mesh.from_pydata(V.tolist(), [], Q.tolist())
     o = bpy.data.objects.new('mould', mesh)
@@ -278,10 +279,10 @@ def thinned(V, Q, tris, dear=None):
     m.use_collapse_triangulate = True
     if dear is not None:
         g = o.vertex_groups.new(name='spend')
-        w = np.round(1.0 - np.clip(dear(V.astype(F32)), 0, 1), 1)
+        w = np.round(1.0 - np.clip(dear(V.astype(F32)), 0, 1 if hold == 1.0 else 0.8), 1)      # at 0 a corner is never let go, and enough of those leave nothing for the rest
         for v in np.unique(w):
             g.add(np.flatnonzero(w == v).tolist(), float(v), 'REPLACE')
-        m.vertex_group, m.vertex_group_factor = 'spend', 1.0
+        m.vertex_group, m.vertex_group_factor = 'spend', hold
     done = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     done.calc_loop_triangles()
     T = np.empty(len(done.loop_triangles) * 3, dtype=np.int32)
@@ -319,7 +320,7 @@ def split(V, T, g):
     return np.array(V), np.array(out, dtype=np.int64)
 
 
-def mould(field, step, tris, ramp=None, finish='skin', tint=None, lines=(), eps=None, dear=None, light=None):
+def mould(field, step, tris, ramp=None, finish='skin', tint=None, lines=(), eps=None, dear=None, light=None, hold=1.0):
     """A solid's skin. ramp: [(day, night), ...]; tint(points) gives each spot's place on it, 0 to len - 1.
     lines: [(g, place)]: where g(points) > 0 the colour is place outright, with a clean edge.
     dear(points), 0 to 1: where to spend the triangles: round an eye, a mouth, a hem.
@@ -328,7 +329,7 @@ def mould(field, step, tris, ramp=None, finish='skin', tint=None, lines=(), eps=
     V, Q = nets(field, step)
     if not len(Q):
         raise SystemExit('sculpt: nothing there: an empty solid')
-    V, T = thinned(V, Q, max(24, tris * LEVEL), dear)
+    V, T = thinned(V, Q, max(24, tris * LEVEL), dear, hold)
     h = step * 0.6
     for _ in range(2):                                                  # thinning lifts a corner off the surface: put back
         g = slope(field, V, h)
