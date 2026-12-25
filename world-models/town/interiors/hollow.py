@@ -322,9 +322,10 @@ def leaf(F, seed, n):
     add('iron', plate(low + high, iron, FACE + 0.010, 0.004, back=False), *[nail(x, 0.372, FACE + 0.009, 0.014) for x in np.linspace(x0 + 0.05, x1 - 0.05, 6)])
 
     # The pull: a ring through a boss's lip, hanging a little out from the boards.
-    px, py = wide - 0.20, 1.15
+    # Each is forged a little wider or narrower: three alike would be written as a part laid three times, and that part stays shut when the leaf swings.
+    px, py, hoop_ = wide - 0.20, 1.15, 0.070 + 0.008 * r.random()
     boss = tkit.geo(tkit.lathe([(0.0, 0.0), (0.082, 0.0), (0.078, 0.012), (0.052, 0.018), (0.040, 0.034), (0.0, 0.042)], 14)).xf(tkit.shift(px, py, FACE + 0.001) @ tkit.rot('x', 90))
-    ring = [(px + 0.074 * math.sin(a), py - 0.062 + 0.074 * math.cos(a), FACE + 0.027 + 0.018 * math.cos(a)) for a in (tkit.TAU * k / 16 for k in range(16))]
+    ring = [(px + hoop_ * math.sin(a), py - 0.062 + hoop_ * math.cos(a), FACE + 0.027 + 0.018 * math.cos(a)) for a in (tkit.TAU * k / 16 for k in range(16))]
     add('bronze', boss, hoop(ring, (px, py - 0.062, FACE + 0.027), 0.0085))
 
     # Inside: the keeps a draw-bar drops into.

@@ -106,10 +106,10 @@ export const INTERIORS = [
       { id: 'chest', at: [-28.1, 67.74], half: [0.9, 0.29] },
     ],
     things: [
-      { id: 'assay-wheel', at: [-30.95, 67.6], half: [0.85, 0.15], y: [0.8, 2.5], reach: 4.5, off: 1.5, sign: { top: 2.75 }, verb: 'turn', work: { day: 'Turn the touchstone: ten lamps, all or none', night: 'Turn the touchstone: ten lamps, all or none' } },
-      { id: 'assay-cup', at: [-32.75, 70.85], half: [0.3, 0.45], y: [0.7, 1.7], reach: 4.5, off: 1.1, sign: { top: 2.05 }, verb: 'pour', work: { day: 'Pour it again without a sight of the first', night: 'Cast it again without a sight of the first' } },
+      { id: 'assay-wheel', at: [-30.95, 67.6], half: [0.85, 0.15], y: [0.8, 2.5], reach: 4.5, off: 1.5, sign: { top: 1.9, side: 1.45 }, verb: 'turn', work: { day: 'Turn the touchstone: ten lamps, all or none', night: 'Turn the touchstone: ten lamps, all or none' } },
+      { id: 'assay-cup', at: [-32.75, 70.85], half: [0.3, 0.45], y: [0.7, 1.7], reach: 4.5, off: 1.1, sign: { top: 1.55, side: 0.75 }, verb: 'pour', work: { day: 'Pour it again without a sight of the first', night: 'Cast it again without a sight of the first' } },
       { id: 'assay-ledger', at: [-30.75, 73.82], half: [0.5, 0.3], y: [0.85, 1.45], reach: 4.5, off: 1.3, sign: { top: 1.75 }, verb: 'open', work: { day: 'Turn to the last page of the ledger', night: 'Turn to the last page of the ledger' }, post: 'autonomous-research-loop' },
-      { id: 'assay-furnace', at: [-33.42, 68.35], half: [0.45, 0.4], y: [0.8, 1.5], reach: 4.5, off: 1.5, sign: { top: 1.85 }, verb: 'open', work: { day: 'Open the furnace', night: 'Open the furnace' } },
+      { id: 'assay-furnace', at: [-33.42, 68.35], half: [0.45, 0.4], y: [0.8, 1.5], reach: 4.5, off: 1.5, sign: { top: 1.7, side: 0.8 }, verb: 'open', work: { day: 'Open the furnace', night: 'Open the furnace' } },
     ],
   },
 ];

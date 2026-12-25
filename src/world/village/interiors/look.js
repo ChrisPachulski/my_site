@@ -174,7 +174,7 @@ void main() {
   } else if (kind == ${KIND.glass}) { coat = 1.0; col *= 0.35; give = vPaint.rgb * lit;
   } else if (kind == ${KIND.water}) { coat = 1.0; h = 0.0022 * (noise(s * 9.0 + uTime * 0.5) + noise(s * 14.0 - uTime * 0.4)); give = vPaint.rgb * lit;
   } else if (kind == ${KIND.scale}) {
-    vec2 b = s * vec2(34.0, 26.0); b.x += 0.5 * mod(floor(b.y), 2.0); vec2 c = fract(b) - vec2(0.5, 0.0); float r = length(c * vec2(1.0, 0.85)); float sc = smoothstep(0.62, 0.35, r) * (1.0 - smoothstep(0.008, 0.03, px));
+    vec2 b = s * vec2(34.0, 26.0) + 0.42 * vec2(noise(s * 11.0), noise(s * 11.0 + 9.0)); b.x += 0.5 * mod(floor(b.y), 2.0); vec2 c = fract(b) - vec2(0.5, 0.0); float r = length(c * vec2(1.0, 0.85)); float sc = smoothstep(0.62, 0.35, r) * (1.0 - smoothstep(0.008, 0.03, px));
     vec3 hide = mix(col * 0.42, col, smoothstep(0.0, 0.40, tone_)); hide = mix(hide, vec3(0.78, 0.46, 0.17), smoothstep(0.45, 0.95, tone_)); col = mix(hide * 0.40, hide * (0.75 + 0.65 * hash(floor(b) + 3.0)), sc); h = 0.004 * sc; coat = 0.5;
   } else if (kind == ${KIND.skin}) {                                  // a wing: veined, and the fire comes through it
     float vein = 1.0 - smoothstep(0.0, 0.045 + px, abs(fbm(s * 2.6 + 4.0) - 0.5)); vein = max(vein, 0.7 * (1.0 - smoothstep(0.0, 0.05 + px, abs(noise(s * 13.0) - 0.5))));

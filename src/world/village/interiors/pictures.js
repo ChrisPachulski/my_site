@@ -50,13 +50,13 @@ const KINDS = `
       vec2 sg = sign(q); vec2 far = (abs(q) - vec2(2.42, 2.52)) / 0.50; float m = sign8(vec2(far.x * sg.y, far.y), sg.x > 0.0 ? (sg.y > 0.0 ? 7.0 : 4.0) : (sg.y > 0.0 ? 3.0 : 0.0));
       if (m < 0.0) t = m > -0.09 ? dark : (hash(floor(id / 3.0)) > 0.4 ? red : dark);
     }
-    float lost = smoothstep(0.655, 0.675, fbm(s * 0.9 + 31.0)); float tone = hash(id * 1.3 + 0.7);
+    float tone = hash(id * 1.3 + 0.7); float lost = step(0.672, fbm(at_ * 0.9 + 31.0) + 0.045 * (hash(id + 4.0) - 0.5)) * step(tone, 0.93);      // gone cube by cube; one here and there still holds
     t *= 0.80 + 0.36 * tone; t *= mix(vec3(1.0), vec3(1.06, 0.95, 0.86), hash(id + 9.0));
     float path = smoothstep(1.35, 0.2, abs(dot(s, ALONG) - uDoor.y) - 0.25 * noise(s * 0.8)) * smoothstep(4.4, 2.4, uDoor.x - dot(s, OUT)); path = max(path, smoothstep(0.6, 0.0, abs(r - 1.45)));
-    col = mix(vec3(0.30, 0.26, 0.21) * (0.7 + 0.6 * grime), t, j); col = mix(col, vec3(0.33, 0.29, 0.24) * (0.75 + 0.5 * grime + ga.r), lost);
+    col = mix(vec3(0.30, 0.26, 0.21) * (0.7 + 0.6 * grime), t, j); col = mix(col, vec3(0.36, 0.31, 0.25) * (0.62 + 0.5 * grime + 1.4 * ga.r) * (0.80 + 0.20 * j), lost);
     col *= mix(vec3(0.70, 0.66, 0.62), vec3(1.05), clamp(path + 0.9 * (grime - 0.25), 0.0, 1.0)); col *= mix(0.62, 1.0, smoothstep(0.0, 0.30, dw));
     rough = mix(mix(0.50, 0.24, path), 0.95, lost); rough = mix(0.95, rough + 0.10 * tone, j); coat = (0.55 + 0.35 * path) * j * (1.0 - lost);
-    h = (0.0016 * j + 0.0012 * tone) * (1.0 - lost) + 0.004 * ga.r; deep = mix(0.80, 1.0, j);
+    h = (0.0016 * j + 0.0012 * tone + 0.006) * (1.0 - lost) + 0.004 * ga.r; deep = mix(0.80, 1.0, j);
   } else if (kind == ${KIND.fresco}) {                                // painted plaster: a dark foot, panels between slender stems, a frieze of garlands
     float y = p.y; bool side_ = an.x > an.z; float u = s.x - (side_ ? MEDAL.y : MEDAL.x); float pitch = 1.267; float n_ = floor(u / pitch + 0.5); float c = u - n_ * pitch; float to_ = pitch * 0.5 - abs(c);
     vec3 pale = col; float hand_ = 0.0035 * (noise(s * 11.0) - 0.5); float w = 0.0035 + px * 0.6; vec3 t = pale * (0.94 + 0.10 * grime);
@@ -89,16 +89,24 @@ const KINDS = `
     t *= 1.0 - 0.30 * smoothstep(0.45, 0.75, fbm(vec2(s.x * 6.0, s.y * 0.55) + 21.0)) * smoothstep(0.4, 2.6, y);                             // where damp ran down
     t *= 1.0 - 0.55 * crack; t = mix(t, t * vec3(0.55, 0.48, 0.42), smoothstep(0.50, 0.0, y + 0.25 * grime)); t *= mix(1.0, 0.66, smoothstep(2.9, 3.8, y));
     vec2 b = s / vec2(0.30, 0.085); float row = floor(b.y); b.x += 0.5 * mod(row, 2.0) + 0.1 * hash(vec2(row, 1.0)); vec2 bc = fract(b); float bj = smoothstep(0.002, 0.010 + px, min(min(bc.x, 1.0 - bc.x) * 0.30, min(bc.y, 1.0 - bc.y) * 0.085));
-    vec3 bare = mix(vec3(0.40, 0.34, 0.27), DADO_BRICK * (0.6 + 0.6 * hash(vec2(floor(b.x), row))), bj * smoothstep(0.752, 0.764, gone)) * (0.9 + 0.3 * grime + ga.r) * (1.0 - 0.62 * smoothstep(0.765, 0.738, gone)); t = mix(t, pale * 1.05, 0.7 * smoothstep(0.728, 0.735, gone) * (1.0 - off));
+    float ragged = 0.736 + 0.036 * smoothstep(0.25, 0.75, noise(s * 8.0 + 3.0));      // the coat under it broke off where it would: no even rim
+    vec3 bare = mix(vec3(0.31, 0.262, 0.21), mix(DADO_BRICK, vec3(0.30, 0.22, 0.17), 0.35) * (0.6 + 0.6 * hash(vec2(floor(b.x), row))), bj * smoothstep(ragged, ragged + 0.005, gone)) * (0.9 + 0.3 * grime + ga.r) * (1.0 - 0.45 * smoothstep(0.765, 0.738, gone));
+    float over_ = fbm((s + vec2(0.014, 0.030)) * 0.75 + 17.0) + 0.17 * smoothstep(0.7, 0.0, y) - LESS; bare *= 1.0 - 0.60 * smoothstep(0.743, 0.734, over_);      // the plaster above it throws its thickness on the brick
+    t = mix(t, pale * 0.95, 0.45 * smoothstep(0.731, 0.735, gone) * (1.0 - off));
     if (SHELVED && !side_ && p.z > MEDAL.y) { float gx = p.x / 0.42; float gi = floor(gx - 0.5); vec3 lamp_ = mix(dye((mod(gi, 5.0) + 0.5) / 6.0 + 0.02), dye((mod(gi + 1.0, 5.0) + 0.5) / 6.0 + 0.02), smoothstep(0.25, 0.75, fract(gx - 0.5))); float in_ = smoothstep(SHELVES.x - 0.3, SHELVES.x + 0.1, p.x) * smoothstep(SHELVES.y + 0.3, SHELVES.y - 0.1, p.x);
       float over = 0.0; for (int k = 0; k < 2; k++) { float dy = p.y - (k == 0 ? SHELVES.z : SHELVES.w); over += dy > 0.0 ? smoothstep(0.42, 0.04, dy) : 0.0; } give = mix(t, bare, off) * lamp_ * over * in_ * 2.6 + lamp_ * over * in_ * 0.05; }
     col = mix(t, bare, off); h = 0.008 * (1.0 - off) + 0.0035 * ga.g - 0.002 * crack; rough = mix(0.62, 0.95, off); coat = 0.18 * (1.0 - off); deep = 1.0;
   } else if (kind == ${KIND.card}) {                                  // a card's face, whichever its number makes it: its dye, its sign, what it costs, its lines of rules
-    vec2 c = clamp(s - 1.0, 0.0, 1.0); float id = floor(seed * 32.0); vec3 own = dye((id + 0.5) * 0.1667 + 0.01); float pp = length(fwidth(c)) + 1e-5; vec2 q = vec2(c.x * 0.715, c.y); vec3 gold = vec3(0.86, 0.66, 0.30);
+    vec2 c = clamp(s - 1.0, 0.0, 1.0); float id = floor(seed * 64.0); vec3 own = dye((id + 0.5) * 0.1667 + 0.01); float pp = length(fwidth(c)) + 1e-5; vec2 q = vec2(c.x * 0.715, c.y); vec3 gold = vec3(0.86, 0.66, 0.30);
     float rim = min(min(q.x, 0.715 - q.x), min(q.y, 1.0 - q.y)); vec3 t = own * 0.42; t = mix(t, gold, smoothstep(0.022 - pp, 0.022, rim)); t = mix(t, own * 0.85, smoothstep(0.034 - pp, 0.034, rim));
     vec2 w = vec2(c.x, (c.y - 0.36) / 0.55); float in_ = step(0.09, w.x) * step(w.x, 0.91) * step(0.0, w.y) * step(w.y, 1.0);
-    float sea = 0.30 + 0.022 * sin(w.x * 21.0 + id * 2.0) + 0.012 * sin(w.x * 47.0); vec3 view = w.y > sea ? mix(mix(own, vec3(1.0, 0.86, 0.62), 0.72), own * 0.75, smoothstep(0.25, 1.0, w.y)) : mix(own * 0.30, own * 0.62, smoothstep(0.0, sea, w.y) * (0.6 + 0.4 * step(0.5, fract(w.y * 11.0 + 0.4 * sin(w.x * 30.0)))));
-    float m = sign8(vec2((w.x - 0.5) * 0.715, (w.y - 0.56) * 0.55) / 0.215, mod(id * 5.0 + floor(id / 8.0), 8.0)); view = mix(view, own * 0.22, step(0.0, m) * smoothstep(0.09 + pp * 4.0, 0.08, m)); view = mix(view, vec3(0.98, 0.90, 0.70), smoothstep(0.01 + pp * 4.0, 0.0, m));
+    float sea = 0.30 + 0.022 * sin(w.x * 21.0 + id * 2.0) + 0.012 * sin(w.x * 47.0); float land = mod(floor(id * 0.37 + 0.5), 4.0); if (land > 0.5 && land < 1.5) sea = 0.22 + 0.20 * abs(fract(w.x * 1.7 + id * 0.31) - 0.5) + 0.12 * abs(fract(w.x * 3.9 + id * 0.17) - 0.5);      // the sea, or hills
+    vec2 mid_ = vec2((w.x - 0.5) * 0.715, (w.y - 0.56) * 0.55); vec3 pale_ = mix(own, vec3(1.0, 0.86, 0.62), 0.72);
+    vec3 view = w.y > sea ? mix(pale_, own * 0.75, smoothstep(0.25, 1.0, w.y)) : mix(own * 0.30, own * 0.62, smoothstep(0.0, sea, w.y) * (0.6 + 0.4 * step(0.5, fract(w.y * 11.0 + 0.4 * sin(w.x * 30.0)))));
+    if (land > 1.5 && land < 2.5) view = mix(own * 0.55, pale_, step(0.5, fract(atan(mid_.y, mid_.x) / 6.2832 * (9.0 + mod(id, 4.0)))));      // or rays
+    else if (land > 2.5) { vec2 st = floor(w * vec2(9.0, 8.0)); vec2 sf = fract(w * vec2(9.0, 8.0)) - 0.5; view = mix(own * 0.26, own * 0.55, w.y); view = mix(view, pale_, step(length(sf), 0.05 + 0.12 * hash(st + id)) * step(0.55, hash(st + id * 3.0))); }      // or a night of stars
+    float many = mod(id, 5.0) < 3.0 ? 1.0 : mod(id, 5.0) - 1.0; float each_ = many > 1.5 ? 0.62 - 0.12 * (many - 2.0) : 1.0; vec2 sp = mid_ / 0.215; if (many > 1.5) { float place_ = clamp(floor(sp.x / (each_ * 1.75) + 0.5 * many), 0.0, many - 1.0); sp.x -= (place_ - 0.5 * (many - 1.0)) * each_ * 1.75; sp.y -= 0.22 * (mod(place_, 2.0) - 0.5); }      // one, two or three of its sign
+    float m = sign8(sp / each_, mod(id * 5.0 + floor(id / 8.0), 8.0)); view = mix(view, own * 0.22, step(0.0, m) * smoothstep(0.09 + pp * 4.0, 0.08, m)); view = mix(view, vec3(0.98, 0.90, 0.70), smoothstep(0.01 + pp * 4.0, 0.0, m));
     t = mix(t, view, in_); float edge_ = min(min(abs(w.x - 0.09) * 0.715, abs(w.x - 0.91) * 0.715), min(abs(w.y), abs(w.y - 1.0)) * 0.55); if (w.x > 0.075 && w.x < 0.925 && w.y > -0.02 && w.y < 1.02) t = mix(t, gold, smoothstep(0.010 + pp, 0.006, edge_));
     if (c.y > 0.075 && c.y < 0.325 && c.x > 0.09 && c.x < 0.91) {
       t = vPaint.rgb; float row = floor((c.y - 0.075) / 0.050); float ln = abs(fract((c.y - 0.075) / 0.050) - 0.5); float long_ = row < 0.5 ? 0.45 + 0.3 * hash(vec2(id, 4.0)) : 0.88;
@@ -118,13 +126,18 @@ const KINDS = `
   } else if (kind == ${KIND.glaze}) {                                 // glazed ware, one of four colours, pooled dark in its hollows and run thin at its rims
     vec3 g = tone_ < 0.25 ? GLAZE0 : tone_ < 0.5 ? GLAZE1 : tone_ < 0.75 ? GLAZE2 : GLAZE3; float runs = fbm(vec2((vO.x + vO.z) * 13.0, vO.y * 7.0) + tone_ * 20.0);
     col = mix(g * (0.65 + 0.75 * runs), vec3(0.52, 0.28, 0.17), smoothstep(0.72, 0.80, runs) * 0.5 + 0.55 * edge); rough = 0.13 + 0.10 * runs; coat = 1.0; h = 0.0008 * noise(s * 30.0);
+    float way2 = hash(vec2(floor(tone_ * 255.0), 7.0) + floor(vO.xz * 4.0)); float ln2 = abs(fract(vO.y * (14.0 + 9.0 * way2)) - 0.5); if (way2 > 0.45 && p.y > 0.8) col = mix(col, way2 > 0.75 ? vec3(0.80, 0.68, 0.48) : col * 0.25, smoothstep(0.10 + px * 20.0, 0.06, ln2) * 0.8);      // some with bands thrown on as they turned
   } else if (kind == ${KIND.gilt}) {                                  // gold. What is being poured behind the assay room's far screen shows as far up as it has come (uCards.y)
     if (SHIELD && uCards.y > 0.0 && p.x < LO.x + 2.0 && p.x > LO.x + 0.9 && abs(p.z - MEDAL.y) < 0.6 && p.y > uCards.y) discard;
     col *= 0.86 + 0.24 * grime; col = mix(col, col * vec3(0.62, 0.50, 0.42), smoothstep(0.55, 0.80, fbm(s * 6.0 + seed * 9.0)) * 0.6); col = mix(col, col * 1.3, edge); rough += 0.10 * noise(s * 26.0); h = 0.0005 * noise(s * 60.0);
+    if (EGGED && p.x < LO.x + 2.0 && p.x > LO.x + 0.9 && abs(p.z - MEDAL.y) < 0.6) {      // cast like the first one: in scales
+      vec2 b = s * vec2(34.0, 26.0); b.x += 0.5 * mod(floor(b.y), 2.0); vec2 c = fract(b) - vec2(0.5, 0.0); float sc = smoothstep(0.62, 0.35, length(c * vec2(1.0, 0.85))) * (1.0 - smoothstep(0.008, 0.03, px));
+      col = mix(vec3(0.26, 0.13, 0.05), vec3(0.86, 0.53, 0.21) * (0.75 + 0.65 * hash(floor(b) + 3.0)), sc); metal = 0.25; rough = 0.36; coat = 0.5; h = 0.004 * sc;
+    }
   } else if (kind == ${KIND.gem}) {                                   // coloured glass with light in it: its rim always brightest
     vec3 g = dye(tone_ * 0.8333 + 0.02); float nv_ = max(dot(n0, -way), 0.0); float swirl = fbm(vO.xy * 22.0 + vO.z * 13.0 + vec2(0.0, uTime * 0.06));
     vec2 across_ = normalize(vec2(-way.z, way.x)); float t_ = dot(normalize(n0.xz + 1e-4), across_); float streak = smoothstep(0.10, 0.02, abs(t_ + 0.52)) + 0.55 * smoothstep(0.05, 0.01, abs(t_ - 0.70));
-    give = g * GEM * (0.16 + 0.55 * swirl * smoothstep(0.2, 0.9, nv_) + 1.25 * pow(1.0 - nv_, 2.0) + 0.5 * smoothstep(0.55, 0.62, swirl)) + (0.35 + 0.65 * g) * 0.55 * streak * GEM * step(abs(n0.y), 0.6); col = g * 0.2; coat = 1.0;
+    give = g * GEM * vKind.z * (0.16 + 0.55 * swirl * smoothstep(0.2, 0.9, nv_) + 1.25 * pow(1.0 - nv_, 2.0) + 0.5 * smoothstep(0.55, 0.62, swirl)) + (0.35 + 0.65 * g) * 0.55 * streak * GEM * step(abs(n0.y), 0.6); col = g * 0.2; coat = 1.0;
 `;
 
 // By house: tavern, assay. By day and after hours.
@@ -141,5 +154,5 @@ const INKS = {
 export const pictures = (day, { medal = [0, 0], shelves = null, house = 'tavern' } = {}) => ({
   head: HEAD, kinds: KINDS,
   inks: Object.fromEntries(Object.entries({ ...INKS[day ? 'day' : 'night'], ...DYED[house]?.[day ? 'day' : 'night'] }).flatMap(([name, list]) => list.map((css, i) => [name + i, css]))),
-  words: { SHIELD: String(house === 'assay'), LESS: house === 'assay' ? '0.025' : '0.0', WOODEN: day ? '1.0' : '0.0', GEM: day ? '0.05' : '0.9', SHINING: day ? '0.32' : '0.80', SHELVED: String(!day && !!shelves), SHELVES: 'vec4(' + (shelves ?? [0, 0, 0, 0]).map((v) => v.toFixed(4)).join(', ') + ')', MEDAL: 'vec2(' + medal.map((v) => v.toFixed(4)).join(', ') + ')' },
+  words: { SHIELD: String(house === 'assay'), EGGED: String(house === 'assay' && !day), LESS: house === 'assay' ? '0.025' : '0.0', WOODEN: day ? '1.0' : '0.0', GEM: day ? '0.05' : '0.9', SHINING: day ? '0.30' : '0.52', SHELVED: String(!day && !!shelves), SHELVES: 'vec4(' + (shelves ?? [0, 0, 0, 0]).map((v) => v.toFixed(4)).join(', ') + ')', MEDAL: 'vec2(' + medal.map((v) => v.toFixed(4)).join(', ') + ')' },
 });

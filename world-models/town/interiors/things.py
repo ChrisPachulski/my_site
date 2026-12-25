@@ -119,7 +119,7 @@ def fitted(room, DAY, WALLS):
         for sx in (-1, 1):
             room.add('oak', turned(0.43, 0.030, 12), M @ shift(sx * 0.205, 0, 0.185))
             room.add('oak', tube([(sx * 0.195, 0, -0.215), (sx * 0.200, 0.43, -0.190), (sx * 0.198, 0.80, -0.225), (sx * 0.190, 1.10, -0.285)], [0.019, 0.024, 0.021, 0.016], 12), M)
-            room.add('bronze', tkit.ball(0.024, (sx * 0.190, 1.118, -0.288), 2), M)
+            room.add('bronze', lathe([(0, -0.024), (0.014, -0.020), (0.025, 0.0), (0.017, 0.017), (0.007, 0.024), (0, 0.030)], 14), M @ shift(sx * 0.190, 1.118, -0.288))
             room.add('oak', tube([(sx * 0.205, 0.16, 0.185), (sx * 0.198, 0.16, -0.206)], 0.012, 10), M, grain='z')
         room.add('oak', tube([(-0.2, 0.16, -0.01), (0.2, 0.16, -0.01)], 0.012, 10), M, grain='x')
         room.add('oak', block(-0.245, 0.245, 0.43, 0.465, -0.225, 0.235, bevel=0.012), M, grain='x')
@@ -193,12 +193,12 @@ def fitted(room, DAY, WALLS):
         r0, r1 = under[-1], prof[len(under)]
         edge = r0[0] + (r1[0] - r0[0]) * (fill - r0[1]) / (r1[1] - r0[1])
         room.add('gem', lathe([*under, (edge, fill), (0, fill)], 13), P, tone=(colour + 0.5) / 5)
-        room.add('crystal', lathe([(edge, fill), *prof[len(under):]], 13), P, tone=0.5)
+        room.add('phial', lathe([(edge, fill), *prof[len(under):]], 13), P, tone=(colour + 0.5) / 5)
         if k % 3 != 1:
             belly = max([q for q, v in under if v > fill * 0.2] or [edge])
             room.add('parch', block(-0.019 * s, 0.019 * s, fill * 0.28, fill * 0.28 + 0.034 * s, 0, 0.0015, bevel=0), P @ shift(0, 0, belly), tone=0.3)
         if shape % 2:
-            room.add('crystal', tkit.ball(0.017, (0, h + 0.022, 0), 1), P, tone=0.5)
+            room.add('phial', tkit.ball(0.017, (0, h + 0.022, 0), 1), P, tone=(colour + 0.5) / 5)
         else:
             room.add('oak', lathe([(0, h + 0.004), (0.010, h + 0.004), (0.013, h + 0.024), (0, h + 0.026)], 12), P)
 

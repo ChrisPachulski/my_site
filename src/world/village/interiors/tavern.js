@@ -15,9 +15,9 @@ const medal = TABLE;
 // As smithy.js has them. The three: the lamp over the table, the lamps on the walls, and what comes in by the door.
 export const LOOK = {
   day: {
-    tint: [['#ffc27a', 1], ['#ffb060', 1], ['#d3e2f8', 1]], gain: [3.2, 2.2, 1.7], leaf: 0.30, deeper: 0.55, pictures: pictures(true, { medal }),
+    tint: [['#ffc27a', 1], ['#ffb060', 1], ['#d3e2f8', 1]], gain: [3.4, 2.4, 2.0], leaf: 0.34, deeper: 0.55, pictures: pictures(true, { medal }),
     sources: [{ at: [-31.05, 1.98, MID], size: 0.3, tint: ['#ffc27a', 1] }, { at: [-34.45, 2.02, 45.06], size: 0.06, tint: ['#ffb060', 1] }, { at: [-27.2, 2.0, MID], size: 1.5, tint: ['#d3e2f8', 1] }, { at: [-34.45, 2.02, 48.84], size: 0.06, tint: ['#ffb060', 1], strength: 0.10 }, { at: [-29.55, 1.90, 50.6], size: 0.06, tint: ['#ffb060', 1], strength: 0.10 }],
-    ambient: ['#a08c78', 0.085], fire: [-31.05, 1.95, MID, 0], outside: ['#e6ebf0', 1.4], louvre: [-34.45, 2.02, 45.06, 3], lid: 3.7, trodden: TABLE, dado: ['#7c2f20', 1], band: ['#3a1d18', 1], tub: [-99, -99], extra: ['#ffc070'], shown: 1,
+    ambient: ['#a89a86', 0.12], fire: [-31.05, 1.95, MID, 0], outside: ['#e6ebf0', 1.4], louvre: [-34.45, 2.02, 45.06, 3], lid: 3.7, trodden: TABLE, dado: ['#7c2f20', 1], band: ['#3a1d18', 1], tub: [-99, -99], extra: ['#ffc070'], shown: 1,
   },
   night: {
     tint: [['#ffc070', 1], ['#ff9a4a', 1], ['#8a86e8', 1]], gain: [2.3, 2.8, 1.7], leaf: 0.26, pictures: pictures(false, { medal, shelves: [-33.5, -30.1, 1.46, 1.86] }),
@@ -55,8 +55,9 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   state.deck ??= 0;                                                   // how many have been added
   state.card ??= -1;                                                   // which of the hand is up
   const lift = hand.map((_, k) => (k === state.card ? 1 : state.card >= 0 && WITH[state.card].includes(k) ? 0.4 : 0));
-  const now = { turn: -99, add: -99, dip: -99, puff: -99, back: false, lamp: state.deck === 3 ? 1 : 0 };
+  const now = { turn: -99, add: -99, dip: -99, puff: -99, back: false, lamp: state.deck === 3 ? 1 : 0, shine: 0 };
   const pile = up3(spots.pile);
+  const front = up3([spots.cabinet[0] + 0.42, 1.75, spots.cabinet[2]]);
   const [jar, cup, fifty] = [up3(spots.jar), up3(spots.cup), up3(spots.fifty)];
   const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   const upright = new THREE.Quaternion();
@@ -105,7 +106,10 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     const flick = 1 + 0.10 * Math.sin(clock * 11) * Math.sin(clock * 4.3);
     wick.visible = now.lamp > 0.03;
     wick.scale.setScalar(Math.max(0.01, now.lamp * flick));
-    uniforms.uExtra.value.set(fifty.x, fifty.y, fifty.z, now.lamp * flick * (day ? 0.55 : 0.75));
+    // One light goes to whichever wants it more: the lantern at fifty, or the cards of the cabinet once they shine.
+    const [lantern, shining] = [now.lamp * flick * (day ? 0.55 : 0.75), now.shine * (day ? 0.45 : 0.85)];
+    if (lantern >= shining || clock - now.add < 6) uniforms.uExtra.value.set(fifty.x, fifty.y, fifty.z, lantern);
+    else uniforms.uExtra.value.set(front.x, front.y, front.z, shining);
   }
   const over = new THREE.Vector3();
   function dip(t) {
@@ -156,6 +160,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
       glow.x = flick;
       play(dt);
       const lit = turn(t - now.turn);
+      now.shine = lit;
       glow.y = (1 + 0.05 * Math.sin(time * 6.7 + 2) * Math.sin(time * 2.3)) * (1 + 0.12 * lit);
       deck(t - now.add, dt);
       dip(t - now.dip);

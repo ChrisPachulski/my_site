@@ -32,6 +32,7 @@ worked out as one moves. So a room is about a dozen draw calls, and with no open
    and empty: the smithy's 9.3 by 11.2 m is as large as a room should be. `windows` are the front's own, so their panes can be seen out of.
    Two rooms may be in one house. A bay a visitor walks in by goes in `WAY_IN` (`../polish/walls.py`) too, so that the kerb ends at its jambs.
    It cannot cut a door into a wall that has no opening, and it only reaches the forecourt's houses: a district's go through `export_site.py write_district()`, which has yet to call `hollow.opened()`.
+   A piece that is laid three times in the town is written as one shared part, and a shared part does not swing: that is why each door pull is forged a little wider or narrower (`leaf()`).
 3. **`node scripts/build-village-models.mjs shell day night`** (5 to 15 minutes). `hollow.py` stops the build if something it does not know stands across the way in. Look at the front by both registers with the door shut:
    it should be the front it was, with a door in it.
 4. **`plan.js`.** The same numbers, and `solids` and `things`. Give every thing something of its own to do; one of them opens what the owner has written (`post`). With the solids alone the room can be walked: do that
@@ -42,6 +43,7 @@ worked out as one moves. So a room is about a dozen draw calls, and with no open
    `to='name'` puts a piece in a mesh of its own, which turns about `room.pivot('name', at)`; `room.spot()` hands a place to the site's code.
 6. **`node scripts/build-interior.mjs <id> --quick`** (two minutes) after every change, and **`node scripts/shoot-interior.mjs DIR --id <id>`** with stands of your own. Most of a day's time is this loop: look, write down the ten worst, fix.
 7. **`<id>.js`.** `LOOK` by register (tints, gains, where the sources are; `fire` with no width where there is no hearth) and `make()` with `verb` ('work' or 'read'), `says`, `press` and `update`; add it to `ROOMS` in `inside.js`. What has been done to a thing is kept in `state`, which outlives a register switch.
+   Light is kept at a model's corners, so a big flat face needs rings or `dice`, or a lamp's shade crosses it as a black wedge; one half hidden behind something needs it too, or its hidden triangle is left out and shows as a hole.
    A new surface is a KIND in `paints.js` and a branch in `look.js`, or in `pictures.js` if few rooms have it. A `.room` file carries its paints' names, so the list may grow without a new bake.
 8. **`node scripts/build-interior.mjs <id>`** for the real bake (four minutes or more a register), then the check.
 

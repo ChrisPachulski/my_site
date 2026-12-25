@@ -86,6 +86,7 @@ try {
       await page.locator('.walk-enter').click();
       await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 240000 });
       await page.evaluate(() => window.__village.settled());
+      await page.waitForFunction((id) => window.__village.probe().interiors[id], plan.id, { timeout: 60000 });      // none answers until the village is the one drawn
       const state = () => page.evaluate((id) => window.__village.probe().interiors[id], plan.id);
       const { door, room } = plan;
       const side = door.out[0] ? 0 : 1;                                // the axis one goes in along
