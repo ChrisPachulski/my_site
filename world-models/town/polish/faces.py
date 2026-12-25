@@ -53,7 +53,7 @@ def opening(P, ew, tall, tilt=0.0014):
 def slit_of(x):
     """How wide open a person's eyes are, of LID."""
     old = max(0.0, min(1.0, (x['years'] - 38) / 30))
-    return (1.22 if x['child'] else 1.12 if x['brow'] < 0.7 else 1.0) * (1 - 0.16 * old) * own(seed_of(x), 4, 0.80, 1.02)
+    return (1.36 if x['child'] else 1.12 if x['brow'] < 0.7 else 1.0) * (1 - 0.16 * old) * own(seed_of(x), 4, 0.80, 1.02)
 
 
 def ear():
@@ -219,7 +219,7 @@ def locks(f, roots, flow, long, wide, high, curl, ramp, seed, steps=3, tone=0.0,
 CROWN = np.array([0.006, 0.206, -0.052])
 CUTS = {
     # a cut: how many locks, how long, wide and high each is, how far it curls, in how many steps; the same for the row along its edge
-    'crop': ((136, 0.046, 0.0150, 0.0054, 34, 3), (112, 0.0260, 0.0088, 0.0026, 26, 2)),
+    'crop': ((136, 0.042, 0.0150, 0.0054, 34, 3), (138, 0.0205, 0.0076, 0.0024, 26, 2)),
     'curls': ((128, 0.039, 0.0172, 0.0094, 165, 4), (84, 0.0265, 0.0112, 0.0054, 150, 3)),
     'shorn': ((290, 0.0235, 0.0088, 0.0020, 30, 2), (130, 0.0150, 0.0060, 0.0014, 18, 2)),
     'boy': ((116, 0.057, 0.0170, 0.0062, 26, 3), (96, 0.0335, 0.0098, 0.0030, 22, 2)),

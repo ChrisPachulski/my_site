@@ -437,11 +437,11 @@ def collar(paint, ramp, r, long, rows, each, finish='fur', seed=0):
             P.append(ring((rows - 1 - i) / max(1, rows - 1) + 0.10 * rr.normal(), a))      # the lowest row first, the upper ones over it
             W.append(out * (0.30 + 0.35 * rr.random()) + [math.cos(a) * 0.20 * rr.normal(), -1.0, -math.sin(a) * 0.20 * rr.normal()])
             N.append(out + [0, 0.35, 0])
-            L.append(long * (0.75 + 0.35 * front) * rr.uniform(0.6, 1.25) * (1.25 if i == 0 else 1.0))
+            L.append(long * (0.60 + 0.24 * front) * rr.uniform(0.78, 1.12) * (1.10 if i == 0 else 1.0))
             K.append(rr.uniform(-0.45, 0.15))
     P, W, N, L = [np.array(v) for v in (P, W, N, L)]
     return [lay(under, np.clip(np.stack([k[0] - 0.3, k[1] - 0.35, k[2] - 0.5]), 0.12, None), ramp, finish, wrap=True, away=(0, 0.05, -0.022)),
-            blades(P, W, N, L, 0.15 * L + 0.0036, 0.0042, shade(P) + np.array(K), ramp, finish, bend=np.array([0, -0.10, 0]) - one(N) * rr.uniform(0.10, 0.30, (len(P), 1)))]
+            blades(P, W, N, L, 0.21 * L + 0.0038, 0.0042, shade(P) + np.array(K), ramp, finish, bend=np.array([0, -0.10, 0]) - one(N) * rr.uniform(0.10, 0.30, (len(P), 1)))]
 
 
 FIRE = [('#070505', '#040307'), ('#2a1206', '#241008'), ('#a86410', '#b87014'), ('#f0b428', '#ffc840'), ('#8a6a40', '#6c5440'), ('#c8a060', '#a88458')]      # a dragon's iris, for eye()'s places
@@ -579,7 +579,7 @@ def beast(kind, look=(0, 0), years=0, coat=None):
         long = lambda P: (0.0150 + 0.020 * low(P, 0.080, 0.020) + 0.010 * ease(0.02, -0.06, P[:, 2])) * ease(0.120, 0.080, P[:, 2])      # noqa: E731
         out = creature(ramp, mat, f, tint, eyes, er, (32, 0.0092, 0.0150), 'amber', [((sg * 0.074, 0.150, -0.022), 0.090, 0.064, 0.014, (6, sg * 26, -sg * 40)) for sg in (-1, 1)], long, swept((0, 0.06, 0.16)), [(0.0, 0.0330, 0.182), (0.018, 0.0335, 0.170), (0.034, 0.0350, 0.130), (0.046, 0.0440, 0.082)], look=look, wide=0.95, out_=14.3, neck=(0.074, 0.080), bib=(0.080, 0.052, 3, 24), jowl=(0.040, 0.45), ear=(0.6, 1.6, 1.3), hollow=0.8, rough=0.004, thick=0.17, heavy=1.4, n=245)
         disc = carve(blend(0.004, within(ell((0, 0.059, 0.192), (0.0390, 0.0330, 0.0300)), slab((-1, -1, 0.184), (1, 1, 0.2070)), 0.006), both(ell((0.013, 0.040, 0.194), (0.017, 0.011, 0.011)))), both(ell((0.0145, 0.058, 0.2080), (0.0066, 0.0105, 0.0115), (0, 0, -14))), 0.003)
-        out.append(('stone-skin', mould(disc, 0.0022, 520, [('#2a1a18', '#1c1218'), ('#8a5f58', '#6e4a4e'), ('#b88a80', '#9a6e70')], 'wet', lambda P: np.clip(1.1 + 0.8 * ease(0.055, 0.088, P[:, 1]) + 0.3 * noise(P, 0.008, 4) - 2.2 * np.clip(1 - np.maximum(both(ell((0.0145, 0.058, 0.2060), (0.0066, 0.0105, 0.0115), (0, 0, -14))).d(P), 0) / 0.002, 0, 1), 0, 2))))
+        out.append(('stone-skin', mould(disc, 0.0022, 520, [('#2a1a18', '#1c1218'), ('#6c463f', '#4e363a'), ('#946a60', '#6e4f52')], 'wet', lambda P: np.clip(1.1 + 0.8 * ease(0.055, 0.088, P[:, 1]) + 0.3 * noise(P, 0.008, 4) - 2.2 * np.clip(1 - np.maximum(both(ell((0.0145, 0.058, 0.2060), (0.0066, 0.0105, 0.0115), (0, 0, -14))).d(P), 0) / 0.002, 0, 1), 0, 2))))
         for sg in (-1, 1):
             tusk = path(curve([(sg * 0.026, 0.028, 0.132), (sg * 0.047, 0.032, 0.146), (sg * 0.057, 0.058, 0.146), (sg * 0.055, 0.086, 0.136)], 4), along([0.0105, 0.0100, 0.0070, 0.0012], 13))
             out.append(('stone-horn', mould(tusk, 0.0022, 300, [('#7a6440', '#5a4a40'), ('#d8c8a0', '#a89a8c'), ('#f4ecd6', '#d8d0c8')], 'wet', lambda P: np.clip(0.5 + 1.6 * ease(0.030, 0.062, P[:, 1]) + 0.3 * noise(P, 0.006, 1), 0, 2))))

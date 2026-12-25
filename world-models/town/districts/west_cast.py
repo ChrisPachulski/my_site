@@ -332,7 +332,7 @@ def clerk_pose(p, reach):
 def clerk(reach):
     p = Person('clerk')
     peg = clerk_pose(p, reach)
-    P_.person(p, ('human', dict(skin='c', hair='black', cut='curls', beard='short', years=31, nose=0.95, look=(-10, 6))), {'L': 'cup', 'R': 'pinch'}, 'long', 'blue', girth=0.98, shoe='boot', hem=0.20, sash='ochre')
+    P_.person(p, ('human', dict(skin='c', hair='brown', cut='shorn', beard='stubble', years=31, nose=1.2, jaw=0.92, smile=0.7, look=(-10, 6))), {'L': 'cup', 'R': 'pinch'}, 'long', 'blue', girth=0.98, shoe='boot', hem=0.20, sash='ochre')
     tally(p)
     held(p, 'R', 'stone-fruit-red', peg, [('#8a2a1c', '#8a2a1c'), ('#d0452f', '#d0452f')], 'plain', 0.9, at=(-0.064, -0.126, 0.036))
     return p

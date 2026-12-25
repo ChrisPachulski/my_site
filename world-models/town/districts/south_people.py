@@ -355,7 +355,7 @@ def frog():
         g = eye((sg * e[0], e[1], e[2]), er, 'amber', (sg * 14, 2), 1.05, 0.42, 1.45)[1]
         out.append(('stone-eye', Skin(g.V, g.L.reshape(-1, 3), g.N, g.K, ring, 'eye')))
     tongue = within(blend(0.01, ell((0, 0.026, 0.066), (0.040, 0.009, 0.052), (12, 0, 0))), slab((-1, -1, 0.0), (1, 1, 1))).shifted(lambda P: 0.003 * np.exp(-(P[:, 0] / 0.004) ** 2))
-    out.append(('stone-skin', mould(tongue, 0.0036, 300, [('#4a1418', '#2c0c14'), ('#d0686a', '#94404c'), ('#e89890', '#c07078')], 'wet', lambda P: np.clip(2.0 * ease(0.0, 0.11, P[:, 2]) + 0.3 * noise(P, 0.006, 2), 0, 2))))
+    out.append(('stone-skin', mould(tongue, 0.0036, 300, [('#32090e', '#1a060c'), ('#9c444a', '#5e2632'), ('#c87a74', '#8a4a54')], 'wet', lambda P: np.clip(1.8 * ease(0.03, 0.13, P[:, 2]) + 0.3 * noise(P, 0.006, 2), 0, 2))))
     return out
 
 
