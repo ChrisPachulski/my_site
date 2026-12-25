@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, veined: 19, sectile: 20, starred: 21, mosaic: 22, joinery: 23 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, veined: 19, sectile: 20, starred: 21, mosaic: 22, joinery: 23, carved: 24 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -19,7 +19,7 @@ export const PAINTS = {
   cloth: ['#a03d2a', '#5b2f6e', 0.95, 'weave'],
   rope: ['#a98d5e', '#8d7762', 0.95, 'weave'],
   straw: ['#c2a050', '#93794e', 0.95, 'plain'],
-  wax: ['#c9953f', '#c08a4a', 0.4, 'plain'],
+  wax: ['#c9953f', '#c08a4a', 0.4, 'carved'],
   marble: ['#d8d0c0', '#b3adc0', 0.35, 'stone'],
   ember: ['#ff6a22', '#ff6426', 0.9, 'ember', { lit: 1.25 }],
   hot: ['#ff9a3c', '#ff9240', 0.6, 'hot', { lit: 1.5 }],
@@ -49,4 +49,6 @@ export const PAINTS = {
   mosaic: ['#d8cdb8', '#9d94a8', 0.42, 'mosaic'],                     // the counting house's floor: black and white cubes
   walnut: ['#7a4a2a', '#604038', 0.40, 'joinery'],                   // furniture: planed, and waxed for years
   walnutdark: ['#452a1b', '#3a292a', 0.46, 'joinery'],
+  statuary: ['#cdbfa8', '#8d84a2', 0.50, 'carved'],                   // a portrait's marble: close-grained, rubbed smooth
+  deal: ['#8a6038', '#70503a', 0.74, 'joinery'],                     // a work table's: scrubbed, and never waxed
 };

@@ -18,7 +18,7 @@ from PIL import Image, ImageFilter
 GRAIN = 0.0018
 TOP = 99.7
 QUALITY = 64
-FINE = ['brick', 'plaster', 'flag', 'stone', 'oak', 'oakdark', 'boards', 'walnut', 'walnutdark']
+FINE = ['brick', 'plaster', 'flag', 'stone', 'oak', 'oakdark', 'boards', 'walnut', 'walnutdark', 'deal']
 LIKE = 0.97
 DIM = 9
 

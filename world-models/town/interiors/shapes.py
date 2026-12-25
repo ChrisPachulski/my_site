@@ -86,7 +86,7 @@ def head(which, tris, k, bare=False):
     return tkit.Geo(V, np.array([i for f in F for i in f], dtype=np.int64), np.array([len(f) for f in F], dtype=np.int64))
 
 
-def coiled(tris=5200, step=0.0062):
+def coiled(tris=3000, step=0.0062):
     """A small old dragon asleep in its own coil, its chin on it toward +z: 0.62 m across. -> (its hide, its horns, its eyes)"""
     import sculpt as S
     line = []
@@ -112,7 +112,9 @@ def coiled(tris=5200, step=0.0062):
         spines.append(S.path([tuple(p + [0, r * 0.8, 0] + out * r), tuple(p + [0, r + 0.016 + 0.10 * r, 0] + out * r * 1.3)], [0.30 * r + 0.002, 0.0012]))
     f = S.blend(0.005, f, *spines)
     face = np.array([0.052, 0.155, 0.235])
+    level, S.LEVEL = S.LEVEL, 1.0                                   # at arm's length it has all it asks for
     hide = S.mould(f, step, tris, None, 'skin', lambda P: np.clip(0.18 + 3.6 * (P[:, 1] - 0.02) + 0.25 * np.exp(-((P - face) ** 2).sum(axis=1) * 300), 0, 1), dear=lambda P: np.clip(1.2 - np.linalg.norm(P - face, axis=1) / 0.075, 0, 1) * 0.9)
+    S.LEVEL = level
     horns = [tube([(0.052 + s * 0.020, 0.174, 0.196), (0.052 + s * 0.036, 0.196, 0.160), (0.052 + s * 0.050, 0.202, 0.118)], [0.0085, 0.0060, 0.0012], 7) for s in (-1, 1)]
     eyes = [ball(0.0062, (0.052 + s * 0.0305, 0.161, 0.231), 1, (0.7, 0.55, 1.1)) for s in (-1, 1)]
     return hide, horns, eyes

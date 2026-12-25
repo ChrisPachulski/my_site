@@ -8,7 +8,7 @@
 //
 // The leaves are glass and are drawn here, not fetched: shrine.py says where each hangs, the counts are not-found-beats-a-guess's own.
 import { flames, shaft, sparks, steam } from './air.js';
-import { many, paper } from './many.js';
+import { many, paper, wicks } from './many.js';
 
 export const LOOK = {
   day: {
@@ -149,7 +149,9 @@ void main() { float g = floor(aOf.y + 0.5); float rec = step(g, 0.5); float copy
     const over = [x, 0.95 + 0.093, z + 0.09];
     const B = spots['bough-' + i];
     const bough = Array.from({ length: B.length / 3 }, (_, k) => [B[k * 3], B[k * 3 + 1], B[k * 3 + 2] - 0.012]);
-    return [[x, y + 0.03, z], [x, 0.98, z + 0.012], [x, 1.03, z + 0.05], over, [(x + bough[1][0]) / 2, 1.0, (over[2] + bough[1][2]) / 2 - 0.02], ...bough.slice(1)];
+    // From the ring on the bar it falls slack to the marble, lies there, and goes up among the roots.
+    const slack = [0.14, 0.32, 0.52, 0.72, 0.88].map((t, k) => [over[0] + (bough[1][0] - over[0]) * t + 0.02 * Math.sin(i * 2.4 + k * 1.3), Math.max(0.956, over[1] - 0.62 * t + 0.6 * t * t * t), over[2] + (bough[1][2] - over[2]) * t]);
+    return [[x, y + 0.03, z], [x, 0.98, z + 0.006], [x, 1.028, z + 0.034], over, ...slack, ...bough.slice(1)];
   });
   const T = { uOn: { value: new Float32Array(11) }, uTo: { value: new Float32Array(11) }, uDrop: { value: new Float32Array(11) }, uTime: shared.uTime, uBase: { value: day ? 0.42 : 0.30 } };
   const cords = new THREE.Mesh(cord(THREE, lines, ORIGINS.map(([, , c]) => css(c)), G, 4), new THREE.ShaderMaterial({
@@ -200,7 +202,7 @@ void main() { float g = floor(aOf.y + 0.5); float rec = step(g, 0.5); float copy
   // The eye's light in the smoke: by day down to the floor before the flame, after hours across to the map.
   const way = day ? [-0.167, -0.872, -0.46] : [0.62, -0.64, -0.45];
   const beam = shaft(ctx, { corner: [16 - 0.50, 5.60 - 0.50 + G, 94.62], u: [1.0, 0, 0], v: [0, 1.0, 0], way, long: day ? 6.2 : 5.6, tint: day ? [1.0, 0.9, 0.72] : [0.46, 0.50, 1.0], strength: day ? 0.20 : 0.10 });
-  const air = [fire, up, breath, beam];
+  const air = [fire, up, breath, beam, wicks(ctx, spots.flames, G)];
   group.add(glass, halo, ...air.map((a) => a.mesh));
   // The lamp that is carried: a flame with no hand to it, a ball of light round it.
   const carried = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uUp: { value: 0 }, uTime: shared.uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vS; void main() { vS = uv * 2.0 - 1.0; vec4 e = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); e.xy += position.xy * 0.62; gl_Position = projectionMatrix * e; }', fragmentShader: 'uniform float uUp; uniform float uTime; varying vec2 vS; void main() { float r = length(vS); float core = exp(-dot(vS * vec2(9.0, 5.5) + vec2(0.0, 0.4), vS * vec2(9.0, 5.5) + vec2(0.0, 0.4))); float a = pow(max(1.0 - r, 0.0), 2.6) * (0.9 + 0.1 * sin(uTime * 17.0)); gl_FragColor = vec4((vec3(1.0, 0.55, 0.20) * a * 0.8 + vec3(1.0, 0.86, 0.60) * core * 2.4) * uUp, a); ' + TONED + ' }' }));
@@ -309,6 +311,7 @@ function leafShape() {
 }
 
 // Cords through points, all in one mesh. aGo: how far along it a corner is, by its points (0 to 1) and in metres, where the thread ends and the bough begins, and whose it is.
+const CORD = 9;                                                       // of a thread's points, how many are cord: past them it is light along a bough
 function cord(THREE, lines, tints, up, seg) {
   const [P, Q, U, C, I] = [[], [], [], [], []];
   const [d, a, b] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -321,13 +324,13 @@ function cord(THREE, lines, tints, up, seg) {
       d.subVectors(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]).normalize();
       a.set(0, 0, -1).addScaledVector(d, d.z).normalize();
       b.crossVectors(d, a);
-      const r = i < 6 ? 0.0042 : 0.0070;
+      const r = i < CORD ? 0.0042 : 0.0070;
       for (let k = 0; k < seg; k += 1) {
         const c = (Math.PI * 2 * k) / seg;
         const v = a.clone().multiplyScalar(Math.cos(c)).addScaledVector(b, Math.sin(c));
         P.push(p.x + v.x * r, p.y + v.y * r, p.z + v.z * r);
         Q.push(v.x, v.y, v.z);
-        U.push(i / (pts.length - 1), far, 5 / (pts.length - 1), who);
+        U.push(i / (pts.length - 1), far, CORD / (pts.length - 1), who);
         C.push(...tints[who].toArray());
       }
       if (i) for (let k = 0; k < seg; k += 1) { const [q, s] = [from + (i - 1) * seg + k, from + (i - 1) * seg + ((k + 1) % seg)]; I.push(q, s, q + seg, s, s + seg, q + seg); }

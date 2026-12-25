@@ -175,6 +175,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
       for (let i = 0; i < position.count; i += 1) {
         v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
         n.fromBufferAttribute(normal, i).transformDirection(o.matrixWorld);
+        if (o.userData.paint === 'stone-iron') v[off] += plan.door.out[off === 'x' ? 0 : 1] * 0.007;      // straps and plates lie millimetres off the boards, which is less than the file's step
         P.push(v.x, v.y, v.z);
         N.push(n.x, n.y, n.z);
         U.push(1 + v.y - ground, 1 + Math.abs(v[along] - from0) + 0.4 * Math.abs(v[off]));
@@ -188,8 +189,21 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
         const shade = 0.35 + 0.65 * (color ? color.getX(i) : 1);
         L.push(Math.min(1, Math.sqrt(((Math.max(0, n.dot(to)) / Math.sqrt(d2) + 0.12) * shade * 1.9 * (set.leaf ?? 1)) / d2)), 0.12, 0.20 * shade);
       }
+      // A large flat face looks one way all over: its corners' ways lean toward its bevels, and across half a metre of plate that reads as a worn edge.
       const index = o.geometry.index.array;
-      for (let i = 0; i < index.length; i += 1) I.push(from + index[i]);
+      const spot = (k) => new THREE.Vector3(P[(from + k) * 3], P[(from + k) * 3 + 1], P[(from + k) * 3 + 2]);
+      for (let i = 0; i < index.length; i += 3) {
+        const three = [index[i], index[i + 1], index[i + 2]];
+        const [a, b, c] = three.map(spot);
+        const flat = b.clone().sub(a).cross(c.clone().sub(a));
+        if (flat.length() < 0.004) { I.push(...three.map((k) => from + k)); continue; }
+        flat.normalize();
+        for (const k of three) {
+          const j = from + k;
+          I.push(P.length / 3);
+          P.push(...P.slice(j * 3, j * 3 + 3)); N.push(flat.x, flat.y, flat.z); U.push(...U.slice(j * 2, j * 2 + 2)); O.push(...O.slice(j * 4, j * 4 + 4)); L.push(...L.slice(j * 3, j * 3 + 3));
+        }
+      }
     });
     const g = new THREE.BufferGeometry();
     for (const [name, list, size] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['aOwn', O, 4], ['aLight', L, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));

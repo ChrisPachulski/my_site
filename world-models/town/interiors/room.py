@@ -211,8 +211,23 @@ class Room:
                     if found:
                         break
                 p['keep'][i] = found or (len(facing) > 0 and np.linalg.norm(np.cross(A[i][1] - A[i][0], A[i][2] - A[i][0])) > 0.03)      # of a large face a strip may show that no sample lies on
+            self.halves(p, A, F)
             now += int(p['keep'].sum())
         print('NOTE %d of %d triangles are seen from %d places, %.0f s' % (now, was, len(eyes), time.time() - self.began), flush=True)
+
+    @staticmethod
+    def halves(p, A, F):
+        """The other half of a flat face one half of which is seen: left out, it is a black tooth in the piece's edge."""
+        keep = p['keep']
+        spots = np.round(A, 4)
+        long = np.linalg.norm(A - np.roll(A, 1, axis=1), axis=2).max(axis=1)
+        at = {}
+        for i in range(len(A)):
+            c = [tuple(v) for v in spots[i]]
+            for a, b in ((0, 1), (1, 2), (2, 0)):
+                at.setdefault(frozenset((c[a], c[b])), []).append(i)
+        more = [i for both in at.values() if len(both) == 2 for i, j in (both, both[::-1]) if keep[j] and not keep[i] and long[i] > 0.03 and F[i] @ F[j] > 0.9995]
+        keep[more] = True
 
     # -- the bake
 

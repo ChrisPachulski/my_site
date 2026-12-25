@@ -8,18 +8,18 @@
 // Every figure here is worked out below, in whole cents, as the project does it (src/content/projects.js mortgage-ops): the sample loan is its own, 400000.00
 // at 0.065000 over 360 months. The engine owns the numbers; the signs only say them.
 import { shaft, steam } from './air.js';
-import { many, paper } from './many.js';
+import { many, paper, wicks } from './many.js';
 
 export const LOOK = {
   day: {
     tint: [['#ffa050', 1], ['#fff1d6', 1], ['#c4d8f4', 1]], gain: [2.2, 2.1, 1.8],
     sources: [{ at: [30.1, 3.28, 58.4], size: 0.4, tint: ['#ffa050', 1] }, { at: [33.0, 6.6, 58.6], size: 1.2, tint: ['#fff1d6', 1] }, { at: [26.4, 2.1, 58.4], size: 1.6, tint: ['#c4d8f4', 1] }],
-    ambient: ['#a89684', 0.060], fire: [30.1, 3.28, 58.4, 0.4], hearth: false, bare: 0.045, worn: 0.22, leaf: 0.8, outside: ['#dfe6ee', 1.5], louvre: [33.0, 6.4, 58.6, 4], dado: ['#23473c', 1], band: ['#b98a3a', 1], tub: [29.35, 58.4], shown: 1, deeper: 0.42,
+    ambient: ['#a89684', 0.060], fire: [30.1, 3.28, 58.4, 0.4], hearth: false, bare: 0.045, worn: 0.22, whole: 0.4, rim: 0.6515, lines: 0.55, leaf: 0.42, outside: ['#dfe6ee', 1.5], louvre: [33.0, 6.4, 58.6, 4], dado: ['#23473c', 1], band: ['#b98a3a', 1], tub: [29.35, 58.4], shown: 1, deeper: 0.42,
   },
   night: {
     tint: [['#ffa24c', 1], ['#8f9cf0', 1], ['#8a86e8', 1]], gain: [2.6, 2.0, 1.7],
     sources: [{ at: [30.1, 3.28, 58.4], size: 0.4, tint: ['#ffa24c', 1] }, { at: [33.0, 6.6, 58.6], size: 1.2, tint: ['#8f9cf0', 1] }, { at: [26.4, 2.1, 58.4], size: 1.6, tint: ['#8a86e8', 1] }],
-    ambient: ['#6a5a90', 0.070], fire: [30.1, 3.28, 58.4, 0.4], hearth: false, bare: 0.045, worn: 0.22, leaf: 0.45, outside: ['#5a56a8', 0.9], louvre: [33.0, 6.4, 58.6, 0.8], dado: ['#2c2440', 1], band: ['#c08a3e', 1], tub: [29.35, 58.4], shown: 1, deeper: 0.42,
+    ambient: ['#6a5a90', 0.070], fire: [30.1, 3.28, 58.4, 0.4], hearth: false, bare: 0.045, worn: 0.22, whole: 0.4, rim: 0.6515, lines: 0.5, leaf: 0.34, outside: ['#5a56a8', 0.9], louvre: [33.0, 6.4, 58.6, 0.8], dado: ['#2c2440', 1], band: ['#c08a3e', 1], tub: [29.35, 58.4], shown: 1, deeper: 0.42,
   },
 };
 
@@ -246,7 +246,8 @@ void main() {
   const beam = day ? shaft(ctx, { corner: [31.95, 6.35 + G, 57.35], u: [2.2, 0, 0], v: [0, 0, 2.3], way: [-0.167, -0.872, -0.46], long: 6.6, tint: [1.0, 0.92, 0.76], strength: 0.10 })
     : shaft(ctx, { corner: [31.95, 6.35 + G, 57.35], u: [2.2, 0, 0], v: [0, 0, 2.3], way: [0.0, -1, 0], long: 5.5, tint: [0.46, 0.50, 1.0], strength: 0.045 });
   const breath = steam(ctx, 14, { size: 0.16, life: 2.6, tint: day ? [0.86, 0.84, 0.80] : [0.66, 0.60, 0.88], strength: day ? 0.03 : 0.06 });
-  group.add(bead, wash, digits, beam.mesh, breath.mesh);
+  const lamps = wicks(ctx, spots.flames, G);
+  group.add(bead, wash, digits, beam.mesh, breath.mesh, lamps.mesh);
 
   // ---- what moves ----
 
@@ -283,6 +284,7 @@ void main() {
       const time = uniforms.uTime.value;
       shared.uTime.value = time;
       beam.uniforms.uTime.value = time;
+      lamps.uniforms.uTime.value = time;
       breath.uniforms.uTime.value = time;
       glow.x = 1 + 0.03 * Math.sin(time * 7.3) + 0.02 * Math.sin(time * 13.1);
 
@@ -294,7 +296,7 @@ void main() {
       const years = p * YEARS;
       shared.uTo.value = ran ? (live ? years + Math.max(0, s - RUN) * 1.2 : 32) : 0;
       show(balance(years));
-      lever.rotation.z = -0.62 + 1.24 * (live ? span(s, 0, 0.55) * (1 - span(s, RUN, RUN + 1)) : 0);
+      lever.rotation.z = 0.36 - 0.72 * (live ? span(s, 0, 0.55) * (1 - span(s, RUN, RUN + 1)) : 0);
       runner.position.z = rest.get(runner).z + years * ((2 * HALF) / YEARS) * (1 + 0.05 / HALF);
       wheels.forEach(([m, k], i) => { m.quaternion.setFromAxisAngle(axis, p * Math.PI * 9 * k + (i ? Math.PI / (i === 1 ? 22 : 24) : 0)); });
       dial.quaternion.setFromAxisAngle(axis, (Math.PI * 2 * years) / YEARS);
