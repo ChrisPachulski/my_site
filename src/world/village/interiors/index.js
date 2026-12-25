@@ -20,7 +20,7 @@ import { CATALOG } from '../../../lib/catalog.js';
 const SWING = 1.15;                                                   // seconds a leaf takes
 const WIDE = (170 * Math.PI) / 180;                                    // and how far it goes: flat against the wall inside, near enough
 const PASS = 0.45;                                                    // open this far, a visitor walks through
-const CLOSE = 13;                                                     // from this far off it is shut again behind them
+const CLOSE = 15;                                                     // from this far off it is shut again behind them
 const SEEN = 34;                                                      // from further off the room behind an open door is not drawn
 
 const NONE = Array.from({ length: 8 }, () => [0, 0]);                  // a chunk's levels when none of it is drawn (sight.js)

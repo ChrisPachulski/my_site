@@ -1,6 +1,6 @@
 # The town's buildings and their insides
 
-A plan for whoever builds the next room. The smithy is being built now; everything else here is a list, and none of it stands.
+A plan for whoever builds the next room (`README.md` beside this is how). The smithy stands; everything else here is a list.
 What it serves, in the owner's words: "Every building needs to be explorable as well". A room is there to be fun to walk into and to lead to something
 he wrote or built. By day the town is Roman (Office hours), at night it belongs to dragons and animal folk (After hours).
 
@@ -32,7 +32,7 @@ The ids differ between files: `schola` in `layout.py` is `library` in `plan.js`,
 
 | Building | Where, size, faces | Way in today | The door | Room | Leads to |
 |---|---|---|---|---|---|
-| Smithy `smithy` | [32.6, 44], 14 x 12, west | open arch, dark room; a shut door behind the forge | the arch, z 44, 3.4 wide | 11.2 x 9.3, being built | `recask`, `a-rosetta-in-reverse` |
+| Smithy `smithy` | [32.6, 44], 14 x 12, west | two leaves in the arch; a shut door behind the forge | the arch, z 44, 3.4 wide | 11.2 x 9.3, stands | `recask`, `a-rosetta-in-reverse` |
 | Tavern, in `row-west` | [-32.6, 56.2], 37 x 12, east; six bays | six shop arches with counters | bay 4, z 46.95, 3.0 wide | 7.6 x 7.5 | `grandline`, `every-card-owned` |
 | Assay room, in `row-west` | the same house, south end | shop arch with counter | bay 0, z 71.62, 3.0 wide | 6.7 x 7 | `research-loop`, `autonomous-research-loop` |
 | Counting house `counting` | [32.6, 58.4], 13.2 x 12, west | shop arch between two barred windows | the arch, z 58.4, 3.2 wide | 7.8 x 7 | `mortgage-ops`, `math-correctness-first-mortgage-ops` |
@@ -40,9 +40,8 @@ The ids differ between files: `schola` in `layout.py` is `library` in `plan.js`,
 | Library `schola` | [-16, 87.6], 21.2 x 14, north | a walkable porch, then one arch | that arch, x -16, 2.4 wide | 12 x 9, 7 high | `x-bookmarks`, `unprovable-competence` |
 | Shrine `shrine` (`places.py`) | room at [16, 92.35], 9.44 x 6.6, north | steps, porch, bronze doors ajar | the bronze doors, 2.2 wide, 1.7 up | 7.4 x 5, 5.4 high | `family-tree`, `not-found-beats-a-guess` |
 
-**Smithy.** `rooms.py` and its builder's brief decide; this is only what the list assumes. Light: the hearth. From the door: an old work going in at one side of the fire and
-coming out new. To do: work the bellows; strike a piece until it matches its pattern (native and translated output, compared byte for byte); lift a mould that will not take
-(what a program writes while it runs is out of reach). Outside, the forge already opens `the-gate-wins` and the apprentice `infeasible-was-the-ai-giving-up`.
+**Smithy.** Light: the hearth. From the door: the fire under its hood, the anvil before it. To do: work the bellows (after hours, wake the drake that blows the fire); strike the iron;
+pour the bronze, and the mould opens on a copy of the marble arm beside it; weigh that copy against the original, and the beam comes to rest level. Outside, the forge already opens `the-gate-wins` and the apprentice `infeasible-was-the-ai-giving-up`.
 
 **Tavern.** The way line ends at its players' feet.
 - Light: one bronze lamp hung low over the table. From the door: a round table laid for two, a game half played.
@@ -211,7 +210,7 @@ Nearest the way out of the Workshop and strongest link first. "Way" is the short
 
 | | Building | Way | Why here |
 |---|---|---|---|
-| 0 | Smithy | 27 m | being built; it settles how a door is cut and a room is fetched |
+| 0 | Smithy | 27 m | stands; it settled how a door is cut and a room is fetched |
 | 1 | Tavern | 30 m | on the line's first branch, a game anybody can play, the project's own table outside |
 | 2 | Shrine | 57 m | room, doors and floor are there already: the most for the least work, and it tests a raised floor |
 | 3 | Counting house | none | on the line's third branch; after the shrine because five things must move first |

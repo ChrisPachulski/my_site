@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -28,12 +28,13 @@ export const PAINTS = {
   water: ['#1f2b2c', '#143a44', 0.05, 'water'],
   scale: ['#7c2f22', '#a8462c', 0.38, 'scale', { metal: 0.25 }],
   horn: ['#cdb994', '#c9b7a0', 0.42, 'plain'],
-  eye: ['#e0a030', '#ffc648', 0.1, 'plain', { lit: 0.6 }],
+  eye: ['#e0a030', '#ffc648', 0.1, 'plain', { lit: 0.22 }],
   copper: ['#c06a40', '#c8703f', 0.28, 'polished', { metal: 0.95 }],
   soot: ['#201c1a', '#1c1a20', 0.95, 'plain'],
   limewash: ['#cfc2a8', '#8f8798', 0.92, 'plain'],
   lead: ['#6d7074', '#5f6272', 0.45, 'forged', { metal: 0.7 }],
   parch: ['#d6bf8e', '#c0a888', 0.85, 'plain'],
-  crystal: ['#9fd0e0', '#6ff0ff', 0.08, 'glass', { lit: 0.22 }],
+  crystal: ['#9fd0e0', '#58c8dc', 0.08, 'glass', { lit: 0.12 }],
   boards: ['#56381f', '#443030', 0.8, 'boards'],
+  membrane: ['#6e3a2c', '#6a3230', 0.5, 'skin'],
 };

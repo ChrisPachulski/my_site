@@ -751,6 +751,13 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
 | `standins.js` | Plain things of the right size for a file that does not load, and for a district that is not in yet. |
 
+**The insides.** The smithy is walked into: `interiors/` has it, and `world-models/town/interiors/README.md` is how another is made.
+`interiors/index.js` is the one file of it that comes with the town, a gate that knows where the doors are. Within 14 m of one (the middle of the piazza is
+26.6 m off; at a walk of 9 m/s that is 1.6 s) it imports `inside.js` and fetches the room's one file for the register on screen; the leaves swing at 12 m, once the room is there, and shut
+behind a visitor 15 m off. Someone who stays further away pays for the gate and two door leaves. The light is baked into the file in three parts, one a source, which the site turns up
+and down; there is one material and no lamp. Inside, with no door or window in the view, the town is not drawn, and with one it is cut to what shows through it.
+Its things are worked before they are read: `verb()` in `interiors/<id>.js` answers `select` until one is done, `read` after, if it has a post.
+
 **Into the room and out of it.** `engine.annex(make)` has the village built into the register on screen, and
 into each one built after it while walk mode is on, so a register switch, by the wipe or the crossfade, carries it as it
 carries the room. `engine.annex(null)` on leaving: registers built for the page go without. A register that has one
@@ -966,6 +973,7 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
 - `node scripts/check-village.mjs`: both registers, 99 checks each: what a page load asks for, the walk out by keys and back,
   what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving;
   how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
+- `node scripts/check-interior.mjs`: the insides, both registers: nothing fetched before a visitor is near, in and out by keys, the floor flooded from the door, every thing worked, its post opened, and the phone. `node scripts/shoot-interior.mjs <dir>` photographs them.
 - `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
 - `tests/unit/village-east.test.mjs`: that each of the east's posts has its thing or figure, and that the built files hold everybody, in node.

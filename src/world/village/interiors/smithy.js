@@ -10,14 +10,14 @@ import { flames, shaft, sparks, steam } from './air.js';
 // gain: how much of the baked light each is shown at. sources: those three again as spots, and small lamps after them, for highlights.
 export const LOOK = {
   day: {
-    tint: [['#ff8a3c', 1], ['#fff0d8', 1], ['#c4d8f4', 1]], gain: [2.4, 1.6, 1.5],
+    tint: [['#ff8a3c', 1], ['#fff0d8', 1], ['#c4d8f4', 1]], gain: [2.4, 1.9, 2.0],
     sources: [{ at: [34.9, 1.35, 44], size: 0.5, tint: ['#ff8a3c', 1] }, { at: [32.9, 7.0, 46.9], size: 0.7, tint: ['#fff0d8', 1] }, { at: [27.0, 2.3, 44], size: 1.7, tint: ['#c4d8f4', 1] }],
     ambient: ['#a08c78', 0.05], fire: [35.2, 1.35, 44, 1.35], outside: ['#dfe6ee', 1.5], louvre: [32.6, 6.4, 46.3, 5], dado: ['#7c2f20', 1], band: ['#3a1d18', 1], tub: [33.0, 46.3], shown: 1,
   },
   night: {
-    tint: [['#ff7a30', 1], ['#ffb868', 1], ['#8a86e8', 1]], gain: [2.6, 3.0, 1.6],
+    tint: [['#ff7a30', 1], ['#ffb868', 1], ['#8a86e8', 1]], gain: [2.6, 3.4, 1.7],
     sources: [{ at: [34.9, 1.35, 44], size: 0.5, tint: ['#ff7a30', 1] }, { at: [31.35, 3.1, 47.35], size: 0.14, tint: ['#ffb868', 1] }, { at: [27.0, 2.3, 44], size: 1.7, tint: ['#8a86e8', 1] }, { at: [29.55, 2.94, 40.9], size: 0.14, tint: ['#ffb868', 1], strength: 0.25 }],
-    ambient: ['#6a5a90', 0.05], fire: [35.2, 1.35, 44, 1.35], outside: ['#5a56a8', 0.9], louvre: [32.6, 6.4, 46.3, 0.6], dado: ['#3c2440', 1], band: ['#c08a3e', 1], tub: [33.0, 46.3], shown: 1,
+    ambient: ['#6a5a90', 0.085], fire: [35.2, 1.35, 44, 1.35], outside: ['#5a56a8', 0.9], louvre: [32.6, 6.4, 46.3, 0.6], dado: ['#3c2440', 1], band: ['#c08a3e', 1], tub: [33.0, 46.3], shown: 1,
   },
 };
 const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
@@ -70,7 +70,7 @@ export function makeSmithy(ctx, { plan, mode, set, parts, uniforms, group, spots
   function weigh(t, time) {                                            // level once the copy lies in the other pan; till then the original has it down
     const put = done['smithy-balance'] ? (now.weigh > 0 ? span(t, 0.1, 1.5) : 1) : 0;
     const s = t - 1.5;
-    const tilt = put < 1 || now.weigh < 0 ? 0.17 * (1 - (put >= 1 ? 1 : 0)) : 0.17 * Math.exp(-s * 0.95) * Math.cos(s * 3.1);
+    const tilt = put < 1 || now.weigh < 0 ? -0.17 * (1 - (put >= 1 ? 1 : 0)) : -0.17 * Math.exp(-s * 0.95) * Math.cos(s * 3.1);
     const a = tilt + (put >= 1 ? 0.004 : 0.006) * Math.sin(time * 0.9);
     beamBar.rotation.x = a;
     for (const [m, k] of [[panA, -1], [panB, 1]]) {

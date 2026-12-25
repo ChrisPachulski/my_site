@@ -100,7 +100,7 @@ def truss(x):
     for s in (-1, 1):
         a = math.degrees(math.atan2(half * SLOPE, half))
         room.add('oak', block(-0.11, 0.11, -0.36, -0.15, 0.1, long, bevel=0.018), shift(x, EAVE, MID + s * half) @ rot('y', 0 if s < 0 else 180) @ rot('x', -a), grain='z', dice=1.3)
-        room.add('oak', block(-0.08, 0.08, -0.08, 0.08, 0, 1.9, bevel=0.014), shift(x, y + 0.12, MID + s * 0.12) @ rot('y', 0 if s > 0 else 180) @ rot('x', -38), grain='z', dice=1.0)
+        room.add('oak', block(-0.08, 0.08, -0.08, 0.08, 0, 2.36, bevel=0.014), shift(x, y + 0.12, MID + s * 0.12) @ rot('y', 0 if s > 0 else 180) @ rot('x', -38), grain='z', dice=1.0)
         room.add('stone', prism([(0, 0), (0.42, 0), (0.42, -0.10), (0.30, -0.14), (0.16, -0.36), (0, -0.44)] if s < 0 else [(0, 0), (-0.42, 0), (-0.42, -0.10), (-0.30, -0.14), (-0.16, -0.36), (0, -0.44)], -0.16, 0.16, 'x', bevel=0.012), shift(x, y - 0.28, MID + s * half))
     room.add('oak', block(x - 0.10, x + 0.10, y - 0.05, RIDGE - 0.3, MID - 0.10, MID + 0.10, bevel=0.018), grain='y', dice=0.6)
     room.add('iron', join(block(x - 0.137, x + 0.137, y - 0.30, y + 0.55, MID - 0.035, MID + 0.035, bevel=0.004), *[tkit.ball(0.018, (x + s * 0.14, yy, MID), 1) for s in (-1, 1) for yy in (y - 0.18, y + 0.2, y + 0.42)]))
@@ -112,7 +112,13 @@ HX0, HX1, HZ0, HZ1 = 34.3, X1, 42.4, 45.6
 
 
 def hearth():
-    room.add('brick', block(HX0, HX1, 0, 0.82, HZ0, HZ1, bevel=0.01), dice=0.5)
+    # Its front has an arch for the fuel, a yard deep.
+    front = [{'u': (HZ1 - HZ0) / 2, 'w': 1.30, 'y0': 0.0, 'y1': 0.30, 'arch': True, 'rise': 0.30}]
+    room.add('brick', parts.wall(HZ1 - HZ0, 0.0, 0.82, 0.92, front), at(HX0, 0, HZ0, 270), dice=0.6)
+    room.add('soot', block(HX0 + 0.90, HX0 + 0.95, 0, 0.7, MID - 0.7, MID + 0.7, bevel=0))
+    room.add('stone', [tkit.geo(v).xf(at(HX0, 0, MID, 270)) for v in tkit.voussoirs(1.30, 0.30, 0.10, thick=0.13, n=9, rise=0.30, proud=0.012, bevel=0.006)])
+    room.shade(block(HX0 + 0.9, HX1, 0, 0.8, HZ0 + 0.02, HZ1 - 0.02, bevel=0))
+    room.add('brick', [block(HX0 + 0.92, HX1, 0, 0.82, z, z + 0.02, bevel=0) for z in (HZ0, HZ1 - 0.02)], dice=0.7)
     room.add('stone', block(HX0 - 0.07, HX1, 0.82, 0.93, HZ0 - 0.07, HZ1 + 0.07, bevel=0.018), dice=0.45)
     # The hood on two short columns and two corbels, drawn in to a flue.
     y0 = 2.28
@@ -125,7 +131,13 @@ def hearth():
             continue
         outer = tkit.loft([[(x, y, za), (x, y, zb), (X1 + 0.02, y, zb), (X1 + 0.02, y, za)] for x, za, zb, y in some], caps=False)
         room.add('plaster', outer, dice=0.35, only=[(-1, 0, 0), (0, 0, 1), (0, 0, -1), (-1, 1, 0), (0, 1, 1), (0, 1, -1)])
-    room.shade(block(HX0, X1, y0 + 0.3, y0 + 0.34, HZ0, HZ1, bevel=0))
+    # Its inside, black with years of smoke, as one sees it from below.
+    inner = tkit.loft([[(x + 0.05, y, za + 0.05), (x + 0.05, y, zb - 0.05), (X1 + 0.02, y, zb - 0.05), (X1 + 0.02, y, za + 0.05)] for x, za, zb, y in rings[1:]], caps=False)
+    import bmesh
+    bmesh.ops.recalc_face_normals(inner, faces=inner.faces)
+    g = tkit.geo(inner)
+    L, C = tkit._flip(g.L, g.C)
+    room.add('soot', tkit.Geo(g.V, L, C), dice=0.9)
 
 
 # -- small things that are used more than once
@@ -234,13 +246,13 @@ def boards(x0, x1, y0, y1, z0, z1, n, along='x', bevel=0.007):
 def fire():
     q = rng('fire')
     c = (35.32, 0.93, MID)
-    room.add('ash', lathe([(0, 0.05), (0.55, 0.045), (0.80, 0.02), (0.92, 0.0)], 22), at(*c) @ np.diag([0.72, 1, 1.15, 1]), dice=0.3)
+    room.add('ash', lathe([(0.92, 0.002), (0.80, 0.022), (0.55, 0.047), (0, 0.055)], 24), at(*c) @ np.diag([0.72, 1, 1.0, 1]), dice=0.3)
     for k in range(46):
         a, d = q.random() * 6.283, math.sqrt(q.random())
         x, z = c[0] + 0.50 * d * math.cos(a), c[2] + 0.80 * d * math.sin(a)
         y = c[1] + 0.03 + 0.20 * (1 - d * d) * (0.5 + 0.5 * q.random())
         hot = d < 0.66 + 0.2 * q.random()
-        room.add('ember' if hot else 'coal', lump(0.052 + 0.036 * q.random(), k), at(x, y, z, q.random() * 360), ghost=hot)
+        room.add('ember' if hot else 'coal', lump(0.038 + 0.030 * q.random(), k, 0.20), at(x, y, z, q.random() * 360), ghost=hot)
     for k, (x, z, yaw, tilt) in enumerate(((35.2, 43.55, 20, 14), (35.45, 44.3, 150, 18), (35.25, 44.1, 80, 26), (35.5, 43.9, 45, 34))):       # split logs burning
         room.add('coal' if k % 2 else 'ember', log(0.55, 0.07, k), at(x, 1.10, z, yaw) @ rot('z', tilt), ghost=k % 2 == 0)
     # Two bars in the coals to heat, and what tends the fire.
@@ -254,19 +266,19 @@ def fire():
     room.add('oak', helve, M)
     room.add('ironworn', head, M)
     # Slaked and swept: a rake and a shovel against the north cheek.
-    for k, (x, z, lean) in enumerate(((34.16, 42.52, 7), (34.14, 45.42, -8))):
+    for k, (x, z, lean) in enumerate(((34.05, 42.52, 7), (34.03, 45.42, -8))):
         M = at(x, 0.0, z) @ rot('x', lean) @ rot('z', -5)
         room.add('iron', tube([(0, 0.05, 0), (0, 1.35, 0)], 0.010, 8), M)
-        room.add('iron', ring(0.03, 0.007, 12, 5), M @ shift(0, 1.39, 0) @ rot('x', 90))
+        room.add('iron', ring(0.03, 0.007, 12, 5), M @ shift(0, 1.372, 0) @ rot('x', 90))
         room.add('ironworn', block(-0.075, 0.075, -0.02, 0.18, -0.005, 0.005, bevel=0.003) if k else join(block(-0.09, 0.09, 0.02, 0.06, -0.006, 0.006, bevel=0.003), *[block(x_ - 0.006, x_ + 0.006, -0.05, 0.03, -0.006, 0.006, bevel=0.002) for x_ in (-0.08, -0.04, 0.0, 0.04, 0.08)]), M)
 
 
 def fuel():
     """What is stacked in the hearth's arch, under the fire."""
     q = rng('fuel')
-    for r in range(4):
+    for r in range(3):
         for k in range(8 - r):
-            room.add('oak' if (r + k) % 3 else 'oakdark', log(0.75, 0.075, r * 9 + k), at(HX0 + 0.42 + 0.03 * q.random(), 0.03 + 0.105 * r, MID - 0.50 + 0.135 * k + 0.06 * r, 3 * (q.random() - 0.5)) @ rot('x', 360 * q.random()), grain='x')
+            room.add('oak' if (r + k) % 3 else 'oakdark', log(0.60, 0.072, r * 9 + k), at(HX0 + 0.44 + 0.05 * q.random(), 0.045 + 0.112 * r, MID - 0.50 + 0.143 * k + 0.07 * r, 3 * (q.random() - 0.5)) @ rot('x', 360 * q.random()), grain='x')
 
 
 def anvil():
@@ -300,7 +312,7 @@ def anvil():
     room.add('ironworn', head, K, to='hammer')
     # Scale, and dropped nails, round its foot.
     q = rng('scale')
-    for k in range(26):
+    for k in range(18):
         a, d = q.random() * 6.283, 0.42 + 0.55 * q.random()
         room.add('iron', block(-0.012, 0.012, 0, 0.003, -0.008, 0.008, bevel=0), at(c[0] + d * math.cos(a), 0.001, c[1] + d * math.sin(a), q.random() * 360, 0.6 + q.random()))
 
@@ -330,7 +342,7 @@ def drape(w, h, seed):
 
 # -- the casting place: an original, a mould, and its copy in another metal
 
-def arm(claw, tris=4600, step=0.0055):
+def arm(claw, tris=4100, step=0.0055):
     """A votive forearm, its hand open: the original, and what the mould gives back. After hours it is a dragon's."""
     import sculpt
     S = sculpt
@@ -373,7 +385,7 @@ def casting():
         for k in range(2 if x1 - x0 > 1 else 1):
             a, b = (x0 + (x1 - x0) * k / 2, x0 + (x1 - x0) * (k + 1) / 2 - 0.006) if x1 - x0 > 1 else (x0, x1)
             room.add('stone', block(a, b, 0, 0.20, z0, z1, bevel=0.014), at(c[0], 0, c[1]), dice=0.22, grain='x')
-    room.add('limewash', block(-0.82, 0.82, 0.0, 0.145, -0.42, 0.42, bevel=0), at(c[0], 0, c[1]), dice=0.14, only=[(0, 1, 0)], tone=0.2)
+    room.add('limewash', block(-0.806, 0.806, 0.0, 0.145, -0.402, 0.402, bevel=0), at(c[0], 0, c[1]), dice=0.14, only=[(0, 1, 0)], tone=0.2)
     # The mould: two halves of burnt clay bound with iron, the front one hinged on the site's say; the copy stands in it.
     mx = c[0] - 0.18
     M = at(mx, 0.145, c[1])
@@ -391,7 +403,7 @@ def casting():
             room.add('iron', hoop, M @ rot('y', 180), to=name)
     room.pivot('lid', (mx + 0.155, 0.145, c[1]))
     room.pivot('copy', (mx, 0.165, c[1]))
-    room.add('bronze' if DAY else 'copper', A, M @ shift(0, 0.02, 0) @ rot('y', 180), to='copy')
+    room.add('bronze' if DAY else 'copper', A, M @ shift(0, 0.02, 0) @ rot('y', 180), to='copy', lit_at=(-0.30, 0.35, -0.75))
     room.spot('sprue', (mx, 0.145 + 0.69, c[1]))
     # The crucible in its cradle, hung on trunnions between two posts: it tips to the mould.
     px, py = mx + 0.36, 1.30
@@ -471,10 +483,10 @@ def bench():
     # Under it: a crate of scrap, a jar, a coil of rope.
     crate(at(29.45, 0.315, 38.82, 3), 0.62, 0.30, 0.42)
     q = rng('scrap')
-    for k in range(22):
+    for k in range(12):
         room.add(q.choice(('iron', 'ironworn', 'bronze', 'iron')), block(-0.10, 0.10, -0.008, 0.008, -0.014, 0.014, bevel=0), at(29.45 + 0.4 * (q.random() - 0.5), 0.52 + 0.10 * q.random(), 38.82 + 0.26 * (q.random() - 0.5), 360 * q.random()) @ rot('z', 50 * (q.random() - 0.5)), grain='x')
     room.add('clay', jug(0.40, 0.17, 0.055, 0.085), at(30.35, 0.315, 38.80))
-    room.add('rope', [tkit.geo(ring(0.155 - 0.004 * k, 0.017, 22, 5)).xf(shift(31.45, 0.335 + 0.030 * k, 38.80)) for k in range(4)])
+    room.add('rope', [tkit.geo(ring(0.155 - 0.004 * k, 0.017, 22, 5)).xf(shift(31.45, 0.335 + 0.030 * k, 38.80)) for k in range(3)])
     room.add('clay', jug(0.34, 0.14, 0.05, 0.075), at(32.10, 0.315, 38.78, 40))
     # On it: a stake anvil in its block, files in a roll, a mallet, a bronze pan being chased, shavings.
     room.add('oakdark', cylinder(0.15, 0.13, (0, 0.065, 0), 28, 0.008), at(29.2, 0.87, 38.86))
@@ -491,7 +503,7 @@ def bench():
     for s in (-1, 1):
         room.add('iron', tkit.bev(tkit.loft([[(sx * w, y, s * (d + sz * t)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, w, d, t in ((0.05 if s > 0 else 0.35, 0.020, 0.028, 0.014), (0.60, 0.024, 0.040, 0.016), (0.86, 0.030, 0.052, 0.020), (0.95, 0.055, 0.022, 0.020), (0.985, 0.055, 0.020, 0.018))]), 0.003), vise @ shift(0, 0, 0.12))
     room.add('ironworn', tkit.geo(turn(cylinder(0.014, 0.24, (0, 0, 0), 12, 0.003), 'x', 90)), vise @ shift(0, 0.78, 0.22))
-    room.add('ironworn', tube([(-0.12, 0, 0), (0.12, 0, 0)], 0.007, 8), vise @ shift(0, 0.78, 0.33) @ rot('z', 25))
+    room.add('bronze', tube([(-0.12, 0, 0), (0.12, 0, 0)], 0.010, 8), vise @ shift(0, 0.78, 0.33) @ rot('z', 25))
     rack()
 
 
@@ -527,7 +539,7 @@ def rack():
             blade = [(px * (1 - 0.14 * (1 - i / 12)), (py + 0.22) * (1 - 0.14 * (1 - i / 12)) - 0.22) for i, (px, py) in enumerate(pts)]
             room.add('ironworn', prism(pts + blade[::-1], -0.0025, 0.0025, 'z'), M)
             room.add('oak', tube([(pts[0][0], pts[0][1], 0), (pts[0][0] + 0.03, pts[0][1] + 0.13, 0)], [0.012, 0.016], 8), M)
-        x += 0.29 + 0.10 * q.random()
+        x += 0.33 + 0.10 * q.random()
         k += 1
 
 
@@ -573,7 +585,7 @@ def shelf():
         room.add('clay', jug(h, r, r * 0.36, r * 0.52), at(x, top[0], z + 0.03 * (q.random() - 0.5), 360 * q.random()))
         room.add('cloth', lathe([(r * 0.62, h * 0.93), (r * 0.60, h + 0.006), (r * 0.40, h + 0.020), (0, h + 0.026)], 16), at(x, top[0], z)) if q.random() < 0.5 else None
     basket(at(32.15, top[0], z), 0.18, 0.21)
-    basket(at(32.95, top[0], z), 0.17, 0.24)
+    crate(at(32.95, top[0], z), 0.44, 0.17, 0.30)
     for k in range(8):                                              # the finished work, polished, at the eye's height
         x = 28.58 + 0.66 * k
         kind = k % 5
@@ -582,14 +594,14 @@ def shelf():
             room.add('bronze', jug(0.34, 0.12, 0.035, 0.055), P)
             room.add('bronze', tube([(0.035, 0.29, 0), (0.10, 0.31, 0), (0.135, 0.25, 0), (0.118, 0.17, 0)], [0.007, 0.008, 0.008, 0.010], 8), P)
         elif kind == 1:                                             # a dish stood on edge
-            room.add('bronze' if k < 5 else 'copper', bowl(0.19, 0.035, 34), at(x, top[2] + 0.187, Z1 - 0.10) @ rot('x', -100))
+            room.add('bronze' if k < 5 else 'copper', bowl(0.19, 0.035, 28), at(x, top[2] + 0.187, Z1 - 0.10) @ rot('x', -100))
         elif kind == 2:
             room.add('marble' if DAY else 'crystal', A, at(x, top[2], z, 180 + 20 * k) @ np.diag([0.72, 0.72, 0.72, 1]), tone=0.9)
         elif kind == 3:                                             # a helmet
-            room.add('bronze', lathe([(0.118, 0.0), (0.124, 0.012), (0.120, 0.05), (0.122, 0.12), (0.108, 0.185), (0.070, 0.232), (0.020, 0.252), (0.012, 0.275), (0.018, 0.290), (0, 0.300)], 30), P)
+            room.add('bronze', lathe([(0.118, 0.0), (0.124, 0.012), (0.120, 0.05), (0.122, 0.12), (0.108, 0.185), (0.070, 0.232), (0.020, 0.252), (0.012, 0.275), (0.018, 0.290), (0, 0.300)], 22), P)
             room.add('bronze', [tkit.bev(prism([(0.02, 0.0), (0.09, 0.0), (0.075, -0.09), (0.045, -0.11)], -0.004, 0.004, 'z'), 0.002)], P @ shift(0, 0.03, 0.118))
         else:
-            room.add('copper', lathe([(0, 0), (0.10, 0), (0.13, 0.03), (0.135, 0.10), (0.125, 0.14), (0.130, 0.15), (0.122, 0.152), (0.118, 0.10), (0, 0.02)], 30), P)
+            room.add('copper', lathe([(0, 0), (0.10, 0), (0.13, 0.03), (0.135, 0.10), (0.125, 0.14), (0.130, 0.15), (0.122, 0.152), (0.118, 0.10), (0, 0.02)], 22), P)
             room.add('iron', tube([(-0.128, 0.13, 0), (-0.11, 0.24, 0), (0, 0.285, 0), (0.11, 0.24, 0), (0.128, 0.13, 0)], 0.006, 6), P)
 
 
@@ -613,9 +625,11 @@ def coal():
     n = 14
     H = lambda x, z: 0.34 + 0.62 * ((x - x0) / (x1 - x0)) * 0.75 + 0.42 * ((z - z0) / (z1 - z0)) * 0.8 + 0.05 * math.sin(9 * x) * math.cos(8 * z)
     V = [[(x, H(x, z), z) for x in np.linspace(x0, x1, n)] for z in np.linspace(z0, z1, n)]
-    room.add('coal', tkit.loft(V, caps=False, ring_closed=False), only=[(0, 1, 0), (-1, 1, 0), (0, 1, -1)])
+    g = tkit.geo(tkit.loft(V, caps=False, ring_closed=False))
+    a, b, c = (np.array(g.V[i]) for i in g.L[:3])
+    room.add('coal', g if np.cross(b - a, c - a)[1] > 0 else tkit.Geo(g.V, *tkit._flip(g.L, g.C)))      # the heap itself, its face up
     q = rng('coal')
-    for k in range(52):
+    for k in range(26):
         x, z = x0 + 0.05 + (x1 - x0 - 0.1) * q.random(), z0 + 0.05 + (z1 - z0 - 0.1) * q.random() ** 1.15
         room.add('coal', lump(0.055 + 0.050 * q.random(), 200 + k % 9, 0.32), at(x, H(x, z) + 0.01, z, 360 * q.random()))
     for k in range(9):
@@ -634,7 +648,7 @@ def stock():
     for y, r in ((0.05, 0.262), (0.24, 0.299), (0.58, 0.300), (0.78, 0.268)):
         room.add('iron', band(r, r + (0.004 if y < 0.4 else -0.004), y, y + 0.035, 0.005, 30), M)
     room.add('oakdark', cylinder(0.232, 0.02, (0, 0.80, 0), 24, 0.0), M)
-    for k in range(17):                                             # bars and rods on end in the barrel
+    for k in range(12):                                             # bars and rods on end in the barrel
         a, d = q.random() * 6.283, 0.17 * math.sqrt(q.random())
         long = 1.0 + 0.8 * q.random()
         B = M @ shift(d * math.cos(a), 0.80, d * math.sin(a)) @ rot('y', 360 * q.random()) @ rot('z', 9 * q.random())
@@ -648,14 +662,14 @@ def stock():
             b = block(-0.33, 0.33, 0, 0.075, -0.045, 0.045, bevel=0.008)
             room.add('iron' if (r + k) % 5 else 'ironworn', b, at(35.05 + (0 if r % 2 == 0 else u), 0.078 * r, 38.87 + (u if r % 2 == 0 else 0), (0 if r % 2 == 0 else 90) + 3 * (q.random() - 0.5)), grain='x')
     M = at(35.92, 0, 38.90)
-    room.add('clay', lathe([(0, 0), (0.17, 0), (0.19, 0.02), (0.31, 0.32), (0.34, 0.56), (0.30, 0.78), (0.22, 0.90), (0.235, 0.94), (0.265, 0.96), (0.255, 0.985), (0.20, 0.97), (0.19, 0.90), (0, 0.86)], 34), M, dice=0.4)
+    room.add('clay', lathe([(0, 0), (0.17, 0), (0.19, 0.02), (0.31, 0.32), (0.34, 0.56), (0.30, 0.78), (0.22, 0.90), (0.235, 0.94), (0.265, 0.96), (0.255, 0.985), (0.20, 0.97), (0.19, 0.90), (0, 0.86)], 26), M)
     room.add('water', lathe([(0, 0.875), (0.20, 0.875)], 24), M, ghost=not DAY)
 
 
 def logs():
     q = rng('logs')
     x = 27.62
-    for r in range(6):
+    for r in range(6 if DAY else 5):
         for k in range(12 - (r % 2) - max(0, r - 3) * 2):
             room.add('oak' if q.random() < 0.7 else 'oakdark', log(0.86 + 0.06 * q.random(), 0.078, 100 + r * 13 + k), at(x + 0.03 * (q.random() - 0.5), 0.045 + 0.118 * r, 47.98 + 0.137 * k + 0.068 * (r % 2), 4 * (q.random() - 0.5)) @ rot('x', 360 * q.random()), grain='x')
     room.add('oakdark', [block(x - 0.42 + 0.78 * s, x - 0.34 + 0.78 * s, 0, 0.92, z - 0.04, z + 0.04, bevel=0.008) for s in (0, 1) for z in (47.86, 49.56)], dice=0.5)
@@ -733,12 +747,12 @@ def small_folk():
     room.add('oak', [tube([(-0.03 + 0.014 * math.cos(a), 0.04, 0.085 + 0.014 * math.sin(a)), (-0.03 + 0.021 * math.cos(a), 0, 0.085 + 0.021 * math.sin(a))], 0.003, 5) for a in (0.3, 2.4, 4.5)], M)
     room.add('copper', bowl(0.028, 0.016, 14), M @ shift(0.085, 0, 0.05))
     L = at(30.40, 0.0, 39.42) @ rot('x', -13)
-    room.add('oak', [tube([(s * 0.032, 0.0, 0), (s * 0.028, 0.93, 0)], 0.006, 6) for s in (-1, 1)] + [tube([(-0.032, 0.05 + 0.055 * k, 0), (0.032, 0.05 + 0.055 * k, 0)], 0.0042, 5) for k in range(16)], L)
+    room.add('oak', [tube([(s * 0.032, 0.0, 0), (s * 0.028, 0.93, 0)], 0.006, 6) for s in (-1, 1)] + [tube([(-0.032, 0.06 + 0.072 * k, 0), (0.032, 0.06 + 0.072 * k, 0)], 0.0042, 5) for k in range(12)], L)
 
 
 def on_the_bench():
     """More of the day's work: a helmet half chased on its stake, plates, a lamp, wire."""
-    room.add('bronze', lathe([(0.118, 0.0), (0.124, 0.012), (0.120, 0.05), (0.122, 0.12), (0.108, 0.185), (0.070, 0.232), (0, 0.250)], 30), at(29.62, 0.872, 38.74, 0))
+    room.add('bronze', lathe([(0.118, 0.0), (0.124, 0.012), (0.120, 0.05), (0.122, 0.12), (0.108, 0.185), (0.070, 0.232), (0, 0.250)], 26), at(29.62, 0.872, 38.74, 0))
     for k in range(3):
         room.add('bronze' if k % 2 else 'copper', bowl(0.155 - 0.004 * k, 0.026, 22), at(31.52, 0.872 + 0.016 * k, 38.70))
     room.add('bronze', [tkit.geo(ring(0.075 - 0.002 * k, 0.0045, 20, 5)).xf(shift(32.45, 0.879 + 0.008 * k, 38.76)) for k in range(5)])
@@ -766,13 +780,13 @@ LAMPS = ((31.35, 3.02, 47.35), (29.55, 2.86, 40.9), (33.75, 3.1, 40.2))
 def lamp(x, y, z, k):
     """A bronze hanging lamp with three spouts, on chains from a tie beam."""
     M = at(x, y, z, 25 * k)
-    room.add('bronze', lathe([(0, -0.055), (0.03, -0.05), (0.085, -0.02), (0.105, 0.015), (0.098, 0.035), (0.055, 0.045), (0.050, 0.060), (0.030, 0.075), (0, 0.080)], 28), M)
+    room.add('bronze', lathe([(0, -0.055), (0.03, -0.05), (0.085, -0.02), (0.105, 0.015), (0.098, 0.035), (0.055, 0.045), (0.050, 0.060), (0.030, 0.075), (0, 0.080)], 20), M)
     for j in range(3):
         a = tkit.TAU * j / 3
         S = M @ rot('y', math.degrees(a))
         room.add('bronze', tube([(0.085, -0.004, 0), (0.135, 0.002, 0), (0.165, 0.014, 0)], [0.030, 0.021, 0.020], 10), S)
         if not DAY:
-            room.add('flame', tkit.loft([[(r * math.cos(b), h, r * math.sin(b)) for b in (tkit.TAU * i / 8 for i in range(8))] for h, r in ((0.018, 0.006), (0.034, 0.013), (0.055, 0.011), (0.085, 0.002))]), S @ shift(0.160, 0, 0), ghost=True)
+            room.add('flame', tkit.loft([[(r * math.cos(b), h, r * math.sin(b)) for b in (tkit.TAU * i / 8 for i in range(6))] for h, r in ((0.018, 0.006), (0.040, 0.013), (0.085, 0.002))]), S @ shift(0.160, 0, 0), ghost=True)
             if j == 0:
                 room.spot('lamp-%d' % k, (x, y + 0.06, z))
     run = EAVE - 0.26 - y
@@ -795,7 +809,7 @@ def litter():
         a = tkit.TAU * j / 3
         room.add('oak', tube([(0.10 * math.cos(a), 0.45, 0.10 * math.sin(a)), (0.185 * math.cos(a), 0, 0.185 * math.sin(a))], [0.018, 0.015], 9), S)
     # Straw and shavings, drifted against things.
-    for x, z, n, r in ((28.9, 39.6, 20, 0.5), (28.4, 47.6, 26, 0.5), (33.9, 40.0, 16, 0.5), (30.1, 46.9, 16, 0.5)):
+    for x, z, n, r in ((28.9, 39.6, 16, 0.5), (28.4, 47.6, 20, 0.5), (33.9, 40.0, 12, 0.5), (30.1, 46.9, 12, 0.5)):
         for k in range(n):
             a, d = 6.283 * q.random(), r * math.sqrt(q.random())
             room.add('straw', tkit.loft([[(s * 0.0022, 0.002 + e, t) for s, e in ((-1, 0), (1, 0), (0, 0.003))] for t in (-0.05 - 0.05 * q.random(), 0.05 + 0.05 * q.random())]), at(x + d * math.cos(a), 0.002 * (k % 4), z + d * math.sin(a), 360 * q.random()))
@@ -852,6 +866,8 @@ def drake():
     """After hours: a drake as long as a man lies along the hearth's end, its head over the cheek, and breathes on the coals. Its head and neck are the
     site's to move."""
     import companions
+    import sculpt
+    sculpt.LEVEL = 0.235                                           # it was made for half this size, and half the budget
     size = 1.0
     r = companions.wyrmling('forge-drake', size)
     fold = {}
@@ -868,7 +884,7 @@ def drake():
     pose = {**fold, 'neck0': (-6, 0, 0), 'neck1': (10, -4, 0), 'neck2': (12, -6, 0), 'neck3': (8, -6, 0), 'head': (4, -6, 0), 'jaw': (12, 0, 0), 'tail0': (4, -30, 0), 'tail1': (4, -38, 0), 'tail2': (4, -38, 0), 'tail3': (2, -34, 0), 'tail4': (0, -26, 0)}
     W = r.matrices(pose)
     M = at(35.30, -0.10, 41.02, 2)
-    paint = {'stone-scale-teal': 'scale', 'stone-scale-gold': 'scale', 'stone-horn': 'horn', 'stone-membrane': 'leather', 'stone-eye': 'eye', 'lit-eye': 'eye'}
+    paint = {'stone-scale-teal': 'scale', 'stone-scale-gold': 'scale', 'stone-horn': 'horn', 'stone-membrane': 'membrane', 'stone-eye': 'eye', 'lit-eye': 'eye'}
     head = M @ np.array(W['neck1'])
     room.pivot('head', (head @ np.array([*r.bones['neck1'][1], 1.0]))[:3])
     room.pivot('jaw', (M @ np.array(W['head']) @ np.array([*r.bones['jaw'][1], 1.0]))[:3])
@@ -879,7 +895,7 @@ def drake():
     # The bed it lies on: sacking and straw on a low stone shelf, worn hollow.
     room.add('stone', block(34.45, X1 - 0.04, 0, 0.12, 39.75, 42.30, bevel=0.02), dice=0.5)
     q = rng('nest')
-    for k in range(70):
+    for k in range(20):
         a, d = 6.283 * q.random(), 0.75 + 0.25 * q.random()
         room.add('straw', tkit.loft([[(s * 0.003, 0.002 + e, t) for s, e in ((-1, 0), (1, 0), (0, 0.004))] for t in (-0.10, 0.10)]), at(35.42 + 0.85 * d * math.cos(a), 0.125 + 0.004 * (k % 5), 41.0 + 1.15 * d * math.sin(a), 360 * q.random()))
 
@@ -917,13 +933,16 @@ def lights():
         room.point(SUNNY, (28.24, 1.72, 38.62), 0.5, 0.02)
         room.area(SKY, (26.3, 2.0, MID), (30, 0.9, MID), 3.4, 3.9, 240)
     else:
-        for x, y, z in LAMPS:
-            room.point(SUNNY, (x, y + 0.16, z), 62, 0.07)
-        room.point(SUNNY, (28.35, 2.02, 38.62), 9, 0.03)
+        for k, (x, y, z) in enumerate(LAMPS):
+            for j in range(3):                                      # from each of its flames
+                a = math.radians(25 * k) + tkit.TAU * j / 3
+                room.point(SUNNY, (x + 0.20 * math.cos(a), y + 0.05, z - 0.20 * math.sin(a)), 34, 0.03)
+        room.point(SUNNY, (28.90, 1.24, 38.72), 26, 0.02)
+        room.point(SUNNY, (28.24, 1.74, 38.64), 4, 0.02)
         room.sun(SKY, MOON, 1.2, 1.2)
         room.area(SKY, (26.3, 2.0, MID), (30, 0.9, MID), 3.4, 3.9, 80)
     for a, b, y0, y1 in PLAN['windows']:
-        room.area(SKY, (X0 - 0.4, (y0 + y1) / 2, (a + b) / 2), (X0 + 3, (y0 + y1) / 2 - 1.0, (a + b) / 2), b - a, y1 - y0, 26 if DAY else 9)
+        room.area(SKY, (X0 - 0.4, (y0 + y1) / 2, (a + b) / 2), (X0 + 3, (y0 + y1) / 2 - 1.0, (a + b) / 2), b - a, y1 - y0, 60 if DAY else 14)
     # Nothing comes in but by the openings.
     room.shade(parts.wall(16, 0.0, 9.0, 0.3, [{'u': 16 - (51.6 - MID) + 0.4, 'w': DOOR['w'], 'y0': 0.0, 'y1': DOOR['spring'], 'arch': True}]) and block(X1 + 0.12, X1 + 0.3, 0, 8, Z0 - 0.5, Z1 + 0.5, bevel=0))
 

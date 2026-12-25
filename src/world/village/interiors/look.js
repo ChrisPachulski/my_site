@@ -68,7 +68,7 @@ float ggx(float nh, float a) { float a2 = a * a; float d = nh * nh * (a2 - 1.0) 
 void main() {
   vec3 n0 = normalize(vN); vec3 way = normalize(vP - cameraPosition);
   if (dot(n0, way) > 0.0 && !gl_FrontFacing) n0 = -n0;
-  float edge = smoothstep(0.985, 0.90, length(vN)) * (1.0 - smoothstep(0.0015, 0.006, length(fwidth(vP))));    // the middle of a bevel: where two faces' corners pull apart
+  float edge = smoothstep(0.985, 0.90, length(vN)) * (1.0 - smoothstep(0.0010, 0.0040, length(fwidth(vP))));    // the middle of a bevel: where two faces' corners pull apart
   bool toned = vOwn.y > 1.5; bool mapped = vOwn.y > 0.5 && !toned;       // toned: sculpted, its number is a place on its colours, corner by corner
   vec3 p = vec3(vP.x, vP.y - uGround, vP.z);
   vec3 an = abs(n0);
@@ -94,7 +94,7 @@ void main() {
     h = 0.006 * j + 0.004 * ga.r + 0.002 * tone; deep = mix(0.72, 1.0, j); rough = mix(1.0, rough, j);
   } else if (kind == ${KIND.plaster}) {
     float low = p.y;
-    float gone = fbm(s * 0.62 + 11.0) + 0.24 * smoothstep(1.1, 0.0, low) + 0.13 * (ga.g + gb.b) + 0.05 * smoothstep(0.35, 0.0, low);
+    float gone = fbm(s * 0.62 + 11.0) + 0.24 * smoothstep(1.1, 0.0, low) + 0.012 * (ga.g + gb.b) + 0.05 * smoothstep(0.35, 0.0, low);
     float off = smoothstep(0.655, 0.665 + px, gone); float lip = smoothstep(0.60, 0.655, gone) * (1.0 - off);
     vec2 b = s / vec2(0.30, 0.085); float row = floor(b.y); b.x += 0.5 * mod(row, 2.0) + 0.1 * hash(vec2(row, 1.0)); vec2 c = fract(b);
     float j = smoothstep(0.002, 0.010 + px, min(min(c.x, 1.0 - c.x) * 0.30, min(c.y, 1.0 - c.y) * 0.085));
@@ -107,6 +107,8 @@ void main() {
     pl *= 1.0 - drip * vec3(0.55, 0.62, 0.70);
     pl = mix(pl, pl * vec3(0.62, 0.55, 0.47), smoothstep(0.55, 0.0, low + 0.3 * grime));
     pl = mix(pl, vec3(0.055, 0.045, 0.040), 0.80 * soot * smoothstep(0.25, 0.8, grime + soot * 0.55));
+    pl = mix(pl, col * vec3(1.18, 1.14, 1.08), 0.62 * smoothstep(0.643, 0.654, gone) * (1.0 - off));          // the broken edge, pale through its thickness
+    br *= 1.0 - 0.62 * smoothstep(0.700, 0.664, gone) * off;             // and its shadow on the brick
     col = mix(pl, br, off); h = 0.010 * (1.0 - off) + 0.004 * lip + 0.004 * off * j + 0.004 * ga.g; deep = 1.0 - 0.45 * smoothstep(0.665, 0.69, gone) * (1.0 - smoothstep(0.69, 0.74, gone));
   } else if (kind == ${KIND.flag}) {
     vec2 fs = s + 0.05 * vec2(noise(s * 0.9 + 3.0), noise(s * 1.1 + 8.0));
@@ -132,10 +134,10 @@ void main() {
   } else if (kind == ${KIND.wood} || kind == ${KIND.boards}) {
     vec2 g = s;
     if (kind == ${KIND.boards}) { float b = floor(s.y / 0.21); float c = fract(s.y / 0.21); col *= 0.55 + 0.75 * hash(vec2(b, floor(s.x / 2.7 + hash(vec2(b, 1.0))))); float j = smoothstep(0.0, 0.05, min(c, 1.0 - c)); col *= mix(0.12, 1.0, j); h += 0.008 * j; g.x += 3.0 * hash(vec2(b, 7.0)); }
-    float ring = noise(vec2(g.x * 0.8, g.y * 30.0 + 2.2 * noise(vec2(g.x * 1.1, g.y * 5.0))) + seed * 31.0);
+    float ring = noise(vec2(g.x * 0.7, g.y * 52.0 + 1.6 * noise(vec2(g.x * 0.9, g.y * 5.0))) + seed * 31.0);
     float fine = noise(vec2(g.x * 5.0, g.y * 140.0) + seed * 7.0) - 0.5; fine *= 1.0 - smoothstep(0.002, 0.012, px);
     float wd = texture2D(uGrainA, vec2(g.y * 1.9, g.x * 0.55) + seed * 2.0).b - 0.5;
-    col *= 0.80 + 0.34 * ring + 0.26 * fine + 1.0 * wd;
+    col *= 0.86 + 0.22 * ring + 0.26 * fine + 1.0 * wd;
     float crack = smoothstep(0.80, 0.86, noise(vec2(g.x * 0.55, g.y * 26.0) + seed * 13.0)); col *= 1.0 - 0.72 * crack; h += 0.0022 * ring + 0.0010 * fine + 0.004 * wd - 0.003 * crack;
     col = mix(col, col * vec3(0.50, 0.44, 0.40), smoothstep(0.52, 0.80, grime) * 0.7);
     col = mix(col, col * 1.75 + 0.02, edge * (0.45 + 0.55 * noise(s * 9.0 + seed * 5.0))); rough = mix(rough + 0.12 * grime, rough * 0.62, edge); coat = 0.30;
@@ -145,7 +147,7 @@ void main() {
     float rust = smoothstep(0.52, 0.80, fbm(s * 5.0 + seed * 21.0)); col = mix(col, vec3(0.20, 0.085, 0.040), rust * 0.62 * (1.0 - edge)); metal *= 1.0 - 0.75 * rust; rough = mix(rough, 0.85, rust * 0.8) + 0.12 * (dent - 0.5);
     col = mix(col, vec3(0.62, 0.60, 0.58), edge * 0.85); metal = mix(metal, 0.95, edge); rough = mix(rough, 0.26, edge);
   } else if (kind == ${KIND.polished}) {
-    float pat = smoothstep(0.50, 0.78, fbm(s * 4.2 + seed * 17.0)) * (1.0 - edge); col = mix(col * (0.85 + 0.3 * grime), PATINA, pat * 0.55); metal *= 1.0 - 0.7 * pat; rough = mix(rough + 0.08 * noise(s * 40.0), 0.72, pat * 0.8); col = mix(col, col * 1.35, edge); h = 0.0008 * noise(s * 60.0);
+    float pat = smoothstep(0.50, 0.78, fbm(s * 4.2 + seed * 17.0)) * (1.0 - edge); col = mix(col * (0.85 + 0.3 * grime), PATINA, pat * 0.55); metal *= 1.0 - 0.7 * pat; rough = mix(rough + 0.08 * noise(s * 40.0), 0.72, pat * 0.8); col = mix(col, col * 1.35, edge);
   } else if (kind == ${KIND.clay}) {
     float turn_ = sin(s.y * 260.0 + 3.0 * noise(s * 6.0)) * (1.0 - smoothstep(0.002, 0.010, px)); col *= (0.80 + 0.36 * grime) * (1.0 + 0.9 * ga.r) * (1.0 + 0.03 * turn_); h = 0.0006 * turn_ + 0.004 * ga.r; col = mix(col, col * 1.3, edge * 0.7);
     col = mix(col, vec3(0.05), 0.55 * smoothstep(0.62, 0.85, fbm(s * 3.0 + seed * 40.0)));
@@ -155,6 +157,7 @@ void main() {
     vec2 w = s * 420.0; float th = (sin(w.x) * sin(w.y)) * (1.0 - smoothstep(0.0012, 0.005, px)); col *= (0.78 + 0.40 * grime) * (1.0 + 0.16 * th); h = 0.0006 * th + 0.002 * gb.b;
   } else if (kind == ${KIND.ember}) {
     float g = fbm(s * 11.0 + seed * 7.0 + vec2(0.0, uTime * 0.05)); float heat = clamp(0.35 + 0.65 * uGlow.x, 0.0, 1.8) * smoothstep(0.30, 0.66, g + 0.10 * sin(uTime * 1.7 + seed * 40.0 + s.x * 9.0));
+    float crust = smoothstep(0.05, 0.34, abs(noise(s * 34.0 + seed * 11.0) - 0.5)) * (0.55 + 0.45 * noise(s * 90.0)); heat *= 1.0 - 0.82 * crust;     // it burns in its cracks, under a skin of ash
     give = mix(vec3(0.62, 0.045, 0.004), vec3(1.0, 0.36, 0.07), clamp(heat - 0.30, 0.0, 1.0)) * heat * lit; col = vec3(0.035); h = 0.012 * g;
   } else if (kind == ${KIND.hot}) {
     float heat = uHot * (0.75 + 0.35 * noise(s * 16.0)); give = mix(vec3(0.50, 0.02, 0.0), mix(vec3(1.0, 0.30, 0.04), vec3(1.0, 0.62, 0.24), clamp(heat - 0.75, 0.0, 1.0) * 2.0), clamp(heat * 1.2, 0.0, 1.0)) * heat * lit; col = vec3(0.09, 0.085, 0.085); metal = 0.6; h = 0.002 * noise(s * 40.0);
@@ -163,12 +166,16 @@ void main() {
   } else if (kind == ${KIND.scale}) {
     vec2 b = s * vec2(34.0, 26.0); b.x += 0.5 * mod(floor(b.y), 2.0); vec2 c = fract(b) - vec2(0.5, 0.0); float r = length(c * vec2(1.0, 0.85)); float sc = smoothstep(0.62, 0.35, r) * (1.0 - smoothstep(0.008, 0.03, px));
     vec3 hide = mix(col * 0.42, col, smoothstep(0.0, 0.40, tone_)); hide = mix(hide, vec3(0.78, 0.46, 0.17), smoothstep(0.45, 0.95, tone_)); col = mix(hide * 0.40, hide * (0.75 + 0.65 * hash(floor(b) + 3.0)), sc); h = 0.004 * sc; coat = 0.5;
+  } else if (kind == ${KIND.skin}) {                                  // a wing: veined, and the fire comes through it
+    float vein = 1.0 - smoothstep(0.0, 0.045 + px, abs(fbm(s * 2.6 + 4.0) - 0.5)); vein = max(vein, 0.7 * (1.0 - smoothstep(0.0, 0.05 + px, abs(noise(s * 13.0) - 0.5))));
+    col *= (0.62 + 0.55 * grime) * (1.0 + 0.7 * ga.r); col = mix(col, col * vec3(0.42, 0.30, 0.34), 0.75 * vein); h = 0.003 * vein + 0.004 * grime; coat = 0.35;
+    vec3 tf = uFire.xyz - p; float fd = dot(tf, tf); give = col * uTint[0] * uGlow.x * abs(dot(n0, tf)) / sqrt(fd) * 0.38 / (0.5 + fd) * (1.0 - 0.6 * vein);
   } else { if (toned) col = mix(col * 0.55, col * 1.7, tone_); col *= 0.80 + 0.40 * grime; col *= 1.0 + 0.6 * ga.r; h = 0.003 * ga.r + 0.002 * gb.b; col = mix(col, col * 1.45, edge * 0.7); give = vPaint.rgb * lit; coat = rough < 0.6 ? 0.35 : 0.0; }
   col = max(col, vec3(0.0)); rough = clamp(rough, 0.05, 1.0);
 
   // The relief bends the light by its slope on the screen.
   vec3 dx = dFdx(vP); vec3 dy = dFdy(vP); vec3 r1 = cross(dy, n0); vec3 r2 = cross(n0, dx); float det = dot(dx, r1);
-  vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); float fade = 1.0 - smoothstep(0.004, 0.022, px);
+  vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); float fade = 1.0 - smoothstep(0.002, 0.012, px);
   vec3 n = normalize(abs(det) * n0 - grad * fade * RELIEF);
 
   float open_ = clamp((L3.x * uGlow.x + L3.y * uGlow.y + L3.z * uGlow.z) * 1.6 + 0.18, 0.0, 1.0);
@@ -188,6 +195,7 @@ void main() {
   float fr = pow(1.0 - nv, 5.0); vec3 show = (f0 + (max(vec3(1.0 - rough), f0) - f0) * fr) * (metal + (1.0 - metal) * coat);
   vec3 sky = dot(show, vec3(1.0)) > 0.004 ? seen(vec3(vP.x, vP.y - uGround, vP.z), normalize(rf + 1e-4), rough) : vec3(0.0);
   sum /= 1.0 + 0.20 * max(sum.r, max(sum.g, sum.b));                   // beside the fire a stone is bright, not blank
+  if (kind == ${KIND.glass}) give *= 0.10 + 1.5 * pow(1.0 - nv, 2.2) + 0.5 * smoothstep(0.55, 0.75, fbm(s * 9.0));      // cut stone: dark through its middle, light at its edges
   vec3 outc = col * (1.0 - metal) * sum * deep + spec * deep + sky * show * deep * mix(open_, 1.0, 0.25) + give;
   gl_FragColor = vec4(outc * SHOWN, 1.0);
   #include <tonemapping_fragment>

@@ -15,12 +15,12 @@ from PIL import Image, ImageFilter
 # GRAIN: metres a corner may move. TOP: the share of the light map's spots that is under white. FINE: the paints whose pattern lies one
 # way, by their number in paints.py (brick, plaster, flag, stone, oak, oakdark, boards); the rest take theirs from where they are.
 # LIKE: two corners of one spot that look this much the same way are one. DIM: how coarse a corner's light is, of 255.
-GRAIN = 0.0016
+GRAIN = 0.0018
 TOP = 99.7
-QUALITY = 74
+QUALITY = 64
 FINE = [0, 1, 2, 3, 4, 5, 32]
 LIKE = 0.97
-DIM = 7
+DIM = 9
 
 
 ############### numbers that pack small

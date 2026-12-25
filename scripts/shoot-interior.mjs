@@ -3,9 +3,9 @@
 // open, and saves what the screen shows, in both registers. The frames are for a person to judge; nothing here passes or fails them.
 //
 //   node scripts/shoot-interior.mjs <outdir> [--url http://localhost:5261/] [--id smithy] [--only name,name] [--mode day|night]
-//                                   [--size 1600x1000] [--hud] [--work id,id] [--at x,z,lx,lz,y]
+//                                   [--size 1600x1000] [--hud] [--work id,id [--wait ms]] [--at x,z,lx,lz,y]
 //
-// --work: things worked (as F works them) two seconds before the picture is taken. --at: one picture from a spot of your own.
+// --work: things worked (as F works them) two seconds before the picture is taken, or --wait. --at: one picture from a spot of your own.
 // CHROMIUM_PATH names the browser; without it Playwright's own is used.
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -70,9 +70,9 @@ try {
     for (const [name, s] of Object.entries(shots)) {
       if ((only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
       await page.evaluate(PUT, s);
-      if (!args.includes('--before')) await page.waitForFunction((which) => { const i = window.__village.probe().interiors?.[which]; return !i || i.state !== 'coming'; }, id, { timeout: 120000 });
+      if (!args.includes('--before')) await page.waitForFunction((which) => { const i = window.__village.probe().interiors?.[which]; return !i || i.state === 'open' || (i.state === 'far' && i.far > 14) || (i.state === 'shut' && i.far > 12); }, id, { timeout: 120000 });
       for (const w of flag('work')?.split(',') ?? s.work ?? []) await page.evaluate((k) => window.__world.inspect().annex.village.indoors.press(k), w);
-      await page.waitForTimeout(s.wait ?? 2200);
+      await page.waitForTimeout(Number(flag('wait')) || (s.wait ?? 2200));
       const seen = await page.evaluate(() => window.__world.stats());
       const file = name + '-' + mode + '.png';
       await page.screenshot({ path: path.join(out, file) });

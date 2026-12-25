@@ -21,7 +21,7 @@ export const NEAR = 14;
 export const INTERIORS = [
   {
     id: 'smithy', name: 'The smithy', project: 'recask', near: NEAR,
-    door: { front: 26.6, inner: 27.1, mid: 44, w: 3.4, h: 4.0, spring: 2.3, out: [-1, 0], open: 8 },
+    door: { front: 26.6, inner: 27.1, mid: 44, w: 3.4, h: 4.0, spring: 2.3, out: [-1, 0], open: 12 },
     room: { x: [27.12, 36.4], z: [38.4, 49.6], top: 7.2 },
     box: { x: [26.6, 38.6], z: [37, 51] },
     windows: [[38.93, 39.73, 2.35, 3.15], [43.52, 44.48, 5.43, 6.73]],
@@ -29,7 +29,7 @@ export const INTERIORS = [
       { id: 'leaf-north', at: [27.2, 41.45], half: [0.12, 0.87] },
       { id: 'leaf-south', at: [27.2, 46.55], half: [0.12, 0.87] },
       { id: 'hearth', at: [35.35, 44], half: [1.1, 1.62] },
-      { id: 'bellows', at: [35.4, 41.2], half: [1.0, 1.0] },
+      { id: 'bellows', at: [35.4, 41.03], half: [1.0, 1.27] },           // after hours the drake's shelf, which is longer
       { id: 'anvil', at: [32.0, 43.55], r: 0.46 },
       { id: 'tub', at: [33.0, 46.3], r: 0.5 },
       { id: 'casting', at: [31.0, 47.75], half: [0.95, 0.55] },
@@ -39,6 +39,9 @@ export const INTERIORS = [
       { id: 'balance', at: [29.9, 41.3], half: [0.34, 0.62] },
       { id: 'stock', at: [34.9, 38.85], half: [1.5, 0.45] },
       { id: 'logs', at: [27.6, 48.75], half: [0.5, 0.85] },
+      { id: 'wheel', at: [36.1, 46.42], half: [0.3, 0.5] },
+      { id: 'pail', at: [33.62, 46.95], r: 0.17 },
+      { id: 'stool', at: [31.55, 39.75], r: 0.2 },
     ],
     things: [
       { id: 'smithy-mould', at: [31.0, 47.75], half: [0.95, 0.55], y: [0.2, 1.9], reach: 5, sign: { top: 2.0 }, work: { day: 'Pour the bronze', night: 'Pour the bronze' }, post: 'a-rosetta-in-reverse' },

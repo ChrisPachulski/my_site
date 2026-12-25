@@ -7,7 +7,7 @@
 #                         moves, which turns about room.pivot(name, at). grain: the axis its wood runs along before M. mapped: lit by the
 #                         light map (walls, floors: large and flat); else by its own corners. dice: no face longer than this, so a shadow has
 #                         corners to lie on. ghost: throws no shade (flames, glowing things). only: the ways, [x, y, z], its faces may look:
-#                         the rest are left out
+#                         the rest are left out. lit_at: how far, [x, y, z], from its place it is baked: for what lies shut up until the site opens it
 #   room.point/area/sun(channel, ...)                      a light, of one of the three channels: baked apart, so the site can turn each up and down
 #   room.shade(shape)     stands in the light's way and is not drawn
 #   room.write(folder)    bakes with Cycles, and leaves <id>-<mode>.npz for pack.py
@@ -95,10 +95,10 @@ class Room:
         self.began = time.time()
         self.spent = {}
 
-    def add(self, mat, shape, M=None, to='still', grain='y', mapped=False, dice=None, ghost=False, tone=None, only=None):
+    def add(self, mat, shape, M=None, to='still', grain='y', mapped=False, dice=None, ghost=False, tone=None, only=None, lit_at=None):
         if isinstance(shape, (list, tuple)):
             for s in shape:
-                self.add(mat, s, M, to, grain, mapped, dice, ghost, tone, only)
+                self.add(mat, s, M, to, grain, mapped, dice, ghost, tone, only, lit_at)
             return self
         if dice and not hasattr(shape, 'N'):
             bm = tkit.to_bm(shape) if isinstance(shape, tkit.Geo) else shape
@@ -130,7 +130,7 @@ class Room:
             keep = np.max(F @ np.array(only, dtype=float).T, axis=1) > 0.35
             some = np.repeat(keep, 3)
             P, N, uv, T, K = P[some], N[some], uv[some], T[keep], None if K is None else K[some]
-        self.pieces.append(dict(mesh=to, mat=IDS[mat], P=P, N=N, T=T, uv=uv, seed=np.full(len(P), seed) if K is None or tone is not None else K, toned=K is not None and tone is None, mapped=mapped, ghost=ghost))
+        self.pieces.append(dict(mesh=to, mat=IDS[mat], P=P, N=N, T=T, uv=uv, seed=np.full(len(P), seed) if K is None or tone is not None else K, toned=K is not None and tone is None, mapped=mapped, ghost=ghost, aside=lit_at))
         return self
 
     def pivot(self, name, at):
@@ -221,7 +221,7 @@ class Room:
         for p in pieces:
             used, inv = np.unique(p['T'].ravel(), return_inverse=True)
             at = np.zeros((len(used), 3))
-            at[inv] = p['P']
+            at[inv] = p['P'] if p['aside'] is None else p['P'] + p['aside']
             V.append(at)
             L.append(inv + off)
             N.append(p['N'])
