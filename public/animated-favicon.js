@@ -1,6 +1,7 @@
 /* Animated favicon — miniature of the workshop MTG card.
  *
- * Paints to an offscreen canvas at ~12fps and rewrites <link rel="icon">
+ * Paints to an offscreen canvas at ~12fps at best (slower when a frame is slow to
+ * read back, and not at all while walking the room) and rewrites <link rel="icon">
  * href to a fresh PNG data URL each frame. Replicates the workshop's
  * full play sequence on a continuous loop:
  *
@@ -23,7 +24,8 @@
   var canvas = document.createElement('canvas');
   canvas.width = SIZE;
   canvas.height = SIZE;
-  var ctx = canvas.getContext('2d');
+  // Kept in memory, not on the graphics card: every frame is read back, and a read back from the card waits for whatever it is drawing.
+  var ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return;
 
   var link = document.querySelector('link[rel~="icon"]');
@@ -395,14 +397,26 @@
   var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var timer = 0;
 
+  // One frame, then the next no sooner than ten times as long as this one took, so the icon never has more
+  // than a tenth of the page's thread. A frame is read back from the graphics process and waits its turn
+  // there: while the room was being built that wait was most of every 80 ms, and the room came up late.
+  function loop() {
+    var t0 = performance.now();
+    tick();
+    timer = setTimeout(loop, Math.max(80, (performance.now() - t0) * 10));  // ~12fps at best — plenty for a tab, light on battery
+  }
+
+  function walking() {
+    return document.documentElement.getAttribute('data-walk') === 'on';  // in the room nobody is looking at the tab
+  }
+
   function sync() {
-    var run = !(reduce && reduce.matches) && !document.hidden;
+    var run = !(reduce && reduce.matches) && !document.hidden && !walking();
     if (run && !timer) {
       link.type = 'image/png';        // frames are PNG data URLs
-      tick();
-      timer = setInterval(tick, 80);  // ~12fps — plenty for a tab, light on battery
+      loop();
     } else if (!run && timer) {
-      clearInterval(timer);
+      clearTimeout(timer);
       timer = 0;
       if (staticType) link.type = staticType;
       else link.removeAttribute('type');
@@ -412,5 +426,6 @@
 
   sync();
   document.addEventListener('visibilitychange', sync);
+  if (window.MutationObserver) new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-walk'] });
   if (reduce && reduce.addEventListener) reduce.addEventListener('change', sync);
 })();
