@@ -740,6 +740,8 @@ function wayLine({ THREE }, pile, paint, part) {
   const roundel = new THREE.CylinderGeometry(TRACE.node, TRACE.node, DEEP, 48).translate(0, 0.002 - DEEP / 2, 0);      // a node, a hair over the plate that ends under it
   const node = (x, y, z) => pile.add({ geometry: roundel }, new THREE.Matrix4().setPosition(x, y, z), paint('lit-node'), { own: true });
   const SHORT = TRACE.node - 0.03;
+  // Over a stepping stone the line is let into its top: under it, the line stopped at one side and began again at the other.
+  const stones = (mine) => TRACE.stones.z.filter(mine).forEach((z) => plate([0, OVER.kerb, z - TRACE.stones.half], [0, OVER.kerb, z + TRACE.stones.half]));
   // Along a branch, from the main line's edge, with a cast corner where it turns, to under its node's rim.
   const branch = (points, y) => points.slice(1).forEach(([bx, bz], i) => {
     const [ax, az] = points[i];
@@ -778,6 +780,7 @@ function wayLine({ THREE }, pile, paint, part) {
     main(past + H - UNDER[0], road, OVER.paving, all);
     plate([0, OVER.road, road], [0, OVER.paving, road], [0, 0, -1]);       // the street's setts begin a step up
     run([0, OVER.road, road], [0, OVER.road, HANDS]);
+    stones((z) => z < HANDS);
     // The ring's plates are bent: laid in a frame longer than any straight one, by which finish.js tells them. The main line meets the middle of one.
     const [each, long] = [(2 * Math.PI) / RINGS, 1.3];
     const cut = (a, w) => [((r + w) * Math.cos(a) - r) / W, 0, (-(r + w) * Math.sin(a)) / long];
@@ -790,6 +793,7 @@ function wayLine({ THREE }, pile, paint, part) {
   } else {
     const [, z1] = TRACE.main[1][1];
     main(HANDS, z1 - SHORT, OVER.road, TRACE.street);
+    stones((z) => z >= HANDS);
     node(0, OVER.road, z1);
     // Down the road's camber (civic.py ground()), up the kerb's face, across the footway, and at the last one down onto the yard.
     const camber = (x) => OVER.road - UNDER[1] - 0.05 * (Math.max(0, x - 0.45) / 2.2) ** 2;

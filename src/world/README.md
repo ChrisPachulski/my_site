@@ -892,8 +892,10 @@ with the forecourt and the street's with the south, into the piles that stand al
   Each is one of many (`vVlOwn`), and `finish.js` (`brass`) cuts its joints, beads and screws from its place on itself, so a plate may lie any way round or
   stand on a riser. The ring's plates and the castings are told from the rest by how long they are.
 - Its face is 6 mm over whatever it is let into (`PROUD`). Off the threshold it comes down 58 mm in a double curve over 1.6 m (`FALL`); a step, a kerb or the
-  edge of the street's setts it climbs with a plate up the face. The ground a visitor walks on (`ground.js`) knows nothing of it.
-- By day it is bronze (`vlMetal`), and so is a node's rim. After hours the field between its beads is the cyan light, held in the bronze, and lights the stone beside
+  edge of the street's setts it climbs with a plate up the face. Each stepping stone in its way (`TRACE.stones`) has a length of it let into its top. The
+  ground a visitor walks on (`ground.js`) knows nothing of it.
+- By day it is bronze (`vlMetal`), and so is a node's rim: darker than the paving in full sun, its tone in blotches and not in streaks along its length,
+  which read as a board's grain. After hours the field between its beads is the cyan light, held in the bronze, and lights the stone beside
   it: `vlWay()` in `material.js` is how far a spot is from any of `TRACE`. Move a run there and its plates, its light and its node follow.
 - The door's still and the line drawn over its threshold (`../doorway.js`, `LINE`) have its width of their own.
 
