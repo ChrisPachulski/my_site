@@ -1109,6 +1109,8 @@ export const RELIEF = `
 // What a wet or a polished spot shows: the open sky over the roofs and, after hours, the two rows' lit windows and
 // every lantern, each where the ray off the spot passes near it. The rows are planes and the lanterns points: a
 // reflection broken by paving wants no more.
+// The bright barred window that glaze, glass and cast metal show (vlRound()). false: they show the sky, the fronts and the paving only.
+export const SHARP_WINDOW = true;
 export const MIRROR = `
 vec3 vlSkyAt(vec3 d) {
   #ifdef VL_DAY
@@ -1182,7 +1184,11 @@ vec3 vlRound(vec3 p, vec3 r) {
   vec3 c = mix(floor_, fronts, smoothstep(-0.10, 0.03, up_)); c = mix(c, sky_, smoothstep(0.24, 0.46, up_) * mix(0.05 + 0.50 * out_ * smoothstep(2.2, 0.5, up_), 1.0, open_));
   c = mix(c, dark_, (1.0 - open_) * (1.0 - 0.75 * out_));
   ${'' /* One sharp light in it, as in a wet eye: the bright gap between the roofs, barred down its middle; after hours a lit window's. */}
+  #if ${SHARP_WINDOW ? 1 : 0}
   float az_ = dot(normalize(r.xz + 1e-4), vec2(-way_.y, way_.x)) - 0.22; float pane_ = (1.0 - smoothstep(0.15, 0.20, abs(az_))) * smoothstep(0.010, 0.024, abs(az_)) * smoothstep(0.25, 0.30, r.y) * (1.0 - smoothstep(0.62, 0.66, r.y)) * step(0.0, dot(r.xz, way_));
+  #else
+  float pane_ = 0.0;
+  #endif
   #ifdef VL_DAY
   return c + vec3(1.0, 1.02, 1.06) * (pane_ * (vlCast ? 1.0 : 4.4) * mix(0.35, 1.0, open_));
   #else

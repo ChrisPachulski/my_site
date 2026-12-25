@@ -28,7 +28,7 @@
 // The lamps are many and each reaches a few metres, so the ground is a grid whose cells each list the
 // lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
 import { TRACE } from './plan.js';
-import { FOOT, footing } from './batch.js';
+import { FOOT, FOOT_MAP, footing } from './batch.js';
 import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, surfaceOf } from './finish.js';
 
 export { FINISH };
@@ -303,7 +303,7 @@ uniform vec3 vlSky; uniform vec3 vlEarth; uniform vec2 vlRoom; uniform vec3 vlSh
 uniform vec4 vlBody[VL_BODIES]; uniform float vlBodyR[VL_BODIES];
 #ifdef VL_OF_FLOOR
 uniform sampler2D vlFoot;                                              ${'' /* the feet of what stands on the piazza (batch.js, footing()) */}
-float vlTrodden(vec2 p) { return textureLod(vlFoot, (p - vec2(${FOOT.x.toFixed(1)}, ${FOOT.z.toFixed(1)})) / ${FOOT.across.toFixed(1)}, 0.0).r; }
+float vlTrodden(vec2 p) { return ${FOOT_MAP ? `textureLod(vlFoot, (p - vec2(${FOOT.x.toFixed(1)}, ${FOOT.z.toFixed(1)})) / ${FOOT.across.toFixed(1)}, 0.0).r` : '0.0'}; }
 #endif
 #if VL_LAMPS > 0
 uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}]; uniform vec4 vlGrid;
