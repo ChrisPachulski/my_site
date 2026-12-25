@@ -14,7 +14,7 @@ const FINISH_OF = {
   stucco: 'plaster', stuccoRose: 'plaster', stuccoPale: 'plaster', plaster: 'plaster', plasterCool: 'plaster', dado: 'plaster',
   grass: 'hill', dirt: 'earth', hill: 'hill', inlay: 'inlay',
 };
-const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, room: 0.95, flame: 0.9, counter: 0.5, seal: 0.45, frond: 0.95, sprig: 0.85, blaze: 1, fall: 0.3, spray: 0.3, splash: 0.5, needle: 0.9, broad: 0.8, blade: 0.95, crown: 1, bark: 0.95 };
+const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.2, lamp: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, glaze: 0.17, phial: 0.2, wicker: 0.82, straw: 0.9, leather: 0.62, painted: 0.66, bread: 0.86, ware: 0.72, room: 0.95, flame: 0.9, counter: 0.5, seal: 0.45, frond: 0.95, sprig: 0.85, blaze: 1, fall: 0.3, spray: 0.3, splash: 0.5, needle: 0.9, broad: 0.8, blade: 0.95, crown: 1, bark: 0.95 };
 const CREASE = (shade) => 1 - 0.62 * (1 - shade);                     // the baked crevice shade at full strength is soot round every window
 const TONE = 128;                                                     // COLOR_0's third byte: a piece of no tone of its own
 
@@ -39,16 +39,46 @@ export function painter({ rig, palette, mode }) {
   };
 }
 
-// The town's index lists are stored as the steps between their numbers (export_site.py, STEPS): turned back
-// into numbers, once, in place.
+// One list of a file as rows again, in place: it is stored column by column, byte by byte, and points and normals as the steps from one to
+// the next (export_site.py, planes() and steps()).
+function rows(attribute, stepped) {
+  const a = attribute.isInterleavedBufferAttribute ? attribute.data.array : attribute.array;
+  const n = attribute.count;
+  const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+  const wide = bytes.length / n;
+  const from = bytes.slice();
+  for (let c = 0, k = 0; c < wide; c += 1) for (let i = c; i < bytes.length; i += wide) bytes[i] = from[k++];
+  if (!stepped) return;
+  const across = a.length / n;
+  for (let c = 0; c < across; c += 1) {
+    let at = 0;
+    for (let i = c; i < a.length; i += across) {
+      const v = a.BYTES_PER_ELEMENT === 2 ? a[i] & 0xffff : a[i] & 0xff;
+      at += (v & 1) ? -((v + 1) >> 1) : v >> 1;
+      a[i] = at;
+      at = a[i];
+    }
+  }
+}
+
+// The town's index lists are stored as the steps between their numbers (export_site.py, STEPS), and all that stands still as rows() says:
+// turned back into numbers, once, in place. A figure's points are figures.js's.
 export function unstep(model) {
   if (model.userData.whole) return;
   model.userData.whole = true;
+  const { planes } = model.userData;
   const done = new Set();
   model.traverse((o) => {
+    if (planes && o.geometry && !o.geometry.userData.grain) {
+      for (const [name, attribute] of Object.entries(o.geometry.attributes)) if (!done.has(attribute)) {
+        done.add(attribute);
+        rows(attribute, o.isMesh && (name === 'position' || name === 'normal'));
+      }
+    }
     const index = o.geometry?.index;
     if (!index || done.has(index)) return;
     done.add(index);
+    if (planes && !o.geometry.userData.grain) rows(index, false);
     const a = index.array;
     let at = 0;
     for (let i = 0; i < a.length; i += 1) {
@@ -178,6 +208,7 @@ export function gather({ THREE }) {
 const ENOUGH = { times: 24, triangles: 1400 };
 const CUT = new Set(['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'].map((k) => FINISH[k]));
 const OWN = new Set(['tile', 'slate', 'basalt', 'slab'].map((k) => FINISH[k]));
+const KNOWS = new Set(['glaze', 'glass', 'phial', 'wicker', 'flame', 'lamp', 'bread', 'leather'].map((k) => FINISH[k]));      // these are drawn by where on the piece a spot is, however few of it there are
 const SOFT = new Set(['blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]));      // fire and falling water: laid over what is behind them
 // A tree's leaves are one mesh of cards (flora.py, Leafage; userData.sown), written out tree by tree in a material that knows each card by
 // its corners. Of other cards (scrub, pots, grass) the file has a third or so: each is laid again here, turned about its own stalk and set
@@ -233,6 +264,21 @@ function seated({ THREE }, mesh) {
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
   return { geometry: g };
 }
+// The same in a box a metre each way, its middle over nought and its foot on it, with what makes that its own size again: so the shader knows how far
+// up and across any piece a spot is, whatever size it was made (finish.js, vVlOwn, vVlSeed.y).
+const ACROSS = new Set([...KNOWS, ...['wood', 'painted', 'stone', 'clay', 'metal', 'bronze'].map((k) => FINISH[k])]);
+function boxed({ THREE }, geometry) {
+  geometry.computeBoundingBox();
+  const size = geometry.boundingBox.getSize(new THREE.Vector3()).max(new THREE.Vector3(1e-4, 1e-4, 1e-4));
+  const mid = geometry.boundingBox.getCenter(new THREE.Vector3());
+  const unit = new THREE.Matrix4().makeScale(size.x, size.y, size.z).setPosition(mid.x, geometry.boundingBox.min.y, mid.z);
+  const g = geometry.clone().applyMatrix4(unit.clone().invert());
+  const { normal } = geometry.attributes;
+  const N = new Float32Array(normal.count * 3);
+  for (let i = 0; i < normal.count; i += 1) N.set([normal.getX(i) * size.x, normal.getY(i) * size.y, normal.getZ(i) * size.z], i * 3);
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  return { geometry: g, unit };
+}
 // From afar (sight.js) a house's small things are not worth their triangles. A laid piece no thicker than FINE is drawn near by alone, and one
 // that is much like a box (a shutter, a bracket, a jar) has its box drawn for it from there on.
 const FINE = 0.12;
@@ -274,7 +320,9 @@ export function lays(ctx, model, paint, pile, apart) {
     x.getZ(i), y.getZ(i), z.getZ(i), position.getZ(i), 0, 0, 0, 1);
   const own = (color, i) => ({ shade: color.getX(i), sky: color.getY(i), tone: (color.getZ(i) * 255) / TONE });
   // One shade for a whole paving stone would darken it to its edges under a table's leg or a jar.
-  const open = (o, finish) => (finish === FINISH.slab ? { ...o, shade: Math.max(o.shade, 0.86), sky: Math.max(o.sky, 0.8) } : o);
+  // A stone inside one of the piazza's shops sees no sky: raised with the rest it had the aurora on it.
+  const shop = () => Math.abs(M.elements[12]) > 27.5 && Math.abs(M.elements[12]) < 36 && M.elements[14] > 38 && M.elements[14] < 78;
+  const open = (o, finish) => (finish === FINISH.slab ? { ...o, shade: Math.max(o.shade, 0.86), sky: shop() ? Math.min(o.sky, 0.25) : Math.max(o.sky, 0.8) } : o);
   const count = (uses) => uses.reduce((n, u) => n + u.geometry.attributes.position.count, 0);
   for (const { mesh, uses } of of.values()) {
     mesh.updateMatrixWorld(true);
@@ -288,6 +336,7 @@ export function lays(ctx, model, paint, pile, apart) {
     }
     let like = null;
     let own_ = null;
+    let box_ = null;
     const grown = new Map();
     for (const some of by.values()) {
       const { finish } = paint(some[0].material.name);
@@ -313,10 +362,11 @@ export function lays(ctx, model, paint, pile, apart) {
         continue;
       }
       const often = OWN.has(finish) ? all : count(uses.filter((u) => apart(u.userData.group) === apart(group) && !CUT.has(paint(u.material.name).finish) && !SOFT.has(paint(u.material.name).finish)));      // the first are painted by the piece (finish.js): one that is laid often stays a piece in every group
-      if (often >= ENOUGH.times && (often * tris >= ENOUGH.triangles || finish === FINISH.basalt)) {
+      if (KNOWS.has(finish) || (often >= ENOUGH.times && (often * tris >= ENOUGH.triangles || finish === FINISH.basalt))) {
         own_ ??= seated(ctx, mesh);
         const kind = finish === FINISH.tile || finish === FINISH.slate ? KIND.near : KIND.all;      // a roof's covering lies on its slopes in one paint
-        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('solid', group).add(own_, read(u.geometry.attributes, i), paint(u.material.name), { laid: open(own(u.geometry.attributes.color, i), finish), own: true, kind });
+        const across = ACROSS.has(finish) ? (box_ ??= boxed(ctx, own_.geometry)) : null;
+        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('solid', group).add(across ?? own_, across ? at.multiplyMatrices(read(u.geometry.attributes, i), across.unit) : read(u.geometry.attributes, i), paint(u.material.name), { laid: open(own(u.geometry.attributes.color, i), finish), own: true, kind });
         continue;
       }
       mesh.geometry.computeBoundingBox();
