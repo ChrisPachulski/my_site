@@ -1417,7 +1417,8 @@ def mended(m, w, d, bays):
     if m.name != 'schola':
         u, tufts = 0.3, []
         while u < w - 0.6:
-            if not any(b['kind'] == 'door' and abs(u - w / len(bays) * (i + 0.5)) < 1.6 for i, b in enumerate(bays)):
+            way_in = m.name == 'smithy' and 4.1 < u < 9.9                   # its middle arch is walked through (interiors/hollow.py): the arch, a drift's width and the tufts' scatter
+            if not way_in and not any(b['kind'] == 'door' and abs(u - w / len(bays) * (i + 0.5)) < 1.6 for i, b in enumerate(bays)):
                 keep(m, 'shell', 'stone-earth', drift(int(r.random() * 2)), F @ place(u, 0, 0.098, 0, (0.7 + 0.7 * r.random(), 0.8 + 0.5 * r.random(), 0.72)))
                 tufts += [F @ place(u + 1.0 * (r.random() - 0.5), -0.004, 0.125 + 0.03 * r.random(), 360 * r.random(), 0.07 + 0.11 * r.random() ** 2) for _ in range(2)]
             u += 1.0 + 1.1 * r.random()
