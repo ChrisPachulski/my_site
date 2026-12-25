@@ -101,6 +101,26 @@ How it is written, all in `__init__.py`, set over `export_site.write_layer()` by
   surface. That number and `EDGE` in `src/world/village/batch.js` are the same number, and `foretold()` there undoes `foretold()` here: change neither alone.
 - The build prints `WAYS`: the shapes whose facing the site gets furthest from what the generator meant, in degrees.
 
+### The west's own makers
+
+`polish/west/` makes the west and the north along the wall again, from arm's reach: `districts/west.py` says where each thing stands (`SPOTS`, `MADE`, `own()`), a module here makes it.
+`install()` sets a fold and a stair over the boards' before `layout.py` asks for them; `districts/west.py` calls it, and only when `export_site.py` was started with `--district west`.
+
+| File | What it makes |
+|---|---|
+| `rotunda.py` | What the Workshop's drum wears behind the porch: aedicules, pilasters, carved panels, windows, brackets, palmettes, a creeper, what is planted at its foot. The drum itself is `civic.py`'s and is in the piazza's files; this stands on its face, in the west's. |
+| `wall.py` | The towers (`core()` what is alike in all four, `tower(k)` what is one's own) and their guard posts, the stairs, the rail, the fire baskets, the lamps, and what is in the wall's arches (`SPRINGS`, `SHRINES`, `WHEELS`, `SEATS`: written again in `src/world/village/districts/west.js`, for what a visitor cannot walk through). |
+| `fold.py` | The wattle fence, the hurdle, the trough, bales, and the shed: tiles by day, reed after hours. |
+| `ground.py` | The paths' stones, grass and flowers, bushes, roots and what trees let fall, the keeper's small things and the nests, and `shaded()`: the earth again in small cells under a thing, to carry the shade of its foot. |
+| `yard*.py` | The builders' yard: crane, scaffold, lodge, cart, board, stock, banker. |
+| `backs*.py` | Behind the taverns and in the field: washing, packing, well, hen house, back wall, beds, barn, harvest, vines. |
+| `kit.py` | What they share: a climber for any wall, garlands, candles, moss, rings of lit mushrooms, and `thin()`: a shape in fewer triangles. |
+| `thrift.py` | What is done to all of it before it is packed: vertices and 4x4s on a grid the eye cannot see, fewer triangles where that saves bytes or many of them, a tree's leaves in the order of where they are. |
+
+Hay and thatch, sand, and dug earth have finishes and paints of their own (`hay` and `grit` in `finish.js`; `stone-hay`, `stone-sand` and `stone-soil` in `paint.js`).
+
+`TOWN_WEST=crane,lodge` builds only those of `own()`, and of the plan only the wall and the ground; `TOWN_PLAN=fold,row-west` adds others of the plan. It is a look at a few things in a minute, never what the site loads.
+
 ### Trees
 
 A cypress, a stone pine or an olive is a crown, its wood, and leaves over the crown:
