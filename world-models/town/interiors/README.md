@@ -43,7 +43,7 @@ worked out as one moves. So a room is about a dozen draw calls, and with no open
 
 ## The budget
 
-One room, one register: **350 kB gzipped, 60,000 triangles, no more than 300 kB of it images.** `build-interior.mjs` prints both and fails over either. Where it goes in the smithy: about a fifth the light map, a quarter the
+One room, one register: **350 kB gzipped, 60,000 triangles, no more than 300 kB of it images.** `build-interior.mjs` prints both and fails over either. Where it goes in the smithy: about a ninth the light map, a quarter the
 places of the corners, a sixth their normals, a sixth their light, a tenth the triangles. What saved most, in order: leaving out faces nobody sees (a fifth of them), triangles coded by the edge they stand on, one normal
 for corners that look nearly the same way, and paints that take their pattern from where they are, not from the file. When over: `room.py` prints what each function of yours spent.
 
