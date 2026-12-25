@@ -55,7 +55,8 @@ export const east = {
     ...[[44.35, 22.35], [44.35, 5.65]].map((at) => ({ id: 'laurel', at, r: 0.4 })),
     // Behind the houses: a lantern post by the way, logs and charcoal, the garden's beds, the washing's poles, the masons' scaffold.
     ...[[38.9, 37], [49, 52.6], [48.2, 73.6], [44.7, 98]].map((at) => ({ id: 'lantern-post', at, r: 0.17 })),
-    { id: 'logs', at: [39.22, 40.5], half: [0.64, 2.4], bulk: 1.3 },
+    { id: 'logs', at: [39.42, 40.5], half: [0.84, 2.62], bulk: 1.3 },      // out to the eaves, which are at a visitor's head
+    { id: 'washing', at: [44.2, 69.3], half: [0.14, 0.8], only: 'day' },      // the sheet that hangs lowest
     { id: 'charcoal', at: [39.5, 44.6], r: 0.86 }, { id: 'chopping-block', at: [39.55, 46.45], r: 0.3 },
     { id: 'muse', at: [41.4, 150.45], half: [0.42, 0.75], bulk: 2.4 }, { id: 'altar', at: [41.5, 149.67], r: 0.26 }, { id: 'wheels', at: [34.3, 150.8], half: [2.1, 0.45], bulk: 1.1 }, { id: 'muse', at: [42.9, -32.75], half: [0.4, 0.4], bulk: 2.4 },
     { id: 'milestone', at: [46, 45.6], r: 0.24 },
