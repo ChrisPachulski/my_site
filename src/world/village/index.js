@@ -682,6 +682,7 @@ function lineless(model) {
   return model;
 }
 const FALL = 1.6;                                                     // metres the line takes to come down off the threshold
+const RISE = 0.8;                                                     // and to come up onto the street's setts
 const PROUD = 0.006;                                                  // how far it stands over whatever it is let into
 const OVER = { door: 0.06 + PROUD, porch: PROUD, paving: GROUND + PROUD, road: GROUND + 0.05 + PROUD, kerb: GROUND + 0.16 + PROUD };
 const HANDS = 91;                                                     // where the forecourt's part of the street hands over to the south's (export_site.py SOUTH)
@@ -741,6 +742,16 @@ function wayLine({ THREE }, pile, paint, part) {
   const node = (x, y, z) => pile.add({ geometry: roundel }, new THREE.Matrix4().setPosition(x, y, z), paint('lit-node'), { own: true });
   const SHORT = TRACE.node - 0.03;
   // Over a stepping stone the line is let into its top: under it, the line stopped at one side and began again at the other.
+  // From one level to another it is cast in a double curve: cut square, the line stopped at the edge and went on at the other height, which from the
+  // room was a jog to one side and at the street a block's end, bright as glass.
+  const eased = (y0, y1, z0, z1) => {
+    const D = (y1 - y0) / DEEP;
+    add(drawn(Array.from({ length: 13 }, (_, i) => {
+      const t = i / 12;
+      const y = D * t * t * (3 - 2 * t);
+      return [[-0.5, y, t - 0.5], [0.5, y, t - 0.5], [0, 1, -D * 6 * t * (1 - t)]];
+    }), Math.min(0, D) - 1), vec([1, 0, 0]), vec([0, 1, 0]), vec([0, 0, z1 - z0]), vec([0, y0, (z0 + z1) / 2]));
+  };
   const stones = (mine) => TRACE.stones.z.filter(mine).forEach((z) => plate([0, OVER.kerb, z - TRACE.stones.half], [0, OVER.kerb, z + TRACE.stones.half]));
   // Along a branch, from the main line's edge, with a cast corner where it turns, to under its node's rim.
   const branch = (points, y) => points.slice(1).forEach(([bx, bz], i) => {
@@ -757,14 +768,7 @@ function wayLine({ THREE }, pile, paint, part) {
 
   if (part === 'town') {
     run([0, OVER.door, 12.24], [0, OVER.door, DOOR.to]);
-    // Off the threshold it is cast in a double curve: cut square, the line stopped at the edge and went on 60 mm lower, which from the room was a jog to
-    // one side.
-    const D = (OVER.door - OVER.porch) / DEEP;
-    add(drawn(Array.from({ length: 13 }, (_, i) => {
-      const t = i / 12;
-      const y = -D * t * t * (3 - 2 * t);
-      return [[-0.5, y, t - 0.5], [0.5, y, t - 0.5], [0, 1, D * 6 * t * (1 - t)]];
-    }), -D - 1), vec([1, 0, 0]), vec([0, 1, 0]), vec([0, 0, FALL]), vec([0, OVER.door, DOOR.to + FALL / 2]));
+    eased(OVER.door, OVER.porch, DOOR.to, DOOR.to + FALL);                // off the threshold, 60 mm
     run([0, OVER.porch, DOOR.to + FALL], [0, OVER.porch, STEPS.z[0] + PROUD]);
     for (let i = 0; i < STEPS.risers; i += 1) {
       const z = STEPS.z[0] + STEPS.tread * i + PROUD;
@@ -777,8 +781,8 @@ function wayLine({ THREE }, pile, paint, part) {
     const road = PIAZZA.z[1] - PROUD;
     const all = [...TRACE.branches, ...TRACE.more];
     main(from + PROUD, ring - H + UNDER[0], OVER.paving, all);
-    main(past + H - UNDER[0], road, OVER.paving, all);
-    plate([0, OVER.road, road], [0, OVER.paving, road], [0, 0, -1]);       // the street's setts begin a step up
+    main(past + H - UNDER[0], road - RISE, OVER.paving, all);
+    eased(OVER.paving, OVER.road, road - RISE, road);                      // the street's setts begin a step up, 50 mm
     run([0, OVER.road, road], [0, OVER.road, HANDS]);
     stones((z) => z < HANDS);
     // The ring's plates are bent: laid in a frame longer than any straight one, by which finish.js tells them. The main line meets the middle of one.
