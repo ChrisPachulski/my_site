@@ -49,8 +49,32 @@ It works at the boards' level of detail, leaves out what nobody in the piazza ca
 | `flora.py` | The trees. See below. |
 | `detail.py` | What use and time have put on the forecourt: shop goods, climbers, strings of lamps, the porch's carving, the lion's mask on each face of the basin (`lion()`), weeds, and the twigs and grass under the trees. |
 | `detail_maps.py` | `src/world/village/detail.webp`: six small tiling maps from CC0 scans. |
+| `polish/` | The forecourt's own makers. See below. |
 
 `cast.py` and `cast_place.py` are the boards' cast. The site takes the eagle, the great dragon and the hoard's drake from them as they stand.
+
+### The forecourt's own makers
+
+What a visitor walks up to between the porch and the street is made by `polish/`, a file a sort of thing. Each has an `install()` that sets its
+functions over the boards' own (`props.stall`, `parts.awning`, `detail.ivy` and so on) before `layout.py` asks for them. `export_site.py` calls it for the
+forecourt alone, so the boards and the other three districts keep the plain ones, and a function of the kits may still be changed for all of them.
+
+| File | What it makes |
+|---|---|
+| `fronts.py` | Awnings, hanging signs, lanterns and brackets, strings of lamps, street shrines, and the shops' insides. |
+| `walls.py` | Doors, windows and shutters, casements and flower boxes, grilles, pipes, climbers, the kerb, joists, eaves. |
+| `market.py` | The three stalls, each a trade of its own in each register, and the cart. |
+| `trades.py` | The oven and its loaves, the forge, the money-changer's table and chest, the tavern's tables. |
+| `square.py` | The fountain, the benches, the braziers, the jars, the pots and what grows in them, what lies on the paving. |
+| `folk.py` | The cast's hair, hands and clothes, and the drake on the hoard. |
+| `temple.py` | The Workshop's outside: the pediment's carving, its palmettes, the podium's foot and what is planted along it, four lanterns in its front, and the great dragon's wings and body. |
+| `library.py` | The library porch's steps, its cupboard of scrolls with a lamp and its two reading desks; the shrine's altar, bronze doors and ancestors. |
+| `beds.py` | Flowers along the paving's northern edge; after hours small lit mushrooms among them and lanterns in the two olives. |
+
+- `TOWN_POLISH=market,walls` builds with those alone, and `TOWN_POLISH=` with none.
+- `TOWN_SHADE_KEEP=FILE` keeps the shade a build worked out at each spot; a build given `TOWN_SHADE=FILE` reads it, and works out only what is not in it. That is for a
+  look while modelling: build what the site loads without either.
+- The paints made for them are the last block of `TOWN` in `palette.py` and in `src/world/village/paint.js`.
 
 ### Trees
 

@@ -929,10 +929,17 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
   ribbon whose pattern is told by when a drop left the lip, so it stretches as it falls; a lion's spout is a thin tube, clear in its middle and bright at its rim;
 - the fountain's light is kept in by its basin's wall (`vlOver()`, `material.js`): lamps have no shadows, and it lit the lions' faces through the stone;
 - plaster comes off in plates, the finish coat before the rough one, and a coin's face is struck by `bronze` on any piece as small as one;
+- what stands on the piazza is seen from above once as the models come in, and the feet of it are a small map (`footing()`, `batch.js`, 768 dots a side, made in the browser and not fetched)
+  that the paving takes a soft dark line from: a slab has no corners under a jar's foot to carry the shade itself;
+- glaze, glass, bronze and copper answer to where they are looked at from with a bright window of sky and an edge; a phial (`phial`) is glass with a liquid standing level in it, which after hours is
+  its own light; painted wood is worn to the timber along its edges, so a small thing with much edge (a book's cover) is given cloth or leather and not `stone-paint-*`;
+- by day the shaded side has the light that comes back off the paving, warm and most at the foot (`vlShaded()`, `material.js`), and a shop is lit through its arch. After hours a front is dark and blue between its
+  lanterns, darker under what juts over it, and dims toward the eaves; a lantern's pool is soon spent (`vlHearth()`), and a fire lights nothing more hard by it than a pace off;
 - figures (`VL_PARTS`) keep the plain finishes they had, and have none of `finish.js`'s variables.
 
 The small modelled things (goods in the shops, shrines, climbers, lamps on strings, the porch's carving, the lions and the water) are `world-models/town/detail.py`.
 It also takes the place of three of the boards' generators, for the forecourt alone: a shop's counter and shelves, the money-changer's table and the fountain.
+What a visitor walks up to in the forecourt is made again by `world-models/town/polish/`, from arm's reach (see Models).
 
 **Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
 second at rest; none while the tab is hidden. Inside with the door out of the frame, only the breath draws.

@@ -6,7 +6,7 @@
 import importlib
 import os
 
-MODULES = ('fronts', 'market', 'trades', 'square', 'folk')
+MODULES = ('fronts', 'walls', 'market', 'trades', 'square', 'folk', 'temple', 'library', 'beds')
 
 
 def install():

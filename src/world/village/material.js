@@ -28,6 +28,7 @@
 // The lamps are many and each reaches a few metres, so the ground is a grid whose cells each list the
 // lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
 import { TRACE } from './plan.js';
+import { FOOT, footing } from './batch.js';
 import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, surfaceOf } from './finish.js';
 
 export { FINISH };
@@ -157,7 +158,16 @@ float vlShade(vec3 n) {
 // What light comes back in the shade by day: off the sunlit paving, warm, most at the foot of things and on what looks down or toward it; and the open
 // sky's, cool, on what looks up. A shop is lit through its arch. And after hours how much is left of the fill, so that what is lit is lit by a lamp.
 const SHADE = `
-vec3 vlHearth(vec3 c, float d2) { return c.r > 3.2 * c.g ? c * mix(vec3(0.46, 0.36, 0.28), vec3(1.15, 1.30, 1.10), exp(-d2 / 6.0)) : c; }
+${'' /* reach: a lantern's is 8 (paint.js LIGHT). Its pool has an edge one can see: past three metres it is soon spent. */}
+bool vlFire(vec3 c) { return c.r > 3.2 * c.g && c.b < 0.2 * c.r; }
+vec3 vlHearth(vec3 c, float d2, float reach) {
+  if (vlFire(c)) return c * mix(vec3(0.46, 0.36, 0.28), vec3(1.15, 1.30, 1.10), exp(-d2 / 6.0)) * (d2 / (d2 + 0.30));      ${'' /* a bed of coals is no point: hard by it there is no more light than a pace off */}
+  #ifndef VL_DAY
+  if (c.b < 0.3 * c.r && abs(reach - 8.0) < 0.3) { float far_ = d2 / 9.6; return c * mix(0.10, 1.70, 1.0 / (1.0 + far_ * far_ * far_)) * (d2 / (d2 + 0.55)); }
+  #endif
+  return c;
+}
+vec3 vlDusk = vec3(1.0);                                               ${'' /* what is left of the room's own environment out here after hours */}
 #ifdef VL_DAY
 float vlSunny = 0.0;                                                   ${'' /* how much of the sun a spot has: what is in it wants no more */}
 vec3 vlShaded(vec3 n, float open_) {
@@ -166,8 +176,8 @@ vec3 vlShaded(vec3 n, float open_) {
   vec2 to = square_ && abs(vVlPos.x) > 20.0 ? vec2(-sign(vVlPos.x), 0.0) : square_ ? normalize(vec2(0.0, 55.0) - vVlPos.xz + 1e-3) : vec2(0.0);
   float faces = square_ ? 0.62 + 0.38 * dot(n.xz, to) : 0.62;
   vec3 warm = vlEarth * vec3(1.16, 0.96, 0.74);
-  vec3 sum = warm * (2.9 * (0.5 - 0.5 * n.y) * faces * (0.20 + 0.80 / (1.0 + 0.085 * up_ * up_))) + mix(vlSky, vec3(dot(vlSky, vec3(0.3, 0.6, 0.1))), 0.45) * vec3(1.03, 1.0, 0.98) * (1.25 * max(n.y, 0.0) + 0.16 * (1.0 - abs(n.y)) * smoothstep(1.0, 7.0, up_));
-  sum *= mix(0.10, 1.0, smoothstep(0.05, 0.75, open_));
+  vec3 sum = warm * (2.9 * (0.5 - 0.5 * n.y) * faces * (0.20 + 0.80 / (1.0 + 0.085 * up_ * up_))) + mix(vlSky, vec3(dot(vlSky, vec3(0.3, 0.6, 0.1))), 0.72) * vec3(1.04, 1.0, 0.97) * (1.25 * max(n.y, 0.0) + 0.16 * (1.0 - abs(n.y)) * smoothstep(1.0, 7.0, up_));
+  sum *= mix(0.24, 1.0, smoothstep(0.05, 0.75, open_));
   if (square_ && into > 0.15 && vVlPos.y < 4.4) sum += warm * vec3(1.0, 0.96, 0.90) * (2.1 * (0.34 + 0.66 * max(dot(n.xz, to), 0.0) + 0.30 * max(n.y, 0.0)) / (1.0 + 0.055 * into * into) * smoothstep(4.6, 1.2, vVlPos.y));
   return sum * shade_;
 }
@@ -201,7 +211,7 @@ vec3 vlLamps(vec3 n) {
     if (c.w <= 0.0 || d2 > p.w * p.w) continue;
     float cut = d2 / (p.w * p.w);
     cut = clamp(1.0 - cut * cut, 0.0, 1.0);
-    c.rgb = vlHearth(c.rgb, d2); float much = c.w * cut * cut / max(d2, 0.01);
+    c.rgb = vlHearth(c.rgb, d2, p.w); float much = c.w * cut * cut / max(d2, 0.01);
     #if defined(VL_OF_STONE)
     if (vlShine > 0.0) vlSpark += c.rgb * much * (vlShine * pow(max(dot(n, normalize(to / sqrt(d2) + normalize(cameraPosition - vVlPos))), 0.0), 260.0));
     #endif
@@ -241,7 +251,7 @@ const need = (source, find, put) => {
 export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o } = {}) {
   const [cut, soft, wet] = [sort === 'cards', sort === 'soft', sort === 'floor' || sort === 'stone'];      // wet: some of it mirrors
   const day = mode === 'day';
-  const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : uniforms;
+  const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : sort === 'floor' ? { ...uniforms, vlFoot: { value: footing({ THREE }, mode).texture } } : uniforms;
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || cut || soft ? THREE.DoubleSide : THREE.FrontSide });
   m.name = o.parts ? 'village-figure' : cut ? 'village-cut' : soft ? 'village-soft' : 'village';
   // three's CustomBlending (100 is Add): the canvas keeps its own alpha, which the page would show through.
@@ -249,7 +259,7 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-23';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-24';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
@@ -291,6 +301,10 @@ if (abs(vlAux.z - ${FINISH.window}.0) < 0.5) gl_Position = projectionMatrix * ve
 varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
 uniform vec3 vlSky; uniform vec3 vlEarth; uniform vec2 vlRoom; uniform vec3 vlShut;
 uniform vec4 vlBody[VL_BODIES]; uniform float vlBodyR[VL_BODIES];
+#ifdef VL_OF_FLOOR
+uniform sampler2D vlFoot;                                              ${'' /* the feet of what stands on the piazza (batch.js, footing()) */}
+float vlTrodden(vec2 p) { return textureLod(vlFoot, (p - vec2(${FOOT.x.toFixed(1)}, ${FOOT.z.toFixed(1)})) / ${FOOT.across.toFixed(1)}, 0.0).r; }
+#endif
 #if VL_LAMPS > 0
 uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}]; uniform vec4 vlGrid;
 #endif
@@ -308,7 +322,7 @@ uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 v
     const [head, tail] = [chunk.slice(0, chunk.indexOf('#if ( NUM_POINT_LIGHTS > 0 )')), chunk.slice(chunk.indexOf('#if defined( RE_IndirectDiffuse )'))];
     if (!head.includes('IncidentLight directLight;') || !tail.includes('vec3 irradiance')) throw new Error('village/material.js: three lights a surface another way now');
     // A leaf's highlight is as wide as the leaf is rough: the same all over, near enough, and over so dark a green a third of what the eye gets.
-    const hit = cut ? 'reflectedLight.directDiffuse += directLight.color * max(dot(normal, directLight.direction), 0.0) * (BRDF_Lambert(material.diffuseContribution) + 0.006 + 0.030 * vlDeep * pow(max(dot(normal, normalize(directLight.direction + normalize(vViewPosition))), 0.0), 9.0));' : 'RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);';
+    const hit = cut ? 'reflectedLight.directDiffuse += directLight.color * max(dot(normal, directLight.direction), 0.0) * (BRDF_Lambert(material.diffuseContribution) + 0.006 + ' + (day ? '0.030' : '0.007') + ' * vlDeep * pow(max(dot(normal, normalize(directLight.direction + normalize(vViewPosition))), 0.0), 9.0));' : 'RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);';
     const lights = (cut ? 'vec3 geometryPosition = -vViewPosition; vec3 geometryNormal = normal; IncidentLight directLight;' : head) + `
 bool vlBehind = vVlPos.z < 15.3 && dot(vVlPos.xz, vVlPos.xz) > 225.0;
 #ifndef VL_DAY
@@ -322,7 +336,7 @@ for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
   if (pointLight.distance > 0.0 && dot(vlOff, vlOff) > pointLight.distance * pointLight.distance) continue;
   if (vlBehind) { vec3 vlFrom = cameraPosition + inverseTransformDirection(pointLight.position, viewMatrix) * length(pointLight.position); if (dot(vlFrom.xz, vlFrom.xz) < 225.0) continue; }
   getPointLightInfo(pointLight, geometryPosition, directLight);
-  directLight.color = vlHearth(directLight.color, dot(vlOff, vlOff));
+  directLight.color = vlHearth(directLight.color, dot(vlOff, vlOff), pointLight.distance);
   #ifndef VL_DAY
   if (vlByWell && distance(pointLight.position, vlWellAt) < 0.2) directLight.color *= vlOver(vVlPos);
   ${o.parts ? 'directLight.color = vlPale(directLight.color);' : ''}
@@ -330,7 +344,12 @@ for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
   #if !defined(VL_DAY) && (defined(VL_OF_FLOOR) || defined(VL_OF_STONE))
   vec3 vlWas = reflectedLight.directSpecular;
   ${hit}
-  if (pointLight.color.r > 3.2 * pointLight.color.g) reflectedLight.directSpecular = mix(vlWas, reflectedLight.directSpecular, 0.05);      ${'' /* a fire sits deep in its forge: its glint lay on the wet paving as a red disc */}
+  #if defined(VL_OF_FLOOR)
+  const float vlRest = 0.15;                                          ${'' /* on the paving vlGlints() draws a lamp's light as wet stone does: this one's is a round spot */}
+  #else
+  const float vlRest = 1.0;
+  #endif
+  reflectedLight.directSpecular = mix(vlWas, reflectedLight.directSpecular, vlFire(pointLight.color) ? 0.0 : vlRest);      ${'' /* a fire sits deep in its forge: its glint lay on the wet paving as a red disc */}
   #else
   ${hit}
   #endif
@@ -353,6 +372,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   #ifdef VL_DAY
   vlSunny = (dot(vVlNormal, vlSunDir) > -0.25 ? vlShade(normalize(vVlNormal)) : 0.0)${o.parts ? '' : ' * smoothstep(-0.02, 0.10, dot(normalize(vVlNormal), vlSunDir) + (vlThin > 0.0 ? 1.0 : 0.0))'};
   directLight.color *= vlSun * vlSunny;
+  vlSunny *= smoothstep(0.05, 0.50, dot(normalize(vVlNormal), vlSunDir));      ${'' /* what is turned from it wants its fill, or the fill ends at a line down a sleeve */}
   #endif
   if (directLight.color != vec3(0.0)) { ${hit} }
 }
@@ -364,9 +384,31 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   float vlOpen = vVl.w / 255.0;                                      ${'' /* under a porch or an eave only what the stone round it gives back */}
   irradiance = (irradiance * vlRoom.x + mix(vlEarth, vlSky, 0.5 + 0.5 * vlN.y)) * mix(vlShut, vec3(1.0), smoothstep(0.0, 0.95, vlOpen));
   #ifdef VL_DAY
-  if (vVlPos.z > 31.2 || dot(vVlPos.xz, vVlPos.xz) > 380.0) irradiance += vlShaded(vlN, vlOpen);
+  if (dot(vVlPos.xz, vVlPos.xz) > 225.0 && !(vVlPos.z > 12.0 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y < 9.7)) irradiance += vlShaded(vlN, vlOpen);
   #else
+  #ifdef VL_PARTS
+  const float vlWall = 0.0;                                          ${'' /* people are seen */}
+  #else
+  float vlWall = vVlPos.z < 32.5 || distance(vVlPos.xz, VL_WELL.xz) < 6.5 ? 0.0 : 1.0 - smoothstep(0.35, 0.80, abs(vlN.y));      ${'' /* an upright face: a front, dark and blue between its lanterns, more so under what juts over it and at its foot */}
+  #endif
   irradiance *= vec3(0.40, 0.405, 0.46) * (0.80 + 0.35 * smoothstep(1.0, 8.0, vVlPos.y)) * (vVlPos.z < 32.5 ? 1.45 : 1.0);      ${'' /* the porch keeps more of it: its lamps are two */}
+  #ifdef VL_PARTS
+  const float vlDrift = 0.5;
+  #else
+  float vlDrift = vlWall > 0.0 ? vlN2(vec2(vVlPos.x + vVlPos.z, vVlPos.y * 1.3) * 0.62) : 0.5;
+  #endif
+  irradiance *= 1.0 + 0.75 * (1.0 - vlWall) * smoothstep(5.5, 8.5, vVlPos.y);      ${'' /* the roofs lie open to the whole sky */}
+  float vlHighUp = smoothstep(3.6, 5.2, vVlPos.y);                      ${'' /* the upper storeys stand out of the lanterns' reach, in the open: the moon has one side of them and the sky the other */}
+  irradiance *= mix(vec3(1.0), mix(vec3(0.44, 0.52, 0.72) * (0.70 + 0.30 * smoothstep(-0.3, 2.4, vVlPos.y)) * mix(0.55, 1.0, smoothstep(0.25, 0.80, vlOpen)), vec3(0.86, 0.97, 1.20) * mix(0.42, 1.0, smoothstep(0.12, 0.50, vlOpen)) * (abs(vVlPos.x) < 34.0 ? mix(0.50, 1.0, smoothstep(0.0, 2.0, 7.7 - vVlPos.y + 0.7 * (vlDrift - 0.5))) : 1.0) * (0.72 + 0.56 * vlDrift), vlHighUp), vlWall);      ${'' /* and dims slowly up to the eaves, into the corners and in clouds of its own */}
+  vlDusk = mix(vec3(0.5), mix(vec3(0.24, 0.27, 0.36), vec3(0.46, 0.50, 0.60), vlHighUp), vlWall);
+  #if defined(VL_OF_STONE)
+  vec2 vlRing = vVlPos.xz - VL_WELL.xz; float vlFar = length(vlRing);
+  if (vlFar < 6.4 && vVlPos.y < 5.0) {                                ${'' /* the fountain's lit water on its own stone: under the bowls, along the rim, and where the spouts fall on the steps */}
+    float vlIn = -dot(vlN.xz, vlRing) / max(vlFar, 0.1); float vlLow = max(-vlN.y, 0.0);
+    irradiance *= 1.5;
+    irradiance += vec3(0.09, 0.56, 0.62) * (vlFar < 3.4 ? 1.6 * vlLow + 0.9 * (1.0 - abs(vlN.y)) * smoothstep(2.6, 0.4, vlFar) : (vVlPos.y > 0.1 ? 1.9 * max(vlN.y, 0.0) + 1.6 * max(vlIn, 0.0) + 0.35 * smoothstep(0.0, 0.7, vVlPos.y) : 1.5 * max(vlN.y, 0.0) * exp(-(vlFar - 3.6) / 0.75) + 0.55 * (1.0 - abs(vlN.y)) * smoothstep(0.35, -0.35, vVlPos.y)));
+  }
+  #endif
   #endif
   #if defined(VL_DAY) && !defined(VL_PARTS)
   ${'' /* Under the Workshop's porch by day: the open side's sky, which leaves a shaft's flanks paler than its middle, and what the sunlit paving */}
@@ -382,8 +424,12 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   #ifndef VL_DAY
   ${'' /* The way line lights the stone it is let into, from the porch to the last of its nodes. */}
   if (vVlPos.z > 15.8 && vVlPos.y > -0.5 && vVlPos.y < (vVlPos.z < 32.5 ? 0.05 : -0.24)) { float vlD = vlWay(vVlPos.xz); irradiance += vec3(0.10, 0.62, 0.70) * (9.0 * exp(-vlD / 0.11) + 2.4 * exp(-vlD / 0.42)); }
+  if (vVlPos.x < -21.0 && vVlPos.x > -27.4 && vVlPos.y < 3.2 && vVlPos.z > 44.0 && vVlPos.z < 64.0) {      ${'' /* the candle on each of the tavern's tables: it lights the board, the cards and who holds them, and the board keeps it off the ground under it */}
+    vec3 vlTo = (vVlPos.z < 54.0 ? vec3(-23.32, 0.56, 47.1) : vec3(-23.57, 0.47, 60.25)) - vVlPos; float vlD2 = dot(vlTo, vlTo);
+    irradiance += vec3(1.0, 0.56, 0.24) * (1.5 * max(dot(vlN, vlTo) / sqrt(vlD2 + 1e-4), 0.0) / (0.05 + vlD2) * exp(-vlD2 / 3.0) * (vVlPos.y < 0.27 ? smoothstep(0.7, 1.5, length(vlTo.xz)) : 1.0));
+  }
   float vlMoon = dot(vlN, vlSunDir);
-  if (vlMoon > 0.0) reflectedLight.directDiffuse += 0.55 * vlSun * vlMoon * vlShade(vlN) * smoothstep(0.0, 0.10, dot(normalize(vVlNormal), vlSunDir)) * diffuseColor.rgb * RECIPROCAL_PI;
+  if (vlMoon > 0.0) reflectedLight.directDiffuse += mix(vec3(0.55), mix(vec3(0.20, 0.23, 0.30), vec3(0.62, 0.66, 0.78), vlHighUp), vlWall) * vlSun * vlMoon * vlShade(vlN) * smoothstep(0.0, 0.10, dot(normalize(vVlNormal), vlSunDir)) * diffuseColor.rgb * RECIPROCAL_PI;
   #endif
   #ifndef VL_PARTS
   #if defined(VL_DAY) && NUM_DIR_LIGHTS > 0
@@ -397,15 +443,16 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     vec3 vlR = reflect(vlTo, vlRn);
     bool vlFloor = vVlNormal.y > 0.7 && vVlPos.y < 1.2;
     if (vlFloor) vlR.y = abs(vlR.y);
-    float vlGraze = pow(1.0 - clamp(dot(-vlTo, vlRn), 0.0, 1.0), 5.0);
-    vec3 vlF = vlMetal.r > 0.0 ? vlMetal * (1.0 + 0.4 * vlGraze) : vec3((vlMirror > 0.8 ? 0.11 : 0.035) + 0.965 * vlGraze);
-    if (vlMirror * max(vlF.r, vlF.g) > 0.012) {
+    float vlGraze = pow(1.0 - clamp(dot(-vlTo, vlRn), 0.0, 1.0), 5.0) * (vlFloor ? 1.0 : 0.5);      ${'' /* round a pot's rim all of it was a line of white dots */}
+    vec3 vlF = vlMetal.r > 0.0 ? vlMetal * (1.0 + 0.4 * vlGraze) : vec3(mix(0.035, 0.11, smoothstep(0.35, 1.0, vlMirror)) + 0.965 * vlGraze);
+    float vlMuch = smoothstep(0.011, 0.024, vlMirror * max(vlF.r, vlF.g));      ${'' /* it comes in from nothing: begun at a step, a steep look at wet paving had a patch of sky with an outline */}
+    if (vlMuch > 0.0) {
       vec3 vlSee = vlShown(vVlPos, vlR, vlFloor);
       if (vlMetal.r > 0.0 && !vlCast) vlSee = mix(mix(vec3(0.17, 0.15, 0.13), vlSee, smoothstep(-0.15, 0.10, vlR.y)) * (1.0 - 0.55 * smoothstep(26.0, 30.0, abs(vVlPos.x))) * (1.0 - 0.70 * smoothstep(141.0, 149.0, vVlPos.z)),  vec3(0.24, 0.225, 0.20), 0.36);       ${'' /* rubbed, not a looking glass: a third of what it gives back is all that is round it at once */}
       #if VL_LAMPS > 0
-      if (vlFloor && !vlCast) vlSee += vlGlints(vVlPos, vlR) * (0.030 + 0.050 * vlN2(vVlPos.xz * vec2(6.0, 9.0) + vlR.xz * 5.0));      ${'' /* never a whole disc */}
+      if (vlFloor && !vlCast) vlSee += vlGlints(vVlPos, vlR) * (dot(vlTilt, vlTilt) > 0.0 ? min(0.30 + 24.0 * abs(vlTilt.z), 1.15) : 1.0) * (0.030 + 0.050 * vlN2(vVlPos.xz * vec2(6.0, 9.0) + vlR.xz * 5.0));      ${'' /* never a whole disc */}
       #endif
-      reflectedLight.indirectSpecular += vlSee * (vlMirror * vlF * vlAir[2].w);
+      reflectedLight.indirectSpecular += vlSee * (vlMuch * vlMirror * vlF * vlAir[2].w);
     }
   }
   #endif
@@ -421,7 +468,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   #endif
   #endif
 }`);
-    f = need(f, '#include <lights_fragment_maps>', cut ? 'iblIrradiance = getIBLIrradiance(normal) * vlRoom.y;' : '#include <lights_fragment_maps>\niblIrradiance *= vlRoom.y' + (day ? '' : ' * 0.5') + '; radiance *= mix(vlRoom.y, 1.0, 0.4);');
+    f = need(f, '#include <lights_fragment_maps>', cut ? 'iblIrradiance = getIBLIrradiance(normal) * vlRoom.y;' : '#include <lights_fragment_maps>\niblIrradiance *= vlRoom.y' + (day ? '' : ' * vlDusk') + '; radiance *= mix(vlRoom.y, 1.0, 0.4)' + (wet ? (sort === 'floor' ? ' * (vVlPos.z > 31.4 ? 0.10 : 1.0)' : ' * (vVlPos.z > 31.4 ? 0.5 : 1.0)') : '') + ';');      // the room's own lamps lay on the square's paving as an orange disc and a green one
     // A leaf has no highlight to speak of: what little it gives back of what is round it is taken from the light that falls on it.
     if (cut) f = need(f, '#include <lights_fragment_end>', 'reflectedLight.indirectDiffuse += (irradiance + iblIrradiance) * BRDF_Lambert(material.diffuseContribution) + iblIrradiance * RECIPROCAL_PI * 0.04 * mix(vlRoom.y, 1.0, 0.4) / vlRoom.y;');
     // By night what stands close to a lantern or a fire took more light than the screen has: gold went
