@@ -43,6 +43,7 @@ export function painter({ rig, palette, mode }) {
 
 // Where the piazza's things stand on its paving, seen from above: a map of their feet, soft at the edge, that the paving takes its contact shade from
 // (finish.js, 'slab'). A paving stone has no corners under a jar's foot to carry the shade itself.
+export const FOOT_MAP = true;                                         // false: no map is drawn and the paving has no contact shade
 export const FOOT = { x: -28.8, z: 28.0, across: 57.6, dots: 768, low: [-0.475, -0.35] };
 const feet = {};
 export function footing({ THREE }, mode) {
@@ -385,7 +386,7 @@ export function lays(ctx, model, paint, pile, apart) {
   const shop = () => Math.abs(M.elements[12]) > 27.5 && Math.abs(M.elements[12]) < 36 && M.elements[14] > 38 && M.elements[14] < 78;
   const open = (o, finish) => (finish === FINISH.slab ? { ...o, shade: Math.max(o.shade, 0.86), sky: shop() ? Math.min(o.sky, 0.25) : Math.max(o.sky, 0.8) } : o);
   const count = (uses) => uses.reduce((n, u) => n + u.geometry.attributes.position.count, 0);
-  const foot = model.children.some((o) => o.name.startsWith('fc-') || o.name === 'west' || o.name === 'east' || o.name.startsWith('west_') || o.name.startsWith('east_')) && paint.mode ? footing(ctx, paint.mode) : null;
+  const foot = FOOT_MAP && model.children.some((o) => o.name.startsWith('fc-') || o.name === 'west' || o.name === 'east' || o.name.startsWith('west_') || o.name.startsWith('east_')) && paint.mode ? footing(ctx, paint.mode) : null;
   if (foot) {
     model.updateMatrixWorld(true);
     for (const o of model.children) if (!/^(part|lay|fig|until)-|^(ground|line)$/.test(o.name)) o.traverse((m) => {
