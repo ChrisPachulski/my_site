@@ -45,10 +45,13 @@ export function painter({ rig, palette, mode }) {
 // (finish.js, 'slab'). A paving stone has no corners under a jar's foot to carry the shade itself.
 export const FOOT_MAP = true;                                         // false: no map is drawn and the paving has no contact shade
 export const FOOT = { x: -28.8, z: 28.0, across: 57.6, dots: 768, low: [-0.475, -0.35] };
+// The same of the street and its garden (districts/south.js), whose footways lie a kerb higher.
+export const STREET = { id: 'street', x: -31.0, z: 90.0, across: 62.0, dots: 768, low: [-0.475, -0.35], raised: (x) => (Math.abs(x) < 4.35 ? 0.14 : 0) };
 const feet = {};
-export function footing({ THREE }, mode) {
+export function footing({ THREE }, mode_, F = FOOT) {
+  const mode = F.id ? mode_ + '-' + F.id : mode_;
   if (!feet[mode]) {
-    const n = FOOT.dots;
+    const n = F.dots;
     const texture = new THREE.DataTexture(new Uint8Array(n * n), n, n, 1028);      // three's RedFormat
     Object.assign(texture, { magFilter: 1006, minFilter: 1006, needsUpdate: true });
     feet[mode] = { texture, raw: new Uint8Array(n * n) };
@@ -56,12 +59,12 @@ export function footing({ THREE }, mode) {
   return feet[mode];
 }
 const LIES = new Set(['slab', 'basalt', 'earth', 'hill', 'brass', 'inlay', 'seal', 'ware', 'straw', 'beam', 'water', 'paving', 'none', 'lamp', 'glow', 'flame', 'frond', 'sprig', 'needle', 'broad', 'blade', 'crown', 'blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]));      // flat on the ground, or no weight on it
-function treads(raw, geometry, matrix) {
+function treads(raw, geometry, matrix, F = FOOT) {
   const { position } = geometry.attributes;
   const { index } = geometry;
   const e = matrix.elements;
-  const n = FOOT.dots;
-  const per = n / FOOT.across;
+  const n = F.dots;
+  const per = n / F.across;
   const low = new Int32Array(position.count).fill(-1);
   let some = 0;
   for (let i = 0; i < position.count; i += 1) {
@@ -69,9 +72,10 @@ function treads(raw, geometry, matrix) {
     const y = position.getY(i);
     const z = position.getZ(i);
     const up = e[1] * x + e[5] * y + e[9] * z + e[13];
-    if (up < FOOT.low[0] || up > FOOT.low[1]) continue;
-    const s = Math.floor((e[0] * x + e[4] * y + e[8] * z + e[12] - FOOT.x) * per);
-    const t = Math.floor((e[2] * x + e[6] * y + e[10] * z + e[14] - FOOT.z) * per);
+    const lift = F.raised?.(e[0] * x + e[4] * y + e[8] * z + e[12]) ?? 0;
+    if (up - lift < F.low[0] || up - lift > F.low[1]) continue;
+    const s = Math.floor((e[0] * x + e[4] * y + e[8] * z + e[12] - F.x) * per);
+    const t = Math.floor((e[2] * x + e[6] * y + e[10] * z + e[14] - F.z) * per);
     if (s < 1 || t < 1 || s > n - 2 || t > n - 2) continue;
     low[i] = t * n + s;
     some += 1;
@@ -125,12 +129,138 @@ function rows(attribute, stepped) {
 
 // The town's index lists are stored as the steps between their numbers (export_site.py, STEPS), and all that stands still as rows() says:
 // turned back into numbers, once, in place. A figure's points are figures.js's.
+// A mesh the south's files hold without its corners' ways and with its points foretold (world-models/town/polish/south/__init__.py, foretold() and creased(),
+// which these two undo and match): each new corner is how far it lies from the parallelogram its neighbour makes, and which way it looks is worked out from the faces round it.
+const EDGE = Math.cos((68 * Math.PI) / 180);                          // faces that meet at more are an edge: a pot of eight sides is a round pot, and a block's bevel its soft edge
+const edges = { keys: new Float64Array(65536), over: new Uint16Array(65536) };
+function foretold(g) {
+  const step = g.userData.foretold;
+  const { position, color } = g.attributes;
+  const from = position.isInterleavedBufferAttribute ? position.data.array : position.array;
+  const wide = from.length / position.count;
+  const I = new Uint32Array(g.index.array);
+  const P = new Int32Array(position.count * 3);
+  const K = new Uint8Array(color.array);
+  const { keys, over } = edges;
+  keys.fill(-1);
+  const t = [0, 0, 0];
+  let fresh = 0;
+  for (let i = 0; i < I.length; i += 3) {
+    for (let k = 0; k < 3; k += 1) {
+      const v = fresh - I[i + k];
+      I[i + k] = v;
+      t[k] = v;
+      if (v < fresh) continue;
+      fresh += 1;
+      const near = k ? t[k - 1] : v - 1;
+      let d = -1;
+      if (k === 2) {
+        const h = ((t[1] * 40503 + t[0]) >>> 0) & 65535;
+        if (keys[h] === t[1] * 65536 + t[0]) d = over[h];
+      }
+      for (let c = 0; c < 3; c += 1) {
+        const u = from[v * wide + c] & 0xffff;
+        P[v * 3 + c] = ((((u & 1) ? -((u + 1) >> 1) : u >> 1) + (near < 0 ? 0 : d < 0 ? P[near * 3 + c] : P[t[0] * 3 + c] + P[t[1] * 3 + c] - P[d * 3 + c])) << 16) >> 16;
+      }
+      if (near >= 0) for (let c = 0; c < 4; c += 1) K[v * 4 + c] += K[near * 4 + c];
+    }
+    for (let k = 0; k < 3; k += 1) {
+      const a = t[k];
+      const b = t[(k + 1) % 3];
+      const h = ((a * 40503 + b) >>> 0) & 65535;
+      keys[h] = a * 65536 + b;
+      over[h] = t[(k + 2) % 3];
+    }
+  }
+  const Attribute = g.index.constructor;
+  const made = creased(P, K, I);
+  g.setAttribute('position', new Attribute(Int16Array.from(made.P, (v) => v * step), 3, true));
+  g.setAttribute('normal', new Attribute(made.N, 3, true));
+  g.setAttribute('color', new Attribute(made.K, 4, true));
+  g.setIndex(new Attribute(made.P.length / 3 > 65535 ? made.I : new Uint16Array(made.I), 1));
+}
+function creased(P, K, I) {
+  const n = I.length;
+  const places = new Map();
+  const place = new Uint32Array(P.length / 3);
+  for (let v = 0; v < place.length; v += 1) {
+    const key = ((P[v * 3] + 32768) * 65536 + P[v * 3 + 1] + 32768) * 65536 + P[v * 3 + 2] + 32768;
+    let at = places.get(key);
+    if (at === undefined) places.set(key, at = places.size);
+    place[v] = at;
+  }
+  const F = new Float32Array(n);                                      // each face's way
+  const W = new Float32Array(n);                                      // each corner's weight: the face's size by how wide it opens there
+  const first = new Int32Array(places.size).fill(-1);
+  const next = new Int32Array(n);
+  const e = new Float64Array(9);
+  for (let i = 0; i < n; i += 3) {
+    for (let k = 0; k < 3; k += 1) for (let c = 0; c < 3; c += 1) e[k * 3 + c] = P[I[i + ((k + 1) % 3)] * 3 + c] - P[I[i + k] * 3 + c];
+    const x = e[1] * e[5] - e[2] * e[4];
+    const y = e[2] * e[3] - e[0] * e[5];
+    const z = e[0] * e[4] - e[1] * e[3];
+    const size = Math.hypot(x, y, z) || 1e-9;
+    F[i] = x / size;
+    F[i + 1] = y / size;
+    F[i + 2] = z / size;
+    for (let k = 0; k < 3; k += 1) {
+      const a = k * 3;
+      const b = ((k + 2) % 3) * 3;
+      const long = Math.hypot(e[a], e[a + 1], e[a + 2]) * Math.hypot(e[b], e[b + 1], e[b + 2]) || 1e-9;
+      W[i + k] = size * Math.acos(Math.max(-1, Math.min(1, -(e[a] * e[b] + e[a + 1] * e[b + 1] + e[a + 2] * e[b + 2]) / long)));
+      const at = place[I[i + k]];
+      next[i + k] = first[at];
+      first[at] = i + k;
+    }
+  }
+  const out = { P: [], N: [], K: [], I: new Uint32Array(n) };
+  const same = new Int32Array(place.length).fill(-1);                 // the corners made of a corner of the file, each to the next
+  const later = [];
+  for (let i = 0; i < n; i += 1) {
+    const f = i - (i % 3);
+    let x = 0;
+    let y = 0;
+    let z = 0;
+    for (let o = first[place[I[i]]]; o >= 0; o = next[o]) {
+      const h = o - (o % 3);
+      if (h !== f && F[f] * F[h] + F[f + 1] * F[h + 1] + F[f + 2] * F[h + 2] <= EDGE) continue;
+      x += F[h] * W[o];
+      y += F[h + 1] * W[o];
+      z += F[h + 2] * W[o];
+    }
+    const by = 126 / (Math.hypot(x, y, z) || 1);
+    x = Math.round(x * by);
+    y = Math.round(y * by);
+    z = Math.round(z * by);
+    const v = I[i];
+    let at = same[v];
+    while (at >= 0 && (out.N[at * 3] !== x || out.N[at * 3 + 1] !== y || out.N[at * 3 + 2] !== z)) at = later[at];
+    if (at < 0) {
+      at = later.length;
+      later.push(same[v]);
+      same[v] = at;
+      out.P.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
+      out.N.push(x, y, z);
+      out.K.push(K[v * 4], K[v * 4 + 1], K[v * 4 + 2], K[v * 4 + 3]);
+    }
+    out.I[i] = at;
+  }
+  return { P: out.P, N: Int8Array.from(out.N), K: Uint8Array.from(out.K), I: out.I };
+}
+
 export function unstep(model) {
   if (model.userData.whole) return;
   model.userData.whole = true;
   const { planes } = model.userData;
   const done = new Set();
   model.traverse((o) => {
+    if (o.geometry?.userData.foretold) {
+      if (done.has(o.geometry)) return;
+      done.add(o.geometry);
+      for (const list of [...Object.values(o.geometry.attributes), o.geometry.index]) rows(list, false);
+      foretold(o.geometry);
+      return;
+    }
     if (planes && o.geometry && !o.geometry.userData.grain) {
       for (const [name, attribute] of Object.entries(o.geometry.attributes)) if (!done.has(attribute)) {
         done.add(attribute);
@@ -407,6 +537,28 @@ export function lays(ctx, model, paint, pile, apart) {
       }
     }
     soften(foot);
+  }
+  const street = FOOT_MAP && paint.mode && model.children.some((o) => o.name === 'street') ? footing(ctx, paint.mode, STREET) : null;
+  if (street) {
+    const top = STREET.low[1] + 0.14;
+    model.updateMatrixWorld(true);
+    for (const o of model.children) if (!/^(part|lay|fig|until)-|^(ground|line|verge)$/.test(o.name)) o.traverse((m) => {
+      if (!m.isMesh || !m.geometry.index || LIES.has(paint(m.material.name).finish)) return;
+      m.geometry.computeBoundingBox();
+      if (m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld).min.y < top) treads(street.raw, m.geometry, m.matrixWorld, STREET);
+    });
+    for (const { mesh, uses } of of.values()) {
+      if (mesh.userData.sown === true) continue;
+      mesh.geometry.computeBoundingSphere();
+      const { center, radius } = mesh.geometry.boundingSphere;
+      for (const u of uses) if (!LIES.has(paint(u.material.name).finish)) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) {
+        at.multiplyMatrices(read(u.geometry.attributes, i), mesh.matrixWorld);
+        const r = radius * at.getMaxScaleOnAxis();
+        const y = at.elements[1] * center.x + at.elements[5] * center.y + at.elements[9] * center.z + at.elements[13];
+        if (r > 0.045 && y - r < top && y + r > STREET.low[0]) treads(street.raw, mesh.geometry, at, STREET);
+      }
+    }
+    soften(street);
   }
   for (const { mesh, uses } of of.values()) {
     mesh.updateMatrixWorld(true);
