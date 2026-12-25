@@ -209,7 +209,7 @@ def portrait(kind, turn=0.0, tris=2100):
     return skin, foot
 
 
-def river(tris=9000):
+def river(tris=7000):
     """The mouth's face by day: an old river god in relief, hair and beard in waves out of the disc he is cut on. Its ground is z = 0, life size."""
     face = human(age=70, wide=1.06, brow=1.5, nose=1.25, jaw=1.05, hair='none', seed=9)
     r, waves = np.random.default_rng(77), []
@@ -233,12 +233,12 @@ def river(tris=9000):
 
 def grounded(f, tris):
     """A relief on the round ground it is cut from, 0.166 across at life size, one with it: no gap behind a lock's tip."""
-    ground = S.within(S.ell((0, 0.004, -0.010), (0.180, 0.180, 0.0145)), S.slab((-0.3, -0.3, -0.012), (0.3, 0.3, 0.3)))
+    ground = S.within(S.ell((0, 0, -0.012), (0.1535, 0.1535, 0.0165)), S.slab((-0.3, -0.3, -0.012), (0.3, 0.3, 0.3)))
     f = S.within(S.blend(0.0045, ground, f), S.slab((-0.3, -0.3, -0.012), (0.3, 0.3, 0.3)))
     return cut(f, 0.0030, tris, lambda P: near_face(P) * 0.7 + 0.25 * (np.hypot(P[:, 0], P[:, 1]) < 0.15))
 
 
-def maned(kind='bear', tris=8600):
+def maned(kind='bear', tris=6600):
     """After hours: one of the folk's, its mane in locks out of the disc."""
     face, ruff, r = beast(kind), [], np.random.default_rng(78)
     for ring, (n, r0, r1, lift) in enumerate(((21, 0.074, 0.114, 0.020), (21, 0.090, 0.140, 0.006))):

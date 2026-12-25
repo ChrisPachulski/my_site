@@ -175,7 +175,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
       for (let i = 0; i < position.count; i += 1) {
         v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
         n.fromBufferAttribute(normal, i).transformDirection(o.matrixWorld);
-        if (o.userData.paint === 'stone-iron') v[off] += plan.door.out[off === 'x' ? 0 : 1] * 0.007;      // straps and plates lie millimetres off the boards, which is less than the file's step
+        if (o.userData.paint === 'stone-iron' || o.userData.paint === 'stone-gold') v[off] += plan.door.out[off === 'x' ? 0 : 1] * 0.007;      // straps and plates lie millimetres off the boards, which is less than the file's step
         P.push(v.x, v.y, v.z);
         N.push(n.x, n.y, n.z);
         U.push(1 + v.y - ground, 1 + Math.abs(v[along] - from0) + 0.4 * Math.abs(v[off]));

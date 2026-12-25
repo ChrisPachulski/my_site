@@ -76,7 +76,7 @@ def fabric():
     for k in range(13):
         z = Z0 + 0.27 + 0.54 * k
         x1 = a - 0.10 if c - 0.1 < z < d + 0.1 else X1
-        room.add('oak', block(X0, x1, CEIL - 0.15, CEIL, z - 0.055, z + 0.055, bevel=0), grain='x', dice=0.62, only=[(0, -1, 0), (0, 0, 1), (0, 0, -1)])
+        room.add('oakdark', block(X0, x1, CEIL - 0.15, CEIL, z - 0.055, z + 0.055, bevel=0), grain='x', dice=0.8, only=[(0, -1, 0), (0, 0, 1), (0, 0, -1)])
     for x in (29.35, a - 0.10):
         room.add('oak', block(x - 0.13, x + 0.13, CEIL - 0.42, CEIL - 0.15, Z0, Z1, bevel=0.018), grain='z', dice=0.8)
         for s, z in ((-1, Z0), (1, Z1)):                            # a carved bracket under each end
@@ -160,18 +160,11 @@ def engine():
     y = hi + 0.17
     room.add('walnut', prism([(-1.40, y), (1.40, y), (1.40, y + 0.06), (0.62, y + 0.22), (0.50, y + 0.62), (-0.50, y + 0.62), (-0.62, y + 0.22), (-1.40, y + 0.06)], 0.72, zb + 0.08, 'z', 0.012), E, grain='x', dice=0.35)
     zf_ = zb + 0.08
-    for s in (-1, 1):                                               # inlaid: a red panel in gilt either side of the dial, a spray of bay in it, a gilt line along its slopes
+    for s in (-1, 1):                                               # inlaid: a red panel in gilt either side of the dial, a gilt line along its slopes
         inner = [(s * 0.72, y + 0.075), (s * 1.22, y + 0.075), (s * 1.22, y + 0.088), (s * 0.72, y + 0.180)]
         room.add('porphyry', prism(inner if s > 0 else inner[::-1], zf_ - 0.004, zf_ + 0.004, 'z'), E, only=[tuple(E[:3, 2])], tone=0.4)
         room.add('gilt', tube([(*p, zf_ + 0.004) for p in inner + inner[:1]], 0.0065, 6), E)
         room.add('gilt', tube([(s * u, y + v, zf_ + 0.006) for u, v in ((1.385, 0.045), (0.605, 0.205), (0.488, 0.600))], 0.010, 7), E)
-        for j in range(7):
-            x = s * (0.77 + 0.056 * j)
-            for up in (-1, 1):
-                leaf_ = faces.leaf(np.array([x, y + 0.112 + 0.004 * (3 - j) , zf_ + 0.006]), np.array([-s * 0.80, up * 0.60, 0.0]), np.array([up * 0.60, s * 0.80, 0.0]), np.array([0.0, 0.0, 1.0]), 0.046, 0.0100)
-                for one, two in leaf_:
-                    room.add('gilt', strip(one, two, lambda m: (0, 0, 1)), E)
-    room.add('gilt', [ball(0.0115, (-1.33 + 2.66 * k / 44, y1 + 0.020, d + 0.052), 0, (1, 1, 0.7)) for k in range(45)], E)      # a row of beads along the counter
     M = E @ shift(0, y + 0.42, zb + 0.13)
     room.pivot('dial', M[:3, 3])
     room.add('gilt', gear(0.40, 48, 0.035, 12, 0.22), M, to='dial')
@@ -279,11 +272,10 @@ def desk():
     # The mouth: a disc of marble in the wall, an old god's face by day, after hours the folk's; its mouth is a slot into the pipe.
     M = T @ shift(0, 1.52, 0.0)
     r = 0.44
-    room.add('statuary', geo(turn(lathe([(r - 0.13, 0.030), (r - 0.085, 0.045), (r - 0.07, 0.07), (r - 0.02, 0.085), (r, 0.06), (r, 0.0)], 56), 'x', 90)), M, tone=0.5)
+    room.add('statuary', geo(turn(lathe([(r - 0.096, 0.0), (r - 0.096, 0.034), (r - 0.085, 0.045), (r - 0.07, 0.07), (r - 0.02, 0.085), (r, 0.06), (r, 0.0)], 56), 'x', 90)), M, tone=0.5)
     room.add('gilt', loft([[((r + o) * math.cos(a), (r + o) * math.sin(a), z) for o, z in ((0.0, 0.0), (0.0, 0.05), (0.022, 0.045), (0.034, 0.0))] for a in (TAU * k / 56 for k in range(56))], loop=True), M)
     size = 2.30
-    room.add('statuary', geo(turn(lathe([(0, 0.036), (r - 0.09, 0.036), (r - 0.09, 0.0)], 32), 'x', 90)), M, tone=0.3)      # behind it, where its edge is thin
-    room.add('statuary', faces.river() if DAY else faces.maned('bear'), M @ shift(0, 0.012 if DAY else -0.010, 0.050) @ np.diag([size, size, size * 0.92, 1.0]), tone=0.5)
+    room.add('statuary', faces.river() if DAY else faces.maned('bear'), M @ shift(0, 0, 0.050) @ np.diag([size, size, size * 0.92, 1.0]), tone=0.5)
     # The slot under the chin, a bronze lip round it, and a tray for what comes back.
     room.add('bronze', [block(-0.24, 0.24, 1.01, 1.032, 0.0, 0.13, bevel=0.005), block(-0.24, 0.24, 1.062, 1.085, 0.0, 0.13, bevel=0.005), block(-0.24, -0.21, 1.032, 1.062, 0.0, 0.13, bevel=0.004), block(0.21, 0.24, 1.032, 1.062, 0.0, 0.13, bevel=0.004)], T)
     room.add('soot', block(-0.21, 0.21, 1.032, 1.062, 0.0, 0.02, bevel=0), T)
@@ -342,7 +334,7 @@ def ledgers():
                 if rolls:
                     r = 0.027 + 0.006 * q.random()
                     for a, b in ((0, 0), (0.5, 1)) if q.random() < 0.75 else ((0, 0),):
-                        end_ = lathe([(0, -0.006), (r * 0.30, -0.010), (r * 0.62, 0.001), (r * 0.94, 0.0), (r, -0.006), (r, -0.12)], 10)
+                        end_ = lathe([(0, -0.006), (r * 0.30, -0.010), (r * 0.62, 0.001), (r, -0.003), (r, -0.12)], 9)
                         room.add('parch', geo(turn(end_, 'x', 90)), M @ shift(x + r + 2 * r * a, y + 0.018 + r + 1.74 * r * b, d - 0.03 - 0.05 * q.random()), tone=0.2 + 0.7 * q.random())
                     x += 2.05 * r
                 else:
@@ -354,9 +346,9 @@ def ledgers():
                     back = [(0.0, zf), (t * 0.16, zf + 0.007), (t * 0.5, zf + 0.011), (t * 0.84, zf + 0.007), (t, zf)]
                     room.add(skin, prism([(0.0, 0.06), *back, (t, 0.06)], 0, hh, 'y'), K, grain='y', only=[tuple(M[:3, 2]), tuple(M[:3, 1]), tuple(M[:3, 0]), tuple(-M[:3, 0])])
                     title = q.random()
-                    for v in (0.045, hh * 0.5, hh - 0.05) if title < 0.6 else ():
+                    for v in (0.045, hh - 0.05) if title < 0.45 else ():
                         room.add('gilt', strip([(u, v, z + 0.0012) for u, z in back], [(u, v + 0.007, z + 0.0012) for u, z in back], lambda m: (0, 0, 1)), K)
-                    if title < 0.35:
+                    if title < 0.28:
                         room.add('gilt', strip([(u, hh * 0.62, z + 0.0012) for u, z in back[1:-1]], [(u, hh * 0.62 + 0.032, z + 0.0012) for u, z in back[1:-1]], lambda m: (0, 0, 1)), K)
                     x += t + 0.004 + (0.02 if lean else 0)
                 if q.random() < 0.05:
@@ -377,7 +369,7 @@ def chest():
     room.add('soot', block(-0.008, 0.008, h - 0.12, h - 0.075, d + 0.029, d + 0.0315, bevel=0), M)
     room.add('oakdark', [ball(0.045, (sx * (w - 0.08), 0.035, z), 1, (1, 0.8, 1)) for sx in (-1, 1) for z in (0.14, d - 0.08)], M)
     if not DAY:                                                     # after hours somebody sleeps on it
-        hide, horns, eyes = coiled(4200)
+        hide, horns, eyes = coiled(2750)
         L = M @ shift(-0.02, h + 0.155, 0.37) @ np.diag([1.75, 1.75, 1.45, 1.0])
         room.add('scale', hide, L)
         room.add('horn', horns, L)

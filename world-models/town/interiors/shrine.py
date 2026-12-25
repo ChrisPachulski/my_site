@@ -327,7 +327,7 @@ def tree():
         pts = [(CX + (0.05 + (0.07 + long) * u) * math.cos(a) + 0.030 * math.sin(6 * u + k), 0.957 + 0.125 * (1 - u) ** 2.6, back - 0.10 - (0.02 + 0.60 * long * u) * math.sin(a)) for u in np.linspace(0, 1, 9)]
         trunk.append(S.path(pts, [0.044 * (1 - u) ** 0.8 + 0.006 for u in np.linspace(0, 1, 9)]))
     solid = S.within(S.blend(0.026, *trunk), S.slab((CX - 1.0, 0.951, back - 0.9), (CX + 1.0, 2.6, back + 0.4)))
-    room.add('bronze', faces.cut(solid, 0.0085, 2500), tone=0.4)
+    room.add('bronze', faces.cut(solid, 0.0085, 2900 if DAY else 2500), tone=0.4)
     # The leaves' places: the site hangs glass there. 162 with an origin, the four at the root, and one lead at the edge.
     flat = []
     for i, p, a in spots:
@@ -431,7 +431,7 @@ def flame():
     room.add('bronze', lathe([(0, 0.70), (0.10, 0.70), (0.13, 0.715), (0.25, 0.765), (0.315, 0.83), (0.345, 0.845), (0.350, 0.862), (0.330, 0.868), (0.300, 0.830)], 32), M)
     room.add('gilt', [ball(0.0125, (0.346 * math.cos(a), 0.853, 0.346 * math.sin(a)), 0) for a in (TAU * k / 20 for k in range(20))], M)
     q = rng('coals')
-    room.add('ash', lathe([(0, 0.842), (0.20, 0.838), (0.292, 0.835)], 28), M)
+    room.add('coal', lathe([(0, 0.852), (0.12, 0.850), (0.22, 0.845), (0.322, 0.846)], 28), M)
     for k in range(34):
         a, d = q.random() * TAU, 0.27 * math.sqrt(q.random())
         bm = ball(0.028 + 0.018 * q.random(), (0, 0, 0), 0)
@@ -461,9 +461,9 @@ def bust(M, k):
 def mask(M, k):
     """By day: a face in wax, taken from the dead, on its dark board, a gilt wreath on its hair."""
     F = M @ shift(0, 0.50, 0.0) @ np.diag([1.86, 1.86, 1.86, 1.0])
-    room.add('wax', faces.mask(k, 1800), F, tone=0.30 + 0.12 * k)
+    room.add('imago', faces.mask(k, 2250), F, tone=0.30 + 0.12 * k)
     a_, b_, cy = 0.31, 0.385, 0.50
-    room.add('marble', prism([(a_ * math.cos(a), cy + b_ * math.sin(a)) for a in (TAU * i / 32 for i in range(32))], -0.035, -0.010, 'z', 0), M, tone=0.3, dice=0.2, only=[tuple(M[:3, 2])])
+    room.add('verde', prism([(a_ * math.cos(a), cy + b_ * math.sin(a)) for a in (TAU * i / 32 for i in range(32))], -0.035, -0.010, 'z', 0), M, tone=0.3, dice=0.2, only=[tuple(M[:3, 2])])
     room.add('gilt', loft([[((a_ + o) * math.cos(a), cy + (b_ + o) * math.sin(a), z) for o, z in ((-0.014, -0.012), (0.000, 0.008), (0.018, -0.030))] for a in (TAU * i / 36 for i in range(36))], loop=True), M)
 
     def add(c, along, wide, out):

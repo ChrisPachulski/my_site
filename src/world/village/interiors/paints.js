@@ -50,5 +50,6 @@ export const PAINTS = {
   walnut: ['#7a4a2a', '#604038', 0.40, 'joinery'],                   // furniture: planed, and waxed for years
   walnutdark: ['#452a1b', '#3a292a', 0.46, 'joinery'],
   statuary: ['#cdbfa8', '#8d84a2', 0.50, 'carved'],                   // a portrait's marble: close-grained, rubbed smooth
+  imago: ['#dcc9a2', '#a8957c', 0.62, 'carved'],                     // an old mask's wax, gone pale and dull
   deal: ['#8a6038', '#70503a', 0.74, 'joinery'],                     // a work table's: scrubbed, and never waxed
 };

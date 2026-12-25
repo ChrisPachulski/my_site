@@ -152,14 +152,14 @@ void main() {
     float crack = smoothstep(0.80, 0.86, noise(vec2(g.x * 0.55, g.y * 26.0) + seed * 13.0)); crack *= close; col *= 1.0 - 0.72 * crack; h += 0.0022 * ring + 0.0010 * fine + 0.004 * wd - 0.003 * crack;
     col = mix(col, col * vec3(0.50, 0.44, 0.40), smoothstep(0.52, 0.80, grime) * 0.7);
     col = mix(col, col * 1.75 + 0.02, edge * (0.45 + 0.55 * noise(s * 9.0 + seed * 5.0))); rough = mix(rough + 0.12 * grime, rough * 0.62, edge); coat = 0.30;
-    if (kind == ${KIND.joinery}) { h *= 0.16; coat = 0.85; col *= 0.80 + 0.42 * fbm(vec2(g.x * 1.1, g.y * 2.6) + seed * 11.0); } else
+    if (kind == ${KIND.joinery}) { h = 0.0; coat = 0.85; col *= 0.80 + 0.42 * fbm(vec2(g.x * 1.1, g.y * 2.6) + seed * 11.0); } else
     col = mix(col, vec3(0.03, 0.025, 0.022), 0.6 * soot * smoothstep(1.9, 3.4, p.y));
   } else if (kind == ${KIND.forged}) {
     float dent = noise(s * 34.0 + seed * 9.0) * 0.6 + noise(s * 71.0) * 0.4; h = (0.0007 * dent + 0.001 * gb.b) * (1.0 - smoothstep(0.0012, 0.005, px));
     float rust = smoothstep(0.52, 0.80, fbm(s * 5.0 + seed * 21.0)); col = mix(col, vec3(0.20, 0.085, 0.040), rust * 0.62 * (1.0 - edge)); metal *= 1.0 - 0.75 * rust; rough = mix(rough, 0.85, rust * 0.8) + 0.12 * (dent - 0.5);
     col = mix(col, vec3(0.62, 0.60, 0.58), edge * 0.85); metal = mix(metal, 0.95, edge); rough = mix(rough, 0.26, edge);
   } else if (kind == ${KIND.polished}) {
-    float pat = smoothstep(0.50, 0.78, fbm(s * 4.2 + seed * 17.0)) * (1.0 - edge); col = mix(col * (0.85 + 0.3 * grime), PATINA, pat * 0.55); metal *= 1.0 - 0.7 * pat; rough = mix(rough + 0.08 * noise(s * 40.0), 0.72, pat * 0.8); col = mix(col, col * 1.35, edge);
+    float pat = smoothstep(0.50, 0.78, fbm(s * 4.2 + seed * 17.0)) * (1.0 - edge); col = mix(col * (0.85 + 0.3 * grime), PATINA, pat * 0.55); metal *= 1.0 - 0.7 * pat; rough = mix(rough + 0.08 * fbm(s * 7.0), 0.72, pat * 0.8); col = mix(col, col * 1.35, edge);
   } else if (kind == ${KIND.clay}) {
     float turn_ = sin(s.y * 260.0 + 3.0 * noise(s * 6.0)) * (1.0 - smoothstep(0.002, 0.010, px)); col *= (0.80 + 0.36 * grime) * (1.0 + 0.9 * ga.r) * (1.0 + 0.03 * turn_); h = 0.0006 * turn_ + 0.004 * ga.r; col = mix(col, col * 1.3, edge * 0.7);
     col = mix(col, vec3(0.05), 0.55 * smoothstep(0.62, 0.85, fbm(s * 3.0 + seed * 40.0)));

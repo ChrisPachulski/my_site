@@ -243,8 +243,8 @@ void main() {
 
   // ---- the air ----
 
-  const beam = day ? shaft(ctx, { corner: [31.95, 6.35 + G, 57.35], u: [2.2, 0, 0], v: [0, 0, 2.3], way: [-0.167, -0.872, -0.46], long: 6.6, tint: [1.0, 0.92, 0.76], strength: 0.15 })
-    : shaft(ctx, { corner: [31.95, 6.35 + G, 57.35], u: [2.2, 0, 0], v: [0, 0, 2.3], way: [0.0, -1, 0], long: 5.5, tint: [0.46, 0.50, 1.0], strength: 0.045 });
+  const beam = day ? shaft(ctx, { corner: [32.55, 6.35 + G, 57.35], u: [1.7, 0, 0], v: [0, 0, 2.3], way: [-0.167, -0.872, -0.46], long: 6.6, tint: [1.0, 0.92, 0.76], strength: 0.15 })
+    : shaft(ctx, { corner: [32.55, 6.35 + G, 57.35], u: [1.7, 0, 0], v: [0, 0, 2.3], way: [0.0, -1, 0], long: 5.5, tint: [0.46, 0.50, 1.0], strength: 0.045 });
   const breath = steam(ctx, 14, { size: 0.16, life: 2.6, tint: day ? [0.86, 0.84, 0.80] : [0.66, 0.60, 0.88], strength: day ? 0.03 : 0.06 });
   const lamps = wicks(ctx, spots.flames, G);
   group.add(bead, wash, digits, beam.mesh, breath.mesh, lamps.mesh);

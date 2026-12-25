@@ -14,12 +14,12 @@ export const LOOK = {
   day: {
     tint: [['#ff9a4c', 1], ['#fff1d6', 1], ['#c9daf2', 1]], gain: [2.0, 1.9, 1.7],
     sources: [{ at: [16, 1.2, 91.75], size: 0.4, tint: ['#ff9a4c', 1] }, { at: [16.4, 6.2, 95.3], size: 0.6, tint: ['#fff1d6', 1] }, { at: [16, 2.2, 88.9], size: 1.3, tint: ['#c9daf2', 1] }],
-    leaf: 0.42, ambient: ['#a89684', 0.095], fire: [16, 1.1, 91.75, 0.4], hearth: false, outside: ['#dfe6ee', 1.5], louvre: [16, 5.9, 94.9, 5], dado: ['#7c2f20', 1], band: ['#3a1d18', 1], tub: [16, 91.75], shown: 1, deeper: 0.25,
+    leaf: 0.24, ambient: ['#a89684', 0.095], fire: [16, 1.1, 91.75, 0.4], hearth: false, outside: ['#dfe6ee', 1.5], louvre: [16, 5.9, 94.9, 5], dado: ['#7c2f20', 1], band: ['#3a1d18', 1], tub: [16, 91.75], shown: 1, deeper: 0.25,
   },
   night: {
     tint: [['#ff9440', 1], ['#8f9cf0', 1], ['#7a78e0', 1]], gain: [2.6, 2.2, 1.6],
     sources: [{ at: [16, 1.2, 91.75], size: 0.4, tint: ['#ff9440', 1] }, { at: [14.0, 7.0, 96.2], size: 0.5, tint: ['#8f9cf0', 1] }, { at: [16, 2.2, 88.9], size: 1.3, tint: ['#7a78e0', 1] }, { at: [14.05, 2.85, 91.55], size: 0.2, tint: ['#ffb060', 1], strength: 0.35 }, { at: [17.95, 2.85, 91.55], size: 0.2, tint: ['#ffb060', 1], strength: 0.35 }],
-    leaf: 0.30, ambient: ['#6a5a90', 0.085], fire: [16, 1.1, 91.75, 0.4], hearth: false, outside: ['#5a56a8', 0.9], louvre: [16, 5.9, 94.9, 1.2], dado: ['#3c2440', 1], band: ['#c08a3e', 1], tub: [16, 91.75], shown: 1, deeper: 0.25,
+    leaf: 0.20, ambient: ['#6a5a90', 0.085], fire: [16, 1.1, 91.75, 0.4], hearth: false, outside: ['#5a56a8', 0.9], louvre: [16, 5.9, 94.9, 1.2], dado: ['#3c2440', 1], band: ['#c08a3e', 1], tub: [16, 91.75], shown: 1, deeper: 0.25,
   },
 };
 
