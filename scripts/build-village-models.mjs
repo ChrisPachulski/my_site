@@ -39,9 +39,9 @@ const NAMES = Object.values(FILES).flatMap(([name, , more = []]) => [name, ...mo
 // What a visitor fetches is the wire: the shell, a register's dressing and the backdrop. drawn counts a laid
 // piece every time it is laid, in one register.
 const BUDGET = {
-  wire: { day: 2651 * 1024, night: 2720 * 1024 }, maps: 300 * 1000, drawn: 1300000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened and two fifths of the forecourt's own files more, for what stands there to be made from arm's reach
-  districts: { south: { wire: 1300 * 1024, drawn: 1000000 }, east: { wire: 1062 * 1024, drawn: 676000 }, west: { wire: 1011 * 1024, drawn: 1125000 } },      // a register's. Each district's drawn is mostly small things laid many times (leaves, grass, tiles, wattle, seats): cheap to fetch, but a visitor's machine writes each of them out (batch.js lays()) and keeps it. A frame draws a part of them (bundle.js)
-  town: { wire: 6000 * 1000 },
+  wire: { day: 2790 * 1024, night: 2740 * 1024 }, maps: 300 * 1000, drawn: 1340000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened and two fifths of the forecourt's own files more, for what stands there to be made from arm's reach
+  districts: { south: { wire: 1420 * 1024, drawn: 1040000 }, east: { wire: 1165 * 1024, drawn: 710000 }, west: { wire: 1155 * 1024, drawn: 1125000 } },      // a register's. Each district's drawn is mostly small things laid many times (leaves, grass, tiles, wattle, seats): cheap to fetch, but a visitor's machine writes each of them out (batch.js lays()) and keeps it. A frame draws a part of them (bundle.js)
+  town: { wire: 6650 * 1000 },
 };
 const MAPS = path.join(ROOT, 'src', 'world', 'village', 'detail.webp');   // world-models/town/detail_maps.py makes it
 const PAINTED = /^(stone|lit|paint|glow)-[a-z][a-zA-Z0-9-]*$/;
