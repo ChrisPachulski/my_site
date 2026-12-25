@@ -4,7 +4,7 @@
 //
 //   node scripts/measure-interior.mjs [--url http://localhost:5261/] [--id smithy] [--mode day|night] [--runs 1] [--warm]
 //
-// Prints, a run: the longest wait between two frames from the first request for the inside on, how many were over 50 ms and over 100 ms and what they
+// Prints, a run: how long after the first request its door begins to open, the longest wait between two frames from the first request for the inside on, how many were over 50 ms and over 100 ms and what they
 // come to, and the page's longest task. A frame's wait on a loaded machine is longer: the load average is beside it. --warm: shaders as they are kept.
 import { chromium } from '@playwright/test';
 import { loadavg } from 'node:os';
@@ -48,13 +48,13 @@ for (let run = 0; run < Number(flag('runs', 1)); run += 1) for (const mode of MO
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
     if (!args.includes('--warm')) await page.addInitScript(salt, Math.floor(Math.random() * 1e9) + 1e6);
-    await page.addInitScript((theme) => {
+    await page.addInitScript(([theme, id]) => {
       localStorage.setItem('display-mode', theme);
       const m = (window.__in = { frames: [], tasks: [] });
-      const next = (t) => { m.frames.push(t); requestAnimationFrame(next); };
+      const next = (t) => { m.frames.push(t); if (!m.open && window.__village?.probe().interiors?.[id]?.open > 0) m.open = t; requestAnimationFrame(next); };
       requestAnimationFrame(next);
       new PerformanceObserver((list) => { for (const e of list.getEntries()) m.tasks.push([e.startTime, e.duration]); }).observe({ entryTypes: ['longtask'] });
-    }, mode === 'day' ? 'office-hours' : 'after-hours');
+    }, [mode === 'day' ? 'office-hours' : 'after-hours', plan.id]);
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('html[data-world="live"]', { timeout: 240000 });
     await page.locator('.walk-enter').click();
@@ -76,10 +76,10 @@ for (let run = 0; run < Number(flag('runs', 1)); run += 1) for (const mode of MO
     await page.waitForFunction((id) => window.__village.probe().interiors[id].open === 1, plan.id, { timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(2000);
     const since = (await began) ?? from;
-    const got = await page.evaluate((s) => ({ frames: window.__in.frames.filter((t) => t >= s), tasks: window.__in.tasks.filter(([t]) => t >= s - 50).map(([, d]) => d), state: window.__village.probe().interiors }), since);
+    const got = await page.evaluate((s) => ({ frames: window.__in.frames.filter((t) => t >= s), tasks: window.__in.tasks.filter(([t]) => t >= s - 50).map(([, d]) => d), state: window.__village.probe().interiors, open: window.__in.open }), since);
     const gaps = got.frames.slice(1).map((t, i) => t - got.frames[i]);
     const over = (n) => gaps.filter((g) => g > n);
-    console.log([mode + ' ' + plan.id, got.state[plan.id].state, 'longest wait ' + Math.max(...gaps).toFixed(0) + ' ms', over(50).length + ' over 50 ms', over(100).length + ' over 100 ms, ' + over(100).reduce((a, b) => a + b, 0).toFixed(0) + ' ms of them', 'longest task ' + Math.max(0, ...got.tasks).toFixed(0) + ' ms', 'load ' + loadavg()[0].toFixed(0)].join('; '));
+    console.log([mode + ' ' + plan.id, got.state[plan.id].state, 'its door opens after ' + ((got.open - since) / 1000).toFixed(1) + ' s', 'longest wait ' + Math.max(...gaps).toFixed(0) + ' ms', over(50).length + ' over 50 ms', over(100).length + ' over 100 ms, ' + over(100).reduce((a, b) => a + b, 0).toFixed(0) + ' ms of them', 'longest task ' + Math.max(0, ...got.tasks).toFixed(0) + ' ms', 'load ' + loadavg()[0].toFixed(0)].join('; '));
   } finally {
     await browser.close();
   }

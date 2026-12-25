@@ -57,4 +57,4 @@ for corners that look nearly the same way, and paints that take their pattern fr
 
 `node scripts/check-interior.mjs --url http://localhost:PORT/` against a dev server. By keys it walks in from the piazza and out again, floods the floor, runs at the walls, works every thing, opens the post, and fails if a byte of the inside is asked
 for from further than `near`. A new room needs nothing added to it but, if it stands by something outside that can be asked, a line like the smithy's for its forge.
-`node scripts/measure-interior.mjs --id <id>` walks in as on a first visit and times every frame.
+`node scripts/measure-interior.mjs --id <id>` walks in as on a first visit, times every frame, and says how long after the first request the door begins to open.

@@ -114,8 +114,13 @@ try {
         await hold(page, 'KeyW', (p) => { const d = gap(p); const past = d < 1.5 && d > least; least = Math.min(least, d); return d < 0.7 || past; }, 25000);
       }
       if (plan.way) await page.evaluate(PUT, { at: await where(page), look: spot(-3) });
+      // Up to the door, and in once it is open. On a loaded machine a visitor is there before the room is, and one who leans on shut leaves at a
+      // slant slides along them to the jamb.
+      await hold(page, 'KeyW', (p) => into(p) > -7, 25000);
+      const late = await page.evaluate((id) => window.__village.probe().interiors[id].open < 0.5, plan.id);
+      await page.waitForFunction((id) => window.__village.probe().interiors[id].open > 0.9, plan.id, { timeout: 30000 }).catch(() => {});
       let at = await hold(page, 'KeyW', (p) => into(p) > 1.6, 25000);
-      say('W walks in through the door', into(at) > 1.0, 'stopped ' + into(at).toFixed(2) + ' m past the wall');
+      say('W walks in through the door', into(at) > 1.0, 'stopped ' + into(at).toFixed(2) + ' m past the wall' + (late ? ', having waited for the door' : ''));
       const got = asked.filter(of);
       say('its one file came once, and only this register\'s', got.filter((u) => /\.room/.test(u)).length === 1 && got.some((u) => u.includes(plan.id + '-' + mode)), got.filter((u) => /\.room/.test(u)).map((u) => u.split('/').at(-1)).join(' '));
       const wide = await page.waitForFunction((id) => window.__village.probe().interiors[id].open === 1, plan.id, { timeout: 6000 }).then(() => true, () => false);
