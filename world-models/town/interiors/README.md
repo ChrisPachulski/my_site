@@ -12,13 +12,14 @@ What an inside costs a visitor who never goes near its door is nothing: its code
 | `room.py` | The kit an inside is made with: `add()` a piece, set the lights, `write()`. It leaves out every face that no eye on the floor reaches, and bakes the light with Cycles |
 | `paints.py` | The paints by number, and what light each gives back in the bake. `src/world/village/interiors/paints.js` has the same names in the same order, and what they look like |
 | `shapes.py` | Shapes more than one room is made of: flat pieces with holes, vessels, lamps, gears, a head of the townspeople's or the folk's as one skin |
+| `faces.py` | Faces cut as one closed solid (`sculpt.py`): people's masks, the folk's portraits, two reliefs on a round ground. `cut()` gives a skin the triangles it asks for; the town's own figures get a third of theirs (`sculpt.LEVEL`) |
 | `<id>.py` | The room itself. `smithy.py` is the one to copy from |
 | `pack.py` | The bake to `public/world/village/interiors/<id>-<day or night>.room`, gzipped |
 | `src/world/village/interiors/plan.js` | The same room for the walk: door, walls, what stands in it, what can be asked |
 | `.../interiors/index.js` | The gate: who is near which door, the leaves, what is fetched when, what is drawn. Nothing in it is about one room but its list |
 | `.../interiors/inside.js`, `look.js`, `air.js` | Fetched with the room: the reader, the one material, and flames, sparks, steam and light in dust |
 | `.../interiors/<id>.js` | The room's light and what its things do. `smithy.js`, `shrine.js`, `counting-house.js` |
-| `.../interiors/many.js` | For what a room draws and does not fetch: one shape many times over (the shrine's 167 leaves, the engine's 720 beads), and writing laid on a flat piece |
+| `.../interiors/many.js` | For what a room draws and does not fetch: one shape many times over (the shrine's 167 leaves, the engine's 720 beads), the flames of small lamps (`wicks()`, from the room's spot `flames`), and writing laid on a flat piece |
 
 **The light** is baked, three greys a spot, one for each of the room's sources (the smithy's are the fire, the sun or the lamps, and what comes in by the door). Walls and floor carry it in a map, everything
 else on its corners. The site tints each and turns it up and down, so a fire flickers and a bellows floods the room, and no lamp is worked out as it is drawn. Highlights and what metal shows of the room are
@@ -43,7 +44,8 @@ worked out as one moves. So a room is about a dozen draw calls, and with no open
    `to='name'` puts a piece in a mesh of its own, which turns about `room.pivot('name', at)`; `room.spot()` hands a place to the site's code.
 6. **`node scripts/build-interior.mjs <id> --quick`** (two minutes) after every change, and **`node scripts/shoot-interior.mjs DIR --id <id>`** with stands of your own. Most of a day's time is this loop: look, write down the ten worst, fix.
 7. **`<id>.js`.** `LOOK` by register (tints, gains, where the sources are) and a `make<Id>()` with `verb`, `says`, `press` and `update`; add it to `ROOMS` in `inside.js`. What has been done to a thing is kept in `state`, which outlives a register switch.
-   A new surface is a KIND in `paints.js` and a branch in `look.js`. Add a paint at the end of both lists: a file names its paints, so what another room adds renumbers nothing in one that is built.
+   `LOOK` may also say what the plaster does: `bare` and `whole` (less of it fallen, and none over the dado), `rim` (how wide its broken edge is), `lines` (painted panels), `leaf` (how strongly the door's leaves are lit).
+   A new surface is a KIND in `paints.js` and a branch in `look.js`. For a face or a figure take `statuary` or `wax`: the stones' grain hides a carving's forms. Add a paint at the end of both lists: a file names its paints, so what another room adds renumbers nothing in one that is built.
    Words, figures and glass are the site's to draw (`many.js`): they cost no bytes and stay sharp, and a figure is worked out there, not typed.
 8. **`node scripts/build-interior.mjs <id>`** for the real bake (four minutes or more a register), then the check.
 

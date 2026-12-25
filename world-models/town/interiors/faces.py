@@ -209,20 +209,22 @@ def portrait(kind, turn=0.0, tris=2100):
     return skin, foot
 
 
-def river(tris=5200):
+def river(tris=9000):
     """The mouth's face by day: an old river god in relief, hair and beard in waves out of the disc he is cut on. Its ground is z = 0, life size."""
     face = human(age=70, wide=1.06, brow=1.5, nose=1.25, jaw=1.05, hair='none', seed=9)
     r, waves = np.random.default_rng(77), []
-    for ring, (n, r0, r1, lift) in enumerate(((17, 0.070, 0.118, 0.028), (17, 0.086, 0.140, 0.012))):
-        for k in range(n):
+    for ring, (n, r0, r1, lift) in enumerate(((15, 0.074, 0.116, 0.026), (17, 0.088, 0.146, 0.010))):
+        for k in [i / 3 for i in range(3 * n)]:                      # each lock three strands that part a little toward its tip
             a = TAU * (k + 0.5 * ring) / n + math.pi / 2
-            sway = 0.30 * (1 if k % 2 else -1) + 0.10 * r.standard_normal()
+            lock, strand = int(k + 1e-6), round((k % 1) * 3) - 1
+            a = TAU * (lock + 0.5 + 0.23 * strand + 0.5 * ring) / n + math.pi / 2
+            sway = 0.34 * (1 if lock % 2 else -1) * (1 - 0.10 * strand)
             pts = []
             for u in np.linspace(0, 1, 6):
                 b, rr = a + sway * math.sin(2.6 * u) * u, r0 + (r1 - r0) * u
-                pts.append((0.93 * rr * math.cos(b), -0.006 + 1.10 * rr * math.sin(b), lift + 0.018 * math.sin(math.pi * u) - 0.022 * u))
-            waves.append(S.path(pts, S.along([0.011, 0.0150, 0.0135, 0.0100, 0.0035], 6)))
-    f = S.blend(0.007, face, *waves)
+                pts.append((0.93 * rr * math.cos(b), -0.006 + 1.10 * rr * math.sin(b), lift + 0.018 * math.sin(math.pi * u) - 0.018 * u - 0.0025 * abs(strand)))
+            waves.append(S.path(pts, S.along([0.0060, 0.0072, 0.0068, 0.0052, 0.0022], 6)))
+    f = S.blend(0.0028, face, *waves)
     for s in (-1, 1):                                                # his moustache
         f = S.blend(0.005, f, S.path(S.curve([(s * 0.003, -0.043, 0.0860), (s * 0.022, -0.050, 0.0790), (s * 0.044, -0.074, 0.0560), (s * 0.058, -0.068, 0.0440)], 4), S.along([0.005, 0.0085, 0.0070, 0.0025], 13)))
     f = S.carve(f, S.ell((0, -0.0660, 0.078), (0.0170, 0.0085, 0.030)), 0.004)      # and his mouth, open
@@ -232,18 +234,18 @@ def river(tris=5200):
 def grounded(f, tris):
     """A relief on the round ground it is cut from, 0.166 across at life size, one with it: no gap behind a lock's tip."""
     ground = S.within(S.ell((0, 0.004, -0.010), (0.180, 0.180, 0.0145)), S.slab((-0.3, -0.3, -0.012), (0.3, 0.3, 0.3)))
-    f = S.within(S.blend(0.012, ground, f), S.slab((-0.3, -0.3, -0.012), (0.3, 0.3, 0.3)))
-    return cut(f, 0.0038, tris, lambda P: np.maximum(near_face(P), 0.0) + 0.0)
+    f = S.within(S.blend(0.0045, ground, f), S.slab((-0.3, -0.3, -0.012), (0.3, 0.3, 0.3)))
+    return cut(f, 0.0030, tris, lambda P: near_face(P) * 0.7 + 0.25 * (np.hypot(P[:, 0], P[:, 1]) < 0.15))
 
 
-def maned(kind='bear', tris=5000):
+def maned(kind='bear', tris=8600):
     """After hours: one of the folk's, its mane in locks out of the disc."""
     face, ruff, r = beast(kind), [], np.random.default_rng(78)
     for ring, (n, r0, r1, lift) in enumerate(((21, 0.074, 0.114, 0.020), (21, 0.090, 0.140, 0.006))):
-        for k in range(n):
-            a = TAU * (k + 0.5 * ring) / n + 0.05 * r.standard_normal()
+        for k in [i / 2 for i in range(2 * n)]:
+            a = TAU * (k + 0.5 * ring) / n + 0.02 * r.standard_normal()
             pts = [((r0 + (r1 - r0) * u) * math.cos(a + 0.12 * u), -0.004 + (r0 + (r1 - r0) * u) * math.sin(a + 0.12 * u), lift + 0.016 * math.sin(math.pi * u) - 0.016 * u) for u in np.linspace(0, 1, 4)]
-            ruff.append(S.path(pts, [0.012, 0.0135, 0.0095, 0.0020]))
-    f = S.blend(0.007, face, *ruff)
+            ruff.append(S.path(pts, [0.0070, 0.0082, 0.0062, 0.0020]))
+    f = S.blend(0.0032, face, *ruff)
     f = S.carve(f, S.ell((0, -0.0400, 0.090), (0.0260, 0.0100, 0.036)), 0.004)
     return grounded(f, tris)

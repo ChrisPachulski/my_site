@@ -107,7 +107,7 @@ def vault():
     P = lambda a, z, d: (CX + (R + d) * math.cos(a), SPRING + 0.02 + (R + d) * math.sin(a), z)
     da, dz = math.pi / na, (Z1 - Z0) / nz
     axis = lambda m: (CX - m[0], SPRING - m[1], 0.0)
-    flower = loft([[(rr * (1 + w * math.cos(8 * t)) * math.cos(t), y, rr * (1 + w * math.cos(8 * t)) * math.sin(t)) for t in (TAU * k / 16 for k in range(16))] for rr, y, w in ((0.150, 0.004, 0.20), (0.070, 0.034, 0.10), (0.030, 0.030, 0.0))])
+    flower = loft([[(rr * (1 + w * math.cos(8 * t)) * math.cos(t), y, rr * (1 + w * math.cos(8 * t)) * math.sin(t)) for t in (TAU * k / 16 for k in range(16))] for rr, y, w in ((0.150, 0.004, 0.20), (0.046, 0.036, 0.05))])
     bmesh.ops.delete(flower, geom=[f for f in flower.faces if len(f.verts) > 4 and f.calc_center_median().y < 0.01], context='FACES')
     flower = geo(flower)
     for i in range(na):
@@ -452,7 +452,7 @@ FOLK = ('bear', 'fox', 'owl', 'hare', 'badger', 'fox')
 
 def bust(M, k):
     """After hours, those whose places by the shrine's side stand empty: a marble portrait on its foot."""
-    skin, foot = faces.portrait(FOLK[k], (8, -10, 0, -8, 16, -16)[k], 1650)
+    skin, foot = faces.portrait(FOLK[k], (8, -10, 0, -8, 16, -16)[k], 1500)
     B = M @ shift(0, 0.330 * 1.28, 0.02) @ np.diag([1.28, 1.28, 1.28, 1.0])
     room.add('statuary', skin, B, tone=0.6)
     room.add('statuary', foot, B, tone=0.4)
@@ -607,8 +607,8 @@ def desk():
     L = np.eye(4)
     L[:3, :3], L[:3, 3] = T[:3, :3], mid
     room.add('bronze', tube([tuple(p), tuple(p * 0.5 + mid * 0.5 + [0, 0.055, 0]), tuple(mid + L[:3, :3] @ np.array([-0.110, 0.004, -0.062]))], [0.008, 0.007, 0.006], 9), to='lens')
-    room.add('bronze', ball(0.014, tuple(p), 2), to='lens')
-    room.add('gilt', loft([[((0.128 + o) * math.cos(a), yy, (0.128 + o) * math.sin(a)) for o, yy in ((0, -0.010), (0.010, -0.007), (0.013, 0.0), (0.010, 0.007), (0, 0.010))] for a in (TAU * k / 40 for k in range(40))], loop=True), L, to='lens')
+    room.add('bronze', ball(0.014, tuple(p), 1), to='lens')
+    room.add('gilt', loft([[((0.128 + o) * math.cos(a), yy, (0.128 + o) * math.sin(a)) for o, yy in ((0, -0.010), (0.010, -0.007), (0.013, 0.0), (0.010, 0.007), (0, 0.010))] for a in (TAU * k / 32 for k in range(32))], loop=True), L, to='lens')
     room.spot('lens', mid)
     # The map over it, in a frame of walnut and gilt.
     y0, y1, a, b = 1.42, 2.36, -0.60, 0.60
@@ -660,7 +660,7 @@ def litter():
         x, z = CX + 1.5 * d * math.cos(a), 93.45 - 0.55 * abs(d * math.sin(a))
         room.add('rubro' if k % 4 else 'giallo', strip([(-0.017, 0.007, 0.0), (0.0, 0.003, -0.012), (0.017, 0.008, 0.0)], [(-0.017, 0.007, 0.001), (0.0, 0.003, 0.012), (0.017, 0.008, 0.001)], lambda m: (0, 1, 0)), at(x, 0.0, z, 360 * q.random(), 0.8 + 0.5 * q.random()))
     M = at(18.86, 0, 91.36, 12)
-    room.add('leather', lathe([(0, 0), (0.100, 0), (0.104, 0.012), (0.110, 0.30), (0.114, 0.306), (0.106, 0.306), (0.100, 0.02)], 28), M)
+    room.add('leather', lathe([(0, 0), (0.100, 0), (0.104, 0.012), (0.110, 0.30), (0.114, 0.306), (0.106, 0.306), (0.100, 0.02)], 20), M)
     room.add('bronze', [geo(ring(0.108, 0.005, 28, 5)).xf(shift(0, y, 0)) for y in (0.06, 0.25)], M)
     for k in range(7):
         a = TAU * k / 6

@@ -105,6 +105,12 @@ void main() {
     if (LINES > 0.0) {                                                // panels over the dado, as a painter ruled them: a red line, a hair of yellow in it
       vec2 bx = vec2(abs(fract(s.x / 1.72) - 0.5) * 1.72, abs(low - 2.14)) - vec2(0.74, 0.66); float bd = max(bx.x, bx.y); float old = LINES * (1.0 - 0.75 * smoothstep(0.42, 0.66, fbm(s * 1.9 + 21.0)));
       pl = mix(pl, vec3(0.26, 0.050, 0.030), old * (1.0 - smoothstep(0.008, 0.010 + px, abs(bd)))); pl = mix(pl, vec3(0.46, 0.25, 0.06), old * 0.8 * (1.0 - smoothstep(0.0022, 0.0035 + px, abs(bd + 0.034))));
+      vec2 wc = vec2((fract(s.x / 1.72) - 0.5) * 1.72, low - 2.10); float wr = length(wc); float wa = atan(wc.y, wc.x);      // in each a wreath, tied with a red ribbon
+      float side = wr - 0.165; float lf = abs(fract(wa * 5.093 + (side > 0.0 ? 0.0 : 0.5) + side * 9.0) - 0.5); float bay = smoothstep(0.004 + px, -px, abs(side) - 0.030 * (1.0 - pow(lf * 2.0, 1.6))) * smoothstep(0.10, 0.22, abs(wa + 1.5708));
+      float free = step(0.9, abs(s.x - PLAINAT)); bay *= free;            // none where something hangs before it
+      pl = mix(pl, vec3(0.085, 0.125, 0.055) * (0.8 + 0.6 * lf), bay * min(1.0, old * 1.5));
+      float rib = smoothstep(0.007 + px, 0.004, abs(abs(wc.x) - 0.030 - 0.35 * (-0.160 - wc.y) - 0.010 * sin(wc.y * 60.0))) * step(-0.29, wc.y) * step(wc.y, -0.158); rib = max(rib, smoothstep(0.024 + px, 0.018, length(wc - vec2(0.0, -0.165))));
+      pl = mix(pl, vec3(0.30, 0.045, 0.030), rib * free * min(1.0, old * 1.6));
     }
     pl *= 1.0 + 0.55 * ga.g + 0.35 * gb.b;
     float drip = smoothstep(0.55, 0.85, noise(vec2(s.x * 7.0, s.y * 0.5))) * smoothstep(1.0, 3.8, low) * 0.35;
@@ -146,7 +152,7 @@ void main() {
     float crack = smoothstep(0.80, 0.86, noise(vec2(g.x * 0.55, g.y * 26.0) + seed * 13.0)); crack *= close; col *= 1.0 - 0.72 * crack; h += 0.0022 * ring + 0.0010 * fine + 0.004 * wd - 0.003 * crack;
     col = mix(col, col * vec3(0.50, 0.44, 0.40), smoothstep(0.52, 0.80, grime) * 0.7);
     col = mix(col, col * 1.75 + 0.02, edge * (0.45 + 0.55 * noise(s * 9.0 + seed * 5.0))); rough = mix(rough + 0.12 * grime, rough * 0.62, edge); coat = 0.30;
-    if (kind == ${KIND.joinery}) { h *= 0.16; coat = 0.60; } else
+    if (kind == ${KIND.joinery}) { h *= 0.16; coat = 0.85; col *= 0.80 + 0.42 * fbm(vec2(g.x * 1.1, g.y * 2.6) + seed * 11.0); } else
     col = mix(col, vec3(0.03, 0.025, 0.022), 0.6 * soot * smoothstep(1.9, 3.4, p.y));
   } else if (kind == ${KIND.forged}) {
     float dent = noise(s * 34.0 + seed * 9.0) * 0.6 + noise(s * 71.0) * 0.4; h = (0.0007 * dent + 0.001 * gb.b) * (1.0 - smoothstep(0.0012, 0.005, px));
@@ -198,7 +204,7 @@ void main() {
     float crack = 1.0 - smoothstep(0.0, 0.010 + px, abs(noise(s * 1.15 + 5.0) - 0.5)); crack *= smoothstep(0.62, 0.80, noise(s * 0.55 + 2.0)); col *= 1.0 - 0.6 * crack;
     rough = mix(mix(0.42, 0.20, worn), 1.0, 1.0 - j); coat = 0.85 * j; h = 0.0026 * j - 0.0015 * crack; deep = mix(0.75, 1.0, j);
   } else if (kind == ${KIND.mosaic}) {                                // black and white cubes a thumb wide: bands round the walls, a flower of six in the middle
-    vec2 q = s + 0.0035 * vec2(noise(s * 5.0) - 0.5, noise(s * 5.0 + 7.0) - 0.5) * 2.0; float cube = 0.0165; vec2 id = floor(q / cube); vec2 c = fract(q / cube); vec2 at = (id + 0.5) * cube;
+    vec2 q = s + 0.0035 * vec2(noise(s * 5.0) - 0.5, noise(s * 5.0 + 7.0) - 0.5) * 2.0; float cube = 0.0165; vec2 id = floor(q / cube); vec2 c = fract(q / cube); vec2 at = q;
     vec2 w0 = vec2(at.x - LO.x, HI.x - at.x); vec2 w1 = vec2(at.y - LO.z, HI.z - at.y); float dx_ = min(w0.x, w0.y); float dz_ = min(w1.x, w1.y); float d = min(dx_, dz_); float run = dx_ < dz_ ? at.y : at.x;
     float ink = step(0.16, d) * step(d, 0.26) + step(0.31, d) * step(d, 0.335) + step(0.62, d) * step(d, 0.645);
     ink += step(0.36, d) * step(d, 0.60) * step((d - 0.36) / 0.24, 1.0 - 2.0 * abs(fract(run / 0.26) - 0.5));
@@ -209,7 +215,7 @@ void main() {
     vec3 st = mix(pale, dark, ink); float j = smoothstep(0.02, 0.10 + px / cube, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y))); float fine = 1.0 - smoothstep(0.25, 0.8, px / cube); j = mix(0.88, j, fine);
     float gone = step(0.988, hash(id + 11.0)) * fine; float stain = smoothstep(0.52, 0.80, fbm(s * 1.4 + 3.0));
     st *= 1.0 - 0.32 * stain; float path = smoothstep(1.2, 0.2, abs(s.y - uDoor.y) - 0.3 * noise(s)); st *= mix(0.86, 1.08, path);
-    col = mix(vec3(0.16, 0.14, 0.12), st, j * (1.0 - gone)); rough = mix(0.95, mix(0.50, 0.24, path) + 0.12 * tone, j); coat = 0.75 * j; h = (0.0011 * j + 0.0008 * tone - 0.002 * gone) * fine; deep = mix(0.82, 1.0, j);
+    col = mix(vec3(0.16, 0.14, 0.12), st, j * (1.0 - gone)); rough = mix(0.95, mix(0.38, 0.15, path) + 0.08 * tone, j); coat = 0.95 * j; h = (0.0011 * j + 0.0008 * tone - 0.002 * gone) * fine; deep = mix(0.82, 1.0, j);
   } else if (kind == ${KIND.starred}) {                               // blue painted plaster, gilt stars on it, the paint gone thin here and there
     vec2 g = s / 0.235; g.x += 0.5 * mod(floor(g.y), 2.0); vec2 id = floor(g); vec2 c = (fract(g) - 0.5) * 0.235; float a = atan(c.y, c.x) + 0.3 * hash(id); float r = length(c);
     float star = smoothstep(0.004 + px, -px, r - 0.026 * (0.42 + 0.58 * pow(abs(cos(a * 2.5)), 2.6)) * (0.85 + 0.3 * hash(id + 2.0))) * step(0.10, hash(id + 7.0));
@@ -272,7 +278,7 @@ export function lookOf({ THREE, rig }, { mode, plan, maps, light, set }) {
     uDoor: { value: new THREE.Vector4(plan.door.out[0] ? plan.room.x[plan.door.out[0] < 0 ? 0 : 1] : plan.room.z[plan.door.out[1] < 0 ? 0 : 1], plan.door.mid, plan.door.h - 0.35, plan.door.w / 2) }, uDoorUp: { value: (() => { const v = c(...set.outside); return new THREE.Vector4(v.x, v.y, v.z, 1); })() },
     uLou: { value: new THREE.Vector4(...set.louvre) }, uExtra: { value: new THREE.Vector4(0, 0, 0, 0) }, uExtraTint: { value: c(...(set.extra ?? ['#ff9a48'])) },
   };
-  const fill = { DOORX: plan.door.out[0] ? 'x' : 'z', DOORZ: plan.door.out[0] ? 'z' : 'x', DOORWAY: f(plan.door.out[0] || plan.door.out[1]), HEARTH: set.hearth === false ? 'false' : 'true', SOURCES: set.sources.length, LOW: v3([plan.room.x[0], 0, plan.room.z[0]]), HIGH: v3([plan.room.x[1], plan.room.top - 1.2, plan.room.z[1]]), DADO_BRICK: v3(c(day ? '#9a5638' : '#7a4a48').toArray()), DADO: v3(c(...set.dado).toArray()), BAND: v3(c(...set.band).toArray()), PATINA: v3(c(day ? '#4f7560' : '#3f7c78').toArray()), TUB: 'vec2(' + f(set.tub[0]) + ', ' + f(set.tub[1]) + ')', RELIEF: f(1.0), BARE: f(set.bare ?? 0), WORN: f(set.worn ?? 0.55), WHOLE: f(set.whole ?? 0), RIM: f(set.rim ?? 0.643), LINES: f(set.lines ?? 0), SHOWN: f(set.shown ?? 1), DEEPER: f(set.deeper ?? 0.35) };
+  const fill = { DOORX: plan.door.out[0] ? 'x' : 'z', DOORZ: plan.door.out[0] ? 'z' : 'x', DOORWAY: f(plan.door.out[0] || plan.door.out[1]), HEARTH: set.hearth === false ? 'false' : 'true', SOURCES: set.sources.length, LOW: v3([plan.room.x[0], 0, plan.room.z[0]]), HIGH: v3([plan.room.x[1], plan.room.top - 1.2, plan.room.z[1]]), DADO_BRICK: v3(c(day ? '#9a5638' : '#7a4a48').toArray()), DADO: v3(c(...set.dado).toArray()), BAND: v3(c(...set.band).toArray()), PATINA: v3(c(day ? '#4f7560' : '#3f7c78').toArray()), TUB: 'vec2(' + f(set.tub[0]) + ', ' + f(set.tub[1]) + ')', RELIEF: f(1.0), BARE: f(set.bare ?? 0), WORN: f(set.worn ?? 0.55), WHOLE: f(set.whole ?? 0), RIM: f(set.rim ?? 0.643), LINES: f(set.lines ?? 0), PLAINAT: f(set.plainAt ?? -1000), SHOWN: f(set.shown ?? 1), DEEPER: f(set.deeper ?? 0.35) };
   const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: Object.entries(fill).reduce((t, [k, v]) => t.replaceAll(new RegExp('\\b' + k + '\\b', 'g'), String(v)), FRAGMENT) });
   m.name = 'interior';
   return { material: m, uniforms };

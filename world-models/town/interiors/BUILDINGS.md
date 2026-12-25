@@ -63,7 +63,7 @@ pour the bronze, and the mould opens on a copy of the marble arm beside it; weig
 - To do: pull the lever, and the project's own sample loan pays down on thirty wires, a year each, amber for interest and green for what is paid off, while nine number wheels count the balance to nothing; post a slip with a bare
   number on it at the mouth in the south wall, and it comes back with the wrong field ringed and no guess offered, and the next, in quotes, is answered; slide the years along the scales, and the lender with the point overtakes in the sixth.
 - Every figure is worked out in `counting-house.js` in whole cents. The two lenders are an example of ours, not the owner's.
-- Night: the raccoon's god in the niche, a badger's face for the mouth, a drake along the foot of the engine.
+- Night: the raccoon's god in the niche, a maned bear's face for the mouth, a small dragon asleep on the strongbox.
 - What stood in the way: the banker, his table, his strongbox and his client moved 4.7 m north, all by one number (`mensa` in `layout.py`) and their entries in `plan.js`.
 
 **Bakery.** Takes the oven's post inside. `loaves` outside opens the handbook's post and may stay; the handbook's own room is the domus.
@@ -205,7 +205,7 @@ tavern into this yard would be worth a day once the tavern stands.
 
 ## The order to build them in
 
-Nearest the way out of the Workshop and strongest link first. "Way" is the shortest walk from the porch steps to the door, by `ground.js`; the counting house has none today.
+Nearest the way out of the Workshop and strongest link first. "Way" is the shortest walk from the porch steps to the door, by `ground.js`; the counting house's runs past the things that stood before its arch until they were moved 4.7 m north.
 
 | | Building | Way | Why here |
 |---|---|---|---|
