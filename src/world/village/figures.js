@@ -10,7 +10,7 @@
 // What a figure is painted with is its own: each primitive has a ramp of [day, night] colours, each vertex a
 // place on it, and a finish (WEAR) the shader gives its grain by: fur that lies down the body, cloth with a
 // thread, skin, a wet eye. dress() adds that to the village's material; the rest of its light is the town's.
-import { gather, painter } from './batch.js';
+import { gather, painter, rows } from './batch.js';
 import { PARTS, villageMaterial } from './material.js';
 import { height } from './ground.js';
 import { levelsOf } from './bundle.js';
@@ -138,10 +138,11 @@ function unpack(source) {
   if (source.userData.unpacked) return;
   source.userData.unpacked = true;
   source.traverse((o) => {
-    const { grain, twist } = o.geometry?.userData ?? {};
+    const { grain, twist, planes } = o.geometry?.userData ?? {};
     if (!grain) return;
     for (const [name, times] of [['position', grain], ['normal', twist], ['color', 1]]) {
       const attribute = o.geometry.attributes[name];
+      if (planes) rows(attribute, false);                             // its bytes were column by column (planes())
       const a = attribute.isInterleavedBufferAttribute ? attribute.data.array : attribute.array;
       const wide = attribute.isInterleavedBufferAttribute ? attribute.data.stride : attribute.itemSize;
       const mask = a.BYTES_PER_ELEMENT === 2 ? 0xffff : 0xff;

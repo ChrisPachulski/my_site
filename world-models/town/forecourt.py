@@ -7,6 +7,9 @@
 # After hours a cat and a boar at cards with a mouse on her toes to see, a badger smith and a mouse on a box
 # at the bellows, a raccoon counting for a fox.
 import math
+import os
+import pickle
+import types
 
 import numpy as np
 
@@ -357,10 +360,25 @@ PETS = {
 }
 
 
+def laid_out(kept):
+    """Where they work is known once the town has been laid out, which takes minutes: kept, a file, holds that for a second look at a figure."""
+    if 'forge' in layout._cache:
+        return
+    if kept and os.path.exists(kept):
+        with open(kept, 'rb') as f:
+            for key, (anchors, M) in pickle.load(f).items():
+                layout._cache[key] = types.SimpleNamespace(anchors=anchors)
+                layout._placed[id(layout._cache[key])] = M
+        return
+    layout.town()
+    if kept:
+        with open(kept, 'wb') as f:
+            pickle.dump({key: (dict(layout._cache[key].anchors), np.array(layout.M_of(key))) for key in ('forge', 'mensa', 'tavern-table')}, f)
+
+
 def cast(layer, only=None):
     """{figure id: (rig, 4x4, the pose it holds, how high it is over the ground, what else figures.js is told)}"""
-    if 'forge' not in layout._cache:                                  # where they work is known once the town has been laid out
-        layout.town()
+    laid_out(os.environ.get('TOWN_LAID'))
     out = {}
     for name, (x, z, yaw) in PETS[layer].items():
         if only and name not in only:

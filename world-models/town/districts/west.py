@@ -241,5 +241,5 @@ def own():
     return [(whole(model), M, layer, TOGETHER.get(group, group)) for model, M, layer, group in out]
 
 
-def cast(layer):
-    return {} if layer == 'shell' else west_cast.cast(layer, PEOPLE)
+def cast(layer, only=None):
+    return {} if layer == 'shell' else west_cast.cast(layer, PEOPLE, only)

@@ -125,17 +125,32 @@ def smin(a, b, k):
     return np.minimum(a, b) - e * e * k * 0.25
 
 
+def meets(out, f, P, limit, k):
+    """smin(out, f, k), f worked out only where it can matter: a small feature of a head is asked about by the spots round it."""
+    q = np.maximum(np.maximum(f.lo.astype(F32) - P, P - f.hi.astype(F32)), 0)
+    near = np.sqrt((q * q).sum(axis=1)) * 0.9 < limit
+    if near.all():
+        return smin(out, f.d(P), k)
+    if near.any():
+        out = out.copy()
+        out[near] = smin(out[near], f.d(P[near]), k)
+    return out
+
+
 def blend(k, *fields):
     def d(P):
         out = fields[0].d(P)
         for f in fields[1:]:
-            out = smin(out, f.d(P), k)
+            out = meets(out, f, P, out + k + 0.004, k)
         return out
     return Field(d, np.min([f.lo for f in fields], axis=0) - k * 0.25, np.max([f.hi for f in fields], axis=0) + k * 0.25)
 
 
 def carve(a, b, k=0.0):
-    return Field(lambda P: -smin(-a.d(P), b.d(P), k), a.lo, a.hi)
+    def d(P):
+        out = -a.d(P)
+        return -meets(out, b, P, out + k + 0.004, k)
+    return Field(d, a.lo, a.hi)
 
 
 def within(a, b, k=0.0):

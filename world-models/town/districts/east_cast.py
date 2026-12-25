@@ -14,7 +14,7 @@ import tkit
 from districts.east_parts import coarse
 from districts.east_stage import MASK
 from forecourt import both_ends, rests
-from people import GRIP, IRON, WOOD, Person, held, person
+from people import GRIP, IRON, WOOD, Person, held
 from sculpt import blend, curve, ell, mould, noise, path
 from tkit import RAD, ball, block, cylinder, geo, join, move, place, tube, turn
 
@@ -78,7 +78,7 @@ def frame_to(z, y, at):
 def actor(M):
     p = Person('east-actor', calm=0.35)
     show(p, (0.33, 1.36, 0.30), 1.0)
-    person(p, ('human', dict(skin='c', hair='black', cut='curls', beard='short', years=34, nose=1.1, brow=1.1, smile=0.8, look=(0, 2))), {'L': 'grip', 'R': 'flat'}, 'long', 'cream', toga='violet')
+    P_.person(p, ('human', dict(skin='c', hair='black', cut='curls', beard='short', years=34, nose=1.1, brow=1.1, smile=0.8, look=(0, 2))), {'L': 'grip', 'R': 'flat'}, 'long', 'cream', toga='violet')
     mask_up(p, 'comic')
     return p
 
@@ -90,7 +90,7 @@ def leaning(M):
     p.pose.update({'chest': (15, 0, 0), 'head': (-20, 0, 0)})
     rests(p, 'L', (0.030, 0.10, 0.60), (-0.015, -0.085, 0), [((0, -1, 0), (-0.75, 0.10, 0.62), 0.5), ((-1, 0, 0), (-0.45, -0.75, -0.45), 0.3)], elbow=(0.20, 0.20, 0.40))
     rests(p, 'R', (-0.022, 0.14, 0.615), (0.015, -0.085, 0), [((0, -1, 0), (0.75, 0.10, 0.62), 0.5), ((1, 0, 0), (0.45, -0.75, -0.45), 0.3)], elbow=(-0.20, 0.20, 0.40))
-    person(p, ('human', dict(skin='b', hair='black', cut='crop', beard='stubble', years=29, nose=1.0, smile=0.7)), {'L': 'fist', 'R': 'cup'}, 'lap', 'red', girth=1.0, sleeves=1.42)
+    P_.person(p, ('human', dict(skin='b', hair='black', cut='crop', beard='stubble', years=29, nose=1.0, smile=0.7)), {'L': 'fist', 'R': 'cup'}, 'lap', 'red', girth=1.0, sleeves=1.42)
     return p
 
 
@@ -102,7 +102,7 @@ def elder(M):
     rests(p, 'L', (0.235, 0.28, 0.46), GRIP, [((0, 0, 1), (0.02, 1.0, -0.06), 0.9), ((0, -1, 0), (-0.45, -0.2, 0.85), 0.4)], elbow=(0.32, 0.20, 0.14))
     aim = [((0, -1, 0), (0.20, 0.25, 0.94), 0.6), ((1, 0, 0), (0.35, 0.90, 0.10), 0.6)]
     both_ends(p, 'R', (((-0.21, 0.19, 0.48), (0.01, -0.10, 0), aim), {}), (((-0.22, 0.31, 0.54), (0.01, -0.10, 0), aim), {}))
-    person(p, ('human', dict(skin='a', hair='white', cut='fringe', beard='full', years=68, iris='grey', nose=1.25, look=(0, 0))), {'L': 'grip', 'R': 'cup'}, 'lap', 'cream', girth=0.94, belly=0.4, sleeves=1.5)
+    P_.person(p, ('human', dict(skin='a', hair='white', cut='fringe', beard='full', years=68, iris='grey', nose=1.25, look=(0, 0))), {'L': 'grip', 'R': 'cup'}, 'lap', 'cream', girth=0.94, belly=0.4, sleeves=1.5)
     stick = join(tube([(0, 0, 0.16), (0, 0, -0.20), (0.004, 0, -0.62)], [0.015, 0.0135, 0.011], 7), ball(0.026, (0, 0, 0.17), 1))
     held(p, 'L', 'stone-timber', stick, WOOD, 'wood', 0.6)
     return p
@@ -145,7 +145,7 @@ def drawer(M):
     p = Person('east-drawer', h=1.62)
     steady(p, 0.66)
     dressed_hair(p)
-    person(p, ('human', dict(skin='c', hair='brown', cut='crop', years=22, iris='brown', nose=0.70, jaw=0.72, brow=0.45, wide=1.04, smile=0.9, look=(0, -4))), {'L': 'grip', 'R': 'grip'}, 'long', 'teal', girth=0.88, sash='red', sleeves=0.5, hem=0.16)
+    P_.person(p, ('human', dict(skin='c', hair='brown', cut='crop', years=22, iris='brown', nose=0.70, jaw=0.72, brow=0.45, wide=1.04, smile=0.9, look=(0, -4))), {'L': 'grip', 'R': 'grip'}, 'long', 'teal', girth=0.88, sash='red', sleeves=0.5, hem=0.16)
     jar_in(p)
     return p
 
@@ -168,7 +168,7 @@ def iron_in(p):
 def joiner(M):
     p = Person('east-joiner', bulk=1.06)
     join_pipe(p)
-    person(p, ('human', dict(skin='b', hair='brown', cut='crop', beard='short', years=44, nose=1.15, brow=1.1, look=(0, -14))), {'L': 'cup', 'R': 'grip'}, 'tunic', 'ochre', girth=1.18, belly=0.3, leather='leather', sleeves=0.44)
+    P_.person(p, ('human', dict(skin='b', hair='brown', cut='crop', beard='short', years=44, nose=1.15, brow=1.1, look=(0, -14))), {'L': 'cup', 'R': 'grip'}, 'tunic', 'ochre', girth=1.18, belly=0.3, leather='leather', sleeves=0.44)
     iron_in(p)
     return p
 
@@ -179,7 +179,7 @@ def conjurer(M):
     h = 1.58
     p = Person('east-cat', h=h, calm=0.35)
     show(p, (0.31, 1.24, 0.28), 0.95)
-    person(p, ('cat', dict(look=(0, 2))), {'L': 'grip', 'R': 'cup'}, 'long', 'cream', girth=0.92, cape='violet', sash='red', head_size=1.14, sleeves=1.35)
+    P_.person(p, ('cat', dict(look=(0, 2))), {'L': 'grip', 'R': 'cup'}, 'long', 'cream', girth=0.92, cape='violet', sash='red', head_size=1.14, sleeves=1.35)
     mask_up(p, 'comic', 1.05)
     for k, (x, y, z, r, ramp) in enumerate(((0.030, -0.235, 0.010, 0.040, ('#fff6c8', '#fff0c4')), (0.085, -0.330, 0.075, 0.022, ('#7ff0ff', '#7ff0ff')), (0.060, -0.345, -0.070, 0.018, ('#ff9ae0', '#ff9ae0')))):      # the lights over the open paw
         held(p, 'R', 'lit-wisp', move(ball(r, (0, 0, 0), 2), 0, 0, 0), [ramp, ramp], 'lit', 0.5, at=(x, y, z))
@@ -192,7 +192,7 @@ def badger(M):
     p.pose.update({'chest': (10, 0, 0), 'head': (-16, 0, 0)})
     rests(p, 'L', (0.055, 0.14, 0.55), (-0.015, -0.085, 0), [((0, -1, 0), (-0.70, 0.10, 0.68), 0.6), ((-1, 0, 0), (-0.45, -0.75, -0.45), 0.4)], elbow=(0.29, 0.22, 0.34))
     rests(p, 'R', (-0.035, 0.185, 0.565), (0.015, -0.085, 0), [((0, -1, 0), (0.70, 0.10, 0.68), 0.6), ((1, 0, 0), (0.45, -0.75, -0.45), 0.4)], elbow=(-0.29, 0.22, 0.34))
-    person(p, ('badger', dict(look=(0, 2))), {'L': 'fist', 'R': 'cup'}, 'lap', 'brown', girth=1.24, belly=0.9, head_size=1.18, sleeves=1.55)
+    P_.person(p, ('badger', dict(look=(0, 2))), {'L': 'fist', 'R': 'cup'}, 'lap', 'brown', girth=1.24, belly=0.9, head_size=1.18, sleeves=1.55)
     return p
 
 
@@ -222,7 +222,7 @@ def pup(M):
 def mouse(M):
     p = Person('east-mouse', h=1.28)
     steady(p, 0.52)
-    person(p, ('mouse', dict(look=(0, -6))), {'L': 'grip', 'R': 'grip'}, 'long', 'blue', girth=0.92, head_size=1.34, sash='cream', sleeves=0.7, hem=0.15)
+    P_.person(p, ('mouse', dict(look=(0, -6))), {'L': 'grip', 'R': 'grip'}, 'long', 'blue', girth=0.92, head_size=1.34, sash='cream', sleeves=0.7, hem=0.15)
     jar_in(p)
     return p
 
@@ -230,7 +230,7 @@ def mouse(M):
 def raccoon(M):
     p = Person('east-raccoon', h=1.56)
     join_pipe(p)
-    person(p, ('raccoon', dict(look=(0, -12))), {'L': 'cup', 'R': 'grip'}, 'tunic', 'green', girth=1.02, belly=0.4, leather='leather', head_size=1.16, sleeves=0.5)
+    P_.person(p, ('raccoon', dict(look=(0, -12))), {'L': 'cup', 'R': 'grip'}, 'tunic', 'green', girth=1.02, belly=0.4, leather='leather', head_size=1.16, sleeves=0.5)
     iron_in(p)
     return p
 
@@ -259,9 +259,11 @@ def made(name_, make, M):
             setattr(P_, name, fn)
 
 
-def cast(layer):
+def cast(layer, only=None):
     out = {}
     for name, (spot, make) in {'day': DAY, 'night': NIGHT}.get(layer, {}).items():
+        if only and name not in only:
+            continue
         x, z, yaw = SPOTS[spot]
         M = place(x, 0.0, z, yaw)
         p = made(name, make, M)

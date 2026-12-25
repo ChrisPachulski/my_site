@@ -854,10 +854,10 @@ def cast(layer, only=None):
     out = {}
     try:
         for who, make in MADE[layer].items():
-            if not only or who in only:
+            if not only or who + '-' + layer[0] in only:
                 p = make()
                 out[p.rig.name] = (p.rig, fronted(who), p.pose, p.lift, {'act': p.act})
-        if not only or 'sleeper' in only:
+        if not only or 'sleeper-' + layer[0] in only:
             rig = cat_asleep() if layer == 'day' else drake_asleep()
             out[rig.name] = (rig, fronted('sleeper'), {'tail2': (0, 0, 0)}, BENCH, {'act': {}, 'calm': 0})
     finally:

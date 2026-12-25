@@ -13,7 +13,7 @@ import people as P_
 import sculpt
 import tkit
 from heads import ear_leaf, ease, eye, lids, tufts
-from people import GRIP, IRON, WOOD, Person, held, person
+from people import GRIP, IRON, WOOD, Person, held
 from sculpt import F32, Field, blend, both, carve, curve, ell, mirrored, mould, noise, path, slab, within
 from tkit import block, geo, join, lathe, move, place, tube, turn
 
@@ -178,7 +178,7 @@ def keeper_pose(p):
 def shepherd():
     p = Person('shepherd')
     keeper_pose(p)
-    person(p, ('human', dict(skin='b', hair='grey', cut='crop', beard='full', years=58, nose=1.15, look=(8, -12), smile=0.7)), {'L': 'flat', 'R': 'grip'}, 'tunic', 'cream', girth=1.05, cape='brown', hem=0.52)
+    P_.person(p, ('human', dict(skin='b', hair='grey', cut='crop', beard='full', years=58, nose=1.15, look=(8, -12), smile=0.7)), {'L': 'flat', 'R': 'grip'}, 'tunic', 'cream', girth=1.05, cape='brown', hem=0.52)
     straw_hat(p)
     crook(p, False)
     return p
@@ -187,7 +187,7 @@ def shepherd():
 def goat():
     p = Person('goat-keeper', h=1.78)
     keeper_pose(p)
-    person(p, ('goat', dict(look=(4, -8))), {'L': 'flat', 'R': 'grip'}, 'long', 'green', girth=1.0, cape='brown', head_size=1.20, sleeves=1.6, hem=0.14, sash='ochre')
+    P_.person(p, ('goat', dict(look=(4, -8))), {'L': 'flat', 'R': 'grip'}, 'long', 'green', girth=1.0, cape='brown', head_size=1.20, sleeves=1.6, hem=0.14, sash='ochre')
     crook(p, True)
     return p
 
@@ -318,7 +318,7 @@ def tally(p):
 def lookout():
     p = Person('lookout')
     lookout_pose(p)
-    person(p, ('human', dict(skin='a', hair='brown', cut='crop', beard='stubble', years=34, iris='green', nose=1.1, jaw=1.08, look=(4, 2))), {'L': 'cup', 'R': 'flat'}, 'tunic', 'red', girth=1.12, cape='teal', shoe='boot', hem=0.52)
+    P_.person(p, ('human', dict(skin='a', hair='brown', cut='crop', beard='stubble', years=34, iris='green', nose=1.1, jaw=1.08, look=(4, 2))), {'L': 'cup', 'R': 'flat'}, 'tunic', 'red', girth=1.12, cape='teal', shoe='boot', hem=0.52)
     tally(p)
     return p
 
@@ -326,7 +326,7 @@ def lookout():
 def cat_watch():
     p = Person('cat-watch', h=1.60)
     lookout_pose(p, 0.178)
-    person(p, ('cat', dict(look=(4, 2))), {'L': 'cup', 'R': 'flat'}, 'tunic', 'teal', girth=0.92, cape='violet', head_size=1.14, sleeves=1.5, hem=0.46, sash='red')
+    P_.person(p, ('cat', dict(look=(4, 2))), {'L': 'cup', 'R': 'flat'}, 'tunic', 'teal', girth=0.92, cape='violet', head_size=1.14, sleeves=1.5, hem=0.46, sash='red')
     tally(p)
     return p
 
@@ -347,7 +347,7 @@ def clerk_pose(p, reach):
 def clerk(reach):
     p = Person('clerk')
     peg = clerk_pose(p, reach)
-    person(p, ('human', dict(skin='c', hair='black', cut='curls', beard='short', years=31, nose=0.95, look=(-10, 6))), {'L': 'cup', 'R': 'pinch'}, 'long', 'blue', girth=0.98, shoe='boot', hem=0.20, sash='ochre')
+    P_.person(p, ('human', dict(skin='c', hair='black', cut='curls', beard='short', years=31, nose=0.95, look=(-10, 6))), {'L': 'cup', 'R': 'pinch'}, 'long', 'blue', girth=0.98, shoe='boot', hem=0.20, sash='ochre')
     tally(p)
     held(p, 'R', 'stone-fruit-red', peg, [('#8a2a1c', '#8a2a1c'), ('#d0452f', '#d0452f')], 'plain', 0.9, at=(-0.064, -0.126, 0.036))
     return p
@@ -356,7 +356,7 @@ def clerk(reach):
 def fox_clerk(reach):
     p = Person('fox-clerk', h=1.66)
     peg = clerk_pose(p, reach)
-    person(p, ('fox', dict(look=(-8, 4))), {'L': 'cup', 'R': 'pinch'}, 'long', 'ochre', girth=0.92, head_size=1.16, sleeves=1.55, hem=0.16, sash='violet')
+    P_.person(p, ('fox', dict(look=(-8, 4))), {'L': 'cup', 'R': 'pinch'}, 'long', 'ochre', girth=0.92, head_size=1.16, sleeves=1.55, hem=0.16, sash='violet')
     F.glasses(p, 1.16)
     tally(p)
     held(p, 'R', 'lit-magenta', peg, [('#ff8ade', '#ff8ade'), ('#ffb0ea', '#ffb0ea')], 'lit', 0.9, at=(-0.064, -0.126, 0.036))
@@ -392,7 +392,7 @@ def cutting(p):
 def mason():
     p = Person('mason', bulk=1.08)
     dressing(p)
-    person(p, ('human', dict(skin='b', hair='grey', cut='fringe', beard='full', years=52, jaw=1.05, wide=1.03, look=(0, -14))), {'L': 'grip', 'R': 'grip'}, 'tunic', 'green', girth=1.20, leather='leather', sleeves=0.5)
+    P_.person(p, ('human', dict(skin='b', hair='grey', cut='fringe', beard='full', years=52, jaw=1.05, wide=1.03, look=(0, -14))), {'L': 'grip', 'R': 'grip'}, 'tunic', 'green', girth=1.20, leather='leather', sleeves=0.5)
     cutting(p)
     return p
 
@@ -401,7 +401,7 @@ def boar_mason():
     p = Person('boar-mason', bulk=1.22)
     dressing(p)
     p.pose['head'] = (6, 20, 6)                                      # his snout out of the mallet's way
-    person(p, ('boar', dict(look=(0, -8))), {'L': 'grip', 'R': 'grip'}, 'tunic', 'blue', girth=1.22, leather='leather', head_size=1.14, sleeves=0.5)
+    P_.person(p, ('boar', dict(look=(0, -8))), {'L': 'grip', 'R': 'grip'}, 'tunic', 'blue', girth=1.22, leather='leather', head_size=1.14, sleeves=0.5)
     cutting(p)
     return p
 
@@ -418,14 +418,14 @@ def treading(p):
 def treader(lift):
     p = Person('treader', bulk=1.05, lift=lift)
     treading(p)
-    person(p, ('human', dict(skin='b', hair='black', cut='crop', beard='stubble', years=26, jaw=1.05, look=(0, 0))), {'L': 'fist', 'R': 'fist'}, 'tunic', 'cream', girth=1.20, sleeves=0.40, hem=0.66)
+    P_.person(p, ('human', dict(skin='b', hair='black', cut='crop', beard='stubble', years=26, jaw=1.05, look=(0, 0))), {'L': 'fist', 'R': 'fist'}, 'tunic', 'cream', girth=1.20, sleeves=0.40, hem=0.66)
     return p
 
 
 def badger_treader(lift):
     p = Person('badger-treader', h=1.58, bulk=1.16, lift=lift)
     treading(p)
-    person(p, ('badger', {}), {'L': 'fist', 'R': 'fist'}, 'tunic', 'green', girth=1.16, belly=0.5, head_size=1.14, sleeves=0.5, sash='red', hem=0.62)
+    P_.person(p, ('badger', {}), {'L': 'fist', 'R': 'fist'}, 'tunic', 'green', girth=1.16, belly=0.5, head_size=1.14, sleeves=0.5, sash='red', hem=0.62)
     return p
 
 
@@ -447,7 +447,7 @@ RPINCH = (-P_.PINCH[0], P_.PINCH[1], P_.PINCH[2])
 def laundress():
     p = Person('laundress', h=1.66, bulk=0.92)
     hanging(p, (1.905, 0.385))
-    person(p, ('human', dict(skin='c', hair='brown', cut='crop', years=33, jaw=0.86, brow=0.62, nose=0.75, wide=0.96, smile=0.75, look=(0, 8))), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.88, hem=0.14, sash='cream')
+    P_.person(p, ('human', dict(skin='c', hair='brown', cut='crop', years=33, jaw=0.86, brow=0.62, nose=0.75, wide=0.96, smile=0.75, look=(0, 8))), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.88, hem=0.14, sash='cream')
     kerchief(p, 'cream')
     return p
 
@@ -456,7 +456,7 @@ def mouse_laundress():
     box = 0.55
     p = Person('mouse-laundress', h=1.24, lift=box)
     hanging(p, (1.905, 0.385))
-    person(p, ('mouse', dict(look=(0, 6))), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.92, head_size=1.34, hem=0.16, sash='cream', sleeves=0.8)
+    P_.person(p, ('mouse', dict(look=(0, 6))), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.92, head_size=1.34, hem=0.16, sash='cream', sleeves=0.8)
     s = 1.0
     crate = join(*[block(-0.27 * s, 0.27 * s, -box + 0.01 + 0.18 * k, -box + 0.16 + 0.18 * k, sz * 0.19 - 0.012, sz * 0.19 + 0.012, bevel=0.004) for k in range(3) for sz in (-1, 1)], *[block(sx * 0.258 - 0.012, sx * 0.258 + 0.012, -box + 0.01 + 0.18 * k, -box + 0.16 + 0.18 * k, -0.18, 0.18, bevel=0.004) for k in range(3) for sx in (-1, 1)], *[block(-0.275, 0.275, -0.022, -0.002, -0.205 + 0.104 * k, -0.107 + 0.104 * k, bevel=0.004) for k in range(4)])
     p.rig.add('pelvis', 'stone-timber', P_.shell(crate, WOOD, 'wood', 0.75, 25))
@@ -465,7 +465,7 @@ def mouse_laundress():
 
 # -- all of them
 
-def cast(layer, at):
+def cast(layer, at, only=None):
     """{figure id: (rig, 4x4, pose, lift, more)}. at: {id: (x, z, yaw, more numbers)} (west.py PEOPLE)."""
     sculpt.LEVEL = 0.235                                               # their clothes are plainer than the forecourt's, for a dozen of them come with one district; their faces are not (faces())
     who = {
@@ -473,6 +473,8 @@ def cast(layer, at):
         'night': {'shepherd': goat, 'lookout': cat_watch, 'clerk': fox_clerk, 'mason': boar_mason, 'treader': badger_treader, 'laundress': mouse_laundress},
     }[layer]
     out = {}
+    names = {'shepherd': 'goat-keeper', 'lookout': 'cat-watch', 'clerk': 'fox-clerk', 'mason': 'boar-mason', 'treader': 'badger-treader', 'laundress': 'mouse-laundress'}
+    who = {id_: make for id_, make in who.items() if not only or (id_ if layer == 'day' else names[id_]) in only}
     for id_, make in who.items():
         sculpt.LEVEL = 0.235 if layer == 'day' else 0.205             # fur asks for the more of a figure's triangles, robes for fewer
         x, z, yaw, *more = at[id_]
@@ -480,12 +482,16 @@ def cast(layer, at):
         out[p.rig.name] = (p.rig, place(x, 0, z, yaw), p.pose, p.lift, {'act': p.act})
     beasts = {'day': {'ewe-graze': lambda: ewe('ewe-graze', True), 'ewe-stand': lambda: ewe('ewe-stand', False)}, 'night': {'hatch-stretch': stretching, 'hatch-pounce': pouncing}}[layer]
     for name, make in beasts.items():
+        if only and name not in only:
+            continue
         r, pose, act = make()
         x, z, yaw, *more = at[name]
         out[name] = (r, place(x, 0, z, yaw), pose, more[0] if more else 0.0, {'act': act, 'calm': 0.45})
     if layer == 'day':
         sculpt.LEVEL = 0.27
         for name, coat, size, rest in (('pup-red', 'dachshund-2', 0.86, 'lie'), ('pup-black', 'dachshund-1', 0.82, 'sit')):
+            if only and name not in only:
+                continue
             r, pose, down = pup(name, coat, size, rest)
             x, z, yaw = at[name]
             out[name] = (r, place(x, 0, z, yaw), pose, down, {})

@@ -12,7 +12,8 @@
 # --quick bakes the shade from a few rays: rough, for a first look.
 # --layers shell,day writes only those (the three are independent: run them side by side).
 # --cast makes only the figures (forecourt.py) again and puts them into the day's and the night's files as they stand:
-# what else is in a file is left byte for byte as it was, and the figures are the ones a whole build writes.
+# what else is in a file is left byte for byte as it was, and the figures are the ones a whole build writes. With --district id
+# it is that district's files. --only name,name makes these figures alone and keeps the others too.
 # In each file:
 #   node <group>              the geometry made once, one primitive a material; group is what is drawn together
 #   node part-<key>           a piece that is laid more than once, about its own foot, one mesh
@@ -630,8 +631,8 @@ class Glb:
         return len(self.views) - 1
 
     def attr(self, A, ctype, kind, norm=False, lohi=None, target=34962, stride=None):
-        if self.pools is None:
-            a = {'bufferView': self.view(A.tobytes(), target, stride), 'componentType': ctype, 'count': len(A), 'type': kind}
+        if self.pools is None:                               # a figure's: views of its own, and its bytes column by column as all the rest are
+            a = {'bufferView': self.view(planes(A), target, stride), 'componentType': ctype, 'count': len(A), 'type': kind}
         else:
             key = (target, None if target == 34963 else stride or A.itemsize * A.shape[1], ctype)
             buf = self.pools.setdefault(key, bytearray())
@@ -691,7 +692,7 @@ class Glb:
             if close:
                 twist = 4 if soft else 2
                 q, m, k = steps(q // int(step), np.int16), steps(np.trunc(m / twist), np.int8), steps(k, np.uint8)
-                own[0].update(grain=int(step), twist=twist)
+                own[0].update(grain=int(step), twist=twist, planes=True)
             elif self.pools is not None:
                 q, m = steps(q, np.int16), steps(m, np.int8)
             out.append({
@@ -923,8 +924,24 @@ def figure(glb, id_, rig, M, pose, lift, more):
     return rig.tris()
 
 
-def recast(path, lay):
-    """The figures of a built file made again, the rest of it kept: figures are the last thing a file is given."""
+def kept(glb, g, blob, node):
+    """One figure of a built file as it stands in it, laid into glb byte for byte."""
+    prims = []
+    for p in g['meshes'][node['mesh']]['primitives']:
+        at = {}
+        for key, i in [*p['attributes'].items(), ('indices', p['indices'])]:
+            a = dict(g['accessors'][i])
+            v = g['bufferViews'][a['bufferView']]
+            a['bufferView'] = glb.view(blob[v['byteOffset']:v['byteOffset'] + v['byteLength']], v.get('target'), v.get('byteStride'))
+            glb.acc.append(a)
+            at[key] = len(glb.acc) - 1
+        prims.append({**p, 'attributes': {k: i for k, i in at.items() if k != 'indices'}, 'indices': at['indices'], 'material': glb.mat(g['materials'][p['material']]['name'])})
+    glb.meshes.append({'name': node['name'], 'primitives': prims})
+    glb.nodes.append({**node, 'mesh': len(glb.meshes) - 1})
+
+
+def recast(path, lay, which=None, only=None):
+    """The figures of a built file made again, the rest of it kept: figures are the last thing a file is given. only: these alone, the others kept too."""
     with open(path, 'rb') as f:
         raw = f.read()
     n = struct.unpack('<I', raw[12:16])[0]
@@ -939,7 +956,25 @@ def recast(path, lay):
     glb.views = g['bufferViews'][:1 + max(a['bufferView'] for a in glb.acc)]
     glb.blob = bytearray(raw[28 + n:28 + n + glb.views[-1]['byteOffset'] + glb.views[-1]['byteLength']])
     glb.mats = [m['name'] for m in g['materials'][:1 + max(p['material'] for p in used)]]
-    return write_cast(glb, path, lay)
+    if which:
+        dressed()
+    cast = districts.BY_ID[which].cast(lay, only) if which else forecourt.cast(lay, only)
+    if not only:
+        return write_cast(glb, path, lay, cast)
+    made = 0
+    for node in g['nodes'][first:]:
+        id_ = node['name'][4:]
+        if id_ in cast:
+            made += figure(glb, id_, *cast[id_])
+        else:
+            kept(glb, g, raw[28 + n:], node)
+    return glb.write(path), made
+
+
+def dressed():
+    """A district's people have the forecourt's makers for their hair, hands and clothes; nothing else of the district is made with them."""
+    from polish import folk
+    folk.install()
 
 
 def write_cast(glb, path, lay, cast=None):
@@ -960,6 +995,7 @@ def write_district(which, out, only_layers):
         glb = Glb()
         parts, laid = write_layer(glb, [p for p in pieces if p[2] == lay and p[3] != 'lit-beam'], tree)
         glb.extras['lamps'] = [[p, key, watts, name] for l, p, key, watts, name in lamps if l == lay]
+        dressed()
         size, n = write_cast(glb, os.path.join(out, '%s-%s.glb' % (which, lay)), lay, districts.BY_ID[which].cast(lay))
         print('WROTE %s-%s.glb %d bytes, %d parts laid %d times, figures %d triangles, %d lamps' % (which, lay, size, parts, laid, n, len(glb.extras['lamps'])), flush=True)
 
@@ -972,10 +1008,13 @@ def main(argv):
         import polish
         polish.install()
     if '--cast' in argv:
+        which = argv[argv.index('--district') + 1] if '--district' in argv else None
+        only = argv[argv.index('--only') + 1].split(',') if '--only' in argv else None
         for lay in only_layers:
             if lay in forecourt.TOWN:
-                size, n = recast(os.path.join(out, 'town-%s.glb' % lay), lay)
-                print('WROTE town-%s.glb %d bytes, figures %d triangles' % (lay, size, n), flush=True)
+                name = '%s-%s.glb' % (which or 'town', lay)
+                size, n = recast(os.path.join(out, name), lay, which, only)
+                print('WROTE %s %d bytes, figures %d triangles' % (name, size, n), flush=True)
         return
     if '--district' in argv:
         write_district(argv[argv.index('--district') + 1], out, only_layers)
