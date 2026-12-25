@@ -7,11 +7,35 @@
 #            that looks west or east, on z for south or north. inner: the wall's inner face, where the leaves hinge. mid, w and spring: its
 #            opening's middle along the front (z for west and east, x for south and north), its width, and where its arch springs (an arch's
 #            crown is half its width over that)
+#            square: a lintel lies over it at spring, not an arch. leaves: 'own' if the building's model hangs its doors there already (hollow.py)
+#   floor    how far the room's floor is over the ground outside, if it is: every other height is over that floor
+#   cut      how far the room's own niches and vault reach into the building's walls: what of those looks into the room is left out so far
+#   blind    a dark sheet over the front wall (from, to, y0, y1, along it from the door's middle), where a porch open to its rafters would show the room's vault
 #   windows  what of the building's own windows shows from inside: (from, to, y0, y1) in the front, from and to along it as mid is
 ROOMS = {
     'smithy': {
         'room': (27.12, 36.4, 38.4, 49.6), 'top': 7.3,
         'door': {'faces': 'west', 'front': 26.6, 'inner': 27.1, 'mid': 44.0, 'w': 3.4, 'spring': 2.3},
         'windows': [(38.93, 39.73, 2.35, 3.15), (43.52, 44.48, 5.43, 6.73)],
+    },
+    'tavern': {
+        'room': (-34.6, -27.12, 43.15, 50.75), 'top': 3.96,
+        'door': {'faces': 'east', 'front': -26.6, 'inner': -27.1, 'mid': 46.95, 'w': 3.0, 'spring': 2.15},
+        'windows': [],
+    },
+    'assay': {
+        'room': (-34.1, -27.12, 67.45, 74.15), 'top': 3.96,
+        'door': {'faces': 'east', 'front': -26.6, 'inner': -27.1, 'mid': 71.6167, 'w': 3.0, 'spring': 2.15},
+        'windows': [],
+    },
+    'counting-house': {
+        'room': (27.12, 34.4, 54.9, 61.9), 'top': 6.6,
+        'door': {'faces': 'west', 'front': 26.6, 'inner': 27.1, 'mid': 58.4, 'w': 3.2, 'spring': 2.15},
+        'windows': [],
+    },
+    'shrine': {
+        'room': (12.32, 19.68, 89.62, 94.58), 'top': 5.38, 'floor': 1.7, 'cut': 0.55, 'blind': (-4.2, 4.2, 5.36, 7.4),
+        'door': {'faces': 'north', 'front': 89.1, 'inner': 89.6, 'mid': 16.0, 'w': 2.2, 'spring': 3.7, 'square': True, 'leaves': 'own'},
+        'windows': [],
     },
 }

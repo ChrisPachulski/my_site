@@ -1,15 +1,24 @@
 // The inside of a building, fetched (with this file) when a visitor comes near its door (index.js): its .room file read, its things drawn, what is in its air, and
-// what its own file (smithy.js) makes of it.
+// what its own file (smithy.js, shrine.js) makes of it.
 //
 //   openRoom(ctx, o)      o: { plan, mode, maps, state } -> { group, update(t, dt, v), press(id), verb(id), says(id), dispose() } or throws
+//                         verb: 'work' while F works the thing, 'read' once it opens its post
+//
+// Its programs are made while its file is on the way (ctx.prime, ../../engine.js): what is in it is not needed for that, only what kind of thing it is.
 //
 // A .room (world-models/town/interiors/pack.py) is gzip over: 'ROOM', the length of a JSON head, the head, each mesh's numbers, and the light map as WebP.
 import { GROUND } from '../plan.js';
 import { lookOf } from './look.js';
 import { PAINTS } from './paints.js';
-import { makeSmithy, LOOK as SMITHY } from './smithy.js';
 
-const ROOMS = { smithy: [makeSmithy, SMITHY] };
+// Each room's own file, fetched with it: LOOK, how it is lit, and make(), what its things do.
+const ROOMS = {
+  smithy: () => import('./smithy.js'),
+  tavern: () => import('./tavern.js'),
+  assay: () => import('./assay.js'),
+  shrine: () => import('./shrine.js'),
+  'counting-house': () => import('./counting-house.js'),
+};
 
 async function bytesOf(path) {
   const res = await fetch(import.meta.env.BASE_URL + path);
@@ -76,6 +85,7 @@ function reader(bytes, at) {
   return { take, triangles };
 }
 
+const IDS = Object.keys(PAINTS);
 async function read(THREE, path) {
   const raw = await bytesOf(path);
   const bytes = new Uint8Array(raw);
@@ -104,6 +114,7 @@ async function read(THREE, path) {
     }
     const U = r.take(n, 2, true, new Float32Array(n * 2));
     const O = r.take(n, 3, false, new Float32Array(n * 4), 1, 4);
+    if (head.paints) for (let i = 0; i < n; i += 1) O[i * 4] = Math.max(0, IDS.indexOf(head.paints[O[i * 4]]));      // by name: a paint may have another number since the file was made
     const L = r.take(n, 3, false, new Float32Array(n * 3), 1 / 255);
     for (let i = 0; i < n; i += 1) {
       const k = O[i * 4 + 2] > 0.5 ? 1 / 4095 : 1 / 1024;
@@ -129,11 +140,22 @@ async function read(THREE, path) {
 }
 
 export async function openRoom(ctx, { plan, mode, maps, state }) {
-  const { THREE, renderer, scene } = ctx;
-  const [make, LOOK] = ROOMS[plan.id];
-  const set = { ...LOOK[mode], ground: GROUND };
-  const got = await read(THREE, 'world/village/interiors/' + plan.id + '-' + mode + '.room');
-  const { material, uniforms } = lookOf(ctx, { mode, plan, maps, light: got, set });
+  const { THREE, renderer } = ctx;
+  const coming = read(THREE, 'world/village/interiors/' + plan.id + '-' + mode + '.room');
+  coming.catch(() => {});                                              // it is waited for below; till then a failure is nobody's
+  const { make, LOOK } = await ROOMS[plan.id]();
+  const ground = GROUND + (plan.floor ?? 0);                           // the room's own floor: its heights are over that
+  const set = { ...LOOK[mode], ground };
+  const { material, uniforms, lit } = lookOf(ctx, { mode, plan, maps, set });
+  const sample = new THREE.BufferGeometry();                           // a corner of each kind that a room's have, laid out as they are
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['aOwn', 4], ['aLight', 3]]) sample.setAttribute(name, new THREE.BufferAttribute(new Float32Array(size * 3), size));
+  sample.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 1, 2]), 1));
+  const first = new THREE.Mesh(sample, material);
+  await ctx.prime?.(first);
+  sample.dispose();
+  const got = await coming.catch((e) => { material.dispose(); throw e; });
+  lit(got);
+  renderer.initTexture?.(got.map);
   const group = new THREE.Group();
   group.name = 'inside-' + plan.id;
   group.position.y = 0;
@@ -141,36 +163,39 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
   for (const [name, { geometry, pivot }] of Object.entries(got.meshes)) {
     const m = new THREE.Mesh(geometry, material);
     m.name = 'inside-' + name;
-    m.position.set(pivot[0], pivot[1] + GROUND, pivot[2]);
+    m.position.set(pivot[0], pivot[1] + ground, pivot[2]);
     m.renderOrder = -10.9;
     parts[name] = m;
     group.add(m);
   }
   const room = make(ctx, { plan, mode, set, parts, uniforms, group, spots: got.spots, state });
-  await renderer.compileAsync?.(group, new THREE.PerspectiveCamera(), scene);
   // A leaf of the door as the town's file has it, in the room's paints and lit as it lies when open: by the fire across the room, and a little by the door.
-  const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': 'bronze' };
-  const ids = Object.keys(PAINTS);
-  function leaf(top, k, wide, hinge) {
+  const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': plan.door.leaf ?? 'bronze', 'stone-gold': 'bronze' };
+  // turned: how far round it stands open, and which way; hinge: where it turns.
+  function leaf(top, k, turned, hinge) {
     const [P, N, U, O, L, I] = [[], [], [], [], [], []];
     const v = new THREE.Vector3();
     const n = new THREE.Vector3();
     const at = new THREE.Vector3();
-    const turn = new THREE.Matrix4().makeRotationY(k ? -wide : wide);
-    const fire = new THREE.Vector3(...set.sources[0].at).add(new THREE.Vector3(0, GROUND, 0));
+    const turn = new THREE.Matrix4().makeRotationY(turned);
+    const lamp = set.leaf ?? 1;                                        // how strong the room's first light is, beside the smithy's fire
+    const fire = new THREE.Vector3(...set.sources[0].at).add(new THREE.Vector3(0, ground, 0));
+    const [along, off] = plan.door.out[0] ? ['z', 'x'] : ['x', 'z'];     // along the front, and through it
+    const from0 = along === 'z' ? hinge[2] : hinge[0];
     top.updateMatrixWorld(true);
     top.traverse((o) => {
       if (!o.isMesh) return;
       const { position, normal, color } = o.geometry.attributes;
       const from = P.length / 3;
-      const id = ids.indexOf(PAINT[o.userData.paint] ?? 'oak');
+      const id = IDS.indexOf(PAINT[o.userData.paint] ?? 'oak');
       for (let i = 0; i < position.count; i += 1) {
         v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
         n.fromBufferAttribute(normal, i).transformDirection(o.matrixWorld);
+        if (o.userData.paint === 'stone-iron' || o.userData.paint === 'stone-gold') v[off] += plan.door.out[off === 'x' ? 0 : 1] * 0.007;      // straps and plates lie millimetres off the boards, which is less than the file's step
         P.push(v.x, v.y, v.z);
         N.push(n.x, n.y, n.z);
-        U.push(1 + v.y - GROUND, 1 + Math.abs(v.z - hinge[2]) + 0.4 * Math.abs(v.x));
-        const board = Math.floor(Math.abs(v.z - hinge[2]) / 0.23);
+        U.push(1 + v.y - ground, 1 + Math.abs(v[along] - from0) + 0.4 * Math.abs(v[off]));
+        const board = Math.floor(Math.abs(v[along] - from0) / 0.23);
         O.push(id, 0.2 + 0.6 * ((board * 0.381) % 1), 0, 0);
         at.set(v.x - hinge[0], 0, v.z - hinge[2]).applyMatrix4(turn);
         at.set(at.x + hinge[0], v.y, at.z + hinge[2]);
@@ -178,10 +203,23 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
         const to = fire.clone().sub(at);
         const d2 = to.lengthSq();
         const shade = 0.35 + 0.65 * (color ? color.getX(i) : 1);
-        L.push(Math.min(1, Math.sqrt(((Math.max(0, n.dot(to)) / Math.sqrt(d2) + 0.12) * shade * 1.9) / d2)), 0.12, 0.20 * shade);
+        L.push(Math.min(1, Math.sqrt(((Math.max(0, n.dot(to)) / Math.sqrt(d2) + 0.12) * shade * 1.9 * lamp) / d2)), 0.12 * lamp, 0.20 * shade);
       }
+      // A large flat face looks one way all over: its corners' ways lean toward its bevels, and across half a metre of plate that reads as a worn edge.
       const index = o.geometry.index.array;
-      for (let i = 0; i < index.length; i += 1) I.push(from + index[i]);
+      const spot = (k) => new THREE.Vector3(P[(from + k) * 3], P[(from + k) * 3 + 1], P[(from + k) * 3 + 2]);
+      for (let i = 0; i < index.length; i += 3) {
+        const three = [index[i], index[i + 1], index[i + 2]];
+        const [a, b, c] = three.map(spot);
+        const flat = b.clone().sub(a).cross(c.clone().sub(a));
+        if (flat.length() < 0.004) { I.push(...three.map((k) => from + k)); continue; }
+        flat.normalize();
+        for (const k of three) {
+          const j = from + k;
+          I.push(P.length / 3);
+          P.push(...P.slice(j * 3, j * 3 + 3)); N.push(flat.x, flat.y, flat.z); U.push(...U.slice(j * 2, j * 2 + 2)); O.push(...O.slice(j * 4, j * 4 + 4)); L.push(...L.slice(j * 3, j * 3 + 3));
+        }
+      }
     });
     const g = new THREE.BufferGeometry();
     for (const [name, list, size] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['aOwn', O, 4], ['aLight', L, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));

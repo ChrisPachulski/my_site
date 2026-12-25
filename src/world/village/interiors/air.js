@@ -100,3 +100,25 @@ void main() {
   m.renderOrder = 5;
   return { mesh: m, uniforms };
 }
+
+// What small lamps on a wall throw on it: a soft round each, facing out along +z, a little behind its flame. As many of them show as uLit says.
+export function halos({ THREE }, at, { size = 0.17, tint = [1, 0.50, 0.16], strength = 0.5 } = {}) {
+  const [P, C, I] = [[], [], []];
+  at.forEach((v, i) => {
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(v.x + a * size, v.y + b * size, v.z); C.push(a, b, i); }
+    I.push(...[0, 1, 2, 0, 2, 3].map((k) => i * 4 + k));
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('card', new THREE.Float32BufferAttribute(C, 3));
+  g.setIndex(I);
+  const uniforms = { uTime: { value: 0 }, uLit: { value: 0 }, uTint: { value: new THREE.Vector3(...tint).multiplyScalar(strength) } };
+  const m = new THREE.Mesh(g, soft(THREE, {
+    uniforms,
+    vertexShader: 'attribute vec3 card; uniform float uLit; uniform float uTime; varying vec2 vC; varying float vA; void main() { vC = card.xy; vA = step(card.z + 0.5, uLit) * (0.92 + 0.08 * sin(uTime * 9.0 + card.z * 2.1)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 uTint; varying vec2 vC; varying float vA; void main() { float r = length(vC); float a = (0.55 * pow(max(1.0 - r, 0.0), 2.0) + 0.9 * pow(max(1.0 - r * 3.2, 0.0), 2.0)) * vA; gl_FragColor = vec4(uTint * a, a); ' + TONED + ' }',
+  }));
+  m.frustumCulled = false;
+  m.renderOrder = 6;
+  return { mesh: m, uniforms };
+}

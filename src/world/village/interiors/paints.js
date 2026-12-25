@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -19,7 +19,7 @@ export const PAINTS = {
   cloth: ['#a03d2a', '#5b2f6e', 0.95, 'weave'],
   rope: ['#a98d5e', '#8d7762', 0.95, 'weave'],
   straw: ['#c2a050', '#93794e', 0.95, 'plain'],
-  wax: ['#c9953f', '#c08a4a', 0.4, 'plain'],
+  wax: ['#c9953f', '#c08a4a', 0.4, 'carved'],
   marble: ['#d8d0c0', '#b3adc0', 0.35, 'stone'],
   ember: ['#ff6a22', '#ff6426', 0.9, 'ember', { lit: 1.25 }],
   hot: ['#ff9a3c', '#ff9240', 0.6, 'hot', { lit: 1.5 }],
@@ -37,4 +37,37 @@ export const PAINTS = {
   crystal: ['#9fd0e0', '#58c8dc', 0.08, 'glass', { lit: 0.12 }],
   boards: ['#56381f', '#443030', 0.8, 'boards'],
   membrane: ['#6e3a2c', '#6a3230', 0.5, 'skin'],
+  mosaic: ['#d9cdb4', '#a79fb4', 0.42, 'mosaic'],
+  fresco: ['#d8c49a', '#a99a9c', 0.8, 'fresco'],
+  card: ['#e2d2ac', '#e6d8ba', 0.5, 'card'],
+  back: ['#7a2a20', '#33265e', 0.45, 'back'],
+  lacquer: ['#5e2b1c', '#54241f', 0.34, 'wood'],
+  felt: ['#4c6b3a', '#1f6a47', 0.95, 'weave'],
+  glaze: ['#ffffff', '#ffffff', 0.16, 'glaze'],
+  gem: ['#ffffff', '#ffffff', 0.08, 'gem', { lit: 1 }],
+  shade: ['#d9a04a', '#2fae62', 0.12, 'glass', { lit: 0.55 }],
+  gold: ['#eeb045', '#e6b050', 0.24, 'gilt', { metal: 0.55 }],
+  paper: ['#e4d2a6', '#e8c98e', 0.9, 'plain', { lit: 0.10 }],
+  sky: ['#cfe2ff', '#4a4f9a', 1, 'plain', { lit: 1.6 }],
+  feather: ['#8d7355', '#8a7a70', 0.75, 'scale'],
+  hide: ['#6d6a3c', '#5f7a44', 0.42, 'plain'],
+  touch: ['#3c4148', '#23262e', 0.22, 'plain'],
+  phial: ['#ffffff', '#ffffff', 0.08, 'gem', { lit: 0.20 }],
+  wine: ['#7a1522', '#8c1a30', 0.06, 'water', { lit: 0.22 }],
+  streak: ['#e0ab4a', '#e6b050', 0.42, 'plain', { metal: 0.25 }],
+  // The shrine's: cut stone, polished; a floor of it in a pattern; a blue ground with gilt stars; red paint; gilding.
+  sectile: ['#b9ab98', '#8f8698', 0.30, 'sectile'],
+  pavon: ['#d6c9ba', '#a89fb4', 0.32, 'veined'],
+  giallo: ['#c8923f', '#b07a48', 0.30, 'veined'],
+  porphyry: ['#6b2326', '#5c2434', 0.26, 'veined'],
+  verde: ['#2c5a44', '#275a58', 0.28, 'veined'],
+  azure: ['#1f4574', '#1b2c96', 0.7, 'starred'],
+  rubro: ['#8e2f20', '#7a2a3a', 0.8, 'plain'],
+  gilt: ['#dca23c', '#dba24a', 0.24, 'polished', { metal: 0.95 }],
+  cubes: ['#d8cdb8', '#9d94a8', 0.42, 'cubes'],                       // the counting house's floor: black and white cubes
+  walnut: ['#7a4a2a', '#604038', 0.40, 'joinery'],                   // furniture: planed, and waxed for years
+  walnutdark: ['#452a1b', '#3a292a', 0.46, 'joinery'],
+  statuary: ['#cdbfa8', '#8d84a2', 0.50, 'carved'],                   // a portrait's marble: close-grained, rubbed smooth
+  imago: ['#dcc9a2', '#a8957c', 0.62, 'carved'],                     // an old mask's wax, gone pale and dull
+  deal: ['#8a6038', '#70503a', 0.74, 'joinery'],                     // a work table's: scrubbed, and never waxed
 };

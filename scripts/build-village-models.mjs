@@ -39,7 +39,7 @@ const NAMES = Object.values(FILES).flatMap(([name, , more = []]) => [name, ...mo
 // What a visitor fetches is the wire: the shell, a register's dressing and the backdrop. drawn counts a laid
 // piece every time it is laid, in one register.
 const BUDGET = {
-  wire: { day: 2628 * 1024, night: 2720 * 1024 }, maps: 300 * 1000, drawn: 1300000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened and two fifths of the forecourt's own files more, for what stands there to be made from arm's reach
+  wire: { day: 2651 * 1024, night: 2720 * 1024 }, maps: 300 * 1000, drawn: 1300000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened and two fifths of the forecourt's own files more, for what stands there to be made from arm's reach
   districts: { south: { wire: 1050 * 1024, drawn: 522000 }, east: { wire: 850 * 1024, drawn: 415000 }, west: { wire: 825 * 1024, drawn: 421000 } },      // a register's. Each district's drawn is mostly small things laid many times (leaves, grass, tiles, wattle, seats): cheap to fetch, but a visitor's machine writes each of them out (batch.js lays()) and keeps it. A frame draws a part of them (bundle.js)
   town: { wire: 6000 * 1000 },
 };

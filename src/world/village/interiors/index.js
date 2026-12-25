@@ -19,10 +19,15 @@ import { CATALOG } from '../../../lib/catalog.js';
 
 const SWING = 1.15;                                                   // seconds a leaf takes
 const WIDE = (170 * Math.PI) / 180;                                    // and how far it goes: flat against the wall inside, near enough
+// The ground under a room, and a leaf's hinge: the upright at the wall's inner face and the jamb it hangs from, and which way about it is into the room.
+const floorOf = (plan) => GROUND + (plan.floor ?? 0);
+const hingeOf = ({ door }, k) => { const s = door.mid + (k ? 1 : -1) * (door.w / 2); const deep = door.inner - 0.05 * (door.out[0] || door.out[1]); return door.out[0] ? [deep, 0, s] : [s, 0, deep]; };
+const inward = ({ door }, k) => (door.out[0] ? -door.out[0] : door.out[1]) * (k ? -1 : 1);
 const PASS = 0.45;                                                    // open this far, a visitor walks through
 const CLOSE = 15;                                                     // from this far off it is shut again behind them
 const SEEN = 34;                                                      // from further off the room behind an open door is not drawn
 
+const wideOf = ({ wide }, k) => (wide ? (wide[k] * Math.PI) / 180 : WIDE);
 const NONE = Array.from({ length: 8 }, () => [0, 0]);                  // a chunk's levels when none of it is drawn (sight.js)
 
 export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material }) {
@@ -35,7 +40,6 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
 
   // Its leaves on their own, once it is about to open: each turns about the inner corner of its jamb.
   async function free(r, paintOf) {
-    const { door } = r.plan;
     for (const k of [0, 1]) {
       const top = leaves['door-' + r.plan.id + '-' + k];
       if (!top) continue;
@@ -51,17 +55,16 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
       for (const c of mesh.userData.chunks) for (const i of [0, 2]) { c.box.min.setComponent(i, c.box.min.getComponent(i) - 1.8); c.box.max.setComponent(i, c.box.max.getComponent(i) + 1.8); }
       mesh.shades = 0;
       mesh.matrixAutoUpdate = false;
-      mesh.userData.own = r.it?.leaf(top, k, WIDE, [door.inner + 0.05, 0, door.mid + (k ? 1 : -1) * (door.w / 2)]) ?? null;      // the same leaf in the room's own light, for whoever is inside
+      mesh.userData.own = r.it?.leaf(top, k, wideOf(r.plan.door, k) * inward(r.plan, k), hingeOf(r.plan, k)) ?? null;      // the same leaf in the room's own light, for whoever is inside
       if (mesh.userData.own) r.it.group.add(mesh.userData.own);
-      r.leaves.push({ mesh, z: door.mid + (k ? 1 : -1) * (door.w / 2), s: k ? -1 : 1 });
+      r.leaves.push({ mesh, at: hingeOf(r.plan, k), s: inward(r.plan, k), wide: wideOf(r.plan.door, k) });
     }
   }
   function swing(r) {
     const k = r.state.open;
-    const a = WIDE * k * k * (3 - 2 * k);
     for (const l of r.leaves) {
-      l.mesh.matrix.makeRotationY(a * l.s).setPosition(0, 0, 0);
-      const at = new THREE.Vector3(r.plan.door.inner + 0.05, 0, l.z);
+      l.mesh.matrix.makeRotationY(l.wide * k * k * (3 - 2 * k) * l.s).setPosition(0, 0, 0);
+      const at = new THREE.Vector3(...l.at);
       const turned = at.clone().applyMatrix4(l.mesh.matrix);
       l.mesh.matrix.setPosition(at.sub(turned));
       l.mesh.matrixWorldNeedsUpdate = true;
@@ -80,10 +83,14 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
       it.group.visible = false;
       await free(r, paint);
       if (gone) return it.dispose();
+      const lot = new THREE.Group();                                   // all that the first frame of it will show, made ready before any of it is
+      lot.add(it.group, ...r.leaves.map((l) => l.mesh));
+      await ctx.prime?.(lot);
+      if (gone) return it.dispose();
       for (const { mesh } of r.leaves) stood.add(mesh);
       for (const c of r.shut) c.levels = NONE;
       stood.parent.add(it.group);
-      things.push(...r.plan.things.map((t) => ({ ...t, foot: GROUND, room: r.plan.id })));
+      things.push(...r.plan.things.map((t) => ({ ...t, foot: floorOf(r.plan), room: r.plan.id })));
       r.ready = true;
       swing(r);
     })().catch((e) => {
@@ -101,8 +108,9 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
   const through = { past: -Infinity, every: (is) => seenBy.some((sides) => sides.every(is)) };      // as sight.js asks planes: whether something shows by any of them
   const [e0, e1] = [new THREE.Vector3(), new THREE.Vector3()];
   const lens = new THREE.Matrix4();
-  function quad({ door }, [a, b, y0, y1]) {
-    [[a, y0], [b, y0], [b, y1], [a, y1]].forEach(([s, y], i) => (door.out[0] ? corner[i].set(door.front, y + GROUND, s) : corner[i].set(s, y + GROUND, door.front)));
+  function quad(plan, [a, b, y0, y1]) {
+    const { door } = plan;
+    [[a, y0], [b, y0], [b, y1], [a, y1]].forEach(([s, y], i) => (door.out[0] ? corner[i].set(door.front, y + floorOf(plan), s) : corner[i].set(s, y + floorOf(plan), door.front)));
   }
   function inView(camera) {
     lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -173,8 +181,14 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
         if (r.it.group.visible) r.it.update(t, dt, v);
       }
     },
-    walled: (a, b) => all.some((r) => walled(r.plan, r.state.open > PASS, [a.x, a.y - GROUND, a.z], [b.x, b.y - GROUND, b.z])),
-    verb: (id) => own(id)?.it.verb(id),
+    walled: (a, b) => all.some((r) => walled(r.plan, r.state.open > PASS, [a.x, a.y - floorOf(r.plan), a.z], [b.x, b.y - floorOf(r.plan), b.z])),
+    // What F does there: 'read', or the thing's own word for being worked (plan.js verb), as the HUD has it: work-strike.
+    verb(id) {
+      const r = own(id);
+      const verb = r?.it.verb(id);
+      const word = r?.plan.things.find((t) => t.id === id).verb;
+      return verb === 'work' && word ? 'work-' + word : verb;
+    },
     press: (id) => own(id)?.it.press(id),
     // What the sign over one says: what it will do, or the title of the post it opens.
     sign(id) {

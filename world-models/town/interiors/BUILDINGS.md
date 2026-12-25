@@ -1,6 +1,6 @@
 # The town's buildings and their insides
 
-A plan for whoever builds the next room (`README.md` beside this is how). The smithy stands; everything else here is a list.
+A plan for whoever builds the next room (`README.md` beside this is how). The smithy, the tavern, the assay room, the shrine and the counting house stand; everything else here is a list.
 What it serves, in the owner's words: "Every building needs to be explorable as well". A room is there to be fun to walk into and to lead to something
 he wrote or built. By day the town is Roman (Office hours), at night it belongs to dragons and animal folk (After hours).
 
@@ -33,17 +33,18 @@ The ids differ between files: `schola` in `layout.py` is `library` in `plan.js`,
 | Building | Where, size, faces | Way in today | The door | Room | Leads to |
 |---|---|---|---|---|---|
 | Smithy `smithy` | [32.6, 44], 14 x 12, west | two leaves in the arch; a shut door behind the forge | the arch, z 44, 3.4 wide | 11.2 x 9.3, stands | `recask`, `a-rosetta-in-reverse` |
-| Tavern, in `row-west` | [-32.6, 56.2], 37 x 12, east; six bays | six shop arches with counters | bay 4, z 46.95, 3.0 wide | 7.6 x 7.5 | `grandline`, `every-card-owned` |
-| Assay room, in `row-west` | the same house, south end | shop arch with counter | bay 0, z 71.62, 3.0 wide | 6.7 x 7 | `research-loop`, `autonomous-research-loop` |
-| Counting house `counting` | [32.6, 58.4], 13.2 x 12, west | shop arch between two barred windows | the arch, z 58.4, 3.2 wide | 7.8 x 7 | `mortgage-ops`, `math-correctness-first-mortgage-ops` |
+| Tavern, in `row-west` | [-32.6, 56.2], 37 x 12, east; six bays | two leaves in the arch | bay 4, z 46.95, 3.0 wide | 7.6 x 7.5, stands | `grandline`, `every-card-owned` |
+| Assay room, in `row-west` | the same house, south end | two leaves in the arch | bay 0, z 71.62, 3.0 wide | 6.7 x 7, stands | `research-loop`, `autonomous-research-loop` |
+| Counting house `counting` | [32.6, 58.4], 13.2 x 12, west | two leaves in the arch between two barred windows | the arch, z 58.4, 3.2 wide | 7.3 x 7, stands | `mortgage-ops`, `math-correctness-first-mortgage-ops` |
 | Bakery `bakery` | [32.6, 72.2], 13.6 x 12, west | two shop arches, a shut door between | the south arch, z 76.73, 3.0 wide | 7.8 x 7 | no project; `improve-while-i-sleep` |
 | Library `schola` | [-16, 87.6], 21.2 x 14, north | a walkable porch, then one arch | that arch, x -16, 2.4 wide | 12 x 9, 7 high | `x-bookmarks`, `unprovable-competence` |
-| Shrine `shrine` (`places.py`) | room at [16, 92.35], 9.44 x 6.6, north | steps, porch, bronze doors ajar | the bronze doors, 2.2 wide, 1.7 up | 7.4 x 5, 5.4 high | `family-tree`, `not-found-beats-a-guess` |
+| Shrine `shrine` (`places.py`) | room at [16, 92.35], 9.44 x 6.6, north | steps, porch, bronze doors | the bronze doors, 2.2 wide, 1.7 up | 7.4 x 5, 6.7 high, stands | `family-tree`, `not-found-beats-a-guess` |
 
 **Smithy.** Light: the hearth. From the door: the fire under its hood, the anvil before it. To do: work the bellows (after hours, wake the drake that blows the fire); strike the iron;
 pour the bronze, and the mould opens on a copy of the marble arm beside it; weigh that copy against the original, and the beam comes to rest level. Outside, the forge already opens `the-gate-wins` and the apprentice `infeasible-was-the-ai-giving-up`.
 
-**Tavern.** The way line ends at its players' feet.
+**Tavern.** The way line ends at its players' feet. As built: the near hand is lifted from its rack a card at a time; the deck is a board of fifty places on the north wall, forty-seven
+of them filled; a cabinet of thirty-two cards, all with their backs to the room, is turned over with a crank and then opens the post; and there is hot wine to ladle.
 - Light: one bronze lamp hung low over the table. From the door: a round table laid for two, a game half played.
 - To do: walk round the table, and each hand shows its faces only from its own seat; lift a card, and the ones that may be played rise with it; at the deck rack add
   cards one by one, and the lamp over it lights at exactly 50 and goes out at 51.
@@ -51,20 +52,20 @@ pour the bronze, and the mould opens on a copy of the marble arm beside it; weig
 - In the way: the tavern table is 2.5 m from the front with a player at each end and a watcher. The door is reached past the northern player. An amphora stands each
   side, at z 44.52 and 50.69. By day awning poles at x -24.33.
 
-**Assay room.** The row's other four arches stay shops: counters to look at, nothing behind. A room for each would be the same room four times.
+**Assay room.** As built: the wheel's seventh lamp fails the first time and all ten hold the second; the cup is poured again behind the far screen, whose blind then goes up; the ledger opens the post; the furnace opens. The row's other four arches stay shops: counters to look at, nothing behind. A room for each would be the same room four times.
 - Light: a shaft from high in the back wall on to the scales (from a lamp at night). From the door: one gold cup under three screens, a judge's stool behind each.
 - To do: turn the touchstone wheel, and ten lamps light one by one but go out together if one fails; go behind a screen and pour the cup again without seeing the first,
   then slide the screen away to compare; open the ledger, which still says "unreviewed" when all ten are lit.
 - Night: an owl, a toad and a hedgehog at the stools, the cup turned dragon's egg.
 - In the way: nothing before it, 2.6 m clear. An amphora at [-25.6, 69.2] beside the arch.
 
-**Counting house.** The engine owns every number; whoever tends it only asks and explains.
-- Light: a high window over the engine; at night one lamp in its place. From the door: a calculating engine of brass wheels and beads, taller than a man.
-- To do: pull the lever, and a loan pays down row by row until the last payment, a little different from the rest, leaves zero; post a slip with a bare number, and it comes
-  back with the wrong field ringed and no guess offered; put two lenders' weights on the scales and slide the years along to see which one wins.
-- Night: the raccoon's; beads of cut stone lit from behind, the drake's tail round the foot of the engine.
-- In the way: the most of any. The banker sits 1.65 m before the arch, his table and strongbox beside him, his client beyond. The walk's own path finder has no way to a spot
-  1 m before the arch. Move the four together about 3.5 m north, with their `CAST`, `PROPS` and `THINGS` entries and the models. The line's node is at [24.4, 62.4], 4 m south.
+**Counting house.** Stands (`counting-house.py`, `counting-house.js`). The engine owns every number; whoever tends it only asks and explains.
+- Light: a well in the ceiling over the engine; at night a wheel of eight flames before it, and its beads lit from behind. From the door: a calculating engine of brass wheels and glass beads, taller than a man.
+- To do: pull the lever, and the project's own sample loan pays down on thirty wires, a year each, amber for interest and green for what is paid off, while nine number wheels count the balance to nothing; post a slip with a bare
+  number on it at the mouth in the south wall, and it comes back with the wrong field ringed and no guess offered, and the next, in quotes, is answered; slide the years along the scales, and the lender with the point overtakes in the sixth.
+- Every figure is worked out in `counting-house.js` in whole cents. The two lenders are an example of ours, not the owner's.
+- Night: the raccoon's god in the niche, a maned bear's face for the mouth, a small dragon asleep on the strongbox.
+- What stood in the way: the banker, his table, his strongbox and his client moved 4.7 m north, all by one number (`mensa` in `layout.py`) and their entries in `plan.js`.
 
 **Bakery.** Takes the oven's post inside. `loaves` outside opens the handbook's post and may stay; the handbook's own room is the domus.
 - Light: the mouth of the great oven. From the door: the oven, and a long peel laid across its lip.
@@ -82,13 +83,12 @@ pour the bronze, and the mould opens on a copy of the marble arm beside it; weig
 - In the way: the porch's floor is 0.36 up, so the room's is too. The `library` thing fills the doorway [-16, 80.6] and has to move to the desk. Lecterns, pots and the scroll rack are clear
   of the arch. At night a solid tower stands at the porch's east end; it is the night's alone, so nothing goes in it.
 
-**Shrine.** The easiest after the smithy: the room, its floor and its doors are modelled, and the steps are walked already.
-- Light: a round eye over the door by day, an altar flame at night. From the door: a tree in bronze on the back wall, its leaves small plaques.
-- To do: carry the lamp along the plaques, where a record shines solid, a guess shows dashed, and "[not found]" stays blank; turn the lens on the 1923 marriage act, and the village's name changes
-  from Horeszówka to Korczówka and a path on the wall map goes dark; pull one of eleven coloured threads, and its line lights through the tree.
-- Night: the ancestors, whose places outside stand empty after hours, are found here round the flame.
-- In the way: the altar [16, 79.1] and the steps' cheeks, all passed today. The doors stand 12 degrees ajar and need folding back; the 1.7 m floor must run on inside. Show only
-  records the project's page shows.
+**Shrine.** Stands (`shrine.py`, `shrine.js`). The first with a raised floor, a door that is no arch, and a door to the north.
+- Light: a round eye in the back wall over the tree, the open door, and the flame; at night the flame, lamps, and the moon in the same eye, which falls on the map. From the door: a tree in bronze in a blue niche, a leaf of glass for each of the 167.
+- To do: carry the lamp along the leaves, where a record burns solid, a copy stays pale, a guess is a dashed ring and what was not found an empty one; turn the lens on the 1923 marriage act, and the village's name changes from Horeszówka to Korczówka
+  and the way to it on the wall map with it; pull one of eleven threads, and its bough lights through the tree; open the last cupboard, on a frame with "[not found]" in it.
+- How many leaves are which colour and which kind is the post's and the project's own count. Which leaf is which person is not said anywhere, because it is not known here: they are dealt out.
+- By day wax faces in the cupboards, as Romans kept them; at night the ancestors whose places outside stand empty.
 
 ## South
 
@@ -206,20 +206,20 @@ tavern into this yard would be worth a day once the tavern stands.
 
 ## The order to build them in
 
-Nearest the way out of the Workshop and strongest link first. "Way" is the shortest walk from the porch steps to the door, by `ground.js`; the counting house has none today.
+Nearest the way out of the Workshop and strongest link first. "Way" is the shortest walk from the porch steps to the door, by `ground.js`; the counting house's runs past the things that stood before its arch until they were moved 4.7 m north.
 
 | | Building | Way | Why here |
 |---|---|---|---|
 | 0 | Smithy | 27 m | stands; it settled how a door is cut and a room is fetched |
-| 1 | Tavern | 30 m | on the line's first branch, a game anybody can play, the project's own table outside |
-| 2 | Shrine | 57 m | room, doors and floor are there already: the most for the least work, and it tests a raised floor |
-| 3 | Counting house | none | on the line's third branch; after the shrine because five things must move first |
+| 1 | Tavern | 30 m | stands; on the line's first branch, a game anybody can play, the project's own table outside |
+| 2 | Shrine | 57 m | stands; it settled a raised floor, a door with a lintel and one that looks north |
+| 3 | Counting house | 37 m | stands; what stood before its arch moved 4.7 m north |
 | 4 | Library | 48 m | the line leads to it; the biggest room, so wait until three are proven |
 | 5 | Domus | 80 m | first on the street, a node at its door, a live demo behind it |
 | 6 | Odeon | 48 m | the strongest link of all (the app is on the App Store) but the only one that needs a new building |
 | 7 | Post | 115 m | a node at its door; the tall shaft is a new shape, and the prize at the end of the street |
 | 8 | East tenement | 82 m | Evergreen; fills the street between domus and post |
-| 9 | Assay room | 46 m | the tenth and last project; the same shell as the tavern |
+| 9 | Assay room | 46 m | stands; the tenth and last project, the same shell as the tavern |
 | 10 | Bakery | 50 m | close and easy, but a post without a project page |
 | 11 | Gate house | 112 m | the best fit of building and post at the gate |
 | 12 | Gate's east tower | 120 m | next door; its shell serves the west tower too |
