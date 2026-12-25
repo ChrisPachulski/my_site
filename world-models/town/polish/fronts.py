@@ -306,13 +306,14 @@ def awning(m, M, u, w, y, out=2.2, drop=0.75, layer='day', mat='stone-cloth-viol
     lay(m, wood, tube(rail, [0.027, 0.030, 0.029, 0.026], 10), [B], layer)
     lay(m, 'stone-bronze', proto('knob', lambda: turn(lathe([(0, -0.02), (0.030, -0.02), (0.034, 0.0), (0.024, 0.012), (0.034, 0.030), (0, 0.060)], 10), 'z', -90)), [B @ shift(half + 0.09, front, reach), B @ shift(-half - 0.09, front, reach) @ rot('y', 180)], layer)
     turned = kind in ('fringe', 'drawn', 'bordered', 'striped')
-    stand = [B @ shift(s * (half - 0.08), 0, reach) @ rot('y', 40 * r.random()) for s in (-1, 1)]
+    feet = (1,) if tuple(seed)[:1] == ('bakery',) else (-1, 1)            # the oven's dome is where the bakery's other pole would stand: that corner hangs from the wall by its rope
+    stand = [B @ shift(s * (half - 0.08), 0, reach) @ rot('y', 40 * r.random()) for s in feet]
     lay(m, wood, proto(('pole', turned), lambda: pole(turned)), stand, layer)
-    lay(m, 'stone-iron', proto('shoe', shoe), [B @ shift(s * (half - 0.08), 0, reach) for s in (-1, 1)], layer)
+    lay(m, 'stone-iron', proto('shoe', shoe), [B @ shift(s * (half - 0.08), 0, reach) for s in feet], layer)
     lay(m, 'stone-bronze' if turned else 'stone-iron', proto(('finial', turned), lambda: finial(turned)), [S @ shift(0, 2.985, 0) for S in stand], layer)
     lay(m, 'stone-rope', proto('lashing', lashing), [S @ shift(0, front - 0.035, 0) @ rot('y', 200 * r.random()) for S in stand], layer)
     lay(m, 'stone-rope', proto('loop', lambda: torus(0.036, 0.0070, 5, 3).xf(rot('y', 78))), [B @ shift(x, front - 0.006, reach) for x in ([v + 0.05 * (r.random() - 0.5) for v in under for _ in range(2)] if kind in ('slung', 'drawn') else [-half + 0.22 + (w - 0.44) * (k + 0.3 * r.random()) / 7 for k in range(8)])], layer)
-    side = -1 if r.random() < 0.5 else 1
+    side = -1 if r.random() < 0.5 and len(feet) == 2 else 1
     lay(m, 'stone-rope', proto('hank', hank), [B @ shift(side * (half - 0.08), 1.52 + 0.2 * r.random(), reach - 0.055) @ rot('y', 20 * r.random())], layer)
     lay(m, 'stone-iron', proto('cleat', lambda: join(block(-0.010, 0.010, -0.05, 0.05, -0.012, 0.012, bevel=0.004), tube([(0, -0.055, 0.03), (0, 0, 0.022), (0, 0.055, 0.03)], [0.005, 0.009, 0.005], 6))), [B @ shift(side * (half - 0.08), 1.55, reach - 0.040) @ rot('y', 180)], layer)
     lay(m, 'stone-rope', merge([geo(tube(slack((s * (half - 0.08), front + 0.04, reach), (s * (half + 0.42), y + 0.05, 0.03), 0.08 - 0.03 * s, 4), 0.0075, 4)) for s in (-1, 1)]), [B], layer)

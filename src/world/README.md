@@ -982,14 +982,14 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
 - `tests/unit/village-bundle.test.mjs`: that a bundle holds every triangle once, that a frame draws what is in the view and nothing behind a house, that every finish has a program, and that a list stored in columns and steps comes back as it was, in node.
 - `tests/unit/village.test.mjs`: the ground and the companion, that the models' figures stand where the plan has them, and that every figure and thing has a post, in node.
 
-Measured on the dev server, 2026-12-23, at 2576 x 1079, from `look-back`: 108 draw calls and 638,884 triangles by day, 98 and
-627,219 after hours, the room in the doorway included. Every stand is to stay under 160 calls and 800,000 triangles; the most are 157 (`from-card` by day, nearly all of them the room's) and
-791,539 (`wall-walk` after hours, the whole town in one view). On an M4 Pro the ten dearest stands take 20 to 34 ms a frame at that size, 0.42 to 0.61 of what they did before the bundles.
-Laying them out has its price: the districts are in 3.5 s after walk mode is entered, where they were in 1.4, and the page holds about 100 MB more.
+Measured on the dev server, 2026-12-24, at 2576 x 1079, from `look-back`: 129 draw calls and 895,125 triangles by day, 121 and
+887,668 after hours, the room in the doorway included. Every stand was to stay under 160 calls and 800,000 triangles; since the forecourt was made again from arm's reach three are over: `look-back` in both registers,
+`wall-walk` after hours (944,730, the whole town in one view) and, by its calls, `porch-front` by day (168, nearly all of them the room's). On an M4 Pro the ten dearest stands take 20 to 34 ms a frame at that size, 0.42 to 0.61 of what they did before the bundles.
+Laying them out has its price: on 2026-12-23 the districts were in 3.5 s after walk mode was entered, where they were in 1.4, and the page holds about 100 MB more.
 The whole town's still geometry is 36 meshes by day and 35 by night. Gzipped, entering by
-day fetches 1,975 kB and after hours 2,041 kB (271 kB of either is `detail.webp`); the other three districts, after it, 2,675 and 2,642 kB. The
-builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh no more than it did before the town was opened, and draw 717,000 triangles
-(716,507 by day, 681,972 after hours). The panoramas of The distance are memory on the card and not bytes fetched: 8192 x 640 and, by day, 4096 x 1024, four bytes a pixel.
+day fetches 2,615 kB and after hours 2,557 kB (271 kB of either is `detail.webp`); the other three districts, after it, 2,675 and 2,642 kB. The
+builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh what it did before the town was opened and two fifths of the forecourt's own files more, and draw 1,300,000 triangles
+(1,290,754 by day, 1,271,698 after hours; a frame draws a part of them). The panoramas of The distance are memory on the card and not bytes fetched: 8192 x 640 and, by day, 4096 x 1024, four bytes a pixel.
 
 ## Stone, floor and light
 

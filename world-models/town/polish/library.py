@@ -192,8 +192,8 @@ def lamp(m, x, z):
     m.add('stone-bronze', geo(join(tube([(0, 0.16, -0.30), (0, 0.20, -0.12), (0, 0.12, 0.04), (0, 0.03, 0.10)], 0.012, 7), move(turn(lathe([(0, 0), (0.05, 0), (0.05, 0.014), (0, 0.02)], 14), 'x', 90), 0, 0.16, -0.31),
                                    move(lathe([(0, -0.075), (0.03, -0.07), (0.075, -0.035), (0.082, 0.0), (0.06, 0.022), (0.02, 0.03), (0.012, 0.05), (0, 0.05)], 20), 0, 0, 0.10), move(turn(lathe([(0.022, 0), (0.026, 0.07), (0.020, 0.074), (0.012, 0.06)], 10), 'x', 62), 0, -0.02, 0.155))).xf(G))
     m.add('lit-lamp', geo(move(lathe([(0, 0), (0.012, 0.014), (0.013, 0.028), (0.006, 0.052), (0, 0.074)], 9), 0, 0.012, 0.218)).xf(G))
-    for hours in ('day', 'night'):
-        m.light((G @ np.array([0, 0.0, 0.42, 1.0]))[:3], 'lit-lamp', 110.0, 0.08, hours)
+    for key, hours in (('lit-window', 'day'), ('lit-lamp', 'night')):                 # by day the site lights only what is lit like a shop's inside
+        m.light((G @ np.array([0, 0.0, 0.42, 1.0]))[:3], key, 110.0, 0.08, hours)
 
 
 def schola_porch(w, d, ground):
