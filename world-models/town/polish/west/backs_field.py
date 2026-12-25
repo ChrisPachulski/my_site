@@ -7,6 +7,7 @@ import numpy as np
 import tkit
 from polish import fronts, market, square, walls
 from polish.west import backs_kit as kit
+from polish.west.kit import whole
 from polish.west.backs_kit import DARK, GREY, IRON, ROPE, WORN, bar, curve, lay, near, once, poles, size
 from tkit import TAU, block, geo, join, lathe, loft, move, place, prism, rot, shift, tube, turn
 
@@ -150,11 +151,12 @@ def bunch_of_grapes():
 
 
 def vine_shoot():
-    """Six leaves on a metre of shoot, small ones, each side of it by turns and none of them lying as the next does."""
-    r, one, out = tkit.rng('vine-shoot'), walls.leaves(kit.VINE, 1, 11, 0.40, 0.55, 1.0), []
-    for k in range(6):
+    """Five leaves on a metre of shoot, small ones, each side of it by turns and none of them lying as the next does."""
+    r, face, out = tkit.rng('vine-shoot'), walls.leaves(kit.VINE, 1, 11, 0.40, 0.55, 1.0, under=False), []
+    one = tkit.merge([face, tkit.Geo(face.V, face.L.reshape(-1, 3)[:, ::-1].ravel(), face.C)])      # seen from below as often as from above
+    for k in range(5):
         out.append(one.xf(shift(0.10 * (-1) ** k, 0.16 * k - 0.08, 0.10 * math.sin(2.1 * k)) @ rot('z', -(-1) ** k * near(r, 45, 80)) @ rot('y', near(r, -45, 45)) @ rot('x', near(r, -30, 25)) @ size(0.52 + 0.10 * r.random())))
-    return tkit.merge(out)
+    return whole(tkit.merge(out))
 
 
 def vineyard(rows, long, gap, seed='vines'):

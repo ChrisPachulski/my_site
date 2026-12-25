@@ -46,6 +46,13 @@ const FOOT = [
 ];
 // By each tower's door, in its own measure (wall.py tower()): a bench by the first and the third, a cask by the others.
 const POSTED = [[-62.2, 17, 90], [-62.2, 84, 90], [-30, -33.2, 0], [-51.5, 151.2, 180]].map((place, k) => (k % 2 ? { id: 'cask', at: spot(place, 1.55, 3.72), r: 0.33 } : box('tower-seat', place, 1.52, 3.6, [0.72, 0.21])));
+// The bushes of the open ground (ground.py SHRUBS): x, z and how broad each is. Its stems are what stops a visitor, not its leaves.
+const SHRUBS = [
+  [-57.5, 92, 1.1], [-56.4, 93.2, 0.9], [-37.6, 98.5, 1.2], [-39.4, 82.5, 1], [-38.6, 81.6, 0.8], [-58.4, 134, 1.2], [-46.5, 146, 1], [-45.4, 146.9, 0.8],
+  [-33.5, 129, 1.2], [-32.6, 128, 0.8], [-31.5, 112, 1.1], [-24.5, -29.8, 1.1], [-25.8, -30.6, 1], [-44.5, -28, 1.2], [-43.3, -29.2, 1], [-55.5, -24, 1.3],
+  [24.4, -30.8, 1.1], [-29.5, -9, 1], [-30.3, -10.1, 0.8], [24.5, -14, 1.1], [-40.4, 77.4, 0.9], [-58.8, 77.5, 1.1], [-37, 146.5, 1.1], [-53.8, 40.2, 1.1],
+  [-52.9, 41.3, 0.9], [-31.8, 30.6, 0.9], [-29.4, 20.2, 0.9], [-55.8, 147.6, 1.2],
+].map(([x, z, wide]) => ({ id: 'bush', at: [x, z], r: 0.72 * wide - 0.26 }));
 
 export const west = {
   id: 'west',
@@ -58,7 +65,7 @@ export const west = {
     { id: 'town-wall', at: [-2.4, -34], half: [61.4, 0.9] },
     { id: 'town-wall', at: [-36.4, 152], half: [26.8, 0.9] },
     ...towers.map(({ at, half }) => ({ id: 'wall-tower', at, half: [half[0] + 0.1, half[1] + 0.1] })),
-    ...FOOT, ...POSTED,
+    ...FOOT, ...POSTED, ...SHRUBS,
     box('shed-bench', [-47, 2.5, 15], -1.86, 2.36, [0.64, 0.2]), { id: 'pail', at: spot([-47, 2.5, 15], -0.98, 2.46), r: 0.18 },
     ...WALK.stairs.map(([x, z]) => ({ id: 'wall-stair', at: [x + top / 2, z], half: [top / 2 + 0.03, WALK.wide / 2 + 0.03] })),
     { id: 'fence', at: FOLD, arc: { r: 8.6, from: 98.2, to: 441.8, half: 0.13 }, bulk: 1.1 },

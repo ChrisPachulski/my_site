@@ -190,7 +190,8 @@ def meadow(m, r, taken, away):
                 a, d = TAU * r.random(), wide * r.random() ** 1.2
                 px, pz = x + 1.4 * d * math.sin(a), z + 0.8 * d * math.cos(a)
                 if not taken(px, pz) and away(px, pz) > 1.1:
-                    at.append(place(px, -0.03, pz, 360 * r.random()) @ size(0.8 + 0.6 * r.random()))
+                    w = 0.8 + 0.6 * r.random()
+                    at.append(place(px, -0.03, pz, 360 * r.random()) @ size(w, 0.62 + 0.16 * r.random(), w))      # none higher than a step: feet go through them
         stalk, _, eye, bud = (made(('west-clump', k), lambda k=k: thin(clump(0)[k], 84) if k == 0 else clump(0)[k]) for k in range(4))
         head = made(('west-heads', kind), lambda: clump(kind)[1])
         lay(m, 'stone-leaf-box', stalk, at)

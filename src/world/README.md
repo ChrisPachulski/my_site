@@ -823,8 +823,8 @@ Nine posts are kept here, and `tests/unit/village-west.test.mjs` names them. Fiv
 - 56 lamps are the most a district may show, its neighbours' within reach included. The west has 54 of its own after hours: another there takes one away;
 - what stands against the wall or by a tower's door is in `polish/west/wall.py` (`SPRINGS`, `SHRINES`, `WHEELS`, `SEATS`) and again in `west.js` (`FOOT`, `POSTED`).
 
-`polish/west/thrift.py` rounds and thins what is made before it is packed. The files are 623 kB for both
-registers and 381 (day) or 385 (night) kB gzipped, at the most the west was given. The three trees' leaves are 60 kB of it and come from `flora.py`.
+`polish/west/thrift.py` rounds and thins what is made before it is packed. The files are 625 kB for both
+registers and 381 (day) or 384 (night) kB gzipped, at the most the west was given. The three trees' leaves are 60 kB of it and come from `flora.py`.
 
 **The east** (`districts/east.js`). Three places: the odeon (its building is `odeon()` in `places.py`), the water side, where the aqueduct
 (`civic.py`) is tapped into a tank with four lions, a trough, a gutter and two clocks, and the yards behind the smithy, the counting house and
