@@ -979,7 +979,7 @@ def dressed():
     """A district's people have the forecourt's makers for their hair, hands and clothes; nothing else of the district is made with them."""
     from polish import folk
     folk.install()
-    people.RICH = 0.68
+    people.RICH = 0.52
 
 
 def write_cast(glb, path, lay, cast=None):

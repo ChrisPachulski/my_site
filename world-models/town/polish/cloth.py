@@ -25,7 +25,7 @@ from sculpt import F32, Field, Skin, along, blend, both, carve, curve, ell, mirr
 
 def many(n, k=1):
     """How many rows or columns a grid gets, of n in the forecourt: a multiple of k."""
-    return max(k, k * round(n * P_.RICH ** 0.5 / k))
+    return max(k, k * round(n * P_.RICH ** 0.72 / k))
 
 
 def share(tris):
@@ -43,8 +43,8 @@ def ease(a, b, x):
 
 
 # How each one's clothes are made and what has become of them. edge: the place on the ramp of its bands (2 the dye of the border, 1.25 the
-# cloth's own selvage). folds: how deep. patch: [(garment, how far round, how far down)]. soil: how far up from the hem the dirt has gone.
-PLAIN = dict(edge=2.0, folds=1.0, soil=0.5, patch=())
+# cloth's own selvage). folds: how deep. patch: [(garment, how far round, how far down)]. soil: how far up from the hem the dirt has gone. neck: how it is cut there.
+PLAIN = dict(edge=2.0, folds=1.0, soil=0.5, patch=(), neck='scoop')
 WORN = {
     'client-d': dict(edge=2.0, folds=0.9, soil=0.35),
     'watcher-d': dict(edge=2.0, folds=0.8, soil=0.25),
@@ -58,7 +58,7 @@ WORN = {
 
 def worn(p):
     r = dice(p, 'worn')
-    return {**PLAIN, 'edge': 2.0 if r.random() < 0.6 else 1.25, 'folds': 0.9 + 0.3 * r.random(), 'soil': 0.3 + 0.5 * r.random(), **WORN.get(p.rig.name, {})}
+    return {**PLAIN, 'edge': 2.0 if r.random() < 0.6 else 1.25, 'folds': 0.9 + 0.3 * r.random(), 'soil': 0.3 + 0.5 * r.random(), 'neck': ('scoop', 'slit', 'wide')[r.integers(3)], **WORN.get(p.rig.name, {})}
 
 
 # -- a grid of cloth
@@ -118,11 +118,13 @@ def hide(p, tags, covers, deep=0.085, near=0.012):
 
 
 def pipes_(n, seed, rr, even=0.16):
-    """Folds round a figure, 4 columns each: the angles (crest, flank, hollow, flank), how proud each column is (round crests, narrow
-    hollows) and which fold it is of."""
-    a, _ = F.flutes(n, seed)
-    k = np.arange(n * 4) % 4
-    return a, np.array([1.0, 0.42, -1.0, 0.42])[k], np.arange(n * 4) // 4
+    """Folds round a figure, no two as wide, 4 columns each: the angles (crest, flank, hollow, flank), how proud each column is and which fold it
+    is of."""
+    wide = rr.uniform(0.55, 1.65, n)
+    at = np.concatenate([[0.0], np.cumsum(wide)]) / wide.sum()
+    a = (at[:-1, None] + (at[1:] - at[:-1])[:, None] * np.array([0.0, 0.20, 0.47, 0.76])).ravel() * TAU - math.pi
+    k = np.arange(n * 4)
+    return a, np.array([1.0, 0.26, -1.0, 0.18])[k % 4], k // 4
 
 
 def tone(P, seed, size=0.09):
@@ -141,7 +143,7 @@ def arm_line(p, side, end):
 ROOT = 0.047                                                          # how thick a sleeve leaves the shoulder
 
 
-def robe(p, trunk, arms=0.24, wide=(1.0, 1.0)):
+def robe(p, trunk, arms=0.16, wide=(1.0, 1.0)):
     """The body with a tunic on: the trunk, the shoulders, and the arms as far as arms of their length."""
     s = p.s
     f = trunk.fat(0.010 * s)
@@ -166,7 +168,7 @@ def frames(p, y):
     return put
 
 
-NECK = (0.069, 0.074, 0.068)                                          # the opening: half as wide, how far before and behind the middle of the neck
+NECK = (0.069, 0.074, 0.076)                                          # the opening: half as wide, how far before and behind the middle of the neck
 
 
 def tunic_top(p, cloth, trunk, belt=1.055, stripes=False, **_):
@@ -178,23 +180,32 @@ def tunic_top(p, cloth, trunk, belt=1.055, stripes=False, **_):
     toga = p.rig.name in ('watcher-d', 'client-d', 'east-actor')          # under a toga it lies close, or its folds come through
     beast = getattr(p, 'paw', False)
     solid = robe(p, trunk)
-    folds = many(10 if toga else 14)
+    folds = max(8 + (P_.RICH > 0.6), many(10 if toga else 14))
     a, wave, which = pipes_(folds, seed, rr)
     m = len(a)
-    size = rr.uniform(0.55, 1.25, folds)[which]
+    for x in (-math.pi / 2, math.pi / 2):                                 # one column over the very point of each shoulder
+        a[int(np.argmin(np.abs(a - x)))] = x
+    if stripes:                                                           # the clavi are as wide as three fingers all the way down
+        for x in (0.62, -0.62, math.pi - 0.62, -math.pi + 0.62):
+            j = int(np.argmin(np.abs(a - x + 0.08)))
+            a[j], a[j + 1] = x - 0.08, x + 0.08
+        a = np.sort(a)
+    size = rr.uniform(0.30, 1.40, folds)[which]
     start = rr.uniform(0.0, 0.8, folds)[which]                          # how far down each fold begins
     # where the opening's edge is
     top = 1.33
     put = frames(p, top)
     wide = 1.12 if beast else 1.0
-    full_ = lambda v: np.sign(v) * np.abs(v) ** 0.78                                                                # noqa: E731 (a scoop, not a point)
-    e = np.stack([NECK[0] * wide * full_(np.sin(a)), 0 * a + top, np.where(np.cos(a) > 0, NECK[1], NECK[2]) * full_(np.cos(a))], 1)
+    full_ = lambda v: np.sign(v) * np.abs(v) ** 0.66                                                                # noqa: E731 (a scoop, not a point)
+    nx, nz = {'scoop': (NECK[0], NECK[1]), 'slit': (NECK[0] * 0.95, NECK[1] * 0.86), 'wide': (NECK[0] * 1.20, NECK[1] * 0.90)}[w['neck']]
+    e = np.stack([nx * wide * full_(np.sin(a)), 0 * a + top, np.where(np.cos(a) > 0, nz, NECK[2]) * full_(np.cos(a))], 1)
     mid, up = put(e), unit(F.frame(p, 'chest')[:3, 1])
     high = inward(solid, mid, np.broadcast_to(up, mid.shape), 0.24 * s)
     for _ in range(3):                                                    # an even line, whatever bones it goes over
         high = 0.5 * high + 0.25 * (np.roll(high, 1) + np.roll(high, -1))
-    rise = np.arctan2(high / s, np.hypot(e[:, 0], e[:, 2]))
+    rise = np.arctan2(high / s, np.hypot(e[:, 0], e[:, 2])) - (0.24 * np.exp(-(a / 0.20) ** 2) if w['neck'] == 'slit' else 0)
     az0 = np.arctan2(e[:, 0], e[:, 2])
+    eased = lambda q: a + (az0 - a) * (1 - q) ** 2                        # from the opening's own shape to even columns by the points of the shoulders      # noqa: E731
     front = ease(-0.1, 0.7, np.cos(a))
     G, K, lit, much = [], [], [], []
     limbs = [(p.at('upperarm.' + side), unit(p.at('forearm.' + side) - p.at('upperarm.' + side))) for side in 'LR']
@@ -213,15 +224,15 @@ def tunic_top(p, cloth, trunk, belt=1.055, stripes=False, **_):
         much.append(0 * a)
         if h is not None:
             clear = ease(0.055, 0.130, np.min([np.linalg.norm(P - r, axis=1) for r, _ in limbs], axis=0) / s)
-            under = np.max([ease(0.055, 0.10, (P - r) @ v / s) * ease(0.068, 0.056, np.linalg.norm(P - r - np.outer((P - r) @ v, v), axis=1) / s) for r, v in limbs], axis=0)
+            under = np.max([ease(-0.006, 0.022, (P - r) @ v / s) * ease(0.074, 0.060, np.linalg.norm(P - r - np.outer((P - r) @ v, v), axis=1) / s) for r, v in limbs], axis=0)
             h = h * clear * np.clip(np.linalg.norm(np.roll(P, 2, axis=0) - np.roll(P, -2, axis=0), axis=1) / (0.070 * s) - 0.15, 0.05, 1.0)
             much[-1] = 1 - clear
             k = k + dye * h
-            off = off * clear + h - 0.012 * under
+            off = off * clear + h - 0.0045 * under
         P = P + n * (np.asarray(off + 0 * a) * s)[:, None]
         G.append(P)
         K.append(np.clip(k + tone(P, 7), 0, 1))
-    n1, n2 = (5, 4) if toga else (many(7), many(6))
+    n1, n2 = (6, 4) if toga else (max(6, many(8)), many(6))
     band = 0.0135
     rad = np.hypot(e[:, 0], high / s)
     el = lambda q: rise + (0 - rise) * q                                  # noqa: E731
@@ -231,36 +242,36 @@ def tunic_top(p, cloth, trunk, belt=1.055, stripes=False, **_):
     row(top, rise + 0.06 * step, az0, edge, 0.0042)
     row(top, rise - 0.90 * step, az0, edge, 0.0042)
     row(top, rise - 1.02 * step, az0, 0.42, 0.0018)
-    far = 0.075 * np.sin(2 * az0)
+    far = 0.075 * np.sin(2 * a)
     slack = [0.0, 1.0, -0.7, 0.9, -0.55, 0.6, -0.2]
     for i in range(1, n1 + 1):                                            # over the shoulders and the breast
         q = i / n1
         t = 0.55 * q
-        az = az0 - far * t * 2.0
+        az = eased(q) - far * t * 2.0 + 0.17 * np.sin(2 * a) * ease(0.15, 0.55, q)      # the columns closer where they round the shoulder
         el_ = (rise - 1.02 * step) * (1 - q)
         grow = ease(start * 0.35, start * 0.35 + 0.50, t)
         sag = np.interp(i, range(len(slack)), slack) * 0.0042 * ease(0.35, 0.95, np.cos(az * 1.15)) * front * (0.6 if toga else 1.0)
-        h = (0.0085 * wave * size * grow) * w['folds'] * (0.6 if toga else 1.0) + sag
-        row(top, el_, az, 0.60, 0.0030, h, 44)
+        h = (0.0105 * wave * size * grow) * w['folds'] * (0.6 if toga else 1.0) + sag
+        row(top, el_, az, 0.60, 0.0030, h, 56)
     low = belt + 0.030
     for i in range(1, n2 + 1):                                            # down the ribs
         q = i / n2
         t = 0.55 + 0.45 * q
-        az = az0 - far * (1.1 + 0.9 * q)
-        h = 0.0092 * wave * size * w['folds'] * (0.65 + 0.35 * q) * ease(start * 0.35, start * 0.35 + 0.50, t) * (0.7 if toga else 1.0)
+        az = a - far * (1.1 + 0.9 * q) + 0.17 * np.sin(2 * a) * (1 - q) ** 2
+        h = 0.0112 * wave * size * w['folds'] * (0.65 + 0.35 * q) * ease(start * 0.35, start * 0.35 + 0.50, t) * (0.7 if toga else 1.0)
         sag = np.interp(n1 + i, range(len(slack)), slack, right=0.0) * 0.0035 * front
-        row(top + (low + 0.035 - top) * q, 0 * a, az, 0.60, 0.003 + sag + 0.012 * q ** 2, h, 34)
-    az = az0 - far * 2.0
+        row(top + (low + 0.035 - top) * q, 0 * a, az, 0.60, 0.003 + sag + 0.012 * q ** 2, h, 48)
+    az = a - far * 2.0
     lean = 0.008 * np.sin(2 * a + seed) + 0.006 * np.sin(5 * a + 2 * seed)
     full = 0.45 if toga else 1.0
-    for dy, out, deep, k in ((0.012, 0.026, 0.0090, 0.74), (-0.008, 0.031, 0.0100, 0.66), (-0.020, 0.025, 0.0105, 0.42), (-0.021, 0.006, 0.0040, 0.10)):      # drawn up over the belt, and in behind it
+    for dy, out, deep, k in ((0.012, 0.026, 0.0090, 0.74), (-0.008, 0.031, 0.0100, 0.66), (-0.020, 0.025, 0.0105, 0.42), (-0.021, 0.006, 0.0040, 0.10))[0 if P_.RICH > 0.6 else 1:]:      # drawn up over the belt, and in behind it
         h = deep * wave * size * w['folds'] * full
         row(low + dy, 0 * a, az, k, out * full, h, 26)
         G[-1] = G[-1] + unit(F.frame(p, 'spine')[:3, 1]) * (lean * s * full)[:, None]
     lines = []
     if stripes:                                                           # the clavi: from the shoulders down either side of the breast, before and behind
         for x in (0.62, -0.62, math.pi - 0.62, -math.pi + 0.62):
-            j = int(np.argmin(np.abs(a - x)))
+            j = int(np.argmin(np.abs(a - x + 0.08)))
             lines.append((j, j + 1, 2.0, 3))
     G = np.array(G)
     wear(p, 'chest', mat(cloth), grid(G, K, ramp, wrap=True, bands=((0, 3, w['edge']),), stripes=lines, lit=lit, much=much, away=np.repeat(G.mean(axis=1), m, axis=0) * [1, 0, 1] + [0, p.at('chest')[1] - 0.05 * s, 0]), 'top')
@@ -274,17 +285,17 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430, snug=False
     g = 1.0 + (wide - 1.0) * 2.0                                          # wide follows the girth of the arm
     trunk = P_.body(p)
     long_ = end > 1
-    r_end = 0.047 if snug else (0.061 if not long_ else 0.066) * g
+    r_end = 0.052 if snug else (0.061 if not long_ else 0.066) * g
     low = np.array([0, 0.004 * s, 0])
     pts, rad = [a - low, a - low + (e - a) * 0.24], [ROOT * s, (ROOT + 0.006) * s]
     if long_:
         pts += [e, stop + unit(stop - e) * 0.05 * s]
-        rad += [0.056 * g * s, r_end * s]
+        rad += [0.061 * g * s, r_end * s]
     else:
         pts += [stop + unit(e - a) * 0.05 * s]
         rad += [r_end * s]
     pts.insert(2, a - low + (e - a) * 0.42)                               # the arm's own flesh is thick here
-    rad.insert(2, 0.0565 * g * s)
+    rad.insert(2, (0.066 if long_ else 0.0580) * g * s)
     tube = path(pts, rad)
     solid = blend(0.055 * s, trunk.fat(0.010 * s), tube)
     seed = rr.uniform(0, 9)
@@ -305,8 +316,8 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430, snug=False
         under = (0.5 + 0.5 * np.cos(th)) ** 1.3 * lies + 0.30 * (1 - lies)
         band = 0.0135 * s / long
         if bone == 'upperarm.':
-            body = [-0.04, 0.10, 0.26, 0.42, 0.58, 0.78] if last else [-0.04, 0.10, 0.28, 0.48, 0.66, 0.84, 1.0]
-            body = [body[0], *np.interp(np.linspace(0, 1, many(len(body) - 1)), np.linspace(0, 1, len(body) - 1), body[1:])]
+            body = [0.10, 0.26, 0.42, 0.58, 0.78] if last else [0.10, 0.28, 0.48, 0.66, 0.84, 1.0]
+            body = [-0.045, -0.012, *np.interp(np.linspace(0, 1, max(4, many(len(body)))), np.linspace(0, 1, len(body)), body)]
         else:
             body = [0.0, 0.10, 0.28, 0.50, 0.72]
         rows = [(t, 1.0) for t in body]
@@ -319,7 +330,7 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430, snug=False
             most = (0.105 + 0.02 * g) * s
             inside = solid.d((mid + dirs * most).astype(F32)) < 0
             bare_ = np.interp(t * long, np.linspace(0, long, 5), np.interp(np.linspace(0, 1, 5), (0, 0.4, 1), (ROOT, 0.054 * g, r_end / 1.0 if last else 0.054 * g))) * s
-            r = np.full(m, bare_) if t * long > 0.36 * np.linalg.norm(e - a) or bone == 'forearm.' else np.where(inside, bare_ * 0.9, np.minimum(inward(solid, mid, dirs, most, 30), bare_ + 0.014 * s * ease(0.50, 0.15, np.linalg.norm(at - a) / (0.27 * s)))) * f      # past the armpit it is the arm's alone
+            r = np.full(m, bare_) if t * long > 0.36 * np.linalg.norm(e - a) or bone == 'forearm.' else np.where(inside, bare_ * 0.9, np.minimum(inward(solid, mid, dirs, most, 30), bare_ + 0.024 * s * ease(0.50, 0.15, np.linalg.norm(at - a) / (0.27 * s)))) * f      # past the armpit it is the arm's alone
             u = np.clip(t, 0, 1) if last or bone == 'upperarm.' else 1.0
             if bone == 'forearm.':
                 u = 0.45 + 0.55 * u
@@ -327,6 +338,8 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430, snug=False
                 u = 0.55 * u
             grow = ease(0.10, 0.75, u)
             h = (0.0095 if not long_ else 0.0125) * wave * size * (0.40 + 0.75 * under) * grow * w['folds']
+            if long_:
+                h = np.maximum(h, -0.0035)
             cross = np.sin(t * long / s * 95 + 2.2 * np.sin(th + seed)) * 0.0020 * ease(0.05, 0.3, u)
             bent = 0.0 * th
             if long_:                                                     # the inside of the elbow: pushed into cross folds, and dark
@@ -334,7 +347,7 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430, snug=False
                 bent = near * np.clip(dirs @ unit(unit(a - e) + unit(wr - e)), 0, 1)
                 cross = cross * (1 + 2.5 * near)
             hang = (0.030 if not long_ else 0.0 if snug else 0.040 if bone == 'forearm.' else 0.012) * u ** 1.4 * under
-            sunk = np.interp(np.linalg.norm(at - a) / s if t > 0 else -0.01, (0.0, 0.020, 0.060, 0.14), (-0.012, -0.0045, 0.0025, 0.0045)) if bone == 'upperarm.' else 0.0045      # it comes out from under the breast's stuff a little way down the arm
+            sunk = ((-0.0034, 0.0012, 0.0028)[i] if i < 3 else 0.0045) if bone == 'upperarm.' else 0.0060      # sewn on in a clean line round the shoulder
             lifted = 0.0016 if last and i >= len(rows) - 2 else 0.0
             P = mid + dirs * (r + (h + cross + hang + sunk + lifted) * min(1, f) * s)[:, None]
             if last:
@@ -342,9 +355,9 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430, snug=False
             G.append(P)
             lit.append(unit(slope(solid, P, 0.010 * s)))
             much.append(0 * th + (ease(0.145, 0.060, np.linalg.norm(at - a) / s) if bone == 'upperarm.' else 0.0))
-            K.append(np.clip(0.60 + 32 * h + 25 * cross + tone(P, 7) - 0.65 * bent - (0.5 if f < 1 else 0), 0, 1))
+            K.append(np.clip(0.60 + 32 * h + 25 * cross + tone(P, 7) - 0.65 * bent - 0.22 * (bone == 'upperarm.' and i == 0) - (0.5 if f < 1 else 0), 0, 1))
         G = np.array(G)
-        wear(p, bone + side, mat(cloth), grid(G, K, CLOTH[cloth], wrap=True, thick=0.0045 * s, inner=5 if last and not snug else 0, lit=lit, much=much, bands=[(len(rows) - 2, len(rows) - 1, w['edge'])] if border and last else ()), bone + side)
+        wear(p, bone + side, mat(cloth), grid(G, K, CLOTH[cloth], wrap=True, thick=0.0045 * s, inner=(6 if long_ else 5 if P_.RICH > 0.6 else 3) if last and not snug else 0, lit=lit, much=much, bands=[(len(rows) - 2, len(rows) - 1, w['edge'])] if border and last else ()), bone + side)
 
 
 def skirt(p, cloth, hem, trunk, belt_y=1.05, flare=1.0, folds=0.028, stripes=False, tris=1300, border=0.021):
@@ -355,8 +368,8 @@ def skirt(p, cloth, hem, trunk, belt_y=1.05, flare=1.0, folds=0.028, stripes=Fal
     cone, base = F.fall(p, belt_y, hem, flare)
     n = many(16 if long else 14)
     a, wave, which = pipes_(n, seed, rr)
-    size = rr.uniform(0.5, 1.3, n)[which]
-    start = rr.uniform(-0.1, 0.4, n)[which]                               # some folds begin lower down than others
+    size = rr.uniform(0.35, 1.40, n)[which]
+    start = rr.uniform(-0.1, 0.55, n)[which]                               # some folds begin lower down than others
     ts = np.linspace(0, 1, many(9 if long else 7)) ** 1.15
     ts = [*(ts * (1 - (border + 0.002) / (belt_y - hem))), 1.0 - border / (belt_y - hem), 1.0]
     G, K = [], []
@@ -460,7 +473,7 @@ def drape(p, cloth, trunk, foot=0.13, tris=0, sag=1.0):
     # to the feet
     n = many(12)
     a, wave, which = pipes_(n, seed, rr)
-    size, start = rr.uniform(0.5, 1.25, n)[which], rr.uniform(-0.1, 0.35, n)[which]
+    size, start = rr.uniform(0.35, 1.40, n)[which], rr.uniform(-0.1, 0.5, n)[which]
     G, K = [], []
     ts = [0.0, 0.10, 0.24, 0.40, 0.56, 0.72, 0.86, 0.972, 0.976, 1.0]
     for i, t in enumerate(ts):
@@ -487,10 +500,12 @@ def drape(p, cloth, trunk, foot=0.13, tris=0, sag=1.0):
     A, B = loop(upper, m), loop(lower, m)
     folds = many(6.5)
     f = np.arange(folds * 4 + 1)
-    v = f / (folds * 4)
-    v = v + 0.10 / folds * np.sin(np.floor(f / 4) * 2.4 + seed) * (f % 4 > 0)
-    round_ = np.array([0.0, 0.72, 1.0, 0.62])[f % 4]                    # each fold laid over the next, steep on its lower side
-    big = np.append(rr.uniform(0.65, 1.2, folds), 1.0)[f // 4]
+    broad = rr.uniform(0.50, 1.60, folds)                                 # no two folds as wide
+    lay_ = np.append(0, np.cumsum(broad)) / broad.sum()
+    v = np.append((lay_[:-1, None] + np.diff(lay_)[:, None] * np.array([0.0, 0.34, 0.52, 0.74])).ravel(), 1.0)
+    round_ = np.array([0.0, 0.62, 1.0, 0.42])[f % 4]                    # each fold laid over the next, steep on its lower side
+    big = np.append(np.clip(broad, 0.6, 1.35), 1.0)[f // 4]
+    turn, much_ = rr.uniform(0, TAU, folds + 1), rr.uniform(0.15, 0.55, folds + 1)      # and each dies away somewhere along its way
     under = blend(0.05 * s, trunk.fat(0.022 * s), Field(lambda P: np.maximum(fallen.d(P), P[:, 1] - 1.05 * s), fallen.lo, fallen.hi), path([p.at('upperarm.L'), p.at('upperarm.L') + (p.at('forearm.L') - p.at('upperarm.L')) * 0.9], 0.060 * s))
     G, K = np.zeros((len(f), m, 3)), np.zeros((len(f), m))
     ahead = np.interp(u, (0, 0.08, 0.2, 0.33, 0.45, 0.60, 0.85, 1), (0.7, 0.9, 1.0, 0.9, 0.55, 0.65, 0.75, 0.7))
@@ -500,15 +515,16 @@ def drape(p, cloth, trunk, foot=0.13, tris=0, sag=1.0):
         P = np.zeros_like(q)
         for j in range(m):
             P[j] = frames(p, q[j, 1])([q[j] * [b if abs(q[j, 0]) > 0.05 else 1, 1, b]])[0]
-        loose = big[i] * (1 + 0.22 * np.sin(TAU * u * 3 + 1.3 * (i // 4) + seed))
-        h = 0.024 * ahead * loose * round_[i] * w['folds']
-        lift = np.where(np.isin(i, (0, len(f) - 1)), 0.001, 0.006 + h)
+        loose = big[i] * (1 - much_[i // 4] * (1 + np.sin(TAU * u * 2 + turn[i // 4])))
+        h = 0.030 * ahead * loose * round_[i] * w['folds']
+        lift = np.where(np.isin(i, (0, len(f) - 1)), 0.001, 0.012 + h)
         P, _ = onto(under, P, 0.0, 10)
         out = unit(slope(under, P, 0.03))
         G[i] = P + out * (lift * s)[:, None]
-        K[i] = np.clip(np.array([0.12, 0.66, 0.88, 0.50])[i % 4] + 0.12 * np.sin(TAU * u * 2 + i) + tone(G[i], 7), 0, 1)
+        K[i] = np.clip(0.55 + (np.array([0.02, 0.62, 0.98, 0.42])[i % 4] - 0.55) * np.clip(0.45 + 0.6 * loose, 0, 1.1) + 0.12 * np.sin(TAU * u * 2 + i) + tone(G[i], 7), 0, 1)
     wear(p, 'spine', mat(cloth), grid(G, K, ramp, wrap=True, thick=0.005 * s, inner=3, away=np.repeat([[0.02, 1.16 * s, 0]], G.shape[0] * m, axis=0)), 'band')
     # the left arm in it, and what hangs from the forearm
+    p.rig.parts = [q for q in p.rig.parts if not (q[0] == 'upperarm.L' and getattr(q[2], 'finish', '') == 'skin')]      # nothing of its own skin is seen
     sleeve(p, 'L', cloth, 1.28, 1.0, False, snug=True)                    # its end is under what lies on the forearm
     e, wr = p.at('forearm.L'), p.at('hand.L', 0, 0.02, 0)
     way = unit(wr - e)
@@ -519,18 +535,18 @@ def drape(p, cloth, trunk, foot=0.13, tris=0, sag=1.0):
     th = np.arange(n * 4) * TAU / (n * 4)
     wave, big = np.array([1.0, 0.35, -1.0, 0.35])[np.arange(n * 4) % 4], rr.uniform(0.55, 1.25, n)[np.arange(n * 4) // 4]
     G, K, mids = [], [], []
-    prof = [(0.066, 0.25, 0.86, 0.0), (0.060, 0.72, 0.95, 0.15), (0.030, 0.97, 1.0, 0.30), (-0.035, 1.02, 1.02, 0.55), (-0.12, 1.0, 1.0, 0.8), (-0.22, 1.02, 1.02, 1.0), (-0.33, 1.06, 1.06, 1.1), (-0.45, 1.10, 1.10, 1.2), (-0.545, 1.13, 1.13, 1.25), (-0.550, 1.13, 1.13, 1.25), (-0.570, 1.13, 1.13, 1.25)]
+    prof = [(0.071, 0.0, 0.78, 0.0), (0.068, 0.42, 0.88, 0.0), (0.060, 0.84, 0.96, 0.12), (0.028, 1.02, 1.0, 0.30), (-0.035, 1.02, 1.02, 0.55), (-0.12, 1.0, 1.0, 0.8), (-0.22, 1.02, 1.02, 1.0), (-0.33, 1.06, 1.06, 1.1), (-0.45, 1.10, 1.10, 1.2), (-0.545, 1.13, 1.13, 1.25), (-0.550, 1.13, 1.13, 1.25), (-0.570, 1.13, 1.13, 1.25)]
     for i, (y, wide_, long_, g) in enumerate(prof):                              # over the forearm it lies close, and from there it hangs in a sheaf of folds
         x = 0.31 + 0.50 * long_ * np.sign(np.cos(th)) * np.abs(np.cos(th)) ** 0.8
         o = 0.058 * wide_ * np.sign(np.sin(th)) * np.abs(np.sin(th)) ** 0.8
         out = unit(np.outer(np.cos(th), way * [1, 0, 1]) + np.outer(np.sin(th), side))
         short = 1.0 - 0.34 * x * (y < -0.05) + 0.05 * np.sin(4 * x + seed) * (y < -0.3)      # cut on the slant
-        P = e + np.outer(x * far, way) + np.outer(o * s, side) + out * ((0.0125 * g * wave * big + 0.0016 * (i > 8)) * s)[:, None] + np.outer(y * short * s, [0, 1.0, 0])
+        P = e + np.outer(x * far, way) + np.outer(o * s, side) + out * ((0.0125 * g * wave * big + 0.0016 * (i > 9)) * s)[:, None] + np.outer((y * short + 0.020 * ease(0.60, 0.10, x) * (y > 0)) * s, [0, 1.0, 0])      # higher over the elbow
         G.append(P)
         mids += [e + way * far * 0.34 + np.array([0, min(y, 0.02) * s, 0])] * len(th)
         K.append(np.clip(0.58 + 0.34 * wave * big * min(1, g + 0.2) + tone(P, 7), 0, 1))
     wear(p, 'spine', mat(cloth), grid(G, K, ramp, wrap=True, thick=0.0055 * s, inner=2, away=mids, bands=[(len(prof) - 2, len(prof) - 1, 2.0)]), 'fall')
-    hide(p, ('top', 'forearm.L', 'upperarm.L', 'to-feet'), [p.laid[n_][1] for n_ in ('band', 'fall')])
+    hide(p, ('top', 'to-feet'), [p.laid[n_][1] for n_ in ('band', 'fall')])
     hide(p, ('top',), [p.laid['upperarm.L'][1], p.laid['to-feet'][1]])
 
 
@@ -707,7 +723,7 @@ def cloak(p, cloth, hem=0.36, tris=2600, hood=True):
     if getattr(p, 'paw', False):                                          # it lies over the tail's root
         j1, j2 = [through(turns(p.rig, p.pose)[n], [p.rig.bones[n][1]])[0] for n in ('tail', 'tail2')]
         base = blend(0.16 * s, base, path([j1, j2, j2 + np.array([0.02, -0.20, -0.14]) * s, j2 + np.array([0.06, -0.40, -0.18]) * s], np.array([0.060, 0.090, 0.128, 0.140]) * s))
-    over = robe(p, P_.body(p, 0.0), 0.6, (1.32, 1.32)).fat(0.016 * s)
+    over = robe(p, P_.body(p, 0.0), 0.24, (1.25, 1.25)).fat(0.016 * s)
     if getattr(p, 'paw', False):
         over = blend(0.04 * s, over, p.u('neck', path([(0, 1.44, -0.012), (0, 1.56, 0.0)], 0.074)))
     n = many(11)
@@ -719,18 +735,21 @@ def cloak(p, cloth, hem=0.36, tris=2600, hood=True):
     wave = np.array([1.0, 0.40, -1.0, 0.40])[np.arange(len(k)) % 4]
     big = rr.uniform(0.6, 1.25, len(k) // 4 + 1)[np.arange(len(k)) // 4]
     G, K = [], []
-    for q, reach in ((-0.10, 2.80), (0.0, 2.80), (0.30, 2.70), (0.62, 2.50), (1.0, 2.20)):      # round the neck and over the shoulders
+    for q, reach in ((0.0, 2.78), (0.22, 2.66), (0.48, 2.42), (0.74, 2.02), (1.0, 1.68)):      # round the neck and over the shoulders: its edges run from the throat along the top of them, and down behind the arms
         a = u * reach
         rear = np.maximum(np.cos(a), 0)
         fore = np.maximum(-np.cos(a), 0)
-        ring = np.stack([np.sin(a) * (0.084 + (0.196 * b - 0.084) * q), 1.478 - (0.100 + 0.03 * rear) * abs(q) ** 1.5 - 0.055 * fore - 0.02 * (q < 0), -np.cos(a) * (0.082 + (0.125 * b - 0.082) * q) - 0.012], 1)
-        P, out = onto(over, through(T, ring), (0.004 if q < 0 else 0.010) * s)
+        ring = np.stack([np.sin(a) * (0.094 + (0.188 * b - 0.094) * q), 1.478 - (0.040 + 0.085 * rear) * q ** 1.6 - 0.074 * fore ** 5, -np.cos(a) * (0.092 + (0.125 * b - 0.092) * q) - 0.008], 1)
+        P, out = onto(over, through(T, ring), (0.050 if p.rig.name.startswith('guard') else 0.010) * s)      # over his plates, which are put on after it
         h = 0.0075 * max(q, 0) * wave * big * ease(1.0, 0.80, np.abs(u)) + 0.004 * math.sin(q * 14) * fore
+        if not G:                                                         # turned under round the neck
+            G.append(P - out * 0.009 * s - np.array([0, 0.004 * s, 0]))
+            K.append(0 * a + 0.10)
         G.append(P + out * (h * s)[:, None])
-        K.append(np.clip(0.58 + 0.30 * wave * max(q, 0.15) + tone(P, 7) - 0.45 * (q < 0), 0, 1))
-    for y in (1.26, 1.16, 1.03, 0.88, 0.72, 0.56, hem + 0.080, hem + 0.024, hem):
+        K.append(np.clip(0.58 + 0.30 * wave * max(q, 0.15) + tone(P, 7), 0, 1))
+    for y in (1.26, 1.16, 1.03, 0.88, 0.72, 0.56, hem + 0.080, hem + 0.024, hem) if P_.RICH > 0.6 else (1.26, 1.16, 0.98, 0.74, hem + 0.14, hem + 0.024, hem):
         t = (1.40 - y) / (1.40 - hem)
-        a = u * np.interp(y, [hem, 0.7, 1.02, 1.16, 1.26], [1.50, 1.36, 1.24, 1.38, 1.84]) + 0.10 * t * t + 0.05 * t * np.sin(4 * u + 0.6)
+        a = u * np.interp(y, [hem, 0.7, 1.02, 1.16, 1.26], [1.50, 1.36, 1.24, 1.32, 1.56]) + 0.10 * t * t + 0.05 * t * np.sin(4 * u + 0.6)
         way = np.stack([np.sin(a), 0 * a, -np.cos(a)], 1)
         mid = np.stack([0 * a, (y + (0.020 * np.sin(3.3 * u + 0.4) + 0.030 * u ** 2) * t ** 3) * s, 0 * a], 1)
         deep = (0.009 + 0.029 * t ** 0.9) * big
@@ -742,16 +761,21 @@ def cloak(p, cloth, hem=0.36, tris=2600, hood=True):
         G.append(P)
         soil = w['soil'] * ease(0.75, 1.0, t) * (0.2 + 0.5 * np.clip(noise(P.astype(F32), 0.06, 11) + 0.2, 0, 1))
         K.append(np.clip(0.58 + 0.38 * wave * (0.35 + 0.65 * t) + tone(P, 7) - soil, 0, 1))
-    wear(p, 'chest', mat(cloth), grid(G, K, ramp, thick=0.0070 * s, inner=len(G) - 6, bands=hem_(len(G), w['edge']) if w['edge'] == 2.0 else ()), 'cloak')
-    hide(p, ('top', 'skirt'), [p.laid['cloak'][1]], 0.20)
-    G = np.array(G)
+    wear(p, 'chest', mat(cloth), grid(G, K, ramp, thick=0.0070 * s, inner=1, bands=hem_(len(G), w['edge']) if w['edge'] == 2.0 else ()), 'cloak')
+    hide(p, ('skirt',), [p.laid['cloak'][1]], 0.20)
+    hide(p, ('top',), [p.laid['cloak'][1]], 0.07, 0.030)
+    G, K = np.array(G), np.array(K)
+    c = max(6, len(k) // 4)
+    for part in (slice(0, c), slice(-c, None)):                           # its inside, as far round as it is seen from before
+        q = G[5:, part]
+        p.hang('chest', mat(cloth), grid(q - unit(slope(over, G[5:, part].reshape(-1, 3), 0.02).reshape(q.shape) * [1, 0, 1]) * 0.006 * s, np.clip(K[5:, part] - 0.35, 0, 1), ramp, away=(q + (q - q.mean(axis=1, keepdims=True) * [0, 1, 0]) * [3.0, 0, 3.0]).reshape(-1, 3)))
     for col in (0, -1):                                                   # its edges are hemmed: a round lip down each
         p.hang('chest', mat(cloth), bar(G[1:, col], 0.0052 * s, 4, 0.75, ramp, 'weave'))
     if hood:                                                              # thrown back: a cowl round the nape
         fold = lambda P: np.sin(P[:, 1] * 120 / s - 90 * np.abs(P[:, 0]) / s)                                         # noqa: E731
         cowl = blend(0.03 * s, p.u('chest', path(curve([(-0.112, 1.462, 0.040), (-0.098, 1.492, -0.055), (0, 1.478, -0.128), (0.098, 1.492, -0.055), (0.112, 1.462, 0.040)], 5), along([0.012, 0.026, 0.033, 0.026, 0.012], 21))), p.u('chest', both(path(curve([(0.088, 1.470, -0.085), (0.060, 1.385, -0.140), (0, 1.300, -0.172)], 5), along([0.030, 0.034, 0.026], 11)))))
         p.hang('chest', mat(cloth), mould(cowl.shifted(lambda P: -0.0035 * s * fold(P)), 0.0075 * s, share(330), ramp, 'weave', lambda P: np.clip(0.62 + 0.45 * fold(P), 0, 1)))
-    left, right = G[2][-1], G[2][0]
+    left, right = G[1][-1], G[1][0]
     middle = (left + right) / 2
     ahead = unit(T[:3, 2] + 0.35 * T[:3, 1])
     side = unit(left - right)
@@ -789,10 +813,10 @@ def veil(p, cloth, M):
     u = np.linspace(-1, 1, len(k)) + 0.012 * np.sin(k * 1.3) * (np.abs(np.linspace(-1, 1, len(k))) < 0.95)
     wave, big = np.array([1.0, 0.4, -1.0, 0.4])[k % 4], np.append(rr.uniform(0.5, 1.25, n), 1.0)[k // 4]
     v = np.abs(u)
-    start = np.stack([0 * u, np.cos(np.radians(-82 + 134 * v)), np.sin(np.radians(-82 + 134 * v))], 1)
-    az = np.sign(u + 1e-9) * np.radians(180 - 126 * v)
+    start = np.stack([0 * u, np.cos(np.radians(-82 + 124 * v)), np.sin(np.radians(-82 + 124 * v))], 1)
+    az = np.sign(u + 1e-9) * np.radians(180 - 110 * v)
     G, K = [], []
-    rows = [(q, 0.075, 0.0) for q in (0.0, 0.10, 0.24, 0.42, 0.62, 0.82, 1.0)] + [(1.0, y, d) for y, d in ((0.030, 0.0), (-0.015, 0.05), (-0.060, 0.12), (-0.100, 0.16), (-0.112, 0.17), (-0.124, 0.17))]
+    rows = [(q, 0.075, 0.0) for q in (0.0, 0.10, 0.24, 0.42, 0.62, 0.82, 1.0)] + [(1.0, y, d) for y, d in ((0.030, 0.08), (-0.015, 0.20), (-0.060, 0.36), (-0.100, 0.46), (-0.112, 0.48), (-0.124, 0.48))]
     for i, (q, y, shut) in enumerate(rows):
         a = az + np.sign(u + 1e-9) * shut * v ** 3
         way = unit(start * math.cos(q * math.pi / 2) + sphere_way(0 * a, a) * math.sin(q * math.pi / 2))
@@ -802,13 +826,19 @@ def veil(p, cloth, M):
         P = mid + way * (inward(solid, mid, way, 0.24) + 0.004 + h + 0.003 * math.sin(i * 2.4) * (1 - v))[:, None]
         G.append(P)
         K.append(np.clip(0.60 + 30 * h + tone(P, 7, 0.05), 0, 1))
+    skull = blend(0.03, ell((0, 0.119, -0.016), (0.081, 0.084, 0.100)), ell((0, 0.075, -0.045), (0.072, 0.065, 0.066)))
+    for sg in (-1, 1):                                                    # the hair under it, parted and drawn back over the ears
+        for i in range(0, 5, 1 if P_.RICH > 0.6 else 2):
+            line = [(sg * 0.004, 0.182 + 0.012 * i, 0.082 - 0.018 * i), (sg * (0.040 + 0.002 * i), 0.158 + 0.012 * i, 0.080 - 0.019 * i), (sg * 0.072, 0.112 + 0.006 * i, 0.048 - 0.016 * i), (sg * 0.080, 0.072 + 0.002 * i, 0.004 - 0.014 * i)]
+            q, out = onto(skull, curve(line, 2), 0.0015)
+            p.rig.add('head', 'stone-hair', bar(q, np.linspace(0.0085, 0.0105, len(q)) * (1 if P_.RICH > 0.6 else 1.7), 5, 0.45 + 0.30 * np.sin(np.arange(len(q)) * 1.7 + i), heads.HAIRS['brown'], 'hair').xf(M))
     G = np.array(G)
     m = G.shape[1]
     p.rig.add('head', mat(cloth), grid(G, K, CLOTH[cloth], thick=0.0035, inner=1, away=(0, 0.02, -0.03), bands=hem_(len(G), w['edge'])).xf(M))
     for col in (0, -1):
         edge = G[:, col]
         p.rig.add('head', mat(cloth), bar(edge, 0.0042, 5, w['edge'], CLOTH[cloth], 'weave').xf(M))
-        under = edge * np.array([0.90, 1.0, 1.0]) + np.array([0, -0.002, -0.034])
+        under = edge * np.array([0.86, 1.0, 1.0]) + np.array([0, -0.006, -0.040])
         p.rig.add('head', mat(cloth), grid([edge, under], np.array([[0.35], [0.05]]) + np.zeros((2, len(edge))), CLOTH[cloth], away=(0, 0.03, -0.2)).xf(M))
 
 
@@ -887,14 +917,11 @@ def casque(p, M, metal, plume='red', horned=False):
         p.rig.add('head', 'stone-cloth-brown', bar(ties, 0.0024, 4, 0.5, CLOTH['leather'], 'hide').xf(M))
     if plume:
         m = many(44, 2)
-        t = np.linspace(math.radians(-38), math.radians(212), m)
+        t = np.linspace(math.radians(16), math.radians(202), m)         # from over the brow to the nape
         o = np.stack([0 * t, np.sin(t), np.cos(t)], 1)
-        o = o[(o[:, 1] > -0.62) | (o[:, 2] < 0)]
-        t = t[:len(o)]
-        m = len(o)
         base = c + o * (R + 0.002)
         rr = dice(p, 'crest')
-        far = (0.058 + 0.010 * np.sin(t * 1.2)) * rr.uniform(0.88, 1.06, m) - 0.007 * (np.arange(m) % 2)
+        far = (0.046 + 0.018 * np.sin(t * 0.9)) * rr.uniform(0.88, 1.06, m) - 0.007 * (np.arange(m) % 2)
         lean = np.stack([0 * t, -0.012 * np.cos(t), -0.020 + 0 * t], 1)
         side = np.array([1.0, 0, 0])
         G = [base - side * 0.0105, base - side * 0.0140 + o * 0.016, base - side * 0.0130 + o * (far * 0.62)[:, None] + lean * 0.4, base + o * far[:, None] + lean, base + side * 0.0130 + o * (far * 0.62)[:, None] + lean * 0.4, base + side * 0.0140 + o * 0.016, base + side * 0.0105]
@@ -913,7 +940,7 @@ def plates(p, trunk, metal):
     n = many(24)
     a = np.arange(n) * TAU / n
     way0 = np.stack([np.sin(a), 0 * a, np.cos(a)], 1)
-    hoops, all_ = 6, []
+    hoops, all_ = 7, []
     for k in range(hoops):
         low = 1.020 + 0.0530 * k
         G, K = [], []
@@ -933,25 +960,23 @@ def plates(p, trunk, metal):
         ahead = unit(F.frame(p, 'chest')[:3, 2])
         q = G[4][0]
         across = unit(np.cross([0, 1.0, 0], ahead))
-        for sg in (-1, 1):                                                # where the two halves are laced
-            c = q + (across * sg * 0.017 + ahead * 0.003 - np.array([0, 0.008, 0])) * s
-            p.hang('chest', 'stone-bronze', bar([c - across * 0.007 * s, c + across * 0.007 * s], 0.0048 * s, 5, 1.3, F.BRONZE, 'metal', (ahead, 0.6)))
-        c = q + (ahead * 0.0055 - np.array([0, 0.008, 0])) * s
-        p.hang('chest', 'stone-cloth-brown', bar([c - across * 0.014 * s, c + across * 0.014 * s], 0.0022 * s, 4, 0.8, CLOTH['leather'], 'hide'))
-    over = robe(p, trunk, 0.6, (1.1, 1.1))
+        c = q + (ahead * 0.003 - np.array([0, 0.008, 0])) * s             # where the two halves are laced
+        p.hang('chest', 'stone-bronze', bar([c - across * 0.024 * s, c - across * 0.012 * s, c + across * 0.012 * s, c + across * 0.024 * s], np.array([0.0052, 0.0030, 0.0030, 0.0052]) * s, 5, [1.6, 0.6, 0.6, 1.6], F.BRONZE, 'metal', (ahead, 0.6)))
+    over = robe(p, trunk, 0.6, (1.25, 1.25))
     for side, sg in (('L', 1), ('R', -1)):
-        for i, (x, w_, up) in enumerate(((0.092, 0.050, 0.022), (0.134, 0.050, 0.018), (0.172, 0.046, 0.014))):      # over the shoulder, from the breast to the blade
-            line = np.array(curve([(sg * x * b, 1.300 + 0.012 * i, 0.120), (sg * (x + 0.004) * b, 1.420, 0.085), (sg * (x + 0.008) * b, 1.475 - 0.006 * i, 0.0), (sg * (x + 0.004) * b, 1.420, -0.090), (sg * x * b, 1.300, -0.125)], many(3)))
+        for i, (x, w_, up) in enumerate(((0.092, 0.050, 0.044), (0.134, 0.050, 0.040), (0.174, 0.048, 0.034))):      # over the shoulder, from the breast to the blade
+            line = np.array(curve([(sg * x * b, 1.345 + 0.008 * i, 0.112), (sg * (x + 0.004) * b, 1.425, 0.080), (sg * (x + 0.008) * b, 1.475 - 0.006 * i, 0.0), (sg * (x + 0.004) * b, 1.425, -0.085), (sg * x * b, 1.330, -0.120)], many(3)))
             q, out = onto(over, through(F.frame(p, 'chest'), line), up * s)
             p.hang('chest', 'stone-iron', ribbon(q, out, w_ * s, 0.0030 * s, metal, 'metal', 1.25 + 0.4 * np.sin(np.arange(len(q)) * 1.3 + i), 1.9))
-            for j in (1, len(q) - 2):
+            for j in (1,):
                 p.hang('chest', 'stone-bronze', bar([q[j], q[j] + out[j] * 0.0052 * s], [0.0062 * s, 0.0040 * s], 6, 1.6, F.BRONZE, 'metal'))
         A = np.array([abs(p.j('upperarm.' + side)[0]), *p.j('upperarm.' + side)[1:]])
-        t = np.linspace(-0.35, math.pi + 0.35, many(13))
-        for y, r_ in ((0.012, 0.074), (-0.024, 0.080), (-0.060, 0.083)):
-            pts = np.stack([A[0] - 0.006 + np.sin(t) * r_, A[1] + y - 0.018 * np.abs(np.cos(t)), A[2] + np.cos(t) * r_ * 1.02], 1)
-            o = np.stack([np.sin(t), 0.30 + 0 * t, np.cos(t)], 1)
-            p.rest('upperarm.' + side, 'stone-iron', ribbon(pts, o, 0.044, 0.0030, metal, 'metal', 1.25 + 0.35 * np.sin(t * 5 + y * 90), 1.9).xf(np.diag([1.0 if side == 'L' else -1.0, 1, 1, 1])))
+        t = np.linspace(-0.45, math.pi + 0.45, many(14))
+        G, K = [], []
+        for y, r_, k in ((0.062, 0.030, 0.9), (0.050, 0.058, 1.5), (0.020, 0.079, 0.8), (0.016, 0.081, 1.9), (0.014, 0.077, 0.2), (-0.020, 0.086, 1.1), (-0.024, 0.088, 1.9), (-0.026, 0.083, 0.2), (-0.064, 0.090, 1.1), (-0.068, 0.092, 1.9), (-0.069, 0.084, 0.1)):      # lames about the arm, one under the other
+            G.append(np.stack([A[0] - 0.006 + np.sin(t) * r_, A[1] + y - 0.016 * np.abs(np.cos(t)), A[2] + np.cos(t) * r_ * 1.02], 1))
+            K.append(k + 0.25 * np.sin(t * 4 + y * 60))
+        p.rest('upperarm.' + side, 'stone-iron', grid(G, np.clip(K, 0, 2), metal, 'metal', away=(A[0], A[1] - 0.03, A[2])).xf(np.diag([1.0 if side == 'L' else -1.0, 1, 1, 1])))
     m = many(17)
     base = F.fall(p, 1.05, 0.70, 1.0)[1]
     for k in range(m):                                                    # the leathers under the belt, tipped with bronze
@@ -964,7 +989,7 @@ def plates(p, trunk, metal):
         p.hang('pelvis', 'stone-cloth-brown', ribbon(rows, [way[0]] * 4, [0.040 * s, 0.042 * s, 0.043 * s, 0.043 * s], 0.0045 * s, CLOTH['leather'], 'hide', [0.4, 0.85, 0.9, 0.7], 0.15))
         q = rows[-1] + way[0] * 0.005 * s + np.array([0, 0.010 * s, 0])
         p.hang('pelvis', 'stone-bronze', ribbon([q, q - np.array([0, 0.017 * s, 0])], [way[0]] * 2, 0.040 * s, 0.0025 * s, F.BRONZE, 'metal', 1.4, 0.8))
-    hide(p, ('top', 'skirt'), all_)
+    hide(p, ('top', 'skirt'), all_[:-1])
 
 
 def kerchief(p, cloth, M):
@@ -1062,7 +1087,7 @@ TOES = ((-0.0215, 0.163, 0.0128, 0.0195), (-0.0030, 0.164, 0.0088, 0.0165), (0.0
 def bare_foot(an):
     """The foot to the roots of its toes, off its ankle: the heel, the bridge, the ball, the bones of the ankle."""
     x, _, z = an
-    f = blend(0.022, path([(x, 0.125, z - 0.004), (x, 0.060, z - 0.010)], [0.0290, 0.0300]), ell((x, 0.036, z - 0.032), (0.0275, 0.031, 0.031)), path([(x - 0.001, 0.074, z + 0.012), (x + 0.001, 0.050, z + 0.060), (x + 0.004, 0.031, z + 0.108)], [0.0285, 0.0250, 0.0180]), ell((x + 0.006, 0.0270, z + 0.092), (0.0420, 0.0170, 0.034)), path([(x + 0.018, 0.026, z - 0.01), (x + 0.028, 0.025, z + 0.07)], [0.017, 0.016]))
+    f = blend(0.022, path([(x, 0.125, z - 0.004), (x, 0.060, z - 0.010)], [0.0290, 0.0300]), ell((x, 0.036, z - 0.032), (0.0275, 0.031, 0.031)), path([(x - 0.001, 0.074, z + 0.012), (x + 0.001, 0.050, z + 0.060), (x + 0.004, 0.031, z + 0.108)], [0.0285, 0.0250, 0.0180]), ell((x + 0.006, 0.0270, z + 0.092), (0.0420, 0.0170, 0.034)), path([(x + 0.018, 0.026, z - 0.01), (x + 0.028, 0.025, z + 0.07)], [0.017, 0.016]), path([(x - 0.004, 0.030, z - 0.02), (x - 0.008, 0.030, z + 0.08)], [0.017, 0.018]))
     return blend(0.010, f, ell((x - 0.027, 0.088, z + 0.002), (0.0095, 0.0125, 0.0125)), ell((x + 0.028, 0.080, z - 0.006), (0.0090, 0.0125, 0.0120)))
 
 
@@ -1143,7 +1168,7 @@ def boot(p, side, an, g=1.0, bare=True):
     flip = (lambda f: f) if side == 'L' else mirrored                     # noqa: E731
     S = np.diag([1.0 if side == 'L' else -1.0, 1.0, 1.0, 1.0])
     x, z = an[0], an[2]
-    shape = blend(0.030, bare_foot(an).fat(0.0045), path([(x, 0.20, z - 0.004), (x, 0.10, z - 0.004)], [0.0420 * g, 0.0365]), path([(x + 0.002, 0.034, z + 0.09), (x + 0.001, 0.026, z + 0.140)], [0.030, 0.0215], ((0, 1, 0), 0.8)), ell((x + 0.004, 0.026, z + 0.128), (0.040, 0.021, 0.036)))
+    shape = blend(0.030, bare_foot(an).fat(0.0045), path([(x, 0.20, z - 0.004), (x, 0.10, z - 0.004)], [0.0420 * g, 0.0365]), path([(x + 0.002, 0.034, z + 0.09), (x + 0.001, 0.026, z + 0.140)], [0.030, 0.0215], ((0, 1, 0), 0.8)), ell((x + 0.004, 0.026, z + 0.128), (0.040, 0.021, 0.036)), path([(x, 0.022, z - 0.03), (x + 0.002, 0.022, z + 0.10)], [0.030, 0.034], ((0, 1, 0), 0.5)))
     creased = shape.shifted(lambda P: 0.0022 * np.sin((P[:, 1] - 0.5 * P[:, 2]) * 260 + 3 * noise(P, 0.03, 4)) * ease(0.055, 0.09, P[:, 1]) * ease(0.15, 0.11, P[:, 1]) + 0.0016 * np.sin(P[:, 2] * 330 + 40 * P[:, 0]) * ease(0.075, 0.09, P[:, 2] - z) * ease(0.115, 0.10, P[:, 2] - z) * (P[:, 1] > 0.03))      # where it bends: over the instep, behind the toes
     cut = within(creased, slab((-1, 0.012, -1), (1, 0.186, 1)), 0.002)
     k = lambda P: np.clip(0.72 + 0.35 * noise(P, 0.035, 2) + 0.35 * ease(0.10, 0.15, P[:, 2] - z) * (P[:, 1] > 0.02) - 0.45 * ease(0.05, 0.018, P[:, 1]), 0, 1)                                    # noqa: E731 (scuffed at the toe, dark by the sole)
@@ -1159,13 +1184,21 @@ def boot(p, side, an, g=1.0, bare=True):
     q, out = onto(shape, tongue[:-1], 0.0012)
     q, out = np.concatenate([q, tongue[-1:]]), np.concatenate([out, out[-1:]])
     p.rest('foot.' + side, 'stone-cloth-brown', ribbon(q, out, [*np.linspace(0.022, 0.030, len(q) - 1), 0.024], 0.0032, STRAP, 'hide', 0.55, 0.1).xf(S))
-    for i, y in enumerate((0.078, 0.099, 0.122, 0.146) if bare else (0.078,)):                  # the laces, crossed; under a long robe nobody sees them
+    for i, y in enumerate((0.078, 0.099, 0.122, 0.146) if bare and P_.RICH > 0.6 else (0.082, 0.112) if bare else (0.078,)):                  # the laces, crossed; under a long robe nobody sees them
         for sg in (-1, 1) if i < 3 else (1,):
             lace = [(x - sg * 0.021, y - 0.008, z + 0.050 - 0.004 * i), (x, y, z + 0.068 - 0.006 * i), (x + sg * 0.021, y + 0.008, z + 0.046 - 0.004 * i)]
             q, out = onto(shape, curve(lace, 2), 0.0044 if sg > 0 else 0.0032)
             p.rest('foot.' + side, 'stone-cloth-cream', bar(q, 0.0019, 3, 0.75, STRAP, 'hide').xf(S))
 
 
+def deeper(ramp):
+    """A dye with more between its folds and its light: after hours every lamp is near, and a pale cloth had neither."""
+    dim = lambda c, k: '#' + ''.join('%02x' % round(int(c[i:i + 2], 16) * k) for i in (1, 3, 5))                      # noqa: E731
+    return [(dim(d, k), dim(n, q)) for (d, n), k, q in zip(ramp, (0.80, 1.0, 1.0), (0.50, 0.80, 0.86))]
+
+
 def install():
+    for name in list(CLOTH):
+        CLOTH[name] = deeper(CLOTH[name])
     P_.tunic_top, P_.sleeve, P_.skirt, P_.legs = tunic_top, sleeve, skirt, legs
     P_.lap, P_.drape, P_.belt, P_.apron, P_.cloak = lap, drape, belt, apron, cloak

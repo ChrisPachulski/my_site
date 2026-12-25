@@ -189,7 +189,7 @@ def tools(p, long):
 def smith(M):
     p = Person('caster', bulk=1.12)
     long = strike(p, M)
-    person(p, ('human', dict(skin='b', hair='black', cut='crop', beard='full', years=41, jaw=1.10, brow=1.2, wide=1.05, look=(0, -10))), {'L': 'grip', 'R': 'grip'}, 'tunic', 'cream', girth=1.26, belly=0.2, leather='leather', sleeves=0.42)
+    person(p, ('human', dict(skin='b', hair='black', cut='shorn', beard='full', years=41, jaw=1.10, brow=1.2, wide=1.05, look=(0, -10))), {'L': 'grip', 'R': 'grip'}, 'tunic', 'cream', girth=1.26, belly=0.2, leather='leather', sleeves=0.42)
     tools(p, long)
     return p
 

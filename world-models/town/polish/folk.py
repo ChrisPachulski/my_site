@@ -537,11 +537,32 @@ def tail(p, kind, ramp, material):
         for bone, part in (('tail', slice(0, 2 * n + 1)), ('tail2', slice(2 * n, None))):
             p.rest(bone, material, bar(q[part], r[part], 8, k[part], ramp, 'fur'))
         return None
-    if kind != 'badger':
-        return WAS['tail'](p, kind, ramp, material)
-    brush = path(curve([(0, 0.90, -0.13), (0, 0.83, -0.265), (0.012, 0.73, -0.335), (0.026, 0.60, -0.345)], 4), along([0.034, 0.046, 0.044, 0.010], 13))
-    brush = brush.shifted(lambda P: heads.tufts(P, 0.020, 0.020, 3, (0.05, -0.9, -0.4)))
-    p.rest('tail', material, mould(brush, 0.0070, 1000, ramp, 'fur', lambda P: np.clip(1.1 + 0.9 * heads.ease(0.70, 0.62, P[:, 1]) + 0.2 * noise(P, 0.02, 1), 0, 2)))
+    # a brush: the badger's short, the fox's and the raccoon's long, each a core with its guard hairs laid along it
+    a, b = [np.array(p.rig.bones[n][1]) / p.s for n in ('tail', 'tail2')]
+    root = a + [0, 0, 0.05]
+    if kind == 'badger':
+        parts = [('tail', curve([(0, 0.90, -0.13), (0, 0.83, -0.265), (0.012, 0.73, -0.335), (0.026, 0.60, -0.345)], 4), (0.030, 0.040, 0.038, 0.010), 64, 0.062)]
+    else:
+        parts = [('tail', curve([root, (root + b) / 2 + [0, 0.0, -0.02], b], 4), (0.034, 0.046, 0.058), 40, 0.070), ('tail2', curve([b, b + [0.02, -0.20, -0.14], b + [0.06, -0.40, -0.20], b + [0.12, -0.56, -0.16]], 5), (0.058, 0.074, 0.054, 0.012), 96, 0.085)]
+    end = np.array(parts[-1][1][-1])
+
+    def paint(P):
+        far = np.linalg.norm(P - root.astype(F32), axis=1)
+        if kind == 'raccoon':
+            k = 1.7 - 1.7 * heads.ease(-0.15, 0.25, np.sin(far * 62))
+        elif kind == 'fox':
+            k = 0.95 + 1.6 * heads.ease(0.17, 0.10, np.linalg.norm(P - end.astype(F32), axis=1))
+        else:
+            k = 1.3 + 0.9 * heads.ease(0.72, 0.62, P[:, 1])
+        return np.clip(k + 0.15 * noise(P, 0.02, 1), 0, len(ramp) - 1)
+    for bone, line, r, n, long in parts:
+        line = np.array(line)
+        f = path(line, np.interp(np.linspace(0, len(r) - 1, len(line)), range(len(r)), r).tolist())
+        g = mould(f, 0.0080, 260 if bone == 'tail' else 420, ramp, 'fur', lambda P: paint(P) - 0.5)
+        way = unit(np.gradient(line, axis=0))
+        at = lambda P, line=line: np.argmin(((np.asarray(P, dtype=float)[:, None] - line[None]) ** 2).sum(axis=2), axis=1)      # noqa: E731
+        p.rest(bone, material, g)
+        p.rest(bone, material, heads.pelt(g, f, int(n * (0.4 + 0.6 * P_.RICH)), lambda P, long=long: np.full(len(P), long), lambda P, way=way, at=at: way[at(P)], paint, ramp, 'fur', 7, 0.26, 0.05, 0.16, 0.10))
 
 
 def hem_band(rows, n=1):
@@ -947,7 +968,7 @@ def person(p, who, hands, dress, cloth, girth=1.0, belly=0.0, **k):
     trade(p, P_.body(p, belly), hands, girth, k.get('head_size', 1.0))
     if who[0] == 'human':                                                 # what the shader draws of a face, and where (figures.js, face())
         from polish import faces
-        p.rig.face = {**faces.card(who[1]), 'head': [round(float(v), 4) for v in (*p.J['head'], p.s * k.get('head_size', 1.0))]}
+        p.rig.face = {**faces.card(who[1], p.rig.name), 'head': [round(float(v), 4) for v in (*p.J['head'], p.s * k.get('head_size', 1.0))]}
     return out
 
 

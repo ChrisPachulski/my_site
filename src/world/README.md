@@ -845,7 +845,7 @@ keep the planting `places.py` gives the garden; the site has this one. What to k
 - The bytes are the limit, 1,000 kB a register, and the GLB's own index is a tenth of them: a piece laid is about 190 bytes before it has any
   shape. So a climber's flowers are laid in tufts (`tufts()`), roofs in runs of four with a tone for each (`courses()` in `buildings.py`), and a street's windows,
   shutters and posts are one of each (`keep()`). These hold for the four houses named in `STREET` there and no others.
-- Its figures are made at a fifth of the triangles their parts ask for (`SHARE`), where the forecourt's have 0.37. A thin shell (a veil, a hat) needs a coarser
+- What is sculpted of its figures is made at a fifth of the triangles its parts ask for (`SHARE`), where the forecourt's have 0.37; what is laid goes by `people.RICH`. A thin shell (a veil, a hat) needs a coarser
   step to thin at all; a small part that comes apart is made at the forecourt's share (`bib()`), and heads at more than bodies (`fine()`).
 - What climbs is one card a sprig (`sprigs()`), and so is grass: the shader finds its way over a cut-out card by the size of the piece it is in, so two cards
   merged into one piece come out as smears.
@@ -947,7 +947,8 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
   its own light; painted wood is worn to the timber along its edges, so a small thing with much edge (a book's cover) is given cloth or leather and not `stone-paint-*`;
 - by day the shaded side has the light that comes back off the paving, warm and most at the foot (`vlShaded()`, `material.js`), and a shop is lit through its arch. After hours a front is dark and blue between its
   lanterns, darker under what juts over it, and dims toward the eaves; a lantern's pool is soon spent (`vlHearth()`), and a fire lights nothing more hard by it than a pace off;
-- figures (`VL_PARTS`) keep the plain finishes they had, and have none of `finish.js`'s variables.
+- figures (`VL_PARTS`) have none of `finish.js`'s variables: `figures.js` gives them their own (`GRAIN`: fur, cloth, leather, scale) and draws a person's brows, lashes, lips and stubble on
+  the skin (`fgFace()`), where the figure's file says (`face`; `world-models/town/README.md`, "People and creatures, met at a metre").
 
 The small modelled things (goods in the shops, shrines, climbers, lamps on strings, the porch's carving, the lions and the water) are `world-models/town/detail.py`.
 It also takes the place of three of the boards' generators, for the forecourt alone: a shop's counter and shelves, the money-changer's table and the fountain.
@@ -992,6 +993,8 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
 - `node scripts/check-interior.mjs`: the insides, both registers: nothing fetched before a visitor is near, in and out by keys, the floor flooded from the door, every thing worked, its post opened, and the phone. `node scripts/shoot-interior.mjs <dir>` photographs them.
 - `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's, `--forecourt` for every place of the forecourt from arm's reach) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
+- `node scripts/shoot-figures.mjs <dir>`: every person and creature of the town from the same written spots: its face from a metre at its own eye height, from half round, its hands, the whole of it, and from where it is
+  first seen. For a before and an after side by side; `--only`, `--shots`, `--mode` and `--models <dir>` narrow it.
 - `node scripts/measure-walk.mjs <url>`: what the walk costs, on a dev server, a build or the live page: the start and what holds the page's
   thread in it (`--cold`: as on a first visit), frames and processor time at rest at four stands and over a fixed walk; `--other <url>` measures a second build in turn with the first.
 - `node scripts/compare-walk.mjs <before> <after> <dir>`: ten stands of two dev servers laid over each other by pixels, with the clock held.

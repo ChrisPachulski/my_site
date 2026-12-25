@@ -192,9 +192,9 @@ def ewe(name, graze):
     trunk = blend(0.10, ell((0, 0.585, 0.17), (0.205, 0.215, 0.250)), ell((0, 0.600, -0.06), (0.225, 0.220, 0.290)), ell((0, 0.605, -0.28), (0.200, 0.205, 0.200)), path([(0, 0.68, 0.24), (0, 0.76, 0.36)], [0.140, 0.115]))
     curls = lambda P: lumps(P) + 0.016 * np.abs(noise(P, 0.052, 9))
     curly = lambda P: np.clip(grown(P) - 1.1 * np.clip(0.30 - np.abs(noise(P, 0.052, 9)), 0, 1), 0, 2)
-    add('body', trunk.shifted(lumps), 0.0130, 4200, WOOL, 'fur', curly, eps=0.010, light=trunk.shifted(curls))
+    add('body', trunk.shifted(curls), 0.0110, 7600, WOOL, 'fur', curly, eps=0.007)
     collar = path([(0, 0.70, 0.28), (0, 0.80, 0.41), (0, 0.85, 0.455)], [0.138, 0.118, 0.090])
-    add('spine', collar.shifted(lumps), 0.0120, 900, WOOL, 'fur', curly, eps=0.010, light=collar.shifted(curls))
+    add('spine', collar.shifted(curls), 0.0105, 1900, WOOL, 'fur', curly, eps=0.007)
     # the head: a long dry face, a wool cap between ears that stand out level
     h = np.array([0, 0.90, 0.50])
     H = np.eye(4)
@@ -216,12 +216,6 @@ def ewe(name, graze):
         r.add('head', 'stone-fur-black', g.xf(H))
     cap = ell((0, 0.066, -0.016), (0.056, 0.040, 0.062))
     add('head', cap.through(H).shifted(lambda P: 0.5 * lumps(P * 1.6)), 0.0090, 260, WOOL, 'fur', grown)
-    top = lambda P: 0.030 + 0.0 * P[:, 0]                              # noqa: E731
-    staple = lambda g, f_, n, seed, long: heads.pelt(g, f_, n, long, lambda P: np.stack([np.sin(P[:, 2] * 40 + P[:, 0] * 60) * 0.7, -0.75 + 0 * P[:, 0], np.cos(P[:, 1] * 50) * 0.7 - 0.2], 1), lambda P: np.clip(1.25 + 0.5 * noise(P, 0.05, 6) - 0.6 * ease(0.46, 0.36, P[:, 1]), 0, 2), WOOL, 'fur', seed, 0.42, 0.10, 0.40, 0.45, 0.30)      # noqa: E731  the fleece in staples, crimped every way
-    by = {b: g for b, m, g in r.parts if b in ('body', 'spine') and m == 'stone-fur-white'}
-    r.add('body', 'stone-fur-white', staple(by['body'], trunk.shifted(lumps), 170, 3, lambda P: 0.046 + 0.0 * P[:, 0]))
-    r.add('spine', 'stone-fur-white', staple(by['spine'], collar.shifted(lumps), 70, 4, lambda P: 0.040 + 0.0 * P[:, 0]))
-    r.add('head', 'stone-fur-white', staple(mould(cap, 0.012, 200, WOOL, 'fur'), cap, 22, 5, top).xf(H))
     for sg in (-1, 1):
         r.add('head', *[(m, g.xf(H)) for m, g in [eye((sg * e[0], e[1], e[2]), er, 'amber', (sg * 22, -3), 0.95, 0.36, 1.9)]][0])
     add('tail', path([(0, 0.70, -0.44), (0, 0.56, -0.50), (0, 0.44, -0.49)], [0.052, 0.050, 0.036]).shifted(lumps), 0.0110, 330, WOOL, 'fur', lambda P: np.clip(1.5 + 0.3 * noise(P, 0.04, 2), 0, 2))
@@ -309,7 +303,7 @@ def tally(p):
 def lookout():
     p = Person('lookout')
     lookout_pose(p)
-    P_.person(p, ('human', dict(skin='a', hair='brown', cut='crop', beard='stubble', years=34, iris='green', nose=1.1, jaw=1.08, look=(4, 2))), {'L': 'cup', 'R': 'flat'}, 'tunic', 'red', girth=1.12, cape='teal', shoe='boot', hem=0.52)
+    P_.person(p, ('human', dict(skin='a', hair='brown', cut='shorn', beard='stubble', years=34, iris='green', nose=1.1, jaw=1.08, look=(4, 2))), {'L': 'cup', 'R': 'flat'}, 'tunic', 'red', girth=1.12, cape='teal', shoe='boot', hem=0.52)
     tally(p)
     return p
 

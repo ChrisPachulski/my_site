@@ -27,7 +27,10 @@ const models = flag('models') && path.resolve(flag('models'));
 const VILLAGE = path.resolve('public/world/village');
 const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'];
 const FAR = { companion: [150, 5], 'companion-2': [150, 5], 'companion-3': [150, 5], 'player-a': [60, 5], 'player-b': [-60, 5], watcher: [150, 5], smith: [-60, 5], apprentice: [50, 5], banker: [25, 5], client: [-140, 5] };
-const BODY = { 'player-a': 60, 'player-b': -60, watcher: 60, smith: -40, apprentice: 40, banker: 32, client: -50 };
+// What stands before some: a mask held up, a sheet hung out to dry, the end of a tank.
+const FACE = { laundress: 84 };
+const HALF = { player: -52, 'water-drawer': -48, laundress: 112 };
+const BODY = { 'water-drawer': -26, laundress: 104, 'player-a': 60, 'player-b': -60, watcher: 60, smith: -40, apprentice: 40, banker: 32, client: -50 };
 
 const cast = [...CAST.map((a) => ({ a, file: 'town' })), ...DISTRICTS.flatMap((d) => d.cast.map((a) => ({ a, file: d.id })))].filter(({ a }) => !only || only.includes(a.id));
 // The names of a file's figures' bones, in the order the material numbers them.
@@ -65,7 +68,7 @@ try {
       const bones = (names[key] ??= bonesOf(key))[a[mode].figure] ?? [];
       for (const shot of shots) {
         if (shot === 'hands' && !bones.includes('hand.L')) continue;
-        const round = { face: 0, half: 52, hands: 18, body: BODY[a.id] ?? 28, far: (FAR[a.id] ?? [30])[0] }[shot];
+        const round = { face: FACE[a.id] ?? 0, half: HALF[a.id] ?? 52, hands: FACE[a.id] ?? 18, body: BODY[a.id] ?? 28, far: (FAR[a.id] ?? [30])[0] }[shot];
         const off = { face: 1, half: 1, hands: 1, body: 2.6, far: (FAR[a.id] ?? [0, 5])[1] }[shot];
         // The visitor is set down there first, so that the figure turns to them as it would.
         const settle = { at: a.at, faces: a.faces, round, off, shot, id: a.id, bones };

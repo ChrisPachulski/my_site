@@ -195,7 +195,7 @@ def owl():
     """An owl: two dished discs of fine feathers round the eyes, ear tufts, barred feathers lapped from the brow to the breast."""
     e, er = (0.0420, 0.098, 0.0610), 0.0260
     disc = both(ell((0.044, 0.092, 0.036), (0.056, 0.066, 0.040), (0, 24, 10)))
-    f = blend(0.05, ell((0, 0.104, -0.020), (0.106, 0.096, 0.094)), ell((0, 0.030, -0.010), (0.090, 0.060, 0.080)), ell((0, -0.034, -0.004), (0.092, 0.046, 0.082)))
+    f = blend(0.05, ell((0, 0.104, -0.020), (0.106, 0.096, 0.094)), ell((0, 0.030, -0.010), (0.090, 0.060, 0.080)), ell((0, -0.026, -0.010), (0.078, 0.040, 0.070)))
     f = blend(0.018, f, disc)
     f = carve(f, both(ell((0.044, 0.096, 0.094), (0.040, 0.044, 0.026), (0, 18, 6))), 0.016)
     f = blend(0.010, f, path([(0, 0.158, 0.060), (0, 0.112, 0.078), (0, 0.084, 0.080)], [0.014, 0.013, 0.012]), both(path([(0.010, 0.128, 0.078), (0.040, 0.150, 0.066), (0.074, 0.166, 0.030)], [0.008, 0.012, 0.010])))
@@ -216,7 +216,7 @@ def owl():
         on = ease(1.10, 0.95, round_(P)) * ease(0.02, 0.05, P[:, 2])
         return heads.one(rays) * on[:, None] + (heads.one(P - np.array([0, 0.13, 0.12])) * [1, 1, 1] + [0, -0.8, -0.3]) * (1 - on)[:, None]
     long = lambda P: 0.0155 + 0.013 * ease(0.09, 0.0, P[:, 1]) * ease(0.95, 1.1, round_(P)) - 0.002 * ease(0.04, 0.07, P[:, 2])      # noqa: E731
-    out = heads.creature(OWL, 'stone-fur-brown', f, tint, e, er, (14, 0.0200, 0.0232), None, [], long, flow, None, n=430, seed=7, ear=(), rough=0.002, thick=0.40, jitter=0.07, stand=0.20, wide=1.10, pupil=0.50, out_=4, look=(0, -2), heavy=1.2, bib=(0.084, 0.052, 4, 24), jowl=None, ringed=heads.FIRE, neck=(0.060, 0.070))
+    out = heads.creature(OWL, 'stone-fur-brown', f, tint, e, er, (14, 0.0200, 0.0232), None, [], long, flow, None, n=430, seed=7, ear=(), rough=0.002, thick=0.40, jitter=0.07, stand=0.20, wide=1.10, pupil=0.50, out_=4, look=(0, -2), heavy=1.2, bib=(0.082, 0.084, 5, 30), jowl=None, ringed=heads.FIRE, neck=(0.060, 0.070))
     rr = np.random.default_rng(6)
     for sg in (-1, 1):                                               # the tufts that look like ears, and hairs by the bill
         n = 13
@@ -240,12 +240,12 @@ CROW_SKIN = (CROW, 'fur', 'stone-fur-black', 0.7, 0.8)
 @fine
 def crow():
     """A crow: black feathers with the sky's blue on their edges, a shaggy throat, bristles over the root of a heavy bill."""
-    e, er = (0.0480, 0.114, 0.0480), 0.0205
+    e, er = (0.0430, 0.116, 0.0580), 0.0210
     f = blend(0.05, ell((0, 0.110, -0.014), (0.078, 0.078, 0.090)), ell((0, 0.040, -0.008), (0.070, 0.062, 0.072)), ell((0, 0.094, 0.050), (0.042, 0.040, 0.044)))
     f = blend(0.010, f, both(path([(0.022, 0.136, 0.066), (0.052, 0.140, 0.044), (0.070, 0.126, 0.010)], [0.008, 0.0115, 0.008])))
-    tint = lambda P: 0.55 + 0.55 * noise(P, 0.016, 2) + 0.6 * ease(0.10, 0.18, P[:, 1])      # noqa: E731
+    tint = lambda P: 1.25 + 0.7 * noise(P, 0.016, 2) + 0.6 * ease(0.10, 0.18, P[:, 1])      # noqa: E731
     long = lambda P: 0.0130 + 0.017 * ease(0.09, 0.02, P[:, 1]) + 0.004 * ease(0.02, -0.05, P[:, 2])      # noqa: E731
-    out = heads.creature(CROW, 'stone-fur-black', f, tint, e, er, (42, 0.0128, 0.0162), None, [], long, heads.swept((0, 0.10, 0.12), 0.9), None, n=430, seed=3, ear=(), rough=0.002, thick=0.36, jitter=0.08, stand=0.22, wide=0.92, pupil=0.44, out_=26, bib=(0.066, 0.062, 4, 24), jowl=None, ringed=[('#070505', '#040307'), ('#1c1008', '#180e0a'), ('#6a4a1c', '#7a5220'), ('#c89030', '#e0a838'), ('#3c3a44', '#2c2a38'), ('#5a5866', '#444258')])
+    out = heads.creature(CROW, 'stone-fur-black', f, tint, e, er, (26, 0.0132, 0.0168), None, [], long, heads.swept((0, 0.10, 0.12), 0.9), None, n=520, seed=3, ear=(), rough=0.002, thick=0.44, jitter=0.07, stand=0.22, wide=0.96, pupil=0.44, out_=13, lash=1.1, bib=(0.066, 0.062, 4, 24), jowl=None, ringed=[('#070505', '#040307'), ('#1c1008', '#180e0a'), ('#6a4a1c', '#7a5220'), ('#c89030', '#e0a838'), ('#3c3a44', '#2c2a38'), ('#5a5866', '#444258')])
     bill = [('#0c0c10', '#07070b'), ('#2c2c34', '#1e1e2a'), ('#6a6a74', '#5a5a72')]
     top = path(curve([(0, 0.112, 0.066), (0, 0.112, 0.130), (0, 0.098, 0.192), (0, 0.066, 0.230)], 5), along([0.0370, 0.0300, 0.0185, 0.0024], 16), ((1, 0, 0), 0.70))
     keel = path(curve([(0, 0.142, 0.080), (0, 0.136, 0.135), (0, 0.112, 0.196), (0, 0.072, 0.231)], 4), along([0.0050, 0.0050, 0.0040, 0.0012], 13))
@@ -318,7 +318,7 @@ def spiny_back(p):
 
 
 FROG = [('#1f3a1c', '#0c1c18'), ('#5c8c38', '#245038'), ('#9cbc58', '#4c7c54'), ('#efe6b4', '#9c9c80')]
-FROG_SKIN = (FROG, 'wet', 'stone-fur-green', 1.35, 2.4)
+FROG_SKIN = (FROG, 'scale', 'stone-fur-green', 1.35, 2.4)
 
 
 @fine
@@ -343,13 +343,13 @@ def frog():
     def paint(P):
         x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
         spots = np.clip(noise(P, 0.026, 8) * 3.0 - 0.9, 0, 1) * ease(0.062, 0.085, y)
-        k = 1.45 + 0.40 * noise(P, 0.014, 2) + 90 * np.maximum(warts(P), 0) - 1.2 * spots + 1.5 * ease(0.052, 0.022, y) * ease(-0.05, 0.02, z)
+        k = 1.45 + 0.40 * noise(P, 0.014, 2) * ease(0.03, 0.07, y) + 90 * np.maximum(warts(P), 0) - 1.2 * spots + 1.0 * ease(0.056, 0.016, y)
         band = np.clip(1.3 - np.abs(y - 0.118 + 0.55 * np.maximum(0.02 - z, 0)) / 0.011, 0, 1) * ease(0.076, 0.088, x) * ease(0.03, 0.0, z)
         inside = np.clip(1 - np.abs(mouth.d(P)) / 0.0035, 0, 1) * ease(0.0, 0.03, z)
         return np.clip((k - 1.2 * band) * (1 - 0.95 * inside), 0, 3)
     near = both(ell(e, er * 1.5))
-    out = [('stone-fur-green', mould(f, 0.0034, 7600, FROG, 'wet', paint, eps=0.0036, dear=lambda P: np.max([np.clip(1 - near.d(P) / 0.012, 0, 1) * 0.9, 0.75 * ease(0.0, 0.05, P[:, 2]), 0.4 * ease(0.08, 0.10, P[:, 1])], axis=0)))]
-    out += [('stone-fur-green', r) for r in heads.rims(e, er, 26, 0.0165, 0.0235, FROG, paint, 'wet', heavy=1.1)]
+    out = [('stone-fur-green', mould(f, 0.0034, 7600, FROG, 'scale', paint, eps=0.0036, dear=lambda P: np.max([np.clip(1 - near.d(P) / 0.012, 0, 1) * 0.9, 0.75 * ease(0.0, 0.05, P[:, 2]), 0.4 * ease(0.08, 0.10, P[:, 1])], axis=0)))]
+    out += [('stone-fur-green', r) for r in heads.rims(e, er, 26, 0.0165, 0.0235, FROG, paint, 'scale', heavy=1.1)]
     ring = [('#070505', '#040307'), ('#2a1a08', '#1c1208'), ('#9a5c14', '#8a5418'), ('#f0b83c', '#e0a838'), ('#5c5a28', '#3c4428'), ('#8c8a48', '#5c6440')]
     for sg in (-1, 1):
         g = eye((sg * e[0], e[1], e[2]), er, 'amber', (sg * 14, 2), 1.05, 0.42, 1.45)[1]
@@ -460,12 +460,29 @@ def bird(p, bone, at, yaw, dark=False, size=1.0):
     f = b(0.03, b(0.05, e((0, 0.105, 0), (0.062, 0.066, 0.115), (-18, 0, 0)), e((0, 0.125, 0.062), (0.052, 0.058, 0.052))), q([(0, 0.150, 0.070), (0, 0.205, 0.090)], [0.040, 0.027]), e((0, 0.225, 0.100), (0.029, 0.029, 0.034)))
     f = b(0.012, b(0.03, f, q([(0, 0.085, -0.080), (0, 0.055, -0.195)], [0.040, 0.050], ((0, 1, 0.3), 0.20))), both(e((0.054, 0.112, -0.030), (0.017, 0.048, 0.118), (-20, 6, 0))))
     f = f.shifted(lambda P: heads.tufts(P, 0.0032, 0.012, 3, (0, -0.3, -1)))
-    ramp = [('#8a8890', '#6c6a80'), ('#f0ece2', '#cfc8dc')]
+    ramp = [('#7a7880', '#3a3848'), ('#c8c4c0', '#7c7688'), ('#f4f0e6', '#b0a8b8')] if not dark else [('#3a3c48', '#1c1c2a'), ('#7a7c8c', '#4a4a60'), ('#b0b4c4', '#7c7c98')]
     M = place(*at, yaw, size)
-    wing = lambda P: np.clip(0.92 + 0.25 * noise(P, 0.02, 2) - 0.75 * np.clip(np.sin(P[:, 2] * 120 + P[:, 1] * 60), 0, 1) * ease(0.045, 0.06, np.abs(P[:, 0])) * ease(-0.02, -0.06, P[:, 2]), 0, 1)
-    p.hang(bone, 'stone-fur-white', mould(f, 0.0068, 1500, ramp, 'fur', wing).xf(M))
+    grey = lambda P: 1.0 * ease(0.195, 0.225, P[:, 1]) + 0.75 * ease(0.09, 0.06, P[:, 1]) + 0.5 * ease(0.045, 0.06, np.abs(P[:, 0]))      # noqa: E731  a grey hood, grey wings, a shaded belly
+    coat = lambda P: np.clip(1.75 + 0.3 * noise(P, 0.02, 2) - grey(P), 0, 2)      # noqa: E731
+    g = mould(f, 0.0055, 3000, ramp, 'fur', coat)
+    p.hang(bone, 'stone-fur-white', g.xf(M))
+    back = lambda P: np.tile([0.0, -0.22, -1.0], (len(P), 1))          # noqa: E731
+    p.hang(bone, 'stone-fur-white', heads.pelt(g, f, 70, lambda P: 0.020 * (P[:, 1] < 0.15) + 0.001, back, coat, ramp, 'fur', 5, 0.10, 0.0, 0.62, 0.05).xf(M))
+    P, N = heads.seat(f, [(sg * (0.030 + 0.020 * math.sin(a)), 0.160 + 0.022 * k, 0.082 + 0.004 * k + 0.022 * math.cos(a)) for k in range(3) for a in np.linspace(-0.6, 2.2, 6) for sg in (-1, 1)], -0.001)
+    p.hang(bone, 'stone-fur-green', heads.blades(P, np.tile([0, -1.0, -0.5], (len(P), 1)), N, 0.024, 0.0135, 0.0024, 1.0 + 0.9 * np.sin(np.arange(len(P)) * 1.3), [('#26403c', '#14282a'), ('#4a8070', '#2c6458'), ('#8a6aa0', '#6a4888')], 'hair').xf(M))      # the sheen on its neck
+    for sg in (-1, 1):                                               # the wing: coverts in three rows, two dark bars, the long feathers shut over the tail
+        rows = [(np.array([sg * 0.066, 0.150 - 0.013 * j - 0.010 * i, 0.034 - 0.034 * i]), 0.044, 0.019, (1.5, 0.25, 1.35, 0.15)[i] - 0.10 * (j % 2)) for i in range(4) for j in range(5 - (i > 1))]
+        rows += [(np.array([sg * 0.058, 0.112 - 0.009 * j, -0.088 + 0.006 * j]), 0.100 - 0.010 * j, 0.014, 0.75 - 0.25 * (j % 2)) for j in range(5)]
+        P, N = heads.seat(f, [q[0] for q in rows], 0.0004)
+        p.hang(bone, 'stone-fur-white', heads.blades(P, np.tile([-0.10 * sg, -0.30, -1.0], (len(P), 1)) + 0.10 * N, N, [q[1] for q in rows], [q[2] for q in rows], 0.0030, [q[3] for q in rows], ramp, 'fur').xf(M))
+    u = np.linspace(-1, 1, 9)
+    fan = np.stack([0.030 * u, np.full(9, 0.062) - 0.006 * u * u, np.full(9, -0.130)], 1)
+    p.hang(bone, 'stone-fur-white', heads.blades(fan, np.stack([0.34 * u, np.full(9, -0.20), -np.ones(9)], 1), np.tile([0, 1.0, 0.0], (9, 1)), 0.098, 0.024, 0.004, 1.1 - 0.5 * np.abs(u), ramp, 'fur').xf(M))
     bill = b(0.0, q([(0, 0.220, 0.128), (0, 0.211, 0.153)], [0.009, 0.003]), both(q([(0.022, 0.05, 0.012), (0.024, 0.004, 0.018), (0.026, 0.004, 0.044)], [0.007, 0.006, 0.005])))
     p.hang(bone, 'stone-beak', mould(bill, 0.0038, 200, [('#8a4a3a', '#7a4a50'), ('#d88a70', '#b88088')], 'plain', lambda P: np.full(len(P), 0.8)).xf(M))
+    for sg in (-1, 1):                                               # a bare ring round the eye
+        a_ = np.linspace(0, 2 * math.pi, 9)
+        p.hang(bone, 'stone-beak', heads.horn([(sg * (0.0288 - 0.002 * abs(math.cos(t))), 0.231 + 0.0072 * math.sin(t), 0.112 + 0.0068 * math.cos(t)) for t in a_], 0.0014, [('#8a4a3a', '#5a343a'), ('#d88a70', '#a06a68')], 3, 3, tip=0.0014).xf(M))
     p.hang(bone, 'stone-eye', shell(join(*[tkit.ball(0.0056, (sg * 0.0275, 0.231, 0.112), 1) for sg in (-1, 1)]), [('#140c0a', '#0c0810')], 'eye').xf(M))
 
 
@@ -692,7 +709,7 @@ def crier_night():
 # -- asleep on the bench
 
 TABBY = [('#6a3414', '#4a2c2c'), ('#d08038', '#9a6448'), ('#f3dcb4', '#c8b0b4')]
-DRAKE = [('#3a0c14', '#34101e'), ('#a02c2c', '#983444'), ('#d86a40', '#cc6a62'), ('#ecc068', '#dcb274')]
+DRAKE = [('#3a0c14', '#1c0810'), ('#a02c2c', '#6e2030'), ('#d86a40', '#9c4a40'), ('#ecc068', '#a8844e')]
 
 
 def curl(name):
@@ -716,9 +733,13 @@ def cat_asleep():
     line = curve([(0.175, 0.040, 0.050), (0.165, 0.032, 0.150), (0.080, 0.030, 0.205), (-0.030, 0.030, 0.222), (-0.120, 0.032, 0.232)], 6)
     bars = lambda P: 1.05 * np.clip(np.sin(np.arctan2(P[:, 0], P[:, 2] + 0.02) * 13 + 2.0 * noise(P, 0.05, 3)) * 1.6 - 0.3, 0, 1) * ease(0.03, 0.09, P[:, 1])
     coat = lambda P: np.clip(1.05 + 0.25 * noise(P, 0.02, 2) - bars(P) + 0.9 * ease(0.050, 0.020, P[:, 1]), 0, 2)
-    fur = lambda f, d=0.0075: f.shifted(lambda P: heads.tufts(P, d, 0.013, 5, (0.4, -1, 0.2)))
-    r.add('chest', 'stone-fur-fox', mould(fur(within(blend(0.02, body, paws), slab((-1, 0.002, -1), (1, 1, 1)))), 0.0062, 2800, TABBY, 'fur', coat, eps=0.009))
-    r.add('tail', 'stone-fur-fox', mould(fur(path(line, along([0.026, 0.027, 0.026, 0.022], len(line)))), 0.0056, 760, TABBY, 'fur', lambda P: np.clip(1.1 - 0.9 * np.clip(np.sin((P[:, 0] - P[:, 2]) * 95) * 1.5 - 0.2, 0, 1) + 0.9 * ease(-0.06, -0.12, P[:, 0]), 0, 2)))
+    fur = lambda f, d=0.0030: f.shifted(lambda P: heads.tufts(P, d, 0.013, 5, (0.4, -1, 0.2)))
+    whole = within(blend(0.02, body, paws), slab((-1, 0.002, -1), (1, 1, 1)))
+    g = mould(fur(whole), 0.0062, 2300, TABBY, 'fur', coat, eps=0.009)
+    r.add('chest', 'stone-fur-fox', g)
+    ringed = lambda P: np.clip(1.1 - 0.9 * np.clip(np.sin((P[:, 0] - P[:, 2]) * 95) * 1.5 - 0.2, 0, 1) + 0.9 * ease(-0.06, -0.12, P[:, 0]), 0, 2)      # noqa: E731
+    brush = path(line, along([0.026, 0.027, 0.026, 0.022], len(line)))
+    r.add('tail', 'stone-fur-fox', mould(fur(brush), 0.0056, 700, TABBY, 'fur', ringed))
     H = place(-0.105, 0.066, 0.115, -28) @ tkit.rot('z', 16) @ tkit.rot('x', 14) @ np.diag([0.66, 0.66, 0.66, 1.0])
     f = blend(0.03, ell((0, 0.070, 0), (0.090, 0.076, 0.086)), both(ell((0.044, 0.034, 0.044), (0.036, 0.032, 0.036))), ell((0, 0.030, 0.070), (0.034, 0.026, 0.034)))
     f = blend(0.010, f, both(ell((0.0145, 0.030, 0.096), (0.0175, 0.0135, 0.0150))), ell((0, 0.046, 0.094), (0.013, 0.012, 0.014)))
@@ -731,11 +752,21 @@ def cat_asleep():
         f = carve(f, cup, 0.004)
     f = f.shifted(lambda P: heads.tufts(P, 0.0050, 0.0095, 9) * np.clip((0.05 - P[:, 2]) / 0.05, 0.1, 1))
     look = lambda P: np.clip(1.05 - 0.8 * np.clip(np.sin((np.abs(P[:, 0]) * 0.5 + P[:, 1] * 0.6) * 230) - 0.1, 0, 1) * ease(0.085, 0.11, P[:, 1]) + 1.0 * ease(0.048, 0.030, P[:, 1]) * ease(0.02, 0.06, P[:, 2]) - 1.3 * np.clip(1 - np.maximum(shut.d(P), 0) / 0.0035, 0, 1), 0, 2)
-    r.add('head', 'stone-fur-fox', mould(f, 0.0040, 2600, TABBY, 'fur', look, eps=0.0052, dear=lambda P: np.clip(1 - shut.d(P) / 0.02, 0, 1) * 0.9).xf(H))
-    r.add('head', 'stone-skin', mould(ell((0, 0.0475, 0.1080), (0.0090, 0.0062, 0.0062)), 0.0022, 80, heads.PINK, 'wet', lambda P: np.full(len(P), 0.8)).xf(H))
+    g = mould(f, 0.0036, 2400, TABBY, 'fur', look, eps=0.0044, dear=lambda P: np.clip(1 - shut.d(P) / 0.02, 0, 1) * 0.9, hold=0.15)
+    r.add('head', 'stone-fur-fox', g.xf(H))
+    long = lambda P: (0.0110 + 0.016 * ease(0.07, 0.03, P[:, 1]) * ease(0.075, 0.03, P[:, 2])) * ease(0.085, 0.060, P[:, 2]) * np.clip((shut.d(P) - 0.004) / 0.01, 0, 1) * (P[:, 1] < 0.135)      # noqa: E731
+    r.add('head', 'stone-fur-fox', heads.pelt(g, f, 70, long, heads.swept((0, 0.04, 0.10)), look, TABBY, 'fur', 5, 0.22, 0.10, 0.16, 0.12, 0.4).xf(H))
+    for sg in (-1, 1):
+        r.add('head', 'stone-fur-fox', heads.ear_hair(((sg * 0.054, 0.120, -0.006), 0.080, 0.074, 0.015, (-6, sg * 16, -sg * 22)), TABBY, 0.9, 1.9, 0.9).xf(H))
+    for g in heads.lips(f, [(0, 0.0270, 0.106), (0.0080, 0.0215, 0.108), (0.0180, 0.0220, 0.098), (0.0260, 0.0280, 0.082)], TABBY, look, philtrum=(0, 0.042, 0.108)):
+        r.add('head', 'stone-fur-fox', g.xf(H))
+    m, g = heads.whiskers((0.021, 0.031, 0.104), 0.080, 4, f=f)
+    r.add('head', m, g.xf(H))
+    r.add('head', 'stone-skin', heads.snout((0, 0.0475, 0.1070), 0.0098, 0.0066, 0.0064, heads.PINK, 8, 300).xf(H))
     return r
 
 
+@fine
 def drake_asleep():
     r = curl('sleeper-n')
     ring = [(0.180 * math.sin(a), 0.092, 0.095 * math.cos(a) - 0.012) for a in np.linspace(-0.85, -4.7, 9)]
@@ -745,10 +776,18 @@ def drake_asleep():
     body = blend(0.03, body, ell((0.02, 0.045, 0.02), (0.130, 0.050, 0.085)))
     neck = path(curve([(-0.165, 0.090, 0.055), (-0.205, 0.075, 0.130), (-0.150, 0.052, 0.200), (-0.060, 0.045, 0.222)], 5), along([0.052, 0.044, 0.038, 0.036], 16))
     feet = blend(0.008, path([(0.10, 0.030, 0.105), (0.02, 0.024, 0.140)], [0.030, 0.024]), *[path([(0.02, 0.022, 0.140), (-0.025, 0.014, 0.128 + 0.018 * k)], [0.014, 0.008]) for k in (0, 1, 2)])
-    r.add('chest', 'stone-scale-red', mould(within(blend(0.02, body, neck, feet), slab((-1, 0.002, -1), (1, 1, 1))).shifted(scales), 0.0066, 3400, DRAKE, 'scale', hide, eps=0.008))
+    whole = within(blend(0.02, body, neck, feet), slab((-1, 0.002, -1), (1, 1, 1)))
+    under = lambda P: np.clip(hide(P) - 0.4, 0, 3)                    # noqa: E731  darker between the plates
+    g = mould(whole, 0.0066, 3000, DRAKE, 'scale', under, eps=0.008)
+    r.add('chest', 'stone-scale-red', g)
+    r.add('chest', 'stone-scale-red', heads.pelt(g, whole, 84, lambda P: 0.038 * (P[:, 1] > 0.03) + 0.001, lambda P: np.stack([-(P[:, 2] + 0.012), np.full(len(P), -0.02), P[:, 0]], 1), hide, DRAKE, 'scale', 3, 0.10, 0.0, 0.90, 0.05))
     line = curve([(0.200, 0.045, 0.060), (0.215, 0.034, 0.170), (0.120, 0.028, 0.262), (-0.030, 0.026, 0.292), (-0.170, 0.024, 0.262)], 6)
-    r.add('tail', 'stone-scale-red', mould(path(line, along([0.044, 0.034, 0.026, 0.020, 0.012], len(line))).shifted(scales), 0.0060, 760, DRAKE, 'scale', hide))
-    fin = [('#4a0f1c', '#44122a'), ('#c04a34', '#b84a50'), ('#f0a050', '#e89060')]
+    whip = path(line, along([0.044, 0.034, 0.026, 0.020, 0.012], len(line)))
+    g = mould(whip, 0.0060, 700, DRAKE, 'scale', under)
+    r.add('tail', 'stone-scale-red', g)
+    way = heads.one(np.gradient(np.array(line), axis=0))
+    r.add('tail', 'stone-scale-red', heads.pelt(g, whip, 30, lambda P: 0.030 + 0.0 * P[:, 0], lambda P: way[np.argmin(((P[:, None] - np.array(line)[None]) ** 2).sum(axis=2), axis=1)], hide, DRAKE, 'scale', 4, 0.10, 0.0, 0.90, 0.05))
+    fin = [('#4a0f1c', '#240a18'), ('#c04a34', '#80303c'), ('#f0a050', '#c07050')]
     tip = np.array(line[-1])
     r.add('tail', 'stone-membrane', mould(ell(tip + [-0.022, 0.004, -0.004], (0.050, 0.009, 0.028), (0, 12, 0)), 0.0045, 120, fin, 'sail', lambda P: np.clip((tip[0] - P[:, 0]) * 28, 0, 2)))
     top = [np.array(q) + [0, 0.074, -0.004] for q in curve(ring, 3)][2:22:2]
@@ -766,11 +805,12 @@ def drake_asleep():
     f = blend(0.04, ell((0, 0.030, -0.010), (0.078, 0.066, 0.082)), path([(0, 0.022, 0.05), (0, 0.008, 0.135), (0, 0.004, 0.180)], [0.052, 0.038, 0.031], ((0, 1, 0), 0.80)), both(ell((0.019, 0.022, 0.186), (0.015, 0.013, 0.018))), both(path([(0.026, 0.078, 0.080), (0.060, 0.082, 0.040), (0.072, 0.070, -0.010)], [0.010, 0.017, 0.013])))
     shut = both(path(curve([(0.044, 0.056, 0.086), (0.064, 0.044, 0.060), (0.076, 0.054, 0.026)], 4), 0.0034))
     f = carve(blend(0.008, f, both(ell((0.054, 0.052, 0.052), (0.024, 0.018, 0.028)))), shut, 0.003)
+    f = carve(f, both(ell((0.0215, 0.030, 0.201), (0.0044, 0.0050, 0.0080))), 0.003)
     f = carve(f, both(path(curve([(0.010, -0.012, 0.206), (0.032, -0.008, 0.170), (0.054, 0.002, 0.090), (0.070, 0.018, 0.040)], 4), 0.0020)), 0.004)
     r.add('head', 'stone-scale-red', mould(f.shifted(lambda P: 0.7 * scales(P)), 0.0046, 2100, DRAKE, 'scale', lambda P: np.clip(1.2 - 0.7 * ease(0.06, 0.09, P[:, 1]) + 1.4 * ease(0.010, -0.018, P[:, 1]) + 0.4 * noise(P, 0.04, 3) - 1.4 * np.clip(1 - np.maximum(shut.d(P), 0) / 0.0035, 0, 1), 0, 3), dear=lambda P: np.clip(1 - shut.d(P) / 0.02, 0, 1) * 0.9).xf(H))
     for sg in (-1, 1):
         horn = curve([(sg * 0.040, 0.082, -0.040), (sg * 0.056, 0.122, -0.092), (sg * 0.060, 0.176, -0.130)], 5)
-        r.add('head', 'stone-horn', mould(path(horn, np.linspace(0.017, 0.003, len(horn)).tolist()), 0.0052, 130, [('#6a5a4c', '#5a4a56'), ('#efe0c0', '#dccaca')], 'plain', lambda P: ease(0.08, 0.17, P[:, 1])).xf(H))
+        r.add('head', 'stone-horn', heads.horn(horn[::5], 0.0175, [('#4a3a34', '#241c22'), ('#a89478', '#6c5c5c'), ('#efe0c0', '#b8a8a0')], 6, 7).xf(H))
         r.add('head', 'stone-membrane', companions.sheet([[np.array([sg * (0.070 + (0.060 + 0.020 * (k % 2 == 0)) * v), 0.050 - 0.020 * k + 0.030 * v * (2 - k) * 0.5, -0.020 - 0.050 * v]) for v in np.linspace(0, 1, 4)] for k in range(5)], 0.004, fin, lambda u, v: 0.3 + 1.5 * v).xf(H))
     return r
 
@@ -794,7 +834,7 @@ def cast(layer, only=None):
     out = {}
     try:
         for who, make in MADE[layer].items():
-            if not only or who + '-' + layer[0] in only:
+            if not only or {'postmaster': 'post'}.get(who, who) + '-' + layer[0] in only:
                 p = make()
                 out[p.rig.name] = (p.rig, fronted(who), p.pose, p.lift, {'act': p.act})
         if not only or 'sleeper-' + layer[0] in only:

@@ -22,7 +22,7 @@ def ease(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def ramp_eye(iris, white=('#d9cfc3', '#c3bccc')):
+def ramp_eye(iris, white=('#cdc2b5', '#bbb3c6')):
     """The pupil, the dark ring round the iris, the iris in its folds and in its light, the white where the lid shades it, the white."""
     return [('#070505', '#040307'), ('#140c08', '#0c0910'), IRIS[iris][0], IRIS[iris][1], ('#a8877a', '#8d7f93'), white]
 
@@ -248,7 +248,7 @@ def blades(P, way, N, long, wide, high, k, ramp, finish='fur', bend=None, root=-
             V[:, i * 3 + j] = c + b * (s * w * wide / 2)[:, None] + N * (h * high * (s == 0))[:, None]
             Q[:, i * 3 + j] = N + b * 0.65 * s
             K[:, i * 3 + j] = k + way_up * deep * (dark + (edge if s else 0.12))
-    V[:, 6], Q[:, 6], K[:, 6] = P + t * long[:, None] + bend, N + t * 0.3, k + (deep * tip * way_up * np.clip(0.1 + 0.6 * k, 0, 1) if way_up > 0 else -deep * tip)      # black fur has no pale points
+    V[:, 6], Q[:, 6], K[:, 6] = P + t * long[:, None] + bend, N + t * 0.3, k + deep * tip * way_up * (np.clip(0.1 + 0.6 * k, 0, 1) if way_up > 0 else 1.0)      # black fur has no pale points
     T = (np.array([(0, 3, 1), (1, 3, 4), (1, 4, 2), (2, 4, 5), (3, 6, 4), (4, 6, 5)])[None] + 7 * np.arange(n)[:, None, None]).reshape(-1, 3)
     return Skin(V.reshape(-1, 3), T, one(Q).reshape(-1, 3)[T].reshape(-1, 3), np.clip(K, 0, len(ramp) - 1).ravel()[T].ravel(), ramp, finish)
 
@@ -374,10 +374,11 @@ def ear_hair(ear, ramp, edge=1.0, inside=2.0, long=1.0, seed=0, finish='fur'):
     side of its root over the hollow."""
     at, tall, wide, deep, turn_ = ear[:5]
     round_ = len(ear) > 5 and ear[5]
+    import people
     rr = np.random.default_rng(seed)
     P, W, L, K = [], [], [], []
     for sg in (-1, 1):
-        for t in np.linspace(0.04, 0.98, 10):
+        for t in np.linspace(0.04, 0.98, 10 if people.RICH == 1 else 7):
             if round_:
                 a = math.pi * (0.5 - sg * (0.60 - 0.58 * t))
                 P.append((math.cos(a) * wide * 0.475, tall * (0.42 + 0.595 * math.sin(a)), 0.0))
@@ -421,7 +422,7 @@ def collar(paint, ramp, r, long, rows, each, finish='fur', seed=0):
     from polish.folk import lay
     rr = np.random.default_rng(seed + 9)
     ring = lambda u, a: np.array([0, 0.026 - 0.044 * u, -0.022]) + np.array([math.sin(a), 0, math.cos(a) * 1.05]) * (r + 0.016 * u + 0.004 * math.cos(a))      # noqa: E731
-    shade = lambda P: paint((P * [1, 0, 1] + [0, 0.012, 0]).astype(F32)) - 0.45      # noqa: E731
+    shade = lambda P: paint(np.stack([P[:, 0], 0.012 + 0.085 * ease(-0.015, -0.055, P[:, 2]), P[:, 2]], 1).astype(F32)) - 0.45      # noqa: E731  the throat's colour before, the nape's behind
     turn_ = np.linspace(0, 2 * math.pi, 14, endpoint=False)
     under = np.array([[ring(u, a) - np.array([math.sin(a), 0, math.cos(a)]) * 0.003 + np.array([0, -0.010 * (i % 2) * (u > 1.2), 0]) for i, a in enumerate(turn_)] for u in (0.0, 0.7, 1.55)])
     k = shade(under.reshape(-1, 3)).reshape(3, 14)
@@ -451,7 +452,7 @@ def swept(nose, down=0.8):
     return lambda P: one(P - np.array(nose)) + np.array([0, -1.0, -0.15]) * down * ease(0.10, 0.03, P[:, 1])[:, None]
 
 
-def creature(ramp, mat, f, tint, eyes, er, lid, iris, ears, long, flow, mouth, nose=None, n=300, tris=4500, finish='fur', seed=1, neck=(0.050, 0.054), ear=(1.0, 2.0, 1.0), hollow=1.6, look=(0, 0), wide=0.8, pupil=0.34, slit=1.0, stand=0.28, rough=0.0022, out_=None, thick=0.19, heavy=1.0, gums=0.0, philtrum=None, bib=(0.060, 0.050, 3, 25), jowl=(0.032, 0.7), lash=0.0, jitter=0.13, fall=0.16, ringed=None):
+def creature(ramp, mat, f, tint, eyes, er, lid, iris, ears, long, flow, mouth, nose=None, n=275, tris=4300, finish='fur', seed=1, neck=(0.050, 0.054), ear=(1.0, 2.0, 1.0), hollow=1.6, look=(0, 0), wide=0.8, pupil=0.34, slit=1.0, stand=0.28, rough=0.0022, out_=None, thick=0.19, heavy=1.0, gums=0.0, philtrum=None, bib=(0.060, 0.050, 3, 25), jowl=(0.032, 0.7), lash=0.0, jitter=0.13, fall=0.16, ringed=None):
     """A head finished: f, its solid without ears, gets lids, ears, a neck, a mouth and its coat. lid: (turn, open, long) of lids(); ears:
     ear_leaf()'s arguments; long(points): how long its fur is; mouth: the line of lips()."""
     import people
@@ -484,7 +485,8 @@ def creature(ramp, mat, f, tint, eyes, er, lid, iris, ears, long, flow, mouth, n
 
     def dear(P):                                                     # round the eyes, on the muzzle, less behind
         return np.max([np.clip(1.0 - eyes_at.d(P) / 0.012, 0, 1) * 0.92, 0.70 * ease(0.0, 0.07, P[:, 2]), 0.55 * ease(0.150, 0.165, P[:, 1])], axis=0)
-    g = mould(head, 0.0030, tris, ramp, finish, shaded, eps=0.0032, dear=dear, hold=0.15)
+    lean = 0.35 + 0.65 * people.RICH                                  # a district's heads come a dozen at a time
+    g = mould(head, 0.0030, tris * lean, ramp, finish, shaded, eps=0.0032, dear=dear, hold=0.15)
 
     def grown(P):
         L = long(P) * ease(-0.016, -0.004, P[:, 1]) * (1 - ease(0.030, 0.050, P[:, 2]) * ease(0.030, 0.015, P[:, 1])) * np.clip(eyes_at.d(P) / 0.016, 0, 1)
@@ -495,7 +497,7 @@ def creature(ramp, mat, f, tint, eyes, er, lid, iris, ears, long, flow, mouth, n
         return L
     out = [(mat, g)]
     if n:
-        out.append((mat, pelt(g, bare, int(n * people.RICH), grown, flow, paint, ramp, finish, seed, stand, fall, thick, jitter)))
+        out.append((mat, pelt(g, bare, int(n * lean), grown, flow, paint, ramp, finish, seed, stand, fall, thick, jitter)))
     out += [(mat, r) for r in rims(eyes, er, *lid, ramp, paint, finish, dark=lash, heavy=heavy)]
     out += [(mat, ear_hair(e, ramp, *ear, seed=seed + i, finish=finish)) for i, e in enumerate(ears) if ear]
     if jowl:                                                         # the cheeks' own fringe, from under the ear to the jaw
@@ -551,7 +553,7 @@ def beast(kind, look=(0, 0), years=0, coat=None):
             brow = np.sin(x * 300 + 0.9) * ease(0.112, 0.128, y) * ease(0.062, 0.050, x)                                 # the M over the eyes, its strokes run back over the crown
             cheek = np.sin((y - 0.34 * z) * 270 + 0.4) * ease(0.046, 0.060, x) * ease(0.120, 0.105, y) * ease(0.030, 0.045, y)
             k -= 1.45 * np.clip(1.7 * np.maximum(brow, cheek) - 0.2, 0, 1)
-            k += 1.8 * ease(0.064, 0.050, y + 0.35 * x) * ease(0.02, 0.05, z) + 1.5 * ease(0.03, 0.0, y)
+            k += 1.8 * ease(0.064, 0.050, y + 0.35 * x) * ease(0.02, 0.05, z) + 1.5 * ease(0.03, 0.0, y) * ease(-0.050, -0.015, z)
             return k + 1.0 * np.clip(1.25 - np.linalg.norm(np.stack([x - 0.040, (y - 0.097) * 1.15], axis=1), axis=1) / 0.028, 0, 1)
         long = lambda P: (0.0105 + 0.024 * low(P) * ease(0.075, 0.040, P[:, 2]) + 0.007 * ease(0.03, -0.05, P[:, 2])) * ease(0.092, 0.066, P[:, 2])      # noqa: E731
         out = creature(ramp, mat, f, tint, eyes, er, (16, 0.0112, 0.0190), 'green', [(( sg * 0.052, 0.148, -0.012), 0.084, 0.076, 0.015, (-8, sg * 16, -sg * 20)) for sg in (-1, 1)], long, swept((0, 0.066, 0.10)), [(0, 0.0420, 0.108), (0.0075, 0.0372, 0.106), (0.0170, 0.0372, 0.0980), (0.0270, 0.0430, 0.0840)], ((0, 0.0640, 0.1070), 0.0100, 0.0068, 0.0066, PINK, 8), look=look, slit=0.45, out_=5.5, heavy=0.55, ear=(0.7, 2.6, 1.0), jowl=(0.030, 0.7), philtrum=(0, 0.058, 0.111))
@@ -567,7 +569,7 @@ def beast(kind, look=(0, 0), years=0, coat=None):
             x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
             return 0.95 + 0.40 * noise(P, 0.016, 2) - 0.55 * ease(0.11, 0.15, z) - 0.5 * ease(0.15, 0.19, y) + 1.0 * ease(0.060, 0.030, y) * ease(0.030, 0.060, x) * ease(-0.02, 0.03, z) - 110 * np.minimum(folds(P), 0) * -1.0
         long = lambda P: (0.0150 + 0.020 * low(P, 0.080, 0.020) + 0.010 * ease(0.02, -0.06, P[:, 2])) * ease(0.120, 0.080, P[:, 2])      # noqa: E731
-        out = creature(ramp, mat, f, tint, eyes, er, (32, 0.0092, 0.0150), 'amber', [((sg * 0.074, 0.150, -0.022), 0.090, 0.064, 0.014, (6, sg * 26, -sg * 40)) for sg in (-1, 1)], long, swept((0, 0.06, 0.16)), [(0.0, 0.0330, 0.182), (0.018, 0.0335, 0.170), (0.034, 0.0350, 0.130), (0.046, 0.0440, 0.082)], look=look, wide=0.95, out_=14.3, neck=(0.074, 0.080), bib=(0.080, 0.052, 3, 24), jowl=(0.040, 0.45), ear=(0.6, 1.6, 1.3), hollow=0.8, rough=0.004, thick=0.17, heavy=1.4)
+        out = creature(ramp, mat, f, tint, eyes, er, (32, 0.0092, 0.0150), 'amber', [((sg * 0.074, 0.150, -0.022), 0.090, 0.064, 0.014, (6, sg * 26, -sg * 40)) for sg in (-1, 1)], long, swept((0, 0.06, 0.16)), [(0.0, 0.0330, 0.182), (0.018, 0.0335, 0.170), (0.034, 0.0350, 0.130), (0.046, 0.0440, 0.082)], look=look, wide=0.95, out_=14.3, neck=(0.074, 0.080), bib=(0.080, 0.052, 3, 24), jowl=(0.040, 0.45), ear=(0.6, 1.6, 1.3), hollow=0.8, rough=0.004, thick=0.17, heavy=1.4, n=245)
         disc = carve(blend(0.004, within(ell((0, 0.059, 0.192), (0.0390, 0.0330, 0.0300)), slab((-1, -1, 0.184), (1, 1, 0.2070)), 0.006), both(ell((0.013, 0.040, 0.194), (0.017, 0.011, 0.011)))), both(ell((0.0145, 0.058, 0.2080), (0.0066, 0.0105, 0.0115), (0, 0, -14))), 0.003)
         out.append(('stone-skin', mould(disc, 0.0022, 520, [('#2a1a18', '#1c1218'), ('#8a5f58', '#6e4a4e'), ('#b88a80', '#9a6e70')], 'wet', lambda P: np.clip(1.1 + 0.8 * ease(0.055, 0.088, P[:, 1]) + 0.3 * noise(P, 0.008, 4) - 2.2 * np.clip(1 - np.maximum(both(ell((0.0145, 0.058, 0.2060), (0.0066, 0.0105, 0.0115), (0, 0, -14))).d(P), 0) / 0.002, 0, 1), 0, 2))))
         for sg in (-1, 1):
@@ -575,10 +577,10 @@ def beast(kind, look=(0, 0), years=0, coat=None):
             out.append(('stone-horn', mould(tusk, 0.0022, 300, [('#7a6440', '#5a4a40'), ('#d8c8a0', '#a89a8c'), ('#f4ecd6', '#d8d0c8')], 'wet', lambda P: np.clip(0.5 + 1.6 * ease(0.030, 0.062, P[:, 1]) + 0.3 * noise(P, 0.006, 1), 0, 2))))
         ridge = np.array(curve([(0, 0.176, 0.056), (0, 0.194, 0.006), (0, 0.184, -0.060), (0, 0.120, -0.108)], 9))
         rr = np.random.default_rng(5)
-        roots = np.concatenate([ridge + [x, -0.006 - abs(x) * 0.5, 0] + rr.normal(size=ridge.shape) * [0.002, 0.001, 0.003] for x in (-0.013, -0.004, 0.005, 0.014)])
+        roots = np.concatenate([ridge + [x, -0.006 - abs(x) * 0.5, 0] + rr.normal(size=ridge.shape) * [0.002, 0.001, 0.003] for x in (-0.011, 0.001, 0.012)])
         up = one(np.stack([roots[:, 0] * 14, roots[:, 1] - 0.09, roots[:, 2] + 0.03], axis=1))
         ways = one(up * [1, 1, 1] + [0, 0.15, -0.75] + rr.normal(size=up.shape) * 0.12)
-        out.append(('stone-fur-black', blades(roots, ways, np.cross([1.0, 0, 0], ways) + rr.normal(size=up.shape) * 0.5, 0.050 * rr.uniform(0.7, 1.2, len(roots)), 0.0085, 0.0030, 0.35 + rr.uniform(-0.3, 0.3, len(roots)), ramp, 'fur', bend=np.array([0, 0.0, -0.22]), tip=1.1)))
+        out.append(('stone-fur-black', blades(roots, ways, np.cross([1.0, 0, 0], ways) + rr.normal(size=up.shape) * 0.5, 0.050 * rr.uniform(0.7, 1.2, len(roots)), 0.0105, 0.0034, 0.35 + rr.uniform(-0.3, 0.3, len(roots)), ramp, 'fur', bend=np.array([0, 0.0, -0.22]), tip=1.1)))
     elif kind == 'mouse':
         eyes, er = (0.047, 0.093, 0.056), 0.0205
         f = blend(0.035, ell((0, 0.098, -0.012), (0.084, 0.076, 0.086)), path([(0, 0.084, 0.040), (0, 0.066, 0.092), (0, 0.057, 0.124)], [0.050, 0.0270, 0.0135]), both(ell((0.044, 0.052, 0.022), (0.036, 0.032, 0.038))))
@@ -586,18 +588,17 @@ def beast(kind, look=(0, 0), years=0, coat=None):
 
         def tint(P):
             x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
-            return 1.10 + 0.20 * noise(P, 0.018, 2) - 0.45 * ease(0.02, 0.0, x) * ease(0.085, 0.11, y) - 0.30 * ease(0.13, 0.17, y) + 1.5 * ease(0.066, 0.046, y + 0.12 * x) + 0.6 * np.clip(1.2 - np.linalg.norm(np.stack([x - 0.047, (y - 0.093) * 1.1], axis=1), axis=1) / 0.028, 0, 1)
+            return 1.10 + 0.20 * noise(P, 0.018, 2) - 0.45 * ease(0.02, 0.0, x) * ease(0.085, 0.11, y) - 0.30 * ease(0.13, 0.17, y) + 1.5 * ease(0.066, 0.046, y + 0.12 * x) * ease(-0.050, -0.015, z) + 0.6 * np.clip(1.2 - np.linalg.norm(np.stack([x - 0.047, (y - 0.093) * 1.1], axis=1), axis=1) / 0.028, 0, 1)
         long = lambda P: (0.0100 + 0.018 * low(P) * ease(0.080, 0.045, P[:, 2]) + 0.006 * ease(0.03, -0.05, P[:, 2])) * ease(0.105, 0.070, P[:, 2])      # noqa: E731
-        out = creature(ramp, mat, f, tint, eyes, er, (30, 0.0150, 0.0182), 'black', [((sg * 0.066, 0.150, -0.020), 0.108, 0.104, 0.013, (-10, sg * 18, -sg * 30), True) for sg in (-1, 1)], long, swept((0, 0.06, 0.12)), [(0, 0.0400, 0.1200), (0.0070, 0.0365, 0.1160), (0.0160, 0.0370, 0.1020), (0.0240, 0.0420, 0.0840)], ((0, 0.0600, 0.1350), 0.0088, 0.0070, 0.0068, PINK, 6), look=look, wide=1.1, pupil=0.60, out_=13.2, lash=0.35, ear=(0.8, 2.0, 0.7), jowl=(0.022, 0.6), hollow=1.2, philtrum=(0, 0.054, 0.136))
-        cup = lambda ear: ear_leaf(*ear)[1]                                # noqa: E731  the skin in an ear's hollow, pink, its veins
-        for sg in (-1, 1):
+        out = creature(ramp, mat, f, tint, eyes, er, (30, 0.0150, 0.0182), 'black', [((sg * 0.066, 0.150, -0.020), 0.108, 0.104, 0.013, (-10, sg * 18, -sg * 30), True) for sg in (-1, 1)], long, swept((0, 0.06, 0.12)), [(0, 0.0400, 0.1200), (0.0070, 0.0365, 0.1160), (0.0160, 0.0370, 0.1020), (0.0240, 0.0420, 0.0840)], ((0, 0.0600, 0.1350), 0.0088, 0.0070, 0.0068, PINK, 6), look=look, wide=1.1, pupil=0.60, out_=13.2, lash=0.35, ear=(0.8, 2.0, 0.7), jowl=(0.022, 0.6), hollow=1.2, philtrum=(0, 0.054, 0.136), n=240)
+        for sg in (-1, 1):                                            # the skin in an ear's hollow, pink, its veins
             ear = ((sg * 0.066, 0.150, -0.020), 0.108, 0.104, 0.013, (-10, sg * 18, -sg * 30), True)
             out.append(('stone-skin', hollowed(ear, [('#6a3a38', '#4a2832'), ('#c88478', '#9a6068'), ('#e8b4a4', '#c08c92')])))
         out.append(whiskers((0.017, 0.049, 0.116), 0.105, 4, f=f))
         for sg in (-1, 1):                                            # two front teeth
             out.append(('stone-horn', shell(move(prism([(-0.0034, 0.002), (0.0034, 0.002), (0.0029, -0.0095), (-0.0029, -0.0095)], -0.0012, 0.0012, 'z', 0.0006), sg * 0.0036, 0.0370, 0.1125), [('#f0e8d2', '#cfc4b8')], 'plain')))
     elif kind == 'badger':
-        eyes, er = (0.040, 0.094, 0.064), 0.0158
+        eyes, er = (0.040, 0.094, 0.064), 0.0168
         f = blend(0.045, ell((0, 0.100, -0.014), (0.086, 0.076, 0.090)), path([(0, 0.095, 0.030), (0, 0.077, 0.092), (0, 0.063, 0.146)], [0.058, 0.0380, 0.0245]), both(ell((0.054, 0.056, 0.006), (0.040, 0.038, 0.050))))
         f = blend(0.012, f, path([(0, 0.029, 0.046), (0, 0.0315, 0.130)], [0.026, 0.0155]), both(ell((0.0135, 0.0490, 0.1360), (0.0170, 0.0145, 0.0250))), both(path([(0.012, 0.113, 0.074), (0.033, 0.118, 0.068), (0.056, 0.104, 0.046)], [0.008, 0.0110, 0.008])))
 
@@ -609,7 +610,7 @@ def beast(kind, look=(0, 0), years=0, coat=None):
             k = 2.35 - 2.35 * dark - 0.35 * ease(0.03, 0.09, z) * (1 - dark)
             return k - 1.2 * ease(-0.04, -0.085, z) * (1 - dark) - 0.9 * ease(0.012, -0.022, y) * (1 - dark) + 0.14 * noise(P, 0.012, 2)
         long = lambda P: (0.0125 + 0.026 * low(P) * ease(0.090, 0.050, P[:, 2]) + 0.009 * ease(0.03, -0.05, P[:, 2])) * ease(0.118, 0.078, P[:, 2])      # noqa: E731
-        out = creature(ramp, mat, f, tint, eyes, er, (26, 0.0104, 0.0144), 'black', [((sg * 0.072, 0.142, -0.024), 0.046, 0.058, 0.014, (0, sg * 24, -sg * 34), True) for sg in (-1, 1)], long, swept((0, 0.066, 0.15)), [(0, 0.0400, 0.1620), (0.0130, 0.0385, 0.1530), (0.0250, 0.0395, 0.1240), (0.0370, 0.0480, 0.0840)], ((0, 0.0665, 0.1660), 0.0180, 0.0128, 0.0118, NOSE, 10), look=look, wide=1.0, out_=9.9, ear=(2.9, 1.6, 1.0), jowl=(0.040, 0.65), hollow=0.4, heavy=1.3, philtrum=(0, 0.054, 0.170))
+        out = creature(ramp, mat, f, tint, eyes, er, (26, 0.0116, 0.0154), 'black', [((sg * 0.072, 0.142, -0.024), 0.046, 0.058, 0.014, (0, sg * 24, -sg * 34), True) for sg in (-1, 1)], long, swept((0, 0.066, 0.15)), [(0, 0.0400, 0.1620), (0.0130, 0.0385, 0.1530), (0.0250, 0.0395, 0.1240), (0.0370, 0.0480, 0.0840)], ((0, 0.0665, 0.1660), 0.0180, 0.0128, 0.0118, NOSE, 10), look=look, wide=1.0, out_=9.9, ear=(2.9, 1.6, 1.0), jowl=(0.040, 0.65), hollow=0.4, heavy=0.8, lash=1.25, ringed=[('#070505', '#040307'), ('#1c0e08', '#140a08'), ('#6a3a18', '#7a4420'), ('#b06a30', '#c47c3a'), ('#8a7870', '#6c6068'), ('#d0c4bc', '#aca0a8')], philtrum=(0, 0.054, 0.170))
         out.append(whiskers((0.022, 0.050, 0.140), 0.062, 4, f=f))
     elif kind == 'raccoon':
         eyes, er = (0.041, 0.094, 0.062), 0.0160
@@ -647,7 +648,7 @@ def beast(kind, look=(0, 0), years=0, coat=None):
     return out
 
 
-def hollowed(ear, ramp, rows=6, cols=7):
+def hollowed(ear, ramp, rows=4, cols=6):
     """The bare skin in the hollow of a round ear of ear_leaf(): paler to its rim, veined, dark at its root."""
     from polish.folk import lay
     at, tall, wide, deep, turn_ = ear[:5]

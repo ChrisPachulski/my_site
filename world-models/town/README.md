@@ -33,6 +33,7 @@ script; `src/world/README.md` ("The village") says what the site does with it.
 
     blender --background --python world-models/town/export_site.py -- --layers shell --out DIR    # one of the three
     blender --background --python world-models/town/export_site.py -- --cast --out DIR            # the figures again, in files that are there
+    ... -- --cast --district east --layers day --only east-first,east-actor --out DIR             # these two alone, the rest of the file as it was
     blender --background --python world-models/town/export_site.py -- --district south --out DIR    # a district's three
 
 It works at the boards' level of detail, leaves out what nobody in the piazza can see, and moves a few things (`BESIDE`, `civic.RING`, `left_out()`).
@@ -67,7 +68,9 @@ forecourt alone, so the boards and the other three districts keep the plain ones
 | `market.py` | The three stalls, each a trade of its own in each register, and the cart. |
 | `trades.py` | The oven and its loaves, the forge, the money-changer's table and chest, the tavern's tables. |
 | `square.py` | The fountain, the benches, the braziers, the jars, the pots and what grows in them, what lies on the paving. |
-| `folk.py` | The cast's hair, hands and clothes, and the drake on the hoard. |
+| `folk.py` | The cast's arms and hands, what each carries of a trade, and the drake on the hoard. Its grids (`lay()`, `bar()`, `ribbon()`) are what cloth, hair and horn are laid with. |
+| `faces.py` | The people's heads, hair, beards and necks. |
+| `cloth.py` | What everybody wears, person or beast, and their legs and feet. |
 | `temple.py` | The Workshop's outside: the pediment's carving, its palmettes, the podium's foot and what is planted along it, four lanterns in its front, and the great dragon's wings and body. |
 | `library.py` | The library porch's steps, its cupboard of scrolls with a lamp and its two reading desks; the shrine's altar, bronze doors and ancestors. |
 | `beds.py` | Flowers along the paving's northern edge; after hours small lit mushrooms among them and lanterns in the two olives. |
@@ -115,6 +118,20 @@ keywords: `plaster`, `floors`, `day_roof`, `night_roof`, `awnings`, `dormers`, `
 `cast.biped(name, species=..., dress=..., cloth=..., hat=..., ...)` gives a `Rig`; `rig.pose(POSE)`
 gives a `Model`. `cast_place.pair(M, day, night)` puts two occupants on one spot. A figure's parts
 are each bound to one bone, so any pose is a rotation a bone.
+
+### People and creatures, met at a metre
+
+The makers of `folk.py`, `faces.py` and `cloth.py` are for the figures of all four districts: `export_site.py` puts them in place for a district's cast alone (`dressed()`).
+`people.RICH` is how many triangles they lay: 1 on the piazza, 0.52 in a district. A figure is 14 to 20 thousand there and 9 to 14 here.
+
+- What is finer than a triangle is drawn by the shader and costs no bytes: a person's brows, lashes, the edge of the lips, stubble, blood in the cheeks and the lines years leave.
+  `faces.card()` writes where they go beside the figure's bones (`face`), and `fgFace()` in `src/world/village/figures.js` draws them by the same curves the head is sculpted to
+  (`brow_y()`, `LID`, `lips()`). Change one and change the other.
+- `mould(dear=)` spends triangles where a face is looked at. Pass `hold=0.15` with it: at its old weight the decimator never let those corners go, and a skull went flat for them.
+- A face is its numbers (`skin`, `years`, `nose`, `jaw`, `wide`, `brow` ...) and a little more that follows from them (`own()`): the chin's length, the eyes' opening, the tone of the
+  skin. Change a number and all of those change with it.
+- To look at one: build it with `--only` into a folder of your own, then `node scripts/shoot-figures.mjs <dir> --only <id> --models <that folder>`. `TOWN_LAID=<file>` keeps where the forge and
+  the tables stand between builds, which the piazza's figures otherwise wait minutes for.
 
 ## Adding one of the site's figures
 

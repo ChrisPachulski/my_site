@@ -12,10 +12,11 @@ import people as P_
 import props
 import tkit
 from districts.east_parts import coarse
-from districts.east_stage import MASK
+from districts.east_stage import mask
 from forecourt import both_ends, rests
 from people import GRIP, IRON, WOOD, Person, held
 from sculpt import blend, curve, ell, mould, noise, path
+from polish import folk
 from tkit import RAD, ball, block, cylinder, geo, join, move, place, tube, turn
 
 RISE = 0.42                                                             # a row of seats over the one before it
@@ -62,7 +63,7 @@ def mask_up(p, kind, size=1.0):
     w = np.eye(4)
     w[:3, 3] = p.j('hand.L') * p.s
     w[:3, :3] *= p.s
-    p.rig.add('hand.L', 'stone-fur-white', MASK(kind).xf(w @ frame_to((0.0, -1.0, 0.0), (0.0, 0.0, 1.0), (GRIP[0], GRIP[1] - 0.022, 0.315)) @ np.diag([0.86 * size, 0.86 * size, 0.86 * size, 1.0])))
+    p.rig.add('hand.L', 'stone-fur-white', coarse(0.9, lambda: mask(kind)).xf(w @ frame_to((0.0, -1.0, 0.0), (0.0, 0.0, 1.0), (GRIP[0], GRIP[1] - 0.022, 0.315)) @ np.diag([0.86 * size, 0.86 * size, 0.86 * size, 1.0])))
 
 
 def frame_to(z, y, at):
@@ -129,16 +130,29 @@ def jar_in(p):
 
 
 def dressed_hair(p, colour='brown'):
-    """A woman's hair as the portraits have it: a braid round the head and the rest coiled at the nape; pearls at her ears."""
+    """A woman's hair as the portraits have it: a plait laid round the head like a wreath, the rest coiled at the nape, a curl let down before each
+    ear; pearls at her ears."""
     s = p.s
     M = np.diag([s, s, s, 1.0])
     M[:3, 3] = p.J['head']
-    braid = path(curve([(0, 0.196, 0.018), (0.058, 0.178, 0.006), (0.082, 0.128, -0.030), (0.052, 0.098, -0.092), (0, 0.092, -0.112), (-0.052, 0.098, -0.092), (-0.082, 0.128, -0.030), (-0.058, 0.178, 0.006), (0, 0.196, 0.018)], 6), 0.0165)
-    braid = braid.shifted(lambda P: -0.0042 * np.abs(np.sin(np.arctan2(P[:, 0], P[:, 2] + 0.04) * 13 + P[:, 1] * 60)))
-    coil = blend(0.008, ell((0, 0.088, -0.112), (0.050, 0.046, 0.036)), path([(0, 0.150, -0.088), (0, 0.110, -0.105)], 0.040)).shifted(lambda P: -0.0040 * np.abs(np.sin(np.hypot(P[:, 0], P[:, 1] - 0.088) * 210)))
-    p.rig.add('head', 'stone-hair', mould(blend(0.004, braid, coil), 0.0052, 1500, heads.HAIRS[colour], 'hair', lambda P: np.clip(0.55 + 0.5 * noise(P, 0.014, 4), 0, 1)).xf(M))
+    ring = np.array(curve([(0, 0.197, 0.052), (0.052, 0.186, 0.030), (0.084, 0.148, -0.018), (0.070, 0.112, -0.082), (0, 0.098, -0.116), (-0.070, 0.112, -0.082), (-0.084, 0.148, -0.018), (-0.052, 0.186, 0.030), (0, 0.197, 0.052)], 7))
+    way = folk.unit(np.gradient(ring, axis=0))
+    out = folk.unit(ring - np.array([0, 0.10, -0.02]))
+    side = np.cross(way, out)
+    ramp, turns = heads.HAIRS[colour], 15.0
+    for k in range(3):                                                  # three strands, each over the next by turns
+        a = np.linspace(0, turns * 2 * math.pi, len(ring)) + k * 2 * math.pi / 3
+        line = ring + side * (0.0088 * np.sin(a))[:, None] + out * (0.0045 * np.sin(2 * a) + 0.0035)[:, None]
+        p.rig.add('head', 'stone-hair', folk.bar(line, 0.0074, 6, 0.42 + 0.34 * np.sin(2 * a), ramp, 'hair').xf(M))
+    for k, (r, z) in enumerate(((0.036, -0.112), (0.026, -0.124), (0.014, -0.132))):
+        a = np.linspace(0, 2 * math.pi, 15)
+        p.rig.add('head', 'stone-hair', folk.bar(np.stack([np.sin(a) * r, 0.082 + np.cos(a) * r * 0.9, 0 * a + z], 1), 0.0128, 7, 0.55 + 0.25 * np.sin(a * 3 + k), ramp, 'hair').xf(M))
     for sg in (-1, 1):
-        p.rig.add('head', 'stone-fur-white', P_.shell(ball(0.0062, (sg * 0.0815, 0.052, -0.004), 1), [('#cfc4ae', '#a8a2b8'), ('#fbf4e6', '#e6e2f2')], 'plain', 0.9).xf(M))
+        a = np.linspace(0, 1, 9)
+        curl = np.stack([sg * (0.0735 + 0.0030 * np.sin(a * 11)), 0.112 - 0.068 * a, 0.026 + 0.0035 * np.cos(a * 11)], 1)
+        p.rig.add('head', 'stone-hair', folk.bar(curl, np.interp(a, [0, 0.5, 1], [0.0034, 0.0042, 0.0008]), 5, 0.35 + 0.5 * a, ramp, 'hair').xf(M))
+        p.rig.add('head', 'stone-gold', folk.bar([(sg * 0.0825, 0.0560, -0.0010), (sg * 0.0835, 0.0480, 0.0)], 0.0011, 4, 0.9, P_.GOLD, 'metal').xf(M))
+        p.rig.add('head', 'stone-fur-white', P_.shell(ball(0.0058, (sg * 0.0838, 0.0425, 0.0), 2), [('#cfc4ae', '#a8a2b8'), ('#fbf4e6', '#e6e2f2')], 'plain', 0.9).xf(M))
 
 
 def drawer(M):
@@ -198,8 +212,10 @@ def badger(M):
 
 def pup(M):
     """The young dragon on the second row, up on its haunches with its wings half open, its tail along the seat."""
-    rig = coarse(0.21, lambda: companions.wyrmling('east-pup', 0.44))
-    pose = {'body': (-30, 0, 0), 'neck0': (10, 0, 0), 'neck2': (12, 0, 0), 'head': (22, 8, 0), 'jaw': (12, 0, 0), 'tail0': (30, 0, 0), 'tail1': (8, 34, 0), 'tail2': (0, 38, 0), 'tail3': (0, 38, 0)}
+    was, companions.HIDE = companions.HIDE, [('#1e2a10', '#0e160a'), ('#5c7024', '#36481a'), ('#a8a848', '#6e7030'), ('#e0c070', '#a08048')]      # moss and old gold, with a frill like a fan: not the visitor's own
+    rig = coarse(0.21, lambda: companions.wyrmling('east-pup', 0.44, 1.45, 1.35, [('#4a1c10', '#260c0a'), ('#b8602c', '#7c3820'), ('#f0b858', '#c88844')]))
+    companions.HIDE = was
+    pose = {'body': (-30, 0, 0), 'neck0': (10, 0, 0), 'neck2': (12, 0, 0), 'head': (22, 8, 0), 'jaw': (3, 0, 0), 'tail0': (30, 0, 0), 'tail1': (8, 34, 0), 'tail2': (0, 38, 0), 'tail3': (0, 38, 0)}
     for sg, side in ((-1, 'R'), (1, 'L')):                                # shut like a fan: the arm back, the forearm forward, the hand back again
         pose.update({'wing.' + side: (0, sg * 52, sg * 34), 'wing-fore.' + side: (0, sg * -118, sg * -22), 'wing-hand.' + side: (0, sg * 128, sg * -16)})
     low = lambda bone, q: min((np.array(rig.matrices(q)[b])[:3, :3] @ g.V.T).T[:, 1].min() + np.array(rig.matrices(q)[b])[1, 3] for b, _, g in rig.parts if b == bone)      # noqa: E731

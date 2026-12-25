@@ -102,7 +102,7 @@ def dachshund(name):
     def feathers(bone, g, f, n, long_, way, tint=paint, seed=3):
         """The long coat's locks, laid over the part f: long_(points) metres each, along way."""
         share = 0.45 + 0.55 * min(1.0, sculpt.LEVEL / 0.37)
-        r.add(bone, material, heads.pelt(g, f, int(n * share), long_, lambda P: np.tile(np.array(way, dtype=float), (len(P), 1)), tint, ramp, finish, seed, 0.20, 0.22, 0.20, 0.16, -1).xf(grow))
+        r.add(bone, material, heads.pelt(g, f, int(n * share), long_, lambda P: np.tile(np.array(way, dtype=float), (len(P), 1)), tint, ramp, finish, seed, 0.20, 0.22, 0.20, 0.16, -0.45).xf(grow))
     lay = (lambda f, d, s, seed, way: f.shifted(lambda P: feather(P, d * 0.26, s * 1.9, seed, way))) if long else (lambda f, d, s, seed, way: f)
     # the trunk: a long barrel, its breastbone proud, its loin drawn up
     rump = blend(0.05, path([(0, 0.190, -0.205), (0, 0.196, -0.110), (0, 0.194, -0.020)], [0.060, 0.066, 0.0715]), both(ell((0.034, 0.172, -0.178), (0.034, 0.052, 0.050))))
@@ -246,9 +246,10 @@ def dog_poses(r):
 HIDE = [('#0f3c40', '#071d26'), ('#2f8a8a', '#1a5f6a'), ('#7fc8b0', '#3e8a80'), ('#d8b45c', '#9a7638')]
 
 
-def wyrmling(name, size=0.42):
+def wyrmling(name, size=0.42, frill=1.0, crest=1.0, sails=None):
     """cast.py's dragon, joint for joint, with a young one's skin on it: plates lapped along the back and the limbs, small at the head and
-    broad at the shoulder, wide ones across the throat and the belly, ringed horns, ribbed wings."""
+    broad at the shoulder, wide ones across the throat and the belly, ringed horns, ribbed wings. frill, crest: how wide and
+    how tall they are, of the companion's; sails: the colours of its fins and wings."""
     from polish.folk import bar, lay
     r = C.dragon(name, size)
     r.parts = []
@@ -308,9 +309,9 @@ def wyrmling(name, size=0.42):
     trunk = chain((0, 0.70, 0.44), (0, 0.67, 0.22), (0, 0.62, -0.12), (0, 0.61, -0.50))
     f = blend(0.12, ell((0, 0.665, 0.20), (0.215, 0.245, 0.300)), ell((0, 0.615, -0.14), (0.180, 0.190, 0.330)), ell((0, 0.620, -0.38), (0.165, 0.170, 0.200)), path([(0, 0.70, 0.36), (0, 0.78, 0.45)], [0.165, 0.120]), both(ell((0.150, 0.59, 0.330), (0.095, 0.150, 0.120))), both(ell((0.140, 0.600, -0.350), (0.105, 0.160, 0.170))), both(path([(0.09, 0.83, 0.24), (0.15, 0.87, 0.20)], [0.09, 0.07])))
     skin_ = lambda k: lambda P: np.clip(k(P) - 0.45, 0, 3)            # noqa: E731  between the plates it is darker
-    g = add('body', f, 0.019, 1300, skin_(hide(trunk)))
-    plated('body', g, f, trunk, 80, 0.125, hide(trunk), -0.45)
-    girdle('body', f, [(0, 0.80, 0.62), (0, 0.66, 0.58), (0, 0.50, 0.44), (0, 0.42, 0.24), (0, 0.42, 0.0), (0, 0.44, -0.22)], [0.085, 0.120, 0.125, 0.110, 0.095, 0.07], 0.086)
+    g = add('body', f, 0.019, 1150, skin_(hide(trunk)))
+    plated('body', g, f, trunk, 64, 0.135, hide(trunk), -0.45)
+    girdle('body', f, [(0, 0.80, 0.62), (0, 0.66, 0.58), (0, 0.50, 0.44), (0, 0.42, 0.24), (0, 0.42, 0.0), (0, 0.44, -0.22)], [0.085, 0.120, 0.125, 0.110, 0.095, 0.07], 0.086 / share ** 0.4)
     pts = [(0, 0.74, 0.42), (0, 0.98, 0.62), (0, 1.20, 0.74), (0, 1.38, 0.86), (0, 1.44, 0.94)]
     rad = [0.150, 0.110, 0.092, 0.084, 0.082]
     for k in range(4):
@@ -319,8 +320,8 @@ def wyrmling(name, size=0.42):
         a, b = np.array(pts[k]), np.array(pts[k + 1])
         way = (b - a) / np.linalg.norm(b - a)
         front = np.array([0, -way[2], way[1]])
-        plated('neck%d' % k, g, f, chain(*pts)[::-1], 28, 0.084 - 0.006 * k, hide(chain(*pts), -0.15), -0.42, 5 + k)
-        girdle('neck%d' % k, f, [b + front * rad[k + 1], (a + b) / 2 + front * (rad[k] + rad[k + 1]) / 2, a + front * rad[k]], [rad[k + 1] * 0.74, rad[k] * 0.74], 0.060)
+        plated('neck%d' % k, g, f, chain(*pts)[::-1], 24, 0.088 - 0.006 * k, hide(chain(*pts), -0.15), -0.42, 5 + k)
+        girdle('neck%d' % k, f, [b + front * rad[k + 1], (a + b) / 2 + front * (rad[k] + rad[k + 1]) / 2, a + front * rad[k]], [rad[k + 1] * 0.74, rad[k] * 0.74], 0.064 / share ** 0.4)
     # the head: a young one's, big in the eye and short in the snout
     c = np.array([0, 1.475, 0.985])
     H = np.eye(4)
@@ -338,7 +339,7 @@ def wyrmling(name, size=0.42):
         x, y, z = np.abs(P[:, 0]), P[:, 1] - 0.1, P[:, 2]
         hole = np.linalg.norm((np.stack([x, y, z], 1) - np.array([0.039, 0.000, 0.310]) * k_) / (np.array([0.010, 0.011, 0.016]) * k_), axis=1)
         return 1.25 - 0.85 * ease(0.030, 0.062, y) + 1.2 * ease(-0.018, -0.034, y) + 0.35 * noise(P, 0.03, 3) + 0.35 * ease(0.10, 0.17, z) - 1.8 * np.clip(1.4 - hole, 0, 1)
-    long = lambda P: (0.0130 + 0.0110 * ease(0.09, 0.0, P[:, 2])) * ease(0.180, 0.155, P[:, 2]) * (P[:, 1] > 0.062)      # noqa: E731
+    long = lambda P: (0.0130 + 0.0110 * ease(0.09, 0.0, P[:, 2])) * ease(0.180, 0.155, P[:, 2]) * (P[:, 1] > 0.071)      # noqa: E731
     parts = heads.creature(HIDE, 'stone-scale-teal', h.through(M), tint, tuple(e * k_ + [0, 0.1, 0]), er * k_, (38, 0.0155, 0.0245), None, [], long, lambda P: heads.one(P - np.array([0, 0.09, 0.19])) + [0, 0.1, -0.4], None, n=int(140 * share), tris=2100, finish='scale', seed=6, ear=(), rough=0, thick=0.92, jitter=0.05, stand=0.10, fall=0.0, wide=1.15, pupil=0.50, slit=0.42, out_=22, look=(0, 2), heavy=1.2, bib=None, jowl=None, ringed=heads.FIRE, neck=None)
     for m, g in parts:
         if m == 'stone-eye':
@@ -346,23 +347,23 @@ def wyrmling(name, size=0.42):
         r.add('head', m, g.xf(grow @ H @ np.linalg.inv(M)))
     HORN = [('#3a3034', '#1c161e'), ('#8a7a68', '#5a4c50'), ('#efe4cc', '#b4a49c')]
     for sg in (-1, 1):
-        for pts_, rr, n in (([(0.052, 0.078, -0.066), (0.076, 0.150, -0.150), (0.088, 0.250, -0.225), (0.080, 0.335, -0.245)], 0.028, 7), ([(0.092, 0.036, -0.076), (0.128, 0.066, -0.150), (0.150, 0.112, -0.205)], 0.019, 3), ([(0.100, -0.040, -0.02), (0.128, -0.056, -0.066), (0.140, -0.050, -0.112)], 0.013, 1)):
-            r.add('head', 'stone-horn', heads.horn([(sg * x, y, z) for x, y, z in pts_], rr, HORN, n, 6, tip=0.003).xf(grow @ H))
-        for k in range(3):                                            # three spikes along the brow
-            r.add('head', 'stone-horn', heads.horn([(sg * (0.070 + 0.018 * k), 0.110 - 0.006 * k, 0.104 - 0.044 * k), (sg * (0.078 + 0.020 * k), 0.134 - 0.004 * k, 0.080 - 0.046 * k)], 0.0095, HORN, 1, 4).xf(grow @ H))
-    jaw = blend(0.02, path([(0, -0.080, -0.010), (0, -0.090, 0.140), (0, -0.084, 0.262)], [0.060, 0.044, 0.030], ((0, 1, 0), 0.62)))
-    under = lambda P: np.clip(2.35 + 0.4 * noise(P.astype(F32), 0.05, 3) - 1.2 * ease(-0.074, -0.058, P[:, 1]), 0, 3)      # noqa: E731
+        for pts_, rr, n in (([(0.052, 0.078, -0.066), (0.076, 0.150, -0.150), (0.088, 0.250, -0.225), (0.080, 0.335, -0.245)], 0.028, 7 if share > 0.8 else 5), ([(0.092, 0.036, -0.076), (0.128, 0.066, -0.150), (0.150, 0.112, -0.205)], 0.019, 2), ([(0.100, -0.040, -0.02), (0.128, -0.056, -0.066), (0.140, -0.050, -0.112)], 0.013, 1)):
+            r.add('head', 'stone-horn', heads.horn([(sg * x, y, z) for x, y, z in pts_], rr, HORN, n, 6 if share > 0.8 else 5, tip=0.003).xf(grow @ H))
+    k = np.array([(sg, i) for sg in (-1, 1) for i in range(3)], dtype=float)      # three spikes along each brow
+    r.add('head', 'stone-horn', heads.blades(np.stack([k[:, 0] * (0.070 + 0.018 * k[:, 1]), 0.108 - 0.006 * k[:, 1], 0.104 - 0.044 * k[:, 1]], 1), np.stack([k[:, 0] * 0.35, np.ones(6), -np.ones(6)], 1), np.stack([k[:, 0] * 0.5, np.full(6, 0.6), np.ones(6)], 1), 0.046, 0.021, 0.008, 1.0, HORN, 'plain').xf(grow @ H))
+    jaw = blend(0.02, path([(0, -0.076, -0.010), (0, -0.083, 0.140), (0, -0.077, 0.292)], [0.060, 0.050, 0.037], ((0, 1, 0), 0.62)))
+    under = lambda P: np.clip(2.35 + 0.4 * noise(P.astype(F32), 0.05, 3) - 1.2 * ease(-0.068, -0.052, P[:, 1]), 0, 3)      # noqa: E731
     g = mould(jaw, 0.0085, 420, HIDE, 'scale', lambda P: under(P) - 0.5)
     r.add('jaw', 'stone-scale-teal', g.xf(grow @ H))
-    r.add('jaw', 'stone-scale-teal', heads.pelt(g, jaw, int(40 * share), lambda P: 0.044 * (P[:, 1] < -0.078) * ease(0.29, 0.26, P[:, 2]) + 0.002, lambda P: np.tile([0, 0, -1.0], (len(P), 1)), under, HIDE, 'scale', 9, 0.10, 0.0, 0.92, 0.05).xf(grow @ H))
+    r.add('jaw', 'stone-scale-teal', heads.pelt(g, jaw, int(28 * share), lambda P: 0.050 * (P[:, 1] < -0.078) * ease(0.32, 0.28, P[:, 2]) + 0.002, lambda P: np.tile([0, 0, -1.0], (len(P), 1)), under, HIDE, 'scale', 9, 0.10, 0.0, 0.92, 0.05).xf(grow @ H))
     at = np.array([(sg * x, -0.054, z, long_) for x, z, long_ in ((0.030, 0.300, 0.026), (0.044, 0.276, 0.040), (0.050, 0.236, 0.024), (0.054, 0.200, 0.030), (0.060, 0.160, 0.021)) for sg in (-1, 1)])      # teeth, no two alike, over the lip
     r.add('head', 'stone-horn', heads.blades(at[:, :3], np.stack([at[:, 0] * 2, -np.ones(10), 0 * at[:, 0]], 1), np.stack([at[:, 0], 0 * at[:, 0], at[:, 2] - 0.16], 1), at[:, 3], 0.018, 0.007, 1.6, HORN, 'wet', bend=np.array([0, 0, -0.12])).xf(grow @ H))
     GUM = [('#3a0c14', '#1c060c'), ('#a04048', '#6c2430'), ('#d88080', '#a45058')]      # the roof of the mouth, and a tongue
     wide_ = np.array([(0.012, 0.318), (0.036, 0.290), (0.044, 0.200), (0.064, 0.100), (0.070, 0.030)])
-    r.add('head', 'stone-skin', lay(np.array([[(s * x, -0.0635 - 0.10 * max(0.10 - z, 0) + 0.004 * (abs(s) < 0.1), z) for s in (-1, 0, 1)] for x, z in wide_]), np.array([[1.0, 0.7, 1.0]] * 4 + [[0.1] * 3]), GUM, 'wet', away=(0, 0.1, 0.2)).xf(grow @ H))
+    r.add('head', 'stone-skin', lay(np.array([[(s * x, -0.0655 - 0.10 * max(0.10 - z, 0) + 0.003 * (abs(s) < 0.1), z) for s in (-1, 0, 1)] for x, z in wide_]), np.array([[1.0, 0.7, 1.0]] * 4 + [[0.1] * 3]), GUM, 'wet', away=(0, 0.1, 0.2)).xf(grow @ H))
     r.add('jaw', 'stone-skin', bar(curve([(0, -0.066, 0.02), (0, -0.062, 0.12), (0, -0.056, 0.20), (0, -0.062, 0.262)], 2), [0.026, 0.030, 0.031, 0.030, 0.027, 0.022, 0.012], 6, np.linspace(0.2, 1.9, 7), GUM, 'wet', ((0, 1.0, 0), 0.34)).xf(grow @ H))
     # frills behind the jaw, the crest down the neck and back, the blade on the tail
-    SAIL = [('#3a1048', '#220a30'), ('#8a3a7a', '#702c68'), ('#d878a8', '#c05c98')]
+    SAIL = sails or [('#3a1048', '#220a30'), ('#8a3a7a', '#702c68'), ('#d878a8', '#c05c98')]
 
     def sail(bone, rib_from, tips, thick, tris, step, tint):
         """A fin: a sheet between spines, scalloped between their tips."""
@@ -379,13 +380,14 @@ def wyrmling(name, size=0.42):
         at = lambda *q: tuple(np.array([sg * q[0], q[1], q[2]]) + c)
         root = [at(0.088, 0.020 - 0.022 * k, -0.045 - 0.004 * k) for k in range(5)]
         tips = [at(0.190, 0.075, -0.130), at(0.215, 0.020, -0.120), at(0.205, -0.045, -0.095), at(0.165, -0.095, -0.060), at(0.110, -0.110, -0.030)]
+        tips = [tuple(np.array(a) + (np.array(b) - np.array(a)) * frill) for a, b in zip(root, tips)]
         sail('head', root, tips, 0.004, 0, 0, lambda u, v: 0.1 + 1.8 * v * (0.6 + 0.4 * abs(math.cos(u * 12.57))))
         for a, b in zip(root, tips):
             a, b = np.array(a), np.array(b)
-            r.add('head', 'stone-scale-teal', bar([a, (a + b) / 2, a + (b - a) * 1.07], [0.0085, 0.0062, 0.0010], 4, [0.6, 1.0, 1.9], HIDE, 'scale').xf(grow))
+            r.add('head', 'stone-scale-teal', bar([a, (a + b) / 2, a + (b - a) * 1.07], [0.0085, 0.0062, 0.0010], 3, [0.6, 1.0, 1.9], HIDE, 'scale').xf(grow))
     back = [(1.560, 0.905, 'neck3'), (1.430, 0.790, 'neck2'), (1.260, 0.672, 'neck1'), (1.060, 0.545, 'neck0'), (0.935, 0.330, 'body'), (0.905, 0.110, 'body'), (0.830, -0.130, 'body'), (0.800, -0.360, 'body')]
     for k, (y, z, bone) in enumerate(back):
-        tall = 0.165 - 0.006 * k
+        tall = (0.165 - 0.006 * k) * crest
         lean = (-0.55, 0.85) if k < 4 else (-0.35, 0.94)
         way = np.array([0, lean[1], lean[0]])
         side = np.array([0, -lean[0], lean[1]]) * -1
@@ -402,9 +404,7 @@ def wyrmling(name, size=0.42):
             low = path([b, b + (d - b) * 0.4, d], [0.053, 0.048, 0.037])
             foot = blend(0.02, path([d, d + [0, -0.012, 0.050]], [0.040, 0.044]), *[path([d + [0.030 * t, -0.018, 0.055], d + [0.044 * t, -0.020, 0.120]], [0.023, 0.019]) for t in (-1, 0, 1)])
             dark = lambda P: np.clip(1.05 + 0.5 * noise(P, 0.07, 4) - 0.55 * ease(0.16, 0.05, P[:, 1]), 0, 3)
-            sg_ = np.array([1 if side == 'L' else -1, 1, 1])
-            g = add('%s.%s' % (nm, side), flip(up), 0.013, 260, skin_(dark))
-            plated('%s.%s' % (nm, side), g, flip(up), np.array(curve([a, (a + b) / 2, b], 6)) * sg_, 14, 0.088, dark, seed=11)
+            add('%s.%s' % (nm, side), flip(up), 0.013, 260, dark)
             add('%s-low.%s' % (nm, side), flip(low), 0.012, 200, dark)
             add('%s-paw.%s' % (nm, side), flip(foot), 0.0095, 260, dark)
             claws = blend(0.0, *[path([d + [0.046 * t, -0.012, 0.128], d + [0.050 * t, -0.022, 0.158], d + [0.050 * t, -0.044, 0.172]], [0.0125, 0.0090, 0.0020]) for t in (-1, 0, 1)])
@@ -415,25 +415,23 @@ def wyrmling(name, size=0.42):
     for k in range(5):
         f = path([tp[k], tp[k + 1]], [tr[k], tr[k + 1]])
         g = add('tail%d' % k, f, 0.016 if k < 2 else 0.012, 220 if k < 2 else 150, skin_(hide(chain(*tp), -0.2)))
-        if k < 3:
-            plated('tail%d' % k, g, f, chain(*tp), (28, 24, 18)[k], (0.115, 0.095, 0.078)[k], hide(chain(*tp), -0.2), -0.55, 14 + k)
+        if k < 2:
+            plated('tail%d' % k, g, f, chain(*tp), (26, 20)[k], (0.118, 0.100)[k], hide(chain(*tp), -0.2), -0.55, 14 + k)
         if k < 4:
             p = np.array(tp[k + 1]) + [0, tr[k + 1] * 0.75, 0.03]
             add('tail%d' % k, path([p + [0, 0, 0.04], p + [0, 0.045, 0.0], p + [0, 0.082, -0.055]], [0.022, 0.014, 0.003], ((1, 0, 0), 0.4)), 0.0085, 70, lambda P: np.clip(18 * (P[:, 1] - float(p[1])), 0, 2), 'plain', SAIL, 'stone-membrane')
     leaf = [((0, 0.225, -2.36 - 0.07 * i), w) for i, w in enumerate((0.012, 0.085, 0.125, 0.115, 0.075, 0.030, 0.002))]
     r.add('tail4', 'stone-membrane', sheet([[np.array(p) + [w * v, 0.02 * (1 - v * v), -0.05 * abs(v)] for v in np.linspace(-1, 1, 7)] for p, w in leaf], 0.006, SAIL, lambda u, v: 0.4 + 1.4 * abs(2 * v - 1)).xf(grow))
     # the wings: an arm, a forearm, three fingers; skin between, drawn tight at the bones and slack between them
-    WING = [('#2a0e34', '#1a0824'), ('#6a2a68', '#4c1c50'), ('#a84c84', '#8a3a74'), ('#e8908c', '#d87c84')]
+    WING = [sails[0], *sails] if sails else [('#2a0e34', '#1a0824'), ('#6a2a68', '#4c1c50'), ('#a84c84', '#8a3a74'), ('#e8908c', '#d87c84')]
     for sg, side in ((-1, 'R'), (1, 'L')):
         sh, el, wr = (j[b + side] for b in ('wing.', 'wing-fore.', 'wing-hand.'))
         V = lambda x, y, z: np.array([sg * x, y, z])
         tips = [wr + V(1.0, 0.25, -0.2), wr + V(0.75, -0.25, -1.0), wr + V(0.25, -0.5, -1.45)]
         root = V(0.13, 0.74, -0.30)
         bone_tint = lambda P: np.clip(1.0 + 0.5 * noise(P, 0.08, 6), 0, 3)
-        for bone, line, rad_, n, big in (('wing.', [sh, sh + (el - sh) * 0.35, el], [0.064, 0.050, 0.038], 14, 0.078), ('wing-fore.', [el, el + (wr - el) * 0.3, wr], [0.040, 0.036, 0.027], 11, 0.064)):
-            f = path(line, rad_)
-            g = add(bone + side, f, 0.012, 200, skin_(bone_tint))
-            plated(bone + side, g, f, curve(line, 6), n, big, bone_tint, seed=21)
+        for bone, line, rad_ in (('wing.', [sh, sh + (el - sh) * 0.35, el], [0.064, 0.050, 0.038]), ('wing-fore.', [el, el + (wr - el) * 0.3, wr], [0.040, 0.036, 0.027])):
+            add(bone + side, path(line, rad_), 0.012, 210, bone_tint)
         for tip in tips:
             mid = wr + (tip - wr) * 0.5 + np.array([0, 0.06, 0])
             line = np.array(curve([wr, mid, tip], 3))
