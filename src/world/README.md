@@ -987,9 +987,9 @@ Measured on the dev server, 2026-12-24, at 2576 x 1079, from `look-back`: 129 dr
 `wall-walk` after hours (944,730, the whole town in one view) and, by its calls, `porch-front` by day (168, nearly all of them the room's). On an M4 Pro the ten dearest stands take 20 to 34 ms a frame at that size, 0.42 to 0.61 of what they did before the bundles.
 Laying them out has its price: on 2026-12-23 the districts were in 3.5 s after walk mode was entered, where they were in 1.4, and the page holds about 100 MB more.
 The whole town's still geometry is 36 meshes by day and 35 by night. Gzipped, entering by
-day fetches 2,615 kB and after hours 2,557 kB (271 kB of either is `detail.webp`); the other three districts, after it, 2,675 and 2,642 kB. The
+day fetches 2,614 kB and after hours 2,557 kB (271 kB of either is `detail.webp`); the other three districts, after it, 2,675 and 2,642 kB. The
 builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh what it did before the town was opened and two fifths of the forecourt's own files more, and draw 1,300,000 triangles
-(1,290,754 by day, 1,271,698 after hours; a frame draws a part of them). The panoramas of The distance are memory on the card and not bytes fetched: 8192 x 640 and, by day, 4096 x 1024, four bytes a pixel.
+(1,289,892 by day, 1,271,698 after hours; a frame draws a part of them). The panoramas of The distance are memory on the card and not bytes fetched: 8192 x 640 and, by day, 4096 x 1024, four bytes a pixel.
 
 ## Stone, floor and light
 
