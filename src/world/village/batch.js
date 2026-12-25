@@ -132,7 +132,7 @@ function rows(attribute, stepped) {
 // A mesh the south's files hold without its corners' ways and with its points foretold (world-models/town/polish/south/__init__.py, foretold() and creased(),
 // which these two undo and match): each new corner is how far it lies from the parallelogram its neighbour makes, and which way it looks is worked out from the faces round it.
 const EDGE = Math.cos((68 * Math.PI) / 180);                          // faces that meet at more are an edge: a pot of eight sides is a round pot, and a block's bevel its soft edge
-const edges = { keys: new Float64Array(65536), over: new Uint16Array(65536) };
+const edges = { keys: new Float64Array(65536).fill(-1), over: new Uint16Array(65536) };      // left clear by each shape for the next
 function foretold(g) {
   const step = g.userData.foretold;
   const { position, color } = g.attributes;
@@ -142,7 +142,6 @@ function foretold(g) {
   const P = new Int32Array(position.count * 3);
   const K = new Uint8Array(color.array);
   const { keys, over } = edges;
-  keys.fill(-1);
   const t = [0, 0, 0];
   let fresh = 0;
   for (let i = 0; i < I.length; i += 3) {
@@ -172,80 +171,134 @@ function foretold(g) {
       over[h] = t[(k + 2) % 3];
     }
   }
+  for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k += 1) keys[((I[i + k] * 40503 + I[i + ((k + 1) % 3)]) >>> 0) & 65535] = -1;
   const Attribute = g.index.constructor;
   const made = creased(P, K, I);
-  g.setAttribute('position', new Attribute(Int16Array.from(made.P, (v) => v * step), 3, true));
+  const Q = new Int16Array(made.P.length);
+  for (let i = 0; i < Q.length; i += 1) Q[i] = made.P[i] * step;
+  g.setAttribute('position', new Attribute(Q, 3, true));
   g.setAttribute('normal', new Attribute(made.N, 3, true));
   g.setAttribute('color', new Attribute(made.K, 4, true));
   g.setIndex(new Attribute(made.P.length / 3 > 65535 ? made.I : new Uint16Array(made.I), 1));
 }
+const slots = new Int32Array(1 << 18);                               // where each place's number is, by a hash of the place: cleared before each shape
 function creased(P, K, I) {
   const n = I.length;
-  const places = new Map();
-  const place = new Uint32Array(P.length / 3);
-  for (let v = 0; v < place.length; v += 1) {
-    const key = ((P[v * 3] + 32768) * 65536 + P[v * 3 + 1] + 32768) * 65536 + P[v * 3 + 2] + 32768;
-    let at = places.get(key);
-    if (at === undefined) places.set(key, at = places.size);
-    place[v] = at;
+  const count = P.length / 3;
+  const place = new Uint32Array(count);
+  const of = slots;
+  let mask = 1023;
+  while (mask < count * 2) mask = mask * 2 + 1;
+  of.fill(0, 0, mask + 1);
+  let places = 0;
+  const at_ = new Uint32Array(count);                                 // a corner of the file that is at each place
+  for (let v = 0; v < count; v += 1) {
+    const x = P[v * 3];
+    const y = P[v * 3 + 1];
+    const z = P[v * 3 + 2];
+    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791));
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = (h ^ (h >>> 13)) & mask;
+    for (;;) {
+      const k = of[h] - 1;
+      if (k < 0) {
+        of[h] = places + 1;
+        at_[places] = v;
+        place[v] = places;
+        places += 1;
+        break;
+      }
+      const o = at_[k] * 3;
+      if (P[o] === x && P[o + 1] === y && P[o + 2] === z) {
+        place[v] = k;
+        break;
+      }
+      h = (h + 1) & mask;
+    }
   }
   const F = new Float32Array(n);                                      // each face's way
   const W = new Float32Array(n);                                      // each corner's weight: the face's size by how wide it opens there
-  const first = new Int32Array(places.size).fill(-1);
+  const first = new Int32Array(places).fill(-1);
   const next = new Int32Array(n);
-  const e = new Float64Array(9);
   for (let i = 0; i < n; i += 3) {
-    for (let k = 0; k < 3; k += 1) for (let c = 0; c < 3; c += 1) e[k * 3 + c] = P[I[i + ((k + 1) % 3)] * 3 + c] - P[I[i + k] * 3 + c];
-    const x = e[1] * e[5] - e[2] * e[4];
-    const y = e[2] * e[3] - e[0] * e[5];
-    const z = e[0] * e[4] - e[1] * e[3];
-    const size = Math.hypot(x, y, z) || 1e-9;
+    const a = I[i] * 3;
+    const b = I[i + 1] * 3;
+    const c = I[i + 2] * 3;
+    const ux = P[b] - P[a];
+    const uy = P[b + 1] - P[a + 1];
+    const uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[b];
+    const vy = P[c + 1] - P[b + 1];
+    const vz = P[c + 2] - P[b + 2];
+    const wx = P[a] - P[c];
+    const wy = P[a + 1] - P[c + 1];
+    const wz = P[a + 2] - P[c + 2];
+    const x = uy * vz - uz * vy;
+    const y = uz * vx - ux * vz;
+    const z = ux * vy - uy * vx;
+    const size = Math.sqrt(x * x + y * y + z * z) || 1e-9;
     F[i] = x / size;
     F[i + 1] = y / size;
     F[i + 2] = z / size;
-    for (let k = 0; k < 3; k += 1) {
-      const a = k * 3;
-      const b = ((k + 2) % 3) * 3;
-      const long = Math.hypot(e[a], e[a + 1], e[a + 2]) * Math.hypot(e[b], e[b + 1], e[b + 2]) || 1e-9;
-      W[i + k] = size * Math.acos(Math.max(-1, Math.min(1, -(e[a] * e[b] + e[a + 1] * e[b + 1] + e[a + 2] * e[b + 2]) / long)));
-      const at = place[I[i + k]];
-      next[i + k] = first[at];
-      first[at] = i + k;
+    const u = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1e-9;
+    const v = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1e-9;
+    const w = Math.sqrt(wx * wx + wy * wy + wz * wz) || 1e-9;
+    W[i] = size * Math.acos(Math.max(-1, Math.min(1, -(ux * wx + uy * wy + uz * wz) / (u * w))));
+    W[i + 1] = size * Math.acos(Math.max(-1, Math.min(1, -(vx * ux + vy * uy + vz * uz) / (v * u))));
+    W[i + 2] = size * Math.acos(Math.max(-1, Math.min(1, -(wx * vx + wy * vy + wz * vz) / (w * v))));
+    for (let k = i; k < i + 3; k += 1) {
+      const at = place[I[k]];
+      next[k] = first[at];
+      first[at] = k;
     }
   }
-  const out = { P: [], N: [], K: [], I: new Uint32Array(n) };
-  const same = new Int32Array(place.length).fill(-1);                 // the corners made of a corner of the file, each to the next
-  const later = [];
+  const same = new Int32Array(count).fill(-1);                        // the corners made of a corner of the file, each to the next
+  const later = new Int32Array(n);
+  const from = new Uint32Array(n);
+  const N = new Int8Array(n * 3);
+  const J = new Uint32Array(n);
+  let made = 0;
   for (let i = 0; i < n; i += 1) {
     const f = i - (i % 3);
+    const fx = F[f];
+    const fy = F[f + 1];
+    const fz = F[f + 2];
     let x = 0;
     let y = 0;
     let z = 0;
     for (let o = first[place[I[i]]]; o >= 0; o = next[o]) {
       const h = o - (o % 3);
-      if (h !== f && F[f] * F[h] + F[f + 1] * F[h + 1] + F[f + 2] * F[h + 2] <= EDGE) continue;
+      if (h !== f && fx * F[h] + fy * F[h + 1] + fz * F[h + 2] <= EDGE) continue;
       x += F[h] * W[o];
       y += F[h + 1] * W[o];
       z += F[h + 2] * W[o];
     }
-    const by = 126 / (Math.hypot(x, y, z) || 1);
+    const by = 126 / (Math.sqrt(x * x + y * y + z * z) || 1);
     x = Math.round(x * by);
     y = Math.round(y * by);
     z = Math.round(z * by);
     const v = I[i];
     let at = same[v];
-    while (at >= 0 && (out.N[at * 3] !== x || out.N[at * 3 + 1] !== y || out.N[at * 3 + 2] !== z)) at = later[at];
+    while (at >= 0 && (N[at * 3] !== x || N[at * 3 + 1] !== y || N[at * 3 + 2] !== z)) at = later[at];
     if (at < 0) {
-      at = later.length;
-      later.push(same[v]);
+      at = made;
+      made += 1;
+      later[at] = same[v];
       same[v] = at;
-      out.P.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
-      out.N.push(x, y, z);
-      out.K.push(K[v * 4], K[v * 4 + 1], K[v * 4 + 2], K[v * 4 + 3]);
+      from[at] = v;
+      N[at * 3] = x;
+      N[at * 3 + 1] = y;
+      N[at * 3 + 2] = z;
     }
-    out.I[i] = at;
+    J[i] = at;
   }
-  return { P: out.P, N: Int8Array.from(out.N), K: Uint8Array.from(out.K), I: out.I };
+  const out = { P: new Int32Array(made * 3), N: N.slice(0, made * 3), K: new Uint8Array(made * 4), I: J };
+  for (let i = 0; i < made; i += 1) {
+    const v = from[i];
+    for (let c = 0; c < 3; c += 1) out.P[i * 3 + c] = P[v * 3 + c];
+    for (let c = 0; c < 4; c += 1) out.K[i * 4 + c] = K[v * 4 + c];
+  }
+  return out;
 }
 
 export function unstep(model) {
