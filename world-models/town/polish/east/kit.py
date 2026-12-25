@@ -215,13 +215,21 @@ def notched(g):
     return g
 
 
+def joined(g):
+    """A shape whose faces were made each with corners of its own, its corners shared: only so can its light run over an edge."""
+    _, first, same = np.unique(np.round(g.V, 5), axis=0, return_index=True, return_inverse=True)
+    return tkit.Geo(g.V[first], same.ravel()[g.L], g.C)
+
+
 def best(p, k, share):
     """A shape as it is stored. A carving keeps the slopes its field gave it, which join at every corner: thinned, its faces part again, and it is more to
     fetch and no longer a face. So is any other skin that would come out no smaller."""
-    skin = isinstance(p, sculpt.Skin)
-    if skin and id(p) in FINE:
+    skin, of = isinstance(p, sculpt.Skin), id(p)
+    if skin and of in FINE:
         return p
-    lean = eased(leaner(p, k, 0.2 * FINE[id(p)][1] if id(p) in FINE else share))
+    if of in FINE:
+        p = joined(p)
+    lean = eased(leaner(p, k, 0.2 * FINE[of][1] if of in FINE else share))
     return p if skin and corners_of(p) <= corners_of(lean) else lean
 
 

@@ -39,9 +39,9 @@ def on_bowl(a, t, r=R):
 
 def dial(m, X):
     """The sundial: a block of marble on two lion's feet, a hollow like a quarter of a ball in its face, cut with eleven hour lines and the sun's three ways, a bronze pin."""
-    m.add('stone-travertine', geo(moulded(0.50, 0.40, 0.66)).xf(X))
+    lay(m, 'stone-travertine', kit.fine(geo(moulded(0.50, 0.40, 0.66)), 8.0), [X])
     m.add('stone-travertine', geo(square.frame(0.34, 0.36, 0.014)).xf(X @ shift(0, 0.335, 0.2)))
-    m.add('stone-marble', made('laurel', square.laurel).xf(X @ shift(0, 0.335, 0.198) @ size(1.08)))
+    lay(m, 'stone-marble', kit.fine(made('laurel', square.laurel), 3.0), [X @ shift(0, 0.335, 0.198) @ size(1.08)])
     paws = [X @ shift(s * 0.235, 0.66, 0.085) @ rot('y', 4 * s) @ size(1.18, 1.05, 1.25) for s in (-1, 1)]
     lay(m, 'stone-marble', made('paw', square.paw), paws)
     D = X @ shift(0, 0.775, 0)
@@ -117,7 +117,7 @@ def basin(k, a, r, y):
 def water_clock(m, Y):
     """A chest of marble the water stands in; over it the glass that fills, its float's rod with a boy on it, and beside it the column he points to; the wheels
     that turn a day over; the lion the hours run out by."""
-    m.add('stone-marble', geo(moulded(0.66, 0.54, 0.72)).xf(Y))
+    lay(m, 'stone-marble', kit.fine(geo(moulded(0.66, 0.54, 0.72)), 8.0), [Y])
     m.add('stone-marble', geo(square.frame(0.50, 0.40, 0.014)).xf(Y @ shift(0, 0.36, 0.27)))
     lay(m, 'stone-bronze', kit.fine(made('lion-0', water.lion, 0)), Y @ shift(0, 0.40, 0.268) @ size(0.60))
     lay(m, 'stone-bronze', made('spout', water.spout), Y @ shift(0, 0.338, 0.385) @ size(0.62))

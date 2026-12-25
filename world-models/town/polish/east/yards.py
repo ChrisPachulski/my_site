@@ -418,7 +418,7 @@ def sacks(m, x, z):
             m.add('stone-rope', geo(tube([(0.07, (0.584, 0.446)[k], 0.02), (0.12, (0.55, 0.42)[k], 0.05), (0.155, (0.47, 0.36)[k], 0.07)], 0.0045, 5)).xf(M))
         lay(m, 'stone-paint-red' if k != 1 else 'stone-paint-blue', square.made('sack-mark', lambda: geo(join(*[turn(move(lathe([(0.052, 0), (0.060, 0), (0.060, 0.003), (0.052, 0.003), (0.052, 0)], 20), 0, 0, 0), 'x', 90), tkit.block(-0.03, 0.03, -0.004, 0.004, 0, 0.003, bevel=0), tkit.block(-0.004, 0.004, -0.03, 0.03, 0, 0.003, bevel=0)]))), [M @ rot('y', (100, -10, 200)[k]) @ shift(0, 0.21, (0.302, 0.325, 0.296)[k]) @ rot('x', (0, 6, 2)[k])]) if k == 1 else None
     M = place(FACE + 0.98, -0.03, z - 0.02, 250, 0.92)
-    lay(m, 'stone-petal-white', heap_skin(2), [M @ shift(0, 0.40, 0) @ size(0.268, 0.10, 0.25), place(FACE + 1.36, -0.030, z + 0.26, 70) @ size(0.20, 0.035, 0.13)])
+    lay(m, 'stone-petal-white', heap_skin(2), [M @ shift(0, 0.40, 0) @ size(0.268, 0.10, 0.25)])
     m.add('stone-wood-worn', geo(join(tube([(0.0, 0, 0), (0.17, 0.02, 0)], [0.013, 0.011], 8), lathe([(0, 0), (0.042, 0.004), (0.052, 0.045), (0.048, 0.045), (0.036, 0.010), (0, 0.008)], 16))).xf(M @ shift(0.05, 0.475, 0.05) @ rot('y', 30) @ rot('z', 24)))
     kit.footed(m, [(FACE + 0.60, z, 0.46, 0.56, 0)])
 

@@ -5,7 +5,7 @@ import numpy as np
 import tkit
 from polish import square
 from polish.east import kit, odeon, seats, water, yards
-from tkit import place, rot, shift
+from tkit import geo, place, rot, shift
 
 lay, size, made = kit.lay, kit.size, kit.made
 
@@ -13,7 +13,7 @@ lay, size, made = kit.lay, kit.size, kit.made
 def base():
     """A pedestal 0.92 high with a moulded foot and cap."""
     from polish.east.clock import moulded
-    return moulded(0.66, 0.60, 0.92)
+    return kit.fine(geo(moulded(0.66, 0.60, 0.92)), 8.0)
 
 
 def muse(m, M, seed):

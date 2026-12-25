@@ -47,7 +47,7 @@ def floor(m):
     for mat, at in by.items():
         lay(m, mat, scale_(q, math.pi / n * 0.97), at)
     ring = lambda a, b, y, mat: lay(m, mat, kit.fine(geo(lathe([(b, y - 0.012), (b - 0.004, y), (a + 0.004, y), (a, y - 0.012)], 72)), 9.0), [np.eye(4)])      # noqa: E731
-    ring(3.25, 3.29, 0.050, 'stone-paint-black')
+    ring(3.25, 3.29, 0.050, 'stone-dark')
     ring(3.72, 3.80, 0.043, 'stone-glaze-green')
     loz = made('floor-lozenge', lambda: geo(prism([(0, -0.175), (0.105, 0), (0, 0.175), (-0.105, 0)], 0, 0.043, 'y')))
     small = made('floor-diamond', lambda: geo(prism([(0, -0.05), (0.05, 0), (0, 0.05), (-0.05, 0)], 0, 0.043, 'y')))
