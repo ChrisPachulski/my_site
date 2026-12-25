@@ -29,7 +29,8 @@ From the repo root, with Blender 5.2 (`blender --background --python FILE -- ARG
 
 `export_site.py` writes the forecourt, and the town's other districts one at a time (`districts/<id>.py`), from the repo root by `node scripts/build-village-models.mjs` (`--check` runs only its checks):
 `town-shell.glb`, which never changes, and `town-day.glb` and `town-night.glb`, a register's dressing, lamps and figures. The format is at the top of the
-script; `src/world/README.md` ("The village") says what the site does with it.
+script, **except the south's**: `polish/south/__init__.py` sets its own function over `export_site.write_layer()` as that district is built, so what `write_layer()` or `Glb.mesh()`
+is changed to do reaches the south through it (see "The south's own makers" below); `src/world/README.md` ("The village") says what the site does with it.
 
     blender --background --python world-models/town/export_site.py -- --layers shell --out DIR    # one of the three
     blender --background --python world-models/town/export_site.py -- --cast --out DIR            # the figures again, in files that are there
@@ -79,6 +80,26 @@ forecourt alone, so the boards and the other three districts keep the plain ones
 - `TOWN_SHADE_KEEP=FILE` keeps the shade a build worked out at each spot; a build given `TOWN_SHADE=FILE` reads it, and works out only what is not in it. That is for a
   look while modelling: build what the site loads without either.
 - The paints made for them are the last block of `TOWN` in `palette.py` and in `src/world/village/paint.js`.
+
+### The south's own makers
+
+`polish/south/` does for the street what `polish/` does for the forecourt, in the process that builds the south and no other. Each module has `install()`, `own()` (what it
+adds to the plan) and `GONE` (the first coat's models it takes the place of). `TOWN_SOUTH=houses,wares` builds with those alone.
+
+| File | What it makes |
+|---|---|
+| `houses.py` | The four houses, eight shops by trade, doors, signs, awnings, drains, climbers, the burrow's door and what stands by it. |
+| `wares.py` | What stands along the street, the news and the notices, the road's wear, and the street's mouth. |
+| `gate.py` | The gate and its watch, the toll, the dovecote that is the post. |
+| `garden.py` | The walls and what is painted on them, the beds, the pergola, the pool, the niche, the mushrooms after hours. |
+| `__init__.py` | How the south is written: fewer faces, and fewer bytes. |
+
+How it is written, all in `__init__.py`, set over `export_site.write_layer()` by `install()` when `own()` is first asked for:
+- `thrifty()` puts all that stands in one group and thins each shape by its size and by how near an eye comes to it (`FACES`, `MOST`, `seen_from()`). A shape made with few faces
+  already is handed to `whole()` and left alone: a round thing at arm's reach is better drawn with ten sides than thinned to six.
+- `plainer()` leaves out which way each corner faces. The site works it out from the faces round the corner (`creased()`): those that meet at less than `CREASE` degrees are one
+  surface. That number and `EDGE` in `src/world/village/batch.js` are the same number, and `foretold()` there undoes `foretold()` here: change neither alone.
+- The build prints `WAYS`: the shapes whose facing the site gets furthest from what the generator meant, in degrees.
 
 ### Trees
 

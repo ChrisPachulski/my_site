@@ -28,7 +28,7 @@
 // The lamps are many and each reaches a few metres, so the ground is a grid whose cells each list the
 // lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
 import { TRACE } from './plan.js';
-import { FOOT, FOOT_MAP, footing } from './batch.js';
+import { FOOT, FOOT_MAP, STREET, footing } from './batch.js';
 import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, surfaceOf } from './finish.js';
 
 export { FINISH };
@@ -251,7 +251,7 @@ const need = (source, find, put) => {
 export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o } = {}) {
   const [cut, soft, wet] = [sort === 'cards', sort === 'soft', sort === 'floor' || sort === 'stone'];      // wet: some of it mirrors
   const day = mode === 'day';
-  const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : sort === 'floor' ? { ...uniforms, vlFoot: { value: footing({ THREE }, mode).texture } } : uniforms;
+  const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : sort === 'floor' ? { ...uniforms, vlFoot: { value: footing({ THREE }, mode).texture }, vlFootS: { value: footing({ THREE }, mode, STREET).texture } } : uniforms;
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || cut || soft ? THREE.DoubleSide : THREE.FrontSide });
   m.name = o.parts ? 'village-figure' : cut ? 'village-cut' : soft ? 'village-soft' : 'village';
   // three's CustomBlending (100 is Add): the canvas keeps its own alpha, which the page would show through.
@@ -303,7 +303,8 @@ uniform vec3 vlSky; uniform vec3 vlEarth; uniform vec2 vlRoom; uniform vec3 vlSh
 uniform vec4 vlBody[VL_BODIES]; uniform float vlBodyR[VL_BODIES];
 #ifdef VL_OF_FLOOR
 uniform sampler2D vlFoot;                                              ${'' /* the feet of what stands on the piazza (batch.js, footing()) */}
-float vlTrodden(vec2 p) { return ${FOOT_MAP ? `textureLod(vlFoot, (p - vec2(${FOOT.x.toFixed(1)}, ${FOOT.z.toFixed(1)})) / ${FOOT.across.toFixed(1)}, 0.0).r` : '0.0'}; }
+uniform sampler2D vlFootS;                                             ${'' /* and in the street */}
+float vlTrodden(vec2 p) { if (p.y > ${STREET.z.toFixed(1)} + 0.2) return ${FOOT_MAP ? `textureLod(vlFootS, (p - vec2(${STREET.x.toFixed(1)}, ${STREET.z.toFixed(1)})) / ${STREET.across.toFixed(1)}, 0.0).r` : '0.0'}; return ${FOOT_MAP ? `textureLod(vlFoot, (p - vec2(${FOOT.x.toFixed(1)}, ${FOOT.z.toFixed(1)})) / ${FOOT.across.toFixed(1)}, 0.0).r` : '0.0'}; }
 #endif
 #if VL_LAMPS > 0
 uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}]; uniform vec4 vlGrid;

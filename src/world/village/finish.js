@@ -158,6 +158,22 @@ export const SURFACE = `
         }
       }
     }
+    if (q.z > 91.0 && q.z < 151.0 && abs(q.x) < 4.4) {
+      ${'' /* The street's footways: dust and damp along the housefronts, a track worn pale down the middle, and by each trade what it lets fall: */}
+      ${'' /* flour at the baker's, wine by the eating house, juice under the fruiterer's awning, dye by the draper's. */}
+      float wall_ = 4.3 - abs(q.x) + 0.35 * (vlN2(q.xz * 1.9) - 0.5) + 0.10 * (worn - 0.5);
+      k *= mix(vec3(0.50, 0.46, 0.41), vec3(1.0), smoothstep(0.02, 0.50, wall_));
+      float walked = exp(-vlSq((abs(q.x) - 3.05) / 0.42)) * smoothstep(0.25, 0.75, 0.55 * stain + 0.45 * vlN2(vec2(q.z * 0.8, sign(q.x) * 4.0)));
+      polish = 0.85 * walked * smoothstep(0.0, 0.05, d) * (0.6 + 0.4 * n);
+      k *= 1.0 + 0.16 * walked;
+      if (px < 0.10) {
+        float r_ = 0.9 * (vlN2(q.xz * 1.7 + 50.0) - 0.5) + 0.35 * (worn - 0.5); float blot = vlF2(q.xz * 3.1 + 14.0); float w_ = q.x < 0.0 ? 1.0 : 0.0;
+        float flour = w_ * (1.0 - smoothstep(0.4, 1.7, distance(q.xz, vec2(-3.8, 118.0)) + r_)); float wine = w_ * (1.0 - smoothstep(0.6, 1.9, distance(q.xz, vec2(-3.5, 130.6)) + 1.3 * r_));
+        float juice = (1.0 - w_) * (1.0 - smoothstep(0.7, 2.3, distance(q.xz * vec2(1.0, 0.55), vec2(3.4, 59.7)) + 1.2 * r_)); float dye = w_ * (1.0 - smoothstep(0.3, 1.3, distance(q.xz, vec2(-3.1, 134.4)) + 1.2 * r_));
+        k = mix(k, vec3(1.55, 1.50, 1.42), 0.48 * flour * smoothstep(0.38, 0.72, vlF2(q.xz * 5.0 + 70.0)));
+        k *= mix(vec3(1.0), vec3(0.62, 0.40, 0.38), 0.65 * wine * smoothstep(0.42, 0.56, blot)) * mix(vec3(1.0), vec3(0.60, 0.50, 0.36), 0.70 * juice * smoothstep(0.36, 0.56, blot)) * mix(vec3(1.0), vec3(0.50, 0.55, 0.80), 0.55 * dye * smoothstep(0.44, 0.58, blot));
+      }
+    }
     float chip = smoothstep(0.80, 0.90, vlN2(q.xz * 5.1 + 31.0)) * mid;
     k *= 1.0 - 0.14 * chip;
     float pocks = smoothstep(0.60, 0.92, 0.6 * vlN2(q.xz * 43.0 + n * 9.0) + 0.4 * vlN2(q.xz * 17.0)) * smoothstep(0.40, 0.75, vlN2(q.xz * 1.7 + n * 21.0)) * mid;      ${'' /* where the bed was soft */}
@@ -844,6 +860,7 @@ export const SURFACE = `
     #else
     if (under) k = vec3(0.85);
     #endif
+    if (q.z > 90.2 && !side) k *= 1.0 - 0.62 * smoothstep(0.01, 0.42, vlTrodden(q.xz));      ${'' /* beside the street and in its garden: under what stands there */}
   } else if (${is('basalt')}) {
     ${'' /* Basalt setts: each its own block, cushioned and pocked, polished along the middle of the way and by the wheels, grit packed round it. */}
     float seed = vVlOwn.z > 0.0 ? vVlSeed.x : vlH2(floor(q.xz / 0.8)); float s2 = fract(seed * 37.7); float s3 = fract(seed * 91.3);
@@ -871,6 +888,7 @@ export const SURFACE = `
     vlMirror = film; vlGloss = mix(vlGloss, -0.55, film); k *= mix(1.0, 0.62, film);
     vlRipple = vec3(vlN2(w * 11.0) - 0.5, 0.0, vlN2(w * 11.0 + 19.0) - 0.5) * 0.07;
     #endif
+    if (!side && q.z > 90.2) { float trod = smoothstep(0.01, 0.42, vlTrodden(q.xz)); k *= 1.0 - 0.60 * trod; vlMirror *= 1.0 - 0.8 * trod; }      ${'' /* the street: what stands on it */}
   } else if (${is('counter')}) {
     ${'' /* A food counter is faced with offcuts: pieces of any marble there was, set in mortar like a mosaic of slabs. */}
     vec2 c = u * vec2(4.2, 4.6); vec2 i = floor(c); vec2 f = fract(c);
