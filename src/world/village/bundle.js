@@ -31,6 +31,14 @@ const CREASE = (shade) => 1 - 0.62 * (1 - shade);                    // the bake
 const TONE = 128;                                                    // COLOR_0's third byte: a piece of no tone of its own
 const UNIT = 1000;                                                   // vlOwn is in millimetres
 
+// Where an attribute's numbers lie, and what each is multiplied by when they are whole numbers for nought to one (three's getX(), a call a number, was
+// a tenth of the town's building).
+const LARGEST = new Map([[Int8Array, 127], [Uint8Array, 255], [Uint8ClampedArray, 255], [Int16Array, 32767], [Uint16Array, 65535], [Int32Array, 2147483647], [Uint32Array, 4294967295]]);
+function laidOut(a) {
+  const array = a.isInterleavedBufferAttribute ? a.data.array : a.array;
+  return { array, stride: a.isInterleavedBufferAttribute ? a.data.stride : a.itemSize, offset: a.offset ?? 0, scale: a.normalized && LARGEST.has(array.constructor) ? 1 / LARGEST.get(array.constructor) : 0 };
+}
+
 // A geometry's numbers as floats, once a bundle.
 function numbers(geometry, known) {
   if (known.has(geometry)) return known.get(geometry);
@@ -40,17 +48,17 @@ function numbers(geometry, known) {
   const N = new Float32Array(n * 3);
   const C = new Float32Array(n * 4);
   const four = color?.itemSize === 4;
-  for (let i = 0; i < n; i += 1) {
-    P[i * 3] = position.getX(i);
-    P[i * 3 + 1] = position.getY(i);
-    P[i * 3 + 2] = position.getZ(i);
-    N[i * 3] = normal.getX(i);
-    N[i * 3 + 1] = normal.getY(i);
-    N[i * 3 + 2] = normal.getZ(i);
-    C[i * 4] = color ? color.getX(i) : 1;
-    C[i * 4 + 1] = four ? color.getY(i) : 1;
-    C[i * 4 + 2] = four ? color.getZ(i) : TONE / 255;
-    C[i * 4 + 3] = four ? color.getW(i) : 0;
+  const from = (attribute, k, to, size, at) => {                     // the attribute's kth number, of every corner, straight off its array
+    const { array, stride, offset, scale } = laidOut(attribute);
+    for (let i = 0, a = offset + k, b = at; i < n; i += 1, a += stride, b += size) to[b] = scale ? Math.max(array[a] * scale, -1) : array[a];
+  };
+  for (let k = 0; k < 3; k += 1) {
+    from(position, k, P, 3, k);
+    from(normal, k, N, 3, k);
+  }
+  for (let k = 0; k < 4; k += 1) {
+    if (four || (color && !k)) from(color, k, C, 4, k);
+    else for (let i = k; i < C.length; i += 4) C[i] = [1, 1, TONE / 255, 0][k];
   }
   const I = geometry.index ? geometry.index.array : Uint32Array.from({ length: n }, (_, i) => i);
   const out = { n, P, N, C, I, four };

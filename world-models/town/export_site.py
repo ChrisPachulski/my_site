@@ -12,7 +12,8 @@
 # --quick bakes the shade from a few rays: rough, for a first look.
 # --layers shell,day writes only those (the three are independent: run them side by side).
 # --cast makes only the figures (forecourt.py) again and puts them into the day's and the night's files as they stand:
-# what else is in a file is left byte for byte as it was, and the figures are the ones a whole build writes.
+# what else is in a file is left byte for byte as it was, and the figures are the ones a whole build writes. With --district id
+# it is that district's files. --only name,name makes these figures alone and keeps the others too.
 # In each file:
 #   node <group>              the geometry made once, one primitive a material; group is what is drawn together
 #   node part-<key>           a piece that is laid more than once, about its own foot, one mesh
@@ -21,19 +22,22 @@
 #                             _X, _Y and _Z are its matrix's columns; extras says { part, group }
 #   node fig-<id>             one of the cast, every vertex in its bone's bind frame; extras has the bones, the pose
 #                             and where it stands. Its primitives' extras say how each is painted: { ramp, finish }
-#   the scene's extras        { lamps }
+#   the scene's extras        { lamps, planes }
 # STEPS: an index list is stored as the steps from each number to the next, zigzag (0, -1, 1, -2 ... as 0, 1, 2,
 # 3 ...), modulo 65536. It is what gzip packs best, a third of the plain list; src/world/village/batch.js
 # (unstep) turns it back. A figure's vertices are stored the same way, each as its steps from the one before, in units of its
-# primitive's grain (its normals in units of twist); src/world/village/figures.js (unpack) turns those back. Another viewer shows these files as scrambled triangles.
+# primitive's grain (its normals in units of twist); src/world/village/figures.js (unpack) turns those back. What stands still is stored so too, and
+# every list of it column by column, byte by byte (planes()); unstep turns that back as well, where the scene's extras say planes. Another viewer shows these files as scrambled triangles.
 # COLOR_0 is four bytes: the crevice shade, how much of the sky the spot sees, the piece's own tone
 # (128 is none; for a figure its place on its ramp of colours), and for a figure the bone, for timber which way its grain runs (64 x, 128 y, 192 z). Positions are 16 bit, normals 8 (KHR_mesh_quantization).
 import hashlib
 import json
 import math
 import os
+import pickle
 import struct
 import sys
+import time
 
 os.environ['TOWN_LOD'] = 'board'
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -52,9 +56,11 @@ import flora                                                 # noqa: E402
 import forecourt                                             # noqa: E402
 import layout                                                # noqa: E402
 import parts as parts_                                       # noqa: E402
+import people                                                # noqa: E402
 import props                                                 # noqa: E402
 import sculpt                                                # noqa: E402
 import tkit                                                  # noqa: E402
+from interiors import hollow                                 # noqa: E402
 
 GROUND = -0.45                                               # the town's ground in the site's frame
 WALLS = ('stone-plaster', 'stone-plaster-ochre', 'stone-plaster-rose', 'stone-dado', 'stone-infill')
@@ -464,7 +470,7 @@ def rays(n):
 
 QUICK = '--quick' in sys.argv
 NEAR_RAYS, FAR_RAYS = (rays(3), rays(5)) if QUICK else (rays(R_NEAR), rays(R_FAR))
-FINE, WIDE = rays(26), rays(26)                              # a cheek is seen from nearer than a wall: more looks, less grain
+FINE, WIDE, FEW = rays(20), rays(12), rays(9)                              # a cheek is seen from nearer than a wall: more looks, less grain
 
 
 def tree_of(items):
@@ -481,7 +487,26 @@ def tree_of(items):
     return BVHTree.FromPolygons(pts, faces)
 
 
+# A quicker look at a few new pieces among a town that stands: TOWN_SHADE names a file that keeps what a whole build saw from each spot, and a
+# build that is given it asks the rays only about spots that are not in it. TOWN_SHADE_KEEP writes one. A shade read from it is as true as the town
+# it was made in, so what the site loads is built without either.
+KEPT = os.environ.get('TOWN_SHADE')
+KEEPS = os.environ.get('TOWN_SHADE_KEEP')
+SPOTS = pickle.load(open(KEPT, 'rb')) if KEPT and os.path.exists(KEPT) else {}
+TREES = {}                                                   # which layer's town a tree of rays is, by its id
+
+
 def seen(tree, p, n, floor=None, wall=False, near=None, far=None, reach=NEAR):
+    """looked(), or what is kept of it."""
+    if not (KEPT or KEEPS) or floor is None:
+        return looked(tree, p, n, floor, wall, near, far, reach)
+    key = hash((TREES.get(id(tree), 9), *(int(round(float(v) * 500)) for v in p), *(int(round(float(v) * 8)) for v in n), int(wall)))
+    if key not in SPOTS:
+        SPOTS[key] = looked(tree, p, n, floor, wall, near, far, reach)
+    return SPOTS[key]
+
+
+def looked(tree, p, n, floor=None, wall=False, near=None, far=None, reach=NEAR):
     """(crevice shade, share of the open air) of a spot p that faces n. A wall is looked at from half a
     metre out and has no crevices: its few large faces drew the shade of every shutter into soot."""
     n = Vector(n)
@@ -572,11 +597,27 @@ def walked(T):
     return np.array(out, dtype=np.int64)
 
 
+def planes(A):
+    """The bytes of a list of rows, column by column: a coordinate's high bytes hardly change along a surface, and gzip packs them to nothing
+    once the low ones are not between them. With steps() a third of the town's download."""
+    return np.ascontiguousarray(A).view(np.uint8).reshape(len(A), -1).T.tobytes() if len(A) else b''
+
+
 class Glb:
     """A binary glTF with quantized attributes, written by hand: the exporter has no eight-bit normals."""
 
     def __init__(self):
         self.blob, self.views, self.acc, self.meshes, self.nodes, self.mats, self.extras = bytearray(), [], [], [], [], [], {}
+        self.pools = {}                                      # what stands still: one view for all that is alike in kind, where a view each was a third of the file's text
+        self.extras['planes'] = True                         # and written as planes() has it, which batch.js unstep() turns back
+
+    def pour(self):
+        """The pools written out. What a file is given after this has views of its own (the figures, which recast() takes off again)."""
+        at = {key: self.view(bytes(buf), *key[:2]) for key, buf in self.pools.items()}
+        for a in self.acc:
+            if isinstance(a['bufferView'], tuple):
+                a['bufferView'] = at[a['bufferView']]
+        self.pools = None
 
     def view(self, data, target=None, stride=None):
         while len(self.blob) % 4:
@@ -591,7 +632,14 @@ class Glb:
         return len(self.views) - 1
 
     def attr(self, A, ctype, kind, norm=False, lohi=None, target=34962, stride=None):
-        a = {'bufferView': self.view(A.tobytes(), target, stride), 'componentType': ctype, 'count': len(A), 'type': kind}
+        if self.pools is None:                               # a figure's: views of its own, and its bytes column by column as all the rest are
+            a = {'bufferView': self.view(planes(A), target, stride), 'componentType': ctype, 'count': len(A), 'type': kind}
+        else:
+            key = (target, None if target == 34963 else stride or A.itemsize * A.shape[1], ctype)
+            buf = self.pools.setdefault(key, bytearray())
+            buf.extend(b'\0' * (-len(buf) % 4))
+            a = {'bufferView': key, 'componentType': ctype, 'count': len(A), 'type': kind, **({'byteOffset': len(buf)} if buf else {})}
+            buf.extend(planes(A))
         if norm:
             a['normalized'] = True
         if lohi:
@@ -643,9 +691,11 @@ class Glb:
             q, m, k = Q[keep], M[keep], K[keep]
             lohi = [float(v) for v in q[:, :3].min(axis=0)], [float(v) for v in q[:, :3].max(axis=0)]
             if close:
-                twist = 4 if soft else 2
+                twist = 8 if own[0]['finish'] == 'fur' else 4 if soft else 2                  # of a coat the shader draws the hairs: what is under them may lean by a few degrees
                 q, m, k = steps(q // int(step), np.int16), steps(np.trunc(m / twist), np.int8), steps(k, np.uint8)
-                own[0].update(grain=int(step), twist=twist)
+                own[0].update(grain=int(step), twist=twist, planes=True)
+            elif self.pools is not None:
+                q, m = steps(q, np.int16), steps(m, np.int8)
             out.append({
                 'attributes': {
                     'POSITION': self.attr(q, 5122, 'VEC3', True, lohi, stride=8),
@@ -738,7 +788,7 @@ def shaded(pieces, tree, seed):
         N = N @ np.linalg.inv(M[:3, :3])
         K = np.zeros((len(P), 4))
         K[:, 0], K[:, 1], K[:, 2], K[:, 3] = 255, 255, tone('%s-%s-%d' % (seed, mat, k), SPREAD.get(mat, 0.5)) if name != 'rotunda' or mat != 'stone-ashlar' else 128, 255
-        if mat.startswith('stone-timber'):
+        if mat.startswith(('stone-timber', 'stone-wood', 'stone-paint')):
             K[:, 3], K[:, 2] = grain(P, vi, seed)
         if name not in PLAIN and not mat.startswith('lit-'):
             memo = {}
@@ -856,13 +906,15 @@ def figure(glb, id_, rig, M, pose, lift, more):
         fine = 16 if g.finish in SOFT else 8
         K[:, 2] = np.round(np.clip(g.K / max(1, last), 0, 1) * 255 / fine * 2) * fine / 2
         K[:, 3] = names.index(b)
-        memo = {}
+        memo, sky = {}, 64 if g.finish in SOFT else 32
+        near, cell = (FEW, 0.006) if g.finish in ('hair', 'metal', 'nail') else (FINE, 0.003)      # of a lock of hair the ramp says most of what is dark
+        at = np.round(np.concatenate([P / cell, g.N * 2], axis=1)).astype(int).tolist()
         for i in range(len(P)):
-            key = (int(vi[i]), *(int(v) for v in np.round(g.N[i] * 2)))
+            key = tuple(at[i])                                       # spots this near each other that face one way are shaded as one
             if key not in memo:
-                memo[key] = seen(tree, T[:3, :3] @ P[i] + T[:3, 3], g.N[i] @ R, near=FINE, far=WIDE)
+                memo[key] = seen(tree, T[:3, :3] @ P[i] + T[:3, 3], g.N[i] @ R, near=near, far=WIDE)
             K[i, 0] = round((0.25 + 0.75 * memo[key][0]) * 255 / fine) * fine
-            K[i, 1] = round(memo[key][1] * 255 / 32) * 32
+            K[i, 1] = round(memo[key][1] * 255 / sky) * sky
         by.setdefault((mat, g.finish, tuple(g.ramp)), []).append((P, g.N, np.clip(K, 0, 255)))
     prims = [(mat, *(np.concatenate([r[i] for r in rs]) for i in range(3)), {'finish': finish, 'ramp': [list(c) for c in ramp]}) for (mat, finish, ramp), rs in by.items()]
     A = np.array(M)
@@ -871,18 +923,36 @@ def figure(glb, id_, rig, M, pose, lift, more):
         'pose': {b: [round(float(v), 1) for v in r] for b, r in pose.items()}, 'lift': round(lift, 4),      # over the ground: the seated are sunk to their stools
         'at': [round(float(A[0, 3]), 3), round(float(A[2, 3]), 3)], 'yaw': round(math.atan2(A[0, 2], A[2, 2]), 4),
         **{k: {b: [round(float(v), 1) for v in r] for b, r in v.items()} if k == 'act' else v for k, v in more.items()},
+        **({'face': rig.face} if hasattr(rig, 'face') else {}),
     }, close=True)
     return rig.tris()
 
 
-def recast(path, lay):
-    """The figures of a built file made again, the rest of it kept: figures are the last thing a file is given."""
+def kept(glb, g, blob, node):
+    """One figure of a built file as it stands in it, laid into glb byte for byte."""
+    prims = []
+    for p in g['meshes'][node['mesh']]['primitives']:
+        at = {}
+        for key, i in [*p['attributes'].items(), ('indices', p['indices'])]:
+            a = dict(g['accessors'][i])
+            v = g['bufferViews'][a['bufferView']]
+            a['bufferView'] = glb.view(blob[v['byteOffset']:v['byteOffset'] + v['byteLength']], v.get('target'), v.get('byteStride'))
+            glb.acc.append(a)
+            at[key] = len(glb.acc) - 1
+        prims.append({**p, 'attributes': {k: i for k, i in at.items() if k != 'indices'}, 'indices': at['indices'], 'material': glb.mat(g['materials'][p['material']]['name'])})
+    glb.meshes.append({'name': node['name'], 'primitives': prims})
+    glb.nodes.append({**node, 'mesh': len(glb.meshes) - 1})
+
+
+def recast(path, lay, which=None, only=None):
+    """The figures of a built file made again, the rest of it kept: figures are the last thing a file is given. only: these alone, the others kept too."""
     with open(path, 'rb') as f:
         raw = f.read()
     n = struct.unpack('<I', raw[12:16])[0]
     g = json.loads(raw[20:20 + n])
     first = next((i for i, m in enumerate(g['nodes']) if m['name'].startswith('fig-')), len(g['nodes']))
     glb = Glb()
+    glb.pools = None
     glb.nodes, glb.meshes, glb.extras = g['nodes'][:first], g['meshes'][:first], g['scenes'][0]['extras']
     used = [p for m in glb.meshes for p in m['primitives']]
     last = 1 + max(a for p in used for a in [*p['attributes'].values(), *([p['indices']] if 'indices' in p else [])])
@@ -890,10 +960,31 @@ def recast(path, lay):
     glb.views = g['bufferViews'][:1 + max(a['bufferView'] for a in glb.acc)]
     glb.blob = bytearray(raw[28 + n:28 + n + glb.views[-1]['byteOffset'] + glb.views[-1]['byteLength']])
     glb.mats = [m['name'] for m in g['materials'][:1 + max(p['material'] for p in used)]]
-    return write_cast(glb, path, lay)
+    if which:
+        dressed()
+    cast = districts.BY_ID[which].cast(lay, only) if which else forecourt.cast(lay, only)
+    if not only:
+        return write_cast(glb, path, lay, cast)
+    made = 0
+    for node in g['nodes'][first:]:
+        id_ = node['name'][4:]
+        if id_ in cast:
+            made += figure(glb, id_, *cast[id_])
+        else:
+            kept(glb, g, raw[28 + n:], node)
+    return glb.write(path), made
+
+
+def dressed():
+    """A district's people have the forecourt's makers for their hair, hands and clothes; nothing else of the district is made with them."""
+    from polish import folk
+    folk.install()
+    people.RICH = 0.49
 
 
 def write_cast(glb, path, lay, cast=None):
+    if glb.pools is not None:
+        glb.pour()
     n = sum(figure(glb, id_, *f) for id_, f in (forecourt.cast(lay) if cast is None else cast).items()) if lay in forecourt.TOWN else 0
     return glb.write(path), n
 
@@ -908,7 +999,8 @@ def write_district(which, out, only_layers):
         tree = tree_of([(p[4], p[5]) for p in solid if p[2] in ('shell', lay)] + near)
         glb = Glb()
         parts, laid = write_layer(glb, [p for p in pieces if p[2] == lay and p[3] != 'lit-beam'], tree)
-        glb.extras = {'lamps': [[p, key, watts, name] for l, p, key, watts, name in lamps if l == lay]}
+        glb.extras['lamps'] = [[p, key, watts, name] for l, p, key, watts, name in lamps if l == lay]
+        dressed()
         size, n = write_cast(glb, os.path.join(out, '%s-%s.glb' % (which, lay)), lay, districts.BY_ID[which].cast(lay))
         print('WROTE %s-%s.glb %d bytes, %d parts laid %d times, figures %d triangles, %d lamps' % (which, lay, size, parts, laid, n, len(glb.extras['lamps'])), flush=True)
 
@@ -917,11 +1009,17 @@ def main(argv):
     out = argv[argv.index('--out') + 1] if '--out' in argv else os.path.join(tkit.kit.ROOT, 'public', 'world', 'village')
     only_layers = argv[argv.index('--layers') + 1].split(',') if '--layers' in argv else tkit.LAYERS
     os.makedirs(out, exist_ok=True)
+    if '--district' not in argv:
+        import polish
+        polish.install()
     if '--cast' in argv:
+        which = argv[argv.index('--district') + 1] if '--district' in argv else None
+        only = argv[argv.index('--only') + 1].split(',') if '--only' in argv else None
         for lay in only_layers:
             if lay in forecourt.TOWN:
-                size, n = recast(os.path.join(out, 'town-%s.glb' % lay), lay)
-                print('WROTE town-%s.glb %d bytes, figures %d triangles' % (lay, size, n), flush=True)
+                name = '%s-%s.glb' % (which or 'town', lay)
+                size, n = recast(os.path.join(out, name), lay, which, only)
+                print('WROTE %s %d bytes, figures %d triangles' % (name, size, n), flush=True)
         return
     if '--district' in argv:
         write_district(argv[argv.index('--district') + 1], out, only_layers)
@@ -937,18 +1035,24 @@ def main(argv):
                 pieces[i] = tuple(p)
         elif model.name in ('stool', 'wisps', 'olive-lanterns') or (model.name.startswith('pigeon') and M[1, 3] < 0.1):
             take(model, M, only)
+    pieces, lamps = hollow.opened(pieces), hollow.lamps_left(lamps)
     heavy = {}
     for name, grp, lay, mat, g, M, _ in pieces:
         heavy[(lay, name, mat)] = heavy.get((lay, name, mat), 0) + g.tris
+    print('GATHERED in %.0f s of the processor' % time.process_time(), flush=True)
     print('PIECES %d; most triangles: %s' % (len(pieces), ', '.join('%s %d' % (' '.join(k), n) for k, n in sorted(heavy.items(), key=lambda kv: -kv[1])[:24])), flush=True)
     solid = [p for p in pieces if p[0] not in ('ground', 'line', 'wisps') and p[3] != 'lit-beam']
     trees = {lay: tree_of([(p[4], p[5]) for p in solid if p[2] in ('shell', lay)]) for lay in tkit.LAYERS}
+    TREES.update({id(t): i for i, t in enumerate(trees.values())})
     for lay in only_layers:
         glb = Glb()
         parts, laid = write_layer(glb, [p for p in pieces if p[2] == lay and p[3] != 'lit-beam'], trees[lay])
-        glb.extras = {'lamps': [[p, key, watts, name] for l, p, key, watts, name in lamps if l == lay]}
+        glb.extras['lamps'] = [[p, key, watts, name] for l, p, key, watts, name in lamps if l == lay]
         size, n = write_cast(glb, os.path.join(out, 'town-%s.glb' % lay), lay)
         print('WROTE town-%s.glb %d bytes, %d parts laid %d times, figures %d triangles, %d lamps' % (lay, size, parts, laid, n, len(glb.extras['lamps'])), flush=True)
+        if KEEPS:
+            with open(KEEPS, 'wb') as f:
+                pickle.dump(SPOTS, f)
 
 
 if __name__ == '__main__':

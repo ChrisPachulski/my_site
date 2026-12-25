@@ -1,0 +1,168 @@
+// Pictures of the insides (src/world/village/interiors/), from where a visitor stands: walks into the live page in a headless
+// browser against a running dev server, sets the visitor down at each stand below, waits for the inside to be in and its door
+// open, and saves what the screen shows, in both registers. The frames are for a person to judge; nothing here passes or fails them.
+//
+//   node scripts/shoot-interior.mjs <outdir> [--url http://localhost:5261/] [--id smithy] [--only name,name] [--mode day|night]
+//                                   [--size 1600x1000] [--hud] [--work id,id [--wait ms]] [--at x,z,lx,lz,y]
+//
+// --work: things worked (as F works them) two seconds before the picture is taken, or --wait. --at: one picture from a spot of your own.
+// CHROMIUM_PATH names the browser; without it Playwright's own is used.
+import { chromium } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+
+const args = process.argv.slice(2);
+const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
+const out = path.resolve(args[0] && !args[0].startsWith('--') ? args[0] : 'interior-frames');
+const url = flag('url', 'http://localhost:5261/');
+const id = flag('id', 'smithy');
+const only = flag('only')?.split(',') ?? null;
+const [width, height] = flag('size', '1600x1000').split('x').map(Number);
+const MODES = flag('mode') ? [flag('mode')] : ['day', 'night'];
+const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'];
+
+// [x, z] of the stand, [x, z] of what it looks at, and how high over the ground there.
+const from = (at, look, y = 1.6, more = {}) => ({ at, look, y, ...more });
+const STANDS = {
+  smithy: {
+    piazza: from([17.2, 47.6], [27, 43.4], 2.4),
+    'piazza-near': from([21.4, 43.8], [30, 44.0], 1.9),
+    front: from([23.2, 43.9], [30, 44.2], 1.8),
+    doorway: from([27.0, 44.0], [34, 44.1], 1.55),
+    hearth: from([32.9, 44.9], [35.3, 43.9], 1.35),
+    bellows: from([33.4, 42.6], [35.2, 41.2], 0.9),
+    anvil: from([31.0, 44.3], [32.0, 43.55], 0.85),
+    mould: from([30.4, 46.3], [31.0, 47.75], 0.85),
+    balance: from([31.3, 41.4], [29.9, 41.3], 1.25),
+    north: from([31.4, 41.6], [30.6, 38.7], 1.35),
+    south: from([33.4, 44.9], [30.4, 49.2], 1.3),
+    'from-back': from([34.0, 42.0], [27.2, 44.6], 1.5),
+    'from-corner': from([28.0, 40.0], [35.5, 46.6], 1.5),
+    east: from([31.0, 44.8], [36.0, 41.6], 1.4),
+    up: from([29.2, 43.0], [33.4, 45.6], 6.2),
+  },
+  tavern: {
+    piazza: from([-17.0, 45.2], [-27, 47.0], 1.8),
+    front: from([-23.2, 45.0], [-30.5, 47.3], 1.4),
+    doorway: from([-26.9, 46.95], [-34, 46.95], 1.35),
+    table: from([-30.0, 48.75], [-31.1, 46.9], 0.80),
+    hand: from([-31.25, 49.05], [-31.05, 47.3], 0.86),
+    lifted: from([-31.25, 49.05], [-31.05, 47.3], 0.90, { work: ['tavern-hand'], wait: 1500 }),
+    far: from([-31.0, 44.75], [-31.05, 46.9], 0.86),
+    cabinet: from([-32.45, 48.2], [-34.4, 46.95], 1.55),
+    turned: from([-32.2, 47.6], [-34.4, 46.95], 1.55, { work: ['tavern-cabinet'], wait: 6500 }),
+    deck: from([-31.5, 45.0], [-30.9, 43.2], 1.45),
+    counter: from([-32.0, 48.6], [-32.2, 50.5], 1.25),
+    jar: from([-32.2, 49.2], [-32.5, 50.4], 0.98, { work: ['tavern-jar'], wait: 2450 }),
+    'from-back': from([-33.9, 45.3], [-27.2, 47.4], 1.4),
+    'from-corner': from([-27.9, 44.3], [-33.8, 49.6], 1.2),
+    east: from([-33.5, 48.9], [-28, 44.0], 1.2),
+    up: from([-28.6, 45.6], [-32.0, 47.4], 3.8),
+  },
+  assay: {
+    piazza: from([-17.0, 71.2], [-27, 71.6], 1.8),
+    front: from([-22.6, 71.9], [-30.5, 71.2], 1.4),
+    doorway: from([-26.9, 71.6], [-34, 70.6], 1.35),
+    cup: from([-29.55, 71.05], [-30.95, 70.85], 1.08),
+    wheel: from([-31.0, 69.0], [-30.95, 67.5], 1.55),
+    ten: from([-31.0, 69.1], [-30.95, 67.5], 1.62, { work: ['assay-wheel'], wait: 2400 }),
+    bench: from([-33.6, 71.9], [-32.6, 70.7], 1.05),
+    pour: from([-33.75, 70.5], [-32.6, 70.95], 1.05, { work: ['assay-cup'], wait: 2000 }),
+    compared: from([-33.8, 70.95], [-31.0, 70.85], 1.12, { wait: 4200 }),
+    ledger: from([-30.95, 72.35], [-30.75, 73.9], 1.05),
+    furnace: from([-32.7, 69.75], [-33.42, 68.4], 1.05, { work: ['assay-furnace'], wait: 1800 }),
+    vials: from([-32.2, 72.6], [-34.0, 73.0], 1.2),
+    judge: from([-29.3, 73.3], [-30.05, 72.4], 0.95),
+    'from-back': from([-33.6, 72.0], [-27.2, 70.6], 1.4),
+    'from-corner': from([-27.9, 68.7], [-33.8, 72.6], 1.2),
+    up: from([-28.6, 70.2], [-32.0, 71.2], 3.8),
+  },
+  'counting-house': {
+    piazza: from([14.6, 61.2], [27, 57.6], 2.4),
+    'piazza-near': from([21.2, 59.8], [30, 58.2], 1.9),
+    front: from([23.4, 58.4], [30, 58.4], 1.9),
+    doorway: from([27.0, 58.4], [33, 58.4], 1.9),
+    engine: from([30.55, 58.75], [33.0, 58.3], 2.0),
+    wheels: from([31.1, 58.0], [32.6, 58.45], 0.9),
+    beads: from([31.35, 58.2], [33.0, 58.7], 2.2),
+    lever: from([31.0, 59.2], [32.4, 59.6], 1.3),
+    slip: from([30.05, 59.95], [30.0, 61.8], 1.15),
+    slate: from([31.2, 60.3], [31.5, 61.9], 1.7),
+    scales: from([30.35, 57.0], [30.2, 55.4], 1.35),
+    ledgers: from([32.1, 56.5], [33.6, 55.1], 1.4),
+    south: from([29.2, 57.3], [32.4, 61.6], 1.3),
+    'from-back': from([31.5, 60.2], [27.2, 57.8], 1.6),
+    'from-corner': from([28.0, 55.6], [33.0, 60.4], 1.7),
+    'from-door-side': from([28.0, 61.0], [33.0, 57.0], 1.8),
+    up: from([30.2, 58.4], [33.2, 58.4], 6.0),
+    floor: from([28.2, 57.2], [30.2, 58.8], 0.1),
+  },
+  shrine: {
+    piazza: from([12.6, 70.4], [16, 88], 3.0),
+    'piazza-near': from([16, 81.9], [16, 90], 2.6),
+    front: from([16, 86.6], [16, 92], 2.0),
+    doorway: from([16, 89.5], [16, 94.4], 2.15),
+    tree: from([15.1, 92.55], [15.9, 94.6], 2.3),
+    crown: from([14.35, 92.35], [16.1, 94.6], 3.0),
+    'tree-near': from([16.9, 93.2], [17.1, 94.6], 2.75),
+    threads: from([16.5, 92.75], [16.1, 93.9], 0.95),
+    flame: from([14.75, 90.9], [16, 91.75], 1.0),
+    lens: from([18.1, 92.1], [19.35, 92.1], 1.15),
+    map: from([17.85, 92.1], [19.6, 92.1], 1.6),
+    west: from([15.6, 92.9], [12.5, 91.7], 1.45),
+    faces: from([13.75, 92.1], [12.5, 92.1], 1.55),
+    blank: from([18.0, 93.2], [19.4, 93.45], 1.5),
+    'from-back': from([17.9, 93.2], [15.0, 89.4], 1.7),
+    'from-corner': from([13.4, 93.3], [18.6, 90.2], 1.6),
+    'from-door-side': from([13.4, 90.1], [17.6, 94.2], 2.0),
+    up: from([15.0, 90.4], [16.3, 93.6], 6.2),
+    floor: from([13.4, 90.2], [16.4, 92.2], 0.1),
+  },
+};
+const PUT = ({ at, look, y }) => {
+  const g = window.__village.ground;
+  const [dx, dz] = [look[0] - at[0], look[1] - at[1]];
+  window.__walk.debug().run({ from: { x: at[0], z: at[1], level: 'town', stair: false, pitch: Math.atan2(g.height(...look) + y - g.height(...at) - 1.6, Math.hypot(dx, dz)) }, yaw: Math.atan2(-dx, -dz), held: [], dt: 0, frames: 0 });
+};
+
+mkdirSync(out, { recursive: true });
+const own = flag('at')?.split(',').map(Number);
+const shots = own ? { [flag('name', 'at')]: from([own[0], own[1]], [own[2], own[3]], own[4]) } : STANDS[id];
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: GPU });
+let bad = 0;
+try {
+  for (const mode of MODES) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+    const errors = [];
+    page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript((theme) => localStorage.setItem('display-mode', theme), mode === 'day' ? 'office-hours' : 'after-hours');
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('html[data-world="live"]', { timeout: 240000 });
+    await page.locator('.walk-enter').click();
+    await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 240000 });
+    if (!args.includes('--soon')) await page.evaluate(() => window.__village.settled());
+    if (!args.includes('--hud')) await page.addStyleTag({ content: '.nav, .walk-hud, .walk-shade { display: none !important; }' });
+    for (const [name, s] of Object.entries(shots)) {
+      if ((only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
+      await page.evaluate(PUT, s);
+      if (!args.includes('--before')) await page.waitForFunction((which) => { const i = window.__village.probe().interiors?.[which]; return !i || i.state === 'open' || (i.state === 'far' && i.far > 14) || (i.state === 'shut' && i.far > 12); }, id, { timeout: 120000 });
+      for (const w of flag('work')?.split(',') ?? s.work ?? []) await page.evaluate((k) => window.__world.inspect().annex.village.indoors.press(k), w);
+      await page.waitForTimeout(Number(flag('wait')) || (s.wait ?? 2200));
+      const seen = await page.evaluate(() => window.__world.stats());
+      const file = name + '-' + mode + '.png';
+      await page.screenshot({ path: path.join(out, file), timeout: 180000 });
+      console.log(file.padEnd(36) + String(seen.calls).padStart(5) + ' draw calls ' + String(seen.triangles).padStart(8) + ' triangles');
+    }
+    if (errors.length) {
+      bad += 1;
+      console.log('console: ' + errors.slice(0, 6).join(' | ').slice(0, 2500));
+    }
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}
+console.log('frames in ' + out);
+if (bad) process.exitCode = 1;

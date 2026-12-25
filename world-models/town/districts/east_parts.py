@@ -4,9 +4,9 @@ import math
 import numpy as np
 
 import flora
-import parts
 import sculpt
 import tkit
+from polish.east import kit
 from tkit import scatter
 
 _made = {}
@@ -28,17 +28,10 @@ def coarse(level, fn):
 
 
 def lanterns(m, at, watts=130.0, pool=0.0):
-    """parts.lantern() hung at each matrix: iron and glass in both registers, its light after hours. pool: the light it lays on the ground
+    """A lantern hung at each matrix, no two neighbours of one kind: glass by day, lit after hours. pool: the light it lays on the ground
     under it, from nearer the ground than it hangs."""
-    one = once('lantern', lambda: tkit.Model('lantern'))
-    if not one.parts:
-        parts.lantern(one, tkit.shift(0, 0, 0), 'shell', 0)
-    for (_, mat), geos in one.parts.items():
-        m.add(mat, scatter(tkit.merge(geos), at))
-    for M in at:
-        m.light((M @ [0, -0.33, 0, 1.0])[:3], 'lit-lamp', watts, 0.1, 'night')
-        if pool:
-            m.light((M @ [0, -1.35, 0, 1.0])[:3], 'lit-window', pool, 0.1, 'night')
+    for k, M in enumerate(at):
+        kit.lantern(m, M, watts, (k + tkit.h(m.name, 4)) % 4, pool)
 
 
 def leaves():

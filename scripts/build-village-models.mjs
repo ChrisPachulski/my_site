@@ -39,9 +39,9 @@ const NAMES = Object.values(FILES).flatMap(([name, , more = []]) => [name, ...mo
 // What a visitor fetches is the wire: the shell, a register's dressing and the backdrop. drawn counts a laid
 // piece every time it is laid, in one register.
 const BUDGET = {
-  wire: { day: 2034 * 1024, night: 2108 * 1024 }, maps: 300 * 1000, drawn: 717000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened
-  districts: { south: { wire: 1050 * 1024, drawn: 522000 }, east: { wire: 850 * 1024, drawn: 415000 }, west: { wire: 825 * 1024, drawn: 421000 } },      // a register's. Each district's drawn is mostly small things laid many times (leaves, grass, tiles, wattle, seats): cheap to fetch, but a visitor's machine writes each of them out (batch.js lays()) and keeps it. A frame draws a part of them (bundle.js)
-  town: { wire: 6000 * 1000 },
+  wire: { day: 2790 * 1024, night: 2740 * 1024 }, maps: 300 * 1000, drawn: 1340000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened and two fifths of the forecourt's own files more, for what stands there to be made from arm's reach
+  districts: { south: { wire: 1420 * 1024, drawn: 1040000 }, east: { wire: 1165 * 1024, drawn: 710000 }, west: { wire: 1155 * 1024, drawn: 1125000 } },      // a register's. Each district's drawn is mostly small things laid many times (leaves, grass, tiles, wattle, seats): cheap to fetch, but a visitor's machine writes each of them out (batch.js lays()) and keeps it. A frame draws a part of them (bundle.js)
+  town: { wire: 6650 * 1000 },
 };
 const MAPS = path.join(ROOT, 'src', 'world', 'village', 'detail.webp');   // world-models/town/detail_maps.py makes it
 const PAINTED = /^(stone|lit|paint|glow)-[a-z][a-zA-Z0-9-]*$/;
@@ -130,7 +130,7 @@ for (const name of NAMES) {
   console.log(name + ': ' + got[key].drawn + ' triangles drawn, ' + (statSync(file).size / 1024).toFixed(0) + ' kB, ' + (got[key].wire / 1024).toFixed(0) + ' kB gzipped');
   for (const p of got[key].problems) { failed += 1; console.log('FAILED: ' + name + ': ' + p); }
 }
-for (const f of readdirSync(OUT)) if (!NAMES.some((name) => name + '.glb' === f)) { failed += 1; console.log('FAILED: ' + f + ' is nobody\'s: a visitor would never fetch it, and a build would still ship it'); }
+for (const { name: f } of readdirSync(OUT, { withFileTypes: true }).filter((e) => !e.isDirectory())) if (!NAMES.some((name) => name + '.glb' === f)) { failed += 1; console.log('FAILED: ' + f + ' is nobody\'s: a visitor would never fetch it, and a build would still ship it'); }
 const maps = existsSync(MAPS) ? gzipSync(readFileSync(MAPS), { level: 9 }).length : Infinity;
 console.log('detail maps: ' + (maps / 1024).toFixed(0) + ' kB gzipped of ' + (BUDGET.maps / 1024).toFixed(0));
 if (maps > BUDGET.maps) { failed += 1; console.log('FAILED: the detail maps are missing or over their bytes'); }

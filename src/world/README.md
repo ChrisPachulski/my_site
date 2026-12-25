@@ -207,6 +207,11 @@ one exception is the halo breath: the wall's violet slot and, by night, the card
 colour-only sine with a 7 s period, drawn at 10 fps while the tab is visible and the canvas is
 on screen.
 
+A page nobody has touched for a minute sleeps (`SLEEP_S` in `engine.js`; 0 turns it off): no
+pointer, key, wheel, scroll or window focus, and no step in walk mode. The breath, the town's people
+and its water stop where they are and nothing is drawn; the next touch sets them going from that
+point (`engine.asleep()`, `engine.slept()`), so nothing jumps.
+
 ## The station contract
 
 A station is a module in `src/world/stations/` that exports:
@@ -751,6 +756,16 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
 | `standins.js` | Plain things of the right size for a file that does not load, and for a district that is not in yet. |
 
+**The insides.** The smithy, the tavern, the assay room, the shrine and the counting house are walked into: `interiors/` has them, and `world-models/town/interiors/README.md` is how another is made.
+`interiors/index.js` is the one file of it that comes with the town, a gate that knows where the doors are. Within 14 m of one (the middle of the piazza is
+26.6 m off; at a walk of 9 m/s that is 1.6 s) it imports `inside.js` and fetches the room's one file for the register on screen; the leaves swing at 12 m, once the room is there, and shut
+behind a visitor 15 m off. Someone who stays further away pays for the gate and two door leaves. The light is baked into the file in three parts, one a source, which the site turns up
+and down; there is one material and no lamp. Inside, with no door or window in the view, the town is not drawn, and with one it is cut to what shows through it.
+Its things are worked before they are read: `verb()` in `interiors/<id>.js` answers `work` until one is done, `read` after, if it has a post. The HUD
+puts the thing's own word for it by the F key (`verb` in `interiors/plan.js`: strike, pour, turn), or Work.
+Its programs are made while its file is on the way: `engine.js` gives the annex `ctx.prime(root)`, which has them compiled off the thread and draws a dot with each, first over one bare corner in
+the room's material, then over all that came. Before that, the frame that first showed an inside held a first visit's page for a third of a second; `node scripts/measure-interior.mjs` times it.
+
 **Into the room and out of it.** `engine.annex(make)` has the village built into the register on screen, and
 into each one built after it while walk mode is on, so a register switch, by the wipe or the crossfade, carries it as it
 carries the room. `engine.annex(null)` on leaving: registers built for the page go without. A register that has one
@@ -792,23 +807,29 @@ models are. `village.settled()` resolves once all are in. A piece in the forecou
 `<group>@<id>`: it takes that district's light once it is in. Each district has its own shadow map, lamps and lamp grid; the pool lights stay on
 the forecourt, so a district's lamps are drawn by the shader alone.
 
-**The west, along the wall.** Four parts, all in `districts/west.js` and `world-models/town/districts/west.py`; `west_things.py` beside it makes the things,
+**The west, along the wall.** Four parts, all in `districts/west.js` and `world-models/town/districts/west.py`; `world-models/town/polish/west/` makes the things,
 `west_cast.py` whoever is there:
 
 - the fold: its keeper, seven ewes and two dachshund pups; after hours a goat, hatchlings in nests of twigs, one on the bales by the way in, and a nest of eggs where the pups' basket is by day.
   A hay barn behind it;
 - the builders' yard behind the rotunda: a crane whose wheel somebody walks, a scaffold, the masons' lodge, a cart packed with a whole kit, a board of rows and columns;
 - behind the taverns: washing on two lines, crates and a bundle, a well, a coop, wood and wine jars by the back doors, kitchen beds, olives coming in, a walled plot of vines;
-- the wall: four towers with a guard post on each, open to the walk, fire baskets and lamps, a rail on the town's side. A brick arcade runs along its inner face (`civic.py`).
+- the wall: four towers with a guard post on each, open to the walk, fire baskets and lamps, a rail on the town's side. A brick arcade runs along its inner face (`civic.py`), and
+  some of its arches have something in them: two wall fountains, four shrines, climbers, seats, cart wheels;
+- the back of the rotunda: `polish/west/rotunda.py` hangs aedicules, windows, garlands and creepers on the drum that `civic.py` makes for the piazza's file.
 
-Nine posts are kept here, and `tests/unit/village-west.test.mjs` names them. Four rules, each learnt from a check:
+Nine posts are kept here, and `tests/unit/village-west.test.mjs` names them. Five rules, each learnt from a check:
 
 - the spots are written twice, in `west.js` and `west.py`, and must agree;
 - people come before the flock in `cast`: the shader gives only the first ten bodies a shadow. The flock's shadow is a body hidden in each fleece (`flock_shade()`);
 - `figures.js` moves bones by a person's names, so a ewe's neck is called `spine` and a hatchling's wings `upperarm`, `forearm` and `hand`;
-- 56 lamps are the most a district may show, its neighbours' within reach included. The west has 41 of its own after hours.
+- 56 lamps are the most a district may show, its neighbours' within reach included. The west has 54 of its own after hours: another there takes one away;
+- what stands against the wall or by a tower's door is in `polish/west/wall.py` (`SPRINGS`, `SHRINES`, `WHEELS`, `SEATS`) and again in `west.js` (`FOOT`, `POSTED`);
+- a bush stops a visitor by its stems, and `check-village.mjs` finds one that does not: those of the open ground are in `ground.py` (`SHRUBS`) and those at the drum's foot in
+  `rotunda.py` (`foot()`), and again in `west.js` (`SHRUBS`, `PLANTED`).
 
-The files are within 2 kB of the 800 kB a register that the builder allows. The three trees' leaves are 110 kB of it and come from `flora.py`.
+`polish/west/thrift.py` rounds and thins what is made before it is packed. The files are 625 kB for both
+registers and 381 (day) or 384 (night) kB gzipped, at the most the west was given. The three trees' leaves are 60 kB of it and come from `flora.py`.
 
 **The east** (`districts/east.js`). Three places: the odeon (its building is `odeon()` in `places.py`), the water side, where the aqueduct
 (`civic.py`) is tapped into a tank with four lions, a trough, a gutter and two clocks, and the yards behind the smithy, the counting house and
@@ -816,24 +837,35 @@ the bakery. What stands there besides is in files beside `east.py`:
 
 | | |
 |---|---|
-| `east_stage.py` | on and round the odeon: masks and altars in the stage front, statues, the painted scene, cushions, masts, the players' store against its back |
-| `east_water.py` | the tank and its fall, the plumber's pipes, the gutter, the sundial and water clock with its own little channel |
-| `east_yards.py` | the flagged way, wood and coal, the kitchen garden, washing, the masons' scaffold, climbers, grass and bushes |
+| `east_stage.py` | the masks' and the muse's carving, and the list of what stands round the odeon |
+| `east_water.py` | the tank, its trough and gutter, the plumber's pipes |
+| `east_yards.py` | the ground, the yards' order, where the flagged way and its posts run |
 | `east_cast.py` | the five who are met, by day and after hours. `SPOTS` there and `cast` in `east.js` hold the same places: change both |
-| `east_parts.py` | what those share: a piece made once and laid many times (`once`), a bush, a drift of grass, a lantern |
+| `east_parts.py` | a piece made once and laid many times (`once`), a bush, a drift of grass |
+| `polish/east/` | what a visitor walks up to, a file a place: `odeon` (floor, stage, front), `scene` (the painted wall and what is on the boards), `seats`, `store` (the players' store and door), `clock`, `water` (lions, jets, lead, moss), `piers`, `way`, `yards`, `garden`, `backs` (the houses' long wall), `masons`, `green` (bushes), `far`; `kit` is what they share |
 
-The district is close to its 800 kB a register: a thing used three times or more goes through `scatter`, which stores it once. Those on the seats
+The district's bytes are its limit. `own()` in `east.py` passes everything it made through `polish/east/kit.py`: `spared()` thins round shapes to what their size is
+worth (`fine()` keeps a carving that is looked in the face), rounds bevels by their normals (`eased()`: a bevelled block is 24 vertices, and was 96), puts what is
+the same by day and at night in the shell, and makes small, seldom laid shapes in place, and lays every small box as one shared box (`crated()`); `unhidden()` drops what the ground or a wall hides; `on_lattice()` puts single things on
+a grid of two millimetres, which gzip packs better. A new maker needs none of this itself. `square.facing()` turns a face by its first three corners, so a sheet of more, hollow there, can come out face down and unseen: look at it from above. Those on the seats
 sit on the second row with their feet on the first: `seated()` in `east_cast.py` bends the legs for the 0.42 m between rows. Why each post
 is where it is stands beside its line in `posts`.
 
-**The south.** `south.js` says who and what is met there, and which post each opens. Its models come from three files beside
-`districts/south.py`: `south_street.py` (what is set out along the street, the toll, the dovecote's fittings, the notices on the garden's wall),
-`south_garden.py` (all that grows, the pool, the niche, the mushrooms after hours) and `south_people.py` (six people and a sleeper a register). The boards
-keep the planting `places.py` gives the garden; the site has this one. What to know before changing it:
-- The bytes are the limit, 1,000 kB a register, and the GLB's own index is a tenth of them: a piece laid is about 190 bytes before it has any
+**The south.** `south.js` says who and what is met there, and which post each opens. Its models come from `world-models/town/polish/south/`, the
+street's own makers: `houses.py` (the four houses, their shops, doors, signs and what climbs them), `wares.py` (the card seller, the urn, the draper, the news, the
+notices, crates and baskets, the road, and the street's mouth), `gate.py` (the gate and its watch, the toll, the dovecote that is the post) and `garden.py`. Beside
+`districts/south.py`, `south_street.py` and `south_garden.py` still make what those do not name in their `GONE`, and `south_people.py` makes six people and a sleeper a
+register. The boards keep the planting `places.py` gives the garden; the site has this one. What to know before changing it:
+- It may show 56 lamps after hours (`LAMP_ROOM`, `material.js`), counted once those near each other are one (`together()`), and 24 to a cell of its grid: past either the last on
+  the list go dark, the second without a word. `SPENT` in `polish/south/__init__.py` lists the kit's lamps it does without. The
+  piazza takes a neighbour's lamp only from north of z 92 (`FORECOURT.lamps`, `index.js`), so the posts behind the library and the shrine light the ground and what the
+  south has growing there, and not those two walls.
+- Nothing solid may stand north of z 90: a district's solids end at its bounds (`tests/unit/village.test.mjs`).
+- Its footways, road and beds take their contact shade from a foot map of their own (`STREET`, `batch.js`), as the piazza's paving does from `FOOT`.
+- The bytes are the limit, 1,300 kB a register, and the GLB's own index is a tenth of them: a piece laid is about 190 bytes before it has any
   shape. So a climber's flowers are laid in tufts (`tufts()`), roofs in runs of four with a tone for each (`courses()` in `buildings.py`), and a street's windows,
   shutters and posts are one of each (`keep()`). These hold for the four houses named in `STREET` there and no others.
-- Its figures are made at a fifth of the triangles their parts ask for (`SHARE`), where the forecourt's have 0.37. A thin shell (a veil, a hat) needs a coarser
+- What is sculpted of its figures is made at a fifth of the triangles its parts ask for (`SHARE`), where the forecourt's have 0.37; what is laid goes by `people.RICH`. A thin shell (a veil, a hat) needs a coarser
   step to thin at all; a small part that comes apart is made at the forecourt's share (`bib()`), and heads at more than bodies (`fine()`).
 - What climbs is one card a sprig (`sprigs()`), and so is grass: the shader finds its way over a cut-out card by the size of the piece it is in, so two cards
   merged into one piece come out as smears.
@@ -929,13 +961,22 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
   ribbon whose pattern is told by when a drop left the lip, so it stretches as it falls; a lion's spout is a thin tube, clear in its middle and bright at its rim;
 - the fountain's light is kept in by its basin's wall (`vlOver()`, `material.js`): lamps have no shadows, and it lit the lions' faces through the stone;
 - plaster comes off in plates, the finish coat before the rough one, and a coin's face is struck by `bronze` on any piece as small as one;
-- figures (`VL_PARTS`) keep the plain finishes they had, and have none of `finish.js`'s variables.
+- what stands on the piazza is seen from above once as the models come in, and the feet of it are a small map (`footing()`, `batch.js`, 768 dots a side, made in the browser and not fetched)
+  that the paving takes a soft dark line from: a slab has no corners under a jar's foot to carry the shade itself;
+- glaze, glass, bronze and copper answer to where they are looked at from with a bright window of sky and an edge; a phial (`phial`) is glass with a liquid standing level in it, which after hours is
+  its own light; painted wood is worn to the timber along its edges, so a small thing with much edge (a book's cover) is given cloth or leather and not `stone-paint-*`;
+- by day the shaded side has the light that comes back off the paving, warm and most at the foot (`vlShaded()`, `material.js`), and a shop is lit through its arch. After hours a front is dark and blue between its
+  lanterns, darker under what juts over it, and dims toward the eaves; a lantern's pool is soon spent (`vlHearth()`), and a fire lights nothing more hard by it than a pace off;
+- figures (`VL_PARTS`) have none of `finish.js`'s variables: `figures.js` gives them their own (`GRAIN`: fur, cloth, leather, scale) and draws a person's brows, lashes, lips and stubble on
+  the skin (`fgFace()`), where the figure's file says (`face`; `world-models/town/README.md`, "People and creatures, met at a metre").
 
 The small modelled things (goods in the shops, shrines, climbers, lamps on strings, the porch's carving, the lions and the water) are `world-models/town/detail.py`.
 It also takes the place of three of the boards' generators, for the forecourt alone: a shop's counter and shelves, the money-changer's table and the fountain.
+What a visitor walks up to in the forecourt is made again by `world-models/town/polish/`, from arm's reach (see Models).
 
 **Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
-second at rest; none while the tab is hidden. Inside with the door out of the frame, only the breath draws.
+second at rest; none while the tab is hidden, or once the page sleeps (The document camera, above). Inside with the door out of the frame, only the breath draws.
+What the centre of the view is on is a ray through the whole room: it is asked with every frame while the visitor moves and for 0.7 s after, and four times a second at rest (`PICK_REST_MS`, `walk.js`).
 
 **People and things.** Aim at one of the cast within 7 m ("Ask"), or at a thing ("Read": the tables, the forge, the oven, the stalls, the
 library, the fountain, the benches, the braziers and the rest of `THINGS`; a few can be read from further off, the eagle and the dragon on the roof from across the piazza).
@@ -952,13 +993,17 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - `town-shell.glb`, `town-day.glb`, `town-night.glb`, from `world-models/town/export_site.py`: masonry, trees and the ground, which never change, and each
   register's dressing, lamps and occupants, all at the storyboard's level of detail. The figures are sculpted (`people.py`, `heads.py`, `companions.py`, on `sculpt.py`), and
   `export_site.py -- --cast` makes them again alone, leaving the rest of the file as it was. A visitor fetches the shell and the register on screen; the other register's file comes when it is first built.
+  What stands in the forecourt is made by `world-models/town/polish/`, one file per kind of thing (the shop fronts, the walls, the market, the trades,
+  the fountain and jars, the figures, the Workshop's outside, the library's porch, the beds), which take the shared kit's place there and nowhere else.
 - `<id>-shell.glb`, `<id>-day.glb`, `<id>-night.glb`: the same for each other district, by the same script's `--district <id>`.
 - `backdrop.glb`, from `world-models/village/arch/backdrop.py`: the near hills, and the plain walls, houses and aqueduct that stand until the districts are in. The hills stay within 300 m of the
   piazza: the mountains stand past them (`distance.js`), and past those the room's stars.
 
 The format is at the top of `export_site.py`. In short: a piece laid three times or more is in the file once with a list of where it stands;
-positions are 16 bit and normals 8; an index list is stored as steps, which gzip packs to a third, so another viewer shows these files
-scrambled. `COLOR_0` holds the crevice shade, how much sky the spot sees, the piece's own tone, and a fourth number: a figure's bone, the way a board's grain runs, or
+positions are 16 bit and normals 8; an index list is stored as steps, which gzip packs to a third, and in a file whose scene says `planes` every list
+is stored column by column, points and normals as steps too, a quarter less again: `batch.js` `unstep()` turns it all back, and another viewer shows these files
+scrambled. The south's files go further (`world-models/town/README.md`, "The south's own makers"): they hold no corner's way of facing, and each point as how far it
+is from where its neighbours foretell it. `foretold()` and `creased()` in `batch.js` put both back, for a mesh whose extras say `foretold`. `COLOR_0` holds the crevice shade, how much sky the spot sees, the piece's own tone, and a fourth number: a figure's bone, the way a board's grain runs, or
 which corner of which card a leaf is.
 A build gzips them beside the room's (`vite.config.js`), and the head guess does not preload them.
 
@@ -966,20 +1011,26 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
 - `node scripts/check-village.mjs`: both registers, 99 checks each: what a page load asks for, the walk out by keys and back,
   what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving;
   how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
-- `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
+- `node scripts/check-interior.mjs`: the insides, both registers: nothing fetched before a visitor is near, in and out by keys, the floor flooded from the door, every thing worked, its post opened, and the phone. `node scripts/measure-interior.mjs --id smithy`: what the walk in holds up, on a first visit. `node scripts/shoot-interior.mjs <dir>` photographs them.
+- `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's, `--forecourt` for every place of the forecourt from arm's reach) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
+- `node scripts/shoot-figures.mjs <dir>`: every person and creature of the town from the same written spots: its face from a metre at its own eye height, from half round, its hands, the whole of it, and from where it is
+  first seen. For a before and an after side by side; `--only`, `--shots`, `--mode` and `--models <dir>` narrow it.
+- `node scripts/measure-walk.mjs <url>`: what the walk costs, on a dev server, a build or the live page: the start and what holds the page's
+  thread in it (`--cold`: as on a first visit), frames and processor time at rest at four stands and over a fixed walk; `--other <url>` measures a second build in turn with the first.
+- `node scripts/compare-walk.mjs <before> <after> <dir>`: ten stands of two dev servers laid over each other by pixels, with the clock held.
 - `tests/unit/village-east.test.mjs`: that each of the east's posts has its thing or figure, and that the built files hold everybody, in node.
-- `tests/unit/village-bundle.test.mjs`: that a bundle holds every triangle once, that a frame draws what is in the view and nothing behind a house, and that every finish has a program, in node.
+- `tests/unit/village-bundle.test.mjs`: that a bundle holds every triangle once, that a frame draws what is in the view and nothing behind a house, that every finish has a program, and that a list stored in columns and steps comes back as it was, in node.
 - `tests/unit/village.test.mjs`: the ground and the companion, that the models' figures stand where the plan has them, and that every figure and thing has a post, in node.
 
-Measured on the dev server, 2026-12-23, at 2576 x 1079, from `look-back`: 108 draw calls and 638,884 triangles by day, 98 and
-627,219 after hours, the room in the doorway included. Every stand is to stay under 160 calls and 800,000 triangles; the most are 157 (`from-card` by day, nearly all of them the room's) and
-791,539 (`wall-walk` after hours, the whole town in one view). On an M4 Pro the ten dearest stands take 20 to 34 ms a frame at that size, 0.42 to 0.61 of what they did before the bundles.
-Laying them out has its price: the districts are in 3.5 s after walk mode is entered, where they were in 1.4, and the page holds about 100 MB more.
+Measured on the dev server, 2026-12-24, at 2576 x 1079, from `look-back`: 129 draw calls and 895,125 triangles by day, 121 and
+887,668 after hours, the room in the doorway included. Every stand was to stay under 160 calls and 800,000 triangles; since the forecourt was made again from arm's reach three are over: `look-back` in both registers,
+`wall-walk` after hours (944,730, the whole town in one view) and, by its calls, `porch-front` by day (168, nearly all of them the room's). On an M4 Pro the ten dearest stands take 20 to 34 ms a frame at that size, 0.42 to 0.61 of what they did before the bundles.
+Laying them out has its price: on 2026-12-23 the districts were in 3.5 s after walk mode was entered, where they were in 1.4, and the page holds about 100 MB more.
 The whole town's still geometry is 36 meshes by day and 35 by night. Gzipped, entering by
-day fetches 1,975 kB and after hours 2,041 kB (271 kB of either is `detail.webp`); the other three districts, after it, 2,675 and 2,642 kB. The
-builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh no more than it did before the town was opened, and draw 717,000 triangles
-(716,507 by day, 681,972 after hours). The panoramas of The distance are memory on the card and not bytes fetched: 8192 x 640 and, by day, 4096 x 1024, four bytes a pixel.
+day fetches 2,614 kB and after hours 2,557 kB (271 kB of either is `detail.webp`); the other three districts, after it, 2,675 and 2,642 kB. The
+builder's limits are at the top of `scripts/build-village-models.mjs`: the first entry may weigh what it did before the town was opened and two fifths of the forecourt's own files more, and draw 1,300,000 triangles
+(1,289,892 by day, 1,271,698 after hours; a frame draws a part of them). The panoramas of The distance are memory on the card and not bytes fetched: 8192 x 640 and, by day, 4096 x 1024, four bytes a pixel.
 
 ## Stone, floor and light
 
@@ -1139,16 +1190,29 @@ until `HOLD_MS` (10 s) after they last did, the other register is built or kept 
 room's memory more. Counted with `renderer.info.memory.textures` on the dev server: 160 textures
 at night, 303 while the day register is held, 160 again 11.5 s after the pointer left; 144 by day.
 
-How a register is made ready before it is shown (`warm()` in `engine.js`), in slices of about
-`SLICE_MS` (10 ms) between the page's frames, at idle times when built ahead:
-- its programs compiled for the screen, station by station;
-- each program's first use, a few at a time: its link status and uniforms read back, which waits
-  for the GPU process to finish compiling it (this was the switch's long stall);
+**Programs, ahead of their first use.** three makes a material's program when it is first drawn and
+reads it back in the same step, so the page waits out every compile in turn. `buildRoomNow()` asks for
+all of them together before anything is drawn (`ask()`: the screen's, the shadow maps', the glow's, the
+contact picture's, the card alone as `mirror.js` draws it), waits off the thread until the browser says
+they are done, and only then reads each one (`made()`). A program is told from another by more than
+its material: the number of lights in the scene, whether it draws to the screen, the fog, what its
+geometry carries. One asked for with any of these different is made for nothing, and the real one
+stalls as before. After a change to what is drawn, a first visit shows it:
+`node scripts/measure-walk.mjs <url> --start --cold --profile <dir>` with `onFirstUse` near the top.
+The environment's four (`lights.js`) and three small ones of the town's are still made one by one.
+A program that is made still has the card's own code to come, at the first draw with it, and that holds
+up every picture of the page: `primed()` draws a dot with each before the first frame, as soon as its
+program is there, and waits for the card between them; for the town, before it is shown.
+
+How a register is made ready before it is shown (`warm()` in `engine.js`), the first as well as one for a
+switch, in slices of about `SLICE_MS` (10 ms) between the page's frames, at idle times when built ahead:
+- its programs compiled for the screen, station by station (made already, above);
+- each program's link status and uniforms read back;
 - its textures uploaded;
 - one frame drawn to the screen for its shadow maps and glow, with the register on screen drawn over
   it in the same task. Drawn to a render target instead, three would compile every material a
   second time, for the target's tone mapping and colour space, and leave the screen's programs to
-  the switch's first frame.
+  the switch's first frame. The first register skips this step: nothing is on the screen yet.
 
 **Kept programs.** three frees a program once the last material using it is disposed. A freed
 register's materials are therefore kept, undisposed and without their textures, one set per mode,
@@ -1175,5 +1239,5 @@ on the switch first and five without:
 - The page's own click task (React and the theme's style recalculation) is 21 to 26 ms.
 - With a GPU shader cache that has never seen these shaders (a new browser profile on a machine
   that has not compiled them), the first switch to each register on master blocked for 5.8 to
-  7.2 s, nearly all of it waiting in `getProgramInfoLog`. Not measured since the change: the cache
-  could not be made cold again. That wait now falls in slices of one program each.
+  7.2 s, nearly all of it waiting in `getProgramInfoLog`. Not measured since the change.
+  `measure-walk.mjs --cold` makes every shader one the system has never seen, for any url.

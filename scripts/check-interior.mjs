@@ -1,0 +1,267 @@
+// The insides a visitor walks into (src/world/village/interiors/), driven in a headless browser against a running dev server, in both registers:
+//
+//   - the models' plan of a room and its paints are the site's (world-models/town/interiors/rooms.py, paints.py)
+//   - nothing of an inside is fetched, and none of it is built, while the visitor is on the piazza further off than its plan's near
+//   - by keys alone: from the piazza through the door, over the floor, and out again
+//   - every open spot of its floor is flooded from the door at the walk's own clearance: at most 2 percent of it may be out of reach
+//   - its walls and what stands in it stop a visitor who runs at them
+//     (by the plan's way, where something stands before the door)
+//   - every thing in it can be stood before and aimed at, says what it does, does it (something moves or lights), and opens its post if it has one
+//   - nothing in it is asked through its walls, from in or out
+//   - inside with no opening in the view, nothing of the town is drawn; through the door it is
+//   - its files are inside their budget, and the phone's page asks for none of this
+//
+//   node scripts/check-interior.mjs [--url http://localhost:5261/] [--mode day|night] [--id smithy]
+//
+// Prints a line a check, and exits 1 when one fails. CHROMIUM_PATH names the browser; without it Playwright's own is used.
+import { chromium } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import process from 'node:process';
+import { CATALOG } from '../src/lib/catalog.js';
+import { PAINTS } from '../src/world/village/interiors/paints.js';
+import { INTERIORS, toDoor } from '../src/world/village/interiors/plan.js';
+
+const args = process.argv.slice(2);
+const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
+const url = flag('url', 'http://localhost:5261/');
+const MODES = flag('mode') ? [flag('mode')] : ['day', 'night'];
+const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'];
+const CLEAR = 0.305;                                                  // walk.js
+const OUT_OF_REACH = 0.02;
+let failed = 0;
+let ran = 0;
+function check(name, ok, detail = '') {
+  ran += 1;
+  if (!ok) failed += 1;
+  console.log((ok ? 'ok    ' : 'FAILED ') + name + (detail === '' ? '' : ': ' + detail));
+}
+const of = (r) => (/interiors\/(?!index\.js|plan\.js)[^?]*|\.room/.test(r));
+
+const PUT = ({ at, look, y = 1.6 }) => {
+  const [dx, dz] = [look[0] - at[0], look[1] - at[1]];
+  window.__walk.debug().run({ from: { x: at[0], z: at[1], level: 'town', stair: false, pitch: Math.atan2(y - 1.6, Math.hypot(dx, dz)) }, yaw: Math.atan2(-dx, -dz), held: [], dt: 0, frames: 0 });
+};
+const where = (page) => page.evaluate(() => { const s = window.__walk.state(); return [s.x ?? s.at?.x ?? s.pos?.x, s.z ?? s.at?.z ?? s.pos?.z]; });
+// A key held until the visitor is somewhere, or time is up.
+async function hold(page, key, until, ms = 6000) {
+  await page.keyboard.down(key);
+  const began = Date.now();
+  let at = await where(page);
+  while (Date.now() - began < ms && !until(at)) {
+    await page.waitForTimeout(16);
+    at = await where(page);
+  }
+  await page.keyboard.up(key);
+  await page.waitForTimeout(150);
+  return where(page);
+}
+
+// The two halves of each room agree: the models' plan and paints (Python) with the site's.
+const FROM = new URL('../world-models/town/interiors/', import.meta.url);
+const rooms = readFileSync(new URL('rooms.py', FROM), 'utf8');
+for (const { id, room, door, windows } of INTERIORS) {
+  const own = rooms.slice(rooms.indexOf("'" + id + "': {"));
+  const nums = (key) => (new RegExp("'" + key + "': ([^\\n]*)").exec(own)?.[1] ?? '').match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
+  const same = JSON.stringify(nums('room').slice(0, 4)) === JSON.stringify([...room.x, ...room.z]) && ['front', 'inner', 'mid', 'w', 'spring'].every((k) => Number(new RegExp("'" + k + "': (-?[\\d.]+)").exec(own)?.[1]) === door[k]) && JSON.stringify(nums('windows')) === JSON.stringify(windows.flat());
+  check(id + ': plan.js and rooms.py have the same room', same);
+}
+const names = [...readFileSync(new URL('paints.py', FROM), 'utf8').matchAll(/'([a-z]+)': \(/g)].map((m) => m[1]);
+check('paints.js and paints.py name the same paints in the same order', JSON.stringify(names) === JSON.stringify(Object.keys(PAINTS)), names.length + ' and ' + Object.keys(PAINTS).length);
+
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: GPU });
+try {
+  for (const mode of MODES) {
+    for (const plan of INTERIORS.filter((r) => !flag('id') || r.id === flag('id'))) {
+      const say = (name, ok, detail) => check(mode + ' ' + plan.id + ': ' + name, ok, detail);
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+      const asked = [];
+      const errors = [];
+      page.on('request', (r) => asked.push(r.url()));
+      page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text().slice(0, 300)); });
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.addInitScript((theme) => localStorage.setItem('display-mode', theme), mode === 'day' ? 'office-hours' : 'after-hours');
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('html[data-world="live"]', { timeout: 240000 });
+      await page.locator('.walk-enter').click();
+      await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 240000 });
+      await page.evaluate(() => window.__village.settled());
+      await page.waitForFunction((id) => window.__village.probe().interiors[id], plan.id, { timeout: 60000 });      // none answers until the village is the one drawn
+      const state = () => page.evaluate((id) => window.__village.probe().interiors[id], plan.id);
+      const { door, room } = plan;
+      const side = door.out[0] ? 0 : 1;                                // the axis one goes in along
+      const spot = (out, along = door.mid) => { const p = [0, 0]; p[side] = door.front + (door.out[side] < 0 ? -1 : 1) * out; p[1 - side] = along; return p; };
+      const far = spot(plan.near + 1.5);
+      const deep = [(room.x[0] + room.x[1]) / 2, (room.z[0] + room.z[1]) / 2];
+
+      // Nothing of it, from further off than near.
+      await page.evaluate(PUT, { at: far, look: deep });
+      await page.waitForTimeout(1500);
+      const early = asked.filter(of);
+      const was = await state();
+      say('nothing of it is fetched or built ' + (plan.near + 1.5) + ' m from the door', early.length === 0 && was.state === 'far' && was.triangles === 0, early.join(' ') || was.state);
+      say('its shut door stops a visitor', await page.evaluate(([x, z]) => window.__village.ground.still(x, z), spot(-1.5)) < 0);
+
+      // In by keys: W from the piazza, the door opening as they come.
+      await page.locator('canvas').first().hover({ force: true }).catch(() => {});
+      const into = (at) => (at[side] - door.front) * -door.out[side];
+      // Something may stand before the door: then by the places of the plan's way, turned toward the next at each.
+      for (const [i, to] of (plan.way ?? []).slice(1).entries()) {
+        const from = i ? await where(page) : plan.way[0];
+        await page.evaluate(PUT, { at: from, look: to });
+        const gap = (p) => Math.hypot(p[0] - to[0], p[1] - to[1]);
+        let least = Infinity;
+        await hold(page, 'KeyW', (p) => { const d = gap(p); const past = d < 1.5 && d > least; least = Math.min(least, d); return d < 0.7 || past; }, 25000);
+      }
+      if (plan.way) await page.evaluate(PUT, { at: await where(page), look: spot(-3) });
+      // From as far along the door's own line as nothing stands in it: the shrine's altar stands before its steps, and one goes round it.
+      const clear = await page.evaluate(({ spots, enough }) => { let n = 0; while (n + 1 < spots.length && window.__village.ground.still(...spots[n + 1]) >= enough) n += 1; return n; }, { spots: Array.from({ length: Math.round((plan.near + 1.5) * 4) }, (_, i) => spot(1.5 + i / 4)), enough: 0.4 });
+      if (!plan.way && 1.5 + clear / 4 < plan.near) await page.evaluate(PUT, { at: spot(1.5 + clear / 4 - 0.25), look: deep });
+      // Up to the door, and in once it is open. On a loaded machine a visitor is there before the room is, and one who leans on shut leaves at a
+      // slant slides along them to the jamb.
+      await hold(page, 'KeyW', (p) => into(p) > -7, 25000);
+      const late = await page.evaluate((id) => window.__village.probe().interiors[id].open < 0.5, plan.id);
+      await page.waitForFunction((id) => window.__village.probe().interiors[id].open > 0.9, plan.id, { timeout: 30000 }).catch(() => {});
+      let at = await hold(page, 'KeyW', (p) => into(p) > 1.6, 25000);
+      say('W walks in through the door', into(at) > 1.0, 'stopped ' + into(at).toFixed(2) + ' m past the wall' + (late ? ', having waited for the door' : ''));
+      // Another room's file may come too, if the way here passes that near its door, as the smithy's does on the way to the next one along.
+      const got = asked.filter(of).filter((u) => /\.room/.test(u)).map((u) => u.split('/').at(-1).split('?')[0]);
+      const passed = INTERIORS.filter((r) => r.id !== plan.id && toDoor(r, ...far) < r.near + plan.near).map((r) => r.id + '-' + mode + '.room');
+      say('its one file came once, and only this register\'s', got.filter((n) => n === plan.id + '-' + mode + '.room').length === 1 && got.every((n) => n === plan.id + '-' + mode + '.room' || passed.includes(n)) && new Set(got).size === got.length, got.join(' '));
+      const wide = await page.waitForFunction((id) => window.__village.probe().interiors[id].open === 1, plan.id, { timeout: 6000 }).then(() => true, () => false);
+      say('the door stands open while they are in', wide, String((await state()).open));
+
+      // The floor: how much of what is open can be reached from the door.
+      const flood = await page.evaluate(({ x, z, from, clear }) => {
+        const g = window.__village.ground;
+        const step = 0.1;
+        const [nx, nz] = [Math.floor((x[1] - x[0]) / step), Math.floor((z[1] - z[0]) / step)];
+        const open = new Uint8Array(nx * nz);
+        for (let i = 0; i < nx; i += 1) for (let j = 0; j < nz; j += 1) open[j * nx + i] = g.still(x[0] + (i + 0.5) * step, z[0] + (j + 0.5) * step) >= clear ? 1 : 0;
+        const cell = ([px, pz]) => [Math.min(nx - 1, Math.max(0, Math.floor((px - x[0]) / step))), Math.min(nz - 1, Math.max(0, Math.floor((pz - z[0]) / step)))];
+        const todo = [cell(from)];
+        const met = new Uint8Array(nx * nz);
+        let reached = 0;
+        while (todo.length) {
+          const [i, j] = todo.pop();
+          const k = j * nx + i;
+          if (i < 0 || j < 0 || i >= nx || j >= nz || met[k] || !open[k]) continue;
+          met[k] = 1;
+          reached += 1;
+          todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
+        }
+        return { reached, open: open.reduce((a, b) => a + b, 0), all: nx * nz };
+      }, { x: room.x, z: room.z, from: spot(-1.0), clear: CLEAR });
+      say('at most 2 percent of the open floor is out of reach', flood.open > 0 && 1 - flood.reached / flood.open <= OUT_OF_REACH, flood.reached + ' of ' + flood.open + ' spots of 0.1 m reached (' + ((100 * flood.open) / flood.all).toFixed(0) + ' percent of the floor is open)');
+
+      // Walls, and what stands there: run at each from the middle of the floor nearest to it.
+      const held = await page.evaluate(({ room: { x, z }, out_ }) => {
+        const g = window.__village.ground;
+        const out = [];
+        for (const [name, dx, dz] of [['north', 0, -1], ['south', 0, 1], ['east', 1, 0], ['west', -1, 0]]) for (const f of [0.2, 0.5, 0.8]) {
+          const s = g.snap(x[0] + (x[1] - x[0]) * (dx ? 0.5 : f), z[0] + (z[1] - z[0]) * (dz ? 0.5 : f), 0.32);
+          if (!s) continue;
+          // Toward the door a run may go out by it, and it is where it leaves the room that counts, not where it ends in the piazza.
+          const leaves = dx === out_[0] && dz === out_[1];
+          let w = { x: s[0], z: s[1] };
+          for (let k = 0; k < (leaves ? 30 : 1); k += 1) {
+            window.__walk.debug().run({ from: { x: w.x, z: w.z, level: 'town', stair: false, pitch: 0 }, yaw: Math.atan2(-dx, -dz), held: ['KeyW', 'ShiftLeft'], dt: 1 / 60, frames: leaves ? 6 : 90 });
+            w = window.__walk.state();
+            if (w.x < x[0] || w.x > x[1] || w.z < z[0] || w.z > z[1]) break;
+          }
+          out.push([name, w.x ?? w.at?.x ?? w.pos?.x, w.z ?? w.at?.z ?? w.pos?.z, g.still(w.x ?? w.at?.x ?? w.pos?.x, w.z ?? w.at?.z ?? w.pos?.z)]);
+        }
+        return out;
+      }, { room, out_: door.out });
+      const through = held.filter(([, x, z, clear]) => clear < CLEAR - 0.03 || ((x < room.x[0] || x > room.x[1] || z < room.z[0] || z > room.z[1]) && !(Math.abs((side ? x : z) - door.mid) < door.w / 2)));
+      say('its walls and what stands in it stop a run', held.length > 8 && !through.length, held.length + ' runs' + (through.length ? ', through: ' + JSON.stringify(through) : ''));
+
+      // Everything in it answers.
+      for (const t of plan.things) {
+        const stand = await page.evaluate((id) => window.__village.stand(id), t.id);
+        if (!stand) { say(t.id + ' can be stood before', false); continue; }
+        await page.evaluate(({ at: a, look }) => {
+          const g = window.__village.ground;
+          const [dx, dz] = [look.x - a[0], look.z - a[1]];
+          window.__walk.debug().run({ from: { x: a[0], z: a[1], level: 'town', stair: false, pitch: Math.atan2(look.y - g.height(...a) - 1.6, Math.hypot(dx, dz)) }, yaw: Math.atan2(-dx, -dz), held: [], dt: 0, frames: 0 });
+        }, stand);
+        await page.waitForFunction((id) => window.__village.probe().line === id, t.id, { timeout: 8000 }).catch(() => {});      // the aim is read once a frame, and a busy machine's are long
+        await page.waitForTimeout(500);
+        // Where every part of this room is and what its shaders are told, but for the time and where what flies is.
+        const read = () => page.evaluate((id) => {
+          const { annex, scene } = window.__world.inspect();
+          const all = [];
+          const tell = (v) => { if (typeof v === 'number') all.push(v); else if (v?.toArray) all.push(...v.toArray()); else if (Array.isArray(v) || ArrayBuffer.isView(v)) for (const w of v) tell(w); };
+          const met = new Set();
+          scene.getObjectByName('inside-' + id).traverse((o) => {
+            all.push(...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray(), o.visible ? 1 : 0);
+            if (o.isPoints || !o.material?.uniforms || met.has(o.material)) return;
+            met.add(o.material);
+            for (const [name, u] of Object.entries(o.material.uniforms)) if (name !== 'uTime' && !u.value?.isTexture) tell(u.value);
+          });
+          return { all, line: window.__village.probe().line, verb: annex.village.indoors.verb(window.__village.probe().line ?? '') };
+        }, plan.id);
+        // What moves in it before the thing is worked (a flame, what was worked before) is not the thing's: three times as far as each went by itself is taken off.
+        const first = await read();
+        const own = first.all.map(() => 0);
+        for (let i = 0; i < 8; i += 1) { await page.waitForTimeout(120); (await read()).all.forEach((v, k) => { own[k] = Math.max(own[k], Math.abs(v - first.all[k])); }); }
+        const before = await read();
+        await page.keyboard.press('KeyF');
+        let moved = 0;
+        for (let i = 0; i < 14; i += 1) {
+          await page.waitForTimeout(150);
+          const now = await read();
+          now.all.forEach((v, k) => { moved = Math.max(moved, Math.abs(v - before.all[k]) - 3 * own[k]); });
+        }
+        say(t.id + ' is aimed at, and F works it', first.line === t.id && /^work(-[a-z]+)?$/.test(first.verb) && moved > 0.15, 'aimed ' + first.line + ', ' + first.verb + ', moved ' + moved.toFixed(2));
+        if (t.post) {
+          await page.waitForTimeout(600);
+          const then = await read();
+          await page.keyboard.press('KeyF');
+          const opened = await page.waitForFunction((slug) => window.location.pathname.includes(slug) || !!document.querySelector('.article-modal-backdrop'), t.post, { timeout: 15000 }).then(() => true, () => false);
+          const text = await page.evaluate(() => document.querySelector('.article-modal-backdrop')?.textContent.slice(0, 4000) ?? '');
+          const flat = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+          say(t.id + ' then opens ' + t.post, then.verb === 'read' && opened && flat(text).includes(flat(CATALOG.find((p) => p.slug === t.post).title.split(':')[0])), then.verb + ', ' + (opened ? 'open' : 'nothing opened'));
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(900);
+        }
+      }
+
+      // Not through its walls.
+      const across = await page.evaluate(({ from, to }) => {
+        const l = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        const met = window.__village.aim({ x: from[0], y: -0.45 + 1.5, z: from[1] }, { x: (to[0] - from[0]) / l, y: -0.08, z: (to[1] - from[1]) / l });
+        return met?.id ?? null;
+      }, { from: [29.4, 47.6], to: [25.6, 48.6] });
+      if (plan.id === 'smithy') say('the forge outside is not asked through the wall', across !== 'forge', String(across));
+
+      // What is drawn: facing the far wall, and facing the door.
+      const drawn = async (look) => { await page.evaluate(PUT, { at: spot(-3.2), look }); await page.waitForTimeout(500); return page.evaluate(() => { const v = window.__village.probe().visible; return { town: v[0], ...window.__world.stats() }; }); };
+      const inward = await drawn([spot(-9)[0] + 0.01, spot(-9)[1]]);
+      const outward = await drawn(spot(8));
+      say('nothing of the town is drawn with the back to the door, and it is there through it', inward.calls < 40 && inward.triangles < 120000 && outward.triangles > inward.triangles, inward.calls + ' draw calls and ' + inward.triangles + ' triangles; ' + outward.calls + ' and ' + outward.triangles);
+
+      // Out again by keys, backwards from inside.
+      const open = await page.evaluate(([x, z]) => window.__village.ground.snap(x, z, 0.32), spot(-2.6));      // or as near to that as nothing stands
+      await page.evaluate(PUT, { at: open, look: spot(0.5) });
+      await page.waitForTimeout(300);
+      at = await hold(page, 'KeyW', (p) => into(p) < -1.5, 8000);
+      say('W walks out again', into(at) < -0.8, (-into(at)).toFixed(2) + ' m before the wall');
+      await page.evaluate(PUT, { at: spot(plan.near + 4), look: deep });
+      const shut = await page.waitForFunction((id) => window.__village.probe().interiors[id].open === 0, plan.id, { timeout: 15000 }).then(() => true, () => false);
+      say('the door shuts behind them', shut);
+      say('nothing was logged as an error', !errors.length, errors.slice(0, 3).join(' | '));
+      await page.close();
+    }
+  }
+  // A phone.
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const asked = [];
+  phone.on('request', (r) => asked.push(r.url()));
+  await phone.goto(url, { waitUntil: 'load' });
+  await phone.waitForTimeout(4000);
+  check('the phone\'s page asks for none of it', !asked.some((u) => /village\/|\.room/.test(u)), asked.filter((u) => /village\//.test(u)).slice(0, 3).join(' '));
+} finally {
+  await browser.close();
+}
+console.log(failed ? 'FAILED: ' + failed + ' of ' + ran + ' checks' : 'all ' + ran + ' checks pass');
+if (failed) process.exitCode = 1;

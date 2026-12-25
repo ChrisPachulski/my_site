@@ -7,6 +7,9 @@
 # After hours a cat and a boar at cards with a mouse on her toes to see, a badger smith and a mouse on a box
 # at the bellows, a raccoon counting for a fox.
 import math
+import os
+import pickle
+import types
 
 import numpy as np
 
@@ -15,7 +18,7 @@ import companions
 import layout
 import people as P_
 from people import GRIP, IRON, PINCH, TIP, WOOD, Person, held, person
-from tkit import RAD, block, cylinder, geo, join, move, place, tube, turn
+from tkit import RAD, block, cylinder, geo, join, move, place, prism, tube, turn
 
 SEAT = 0.46
 
@@ -83,9 +86,16 @@ def fan(p, side, tilt):
         held(p, side, 'stone-cloth-cream', geo(bm).xf(M), ramp, 'plain', 1.0, at=(-0.050, -0.098, 0.030))
 
 
+HEAD = (0.056, 0.206)                                                 # a hand hammer's face and its head's middle, off where it is held: down, and along the haft
+
+
 def hammer():
-    wood = tube([(0, 0, -0.085), (0, 0, 0.10), (0, 0, 0.245)], [0.0150, 0.0125, 0.0135], 8)
-    head = join(block(-0.030, 0.030, -0.075, 0.062, 0.235, 0.293, bevel=0.007), block(-0.034, 0.034, -0.092, -0.070, 0.231, 0.297, bevel=0.006))
+    """A smith's hand hammer, a kilo and a half: a haft swelling at its end, driven through the head and wedged; the striking face a little round, the
+    other end drawn to a peen."""
+    z = HEAD[1]
+    wood = join(tube([(0, 0, -0.105), (0, 0, -0.080), (0, 0, 0.0), (0, 0, 0.105), (0, 0, z + 0.026)], [0.0130, 0.0158, 0.0138, 0.0108, 0.0122], 10), block(-0.0025, 0.0025, -0.0100, 0.0100, z + 0.022, z + 0.029, bevel=0))
+    peen = prism([(-0.0165, 0.010), (0.0165, 0.010), (0.0050, 0.052), (-0.0050, 0.052)], z - 0.0165, z + 0.0165, 'z')
+    head = join(block(-0.0190, 0.0190, -0.022, 0.018, z - 0.0190, z + 0.0190, bevel=0.005), tube([(0, -HEAD[0], z), (0, -HEAD[0] + 0.003, z), (0, -HEAD[0] + 0.016, z), (0, -0.030, z), (0, -0.018, z)], [0.0160, 0.0190, 0.0195, 0.0160, 0.0165], 12), peen)
     return wood, head
 
 
@@ -149,7 +159,7 @@ def anvil(M):
 def strike(p, M):
     """The hammer up behind the shoulder, and down on the iron."""
     top = anvil(M) + np.array([0, 0.030, 0])
-    face = (0.034, -0.088 - 0.092 / 1.0, 0.004 + 0.264)                 # the hammer's face, off the wrist
+    face = (0.034, -0.088 - HEAD[0], 0.004 + HEAD[1])                   # the hammer's face, off the wrist
     p.act.update({'spine': (17, 12, 0), 'chest': (9, 0, 0)})
     p.pose.update({'spine': (-3, -14, 0), 'chest': (-2, -6, 0), 'head': (10, 10, 0), 'thigh.L': (-15, 0, 4), 'shin.L': (16, 0, 0), 'foot.L': (-1, 6, 0), 'thigh.R': (8, 0, -5), 'shin.R': (4, 0, 0), 'foot.R': (-10, -16, 0)})
     a, x = p.reach('R', p.at('upperarm.R', -0.19, 0.17, 0.10), (0.034, -0.088, 0.004), [((0, 0, 1), (0.05, 0.72, -0.70), 0.8), ((0, -1, 0), (0.1, 0.70, 0.70), 0.3)], start=[-120, 0, -20, -90, 0, 0, 0, 0])
@@ -179,7 +189,7 @@ def tools(p, long):
 def smith(M):
     p = Person('caster', bulk=1.12)
     long = strike(p, M)
-    person(p, ('human', dict(skin='b', hair='black', cut='crop', beard='full', years=41, jaw=1.10, brow=1.2, wide=1.05, look=(0, -10))), {'L': 'grip', 'R': 'grip'}, 'tunic', 'cream', girth=1.26, belly=0.2, leather='leather', sleeves=0.42)
+    person(p, ('human', dict(skin='b', hair='black', cut='shorn', beard='full', years=41, jaw=1.10, brow=1.2, wide=1.05, look=(0, -10))), {'L': 'grip', 'R': 'grip'}, 'tunic', 'cream', girth=1.26, belly=0.2, leather='leather', sleeves=0.42)
     tools(p, long)
     return p
 
@@ -205,7 +215,7 @@ def pump(p, M, first, second, lean, tilt):
 def boy(M):
     p = Person('caster-boy', h=1.3)
     pump(p, M, 0.08, 0.03, 9, 9)
-    person(p, ('human', dict(skin='c', hair='brown', cut='boy', years=11, iris='brown', child=True, nose=0.4, jaw=0.88, brow=0.7, smile=0.6)), {'L': 'relax', 'R': 'grip'}, 'tunic', 'red', girth=0.92, head_size=1.16, hem=0.54)
+    person(p, ('human', dict(skin='c', hair='brown', cut='boy', years=11, iris='brown', child=True, nose=0.32, jaw=0.72, brow=0.5, wide=1.04, smile=0.8)), {'L': 'relax', 'R': 'grip'}, 'tunic', 'red', girth=0.92, head_size=1.16, hem=0.54)
     return p
 
 
@@ -217,7 +227,7 @@ def changer(M):
     aim = [((0, -1, 0), (0.0, -0.82, 0.55), 0.7)]
     both_ends(p, 'R', ((c0, (-PINCH[0], PINCH[1], PINCH[2]), aim), {}), ((c1, (-PINCH[0], PINCH[1], PINCH[2]), aim), {}))
     rests(p, 'L', spot(M, 'mensa', (0.16, 0.925, -0.12)), TIP, [((0, -1, 0), (-0.05, -0.55, 0.85), 0.8), ((-1, 0, 0), (-0.3, -0.9, -0.3), 0.6)], elbow=(0.27, 0.95, 0.26))
-    person(p, ('human', dict(skin='a', hair='white', cut='fringe', years=70, iris='grey', nose=1.45, jaw=0.95, look=(0, -12))), {'L': 'point', 'R': 'pinch'}, 'lap', 'green', girth=0.9, belly=0.6)
+    person(p, ('human', dict(skin='c', hair='white', cut='fringe', years=70, iris='brown', nose=1.45, jaw=0.95, look=(0, -12))), {'L': 'point', 'R': 'pinch'}, 'lap', 'green', girth=0.9, belly=0.6)
     coin = geo(cylinder(0.024, 0.005, (0, 0, 0), 14, 0.001)).xf(np.array([[0, 1, 0, 0], [1, 0, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1.0]]))
     held(p, 'R', 'stone-gold', coin, P_.GOLD, 'metal', 1.0, at=(-0.064, -0.124, 0.036))
     return p
@@ -357,10 +367,25 @@ PETS = {
 }
 
 
+def laid_out(kept):
+    """Where they work is known once the town has been laid out, which takes minutes: kept, a file, holds that for a second look at a figure."""
+    if 'forge' in layout._cache:
+        return
+    if kept and os.path.exists(kept):
+        with open(kept, 'rb') as f:
+            for key, (anchors, M) in pickle.load(f).items():
+                layout._cache[key] = types.SimpleNamespace(anchors=anchors)
+                layout._placed[id(layout._cache[key])] = M
+        return
+    layout.town()
+    if kept:
+        with open(kept, 'wb') as f:
+            pickle.dump({key: (dict(layout._cache[key].anchors), np.array(layout.M_of(key))) for key in ('forge', 'mensa', 'tavern-table')}, f)
+
+
 def cast(layer, only=None):
     """{figure id: (rig, 4x4, the pose it holds, how high it is over the ground, what else figures.js is told)}"""
-    if 'forge' not in layout._cache:                                  # where they work is known once the town has been laid out
-        layout.town()
+    laid_out(os.environ.get('TOWN_LAID'))
     out = {}
     for name, (x, z, yaw) in PETS[layer].items():
         if only and name not in only:

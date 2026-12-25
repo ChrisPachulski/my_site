@@ -16,6 +16,7 @@ export const south = {
   bounds: { x: [-27.5, 27.5], z: [91, 156] },
   high: 17,
   solids: [
+    ...[[3.875, 104.375], [-3.875, 131.375], [2.125, 146.125]].map((at) => ({ id: 'snag', at, r: 0.12 })),      // quarter-metre spots the survey found something of the street standing in (scripts/village/survey.mjs, through)
     ...HOUSES.map(({ id, at, half }) => ({ id, at, half })),
     { id: 'dovecote', at: [-9.6, 143], half: [3.2, 3.2], bulk: 10 },
     ...[-1, 1].flatMap((s) => [
@@ -48,6 +49,11 @@ export const south = {
     ...[[-5, 120.3], [4.86, 117.95], [-5.15, 138.35]].map((at) => ({ id: 'barrel', at, r: 0.32 })), { id: 'crate', at: [4.72, 137.9], half: [0.4, 0.34] }, { id: 'crate', at: [-5.35, 119.35], half: [0.4, 0.34] },
     ...[[-4.22, 102.05], [-4.22, 118.95], [-4.22, 121.05], [-4.22, 135.95], [4.22, 100.95], [4.22, 115.85], [4.22, 139.15]].map((at) => ({ id: 'guard-stone', at, r: 0.18 })),
     { id: 'crier-block', at: [3.05, 103.3], half: [0.35, 0.35] },
+    // Between the piazza and the first house: the fingerpost and a lamp's stone. Nothing solid stands nearer the piazza than this district's bounds.
+    { id: 'fingerpost', at: [3.05, 90.6], r: 0.14 }, { id: 'lamp-stone', at: [5.3, 90], r: 0.16 },
+    { id: 'lamp-post', at: [12.6, 97.7], r: 0.17 }, { id: 'lamp-post', at: [-8.6, 97.4], r: 0.17 },    // The watch's fire, its bench, its split wood and its water; the gardener's bench and can at one end of the walk, the barrow at the other.
+    { id: 'fire-basket', at: [-7.05, 147.42], r: 0.28 }, { id: 'watch-bench', at: [-8.45, 147.5], half: [0.76, 0.2] }, { id: 'split-wood', at: [-9.95, 147.62], half: [0.52, 0.25] }, { id: 'bucket', at: [-7.62, 147.02], r: 0.17 },
+    { id: 'potting-bench', at: inGarden(0, -8.62), half: [0.82, 0.34] }, { id: 'can', at: inGarden(0.62, -8.0), r: 0.16 }, { id: 'barrow', at: inGarden(-0.15, 8.42), half: [0.95, 0.34] },
     { id: 'toll-table', at: [3.36, 144.75], half: [0.35, 0.73] }, { id: 'toll-chest', at: [3.62, 143.35], half: [0.27, 0.41] }, { id: 'toll-bar', at: [2.63, 146.4], half: [0.14, 0.14] },
     { id: 'spear-rack', at: [-4.95, 147.55], half: [1.25, 0.35] }, { id: 'news-bench', at: [5.33, 122.4], half: [0.26, 1.7] }, { id: 'paint-bench', at: [5.39, 136], half: [0.2, 0.65] }, { id: 'ivy', at: [4.2, 101.4], r: 0.3 }, { id: 'cages', at: [-6.16, 145.0], half: [0.32, 0.72] }, { id: 'ladder', at: [-5.85, 144.9], half: [0.14, 0.26] },
   ],
@@ -59,7 +65,8 @@ export const south = {
   ways: [],
   via: [[0, 93], [0, 98], [3.4, 128], [7.4, 128], [0, 148], [0, 151], ...[-8.95, 8.95].flatMap((x) => [-2, 2].map((z) => inGarden(x, z))), ...[-2, 2].flatMap((z) => [-2.45, 2.45].map((x) => inGarden(x, z))), inGarden(-2.45, 0), inGarden(2.45, 0), inGarden(7, 0)],
   nodes: [[-3.2, 110.5], [3.8, 128], [-5.6, 143], [0, 150.6]],
-  hides: [...HOUSES.map(({ at, half, top }) => ({ at, half, top })), { at: [-9.6, 143], half: [3, 3], top: [9.4, 9.4] }, ...[-1, 1].map((s) => ({ at: [6.2 * s, 152], half: [3.5, 3.9], top: [12, 12] }))],
+  hides: [...HOUSES.map(({ at, half, top }) => ({ at, half, top })), { at: [-9.6, 143], half: [3, 3], top: [9.4, 9.4] }, ...[-1, 1].map((s) => ({ at: [6.2 * s, 152], half: [3.5, 3.9], top: [12, 12] })),
+    { at: inGarden(0, -9.25), half: [9.9, 0.2], top: [2.6, 2.6] }, { at: inGarden(0, 9.25), half: [9.9, 0.2], top: [2.6, 2.6] }, { at: inGarden(9.75, 0), half: [0.2, 9.4], top: [2.6, 2.6] }, ...[-1, 1].map((s) => ({ at: inGarden(-9.75, 6 * s), half: [0.2, 3.2], top: [2.6, 2.6] }))],      // the garden's walls hide its beds from the street
   // Who is met here: south_people.py makes them, at the same places (tests/unit/village-south.test.mjs).
   cast: [
     { id: 'crier', at: [3.05, 103.3], faces: [0, 100.2], pose: 'stand', verb: 'ask', keeper: null, ...who('crier') },
@@ -93,5 +100,5 @@ export const south = {
     drapery: 'product-level-analysis-with-r',                           // every length with its own tag
     letters: 'google-analytics-gmail-python',                           // the letters the post brings
   },
-  lamps: {},
+  lamps: { 'south-backs': 4, 'garden-crooks': 0.5 },                 // two posts on black grass; what hangs a metre from an urn and two walls
 };

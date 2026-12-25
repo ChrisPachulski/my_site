@@ -4,7 +4,7 @@
 // (the scene pass) and what the village cost in textures and geometries. The frames are for a
 // person to judge; nothing here passes or fails them.
 //
-//   node scripts/shoot-village.mjs <outdir> [--url http://127.0.0.1:5191/] [--only name,name | --district id] [--mode day|night]
+//   node scripts/shoot-village.mjs <outdir> [--url http://127.0.0.1:5191/] [--only name,name | --district id | --forecourt] [--mode day|night]
 //                                  [--size 2576x1079] [--hud] [--door] [--cast] [--cost [n]] [--models dir]
 //
 // --cost times the frame at each stand instead of saving it: n frames (40) drawn one after another, each waited for (a pixel
@@ -34,7 +34,8 @@ const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
 const out = path.resolve(args[0] && !args[0].startsWith('--') ? args[0] : 'village-frames');
 const url = flag('url', 'http://127.0.0.1:5191/');
-const only = flag('only')?.split(',') ?? (flag('district') ? Object.keys(DISTRICT_CHECKS[flag('district')].STANDS) : null);     // a district's stands (scripts/village/)
+const only = flag('only')?.split(',') ?? (flag('district') ? Object.keys(DISTRICT_CHECKS[flag('district')].STANDS) : args.includes('--forecourt') ? ['fc-'] : null);     // a district's stands (scripts/village/)
+const wants = (name) => !only || only.includes(name) || (only[0] === 'fc-' && name.startsWith('fc-'));
 const EXE = process.env.CHROMIUM_PATH || undefined;            // undefined: the browser Playwright installed
 const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'];
 const people = args.includes('--cast');
@@ -46,6 +47,48 @@ const from = (at, look, y = 1.6) => ({ at, look, y });
 const keeper = (project, at) => {
   const a = CAST.find((c) => c.keeper === project);
   return from(at, a.at, a.pose === 'sit' ? 0.75 : 1.15);
+};
+// Every place of the forecourt, from where a visitor first sees it, from about a metre before it, and up (--forecourt takes these alone).
+const FORECOURT = {
+  'fc-row-long': from([-20.5, 38.4], [-27, 60], 2.6),
+  ...Object.fromEntries([71.6, 65.45, 59.28, 53.1, 46.95, 40.78].map((z, i) => ['fc-row-bay-' + (i + 1), from([-21.6, z + 1.2], [-27, z], 1.7)])),
+  'fc-row-counter': from([-24.9, 64.2], [-27, 65.45], 1.0),
+  'fc-row-up': from([-22.4, 56.4], [-27, 53.1], 5.4),
+  'fc-smithy': from([18.6, 42.6], [27, 44.4], 2.4),
+  'fc-smithy-near': from([23.1, 42.4], [27, 41.2], 1.4),
+  'fc-forge': from([22.6, 47.3], [25.9, 49.2], 1.1),
+  'fc-counting': from([18.8, 57], [27, 58.6], 2.4),
+  'fc-counting-near': from([23.4, 55.6], [27, 55], 1.5),
+  'fc-table': from([22.6, 59.9], [24.3, 58.4], 0.8),
+  'fc-bakery': from([18.6, 73.4], [27, 71.6], 2.4),
+  'fc-bakery-near': from([23.4, 72.6], [27, 73.4], 1.5),
+  'fc-oven': from([21.9, 65.4], [24.9, 66.8], 1.1),
+  'fc-loaves': from([21.4, 70.3], [22.9, 69.2], 0.8),
+  'fc-fountain': from([4.6, 62.6], [0, 55], 1.8),
+  'fc-fountain-near': from([1.6, 60], [0.3, 57.4], 0.7),
+  'fc-stall-cream': from([-12.6, 46.4], [-15.4, 44.6], 1.2),
+  'fc-stall-red': from([-11.9, 63.7], [-14.6, 65.4], 1.2),
+  'fc-stall-violet': from([11.9, 64.8], [14.6, 66.4], 1.2),
+  'fc-goods': from([-13.6, 45.6], [-15.4, 44.6], 0.85),
+  'fc-tavern': from([-21.6, 48.9], [-23.6, 47.4], 0.7),
+  'fc-spare-table': from([-21.6, 61.9], [-23.9, 60.5], 0.7),
+  'fc-bench': from([-9.3, 56.6], [-7.5, 55], 0.4),
+  'fc-brazier': from([-20.4, 37.7], [-22, 36.5], 0.9),
+  'fc-amphora': from([-24.1, 58.2], [-25.6, 56.86], 0.4),
+  'fc-pot': from([24.3, 54.2], [26, 53], 0.6),
+  'fc-paving': from([-6.4, 45.4], [-8.2, 47.6], 0),
+  'fc-cypress': from([25.2, 38.4], [28.4, 36.3], 1.6),
+  'fc-rotunda': from([-16.5, 42], [-5, 14], 8),
+  'fc-rotunda-side': from([19.6, 33.6], [13, 13], 5.5),
+  'fc-mouth': from([1.2, 71.4], [0, 86], 2.2),
+  'fc-library': from([-10.4, 72.4], [-17, 80.6], 2.2),
+  'fc-scrolls': from([-21.6, 78.5], [-22.4, 80.4], 1.35),
+  'fc-desk': from([-8.4, 78.5], [-7.6, 79.55], 1.1),
+  'fc-altar': from([14.4, 76.6], [16, 79.1], 1.0),
+  'fc-beds': from([15.4, 33.7], [18.6, 30.6], 0.2),
+  'fc-companion': from([-2.7, 36.2], [-1.3, 34.8], 0.3),
+  'fc-square-west': from([12.5, 47.4], [-27, 58], 2.6),
+  'fc-square-east': from([-12.5, 60], [27, 57], 2.6),
 };
 const pet = CAST.find((c) => c.id === 'companion');
 // One of the cast, d metres off, a few degrees round from the way it faces: what it works at is then not before it.
@@ -106,6 +149,7 @@ const SHOTS = people ? Object.fromEntries(CAST.filter((a) => a.friend === undefi
   'near-pine': from([-11.7, 21.4], [-34, -2], 6),
   'under-pine': from([-50.5, 31.5], [-58, 27], 6.4),
   'near-lion': from([0.75, 60.25], [0, 58.4], 0.78),
+  ...FORECOURT,
   ...Object.assign({}, ...Object.values(DISTRICT_CHECKS).map((d) => d.STANDS)),
 };
 
@@ -207,7 +251,7 @@ async function cost(page, mode, shots) {
   let was = await time(shots['look-back']);
   console.log(mode + ' look-back'.padEnd(28) + was.mid.toFixed(1).padStart(7) + ' ms, quickest ' + was.least.toFixed(1).padStart(6) + String(was.calls).padStart(6) + ' draw calls ' + String(was.triangles).padStart(8) + ' triangles');
   for (const [name, s] of Object.entries(shots)) {
-    if (name === 'look-back' || (only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
+    if (name === 'look-back' || !wants(name) || (s.mode && s.mode !== mode)) continue;
     const got = await time(s);
     const now = await time(shots['look-back']);
     const mid = (was.mid + now.mid) / 2;
@@ -256,7 +300,7 @@ try {
         continue;
       }
       for (const [name, s] of Object.entries(SHOTS)) {
-        if ((only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
+        if (!wants(name) || (s.mode && s.mode !== mode)) continue;
         await page.evaluate(PUT, s);
         await page.waitForTimeout(1400);
         const seen = await page.evaluate(() => window.__world.stats());

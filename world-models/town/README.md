@@ -29,10 +29,12 @@ From the repo root, with Blender 5.2 (`blender --background --python FILE -- ARG
 
 `export_site.py` writes the forecourt, and the town's other districts one at a time (`districts/<id>.py`), from the repo root by `node scripts/build-village-models.mjs` (`--check` runs only its checks):
 `town-shell.glb`, which never changes, and `town-day.glb` and `town-night.glb`, a register's dressing, lamps and figures. The format is at the top of the
-script; `src/world/README.md` ("The village") says what the site does with it.
+script, **except the south's**: `polish/south/__init__.py` sets its own function over `export_site.write_layer()` as that district is built, so what `write_layer()` or `Glb.mesh()`
+is changed to do reaches the south through it (see "The south's own makers" below); `src/world/README.md` ("The village") says what the site does with it.
 
     blender --background --python world-models/town/export_site.py -- --layers shell --out DIR    # one of the three
     blender --background --python world-models/town/export_site.py -- --cast --out DIR            # the figures again, in files that are there
+    ... -- --cast --district east --layers day --only east-first,east-actor --out DIR             # these two alone, the rest of the file as it was
     blender --background --python world-models/town/export_site.py -- --district south --out DIR    # a district's three
 
 It works at the boards' level of detail, leaves out what nobody in the piazza can see, and moves a few things (`BESIDE`, `civic.RING`, `left_out()`).
@@ -48,9 +50,77 @@ It works at the boards' level of detail, leaves out what nobody in the piazza ca
 | `sculpt.py` | What those are sculpted with: solids as distance fields, blended and carved, then skinned (`mould()`) with normals from the solid itself. The lion's mask and the olive's bole are made with it too. |
 | `flora.py` | The trees. See below. |
 | `detail.py` | What use and time have put on the forecourt: shop goods, climbers, strings of lamps, the porch's carving, the lion's mask on each face of the basin (`lion()`), weeds, and the twigs and grass under the trees. |
+| `interiors/` | The rooms that are walked into, each a `.room` file of its own with its light baked in, by `node scripts/build-interior.mjs <id>`. `hollow.py` there opens the building up as the town is built. Its `README.md` is the recipe, `BUILDINGS.md` the list of what else could have one. |
 | `detail_maps.py` | `src/world/village/detail.webp`: six small tiling maps from CC0 scans. |
+| `polish/` | The forecourt's own makers. See below. |
+| `polish/east/` | The odeon's side's makers, called by `districts/east*.py`. `src/world/README.md` ("The east") says which file makes what. |
 
 `cast.py` and `cast_place.py` are the boards' cast. The site takes the eagle, the great dragon and the hoard's drake from them as they stand.
+
+### The forecourt's own makers
+
+What a visitor walks up to between the porch and the street is made by `polish/`, a file a sort of thing. Each has an `install()` that sets its
+functions over the boards' own (`props.stall`, `parts.awning`, `detail.ivy` and so on) before `layout.py` asks for them. `export_site.py` calls it for the
+forecourt alone, so the boards and the other three districts keep the plain ones, and a function of the kits may still be changed for all of them.
+
+| File | What it makes |
+|---|---|
+| `fronts.py` | Awnings, hanging signs, lanterns and brackets, strings of lamps, street shrines, and the shops' insides. |
+| `walls.py` | Doors, windows and shutters, casements and flower boxes, grilles, pipes, climbers, the kerb, joists, eaves. |
+| `market.py` | The three stalls, each a trade of its own in each register, and the cart. |
+| `trades.py` | The oven and its loaves, the forge, the money-changer's table and chest, the tavern's tables. |
+| `square.py` | The fountain, the benches, the braziers, the jars, the pots and what grows in them, what lies on the paving. |
+| `folk.py` | The cast's arms and hands, what each carries of a trade, and the drake on the hoard. Its grids (`lay()`, `bar()`, `ribbon()`) are what cloth, hair and horn are laid with. |
+| `faces.py` | The people's heads, hair, beards and necks. |
+| `cloth.py` | What everybody wears, person or beast, and their legs and feet. |
+| `temple.py` | The Workshop's outside: the pediment's carving, its palmettes, the podium's foot and what is planted along it, four lanterns in its front, and the great dragon's wings and body. |
+| `library.py` | The library porch's steps, its cupboard of scrolls with a lamp and its two reading desks; the shrine's altar, bronze doors and ancestors. |
+| `beds.py` | Flowers along the paving's northern edge; after hours small lit mushrooms among them and lanterns in the two olives. |
+
+- `TOWN_POLISH=market,walls` builds with those alone, and `TOWN_POLISH=` with none.
+- `TOWN_SHADE_KEEP=FILE` keeps the shade a build worked out at each spot; a build given `TOWN_SHADE=FILE` reads it, and works out only what is not in it. That is for a
+  look while modelling: build what the site loads without either.
+- The paints made for them are the last block of `TOWN` in `palette.py` and in `src/world/village/paint.js`.
+
+### The south's own makers
+
+`polish/south/` does for the street what `polish/` does for the forecourt, in the process that builds the south and no other. Each module has `install()`, `own()` (what it
+adds to the plan) and `GONE` (the first coat's models it takes the place of). `TOWN_SOUTH=houses,wares` builds with those alone.
+
+| File | What it makes |
+|---|---|
+| `houses.py` | The four houses, eight shops by trade, doors, signs, awnings, drains, climbers, the burrow's door and what stands by it. |
+| `wares.py` | What stands along the street, the news and the notices, the road's wear, and the street's mouth. |
+| `gate.py` | The gate and its watch, the toll, the dovecote that is the post. |
+| `garden.py` | The walls and what is painted on them, the beds, the pergola, the pool, the niche, the mushrooms after hours. |
+| `__init__.py` | How the south is written: fewer faces, and fewer bytes. |
+
+How it is written, all in `__init__.py`, set over `export_site.write_layer()` by `install()` when `own()` is first asked for:
+- `thrifty()` puts all that stands in one group and thins each shape by its size and by how near an eye comes to it (`FACES`, `MOST`, `seen_from()`). A shape made with few faces
+  already is handed to `whole()` and left alone: a round thing at arm's reach is better drawn with ten sides than thinned to six.
+- `plainer()` leaves out which way each corner faces. The site works it out from the faces round the corner (`creased()`): those that meet at less than `CREASE` degrees are one
+  surface. That number and `EDGE` in `src/world/village/batch.js` are the same number, and `foretold()` there undoes `foretold()` here: change neither alone.
+- The build prints `WAYS`: the shapes whose facing the site gets furthest from what the generator meant, in degrees.
+
+### The west's own makers
+
+`polish/west/` makes the west and the north along the wall again, from arm's reach: `districts/west.py` says where each thing stands (`SPOTS`, `MADE`, `own()`), a module here makes it.
+`install()` sets a fold and a stair over the boards' before `layout.py` asks for them; `districts/west.py` calls it, and only when `export_site.py` was started with `--district west`.
+
+| File | What it makes |
+|---|---|
+| `rotunda.py` | What the Workshop's drum wears behind the porch: aedicules, pilasters, carved panels, windows, brackets, palmettes, a creeper, what is planted at its foot. The drum itself is `civic.py`'s and is in the piazza's files; this stands on its face, in the west's. |
+| `wall.py` | The towers (`core()` what is alike in all four, `tower(k)` what is one's own) and their guard posts, the stairs, the rail, the fire baskets, the lamps, and what is in the wall's arches (`SPRINGS`, `SHRINES`, `WHEELS`, `SEATS`: written again in `src/world/village/districts/west.js`, for what a visitor cannot walk through). |
+| `fold.py` | The wattle fence, the hurdle, the trough, bales, and the shed: tiles by day, reed after hours. |
+| `ground.py` | The paths' stones, grass and flowers, bushes, roots and what trees let fall, the keeper's small things and the nests, and `shaded()`: the earth again in small cells under a thing, to carry the shade of its foot. |
+| `yard*.py` | The builders' yard: crane, scaffold, lodge, cart, board, stock, banker. |
+| `backs*.py` | Behind the taverns and in the field: washing, packing, well, hen house, back wall, beds, barn, harvest, vines. |
+| `kit.py` | What they share: a climber for any wall, garlands, candles, moss, rings of lit mushrooms, and `thin()`: a shape in fewer triangles. |
+| `thrift.py` | What is done to all of it before it is packed: vertices and 4x4s on a grid the eye cannot see, fewer triangles where that saves bytes or many of them, a tree's leaves in the order of where they are. |
+
+Hay and thatch, sand, and dug earth have finishes and paints of their own (`hay` and `grit` in `finish.js`; `stone-hay`, `stone-sand` and `stone-soil` in `paint.js`).
+
+`TOWN_WEST=crane,lodge` builds only those of `own()`, and of the plan only the wall and the ground; `TOWN_PLAN=fold,row-west` adds others of the plan. It is a look at a few things in a minute, never what the site loads.
 
 ### Trees
 
@@ -90,6 +160,20 @@ keywords: `plaster`, `floors`, `day_roof`, `night_roof`, `awnings`, `dormers`, `
 `cast.biped(name, species=..., dress=..., cloth=..., hat=..., ...)` gives a `Rig`; `rig.pose(POSE)`
 gives a `Model`. `cast_place.pair(M, day, night)` puts two occupants on one spot. A figure's parts
 are each bound to one bone, so any pose is a rotation a bone.
+
+### People and creatures, met at a metre
+
+The makers of `folk.py`, `faces.py` and `cloth.py` are for the figures of all four districts: `export_site.py` puts them in place for a district's cast alone (`dressed()`).
+`people.RICH` is how many triangles they lay: 0.82 on the piazza, 0.49 in a district. A figure is 13 to 19 thousand there and 9 to 14 here.
+
+- What is finer than a triangle is drawn by the shader and costs no bytes: a person's brows, lashes, the edge of the lips, stubble, blood in the cheeks and the lines years leave.
+  `faces.card()` writes where they go beside the figure's bones (`face`), and `fgFace()` in `src/world/village/figures.js` draws them by the same curves the head is sculpted to
+  (`brow_y()`, `LID`, `lips()`). Change one and change the other.
+- `mould(dear=)` spends triangles where a face is looked at. Pass `hold=0.15` with it: at its old weight the decimator never let those corners go, and a skull went flat for them.
+- A face is its numbers (`skin`, `years`, `nose`, `jaw`, `wide`, `brow` ...) and a little more that follows from them (`own()`): the chin's length, the eyes' opening, the tone of the
+  skin. Change a number and all of those change with it.
+- To look at one: build it with `--only` into a folder of your own, then `node scripts/shoot-figures.mjs <dir> --only <id> --models <that folder>`. `TOWN_LAID=<file>` keeps where the forge and
+  the tables stand between builds, which the piazza's figures otherwise wait minutes for.
 
 ## Adding one of the site's figures
 

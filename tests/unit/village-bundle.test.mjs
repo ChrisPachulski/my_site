@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
+import { unstep } from '../../src/world/village/batch.js';
 import { KIND, STEP, makeBundle } from '../../src/world/village/bundle.js';
 import { FINISH, SURFACE, sortOf, surfaceOf } from '../../src/world/village/finish.js';
 import { makeSight } from '../../src/world/village/sight.js';
@@ -97,4 +98,34 @@ test('every finish is drawn by one program, and by one that has it', () => {
     }
   }
   assert.ok(surfaceOf('wall').length < SURFACE.length * 0.75);
+});
+
+test('what a file stores column by column and in steps comes back as it was', () => {
+  const zig = (d) => (d < 0 ? -2 * d - 1 : 2 * d);
+  const pack = (rows, Kind, stepped) => {                              // as export_site.py planes() and steps() write it
+    const wide = rows[0].length;
+    const a = Kind.from(rows.flatMap((r, i) => r.map((v, c) => (stepped ? zig(((v - (rows[i - 1]?.[c] ?? 0) + 2 ** (8 * Kind.BYTES_PER_ELEMENT - 1)) & (2 ** (8 * Kind.BYTES_PER_ELEMENT) - 1)) - 2 ** (8 * Kind.BYTES_PER_ELEMENT - 1)) : v))));
+    const from = new Uint8Array(a.buffer);
+    const [n, across] = [rows.length, wide * Kind.BYTES_PER_ELEMENT];
+    const to = new Uint8Array(from.length);
+    for (let i = 0; i < n; i += 1) for (let c = 0; c < across; c += 1) to[c * n + i] = from[i * across + c];
+    return new Kind(to.buffer);
+  };
+  const points = [[-32767, 32767, 5, 0], [32767, -32767, -5, 0], [0, 1, 300, 0]];
+  const normals = [[126, -126, 0, 0], [-126, 126, 2, 0], [0, 0, -126, 0]];
+  const shade = [[255, 0, 128, 7], [0, 255, 1, 2], [9, 8, 7, 6]];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(pack(points, Int16Array, true), 4), 3, 0));
+  g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(pack(normals, Int8Array, true), 4), 3, 0));
+  g.setAttribute('color', new THREE.BufferAttribute(pack(shade, Uint8Array, false), 4));
+  g.setIndex(new THREE.BufferAttribute(pack([[0], [zig(2)], [zig(-1)]], Uint16Array, false), 1));
+  const scene = new THREE.Group();
+  scene.userData.planes = true;
+  scene.add(new THREE.Mesh(g));
+  unstep(scene);
+  unstep(scene);                                                       // a second time changes nothing
+  assert.deepEqual([...g.attributes.position.data.array], points.flat());
+  assert.deepEqual([...g.attributes.normal.data.array], normals.flat());
+  assert.deepEqual([...g.attributes.color.array], shade.flat());
+  assert.deepEqual([...g.index.array], [0, 2, 1]);
 });

@@ -552,6 +552,9 @@ def guardroom(m):
         m.add('stone-bronze', geo(join(move(boss.copy(), 0, 0.6, 0.12), *[block(s * 0.10 - 0.016, s * 0.10 + 0.016, 0.18, 1.02, 0.104, 0.112, bevel=0) for s in (-1, 1)], block(-0.20, 0.20, 0.585, 0.615, 0.108, 0.118, bevel=0))).xf(G))
 
 
+NAMES = {'detail-' + n for n in ('domus', 'insula-w', 'insula-e', 'house-se', 'news', 'notices', 'cards', 'household', 'bids', 'draper', 'doves', 'toll', 'guardroom', 'goods', 'road', 'verge')}
+
+
 def own():
     """[(Model, 4x4, layer or None, group)] for south.py."""
     here = np.eye(4)

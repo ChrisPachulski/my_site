@@ -79,13 +79,13 @@ export const PROPS = [
   { id: 'bellows', at: [25.8, 50.8], half: [0.7, 0.75] },
   { id: 'anvil', at: [23.8, 48.9], r: 0.4 },
   { id: 'trough', at: [24.1, 46.75], half: [0.35, 0.5] },
-  { id: 'counting-table', at: [24.2, 58.1], half: [0.5, 1] },
-  { id: 'strongbox', at: [24.2, 59.8], r: 0.8 },
+  { id: 'counting-table', at: [24.2, 53.4], half: [0.5, 1] },
+  { id: 'strongbox', at: [24.2, 55.1], r: 0.8 },
   { id: 'oven', at: [24.7, 66.6], half: [1.6, 1.6] },
   { id: 'loaves', at: [22.8, 69.2], half: [0.6, 0.95] },
   { id: 'bench', at: [-7.5, 55], half: [0.25, 0.92] },
   { id: 'bench', at: [7.5, 55], half: [0.25, 0.92] },
-  ...[[-22, 36.5], [22, 36.5], [-22, 77], [22.5, 77.4]].map((at) => ({ id: 'brazier', at, r: 0.36 })),
+  ...[[-22, 36.5], [22, 36.5], [-22, 75.4], [22.5, 77.4]].map((at) => ({ id: 'brazier', at, r: 0.36 })),      // the third stood in a column of the library's porch: it is out in front of the porch's step
   ...[[-25.6, 69.2], [-25.6, 63.03], [-25.6, 56.86], [-25.6, 50.69], [-25.6, 44.52], [-25.6, 38.35], [25.8, 65], [-25.4, 79]].map((at) => ({ id: 'amphora', at, r: 0.5 })),
   ...[[-13, 80], [-19, 80], [26, 39.5], [26, 53], [-26, 39]].map((at) => ({ id: 'pot', at, r: 0.4 })),
   // The library's porch and the shrine's: columns, a rack, the altar, the cheeks of the steps, and the podium's edges, 1.7 m up.
@@ -100,7 +100,7 @@ export const PROPS = [
   ]),
   // By Office hours the awnings' poles.
   ...[0, 1, 2, 3, 4, 5].flatMap((i) => [-2.753, 2.753].map((d) => ({ id: 'awning-pole', at: [-24.33, 74.7 - 6.1667 * (i + 0.5) + d], r: 0.09, only: 'day' }))),
-  ...[65.73, 69.6].map((z) => ({ id: 'awning-pole', at: [24.33, z], r: 0.09, only: 'day' })),
+  { id: 'awning-pole', at: [24.33, 69.6], r: 0.09, only: 'day' },      // the bakery's awning has one: where the other would stand is the oven's dome, and that corner hangs from the wall
   { id: 'firewood', at: [23.9, 68.6], half: [0.35, 0.25] },
   ...[-1, 1].map((s) => ({ id: 'porch-niche', at: [7.65 * s, 19.35], r: 0.35 })),
   // Beside the ways out of it, and round the porch.
@@ -153,8 +153,8 @@ export const CAST = [
   { id: 'watcher', at: [-22.2, 47.4], faces: [-23.6, 47.4], pose: 'stand', verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
   { id: 'smith', at: [23.7, 48.1], faces: [23.7, 49.1], pose: 'strike', verb: 'ask', keeper: 'recask', ...who('caster', 'badger-smith') },
   { id: 'apprentice', at: [25.2, 51.5], faces: [25.2, 50.5], pose: 'hold', verb: 'ask', keeper: 'recask', ...who('caster-boy', 'bellows-mouse') },
-  { id: 'banker', at: [24.95, 58], faces: [23.9, 58], pose: 'sit', verb: 'ask', keeper: 'mortgage-ops', ...who('changer', 'raccoon-banker') },
-  { id: 'client', at: [22.9, 58.4], faces: [23.9, 58.4], pose: 'point', verb: 'ask', keeper: 'mortgage-ops', ...who('client-d', 'client-n') },
+  { id: 'banker', at: [24.95, 53.3], faces: [23.9, 53.3], pose: 'sit', verb: 'ask', keeper: 'mortgage-ops', ...who('changer', 'raccoon-banker') },
+  { id: 'client', at: [22.9, 53.7], faces: [23.9, 53.7], pose: 'point', verb: 'ask', keeper: 'mortgage-ops', ...who('client-d', 'client-n') },
 ];
 
 export const KEEPER_VERB = { ask: 'Ask', call: 'Call' };
@@ -169,7 +169,7 @@ export const THINGS = [
   { id: 'tavern-table', at: [-23.6, 47.4], half: [0.45, 0.75], y: [0.6, 1.0] },
   { id: 'spare-table', at: [-23.9, 60.5], half: [0.85, 1.1], y: [0, 1.0] },
   { id: 'forge', at: [25.6, 48.6], half: [0.75, 1.1], y: [0.4, 3.1] },
-  { id: 'hoard', at: [24.2, 59.75], half: [0.65, 0.7], y: [0, 1.2], night: { y: [0, 1.6], sign: { top: 1.65 } } },                // a drake sleeps on it after hours
+  { id: 'hoard', at: [24.2, 55.05], half: [0.65, 0.7], y: [0, 1.2], night: { y: [0, 1.6], sign: { top: 1.65 } } },                // a drake sleeps on it after hours
   { id: 'oven', at: [24.6, 66.6], half: [1.4, 1.5], y: [0, 2.4] },
   { id: 'loaves', at: [22.8, 69.2], half: [0.6, 0.95], y: [0.5, 1.1] },
   { id: 'library', at: [-16, 80.6], half: [1.4, 0.3], y: [0.3, 3.4], foot: GROUND, reach: 10 },
@@ -187,7 +187,7 @@ export const THINGS = [
   { id: 'cart', at: [3.3, 84.0], half: [0.85, 1.6], y: [0, 1.5], reach: 9 },
   ...several('brazier', 'brazier', { half: [0.4, 0.4], y: [0, 1.8], sign: { top: 2.15 } }),
   ...several('amphora', 'amphora', { half: [0.5, 0.5], y: [0, 0.95] }),
-  ...[[-26.05, 46.9], [-26.05, 65.5], [26.05, 46.6], [26.05, 61], [26.05, 74.6]].map((at, i) => ({ id: 'shop-sign-' + (i + 1), kind: 'shop-sign', at, half: [0.4, 0.25], y: [2.65, 3.45], reach: 8 })),
+  ...[[-26.05, 50.9], [-26.05, 63.6], [26.05, 41.65], [26.05, 56.15], [26.05, 74.6]].map((at, i) => ({ id: 'shop-sign-' + (i + 1), kind: 'shop-sign', at, half: [0.4, 0.25], y: [2.65, 3.45], reach: 8 })),
   ...[-1, 1].map((s, i) => ({ id: 'cypress-' + (i + 1), kind: 'cypress', at: [28.4 * s, 32.2], half: [0.8, 0.8], y: [0, 5], reach: 9, sign: { top: 1.3, side: 3.4 } })),
   { id: 'fork', at: [0, 43.6], half: [0.6, 0.6], y: [-0.05, 0.1] },
   // On the Workshop's roof: the eagle on the pediment's peak, and after hours the dragon behind it. past: asked from
