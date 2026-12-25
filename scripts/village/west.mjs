@@ -73,6 +73,9 @@ export const STANDS = {
   'w-pine': { at: [-55, 30.4], look: [-58, 27], y: 2.6 },
   'w-path': { at: [-42.4, 78], look: [-43, 82], y: 0 },
   'w-scrub': { at: [-55.4, 93.8], look: [-57.5, 92], y: 0.4 },
+  'w-flowers': { at: [-42.5, 92.4], look: [-41, 94], y: 0.1 },
+  'w-flowers-white': { at: [-41.6, 29.4], look: [-43.5, 30.5], y: 0.1 },
+  'w-flowers-gold': { at: [-45.2, 33], look: [-47, 34.4], y: 0.1 },
   'w-open-ground': { at: [-42, 112], look: [-34, 126], y: 1 },
 };
 export const WALKS = [
