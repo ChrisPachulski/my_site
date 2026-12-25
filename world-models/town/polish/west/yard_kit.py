@@ -1,5 +1,5 @@
 # What the builders' yard is put together from: hewn timbers, sawn boards, round poles, laid rope with its lashings, coils and blocks, nails and
-# trenails, chips, shavings and dust, lines cut or chalked on a face, and the tools of a mason, a joiner and a labourer at true size.
+# trenails, chips and shavings, lines cut or chalked on a face, and the tools of a mason, a joiner and a labourer at true size.
 #
 # A shape is named once (market.thing) and set down through a market.Lay by matrix, so a pole costs its bytes once however many
 # stand in the scaffold. A tool is a list of shapes of several materials laid through one matrix: tool().
@@ -9,13 +9,13 @@ import numpy as np
 
 import flora
 import tkit
-from polish import market, square, trades
+from polish import market, square
 from polish.market import THINGS, thing
-from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, move, place, prism, rot, shift, tube, turn
+from tkit import TAU, ball, block, geo, join, lathe, loft, move, place, prism, rot, shift, tube, turn
 
-WORN, GREY, RED, DARK, TIMBER = 'stone-wood-worn', 'stone-wood-grey', 'stone-wood-red', 'stone-timber-dark', 'stone-timber'
+WORN, GREY, RED, DARK = 'stone-wood-worn', 'stone-wood-grey', 'stone-wood-red', 'stone-timber-dark'
 IRON, ROPE, STONE, MARBLE = 'stone-iron', 'stone-rope', 'stone-travertine', 'stone-marble'
-WOODS = (WORN, GREY, WORN, TIMBER)
+WOODS = (WORN, GREY, WORN)
 
 
 def put(b, what, M, mat=None, layer='shell'):
@@ -35,7 +35,7 @@ def sized(x=1.0, y=None, z=None):
 # A laid piece knows only its own two level measures (batch.js boxed()), and the shader runs a wood's grain along the longer. So what lies down
 # is laid from a twin of itself whose length is along x: on its flat, or on its edge.
 LYING = {'-flat': np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]]), '-edge': np.array([[0, 1, 0, 0], [1, 0, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1.0]])}
-WOODEN = ('stone-wood', 'stone-timber', 'stone-paint', 'stone-straw', 'stone-paper')
+WOODEN = ('stone-wood', 'stone-timber', 'stone-paint', 'stone-straw')
 FRESH = 'stone-straw'                                                 # wood just cut
 
 
@@ -149,18 +149,14 @@ def _():
 
 @thing('y-lash', ROPE)
 def _():
-    """What ties an upright on the y axis to a rail along x before it: turns over the rail and round behind the post, crossed, and the end hanging."""
-    band = lambda s: [[(x, s * x * 0.55 + h, z) for x, z in ((-0.080, 0.155 + 0.002 * s), (0.080, 0.155 + 0.002 * s), (0.086, -0.062), (-0.086, -0.062))] for h in (-0.034, 0.034)]
-    V, F = [], []
+    """What ties an upright on the y axis to a rail along x before it: three turns each way over the rail and round behind the post, and the end hanging."""
+    out = []
     for s in (-1, 1):
-        lo, hi = band(s)
-        n = len(V)
-        V += lo + hi
-        F += [[n + i, n + (i + 1) % 4, n + 4 + (i + 1) % 4, n + 4 + i] for i in range(4)]
-    n = len(V)
-    V += [(0.066, 0.0, 0.160), (0.088, 0.0, 0.160), (0.106, -0.26, 0.150), (0.090, -0.27, 0.150), (0.080, -0.02, 0.140), (0.098, -0.26, 0.136)]
-    F += [[n, n + 3, n + 2, n + 1], [n, n + 4, n + 5, n + 3], [n + 1, n + 2, n + 5, n + 4]]
-    return poly(V, F)
+        rings = []
+        for h, e in ((-0.036, 0.0), (-0.024, 0.012), (-0.012, 0.002), (0.0, 0.012), (0.012, 0.002), (0.024, 0.012), (0.036, 0.0)):
+            rings.append([(x + e * (0.6 if x > 0 else -0.6), s * x * 0.55 + h, z + (e if z > 0 else -e)) for x, z in ((-0.078, 0.148 + 0.003 * s), (0.078, 0.148 + 0.003 * s), (0.084, -0.056), (-0.084, -0.056))])
+        out.append(loft(rings, caps=False))
+    return join(*out, tube([(0.076, 0.0, 0.158), (0.098, -0.12, 0.154), (0.094, -0.26, 0.146)], [0.010, 0.009, 0.012], 4))
 
 
 @thing('y-bind', ROPE)
@@ -568,7 +564,7 @@ def _():
 
 @thing('y-tub', WORN)
 def _():
-    """Fourteen staves round, 1 m in radius and 1 m high, no two of one height, a hand's daylight between none of them."""
+    """Fourteen staves round, 1 m in radius and 1 m high, no two of one height, tight against each other."""
     r, h, out = tkit.rng('tub'), math.pi / 14 * 0.985, []
     for k in range(14):
         a, tall = TAU * k / 14, 1.0 + 0.05 * (r.random() - 0.5) + (0.06 if k in (3, 9) else 0.0)
@@ -600,7 +596,7 @@ def tub(b, M, r, h, full=None, fill=0.72, wood=(WORN, GREY), hoops=(0.16, 0.74),
     """Fourteen staves in two hoops, r to its outside, a floor in it and what it holds. flare: how much wider at the mouth than r."""
     wide = (1 + flare) / 2
     put(b, 'y-tub', M @ rot('y', 360 * b.r.random()) @ sized(r * wide, h, r * wide), wood[0], layer)
-    put(b, 'y-floor', M @ sized(r * wide, h, r * wide), DARK, layer)
+    put(b, 'y-floor', M @ sized(r * wide, h, r * wide), WORN, layer)
     for y in hoops:
         q = r * wide + 0.002
         put(b, 'y-hoop', M @ shift(0, h * y, 0) @ sized(q, 0.030 if r > 0.25 else 0.020, q), IRON, layer)

@@ -9,8 +9,9 @@ import tkit
 from polish import fronts, market, square
 from polish.market import Lay, thing
 from polish.west import yard_kit as kit
-from polish.west.yard_kit import DARK, FRESH, GREY, IRON, MARBLE, RED, ROPE, WORN, board, hewn, lines, nails, pole, put, ring_of, rod, rope, run, sized, tool
-from tkit import TAU, block, geo, join, lathe, loft, move, place, prism, rot, shift, tube, turn
+from polish.west.kit import whole
+from polish.west.yard_kit import FRESH, GREY, IRON, MARBLE, RED, ROPE, WORN, board, hewn, lines, nails, put, ring_of, rod, rope, run, sized, tool
+from tkit import TAU, block, geo, lathe, loft, place, prism, rot, shift, turn
 
 W, D = 7.2, 3.0
 BACK = -D / 2 + 0.075                                                 # the inner face of its back wall
@@ -32,7 +33,7 @@ def _():
         half *= 1.0 - 0.46 * (1.0 - lobe) * x * x
         z = pz(v) - 0.10 * x * x + 0.10 * math.exp(-(x / 0.16) ** 2) + (0.13 * lobe - 0.10) * abs(x) ** 1.5 * (1 if v < 0.9 else 0.4)
         return x * half, py(v) + 0.055 * abs(x) * lobe * (v < 0.7) - 0.07 * abs(x) * (v > 0.7), z
-    return square.soft(market.sheet(f, 4, 9, 0.035))
+    return whole(square.soft(market.sheet(f, 4, 8, 0.035)))
 
 
 @thing('y-volute', MARBLE)
@@ -57,7 +58,7 @@ def capital(b, m, M):
         else:
             put(b, 'y-boasted', T @ sized(0.118, tall, 0.052 if tall < 0.2 else 0.070), MARBLE)
             face = T @ shift(0, 0, 0.053 if tall < 0.2 else 0.071)
-            lines(b, face, [((-0.050, 0.01), (-0.050, tall * 0.55), (0, tall * 0.94), (0.050, tall * 0.55), (0.050, 0.01))], 0.0042, 'stone-paint-red', proud=0.001)
+            lines(b, face, [((-0.050, 0.01), (0, tall * 0.94), (0.050, 0.01))], 0.0050, 'stone-petal-red', proud=0.001)
     for k in range(4):
         a = -135 + 90 * k
         T = M @ rot('y', a) @ shift(0, 0.255, 0.205) @ rot('y', -90)
@@ -75,7 +76,7 @@ def capital(b, m, M):
             side.append((q * math.sin(A + math.pi / 4) + 0.262 * t * math.cos(A + math.pi / 4), q * math.cos(A + math.pi / 4) - 0.262 * t * math.sin(A + math.pi / 4)))
     rings = [[(x * f, y, z * f) for x, z in side] for y, f in ((0.405, 0.93), (0.436, 0.97), (0.440, 1.0), (0.476, 1.0))]
     m.add(MARBLE, geo(loft(rings)).xf(M))
-    lines(b, M @ shift(0, 0.4785, 0) @ rot('x', -90), [((-0.24, -0.24), (0.24, 0.24)), ((-0.24, 0.24), (0.24, -0.24))], 0.004, 'stone-paint-red', proud=0.001)
+    lines(b, M @ shift(0, 0.4785, 0) @ rot('x', -90), [((-0.24, -0.24), (0.24, 0.24)), ((-0.24, 0.24), (0.24, -0.24))], 0.004, 'stone-petal-red', proud=0.001)
 
 
 @thing('y-boasted', MARBLE)
@@ -95,7 +96,6 @@ def bench(b, x, shelf_mat):
             hewn(b, (x + s * 1.02, 0.0, z + lean), (x + s * 1.02, TOP - 0.08, z), 0.125, 0.125, WORN)
             hewn(b, (x + s * 1.02, TOP - 0.15, -0.60), (x + s * 1.02, TOP - 0.15, 0.18), 0.085, 0.10, GREY, (0, 1, 0))
         hewn(b, (x + s * 1.02, 0.245, -0.50), (x + s * 1.02, 0.245, 0.09), 0.075, 0.085, GREY, (0, 1, 0))
-        nails(b, [(x + s * 1.02, TOP - 0.15, 0.157), (x + s * 1.02, 0.245, 0.158)], 'z', 1.0, WORN)
     for k in range(3):
         board(b, (x - 1.10, 0.305, -0.42 + 0.20 * k), (x + 1.10, 0.305, -0.42 + 0.20 * k), 0.188, 0.030, (shelf_mat, WORN, GREY)[k])
 
@@ -151,15 +151,11 @@ def _():
 
 # -- the carver's side
 
-TEMPLATES = (                                                          # profiles cut out of thin board, to try a moulding with
-    [(0, 0), (0.30, 0), (0.30, 0.05), (0.26, 0.055), (0.25, 0.085), (0.215, 0.11), (0.16, 0.115), (0.13, 0.135), (0.12, 0.175), (0.08, 0.18), (0.08, 0.215), (0, 0.215)],
-    [(0, 0), (0.24, 0), (0.24, 0.04), (0.205, 0.045), (0.185, 0.075), (0.140, 0.092), (0.10, 0.085), (0.075, 0.105), (0.07, 0.15), (0, 0.15)],
-    [(0, 0), (0.34, 0), *[(0.34 - 0.04 * k - 0.02 + 0.0, 0.055 + (0.028 if k % 2 else 0.0)) for k in range(8)], (0, 0.055)],
-)
+# A profile cut out of thin board, to try a moulding with.
+TEMPLATE = [(0, 0), (0.30, 0), (0.30, 0.05), (0.26, 0.055), (0.25, 0.085), (0.215, 0.11), (0.16, 0.115), (0.13, 0.135), (0.12, 0.175), (0.08, 0.18), (0.08, 0.215), (0, 0.215)]
 
 
 def carver(b, m):
-    r = b.r
     x = -1.75
     bench(b, x, GREY)
     board(b, (-2.69, TOP + 0.017, -0.17), (-2.07, TOP + 0.017, -0.17), 0.58, 0.035, WORN)
@@ -185,15 +181,12 @@ def carver(b, m):
     # under it: blocks to come, a straw mat, a leaf in plaster to copy from
     for k, (px, w, h, d, yaw) in enumerate(((-2.45, 0.52, 0.32, 0.40, 3), (-1.86, 0.40, 0.21, 0.36, -6), (-1.80, 0.27, 0.16, 0.24, 14))):
         T = place(px, 0.322 + (0.212 if k == 2 else 0.0), -0.22, yaw)
-        put(b, 'y-ashlar-0', T @ sized(w, h, d), MARBLE if k != 1 else 'stone-travertine')
+        put(b, 'y-ashlar-0', T @ sized(w, h, d), 'stone-travertine')
     put(b, 'y-hank', shift(-0.66, 0.79, 0.165) @ sized(0.95))
-    # the wall: templates on their nails, a level and its bob, big dividers, trowel, square, a drawing of the capital at full size
+    # the wall: a template on its nail, a level and its bob, big dividers, trowel, square, a drawing of the capital at full size
     rail(b, -3.30, -0.22, 2.33, [-3.18 + 0.31 * k for k in range(10)])
-    for k, (px, py, tilt, mat) in enumerate(((-3.12, 1.70, 3, WORN),)):
-        g = geo(prism(TEMPLATES[k], 0, 0.009, 'z'))
-        c = g.V.mean(axis=0)
-        m.add(mat, g.xf(shift(px, py + 0.16, BACK + 0.012) @ rot('z', tilt) @ shift(-c[0], -c[1], 0)))
-        nails(b, [(px, py + 0.19, BACK + 0.021)], 'z', 1.0)
+    m.add(WORN, geo(prism(TEMPLATE, 0, 0.009, 'z')).xf(shift(-3.25, 1.76, BACK + 0.012) @ rot('z', 3)))
+    nails(b, [(-3.12, 1.88, BACK + 0.021)], 'z', 1.0)
     draw = shift(-1.90, 1.80, BACK + 0.028) @ rot('x', -3)
     for k in range(4):
         board(b, (-0.40, -0.285 + 0.19 * k, 0.0), (0.40, -0.285 + 0.19 * k, 0.0), 0.187, 0.020, 'stone-paper', (0, 0, 1), M=draw)
@@ -203,7 +196,7 @@ def carver(b, m):
     elevation = [((-0.17, -0.30), (-0.16, -0.10), (-0.20, 0.08), (-0.25, 0.14)), ((0.17, -0.30), (0.16, -0.10), (0.20, 0.08), (0.25, 0.14)), ((-0.29, 0.14), (0.29, 0.14), (0.29, 0.20), (-0.29, 0.20), (-0.29, 0.14)), ((-0.20, -0.30), (0.20, -0.30)),
                  *leaves, ring_of(0.035, 6, -0.225, 0.075, 0, 300), ring_of(0.035, 6, 0.225, 0.075, 360, 60), ((-0.34, -0.33), (-0.34, 0.24))]
     front = draw @ shift(0, 0, 0.0105)
-    lines(b, front, elevation, 0.0055, 'stone-paint-red', proud=0.0012)
+    lines(b, front, elevation, 0.0055, 'stone-petal-red', proud=0.0012)
     lines(b, front, [*elevation[2:3], *leaves], 0.0065, 'lit-cyan', 'night', 0.0026)
     for q in (-0.36, 0.36):
         nails(b, [(-1.90 + q, 2.10, BACK + 0.060)], 'z', 1.4)
@@ -212,7 +205,7 @@ def carver(b, m):
     level = [((-0.24, -0.44), (0.0, 0.0)), ((0.24, -0.44), (0.0, 0.0)), ((-0.165, -0.30), (0.165, -0.30))]                 # a plumb level: two legs and a bar with a notch
     for (ax, ay), (bx, by) in level:
         run(b, 'post', (ax, ay, 0.0), (bx, by, 0.004), 0.036, 0.018, WORN, 'shell', (0, 0, 1), shift(-0.55, 2.27, BACK + 0.095))
-    rod(b, (-0.55, 2.24, BACK + 0.118), (-0.55, 1.97, BACK + 0.118), 0.0016, 'stone-paper')
+    rod(b, (-0.55, 2.24, BACK + 0.118), (-0.55, 1.97, BACK + 0.118), 0.0020, ROPE)
     put(b, 'y-bob', shift(-0.55, 1.97, BACK + 0.118) @ sized(0.7))
     put(b, 'y-hank', shift(-1.62, 1.31, BACK + 0.06) @ sized(1.25))
     nails(b, [(-1.62, 1.31, BACK + 0.004)], 'z', 2.0)
@@ -256,7 +249,7 @@ def joiner(b, m):
     kit.shavings(b, 1.0, -0.02, 0.30, 12, TOP, deep=0.12, size=0.85)
     kit.shavings(b, 1.15, 0.40, 0.95, 58, deep=0.42)
     # a front vice: a jaw, its two screws
-    hewn(b, (0.60, TOP - 0.10, 0.262), (1.30, TOP - 0.10, 0.262), 0.15, 0.055, RED, (0, 0, 1))
+    hewn(b, (0.60, TOP - 0.10, 0.262), (1.30, TOP - 0.10, 0.262), 0.15, 0.055, WORN, (0, 0, 1))
     for px in (0.74, 1.16):
         put(b, 'y-mallet', shift(px, TOP - 0.10, 0.270) @ rot('x', 90) @ sized(0.72), WORN)
         rod(b, (px - 0.10, TOP - 0.10 + 0.03 * (px > 1), 0.350), (px + 0.10, TOP - 0.10 - 0.03 * (px > 1), 0.350), 0.0085, WORN)
@@ -264,8 +257,8 @@ def joiner(b, m):
     for k in range(7):
         board(b, (0.72 + 0.05 * r.random(), 0.340 + 0.036 * (k // 3), -0.40 + 0.19 * (k % 3)), (2.70 - 0.3 * r.random() * (k > 3), 0.340 + 0.036 * (k // 3), -0.40 + 0.19 * (k % 3) + 0.03 * r.random()), 0.150, 0.030, (WORN, GREY)[k % 2])
     for k in range(4):
-        board(b, (3.12 + 0.13 * k, 0.0, -0.72 + 0.05 * k), (3.05 + 0.115 * k, 2.10 + 0.22 * (k % 3), BACK + 0.10 + 0.03 * k), 0.16, 0.030, (WORN, GREY, 'stone-timber', WORN)[k], (0, 0, 1))
-    # the wall: two saws, an auger, an axe, an adze, a square of wood; a shelf with pots of paint
+        board(b, (3.12 + 0.13 * k, 0.0, -0.72 + 0.05 * k), (3.05 + 0.115 * k, 2.10 + 0.22 * (k % 3), BACK + 0.10 + 0.03 * k), 0.16, 0.030, (WORN, GREY, WORN, GREY)[k], (0, 0, 1))
+    # the wall: two saws, an axe, a mallet, a square of wood; a shelf with pots and boxes
     rail(b, 0.22, 3.30, 2.33, [0.36 + 0.33 * k for k in range(9)])
     tool(b, 'framesaw', shift(1.86, 1.97, BACK + 0.085) @ rot('z', 2))
     for px in (1.50, 2.22):
@@ -278,12 +271,10 @@ def joiner(b, m):
     board(b, (0.55, 1.36, BACK + 0.115), (2.52, 1.36, BACK + 0.115), 0.20, 0.028, WORN)
     for px in (0.72, 2.35):
         hewn(b, (px, 1.34, BACK + 0.19), (px, 1.16, BACK + 0.02), 0.045, 0.045, GREY)
-    for k, (px, mat, s) in enumerate(((0.70, 'stone-paint-green', 1.0), (0.86, 'stone-paint-red', 0.86), (1.01, 'stone-paint-blue', 0.94))):          # a painter's three pots, run down their sides
-        P = place(px, 1.374, BACK + 0.10, 70 * k) @ sized(s)
-        put(b, 'y-pot', P, 'stone-clay')
-        put(b, 'y-floor', P @ shift(0, 0.088, 0) @ sized(0.050, 0.02, 0.050), mat)
+    for k, (px, s) in enumerate(((0.70, 1.0), (0.86, 0.86), (1.01, 0.94))):           # a painter's three pots
+        put(b, 'y-pot', place(px, 1.374, BACK + 0.10, 70 * k) @ sized(s))
     for k in range(3):
-        run(b, 'plank', (1.52 + 0.235 * k, 1.414, BACK + 0.105), (1.71 + 0.235 * k, 1.414, BACK + 0.110), 0.13, 0.078, (WORN, 'stone-paint-green', RED)[k], 'shell', (0, 1, 0))
+        run(b, 'plank', (1.52 + 0.235 * k, 1.414, BACK + 0.105), (1.71 + 0.235 * k, 1.414, BACK + 0.110), 0.13, 0.078, (WORN, GREY, WORN)[k], 'shell', (0, 1, 0))
 
 
 @thing('y-pot', 'stone-clay')

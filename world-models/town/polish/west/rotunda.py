@@ -7,7 +7,6 @@ import bpy  # noqa: F401
 import numpy as np
 
 import civic
-import detail
 import flora
 import layout
 import tkit
@@ -15,7 +14,7 @@ from polish import library, temple, trades, walls
 from polish.square import bay as bay_tree
 from polish.square import frame, laurel, lay, made, size, urn
 from polish.west.ground import bushes
-from polish.west.kit import candles, climb, garland, glow_ring, thin
+from polish.west.kit import candles, climb, garland, glow_ring, thin, whole
 from tkit import TAU, ball, block, geo, join, lathe, move, place, prism, rot, scatter, shift, tube, turn
 
 R = civic.DRUM_R
@@ -31,11 +30,6 @@ FIRST, LAST = 50, 310                                              # the block o
 def on(a, y=0.0, out=0.0):
     """A spot of the drum's face a degrees round from the door, y over its floor: x along the wall, z out of it."""
     return place(0, UP + y, 0, a) @ shift(0, 0, R + out)
-
-
-def about(a):
-    """climb()'s and garland()'s wall round a: metres along it."""
-    return lambda u, y: on(a + u * DEG, y)
 
 
 def ring(profile, a0=FIRST, a1=LAST, n=66):
@@ -109,7 +103,7 @@ def aedicules(m, spots):
     for pointed in (True, False):
         some = [on(a) for a, p, _ in spots if p == pointed]
         lay(m, STONE, made(('west-gable', pointed), head, pointed), some)
-        lay(m, 'stone-paint-blue' if pointed else 'stone-dado', made('west-niche', lambda: looks_out(niche())), some)
+        lay(m, 'stone-plaster-ochre' if pointed else 'stone-dado', made('west-niche', lambda: looks_out(niche())), some)
         lay(m, FACE, made('west-wreath', laurel), [T @ shift(0, 3.99 if pointed else 4.02, 0.425) @ size(1.25) for T in some])
     lay(m, FACE, made('west-shell', lambda: looks_out(shell())), every)
     lay(m, FACE, made('west-dentil', lambda: join(*[block(x - 0.036, x + 0.036, -0.085, 0.0, 0.0, 0.085, bevel=0.006) for x in np.linspace(-1.24, 1.24, 20)])), [T @ shift(0, 3.70, 0.42) for T in every])
@@ -151,9 +145,8 @@ def stand(m, busts, bays):
     """What is in the niches: a portrait with flowers at its foot, or a bay in an urn; candles by each."""
     was = library.ancestor(1)
     for (layer, mat), geos in was.parts.items():
-        whole = tkit.merge(geos)
-        whole = (thin(whole, 700) if whole.tris > 700 else whole).xf(shift(0, FOOT, 0.22) @ size(0.874, 0.874, 0.80))
-        lay(m, FACE if mat == STONE else mat, whole, busts, layer)
+        bust = whole(tkit.merge([(thin(g, (0.56 if g.tris > 1000 else 0.32) * g.tris) if g.tris > 400 else g).xf(shift(0, FOOT, 0.22) @ size(0.874, 0.874, 0.80)) for g in geos]))
+        lay(m, FACE if mat == STONE else mat, bust, busts, layer)
     heads = [T @ shift(x, FOOT + 0.02, z) @ rot('x', 70) @ rot('y', 90 * k) @ size(0.055) for T in busts for k, (x, z) in enumerate(((-0.22, 0.40), (-0.28, 0.33), (0.30, 0.36), (0.19, 0.42), (0.26, 0.45)))]
     lay(m, 'stone-petal-red', walls.rose_head(), heads[::2], 'day')
     lay(m, 'stone-petal-white', walls.rose_head(), heads[1::2], 'day')
@@ -165,6 +158,8 @@ def stand(m, busts, bays):
     for T in bays:
         for (layer, mat), geos in pot.parts.items():
             for g in geos:
+                if isinstance(g, tkit.Scattered) and len(g.mats) > 100:
+                    g = scatter(g.proto, [M @ size(1.25) for M in g.mats[::2]])
                 m.add(mat, g.xf(T @ shift(0, FOOT, 0.30) @ size(0.86, 0.94, 0.72)), layer)
         candles(m, T, [(0.38, FOOT, 0.38, 0.18), (-0.42, FOOT, 0.36, 0.13)], 110.0)
 
@@ -203,12 +198,12 @@ def tool(m, T, which):
     """What is made in the Workshop, by the tool it is made with: a hammer across a pair of compasses, a square and a plumb line, a book, a pen and a scroll."""
     out = []
     if which % 3 == 0:
-        out += [move(turn(join(block(-0.014, 0.014, -0.25, 0.19, 0, 0.030, bevel=0.005), block(-0.085, 0.060, 0.17, 0.24, 0, 0.055, bevel=0.012)), 'z', 38), 0, 0, 0.02)]
-        out += [tube([(0.0, 0.22, 0.045), (s * 0.05, 0.06, 0.045), (s * 0.115, -0.22, 0.040)], [0.016, 0.014, 0.004], 7) for s in (-1, 1)] + [ball(0.026, (0, 0.23, 0.045), 2)]
+        out += [move(turn(join(block(-0.014, 0.014, -0.25, 0.19, 0, 0.030, bevel=0), block(-0.085, 0.060, 0.17, 0.24, 0, 0.055, bevel=0.008)), 'z', 38), 0, 0, 0.02)]
+        out += [tube([(0.0, 0.22, 0.045), (s * 0.05, 0.06, 0.045), (s * 0.115, -0.22, 0.040)], [0.016, 0.014, 0.004], 5) for s in (-1, 1)] + [ball(0.026, (0, 0.23, 0.045), 1)]
     elif which % 3 == 1:
-        out += [block(-0.20, 0.16, -0.20, -0.155, 0, 0.032, bevel=0.005), block(-0.20, -0.155, -0.20, 0.20, 0, 0.032, bevel=0.005), tube([(0.05, 0.22, 0.03), (0.05, -0.05, 0.03)], 0.006, 5), move(lathe([(0, -0.09), (0.030, -0.03), (0.030, 0.0), (0.012, 0.025), (0, 0.03)], 12), 0.05, -0.06, 0.03)]
+        out += [block(-0.20, 0.16, -0.20, -0.155, 0, 0.032, bevel=0), block(-0.20, -0.155, -0.20, 0.20, 0, 0.032, bevel=0), tube([(0.05, 0.22, 0.03), (0.05, -0.05, 0.03)], 0.006, 5), move(lathe([(0, -0.09), (0.030, -0.03), (0.030, 0.0), (0.012, 0.025), (0, 0.03)], 8), 0.05, -0.06, 0.03)]
     else:
-        out += [move(turn(block(-0.15, 0.15, -0.105, 0.105, 0, 0.035, bevel=0.008), 'z', 8), -0.02, -0.04, 0), move(turn(block(-0.004, 0.004, -0.105, 0.105, 0.03, 0.040, bevel=0), 'z', 8), -0.02, -0.04, 0), tube([(-0.12, 0.09, 0.04), (0.16, 0.20, 0.05)], [0.010, 0.004], 6), tube([(-0.16, 0.16, 0.03), (0.02, 0.23, 0.03)], 0.028, 10)]
+        out += [move(turn(block(-0.15, 0.15, -0.105, 0.105, 0, 0.035, bevel=0), 'z', 8), -0.02, -0.04, 0), move(turn(block(-0.004, 0.004, -0.105, 0.105, 0.03, 0.040, bevel=0), 'z', 8), -0.02, -0.04, 0), tube([(-0.12, 0.09, 0.04), (0.16, 0.20, 0.05)], [0.010, 0.004], 6), tube([(-0.16, 0.16, 0.03), (0.02, 0.23, 0.03)], 0.028, 10)]
     m.add('stone-bronze', geo(join(*out)).xf(T))
 
 
@@ -287,9 +282,8 @@ def drum():
     m.add(FACE, geo(ring([(-0.05, 8.78), (0.13, 8.78), (0.13, 8.955), (-0.05, 8.955)])))
     lay(m, FACE, made('west-bracket', bracket), [on(a, 12.27, 0.12) for a in np.arange(FIRST + 1.5, LAST, 3.0)])
     lay(m, FACE, made('west-antefix', temple.antefix), [on(a, 12.68, 0.50) @ size(0.52) for a in np.arange(FIRST + 1.5, LAST, 3.0)])
-    lay(m, FACE, made('west-lion', lambda: thin(detail.lion(), 600)), [on(a, 12.50, 0.56) @ size(0.92) for a in ARCHES])
-    climb(m, about(76.0), 2.0, 7.6, 'east', 105, 0.27, bloom='stone-petal-violet', night='lit-magenta', low=-0.2)
-    climb(m, about(293.0), 2.2, 8.4, 'west', 112, 0.27, bloom='stone-petal-white', night='lit-cyan', low=-0.2)
+    climb(m, None, 2.0, 7.6, 'east', 92, 0.28, bloom='stone-petal-violet', night='lit-magenta', low=-0.2, flat=on(76.0))
+    climb(m, None, 2.2, 8.4, 'west', 98, 0.28, bloom='stone-petal-white', night='lit-cyan', low=-0.2, flat=on(293.0))
     foot(m)
     patch(m)
     wings(m)
@@ -347,9 +341,9 @@ def foot(m):
         for _ in range(1 + int(2 * r.random())):
             q, b = R + 0.50 + 0.5 * r.random() ** 2, math.radians(a + 2 * r.random())
             grass.append(place(q * math.sin(b), -0.04, q * math.cos(b), 360 * r.random()) @ size(0.34, 0.16 + 0.24 * r.random(), 0.34))
-        if thick < 0.5 and r.random() < 0.55:
+        if thick < 0.5 and r.random() < 0.42:
             q, b = R + 0.66, math.radians(a)
-            leaves_ += [place(q * math.sin(b), -0.02, q * math.cos(b), 40 * k + 20 * r.random()) @ rot('x', -26 * (k % 2) - 8 * r.random()) @ size(0.44 + 0.16 * r.random()) for k in range(7)]
+            leaves_ += [place(q * math.sin(b), -0.02, q * math.cos(b), 40 * k + 20 * r.random()) @ rot('x', -26 * (k % 2) - 8 * r.random()) @ size(0.44 + 0.16 * r.random()) for k in range(5)]
     bushes(m, box, 'drum')
     m.add('stone-blade-grass', scatter(flora.card(1.0), grass))
     lay(m, 'stone-leaf-pine', made('west-acanthus', acanthus), leaves_)

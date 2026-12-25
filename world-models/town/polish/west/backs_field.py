@@ -4,28 +4,28 @@ import math
 
 import numpy as np
 
-import flora
 import tkit
 from polish import fronts, market, square, walls
 from polish.west import backs_kit as kit
-from polish.west.backs_kit import DARK, GREY, IRON, RED, ROPE, STRAW, WORN, bar, curve, lay, near, once, poles, size, span
-from tkit import TAU, ball, block, geo, join, lathe, loft, move, place, prism, rot, scatter, shift, tube, turn
+from polish.west.backs_kit import DARK, GREY, IRON, ROPE, STRAW, WORN, bar, curve, lay, near, once, poles, size
+from tkit import TAU, block, geo, join, lathe, loft, move, place, prism, rot, shift, tube, turn
 
-BARK, SOIL = 'stone-bark', 'stone-fur-brown'
+BARK, SOIL = 'stone-bark', 'stone-earth'
 
 
 # -- the hay barn
 
-def fork_():
-    """A hay fork grown and bent from one ash pole, split in three: 1.75 m from its tines' points at the origin, up y."""
-    tines = [tube(curve([(s * 0.115, 0.0, 0.055), (s * 0.120, 0.14, 0.012), (s * 0.075, 0.30, 0.0), (s * 0.010, 0.44, 0.0)], 2), [0.0035, 0.007, 0.009, 0.0095, 0.0105, 0.011, 0.012], 5) for s in (-1, 0.001, 1)]
-    return join(*tines, tube([(0, 0.42, 0), (0.006, 0.90, 0.004), (0, 1.40, 0), (0.004, 1.75, 0)], [0.018, 0.0155, 0.015, 0.0165], 8), tube([(-0.105, 0.20, 0.004), (0.105, 0.20, 0.004)], 0.006, 6))
+def fork(m, M):
+    """A hay fork split from one ash pole: 1.75 m from its three tines' points at the origin, up y."""
+    for s in (-1, 0, 1):
+        kit.rope(m, kit.through(M, [(s * 0.115, 0.0, 0.055), (s * 0.118, 0.18, 0.004), (s * 0.010, 0.44, 0.0)]), 0.010, 'shell', WORN)
+    poles(m, WORN, [kit.through(M, [(0, 0.42, 0), (0.004, 1.75, 0)])], 0.0175)
 
 
-def rake_():
-    """A wooden hay rake standing on its head at the origin: eleven teeth, a bowed brace, a pole 1.8 m long."""
-    return join(block(-0.36, 0.36, 0.0, 0.032, -0.020, 0.020, bevel=0.004), *[tube([(x, 0.016, 0.0), (x, 0.012, 0.085)], [0.008, 0.004], 3, caps=False) for x in np.linspace(-0.33, 0.33, 11)],
-                tube([(0, 0.01, 0), (0.004, 0.9, 0), (0, 1.82, 0)], [0.015, 0.0135, 0.0145], 6), tube(curve([(-0.22, 0.03, 0), (-0.13, 0.17, 0), (0, 0.24, 0), (0.13, 0.17, 0), (0.22, 0.03, 0)], 1), 0.0065, 4))
+def rake(m, b, M):
+    """A wooden hay rake standing on its head at the origin: nine teeth, a brace either side, a pole 1.8 m long."""
+    b.build(GREY, [bar((-0.36, 0.016, 0), (0.36, 0.016, 0), 0.034, 0.040)], 'shell', M)
+    poles(m, GREY, [kit.through(M, q) for q in ([(0, 0.01, 0), (0, 1.82, 0)], [(-0.20, 0.03, 0), (0, 0.27, 0)], [(0.20, 0.03, 0), (0, 0.27, 0)], *[[(x, 0.016, 0.0), (x, 0.010, 0.085)] for x in np.linspace(-0.32, 0.32, 9)])], [0.0155, 0.008, 0.008] + [0.009] * 9)
 
 
 def hay_barn(bays=4, bay=1.75, d=2.4):
@@ -53,7 +53,7 @@ def hay_barn(bays=4, bay=1.75, d=2.4):
     pitch, slope = math.degrees(math.atan2(high, run)), math.hypot(high, run)
     for a in (0, 180):
         R = shift(0, 4.03, 0) @ rot('y', a) @ rot('x', pitch)
-        kit.thatched(m, R, -W / 2 - 0.44, W / 2 + 0.44, slope, 6, ('barn', a), thick=1.35, eave=0.04)
+        kit.thatched(m, R, -W / 2 - 0.44, W / 2 + 0.44, slope, 5, ('barn', a), thick=1.15, eave=0.04)
         m.add(DARK, geo(block(-W / 2 - 0.40, W / 2 + 0.40, -0.03, 0.0, 0.0, slope - 0.06, bevel=0)).xf(R))
         kit.lots(m, 'stone-leaf-box', once('moss-cushion', kit.cushion), [R @ shift(near(r, -3.6, 3.6), 0.10, near(r, 1.0, 2.2)) @ rot('y', 360 * r.random()) @ size(near(r, 0.10, 0.22), 0.10, near(r, 0.07, 0.13)) for _ in range(5)])
     for s in (-1, 1):                                                   # its two gables, boarded upright
@@ -62,9 +62,9 @@ def hay_barn(bays=4, bay=1.75, d=2.4):
             top = 2.40 + 1.52 * (1 - abs(z) / 1.62)
             if top > 2.5:
                 b.build((GREY, WORN)[int(r.random() * 2)], [bar((s * (W / 2 + 0.10 + 0.008 * (k % 2)), 2.40 - 0.05 * r.random(), z), (s * (W / 2 + 0.10 + 0.008 * (k % 2)), top - 0.08, z), 0.022, 0.190, about=(0, 0, 1))])
-    ridge(m, W / 2 + 0.46, 4.10, 0.125, 15)
+    ridge(m, W / 2 + 0.46, 4.10, 0.125, 11)
     bale, cords = once('hay-bale', kit.hay_bale), once('hay-cords', kit.bale_cords)
-    at = [place(-W / 2 + bay * (k + 0.5) + 0.05 * (j % 2) + 0.03 * (r.random() - 0.5), 0.44 * (j // 2), -0.60 + 0.64 * (j % 2) + 0.05 * (r.random() - 0.5), 180 * (j % 2) + near(r, -2.5, 2.5), (1.34 * near(r, 0.96, 1.02), 1, 1.02)) for k, n in enumerate((8, 7, 6, 2)) for j in range(n)]
+    at = [place(-W / 2 + bay * (k + 0.5) + 0.05 * (j % 2) + 0.03 * (r.random() - 0.5), 0.44 * (j // 2) - 0.025, -0.60 + 0.64 * (j % 2) + 0.05 * (r.random() - 0.5), 180 * (j % 2) + near(r, -2.5, 2.5), (1.34 * near(r, 0.96, 1.02), 1, 1.02)) for k, n in enumerate((8, 7, 6, 2)) for j in range(n) if j % 2 or j >= n - 2]
     at += [place(1.0, 0, 2.3, 24, (1.2, 1, 1)), place(2.4, 0, 2.7, -38, (1.2, 1, 1))]      # today's: left where it fell
     lay(m, STRAW, bale, at)
     lay(m, ROPE, cords, at)
@@ -72,13 +72,13 @@ def hay_barn(bays=4, bay=1.75, d=2.4):
     heap = square.whirl([(0, -0.05), (0.80, -0.05), (0.78, 0.12), (0.62, 0.38), (0, 0.70)], 13, lambda k, a, q, y: (q * (1 + 0.10 * math.sin(3 * a) + 0.07 * math.sin(8 * a + 4 * y)), y * (1 + 0.10 * math.sin(4 * a + 1))))
     m.add(STRAW, heap.xf(shift(2.66, 0.0, 0.42) @ size(1.0, 1.0, 0.92)))
     loose = []
-    for _ in range(14):
+    for _ in range(9):
         a, t = TAU * r.random(), r.random()
         loose.append((2.66 + 0.72 * math.sin(a) * t, 0.64 * (1 - t * t) + 0.02, 0.42 + 0.66 * math.cos(a) * t, near(r, 1.0, 1.7)))
-    for k in (5, 6, 7, 13, 14, 19, 20, -1, -2):
+    for k in (4, 8, 12, -1, -2):
         p = at[k] @ np.array([near(r, -0.3, 0.3), 0.44, near(r, -0.15, 0.2), 1])
         loose.append((*p[:3], near(r, 0.9, 1.3)))
-    loose += [(near(r, -3.4, 3.4), 0.0, near(r, 1.0, 2.6), near(r, 1.1, 1.9)) for _ in range(15)]
+    loose += [(near(r, -3.4, 3.4), 0.0, near(r, 1.0, 2.6), near(r, 1.1, 1.9)) for _ in range(9)]
     kit.strewn(m, loose)
     m.light((0.0, 1.2, 2.4), 'lit-lamp', 60.0, 0.1, 'day')             # what the ground outside throws back in
     # each bay's own mark, one notch more than the last, on a slice of a bough hung from the beam
@@ -87,33 +87,31 @@ def hay_barn(bays=4, bay=1.75, d=2.4):
         x = -W / 2 + bay * (k + 0.5)
         G = shift(x, 2.10, d / 2 + 0.06) @ rot('z', 3 * (-1) ** k)
         lay(m, WORN, slice_, [G @ rot('x', 90)])
-        m.add(ROPE, geo(tube([(-0.05, 0.10, 0.012), (0, 0.24, -0.02), (0.05, 0.10, 0.012)], 0.004, 4)).xf(G))
-        m.add('stone-soot', geo(join(*[prism([(-0.021 * k + 0.042 * j - 0.008, -0.055), (-0.021 * k + 0.042 * j + 0.006, -0.058), (-0.021 * k + 0.042 * j + 0.009, 0.056), (-0.021 * k + 0.042 * j - 0.005, 0.060)], 0.024, 0.0265, 'z') for j in range(k + 1)])).xf(G))
+        kit.rope(m, kit.through(G, [(-0.05, 0.10, 0.012), (0, 0.24, -0.02), (0.05, 0.10, 0.012)]), 0.006)
+        b.build('stone-soot', [bar((-0.021 * k + 0.042 * j, -0.056, 0.025), (-0.021 * k + 0.042 * j + 0.003, 0.058, 0.025), 0.015, 0.005) for j in range(k + 1)], 'shell', G)
     # what the work is done with
-    m.add(WORN, geo(fork_()).xf(shift(0.22, 0.0, 2.02) @ rot('x', -26) @ rot('y', 8)))
-    m.add(GREY, geo(rake_()).xf(shift(W / 2 - 0.42, 0.0, d / 2 + 0.38) @ rot('x', -9.5) @ rot('z', -4)))
+    fork(m, shift(0.22, 0.0, 2.02) @ rot('x', -26) @ rot('y', 8))
+    rake(m, b, shift(W / 2 - 0.42, 0.0, d / 2 + 0.38) @ rot('x', -9.5) @ rot('z', -4))
     A, tip = np.array([-0.95, 0.0, 1.16]), np.array([-0.88, 2.35, 0.18])      # a ladder up the second bay's stack
     b.build(WORN, [bar(tuple(A + [s * 0.20, 0, 0]), tuple(tip + [s * 0.17, 0, 0]), 0.040, 0.055, about=(0, 0, 1)) for s in (-1, 1)])
     poles(m, GREY, [(tuple(A + (tip - A) * t + [-0.22, 0, 0]), tuple(A + (tip - A) * t + [0.22, 0.005, 0])) for t in np.linspace(0.10, 0.93, 8)], 0.0135)
-    H = shift(-W / 2 + bay, 1.72, d / 2 + 0.085)                      # a flail and a sickle on the second post
-    m.add(IRON, geo(tube([(0, 0, -0.02), (0, 0.004, 0.05), (0, 0.022, 0.056)], 0.005, 5)).xf(H))
-    m.add(WORN, geo(tube([(0.0, 0.03, 0.03), (0.02, -1.10, 0.03)], [0.0135, 0.0155], 5)).xf(H))
-    m.add(DARK, geo(tube([(-0.05, -0.08, 0.035), (-0.062, -0.34, 0.035), (-0.055, -0.62, 0.035)], [0.018, 0.021, 0.017], 5)).xf(H))
-    m.add(ROPE, geo(tube([(0.0, 0.02, 0.03), (-0.025, 0.050, 0.047), (-0.05, -0.09, 0.035)], 0.0060, 3, caps=False)).xf(H))
+    H = shift(-W / 2 + bay, 1.72, d / 2 + 0.085)                      # a flail on the second post, a coil of rope on the fourth
+    poles(m, WORN, [kit.through(H, [(0.0, 0.05, 0.03), (0.02, -1.10, 0.03)])], 0.0155)
+    poles(m, DARK, [kit.through(H, [(-0.05, -0.08, 0.035), (-0.055, -0.62, 0.035)])], 0.022)
+    kit.rope(m, kit.through(H, [(0.0, 0.02, 0.03), (-0.025, 0.050, 0.047), (-0.05, -0.09, 0.035)]))
     K = shift(W / 2 - bay, 1.62, d / 2 + 0.085)
-    m.add(IRON, geo(loft([[(q * math.cos(a), -0.15 + q * math.sin(a), 0.028 + e) for q, e in ((0.130, 0.0), (0.130 - 0.030 * math.sin(math.pi * min(1.0, t + 0.08)), 0.0025), (0.130, 0.004))] for t in np.linspace(0, 1, 9) for a in (-0.9 + 3.9 * t,)])).xf(K))
-    m.add(RED, geo(tube([(0.080, -0.252, 0.030), (0.045, -0.36, 0.030), (0.040, -0.39, 0.030)], [0.012, 0.0145, 0.016], 7)).xf(K))
-    m.add(IRON, geo(tube([(0, -0.03, -0.02), (0, -0.025, 0.05), (0, -0.005, 0.055)], 0.005, 5)).xf(K))
+    lay(m, ROPE, once('w-coil', lambda: turn(market.torus(0.122, 0.0170, 12, 3), 'z', 86)), [K @ shift(0.01 * k, -0.12 - 0.012 * k, 0.012 + 0.020 * k) @ rot('y', 90 + 4 * k) for k in range(3)])
+    b.build(IRON, [bar((q, y, 0.02), (q, y, 0.075), 0.012, 0.012) for q, y in ((-W / 2 + bay, 1.745), (W / 2 - bay, 1.625))])
     fronts.lantern(m, place(-bay, 2.23, d / 2 + 0.62, 25), 'night', 143.0, size=0.95, kind=1)
     b.build(WORN, [bar((-bay, 2.31, d / 2 - 0.1), (-bay, 2.31, d / 2 + 0.70), 0.05, 0.06)])
-    m.add(IRON, geo(tube([(-bay, 2.29, d / 2 + 0.62), (-bay, 2.235, d / 2 + 0.62)], 0.0055, 5)), 'night')
+    kit.rope(m, [(-bay, 2.29, d / 2 + 0.62), (-bay, 2.225, d / 2 + 0.62)], 0.006, 'night', IRON)
     b.done()
     return m
 
 
 def ridge(m, half, y, r0, count):
     """What closes the barn's ridge: a roll of straw bound down under hazel spars that cross over it."""
-    n = 15
+    n = 11
     m.add(STRAW, loft([[(x, y + 0.03 * math.sin(1.4 * x) + r0 * (1.0 if math.sin(a) > 0 else 0.6) * math.sin(a) * (1 + 0.08 * (-1) ** (i + k)), 1.6 * r0 * math.cos(a)) for k, a in enumerate([TAU * j / 8 for j in range(8)])] for i, x in enumerate(np.linspace(-half, half, n))]))
     spar = []
     for k in range(count):
@@ -130,7 +128,7 @@ def vine_bole(k):
     r = tkit.rng(('vine-bole', k))
     rings = []
     for y, x, z, q in ((-0.08, 0, 0, 0.085), (0.18, 0.055, 0.03, 0.058), (0.42, -0.045, -0.035, 0.054), (0.66, 0.035, 0.02, 0.046), (0.83, 0.0, 0.0, 0.066), (0.90, -0.01, 0.0, 0.040)):
-        rings.append([(x + q * (1 + 0.24 * math.cos(3 * a)) * math.cos(a + 4 * y), y, z + q * (1 + 0.24 * math.cos(3 * a)) * math.sin(a + 4 * y)) for a in [TAU * j / 6 for j in range(6)]])
+        rings.append([(x + q * (1 + 0.24 * math.cos(3 * a)) * math.cos(a + 4 * y), y, z + q * (1 + 0.24 * math.cos(3 * a)) * math.sin(a + 4 * y)) for a in [TAU * j / 5 for j in range(5)]])
     out = [loft(rings)]
     for e in (-1, 1):
         out.append(tube([(0, 0.83, 0.02 * e), (0.03, 0.90, 0.30 * e), (-0.02, 0.86, 0.75 * e), (0, 0.89, 1.24 * e)], [0.034, 0.026, 0.020, 0.010], 4, caps=False))
@@ -140,10 +138,23 @@ def vine_bole(k):
     return square.creased(geo(join(*out)), 70)
 
 
-def bunch_of_grapes(k):
-    """A bunch hanging from the origin, 0.21 m long: two shoulders and a tail."""
-    spots = [(0.046 * math.sin(2.3 * i) * (1 - i / 13), -0.012 - 0.0165 * i, 0.046 * math.cos(2.3 * i) * (1 - i / 13), 0.0245 - 0.0006 * i) for i in range(11)]
-    return kit.balls(spots)
+def bunch_of_grapes():
+    """A bunch hanging from the origin, 0.22 m long: forty berries run together, broad at its shoulders, drawn in to a tail."""
+    berry = tkit.Geo(*kit.ico())
+    out = []
+    for i in range(40):
+        t = i / 39
+        q = 0.050 * (1 - 0.80 * t) * (0.55 + 0.45 * min(1.0, 5 * t))
+        out.append(square.soft(berry.xf(shift(q * math.sin(2.4 * i), -0.012 - 0.19 * t, q * math.cos(2.4 * i)) @ rot('y', 50 * i) @ size(0.0165 - 0.003 * t))))
+    return square.skins(out)
+
+
+def vine_shoot():
+    """Six leaves on a metre of shoot, small ones, each side of it by turns and none of them lying as the next does."""
+    r, one, out = tkit.rng('vine-shoot'), walls.leaves(kit.VINE, 1, 11, 0.40, 0.55, 1.0), []
+    for k in range(6):
+        out.append(one.xf(shift(0.10 * (-1) ** k, 0.16 * k - 0.08, 0.10 * math.sin(2.1 * k)) @ rot('z', -(-1) ** k * near(r, 45, 80)) @ rot('y', near(r, -45, 45)) @ rot('x', near(r, -30, 25)) @ size(0.52 + 0.10 * r.random())))
+    return tkit.merge(out)
 
 
 def vineyard(rows, long, gap, seed='vines'):
@@ -169,28 +180,28 @@ def vineyard(rows, long, gap, seed='vines'):
     shoots, fruit = [], []
     for i, (V, _) in enumerate(vines):
         x, z = V[0, 3], V[2, 3]
-        for k in range(8):
+        for k in range(7):
             y = 0.80 + 0.74 * r.random() ** 0.8
             s = 1 if r.random() < 0.5 else -1
-            p = (x + s * near(r, 0.02, 0.13), y, z - 1.25 + 2.5 * (k + r.random()) / 8)
+            p = (x + s * near(r, 0.02, 0.13), y, z - 1.25 + 2.5 * (k + r.random()) / 7)
             shoots.append(walls.facing(p, (0.55 * s + r.gauss(0, 0.35), near(r, -0.75, 0.25), r.gauss(0, 0.6)), (s * 0.8, 0.75 + r.gauss(0, 0.3), r.gauss(0, 0.4)), 0.27 * near(r, 0.75, 1.3)))
-        for k in range(2 if i % 3 == 0 else 1):
+        for k in range(1 if i % 3 else 0):
             side = 1 if (i + k) % 2 else -1
             fruit.append(place(x + 0.055 * side, near(r, 0.76, 0.83), z + (-0.62, 0.55)[k] + near(r, -0.25, 0.25), 360 * r.random(), near(r, 0.92, 1.2)))
-    kit.lots(m, 'stone-leaf-box', once('vine-shoot', walls.leaves, kit.VINE, 3, 11, 0.30, 0.42, 1.5), shoots, 'shell', 24, 64)
-    g = once('grapes', bunch_of_grapes, 0)
+    kit.lots(m, 'stone-leaf-box', once('vine-shoot', vine_shoot), shoots, 'shell', 16, 64)
+    g = once('grapes', bunch_of_grapes)
     kit.lots(m, 'stone-fruit-plum', g, fruit)
     lay(m, 'lit-magenta', g, [F @ shift(0.10 * (-1) ** j, 0.02, 0.16) for j, F in enumerate(fruit) if j % 4 == 1], 'night')      # some that were not there by day
     lamps = [(xs[j % rows] + 0.02, zs[int(near(r, 0.1, n - 0.1))] + near(r, 0.4, 2.0)) for j in range(13)] + [(xs[2], zs[1] + 0.9), (xs[3], zs[1] + 1.7)]
     for x, z in lamps:
         s, y = near(r, 0.62, 0.85), 1.35
-        b.m.add(ROPE, tube([(x, y, z), (x, y - 0.06, z)], 0.003, 3), 'night')
+        kit.rope(m, [(x, y, z), (x, y - 0.06, z)], 0.004, 'night')
         b.put('globelet', x, y - 0.06 - 0.225 * s, z, None, s, None, 'night')
         b.put('cagelet', x, y - 0.06 - 0.225 * s, z, None, s, None, 'night')
     m.light((xs[2], 1.22, zs[1] + 0.9), 'lit-lamp', 110.0, 0.2, 'night')
     m.light((xs[1], 1.2, zs[-3]), 'lit-magenta', 110.0, 0.4, 'night')
     T = place(xs[3] + 0.42, 0, -long / 2 + 0.55, 25)                  # the picker's basket and hooked knife, where the row begins
-    square.basket(m, T, 0.22, 0.24)
+    kit.basket(m, T, 0.23, 0.25)
     lay(m, 'stone-fruit-plum', g, [T @ shift(0.10 * math.sin(1.05 * j), 0.21 + 0.03 * (j % 2), 0.10 * math.cos(1.05 * j)) @ rot('y', 70 * j) @ rot('x', 78) @ size(1.1) for j in range(6)])
     b.done()
     return m
@@ -210,34 +221,34 @@ def field_wall(runs, seed='field'):
         L = math.hypot(bx - ax, bz - az)
         yaw = math.degrees(math.atan2(bx - ax, bz - az)) - 90
         F = place(ax, 0, az, yaw)                                       # x along the run, z across it
-        core.append(geo(block(0.12, L - 0.12, -0.05, 0.50, -0.13, 0.13, bevel=0)).xf(F))
+        core.append(geo(block(0.12, L - 0.12, -0.05, 0.52, -0.16, 0.16, bevel=0)).xf(F))
         y = -0.05
-        for j, (high, wide) in enumerate(((0.255, 0.56), (0.205, 0.50), (0.165, 0.44))):
+        for j, (high, wide) in enumerate(((0.345, 0.56), (0.280, 0.48))):
             u = 0.0
             while u < L - 0.05:
-                w = min((0.38, 0.47, 0.56, 0.66)[int(4 * r.random())], L - u)
+                w = min((0.40, 0.50, 0.60, 0.72)[int(4 * r.random())], L - u)
                 w = L - u if L - u - w < 0.14 else w
                 h = high * (0.96, 1.10)[int(2 * r.random())]
-                M = F @ shift(u + w / 2, y + h / 2, near(r, -0.03, 0.03)) @ rot('y', (-6, 5, 176, 184)[int(4 * r.random())]) @ size(w * 1.13, h * 1.16, wide * 1.02)
+                M = F @ shift(u + w / 2, y + h / 2, near(r, -0.03, 0.03)) @ rot('y', (-6, 5, 176, 184)[int(4 * r.random())]) @ size(w * 1.20, h * 1.24, wide * 1.04)
                 laid.setdefault((kind(), int(2 * r.random())), []).append(M)
-                if r.random() < 0.16:
+                if r.random() < 0.09:
                     s = 1 if r.random() < 0.6 else -1
                     moss.append(F @ shift(u + w * r.random(), y + h * near(r, 0.6, 1.0), s * wide * 0.47) @ rot('x', 62 * s) @ size(near(r, 0.07, 0.15), 0.06, near(r, 0.05, 0.09)))
                 u += w
             y += high * 0.965
         u = 0.03
         while u < L - 0.05:                                             # the cope
-            t = near(r, 0.15, 0.26)
+            t = near(r, 0.21, 0.36)
             if r.random() > 0.03:
                 laid.setdefault((kind(), int(2 * r.random())), []).append(F @ shift(u + t / 2, y + 0.075, near(r, -0.025, 0.025)) @ rot('z', near(r, -20, -8)) @ rot('y', near(r, -5, 5)) @ size(t * 1.16, near(r, 0.19, 0.27), near(r, 0.38, 0.48)))
-            if r.random() < 0.14:
+            if r.random() < 0.08:
                 moss.append(F @ shift(u, y + 0.165, near(r, -0.12, 0.12)) @ rot('y', 360 * r.random()) @ size(near(r, 0.05, 0.11), 0.07, near(r, 0.04, 0.09)))
             u += t
         for _ in range(int(L / 3.0)):                                    # come down, and grass has taken them
             s, u = (1 if r.random() < 0.5 else -1), L * r.random()
             laid.setdefault((kind(), int(2 * r.random())), []).append(F @ shift(u, near(r, 0.0, 0.03), s * near(r, 0.36, 0.52)) @ rot('y', 360 * r.random()) @ rot('x', near(r, -20, 20)) @ size(near(r, 0.16, 0.30), near(r, 0.12, 0.18), near(r, 0.14, 0.22)))
     for (mat, k), Ms in laid.items():
-        kit.lots(m, mat, protos[k], Ms, 'shell', 32)
+        kit.lots(m, mat, protos[k], Ms, 'shell', 18, 64)
     kit.lots(m, 'stone-leaf-box', once('moss-cushion', kit.cushion), moss)
     m.add('stone-earth', core)
     return m
@@ -265,9 +276,9 @@ def harvest():
         x += 0.09 * math.sin(2.2 * z + 1) + 0.03 * math.sin(9 * z)
         z += 0.10 * math.sin(2.6 * x) + 0.03 * math.sin(8 * x)
         return x, ground(x, z), z
-    m.add(ROPE, square.facing(tkit.Geo(*kit.skin([[cloth(i / 19, j / 18) for j in range(19)] for i in range(20)])), 'y').xf(Q))
-    for u0, v0, w, h, mat in ((0.12, 0.62, 0.11, 0.12, 'stone-cloth-brown'), (0.70, 0.80, 0.13, 0.09, 'stone-cloth-brown')):      # patches
-        m.add(mat, market.sheet(cloth, 3, 3, 0.022, u0, u0 + w, v0, v0 + h).xf(Q))
+    m.add(ROPE, square.facing(tkit.Geo(*kit.skin([[cloth(i / 14, j / 13) for j in range(14)] for i in range(15)])), 'y').xf(Q))
+    for u0, v0, w, h in ((0.12, 0.62, 0.11, 0.12), (0.70, 0.80, 0.13, 0.09)):      # patches
+        m.add('stone-cloth-brown', square.facing(tkit.Geo(*kit.skin([[tuple(np.array(cloth(u0 + w * i / 2, v0 + h * j / 2)) + (0, 0.010, 0)) for j in range(3)] for i in range(3)])), 'y').xf(Q))
     foot, tip = np.array([1.15, 0.0, 1.75]), np.array([0.42, 3.15, 0.50])
     ends = [(foot + [e, 0, 0.5 * e], tip + [0.62 * e, 0, 0.31 * e]) for e in (-0.27, 0.27)]
     poles(m, WORN, [(tuple(p), tuple(q)) for p, q in ends], 0.030)
@@ -284,9 +295,8 @@ def harvest():
         p = Q @ np.array([x, 0, z, 1])
         fruit[paint()].append(shift(p[0], ground(x, z) + 0.017, p[2]) @ roll())
     for x, z, s in ((-1.35, 1.5, 1.0), (-2.0, 0.9, 0.85), (1.75, 0.6, 1.0)):
-        square.basket(m, place(x, 0.0, z, 40 * x), 0.28 * s, 0.29 * s, handle=s == 1.0)
+        kit.basket(m, place(x, 0.0, z, 40 * x), 0.30 * s, 0.31 * s, s == 1.0)
         level = 0.70 if x < -1.5 else 0.93
-        m.add('stone-dark', geo(lathe([(0, 0), (0.285 * s, 0)], 16)).xf(shift(x, 0.29 * s * level - 0.035, z)))
         lay(m, 'stone-fruit-plum', once('w-olives', kit.heap_of, 42, 0.262, 0.030, 0.030, 1.2), shift(x, 0.29 * s * level - 0.016, z) @ rot('y', 70 * x) @ size(s, 1, s))
         for k in range(6):
             d = 0.22 * s * math.sqrt((k + 0.5) / 6)
@@ -295,9 +305,9 @@ def harvest():
         kit.lots(m, mat, olive, Ms, 'shell', 6, 256)
     kit.lots(m, 'stone-leaf-olive', once('w-leaf', square.leaf), [Q @ shift(x, ground(x, z) + 0.014, z) @ rot('y', 360 * r.random()) @ rot('x', near(r, -14, 4)) @ size(0.03, 0.05, near(r, 0.05, 0.075)) for x, z in [(near(r, -1.8, 1.6), near(r, -1.5, 1.7)) for _ in range(26)] if math.hypot(x, z) > 0.45])
     poles(m, WORN, [((-0.75, 0.045, -1.45), (1.65, 0.060, -1.05))], 0.015)
-    lay(m, 'stone-clay', once('w-jug', kit.jug), place(1.98, 0.0, 1.18, 215, 1.05))
+    lay(m, 'stone-clay', once('w-amphora', kit.amphora), place(1.98, 0.055, 1.18, 215) @ rot('x', 87) @ size(0.42))
     fronts.lantern(m, place(-0.95, 2.15, 0.75, 30), 'night', 143.0, size=0.95, kind=1)
-    m.add(ROPE, tube([(-0.95, 2.17, 0.75), (-0.94, 2.6, 0.74), (-0.92, 3.10, 0.72)], 0.006, 4), 'night')
+    kit.rope(m, [(-0.95, 2.17, 0.75), (-0.92, 3.10, 0.72)], 0.007, 'night')
     b.done()
     return m
 
@@ -307,7 +317,7 @@ def harvest():
 def tilled(w=4.4, d=1.9):
     """A bed's earth in three ridges with trodden furrows between, clods on it."""
     r = tkit.rng('tilled')
-    na, nb = 14, 12
+    na, nb = 10, 8
     bump = [[r.random() - 0.5 for _ in range(nb + 1)] for _ in range(na + 1)]
 
     def top(i, j):
@@ -333,39 +343,50 @@ def withy(long, n, k):
 def wattle(m, w, d):
     """The hurdle round a bed: stakes sharpened by hand, seven withies woven between them."""
     r = tkit.rng(('wattle', m.name))
-    stake, at = once('w-stake', lambda: lathe([(1.0, -0.12), (0.94, 0.33), (0, 0.42)], 5)), []
+    at = []
     for k in range(12):
         x = -w / 2 - 0.03 + (w + 0.06) * k / 11
         at += [(x, s * (d / 2 + 0.03)) for s in (-1, 1)]
     for k in range(1, 5):
         at += [(s * (w / 2 + 0.03), -d / 2 + d * k / 5) for s in (-1, 1)]
-    lay(m, WORN, stake, [shift(x, near(r, -0.03, 0.03), z) @ rot('x', near(r, -4, 4)) @ rot('z', near(r, -4, 4)) @ rot('y', 60 * k) @ size(0.021, 1, 0.021) for k, (x, z) in enumerate(at)])
+    lay(m, WORN, once('w-stick', kit.stick_), [shift(x, near(r, -0.03, 0.03), z) @ rot('x', near(r, -4, 4)) @ rot('z', near(r, -4, 4)) @ rot('y', 60 * k) @ size(0.020, 0.36, 0.020) for k, (x, z) in enumerate(at)])
     lay(m, 'stone-wicker', once('w-withy-long', withy, w + 0.14, 11, 0), [shift(0, 0.035 + 0.066 * k + 0.006 * r.random(), s * (d / 2 + 0.03)) @ rot('y', 180 * (k % 2)) for k in range(4) for s in (-1, 1)])
-    lay(m, 'stone-wicker', once('w-withy-short', withy, d + 0.12, 5, 0), [shift(s * (w / 2 + 0.03), 0.045 + 0.066 * k, 0) @ rot('y', 90 + 180 * (k % 2)) for k in range(4) for s in (-1, 1)])
+    lay(m, 'stone-wicker', once('w-withy-long', withy, w + 0.14, 11, 0), [shift(s * (w / 2 + 0.03), 0.045 + 0.066 * k, 0) @ rot('y', 90 + 180 * (k % 2)) @ size((d + 0.12) / (w + 0.14), 1, 1) for k in range(4) for s in (-1, 1)])
 
 
 def skirt():
-    """The leaves round a cabbage: five broad ones lying out over the soil with their rims turned up, four more closing over the heart. A metre across."""
+    """The leaves of a cabbage: six broad ones that lie out over the soil and curl back at a frilled rim, three more wrapped half way up its heart. A metre across."""
     out = []
     for k in range(9):
-        low = k < 5
-        P = []
-        for w in (-1, 0, 1):
+        low, P = k < 6, []
+        for w in ((-1.0, -0.5, 0.0, 0.5, 1.0) if low else (-1.0, 0.0, 1.0)):
             row = []
-            for v in ((0.0, 0.55, 1.0) if low else (0.0, 0.6, 1.0)):
-                half = 0.26 * math.sin(math.pi * (0.16 + 0.60 * v)) if low else 0.22 * math.sin(math.pi * (0.20 + 0.62 * v))
-                q = 0.08 + 0.42 * v if low else 0.15 + 0.10 * math.sin(math.pi * 0.85 * v)
-                up = 0.05 + 0.17 * math.sin(math.pi * 0.85 * v) + (0.07 * v if w else 0) + 0.03 * v * math.sin(2 * k + w) if low else 0.06 + 0.36 * v + (0.03 if w else 0)
+            for v in ((0.0, 0.42, 0.80, 1.0) if low else (0.0, 0.55, 1.0)):
+                if low:                                                # out and up from the stalk, over, and its rim turned back
+                    half = 0.27 * math.sin(math.pi * (0.13 + 0.62 * v))
+                    q = 0.10 + 0.40 * math.sin(math.pi * 0.62 * v) + 0.02 * math.cos(9 * w + k)
+                    up = 0.03 + 0.25 * v ** 1.3 - (0.10 if v == 1.0 else 0.0) + 0.07 * w * w * v + 0.030 * v * math.sin(6 * w + 2.4 * k)
+                else:
+                    half = 0.23 * math.sin(math.pi * (0.22 + 0.55 * v))
+                    q = 0.12 + 0.13 * math.sin(math.pi * 0.80 * v) - 0.05 * w * w
+                    up = 0.08 + 0.33 * v + 0.02 * math.sin(5 * w + k)
                 row.append((w * half, up, q))
             P.append(row)
-        g = tkit.Geo(*kit.skin(P)).xf(rot('y', (72 * k + 9 * math.sin(5 * k)) if low else 90 * k + 20))
-        g = square.facing(g, 'y') if low else g
-        if not low:                                                    # seen from outside: turned away from the heart
+        g = tkit.Geo(*kit.skin(P)).xf(rot('y', 60 * k + 11 * math.sin(5 * k) if low else 120 * k + 25))
+        if low:
+            g = square.facing(g, 'y')
+        else:                                                          # seen from outside: turned away from the heart
             A = g.V[g.L.reshape(-1, 4)]
             n = np.cross(A[:, 1] - A[:, 0], A[:, 3] - A[:, 0])
             g = g if float((n[:, [0, 2]] * A.mean(axis=1)[:, [0, 2]]).sum()) > 0 else tkit.Geo(g.V, g.L.reshape(-1, 4)[:, ::-1].ravel(), g.C)
         out.append(square.soft(g))
     return square.skins(out)
+
+
+def heart():
+    """Its heart: leaves folded over each other, 0.17 m through, a ridge where each ends."""
+    fold = lambda k, a, q, y: (q * (1 + 0.07 * math.sin(3 * a + 14 * y)), y + 0.010 * math.sin(3 * a + 2) * (y > 0.08))
+    return square.soft(square.whirl([(0.040, 0.0), (0.086, 0.045), (0.080, 0.100), (0.040, 0.140), (0, 0.150)], 9, fold))
 
 
 def big_leaf():
@@ -387,8 +408,8 @@ def marrow(kind):
 
 def label(m, M, crop, layer='shell'):
     """A stick with a slip of wood on it, and what is sown there painted on."""
-    m.add(WORN, geo(join(prism([(-0.013, 0.0), (0.013, 0.0), (0.012, 0.44), (-0.012, 0.44)], -0.006, 0.006, 'z'), block(-0.075, 0.075, 0.33, 0.45, 0.006, 0.016, bevel=0.003))).xf(M), layer)
-    icon = {0: lathe([(0, 0), (0.032, 0), (0, 0.002)], 9), 1: prism([(-0.012, -0.036), (0.012, -0.036), (0.008, 0.0), (0.030, 0.036), (0, 0.022), (-0.030, 0.036), (-0.008, 0.0)], 0, 0.002, 'y'), 2: prism([(-0.036, -0.012), (0.0, -0.020), (0.038, -0.004), (0.030, 0.010), (0.0, 0.002), (-0.030, 0.008)], 0, 0.002, 'y')}[crop]
+    lay(m, WORN, once('w-timber', market.planed, 0.09, 0.09), [M @ size(0.026, 0.44, 0.012), M @ shift(0, 0.33, 0.011) @ size(0.15, 0.12, 0.010)], layer)
+    icon = {0: lathe([(0.032, 0), (0, 0.002)], 9), 1: prism([(-0.012, -0.036), (0.012, -0.036), (0.008, 0.0), (0.030, 0.036), (0, 0.022), (-0.030, 0.036), (-0.008, 0.0)], 0, 0.002, 'y'), 2: prism([(-0.036, -0.012), (0.0, -0.020), (0.038, -0.004), (0.030, 0.010), (0.0, 0.002), (-0.030, 0.008)], 0, 0.002, 'y')}[crop]
     m.add(('stone-fruit-green', 'stone-paint-green', 'stone-fruit-red')[crop], geo(turn(icon, 'x', 90)).xf(M @ shift(0, 0.39, 0.016)), layer)
 
 
@@ -405,13 +426,13 @@ def kitchen_bed(w=4.4, d=1.9, crop=0):
         lay(m, 'stone-leaf-box', once('w-skirt', skirt), [place(x, 0.225, z, 360 * r.random(), near(r, 0.46, 0.62)) for k, (x, z) in enumerate(spots) if k not in gone])
         for k, (x, z) in enumerate(spots):
             if k not in gone:
-                hearts.append(place(x, 0.235, z, 360 * r.random(), near(r, 0.95, 1.3)))
+                hearts.append(place(x, 0.250, z, 360 * r.random(), near(r, 1.0, 1.3)))
             else:
                 m.add('stone-petal-white', geo(lathe([(0.022, 0), (0.020, 0.05), (0, 0.045)], 6)).xf(shift(x, 0.21, z)))
-        lay(m, 'stone-fruit-green', once('w-heart', lambda: square.soft(geo(lathe([(0.03, 0.0), (0.080, 0.045), (0.072, 0.105), (0, 0.145)], 7)))), hearts)
+        lay(m, 'stone-fruit-green', once('w-heart', heart), hearts)
         H = place(1.18, 0.20, 0.27, 40) @ rot('z', 11) @ rot('x', -9)  # a hoe left standing in the furrow
-        m.add(WORN, geo(tube([(0, 0.02, 0), (0.006, 0.7, 0.004), (0, 1.42, 0)], [0.016, 0.0145, 0.0155], 5)).xf(H))
-        m.add(IRON, geo(join(prism([(-0.075, -0.09), (0.075, -0.09), (0.062, 0.03), (0.02, 0.055), (-0.02, 0.055), (-0.062, 0.03)], 0.030, 0.036, 'z'), tube([(0, 0.04, 0.034), (0, 0.075, 0.018), (0, 0.075, -0.005)], 0.011, 6), lathe([(0.0165, 0.045), (0.022, 0.045), (0.022, 0.105), (0.0165, 0.105)], 10))).xf(H))
+        poles(m, WORN, [kit.through(H, [(0, 0.02, 0), (0, 1.42, 0)])], 0.0165)
+        b.build(IRON, [bar((0, -0.09, 0.033), (0, 0.04, 0.033), 0.150, 0.008, about=(0, 0, 1)), bar((0, 0.02, 0.028), (0, 0.10, 0.004), 0.040, 0.030)], 'shell', H)
     elif crop == 1:
         rows, laid = [(-w / 2 + 0.25 + 0.23 * k + near(r, -0.02, 0.02), z + near(r, -0.02, 0.02)) for z in (-0.57, 0.0) for k in range(18)], []
         for k, (x, z) in enumerate(rows):
@@ -423,12 +444,12 @@ def kitchen_bed(w=4.4, d=1.9, crop=0):
         kit.lots(m, 'stone-leaf-box', once('w-leek-top', kit.leek_top), laid)
         fruit = [(-1.75, 0.58, 0, 1.15, 'stone-fruit-gold'), (-0.95, 0.66, 1, 1.0, 'stone-fruit-green'), (-0.15, 0.52, 0, 1.35, 'stone-petal-gold'), (0.62, 0.68, 1, 1.1, 'stone-leaf-box'), (1.25, 0.55, 0, 0.95, 'stone-fruit-gold'), (1.85, 0.62, 0, 1.2, 'stone-fruit-gold')]
         for x, z, kind, s, mat in fruit:
-            lay(m, mat, once('w-marrow-%d' % kind, marrow, kind), place(x, 0.20, z, 360 * r.random(), s))
+            lay(m, mat, once('w-marrow', marrow, 0), place(x, 0.20, z, 360 * r.random(), (s * (1.7 if kind else 1), s * (0.75 if kind else 1), s * (0.7 if kind else 1))))
         lay(m, 'stone-leaf-box', once('w-big-leaf', big_leaf), [place(-2.0 + 0.235 * k, 0.19, 0.56 + near(r, -0.17, 0.24), 360 * r.random(), near(r, 0.85, 1.25)) @ rot('z', near(r, -14, 14)) for k in range(18)])
-        m.add('stone-leaf-box', tube(curve([(-2.05, 0.215, 0.5), (-1.3, 0.235, 0.66), (-0.5, 0.22, 0.52), (0.3, 0.235, 0.70), (1.1, 0.22, 0.56), (2.0, 0.23, 0.68)], 1), 0.0095, 3, caps=False))
+        kit.rope(m, [(-2.05, 0.215, 0.5), (-1.3, 0.235, 0.66), (-0.5, 0.22, 0.52), (0.3, 0.235, 0.70), (1.1, 0.22, 0.56), (2.0, 0.23, 0.68)], 0.011, 'shell', 'stone-leaf-box')
         lay(m, 'stone-petal-gold', once('w-trumpet', lambda: square.whirl([(0, 0), (0.014, 0.005), (0.022, 0.035), (0.055, 0.070), (0, 0.030)], 10, lambda k, a, q, y: (q * (1 + (0.30 if k == 3 else 0) * math.cos(5 * a)), y))), [place(x, 0.27, z, 50 * k) @ rot('x', 34) for k, (x, z) in enumerate(((-1.45, 0.74), (0.25, 0.42), (1.62, 0.42), (-0.55, 0.76)))], 'day')
     else:
-        shoots, pods, stakes, twine = [], [], [], []
+        shoots, pods, stakes = [], [], []
         for i in range(4):
             x = -w / 2 + 0.62 + (w - 1.24) * i / 3
             head = np.array([x + near(r, -0.03, 0.03), 1.86 + 0.1 * r.random(), near(r, -0.04, 0.04)])
@@ -437,20 +458,18 @@ def kitchen_bed(w=4.4, d=1.9, crop=0):
                 foot_ = np.array([x + 0.44 * math.sin(a), 0.12, 0.56 * math.cos(a)])
                 over = head + (head - foot_) * 0.13
                 stakes.append((tuple(foot_), tuple(over)))
-                twine.append(span(foot_, head, 1.0))
-                for k in range(6):
-                    t = 0.05 + 0.92 * (k + r.random()) / 6
+                for k in range(5):
+                    t = 0.05 + 0.92 * (k + r.random()) / 5
                     p = foot_ + (head - foot_) * t
                     out = np.array([math.sin(a), 0, math.cos(a)]) * (1 - 0.7 * t) + np.array([r.gauss(0, 0.5), 0, r.gauss(0, 0.5)])
                     shoots.append(walls.facing(p + 0.05 * out, (out[0], near(r, -0.7, 0.3), out[2]), (0.4 * out[0], 1.0, 0.4 * out[2]), 0.245 * near(r, 0.7, 1.25)))
                     if k % 3 == 1:
                         pods.append(shift(*(p + 0.075 * out)) @ rot('y', 360 * r.random()) @ rot('x', near(r, -12, 12)) @ size(near(r, 0.8, 1.15)))
-            m.add(ROPE, geo(lathe([(0.030, -0.03), (0.058, -0.022), (0.062, 0.0), (0.055, 0.022), (0.030, 0.03)], 9)).xf(shift(*head)))
+            lay(m, ROPE, once('w-coil', lambda: turn(market.torus(0.122, 0.0170, 12, 3), 'z', 86)), [shift(head[0], head[1] - 0.012 + 0.024 * q, head[2]) @ rot('y', 90 * q) @ rot('z', 90) @ size(2.0, 0.40, 0.40) for q in (0, 1)])
         poles(m, WORN, stakes[::2], 0.0155)
         poles(m, GREY, stakes[1::2], 0.0155)
-        lay(m, 'stone-leaf-box', once('w-twine', lambda: tube([(0.024 * math.sin(19 * t), t, 0.024 * math.cos(19 * t)) for t in np.linspace(0.04, 0.96, 11)], 0.0055, 3, caps=False)), twine)
         kit.lots(m, 'stone-leaf-box', once('w-shoot-oval', walls.leaves, kit.OVAL, 3, 20, 0.25, 0.35, 1.2), shoots, 'shell', 20, 64)
-        lay(m, 'stone-fruit-green', once('w-bean', lambda: loft([[(q * math.cos(a) * 0.6 + 0.010 * math.sin(3 * t), -0.14 * t, q * math.sin(a)) for a in [TAU * j / 3 for j in range(3)]] for t, q in ((0, 0.002), (0.5, 0.0090), (1.0, 0.002))])), pods)
+        kit.lots(m, 'stone-fruit-green', once('w-stick', kit.stick_), [P @ rot('x', 180) @ size(0.0085, 0.15, 0.0105) for P in pods])
         lay(m, 'stone-petal-red', once('w-bean-flower', square.floret), [P @ shift(0.02, 0.05, 0) @ rot('x', 50) @ size(0.022) for P in pods[::2]], 'day')
         can(m, b, place(1.62, 0.21, 0.66, 200))
     label(m, place(-w / 2 + 0.16, 0.06, d / 2 - 0.14, 38) @ rot('z', 5), crop)
@@ -463,9 +482,9 @@ def kitchen_bed(w=4.4, d=1.9, crop=0):
 
 def can(m, b, M):
     """A watering pot of clay: a round belly, a long spout with a pierced head, a hoop to carry it by, a splash of what it held."""
-    m.add('stone-clay', geo(join(lathe([(0, 0), (0.070, 0), (0.105, 0.045), (0.118, 0.110), (0.066, 0.192), (0.072, 0.206), (0, 0.18)], 11),
-                                 tube(curve([(0.085, 0.060, 0), (0.150, 0.105, 0), (0.205, 0.190, 0), (0.245, 0.235, 0)], 1), [0.024, 0.018, 0.014, 0.013], 7), move(turn(lathe([(0, -0.012), (0.014, -0.010), (0.036, 0.018), (0.034, 0.024), (0, 0.027)], 10), 'z', -50), 0.258, 0.248, 0),
-                                 tube(curve([(-0.095, 0.075, 0), (-0.165, 0.135, 0), (-0.140, 0.225, 0), (-0.055, 0.262, 0), (0.035, 0.240, 0), (0.066, 0.195, 0)], 2), 0.0095, 5))).xf(M))
+    m.add('stone-clay', geo(join(lathe([(0, 0), (0.070, 0), (0.105, 0.045), (0.118, 0.110), (0.066, 0.192), (0.072, 0.206), (0, 0.18)], 9),
+                                 tube(curve([(0.085, 0.060, 0), (0.150, 0.105, 0), (0.205, 0.190, 0), (0.245, 0.235, 0)], 1), [0.024, 0.018, 0.014, 0.013], 4), move(turn(lathe([(0.014, -0.010), (0.038, 0.020), (0, 0.027)], 7), 'z', -50), 0.258, 0.248, 0),
+                                 tube(curve([(-0.095, 0.075, 0), (-0.165, 0.135, 0), (-0.140, 0.225, 0), (-0.055, 0.262, 0), (0.035, 0.240, 0), (0.066, 0.195, 0)], 1), 0.0095, 3))).xf(M))
 
 
 def caps(m, b, spots, crop):
@@ -473,7 +492,7 @@ def caps(m, b, spots, crop):
     r = tkit.rng(('caps', crop))
     tints = (('lit-cyan', 'lit-cyan', 'lit-magenta', 'lit-violet'), ('lit-violet', 'lit-cyan', 'lit-violet', 'lit-magenta'), ('lit-magenta', 'lit-violet', 'lit-cyan', 'lit-cyan'))[crop]
     for k, (x, z) in enumerate(spots[crop::3]):
-        big = near(r, 1.9, 3.3) if k % 3 else near(r, 3.2, 4.3)
+        big = near(r, 1.3, 2.1) if k % 3 else near(r, 2.2, 2.9)
         cx, cz = x + 0.23, (z + 0.285 if z < 0.4 else z - 0.285) + near(r, -0.05, 0.05)
         for j in range(3 if k % 2 else 2):
             s, a = big * (1.0, 0.52, 0.36)[j], r.random() * TAU

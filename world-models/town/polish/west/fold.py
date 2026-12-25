@@ -24,12 +24,10 @@ BAYS, SPAN = 42, 343.6 / 42
 
 def rods(kind):
     """One bay of wattle, laid between two stakes: hazel rods in and out of them, thick end by thin end, their cut ends standing past. kind 0 is close
-    and true, 1 has sagged, 2 has lost two rods and been mended with one laid across."""
+    and true, 1 has sagged."""
     r = tkit.rng(('west-wattle', kind))
     chord, out = 2 * R * math.sin(math.radians(SPAN / 2)), []
     for j in range(11):
-        if kind == 2 and j in (4, 5):
-            continue
         s, y = (-1) ** j, 0.055 + 0.073 * j if j < 10 else 1.07
         sag = -0.05 * (j / 10) if kind == 1 else 0.0
         a, b = 0.06 + 0.10 * r.random(), 0.04 + 0.10 * r.random()
@@ -37,8 +35,6 @@ def rods(kind):
         w = lambda: 0.012 * r.gauss(0, 1)
         line = [(-chord / 2 - a, y + w(), -0.050 * s), (-chord / 2 + 0.12, y + w(), -0.040 * s), (-chord / 4, y + w() + sag * 0.7, 0.004 * s), (0, y + w() + sag, 0.046 * s), (chord / 4, y + w() + sag * 0.7, 0.006 * s), (chord / 2 - 0.12, y + w(), -0.040 * s), (chord / 2 + b, y + w(), -0.052 * s)]
         out.append(tube(line, [thick * k for k in (1.15, 1.12, 1.06, 1.0, 0.92, 0.84, 0.74)][::s], 4))
-    if kind == 2:
-        out.append(tube([(-chord / 2 - 0.06, 0.24, 0.07), (0, 0.42, 0.075), (chord / 2 + 0.05, 0.60, 0.07)], [0.019, 0.017, 0.013], 4))
     return join(*out)
 
 
@@ -57,7 +53,7 @@ def fence(m):
         if 0 < k < BAYS:
             posts[int(r.random() < 0.6)].append(P @ rot('y', 360 * r.random()) @ rot('x', 2.4 * r.gauss(0, 1)) @ size(1, 0.95 + 0.14 * r.random(), 1))
         if k < BAYS:
-            kind = 2 if k in (6, 17, 29, 35) else int(r.random() < 0.45)
+            kind = int(r.random() < 0.45)
             mat = ('stone-bark', 'stone-wicker', 'stone-wood-grey', 'stone-bark', GREY)[(k * 7) % 5]
             bays.setdefault((kind, mat), []).append(place(0, 0, 0, a + SPAN / 2) @ place(0, 0, R, 180 * (k % 2)) @ size(1, 0.97 + 0.08 * r.random(), 1))
     for (kind, mat), at in bays.items():
@@ -71,15 +67,15 @@ def fence(m):
     ends = [(R * math.sin(a), R * math.cos(a)) for a in (a0, a1)]
     post = made('west-gatepost', lambda: flora.rough(lathe([(0, -0.2), (0.105, -0.2), (0.098, 0.2), (0.090, 1.30), (0.094, 1.42), (0.080, 1.47), (0.050, 1.50), (0, 1.505)], 14), 0.014, 3.0, 5))
     lay(m, GREY, post, [place(x, 0, z, 70 * k) for k, (x, z) in enumerate(ends)])
-    lay(m, ROPE, made('west-bind', lambda: tkit.merge([geo(move(market.torus(0.100, 0.011, 18, 6), 0, y, 0)) for y in (0.0, 0.021, 0.042, 0.063)])), [shift(x, y, z) for x, z in ends for y in (0.45, 1.02)])
+    lay(m, ROPE, made('west-bind', lambda: tkit.merge([geo(move(market.torus(0.100, 0.015, 11, 4), 0, y, 0)) for y in (0.0, 0.028, 0.056)])), [shift(x, y, z) for x, z in ends for y in (0.45, 1.02)])
     x, z = ends[0]
     lay(m, IRON, made('west-ring', wall_.hung_ring, 0.060, 0.0095), [place(x + 0.09, 1.20, z, 90)])
     m.add('stone-bronze', geo(join(lathe([(0, 0.13), (0.020, 0.13), (0.045, 0.10), (0.052, 0.04), (0.070, 0.0), (0.060, 0.0), (0.040, 0.05), (0, 0.09)], 16), tube([(0, 0.05, 0), (0, -0.015, 0)], 0.008, 5))).xf(shift(x + 0.10, 1.24, z + 0.05)))      # a bell off somebody's neck
     # the hurdle, back against its stake: five rails let into three uprights, a brace, a rope to shut it by
-    bars = [tube([(0, 0.19 + 0.235 * k, -1.2), (0.004, 0.195 + 0.235 * k, 0), (0, 0.19 + 0.235 * k, 1.2)], [0.024, 0.021, 0.019][::(-1) ** k], 8) for k in range(5)]
+    bars = [tube([(0, 0.19 + 0.235 * k, -1.2), (0.004, 0.195 + 0.235 * k, 0), (0, 0.19 + 0.235 * k, 1.2)], [0.024, 0.021, 0.019][::(-1) ** k], 5) for k in range(5)]
     ups = [prism([(-0.028, -0.036), (0.028, -0.036), (0.028, 0.036), (-0.028, 0.036)], 0.0, top, 'y', 0.010) for top in (1.30, 1.24, 1.34)]
     G = shift(ends[0][0] * 0 + R, 0, 0) @ shift(0, 0, -1.2) @ rot('y', 104) @ shift(0, 0, 1.2)
-    m.add(WORN, geo(join(*bars, tube([(0.028, 0.16, -1.2), (0.032, 0.70, 0.0), (0.028, 1.20, 1.2)], 0.018, 8))).xf(G))
+    m.add(WORN, geo(join(*bars, tube([(0.028, 0.16, -1.2), (0.032, 0.70, 0.0), (0.028, 1.20, 1.2)], 0.018, 5))).xf(G))
     m.add(GREY, geo(join(*[move(u, 0, 0, zz) for u, zz in zip(ups, (-1.2, 0.0, 1.2))])).xf(G))
     lay(m, IRON, made('west-stud', ball, 1.0, (0, 0, 0), 1), [G @ shift(0.030 * s, 0.19 + 0.235 * k, zz) @ size(0.0095) for k in range(5) for zz in (-1.2, 0.0, 1.2) for s in (-1, 1)])
     m.add(ROPE, geo(join(tube([(0, 1.18, 1.22), (0.05, 0.98, 1.27), (0.07, 0.66, 1.25), (0.04, 0.58, 1.22), (0.02, 0.74, 1.20), (0.05, 1.05, 1.24)], 0.011, 6))).xf(G))
@@ -181,10 +177,10 @@ def shed(m):
     back = SD / 2 - 2.0
     s.add('stone-dark', block(-SW / 2 + 0.4, SW / 2 - 0.4, 0, HIGH, -SD / 2 + 0.4, back - 0.05, bevel=0))
     s.add(GREY, tkit.planks(-SW / 2 + 0.4, SW / 2 - 0.4, 0.0, 2.8, back + 0.03, thick=0.04, count=13, gap=0.014, bevel=0.006))
-    rack = [tube([(-1.16 + 0.155 * k, 0.86, back + 0.12), (-1.16 + 0.155 * k, 1.58, back + 0.48)], 0.016, 7) for k in range(16)] + [tube([(-1.28, y, z), (1.28, y, z)], 0.032, 9) for y, z in ((0.86, back + 0.12), (1.58, back + 0.48))]
+    rack = [tube([(-1.16 + 0.155 * k, 0.86, back + 0.12), (-1.16 + 0.155 * k, 1.58, back + 0.48)], 0.016, 4) for k in range(16)] + [tube([(-1.28, y, z), (1.28, y, z)], 0.032, 9) for y, z in ((0.86, back + 0.12), (1.58, back + 0.48))]
     s.add(WORN, geo(join(*rack)))
     feed = block(-1.12, 1.12, 0.94, 1.70, back + 0.08, back + 0.42, bevel=0.08)
-    tkit.dice(feed, 0.13)
+    tkit.dice(feed, 0.26)
     for v in feed.verts:
         v.co.z -= 0.34 * max(0.0, (1.60 - v.co.y)) * (v.co.z > back + 0.25)
     s.add('stone-straw', flora.rough(flora.rough(feed, 0.08, 7, 3), 0.03, 26, 4))
@@ -204,11 +200,11 @@ def shed(m):
     peg = made('west-peg', lambda: turn(lathe([(0, 0), (0.017, 0), (0.014, 0.05), (0.013, 0.12), (0.019, 0.128), (0.017, 0.145), (0, 0.148)], 10), 'x', 82))
     s.add(DARK, geo(block(1.12, 2.42, 1.74, 1.83, -0.01, 0.028, bevel=0.008)).xf(F))
     lay(s, WORN, peg, [F @ shift(x, 1.78, 0.02) for x in (1.24, 1.56, 1.90, 2.28)])
-    s.add(ROPE, geo(join(*[tube([(1.24 + q * math.sin(a), 1.755 - q * 1.35 + q * 1.35 * math.cos(a), 0.075 + 0.008 * k) for a in np.linspace(0, TAU, 17)], 0.011, 5) for k, q in enumerate((0.130, 0.142, 0.121, 0.136))])).xf(F))
+    s.add(ROPE, geo(join(*[tube([(1.24 + q * math.sin(a), 1.755 - q * 1.35 + q * 1.35 * math.cos(a), 0.075 + 0.008 * k) for a in np.linspace(0, TAU, 13)], 0.014, 4) for k, q in enumerate((0.130, 0.140))])).xf(F))
     s.add(IRON, geo(join(*[prism([(q * 0.010, 0.0), (q * 0.060, -0.02), (q * 0.040, -0.17), (q * 0.002, -0.19)], 0.004 * (q > 0), 0.005 + 0.004 * (q > 0), 'z') for q in (-1, 1)], tube([(-0.055, -0.01, 0.005), (-0.062, 0.10, 0.005), (0, 0.17, 0.005), (0.062, 0.10, 0.005), (0.055, -0.01, 0.005)], 0.0075, 6))).xf(F @ shift(1.56, 1.60, 0.055)))      # shears
-    collar = made('west-collar', lambda: join(market.torus(0.085, 0.011, 20, 5), move(lathe([(0, 0), (0.030, 0), (0.026, 0.05), (0.012, 0.062), (0, 0.062)], 12), 0, -0.075, 0.088)))
-    lay(s, 'stone-leather', collar, [F @ shift(1.90, 1.69, 0.10) @ rot('x', 78), F @ shift(1.915, 1.68, 0.13) @ rot('x', 74) @ rot('y', 15)])
-    s.add(WORN, geo(tube([(0, 0, 0), (0.01, 1.0, 0), (0, 1.62, 0), (0.03, 1.74, 0), (0.12, 1.79, 0), (0.19, 1.72, 0), (0.17, 1.64, 0)], [0.015, 0.014, 0.013, 0.013, 0.013, 0.012, 0.010], 8)).xf(F @ shift(2.30, 0, 0.30) @ rot('x', -8.5)))
+    collar = made('west-collar', lambda: join(market.torus(0.085, 0.013, 12, 4), move(lathe([(0, 0), (0.030, 0), (0.026, 0.05), (0.012, 0.062), (0, 0.062)], 12), 0, -0.075, 0.088)))
+    lay(s, 'stone-leather', collar, [F @ shift(1.90, 1.69, 0.10) @ rot('x', 78)])
+    s.add(WORN, geo(tube([(0, 0, 0), (0.01, 1.0, 0), (0, 1.62, 0), (0.03, 1.74, 0), (0.12, 1.79, 0), (0.19, 1.72, 0), (0.17, 1.64, 0)], [0.015, 0.014, 0.013, 0.013, 0.013, 0.012, 0.010], 6)).xf(F @ shift(2.30, 0, 0.30) @ rot('x', -8.5)))
     # a bench of a split log, a bucket and a skep of apples cores nobody has thrown out
     B = F @ shift(-1.86, 0, 0.36)
     s.add(WORN, geo(join(prism([(-0.17, 0.44), (-0.155, 0.385), (-0.08, 0.35), (0.08, 0.35), (0.155, 0.385), (0.17, 0.44)], -0.62, 0.62, 'x', 0.006), *[tube([(x + 0.05 * sx, 0, 0.13 * sz), (x, 0.40, 0.07 * sz)], [0.024, 0.029], 9) for x, sx in ((-0.42, -1), (0.42, 1)) for sz in (-1, 1)])).xf(B))
@@ -218,18 +214,18 @@ def shed(m):
     parts.roof_tile(s, -SW / 2, SW / 2, -SD / 2, SD / 2, HIGH, pitch=24, style='hip', over=0.45, layer='day', seed='shed')
     thatch(s)
     s.add(IRON, tube([(1.42, 2.62, SD / 2), (1.42, 2.62, SD / 2 + 0.62), (1.42, 2.60, SD / 2 + 0.70)], 0.013, 6), 'night')
-    fronts.lantern(s, shift(1.42, 2.60, SD / 2 + 0.62), 'night', 90.0, kind=1)
-    candles(s, shift(-0.55, 0.62, back + 0.30), [(0, 0, 0, 0.14)], 70.0)
+    fronts.lantern(s, shift(1.42, 2.60, SD / 2 + 0.62), 'night', 90.0, kind=2)
+    candles(s, shift(-0.55, 0.62, back + 0.30), [(0, 0, 0, 0.14)])
     m.take(s, SHED)
 
 
 def thatch(s):
     """After hours the shed is thatched: a hipped cap in four courses of reed, each with its butts out over the last, a ridge roll tied down with rods."""
     r = tkit.rng('west-thatch')
-    rows, n = [(3.30, 2.52, 2.66), (2.62, 1.92, 3.44), (1.94, 1.32, 4.22), (1.24, 0.72, 4.98)], 44
+    rows, n = [(3.30, 2.52, 2.66), (2.62, 1.92, 3.44), (1.94, 1.32, 4.22), (1.24, 0.72, 4.98)], 24
     for j, (hx, hz, y) in enumerate(rows):
         up = 0.98
-        lx, lz = hx - 0.98, hz - 0.86
+        lx, lz = hx - 0.78, hz - 0.68
         rim = []
         for i in range(n):
             a = TAU * i / n
@@ -237,11 +233,11 @@ def thatch(s):
             sq = lambda e: math.copysign(abs(e) ** 0.42, e)
             rim.append((sq(q), sq(c), 0.030 * r.gauss(0, 1), 0.050 * r.gauss(0, 1)))
         ring = lambda ax, az, yy, k, o: [(p * (ax + o + k * e), yy + k * f, w * (az + o + k * e)) for p, w, e, f in rim]
-        cap = tkit.loft([ring(hx - 0.13, hz - 0.13, y - 0.10, 1.0, 0), ring(hx, hz, y - 0.09, 1.0, 0), ring(hx + 0.02, hz + 0.02, y + 0.02, 1.0, 0), ring(hx - 0.10, hz - 0.10, y + 0.17, 0.5, 0), ring(lx, max(lz, 0.10), y + up, 0.2, 0)], caps=j == 3)
+        cap = tkit.loft([ring(hx - 0.13, hz - 0.13, y - 0.10, 1.0, 0), ring(hx + 0.01, hz + 0.01, y - 0.04, 1.0, 0), ring(hx - 0.10, hz - 0.10, y + 0.17, 0.5, 0), ring(lx, max(lz, 0.10), y + up, 0.2, 0)], caps=j == 3)
         s.add('stone-straw', geo(cap), 'night')
     s.add('stone-straw', tube([(-0.62, 5.93, 0), (0, 6.00, 0), (0.62, 5.93, 0)], [0.15, 0.17, 0.15], 12), 'night')
     s.add(GREY, geo(join(*[tube([(x - 0.12 * q, 5.72, 0.36 * w), (x, 6.14, 0.0), (x + 0.12 * q, 5.72, -0.36 * w)], 0.017, 5) for x in (-0.44, 0.0, 0.44) for q, w in ((1, 1), (-1, 1))])), 'night')
-    s.add('stone-dark', block(-SW / 2 - 0.45, SW / 2 + 0.45, 2.66, 2.72, -SD / 2 - 0.4, SD / 2 + 0.4, bevel=0), 'night')
+    s.add('stone-dark', block(-SW / 2 - 0.10, SW / 2 + 0.10, 2.66, 2.72, -SD / 2 - 0.10, SD / 2 + 0.10, bevel=0), 'night')
 
 
 def fold():
@@ -252,7 +248,7 @@ def fold():
     r = tkit.rng('west-fold-straw')
     straws(m, [place(x + 0.8 * r.gauss(0, 1), -0.02, z + 0.8 * r.gauss(0, 1), 360 * r.random()) for x, z, n in ((-5.2, -3.6, 12), (-1.8, -4.8, 6), (0.6, -6.9, 8), (6.9, -3.2, 7), (5.6, 3.6, 5), (1.0, 1.0, 5)) for _ in range(n)])
     shed(m)
-    for k, (x, z) in enumerate(((-7.6, 3.0), (-3.2, 7.4), (3.4, 7.3), (-3.3, -9.2))):
+    for k, (x, z) in enumerate(((-7.6, 3.0), (-3.2, 7.4), (3.4, 7.3), (-3.3, -9.2), (-6.5, -4.6))):
         glow_ring(m, x, z, 40 + k, 7, 0.45)
     return m
 

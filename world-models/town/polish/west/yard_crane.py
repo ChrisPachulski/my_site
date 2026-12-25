@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 import tkit
-from polish import fronts, trades
+from polish import fronts
 from polish.market import Lay, thing
 from polish.west import yard_kit as kit
 from polish.west.yard_kit import DARK, GREY, IRON, MARBLE, RED, ROPE, WORN, board, hewn, nails, pole, put, rod, rope, run, sized
@@ -44,14 +44,13 @@ def wheel(b, m):
                 hewn(b, (0, -1.87, 0), (0, 1.87, 0), 0.075, 0.115, GREY if out < 0 else WORN, (0, 0, 1), M=A)
         for k in range(4):                                             # and four short ones into the axle between them
             hewn(b, (0, 0.10, 0), (0, 1.87, 0), 0.055, 0.080, WORN, (0, 0, 1), M=hub @ rot('x', 64 + 90 * k) @ shift(s * half, 0, 0))
-        nails(b, [(0, 0.175 * e, 0.175 * f) for e in (-1, 1) for f in (-1, 1)], 'x' if s > 0 else '-x', 1.4, WORN, M=hub @ rot('x', 19) @ shift(s * (half + 0.068), 0, 0))
     n = 30
     for k in range(n):                                                 # what is trodden: boards from rim to rim, worn pale in the middle, a cleat on every second
         T = hub @ rot('x', 360 * k / n)
         board(b, (-0.66, 0, r - 0.222), (0.66, 0, r - 0.222), 0.354 + 0.02 * b.r.random(), 0.036, (GREY, WORN, WORN, GREY, WORN)[(k * 7) % 5], (0, 0, 1), M=T)
         if k % 3 == 1:
             run(b, 'plank', (-0.50, 0.02, r - 0.250), (0.50, 0.02, r - 0.250), 0.036, 0.022, GREY, 'shell', (0, 0, 1), T)
-    pole(b, (-1.30, wy, wz), (1.30, wy, wz), 0.128, WORN)
+    m.add(WORN, geo(tkit.turn(tkit.lathe([(0, -1.30), (0.110, -1.30), (0.128, -1.28), (0.128, 1.28), (0.110, 1.30), (0, 1.30)], 14), 'z', 90)).xf(hub))
     for x in (-1.09, -0.70, 0.70, 1.09):
         put(b, 'y-hoop', hub @ shift(x, 0, 0) @ rot('z', 90) @ sized(0.129, 0.036, 0.129))
 
@@ -123,7 +122,7 @@ def crane():
             hewn(b, tuple(a - [0.22, 0, 0]), tuple(c + [0.22, 0, 0]), 0.12, 0.10, WORN, (0, 1, 0))
         else:
             pole(b, tuple(a - [0.17, 0, 0]), tuple(c + [0.17, 0, 0]), 0.030, GREY)
-    hewn(b, (-0.34, 8.56, 2.48), (0.34, 8.56, 2.48), 0.11, 0.11, DARK)
+    hewn(b, (-0.34, 8.56, 2.48), (0.34, 8.56, 2.48), 0.11, 0.11, WORN)
     rope(b, [(-0.16, 8.50, 2.62), (0.16, 8.70, 2.62), (0.16, 8.50, 2.36), (-0.16, 8.70, 2.36), (-0.16, 8.50, 2.62)], 0.015)
     wheel(b, m)
     rigging(b, m)
@@ -137,11 +136,10 @@ def crane():
             hewn(b, (s * 1.02, 0.18, wz + 1.55 * d), (s * 1.02, wy - 0.06, wz + 0.13 * d), 0.17, 0.17, WORN if d > 0 else GREY)
             nails(b, [(s * 1.108, wy - 0.42, wz + 0.36 * d)], 'x' if s > 0 else '-x', 1.5, WORN)
         hewn(b, (s * 1.02, 0.94, wz - 0.98), (s * 1.02, 0.94, wz + 0.98), 0.11, 0.13, GREY, (0, 1, 0))
-        hewn(b, (s * 1.02, wy - 0.095, wz - 0.27), (s * 1.02, wy - 0.095, wz + 0.27), 0.25, 0.25, DARK, (0, 1, 0))
+        hewn(b, (s * 1.02, wy - 0.095, wz - 0.27), (s * 1.02, wy - 0.095, wz + 0.27), 0.25, 0.25, GREY, (0, 1, 0))
         hewn(b, (s * 1.02, wy + 0.112, wz - 0.22), (s * 1.02, wy + 0.112, wz + 0.22), 0.23, 0.115, WORN, (0, 1, 0))
         for d in (-1, 1):
             rod(b, (s * 1.02, wy - 0.10, wz + 0.17 * d), (s * 1.02, wy + 0.215, wz + 0.17 * d), 0.013)
-            nails(b, [(s * 1.02, wy + 0.17, wz + 0.17 * d)], 'y', 2.6)
         kit.wedge(b, shift(s * 0.62, 0.0, wz + 0.30), 0.16, 0.33, 0.46, RED)                           # chocked, when nobody walks
         kit.wedge(b, shift(s * 1.55, 0.0, 1.17), 0.30, 0.10, 0.22, WORN)
     for z in (-3.15, wz + 1.55, 0.78):
@@ -174,7 +172,7 @@ def crane():
     kit.tool(b, 'maul', shift(-1.62, 0.31, -0.98) @ rot('y', 70) @ rot('z', 90), 1.15)
     # after hours
     arm = [(1.02, wy + 0.17, wz + 0.10), (1.02, wy + 0.36, wz + 0.14), (1.02, wy + 0.42, wz + 0.34), (1.02, wy + 0.36, wz + 0.52), (1.02, wy + 0.30, wz + 0.50)]
-    m.add(IRON, tkit.tube(arm, 0.012, 5), 'night')
+    m.add(IRON, tkit.tube(arm, 0.012, 4), 'night')
     fronts.lantern(m, shift(1.02, wy + 0.27, wz + 0.50), 'night', 143.0, size=1.0, kind=2)
     fronts.lantern(m, shift(0.0, 7.62, 2.20), 'night', 0, size=1.0, kind=1)
     kit.mushrooms(b, ((-1.86, -0.30, 1.5), (-1.80, -0.16, 1.0), (1.84, 0.98, 1.3)), 0.0)
@@ -274,7 +272,7 @@ def scaffold(bays=3, lift=2.05, lifts=3, deep=1.25, bay=1.9):
         put(b, 'y-lash', shift(x, 1.11, front))
     put(b, 'y-hank', shift(gx + 0.24, 1.13, front + 0.16) @ sized(1.1))
     # a plumb line down the wall from the second lift
-    rod(b, (-0.62, y2, 1.62), (-0.62, y1 - 0.62, 1.62), 0.0022, 'stone-paper')
+    rod(b, (-0.62, y2, 1.62), (-0.62, y1 - 0.62, 1.62), 0.0038, ROPE)
     put(b, 'y-bob', shift(-0.62, y1 - 0.62, 1.62) @ sized(1.15))
     # on the ground under it: a mortar board with what is left of a mixing, bricks, chips, drips
     for k in range(5):

@@ -5,10 +5,9 @@ import math
 import bpy  # noqa: F401
 import numpy as np
 
-import flora
 import sculpt
 import tkit
-from polish import market, square, walls
+from polish import market, square
 from tkit import TAU, ball, block, geo, join, lathe, loft, move, place, prism, rot, shift, tube, turn
 
 lay, once, size, span = square.lay, square.made, square.size, square.span
@@ -46,8 +45,14 @@ class Lay(market.Lay):
     """The market's, which lays what there is much of in a few ways round."""
 
     def done(self):
+        timber = {}
         for (layer, mat, what), mats in self.at.items():
-            self.m.add(mat, tkit.scatter(market.made(what), mats if what in ('post', 'plank', 'lath', 'cord', 'ring') else gathered(mats, 10)), layer)
+            if what in ('post', 'plank', 'lath'):
+                timber.setdefault((layer, mat), []).extend(mats)
+            else:
+                self.m.add(mat, tkit.scatter(market.made(what), mats if what in ('cord', 'ring') else gathered(mats, 10)), layer)
+        for (layer, mat), mats in timber.items():                      # one planed piece for every board and beam
+            self.m.add(mat, tkit.scatter(once('w-timber', market.planed, 0.09, 0.09), mats), layer)
 
 
 def curve(pts, n=3):
@@ -159,28 +164,11 @@ def tail_warmer(long=1.05, r=0.075, part=None):
     """What a dragon's tail goes into: a long knitted cone, hung by its mouth. part: its (from, to) alone, a hair wider, for a stripe."""
     a, b = part or (0.0, 1.0)
     rings = []
-    for i in range(3 if part else 9):
-        t = a + (b - a) * i / (2 if part else 8)
+    for i in range(2 if part else 5):
+        t = a + (b - a) * i / (1 if part else 4)
         q = r * (1 - 0.86 * t) * (1.0 + 0.05 * math.sin(9 * t)) + (0.0025 if part else 0)
-        rings.append([(q * math.cos(k) + 0.10 * t * t, -long * t, 0.55 * q * math.sin(k) + 0.03 * math.sin(3 * t)) for k in [TAU * j / 12 for j in range(12)]])
-    return loft(rings)
-
-
-def cape(part=None):
-    """A small folk's cloak with its hood, pinned by the hood's peak and one shoulder."""
-    def skirt(u, v):
-        w = (0.10 + 0.24 * v ** 0.7) * (2 * u - 1)
-        return w, -0.20 - 0.52 * v - 0.03 * math.cos(2.2 * (2 * u - 1)) * v, 0.028 * (0.3 + v) * math.sin(TAU * 2.6 * u + 1) + 0.03 * v
-    if part:
-        return sheet(skirt, 14, 1, 0.014, v0=0.93, v1=1.0)
-    hood = loft([[(q * math.cos(a) * 0.9 + dx, y + 0.02 * math.cos(a), q * 0.55 * math.sin(a)) for a in [TAU * k / 10 for k in range(10)]] for q, y, dx in ((0.008, 0.01, 0.0), (0.045, -0.035, 0.0), (0.082, -0.10, -0.004), (0.095, -0.17, 0), (0.105, -0.215, 0.0))])
-    return tkit.merge([sheet(skirt, 14, 5, 0.008), geo(hood)])
-
-
-def dolly():
-    """A clothes peg split from one stick: a round head, two legs with the line between them at y = 0."""
-    legs = [prism([(s * 0.0022, -0.058), (s * 0.0105, -0.054), (s * 0.0100, 0.020), (s * 0.0022, 0.006)], -0.006, 0.006, 'z') for s in (-1, 1)]
-    return join(*legs, lathe([(0.0095, 0.014), (0.0095, 0.034), (0, 0.045)], 5))
+        rings.append([(q * math.cos(k) + 0.10 * t * t, -long * t, 0.55 * q * math.sin(k) + 0.03 * math.sin(3 * t)) for k in [TAU * j / 8 for j in range(8)]])
+    return loft(rings, caps=not part)
 
 
 def wrung(seed, bend=0.6):
@@ -204,14 +192,18 @@ def wrung(seed, bend=0.6):
     return loft(rings)
 
 
-def suds():
-    """A raft of bubbles on water at y = 0, about 1 m across: half balls, crowded in the middle."""
-    r, out = tkit.rng('suds'), []
-    for k in range(15):
-        d = 0.46 * math.sqrt((k + 0.3) / 15)
-        q = (0.19 - 0.20 * d) * near(r, 0.62, 1.15)
-        out.append(move(lathe([(q, -0.02), (0.80 * q, 0.60 * q), (0, 0.98 * q)], 6), d * math.sin(2.4 * k), 0, d * math.cos(2.4 * k)))
-    return square.soft(geo(join(*out)))
+def ball_():
+    """Anything round and small, a metre in radius: an onion, a fruit, a bubble."""
+    return square.soft(geo(lathe([(0, -1.0), (0.82, -0.52), (0.88, 0.42), (0, 1.0)], 6)))
+
+
+def suds(m, M, wide):
+    """A raft of bubbles on water at M's y = 0, crowded in the middle."""
+    r, out = tkit.rng(('suds', round(wide, 3))), []
+    for k in range(9):
+        d = 0.46 * math.sqrt((k + 0.2) / 9)
+        out.append(M @ shift(wide * d * math.sin(2.4 * k), 0, wide * d * math.cos(2.4 * k)) @ size(wide * (0.19 - 0.20 * d) * near(r, 0.65, 1.2)))
+    lay(m, 'stone-petal-white', once('w-ball', ball_), [M @ shift(0, -0.25, 0) for M in out])
 
 
 # -- wood
@@ -230,8 +222,8 @@ def shingle(k):
     """A split shingle, its butt at z = 0 and its head up the roof at -z: thicker at the butt, its end not square, its face riven in a few lines."""
     r = tkit.rng(('shingle', k))
     w, long, cols = 0.5, 1.0, []
-    for i in range(6):
-        x = -w + 2 * w * i / 5
+    for i in range(4):
+        x = -w + 2 * w * i / 3
         e, y = 0.10 * (r.random() - 0.5), 0.060 + 0.022 * (r.random() - 0.5) * 2 * (i % 2)
         cols.append([(x, 0, e), (x, y, e - 0.02), (x, y * 0.55, -long), (x, 0, -long)])
     return loft(cols)
@@ -251,9 +243,9 @@ def shingled(m, mats, M, x0, x1, down, wide=0.17, rows=6, seed=0, layer='shell',
             slip = 0.10 if j and r.random() < 0.03 else 0.0
             up = min(high, z + 0.01)
             T = M @ shift(x, 0.012 + 0.004 * r.random(), z + 0.02 * r.random() + slip) @ rot('y', near(r, -1.5, 1.5) + 40 * slip) @ rot('x', 3.4) @ size(w, high, up * near(r, 0.94, 1.02))
-            laid.setdefault((mats[int(r.random() * len(mats))], int(r.random() * 2)), []).append(T)
+            laid.setdefault((mats[int(r.random() * len(mats))], 0), []).append(T)
     for (mat, k), Ts in laid.items():
-        lots(m, mat, once('w-shingle-%d' % k, shingle, k), Ts, layer)
+        lots(m, mat, once('w-shingle', shingle, 1), Ts, layer)
 
 
 def crate_(w=0.72, h=0.42, d=0.52):
@@ -274,7 +266,7 @@ def crate_(w=0.72, h=0.42, d=0.52):
                 nails += [place(x + 0.006 * (r.random() - 0.5), y0 + (y1 - y0) * t, s * (d / 2 + 0.006), 0 if s > 0 else 180) for t in (0.5,)]
             for z in (-d / 2 + 0.030, d / 2 - 0.030):
                 nails += [place(s * (w / 2 + 0.006), y0 + (y1 - y0) * 0.5, z, 90 * s)]
-    wood += [block(-w / 2, w / 2, 0.008, 0.020, -d / 2 + d * k / 4 + 0.005, -d / 2 + d * (k + 1) / 4 - 0.005, bevel=0) for k in range(4)]
+    wood.append(block(-w / 2, w / 2, 0.008, 0.020, -d / 2, d / 2, bevel=0))
     head = square.soft(tkit.Geo(np.array([(0.0068, 0, 0), (0, 0.0068, 0), (-0.0068, 0, 0), (0, -0.0068, 0), (0, 0, 0.0038)]), np.array([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4]), np.full(4, 3)))
     return geo(join(*wood)), square.skins([head.xf(M) for M in nails])
 
@@ -288,12 +280,6 @@ def crates(m, laid, layer='shell'):
         by.setdefault(mat, []).append(M)
     for mat, Ms in by.items():
         lay(m, mat, square._made['w-crate'], Ms, layer)
-    lay(m, IRON, square._made['w-crate-nails'], [M for _, M in laid], layer)
-
-
-def crate_lid(w=0.74, d=0.54):
-    """Lying flat, its battens under it."""
-    return join(*[block(-w / 2, w / 2, 0.018, 0.031, -d / 2 + d * k / 4 + 0.004, -d / 2 + d * (k + 1) / 4 - 0.004, bevel=0) for k in range(4)], *[block(s * w * 0.36 - 0.03, s * w * 0.36 + 0.03, 0.0, 0.018, -d / 2 + 0.03, d / 2 - 0.03, bevel=0) for s in (-1, 1)])
 
 
 def stencil(outline, slats=((0.014, 0.128), (0.148, 0.262), (0.281, 0.395))):
@@ -319,15 +305,6 @@ def amphora_mark(y):
     return [(-half, half)]
 
 
-def ring_mark(y):
-    d = (y - 0.205) / 0.105
-    if abs(d) >= 1:
-        return []
-    out, inner = 0.105 * math.sqrt(1 - d * d), 0.075
-    e = (y - 0.205) / inner
-    return [(-out, -inner * math.sqrt(1 - e * e)), (inner * math.sqrt(1 - e * e), out), (-0.012, 0.012)] if abs(e) < 1 else [(-out, out)]
-
-
 # -- straw, rope, sacks
 
 def reeds(k):
@@ -335,8 +312,8 @@ def reeds(k):
     r, cols, n = tkit.rng(('reeds', k)), [], 8
     for i in range(n + 1):
         x = -0.23 + 0.46 * i / n
-        e = 0.060 * (r.random() - 0.5) + 0.020 * math.sin(1.7 * i + k)
-        t = 0.084 + 0.014 * (-1) ** i + 0.010 * (r.random() - 0.5) - 0.018 * (abs(2 * i / n - 1) ** 4)
+        e = 0.022 * (r.random() - 0.5) + 0.012 * math.sin(1.7 * i + k)
+        t = 0.070 + 0.005 * (-1) ** i + 0.008 * (r.random() - 0.5) - 0.018 * (abs(2 * i / n - 1) ** 4)
         cols.append([(x, 0.0, e - 0.012), (x, t, e), (x, 0.012, -0.62)])
     return tkit.Geo(*skin(cols))
 
@@ -351,15 +328,15 @@ def skin(cols):
 
 def thatched(m, M, x0, x1, down, rows, seed=0, mat=STRAW, layer='shell', thick=1.0, eave=0.05):
     """A slope of thatch in courses. M: the ridge's middle at the origin, the slope falling along +z, x along the ridge."""
-    r, laid = tkit.rng(('thatched', seed)), [[], []]
+    r, laid = tkit.rng(('thatched', seed)), []
     n = round((x1 - x0) / 0.39)
     for j in range(rows):
         z = down * (j + 1) / rows + (eave if j == rows - 1 else 0)
         for i in range(n):
             x = x0 + (x1 - x0) * (i + 0.5 + 0.22 * (r.random() - 0.5)) / n
-            laid[int(r.random() * 2)].append(M @ shift(x, 0.020 * r.random(), z + 0.035 * (r.random() - 0.5)) @ rot('y', near(r, -4, 4)) @ rot('x', 4.0 + 2 * r.random()) @ size(near(r, 0.95, 1.12) * (-1 if r.random() < 0.0 else 1), thick * near(r, 0.88, 1.18), near(r, 0.96, 1.1) * min(1.0, (z + 0.06) / 0.62)))
-    for k, Ms in enumerate(laid):
-        lots(m, mat, once('w-reeds-%d' % k, reeds, k), Ms, layer, 14)
+            laid.append(M @ shift(x, 0.020 * r.random(), z + 0.035 * (r.random() - 0.5)) @ rot('y', near(r, -4, 4)) @ rot('x', 4.0 + 2 * r.random()) @ size(near(r, 0.95, 1.12), thick * near(r, 0.88, 1.18), near(r, 0.96, 1.1) * min(1.0, (z + 0.06) / 0.62)))
+    lots(m, mat, once('w-reeds', reeds, 0), laid, layer, 14, 64)
+    m.add(mat, geo(block(x0 + 0.02, x1 - 0.02, -0.004, 0.022, down - 0.24, down + eave + 0.045, bevel=0)).xf(M), layer)      # what is seen of the last course from under it
 
 
 def tuft(seed=0, count=8, long=0.32, high=0.08):
@@ -378,11 +355,9 @@ def strewn(m, spots, layer='shell', mat=STRAW):
     lots(m, mat, once('w-tuft', tuft), [place(x, y, z, 360 * r.random(), (s, s * near(r, 0.7, 1.2), s)) for x, y, z, s in spots], layer)
 
 
-def straw_bed():
-    """What a crate is packed with: a metre each way, humped, its middle at y = 0."""
-    b = block(-0.5, 0.5, -0.12, 0, -0.5, 0.5, bevel=0.03)
-    tkit.dice(b, 0.34)
-    return square.soft(geo(flora.rough(b, 0.075, 6.0, 3)))
+def beds(m, Ms, mat=STRAW):
+    """What a crate or a nest is packed with, a metre each way with its top at y = 0: a bale pressed flat."""
+    lay(m, mat, once('hay-bale', hay_bale), [M @ shift(0, -0.10, 0) @ size(1.0, 0.33, 1.66) for M in Ms])
 
 
 def knot():
@@ -399,30 +374,7 @@ def sack_tied():
         q *= 1 + 0.055 * math.cos(2 * a + 0.5) + 0.030 * math.sin(3 * a + 9 * y) + 0.095 * min(1.0, pleat) * math.cos(9 * a + 2 * math.sin(2 * a))
         y += 0.018 * math.sin(2 * a + 1) * min(1.0, y / 0.2) + (0.022 * math.cos(9 * a) if y > 0.6 else 0)
         return q, y
-    return square.soft(square.whirl(prof, 18, change))
-
-
-def neck_cord():
-    """Three turns of twine round a sack's neck and the bow it is tied in."""
-    ends = [tube([(0.045, 0.566, 0.02), (0.075 + 0.02 * s, 0.560 + 0.03 * s, 0.05), (0.10, 0.52 - 0.03 * s, 0.045 + 0.02 * s)], 0.0055, 3, caps=False) for s in (-1, 1)]
-    return join(*[move(market.torus(0.055, 0.0125, 9, 3), 0, y, 0) for y in (0.565,)], *ends)
-
-
-def bale_of_goods():
-    """Goods sewn in sacking and corded, 0.70 by 0.62 by 0.74: it swells between the cords, its ends folded over."""
-    rings, xs = [], (-0.35, -0.335, -0.21, -0.17, -0.13, 0.0, 0.13, 0.17, 0.21, 0.335, 0.35)
-    n = len(xs)
-    for i, x in enumerate(xs):
-        tight = 0.030 * (math.exp(-((x + 0.17) / 0.035) ** 2) + math.exp(-((x - 0.17) / 0.035) ** 2))
-        end = 0.055 if i in (0, n - 1) else 0.016 if i in (1, n - 2) else 0.0
-        ring = []
-        for k in range(16):
-            a = TAU * (k + 0.5) / 16
-            c, s = math.cos(a), math.sin(a)
-            belly = 1 + 0.02 * math.sin(3 * a + 11 * x) + 0.012 * math.sin(7 * a - 17 * x)
-            ring.append((x, 0.31 + (0.31 - tight - end) * math.copysign(abs(s) ** 0.42, s) * belly, (0.37 - tight - end) * math.copysign(abs(c) ** 0.42, c) * belly))
-        rings.append(ring)
-    return square.creased(geo(loft(rings)), 60)
+    return square.soft(square.whirl(prof, 14, change))
 
 
 def amphora():
@@ -431,26 +383,11 @@ def amphora():
     return square.skins([body, *[square.soft(geo(tube([(s * 0.044, 0.79, 0), (s * 0.095, 0.80, 0), (s * 0.118, 0.73, 0), (s * 0.110, 0.585, 0)], 0.0125, 4, caps=False))) for s in (-1, 1)]])
 
 
-def jug():
-    """A pitcher 0.29 m high, its lip drawn out to pour, a strap of a handle."""
-    def lip(k, a, q, y):
-        return q * (1 + (0.35 * math.exp(-(math.atan2(math.sin(a), math.cos(a)) / 0.45) ** 2) if y > 0.27 else 0)), y
-    body = square.soft(square.whirl([(0, 0), (0.052, 0.002), (0.094, 0.085), (0.096, 0.145), (0.038, 0.232), (0.053, 0.290), (0.030, 0.265), (0, 0.22)], 12, lip))
-    return square.skins([body, square.soft(geo(tube([(0, 0.262, -0.036), (0, 0.292, -0.078), (0, 0.255, -0.112), (0, 0.150, -0.090)], 0.0095, 4, caps=False)))])
-
-
 def pail():
     """A pail of eleven staves, 0.24 m high, hollow."""
     n = 11
     rings = [[(q * math.sin(TAU * k / n), y, q * math.cos(TAU * k / n)) for k in range(n)] for q, y in ((0.110, 0.0), (0.134, 0.235), (0.121, 0.235), (0.100, 0.03))]
     return loft(rings)
-
-
-def pail_iron():
-    """Its two hoops and its bail."""
-    n = 11
-    hoops = [loft([[(q * math.sin(TAU * k / n), y, q * math.cos(TAU * k / n)) for k in range(n)] for q, y in ((r - 0.004, h - 0.011), (r + 0.004, h - 0.011), (r + 0.004, h + 0.011), (r - 0.004, h + 0.011))], caps=False) for r, h in ((0.115, 0.05), (0.129, 0.19))]
-    return join(*hoops, tube([(0.136 * math.cos(a), 0.205 + 0.10 * math.sin(a), 0) for a in np.linspace(0, math.pi, 8)], 0.0060, 3, caps=False))
 
 
 # -- hay
@@ -604,7 +541,7 @@ def hen_thigh():
 
 # -- leaves, fruit: few faces, for there are many of them
 
-VINE = ((0.0, 0.0), (0.50, 0.08), (0.34, 0.36), (0.50, 0.70), (0.0, 1.0))
+VINE = ((0.0, 0.05), (0.36, -0.06), (0.52, 0.20), (0.32, 0.34), (0.44, 0.66), (0.16, 0.66), (0.0, 1.0))
 IVY = ((0.0, 0.0), (0.42, 0.10), (0.25, 0.32), (0.40, 0.62), (0.0, 1.0))
 OVAL = ((0.0, 0.0), (0.24, 0.24), (0.24, 0.60), (0.0, 1.0))
 
@@ -631,7 +568,7 @@ def leek():
 def leek_top():
     """Its leaves: seven straps fanned and bent over, each seen from both sides."""
     out = []
-    for k in range(7):
+    for k in range(6):
         a, lean, ln = 0.35 * (-1) ** k + math.pi * (k % 2), 0.16 * k + 0.10, 0.30 + 0.05 * (k % 3)
         c, s, w = math.cos(a), math.sin(a), 0.020
         way = [(0.012 * k * 0.4 + ln * t * math.sin(lean * (0.5 + 0.9 * t)), 0.22 + 0.012 * k + ln * t * math.cos(lean * (0.4 + 0.9 * t)), w * (1 - 0.95 * t * t)) for t in (0, 0.5, 1.0)]
@@ -639,3 +576,72 @@ def leek_top():
         V, L, C = skin(P)
         out += [tkit.Geo(V, L, C), tkit.Geo(V, L.reshape(-1, 4)[:, ::-1].ravel(), C)]
     return tkit.merge(out)
+
+
+def linen_a():
+    return linen(1.50, 1.20, 3, 2.7, 0.060, 1, 14, 4, thick=0.009)
+
+
+def linen_band():
+    return linen(1.50, 1.20, 3, 2.7, 0.060, 1, 14, 1, thick=0.024, v0=0.80, v1=0.88)
+
+
+def cloths(m, mat, Ms, wide=1.5, fall=1.2, deep=1.0, band=None, layer='shell'):
+    """Any cloth that hangs, from one that was modelled: so wide, so long, its folds so deep, with a stripe near its hem if band names one."""
+    S = size(wide / 1.5, fall / 1.2, deep)
+    lay(m, mat, once('linen', linen_a), [M @ S for M in Ms], layer)
+    if band:
+        lay(m, band, once('linen-band', linen_band), [M @ S for M in Ms], layer)
+
+
+def basket_():
+    """A basket 1 m in radius at its rim and 1 m high: five woven rounds, each over the one below, a rolled rim, a bail."""
+    n, wide = 14, (0.74, 0.93, 1.05, 1.08, 1.04, 0.97)
+    rounds = [loft([[(q * (1 + 0.035 * (-1) ** (i + k)) * math.sin(TAU * i / n), y, q * (1 + 0.035 * (-1) ** (i + k)) * math.cos(TAU * i / n)) for i in range(n)] for q, y in ((wide[k] * 0.97, 0.2 * k - 0.01), (wide[k + 1] * 1.02, 0.2 * k + 0.20))], caps=False) for k in range(5)]
+    inner = loft([[(0.93 * math.sin(TAU * i / n), y, 0.93 * math.cos(TAU * i / n)) for i in range(n)] for y in (1.0, 0.45)], caps=False)
+    rim = move(market.torus(1.0, 0.060, n, 3), 0, 1.0, 0)
+    return square.creased(geo(join(*rounds, inner, rim)), 50)
+
+
+def bail_():
+    return tube([(math.cos(a), 1.0 + math.sin(a), 0.05 * math.sin(6 * a)) for a in np.linspace(0, math.pi, 8)], 0.055, 3, caps=False)
+
+
+def basket(m, M, r, h, handle=True, fill=0.62):
+    """A basket of withies, r at its rim. Dark within, up to fill of its height, under what lies in it."""
+    lay(m, 'stone-wicker', once('w-basket', basket_), M @ size(r, h, r))
+    lay(m, 'stone-timber-dark', once('w-timber', market.planed, 0.09, 0.09), M @ size(1.40 * r, fill * h, 1.40 * r))
+    if handle:
+        lay(m, 'stone-wicker', once('w-bail', bail_), M @ size(r, h, r))
+
+
+def rope(m, pts, r=0.0075, layer='shell', mat=ROPE):
+    """A cord through points, or anything as thin: a stick from each to the next."""
+    poles(m, mat, [(tuple(a), tuple(b)) for a, b in zip(pts, pts[1:])], r, layer)
+
+
+def through(M, pts):
+    return [tuple((np.array(M) @ np.array([*p, 1.0]))[:3]) for p in pts]
+
+
+def phial_():
+    """What glows in a bottle: a round belly 0.10 m across, a short neck, 0.17 m high with its cork off."""
+    return square.soft(geo(lathe([(0.030, 0.0), (0.050, 0.040), (0.042, 0.080), (0.014, 0.110), (0.017, 0.142), (0, 0.142)], 9)))
+
+
+def phials(m, laid):
+    """laid: [(paint letter's finish, 4x4)]. Each with a stopper of cork."""
+    by = {}
+    for mat, M in laid:
+        by.setdefault(mat, []).append(M)
+    for mat, Ms in by.items():
+        lay(m, mat, once('w-phial', phial_), Ms, 'night')
+    poles(m, WORN, [through(M, [(0, 0.135, 0), (0, 0.170, 0)]) for _, M in laid], 0.015, 'night')
+
+
+def ico():
+    """Twenty triangles round the origin, a metre in radius."""
+    g = (1 + math.sqrt(5)) / 2
+    V = np.array([(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g), (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)]) / math.hypot(1, g)
+    F = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    return V, np.array(F).ravel(), np.full(20, 3)

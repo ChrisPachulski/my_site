@@ -4,6 +4,7 @@ import math
 import bpy  # noqa: F401
 import numpy as np
 
+import detail
 import flora
 import sculpt
 import tkit
@@ -22,31 +23,50 @@ def shoot(seed):
 
 
 def thin(g, tris):
-    """A shape in fewer triangles, each corner's normal the one it had: for what is carved finer than anybody comes near it."""
+    """A shape in fewer triangles, each corner's normal the one it had: for what is made finer than anybody comes near it."""
     V, at = np.unique(np.round(g.V, 4), axis=0, return_inverse=True)
-    F, i = [], 0
-    for c in g.C:
-        f = at.ravel()[g.L[i:i + c]]
-        F += [(int(f[0]), int(f[k]), int(f[k + 1])) for k in range(1, c - 1) if len({f[0], f[k], f[k + 1]}) == 3]
+    at, F, i = at.ravel(), {}, 0
+    for c in g.C:                                                 # a face as it is, hollow-sided ones too; a carved shape can have one twice
+        f = [int(k) for k in at[g.L[i:i + c]]]
+        f = [k for n, k in enumerate(f) if k != f[n - 1]]
+        if len(set(f)) > 2 and len(set(f)) == len(f):
+            F.setdefault(tuple(sorted(f)) if isinstance(g, sculpt.Skin) else (i,), f)
         i += c
-    if isinstance(g, sculpt.Skin):
-        F = list({tuple(sorted(f)): f for f in F}.values())        # a carved one can have a face twice
     mesh = bpy.data.meshes.new('thin')
-    mesh.from_pydata(V.tolist(), [], F)
+    mesh.from_pydata(V.tolist(), [], list(F.values()))
     o = bpy.data.objects.new('thin', mesh)
     bpy.context.scene.collection.objects.link(o)
-    o.modifiers.new('thin', 'DECIMATE').ratio = min(1.0, tris / len(F))
+    o.modifiers.new('thin', 'DECIMATE').ratio = min(1.0, tris / g.tris)
     done = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    done.calc_loop_triangles()
     P = np.array([v.co for v in done.vertices])
-    T = np.array([(f.vertices[0], f.vertices[k], f.vertices[k + 1]) for f in done.polygons for k in range(1, len(f.vertices) - 1)], dtype=np.int64)
+    T = np.array([t.vertices[:] for t in done.loop_triangles], dtype=np.int64)
     bpy.data.objects.remove(o)
     if not isinstance(g, sculpt.Skin):
         return tkit.Geo(P, T.ravel(), np.full(len(T), 3, dtype=np.int64))
     was = np.zeros_like(V)
-    np.add.at(was, at.ravel()[g.L], g.N)
+    np.add.at(was, at[g.L], g.N)
     near = np.array([np.argmin(((V - p) ** 2).sum(axis=1)) for p in P])
     N = was[near] / np.maximum(np.linalg.norm(was[near], axis=1), 1e-9)[:, None]
     return sculpt.Skin(P, T, N[T.ravel()], np.zeros(T.size), g.ramp, g.finish)
+
+
+def lion():
+    """The fountain's lion on a grid twice as wide: for a knocker, a spout, a cornice."""
+    fine = sculpt.mould
+    sculpt.mould = lambda field, step, tris, **k: fine(field, 1.9 * step, 0.34 * tris, **k)
+    try:
+        return detail.lion()
+    finally:
+        sculpt.mould = fine
+
+
+WHOLE = {}                                                        # id of a shape that thrift.py is to leave in the triangles it has: the shape
+
+
+def whole(g):
+    WHOLE[id(g)] = g
+    return g
 
 
 def climb(m, wall, wide, high, seed, count=60, leaf=0.19, mat='stone-leaf-box', bloom=None, night=None, low=0.25, flat=None):
@@ -116,13 +136,13 @@ def moss(m, at, layer='shell'):
 
 def candle():
     """A candle burnt part way, its wax run over: 1 high, 0.3 across."""
-    return lathe([(0, 0), (0.26, 0), (0.24, 0.05), (0.155, 0.10), (0.150, 0.55), (0.165, 0.80), (0.150, 0.95), (0.10, 1.0), (0.06, 0.94), (0, 0.93)], 10)
+    return lathe([(0, 0), (0.26, 0), (0.24, 0.05), (0.155, 0.10), (0.165, 0.80), (0.10, 1.0), (0, 0.93)], 7)
 
 
 def candles(m, at, spots, watts=0.0, layer='night'):
     """Candles at spots [(x, y, z, high)] of the frame at, lit; one light for them all when watts is given."""
     lay(m, 'stone-wax', made('west-candle', candle), [at @ shift(x, y, z) @ size(h * 0.32 + 0.02, h, h * 0.32 + 0.02) for x, y, z, h in spots], layer)
-    lay(m, 'lit-lamp', made('west-flame', lambda: lathe([(0, 0), (0.30, 0.18), (0.34, 0.36), (0.20, 0.68), (0, 1.1)], 8)), [at @ shift(x, y + h * 0.95, z) @ size(0.030, 0.062, 0.030) for x, y, z, h in spots], layer)
+    lay(m, 'lit-lamp', made('west-flame', lambda: lathe([(0, 0), (0.30, 0.18), (0.34, 0.36), (0, 1.1)], 6)), [at @ shift(x, y + h * 0.95, z) @ size(0.030, 0.062, 0.030) for x, y, z, h in spots], layer)
     if watts:
         p = at @ np.array([sum(s[0] for s in spots) / len(spots), max(s[1] + s[3] for s in spots) + 0.10, max(s[2] for s in spots) + 0.10, 1.0])
         m.light(tuple(float(v) for v in p[:3]), 'lit-lamp', watts, 0.1, layer)
@@ -173,17 +193,21 @@ def garland(m, at, seed, ribbon='stone-cloth-violet', lamps=False):
         lay(m, 'lit-lamp', made('west-festoon-lamps', festoon, 'lamps'), at, 'night')
 
 
+def ring(part):
+    """Seven mushrooms as they come up together, a metre across: their stalks, or their caps."""
+    r, out = tkit.rng('west-ring'), []
+    stalk = geo(lathe([(0, 0), (0.16, 0), (0.09, 0.14), (0.08, 0.80), (0, 0.82)], 7))
+    cap = geo(lathe([(0.06, 0.80), (0.20, 0.74), (0.40, 0.70), (0.43, 0.735), (0.38, 0.86), (0.24, 0.99), (0, 1.055)], 11))
+    for k in range(7):
+        a, d, h = 2.4 * k + 0.5 * r.random(), 0.5 * ((k + 0.3) / 7) ** 0.5, (0.27, 0.12, 0.20, 0.09, 0.15, 0.10, 0.23)[k]
+        out.append((stalk if part == 'stalks' else cap).xf(shift(d * math.sin(a), -0.01, d * math.cos(a)) @ rot('x', 14 * (r.random() - 0.5)) @ size(0.95 * h, h, 0.95 * h)))
+    return tkit.merge(out)
+
+
 def glow_ring(m, x, z, seed, count=7, wide=0.5, y=0.0):
-    """Mushrooms that light themselves, in the town's frame, after hours: a few tall ones and their young."""
+    """Mushrooms that light themselves, in the town's frame, after hours: seven in one colour, and a ring of small ones beside in another."""
     r = tkit.rng(('west-caps', seed))
-    stalk = made('west-stalk', lambda: lathe([(0, 0), (0.16, 0), (0.10, 0.12), (0.075, 0.55), (0.09, 0.80), (0, 0.82)], 9))
-    cap = made('west-cap', lambda: lathe([(0.06, 0.80), (0.20, 0.74), (0.40, 0.70), (0.43, 0.735), (0.38, 0.86), (0.24, 0.99), (0.10, 1.045), (0, 1.055)], 16))
-    by = {}
-    for k in range(count):
-        a, d = TAU * r.random(), wide * r.random() ** 0.5
-        h = 0.09 + 0.20 * r.random() ** 2.2
-        M = place(x + d * math.sin(a), y - 0.01, z + d * math.cos(a), 360 * r.random()) @ rot('x', 12 * (r.random() - 0.5)) @ size(h * 0.95, h, h * 0.95)
-        by.setdefault(('lit-cyan', 'lit-magenta', 'lit-violet', 'lit-cyan')[(seed + k // 3) % 4], []).append(M)
-    lay(m, 'stone-petal-white', stalk, [M for ms in by.values() for M in ms], 'night')
-    for mat, ms in by.items():
-        lay(m, mat, cap, ms, 'night')
+    for k, s in enumerate((1.0, 0.62) if count > 6 else (0.9,)):
+        at = [place(x + 1.1 * wide * k * math.sin(seed), y, z + 1.1 * wide * k * math.cos(seed), 360 * r.random()) @ size(2 * wide * s, 0.72 + 0.32 * s, 2 * wide * s)]
+        lay(m, 'stone-petal-white', made('west-ring-stalks', lambda: whole(ring('stalks'))), at, 'night')
+        lay(m, ('lit-cyan', 'lit-magenta', 'lit-violet', 'lit-cyan')[(seed + k) % 4], made('west-ring-caps', lambda: whole(ring('caps'))), at, 'night')

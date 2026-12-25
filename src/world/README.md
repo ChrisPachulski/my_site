@@ -811,16 +811,20 @@ the forecourt, so a district's lamps are drawn by the shader alone.
   A hay barn behind it;
 - the builders' yard behind the rotunda: a crane whose wheel somebody walks, a scaffold, the masons' lodge, a cart packed with a whole kit, a board of rows and columns;
 - behind the taverns: washing on two lines, crates and a bundle, a well, a coop, wood and wine jars by the back doors, kitchen beds, olives coming in, a walled plot of vines;
-- the wall: four towers with a guard post on each, open to the walk, fire baskets and lamps, a rail on the town's side. A brick arcade runs along its inner face (`civic.py`).
+- the wall: four towers with a guard post on each, open to the walk, fire baskets and lamps, a rail on the town's side. A brick arcade runs along its inner face (`civic.py`), and
+  some of its arches have something in them: two wall fountains, four shrines, climbers, seats, cart wheels;
+- the back of the rotunda: `polish/west/rotunda.py` hangs aedicules, windows, garlands and creepers on the drum that `civic.py` makes for the piazza's file.
 
-Nine posts are kept here, and `tests/unit/village-west.test.mjs` names them. Four rules, each learnt from a check:
+Nine posts are kept here, and `tests/unit/village-west.test.mjs` names them. Five rules, each learnt from a check:
 
 - the spots are written twice, in `west.js` and `west.py`, and must agree;
 - people come before the flock in `cast`: the shader gives only the first ten bodies a shadow. The flock's shadow is a body hidden in each fleece (`flock_shade()`);
 - `figures.js` moves bones by a person's names, so a ewe's neck is called `spine` and a hatchling's wings `upperarm`, `forearm` and `hand`;
-- 56 lamps are the most a district may show, its neighbours' within reach included. The west has 41 of its own after hours.
+- 56 lamps are the most a district may show, its neighbours' within reach included. The west has 54 of its own after hours: another there takes one away;
+- what stands against the wall or by a tower's door is in `polish/west/wall.py` (`SPRINGS`, `SHRINES`, `WHEELS`, `SEATS`) and again in `west.js` (`FOOT`, `POSTED`).
 
-The files are within 2 kB of the 800 kB a register that the builder allows. The three trees' leaves are 110 kB of it and come from `flora.py`.
+`polish/west/thrift.py` rounds and thins what is made before it is packed, which is a third of the download: the files are 623 kB for both
+registers and 381 (day) or 385 (night) kB gzipped, at the most the west was given. The three trees' leaves are 60 kB of it and come from `flora.py`.
 
 **The east** (`districts/east.js`). Three places: the odeon (its building is `odeon()` in `places.py`), the water side, where the aqueduct
 (`civic.py`) is tapped into a tank with four lions, a trough, a gutter and two clocks, and the yards behind the smithy, the counting house and

@@ -7,12 +7,12 @@ import numpy as np
 import flora
 import props
 import tkit
-from polish import fronts, market, square, trades
+from polish import fronts, square, trades
 from polish.market import Lay, thing
 from polish.west import yard_kit as kit
-from polish.west.yard_kit import DARK, FRESH, GREY, IRON, MARBLE, MARKS, RED, ROPE, RUNES, STONE, WORN, board, hewn, lines, nails, pole, poly, put, ring_of, rod, rope, run, sized, tool
+from polish.west.yard_kit import DARK, GREY, MARBLE, MARKS, RED, RUNES, STONE, WORN, board, hewn, lines, pole, poly, put, ring_of, rod, rope, run, sized, tool
 from polish.west.yard_lodge import tooled
-from tkit import TAU, ball, block, geo, join, lathe, loft, move, place, prism, rot, shift, turn
+from tkit import TAU, ball, block, geo, lathe, loft, move, place, prism, rot, shift
 
 
 # -- blocks
@@ -42,7 +42,7 @@ def blocks():
     for M, w, d, back in at[6:7] + at[3:4]:                              # lewis holes where a top shows, a line struck through each
         T = M @ shift(0, 0.5505, 0)
         put(b, 'y-lewis', T)
-        lines(b, T @ rot('x', -90), [((-w * 0.42, 0), (-0.09, 0)), ((0.09, 0), (w * 0.42, 0))], 0.005, 'stone-paint-red', proud=0.001)
+        lines(b, T @ rot('x', -90), [((-w * 0.42, 0), (-0.09, 0)), ((0.09, 0), (w * 0.42, 0))], 0.005, 'stone-petal-red', proud=0.001)
     marks = list(MARKS)
     for k, (M, w, d, back) in enumerate(at):                             # whose it is and where it goes
         F = M @ rot('y', back) @ shift(-w * 0.30 + 0.12 * (k % 3), 0.36 - 0.12 * (k % 2), d / 2 - 0.010)
@@ -68,8 +68,8 @@ def blocks():
     tool(b, 'mallet', O @ shift(0.12, 0.675, 0.06) @ rot('y', 40) @ rot('z', 90))
     put(b, 'y-square', O @ shift(-0.30, 0.6235, -0.16) @ rot('y', 8))
     tool(b, 'sledge', shift(-2.06, 0.0, 0.52) @ rot('z', -10) @ rot('x', -7) @ rot('y', 70))
-    kit.chips(b, 1.7, 1.45, 0.75, 34, STONE, big=0.055, deep=0.4)
-    kit.chips(b, -0.2, 0.78, 1.8, 40, STONE, big=0.050, deep=0.22)
+    kit.chips(b, 1.7, 1.45, 0.75, 34, MARBLE, big=0.055, deep=0.4)
+    kit.chips(b, -0.2, 0.78, 1.8, 40, MARBLE, big=0.050, deep=0.22)
     rope(b, [(-0.98, 1.28, 0.06), (-0.80, 1.27, 0.40), (-0.70, 1.26, 0.52), (-0.66, 0.95, 0.60), (-0.62, 0.55, 0.60)], 0.013)
     put(b, 'y-coil', shift(-1.12, 1.245, 0.08) @ sized(0.80))
     # after hours: the marks answer a carrying-rune, and what likes the damp comes up between
@@ -111,14 +111,14 @@ def drums():
         for a in range(4):
             put(b, 'y-boss', T @ rot('y', 90 * a + 20) @ shift(0, 0.40, 0.505))
     for T, y in ((place(1.25, 0, 0.25, 4), 0.801), (out, 0.801)):
-        lines(b, T @ shift(0, y, 0) @ rot('x', -90), [((-0.48, 0), (-0.378, 0)), ((0, 0.378), (0, 0.48))], 0.007, 'stone-paint-red', proud=0.001)
+        lines(b, T @ shift(0, y, 0) @ rot('x', -90), [((-0.48, 0), (-0.378, 0)), ((0, 0.378), (0, 0.48))], 0.007, 'stone-petal-red', proud=0.001)
     hub = place(1.25, 0.72, 0.25)                                        # the fluted one's pin: a plug of oak with bronze in it
     m.add(DARK, geo(block(-0.045, 0.045, 0, 0.066, -0.045, 0.045, bevel=0)).xf(hub))
-    rod(b, (1.25, 0.78, 0.25), (1.25, 0.857, 0.25), 0.018, 'stone-bronze')
+    rod(b, (1.25, 0.78, 0.25), (1.25, 0.857, 0.25), 0.018)
     for M, d in ((shift(0.55, 0, -1.15), 0.40), (place(2.35, 0, -0.6, 114), 0.40)):               # chocked either side
         for s in (-1, 1):
             for x in (-0.24, 0.24):
-                kit.wedge(b, M @ shift(x, 0, s * d) @ rot('y', 0 if s < 0 else 180) @ shift(0, 0, -0.02) @ rot('y', 180) @ shift(0, 0, -0.16), 0.11, 0.13, 0.24, WORN if x > 0 else GREY)
+                kit.wedge(b, M @ shift(x, 0, s * d) @ rot('y', 0 if s < 0 else 180) @ shift(0, 0, -0.02) @ rot('y', 180) @ shift(0, 0, -0.16), 0.11, 0.13, 0.24, WORN)
     # the pattern of a shaft's flute, a line and its reel, a claw left on the bed it was cleaning
     ringed = lambda q: [(q * math.sin(math.radians(a)), q * math.cos(math.radians(a))) for a in range(0, 95, 15)]
     m.add(WORN, geo(prism(ringed(0.50) + ringed(0.36)[::-1], 0, 0.010, 'y')).xf(place(1.25, 0.80, 0.25, 130)))
@@ -126,8 +126,8 @@ def drums():
     tool(b, 'mallet', place(1.42, 0.853, 0.02, 100) @ rot('z', 90))
     put(b, 'y-compass', place(1.36, 0.80, 0.52, 75) @ sized(0.9))
     put(b, 'y-crow', shift(-0.66, 0.0, 0.30) @ rot('z', -13) @ rot('y', 180))
-    kit.chips(b, 1.35, 0.95, 0.75, 46, STONE, big=0.05, deep=0.35)
-    kit.chips(b, 0.2, 0.70, 0.7, 16, STONE, big=0.05, deep=0.2)
+    kit.chips(b, 1.35, 0.95, 0.75, 46, MARBLE, big=0.05, deep=0.35)
+    kit.chips(b, 0.2, 0.70, 0.7, 16, MARBLE, big=0.05, deep=0.2)
     for _ in range(6):
         b.put('straw', -0.4 + 3.0 * b.r.random(), 0.0, -0.35 + 0.3 * b.r.random(), None, 1.2 + 0.5 * b.r.random(), None, 'shell')
     lines(b, shift(0, 0.42, 0) @ rot('y', 12) @ shift(0, 0, 0.511), MARKS['trident'], 0.013, size=0.17, proud=0.005)
@@ -158,18 +158,18 @@ def heap_height(x, z):
     y = 0.95 * max(0.0, 1.0 - q / 1.46) ** 0.92 * (1 + 0.10 * n)
     y = min(y, 0.80 + 0.03 * n)
     dug = math.exp(-(((x - 0.36) / 0.34) ** 2 + ((z - 0.78) / 0.30) ** 2))
-    return max(0.0, y - 0.24 * dug + 0.05 * math.exp(-(((x - 0.36) / 0.5) ** 2 + ((z - 1.22) / 0.14) ** 2)))
+    return max(0.0, y - 0.20 * dug + 0.035 * math.exp(-(((x - 0.36) / 0.5) ** 2 + ((z - 1.22) / 0.14) ** 2)))
 
 
 def heap():
     rings = []
-    for f in (1.0, 0.92, 0.74, 0.56, 0.38, 0.20, 0.05):
+    for f in (1.09, 1.0, 0.88, 0.72, 0.55, 0.38, 0.20, 0.05):          # its foot runs out thin: nothing of it stands up steep
         ring = []
         for k in range(20):
             a = TAU * k / 20
-            q = 1.42 * f * (1 + 0.07 * trades.rough(2.1 * math.sin(a), 2.0, 2.1 * math.cos(a)))
+            q = 1.42 * f * (1 + 0.15 * trades.rough(2.1 * math.sin(a), 2.0, 2.1 * math.cos(a)))
             x, z = q * math.sin(a), q * math.cos(a)
-            ring.append((x, -0.03 if f == 1.0 else heap_height(x, z) + 0.004, z))
+            ring.append((x, -0.02 if f > 1.0 else min(heap_height(x, z), 0.028) if f == 1.0 else heap_height(x, z) + 0.004, z))
         rings.append(ring)
     return loft(rings)
 
@@ -180,7 +180,7 @@ def sand():
     r = b.r
     m.add(SAND, heap())
     tool(b, 'shovel', shift(0.42, heap_height(0.42, 0.60) - 0.16, 0.58) @ rot('y', 28) @ rot('x', 196) @ shift(0, -1.60, 0))
-    for _ in range(16):                                                # what rolled off it, and pebbles the riddle threw out
+    for _ in range(16):                                                # what rolled off it, and pebbles sieved out of it
         a, q = TAU * r.random(), 1.30 + 0.28 * r.random()
         s = 0.035 + 0.045 * r.random() ** 2
         put(b, 'y-spall', place(q * math.sin(a), 0, q * math.cos(a), 360 * r.random(), s), STONE)
@@ -188,14 +188,14 @@ def sand():
     T = shift(-1.9, 0, 0.9)
     kit.tub(b, T, 0.66, 0.50, 'stone-plaster', 0.80, (WORN, GREY, WORN), (0.14, 0.76), flare=1.07)
     tool(b, 'hoe', T @ shift(0.16, 0.485, -0.06) @ rot('y', 160) @ rot('x', 154) @ shift(0, -1.45, 0))
-    for k in range(5):
-        a, L = TAU * r.random(), 0.14 + 0.22 * r.random()
-        run(b, 'y-line', (0, 0, 0), (0, -L, 0), 0.045 + 0.03 * r.random(), 0.008, 'stone-plaster', 'shell', (0, 0, 1), T @ rot('y', math.degrees(a)) @ shift(0, 0.50, 0.698) @ rot('x', 4))
+    for k in range(4):
+        a, L = TAU * (int(14 * r.random()) + 0.1) / 14, 0.12 + 0.20 * r.random()
+        run(b, 'y-line', (0, 0, 0), (0, -L, 0), 0.028 + 0.02 * r.random(), 0.006, 'stone-plaster', 'shell', (0, 0, 1), T @ rot('y', math.degrees(a)) @ shift(0, 0.49, 0.686))
     kit.tub(b, place(-1.02, 0, 1.46, 60), 0.145, 0.24, None, 0.5, (GREY, WORN), flare=1.15, bail=True)
     board(b, (-2.45, 0.02, 1.92), (-1.25, 0.02, 1.86), 0.20, 0.034, GREY)
     # after hours
-    kit.mushrooms(b, ((-2.62, 0.62, 1.5), (-2.70, 0.78, 1.0), (-1.16, 0.36, 1.7), (-1.24, 0.22, 1.0), (1.30, 0.52, 1.2), (1.38, 0.38, 0.8)), 0.0, ('c', 'v', 'm', 'c'))
-    lines(b, T @ rot('y', 14) @ shift(0, 0.25, 0.684) @ rot('x', 5), RUNES['day'], 0.014, 'lit-cyan', 'night', 0.008, 0.16)
+    kit.mushrooms(b, ((-2.62, 0.62, 1.5), (-2.70, 0.78, 1.0), (-1.45, -0.62, 1.5), (1.60, 0.58, 1.2), (1.66, 0.38, 0.8)), 0.0, ('c', 'v', 'm', 'c'))
+    lines(b, T @ rot('y', 14) @ shift(0, 0.25, 0.690), RUNES['day'], 0.014, 'lit-cyan', 'night', 0.008, 0.16)
     kit.done(b)
     return m
 
@@ -207,7 +207,7 @@ def timber_stack():
     b = Lay(m, 'boards')
     r = b.r
     for x in (-1.3, 0.0, 1.3):
-        hewn(b, (x, 0.055, -0.60), (x + 0.03, 0.055, 0.60), 0.17, 0.13, DARK, (0, 1, 0))
+        hewn(b, (x, 0.055, -0.60), (x + 0.03, 0.055, 0.60), 0.17, 0.13, GREY, (0, 1, 0))
         for j in range(6):
             run(b, 'plank', (x + 0.03 * (r.random() - 0.5), 0.183 + 0.085 * j, -0.58), (x + 0.03 * (r.random() - 0.5), 0.183 + 0.085 * j, 0.57), 0.045, 0.034, WORN, 'shell', (0, 1, 0))
     for j in range(7):
@@ -217,7 +217,7 @@ def timber_stack():
             w = 0.215 + 0.055 * r.random()
             zc, y, yaw = z + w / 2, 0.141 + 0.085 * j, 0.8 * (r.random() - 0.5)
             z += w + 0.012 + 0.02 * r.random()
-            mat = (WORN, FRESH, GREY, WORN)[int(4 * r.random())] if j < 6 else WORN
+            mat = (WORN, WORN, GREY, WORN)[int(4 * r.random())] if j < 6 else WORN
             a, c = -1.70 + 0.14 * r.random(), 1.70 - 0.16 * r.random()
             Q = shift(0, y, zc) @ rot('y', yaw)
             board(b, (a, 0, 0), (c, 0, 0), w, 0.050, mat, M=Q)
@@ -229,13 +229,13 @@ def timber_stack():
     put(b, 'y-canvas', shift(1.14, 0.690, 0.565) @ sized(1.9, 1.0, 1.9), 'stone-cloth-ochre')
     for x, z in ((0.92, 0.36), (1.40, 0.42)):
         put(b, 'y-spall', place(x, 0.700, z, 50 * x, (0.20, 0.17, 0.17)), STONE)
-    # sawn on the spot: dust under the near end, offcuts, a horse's leg of a log on its side
+    # sawn on the spot: what was cut off
     for k in range(4):
-        run(b, 'post', (-1.62 + 0.23 * k, 0.026, 0.84 + 0.10 * (k % 2)), (-1.50 + 0.25 * k, 0.026, 1.02 - 0.12 * (k % 2)), 0.09, 0.050, (FRESH, WORN, FRESH)[k % 3], 'shell', (0, 1, 0))
+        run(b, 'post', (-1.62 + 0.23 * k, 0.026, 0.84 + 0.10 * (k % 2)), (-1.50 + 0.25 * k, 0.026, 1.02 - 0.12 * (k % 2)), 0.09, 0.050, (WORN, GREY)[k % 2], 'shell', (0, 1, 0))
     # after hours: shelves of lit fungus out of the damp end, and at its foot
     for k in range(6):
         j, u = int(6 * r.random()), -1.45 + 1.9 * r.random()
-        put(b, 'y-shelf', place(u, 0.15 + 0.085 * j, 0.555, 25 * (r.random() - 0.5)) @ sized(0.055 + 0.055 * r.random()), ('lit-cyan', 'lit-violet', 'lit-cyan', 'lit-magenta')[k % 4], 'night')
+        put(b, 'y-shelf', place(u, 0.15 + 0.085 * j, 0.555, 25 * (r.random() - 0.5)) @ sized(0.055 + 0.055 * r.random()), 'lit-cyan', 'night')
     for k in range(3):
         put(b, 'y-shelf', place(-1.685, 0.17 + 0.11 * k, -0.40 + 0.21 * k, -90 + 20 * (r.random() - 0.5)) @ sized(0.05 + 0.05 * r.random()), 'lit-cyan', 'night')
     kit.mushrooms(b, ((-1.86, 0.30, 1.7), (-1.94, 0.16, 1.1), (1.86, 0.46, 1.3), (1.90, 0.32, 0.8)), 0.0, ('m', 'c', 'c', 'v'))
@@ -246,7 +246,7 @@ def timber_stack():
 @thing('y-shelf', 'lit-cyan')
 def _():
     """A bracket of fungus growing out of a face at z = 0, a metre out: a half round, thick at its root, its rim turned down."""
-    return loft([[(q * math.cos(a), y, q * math.sin(a) * 0.86 - 0.05) for a in np.linspace(0, math.pi, 8)] for q, y in ((0.10, -0.20), (1.0, -0.08), (0.92, 0.09), (0.30, 0.28))])
+    return loft([[(q * math.cos(a), y, q * math.sin(a) * 0.86 - 0.05) for a in np.linspace(0, math.pi, 6)] for q, y in ((0.10, -0.20), (1.0, -0.08), (0.92, 0.09), (0.30, 0.28))])
 
 
 def stock():
@@ -271,7 +271,7 @@ def fire():
             rod(b, p, q, w, M=T)
         put(b, 'y-ring', T @ rot('y', 60) @ shift(0, 1.265, 0.325) @ sized(0.042))
     put(b, 'y-hoop', shift(0, 0.52, 0) @ sized(0.238, 0.030, 0.238))
-    put(b, 'y-surface', shift(0, 1.262, 0) @ sized(0.285, 0.30, 0.285), 'stone-ash')
+    put(b, 'y-surface', shift(0, 1.262, 0) @ sized(0.285, 0.30, 0.285), 'stone-soot')
     for k in range(9):
         a = 2.4 * k
         put(b, 'y-spall', place(0.06 * k ** 0.6 * math.sin(a), 1.262 + 0.012 * (k % 3), 0.06 * k ** 0.6 * math.cos(a), 45 * k, 0.085), 'stone-soot')
@@ -294,7 +294,7 @@ def _():
 
 
 def banker():
-    """What a mason cuts at: a stump bound with iron, a pad of sacking, and on it a length of cornice, its moulding finished as far as the middle.
+    """What a mason cuts at: a stump bound with iron, a board, and on it a length of cornice, its moulding finished as far as the middle.
     The mason's own punch stands on it: its top stays at 0.915. He stands at the origin and looks along +z."""
     m = tkit.Model('banker')
     b = Lay(m, 'banker')
@@ -306,8 +306,7 @@ def banker():
     put(b, 'y-floor', c @ shift(0, 0.530, 0) @ sized(0.322, 0.10, 0.322), WORN)
     for y in (0.14, 0.44):
         put(b, 'y-hoop', c @ shift(0, y, 0) @ sized(0.352 if y < 0.3 else 0.342, 0.036, 0.352 if y < 0.3 else 0.342))
-        nails(b, [(0.05, y, 0.366 if y < 0.3 else 0.355), (0.10, y, 0.352 if y < 0.3 else 0.343)], 'z', 1.4, M=c)
-    board(b, (-0.32, 0.551, 0.61), (0.28, 0.551, 0.61), 0.44, 0.020, 'stone-leather')
+    board(b, (-0.32, 0.551, 0.61), (0.28, 0.551, 0.61), 0.44, 0.020, WORN)
     # the stone. In section (z, y) from its back up and over: finished to x = -0.01, stepped out with the point beyond
     done = [(0.36, 0.560), (0.695, 0.560), (0.695, 0.612), (0.720, 0.626), (0.724, 0.655), (0.742, 0.664), (0.768, 0.722), (0.822, 0.752), (0.822, 0.768), (0.852, 0.788), (0.860, 0.835), (0.856, 0.900), (0.846, 0.915), (0.36, 0.915)]
     rough_ = [(0.36, 0.560), (0.728, 0.560), (0.728, 0.600), (0.728, 0.640), (0.732, 0.655), (0.776, 0.656), (0.776, 0.700), (0.778, 0.750), (0.838, 0.752), (0.858, 0.760), (0.860, 0.835), (0.861, 0.900), (0.848, 0.915), (0.36, 0.915)]
@@ -318,13 +317,13 @@ def banker():
     for k in range(4):
         put(b, 'y-egg', shift(-0.316 + 0.080 * k, 0.6585, 0.752) @ rot('x', 38) @ sized(0.066, 0.098, 0.050))
     F = shift(0, 0, 0.8615)
-    lines(b, F, [((0.0, 0.785), (0.33, 0.785)), ((0.0, 0.845), (0.33, 0.845))], 0.004, 'stone-paint-red', proud=0.001)
+    lines(b, F, [((0.0, 0.785), (0.33, 0.785)), ((0.0, 0.845), (0.33, 0.845))], 0.004, 'stone-petal-red', proud=0.001)
     T = shift(0, 0.9155, 0) @ rot('x', -90)
-    lines(b, T, [((-0.35, -0.80), (0.33, -0.80)), ((0.0, -0.85), (0.0, -0.40))], 0.003, 'stone-paint-red', proud=0.001)
+    lines(b, T, [((-0.35, -0.80), (0.33, -0.80)), ((0.0, -0.85), (0.0, -0.40))], 0.003, 'stone-petal-red', proud=0.001)
     kit.chips(b, -0.05, 0.62, 0.22, 14, y=0.915, big=0.024, deep=0.12)
     put(b, 'y-claw', place(-0.30, 0.916, 0.46, -12))
     put(b, 'y-chisel', place(-0.31, 0.916, 0.405, 4) @ sized(1, 1, 1.3))
-    # round it: chips thickest where he works, dust under them, a pot of water with a brush, a mallet and a sledge put down
+    # round it: chips thickest where he works, a pot of water with a brush, a mallet and a sledge put down
     clear = lambda x, z: math.hypot(x + 0.02, z - 0.61) < 0.37
     kit.chips(b, 0.0, 0.66, 1.05, 120, big=0.055, clear=clear)
     kit.chips(b, 0.16, 0.99, 0.30, 34, big=0.075, clear=clear)
@@ -335,7 +334,7 @@ def banker():
     tool(b, 'sledge', shift(0.53, 0.0, 0.52) @ rot('z', 15) @ rot('y', 60), 0.72)
     # after hours: a lamp on a crooked pole over the stone, the line he follows, the next egg already lit
     P = [(-0.74, -0.1, 0.42), (-0.72, 1.20, 0.44), (-0.75, 2.02, 0.44), (-0.66, 2.30, 0.48), (-0.46, 2.38, 0.56), (-0.32, 2.31, 0.62)]
-    m.add(WORN, tkit.tube([tuple(p) for p in tkit.kit.spline(P, 2)], [0.034, 0.033, 0.032, 0.031, 0.030, 0.029, 0.027, 0.024, 0.021, 0.018, 0.014], 6), 'night')
+    m.add(WORN, tkit.tube([tuple(p) for p in tkit.kit.spline(P, 2)], [0.034, 0.033, 0.032, 0.031, 0.030, 0.029, 0.027, 0.024, 0.021, 0.018, 0.014], 5), 'night')
     fronts.lantern(m, shift(-0.33, 2.27, 0.62), 'night', 143.0, size=1.0, kind=1)
     lines(b, F, [((0.0, 0.785), (0.33, 0.785)), ((0.0, 0.845), (0.33, 0.845))], 0.0055, 'lit-cyan', 'night', 0.003)
     for k in range(2):

@@ -90,7 +90,8 @@ forecourt alone, so the boards and the other three districts keep the plain ones
 | `ground.py` | The paths' stones, grass and flowers, bushes, roots and what trees let fall, the keeper's small things and the nests, and `shaded()`: the earth again in small cells under a thing, to carry the shade of its foot. |
 | `yard*.py` | The builders' yard: crane, scaffold, lodge, cart, board, stock, banker. |
 | `backs*.py` | Behind the taverns and in the field: washing, packing, well, hen house, back wall, beds, barn, harvest, vines. |
-| `kit.py` | What they share: a climber for any wall, garlands, candles, moss, rings of lit mushrooms. |
+| `kit.py` | What they share: a climber for any wall, garlands, candles, moss, rings of lit mushrooms, and `thin()`: a shape in fewer triangles. |
+| `thrift.py` | What is done to all of it before it is packed: vertices and 4x4s on a grid the eye cannot see, fewer triangles where that saves bytes or many of them, a tree's leaves in the order of where they are. |
 
 `TOWN_WEST=crane,lodge` builds only those of `own()`, and of the plan only the wall and the ground; `TOWN_PLAN=fold,row-west` adds others of the plan. It is a look at a few things in a minute, never what the site loads.
 

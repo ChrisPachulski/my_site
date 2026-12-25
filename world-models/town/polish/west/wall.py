@@ -7,15 +7,13 @@ import bpy  # noqa: F401
 import numpy as np
 
 import civic
-import detail
 import flora
 import parts
 import props
 import tkit
 from polish import fronts, market, trades, walls
 from polish.square import bucket, jug, lay, made, size
-from polish.square import basket as withy_basket
-from polish.west.kit import candles, climb, garland, glow_ring, moss, thin
+from polish.west.kit import candles, climb, garland, glow_ring, lion, moss, whole
 from tkit import TAU, ball, block, geo, join, lathe, move, place, prism, rot, scatter, shift, tube, turn
 
 STONE, WOOD, DARK, WORN, GREY, IRON, ROPE = 'stone-travertine', 'stone-timber', 'stone-timber-dark', 'stone-wood-worn', 'stone-wood-grey', 'stone-iron', 'stone-rope'
@@ -168,7 +166,8 @@ def tower(k=0):
     m.add(paint, tkit.merge(leaf))
     m.add(IRON, tkit.merge([walls.strap(half * 0.9).xf(G @ shift(s * (half - 0.01), 0.12 + y, 0.077) @ np.diag([-s, 1.0, 1.0, 1.0])) for s in (-1, 1) for y in (0.36, 1.66)]))
     lay(m, IRON, walls.nail(0.017, 0.014), [G @ shift(s * x, 0.12 + y, 0.078) for s in (-1, 1) for y in (0.10, 0.94, 1.30) for x in (0.10, 0.24, 0.38, 0.49)])
-    lay(m, 'stone-bronze', made('west-lion', lambda: thin(detail.lion(), 600)), [G @ shift(s * 0.28, 1.36, 0.076) @ size(0.34) for s in (-1, 1)])
+    boss = made('west-boss', lambda: turn(lathe([(0.078, 0), (0.074, 0.012), (0.052, 0.010), (0.046, 0.022), (0.022, 0.034), (0, 0.036)], 14), 'x', 90))
+    lay(m, 'stone-bronze', boss, [G @ shift(s * 0.28, 1.36, 0.076) for s in (-1, 1)])
     lay(m, 'stone-bronze', made('west-ring', hung_ring, 0.060, 0.0095), [G @ shift(s * 0.28, 1.335, 0.135) for s in (-1, 1)])
     m.add(IRON, geo(join(block(0.03, 0.115, 0.84, 0.985, 0.078, 0.090, bevel=0.004), tube([(0.07, 0.945, 0.095), (0.07, 0.90, 0.095)], 0.009, 5))).xf(G))
     # its number, cut in a bronze plate over the hood: a stroke more for each
@@ -177,53 +176,45 @@ def tower(k=0):
     lay(m, 'stone-bronze', made('west-plate', block, -0.245, 0.245, -0.135, 0.135, 0.04, 0.064, 0.008), [M])
     lay(m, 'stone-soot', made('west-stroke', block, -0.013, 0.013, -0.085, 0.085, 0.062, 0.067, 0.0), [M @ shift(0.066 * (j - k / 2), 0, 0) for j in range(k + 1)], 'day')
     lay(m, 'lit-cyan', made('west-stroke', block, -0.013, 0.013, -0.085, 0.085, 0.062, 0.067, 0.0), [M @ shift(0.066 * (j - k / 2), 0, 0) for j in range(k + 1)], 'night')
-    fronts.bracket_lantern(m, shift(0, 0, d), 0.38, 3.05, 'night', out=0.85, watts=143.0)
+    arm = tkit.Model('west-arm')                                  # the same bracket on all four: fronts.py would give each its own
+    fronts._hung['west-arm'] = 0
+    fronts.bracket_lantern(arm, shift(0, 0, d), 0.38, 3.05, 'night', out=0.85, watts=143.0)
+    m.take(arm)
     # what stands by the door
     r = tkit.rng(('tower', k))
     if k in (0, 2):                                                # a bench for whoever is off watch, a jug on it
         B = place(1.52, 0, d + 0.30)
         lay(m, STONE, made('west-bench', lambda: join(prism([(-0.21, 0.37), (-0.21, 0.44), (-0.18, 0.465), (0.18, 0.465), (0.21, 0.44), (0.21, 0.37)], -0.72, 0.72, 'x'), *[block(x - 0.10, x + 0.10, -0.05, 0.38, -0.17, 0.17, bevel=0.02) for x in (-0.46, 0.46)])), [B])
         jug(m, B @ shift(0.42, 0.465, 0.02) @ rot('y', 200), 'stone-glaze-green' if k else 'stone-clay', 0.9)
-        m.add(cloth, geo(fronts_cloth(k)).xf(B @ shift(-0.22, 0.466, 0.0)))
     else:                                                          # a cask with a cup on it, and a broom
         cask(m, place(1.55, 0, d + 0.42, 30 * k))
         lay(m, WORN, made('west-broomstick', lambda: tube([(0, 0.34, 0), (0, 1.0, 0), (0, 1.55, 0)], [0.014, 0.013, 0.011], 8)), [shift(2.18, 0, d + 0.42) @ rot('x', -11)])
-        lay(m, 'stone-straw', made('west-broom', lambda: join(*[tube([(0, 0.40, 0), (0.05 * math.sin(a), 0.20, 0.03 * math.cos(a)), (0.10 * math.sin(a), 0.0, 0.055 * math.cos(a))], [0.012, 0.010, 0.006], 3) for a in np.linspace(0, TAU, 15)[:-1]], lathe([(0.02, 0.33), (0.034, 0.35), (0.034, 0.41), (0.02, 0.43)], 9))), [shift(2.18, 0, d + 0.42) @ rot('x', -11)])
-    # and in the post: a shield on the middle post, a cloak on its nail, a cup and dice on the bench, a horn
+        lay(m, 'stone-straw', made('west-broom', lambda: join(*[tube([(0, 0.40, 0), (0.05 * math.sin(a), 0.20, 0.03 * math.cos(a)), (0.10 * math.sin(a), 0.0, 0.055 * math.cos(a))], [0.019, 0.016, 0.009], 3) for a in np.linspace(0, TAU, 9)[:-1]], lathe([(0.02, 0.33), (0.034, 0.35), (0.034, 0.41), (0.02, 0.43)], 9))), [shift(2.18, 0, d + 0.42) @ rot('x', -11)])
+    # and in the post: a shield on the middle post, a cloak on its nail, a cup on the bench
     px, z1 = TOWER['w'] / 2 - 0.2, d - 0.2
     S = place(0, h + 1.36, z1 - 0.10, 180)
     face = lathe([(0, 0.105), (0.05, 0.100), (0.22, 0.072), (0.335, 0.022), (0.345, 0.0), (0, 0.0)], 30)
     m.add(paint, geo(turn(face, 'x', 90)).xf(S))
     m.add('stone-bronze', geo(join(turn(market.torus(0.342, 0.014, 30, 6), 'x', 90), move(turn(lathe([(0, 0), (0.095, 0), (0.090, 0.020), (0.060, 0.055), (0, 0.075)], 18), 'x', 90), 0, 0, 0.085))).xf(S))
     lay(m, 'stone-gold', made('west-ray', lambda: prism([(-0.028, 0.115), (0.028, 0.115), (0.010, 0.27), (0, 0.30), (-0.010, 0.27)], 0, 0.012, 'z')), [S @ rot('z', 45 * j) @ shift(0, 0, 0.082) @ rot('x', 15) for j in range(8)])
-    hung(m, cloth, place(px - 0.13, h + 1.78, 1.55, 270) @ size(1.0 + 0.08 * (-1) ** k, 0.94 + 0.05 * (k % 3), 1.0 + 0.1 * (k % 2)))
-    m.add('stone-horn', geo(join(tube([(0, 0, 0), (0.06, -0.10, 0.02), (0.05, -0.23, 0.05), (-0.04, -0.33, 0.07), (-0.16, -0.36, 0.07)], [0.012, 0.018, 0.027, 0.038, 0.050], 12))).xf(place(-px + 0.13, h + 1.75, 1.2, 90)))
-    m.add('stone-leather', tube([(-px + 0.12, h + 1.75, 1.2), (-px + 0.14, h + 1.92, 1.16), (-px + 0.15, h + 1.72, 1.02), (-px + 0.15, h + 1.42, 1.36)], 0.006, 4))
+    hung(m, cloth, place(px - 0.13, h + 1.72, 1.55, 270) @ size(0.92 + 0.08 * (-1) ** k, 0.94 + 0.05 * (k % 3), 1.0 + 0.1 * (k % 2)))
     lay(m, 'stone-copper', market.made('cup'), [shift(px - 0.62, h + 0.478, z1 - 0.34) @ size(0.95)])
-    lay(m, 'stone-horn', made('west-die', block, -0.011, 0.011, 0, 0.022, -0.011, 0.011, 0.003), [place(px - 0.90 + 0.06 * j, h + 0.478, z1 - 0.30 + 0.04 * (j % 2), 40 * j) for j in range(3)])
-    lay(m, 'stone-bread', market.made('wedge'), [place(px - 1.18, h + 0.478, z1 - 0.30, 30) @ size(0.8)])
-    fronts.lantern(m, place(px - 0.7, h + 2.28, z1 - 0.62, 20), 'night', 90.0, kind=k % 4)
-    if k % 2:                                                      # one watch has a stack of stones to throw, the other a basket of apples
+    fronts.lantern(m, place(px - 0.7, h + 2.28, z1 - 0.62, 20), 'night', 90.0, kind=2 * (k % 2))
+    if k % 2:                                                      # one watch has a stack of stones to throw, the other apples on the bench
         for j, (x, y, z) in enumerate(((0, 0, 0), (0.23, 0, 0.03), (0.10, 0, 0.21), (0.11, 0.17, 0.08))):
             lay(m, 'stone-tufa', made('west-shot', ball, 0.115, (0, 0.105, 0), 2), [shift(-px + 1.1 + x, h + 0.02 + y, z1 - 0.52 + z)])
     else:
-        withy_basket(m, shift(-px + 1.16, h + 0.02, z1 - 0.42), 0.17, 0.22)
-        lay(m, 'stone-fruit-red', market.made('pippin'), [shift(-px + 1.16 + 0.085 * math.sin(2.4 * j), h + 0.165 + 0.012 * (j % 3), z1 - 0.42 + 0.085 * math.cos(2.4 * j)) @ rot('x', 40 * j) for j in range(9)])
+        lay(m, 'stone-fruit-red', market.made('pippin'), [shift(px - 1.16 + 0.09 * j, h + 0.478, z1 - 0.30 + 0.04 * (j % 2)) @ rot('x', 40 * j) for j in range(4)])
     return m
-
-
-def fronts_cloth(k):
-    """A cloth left folded on a bench, a corner hanging."""
-    return market.sheet(lambda u, v: (-0.17 + 0.34 * u + 0.02 * math.sin(9 * v), 0.016 + 0.010 * math.sin(7 * u + 3 * v + k) - 0.22 * max(0.0, v - 0.72) / 0.28, -0.20 + 0.40 * min(v, 0.76) + 0.02 * max(0.0, v - 0.72)), 12, 14, 0.014)
 
 
 def cloak():
     """A cloak on a nail: gathered at its collar, heavy to its hem."""
-    return market.sheet(lambda u, v: ((2 * u - 1) * (0.05 + 0.20 * v ** 0.75), -0.98 * v - 0.05 * math.sin(math.pi * u) * v, 0.03 + (0.012 + 0.045 * v) * (1 + math.sin(u * 17 + 0.7 * math.sin(3 * v)))), 21, 6, 0.010)
+    return market.sheet(lambda u, v: ((2 * u - 1) * (0.075 + 0.10 * v ** 0.6), -0.98 * v - 0.05 * math.sin(math.pi * u) * v, 0.03 + (0.012 + 0.045 * v) * (1 + math.sin(u * 17 + 0.7 * math.sin(3 * v)))), 17, 4, 0.010)
 
 
 def hung(m, cloth, T):
-    lay(m, cloth, made('west-cloak', lambda: geo(cloak())), [T])
+    lay(m, cloth, made('west-cloak', lambda: whole(geo(cloak()))), [T])
 
 
 def cask(m, T):
@@ -246,30 +237,30 @@ def wall_stair(steps=26, tread=0.32, width=1.6, high=6.52, landing=2.0):
     worn = [made(('west-step', k), walls.dished, width + 0.012, rise + 0.02, tread + 0.05, dip) for k, dip in enumerate((0.030, 0.044, 0.022))]
     for k in range(steps):                                         # a step's own long side is x; here it lies across the stair
         lay(m, STONE, worn[k % 3], [place(tread * (k + 1) + 0.02, rise * k - 0.02, 0, 270)])
-    m.add(STONE, tkit.dice(block(long, long + landing, high - rise, high, -width / 2, width / 2 + 0.02, bevel=0.02), 1.0))
+    m.add(STONE, block(long, long + landing, high - rise, high, -width / 2, width / 2 + 0.02, bevel=0.02))
     slope = lambda x: rise * x / tread
     band = [(0.10, 0.06), (long + 0.02, slope(long) - 0.10), (long + landing, high - rise - 0.10), (long + landing, high - rise - 0.40), (long + 0.10, slope(long) - 0.42), (0.55, 0.06)]
-    m.add(STONE, prism(band, width / 2 - 0.12, width / 2 + 0.035, 'z', 0.012))
+    m.add(STONE, prism(band, width / 2 - 0.12, width / 2 + 0.035, 'z'))
     # under it, where a man can stand, a shut cupboard in a flat arch
     C = shift(long - 0.62, 0, width / 2 - 0.10)
-    m.add(STONE, tkit.merge([geo(v) for v in tkit.voussoirs(1.3, 1.95, 0.2, thick=0.30, n=9, proud=0.13, rise=0.30, bevel=0.012)] + [geo(block(s * 0.80 - 0.15, s * 0.80 + 0.15, -0.1, 1.95, -0.1, 0.12, bevel=0.016)) for s in (-1, 1)]).xf(C))
+    m.add(STONE, tkit.merge([geo(v) for v in tkit.voussoirs(1.3, 1.95, 0.2, thick=0.30, n=7, proud=0.13, rise=0.30, bevel=0)] + [geo(block(s * 0.80 - 0.15, s * 0.80 + 0.15, -0.1, 1.95, -0.1, 0.12, bevel=0.016)) for s in (-1, 1)]).xf(C))
     m.add('stone-paint-green', tkit.merge([walls.leaf_boards(0.645, 2.10).xf(C @ shift(s * 0.65, 0.04, 0.035) @ np.diag([-s, 1.0, 1.0, 1.0])) for s in (-1, 1)]))
-    m.add(IRON, tkit.merge([walls.strap(0.56).xf(C @ shift(s * 0.64, y, 0.070) @ np.diag([-s, 1.0, 1.0, 1.0])) for s in (-1, 1) for y in (0.42, 1.62)]))
+    m.add(IRON, geo(join(*[prism([(s * 0.63, y - 0.030), (s * 0.12, y - 0.020), (s * 0.07, y), (s * 0.12, y + 0.020), (s * 0.63, y + 0.030)], 0.068, 0.082, 'z') for s in (-1, 1) for y in (0.42, 1.62)])).xf(C))
     m.add(IRON, geo(join(block(-0.26, 0.26, 1.08, 1.13, 0.075, 0.095, bevel=0.004), block(-0.045, 0.045, 0.99, 1.09, 0.09, 0.125, bevel=0.008), tube([(0.028 * math.cos(a), 1.09 + 0.04 * math.sin(a), 0.108) for a in np.linspace(0, math.pi, 7)], 0.007, 5))).xf(C))      # a bar over both, and its padlock
     # a rope through rings on the wall side
     at = lambda x: (x, slope(x) + 1.12, -width / 2 + 0.10)
     xs = [0.5 + 1.50 * k for k in range(6)]
     pts = []
     for a, b in zip(xs, xs[1:]):
-        for t in np.linspace(0, 1, 7)[:-1]:
+        for t in np.linspace(0, 1, 5)[:-1]:
             x, y, z = at(a + (b - a) * t)
             pts.append((x, y - 0.42 * t * (1 - t), z + 0.03 * math.sin(math.pi * t)))
     pts += [at(xs[-1]), (xs[-1] + 0.05, at(xs[-1])[1] - 0.30, -width / 2 + 0.09)]
-    m.add(ROPE, tube([(xs[0] - 0.04, at(xs[0])[1] - 0.34, -width / 2 + 0.09), *pts], 0.020, 7))
+    m.add(ROPE, tube([(xs[0] - 0.04, at(xs[0])[1] - 0.34, -width / 2 + 0.09), *pts], 0.020, 5))
     lay(m, IRON, made('west-eye', lambda: join(turn(market.torus(0.036, 0.0085, 14, 5), 'x', 0), tube([(0, 0, -0.036), (0, 0, -0.13)], 0.010, 6))), [shift(*at(x)) for x in xs])
     # its first stone: a stump of a post with a worn ball
     lay(m, STONE, made('west-newel', lambda: join(block(-0.13, 0.13, -0.1, 0.78, -0.13, 0.13, bevel=0.022), block(-0.155, 0.155, 0.78, 0.84, -0.155, 0.155, bevel=0.014), ball(0.125, (0, 0.945, 0), 3))), [shift(-0.06, 0, width / 2 - 0.13)])
-    fronts.lantern(m, place(-0.06, 1.62, width / 2 - 0.13 + 0.16, 15), 'night', 143.0, size=0.9, kind=1)
+    fronts.lantern(m, place(-0.06, 1.62, width / 2 - 0.13 + 0.16, 15), 'night', 143.0, size=0.9, kind=2)
     m.add(IRON, tube([(-0.06, 1.05, width / 2 - 0.13), (-0.06, 1.58, width / 2 - 0.13), (-0.06, 1.70, width / 2 - 0.08), (-0.06, 1.68, width / 2 + 0.03)], [0.014, 0.013, 0.011, 0.009], 6))
     return m
 
@@ -301,12 +292,12 @@ def rail(runs):
     def upright():
         a, c = 0.052, 0.016
         ring = lambda q, y: [(q - c, y, q), (q, y, q - c), (q, y, -q + c), (q - c, y, -q), (-q + c, y, -q), (-q, y, -q + c), (-q, y, q - c), (-q + c, y, q)]
-        return join(tkit.loft([ring(a, -0.08), ring(a, 1.03), ring(a * 0.80, 1.055), ring(a * 0.80, 1.075), ring(a * 1.05, 1.09), ring(a * 1.05, 1.11), ring(a * 0.5, 1.15)]), *[move(turn(lathe([(0, 0), (0.012, 0), (0.010, 0.012), (0, 0.014)], 7), 'x', 90), 0, yy, 0.050) for yy in (0.95, 0.52)])
+        return join(tkit.loft([ring(a, -0.08), ring(a, 1.03), ring(a * 0.80, 1.055), ring(a * 0.80, 1.075), ring(a * 1.05, 1.09), ring(a * 1.05, 1.11), ring(a * 0.5, 1.15)]))
     lay(m, WOOD, made('west-upright', upright), posts)
-    lay(m, WORN, made('west-pole', lambda: tube([(0.0, 0.95, 0), (0.22, 0.956, 0.006), (0.5, 0.945, 0.012), (0.78, 0.952, 0.004), (1.0, 0.95, 0)], [0.036, 0.040, 0.035, 0.040, 0.036], 9)), bars)
+    lay(m, WORN, made('west-pole', lambda: tube([(0.0, 0.95, 0), (0.22, 0.956, 0.006), (0.5, 0.945, 0.012), (0.78, 0.952, 0.004), (1.0, 0.95, 0)], [0.036, 0.040, 0.035, 0.040, 0.036], 7)), bars)
     lay(m, ROPE, made('west-slack', lambda: tube([(t, 0.52 - 0.30 * t * (1 - t), 0) for t in np.linspace(0, 1, 7)], 0.0115, 5, caps=False)), ropes)
     for k, P in enumerate(lamps):
-        fronts.lantern(m, P @ shift(0, 1.36, 0.16), 'night', 0, size=0.62, kind=k % 4)
+        fronts.lantern(m, P @ shift(0, 1.36, 0.16), 'night', 0, size=0.62, kind=2)
     lay(m, IRON, made('west-crook', lambda: tube([(0, 1.10, 0), (0, 1.40, 0.02), (0, 1.46, 0.09), (0, 1.43, 0.16), (0, 1.375, 0.16)], [0.010, 0.009, 0.008, 0.007, 0.006], 6)), lamps, 'night')
     return m
 
@@ -362,7 +353,7 @@ def arch_u(run, i):
 def spring_(m, T):
     """A wall fountain: a lion's mask on a slab, a trough on two blocks, a cup on a chain. Its water is still: the tap is shut."""
     m.add('stone-marble', geo(join(prism([(-0.46, 0.70), (0.46, 0.70), (0.46, 1.62), (0.30, 1.86), (0.0, 1.95), (-0.30, 1.86), (-0.46, 1.62)], -0.02, 0.10, 'z', 0.016))).xf(T))
-    lay(m, 'stone-bronze', made('west-lion', lambda: thin(detail.lion(), 600)), [T @ shift(0, 1.36, 0.10) @ size(0.92)])
+    lay(m, 'stone-bronze', made('west-lion', lion), [T @ shift(0, 1.36, 0.10) @ size(0.92)])
     m.add('stone-bronze', geo(join(tube([(0, 1.30, 0.28), (0, 1.27, 0.40), (0, 1.22, 0.44)], [0.020, 0.018, 0.021], 9), tube([(0.05, 1.33, 0.34), (-0.05, 1.33, 0.34)], 0.008, 6))).xf(T))
     tub = tkit.carve(block(-0.78, 0.78, 0.22, 0.74, 0.02, 0.72, bevel=0.035), block(-0.66, 0.66, 0.36, 0.9, 0.13, 0.60, bevel=0.03))
     m.add(STONE, geo(flora.rough(tub, 0.012, 5.0, 3)).xf(T))
@@ -389,7 +380,7 @@ def shrine_(m, T, k):
     else:                                                          # a hen dove in bronze
         lay(m, 'stone-bronze', made('west-dove', lambda: join(ball(0.085, (0, 0.10, 0), 2, (0.8, 0.85, 1.35)), ball(0.045, (0, 0.215, 0.085), 2), tube([(0, 0.21, 0.125), (0, 0.20, 0.155)], [0.012, 0.003], 6), prism([(-0.10, 0.12), (-0.24, 0.10), (-0.25, 0.14), (-0.10, 0.17)], -0.05, 0.05, 'x', 0.006), tube([(0, 0.05, 0), (0, 0, 0)], 0.018, 6))), [T @ shift(0, 1.162, 0.16) @ rot('y', 28)])
     lay(m, ('stone-petal-red', 'stone-petal-white')[k % 2], walls.rose_head(), [T @ shift(x, 1.185, z) @ rot('x', 60) @ rot('y', 80 * j) @ size(0.060) for j, (x, z) in enumerate(((-0.24, 0.27), (-0.17, 0.30), (0.20, 0.29), (0.27, 0.24)))])
-    candles(m, T, [(-0.30, 1.16, 0.17, 0.12), (0.30, 1.16, 0.14, 0.17), (0.22, 1.16, 0.22, 0.08), (-0.22, 1.16, 0.13, 0.07)], 143.0)
+    candles(m, T, [(-0.30, 1.16, 0.17, 0.12), (0.30, 1.16, 0.14, 0.17), (0.22, 1.16, 0.22, 0.08), (-0.22, 1.16, 0.13, 0.07)], 143.0 if k % 2 == 0 else 0.0)
     garland(m, [T @ shift(0, 2.08, 0.25) @ size(0.5, 0.5, 0.7)], 3 + k, ('stone-cloth-violet', 'stone-cloth-red')[k % 2])
 
 
@@ -410,33 +401,31 @@ def dress():
     """What the wall's town side has that its bays have not in common."""
     m = tkit.Model('wall-dress')
     r = tkit.rng('wall-dress')
-    # what the wall is tied with, and where its rain comes out
-    anchor = made('west-anchor', lambda: join(tube([(0.17 * math.sin(t) * (1 if t < math.pi else 0.92), 0.30 * (t / math.pi - 1), 0.016) for t in np.linspace(0, TAU, 10)], [0.013, 0.019, 0.020, 0.019, 0.022, 0.022, 0.019, 0.020, 0.019, 0.013], 4), ball(0.034, (0, 0, 0.022), 1)))
+    # where its rain comes out
     spout = made('west-spout', lambda: join(prism([(0.0, -0.10), (0.42, -0.055), (0.46, -0.02), (0.45, 0.025), (0.0, 0.06)], -0.085, 0.085, 'x', 0.016), prism([(0.05, 0.05), (0.45, 0.015), (0.462, 0.035), (0.05, 0.075)], -0.035, 0.035, 'x')))
-    ties, spouts = [], []
+    spouts = []
     for run, n in (('w', 30), ('n', 19), ('s', 8)):
         for i in range(n + 1):
             u = arch_u(run, i - 0.5)
             if run == 'n' and u > 27 or run == 's' and u > -14 or run == 'w' and min(abs(u - 17), abs(u - 84)) < 3.4 or run == 'n' and abs(u + 30) < 3.4 or run == 's' and abs(u + 51.5) < 3.4 or run == 'n' and 7 < u < 19:
                 continue
-            (ties if i % 2 else spouts).append(wall_at(run, u) @ shift(0, 4.86 if i % 2 else 5.44, 0.02 if i % 2 else 0.0))
-    lay(m, IRON, anchor, ties)
+            if i % 2 == 0:
+                spouts.append(wall_at(run, u) @ shift(0, 5.44, 0))
     lay(m, STONE, spout, spouts)
     moss(m, [S @ shift(0.05 * r.gauss(0, 1), -0.16 - 0.30 * j - 0.1 * r.random(), 0.0) @ rot('x', 90) @ rot('y', 360 * r.random()) @ size(0.13 - 0.03 * j, 0.10, 0.22 - 0.04 * j) for S in spouts for j in range(2)])
     # stones that came down or were never moved, along the foot
-    rubble = [made(('west-rubble', k), lambda k=k: flora.rough(tkit.bev(block(-0.5, 0.5, -0.12, 0.88, -0.5, 0.5, bevel=0), 0.16), 0.15, 2.1, k + 1)) for k in range(2)]
-    at = [[], []]
+    rubble = made('west-rubble', lambda: flora.rough(tkit.bev(block(-0.5, 0.5, -0.12, 0.88, -0.5, 0.5, bevel=0), 0.16), 0.15, 2.1, 1))
+    at = []
     for run, a, b in (('w', -30, 148), ('n', -60, 6), ('s', -61, -26)):
         u = a
         while u < b:
-            u += 0.5 + 5.5 * r.random() ** 2
+            u += 0.8 + 8.0 * r.random() ** 2
             if run == 'w' and min(abs(u - 17), abs(u - 84)) < 3.6 or run == 'n' and (abs(u + 30) < 3.6 or -5.4 < u < 3.2) or run == 's' and abs(u + 51.5) < 3.6:
                 continue
             for _ in range(1 + int(2.4 * r.random())):
                 s = 0.12 + 0.30 * r.random() ** 2
-                at[int(2 * r.random())].append(wall_at(run, u + 0.5 * r.gauss(0, 1)) @ shift(0, -0.03, 0.14 + 0.30 * r.random()) @ rot('y', 15 * int(24 * r.random())) @ size(s * 1.3, s * 0.8, s))
-    for proto, ms in zip(rubble, at):
-        lay(m, 'stone-tufa', proto, ms)
+                at.append(wall_at(run, u + 0.5 * r.gauss(0, 1)) @ shift(0, -0.03, 0.14 + 0.30 * r.random()) @ rot('y', 15 * int(24 * r.random())) @ size(s * 1.3, s * 0.8, s))
+    lay(m, 'stone-tufa', rubble, at)
     # an arch here and there has something in it
     for run, i in SPRINGS:
         spring_(m, wall_at(run, arch_u(run, i)))
@@ -444,7 +433,7 @@ def dress():
         shrine_(m, wall_at(run, arch_u(run, i)), k)
     for k, (run, i, wide, high, bloom, lit) in enumerate((('w', 18, 2.4, 5.2, 'stone-petal-violet', 'lit-magenta'), ('w', 6, 2.2, 4.8, 'stone-petal-white', 'lit-cyan'), ('w', 27, 2.2, 5.0, None, None), ('n', 4, 2.4, 5.3, 'stone-petal-red', 'lit-magenta'), ('n', 1, 2.0, 4.4, None, None), ('s', 2, 2.3, 5.0, 'stone-petal-white', 'lit-violet'), ('w', 13, 1.8, 4.2, None, None))):
         T = wall_at(run, arch_u(run, i) + (0.8 if k % 2 else -0.7))
-        climb(m, None, wide, high, 'wall-%d' % k, 46, 0.28, bloom=bloom, night=lit, flat=T @ shift(0, 0, 0.04))
+        climb(m, None, wide, high, 'wall-%d' % k, 48, 0.245, bloom=bloom, night=lit, flat=T @ shift(0, 0, 0.04))
     wheel = made('west-wheel', cart_wheel)
     lay(m, GREY, wheel, [wall_at(run, arch_u(run, i) + du) @ shift(0, 0.49, 0.20) @ rot('x', -13) for run, i, du in WHEELS])
     lay(m, STONE, made('west-seat', lambda: join(prism([(0.02, 0.36), (0.02, 0.45), (0.40, 0.45), (0.44, 0.42), (0.44, 0.36)], -1.05, 1.05, 'x', 0.0), *[block(x - 0.12, x + 0.12, -0.08, 0.37, 0.02, 0.36, bevel=0.02) for x in (-0.75, 0.75)])), [wall_at(run, arch_u(run, i)) for run, i in SEATS])
@@ -454,7 +443,6 @@ def dress():
     lay(m, 'stone-tufa', shot, [gap(run, k) @ shift(x, y, z) for run, k in (('w', 12), ('w', 33), ('w', 58), ('n', 11), ('n', 27), ('s', 8), ('w', 77)) for x, y, z in ((-0.24, 0, 0), (0, 0, 0.02), (0.24, 0, 0), (-0.12, 0.19, 0), (0.12, 0.19, 0.01), (0, 0.38, 0))])
     for run, k in (('w', 9), ('w', 41), ('n', 16), ('s', 13)):
         jug(m, gap(run, k) @ shift(0.18, 0, 0.02) @ rot('y', 60 * k), ('stone-clay', 'stone-glaze-green')[k % 2], 1.0)
-        lay(m, 'stone-bread', made('west-crust', lambda: flora.rough(ball(0.075, (0, 0.045, 0), 2, (1.2, 0.62, 0.9)), 0.012, 22, 3)), [gap(run, k) @ shift(-0.14, 0, 0.0)])
     for run, k in (('w', 3), ('w', 17), ('w', 28), ('w', 37), ('w', 52), ('w', 64), ('w', 73), ('n', 9), ('n', 13), ('n', 22), ('s', 5), ('s', 11), ('s', 16)):
         candles(m, gap(run, k), [(-0.16, 0, 0.05, 0.16), (-0.05, 0, 0.0, 0.10), (0.07, 0, 0.07, 0.21)])
     moss(m, [gap(run, k + 0.5) @ shift(0.9 * (r.random() - 0.5), 0.80, 0.27) @ rot('x', 62) @ rot('y', 360 * r.random()) @ size(0.05 + 0.08 * r.random(), 0.05, 0.05 + 0.06 * r.random()) for run, n in (('w', 84), ('n', 40), ('s', 22)) for k in range(0, n, 4)])

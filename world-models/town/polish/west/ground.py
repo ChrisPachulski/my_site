@@ -12,7 +12,7 @@ import tkit
 from polish import beds, fronts, trades, walls
 from polish.square import basket, bucket, lay, leaves, made, size
 from polish.west import fold, wall
-from polish.west.kit import glow_ring, moss
+from polish.west.kit import glow_ring, moss, thin
 from tkit import TAU, ball, block, geo, join, lathe, place, rot, scatter, shift, tube
 
 GROUND = -0.03                                                     # the open earth's own height
@@ -57,9 +57,9 @@ def paths(ways):
     """The ways: big stones down the middle where feet fall, smaller ones filling in, gravel spilt from between them and grass that has come up at the edge."""
     m = tkit.Model('west-paths')
     r = tkit.rng('west-paths')
-    flags, grit, blades = [[], [], []], [], []
+    flags, grit, blades = [[], []], [], []
     for name, way in ways.items():
-        for k, (p, d) in enumerate(along(way, 0.80)):
+        for k, (p, d) in enumerate(along(way, 0.84)):
             side = np.array([-d[2], 0, d[0]])
             yaw = math.degrees(math.atan2(d[0], d[2]))
             lost = 0.5 + 0.5 * math.sin(p[0] * 0.33 + p[2] * 0.21)     # here and there a stretch has sunk or been carried off
@@ -68,16 +68,19 @@ def paths(ways):
                     continue
                 q = p + side * (lane + 0.10 * r.gauss(0, 1)) + d * 0.12 * r.gauss(0, 1)
                 s = big * (0.84 + 0.30 * r.random())
-                flags[int(3 * r.random())].append(place(q[0], -0.040 + 0.010 * r.random(), q[2], yaw + 90 * int(4 * r.random()) + 24 * (r.random() - 0.5)) @ rot('x', 2.2 * r.gauss(0, 1)) @ size(s, 1.0, s * (0.8 + 0.3 * r.random())))
-            for _ in range(1):
+                flags[int(2 * r.random())].append(place(q[0], -0.040 + 0.010 * r.random(), q[2], yaw + 90 * int(4 * r.random()) + 24 * (r.random() - 0.5)) @ rot('x', 2.2 * r.gauss(0, 1)) @ size(s, 1.0, s * (0.8 + 0.3 * r.random())))
+            for _ in range(k % 2):
                 q = p + side * 1.3 * r.gauss(0, 0.7) + d * 0.4 * r.gauss(0, 1)
                 grit.append(place(q[0], GROUND, q[2], 45 * int(8 * r.random())) @ size(0.024 + 0.045 * r.random() ** 2.0))
             for s in (-1, 1):
-                if r.random() < 0.34 + 0.3 * lost:
+                if r.random() < 0.16 + 0.2 * lost:
                     q = p + side * s * (1.05 + 0.30 * r.random())
                     blades.append(place(q[0], -0.047, q[2], 360 * r.random()) @ size(0.36 + 0.3 * r.random(), 0.12 + 0.20 * r.random(), 0.36 + 0.3 * r.random()))
+    for k, (p, d) in enumerate(q for way in ways.values() for q in along(way, 6.4)):      # after hours something shines beside it every few steps
+        s = 1.55 * (-1) ** k
+        glow_ring(m, p[0] - s * d[2], p[2] + s * d[0], 80 + k, 5, 0.34, GROUND)
     for k, at in enumerate(flags):
-        lay(m, 'stone-travertine', made(('west-flag', k), slab, k), at)
+        lay(m, 'stone-tufa', made(('west-flag', k), slab, k), at)
     lay(m, 'stone-tufa', made('west-grit', lambda: flora.rough(ball(1.0, (0, 0.35, 0), 1, (1.0, 0.7, 0.85)), 0.35, 1.7, 2)), grit)
     m.add('stone-blade-grass', scatter(flora.card(1.0), blades))
     return m
@@ -98,7 +101,6 @@ def wood(kind):
 
 # How each bush grows: its masses (x, y, z, half across, half high), its leaf, how many sprays, how tall and broad they are, and how much they climb.
 GROWN = {
-    'box': ([(0.0, 0.46, 0.0, 0.44, 0.40), (0.30, 0.36, 0.16, 0.34, 0.32), (-0.28, 0.40, 0.20, 0.36, 0.36), (-0.04, 0.34, -0.32, 0.36, 0.31)], 'stone-sprig-box', 170, 0.34, 0.95, 0.35),
     'rosemary': ([(0.0, 0.42, 0.0, 0.32, 0.42), (0.26, 0.34, -0.12, 0.26, 0.34), (-0.24, 0.30, 0.14, 0.27, 0.32), (0.05, 0.26, 0.30, 0.26, 0.26)], 'stone-sprig-olive', 150, 0.36, 0.70, 1.3),
     'rose': ([(0.0, 0.50, 0.0, 0.42, 0.34), (0.42, 0.42, 0.10, 0.36, 0.26), (-0.36, 0.46, -0.16, 0.38, 0.28), (0.02, 0.32, 0.40, 0.36, 0.26), (0.10, 0.76, -0.12, 0.30, 0.24)], 'stone-sprig-box', 160, 0.36, 0.95, 0.1),
 }
@@ -135,7 +137,7 @@ def bushes(m, spots, seed):
                 n = np.array([c * math.sin(a), u, c * math.cos(a)])
                 (blue if kind == 'rosemary' else bloom).append(M @ flora.outward((bx + n[0] * q * 1.12, by + n[1] * h * 1.12, bz + n[2] * q * 1.12), n, (0.030 if kind == 'rosemary' else 0.085) * (0.8 + 0.5 * r.random()), TAU * r.random()))
     for kind, at in laid.items():
-        sprays, leaf = bush(kind)
+        sprays, leaf = bush('rose' if kind == 'box' else kind)      # a box is the rose's own bush with nothing in flower
         lay(m, leaf, sprays, at)
         lay(m, 'stone-bark', made('west-wood', wood, 0), at)
     if blue:
@@ -147,8 +149,8 @@ def bushes(m, spots, seed):
 
 def clump(kind):
     """(stalks, heads, eyes, buds) of seven flowers as they come up together, half a metre across."""
-    r = tkit.rng('west-clump')                                     # all grow alike: one set of stalks, eyes and buds does for the four
-    one = beds.flower(*((7, 0.032, 0.038, 0.25), (8, 0.036, 0, 0.25), (5, 0.026, 0.036, 0.25), (6, 0.032, 0, 0.25))[kind])
+    r = tkit.rng('west-clump')                                     # all grow alike: one set of stalks, eyes and buds does for the three
+    one = beds.flower(*((7, 0.032, 0.038, 0.25), (8, 0.036, 0, 0.25), (6, 0.032, 0, 0.25))[kind])
     bud = geo(lathe([(0, 0.0), (0.010, 0.010), (0.013, 0.028), (0, 0.055)], 5)).xf(shift(0.008, float(one[1].V[:, 1].min()), 0))
     at = []
     for k in range(7):
@@ -160,7 +162,7 @@ def clump(kind):
 def meadow(m, r, taken, away):
     """Grass in drifts, tall and short, and flowers among it that shut after hours."""
     blades, tries = [], 0
-    while len(blades) < 340 and tries < 60000:
+    while len(blades) < 300 and tries < 60000:
         tries += 1
         x, z = r.uniform(-61, 27), r.uniform(-32.5, 150)
         sown = -4.2 <= z <= 79                                     # detail.py has sown there too
@@ -180,7 +182,6 @@ def meadow(m, r, taken, away):
     m.add('stone-blade-grass', scatter(flora.card(1.0), blades))
     kinds = (('stone-petal-red', ((-50.5, 33.0), (-41, 94), (-33.6, 109), (-52.5, -18), (-24.5, -10.5), (-45, 131), (-33, 38.0), (-52, 2)), 1.9),
              ('stone-petal-white', ((-43.5, 30.5), (-55.6, 80.5), (-39, 126), (-30.5, -14), (18.5, -20.5), (-55, 45), (-42, -10), (-39.5, 107)), 1.7),
-             ('stone-petal-violet', ((-54, 35.5), (-34.5, 92), (-49, 134.5), (-37, -12), (23.5, -22), (-31, 17), (-57.6, 120)), 1.5),
              ('stone-petal-gold', ((-47, 34.4), (-37.6, 111), (-54.8, 95.4), (-20, -24.6), (-33.5, 5), (-40.5, 142)), 1.7))
     for kind, (petal, spots, wide) in enumerate(kinds):
         at = []
@@ -190,7 +191,7 @@ def meadow(m, r, taken, away):
                 px, pz = x + 1.4 * d * math.sin(a), z + 0.8 * d * math.cos(a)
                 if not taken(px, pz) and away(px, pz) > 1.1:
                     at.append(place(px, -0.03, pz, 360 * r.random()) @ size(0.8 + 0.6 * r.random()))
-        stalk, _, eye, bud = (made(('west-clump', k), lambda k=k: clump(0)[k]) for k in range(4))
+        stalk, _, eye, bud = (made(('west-clump', k), lambda k=k: thin(clump(0)[k], 84) if k == 0 else clump(0)[k]) for k in range(4))
         head = made(('west-heads', kind), lambda: clump(kind)[1])
         lay(m, 'stone-leaf-box', stalk, at)
         lay(m, petal, head, at, 'day')
@@ -250,7 +251,7 @@ def litter(m, r):
 
 # -- shade where things stand
 
-def shaded(spots, step=0.52):
+def shaded(spots, step=0.68):
     """The earth again round a thing, in cells small enough to carry the shade of its foot: spots of (x, z, half across, half deep, yaw). It lies on the open
     earth, a hair over it, and is drawn as that is, so nothing of it shows but the shade."""
     m = tkit.Model('west-shade')
@@ -328,6 +329,5 @@ def small(flock, basket_at=(-42.95, 18.75), stool_at=(-40.95, 16.55, 25), perch=
             q = 0.083 * math.sqrt(max(0.05, 1 - ((y - 0.092) / 0.115) ** 2))
             dots.append(E @ rot('y', math.degrees(a)) @ shift(0, y, q - 0.001) @ rot('x', 90 - 60 * (y - 0.09) / 0.1) @ size(0.7 + 0.5 * (k % 3) / 2))
         lay(m, 'lit-cyan' if mat.endswith('blue') else 'stone-gold', spot, dots, 'night')
-    m.light((basket_at[0], 0.55, basket_at[1] + 0.1), 'lit-wisp', 60.0, 0.1, 'night')
     m.light((-42.7, 1.9, 16.3), 'lit-wisp', 90.0, 0.2, 'night')    # what the lamp in the keeper's crook throws, from over their shoulder
     return m
