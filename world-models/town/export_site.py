@@ -21,11 +21,12 @@
 #                             _X, _Y and _Z are its matrix's columns; extras says { part, group }
 #   node fig-<id>             one of the cast, every vertex in its bone's bind frame; extras has the bones, the pose
 #                             and where it stands. Its primitives' extras say how each is painted: { ramp, finish }
-#   the scene's extras        { lamps }
+#   the scene's extras        { lamps, planes }
 # STEPS: an index list is stored as the steps from each number to the next, zigzag (0, -1, 1, -2 ... as 0, 1, 2,
 # 3 ...), modulo 65536. It is what gzip packs best, a third of the plain list; src/world/village/batch.js
 # (unstep) turns it back. A figure's vertices are stored the same way, each as its steps from the one before, in units of its
-# primitive's grain (its normals in units of twist); src/world/village/figures.js (unpack) turns those back. Another viewer shows these files as scrambled triangles.
+# primitive's grain (its normals in units of twist); src/world/village/figures.js (unpack) turns those back. What stands still is stored so too, and
+# every list of it column by column, byte by byte (planes()); unstep turns that back as well, where the scene's extras say planes. Another viewer shows these files as scrambled triangles.
 # COLOR_0 is four bytes: the crevice shade, how much of the sky the spot sees, the piece's own tone
 # (128 is none; for a figure its place on its ramp of colours), and for a figure the bone, for timber which way its grain runs (64 x, 128 y, 192 z). Positions are 16 bit, normals 8 (KHR_mesh_quantization).
 import hashlib

@@ -952,12 +952,15 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - `town-shell.glb`, `town-day.glb`, `town-night.glb`, from `world-models/town/export_site.py`: masonry, trees and the ground, which never change, and each
   register's dressing, lamps and occupants, all at the storyboard's level of detail. The figures are sculpted (`people.py`, `heads.py`, `companions.py`, on `sculpt.py`), and
   `export_site.py -- --cast` makes them again alone, leaving the rest of the file as it was. A visitor fetches the shell and the register on screen; the other register's file comes when it is first built.
+  What stands in the forecourt is made by `world-models/town/polish/`, one file per kind of thing (the shop fronts, the walls, the market, the trades,
+  the fountain and jars, the figures, the Workshop's outside, the library's porch, the beds), which take the shared kit's place there and nowhere else.
 - `<id>-shell.glb`, `<id>-day.glb`, `<id>-night.glb`: the same for each other district, by the same script's `--district <id>`.
 - `backdrop.glb`, from `world-models/village/arch/backdrop.py`: the near hills, and the plain walls, houses and aqueduct that stand until the districts are in. The hills stay within 300 m of the
   piazza: the mountains stand past them (`distance.js`), and past those the room's stars.
 
 The format is at the top of `export_site.py`. In short: a piece laid three times or more is in the file once with a list of where it stands;
-positions are 16 bit and normals 8; an index list is stored as steps, which gzip packs to a third, so another viewer shows these files
+positions are 16 bit and normals 8; an index list is stored as steps, which gzip packs to a third, and in a file whose scene says `planes` every list
+is stored column by column, points and normals as steps too, a quarter less again: `batch.js` `unstep()` turns it all back, and another viewer shows these files
 scrambled. `COLOR_0` holds the crevice shade, how much sky the spot sees, the piece's own tone, and a fourth number: a figure's bone, the way a board's grain runs, or
 which corner of which card a leaf is.
 A build gzips them beside the room's (`vite.config.js`), and the head guess does not preload them.
@@ -966,10 +969,10 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
 - `node scripts/check-village.mjs`: both registers, 99 checks each: what a page load asks for, the walk out by keys and back,
   what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving;
   how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
-- `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
+- `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's, `--forecourt` for every place of the forecourt from arm's reach) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
 - `tests/unit/village-east.test.mjs`: that each of the east's posts has its thing or figure, and that the built files hold everybody, in node.
-- `tests/unit/village-bundle.test.mjs`: that a bundle holds every triangle once, that a frame draws what is in the view and nothing behind a house, and that every finish has a program, in node.
+- `tests/unit/village-bundle.test.mjs`: that a bundle holds every triangle once, that a frame draws what is in the view and nothing behind a house, that every finish has a program, and that a list stored in columns and steps comes back as it was, in node.
 - `tests/unit/village.test.mjs`: the ground and the companion, that the models' figures stand where the plan has them, and that every figure and thing has a post, in node.
 
 Measured on the dev server, 2026-12-23, at 2576 x 1079, from `look-back`: 108 draw calls and 638,884 triangles by day, 98 and
