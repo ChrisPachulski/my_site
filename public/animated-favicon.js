@@ -24,7 +24,8 @@
   var canvas = document.createElement('canvas');
   canvas.width = SIZE;
   canvas.height = SIZE;
-  var ctx = canvas.getContext('2d');
+  // Kept in memory, not on the graphics card: every frame is read back, and a read back from the card waits for whatever it is drawing.
+  var ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return;
 
   var link = document.querySelector('link[rel~="icon"]');
