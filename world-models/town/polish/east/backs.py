@@ -253,7 +253,6 @@ def backs():
     m = tkit.Model('east-backs')
     pipes(m, (37.45, 50.55, 52.25, 64.55, 65.85, 78.55))
     # the smithy
-    tools(m, 46.6)
     board(m, 48.35, 1.72, 'hammer')
     climber(m, 49.55, 1.15, 3.5, 95, walls.VINE, 'stone-leaf-box', 'fig', grow=0.24)
     vents(m, [(44.6, 1.95)])

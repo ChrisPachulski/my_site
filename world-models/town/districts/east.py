@@ -24,7 +24,7 @@ def channel_light():
 def low_walls():
     """civic.py's low walls under the arches, their stones merged: laid, each had one shade for the whole of it, and its foot in the ground made that black."""
     m = civic.arch_walls()
-    m.parts['shell', 'stone-tufa'] = [tkit.geo(tkit.dice(tkit.block(-2.25, 2.25, -0.02, 1.05, -0.24, 0.24, bevel=0), 1.5)).xf(tkit.shift(-93 + 6.2 * (i + 0.5), 0, 0)) for i in range(30)]
+    m.parts['shell', 'stone-tufa'] = [tkit.geo(tkit.dice(tkit.block(-2.25, 2.25, -0.02, 1.05, -0.24, 0.24, bevel=0), 2.3)).xf(tkit.shift(-93 + 6.2 * (i + 0.5), 0, 0)) for i in range(30)]
     return m
 
 

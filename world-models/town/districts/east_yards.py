@@ -97,7 +97,7 @@ def climbers():
         for k in range(3):
             pts = [(wide * (0.42 + 0.06 * k) + (k - 1) * wide * 0.34 * (j / 7) ** 0.7 + 0.13 * math.sin(6.0 * j / 7 + 1.7 * k) * (j > 0), high * j / 7 * (0.70 + 0.14 * k), foot - 0.03 * j if j < 2 else 0.035) for j in range(8)]      # out of the ground before the wall's foot, apart as they climb
             stems.append(pts)
-            m.add('stone-bark', geo(tube(pts, [0.030 * (1 - 0.86 * i / 7) for i in range(8)], 4, caps=False)).xf(F))
+            m.add('stone-bark', geo(tube(pts, [0.030 * (1 - 0.86 * i / 7) for i in range(8)], 3, caps=False)).xf(F))
         mats = []
         for _ in range(count):
             pts = stems[int(r.random() * 3)]

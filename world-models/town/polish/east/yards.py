@@ -430,12 +430,12 @@ def faggot(k):
     """A bundle of brushwood a metre and a quarter long along +x: crooked rods, thin ends out. One shape, as a bundle is laid whole."""
     r = tkit.rng(('faggot', k))
     out = []
-    for i in range(17):
-        a, d = 2.4 * i, 0.040 * math.sqrt(i)
+    for i in range(13):
+        a, d = 2.4 * i, 0.046 * math.sqrt(i)
         y, z, t = d * math.sin(a), d * math.cos(a), 0.62 + 0.10 * (r.random() - 0.5)
         b = [0.020 * (r.random() - 0.5) for _ in range(4)]
         s = r.choice((-1, 1))
-        q = 0.011 + 0.008 * r.random()
+        q = 0.014 + 0.008 * r.random()
         out.append(tube([(-t * s, y * 1.18 + b[0], z * 1.18 + b[1]), (0.05 * s, y, z + b[3]), (t * s * 1.04, y * 1.35 + b[1], z * 1.35 + b[2])], [q, q * 0.9, q * 0.35], 4))
     return geo(join(*out))
 

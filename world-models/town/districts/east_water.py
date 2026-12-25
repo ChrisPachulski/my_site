@@ -152,7 +152,6 @@ def left_there(m, W, T0, T1):
     """What those who draw water have left: jars by the trough and one on its lip, a bucket on its rope, a cup on a chain, and on the ledge behind what was given for the water."""
     square.set_jar(m, 'hydria', 1.52, T1 - 0.055, 0.558, 1.08, 200, mat='stone-clay')
     square.set_jar(m, 'hydria', 2.82, T1 + 0.25, -0.038, 1.2, 100, mat='stone-glaze-honey')
-    square.set_jar(m, 'oil', 3.24, T1 + 0.30, -0.012, 0.80, 10, lean=(0, 6), mat='stone-clay')
     square.bucket(m, place(0.62, 0.0, T1 + 0.27, 25))
     lay, size, made = square.lay, square.size, square.made
     # the cup: bronze, on a chain from a ring in the wall

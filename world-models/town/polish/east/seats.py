@@ -72,7 +72,6 @@ def left_behind(m):
         lay(m, stuff, g, Ms)
     # a jug and cups, half drunk; nuts and their shells; a play on a roll; a basket that held a supper; a fan; a cloak
     P = at_row(12, 1, 0.42)
-    square.jug(m, P @ shift(-0.42, 0, 0.05) @ rot('y', 200), 'stone-glaze-green', 1.0)
     lay(m, 'stone-glaze-red', market.made('cup'), [P @ shift(-0.20, 0, 0.12), P @ shift(-0.24, 0.036, -0.10) @ rot('z', 82), at_row(-31, 2, 0.32, 0.50), at_row(58, 1, 0.20, 0.10)])
     lay(m, 'stone-glaze-honey', market.made('bowl'), [at_row(-34, 0, 0.36, 0.42), at_row(20, 2, 0.40, 0.0)])
     nut = made('nut', lambda: geo(ball(1.0, (0, 0, 0), 1, (0.85, 1.0, 0.85))))

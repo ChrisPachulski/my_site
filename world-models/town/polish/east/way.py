@@ -45,7 +45,7 @@ def stone(cell, high):
             f = min(0.32, 0.055 / max(math.hypot(c - a, d - b), 1e-6))
             ring.append((a + (c - a) * f, b + (d - b) * f))
     level = lambda k, y: [(x + (a - x) * k, worn(x + (a - x) * k, z + (b - z) * k, y), z + (b - z) * k) for a, b in ring]      # noqa: E731
-    return detail.seen(geo(loft([level(1.0, high - 0.040), level(0.965, high - 0.005), level(0.68, high + 0.002)])), lambda P: P[:, :, 1].max(axis=1) > high - 0.030)
+    return detail.seen(geo(loft([level(1.0, high - 0.034), level(0.955, high)])), lambda P: P[:, :, 1].max(axis=1) > high - 0.030)
 
 
 @cache
