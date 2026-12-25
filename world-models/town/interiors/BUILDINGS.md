@@ -1,6 +1,6 @@
 # The town's buildings and their insides
 
-A plan for whoever builds the next room (`README.md` beside this is how). The smithy stands; everything else here is a list.
+A plan for whoever builds the next room (`README.md` beside this is how). The smithy, the tavern and the assay room stand; everything else here is a list.
 What it serves, in the owner's words: "Every building needs to be explorable as well". A room is there to be fun to walk into and to lead to something
 he wrote or built. By day the town is Roman (Office hours), at night it belongs to dragons and animal folk (After hours).
 
@@ -33,8 +33,8 @@ The ids differ between files: `schola` in `layout.py` is `library` in `plan.js`,
 | Building | Where, size, faces | Way in today | The door | Room | Leads to |
 |---|---|---|---|---|---|
 | Smithy `smithy` | [32.6, 44], 14 x 12, west | two leaves in the arch; a shut door behind the forge | the arch, z 44, 3.4 wide | 11.2 x 9.3, stands | `recask`, `a-rosetta-in-reverse` |
-| Tavern, in `row-west` | [-32.6, 56.2], 37 x 12, east; six bays | six shop arches with counters | bay 4, z 46.95, 3.0 wide | 7.6 x 7.5 | `grandline`, `every-card-owned` |
-| Assay room, in `row-west` | the same house, south end | shop arch with counter | bay 0, z 71.62, 3.0 wide | 6.7 x 7 | `research-loop`, `autonomous-research-loop` |
+| Tavern, in `row-west` | [-32.6, 56.2], 37 x 12, east; six bays | two leaves in the arch | bay 4, z 46.95, 3.0 wide | 7.6 x 7.5, stands | `grandline`, `every-card-owned` |
+| Assay room, in `row-west` | the same house, south end | two leaves in the arch | bay 0, z 71.62, 3.0 wide | 6.7 x 7, stands | `research-loop`, `autonomous-research-loop` |
 | Counting house `counting` | [32.6, 58.4], 13.2 x 12, west | shop arch between two barred windows | the arch, z 58.4, 3.2 wide | 7.8 x 7 | `mortgage-ops`, `math-correctness-first-mortgage-ops` |
 | Bakery `bakery` | [32.6, 72.2], 13.6 x 12, west | two shop arches, a shut door between | the south arch, z 76.73, 3.0 wide | 7.8 x 7 | no project; `improve-while-i-sleep` |
 | Library `schola` | [-16, 87.6], 21.2 x 14, north | a walkable porch, then one arch | that arch, x -16, 2.4 wide | 12 x 9, 7 high | `x-bookmarks`, `unprovable-competence` |
@@ -43,7 +43,8 @@ The ids differ between files: `schola` in `layout.py` is `library` in `plan.js`,
 **Smithy.** Light: the hearth. From the door: the fire under its hood, the anvil before it. To do: work the bellows (after hours, wake the drake that blows the fire); strike the iron;
 pour the bronze, and the mould opens on a copy of the marble arm beside it; weigh that copy against the original, and the beam comes to rest level. Outside, the forge already opens `the-gate-wins` and the apprentice `infeasible-was-the-ai-giving-up`.
 
-**Tavern.** The way line ends at its players' feet.
+**Tavern.** The way line ends at its players' feet. As built: the near hand is lifted from its rack a card at a time; the deck is a board of fifty places on the north wall, forty-seven
+of them filled; a cabinet of thirty-two cards, all with their backs to the room, is turned over with a crank and then opens the post; and there is hot wine to ladle.
 - Light: one bronze lamp hung low over the table. From the door: a round table laid for two, a game half played.
 - To do: walk round the table, and each hand shows its faces only from its own seat; lift a card, and the ones that may be played rise with it; at the deck rack add
   cards one by one, and the lamp over it lights at exactly 50 and goes out at 51.
@@ -51,7 +52,7 @@ pour the bronze, and the mould opens on a copy of the marble arm beside it; weig
 - In the way: the tavern table is 2.5 m from the front with a player at each end and a watcher. The door is reached past the northern player. An amphora stands each
   side, at z 44.52 and 50.69. By day awning poles at x -24.33.
 
-**Assay room.** The row's other four arches stay shops: counters to look at, nothing behind. A room for each would be the same room four times.
+**Assay room.** As built: the wheel's seventh lamp fails the first time and all ten hold the second; the cup is poured again behind the far screen, whose blind then goes up; the ledger opens the post; the furnace opens. The row's other four arches stay shops: counters to look at, nothing behind. A room for each would be the same room four times.
 - Light: a shaft from high in the back wall on to the scales (from a lamp at night). From the door: one gold cup under three screens, a judge's stool behind each.
 - To do: turn the touchstone wheel, and ten lamps light one by one but go out together if one fails; go behind a screen and pour the cup again without seeing the first,
   then slide the screen away to compare; open the ledger, which still says "unreviewed" when all ten are lit.
@@ -211,7 +212,7 @@ Nearest the way out of the Workshop and strongest link first. "Way" is the short
 | | Building | Way | Why here |
 |---|---|---|---|
 | 0 | Smithy | 27 m | stands; it settled how a door is cut and a room is fetched |
-| 1 | Tavern | 30 m | on the line's first branch, a game anybody can play, the project's own table outside |
+| 1 | Tavern | 30 m | stands; on the line's first branch, a game anybody can play, the project's own table outside |
 | 2 | Shrine | 57 m | room, doors and floor are there already: the most for the least work, and it tests a raised floor |
 | 3 | Counting house | none | on the line's third branch; after the shrine because five things must move first |
 | 4 | Library | 48 m | the line leads to it; the biggest room, so wait until three are proven |
@@ -219,7 +220,7 @@ Nearest the way out of the Workshop and strongest link first. "Way" is the short
 | 6 | Odeon | 48 m | the strongest link of all (the app is on the App Store) but the only one that needs a new building |
 | 7 | Post | 115 m | a node at its door; the tall shaft is a new shape, and the prize at the end of the street |
 | 8 | East tenement | 82 m | Evergreen; fills the street between domus and post |
-| 9 | Assay room | 46 m | the tenth and last project; the same shell as the tavern |
+| 9 | Assay room | 46 m | stands; the tenth and last project, the same shell as the tavern |
 | 10 | Bakery | 50 m | close and easy, but a post without a project page |
 | 11 | Gate house | 112 m | the best fit of building and post at the gate |
 | 12 | Gate's east tower | 120 m | next door; its shell serves the west tower too |

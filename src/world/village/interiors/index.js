@@ -23,6 +23,7 @@ const PASS = 0.45;                                                    // open th
 const CLOSE = 15;                                                     // from this far off it is shut again behind them
 const SEEN = 34;                                                      // from further off the room behind an open door is not drawn
 
+const wideOf = ({ wide }, k) => (wide ? (wide[k] * Math.PI) / 180 : WIDE);
 const alongOf = ({ out }) => (out[0] ? 2 : 0);                          // the axis a front runs along: a leaf's jamb is a place on it
 const turnOf = ({ out }, k) => (out[0] ? -out[0] : out[1]) * (k ? -1 : 1);       // which way round a leaf goes in: 0 stands at the lower jamb, 1 at the upper
 const hingeOf = ({ out, inner, mid, w }, k) => { const [n, s] = [out[0] ? 0 : 2, mid + (k ? 1 : -1) * (w / 2)]; const at = [0, 0, 0]; at[n] = inner - 0.05 * (out[0] || out[1]); at[2 - n] = s; return at; };
@@ -54,16 +55,15 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
       for (const c of mesh.userData.chunks) for (const i of [0, 2]) { c.box.min.setComponent(i, c.box.min.getComponent(i) - 1.8); c.box.max.setComponent(i, c.box.max.getComponent(i) + 1.8); }
       mesh.shades = 0;
       mesh.matrixAutoUpdate = false;
-      mesh.userData.own = r.it?.leaf(top, k, WIDE * turnOf(door, k), hingeOf(door, k), alongOf(door)) ?? null;      // the same leaf in the room's own light, for whoever is inside
+      mesh.userData.own = r.it?.leaf(top, k, wideOf(door, k) * turnOf(door, k), hingeOf(door, k), alongOf(door)) ?? null;      // the same leaf in the room's own light, for whoever is inside
       if (mesh.userData.own) r.it.group.add(mesh.userData.own);
-      r.leaves.push({ mesh, at: hingeOf(door, k), s: turnOf(door, k) });
+      r.leaves.push({ mesh, at: hingeOf(door, k), s: turnOf(door, k), wide: wideOf(door, k) });
     }
   }
   function swing(r) {
     const k = r.state.open;
-    const a = WIDE * k * k * (3 - 2 * k);
     for (const l of r.leaves) {
-      l.mesh.matrix.makeRotationY(a * l.s).setPosition(0, 0, 0);
+      l.mesh.matrix.makeRotationY(l.wide * k * k * (3 - 2 * k) * l.s).setPosition(0, 0, 0);
       const at = new THREE.Vector3(...l.at);
       const turned = at.clone().applyMatrix4(l.mesh.matrix);
       l.mesh.matrix.setPosition(at.sub(turned));

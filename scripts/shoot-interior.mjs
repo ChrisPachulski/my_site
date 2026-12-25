@@ -60,6 +60,24 @@ const STANDS = {
     east: from([-33.5, 48.9], [-28, 44.0], 1.2),
     up: from([-28.6, 45.6], [-32.0, 47.4], 3.8),
   },
+  assay: {
+    piazza: from([-17.0, 71.2], [-27, 71.6], 1.8),
+    front: from([-22.6, 71.9], [-30.5, 71.2], 1.4),
+    doorway: from([-26.9, 71.6], [-34, 70.6], 1.35),
+    cup: from([-29.55, 71.05], [-30.95, 70.85], 1.08),
+    wheel: from([-31.0, 69.0], [-30.95, 67.5], 1.55),
+    ten: from([-31.0, 69.1], [-30.95, 67.5], 1.62, { work: ['assay-wheel'], wait: 2400 }),
+    bench: from([-33.6, 71.9], [-32.6, 70.7], 1.05),
+    pour: from([-33.75, 70.5], [-32.6, 70.95], 1.05, { work: ['assay-cup'], wait: 2000 }),
+    compared: from([-33.8, 70.95], [-31.0, 70.85], 1.12, { wait: 4200 }),
+    ledger: from([-30.95, 72.35], [-30.75, 73.9], 1.05),
+    furnace: from([-32.7, 69.75], [-33.42, 68.4], 1.05, { work: ['assay-furnace'], wait: 1800 }),
+    vials: from([-32.2, 72.6], [-34.0, 73.0], 1.2),
+    judge: from([-29.3, 73.3], [-30.05, 72.4], 0.95),
+    'from-back': from([-33.6, 72.0], [-27.2, 70.6], 1.4),
+    'from-corner': from([-27.9, 68.7], [-33.8, 72.6], 1.2),
+    up: from([-28.6, 70.2], [-32.0, 71.2], 3.8),
+  },
 };
 const PUT = ({ at, look, y }) => {
   const g = window.__village.ground;
@@ -93,7 +111,7 @@ try {
       await page.waitForTimeout(Number(flag('wait')) || (s.wait ?? 2200));
       const seen = await page.evaluate(() => window.__world.stats());
       const file = name + '-' + mode + '.png';
-      await page.screenshot({ path: path.join(out, file) });
+      await page.screenshot({ path: path.join(out, file), timeout: 180000 });
       console.log(file.padEnd(36) + String(seen.calls).padStart(5) + ' draw calls ' + String(seen.triangles).padStart(8) + ' triangles');
     }
     if (errors.length) {

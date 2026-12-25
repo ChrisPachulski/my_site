@@ -19,4 +19,9 @@ ROOMS = {
         'door': {'faces': 'east', 'front': -26.6, 'inner': -27.1, 'mid': 46.95, 'w': 3.0, 'spring': 2.15},
         'windows': [],
     },
+    'assay': {
+        'room': (-34.1, -27.12, 67.45, 74.15), 'top': 3.96,
+        'door': {'faces': 'east', 'front': -26.6, 'inner': -27.1, 'mid': 71.6167, 'w': 3.0, 'spring': 2.15},
+        'windows': [],
+    },
 }

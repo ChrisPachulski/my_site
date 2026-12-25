@@ -2,7 +2,8 @@
 // glazed ware, coloured glass. Shader code that look.js sets among its own when a room's LOOK asks for it (LOOK.pictures), so a room that has none of it
 // does not make it.
 //
-//   pictures(day, { medal, fresco })   medal: [x, z], what the floor's rings and the walls' panels are laid out from
+//   pictures(day, { house, medal, shelves })   house: whose colours, and whose floor: 'tavern' (a star) or 'assay' (a shield of darts). medal: [x, z], what the floor's rings and the walls' panels are laid out from; shelves: [x from, x to, y, y], two shelves
+//                         of coloured bottles along the south wall, which light it after hours (tavern.py GLOW: a colour each 0.42 m)
 import { KIND } from './paints.js';
 
 const HEAD = `
@@ -31,7 +32,10 @@ const KINDS = `
     if (dw < 0.10) t = dark;
     else if (dw > 0.16 && dw < 0.40) { float w = (dw - 0.16) / 0.24; float u = fract(run_ / 0.30); float curl = length((vec2(u, w) - vec2(0.55, 0.50)) * vec2(1.25, 1.0)); t = w < 0.30 + 0.45 * u * u || (curl > 0.20 && curl < 0.40 && u > 0.25) ? dark : pale; }
     else if (dw > 0.46 && dw < 0.51) t = red;
-    if (r < 2.02) {
+    if (SHIELD && r < 2.42) {                                           // a round shield: rows of darts that narrow to its middle
+      float v = log(r / 0.34) * 5.6; float row = floor(v); float u = fract(an_ / 6.2832 * 28.0 + 0.5 * mod(row, 2.0)); float dart = step(abs(u - 0.5) * 2.0, 1.0 - fract(v));
+      t = r > 2.36 || (r > 2.14 && r < 2.19) ? dark : r > 2.19 ? (fract(an_ / 6.2832 * 56.0) < 0.5 ? gold : pale) : dart > 0.5 ? (mod(row, 3.0) < 0.5 ? red : dark) : pale;
+    } else if (r < 2.02) {
       t = pale;
       if (r > 1.95 || (r > 1.46 && r < 1.51)) t = dark;
       else if (r > 1.51) {                                              // two bands plaited
@@ -42,7 +46,7 @@ const KINDS = `
         if (r < 0.20 + 0.92 * (1.0 - k2) / (1.0 + 2.2 * k2)) t = half_ > 0.5 ? gold : mix(gold, pale, 0.6);
         if (r < 1.42 * (1.0 - k) / (1.0 + 1.6 * k)) t = half_ > 0.5 ? dark : red;
       }
-    } else {
+    } else if (!SHIELD) {
       vec2 sg = sign(q); vec2 far = (abs(q) - vec2(2.42, 2.52)) / 0.50; float m = sign8(vec2(far.x * sg.y, far.y), sg.x > 0.0 ? (sg.y > 0.0 ? 7.0 : 4.0) : (sg.y > 0.0 ? 3.0 : 0.0));
       if (m < 0.0) t = m > -0.09 ? dark : (hash(floor(id / 3.0)) > 0.4 ? red : dark);
     }
@@ -79,12 +83,16 @@ const KINDS = `
       t = mix(t, FRESCO4 * (0.7 + 0.7 * noise(s * 60.0)), smoothstep(leafy + px, leafy - 0.004, abs(y - sag)));
       t = mix(t, FRESCO0, smoothstep(0.012 + px, 0.009, length(vec2(mod(u, 0.09) - 0.045, y - sag + 0.012)))); t = mix(t, FRESCO3, smoothstep(0.032 + px, 0.028, length(vec2((abs(v) - 0.5) * pitch * 0.5, y - 3.335))));
     }
-    float gone = fbm(s * 0.75 + 17.0) + 0.17 * smoothstep(0.7, 0.0, y) + 0.012 * (ga.g + gb.b); float off = smoothstep(0.690, 0.700 + px, gone);
+    float gone = fbm(s * 0.75 + 17.0) + 0.17 * smoothstep(0.7, 0.0, y) + 0.004 * (ga.g + gb.b); float off = smoothstep(0.735 + LESS, 0.742 + LESS + px, gone); gone -= LESS;
     float crack = smoothstep(0.0035 + px, 0.001, abs(fbm(s * 1.3 + 40.0) - 0.47)) * smoothstep(0.40, 0.62, noise(s * 0.6 + 9.0));
-    t *= 1.0 + 0.50 * ga.g + 0.30 * gb.b; t = mix(t, pale * 0.9, 0.55 * smoothstep(0.60, 0.80, noise(s * 23.0) * 0.5 + 0.5 * grime));       // rubbed thin
+    t *= 1.0 + 0.50 * ga.g + 0.30 * gb.b; t = mix(t, pale * 0.8, (y < 0.98 ? 0.10 : 0.26) * smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g)));       // rubbed thin
+    t *= 1.0 - 0.30 * smoothstep(0.45, 0.75, fbm(vec2(s.x * 6.0, s.y * 0.55) + 21.0)) * smoothstep(0.4, 2.6, y);                             // where damp ran down
     t *= 1.0 - 0.55 * crack; t = mix(t, t * vec3(0.55, 0.48, 0.42), smoothstep(0.50, 0.0, y + 0.25 * grime)); t *= mix(1.0, 0.66, smoothstep(2.9, 3.8, y));
-    vec3 bare = vec3(0.42, 0.36, 0.28) * (0.75 + 0.5 * grime + ga.r) * (1.0 - 0.5 * smoothstep(0.730, 0.700, gone)); t = mix(t, pale * 1.12, 0.6 * smoothstep(0.678, 0.690, gone) * (1.0 - off));
-    col = mix(t, bare, off); h = 0.008 * (1.0 - off) + 0.0035 * ga.g - 0.002 * crack; rough = mix(0.62, 0.95, off); coat = 0.18 * (1.0 - off); deep = 1.0 - 0.35 * smoothstep(0.700, 0.715, gone) * (1.0 - smoothstep(0.715, 0.75, gone));
+    vec2 b = s / vec2(0.30, 0.085); float row = floor(b.y); b.x += 0.5 * mod(row, 2.0) + 0.1 * hash(vec2(row, 1.0)); vec2 bc = fract(b); float bj = smoothstep(0.002, 0.010 + px, min(min(bc.x, 1.0 - bc.x) * 0.30, min(bc.y, 1.0 - bc.y) * 0.085));
+    vec3 bare = mix(vec3(0.40, 0.34, 0.27), DADO_BRICK * (0.6 + 0.6 * hash(vec2(floor(b.x), row))), bj * smoothstep(0.752, 0.764, gone)) * (0.9 + 0.3 * grime + ga.r) * (1.0 - 0.62 * smoothstep(0.765, 0.738, gone)); t = mix(t, pale * 1.05, 0.7 * smoothstep(0.728, 0.735, gone) * (1.0 - off));
+    if (SHELVED && !side_ && p.z > MEDAL.y) { float gx = p.x / 0.42; float gi = floor(gx - 0.5); vec3 lamp_ = mix(dye((mod(gi, 5.0) + 0.5) / 6.0 + 0.02), dye((mod(gi + 1.0, 5.0) + 0.5) / 6.0 + 0.02), smoothstep(0.25, 0.75, fract(gx - 0.5))); float in_ = smoothstep(SHELVES.x - 0.3, SHELVES.x + 0.1, p.x) * smoothstep(SHELVES.y + 0.3, SHELVES.y - 0.1, p.x);
+      float over = 0.0; for (int k = 0; k < 2; k++) { float dy = p.y - (k == 0 ? SHELVES.z : SHELVES.w); over += dy > 0.0 ? smoothstep(0.42, 0.04, dy) : 0.0; } give = mix(t, bare, off) * lamp_ * over * in_ * 2.6 + lamp_ * over * in_ * 0.05; }
+    col = mix(t, bare, off); h = 0.008 * (1.0 - off) + 0.0035 * ga.g - 0.002 * crack; rough = mix(0.62, 0.95, off); coat = 0.18 * (1.0 - off); deep = 1.0;
   } else if (kind == ${KIND.card}) {                                  // a card's face, whichever its number makes it: its dye, its sign, what it costs, its lines of rules
     vec2 c = clamp(s - 1.0, 0.0, 1.0); float id = floor(seed * 32.0); vec3 own = dye((id + 0.5) * 0.1667 + 0.01); float pp = length(fwidth(c)) + 1e-5; vec2 q = vec2(c.x * 0.715, c.y); vec3 gold = vec3(0.86, 0.66, 0.30);
     float rim = min(min(q.x, 0.715 - q.x), min(q.y, 1.0 - q.y)); vec3 t = own * 0.42; t = mix(t, gold, smoothstep(0.022 - pp, 0.022, rim)); t = mix(t, own * 0.85, smoothstep(0.034 - pp, 0.034, rim));
@@ -98,29 +106,40 @@ const KINDS = `
     }
     vec2 cq = q - vec2(0.105, 0.895); float cost = length(cq); t = mix(t, gold, smoothstep(0.082 + pp, 0.082, cost)); t = mix(t, own * 0.30, smoothstep(0.066 + pp, 0.066, cost));
     float pips = 1.0 + mod(id, 5.0); float ring_ = pips > 1.5 ? 0.036 : 0.0; float turn_ = (fract(atan(cq.y, cq.x) / 6.2832 * pips) - 0.5) * 6.2832 / pips; t = mix(t, vec3(1.0, 0.93, 0.75), smoothstep(0.018 + pp, 0.016, length(vec2(cost - ring_, turn_ * ring_))));
-    float worn = smoothstep(0.012, 0.0, rim) * 0.6 + 0.25 * smoothstep(0.62, 0.80, grime); col = mix(t, vPaint.rgb * 0.8, worn) * (0.92 + 0.5 * ga.r * WOODEN); rough = 0.34; coat = 0.45;
+    float worn = smoothstep(0.012, 0.0, rim) * 0.6 + 0.25 * smoothstep(0.62, 0.80, grime); col = mix(t, vPaint.rgb * 0.8, worn) * (0.92 + 0.5 * ga.r * WOODEN); rough = 0.40; coat = 0.20;
     // Lit where the cabinet's light has got to (its back to the room's low x), and where one is held up over the table.
     float off_ = distance(p.xz, uCards.zw); float up_ = smoothstep(0.0, 0.35, uCards.x - p.y) * step(p.x, LO.x + 0.7); float raised = uCards.y * smoothstep(0.985, 1.03, p.y) * step(off_, 0.95);
-    give = col * (up_ * 0.85 + raised * 0.9) + own * 0.35 * (up_ + raised) * smoothstep(0.10, 0.0, rim);
+    give = col * (up_ * 0.85 + raised * 0.9) + own * 0.35 * (up_ + raised) * smoothstep(0.10, 0.0, rim); give *= SHINING;
   } else if (kind == ${KIND.back}) {                                  // and its back, the same on every one
     vec2 c = clamp(s - 1.0, 0.0, 1.0); vec2 q = vec2((c.x - 0.5) * 0.715, c.y - 0.5); float pp = length(fwidth(q)) + 1e-5; float rim = min(0.3575 - abs(q.x), 0.5 - abs(q.y)); vec3 gold = vec3(0.80, 0.58, 0.26);
     vec2 g = vec2(q.x + q.y, q.x - q.y) / 0.085; float net = min(abs(fract(g.x) - 0.5), abs(fract(g.y) - 0.5)); vec3 t = mix(col, gold, 0.55 * smoothstep(0.05 + pp * 12.0, 0.02, net)); float r = length(q); t = mix(t, col * 0.55, smoothstep(0.205 + pp, 0.20, r));
     float k = abs(fract(atan(q.y, q.x) / 0.7854) - 0.5) * 2.0; t = mix(t, gold, smoothstep(pp * 2.0, 0.0, r - 0.175 * (0.28 + 0.72 * k))); t = mix(t, gold, smoothstep(0.008 + pp, 0.004, abs(r - 0.205))); t = mix(t, gold, smoothstep(0.012 + pp, 0.008, abs(rim - 0.045))); t = mix(t, col * 0.45, smoothstep(0.028 + pp, 0.024, rim));
-    col = t * (0.86 + 0.3 * grime) * (1.0 + 0.5 * ga.r * WOODEN); rough = 0.36; coat = 0.45;
+    col = t * (0.86 + 0.3 * grime) * (1.0 + 0.5 * ga.r * WOODEN); rough = 0.36; coat = 0.45; give = col * vec3(1.0, 0.72, 0.42) * 0.20 * step(p.x, LO.x + 0.7);      // in the cabinet, by its own small flames
   } else if (kind == ${KIND.glaze}) {                                 // glazed ware, one of four colours, pooled dark in its hollows and run thin at its rims
-    vec3 g = tone_ < 0.25 ? GLAZE0 : tone_ < 0.5 ? GLAZE1 : tone_ < 0.75 ? GLAZE2 : GLAZE3; float runs = fbm(vec2(atan(vNo.z, vNo.x) * 3.0, vO.y * 9.0) + tone_ * 20.0);
+    vec3 g = tone_ < 0.25 ? GLAZE0 : tone_ < 0.5 ? GLAZE1 : tone_ < 0.75 ? GLAZE2 : GLAZE3; float runs = fbm(vec2((vO.x + vO.z) * 13.0, vO.y * 7.0) + tone_ * 20.0);
     col = mix(g * (0.65 + 0.75 * runs), vec3(0.52, 0.28, 0.17), smoothstep(0.72, 0.80, runs) * 0.5 + 0.55 * edge); rough = 0.13 + 0.10 * runs; coat = 1.0; h = 0.0008 * noise(s * 30.0);
+  } else if (kind == ${KIND.gilt}) {                                  // gold. What is being poured behind the assay room's far screen shows as far up as it has come (uCards.y)
+    if (SHIELD && uCards.y > 0.0 && p.x < LO.x + 2.0 && p.x > LO.x + 0.9 && abs(p.z - MEDAL.y) < 0.6 && p.y > uCards.y) discard;
+    col *= 0.86 + 0.24 * grime; col = mix(col, col * vec3(0.62, 0.50, 0.42), smoothstep(0.55, 0.80, fbm(s * 6.0 + seed * 9.0)) * 0.6); col = mix(col, col * 1.3, edge); rough += 0.10 * noise(s * 26.0); h = 0.0005 * noise(s * 60.0);
   } else if (kind == ${KIND.gem}) {                                   // coloured glass with light in it: its rim always brightest
     vec3 g = dye(tone_ * 0.8333 + 0.02); float nv_ = max(dot(n0, -way), 0.0); float swirl = fbm(vO.xy * 22.0 + vO.z * 13.0 + vec2(0.0, uTime * 0.06));
-    give = g * GEM * (0.35 + 1.1 * swirl * smoothstep(0.1, 0.8, nv_) + 1.6 * pow(1.0 - nv_, 3.0)); col = g * 0.25; coat = 1.0;
+    vec2 across_ = normalize(vec2(-way.z, way.x)); float t_ = dot(normalize(n0.xz + 1e-4), across_); float streak = smoothstep(0.10, 0.02, abs(t_ + 0.52)) + 0.55 * smoothstep(0.05, 0.01, abs(t_ - 0.70));
+    give = g * GEM * (0.16 + 0.55 * swirl * smoothstep(0.2, 0.9, nv_) + 1.25 * pow(1.0 - nv_, 2.0) + 0.5 * smoothstep(0.55, 0.62, swirl)) + (0.35 + 0.65 * g) * 0.55 * streak * GEM * step(abs(n0.y), 0.6); col = g * 0.2; coat = 1.0;
 `;
 
+// By house: tavern, assay. By day and after hours.
+const DYED = {
+  assay: {
+    day: { MOSAIC: ['#2a292c', '#3f5f6c', '#b98b3c'], FRESCO: ['#34525e', '#8f7c50', '#1f2225', '#c79f58', '#56653c'] },
+    night: { MOSAIC: ['#1a2036', '#41458a', '#c8963e'], FRESCO: ['#47213a', '#20304f', '#13121b', '#c8964a', '#3f6a58'] },
+  },
+};
 const INKS = {
-  day: { DYE: ['#b0382a', '#4c7f3c', '#2f6a94', '#6d4488', '#c9952c', '#37343c'], MOSAIC: ['#2c2927', '#8f3a28', '#b98b3c'], FRESCO: ['#9c2f20', '#c08a34', '#2b211f', '#d8b064', '#5f7040'], GLAZE: ['#2f7f86', '#3f7a48', '#c98a2c', '#a33a26'] },
+  day: { DYE: ['#b0382a', '#4c7f3c', '#2f6a94', '#6d4488', '#c9952c', '#37343c'], MOSAIC: ['#2c2927', '#8f3a28', '#b98b3c'], FRESCO: ['#7d281c', '#a87c36', '#241c1a', '#c79f58', '#56653c'], GLAZE: ['#2f7f86', '#3f7a48', '#c98a2c', '#a33a26'] },
   night: { DYE: ['#e03a4a', '#35b26a', '#3a8af0', '#a050e8', '#f0a63a', '#5a5478'], MOSAIC: ['#1c2440', '#5a2a68', '#c8963e'], FRESCO: ['#1f4a44', '#4a2352', '#17131f', '#c8964a', '#3f6a58'], GLAZE: ['#2a8f9a', '#3a6f9a', '#b8802f', '#7a3a7c'] },
 };
-export const pictures = (day, { medal = [0, 0] } = {}) => ({
+export const pictures = (day, { medal = [0, 0], shelves = null, house = 'tavern' } = {}) => ({
   head: HEAD, kinds: KINDS,
-  inks: Object.fromEntries(Object.entries(INKS[day ? 'day' : 'night']).flatMap(([name, list]) => list.map((css, i) => [name + i, css]))),
-  words: { WOODEN: day ? '1.0' : '0.0', GEM: day ? '0.05' : '0.85', MEDAL: 'vec2(' + medal.map((v) => v.toFixed(4)).join(', ') + ')' },
+  inks: Object.fromEntries(Object.entries({ ...INKS[day ? 'day' : 'night'], ...DYED[house]?.[day ? 'day' : 'night'] }).flatMap(([name, list]) => list.map((css, i) => [name + i, css]))),
+  words: { SHIELD: String(house === 'assay'), LESS: house === 'assay' ? '0.025' : '0.0', WOODEN: day ? '1.0' : '0.0', GEM: day ? '0.05' : '0.9', SHINING: day ? '0.32' : '0.80', SHELVED: String(!day && !!shelves), SHELVES: 'vec4(' + (shelves ?? [0, 0, 0, 0]).map((v) => v.toFixed(4)).join(', ') + ')', MEDAL: 'vec2(' + medal.map((v) => v.toFixed(4)).join(', ') + ')' },
 });

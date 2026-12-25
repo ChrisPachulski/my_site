@@ -9,7 +9,8 @@
 //             1.6 s away from it, in which 350 kB arrive over 2 MB/s and are built; from the middle of the piazza (x 0) it is 26.6 m off,
 //             so whoever only passes through the town asks for none of it
 //   door      its opening: front, the wall's outer face; inner, its inner face, where the leaves hinge; mid, w: its middle and width;
-//             out: which way is out of it, [x, z]; open: how close the visitor is when its leaves swing
+//             out: which way is out of it, [x, z]; open: how close the visitor is when its leaves swing; wide: how far each goes, degrees, where a wall
+//             is in its way (170 without it)
 //   room      x and z between its walls; top: under its ridge
 //   box       the building round it, which nothing outdoors is asked through
 //   windows   what else is seen through: [z from, z to, y from, y to] in the front
@@ -75,10 +76,40 @@ export const INTERIORS = [
       { id: 'crates', at: [-27.8, 50.42], half: [0.68, 0.33] },
     ],
     things: [
-      { id: 'tavern-hand', at: [-31.05, 47.42], half: [0.42, 0.3], y: [0.7, 1.25], reach: 4.5, off: 1.8, sign: { top: 1.42 }, verb: 'lift', work: { day: 'Lift a tablet: what may be played rises with it', night: 'Lift a card: what may be played rises with it' } },
-      { id: 'tavern-cabinet', at: [-34.3, 46.95], half: [0.3, 1.65], y: [0.5, 3.0], reach: 5, off: 2.6, sign: { top: 2.55 }, verb: 'turn', work: { day: 'Turn every tablet over', night: 'Turn every card over' }, post: 'every-card-owned' },
-      { id: 'tavern-deck', at: [-31.05, 43.3], half: [1.1, 0.15], y: [0.8, 2.4], reach: 5, off: 2.4, sign: { top: 2.62 }, verb: 'add', work: { day: 'Add a tablet to the deck', night: 'Add a card to the deck' } },
-      { id: 'tavern-jar', at: [-32.45, 50.4], half: [0.65, 0.4], y: [0.85, 1.4], reach: 4.5, off: 1.8, sign: { top: 1.62 }, verb: 'ladle', work: { day: 'Ladle out the hot wine', night: 'Ladle out the hot wine' } },
+      { id: 'tavern-hand', at: [-31.05, 47.42], half: [0.42, 0.3], y: [0.7, 1.25], reach: 4.5, off: 1.8, sign: { top: 1.5, side: 0.75 }, verb: 'lift', work: { day: 'Lift a tablet: what may be played rises with it', night: 'Lift a card: what may be played rises with it' } },
+      { id: 'tavern-cabinet', at: [-34.3, 46.95], half: [0.3, 1.65], y: [0.5, 3.0], reach: 5, off: 2.6, sign: { top: 3.15 }, verb: 'turn', work: { day: 'Turn every tablet over', night: 'Turn every card over' }, post: 'every-card-owned' },
+      { id: 'tavern-deck', at: [-31.05, 43.3], half: [1.1, 0.15], y: [0.8, 2.4], reach: 5, off: 2.4, sign: { top: 1.9, side: 1.75 }, verb: 'add', work: { day: 'Add a tablet to the deck', night: 'Add a card to the deck' } },
+      { id: 'tavern-jar', at: [-32.45, 50.4], half: [0.65, 0.4], y: [0.85, 1.4], reach: 4.5, off: 1.8, sign: { top: 1.30, side: 0.8 }, verb: 'ladle', work: { day: 'Ladle out the hot wine', night: 'Ladle out the hot wine' } },
+    ],
+  },
+  {
+    id: 'assay', name: 'The assay room', project: 'research-loop', near: NEAR,
+    door: { front: -26.6, inner: -27.1, mid: 71.6167, w: 3.0, h: 3.65, spring: 2.15, out: [1, 0], open: 12, wide: [170, 128] },
+    room: { x: [-34.1, -27.12], z: [67.45, 74.15], top: 3.92 },
+    box: { x: [-38.6, -26.6], z: [67.0, 74.7] },
+    windows: [],
+    solids: [
+      { id: 'leaf-north', at: [-27.2, 69.36], half: [0.12, 0.77] },
+      { id: 'leaf-south', from: [-27.2, 73.14], to: [-28.34, 74.05], r: 0.08 },
+      { id: 'jar', at: [-27.62, 73.78], r: 0.3 },
+      { id: 'drum', at: [-30.95, 70.85], r: 0.36 },
+      ...[270, 30, 150].flatMap((way) => {                              // the screens, three leaves each, and what is behind them
+        const spot = (turn, r) => [-30.95 + Math.sin((turn * Math.PI) / 180) * r, 70.85 + Math.cos((turn * Math.PI) / 180) * r];
+        return [{ id: 'screen', from: spot(way - 34, 1.31), to: spot(way, 1.29), r: 0.05 }, { id: 'screen', from: spot(way, 1.29), to: spot(way + 34, 1.31), r: 0.05 }, way === 270 ? { id: 'bench', at: spot(way, 1.80), half: [0.25, 0.48] } : { id: 'stool', at: spot(way, 1.80), r: 0.2 }];
+      }),
+      { id: 'shelf', at: [-30.95, 67.62], half: [0.96, 0.2] },
+      { id: 'desk', at: [-30.75, 73.84], half: [0.53, 0.32] },
+      { id: 'furnace', at: [-33.42, 68.05], half: [0.7, 0.64] },
+      { id: 'drawers', at: [-33.88, 72.95], half: [0.24, 0.9] },
+      { id: 'basket', at: [-32.15, 73.78], r: 0.24 },
+      { id: 'bucket', at: [-29.42, 73.86], r: 0.18 },
+      { id: 'chest', at: [-28.1, 67.74], half: [0.9, 0.29] },
+    ],
+    things: [
+      { id: 'assay-wheel', at: [-30.95, 67.6], half: [0.85, 0.15], y: [0.8, 2.5], reach: 4.5, off: 1.5, sign: { top: 2.75 }, verb: 'turn', work: { day: 'Turn the touchstone: ten lamps, all or none', night: 'Turn the touchstone: ten lamps, all or none' } },
+      { id: 'assay-cup', at: [-32.75, 70.85], half: [0.3, 0.45], y: [0.7, 1.7], reach: 4.5, off: 1.1, sign: { top: 2.05 }, verb: 'pour', work: { day: 'Pour it again without a sight of the first', night: 'Cast it again without a sight of the first' } },
+      { id: 'assay-ledger', at: [-30.75, 73.82], half: [0.5, 0.3], y: [0.85, 1.45], reach: 4.5, off: 1.3, sign: { top: 1.75 }, verb: 'open', work: { day: 'Turn to the last page of the ledger', night: 'Turn to the last page of the ledger' }, post: 'autonomous-research-loop' },
+      { id: 'assay-furnace', at: [-33.42, 68.35], half: [0.45, 0.4], y: [0.8, 1.5], reach: 4.5, off: 1.5, sign: { top: 1.85 }, verb: 'open', work: { day: 'Open the furnace', night: 'Open the furnace' } },
     ],
   },
 ];

@@ -15,6 +15,7 @@ import { PAINTS } from './paints.js';
 const ROOMS = {
   smithy: () => import('./smithy.js'),
   tavern: () => import('./tavern.js'),
+  assay: () => import('./assay.js'),
 };
 
 async function bytesOf(path) {
@@ -174,6 +175,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
     const n = new THREE.Vector3();
     const at = new THREE.Vector3();
     const turn = new THREE.Matrix4().makeRotationY(turned);
+    const lamp = set.leaf ?? 1;                                        // how strong the room's first light is, beside the smithy's fire
     const fire = new THREE.Vector3(...set.sources[0].at).add(new THREE.Vector3(0, GROUND, 0));
     top.updateMatrixWorld(true);
     top.traverse((o) => {
@@ -196,7 +198,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
         const to = fire.clone().sub(at);
         const d2 = to.lengthSq();
         const shade = 0.35 + 0.65 * (color ? color.getX(i) : 1);
-        L.push(Math.min(1, Math.sqrt(((Math.max(0, n.dot(to)) / Math.sqrt(d2) + 0.12) * shade * 1.9) / d2)), 0.12, 0.20 * shade);
+        L.push(Math.min(1, Math.sqrt(((Math.max(0, n.dot(to)) / Math.sqrt(d2) + 0.12) * shade * 1.9 * lamp) / d2)), 0.12 * lamp, 0.20 * shade);
       }
       const index = o.geometry.index.array;
       for (let i = 0; i < index.length; i += 1) I.push(from + index[i]);

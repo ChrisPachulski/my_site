@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -46,4 +46,10 @@ export const PAINTS = {
   glaze: ['#ffffff', '#ffffff', 0.16, 'glaze'],
   gem: ['#ffffff', '#ffffff', 0.08, 'gem', { lit: 1 }],
   shade: ['#d9a04a', '#2fae62', 0.12, 'glass', { lit: 0.55 }],
+  gold: ['#e2ae48', '#e6b050', 0.17, 'gilt', { metal: 0.96 }],
+  paper: ['#e4d2a6', '#e8c98e', 0.9, 'plain', { lit: 0.10 }],
+  sky: ['#cfe2ff', '#4a4f9a', 1, 'plain', { lit: 1.6 }],
+  feather: ['#8d7355', '#8a7a70', 0.75, 'scale'],
+  hide: ['#6d6a3c', '#5f7a44', 0.42, 'plain'],
+  touch: ['#25282c', '#23262e', 0.22, 'plain'],
 };

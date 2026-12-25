@@ -146,7 +146,8 @@ void main() {
     float fine = noise(vec2(g.x * 5.0, g.y * 140.0) + seed * 7.0) - 0.5; fine *= 1.0 - smoothstep(0.002, 0.012, px);
     float wd = texture2D(uGrainA, vec2(g.y * 1.9, g.x * 0.55) + seed * 2.0).b - 0.5;
     col *= 0.86 + 0.22 * ring + 0.26 * fine + 1.0 * wd;
-    float crack = smoothstep(0.80, 0.86, noise(vec2(g.x * 0.55, g.y * 26.0) + seed * 13.0)); col *= 1.0 - 0.72 * crack; h += 0.0022 * ring + 0.0010 * fine + 0.004 * wd - 0.003 * crack;
+    if (vPaint.a < 0.4) { fine *= 0.3; wd *= 0.35; }                     // rubbed and oiled till it shines
+    float crack = vPaint.a < 0.4 ? 0.0 : smoothstep(0.80, 0.86, noise(vec2(g.x * 0.55, g.y * 26.0) + seed * 13.0)); col *= 1.0 - 0.72 * crack; h += 0.0022 * ring + 0.0010 * fine + 0.004 * wd - 0.003 * crack;
     col = mix(col, col * vec3(0.50, 0.44, 0.40), smoothstep(0.52, 0.80, grime) * 0.7);
     col = mix(col, col * 1.75 + 0.02, edge * (0.45 + 0.55 * noise(s * 9.0 + seed * 5.0))); rough = mix(rough + 0.12 * grime, rough * 0.62, edge); coat = 0.30;
     col = mix(col, vec3(0.03, 0.025, 0.022), 0.6 * soot * smoothstep(1.9, 3.4, p.y));
