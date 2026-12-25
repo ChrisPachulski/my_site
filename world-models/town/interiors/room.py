@@ -130,7 +130,7 @@ class Room:
             keep = np.max(F @ np.array(only, dtype=float).T, axis=1) > 0.35
             some = np.repeat(keep, 3)
             P, N, uv, T, K = P[some], N[some], uv[some], T[keep], None if K is None else K[some]
-        self.pieces.append(dict(mesh=to, mat=IDS[mat], P=P, N=N, T=T, uv=uv, seed=np.full(len(P), seed) if K is None else K, mapped=mapped, ghost=ghost))
+        self.pieces.append(dict(mesh=to, mat=IDS[mat], P=P, N=N, T=T, uv=uv, seed=np.full(len(P), seed) if K is None or tone is not None else K, toned=K is not None and tone is None, mapped=mapped, ghost=ghost))
         return self
 
     def pivot(self, name, at):
@@ -373,7 +373,7 @@ class Room:
             out['N:' + name] = np.concatenate([p['N'] for p in some])
             out['U:' + name] = np.concatenate([p['map'] if p['mapped'] else p['uv'] for p in some])
             out['L:' + name] = np.concatenate([p.get('light', np.zeros((len(p['P']), 3))) for p in some])
-            out['M:' + name] = np.concatenate([np.stack([np.full(len(p['P']), p['mat']), np.clip(p['seed'], 0, 1) * 255, np.full(len(p['P']), 1.0 * p['mapped'])], axis=1) for p in some])
+            out['M:' + name] = np.concatenate([np.stack([np.full(len(p['P']), p['mat']), np.clip(p['seed'], 0, 1) * 255, np.full(len(p['P']), 2.0 if p['toned'] else 1.0 * p['mapped'])], axis=1) for p in some])
             assert len(out['P:' + name]) == n
         import json
         meta = dict(id=self.id, mode=self.mode, names=names, pivots=self.pivots, spots=self.points)

@@ -1,5 +1,5 @@
 # The rooms a visitor can walk into, as the building they are in has to know them: metres in the site's frame (+x east, +z south),
-# heights over the town's ground. src/world/village/interiors/plan.js is the same plan for the walk; tests/unit/interiors.test.mjs
+# heights over the town's ground. src/world/village/interiors/plan.js is the same plan for the walk; scripts/check-interior.mjs
 # holds the two together.
 #
 #   room     x0, x1, z0, z1 of the inner faces of its walls; top: as high as anything of it reaches

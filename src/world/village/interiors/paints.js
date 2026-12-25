@@ -21,8 +21,8 @@ export const PAINTS = {
   straw: ['#c2a050', '#93794e', 0.95, 'plain'],
   wax: ['#c9953f', '#c08a4a', 0.4, 'plain'],
   marble: ['#d8d0c0', '#b3adc0', 0.35, 'stone'],
-  ember: ['#ff6a22', '#ff6426', 0.9, 'ember', { lit: 2.2 }],
-  hot: ['#ff9a3c', '#ff9240', 0.6, 'hot', { lit: 2.6 }],
+  ember: ['#ff6a22', '#ff6426', 0.9, 'ember', { lit: 1.25 }],
+  hot: ['#ff9a3c', '#ff9240', 0.6, 'hot', { lit: 1.5 }],
   flame: ['#ffb35c', '#ffc070', 0.9, 'flame', { lit: 3 }],
   glass: ['#7fb0a0', '#5fd7e0', 0.08, 'glass'],
   water: ['#1f2b2c', '#143a44', 0.05, 'water'],
@@ -34,6 +34,6 @@ export const PAINTS = {
   limewash: ['#cfc2a8', '#8f8798', 0.92, 'plain'],
   lead: ['#6d7074', '#5f6272', 0.45, 'forged', { metal: 0.7 }],
   parch: ['#d6bf8e', '#c0a888', 0.85, 'plain'],
-  crystal: ['#9fd0e0', '#6ff0ff', 0.08, 'glass', { lit: 0.7 }],
+  crystal: ['#9fd0e0', '#6ff0ff', 0.08, 'glass', { lit: 0.22 }],
   boards: ['#56381f', '#443030', 0.8, 'boards'],
 };

@@ -1,5 +1,5 @@
 // The insides a visitor can walk into, as the walk, the aim and the checks need them. Plain data, no imports: node reads it too.
-// world-models/town/interiors/rooms.py is the same rooms for the models, and tests/unit/interiors.test.mjs holds the two together.
+// world-models/town/interiors/rooms.py is the same rooms for the models, and scripts/check-interior.mjs holds the two together.
 //
 // Metres in the room's own frame (src/world/shell.js): [x, z] on the ground, +x east, +z south; heights are over the ground there.
 //

@@ -631,11 +631,14 @@ async function build(ctx, world) {
   const sky = scene.getObjectByName('sky-dome')?.material.uniforms.open ?? null;
   const doorway = new THREE.Box3(new THREE.Vector3(-DOOR.half, 0, DOOR.to), new THREE.Vector3(DOOR.half, DOOR.h, DOOR.to + 0.1));
   const sight = makeSight(ctx, [...HIDES, ...DISTRICTS.flatMap((d) => d.hides)], mode);
+  const hushed = [];
   function placeFrame({ eye, walking, shadows, camera, held }) {
     const round = Math.hypot(eye.x, eye.z) > 15.5;                     // past the rotunda's wall, on any side of it
     const out = eye.z > DOOR.to - 0.3 || round;
     if (walking) rest();
-    indoors.place({ eye, camera });
+    for (const o of hushed) o.visible = true;
+    hushed.length = 0;
+    const { inside, shows, planes: through } = indoors.place({ eye, camera });
     if (walking && out && eye.z <= DOOR.to) camera.near = 0.12;         // engine.js NEAR_OUT, which it gives in front of the door alone
     apron.visible = !walking;
     if (sky) sky.value = walking ? Math.min(1, Math.max(0, (eye.z - DOOR.to) / 10, round ? (Math.hypot(eye.x, eye.z) - 15.5) / 6 : 0)) : 0;   // the sky opens as the visitor comes out through the porch
@@ -646,12 +649,14 @@ async function build(ctx, world) {
     const meshes = stages.flatMap((s) => s.stood.children);
     if (seen) {
       if (!out) cone(eye);
-      sight(meshes, eye, out ? null : planes, camera, renderer.getSize(size).y);
+      if (shows) sight(meshes, eye, out ? through : planes, camera, renderer.getSize(size).y);
       for (const f of figures) if (f.box.h) f.show(eye, out ? sight.behind(f.around(), eye) : !inCone(rel.subVectors(f.mesh.position, eye), 2.4));
       const drawn = meshes.filter((m) => m.visible && !m.userData.soft);
       for (const m of drawn) m.userData.near += m.userData.sort === 'cards' ? 1e3 : 0;
       drawn.sort((p, q) => p.userData.near - q.userData.near).forEach((m, i) => { m.renderOrder = -11 + (i / drawn.length) * 0.4; });
     }
+    // Inside a building, with none of its openings in the view, nothing of the town is drawn.
+    if (inside && !shows) for (const o of group.children) if (o.visible && o !== board.mesh && !/^inside-/.test(o.name)) { o.visible = false; hushed.push(o); }
     for (const m of blinds) m.visible = !out;
     // Outdoors the room is drawn only where the door shows it, except on a frame that draws its shadow maps.
     if (walking && !shadows && seen && !out) trim();

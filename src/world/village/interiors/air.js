@@ -13,7 +13,7 @@ export function flames({ THREE }, list) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('card', new THREE.Float32BufferAttribute(C, 4));
   g.setIndex(I);
-  const uniforms = { uTime: { value: 0 }, uUp: { value: 1 }, uHeart: { value: new THREE.Vector3(1, 0.72, 0.36) }, uRim: { value: new THREE.Vector3(1, 0.20, 0.03) } };
+  const uniforms = { uTime: { value: 0 }, uUp: { value: 1 }, uHeart: { value: new THREE.Vector3(1, 0.60, 0.22) }, uRim: { value: new THREE.Vector3(1, 0.15, 0.02) } };
   const m = new THREE.Mesh(g, soft(THREE, {
     uniforms,
     vertexShader: 'attribute vec4 card; uniform float uUp; varying vec3 vAt; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vec2 to = normalize(cameraPosition.xz - w.xz); w.xz += vec2(to.y, -to.x) * card.x; w.y += card.y * uUp; vAt = vec3(card.x / max(abs(card.x), 1e-4), card.y / card.w, card.z); gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -26,7 +26,7 @@ void main() {
   float body = 1.0 - abs(x) / (0.80 * pow(1.0 - y, 0.62) * (0.35 + 0.65 * smoothstep(0.0, 0.22, y)) + 0.001);
   float f = body + 1.25 * (n(vec2(x * 2.6 + s, y * 3.0 - t * 2.3)) - 0.55) + 0.55 * (n(vec2(x * 6.0 + s, y * 7.0 - t * 4.2)) - 0.5) - 0.35 * y;
   float a = smoothstep(0.02, 0.55, f) * smoothstep(0.0, 0.06, y) * smoothstep(1.0, 0.75, y);
-  gl_FragColor = vec4(mix(uRim, uHeart, smoothstep(0.25, 1.0, f)) * a * (0.9 + 1.5 * smoothstep(0.55, 1.3, f)) * 0.62 * min(uUp, 1.4), a);
+  gl_FragColor = vec4(mix(uRim, uHeart, smoothstep(0.25, 1.0, f)) * a * (0.8 + 1.3 * smoothstep(0.6, 1.35, f)) * 0.46 * min(uUp, 1.4), a);
   ${TONED}
 }`,
   }));

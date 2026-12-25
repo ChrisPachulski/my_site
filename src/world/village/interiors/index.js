@@ -5,7 +5,8 @@
 //                             doors as the town's file has them, { 'door-<id>-0': object }
 //   rooms.hang(pile, paintOf)   the shut leaves, among what stands still: from afar a door costs no draw of its own
 //   rooms.hung(home, things)    once that is built; things: the register's, which a room adds its own to
-//   rooms.place({ eye, camera })   what a frame draws of them -> { out: whether anything outdoors shows }
+//   rooms.place({ eye, camera })   what a frame draws of them -> { inside: the plan of the one the eye is in, or null; shows: whether any of its openings is in
+//                             the view, so that anything outdoors can be seen; planes: its door as four planes, when nothing is seen but by that (sight.js) }
 //   rooms.update(t, dt, v)      v: the visitor
 //   rooms.walled(from, point)   whether a building with an inside is between the two
 //   rooms.verb, press, sign, has   of a thing of an inside; nothing for any other
@@ -21,6 +22,8 @@ const WIDE = (170 * Math.PI) / 180;                                    // and ho
 const PASS = 0.45;                                                    // open this far, a visitor walks through
 const CLOSE = 13;                                                     // from this far off it is shut again behind them
 const SEEN = 34;                                                      // from further off the room behind an open door is not drawn
+
+const NONE = Array.from({ length: 8 }, () => [0, 0]);                  // a chunk's levels when none of it is drawn (sight.js)
 
 export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material }) {
   const { THREE } = ctx;
@@ -44,9 +47,12 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
       mesh.material = material;
       mesh.name = 'door-' + r.plan.id + '-' + k;
       Object.assign(mesh.userData, { group: 'town', sort: 'wall', soft: false, lent: null });
+      for (const c of mesh.userData.chunks) c.sides = null;              // which sides face away goes by how it stood shut
       for (const c of mesh.userData.chunks) for (const i of [0, 2]) { c.box.min.setComponent(i, c.box.min.getComponent(i) - 1.8); c.box.max.setComponent(i, c.box.max.getComponent(i) + 1.8); }
       mesh.shades = 0;
       mesh.matrixAutoUpdate = false;
+      mesh.userData.own = r.it?.leaf(top, k, WIDE, [door.inner + 0.05, 0, door.mid + (k ? 1 : -1) * (door.w / 2)]) ?? null;      // the same leaf in the room's own light, for whoever is inside
+      if (mesh.userData.own) r.it.group.add(mesh.userData.own);
       r.leaves.push({ mesh, z: door.mid + (k ? 1 : -1) * (door.w / 2), s: k ? -1 : 1 });
     }
   }
@@ -59,6 +65,7 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
       const turned = at.clone().applyMatrix4(l.mesh.matrix);
       l.mesh.matrix.setPosition(at.sub(turned));
       l.mesh.matrixWorldNeedsUpdate = true;
+      if (l.mesh.userData.own) { l.mesh.userData.own.matrix.copy(l.mesh.matrix); l.mesh.userData.own.matrixWorldNeedsUpdate = true; }
     }
     ground.rooms[r.plan.id].open = k > PASS;
   }
@@ -69,13 +76,15 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
       const [{ openRoom }, two] = await Promise.all([import('./inside.js'), maps]);
       const it = await openRoom(ctx, { plan: r.plan, mode, maps: two, state: r.state });
       if (gone) return it.dispose();
+      r.it = it;
+      it.group.visible = false;
       await free(r, paint);
       if (gone) return it.dispose();
       for (const { mesh } of r.leaves) stood.add(mesh);
-      for (const c of r.shut) c.levels = c.levels.map(() => [0, 0]);
+      for (const c of r.shut) c.levels = NONE;
       stood.parent.add(it.group);
       things.push(...r.plan.things.map((t) => ({ ...t, foot: GROUND, room: r.plan.id })));
-      r.it = it;
+      r.ready = true;
       swing(r);
     })().catch((e) => {
       console.warn('world: the inside of ' + r.plan.id + ' did not come', e);
@@ -84,7 +93,33 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
     });
     return r.job;
   }
-  const own = (id) => all.find((r) => r.it && r.plan.things.some((t) => t.id === id));
+  // Which openings of a room are in the view, its door with the room its leaves take up beside it.
+  const corner = [0, 1, 2, 3].map(() => new THREE.Vector3());
+  const clip = new THREE.Vector4();
+  const sides = Object.assign(corner.map(() => new THREE.Vector3()), { past: -Infinity });
+  const [e0, e1] = [new THREE.Vector3(), new THREE.Vector3()];
+  const lens = new THREE.Matrix4();
+  function quad({ door }, [a, b, y0, y1]) {
+    [[a, y0], [b, y0], [b, y1], [a, y1]].forEach(([s, y], i) => (door.out[0] ? corner[i].set(door.front, y + GROUND, s) : corner[i].set(s, y + GROUND, door.front)));
+  }
+  function inView(camera) {
+    lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const at = corner.map((c) => clip.set(c.x, c.y, c.z, 1).applyMatrix4(lens).toArray());
+    return ![0, 1].some((k) => at.every((p) => p[k] > p[3]) || at.every((p) => p[k] < -p[3])) && at.some((p) => p[3] > 0);
+  }
+  function openings(plan, eye, camera) {
+    const { door, windows } = plan;
+    const some = [[door.mid - door.w / 2, door.mid + door.w / 2, 0, door.h], ...windows].filter((w) => { quad(plan, w); return inView(camera); });
+    if (!some.length) return { shows: false, planes: null };
+    if (Math.abs(door.out[0] ? eye.x - door.front : eye.z - door.front) < 1.6) return { shows: true, planes: null };
+    quad(plan, [0, 1, 2, 3].map((k) => Math[k % 2 ? 'max' : 'min'](...some.map((w) => w[k]))));       // one opening round all that show
+    corner.forEach((c, i) => sides[i].crossVectors(e0.subVectors(c, eye), e1.subVectors(corner[(i + 1) % 4], eye)).normalize());
+    e0.set(0, 0, 0);
+    for (const c of corner) e0.addScaledVector(c, 0.25);
+    if (sides[0].dot(e0.sub(eye)) < 0) for (const p of sides) p.negate();
+    return { shows: true, planes: sides };
+  }
+  const own = (id) => all.find((r) => r.ready && r.plan.things.some((t) => t.id === id));
   const heres = (x, z) => all.find((r) => within(r.plan, x, z, 0.6))?.plan ?? null;
 
   return {
@@ -105,9 +140,15 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
     },
     place({ eye, camera }) {
       const inside = heres(eye.x, eye.z);
-      if (inside) camera.near = Math.min(camera.near, 0.08);
-      for (const r of all) if (r.it) r.it.group.visible = r.plan === inside || (r.state.open > 0.002 && toDoor(r.plan, eye.x, eye.z) < SEEN && (eye.x - r.plan.door.front) * r.plan.door.out[0] + (eye.z - r.plan.door.front) * r.plan.door.out[1] > -0.8);
-      return inside;
+      if (inside) camera.near = Math.min(camera.near, 0.06);
+      const seen = inside ? openings(inside, eye, camera) : { shows: true, planes: null };
+      for (const r of all) if (r.ready) r.it.group.visible = r.plan === inside || (r.state.open > 0.002 && toDoor(r.plan, eye.x, eye.z) < SEEN && (eye.x - r.plan.door.front) * r.plan.door.out[0] + (eye.z - r.plan.door.front) * r.plan.door.out[1] > -0.8);
+      for (const r of all) for (const { mesh } of r.leaves) {
+        const mine = r.plan === inside && mesh.userData.own;
+        for (const c of mesh.userData.chunks) c.levels = mine ? NONE : (c.kept ??= c.levels);
+        if (mesh.userData.own) mesh.userData.own.visible = !!mine;
+      }
+      return { inside, ...seen };
     },
     update(t, dt, v) {
       if (!v.out) return;
@@ -116,7 +157,7 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
         const far = inside ? 0 : toDoor(r.plan, v.x, v.z);
         r.far = far;
         if (far < r.plan.near && !r.job && !(performance.now() - (r.failed ?? -1e9) < 4000)) begin(r);
-        if (!r.it) continue;
+        if (!r.ready) continue;
         const want = inside || far < (r.state.open > 0 ? CLOSE : r.plan.door.open) ? 1 : 0;
         if (want !== r.state.open) {
           r.state.open = Math.min(1, Math.max(0, r.state.open + ((want - r.state.open > 0 ? 1 : -1) * Math.max(dt, 0.008)) / SWING));
@@ -139,7 +180,7 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
     has: (id) => !!own(id),
     here: heres,
     ready: ({ x, z }) => Promise.all(all.filter((r) => within(r.plan, x, z, 0.6)).map(begin)),
-    probe: () => Object.fromEntries(all.map((r) => [r.plan.id, { state: r.it ? (r.state.open >= 1 ? 'open' : r.state.open > 0 ? 'opening' : 'shut') : r.job ? 'coming' : 'far', open: r.state.open, far: r.far ?? null, triangles: r.it?.triangles ?? 0, shown: !!r.it?.group.visible }])),
+    probe: () => Object.fromEntries(all.map((r) => [r.plan.id, { state: r.ready ? (r.state.open >= 1 ? 'open' : r.state.open > 0 ? 'opening' : 'shut') : r.job ? 'coming' : 'far', open: r.state.open, far: r.far ?? null, triangles: r.it?.triangles ?? 0, shown: !!r.it?.group.visible }])),
     dispose() {
       gone = true;
       for (const r of all) r.it?.dispose();

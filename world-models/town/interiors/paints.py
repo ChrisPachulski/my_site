@@ -1,5 +1,5 @@
 # The paints an inside's pieces are named by, in the order the site has them (src/world/village/interiors/paints.js, which says what each looks
-# like; tests/unit/interiors.test.mjs holds the two together), and how much light each gives back while the room is baked.
+# like; scripts/check-interior.mjs holds the two together), and how much light each gives back while the room is baked.
 PAINTS = {
     'brick': (0.36, 0.17, 0.10), 'plaster': (0.62, 0.52, 0.38), 'flag': (0.26, 0.23, 0.20), 'stone': (0.46, 0.42, 0.35), 'oak': (0.27, 0.16, 0.08), 'oakdark': (0.13, 0.08, 0.05),
     'iron': (0.09, 0.09, 0.10), 'ironworn': (0.25, 0.24, 0.24), 'bronze': (0.45, 0.28, 0.10), 'clay': (0.42, 0.20, 0.11), 'coal': (0.02, 0.02, 0.02), 'ash': (0.38, 0.35, 0.32),

@@ -39,6 +39,7 @@ const STANDS = {
     south: from([33.4, 44.9], [30.4, 49.2], 1.3),
     'from-back': from([34.0, 42.0], [27.2, 44.6], 1.5),
     'from-corner': from([28.0, 40.0], [35.5, 46.6], 1.5),
+    east: from([31.0, 44.8], [36.0, 41.6], 1.4),
     up: from([29.2, 43.0], [33.4, 45.6], 6.2),
   },
 };
@@ -70,7 +71,7 @@ try {
       if ((only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
       await page.evaluate(PUT, s);
       if (!args.includes('--before')) await page.waitForFunction((which) => { const i = window.__village.probe().interiors?.[which]; return !i || i.state !== 'coming'; }, id, { timeout: 120000 });
-      for (const w of flag('work')?.split(',') ?? s.work ?? []) await page.evaluate((k) => window.__village.press(k), w);
+      for (const w of flag('work')?.split(',') ?? s.work ?? []) await page.evaluate((k) => window.__world.inspect().annex.village.indoors.press(k), w);
       await page.waitForTimeout(s.wait ?? 2200);
       const seen = await page.evaluate(() => window.__world.stats());
       const file = name + '-' + mode + '.png';

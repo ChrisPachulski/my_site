@@ -6,6 +6,7 @@
 // A .room (world-models/town/interiors/pack.py) is gzip over: 'ROOM', the length of a JSON head, the head, each mesh's numbers, and the light map as WebP.
 import { GROUND } from '../plan.js';
 import { lookOf } from './look.js';
+import { PAINTS } from './paints.js';
 import { makeSmithy, LOOK as SMITHY } from './smithy.js';
 
 const ROOMS = { smithy: [makeSmithy, SMITHY] };
@@ -36,16 +37,43 @@ function reader(bytes, at) {
     at += n * (wide ? 2 : 1);
     return out;
   };
-  return { take, indices(n, out) {
-    let next = 0;
+  // Triangles as pack.py edged() wrote them: each stands on one of the last edges, or spells its corners out.
+  const triangles = (n, far, out) => {
+    const edges = [];
+    const near = [];
+    const more = at + n;
+    let [next, k] = [0, 0];
+    const spelled = () => { const v = next - (bytes[more + k] | (bytes[more + far + k] << 8)); k += 1; return v; };
     for (let i = 0; i < n; i += 1) {
-      const back = bytes[at + i] | (bytes[at + n + i] << 8);
-      out[i] = next - back;
-      if (!back) next += 1;
+      const code = bytes[at + i];
+      if (code >= 240) {
+        const t = [];
+        for (let j = 0; j < 3; j += 1) {
+          const v = spelled();
+          if (v === next) next += 1;
+          near.unshift(v);
+          t.push(v);
+        }
+        out.set(t, i * 3);
+        edges.unshift([t[0], t[1]], [t[1], t[2]], [t[2], t[0]]);
+      } else {
+        const [q, p] = edges[code >> 4];
+        const low = code & 15;
+        let r;
+        if (low === 0) { r = next; next += 1; near.unshift(r); } else if (low < 15) r = near[low - 1];
+        else { r = spelled(); near.unshift(r); }
+        out[i * 3] = p;
+        out[i * 3 + 1] = q;
+        out[i * 3 + 2] = r;
+        edges.unshift([q, r], [r, p]);
+      }
+      if (edges.length > 24) edges.length = 24;
+      if (near.length > 24) near.length = 24;
     }
-    at += n * 2;
+    at += n + far * 2;
     return out;
-  } };
+  };
+  return { take, triangles };
 }
 
 async function read(THREE, path) {
@@ -63,7 +91,17 @@ async function read(THREE, path) {
     const P = r.take(n, 3, true, new Float32Array(n * 3), m.step);
     const pivot = head.pivots[m.name] ?? [0, 0, 0];
     for (let i = 0; i < n; i += 1) for (let k = 0; k < 3; k += 1) P[i * 3 + k] += m.at[k] - pivot[k];
-    const N = r.take(n, 3, false, new Float32Array(n * 3), -1 / 63);
+    const flat = r.take(n, 2, false, new Float32Array(n * 2), -1 / 60);
+    const N = new Float32Array(n * 3);
+    for (let i = 0; i < n; i += 1) {                                  // the square folded back to a ball
+      let [x, y] = [flat[i * 2], flat[i * 2 + 1]];
+      const z = 1 - Math.abs(x) - Math.abs(y);
+      if (z < 0) [x, y] = [(1 - Math.abs(y)) * (x >= 0 ? 1 : -1), (1 - Math.abs(x)) * (y >= 0 ? 1 : -1)];
+      const l = Math.hypot(x, y, z);
+      N[i * 3] = x / l;
+      N[i * 3 + 1] = y / l;
+      N[i * 3 + 2] = z / l;
+    }
     const U = r.take(n, 2, true, new Float32Array(n * 2));
     const O = r.take(n, 3, false, new Float32Array(n * 4), 1, 4);
     const L = r.take(n, 3, false, new Float32Array(n * 3), 1 / 255);
@@ -78,7 +116,7 @@ async function read(THREE, path) {
     g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
     g.setAttribute('aOwn', new THREE.BufferAttribute(O, 4));
     g.setAttribute('aLight', new THREE.BufferAttribute(L, 3));
-    g.setIndex(new THREE.BufferAttribute(r.indices(m.indices, new Uint16Array(m.indices)), 1));
+    g.setIndex(new THREE.BufferAttribute(r.triangles(m.indices / 3, m.far, new Uint16Array(m.indices)), 1));
     g.computeBoundingSphere();
     meshes[m.name] = { geometry: g, pivot };
     at += m.bytes;
@@ -110,8 +148,53 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
   }
   const room = make(ctx, { plan, mode, set, parts, uniforms, group, spots: got.spots, state });
   await renderer.compileAsync?.(group, new THREE.PerspectiveCamera(), scene);
+  // A leaf of the door as the town's file has it, in the room's paints and lit as it lies when open: by the fire across the room, and a little by the door.
+  const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': 'bronze' };
+  const ids = Object.keys(PAINTS);
+  function leaf(top, k, wide, hinge) {
+    const [P, N, U, O, L, I] = [[], [], [], [], [], []];
+    const v = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    const at = new THREE.Vector3();
+    const turn = new THREE.Matrix4().makeRotationY(k ? -wide : wide);
+    const fire = new THREE.Vector3(...set.sources[0].at).add(new THREE.Vector3(0, GROUND, 0));
+    top.updateMatrixWorld(true);
+    top.traverse((o) => {
+      if (!o.isMesh) return;
+      const { position, normal, color } = o.geometry.attributes;
+      const from = P.length / 3;
+      const id = ids.indexOf(PAINT[o.userData.paint] ?? 'oak');
+      for (let i = 0; i < position.count; i += 1) {
+        v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+        n.fromBufferAttribute(normal, i).transformDirection(o.matrixWorld);
+        P.push(v.x, v.y, v.z);
+        N.push(n.x, n.y, n.z);
+        U.push(1 + v.y - GROUND, 1 + Math.abs(v.z - hinge[2]) + 0.4 * Math.abs(v.x));
+        const board = Math.floor(Math.abs(v.z - hinge[2]) / 0.23);
+        O.push(id, 0.2 + 0.6 * ((board * 0.381) % 1), 0, 0);
+        at.set(v.x - hinge[0], 0, v.z - hinge[2]).applyMatrix4(turn);
+        at.set(at.x + hinge[0], v.y, at.z + hinge[2]);
+        n.applyMatrix4(turn);
+        const to = fire.clone().sub(at);
+        const d2 = to.lengthSq();
+        const shade = 0.35 + 0.65 * (color ? color.getX(i) : 1);
+        L.push(Math.min(1, Math.sqrt(((Math.max(0, n.dot(to)) / Math.sqrt(d2) + 0.12) * shade * 1.9) / d2)), 0.12, 0.20 * shade);
+      }
+      const index = o.geometry.index.array;
+      for (let i = 0; i < index.length; i += 1) I.push(from + index[i]);
+    });
+    const g = new THREE.BufferGeometry();
+    for (const [name, list, size] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['aOwn', O, 4], ['aLight', L, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+    g.setIndex(I);
+    const m = new THREE.Mesh(g, material);
+    m.name = 'inside-leaf-' + k;
+    m.matrixAutoUpdate = false;
+    m.frustumCulled = false;
+    m.renderOrder = -10.9;
+    return m;
+  }
   return {
-    group,
+    group, leaf,
     triangles: Object.values(got.meshes).reduce((n, m) => n + m.geometry.index.count / 3, 0),
     update(t, dt, v) {
       uniforms.uTime.value = t % 600;
