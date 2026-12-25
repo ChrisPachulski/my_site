@@ -103,7 +103,7 @@ function soften({ raw, texture }) {
 
 // One list of a file as rows again, in place: it is stored column by column, byte by byte, and points and normals as the steps from one to
 // the next (export_site.py, planes() and steps()).
-function rows(attribute, stepped) {
+export function rows(attribute, stepped) {
   const a = attribute.isInterleavedBufferAttribute ? attribute.data.array : attribute.array;
   const n = attribute.count;
   const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
@@ -140,7 +140,8 @@ export function unstep(model) {
     const index = o.geometry?.index;
     if (!index || done.has(index)) return;
     done.add(index);
-    if (planes && !o.geometry.userData.grain) rows(index, false);
+    const { grain, planes: own } = o.geometry.userData;                // a figure says so for itself
+    if (grain ? own : planes) rows(index, false);
     const a = index.array;
     let at = 0;
     for (let i = 0; i < a.length; i += 1) {

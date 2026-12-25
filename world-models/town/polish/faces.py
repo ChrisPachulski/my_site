@@ -1,0 +1,359 @@
+# The heads of the town's people, met at a metre: heads.human() with the thirds of a real face, lids over larger eyes, a nose with
+# wings and a bridge, lips, ears with a rim, a jaw; hair in locks shaded round; and the neck, from the collar bones to the jaw.
+#
+# What is finer than a triangle is the shader's (src/world/village/figures.js, face()): the brows hair by hair, lashes, the lips' edge,
+# stubble, blush, pores, the lines years leave. It is told where they go by card(), written beside the figure's bones, and draws them by
+# the same curves as these: brow_y(), LID, lips(). What is changed here has to be changed there.
+#
+# Each head is about its own neck joint: the crown 0.2 up, the chin 0.026 down, the face toward +z.
+import math
+
+import bpy  # noqa: F401
+import numpy as np
+
+import heads
+import people as P_
+import sculpt
+import tkit
+from sculpt import F32, Field, along, blend, both, carve, curve, ell, mould, noise, path, slab, within
+
+EY, EZ, BALL = 0.0880, 0.0690, 0.0152                                 # an eye's height, how far forward its middle is, its ball: wider than life, so that it fills the corners of the slit
+LID = (0.0146, 0.0046, 0.0037)                                        # the opening: half its width, its height over the middle and under it
+MY = 0.0212                                                           # where the lips meet
+
+
+def seed_of(extra):
+    return tkit.h(repr(sorted((k, str(v)) for k, v in extra.items() if k != 'look')), 99991)
+
+
+def own(seed, k, a=-1.0, b=1.0):
+    """A number of a person's own."""
+    return a + (b - a) * ((seed * 0.6180339 + k * 0.3719) * 7.13 % 1.0)
+
+
+def lips(x, wide, smile):
+    """The upper lip's edge, the line between and the lower lip's edge at x metres from the middle."""
+    w = 0.0252 * wide
+    u = np.clip(np.abs(x) / w, 0, 1)
+    line = MY + 0.0052 * smile * u ** 2 - 0.0006 * np.cos(u * 9.0) * (1 - u)
+    up = line + (0.0076 * (1 - u ** 1.7)) * (1 - 0.16 * np.exp(-(x / 0.0026) ** 2))
+    low = line - 0.0094 * (1 - u ** 2.4)
+    return up, line, low
+
+
+def opening(P, ew, tall, tilt=0.0014):
+    """How far a spot is outside the slit of the eye, seen from before it."""
+    w, up, low = LID
+    u = (np.abs(P[:, 0]) - ew) / w
+    y = P[:, 1] - EY - tilt * u
+    k = np.clip(1 - np.abs(u) ** 2.3, 0, 1)
+    return np.maximum(np.maximum(y - up * tall * k, -low * k - y), (np.abs(u) - 1.0) * w * 0.8) * 0.85
+
+
+def slit_of(x):
+    """How wide open a person's eyes are, of LID."""
+    old = max(0.0, min(1.0, (x['years'] - 38) / 30))
+    return (1.36 if x['child'] else 1.12 if x['brow'] < 0.7 else 1.0) * (1 - 0.16 * old) * own(seed_of(x), 4, 0.80, 1.02)
+
+
+def ear():
+    """The left one: a plate, the rim that rolls round it, the fold inside that, the hollow, the flap before it and the lobe."""
+    rim = [(0.0760, 0.0850, 0.0066), (0.0780, 0.0985, 0.0078), (0.0818, 0.1070, 0.0010), (0.0862, 0.1078, -0.0090), (0.0890, 0.0990, -0.0170), (0.0884, 0.0840, -0.0178), (0.0842, 0.0690, -0.0110), (0.0795, 0.0595, -0.0010)]
+    fold = [(0.0822, 0.0990, -0.0005), (0.0852, 0.0950, -0.0080), (0.0850, 0.0835, -0.0108), (0.0822, 0.0725, -0.0060)]
+    plate = blend(0.006, ell((0.0812, 0.0848, -0.0055), (0.0040, 0.0215, 0.0120), (4, -28, -4)), ell((0.0755, 0.0820, -0.0060), (0.0090, 0.0185, 0.0110)))
+    f = blend(0.0035, plate, path(curve(rim, 4), along([0.0028, 0.0034, 0.0036, 0.0034, 0.0030, 0.0028, 0.0034, 0.0044], 29)))
+    f = blend(0.0030, f, path(curve(fold, 4), along([0.0020, 0.0024, 0.0024, 0.0018], 13)))
+    f = carve(f, ell((0.0862, 0.0835, 0.0002), (0.0080, 0.0096, 0.0064), (0, -26, 0)), 0.003)
+    f = blend(0.004, f, ell((0.0790, 0.0800, 0.0082), (0.0042, 0.0062, 0.0034)))
+    return blend(0.004, f, ell((0.0805, 0.0605, 0.0010), (0.0040, 0.0074, 0.0062)))
+
+
+def human(skin='a', hair='black', cut='crop', beard=None, years=30, iris='brown', wide=1.0, jaw=1.0, nose=1.0, brow=1.0, look=(0, 0), smile=0.45, child=False):
+    extra = dict(skin=skin, hair=hair, cut=cut, beard=beard, years=years, iris=iris, wide=wide, jaw=jaw, nose=nose, brow=brow, smile=smile, child=child)
+    s = seed_of(extra)
+    old = max(0.0, min(1.0, (years - 38) / 30))
+    soft = 1.0 if child or brow < 0.7 else 0.0                          # a woman's or a child's: rounder, nothing juts
+    w, n = wide, nose
+    ew = 0.0328 * w
+    long = own(s, 5, -0.0045, 0.0050) * (0.5 if soft else 1.0)          # a chin that comes further down, or less far
+    full = own(s, 1, -0.4, 1.0) * (1 - 0.8 * old)                       # how much there is over the bone
+    f = blend(0.030, ell((0, 0.119, -0.016), (0.0755, 0.0835, 0.0965)), ell((0, 0.070, 0.024), (0.0590 * w, 0.0740, 0.0630)))
+    f = blend(0.024, f, both(path([(0.0600 * w, 0.0700, -0.0040), (0.0535 * w * jaw, 0.0200, 0.0080), (0.0335 * w * jaw, -0.0040 - long * 0.6, 0.0480), (0.0130 * jaw, -0.0110 - long, 0.0730)], [0.0125, 0.0125, 0.0120, 0.0120])), ell((0, 0.0120, 0.0300), (0.0430 * w * jaw, 0.0200, 0.0460)))
+    f = blend(0.020, f, ell((0, 0.0250, 0.0640), (0.0315, 0.0300, 0.0265)))                                                   # over the teeth
+    f = blend(0.014, f, ell((0, -0.0060 - long, 0.0790 + own(s, 6, -0.002, 0.004) * (1 - soft)), ((0.0145 if not soft else 0.0120) * jaw, 0.0120, 0.0125)))                # the chin
+    f = blend(0.018, f, both(path([(0.0420 * w, 0.0680, 0.0640), (0.0585 * w, 0.0735, 0.0430), (0.0690 * w, 0.0800, 0.0120)], [0.0120 + 0.0015 * soft, 0.0100, 0.0070])))      # the cheek's bone
+    f = blend(0.018, f, both(ell((0.0400 * w, 0.0480, 0.0560), (0.0150 + 0.0030 * full, 0.0190, 0.0150 + 0.0035 * full))))     # and what covers it
+    f = carve(f, both(ell((0.0835 * w, 0.1130, 0.0430), (0.0130, 0.0230, 0.0270))), 0.022)
+    # the brow, higher at one side than the other by a hair; the sockets under it
+    b = brow * (0.62 if soft else own(s, 9, 0.80, 1.20))
+    f = blend(0.013, f, both(path(curve([(0.0040, 0.1040, 0.0890), (0.0220, 0.1085, 0.0900), (0.0400 * w, 0.1075, 0.0800), (0.0530 * w, 0.1000, 0.0620)], 4), along([0.0070 * b, 0.0092 * b, 0.0088 * b, 0.0060], 13))))
+    f = carve(f, both(ell((ew + 0.0010, EY - 0.0010, 0.1000), (0.0200, 0.0125, 0.0165), (0, 17, 0))), 0.015)
+    # the nose: the pyramid it stands on, its bridge, a hump on some, the tip, the wings, the nostrils and the crease round them
+    lean, hump = 0.0010 * own(s, 2), max(0.0, own(s, 3)) * (0.0 if soft else 1.0)
+    tip, droop = 0.1100 + 0.0065 * n, own(s, 10, -0.0022, 0.0016) * (0.3 if soft else 1.0) - 0.0016 * old
+    f = blend(0.010, f, path([(0, 0.0990, 0.0800), (0, 0.0760, 0.0870), (0, 0.0545, 0.0925)], [0.0095, 0.0118, 0.0150]))
+    f = blend(0.006, f, path([(0, 0.1000, 0.0880), (lean, 0.0850, 0.0940 + 0.0012 * n + 0.0016 * hump), (lean, 0.0700, 0.1015 + 0.0032 * n + 0.0006 * hump), (0, 0.0560, tip - 0.0015)], [0.0072, 0.0062, 0.0064, 0.0072]))
+    f = blend(0.005, f, both(ell((0.0032, 0.0533 + droop, tip), (0.0066, 0.0070, 0.0074))))
+    f = blend(0.0045, f, both(ell((0.0130, 0.0500, 0.0988 + 0.0020 * n), (0.0058 + 0.0010 * n, 0.0074, 0.0100), (0, 18, 0))))
+    f = carve(f, both(ell((0.0072, 0.0432, 0.1040 + 0.0026 * n), (0.0032, 0.0034, 0.0066), (-12, -14, 0))), 0.0022)
+    f = carve(f, both(path(curve([(0.0150, 0.0590, 0.0985), (0.0200, 0.0520, 0.0935), (0.0188, 0.0445, 0.0920)], 4), 0.0010)), 0.0034)
+    f = carve(f, path([(0, 0.0420, 0.1010), (0, 0.0335, 0.1005)], 0.0020), 0.0050)
+    # the mouth
+    x = np.array([0.0246 * w, 0.0175, 0.0100, 0.0042, 0.0])
+    up, line, low = lips(x, w, smile)
+    z = np.array([0.0800, 0.0880, 0.0940, 0.0972, 0.0972])
+    f = blend(0.0050, f, both(path(curve(list(zip(x, line + (up - line) * 0.42, z)), 4), along([0.0014, 0.0032, 0.0040, 0.0042, 0.0036], 17))))
+    f = blend(0.0050, f, both(path(curve(list(zip(x, line + (low - line) * 0.44, z - 0.0012)), 4), along([0.0014, 0.0036, 0.0050, 0.0054, 0.0054], 17))))
+    f = carve(f, both(path(curve(list(zip([0.0262 * w, *x[1:]], line, z + np.array([0.0022, 0.0034, 0.0042, 0.0046, 0.0046]))), 4), along([0.0010, 0.0013, 0.0013, 0.0012, 0.0012], 17))), 0.0022)
+    f = carve(f, both(path(curve([(0.0135, MY - 0.0150, 0.0905), (0, MY - 0.0170, 0.0940)], 4), 0.0022)), 0.0080)
+    crease = 0.35 + 0.65 * old
+    f = carve(f, both(path(curve([(0.0205, 0.0525, 0.0915), (0.0295, 0.0380, 0.0840), (0.0325, 0.0200, 0.0745)], 4), 0.0006 + 0.0016 * old)), 0.0040 + 0.005 * crease)
+    if old > 0:                                                       # hollow cheeks and temples, a bag under each eye, the jaw's edge slack
+        f = carve(f, both(ell((0.0690 * w, 0.0400, 0.0480), (0.0095 + 0.0035 * old, 0.0200, 0.0220))), 0.014)
+        f = blend(0.006, f, both(path(curve([(ew - 0.0100, EY - 0.0125, 0.0835), (ew + 0.0020, EY - 0.0160, 0.0840), (ew + 0.0140, EY - 0.0125, 0.0760)], 4), 0.0020 + 0.0016 * old)))
+        f = blend(0.012, f, both(ell((0.0400 * w * jaw, 0.0000, 0.0440), (0.0080, 0.0100 * (0.6 + 0.4 * old), 0.0140))))
+    # the lids over the balls: a crease over the upper one, the slit cut through to the ball
+    tall = slit_of(extra)
+    f = blend(0.0045, f, both(ell((ew, EY, EZ), BALL + 0.0019)))
+    arc = [(ew + (BALL + 0.0021) * math.sin(a) * math.cos(0.50), EY + (BALL + 0.0021) * math.sin(0.50 - 0.10 * a * a), EZ + (BALL + 0.0021) * math.cos(a) * math.cos(0.50)) for a in np.linspace(-0.85, 0.95, 7)]
+    f = carve(f, both(path(arc, 0.0007)), 0.0022)
+    slit = Field(lambda P: np.maximum(opening(P, ew, tall), EZ + 0.004 - P[:, 2]), (-0.055, EY - 0.008, EZ), (0.055, EY + 0.010, 0.11))
+    f = carve(f, slit, 0.0007)
+    neck = path([(0, -0.0400, -0.0150), (0, 0.0300, -0.0060)], [0.0400, 0.0480])   # lost in the neck itself (throat())
+    if cut not in ('fringe', 'none'):                                   # the skull stands back from under the hair
+        under = heads.GROWS if cut != 'boy' else heads.GROWS_LOW
+        f = f.shifted(lambda P: 0.0070 * np.clip(-under.d(P) / 0.014, 0, 1))
+    f = blend(0.003, blend(0.022, f, neck), both(ear()))
+    red = both(ell((0.090, 0.085, -0.008), 0.020))
+
+    def tint(P):                                                      # the broad tones; the fine ones are the shader's
+        k = 1.0 + 0.30 * np.clip(1 - np.maximum(red.d(P), 0) / 0.010, 0, 1)
+        k -= (0.20 + 0.14 * old) * np.clip(1 - np.linalg.norm((np.abs(P) - np.array([ew - 0.004, EY - 0.001, 0.082], dtype=F32)) / np.array([0.022, 0.016, 0.030], dtype=F32), axis=1), 0, 1)
+        k += 0.10 * noise(P, 0.024, 3)
+        return np.clip(k, 0, 2)
+    fine = ((both(ell((ew, EY, 0.080), (0.0170, 0.0100, 0.014))), 0.008, 1.0), (ell((0, MY, 0.092), (0.0270, 0.0110, 0.018)), 0.008, 0.90), (ell((0, 0.052, 0.104), (0.0185, 0.0120, 0.018)), 0.008, 0.90), (both(ell((0.088, 0.084, -0.006), (0.010, 0.026, 0.016))), 0.006, 0.55), (ell((0, 0.055, 0.075), (0.055, 0.070, 0.040)), 0.012, 0.35))
+
+    def dear(P):
+        return np.max([np.clip(1.0 - g.d(P) / fade, 0, 1) * much for g, fade, much in fine], axis=0)
+    tris = 2700 * (0.55 + 0.45 * P_.RICH if P_.RICH < 1 else 1.0)
+    out = [('stone-skin' if skin != 'b' else 'stone-skin-deep', mould(f, 0.0015, tris / level(), tones(skin, s), 'skin', tint, eps=0.0019, dear=dear, hold=0.15))]
+    out += [heads.eye((sg * ew, EY, EZ), BALL, iris, (look[0] * 0.8 - sg * 1.0, look[1] * 0.35 - 1), 0.445, 0.165) for sg in (-1, 1)]
+    out += heads.hairs(hair, cut, beard, wide, jaw, brow, old, long)
+    return out
+
+
+def level():
+    """mould() makes this share of the triangles it is asked for."""
+    return sculpt.LEVEL
+
+
+def tones(skin, seed):
+    """A skin a little warmer or paler than the next one of its kind."""
+    def moved(c, a, b):
+        r, g, bl = [int(c[i:i + 2], 16) for i in (1, 3, 5)]
+        return '#%02x%02x%02x' % tuple(int(min(255, max(0, v))) for v in (r * a, g * a * (1 + 0.5 * b), bl * a * (1 + b)))
+    a, b = own(seed, 7, 0.94, 1.06), own(seed, 8, -0.07, 0.07)
+    return [(moved(d, a, b), moved(n, a, b)) for d, n in heads.SKINS[skin]]
+
+
+# What work and weather have left on a face: [soot or dust, how red the weather has made it, freckles]
+LEFT = {'caster': (0.9, 0.5, 0.0), 'caster-boy': (0.55, 0.2, 0.9), 'client-d': (0.0, 0.0, 0.0), 'watcher-d': (0.0, 0.35, 0.3), 'player-d1': (0.0, 0.7, 0.0), 'player-d0': (0.0, 0.25, 0.2), 'changer': (0.0, 0.15, 0.0),
+        'east-joiner': (0.7, 0.3, 0.0), 'east-drawer': (0.0, 0.25, 0.4), 'shepherd': (0.25, 0.7, 0.0), 'lookout': (0.0, 0.8, 0.5), 'mason': (0.45, 0.4, 0.0), 'treader': (0.4, 0.3, 0.0), 'laundress': (0.0, 0.6, 0.3), 'gardener-d': (0.35, 0.7, 0.2),
+        'crier-d': (0.0, 0.6, 0.0), 'toll-d': (0.0, 0.5, 0.0), 'mother-d': (0.0, 0.2, 0.5), 'post-d': (0.1, 0.3, 0.0), 'guard-d': (0.15, 0.5, 0.0)}
+
+
+def card(extra, name=''):
+    """What the shader is told of a face (figures.js, face()): [eye's middle from the nose, how wide, the brows' weight, years 0 to 1, smile, how dark the
+    stubble is, how much the lips are coloured, bald, how wide open the eyes are, and LEFT], then the hair's colour by day and by night."""
+    x = {'skin': 'a', 'hair': 'black', 'cut': 'crop', 'beard': None, 'years': 30, 'iris': 'brown', 'wide': 1.0, 'jaw': 1.0, 'nose': 1.0, 'brow': 1.0, 'smile': 0.45, 'child': False, **extra}
+    old = max(0.0, min(1.0, (x['years'] - 38) / 30))
+    soft = x['child'] or x['brow'] < 0.7
+    beard = 0.0 if soft else {'stubble': 0.85, 'full': 0.3, 'short': 0.55}.get(x['beard'], 0.28)
+    ramp = heads.HAIRS[x['hair']]
+    return {'at': [round(float(v), 4) for v in (0.0328 * x['wide'], x['wide'], (0.8 if soft else 1.0) * x['brow'], old, x['smile'], beard, 0.60 if x['child'] else 1.0 if soft else 0.85, 1.0 if x['cut'] == 'fringe' else 0.0, slit_of(x), *LEFT.get(name, (0.0, 0.3, 0.0)))],
+            'hair': [list(ramp[0]), list(ramp[1])]}
+
+
+# -- hair
+
+def locks(f, roots, flow, long, wide, high, curl, ramp, seed, steps=3, tone=0.0, lift=0.0):
+    """Hair as laid locks: each a round tapering band on f, its point last, its edges sunk in the one beneath. Its shading is a round
+    lock's whatever its few triangles are: the normal of an edge leans out sideways."""
+    from polish.folk import onto, skin, unit
+    rr = np.random.default_rng(int(seed) % (1 << 31))
+    n = len(roots)
+    P, N = onto(f, roots, lift)
+    t = flow(P) + 0.20 * rr.normal(size=(n, 3))
+    size = rr.uniform(0.72, 1.22, n)
+    side = np.where(P[:, 0] + 0.010 * rr.normal(size=n) > 0, 1.0, -1.0) * rr.uniform(0.4, 1.3, n)
+    u = np.linspace(0, 1, steps + 1)
+    ws = np.interp(u, [0, 0.25, 0.65, 1], [0.70, 1.0, 0.78, 0.05]) * wide / 2
+    hs = np.interp(u, [0, 0.35, 0.7, 1], [0.15, 0.95, 0.90, 0.10]) * high
+    ks = np.interp(u, [0, 0.35, 1], [0.18, 0.50, 0.72])
+    G, M, K = np.zeros((n, steps + 1, 3, 3)), np.zeros((n, steps + 1, 3, 3)), np.zeros((n, steps + 1, 3))
+    dark = rr.uniform(-0.20, 0.17, n) + tone
+    for i in range(steps + 1):
+        t = unit(t - N * (t * N).sum(axis=1)[:, None])
+        b = np.cross(N, t)
+        w, up = (ws[i] * size)[:, None], (hs[i] * size * rr.uniform(0.9, 1.1, n))[:, None]
+        G[:, i] = np.stack([P - b * w - N * 0.0030, P + N * up, P + b * w - N * 0.0030], 1)
+        nose = t * 0.35 * (u[i] - 0.45)
+        M[:, i] = np.stack([unit(N * 0.62 - b * 0.78 + nose), unit(N + nose), unit(N * 0.62 + b * 0.78 + nose)], 1)
+        K[:, i] = np.stack([ks[i] - 0.30 + dark, ks[i] + 0.14 + dark, ks[i] - 0.30 + dark], 1)
+        a = np.radians(curl * side / steps)[:, None]
+        t = t * np.cos(a) + np.cross(N, t) * np.sin(a)
+        P, N = onto(f, P + t * (long * size / steps)[:, None], lift, 3)
+    i, j = [a.ravel() for a in np.meshgrid(np.arange(steps), np.arange(2), indexing='ij')]
+    a, b, c, d = i * 3 + j, i * 3 + j + 1, i * 3 + j + 4, i * 3 + j + 3
+    T = np.stack([np.stack([a, b, c], 1), np.stack([a, c, d], 1)], 1).reshape(-1, 3)
+    T = np.where(T >= steps * 3, steps * 3 + 1, T)
+    T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])]
+    T = (T[None] + np.arange(n)[:, None, None] * (steps + 1) * 3).reshape(-1, 3)
+    V, Nv = G.reshape(-1, 3), M.reshape(-1, 3)
+    A = V[T]
+    if float((np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]) * Nv[T[:, 0]]).sum()) < 0:
+        T = T[:, ::-1]
+    return skin(V, T, Nv[T].reshape(-1, 3), np.clip(K, 0, 1).reshape(-1)[T].ravel(), ramp, 'hair')
+
+
+CROWN = np.array([0.006, 0.206, -0.052])
+CUTS = {
+    # a cut: how many locks, how long, wide and high each is, how far it curls, in how many steps; the same for the row along its edge
+    'crop': ((136, 0.042, 0.0150, 0.0054, 34, 3), (138, 0.0205, 0.0076, 0.0024, 26, 2)),
+    'curls': ((128, 0.039, 0.0172, 0.0094, 165, 4), (84, 0.0265, 0.0112, 0.0054, 150, 3)),
+    'shorn': ((290, 0.0235, 0.0088, 0.0020, 30, 2), (130, 0.0150, 0.0060, 0.0014, 18, 2)),
+    'boy': ((116, 0.057, 0.0170, 0.0062, 26, 3), (96, 0.0335, 0.0098, 0.0030, 22, 2)),
+}
+
+
+def hairs(hair, cut, beard, wide, jaw, brow, old, long=0.0):
+    """A dark cap, the locks over it, and along the brow, the temples and the nape small ones whose points lie on the skin."""
+    from polish.folk import among, unit
+    name = 'stone-hair-grey' if hair in ('grey', 'white') else 'stone-hair'
+    ramp = heads.HAIRS[hair]
+    scalp = blend(0.03, ell((0, 0.119, -0.016), (0.0795, 0.0855, 0.0990)), ell((0, 0.075, -0.045), (0.072, 0.065, 0.066)))
+    seed = tkit.h(repr((hair, cut, beard, wide, jaw, brow, old))) % 9973
+    middle, laid, rich = (0, 0.10, -0.02), [], P_.RICH ** 0.8
+    if cut in CUTS:
+        line = heads.GROWS if cut != 'boy' else heads.GROWS_LOW
+        ragged = line.shifted(lambda P: 0.0035 * noise(P, 0.018, seed) + 0.0060 * np.clip(old, 0, 1) * np.clip((P[:, 2] - 0.03) / 0.03, 0, 1))
+        big, small = CUTS[cut]
+        puff = {'crop': 0.0030, 'curls': 0.0070, 'boy': 0.0042, 'shorn': 0.0012}[cut]
+        laid.append((name, mould(within(scalp.fat(puff), ragged.fat(-0.0035), 0.004), 0.0050, 210 / level(), ramp, 'hair', lambda P: np.full(len(P), 0.16))))
+        for (n, long, w, high, curl, steps), edge in ((big, False), (small, True)):
+            inside = lambda P, edge=edge: (lambda d: (d < 0.0012) & (d > -0.0070) & ((P[:, 1] > 0.074) | (P[:, 2] < -0.018)) if edge else d < -0.0055)(ragged.d(P.astype(F32)))      # noqa: E731
+            roots = among(scalp, middle, inside, round(n * rich), seed + edge)
+            flow = lambda P: unit(unit(P - CROWN) + np.array([0, -0.35, 0.10]))                                     # noqa: E731
+            laid.append((name, locks(scalp.fat(0.0002 if edge else puff), roots, flow, long, w / rich ** 0.5, high, curl, ramp, seed + edge, steps, 0.06 if edge else 0.0)))
+    elif cut == 'fringe':                                                 # bald on top: a wreath of it from ear to ear
+        ring = blend(0.02, ell((0, 0.066, -0.095), (0.130, 0.050, 0.075), (14, 0, 0)), both(ell((0.085, 0.092, -0.012), (0.030, 0.030, 0.034))))
+        laid.append((name, mould(within(scalp.fat(0.0012), ring, 0.012), 0.0045, 260 / level(), ramp, 'hair', lambda P: np.full(len(P), 0.36))))
+        roots = among(scalp, middle, lambda P: ring.d(P.astype(F32)) < 0.003, round(100 * rich), seed)
+        laid.append((name, locks(scalp.fat(0.0010), roots, lambda P: unit(unit(P - CROWN) + np.array([0, -0.5, 0.25])), 0.034, 0.0110, 0.0052, 48, ramp, seed, 3, 0.10)))
+    elif cut == 'parted':                                                 # drawn from a parting over the ears to the nape in waves
+        line = heads.GROWS.shifted(lambda P: 0.0020 * noise(P, 0.02, seed))
+        laid.append((name, mould(within(scalp.fat(0.0045), line.fat(-0.001), 0.006).shifted(lambda P: 0.0016 * np.sin(waved(P) * 6.3)), 0.0040, 900 / level(), ramp, 'hair', lambda P: np.clip(0.45 - 0.30 * np.sin(waved(P) * 6.3), 0, 1))))
+        roots = among(scalp, middle, lambda P: line.d(P.astype(F32)) < -0.002, round(150 * rich), seed)
+        back = lambda P: unit(np.stack([np.sign(P[:, 0]) * 0.75, np.full(len(P), -0.55), np.full(len(P), -0.75)], 1))   # noqa: E731
+        laid.append((name, locks(scalp.fat(0.0046), roots, back, 0.062, 0.0105, 0.0030, 14, ramp, seed, 4, 0.05)))
+    if brow > 0.7 and old > 0.3:                                          # an old man's brows stand out from the face
+        laid.append((name, brows(wide, brow, old, ramp, seed)))
+    if beard in ('full', 'short'):
+        laid += [(name, g) for g in beard_of(beard, wide, jaw, ramp, seed, long)]
+    return laid
+
+
+def waved(P):
+    """Across the waves of hair drawn back."""
+    return (P[:, 2] * 0.55 + P[:, 1] * 0.75 + 0.35 * np.abs(P[:, 0])) / 0.013
+
+
+def brow_y(x, wide):
+    t = np.clip((np.abs(x) - 0.0090) / (0.0435 * wide), 0, 1)
+    return 0.1040 + 0.0076 * np.sin(2.2 * t) - 0.0070 * t ** 3
+
+
+def brows(wide, brow, old, ramp, seed):
+    from polish.folk import skin, unit
+    rr = np.random.default_rng(seed)
+    V, N, T, K = [], [], [], []
+    for sg in (-1, 1):
+        for k in range(20):
+            x = 0.0100 + (0.0400 * wide) * (k + rr.uniform()) / 20
+            t = (x - 0.009) / (0.0435 * wide)
+            y = brow_y(x, wide) + 0.0032 * brow * rr.uniform(-1, 1) * (1 - 0.6 * t)
+            z = float(np.interp(x, [0.009, 0.022, 0.040, 0.053], [0.0965, 0.0985, 0.0890, 0.0700]))
+            way = unit([0.45 + 0.75 * t, 0.75 - 1.05 * t, 0.55 - 0.7 * t])
+            out = unit([0.5 * t, 0.15, 1.0])
+            b = unit(np.cross(out, way))
+            L, w = 0.0105 * rr.uniform(0.8, 1.3), 0.0011
+            q = np.array([x, y, z])
+            rows = [q - b * w, q + b * w, q + way * L * 0.55 - b * w * 0.8 + out * 0.0012, q + way * L * 0.55 + b * w * 0.8 + out * 0.0012, q + way * L + out * 0.0006]
+            at = len(V)
+            V += [v * [sg, 1, 1] for v in rows]
+            N += [unit(v * np.array([sg, 1, 1])) for v in (out - b * 0.5, out + b * 0.5, out - b * 0.5, out + b * 0.5, out)]
+            K += [0.35, 0.35, 0.65, 0.65, 0.95]
+            T += [np.array(v) + at for v in ((0, 1, 3), (0, 3, 2), (2, 3, 4))]
+    V, N, T, K = np.array(V), np.array(N), np.array(T), np.array(K)
+    A = V[T]
+    over = (np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]) * N[T[:, 0]]).sum(axis=1) < 0
+    T[over] = T[over][:, ::-1]
+    return skin(V, T, N[T].reshape(-1, 3), K[T].ravel(), ramp, 'hair')
+
+
+def beard_of(beard, wide, jaw, ramp, seed, drop=0.0):
+    """drop: how much lower than most this chin comes."""
+    from polish.folk import among, unit
+    long = beard == 'full'
+    deep, rich = 0.0115 if long else 0.0046, P_.RICH ** 0.8
+    chin = blend(0.02, both(path([(0.0640 * wide, 0.0740, 0.0120), (0.0590 * wide * jaw, 0.0440, 0.0200), (0.0520 * wide * jaw, 0.0190, 0.0280), (0.0300 * wide * jaw, -0.0050 - drop * 0.6, 0.0560), (0, -0.0100 - drop - deep * 0.6, 0.0715)], [0.0070 + deep * 0.3, 0.0100 + deep * 0.5, 0.0130 + deep * 0.7, 0.0165 + deep, 0.0190 + deep])), ell((0, 0.0050 - drop * 0.5, 0.0640), (0.0300, 0.0170 + max(0.0, drop) * 0.5, 0.0300 + deep * 0.5)))
+    lip = both(path(curve([(0.0020, 0.0365, 0.0985), (0.0145, 0.0340, 0.0950), (0.0290 * wide, 0.0190, 0.0800)], 4), along([0.0030, 0.0046, 0.0052], 9)))
+    shape = 'jaw' if long else ('jaw', 'chin', 'point')[seed % 3]            # round the whole jaw, on the chin alone, or let grow to a point
+    if shape == 'chin':
+        chin = carve(chin, both(ell((0.0640 * wide, 0.0400, 0.0060), (0.0270, 0.0560, 0.0440))), 0.006)
+    elif shape == 'point':
+        chin = blend(0.010, chin, ell((0, -0.0200 - drop, 0.0760), (0.0150, 0.0190, 0.0130)))
+    mouth = ell((0, MY - 0.0010, 0.1040), (0.0225 * wide, 0.0092, 0.0200))
+    body = blend(0.004, carve(blend(0.010, chin, lip), mouth, 0.004), lip)
+    out = [mould(body.shifted(lambda P: 0.0022 * (np.abs(noise(P * np.array([1.0, 0.55, 1.0], dtype=F32), 0.010, 6)) - 0.35)), 0.0032, 380 / level(), ramp, 'hair', lambda P: np.clip(0.26 + 0.25 * noise(P, 0.012, 7), 0, 1))]
+    clear = blend(0.004, ell((0, MY - 0.001, 0.100), (0.0250 * wide, 0.0105, 0.030)), ell((0, 0.070, 0.095), (0.050, 0.030, 0.05)))
+    roots = among(body, (0, 0.022, 0.030), lambda P: (clear.d(P.astype(F32)) > 0.002) & (P[:, 2] > 0.002) & (P[:, 1] < 0.078), round((88 if long else 80) * rich), seed + 3)
+    flow = lambda P: unit(np.stack([-0.30 * P[:, 0] / 0.05, np.full(len(P), -1.0), 0.22 + 0 * P[:, 0]], 1))          # noqa: E731
+    size = (0.031, 0.0128, 0.0056, 70, 4) if long else (0.0180, 0.0100, 0.0024, 40, 3)
+    out.append(locks(body, roots, flow, size[0], size[1] / rich ** 0.5, size[2], size[3], ramp, seed + 5, size[4]))
+    # the moustache: from under the nose out and down over the corners of the mouth
+    roots = among(lip, (0, 0.030, 0.085), lambda P: (P[:, 2] > 0.080) & (P[:, 1] > 0.026), round(34 * rich), seed + 9)
+    out.append(locks(lip.fat(0.0004), roots, lambda P: unit(np.stack([np.sign(P[:, 0]) * (0.9 + 0 * P[:, 0]), -0.45 - 12 * np.abs(P[:, 0]), -0.3 + 0 * P[:, 0]], 1)), 0.0165, 0.0062, 0.0026, 18, ramp, seed + 11, 3, 0.05))
+    return out
+
+
+# -- the neck
+
+def bust(p, flesh, finish, material, trunk, tint=1.0, furry=False):
+    """What shows at the neck of the clothes: on the breast the collar bones and the slope of the shoulders; and the neck itself, on the
+    neck's own bone, with the two cords from behind the ears to the notch, which the head's own root is lost in."""
+    if furry:
+        return WAS['bust'](p, flesh, finish, material, trunk, tint, furry)
+    s, g = p.s, p.b ** 0.5
+    k = lambda P: np.clip(tint + 0.14 * noise(P, 0.04, 2), 0, 2)                                                    # noqa: E731
+    slope = p.u('chest', both(path([(0.028, 1.520, -0.034), (0.080, 1.463, -0.034), (0.135 * p.b, 1.430, -0.020)], [0.024, 0.030, 0.034])))
+    bones = p.u('chest', both(path(curve([(0.014, 1.424, 0.058), (0.062, 1.433, 0.058), (0.128 * p.b, 1.452, 0.014)], 4), 0.0068)))
+    root = p.u('chest', path([(0, 1.420, -0.020), (0, 1.490, -0.014)], [0.066 * g, 0.054 * g]))
+    f = blend(0.012 * s, blend(0.035 * s, within(trunk, p.u('chest', ell((0, 1.450, 0.010), (0.150, 0.125, 0.140))), 0.01), within(slope, trunk.fat(0.004 * s), 0.004)), within(bones, trunk.fat(0.0045 * s), 0.003))
+    f = within(blend(0.022 * s, f, root), p.u('chest', ell((0, 1.458, 0.010), (0.096 * p.b ** 0.5, 0.082, 0.110))), 0.004)      # no further than a neckline shows: on a shoulder it came through the wool
+    f = carve(f, p.u('chest', ell((0, 1.427, 0.066), (0.010, 0.012, 0.014))), 0.012 * s)
+    p.hang('chest', material, mould(f, 0.0050 * s, 380 * P_.RICH / level(), flesh, finish, k))
+    n = path([(0, 1.440, -0.018), (0, 1.505, -0.010), (0, 1.565, -0.004)], [0.0545 * g, 0.0500 * g, 0.0440])
+    n = blend(0.012, n, both(path(curve([(0.013, 1.434, 0.040), (0.031, 1.488, 0.032), (0.043, 1.540, 0.000)], 4), along([0.0062, 0.0088, 0.0060], 9))))      # they end under the jaw: the head turns over them
+    n = blend(0.014, n, ell((0, 1.496, 0.0385), (0.0090, 0.0135, 0.0075)))
+    p.hang('neck', material, mould(p.u('neck', n), 0.0042 * s, 330 * P_.RICH / level(), flesh, finish, k))
+
+
+WAS = {}
+
+
+def install():
+    if WAS:
+        return
+    WAS.update(bust=P_.bust)
+    heads.human, heads.hairs, P_.bust = human, hairs, bust
