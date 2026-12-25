@@ -14,7 +14,7 @@ const FINISH_OF = {
   stucco: 'plaster', stuccoRose: 'plaster', stuccoPale: 'plaster', plaster: 'plaster', plasterCool: 'plaster', dado: 'plaster',
   grass: 'hill', dirt: 'earth', hill: 'hill', inlay: 'inlay',
 };
-const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, room: 0.95, flame: 0.9, counter: 0.5, seal: 0.45, frond: 0.95, sprig: 0.85, blaze: 1, fall: 0.3, spray: 0.3, splash: 0.5, needle: 0.9, broad: 0.8, blade: 0.95, crown: 1, bark: 0.95 };
+const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.2, lamp: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, glaze: 0.17, phial: 0.2, wicker: 0.82, straw: 0.9, leather: 0.62, painted: 0.66, bread: 0.86, ware: 0.72, room: 0.95, flame: 0.9, counter: 0.5, seal: 0.45, frond: 0.95, sprig: 0.85, blaze: 1, fall: 0.3, spray: 0.3, splash: 0.5, needle: 0.9, broad: 0.8, blade: 0.95, crown: 1, bark: 0.95 };
 const CREASE = (shade) => 1 - 0.62 * (1 - shade);                     // the baked crevice shade at full strength is soot round every window
 const TONE = 128;                                                     // COLOR_0's third byte: a piece of no tone of its own
 
@@ -30,25 +30,116 @@ export function painter({ rig, palette, mode }) {
     const spec = TUNED[mode][name] ?? (kind === 'glow' ? GLOW[mode][key] ?? GLOW.day[key] : kind === 'paint' ? PAINT[mode][key] ?? PAINT.day[key] : null);
     return spec ? [...spec, FINISH_OF[key] ?? 'none'] : [palette.stone.massing, 0.9, 0, 'stone'];
   };
-  return (name) => {
+  const paint = (name) => {
     if (!made.has(name)) {
       const [css, rough, light, finish] = read(name);
       made.set(name, { color: rig.color(css), rough: Math.round(rough * 255), light: Math.min(255, Math.round(light * 60)), finish: FINISH[finish] });
     }
     return made.get(name);
   };
+  paint.mode = mode;
+  return paint;
 }
 
-// The town's index lists are stored as the steps between their numbers (export_site.py, STEPS): turned back
-// into numbers, once, in place.
+// Where the piazza's things stand on its paving, seen from above: a map of their feet, soft at the edge, that the paving takes its contact shade from
+// (finish.js, 'slab'). A paving stone has no corners under a jar's foot to carry the shade itself.
+export const FOOT = { x: -28.8, z: 28.0, across: 57.6, dots: 768, low: [-0.475, -0.35] };
+const feet = {};
+export function footing({ THREE }, mode) {
+  if (!feet[mode]) {
+    const n = FOOT.dots;
+    const texture = new THREE.DataTexture(new Uint8Array(n * n), n, n, 1028);      // three's RedFormat
+    Object.assign(texture, { magFilter: 1006, minFilter: 1006, needsUpdate: true });
+    feet[mode] = { texture, raw: new Uint8Array(n * n) };
+  }
+  return feet[mode];
+}
+const LIES = new Set(['slab', 'basalt', 'earth', 'hill', 'brass', 'inlay', 'seal', 'ware', 'straw', 'beam', 'water', 'paving', 'none', 'lamp', 'glow', 'flame', 'frond', 'sprig', 'needle', 'broad', 'blade', 'crown', 'blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]));      // flat on the ground, or no weight on it
+function treads(raw, geometry, matrix) {
+  const { position } = geometry.attributes;
+  const { index } = geometry;
+  const e = matrix.elements;
+  const n = FOOT.dots;
+  const per = n / FOOT.across;
+  const low = new Int32Array(position.count).fill(-1);
+  let some = 0;
+  for (let i = 0; i < position.count; i += 1) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    const up = e[1] * x + e[5] * y + e[9] * z + e[13];
+    if (up < FOOT.low[0] || up > FOOT.low[1]) continue;
+    const s = Math.floor((e[0] * x + e[4] * y + e[8] * z + e[12] - FOOT.x) * per);
+    const t = Math.floor((e[2] * x + e[6] * y + e[10] * z + e[14] - FOOT.z) * per);
+    if (s < 1 || t < 1 || s > n - 2 || t > n - 2) continue;
+    low[i] = t * n + s;
+    some += 1;
+  }
+  if (some < 2) return;
+  for (let i = 0; i < index.count; i += 3) for (let k = 0; k < 3; k += 1) {
+    const a = low[index.getX(i + k)];
+    const b = low[index.getX(i + ((k + 1) % 3))];
+    if (a < 0 || b < 0) continue;
+    const [s, t, ds, dt] = [a % n, Math.floor(a / n), (b % n) - (a % n), Math.floor(b / n) - Math.floor(a / n)];
+    const steps = Math.max(Math.abs(ds), Math.abs(dt), 1);
+    for (let j = 0; j <= steps; j += 1) raw[Math.round(t + (dt * j) / steps) * n + Math.round(s + (ds * j) / steps)] = 255;
+  }
+}
+// The map as the paving reads it: the feet, spread three times over a dot's neighbours.
+function soften({ raw, texture }) {
+  const n = FOOT.dots;
+  let from = raw;
+  for (let turn = 0; turn < 3; turn += 1) {
+    const to = turn === 2 ? texture.image.data : new Uint8Array(n * n);
+    for (let t = 1; t < n - 1; t += 1) for (let s = 1; s < n - 1; s += 1) {
+      const i = t * n + s;
+      to[i] = (from[i] * 4 + (from[i - 1] + from[i + 1] + from[i - n] + from[i + n]) * 2 + from[i - n - 1] + from[i - n + 1] + from[i + n - 1] + from[i + n + 1]) >> 4;
+    }
+    from = to;
+  }
+  texture.needsUpdate = true;
+}
+
+// One list of a file as rows again, in place: it is stored column by column, byte by byte, and points and normals as the steps from one to
+// the next (export_site.py, planes() and steps()).
+function rows(attribute, stepped) {
+  const a = attribute.isInterleavedBufferAttribute ? attribute.data.array : attribute.array;
+  const n = attribute.count;
+  const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+  const wide = bytes.length / n;
+  const from = bytes.slice();
+  for (let c = 0, k = 0; c < wide; c += 1) for (let i = c; i < bytes.length; i += wide) bytes[i] = from[k++];
+  if (!stepped) return;
+  const across = a.length / n;
+  for (let c = 0; c < across; c += 1) {
+    let at = 0;
+    for (let i = c; i < a.length; i += across) {
+      const v = a.BYTES_PER_ELEMENT === 2 ? a[i] & 0xffff : a[i] & 0xff;
+      at += (v & 1) ? -((v + 1) >> 1) : v >> 1;
+      a[i] = at;
+      at = a[i];
+    }
+  }
+}
+
+// The town's index lists are stored as the steps between their numbers (export_site.py, STEPS), and all that stands still as rows() says:
+// turned back into numbers, once, in place. A figure's points are figures.js's.
 export function unstep(model) {
   if (model.userData.whole) return;
   model.userData.whole = true;
+  const { planes } = model.userData;
   const done = new Set();
   model.traverse((o) => {
+    if (planes && o.geometry && !o.geometry.userData.grain) {
+      for (const [name, attribute] of Object.entries(o.geometry.attributes)) if (!done.has(attribute)) {
+        done.add(attribute);
+        rows(attribute, o.isMesh && (name === 'position' || name === 'normal'));
+      }
+    }
     const index = o.geometry?.index;
     if (!index || done.has(index)) return;
     done.add(index);
+    if (planes && !o.geometry.userData.grain) rows(index, false);
     const a = index.array;
     let at = 0;
     for (let i = 0; i < a.length; i += 1) {
@@ -178,6 +269,7 @@ export function gather({ THREE }) {
 const ENOUGH = { times: 24, triangles: 1400 };
 const CUT = new Set(['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'].map((k) => FINISH[k]));
 const OWN = new Set(['tile', 'slate', 'basalt', 'slab'].map((k) => FINISH[k]));
+const KNOWS = new Set(['glaze', 'glass', 'phial', 'wicker', 'flame', 'lamp', 'bread', 'leather', 'painted', 'clay'].map((k) => FINISH[k]));      // these are drawn by where on the piece a spot is, however few of it there are
 const SOFT = new Set(['blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]));      // fire and falling water: laid over what is behind them
 // A tree's leaves are one mesh of cards (flora.py, Leafage; userData.sown), written out tree by tree in a material that knows each card by
 // its corners. Of other cards (scrub, pots, grass) the file has a third or so: each is laid again here, turned about its own stalk and set
@@ -233,6 +325,21 @@ function seated({ THREE }, mesh) {
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
   return { geometry: g };
 }
+// The same in a box a metre each way, its middle over nought and its foot on it, with what makes that its own size again: so the shader knows how far
+// up and across any piece a spot is, whatever size it was made (finish.js, vVlOwn, vVlSeed.y).
+const ACROSS = new Set([...KNOWS, ...['wood', 'painted', 'stone', 'clay', 'metal', 'bronze'].map((k) => FINISH[k])]);
+function boxed({ THREE }, geometry) {
+  geometry.computeBoundingBox();
+  const size = geometry.boundingBox.getSize(new THREE.Vector3()).max(new THREE.Vector3(1e-4, 1e-4, 1e-4));
+  const mid = geometry.boundingBox.getCenter(new THREE.Vector3());
+  const unit = new THREE.Matrix4().makeScale(size.x, size.y, size.z).setPosition(mid.x, geometry.boundingBox.min.y, mid.z);
+  const g = geometry.clone().applyMatrix4(unit.clone().invert());
+  const { normal } = geometry.attributes;
+  const N = new Float32Array(normal.count * 3);
+  for (let i = 0; i < normal.count; i += 1) N.set([normal.getX(i) * size.x, normal.getY(i) * size.y, normal.getZ(i) * size.z], i * 3);
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  return { geometry: g, unit };
+}
 // From afar (sight.js) a house's small things are not worth their triangles. A laid piece no thicker than FINE is drawn near by alone, and one
 // that is much like a box (a shutter, a bracket, a jar) has its box drawn for it from there on.
 const FINE = 0.12;
@@ -274,8 +381,32 @@ export function lays(ctx, model, paint, pile, apart) {
     x.getZ(i), y.getZ(i), z.getZ(i), position.getZ(i), 0, 0, 0, 1);
   const own = (color, i) => ({ shade: color.getX(i), sky: color.getY(i), tone: (color.getZ(i) * 255) / TONE });
   // One shade for a whole paving stone would darken it to its edges under a table's leg or a jar.
-  const open = (o, finish) => (finish === FINISH.slab ? { ...o, shade: Math.max(o.shade, 0.86), sky: Math.max(o.sky, 0.8) } : o);
+  // A stone inside one of the piazza's shops sees no sky: raised with the rest it had the aurora on it.
+  const shop = () => Math.abs(M.elements[12]) > 27.5 && Math.abs(M.elements[12]) < 36 && M.elements[14] > 38 && M.elements[14] < 78;
+  const open = (o, finish) => (finish === FINISH.slab ? { ...o, shade: Math.max(o.shade, 0.86), sky: shop() ? Math.min(o.sky, 0.25) : Math.max(o.sky, 0.8) } : o);
   const count = (uses) => uses.reduce((n, u) => n + u.geometry.attributes.position.count, 0);
+  const foot = model.children.some((o) => o.name.startsWith('fc-') || o.name === 'west' || o.name === 'east' || o.name.startsWith('west_') || o.name.startsWith('east_')) && paint.mode ? footing(ctx, paint.mode) : null;
+  if (foot) {
+    model.updateMatrixWorld(true);
+    for (const o of model.children) if (!/^(part|lay|fig|until)-|^(ground|line)$/.test(o.name)) o.traverse((m) => {
+      if (!m.isMesh || !m.geometry.index || LIES.has(paint(m.material.name).finish)) return;
+      m.geometry.computeBoundingBox();
+      const box = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);
+      if (box.min.y < FOOT.low[1] && box.max.y > FOOT.low[1]) treads(foot.raw, m.geometry, m.matrixWorld);
+    });
+    for (const { mesh, uses } of of.values()) {
+      if (mesh.userData.sown === true) continue;
+      mesh.geometry.computeBoundingSphere();
+      const { center, radius } = mesh.geometry.boundingSphere;
+      for (const u of uses) if (!LIES.has(paint(u.material.name).finish)) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) {
+        at.multiplyMatrices(read(u.geometry.attributes, i), mesh.matrixWorld);
+        const r = radius * at.getMaxScaleOnAxis();
+        const y = at.elements[1] * center.x + at.elements[5] * center.y + at.elements[9] * center.z + at.elements[13];
+        if (r > 0.045 && y - r < FOOT.low[1] && y + r > FOOT.low[1]) treads(foot.raw, mesh.geometry, at);
+      }
+    }
+    soften(foot);
+  }
   for (const { mesh, uses } of of.values()) {
     mesh.updateMatrixWorld(true);
     const tris = mesh.geometry.index.count / 3;
@@ -288,6 +419,7 @@ export function lays(ctx, model, paint, pile, apart) {
     }
     let like = null;
     let own_ = null;
+    let box_ = null;
     const grown = new Map();
     for (const some of by.values()) {
       const { finish } = paint(some[0].material.name);
@@ -313,10 +445,11 @@ export function lays(ctx, model, paint, pile, apart) {
         continue;
       }
       const often = OWN.has(finish) ? all : count(uses.filter((u) => apart(u.userData.group) === apart(group) && !CUT.has(paint(u.material.name).finish) && !SOFT.has(paint(u.material.name).finish)));      // the first are painted by the piece (finish.js): one that is laid often stays a piece in every group
-      if (often >= ENOUGH.times && (often * tris >= ENOUGH.triangles || finish === FINISH.basalt)) {
+      if (KNOWS.has(finish) || (often >= ENOUGH.times && (often * tris >= ENOUGH.triangles || finish === FINISH.basalt))) {
         own_ ??= seated(ctx, mesh);
         const kind = finish === FINISH.tile || finish === FINISH.slate ? KIND.near : KIND.all;      // a roof's covering lies on its slopes in one paint
-        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('solid', group).add(own_, read(u.geometry.attributes, i), paint(u.material.name), { laid: open(own(u.geometry.attributes.color, i), finish), own: true, kind });
+        const across = ACROSS.has(finish) ? (box_ ??= boxed(ctx, own_.geometry)) : null;
+        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('solid', group).add(across ?? own_, across ? at.multiplyMatrices(read(u.geometry.attributes, i), across.unit) : read(u.geometry.attributes, i), paint(u.material.name), { laid: open(own(u.geometry.attributes.color, i), finish), own: true, kind });
         continue;
       }
       mesh.geometry.computeBoundingBox();

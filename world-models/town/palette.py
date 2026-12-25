@@ -91,6 +91,7 @@ TOWN = {
     'stone-scale-red':    ('#8a1f24', '#7a1c28', 'scale', 0, 0),      # the great dragon
     'stone-scale-gold':   ('#c79632', '#a87c30', 'scale', 0, 0),      # bellies, the hoard drake
     'stone-membrane':     ('#5a1620', '#4a1424', 'cloth', 0, 0),
+    'stone-wing':         ('#6a2028', '#7a2a5e', 'cloth', 0, 0.30),
     'stone-horn':         ('#e6dcc4', '#b0a8b0', 'flat', 0, 0),
     'stone-beak':         ('#e0a030', '#b07a30', 'flat', 0, 0),
     'stone-feather':      ('#4a3220', '#2a2026', 'flat', 0, 0),
@@ -110,6 +111,41 @@ TOWN = {
     'lit-seal':           ('#a48440', '#efe0ff', 'metal', 0, 9.0),    # the seal in the pediment: bronze, then lit
     'lit-beam':           ('#ffffff', '#b89cff', 'beam', 0, 0.5),     # the oculus's column, after hours only
     'lit-magenta':        ('#b06aa0', '#ff6ad8', 'flat', 0, 6.0),
+    # The forecourt's trades (polish/): glazed pots and glass, basketwork, hide, painted boards, other timbers, what is sold and what a fire leaves.
+    'stone-glaze-green': ('#4c7a4c', '#2f5c56', 'stone', 0, 0),
+    'stone-glaze-blue': ('#33638a', '#2c4684', 'stone', 0, 0),
+    'stone-glaze-honey': ('#b5742c', '#7a5236', 'stone', 0, 0),
+    'stone-glaze-red': ('#96321f', '#6a2a30', 'stone', 0, 0),
+    'stone-glass': ('#a9c4b8', '#5e8290', 'glass', 0, 0),
+    'stone-wicker': ('#a98450', '#5e4e4c', 'cloth', 0, 0),
+    'stone-straw': ('#c9ac66', '#6c6052', 'cloth', 0, 0),
+    'stone-leather': ('#6e4326', '#46302e', 'cloth', 0, 0),
+    'stone-copper': ('#b06a42', '#7c5046', 'metal', 0, 0),
+    'stone-paint-red': ('#96301f', '#5e2a34', 'wood', 0, 0),
+    'stone-paint-blue': ('#2f5a78', '#2e3e6c', 'wood', 0, 0),
+    'stone-paint-green': ('#3f6a48', '#29504a', 'wood', 0, 0),
+    'stone-paint-cream': ('#ddd0b0', '#8a8496', 'wood', 0, 0),
+    'stone-paint-black': ('#2a2522', '#1b1922', 'wood', 0, 0),
+    'stone-wood-worn': ('#8f6d48', '#584640', 'wood', 0, 0),
+    'stone-wood-red': ('#74391f', '#4c2c2c', 'wood', 0, 0),
+    'stone-wood-grey': ('#827867', '#4e4c5a', 'wood', 0, 0),
+    'stone-soot': ('#1c1815', '#110e13', 'flat', 0, 0),
+    'stone-ash': ('#9a948a', '#5c5866', 'flat', 0, 0),
+    'stone-paper': ('#e6d8b6', '#a89ca2', 'flat', 0, 0),
+    'stone-wax': ('#e6d9bc', '#c8b8a4', 'flat', 0, 0),
+    'stone-petal-red': ('#c23a34', '#8a3048', 'flat', 0, 0),
+    'stone-petal-white': ('#eee8dc', '#a8a4bc', 'flat', 0, 0),
+    'stone-petal-violet': ('#7a55b8', '#6a48b0', 'flat', 0, 0),
+    'stone-petal-gold': ('#e2ae34', '#94743c', 'flat', 0, 0),
+    'stone-cheese': ('#dcb65c', '#8c7650', 'flat', 0, 0),
+    'stone-fish': ('#98a5ab', '#6c7a8c', 'metal', 0, 0),
+    'stone-fruit-green': ('#7f9a44', '#46664c', 'flat', 0, 0),
+    'stone-fruit-rose': ('#cf7a62', '#865060', 'flat', 0, 0),
+    'lit-phial-cyan': ('#5fb4c8', '#3fdfee', 'glass', 0, 6.0),
+    'lit-phial-magenta': ('#b0609c', '#ff5fcf', 'glass', 0, 6.0),
+    'lit-phial-amber': ('#d79a3e', '#ffb347', 'glass', 0, 6.0),
+    'lit-phial-green': ('#6aa860', '#5ff08a', 'glass', 0, 6.0),
+    'lit-phial-violet': ('#7a5ab8', '#a878ff', 'glass', 0, 6.0),
 }
 
 

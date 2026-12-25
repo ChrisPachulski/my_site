@@ -1,0 +1,109 @@
+# What flowers along the piazza's northern edge, on the open ground either side of the porch: poppies, daisies and vetch in drifts by day;
+# after hours their heads are shut, small lit mushrooms stand among them in rings, and lanterns hang in the two olives. What stands is under a hand's height.
+import math
+
+import bpy  # noqa: F401
+import numpy as np
+
+import detail
+import layout
+import parts
+import tkit
+from tkit import TAU, geo, join, lathe, move, place, scatter, turn
+
+
+def flower(petals, long, cup, stem):
+    """(stem and leaves, petals, eye) of one flower, a few triangles each. cup 0 is a flat star of petals, above that a bowl as deep."""
+    stalk = tkit.tube([(0, 0, 0), (0.008, stem, 0)], [0.0036, 0.0026], 3)
+    blades = [turn(turn(tkit.prism([(-0.010, 0), (0.010, 0), (0.002, tall)], -0.001, 0.001, 'z'), 'x', 34), 'y', a) for a, tall in ((30, 0.11), (190, 0.08))]
+    if cup:
+        head = lathe([(0.004, 0), (long * 0.7, cup * 0.35), (long, cup), (long * 0.55, cup * 0.45), (0, cup * 0.12)], petals + 1)
+    else:
+        star = [((long if k % 2 else long * 0.42) * math.cos(math.pi * k / petals), (long if k % 2 else long * 0.42) * math.sin(math.pi * k / petals)) for k in range(2 * petals)]
+        head = turn(tkit.prism(star, -0.001, 0.002, 'z'), 'x', -90)
+    eye = lathe([(0.0075, 0.002), (0.006, 0.008), (0, 0.009)], 5)
+    return geo(join(stalk, *blades)), geo(move(head, 0.008, stem, 0)), geo(move(eye, 0.008, stem + cup * 0.12, 0))
+
+
+def mushroom():
+    """(stalk, cap) of a small one that lights itself."""
+    stalk = lathe([(0.010, 0), (0.007, 0.03), (0.009, 0.056)], 6)
+    cap = lathe([(0.006, 0.054), (0.036, 0.050), (0.038, 0.056), (0.030, 0.074), (0.015, 0.088), (0, 0.091)], 11)
+    return geo(stalk), geo(cap)
+
+
+def drifts(r, spots, wide, count):
+    """Where flowers of one kind come up: thick about each spot, thin away from it, never on the paving."""
+    out = []
+    for x, z in spots:
+        for _ in range(count):
+            a, d = r.random() * TAU, wide * r.random() ** 1.5
+            px, pz = x + d * math.sin(a) * 1.5, z + d * math.cos(a) * 0.7
+            if detail.open_ground(px, pz) and abs(px) > 13.9:
+                out.append((px, pz))
+    return out
+
+
+def beds(m):
+    r = tkit.rng('beds')
+    kinds = (
+        ('stone-petal-red', flower(7, 0.021, 0.026, 0.15), [(15.6, 31.6), (-18.4, 31.4), (24.4, 30.6), (-25.6, 31.4)], 1.1, 15),
+        ('stone-petal-white', flower(8, 0.024, 0, 0.10), [(17.6, 31.7), (-15.4, 31.5), (22.6, 31.8), (-22.8, 31.8), (14.9, 27.5), (-15.2, 26.4)], 1.1, 12),
+        ('stone-petal-violet', flower(5, 0.014, 0.022, 0.13), [(19.6, 30.8), (-20.6, 31.6), (26.0, 31.6), (-14.6, 29.4), (16.2, 23.5)], 0.9, 12),
+        ('stone-petal-gold', flower(6, 0.022, 0, 0.12), [(21.0, 31.9), (-24.2, 30.4), (15.0, 30.0), (-17.0, 28.6)], 0.9, 12),
+    )
+    for petal, (stalk, head, eye), spots, wide, count in kinds:
+        at = [place(x, -0.03, z, 360 * r.random(), 0.65 + 0.55 * r.random() ** 2) @ tkit.rot('x', 16 * (r.random() - 0.5)) @ tkit.rot('z', 16 * (r.random() - 0.5)) for x, z in drifts(r, spots, wide, count)]
+        m.add('stone-leaf-box', scatter(stalk, at))
+        m.add(petal, scatter(head, at), 'day')
+        m.add('stone-petal-gold' if petal != 'stone-petal-gold' else 'stone-leather', scatter(eye, at), 'day')
+        bud = geo(lathe([(0, 0.0), (0.007, 0.006), (0.009, 0.018), (0, 0.036)], 5))
+        tall = float(head.V[:, 1].min())
+        m.add(petal, scatter(bud, [M @ tkit.shift(0.008, tall, 0) for M in at]), 'night')
+    stalk, cap = mushroom()
+    stalks, caps = [], {}
+    rings = [(16.8, 31.0, 0.55, 11), (-16.6, 30.9, 0.42, 9), (23.4, 31.4, 0.3, 5), (-23.6, 31.2, 0.6, 10), (-19.5, 27.0, 0.5, 6), (14.4, 25.0, 0.3, 5), (-14.3, 28.0, 0.25, 5)]
+    for n, (x, z, wide, count) in enumerate(rings):
+        for k in range(count):
+            a, d = TAU * (k + 0.5 * r.random()) / count, wide * (0.85 + 0.3 * r.random())
+            px, pz = x + d * math.sin(a), z + d * math.cos(a)
+            if not detail.open_ground(px, pz):
+                continue
+            M = place(px, -0.03, pz, 360 * r.random(), (1.0, 0.8 + 0.9 * r.random(), 1.0)) @ tkit.rot('x', 20 * (r.random() - 0.5)) @ np.diag([0.7 + 0.9 * r.random()] * 3 + [1.0])
+            stalks.append(M)
+            caps.setdefault(('lit-cyan', 'lit-violet', 'lit-cyan', 'lit-magenta')[n % 4], []).append(M)
+    m.add('stone-cloth-cream', scatter(stalk, stalks), 'night')
+    for mat, Ms in caps.items():
+        m.add(mat, scatter(cap, Ms), 'night')
+
+
+def hung(town):
+    """What layout.town() lays, and after hours three lanterns on cords in each of the two olives by the porch: the ground there was one black."""
+    out = town()
+    for model, M, _ in list(out):
+        x, z = M[0, 3], M[2, 3]
+        if not model.name.startswith('olive') or not 18 < abs(x) < 22 or not 25 < z < 29:
+            continue
+        m = tkit.Model('lamps-in-olive')
+        r = tkit.rng(('hung', x > 0))
+        tips = [M @ np.array([a, b, c, 1.0]) for a, b, c, _ in model.anchors.values()]
+        near = sorted(tips, key=lambda p: -p[2])[:3]                     # the boughs on the paving's side
+        for k, p in enumerate(near):
+            at = (p[0] - x, max(2.25, p[1] - 0.75 - 0.35 * r.random()), p[2] - z)
+            m.add('stone-rope', tkit.tube([(at[0], at[1] + 0.2, at[2]), (at[0], p[1] + 0.35, at[2])], 0.006, 3), 'night')
+            parts.lantern(m, place(*at, 40 * k), 'night', 55.0, size=0.8 - 0.1 * k)
+        m.lights = [(lay, at, key, 105.0, r_) for lay, at, key, _, r_ in m.lights[:1]]      # one light a tree is enough for the ground under it
+        out.append((m, place(x, 0, z), 'night'))
+    return out
+
+
+def install():
+    town = layout.town
+    layout.town = lambda: hung(town)
+    grown = detail.weeds
+
+    def weeds():
+        m = grown()
+        beds(m)
+        return m
+    detail.weeds = weeds
