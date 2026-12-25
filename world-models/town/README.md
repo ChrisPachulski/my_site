@@ -53,6 +53,7 @@ It works at the boards' level of detail, leaves out what nobody in the piazza ca
 | `interiors/` | The rooms that are walked into, each a `.room` file of its own with its light baked in, by `node scripts/build-interior.mjs <id>`. `hollow.py` there opens the building up as the town is built. Its `README.md` is the recipe, `BUILDINGS.md` the list of what else could have one. |
 | `detail_maps.py` | `src/world/village/detail.webp`: six small tiling maps from CC0 scans. |
 | `polish/` | The forecourt's own makers. See below. |
+| `polish/east/` | The odeon's side's makers, called by `districts/east*.py`. `src/world/README.md` ("The east") says which file makes what. |
 
 `cast.py` and `cast_place.py` are the boards' cast. The site takes the eagle, the great dragon and the hoard's drake from them as they stand.
 

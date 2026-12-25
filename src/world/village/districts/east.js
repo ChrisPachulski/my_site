@@ -36,6 +36,7 @@ export const east = {
     { id: 'odeon-store', at: [36.28, 10.35], half: [0.98, 2.75], bulk: 2.6 },
     ...[7.05, 20.95].map((z) => ({ id: 'odeon-lamp', at: [42.35, z], r: 0.26 })),
     ...[-5.6, -2.4, -1.5, 1.5, 2.4, 5.6].map((z) => ({ id: 'odeon-column', at: [39.65, 14 + z], r: 0.28 })),
+    ...[7.92, 20.08].map((z) => ({ id: 'odeon-tripod', at: [39.62, z], r: 0.3 })), { id: 'odeon-stool', at: [41.5, 11.08], r: 0.27 },
     // The stage stands 1.2 m up: its edges, but for the two flights.
     { id: 'stage-edge', from: [42, 9.2], to: [42, 18.8], r: 0 },
     ...STAGE.z.flatMap((z, i) => [
@@ -54,20 +55,24 @@ export const east = {
     ...[[44.35, 22.35], [44.35, 5.65]].map((at) => ({ id: 'laurel', at, r: 0.4 })),
     // Behind the houses: a lantern post by the way, logs and charcoal, the garden's beds, the washing's poles, the masons' scaffold.
     ...[[38.9, 37], [49, 52.6], [48.2, 73.6], [44.7, 98]].map((at) => ({ id: 'lantern-post', at, r: 0.17 })),
-    { id: 'logs', at: [39.22, 40.5], half: [0.64, 2.4], bulk: 1.3 },
-    { id: 'charcoal', at: [39.5, 44.6], r: 0.86 },
-    { id: 'store-post', at: [34.9, 10.4], r: 0.35 }, { id: 'frons-pier', at: [39.6, 10.6], r: 0.25 },      // behind the stage building and at its front: what the survey found standing there
+    { id: 'logs', at: [39.42, 40.5], half: [0.84, 2.62], bulk: 1.3 },      // out to the eaves, which are at a visitor's head
+    ...[[44.2, 69.3, 0.8], [44.2, 73.05, 0.95]].map(([x, z, long]) => ({ id: 'washing', at: [x, z], half: [0.14, long], only: 'day' })), { id: 'washing', at: [41.6, 71.6], half: [0, 0.6], only: 'day' },      // the sheets that hang lowest
+    ...[45, 90, 135].map((degrees) => ({ id: 'seat-lantern', at: seat(degrees - 4.2, 8.45), r: 0.24 })),      // on the seats' back wall, at a visitor's head on the last row
+    { id: 'charcoal', at: [39.5, 44.6], r: 0.86 }, { id: 'chopping-block', at: [39.55, 46.45], r: 0.45 },
+    { id: 'muse', at: [41.4, 150.45], half: [0.42, 0.75], bulk: 2.4 }, { id: 'altar', at: [41.5, 149.67], r: 0.26 }, { id: 'wheels', at: [34.3, 150.8], half: [2.1, 0.45], bulk: 1.1 }, { id: 'muse', at: [42.9, -32.75], half: [0.4, 0.4], bulk: 2.4 },
+    { id: 'milestone', at: [46, 45.6], r: 0.24 },
+    ...[10.4, 9.4].map((z) => ({ id: 'store-post', at: [34.9, z], r: 0.35 })), { id: 'frons-pier', at: [39.6, 10.6], r: 0.25 },      // behind the stage building and at its front: what the survey found standing there
     { id: 'crate', at: [39.15, 49.3], half: [0.32, 0.42], bulk: 0.5 }, { id: 'crate', at: [39.1, 72], half: [0.32, 0.44], bulk: 0.9 },
     ...[55.15, 59.85].map((z) => ({ id: 'bed', at: [41.9, z], half: [1.42, 1.77], bulk: 0.3 })),
     ...[[44.9, 55], [45.4, 55.7], [44.4, 62.9], [45.3, 63.3], [41.3, 63.6], [45.9, 60.7]].map((at) => ({ id: 'hen', at, r: 0.17, only: 'day' })),
     { id: 'barrow', at: [44.6, 58.6], half: [0.36, 0.98], yaw: 24, bulk: 0.7 },
     ...[41.6, 44.2].flatMap((x) => [67.4, 76.2].map((z) => ({ id: 'washing-pole', at: [x, z], r: 0.08 }))),
-    { id: 'faggots', at: [39.32, 66.76], half: [0.64, 0.56], bulk: 0.9 },
+    { id: 'faggots', at: [39.32, 66.88], half: [0.64, 0.68], bulk: 0.9 },
     { id: 'sacks', at: [39.2, 69.65], half: [0.62, 0.62], bulk: 0.7 },
     { id: 'scaffold', at: [55.35, 80.7], half: [0.75, 2.62], bulk: 2.4 },
     { id: 'mason-ladder', at: [53.95, 79.3], half: [0.62, 0.24] },
     { id: 'cut-stone', at: [53.2, 85.05], half: [0.56, 0.86], bulk: 0.9 }, { id: 'cut-stone', at: [52, 85.2], half: [0.5, 0.32], yaw: 50, bulk: 0.5 },
-    ...[[54.6, 41], [55.6, 42.1], [52.6, 88.5], [31.5, 94], [53, 104], [54.2, 105], [30.8, 112], [36, 104.6], [33.4, 128], [50.6, 141], [51.9, 140.4], [54, 27], [33, 4], [32, 5.2], [52, -6], [55.2, 56.4], [30, -12], [28.7, 26.3], [39.4, 29.4], [33.2, 19], [43.9, 24.1], [48, 36], [41.1, 46.9]].map((at) => ({ id: 'bush', at, r: 0.5 })),
+    ...[[54.6, 41], [55.6, 42.1], [52.6, 88.5], [31.5, 94], [53, 104], [54.2, 105], [30.8, 112], [36, 104.6], [33.4, 128], [50.6, 141], [51.9, 140.4], [54, 27], [33, 4], [32, 5.2], [52, -6], [55.2, 56.4], [30, -12], [28.7, 26.3], [39.4, 29.4], [33.2, 19], [43.9, 24.1], [48, 36], [41.1, 46.9]].map((at) => ({ id: 'bush', at, r: 0.6 })),
     { id: 'cut-stone', at: [36.45, 87.05], half: [0.56, 0.86], bulk: 0.9 }, { id: 'cut-stone', at: [37.9, 86.3], half: [0.5, 0.34], yaw: 48, bulk: 0.5 }, { id: 'cut-stone', at: [34.4, 90.6], half: [0.42, 0.28], yaw: 25, bulk: 0.4 },
     { id: 'poles', at: [39.6, 88.35], half: [0.76, 0.26], yaw: 12, bulk: 0.3 },
     ...[[30, -24], [40, -6], [53.5, 33], [40, 116]].map((at) => ({ id: 'pine', at, r: 0.45 })),
@@ -111,5 +116,5 @@ export const east = {
     'water-drawer': 'salesforce-with-python-and-soql',                // a query that only draws, and never pours back
     clock: 'production-python-on-windows-task-scheduler',             // jobs run by the hour, and the hour written down twice
   },
-  lamps: { odeon: 3 },
+  lamps: { odeon: 0.9, 'odeon-front': 1.5, 'odeon-cavea': 1.1 },
 };
