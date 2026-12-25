@@ -79,6 +79,9 @@ const rawOf = (name) => 'world/village/' + name + '.glb';
 // In a build only the models it found are fetched; in development any may turn up while the server runs.
 const pathOf = (name) => __VILLAGE_MODELS__[name] ?? (import.meta.env.DEV ? rawOf(name) : null);
 
+// The forecourt's models, asked for before there is a room to build it by: a page opened at #walk is going to want them (World.jsx).
+export const fetchAhead = (rig, mode) => { for (const name of files(mode)) if (pathOf(name)) rig.loadGlb(pathOf(name), rawOf(name)); };
+
 export async function createVillage(engine) {
   const ground = makeGround();
   const pet = makeCompanion(ground);
@@ -267,7 +270,7 @@ export async function createVillage(engine) {
 // ---- one register of it ----
 
 async function build(ctx, world) {
-  const { THREE, rig, palette, mode, scene, sun, first, yieldEach, renderer } = ctx;
+  const { THREE, rig, palette, mode, scene, sun, first, yieldEach, renderer, turn } = ctx;
   const day = mode === 'day';
   const scenes = {};
   const drawnMaps = (world.maps ??= detailMaps(ctx));                    // the same for both registers
@@ -484,7 +487,7 @@ async function build(ctx, world) {
   // Its own slices: what is built while the visitor walks gives every frame its turn.
   const slice = async () => {
     if (performance.now() - since < SLICE_MS) return;
-    await new Promise((go) => setTimeout(go, 0));
+    await turn();
     since = performance.now();
   };
   async function land(d) {

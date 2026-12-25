@@ -47,7 +47,7 @@
 // herdr-world's walker does. The eye's place goes to the card through the bridge on every move, so
 // the card turns to face the visitor and grows with their distance (stations/card.js); its
 // footprint is therefore a disc, not the slab as the room was built.
-import { THREE, STATIONS, content, anchors, frame, ROOM, SLOTS, galleryY, galleryInner } from './engine.js';
+import { THREE, STATIONS, content, anchors, frame, ROOM, SLOTS, galleryY, galleryInner, turn } from './engine.js';
 import { stairSoffit } from './shell.js';
 import { emit, snapshot } from './bridge.js';
 import { slugify } from '../lib/topics.js';
@@ -85,6 +85,7 @@ const DOOR_HALF = ROOM.door.w / 2;                  // the south door, once the 
 const DOOR_HAND = 14.3;                             // z in its reveal where the floor's grid hands over to the town's ground (village/ground.js DOOR.hand)
 const DOOR_LEG = [0, 12];                           // where a route between the two passes, on the floor's side
 const SEAT_MS = 700;
+const SLICE_MS = 8;                                 // how long the plan's making holds the page's thread at a time
 const PICK_STILL_MS = 700;                          // this long after the last step the card may still be turning to the eye, and what the centre is on is asked every frame;
 const PICK_REST_MS = 250;                           // after it only this often: it is a ray through the whole room, and only what moves by itself can come under the centre
 const FREED = 300;                                  // ms after the browser lets the mouse go in which an Escape was the one that did it
@@ -329,7 +330,8 @@ function field(block) {
 
 // Both grids from the room as it stands: every mesh that is not light or glow, its triangles cut to
 // the band a body fills (on the path, the band at the triangle's own bearings).
-function footprints(scene) {
+// A generator, which rests between a few thousand triangles, so that who asks for them may give the page its turn (ready()).
+function* footprints(scene) {
   const floor = grid();
   const path = grid();
   const m = new THREE.Matrix4();
@@ -352,12 +354,15 @@ function footprints(scene) {
     return false;
   };
   const keep = card ? card.getWorldPosition(new THREE.Vector3()) : null;
-  scene.traverse((o) => {
-    if (!o.isMesh || !o.geometry?.attributes?.position || ofTown(o)) return;
-    if (card && ofCard(o)) return;
-    if (o.visible === false && !o.userData.docHide) return;
+  const all = [];
+  scene.traverse((o) => { if (o.isMesh) all.push(o); });
+  let done = 0;
+  for (const o of all) {
+    if (!o.geometry?.attributes?.position || ofTown(o)) continue;
+    if (card && ofCard(o)) continue;
+    if (o.visible === false && !o.userData.docHide) continue;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
-    if (mats.every(ghost)) return;
+    if (mats.every(ghost)) continue;
     const geo = o.geometry;
     if (!geo.boundingBox) geo.computeBoundingBox();
     const pos = geo.attributes.position;
@@ -381,7 +386,15 @@ function footprints(scene) {
         P[3 * i + 2] = v.z;
       }
       const n = index ? index.count : pos.count;
+      if ((done += pos.count) > 6000) {
+        done = 0;
+        yield;
+      }
       for (let t = 0; t + 2 < n; t += 3) {
+        if ((done += 3) > 6000) {
+          done = 0;
+          yield;
+        }
         const ia = index ? index.getX(t) : t;
         const ib = index ? index.getX(t + 1) : t + 1;
         const ic = index ? index.getX(t + 2) : t + 2;
@@ -401,7 +414,7 @@ function footprints(scene) {
         }
       }
     }
-  });
+  }
   floor.door = [];                                                   // the reveal's free cells, shut until the village stands (open())
   for (let j = 0; j < N; j += 1) {
     const z = centre(j);
@@ -412,7 +425,9 @@ function footprints(scene) {
       if (!onPath(x, z)) path.block[j * N + i] = 1;
     }
   }
+  yield;
   floor.dist = field(floor.block);
+  yield;
   path.dist = field(path.block);
   return { floor, path, tris };
 }
@@ -775,13 +790,33 @@ export function createWalk(engine) {
 
   // ---- the plan: grids and the glide graph ----
 
-  function build() {
+  // Made once, before the first entry, in slices between the page's frames.
+  let planning = null;
+  let planned = false;
+  let asked = null;                                                   // an entry that waits for it: enter()'s options
+  function ready() {
+    planning ??= (async () => {
+      let since = performance.now();
+      for (const work = build(); !work.next().done;) {
+        if (performance.now() - since < SLICE_MS) continue;
+        await turn();
+        since = performance.now();
+      }
+    })().catch((e) => {
+      planning = null;
+      throw e;
+    });
+    return planning;
+  }
+  function* build() {
     const { scene } = engine.inspect();
     if (!scene) throw new Error('walk: no room to walk in');
     const t0 = performance.now();
-    const { floor, path, tris } = footprints(scene);
+    const { floor, path, tris } = yield* footprints(scene);
+    yield;
     plan = { floor, path, nodes: [], tris };
     plan.lane = lane();
+    yield;
     const nodes = plan.nodes;
     const add = (x, z, level, u = null) => nodes.push({ x, z, level, u, edges: [] }) - 1;
     const link = (a, b) => {
@@ -830,6 +865,7 @@ export function createWalk(engine) {
     }
     if (best >= 0) link(best, plan.foot);
     plan.ms = performance.now() - t0;
+    planned = true;
   }
 
   // A route on the glide graph from where the visitor is to a stand, as eye points.
@@ -1676,6 +1712,7 @@ export function createWalk(engine) {
       unmanual();
       return;
     }
+    if (!on && window.location.hash !== '#walk') asked = null;
     if (on && window.location.hash !== '#walk') {
       exit({ fromPop: true });
       unmanual();
@@ -1737,7 +1774,19 @@ export function createWalk(engine) {
 
   function enter({ push = true, back = false } = {}) {
     if (on) return;
-    if (!plan) build();
+    if (!planned) {
+      const first = !asked;
+      asked = { push, back };
+      if (first) ready().then(() => {
+        const opts = asked;
+        asked = null;
+        if (opts) enter(opts);
+      }, (e) => {
+        asked = null;
+        console.warn('world: walk mode did not start', e);
+      });
+      return;
+    }
     const id = stationInView();
     const s = standAt(id);
     Object.assign(st, s, { stair: false, eye: EYE, fov: FOV });
@@ -1772,6 +1821,7 @@ export function createWalk(engine) {
     grab();                                                           // entered by the page's control: a gesture
   }
   function exit({ fromPop = false, quiet = false } = {}) {
+    asked = null;                                                     // left before it had begun
     if (!on) return;
     on = false;
     glide = null;

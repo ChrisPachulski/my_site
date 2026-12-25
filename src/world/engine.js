@@ -103,6 +103,9 @@ const DOOR_FADE_S = 0.6;                                             // the door
 const DOOR_WAIT_MS = 1500;                                           // a register built for a switch waits this long for its still
 const SPOT_SLOTS = 8;
 const POINT_SLOTS = 6;
+// Gives the page its turn: its input, a frame if one is due, and then on. A timer would do, but five in a row are held back four milliseconds each, and
+// a start in slices has some hundreds of them.
+export const turn = () => (window.scheduler?.yield ? window.scheduler.yield() : new Promise((go) => setTimeout(go, 0)));
 const easeOut = (t) => 1 - (1 - t) ** 3;                           // ctx.tween's curve
 const VIEW_MS = 600;                                                 // the resume section's camera between its two views, and to and from the table
 // The rail in time (SPEC Phase 7): the camera follows the scroll through a critically damped
@@ -448,9 +451,17 @@ function ask(renderer, part, scene, target = null) {                   // target
   renderer.compile(part, nobody, scene);
   renderer.setRenderTarget(was);
 }
-async function made(renderer) {
+// Until they are done; and each then read (its uniforms), before the first of them draws: a question put to the card after a draw waits for all it was
+// given before it.
+async function made(renderer, yieldEach) {
   const gl = renderer.getContext();
-  while (!gl.isContextLost() && !renderer.info.programs.every((p) => p.isReady())) await new Promise((go) => setTimeout(go, 8));
+  const left = () => !gl.isContextLost() && !renderer.info.programs.every((p) => p.isReady());
+  while (left()) await new Promise((go) => setTimeout(go, 8));
+  for (const program of [...renderer.info.programs]) {
+    if (gl.isContextLost()) return;
+    program.getUniforms();
+    if (yieldEach) await yieldEach();
+  }
 }
 // The shadow maps' programs, one for each kind of thing that casts: as the shadow pass draws it, with no fog and no air of the room's.
 function askShades(renderer, scene, target) {
@@ -618,10 +629,21 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
     ask(renderer, child, scene);
     if (yieldEach) await yieldEach();
   }
+  // The card alone with the room's lights, as mirror.js takes its picture: a light that stands in another station is then out, and it is a program less one light.
+  const others = scene.children.filter((o) => o.visible && o !== groups.card && o !== lights.group);
+  for (const o of others) o.visible = false;
+  ask(renderer, groups.card, scene);
+  for (const o of others) o.visible = true;
   const paper = new THREE.WebGLRenderTarget(1, 1);
   const done = askShades(renderer, scene, paper);
   glow.ask((part, screen) => ask(renderer, part, part, screen ? null : paper));
-  await made(renderer);
+  const pens = ground.contactPens();
+  const sheet = new THREE.PlaneGeometry(2, 2);
+  const bare = Object.assign(new THREE.Scene(), { fog: scene.fog });   // its camera sees none of the lights
+  ask(renderer, bare.add(new THREE.Mesh(sheet, pens.tall), new THREE.InstancedMesh(sheet, pens.tall, 1)), bare, paper);
+  const quad = new rig.FullScreenQuad(pens.spread);
+  ask(renderer, quad._mesh, quad._mesh, paper);
+  await made(renderer, yieldEach);
   paper.dispose();
   // The gallery, its rail and its plaques hang two metres off the wall: under a light as wide as the oculus what they throw on it
   // has no edge, and the soft grid has it (shade.js). In the shadow map, which knows a point of light, they would cut it out in black.
@@ -633,7 +655,7 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
   ground.shadeSky(renderer, scene);
   for (const o of hung) o.visible = true;
   done();
-  const contact = ground.contactMap(renderer, scene);
+  const contact = ground.contactMap(renderer, scene, pens);
   floor.pvContact.value = contact.texture;
   const mirror = ground.createMirror(renderer, scene, floor, { stand: groups.card.getObjectByName('card-stand'), hide: [groups.card, groups.table] });
   return { contact, mirror, mode, palette: p, scene, env, glow, poses, named, eduPose, tablePose, subjects, docs, fitGen: -1, fitted: false, breath, docHide, pool, groups, gate, walkLight: { hemi: lights.hemi, lantern: lights.lantern } };
@@ -1257,7 +1279,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       urgent,
       async yield() {
         if (performance.now() - since < SLICE_MS) return;
-        await new Promise((go) => (pace.urgent || !window.requestIdleCallback ? setTimeout(go, 0) : window.requestIdleCallback(go, { timeout: 100 })));
+        await (pace.urgent || !window.requestIdleCallback ? turn() : new Promise((go) => window.requestIdleCallback(go, { timeout: 100 })));
         since = performance.now();
       },
     };
@@ -1281,7 +1303,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const make = annexOf;
     const gen = generation;
     r.furnishing ??= (async () => {
-      const annex = await make({ THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), first: r.pool?.data.length ?? 0, yieldEach: pace?.yield });
+      const annex = await make({ THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), first: r.pool?.data.length ?? 0, yieldEach: pace?.yield, turn });
       const gone = () => disposed || lost || gen !== generation || r.freed;
       if (rooms[r.mode] === r && !gone()) {
         await renderer.compileAsync(annex.group, camera, r.scene);
@@ -1558,7 +1580,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     // What the floor shows of the room, lit as the first frame lights it, and that frame, in a task each.
     place();
     r.mirror.take();
-    await new Promise((go) => setTimeout(go, 0));
+    await turn();
     if (disposed || lost) throw new Error('world: the context was lost before the first frame');
     draw();
     // A shader that failed while the room was built, or a first frame that threw, was caught by
