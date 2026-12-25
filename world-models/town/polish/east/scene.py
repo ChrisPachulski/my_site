@@ -154,7 +154,7 @@ def frons():
     """In the painted wall: a muse in each upper niche, the side doors' leaves half open, the curtain drawn back from its set, costumes in the passage."""
     from districts import east_stage
     m = tkit.Model('odeon-frons')
-    m.add('stone-marble', tkit.scatter(east_stage.once('muse', east_stage.muse), [place(x, E1 + 0.86, WALL - 0.24, yaw) for x, yaw in ((-4.0, 16), (0.0, -6), (4.0, -28))]))
+    m.add('stone-marble', tkit.scatter(kit.fine(east_stage.once('muse', east_stage.muse), 4.0), [place(x, E1 + 0.86, WALL - 0.24, yaw) for x, yaw in ((-4.0, 16), (0.0, -6), (4.0, -28))]))
     wood, field_, rim = leaf()
     hung = [shift(x + side * 0.75, SH + 0.03, WALL - 0.30) @ rot('y', side * (64 if side * x > 0 else 74)) @ size(-side, 1.0, 1.0) for x in (-4.0, 4.0) for side in (-1, 1)]
     lay(m, 'stone-wood-red', wood, hung)

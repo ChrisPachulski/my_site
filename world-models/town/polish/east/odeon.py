@@ -164,7 +164,7 @@ def front(sculpted=None):
     arched, plain = [F @ shift(o['u'], 0, 0) for o in niches if o['arch']], [F @ shift(o['u'], 0, 0) for o in niches if not o['arch']]
     m.add('stone-paint-red', [geo(block(-0.42, 0.42, 0.155, 0.92, -deep - 0.03, -deep + 0.012, bevel=0)).xf(M) for M in arched])
     m.add('stone-paint-blue', [geo(tkit.dice(block(-0.42, 0.42, 0.155, 0.92, -deep - 0.03, -deep + 0.012, bevel=0), 0.3)).xf(M) for M in plain])
-    lay(m, 'stone-marble', archivolt(), arched)
+    lay(m, 'stone-marble', kit.fine(archivolt(), 5.0), arched)
     lay(m, 'stone-gold', kit.fine(made('scallop-head', water.shell), 4.0), [M @ shift(0, 0.50, -0.325) @ size(0.735, 0.70, 0.9) for M in arched])
     lay(m, 'stone-marble', made('front-key', lambda: geo(join(prism([(-0.038, 0.885), (0.038, 0.885), (0.058, 1.03), (-0.058, 1.03)], -0.02, 0.072, 'z', 0.008), move(ball(0.022, (0, 0, 0), 2, (1, 1.3, 0.6)), 0, 0.965, 0.075)))), arched)
     lay(m, 'stone-marble', made('front-frame', square.frame, 0.84, 0.75, 0.045), [M @ shift(0, 0.530, 0.0) for M in plain])
@@ -181,7 +181,7 @@ def front(sculpted=None):
     lay(m, 'stone-leaf-box', ribbon, [M @ shift(0, 0.525, -0.31) for M in plain])
     at = [M @ shift(0, 0.158, -0.145) for M in arched]
     for g, mat in zip(altar(), ('stone-marble', 'stone-leaf-box', 'stone-paint-red', 'stone-bronze')):
-        lay(m, mat, g, at)
+        lay(m, mat, kit.fine(g, 3.5), at)
     for k, M in enumerate(at):
         fire(m, M @ shift(0, 0.496, 0) @ rot('y', 70 * k), 0.11, 0.21, seed=k)
         x, y, z = (M @ np.array([0, 0.62, 0.40, 1.0]))[:3]
@@ -190,7 +190,7 @@ def front(sculpted=None):
     spots = [place(-5.9 + 11.8 * k / 8 + 0.03 * math.sin(5 * k), SH + 0.031, FRONT - 0.20, 180 + 7 * math.sin(3 * k)) for k in range(9)]
     base, lamp = footlight(0)
     lay(m, 'stone-bronze', base, spots)
-    lay(m, 'stone-copper', lamp, [M @ shift(0, 0, 0.025) for M in spots])
+    lay(m, 'stone-copper', kit.fine(lamp, 3.0), [M @ shift(0, 0, 0.025) for M in spots])
     lay(m, 'stone-bronze', made('scallop-head', water.shell), [M @ shift(0, 0.030, -0.070) @ rot('x', -10) @ size(0.215, 0.27, 0.22) for M in spots[::2]])
     lay(m, 'stone-gold', kit.fine(made('scallop-head', water.shell), 4.0), [M @ shift(0, 0.030, -0.070) @ rot('x', -10) @ size(0.175, 0.30, 0.20) for M in spots[1::2]])
     lay(m, 'lit-ember', tongue(), [M @ shift(0, 0.086, 0.128) @ rot('y', 40 * k) @ size(0.040, 0.088 + 0.02 * (k % 3), 0.040) for k, M in enumerate(spots)], 'night')
@@ -216,7 +216,7 @@ def field(m, G, a, b, y0, y1, ground, what):
     m.add('stone-marble', geo(square.frame(w - 0.06, h - 0.06, 0.045)).xf(M @ size(1, 1, 1.25)))
     m.add('stone-gold', geo(square.frame(w - 0.20, h - 0.20, 0.010)).xf(M @ shift(0, 0, 0.012)))
     k = min(w, h) / 1.45
-    curl = made('wall-scroll', temple.scroll)
+    curl = kit.fine(made('wall-scroll', temple.scroll), 4.0)
     if what == 'mask':
         store.masks(m, [('tragic' if a < 0 else 'comic', M @ shift(0, 0.10 * h, 0.02) @ size(1.15, 1.15, 0.8), 'stone-petal-white', 'stone-paint-red' if a < 0 else 'stone-leather')])
         lay(m, 'stone-gold', curl, [M @ shift(s * 0.235 * k, -0.255 * h, 0.012) @ size(s * 0.19 * k, 0.19 * k, 0.10) for s in (-1, 1)] + [M @ shift(s * 0.235 * k, 0.375 * h, 0.012) @ size(s * 0.13 * k, -0.13 * k, 0.08) for s in (-1, 1)])

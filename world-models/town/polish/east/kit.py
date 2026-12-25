@@ -128,7 +128,7 @@ def leaner(g, k, share=1.0):
         v, t = g.V[used], local.reshape(-1, 3)
         most = room(float(np.ptp(v, axis=0).max()) * k, share)
         if (len(t) > 44 or len(t) > 14 and most < 15) and most < 0.92 * len(t):
-            v, t = fewer(v, t, max(most, 0.12 * len(t)))
+            v, t = fewer(v, t, max(most, (0.35 if share > 0.3 else 0.12) * len(t)))
             cut = True
         Vs.append(v)
         Ts.append(t + base)
@@ -245,7 +245,7 @@ def spared(models, share=0.108):
                     continue
                 p, (n, k) = g.proto, uses[id(g.proto)]
                 if id(p) not in new:
-                    new[id(p)] = notched(copied(eased(leaner(p, k, share * FINE.get(id(p), (0, 1.0))[1]))))
+                    new[id(p)] = notched(copied(eased(leaner(p, k, 0.2 * FINE[id(p)][1] if id(p) in FINE else share))))
                 mats = list(g.mats)
                 if n == 2 and new[id(p)].tris > 90 and np.linalg.det(mats[0][:3, :3]) > 0:
                     mats.append(mats[0] @ np.diag([0.002, 0.002, 0.002, 1.0]))

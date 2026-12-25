@@ -41,10 +41,15 @@ def masks_painted(kind):
     return {key: kit.fine(g) for key, g in parts_.items()}
 
 
+def kept(kind, tell):
+    """cut_mask()'s pieces, thinned less than what is not looked in the face."""
+    return {key: kit.fine(g) for key, g in cut_mask(kind, tell).items()}
+
+
 @cache
 def mask_half():
     """The one on the stool: white and red on one side, bare wood on the other."""
-    return cut_mask('comic', lambda k, P: np.where(k < 0.5, 'dark', np.where(P[:, 0] + 0.03 * np.sin(38 * P[:, 1]) < 0.01, 'bare', np.where(k > 1.5, 'hair', 'face'))))
+    return kept('comic', lambda k, P: np.where(k < 0.5, 'dark', np.where(P[:, 0] + 0.03 * np.sin(38 * P[:, 1]) < 0.01, 'bare', np.where(k > 1.5, 'hair', 'face'))))
 
 
 def masks(m, spots):

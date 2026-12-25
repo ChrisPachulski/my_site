@@ -182,7 +182,7 @@ def marks(m):
 def dolphins(m):
     """A bronze dolphin at each end of the seats, leaping from a sea of carved waves."""
     from districts import east_stage
-    d = kit.fine(east_stage.once('dolphin', east_stage.dolphin), 5.0)
+    d = kit.fine(east_stage.once('dolphin', east_stage.dolphin), 7.0)
     ends = [place(0, 0, 0, s * 91) @ shift(0, 1.00, 4.28) for s in (-1, 1)]
     lay(m, 'stone-bronze', d, [ends[0], ends[1] @ size(-1, 1.04, 0.97)])
     crest = made('wave', square.wave)
