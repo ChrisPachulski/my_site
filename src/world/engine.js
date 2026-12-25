@@ -103,9 +103,11 @@ const DOOR_FADE_S = 0.6;                                             // the door
 const DOOR_WAIT_MS = 1500;                                           // a register built for a switch waits this long for its still
 const SPOT_SLOTS = 8;
 const POINT_SLOTS = 6;
-// Gives the page its turn: its input, a frame if one is due, and then on. A timer would do, but five in a row are held back four milliseconds each, and
-// a start in slices has some hundreds of them.
-export const turn = () => (window.scheduler?.yield ? window.scheduler.yield() : new Promise((go) => setTimeout(go, 0)));
+// Gives the page its turn, while there is nothing of the room to draw yet. A timer lets everything else go first, a frame too, but five in a row are held
+// back four milliseconds each, and a start in slices has some hundreds of them; scheduler.yield() is not held back, but goes before a frame that is due:
+// with it the town came in at half the frames a second, so what is built while somebody looks on keeps to the timer.
+const later = () => new Promise((go) => setTimeout(go, 0));
+export const turn = () => (window.scheduler?.yield ? window.scheduler.yield() : later());
 const easeOut = (t) => 1 - (1 - t) ** 3;                           // ctx.tween's curve
 const VIEW_MS = 600;                                                 // the resume section's camera between its two views, and to and from the table
 // The rail in time (SPEC Phase 7): the camera follows the scroll through a critically damped
@@ -459,7 +461,7 @@ async function made(renderer, yieldEach) {
   while (left()) await new Promise((go) => setTimeout(go, 8));
   for (const program of [...renderer.info.programs]) {
     if (gl.isContextLost()) return;
-    program.getUniforms();
+    if (renderer.info.programs.includes(program)) program.getUniforms();
     if (yieldEach) await yieldEach();
   }
 }
@@ -1279,7 +1281,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       urgent,
       async yield() {
         if (performance.now() - since < SLICE_MS) return;
-        await (pace.urgent || !window.requestIdleCallback ? turn() : new Promise((go) => window.requestIdleCallback(go, { timeout: 100 })));
+        await (!room ? turn() : pace.urgent || !window.requestIdleCallback ? later() : new Promise((go) => window.requestIdleCallback(go, { timeout: 100 })));
         since = performance.now();
       },
     };
@@ -1303,7 +1305,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const make = annexOf;
     const gen = generation;
     r.furnishing ??= (async () => {
-      const annex = await make({ THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), first: r.pool?.data.length ?? 0, yieldEach: pace?.yield, turn });
+      const annex = await make({ THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), first: r.pool?.data.length ?? 0, yieldEach: pace?.yield });
       const gone = () => disposed || lost || gen !== generation || r.freed;
       if (rooms[r.mode] === r && !gone()) {
         await renderer.compileAsync(annex.group, camera, r.scene);

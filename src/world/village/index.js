@@ -270,7 +270,7 @@ export async function createVillage(engine) {
 // ---- one register of it ----
 
 async function build(ctx, world) {
-  const { THREE, rig, palette, mode, scene, sun, first, yieldEach, renderer, turn } = ctx;
+  const { THREE, rig, palette, mode, scene, sun, first, yieldEach, renderer } = ctx;
   const day = mode === 'day';
   const scenes = {};
   const drawnMaps = (world.maps ??= detailMaps(ctx));                    // the same for both registers
@@ -487,7 +487,7 @@ async function build(ctx, world) {
   // Its own slices: what is built while the visitor walks gives every frame its turn.
   const slice = async () => {
     if (performance.now() - since < SLICE_MS) return;
-    await turn();
+    await new Promise((go) => setTimeout(go, 0));
     since = performance.now();
   };
   async function land(d) {

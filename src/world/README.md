@@ -207,6 +207,11 @@ one exception is the halo breath: the wall's violet slot and, by night, the card
 colour-only sine with a 7 s period, drawn at 10 fps while the tab is visible and the canvas is
 on screen.
 
+A page nobody has touched for a minute sleeps (`SLEEP_S` in `engine.js`; 0 turns it off): no
+pointer, key, wheel, scroll or window focus, and no step in walk mode. The breath, the town's people
+and its water stop where they are and nothing is drawn; the next touch sets them going from that
+point (`engine.asleep()`, `engine.slept()`), so nothing jumps.
+
 ## The station contract
 
 A station is a module in `src/world/stations/` that exports:
@@ -935,7 +940,8 @@ The small modelled things (goods in the shops, shrines, climbers, lamps on strin
 It also takes the place of three of the boards' generators, for the forecourt alone: a shop's counter and shelves, the money-changer's table and the fountain.
 
 **Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
-second at rest; none while the tab is hidden. Inside with the door out of the frame, only the breath draws.
+second at rest; none while the tab is hidden, or once the page sleeps (The document camera, above). Inside with the door out of the frame, only the breath draws.
+What the centre of the view is on is a ray through the whole room: it is asked with every frame while the visitor moves and for 0.7 s after, and four times a second at rest (`PICK_REST_MS`, `walk.js`).
 
 **People and things.** Aim at one of the cast within 7 m ("Ask"), or at a thing ("Read": the tables, the forge, the oven, the stalls, the
 library, the fountain, the benches, the braziers and the rest of `THINGS`; a few can be read from further off, the eagle and the dragon on the roof from across the piazza).
@@ -968,6 +974,9 @@ A build gzips them beside the room's (`vite.config.js`), and the head guess does
   how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
 - `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
+- `node scripts/measure-walk.mjs <url>`: what the walk costs, on a dev server, a build or the live page: the start and what holds the page's
+  thread in it (`--cold`: as on a first visit), frames and processor time at rest at four stands and over a fixed walk; `--other <url>` measures a second build in turn with the first.
+- `node scripts/compare-walk.mjs <before> <after> <dir>`: ten stands of two dev servers laid over each other by pixels, with the clock held.
 - `tests/unit/village-east.test.mjs`: that each of the east's posts has its thing or figure, and that the built files hold everybody, in node.
 - `tests/unit/village-bundle.test.mjs`: that a bundle holds every triangle once, that a frame draws what is in the view and nothing behind a house, and that every finish has a program, in node.
 - `tests/unit/village.test.mjs`: the ground and the companion, that the models' figures stand where the plan has them, and that every figure and thing has a post, in node.
@@ -1139,16 +1148,26 @@ until `HOLD_MS` (10 s) after they last did, the other register is built or kept 
 room's memory more. Counted with `renderer.info.memory.textures` on the dev server: 160 textures
 at night, 303 while the day register is held, 160 again 11.5 s after the pointer left; 144 by day.
 
-How a register is made ready before it is shown (`warm()` in `engine.js`), in slices of about
-`SLICE_MS` (10 ms) between the page's frames, at idle times when built ahead:
-- its programs compiled for the screen, station by station;
-- each program's first use, a few at a time: its link status and uniforms read back, which waits
-  for the GPU process to finish compiling it (this was the switch's long stall);
+**Programs, ahead of their first use.** three makes a material's program when it is first drawn and
+reads it back in the same step, so the page waits out every compile in turn. `buildRoomNow()` asks for
+all of them together before anything is drawn (`ask()`: the screen's, the shadow maps', the glow's, the
+contact picture's, the card alone as `mirror.js` draws it), waits off the thread until the browser says
+they are done, and only then reads each one (`made()`). A program is told from another by more than
+its material: the number of lights in the scene, whether it draws to the screen, the fog, what its
+geometry carries. One asked for with any of these different is made for nothing, and the real one
+stalls as before. After a change to what is drawn, a first visit shows it:
+`node scripts/measure-walk.mjs <url> --start --cold --profile <dir>` with `onFirstUse` near the top.
+The environment's four (`lights.js`) and three small ones of the town's are still made one by one.
+
+How a register is made ready before it is shown (`warm()` in `engine.js`), the first as well as one for a
+switch, in slices of about `SLICE_MS` (10 ms) between the page's frames, at idle times when built ahead:
+- its programs compiled for the screen, station by station (made already, above);
+- each program's link status and uniforms read back;
 - its textures uploaded;
 - one frame drawn to the screen for its shadow maps and glow, with the register on screen drawn over
   it in the same task. Drawn to a render target instead, three would compile every material a
   second time, for the target's tone mapping and colour space, and leave the screen's programs to
-  the switch's first frame.
+  the switch's first frame. The first register skips this step: nothing is on the screen yet.
 
 **Kept programs.** three frees a program once the last material using it is disposed. A freed
 register's materials are therefore kept, undisposed and without their textures, one set per mode,
@@ -1175,5 +1194,5 @@ on the switch first and five without:
 - The page's own click task (React and the theme's style recalculation) is 21 to 26 ms.
 - With a GPU shader cache that has never seen these shaders (a new browser profile on a machine
   that has not compiled them), the first switch to each register on master blocked for 5.8 to
-  7.2 s, nearly all of it waiting in `getProgramInfoLog`. Not measured since the change: the cache
-  could not be made cold again. That wait now falls in slices of one program each.
+  7.2 s, nearly all of it waiting in `getProgramInfoLog`. Not measured since the change.
+  `measure-walk.mjs --cold` makes every shader one the system has never seen, for any url.
