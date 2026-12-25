@@ -6,7 +6,7 @@
 //   rooms.hang(pile, paintOf)   the shut leaves, among what stands still: from afar a door costs no draw of its own
 //   rooms.hung(home, things)    once that is built; things: the register's, which a room adds its own to
 //   rooms.place({ eye, camera })   what a frame draws of them -> { inside: the plan of the one the eye is in, or null; shows: whether any of its openings is in
-//                             the view, so that anything outdoors can be seen; planes: its door as four planes, when nothing is seen but by that (sight.js) }
+//                             the view, so that anything outdoors can be seen; planes: what shows by its door or a window, when nothing is seen but by those (sight.js) }
 //   rooms.update(t, dt, v)      v: the visitor
 //   rooms.walled(from, point)   whether a building with an inside is between the two
 //   rooms.verb, press, sign, has   of a thing of an inside; nothing for any other
@@ -96,7 +96,9 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
   // Which openings of a room are in the view, its door with the room its leaves take up beside it.
   const corner = [0, 1, 2, 3].map(() => new THREE.Vector3());
   const clip = new THREE.Vector4();
-  const sides = Object.assign(corner.map(() => new THREE.Vector3()), { past: -Infinity });
+  const four = [];
+  const seenBy = [];
+  const through = { past: -Infinity, every: (is) => seenBy.some((sides) => sides.every(is)) };      // as sight.js asks planes: whether something shows by any of them
   const [e0, e1] = [new THREE.Vector3(), new THREE.Vector3()];
   const lens = new THREE.Matrix4();
   function quad({ door }, [a, b, y0, y1]) {
@@ -112,12 +114,17 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
     const some = [[door.mid - door.w / 2, door.mid + door.w / 2, 0, door.h], ...windows].filter((w) => { quad(plan, w); return inView(camera); });
     if (!some.length) return { shows: false, planes: null };
     if (Math.abs(door.out[0] ? eye.x - door.front : eye.z - door.front) < 1.6) return { shows: true, planes: null };
-    quad(plan, [0, 1, 2, 3].map((k) => Math[k % 2 ? 'max' : 'min'](...some.map((w) => w[k]))));       // one opening round all that show
-    corner.forEach((c, i) => sides[i].crossVectors(e0.subVectors(c, eye), e1.subVectors(corner[(i + 1) % 4], eye)).normalize());
-    e0.set(0, 0, 0);
-    for (const c of corner) e0.addScaledVector(c, 0.25);
-    if (sides[0].dot(e0.sub(eye)) < 0) for (const p of sides) p.negate();
-    return { shows: true, planes: sides };
+    seenBy.length = 0;
+    for (const w of some) {                                            // each opening that shows, as four planes from the eye
+      const sides = (four[seenBy.length] ??= corner.map(() => new THREE.Vector3()));
+      quad(plan, w);
+      corner.forEach((c, i) => sides[i].crossVectors(e0.subVectors(c, eye), e1.subVectors(corner[(i + 1) % 4], eye)).normalize());
+      e0.set(0, 0, 0);
+      for (const c of corner) e0.addScaledVector(c, 0.25);
+      if (sides[0].dot(e0.sub(eye)) < 0) for (const p of sides) p.negate();
+      seenBy.push(sides);
+    }
+    return { shows: true, planes: through };
   }
   const own = (id) => all.find((r) => r.ready && r.plan.things.some((t) => t.id === id));
   const heres = (x, z) => all.find((r) => within(r.plan, x, z, 0.6))?.plan ?? null;

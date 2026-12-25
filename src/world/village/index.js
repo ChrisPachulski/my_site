@@ -650,7 +650,7 @@ async function build(ctx, world) {
     if (seen) {
       if (!out) cone(eye);
       if (shows) sight(meshes, eye, out ? through : planes, camera, renderer.getSize(size).y);
-      for (const f of figures) if (f.box.h) f.show(eye, out ? sight.behind(f.around(), eye) : !inCone(rel.subVectors(f.mesh.position, eye), 2.4));
+      for (const f of figures) if (f.box.h) f.show(eye, out ? sight.behind(f.around(), eye) || (!!through && !through.every((p) => p.dot(rel.subVectors(f.mesh.position, eye)) > -2.4)) : !inCone(rel.subVectors(f.mesh.position, eye), 2.4));
       const drawn = meshes.filter((m) => m.visible && !m.userData.soft);
       for (const m of drawn) m.userData.near += m.userData.sort === 'cards' ? 1e3 : 0;
       drawn.sort((p, q) => p.userData.near - q.userData.near).forEach((m, i) => { m.renderOrder = -11 + (i / drawn.length) * 0.4; });
