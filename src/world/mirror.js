@@ -67,20 +67,8 @@ const LAYER = 7;
 
 const vert = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
-export function contactMap(renderer, scene) {
-  scene.updateMatrixWorld(true);
-  const box = new THREE.Box3();
-  const shown = [];
-  scene.traverse((o) => {
-    if (!o.isMesh || o.userData.floor || o.material.name === 'paving' || o.userData.shade || o.material.transparent || o.material.isMeshBasicMaterial || o.material.isShaderMaterial || o.material.side === THREE.BackSide) return;
-    o.geometry.boundingBox ?? o.geometry.computeBoundingBox();
-    if (box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).min.y > LOW) return;
-    o.layers.enable(LAYER);
-    shown.push(o);
-  });
-  // The height of the lowest thing over each spot, seen from under the floor. An upright face has no width from there, so
-  // it is leant back into its piece, away from the side it faces, and only its lowest hand's breadth is kept.
-  const heights = new THREE.WebGLRenderTarget(GROUND_PX, GROUND_PX);
+// What it is drawn with, apart, so that the engine can have it made ahead (engine.js ask()): tall over the things themselves, spread over a sheet.
+export function contactPens() {
   const tall = new THREE.ShaderMaterial({
     vertexShader: [
       'varying float vH; varying float vSide;',
@@ -99,11 +87,10 @@ export function contactMap(renderer, scene) {
     side: THREE.DoubleSide,
     toneMapped: false,
   });
-  const out = new THREE.WebGLRenderTarget(GROUND_PX, GROUND_PX, { format: THREE.RedFormat, depthBuffer: false });
   // Two hundred spots about each one, near ones closer set: under a foot no light, beside it less, under a table top as much
   // less as the top hides of the room.
-  const shade = new FullScreenQuad(new THREE.ShaderMaterial({
-    uniforms: { tall: { value: heights.texture } },
+  const spread = new THREE.ShaderMaterial({
+    uniforms: { tall: { value: null } },
     vertexShader: vert,
     fragmentShader: [
       'uniform sampler2D tall; varying vec2 vUv;',
@@ -122,7 +109,27 @@ export function contactMap(renderer, scene) {
     depthTest: false,
     depthWrite: false,
     toneMapped: false,
-  }));
+  });
+  return { tall, spread };
+}
+
+export function contactMap(renderer, scene, { tall, spread }) {
+  scene.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const shown = [];
+  scene.traverse((o) => {
+    if (!o.isMesh || o.userData.floor || o.material.name === 'paving' || o.userData.shade || o.material.transparent || o.material.isMeshBasicMaterial || o.material.isShaderMaterial || o.material.side === THREE.BackSide) return;
+    o.geometry.boundingBox ?? o.geometry.computeBoundingBox();
+    if (box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).min.y > LOW) return;
+    o.layers.enable(LAYER);
+    shown.push(o);
+  });
+  // The height of the lowest thing over each spot, seen from under the floor. An upright face has no width from there, so
+  // it is leant back into its piece, away from the side it faces, and only its lowest hand's breadth is kept.
+  const heights = new THREE.WebGLRenderTarget(GROUND_PX, GROUND_PX);
+  const out = new THREE.WebGLRenderTarget(GROUND_PX, GROUND_PX, { format: THREE.RedFormat, depthBuffer: false });
+  spread.uniforms.tall.value = heights.texture;
+  const shade = new FullScreenQuad(spread);
   const camera = new THREE.OrthographicCamera(-90, 90, 90, -90, -90, 90);
   camera.layers.set(LAYER);
   const was = { target: renderer.getRenderTarget(), auto: renderer.autoClear, shadows: renderer.shadowMap.needsUpdate, over: scene.overrideMaterial, colour: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
@@ -143,7 +150,7 @@ export function contactMap(renderer, scene) {
   for (const o of shown) o.layers.disable(LAYER);
   heights.dispose();
   tall.dispose();
-  shade.material.dispose();
+  spread.dispose();
   shade.dispose();
   return out;
 }

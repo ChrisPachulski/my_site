@@ -79,10 +79,13 @@ const rawOf = (name) => 'world/village/' + name + '.glb';
 // In a build only the models it found are fetched; in development any may turn up while the server runs.
 const pathOf = (name) => __VILLAGE_MODELS__[name] ?? (import.meta.env.DEV ? rawOf(name) : null);
 
+// The forecourt's models, asked for before there is a room to build it by: a page opened at #walk is going to want them (World.jsx).
+export const fetchAhead = (rig, mode) => { for (const name of files(mode)) if (pathOf(name)) rig.loadGlb(pathOf(name), rawOf(name)); };
+
 export async function createVillage(engine) {
   const ground = makeGround();
   const pet = makeCompanion(ground);
-  const world = { pet, ground, missing: [], line: null, at: null };
+  const world = { pet, ground, missing: [], line: null, at: null, wake: () => engine.wake() };
   let visitor = null;
   let off = null;
   let offFrame = null;
@@ -94,8 +97,8 @@ export async function createVillage(engine) {
   if (!(await engine.annex(make))) return null;
 
   // Frames: the engine draws on input; out here the figures move, so while the visitor is outside, or
-  // can see out of the door, a frame follows REST_MS after the last. None while the tab is hidden.
-  const awake = () => visitor && document.visibilityState === 'visible' && now()?.seen;
+  // can see out of the door, a frame follows REST_MS after the last. None while the tab is hidden, or once the engine sleeps (engine.js SLEEP_S).
+  const awake = () => visitor && document.visibilityState === 'visible' && now()?.seen && !engine.asleep();
   function tock() {
     clearTimeout(timer);
     timer = awake() ? setTimeout(() => { if (awake()) engine.wake(); }, REST_MS) : 0;
@@ -108,7 +111,7 @@ export async function createVillage(engine) {
     last = t;
     world.at = v;
     pet.update(dt, v);
-    here.update(t / 1000, dt, v);
+    here.update((t - engine.slept()) / 1000, dt, v);
     return false;
   }
 
@@ -533,6 +536,7 @@ async function build(ctx, world) {
     for (const m of home.stood.children) if (m.userData.lent === d.id) m.material = s.materials[m.userData.sort];
     things.push(...d.things.map(footed));
     landed.push(d.id);
+    world.wake();                                                     // nothing else may be drawing: the engine sleeps when nobody is there
   }
   const far = ({ bounds: { x, z } }) => (world.at ? Math.hypot(Math.max(0, x[0] - world.at.x, world.at.x - x[1]), Math.max(0, z[0] - world.at.z, world.at.z - z[1])) : z[0]);
   // The rest of the town, the nearest first; then every district's shadows again, now that its neighbours stand.
@@ -545,6 +549,7 @@ async function build(ctx, world) {
       if (gone) return;
       await shade(ctx, s, stages, slice);
     }
+    performance.mark('walk:districts');                                // for scripts/measure-walk.mjs
     world.ground.path([0, DOOR.hand], [0, 90]);                        // the way round is worked out now, not at the first call for it
   })().catch((e) => console.warn('world: a district did not come', e)));
 
@@ -615,7 +620,7 @@ async function build(ctx, world) {
   const doorway = new THREE.Box3(new THREE.Vector3(-DOOR.half, 0, DOOR.to), new THREE.Vector3(DOOR.half, DOOR.h, DOOR.to + 0.1));
   const sight = makeSight(ctx, [...HIDES, ...DISTRICTS.flatMap((d) => d.hides)], mode);
   function placeFrame({ eye, walking, shadows, camera, held }) {
-    const round = Math.hypot(eye.x, eye.z) > 15.5;                     // past the rotunda's wall, on any side of it
+    const round = Math.hypot(eye.x, eye.z) > 15.5 && world.at?.out !== false;      // past the rotunda's wall, on any side of it; the back of a bay is as far out, and indoors
     const out = eye.z > DOOR.to - 0.3 || round;
     if (walking) rest();
     if (walking && out && eye.z <= DOOR.to) camera.near = 0.12;         // engine.js NEAR_OUT, which it gives in front of the door alone
@@ -918,6 +923,7 @@ function districtOf(x, z) {
 
 // The still geometry's depth from the sun, or the moon, over one district's ground: drawn when it is built, and again when its neighbours
 // stand. all: the districts that may throw shade on it. A mesh at a time, so a visitor who is walking meanwhile keeps their frames.
+let flat = null;                                                      // what it is drawn with: one for good, or its program is made and waited for at every call
 async function shade({ THREE, renderer }, s, all, pace) {
   const { bounds: { x, z }, high } = s.d;
   const sun = s.uniforms.vlSunDir.value;
@@ -941,7 +947,7 @@ async function shade({ THREE, renderer }, s, all, pace) {
   map.minFilter = map.magFilter = THREE.LinearFilter;
   const target = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { format: THREE.RedFormat, depthTexture: map });
   const only = new THREE.Scene();
-  only.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  only.overrideMaterial = flat ??= new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const draw = (mesh, clear) => {
     const was = renderer.getRenderTarget();
     const auto = renderer.autoClear;
@@ -973,7 +979,6 @@ async function shade({ THREE, renderer }, s, all, pace) {
     draw(mesh, false);
     await pace();
   }
-  only.overrideMaterial.dispose();
   const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   s.depth?.dispose();
   s.depth = target;

@@ -398,6 +398,12 @@ export default function World() {
       });
     };
     const onPop = () => walkFromUrl({ push: false, back: true });
+    // Opened at #walk, what walk mode asks for is fetched beside the room, not after it.
+    if (window.location.hash === '#walk') {
+      Promise.all([import('../world/engine.js'), import('../world/village/index.js'), import('../world/walk.js')])
+        .then(([{ rig }, { fetchAhead }]) => cancelled || fetchAhead(rig, modeOf()))
+        .catch(() => {});                                              // asked for again, and answered for, when walk mode is entered
+    }
     import('../world/engine.js')
       .then(({ createEngine }) => (cancelled ? null : createEngine(host, { mode: modeOf(), state: snapshot() })))
       .then((e) => {
