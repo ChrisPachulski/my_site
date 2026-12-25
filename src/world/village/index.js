@@ -15,6 +15,8 @@
 //   village.point(id)         what the centre is on (the sign with its post's title shows by it), or null
 //   village.settled()         resolves once every district is in, for the register on screen
 //
+// Some of its buildings are walked into (interiors/): their doors are the town's, and what is behind one is fetched when a visitor comes near it.
+//
 // The town is the forecourt and the districts round it (districts/). Entering walk mode fetches and builds the forecourt alone, which
 // has a plain stand-in for each of the others (its models' groups until-<id>, and the backdrop); they are fetched and built after
 // it, in slices between frames, the nearest first, each taking its stand-in's place in one frame (land() in build). A register that is
@@ -42,6 +44,8 @@ import { sortOf } from './finish.js';
 import { makeFigure } from './figures.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
+import { makeInteriors } from './interiors/index.js';
+import { INTERIORS, within as inRoom } from './interiors/plan.js';
 
 const SLICE_MS = 7;                                                   // how long a district's building holds the thread at a time
 const REST_MS = 34;                                                   // frames while the visitor stands: at most 30 a second, the room's breath included
@@ -82,7 +86,7 @@ const pathOf = (name) => __VILLAGE_MODELS__[name] ?? (import.meta.env.DEV ? rawO
 export async function createVillage(engine) {
   const ground = makeGround();
   const pet = makeCompanion(ground);
-  const world = { pet, ground, missing: [], line: null, at: null };
+  const world = { pet, ground, missing: [], line: null, at: null, rooms: {} };
   let visitor = null;
   let off = null;
   let offFrame = null;
@@ -146,13 +150,14 @@ export async function createVillage(engine) {
       const wide = call ? Math.max(0.42, s * 0.035) : f.box.r + 0.12;
       const at = from.y + way.y * s;
       if (Math.hypot(from.x + way.x * s - x, from.z + way.z * s - z) > wide || at < y - 0.1 || at > y + f.box.h + (call ? wide * 0.6 : 0.12)) continue;
-      if (screened(from, way, s)) continue;
+      if (screened(from, way, s) || here.indoors.walled(from, { x, y: at, z })) continue;
       best = { id: f.id, distance: s, point: { x, y: at, z } };
     }
     for (const t of here.things) {
       const s = meet(from, way, t);
       if (s === null || (best && s > best.distance) || screened(from, way, s)) continue;
-      best = { id: t.id, distance: s, point: { x: from.x + way.x * s, y: from.y + way.y * s, z: from.z + way.z * s } };
+      const point = { x: from.x + way.x * s, y: from.y + way.y * s, z: from.z + way.z * s };
+      if (!here.indoors.walled(from, point)) best = { id: t.id, distance: s, point };
     }
     return best;
   }
@@ -173,15 +178,16 @@ export async function createVillage(engine) {
     }
     return near > 0 ? near : null;
   }
-  const everything = [...THINGS, ...DISTRICTS.flatMap((d) => d.things)];
+  const everything = [...THINGS, ...DISTRICTS.flatMap((d) => d.things), ...INTERIORS.flatMap((r) => r.things)];
   const actor = (id) => FOLK.find((a) => a.id === id);
   const thing = (id) => everything.find((t) => t.id === id);
   const postAt = (id) => postOf(thing(id)?.kind ?? id);
+  const indoors = () => now()?.indoors;
 
   return {
     ground, aim, placeAt,
     verb(aimed) {
-      if (aimed && thing(aimed.id)) return 'read';
+      if (aimed && thing(aimed.id)) return indoors()?.verb(aimed.id) ?? 'read';
       const a = aimed && actor(aimed.id);
       if (!a || !KEEPER_VERB[a.verb]) return '';
       if (a.verb === 'call') return pet.at.mode === 'follow' || pet.at.mode === 'lead' ? 'stay' : 'call';
@@ -195,12 +201,16 @@ export async function createVillage(engine) {
         return null;
       }
       if (a?.keeper) pet.meet(a.keeper);
+      if (indoors()?.has(id)) {
+        engine.wake();
+        return indoors().press(id);
+      }
       return postAt(id)?.slug ?? null;
     },
     settled: () => now()?.settled() ?? Promise.resolve(),
     following: () => pet.at.mode === 'follow' || pet.at.mode === 'lead',
     point(id) {
-      const asked = id && postAt(id) ? id : null;
+      const asked = id && (postAt(id) || indoors()?.has(id)) ? id : null;
       if (asked === world.line) return;
       world.line = asked;
       engine.wake();
@@ -259,6 +269,7 @@ export async function createVillage(engine) {
         visible: here?.shown() ?? null,
         figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, tris: Math.min(f.mesh.geometry.index.count, f.mesh.geometry.drawRange.count) / 3 })) ?? [],
         still: here?.still ?? null,
+        interiors: here?.indoors.probe() ?? {},
       };
     },
   };
@@ -328,9 +339,11 @@ async function build(ctx, world) {
       list.splice(first, 0, one);
     }
   }
+  const doors = {};                                                   // the leaves of the buildings that are walked into (interiors/index.js)
   for (const name of files(mode)) {
     for (const top of scenes[name].children) {
-      if (/^(part|lay|fig)-/.test(top.name)) continue;
+      if (/^door-/.test(top.name)) doors[top.name] = top;
+      if (/^(part|lay|fig|door)-/.test(top.name)) continue;
       if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
       else top.traverse((o) => {
         if (!o.isMesh) return;
@@ -443,6 +456,8 @@ async function build(ctx, world) {
   await people(home, CAST, scenes['town-' + mode], heaps);
   const roamers = figures.filter((f) => f.lit);
 
+  const indoors = makeInteriors(ctx, { mode, state: world.rooms, ground: world.ground, maps: drawnMaps, leaves: doors, material: home.materials.wall });
+  indoors.hang(heaps.pile('solid', 'east'), paintOf);
   await stand(home, heaps, pace);
   await shade(ctx, home, stages, pace);
   group.add(home.stood, ...home.people);
@@ -457,6 +472,7 @@ async function build(ctx, world) {
   group.add(board.mesh);
   const footed = (t) => { const own = { ...t, ...t[mode] }; return { ...own, foot: own.foot ?? height(...own.at) }; };
   const things = THINGS.map(footed);
+  indoors.hung(home.stood, things);
 
   // The room's own things, for what the doorway shows of them from outside.
   const room = [];
@@ -548,12 +564,13 @@ async function build(ctx, world) {
     world.ground.path([0, DOOR.hand], [0, 90]);                        // the way round is worked out now, not at the first call for it
   })().catch((e) => console.warn('world: a district did not come', e)));
 
-  const village = { figures, things, lights, still, seen: true, settled: rest, landed: () => [...landed], waiting: () => Object.fromEntries(DISTRICTS.map((d) => [d.id, (until[d.id] ?? []).filter((m) => !m.userData.gone).length])), shown: () => { let n = 0; let of = 0; for (const s of stages) for (const m of s.stood.children) { of += 1; if (m.visible) n += 1; } return [n, of]; }, update: (t, dt, v) => update(t, dt, v) };
+  const village = { figures, things, lights, still, indoors, seen: true, settled: rest, landed: () => [...landed], waiting: () => Object.fromEntries(DISTRICTS.map((d) => [d.id, (until[d.id] ?? []).filter((m) => !m.userData.gone).length])), shown: () => { let n = 0; let of = 0; for (const s of stages) for (const m of s.stood.children) { of += 1; if (m.visible) n += 1; } return [n, of]; }, update: (t, dt, v) => update(t, dt, v) };
   const stageAt = (x, z) => stages.find((s) => s.id === districtOf(x, z)) ?? home;
   let masked = false;
 
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
+    indoors.update(t, dt, v);
     for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);
     for (const f of roamers) {
       const s = stageAt(f.mesh.position.x, f.mesh.position.z);
@@ -570,7 +587,7 @@ async function build(ctx, world) {
     const f = figures.find((q) => q.id === world.line);
     const s = !f && things.find((q) => q.id === world.line);
     if (f) board.show({ x: f.mesh.position.x, z: f.mesh.position.z, top: f.mesh.position.y + f.box.h + 0.12, side: 0 }, postOf(f.id));
-    else board.show(s ? { x: s.at[0], z: s.at[1], top: s.foot + (s.sign?.top ?? s.y[1]), side: s.sign?.side ?? 0 } : null, s && postOf(s.kind ?? s.id));
+    else board.show(s ? { x: s.at[0], z: s.at[1], top: s.foot + (s.sign?.top ?? s.y[1]), side: s.sign?.side ?? 0 } : null, s && (indoors.sign(s.id) ?? postOf(s.kind ?? s.id)));
   }
 
   // The door from where the eye is, as four planes: what lies outside them is not seen through it.
@@ -618,6 +635,7 @@ async function build(ctx, world) {
     const round = Math.hypot(eye.x, eye.z) > 15.5;                     // past the rotunda's wall, on any side of it
     const out = eye.z > DOOR.to - 0.3 || round;
     if (walking) rest();
+    indoors.place({ eye, camera });
     if (walking && out && eye.z <= DOOR.to) camera.near = 0.12;         // engine.js NEAR_OUT, which it gives in front of the door alone
     apron.visible = !walking;
     if (sky) sky.value = walking ? Math.min(1, Math.max(0, (eye.z - DOOR.to) / 10, round ? (Math.hypot(eye.x, eye.z) - 15.5) / 6 : 0)) : 0;   // the sky opens as the visitor comes out through the porch
@@ -652,6 +670,7 @@ async function build(ctx, world) {
   if (world.at?.out) {
     const here = DISTRICTS.find((d) => d.id === districtOf(world.at.x, world.at.z));
     if (here) await land(here);
+    await indoors.ready(world.at);
   }
 
   return {
@@ -659,6 +678,7 @@ async function build(ctx, world) {
     place: placeFrame,
     dispose() {
       gone = true;
+      indoors.dispose();
       for (const s of stages) s.depth?.dispose();
       for (const d of distance) d.dispose();
       table.dispose();
@@ -905,7 +925,7 @@ const EDGE = 1.5;
 const NAMES = { town: 'The forecourt', ...Object.fromEntries(DISTRICTS.map((d) => [d.id, d.name])) };
 const within = (outline, x, z) => outline.reduce((odd, [ax, az], i) => { const [bx, bz] = outline[(i + 1) % outline.length]; return (az > z) !== (bz > z) && x < ax + ((bx - ax) * (z - az)) / (bz - az) ? !odd : odd; }, false);
 function placeAt(x, z, was = '') {
-  const nameAt = (px, pz) => NAMES[DISTRICTS.find((d) => d.ways.some((w) => within(w.outline, px, pz)))?.id ?? districtOf(px, pz)];
+  const nameAt = (px, pz) => INTERIORS.find((r) => inRoom(r, px, pz))?.name ?? NAMES[DISTRICTS.find((d) => d.ways.some((w) => within(w.outline, px, pz)))?.id ?? districtOf(px, pz)];
   const now = nameAt(x, z);
   return !was || now === was || [[EDGE, 0], [-EDGE, 0], [0, EDGE], [0, -EDGE]].every(([a, b]) => nameAt(x + a, z + b) !== was) ? now : was;
 }

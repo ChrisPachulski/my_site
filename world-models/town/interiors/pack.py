@@ -1,0 +1,120 @@
+"""Packs a baked room (room.py's .npz) into the one file the site fetches: <id>-<mode>.room, gzipped, with its light map as WebP inside.
+
+python3 pack.py <folder of .npz> <out folder> <id>-<mode> ...
+"""
+############### what it needs
+import gzip
+import io
+import json
+import struct
+import sys
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+GRAIN = 0.0006                                               # metres a corner may move
+TOP = 99.7                                                   # the share of the light map's spots that is under white
+QUALITY = 74
+
+
+############### numbers that pack small
+def steps(a: np.ndarray, bits: int) -> bytes:
+    """Whole numbers, column by column, each as how far it is from the one before, zigzag; two-byte ones as low bytes, then high."""
+    d = np.diff(a.astype(np.int64), axis=0, prepend=0)
+    half = 1 << (bits - 1)
+    d = (d + half) % (1 << bits) - half
+    z = np.where(d < 0, -2 * d - 1, 2 * d).T.ravel()
+    return z.astype(np.uint8).tobytes() if bits == 8 else (z & 255).astype(np.uint8).tobytes() + (z >> 8).astype(np.uint8).tobytes()
+
+
+def walked(tri: np.ndarray) -> np.ndarray:
+    """Triangles in the order a walk over the surface meets them."""
+    rows = tri.tolist()
+    across: dict = {}
+    for i, t in enumerate(rows):
+        for k in range(3):
+            across.setdefault((t[k], t[(k + 1) % 3]), []).append(i)
+    done, out = [False] * len(rows), []
+    for start in range(len(rows)):
+        i, turn, trail = start, 0, []
+        while True:
+            if not done[i]:
+                done[i] = True
+                t = rows[i]
+                a, b, c = t[turn], t[(turn + 1) % 3], t[(turn + 2) % 3]
+                out.append((a, b, c))
+                trail += [(a, c), (c, b)] if len(out) % 2 else [(c, b), (a, c)]
+            nxt = None
+            while trail and nxt is None:
+                p, q = trail.pop()
+                nxt = next(((n, rows[n].index(p)) for n in across.get((p, q), ()) if not done[n]), None)
+            if nxt is None:
+                break
+            i, turn = nxt
+    return np.array(out, dtype=np.int64)
+
+
+def shone(light: np.ndarray, top: np.ndarray) -> np.ndarray:
+    """Light as a byte: its square root, so the dark keeps its steps."""
+    return np.round(np.sqrt(np.clip(light / top, 0, 1)) * 255)
+
+
+############### one room
+def pack(folder: str, out: str, name: str) -> None:
+    raw = np.load(f'{folder}/{name}.npz')
+    meta = json.loads(str(raw['meta']))
+    maps = raw['map']
+    lit = [m[m > 1e-6] for m in maps]
+    corner = np.concatenate([raw['L:' + n] for n in meta['names']])
+    top = np.array([max(1e-4, np.percentile(s, TOP) if len(s) else 0, np.percentile(corner[:, i], 99.5)) for i, s in enumerate(lit)])
+    blobs: list = []
+    meshes = []
+    for n in meta['names']:
+        pos, nor, uv, light, mat = (raw[f'{k}:{n}'] for k in 'PNULM')
+        lo, hi = pos.min(axis=0), pos.max(axis=0)
+        size = float((hi - lo).max()) or 1.0
+        grid = max(1, int(np.ceil(size / GRAIN)))
+        q = np.round((pos - lo) / size * grid).astype(np.int64)
+        m = np.round(nor / np.maximum(np.linalg.norm(nor, axis=1), 1e-9)[:, None] * 63).astype(np.int64)
+        mapped = mat[:, 2] > 0
+        t = np.where(mapped[:, None], np.round(np.clip(uv, 0, 1) * 4095), np.round(uv * 1024)).astype(np.int64)
+        k = np.concatenate([q, m, t, mat[:, :2].astype(np.int64), mapped[:, None].astype(np.int64)], axis=1)
+        _, first, inv = np.unique(k, axis=0, return_index=True, return_inverse=True)
+        inv = inv.ravel()
+        many = np.bincount(inv)
+        mean = np.stack([np.bincount(inv, light[:, c]) / many for c in range(3)], axis=1)      # corners that are one take the mean of their light
+        tri = inv.reshape(-1, 3)
+        tri = tri[(tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])]
+        tri = walked(tri)
+        _, seen = np.unique(tri.ravel(), return_index=True)
+        order = tri.ravel()[np.sort(seen)]
+        rank = np.zeros(len(first), dtype=np.int64)
+        rank[order] = np.arange(len(order))
+        row = k[first][order]
+        lamp = (shone(mean[order], top) / 3).round() * 3
+        sets = [(row[:, :3], 16), (row[:, 3:6], 8), (row[:, 6:8], 16), (row[:, 8:11], 8), (lamp, 8)]
+        flat = rank[tri].ravel()
+        wide = 16 if len(order) < 65536 else 32
+        new = np.maximum.accumulate(np.concatenate([[-1], flat[:-1]])) + 1                        # as how far each is under the next new one
+        idx = new - flat
+        body = b''.join(steps(a, b) for a, b in sets) + ((idx & 255).astype(np.uint8).tobytes() + (idx >> 8).astype(np.uint8).tobytes())
+        assert idx.max() < 65536 and wide == 16, n
+        meshes.append(dict(name=n, corners=len(order), indices=len(flat), at=[round(float(v), 5) for v in lo], step=size / grid, bytes=len(body)))
+        blobs.append(body)
+    strip = np.concatenate([shone(m, t) for m, t in zip(maps, top)])[:, :].astype(np.uint8)
+    strip = np.concatenate([np.flipud(s) for s in np.split(strip, 3)])
+    pic = io.BytesIO()
+    Image.fromarray(strip).filter(ImageFilter.GaussianBlur(0.6)).convert('RGB').save(pic, 'WEBP', quality=QUALITY, method=6)
+    head = json.dumps(dict(meshes=meshes, top=[float(v) for v in top], map=[len(pic.getvalue()), maps.shape[1]], pivots=meta['pivots'], spots=meta['spots']), separators=(',', ':')).encode()
+    head += b' ' * (-len(head) % 4)
+    whole = struct.pack('<4sI', b'ROOM', len(head)) + head + b''.join(blobs) + pic.getvalue()
+    packed = gzip.compress(whole, 9, mtime=0)
+    with open(f'{out}/{name}.room', 'wb') as f:
+        f.write(packed)
+    tris = sum(m['indices'] for m in meshes) // 3
+    print(f'PACKED {name}.room: {len(packed)} bytes ({len(pic.getvalue())} of them its light map), {tris} triangles, {sum(m["corners"] for m in meshes)} corners, {len(meshes)} meshes')
+
+
+############### every room asked for
+for each in sys.argv[3:]:
+    pack(sys.argv[1], sys.argv[2], each)

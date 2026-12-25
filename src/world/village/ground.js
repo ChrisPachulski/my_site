@@ -13,12 +13,15 @@
 //   step(p, dx, dz, r)    p ({ x, z }) moved by a short step, sliding along what it meets
 //   dress(mode)           the register the town is in: a few things stand in one alone (only)
 //   companion             a circle that blocks while its r is over 0: the companion, where it sits
+//   rooms                 the insides (interiors/plan.js), by id: { open }. Its floor and its doorway are ground while open is true, less what
+//                         stands in it; shut, the building is solid
 //
 // The ground is three kinds of place laid over each other, and a spot is as clear as the clearest of them says: the door's reveal
 // and passage, the open town less everything solid, and the ways over something solid (a wall's walk with its stairs), each of which is an
 // outline. Where two meet they overlap, so nobody is stopped between them.
 import { ANTAE, CAST, COLUMNS, DRUM, FOUNTAIN, GROUND, PASSAGE, PLACES, PROPS, STEPS, STYLOBATE, SURFACES, TOWN, WINGS } from './plan.js';
 import { DISTRICTS } from './districts/index.js';
+import { INTERIORS, outlineOf } from './interiors/plan.js';
 
 // The door's reveal (shell.js ROOM.door): its half width, where it starts and ends, and the line
 // across it where the room's own floor hands the visitor over to this one.
@@ -82,6 +85,13 @@ export function height(x, z) {
 }
 export const outside = (x, z) => Math.hypot(x, z) > DRUM.outer - 0.1 || (z > DOOR.hand && Math.abs(x) < DOOR.half + 0.5);
 
+// A plan's entry as what stops a visitor.
+function solidOf(p) {
+  const only = p.only ?? null;
+  if (p.arc) return { id: p.id, only, x: p.at[0], z: p.at[1], arc: p.arc };
+  if (p.from) return { id: p.id, only, x: (p.from[0] + p.to[0]) / 2, z: (p.from[1] + p.to[1]) / 2, bar: [...p.from, ...p.to], r: p.r };
+  return { id: p.id, only, x: p.at[0], z: p.at[1], ...(p.half ? { hx: p.half[0], hz: p.half[1], ...(p.yaw ? { turn: [Math.cos(p.yaw * RAD), Math.sin(p.yaw * RAD)] } : {}) } : { r: p.r }) };
+}
 function solidThings() {
   const out = COLUMNS.at.map(([x, z]) => ({ id: 'column', x, z, hx: COLUMNS.base, hz: COLUMNS.base }));
   for (const [x, z] of ANTAE.at) out.push({ id: 'anta', x, z, hx: ANTAE.half[0], hz: ANTAE.half[1] });
@@ -93,12 +103,7 @@ function solidThings() {
     const side = Math.abs(Math.sin(p.yaw)) > 0.5;                    // its front runs along z
     out.push({ id: p.id, x: p.at[0], z: p.at[1], hx: p.size[side ? 1 : 0] / 2, hz: p.size[side ? 0 : 1] / 2 });
   }
-  for (const p of [...PROPS, ...DISTRICTS.flatMap((d) => d.solids)]) {
-    const only = p.only ?? null;
-    if (p.arc) out.push({ id: p.id, only, x: p.at[0], z: p.at[1], arc: p.arc });
-    else if (p.from) out.push({ id: p.id, only, x: (p.from[0] + p.to[0]) / 2, z: (p.from[1] + p.to[1]) / 2, bar: [...p.from, ...p.to], r: p.r });
-    else out.push({ id: p.id, only, x: p.at[0], z: p.at[1], ...(p.half ? { hx: p.half[0], hz: p.half[1], ...(p.yaw ? { turn: [Math.cos(p.yaw * RAD), Math.sin(p.yaw * RAD)] } : {}) } : { r: p.r }) });
-  }
+  for (const p of [...PROPS, ...DISTRICTS.flatMap((d) => d.solids)]) out.push(solidOf(p));
   for (const a of FOLK) if (a.verb !== 'call') out.push({ id: a.id, x: a.at[0], z: a.at[1], r: BODY });
   return out;
 }
@@ -142,6 +147,12 @@ export function makeGround() {
   const solids = solidThings();
   const companion = { id: 'companion', x: 0, z: 0, r: 0 };
   const outlines = [REVEAL, ...DISTRICTS.flatMap((d) => d.ways.map((w) => w.outline))].map((outline) => ({ outline, x: [Math.min(...outline.map((p) => p[0])), Math.max(...outline.map((p) => p[0]))], z: [Math.min(...outline.map((p) => p[1])), Math.max(...outline.map((p) => p[1]))] }));
+  const rooms = Object.fromEntries(INTERIORS.map((it) => {
+    const outline = outlineOf(it);
+    const [xs, zs] = [0, 1].map((k) => outline.map((p) => p[k]));
+    return [it.id, { open: false, outline, x: [Math.min(...xs), Math.max(...xs)], z: [Math.min(...zs), Math.max(...zs)], solids: it.solids.map(solidOf) }];
+  }));
+  const inner = Object.values(rooms);
   let mode = null;                                                   // null: both registers' things at once
   const tiles = new Map();                                           // what is within CAP of a tile, worked out the first time somebody is on it
   function near(x, z) {
@@ -158,6 +169,7 @@ export function makeGround() {
     let d = Math.min(CAP, x - TOWN.x[0], TOWN.x[1] - x, z - TOWN.z[0], TOWN.z[1] - z);
     for (const s of near(x, z)) if (!s.only || !mode || s.only === mode) d = Math.min(d, toThing(s, x, z));
     if (d < CAP) for (const w of outlines) if (x > w.x[0] && x < w.x[1] && z > w.z[0] && z < w.z[1]) d = Math.max(d, Math.min(CAP, toOutline(w.outline, x, z)));
+    for (const w of inner) if (w.open && x > w.x[0] && x < w.x[1] && z > w.z[0] && z < w.z[1]) d = Math.max(d, w.solids.reduce((least, s) => Math.min(least, toThing(s, x, z)), toOutline(w.outline, x, z)));
     return d;
   }
   const clear = (x, z) => (companion.r > 0 ? Math.min(still(x, z), toThing(companion, x, z)) : still(x, z));
@@ -278,5 +290,5 @@ export function makeGround() {
   const dress = (next) => { mode = next; };
   // What is nearest a spot, by its id: for the checks.
   const which = (x, z) => near(x, z).filter((s) => !s.only || !mode || s.only === mode).map((s) => [toThing(s, x, z), s.id]).sort((a, b) => a[0] - b[0])[0]?.[1] ?? 'the edge of the ground';
-  return { clear, still, height, outside, line, path, step, snap, solids, companion, dress, which };
+  return { clear, still, height, outside, line, path, step, snap, solids, rooms, companion, dress, which };
 }

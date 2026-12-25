@@ -130,7 +130,7 @@ for (const name of NAMES) {
   console.log(name + ': ' + got[key].drawn + ' triangles drawn, ' + (statSync(file).size / 1024).toFixed(0) + ' kB, ' + (got[key].wire / 1024).toFixed(0) + ' kB gzipped');
   for (const p of got[key].problems) { failed += 1; console.log('FAILED: ' + name + ': ' + p); }
 }
-for (const f of readdirSync(OUT)) if (!NAMES.some((name) => name + '.glb' === f)) { failed += 1; console.log('FAILED: ' + f + ' is nobody\'s: a visitor would never fetch it, and a build would still ship it'); }
+for (const { name: f } of readdirSync(OUT, { withFileTypes: true }).filter((e) => !e.isDirectory())) if (!NAMES.some((name) => name + '.glb' === f)) { failed += 1; console.log('FAILED: ' + f + ' is nobody\'s: a visitor would never fetch it, and a build would still ship it'); }
 const maps = existsSync(MAPS) ? gzipSync(readFileSync(MAPS), { level: 9 }).length : Infinity;
 console.log('detail maps: ' + (maps / 1024).toFixed(0) + ' kB gzipped of ' + (BUDGET.maps / 1024).toFixed(0));
 if (maps > BUDGET.maps) { failed += 1; console.log('FAILED: the detail maps are missing or over their bytes'); }
