@@ -66,6 +66,7 @@ export function makeSmithy(ctx, { plan, mode, set, parts, uniforms, group, spots
   const arm = panB.position.z - beamBar.position.z;
   const now = { flare: 0, blow: -99, pump: -99, pour: -99, weigh: -99, blows: 0, heat: REST };
   const done = (state.done ??= {});
+  let clock = 0;                                                      // the engine's, less what it slept
 
   function weigh(t, time) {                                            // level once the copy lies in the other pan; till then the original has it down
     const put = done['smithy-balance'] ? (now.weigh > 0 ? span(t, 0.1, 1.5) : 1) : 0;
@@ -149,7 +150,7 @@ export function makeSmithy(ctx, { plan, mode, set, parts, uniforms, group, spots
     verb: (id) => (done[id] && plan.things.find((t) => t.id === id).post ? 'read' : 'select'),
     says: (id) => (done[id] && plan.things.find((t) => t.id === id).post ? null : plan.things.find((t) => t.id === id).work[mode]),
     press(id) {
-      const t = uniforms.uTime.value;
+      const t = clock;
       const it = plan.things.find((q) => q.id === id);
       if (done[id] && it.post) return it.post;
       if (id === 'smithy-bellows') now.pump = t;
@@ -160,18 +161,19 @@ export function makeSmithy(ctx, { plan, mode, set, parts, uniforms, group, spots
       return null;
     },
     update(t, dt) {
-      const time = uniforms.uTime.value;
+      clock = t;
+      const time = uniforms.uTime.value;                               // the shaders', which starts again every ten minutes: nothing is timed by it
       for (const o of air) o.uniforms.uTime.value = time;
-      const want = blow(time - now.pump, dt, time);
+      const want = blow(t - now.pump, dt, time);
       now.flare += (want - now.flare) * Math.min(1, dt * (want > now.flare ? 6 : 1.3));
       const flick = 1 + 0.07 * Math.sin(time * 9.1) * Math.sin(time * 3.7 + 1) + 0.05 * Math.sin(time * 17.3 + Math.sin(time * 5));
       glow.x = flick * (1 + 1.15 * now.flare);
       if (!day) glow.y = 1 + 0.03 * Math.sin(time * 7.3) + 0.02 * Math.sin(time * 13.1);
       fire.uniforms.uUp.value = (1 + 0.55 * now.flare) * (0.96 + 0.08 * Math.sin(time * 6));
       up.uniforms.uUp.value = 0.5 + 1.2 * now.flare;
-      blows(time - now.blow);
-      cast(time - now.pour);
-      weigh(time - now.weigh, time);
+      blows(t - now.blow);
+      cast(t - now.pour);
+      weigh(t - now.weigh, time);
     },
   };
 }
