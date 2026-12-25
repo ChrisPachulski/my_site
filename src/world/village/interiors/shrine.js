@@ -72,10 +72,14 @@ void main() {
     float swirl = 0.5 + 0.5 * sin(vS.x * 46.0 + 3.0 * sin(vS.y * 31.0 + uTime * 0.5 + seed * 20.0) + seed * 40.0);
     float vein = smoothstep(0.86, 0.98, swirl);
     float deep = smoothstep(-0.075, 0.07, -vS.y);                       // fuller toward its foot, as if poured
-    vec3 body = vTint * (0.10 + 0.50 * rim + 0.18 * deep + 0.16 * vein) * (uKey * 0.55 + uSky * 0.75 + uWarm * 0.5 * uFlick + uIdle);
-    vec3 fire = vTint * (0.42 + 0.95 * rim + 0.35 * deep + 0.50 * vein) + vec3(1.0) * (0.10 * deep + 0.30 * vein * rim);
-    outc = mix(body, body * 0.6, copy * 0.4) + fire * on * (0.93 + 0.07 * sin(uTime * (1.1 + seed) + seed * 30.0));
-    outc += (uKey * hi + uSky * win * 0.5 + uWarm * uFlick * hi * 0.6) * (0.6 + 0.4 * rim);
+    vec3 rich = pow(vTint, vec3(1.55));                                 // the colour through its thickness
+    float edge_ = smoothstep(0.55, 1.0, length(vS / vec2(0.047, 0.066))); float well = 1.0 - 0.72 * exp(-dot(vS * vec2(34.0, 24.0), vS * vec2(34.0, 24.0)));
+    vec3 body = rich * (0.12 + 0.75 * edge_ + 0.22 * deep + 0.20 * vein) * well * (uKey * 0.6 + uSky * 0.8 + uWarm * 0.5 * uFlick + uIdle);
+    vec3 fire = rich * (0.30 + 0.85 * edge_ + 0.40 * deep + 0.35 * vein) * mix(well, 1.0, 0.35) + vTint * (0.10 * deep + 0.30 * vein * edge_);
+    outc = mix(body, body * 0.6, copy * 0.4) + fire * on * 1.15 * (0.93 + 0.07 * sin(uTime * (1.1 + seed) + seed * 30.0));
+    float streak = smoothstep(0.0055, 0.0020, abs(vS.x + 0.021 + 6.0 * vS.y * vS.y)) * smoothstep(0.044, 0.026, abs(vS.y - 0.004)); float spot_ = smoothstep(0.008, 0.002, length(vS - vec2(0.019, -0.030)));
+    outc += (streak * 0.62 + spot_ * 0.35) * (uKey * 0.8 + uSky * 0.9 + uWarm * 0.9 * uFlick + vTint * on * 0.6);
+    outc += (uKey * hi + uSky * win * 0.4 + uWarm * uFlick * hi * 0.6) * (0.4 + 0.4 * rim);
   }
   gl_FragColor = vec4(outc, 1.0);
   ${TONED}
@@ -131,7 +135,7 @@ export function makeShrine(ctx, { plan, mode, parts, uniforms, group, spots, sta
 void main() { float g = floor(aOf.y + 0.5); float rec = step(g, 0.5); float copy = step(0.5, g) * step(g, 1.5);
   vec4 w = modelMatrix * vec4(aAt + vec3(position.xy * 0.21, 0.05), 1.0); float d2 = dot(aAt - uLamp.xyz, aAt - uLamp.xyz);
   float on = (rec + copy) * max(max(uPulled[int(aOf.x + 0.5)], uShown * (rec + 0.25 * copy)), uRest) + uLamp.w * exp(-d2 * 7.0) * (rec + 0.5 * copy);
-  vS = position.xy; vC = aTint * on; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  vS = position.xy; vC = pow(aTint, vec3(1.4)) * on; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: 'varying vec2 vS; varying vec3 vC; void main() { float r = length(vS); float a = pow(max(1.0 - r, 0.0), 2.2); gl_FragColor = vec4(vC * a * 0.55, a); ' + TONED + ' }',
   }));
   halo.name = 'leaf-halos';
@@ -176,7 +180,7 @@ void main() { float g = floor(aOf.y + 0.5); float rec = step(g, 0.5); float copy
     parts.lens.add(m);
     return m;
   });
-  written(spots.blank, [0, 0, 1], [0, 1, 0], 0.36, 0.14, (g, w, h) => {
+  written(spots.blank, [0, 0, 1], [0, 1, 0], 0.48, 0.18, (g, w, h) => {
     g.clearRect(0, 0, w, h);
     g.fillStyle = '#e9c27a';
     g.font = rig.font('serif', h * 0.42, { italic: true });
@@ -317,13 +321,13 @@ function cord(THREE, lines, tints, up, seg) {
       d.subVectors(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]).normalize();
       a.set(0, 0, -1).addScaledVector(d, d.z).normalize();
       b.crossVectors(d, a);
-      const r = i < 5 ? 0.0042 : 0.0070;
+      const r = i < 6 ? 0.0042 : 0.0070;
       for (let k = 0; k < seg; k += 1) {
         const c = (Math.PI * 2 * k) / seg;
         const v = a.clone().multiplyScalar(Math.cos(c)).addScaledVector(b, Math.sin(c));
         P.push(p.x + v.x * r, p.y + v.y * r, p.z + v.z * r);
         Q.push(v.x, v.y, v.z);
-        U.push(i / (pts.length - 1), far, 4 / (pts.length - 1), who);
+        U.push(i / (pts.length - 1), far, 5 / (pts.length - 1), who);
         C.push(...tints[who].toArray());
       }
       if (i) for (let k = 0; k < seg; k += 1) { const [q, s] = [from + (i - 1) * seg + k, from + (i - 1) * seg + ((k + 1) % seg)]; I.push(q, s, q + seg, s, s + seg, q + seg); }

@@ -17,7 +17,7 @@ import { chromium } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { PAINTS } from '../src/world/village/interiors/paints.js';
-import { INTERIORS } from '../src/world/village/interiors/plan.js';
+import { INTERIORS, toDoor } from '../src/world/village/interiors/plan.js';
 import { CATALOG } from '../src/lib/catalog.js';
 
 const args = process.argv.slice(2);
@@ -102,10 +102,15 @@ try {
       // In by keys: W from the piazza, the door opening as they come.
       await page.locator('canvas').first().hover({ force: true }).catch(() => {});
       const into = (at) => (at[side] - door.front) * -door.out[side];
+      // From as far along the door's own line as nothing stands in it: the shrine's altar stands before its steps, and one goes round it.
+      const clear = await page.evaluate(({ spots, enough }) => { let n = 0; while (n + 1 < spots.length && window.__village.ground.still(...spots[n + 1]) >= enough) n += 1; return n; }, { spots: Array.from({ length: Math.round((plan.near + 1.5) * 4) }, (_, i) => spot(1.5 + i / 4)), enough: 0.4 });
+      if (1.5 + clear / 4 < plan.near) await page.evaluate(PUT, { at: spot(1.5 + clear / 4 - 0.25), look: deep });
       let at = await hold(page, 'KeyW', (p) => into(p) > 1.6, 25000);
       say('W walks in through the door', into(at) > 1.0, 'stopped ' + into(at).toFixed(2) + ' m past the wall');
-      const got = asked.filter(of);
-      say('its one file came once, and only this register\'s', got.filter((u) => /\.room/.test(u)).length === 1 && got.some((u) => u.includes(plan.id + '-' + mode)), got.filter((u) => /\.room/.test(u)).map((u) => u.split('/').at(-1)).join(' '));
+      // Another room's file may come too, if the way here passes that near its door, as the smithy's does on the way to the next one along.
+      const got = asked.filter(of).filter((u) => /\.room/.test(u)).map((u) => u.split('/').at(-1).split('?')[0]);
+      const passed = INTERIORS.filter((r) => r.id !== plan.id && toDoor(r, ...far) < r.near + plan.near).map((r) => r.id + '-' + mode + '.room');
+      say('its one file came once, and only this register\'s', got.filter((n) => n === plan.id + '-' + mode + '.room').length === 1 && got.every((n) => n === plan.id + '-' + mode + '.room' || passed.includes(n)) && new Set(got).size === got.length, got.join(' '));
       const wide = await page.waitForFunction((id) => window.__village.probe().interiors[id].open === 1, plan.id, { timeout: 6000 }).then(() => true, () => false);
       say('the door stands open while they are in', wide, String((await state()).open));
 
@@ -133,19 +138,24 @@ try {
       say('at most 2 percent of the open floor is out of reach', flood.open > 0 && 1 - flood.reached / flood.open <= OUT_OF_REACH, flood.reached + ' of ' + flood.open + ' spots of 0.1 m reached (' + ((100 * flood.open) / flood.all).toFixed(0) + ' percent of the floor is open)');
 
       // Walls, and what stands there: run at each from the middle of the floor nearest to it.
-      const held = await page.evaluate(({ room: { x, z } }) => {
+      const held = await page.evaluate(({ room: { x, z }, out_ }) => {
         const g = window.__village.ground;
         const out = [];
         for (const [name, dx, dz] of [['north', 0, -1], ['south', 0, 1], ['east', 1, 0], ['west', -1, 0]]) for (const f of [0.2, 0.5, 0.8]) {
           const s = g.snap(x[0] + (x[1] - x[0]) * (dx ? 0.5 : f), z[0] + (z[1] - z[0]) * (dz ? 0.5 : f), 0.32);
           if (!s) continue;
-          const r = window.__walk.debug().run({ from: { x: s[0], z: s[1], level: 'town', stair: false, pitch: 0 }, yaw: Math.atan2(-dx, -dz), held: ['KeyW', 'ShiftLeft'], dt: 1 / 60, frames: 90 });
-          void r;
-          const w = window.__walk.state();
+          // Toward the door a run may go out by it, and it is where it leaves the room that counts, not where it ends in the piazza.
+          const leaves = dx === out_[0] && dz === out_[1];
+          let w = { x: s[0], z: s[1] };
+          for (let k = 0; k < (leaves ? 30 : 1); k += 1) {
+            window.__walk.debug().run({ from: { x: w.x, z: w.z, level: 'town', stair: false, pitch: 0 }, yaw: Math.atan2(-dx, -dz), held: ['KeyW', 'ShiftLeft'], dt: 1 / 60, frames: leaves ? 6 : 90 });
+            w = window.__walk.state();
+            if (w.x < x[0] || w.x > x[1] || w.z < z[0] || w.z > z[1]) break;
+          }
           out.push([name, w.x ?? w.at?.x ?? w.pos?.x, w.z ?? w.at?.z ?? w.pos?.z, g.still(w.x ?? w.at?.x ?? w.pos?.x, w.z ?? w.at?.z ?? w.pos?.z)]);
         }
         return out;
-      }, { room });
+      }, { room, out_: door.out });
       const through = held.filter(([, x, z, clear]) => clear < CLEAR - 0.03 || ((x < room.x[0] || x > room.x[1] || z < room.z[0] || z > room.z[1]) && !(Math.abs((side ? x : z) - door.mid) < door.w / 2)));
       say('its walls and what stands in it stop a run', held.length > 8 && !through.length, held.length + ' runs' + (through.length ? ', through: ' + JSON.stringify(through) : ''));
 
@@ -158,6 +168,7 @@ try {
           const [dx, dz] = [look.x - a[0], look.z - a[1]];
           window.__walk.debug().run({ from: { x: a[0], z: a[1], level: 'town', stair: false, pitch: Math.atan2(look.y - g.height(...a) - 1.6, Math.hypot(dx, dz)) }, yaw: Math.atan2(-dx, -dz), held: [], dt: 0, frames: 0 });
         }, stand);
+        await page.waitForFunction((id) => window.__village.probe().line === id, t.id, { timeout: 8000 }).catch(() => {});      // the aim is read once a frame, and a busy machine's are long
         await page.waitForTimeout(500);
         const read = () => page.evaluate(() => {
           const { annex, scene } = window.__world.inspect();

@@ -48,6 +48,7 @@ class Front:
         self.B[:3, 0], self.B[:3, 1], self.B[:3, 2] = along, (0, 1, 0), out
         self.B[:3, 3] = along * door['mid'] + np.abs(out) * door['front'] + np.array([0, GROUND + room.get('floor', 0.0), 0])
         self.inv = np.linalg.inv(self.B)
+        self.hand = float(np.sign(np.linalg.det(self.B[:3, :3])))                    # -1 for north and east, whose frame turns the other way: a face's corners do too
         self.half, self.spring, self.deep = door['w'] / 2, door['spring'], abs(door['inner'] - door['front'])
         self.square, self.own = door.get('square', False), door.get('leaves') == 'own'
         self.crown = self.spring + (0 if self.square else self.half)
@@ -77,13 +78,13 @@ def middles(V, g):
     return np.array([V[g.L[a:a + c]].mean(axis=0) for a, c in zip(starts, g.C)])
 
 
-def looks(V, g):
-    """The way each face looks."""
+def looks(V, g, hand=1.0):
+    """The way each face looks. hand: of the frame its spots are in (Front.hand)."""
     starts, out = np.concatenate([[0], np.cumsum(g.C)[:-1]]).astype(int), []
     for a, c in zip(starts, g.C):
         P = V[g.L[a:a + c]]
         n = sum(np.cross(P[i] - P[0], P[i + 1] - P[0]) for i in range(1, c - 1))
-        out.append(n / (np.linalg.norm(n) or 1.0))
+        out.append(hand * n / (np.linalg.norm(n) or 1.0))
     return np.array(out)
 
 
@@ -191,10 +192,10 @@ def hollowed(F, p, plinths, hung):
     if pane:
         for a, b, y0, y1 in F.windows:
             if lo[0] > a - 0.2 and hi[0] < b + 0.2 and lo[1] > y0 - 0.2 and hi[1] < y1 + 0.2 and lo[2] > -F.deep - LINING:
-                return [(name, grp, lay, mat, less(g, looks(V, g)[:, 2] > -0.5), M, laid)]
+                return [(name, grp, lay, mat, less(g, looks(V, g, F.hand)[:, 2] > -0.5), M, laid)]
         if -F.deep - 0.2 < hi[2] <= -F.deep and not F.way(V.mean(axis=0)[None], out=0).any():      # the dark behind a door's boards: only what looks out, at the wall's inner face
             back = V + [0, 0, 0.01 - F.deep - hi[2]]
-            return [(name, grp, lay, mat, less(g, looks(V, g)[:, 2] > 0.5, back), F.B, False)]
+            return [(name, grp, lay, mat, less(g, looks(V, g, F.hand)[:, 2] > 0.5, back), F.B, False)]
     if (F.within(V, LINING - F.deep, -0.06) | F.way(V, -0.002, -0.002, -0.06)).all():
         return []
     foot = np.array([[(lo[0] + hi[0]) / 2, lo[1] + 0.02, (lo[2] + hi[2]) / 2]])
@@ -205,10 +206,10 @@ def hollowed(F, p, plinths, hung):
     mid = middles(V, g)
     gone = F.within(mid, 0.001 - F.deep)
     if F.cut:                                                  # a wall's inner face stands before the niche cut in it
-        n, on = looks(V, g), (mid[:, 1] > FLOOR) & (mid[:, 1] < F.top + 1.6) & (mid[:, 0] > F.u0 - F.cut) & (mid[:, 0] < F.u1 + F.cut) & (mid[:, 2] > F.far - F.cut) & (mid[:, 2] < -F.deep)
+        n, on = looks(V, g, F.hand), (mid[:, 1] > FLOOR) & (mid[:, 1] < F.top + 1.6) & (mid[:, 0] > F.u0 - F.cut) & (mid[:, 0] < F.u1 + F.cut) & (mid[:, 2] > F.far - F.cut) & (mid[:, 2] < -F.deep)
         gone |= on & (((mid[:, 2] < F.far + 0.05) & (n[:, 2] > 0.7)) | ((mid[:, 0] < F.u0 + 0.05) & (n[:, 0] > 0.7)) | ((mid[:, 0] > F.u1 - 0.05) & (n[:, 0] < -0.7)))
     if mat == 'stone-dark' and hi[2] - lo[2] > 1.0:                                  # and the lids over the room, which are wider than it
-        gone |= (np.abs(looks(V, g)[:, 1]) > 0.5) & F.within(np.stack([mid[:, 0], np.full(len(mid), 1.0), mid[:, 2]], axis=1), 0)
+        gone |= (np.abs(looks(V, g, F.hand)[:, 1]) > 0.5) & F.within(np.stack([mid[:, 0], np.full(len(mid), 1.0), mid[:, 2]], axis=1), 0)
     if gone.any():
         g = less(g, ~gone)
         if g is None:

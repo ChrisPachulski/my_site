@@ -12,14 +12,14 @@ import { many, paper } from './many.js';
 
 export const LOOK = {
   day: {
-    tint: [['#ffa050', 1], ['#fff1d6', 1], ['#c4d8f4', 1]], gain: [1.8, 1.9, 1.9],
+    tint: [['#ffa050', 1], ['#fff1d6', 1], ['#c4d8f4', 1]], gain: [2.2, 2.1, 1.8],
     sources: [{ at: [30.1, 3.28, 58.4], size: 0.4, tint: ['#ffa050', 1] }, { at: [33.0, 6.6, 58.6], size: 1.2, tint: ['#fff1d6', 1] }, { at: [26.4, 2.1, 58.4], size: 1.6, tint: ['#c4d8f4', 1] }],
-    ambient: ['#a89684', 0.080], fire: [30.1, 3.28, 58.4, 0.4], hearth: false, bare: 0.045, worn: 0.22, leaf: 1.2, outside: ['#dfe6ee', 1.5], louvre: [33.0, 6.4, 58.6, 4], dado: ['#23473c', 1], band: ['#b98a3a', 1], tub: [29.35, 58.4], shown: 1, deeper: 0.25,
+    ambient: ['#a89684', 0.060], fire: [30.1, 3.28, 58.4, 0.4], hearth: false, bare: 0.045, worn: 0.22, leaf: 0.8, outside: ['#dfe6ee', 1.5], louvre: [33.0, 6.4, 58.6, 4], dado: ['#23473c', 1], band: ['#b98a3a', 1], tub: [29.35, 58.4], shown: 1, deeper: 0.42,
   },
   night: {
     tint: [['#ffa24c', 1], ['#8f9cf0', 1], ['#8a86e8', 1]], gain: [2.6, 2.0, 1.7],
     sources: [{ at: [30.1, 3.28, 58.4], size: 0.4, tint: ['#ffa24c', 1] }, { at: [33.0, 6.6, 58.6], size: 1.2, tint: ['#8f9cf0', 1] }, { at: [26.4, 2.1, 58.4], size: 1.6, tint: ['#8a86e8', 1] }],
-    ambient: ['#6a5a90', 0.085], fire: [30.1, 3.28, 58.4, 0.4], hearth: false, bare: 0.045, worn: 0.22, leaf: 1.2, outside: ['#5a56a8', 0.9], louvre: [33.0, 6.4, 58.6, 0.8], dado: ['#2c2440', 1], band: ['#c08a3e', 1], tub: [29.35, 58.4], shown: 1, deeper: 0.25,
+    ambient: ['#6a5a90', 0.070], fire: [30.1, 3.28, 58.4, 0.4], hearth: false, bare: 0.045, worn: 0.22, leaf: 0.45, outside: ['#5a56a8', 0.9], louvre: [33.0, 6.4, 58.6, 0.8], dado: ['#2c2440', 1], band: ['#c08a3e', 1], tub: [29.35, 58.4], shown: 1, deeper: 0.42,
   },
 };
 
@@ -83,7 +83,7 @@ export function makeCounting(ctx, { plan, mode, set, parts, uniforms, group, spo
 
   // ---- the beads: thirty wires of them, looking west ----
 
-  const shared = { uTime: { value: 0 }, uTo: { value: 0 }, uKey: { value: css(day ? '#fff1d6' : '#8f9cf0', day ? 0.8 : 0.25) }, uSky: { value: css(day ? '#c4d8f4' : '#8a86e8', day ? 0.6 : 0.25) }, uWarm: { value: css('#ffa050', day ? 0.3 : 0.9) }, uLit: { value: day ? 0.16 : 0.62 }, uAmber: { value: css('#ff9a1f') }, uGreen: { value: css(day ? '#16c98a' : '#1fe0b0') }, uGold: { value: css('#ffe2a0') } };
+  const shared = { uTime: { value: 0 }, uTo: { value: 0 }, uKey: { value: css(day ? '#fff1d6' : '#8f9cf0', day ? 0.8 : 0.25) }, uSky: { value: css(day ? '#c4d8f4' : '#8a86e8', day ? 0.6 : 0.25) }, uWarm: { value: css('#ffa050', day ? 0.3 : 0.9) }, uLit: { value: day ? 0.26 : 0.62 }, uAmber: { value: css('#ff9a1f') }, uGreen: { value: css(day ? '#16c98a' : '#1fe0b0') }, uGold: { value: css('#ffe2a0') } };
   const n = YEARS * BEADS;
   const [at, of] = [new Float32Array(n * 3), new Float32Array(n * 4)];
   LOAN.years.forEach((y, k) => {
@@ -121,7 +121,7 @@ void main() {
   curve.magFilter = curve.minFilter = THREE.LinearFilter;
   curve.needsUpdate = true;
   const wash = new THREE.Mesh(new THREE.PlaneGeometry(2 * HALF + 0.16, HIGH - LOW + 0.08), new THREE.ShaderMaterial({
-    uniforms: { ...shared, uCurve: { value: curve }, uUp: { value: day ? 0.16 : 0.52 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { ...shared, uCurve: { value: curve }, uUp: { value: day ? 0.30 : 0.55 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 vS; void main() { vS = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform sampler2D uCurve; uniform float uTo; uniform float uUp; uniform vec3 uAmber; uniform vec3 uGreen; varying vec2 vS; void main() { float full = ' + ((BEADS * PITCH) / (HIGH - LOW + 0.08)).toFixed(3) + '; float cut = texture2D(uCurve, vec2(vS.x, 0.5)).r * full; float k = vS.x * 30.0; float down = smoothstep(k, k + 1.4, uTo); float a = mix(smoothstep(0.62, 0.74, vS.y) * smoothstep(1.02, 0.86, vS.y), smoothstep(full + 0.06, full - 0.10, vS.y), down); vec3 c = mix(mix(uAmber, uGreen, 0.35), mix(uGreen, uAmber, smoothstep(cut - 0.05, cut + 0.05, vS.y)), down); a *= smoothstep(0.0, 0.05, vS.x) * smoothstep(1.0, 0.95, vS.x) * uUp; gl_FragColor = vec4(c * a, a); ' + TONED + ' }',
   }));
@@ -222,7 +222,7 @@ void main() {
     line('the last', money(LOAN.last), h * 0.95, '#1d5a40');
   };
   const faces = [0, 1, 2, 3].map((k) => rig.canvasTex(720, 420, slipOf(k)));
-  const slip = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.21), new THREE.MeshBasicMaterial({ map: faces[0], side: THREE.DoubleSide, color: new THREE.Color(day ? 0.62 : 0.55, day ? 0.60 : 0.46, day ? 0.56 : 0.38) }));
+  const slip = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.257), new THREE.MeshBasicMaterial({ map: faces[0], side: THREE.DoubleSide, color: new THREE.Color(day ? 0.62 : 0.55, day ? 0.60 : 0.46, day ? 0.56 : 0.38) }));
   slip.name = 'inside-slip';
   group.add(slip);
   const tray = [spots.tray[0], spots.tray[1] + G + 0.004, spots.tray[2]];
@@ -299,19 +299,20 @@ void main() {
       wheels.forEach(([m, k], i) => { m.quaternion.setFromAxisAngle(axis, p * Math.PI * 9 * k + (i ? Math.PI / (i === 1 ? 22 : 24) : 0)); });
       dial.quaternion.setFromAxisAngle(axis, (Math.PI * 2 * years) / YEARS);
       const strike = live && s > RUN - 0.1 ? Math.exp(-(s - RUN + 0.1) * 2.2) : 0;
-      uniforms.uExtra.value.set(spots.board[0] - 0.35, 2.0 + G, spots.board[2] - HALF + 2 * HALF * p, live ? 0.05 + 0.35 * strike : 0);
+      uniforms.uExtra.value.set(spots.board[0] - 0.45, 1.95 + G, spots.board[2] + (live ? -HALF + 2 * HALF * p : 0), (day ? 0.02 : 0.16) + (live ? 0.05 + 0.35 * strike : 0));        // after hours the beads light what is before them
 
       // The slip.
       const q = now.post > 0 ? t - now.post : 99;
       const odd = kept.slip % 2 === 1;
-      const inn = span(q, 0.1, 1.1);
+      const inn = span(q, 0.1, 1.2);
       const came = span(q, 2.3, 3.3);
       const coming = q > 2.2;
       slip.material.map = kept.slip && coming ? faces[odd ? 2 : 3] : faces[kept.slip === 0 || odd ? 0 : 1];
-      slip.visible = !(q > 1.15 && q < 2.25);
+      slip.visible = !(q > 1.2 && q < 2.25);
       const k = coming ? (kept.slip ? 1 - came : 0) : inn;               // 0 on the tray, 1 in the mouth
-      slip.position.set(tray[0] + (mouth[0] - tray[0]) * k, tray[1] + (mouth[1] - tray[1]) * Math.min(1, k * 1.4) + 0.05 * Math.sin(Math.PI * k), tray[2] + (mouth[2] - 0.0 - tray[2]) * k + (k > 0.7 ? (k - 0.7) * 0.4 : 0));
-      slip.rotation.set(-Math.PI / 2, 0, Math.PI, 'YXZ');
+      const lean = 1 - Math.min(1, k * 2.2);                            // it stands on its easel, facing whoever posts it, and lies down to go in
+      slip.position.set(tray[0] + (mouth[0] - tray[0]) * k, tray[1] + 0.137 + (mouth[1] - tray[1] - 0.137) * ease(k), tray[2] + 0.055 + (mouth[2] - 0.10 - tray[2] - 0.055) * k + (k > 0.55 ? (k - 0.55) * 0.75 : 0));
+      slip.rotation.set(-Math.PI / 2 + 1.22 * lean, Math.PI, 0, 'YXZ');
       if (q > 1.15 && q < 2.3) { uniforms.uExtra.value.set(mouth[0], mouth[1] + 0.1, mouth[2] - 0.12, 0.05 * (0.6 + 0.4 * Math.sin(t * 30))); if (now.puffed !== now.post) { now.puffed = now.post; breath.burst([mouth[0], mouth[1] + 0.05, mouth[2] - 0.05], [0, 0.25, -0.35], 0.10); } }
 
       // The scales.
@@ -335,7 +336,7 @@ void main() {
 // A bead: a flattened ring of glass about its wire.
 function beadShape() {
   const [P, Q, I] = [[], [], []];
-  const N = 8;
+  const N = 10;
   const rings = [[0.010, -0.5, 0.2, -1], [0.0305, -0.20, 1, -0.45], [0.0305, 0.20, 1, 0.45], [0.010, 0.5, 0.2, 1]];
   for (const [r, y, out, up] of rings) for (let k = 0; k < N; k += 1) { const a = (Math.PI * 2 * (k + 0.5)) / N; const l = Math.hypot(out, up); P.push(r * Math.cos(a), y * PITCH * 0.94, r * Math.sin(a)); Q.push((Math.cos(a) * out) / l, up / l, (Math.sin(a) * out) / l); }
   for (let j = 0; j < 3; j += 1) for (let k = 0; k < N; k += 1) { const [a, b] = [j * N + k, j * N + ((k + 1) % N)]; I.push(a, a + N, b, b, a + N, b + N); }

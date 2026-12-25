@@ -86,6 +86,38 @@ def head(which, tris, k, bare=False):
     return tkit.Geo(V, np.array([i for f in F for i in f], dtype=np.int64), np.array([len(f) for f in F], dtype=np.int64))
 
 
+def coiled(tris=5200, step=0.0062):
+    """A small old dragon asleep in its own coil, its chin on it toward +z: 0.62 m across. -> (its hide, its horns, its eyes)"""
+    import sculpt as S
+    line = []
+    for u in np.linspace(0, 1, 40):
+        a = 0.5 + TAU * 1.55 * u
+        r = 0.292 - 0.075 * u + 0.05 * max(0.0, 0.10 - u) * 10 * 0.4
+        line.append((r * math.cos(a), 0.012 + 0.052 * min(1.0, u * 2.4) + 0.075 * max(0.0, u - 0.45), r * math.sin(a)))
+    neck = S.curve([line[-1], (-0.055, 0.158, -0.105), (0.030, 0.172, 0.010), (0.050, 0.158, 0.120), (0.052, 0.150, 0.185)], 6)
+    path = line + [tuple(p) for p in neck[1:]]
+    thick = [0.003, 0.012, 0.022, 0.034, 0.046, 0.058, 0.066, 0.066, 0.058, 0.044, 0.034, 0.030, 0.027]
+    radii = S.along(thick, len(path))
+    f = S.path(path, radii)
+    head_ = S.blend(0.012, S.ell((0.052, 0.154, 0.212), (0.036, 0.026, 0.044)), S.ell((0.053, 0.144, 0.262), (0.022, 0.0155, 0.034)), S.ell((0.053, 0.138, 0.284), (0.019, 0.012, 0.014)))
+    head_ = S.blend(0.006, head_, *[S.path([(0.052 + s * 0.020, 0.171, 0.240), (0.052 + s * 0.032, 0.173, 0.206), (0.052 + s * 0.030, 0.168, 0.180)], [0.006, 0.009, 0.005]) for s in (-1, 1)], *[S.ell((0.053 + s * 0.009, 0.153, 0.289), (0.0050, 0.0045, 0.0060)) for s in (-1, 1)])
+    head_ = S.carve(head_, S.path([(0.052 - 0.034, 0.137, 0.232), (0.052 - 0.018, 0.134, 0.280), (0.053, 0.133, 0.302), (0.052 + 0.018, 0.134, 0.280), (0.052 + 0.034, 0.137, 0.232)], 0.0022), 0.003)
+    f = S.blend(0.016, f, head_)
+    wing = S.blend(0.010, S.ell((0.150, 0.122, -0.055), (0.100, 0.014, 0.135), (6, 24, -20)), *[S.path(S.curve([(0.075, 0.158, -0.150), (0.150 + 0.030 * k, 0.140 - 0.012 * k, -0.075 + 0.020 * k), (0.130 + 0.050 * k, 0.108 - 0.022 * k, 0.050 - 0.010 * k)], 4), S.along([0.012, 0.009, 0.003], 9)) for k in range(3)])
+    f = S.blend(0.012, f, wing)
+    spines = []
+    for k in range(6, len(path) - 3, 2):
+        p, r = np.array(path[k]), radii[k]
+        out = np.array([p[0], 0, p[2]]) / max(1e-6, math.hypot(p[0], p[2])) * 0.35 if k < 40 else np.zeros(3)
+        spines.append(S.path([tuple(p + [0, r * 0.8, 0] + out * r), tuple(p + [0, r + 0.016 + 0.10 * r, 0] + out * r * 1.3)], [0.30 * r + 0.002, 0.0012]))
+    f = S.blend(0.005, f, *spines)
+    face = np.array([0.052, 0.155, 0.235])
+    hide = S.mould(f, step, tris, None, 'skin', lambda P: np.clip(0.18 + 3.6 * (P[:, 1] - 0.02) + 0.25 * np.exp(-((P - face) ** 2).sum(axis=1) * 300), 0, 1), dear=lambda P: np.clip(1.2 - np.linalg.norm(P - face, axis=1) / 0.075, 0, 1) * 0.9)
+    horns = [tube([(0.052 + s * 0.020, 0.174, 0.196), (0.052 + s * 0.036, 0.196, 0.160), (0.052 + s * 0.050, 0.202, 0.118)], [0.0085, 0.0060, 0.0012], 7) for s in (-1, 1)]
+    eyes = [ball(0.0062, (0.052 + s * 0.0305, 0.161, 0.231), 1, (0.7, 0.55, 1.1)) for s in (-1, 1)]
+    return hide, horns, eyes
+
+
 def flame(at=0.062, high=0.078, wide=0.0105):
     """A lamp's flame, its foot at a height."""
     return loft([[(r * math.cos(b), h, r * math.sin(b)) for b in (TAU * i / 5 for i in range(5))] for h, r in ((at, 0.4 * wide), (at + 0.23 * high, wide), (at + high, 0.001))])

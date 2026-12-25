@@ -17,7 +17,7 @@ sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.
 import tkit                                                   # noqa: E402
 from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, place, prism, rot, run_moulding, shift, tube, turn      # noqa: E402
 from interiors.room import Room                               # noqa: E402
-from interiors.shapes import arc, bowl, head, jug, ring, sheet, strip      # noqa: E402
+from interiors.shapes import arc, bowl, coiled, head, jug, ring, sheet, strip      # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
 
 MODE, FOLDER = sys.argv[sys.argv.index('--') + 1:][:2]
@@ -195,7 +195,11 @@ def panel(a, b, y0, y1, to, mat, frame='giallo'):
 def shelf():
     x0, x1, zf, y = SHELF
     room.add('marble', block(x0 + 0.05, x1 - 0.05, 0.0, y - 0.07, zf + 0.05, Z1, bevel=0), mapped=True, only=[(0, 0, -1), (1, 0, 0), (-1, 0, 0)])
-    room.add('marble', block(x0 - 0.02, x1 + 0.02, y - 0.07, y, zf - 0.02, Z1 + ARCH[2], bevel=0.014), dice=0.3)
+    room.add('marble', block(x0 - 0.02, x1 + 0.02, y - 0.07, y - 0.001, zf - 0.018, Z1 + 0.02, bevel=0), mapped=True, only=[(0, 1, 0)])
+    room.add('marble', block(CX - ARCH[0], CX + ARCH[0], y - 0.07, y - 0.001, Z1 + 0.02, Z1 + ARCH[2], bevel=0), mapped=True, only=[(0, 1, 0)])
+    room.add('marble', geo(run_moulding([(0, -0.07), (0.02, -0.07), (0.034, -0.055), (0.034, -0.014), (0.020, 0.0), (0, 0.0)], (x0 - 0.02, zf - 0.002), (x1 + 0.02, zf - 0.002), 1)).xf(shift(0, y, 0)), dice=0.3)
+    for s, x in ((-1, x0 - 0.02), (1, x1 + 0.02)):
+        room.add('marble', block(*sorted((x, x - s * 0.02)), y - 0.07, y, zf - 0.018, Z1, bevel=0), dice=0.3)
     for prof, up in ((BASE, 0.0), ([(0, 0), (0.02, 0.0), (0.02, 0.02), (0.055, 0.05), (0.055, 0.07), (0, 0.07)], y - 0.14)):
         room.add('marble' if up else 'verde', geo(run_moulding(prof, (x0 + 0.05, zf + 0.05), (x1 - 0.05, zf + 0.05), 1)).xf(shift(0, up, 0)), dice=0.5)
     # Its face: seven fields of coloured stone between little pilasters.
@@ -374,13 +378,11 @@ def keeper():
         room.add('copper', S.mould(f, 0.0055, 4200), M, tone=0.6)
         room.add('gilt', bowl(0.062, 0.034, 20), at(16.44, y, 94.02))
         return
-    line = S.curve([(0.36, 0.018, 0.05), (0.28, 0.020, 0.19), (0.08, 0.030, 0.24), (-0.16, 0.046, 0.18), (-0.25, 0.060, 0.0), (-0.14, 0.072, -0.13), (0.06, 0.076, -0.11), (0.15, 0.064, -0.01), (0.10, 0.052, 0.09), (0.00, 0.046, 0.115)], 6)
-    f = S.path(line, S.along([0.003, 0.014, 0.028, 0.044, 0.058, 0.066, 0.060, 0.042, 0.030, 0.030], len(line)))
-    f = S.blend(0.016, f, S.ell((-0.055, 0.046, 0.125), (0.048, 0.026, 0.030), (0, 12, 0)), S.ell((-0.105, 0.038, 0.135), (0.034, 0.017, 0.021)))
-    f = S.blend(0.010, f, *[S.path([(0.0, 0.066, 0.115 + s * 0.022), (0.055, 0.092, 0.115 + s * 0.045)], [0.010, 0.002]) for s in (-1, 1)])
-    f = S.blend(0.012, f, S.path(S.curve([(-0.18, 0.10, 0.06), (-0.06, 0.155, 0.02), (0.10, 0.125, 0.10), (0.20, 0.06, 0.15)], 4), [0.022, 0.020, 0.018, 0.016, 0.014, 0.013, 0.012, 0.011, 0.010, 0.009, 0.008, 0.007, 0.006]))
-    spines = [S.path([tuple(p + [0, r * 0.7, 0]), tuple(p + [0.006, r + 0.020, 0])], [0.009, 0.0015]) for p, r in ((np.array(line[k]), S.along([0.003, 0.014, 0.028, 0.044, 0.058, 0.066, 0.060, 0.042, 0.030, 0.030], len(line))[k]) for k in range(8, len(line) - 8, 3))]
-    room.add('scale', S.mould(S.blend(0.006, f, *spines), 0.0060, 6000, None, 'skin', lambda P: np.clip(0.25 + 2.6 * P[:, 1], 0, 1)), at(16.60, y, 94.06, 12))
+    hide, horns, eyes = coiled()
+    M = at(16.66, y, 94.15, 196, 1.22)
+    room.add('scale', hide, M)
+    room.add('horn', horns, M)
+    room.add('eye', eyes, M)
 
 
 def lamp(M, size=1.0, k=0, lit=True, watts=1.0):

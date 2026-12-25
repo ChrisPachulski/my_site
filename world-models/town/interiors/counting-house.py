@@ -18,7 +18,7 @@ import tkit                                                   # noqa: E402
 from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, place, prism, rot, run_moulding, shift, tube, turn      # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
-from interiors.shapes import arc, bowl, flame, gear, head, jug, lamp, ring, sheet, strip      # noqa: E402
+from interiors.shapes import bowl, coiled, flame, gear, head, jug, lamp, ring, sheet, strip      # noqa: E402
 
 MODE, FOLDER = sys.argv[sys.argv.index('--') + 1:][:2]
 DAY = MODE == 'day'
@@ -86,7 +86,7 @@ def fabric():
     # A stone skirting, and a painted moulding under the joists.
     for p, q, s in (((X0, Z0), (X1, Z0), -1), ((X0, Z1), (X1, Z1), 1), ((X1, Z0), (X1, Z1), -1)):
         room.add('verde', geo(run_moulding([(0, 0), (0.05, 0), (0.05, 0.11), (0.03, 0.14), (0, 0.15)], p, q, s)), dice=1.0)
-        room.add('marble', geo(run_moulding([(0, 0), (0.02, 0), (0.05, 0.04), (0.09, 0.06), (0.09, 0.09), (0, 0.09)], p, q, s)).xf(shift(0, 3.10, 0)), dice=1.0)
+        room.add('marble', geo(run_moulding([(0, 0), (0.02, 0), (0.05, 0.04), (0.09, 0.06), (0.09, 0.09), (0, 0.09)], p, q, s)).xf(shift(0, 3.10, 0)), dice=0.4)
         room.add('gilt', geo(run_moulding([(0, 0), (0.014, 0), (0.014, 0.018), (0, 0.018)], p, q, s)).xf(shift(0, 3.02, 0)), dice=2.0)
 
 
@@ -121,7 +121,7 @@ def engine():
     # Over it the board of wires, between two columns: the years of a loan.
     lo, hi = BEADS
     zb = 1.30
-    room.add('azure' if DAY else 'soot', block(-HALF - 0.08, HALF + 0.08, lo - 0.05, hi + 0.05, zb - 0.10, zb - 0.06, bevel=0), E, dice=0.35, only=[tuple(E[:3, 2])])
+    room.add('soot', block(-HALF - 0.08, HALF + 0.08, lo - 0.05, hi + 0.05, zb - 0.10, zb - 0.06, bevel=0), E, dice=0.35, only=[tuple(E[:3, 2])])
     room.add('walnut', [block(-1.40, 1.40, 1.28, lo - 0.04, 0.55, zb + 0.18, bevel=0.012), block(-1.40, 1.40, hi + 0.05, hi + 0.17, 0.55, zb + 0.16, bevel=0.012)], E, grain='x', dice=0.4)
     room.add('walnut', block(-1.34, 1.34, 1.28, hi + 0.1, 0.55, zb - 0.09, bevel=0), E, dice=0.5, only=[tuple(E[:3, 0]), tuple(-E[:3, 0])])
     room.add('gilt', [block(-1.41, 1.41, hi + 0.075, hi + 0.092, zb + 0.10, zb + 0.172, bevel=0.003), block(-HALF - 0.09, HALF + 0.09, lo - 0.045, lo - 0.030, zb - 0.06, zb + 0.10, bevel=0.003)], E)
@@ -155,11 +155,11 @@ def engine():
     for s in (-1, 1):                                               # an urn on each shoulder
         room.add('gilt', lathe([(0, 0), (0.045, 0), (0.047, 0.012), (0.020, 0.028), (0.016, 0.045), (0.055, 0.10), (0.064, 0.14), (0.040, 0.18), (0.022, 0.20), (0.030, 0.215), (0.012, 0.24), (0.006, 0.27), (0, 0.275)], 18), E @ shift(s * 1.20, y + 0.055, zb - 0.10))
     # The lever, in its quadrant on the right.
-    M = E @ shift(1.12, 0.60, d + 0.10)
+    M = E @ shift(1.27, 0.56, d + 0.10)
     room.pivot('lever', M[:3, 3])
-    room.add('bronze', geo(loft([[((0.30 + o) * math.sin(a), (0.30 + o) * math.cos(a), z) for o, z in ((-0.022, -0.012), (0.022, -0.012), (0.022, 0.0), (-0.022, 0.0))] for a in np.linspace(-0.75, 0.75, 13)])), E @ shift(1.12, 0.60, d + 0.045))
-    room.add('ironworn', tube([(0, -0.05, 0), (0, 0.42, 0.0), (0.0, 0.78, 0.02)], [0.018, 0.015, 0.012], 10), M, to='lever')
-    room.add('walnut', lathe([(0, 0.74), (0.016, 0.74), (0.026, 0.79), (0.022, 0.86), (0.028, 0.90), (0.018, 0.935), (0, 0.94)], 18), M @ shift(0, 0, 0.018), to='lever')
+    room.add('bronze', geo(loft([[((0.30 + o) * math.sin(a), (0.30 + o) * math.cos(a), z) for o, z in ((-0.022, -0.012), (0.022, -0.012), (0.022, 0.0), (-0.022, 0.0))] for a in np.linspace(-0.75, 0.75, 13)])), E @ shift(1.27, 0.56, d + 0.045))
+    room.add('ironworn', tube([(0, -0.05, 0), (0, 0.55, 0.0), (0.0, 1.02, 0.02)], [0.024, 0.019, 0.015], 12), M, to='lever')
+    room.add('walnut', lathe([(0, 0.97), (0.018, 0.97), (0.031, 1.03), (0.026, 1.11), (0.034, 1.16), (0.022, 1.20), (0, 1.205)], 20), M @ shift(0, 0, 0.018), to='lever')
     room.add('gilt', geo(turn(lathe([(0, 0.035), (0.050, 0.030), (0.055, 0.0), (0.050, -0.03), (0, -0.05)], 20), 'x', 90)), M, to='lever')
     # A pipe from the mouth on the south wall runs to it along the floor's edge.
     line = [(1.36, 0.46, 0.75), (1.75, 0.46, 0.75), (2.0, 0.40, 0.75), (2.04, 0.24, 0.80), (2.72, 0.20, 0.86), (3.30, 0.20, 0.86)]
@@ -169,23 +169,9 @@ def engine():
     room.spot('plate', (E @ np.array([0, 1.385, zb + 0.182, 1.0]))[:3])
     for s in (-1, 1):                                               # plates either side of the window, which say what is being paid
         a, b = sorted((s * 0.64, s * 1.30))
-        room.add('gilt', block(a, b, 1.385 - 0.075, 1.385 + 0.075, zb + 0.178, zb + 0.190, bevel=0.004), E)
+        room.add('marble', block(a, b, 1.385 - 0.075, 1.385 + 0.075, zb + 0.178, zb + 0.190, bevel=0.004), E, tone=0.8)
         room.add('bronze', [ball(0.007, (x, yy, zb + 0.190), 0) for x in (a + 0.02, b - 0.02) for yy in (1.33, 1.44)], E)
     room.spot('board', (E @ np.array([0, 0, zb, 1.0]))[:3])
-
-
-def keeper():
-    """After hours a drake lies about the engine's foot for its warmth, its chin on the step."""
-    import sculpt as S
-    radii = [0.006, 0.030, 0.060, 0.092, 0.120, 0.138, 0.126, 0.090, 0.062, 0.058]
-    line = S.curve([(1.62, 0.030, 1.50), (1.66, 0.045, 1.95), (1.42, 0.065, 2.36), (0.90, 0.090, 2.47), (0.30, 0.120, 2.45), (-0.30, 0.135, 2.46), (-0.86, 0.135, 2.44), (-1.30, 0.150, 2.30), (-1.52, 0.185, 1.98), (-1.42, 0.235, 1.80)], 6)
-    f = S.path(line, S.along(radii, len(line)))
-    f = S.blend(0.03, f, S.ell((-1.33, 0.265, 1.86), (0.085, 0.052, 0.098), (0, -38, 0)), S.ell((-1.24, 0.245, 1.99), (0.055, 0.032, 0.078), (0, -38, 0)))
-    f = S.blend(0.012, f, *[S.path([(-1.40 + s * 0.03, 0.30, 1.79 - s * 0.04), (-1.48 + s * 0.05, 0.36, 1.66 - s * 0.06)], [0.018, 0.003]) for s in (-1, 1)])
-    f = S.blend(0.04, f, S.path([(-0.55, 0.15, 2.42), (-0.48, 0.09, 2.60), (-0.60, 0.035, 2.70)], [0.060, 0.042, 0.030]), S.path([(0.45, 0.15, 2.44), (0.60, 0.10, 2.62), (0.46, 0.035, 2.72)], [0.070, 0.046, 0.030]))
-    along = S.along(radii, len(line))
-    spines = [S.path([tuple(line[k] + np.array([0, along[k] * 0.7, 0])), tuple(line[k] + np.array([0.012, along[k] + 0.042, 0]))], [0.020, 0.003]) for k in range(8, len(line) - 7, 3)]
-    room.add('scale', S.mould(S.blend(0.012, f, *spines), 0.0145, 9500, None, 'skin', lambda P: np.clip(0.15 + 2.3 * P[:, 1], 0, 1)), E @ shift(0, 0.0, 0.10))
 
 
 # -- the scales
@@ -219,7 +205,7 @@ def scales():
     room.add('gilt', prism([(-0.006, 0.04), (0.006, 0.04), (0, 0.26)], 0.010, 0.015, 'z'), B, to='beam')
     room.add('gilt', geo(tube([(0.25 * math.sin(a), 0.03 + 0.25 * math.cos(a), -0.02) for a in np.linspace(-0.55, 0.55, 11)], 0.005, 6)), B)
     q = rng('coins')
-    coin = geo(lathe([(0, 0), (0.030, 0), (0.032, 0.003), (0.030, 0.007), (0, 0.007)], 12))
+    coin = geo(lathe([(0.038, 0), (0.041, 0.004), (0.038, 0.010), (0, 0.010)], 12))
     for name, s in (('pan-a', -1), ('pan-b', 1)):
         top = B @ shift(s * 0.585, 0.010, 0)
         room.pivot(name, top[:3, 3])
@@ -230,7 +216,7 @@ def scales():
         if s < 0:                                                   # one lender's price, paid on the day: a fixed weight of coin
             for k in range(26):
                 a, d = 2.4 * k, 0.095 * math.sqrt((k % 9) / 9)
-                room.add('gilt', coin, top @ shift(d * math.cos(a), -0.628 + 0.0075 * (k // 9) * 1.4 + 0.002, d * math.sin(a)) @ rot('x', 5 * (q.random() - 0.5)), to=name)
+                room.add('gilt', coin, top @ shift(d * math.cos(a), -0.626 + 0.0145 * (k // 9), d * math.sin(a)) @ rot('x', 5 * (q.random() - 0.5)), to=name)
     # The other's: what is saved, a coin of glass a year; the site heaps it.
     top = B @ shift(0.585, 0.010, 0)
     room.spot('saved', (top @ np.array([0, -0.625, 0, 1.0]))[:3])
@@ -265,18 +251,27 @@ def desk():
     r = 0.44
     room.add('marble', geo(turn(lathe([(0, 0.05), (r - 0.28, 0.048), (r - 0.19, 0.046), (r - 0.10, 0.045), (r - 0.07, 0.07), (r - 0.02, 0.085), (r, 0.06), (r, 0.0)], 40), 'x', 90)), M, tone=0.5)
     room.add('gilt', loft([[((r + o) * math.cos(a), (r + o) * math.sin(a), z) for o, z in ((0.0, 0.0), (0.0, 0.05), (0.022, 0.045), (0.034, 0.0))] for a in (TAU * k / 40 for k in range(40))], loop=True), M)
-    g = head(dict(hair='grey', cut='curls', beard='full', years=66, nose=1.25, brow=1.2), 3000, 1) if DAY else head('badger', 3000, 1)
+    g = head(dict(hair='grey', years=66, nose=1.25, brow=1.25, jaw=1.1), 2600, 1, bare=True) if DAY else head('badger', 3000, 1)
     bm = tkit.to_bm(g)
     for co, no in (((0, 0, 0.004), (0, 0, -1)), ((0, -0.055, 0), (0, -1, 0))):
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, clear_outer=True)
     size = 2.35 if DAY else 2.05
-    room.add('marble', geo(bm), M @ shift(0, -0.15 if DAY else -0.12, 0.035) @ np.diag([size, size, size * 0.72, 1.0]), tone=0.5)
+    room.add('marble', geo(bm), M @ shift(0, -0.15 if DAY else -0.12, 0.035 if DAY else 0.075) @ np.diag([size, size, size * (0.72 if DAY else 0.92), 1.0]), tone=0.5)
+    if DAY:                                                         # hair and beard in locks all round it, as river gods have them
+        q = rng('locks')
+        for j in range(26):
+            a = math.radians(-90 + 360 * (j + 0.5) / 26)
+            up_ = math.sin(a) > -0.35
+            r0, long = (0.205, 0.10 + 0.05 * q.random()) if up_ else (0.165, 0.13 + 0.05 * q.random())
+            pts = [((r0 + long * u) * math.cos(a + 0.16 * math.sin(5.5 * u + j)) * 0.86, (r0 + long * u) * math.sin(a + 0.16 * math.sin(5.5 * u + j)) - 0.005, 0.085 - 0.035 * u + 0.018 * math.sin(math.pi * u)) for u in np.linspace(0, 1, 5)]
+            room.add('marble', tube(pts, [0.030, 0.034, 0.028, 0.019, 0.006], 6), M, tone=0.5)
     # The slot under the chin, a bronze lip round it, and a tray for what comes back.
     room.add('bronze', [block(-0.24, 0.24, 1.01, 1.032, 0.0, 0.13, bevel=0.005), block(-0.24, 0.24, 1.062, 1.085, 0.0, 0.13, bevel=0.005), block(-0.24, -0.21, 1.032, 1.062, 0.0, 0.13, bevel=0.004), block(0.21, 0.24, 1.032, 1.062, 0.0, 0.13, bevel=0.004)], T)
     room.add('soot', block(-0.21, 0.21, 1.032, 1.062, 0.0, 0.02, bevel=0), T)
     room.spot('slot', (T @ np.array([0, 1.047, 0.13, 1.0]))[:3])
     room.add('copper', [block(-0.27, 0.27, h, h + 0.012, 0.16, 0.56, bevel=0.003), block(-0.27, -0.255, h, h + 0.035, 0.16, 0.56, bevel=0.003), block(0.255, 0.27, h, h + 0.035, 0.16, 0.56, bevel=0.003), block(-0.27, 0.27, h, h + 0.022, 0.545, 0.56, bevel=0.003)], T)
     room.spot('tray', (T @ np.array([0, h + 0.020, 0.355, 1.0]))[:3])
+    room.add('bronze', [tube([(s * 0.17, h + 0.01, 0.30), (s * 0.17, h + 0.20, 0.235)], 0.006, 6) for s in (-1, 1)] + [tube([(-0.20, h + 0.17, 0.247), (0.20, h + 0.17, 0.247)], 0.006, 6), block(-0.24, 0.24, h + 0.012, h + 0.030, 0.335, 0.352, bevel=0.003)], T)
     for s in (-1, 1):                                               # tall lamps either side of the face
         oil(T @ shift(s * 0.78, h + 0.20, 0.26) @ rot('y', 90 + 40 * s), watts=1.25)
         room.add('bronze', lathe([(0.055, 0), (0.058, 0.010), (0.022, 0.028), (0.011, 0.05), (0.012, 0.16), (0.045, 0.190), (0.047, 0.20), (0, 0.20)], 16), T @ shift(s * 0.78, h, 0.26))
@@ -351,6 +346,13 @@ def chest():
     room.add('ironworn', [block(-0.075, 0.075, h - 0.17, h + 0.045, d + 0.004, d + 0.030, bevel=0.006), block(-w - 0.01, w + 0.01, 0.055, 0.10, 0.05, d + 0.012, bevel=0.005)], M)
     room.add('soot', block(-0.008, 0.008, h - 0.12, h - 0.075, d + 0.029, d + 0.0315, bevel=0), M)
     room.add('oakdark', [ball(0.045, (sx * (w - 0.08), 0.035, z), 1, (1, 0.8, 1)) for sx in (-1, 1) for z in (0.14, d - 0.08)], M)
+    if not DAY:                                                     # after hours somebody sleeps on it
+        hide, horns, eyes = coiled(7000)
+        L = M @ shift(-0.02, h + 0.155, 0.37) @ np.diag([1.75, 1.75, 1.45, 1.0])
+        room.add('scale', hide, L)
+        room.add('horn', horns, L)
+        room.add('eye', eyes, L)
+        return
     room.add('cloth', lathe([(0, 0), (0.10, 0.0), (0.135, 0.05), (0.125, 0.12), (0.060, 0.19), (0.035, 0.205), (0.060, 0.245), (0.050, 0.25), (0, 0.215)], 16), M @ shift(-0.34, h + 0.165, 0.36))
     room.add('rope', geo(ring(0.040, 0.007, 14, 5)).xf(shift(0, 0.205, 0)), M @ shift(-0.34, h + 0.165, 0.36))
     coin = geo(lathe([(0, 0), (0.017, 0), (0.017, 0.040), (0, 0.040)], 10))
@@ -486,8 +488,6 @@ walls()
 measures()
 hanging()
 litter()
-if not DAY:
-    keeper()
 lights()
 room.outside = [(x, y, z) for x in (24.6, 20.0) for z in (57.4, 58.4, 59.4) for y in (1.6,)]
 room.write(FOLDER)
