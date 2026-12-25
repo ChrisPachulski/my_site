@@ -8,6 +8,7 @@
 #   cast(lay)  {figure id: what forecourt.cast() gives for one}: who stands here in a register (the ids are districts/west.js's)
 # What the things are is in west_things.py, and who the people are in west_cast.py; here is where they stand. src/world/village/districts/west.js has the same numbers.
 import math
+import sys
 
 import numpy as np
 
@@ -19,9 +20,12 @@ import props
 import tkit
 from districts import west_cast
 from districts import west_things as things
+from polish import west
 from tkit import TAU, ball, block, geo, lathe, move, place, scatter, tube
 
 HOME = {'fold': 'west'}
+if '--district' in sys.argv and sys.argv[sys.argv.index('--district') + 1] == 'west':
+    west.install()                                                # before layout.town() asks for what it sets
 STAIRS = [(-21.5, 150.35), (8.0, -32.4)]                          # each one's foot, by the gate and behind the rotunda: src/world/village/districts/west.js has the same
 WALK = 6.52
 
@@ -70,14 +74,8 @@ def rails():
 
 
 def yard():
-    """What a mason cuts at, and the chips round it; the pups' basket; grain for the hens."""
+    """The pups' basket, the keeper's stool and pail, the two bales by the way in and the lamp on its pole."""
     m = tkit.Model('west-small')
-    M = place(-3.6, 0, -26.4, 24)
-    m.add('stone-timber-dark', geo(lathe([(0, 0), (0.36, 0), (0.33, 0.1), (0.32, 0.5), (0.34, 0.56), (0, 0.56)], 14)).xf(M @ tkit.shift(-0.02, 0, 0.62)))
-    m.add('stone-marble', geo(tkit.bev(block(-0.36, 0.34, 0.56, 0.915, 0.36, 0.86, bevel=0), 0.012)).xf(M))
-    r = tkit.rng('chips')
-    chip = geo(tkit.ball(1.0, (0, 0.3, 0), 1))
-    m.add('stone-marble', scatter(chip, [things.coarse(r, -3.4 + 0.9 * r.gauss(0, 0.7), -0.03, -25.9 + 0.8 * r.gauss(0, 0.6), (0.02, 0.03, 0.055)[int(3 * r.random() ** 2)], squash=0.6, step=45) for _ in range(80)]))
     B = place(-42.95, 0, 18.75, 120)
     side = [(q, y) for j in range(4) for q, y in ((0.345 + 0.017 * j, 0.005 + 0.046 * j), (0.372 + 0.017 * j, 0.028 + 0.046 * j))]      # wound in rush rope, coil on coil
     m.add('stone-rope', geo(lathe([(0, 0), *side, (0.40, 0.19), (0.365, 0.19), (0.31, 0.03), (0, 0.03)], 22)).xf(B @ np.diag([1.0, 1.0, 0.86, 1.0])), 'day')
@@ -92,12 +90,6 @@ def yard():
     lamp = tkit.Model('pole-lamp')
     parts.lantern(lamp, place(0.4, 2.86, 0), 'night', 143.0)
     m.take(lamp, pole)
-    for pose in (0, 1):
-        stand = [place(x, 0, z, yaw, 1.0 + 0.12 * (k % 2)) for k, (x, z, yaw, p) in enumerate(HENS) if p == pose]
-        body, comb, foot = things.hen(pose)
-        m.add('stone-fur-tan' if pose else 'stone-cloth-cream', scatter(body, stand), 'day')
-        m.add('stone-fruit-red', scatter(comb, stand), 'day')
-        m.add('stone-beak', scatter(foot, stand), 'day')
     return m
 
 
@@ -219,25 +211,49 @@ TOGETHER = {**dict.fromkeys(('crane', 'scaffold', 'lodge', 'kit-cart', 'works-bo
             **dict.fromkeys(('wall-lamps', 'cressets-w', 'cressets-n', 'cressets-s', 'wall-towers'), 'wall-posts')}
 
 
+# What stands here: (the name TOWN_WEST knows it by, which module of polish/west/ or west_things.py makes it, by what function, its place).
+MADE = [
+    ('crane', 'yard', 'crane'), ('scaffold', 'yard', 'scaffold'), ('lodge', 'yard', 'lodge'), ('kit-cart', 'yard', 'kit_cart'), ('works-board', 'yard', 'works_board'),
+    ('drying', 'backs', 'drying'), ('packing', 'backs', 'packing'), ('well', 'backs', 'well'), ('coop', 'backs', 'coop'), ('hay-barn', 'backs', 'hay_barn'),
+]
+
+
 def own():
-    stair = civic.wall_stair()
-    out = [(stair, place(x, 0, z), None, 'wall-stair-%d' % k) for k, (x, z) in enumerate(STAIRS)]
     at = lambda key: place(SPOTS[key][0], 0, SPOTS[key][1], SPOTS[key][2])
-    for key, make in (('crane', things.crane), ('scaffold', things.scaffold), ('lodge', things.lodge), ('kit-cart', things.kit_cart), ('works-board', things.works_board), ('drying', things.drying), ('packing', things.packing), ('well', things.well), ('coop', things.coop), ('hay-barn', things.hay_barn)):
-        out.append((make(), at(key), None, key))
-    out += [(model, at(key), None, 'yard-stock') for key, model in things.stock().items()]
-    out += [(things.vineyard(5, 26.0, 2.3), at('vineyard'), None, 'vineyard'), (things.harvest(), at('harvest'), None, 'harvest'), (things.field_wall(FIELD), np.eye(4), None, 'vineyard')]
-    beds = [things.kitchen_bed(crop=k) for k in range(3)]
-    out += [(beds[crop], place(x, 0, z, 0), None, 'kitchen') for x, z, _, crop in BEDS]
-    out.append((things.lodge_day(), at('lodge'), None, 'lodge'))
-    out += [(things.woodpile(), place(-38.62, 0, 65.4, 270), None, 'taverns-back'), (things.jars(), np.eye(4), None, 'taverns-back')]
-    out.append((props.torch(), place(3.6, 0, -28.7), None, 'yard-stock'))
-    tower, basket, lamp = things.tower(), things.cresset(), things.wall_lamp()
-    out += [(tower, place(x, 0, z, yaw), None, 'wall-towers') for x, z, yaw in TOWERS]
-    out += [(basket, merlon(*c), None, 'cressets-' + c[0]) for c in CRESSETS]
-    out += [(lamp, place(x, 3.35, z, yaw), None, 'wall-lamps') for x, z, yaw in LAMPS]
-    out += [(rails(), np.eye(4), None, 'wall-rail'), (yard(), np.eye(4), None, 'west-small'), (flock_shade(), np.eye(4), None, 'west-small'), (nests(), np.eye(4), None, 'west-small'), (crook_light(), np.eye(4), None, 'west-small'), (green(), np.eye(4), None, 'west-green')]
-    out += [(things.flags(way, name), np.eye(4), None, 'west-paths') for name, way in PATHS.items()]
+    out = []
+    if west.wanted('wall-stair'):
+        stair = civic.wall_stair()
+        out += [(stair, place(x, 0, z), None, 'wall-stair-%d' % k) for k, (x, z) in enumerate(STAIRS)]
+    for key, module, name in MADE:
+        if west.wanted(key):
+            out.append((getattr(west.of(module), name)(), at(key), None, key))
+    if west.wanted('stock'):
+        yard_ = west.of('yard')
+        out += [(model, at(key), None, 'yard-stock') for key, model in yard_.stock().items()]
+        out += [(yard_.fire(), place(3.6, 0, -28.7), None, 'yard-stock'), (yard_.banker(), place(-3.6, 0, -26.4, 24), None, 'yard-stock')]
+    if west.wanted('field'):
+        backs = west.of('backs')
+        out += [(backs.vineyard(5, 26.0, 2.3), at('vineyard'), None, 'vineyard'), (backs.harvest(), at('harvest'), None, 'harvest'), (backs.field_wall(FIELD), np.eye(4), None, 'vineyard')]
+    if west.wanted('kitchen'):
+        beds = [west.of('backs').kitchen_bed(crop=k) for k in range(3)]
+        out += [(beds[crop], place(x, 0, z, 0), None, 'kitchen') for x, z, _, crop in BEDS]
+    if west.wanted('taverns-back'):
+        backs = west.of('backs')
+        out += [(backs.woodpile(), place(-38.62, 0, 65.4, 270), None, 'taverns-back'), (backs.jars(), np.eye(4), None, 'taverns-back'), (backs.hens(HENS), np.eye(4), None, 'taverns-back'), (backs.back_wall(), np.eye(4), None, 'taverns-back')]
+    if west.wanted('wall-posts'):
+        wall = west.of('wall')
+        tower, basket, lamp = wall.tower(), wall.cresset(), wall.wall_lamp()
+        out += [(tower, place(x, 0, z, yaw), None, 'wall-towers') for x, z, yaw in TOWERS]
+        out += [(basket, merlon(*c), None, 'cressets-' + c[0]) for c in CRESSETS]
+        out += [(lamp, place(x, 3.35, z, yaw), None, 'wall-lamps') for x, z, yaw in LAMPS]
+        out.append((rails(), np.eye(4), None, 'wall-rail'))
+    if west.wanted('fold-things'):
+        out += [(yard(), np.eye(4), None, 'west-small'), (flock_shade(), np.eye(4), None, 'west-small'), (nests(), np.eye(4), None, 'west-small'), (crook_light(), np.eye(4), None, 'west-small')]
+    if west.wanted('drum'):
+        out.append((west.of('rotunda').drum(), np.eye(4), None, 'drum-dress'))
+    if west.wanted('green'):
+        out.append((green(), np.eye(4), None, 'west-green'))
+        out += [(things.flags(way, name), np.eye(4), None, 'west-paths') for name, way in PATHS.items()]
     return [(whole(model), M, layer, TOGETHER.get(group, group)) for model, M, layer, group in out]
 
 
