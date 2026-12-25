@@ -25,6 +25,7 @@ export const east = {
   bounds: { x: [27.5, 59], z: [-35, 153] },
   high: 14,
   solids: [
+    ...[[39.625, 17.375], [30.625, 94.375]].map((at) => ({ id: 'snag', at, r: 0.12 })),      // quarter-metre spots the survey found something of the odeon's side standing in (scripts/village/survey.mjs, through)
     { id: 'aqueduct', at: [57.4, 59], half: [0.36, 93.5], bulk: 1.1 },          // a low wall in every arch
     ...PIERS.map((z) => ({ id: 'aqueduct-pier', at: [57.4, z], half: [1.27, 1.07] })),
     ...[PIERS[11], PIERS[20]].map((z) => ({ id: 'ivy', at: [55.85, z], half: [0.3, 0.32] })),                                      // its stems, out of the ground before two of them

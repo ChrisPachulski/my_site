@@ -18,6 +18,7 @@ import process from 'node:process';
 import { CAST, COLUMNS, FOUNTAIN, GROUND, PASSAGE, PROPS, THINGS } from '../src/world/village/plan.js';
 import { postOf } from '../src/world/village/posts.js';
 import { DISTRICTS } from '../src/world/village/districts/index.js';
+import { INTERIORS } from '../src/world/village/interiors/plan.js';
 import { DISTRICT_CHECKS } from './village/index.mjs';
 import { survey } from './village/survey.mjs';
 
@@ -428,7 +429,10 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
   const sum = (list) => list.reduce((n, g) => n + g.n, 0);
   const of = r.stood + ' spots stood on and ' + r.refused + ' refused, ' + r.triangles + ' triangles read';
   check('nobody stands in anything solid', sum(r.through) <= 6 && r.stood > 1000, of + '; ' + (few(r.through) || 'none'));
-  check('nobody is stopped by nothing', sum(r.nothing) <= 24, few(r.nothing) || 'none');
+  // A shut door of a house that is walked into is drawn as the cast is from afar (bundle.js KIND.away), which the survey does not read: its doorway is set aside by name.
+  const doorway = (g) => INTERIORS.some(({ door: d }) => Math.hypot(g.at[0] - (d.out[0] ? d.front : d.mid), g.at[1] - (d.out[0] ? d.mid : d.front)) < d.w / 2 + 1);
+  const open = r.nothing.filter((g) => !doorway(g));
+  check('nobody is stopped by nothing', sum(open) <= 24, (few(open) || 'none') + '; ' + (sum(r.nothing) - sum(open)) + ' at shut doors set aside');
   check('the ground is under their feet, at its height', r.hole.length === 0 && sum(r.feet) <= 40, (few(r.hole) || 'no hole') + '; ' + (few(r.feet) || 'none off its height'));
   // And as a visitor stands on it: a spot every three metres.
   const stands = await page.evaluate(({ x, z }) => {

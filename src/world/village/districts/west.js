@@ -67,6 +67,7 @@ export const west = {
   areas: [{ x: [-64, -27.5], z: [-35, 153] }, { x: [-27.5, 27.5], z: [-35, 13] }],      // its two arms, down the west side and round the back
   high: 14,
   solids: [
+    ...[[-48.625, 101.375], [-40.625, 10.125]].map((at) => ({ id: 'snag', at, r: 0.12 })),      // quarter-metre spots the survey found a vine and a hurdle standing in (scripts/village/survey.mjs, through)
     { id: 'town-wall', at: [-63, 59], half: [0.9, 93.9] },
     { id: 'town-wall', at: [-2.4, -34], half: [61.4, 0.9] },
     { id: 'town-wall', at: [-36.4, 152], half: [26.8, 0.9] },

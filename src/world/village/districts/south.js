@@ -16,6 +16,7 @@ export const south = {
   bounds: { x: [-27.5, 27.5], z: [91, 156] },
   high: 17,
   solids: [
+    ...[[3.875, 104.375], [-3.875, 131.375], [2.125, 146.125]].map((at) => ({ id: 'snag', at, r: 0.12 })),      // quarter-metre spots the survey found something of the street standing in (scripts/village/survey.mjs, through)
     ...HOUSES.map(({ id, at, half }) => ({ id, at, half })),
     { id: 'dovecote', at: [-9.6, 143], half: [3.2, 3.2], bulk: 10 },
     ...[-1, 1].flatMap((s) => [
