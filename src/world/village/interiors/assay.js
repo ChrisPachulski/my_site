@@ -51,7 +51,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   const homeHatch = hatch.position.clone();
   const done = (state.done ??= {});
   state.runs ??= 0;                                                    // how often the wheel has been turned
-  state.open ??= false;
+  state.furnace ??= false;
   state.shown ??= false;
   const [at, mouth, heat] = [up3(spots.wheel), up3(spots.mouth), up3(spots.heat)];
   const before = heat.clone().add(new THREE.Vector3(0, 0.30, 0.55));      // its light stands off from the mouth, or the stone at it burns out
@@ -60,7 +60,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   const tipAxis = new THREE.Vector3(-1, 0, 0);
   const lip = new THREE.Vector3();
   const to = new THREE.Vector3();
-  const now = { wheel: -99, cup: -99, page: -99, hatch: -99, lit: state.runs > 0 && state.runs % 2 === 0 ? TEN : 0, spin: 0, last: '', open: state.open ? 1 : 0 };
+  const now = { wheel: -99, cup: -99, page: -99, hatch: -99, lit: state.runs > 0 && state.runs % 2 === 0 ? TEN : 0, spin: 0, last: '', open: state.furnace ? 1 : 0 };
   let clock = 0;
 
   function turn(t, dt) {
@@ -110,7 +110,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     page.quaternion.setFromAxisAngle(over, Math.PI * 0.985 * k);
   }
   function door(dt) {
-    now.open += ((state.open ? 1 : 0) - now.open) * Math.min(1, dt * 3.4);
+    now.open += ((state.furnace ? 1 : 0) - now.open) * Math.min(1, dt * 3.4);
     hatch.position.copy(homeHatch);
     hatch.position.y += 0.30 * now.open;
     return now.open;
@@ -125,7 +125,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
       if (id === 'assay-wheel' && state.runs) return state.runs % 2 ? 'The seventh did not hold, so all are out: turn it again' : 'All ten at once: it may go to a reviewer';
       if (id === 'assay-cup' && now.cup > 0 && clock - now.cup < 5.4) return 'It is poured by one who has not seen the first: the blind goes up after';
       if (id === 'assay-cup' && state.shown) return 'The blind is up, compare the two: or pour once more';
-      if (id === 'assay-furnace' && state.open) return 'Shut the furnace';
+      if (id === 'assay-furnace' && state.furnace) return 'Shut the furnace';
       return it(id).work[mode];
     },
     press(id) {
@@ -134,7 +134,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
       if (id === 'assay-wheel' && (now.wheel < 0 || t - now.wheel > EACH * TEN + 0.6)) { state.runs += 1; Object.assign(now, { wheel: t, out: false, all: false }); }
       if (id === 'assay-cup' && (now.cup < 0 || t - now.cup > 5.6)) { state.shown = true; now.cup = t; now.set = false; }
       if (id === 'assay-ledger') now.page = t;
-      if (id === 'assay-furnace') { state.open = !state.open; if (state.open) glint.burst([heat.x, heat.y, heat.z], [0, 0.7, 0.9], 0.8); }
+      if (id === 'assay-furnace') { state.furnace = !state.furnace; if (state.furnace) glint.burst([heat.x, heat.y, heat.z], [0, 0.7, 0.9], 0.8); }
       now.last = id;
       done[id] = true;
       return null;
