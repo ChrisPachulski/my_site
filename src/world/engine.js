@@ -473,7 +473,7 @@ async function primed(renderer, root, scene, yieldEach, after = () => {}) {
   const gl = renderer.getContext();
   const kinds = new Map();
   root.traverse((o) => {
-    if (!o.isMesh || Array.isArray(o.material)) return;
+    if ((!o.isMesh && !o.isPoints) || Array.isArray(o.material)) return;
     const programs = [...(renderer.properties.get(o.material).programs?.values() ?? [])];
     const { blending, transparent, colorWrite } = o.material;
     const shape = Object.entries(o.geometry.attributes).map(([name, a]) => name + a.itemSize + a.array.constructor.name + a.normalized);
@@ -1351,7 +1351,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // null when the context was lost or the engine disposed while it built.
   // The annex: what stands outside the door, built by make (village/index.js) into a register for walk
   // mode alone, so the page without it carries none of it. make(ctx) resolves
-  //   { group, lights, place({ eye, walking, shadows, camera, held }), dispose() }
+  //   { group, lights, place({ eye, walking, shadows, camera, held }), dispose() }      ctx.prime(root): resolves once root can be drawn without a wait
   // group joins the scene; lights ([{ name, color, candela, distance, pos }]) join the pool's points,
   // scored only while walking; place() runs with every placed frame, before it is drawn (held: the
   // pool's point slots, each { i, level }, i counting on from first); dispose() frees what the scene's
@@ -1362,8 +1362,20 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const make = annexOf;
     const gen = generation;
     r.furnishing ??= (async () => {
-      const annex = await make({ THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), first: r.pool?.data.length ?? 0, yieldEach: pace?.yield });
       const gone = () => disposed || lost || gen !== generation || r.freed;
+      // For what the annex builds later, with a visitor out there: root's programs made off the thread and a dot drawn with each, before any of it is shown.
+      const prime = async (root) => {
+        if (gone()) return;
+        await renderer.compileAsync(root, camera, r.scene);
+        const own = pacer(true);
+        for (const program of gone() ? [] : [...renderer.info.programs]) {
+          program.getUniforms();
+          await own.yield();
+          if (gone()) return;
+        }
+        if (room === r && freeTo) await primed(renderer, root, r.scene, own.yield, () => { if (room === r) draw(); });
+      };
+      const annex = await make({ THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), first: r.pool?.data.length ?? 0, yieldEach: pace?.yield, prime });
       if (rooms[r.mode] === r && !gone()) {
         await renderer.compileAsync(annex.group, camera, r.scene);
         for (const program of gone() ? [] : [...renderer.info.programs]) {

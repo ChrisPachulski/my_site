@@ -2,14 +2,20 @@
 // what its own file (smithy.js) makes of it.
 //
 //   openRoom(ctx, o)      o: { plan, mode, maps, state } -> { group, update(t, dt, v), press(id), verb(id), says(id), dispose() } or throws
+//                         verb: 'work' while F works the thing, 'read' once it opens its post
+//
+// Its programs are made while its file is on the way (ctx.prime, ../../engine.js): what is in it is not needed for that, only what kind of thing it is.
 //
 // A .room (world-models/town/interiors/pack.py) is gzip over: 'ROOM', the length of a JSON head, the head, each mesh's numbers, and the light map as WebP.
 import { GROUND } from '../plan.js';
 import { lookOf } from './look.js';
 import { PAINTS } from './paints.js';
-import { makeSmithy, LOOK as SMITHY } from './smithy.js';
 
-const ROOMS = { smithy: [makeSmithy, SMITHY] };
+// Each room's own file, fetched with it: LOOK, how it is lit, and make(), what its things do.
+const ROOMS = {
+  smithy: () => import('./smithy.js'),
+  tavern: () => import('./tavern.js'),
+};
 
 async function bytesOf(path) {
   const res = await fetch(import.meta.env.BASE_URL + path);
@@ -76,6 +82,7 @@ function reader(bytes, at) {
   return { take, triangles };
 }
 
+const IDS = Object.keys(PAINTS);
 async function read(THREE, path) {
   const raw = await bytesOf(path);
   const bytes = new Uint8Array(raw);
@@ -104,6 +111,7 @@ async function read(THREE, path) {
     }
     const U = r.take(n, 2, true, new Float32Array(n * 2));
     const O = r.take(n, 3, false, new Float32Array(n * 4), 1, 4);
+    if (head.paints) for (let i = 0; i < n; i += 1) O[i * 4] = Math.max(0, IDS.indexOf(head.paints[O[i * 4]]));      // by name: a paint may have another number since the file was made
     const L = r.take(n, 3, false, new Float32Array(n * 3), 1 / 255);
     for (let i = 0; i < n; i += 1) {
       const k = O[i * 4 + 2] > 0.5 ? 1 / 4095 : 1 / 1024;
@@ -129,11 +137,21 @@ async function read(THREE, path) {
 }
 
 export async function openRoom(ctx, { plan, mode, maps, state }) {
-  const { THREE, renderer, scene } = ctx;
-  const [make, LOOK] = ROOMS[plan.id];
+  const { THREE, renderer } = ctx;
+  const coming = read(THREE, 'world/village/interiors/' + plan.id + '-' + mode + '.room');
+  coming.catch(() => {});                                              // it is waited for below; till then a failure is nobody's
+  const { make, LOOK } = await ROOMS[plan.id]();
   const set = { ...LOOK[mode], ground: GROUND };
-  const got = await read(THREE, 'world/village/interiors/' + plan.id + '-' + mode + '.room');
-  const { material, uniforms } = lookOf(ctx, { mode, plan, maps, light: got, set });
+  const { material, uniforms, lit } = lookOf(ctx, { mode, plan, maps, set });
+  const sample = new THREE.BufferGeometry();                           // a corner of each kind that a room's have, laid out as they are
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['aOwn', 4], ['aLight', 3]]) sample.setAttribute(name, new THREE.BufferAttribute(new Float32Array(size * 3), size));
+  sample.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 1, 2]), 1));
+  const first = new THREE.Mesh(sample, material);
+  await ctx.prime?.(first);
+  sample.dispose();
+  const got = await coming.catch((e) => { material.dispose(); throw e; });
+  lit(got);
+  renderer.initTexture?.(got.map);
   const group = new THREE.Group();
   group.name = 'inside-' + plan.id;
   group.position.y = 0;
@@ -147,30 +165,30 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
     group.add(m);
   }
   const room = make(ctx, { plan, mode, set, parts, uniforms, group, spots: got.spots, state });
-  await renderer.compileAsync?.(group, new THREE.PerspectiveCamera(), scene);
   // A leaf of the door as the town's file has it, in the room's paints and lit as it lies when open: by the fire across the room, and a little by the door.
   const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': 'bronze' };
-  const ids = Object.keys(PAINTS);
-  function leaf(top, k, wide, hinge) {
+  // turned: how far round it stands open; hinge: where it turns; along: the axis its front runs along, 0 or 2.
+  function leaf(top, k, turned, hinge, along) {
     const [P, N, U, O, L, I] = [[], [], [], [], [], []];
     const v = new THREE.Vector3();
     const n = new THREE.Vector3();
     const at = new THREE.Vector3();
-    const turn = new THREE.Matrix4().makeRotationY(k ? -wide : wide);
+    const turn = new THREE.Matrix4().makeRotationY(turned);
     const fire = new THREE.Vector3(...set.sources[0].at).add(new THREE.Vector3(0, GROUND, 0));
     top.updateMatrixWorld(true);
     top.traverse((o) => {
       if (!o.isMesh) return;
       const { position, normal, color } = o.geometry.attributes;
       const from = P.length / 3;
-      const id = ids.indexOf(PAINT[o.userData.paint] ?? 'oak');
+      const id = IDS.indexOf(PAINT[o.userData.paint] ?? 'oak');
       for (let i = 0; i < position.count; i += 1) {
         v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
         n.fromBufferAttribute(normal, i).transformDirection(o.matrixWorld);
         P.push(v.x, v.y, v.z);
         N.push(n.x, n.y, n.z);
-        U.push(1 + v.y - GROUND, 1 + Math.abs(v.z - hinge[2]) + 0.4 * Math.abs(v.x));
-        const board = Math.floor(Math.abs(v.z - hinge[2]) / 0.23);
+        const off = Math.abs(v.getComponent(along) - hinge[along]);
+        U.push(1 + v.y - GROUND, 1 + off + 0.4 * Math.abs(v.getComponent(2 - along)));
+        const board = Math.floor(off / 0.23);
         O.push(id, 0.2 + 0.6 * ((board * 0.381) % 1), 0, 0);
         at.set(v.x - hinge[0], 0, v.z - hinge[2]).applyMatrix4(turn);
         at.set(at.x + hinge[0], v.y, at.z + hinge[2]);

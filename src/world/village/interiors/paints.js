@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -37,4 +37,13 @@ export const PAINTS = {
   crystal: ['#9fd0e0', '#58c8dc', 0.08, 'glass', { lit: 0.12 }],
   boards: ['#56381f', '#443030', 0.8, 'boards'],
   membrane: ['#6e3a2c', '#6a3230', 0.5, 'skin'],
+  mosaic: ['#d9cdb4', '#a79fb4', 0.42, 'mosaic'],
+  fresco: ['#d8c49a', '#a99a9c', 0.8, 'fresco'],
+  card: ['#e2d2ac', '#e6d8ba', 0.5, 'card'],
+  back: ['#7a2a20', '#33265e', 0.45, 'back'],
+  lacquer: ['#6a2a1a', '#54241f', 0.34, 'wood'],
+  felt: ['#4c6b3a', '#1f6a47', 0.95, 'weave'],
+  glaze: ['#ffffff', '#ffffff', 0.16, 'glaze'],
+  gem: ['#ffffff', '#ffffff', 0.08, 'gem', { lit: 1 }],
+  shade: ['#d9a04a', '#2fae62', 0.12, 'glass', { lit: 0.55 }],
 };

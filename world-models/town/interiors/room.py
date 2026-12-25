@@ -7,7 +7,7 @@
 #                         moves, which turns about room.pivot(name, at). grain: the axis its wood runs along before M. mapped: lit by the
 #                         light map (walls, floors: large and flat); else by its own corners. dice: no face longer than this, so a shadow has
 #                         corners to lie on. ghost: throws no shade (flames, glowing things). only: the ways, [x, y, z], its faces may look:
-#                         the rest are left out. lit_at: how far, [x, y, z], from its place it is baked: for what lies shut up until the site opens it
+#                         the rest are left out. face: a flat piece that looks along +z before M, on which its paint draws a picture. lit_at: how far, [x, y, z], from its place it is baked: for what lies shut up until the site opens it
 #   room.point/area/sun(channel, ...)                      a light, of one of the three channels: baked apart, so the site can turn each up and down
 #   room.shade(shape)     stands in the light's way and is not drawn
 #   room.write(folder)    bakes with Cycles, and leaves <id>-<mode>.npz for pack.py
@@ -95,10 +95,10 @@ class Room:
         self.began = time.time()
         self.spent = {}
 
-    def add(self, mat, shape, M=None, to='still', grain='y', mapped=False, dice=None, ghost=False, tone=None, only=None, lit_at=None):
+    def add(self, mat, shape, M=None, to='still', grain='y', mapped=False, dice=None, ghost=False, tone=None, only=None, lit_at=None, face=False):
         if isinstance(shape, (list, tuple)):
             for s in shape:
-                self.add(mat, s, M, to, grain, mapped, dice, ghost, tone, only, lit_at)
+                self.add(mat, s, M, to, grain, mapped, dice, ghost, tone, only, lit_at, face)
             return self
         if dice and not hasattr(shape, 'N'):
             bm = tkit.to_bm(shape) if isinstance(shape, tkit.Geo) else shape
@@ -113,6 +113,8 @@ class Room:
         seed = r.random() if tone is None else tone
         uv = laid(P, N, 'level' if mat in LEVEL else grain)
         uv = uv - uv.min(axis=0) + [r.random() * 9, 0.0 if mat in LEVEL else r.random() * 9]
+        if face:                                                     # a picture is drawn on it: 1 to 2 from its left to its right, and up
+            uv = 1.0 + (P[:, :2] - P[:, :2].min(axis=0)) / np.ptp(P[:, :2], axis=0)
         if M is not None:
             M = np.array(M, dtype=float)
             P = P @ M[:3, :3].T + M[:3, 3]
@@ -376,7 +378,7 @@ class Room:
             out['M:' + name] = np.concatenate([np.stack([np.full(len(p['P']), p['mat']), np.clip(p['seed'], 0, 1) * 255, np.full(len(p['P']), 2.0 if p['toned'] else 1.0 * p['mapped'])], axis=1) for p in some])
             assert len(out['P:' + name]) == n
         import json
-        meta = dict(id=self.id, mode=self.mode, names=names, pivots=self.pivots, spots=self.points)
+        meta = dict(id=self.id, mode=self.mode, names=names, pivots=self.pivots, spots=self.points, paints=list(IDS))
         path = os.path.join(folder, '%s-%s.npz' % (self.id, self.mode))
         np.savez(path, map=light.astype(np.float32), meta=np.array(json.dumps(meta)), **out)
         print('WROTE %s, %.0f s' % (path, time.time() - self.began), flush=True)

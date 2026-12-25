@@ -104,7 +104,7 @@ def stone(long, high, deep, seed, n=3, wear=1.0, dip=0.0, under=False):
     return without(geo(loft(rings)), lambda P: P[:, 2].max() < 1e-4 or not under and P[:, 1].max() < 1e-4)
 
 
-WAY_IN = {('smithy', 1)}                                               # a house and the bay of its front a visitor walks in by (interiors/rooms.py ROOMS)
+WAY_IN = {('smithy', 1), ('row-west', 4)}                                               # a house and the bay of its front a visitor walks in by (interiors/rooms.py ROOMS)
 
 
 def plinth(m, x0, x1, z0, z1, h=0.4, layer='shell', mat=STONE):
@@ -1422,10 +1422,10 @@ def mended(m, w, d, bays):
         key = ('day', 'stone-plaster-rose')
         m.parts[key] = [geo(tkit.dice(tkit.to_bm(g), 1.2)) if not isinstance(g, tkit.Scattered) and g.V[:, 2].min() > hz - 0.6 else g for g in m.parts[key]]
     if m.name != 'schola':
-        way_in = next((i for name, i in WAY_IN if name == m.name), None)      # nothing gathers on the threshold of the bay a visitor walks in by
+        way_in = {i for name, i in WAY_IN if name == m.name}              # nothing gathers on the threshold of a bay a visitor walks in by
         u, tufts = 0.3, []
         while u < w - 0.6:
-            if not any((b['kind'] == 'door' or i == way_in) and abs(u - w / len(bays) * (i + 0.5)) < (2.7 if i == way_in else 1.6) for i, b in enumerate(bays)):
+            if not any((b['kind'] == 'door' or i in way_in) and abs(u - w / len(bays) * (i + 0.5)) < (2.7 if i in way_in else 1.6) for i, b in enumerate(bays)):
                 keep(m, 'shell', 'stone-earth', drift(int(r.random() * 2)), F @ place(u, 0, 0.098, 0, (0.7 + 0.7 * r.random(), 0.8 + 0.5 * r.random(), 0.72)))
                 tufts += [F @ place(u + 1.0 * (r.random() - 0.5), -0.004, 0.125 + 0.03 * r.random(), 360 * r.random(), 0.07 + 0.11 * r.random() ** 2) for _ in range(2)]
             u += 1.0 + 1.1 * r.random()

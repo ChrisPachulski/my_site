@@ -15,7 +15,9 @@
 //   windows   what else is seen through: [z from, z to, y from, y to] in the front
 //   solids    what stands in it, as plan.js PROPS has them
 //   things    what is asked or worked in it, as plan.js THINGS has them. work: what the sign says it will do; post: what it opens
-//             (src/lib/catalog.js), at once, or once it has been worked
+//             (src/lib/catalog.js), at once, or once it has been worked; verb: one word for working it, as the HUD puts it by the F key
+//             (WalkHud.jsx; without one it reads Work)
+//   way       where something stands before the door: the places, [x, z], a visitor comes by from the piazza, for the checks
 export const NEAR = 14;
 
 export const INTERIORS = [
@@ -44,10 +46,39 @@ export const INTERIORS = [
       { id: 'stool', at: [31.55, 39.75], r: 0.2 },
     ],
     things: [
-      { id: 'smithy-mould', at: [31.0, 47.75], half: [0.95, 0.55], y: [0.2, 1.9], reach: 5, sign: { top: 2.0 }, work: { day: 'Pour the bronze', night: 'Pour the bronze' }, post: 'a-rosetta-in-reverse' },
-      { id: 'smithy-bellows', at: [35.2, 41.2], half: [0.9, 0.9], y: [0, 1.6], reach: 5, sign: { top: 1.7 }, work: { day: 'Work the bellows', night: 'Wake the forge drake' } },
-      { id: 'smithy-anvil', at: [32.0, 43.55], half: [0.5, 0.5], y: [0.4, 1.35], reach: 4.5, sign: { top: 1.5 }, work: { day: 'Strike the iron', night: 'Strike the iron' } },
-      { id: 'smithy-balance', at: [29.9, 41.3], half: [0.4, 0.7], y: [0.7, 2.1], reach: 4.5, sign: { top: 2.15 }, work: { day: 'Weigh the copy against the original', night: 'Weigh the copy against the original' }, post: 'a-rosetta-in-reverse' },
+      { id: 'smithy-mould', at: [31.0, 47.75], half: [0.95, 0.55], y: [0.2, 1.9], reach: 5, sign: { top: 2.0 }, verb: 'pour', work: { day: 'Pour the bronze', night: 'Pour the bronze' }, post: 'a-rosetta-in-reverse' },
+      { id: 'smithy-bellows', at: [35.2, 41.2], half: [0.9, 0.9], y: [0, 1.6], reach: 5, sign: { top: 1.7 }, verb: 'blow', work: { day: 'Work the bellows', night: 'Wake the forge drake' } },
+      { id: 'smithy-anvil', at: [32.0, 43.55], half: [0.5, 0.5], y: [0.4, 1.35], reach: 4.5, sign: { top: 1.5 }, verb: 'strike', work: { day: 'Strike the iron', night: 'Strike the iron' } },
+      { id: 'smithy-balance', at: [29.9, 41.3], half: [0.4, 0.7], y: [0.7, 2.1], reach: 4.5, sign: { top: 2.15 }, verb: 'weigh', work: { day: 'Weigh the copy against the original', night: 'Weigh the copy against the original' }, post: 'a-rosetta-in-reverse' },
+    ],
+  },
+  {
+    id: 'tavern', name: 'The tavern', project: 'grandline', near: NEAR,
+    door: { front: -26.6, inner: -27.1, mid: 46.95, w: 3.0, h: 3.65, spring: 2.15, out: [1, 0], open: 12 },
+    room: { x: [-34.6, -27.12], z: [43.15, 50.75], top: 3.92 },
+    box: { x: [-38.6, -26.6], z: [42.7, 51.2] },
+    windows: [],
+    way: [[-10.6, 48.4], [-18.4, 48.2], [-20.6, 45.0], [-24.6, 45.4]],
+    solids: [
+      { id: 'leaf-north', at: [-27.2, 44.68], half: [0.12, 0.77] },
+      { id: 'leaf-south', at: [-27.2, 49.22], half: [0.12, 0.77] },
+      { id: 'table', at: [-31.05, 46.95], r: 0.82 },
+      { id: 'chair-south', at: [-31.0, 48.26], half: [0.27, 0.32] },
+      { id: 'chair-north', at: [-31.08, 45.67], half: [0.27, 0.32] },
+      { id: 'cabinet', at: [-34.33, 46.95], half: [0.29, 1.72] },
+      { id: 'desk', at: [-31.05, 43.44], half: [1.2, 0.3] },
+      { id: 'counter', at: [-31.8, 50.42], half: [1.8, 0.4] },
+      { id: 'keg', at: [-29.43, 50.3], half: [0.34, 0.45] },
+      { id: 'bench-north', at: [-34.35, 44.42], half: [0.25, 0.82] },
+      { id: 'bench-south', at: [-34.35, 49.52], half: [0.25, 0.82] },
+      { id: 'jars', at: [-27.98, 43.5], half: [0.78, 0.35] },
+      { id: 'crates', at: [-27.8, 50.42], half: [0.68, 0.33] },
+    ],
+    things: [
+      { id: 'tavern-hand', at: [-31.05, 47.42], half: [0.42, 0.3], y: [0.7, 1.25], reach: 4.5, off: 1.8, sign: { top: 1.42 }, verb: 'lift', work: { day: 'Lift a tablet: what may be played rises with it', night: 'Lift a card: what may be played rises with it' } },
+      { id: 'tavern-cabinet', at: [-34.3, 46.95], half: [0.3, 1.65], y: [0.5, 3.0], reach: 5, off: 2.6, sign: { top: 2.55 }, verb: 'turn', work: { day: 'Turn every tablet over', night: 'Turn every card over' }, post: 'every-card-owned' },
+      { id: 'tavern-deck', at: [-31.05, 43.3], half: [1.1, 0.15], y: [0.8, 2.4], reach: 5, off: 2.4, sign: { top: 2.62 }, verb: 'add', work: { day: 'Add a tablet to the deck', night: 'Add a card to the deck' } },
+      { id: 'tavern-jar', at: [-32.45, 50.4], half: [0.65, 0.4], y: [0.85, 1.4], reach: 4.5, off: 1.8, sign: { top: 1.62 }, verb: 'ladle', work: { day: 'Ladle out the hot wine', night: 'Ladle out the hot wine' } },
     ],
   },
 ];

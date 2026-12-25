@@ -24,7 +24,7 @@ const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 -
 const span = (t, a, b) => ease((t - a) / (b - a));                    // 0 before a, 1 after b
 const REST = 0.52;                                                    // how hot the bar lies there
 
-export function makeSmithy(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
   const { THREE } = ctx;
   const day = mode === 'day';
   const G = set.ground;
@@ -147,7 +147,7 @@ export function makeSmithy(ctx, { plan, mode, set, parts, uniforms, group, spots
   }
 
   return {
-    verb: (id) => (done[id] && plan.things.find((t) => t.id === id).post ? 'read' : 'select'),
+    verb: (id) => (done[id] && plan.things.find((t) => t.id === id).post ? 'read' : 'work'),
     says: (id) => (done[id] && plan.things.find((t) => t.id === id).post ? null : plan.things.find((t) => t.id === id).work[mode]),
     press(id) {
       const t = clock;

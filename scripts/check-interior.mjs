@@ -5,6 +5,7 @@
 //   - by keys alone: from the piazza through the door, over the floor, and out again
 //   - every open spot of its floor is flooded from the door at the walk's own clearance: at most 2 percent of it may be out of reach
 //   - its walls and what stands in it stop a visitor who runs at them
+//     (by the plan's way, where something stands before the door)
 //   - every thing in it can be stood before and aimed at, says what it does, does it (something moves or lights), and opens its post if it has one
 //   - nothing in it is asked through its walls, from in or out
 //   - inside with no opening in the view, nothing of the town is drawn; through the door it is
@@ -16,6 +17,7 @@
 import { chromium } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
+import { CATALOG } from '../src/lib/catalog.js';
 import { PAINTS } from '../src/world/village/interiors/paints.js';
 import { INTERIORS } from '../src/world/village/interiors/plan.js';
 
@@ -33,6 +35,7 @@ function check(name, ok, detail = '') {
   if (!ok) failed += 1;
   console.log((ok ? 'ok    ' : 'FAILED ') + name + (detail === '' ? '' : ': ' + detail));
 }
+const titleOf = (slug) => { const { title } = CATALOG.find((p) => p.slug === slug); const i = title.search(/(?<!Magic): /); return i > 0 ? title.slice(0, i) : title; };      // as the page sets it: up to its colon
 const of = (r) => (/interiors\/(?!index\.js|plan\.js)[^?]*|\.room/.test(r));
 
 const PUT = ({ at, look, y = 1.6 }) => {
@@ -101,6 +104,15 @@ try {
       // In by keys: W from the piazza, the door opening as they come.
       await page.locator('canvas').first().hover({ force: true }).catch(() => {});
       const into = (at) => (at[side] - door.front) * -door.out[side];
+      // Something may stand before the door: then by the places of the plan's way, turned toward the next at each.
+      for (const [i, to] of (plan.way ?? []).slice(1).entries()) {
+        const from = i ? await where(page) : plan.way[0];
+        await page.evaluate(PUT, { at: from, look: to });
+        const gap = (p) => Math.hypot(p[0] - to[0], p[1] - to[1]);
+        let least = Infinity;
+        await hold(page, 'KeyW', (p) => { const d = gap(p); const past = d < 1.5 && d > least; least = Math.min(least, d); return d < 0.7 || past; }, 25000);
+      }
+      if (plan.way) await page.evaluate(PUT, { at: await where(page), look: spot(-3) });
       let at = await hold(page, 'KeyW', (p) => into(p) > 1.6, 25000);
       say('W walks in through the door', into(at) > 1.0, 'stopped ' + into(at).toFixed(2) + ' m past the wall');
       const got = asked.filter(of);
@@ -174,14 +186,14 @@ try {
           const now = await read();
           moved = Math.max(moved, ...now.parts.map((v, k) => Math.abs(v - before.parts[k])), ...now.glow.map((v, k) => Math.abs(v - before.glow[k])));
         }
-        say(t.id + ' is aimed at, and F works it', first.line === t.id && first.verb === 'select' && moved > 0.15, 'aimed ' + first.line + ', ' + first.verb + ', moved ' + moved.toFixed(2));
+        say(t.id + ' is aimed at, and F works it', first.line === t.id && /^work(-[a-z]+)?$/.test(first.verb) && moved > 0.15, 'aimed ' + first.line + ', ' + first.verb + ', moved ' + moved.toFixed(2));
         if (t.post) {
           await page.waitForTimeout(600);
           const then = await read();
           await page.keyboard.press('KeyF');
           const opened = await page.waitForFunction((slug) => window.location.pathname.includes(slug) || !!document.querySelector('.article-modal-backdrop'), t.post, { timeout: 15000 }).then(() => true, () => false);
           const text = await page.evaluate(() => document.querySelector('.article-modal-backdrop')?.textContent.slice(0, 4000) ?? '');
-          say(t.id + ' then opens ' + t.post, then.verb === 'read' && opened && /recask/i.test(text), then.verb + ', ' + (opened ? 'open' : 'nothing opened'));
+          say(t.id + ' then opens ' + t.post, then.verb === 'read' && opened && text.includes(titleOf(t.post)), then.verb + ', ' + (opened ? 'open' : 'nothing opened'));
           await page.keyboard.press('Escape');
           await page.waitForTimeout(900);
         }

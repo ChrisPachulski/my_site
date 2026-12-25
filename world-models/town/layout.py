@@ -29,7 +29,7 @@ B = {'kind': 'blank'}
 # name: (w, d, centre x, centre z, yaw, front bays, options)
 HOUSES = {
     'row-west':   (37.0, 12.0, -32.6, 56.2, 90, [A, A, A, A, A, A], dict(awnings=range(6), plaster='stone-plaster-ochre', dormers=4, chimneys=3)),
-    'smithy':     (14.0, 12.0, 32.6, 44.0, 270, [Wd, dict(A0, w=3.4, spring=2.3), D], dict(plaster='stone-plaster-rose', dormers=2, chimneys=1, day_roof='hip', unlit=(2,))),
+    'smithy':     (14.0, 12.0, 32.6, 44.0, 270, [Wd, dict(A0, w=3.4, spring=2.3), B], dict(plaster='stone-plaster-rose', dormers=2, chimneys=1, day_roof='hip', unlit=(2,))),
     'counting':   (13.2, 12.0, 32.6, 58.4, 270, [Wd, dict(A0, w=3.2), Wd], dict(plaster='stone-plaster', dormers=2, chimneys=1)),
     'bakery':     (13.6, 12.0, 32.6, 72.2, 270, [A, D, A], dict(plaster='stone-plaster-ochre', dormers=2, chimneys=2, awnings=(0,), awning_mat='stone-cloth-cream')),
     'schola':     (21.2, 14.0, -16.0, 87.6, 180, [Wd, Wd, dict(A0, w=2.4, spring=2.2), Wd, Wd], dict(plaster='stone-plaster', dormers=3, chimneys=1, lanterns=False, jet=0.0, day_roof='gable_x', day_pitch=20)),

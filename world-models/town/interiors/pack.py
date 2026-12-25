@@ -12,13 +12,15 @@ import sys
 import numpy as np
 from PIL import Image, ImageFilter
 
+from paints import IDS
+
 # GRAIN: metres a corner may move. TOP: the share of the light map's spots that is under white. FINE: the paints whose pattern lies one
-# way, by their number in paints.py (brick, plaster, flag, stone, oak, oakdark, boards); the rest take theirs from where they are.
+# way, or draws a picture; the rest take theirs from where they are.
 # LIKE: two corners of one spot that look this much the same way are one. DIM: how coarse a corner's light is, of 255.
 GRAIN = 0.0018
 TOP = 99.7
 QUALITY = 64
-FINE = [0, 1, 2, 3, 4, 5, 32]
+FINE = [IDS[n] for n in ('brick', 'plaster', 'flag', 'stone', 'oak', 'oakdark', 'boards', 'lacquer', 'card', 'back')]
 LIKE = 0.97
 DIM = 9
 
@@ -178,7 +180,7 @@ def pack(folder: str, out: str, name: str) -> None:
     strip = np.concatenate([np.flipud(s) for s in np.split(strip, 3)])
     pic = io.BytesIO()
     Image.fromarray(strip).filter(ImageFilter.GaussianBlur(0.6)).convert('RGB').save(pic, 'WEBP', quality=QUALITY, method=6)
-    head = json.dumps(dict(meshes=meshes, top=[float(v) for v in top], map=[len(pic.getvalue()), maps.shape[1]], pivots=meta['pivots'], spots=meta['spots']), separators=(',', ':')).encode()
+    head = json.dumps(dict(meshes=meshes, top=[float(v) for v in top], map=[len(pic.getvalue()), maps.shape[1]], pivots=meta['pivots'], spots=meta['spots'], paints=meta.get('paints')), separators=(',', ':')).encode()
     head += b' ' * (-len(head) % 4)
     whole = struct.pack('<4sI', b'ROOM', len(head)) + head + b''.join(blobs) + pic.getvalue()
     packed = gzip.compress(whole, 9, mtime=0)

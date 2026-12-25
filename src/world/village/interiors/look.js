@@ -2,7 +2,12 @@
 // tints and turns up and down, so a fire flickers and a bellows floods the room without a lamp being worked out. What moves with the
 // eye is worked out here: the highlights of its few sources, and what polished metal, wet stone and glass show of the room.
 //
-//   lookOf(ctx, o)        the material for everything solid; o: { mode, plan, maps, light, set }. set: the room's own tuning (smithy.js LOOK)
+//   lookOf(ctx, o)        the material for everything solid; o: { mode, plan, maps, set }. set: the room's own tuning (smithy.js LOOK). lit(file): what its
+//                         file brought (inside.js read()), set once it is there: the shaders are made without it
+//   set                   fire: [x, y, z, half its width], the hearth, no width where a room has none (its first source is then a lamp); trodden: [x, z],
+//                         where feet have been most, besides the way in from the door; lid: how high the ceiling is, for what metal shows
+//                         pictures: what a room paints of pictures.js, or nothing
+//   uniforms.uCards       what cards do (KIND.card): x how far the light has gone up the cabinet, y how much raised ones glow, zw where the table is
 //   uniforms.glow         the three sources' strengths now; .hot: how hot the worked iron is; .fire: the hearth's place and size
 //   flames(ctx, ...), sparks(ctx, ...), shaft(ctx, ...)   what is in the air
 import { KIND, PAINTS } from './paints.js';
@@ -27,9 +32,10 @@ void main() {
 const FRAGMENT = `
 uniform sampler2D uMap; uniform sampler2D uGrainA; uniform sampler2D uGrainB;
 uniform vec3 uGlow; uniform vec3 uTint[3]; uniform vec3 uTop; uniform float uTime; uniform float uHot; uniform float uGround; uniform float uWet;
-uniform vec4 uSource[SOURCES]; uniform vec4 uSourceOf[SOURCES]; uniform vec3 uAmb; uniform vec4 uFire; uniform vec4 uDoor; uniform vec4 uDoorUp; uniform vec4 uLou; uniform vec4 uExtra; uniform vec3 uExtraTint;
+uniform vec4 uSource[SOURCES]; uniform vec4 uSourceOf[SOURCES]; uniform vec3 uAmb; uniform vec4 uFire; uniform vec4 uDoor; uniform vec4 uDoorUp; uniform vec4 uLou; uniform vec4 uExtra; uniform vec3 uExtraTint; uniform vec4 uCards;
 varying vec3 vP; varying vec3 vN; varying vec2 vUv2; varying vec3 vLit; varying vec4 vPaint; varying vec4 vKind; varying vec2 vOwn; varying vec3 vO; varying vec3 vNo;
 const vec3 LO = LOW; const vec3 HI = HIGH;
+const vec2 OUT = OUTWARD; const vec2 ALONG = SIDEWAYS;                 // out of the door, and along the front: a spot is so far out, and at so much along it
 
 float hash(vec2 p) { vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
 float noise(vec2 p) { vec2 i = floor(p); vec2 g = fract(p); g = g * g * (3.0 - 2.0 * g); return mix(mix(hash(i), hash(i + vec2(1, 0)), g.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), g.x), g.y); }
@@ -44,14 +50,15 @@ vec3 seen(vec3 p, vec3 r, float soft) {
   vec3 c = uAmb * mix(1.0, 0.35, smoothstep(1.0, 5.0, q.y)) * (q.y < 0.02 ? 0.7 : 1.0);
   float near = distance(q, uFire.xyz);
   c += uTint[0] * uGlow.x * 0.16 / (0.6 + near * near * 0.28);
-  if (r.x < 0.0) {                                                    // the door, and what is out there
-    float s = (uDoor.x - p.x) / r.x; vec3 d = p + r * s;
-    float in_ = smoothstep(uDoor.w + e, uDoor.w - e, abs(d.z - uDoor.y)) * smoothstep(uDoor.z + e, uDoor.z - e, d.y);
+  float way_ = dot(r.xz, OUT);
+  if (way_ > 0.0) {                                                   // the door, and what is out there
+    float s = (uDoor.x - dot(p.xz, OUT)) / way_; vec3 d = p + r * s;
+    float in_ = smoothstep(uDoor.w + e, uDoor.w - e, abs(dot(d.xz, ALONG) - uDoor.y)) * smoothstep(uDoor.z + e, uDoor.z - e, d.y);
     c += mix(uDoorUp.rgb, uDoorUp.rgb * vec3(0.55, 0.5, 0.45), smoothstep(1.4, 0.4, d.y)) * in_ * uGlow.z;
   }
   vec3 to = uLou.xyz - p; float a = dot(normalize(to), r);
   c += uTint[1] * uGlow.y * uLou.w * smoothstep(1.0 - 0.02 - soft * 0.25, 1.0 - 0.004 - soft * 0.03, a);
-  if (r.x > 0.0) {                                                    // the fire in its hearth
+  if (HEARTH && r.x > 0.0) {                                          // the fire in its hearth, which is an east wall's
     float s = (uFire.x - 0.55 - p.x) / r.x; vec3 d = p + r * s;
     float in_ = smoothstep(uFire.w + e, uFire.w - e, abs(d.z - uFire.z)) * smoothstep(0.62 + e, 0.62 - e, abs(d.y - uFire.y - 0.18));
     c += uTint[0] * uGlow.x * in_ * (s > 0.0 ? 2.1 : 0.0) * (0.65 + 0.5 * noise(d.zy * 5.0 + vec2(0.0, -uTime * 2.0)));
@@ -63,6 +70,7 @@ vec3 seen(vec3 p, vec3 r, float soft) {
   }
   return c;
 }
+/* PICTURES */
 float ggx(float nh, float a) { float a2 = a * a; float d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (3.1416 * d * d); }
 
 void main() {
@@ -83,7 +91,7 @@ void main() {
   vec3 ga = texture2D(uGrainA, s * 0.55 + seed * 3.0).rgb - 0.5; vec3 gb = texture2D(uGrainB, s * 0.7 + seed * 5.0).rgb - 0.5;
   float grime = fbm(s * 1.7 + seed * 9.0);
   col *= 0.86 + 0.30 * seed * (mapped ? 0.0 : 1.0) + (mapped ? 0.14 : 0.0);
-  float soot = smoothstep(4.2, 0.6, distance(p, vec3(uFire.x + 0.6, 2.6, uFire.z)));
+  float soot = HEARTH ? smoothstep(4.2, 0.6, distance(p, vec3(uFire.x + 0.6, 2.6, uFire.z))) : 0.0;
   if (kind == ${KIND.brick}) {
     vec2 b = s / vec2(0.285, 0.078); float row = floor(b.y); b.x += 0.5 * mod(row, 2.0) + 0.13 * hash(vec2(row, 3.0)); vec2 id = vec2(floor(b.x), row); vec2 c = fract(b);
     float jx = min(c.x, 1.0 - c.x) * 0.285; float jy = min(c.y, 1.0 - c.y) * 0.078; float jw = 0.006 + 0.005 * noise(s * 22.0);
@@ -118,11 +126,11 @@ void main() {
     float jx = min(c.x, 1.0 - c.x) * long_ + wob; float jy = min(c.y, 1.0 - c.y) * high + wob;
     float d = min(jx, jy); float j = smoothstep(0.002, 0.010 + px, d); float round_ = smoothstep(0.0, 0.05, d);
     float tone = hash(id * 1.7 + 0.5);
-    float path = smoothstep(1.35, 0.2, abs(s.y - uDoor.y) - 0.25 * noise(s * 0.8)) * smoothstep(34.2, 32.0, s.x);
-    path = max(path, smoothstep(1.6, 0.7, distance(s, vec2(32.0, 43.6))));
+    float path = smoothstep(1.35, 0.2, abs(dot(s, ALONG) - uDoor.y) - 0.25 * noise(s * 0.8)) * smoothstep(7.08, 4.88, uDoor.x - dot(s, OUT));
+    path = max(path, smoothstep(1.6, 0.7, distance(s, TRODDEN)));
     col *= (0.58 + 0.62 * tone) * mix(vec3(0.95, 0.98, 1.05), vec3(1.10, 0.95, 0.80), hash(id + 9.0)) * (1.0 + 0.9 * ga.r + 0.5 * gb.b);
     col = mix(col * vec3(0.60, 0.56, 0.52), col * 1.12, clamp(path + 0.35 * (grime - 0.4), 0.0, 1.0));
-    float ashen = smoothstep(2.6, 0.2, distance(s, vec2(uFire.x - 0.9, uFire.z))) * smoothstep(0.35, 0.7, fbm(s * 3.1 + 2.0));
+    float ashen = !HEARTH ? 0.0 : smoothstep(2.6, 0.2, distance(s, vec2(uFire.x - 0.9, uFire.z))) * smoothstep(0.35, 0.7, fbm(s * 3.1 + 2.0));
     col = mix(col, vec3(0.045, 0.040, 0.040), 0.72 * ashen);
     col = mix(vec3(0.105, 0.088, 0.070) * (0.6 + 0.8 * grime), col, j);
     float wet = smoothstep(1.35, 0.55, distance(s, TUB) + 0.55 * (fbm(s * 2.4) - 0.5)) * uWet;
@@ -171,6 +179,7 @@ void main() {
     float vein = 1.0 - smoothstep(0.0, 0.045 + px, abs(fbm(s * 2.6 + 4.0) - 0.5)); vein = max(vein, 0.7 * (1.0 - smoothstep(0.0, 0.05 + px, abs(noise(s * 13.0) - 0.5))));
     col *= (0.62 + 0.55 * grime) * (1.0 + 0.7 * ga.r); col = mix(col, col * vec3(0.42, 0.30, 0.34), 0.75 * vein); h = 0.003 * vein + 0.004 * grime; coat = 0.35;
     vec3 tf = uFire.xyz - p; float fd = dot(tf, tf); give = col * uTint[0] * uGlow.x * abs(dot(n0, tf)) / sqrt(fd) * 0.38 / (0.5 + fd) * (1.0 - 0.6 * vein);
+  /* KINDS */
   } else { if (toned) col = mix(col * 0.55, col * 1.7, tone_); col *= 0.80 + 0.40 * grime; col *= 1.0 + 0.6 * ga.r; h = 0.003 * ga.r + 0.002 * gb.b; col = mix(col, col * 1.45, edge * 0.7); give = vPaint.rgb * lit; coat = rough < 0.6 ? 0.35 : 0.0; }
   col = max(col, vec3(0.0)); rough = clamp(rough, 0.05, 1.0);
 
@@ -203,24 +212,28 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function lookOf({ THREE, rig }, { mode, plan, maps, light, set }) {
+export function lookOf({ THREE, rig }, { mode, plan, maps, set }) {
+  const { out } = plan.door;
   const day = mode === 'day';
   const c = (css, k = 1) => { const v = rig.color(css, k); return new THREE.Vector3(v.r, v.g, v.b); };
   const G = set.ground;
   const uniforms = {
     uPaint: { value: LIST.map((p) => { const v = c(p[day ? 0 : 1]); return new THREE.Vector4(v.x, v.y, v.z, p[2]); }) },
     uKind: { value: LIST.map((p) => new THREE.Vector4(KIND[p[3]], p[4]?.metal ?? 0, p[4]?.lit ?? 0, 0)) },
-    uMap: { value: light.map }, uGrainA: { value: maps[0] }, uGrainB: { value: maps[1] },
-    uGlow: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: set.tint.map(([css, k]) => c(css, k)) }, uTop: { value: new THREE.Vector3(...light.top.map((v, i) => v * set.gain[i])) },
+    uMap: { value: null }, uGrainA: { value: maps[0] }, uGrainB: { value: maps[1] },
+    uGlow: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: set.tint.map(([css, k]) => c(css, k)) }, uTop: { value: new THREE.Vector3(1, 1, 1) },
     uTime: { value: 0 }, uHot: { value: 0.85 }, uGround: { value: G }, uWet: { value: 1 },
     uSource: { value: set.sources.map((s) => new THREE.Vector4(s.at[0], s.at[1] + G, s.at[2], s.size)) },
     uSourceOf: { value: set.sources.map((s) => { const v = c(...s.tint); return new THREE.Vector4(v.x, v.y, v.z, s.strength ?? 1); }) },
     uAmb: { value: c(...set.ambient) }, uFire: { value: new THREE.Vector4(set.fire[0], set.fire[1], set.fire[2], set.fire[3]) },
-    uDoor: { value: new THREE.Vector4(plan.room.x[0], plan.door.mid, plan.door.h - 0.35, plan.door.w / 2) }, uDoorUp: { value: (() => { const v = c(...set.outside); return new THREE.Vector4(v.x, v.y, v.z, 1); })() },
+    uCards: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uDoor: { value: new THREE.Vector4(out[0] ? out[0] * plan.room.x[out[0] < 0 ? 0 : 1] : out[1] * plan.room.z[out[1] < 0 ? 0 : 1], plan.door.mid, plan.door.h - 0.35, plan.door.w / 2) }, uDoorUp: { value: (() => { const v = c(...set.outside); return new THREE.Vector4(v.x, v.y, v.z, 1); })() },
     uLou: { value: new THREE.Vector4(...set.louvre) }, uExtra: { value: new THREE.Vector4(0, 0, 0, 0) }, uExtraTint: { value: c(...(set.extra ?? ['#ff9a48'])) },
   };
-  const fill = { SOURCES: set.sources.length, LOW: v3([plan.room.x[0], 0, plan.room.z[0]]), HIGH: v3([plan.room.x[1], plan.room.top - 1.2, plan.room.z[1]]), DADO_BRICK: v3(c(day ? '#9a5638' : '#7a4a48').toArray()), DADO: v3(c(...set.dado).toArray()), BAND: v3(c(...set.band).toArray()), PATINA: v3(c(day ? '#4f7560' : '#3f7c78').toArray()), TUB: 'vec2(' + f(set.tub[0]) + ', ' + f(set.tub[1]) + ')', RELIEF: f(1.0), SHOWN: f(set.shown ?? 1), DEEPER: f(set.deeper ?? 0.35) };
-  const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: Object.entries(fill).reduce((t, [k, v]) => t.replaceAll(new RegExp('\\b' + k + '\\b', 'g'), String(v)), FRAGMENT) });
+  const fill = { SOURCES: set.sources.length, LOW: v3([plan.room.x[0], 0, plan.room.z[0]]), HIGH: v3([plan.room.x[1], set.lid ?? plan.room.top - 1.2, plan.room.z[1]]), OUTWARD: 'vec2(' + out.map(f).join(', ') + ')', SIDEWAYS: 'vec2(' + [Math.abs(out[1]), Math.abs(out[0])].map(f).join(', ') + ')', HEARTH: String(set.fire[3] > 0), ...Object.fromEntries(Object.entries(set.pictures?.inks ?? {}).map(([k, css]) => [k, v3(c(css).toArray())])), ...set.pictures?.words, TRODDEN: 'vec2(' + (set.trodden ?? [32, 43.6]).map(f).join(', ') + ')', DADO_BRICK: v3(c(day ? '#9a5638' : '#7a4a48').toArray()), DADO: v3(c(...set.dado).toArray()), BAND: v3(c(...set.band).toArray()), PATINA: v3(c(day ? '#4f7560' : '#3f7c78').toArray()), TUB: 'vec2(' + f(set.tub[0]) + ', ' + f(set.tub[1]) + ')', RELIEF: f(1.0), SHOWN: f(set.shown ?? 1), DEEPER: f(set.deeper ?? 0.35) };
+  const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: Object.entries(fill).reduce((t, [k, v]) => t.replaceAll(new RegExp('\\b' + k + '\\b', 'g'), String(v)), FRAGMENT.replace('/* PICTURES */', () => set.pictures?.head ?? '').replace('/* KINDS */', () => set.pictures?.kinds ?? '')) });
   m.name = 'interior';
-  return { material: m, uniforms };
+  // What came in its file: the light map, and how bright each of its three is where it is brightest.
+  const lit = ({ map, top }) => { uniforms.uMap.value = map; uniforms.uTop.value.set(...top.map((v, i) => v * set.gain[i])); };
+  return { material: m, uniforms, lit };
 }
