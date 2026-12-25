@@ -36,6 +36,17 @@ const nobody = (figure) => ({ kind: 'nobody', figure });
 const person = (id, x, z, yaw, pose, day, night) => ({ id, at: [x, z], faces: spot([x, z, yaw], 0, 1), pose, verb: 'ask', keeper: null, ...who(day, night) });
 const kept = (id, x, z, yaw, day, night) => ({ id, at: [x, z], faces: spot([x, z, yaw], 0, 1), pose: 'stand', verb: 'none', keeper: null, day, night });      // asked nothing: it lives here
 
+// What is in the wall's arches and at its foot: world-models/town/polish/west/wall.py has the same (SPRINGS, SHRINES, WHEELS, SEATS, arch_u()).
+const RUN = { w: (u) => [-62.2, u, 90], n: (u) => [u, -33.2, 0], s: (u) => [u, 151.2, 180] };
+const arch = { w: (i) => 152 - (i + 0.5) * 6.2, n: (i) => -63 + ((i + 0.5) * 122) / 19, s: (i) => -63 + ((i + 0.5) * 53.4) / 8 };
+const inArch = (id, half, list, bulk) => list.map(([run, i, along = 0]) => box(id, RUN[run](arch[run](i) + along), 0, half[1], half, { bulk }));
+const FOOT = [
+  ...inArch('spring', [1.0, 0.5], [['w', 16], ['n', 6]], 0.8), ...inArch('wall-shrine', [0.62, 0.17], [['w', 9], ['w', 24], ['n', 3], ['s', 4]], 2),
+  ...inArch('wall-seat', [1.05, 0.22], [['w', 12], ['w', 20], ['n', 2], ['s', 3], ['w', 4]], 0.45), ...inArch('wheel', [0.52, 0.2], [['w', 8, 1.2], ['n', 2, 2.2], ['w', 22, -0.5]], 1),
+];
+// By each tower's door, in its own measure (wall.py tower()): a bench by the first and the third, a cask by the others.
+const POSTED = [[-62.2, 17, 90], [-62.2, 84, 90], [-30, -33.2, 0], [-51.5, 151.2, 180]].map((place, k) => (k % 2 ? { id: 'cask', at: spot(place, 1.55, 3.72), r: 0.33 } : box('tower-seat', place, 1.52, 3.6, [0.72, 0.21])));
+
 export const west = {
   id: 'west',
   name: 'Along the wall',
@@ -47,6 +58,8 @@ export const west = {
     { id: 'town-wall', at: [-2.4, -34], half: [61.4, 0.9] },
     { id: 'town-wall', at: [-36.4, 152], half: [26.8, 0.9] },
     ...towers.map(({ at, half }) => ({ id: 'wall-tower', at, half: [half[0] + 0.1, half[1] + 0.1] })),
+    ...FOOT, ...POSTED,
+    box('shed-bench', [-47, 2.5, 15], -1.86, 2.36, [0.64, 0.2]), { id: 'pail', at: spot([-47, 2.5, 15], -0.98, 2.46), r: 0.18 },
     ...WALK.stairs.map(([x, z]) => ({ id: 'wall-stair', at: [x + top / 2, z], half: [top / 2 + 0.03, WALK.wide / 2 + 0.03] })),
     { id: 'fence', at: FOLD, arc: { r: 8.6, from: 98.2, to: 441.8, half: 0.13 }, bulk: 1.1 },
     { id: 'hurdle', from: [-38.4, 12.8], to: [-36.07, 12.22], r: 0.06 },
@@ -152,5 +165,5 @@ export const west = {
     packing: 'r-vs-python-package-management',                       // crates in squares beside a bundle: two ways to pack
     lookout: 'traffic-flow-python-sql',                              // counts who comes along the road
   },
-  lamps: { cresset: 1.4, 'wall-lamp': 2.6, 'wall-tower': 2.2, crane: 3.2, scaffold: 3.6, lodge: 2.2, 'lodge-day': 9, brazier: 0.9, 'works-board': 1.3, 'kit-cart': 0.6, drying: 1.1, well: 1.6, 'hay-barn': 2.4, fold: 4.0, 'kitchen-bed': 1.8, vineyard: 3.0, harvest: 2.4, 'west-small': 2.4, 'crook-light': 1.1 },
+  lamps: { cresset: 1.4, 'wall-lamp': 2.6, 'tower-own': 2.2, 'post-day': 8, 'wall-stair': 2, 'wall-dress': 1.8, 'drum-dress': 1.7, crane: 3.2, scaffold: 3.6, lodge: 2.2, 'lodge-day': 9, brazier: 0.9, 'works-board': 1.3, 'kit-cart': 0.6, drying: 1.1, well: 1.6, 'hay-barn': 2.4, fold: 4.0, 'kitchen-bed': 1.8, 'kitchen-bed-0': 1.8, 'back-wall': 2, vineyard: 3.0, harvest: 2.4, 'west-small': 2.4, 'crook-light': 1.1 },
 };

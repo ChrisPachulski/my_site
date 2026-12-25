@@ -804,7 +804,7 @@ models are. `village.settled()` resolves once all are in. A piece in the forecou
 `<group>@<id>`: it takes that district's light once it is in. Each district has its own shadow map, lamps and lamp grid; the pool lights stay on
 the forecourt, so a district's lamps are drawn by the shader alone.
 
-**The west, along the wall.** Four parts, all in `districts/west.js` and `world-models/town/districts/west.py`; `west_things.py` beside it makes the things,
+**The west, along the wall.** Four parts, all in `districts/west.js` and `world-models/town/districts/west.py`; `world-models/town/polish/west/` makes the things,
 `west_cast.py` whoever is there:
 
 - the fold: its keeper, seven ewes and two dachshund pups; after hours a goat, hatchlings in nests of twigs, one on the bales by the way in, and a nest of eggs where the pups' basket is by day.

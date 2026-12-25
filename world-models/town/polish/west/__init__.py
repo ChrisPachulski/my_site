@@ -5,9 +5,14 @@
 # install() sets the ones that layout.py asks the boards' generators for over theirs. districts/west.py calls it, and only in the west's own
 # build (export_site.py --district west), so the other districts and the piazza keep what they had.
 #
-# TOWN_WEST names the things of districts/west.py's own() to build, comma-separated, for a quick look at a few; unset, all of them.
+# TOWN_WEST names the things of districts/west.py's own() to build, comma-separated, for a quick look at a few; unset, all of them. With it, of the
+# plan only the wall and the ground are built, and what TOWN_PLAN names besides (row-west, fold, pine0, ...).
 import importlib
 import os
+
+import flora
+import layout
+import tkit
 
 ONLY = [n for n in os.environ.get('TOWN_WEST', '').split(',') if n]
 
@@ -22,6 +27,12 @@ def of(module):
 
 
 def install():
+    if ONLY:
+        keep, once = {'wall', 'ground', *os.environ.get('TOWN_PLAN', '').split(',')}, layout.once
+        layout.once = lambda key, fn: once(key, fn if key in keep else lambda: tkit.Model(key))
+    for kind in ('stone_pine', 'cypress', 'olive'):
+        grow = getattr(flora, kind)
+        setattr(flora, kind, lambda *a, grow=grow, **k: of('thrift').coarse(grow(*a, **k)))
     if wanted('fold'):
         of('fold').install()
     if wanted('wall'):
