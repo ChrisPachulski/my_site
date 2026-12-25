@@ -58,6 +58,7 @@ import parts as parts_                                       # noqa: E402
 import props                                                 # noqa: E402
 import sculpt                                                # noqa: E402
 import tkit                                                  # noqa: E402
+from interiors import hollow                                 # noqa: E402
 
 GROUND = -0.45                                               # the town's ground in the site's frame
 WALLS = ('stone-plaster', 'stone-plaster-ochre', 'stone-plaster-rose', 'stone-dado', 'stone-infill')
@@ -990,6 +991,7 @@ def main(argv):
                 pieces[i] = tuple(p)
         elif model.name in ('stool', 'wisps', 'olive-lanterns') or (model.name.startswith('pigeon') and M[1, 3] < 0.1):
             take(model, M, only)
+    pieces, lamps = hollow.opened(pieces), hollow.lamps_left(lamps)
     heavy = {}
     for name, grp, lay, mat, g, M, _ in pieces:
         heavy[(lay, name, mat)] = heavy.get((lay, name, mat), 0) + g.tris

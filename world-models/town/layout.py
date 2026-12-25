@@ -111,7 +111,7 @@ def town():
     put(once('cart', props.cart), place(-1.2, 0, 118.0, 180))
     for k, z in enumerate(LINES):
         put(once('line%d' % k, lambda: props.line_across(9.6, seed=k, sag=0.55 + 0.1 * (k % 3))), place(0, 6.6 + 0.5 * (k % 2), z, (k * 37) % 13 - 6))
-    for k, (x, z) in enumerate(((-22, 36.5), (22, 36.5), (-22, 77), (22.5, 77.4))):
+    for k, (x, z) in enumerate(((-22, 36.5), (22, 36.5), (-22, 75.4), (22.5, 77.4))):
         put(once('brazier', props.torch), place(x, 0, z))
     for k, (x, z, yaw) in enumerate(((-7.5, 55, 90), (7.5, 55, 270), (0, 47.3, 0), (0, 62.7, 180))):
         put(once('bench', props.bench), place(x, 0, z, yaw))

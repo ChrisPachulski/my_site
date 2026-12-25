@@ -48,6 +48,7 @@ It works at the boards' level of detail, leaves out what nobody in the piazza ca
 | `sculpt.py` | What those are sculpted with: solids as distance fields, blended and carved, then skinned (`mould()`) with normals from the solid itself. The lion's mask and the olive's bole are made with it too. |
 | `flora.py` | The trees. See below. |
 | `detail.py` | What use and time have put on the forecourt: shop goods, climbers, strings of lamps, the porch's carving, the lion's mask on each face of the basin (`lion()`), weeds, and the twigs and grass under the trees. |
+| `interiors/` | The rooms that are walked into, each a `.room` file of its own with its light baked in, by `node scripts/build-interior.mjs <id>`. `hollow.py` there opens the building up as the town is built. Its `README.md` is the recipe, `BUILDINGS.md` the list of what else could have one. |
 | `detail_maps.py` | `src/world/village/detail.webp`: six small tiling maps from CC0 scans. |
 | `polish/` | The forecourt's own makers. See below. |
 

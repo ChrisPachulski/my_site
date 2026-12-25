@@ -85,7 +85,7 @@ export const PROPS = [
   { id: 'loaves', at: [22.8, 69.2], half: [0.6, 0.95] },
   { id: 'bench', at: [-7.5, 55], half: [0.25, 0.92] },
   { id: 'bench', at: [7.5, 55], half: [0.25, 0.92] },
-  ...[[-22, 36.5], [22, 36.5], [-22, 77], [22.5, 77.4]].map((at) => ({ id: 'brazier', at, r: 0.36 })),
+  ...[[-22, 36.5], [22, 36.5], [-22, 75.4], [22.5, 77.4]].map((at) => ({ id: 'brazier', at, r: 0.36 })),      // the third stood in a column of the library's porch: it is out in front of the porch's step
   ...[[-25.6, 69.2], [-25.6, 63.03], [-25.6, 56.86], [-25.6, 50.69], [-25.6, 44.52], [-25.6, 38.35], [25.8, 65], [-25.4, 79]].map((at) => ({ id: 'amphora', at, r: 0.5 })),
   ...[[-13, 80], [-19, 80], [26, 39.5], [26, 53], [-26, 39]].map((at) => ({ id: 'pot', at, r: 0.4 })),
   // The library's porch and the shrine's: columns, a rack, the altar, the cheeks of the steps, and the podium's edges, 1.7 m up.
@@ -100,7 +100,7 @@ export const PROPS = [
   ]),
   // By Office hours the awnings' poles.
   ...[0, 1, 2, 3, 4, 5].flatMap((i) => [-2.753, 2.753].map((d) => ({ id: 'awning-pole', at: [-24.33, 74.7 - 6.1667 * (i + 0.5) + d], r: 0.09, only: 'day' }))),
-  ...[65.73, 69.6].map((z) => ({ id: 'awning-pole', at: [24.33, z], r: 0.09, only: 'day' })),
+  { id: 'awning-pole', at: [24.33, 69.6], r: 0.09, only: 'day' },      // the bakery's awning has one: where the other would stand is the oven's dome, and that corner hangs from the wall
   { id: 'firewood', at: [23.9, 68.6], half: [0.35, 0.25] },
   ...[-1, 1].map((s) => ({ id: 'porch-niche', at: [7.65 * s, 19.35], r: 0.35 })),
   // Beside the ways out of it, and round the porch.
@@ -187,7 +187,7 @@ export const THINGS = [
   { id: 'cart', at: [3.3, 84.0], half: [0.85, 1.6], y: [0, 1.5], reach: 9 },
   ...several('brazier', 'brazier', { half: [0.4, 0.4], y: [0, 1.8], sign: { top: 2.15 } }),
   ...several('amphora', 'amphora', { half: [0.5, 0.5], y: [0, 0.95] }),
-  ...[[-26.05, 46.9], [-26.05, 65.5], [26.05, 46.6], [26.05, 61], [26.05, 74.6]].map((at, i) => ({ id: 'shop-sign-' + (i + 1), kind: 'shop-sign', at, half: [0.4, 0.25], y: [2.65, 3.45], reach: 8 })),
+  ...[[-26.05, 50.9], [-26.05, 63.6], [26.05, 41.65], [26.05, 56.15], [26.05, 74.6]].map((at, i) => ({ id: 'shop-sign-' + (i + 1), kind: 'shop-sign', at, half: [0.4, 0.25], y: [2.65, 3.45], reach: 8 })),
   ...[-1, 1].map((s, i) => ({ id: 'cypress-' + (i + 1), kind: 'cypress', at: [28.4 * s, 32.2], half: [0.8, 0.8], y: [0, 5], reach: 9, sign: { top: 1.3, side: 3.4 } })),
   { id: 'fork', at: [0, 43.6], half: [0.6, 0.6], y: [-0.05, 0.1] },
   // On the Workshop's roof: the eagle on the pediment's peak, and after hours the dragon behind it. past: asked from
