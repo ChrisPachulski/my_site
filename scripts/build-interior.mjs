@@ -41,7 +41,7 @@ if (id && !args.includes('--check')) {
   const both = modes.length ? modes : ['day', 'night'];
   if (!args.includes('--pack')) {
     for (const mode of both) {                                      // one after the other: they bake on the one card
-      const [code, text] = await run(blender, ['--background', '--factory-startup', '--python-exit-code', '1', '--python-expr', 'import sys; sys.dont_write_bytecode = True', '--python', path.join(FROM, id + '.py'), '--', mode, WORK], args.includes('--quick') ? { ROOM_MAP: '512', ROOM_SAMPLES: '24' } : {});
+      const [code, text] = await run(blender, ['--background', '--factory-startup', '--python-exit-code', '1', '--python-expr', 'import sys; sys.dont_write_bytecode = True', '--python', path.join(FROM, id + '.py'), '--', mode, WORK], args.includes('--quick') ? { ROOM_MAP: '512', ROOM_SAMPLES: '24', ROOM_EYES: '14' } : {});
       const lines = text.split('\n').filter(Boolean);
       if (code || !lines.some((l) => l.startsWith('WROTE '))) { failed += 1; console.log('FAILED: ' + id + ' ' + mode + ': Blender exited ' + code + '\n' + lines.slice(-14).map((l) => '  ' + l).join('\n')); } else console.log(lines.filter((l) => /^(ROOM|BAKED|WROTE|NOTE)/.test(l)).join('\n'));
     }

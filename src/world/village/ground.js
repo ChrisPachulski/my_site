@@ -62,7 +62,12 @@ const boxOf = (s) => (s.ramp ? [Math.min(s.ramp[0][0], s.ramp[1][0]) - s.wide, M
   : [s.at[0] - (s.ring?.[1] ?? s.half[0]), s.at[0] + (s.ring?.[1] ?? s.half[0]), s.at[1] - (s.ring?.[1] ?? s.half[1]), s.at[1] + (s.ring?.[1] ?? s.half[1])]);
 const keyOf = (x, z) => Math.floor(x / TILE) * 4096 + Math.floor(z / TILE);
 const LAID = new Map();                                 // tile -> the surfaces that reach it
-for (const s of [...SURFACES, ...DISTRICTS.flatMap((d) => d.surfaces)]) {
+const RAISED = INTERIORS.filter((it) => it.floor).map(({ floor, door, room: { x, z } }) => {      // a room whose floor is over the open ground: as far as its wall's outer face
+  const [xs, zs] = door.out[0] ? [[...x, door.front], z] : [x, [...z, door.front]];
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  return { at: [(x0 + x1) / 2, (z0 + z1) / 2], half: [(x1 - x0) / 2, (z1 - z0) / 2], y: floor };
+});
+for (const s of [...SURFACES, ...RAISED, ...DISTRICTS.flatMap((d) => d.surfaces)]) {
   const [x0, x1, z0, z1] = boxOf(s);
   for (let i = Math.floor(x0 / TILE); i <= Math.floor(x1 / TILE); i += 1) for (let j = Math.floor(z0 / TILE); j <= Math.floor(z1 / TILE); j += 1) {
     const k = i * 4096 + j;

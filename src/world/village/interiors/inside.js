@@ -1,5 +1,5 @@
 // The inside of a building, fetched (with this file) when a visitor comes near its door (index.js): its .room file read, its things drawn, what is in its air, and
-// what its own file (smithy.js) makes of it.
+// what its own file (smithy.js, shrine.js) makes of it.
 //
 //   openRoom(ctx, o)      o: { plan, mode, maps, state } -> { group, update(t, dt, v), press(id), verb(id), says(id), dispose() } or throws
 //                         verb: 'work' while F works the thing, 'read' once it opens its post
@@ -16,6 +16,8 @@ const ROOMS = {
   smithy: () => import('./smithy.js'),
   tavern: () => import('./tavern.js'),
   assay: () => import('./assay.js'),
+  shrine: () => import('./shrine.js'),
+  'counting-house': () => import('./counting-house.js'),
 };
 
 async function bytesOf(path) {
@@ -142,7 +144,8 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
   const coming = read(THREE, 'world/village/interiors/' + plan.id + '-' + mode + '.room');
   coming.catch(() => {});                                              // it is waited for below; till then a failure is nobody's
   const { make, LOOK } = await ROOMS[plan.id]();
-  const set = { ...LOOK[mode], ground: GROUND };
+  const ground = GROUND + (plan.floor ?? 0);                           // the room's own floor: its heights are over that
+  const set = { ...LOOK[mode], ground };
   const { material, uniforms, lit } = lookOf(ctx, { mode, plan, maps, set });
   const sample = new THREE.BufferGeometry();                           // a corner of each kind that a room's have, laid out as they are
   for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['aOwn', 4], ['aLight', 3]]) sample.setAttribute(name, new THREE.BufferAttribute(new Float32Array(size * 3), size));
@@ -160,23 +163,25 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
   for (const [name, { geometry, pivot }] of Object.entries(got.meshes)) {
     const m = new THREE.Mesh(geometry, material);
     m.name = 'inside-' + name;
-    m.position.set(pivot[0], pivot[1] + GROUND, pivot[2]);
+    m.position.set(pivot[0], pivot[1] + ground, pivot[2]);
     m.renderOrder = -10.9;
     parts[name] = m;
     group.add(m);
   }
   const room = make(ctx, { plan, mode, set, parts, uniforms, group, spots: got.spots, state });
   // A leaf of the door as the town's file has it, in the room's paints and lit as it lies when open: by the fire across the room, and a little by the door.
-  const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': 'bronze' };
-  // turned: how far round it stands open; hinge: where it turns; along: the axis its front runs along, 0 or 2.
-  function leaf(top, k, turned, hinge, along) {
+  const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': plan.door.leaf ?? 'bronze', 'stone-gold': 'bronze' };
+  // turned: how far round it stands open, and which way; hinge: where it turns.
+  function leaf(top, k, turned, hinge) {
     const [P, N, U, O, L, I] = [[], [], [], [], [], []];
     const v = new THREE.Vector3();
     const n = new THREE.Vector3();
     const at = new THREE.Vector3();
     const turn = new THREE.Matrix4().makeRotationY(turned);
     const lamp = set.leaf ?? 1;                                        // how strong the room's first light is, beside the smithy's fire
-    const fire = new THREE.Vector3(...set.sources[0].at).add(new THREE.Vector3(0, GROUND, 0));
+    const fire = new THREE.Vector3(...set.sources[0].at).add(new THREE.Vector3(0, ground, 0));
+    const [along, off] = plan.door.out[0] ? ['z', 'x'] : ['x', 'z'];     // along the front, and through it
+    const from0 = along === 'z' ? hinge[2] : hinge[0];
     top.updateMatrixWorld(true);
     top.traverse((o) => {
       if (!o.isMesh) return;
@@ -186,15 +191,11 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
       for (let i = 0; i < position.count; i += 1) {
         v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
         n.fromBufferAttribute(normal, i).transformDirection(o.matrixWorld);
-        if (o.userData.paint === 'stone-iron') {                       // flat plates: a slope from corner to corner would show as wear
-          const c = Math.abs(n.x) > 0.6 ? 0 : Math.abs(n.z) > 0.6 ? 2 : -1;
-          if (c >= 0) n.set(c ? 0 : Math.sign(n.x), 0, c ? Math.sign(n.z) : 0);
-        }
+        if (o.userData.paint === 'stone-iron' || o.userData.paint === 'stone-gold') v[off] += plan.door.out[off === 'x' ? 0 : 1] * 0.007;      // straps and plates lie millimetres off the boards, which is less than the file's step
         P.push(v.x, v.y, v.z);
         N.push(n.x, n.y, n.z);
-        const off = Math.abs(v.getComponent(along) - hinge[along]);
-        U.push(1 + v.y - GROUND, 1 + off + 0.4 * Math.abs(v.getComponent(2 - along)));
-        const board = Math.floor(off / 0.23);
+        U.push(1 + v.y - ground, 1 + Math.abs(v[along] - from0) + 0.4 * Math.abs(v[off]));
+        const board = Math.floor(Math.abs(v[along] - from0) / 0.23);
         O.push(id, 0.2 + 0.6 * ((board * 0.381) % 1), 0, 0);
         at.set(v.x - hinge[0], 0, v.z - hinge[2]).applyMatrix4(turn);
         at.set(at.x + hinge[0], v.y, at.z + hinge[2]);
@@ -204,8 +205,21 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
         const shade = 0.35 + 0.65 * (color ? color.getX(i) : 1);
         L.push(Math.min(1, Math.sqrt(((Math.max(0, n.dot(to)) / Math.sqrt(d2) + 0.12) * shade * 1.9 * lamp) / d2)), 0.12 * lamp, 0.20 * shade);
       }
+      // A large flat face looks one way all over: its corners' ways lean toward its bevels, and across half a metre of plate that reads as a worn edge.
       const index = o.geometry.index.array;
-      for (let i = 0; i < index.length; i += 1) I.push(from + index[i]);
+      const spot = (k) => new THREE.Vector3(P[(from + k) * 3], P[(from + k) * 3 + 1], P[(from + k) * 3 + 2]);
+      for (let i = 0; i < index.length; i += 3) {
+        const three = [index[i], index[i + 1], index[i + 2]];
+        const [a, b, c] = three.map(spot);
+        const flat = b.clone().sub(a).cross(c.clone().sub(a));
+        if (flat.length() < 0.004) { I.push(...three.map((k) => from + k)); continue; }
+        flat.normalize();
+        for (const k of three) {
+          const j = from + k;
+          I.push(P.length / 3);
+          P.push(...P.slice(j * 3, j * 3 + 3)); N.push(flat.x, flat.y, flat.z); U.push(...U.slice(j * 2, j * 2 + 2)); O.push(...O.slice(j * 4, j * 4 + 4)); L.push(...L.slice(j * 3, j * 3 + 3));
+        }
+      }
     });
     const g = new THREE.BufferGeometry();
     for (const [name, list, size] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['aOwn', O, 4], ['aLight', L, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));

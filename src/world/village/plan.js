@@ -79,8 +79,8 @@ export const PROPS = [
   { id: 'bellows', at: [25.8, 50.8], half: [0.7, 0.75] },
   { id: 'anvil', at: [23.8, 48.9], r: 0.4 },
   { id: 'trough', at: [24.1, 46.75], half: [0.35, 0.5] },
-  { id: 'counting-table', at: [24.2, 58.1], half: [0.5, 1] },
-  { id: 'strongbox', at: [24.2, 59.8], r: 0.8 },
+  { id: 'counting-table', at: [24.2, 53.4], half: [0.5, 1] },
+  { id: 'strongbox', at: [24.2, 55.1], r: 0.8 },
   { id: 'oven', at: [24.7, 66.6], half: [1.6, 1.6] },
   { id: 'loaves', at: [22.8, 69.2], half: [0.6, 0.95] },
   { id: 'bench', at: [-7.5, 55], half: [0.25, 0.92] },
@@ -153,8 +153,8 @@ export const CAST = [
   { id: 'watcher', at: [-22.2, 47.4], faces: [-23.6, 47.4], pose: 'stand', verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
   { id: 'smith', at: [23.7, 48.1], faces: [23.7, 49.1], pose: 'strike', verb: 'ask', keeper: 'recask', ...who('caster', 'badger-smith') },
   { id: 'apprentice', at: [25.2, 51.5], faces: [25.2, 50.5], pose: 'hold', verb: 'ask', keeper: 'recask', ...who('caster-boy', 'bellows-mouse') },
-  { id: 'banker', at: [24.95, 58], faces: [23.9, 58], pose: 'sit', verb: 'ask', keeper: 'mortgage-ops', ...who('changer', 'raccoon-banker') },
-  { id: 'client', at: [22.9, 58.4], faces: [23.9, 58.4], pose: 'point', verb: 'ask', keeper: 'mortgage-ops', ...who('client-d', 'client-n') },
+  { id: 'banker', at: [24.95, 53.3], faces: [23.9, 53.3], pose: 'sit', verb: 'ask', keeper: 'mortgage-ops', ...who('changer', 'raccoon-banker') },
+  { id: 'client', at: [22.9, 53.7], faces: [23.9, 53.7], pose: 'point', verb: 'ask', keeper: 'mortgage-ops', ...who('client-d', 'client-n') },
 ];
 
 export const KEEPER_VERB = { ask: 'Ask', call: 'Call' };
@@ -169,7 +169,7 @@ export const THINGS = [
   { id: 'tavern-table', at: [-23.6, 47.4], half: [0.45, 0.75], y: [0.6, 1.0] },
   { id: 'spare-table', at: [-23.9, 60.5], half: [0.85, 1.1], y: [0, 1.0] },
   { id: 'forge', at: [25.6, 48.6], half: [0.75, 1.1], y: [0.4, 3.1] },
-  { id: 'hoard', at: [24.2, 59.75], half: [0.65, 0.7], y: [0, 1.2], night: { y: [0, 1.6], sign: { top: 1.65 } } },                // a drake sleeps on it after hours
+  { id: 'hoard', at: [24.2, 55.05], half: [0.65, 0.7], y: [0, 1.2], night: { y: [0, 1.6], sign: { top: 1.65 } } },                // a drake sleeps on it after hours
   { id: 'oven', at: [24.6, 66.6], half: [1.4, 1.5], y: [0, 2.4] },
   { id: 'loaves', at: [22.8, 69.2], half: [0.6, 0.95], y: [0.5, 1.1] },
   { id: 'library', at: [-16, 80.6], half: [1.4, 0.3], y: [0.3, 3.4], foot: GROUND, reach: 10 },

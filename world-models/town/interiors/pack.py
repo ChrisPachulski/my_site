@@ -12,15 +12,14 @@ import sys
 import numpy as np
 from PIL import Image, ImageFilter
 
-from paints import IDS
 
 # GRAIN: metres a corner may move. TOP: the share of the light map's spots that is under white. FINE: the paints whose pattern lies one
-# way, or draws a picture; the rest take theirs from where they are.
+# way, or draws a picture, by name in paints.py; the rest take theirs from where they are.
 # LIKE: two corners of one spot that look this much the same way are one. DIM: how coarse a corner's light is, of 255.
 GRAIN = 0.0018
 TOP = 99.7
 QUALITY = 64
-FINE = [IDS[n] for n in ('brick', 'plaster', 'flag', 'stone', 'oak', 'oakdark', 'boards', 'lacquer', 'card', 'back')]
+FINE = ['brick', 'plaster', 'flag', 'stone', 'oak', 'oakdark', 'boards', 'lacquer', 'card', 'back', 'walnut', 'walnutdark', 'deal']
 LIKE = 0.97
 DIM = 9
 
@@ -149,10 +148,10 @@ def pack(folder: str, out: str, name: str) -> None:
         grid = max(1, int(np.ceil(size / GRAIN)))
         q = np.round((pos - lo) / size * grid).astype(np.int64)
         mapped = mat[:, 2] == 1
-        fine = np.isin(mat[:, 0], FINE)[:, None]
+        fine = np.isin(mat[:, 0], [meta['paints'].index(p) for p in FINE])[:, None]
         t = np.where(mapped[:, None], np.round(np.clip(uv, 0, 1) * 4095), np.where(fine, np.round(uv * 256) * 4, 0)).astype(np.int64)
         own = np.concatenate([q, t, mat[:, :2].astype(np.int64)], axis=1)
-        m = welded(own, nor, np.isin(mat[:, 0], FINE))
+        m = welded(own, nor, fine[:, 0])
         k = np.concatenate([q, m, t, mat.astype(np.int64)], axis=1)
         _, first, inv = np.unique(k, axis=0, return_index=True, return_inverse=True)
         inv = inv.ravel()
@@ -180,7 +179,7 @@ def pack(folder: str, out: str, name: str) -> None:
     strip = np.concatenate([np.flipud(s) for s in np.split(strip, 3)])
     pic = io.BytesIO()
     Image.fromarray(strip).filter(ImageFilter.GaussianBlur(0.6)).convert('RGB').save(pic, 'WEBP', quality=QUALITY, method=6)
-    head = json.dumps(dict(meshes=meshes, top=[float(v) for v in top], map=[len(pic.getvalue()), maps.shape[1]], pivots=meta['pivots'], spots=meta['spots'], paints=meta.get('paints')), separators=(',', ':')).encode()
+    head = json.dumps(dict(paints=meta['paints'], meshes=meshes, top=[float(v) for v in top], map=[len(pic.getvalue()), maps.shape[1]], pivots=meta['pivots'], spots=meta['spots']), separators=(',', ':')).encode()
     head += b' ' * (-len(head) % 4)
     whole = struct.pack('<4sI', b'ROOM', len(head)) + head + b''.join(blobs) + pic.getvalue()
     packed = gzip.compress(whole, 9, mtime=0)

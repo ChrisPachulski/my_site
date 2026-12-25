@@ -31,6 +31,7 @@ CHANNELS = 3
 LEVEL = ('brick', 'plaster', 'flag')                          # laid in courses, whatever way they stand
 MAP = int(os.environ.get('ROOM_MAP', 1024))
 SAMPLES = int(os.environ.get('ROOM_SAMPLES', 256))
+EYES = int(os.environ.get('ROOM_EYES', 70))                    # from how many places a face is looked for before it is left out
 TO_BLENDER = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=float)
 
 
@@ -194,8 +195,8 @@ class Room:
             F /= np.maximum(np.linalg.norm(F, axis=1), 1e-12)[:, None]
             for i in range(len(A)):
                 mid = A[i].mean(axis=0)
-                some = [mid] + [mid * 0.25 + c * 0.75 for c in A[i]]
-                found = False
+                some = [mid] + ([mid * 0.25 + c * 0.75 for c in A[i]] if EYES > 20 else [])
+                found, facing = False, ()
                 for s in some:
                     to = E - s
                     far = np.linalg.norm(to, axis=1)
@@ -204,16 +205,31 @@ class Room:
                         break
                     facing = np.concatenate([[last] if last in facing[:1] else [], facing]).astype(int)
                     at = Vector(s + F[i] * 0.0015)
-                    for j in facing[:70]:
+                    for j in facing[:EYES]:
                         way = eyes[j] - at
                         if tree.ray_cast(at, way.normalized(), way.length)[0] is None:
                             found, last = True, j
                             break
                     if found:
                         break
-                p['keep'][i] = found
+                p['keep'][i] = found or (len(facing) > 0 and np.linalg.norm(np.cross(A[i][1] - A[i][0], A[i][2] - A[i][0])) > 0.03)      # of a large face a strip may show that no sample lies on
+            self.halves(p, A, F)
             now += int(p['keep'].sum())
         print('NOTE %d of %d triangles are seen from %d places, %.0f s' % (now, was, len(eyes), time.time() - self.began), flush=True)
+
+    @staticmethod
+    def halves(p, A, F):
+        """The other half of a flat face one half of which is seen: left out, it is a black tooth in the piece's edge."""
+        keep = p['keep']
+        spots = np.round(A, 4)
+        long = np.linalg.norm(A - np.roll(A, 1, axis=1), axis=2).max(axis=1)
+        at = {}
+        for i in range(len(A)):
+            c = [tuple(v) for v in spots[i]]
+            for a, b in ((0, 1), (1, 2), (2, 0)):
+                at.setdefault(frozenset((c[a], c[b])), []).append(i)
+        more = [i for both in at.values() if len(both) == 2 for i, j in (both, both[::-1]) if keep[j] and not keep[i] and long[i] > 0.03 and F[i] @ F[j] > 0.9995]
+        keep[more] = True
 
     # -- the bake
 
