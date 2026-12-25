@@ -53,5 +53,6 @@ export const PAINTS = {
   hide: ['#6d6a3c', '#5f7a44', 0.42, 'plain'],
   touch: ['#3c4148', '#23262e', 0.22, 'plain'],
   phial: ['#ffffff', '#ffffff', 0.08, 'gem', { lit: 0.20 }],
+  wine: ['#7a1522', '#8c1a30', 0.06, 'water', { lit: 0.22 }],
   streak: ['#e0ab4a', '#e6b050', 0.42, 'plain', { metal: 0.25 }],
 };

@@ -5,7 +5,7 @@
 //   cup       behind the far screen the cup is poured again by somebody who has not seen the first; then the screen's blind goes up on the two of them
 //   ledger    its pages go over to the last, where a seal is still to be set. From then on it opens the post
 //   furnace   its door goes up on the muffle, and the heat comes out into the room; again, and it comes down
-import { shaft, sparks, steam } from './air.js';
+import { halos, shaft, sparks, steam } from './air.js';
 import { pictures } from './pictures.js';
 
 const DRUM = [-30.95, 70.85];
@@ -42,10 +42,11 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   const pour = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0032, 1, 9, 6, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: ctx.rig.color('#ffb04a', 1.5) }));
   pour.visible = false;
   pour.renderOrder = -10.8;
-  const air = [smoke, glint, beam];
+  const flames = Array.from({ length: TEN }, (_, k) => parts['flame' + k]);
+  const round = halos(ctx, flames.map((m) => m.position.clone().add(new THREE.Vector3(0, 0.02, -0.045))), { size: 0.23, strength: day ? 1.7 : 2.0 });
+  const air = [smoke, glint, beam, round];
   group.add(...air.map((a) => a.mesh), pour);
 
-  const flames = Array.from({ length: TEN }, (_, k) => parts['flame' + k]);
   const { wheel, crucible, poured, blind, page, hatch } = parts;
   const homeHatch = hatch.position.clone();
   const done = (state.done ??= {});
@@ -53,6 +54,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   state.open ??= false;
   state.shown ??= false;
   const [at, mouth, heat] = [up3(spots.wheel), up3(spots.mouth), up3(spots.heat)];
+  const before = heat.clone().add(new THREE.Vector3(0, 0.30, 0.55));      // its light stands off from the mouth, or the stone at it burns out
   const [foot, rim] = spots.fill;
   const over = new THREE.Vector3(...spots.hinge);                       // what the page turns about
   const tipAxis = new THREE.Vector3(-1, 0, 0);
@@ -72,6 +74,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     now.spin += ((live && t < EACH * (fails ? FAILS : TEN) ? 1 : 0) - now.spin) * Math.min(1, dt * 2.4);
     wheel.rotation.z -= now.spin * dt * 1.9;
     now.lit = lit;
+    round.uniforms.uLit.value = lit;
     flames.forEach((m, k) => {
       m.visible = k < lit;
       m.scale.set(1, 1 + 0.12 * Math.sin(clock * 9 + k * 2.1), 1);
@@ -148,9 +151,9 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
       glow.y = 1 + 0.06 * Math.sin(time * 6.7 + 2) * Math.sin(time * 2.3) + 0.25 * open;
       // One light goes to whichever of them wants it most.
       const flick = 1 + 0.08 * Math.sin(time * 13) * Math.sin(time * 5.1);
-      const wants = [[at, (now.lit / TEN) * 0.95], [mouth, hot * 0.30], [heat, open * 0.50]].sort((p, q) => q[1] - p[1])[0];
+      const wants = [[at, (now.lit / TEN) * 0.95], [mouth, hot * 0.30], [before, open * 0.42]].sort((p, q) => q[1] - p[1])[0];
       uniforms.uExtra.value.set(wants[0].x, wants[0].y, wants[0].z, wants[1] * flick);
-      uniforms.uHot.value = 0.44 + 0.12 * open;
+      uniforms.uHot.value = 0.38 + 0.24 * open;
     },
   };
 }

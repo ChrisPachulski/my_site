@@ -186,6 +186,10 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
       for (let i = 0; i < position.count; i += 1) {
         v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
         n.fromBufferAttribute(normal, i).transformDirection(o.matrixWorld);
+        if (o.userData.paint === 'stone-iron') {                       // flat plates: a slope from corner to corner would show as wear
+          const c = Math.abs(n.x) > 0.6 ? 0 : Math.abs(n.z) > 0.6 ? 2 : -1;
+          if (c >= 0) n.set(c ? 0 : Math.sign(n.x), 0, c ? Math.sign(n.z) : 0);
+        }
         P.push(v.x, v.y, v.z);
         N.push(n.x, n.y, n.z);
         const off = Math.abs(v.getComponent(along) - hinge[along]);

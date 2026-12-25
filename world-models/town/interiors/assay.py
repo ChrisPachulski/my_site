@@ -143,6 +143,20 @@ def screen(k):
         room.pivot('blind', (CX, y1, CZ))
 
 
+def over_stool(k):
+    """A cloak let fall across a round seat: flat on it, over its rim all the way round, and down in folds that open as they fall."""
+    rows = [(0.010, 0.4965), (0.090, 0.4960), (0.160, 0.4955), (0.186, 0.4900), (0.194, 0.4700), (0.197, 0.4000), (0.202, 0.3200), (0.208, 0.2350)]
+    turns = np.linspace(-1.15, 1.15, 25)
+    out = []
+    for thick in (0.0, -0.004):
+        for r, y in rows if not out else rows[::-1]:
+            low = max(0.0, (0.47 - y) / 0.235)
+            out.append([((r + thick + 0.016 * low * math.sin(9.5 * a + k)) * math.sin(a), y + thick - 0.055 * low * (0.5 + 0.5 * math.sin(2.1 * a + 2 * k)), (r + thick + 0.016 * low * math.sin(9.5 * a + k)) * math.cos(a)) for a in turns])
+        if thick:
+            break
+    return tkit.loft([list(c) for c in zip(*out)])
+
+
 def judge(k):
     """What is behind each: a stool, a slate for the verdict; by day a cloak left on it, after hours whoever judges."""
     S = at(CX, 0, CZ, SIDES[k]) @ shift(0, 0, RING + 0.52)
@@ -153,7 +167,7 @@ def judge(k):
             room.add('oak', tkit.geo(turned(0.46, 0.025, 12)).xf(shift(0.115 * math.cos(a), 0, 0.115 * math.sin(a)) @ rot('z', 5 * math.cos(a)) @ rot('x', -5 * math.sin(a))), S)
         room.add('oak', tkit.geo(ring(0.112, 0.008, 24, 6)).xf(shift(0, 0.17, 0)), S)
         if DAY:
-            room.add('cloth' if k == 1 else 'felt', tkit.geo(drape(0.30, 0.34, k)).xf(shift(0, 0.492, 0.150)), S)
+            room.add('cloth' if k == 1 else 'felt', over_stool(k), S @ rot('y', 24 if k == 1 else -20))
         else:
             (owl if k == 1 else toad)(S @ shift(0, 0.487, 0) @ rot('y', 180))
         # The slate, hung on the screen's own frame.
@@ -186,12 +200,13 @@ def again(S):
     room.spot('mouth', (P @ np.array([0, 0.17 if DAY else 0.385, 0, 1.0]))[:3])
     # The crucible: two posts, a yoke between them, a pot that tips toward the cup.
     F = S @ shift(0.08, 0.775, 0)
+    high = 0.56 if DAY else 0.74                                # the mould stands taller than the cup
     for z in (-0.135, 0.135):
-        room.add('iron', tube([(0, 0, z), (0, 0.56, z)], 0.0095, 8), F)
+        room.add('iron', tube([(0, 0, z), (0, high, z)], 0.0095, 8), F)
         room.add('iron', lathe([(0, 0), (0.035, 0), (0.030, 0.008), (0, 0.010)], 16), F @ shift(0, 0, z))
-        room.add('bronze', tkit.ball(0.016, (0, 0.572, z), 1), F)
-    room.pivot('crucible', (F @ np.array([0, 0.50, 0, 1.0]))[:3])
-    C = F @ shift(0, 0.50, 0)
+        room.add('bronze', tkit.ball(0.016, (0, high + 0.012, z), 1), F)
+    room.pivot('crucible', (F @ np.array([0, high - 0.06, 0, 1.0]))[:3])
+    C = F @ shift(0, high - 0.06, 0)
     room.add('clay', lathe([(0, -0.105), (0.040, -0.102), (0.060, -0.075), (0.072, -0.010), (0.073, 0.040), (0.066, 0.046), (0.060, 0.038), (0.057, -0.010), (0, -0.018)], 26), C, to='crucible', tone=0.05)
     room.add('clay', tube([(-0.060, 0.034, 0), (-0.086, 0.042, 0), (-0.100, 0.038, 0)], [0.018, 0.013, 0.009], 9), C, to='crucible', tone=0.05)
     room.add('hot', lathe([(0, 0.018), (0.0585, 0.018)], 22), C, to='crucible', ghost=True)
@@ -375,7 +390,7 @@ def furnace():
     room.add('iron', [tkit.geo(band(r, r2, y, y + 0.03, 0.006, 40)).xf(shift(0, 0, -0.02)) for r, r2, y in ((0.200, 0.185, 1.50), (0.156, 0.156, 2.40), (0.156, 0.156, 3.30))], M)
     # Its mouth: an arch of clay, the muffle inside it all aglow, a tray with a cupel and its button of gold.
     room.add('clay', tkit.loft([[(r * math.cos(t), 0.94 + (r + 0.02) * max(0.0, math.sin(t)) * 1.10, z) for r, z in ((0.21, 0.24), (0.255, 0.24), (0.262, 0.54), (0.250, 0.56), (0.215, 0.56), (0.205, 0.54))] for t in np.linspace(0, math.pi, 19)], ring_closed=True), M, tone=0.3)
-    inner = tkit.geo(tkit.loft([[(0.205 * math.cos(t) * k, 0.945 + 0.245 * math.sin(t) * k, z) for t in np.linspace(0, math.pi, 13)] for z, k in ((0.52, 1.0), (0.10, 0.94), (0.0, 0.70))], caps=False, ring_closed=False))
+    inner = tkit.geo(tkit.loft([[(0.205 * math.cos(t) * k, 0.945 + 0.245 * math.sin(t) * k, z) for t in np.linspace(0, math.pi, 13)] for z, k in ((0.50, 0.95), (0.34, 0.95), (0.10, 0.90), (0.0, 0.68))], caps=False, ring_closed=False))
     for g in (inner, tkit.Geo(inner.V, *tkit._flip(inner.L, inner.C))):
         room.add('hot', g, M, ghost=True, tone=0.4)
     room.add('hot', block(-0.19, 0.19, 0.945, 1.13, 0.0, 0.01, bevel=0), M, ghost=True, tone=0.7)
@@ -389,7 +404,7 @@ def furnace():
     room.add('iron', [tkit.geo(tube([(s * 0.13, 0.225, 0.010), (s * 0.05, 0.36, -0.02), (0, 0.44, -0.05)], 0.0045, 6)) for s in (-1, 1)], H, to='hatch', lit_at=(0, 0.3, 0.25))      # the chains it is drawn up by, to a ring on the dome
     room.add('iron', tube([(0, 0, 0), (0, 0.44, -0.10)], 0.0055, 6), M @ shift(0, 1.385, 0.525))
     room.spot('heat', (FX, 1.12, FZ + 0.92))
-    room.point(WALLS, (FX, 1.02, FZ + 0.70), 26 if DAY else 34, 0.10)      # what gets round its door
+    room.point(WALLS, (FX, 1.16, FZ + 1.00), 15 if DAY else 19, 0.12)      # what gets round its door: off from the mouth, or its clay is burnt white
     room.point(WALLS, (FX, 0.20, FZ + 0.42), 7, 0.05)
     # What tends it, leaned on its side, and on the lip.
     room.add('iron', [tkit.geo(tube([(0, 0, 0), (0, 1.25, 0)], 0.009, 8)), tkit.geo(tube([(0, 0, 0), (0.05, -0.02, 0), (0.09, 0.03, 0)], 0.008, 7)), tkit.geo(turn(ring(0.028, 0.006, 16, 6), 'x', 90)).xf(shift(0, 1.28, 0))], at(FX + 0.76, 0.03, FZ + 0.32) @ rot('z', 6))
@@ -486,7 +501,7 @@ def lights():
         room.area(BEAMLIGHT, (X0 - 0.35, mid[0], mid[1]), (CX, 0.9, CZ), b - a, y1 - y0, 60)
         room.area(BEAMLIGHT, (CX, 1.9, CZ), (CX, 1.0, CZ), 0.10, 0.10, 3)
     else:
-        room.point(BEAMLIGHT, (CX, 2.10, CZ), 170, 0.06)
+        room.point(BEAMLIGHT, (CX, 2.10, CZ), 125, 0.06)
         room.point(BEAMLIGHT, (CX, 2.62, CZ), 30, 0.10)
     if DAY:
         room.sun(SKY, (0.68, 0.72, -0.10), 3.2, 1.2)              # what of the day comes in over the threshold

@@ -55,7 +55,7 @@ const KINDS = `
     float path = smoothstep(1.35, 0.2, abs(dot(s, ALONG) - uDoor.y) - 0.25 * noise(s * 0.8)) * smoothstep(4.4, 2.4, uDoor.x - dot(s, OUT)); path = max(path, smoothstep(0.6, 0.0, abs(r - 1.45)));
     col = mix(vec3(0.30, 0.26, 0.21) * (0.7 + 0.6 * grime), t, j); col = mix(col, vec3(0.36, 0.31, 0.25) * (0.62 + 0.5 * grime + 1.4 * ga.r) * (0.80 + 0.20 * j), lost);
     col *= mix(vec3(0.70, 0.66, 0.62), vec3(1.05), clamp(path + 0.9 * (grime - 0.25), 0.0, 1.0)); col *= mix(0.62, 1.0, smoothstep(0.0, 0.30, dw));
-    rough = mix(mix(0.50, 0.24, path), 0.95, lost); rough = mix(0.95, rough + 0.10 * tone, j); coat = (0.55 + 0.35 * path) * j * (1.0 - lost);
+    rough = mix(mix(0.54, 0.36, path), 0.95, lost); rough = mix(0.95, rough + 0.10 * tone, j); coat = (0.26 + 0.24 * path) * j * (1.0 - lost);
     h = (0.0016 * j + 0.0012 * tone + 0.006) * (1.0 - lost) + 0.004 * ga.r; deep = mix(0.80, 1.0, j);
   } else if (kind == ${KIND.fresco}) {                                // painted plaster: a dark foot, panels between slender stems, a frieze of garlands
     float y = p.y; bool side_ = an.x > an.z; float u = s.x - (side_ ? MEDAL.y : MEDAL.x); float pitch = 1.267; float n_ = floor(u / pitch + 0.5); float c = u - n_ * pitch; float to_ = pitch * 0.5 - abs(c);
@@ -83,16 +83,17 @@ const KINDS = `
       t = mix(t, FRESCO4 * (0.7 + 0.7 * noise(s * 60.0)), smoothstep(leafy + px, leafy - 0.004, abs(y - sag)));
       t = mix(t, FRESCO0, smoothstep(0.012 + px, 0.009, length(vec2(mod(u, 0.09) - 0.045, y - sag + 0.012)))); t = mix(t, FRESCO3, smoothstep(0.032 + px, 0.028, length(vec2((abs(v) - 0.5) * pitch * 0.5, y - 3.335))));
     }
-    float gone = fbm(s * 0.75 + 17.0) + 0.17 * smoothstep(0.7, 0.0, y) + 0.004 * (ga.g + gb.b); float off = smoothstep(0.735 + LESS, 0.742 + LESS + px, gone); gone -= LESS;
+    vec2 lay = s + vec2(!side_ && p.z > MEDAL.y ? 5.3 : side_ && p.x > MEDAL.x ? 9.1 : 0.0, 0.0);      // no two walls broke alike
+    float gone = fbm(lay * 0.75 + 17.0) + 0.17 * smoothstep(0.7, 0.0, y) + 0.004 * (ga.g + gb.b); float off = smoothstep(0.735 + LESS, 0.742 + LESS + px, gone); gone -= LESS;
     float crack = smoothstep(0.0035 + px, 0.001, abs(fbm(s * 1.3 + 40.0) - 0.47)) * smoothstep(0.40, 0.62, noise(s * 0.6 + 9.0));
     t *= 1.0 + 0.50 * ga.g + 0.30 * gb.b; t = mix(t, pale * 0.8, (y < 0.98 ? 0.10 : 0.26) * smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g)));       // rubbed thin
     t *= 1.0 - 0.30 * smoothstep(0.45, 0.75, fbm(vec2(s.x * 6.0, s.y * 0.55) + 21.0)) * smoothstep(0.4, 2.6, y);                             // where damp ran down
-    t *= 1.0 - 0.55 * crack; t = mix(t, t * vec3(0.55, 0.48, 0.42), smoothstep(0.50, 0.0, y + 0.25 * grime)); t *= mix(1.0, 0.66, smoothstep(2.9, 3.8, y));
+    t *= 1.0 - 0.36 * crack; t = mix(t, t * vec3(0.55, 0.48, 0.42), smoothstep(0.50, 0.0, y + 0.25 * grime)); t *= mix(1.0, 0.66, smoothstep(2.9, 3.8, y));
     vec2 b = s / vec2(0.30, 0.085); float row = floor(b.y); b.x += 0.5 * mod(row, 2.0) + 0.1 * hash(vec2(row, 1.0)); vec2 bc = fract(b); float bj = smoothstep(0.002, 0.010 + px, min(min(bc.x, 1.0 - bc.x) * 0.30, min(bc.y, 1.0 - bc.y) * 0.085));
     float ragged = 0.736 + 0.036 * smoothstep(0.25, 0.75, noise(s * 8.0 + 3.0));      // the coat under it broke off where it would: no even rim
     vec3 bare = mix(vec3(0.31, 0.262, 0.21), mix(DADO_BRICK, vec3(0.30, 0.22, 0.17), 0.35) * (0.6 + 0.6 * hash(vec2(floor(b.x), row))), bj * smoothstep(ragged, ragged + 0.005, gone)) * (0.9 + 0.3 * grime + ga.r) * (1.0 - 0.45 * smoothstep(0.765, 0.738, gone));
-    float over_ = fbm((s + vec2(0.014, 0.030)) * 0.75 + 17.0) + 0.17 * smoothstep(0.7, 0.0, y) - LESS; bare *= 1.0 - 0.60 * smoothstep(0.743, 0.734, over_);      // the plaster above it throws its thickness on the brick
-    t = mix(t, pale * 0.95, 0.45 * smoothstep(0.731, 0.735, gone) * (1.0 - off));
+    float over_ = fbm((lay + vec2(0.014, 0.030)) * 0.75 + 17.0) + 0.17 * smoothstep(0.7, 0.0, y) - LESS; bare *= 1.0 - 0.60 * smoothstep(0.743, 0.734, over_);      // the plaster above it throws its thickness on the brick
+    t = mix(t, pale * 0.8, 0.22 * smoothstep(0.731, 0.735, gone) * (1.0 - off));
     if (SHELVED && !side_ && p.z > MEDAL.y) { float gx = p.x / 0.42; float gi = floor(gx - 0.5); vec3 lamp_ = mix(dye((mod(gi, 5.0) + 0.5) / 6.0 + 0.02), dye((mod(gi + 1.0, 5.0) + 0.5) / 6.0 + 0.02), smoothstep(0.25, 0.75, fract(gx - 0.5))); float in_ = smoothstep(SHELVES.x - 0.3, SHELVES.x + 0.1, p.x) * smoothstep(SHELVES.y + 0.3, SHELVES.y - 0.1, p.x);
       float over = 0.0; for (int k = 0; k < 2; k++) { float dy = p.y - (k == 0 ? SHELVES.z : SHELVES.w); over += dy > 0.0 ? smoothstep(0.42, 0.04, dy) : 0.0; } give = mix(t, bare, off) * lamp_ * over * in_ * 2.6 + lamp_ * over * in_ * 0.05; }
     col = mix(t, bare, off); h = 0.008 * (1.0 - off) + 0.0035 * ga.g - 0.002 * crack; rough = mix(0.62, 0.95, off); coat = 0.18 * (1.0 - off); deep = 1.0;

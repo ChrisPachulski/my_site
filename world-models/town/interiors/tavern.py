@@ -32,7 +32,7 @@ BEAM = 0.26
 TX = -31.05                                                    # the table's middle, on the door's own line
 room = Room('tavern', MODE)
 LAMP, WALLS, SKY = 0, 1, 2    # the light map's three: the lamp over the table, the lamps on the walls, the door
-FINE = 0.92 if DAY else 0.75  # after hours there is more in it, so its rounds have fewer sides
+FINE = 0.86 if DAY else 0.66  # after hours there is more in it, so its rounds have fewer sides
 
 
 def lathe(profile, segments=32):
@@ -112,7 +112,7 @@ def cabinet():
         for s in (-1, 1):
             a, b = sorted((s * 0.040, s * (W / 2 - 0.075)))
             put('bronze', tube([(a, y + 0.050, D - 0.065), (b, y + 0.050, D - 0.065)], 0.0042, 6))
-            put('bronze', [tube([(u, y, D - 0.065), (u, y + 0.05, D - 0.065)], 0.0034, 5) for u in (a + (b - a) * (j + 0.5) / 4 for j in range(4))])
+            put('bronze', [tube([(u, y, D - 0.065), (u, y + 0.05, D - 0.065)], 0.0034, 5) for u in (a + (b - a) * (j + 0.5) / 3 for j in range(3))])
     # Its head: an arch over each half with a gilt edge, and a cornice.
     for s in (-1, 1):
         a, b = sorted((s * 0.052, s * (W / 2 - 0.087)))
@@ -138,7 +138,8 @@ def cabinet():
         z = D * 0.52
         name = 'post%d' % p
         room.pivot(name, (M @ np.array([x, 0.0, z, 1.0]))[:3])
-        put('bronze', tube([(x, y0 + 0.01, z - 0.010), (x, y1 - 0.01, z - 0.010)], 0.0055, 8), to=name)
+        rods = [y0 + 0.01, *[v for r in range(4) for v in (y0 + pitch * r + 0.076, y0 + pitch * r + 0.418)], y1 - 0.01]
+        put('bronze', [tube([(x, a, z - 0.004), (x, b, z - 0.004)], 0.0055, 4) for a, b in zip(rods[::2], rods[1::2])], to=name)      # from card to card, not across them
         for r in range(4):
             y = y0 + pitch * r + 0.085
             tone = ((p * 5 + r * 13) % 64 + 0.5) / 64
@@ -168,7 +169,7 @@ def table():
     R = 0.80
     room.add('oak', lathe([(0, 0.715), (R - 0.10, 0.715), (R - 0.03, 0.722), (R, 0.738), (R + 0.004, 0.752), (R - 0.006, 0.766), (R - 0.03, 0.772), (R - 0.085, 0.772), (R - 0.085, 0.766), (0, 0.766)], 56), M, grain='x', dice=0.4)
     room.add('bronze', lathe([(R - 0.098, 0.766), (R - 0.098, 0.7735), (R - 0.084, 0.7735), (R - 0.084, 0.766)], 56), M)
-    room.add('felt', lathe([(0, 0.7665), (R - 0.098, 0.7665), (R - 0.098, 0.7690), (0, 0.7690)], 48), M, dice=0.20)
+    room.add('felt', lathe([(R - 0.098, 0.7665), (R - 0.098, 0.7690), (0.58, 0.7690), (0.46, 0.7690), (0.32, 0.7690), (0.16, 0.7690), (0, 0.7690)], 40), M)
     room.add('bronze', [tkit.geo(lathe([(0, 0), (0.010, 0), (0.006, 0.006), (0, 0.0075)], 7)).xf(rot('y', -math.degrees(a)) @ shift(R + 0.001, 0.745, 0) @ rot('z', -90)) for a in (TAU * k / 32 for k in range(32))], M)
     room.add('oak', lathe([(0, 0.30), (0.085, 0.30), (0.120, 0.335), (0.125, 0.36), (0.070, 0.40), (0.058, 0.44), (0.085, 0.50), (0.105, 0.56), (0.075, 0.625), (0.090, 0.645), (0.20, 0.690), (0.26, 0.715), (0, 0.715)], 32), M)
     for k in range(3):                                          # three legs out of the pillar, each on a paw
@@ -232,7 +233,7 @@ def hand(s):
         a = -0.60 + 0.30 * k
         r = 0.426
         P = (r * math.sin(a), 0.012, s * (0.10 + r * math.cos(a)))
-        M = at(TX, FELT, MID) @ shift(*P) @ rot('y', math.degrees(a) if s > 0 else 180 - math.degrees(a)) @ rot('x', -34)      # so far back that the lamp behind them falls on their faces
+        M = at(TX, FELT, MID) @ shift(*P) @ rot('y', math.degrees(a) if s > 0 else 180 - math.degrees(a)) @ rot('x', -34 if s > 0 else -8)      # so far back that the lamp behind them falls on their faces; the far ones show their backs
         tone = (0.045, 0.295, 0.42, 0.67, 0.92)[k] if s > 0 else (0.17, 0.545, 0.80, 0.23, 0.36)[k]
         to = 'hand%d' % k if s > 0 else 'still'
         if s > 0:
@@ -369,7 +370,11 @@ def counter():
             break
         a, b = x + 0.055, x + (L - 0.14) / n - 0.055
         mid = (a + b) / 2
-        room.add('marble', block(a, b, 0.10, top - 0.05, -0.03, 0.004, bevel=0), F, dice=0.14, tone=0.2 + 0.3 * (k % 2), only=[(0, 0, -1)])
+        # The panel is open behind its round: a corner hidden there would take the dark out over the stone.
+        rim = [(math.cos(t), math.sin(t)) for t in (TAU * (i + 0.5) / 24 for i in range(24))]
+        ends = [(mid + c * min((b - mid) / max(abs(c), 1e-6), 0.405 / max(abs(s), 1e-6)), 0.505 + s * min((b - mid) / max(abs(c), 1e-6), 0.405 / max(abs(s), 1e-6))) for c, s in rim]
+        room.add('marble', tkit.loft([[(mid + 0.158 * c + (e - mid - 0.158 * c) * v, 0.51 + 0.158 * s + (g - 0.51 - 0.158 * s) * v, 0.004) for (c, s), (e, g) in zip(rim, ends)] for v in (0.0, 0.22, 1.0)], caps=False), F, tone=0.2 + 0.3 * (k % 2))
+        room.add('marble', block(a, b, 0.10, top - 0.05, -0.03, 0.0005, bevel=0), F, tone=0.2 + 0.3 * (k % 2), only=[(0, 0, -1)])
         room.add('stone', [block(a + 0.02, b - 0.02, y - 0.012, y + 0.012, 0.002, 0.016, bevel=0.004) for y in (0.16, top - 0.11)] + [block(u - 0.012, u + 0.012, 0.16, top - 0.11, 0.002, 0.016, bevel=0.004) for u in (a + 0.032, b - 0.032)], F, grain='x')
         disc = lathe([(0, 0.0), (0.165, 0.0), (0.165, 0.010), (0.150, 0.016), (0.135, 0.010), (0.075, 0.010), (0, 0.010)], 28)
         room.add('glaze' if k % 2 == 0 else 'stone', tkit.geo(turn(disc, 'x', 90)).xf(shift(mid, 0.51, 0.004)), F, tone=(0.10, 0.4, 0.90, 0.4, 0.35)[k])
@@ -385,7 +390,7 @@ def counter():
             room.add('oak', join(cylinder(0.158, 0.022, (0, 0.034, 0), 40, 0.006)), J, grain='x')
             room.add('oak', lathe([(0, 0.045), (0.016, 0.045), (0.012, 0.062), (0.022, 0.078), (0.018, 0.092), (0, 0.096)], 20), J)
         else:
-            room.add('water', lathe([(0, 0.0045), (0.149, 0.0045)], 32), J)
+            room.add('wine' if k == 2 else 'water', lathe([(0, 0.0065), (0.149, 0.0065)], 32), J)
     room.spot('jar', (F @ np.array([mouths[2], top + 0.02, -0.31, 1.0]))[:3])
     # The ladle in the third, and the cup it fills.
     P = F @ shift(mouths[2] + 0.03, top + 0.005, -0.29)
@@ -469,7 +474,7 @@ def shelves(F, L):
             if k % 2:
                 room.add('bronze', [tkit.geo(bowl(0.036, 0.026, 18)).xf(shift(0, -0.30, 0) @ rot('x', 80)), tube([(0, -0.27, 0), (0, -0.02, 0)], 0.004, 6), tkit.geo(turn(ring(0.010, 0.003, 12, 5), 'x', 90)).xf(shift(0, -0.010, 0))], F @ shift(x, y, back + 0.182))
             else:
-                room.add('horn', [tkit.ball(0.028, (0.020 * math.sin(2.4 * j), -0.070 - 0.040 * j, 0.020 * math.cos(2.4 * j)), 1, (1, 0.85, 1)) for j in range(4)], F @ shift(x, y, back + 0.182), tone=0.7)
+                room.add('horn', [tkit.geo(lathe([(0, -0.024), (0.018, -0.020), (0.029, -0.002), (0.020, 0.018), (0.006, 0.030), (0, 0.044)], 11)).xf(shift(0.020 * math.sin(2.4 * j), -0.070 - 0.040 * j, 0.020 * math.cos(2.4 * j)) @ rot('x', 35 * math.cos(2.4 * j))) for j in range(4)], F @ shift(x, y, back + 0.182), tone=0.7)
                 room.add('rope', tube([(0, 0, 0), (0, -0.28, 0)], 0.006, 6), F @ shift(x, y, back + 0.182))
         elif k % 2 == 0:
             mug(F @ shift(x, y - 0.012, back + 0.182) @ rot('y', 90) @ rot('z', 82) @ shift(-0.066, -0.060, 0), near=False)
