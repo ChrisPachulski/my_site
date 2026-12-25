@@ -283,12 +283,12 @@ def nail(r=0.024, up=0.019, seg=8):
 @cache
 def dished(long, high, deep, dip):
     """A slab worn hollow where feet go: standing on y = 0, z from 0 to deep, its hollow deepest toward its front edge."""
-    n, rings = 12, []
-    for k, x in enumerate([-long / 2, -long / 2 + 0.015, *[long * (j / n - 0.5) * 0.94 for j in range(1, n)], long / 2 - 0.015, long / 2]):
-        q = 0.012 if k in (0, n + 2) else 0.0
-        hollow = dip * math.exp(-(x / (long * 0.22)) ** 2)
-        c = 0.012 + 0.7 * hollow
-        rings.append([(x, 0, 0), (x, 0, deep - q), (x, high - q - hollow - c, deep - q), (x, high - q - hollow - 0.3 * c, deep - q - 0.3 * c), (x, high - q - hollow * 0.95, deep - q - c), (x, high - q - hollow * 0.55, deep * 0.45), (x, high - q - hollow * 0.15, 0)])
+    c, n, rings = min(0.034, 0.32 * high), 8, []                        # c: how far its edges are rubbed round
+    ends = [(-0.5 * long + e, q) for e, q in ((0, c), (0.3 * c, 0.3 * c), (c, 0))]
+    for k, (x, q) in enumerate([*ends, *[((long - 2 * c) * (j / n - 0.5), 0) for j in range(1, n)], *[(-x, q) for x, q in ends[::-1]]]):
+        hollow = dip * math.exp(-((x - 0.05 * long) / (long * 0.21)) ** 2)
+        top, z, e = high - q - 0.003 * math.sin(2.3 * k), deep - q - 0.12 * hollow, c + 0.35 * hollow
+        rings.append([(x, 0, 0), (x, 0, z), (x, top - hollow - e, z), (x, top - hollow - 0.3 * e, z - 0.3 * e), (x, top - hollow * 0.98, z - e), (x, top - hollow * 0.6, deep * 0.45), (x, top - hollow * 0.15, 0)])
     return without(geo(loft(rings)), lambda P: P[:, 1].max() < 1e-4 or P[:, 2].max() < 1e-4)
 
 
@@ -318,9 +318,9 @@ def door(m, M, u, w, h, layer='shell', mat='stone-timber', arch=False, studs=Tru
     st.append(bar([(-0.24, h), (0.030, h), (0.044, h + 0.008), (0.044, h + 0.070), (0.058, h + 0.076), (0.058, h + 0.128), (0.080, h + 0.138), (0.084, h + 0.182), (0.060, h + 0.192), (0.050, h + 0.27), (-0.02, h + 0.27)], ends, 'x', 0.005, 5))
     st.append(bar([(-0.02, h + 0.262), (0.120, h + 0.262), (0.132, h + 0.275), (0.158, h + 0.290), (0.170, h + 0.316), (0.186, h + 0.328), (0.188, h + 0.360), (0.05, h + 0.386), (-0.02, h + 0.388)], spread(-half - 0.225, half + 0.225, 4), 'x', 0.007, 6))
     m.add(frame, without(geo(join(*st)), on_wall(-0.015)).xf(G), layer)
-    m.add(frame, dished(w + 0.40, foot, 0.13, 0.026).xf(G), layer)
+    m.add(frame, dished(w + 0.40, foot, 0.13, 0.036).xf(G), layer)
     m.add(frame, dished(w - 0.02, 0.05, 0.24, 0.016).xf(G @ shift(0, foot - 0.052, -0.24)), layer)
-    m.add('stone-marble', dished(w + 0.62, 0.205, 0.34, 0.034).xf(G @ shift(0.03, -0.01, 0.10) @ rot('y', 0.7)), layer)
+    m.add('stone-marble', dished(w + 0.62, 0.205, 0.34, 0.058).xf(G @ shift(0.03, -0.01, 0.10) @ rot('y', 0.7)), layer)
     iron, bronze, tall = [], [], h - foot - 0.02
     boards = []
     for s in (-1, 1):
@@ -1375,14 +1375,6 @@ def drift(seed):
 
 
 @cache
-def patch(seed, wide, high):
-    """A place where new plaster was put on: a skin a few millimetres proud, its edge as the trowel left it."""
-    r, n = tkit.rng(('patch', seed)), 22
-    edge = [(0.5 * wide * (abs(math.cos(a)) ** 0.7) * math.copysign(1, math.cos(a)) * (0.78 + 0.34 * r.random()), 0.5 * high * (abs(math.sin(a)) ** 0.7) * math.copysign(1, math.sin(a)) * (0.78 + 0.34 * r.random())) for a in [TAU * k / n for k in range(n)]]
-    return without(geo(loft([[(x, y, -0.01) for x, y in edge], [(x, y, 0.003) for x, y in edge], [(x * 0.95, y * 0.93, 0.008) for x, y in edge]])), on_wall())
-
-
-@cache
 def coil():
     """A rope in a coil on a nail, its end hanging. (rope, nail)"""
     r, pts = tkit.rng('coil'), []
@@ -1413,7 +1405,7 @@ def tally(m, F):
 
 
 def mended(m, w, d, bays):
-    """A front as years leave it: earth and grass at the kerb's foot, a wall patched, things hung on a nail."""
+    """A front as years leave it: earth and grass at the kerb's foot, things hung on a nail."""
     hz, r, F = d / 2, tkit.rng(('mended', m.name)), buildings.faces(w, d)[0][1]
     for g in m.parts.get(('shell', 'stone-paving-inset'), []):          # a shop's floor ran out under the kerb: a black slot along its foot
         g.V[g.V[:, 2] > hz + 0.05, 2] = hz + 0.03
@@ -1431,14 +1423,10 @@ def mended(m, w, d, bays):
             u += 1.0 + 1.1 * r.random()
         m.add('stone-blade-grass', scatter(flora.card(1.0), tufts))
     if m.name == 'counting':
-        m.add('stone-infill', patch(1, 1.05, 0.62).xf(F @ shift(3.62, 1.80, 0.0)))
-        m.add('stone-infill', patch(2, 0.50, 0.40).xf(F @ shift(9.55, 2.62, 0.0)))
-        m.add('stone-plaster', patch(3, 0.42, 0.58).xf(F @ shift(3.30, 3.52, 0.0)))
         tally(m, F @ shift(1.36, 1.92, 0.0))
         for mat, g in zip(('stone-rope', IRON), coil()):
             m.add(mat, g.xf(F @ shift(9.10, 2.05, 0.0)))
     elif m.name == 'smithy':
-        m.add('stone-infill', patch(2, 0.66, 0.44).xf(F @ shift(3.75, 1.72, 0.0)))
         for mat, g in zip(('stone-leather', IRON), coil()):
             m.add(mat, g.xf(F @ shift(3.96, 2.62, 0.0)))
 

@@ -37,7 +37,7 @@ def drifts(r, spots, wide, count):
     out = []
     for x, z in spots:
         for _ in range(count):
-            a, d = r.random() * TAU, wide * r.random() ** 0.8
+            a, d = r.random() * TAU, wide * r.random() ** 1.5
             px, pz = x + d * math.sin(a) * 1.5, z + d * math.cos(a) * 0.7
             if detail.open_ground(px, pz) and abs(px) > 13.9:
                 out.append((px, pz))
@@ -47,13 +47,13 @@ def drifts(r, spots, wide, count):
 def beds(m):
     r = tkit.rng('beds')
     kinds = (
-        ('stone-petal-red', flower(6, 0.032, 0.020, 0.17), [(15.6, 31.6), (-18.4, 31.4), (24.4, 30.6), (-25.6, 31.4)], 1.1, 15),
+        ('stone-petal-red', flower(7, 0.021, 0.026, 0.15), [(15.6, 31.6), (-18.4, 31.4), (24.4, 30.6), (-25.6, 31.4)], 1.1, 15),
         ('stone-petal-white', flower(8, 0.024, 0, 0.10), [(17.6, 31.7), (-15.4, 31.5), (22.6, 31.8), (-22.8, 31.8), (14.9, 27.5), (-15.2, 26.4)], 1.1, 12),
         ('stone-petal-violet', flower(5, 0.014, 0.022, 0.13), [(19.6, 30.8), (-20.6, 31.6), (26.0, 31.6), (-14.6, 29.4), (16.2, 23.5)], 0.9, 12),
         ('stone-petal-gold', flower(6, 0.022, 0, 0.12), [(21.0, 31.9), (-24.2, 30.4), (15.0, 30.0), (-17.0, 28.6)], 0.9, 12),
     )
     for petal, (stalk, head, eye), spots, wide, count in kinds:
-        at = [place(x, -0.03, z, 360 * r.random(), 0.8 + 0.6 * r.random()) @ tkit.rot('x', 16 * (r.random() - 0.5)) @ tkit.rot('z', 16 * (r.random() - 0.5)) for x, z in drifts(r, spots, wide, count)]
+        at = [place(x, -0.03, z, 360 * r.random(), 0.65 + 0.55 * r.random() ** 2) @ tkit.rot('x', 16 * (r.random() - 0.5)) @ tkit.rot('z', 16 * (r.random() - 0.5)) for x, z in drifts(r, spots, wide, count)]
         m.add('stone-leaf-box', scatter(stalk, at))
         m.add(petal, scatter(head, at), 'day')
         m.add('stone-petal-gold' if petal != 'stone-petal-gold' else 'stone-leather', scatter(eye, at), 'day')

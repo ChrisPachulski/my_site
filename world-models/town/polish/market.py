@@ -10,6 +10,7 @@
 # Small things are modelled once (THINGS) and laid through Lay, varied by size, turn, tilt and material.
 import math
 
+import bmesh
 import numpy as np
 from mathutils import Vector
 
@@ -447,15 +448,10 @@ def _():
     return tube([(0, 0, 0), (0.002, 0.5, 0), (0, 1, 0)], 0.028, 4)
 
 
-@thing('net', 'stone-rope')
+@thing('lemon', 'stone-petal-gold')
 def _():
-    """A bag of knotted cord, full, hung by its neck from y = 0."""
-    q = lambda t: 0.012 + 0.088 * math.sin(math.pi * min(1.0, t * 1.02)) ** 0.7 if t < 0.97 else 0.02
-    cords = []
-    for way in (-1, 1):
-        for k in range(6):
-            cords.append(tube([(q(t) * math.sin(TAU * k / 6 + way * 1.9 * t), -0.10 - 0.34 * t, q(t) * math.cos(TAU * k / 6 + way * 1.9 * t)) for t in (i / 5 for i in range(6))], 0.0025, 3, caps=False))
-    return join(tube([(0, 0, 0), (0.004, -0.06, 0), (0, -0.11, 0)], 0.006, 5), *cords)
+    """A lemon about its own middle, its stalk end down the y axis."""
+    return lathe([(0, -0.049), (0.008, -0.046), (0.026, -0.035), (0.036, -0.013), (0.036, 0.012), (0.025, 0.034), (0.009, 0.044), (0, 0.046)], 14)
 
 
 @thing('honey', 'stone-glaze-honey')
@@ -558,13 +554,9 @@ def _():
     """A length of cloth over a rail at y = 0, a metre down and half a metre wide: folds that begin at the rail and open toward the hem."""
     def f(u, v):
         fold = math.sin(u * 21.0 + 0.7 * math.sin(3.1 * u)) * (0.4 + 0.6 * abs(math.sin(5.0 * u + 1.0)))
-        if v < 0.12:
-            a = math.pi * (1.0 - v / 0.12)
-            return (0.25 * (2 * u - 1), 0.020 * math.sin(a) + 0.002, 0.024 * math.cos(a) + 0.004 * fold)
-        t = (v - 0.12) / 0.88
-        return (0.25 * (2 * u - 1) * (1.0 - 0.10 * math.sin(math.pi * min(1.0, t * 1.3)) + 0.03 * t), -1.0 * t, 0.026 + fold * (0.006 + 0.030 * t ** 0.7) + 0.02 * t)
-    short = lambda u, v: (0.25 * (2 * u - 1) * 0.97, 0.004 - 0.34 * v, -0.026 - 0.012 * v + math.sin(u * 17.0) * 0.014 * v)
-    return merge([sheet(f, 16, 3, 0.005), sheet(short, 6, 1, 0.005)])
+        y, z, deep, slim = ((-0.10, -0.030, 0.004, 1.0), (0.022, -0.023, 0.002, 1.0), (0.022, 0.024, 0.003, 1.0), (-0.48, 0.038, 0.026, 0.91), (-1.0, 0.048, 0.038, 0.97))[round(v * 4)]
+        return 0.25 * (2 * u - 1) * slim, y + (0.012 * math.sin(6.0 * u + 0.5) if v == 1.0 else 0), z + fold * deep
+    return sheet(f, 14, 4, 0.005)
 
 
 @thing('spice', 'stone-petal-gold')
@@ -1138,9 +1130,10 @@ def cream(b, colours, night):
     b.put('sack', 0.08, 0, 0.02, None, 1.0, None, 'shell')
     b.put('basket', -0.80, 1.950, -0.30, 0, (1.0, 0.8, 1.0))
     heap(b, 'shallot', -0.80, 2.035, -0.30, 0.12, 6, 1.2, ('stone-cloth-red',), rx=70)
-    b.put('net', 1.06, 2.16, 0.77, None, 1.0)
-    for dx, y, dz in ((0.0, 1.732, 0.0), (0.040, 1.768, 0.012), (-0.034, 1.772, 0.026), (-0.008, 1.776, -0.042), (0.022, 1.824, -0.018), (-0.020, 1.832, 0.020)):   # settled in the foot of it
-        b.put('shallot', 1.06 + dx, y, 0.77 + dz, None, b.some(1.0, 1.15), None, rx=b.some(-24, 24), rz=b.some(-24, 24))
+    m.add('stone-rope', tube([(1.06, 2.17, 0.77), (1.063, 1.95, 0.772), (1.06, 1.70, 0.77)], 0.004, 4), 'day')    # lemons down a cord
+    for k in range(5):
+        a = 2.3 * k + 0.5
+        b.put('lemon', 1.06 + 0.036 * math.sin(a), 1.985 - 0.060 * k, 0.77 + 0.036 * math.cos(a), math.degrees(a), b.some(0.97, 1.10), None, rx=b.some(18, 48))
     for x, y, n in ((-1.02, 2.12, 7), (-0.86, 2.13, 4)):                     # plaited by their necks, down a cord
         b.put('stroke', x, y - 0.06 * n - 0.02, 0.78, 0, (0.35, 0.06 * n + 0.04, 0.35), 'stone-straw')
         for k in range(n):
@@ -1435,7 +1428,7 @@ def pavilion(u, v):
     return (x * v * k, 2.215 + 0.70 * (1 - v) ** 1.75 - 0.075 * dip * v ** 1.5 + 0.008 * math.sin(s * 5.0) * v, z * v * k)
 
 
-def drape(x0, x1, z0, z1, y, hem, seed=0):
+def drape(x0, x1, z0, z1, y, hem, seed=0, clear=()):
     """A cloth over a table: flat above, falling in folds all round and deepest at the corners."""
     n = 84
     a, c = (x1 - x0) / 2, (z1 - z0) / 2
@@ -1463,7 +1456,11 @@ def drape(x0, x1, z0, z1, y, hem, seed=0):
                 q -= 0.02
             ring.append((x + out.x * q, y_ + (0.010 * math.sin(s * 6) - 0.07 * corner if t >= 0.9 else 0), z + out.z * q))
         rings.append(ring)
-    return loft(rings)
+    cloth = loft(rings)
+    for x in clear:                                                          # the top cut beside what lies on it, so the dark under that stays under it
+        flat = [f for f in cloth.faces if all(abs(v.co.y - y) < 1e-5 for v in f.verts)]
+        bmesh.ops.bisect_plane(cloth, geom=list({g for f in flat for g in (f, *f.edges, *f.verts)}), plane_co=(x, y, 0), plane_no=(1, 0, 0), dist=1e-5)
+    return cloth
 
 
 @thing('tray', 'stone-wood-red')
@@ -1488,10 +1485,10 @@ def violet(b, colours, night):
     m.add('stone-gold', lathe([(0, 2.86), (0.075, 2.875), (0.082, 2.89), (0.045, 2.925), (0.018, 2.95), (0.040, 2.985), (0.044, 3.01), (0.020, 3.045), (0.008, 3.07), (0, 3.12)], 16), 'shell')
     # a table under a cloth, its legs turned, with a runner across it
     top = 0.80
-    m.add('stone-cloth-blue', drape(-1.10, 1.10, -0.50, 0.54, top - 0.004, 0.30, 2), 'shell')
+    m.add('stone-cloth-blue', drape(-1.10, 1.10, -0.50, 0.54, top - 0.004, 0.30, 2, (-1.01, 0.41)), 'shell')
     b.build('stone-timber-dark', [bar((x, 0, z), (x, 0.60, z), 0.075, 0.075) for x in (-0.95, 0.95) for z in (-0.38, 0.42)])
     # level on the table, over its edge clear of the cloth's folds, and hanging
-    lie = {0: (-0.118, -0.555), 1: (0.004, -0.518), 9: (0.004, 0.558), 10: (-0.118, 0.594)}
+    lie = {0: (-0.118, -0.572), 1: (0.004, -0.530), 9: (0.004, 0.558), 10: (-0.118, 0.594)}
     def run(u, v):
         dy, z = lie.get(round(v * 10), (0.003 + 0.0025 * math.sin(u * 13 + v * 9), -0.50 + 1.04 * (v - 0.10) / 0.80))
         return -0.98 + 1.36 * u + 0.012 * math.sin(v * 9), top + dy, z
@@ -1532,7 +1529,7 @@ def violet(b, colours, night):
     # by day
     dyes = ('stone-cloth-red', 'stone-cloth-blue', 'stone-cloth-ochre', 'stone-cloth-green', 'stone-cloth-violet', 'stone-cloth-teal', 'stone-cloth-cream')
     for k, (x, w, h) in enumerate(((-0.96, 0.95, 0.98), (-0.50, 0.85, 0.90), (-0.07, 0.86, 1.00), (0.36, 0.80, 0.86), (0.74, 0.74, 0.96), (1.05, 0.52, 0.80))):
-        b.put('hanging', x, 1.948, -0.70, 0 if k % 2 else 180, (w, h, 0.85), dyes[(0, 6, 5, 2, 4, 3)[k]])
+        b.put('hanging', x, 1.948, -0.70, 0, (w, h, 0.85), dyes[(0, 6, 5, 2, 4, 3)[k]])
     for k, (x, y, z) in enumerate(((-0.68, 0.0, -0.36), (-0.68, 0.0, -0.215), (-0.66, 0.0, -0.07), (-0.70, 0.114, -0.288), (-0.65, 0.114, -0.143), (-0.68, 0.228, -0.215))):
         b.put('bolt', x, top + 0.006 + y, z, b.some(-3, 3), 1.0, dyes[(1, 3, 0, 2, 4, 6)[k]])
     for k in range(4):
@@ -1574,7 +1571,7 @@ def violet(b, colours, night):
     m.add('stone-tufa', move(lathe([(0, 0), (0.26, 0), (0.27, 0.012), (0.255, 0.030), (0, 0.032)], 22), kx, top + 0.004, kz), 'night')
     b.put('cauldron', kx, top + 0.034, kz, 24, 1.0, None, 'night')
     b.put('brew', kx, top + 0.034, kz, 0, 1.0, None, 'night')
-    for k in range(8):
+    for k in range(7):
         a, d = 2.4 * k, 0.045 * math.sqrt(k + 0.4)
         b.put('bubble', kx + d * math.sin(a), top + 0.324, kz + d * math.cos(a), None, b.some(0.6, 1.7), None, 'night')
     m.add('stone-copper', tube([(kx + 0.03, top + 0.30, kz), (kx + 0.13, top + 0.42, kz + 0.02), (kx + 0.24, top + 0.60, kz + 0.04), (kx + 0.262, top + 0.605, kz + 0.044), (kx + 0.264, top + 0.585, kz + 0.044)], [0.008, 0.0065, 0.0075, 0.006, 0.004], 7), 'night')

@@ -227,7 +227,7 @@ def winged(make):
                     reach = u * (1 - 0.20 * bow * u - (notch[j] if u > 0.99 and 0 < j < nv else 0))
                     return p0 + reach * ((p1 - p0) * (1 - v) + (p2 - p0) * v) + out * (0.13 * wide * bow * u ** 1.4 + 0.012 * wide * math.sin(5 * math.pi * v) * u + up)
                 rows = [[at(0.02 + 0.98 * i / nu, j) for i in range(nu + 1)] + [at(0.02 + 0.98 * i / nu, j, 0.028) for i in range(nu, -1, -1)] for j in range(nv + 1)]
-                r.add(bone + side, skin, loft(rows))
+                r.add(bone + side, 'stone-wing', loft(rows))              # the sky comes through it
                 for j in (3, 7):
                     r.add(bone + side, skin, tube([at(u, j, 0.014) for u in (0.08, 0.3, 0.55, 0.78, 0.94)], [0.055, 0.048, 0.038, 0.026, 0.012], 5))
         return r

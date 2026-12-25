@@ -27,7 +27,7 @@ def rolls():
     """Three scrolls along z, their near end at z = 0: a plain one, one on a turned rod, a fat one tied round."""
     def roll(r, long, knob):
         rings = [(r * 0.34, 0.009), (r * 0.60, 0.0), (r * 0.72, 0.010), (r, 0.002), (r, -long)]
-        return turn(lathe(rings, 11), 'x', 90), turn(lathe([(0, 0.034), (knob, 0.028), (knob, 0.012), (knob * 0.5, 0.004), (knob * 0.5, -0.02), (0, -0.02)], 8), 'x', 90)
+        return turn(lathe(rings, 14), 'x', 90), turn(lathe([(0, 0.034), (knob, 0.028), (knob, 0.012), (knob * 0.5, 0.004), (knob * 0.5, -0.02), (0, -0.02)], 8), 'x', 90)
     return [[geo(p) for p in roll(*size)] for size in ((0.034, 0.27, 0.010), (0.041, 0.30, 0.013), (0.050, 0.28, 0.016))]
 
 
@@ -92,13 +92,16 @@ def cupboard(m, x, z):
                     if r.random() < 0.55:
                         tags.append(G @ place(cx + px, cy + py - 0.004, front + 0.026, 12 * (r.random() - 0.5)) @ tkit.rot('z', 24 * (r.random() - 0.5)))
     for n, Ms in at.items():
-        m.add('stone-paper', scatter(kinds[n][0], Ms))
+        for j, paper in enumerate(('stone-paper', 'stone-cloth-cream', 'stone-wood-worn')):       # new, handled, and brown with age
+            some = [M for i, M in enumerate(Ms) if (0, 1, 0, 2, 1)[(i * 7 + n) % 5] == j]
+            if some:
+                m.add(paper, scatter(kinds[n][0], some))
         m.add(('stone-wood-worn', dark, brass)[n], scatter(kinds[n][1], Ms))
     m.add('stone-petal-red', scatter(geo(block(-0.009, 0.009, -0.052, 0.0, 0.0, 0.002, bevel=0)), tags))
     # bound books on the top shelf, some leaning, one lying down, a rail before them
     x_ = -W / 2 + 0.07
     book, pages = geo(join(block(-0.5, -0.38, 0, 1, -0.5, 0.5, bevel=0), block(0.38, 0.5, 0, 1, -0.5, 0.5, bevel=0), block(-0.5, 0.5, 0, 1, 0.36, 0.5, bevel=0.06))), geo(block(-0.4, 0.4, 0.03, 0.97, -0.46, 0.4, bevel=0))
-    bands = geo(join(*[block(-0.53, 0.53, y, y + 0.03, 0.44, 0.54, bevel=0) for y in (0.18, 0.42, 0.66, 0.86)]))
+    bands = geo(join(*[block(-0.53, 0.53, y, y + 0.03, 0.44, 0.54, bevel=0) for y in (0.18, 0.42, 0.66, 0.86)], block(-0.32, 0.32, 0.50, 0.61, 0.49, 0.525, bevel=0)))
     covers, leaves, ribs = {}, [], []
     while x_ < W / 2 - 0.10:
         t, h, d = 0.026 + 0.034 * r.random(), 0.27 + 0.11 * r.random(), 0.19 + 0.06 * r.random()
@@ -177,19 +180,20 @@ def tread(m, hx, edge):
             lift, out = 0.006 * (r.random() - 0.7), 0.012 * (r.random() - 0.5)
             cut = [x + 0.003, x + long * 0.33, x + long * 0.67, x + long - 0.003]
             worn = 0.007 * r.random()                                    # feet have dished it
-            nose = [(z0, y0), (z1 + out, y0), (z1 + out, top + lift - 0.022), (z1 + out - 0.007, top + lift - 0.006), (z1 + out - 0.024, top + lift), (z0, top + lift)]
+            nose = [(z0, y0), (z1 + out, y0), (z1 + out, top - 0.105), (z1 + out, top - 0.06), (z1 + out, top + lift - 0.022), (z1 + out - 0.007, top + lift - 0.006), (z1 + out - 0.024, top + lift), (z0, top + lift)]
             stones.append(loft([[(q, y - (worn if 0 < i < 3 and y > top - 0.03 else 0), z) for z, y in nose] for i, q in enumerate(cut)]))
             x += long
         m.add(mat, stones)
 
 
 def lamp(m, x, z):
-    """An oil lamp on a bracket over the cupboard: after hours what it holds can be read."""
+    """An oil lamp on a bracket over the cupboard, burning at any hour: the porch is deep, and what the cupboard holds is there to be read."""
     G = place(x, FLOOR + 2.62, z)
     m.add('stone-bronze', geo(join(tube([(0, 0.16, -0.30), (0, 0.20, -0.12), (0, 0.12, 0.04), (0, 0.03, 0.10)], 0.012, 7), move(turn(lathe([(0, 0), (0.05, 0), (0.05, 0.014), (0, 0.02)], 14), 'x', 90), 0, 0.16, -0.31),
                                    move(lathe([(0, -0.075), (0.03, -0.07), (0.075, -0.035), (0.082, 0.0), (0.06, 0.022), (0.02, 0.03), (0.012, 0.05), (0, 0.05)], 20), 0, 0, 0.10), move(turn(lathe([(0.022, 0), (0.026, 0.07), (0.020, 0.074), (0.012, 0.06)], 10), 'x', 62), 0, -0.02, 0.155))).xf(G))
-    m.add('lit-lamp', geo(move(lathe([(0, 0), (0.012, 0.014), (0.013, 0.028), (0.006, 0.052), (0, 0.074)], 9), 0, 0.012, 0.218)).xf(G), 'night')
-    m.light((G @ np.array([0, 0.0, 0.42, 1.0]))[:3], 'lit-lamp', 110.0, 0.08, 'night')
+    m.add('lit-lamp', geo(move(lathe([(0, 0), (0.012, 0.014), (0.013, 0.028), (0.006, 0.052), (0, 0.074)], 9), 0, 0.012, 0.218)).xf(G))
+    for hours in ('day', 'night'):
+        m.light((G @ np.array([0, 0.0, 0.42, 1.0]))[:3], 'lit-lamp', 110.0, 0.08, hours)
 
 
 def schola_porch(w, d, ground):
@@ -214,9 +218,9 @@ def altar(m, z):
     G = shift(0, 0, z)
     base = [(0, 0), (0.16, 0), (0.16, 0.10), (0.14, 0.13), (0.09, 0.15), (0.075, 0.19), (0.03, 0.22), (0, 0.23)]
     cap = [(0, 0.98), (0.02, 0.98), (0.035, 1.02), (0.09, 1.05), (0.10, 1.08), (0.13, 1.09), (0.13, 1.17), (0.11, 1.19), (0, 1.19)]
-    side = [(-0.70 + 0.28 * k, 0.42) for k in range(5)] + [(0.70, 0.42 - 0.28 * k) for k in range(3)]        # rows enough that the shade of its mouldings stays by them
+    side = [(-0.70 + 0.10 * k, 0.42) for k in range(14)] + [(0.70, 0.42 - 0.21 * k) for k in range(4)]        # rows enough that the shade of its mouldings stays by them
     round_ = side + [(-x, -z) for x, z in side]
-    m.add('stone-marble', geo(loft([[(x, y, z) for x, z in round_] for y in (0.10, 0.25, 0.32, 0.45, 0.62, 0.80, 0.90, 0.96, 1.10)])).xf(G))
+    m.add('stone-marble', geo(loft([[(x, y, z) for x, z in round_] for y in (0.10, 0.24, 0.29, 0.36, 0.44, 0.52, 0.60, 0.68, 0.76, 0.84, 0.92, 0.97, 1.10)])).xf(G))
     m.add('stone-marble', geo(block(-0.70, 0.70, 1.10, 1.19, -0.42, 0.42, bevel=0.01)).xf(G))
     for prof in (base, cap):
         m.add('stone-marble', geo(tkit.ring_moulding(prof, -0.70, 0.70, -0.42, 0.42)).xf(G))

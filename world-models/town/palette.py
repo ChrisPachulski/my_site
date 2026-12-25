@@ -91,6 +91,7 @@ TOWN = {
     'stone-scale-red':    ('#8a1f24', '#7a1c28', 'scale', 0, 0),      # the great dragon
     'stone-scale-gold':   ('#c79632', '#a87c30', 'scale', 0, 0),      # bellies, the hoard drake
     'stone-membrane':     ('#5a1620', '#4a1424', 'cloth', 0, 0),
+    'stone-wing':         ('#6a2028', '#7a2a5e', 'cloth', 0, 0.30),
     'stone-horn':         ('#e6dcc4', '#b0a8b0', 'flat', 0, 0),
     'stone-beak':         ('#e0a030', '#b07a30', 'flat', 0, 0),
     'stone-feather':      ('#4a3220', '#2a2026', 'flat', 0, 0),

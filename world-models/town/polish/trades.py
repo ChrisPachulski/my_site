@@ -384,7 +384,7 @@ PIECES = {
     'stain-a': lambda: sheet(lambda u, v: ((u, 0.0, v), (0, 1, 0)), lambda a: 1.0, 4, (0.8, 1.0), 18, 0.30, 0.004), 'stain-b': lambda: sheet(lambda u, v: ((u, 0.0, v), (0, 1, 0)), lambda a: 1.0, 9, (0.8, 1.0), 18, 0.36, 0.004),
     'fleck': lambda: skin_shape([(1.0, 0.1), (0.35, 0.85), (-0.75, 0.6), (-0.9, -0.45), (0.3, -0.9)], 0.0014), 'bar': lambda: lathe([(0, 0), (1, 0), (1, 1), (0, 1)], 10), 'leg': lambda: lathe([(0, 0), (0.70, 0), (1.0, 0.45), (0.82, 1), (0, 1)], 10), 'box': lambda: block(-0.5, 0.5, -0.5, 0.5, -0.5, 0.5, bevel=0), 'band': lambda: lathe([(0.994, -0.5), (1.03, -0.5), (1.03, 0.5), (0.994, 0.5)], 22), 'rim': lambda: hoop(1.0, 0, 1.0, 0.030, 26),
     'hook': lambda: bow([(0, 0, 0), (0, -0.010, 0.045), (0, 0.017, 0.065)], 0.0065, 2, 5), 'tongs': lambda: tongs(), 'head-cross': lambda: head('cross'), 'head-ball': lambda: head('ball'), 'head-sledge': lambda: head('sledge'), 'mould': lambda: mould(),
-    'goblet': lambda: lathe(GOBLET, 20), 'dish': lambda: lathe([(0, 0.05), (0.42, 0.0), (0.48, 0.05), (0.93, 0.21), (1.0, 0.27), (0.94, 0.27), (0.46, 0.11), (0, 0.09)], 22), 'weave': lambda: withy(), 'stake': lambda: lathe([(1, 0), (1, 1)], 4), 'inside': lambda: lathe([(0.96, 0), (1.12, 0.5), (1.04, 1)], 18),
+    'goblet': lambda: lathe(GOBLET, 20), 'dish': lambda: lathe([(0, 0.05), (0.42, 0.0), (0.48, 0.05), (0.93, 0.21), (1.0, 0.27), (0.94, 0.27), (0.46, 0.11), (0, 0.09)], 22), 'weave': lambda: withy(), 'stake': lambda: lathe([(1, 0), (1, 1)], 4), 'inside': lambda: lathe([(0.96, 0), (1.12, 0.5), (1.095, 1.05)], 18),
     'sack': lambda: flora.rough(lathe([(0.150, -0.015), (0.178, 0.05), (0.182, 0.15), (0.165, 0.27), (0.150, 0.330), (0.171, 0.345), (0.172, 0.366), (0.157, 0.370), (0.138, 0.318)], 24), 0.030, 5.5, 9),
     'shoe': lambda: loft([[((0.062 + a) * math.sin(t), -0.066 + (0.078 + a) * math.cos(t), z) for a, z in ((-0.011, 0), (0.011, 0), (0.011, 0.007), (-0.011, 0.007))] for t in np.linspace(-2.55, 2.55, 12)]),
     'beaker': lambda: lathe([(0, 0), (0.030, 0), (0.032, 0.012), (0.050, 0.045), (0.055, 0.108), (0.052, 0.112), (0.046, 0.045), (0, 0.024)], 20), 'weight': lambda: lathe([(0, 0), (0.016, 0), (0.018, 0.004), (0.018, 0.024), (0.006, 0.030), (0.009, 0.038), (0, 0.042)], 11), 'eye': lambda: ring(1.0, 0.22, 12, 5),
@@ -786,9 +786,9 @@ def peel(by, m, M, L, round_=False):
     """A baker's peel standing on its handle: a long pole, its blade thin at the lip and burnt there."""
     blade = [(-0.022, 0.0), (0.022, 0.0), (0.135, 0.10), (0.15, 0.40), (0.14, 0.44), (-0.14, 0.44), (-0.15, 0.40), (-0.135, 0.10)]
     if round_:
-        blade = [(-0.02, 0.0), (0.02, 0.0)] + [(0.125 * math.sin(a), 0.16 - 0.125 * math.cos(a)) for a in np.linspace(0.35, TAU - 0.35, 30)]
+        blade = [(-0.02, 0.0), (0.02, 0.0)] + [(0.125 * math.sin(a), 0.16 - 0.125 * math.cos(a)) for a in np.linspace(0.35, TAU - 0.35, 28)]
     by.setdefault(('stone-wood-worn', 'leg'), []).append(M @ size(0.0185, L + 0.03, 0.0185))
-    m.add('stone-wood-red' if round_ else 'stone-timber', geo(prism(blade, -0.008, 0.008, 'z')).xf(M @ shift(0, L, 0)))
+    m.add('stone-wood-worn' if round_ else 'stone-timber', geo(prism(blade, -0.008, 0.008, 'z')).xf(M @ shift(0, L, 0)))
 
 
 def withy(n=36):
@@ -807,8 +807,8 @@ def basket(by, M, R, high):
         q = [R * (0.86 + 0.30 * math.sin(math.pi * (0.15 + 0.6 * t))) for t in (0.0, 0.5, 1.0)]
         for i in (0, 1):
             bar(by, 'stone-wicker', tuple((M @ np.array([q[i] * math.sin(a), high * i / 2, q[i] * math.cos(a), 1]))[:3]), tuple((M @ np.array([q[i + 1] * math.sin(a), high * (i + 1) / 2, q[i + 1] * math.cos(a), 1]))[:3]), 0.0055, 'stake')
-    by.setdefault(('stone-wicker', 'weave'), []).append(M @ shift(0, high + 0.005, 0) @ size(R * 1.10, 0.014, R * 1.10))
-    band(by, 'stone-wicker', R * 1.12, high + 0.010, 0.020, M)
+    by.setdefault(('stone-wicker', 'weave'), []).append(M @ shift(0, high + 0.001, 0) @ size(R * 1.09, 0.014, R * 1.09))
+    band(by, 'stone-wicker', R * 1.10, high + 0.004, 0.020, M)
     by.setdefault(('stone-wicker', 'bar'), []).append(M @ size(R * 0.88, 0.008, R * 0.88))
     by.setdefault(('stone-wicker', 'inside'), []).append(M @ size(R, high, R))                       # what shows between the withies, and of the far side
 
@@ -860,15 +860,15 @@ def bread_table(m, T):
     stains(m, 'shell', 'stone-paper', ((-0.40, top + 0.0045, -0.02, 0.30, 0.05, 3), (0.17, top + 0.004, -0.06, 0.12, 0.10, 6), (-0.33, b + 0.0035, 0.10, 0.30, 0.05, 9)), T)
     crumbs(here, 'stone-cheese', 0.27, top, 0.24, 0.17, 18, 'loafcrumbs', 0.0055)
     crumbs(here, 'stone-bread', 0.10, top, 0.30, 0.20, 12, 'crustcrumbs', 0.005, 0.07)
-    # under it: a sack of flour with its neck rolled open and a scoop in it, one tied, and a crate
-    for x, z, s in ((-0.40, 0.04, 1.0), (-0.06, -0.10, 0.92), (0.10, 0.16, 0.66)):
-        here.setdefault(('stone-wax', 'sack'), []).append(place(x, 0, z, 70 * x, (s, s * 0.98, s)))
-        here.setdefault(('stone-paper', 'dome'), []).append(place(x, 0.320 * s, z, 0, (0.150 * s, 0.075 * s, 0.150 * s)))
-    bar(here, 'stone-wood-worn', (-0.40, 0.34, 0.04), (-0.32, 0.47, 0.10), 0.012, 'leg')
-    stains(m, 'shell', 'stone-paper', ((-0.34, 0.004, 0.27, 0.13, 0.06, 8),), T)
-    basket(here, shift(0.42, 0, 0.0), 0.165, 0.20)
+    # under it, clear of its rail: three clay tubs heaped with flour, a scoop in one, and a basket of rolls
+    for x, z, s in ((-0.40, 0.225, 1.0), (-0.06, -0.215, 0.92), (0.04, 0.165, 0.66)):
+        here.setdefault(('stone-clay', 'sack'), []).append(place(x, 0, z, 70 * x, (s, s * 0.98, s)))
+        here.setdefault(('stone-paper', 'dome'), []).append(place(x, 0.320 * s, z, 0, (0.130 * s, 0.078 * s, 0.130 * s)))
+    bar(here, 'stone-wood-worn', (-0.40, 0.34, 0.225), (-0.32, 0.47, 0.285), 0.012, 'leg')
+    stains(m, 'shell', 'stone-paper', ((-0.20, 0.004, 0.40, 0.13, 0.06, 8),), T)
+    basket(here, shift(0.41, 0, 0.222), 0.165, 0.20)
     for k in range(7):
-        here.setdefault(('stone-bread', 'roll'), []).append(place(0.42 + 0.075 * math.sin(1.05 * k) * (k > 0), 0.150 + 0.028 * (k == 0), 0.075 * math.cos(1.05 * k) * (k > 0), 50 * k, 1.05))
+        here.setdefault(('stone-bread', 'roll'), []).append(place(0.41 + 0.075 * math.sin(1.05 * k) * (k > 0), 0.150 + 0.028 * (k == 0), 0.222 + 0.075 * math.cos(1.05 * k) * (k > 0), 50 * k, 1.05))
     lay(m, 'shell', {key: [T @ M for M in mats] for key, mats in here.items()})
 
 
@@ -1418,7 +1418,7 @@ def long_table(w, d, stools, seed):
     legs = {}
     for k, (x, z, yaw) in enumerate([(-w / 2 - 0.35, 0.0, 90), (w / 2 + 0.35, 0.0, 270), (0.0, d / 2 + 0.09, 180), (0.0, -d / 2 - 0.4, 0)][:stools]):
         stool(legs, k % 3, place(x, 0, z, (12, 40, 24)[k % 3]))
-        m.anchor('seat%d' % k, x, 0.46, z, yaw)
+        m.anchor('seat%d' % k, x, 0.46, d / 2 + 0.4 if k == 2 else z, yaw)      # the third is pushed in under the table: whoever watches stands where it was
     lay(m, 'shell', legs)
     # an old stain
     stains(m, 'shell', 'stone-feather', ((-0.60, T + 0.0025, -0.30, 0.075, 0.05, 31),))

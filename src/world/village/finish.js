@@ -514,7 +514,7 @@ export const SURFACE = `
     vlPaint *= k;
   } else if (${is('glaze', 'glass')}) {
     ${'' /* Glazed ware and glass. The glaze ran while it was hot: it lies dark and thick low down and in every hollow, thin and pale over a rim, */}
-    ${'' /* in drips that stop short of the foot, which is bare clay; close to it is crazed. Glass is dark through its middle and bright round its edge. */}
+    ${'' /* and stops short of the foot, which is bare clay; close to it is crazed. Glass is dark through its middle and bright round its edge. */}
     vec3 v = normalize(cameraPosition - q); float faces = clamp(dot(wn, v), 0.0, 1.0); float bend_ = vlBend(wn, qx, qy) * fine;
     bool own_ = vVlOwn.z > 0.0; float h = own_ ? vVlSeed.y : 0.5; float s = vVlSeed.x; float turn_ = own_ ? atan(vVlOwn.x, vVlOwn.y) : along * 4.0;
     float cloud = vlNoise(q * vec3(23.0, 9.0, 23.0) + s * 40.0);
@@ -523,19 +523,18 @@ export const SURFACE = `
       k *= 1.0 - 0.35 * smoothstep(0.80, 0.90, vlN2(vec2(turn_ * 9.0, q.y * 160.0))) * fine;          ${'' /* seeds and streaks in it */}
       vlMirror = 1.0; vlShine = 1.0; vlGloss = -0.10;
     } else {
-      float run_ = vlN2(vec2(turn_ * 3.1 + s * 40.0, 3.0)); float drip = smoothstep(0.50, 0.90, vlN2(vec2(turn_ * 7.0 + s * 90.0, 7.0)));
-      float ends = own_ && q.y < 1.9 ? 0.05 + 0.10 * run_ - 0.09 * drip : -1.0;                                          ${'' /* how high up the pot the glaze stops */}
-      float on = smoothstep(ends - 0.004, ends + 0.006, h);
-      float thick = 0.55 * (1.0 - smoothstep(0.0, 0.75, h)) + 0.30 * cloud + 0.35 * (1.0 - smoothstep(0.0, 0.055, h - ends)) + 0.35 * smoothstep(-14.0, -60.0, bend_) + 0.20 * drip * smoothstep(0.9, 0.3, h);
+      float tall = clamp(vlTall(q.y), 0.05, 1.2); float wave_ = 0.6 * sin(turn_ * 2.0 + s * 40.0) + 0.4 * sin(turn_ * 5.0 + s * 90.0);
+      float ends = own_ && q.y < 1.9 ? min((0.017 + 0.005 * wave_) / tall, 0.16) : -1.0;                                 ${'' /* where the glaze stops: a finger above the foot, in one slow wave round the pot */}
+      float soft_ = (0.0015 + px) / tall; float on = smoothstep(ends - soft_, ends + soft_, h);
+      float thick = 0.55 * (1.0 - smoothstep(0.0, 0.75, h)) + 0.16 * cloud + 0.35 * (1.0 - smoothstep(0.0, 0.055, h - ends)) + 0.35 * smoothstep(-14.0, -60.0, bend_);
       float thin = smoothstep(55.0, 190.0, bend_);
       k = mix(vec3(1.34, 1.28, 1.20), vec3(0.44, 0.46, 0.54), clamp(thick, 0.0, 1.0));
-      k *= 1.0 + 0.16 * (vlN2(vec2(turn_ * 17.0 + s * 20.0, q.y * 7.0)) - 0.5);                             ${'' /* it ran in threads */}
       vec2 g = vec2(turn_ * 5.0, q.y * 62.0) + s * 60.0; float c1 = abs(vlN2(g) - 0.5); float c2 = abs(vlN2(g.yx * 1.7 + 31.0) - 0.5);
       float craze = max(1.0 - smoothstep(0.004, 0.030 + 14.0 * px, c1), 1.0 - smoothstep(0.004, 0.036 + 18.0 * px, c2)) * (1.0 - smoothstep(0.0006, 0.0028, px)) * smoothstep(0.35, 0.65, vlN2(g * 0.13 + 9.0));
       k *= 1.0 - 0.42 * craze;
       diffuseColor.rgb = mix(diffuseColor.rgb, vlBrick * vec3(1.35, 1.25, 1.05), max(0.62 * thin, 1.0 - on)); k = mix(k, vec3(1.05), max(0.7 * thin, 1.0 - on));
-      k *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.012, abs(h - ends))) * step(0.0, ends);
-      k *= 1.0 + 0.12 * (vlN2(vec2(h * 90.0, s * 9.0)) - 0.5) * mid;                                        ${'' /* the potter's fingers, round and round */}
+      k *= 1.0 - 0.28 * (1.0 - smoothstep(0.0, 2.5 * soft_, abs(h - ends))) * step(0.0, ends);
+      k *= 1.0 + 0.07 * (vlN2(vec2(h * 90.0, s * 9.0)) - 0.5) * mid;                                        ${'' /* the potter's fingers, round and round */}
       hgt = 0.0012 * on * smoothstep(0.0, 0.03, h - ends) + 0.0004 * vlN2(vec2(h * 60.0, 3.0));
       vlMirror = 0.86 * on; vlShine = on; vlGloss = mix(0.6, 0.0, on);
     }
@@ -919,6 +918,15 @@ export const SURFACE = `
     vlGloss = -0.3;
   }
 
+  if (side && abs(q.x) > 26.76 && abs(q.x) < 27.7 && q.z > 33.0 && q.z < 79.0 && up > 0.08 && up < 1.1 && ${is('basalt', 'granite', 'ware')} && max(abs(cross(qx, qy).x), abs(cross(qx, qy).z)) > 0.995 * length(cross(qx, qy))) {
+    ${'' /* The slabs of coloured stone in the shop counters' faces, whatever paint they are laid in: clouded, with pale veins wandering across them. */}
+    vec2 t = mat2(0.80, 0.60, -0.60, 0.80) * u * 3.1 + kind; vec2 bent = vec2(vlF2(t * 1.3 + 4.0), vlF2(t * 1.3 + 31.0)) - 0.5;
+    float thick = abs(vlF2(t * vec2(0.9, 1.9) + 2.6 * bent) - 0.5); float hair = abs(vlF2(t * vec2(2.7, 4.3) + 3.4 * bent + 60.0) - 0.5);
+    float veins = (1.0 - smoothstep(0.006, 0.040 + 2.0 * px, thick)) * 0.85 + (1.0 - smoothstep(0.004, 0.022 + 3.0 * px, hair)) * 0.40 * mid;
+    k = vec3(0.80 + 0.30 * vlF2(t * 0.7 + 1.6 * bent + 11.0)) * (1.0 + 0.15 * vVlSeed.x); k = mix(k, k * 1.5 + 0.35, min(veins, 1.0) * 0.55);
+    hgt = 0.0; vlRise = vec2(0.0); dirt = 0.25; vlGloss = -0.34;
+  }
+
   #ifdef VL_OF_STONE
   if (kind == ${FINISH.marble}.0 && wn.y > 0.7 && abs(q.y) < 0.03 && q.z > 19.0 && q.z < 31.2 && abs(q.x) < 12.25) {
     ${'' /* The porch's floor: squares and rounds of coloured stone, a column's pitch across (the Pantheon's), laid in the slabs such a floor is */}
@@ -1087,7 +1095,8 @@ export function surfaceOf(sort) {
 export const RELIEF = `
 {
   vec3 vlSx = dFdx(vViewPosition); vec3 vlSy = dFdy(vViewPosition);
-  vec2 vlDh = vec2(dFdx(vlHigh), dFdy(vlHigh)) + vlRise;
+  vec3 vlW = abs(normalize(vVlNormal)); float vlPick = vlW.y >= 0.7 ? 0.0 : vlW.x > vlW.z ? 1.0 : 2.0;      ${'' /* which way the pattern is laid here (SURFACE, side and along): where it turns there is no slope between two pixels, but a line of black dots */}
+  vec2 vlDh = (abs(dFdx(vlPick)) + abs(dFdy(vlPick)) > 0.0 ? vec2(0.0) : vec2(dFdx(vlHigh), dFdy(vlHigh))) + vlRise;
   float vlSpan = max(length(vlSx), length(vlSy));
   vlDh = clamp(vlDh, vec2(-0.55 * vlSpan), vec2(0.55 * vlSpan));
   vec3 vlR1 = cross(-vlSy, normal); vec3 vlR2 = cross(normal, -vlSx);

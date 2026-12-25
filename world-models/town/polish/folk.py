@@ -17,7 +17,7 @@ import people as P_
 import tkit
 from people import CLOTH, mat, turns
 from sculpt import F32, Field, Skin, along, blend, both, carve, curve, ell, mirrored, mould, noise, path, slope, within
-from tkit import geo
+from tkit import block, join
 
 TAU = 2 * math.pi
 WAS = {}                                                              # the functions these take the place of
@@ -488,16 +488,21 @@ def drape(p, cloth, trunk, **k):
 
 def tail(p, kind, ramp, material):
     """people.tail(); the badger's, which lay flush with his tunic like a patch, stands out from under it as a brush."""
-    if kind in ('mouse', 'cat', 'boar'):                                  # one smooth line, ringed closely where it turns, thickest at its root
+    if kind == 'mouse':                                                   # hidden to the hem, then out from under it; it goes with the hips, so it cannot swing through the cloth
+        low = p.rig.name == 'watcher-n'
+        q = np.array(curve([(0, 0.32, -0.150), (0.010, 0.100, -0.235), (0.045, 0.045, -0.370), (0.170, 0.040, -0.480), (0.320, 0.100, -0.470), (0.385, 0.250, -0.410)] if low else [(0, 0.64, -0.130), (0.010, 0.455, -0.205), (0.035, 0.375, -0.330), (0.130, 0.320, -0.460), (0.270, 0.340, -0.500), (0.370, 0.460, -0.460)], 4))
+        p.rest('pelvis', 'stone-skin', bar(q, np.interp(np.linspace(0, 1, len(q)), (0, 0.3, 1), (0.021, 0.0165, 0.0035)), 8, 0.75, heads.PINK, 'skin'))
+        return None
+    if kind in ('cat', 'boar'):                                  # one smooth line, ringed closely where it turns, thickest at its root
         a, b = [np.array(p.rig.bones[n][1]) / p.s for n in ('tail', 'tail2')]
-        turns_ = {'mouse': ((0.04, -0.24, -0.10), (0.16, -0.42, -0.16), (0.34, -0.40, -0.10), (0.40, -0.26, -0.06)), 'cat': ((0.03, -0.22, -0.12), (0.12, -0.36, -0.24), (0.26, -0.30, -0.30), (0.30, -0.14, -0.28)), 'boar': ((0.01, -0.12, -0.02), (0.0, -0.22, 0.0))}[kind]
+        turns_ = {'cat': ((0.03, -0.22, -0.12), (0.12, -0.36, -0.24), (0.26, -0.30, -0.30), (0.30, -0.14, -0.28)), 'boar': ((0.01, -0.12, -0.02), (0.0, -0.22, 0.0))}[kind]
         n = 5 if kind != 'boar' else 4
         q = np.array(curve([a + [0, 0, 0.05], (a + b) / 2 + [0, 0.03, 0.0], b, *[b + v for v in turns_]], n))
         u = np.linspace(0, 1, len(q))
-        r = np.interp(u, *{'mouse': ((0, 0.3, 1), (0.024, 0.0155, 0.0035)), 'cat': ((0, 0.85, 1), (0.034, 0.026, 0.015)), 'boar': ((0, 0.75, 0.88, 1), (0.024, 0.012, 0.024, 0.010))}[kind])
-        k = {'mouse': 0.75 + 0 * u, 'cat': 0.95 - 0.6 * (np.arange(len(q)) % 3 == 0), 'boar': 0.6 - 0.4 * (u > 0.8)}[kind]
+        r = np.interp(u, *{'cat': ((0, 0.85, 1), (0.034, 0.026, 0.015)), 'boar': ((0, 0.75, 0.88, 1), (0.024, 0.012, 0.024, 0.010))}[kind])
+        k = {'cat': 0.95 - 0.6 * (np.arange(len(q)) % 3 == 0), 'boar': 0.6 - 0.4 * (u > 0.8)}[kind]
         for bone, part in (('tail', slice(0, 2 * n + 1)), ('tail2', slice(2 * n, None))):
-            p.rest(bone, material if kind != 'mouse' else 'stone-skin', bar(q[part], r[part], 8, k[part], heads.PINK if kind == 'mouse' else ramp, 'skin' if kind == 'mouse' else 'fur'))
+            p.rest(bone, material, bar(q[part], r[part], 8, k[part], ramp, 'fur'))
         return None
     if kind != 'badger':
         return WAS['tail'](p, kind, ramp, material)
@@ -556,7 +561,7 @@ def skirt(p, cloth, hem, trunk, belt_y=1.05, flare=1.0, folds=0.028, stripes=Fal
         tight = 1.0 - 0.62 * np.clip((r - r0) / (0.030 * s), 0, 1)
         deep = folds * s * (0.13 + 0.92 * t ** 0.8) * size * tight
         G.append(mid + way * (r + deep * np.where(wave < 0, 1.25 * wave, wave))[:, None])
-        K.append(np.clip(0.66 + 0.36 * wave * (0.35 + 0.65 * t ** 0.5) - 0.16 * np.clip((t - 0.8) / 0.2, 0, 1), 0, 1))
+        K.append(np.clip(0.60 + 0.42 * wave * (0.40 + 0.60 * t ** 0.5) + 0.10 * np.sin(1.7 * a + 5 * t + seed) - 0.16 * np.clip((t - 0.8) / 0.2, 0, 1), 0, 1))
     p.hang('pelvis', mat(cloth), lay(G, K, CLOTH[cloth], 'weave', wrap=True, thick=0.0060 * s, inner=1, bands=hem_band(len(ts)) if border else ()))
 
 
@@ -574,21 +579,26 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430):
         lies = min(1.0, float(np.linalg.norm(down)) * 1.3)                # how level the arm is: how much hangs from it
         down = unit(down) if lies > 0.16 else unit(np.cross(way, [1.0, 0, 0]))
         b = np.cross(way, down)
-        n, m = (5, 20) if end > 1 and last else (6, 24) if last else (4, 20)
+        n, m = (6, 24) if last and end <= 1 else (4, 16)
         th = np.arange(m) * TAU / m
         dirs = np.outer(np.cos(th), down) + np.outer(np.sin(th), b)
         under = (0.5 + 0.5 * np.cos(th)) ** 1.4 * lies + 0.30 * (1 - lies)
         wave = np.cos(n * th + seed + 0.9 * np.sin(2 * th + seed))
         G, K = [], []
-        rows = [(-0.050, 0.05), (-0.030, 0.72), (0.08, 0.93), (0.45, 1.0)] + ([(1.0 - 0.017 * s / long, 1.0), (1.0, 1.0)] if last else [(1.0, 1.0), (1.09, 0.80), (1.15, 0.10)])
+        rows = [(-0.050, 0.05), (-0.030, 0.72), (0.08, 0.93), (0.45, 1.0)] + ([] if end <= 1 else [(0.70, 1.0)] if last else [(0.66, 1.0), (0.84, 1.0)]) + ([(1.0 - 0.017 * s / long, 1.0), (1.0, 1.0)] if last else [(1.0, 1.0), (1.09, 0.80), (1.15, 0.10)])
         for t, f in rows:
             u = min(1.0, max(0.0, t))
             at = q0 + way * (t * s if t < 0 else t * long if t <= 1 else long + (t - 1) * 0.36 * s)
-            deep = (0.0035 + (0.0105 if end <= 1 else 0.0065) * u) * (0.45 + 0.75 * under)
+            deep = (0.0035 + (0.0105 if end <= 1 else 0.0200) * u) * ((0.45 if end <= 1 else 0.85) + 0.75 * under)
             crease = np.sin(t * 17 + 2 * np.sin(th + seed))
-            r = (r0 + (r1 - r0) * u) * f + min(1, f) * (hang * u ** 1.1 * under + 0.004 + deep * wave + 0.0035 * crease * under)
+            bent = np.zeros(m)                                            # the inside of the elbow: pushed into cross folds, and dark
+            if end > 1:
+                near = math.exp(-((float(np.linalg.norm(at - e)) / (0.085 * s)) ** 2))
+                bent = near * np.clip(dirs @ unit(unit(a - e) + unit(w - e)), 0, 1)
+                crease = crease * (1 + 2.2 * near)
+            r = (r0 + (r1 - r0) * u) * f + min(1, f) * (hang * u ** 1.1 * under + 0.004 + deep * wave + 0.0035 * crease * (under if end <= 1 else 0.6 + under))
             G.append(at + dirs * (r * s)[:, None] + (way * (0.010 * s * u * np.sin(th * 2 + seed))[:, None] if last else 0))
-            K.append(np.clip(0.66 + 0.30 * wave * (0.3 + 0.7 * u) + 0.10 * crease, 0, 1))
+            K.append(np.clip((0.66 if end <= 1 else 0.60) + (0.30 if end <= 1 else 0.40) * wave * (0.3 + 0.7 * u) + 0.10 * crease - 0.75 * bent, 0, 1))
         p.hang(bone + side, mat(cloth), lay(G, K, CLOTH[cloth], 'weave', wrap=True, thick=0.0050 * s, inner=1 if last else 0, bands=hem_band(len(rows)) if border and last else ()))
 
 
@@ -905,6 +915,21 @@ def person(p, who, hands, dress, cloth, girth=1.0, belly=0.0, **k):
     return out
 
 
+def bellows_mouse(M):
+    """forecourt.bellows_mouse() on a taller box: from the old one her hand closed 36 to 59 mm short of the bellows' pole."""
+    box = 0.48
+    p = P_.Person('bellows-mouse', h=1.0, lift=box)
+    forecourt.pump(p, M, 0.06, 0.02, 8, 16)
+    person(p, ('mouse', {}), {'L': 'relax', 'R': 'grip'}, 'tunic', 'ochre', girth=0.92, head_size=1.42, sash='red')
+    high = (box - 0.028) / 3
+    at = [(-box + 0.006 + high * k, -box + high - 0.004 + high * k) for k in range(3)]
+    sides = [block(-0.24, 0.24, lo, hi, sz * 0.17 - 0.011, sz * 0.17 + 0.011, bevel=0.004) for lo, hi in at for sz in (-1, 1)]
+    ends = [block(sx * 0.225 - 0.011, sx * 0.225 + 0.011, lo, hi, -0.16, 0.16, bevel=0.004) for lo, hi in at for sx in (-1, 1)]
+    top = [block(-0.245, 0.245, -0.024, -0.004, -0.180 + 0.092 * k, -0.092 + 0.092 * k, bevel=0.004) for k in range(4)]
+    p.rig.add('pelvis', 'stone-timber', P_.shell(join(*sides, *ends, *top), P_.WOOD, 'wood', 0.75, 25))
+    return p
+
+
 # -- the drake on the hoard
 
 SPINE = [(0.235, 0.112, -0.025, 0.122), (0.12, 0.130, -0.120, 0.130), (-0.07, 0.140, -0.135, 0.143), (-0.225, 0.130, -0.045, 0.120), (-0.290, 0.116, 0.060, 0.082), (-0.255, 0.112, 0.150, 0.064), (-0.170, 0.112, 0.200, 0.055), (-0.100, 0.110, 0.214, 0.052)]
@@ -954,7 +979,7 @@ def drake():
     arm_r = path([(-0.330, 0.085, 0.010), (-0.325, 0.040, 0.150), (-0.115, 0.034, 0.285)], [0.054, 0.036, 0.027])
     hide = blend(0.035, path(q, r.tolist()), path(tq, tr.tolist()), haunch, arm_l, arm_r)
     hide = hide.shifted(lambda P: 0.0022 * noise(P, 0.045, 3))
-    m.add('stone-scale-gold', mould(hide, 0.0095, thin(1950)), 'night')
+    m.add('stone-scale-gold', mould(hide, 0.0095, thin(1780)), 'night')
     # the paws: two under the chin, one hind foot before the haunch
     for (x, y, z), yaw, k in (((-0.005, 0.036, 0.200), 62, 1.08), ((-0.095, 0.032, 0.292), 68, 1.05), ((0.185, 0.030, 0.150), -40, 1.12)):
         M = tkit.place(x, y, z, yaw, k)
@@ -977,19 +1002,26 @@ def drake():
             size = 0.018 + 0.215 * R[i]
             each = size * 0.92 / max(R[i], 0.01)
             for a in np.arange(-3, 4) * each + (0.5 * each if k % 2 else 0):
-                if abs(a) < 1.35:
+                if abs(a) < 1.22 and not (step < 0 and abs(a) > 0.5 and 2 < i < 27):      # none where a wing lies on them
                     n = U[i] * math.cos(a) + O[i] * math.sin(a)
                     rows.append((at + n * R[i], W[i] * step, size * rr.uniform(0.88, 1.12)))
             d, k = d + size * 0.86, k + 1
         for i in range(2, len(Q) - 2, 3):                                 # the crest: a spine every few rows, tall over the shoulders
             high, z = 0.020 + 0.26 * R[i], W[i] * -step
             spines.append(axes(Q[i] + U[i] * (R[i] + 0.002), np.cross(U[i], z), U[i], z, (high * 0.8, high, high)))
+    for limb, radii in (([(-0.215, 0.110, 0.010), (-0.170, 0.050, 0.095), (-0.035, 0.036, 0.180)], (0.062, 0.038, 0.027)), ([(-0.330, 0.085, 0.010), (-0.325, 0.040, 0.150), (-0.130, 0.034, 0.278)], (0.054, 0.036, 0.027)), ([(0.262, 0.075, 0.085), (0.205, 0.036, 0.135)], (0.050, 0.032))):
+        line = np.array(curve(limb, 4))                                   # down the legs, lapped like the back's
+        for i, z in enumerate(unit(np.gradient(line, axis=0))):
+            high = unit(np.array([0, 1.0, 0]) - z * z[1])
+            for v in (-1.0, 0.0, 1.0) if i % 2 else (-0.5, 0.5):
+                wide = float(np.interp(i / (len(line) - 1), np.linspace(0, 1, len(radii)), radii))
+                rows.append((line[i] + (high * math.cos(v) + np.cross(high, z) * math.sin(v)) * (wide + 0.004), z, 0.018 + 0.42 * wide))
     P, N = onto(hide, [v[0] for v in rows], -0.0015)                    # on the haunch and the shoulder too, where they stand out from the line
     laid = []
     for p, n, (_, z, s) in zip(P, N, rows):
         z = unit(z - n * (z @ n))
         laid.append(axes(p, np.cross(n, z), n, z, (s, s * rr.uniform(0.8, 1.2), s * 1.15)))
-    m.add('stone-scale-gold', tkit.scatter(scute(), laid), 'night')
+    m.add('stone-scale-gold', tkit.scatter(scute(), laid + drake_head(m)), 'night')
     fin = bar([(0, -0.1, 0.10), (0, 0.45, 0.0), (0, 1.0, -0.42)], [0.26, 0.17, 0.02], 6, flat=((1, 0, 0), 0.42))
     m.add('stone-horn', tkit.scatter(tkit.Geo(fin.V, fin.L, fin.C), spines), 'night')
     # the belly's ridge: broad plates lapped along the inside of the curl and under the throat
@@ -999,7 +1031,6 @@ def drake():
         ring = np.outer(np.cos(a), side) + np.outer(np.sin(a), unit(np.cross(way[i], side)))
         wide = float(np.linalg.norm(q[min(45, i + 1)] - q[i - 2])) * 1.12
         m.add('stone-scale-red', ribbon(q[i] + ring * (r[i] + 0.002), ring + way[i] * 0.12, wide * (0.72 + 0.28 * np.cos(a)), 0.0055, None, 'plain'), 'night')
-    drake_head(m)
     for sg, reach in ((1, 1.0), (-1, 0.82)):
         wing(m, sg, reach, q, r, way, up, out)
     blade = [[tq[-1] + tw[-1] * t + to[-1] * w * v + tu[-1] * (0.004 - 0.010 * abs(v)) for v in (-1, -0.5, 0, 0.5, 1)] for t, w in ((-0.01, 0.006), (0.020, 0.034), (0.050, 0.040), (0.085, 0.022), (0.120, 0.002))]
@@ -1008,7 +1039,8 @@ def drake():
 
 
 def drake_head(m):
-    """+z its snout: lids shut, nostrils, the line of its mouth, two pairs of horns and a spine behind the jaw, fangs over the lip."""
+    """+z its snout: lids shut, nostrils, the line of its mouth, two pairs of horns and a spine behind the jaw, fangs over the lip.
+    Gives where the scales of its brow and its snout lie, for scute()."""
     M = tkit.place(-0.050, 0.112, 0.228, 66, 0.53) @ tkit.rot('x', 8) @ tkit.rot('z', -5)
     e = np.array([0.074, 0.030, 0.075])
     f = blend(0.05, ell((0, 0.008, -0.010), (0.100, 0.092, 0.125)), path([(0, -0.012, 0.08), (0, -0.034, 0.20), (0, -0.040, 0.315)], [0.080, 0.058, 0.046], ((0, 1, 0), 0.80)), both(ell((0.028, -0.014, 0.325), (0.023, 0.021, 0.030))))
@@ -1028,6 +1060,10 @@ def drake_head(m):
             m.add('stone-horn', bar(line, ridged, 7).xf(M), 'night')
         for k in range(2):
             m.add('stone-horn', bar([(sg * (0.040 - 0.006 * k), -0.052, 0.290 - 0.050 * k), (sg * (0.043 - 0.006 * k), -0.082, 0.292 - 0.050 * k)], [0.0085, 0.0010], 5).xf(M), 'night')
+    spots = [(x, float(np.interp(z, (0.0, 0.10, 0.20, 0.30), (0.105, 0.055, 0.026, 0.014))), z, 0.066 - 0.090 * z) for z, across in ((-0.045, (-0.032, 0.032)), (-0.005, (-0.062, 0, 0.062)), (0.035, (-0.032, 0.032)), (0.075, (0,)), (0.110, (-0.024, 0.024)), (0.145, (0,)), (0.175, (-0.020, 0.020)), (0.205, (0,)), (0.235, (-0.017, 0.017)), (0.262, (0,)), (0.288, (-0.015, 0.015))) for x in across]
+    P, N = onto(f, [v[:3] for v in spots], -0.0008)
+    back = unit(np.array([0, 0.15, -1.0]) - N * (N @ np.array([0, 0.15, -1.0]))[:, None])
+    return [M @ axes(p, np.cross(n, z), n, z, (v[3], v[3] * 0.8, v[3])) for p, n, z, v in zip(P, N, back, spots)]
 
 
 def wing(m, sg, reach, q, r, way, up, out):
@@ -1102,3 +1138,4 @@ def install():
     P_.SOLES = [('#1c110b', '#17101a'), ('#42241a', '#3a2830')]
     P_.person = forecourt.person = person
     C.dragon = dragon
+    forecourt.NIGHT['bellows-mouse'] = (forecourt.NIGHT['bellows-mouse'][0], bellows_mouse)

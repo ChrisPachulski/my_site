@@ -78,6 +78,33 @@ def soft(g):
     return sculpt.Skin(g.V, T, N.reshape(-1, 3), np.zeros(len(T) * 3), None, None)
 
 
+def creased(g, degrees=38.0):
+    """A shape shaded round where its faces meet at less than an angle, and sharp elsewhere, as export_site.py does it, with its normals its own."""
+    s = soft(g)
+    T = s.L.reshape(-1, 3)
+    A = s.V[T]
+    face = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0])
+    unit = face / np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-12)
+    at = {}
+    for i, t in enumerate(T):
+        for v in t:
+            at.setdefault(int(v), []).append(i)
+    least, N = math.cos(math.radians(degrees)), np.zeros((len(T), 3, 3))
+    for i, t in enumerate(T):
+        for k, v in enumerate(t):
+            near = at[int(v)]
+            N[i, k] = face[[j for j in near if unit[j] @ unit[i] > least] or [i]].sum(axis=0)
+    N = N / np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-12)
+    s.N = N.reshape(-1, 3)
+    return s
+
+
+def skins(parts):
+    """Several shapes with normals of their own as one."""
+    off = np.cumsum([0] + [len(p.V) for p in parts[:-1]])
+    return sculpt.Skin(np.concatenate([p.V for p in parts]), np.concatenate([p.L + o for p, o in zip(parts, off)]).reshape(-1, 3), np.concatenate([p.N for p in parts]), np.zeros(sum(len(p.L) for p in parts)), None, None)
+
+
 def whirl(profile, seg, change):
     """A lathe whose points change(k of the profile, angle, r, y) may move: a rim out of true, a broken edge, a wall in lobes. The
     first and last points of the profile are on the axis."""
@@ -299,18 +326,29 @@ def wave():
 
 
 def laurel():
-    """A wreath in relief, tied at its foot, its ribbons flying out either side."""
-    f, out = leaf(), []
-    out.append(geo(tube([(0.112 * 1.16 * math.sin(a), 0.004 - 0.112 * math.cos(a), 0.010) for a in np.linspace(0, TAU, 13)], 0.026, 3, caps=False)))        # what they are bound on
+    """A wreath in relief on z = 0: a thick round of bound laurel, its small leaves lying half sunk in it and lapping over each other, tied at
+    its foot, the ribbon's two ends flying out."""
+    def at(a, q):
+        return np.array([q * 1.16 * math.sin(a), 0.004 - q * math.cos(a)])
+    n, V, L = 16, [], []
+    for j in range(n):
+        a = TAU * j / n
+        V += [(*at(a, 0.111 + o), z) for o, z in ((-0.026, 0.0), (-0.012, 0.022), (0.012, 0.022), (0.026, 0.0))]
+        L += [i for k in range(3) for i in (4 * j + k, 4 * ((j + 1) % n) + k, 4 * ((j + 1) % n) + k + 1, 4 * j + k + 1)]
+    out = [soft(facing(tkit.Geo(np.array(V), np.array(L), np.full(3 * n, 4)), 'z'))]
     for half in (-1, 1):
-        for j in range(9):
-            a = half * (0.12 + 2.9 * j / 8.6)
-            for lift, q, splay in ((0.030, 0.118, 20), (0.036, 0.104, -16)):
-                out.append(f.xf(shift(q * 1.16 * math.sin(a), 0.004 - q * math.cos(a), lift) @ rot('z', math.degrees(a) + half * (90 - splay)) @ rot('x', 90) @ size(0.098, 0.12, 0.082)))
-        for j in range(4):
-            out.append(f.xf(shift(half * (0.02 + 0.075 * j), -0.128 - 0.018 * math.sin(j * 1.9), 0.012) @ rot('z', half * (90 + 24 * math.sin(j * 1.9 + 0.8))) @ rot('x', 90) @ size(0.14, 0.06, 0.105)))
-        out.append(geo(lathe([(0, -1.0), (0.86, -0.50), (0.86, 0.50), (0, 1.0)], 6)).xf(shift(half * 0.020, -0.122, 0.026) @ rot('z', half * 64) @ size(0.018, 0.036, 0.022)))
-    return merge(out)
+        for j in range(8):
+            for q, splay in ((0.120, 0.42), (0.102, -0.36)):
+                a = half * (0.20 + 2.72 * (j + (0.35 if splay < 0 else 0.0)) / 7.6)
+                c, b = at(a, q), a + half * (math.pi / 2 - splay)       # along the round, turned a little out of it
+                d = np.array([math.sin(b), -math.cos(b)])
+                s = np.array([-d[1], d[0]])
+                pad = [(*(c + d * u * 0.056 + s * v * 0.0135), z) for u, v, z in ((0, 0, 0.012), (0.45, 1, 0.012), (0.45, -1, 0.012), (0.48, 0, 0.032), (1, 0, 0.014))]
+                out.append(soft(facing(tkit.Geo(np.array(pad), np.array([0, 3, 1, 0, 2, 3, 1, 3, 4, 3, 2, 4]), np.full(4, 3)), 'z')))
+        strip = [(half * (0.012 + 0.066 * k), -0.124 - 0.014 * math.sin(k * 1.5) + o * (0.6 + 0.12 * k), z) for k in range(5) for o, z in ((-0.012, 0.0), (0.0, 0.012), (0.012, 0.0))]
+        out.append(soft(facing(tkit.Geo(np.array(strip), np.array([i for k in range(4) for e in range(2) for i in (3 * k + e, 3 * k + 3 + e, 3 * k + 4 + e, 3 * k + 1 + e)]), np.full(8, 4)), 'z')))
+    out.append(soft(geo(ball(1.0, (0, 0, 0), 1)).xf(shift(0, -0.116, 0.016) @ size(0.024, 0.017, 0.018))))
+    return skins(out)
 
 
 def leaf_up(half, high, out):
@@ -461,7 +499,7 @@ def fountain():
     m.add('stone-marble', [lathe(low + [(0, 2.548)], 26), lathe([(0, 2.540), (0.470, 2.546)] + under + lip, 48)])
     lobe = made('lobe', ribs, [(0.60, 2.572), *bowl_under((0.70, 2.584), (1.875, 2.912), 1.85, 4)], 28, 0.86, 0.034)
     lay(m, 'stone-marble', lobe, [place(0, 0, 0, 360.0 * (k + 0.5) / 28) for k in range(28)])
-    pearls = [place(0, 0, 0, 7.2 * k) @ shift(0, 3.000, 1.984) @ rot('x', 30) @ size(4.2, 0.95, 1.0) for k in range(50)]
+    pearls = [place(0, 0, 0, 9.0 * k) @ shift(0, 3.000, 1.984) @ rot('x', 30) @ size(5.2, 0.95, 1.0) for k in range(40)]
     top = [(0, 2.850), (0.300, 2.850), (0.300, 3.014), (0.318, 3.046), (0.286, 3.084), (0.232, 3.116), (0.186, 3.230), (0.196, 3.400), (0.240, 3.590), (0.236, 3.700), (0.186, 3.790),
            (0.216, 3.834), (0.176, 3.880), (0.200, 3.945), (0.290, 3.975)]
     under2 = bowl_under((0.350, 3.988), (1.040, 4.232), 1.7, 4)
@@ -516,7 +554,7 @@ def coin():
 def jug(m, M, mat, k=1.0):
     """A pitcher: pinched lip, strap handle, a foot."""
     prof = [(0, 0.0), (0.052, 0.0), (0.056, 0.010), (0.048, 0.020), (0.060, 0.032), (0.094, 0.090), (0.097, 0.142), (0.068, 0.196), (0.037, 0.236), (0.050, 0.282), (0.054, 0.290), (0.050, 0.295), (0.032, 0.262), (0.028, 0.225), (0, 0.20)]
-    lip = len(prof) - 6
+    lip = len(prof) - 7
 
     def change(i, a, r, y):
         if i >= lip and i < lip + 3:                                  # drawn out over +z to pour, pinched either side of it
@@ -524,9 +562,8 @@ def jug(m, M, mat, k=1.0):
             y += 0.016 * math.exp(-(math.atan2(math.sin(a), math.cos(a)) / 0.5) ** 2)
         return r, y
     def whole():
-        body = whirl(prof, 18, change)
-        ear_ = geo(ribbon(sculpt.curve([(0, 0.262, -0.040), (0, 0.300, -0.075), (0, 0.268, -0.118), (0, 0.200, -0.118), (0, 0.150, -0.092)], 2), 0.026, 0.010, (1, 0, 0), 0.25))
-        return merge([body, ear_])
+        body = whirl(prof[1:], 21, change)
+        return skins([creased(body), rod([(0, 0.262, -0.040), (0, 0.300, -0.075), (0, 0.268, -0.118), (0, 0.200, -0.118), (0, 0.150, -0.092)], 0.022, 0.014, (1, 0, 0))])
     lay(m, mat, made('jug', whole), M @ size(k))
 
 
@@ -843,10 +880,29 @@ def torch(which=0):
 
 # -- the jars
 
-def ear(pts, wide=0.034, thick=0.015):
-    """Two strap handles, one either side, from (r, y) at the neck to (r, y) on the shoulder."""
-    path = [(x, y, 0) for x, y in (tuple(p) for p in sculpt.curve([np.array(p) for p in pts], 2))]
-    g = geo(ribbon(path, [wide * 0.86] + [wide] * (len(path) - 2) + [wide * 1.3], thick, (0, 0, 1), 0.22))
+def rod(pts, wide, thick, across):
+    """A round handle along a curve through points: ten rings an even way apart, an oval in section, wide along across, thicker where it joins."""
+    line = np.array([tuple(p) for p in sculpt.curve([np.array(p, dtype=float) for p in pts], 8)])
+    way = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    line = np.stack([np.interp(np.linspace(0, way[-1], 10), way, line[:, i]) for i in range(3)], axis=1)
+    s, V = np.array(across, dtype=float), []
+    for i, p in enumerate(line):
+        d = line[min(i + 1, 9)] - line[max(i - 1, 0)]
+        out = np.cross(s, d / np.linalg.norm(d))
+        k = 1.25 if i in (0, 9) else 1.0
+        V += [tuple(p + s * wide * k / 2 * math.cos(TAU * j / 6) + out * thick * k / 2 * math.sin(TAU * j / 6)) for j in range(6)]
+    L = [i for r in range(9) for j in range(6) for i in (6 * r + j, 6 * r + (j + 1) % 6, 6 * r + 6 + (j + 1) % 6, 6 * r + 6 + j)]
+    g = tkit.Geo(np.array(V), np.array(L), np.full(54, 4))
+    Q = g.V[g.L.reshape(-1, 4)]
+    n = np.cross(Q[:, 2] - Q[:, 0], Q[:, 3] - Q[:, 1])
+    if float((n * (Q.mean(axis=1) - np.repeat((line[1:] + line[:-1]) / 2, 6, axis=0))).sum()) < 0:
+        g = tkit.Geo(g.V, g.L.reshape(-1, 4)[:, ::-1].ravel(), g.C)
+    return soft(g)
+
+
+def ear(pts, wide=0.030, thick=0.021):
+    """Two handles, one either side, from (r, y) at the neck to (r, y) on the shoulder."""
+    g = rod([(x, y, 0) for x, y in pts], wide, thick, (0, 0, 1))
     return [g, g.xf(rot('y', 180))]
 
 
@@ -855,26 +911,28 @@ JARS = {
     'wine': ([(0, 0.0), (0.030, 0.0), (0.031, 0.075), (0.092, 0.200), (0.128, 0.330), (0.136, 0.460), (0.128, 0.560), (0.116, 0.588), (0.076, 0.632), (0.054, 0.680), (0.048, 0.820), (0.070, 0.836), (0.071, 0.882), (0.060, 0.892), (0.044, 0.880), (0, 0.800)],
              [(0.050, 0.800), (0.086, 0.812), (0.112, 0.786), (0.120, 0.700), (0.116, 0.588)], (0.098, 0.612, 46), (0.045, 0.892), (0.136, 0.46), 0.27),
     'rhodes': ([(0, 0.0), (0.021, 0.0), (0.024, 0.065), (0.105, 0.210), (0.158, 0.370), (0.160, 0.480), (0.130, 0.565), (0.090, 0.610), (0.056, 0.640), (0.043, 0.690), (0.041, 0.798), (0.057, 0.812), (0.056, 0.843), (0.036, 0.840), (0, 0.775)],
-               [(0.043, 0.775), (0.085, 0.812), (0.128, 0.830), (0.134, 0.770), (0.130, 0.680), (0.122, 0.572)], (0.112, 0.588, 42), (0.036, 0.848), (0.160, 0.46), 0.26),
+               [(0.043, 0.772), (0.074, 0.812), (0.112, 0.816), (0.134, 0.772), (0.136, 0.690), (0.122, 0.572)], (0.112, 0.588, 42), (0.036, 0.848), (0.160, 0.46), 0.26),
     'oil': ([(0, 0.0), (0.030, 0.008), (0.140, 0.095), (0.212, 0.215), (0.232, 0.335), (0.205, 0.460), (0.135, 0.545), (0.070, 0.590), (0.064, 0.622), (0.086, 0.638), (0.086, 0.670), (0.070, 0.680), (0.054, 0.666), (0, 0.600)],
             [(0.066, 0.612), (0.104, 0.632), (0.142, 0.610), (0.158, 0.560), (0.156, 0.528)], (0.165, 0.516, 48), (0.055, 0.680), (0.232, 0.33), 0.10),
     'gaul': ([(0, 0.0), (0.068, 0.0), (0.066, 0.022), (0.056, 0.036), (0.108, 0.130), (0.158, 0.270), (0.170, 0.370), (0.144, 0.455), (0.098, 0.492), (0.056, 0.510), (0.046, 0.550), (0.069, 0.564), (0.066, 0.588), (0.040, 0.582), (0, 0.520)],
              [(0.048, 0.545), (0.080, 0.566), (0.114, 0.548), (0.128, 0.508), (0.132, 0.466)], (0.124, 0.474, 36), (0.040, 0.590), (0.170, 0.36), 0.0),
     'pithos': ([(0, 0.0), (0.120, 0.0), (0.130, 0.030), (0.196, 0.170), (0.246, 0.330), (0.256, 0.374), (0.269, 0.392), (0.258, 0.412), (0.262, 0.440), (0.252, 0.560), (0.214, 0.665), (0.186, 0.706), (0.172, 0.722), (0.210, 0.738), (0.212, 0.768), (0.194, 0.780), (0.160, 0.774), (0.160, 0.720), (0.215, 0.58), (0, 0.560)],
                None, (0.232, 0.622, 22), (0.158, 0.780), (0.268, 0.39), 0.0),
-    'hydria': ([(0, 0.0), (0.075, 0.0), (0.062, 0.022), (0.043, 0.040), (0.120, 0.140), (0.148, 0.240), (0.128, 0.325), (0.086, 0.362), (0.048, 0.392), (0.044, 0.445), (0.080, 0.482), (0.076, 0.495), (0.040, 0.464), (0, 0.410)],
+    'hydria': ([(0, 0.0), (0.074, 0.0), (0.074, 0.016), (0.048, 0.034), (0.112, 0.120), (0.146, 0.206), (0.146, 0.270), (0.112, 0.345), (0.050, 0.388), (0.044, 0.445), (0.080, 0.482), (0.076, 0.495), (0.036, 0.450)],
                [(0.046, 0.440), (0.092, 0.462), (0.130, 0.440), (0.142, 0.380), (0.134, 0.312)], (0.110, 0.342, 40), (0.040, 0.490), (0.148, 0.24), 0.0),
 }
 
 
 def jar(kind):
     prof, handles, *_ = JARS[kind]
-    parts = [whirl(prof[1:], 21, lambda k, a, r, y: (r, y))]                                       # no underside: it is in the ground
+    if kind == 'hydria':                                              # its foot is bare clay, a piece by itself: see set_jar()
+        prof = prof[2:]
+    parts = [creased(whirl(prof[1:], 24 if kind == 'hydria' else 21, lambda k, a, r, y: (r, y)))]      # no underside: it is in the ground
     if handles:
-        parts += ear(handles, 0.030 if kind == 'hydria' else 0.036, 0.013 if kind == 'hydria' else 0.016)
+        parts += ear(handles, *((0.022, 0.016) if kind == 'hydria' else (0.030, 0.021)))
     if kind == 'pithos':                                              # four lugs for a rope, and a cord pressed round the shoulder
-        parts += [geo(move(ball(0.030, (0, 0, 0), 1, (1.1, 0.62, 0.8)), 0, 0.585, 0.244)).xf(rot('y', 90.0 * k)) for k in range(4)]
-    return merge(parts)
+        parts += [soft(geo(move(ball(0.030, (0, 0, 0), 1, (1.1, 0.62, 0.8)), 0, 0.585, 0.244))).xf(rot('y', 90.0 * k)) for k in range(4)]
+    return skins(parts)
 
 
 def bung():
@@ -968,6 +1026,8 @@ def set_jar(m, kind, x, z, y=0.0, k=1.0, yaw=0.0, lean=(0.0, 0.0), mat='stone-cl
         lay(m, 'stone-rope', made('plait', plaited), [shift(x, BED + 0.028, z) @ size(0.135 * k, 0.45 * k, 0.135 * k), shift(x, BED + 0.066, z) @ rot('y', 20) @ size(0.142 * k, 0.45 * k, 0.142 * k)])
         M = shift(0, 0.022, 0) @ M
     lay(m, mat, made('jar-' + kind, jar, kind), M)
+    if kind == 'hydria':
+        lay(m, 'stone-clay', made('foot', whirl, JARS[kind][0][1:4], 24, lambda k, a, r, y: (r, y)), M)
     if sealed:
         lay(m, mat, made('stamp', stamp), M @ rot('y', 62) @ shift(0, sy + 0.002, sr + 0.003) @ rot('x', slope - 90) @ size(0.024, 0.024, 0.014))
     if shut == 'bung':
@@ -1352,7 +1412,7 @@ def weeds():
 
     # straw: at the stalls' feet, by the bakery and where the cart stands
     stalks = []
-    for x, z, wide, n in ((-14.7, 46.3, 1.1, 10), (-13.9, 63.8, 1.0, 8), (14.1, 64.9, 1.1, 8), (22.4, 67.6, 0.8, 7), (3.0, 82.2, 0.9, 7)):
+    for x, z, wide, n in ((-14.7, 46.3, 1.1, 9), (-13.9, 63.8, 1.0, 7), (14.1, 64.9, 1.1, 7), (22.4, 67.6, 0.8, 7), (3.0, 82.2, 0.9, 7)):
         for _ in range(n):
             a, d = r.random() * TAU, wide * (r.random() ** 0.8)
             stalks.append(place(x + d * math.sin(a), 0.0, z + d * math.cos(a), 360 * r.random()) @ size(0.14 + 0.13 * r.random()))

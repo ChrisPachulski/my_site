@@ -154,7 +154,7 @@ def valance(kind, trim=False, n=3, long=0.95):
         fold = 0.017 * math.sin(TAU * 2 * s) + 0.010 * math.sin(TAU * 5 * s)
         return (long * (s - 0.5), -d * t, fold * t ** 1.3 + 0.010 * t)
     cols = n * 5 if kind != 'straight' else 10
-    return sheet(fn, cols, 1, 0.017, t=(0.84, 1.0)) if trim else sheet(fn, cols, 1, 0.009)
+    return sheet(fn, cols, 1, 0.017, t=(0.89, 1.0)) if trim else sheet(fn, cols, 1, 0.009)
 
 
 def tassels(n=11, long=0.95):
@@ -280,7 +280,7 @@ def awning(m, M, u, w, y, out=2.2, drop=0.75, layer='day', mat='stone-cloth-viol
     edge = EDGE[kind]
     if edge:
         lay(m, mat, proto(('valance', edge), lambda: valance(edge)), along, layer)
-        lay(m, {'fringe': 'stone-cloth-ochre', 'drawn': 'stone-cloth-cream', 'patched': mat, 'striped': 'stone-cloth-cream', 'bordered': 'stone-cloth-ochre', 'cream': 'stone-cloth-red'}[kind], proto(('trim', edge), lambda: valance(edge, True)), along, layer)
+        lay(m, {'fringe': 'stone-cloth-ochre', 'drawn': 'stone-cloth-cream', 'patched': 'stone-cloth-ochre', 'striped': 'stone-cloth-cream', 'bordered': 'stone-cloth-ochre', 'cream': 'stone-cloth-red'}[kind], proto(('trim', edge), lambda: valance(edge, True)), along, layer)
         if kind == 'fringe':
             lay(m, 'stone-cloth-ochre', proto('tassels', tassels), along, layer)
     else:                                                               # it scoops between its ropes, and a hem of its own goes with it
@@ -1117,7 +1117,11 @@ def shop_counter(m, M, o, layer='shell', seed=0):
         S.set('scoop', 2.90, 0.45, -1.43, 160, tilt=('z', -24))
     elif kind == 'cloth':                                               # a draper's: a cutting table with a length thrown over it, bolts stood on end
         S.table(0.06, 1.96, -0.96, -0.28)
-        S.add('stone-cloth-violet', sheet(lambda s, t: (0.42 + 0.60 * s + 0.02 * math.sin(6 * t), 0.912 + 0.004 * math.sin(12 * s) if t < 0.52 else 0.912 - 1.05 * (t - 0.52), -0.95 + 1.35 * min(t, 0.52) + (0.0 if t < 0.52 else 0.035 + 0.030 * math.sin(15 * s + 1) * min(1.0, 5 * (t - 0.52)))), 12, 10, 0.007))
+        def thrown(s, t):                                               # flat to the table's edge, then down in pleats that deepen as they fall
+            u, v = min(1.0, 4 * t), max(0.0, (t - 0.25) / 0.75)
+            pleat = math.sin(16.5 * s + 0.7 + 0.5 * v) + 0.35 * math.sin(7.0 * s + 2.0)
+            return (0.42 + 0.60 * s + 0.035 * (0.5 - s) * v + 0.012 * math.sin(5 * v + 3 * s), 0.913 + 0.006 * u * (1.35 + pleat) - (0.50 + 0.022 * math.sin(5 * s + 1)) * v, -0.95 + 0.70 * u + (0.040 + 0.034 * pleat * min(1.0, 0.35 + v) if v else 0.0))
+        S.add('stone-cloth-violet', sheet(thrown, 14, 8, 0.007))
         S.set('bolt', 0.72, 0.980, -0.86, 90, 1.0, 'stone-cloth-violet')
         S.pile(1.36, 0.90, -0.52, 4, 4)
         S.pile(1.72, 0.90, -0.70, 2, 84, 0.9)
