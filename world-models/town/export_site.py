@@ -738,7 +738,7 @@ def shaded(pieces, tree, seed):
         N = N @ np.linalg.inv(M[:3, :3])
         K = np.zeros((len(P), 4))
         K[:, 0], K[:, 1], K[:, 2], K[:, 3] = 255, 255, tone('%s-%s-%d' % (seed, mat, k), SPREAD.get(mat, 0.5)) if name != 'rotunda' or mat != 'stone-ashlar' else 128, 255
-        if mat.startswith('stone-timber'):
+        if mat.startswith(('stone-timber', 'stone-wood', 'stone-paint')):
             K[:, 3], K[:, 2] = grain(P, vi, seed)
         if name not in PLAIN and not mat.startswith('lit-'):
             memo = {}
@@ -926,6 +926,8 @@ def main(argv):
     if '--district' in argv:
         write_district(argv[argv.index('--district') + 1], out, only_layers)
         return
+    import polish
+    polish.install()
     pieces, lamps, people, take = gather()
     for model, M, only, tag in people:
         if model.name in STILL and (tag in (None, 'sky-perch')):
