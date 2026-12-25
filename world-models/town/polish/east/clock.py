@@ -119,7 +119,7 @@ def water_clock(m, Y):
     that turn a day over; the lion the hours run out by."""
     m.add('stone-marble', geo(moulded(0.66, 0.54, 0.72)).xf(Y))
     m.add('stone-marble', geo(square.frame(0.50, 0.40, 0.014)).xf(Y @ shift(0, 0.36, 0.27)))
-    lay(m, 'stone-bronze', made('lion-0', water.lion, 0), Y @ shift(0, 0.40, 0.268) @ size(0.60))
+    lay(m, 'stone-bronze', kit.fine(made('lion-0', water.lion, 0)), Y @ shift(0, 0.40, 0.268) @ size(0.60))
     lay(m, 'stone-bronze', made('spout', water.spout), Y @ shift(0, 0.338, 0.385) @ size(0.62))
     lay(m, 'lit-water', made('jet', water.jet), Y @ shift(0, 0.337, 0.388) @ size(0.72, 0.16, 0.60))
     # the glass in its cage of bronze
@@ -190,7 +190,6 @@ def clock():
     water.runs(m, 'stone-plaster', [(B @ rot('y', a) @ shift(0, 0.27, 0.287) @ rot('x', 10), 0.12, 0.12) for a in (-26, 24, 70)], 2)
     water.moss(m, [(0.52 + s * (0.05 + 0.05 * r.random()), y, z, 0.03 + 0.03 * r.random(), 0.035) for y, z in ((UP, 1.10), (UP, 1.2), (0.163, 1.42), (0.163, 1.5), (0.0, 1.72), (0.0, 1.95), (0.0, 2.2), (0.0, 2.35)) for s in (-1, 1)]
                + [(q * math.sin(a), y, q * math.cos(a), 0.04 + 0.05 * r.random(), 0.04) for a, q, y in ((-0.4, 1.66, 0.0), (-1.1, 1.66, 0.0), (0.9, 1.66, 0.0), (1.7, 1.66, 0.0), (0.2, 1.40, 0.163), (-0.9, 1.40, 0.163), (2.6, 1.66, 0.0), (3.6, 1.66, 0.0))], 3)
-    water.patches(m, water.WET, [(shift(0.52, UP + 0.0042, 1.02), 0.34, 0.20), (shift(0.62, 0.1675, 1.47), 0.20, 0.08), (shift(0.46, 0.003, 1.9), 0.18, 0.28)])
     lay(m, 'stone-gold', made('coin', square.coin), [shift(x, y, z) @ rot('y', 70 * k) @ size(0.014, 0.016, 0.014) for k, (x, y, z) in enumerate(((0.12, UP + 0.004, 0.62), (0.16, UP + 0.004, 0.66), (0.08, UP + 0.004, 0.60), (0.10, UP + 0.006, 0.625), (0.27, UP + 0.293, 0.86), (0.30, UP + 0.293, 0.90)))])
     # the hour, written down twice
     tablet(m, shift(-0.52, UP + 0.004, 0.375) @ rot('y', 10) @ rot('x', -13), 1)

@@ -412,15 +412,13 @@ def sacks(m, x, z):
     spots = [(FACE + 0.42, 0, z - 0.36, 20, 0, 0.98, 0), (FACE + 0.48, 0, z + 0.30, 130, 1, 1.0, 0), (FACE + 0.98, 0, z - 0.02, 250, 2, 0.92, 0)]
     for a, y, b, yaw, k, q, tip in spots:
         M = place(a, y - 0.03, b, yaw, q)
-        lay(m, ('stone-cloth-cream', 'stone-rope', 'stone-cloth-cream')[k], sack(k and 2), [M])
+        lay(m, ('stone-cloth-cream', 'stone-rope', 'stone-cloth-cream')[k], kit.fine(sack(k and 2)), [M])
         if k < 2:
             lay(m, 'stone-rope', square.made('plait', square.plaited), [M @ shift(0, (0.584, 0.446)[k] + 0.012 * j, 0) @ size(0.074, 0.16, 0.074) for j in (0, 1)])
             m.add('stone-rope', geo(tube([(0.07, (0.584, 0.446)[k], 0.02), (0.12, (0.55, 0.42)[k], 0.05), (0.155, (0.47, 0.36)[k], 0.07)], 0.0045, 5)).xf(M))
         lay(m, 'stone-paint-red' if k != 1 else 'stone-paint-blue', square.made('sack-mark', lambda: geo(join(*[turn(move(lathe([(0.052, 0), (0.060, 0), (0.060, 0.003), (0.052, 0.003), (0.052, 0)], 20), 0, 0, 0), 'x', 90), tkit.block(-0.03, 0.03, -0.004, 0.004, 0, 0.003, bevel=0), tkit.block(-0.004, 0.004, -0.03, 0.03, 0, 0.003, bevel=0)]))), [M @ rot('y', (100, -10, 200)[k]) @ shift(0, 0.21, (0.302, 0.325, 0.296)[k]) @ rot('x', (0, 6, 2)[k])]) if k == 1 else None
     M = place(FACE + 0.98, -0.03, z - 0.02, 250, 0.92)
     lay(m, 'stone-petal-white', heap_skin(2), [M @ shift(0, 0.40, 0) @ size(0.268, 0.10, 0.25), place(FACE + 1.36, -0.030, z + 0.26, 70) @ size(0.20, 0.035, 0.13)])
-    stain = trades.piece('stain-a')
-    lay(m, 'stone-paint-cream', stain, [place(FACE + 1.22, -0.022, z + 0.12, 40) @ size(0.46, 1, 0.34), place(FACE + 1.52, -0.023, z - 0.28, 100) @ size(0.17, 1, 0.12), place(FACE + 0.92, -0.021, z - 0.62, 10) @ size(0.20, 1, 0.16)])
     m.add('stone-wood-worn', geo(join(tube([(0.0, 0, 0), (0.17, 0.02, 0)], [0.013, 0.011], 8), lathe([(0, 0), (0.042, 0.004), (0.052, 0.045), (0.048, 0.045), (0.036, 0.010), (0, 0.008)], 16))).xf(M @ shift(0.05, 0.475, 0.05) @ rot('y', 30) @ rot('z', 24)))
     kit.footed(m, [(FACE + 0.60, z, 0.46, 0.56, 0)])
 

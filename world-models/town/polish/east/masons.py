@@ -4,9 +4,8 @@ import math
 import numpy as np
 
 import tkit
-from polish import square
 from polish.east import kit, water, yards
-from tkit import TAU, block, geo, join, lathe, merge, place, prism, rot, shift, tube, turn
+from tkit import TAU, block, geo, join, lathe, merge, place, rot, shift, tube, turn
 
 lay, size, made = kit.lay, kit.size, kit.made
 X0, X1, Z0, Z1 = 54.85, 55.95, 78.3, 83.1
@@ -62,7 +61,7 @@ def masons():
         lay(m, ('stone-wood-worn', 'stone-wood-grey')[k], made('mason-plank-%d' % k, yards.plank, k), [shift(X0 + 0.02 + 0.285 * i + 0.13, y + 0.045, Z0 - 0.12 - 0.30 * r.random()) @ rot('y', -90) @ size(5.2 + 0.35 * r.random(), 0.04, 0.27) for y in FLOORS for i in range(4) if i % 2 == k])
     for y in FLOORS:
         lime += [(shift(X0 + 0.2 + 0.7 * r.random(), y + 0.087, Z0 + 0.3 + 4.2 * r.random()), 0.10 + 0.16 * r.random(), 0.08 + 0.10 * r.random()) for _ in range(4)]
-    water.patches(m, 'stone-plaster', lime + [(shift(54.2 + 0.5 * r.random(), -0.016, 80.6 + 2 * r.random()), 0.22, 0.16) for _ in range(4)])
+    water.patches(m, 'stone-plaster', lime)
     A = shift(X0 - 1.12, 0, 79.3) @ rot('z', -11.5)
     yards.rods(m, 'stone-timber', [((A @ [0, 0, s * 0.22, 1])[:3], (A @ [0, 5.4, s * 0.19, 1])[:3], 0.031) for s in (-1, 1)])
     for mat, some in (('stone-wood-worn', [k for k in range(16) if k != 5]), ('stone-bread', [5])):
@@ -80,7 +79,6 @@ def masons():
     m.add('stone-plaster', geo(block(-0.56, 0.56, 0.04, 0.96, 0.0, 0.010, bevel=0.003)).xf(D))
     arc = lambda q: tube([(q * math.cos(a), 0.22 + q * math.sin(a), 0.011) for a in np.linspace(0, math.pi, 25)], 0.0035, 4)      # noqa: E731
     m.add('stone-paint-red', geo(join(arc(0.34), arc(0.48), *[tube([(0.34 * math.cos(a), 0.22 + 0.34 * math.sin(a), 0.011), (0.48 * math.cos(a), 0.22 + 0.48 * math.sin(a), 0.011)], 0.003, 4) for a in np.linspace(0, math.pi, 6)], tube([(-0.52, 0.22, 0.011), (0.52, 0.22, 0.011)], 0.003, 4), tube([(0, 0.10, 0.011), (0, 0.80, 0.011)], 0.0025, 4))).xf(D))
-    water.patches(m, 'stone-plaster', [(place(52.4, -0.018, 85.2, 30), 0.8, 0.6), (place(36.9, -0.018, 87.0, 80), 0.8, 0.6)])
     kit.lantern(m, shift(X0 - 0.02, 2.30, Z1 - 0.9), 260.0, 1)
     tx, ty, tz = X0 - 0.95, 8.35, ZS[1]                                  # the hoist
     px, py = tx - 0.11, ty - 0.30

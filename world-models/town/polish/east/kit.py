@@ -215,6 +215,16 @@ def notched(g):
     return g
 
 
+def best(p, k, share):
+    """A shape as it is stored. A carving keeps the slopes its field gave it, which join at every corner: thinned, its faces part again, and it is more to
+    fetch and no longer a face. So is any other skin that would come out no smaller."""
+    skin = isinstance(p, sculpt.Skin)
+    if skin and id(p) in FINE:
+        return p
+    lean = eased(leaner(p, k, 0.2 * FINE[id(p)][1] if id(p) in FINE else share))
+    return p if skin and corners_of(p) <= corners_of(lean) else lean
+
+
 def spared(models, share=0.108):
     """What the district's models are given to a visitor as: large round shapes leaner(), each once however many models lay it; and a shape that is
     laid just twice is laid a third time as a speck, since export_site.py stores what is laid less than three times over again at each place."""
@@ -241,11 +251,11 @@ def spared(models, share=0.108):
         for geos in m.parts.values():
             for i, g in enumerate(geos):
                 if not isinstance(g, tkit.Scattered):
-                    geos[i] = eased(leaner(g, 1.0, share))
+                    geos[i] = best(g, 1.0, share)
                     continue
                 p, (n, k) = g.proto, uses[id(g.proto)]
                 if id(p) not in new:
-                    new[id(p)] = notched(copied(eased(leaner(p, k, 0.2 * FINE[id(p)][1] if id(p) in FINE else share))))
+                    new[id(p)] = notched(copied(best(p, k, share)))
                 mats = list(g.mats)
                 if n == 2 and new[id(p)].tris > 90 and np.linalg.det(mats[0][:3, :3]) > 0:
                     mats.append(mats[0] @ np.diag([0.002, 0.002, 0.002, 1.0]))

@@ -82,7 +82,7 @@ def castellum():
     lay(m, 'stone-travertine', sill, [shift(u, 0, 0) for u in US])
     heads = [(0, 'stone-marble', place(US[0], 1.42, -0.275, 3, 1.16)), (0, 'stone-travertine', place(US[1], 1.43, -0.275, -2, 1.13)), (0, 'stone-bronze', place(US[2], 1.42, -0.275, -3, 1.17) @ rot('z', -2.5)), (0, 'stone-marble', place(US[3], 1.42, -0.275, 4, (1.16, 1.10, 1.16)))]
     for kind, mat, M in heads:
-        lay(m, mat, made('lion-%d' % kind, water.lion, kind), M)
+        lay(m, mat, kit.fine(made('lion-%d' % kind, water.lion, kind)), M)
     # the third is a cast of the first, set in when that one broke; the fourth had its cheek mended with a plate
     mend = heads[3][2]
     cheek = tkit.geo(loft([[(0.075 + 0.012 * i + dx, -0.150 + 0.028 * k, 0.142 - 0.020 * i - 0.05 * abs(k - 2) ** 1.5 * 0.12) for dx in (0.0, 0.060)] for i, k in ((0, 0), (0, 1), (0, 2), (1, 3))], ring_closed=False, caps=False))
@@ -136,8 +136,6 @@ def wet_and_green(m, W, T0, T1, LEVEL):
     wall = [shift(u + dx, 1.20 - 0.10 * k, -0.312) for u in US for k, dx in enumerate((-0.05, 0.05, 0.0))]
     water.runs(m, 'stone-plaster', [(shift(-W + 0.4 + 0.52 * k + 0.3 * r.random(), HIGH - 0.10, 0.274), 0.12 + 0.2 * r.random(), 0.10 + 0.05 * r.random()) for k in range(12)], 3)      # from the tank's rim, down its cornice
     front = [(shift(x, 0.605, T1 + 0.044), 0.16 + 0.14 * r.random(), 0.16 + 0.38 * r.random()) for x in [d[0] for d in DIPS] + [-3.2, -2.2, 0.75, 2.5]]
-    water.runs(m, 'stone-plaster', front, 5)
-    water.runs(m, water.WET, [(M @ shift(0.06, 0, 0.002), w * 0.8, h * 0.9) for M, w, h in front[:6]], 6)
     foot = [(-W + 6.8 * r.random(), 0.0, T1 + 0.055 + 0.03 * r.random(), 0.05 + 0.07 * r.random() ** 2, 0.05 + 0.04 * r.random()) for _ in range(34)]
     sills = [(u + 1.04 * (r.random() - 0.5), 0.622, -0.27 + 0.10 * r.random(), 0.04 + 0.06 * r.random(), 0.045) for u in US for _ in range(5)]
     waterline = [(x, LEVEL + 0.004, T1 - 0.176, 0.05 + 0.06 * r.random(), 0.035) for x in (-W + 0.25 + 0.43 * k + 0.25 * r.random() for k in range(15))]
@@ -145,7 +143,6 @@ def wet_and_green(m, W, T0, T1, LEVEL):
     lip = [(-1.8 + dx, y, z, w, 0.05) for dx, y, z, w in ((-0.16, 0.36, 1.31, 0.07), (0.15, 0.37, 1.30, 0.06), (0.0, 0.30, 1.12, 0.10), (-0.10, 0.18, 1.10, 0.10), (0.12, 0.10, 1.12, 0.09))]
     rim = [(-W + 0.3 + 6.3 * r.random(), HIGH + 0.53, 0.02 + 0.09 * r.random(), 0.06 + 0.08 * r.random(), 0.05) for _ in range(12)]
     water.moss(m, foot + sills + waterline + back + lip + rim, 1)
-    water.patches(m, water.WET, [(shift(x, 0.0035, z) @ rot('y', yaw), a, b) for x, z, yaw, a, b in ((-1.45, 1.42, 10, 0.34, 0.17), (1.55, 1.42, 60, 0.24, 0.30), (0.1, 1.36, 0, 0.30, 0.13), (2.55, 1.62, 20, 0.22, 0.14), (-2.7, 1.45, 5, 0.28, 0.16))])
 
 
 def left_there(m, W, T0, T1):
@@ -345,7 +342,6 @@ def rill():
     m.add('stone-blade-grass', scatter(flora.card(1.0), tufts))
     # the slabs to cross by, let in level with the way
     m.add('stone-basalt', [geo(slab_(w, d, k)).xf(place(x, 0.020 - 0.004 * k, z, yaw)) for k, (x, z, yaw, w, d) in enumerate(slabs)])
-    water.patches(m, water.WET, [(place(50.02, -0.024, 61.8, 0), 0.20, 0.10), (place(50.45, 0.0, 63.86, 0), 0.24, 0.10)])
     return m
 
 

@@ -5,7 +5,7 @@ import numpy as np
 import tkit
 from polish import square
 from polish.east import kit, odeon, seats, water, yards
-from tkit import block, geo, place, rot, shift
+from tkit import place, rot, shift
 
 lay, size, made = kit.lay, kit.size, kit.made
 

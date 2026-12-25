@@ -236,7 +236,6 @@ def dressing():
         tall += [(M @ shift((-1.02, 0.72, 0.98)[k] + 0.1 * r.random(), -0.03, FOOT + 0.05), 0.26 + 0.20 * r.random()) for k in range(int(3.2 * thick))]
     tall += [(P[4] @ shift(0.52, 0.62, 1.16), 0.20), (P[6] @ shift(-0.60, 0.62, 1.16), 0.24), (P[10] @ shift(-0.40, 3.10, STRIP - 0.05) @ rot('x', 40), 0.20)]
     water.moss(m, green, 'piers')
-    water.patches(m, 'stone-leaf-box', soft)
     new = [(0.05, 1.02, 0.60, 0.44, STRIP), (0.63, 1.30, 0.50, 0.52, WALL), (-0.62, 2.35, 0.50, 0.46, WALL)]
     blocks(m, P[3], new)                                                # z 77.6
     cramps(m, [P[3] @ shift(0.63, 1.565, WALL + 0.012) @ rot('z', 90), P[3] @ shift(0.05, 1.245, STRIP + 0.012) @ rot('z', 90)])
