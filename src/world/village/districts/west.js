@@ -52,7 +52,13 @@ const SHRUBS = [
   [-33.5, 129, 1.2], [-32.6, 128, 0.8], [-31.5, 112, 1.1], [-24.5, -29.8, 1.1], [-25.8, -30.6, 1], [-44.5, -28, 1.2], [-43.3, -29.2, 1], [-55.5, -24, 1.3],
   [24.4, -30.8, 1.1], [-29.5, -9, 1], [-30.3, -10.1, 0.8], [24.5, -14, 1.1], [-40.4, 77.4, 0.9], [-58.8, 77.5, 1.1], [-37, 146.5, 1.1], [-53.8, 40.2, 1.1],
   [-52.9, 41.3, 0.9], [-31.8, 30.6, 0.9], [-29.4, 20.2, 0.9], [-55.8, 147.6, 1.2],
-].map(([x, z, wide]) => ({ id: 'bush', at: [x, z], r: 0.72 * wide - 0.26 }));
+].map(([x, z, wide]) => ({ id: 'bush', at: [x, z], r: 0.72 * wide - 0.1 }));
+// What is planted along the drum's foot (rotunda.py foot()), drift by drift: from and to in degrees from the south, and how far out it comes.
+const PLANTED = [
+  [53.7, 57.1, 16.5], [62.2, 68.4, 16.63], [73.1, 74.1, 16.67], [81.7, 82.3, 16.5], [95.5, 104.7, 16.69], [109.7, 113.1, 16.65],
+  [120.9, 124.3, 16.5], [131.8, 143.8, 16.68], [154.5, 157.9, 16.5], [162.9, 174.6, 16.58], [185.3, 185.9, 16.5], [213.3, 236.2, 16.66],
+  [241.4, 244.7, 16.55], [258.1, 258.7, 16.5], [269.4, 269.8, 16.51], [275, 275.4, 16.58], [283.3, 286.7, 16.5], [294.5, 303.4, 16.52],
+].map(([from, to, out]) => ({ id: 'planted', at: [0, 0], arc: { r: (16 + out) / 2, from, to, half: (out - 16) / 2 } }));
 
 export const west = {
   id: 'west',
@@ -65,7 +71,7 @@ export const west = {
     { id: 'town-wall', at: [-2.4, -34], half: [61.4, 0.9] },
     { id: 'town-wall', at: [-36.4, 152], half: [26.8, 0.9] },
     ...towers.map(({ at, half }) => ({ id: 'wall-tower', at, half: [half[0] + 0.1, half[1] + 0.1] })),
-    ...FOOT, ...POSTED, ...SHRUBS,
+    ...FOOT, ...POSTED, ...SHRUBS, ...PLANTED, { id: 'creeper', at: [-11.7, 18.35], half: [0.2, 0.8] }, { id: 'stone', at: [-33.65, -32.8], r: 0.2 },
     box('shed-bench', [-47, 2.5, 15], -1.86, 2.36, [0.64, 0.2]), { id: 'pail', at: spot([-47, 2.5, 15], -0.98, 2.46), r: 0.18 },
     ...WALK.stairs.map(([x, z]) => ({ id: 'wall-stair', at: [x + top / 2, z], half: [top / 2 + 0.03, WALK.wide / 2 + 0.03] })),
     { id: 'fence', at: FOLD, arc: { r: 8.6, from: 98.2, to: 441.8, half: 0.13 }, bulk: 1.1 },
@@ -73,7 +79,7 @@ export const west = {
     { id: 'trough', at: [-49, 10.5], half: [1.3, 0.45], yaw: 30, bulk: 0.6 },
     { id: 'hay', at: [-52.2, 9.6], r: 0.75 }, { id: 'hay', at: [-52.6, 10.6], r: 0.75 },
     { id: 'shed', at: [-47, 2.5], half: [2.8, 2.1], yaw: 15, bulk: 3.4 },
-    { id: 'hay', at: PERCH, half: [0.56, 0.36], yaw: 27 }, { id: 'stool', at: [-40.95, 16.55], r: 0.2 }, { id: 'pail', at: spot([-40.95, 16.55, 25], 0.42, 0.1), r: 0.16 }, { id: 'pup-basket', at: [-42.95, 18.75], r: 0.38 },
+    { id: 'hay', at: PERCH, half: [0.62, 0.42], yaw: 27 }, { id: 'stool', at: [-40.95, 16.55], r: 0.2 }, { id: 'pail', at: spot([-40.95, 16.55, 25], 0.42, 0.1), r: 0.16 }, { id: 'pup-basket', at: [-42.95, 18.75], r: 0.38 },
     box('hay-barn', SPOTS.hayBarn, 0, 0, [3.65, 1.4], { bulk: 2.4 }), box('hay-bale', SPOTS.hayBarn, 1, 2.3, [0.7, 0.35]), box('hay-bale', SPOTS.hayBarn, 2.4, 2.7, [0.6, 0.6]), { id: 'hay-fork', at: spot(SPOTS.hayBarn, 0.22, 1.8), r: 0.25 },
     // The builders' yard behind the rotunda.
     box('crane', SPOTS.crane, 0, -1.25, [1.95, 2.35], { bulk: 4 }), box('crane-stone', SPOTS.crane, 0, 2.55, [0.64, 0.46]),
@@ -83,14 +89,15 @@ export const west = {
     { id: 'brazier', at: [3.6, -28.7], r: 0.36 }, box('kit-cart', SPOTS.kitCart, 0, -0.1, [0.84, 1.15]), box('kit-cart', SPOTS.kitCart, 0, 1.6, [0.46, 0.75]),
     box('works-board', SPOTS.board, 0, 0.05, [1.36, 0.2]), box('stock', SPOTS.blocks, 0, 0, [2, 0.62]), box('stock', SPOTS.blocks, 1.9, 1.15, [0.55, 0.5]),
     { id: 'stock', at: [-9.2, -30.7], r: 1.3 }, { id: 'stock', at: spot(SPOTS.sand, -1.9, 0.9), r: 0.74 },
-    { id: 'stock', at: spot(SPOTS.drums, 0, 0), r: 0.55 }, { id: 'stock', at: spot(SPOTS.drums, 1.25, 0.25), r: 0.55 }, box('stock', SPOTS.drums, 0.15, -1.15, [0.5, 0.55]), { id: 'stock', at: spot(SPOTS.drums, 2.35, -0.6), r: 0.72 },
-    box('stock', SPOTS.boards, 0, 0, [1.8, 0.6]), { id: 'banker-stone', at: spot(SPOTS.mason, -0.01, 0.61), r: 0.42 },
+    { id: 'stock', at: spot(SPOTS.drums, 0, 0), r: 0.55 }, { id: 'stock', at: spot(SPOTS.drums, 1.25, 0.25), r: 0.55 }, box('stock', SPOTS.drums, 0.52, -1.15, [0.5, 0.56]), { id: 'stock', at: spot(SPOTS.drums, 2.35, -0.6), r: 0.72 },
+    box('stock', SPOTS.boards, 0, 0, [1.8, 0.6]), { id: 'banker-stone', at: spot(SPOTS.mason, -0.01, 0.61), r: 0.42 }, { id: 'mason-lamp', at: spot(SPOTS.mason, -0.8, 0.5), r: 0.1, only: 'night' }, { id: 'stool', at: spot(SPOTS.lodge, -0.62, 0.62), r: 0.2 },
     // Behind the taverns.
-    ...[0.75, -0.75].map((z) => box('drying-line', SPOTS.drying, 0, z, [3.68, 0.16], { bulk: 2 })), { id: 'wash-tub', at: spot(SPOTS.drying, 2.62, 2.05), r: 0.56 }, { id: 'wash-basket', at: spot(SPOTS.drying, 1.2, 1.75), r: 0.38 },
-    box('packing', SPOTS.packing, 0.1, 0.05, [2.1, 0.5]), box('packing', SPOTS.packing, -1.1, 1.0, [0.95, 0.4]), box('packing', SPOTS.packing, 0.95, 0.85, [0.75, 0.35]),
+    ...[0.75, -0.75].map((z) => box('drying-line', SPOTS.drying, 0, z, [3.68, 0.16], { bulk: 2 })), ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ({ id: 'line-stay', from: spot(SPOTS.drying, 3.6 * s, 0.75 * t), to: spot(SPOTS.drying, 4.22 * s, 1.09 * t), r: 0.04 }))), { id: 'wash-tub', at: spot(SPOTS.drying, 2.62, 2.05), r: 0.56 }, { id: 'wash-basket', at: spot(SPOTS.drying, 1.2, 1.75), r: 0.38 },
+    box('packing', SPOTS.packing, 0.1, 0.05, [2.1, 0.5]), box('packing', SPOTS.packing, -1.1, 1.0, [0.95, 0.4]), box('packing', SPOTS.packing, 0.95, 0.85, [0.75, 0.35]), { id: 'packing', at: spot(SPOTS.packing, -2.2, 0.6), r: 0.25 },
+    { id: 'wall-ladder', at: [-38.9, 59.86], half: [0.3, 0.3] }, { id: 'wall-bench', at: [-38.9, 62.62], half: [0.3, 0.55] }, { id: 'packing', at: [-38.93, 49], half: [0.31, 0.42] },
     { id: 'woodpile', at: [-39.2, 65.4], half: [0.55, 1.85] }, { id: 'chopping-block', at: spot([-38.62, 65.4, 270], 0.45, 1.7), r: 0.36 }, { id: 'amphora', at: [-39.3, 69.3], r: 0.6 }, { id: 'amphora', at: [-39.2, 41.2], r: 0.5 },
     { id: 'well', at: spot(SPOTS.well, 0, 0), r: 1.12 }, { id: 'pail', at: spot(SPOTS.well, 1.3, 0.5), r: 0.42 }, box('coop', SPOTS.coop, 0, 0, [1.08, 0.98]), box('coop', SPOTS.coop, 0, 1.15, [0.18, 0.4]),
-    ...[[-42.9, 53.4], [-42.2, 54.6], [-41.6, 48.9], [-43.6, 50.9], [-42.4, 52]].map((at) => ({ id: 'hen', at, r: 0.2, only: 'day' })),
+    ...[[-42.9, 53.4], [-42.2, 54.6], [-41.6, 48.9], [-43.6, 50.9], [-42.4, 52], [-41.9, 50.4]].map((at) => ({ id: 'hen', at, r: 0.2, only: 'day' })),
     ...BEDS.map((at) => ({ id: 'bed', at, half: [2.26, 1.01], bulk: 0.4 })),
     { id: 'fold-lamp', at: [-48.6, 13.6], r: 0.08 },
     { id: 'ladder', from: spot(SPOTS.harvest, 1.15, 1.75), to: spot(SPOTS.harvest, 0.8, 1.05), r: 0.27 }, { id: 'olive-basket', at: spot(SPOTS.harvest, -1.35, 1.5), r: 0.33 }, { id: 'olive-basket', at: spot(SPOTS.harvest, -2, 0.9), r: 0.29 }, { id: 'olive-basket', at: spot(SPOTS.harvest, 1.75, 0.6), r: 0.33 },
