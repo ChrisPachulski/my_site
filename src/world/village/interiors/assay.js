@@ -150,7 +150,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
       const flick = 1 + 0.08 * Math.sin(time * 13) * Math.sin(time * 5.1);
       const wants = [[at, (now.lit / TEN) * 0.95], [mouth, hot * 0.30], [heat, open * 0.50]].sort((p, q) => q[1] - p[1])[0];
       uniforms.uExtra.value.set(wants[0].x, wants[0].y, wants[0].z, wants[1] * flick);
-      uniforms.uHot.value = 0.64 + 0.16 * open;
+      uniforms.uHot.value = 0.44 + 0.12 * open;
     },
   };
 }
