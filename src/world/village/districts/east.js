@@ -36,6 +36,7 @@ export const east = {
     { id: 'odeon-store', at: [36.28, 10.35], half: [0.98, 2.75], bulk: 2.6 },
     ...[7.05, 20.95].map((z) => ({ id: 'odeon-lamp', at: [42.35, z], r: 0.26 })),
     ...[-5.6, -2.4, -1.5, 1.5, 2.4, 5.6].map((z) => ({ id: 'odeon-column', at: [39.65, 14 + z], r: 0.28 })),
+    ...[7.92, 20.08].map((z) => ({ id: 'odeon-tripod', at: [39.62, z], r: 0.3 })), { id: 'odeon-stool', at: [41.5, 11.08], r: 0.27 },
     // The stage stands 1.2 m up: its edges, but for the two flights.
     { id: 'stage-edge', from: [42, 9.2], to: [42, 18.8], r: 0 },
     ...STAGE.z.flatMap((z, i) => [
@@ -55,7 +56,9 @@ export const east = {
     // Behind the houses: a lantern post by the way, logs and charcoal, the garden's beds, the washing's poles, the masons' scaffold.
     ...[[38.9, 37], [49, 52.6], [48.2, 73.6], [44.7, 98]].map((at) => ({ id: 'lantern-post', at, r: 0.17 })),
     { id: 'logs', at: [39.22, 40.5], half: [0.64, 2.4], bulk: 1.3 },
-    { id: 'charcoal', at: [39.5, 44.6], r: 0.86 },
+    { id: 'charcoal', at: [39.5, 44.6], r: 0.86 }, { id: 'chopping-block', at: [39.55, 46.45], r: 0.3 },
+    { id: 'muse', at: [41.4, 150.45], half: [0.42, 0.75], bulk: 2.4 }, { id: 'altar', at: [41.5, 149.67], r: 0.26 }, { id: 'wheels', at: [34.3, 150.8], half: [2.1, 0.45], bulk: 1.1 }, { id: 'muse', at: [42.9, -32.75], half: [0.4, 0.4], bulk: 2.4 },
+    { id: 'milestone', at: [46, 45.6], r: 0.24 },
     { id: 'store-post', at: [34.9, 10.4], r: 0.35 }, { id: 'frons-pier', at: [39.6, 10.6], r: 0.25 },      // behind the stage building and at its front: what the survey found standing there
     { id: 'crate', at: [39.15, 49.3], half: [0.32, 0.42], bulk: 0.5 }, { id: 'crate', at: [39.1, 72], half: [0.32, 0.44], bulk: 0.9 },
     ...[55.15, 59.85].map((z) => ({ id: 'bed', at: [41.9, z], half: [1.42, 1.77], bulk: 0.3 })),
@@ -111,5 +114,5 @@ export const east = {
     'water-drawer': 'salesforce-with-python-and-soql',                // a query that only draws, and never pours back
     clock: 'production-python-on-windows-task-scheduler',             // jobs run by the hour, and the hour written down twice
   },
-  lamps: { odeon: 3 },
+  lamps: { odeon: 0.9, 'odeon-front': 1.5, 'odeon-cavea': 1.1 },
 };

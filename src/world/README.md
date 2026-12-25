@@ -828,13 +828,17 @@ the bakery. What stands there besides is in files beside `east.py`:
 
 | | |
 |---|---|
-| `east_stage.py` | on and round the odeon: masks and altars in the stage front, statues, the painted scene, cushions, masts, the players' store against its back |
-| `east_water.py` | the tank and its fall, the plumber's pipes, the gutter, the sundial and water clock with its own little channel |
-| `east_yards.py` | the flagged way, wood and coal, the kitchen garden, washing, the masons' scaffold, climbers, grass and bushes |
+| `east_stage.py` | the masks' and the muse's carving, and the list of what stands round the odeon |
+| `east_water.py` | the tank, its trough and gutter, the plumber's pipes |
+| `east_yards.py` | the ground, the yards' order, where the flagged way and its posts run |
 | `east_cast.py` | the five who are met, by day and after hours. `SPOTS` there and `cast` in `east.js` hold the same places: change both |
-| `east_parts.py` | what those share: a piece made once and laid many times (`once`), a bush, a drift of grass, a lantern |
+| `east_parts.py` | a piece made once and laid many times (`once`), a bush, a drift of grass |
+| `polish/east/` | what a visitor walks up to, a file a place: `odeon` (floor, stage, front), `scene` (the painted wall and what is on the boards), `seats`, `store` (the players' store and door), `clock`, `water` (lions, jets, lead, moss), `piers`, `way`, `yards`, `garden`, `backs` (the houses' long wall), `masons`, `green` (bushes), `far`; `kit` is what they share |
 
-The district is close to its 800 kB a register: a thing used three times or more goes through `scatter`, which stores it once. Those on the seats
+The district's bytes are its limit. `own()` in `east.py` passes everything it made through `polish/east/kit.py`: `spared()` thins round shapes to what their size is
+worth (`fine()` keeps a carving that is looked in the face), rounds bevels by their normals (`eased()`: a bevelled block is 24 vertices, and was 96), puts what is
+the same by day and at night in the shell, and makes small, seldom laid shapes in place, and lays every small box as one shared box (`crated()`); `unhidden()` drops what the ground or a wall hides; `on_lattice()` puts single things on
+a grid of two millimetres, which gzip packs better. A new maker needs none of this itself. Those on the seats
 sit on the second row with their feet on the first: `seated()` in `east_cast.py` bends the legs for the 0.42 m between rows. Why each post
 is where it is stands beside its line in `posts`.
 

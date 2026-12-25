@@ -9,8 +9,9 @@
 import civic
 import tkit
 from districts import east_cast, east_stage, east_water, east_yards
+from polish.east import kit
 
-HOME = {name: 'east' for name in ('aqueduct', 'odeon')}
+HOME = {'aqueduct': 'east', 'odeon': 'laid'}                             # the plan's odeon is laid by east_stage.py, with what polish/east/odeon.py makes of it
 
 
 def channel_light():
@@ -28,11 +29,13 @@ def low_walls():
 
 
 def own():
-    return [
+    out = [
         (low_walls(), tkit.place(57.4, 0, 59.0, 90), None, 'arch-walls'),
         (channel_light(), tkit.shift(0, 0, 0), 'night', 'aqueduct'),
         *east_stage.all_(), *east_water.all_(), *east_yards.all_(),
     ]
+    kit.spared([m for m, *_ in out])
+    return kit.on_lattice(kit.unhidden(out))
 
 
 def cast(layer):
