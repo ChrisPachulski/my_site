@@ -691,7 +691,7 @@ class Glb:
             q, m, k = Q[keep], M[keep], K[keep]
             lohi = [float(v) for v in q[:, :3].min(axis=0)], [float(v) for v in q[:, :3].max(axis=0)]
             if close:
-                twist = 4 if soft else 2
+                twist = 8 if own[0]['finish'] == 'fur' else 4 if soft else 2                  # of a coat the shader draws the hairs: what is under them may lean by a few degrees
                 q, m, k = steps(q // int(step), np.int16), steps(np.trunc(m / twist), np.int8), steps(k, np.uint8)
                 own[0].update(grain=int(step), twist=twist, planes=True)
             elif self.pools is not None:
@@ -906,7 +906,7 @@ def figure(glb, id_, rig, M, pose, lift, more):
         fine = 16 if g.finish in SOFT else 8
         K[:, 2] = np.round(np.clip(g.K / max(1, last), 0, 1) * 255 / fine * 2) * fine / 2
         K[:, 3] = names.index(b)
-        memo = {}
+        memo, sky = {}, 64 if g.finish in SOFT else 32
         near, cell = (FEW, 0.006) if g.finish in ('hair', 'metal', 'nail') else (FINE, 0.003)      # of a lock of hair the ramp says most of what is dark
         at = np.round(np.concatenate([P / cell, g.N * 2], axis=1)).astype(int).tolist()
         for i in range(len(P)):
@@ -914,7 +914,7 @@ def figure(glb, id_, rig, M, pose, lift, more):
             if key not in memo:
                 memo[key] = seen(tree, T[:3, :3] @ P[i] + T[:3, 3], g.N[i] @ R, near=near, far=WIDE)
             K[i, 0] = round((0.25 + 0.75 * memo[key][0]) * 255 / fine) * fine
-            K[i, 1] = round(memo[key][1] * 255 / 32) * 32
+            K[i, 1] = round(memo[key][1] * 255 / sky) * sky
         by.setdefault((mat, g.finish, tuple(g.ramp)), []).append((P, g.N, np.clip(K, 0, 255)))
     prims = [(mat, *(np.concatenate([r[i] for r in rs]) for i in range(3)), {'finish': finish, 'ramp': [list(c) for c in ramp]}) for (mat, finish, ramp), rs in by.items()]
     A = np.array(M)
@@ -979,7 +979,7 @@ def dressed():
     """A district's people have the forecourt's makers for their hair, hands and clothes; nothing else of the district is made with them."""
     from polish import folk
     folk.install()
-    people.RICH = 0.52
+    people.RICH = 0.49
 
 
 def write_cast(glb, path, lay, cast=None):

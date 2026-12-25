@@ -17,7 +17,7 @@ import heads
 from sculpt import F32, Field, blend, both, carve, curve, ell, mirrored, mould, noise, path, shell, slab, within
 from tkit import RAD
 
-RICH = 1.0                                                            # how many triangles a grid of cloth, a head of hair or a hand gets, of what it is made for: the forecourt's 1, a district's less (export_site.py dressed())
+RICH = 0.82                                                           # how many triangles a grid of cloth, a head of hair or a hand gets, of what it is made for: the forecourt's, a district's less (export_site.py dressed())
 CLOTH = {
     # in the folds, on the light, the border: [(day, night), ...]
     'cream': [('#8f8264', '#5f5a70'), ('#d3c5a4', '#a8a2b4'), ('#7d2f4e', '#6a3a78')],
@@ -555,7 +555,7 @@ def person(p, who, hands, dress, cloth, girth=1.0, belly=0.0, shoe='sandal', cap
         flesh, finish, material, tint, paw = heads.SKINS[extra['skin']], 'skin', 'stone-skin' if extra['skin'] != 'b' else 'stone-skin-deep', 1.0, False
         parts = heads.human(**extra)
     else:
-        flesh, finish, material, tint, paw = heads.FUR[kind], 'fur', heads.MAT[kind], LIMB[kind], True
+        flesh, finish, material, tint, paw = heads.fur(kind, extra.get('coat')), 'fur', heads.MAT[kind], LIMB[kind], True
         parts = heads.beast(kind, **extra)
         shoe = None
         tail(p, kind, flesh, material)

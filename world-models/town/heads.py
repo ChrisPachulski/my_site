@@ -8,7 +8,7 @@ import math
 import numpy as np
 
 from sculpt import F32, Skin, along, blend, both, cap, carve, curve, ell, mould, noise, path, shell, slab, slope, turned, within
-from tkit import move, prism, tube
+from tkit import move, prism
 
 IRIS = {
     # an iris in its folds and in its light: (by day, after hours) each
@@ -70,7 +70,7 @@ SKINS = {
 # where hair grows: behind a line over the brow, before the ears, down the nape; a boy's comes lower
 GROWS = blend(0.02, slab((-0.2, 0.140, -0.3), (0.2, 0.4, 0.3)), slab((-0.2, 0.018, -0.3), (0.2, 0.4, -0.020)), both(slab((0.066, 0.072, -0.05), (0.2, 0.3, 0.026))))
 GROWS_LOW = blend(0.02, slab((-0.2, 0.128, -0.3), (0.2, 0.4, 0.3)), slab((-0.2, 0.014, -0.3), (0.2, 0.4, -0.014)), both(slab((0.060, 0.066, -0.05), (0.2, 0.3, 0.030))))
-HAIRS = {'black': [('#17110d', '#0f0c13'), ('#3b2a20', '#2c2430')], 'brown': [('#2f1e13', '#1d151c'), ('#5e4129', '#43333c')], 'grey': [('#6f6a62', '#4c4a5a'), ('#c9c4b8', '#9a96a8')], 'white': [('#9c968a', '#6c697a'), ('#eae5d8', '#bbb7c6')]}
+HAIRS = {'auburn': [('#32150c', '#22121a'), ('#7c4020', '#54303a')], 'sandy': [('#54401f', '#38303a'), ('#a5824c', '#776676')], 'black': [('#17110d', '#0f0c13'), ('#3b2a20', '#2c2430')], 'brown': [('#2f1e13', '#1d151c'), ('#5e4129', '#43333c')], 'grey': [('#6f6a62', '#4c4a5a'), ('#c9c4b8', '#9a96a8')], 'white': [('#9c968a', '#6c697a'), ('#eae5d8', '#bbb7c6')]}
 
 
 def human(skin='a', hair='black', cut='crop', beard=None, years=30, iris='brown', wide=1.0, jaw=1.0, nose=1.0, brow=1.0, look=(0, 0), smile=0.45, child=False):
@@ -378,7 +378,7 @@ def ear_hair(ear, ramp, edge=1.0, inside=2.0, long=1.0, seed=0, finish='fur'):
     rr = np.random.default_rng(seed)
     P, W, L, K = [], [], [], []
     for sg in (-1, 1):
-        for t in np.linspace(0.04, 0.98, 10 if people.RICH == 1 else 7):
+        for t in np.linspace(0.04, 0.98, 10 if people.RICH > 0.8 else 7):
             if round_:
                 a = math.pi * (0.5 - sg * (0.60 - 0.58 * t))
                 P.append((math.cos(a) * wide * 0.475, tall * (0.42 + 0.595 * math.sin(a)), 0.0))
@@ -538,9 +538,17 @@ def horn(pts, r, ramp, rings=11, sides=7, flat=None, tip=0.0015, finish='plain')
     return bar(line, (r + (tip - r) * u ** 0.85) * (0.90 + 0.16 * ridge), sides, np.clip(top * (0.10 + 0.72 * u + 0.30 * ridge), 0, top), ramp, finish, flat)
 
 
+def fur(kind, coat=None):
+    """The ramp of a coat, for the head and for the throat, arms and tail that go with it (people.person()). coat: another of FUR's of its
+    kind ('old', 'smoke' ...), so that two of a kind are told apart; a district's have one of their own."""
+    import people
+    if coat is None and people.RICH < 0.6:
+        coat = {'badger': 'old', 'raccoon': 'dark', 'boar': 'dark', 'mouse': 'grey'}.get(kind)
+    return FUR.get('%s-%s' % (kind, coat), FUR[kind])
+
+
 def beast(kind, look=(0, 0), years=0, coat=None):
-    """coat: another of FUR's of its kind ('old', 'smoke' ...), so that two of a kind are told apart."""
-    ramp, mat = FUR.get('%s-%s' % (kind, coat), FUR[kind]), MAT[kind]
+    ramp, mat = fur(kind, coat), MAT[kind]
     low = lambda P, a=0.090, b=0.035: ease(a, b, P[:, 1])                # noqa: E731  how far down the cheek
     if kind == 'cat':
         eyes, er = (0.040, 0.098, 0.060), 0.0215

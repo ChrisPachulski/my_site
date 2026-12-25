@@ -383,7 +383,7 @@ def arms(p, flesh, finish, material, hands, girth=1.0, tint=1.0, bare=True, paw=
     """The arm with its muscle, the wrist's two bones, the back of the hand with its cords and knuckles, fingers round at every joint, and nails; or
     a paw with its claws."""
     much = P_.RICH / LEVEL()                                              # triangles as they are asked for here are what is made
-    sides = 7 if P_.RICH > 0.9 else 6
+    sides = 7 if P_.RICH > 0.8 else 6
     for side in 'LR':
         flip = (lambda f: f) if side == 'L' else mirrored
         S = np.diag([1.0 if side == 'L' else -1.0, 1.0, 1.0, 1.0])
@@ -403,6 +403,8 @@ def arms(p, flesh, finish, material, hands, girth=1.0, tint=1.0, bare=True, paw=
                 q = np.array(pts[0]) + [0.0, 0.004, 0.0]
                 palm = blend(0.0060, palm, path([(0.0085, -0.018, q[2] * 0.42), (0.0135, (q[1] - 0.018) / 2, q[2] * 0.75), q + [0.0070, 0.0, 0.0]], [0.0028, 0.0030, 0.0040]))
                 palm = blend(0.0060, palm, ell(q + [0.0055, -0.0060, 0.0], (0.0072, 0.0088, 0.0074)))
+            wrist = path([(0, 0.016, 0), (0, -0.012, 0.001)], [0.0268 * g / size, 0.0262 * g / size])      # over the forearm's end, however thick the arm
+            palm = blend(0.012, palm, wrist)
         palm = palm.through(M)
         whole = blend(0.03, up, fore, palm)                               # what the skin is shaded by: one arm, not its parts
         if bare:
@@ -899,7 +901,7 @@ def hoop(p, size, at, r, way):
     """A gold ring through an ear or a nose."""
     b = unit(np.cross(unit(way), [0, 1.0, 0]))
     c = np.cross(unit(way), b)
-    on_head(p, size, 'stone-gold', bar([np.array(at) + (b * math.cos(a) + c * math.sin(a)) * r for a in np.linspace(0.3, 0.3 + TAU, 10)], 0.0022, 3, 0.95, P_.GOLD, 'metal'))
+    on_head(p, size, 'stone-gold', bar([np.array(at) + (b * math.cos(a) + c * math.sin(a)) * r for a in np.linspace(0.3, 0.3 + TAU, 15)], 0.0022, 3, 0.95, P_.GOLD, 'metal'))
 
 
 def bristles(p, size):
@@ -977,7 +979,7 @@ def bellows_mouse(M):
     box = 0.48
     p = P_.Person('bellows-mouse', h=1.0, lift=box)
     forecourt.pump(p, M, 0.06, 0.02, 8, 16)
-    person(p, ('mouse', {}), {'L': 'relax', 'R': 'grip'}, 'tunic', 'ochre', girth=0.92, head_size=1.42, sash='red')
+    person(p, ('mouse', dict(coat='hazel')), {'L': 'relax', 'R': 'grip'}, 'tunic', 'ochre', girth=0.92, head_size=1.42, sash='red')
     high = (box - 0.028) / 3
     at = [(-box + 0.006 + high * k, -box + high - 0.004 + high * k) for k in range(3)]
     sides = [block(-0.24, 0.24, lo, hi, sz * 0.17 - 0.011, sz * 0.17 + 0.011, bevel=0.004) for lo, hi in at for sz in (-1, 1)]

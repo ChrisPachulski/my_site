@@ -12,11 +12,11 @@ import heads
 import people as P_
 import sculpt
 import tkit
-from heads import ear_leaf, ease, eye, lids, tufts
+from heads import ease, eye, lids
 from people import GRIP, IRON, WOOD, Person, held
 from polish import cloth as wear
-from sculpt import F32, Field, blend, both, carve, curve, ell, mirrored, mould, noise, path, slab, within
-from tkit import block, geo, join, lathe, move, place, tube, turn
+from sculpt import F32, blend, both, carve, curve, ell, mould, noise, path
+from tkit import block, geo, join, move, place, tube, turn
 
 RGRIP = (-GRIP[0], GRIP[1], GRIP[2])
 
@@ -41,9 +41,9 @@ def goat_head(look=(0, 0), **_):
         stripe = ease(0.013, 0.006, np.abs(x - 0.031 - 0.12 * (0.106 - y))) * ease(0.03, 0.06, z) * ease(0.128, 0.110, y) * ease(0.044, 0.056, y)
         return 2.1 + 0.30 * noise(P, 0.018, 2) - 1.5 * stripe - 0.9 * ease(0.146, 0.168, z) - 0.5 * ease(0.03, 0.0, y)
     long = lambda P: (0.0125 + 0.026 * ease(0.085, 0.02, P[:, 1]) * ease(0.080, 0.035, P[:, 2]) + 0.010 * ease(0.03, -0.05, P[:, 2])) * ease(0.125, 0.080, P[:, 2])      # noqa: E731
-    out = heads.creature(ramp, 'stone-fur-white', f, tint, eyes, er, (38, 0.0104, 0.0162), 'amber', [((sg * 0.074, 0.122, -0.020), 0.128, 0.056, 0.013, (12, sg * 34, -sg * 98)) for sg in (-1, 1)], long, heads.swept((0, 0.06, 0.15)), [(0, 0.0355, 0.1760), (0.0120, 0.0335, 0.1700), (0.0230, 0.0350, 0.1420), (0.0330, 0.0460, 0.0960)], ((0, 0.0600, 0.1730), 0.0165, 0.0098, 0.0080, [('#1c1416', '#0c080c'), ('#7a6262', '#4a3a40'), ('#b89a94', '#84706f')], -14), look=look, wide=0.95, pupil=0.30, slit=2.2, out_=17, neck=(0.054, 0.058), ear=(1.9, 2.4, 0.5), hollow=1.0, bib=(0.066, 0.066, 4, 25), jowl=(0.034, 0.5), heavy=1.4, philtrum=(0, 0.052, 0.180), seed=11)
+    out = heads.creature(ramp, 'stone-fur-white', f, tint, eyes, er, (38, 0.0104, 0.0162), 'amber', [((sg * 0.074, 0.122, -0.020), 0.128, 0.056, 0.013, (12, sg * 34, -sg * 98)) for sg in (-1, 1)], long, heads.swept((0, 0.06, 0.15)), [(0, 0.0355, 0.1760), (0.0120, 0.0335, 0.1700), (0.0230, 0.0350, 0.1420), (0.0330, 0.0460, 0.0960)], ((0, 0.0600, 0.1730), 0.0165, 0.0098, 0.0080, [('#1c1416', '#0c080c'), ('#7a6262', '#4a3a40'), ('#b89a94', '#84706f')], -14), look=look, wide=0.95, pupil=0.30, slit=2.2, out_=17, neck=(0.054, 0.058), ear=(1.9, 2.4, 0.5), hollow=1.0, bib=(0.066, 0.066, 3, 26), jowl=(0.034, 0.5), heavy=1.4, philtrum=(0, 0.052, 0.180), seed=11, n=210)
     rr = np.random.default_rng(12)
-    n = 34                                                           # the beard, from under the lip and along the jaw
+    n = 27                                                           # the beard, from under the lip and along the jaw
     u = rr.random(n)
     roots = np.stack([rr.normal(size=n) * 0.0085, 0.014 - 0.002 * u, 0.142 - 0.062 * u], 1)
     out.append(('stone-fur-white', heads.blades(roots, np.stack([roots[:, 0] * 14, -np.ones(n), 0.10 - 0.30 * u], 1) + rr.normal(size=(n, 3)) * 0.07, np.stack([roots[:, 0] * 90, 0 * u, 1.0 - 1.4 * u], 1), (0.115 - 0.055 * u) * rr.uniform(0.65, 1.1, n), 0.0098, 0.0036, 1.9 + rr.uniform(-0.8, 0.4, n), ramp, 'fur', bend=np.stack([rr.normal(size=n) * 0.06, 0 * u, rr.uniform(-0.05, 0.22, n)], 1))))
@@ -52,7 +52,7 @@ def goat_head(look=(0, 0), **_):
     out.append(('stone-fur-white', heads.blades(roots, np.stack([roots[:, 0] * 14 + 0.2 * rr.normal(size=n), -0.25 * np.ones(n), np.ones(n)], 1), np.tile([0, 1.0, 0.6], (n, 1)), rr.uniform(0.034, 0.060, n), 0.0085, 0.0030, 2.0 + rr.uniform(-0.8, 0.3, n), ramp, 'fur', bend=np.array([0, -0.42, 0]))))
     HORN = [('#2c241e', '#120e12'), ('#8a7860', '#4e4244'), ('#c8b898', '#8c7c78')]
     for sg in (-1, 1):
-        out.append(('stone-horn', heads.horn([(sg * 0.030, 0.156, 0.018), (sg * 0.040, 0.225, -0.006), (sg * 0.058, 0.285, -0.070), (sg * 0.092, 0.292, -0.150), (sg * 0.126, 0.250, -0.196)], 0.0235, HORN, 17, 8, ((sg, 0, 0.3), 0.74), 0.003)))
+        out.append(('stone-horn', heads.horn([(sg * 0.030, 0.156, 0.018), (sg * 0.040, 0.225, -0.006), (sg * 0.058, 0.285, -0.070), (sg * 0.092, 0.292, -0.150), (sg * 0.126, 0.250, -0.196)], 0.0235, HORN, 13, 7, ((sg, 0, 0.3), 0.74), 0.003)))
     return out
 
 
@@ -303,7 +303,7 @@ def tally(p):
 def lookout():
     p = Person('lookout')
     lookout_pose(p)
-    P_.person(p, ('human', dict(skin='a', hair='brown', cut='shorn', beard='stubble', years=34, iris='green', nose=1.1, jaw=1.08, look=(4, 2))), {'L': 'cup', 'R': 'flat'}, 'tunic', 'red', girth=1.12, cape='teal', shoe='boot', hem=0.52)
+    P_.person(p, ('human', dict(skin='a', hair='sandy', cut='shorn', beard='stubble', years=34, iris='green', nose=1.1, jaw=1.08, look=(4, 2))), {'L': 'cup', 'R': 'flat'}, 'tunic', 'red', girth=1.12, cape='teal', shoe='boot', hem=0.52)
     tally(p)
     return p
 
@@ -311,7 +311,7 @@ def lookout():
 def cat_watch():
     p = Person('cat-watch', h=1.60)
     lookout_pose(p, 0.178)
-    P_.person(p, ('cat', dict(look=(4, 2))), {'L': 'cup', 'R': 'flat'}, 'tunic', 'teal', girth=0.92, cape='violet', head_size=1.14, sleeves=1.5, hem=0.46, sash='red')
+    P_.person(p, ('cat', dict(look=(4, 2), coat='smoke')), {'L': 'cup', 'R': 'flat'}, 'tunic', 'teal', girth=0.92, cape='violet', head_size=1.14, sleeves=1.5, hem=0.46, sash='red')
     tally(p)
     return p
 
@@ -341,7 +341,7 @@ def clerk(reach):
 def fox_clerk(reach):
     p = Person('fox-clerk', h=1.66)
     peg = clerk_pose(p, reach)
-    P_.person(p, ('fox', dict(look=(-8, 4))), {'L': 'cup', 'R': 'pinch'}, 'long', 'ochre', girth=0.92, head_size=1.16, sleeves=1.55, hem=0.16, sash='violet')
+    P_.person(p, ('fox', dict(look=(-8, 4), coat='cross')), {'L': 'cup', 'R': 'pinch'}, 'long', 'ochre', girth=0.92, head_size=1.16, sleeves=1.55, hem=0.16, sash='violet')
     F.glasses(p, 1.16)
     tally(p)
     held(p, 'R', 'lit-magenta', peg, [('#ff8ade', '#ff8ade'), ('#ffb0ea', '#ffb0ea')], 'lit', 0.9, at=(-0.064, -0.126, 0.036))
@@ -432,7 +432,7 @@ RPINCH = (-P_.PINCH[0], P_.PINCH[1], P_.PINCH[2])
 def laundress():
     p = Person('laundress', h=1.66, bulk=0.92)
     hanging(p, (1.905, 0.385))
-    P_.person(p, ('human', dict(skin='c', hair='brown', cut='parted', years=33, jaw=0.86, brow=0.62, nose=0.75, wide=0.96, smile=0.75, look=(0, 8))), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.88, hem=0.14, sash='cream')
+    P_.person(p, ('human', dict(skin='c', hair='auburn', cut='parted', years=33, jaw=0.86, brow=0.62, nose=0.75, wide=0.96, smile=0.75, look=(0, 8))), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.88, hem=0.14, sash='cream')
     kerchief(p, 'cream')
     return p
 

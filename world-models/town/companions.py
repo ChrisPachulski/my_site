@@ -16,7 +16,7 @@ import cast as C
 import heads
 import sculpt
 from heads import ease, eye
-from sculpt import F32, Field, Skin, blend, both, carve, curve, ell, mirrored, mould, noise, path, shell, within
+from sculpt import F32, Field, Skin, blend, both, carve, curve, ell, mirrored, mould, noise, path, within
 
 COATS = {
     'dachshund-1': {'colour': ['#b8692c', '#231c1b', '#151111'], 'pattern': 'points', 'hair': 'smooth', 'size': 1.18},
@@ -255,7 +255,6 @@ def wyrmling(name, size=0.42, frill=1.0, crest=1.0, sails=None):
     r.parts = []
     grow = np.diag([size, size, size, 1.0])
     j = {b: np.array(at) / size for b, (_, at) in r.bones.items()}
-    scales = lambda P: 0.0 * P[:, 0]                                    # noqa: E731  they are laid, not cut in
     share = 0.35 + 0.65 * min(1.0, sculpt.LEVEL / 0.37)
 
     def add(bone, f, step, tris, tint, finish='scale', ramp=HIDE, mat='stone-scale-teal', lines=()):

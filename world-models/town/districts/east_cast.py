@@ -193,7 +193,7 @@ def conjurer(M):
     h = 1.58
     p = Person('east-cat', h=h, calm=0.35)
     show(p, (0.31, 1.24, 0.28), 0.95)
-    P_.person(p, ('cat', dict(look=(0, 2))), {'L': 'grip', 'R': 'cup'}, 'long', 'cream', girth=0.92, cape='violet', sash='red', head_size=1.14, sleeves=1.35)
+    P_.person(p, ('cat', dict(look=(0, 2), coat='cream')), {'L': 'grip', 'R': 'cup'}, 'long', 'cream', girth=0.92, cape='violet', sash='red', head_size=1.14, sleeves=1.35)
     mask_up(p, 'comic', 1.05)
     for k, (x, y, z, r, ramp) in enumerate(((0.030, -0.235, 0.010, 0.040, ('#fff6c8', '#fff0c4')), (0.085, -0.330, 0.075, 0.022, ('#7ff0ff', '#7ff0ff')), (0.060, -0.345, -0.070, 0.018, ('#ff9ae0', '#ff9ae0')))):      # the lights over the open paw
         held(p, 'R', 'lit-wisp', move(ball(r, (0, 0, 0), 2), 0, 0, 0), [ramp, ramp], 'lit', 0.5, at=(x, y, z))

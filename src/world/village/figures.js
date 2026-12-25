@@ -109,7 +109,7 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   float lines = pow(0.5 + 0.5 * sin((q.y + 0.0016 * vlNoise(vec3(q.x * 55.0, q.y * 60.0, 1.0))) * 640.0), 5.0) * smoothstep(0.119, 0.124, q.y) * smoothstep(0.158, 0.146, q.y) * smoothstep(0.052, 0.034, ax) * front;
   vec2 feet = vec2(ax - ew - 0.0150, q.y - 0.0870); float far_ = length(feet);
   float crow = pow(0.5 + 0.5 * cos(atan(feet.y, max(feet.x, 1e-4)) * 8.0 + 0.4), 5.0) * smoothstep(0.0030, 0.0060, far_) * smoothstep(0.0170, 0.0100, far_) * step(0.0, feet.x);
-  relief -= old * (0.75 * lines + 0.35 * crow); paint *= 1.0 - old * (0.13 * lines + 0.07 * crow);
+  relief -= old * (0.75 * lines + 0.22 * crow); paint *= 1.0 - old * (0.13 * lines + 0.03 * crow);
   paint *= mix(vec3(1.0), vec3(0.90, 0.84, 0.80), old * smoothstep(0.62, 0.86, vlNoise(q * 62.0 + 21.0)) * smoothstep(0.110, 0.140, q.y));
   return relief;
 }
@@ -156,10 +156,10 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
   if (kind == 56.0) {                                                 // a thread, and the small folds between those that are modelled
     float turn = n.x * n.x / max(n.x * n.x + n.z * n.z, 0.001);        // the warp hangs, the weft goes round: across it is x before and behind, z at the sides
     float over = mix(sin(p.x * 2620.0), sin(p.z * 2620.0), turn) * sin(p.y * 2620.0) * fgFade(0.0024, px);
-    float slub = (mix(vlNoise(vec3(p.x * 480.0, p.y * 110.0, 3.0)), vlNoise(vec3(p.z * 480.0, p.y * 110.0, 5.0)), turn) + mix(vlNoise(vec3(p.x * 110.0, p.y * 480.0, 7.0)), vlNoise(vec3(p.z * 110.0, p.y * 480.0, 9.0)), turn) - 1.0) * fgFade(0.0028, px);      // thick and thin places of the yarn, both ways alike
+    float slub = (1.20 * mix(vlNoise(vec3(p.x * 480.0, p.y * 110.0, 3.0)), vlNoise(vec3(p.z * 480.0, p.y * 110.0, 5.0)), turn) + 0.55 * mix(vlNoise(vec3(p.x * 150.0, p.y * 480.0, 7.0)), vlNoise(vec3(p.z * 150.0, p.y * 480.0, 9.0)), turn) - 0.875) * fgFade(0.0028, px);      // thick and thin places of the yarn, the weft's fainter: at a metre it read as scan lines
     float w = vlNoise(p * vec3(26.0, 5.0, 26.0) + 2.2 * vlNoise(p * 7.0));
-    float fold = 1.0 - 2.0 * abs(w - 0.5);
-    fold = fold * fold * fgFade(0.05, px);
+    float fold = exp(-22.0 * (w - 0.5) * (w - 0.5));                    // a round crest: a crease here drew a leaf with a hard edge in the sun
+    fold *= fgFade(0.05, px);
     float worn = vlNoise(p * 9.0) + 0.5 * vlNoise(p * 31.0) - 0.75;    // washed and faded, never evenly
     float mud = smoothstep(0.62, 0.10, p.y) * smoothstep(0.35, 0.75, vlNoise(p * vec3(14.0, 6.0, 14.0)) + 0.3 * smoothstep(0.30, 0.12, p.y));
     return vec2(0.035 * over + 0.13 * slub + 2.0 * fold, 0.034 * over + 0.12 * slub + 0.09 * (fold - 0.45) + 0.09 * worn - 0.26 * mud);

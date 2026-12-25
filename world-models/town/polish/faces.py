@@ -308,6 +308,11 @@ def beard_of(beard, wide, jaw, ramp, seed, drop=0.0):
     deep, rich = 0.0115 if long else 0.0046, P_.RICH ** 0.8
     chin = blend(0.02, both(path([(0.0640 * wide, 0.0740, 0.0120), (0.0590 * wide * jaw, 0.0440, 0.0200), (0.0520 * wide * jaw, 0.0190, 0.0280), (0.0300 * wide * jaw, -0.0050 - drop * 0.6, 0.0560), (0, -0.0100 - drop - deep * 0.6, 0.0715)], [0.0070 + deep * 0.3, 0.0100 + deep * 0.5, 0.0130 + deep * 0.7, 0.0165 + deep, 0.0190 + deep])), ell((0, 0.0050 - drop * 0.5, 0.0640), (0.0300, 0.0170 + max(0.0, drop) * 0.5, 0.0300 + deep * 0.5)))
     lip = both(path(curve([(0.0020, 0.0365, 0.0985), (0.0145, 0.0340, 0.0950), (0.0290 * wide, 0.0190, 0.0800)], 4), along([0.0030, 0.0046, 0.0052], 9)))
+    shape = 'jaw' if long else ('jaw', 'chin', 'point')[seed % 3]            # round the whole jaw, on the chin alone, or let grow to a point
+    if shape == 'chin':
+        chin = carve(chin, both(ell((0.0640 * wide, 0.0400, 0.0060), (0.0270, 0.0560, 0.0440))), 0.006)
+    elif shape == 'point':
+        chin = blend(0.010, chin, ell((0, -0.0200 - drop, 0.0760), (0.0150, 0.0190, 0.0130)))
     mouth = ell((0, MY - 0.0010, 0.1040), (0.0225 * wide, 0.0092, 0.0200))
     body = blend(0.004, carve(blend(0.010, chin, lip), mouth, 0.004), lip)
     out = [mould(body.shifted(lambda P: 0.0022 * (np.abs(noise(P * np.array([1.0, 0.55, 1.0], dtype=F32), 0.010, 6)) - 0.35)), 0.0032, 380 / level(), ramp, 'hair', lambda P: np.clip(0.26 + 0.25 * noise(P, 0.012, 7), 0, 1))]

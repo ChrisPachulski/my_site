@@ -122,7 +122,7 @@ are each bound to one bone, so any pose is a rotation a bone.
 ### People and creatures, met at a metre
 
 The makers of `folk.py`, `faces.py` and `cloth.py` are for the figures of all four districts: `export_site.py` puts them in place for a district's cast alone (`dressed()`).
-`people.RICH` is how many triangles they lay: 1 on the piazza, 0.52 in a district. A figure is 14 to 20 thousand there and 9 to 14 here.
+`people.RICH` is how many triangles they lay: 0.82 on the piazza, 0.49 in a district. A figure is 13 to 19 thousand there and 9 to 14 here.
 
 - What is finer than a triangle is drawn by the shader and costs no bytes: a person's brows, lashes, the edge of the lips, stubble, blood in the cheeks and the lines years leave.
   `faces.card()` writes where they go beside the figure's bones (`face`), and `fgFace()` in `src/world/village/figures.js` draws them by the same curves the head is sculpted to

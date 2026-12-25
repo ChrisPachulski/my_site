@@ -12,20 +12,19 @@ import bpy                                                            # noqa: F4
 import numpy as np
 from mathutils.bvhtree import BVHTree
 
-import cast as C
 import heads
 import people as P_
 import sculpt
 import tkit
 from people import CLOTH, mat, turns
 from polish import folk as F
-from polish.folk import TAU, bar, inward, lay, onto, ribbon, skin, through, together, unit
-from sculpt import F32, Field, Skin, along, blend, both, carve, curve, ell, mirrored, mould, noise, path, slab, slope, within
+from polish.folk import TAU, bar, inward, lay, onto, ribbon, skin, through, unit
+from sculpt import F32, Field, Skin, along, blend, both, curve, ell, mirrored, mould, noise, path, slab, slope, within
 
 
 def many(n, k=1):
     """How many rows or columns a grid gets, of n in the forecourt: a multiple of k."""
-    return max(k, k * round(n * P_.RICH ** 0.72 / k))
+    return max(k, k * round(n * 0.94 * P_.RICH ** 0.85 / k))
 
 
 def share(tris):
@@ -91,9 +90,9 @@ def wear(p, bone, material, g, tag=None):
     p.hang(bone, material, g)
 
 
-def hide(p, tags, covers, deep=0.085, near=0.012):
+def hide(p, tags, covers, deep=0.085, near=0.012, proud=0.0):
     """The triangles of the parts put down as tags left out where covers (Skins) lie over them, and for a thumb's breadth round: nobody
-    sees them, and a visitor would download them."""
+    sees them, and a visitor would download them. proud: how far the crest of a fold may stand out through the cover and still go."""
     s = p.s
     P, F_, k = [], [], 0
     for c in covers:
@@ -109,7 +108,7 @@ def hide(p, tags, covers, deep=0.085, near=0.012):
         mid = g.V[T].mean(axis=1)
         n = unit(g.N.reshape(-1, 3, 3).mean(axis=1))
         out = g.V[T] - mid[:, None]
-        corners = np.concatenate([mid[:, None], g.V[T] + out / np.maximum(np.linalg.norm(out, axis=2, keepdims=True), 1e-9) * near * s], axis=1) + n[:, None] * 0.001 * s
+        corners = np.concatenate([mid[:, None], g.V[T] + out / np.maximum(np.linalg.norm(out, axis=2, keepdims=True), 1e-9) * near * s], axis=1) + n[:, None] * (0.001 - proud) * s
         gone = np.array([all(tree.ray_cast(q.tolist(), n[j].tolist(), deep * s)[0] is not None for q in corners[j]) for j in range(len(T))])
         left = Skin(g.V, T[~gone], g.N.reshape(-1, 3, 3)[~gone].reshape(-1, 3), g.K.reshape(-1, 3)[~gone].ravel(), g.ramp, g.finish)
         p.laid[tag] = (i, left)
@@ -228,14 +227,12 @@ def tunic_top(p, cloth, trunk, belt=1.055, stripes=False, **_):
             h = h * clear * np.clip(np.linalg.norm(np.roll(P, 2, axis=0) - np.roll(P, -2, axis=0), axis=1) / (0.070 * s) - 0.15, 0.05, 1.0)
             much[-1] = 1 - clear
             k = k + dye * h
-            off = off * clear + h - 0.0045 * under
+            off = off * clear + h - 0.0030 * under
         P = P + n * (np.asarray(off + 0 * a) * s)[:, None]
         G.append(P)
         K.append(np.clip(k + tone(P, 7), 0, 1))
     n1, n2 = (6, 4) if toga else (max(6, many(8)), many(6))
     band = 0.0135
-    rad = np.hypot(e[:, 0], high / s)
-    el = lambda q: rise + (0 - rise) * q                                  # noqa: E731
     step = band / np.maximum(np.hypot(np.hypot(e[:, 0], e[:, 2]), high / s), 0.05)      # the band's width, as an angle
     edge = 0.6
     row(top, rise + 0.35 * step, az0, edge, -0.004)
@@ -347,7 +344,7 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430, snug=False
                 bent = near * np.clip(dirs @ unit(unit(a - e) + unit(wr - e)), 0, 1)
                 cross = cross * (1 + 2.5 * near)
             hang = (0.030 if not long_ else 0.0 if snug else 0.040 if bone == 'forearm.' else 0.012) * u ** 1.4 * under
-            sunk = ((-0.0034, 0.0012, 0.0028)[i] if i < 3 else 0.0045) if bone == 'upperarm.' else 0.0060      # sewn on in a clean line round the shoulder
+            sunk = ((-0.0060, -0.0004, 0.0022)[i] if i < 3 else 0.0045) if bone == 'upperarm.' else 0.0060      # sewn on in a clean line round the shoulder
             lifted = 0.0016 if last and i >= len(rows) - 2 else 0.0
             P = mid + dirs * (r + (h + cross + hang + sunk + lifted) * min(1, f) * s)[:, None]
             if last:
@@ -371,7 +368,7 @@ def skirt(p, cloth, hem, trunk, belt_y=1.05, flare=1.0, folds=0.028, stripes=Fal
     size = rr.uniform(0.35, 1.40, n)[which]
     start = rr.uniform(-0.1, 0.55, n)[which]                               # some folds begin lower down than others
     ts = np.linspace(0, 1, many(9 if long else 7)) ** 1.15
-    ts = [*(ts * (1 - (border + 0.002) / (belt_y - hem))), 1.0 - border / (belt_y - hem), 1.0]
+    ts = [-0.028 / (belt_y - hem), *(ts * (1 - (border + 0.002) / (belt_y - hem))), 1.0 - border / (belt_y - hem), 1.0]
     G, K = [], []
     for i, t in enumerate(ts):
         b = a + (0.05 * np.sin(3 * a + seed) + 0.05) * t * t + 0.035 * np.sin(5 * t + 1.7 * which) * t
@@ -381,7 +378,7 @@ def skirt(p, cloth, hem, trunk, belt_y=1.05, flare=1.0, folds=0.028, stripes=Fal
         r, r0 = inward(base, mid, way, 0.62 * s * p.b), inward(cone, mid, way, 0.62 * s * p.b)
         tight = 1.0 - 0.60 * np.clip((r - r0) / (0.030 * s), 0, 1)
         grow = ease(start, start + 0.45, t) * 0.8 + 0.2
-        h = folds * (0.16 + 0.66 * t ** 0.8) * size * tight * grow * w['folds'] * np.where(wave < 0, 1.15 * wave, wave)
+        h = folds * (0.16 + 0.66 * max(t, 0.0) ** 0.8) * size * tight * grow * w['folds'] * np.where(wave < 0, 1.15 * wave, wave)
         P = mid + way * (r + (h + (0.0016 if i >= len(ts) - 2 else 0)) * s)[:, None]
         G.append(P)
         soil = w['soil'] * ease(0.62, 1.0, t) * (0.16 + 0.55 * np.clip(noise(P.astype(F32), 0.06, 11) + 0.2, 0, 1))
@@ -412,9 +409,9 @@ def lap(p, cloth, hem=0.62, tris=1300, border=0.020):
     solid = blend(0.06 * s, *parts, seat, web, P_.body(p).fat(0.006 * s))
     down = blend(0.05 * s, *[path([k + [0, 0, 0.014 * s], d + [0, 0, 0.022 * s], d + (d - k) * 0.5 + [0, 0, 0.022 * s]], [0.070 * s * b, 0.074 * s * b, 0.074 * s * b]) for k, d in zip(knees, drop)], path([knees[0] + [0, -0.03 * s, 0.010 * s], knees[1] + [0, -0.03 * s, 0.010 * s]], 0.050 * s), path([mid_k + [0, -0.03 * s, 0.006 * s], mid_d + [0, 0.0, 0.010 * s], mid_d + (mid_d - mid_k) * 0.5], 0.050 * s))
     solid = blend(0.05 * s, solid, down)
-    alone = blend(0.05 * s, blend(0.06 * s, *parts, seat, web), down)      # and without the body, which leans over it
+    alone = blend(0.05 * s, blend(0.06 * s, *parts, seat, web, p.u('pelvis', ell((0, 0.960, -0.006), (0.160 * b, 0.095, 0.112 * b)))), down)      # and without the breast, which leans over it
     T = F.frame(p, 'spine')
-    ahead, high = unit(T[:3, 2]), unit(T[:3, 1])
+    ahead = unit(T[:3, 2])
     along_, fell = unit(mid_k - mid_h), unit(mid_d - mid_k)
     over = unit(np.cross(along_, [1.0, 0, 0]))
     over = over if over[1] > 0 else -over
@@ -424,7 +421,7 @@ def lap(p, cloth, hem=0.62, tris=1300, border=0.020):
     mix = lambda u, v, k: unit(u * (1 - k) + v * k)                                                                 # noqa: E731
     long = float(np.linalg.norm(mid_d - mid_k))
     bend = mid_k + (over * -0.004 - along_ * 0.004) * s
-    spots = [(waist(1.062), ahead, 0.0), (waist(1.035), ahead, 0.1), (waist(0.990, 0.005), mix(ahead, over, 0.35), 0.25), (mid_h + along_ * 0.050 * s, mix(ahead, over, 0.80), 0.35)]
+    spots = [(waist(1.082), ahead, 0.0), (waist(1.035), ahead, 0.1), (waist(0.990, 0.005), mix(ahead, over, 0.35), 0.25), (mid_h + along_ * 0.075 * s, mix(ahead, over, 0.72), 0.35)]
     spots += [(mid_h + (mid_k - mid_h) * u, over, 0.45 + 0.25 * u) for u in np.linspace(0.36, 0.82, many(3))]
     spots += [(bend, mix(over, front, k), 0.75 + 0.1 * k) for k in (0.25, 0.58, 0.86)]
     spots += [(mid_k + fell * long * u, front, 0.85 + 0.15 * u) for u in (*np.linspace(0.34, 0.80, 2), 1 - (border + 0.002) * s / long, 1 - border * s / long, 1.0)]
@@ -451,6 +448,7 @@ def lap(p, cloth, hem=0.62, tris=1300, border=0.020):
         if t > 0.80:                                                      # what falls from the knee is not behind it
             back = (G[-1] - P) @ front - 0.010 * s
             P = P + np.outer(np.clip(back, 0, None) * np.clip(c * 2, 0, 1), front)
+            P = P + np.outer(np.clip((G[-1] - P) @ fell + 0.004 * s, 0, None) * np.clip(c * 2, 0, 1), fell)
         if t > 0.9:
             P = P + fell * (0.009 * np.sin(2 * a + seed) + 0.005 * np.sin(5 * a + 2 * seed))[:, None] * s * ease(0.9, 1.0, t)
         G.append(P)
@@ -524,7 +522,6 @@ def drape(p, cloth, trunk, foot=0.13, tris=0, sag=1.0):
         K[i] = np.clip(0.55 + (np.array([0.02, 0.62, 0.98, 0.42])[i % 4] - 0.55) * np.clip(0.45 + 0.6 * loose, 0, 1.1) + 0.12 * np.sin(TAU * u * 2 + i) + tone(G[i], 7), 0, 1)
     wear(p, 'spine', mat(cloth), grid(G, K, ramp, wrap=True, thick=0.005 * s, inner=3, away=np.repeat([[0.02, 1.16 * s, 0]], G.shape[0] * m, axis=0)), 'band')
     # the left arm in it, and what hangs from the forearm
-    p.rig.parts = [q for q in p.rig.parts if not (q[0] == 'upperarm.L' and getattr(q[2], 'finish', '') == 'skin')]      # nothing of its own skin is seen
     sleeve(p, 'L', cloth, 1.28, 1.0, False, snug=True)                    # its end is under what lies on the forearm
     e, wr = p.at('forearm.L'), p.at('hand.L', 0, 0.02, 0)
     way = unit(wr - e)
@@ -546,8 +543,10 @@ def drape(p, cloth, trunk, foot=0.13, tris=0, sag=1.0):
         mids += [e + way * far * 0.34 + np.array([0, min(y, 0.02) * s, 0])] * len(th)
         K.append(np.clip(0.58 + 0.34 * wave * big * min(1, g + 0.2) + tone(P, 7), 0, 1))
     wear(p, 'spine', mat(cloth), grid(G, K, ramp, wrap=True, thick=0.0055 * s, inner=2, away=mids, bands=[(len(prof) - 2, len(prof) - 1, 2.0)]), 'fall')
-    hide(p, ('top', 'to-feet'), [p.laid[n_][1] for n_ in ('band', 'fall')])
+    hide(p, ('top', 'to-feet'), [p.laid['band'][1]], 0.060)               # (not under what hangs from the forearm: one sees in behind that)
     hide(p, ('top',), [p.laid['upperarm.L'][1], p.laid['to-feet'][1]])
+    p.rig.parts = [q for q in p.rig.parts if not (q[0] == 'upperarm.L' and getattr(q[2], 'finish', '') == 'skin')]      # nothing of the arm's own skin is seen (last: laid counts parts)
+    p.laid = {}
 
 
 def patch(p, bone, G, cols, rows, at, down, cloth, dye=None, away=None):
@@ -593,7 +592,7 @@ def stitches(p, bone, line, middle, out, each, long=0.010, ramp=None, wide=0.002
 
 def belt(p, trunk, y=1.045, kind='leather', r=0.020, knot=True):
     """A strap with edges, holes and a bronze buckle, its end hanging; or a sash of soft stuff, wound twice and tied in a knot with two ends."""
-    s, rr, T = p.s, dice(p, 'belt'), F.frame(p, 'spine')
+    s, T = p.s, F.frame(p, 'spine')
     n = many(26)
     ang = np.arange(n) * TAU / n
     pts, out = F.round_waist(p, trunk, y, ang, 0.0240)
@@ -641,7 +640,7 @@ def belt(p, trunk, y=1.045, kind='leather', r=0.020, knot=True):
 def apron(p, cloth, trunk, hem=0.50, tris=900):
     """Leather, from the breast to the knee: a bib and a skirt cut from one hide, hemmed with a thong, a pocket sewn on, straps crossed on the
     back and strings tied over them. The hem is worn pale, and sparks and hot metal have marked the front."""
-    s, b, rr = p.s, p.b, dice(p, 'apron')
+    s, b = p.s, p.b
     ramp, seed = CLOTH[cloth], tkit.h(p.rig.name)
     T = F.frame(p, 'chest')
     full = robe(p, trunk, 0.10)
@@ -676,7 +675,7 @@ def apron(p, cloth, trunk, hem=0.50, tris=900):
     a = np.linspace(-1, 1, m)
     K = np.clip(K + 0.10 * np.sin(np.linspace(-1, 1, m) * wide * 7.5 + seed) - 0.45 * np.array(ts)[:, None] * np.exp(-((a - 0.25) / 0.30) ** 2) * (noise(G.reshape(-1, 3).astype(F32), 0.05, seed + 5).reshape(K.shape) > 0.1), 0, 1.15)      # scorched where the work is held
     wear(p, 'pelvis', mat(cloth), grid(G, K, ramp, 'hide', thick=0.0050 * s, inner=3, away=(0, 0.8 * s, 0), bands=((len(ts) - 2, len(ts) - 1, 1.5),)), 'apron')
-    hide(p, ('top', 'skirt'), [p.laid['bib'][1], p.laid['apron'][1]])
+    hide(p, ('top', 'skirt'), [p.laid['bib'][1], p.laid['apron'][1]], proud=0.016)
     off = lambda q: unit(q * [1, 0, 1])                                                                             # noqa: E731
     stitches(p, 'pelvis', G[7, 1:-1], np.array([0, 0.2, 0]), np.array([0, 0, 1.0]), 0.020, 0.0085)
     # the pocket, and what is kept in it
@@ -720,7 +719,7 @@ def cloak(p, cloth, hem=0.36, tris=2600, hood=True):
     cone = Field(d, [-m, 0, -m], [m, 1.6 * s, m])
     al, el, ar, er = [p.at(n) for n in ('upperarm.L', 'forearm.L', 'upperarm.R', 'forearm.R')]
     base = blend(0.07 * s, cone, path([al, al + (el - al) * 0.3], [0.080 * s, 0.066 * s]), path([ar, ar + (er - ar) * 0.42], [0.088 * s, 0.074 * s]))
-    if getattr(p, 'paw', False):                                          # it lies over the tail's root
+    if getattr(p, 'paw', False) and (p.rig.name.startswith('guard') or any(q[0] in ('tail', 'tail2') for q in p.rig.parts)):      # it lies over the tail's root (the guard's is put on last)
         j1, j2 = [through(turns(p.rig, p.pose)[n], [p.rig.bones[n][1]])[0] for n in ('tail', 'tail2')]
         base = blend(0.16 * s, base, path([j1, j2, j2 + np.array([0.02, -0.20, -0.14]) * s, j2 + np.array([0.06, -0.40, -0.18]) * s], np.array([0.060, 0.090, 0.128, 0.140]) * s))
     over = robe(p, P_.body(p, 0.0), 0.24, (1.25, 1.25)).fat(0.016 * s)
@@ -778,7 +777,6 @@ def cloak(p, cloth, hem=0.36, tris=2600, hood=True):
     left, right = G[1][-1], G[1][0]
     middle = (left + right) / 2
     ahead = unit(T[:3, 2] + 0.35 * T[:3, 1])
-    side = unit(left - right)
     q = middle + ahead * 0.012 * s
     if float(np.linalg.norm(left - right)) > 0.09 * s:                    # too far apart for a pin: a chain between two studs
         line = np.array(curve([right, middle + ahead * 0.030 * s - np.array([0, 0.030, 0]) * s, left], 6))
@@ -787,7 +785,7 @@ def cloak(p, cloth, hem=0.36, tris=2600, hood=True):
     else:
         ends = [(q, 0.030)]
     for q, size in ends:                                                  # a disc brooch: a rim, a hollow, a boss
-        p.hang('chest', 'stone-gold', bar([q - ahead * 0.004 * s, q + ahead * 0.005 * s, q + ahead * 0.0075 * s, q + ahead * 0.0045 * s, q + ahead * 0.0055 * s, q + ahead * 0.012 * s], np.array([1.0, 1.0, 0.84, 0.70, 0.42, 0.22]) * size * s, many(16), [0.4, 0.8, 1.0, 0.2, 0.7, 1.0], P_.GOLD, 'metal'))
+        p.hang('chest', 'stone-gold', bar([q - ahead * 0.004 * s, q + ahead * 0.005 * s, q + ahead * 0.0075 * s, q + ahead * 0.0045 * s, q + ahead * 0.0055 * s, q + ahead * 0.012 * s], np.array([1.0, 1.0, 0.84, 0.70, 0.42, 0.22]) * size * s, max(14, many(16)), [0.4, 0.8, 1.0, 0.2, 0.7, 1.0], P_.GOLD, 'metal'))
 
 
 def hem_(rows, place):
@@ -833,7 +831,6 @@ def veil(p, cloth, M):
             q, out = onto(skull, curve(line, 2), 0.0015)
             p.rig.add('head', 'stone-hair', bar(q, np.linspace(0.0085, 0.0105, len(q)) * (1 if P_.RICH > 0.6 else 1.7), 5, 0.45 + 0.30 * np.sin(np.arange(len(q)) * 1.7 + i), heads.HAIRS['brown'], 'hair').xf(M))
     G = np.array(G)
-    m = G.shape[1]
     p.rig.add('head', mat(cloth), grid(G, K, CLOTH[cloth], thick=0.0035, inner=1, away=(0, 0.02, -0.03), bands=hem_(len(G), w['edge'])).xf(M))
     for col in (0, -1):
         edge = G[:, col]
@@ -953,7 +950,7 @@ def plates(p, trunk, metal):
             for _ in range(2):
                 r = 0.5 * r + 0.25 * (np.roll(r, 1) + np.roll(r, -1))
             G.append(mid + way * (r + (roomy + o) * s)[:, None])
-            K.append(tint + 0.28 * noise(G[-1].astype(F32), 0.05, 3 + k) + 0.12 * np.cos(4 * a))
+            K.append(tint + 0.55 * noise(G[-1].astype(F32), 0.05, 3 + k) - 0.55 * (noise(G[-1].astype(F32), 0.035, 23 + k) > 0.45) + 0.12 * np.cos(4 * a))      # dulled, and here and there a spot of rust
         g = grid(G, np.clip(K, 0, 2), metal, 'metal', wrap=True, away=np.repeat(np.array(G).mean(axis=1), n, axis=0))
         p.hang('chest', 'stone-iron', g)
         all_.append(g)
@@ -1093,7 +1090,6 @@ def bare_foot(an):
 
 def legs(p, flesh, finish, material, girth=1.0, tint=1.0, shoe='sandal', paw=False, bare=True):
     p.paw = paw
-    s, rr = p.s, dice(p, 'feet')
     for side in 'LR':
         flip = (lambda f: f) if side == 'L' else mirrored                 # noqa: E731
         S = np.diag([1.0 if side == 'L' else -1.0, 1.0, 1.0, 1.0])
