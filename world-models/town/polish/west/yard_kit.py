@@ -149,11 +149,11 @@ def _():
 
 @thing('y-lash', ROPE)
 def _():
-    """What ties an upright on the y axis to a rail along x before it: three turns each way over the rail and round behind the post, and the end hanging."""
+    """What ties an upright on the y axis to a rail along x before it: two turns each way over the rail and round behind the post, and the end hanging."""
     out = []
     for s in (-1, 1):
         rings = []
-        for h, e in ((-0.036, 0.0), (-0.024, 0.012), (-0.012, 0.002), (0.0, 0.012), (0.012, 0.002), (0.024, 0.012), (0.036, 0.0)):
+        for h, e in ((-0.036, 0.0), (-0.018, 0.013), (0.0, 0.002), (0.018, 0.013), (0.036, 0.0)):
             rings.append([(x + e * (0.6 if x > 0 else -0.6), s * x * 0.55 + h, z + (e if z > 0 else -e)) for x, z in ((-0.078, 0.148 + 0.003 * s), (0.078, 0.148 + 0.003 * s), (0.084, -0.056), (-0.084, -0.056))])
         out.append(loft(rings, caps=False))
     return join(*out, tube([(0.076, 0.0, 0.158), (0.098, -0.12, 0.154), (0.094, -0.26, 0.146)], [0.010, 0.009, 0.012], 4))

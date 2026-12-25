@@ -96,6 +96,13 @@ def head(pointed):
     return join(prism([(x * 0.94, y - 0.02) for x, y in bow], -0.12, 0.42, 'z'), tkit.loft([[(x, y - 0.03, -0.12), (x, y - 0.03, 0.58), (x * 1.03, y + 0.07, 0.60), (x * 1.03, y + 0.07, -0.12)] for x, y in bow]))
 
 
+def tooth(x0, x1, deep, out):
+    """A dentil hung from y = 0 against z = 0: the four sides of it that show."""
+    V = [(x, y, z) for z in (0.0, out) for y in (-deep, 0.0) for x in (x0, x1)]
+    F = (4, 5, 7, 6), (0, 1, 5, 4), (0, 4, 6, 2), (1, 3, 7, 5)
+    return tkit.Geo(np.array(V, dtype=np.float64), np.array(F, dtype=np.int64).ravel(), np.full(4, 4, dtype=np.int64))
+
+
 def aedicules(m, spots):
     """Little temple fronts on the drum, at (degrees, pointed or bowed, what stands in it)."""
     every = [on(a) for a, _, _ in spots]
@@ -106,7 +113,7 @@ def aedicules(m, spots):
         lay(m, 'stone-plaster-ochre' if pointed else 'stone-dado', made('west-niche', lambda: looks_out(niche())), some)
         lay(m, FACE, made('west-wreath', laurel), [T @ shift(0, 3.99 if pointed else 4.02, 0.425) @ size(1.25) for T in some])
     lay(m, FACE, made('west-shell', lambda: looks_out(shell())), every)
-    lay(m, FACE, made('west-dentil', lambda: join(*[block(x - 0.036, x + 0.036, -0.085, 0.0, 0.0, 0.085, bevel=0.006) for x in np.linspace(-1.24, 1.24, 20)])), [T @ shift(0, 3.70, 0.42) for T in every])
+    lay(m, FACE, made('west-dentil', lambda: whole(tkit.merge([tooth(x - 0.036, x + 0.036, 0.085, 0.085) for x in np.linspace(-1.24, 1.24, 20)]))), [T @ shift(0, 3.70, 0.42) for T in every])
     columns = [T @ shift(s * 0.97, FOOT, 0.44) for T in every for s in (-1, 1)]
     lay(m, 'stone-granite', made('west-shaft', small_shaft), columns)
     lay(m, FACE, made('west-column-ends', lambda: thin(geo(column_ends()), 560)), columns)
@@ -122,7 +129,7 @@ def raking(s):
 
 def small_shaft():
     """A column's shaft, 1.93 m: it swells a little and narrows to its neck."""
-    return lathe([(0, 0.17), (0.098, 0.17), (0.092, 0.20), (0.094, 0.70), (0.090, 1.30), (0.080, 2.02), (0.086, 2.04), (0, 2.04)], 20)
+    return lathe([(0, 0.17), (0.098, 0.17), (0.092, 0.20), (0.094, 0.70), (0.090, 1.30), (0.080, 2.02), (0.086, 2.04), (0, 2.04)], 15)
 
 
 def column_ends():
@@ -276,14 +283,14 @@ def drum():
     lay(m, STONE, made('west-window', window), [on(a) for a in ARCHES])
     lay(m, 'stone-bronze', made('west-lattice', lattice), [on(a) for a in ARCHES])
     lay(m, 'lit-window', made('west-pane', pane), [on(a) for a in ARCHES])
-    dentils = made('west-dentils', lambda: tkit.merge([geo(block(-0.068, 0.068, -0.15, 0.0, 0.0, 0.15, bevel=0)).xf(shift(0, 0, -R) @ rot('y', 0.98 * (k - 2.5)) @ shift(0, 0, R)) for k in range(6)]))
+    dentils = made('west-dentils', lambda: whole(tkit.merge([tooth(-0.068, 0.068, 0.15, 0.15).xf(shift(0, 0, -R) @ rot('y', 0.98 * (k - 2.5)) @ shift(0, 0, R)) for k in range(6)])))
     lay(m, FACE, dentils, [on(a, y, 0.13) for y in (4.74, 8.94) for a in np.arange(FIRST + 2.9, LAST - 2, 5.88)])
     m.add(FACE, geo(ring([(-0.05, 4.58), (0.13, 4.58), (0.13, 4.755), (-0.05, 4.755)])))
     m.add(FACE, geo(ring([(-0.05, 8.78), (0.13, 8.78), (0.13, 8.955), (-0.05, 8.955)])))
     lay(m, FACE, made('west-bracket', bracket), [on(a, 12.27, 0.12) for a in np.arange(FIRST + 1.5, LAST, 3.0)])
     lay(m, FACE, made('west-antefix', temple.antefix), [on(a, 12.68, 0.50) @ size(0.52) for a in np.arange(FIRST + 1.5, LAST, 3.0)])
-    climb(m, None, 2.0, 7.6, 'east', 92, 0.28, bloom='stone-petal-violet', night='lit-magenta', low=-0.2, flat=on(76.0))
-    climb(m, None, 2.2, 8.4, 'west', 98, 0.28, bloom='stone-petal-white', night='lit-cyan', low=-0.2, flat=on(293.0))
+    climb(m, None, 2.0, 7.6, 'east', 78, 0.30, bloom='stone-petal-violet', night='lit-magenta', low=-0.2, flat=on(76.0))
+    climb(m, None, 2.2, 8.4, 'west', 82, 0.30, bloom='stone-petal-white', night='lit-cyan', low=-0.2, flat=on(293.0))
     foot(m)
     patch(m)
     wings(m)
@@ -303,7 +310,7 @@ def wings(m):
         lay(m, FACE, made('west-scroll', lambda: thin(geo(temple.scroll()), 300)), [side(15.8, 4.55) @ shift(x, 0, 0.02) @ rot('z', turned) @ size(0.42) for x, turned in ((-2.05, 180), (-1.20, 0), (1.20, 180), (2.05, 0))])
         lay(m, FACE, made('west-wreath', lambda: thin(geo(laurel()), 420)), [side(15.8, 4.60) @ shift(0, 0, 0.0) @ size(4.2, 4.2, 2.6)])
         m.add(FACE, geo(join(prism([(-0.02, 5.10), (0.10, 5.10), (0.16, 5.18), (0.16, 5.26), (-0.02, 5.30)], -2.75, 2.75, 'x'), prism([(-0.02, 3.86), (0.12, 3.90), (0.14, 3.98), (0.06, 4.02), (-0.02, 4.02)], -2.75, 2.75, 'x'))).xf(side(15.8)))
-        climb(m, None, 1.7, 5.6, 'wing%d' % s, 74, 0.25, bloom='stone-petal-red' if s > 0 else 'stone-fruit-rose', night='lit-magenta', flat=side(17.6 - 0.4 * (s > 0), -UP))
+        climb(m, None, 1.7, 5.6, 'wing%d' % s, 62, 0.27, bloom='stone-petal-red' if s > 0 else 'stone-fruit-rose', night='lit-magenta', flat=side(17.6 - 0.4 * (s > 0), -UP))
 
 
 def acanthus():

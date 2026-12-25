@@ -309,8 +309,8 @@ def harvest():
     kit.lots(m, 'stone-leaf-olive', once('w-leaf', square.leaf), [Q @ shift(x, ground(x, z) + 0.014, z) @ rot('y', 360 * r.random()) @ rot('x', near(r, -14, 4)) @ size(0.03, 0.05, near(r, 0.05, 0.075)) for x, z in [(near(r, -1.8, 1.6), near(r, -1.5, 1.7)) for _ in range(26)] if math.hypot(x, z) > 0.45])
     poles(m, WORN, [((-0.75, 0.045, -1.45), (1.65, 0.060, -1.05))], 0.015)
     lay(m, 'stone-clay', once('w-amphora', kit.amphora), place(1.98, 0.055, 1.18, 215) @ rot('x', 87) @ size(0.42))
-    fronts.lantern(m, place(-0.95, 2.15, 0.75, 30), 'night', 143.0, size=0.95, kind=1)
-    kit.rope(m, [(-0.95, 2.17, 0.75), (-0.92, 3.10, 0.72)], 0.007, 'night')
+    fronts.lantern(m, place(-0.95, 2.45, 0.75, 30), 'night', 143.0, size=0.95, kind=1)
+    kit.rope(m, [(-0.95, 2.47, 0.75), (-0.92, 3.10, 0.72)], 0.007, 'night')
     b.done()
     return m
 

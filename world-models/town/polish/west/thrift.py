@@ -12,7 +12,7 @@ import tkit
 from polish.west.kit import WHOLE, thin
 
 DICED = ('stone-tufa', 'stone-plaster', 'stone-earth', 'stone-paving')  # cut in cells to carry shade: they keep them
-SHAPES = {}                                                             # id of a shape: (the shape, held so its id stays its own; the rounded one)
+SHAPES = {}                                                             # id of a shape, its share: (the shape, held so its id stays its own; the rounded one)
 
 
 def down(x):
@@ -69,32 +69,35 @@ def lighter(g, few, uses=1):
     return h if uses * (g.tris - h.tris) > 2500 or packed(h) < packed(g) else g
 
 
-def shape(g, placed, uses=1, woven=False):
-    """g in as many triangles as show, its vertices on a grid: about 2 mm where it stands, and never finer than a hundred and twenty-eighth of itself."""
+def shape(g, placed, uses=1, woven=False, share=1.0):
+    """g in as many triangles as show, its vertices on a grid: about 2 mm where it stands, and never finer than a hundred and twenty-eighth of itself.
+    share: how much of that it is given, where nobody can come near."""
     if not len(g.V):
         return g
-    if id(g) not in SHAPES:
+    key = id(g), share
+    if key not in SHAPES:
         if isinstance(g, flora.Leafage):
-            SHAPES[id(g)] = g, sprays(g, 1 / 64)
-            return SHAPES[id(g)][1]
+            SHAPES[key] = g, sprays(g, 1 / 64)
+            return SHAPES[key][1]
         whole = g
-        g = lighter(g, max(0.8 * g.tris if woven else 0, enough(g.tris, placed)), uses)      # a basket in half its triangles is a crumpled one
+        g = lighter(g, max(0.8 * g.tris if woven else 0, enough(g.tris, placed) if share == 1.0 else max(40, share * enough(g.tris, placed))), uses)      # a basket in half its triangles is a crumpled one
         f, size = measure(g)
         grid = min(1 / 128, max(1 / 512, down(0.0022 / max(placed, 1e-4)))) if size != 1.0 or placed < 0.5 else 1 / 512
         V = f + np.round((g.V - f) / size / grid) * grid * size
-        SHAPES[id(whole)] = whole, sculpt.Skin(V, g.L.reshape(-1, 3), g.N, g.K, g.ramp, g.finish) if isinstance(g, sculpt.Skin) else tkit.Geo(V, g.L, g.C)
-        g = whole
-    return SHAPES[id(g)][1]
+        SHAPES[key] = whole, sculpt.Skin(V, g.L.reshape(-1, 3), g.N, g.K, g.ramp, g.finish) if isinstance(g, sculpt.Skin) else tkit.Geo(V, g.L, g.C)
+    return SHAPES[key][1]
 
 
-def laid(g, M, woven=False):
-    """A scattered piece, its shape and its 4x4s rounded, as M sets them in the town."""
+def laid(g, M, woven=False, crowded=False):
+    """A scattered piece, its shape and its 4x4s rounded, as M sets them in the town.
+    crowded: it is one of the drum's, which come into a view all at once. Three metres up, out of reach, a row of many or a rich
+    one does with half; a window's bars or a scroll in half its triangles is a broken one."""
     f, size = measure(g.proto)
     half = max(float(np.abs(g.proto.V - f).max()) / size, 1e-6)
     turn = np.linalg.inv(M)
     scale = [float(np.linalg.norm((M @ T)[:3, :3], axis=0).max()) for T in g.mats]
     out = tkit.Scattered(g.V, g.L, g.C)
-    out.proto = shape(g.proto, float(np.median(scale)) * size, list.__len__(g.mats), woven)
+    out.proto = shape(g.proto, float(np.median(scale)) * size, list.__len__(g.mats), woven, 0.5 if crowded and (list.__len__(g.mats) > 40 or g.proto.tris > 300) and min((M @ T @ np.array([*f, 1.0]))[1] for T in g.mats) > 3.0 else 1.0)
     out.mats = type(g.mats)()
     for T, s in zip(g.mats, scale):
         A = M @ T
@@ -118,7 +121,7 @@ def thrift(m, M=np.eye(4), once=True):
         new = []
         for g in geos:
             if isinstance(g, tkit.Scattered) and len(g.mats) > 1:
-                new.append(laid(g, M, key[1] == 'stone-wicker'))
+                new.append(laid(g, M, key[1] == 'stone-wicker', m.name == 'drum-dress'))
             elif once and type(g) in (tkit.Geo, tkit.Scattered) and len(g.V):
                 if g.tris > 300 and key[1] not in DICED:
                     g = lighter(g, 0.6 * g.tris)

@@ -821,7 +821,9 @@ Nine posts are kept here, and `tests/unit/village-west.test.mjs` names them. Fiv
 - people come before the flock in `cast`: the shader gives only the first ten bodies a shadow. The flock's shadow is a body hidden in each fleece (`flock_shade()`);
 - `figures.js` moves bones by a person's names, so a ewe's neck is called `spine` and a hatchling's wings `upperarm`, `forearm` and `hand`;
 - 56 lamps are the most a district may show, its neighbours' within reach included. The west has 54 of its own after hours: another there takes one away;
-- what stands against the wall or by a tower's door is in `polish/west/wall.py` (`SPRINGS`, `SHRINES`, `WHEELS`, `SEATS`) and again in `west.js` (`FOOT`, `POSTED`).
+- what stands against the wall or by a tower's door is in `polish/west/wall.py` (`SPRINGS`, `SHRINES`, `WHEELS`, `SEATS`) and again in `west.js` (`FOOT`, `POSTED`);
+- a bush stops a visitor by its stems, and `check-village.mjs` finds one that does not: those of the open ground are in `ground.py` (`SHRUBS`) and those at the drum's foot in
+  `rotunda.py` (`foot()`), and again in `west.js` (`SHRUBS`, `PLANTED`).
 
 `polish/west/thrift.py` rounds and thins what is made before it is packed. The files are 625 kB for both
 registers and 381 (day) or 384 (night) kB gzipped, at the most the west was given. The three trees' leaves are 60 kB of it and come from `flora.py`.

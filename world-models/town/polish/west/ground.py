@@ -9,10 +9,10 @@ import numpy as np
 import flora
 import sculpt
 import tkit
-from polish import beds, fronts, trades, walls
+from polish import beds, fronts, trades
 from polish.square import basket, bucket, lay, leaves, made, size
 from polish.west import fold, wall
-from polish.west.kit import glow_ring, thin
+from polish.west.kit import glow_ring, rose, thin
 from tkit import TAU, ball, geo, join, lathe, place, rot, scatter, shift, tube
 
 GROUND = -0.03                                                     # the open earth's own height
@@ -95,7 +95,7 @@ def wood(kind):
         a, lean = TAU * (k + 0.4 * r.random()) / 7, 0.30 + 0.35 * r.random()
         d = np.array([math.sin(a), 0, math.cos(a)])
         mid, tip = d * lean * 0.42 + [0, 0.35, 0], d * lean + [0, 0.78 - 0.25 * lean, 0]
-        out.append(tube([tuple(d * 0.03 - [0, 0.05, 0]), tuple(mid), tuple(tip)], [0.030, 0.020, 0.008], 5, caps=False))
+        out.append(tube([tuple(d * 0.03 - [0, 0.05, 0]), tuple(mid), tuple(tip)], [0.030, 0.020, 0.008], 4, caps=False))
     return geo(join(*out))
 
 
@@ -143,8 +143,8 @@ def bushes(m, spots, seed):
     if blue:
         lay(m, 'stone-petal-violet', made('west-floret', lambda: ball(1.0, (0, 0.6, 0), 1, (0.8, 1.2, 0.8))), blue)
     if bloom:
-        lay(m, 'stone-fruit-rose', walls.rose_head(), bloom, 'day')
-        lay(m, 'lit-magenta', walls.rose_head(), bloom[::2], 'night')
+        lay(m, 'stone-fruit-rose', made('west-rose', rose), bloom, 'day')
+        lay(m, 'lit-magenta', made('west-rose', rose), bloom[::2], 'night')
 
 
 def clump(kind):
