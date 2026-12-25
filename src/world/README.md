@@ -1158,6 +1158,9 @@ geometry carries. One asked for with any of these different is made for nothing,
 stalls as before. After a change to what is drawn, a first visit shows it:
 `node scripts/measure-walk.mjs <url> --start --cold --profile <dir>` with `onFirstUse` near the top.
 The environment's four (`lights.js`) and three small ones of the town's are still made one by one.
+A program that is made still has the card's own code to come, at the first draw with it, and that holds
+up every picture of the page: `primed()` draws a dot with each before the first frame, as soon as its
+program is there, and waits for the card between them; for the town, before it is shown.
 
 How a register is made ready before it is shown (`warm()` in `engine.js`), the first as well as one for a
 switch, in slices of about `SLICE_MS` (10 ms) between the page's frames, at idle times when built ahead:
