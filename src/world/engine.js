@@ -465,6 +465,53 @@ async function made(renderer, yieldEach) {
     if (yieldEach) await yieldEach();
   }
 }
+// A program that is made is not all: the card's own code for it is made when something is first drawn with it, on the one thread that draws for the whole
+// page, and a visit's first frame waited 6.5 s for all of them, the page's own pictures with it. So before that frame one thing is drawn with each, a dot
+// of it, as soon as its program is there and while the others are still being made; the next waits until the card has done with it.
+// root: what is to be drawn, of the scene or on its way into it. after: runs in the same task as each dot, to draw over it where the canvas is seen.
+async function primed(renderer, root, scene, yieldEach, after = () => {}) {
+  const gl = renderer.getContext();
+  const kinds = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    const programs = [...(renderer.properties.get(o.material).programs?.values() ?? [])];
+    const { blending, transparent, colorWrite } = o.material;
+    const shape = Object.entries(o.geometry.attributes).map(([name, a]) => name + a.itemSize + a.array.constructor.name + a.normalized);
+    const key = [...programs.map((p) => p.id), blending, transparent, colorWrite, !!o.isInstancedMesh, !!o.isBatchedMesh, ...shape].join();
+    if (programs.length && !kinds.has(key)) kinds.set(key, { o, programs });
+  });
+  const alone = Object.assign(new THREE.Scene(), { fog: scene.fog, environment: scene.environment, matrixWorldAutoUpdate: false });
+  const left = [...kinds.values()];
+  const lamps = [];
+  scene.traverse((o) => { if (o.isLight) lamps.push(o); });
+  const was = renderer.getScissorTest();
+  while (left.length && !gl.isContextLost()) {
+    const i = left.findIndex(({ programs }) => programs.every((p) => p.isReady()));
+    if (i < 0) {
+      await new Promise((go) => setTimeout(go, 8));
+      continue;
+    }
+    const [{ o }] = left.splice(i, 1);
+    const { frustumCulled, visible, children } = o;
+    const pending = renderer.shadowMap.needsUpdate;
+    Object.assign(o, { frustumCulled: false, visible: true, children: [] });
+    alone.children = [...lamps, o];                                    // lent, not moved
+    renderer.shadowMap.needsUpdate = false;
+    renderer.setScissorTest(true);
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.render(alone, nobody);
+    renderer.setScissorTest(was);
+    renderer.shadowMap.needsUpdate = pending;
+    Object.assign(o, { frustumCulled, visible, children });
+    after();
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    for (let t = 0; fence && t < 2500 && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED; t += 1) await new Promise((go) => setTimeout(go, 4));
+    gl.deleteSync(fence);
+    if (yieldEach) await yieldEach();
+  }
+  alone.children = [];
+}
 // The shadow maps' programs, one for each kind of thing that casts: as the shadow pass draws it, with no fog and no air of the room's.
 function askShades(renderer, scene, target) {
   const kinds = new Map();
@@ -488,7 +535,7 @@ function askShades(renderer, scene, target) {
 
 // One register of the room, built whole: shell, stations at their anchors, lights, environment,
 // the document camera's poses and the materials that breathe.
-async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool, tween }) {
+async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool, tween, first = false }) {
   const p = palette(mode);
   setHour(mode === 'day' ? hour : DEFAULT_HOUR);                   // the sky and the lights read it while they build
   register(p);                                                       // the stone made from here on takes this register's soft light
@@ -645,6 +692,7 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
   ask(renderer, bare.add(new THREE.Mesh(sheet, pens.tall), new THREE.InstancedMesh(sheet, pens.tall, 1)), bare, paper);
   const quad = new rig.FullScreenQuad(pens.spread);
   ask(renderer, quad._mesh, quad._mesh, paper);
+  if (first) await primed(renderer, scene, scene, yieldEach);          // nothing is on the canvas yet: a switch's register would be seen
   await made(renderer, yieldEach);
   paper.dispose();
   // The gallery, its rail and its plaques hang two metres off the wall: under a light as wide as the oculus what they throw on it
@@ -1314,6 +1362,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
           await pace?.yield();
           if (gone()) break;
         }
+        if (!gone() && room === r && freeTo) await primed(renderer, annex.group, r.scene, pace?.yield, () => { if (room === r) draw(); });
       }
       if (gone()) {
         annex.dispose();
@@ -1385,7 +1434,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const job = (async () => {
       if (pace) await new Promise((go) => setTimeout(go, 0));           // not in the task that asked: a click's page paints first
       await Promise.all([loadFaces(), rig.loadStone(), rig.loadShade(), loadGround()]);
-      const r = await buildRoom(renderer, m, { hour, state, yieldEach: pace?.yield, lightPool, tween });
+      const r = await buildRoom(renderer, m, { hour, state, yieldEach: pace?.yield, lightPool, tween, first });
       if (disposed || lost || gen !== generation) return null;          // dropped unfreed: its objects may belong to a lost context
       if (annexOf) await furnish(r, pace);
       if (pace && !first) await Promise.race([hung(r), new Promise((go) => setTimeout(go, DOOR_WAIT_MS))]);
