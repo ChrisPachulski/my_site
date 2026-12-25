@@ -1,5 +1,5 @@
 // The inside of a building, fetched (with this file) when a visitor comes near its door (index.js): its .room file read, its things drawn, what is in its air, and
-// what its own file (smithy.js) makes of it.
+// what its own file (smithy.js, shrine.js) makes of it.
 //
 //   openRoom(ctx, o)      o: { plan, mode, maps, state } -> { group, update(t, dt, v), press(id), verb(id), says(id), dispose() } or throws
 //
@@ -8,8 +8,11 @@ import { GROUND } from '../plan.js';
 import { lookOf } from './look.js';
 import { PAINTS } from './paints.js';
 import { makeSmithy, LOOK as SMITHY } from './smithy.js';
+import { makeShrine, LOOK as SHRINE } from './shrine.js';
+import { makeCounting, LOOK as COUNTING } from './counting-house.js';
 
-const ROOMS = { smithy: [makeSmithy, SMITHY] };
+const ROOMS = { smithy: [makeSmithy, SMITHY], shrine: [makeShrine, SHRINE], 'counting-house': [makeCounting, COUNTING] };
+const NAMES = Object.keys(PAINTS);
 
 async function bytesOf(path) {
   const res = await fetch(import.meta.env.BASE_URL + path);
@@ -84,6 +87,7 @@ async function read(THREE, path) {
   const head = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + long)));
   let at = 8 + long;
   const meshes = {};
+  const paint = head.paints ? head.paints.map((n) => Math.max(0, NAMES.indexOf(n))) : null;      // a file names its paints, so a paint added to the list by another room renumbers nothing
   for (const m of head.meshes) {
     const r = reader(bytes, at);
     const n = m.corners;
@@ -110,6 +114,7 @@ async function read(THREE, path) {
       U[i * 2] *= k;
       U[i * 2 + 1] *= k;
       O[i * 4 + 1] /= 255;
+      if (paint) O[i * 4] = paint[O[i * 4]];
     }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
@@ -131,7 +136,8 @@ async function read(THREE, path) {
 export async function openRoom(ctx, { plan, mode, maps, state }) {
   const { THREE, renderer, scene } = ctx;
   const [make, LOOK] = ROOMS[plan.id];
-  const set = { ...LOOK[mode], ground: GROUND };
+  const ground = GROUND + (plan.floor ?? 0);                           // the room's own floor: its heights are over that
+  const set = { ...LOOK[mode], ground };
   const got = await read(THREE, 'world/village/interiors/' + plan.id + '-' + mode + '.room');
   const { material, uniforms } = lookOf(ctx, { mode, plan, maps, light: got, set });
   const group = new THREE.Group();
@@ -141,7 +147,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
   for (const [name, { geometry, pivot }] of Object.entries(got.meshes)) {
     const m = new THREE.Mesh(geometry, material);
     m.name = 'inside-' + name;
-    m.position.set(pivot[0], pivot[1] + GROUND, pivot[2]);
+    m.position.set(pivot[0], pivot[1] + ground, pivot[2]);
     m.renderOrder = -10.9;
     parts[name] = m;
     group.add(m);
@@ -149,15 +155,17 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
   const room = make(ctx, { plan, mode, set, parts, uniforms, group, spots: got.spots, state });
   await renderer.compileAsync?.(group, new THREE.PerspectiveCamera(), scene);
   // A leaf of the door as the town's file has it, in the room's paints and lit as it lies when open: by the fire across the room, and a little by the door.
-  const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': 'bronze' };
-  const ids = Object.keys(PAINTS);
+  const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': plan.door.leaf ?? 'bronze', 'stone-gold': 'bronze' };
+  const ids = NAMES;
   function leaf(top, k, wide, hinge) {
     const [P, N, U, O, L, I] = [[], [], [], [], [], []];
     const v = new THREE.Vector3();
     const n = new THREE.Vector3();
     const at = new THREE.Vector3();
-    const turn = new THREE.Matrix4().makeRotationY(k ? -wide : wide);
-    const fire = new THREE.Vector3(...set.sources[0].at).add(new THREE.Vector3(0, GROUND, 0));
+    const turn = new THREE.Matrix4().makeRotationY(wide);
+    const fire = new THREE.Vector3(...set.sources[0].at).add(new THREE.Vector3(0, ground, 0));
+    const [along, off] = plan.door.out[0] ? ['z', 'x'] : ['x', 'z'];     // along the front, and through it
+    const from0 = along === 'z' ? hinge[2] : hinge[0];
     top.updateMatrixWorld(true);
     top.traverse((o) => {
       if (!o.isMesh) return;
@@ -169,8 +177,8 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
         n.fromBufferAttribute(normal, i).transformDirection(o.matrixWorld);
         P.push(v.x, v.y, v.z);
         N.push(n.x, n.y, n.z);
-        U.push(1 + v.y - GROUND, 1 + Math.abs(v.z - hinge[2]) + 0.4 * Math.abs(v.x));
-        const board = Math.floor(Math.abs(v.z - hinge[2]) / 0.23);
+        U.push(1 + v.y - ground, 1 + Math.abs(v[along] - from0) + 0.4 * Math.abs(v[off]));
+        const board = Math.floor(Math.abs(v[along] - from0) / 0.23);
         O.push(id, 0.2 + 0.6 * ((board * 0.381) % 1), 0, 0);
         at.set(v.x - hinge[0], 0, v.z - hinge[2]).applyMatrix4(turn);
         at.set(at.x + hinge[0], v.y, at.z + hinge[2]);
@@ -178,7 +186,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
         const to = fire.clone().sub(at);
         const d2 = to.lengthSq();
         const shade = 0.35 + 0.65 * (color ? color.getX(i) : 1);
-        L.push(Math.min(1, Math.sqrt(((Math.max(0, n.dot(to)) / Math.sqrt(d2) + 0.12) * shade * 1.9) / d2)), 0.12, 0.20 * shade);
+        L.push(Math.min(1, Math.sqrt(((Math.max(0, n.dot(to)) / Math.sqrt(d2) + 0.12) * shade * 1.9 * (set.leaf ?? 1)) / d2)), 0.12, 0.20 * shade);
       }
       const index = o.geometry.index.array;
       for (let i = 0; i < index.length; i += 1) I.push(from + index[i]);

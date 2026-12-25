@@ -44,14 +44,14 @@ vec3 seen(vec3 p, vec3 r, float soft) {
   vec3 c = uAmb * mix(1.0, 0.35, smoothstep(1.0, 5.0, q.y)) * (q.y < 0.02 ? 0.7 : 1.0);
   float near = distance(q, uFire.xyz);
   c += uTint[0] * uGlow.x * 0.16 / (0.6 + near * near * 0.28);
-  if (r.x < 0.0) {                                                    // the door, and what is out there
-    float s = (uDoor.x - p.x) / r.x; vec3 d = p + r * s;
-    float in_ = smoothstep(uDoor.w + e, uDoor.w - e, abs(d.z - uDoor.y)) * smoothstep(uDoor.z + e, uDoor.z - e, d.y);
+  if (r.DOORX * DOORWAY > 0.0) {                                      // the door, and what is out there
+    float s = (uDoor.x - p.DOORX) / r.DOORX; vec3 d = p + r * s;
+    float in_ = smoothstep(uDoor.w + e, uDoor.w - e, abs(d.DOORZ - uDoor.y)) * smoothstep(uDoor.z + e, uDoor.z - e, d.y);
     c += mix(uDoorUp.rgb, uDoorUp.rgb * vec3(0.55, 0.5, 0.45), smoothstep(1.4, 0.4, d.y)) * in_ * uGlow.z;
   }
   vec3 to = uLou.xyz - p; float a = dot(normalize(to), r);
   c += uTint[1] * uGlow.y * uLou.w * smoothstep(1.0 - 0.02 - soft * 0.25, 1.0 - 0.004 - soft * 0.03, a);
-  if (r.x > 0.0) {                                                    // the fire in its hearth
+  if (HEARTH && r.x > 0.0) {                                          // the fire in its hearth
     float s = (uFire.x - 0.55 - p.x) / r.x; vec3 d = p + r * s;
     float in_ = smoothstep(uFire.w + e, uFire.w - e, abs(d.z - uFire.z)) * smoothstep(0.62 + e, 0.62 - e, abs(d.y - uFire.y - 0.18));
     c += uTint[0] * uGlow.x * in_ * (s > 0.0 ? 2.1 : 0.0) * (0.65 + 0.5 * noise(d.zy * 5.0 + vec2(0.0, -uTime * 2.0)));
@@ -94,14 +94,14 @@ void main() {
     h = 0.006 * j + 0.004 * ga.r + 0.002 * tone; deep = mix(0.72, 1.0, j); rough = mix(1.0, rough, j);
   } else if (kind == ${KIND.plaster}) {
     float low = p.y;
-    float gone = fbm(s * 0.62 + 11.0) + 0.24 * smoothstep(1.1, 0.0, low) + 0.012 * (ga.g + gb.b) + 0.05 * smoothstep(0.35, 0.0, low);
+    float gone = fbm(s * 0.62 + 11.0) + 0.24 * smoothstep(1.1, 0.0, low) + 0.012 * (ga.g + gb.b) + 0.05 * smoothstep(0.35, 0.0, low) - BARE;
     float off = smoothstep(0.655, 0.665 + px, gone); float lip = smoothstep(0.60, 0.655, gone) * (1.0 - off);
     vec2 b = s / vec2(0.30, 0.085); float row = floor(b.y); b.x += 0.5 * mod(row, 2.0) + 0.1 * hash(vec2(row, 1.0)); vec2 c = fract(b);
     float j = smoothstep(0.002, 0.010 + px, min(min(c.x, 1.0 - c.x) * 0.30, min(c.y, 1.0 - c.y) * 0.085));
     vec3 br = mix(vec3(0.40, 0.34, 0.27), DADO_BRICK * (0.6 + 0.6 * hash(vec2(floor(b.x), row))), j) * (1.0 + ga.r);
     float dado = smoothstep(1.262, 1.258, low + 0.004 * noise(s * 9.0)); float band = smoothstep(1.30, 1.296, low) * (1.0 - dado);
     vec3 pl = col * (0.90 + 0.22 * grime);
-    pl = mix(pl, DADO * (0.72 + 0.5 * grime), dado * (0.93 - 0.55 * smoothstep(0.45, 0.72, fbm(s * 2.3 + 4.0)))); pl = mix(pl, BAND, band * 0.8);
+    pl = mix(pl, DADO * (0.72 + 0.5 * grime), dado * (0.93 - WORN * smoothstep(0.45, 0.72, fbm(s * 2.3 + 4.0)))); pl = mix(pl, BAND, band * 0.8);
     pl *= 1.0 + 0.55 * ga.g + 0.35 * gb.b;
     float drip = smoothstep(0.55, 0.85, noise(vec2(s.x * 7.0, s.y * 0.5))) * smoothstep(1.0, 3.8, low) * 0.35;
     pl *= 1.0 - drip * vec3(0.55, 0.62, 0.70);
@@ -131,7 +131,7 @@ void main() {
   } else if (kind == ${KIND.stone}) {
     col *= (0.82 + 0.34 * grime) * (1.0 + 1.0 * ga.r + 0.5 * gb.b); h = 0.006 * ga.r + 0.004 * gb.b;
     col = mix(col, col * vec3(0.55, 0.48, 0.42), smoothstep(0.5, 0.8, grime)); col = mix(col, col * 1.35, edge * 0.8);
-  } else if (kind == ${KIND.wood} || kind == ${KIND.boards}) {
+  } else if (kind == ${KIND.wood} || kind == ${KIND.boards} || kind == ${KIND.joinery}) {
     vec2 g = s;
     if (kind == ${KIND.boards}) { float b = floor(s.y / 0.21); float c = fract(s.y / 0.21); col *= 0.55 + 0.75 * hash(vec2(b, floor(s.x / 2.7 + hash(vec2(b, 1.0))))); float j = smoothstep(0.0, 0.05, min(c, 1.0 - c)); col *= mix(0.12, 1.0, j); h += 0.008 * j; g.x += 3.0 * hash(vec2(b, 7.0)); }
     float ring = noise(vec2(g.x * 0.7, g.y * 52.0 + 1.6 * noise(vec2(g.x * 0.9, g.y * 5.0))) + seed * 31.0);
@@ -141,6 +141,7 @@ void main() {
     float crack = smoothstep(0.80, 0.86, noise(vec2(g.x * 0.55, g.y * 26.0) + seed * 13.0)); col *= 1.0 - 0.72 * crack; h += 0.0022 * ring + 0.0010 * fine + 0.004 * wd - 0.003 * crack;
     col = mix(col, col * vec3(0.50, 0.44, 0.40), smoothstep(0.52, 0.80, grime) * 0.7);
     col = mix(col, col * 1.75 + 0.02, edge * (0.45 + 0.55 * noise(s * 9.0 + seed * 5.0))); rough = mix(rough + 0.12 * grime, rough * 0.62, edge); coat = 0.30;
+    if (kind == ${KIND.joinery}) { h *= 0.16; coat = 0.60; } else
     col = mix(col, vec3(0.03, 0.025, 0.022), 0.6 * soot * smoothstep(1.9, 3.4, p.y));
   } else if (kind == ${KIND.forged}) {
     float dent = noise(s * 34.0 + seed * 9.0) * 0.6 + noise(s * 71.0) * 0.4; h = (0.0007 * dent + 0.001 * gb.b) * (1.0 - smoothstep(0.0012, 0.005, px));
@@ -167,6 +168,48 @@ void main() {
   } else if (kind == ${KIND.scale}) {
     vec2 b = s * vec2(34.0, 26.0); b.x += 0.5 * mod(floor(b.y), 2.0); vec2 c = fract(b) - vec2(0.5, 0.0); float r = length(c * vec2(1.0, 0.85)); float sc = smoothstep(0.62, 0.35, r) * (1.0 - smoothstep(0.008, 0.03, px));
     vec3 hide = mix(col * 0.42, col, smoothstep(0.0, 0.40, tone_)); hide = mix(hide, vec3(0.78, 0.46, 0.17), smoothstep(0.45, 0.95, tone_)); col = mix(hide * 0.40, hide * (0.75 + 0.65 * hash(floor(b) + 3.0)), sc); h = 0.004 * sc; coat = 0.5;
+  } else if (kind == ${KIND.veined}) {                                // cut stone, polished: clouds of its colour, and veins through them
+    vec2 q = s * 1.35 + seed * 23.0; float cloud = fbm(q * 1.4); vec2 bend_ = vec2(cloud, fbm(q * 1.9 + 4.0)) * 1.7;
+    float vein = 1.0 - smoothstep(0.0, 0.050 + px, abs(fbm(q + bend_) - 0.47)); float hair_ = 1.0 - smoothstep(0.0, 0.028 + px, abs(fbm(q * 2.6 - bend_ + 9.0) - 0.5));
+    col *= 0.62 + 0.80 * cloud; col = mix(col, seed > 0.5 || mapped ? col * vec3(0.42, 0.36, 0.44) : col * 1.7 + 0.05, 0.60 * vein + 0.30 * hair_); col *= 1.0 + 0.30 * ga.r;
+    float dull = smoothstep(0.50, 0.75, grime); col *= 1.0 - 0.22 * dull; rough = mix(rough, 0.55, dull * 0.7); col = mix(col, col * 1.45 + 0.02, edge * 0.7); coat = 0.75; h = 0.0012 * gb.b;
+    if (mapped) { col *= mix(0.58, 1.0, smoothstep(0.0, 0.7, p.y + 0.35 * (grime - 0.5))); }
+  } else if (kind == ${KIND.sectile}) {                               // a floor of cut stone: squares and rounds, and in the middle a wheel of eleven
+    vec2 m = s - TUB; float rr = length(m); vec3 white = vec3(0.60, 0.53, 0.45); vec3 red = vec3(0.150, 0.026, 0.028); vec3 gold = vec3(0.50, 0.25, 0.060); vec3 green = vec3(0.030, 0.105, 0.070); vec3 grey = vec3(0.24, 0.225, 0.235);
+    if (vPaint.r < vPaint.b * 1.08) { white *= vec3(0.74, 0.70, 0.88); gold *= vec3(0.80, 0.66, 0.90); }
+    vec2 g = m / 0.92 + 0.5; vec2 id = floor(g); vec2 c = (fract(g) - 0.5) * 0.92; vec2 ac = abs(c); float odd = mod(id.x + id.y, 2.0); float box = max(ac.x, ac.y); float round_ = length(c);
+    float e0 = 0.46 - box; float seam = e0; vec3 st = white; float pick = hash(id + 0.5);
+    if (box < 0.375) { st = odd > 0.5 ? grey : gold; seam = min(seam, 0.375 - box);
+      if (odd > 0.5) { float q = 0.30 - round_; seam = min(seam, abs(q)); if (q > 0.0) st = pick > 0.5 ? red : green; }
+      else { float q = 0.27 - box; seam = min(seam, abs(q)); if (q > 0.0) { st = pick > 0.5 ? green : red; float d = 0.255 - (ac.x + ac.y); seam = min(seam, abs(d)); if (d > 0.0) st = white; } } } else seam = min(seam, abs(box - 0.375));
+    if (rr < 1.36) {                                                  // the wheel: a ray for each place the tree comes from
+      seam = min(abs(rr - 1.36), abs(rr - 1.24)); st = rr > 1.24 ? green : white; float a = atan(m.x, -m.y) / 6.28318 * 11.0; float ray = fract(a) - 0.5; float k = floor(mod(a, 11.0));
+      if (rr < 1.24) { seam = min(seam, abs(rr - 1.14)); if (rr < 1.14) { float w = 0.5 * (1.0 - smoothstep(0.42, 1.14, rr)) ; float edge_ = (abs(ray) - w * 0.98) * rr * 0.571; seam = min(seam, abs(edge_)); if (edge_ < 0.0) st = k < 1.0 ? gold : k < 2.0 ? red * 1.7 : k < 3.0 ? green : k < 4.0 ? vec3(0.045, 0.075, 0.19) : k < 5.0 ? grey * 1.5 : k < 6.0 ? gold * vec3(1.0, 0.62, 0.4) : k < 7.0 ? vec3(0.12, 0.05, 0.16) : k < 8.0 ? gold * 1.2 : k < 9.0 ? vec3(0.05, 0.16, 0.17) : k < 10.0 ? vec3(0.34, 0.14, 0.16) : green * vec3(2.0, 1.5, 0.8); else st = white; } }
+    }
+    float cloud = fbm(s * 5.2 + hash(id) * 9.0); float vein = 1.0 - smoothstep(0.0, 0.05 + px, abs(fbm(s * 3.6 + 1.6 * vec2(cloud, 0.3 + cloud * 0.5) + pick * 7.0) - 0.48));
+    st *= (0.66 + 0.66 * cloud) * (1.0 + 0.5 * ga.r); st = mix(st, st * 0.55 + 0.03, 0.55 * vein);
+    float j = smoothstep(0.0012, 0.0045 + px, seam); float worn = smoothstep(1.5, 0.2, abs(m.x) - 0.3 * noise(s * 0.9)) * smoothstep(1.6, -0.6, s.y - TUB.y); worn = max(worn, smoothstep(0.75, 0.25, abs(rr - 1.0)));
+    st *= mix(0.72, 1.08, worn) * (1.0 - 0.35 * smoothstep(0.55, 0.85, grime) * (1.0 - worn)); col = mix(vec3(0.085, 0.07, 0.055), st, j);
+    float crack = 1.0 - smoothstep(0.0, 0.010 + px, abs(noise(s * 1.15 + 5.0) - 0.5)); crack *= smoothstep(0.62, 0.80, noise(s * 0.55 + 2.0)); col *= 1.0 - 0.6 * crack;
+    rough = mix(mix(0.42, 0.20, worn), 1.0, 1.0 - j); coat = 0.85 * j; h = 0.0026 * j - 0.0015 * crack; deep = mix(0.75, 1.0, j);
+  } else if (kind == ${KIND.mosaic}) {                                // black and white cubes a thumb wide: bands round the walls, a flower of six in the middle
+    vec2 q = s + 0.0035 * vec2(noise(s * 5.0) - 0.5, noise(s * 5.0 + 7.0) - 0.5) * 2.0; float cube = 0.0195; vec2 id = floor(q / cube); vec2 c = fract(q / cube); vec2 at = (id + 0.5) * cube;
+    vec2 w0 = vec2(at.x - LO.x, HI.x - at.x); vec2 w1 = vec2(at.y - LO.z, HI.z - at.y); float dx_ = min(w0.x, w0.y); float dz_ = min(w1.x, w1.y); float d = min(dx_, dz_); float run = dx_ < dz_ ? at.y : at.x;
+    float ink = step(0.16, d) * step(d, 0.26) + step(0.31, d) * step(d, 0.335) + step(0.62, d) * step(d, 0.645);
+    ink += step(0.36, d) * step(d, 0.60) * step((d - 0.36) / 0.24, 1.0 - 2.0 * abs(fract(run / 0.26) - 0.5));
+    vec2 m = at - TUB; float rr = length(m); float R_ = 0.98; float fl = 0.0;
+    if (rr < 1.30) { for (int k = 0; k < 6; k++) { float a = float(k) * 1.04720; vec2 p0 = R_ * vec2(cos(a), sin(a)); vec2 p1 = R_ * vec2(cos(a + 2.09440), sin(a + 2.09440)); if (distance(m, p0) < R_ && distance(m, p1) < R_) fl = 1.0; }
+      ink = fl; ink += step(1.02, rr) * step(rr, 1.06) + step(1.10, rr) * step(rr, 1.22) * step(0.5, fract(atan(m.y, m.x) * 5.7296)) + step(1.255, rr) * step(rr, 1.30); }
+    ink = clamp(ink, 0.0, 1.0); float tone = hash(id); vec3 pale = col * (0.72 + 0.50 * tone) * mix(vec3(1.0), vec3(1.05, 0.92, 0.78), step(0.86, hash(id + 3.0))); vec3 dark = vec3(0.022, 0.021, 0.024) * (0.6 + 1.3 * tone);
+    vec3 st = mix(pale, dark, ink); float j = smoothstep(0.02, 0.10 + px / cube, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y))); float fine = 1.0 - smoothstep(0.25, 0.8, px / cube); j = mix(0.88, j, fine);
+    float gone = step(0.988, hash(id + 11.0)) * fine; float stain = smoothstep(0.52, 0.80, fbm(s * 1.4 + 3.0));
+    st *= 1.0 - 0.32 * stain; float path = smoothstep(1.2, 0.2, abs(s.y - uDoor.y) - 0.3 * noise(s)); st *= mix(0.86, 1.08, path);
+    col = mix(vec3(0.16, 0.14, 0.12), st, j * (1.0 - gone)); rough = mix(0.95, mix(0.50, 0.24, path) + 0.12 * tone, j); coat = 0.75 * j; h = (0.0011 * j + 0.0008 * tone - 0.002 * gone) * fine; deep = mix(0.82, 1.0, j);
+  } else if (kind == ${KIND.starred}) {                               // blue painted plaster, gilt stars on it, the paint gone thin here and there
+    vec2 g = s / 0.235; g.x += 0.5 * mod(floor(g.y), 2.0); vec2 id = floor(g); vec2 c = (fract(g) - 0.5) * 0.235; float a = atan(c.y, c.x) + 0.3 * hash(id); float r = length(c);
+    float star = smoothstep(0.004 + px, -px, r - 0.026 * (0.42 + 0.58 * pow(abs(cos(a * 2.5)), 2.6)) * (0.85 + 0.3 * hash(id + 2.0))) * step(0.10, hash(id + 7.0));
+    col *= 0.62 + 0.75 * grime; col *= 1.0 + 0.7 * ga.g + 0.4 * gb.b; float thin = smoothstep(0.63, 0.70, fbm(s * 1.1 + 31.0) + 0.03 * ga.g); col = mix(col, vec3(0.40, 0.36, 0.30), 0.45 * thin);
+    col = mix(col, vec3(0.74, 0.44, 0.12), star); metal = 0.9 * star; rough = mix(rough, 0.30, star); h = 0.0015 * star + 0.003 * ga.g - 0.002 * thin;
   } else if (kind == ${KIND.skin}) {                                  // a wing: veined, and the fire comes through it
     float vein = 1.0 - smoothstep(0.0, 0.045 + px, abs(fbm(s * 2.6 + 4.0) - 0.5)); vein = max(vein, 0.7 * (1.0 - smoothstep(0.0, 0.05 + px, abs(noise(s * 13.0) - 0.5))));
     col *= (0.62 + 0.55 * grime) * (1.0 + 0.7 * ga.r); col = mix(col, col * vec3(0.42, 0.30, 0.34), 0.75 * vein); h = 0.003 * vein + 0.004 * grime; coat = 0.35;
@@ -216,10 +259,10 @@ export function lookOf({ THREE, rig }, { mode, plan, maps, light, set }) {
     uSource: { value: set.sources.map((s) => new THREE.Vector4(s.at[0], s.at[1] + G, s.at[2], s.size)) },
     uSourceOf: { value: set.sources.map((s) => { const v = c(...s.tint); return new THREE.Vector4(v.x, v.y, v.z, s.strength ?? 1); }) },
     uAmb: { value: c(...set.ambient) }, uFire: { value: new THREE.Vector4(set.fire[0], set.fire[1], set.fire[2], set.fire[3]) },
-    uDoor: { value: new THREE.Vector4(plan.room.x[0], plan.door.mid, plan.door.h - 0.35, plan.door.w / 2) }, uDoorUp: { value: (() => { const v = c(...set.outside); return new THREE.Vector4(v.x, v.y, v.z, 1); })() },
+    uDoor: { value: new THREE.Vector4(plan.door.out[0] ? plan.room.x[plan.door.out[0] < 0 ? 0 : 1] : plan.room.z[plan.door.out[1] < 0 ? 0 : 1], plan.door.mid, plan.door.h - 0.35, plan.door.w / 2) }, uDoorUp: { value: (() => { const v = c(...set.outside); return new THREE.Vector4(v.x, v.y, v.z, 1); })() },
     uLou: { value: new THREE.Vector4(...set.louvre) }, uExtra: { value: new THREE.Vector4(0, 0, 0, 0) }, uExtraTint: { value: c(...(set.extra ?? ['#ff9a48'])) },
   };
-  const fill = { SOURCES: set.sources.length, LOW: v3([plan.room.x[0], 0, plan.room.z[0]]), HIGH: v3([plan.room.x[1], plan.room.top - 1.2, plan.room.z[1]]), DADO_BRICK: v3(c(day ? '#9a5638' : '#7a4a48').toArray()), DADO: v3(c(...set.dado).toArray()), BAND: v3(c(...set.band).toArray()), PATINA: v3(c(day ? '#4f7560' : '#3f7c78').toArray()), TUB: 'vec2(' + f(set.tub[0]) + ', ' + f(set.tub[1]) + ')', RELIEF: f(1.0), SHOWN: f(set.shown ?? 1), DEEPER: f(set.deeper ?? 0.35) };
+  const fill = { DOORX: plan.door.out[0] ? 'x' : 'z', DOORZ: plan.door.out[0] ? 'z' : 'x', DOORWAY: f(plan.door.out[0] || plan.door.out[1]), HEARTH: set.hearth === false ? 'false' : 'true', SOURCES: set.sources.length, LOW: v3([plan.room.x[0], 0, plan.room.z[0]]), HIGH: v3([plan.room.x[1], plan.room.top - 1.2, plan.room.z[1]]), DADO_BRICK: v3(c(day ? '#9a5638' : '#7a4a48').toArray()), DADO: v3(c(...set.dado).toArray()), BAND: v3(c(...set.band).toArray()), PATINA: v3(c(day ? '#4f7560' : '#3f7c78').toArray()), TUB: 'vec2(' + f(set.tub[0]) + ', ' + f(set.tub[1]) + ')', RELIEF: f(1.0), BARE: f(set.bare ?? 0), WORN: f(set.worn ?? 0.55), SHOWN: f(set.shown ?? 1), DEEPER: f(set.deeper ?? 0.35) };
   const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: Object.entries(fill).reduce((t, [k, v]) => t.replaceAll(new RegExp('\\b' + k + '\\b', 'g'), String(v)), FRAGMENT) });
   m.name = 'interior';
   return { material: m, uniforms };

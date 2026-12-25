@@ -99,7 +99,7 @@ def town():
 
     # the trades' gear before their doors
     put(once('forge', props.forge), place(*face(270, 32.6, 44.0, 6.0, 4.6, 1.3), 270))
-    put(once('mensa', props.counting_table), place(*face(270, 32.6, 58.4, 6.0, -0.3, 2.4), 270))
+    put(once('mensa', props.counting_table), place(*face(270, 32.6, 58.4, 6.0, -5.0, 2.4), 270))      # north of its house's arch, which is walked through (interiors/rooms.py)
     put(once('oven', props.oven), place(*face(270, 32.6, 72.2, 6.0, -5.6, 2.2), 270))
     put(once('tavern-table', lambda: props.table_set(1.5, 0.9, 3, 'tavern')), place(-23.6, 0, 47.4, 90))
     put(once('tavern-table2', lambda: props.table_set(1.3, 0.8, 2, 'tavern2')), place(-23.9, 0, 60.5, 80))

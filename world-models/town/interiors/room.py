@@ -31,6 +31,7 @@ CHANNELS = 3
 LEVEL = ('brick', 'plaster', 'flag')                          # laid in courses, whatever way they stand
 MAP = int(os.environ.get('ROOM_MAP', 1024))
 SAMPLES = int(os.environ.get('ROOM_SAMPLES', 256))
+EYES = int(os.environ.get('ROOM_EYES', 70))                    # from how many places a face is looked for before it is left out
 TO_BLENDER = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=float)
 
 
@@ -192,8 +193,8 @@ class Room:
             F /= np.maximum(np.linalg.norm(F, axis=1), 1e-12)[:, None]
             for i in range(len(A)):
                 mid = A[i].mean(axis=0)
-                some = [mid] + [mid * 0.25 + c * 0.75 for c in A[i]]
-                found = False
+                some = [mid] + ([mid * 0.25 + c * 0.75 for c in A[i]] if EYES > 20 else [])
+                found, facing = False, ()
                 for s in some:
                     to = E - s
                     far = np.linalg.norm(to, axis=1)
@@ -202,14 +203,14 @@ class Room:
                         break
                     facing = np.concatenate([[last] if last in facing[:1] else [], facing]).astype(int)
                     at = Vector(s + F[i] * 0.0015)
-                    for j in facing[:70]:
+                    for j in facing[:EYES]:
                         way = eyes[j] - at
                         if tree.ray_cast(at, way.normalized(), way.length)[0] is None:
                             found, last = True, j
                             break
                     if found:
                         break
-                p['keep'][i] = found
+                p['keep'][i] = found or (len(facing) > 0 and np.linalg.norm(np.cross(A[i][1] - A[i][0], A[i][2] - A[i][0])) > 0.03)      # of a large face a strip may show that no sample lies on
             now += int(p['keep'].sum())
         print('NOTE %d of %d triangles are seen from %d places, %.0f s' % (now, was, len(eyes), time.time() - self.began), flush=True)
 
@@ -376,7 +377,7 @@ class Room:
             out['M:' + name] = np.concatenate([np.stack([np.full(len(p['P']), p['mat']), np.clip(p['seed'], 0, 1) * 255, np.full(len(p['P']), 2.0 if p['toned'] else 1.0 * p['mapped'])], axis=1) for p in some])
             assert len(out['P:' + name]) == n
         import json
-        meta = dict(id=self.id, mode=self.mode, names=names, pivots=self.pivots, spots=self.points)
+        meta = dict(id=self.id, mode=self.mode, names=names, pivots=self.pivots, spots=self.points, paints=list(IDS))
         path = os.path.join(folder, '%s-%s.npz' % (self.id, self.mode))
         np.savez(path, map=light.astype(np.float32), meta=np.array(json.dumps(meta)), **out)
         print('WROTE %s, %.0f s' % (path, time.time() - self.began), flush=True)

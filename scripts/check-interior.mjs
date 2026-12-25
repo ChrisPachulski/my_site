@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { PAINTS } from '../src/world/village/interiors/paints.js';
 import { INTERIORS } from '../src/world/village/interiors/plan.js';
+import { CATALOG } from '../src/lib/catalog.js';
 
 const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
@@ -181,7 +182,8 @@ try {
           await page.keyboard.press('KeyF');
           const opened = await page.waitForFunction((slug) => window.location.pathname.includes(slug) || !!document.querySelector('.article-modal-backdrop'), t.post, { timeout: 15000 }).then(() => true, () => false);
           const text = await page.evaluate(() => document.querySelector('.article-modal-backdrop')?.textContent.slice(0, 4000) ?? '');
-          say(t.id + ' then opens ' + t.post, then.verb === 'read' && opened && /recask/i.test(text), then.verb + ', ' + (opened ? 'open' : 'nothing opened'));
+          const flat = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+          say(t.id + ' then opens ' + t.post, then.verb === 'read' && opened && flat(text).includes(flat(CATALOG.find((p) => p.slug === t.post).title.split(':')[0])), then.verb + ', ' + (opened ? 'open' : 'nothing opened'));
           await page.keyboard.press('Escape');
           await page.waitForTimeout(900);
         }
@@ -202,7 +204,8 @@ try {
       say('nothing of the town is drawn with the back to the door, and it is there through it', inward.calls < 40 && inward.triangles < 120000 && outward.triangles > inward.triangles, inward.calls + ' draw calls and ' + inward.triangles + ' triangles; ' + outward.calls + ' and ' + outward.triangles);
 
       // Out again by keys, backwards from inside.
-      await page.evaluate(PUT, { at: spot(-2.6), look: spot(8) });
+      const open = await page.evaluate(([x, z]) => window.__village.ground.snap(x, z, 0.32), spot(-2.6));      // or as near to that as nothing stands
+      await page.evaluate(PUT, { at: open, look: spot(0.5) });
       await page.waitForTimeout(300);
       at = await hold(page, 'KeyW', (p) => into(p) < -1.5, 8000);
       say('W walks out again', into(at) < -0.8, (-into(at)).toFixed(2) + ' m before the wall');

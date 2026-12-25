@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, veined: 19, sectile: 20, starred: 21, mosaic: 22, joinery: 23 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -37,4 +37,16 @@ export const PAINTS = {
   crystal: ['#9fd0e0', '#58c8dc', 0.08, 'glass', { lit: 0.12 }],
   boards: ['#56381f', '#443030', 0.8, 'boards'],
   membrane: ['#6e3a2c', '#6a3230', 0.5, 'skin'],
+  // The shrine's: cut stone, polished; a floor of it in a pattern; a blue ground with gilt stars; red paint; gilding.
+  sectile: ['#b9ab98', '#8f8698', 0.30, 'sectile'],
+  pavon: ['#d6c9ba', '#a89fb4', 0.32, 'veined'],
+  giallo: ['#c8923f', '#b07a48', 0.30, 'veined'],
+  porphyry: ['#6b2326', '#5c2434', 0.26, 'veined'],
+  verde: ['#2c5a44', '#275a58', 0.28, 'veined'],
+  azure: ['#1f4574', '#1b2c96', 0.7, 'starred'],
+  rubro: ['#8e2f20', '#7a2a3a', 0.8, 'plain'],
+  gilt: ['#dca23c', '#dba24a', 0.24, 'polished', { metal: 0.95 }],
+  mosaic: ['#d8cdb8', '#9d94a8', 0.42, 'mosaic'],                     // the counting house's floor: black and white cubes
+  walnut: ['#7a4a2a', '#604038', 0.40, 'joinery'],                   // furniture: planed, and waxed for years
+  walnutdark: ['#452a1b', '#3a292a', 0.46, 'joinery'],
 };

@@ -104,7 +104,7 @@ def stone(long, high, deep, seed, n=3, wear=1.0, dip=0.0, under=False):
     return without(geo(loft(rings)), lambda P: P[:, 2].max() < 1e-4 or not under and P[:, 1].max() < 1e-4)
 
 
-WAY_IN = {('smithy', 1)}                                               # a house and the bay of its front a visitor walks in by (interiors/rooms.py ROOMS)
+WAY_IN = {('smithy', 1), ('counting', 1)}                                               # a house and the bay of its front a visitor walks in by (interiors/rooms.py ROOMS)
 
 
 def plinth(m, x0, x1, z0, z1, h=0.4, layer='shell', mat=STONE):

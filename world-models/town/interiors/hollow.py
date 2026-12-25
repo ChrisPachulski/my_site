@@ -5,6 +5,9 @@
 #   pieces = hollow.opened(pieces)       pieces as gather() gives them
 #   lamps = hollow.lamps_left(lamps)
 #
+# A door need not be an arch, nor its room level with the ground outside (rooms.py square, floor): heights here are over the room's floor. Where
+# the building's model hangs its doors already (leaves: 'own'), those are its leaves, hung as deep in the wall as the timber ones are.
+#
 # The leaves are drawn shut, each a group of its own: door-<id>-0 is the one at the lower x or z, door-<id>-1 the other. The site swings
 # each about the upright line where the wall's inner face meets its jamb.
 #
@@ -32,6 +35,7 @@ SILL = 0.03                                                  # the threshold's t
 FACE = -0.385                                                # the leaves' boards, their outer side
 BOARD = 0.045
 MOST = 3500                                                  # triangles a pair of leaves
+LEAVES = ('stone-bronze', 'stone-gold')                      # what a building's own doors are made of: their leaves, and what is set on them
 
 
 # -- the front's own frame
@@ -42,14 +46,15 @@ class Front:
         along, out = (np.array(v, dtype=float) for v in WAYS[door['faces']])
         self.B = np.eye(4)
         self.B[:3, 0], self.B[:3, 1], self.B[:3, 2] = along, (0, 1, 0), out
-        self.B[:3, 3] = along * door['mid'] + np.abs(out) * door['front'] + np.array([0, GROUND, 0])
+        self.B[:3, 3] = along * door['mid'] + np.abs(out) * door['front'] + np.array([0, GROUND + room.get('floor', 0.0), 0])
         self.inv = np.linalg.inv(self.B)
         self.half, self.spring, self.deep = door['w'] / 2, door['spring'], abs(door['inner'] - door['front'])
-        self.crown = self.spring + self.half
+        self.square, self.own = door.get('square', False), door.get('leaves') == 'own'
+        self.crown = self.spring + (0 if self.square else self.half)
         x0, x1, z0, z1 = room['room']
         ends = np.array([[x, GROUND, z, 1.0] for x in (x0, x1) for z in (z0, z1)]) @ self.inv.T
         self.u0, self.u1, self.far = ends[:, 0].min(), ends[:, 0].max(), ends[:, 2].min()
-        self.top = room['top']
+        self.top, self.cut, self.blind = room['top'], room.get('cut', 0.0), room.get('blind')
         self.windows = [(a - door['mid'], b - door['mid'], y0, y1) for a, b, y0, y1 in room['windows']]
 
     def into(self, g, M):
@@ -63,7 +68,7 @@ class Front:
         """Which are in the way in: under the arch and before the room, less that much of its head and side of its jambs."""
         x, y = P[:, 0], P[:, 1]
         r = self.half - less
-        under = (np.abs(x) < self.half - side) & ((y < self.spring) | (np.hypot(x, y - self.spring) < r))
+        under = (np.abs(x) < self.half - side) & ((y < self.spring - (less if self.square else 0)) | (not self.square and np.hypot(x, y - self.spring) < r))
         return under & (y > low) & (P[:, 2] < out) & (P[:, 2] > -self.deep - 0.2)
 
 
@@ -137,12 +142,50 @@ def spans(F, V):
     return len(front) and front[:, 0].min() < -F.half - RETURN and front[:, 0].max() > F.half + RETURN and front[:, 1].max() < 1.0
 
 
-def hollowed(F, p, plinths):
-    """What is left of a piece: a list of pieces."""
+def apart(g):
+    """A Geo as the solids it was joined from."""
+    bm, out = tkit.to_bm(g), []
+    left = set(bm.verts)
+    while left:
+        some, todo = set(), [left.pop()]
+        while todo:
+            v = todo.pop()
+            some.add(v)
+            for e in v.link_edges:
+                w = e.other_vert(v)
+                if w in left:
+                    left.discard(w)
+                    todo.append(w)
+        verts = sorted(some, key=lambda v: v.index)
+        at = {v: i for i, v in enumerate(verts)}
+        faces = [f for f in bm.faces if f.verts[0] in some]
+        out.append(tkit.Geo(np.array([v.co[:] for v in verts]), np.array([at[v] for f in faces for v in f.verts], dtype=np.int64), np.array([len(f.verts) for f in faces], dtype=np.int64)))
+    bm.free()
+    return out
+
+
+def unsilled(F, V, g):
+    """A door's stone frame less its sill between the jambs, whose ends stay under them; or None, if that is not all that lies across the way in."""
+    out = []
+    for one in apart(tkit.Geo(V, g.L, g.C)):
+        if not across(F, one.V, one):
+            out.append(one)
+        elif one.V[:, 1].max() < 0.2:
+            out += [clip(one, ((s * (F.half - 0.002), 0, 0), (-s, 0, 0))) for s in (-1, 1)]
+        else:
+            return None
+    return tkit.merge(out)
+
+
+def hollowed(F, p, plinths, hung):
+    """What is left of a piece: a list of pieces. hung: takes the building's own doors."""
     name, grp, lay, mat, g, M, laid = p
     V = F.into(g, M)
     lo, hi = V.min(axis=0), V.max(axis=0)
-    if name == 'ground' or lo[0] > F.u1 or hi[0] < F.u0 or lo[1] > F.top + 0.4 or lo[2] > STAND or hi[2] < F.far or hi[1] < FLOOR:
+    if F.own and mat in LEAVES and max(-lo[0], hi[0]) < F.half and lo[1] > -0.05 and hi[1] < F.crown and lo[2] > -0.3 and hi[2] < 0.3:
+        hung.append((lay, mat, tkit.Geo(V, g.L, g.C)))
+        return []
+    if name == 'ground' or lo[0] > F.u1 + F.cut or hi[0] < F.u0 - F.cut or lo[1] > F.top + 0.4 or lo[2] > STAND or hi[2] < F.far - F.cut or hi[1] < FLOOR:
         return [p]
     pane = (mat.startswith('lit-') or mat == 'stone-dark') and hi[2] - lo[2] < 0.1
     if pane:
@@ -161,6 +204,9 @@ def hollowed(F, p, plinths):
         return [p]
     mid = middles(V, g)
     gone = F.within(mid, 0.001 - F.deep)
+    if F.cut:                                                  # a wall's inner face stands before the niche cut in it
+        n, on = looks(V, g), (mid[:, 1] > FLOOR) & (mid[:, 1] < F.top + 1.6) & (mid[:, 0] > F.u0 - F.cut) & (mid[:, 0] < F.u1 + F.cut) & (mid[:, 2] > F.far - F.cut) & (mid[:, 2] < -F.deep)
+        gone |= on & (((mid[:, 2] < F.far + 0.05) & (n[:, 2] > 0.7)) | ((mid[:, 0] < F.u0 + 0.05) & (n[:, 0] > 0.7)) | ((mid[:, 0] > F.u1 - 0.05) & (n[:, 0] < -0.7)))
     if mat == 'stone-dark' and hi[2] - lo[2] > 1.0:                                  # and the lids over the room, which are wider than it
         gone |= (np.abs(looks(V, g)[:, 1]) > 0.5) & F.within(np.stack([mid[:, 0], np.full(len(mid), 1.0), mid[:, 2]], axis=1), 0)
     if gone.any():
@@ -180,6 +226,9 @@ def hollowed(F, p, plinths):
         s = math.copysign(1.0, lo[0] + hi[0])
         return [(name, grp, lay, mat, tkit.merge([clip(own, ((0, 0, -SAWN), (0, 0, -1))), clip(own, ((0, 0, -SAWN), (0, 0, 1)), ((s * F.half, 0, 0), (-s, 0, 0)))]), F.B, False)]
     if across(F, V, g):
+        rest = unsilled(F, V, g) if F.square else None
+        if rest is not None:
+            return [(name, grp, lay, mat, rest, F.B, False)]
         raise SystemExit('hollow.py: %s %s %s stands across the way in, and is neither a plinth nor a weed' % (name, lay, mat))
     return [p]
 
@@ -334,6 +383,25 @@ def leaf(F, seed, n):
     return out
 
 
+def own_leaves(F, id_, hung):
+    """The building's own doors as leaves() gives them: set back in the wall, and framed behind, where whoever is inside sees them."""
+    out = []
+    for k, s in enumerate((-1.0, 1.0)):
+        by = {}
+        for _, mat, g in hung:
+            if s * g.V[:, 0].mean() > 0:
+                by.setdefault(mat, []).append(g)
+        face = max(g.V[:, 2].max() for g in by[LEAVES[0]])
+        back, foot, head = (f(np.concatenate([g.V[:, i] for g in by[LEAVES[0]]])) for f, i in ((np.min, 2), (np.min, 1), (np.max, 1)))
+        a, b = 0.012, F.half - 0.012                                                # from its hinge to where the two meet, less the pivot's play
+        ribs = [(a, a + 0.13, foot, head), (b - 0.13, b, foot, head)] + [(a, b, y, y + 0.15) for y in (foot, foot + 0.30 * (head - foot), foot + 0.64 * (head - foot), head - 0.15)]
+        by[LEAVES[0]] += [tkit.geo(tkit.block(*sorted((s * (F.half - u0), s * (F.half - u1))), y0, y1, back - 0.022, back + 0.004, bevel=0.006)) for u0, u1, y0, y1 in ribs]
+        for mat, geos in by.items():
+            out.append(('door-' + id_, 'door-%s-%d' % (id_, k), 'shell', mat, tkit.merge(geos).xf(tkit.shift(0, SILL - foot + 0.004, FACE - face + 0.05)), F.B, False))
+    print('HOLLOW %s: its own doors are %d triangles' % (id_, sum(p[4].tris for p in out)), flush=True)
+    return out
+
+
 def hoop(path, mid, r):
     """A closed ring of round bar."""
     n, V = len(path), []
@@ -371,16 +439,21 @@ def leaves(F, id_):
 
 def opened(pieces):
     for id_, room in ROOMS.items():
-        F, plinths, out = Front(room), [], []
+        F, plinths, hung, out = Front(room), [], [], []
         for p in pieces:
-            out.extend(hollowed(F, p, plinths))
+            out.extend(hollowed(F, p, plinths, hung))
         for name, grp, lay, mat, h, off in plinths:
             out.extend((name, grp, lay, mat, g, F.B, False) for g in corner_stones(F, h, off))
-        name, grp, lay, mat = plinths[0][:4]
+        name, grp = plinths[0][:2] if plinths else (id_, next(p[1] for p in out if p[0] == id_))
         out.append((name, grp, 'shell', 'stone-travertine', threshold(F), F.B, False))
+        if F.blind:
+            a, b, y0, y1 = F.blind
+            out.append((name, grp, 'shell', 'stone-dark', tkit.Geo(np.array([(a, y0, -0.02), (b, y0, -0.02), (b, y1, -0.02), (a, y1, -0.02)], dtype=float), np.arange(4), np.array([4])), F.B, False))
         was, now = (sum(p[4].tris for p in ps) for ps in (pieces, out))
         print('HOLLOW %s: %d triangles taken out, %d plinths parted' % (id_, was - now, len(plinths)), flush=True)
-        pieces = out + leaves(F, id_)
+        if F.own and not hung:
+            raise SystemExit('hollow.py: %s has no doors of its own to hang' % id_)
+        pieces = out + (own_leaves(F, id_, hung) if F.own else leaves(F, id_))
     return pieces
 
 
