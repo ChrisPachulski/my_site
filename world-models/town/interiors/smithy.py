@@ -246,7 +246,11 @@ def boards(x0, x1, y0, y1, z0, z1, n, along='x', bevel=0.007):
 def fire():
     q = rng('fire')
     c = (35.32, 0.93, MID)
-    room.add('ash', lathe([(0.92, 0.002), (0.80, 0.022), (0.55, 0.047), (0, 0.055)], 24), at(*c) @ np.diag([0.72, 1, 1.0, 1]), dice=0.3)
+    bed = lathe([(0.96, 0.002), (0.80, 0.024), (0.55, 0.052), (0, 0.060)], 24)
+    for v in bed.verts:                                             # raked and spilt, not turned
+        a = math.atan2(v.co.z, v.co.x)
+        v.co.x, v.co.z = (w * (0.84 + 0.08 * math.sin(3 * a + 1) + 0.07 * math.sin(7 * a) + 0.05 * math.sin(12 * a + 2)) for w in (v.co.x, v.co.z))
+    room.add('ash', bed, at(*c) @ np.diag([0.72, 1, 1.0, 1]), dice=0.3)
     for k in range(46):
         a, d = q.random() * 6.283, math.sqrt(q.random())
         x, z = c[0] + 0.50 * d * math.cos(a), c[2] + 0.80 * d * math.sin(a)
@@ -669,7 +673,7 @@ def stock():
 def logs():
     q = rng('logs')
     x = 27.62
-    for r in range(6 if DAY else 5):
+    for r in range(6 if DAY else 4):
         for k in range(12 - (r % 2) - max(0, r - 3) * 2):
             room.add('oak' if q.random() < 0.7 else 'oakdark', log(0.86 + 0.06 * q.random(), 0.078, 100 + r * 13 + k), at(x + 0.03 * (q.random() - 0.5), 0.045 + 0.118 * r, 47.98 + 0.137 * k + 0.068 * (r % 2), 4 * (q.random() - 0.5)) @ rot('x', 360 * q.random()), grain='x')
     room.add('oakdark', [block(x - 0.42 + 0.78 * s, x - 0.34 + 0.78 * s, 0, 0.92, z - 0.04, z + 0.04, bevel=0.008) for s in (0, 1) for z in (47.86, 49.56)], dice=0.5)
@@ -809,7 +813,7 @@ def litter():
         a = tkit.TAU * j / 3
         room.add('oak', tube([(0.10 * math.cos(a), 0.45, 0.10 * math.sin(a)), (0.185 * math.cos(a), 0, 0.185 * math.sin(a))], [0.018, 0.015], 9), S)
     # Straw and shavings, drifted against things.
-    for x, z, n, r in ((28.9, 39.6, 16, 0.5), (28.4, 47.6, 20, 0.5), (33.9, 40.0, 12, 0.5), (30.1, 46.9, 12, 0.5)):
+    for x, z, n, r in ((28.9, 39.6, 16, 0.5), (28.4, 47.6, 20, 0.5), (33.9, 40.0, 12, 0.5), (30.1, 46.9, 12, 0.5))[:4 if DAY else 2]:
         for k in range(n):
             a, d = 6.283 * q.random(), r * math.sqrt(q.random())
             room.add('straw', tkit.loft([[(s * 0.0022, 0.002 + e, t) for s, e in ((-1, 0), (1, 0), (0, 0.003))] for t in (-0.05 - 0.05 * q.random(), 0.05 + 0.05 * q.random())]), at(x + d * math.cos(a), 0.002 * (k % 4), z + d * math.sin(a), 360 * q.random()))
@@ -895,7 +899,7 @@ def drake():
     # The bed it lies on: sacking and straw on a low stone shelf, worn hollow.
     room.add('stone', block(34.45, X1 - 0.04, 0, 0.12, 39.75, 42.30, bevel=0.02), dice=0.5)
     q = rng('nest')
-    for k in range(20):
+    for k in range(14):
         a, d = 6.283 * q.random(), 0.75 + 0.25 * q.random()
         room.add('straw', tkit.loft([[(s * 0.003, 0.002 + e, t) for s, e in ((-1, 0), (1, 0), (0, 0.004))] for t in (-0.10, 0.10)]), at(35.42 + 0.85 * d * math.cos(a), 0.125 + 0.004 * (k % 5), 41.0 + 1.15 * d * math.sin(a), 360 * q.random()))
 

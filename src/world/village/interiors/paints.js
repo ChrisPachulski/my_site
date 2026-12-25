@@ -14,7 +14,7 @@ export const PAINTS = {
   bronze: ['#c08a3e', '#c98f48', 0.26, 'polished', { metal: 0.95 }],
   clay: ['#b26a45', '#96604f', 0.82, 'clay'],
   coal: ['#1b1a1c', '#17161c', 0.55, 'coal'],
-  ash: ['#8b857d', '#77727c', 1, 'plain'],
+  ash: ['#5b554f', '#4f4a52', 1, 'coal'],
   leather: ['#5d3520', '#4a2a26', 0.55, 'plain'],
   cloth: ['#a03d2a', '#5b2f6e', 0.95, 'weave'],
   rope: ['#a98d5e', '#8d7762', 0.95, 'weave'],

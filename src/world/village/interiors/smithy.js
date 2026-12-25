@@ -12,7 +12,7 @@ export const LOOK = {
   day: {
     tint: [['#ff8a3c', 1], ['#fff0d8', 1], ['#c4d8f4', 1]], gain: [2.4, 1.9, 2.0],
     sources: [{ at: [34.9, 1.35, 44], size: 0.5, tint: ['#ff8a3c', 1] }, { at: [32.9, 7.0, 46.9], size: 0.7, tint: ['#fff0d8', 1] }, { at: [27.0, 2.3, 44], size: 1.7, tint: ['#c4d8f4', 1] }],
-    ambient: ['#a08c78', 0.05], fire: [35.2, 1.35, 44, 1.35], outside: ['#dfe6ee', 1.5], louvre: [32.6, 6.4, 46.3, 5], dado: ['#7c2f20', 1], band: ['#3a1d18', 1], tub: [33.0, 46.3], shown: 1,
+    ambient: ['#a08c78', 0.075], fire: [35.2, 1.35, 44, 1.35], outside: ['#dfe6ee', 1.5], louvre: [32.6, 6.4, 46.3, 5], dado: ['#7c2f20', 1], band: ['#3a1d18', 1], tub: [33.0, 46.3], shown: 1,
   },
   night: {
     tint: [['#ff7a30', 1], ['#ffb868', 1], ['#8a86e8', 1]], gain: [2.6, 3.4, 1.7],

@@ -153,6 +153,7 @@ void main() {
     col = mix(col, vec3(0.05), 0.55 * smoothstep(0.62, 0.85, fbm(s * 3.0 + seed * 40.0)));
   } else if (kind == ${KIND.coal}) {
     float g = noise(s * 38.0 + seed * 9.0); col *= 0.6 + 0.9 * g; h = 0.01 * g; rough = mix(0.35, 0.9, noise(s * 17.0)); coat = 0.4;
+    if (rough < vPaint.a && vPaint.a > 0.9) { rough = 1.0; coat = 0.0; col *= mix(0.35, 1.25, smoothstep(0.35, 0.65, fbm(s * 7.0))); }      // ash: dull, and cinders in it
   } else if (kind == ${KIND.weave}) {
     vec2 w = s * 420.0; float th = (sin(w.x) * sin(w.y)) * (1.0 - smoothstep(0.0012, 0.005, px)); col *= (0.78 + 0.40 * grime) * (1.0 + 0.16 * th); h = 0.0006 * th + 0.002 * gb.b;
   } else if (kind == ${KIND.ember}) {
