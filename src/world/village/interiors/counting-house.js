@@ -60,7 +60,7 @@ const LOAN = schedule(40000000, 65000, 360);
 // Two lenders for the same loan: one asks a point on the day and a quarter less a year.
 const POINT = 400000;
 const SAVED = LOAN.pay - payment(40000000, 62500, 360);
-const TRIES = [1, 3, 5, 6, 8, 10];
+const TRIES = [3, 5, 6, 8, 10, 1];                                     // the first press is one the beam answers
 const money = (cents) => (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const YEARS = 30;
