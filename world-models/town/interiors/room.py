@@ -34,6 +34,14 @@ SAMPLES = int(os.environ.get('ROOM_SAMPLES', 256))
 TO_BLENDER = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=float)
 
 
+def calls():
+    """The frames of whoever asked, the nearest first."""
+    f = sys._getframe(1)
+    while f:
+        yield f
+        f = f.f_back
+
+
 def triangles(shape):
     """A shape as corners: spots, normals weighed by the faces round them (a bevel's corners look the way its large faces do, so
     the shader finds the edge by where the normal shortens), and the way each corner's face mostly looks."""
@@ -61,7 +69,7 @@ def triangles(shape):
         for k, v in enumerate(t):
             near = np.array(round_[v])
             near = near[U[near] @ U[i] > CREASE]
-            n = F[near].sum(axis=0)
+            n = (F[near] * area[near, None]).sum(axis=0)
             N[i * 3 + k] = n / (np.linalg.norm(n) or 1.0)
     return V[T.ravel()], N, T, None
 
@@ -83,7 +91,9 @@ def laid(P, N, grain):
 class Room:
     def __init__(self, id_, mode, still=('still',)):
         self.id, self.mode, self.pieces, self.shades, self.lights, self.pivots, self.points, self.n = id_, mode, [], [], [], {}, {}, 0
+        self.outside = []
         self.began = time.time()
+        self.spent = {}
 
     def add(self, mat, shape, M=None, to='still', grain='y', mapped=False, dice=None, ghost=False, tone=None, only=None):
         if isinstance(shape, (list, tuple)):
@@ -97,6 +107,8 @@ class Room:
             bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
         P, N, T, K = triangles(shape)
         self.n += 1
+        by = next(f.f_code.co_name for f in calls() if f.f_code.co_name not in ('add', 'calls') and f.f_code.co_name[0] != '<')
+        self.spent[by] = self.spent.get(by, 0) + len(T)
         r = tkit.rng((self.id, self.n))
         seed = r.random() if tone is None else tone
         uv = laid(P, N, 'level' if mat in LEVEL else grain)
@@ -145,6 +157,61 @@ class Room:
 
     def tris(self):
         return sum(len(p['T']) for p in self.pieces)
+
+    # -- what nobody sees
+
+    def eyes(self, tree, step=0.75):
+        """Where a visitor's eye may be: over every open spot of the floor, standing and in a jump, and before the door (self.outside)."""
+        lo = np.min([p['P'].min(axis=0) for p in self.pieces if p['mapped']], axis=0)
+        hi = np.max([p['P'].max(axis=0) for p in self.pieces if p['mapped']], axis=0)
+        from mathutils import Vector
+        spots = [(x, z) for x in np.arange(lo[0] + 0.3, hi[0] - 0.2, step) for z in np.arange(lo[2] + 0.3, hi[2] - 0.2, step)]
+        free = [(x, z) for x, z in spots if (tree.ray_cast(Vector((x, 1.95, z)), Vector((0, -1, 0)))[0] or Vector((0, 9, 0))).y < 0.06]
+        return [Vector((x, y, z)) for x, z in free for y in (1.6, 2.5)] + [Vector(o) for o in self.outside]
+
+    def unseen(self):
+        """Marks the faces that no eye reaches: undersides, backs, what is stacked under something else. They stay for the bake, and are not written."""
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        still = [p for p in self.pieces if p['mesh'] == 'still' and not p['ghost']]
+        tree = BVHTree.FromPolygons(np.concatenate([p['P'] for p in still]).tolist(), np.arange(sum(len(p['P']) for p in still)).reshape(-1, 3).tolist())
+        eyes = self.eyes(tree)
+        order = np.random.default_rng(5).permutation(len(eyes))
+        eyes = [eyes[i] for i in order]
+        E = np.array([e[:] for e in eyes])
+        was = now = 0
+        last = 0
+        for p in self.pieces:
+            A = p['P'].reshape(-1, 3, 3)
+            p['keep'] = np.ones(len(A), dtype=bool)
+            was += len(A)
+            if p['mapped'] or p['mesh'] != 'still':
+                now += len(A)
+                continue
+            F = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0])
+            F /= np.maximum(np.linalg.norm(F, axis=1), 1e-12)[:, None]
+            for i in range(len(A)):
+                mid = A[i].mean(axis=0)
+                some = [mid] + [mid * 0.25 + c * 0.75 for c in A[i]]
+                found = False
+                for s in some:
+                    to = E - s
+                    far = np.linalg.norm(to, axis=1)
+                    facing = np.flatnonzero(to @ F[i] > 0.02 * far)
+                    if not len(facing):
+                        break
+                    facing = np.concatenate([[last] if last in facing[:1] else [], facing]).astype(int)
+                    at = Vector(s + F[i] * 0.0015)
+                    for j in facing[:70]:
+                        way = eyes[j] - at
+                        if tree.ray_cast(at, way.normalized(), way.length)[0] is None:
+                            found, last = True, j
+                            break
+                    if found:
+                        break
+                p['keep'][i] = found
+            now += int(p['keep'].sum())
+        print('NOTE %d of %d triangles are seen from %d places, %.0f s' % (now, was, len(eyes), time.time() - self.began), flush=True)
 
     # -- the bake
 
@@ -289,7 +356,14 @@ class Room:
 
     def write(self, folder):
         print('ROOM %s %s: %d pieces, %d triangles' % (self.id, self.mode, len(self.pieces), self.tris()), flush=True)
+        print('NOTE triangles: ' + ', '.join('%s %d' % kv for kv in sorted(self.spent.items(), key=lambda kv: -kv[1])), flush=True)
+        self.unseen()
         light = self.bake()
+        for p in self.pieces:
+            some = np.repeat(p['keep'], 3)
+            for key in ('P', 'N', 'uv', 'light', 'map', 'seed'):
+                if key in p:
+                    p[key] = p[key][some]
         out = {}
         names = sorted({p['mesh'] for p in self.pieces}, key=lambda n: (n != 'still', n))
         for name in names:

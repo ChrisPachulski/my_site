@@ -12,9 +12,12 @@ import sys
 import numpy as np
 from PIL import Image, ImageFilter
 
-GRAIN = 0.0006                                               # metres a corner may move
+GRAIN = 0.0010                                               # metres a corner may move
 TOP = 99.7                                                   # the share of the light map's spots that is under white
 QUALITY = 74
+FINE = [0, 1, 2, 3, 4, 5, 32]                                # the paints whose pattern lies one way (paints.py, by number): brick, plaster, flag, stone, oak, oakdark, boards. The rest take theirs from where they are
+LIKE = 0.985                                                 # two corners of one spot that look this much the same way are one
+DIM = 5                                                      # how coarse a corner's light is, of 255
 
 
 ############### numbers that pack small
@@ -54,6 +57,23 @@ def walked(tri: np.ndarray) -> np.ndarray:
     return np.array(out, dtype=np.int64)
 
 
+def welded(own: np.ndarray, nor: np.ndarray, flat: np.ndarray) -> np.ndarray:
+    """Normals as whole numbers, those of one spot that look nearly the same way made one."""
+    length = np.maximum(np.linalg.norm(nor, axis=1), 1e-9)
+    n = nor / length[:, None]
+    _, inv = np.unique(own, axis=0, return_inverse=True)
+    order = np.argsort(inv.ravel(), kind='stable')
+    out, where = n.copy(), inv.ravel()[order]
+    for run in np.split(order, np.flatnonzero(np.diff(where)) + 1):
+        left = run
+        while len(left) > 1:
+            like = n[left] @ n[left[0]] > LIKE
+            mean = n[left[like]].sum(axis=0)
+            out[left[like]] = mean / np.linalg.norm(mean)
+            left = left[~like]
+    return np.round(out * 63).astype(np.int64)
+
+
 def shone(light: np.ndarray, top: np.ndarray) -> np.ndarray:
     """Light as a byte: its square root, so the dark keeps its steps."""
     return np.round(np.sqrt(np.clip(light / top, 0, 1)) * 255)
@@ -75,9 +95,11 @@ def pack(folder: str, out: str, name: str) -> None:
         size = float((hi - lo).max()) or 1.0
         grid = max(1, int(np.ceil(size / GRAIN)))
         q = np.round((pos - lo) / size * grid).astype(np.int64)
-        m = np.round(nor / np.maximum(np.linalg.norm(nor, axis=1), 1e-9)[:, None] * 63).astype(np.int64)
         mapped = mat[:, 2] > 0
-        t = np.where(mapped[:, None], np.round(np.clip(uv, 0, 1) * 4095), np.round(uv * 1024)).astype(np.int64)
+        fine = np.isin(mat[:, 0], FINE)[:, None]
+        t = np.where(mapped[:, None], np.round(np.clip(uv, 0, 1) * 4095), np.where(fine, np.round(uv * 256) * 4, 0)).astype(np.int64)
+        own = np.concatenate([q, t, mat[:, :2].astype(np.int64)], axis=1)
+        m = welded(own, nor, np.isin(mat[:, 0], FINE))
         k = np.concatenate([q, m, t, mat[:, :2].astype(np.int64), mapped[:, None].astype(np.int64)], axis=1)
         _, first, inv = np.unique(k, axis=0, return_index=True, return_inverse=True)
         inv = inv.ravel()
@@ -91,16 +113,19 @@ def pack(folder: str, out: str, name: str) -> None:
         rank = np.zeros(len(first), dtype=np.int64)
         rank[order] = np.arange(len(order))
         row = k[first][order]
-        lamp = (shone(mean[order], top) / 3).round() * 3
+        lamp = (shone(mean[order], top) / DIM).round() * DIM
         sets = [(row[:, :3], 16), (row[:, 3:6], 8), (row[:, 6:8], 16), (row[:, 8:11], 8), (lamp, 8)]
         flat = rank[tri].ravel()
         wide = 16 if len(order) < 65536 else 32
         new = np.maximum.accumulate(np.concatenate([[-1], flat[:-1]])) + 1                        # as how far each is under the next new one
         idx = new - flat
         body = b''.join(steps(a, b) for a, b in sets) + ((idx & 255).astype(np.uint8).tobytes() + (idx >> 8).astype(np.uint8).tobytes())
-        assert idx.max() < 65536 and wide == 16, n
+        if idx.max() > 65535 or wide > 16:
+            raise SystemExit(f'{name} {n}: {len(order)} corners are more than an index can number')
         meshes.append(dict(name=n, corners=len(order), indices=len(flat), at=[round(float(v), 5) for v in lo], step=size / grid, bytes=len(body)))
         blobs.append(body)
+        if len(sys.argv) > 1 and n == 'still':
+            print('  ' + ', '.join(f'{what} {len(gzip.compress(steps(a, b), 9)) // 1024}' for what, (a, b) in zip(('spots', 'normals', 'places', 'own', 'light'), sets)) + f' kB, of {len(order)} corners')
     strip = np.concatenate([shone(m, t) for m, t in zip(maps, top)])[:, :].astype(np.uint8)
     strip = np.concatenate([np.flipud(s) for s in np.split(strip, 3)])
     pic = io.BytesIO()

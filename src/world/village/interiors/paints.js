@@ -35,4 +35,5 @@ export const PAINTS = {
   lead: ['#6d7074', '#5f6272', 0.45, 'forged', { metal: 0.7 }],
   parch: ['#d6bf8e', '#c0a888', 0.85, 'plain'],
   crystal: ['#9fd0e0', '#6ff0ff', 0.08, 'glass', { lit: 0.7 }],
+  boards: ['#56381f', '#443030', 0.8, 'boards'],
 };

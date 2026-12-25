@@ -14,8 +14,9 @@ const v3 = (a) => 'vec3(' + a.map(f).join(', ') + ')';
 const VERTEX = `
 attribute vec3 aLight; attribute vec4 aOwn;
 uniform vec4 uPaint[${LIST.length}]; uniform vec4 uKind[${LIST.length}];
-varying vec3 vP; varying vec3 vN; varying vec2 vUv2; varying vec3 vLit; varying vec4 vPaint; varying vec4 vKind; varying vec2 vOwn;
+varying vec3 vP; varying vec3 vN; varying vec2 vUv2; varying vec3 vLit; varying vec4 vPaint; varying vec4 vKind; varying vec2 vOwn; varying vec3 vO; varying vec3 vNo;
 void main() {
+  vO = position; vNo = normal;
   int id = int(aOwn.x + 0.5);
   vPaint = uPaint[id]; vKind = uKind[id]; vOwn = aOwn.yz; vLit = aLight; vUv2 = uv;
   vec4 w = modelMatrix * vec4(position, 1.0);
@@ -27,7 +28,7 @@ const FRAGMENT = `
 uniform sampler2D uMap; uniform sampler2D uGrainA; uniform sampler2D uGrainB;
 uniform vec3 uGlow; uniform vec3 uTint[3]; uniform vec3 uTop; uniform float uTime; uniform float uHot; uniform float uGround; uniform float uWet;
 uniform vec4 uSource[SOURCES]; uniform vec4 uSourceOf[SOURCES]; uniform vec3 uAmb; uniform vec4 uFire; uniform vec4 uDoor; uniform vec4 uDoorUp; uniform vec4 uLou; uniform vec4 uExtra; uniform vec3 uExtraTint;
-varying vec3 vP; varying vec3 vN; varying vec2 vUv2; varying vec3 vLit; varying vec4 vPaint; varying vec4 vKind; varying vec2 vOwn;
+varying vec3 vP; varying vec3 vN; varying vec2 vUv2; varying vec3 vLit; varying vec4 vPaint; varying vec4 vKind; varying vec2 vOwn; varying vec3 vO; varying vec3 vNo;
 const vec3 LO = LOW; const vec3 HI = HIGH;
 
 float hash(vec2 p) { vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
@@ -71,7 +72,8 @@ void main() {
   bool mapped = vOwn.y > 0.5;
   vec3 p = vec3(vP.x, vP.y - uGround, vP.z);
   vec3 an = abs(n0);
-  vec2 s = mapped ? (an.y > 0.6 ? p.xz : an.x > an.z ? p.zy : p.xy) : vUv2;
+  vec3 ao = abs(vNo); bool laid = vUv2.x + vUv2.y > 0.0;                // a mottled paint has no place of its own on the piece: it goes by the piece's axes
+  vec2 s = mapped ? (an.y > 0.6 ? p.xz : an.x > an.z ? p.zy : p.xy) : laid ? vUv2 : (ao.y > ao.x && ao.y > ao.z ? vO.xz : ao.x > ao.z ? vO.zy : vO.xy) + 3.0;
   float px = length(fwidth(s)) + 1e-5;
   float seed = vOwn.x;
   vec3 L3 = mapped ? vec3(texture2D(uMap, vec2(vUv2.x, (vUv2.y + 2.0) / 3.0)).r, texture2D(uMap, vec2(vUv2.x, (vUv2.y + 1.0) / 3.0)).r, texture2D(uMap, vec2(vUv2.x, vUv2.y / 3.0)).r) : vLit;
