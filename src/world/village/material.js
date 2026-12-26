@@ -113,8 +113,8 @@ if (vVlPos.y < 1.6) for (int i = 0; i < VL_BODIES; i++) {
 #endif`;
 
 // Where a cloud's shade lies by day, by its middle and half its size, [x, z, across, deep]: over the piazza's north-west and its south-east, so that the fountain
-// and the way to the street stand in the sun between them; over the library's roof; over the street before the garden; and one or two in the other districts.
-const CLOUDS = [[-13, 41.5, 20, 7.5], [16, 71.5, 15, 5.5], [-20, 93, 13, 8], [1, 121, 9, 8], [50, 27, 12, 9], [-49, 9, 13, 10], [-20, -24, 14, 9]];
+// and the way to the street stand in the sun between them; over the library's roof; and one or two in the other districts. The street has shade enough of its own.
+const CLOUDS = [[-13, 41.5, 20, 7.5], [16, 71.5, 15, 5.5], [-20, 93, 13, 8], [50, 27, 12, 9], [-49, 9, 13, 10], [-20, -24, 14, 9]];
 const SUN = `
 uniform highp sampler2DShadow vlShadow;
 uniform mat4 vlShadowM;
@@ -210,7 +210,7 @@ vec3 vlShaded(vec3 n, float open_, vec3 sun_) {
   float seen = smoothstep(0.05, 0.75, open_);
   vec3 warm = sun_ * vec3(0.40, 0.335, 0.255);                         ${'' /* what sunlit paving gives back, straight down on it */}
   float lit = into > 0.4 && square_ ? 0.0 : vlOffGround(n);
-  vec3 sum = warm * ((0.5 - 0.5 * n.y) * (0.13 + 0.95 * lit) / (1.0 + 0.012 * up_ * up_) * mix(0.42, 1.0, seen));
+  vec3 sum = warm * ((0.5 - 0.5 * n.y) * (0.20 + 0.90 * lit) / (1.0 + 0.012 * up_ * up_) * mix(0.42, 1.0, seen));
   sum += mix(vlSky, vec3(dot(vlSky, vec3(0.3, 0.6, 0.1))), 0.42) * ((0.62 * max(n.y, 0.0) + 0.20 * (1.0 - abs(n.y)) * mix(0.55, 1.0, smoothstep(0.5, 6.0, up_))) * mix(0.16, 1.0, seen));
   if (square_ && into > 0.15 && vVlPos.y < 4.4) {                     ${'' /* a shop has its light through its arch: from the paving and the sky before it, less the deeper in, and little under its ceiling */}
     vec2 to = vec2(-sign(vVlPos.x), 0.0);
@@ -427,10 +427,11 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   #else
   vec3 vlSunOf = vec3(5.0);
   #endif
-  if (dot(vVlPos.xz, vVlPos.xz) > 225.0 && !(vVlPos.z > 12.0 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y < 9.7)) { irradiance *= 0.72; irradiance += vlShaded(vlN, vlOpen, vlSunOf); }
+  if (dot(vVlPos.xz, vVlPos.xz) > 225.0 && !(vVlPos.z > 12.0 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y < 10.7)) { irradiance *= 0.72; irradiance += vlShaded(vlN, vlOpen, vlSunOf); }
   #else
   #ifdef VL_PARTS
   const float vlWall = 0.0;                                          ${'' /* people are seen */}
+  irradiance += vec3(0.62, 0.50, 1.25) * (vVlPos.z > 32.5 ? 1.35 * pow(1.0 - abs(dot(vlN, normalize(cameraPosition - vVlPos))), 2.6) * smoothstep(-0.6, 0.7, vlN.y) : 0.0);      ${'' /* and have the aurora's light along their upper edges, or in a wide view they are holes in the dark */}
   #else
   float vlWall = vVlPos.z < 32.5 || distance(vVlPos.xz, VL_WELL.xz) < 6.5 ? 0.0 : 1.0 - smoothstep(0.35, 0.80, abs(vlN.y));      ${'' /* an upright face: a front, dark and blue between its lanterns, more so under what juts over it and at its foot */}
   #endif
@@ -454,9 +455,14 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   #endif
   #endif
   #if defined(VL_DAY) && !defined(VL_PARTS)
+  ${'' /* Under the shrine's porch by day, which turns its back on the sun: what the square before its steps throws up under its beams, most at the front and on what looks down or north. */}
+  if (vVlPos.z > 84.2 && vVlPos.z < 90.0 && abs(vVlPos.x - 16.0) < 4.9 && vVlPos.y > 1.2 && vVlPos.y < 8.2) {
+    float vlIn = smoothstep(84.6, 89.6, vVlPos.z);
+    irradiance += vlSunOf * vec3(0.30, 0.268, 0.222) * ((0.78 * max(-vlN.y, 0.0) + 0.24 * max(-vlN.z, 0.0) + 0.13) * mix(1.0, 0.52, vlIn)) + vlSky * (0.26 * max(vlN.y, 0.0) * (1.0 - vlIn));
+  }
   ${'' /* Under the Workshop's porch by day: the open side's sky, which leaves a shaft's flanks paler than its middle, and what the sunlit paving */}
   ${'' /* along the porch's front throws back under the beam, strongest at the foot of things and on the side that looks to it. */}
-  if (vVlPos.z > 18.9 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y > -0.02 && vVlPos.y < 9.7) {
+  if (vVlPos.z > 18.9 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y > -0.02 && vVlPos.y < 10.7) {
     vec3 vlTo = vec3(0.0, -0.2 - vVlPos.y, 28.8 - vVlPos.z); float vlD2 = dot(vlTo, vlTo) + 1.2;
     float vlSide = clamp(vlN.x * sign(vVlPos.x), 0.0, 1.0) * smoothstep(0.0, 12.0, abs(vVlPos.x)) + 0.45 * abs(vlN.x);
     irradiance += mix(vlSky, vec3(dot(vlSky, vec3(0.3, 0.6, 0.1))), 0.55) * (0.20 * smoothstep(-0.5, 1.0, vlN.z) * mix(0.5, 1.0, smoothstep(19.0, 30.0, vVlPos.z)) + 0.55 * vlSide)

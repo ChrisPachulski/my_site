@@ -186,7 +186,7 @@ def sleek(m):
         ease = o.modifiers.new('ease', 'SMOOTH')
         ease.factor, ease.iterations = 0.5, 9
         thin = o.modifiers.new('thin', 'DECIMATE')
-        thin.ratio = 0.16 if red else 0.10
+        thin.ratio = 0.10 if red else 0.065                         # it lies forty metres from whoever looks at it, fifteen up
         done = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         V = np.array([v.co for v in done.vertices])
         F = [list(p.vertices) for p in done.polygons]

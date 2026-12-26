@@ -858,8 +858,8 @@ notices, crates and baskets, the road, and the street's mouth), `gate.py` (the g
 register. The boards keep the planting `places.py` gives the garden; the site has this one. What to know before changing it:
 - It may show 56 lamps after hours (`LAMP_ROOM`, `material.js`), counted once those near each other are one (`together()`), and 24 to a cell of its grid: past either the last on
   the list go dark, the second without a word. `SPENT` in `polish/south/__init__.py` lists the kit's lamps it does without. The
-  piazza takes a neighbour's lamp only from north of z 92 (`FORECOURT.lamps`, `index.js`), so the posts behind the library and the shrine light the ground and what the
-  south has growing there, and not those two walls.
+  piazza takes a neighbour's lamp only where it reaches one of its `areas` (`FORECOURT`, `index.js`): the square, the beds beside the porch, and the back walls of the library and
+  the shrine, which the posts behind them light. It shows 56 after hours, all it may: one more there puts out the farthest of its neighbours'.
 - Nothing solid may stand north of z 90: a district's solids end at its bounds (`tests/unit/village.test.mjs`).
 - Its footways, road and beds take their contact shade from a foot map of their own (`STREET`, `batch.js`), as the piazza's paving does from `FOOT`.
 - The bytes are the limit, 1,300 kB a register, and the GLB's own index is a tenth of them: a piece laid is about 190 bytes before it has any
@@ -924,8 +924,8 @@ with the forecourt and the street's with the south, into the piles that stand al
   Each is one of many (`vVlOwn`), and `finish.js` (`brass`) cuts its joints, beads and screws from its place on itself, so a plate may lie any way round or
   stand on a riser. The ring's plates and the castings are told from the rest by how long they are.
 - Its face is 6 mm over whatever it is let into (`PROUD`). Off the threshold it comes down 60 mm in a double curve over 1.6 m (`FALL`); it comes up the
-  50 mm onto the street's setts in another over 0.8 m (`RISE`), since a plate up that face showed as a block's end; a step or a kerb it climbs with a plate
-  up the face. Each stepping stone in its way (`TRACE.stones`) has a length of it let into its top. The
+  50 mm onto the street's setts in another over 0.8 m (`RISE`), since a plate up that face showed as a block's end. Up the street's east kerb, and down off the footway's end by the post, it is cast in the same curve (`cast()`),
+  there on a bed of stone; the porch's steps it climbs with a plate up each face. Each stepping stone in its way (`TRACE.stones`) has a length of it let into its top. The
   ground a visitor walks on (`ground.js`) knows nothing of it.
 - By day it is bronze (`vlMetal`), and so is a node's rim: darker than the paving in full sun, its tone in blotches and not in streaks along its length,
   which read as a board's grain. After hours the field between its beads is the cyan light, held in the bronze, and lights the stone beside
@@ -965,7 +965,12 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
   that the paving takes a soft dark line from: a slab has no corners under a jar's foot to carry the shade itself;
 - glaze, glass, bronze and copper answer to where they are looked at from with a bright window of sky and an edge; a phial (`phial`) is glass with a liquid standing level in it, which after hours is
   its own light; painted wood is worn to the timber along its edges, so a small thing with much edge (a book's cover) is given cloth or leather and not `stone-paint-*`;
-- by day the shaded side has the light that comes back off the paving, warm and most at the foot (`vlShaded()`, `material.js`), and a shop is lit through its arch. After hours a front is dark and blue between its
+- by day the light that comes back into the shade is the sun's own, off the ground before a spot: `vlOffGround()` (`material.js`) asks the shadow map at twelve places round there whether the sun lies
+  on it, as far out as the spot is high. So a wall is lit from under an awning's edge, a soffit over a sunny street is bright and one over a yard in shade is not, and `vlShaded()` adds the sky's
+  share, cool, on what looks up. A few clouds lay their shade on the ground (`CLOUDS`, `vlCloud()`), or the open square was one light from end to end: they stand where they are, soft by some
+  metres. A shop is lit through its arch, less the deeper in; the shrine's porch, which has its back to the sun, from the square before its steps;
+- the piazza's stones (`slab`) are most of one bed, their joints of any width and by day full of sand; a cart's two tracks run from the street to the bakery and toward the west row, and the ground
+  round the fountain is wet, more on the side the pails are carried off by. After hours a front is dark and blue between its
   lanterns, darker under what juts over it, and dims toward the eaves; a lantern's pool is soon spent (`vlHearth()`), and a fire lights nothing more hard by it than a pace off;
 - figures (`VL_PARTS`) have none of `finish.js`'s variables: `figures.js` gives them their own (`GRAIN`: fur, cloth, leather, scale) and draws a person's brows, lashes, lips and stubble on
   the skin (`fgFace()`), where the figure's file says (`face`; `world-models/town/README.md`, "People and creatures, met at a metre").

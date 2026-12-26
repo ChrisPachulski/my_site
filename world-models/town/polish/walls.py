@@ -1417,7 +1417,7 @@ def mended(m, w, d, bays):
     for g in m.parts.get(('shell', 'stone-paving-inset'), []):          # a shop's floor ran out under the kerb: a black slot along its foot
         g.V[g.V[:, 2] > hz + 0.05, 2] = hz + 0.03
     walls = m.parts[('shell', 'stone-plaster')]
-    m.parts[('shell', 'stone-plaster')] = [p for g in walls for p in (cut_level(g, 1.3) if not isinstance(g, tkit.Scattered) and g.V[:, 2].min() > hz - 0.6 and g.V[:, 1].min() < 0.4 else [g])]
+    m.parts[('shell', 'stone-plaster')] = [tkit.merge(cut_level(g, 1.3)) if not isinstance(g, tkit.Scattered) and g.V[:, 2].min() > hz - 0.6 and g.V[:, 1].min() < 0.4 else g for g in walls]      # one piece again: as two, each took a tone of its own, and a line ran round every jamb at the cut
     if m.name == 'smithy':                                              # cut small, the forge's stack shades what is behind it and not a yard of wall beside it
         key = ('day', 'stone-plaster-rose')
         m.parts[key] = [geo(tkit.dice(tkit.to_bm(g), 1.2)) if not isinstance(g, tkit.Scattered) and g.V[:, 2].min() > hz - 0.6 else g for g in m.parts[key]]

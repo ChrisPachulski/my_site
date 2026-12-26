@@ -160,13 +160,13 @@ export const SURFACE = `
       float track = min(q.x > -1.0 && q.x < 19.0 ? abs(length(a_) - 18.4) : 9.0, q.x > 19.0 ? 9.0 : q.x < 1.0 && q.x > -15.0 ? abs(length(b_) - 15.6) : 9.0);
       if (track < 1.6) {
         float rut = abs(track - 0.71) + 0.05 * (vlN2(q.xz * 1.1) - 0.5);
-        k *= 1.0 + 0.17 * exp(-vlSq(rut / 0.055)) * gone_; k *= 1.0 - (0.34 * exp(-vlSq((rut - 0.10) / 0.055)) + 0.13 * exp(-vlSq(rut / 0.30))) * gone_ * (0.55 + 0.45 * worn);
+        k *= 1.0 + 0.24 * exp(-vlSq(rut / 0.070)) * gone_; k *= 1.0 - (0.52 * exp(-vlSq((rut - 0.13) / 0.065)) + 0.20 * exp(-vlSq(rut / 0.34))) * gone_ * (0.55 + 0.45 * worn);
         hgt -= 0.006 * exp(-vlSq(rut / 0.06)) * gone_;
       }
       ${'' /* Water about the fountain: slopped over its steps, and carried off in pails toward the ovens and the forge. */}
       float r0_ = length(c_); if (r0_ < 12.0) {
         float slop = vlF2(q.xz * 0.95 + 3.0) - 0.5; float drip = smoothstep(0.66, 0.74, vlN2(q.xz * 2.3 + 8.0)) * exp(-vlSq((dot(c_, vec2(-0.45, 0.89)) + 0.8 * sin(r0_ * 0.7)) / 0.55)) * step(0.0, c_.x);
-        wet_ = clamp(smoothstep(6.5, 5.3, r0_ + 5.2 * slop) + 0.9 * drip * smoothstep(12.0, 9.0, r0_), 0.0, 1.0) * (1.0 - 0.6 * joint);
+        wet_ = clamp(smoothstep(6.9, 5.9, r0_ + 5.6 * slop) + 0.9 * drip * smoothstep(12.0, 9.0, r0_), 0.0, 1.0) * (1.0 - 0.6 * joint);
       }
       if (px < 0.10 && abs(q.x) > 11.0) {
         float r_ = 0.9 * (vlN2(q.xz * 1.7 + 50.0) - 0.5) + 0.35 * (worn - 0.5);
@@ -214,7 +214,7 @@ export const SURFACE = `
     float trod = smoothstep(0.01, 0.42, vlTrodden(q.xz)); k *= 1.0 - 0.66 * trod;      ${'' /* the dark under whatever stands here, and the line round it */}
     vlGloss = -0.14 * smoothstep(0.4, 0.8, stain) * (1.0 - joint) - 0.34 * polish;
     #ifdef VL_DAY
-    k *= 1.0 - 0.46 * wet_; vlGloss -= 0.45 * wet_;
+    k *= 1.0 - 0.58 * wet_; vlGloss -= 0.52 * wet_;
     vlMirror = max(0.34 * polish * (1.0 - joint), 0.80 * wet_); vlRipple = vec3(worn - 0.5, 0.0, bed - 0.5) * 0.06 * (1.0 - 0.8 * wet_);      ${'' /* looked along, what feet have polished shows the sky */}
     #else
     float pool = smoothstep(0.50, 0.63, vlF2(q.xz * 0.27 + 11.0) - 0.045 * n - 0.03 * worn);
@@ -418,6 +418,11 @@ export const SURFACE = `
       k = mix(vec3(0.96), mix(vec3(dot(k, vec3(0.333))), k, 0.5), 0.50); k *= 1.0 - 0.34 * (1.0 - smoothstep(0.0015, 0.003 + px, edge)) * wide;
       k *= vec3(0.94, 0.925, 0.90) * (1.0 + 1.1 * (min(grain, 0.47) - 0.30) + 0.4 * (min(lump, 0.47) - 0.30)) * (1.0 + 0.45 * smoothstep(0.47, 0.72, grain));
       k *= mix(1.10, 0.60, deep); hgt = 0.0;
+      ${'' /* No two shafts from one bed, nor two drums of a shaft; the foot is dark with hands and splashes, rain has run from under the capitals, and one or two were set again with paler stone. */}
+      vec2 which_ = vlShaft(q.xz); float shaft_ = vlH2(which_ * 1.7); float drum_ = fract(n * 5.77 + shaft_ * 3.1);
+      k *= mix(vec3(0.84, 0.80, 0.74), vec3(1.13, 1.13, 1.12), shaft_) * mix(0.86, 1.12, drum_) * mix(vec3(1.0), vec3(1.10, 1.0, 0.86), smoothstep(0.55, 0.95, fract(shaft_ * 7.3)));
+      k *= mix(vec3(0.62, 0.58, 0.52), vec3(1.0), smoothstep(0.55, 2.3, q.y + 0.7 * (vlN2(vec2(round_ * 2.2, shaft_ * 40.0)) - 0.5)));
+      k *= 1.0 - 0.40 * smoothstep(0.52, 0.78, vlN2(vec2(round_ * 4.6 + shaft_ * 30.0, q.y * 0.16))) * smoothstep(3.6, 8.2, q.y);
       ${'' /* The model has a flute in four flat strips: its hollow is turned here, so the light goes round in it. */}
       vec2 r_ = normalize(o); vec2 n_ = normalize(r_ - 1.05 * in_ * c * vec2(r_.y, -r_.x));
       vlTilt = vec3(n_.x, wn.y, n_.y) - wn;
@@ -696,6 +701,7 @@ export const SURFACE = `
     float flake = 0.62 * vlN2(g2 * vec2(3.4, 21.0) + 5.0) + 0.38 * vlN2(g2 * vec2(13.0, 74.0)); float hands = exp(-vlSq((up - 1.05) / 0.35));
     float gone = flake + 0.34 * edge + 0.07 * hands + 0.10 * smoothstep(0.35, 0.0, up) - 0.30 * g;
     if (vVlOwn.z > 0.0 && max(vVlOwn.z, vVlOwn.w) < 0.16 && vlTall(q.y) < 0.45) gone = min(gone, 0.62 + 0.10 * edge);      ${'' /* a book or a box is kept indoors: rubbed at its edges, and no more */}
+    if ((abs(q.x) > 27.15 && q.z > 36.0 && q.z < 79.0 && up < 4.4) || (up > 6.0 && q.z > 84.0 && q.z < 90.0 && q.x > 11.0)) gone -= 0.17 * (1.0 - edge) * (1.0 - 0.45 * hands);      ${'' /* a shop's panels and a temple's ceiling are out of the weather, and somebody's pride */}
     float bare = smoothstep(0.700, 0.712 + 2.0 * px, gone); float lifted = smoothstep(0.660, 0.700, gone) * (1.0 - bare); float under_ = smoothstep(0.735, 0.712, gone) * bare;
     float brush = vlN2(g2 * vec2(3.0, 420.0)) - 0.5; float weather = vlF2(u * 1.1 + 3.0);
     k *= mix(vec3(0.74, 0.74, 0.76), vec3(1.14, 1.12, 1.08), weather) * (1.0 + 0.14 * brush * fine + 0.35 * g) * (1.0 + 0.22 * lifted * mid);

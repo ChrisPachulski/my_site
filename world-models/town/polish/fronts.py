@@ -737,6 +737,13 @@ def lean(prof, tol):
     return [prof[0], prof[-1]] if off[k] <= tol else lean(prof[:k + 1], tol)[:-1] + lean(prof[k:], tol)
 
 
+def priced(k):
+    """What a tablet says, scratched through its wax: a sum in asses over a line, no two the same."""
+    from polish import jars
+    top, low = (('A IIII', 'S'), ('A XI', 'II'), ('A VI', 'S'), ('A XIII', 'I'))[k]
+    return tkit.merge([jars.written(top).xf(shift(0, 0.056, 0.0084) @ sized(0.092, 0.092, 0.001)), jars.written(low).xf(shift(0.018, 0.024, 0.0084) @ sized(0.024, 0.080, 0.001))])
+
+
 def goods(made={}):
     """{what: (material, its shape at true size, standing on y = 0 or hung from it)}: each modelled once and laid many times."""
     if made:
@@ -809,6 +816,7 @@ def goods(made={}):
         'scale': ('stone-bronze', geo(join(tube([(0, 0.0, 0), (0, 0.40, 0)], 0.008, 7), lathe([(0.072, 0), (0.070, 0.010), (0.014, 0.024), (0, 0.040)], 14), tube([(-0.200, 0.375, 0), (-0.10, 0.398, 0), (0, 0.392, 0), (0.10, 0.386, 0), (0.200, 0.355, 0)], [0.004, 0.006, 0.009, 0.006, 0.004], 6), ball(0.014, (0, 0.412, 0), 1), *[tube([(s * 0.200, y, 0), (s * 0.200 + 0.062 * math.sin(a), y - 0.20, 0.062 * math.cos(a))], 0.0016, 3) for s, y in ((-1, 0.373), (1, 0.353)) for a in (0, TAU / 3, 2 * TAU / 3)], *[move(lathe([(0, 0), (0.030, 0.002), (0.066, 0.014), (0.030, 0.007), (0, 0.005)], 12), s * 0.200, y - 0.214, 0) for s, y in ((-1, 0.373), (1, 0.353))]))),
         'tablet': ('stone-timber-dark', geo(join(block(-0.075, 0.075, 0, 0.108, -0.006, 0.006, bevel=0.003)))),
         'wax': ('stone-wax', geo(block(-0.062, 0.062, 0.013, 0.095, 0.002, 0.0072, bevel=0))),
+        **{'price-%d' % k: ('stone-leather', priced(k)) for k in range(4)},
         'cork': ('stone-wood-worn', geo(lathe([(0.012, 0), (0.016, 0.020), (0, 0.021)], 7))),
         'label': ('stone-paper', geo(loft([[(0.0462 * math.sin(a), y, 0.0462 * math.cos(a)) for a in (-0.42, -0.14, 0.14, 0.42)] + [(0.0440 * math.sin(a), y, 0.0440 * math.cos(a)) for a in (0.42, 0.14, -0.14, -0.42)] for y in (0.030, 0.076)]))),
         **{'phial-' + k: ('stone-glass', geo(lathe([(0, 0)] + lean(p, 0.004) + [(0, p[-1][1] - 0.002)], 12))) for k, p in phial.items()},
@@ -915,8 +923,7 @@ class Shop:
 
     def phial(self, k, x, y, z, mat, size=1.0, label=True):
         yaw = 40 * (self.r.random() - 0.5)
-        self.set('phial-' + k, x, y, z, yaw, size, mat, layer='night')
-        self.set('phial-' + k, x, y, z, yaw, size, BY_DAY[mat], layer='day')      # nothing in it shines before dark
+        self.set('phial-' + k, x, y, z, yaw, size, mat)               # by day too: its finish is clear glass with a liquor in it then, and only after dark does that shine
         self.set('cork', x, y + size * (goods()['phial-top'][k] - 0.010), z, yaw, size * (1.5 if k == 'jar' else 1.0))
         if label and k in ('jar', 'still'):
             self.set('label', x, y + (0 if k == 'jar' else -0.012 * size), z, yaw, (size * (1.0 if k == 'jar' else 0.86), size, size * (1.0 if k == 'jar' else 0.86)))
@@ -1202,7 +1209,7 @@ def shop_counter(m, M, o, layer='shell', seed=0):
             S.pot('urn', x, 0.03, z, s, g)
     for x, z in {'herbs': ((1.16, -0.36),), 'fruit': (), 'cloth': ((1.60, -0.36),), 'jars': ((1.32, -0.34),)}.get(kind, ((1.12, -0.33),)):      # a price on a wax tablet, stood against something
         base = {'herbs': 0.945, 'cloth': 0.90}.get(kind, top)
-        [S.set(what, x, base, z, 14, 1.0, None, ('x', -16)) for what in ('tablet', 'wax')]
+        [S.set(what, x, base, z, 14, 1.0, None, ('x', -16)) for what in ('tablet', 'wax', 'price-%d' % (len(kind) % 4))]
     S.done()
     return None
 
