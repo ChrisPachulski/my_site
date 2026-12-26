@@ -209,7 +209,7 @@ vec3 vlShaded(vec3 n, float open_, vec3 sun_) {
   bool square_ = abs(vVlPos.x) < 36.0 && vVlPos.z > 31.4 && vVlPos.z < 82.0; float into = abs(vVlPos.x) - 27.0;
   float seen = smoothstep(0.05, 0.75, open_);
   vec3 warm = sun_ * vec3(0.40, 0.335, 0.255);                         ${'' /* what sunlit paving gives back, straight down on it */}
-  float lit = into > 0.4 && square_ ? 0.0 : vlOffGround(n);
+  float lit = into > 0.4 && square_ ? 0.0 : vlSunny > 0.97 || n.y > 0.97 ? 0.85 : vlOffGround(n);      ${'' /* twelve reads only where they tell: none in full sun, none on what looks straight up */}
   vec3 sum = warm * ((0.5 - 0.5 * n.y) * (0.26 + 0.90 * lit) / (1.0 + 0.012 * up_ * up_) * mix(0.42, 1.0, seen));
   sum += mix(vlSky, vec3(dot(vlSky, vec3(0.3, 0.6, 0.1))), 0.42) * ((0.62 * max(n.y, 0.0) + 0.20 * (1.0 - abs(n.y)) * mix(0.55, 1.0, smoothstep(0.5, 6.0, up_))) * mix(0.16, 1.0, seen));
   if (square_ && into > -0.38 && vVlPos.y < 4.4) {                     ${'' /* a shop has its light through its arch: from the paving and the sky before it, less the deeper in, and little under its ceiling */}
