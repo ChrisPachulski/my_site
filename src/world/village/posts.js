@@ -25,7 +25,6 @@ export const POSTS = {
   oven: 'improve-while-i-sleep',                                      // the work done while the town is in bed
   loaves: 'one-link-to-run-the-house',                                // keeping a household fed; cut in quarters, never halves
   // The library and the shrine.
-  library: 'the-canon-was-the-scaffolding',                           // 298 works on the shelves
   scrolls: 'opinionated-obsidian-wiki',                               // a rack where each piece has to earn its place
   lectern: 'unprovable-competence',                                   // the paper the canon was read for
   shrine: 'not-found-beats-a-guess',                                  // the shrine of the ancestors

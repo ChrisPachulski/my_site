@@ -96,7 +96,8 @@ try {
       // Nothing of it, from further off than near.
       await page.evaluate(PUT, { at: far, look: deep });
       await page.waitForTimeout(1500);
-      const early = asked.filter(of);
+      const beside = INTERIORS.filter((r) => r.id !== plan.id && toDoor(r, ...far) < r.near);      // whose door this stand is near: what they share is then asked for on their account
+      const early = asked.filter(of).filter((u) => !beside.length || u.includes('/' + plan.id));
       const was = await state();
       say('nothing of it is fetched or built ' + (plan.near + 1.5) + ' m from the door', early.length === 0 && was.state === 'far' && was.triangles === 0, early.join(' ') || was.state);
       say('its shut door stops a visitor', await page.evaluate(([x, z]) => window.__village.ground.still(x, z), spot(-1.5)) < 0);
@@ -176,7 +177,7 @@ try {
       say('its walls and what stands in it stop a run', held.length > 8 && !through.length, held.length + ' runs' + (through.length ? ', through: ' + JSON.stringify(through) : ''));
 
       // Everything in it answers.
-      for (const t of plan.things) {
+      for (const t of plan.things.filter((q) => q.kind !== 'library-scroll')) {
         const stand = await page.evaluate((id) => window.__village.stand(id), t.id);
         if (!stand) { say(t.id + ' can be stood before', false); continue; }
         await page.evaluate(({ at: a, look }) => {
@@ -221,6 +222,29 @@ try {
           const text = await page.evaluate(() => document.querySelector('.article-modal-backdrop')?.textContent.slice(0, 4000) ?? '');
           const flat = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
           say(t.id + ' then opens ' + t.post, then.verb === 'read' && opened && flat(text).includes(flat(CATALOG.find((p) => p.slug === t.post).title.split(':')[0])), then.verb + ', ' + (opened ? 'open' : 'nothing opened'));
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(900);
+        }
+      }
+
+      // The library's shelves: every post of the catalogue has its scroll there, which can be stood before, aimed at, says that post's title and opens it.
+      const shelved = plan.things.filter((q) => q.kind === 'library-scroll');
+      if (shelved.length) {
+        const found = await page.evaluate((list) => {
+          const { indoors } = window.__world.inspect().annex.village;
+          return list.filter(({ id, post }) => !window.__village.stand(id) || indoors.verb(id) !== 'read' || indoors.sign(id)?.slug !== post || indoors.press(id) !== post).map((q) => q.id);
+        }, shelved.map(({ id, post }) => ({ id, post })));
+        const lost = CATALOG.filter((p) => !shelved.some((t) => t.post === p.slug)).map((p) => p.slug);
+        say('every post of the catalogue is a scroll on its shelves, under its own title', !found.length && !lost.length && shelved.length === CATALOG.length, shelved.length + ' scrolls, ' + CATALOG.length + ' posts' + (found.length + lost.length ? ', not: ' + [...found, ...lost].slice(0, 5).join(' ') : ''));
+        for (const t of [shelved[0], shelved.at(-1)]) {               // and two of them by the key, from the first cupboard and the last
+          const { at: a, look } = await page.evaluate((id) => window.__village.stand(id), t.id);
+          await page.evaluate(PUT, { at: a, look: [look.x, look.z], y: look.y + 0.45 - (plan.floor ?? 0) });
+          await page.waitForFunction((id) => window.__village.probe().line === id, t.id, { timeout: 8000 }).catch(() => {});
+          await page.keyboard.press('KeyF');
+          const opened = await page.waitForFunction((slug) => window.location.pathname.includes(slug) || !!document.querySelector('.article-modal-backdrop'), t.post, { timeout: 15000 }).then(() => true, () => false);
+          const text = await page.evaluate(() => document.querySelector('.article-modal-backdrop')?.textContent.slice(0, 4000) ?? '');
+          const flat = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+          say(t.id + ' is aimed at, and F opens it', opened && flat(text).includes(flat(CATALOG.find((p) => p.slug === t.post).title.split(':')[0])), opened ? 'open' : 'nothing opened');
           await page.keyboard.press('Escape');
           await page.waitForTimeout(900);
         }

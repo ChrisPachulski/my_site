@@ -16,6 +16,7 @@ const ROOMS = {
   smithy: () => import('./smithy.js'),
   tavern: () => import('./tavern.js'),
   assay: () => import('./assay.js'),
+  library: () => import('./library.js'),
   shrine: () => import('./shrine.js'),
   'counting-house': () => import('./counting-house.js'),
 };

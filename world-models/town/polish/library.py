@@ -5,6 +5,7 @@ import math
 import bpy  # noqa: F401
 import numpy as np
 
+import detail
 import heads
 import places
 import props
@@ -344,3 +345,6 @@ def shrine():
 
 def install():
     places.schola_porch, places.shrine = schola_porch, shrine
+    # The lobby that fronts.py's shops made behind this porch is the room itself now (interiors/library.py).
+    shops = detail.shops
+    detail.shops = lambda m, name: None if name == 'schola' else shops(m, name)

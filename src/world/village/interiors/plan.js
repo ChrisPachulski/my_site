@@ -1,4 +1,4 @@
-// The insides a visitor can walk into, as the walk, the aim and the checks need them. Plain data, no imports: node reads it too.
+// The insides a visitor can walk into, as the walk, the aim and the checks need them. Plain data: node reads it too. It imports the catalogue alone, for the library's shelves.
 // world-models/town/interiors/rooms.py is the same rooms for the models, and scripts/check-interior.mjs holds the two together.
 //
 // Metres in the room's own frame (src/world/shell.js): [x, z] on the ground, +x east, +z south; heights are over the ground there.
@@ -21,7 +21,39 @@
 //             (src/lib/catalog.js), at once, or once it has been worked; verb: one word for working it, as the HUD puts it by the F key
 //             (WalkHud.jsx; without one it reads Work)
 //   way       where something stands before the door: the places, [x, z], a visitor comes by from the piazza, for the checks
+import { CATALOG } from '../../../lib/catalog.js';
+
 export const NEAR = 14;
+
+// The library's eight cupboards, clockwise from the right hand of whoever comes in: at, the middle of its foot on the wall; out, the way it looks. Each keeps the
+// posts about one subject, a scroll a post, in the order of the catalogue. A post is where its slug says, or else where the first of the
+// subjects whose word is among its categories is: a new one finds a place by itself.
+export const BAYS = [
+  { at: [-22, 82.65], out: [1, 0] }, { at: [-22, 85.38], out: [1, 0] }, { at: [-22, 88.1], out: [1, 0] }, { at: [-19.3, 90.6], out: [0, -1] },
+  { at: [-12.7, 90.6], out: [0, -1] }, { at: [-10, 88.1], out: [-1, 0] }, { at: [-10, 85.38], out: [-1, 0] }, { at: [-10, 82.65], out: [-1, 0] },
+];
+export const SUBJECTS = [
+  { name: 'Agents at work', word: /Claude|Codex|Herdr|AI/, has: ['four-terminals-four-sounds'] },
+  { name: 'Emerald Exchange', word: /Plex|tvOS|Swift/, has: ['the-model-was-a-coin-flip', 'emerald-exchange-household', 'emerald-exchange-becomes-the-player'] },
+  { name: 'Proof', word: /Epistemology|Philosophy|Evals/, has: ['math-correctness-first-mortgage-ops'] },
+  { name: 'House and family', word: /Family|Genealogy|Home/, has: ['baby-hospital-tour-r-docker', 'pet-shop-monitoring-with-r'] },
+  { name: 'Cards and games', word: /MTG|Blockchain|Games/, has: ['every-card-owned', 'card-kingdom-api-analysis', 'mtgban-newspaper-updater', 'journeys-end-buying-support', 'inventory-acquisition-google-sheets'] },
+  { name: 'Ports and set-ups', word: /Rust|arm64|Bash|macOS/, has: ['r-and-python-comprehensive-setup', 'r-vs-python-package-management'] },
+  { name: 'Python at the office', word: /Microsoft|Smartsheet|Salesforce|Genesys|SharePoint|Gmail|Windows/, has: [] },
+  { name: 'R, SQL and data', word: /./, has: [] },
+];
+const FIRST = [3, 5, 4, 1, 2, 6, 0, 7];                               // which subject's word is looked for first: the narrow ones before the wide
+export const COLUMNS = 5;                                             // places in a row, and how high the middle of each row is
+export const ROWS = [1.82, 1.46, 1.10];
+export const STEP = 0.42;
+export const subjectOf = ({ slug, cats }) => { const own = SUBJECTS.findIndex((s) => s.has.includes(slug)); return own >= 0 ? own : FIRST.find((k) => SUBJECTS[k].word.test(cats)); };
+export const SHELVED = SUBJECTS.map((_, k) => CATALOG.filter((p) => subjectOf(p) === k));
+// Where the n-th place of a cupboard is, its front: right as the visitor sees it, along the wall.
+export const placeOf = (bay, n) => { const { at, out } = BAYS[bay]; const u = ((n % COLUMNS) - (COLUMNS - 1) / 2) * STEP; return [at[0] + out[0] * 0.44 + out[1] * u, ROWS[Math.floor(n / COLUMNS)], at[1] + out[1] * 0.44 - out[0] * u]; };
+const SCROLLS = SHELVED.flatMap((posts, bay) => posts.slice(0, COLUMNS * ROWS.length).map((p, n) => {
+  const [x, y, z] = placeOf(bay, n);
+  return { id: 'library-scroll-' + p.slug, kind: 'library-scroll', bay, n, at: [x, z], half: BAYS[bay].out[0] ? [0.07, 0.2] : [0.2, 0.07], y: [y - 0.17, y + 0.17], reach: 4.5, off: 1.5, sign: { top: y + 0.24 }, post: p.slug };
+}));
 
 export const INTERIORS = [
   {
@@ -134,6 +166,38 @@ export const INTERIORS = [
       { id: 'counting-lever', at: [33.0, 58.4], half: [0.95, 1.35], y: [0.3, 3.0], reach: 6, sign: { top: 1.9, side: 1.9 }, verb: 'pull', work: { day: 'Pull the lever', night: 'Pull the lever' }, post: 'math-correctness-first-mortgage-ops' },
       { id: 'counting-slip', at: [30.0, 61.2], half: [0.95, 0.45], y: [0.6, 1.9], reach: 4.5, sign: { top: 2.0 }, verb: 'post', work: { day: 'Post a slip with a bare number on it', night: 'Post a slip with a bare number on it' } },
       { id: 'counting-scales', at: [30.2, 55.7], half: [1.0, 0.42], y: [0.6, 2.2], reach: 4.5, sign: { top: 2.25 }, verb: 'weigh', work: { day: 'Weigh two lenders, and slide the years along', night: 'Weigh two lenders, and slide the years along' } },
+    ],
+  },
+  {
+    id: 'library', name: 'The library', project: null, near: NEAR, floor: 0.36,
+    door: { front: 80.6, inner: 81.1, mid: -16, w: 2.4, h: 3.04, spring: 1.84, out: [0, -1], open: 9 },
+    room: { x: [-22, -10], z: [81.12, 90.6], top: 6.7 },
+    box: { x: [-26.6, -5.4], z: [80.6, 94.6] },
+    windows: [],
+    solids: [
+      { id: 'leaf-west', at: [-17.82, 81.24], half: [0.62, 0.12] },
+      { id: 'leaf-east', at: [-14.18, 81.24], half: [0.62, 0.12] },
+      { id: 'table', at: [-16, 85.6], half: [2.2, 0.56] },
+      ...[-1, 1].flatMap((s) => [
+        { id: 'column', at: [-16 + 4.85 * s, 84.0], r: 0.24 }, { id: 'column', at: [-16 + 4.85 * s, 86.75], r: 0.24 }, { id: 'column', at: [-16 + 4.85 * s, 89.45], r: 0.24 }, { id: 'column', at: [-16 + 1.75 * s, 89.45], r: 0.24 },
+        { id: 'stool', at: [-16 + 1.0 * s, 86.62], r: 0.2 },
+      ]),
+      ...BAYS.map(({ at, out }) => ({ id: 'cupboard', at: [at[0] + out[0] * 0.27, at[1] + out[1] * 0.27], half: out[0] ? [0.27, 1.24] : [1.24, 0.27] })),
+      { id: 'drum', at: [-13.1, 83.5], r: 0.42 },
+      { id: 'lampstand', at: [-18.9, 83.5], r: 0.24 },
+      { id: 'years', at: [-20.4, 81.22], half: [0.8, 0.12] },
+      { id: 'pegs', at: [-11.6, 81.3], half: [0.8, 0.2] },
+      { id: 'goddess', at: [-16, 90.75], half: [0.72, 0.5] },
+      { id: 'urn', at: [-16, 89.75], r: 0.3 },
+    ],
+    things: [
+      { id: 'library-drum', at: [-13.1, 83.5], half: [0.4, 0.4], y: [0.7, 1.75], reach: 5, off: 1.6, sign: { top: 1.95 }, verb: 'turn', work: { day: 'Turn the drum to another subject', night: 'Turn the drum to another subject' } },
+      { id: 'library-years', at: [-20.4, 81.2], half: [0.75, 0.1], y: [0.9, 2.2], reach: 5, off: 1.6, sign: { top: 2.35 }, verb: 'move', work: { day: 'Move the peg to another year', night: 'Move the peg to another year' } },
+      { id: 'library-rod', at: [-16, 85.45], half: [1.7, 0.45], y: [0.75, 1.15], reach: 5, off: 1.8, sign: { top: 1.6 }, verb: 'slide', work: { day: 'Slide the rod to where the reader got to', night: 'Slide the rod to where the reader got to' }, post: 'unprovable-competence' },
+      { id: 'library-bell', at: [-14.25, 89.4], half: [0.3, 0.3], y: [1.0, 2.1], reach: 5, off: 1.8, sign: { top: 2.25 }, verb: 'ring', work: { day: 'Ring for the owl: she goes to the next age of the canon', night: 'Ring for the little dragon: it goes to the next age of the canon' } },
+      { id: 'library-peg', at: [-11.6, 81.3], half: [0.75, 0.2], y: [0.9, 2.1], reach: 5, off: 1.6, sign: { top: 2.25 }, verb: 'pull', work: { day: 'Pull the tag on the one empty place', night: 'Pull the tag on the one empty place' }, post: 'the-canon-was-the-scaffolding' },
+      { id: 'library-lot', at: [-16, 89.75], half: [0.35, 0.35], y: [0.6, 1.5], reach: 5, off: 1.8, sign: { top: 1.75 }, verb: 'draw', work: { day: 'Draw a lot: the goddess picks something to read', night: 'Draw a lot: the sage picks something to read' } },
+      ...SCROLLS,
     ],
   },
   {

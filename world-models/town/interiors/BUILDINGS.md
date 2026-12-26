@@ -1,6 +1,6 @@
 # The town's buildings and their insides
 
-A plan for whoever builds the next room (`README.md` beside this is how). The smithy, the tavern, the assay room, the shrine and the counting house stand; everything else here is a list.
+A plan for whoever builds the next room (`README.md` beside this is how). The smithy, the tavern, the assay room, the shrine, the counting house and the library stand; everything else here is a list.
 What it serves, in the owner's words: "Every building needs to be explorable as well". A room is there to be fun to walk into and to lead to something
 he wrote or built. By day the town is Roman (Office hours), at night it belongs to dragons and animal folk (After hours).
 
@@ -37,7 +37,7 @@ The ids differ between files: `schola` in `layout.py` is `library` in `plan.js`,
 | Assay room, in `row-west` | the same house, south end | two leaves in the arch | bay 0, z 71.62, 3.0 wide | 6.7 x 7, stands | `research-loop`, `autonomous-research-loop` |
 | Counting house `counting` | [32.6, 58.4], 13.2 x 12, west | two leaves in the arch between two barred windows | the arch, z 58.4, 3.2 wide | 7.3 x 7, stands | `mortgage-ops`, `math-correctness-first-mortgage-ops` |
 | Bakery `bakery` | [32.6, 72.2], 13.6 x 12, west | two shop arches, a shut door between | the south arch, z 76.73, 3.0 wide | 7.8 x 7 | no project; `improve-while-i-sleep` |
-| Library `schola` | [-16, 87.6], 21.2 x 14, north | a walkable porch, then one arch | that arch, x -16, 2.4 wide | 12 x 9, 7 high | `x-bookmarks`, `unprovable-competence` |
+| Library `schola` | [-16, 87.6], 21.2 x 14, north | two leaves in the arch behind its porch | two leaves in that arch, x -16, 2.4 wide, 0.36 up | 12 x 9.5, 6.4 high, stands | every post; `unprovable-competence`, `the-canon-was-the-scaffolding` |
 | Shrine `shrine` (`places.py`) | room at [16, 92.35], 9.44 x 6.6, north | steps, porch, bronze doors | the bronze doors, 2.2 wide, 1.7 up | 7.4 x 5, 6.7 high, stands | `family-tree`, `not-found-beats-a-guess` |
 
 **Smithy.** Light: the hearth. From the door: the fire under its hood, the anvil before it. To do: work the bellows (after hours, wake the drake that blows the fire); strike the iron;
@@ -75,13 +75,14 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 - Night: the busy half, mice at the troughs and a salamander in the fire. By day the bakers sleep on the flour sacks and the night's bread cools.
 - In the way: little. A brazier at [22.5, 77.4], 4 m out. The arch at z 67.67 has the outside oven across it and the middle door is only 1.5 wide, so neither.
 
-**Library.** Two posts belong here as one story: `the-canon-was-the-scaffolding` is the shelves, `unprovable-competence` the paper they were bought for.
-- Light: a tall window at the back. From the door: a reading desk on a step, one long scroll running off both ends of it.
-- To do: pull the measuring rod along the scroll, and only the part that reached the reader lights up, the rest stays blank; push the ladder along eight bays, one an age, and
-  each names itself and its number of works; pull an empty peg, and its tag says which work could not be fetched.
-- Night: moths and an owl reader, scrolls glowing at the ends, a dragon asleep along the top shelf.
-- In the way: the porch's floor is 0.36 up, so the room's is too. The `library` thing fills the doorway [-16, 80.6] and has to move to the desk. Lecterns, pots and the scroll rack are clear
-  of the arch. At night a solid tower stands at the porch's east end; it is the night's alone, so nothing goes in it.
+**Library.** Stands (`library.py`, `library.js`). The largest, and where a visitor finds anything the owner has written: every post of `src/lib/catalog.js` is a scroll on a shelf, with its title on the plate under it.
+- Light: a tall window over the niche, and a lamp before each cupboard; at night a wheel of eighteen flames over the table. From the door: the long table with one scroll running off both its ends, and past it the goddess.
+- The lower tier is eight cupboards, a subject each. Which post is where is `SHELVED` in `plan.js`: by its slug, or else by a word of its `cats`, so a new post finds a place by itself. A cupboard has fifteen places; the check fails if a post has none.
+- To do: look at a scroll and it slides out, F opens it; turn the drum by the door, and the next subject's scrolls come forward and its lamp burns up; move the peg on the tablet of years, and that year's come forward all over the room; draw a lot from
+  the urn, and one of them all is picked; slide the rod along the paper, and only what the reader got through lights up (`unprovable-competence`); ring, and an owl goes to the next of the gallery's eight bays, one for each age of the canon, and says how many works it has; pull the tag on
+  the one empty place of the case, which says which work no search has found (`the-canon-was-the-scaffolding`). The eight ages and their numbers, and the work that was not found, are the post's own.
+- Night: bound books for the rolls, an owl for the goddess, a young dragon for the owl that flies, an old one asleep on top of the shelves.
+- The gallery is looked up at, not climbed: it has no stair and no ladder. The `library` thing that filled the doorway is gone, since the room opens its post. At night a solid tower stands at the porch's east end; it is the night's alone, so nothing goes in it.
 
 **Shrine.** Stands (`shrine.py`, `shrine.js`). The first with a raised floor, a door that is no arch, and a door to the north.
 - Light: a round eye in the back wall over the tree, the open door, and the flame; at night the flame, lamps, and the moon in the same eye, which falls on the map. From the door: a tree in bronze in a blue niche, a leaf of glass for each of the 167.
@@ -214,7 +215,7 @@ Nearest the way out of the Workshop and strongest link first. "Way" is the short
 | 1 | Tavern | 30 m | stands; on the line's first branch, a game anybody can play, the project's own table outside |
 | 2 | Shrine | 57 m | stands; it settled a raised floor, a door with a lintel and one that looks north |
 | 3 | Counting house | 37 m | stands; what stood before its arch moved 4.7 m north |
-| 4 | Library | 48 m | the line leads to it; the biggest room, so wait until three are proven |
+| 4 | Library | 48 m | stands; the line leads to it, and it leads to every post |
 | 5 | Domus | 80 m | first on the street, a node at its door, a live demo behind it |
 | 6 | Odeon | 48 m | the strongest link of all (the app is on the App Store) but the only one that needs a new building |
 | 7 | Post | 115 m | a node at its door; the tall shaft is a new shape, and the prize at the end of the street |
