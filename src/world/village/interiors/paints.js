@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, bakeryfloor: 50, bakerywall: 51, bakeryvault: 52, bakerycrust: 53, bakerylava: 54, bakeryflour: 55, bakerysack: 56, bakerytile: 57, watchwall: 90, watchfloor: 91, watchvault: 92, watchview: 93, watchmap: 94, watchglass: 95, watchslate: 96, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67, gatehouseWall: 70, gatehouseFloor: 71, gatehouseVault: 72, gatehouseVista: 73, gatehouseLamp: 74, gatehousePane: 75, gatehouseShade: 76, gatehouseCloth: 77 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, bakeryfloor: 50, bakerywall: 51, bakeryvault: 52, bakerycrust: 53, bakerylava: 54, bakeryflour: 55, bakerysack: 56, bakerytile: 57, watchwall: 90, watchfloor: 91, watchvault: 92, watchview: 93, watchmap: 94, watchglass: 95, watchslate: 96, customsgem: 97, customspeg: 98, customsfur: 99, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67, gatehouseWall: 70, gatehouseFloor: 71, gatehouseVault: 72, gatehouseVista: 73, gatehouseLamp: 74, gatehousePane: 75, gatehouseShade: 76, gatehouseCloth: 77 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -165,7 +165,25 @@ export const PAINTS = {
   'watch-blue': ['#2c5f8c', '#2c4f98', 0.48, 'plain'],
   'watch-red': ['#b0301f', '#a82c2c', 0.36, 'plain'],
   'watch-cap': ['#3f6f94', '#4257a8', 0.95, 'weave'],
-  'watch-jar': ['#2f6a78', '#2a5a80', 0.16, 'plain'],
+  'watch-jar': ['#2f6a78', '#2a5a80', 0.34, 'plain'],
   'watch-fur': ['#6a574b', '#5d4e4b', 0.85, 'plain'],
   'watch-wing': ['#4a3636', '#413238', 0.60, 'plain'],
+  // The customs desk's (customs.js has its kinds): two woods, baize, heavy paper, an emerald and glass cut like one, cast iron, wax that is green after hours, brown paper,
+  // a peg for each day, a badger and his coat.
+  'customs-oak': ['#5c3620', '#452c24', 0.42, 'joinery'],
+  'customs-panel': ['#7d5230', '#5f4030', 0.36, 'joinery'],
+  'customs-baize': ['#1f5a40', '#1d4a44', 0.96, 'weave'],
+  'customs-letter': ['#e6dabd', '#cbbcae', 0.86, 'plain'],
+  'customs-gem': ['#1fa566', '#1c9a64', 0.04, 'customsgem'],
+  'customs-lamp': ['#1fa566', '#1c9a64', 0.08, 'customsgem', { lit: 0.5 }],
+  'customs-glass': ['#2b4a3c', '#24403e', 0.06, 'plain'],
+  'customs-iron': ['#26352f', '#1f2c33', 0.36, 'plain'],
+  'customs-red': ['#9a2418', '#8c2024', 0.55, 'plain'],
+  'customs-wax': ['#8f1a16', '#1c7048', 0.26, 'plain'],
+  'customs-wrap': ['#a98052', '#80604f', 0.92, 'plain'],
+  'customs-ink': ['#1d2b25', '#18242a', 0.55, 'plain'],
+  'customs-peg': ['#b5824c', '#8c6448', 0.36, 'customspeg'],
+  'customs-fur': ['#e2dccd', '#c9c2cc', 0.88, 'customsfur'],
+  'customs-coat': ['#1f5a3e', '#1b5444', 0.92, 'weave'],
+  'customs-eye': ['#160d08', '#160d08', 0.05, 'plain'],
 };

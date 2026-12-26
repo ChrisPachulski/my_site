@@ -147,12 +147,12 @@ class Kit:
             room.shade(block(box[0], box[1], TOP - 0.01, TOP + 0.01, box[2], box[3], bevel=0))
         for box in ((self.x0 - 0.7, self.x0 - 0.6, self.z0 - 1, self.z1 + 1.5), (self.x1 + 0.6, self.x1 + 0.7, self.z0 - 1, self.z1 + 1.5), (self.x0 - 0.7, self.x1 + 0.7, self.z1 + 1.4, self.z1 + 1.5)):
             room.shade(block(box[0], box[1], 0, TOP, box[2], box[3], bevel=0))
-        self.openings(door, way, 26)
+        self.openings(door, way, 8)
 
     def by_night(self, sky, door, moon=46, way=34):
         room, (a, b, c, d, y) = self.room, self.eye
         room.area(sky, (self.cx, TOP - 0.05, self.cz), (self.cx, 0, self.cz), b - a, d - c, moon)
-        self.openings(door, way, 7)
+        self.openings(door, way, 2.5)
 
     def openings(self, channel, way, slit):
         self.room.area(channel, (self.near + 0.07 * self.s, 1.25, self.mid), (self.near + 3.0 * self.s, 0.8, self.mid), 1.3, 2.1, way)

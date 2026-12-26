@@ -22,6 +22,7 @@ import props
 import sculpt
 import tkit
 from polish import fronts, library, market, square, trades, walls
+from polish.south import towers
 from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, merge, move, place, prism, rot, scatter, shift, tube, turn
 
 GONE = ('detail-doves', 'detail-toll', 'detail-guardroom')
@@ -1204,3 +1205,4 @@ def own():
 def install():
     WAS.update(gate=civic.gate, dovecote=places.dovecote)
     civic.gate, places.dovecote = gate, dovecote
+    towers.install()

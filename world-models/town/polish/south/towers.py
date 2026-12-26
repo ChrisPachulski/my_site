@@ -1,9 +1,13 @@
 # The doors of the gate's two towers, for interiors/hollow.py (rooms.py leaves): a guard-room's, two leaves of four oak boards each on two strap hinges, ledged and braced
 # behind. civic.py cuts the way they hang in and lays the stone round it (GUARD, guard_door()).
 #
+# And opened(): the gate house stands so near that the foot and the band of its long south wall reach 0.75 m into the east tower. interiors/hollow.py takes a face out of a room
+# by where its middle is, and the middle of these is far outside: they are cut where the room begins, and hollow.py then takes what is inside.
+#
 # Both pairs are made of one leaf: its boards and nails differ by a seed, so that neither pair is the other's copy.
 import math
 
+import bmesh
 import numpy as np
 
 import civic
@@ -69,3 +73,37 @@ def watch_door():
 
 def customs_door():
     return pair(-1)
+
+
+NEXT = 'house-se'                                                    # whose wall it is
+GROUND = -0.45                                                       # as interiors/hollow.py has it
+
+
+def cut_at(p, room):
+    """A piece of the next house with its faces parted along the room's sides and its top."""
+    name, grp, lay, mat, g, M, laid = p
+    (x0, x1, z0, z1), top = room['room'], room['top'] + room['floor'] + GROUND
+    V = g.V @ M[:3, :3].T + M[:3, 3]
+    lo, hi = V.min(axis=0), V.max(axis=0)
+    if type(g) is not tkit.Geo or hi[0] < x0 or lo[0] > x1 or hi[2] < z0 or lo[2] > z1 or lo[1] > top:
+        return p
+    bm = tkit.to_bm(tkit.Geo(V, g.L, g.C))
+    for co, no in (((x0, 0, 0), (1, 0, 0)), ((x1, 0, 0), (1, 0, 0)), ((0, 0, z0), (0, 0, 1)), ((0, 0, z1), (0, 0, 1)), ((0, top, 0), (0, 1, 0))):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no)
+    cut = tkit.geo(bm)
+    if len(cut.C) == len(g.C):
+        return p
+    print('CUT %s %s %s: %d faces were %d' % (name, lay, mat, len(cut.C), len(g.C)), flush=True)
+    back = np.linalg.inv(M)
+    return (name, grp, lay, mat, tkit.Geo(cut.V @ back[:3, :3].T + back[:3, 3], cut.L, cut.C), M, laid)
+
+
+def install():
+    """Before hollow.py opens the south."""
+    from interiors import hollow
+    from interiors.rooms import ROOMS
+    was = hollow.opened
+
+    def opened(pieces, which=None):
+        return was([cut_at(p, ROOMS['watch']) if NEXT in p[0] else p for p in pieces] if which == 'south' else pieces, which)
+    hollow.opened = opened

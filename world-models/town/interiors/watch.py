@@ -35,6 +35,11 @@ LAMP = (5.75, 152.0)                                           # the signal lamp
 BRASS, OAK = 'watch-brass', 'watch-oak'
 
 
+def rivet(r, h=0.6, seg=7):
+    """A rivet's head on a flat piece, its top toward +z, in a few triangles."""
+    return upright(lathe([(r, 0), (r * 0.74, r * h * 0.72), (0, r * h)], seg))
+
+
 # -- the town on the wall
 
 SCALE, TOWN = 0.0125, (60.0, -66.0)                            # one to eighty; the town's z at the map's middle, and the x at its foot
@@ -61,12 +66,12 @@ def town_map():
         a, b, h = long_ * SCALE / 2, deep * SCALE / 2, (9.0 if more.get('floors') else 6.6) * SCALE
         Q, r = P(cx, cz), rng(name)
         put('watch-house', block(-a, a, -b, b, -0.01, h, bevel=0), Q, tone=0.25 + 0.6 * r.random(), dice=0.12)
-        o, up = 0.010, h + min(a, b) * 0.72
+        o, e, up = 0.010, -0.002, h + min(a, b) * 0.72      # its eaves stand out, its gables do not: the next house is a hand's breadth on
         if a > b:
-            roof = [[(-a - o, -b - o, h - 0.004), (-a - o, 0, up), (-a - o, b + o, h - 0.004)], [(a + o, -b - o, h - 0.004), (a + o, 0, up), (a + o, b + o, h - 0.004)]]
+            roof = [[(q * (a + e), -b - o, h - 0.004), (q * (a + e), 0, up), (q * (a + e), b + o, h - 0.004)] for q in (-1, 1)]
         else:
-            roof = [[(-a - o, -b - o, h - 0.004), (0, -b - o, up), (a + o, -b - o, h - 0.004)], [(-a - o, b + o, h - 0.004), (0, b + o, up), (a + o, b + o, h - 0.004)]]
-        put('watch-tile', loft(roof), Q, tone=0.3 + 0.5 * r.random())
+            roof = [[(-a - o, q * (b + e), h - 0.004), (0, q * (b + e), up), (a + o, q * (b + e), h - 0.004)] for q in (-1, 1)]
+        put('watch-tile', loft(roof), Q, tone=0.3 + 0.5 * r.random(), dice=0.09)
         n = max(2, int(max(a, b) / 0.020))
         for k in range(1, n):                                    # the ridges of its tiles
             u = -max(a, b) + 2 * max(a, b) * k / n
@@ -76,14 +81,14 @@ def town_map():
     # The Workshop: its drum and dome, its porch.
     Q = P(0, 0)
     dome = [(0.0, 0.272), (0.040, 0.270), (0.040, 0.262), (0.095, 0.248), (0.140, 0.222), (0.172, 0.186), (0.180, 0.180), (0.180, 0.172), (0.190, 0.168), (0.190, 0.158), (0.199, 0.156), (0.199, 0.112), (0.206, 0.110), (0.206, 0.102), (0.199, 0.100), (0.199, 0.0)]
-    put('statuary', upright(lathe(dome[::-1], 44)), Q, tone=0.6)
+    put('statuary', upright(lathe(dome[::-1], 36)), Q, tone=0.6)
     put('statuary', [block(0.17, 0.245, -0.145, 0.145, 0, 0.165, bevel=0.002), block(0.375, 0.40, -0.16, 0.16, 0, 0.010, bevel=0.002)], Q, tone=0.5)
     put('statuary', [upright(cylinder(0.0062, 0.112, (0, 0.066, 0), 8, 0)).xf(shift(0.372, -0.135 + 0.27 * k / 7, 0)) for k in range(8)], Q, tone=0.7)
     put('watch-tile', loft([[(0.235, -0.150, 0.125), (0.235, 0, 0.180), (0.235, 0.150, 0.125)], [(0.385, -0.150, 0.125), (0.385, 0, 0.180), (0.385, 0.150, 0.125)]]), Q, tone=0.5)
     put('gilt', upright(lathe([(0, 0.004), (0.012, 0.004), (0.014, 0.0), (0, 0.0)], 14)), Q @ shift(0.387, 0, 0.142) @ rot('y', 90))
     # The fountain, the shrine, the dovecote, the odeon, the garden, stalls and trees.
     put('statuary', upright(lathe([(0.062, 0), (0.060, 0.010), (0.050, 0.010), (0.048, 0.006), (0, 0.006)], 24)), P(0, 55), tone=0.6)
-    put('water', upright(lathe([(0.049, 0.0075), (0, 0.0075)], 20)), P(0, 55))
+    put('watch-blue', upright(lathe([(0.049, 0.0075), (0, 0.0078)], 20)), P(0, 55), tone=0.8)
     put('statuary', [block(-0.045, 0.045, -0.055, 0.055, 0, 0.022, bevel=0.002), block(-0.004, 0.038, -0.045, 0.045, 0.02, 0.085, bevel=0.002)], P(16, 91), tone=0.6)
     put('watch-tile', loft([[(x, -0.052, 0.085), (x, 0, 0.118), (x, 0.052, 0.085)] for x in (-0.045, 0.045)]), P(16, 91), tone=0.4)
     put('watch-house', upright(lathe([(0.042, 0), (0.042, 0.105), (0, 0.105)], 16)), P(-9.6, 143), tone=0.8)
@@ -101,7 +106,7 @@ def town_map():
     for kind, spots in layout.TREES.items():
         for x, z in spots:
             if kind == 'cypress':
-                g = lathe([(0.0, 0.0), (0.0125, 0.012), (0.0145, 0.045), (0.009, 0.095), (0, 0.125)], 8)
+                g = lathe([(0.0, 0.0), (0.0125, 0.012), (0.0145, 0.045), (0.009, 0.095), (0, 0.125)], 7)
             else:
                 g = lathe([(0.005, 0.0), (0.005, 0.034), (0.030, 0.040), (0.036, 0.056), (0.022, 0.074), (0, 0.080)] if kind == 'pine' else [(0.004, 0.0), (0.006, 0.018), (0.026, 0.028), (0.027, 0.044), (0.014, 0.056), (0, 0.058)], 9)
             put('watch-tree', upright(g), P(x, z) @ np.diag([0.8 + 0.3 * r.random()] * 3 + [1.0]), tone=0.2 + 0.7 * r.random())
@@ -111,8 +116,8 @@ def town_map():
         (ua, va, _), (ub, vb, _) = on_map(*a), on_map(*b)
         up = abs(vb - va) > abs(ub - ua)
         put('watch-house', block(ua - 0.013 * up, ub + 0.013 * up, va - 0.013 * (not up), vb + 0.013 * (not up), 0.045, 0.052 + 0.070, bevel=0), tone=0.45, dice=0.2)
-        n = int(max(abs(vb - va), abs(ub - ua)) / 0.026)
-        merlon = geo(block(-0.0065, 0.0065, -0.0035, 0.0035, 0, 0.012, bevel=0))
+        n = int(max(abs(vb - va), abs(ub - ua)) / 0.041)
+        merlon = geo(block(-0.0100, 0.0100, -0.0035, 0.0035, 0, 0.012, bevel=0))
         for k in range(n):
             f = (k + 0.5) / n
             u, v = ua + (ub - ua) * f, va + (vb - va) * f
@@ -124,7 +129,7 @@ def town_map():
         u = ua + (ub - ua) * k / 26
         put('statuary', block(u - 0.010, u + 0.010, va - 0.011, va + 0.011, 0.045, 0.150, bevel=0), tone=0.35)
     put('statuary', block(ua, ub, va - 0.015, va + 0.015, 0.150, 0.178, bevel=0.002), tone=0.5, dice=0.2)
-    put('water', block(ua, ub, va - 0.007, va + 0.007, 0.1782, 0.1786, bevel=0), only=[(-1, 0, 0)])
+    put('watch-blue', block(ua, ub, va - 0.007, va + 0.007, 0.1782, 0.1786, bevel=0), only=[(-1, 0, 0)])
     crown = lambda w, h: [block(-w, w, -w, w, -0.01, h, bevel=0.002), block(-w - 0.005, w + 0.005, -w - 0.005, w + 0.005, h, h + 0.009, bevel=0.002)] + [block(sx * w - 0.007, sx * w + 0.007, sy * w - 0.007, sy * w + 0.007, h + 0.008, h + 0.022, bevel=0) for sx in (-1, 1) for sy in (-1, 1)]      # noqa: E731
     for s in (-1, 1):
         put('watch-house', crown(0.043, 0.145), P(6.2 * s, 152), tone=0.75)
@@ -148,7 +153,7 @@ def town_map():
         room.add(BRASS, block(-0.205, 0.205, -0.066, 0.066, 0.0, 0.006, bevel=0.002), T, tone=0.5, dice=0.15)
         room.add('watch-ink', block(-0.196, 0.196, -0.057, 0.057, 0.0062, 0.0066, bevel=0), T, dice=0.12)
         for s in (-1, 1):
-            room.add('ironworn', geo(ball(0.0045, (s * 0.187, 0, 0.0068), 1, (1, 1, 0.5))), T)
+            room.add('ironworn', rivet(0.0045), T @ shift(s * 0.187, 0, 0.0066))
         plates += ways(T @ shift(0, 0, 0.0075))
     room.spot('plates', plates)
 
@@ -173,7 +178,7 @@ def signal_lamp():
     C = at(LAMP[0], 0, LAMP[1])
     put = lambda mat, g, M=np.eye(4), **k: room.add(mat, g, C @ M, **k)      # noqa: E731
     put('stone', lathe([(0, 0), (0.395, 0.0), (0.395, 0.070), (0.380, 0.085), (0.335, 0.085), (0.335, 0.150), (0.318, 0.165), (0, 0.165)], 40), dice=0.2)
-    put(BRASS, lathe([(0.250, 0.165), (0.256, 0.185), (0.236, 0.205), (0.190, 0.225), (0.120, 0.250), (0.080, 0.290), (0.066, 0.330), (0.082, 0.345), (0.082, 0.362), (0.060, 0.376), (0.050, 0.440), (0.058, 0.560), (0.074, 0.640), (0.066, 0.690), (0.048, 0.715), (0.064, 0.735), (0.064, 0.752), (0.050, 0.765), (0.070, 0.800), (0.150, 0.850), (0.262, 0.872)], 36))
+    put(BRASS, lathe([(0, 0.165), (0.250, 0.165), (0.256, 0.185), (0.236, 0.205), (0.190, 0.225), (0.120, 0.250), (0.080, 0.290), (0.066, 0.330), (0.082, 0.345), (0.082, 0.362), (0.060, 0.376), (0.050, 0.440), (0.058, 0.560), (0.074, 0.640), (0.066, 0.690), (0.048, 0.715), (0.064, 0.735), (0.064, 0.752), (0.050, 0.765), (0.070, 0.800), (0.150, 0.850), (0.262, 0.872), (0, 0.872)], 28))
     for k in range(8):                                             # leaves round its foot and its belly
         a = 45 * k
         put('gilt', loft([[(-w, y, z), (0, y, z + 0.6 * w), (w, y, z)] for y, z, w in ((0.215, 0.215, 0.026), (0.243, 0.150, 0.034), (0.270, 0.108, 0.026), (0.300, 0.086, 0.002))]), rot('y', a))
@@ -186,20 +191,20 @@ def signal_lamp():
         put('watch-ink', block(-0.0014, 0.0014, 0.9196, 0.9204, 0.245 if k % 4 else 0.230, 0.272, bevel=0), rot('y', 7.5 * k), only=[(0, 1, 0)])
     # The lamp: a drum on three feet, a hood with vents, a chimney; toward the door a round pane with the flame behind it.
     for k in range(3):
-        put(BRASS, tube(S.curve([(0.105, 1.045, 0), (0.150, 1.020, 0), (0.158, 0.965, 0), (0.190, 0.930, 0)], 4), [0.012, 0.012, 0.011, 0.010, 0.010, 0.010, 0.010, 0.011, 0.011, 0.012, 0.012, 0.013, 0.013][:len(S.curve([(0, 0, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0)], 4))], 9), rot('y', 120 * k + 60))
+        put(BRASS, tube(S.curve([(0.105, 1.045, 0), (0.150, 1.020, 0), (0.158, 0.965, 0), (0.190, 0.930, 0)], 4), 0.0115, 9), rot('y', 120 * k + 60))
         put(BRASS, geo(ball(0.019, (0.193, 0.932, 0), 2, (1.2, 0.7, 1))), rot('y', 120 * k + 60))
     put('watch-drum', lathe([(0, 1.035), (0.128, 1.035), (0.150, 1.055), (0.152, 1.075)], 40))
     put('watch-drum', lathe([(0.147, 1.075), (0.147, 1.585)], 40), dice=0.14)
-    put('watch-drum', lathe([(0.152, 1.585), (0.156, 1.600), (0.150, 1.625), (0.118, 1.665), (0.072, 1.690), (0.062, 1.705), (0.062, 1.785)], 40))
+    put('watch-drum', lathe([(0.152, 1.585), (0.156, 1.600), (0.150, 1.625), (0.118, 1.665), (0.072, 1.690), (0.062, 1.705), (0.062, 1.785)], 40), soft=True)
     for y in (1.075, 1.325, 1.585):
         put(BRASS, lathe([(0.146, y - 0.013), (0.156, y - 0.012), (0.159, y), (0.156, y + 0.012), (0.146, y + 0.013)], 40))
     put(BRASS, lathe([(0.060, 1.785), (0.074, 1.790), (0.078, 1.802), (0.060, 1.812), (0.052, 1.812)], 28))
     for k in range(10):                                            # its vents, and rivets round its bands
-        put('soot', geo(ball(0.013, (0, 0, 0), 2, (1, 1, 0.25))), rot('y', 36 * k) @ shift(0, 1.648, 0.1335) @ rot('x', -40))
-        put(BRASS, geo(turn(ring(0.0135, 0.0028, 14, 5), 'x', 90)), rot('y', 36 * k) @ shift(0, 1.648, 0.1335) @ rot('x', -40))
+        put('soot', upright(lathe([(0.0135, 0.0015), (0, 0.0025)], 14)), rot('y', 36 * k) @ shift(0, 1.648, 0.1335) @ rot('x', -40), soft=True)
+        put(BRASS, geo(turn(ring(0.0135, 0.0030, 14, 4), 'x', 90)), rot('y', 36 * k) @ shift(0, 1.648, 0.1335) @ rot('x', -40))
     for y in (1.087, 1.573):
         for k in range(20):
-            put(BRASS, geo(ball(0.0048, (0, 0, 0), 1, (1, 1, 0.6))), rot('y', 18 * k + 9) @ shift(0, y + (0.012 if y < 1.3 else -0.012), 0.1472))
+            put(BRASS, rivet(0.0050), rot('y', 18 * k + 9) @ shift(0, y + (0.012 if y < 1.3 else -0.012), 0.1472))
     put('soot', lathe([(0.052, 1.812), (0.050, 1.76), (0, 1.76)], 24))
     put(BRASS, tube(S.curve([(0, 1.60, 0.150), (0, 1.80, 0.165), (0, 1.955, 0.105), (0, 1.995, 0), (0, 1.955, -0.105), (0, 1.80, -0.165), (0, 1.60, -0.150)], 5), 0.0075, 8), rot('y', 90))
     put(OAK, turn(lathe([(0, -0.055), (0.013, -0.055), (0.017, -0.030), (0.0175, 0.030), (0.013, 0.055), (0, 0.055)], 16), 'x', 90), shift(0, 1.995, 0) @ rot('y', 90), grain='z')
@@ -207,22 +212,22 @@ def signal_lamp():
     room.add(BRASS, upright(lathe([(0.066, 0.135), (0.092, 0.135), (0.094, 0.152), (0.086, 0.166), (0.074, 0.166), (0.066, 0.156)], 32)), W)
     room.add('watch-glass', upright(lathe([(0.070, 0.150), (0.052, 0.163), (0.028, 0.170), (0, 0.172)], 28)), W, tone=5.5 / 8, ghost=True)
     for k in range(6):
-        room.add(BRASS, geo(ball(0.0052, (0.0805 * math.cos(TAU * k / 6), 0.0805 * math.sin(TAU * k / 6), 0.166), 1, (1, 1, 0.6))), W)
+        room.add(BRASS, rivet(0.0054, 0.6, 8), W @ shift(0.0805 * math.cos(TAU * k / 6), 0.0805 * math.sin(TAU * k / 6), 0.166))
     put(BRASS, [lathe([(0, -0.052), (0.032, -0.048), (0.052, -0.020), (0.052, 0.020), (0.032, 0.048), (0.010, 0.054), (0.010, 0.066), (0, 0.068)], 24)], shift(-0.03, 1.13, 0.215))      # what it burns, and the pipe
     put('copper', tube(S.curve([(-0.03, 1.13, 0.165), (-0.02, 1.115, 0.150), (0, 1.11, 0.140)], 4), 0.007, 7))
     # Its barrels, each drawn out in three lengths; a lens in its mouth, and a lid.
     mouths = []
     for k, (B, aim) in enumerate(barrels()):
-        tubes = lathe([(0.052, 0.120), (0.060, 0.135), (0.060, 0.150), (0.0535, 0.155), (0.0535, 0.225), (0.058, 0.227), (0.058, 0.240), (0.0490, 0.243), (0.0490, 0.305), (0.0535, 0.307), (0.0535, 0.320), (0.0455, 0.323), (0.0455, 0.345), (0.0555, 0.349), (0.0585, 0.358), (0.0585, MOUTH), (0.0490, MOUTH), (0.0460, 0.360)], 30)
+        tubes = lathe([(0.052, 0.120), (0.060, 0.135), (0.060, 0.150), (0.0535, 0.155), (0.0535, 0.225), (0.058, 0.227), (0.058, 0.240), (0.0490, 0.243), (0.0490, 0.305), (0.0535, 0.307), (0.0535, 0.320), (0.0455, 0.323), (0.0455, 0.345), (0.0555, 0.349), (0.0585, 0.358), (0.0585, MOUTH), (0.0490, MOUTH), (0.0460, 0.360)], 24)
         room.add(BRASS, tubes, B)
-        room.add('watch-glass', lathe([(0.0470, 0.360), (0.034, 0.3685), (0.018, 0.3735), (0, 0.375)], 24), B, tone=6.5 / 8, ghost=True)
+        room.add('watch-glass', lathe([(0.0470, 0.360), (0.034, 0.3685), (0.018, 0.3735), (0, 0.375)], 14), B, tone=6.5 / 8, ghost=True)
         name = 'lid%d' % k
         H = B @ shift(0, MOUTH + 0.004, 0.066)                       # hinged over its mouth
         up = 1 if B[1, 2] > 0 else -1                                # whichever way its own +z has come out, the hinge is on top
         H = B @ shift(0, MOUTH + 0.004, 0.066 * up)
         room.pivot(name, spot(H))
-        room.add(BRASS, lathe([(0, 0.0125), (0.030, 0.011), (0.050, 0.0075), (0.0595, 0.004), (0.0595, 0.0), (0, 0.0)], 30), B @ shift(0, MOUTH + 0.002, 0), to=name, lit_at=(-0.02, 0.06, 0))
-        room.add('gilt', lathe([(0, 0.026), (0.006, 0.025), (0.0095, 0.019), (0.005, 0.011), (0, 0.011)], 12), B @ shift(0, MOUTH + 0.004, 0), to=name, lit_at=(-0.02, 0.06, 0))
+        room.add(BRASS, lathe([(0, 0.0125), (0.030, 0.011), (0.050, 0.0075), (0.0595, 0.004), (0.0595, 0.0), (0, 0.0)], 24), B @ shift(0, MOUTH + 0.002, 0), to=name, lit_at=(-0.02, 0.06, 0))
+        room.add('gilt', lathe([(0, 0.026), (0.006, 0.025), (0.0095, 0.019), (0.005, 0.011), (0, 0.011)], 9), B @ shift(0, MOUTH + 0.004, 0), to=name, lit_at=(-0.02, 0.06, 0))
         room.add(BRASS, geo(turn(cylinder(0.0055, 0.040, (0, 0, 0), 8, 0), 'z', 90)), H, to=name)
         room.add(BRASS, [block(s * 0.013 - 0.004, s * 0.013 + 0.004, -0.020, 0.006, min(0, -up * 0.016), max(0, -up * 0.016), bevel=0.0015) for s in (-1, 1)], H)
         mouths += [*spot(B, 0, MOUTH + 0.01, 0), *aim]
@@ -255,9 +260,11 @@ def sleeper():
                 continue
             split = [a, b] if b - a < 0.30 else [a, a + (b - a) * (0.38 + 0.24 * r.random()), b]
             for p, q in zip(split, split[1:]):
-                put('stone', block(p + 0.003, q - 0.003, y, y + h - 0.006, 0, z + 0.008 * r.random(), bevel=0.010), grain='x', dice=0.13)
+                put('stone', block(p + 0.003, q - 0.003, y, y + h - 0.006, 0, z + 0.008 * r.random(), bevel=0.010), grain='x', dice=0.20)
         y += h
     top, z = y, face_(y)
+    for a, b in ((0.155, 0.70), (0.70, 1.02), (1.02, top)):        # what is behind its joints
+        put('soot', block(-0.335, 0.335, a, b, 0, face_(b) - (0.125 if a < 0.2 or a > 1.0 else 0.03), bevel=0))
     put('stone', geo(run_moulding([(0, 0), (0.015, 0), (0.040, 0.035), (0.050, 0.055), (0.050, 0.085), (0, 0.085)], (-0.40, z - 0.01), (0.40, z - 0.01), -1)).xf(shift(0, top - 0.01, 0)), grain='x', dice=0.2)
     put('stone', block(-0.39, 0.39, top - 0.01, top + 0.075, 0, z, bevel=0.008), grain='x', dice=0.25)
     for x in (-0.32, -0.107, 0.107, 0.32):
@@ -271,23 +278,25 @@ def sleeper():
     for s in (-1, 1):
         E = T @ shift(s * APART, EYES, ez)
         room.add('soot', upright(lathe([(0.098, 0.01), (0, 0.0)], 20)), E @ shift(0, 0, -0.045))
-        room.add('watch-eye', upright(lathe([(BALL * math.sin(t), BALL * math.cos(t)) for t in np.linspace(math.pi / 2, 0.0001, 9)], 30)), E, to='eyes', lit_at=(0, 0, -0.25))
+        room.add('watch-eye', upright(lathe([(BALL * math.sin(t), BALL * math.cos(t)) for t in np.linspace(math.pi / 2, 0.0001, 8)], 24)), E, to='eyes', lit_at=(0, 0, -0.25))
         shell = lambda q, r0, a0, a1: [[(r0 * math.cos(b), r0 * math.sin(b) * math.cos(a), r0 * math.sin(b) * math.sin(a)) for b in np.linspace(0.02, math.pi - 0.02, 15)] for a in np.linspace(a0, a1, q)]      # noqa: E731      a patch of a ball about x, from the top (a 0) round the front
-        out, in_ = shell(11, BALL + 0.012, -0.25, 1.86), shell(11, BALL + 0.004, -0.25, 1.86)
-        room.add('copper', geo(loft([o + i[::-1] for o, i in zip(out, in_)])), E, to='lids', lit_at=(0, 0, -0.25), soft=True)
-        edge = shell(1, BALL + 0.010, 1.86, 1.86)[0]
+        out, in_ = shell(11, BALL + 0.012, -0.25, 2.30), shell(11, BALL + 0.004, -0.25, 2.30)
+        room.add('copper', geo(loft([o + i[::-1] for o, i in zip(out, in_)])), E, to='lids', lit_at=(0, 0, -0.25), soft=True, tone=0.4)
+        edge = shell(1, BALL + 0.010, 2.30, 2.30)[0]
         room.add(BRASS, tube(edge, 0.0052, 7), E, to='lids', lit_at=(0, 0, -0.25))
         for j in range(3, 12, 2):                                 # rivets along the lid's edge
-            p = shell(1, BALL + 0.012, 1.68, 1.68)[0][j]
-            room.add(BRASS, geo(ball(0.0045, p, 1)), E, to='lids', lit_at=(0, 0, -0.25))
+            p = shell(1, BALL + 0.012, 2.12, 2.12)[0][j]
+            room.add(BRASS, rivet(0.0052), E @ toward(p, tuple(2 * v for v in p)) @ rot('x', -90), to='lids', lit_at=(0, 0, -0.25))
         n = 7
         for k in range(n):
             t0, t1 = math.pi * (k + 0.03) / n, math.pi * (k + 0.97) / n
             rings = [[(q * math.cos(t), q * math.sin(t), zz) for q, zz in ((0.090, 0.02), (0.090, 0.066), (0.132, 0.076), (0.140, 0.02))] for t in (t0, (t0 + t1) / 2, t1)]
             room.add('stone', tkit.bev(loft(rings), 0.005), E)
-        room.add('stone', block(-0.135, 0.135, -0.122, -0.082, 0.0, 0.082, bevel=0.010), E, grain='x', dice=0.09)
+        room.add('stone', block(-0.118, 0.118, -0.122, -0.088, 0.0, 0.074, bevel=0.009), E, grain='x', dice=0.09)
     # A nose: a spout, as a tower has to throw off the rain. Under it a small door, and on it the knocker.
-    put('stone', S.mould(S.blend(0.022, S.path([(0, 1.12, 0.50), (0, 1.03, 0.585), (0, 0.955, 0.635)], [0.026, 0.036, 0.047]), S.ell((-0.034, 0.950, 0.605), (0.023, 0.020, 0.026)), S.ell((0.034, 0.950, 0.605), (0.023, 0.020, 0.026))), 0.007, 620), tone=None)
+    put('stone', tkit.bev(loft([[(-w, y_, 0.50), (-w * 0.72, y_, z_), (w * 0.72, y_, z_), (w, y_, 0.50)] for y_, w, z_ in ((1.13, 0.026, 0.560), (1.06, 0.034, 0.592), (0.975, 0.060, 0.648), (0.950, 0.062, 0.640), (0.925, 0.044, 0.585))]), 0.008), tone=0.5, grain='x')
+    for s in (-1, 1):                                              # and the stones under its eyes
+        put('stone', block(*sorted((s * (APART - 0.074), s * (APART + 0.074))), 0.878, EYES - 0.125, 0.30, face_(0.95) - 0.004, bevel=0.007), grain='x', dice=0.09)
     dz = face_(0.35)
     arch = [(0.125 * math.cos(t), 0.545 + 0.125 * math.sin(t)) for t in np.linspace(0, math.pi, 15)]
     for k in range(4):
@@ -309,7 +318,7 @@ def sleeper():
     room.add(BRASS, tube(loop, [0.0055 + 0.0040 * math.sin(math.pi * j / 20) for j in range(21)], 9), T @ shift(0, 0.475, dz - 0.021), to='knocker')
     room.add(BRASS, geo(ball(0.0125, (0, -0.104, 0.004), 2)), T @ shift(0, 0.475, dz - 0.021), to='knocker')
     # The cap over its battlements: wool, in folds, its end fallen over with a ball on it.
-    line = S.curve([(-0.02, top + 0.10, 0.27), (-0.015, top + 0.27, 0.275), (0.05, top + 0.42, 0.28), (0.20, top + 0.46, 0.30), (0.335, top + 0.34, 0.33), (0.385, top + 0.17, 0.35)], 6)
+    line = S.curve([(-0.02, top + 0.10, 0.27), (-0.015, top + 0.27, 0.275), (0.05, top + 0.42, 0.28), (0.20, top + 0.46, 0.30), (0.335, top + 0.34, 0.33), (0.385, top + 0.17, 0.35)], 5)
     wide = S.along([0.300, 0.268, 0.190, 0.110, 0.062, 0.030], len(line))
     rows = []
     for j, (p, q) in enumerate(zip(line, wide)):
@@ -319,7 +328,7 @@ def sleeper():
         u = np.cross(d, (0, 0, 1.0))
         u /= np.linalg.norm(u)
         v = np.cross(u, d)
-        rows.append([tuple(p + u * q * math.cos(a) * 1.16 * (1 + 0.035 * math.sin(3 * a + j * 0.7)) + v * q * math.sin(a) * 0.88 * (1 + 0.05 * math.sin(4 * a + 1.1 * j)) + d * 0.016 * math.sin(5 * a + 0.5 * j)) for a in (TAU * i / 26 for i in range(26))])
+        rows.append([tuple(p + u * q * math.cos(a) * 1.16 * (1 + 0.035 * math.sin(3 * a + j * 0.7)) + v * q * math.sin(a) * 0.88 * (1 + 0.05 * math.sin(4 * a + 1.1 * j)) + d * 0.016 * math.sin(5 * a + 0.5 * j)) for a in (TAU * i / 24 for i in range(22))])
     put('watch-cap', loft(rows), tone=0.5, soft=True)
     cuff = lambda t: [(math.cos(t) * w * 1.16, top + 0.10 + yy + 0.010 * math.sin(5 * t), 0.27 + math.sin(t) * w * 0.90) for w, yy in ((0.300, -0.035), (0.328, -0.028), (0.336, 0.010), (0.328, 0.045), (0.300, 0.052))]      # noqa: E731
     put('domus-wool', loft([cuff(TAU * j / 40) for j in range(40)], loop=True), tone=0.6)
@@ -328,7 +337,7 @@ def sleeper():
         v.co *= 1 + 0.10 * (r.random() - 0.5) * 2
     put('domus-wool', bob, shift(0.392, top + 0.125, 0.352), tone=0.7)
     # What tells how long it takes: a dial of eleven marks on the wall beside it, one hand.
-    Q = T @ shift(0.655, 1.47, 0)
+    Q = T @ shift(0.70, 1.47, 0)
     room.add(OAK, upright(lathe([(0.176, 0), (0.180, 0.012), (0.174, 0.028), (0.160, 0.034), (0.150, 0.024)], 44)), Q)
     room.add('tenementenamel', upright(lathe([(0.152, 0.022), (0, 0.026)], 36)), Q, tone=0.6)
     room.spot('dial', ways(Q @ shift(0, 0, 0.0275)))
@@ -363,8 +372,8 @@ def slates():
     for k in range(9):
         x, yy, a = -0.66 + 0.058 * k, 0.205 + 0.045 * (k % 2) + 0.03 * q.random(), 10 * (q.random() - 0.5)
         put('parch', turn(lathe([(0, -0.13), (0.014, -0.13), (0.0235, -0.128), (0.0235, 0.128), (0.014, 0.13), (0, 0.13)], 14), 'x', 90), shift(x, yy + 0.05, 0.27 + 0.02 * q.random()) @ rot('y', a), tone=q.random())
-    for k in range(7):
-        put('rope', geo(ring(0.115 - 0.004 * (k % 3), 0.0125, 30, 7)), shift(0.42 + 0.006 * math.sin(k * 2.1), 0.175 + 0.0215 * k, DEEP / 2 + 0.006 * math.cos(k * 1.7)), tone=0.3 + 0.05 * k)
+    for k in range(6):
+        put('rope', geo(ring(0.115 - 0.004 * (k % 3), 0.0140, 18, 4)), shift(0.42 + 0.006 * math.sin(k * 2.1), 0.176 + 0.0245 * k, DEEP / 2 + 0.006 * math.cos(k * 1.7)), tone=0.3 + 0.05 * k)
     # The two slates, each in its frame on a brass easel.
     for name, s in (('here', -1), ('there', 1)):
         P = D @ shift(s * 0.625, H + 0.30, 0.185) @ rot('x', -13)
@@ -381,7 +390,7 @@ def slates():
     room.spot('pipe', [v for p in line for v in spot(D @ shift(*p))])
     for j in (0, 6, 14, 21, 28, 36, len(line) - 1):
         a, b = np.array(line[max(0, j - 1)]), np.array(line[min(len(line) - 1, j + 1)])
-        put(BRASS, lathe([(0.0305, -0.012), (0.036, -0.012), (0.038, 0.0), (0.036, 0.012), (0.0305, 0.012)], 22), toward(np.array(line[j]), np.array(line[j]) + (b - a)))
+        put(BRASS, lathe([(0.0305, -0.012), (0.036, -0.012), (0.038, 0.0), (0.036, 0.012), (0.0305, 0.012)], 16), toward(np.array(line[j]), np.array(line[j]) + (b - a)))
     for s in (-1, 1):                                              # what each end of it stands in
         put(BRASS, lathe([(0.064, 0), (0.066, 0.010), (0.045, 0.034), (0.036, 0.075), (0.031, 0.080)], 26), shift(s * 0.625, H + 0.492, 0.115))
         put('iron', tube([(s * 0.46, H + 0.825, 0.125), (s * 0.46, H + 0.825, 0.0)], 0.0065, 7))
@@ -440,7 +449,7 @@ def keys():
     for s, name in ((-1, 'tag-one'), (1, 'tag-two')):              # a tag over each
         P = B @ shift(s * 0.255, 1.835, 0.019)
         room.add(BRASS, block(-0.135, 0.135, -0.036, 0.036, 0, 0.005, bevel=0.0018), P, tone=0.5)
-        room.add('ironworn', [geo(ball(0.0042, (q * 0.121, 0, 0.0055), 1, (1, 1, 0.5))) for q in (-1, 1)], P)
+        room.add('ironworn', [rivet(0.0044, 0.6, 8).xf(shift(q * 0.121, 0, 0.005)) for q in (-1, 1)], P)
         room.spot(name, ways(P @ shift(0, 0, 0.0060)))
     room.spot('same', ways(B @ shift(0, 1.135, 0.0190)))
     room.spot('keys', spot(B, 0, 1.5, 0.5))
@@ -491,11 +500,11 @@ def corner():
         tip = foot + np.array([lean[0], 0.55, lean[2]]) * long / 0.62
         F = U @ toward(foot, tip)
         n = float(np.linalg.norm(tip - foot))
-        room.add('watch-pear', lathe([(0, 0), (0.0095, 0.0), (0.0095, n - 0.05), (0, n - 0.05)], 10), F)
+        room.add('watch-pear', lathe([(0, n - 0.10), (0.0095, n - 0.10), (0.0095, n - 0.05), (0, n - 0.05)], 8), F, soft=True)      # below that it is in its cloth
         room.add(BRASS, lathe([(0.0095, n - 0.055), (0.013, n - 0.050), (0.008, n - 0.036), (0.014, n - 0.018), (0, n + 0.004)], 14), F)
-        roll = [[((0.020 + 0.0045 * math.sin(3 * t + 9 * y + k) + 0.0035 * (j in (2, 5))) * math.cos(t), y, (0.020 + 0.0045 * math.sin(3 * t + 9 * y + k)) * math.sin(t)) for t in (TAU * i / 12 for i in range(12))] for j, y in enumerate(np.linspace(n - 0.56, n - 0.075, 8))]
+        roll = [[((0.020 + 0.0045 * math.sin(3 * t + 9 * y + k) + 0.0035 * (j in (2, 5))) * math.cos(t), y, (0.020 + 0.0045 * math.sin(3 * t + 9 * y + k)) * math.sin(t)) for t in (TAU * i / 16 for i in range(16))] for j, y in enumerate(np.linspace(n - 0.56, n - 0.066, 6))]
         room.add(dye, loft(roll), F, tone=0.35 + 0.4 * r.random())
-        room.add('rope', [geo(ring(0.0245, 0.0032, 14, 5)).xf(shift(0, y, 0)) for y in (n - 0.43, n - 0.20)], F)
+        room.add('rope', [geo(ring(0.0245, 0.0032, 10, 4)).xf(shift(0, y, 0)) for y in (n - 0.43, n - 0.20)], F)
     A = kit.far_wall(150.05, 2.12)
     room.add('iron', [block(-0.022, 0.022, -0.13, 0.13, 0, 0.012, bevel=0.003), tube(S.curve([(0, -0.09, 0.012), (0, -0.05, 0.14), (0, 0.045, 0.27)], 5), 0.0075, 7), tube([(0, 0.055, 0.010), (0, 0.055, 0.40), (0, 0.070, 0.42)], 0.0085, 8), tube(S.curve([(0, 0.055, 0.27), (0, 0.035, 0.335), (0, -0.008, 0.325), (0, -0.002, 0.295)], 4), 0.0055, 6)], A)
     room.add(BRASS, [upright(lathe([(0.0080, 0), (0.0065, 0.005), (0, 0.007)], 10)).xf(shift(0, y, 0.012)) for y in (-0.105, 0.105)], A)
@@ -509,17 +518,17 @@ def corner():
     f = S.blend(0.014, S.ell((0, -0.125, 0.004), (0.036, 0.062, 0.034)), S.ell((0, -0.080, 0.0), (0.028, 0.040, 0.026)), S.ell((0, -0.205, 0.012), (0.029, 0.030, 0.029)), S.ell((0, -0.212, 0.036), (0.015, 0.013, 0.019)))
     ears = [S.within(S.ell((s * 0.024, -0.246, 0.006), (0.018, 0.034, 0.011), (0, 0, s * 20)), S.carve(S.ell((s * 0.024, -0.246, 0.006), (0.03, 0.05, 0.03)), S.ell((s * 0.025, -0.250, 0.019), (0.013, 0.028, 0.012), (0, 0, s * 20)), 0.002)) for s in (-1, 1)]
     level, S.LEVEL = S.LEVEL, 1.0
-    room.add('watch-fur', S.mould(S.blend(0.006, f, *ears), 0.0058, 1500, None, 'skin', lambda P: np.clip(0.35 + 4.0 * (P[:, 2] - 0.0) + 0.35 * (P[:, 1] < -0.19), 0, 1)), H, to='bat', lit_at=(0, 0, 0))
+    room.add('watch-fur', S.mould(S.blend(0.006, f, *ears), 0.0058, 850, None, 'skin', lambda P: np.clip(0.35 + 4.0 * (P[:, 2] - 0.0) + 0.35 * (P[:, 1] < -0.19), 0, 1)), H, to='bat', lit_at=(0, 0, 0))
     S.LEVEL = level
     for s in (-1, 1):                                              # wrapped in its wings: a sheet on three long fingers
         rows = []
-        for j, yy in enumerate(np.linspace(-0.030, -0.215, 9)):
-            t = j / 8
+        for j, yy in enumerate(np.linspace(-0.030, -0.215, 6)):
+            t = j / 5
             half = 0.046 + 0.020 * math.sin(math.pi * min(1, t * 1.15)) - 0.022 * t ** 3
-            rows.append([(s * half * math.sin(a), yy - 0.012 * abs(math.sin(2.0 * a)) * t, half * math.cos(a) * 1.02) for a in np.linspace(0.16 + 0.35 * t ** 2, 2.75, 13)])
-        room.add('watch-wing', [geo(loft(rows if q else [row[::-1] for row in rows], caps=False, ring_closed=False)) for q in (0, 1)], H, to='bat', tone=0.4)
-        for i in (1, 4, 7):
-            room.add('watch-fur', tube([rows[j][i] for j in range(9)], [0.0034, 0.0032, 0.0030, 0.0028, 0.0026, 0.0024, 0.0022, 0.0018, 0.0012], 5), H, to='bat', tone=0.2)
+            rows.append([(s * half * math.sin(a), yy - 0.012 * abs(math.sin(2.0 * a)) * t, half * math.cos(a) * 1.02) for a in np.linspace(0.16 + 0.35 * t ** 2, 2.75, 9)])
+        room.add('watch-wing', [geo(loft(rows if q else [row[::-1] for row in rows], caps=False, ring_closed=False)) for q in (0, 1)], H, to='bat', tone=0.4, soft=True)
+        for i in (1, 3, 5):
+            room.add('watch-fur', tube([rows[j][i] for j in range(6)], [0.0034, 0.0031, 0.0028, 0.0025, 0.0020, 0.0012], 5), H, to='bat', tone=0.2)
         room.add('watch-fur', tube([(s * 0.013, -0.050, 0), (s * 0.012, -0.012, 0.002), (s * 0.012, 0.012, 0.010), (s * 0.012, 0.016, -0.006)], [0.007, 0.0045, 0.0035, 0.0015], 6), H, to='bat', tone=0.2)
         room.add('eye', geo(ball(0.0046, (s * 0.0135, -0.207, 0.0390), 2)), H, to='bat')
 
@@ -533,5 +542,5 @@ slates()
 keys()
 log()
 corner()
-kit.lamps(SKY, 7 if DAY else 17)
+kit.lamps(SKY, 3.6 if DAY else 15)
 room.write(FOLDER)

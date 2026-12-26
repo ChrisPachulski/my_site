@@ -27,11 +27,11 @@ const KINDS = `
     vec2 here_ = vec2(6.2, 152.0); for (int k = 0; k < 4; k++) { vec2 to_ = k == 0 ? vec2(-30.0, -33.2) : k == 1 ? vec2(-62.2, 17.0) : k == 2 ? vec2(-62.2, 84.0) : vec2(-51.5, 151.2); float on_ = k == 0 ? uCards.x : k == 1 ? uCards.y : k == 2 ? uCards.z : uCards.w; vec2 dir = to_ - here_; float l_ = length(dir); dir /= l_; vec2 q = t_ - here_; float al = dot(q, dir); float off_ = abs(q.x * dir.y - q.y * dir.x); float dash = step(0.45, fract(al / 5.0 + uTime * 0.9 * on_));
       float hit = smoothstep(w, -w, off_ - 0.36) * dash * step(5.0, al) * step(al, l_ - 4.0); g = mix(g, RED_, hit * 0.8); give += vec3(1.0, 0.62, 0.22) * hit * on_ * 0.9; }
     vec2 rose = t_ - vec2(42.0, 100.0); float ra = atan(rose.x, rose.y); float rl = length(rose); float star = rl - 10.0 * mix(0.26, 1.0, pow(abs(cos(ra * 2.0)), 9.0)); g = mix(g, step(0.0, sin(ra * 4.0)) > 0.5 ? vec3(0.62, 0.42, 0.14) : RED_, smoothstep(w, -w, star) * 0.9); g = mix(g, vec3(0.10, 0.085, 0.060), smoothstep(w, -w, abs(rl - 11.0) - 0.25) * 0.8);
-    float craze = 1.0 - smoothstep(0.0, 0.05 + 40.0 * px, abs(noise(s * 26.0) - 0.5)); g *= 1.0 - 0.10 * craze; col = g * (0.94 + 0.12 * grime); metal = 0.85 * metal_; rough = mix(0.40, 0.28, metal_); coat = 0.55; h = 0.0006 * furrow * (1.0 - inside_);
+    col = g * (0.94 + 0.12 * grime); metal = 0.85 * metal_; rough = mix(0.40, 0.28, metal_); coat = 0.55; h = 0.0006 * furrow * (1.0 - inside_);
   } else if (kind == ${KIND.watchglass}) {                           // whatever has a light behind it: which of them by its number
     float nv_ = max(dot(n0, -way), 0.0); float beat = 0.95 + 0.05 * sin(uTime * 6.3 + p.z * 9.0);
     if (lit > 0.4) { vec2 q = vec2(vO.x - sign(vO.x) * 0.165, vO.y); vec2 look_ = vec2(0.020 * sin(uTime * 0.55) + 0.008 * sin(uTime * 1.9), 0.010 * sin(uTime * 0.83)) * smoothstep(0.7, 1.0, uHot); q -= look_; float r_ = length(q); float ir = smoothstep(0.044, 0.041, r_); float rays = 0.75 + 0.35 * noise(vec2(atan(q.y, q.x) * 9.0, r_ * 60.0)); float pu = smoothstep(0.004, 0.0, abs(q.x) - 0.0105 * sqrt(max(0.0, 1.0 - q.y * q.y / 0.0011)));
-      vec3 white_ = vec3(0.62, 0.56, 0.42) * (0.92 + 0.12 * noise(q * 90.0)); vec3 iris = mix(IRIS_ * 1.35, IRIS_ * 0.42, smoothstep(0.014, 0.042, r_)) * rays; col = mix(white_, iris, ir); col = mix(col, vec3(0.010), pu * ir); give = mix(white_ * 0.16, iris * 0.85, ir) * (1.0 - pu * ir) * uHot * beat; coat = 1.0; rough = 0.06; col *= 0.55;
+      vec3 white_ = vec3(0.86, 0.76, 0.56) * (0.92 + 0.12 * noise(q * 90.0)); vec3 iris = mix(IRIS_ * 1.35, IRIS_ * 0.42, smoothstep(0.014, 0.042, r_)) * rays; col = mix(white_, iris, ir); col = mix(col, vec3(0.010), pu * ir); give = mix(white_ * 0.30, iris * 0.85, ir) * (1.0 - pu * ir) * uHot * beat; coat = 1.0; rough = 0.06; col *= 0.55;
     } else { int k = int(tone_ * 8.0); float on_ = k == 0 ? uCards.x : k == 1 ? uCards.y : k == 2 ? uCards.z : k == 3 ? uCards.w : 1.0; vec3 hue = vec3(1.0, 0.56, 0.17); float core = pow(nv_, 3.0);
       if (k == 5) { float fl = smoothstep(0.050, 0.0, length((vO.zy - vec2(152.0, 1.300)) * vec2(1.0, 0.62)) - 0.006 * sin(uTime * 7.0)); give = hue * (0.42 + 1.9 * fl) * beat; }
       else if (k == 6) { give = hue * (0.25 + 1.1 * core) * beat; }
@@ -56,7 +56,7 @@ const painted = (day) => shell(day, PLAN, {
 });
 // The three: the signal lamp; the sun down the shaft, or after hours the moon and the small lamps; the door and the slit.
 const look = (day) => ({
-  tint: [[day ? '#ffb566' : '#ff9f48', 1], [day ? '#fff1d8' : '#ffbe7a', 1], [day ? '#cfdff2' : '#7f8cf0', 1]], gain: day ? [2.5, 2.2, 2.0] : [2.9, 2.6, 1.8], leaf: day ? 0.32 : 0.30, deeper: day ? 0.62 : 0.40, pictures: painted(day),
+  tint: [[day ? '#ffb566' : '#ff9f48', 1], [day ? '#fff1d8' : '#ffbe7a', 1], [day ? '#cfdff2' : '#7f8cf0', 1]], gain: day ? [2.9, 2.05, 1.75] : [2.9, 2.4, 1.9], leaf: day ? 0.32 : 0.30, deeper: day ? 0.95 : 0.60, pictures: painted(day),
   sources: [{ at: [LAMP[0] - 0.22, 1.33, LAMP[1]], size: 0.09, tint: [day ? '#ffb566' : '#ff9f48', 1] }, { at: day ? [5.76, 4.9, 152.0] : [6.0, 1.5, 149.9], size: day ? 0.6 : 0.3, tint: [day ? '#fff1d8' : '#ffbe7a', 1] }, { at: [3.2, 1.3, 151.07], size: 0.8, tint: [day ? '#cfdff2' : '#7f8cf0', 1] }, { at: [LAMP[0], 1.97, LAMP[1]], size: 0.06, tint: ['#ffb060', 1], strength: day ? 0.10 : 0.20 }],
   ambient: day ? ['#a9a390', 0.12] : ['#5a5c92', 0.10], fire: [LAMP[0], 1.4, LAMP[1], 0], outside: day ? ['#c4d6e4', 0.9] : ['#1d2358', 0.8], louvre: [5.76, 5.2, 152.0, day ? 2.0 : 0.35], lid: 3.7, trodden: [4.6, 151.4], dado: ['#2d5560', 1], band: ['#23343c', 1], tub: LAMP, extra: ['#ffb060'], shown: 1,
 });
@@ -190,7 +190,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
       const s = ease(now.up[k]);
       parts['lid' + k].quaternion.setFromAxisAngle(beams[k].axis, -2.35 * s - 0.05 * Math.sin(Math.PI * s));
       const b = beams[k];
-      b.uniforms.uUp.value = (day ? 2.6 : 3.4) * s * (0.94 + 0.06 * Math.sin(clock * 7.1 + k));
+      b.uniforms.uUp.value = (day ? 8.0 : 5.0) * s * (0.94 + 0.06 * Math.sin(clock * 7.1 + k));
       b.mesh.visible = s > 0.01;
       const answers = want && s > 0.75 && (k !== SLEEPER || awake(clock - now.knock) > 0.97) ? 1 : 0;
       now.lights[k] += (answers - now.lights[k]) * Math.min(1, dt * 4.5);

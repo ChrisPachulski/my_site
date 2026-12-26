@@ -1,6 +1,6 @@
 # The insides
 
-A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, and the gate house at the south gate; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
+A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, the gate house at the south gate, and the two towers of that gate; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
 What an inside costs a visitor who never goes near its door is nothing: its code and its one file are asked for when they come within 14 m of it.
 
 ## How it goes together
@@ -110,3 +110,13 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 - **An edge drawn by a noise** (where plaster has come down) is as wide on the screen as `fwidth` says, not as a number does: a fixed width is a pale halo where the noise is slow.
 - **Shade under furniture** is finer than the light map keeps: the floor's own surface darkens at the desk's legs and under the bench, whose places are written there by hand. Move either in `gatehouse.py` and move it there too.
 - **Figures** are in `gatehousefolk.py` (a boar, a clockwork beetle, a hound, a helmet with its cloak), each a function that gives (paint, shape) pairs about its own middle.
+
+## What the gate's towers added
+
+- **A door in a solid.** The towers are `civic.py`'s and were one block each. `civic.py doorway()` takes the way in out of the mass, `guard_door()` sets jambs, lintel and step round it; `hollow.py` does the rest from `rooms.py`, with leaves that are made (`leaves: 'module:function'`, `polish/south/towers.py`) and not parted from a front.
+- **One shell, two rooms.** `towerkit.py` (walls, floor, a vault closing on a barred shaft, the slit, frames, lamps, a book) and `towers.js` (how they are painted, what is written, the leaf that turns). A room gives it its inks and a few words of code; the kinds `watchwall`, `watchfloor`, `watchvault` and `watchview` are both rooms'.
+- **Two buildings, one gate.** A box that hides (`box` in `plan.js`) also stops a visitor's reach: the gate house's comes 0.75 m into the east tower, so a thing on that wall says where it is a little out from it.
+- **`near` is over 11** in a passage: the leaves close at `near + 4`, and the way in from the street is longer than it looks.
+- **A leaf that turns has two sides**, each made as it lies when it is seen, so each has the right light: the letter's leaf is two sheets on one hinge (`customs.py letter()`). What lies under it is lit beside the desk (`lit_at`), or the leaf's shade stays on it.
+- **A long face whose middle nobody sees is left out** even if its end shows (a flag's pole in its cloth): make the end a piece of its own. A flat sheet cut small for its light wants `soft=True`, or it has teeth where something lies on it.
+- **Where the triangles went**: a chain's links, rings of rope and rivets. A ring of 10 by 4 reads as one of 14 by 5 when it is as thick as a finger.

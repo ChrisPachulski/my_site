@@ -1,6 +1,6 @@
 # The town's buildings and their insides
 
-A plan for whoever builds the next room (`README.md` beside this is how). The smithy, the tavern, the assay room, the shrine, the counting house, the library, the bakery, the domus, the east tenement and the gate house stand; everything else here is a list. "What each still needs" near the end says which of them are now a day's work.
+A plan for whoever builds the next room (`README.md` beside this is how). The smithy, the tavern, the assay room, the shrine, the counting house, the library, the bakery, the domus, the east tenement, the gate house and the gate's two towers stand; everything else here is a list. "What each still needs" near the end says which of them are now a day's work.
 What it serves, in the owner's words: "Every building needs to be explorable as well". A room is there to be fun to walk into and to lead to something
 he wrote or built. By day the town is Roman (Office hours), at night it belongs to dragons and animal folk (After hours).
 
@@ -102,8 +102,8 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 | East tenement `insula-e` | [11.3, 108.4], 15 x 14, west | a shut door, two leaves in the third arch, a shop arch either side of it | bay 2, z 110.28, 2.65 wide | 4.2 x 7.6 deep, stands | `evergreen`, `docs-said-yes-code-said-no` |
 | Gate house `house-se` | [9.8, 144.6], 11 x 11, west | two leaves in the door; a 1.25 arch behind the toll | the door, z 141.85, 1.5 wide, 0.4 up | 5.7 x 5.8, stands | no project; `the-gate-wins` |
 | Post, the dovecote `dovecote` (`places.py`) | [-9.6, 143], 6.2 square, 9.6 high, east | an arch with a counter right across it | that arch, z 143, 2.6 wide | 5.2 x 5.2, the full height | `herdr-world`, `every-workspace-is-a-spaceship` |
-| Gate's east tower `gate` (`civic.py`) | [6.2, 152], 7.2 x 8, door to the passage | a shut door, z 150.8, 1.2 wide | the same, widened to 1.4 if the jamb allows | 5 x 5 | no project; `my-computers-talk-behind-my-back` |
-| Gate's west tower `gate` (`civic.py`) | [-6.2, 152], the same, mirrored | the same | the same | 5 x 5 | `emerald-exchange`, `half-a-rejection-is-a-month` |
+| Gate's east tower `gate` (`civic.py`) | [6.2, 152], 7.2 x 8, door to the passage | two leaves in the door to the passage | the door, z 151.07, 1.4 wide | 5.3 x 5.3, a vault 5.7 high, stands (`watch`) | no project; `my-computers-talk-behind-my-back` |
+| Gate's west tower `gate` (`civic.py`) | [-6.2, 152], the same, mirrored | the same | the same | the same shell, stands (`customs`) | `emerald-exchange`, `half-a-rejection-is-a-month` |
 
 **Domus.** Stands (`domus.py`, `domus.js`). The first in a district, and the first whose doors differ: a pair by day, one round leaf at night. The way line has a node at this very door. The mother outside keeps her own post.
 - Light: a light well over the kitchen table by day, a lantern on its chain at night, the hearth in both. From the door: the table with the handbook on it, and behind it a great wheel of the day under a pointing hand.
@@ -145,16 +145,20 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 - In the way: the counter closes the arch, so it goes along the left wall inside with its rack, and the `letters` thing moves with it. The postmaster stands at [-5.35, 141], cages and a ladder at z 145: a 2 m way is
   left. The line's node is at the door. No upper floor: look up, do not climb.
 
-**Gate's east tower.** The watch: one tower that minds the four on the wall, as one machine in the post watches the other four.
-- Light: a signal lamp with four shutters. From the door: that lamp, and behind it a map of the town with a small light for each tower.
-- To do: open a shutter, and that tower's light answers; ring a sleeping tower and wait while it wakes; write on a slate and see that it is not sent until it is sealed.
-- Night: a bat at the lamp, fireflies as signals.
-- In the way: the gate's jamb leaves about 1.3 m of clear ground at the door, and the portcullis is 1.4 m further on. The tower is solid to its battlements: the room has to be cut.
+**Gate's east tower.** Stands (`watch.py`, `watch.js`; the shell is `towerkit.py` and `towers.js`, which its twin has too). The watch: one tower that minds the four on the wall, as the wiped laptop of the post watches the other four machines.
+- Light: a signal lamp with four barrels; by day the sun down a shaft in the vault, after hours small lamps and the moon in the slit. From the door: that lamp, and behind it the town in relief, a light on each of the wall's four towers.
+- To do: open the lamp's lids one after another, and a beam goes to each tower, which answers, but for the one that is asleep; knock at that one, a small tower with a face and a nightcap, and it is half awake at once and awake when the hand has gone past its eleven marks;
+  send a line through the pipe to the other slate, where it lies unsent while the lamp says "working", press Enter twice, and the third time leave it, because somebody is typing; slide two keys together that have two names, and they are one key; turn a leaf of the log, and it opens the post.
+- The post says otherwise than the plan: a line is not sealed but wants an Enter, and it is a knock that wakes, not a ring.
+- Night: a bat on the lantern's bracket, fireflies.
+- What stood in the way: nothing had to move. The door's middle went 0.27 m south, clear of the gate's jamb.
 
-**Gate's west tower.** A customs desk. The guard outside opens another post.
-- Light: a candle on the desk, by day an arrow loop above it. From the door: a very large letter, folded, half of it under a paperweight.
-- To do: read the half that shows and fix what it asks, and the stamp still says "returned"; lift the weight for the other half; then stamp again and it passes. Pegs on the wall count the month.
-- Night: a badger clerk with a seal of green wax. In the way: as its twin, and the spear rack at [-4.95, 147.55].
+**Gate's west tower.** Stands (`customs.py`, `customs.js`). A customs desk. The guard outside opens another post.
+- Light: a lantern of green glass over the desk, cut as an emerald is. From the door: the desk with a very large letter on it, half of it under a leaf folded down and an emerald for a weight.
+- To do: stamp the docket, and it is returned; lift the weight, and the other half of the letter is there, and from then on it opens the post; stamp again, and it is through (the post's own later note: live since December 11); count the month's days on their pegs;
+  take five things out of the App Store's crate into the household's; hand four builds in at a hatch and read what came back.
+- The plan had the visitor fix what the first half asks. In the post that was done for a month, and well: the letter says so, and the pegs count it.
+- Night: a badger clerk in green, wax that is green too.
 
 Not entered in the south: **the garden** [15.7, 128], 20 x 19, has no roof and is walked already; it has no shed (the only shed in the plans is the fold's, in the west). The passage of
 the gate is walked as far as the portcullis, which is down.
@@ -218,7 +222,6 @@ tavern into this yard would be worth a day once the tavern stands.
 |---|---|---|
 | A day each | west tenement | Nothing new. An arch or a square door in a house `hollow.py` can cut already; the west tenement also needs `district: 'south'`, and a thing or two moved from before its door (each entry's "in the way") |
 | A day and a half | library (the forecourt) | A floor 0.36 up behind a porch, as the shrine has; the `library` thing moves from the doorway to the desk |
-| A day and a half | gate's two towers | They are `civic.py`'s, not houses of `layout.py`: the shell behind the door is solid and has to be cut in their own maker first. One room, two dresses |
 | Two days | post | `rooms.py` takes a room of any height, but `hollow.py` clears one storey and the dovecote is solid above it: a tall shaft has to be cut and its nests hung inside. The counter across the arch and the `letters` thing move in |
 | Two days or more | odeon | A new building first: its house stands nowhere yet, so its front, its box in `places` and what it hides are all to make. Then a day's room with `district: 'east'` |
 | A day, and not sure of it | fold's shed; castellum | The shed is turned 15 degrees and every front here looks along an axis: `hollow.py`'s frame would have to turn, or the shed. The castellum has no opening, and nothing cuts a door into a bare wall |
@@ -242,8 +245,8 @@ Nearest the way out of the Workshop and strongest link first. "Way" is the short
 | 9 | Assay room | 46 m | stands; the tenth and last project, the same shell as the tavern |
 | 10 | Bakery | 50 m | stands; a post without a project page |
 | 11 | Gate house | 112 m | stands; the best fit of building and post at the gate |
-| 12 | Gate's east tower | 120 m | next door; its shell serves the west tower too |
-| 13 | Gate's west tower | 121 m | the same shell, a second dress |
+| 12 | Gate's east tower | 120 m | stands; its shell serves the west tower too |
+| 13 | Gate's west tower | 121 m | stands; the same shell, a second dress |
 | 14 | West tenement | 97 m | small, and better once there is sound |
 | 15 | Fold's shed | none | far off and charming; needs the fence opened |
 | 16 | Castellum | 70 m | the tightest room; only if the rest have gone well |
