@@ -2,11 +2,15 @@
 # stood across its way in is cut, and two timber leaves are hung there. It works on whole pieces, whatever model they came from, so a
 # house's generator knows nothing of its room.
 #
-#   pieces = hollow.opened(pieces)       pieces as gather() gives them
-#   lamps = hollow.lamps_left(lamps)
+#   pieces = hollow.opened(pieces, which)       pieces as gather() gives them, or gather_district() for a district's (which: its id; None, the forecourt)
+#   lamps = hollow.lamps_left(lamps, which)
+#
+# A district's leaves are written by export_site.py hung(), each group a mesh of its own, whatever its district does to the rest of its pieces.
 #
 # A door need not be an arch, nor its room level with the ground outside (rooms.py square, floor): heights here are over the room's floor. Where
-# the building's model hangs its doors already (leaves: 'own'), those are its leaves, hung as deep in the wall as the timber ones are.
+# the building's model hangs its doors already (leaves: 'own'), those are its leaves, hung as deep in the wall as the timber ones are. Where its
+# maker has doors made to be hung here (leaves: 'module:function'), that gives them, and the frame round them: [(k, layer, material, Geo, 4x4 in the
+# plan's frame)], k 0 or 1 as below, None for the frame. One of them may be a register's alone, and one leaf may fill the whole way in.
 #
 # The leaves are drawn shut, each a group of its own: door-<id>-0 is the one at the lower x or z, door-<id>-1 the other. The site swings
 # each about the upright line where the wall's inner face meets its jamb.
@@ -15,6 +19,7 @@
 # the site's +x or +z), y over the ground, z out of the wall, so what is inside is at z < 0.
 #
 # The site draws walls from the front only. What looks out of the building may therefore stay where it is, and hides nothing from inside.
+import importlib
 import math
 
 import bmesh
@@ -51,6 +56,7 @@ class Front:
         self.hand = float(np.sign(np.linalg.det(self.B[:3, :3])))                    # -1 for north and east, whose frame turns the other way: a face's corners do too
         self.half, self.spring, self.deep = door['w'] / 2, door['spring'], abs(door['inner'] - door['front'])
         self.square, self.own = door.get('square', False), door.get('leaves') == 'own'
+        self.made = door['leaves'] if ':' in door.get('leaves', '') else None
         self.crown = self.spring + (0 if self.square else self.half)
         x0, x1, z0, z1 = room['room']
         ends = np.array([[x, GROUND, z, 1.0] for x in (x0, x1) for z in (z0, z1)]) @ self.inv.T
@@ -227,6 +233,8 @@ def hollowed(F, p, plinths, hung):
         s = math.copysign(1.0, lo[0] + hi[0])
         return [(name, grp, lay, mat, tkit.merge([clip(own, ((0, 0, -SAWN), (0, 0, -1))), clip(own, ((0, 0, -SAWN), (0, 0, 1)), ((s * F.half, 0, 0), (-s, 0, 0)))]), F.B, False)]
     if across(F, V, g):
+        if mat.startswith(WEEDS):                              # its foot is beside the way, and it leans in
+            return []
         rest = unsilled(F, V, g) if F.square else None
         if rest is not None:
             return [(name, grp, lay, mat, rest, F.B, False)]
@@ -404,6 +412,20 @@ def own_leaves(F, id_, hung):
     return out
 
 
+def made_leaves(F, id_):
+    """The leaves a building's own maker has for its way in, and what frames them."""
+    module, name = F.made.split(':')
+    up, out = tkit.shift(0, GROUND, 0), []
+    for k, lay, mat, g, M in getattr(importlib.import_module(module), name)():
+        out.append((id_ if k is None else 'door-' + id_, id_ if k is None else 'door-%s-%d' % (id_, k), lay, mat, g, up @ np.array(M), False))
+    for lay in sorted({p[2] for p in out}):
+        n = sum(p[4].tris for p in out if p[2] == lay and p[0].startswith('door-'))
+        print('HOLLOW %s: its own maker\'s leaves are %d triangles, %s' % (id_, n, lay), flush=True)
+        if n > MOST:
+            raise SystemExit('hollow.py: the leaves of %s are over %d triangles' % (id_, MOST))
+    return out
+
+
 def hoop(path, mid, r):
     """A closed ring of round bar."""
     n, V = len(path), []
@@ -439,8 +461,12 @@ def leaves(F, id_):
 
 # -- what export_site.py calls
 
-def opened(pieces):
-    for id_, room in ROOMS.items():
+def rooms_of(which):
+    return {id_: room for id_, room in ROOMS.items() if room.get('district') == which}
+
+
+def opened(pieces, which=None):
+    for id_, room in rooms_of(which).items():
         F, plinths, hung, out = Front(room), [], [], []
         for p in pieces:
             out.extend(hollowed(F, p, plinths, hung))
@@ -455,10 +481,10 @@ def opened(pieces):
         print('HOLLOW %s: %d triangles taken out, %d plinths parted' % (id_, was - now, len(plinths)), flush=True)
         if F.own and not hung:
             raise SystemExit('hollow.py: %s has no doors of its own to hang' % id_)
-        pieces = out + (own_leaves(F, id_, hung) if F.own else leaves(F, id_))
+        pieces = out + (own_leaves(F, id_, hung) if F.own else made_leaves(F, id_) if F.made else leaves(F, id_))
     return pieces
 
 
-def lamps_left(lamps):
-    fronts = [Front(room) for room in ROOMS.values()]
+def lamps_left(lamps, which=None):
+    fronts = [Front(room) for room in rooms_of(which).values()]
     return [l for l in lamps if not any(F.within((F.inv @ np.array([*l[1], 1.0]))[None, :3], LINING - F.deep).any() for F in fronts)]

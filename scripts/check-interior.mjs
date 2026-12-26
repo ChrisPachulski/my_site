@@ -65,7 +65,7 @@ for (const { id, room, door, windows } of INTERIORS) {
   const same = JSON.stringify(nums('room').slice(0, 4)) === JSON.stringify([...room.x, ...room.z]) && ['front', 'inner', 'mid', 'w', 'spring'].every((k) => Number(new RegExp("'" + k + "': (-?[\\d.]+)").exec(own)?.[1]) === door[k]) && JSON.stringify(nums('windows')) === JSON.stringify(windows.flat());
   check(id + ': plan.js and rooms.py have the same room', same);
 }
-const names = [...readFileSync(new URL('paints.py', FROM), 'utf8').matchAll(/'([a-z]+)': \(/g)].map((m) => m[1]);
+const names = [...readFileSync(new URL('paints.py', FROM), 'utf8').matchAll(/'([a-z-]+)': \(/g)].map((m) => m[1]);
 check('paints.js and paints.py name the same paints in the same order', JSON.stringify(names) === JSON.stringify(Object.keys(PAINTS)), names.length + ' and ' + Object.keys(PAINTS).length);
 
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: GPU });
@@ -90,7 +90,10 @@ try {
       const { door, room } = plan;
       const side = door.out[0] ? 0 : 1;                                // the axis one goes in along
       const spot = (out, along = door.mid) => { const p = [0, 0]; p[side] = door.front + (door.out[side] < 0 ? -1 : 1) * out; p[1 - side] = along; return p; };
-      const far = spot(plan.near + 1.5);
+      // As far off along the door's own line, or, where another house stands there, wherever that far off the ground is open.
+      const beyond = [spot(plan.near + 1.5), ...[10, 20, 30, 40, 50, 60, 70, 80].flatMap((deg) => [-1, 1].map((s) => spot((plan.near + 1.5) * Math.cos((deg * Math.PI) / 180), door.mid + s * ((plan.near + 1.5) * Math.sin((deg * Math.PI) / 180) + door.w / 2))))];
+      const at_ = await page.evaluate((spots) => Math.max(0, spots.findIndex((p) => window.__village.ground.still(...p) >= 0.4)), beyond);
+      const far = beyond[at_];
       const deep = [(room.x[0] + room.x[1]) / 2, (room.z[0] + room.z[1]) / 2];
 
       // Nothing of it, from further off than near.
@@ -115,7 +118,7 @@ try {
       if (plan.way) await page.evaluate(PUT, { at: await where(page), look: spot(-3) });
       // From as far along the door's own line as nothing stands in it: the shrine's altar stands before its steps, and one goes round it.
       const clear = await page.evaluate(({ spots, enough }) => { let n = 0; while (n + 1 < spots.length && window.__village.ground.still(...spots[n + 1]) >= enough) n += 1; return n; }, { spots: Array.from({ length: Math.round((plan.near + 1.5) * 4) }, (_, i) => spot(1.5 + i / 4)), enough: 0.4 });
-      if (!plan.way && 1.5 + clear / 4 < plan.near) await page.evaluate(PUT, { at: spot(1.5 + clear / 4 - 0.25), look: deep });
+      if (!plan.way && (at_ || 1.5 + clear / 4 < plan.near)) await page.evaluate(PUT, { at: spot(1.5 + clear / 4 - 0.25), look: deep });
       // Up to the door, and in once it is open. On a loaded machine a visitor is there before the room is, and one who leans on shut leaves at a
       // slant slides along them to the jamb.
       await hold(page, 'KeyW', (p) => into(p) > -7, 25000);

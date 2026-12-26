@@ -459,7 +459,7 @@ async function build(ctx, world) {
   await people(home, CAST, scenes['town-' + mode], heaps);
   const roamers = figures.filter((f) => f.lit);
 
-  const indoors = makeInteriors(ctx, { mode, state: world.rooms, ground: world.ground, maps: drawnMaps, leaves: doors, material: home.materials.wall });
+  const indoors = makeInteriors(ctx, { mode, state: world.rooms, ground: world.ground, maps: drawnMaps, leaves: doors });
   indoors.hang(heaps.pile('solid', 'east'), paintOf);
   await stand(home, heaps, pace);
   await shade(ctx, home, stages, pace);
@@ -475,7 +475,7 @@ async function build(ctx, world) {
   group.add(board.mesh);
   const footed = (t) => { const own = { ...t, ...t[mode] }; return { ...own, foot: own.foot ?? height(...own.at) }; };
   const things = THINGS.map(footed);
-  indoors.hung(home.stood, things);
+  indoors.hung(home.stood, things, 'town', home.materials.wall);
 
   // The room's own things, for what the doorway shows of them from outside.
   const room = [];
@@ -523,7 +523,8 @@ async function build(ctx, world) {
       if (!scene) continue;
       lampsOf(scene, d, s.own);
       for (const top of scene.children) {
-        if (/^(part|lay|fig)-/.test(top.name)) continue;
+        if (/^door-/.test(top.name)) doors[top.name] = top;
+        if (/^(part|lay|fig|door)-/.test(top.name)) continue;
         top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
       }
       await slice();
@@ -531,6 +532,7 @@ async function build(ctx, world) {
       await slice();
     }
     if (d.id === 'south') wayLine(ctx, own.pile('solid', 'line'), paint, 'south');
+    indoors.hang(own.pile('solid', 'doors'), paintOf, d.id);           // the shut leaves of its buildings that are walked into
     const shine = s.own.map((l) => ({ ...l }));
     together(s.own);
     for (const [x, z] of d.nodes) light('node', 'node-' + d.id, world3.set(x, height(x, z) + 0.5, z), undefined, s.own);
@@ -551,6 +553,7 @@ async function build(ctx, world) {
     for (const m of until[d.id] ?? []) m.userData.gone = true;
     for (const m of home.stood.children) if (m.userData.lent === d.id) m.material = s.materials[m.userData.sort];
     things.push(...d.things.map(footed));
+    indoors.hung(s.stood, things, d.id, s.materials.wall);
     landed.push(d.id);
     world.wake();                                                     // nothing else may be drawing: the engine sleeps when nobody is there
   }

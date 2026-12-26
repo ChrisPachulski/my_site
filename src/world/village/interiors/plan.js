@@ -5,6 +5,8 @@
 //
 //   name      what the place is called while a visitor is in it
 //   project   src/content/projects.js's id, the project the building stands for
+//   district  the district it is in (districts/), where that is not the forecourt: its door is in that district's files, and nothing of it is asked for
+//             before they stand
 //   near      how close to the door a visitor comes before anything of the inside is fetched. At the walk's 9 m/s, NEAR is
 //             1.6 s away from it, in which 350 kB arrive over 2 MB/s and are built; from the middle of the piazza (x 0) it is 26.6 m off,
 //             so whoever only passes through the town asks for none of it
@@ -16,7 +18,7 @@
 //   room      x and z between its walls; top: under its ridge
 //   box       the building round it, which nothing outdoors is asked through
 //   windows   what else is seen through: [z from, z to, y from, y to] in the front
-//   solids    what stands in it, as plan.js PROPS has them
+//   solids    what stands in it, as plan.js PROPS has them (only: 'day' or 'night', there in that register alone)
 //   things    what is asked or worked in it, as plan.js THINGS has them. work: what the sign says it will do; post: what it opens
 //             (src/lib/catalog.js), at once, or once it has been worked; verb: one word for working it, as the HUD puts it by the F key
 //             (WalkHud.jsx; without one it reads Work)
@@ -159,6 +161,37 @@ export const INTERIORS = [
       { id: 'shrine-threads', at: [16, 93.86], half: [0.95, 0.1], y: [0.35, 1.3], reach: 4.5, sign: { top: 1.35 }, verb: 'pull', work: { day: 'Pull a thread', night: 'Pull a thread' } },
       { id: 'shrine-lens', at: [19.2, 92.1], half: [0.45, 0.6], y: [0.7, 2.3], reach: 4.5, sign: { top: 2.35 }, verb: 'turn', work: { day: 'Turn the lens on the 1923 marriage act', night: 'Turn the lens on the 1923 marriage act' } },
       { id: 'shrine-blank', at: [19.44, 93.45], half: [0.3, 0.5], y: [0.3, 2.3], reach: 4.5, sign: { top: 2.4 }, verb: 'open', work: { day: 'Open the last cupboard', night: 'Open the last cupboard' }, post: 'not-found-beats-a-guess' },
+    ],
+  },
+  {
+    // The street's: its floor is as high as the footway before it. By day a pair of leaves, after hours one round one, hinged to the south.
+    id: 'domus', name: 'The domus', project: 'raines-handbook', near: NEAR, district: 'south', floor: 0.14,
+    door: { front: -4.3, inner: -4.8, mid: 110.5, w: 2.0, h: 1.96, spring: 0.96, out: [1, 0], open: 7, wide: [172, 174] },
+    room: { x: [-12.4, -4.82], z: [106.4, 114.6], top: 6.2 },
+    box: { x: [-20.3, -4.3], z: [102, 119] },
+    windows: [[106.7, 107.5, 2.21, 3.01], [113.5, 114.3, 2.21, 3.01]],
+    solids: [
+      { id: 'leaf-north', at: [-4.95, 109.0], half: [0.14, 0.52], only: 'day' },
+      { id: 'leaf-south', at: [-4.95, 112.0], half: [0.14, 0.52], only: 'day' },
+      { id: 'leaf-round', at: [-5.0, 112.5], half: [0.22, 1.02], only: 'night' },
+      { id: 'table', at: [-8.5, 110.5], half: [0.52, 1.14] },
+      { id: 'chair-north', at: [-8.5, 109.02], half: [0.32, 0.32] },
+      { id: 'chair-south', at: [-8.5, 112.02], half: [0.28, 0.30] },
+      { id: 'bench', at: [-12.18, 110.5], half: [0.24, 1.2] },
+      { id: 'dresser', at: [-8.9, 106.68], half: [1.75, 0.3] },
+      { id: 'stool', at: [-6.8, 106.75], half: [0.24, 0.2] },
+      { id: 'hearth', at: [-8.9, 114.1], half: [1.22, 0.52] },
+      { id: 'dog-beds', at: [-6.42, 114.24], half: [1.08, 0.36] },
+      { id: 'red-box', at: [-5.12, 107.62], half: [0.3, 0.36] },
+      { id: 'play-table', at: [-11.82, 107.05], half: [0.5, 0.52] },
+      { id: 'cradle', at: [-11.8, 114.05], half: [0.52, 0.42] },
+    ],
+    things: [
+      { id: 'domus-wheel', at: [-12.15, 110.5], half: [0.25, 1.15], y: [0.85, 3.2], reach: 6, off: 2.6, sign: { top: 1.85, side: 2.1 }, verb: 'turn', work: { day: 'Turn the day to what comes next', night: 'Turn the day to what comes next' } },
+      { id: 'domus-jars', at: [-8.9, 106.7], half: [1.55, 0.25], y: [0.9, 2.5], reach: 5, off: 1.8, sign: { top: 2.62 }, verb: 'open', work: { day: 'Lift a lid: what did she just say?', night: 'Lift a lid: what did she just say?' } },
+      { id: 'domus-box', at: [-5.12, 107.62], half: [0.3, 0.32], y: [0.6, 1.5], reach: 4.5, off: 1.4, sign: { top: 1.75 }, verb: 'open', work: { day: 'Open the red box', night: 'Open the red box' } },
+      { id: 'domus-pot', at: [-8.9, 114.05], half: [0.6, 0.4], y: [0.8, 1.7], reach: 4.5, off: 1.6, sign: { top: 1.9, side: 1.2 }, verb: 'lift', work: { day: 'Can\'t decide on dinner? Lift the lid', night: 'Can\'t decide on dinner? Lift the lid' } },
+      { id: 'domus-book', at: [-8.25, 110.5], half: [0.3, 0.36], y: [0.7, 1.25], reach: 4.5, off: 1.4, sign: { top: 1.5 }, verb: 'open', work: { day: 'Open the handbook', night: 'Open the handbook' }, post: 'one-link-to-run-the-house' },
     ],
   },
 ];

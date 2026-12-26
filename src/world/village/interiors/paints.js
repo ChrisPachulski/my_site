@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -70,4 +70,18 @@ export const PAINTS = {
   statuary: ['#cdbfa8', '#8d84a2', 0.50, 'carved'],                   // a portrait's marble: close-grained, rubbed smooth
   imago: ['#dcc9a2', '#a8957c', 0.62, 'carved'],                     // an old mask's wax, gone pale and dull
   deal: ['#8a6038', '#70503a', 0.74, 'joinery'],                     // a work table's: scrubbed, and never waxed
+  // The domus's: a garden painted on its walls, its floor, a braided rug, the skies on its wheel of the day (domus.js has their kinds), and what is in the house.
+  'domus-garden': ['#a9c3b4', '#23474c', 0.82, 'domusGarden'],
+  'domus-floor': ['#a4583f', '#6a4a36', 0.46, 'domusFloor'],
+  'domus-rug': ['#c9a878', '#a98f86', 0.95, 'domusRug'],
+  'domus-day': ['#e0cf9f', '#d6c4a4', 0.55, 'domusDay'],
+  'domus-green': ['#3f6a3c', '#2f6440', 0.42, 'wood'],
+  'domus-red': ['#b3261c', '#b02a2a', 0.26, 'joinery'],
+  'domus-cream': ['#e6d8b8', '#cdbda6', 0.60, 'plain'],
+  'domus-blue': ['#2f5f9a', '#2f4f9c', 0.55, 'plain'],
+  'domus-coat': ['#6a3a1e', '#5f3a2a', 0.70, 'carved'],
+  'domus-crust': ['#b9783a', '#a56a3a', 0.85, 'plain'],
+  'domus-foil': ['#8fc0e0', '#7ab4e6', 0.22, 'plain', { metal: 0.45 }],
+  'domus-puff': ['#e8953a', '#e88a34', 0.80, 'plain'],
+  'domus-sky': ['#a9cce6', '#222a66', 1, 'domusSky'],
 };
