@@ -12,10 +12,10 @@ import flora
 import parts
 import places
 import tkit
-from polish import temple, walls
+from polish import square, temple, walls
 from polish.square import lay, made, size
 from polish.west import ground as west_ground
-from polish.west.kit import festoon, garland, thin, whole
+from polish.west.kit import festoon, thin, whole
 from tkit import TAU, ball, block, geo, join, lathe, loft, move, place, prism, rot, scatter, shift, tube, turn
 
 IRON = 'stone-iron'
@@ -53,7 +53,7 @@ def dormer(m, x, z, y, yaw, w=1.3, h=1.3, layer='night', lit=True, seed=0):
     k = tkit.h(('dormer', seed), 3)
     w, h, pitch, paint = ((1.14, 1.50, 57, 'stone-paint-green'), (1.52, 1.22, 47, 'stone-paint-red'), (1.30, 1.32, 51, 'stone-paint-blue'))[k]
     D, depth, over = place(x, y, z, yaw), 1.9, 0.20
-    lay(m, 'stone-infill', made(('edge-dormer-wall', k), lambda: block(-w / 2, w / 2, 0, h, -depth, 0, bevel=0)), [D], layer)
+    lay(m, 'stone-infill', made(('edge-dormer-wall', k), lambda: block(-w / 2, w / 2, 0, h, -depth, -0.050, bevel=0)), [D], layer)      # its face behind the pane's, or nobody is at home
     post = [block(s * (w / 2 - 0.02) - 0.085, s * (w / 2 - 0.02) + 0.085, -0.02, h + 0.02, -0.06, 0.070, bevel=0.014) for s in (-1, 1)]
     sill = prism([(-0.05, -0.12), (0.06, -0.12), (0.09, -0.08), (0.15, -0.055), (0.16, 0.01), (0.13, 0.03), (-0.05, 0.05)], -w / 2 - 0.13, w / 2 + 0.13, 'x')
     brace = [turn(block(-0.032, 0.032, -0.17, 0.17, 0.02, 0.066, bevel=0.006), 'z', 45 * s, (0, 0, 0)) for s in (-1, 1)]
@@ -61,7 +61,7 @@ def dormer(m, x, z, y, yaw, w=1.3, h=1.3, layer='night', lit=True, seed=0):
     cheeks = [block(s * w / 2 - 0.028, s * w / 2 + 0.028, a, a + 0.09, -depth, -0.04, bevel=0) for s in (-1, 1) for a in (0.30, 0.86)]
     lay(m, 'stone-timber', made(('edge-dormer-frame', k), lambda: join(*post, sill, *brace, *cheeks, block(-w / 2 - 0.10, w / 2 + 0.10, h - 0.10, h + 0.06, -0.05, 0.085, bevel=0.014))), [D], layer)
     sub = tkit.Model('d')
-    parts.window_casement(sub, place(0, 0, 0.055), {'u': 0, 'w': w - 0.40 - 0.26 * (k == 2), 'y0': 0.20, 'y1': h - 0.17}, layer=layer, seed=seed, lit=lit, box=k == 1, shutters=k == 2)
+    parts.window_casement(sub, place(0, 0, 0.055), {'u': 0, 'w': w - 0.40 - 0.26 * (k == 2 and tkit.h(('shut', seed), 3) == 0), 'y0': 0.20, 'y1': h - 0.17}, layer=layer, seed=seed, lit=lit, box=k == 1, shutters=k == 2 and tkit.h(('shut', seed), 3) == 0)
     parts.roof_slate(sub, -w / 2, w / 2, -depth, 0.12, h, pitch=pitch, style='gable_z', over=over, layer=layer, seed=('d', seed), timber=False)
     m.take(sub, D)
     half = w / 2 + over
@@ -268,21 +268,28 @@ def cone_of_petals():
     return loft([[((q if j % 2 == 0 else q * 0.62) * math.sin(TAU * j / 10), y, (q if j % 2 == 0 else q * 0.62) * math.cos(TAU * j / 10)) for j in range(10)] for q, y in ((0.120, 0.012), (0.045, 0.035), (0.030, 0.065))])
 
 
+def swags(m, at, seed, ribbon):
+    """west/kit.garland() in fewer triangles, under names of its own: these hang seven metres up, lane west's at arm's reach."""
+    lay(m, 'stone-leaf-box', made('edge-festoon', lambda: thin(festoon('leaves'), 330)), at)
+    lay(m, ('stone-fruit-gold', 'stone-fruit-red')[seed % 2], made('edge-festoon-fruit', festoon, 'fruit'), at)
+    lay(m, ribbon, made('edge-festoon-ribbons', lambda: thin(festoon('ribbons'), 170)), at)
+    lay(m, 'lit-lamp', made('edge-festoon-lamps', festoon, 'lamps'), at, 'night')
+
+
 def front(m):
     """What lane west's drum wears, brought round to the porch: festoons from shaft to shaft, lit after hours, and slabs with an edge on the capitals."""
     spots = [(x, 30.0) for x in COLUMNS] + [(COLUMNS[i], z) for z in (26.4, 22.8) for i in (0, 2, 5, 7)]
     lay(m, 'stone-marble', made('edge-abacus', abacus), [shift(x, 9.6, z) for x, z in spots])
-    made('west-festoon-ribbons', lambda: thin(festoon('ribbons'), 250))      # seven metres up
     half = (COLUMNS[1] - COLUMNS[0]) / 2
     span = (2 * half - 1.12) / 2.4
     for k, ribbon in enumerate(('stone-cloth-red', 'stone-cloth-cream')):
-        garland(m, [shift(COLUMNS[i] + half, 8.02, 29.98) @ size(span, 1.35, 1.7) for i in range(7) if i % 2 == k], k, ribbon, lamps=True)
-        garland(m, [place(s * 10.8, 8.02, z, 90) @ size(1.03, 1.35, 1.7) for s in (-1, 1) for j, z in enumerate((28.2, 24.6)) if j == k], k, ribbon, lamps=True)
+        swags(m, [shift(COLUMNS[i] + half, 8.02, 29.98) @ size(span, 1.35, 1.7) for i in range(7) if i % 2 == k], k, ribbon)
+        swags(m, [place(s * 10.8, 8.02, z, 90) @ size(1.03, 1.35, 1.7) for s in (-1, 1) for j, z in enumerate((28.2, 24.6)) if j == k], k, ribbon)
 
 
 def scroll():
     """temple.scroll(), for thirteen metres up: nobody comes nearer."""
-    return whole(thin(was['scroll'](), 330))
+    return whole(thin(was['scroll'](), 270))
 
 
 def rotunda():
@@ -314,7 +321,7 @@ def border(m):
                 bloom += [M @ place(q * 0.9 * math.sin(a), q * 1.62 + 0.07 * r.random(), q * 0.8 * math.cos(a), 360 * r.random()) @ rot('x', 16) @ size(0.011, 0.045, 0.011) for a in [TAU * k / 11 + r.random() for k in range(11)]]
             x += q * (1.3 + 1.2 * r.random())
     m.add('stone-sprig-olive', scatter(flora.card(n=1), green))
-    lay(m, 'stone-petal-violet', made('edge-spike', lambda: lathe([(0, 0.0), (0.9, 0.35), (0.7, 1.1), (0, 1.9)], 5)), bloom)
+    lay(m, 'stone-petal-violet', made('edge-spike', lambda: lathe([(0, 0.0), (0.95, 0.45), (0, 1.9)], 4)), bloom)
     lay(m, 'stone-leaf-olive', made('edge-spike-stem', lambda: tube([(0, -2.6, 0), (0, 0.2, 0)], 0.18, 3, caps=False)), bloom)
     blades = []                                                     # and thin grass between them and out under the olives, thickest by a stem or a stone
     while len(blades) < 430:
@@ -336,9 +343,13 @@ def crooks(m):
 
 def weeds():
     m = was['weeds']()
+    kept = square._made.pop('west-floret', None)                    # a plainer floret for these; lane west's own keep theirs
     made('west-floret', lambda: lathe([(0, -0.4), (0.8, 0.35), (0, 1.5)], 4))
     m.parts.pop(('shell', 'stone-sprig-box'), None)                 # the old scrub: loose sprays on no stem
     west_ground.bushes(m, BUSHES, 'piazza')
+    square._made.pop('west-floret')
+    if kept is not None:
+        square._made['west-floret'] = kept
     for s in (-1, 1):                                               # a gutter of dark stone along the fronts' feet: before a door that opens there was a black slot between the paving and the step
         m.add('stone-paving-inset', geo(block(min(s * 26.18, s * 26.72), max(s * 26.18, s * 26.72), -0.06, -0.013, 37.8 if s < 0 else 37.2, 74.6 if s < 0 else 78.8, bevel=0)))
     border(m)
