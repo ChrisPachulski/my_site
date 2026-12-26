@@ -524,7 +524,7 @@ def table():
     for k in range(4):
         Q = P @ rot('y', 90 * k + 45) @ shift(0.004, 0.012, 0.004)
         for mat, y0, y1, o in (('domus-crust', 0.0, 0.036, 0.0), ('domus-puff', 0.014, 0.0215, 0.0025)):
-            room.add(mat, prism([(-o, -o), (0.054 + o, -o), (0.054 + o, 0.040), (0.040, 0.054 + o), (-o, 0.054 + o)], y0, y1, 'y', 0.004 if o == 0 else 0), Q, tone=0.6, lit_at=(0, 0.05, 0))
+            room.add(mat, prism([(-o, -o), (0.054 + o, -o), (0.054 + o, 0.040), (0.040, 0.054 + o), (-o, 0.054 + o)], y0, y1, 'y', 0.004 if o == 0 else 0), Q, tone=0.6, lit_at=(0, 0.21, 0))      # over where its plate is lit, or it lies in the plate's shade
     F = T @ shift(-0.68, 0.0, -0.10)
     room.add('glaze', bowl(0.165, 0.092, 28), F, tone=0.9 if DAY else 0.4)
     for k, (x, y, z, r, mat) in enumerate(((0.06, 0.082, 0.03, 0.043, 'domus-red'), (-0.055, 0.080, 0.045, 0.041, 'domus-puff'), (0.0, 0.084, -0.062, 0.044, 'domus-red'), (0.005, 0.128, 0.005, 0.042, 'domus-puff'), (0.085, 0.075, -0.055, 0.036, 'domus-green'), (-0.085, 0.074, -0.035, 0.038, 'domus-green'))):
