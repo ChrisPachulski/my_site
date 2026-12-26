@@ -74,7 +74,7 @@ const KINDS = `
       if (!hid_ && sort_ == 2) { vec2 q_ = vec2(c, y - 2.36); float fork_ = max(abs(abs(q_.x) - 0.026) - 0.0058, abs(q_.y - 0.050) - 0.085); vec2 f_ = q_ - vec2(0.0, -0.035); fork_ = min(fork_, max(abs(length(f_) - 0.026) - 0.0058, f_.y)); fork_ = min(fork_, max(abs(q_.x) - 0.0062, abs(q_.y + 0.095) - 0.036)); fork_ = min(fork_, length(q_ - vec2(0.0, -0.137)) - 0.0105); t = mix(t, INK2, ink_ * smoothstep(px, -px, fork_)); float x_ = abs(q_.x) - 0.060; t = mix(t, INK0 * brush, ink_ * step(0.0, x_) * step(x_, 0.15) * step(abs(q_.y - 0.075), 0.105 - 0.35 * x_) * line_(fract(x_ / 0.040) * 0.040 - 0.020 + 0.10 * (q_.y - 0.075) * (q_.y - 0.075) / 0.08, 0.0036, px)); }      // a fork that has been struck
       if (!hid_ && sort_ == 0) { vec2 q_ = vec2(c, y - 2.36); float r_ = length(q_); float up_ = step(0.0, q_.y + 0.06); t = mix(t, INK0 * brush, ink_ * up_ * step(r_, 0.29) * step(0.055, r_) * line_(fract(r_ / 0.058) * 0.058 - 0.029, 0.0045 * (1.0 - 2.2 * r_), px)); float hh = clamp((-q_.y + 0.030) / 0.100, 0.0, 1.0); float bell_ = max(abs(q_.x) - (0.024 * smoothstep(0.0, 0.25, hh) + 0.010 * hh + 0.026 * pow(hh, 5.0)), abs(q_.y + 0.020) - 0.050); bell_ = min(bell_, length(q_ - vec2(0.0, -0.078)) - 0.0085); bell_ = min(bell_, abs(length(q_ - vec2(0.0, 0.037)) - 0.0085) - 0.0025); t = mix(t, INK2, ink_ * smoothstep(px, -px, bell_)); }      // in each a small bell, and its rings
       { float g_ = abs(c) - 0.62; float up_ = step(1.055, y) * step(y, 2.96); float st = 0.0045 + 0.004 * smoothstep(0.02, 0.0, abs(fract(y / 0.31) - 0.5) * 0.31); t = mix(t, INK2 * brush, ink_ * up_ * line_(g_ + 0.0, st, px)); float v_ = y / 0.155; vec2 q_ = vec2(abs(g_) - 0.034, (fract(v_) - 0.5) * 0.155 - 0.55 * abs(g_)); float lf = length(q_ * vec2(1.0, 2.6)) - 0.032; float whole_ = (floor(v_) + 0.5) * 0.155; t = mix(t, LEAFY * brush, ink_ * step(1.16, whole_) * step(whole_, 2.90) * smoothstep(px, -0.0015, lf)); { float n_ = (y - 0.965) / 0.095; float urn_ = max(abs(g_) - mix(0.020, 0.040, smoothstep(0.0, 0.75, n_)) - 0.007 * step(0.84, n_), abs(n_ - 0.5) * 0.095 - 0.0475); t = mix(t, INK0 * brush, ink_ * smoothstep(px, -px, urn_)); t = mix(t, INK1, ink_ * smoothstep(px, -px, urn_) * step(abs(n_ - 0.52), 0.05)); } t = mix(t, INK0, ink_ * up_ * smoothstep(0.009 + px, 0.007, length(vec2(g_, (fract(y / 0.31) - 0.5) * 0.31)))); }
-      float gone = fbm(s * 0.86 + 63.0); float ragged = 0.800 + 0.030 * noise(s * 8.0); float off = smoothstep(ragged, ragged + 0.006 + px, gone); t = mix(t, vec3(0.40, 0.34, 0.27) * (0.75 + 0.45 * grime + ga.r) * (1.0 - 0.45 * smoothstep(ragged + 0.03, ragged, gone)), off); h -= 0.004 * off; rough = mix(rough, 0.95, off); coat *= 1.0 - off;
+      float gone = fbm(s * 0.86 + 63.0); float ragged = 0.800 + 0.030 * noise(s * 8.0); float off = smoothstep(ragged, ragged + 0.006 + px, gone); off *= side_ ? 0.0 : 1.0; t = mix(t, vec3(0.40, 0.34, 0.27) * (0.75 + 0.45 * grime + ga.r) * (1.0 - 0.45 * smoothstep(ragged + 0.03, ragged, gone)), off); h -= 0.004 * off; rough = mix(rough, 0.95, off); coat *= 1.0 - off;
     } else {
       t = BLACK * (0.95 + 0.75 * fbm(s * vec2(2.4, 5.0))) * (1.0 + 0.5 * smoothstep(0.55, 0.75, fbm(s * vec2(0.9, 2.2) + 11.0))); float pitch = 1.24; float c = u - (floor(u / pitch) + 0.5) * pitch; vec2 b = vec2(abs(c) - 0.490, abs(y - 0.53) - 0.245); float d = max(b.x, b.y) + wob; t = mix(t, INK0 * 0.9, 0.85 * ink_ * line_(d, 0.0040, px)); t = mix(t, INK1, 0.6 * ink_ * line_(d + 0.026, 0.0018, px)); if (y > 0.865) t = mix(INK0, INK1, step(0.912, y)) * (NIGHTLY ? 0.46 : 0.80) * (0.82 + 0.3 * grime);
       t = mix(t, vec3(0.20, 0.165, 0.125) * (0.6 + 0.6 * noise(s * 26.0)), 0.8 * smoothstep(0.800, 0.810, fbm(s * 1.9 + 51.0) + 0.03 * (noise(s * 34.0) - 0.5))); rough = 0.40; coat = 0.45;
@@ -87,12 +87,12 @@ const KINDS = `
     if (d > 0.30) { float best = 0.0; for (int k = 0; k < 4; k++) { vec2 m = at - vec2(${fl(END + 0.66)}, ${fl(DOORS[0])} - 1.03 * float(k)); float r_ = length(m); float gap = k == 0 ? 0.46 : k == 1 ? 0.74 : k == 2 ? 0.37 : 0.96; float w_ = k == 2 ? 0.044 : k == 0 ? 0.060 : 0.078; float reach_ = k == 0 ? 3.4 : k == 1 ? 6.4 : k == 2 ? 4.2 : 7.2; float gone_ = clamp(1.35 - r_ / reach_, 0.0, 1.0); float w2_ = w_ * 0.5 * (1.15 - 0.5 * r_ / reach_); float on_ = smoothstep(w2_ + far_, w2_ - min(far_, w2_ * 0.5), abs(fract(r_ / gap) - 0.5) * gap) * step(r_, reach_) * mix(gone_, step(hash(id + 7.0 * float(k)), gone_), fine) * pow(w2_ / (w2_ + far_ * (1.0 - fine)), 0.12); vec3 dye_ = k == 0 ? RING0 : k == 1 ? RING1 : k == 2 ? RING2 : RING3; if (on_ > 0.01) { st = mix(st, dye_ * (0.80 + 0.75 * tone), on_ * (best > 0.0 ? mix(0.5, step(0.5, mod(id.x + id.y, 2.0)), fine) : 1.0)); best = 1.0; } } }
     else { float run = min(at.x - LO.x, HI.x - at.x) < min(at.y - LO.z, HI.z - at.y) ? at.y : at.x; float a = fract(run / 0.46) * 0.46; float w_ = 0.205 + 0.060 * exp(-a * 6.0) * sin(a * 82.0); float dark_ = step(d, 0.09) + step(abs(d - 0.302), 0.021); st = mix(st, INKF * (0.7 + 1.2 * tone), min(1.0, dark_)); st = mix(st, RING0 * (0.7 + 0.7 * tone), step(abs(d - w_), 0.021) * step(0.10, d)); }
     float j = smoothstep(0.02, 0.11 + px / cube, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y))); j = mix(0.90, j, fine); float gone = step(0.990, hash(id + 11.0)) * fine; float stain = smoothstep(0.52, 0.80, fbm(s * 1.4 + 3.0)); float path = smoothstep(1.25, 0.2, abs(s.y - uDoor.y) - 0.35 * noise(s * 0.9)); path = max(path, smoothstep(1.5, 0.5, abs(out_ - 0.45)));
-    st *= (1.0 - 0.30 * stain * (1.0 - 0.6 * path)) * mix(0.82, 1.10, path); col = mix(vec3(0.16, 0.14, 0.12), st, j * (1.0 - gone)); rough = mix(0.95, mix(0.40, 0.14, path) + 0.10 * tone, j); coat = 0.95 * j; h = (0.0011 * j + 0.0009 * tone - 0.002 * gone) * fine; deep = mix(0.84, 1.0, j);
+    st *= (1.0 - 0.30 * stain * (1.0 - 0.6 * path)) * mix(0.80, 0.97, path); col = mix(vec3(0.16, 0.14, 0.12), st, j * (1.0 - gone)); rough = mix(0.95, mix(0.46, 0.24, path) + 0.10 * tone, j); coat = 0.50 * j; h = (0.0011 * j + 0.0009 * tone - 0.002 * gone) * fine; deep = mix(0.84, 1.0, j);
     { vec2 e_ = abs(p.xz - vec2(-6.70, 128.45)) - vec2(0.70, 0.27); vec2 f_ = abs(p.xz - vec2(-6.90, 124.75)) - vec2(0.93, 0.22); float sh = min(length(max(e_, 0.0)), length(max(f_, 0.0))); col *= mix(0.50, 1.0, smoothstep(0.0, 0.16, sh)); }
     give = (col + 0.010) * rung(p, n0) * 1.5;
   } else if (kind == ${KIND.bellhallpaint}) {                       // boards painted many times over: the brush shows, corners are down to an older coat and to the wood, hands have darkened it round what they take hold of
     vec2 g = seed > 0.5 ? s.yx : s; float br_ = noise(vec2(g.x * 6.0 + seed * 9.0, g.y * 170.0)) * (1.0 - smoothstep(0.002, 0.009, px)); float cloud = fbm(s * 2.1 + seed * 13.0); vec3 pt = col * (0.84 + 0.22 * cloud + 0.10 * br_);
-    float board_ = step(vPaint.a, 0.37); float knock = clamp(edge * smoothstep(0.36, 0.54, noise(s * 17.0 + seed * 30.0)) + smoothstep(0.835, 0.841, fbm(s * 7.0 + 17.0) + 0.06 * noise(s * 60.0)) * (1.0 - board_), 0.0, 1.0); float deep_ = smoothstep(0.50, 0.62, noise(s * 23.0 + 5.0)); pt = mix(pt, pt * 1.5 + 0.012, edge * 0.7); col = mix(pt, mix(vec3(0.46, 0.38, 0.27), vec3(0.22, 0.12, 0.06), deep_) * (0.7 + 0.5 * br_), knock * 0.88);
+    float board_ = step(vPaint.a, 0.37); float knock = clamp(edge * smoothstep(0.36, 0.54, noise(s * 17.0 + seed * 30.0)) + smoothstep(0.862, 0.868, fbm(s * 7.0 + 17.0) + 0.06 * noise(s * 60.0)) * (1.0 - board_), 0.0, 1.0); float deep_ = smoothstep(0.50, 0.62, noise(s * 23.0 + 5.0)); pt = mix(pt, pt * 1.5 + 0.012, edge * 0.7); col = mix(pt, mix(vec3(0.30, 0.25, 0.19), vec3(0.20, 0.12, 0.07), deep_) * (0.7 + 0.5 * br_), knock * 0.88);
     col *= mix(0.66, 1.0, smoothstep(0.0, 0.42, p.y - 0.10 + 0.10 * grime)); float craze = (1.0 - board_) * smoothstep(0.030, 0.0, abs(noise(s * vec2(48.0, 30.0) + seed * 8.0) - 0.5)) * (1.0 - smoothstep(0.0012, 0.004, px)); col *= 1.0 - 0.16 * craze; if (board_ > 0.5) col = mix(col, vec3(0.17, 0.165, 0.155), 0.20 * smoothstep(0.42, 0.80, fbm(vec2(s.x * 1.3, s.y * 5.0) + seed * 9.0)));      // a slate that has been wiped with a sleeve
     rough = mix(0.42, 0.58, board_) + 0.14 * cloud + 0.4 * knock; coat = mix(0.34, 0.26, board_) * (1.0 - knock); h = 0.00005 * br_ - 0.0010 * knock - 0.0002 * craze; give = (col + 0.008) * rung(p, n0) * 1.7;
   } else if (kind == ${KIND.bellhallwood}) {                        // ash and chestnut, planed: long open grain in arches, oiled
@@ -102,13 +102,13 @@ const KINDS = `
     float up_ = vO.y; float turn_ = noise(vec2(up_ * 900.0, 3.0)) * (1.0 - smoothstep(0.0008, 0.003, px)); float pat = smoothstep(0.42, 0.74, fbm(s * 5.0 + 3.0)) * (1.0 - edge); col = mix(col * (0.80 + 0.36 * grime) * (0.94 + 0.12 * turn_), PATINA, pat * 0.50); metal *= 1.0 - 0.6 * pat; rough = mix(rough + 0.07 * turn_, 0.70, pat * 0.8); col = mix(col, col * 1.4, edge); give = (col * 0.6 + 0.02) * rung(p, n0) * 0.55;
   } else if (kind == ${KIND.bellhallvoice}) {                       // what has its door's colour: enamel, and where it is rough, wool in two colours twisted
     float code_ = floor(tone_ * 56.0); int v_ = int(code_ / 5.0 + 0.01); float slot_ = mod(code_ + 0.01, 5.0); vec3 dye_ = VC[v_]; float on_ = slot_ > 3.5 ? (v_ == ${ASK} ? 1.0 : 0.0) : (v_ == ${ASK} ? 0.0 : uCards[int(slot_)]); bool wool_ = vPaint.a > 0.8; dye_ = mix(dye_, vec3(dot(dye_, vec3(0.33))), DULL);
-    if (wool_) { float tw = fract(vO.y * 17.0 + atan(vNo.z, vNo.x) * 0.15915); float fibre = noise(s * vec2(420.0, 120.0)) * (1.0 - smoothstep(0.001, 0.005, px)); col = mix(dye_ * 0.72, vec3(0.62, 0.55, 0.43), smoothstep(0.46, 0.50, tw) * smoothstep(1.0, 0.96, tw)) * (0.72 + 0.50 * fibre) * (0.82 + 0.3 * grime); h = 0.0009 * fibre; coat = 0.0; give = dye_ * on_ * 0.16; }
-    else { float cr = fbm(s * 9.0 + 4.0); col = dye_ * (v_ == ${ASK} && on_ < 0.5 ? 0.10 : 0.50) * (0.80 + 0.34 * cr); float chip = edge * smoothstep(0.62, 0.72, noise(s * 60.0)); col = mix(col, vec3(0.42, 0.30, 0.14), chip); bool tag_ = abs(vNo.y) < 0.12 && abs(vNo.x) + abs(vNo.z) > 0.9 && p.y < 2.66; coat = tag_ ? 0.12 : 0.60; rough = (tag_ ? 0.46 : 0.20) + 0.10 * cr; float nv_ = max(dot(n0, -way), 0.0); give = dye_ * (GLOWS + on_ * (tag_ ? 0.10 : 0.34 + 0.40 * pow(1.0 - nv_, 2.0))); if (v_ == ${ASK} && on_ > 0.5) { col = vec3(0.05); give = mix(vec3(0.95, 0.34, 0.07), vec3(1.0, 0.80, 0.46), pow(nv_, 2.4)) * (0.34 + 0.60 * pow(nv_, 3.0)) * (0.92 + 0.12 * cr) + vec3(1.0, 0.86, 0.60) * 1.5 * smoothstep(0.90, 0.985, nv_); coat = 0.25; } }
+    if (wool_) { float tw = fract(s.y * 17.0 + atan(vNo.z, vNo.x) * 0.15915); float fibre = noise(s * vec2(420.0, 120.0)) * (1.0 - smoothstep(0.001, 0.005, px)); col = mix(dye_ * 0.72, vec3(0.62, 0.55, 0.43), smoothstep(0.46, 0.50, tw) * smoothstep(1.0, 0.96, tw)) * (0.72 + 0.50 * fibre) * (0.82 + 0.3 * grime); h = 0.0009 * fibre; coat = 0.0; give = dye_ * on_ * 0.16; }
+    else { float cr = fbm(s * 9.0 + 4.0); bool tag_ = abs(vNo.y) < 0.12 && abs(vNo.x) + abs(vNo.z) > 0.9 && p.y < 2.60; col = dye_ * (v_ == ${ASK} && on_ < 0.5 ? 0.10 : tag_ && NIGHTLY ? 0.27 : 0.50) * (0.80 + 0.34 * cr); float chip = edge * smoothstep(0.62, 0.72, noise(s * 60.0)); col = mix(col, vec3(0.42, 0.30, 0.14), chip); coat = tag_ ? 0.12 : 0.60; rough = (tag_ ? 0.46 : 0.20) + 0.10 * cr; float nv_ = max(dot(n0, -way), 0.0); give = dye_ * ((tag_ ? 0.035 : GLOWS) + on_ * (tag_ ? 0.05 : 0.34 + 0.40 * pow(1.0 - nv_, 2.0))); if (v_ == ${ASK} && on_ > 0.5) { col = vec3(0.05); give = mix(vec3(0.95, 0.34, 0.07), vec3(1.0, 0.80, 0.46), pow(nv_, 2.4)) * (0.34 + 0.60 * pow(nv_, 3.0)) * (0.92 + 0.12 * cr) + vec3(1.0, 0.86, 0.60) * 1.5 * smoothstep(0.90, 0.985, nv_); coat = 0.25; } }
   } else if (kind == ${KIND.bellhallsky}) {                         // over the glass
     vec2 q = p.xz; vec3 t = NIGHTLY ? vPaint.rgb * (0.7 + 0.5 * fbm(q * 0.8)) : mix(vPaint.rgb, vec3(0.95, 0.95, 0.93), 0.85 * smoothstep(0.44, 0.70, fbm(q * vec2(1.5, 2.2) + 4.0))); if (NIGHTLY) { vec2 g = q / 0.12; vec2 id = floor(g); t += step(0.72, hash(id)) * smoothstep(0.075, 0.02, length(fract(g) - 0.5 + 0.6 * (vec2(hash(id + 1.0), hash(id + 2.0)) - 0.5))) * vec3(0.9, 0.86, 0.75); float mo = length(q - vec2(-8.75, 126.95)); t = mix(t, vec3(1.0, 0.94, 0.80), smoothstep(0.185, 0.178, mo)); t += vec3(0.28, 0.28, 0.44) * exp(-mo * 3.4); }
     col = vec3(0.0); give = t * (NIGHTLY ? 0.85 : 1.55); rough = 1.0;
   } else if (kind == ${KIND.bellhallfur}) {                         // a cat's coat in rings, an owl's in barred feathers
-    vec2 q = vec2(vO.x * 60.0 + vO.z * 60.0, vO.y * 60.0); float hair_ = noise(q * vec2(5.0, 1.4) + 3.0 * noise(q * 0.4)) * (1.0 - smoothstep(0.0015, 0.006, px)); float bar_ = NIGHTLY ? smoothstep(0.30, 0.55, noise(vec2(q.x * 0.9, floor(vO.y * 95.0) * 3.0))) * smoothstep(0.2, 0.5, abs(fract(vO.y * 95.0) - 0.5) * 2.0) : 0.5; if (NIGHTLY) {                                                    // feathers laid like tiles, each over the row below it: a long tongue with a pale rim, a shaft, and now and then a dark bar
+    float shut_ = 0.0; float scale_ = 0.0; vec2 q = vec2(vO.x * 60.0 + vO.z * 60.0, vO.y * 60.0); float hair_ = noise(q * vec2(5.0, 1.4) + 3.0 * noise(q * 0.4)) * (1.0 - smoothstep(0.0015, 0.006, px)); float bar_ = NIGHTLY ? smoothstep(0.30, 0.55, noise(vec2(q.x * 0.9, floor(vO.y * 95.0) * 3.0))) * smoothstep(0.2, 0.5, abs(fract(vO.y * 95.0) - 0.5) * 2.0) : 0.5; if (NIGHTLY) {                                                    // feathers laid like tiles, each over the row below it: a long tongue with a pale rim, a shaft, and now and then a dark bar
       vec2 b = vec2(atan(vNo.x, vNo.z) * 3.4, vO.y * 62.0) + 0.5 * (vec2(noise(vO.xy * 40.0), noise(vO.zy * 40.0 + 7.0)) - 0.5); float best_ = 0.0; bar_ = 0.25;
       for (int r = 1; r >= 0; r--) { float row = floor(b.y) + float(r); vec2 f_ = vec2(fract(b.x + 0.5 * mod(row, 2.0)) - 0.5, b.y - row); float id_ = hash(vec2(floor(b.x + 0.5 * mod(row, 2.0)), row)); float tip_ = length(vec2(f_.x * 1.05, max(0.0, 0.02 - f_.y) * 0.62)); float in_ = smoothstep(0.52, 0.47, tip_); float rim_ = smoothstep(0.34, 0.48, tip_); float shaft_ = smoothstep(0.045, 0.0, abs(f_.x)) * step(-0.62, f_.y); float v_ = (0.42 + 0.34 * id_ + 0.42 * rim_ - 0.30 * shaft_ - 0.34 * step(0.62, id_) * smoothstep(0.16, 0.06, abs(f_.y + 0.22))) * mix(0.55, 1.0, smoothstep(0.75, -0.15, f_.y)); bar_ = mix(bar_, v_, in_); } }
     if (NIGHTLY) {                                                    // and what an owl has that a tiled jar has not: two discs round the eyes, a bib of dark drops, wings folded over its sides
@@ -116,11 +116,16 @@ const KINDS = `
       vec3 dark_ = vec3(0.075, 0.058, 0.062); vec3 pale_ = vec3(0.66, 0.56, 0.47); vec3 brown_ = vec3(0.25, 0.165, 0.125); vec3 f_ = mix(dark_, brown_, bar_ * 1.25); f_ = mix(f_, pale_, 0.55 * smoothstep(0.80, 0.95, bar_));
       float bib_ = front_ * smoothstep(0.070, 0.056, abs(o_.x) * (1.0 + 0.6 * abs(o_.y - 0.12))) * smoothstep(0.205, 0.190, o_.y); vec2 d_ = vec2(o_.x * 74.0 + 0.5 * mod(floor(o_.y * 46.0), 2.0), o_.y * 46.0); vec2 q_ = fract(d_) - 0.5; float drop_ = smoothstep(0.30, 0.16, length(q_ * vec2(1.5, 0.75)) + 0.12 * q_.y); f_ = mix(f_, mix(pale_ * (0.78 + 0.3 * hair_), dark_ * 1.6, 0.85 * drop_), bib_);
       f_ = mix(f_, mix(pale_ * (0.60 + 0.55 * ray_), brown_, smoothstep(0.018, 0.030, r_) * 0.45), disc_); f_ = mix(f_, dark_, front_ * smoothstep(0.0042, 0.0018, abs(r_ - 0.0445)) * step(0.196, o_.y)); f_ = mix(f_, pale_ * 1.15, front_ * smoothstep(0.0075, 0.004, abs(abs(o_.x) - 0.004 - 0.42 * (o_.y - 0.262))) * step(0.262, o_.y) * step(o_.y, 0.305)); f_ = mix(f_, dark_ * 1.4, step(0.300, o_.y) * 0.8);
-      col = f_; } else col = mix(col * 0.30, vec3(0.80, 0.42, 0.15), tone_ * (0.55 + 0.6 * bar_)); col *= 0.68 + 0.55 * hair_; h = 0.0007 * hair_; coat = 0.0; rough = 0.95;
+      vec2 k_ = vec2(abs(o_.x) - 0.031, o_.y - 0.252); float eye_ = length(k_); if (o_.z > 0.056 && eye_ < 0.0182) { float spoke_ = noise(vec2(atan(k_.y, k_.x) * 9.0, eye_ * 300.0)); f_ = mix(vec3(0.95, 0.50, 0.07), vec3(1.0, 0.76, 0.22), smoothstep(0.008, 0.016, eye_)) * (0.62 + 0.45 * spoke_); f_ = mix(vec3(0.004), f_, smoothstep(0.0094 - px, 0.0100 + px, eye_)); f_ *= smoothstep(0.0180, 0.0158, eye_); vec2 g_ = vec2(o_.x, o_.y) - vec2(o_.x > 0.0 ? 0.0350 : -0.0270, 0.2572); f_ += vec3(1.6, 1.4, 1.1) * smoothstep(0.0030, 0.0022, length(g_)); shut_ = 1.0; }
+      if (vO.x < -10.0) {                                             // the dragon: scales like tiles down its sides, a paler belly, and a wing whose skin is thin
+        vec2 b = s * vec2(74.0, 88.0); float row = floor(b.y); b.x += 0.5 * mod(row, 2.0); vec2 c_ = fract(b) - vec2(0.5, 0.12); float id_ = hash(vec2(floor(b.x), row)); float r_ = length(c_ * vec2(1.05, 0.92)); float far_ = smoothstep(0.004, 0.014, px); float sc_ = mix(smoothstep(0.66, 0.44, r_), 0.75, far_);
+        vec3 back_ = vec3(0.030, 0.120, 0.115); vec3 lit_ = vec3(0.070, 0.260, 0.250); vec3 belly_ = vec3(0.52, 0.34, 0.16); f_ = mix(belly_, mix(lit_, back_, smoothstep(0.30, 0.62, tone_)), smoothstep(0.06, 0.26, tone_)); f_ *= (0.70 + 0.38 * sc_) * (0.78 + 0.50 * mix(id_, 0.5, far_)); f_ = mix(f_, vec3(0.62, 0.44, 0.18), 0.30 * (1.0 - far_) * smoothstep(0.30, 0.52, r_) * smoothstep(0.66, 0.54, r_));
+        float skin_ = smoothstep(0.74, 0.86, tone_); vec3 web_ = vec3(0.30, 0.095, 0.120) * (0.65 + 0.7 * noise(s * vec2(26.0, 90.0))) * (1.0 - 0.35 * smoothstep(0.42, 0.50, noise(s * vec2(70.0, 24.0) + 5.0))); f_ = mix(f_, web_, skin_); scale_ = sc_ * (1.0 - skin_) * (1.0 - far_); shut_ = 0.45; }
+      col = f_; } else col = mix(col * 0.30, vec3(0.80, 0.42, 0.15), tone_ * (0.55 + 0.6 * bar_)); if (shut_ < 0.1) { col *= 0.68 + 0.55 * hair_; h = 0.0007 * hair_; coat = 0.0; rough = 0.95; } else { coat = shut_; rough = shut_ > 0.9 ? 0.10 : 0.42; h = 0.0011 * scale_; }
 `;
 const INK = {
   day: { INK0: '#a8301f', INK1: '#c9a254', INK2: '#2a2320', LEAFY: '#4a5a34', BLACK: '#342b27', FIELD: '#fff0cf', GALLERY: '#d8c49a', BACKWALL: '#2b2524', RING0: '#b02a1c', RING1: '#0f756e', RING2: '#5f3a9c', RING3: '#cc8412', INKF: '#2b2826' },
-  night: { INK0: '#c08a48', INK1: '#c99a50', INK2: '#7a5fa8', LEAFY: '#4f8a84', BLACK: '#221b2c', FIELD: '#c8bfe0', GALLERY: '#4a3a62', BACKWALL: '#1b1a33', RING0: '#b02c3c', RING1: '#158a86', RING2: '#6a3fc8', RING3: '#cc8a2c', INKF: '#231f34' },
+  night: { INK0: '#c08a48', INK1: '#c99a50', INK2: '#7a5fa8', LEAFY: '#4f8a84', BLACK: '#221b2c', FIELD: '#c8bfe0', GALLERY: '#5c4658', BACKWALL: '#1b1a33', RING0: '#b02c3c', RING1: '#158a86', RING2: '#6a3fc8', RING3: '#cc8a2c', INKF: '#231f34' },
 };
 const painted = (day) => ({ head: HEAD, kinds: KINDS, inks: INK[day ? 'day' : 'night'], words: { NIGHTLY: String(!day), DULL: day ? '0.10' : '0.04', GLOWS: day ? '0.05' : '0.12' } });
 
@@ -133,7 +138,7 @@ export const LOOK = {
     ambient: ['#b7a68c', 0.09], outside: ['#c9dcea', 1.0], louvre: [-8.15, 3.2, MID, 1.5], dado: ['#241f1e', 1], band: ['#c9a254', 1], extra: ['#ffd9a0'],
   },
   night: {
-    ...BOTH, tint: [['#8698ff', 1], ['#ffb464', 1], ['#7f8cf0', 1]], gain: [1.8, 3.0, 1.7], leaf: 1.5, pictures: painted(false), sources: SOURCES('#8698ff', '#ffb464', '#7f8cf0', '#ffb060'),
+    ...BOTH, tint: [['#93a2ec', 1], ['#ffb464', 1], ['#7f8cf0', 1]], gain: [1.8, 3.0, 1.7], leaf: 1.5, pictures: painted(false), sources: SOURCES('#8698ff', '#ffb464', '#7f8cf0', '#ffb060'),
     ambient: ['#6a5a90', 0.10], outside: ['#1d2358', 0.8], louvre: [-8.15, 3.2, MID, 1.9], dado: ['#17131f', 1], band: ['#c99a50', 1], extra: ['#ffc070'],
   },
 };
@@ -218,6 +223,12 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
       light(i, by) { const a = g.attributes.aLight; for (let k = i * c * 3; k < (i + 1) * c * 3; k += 1) a.array[k] = Math.min(1, a.array[k] * by); a.needsUpdate = true; },
     };
   }
+  // Light that is nought at all of a face's corners comes a hair under nought between them, and that has no power in look.js: black specks over a board.
+  for (const m of new Set([...Object.values(parts), ...group.children])) { const a = m.geometry?.attributes.aLight; if (a) for (let i = 0; i < a.array.length; i += 1) a.array[i] = Math.max(0.002, a.array[i]); }
+  { // the wool's stripes go up and down with it: it is told where on itself it is
+    const { position: p, uv } = parts.rope.geometry.attributes;
+    for (let i = 0; i < p.count; i += 1) if (!uv.getX(i)) uv.setXY(i, 1 + 0.02 * Math.atan2(p.getZ(i), p.getX(i)), 2 + p.getY(i));
+  }
   const home = {};
   const laid = (name, n) => { const p = parts[name]; home[name] = p.position.clone(); p.removeFromParent(); return flock(p.geometry, p.material, n); };
   const M = new THREE.Matrix4();
@@ -227,7 +238,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   const beside = (k) => DOORS[k] - DOORS[1];                           // how far a door's things are from where they were made
   const still = (at, dz = 0, dx = 0) => M.makeTranslation(at.x + dx, at.y, at.z + dz);
 
-  const [doors, bells, clappers, ropes, hatches, lenses, boots] = ['door', 'bell', 'clapper', 'rope', 'hatch', 'lens', 'boots'].map((name) => laid(name, 4));
+  const [doors, bells, clappers, ropes, highs, lows, hatches, lenses, boots] = ['door', 'bell', 'clapper', 'rope', 'cordhigh', 'cordlow', 'hatch', 'lens', 'boots'].map((name) => laid(name, 4));
   const tags = laid('name', 8);
   const PINS = 104;
   const pins = laid('pin', PINS);
@@ -235,7 +246,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     doors.put(k, still(home.door, beside(k)));
     lenses.put(k, still(home.lens, beside(k)));
     boots.put(k, still(home.boots, 0, -0.30 * (k - 1)));
-    for (const f of [doors, bells, ropes]) f.light(k, [0.90, 1, 1, 0.92][k]);
+    for (const f of [doors, bells, ropes, highs, lows]) f.light(k, [0.90, 1, 1, 0.92][k]);
   }
 
   // ---- what is written ----
@@ -408,7 +419,7 @@ void main() {
 }`, { ...airy, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   slates.renderOrder = 3;
   // The rings go out behind the bell, one for each wave of it, and fade as they widen: how close they stand, how many come and what outline they have is the name's own.
-  const waves = four(1.9, 1.9, (k) => [home.bell.x - 0.25, home.bell.y - 0.22, home.bell.z + beside(k)], { uVoice, uAge, uFar: { value: day ? 1.0 : 0.85 } }, SCORE + `
+  const waves = four(1.9, 1.9, (k) => [home.bell.x - 0.25, home.bell.y - 0.22, home.bell.z + beside(k)], { uVoice, uAge, uFar: { value: day ? 1.0 : 0.70 } }, SCORE + `
 uniform vec4 uVoice; uniform vec4 uAge; uniform float uFar; varying vec2 vS; varying float vK;
 void main() {
   int k = int(vK + 0.5); int v = int(uVoice[k] + 0.5); float now = uAge[k]; if (now < 0.0 || now > 24.0) discard;
@@ -534,7 +545,10 @@ void main() {
   let hung = false;
   const sizes = [0, 1, 2, 3].map((k) => [...VOICES[nameOf(k)].size]);
   let before = 0;
-  const armed = home.rope.clone().sub(home.bell);                     // from a bell's axis to where its rope is tied, at the end of the arm
+  const armed = V(up3(spots.tied)).sub(home.bell);                    // from a bell's axis to where its rope is tied, at the end of the arm
+  const eye = home.cordlow;                                           // what its rope comes down through, on the wall beside its door
+  const [HIGH, LOW] = spots.cords;                                    // how long its two pieces were made
+  const taut = V([0, 0, 0]);
   const S3 = V([1, 1, 1]);
   const tied = V([0, 0, 0]);
   const PULL = 0.24;                                                  // how long a rope is on its way down before the bell speaks
@@ -548,7 +562,7 @@ void main() {
       const age = r.at === null ? -1 : t - r.at;
       const live = age >= 0 && age < lasts(r.v);
       const e = live ? env(r.v, age) : 0;
-      cards.setComponent(k, e * (day ? 0.50 : 0.36));
+      cards.setComponent(k, e * (day ? 0.50 : 0.27));
       uVoice.value.setComponent(k, r.v);
       uName.value.setComponent(k, nameOf(k));
       uAge.value.setComponent(k, Math.min(age, 60));
@@ -571,8 +585,16 @@ void main() {
         bells.put(k, M.compose(at, Q, S3));
         const lag = live ? 0.42 * Math.sin(6.2832 * VOICES[r.v].swing * age - 1.2) * Math.min(1, Math.abs(a) * 3 + e * 0.5) : 0;
         clappers.put(k, M.compose(c, Q.setFromAxisAngle(ax, a * 0.55 - lag), S3));
-        const aside = tied.z - (at.z + armed.z * w);                      // its top goes with the arm, its foot hardly at all: whoever pulls it stands still
-        ropes.put(k, M.compose(tied, Q.setFromAxisAngle(ax, Math.asin((0.8 * aside) / 1.9)), one));
+        // The rope: from the arm to the eye, through it, and straight down; what the arm gives or takes above is gone or come below.
+        taut.set(eye.x - at.x, eye.y - at.y, eye.z + beside(k) - at.z);
+        const rest = Math.hypot(taut.x - armed.x * w, taut.y - armed.y * h, taut.z - armed.z * w);
+        taut.set(tied.x - eye.x, tied.y - eye.y, tied.z - eye.z - beside(k));
+        const long_ = taut.length();
+        const falls = rest - long_;
+        highs.put(k, M.compose(tied, Q.setFromUnitVectors(ay, taut.divideScalar(long_)), S3.set(1, long_ / HIGH, 1)));
+        at.set(eye.x, eye.y, eye.z + beside(k));
+        lows.put(k, M.compose(at, Q.identity(), S3.set(1, (LOW + falls) / LOW, 1)));
+        ropes.put(k, still(home.rope, beside(k), 0).setPosition(home.rope.x, home.rope.y - falls, home.rope.z + beside(k)));
       }
       const long = Math.max(4.2, lasts(r.v) * 0.7);
       const open = state.asks === k ? span(since, 0.35, 0.95) : Math.max(0, span(since, 0.35, 0.95) - span(since, long, long + 0.8));
