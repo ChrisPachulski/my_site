@@ -225,8 +225,12 @@ def gate():
     ops = [{'u': 0.0, 'w': 2 * ARCH, 'y0': SILL, 'y1': UP, 'arch': True}]
     for z, thick in ((0.66, 0.16), (0.30, 0.14)):                # two skins of wall, and between them the slot the grille goes up in
         put('stone', parts.wall(1.24, SILL, 2.38, thick, ops, u0=-0.62), shift(0, 0, z), dice=0.25, grain='x')
-    put('stone', [geo(v) for v in tkit.voussoirs(2 * ARCH, UP, 0.12, thick=0.17, n=13, proud=0.022, bevel=0.007)], shift(0, 0, 0.66))
-    put('stone', geo(loft([[((ARCH + dr) * math.cos(t), UP + (ARCH + dr) * math.sin(t), z) for dr, z in ((0.010, 0.60), (0.010, 0.662), (0.100, 0.662), (0.100, 0.60))] for t in np.linspace(math.pi, 0, 25)])), lit_at=OFF)      # the mortar between them
+    n = 13                                                       # the arch's stones, each a wedge cut to its neighbours
+    for k in range(n):
+        t0, t1, key = math.pi * (k + 0.007) / n, math.pi * (k + 0.993) / n, k == n // 2
+        r0, r1, z1 = ARCH - 0.004, ARCH + (0.185 if key else 0.140), 0.700 if key else 0.684
+        rings = [[(r * math.cos(t), UP + r * math.sin(t), z) for r, z in ((r0, 0.52), (r0, z1), (r1, z1), (r1, 0.52))] for t in (t0, (t0 + t1) / 2, t1)]
+        put('stone', tkit.bev(loft(rings), 0.007), dice=0.5)
     put('stone', block(-0.62, 0.62, 2.38, 2.45, 0.46, 0.70, bevel=0.010), grain='x')
     for dx in (-0.42, 0.0, 0.42):
         put('stone', block(dx - 0.10, dx + 0.10, 2.45, 2.60, 0.52, 0.68, bevel=0.010))

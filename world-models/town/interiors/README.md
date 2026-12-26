@@ -96,7 +96,10 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 
 - **A street's own door, hung.** Its leaves are the street's, split from their frame by where they stand (`polish/south/houses.py gate_house_parted()`): what is inside the opening swings, the rest is laid as at the other doors. The dark sheet behind them goes. Nails and pulls are made again in fewer faces, since a pair of leaves has 3,500.
   A door with a sill gives the room its floor: 0.4 here, and every height of the door in `rooms.py` is over that.
+- **A neighbour's back room.** The toll's arch in the same front had a dark room behind it that reached 0.24 m into this one, and its lid hung over the floor. It is narrower on that side now (`polish/south/houses.py dark_room()`).
 - **A room's name and its house's.** `hollow.py` looks for a piece named as the room is, to hang the sill with, if no plinth was parted: the frame's model is called `gatehouse`.
 - **`state.open` is the door's** (`index.js`). A room that keeps something open calls it something else.
 - **Glass one sees through** is not in `look.js`: the bell in the corner is a small material of the room's own, drawn by `gatehouse.js`. So are the 194 lamps, in the room's own material: a KIND that is told by one uniform how far a front has gone, and by each lamp's tone when it is reached.
+- **What stands on a big stone face is baked off it** (`lit_at`): the loopholes, the plate over the gate. Light is kept a corner at a time, so a small thing against a large block turns the whole block sooty.
+- **An edge drawn by a noise** (where plaster has come down) is as wide on the screen as `fwidth` says, not as a number does: a fixed width is a pale halo where the noise is slow.
 - **Figures** are in `gatehousefolk.py` (a boar, a clockwork beetle, a hound, a helmet with its cloak), each a function that gives (paint, shape) pairs about its own middle.

@@ -186,7 +186,7 @@ STANDS.domus = {
 };
 // The gate house is at the south gate, its door on the street.
 STANDS.gatehouse = {
-  street: from([-0.9, 136.4], [4.3, 142.4], 2.0),
+  street: from([0.4, 128.9], [4.3, 142.0], 1.9),
   front: from([-0.2, 141.6], [4.3, 141.85], 1.6),
   open: from([2.2, 141.75], [9, 142.3], 1.5),
   doorway: from([4.6, 141.85], [10.4, 142.3], 1.6),

@@ -464,6 +464,11 @@ def gate_house_door():
         boss = turn(lathe([(r, 0.0), (r * 0.95, 0.017), (r * 0.62, 0.016), (r * 0.30, 0.050), (0, 0.062)], 28), 'x', 90)
         ring = tube([(0.70 * r * math.sin(a), -0.62 * r + 0.70 * r * math.cos(a), 0.062 + 0.010 * math.cos(a)) for a in np.linspace(0, TAU, 21)], 0.0095, 5)
         by.setdefault((k, 'stone-bronze'), []).append(geo(join(boss, ring)).xf(shift(x, y - r, z)))
+    for k in (0, 1):                                                      # a strip behind each joint of the planks: with no dark behind the door any more, the day shows through
+        planks = sorted([(*g.V.min(axis=0), *g.V.max(axis=0)) for g in by[(k, 'stone-timber')] if np.ptp(g.V[:, 1]) > 1.5 and np.ptp(g.V[:, 0]) > 0.10])
+        for a, b in zip(planks, planks[1:]):
+            x, back = (a[3] + b[0]) / 2, min(a[2], b[2])
+            by[(k, 'stone-timber')].append(geo(block(x - 0.030, x + 0.030, max(a[1], b[1]) + 0.004, min(a[4], b[4]) - 0.004, back - 0.014, back + 0.002, bevel=0)))
     return [(k, 'shell', mat, tkit.merge(shapes), M) for (k, mat), shapes in by.items()]
 
 
