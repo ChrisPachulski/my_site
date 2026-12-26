@@ -255,9 +255,9 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     const mesh = paper(ctx, [0, 0, 0], mu.toArray(), mv.clone().multiplyScalar(back ? -1 : 1).toArray(), 0.186, 0.080, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = back ? RED : '#1f3f74'; mono(g, H * (name.length > 8 ? 0.36 : 0.44)); g.fillText(name, W / 2, H * 0.62); }, 3200);
     mesh.position.copy(mn).multiplyScalar(back ? -0.0040 : 0.0040);
     parts.flag.add(mesh);
+    return mesh;
   };
-  onFlag(FLAGS[0], false);
-  onFlag(FLAGS[1], true);
+  const names = [onFlag(FLAGS[0], false), onFlag(FLAGS[1], true)];
   const on = (x, y, off) => V(up3(spots.page.slice(0, 3))).addScaledVector(pu, x).addScaledVector(pv, y).addScaledVector(pn, off);
   post([...on(0, 0, 0.0006).sub(V([0, G, 0])).toArray(), ...pu.toArray(), ...pv.toArray()], 0.530, 0.668, (g, W, H) => {
     g.textAlign = 'left'; g.fillStyle = RED; face(g, H * 0.072, SLANT); g.fillText('How it works', W * 0.055, H * 0.105); g.fillRect(W * 0.055, H * 0.135, W * 0.89, H * 0.0036);
@@ -281,16 +281,24 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   const X = V([1, 0, 0]);
   const between = (l, a, b, thick = 0.0022) => { const way = b.clone().sub(a); const long = way.length(); l.position.copy(a).addScaledVector(way, 0.5); l.scale.set(Math.max(long, 1e-4), thick, thick); l.quaternion.setFromUnitVectors(X, way.multiplyScalar(1 / Math.max(long, 1e-6))); };
   const threads = strips.map(line);
-  const sayStrip = (k) => rig.redraw(strips[k].material.map, (g, W, H) => {
+  const inkStrip = (g, W, H, k) => {
     const false_ = m_.page[k] !== m_.so[k];
-    g.clearRect(0, 0, W, H);
     g.beginPath(); g.moveTo(0, H * 0.04); for (let i = 0; i <= 24; i += 1) g.lineTo((W * i) / 24, H * (0.03 + 0.030 * Math.abs(Math.sin(i * 2.3 + k)))); for (let i = 24; i >= 0; i -= 1) g.lineTo((W * i) / 24, H * (0.97 - 0.035 * Math.abs(Math.sin(i * 1.7 + 2 * k)))); g.closePath();
     g.fillStyle = false_ ? '#fff0cc' : '#f4e4c0'; g.fill();
     if (false_) { g.strokeStyle = RED; g.lineWidth = H * 0.045; g.stroke(); }
     g.fillStyle = INKED; const { wide } = typed(g, PARTS[k].says[m_.page[k]], W * 0.035, H * (false_ ? 0.42 : 0.65), W * 2, 0, H * (false_ ? 0.37 : 0.48), {}, true);
     if (false_) { g.fillStyle = RED; g.fillRect(W * 0.03, H * 0.29, wide + W * 0.01, H * 0.030); typed(g, 'No: ' + PARTS[k].so[m_.so[k]], W * 0.035, H * 0.84, W * 2, 0, H * 0.34, STRONG, true); }
-  });
+  };
+  const sayStrip = (k) => rig.redraw(strips[k].material.map, (g, W, H) => { g.clearRect(0, 0, W, H); inkStrip(g, W, H, k); });
   strips.forEach((_, k) => sayStrip(k));
+  // While the page is true its three lines lie still, and are one sheet: one draw, not three.
+  const STEP = 0.668 * 0.172;
+  const whole = paper(ctx, on(0, 0.334 - 0.668 * 0.427, 0.0014).toArray(), pu.toArray(), pv.toArray(), SW, SH + 2 * STEP, () => {}, 2100);
+  whole.material.color.copy(strips[0].material.color);
+  whole.renderOrder = 3;
+  group.add(whole);
+  const sayWhole = () => rig.redraw(whole.material.map, (g, W, H) => { g.clearRect(0, 0, W, H); const h = (H * SH) / (SH + 2 * STEP); for (let k = 0; k < 3; k += 1) { g.save(); g.translate(0, ((H - h) * k) / 2); inkStrip(g, W, h, k); g.restore(); } });
+  let calm = null;
   const stripAt = (k) => [0, 0.334 - 0.668 * (0.255 + 0.172 * k)];
   const holes = [home.get(parts.file).y, home.get(parts.file).y - 0.284];
 
@@ -453,6 +461,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     const go = live ? span(t, 0.10, 0.90) : 1;
     const turn = (i) => (k === i ? (m_.so[i] ? go : 1 - go) : m_.so[i]);      // 0 as it first was, 1 as it is after it has changed
     parts.flag.quaternion.setFromAxisAngle(mu, -Math.PI * turn(0));
+    names.forEach((mesh, i) => { mesh.visible = i === (turn(0) < 0.5 ? 0 : 1); });
     const f = turn(1);
     const out = k === 1 && live ? Math.sin(Math.PI * Math.min(1, t / 0.95)) ** 0.7 : 0;
     parts.file.position.copy(home.get(parts.file)).addScaledVector(mn, 0.205 * out);
@@ -471,7 +480,12 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     parts.geartwo.quaternion.setFromAxisAngle(mn, -run * 2 + 0.2);
     parts.crank.quaternion.setFromAxisAngle(mu, live && k < 3 ? 6.2832 * span(t, 0, 0.9) : 0);
     const ends = [flagAt.clone().addScaledVector(mn, 0.012).addScaledVector(mu, 0.09), parts.file.position.clone().addScaledVector(mn, 0.082).addScaledVector(mv, 0.06), home.get(parts.orb).clone().addScaledVector(mn, 0.030)];
+    const quiet = m_.page.every((v, i) => v === m_.so[i]) && !(live && k === 3);
+    if (quiet && !calm) sayWhole();
+    calm = quiet;
+    whole.visible = calm;
     strips.forEach((mesh, i) => {
+      mesh.visible = !calm;
       const off = m_.page[i] !== m_.so[i];
       const s = off ? (k === i && live ? span(t, 0.95, 1.70) : 1) : k === 3 && live ? 1 - span(t, 0.25 + 0.22 * i, 0.85 + 0.22 * i) : 0;
       const [x, y] = stripAt(i);
@@ -595,7 +609,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     const s = is ? (live ? span(t, 0.85, 2.35) : 1) : 0;
     const shake = live && t > 0.25 && t < 2.3 ? 0.006 * Math.sin(t * 71) * (1 - s) : 0;
     const run = time * 0.5 + (live ? 9 * span(t, 0.2, 1.6) : 0);
-    for (const name of ['engine', 'cogone', 'cogtwo']) {
+    for (const name of ['engine', 'cogone']) {
       const p = parts[name];
       p.position.copy(home.get(p));
       p.position.y -= 1.075 * s;                                       // its top is still to be seen down there
@@ -603,7 +617,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     }
     parts.engine.rotation.z = shake * 1.4;
     parts.cogone.rotation.z = run;
-    parts.cogtwo.rotation.z = -run * (24 / 11) + 0.12;
+    dust.mesh.visible = live;
     if (live && t > 0.9 && !now.puffed) { now.puffed = true; dust.burst([10.05, 0.95 + G, 112.05], [0, 0.42, -0.10], 0.55); }
     if (live && t > 2.2 && !now.named) { now.named = true; sayScan(true); }
     if (live) shine(10.05, 1.55 + G, 111.75, (day ? 0.06 : 0.09) * span(t, 1.4, 2.4) * (1 - span(t, 3.8, 5.0)));

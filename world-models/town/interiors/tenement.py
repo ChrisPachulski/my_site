@@ -626,10 +626,10 @@ def scanner():
         e(('tenementblue', 'tenementamber', 'verde', 'tenementred')[k], lathe([(0.014, -0.080), (0.018, -0.040), (0.062, 0.050), (0.066, 0.090), (0.060, 0.090), (0.056, 0.052), (0.010, -0.040)], 22), Q)
         e('tenementbrass', [geo(ring(0.0645, 0.0048, 24, 5)).xf(shift(0, 0.090, 0)), tube([(0, -0.070, 0), (0, -0.16, 0), (0, -0.20, 0.25 - (0.20 + 0.05 * (k % 2)))], 0.011, 8)], Q)
     e('tenementbrass', [tube([(0.21, 1.40, 0.25), (0.45, 1.40, 0.25), (0.70, 1.40, 0.25)], 0.021, 11), geo(ball(0.030, (0.70, 1.40, 0.25), 2)), *[tube([(x, T + 0.046, 0.25), (x, 1.40, 0.25)], 0.012, 8) for x in (0.33, 0.68)]])
-    for name, gx, gy, r, n in (('cogone', 0.480, 1.165, 0.150, 24), ('cogtwo', 0.268, 1.105, 0.070, 11)):
-        room.pivot(name, spot(M, gx, gy, 0.405))
-        put('tenementbrass' if name == 'cogone' else 'ironworn', gear(r, n, 0.022, 6, 0.16), shift(gx, gy, 0.405), to=name, lit_at=(0, 0.05, -0.62))
-    e('iron', [tube([(0.480, 1.165, 0.25), (0.480, 1.165, 0.44)], 0.011, 8), tube([(0.268, 1.105, 0.25), (0.268, 1.105, 0.44)], 0.009, 8), block(0.24, 0.52, T + 0.046, 1.00, 0.24, 0.28, bevel=0.004)])
+    room.pivot('cogone', spot(M, 0.480, 1.165, 0.405))
+    put('tenementbrass', gear(0.150, 24, 0.022, 6, 0.16), shift(0.480, 1.165, 0.405), to='cogone', lit_at=(0, 0.05, -0.62))
+    e('ironworn', gear(0.070, 11, 0.022, 6, 0.16), shift(0.268, 1.105, 0.392))      # out of gear with the great one, behind it: it stands still, and is one draw less
+    e('iron', [tube([(0.480, 1.165, 0.25), (0.480, 1.165, 0.44)], 0.011, 8), tube([(0.268, 1.105, 0.25), (0.268, 1.105, 0.43)], 0.009, 8), block(0.24, 0.52, T + 0.046, 1.00, 0.24, 0.28, bevel=0.004)])
     # The lever at its right hand.
     room.pivot('lever', spot(M, W - 0.09, 0.60, D + 0.030))
     put('iron', prism([(-0.045, 0.40), (0.045, 0.40), (0.045, 0.80), (-0.045, 0.80)], D, D + 0.008, 'z', 0.002), shift(W - 0.09, 0, 0))
