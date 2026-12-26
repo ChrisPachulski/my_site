@@ -25,6 +25,7 @@ const ROOMS = {
   gatehouse: () => import('./gatehouse.js'),
   odeon: () => import('./odeon.js'),
   post: () => import('./post.js'),
+  bellhall: () => import('./bellhall.js'),
 };
 
 async function bytesOf(path) {

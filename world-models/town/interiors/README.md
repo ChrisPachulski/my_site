@@ -1,6 +1,6 @@
 # The insides
 
-A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, the gate house at the south gate, the post at the end of the street, and the players' house behind the odeon, the only one that was built to be walked into; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
+A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, the gate house at the south gate, the post at the end of the street, the west tenement on the street, and the players' house behind the odeon, the only one that was built to be walked into; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
 What an inside costs a visitor who never goes near its door is nothing: its code and its one file are asked for when they come within 14 m of it.
 
 ## How it goes together
@@ -132,3 +132,16 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 - **Where the triangles went** is printed after `unseen()` by the function that made them. A `--quick` build looks from 14 places and not 70: it counts about 4,000 too few, and leaves holes in far nests that the full one has not. `tkit.ball`'s 2 is 80 triangles and its 3 is 320.
 - **Niches need `cut`** in `rooms.py`: the building's own wall stands 2 to 6 cm behind the room's, and without it a black wedge of it shows in a niche. In the front wall it does not reach: the arch's edges run up through that, so the post's four low nests there are shuttered (`shut` in `post.py`).
 - **A bar narrower than 15 mm** has no bevel (`framed()`): less than a pixel of one glitters in dashes.
+
+## What the west tenement added
+
+- **One of each, laid four times.** A door, a bell, a rope, a hatch, a name's plate, a pair of boots and one brass pin are in `bellhall`'s file once. `bellhall.js flock()` lays them (four doors, eight names, a hundred and four pins), a draw each, and moves a copy by working its corners out again, only while it moves. The file holds 59,600 triangles by night and the view 116,000, of the 120,000 the check allows: count both.
+  Its light is the one place's it was baked at; `light()` turns a copy up or down. Give the bake the other three as `room.shade()`.
+- **A palette in one paint.** What has its door's colour is one paint (`bellhallvoice`) whose tone says which of eleven colours and at whose door, so a name can change hands without a paint each. The site writes the tone, since a byte in the file is too coarse for it.
+- **Four lights that are not baked.** A ring lights the wall, the floor and the doors round it in its own colour: `rung()`, in the kinds that are this room's own, from `uCards` (how strongly) and `uHot` (which colour, eleven to the place). The one lamp of `look.js` (`uExtra`) follows the loudest for everything else.
+- **Something said by light** is worked out twice from one table (`VOICES`): in the code for the bell's swing, in the shader for the slate and the rings, so the three agree.
+- **A piece that `lit_at` moves throws its shade where it is moved to.** The boots, lit a quarter of a metre out, left a black round on the floor there. A few centimetres, or nothing.
+- **A board behind other things** goes black at the corners they cover, and the black runs out from under them: light it a centimetre proud of what is let into it.
+- **A rope through an eye.** A bell's rope is three meshes: arm to eye, eye to wool, and what hangs at its end. `bellsNow()` draws the first two out and lets the third down by what the first has lost, so the rope stays tied however far the arm goes and hangs between two doors, not before one.
+- **Two causes of speckle.** A piece's place on its paint is kept in sixteen bits that come round every 64: one that lies across a multiple of 64 is stippled from end to end. `bellhall.py` moves such a piece along before it writes (its last lines); `room.py` could do it for every room. And light that is nought at all three corners of a face can come a hair under nought between them, which `pow()` in `look.js` turns into black dots: `bellhall.js` lifts it to 0.002.
+- **A leaf that turns** goes from one curve to another (`curl()`): turned stiffly about the spine it went through the page it was to lie on.

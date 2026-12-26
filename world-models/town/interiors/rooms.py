@@ -83,4 +83,10 @@ ROOMS = {
         'door': {'faces': 'east', 'front': -6.5, 'inner': -7.0, 'mid': 143.0, 'w': 2.6, 'spring': 1.7},
         'windows': [],
     },
+    'bellhall': {
+        'district': 'south',
+        'room': (-12.4, -4.82, 124.53, 128.72), 'top': 3.86, 'floor': 0.4,
+        'door': {'faces': 'east', 'front': -4.3, 'inner': -4.8, 'mid': 126.625, 'w': 1.5, 'spring': 2.3, 'square': True, 'leaves': 'polish.south.houses:bell_hall_door'},
+        'windows': [],
+    },
 }

@@ -326,6 +326,43 @@ STANDS.post = {
   'from-back': from([-11.2, 142.4], [-7.0, 143.2], 1.7),
   'from-corner': from([-8.0, 144.6], [-11.8, 141.4], 1.9),
 };
+// The stair hall is on the street's west side, up the street from the gate.
+STANDS.bellhall = {
+  'street-far': from([1.4, 137.0], [-4.6, 126.6], 2.0),
+  across: from([2.4, 126.3], [-5, 126.6], 1.9),
+  front: from([-1.7, 126.4], [-7, 126.6], 1.6),
+  doorway: from([-4.75, 126.625], [-12, 126.625], 1.95),
+  inside: from([-6.6, 126.7], [-12.4, 126.6], 1.95),
+  doors: from([-9.5, 126.625], [-12.4, 126.625], 1.95),
+  first: from([-10.6, 128.0], [-12.4, 128.17], 1.85),
+  rung: from([-9.3, 127.3], [-12.4, 127.3], 2.05, { work: ['bellhall-one'], wait: 1350 }),
+  long: from([-9.3, 126.6], [-12.4, 126.6], 2.05, { work: ['bellhall-two'], wait: 2300 }),
+  third: from([-9.3, 126.1], [-12.4, 126.1], 2.05, { work: ['bellhall-three'], wait: 1500 }),
+  all: from([-8.6, 126.625], [-12.4, 126.625], 2.0, { work: ['bellhall-one', 'bellhall-two', 'bellhall-three', 'bellhall-four'], wait: 1300 }),
+  slates: from([-10.6, 126.6], [-12.4, 126.6], 1.35, { wait: 9000 }),
+  hatch: from([-11.1, 127.05], [-12.4, 127.14], 1.62, { work: ['bellhall-two'], wait: 1800 }),
+  bell: from([-10.7, 126.75], [-11.85, 127.14], 2.65, { wait: 300 }),
+  names: from([-8.92, 126.9], [-8.92, 128.7], 1.68),
+  taken: from([-9.4, 126.2], [-11.0, 128.0], 1.8, { work: ['bellhall-names'], wait: 700 }),
+  bash: from([-9.0, 126.625], [-12.4, 126.625], 2.0, { wait: 1500 }),
+  dealt: from([-9.0, 126.625], [-12.4, 126.625], 2.0, { work: ['bellhall-names'], wait: 2600 }),
+  hooks: from([-8.7, 126.2], [-8.7, 124.5], 1.68),
+  asks: from([-9.3, 126.1], [-12.4, 126.9], 1.95, { work: ['bellhall-hooks'], wait: 1800 }),
+  cutter: from([-6.9, 126.3], [-6.9, 124.6], 1.45),
+  clicks: from([-6.9, 126.2], [-6.9, 124.6], 1.35, { work: ['bellhall-cutter'], wait: 700 }),
+  quiet: from([-6.9, 126.2], [-6.9, 124.6], 1.35, { work: ['bellhall-cutter'], wait: 2700 }),
+  'close-comb': from([-6.6, 125.45], [-6.95, 124.7], 1.10),
+  porter: from([-6.7, 127.0], [-6.7, 128.6], 1.25),
+  'close-book': from([-6.7, 127.65], [-6.7, 128.4], 1.02),
+  read: from([-6.7, 127.65], [-6.7, 128.4], 1.02, { work: ['bellhall-book'], wait: 2200 }),
+  boots: from([-10.7, 127.1], [-10.82, 128.6], 0.95),
+  sleeper: from([-11.0, 127.85], [-11.08, 128.5], 0.50),
+  stair: from([-10.0, 126.2], [-10.15, 124.0], 1.6),
+  'from-back': from([-11.3, 126.0], [-5.0, 127.0], 1.6),
+  'from-corner': from([-11.2, 127.9], [-6.0, 124.9], 1.7),
+  up: from([-6.2, 126.4], [-9.4, 126.7], 5.0),
+  floor: from([-6.0, 126.9], [-8.4, 126.4], 0.0),
+};
 const PUT = ({ at, look, y }) => {
   const g = window.__village.ground;
   const [dx, dz] = [look[0] - at[0], look[1] - at[1]];
