@@ -112,12 +112,26 @@ if (vVlPos.y < 1.6) for (int i = 0; i < VL_BODIES; i++) {
 }
 #endif`;
 
+// Where a cloud's shade lies by day, by its middle and half its size, [x, z, across, deep]: over the piazza's north-west and its south-east, so that the fountain
+// and the way to the street stand in the sun between them; over the library's roof; over the street before the garden; and one or two in the other districts.
+const CLOUDS = [[-13, 41.5, 20, 7.5], [16, 71.5, 15, 5.5], [-20, 93, 13, 8], [1, 121, 9, 8], [50, 27, 12, 9], [-49, 9, 13, 10], [-20, -24, 14, 9]];
 const SUN = `
 uniform highp sampler2DShadow vlShadow;
 uniform mat4 vlShadowM;
 uniform float vlTexel;
 uniform vec3 vlSun;
 uniform vec3 vlSunDir;
+#ifdef VL_DAY
+${'' /* The shade of a few clouds by day, where it falls on the ground: a spot over the ground is in it by the sun's own slant, so a wall and its foot agree. Soft by three */}
+${'' /* metres and more, and never the whole of the sun: what lies in it still has its shadow. How much of the sun is left. */}
+float vlCloud(vec3 p) {
+  vec2 g = p.xz - vlSunDir.xz * ((p.y + 0.45) / vlSunDir.y);
+  g += 1.5 * vec2(sin(g.y * 0.31 + 1.3) + 0.5 * sin(g.y * 0.83 + g.x * 0.3), 0.7 * sin(g.x * 0.27 + 0.4) + 0.4 * sin(g.x * 0.71 + 2.0));
+  float c = 0.0;
+${CLOUDS.map(([x, z, rx, rz]) => `  c = max(c, 1.0 - smoothstep(0.62, 1.16, length((g - vec2(${x.toFixed(1)}, ${z.toFixed(1)}) - vec2(0.0, 0.16) * (g.x - ${x.toFixed(1)})) / vec2(${rx.toFixed(1)}, ${rz.toFixed(1)}))));`).join('\n')}
+  return 1.0 - 0.80 * c;
+}
+#endif
 ${'' /* The still geometry's shadow: sixteen texels weighted as a tent three wide, so an edge is soft by its own */}
 ${'' /* width and never stepped. The card compares and blends four texels a read, so it is four reads. */}
 float vlShade(vec3 n) {
@@ -138,6 +152,9 @@ float vlShade(vec3 n) {
       + w0.x * w1.y * texture(vlShadow, vec3(at.xw, z)) + w1.x * w1.y * texture(vlShadow, vec3(at.zw, z))) / 16.0;
   }
   #ifndef VL_PARTS
+  #ifdef VL_DAY
+  lit *= vlCloud(vVlPos);
+  #endif
   if (vVlPos.y > 3.4) return lit;                                    ${'' /* over every head */}
   vec2 h = vlSunDir.xz;
   float hh = dot(h, h);
@@ -170,15 +187,35 @@ vec3 vlHearth(vec3 c, float d2, float reach) {
 vec3 vlDusk = vec3(1.0);                                               ${'' /* what is left of the room's own environment out here after hours */}
 #ifdef VL_DAY
 float vlSunny = 0.0;                                                   ${'' /* how much of the sun a spot has: what is in it wants no more */}
-vec3 vlShaded(vec3 n, float open_) {
+${'' /* Whether the sun lies on the ground before a spot: twelve looks at the shadow map, over a round of ground as far out and as wide as the spot is high. So a wall */}
+${'' /* behind an awning is lit from under its edge, a soffit over a sunny street is bright and one over a yard in shade is not. The round is turned slowly from place to place, */}
+${'' /* or the edge of a shadow came back on the wall in twelve lines. */}
+float vlOffGround(vec3 n) {
+  #ifdef VL_CUT
+  return 0.7;
+  #else
+  float far_ = 0.9 + 0.62 * max(vVlPos.y + 0.45, 0.0); vec2 mid_ = vVlPos.xz + n.xz * far_ * 1.15;
+  float turn_ = 0.8 * sin(vVlPos.x * 0.6 + vVlPos.y * 0.5) + 0.8 * sin(vVlPos.z * 0.7 - vVlPos.y * 0.4); float sum = 0.0;
+  for (int i = 0; i < 12; i++) {
+    float a = 2.39996 * float(i) + turn_; vec2 g = mid_ + vec2(cos(a), sin(a)) * (far_ * 1.05 * sqrt((float(i) + 0.5) / 12.0));
+    vec3 s = (vlShadowM * vec4(g.x, -0.20, g.y, 1.0)).xyz;
+    sum += any(lessThan(s.xy, vec2(0.004))) || any(greaterThan(s.xy, vec2(0.996))) ? 0.85 : texture(vlShadow, vec3(s.xy, s.z - 0.0010)) * vlCloud(vec3(g.x, -0.45, g.y));
+  }
+  return sum / 12.0;
+  #endif
+}
+vec3 vlShaded(vec3 n, float open_, vec3 sun_) {
   float up_ = max(vVlPos.y + 0.45, 0.0); float shade_ = 1.0 - 0.85 * vlSunny;
   bool square_ = abs(vVlPos.x) < 36.0 && vVlPos.z > 31.4 && vVlPos.z < 82.0; float into = abs(vVlPos.x) - 27.0;
-  vec2 to = square_ && abs(vVlPos.x) > 20.0 ? vec2(-sign(vVlPos.x), 0.0) : square_ ? normalize(vec2(0.0, 55.0) - vVlPos.xz + 1e-3) : vec2(0.0);
-  float faces = square_ ? 0.62 + 0.38 * dot(n.xz, to) : 0.62;
-  vec3 warm = vlEarth * vec3(1.16, 0.96, 0.74);
-  vec3 sum = warm * (2.9 * (0.5 - 0.5 * n.y) * faces * (0.20 + 0.80 / (1.0 + 0.085 * up_ * up_))) + mix(vlSky, vec3(dot(vlSky, vec3(0.3, 0.6, 0.1))), 0.72) * vec3(1.04, 1.0, 0.97) * (1.25 * max(n.y, 0.0) + 0.16 * (1.0 - abs(n.y)) * smoothstep(1.0, 7.0, up_));
-  sum *= mix(0.24, 1.0, smoothstep(0.05, 0.75, open_));
-  if (square_ && into > 0.15 && vVlPos.y < 4.4) sum += warm * vec3(1.0, 0.96, 0.90) * (2.1 * (0.34 + 0.66 * max(dot(n.xz, to), 0.0) + 0.30 * max(n.y, 0.0)) / (1.0 + 0.055 * into * into) * smoothstep(4.6, 1.2, vVlPos.y));
+  float seen = smoothstep(0.05, 0.75, open_);
+  vec3 warm = sun_ * vec3(0.40, 0.335, 0.255);                         ${'' /* what sunlit paving gives back, straight down on it */}
+  float lit = into > 0.4 && square_ ? 0.0 : vlOffGround(n);
+  vec3 sum = warm * ((0.5 - 0.5 * n.y) * (0.13 + 0.95 * lit) / (1.0 + 0.012 * up_ * up_) * mix(0.42, 1.0, seen));
+  sum += mix(vlSky, vec3(dot(vlSky, vec3(0.3, 0.6, 0.1))), 0.42) * ((0.62 * max(n.y, 0.0) + 0.20 * (1.0 - abs(n.y)) * mix(0.55, 1.0, smoothstep(0.5, 6.0, up_))) * mix(0.16, 1.0, seen));
+  if (square_ && into > 0.15 && vVlPos.y < 4.4) {                     ${'' /* a shop has its light through its arch: from the paving and the sky before it, less the deeper in, and little under its ceiling */}
+    vec2 to = vec2(-sign(vVlPos.x), 0.0);
+    sum += mix(warm, vec3(dot(warm, vec3(0.3, 0.6, 0.1))), 0.35) * (1.55 * (0.26 + 0.74 * max(dot(n.xz, to), 0.0) + 0.62 * max(n.y, 0.0) + 0.10 * max(-n.y, 0.0)) / (1.0 + 0.16 * into * into) * smoothstep(4.4, 1.0, vVlPos.y));
+  }
   return sum * shade_;
 }
 #endif`;
@@ -259,7 +296,7 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-24';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-25';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
@@ -372,7 +409,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   getDirectionalLightInfo(directionalLight, directLight);
   #ifdef VL_DAY
   vlSunny = (dot(vVlNormal, vlSunDir) > -0.25 ? vlShade(normalize(vVlNormal)) : 0.0)${o.parts ? '' : ' * smoothstep(-0.02, 0.10, dot(normalize(vVlNormal), vlSunDir) + (vlThin > 0.0 ? 1.0 : 0.0))'};
-  directLight.color *= vlSun * vlSunny;
+  directLight.color *= vlSun * (1.16 * vlSunny);
   vlSunny *= smoothstep(0.05, 0.50, dot(normalize(vVlNormal), vlSunDir));      ${'' /* what is turned from it wants its fill, or the fill ends at a line down a sleeve */}
   #endif
   if (directLight.color != vec3(0.0)) { ${hit} }
@@ -385,7 +422,12 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   float vlOpen = vVl.w / 255.0;                                      ${'' /* under a porch or an eave only what the stone round it gives back */}
   irradiance = (irradiance * vlRoom.x + mix(vlEarth, vlSky, 0.5 + 0.5 * vlN.y)) * mix(vlShut, vec3(1.0), smoothstep(0.0, 0.95, vlOpen));
   #ifdef VL_DAY
-  if (dot(vVlPos.xz, vVlPos.xz) > 225.0 && !(vVlPos.z > 12.0 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y < 9.7)) irradiance += vlShaded(vlN, vlOpen);
+  #if NUM_DIR_LIGHTS > 0
+  vec3 vlSunOf = directionalLights[0].color * vlSun;
+  #else
+  vec3 vlSunOf = vec3(5.0);
+  #endif
+  if (dot(vVlPos.xz, vVlPos.xz) > 225.0 && !(vVlPos.z > 12.0 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y < 9.7)) { irradiance *= 0.72; irradiance += vlShaded(vlN, vlOpen, vlSunOf); }
   #else
   #ifdef VL_PARTS
   const float vlWall = 0.0;                                          ${'' /* people are seen */}
