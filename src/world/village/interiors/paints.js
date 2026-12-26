@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67, gatehouseWall: 70, gatehouseFloor: 71, gatehouseVault: 72, gatehouseVista: 73, gatehouseLamp: 74, gatehousePane: 75, gatehouseShade: 76, gatehouseCloth: 77 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -116,4 +116,16 @@ export const PAINTS = {
   tenementmahogany: ['#532619', '#4a2224', 0.26, 'tenementwood'],
   tenementebony: ['#4e382b', '#33272b', 0.24, 'tenementwood'],
   tenementcrumple: ['#e6dabb', '#ece0c8', 0.9, 'tenementcrumple'],           // a sheet rolled up between two hands
+  // The gate house's: its ashlar over a painted foot, its floor of bricks on edge, the brick of its vault, the road behind the small gate, the lamps of the tests, a lit glass (gatehouse.js has their kinds).
+  'gatehouse-wall': ['#c4ad86', '#8a7f92', 0.80, 'gatehouseWall'],
+  'gatehouse-floor': ['#a9674a', '#74504a', 0.56, 'gatehouseFloor'],
+  'gatehouse-vault': ['#a8674a', '#7c4f4c', 0.88, 'gatehouseVault'],
+  'gatehouse-vista': ['#ffffff', '#ffffff', 1, 'gatehouseVista'],
+  'gatehouse-lamp': ['#ffffff', '#ffffff', 0.10, 'gatehouseLamp'],
+  'gatehouse-pane': ['#ffffff', '#ffffff', 0.30, 'gatehousePane'],
+  'gatehouse-shade': ['#d9a04a', '#1f9a58', 0.10, 'gatehouseShade'],
+  'gatehouse-wool': ['#4c6b3a', '#35603c', 0.97, 'gatehouseCloth'],
+  'gatehouse-linen': ['#b9a684', '#74655a', 0.97, 'gatehouseCloth'],
+  'gatehouse-walnut': ['#573119', '#4a2c20', 0.46, 'joinery'],
+  'gatehouse-coat': ['#a86a34', '#8a5a34', 0.72, 'gatehouseCloth'],
 };

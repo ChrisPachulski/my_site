@@ -291,6 +291,39 @@ export const INTERIORS = [
       { id: 'tenement-scanner', at: [10.05, 112.14], half: [0.85, 0.2], y: [0.7, 2.5], reach: 4.5, off: 1.5, sign: { top: 2.02, side: -0.62 }, verb: 'delete', work: { day: 'Pull the great deletion', night: 'Pull the great deletion' }, post: 'docs-said-yes-code-said-no' },
     ],
   },
+  {
+    // At the south gate: its floor is as high as its door's sill, a step over the footway. The small gate faces the door, the engine that wants it open stands beside it.
+    id: 'gatehouse', name: 'The gate house', project: null, near: NEAR, district: 'south', floor: 0.4,
+    door: { front: 4.3, inner: 4.8, mid: 141.85, w: 1.5, h: 2.3, spring: 2.3, square: true, out: [-1, 0], open: 7 },
+    room: { x: [4.82, 10.5], z: [139.62, 145.4], top: 5.3 },
+    box: { x: [4.3, 15.3], z: [139.1, 150.1] },
+    windows: [],
+    solids: [
+      { id: 'leaf-north', at: [4.92, 140.72], half: [0.13, 0.42] },
+      { id: 'leaf-south', at: [4.92, 142.98], half: [0.13, 0.42] },
+      { id: 'gate', at: [10.06, 142.5], half: [0.46, 1.27] },
+      { id: 'engine', at: [9.88, 144.6], half: [0.64, 0.82] },
+      { id: 'fire', at: [9.88, 140.42], r: 0.36 },
+      { id: 'tests', at: [7.5, 139.94], half: [1.18, 0.34] },
+      { id: 'desk', at: [7.5, 142.95], half: [0.4, 0.72] },
+      { id: 'stool', at: [8.28, 143.0], r: 0.19 },
+      { id: 'knobs', at: [8.2, 145.27], half: [0.66, 0.15] },
+      { id: 'asks', at: [6.3, 145.24], half: [0.62, 0.18] },
+      { id: 'bench', at: [5.08, 144.12], half: [0.27, 0.66] },
+      { id: 'stopped', at: [5.12, 145.1], r: 0.25 },
+      { id: 'spears', at: [5.3, 139.86], half: [0.42, 0.22] },
+      { id: 'hound', at: [9.02, 140.2], r: 0.35, only: 'day' },
+      { id: 'boar', at: [5.32, 144.1], half: [0.23, 0.30], only: 'night' },
+    ],
+    things: [
+      { id: 'gatehouse-tests', at: [7.5, 139.9], half: [1.05, 0.25], y: [0.85, 2.5], reach: 5, off: 1.6, sign: { top: 2.62 }, verb: 'lift', work: { day: 'Take the fix out: do the tests go red?', night: 'Take the fix out: do the tests go red?' } },
+      { id: 'gatehouse-loop', at: [9.7, 144.6], half: [0.4, 0.6], y: [0.5, 1.9], reach: 5, off: 1.6, sign: { top: 2.1 }, verb: 'turn', work: { day: 'Let the loop try to merge', night: 'Let the loop try to merge' } },
+      { id: 'gatehouse-bolt', at: [9.72, 142.5], half: [0.15, 0.55], y: [0.5, 1.7], reach: 5, off: 1.5, sign: { top: 1.85 }, verb: 'draw', work: { day: 'Draw the bolt', night: 'Draw the bolt' } },
+      { id: 'gatehouse-knobs', at: [8.2, 145.3], half: [0.6, 0.15], y: [0.9, 2.0], reach: 5, off: 1.5, sign: { top: 2.2 }, verb: 'turn', work: { day: 'Turn a knob', night: 'Turn a knob' } },
+      { id: 'gatehouse-asks', at: [6.3, 145.3], half: [0.55, 0.15], y: [0.9, 2.2], reach: 5, off: 1.5, sign: { top: 2.35 }, verb: 'raise', work: { day: 'What does it need from me?', night: 'What does it need from me?' } },
+      { id: 'gatehouse-contract', at: [7.46, 142.9], half: [0.28, 0.38], y: [0.7, 1.2], reach: 4.5, off: 1.4, sign: { top: 1.45 }, verb: 'open', work: { day: 'Open the contract', night: 'Open the contract' }, post: 'the-gate-wins' },
+    ],
+  },
 ];
 
 // The ground of one: its floor and the way in, as one outline. It reaches LAP out of the front, over the town's own ground, so nobody is

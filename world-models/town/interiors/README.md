@@ -1,6 +1,6 @@
 # The insides
 
-A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house and the library round the forecourt, the domus, the first in a district, and the east tenement across the street from it; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
+A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house and the library round the forecourt, the domus, the first in a district, the east tenement across the street from it, and the gate house at the south gate; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
 What an inside costs a visitor who never goes near its door is nothing: its code and its one file are asked for when they come within 14 m of it.
 
 ## How it goes together
@@ -19,7 +19,7 @@ What an inside costs a visitor who never goes near its door is nothing: its code
 | `src/world/village/interiors/plan.js` | The same room for the walk: door, walls, what stands in it, what can be asked |
 | `.../interiors/index.js` | The gate: who is near which door, the leaves, what is fetched when, what is drawn. Nothing in it is about one room but its list. It holds a room back until the building it is in stands, which for a district's is when that district has come |
 | `.../interiors/inside.js`, `look.js`, `air.js` | Fetched with the room: the reader, the one material, and flames, sparks, steam and light in dust |
-| `.../interiors/<id>.js` | The room's light (`LOOK`) and what its things do (`make`). `smithy.js`, `shrine.js`, `counting-house.js`, `library.js` |
+| `.../interiors/<id>.js` | The room's light (`LOOK`) and what its things do (`make`). `smithy.js`, `shrine.js`, `counting-house.js`, `library.js`, `gatehouse.js` |
 | `.../interiors/pictures.js` | What a room may have painted, laid or glazed: a mosaic floor, a fresco, cards, glazed ware, lit glass. Shader code that is only in the rooms whose `LOOK` asks for it (`pictures`) |
 | `.../interiors/many.js` | For what a room draws and does not fetch: one shape many times over (the shrine's 167 leaves, the engine's 720 beads), the flames of small lamps (`wicks()`, from the room's spot `flames`), and writing laid on a flat piece |
 
@@ -97,3 +97,16 @@ for corners that look nearly the same way, and paints that take their pattern fr
 `node scripts/check-interior.mjs --url http://localhost:PORT/` against a dev server. By keys it walks in from the piazza and out again, floods the floor, runs at the walls, works every thing, opens the post, and fails if a byte of the inside is asked
 for from further than `near`. A thing's post is known by its title. A room in a district is walked the same way, once its district has come. A new room needs nothing added to it but, if it stands by something outside that can be asked, a line like the smithy's for its forge.
 `node scripts/measure-interior.mjs --id <id>` walks in as on a first visit, times every frame, and says how long after the first request the door begins to open.
+
+## What the gate house added
+
+- **A street's own door, hung.** Its leaves are the street's, split from their frame by where they stand (`polish/south/houses.py gate_house_parted()`): what is inside the opening swings, the rest is laid as at the other doors. The dark sheet behind them goes. Nails and pulls are made again in fewer faces, since a pair of leaves has 3,500.
+  A door with a sill gives the room its floor: 0.4 here, and every height of the door in `rooms.py` is over that.
+- **A neighbour's back room.** The toll's arch in the same front had a dark room behind it that reached 0.24 m into this one, and its lid hung over the floor. It is narrower on that side now (`polish/south/houses.py dark_room()`).
+- **A room's name and its house's.** `hollow.py` looks for a piece named as the room is, to hang the sill with, if no plinth was parted: the frame's model is called `gatehouse`.
+- **`state.open` is the door's** (`index.js`). A room that keeps something open calls it something else.
+- **Glass one sees through** is not in `look.js`: the bell in the corner is a small material of the room's own, drawn by `gatehouse.js`. So are the 194 lamps, in the room's own material: a KIND that is told by one uniform how far a front has gone, and by each lamp's tone when it is reached.
+- **What stands on a big stone face is baked off it** (`lit_at`): the loopholes, the plate over the gate. Light is kept a corner at a time, so a small thing against a large block turns the whole block sooty.
+- **An edge drawn by a noise** (where plaster has come down) is as wide on the screen as `fwidth` says, not as a number does: a fixed width is a pale halo where the noise is slow.
+- **Shade under furniture** is finer than the light map keeps: the floor's own surface darkens at the desk's legs and under the bench, whose places are written there by hand. Move either in `gatehouse.py` and move it there too.
+- **Figures** are in `gatehousefolk.py` (a boar, a clockwork beetle, a hound, a helmet with its cloak), each a function that gives (paint, shape) pairs about its own middle.

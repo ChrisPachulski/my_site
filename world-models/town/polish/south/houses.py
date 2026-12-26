@@ -378,6 +378,8 @@ def door(m, M, u, w, h, *a, **k):
     """walls.door(), made once and hung three times."""
     if m.name == 'leaf':                                                  # the domus's: hung by interiors/hollow.py (domus_door())
         return None
+    if m.name == 'house-se':                                              # what stays of it is gate_house_frame()'s, and its leaves are hung by interiors/hollow.py
+        return None
     if m.name not in STREET:
         return was['door'](m, M, u, w, h, *a, **k)
     if (w, h) not in DOORS:
@@ -393,6 +395,86 @@ def door(m, M, u, w, h, *a, **k):
         for g in shapes:
             many = isinstance(g, tkit.Scattered)
             lay(m, mat, g.proto if many else g, [np.array(M) @ shift(u, 0, 0) @ T for T in (g.mats if many else [np.eye(4)])], layer)
+
+
+def dark_room(m, M, o, depth=2.4, **k):
+    """parts.dark_room(). Behind the toll's arch it is narrower on one side: there is a room to walk into there (interiors/gatehouse.py), and its lid and joists hung in that."""
+    if m.name != 'house-se' or 'bay' not in o:
+        return was['dark_room'](m, M, o, depth=depth, **k)
+    less = 0.245
+    was['dark_room'](m, M, dict(o, u=o['u'] + less / 2, w=o['w'] - less, rise=o['w'] / 2), depth=depth, **k)
+    m.add('stone-paving-inset', geo(block(o['u'] - o['w'] / 2, o['u'] - o['w'] / 2 + less, -0.05, 0.03, -depth, 0.12, bevel=0.01)).xf(M), 'shell')
+
+
+def gate_house_parted():
+    """The street's door as what swings and what stays: [(k, material, Geo, whole)], k 0 or 1 for the leaf to the left or the right as one faces it, None for the
+    rest. whole: a shape none of which swings, laid here as it is laid at the street's other doors."""
+    from interiors.hollow import apart
+    if (1.5, 2.7) not in DOORS:
+        door(tkit.Model('insula-w'), np.eye(4), 0.0, 1.5, 2.7)
+    out = []
+    for (_, mat), shapes in DOORS[(1.5, 2.7)].parts.items():
+        for g in shapes:
+            solids = [(None, solid) for solid in ([g.proto.xf(T) for T in g.mats] if isinstance(g, tkit.Scattered) else apart(g)) if len(solid.C)]
+            for i, (_, solid) in enumerate(solids):
+                lo, hi = solid.V.min(axis=0), solid.V.max(axis=0)
+                if mat != STONE and max(-lo[0], hi[0]) < 0.78 and lo[1] > 0.402 and hi[1] < 2.72 and lo[2] > -0.3:
+                    solids[i] = (int(lo[0] + hi[0] > 0), solid)
+            if all(k is None for k, _ in solids):
+                if not (mat == 'stone-dark' and g.V[:, 2].max() < -0.4):  # the dark behind it goes: there is a room now
+                    out.append((None, mat, g, True))
+                continue
+            out += [(k, mat, solid, False) for k, solid in solids]
+    return out
+
+
+def gate_house_at():
+    F, w, bays = detail.front_of('house-se')
+    return F @ shift(w / len(bays) / 2, 0, 0)
+
+
+def gate_house_frame():
+    """The stone round the gate house's door, its step, bell and broom."""
+    m, M, by = tkit.Model('gatehouse'), gate_house_at(), {}
+    for k, mat, g, all_ in gate_house_parted():
+        if all_:
+            lay(m, mat, g.proto if isinstance(g, tkit.Scattered) else g, [M @ T for T in (g.mats if isinstance(g, tkit.Scattered) else [np.eye(4)])])
+        elif k is None:
+            by.setdefault(mat, []).append(g)
+    for mat, shapes in by.items():
+        m.add(mat, tkit.merge(shapes).xf(M))
+    return m
+
+
+def gate_house_door():
+    """The gate house's way in, for interiors/hollow.py: the two leaves the street's door has, set back in the wall so that they swing clear of its jambs."""
+    M, by, pulls = gate_house_at() @ shift(0, 0, -0.27), {}, {}
+    for k, mat, g, _ in gate_house_parted():
+        if k is None:
+            continue
+        lo, hi = g.V.min(axis=0), g.V.max(axis=0)
+        if mat == IRON and max(hi[0] - lo[0], hi[1] - lo[1]) < 0.055:     # a nail: a dome of five sides, for leaves have a limit of their own
+            r, up, at = (hi[0] - lo[0]) / 2, hi[2] - lo[2], ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2])
+            g = geo(turn(lathe([(r, 0), (r * 0.70, up * 0.75), (0, up)], 5), 'x', 90)).xf(shift(*at))
+        elif mat == IRON and hi[0] - lo[0] < 0.045 and 0.10 < hi[1] - lo[1] < 0.14:      # a hinge's pin
+            g = geo(tkit.cylinder(0.0165, hi[1] - lo[1], ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2), 8))
+        elif mat == 'stone-bronze':                                       # the pull is made again below, round in fewer faces than thinning leaves it
+            pulls.setdefault(k, []).append(g)
+            continue
+        by.setdefault((k, mat), []).append(g)
+    for k, shapes in pulls.items():
+        V = np.concatenate([g.V for g in shapes])
+        x, y, z = (V[:, 0].min() + V[:, 0].max()) / 2, V[:, 1].max(), V[:, 2].min()
+        r = 0.43 * (V[:, 0].max() - V[:, 0].min())
+        boss = turn(lathe([(r, 0.0), (r * 0.95, 0.017), (r * 0.62, 0.016), (r * 0.30, 0.050), (0, 0.062)], 28), 'x', 90)
+        ring = tube([(0.70 * r * math.sin(a), -0.62 * r + 0.70 * r * math.cos(a), 0.062 + 0.010 * math.cos(a)) for a in np.linspace(0, TAU, 21)], 0.0095, 5)
+        by.setdefault((k, 'stone-bronze'), []).append(geo(join(boss, ring)).xf(shift(x, y - r, z)))
+    for k in (0, 1):                                                      # a strip behind each joint of the planks: with no dark behind the door any more, the day shows through
+        planks = sorted([(*g.V.min(axis=0), *g.V.max(axis=0)) for g in by[(k, 'stone-timber')] if np.ptp(g.V[:, 1]) > 1.5 and np.ptp(g.V[:, 0]) > 0.10])
+        for a, b in zip(planks, planks[1:]):
+            x, back = (a[3] + b[0]) / 2, min(a[2], b[2])
+            by[(k, 'stone-timber')].append(geo(block(x - 0.030, x + 0.030, max(a[1], b[1]) + 0.004, min(a[4], b[4]) - 0.004, back - 0.014, back + 0.002, bevel=0)))
+    return [(k, 'shell', mat, tkit.merge(shapes), M) for (k, mat), shapes in by.items()]
 
 
 # -- signs
@@ -594,6 +676,7 @@ def dress(name):
 def own():
     here = np.eye(4)
     out = [(dress(name), here, None, name) for name in STREET]
+    out.append((gate_house_frame(), here, None, 'house-se'))
     for (house, *_), z, u in zip((out[0], out[2]), (102.0, 100.9), (8.2, -11.2)):      # a lantern on the end each house turns to the crossing
         parts.bracket_lantern(house, place(0, 0, z, 180), u, 3.45, 'night', watts=170.0)
     return out
@@ -619,11 +702,12 @@ def install():
     for name in STREET:
         walls.SILLS[name], walls.PAINT[name] = SILL[name][0], COLOURS[name]
         layout.HOUSES[name][6]['plaster'] = buildings.COAT[name]
-    was.update(thrift=buildings.thrift, outside=buildings.outside, window_roman=parts.window_roman, awning=parts.awning, arch_dress=parts.arch_dress, plinth=parts.plinth, door=parts.door,
+    was.update(thrift=buildings.thrift, outside=buildings.outside, window_roman=parts.window_roman, awning=parts.awning, arch_dress=parts.arch_dress, plinth=parts.plinth, door=parts.door, dark_room=parts.dark_room,
                mended=walls.mended, shop_counter=fronts.shop_counter, sign=props.hanging_sign, shops=detail.shops)
     buildings.thrift, buildings.outside, buildings.round_door = thrift, outside, round_door
     buildings.STREET = ()
     parts.window_roman, parts.awning, parts.arch_dress, parts.plinth, parts.door = window_roman, awning, arch_dress, plinth, door
+    parts.dark_room = dark_room
     walls.mended = mended
     detail.shop_counter = buildings.shop_counter = shop_counter
     detail.shops = shops

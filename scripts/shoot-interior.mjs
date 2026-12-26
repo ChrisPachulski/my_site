@@ -228,6 +228,40 @@ STANDS.tenement = {
   up: from([6.4, 110.0], [10.2, 110.4], 4.0),
   floor: from([6.2, 109.7], [7.7, 110.6], 0.0),
 };
+// The gate house is at the south gate, its door on the street.
+STANDS.gatehouse = {
+  street: from([0.4, 128.9], [4.3, 142.0], 1.9),
+  front: from([-0.2, 141.6], [4.3, 141.85], 1.6),
+  open: from([2.2, 141.75], [9, 142.3], 1.5),
+  doorway: from([4.6, 141.85], [10.4, 142.3], 1.6),
+  gate: from([8.4, 142.45], [10.2, 142.5], 1.45),
+  main: from([8.75, 142.5], [10.2, 142.5], 1.0),
+  engine: from([8.2, 144.15], [9.9, 144.65], 1.35),
+  catch: from([8.75, 144.35], [9.8, 144.55], 1.6, { work: ['gatehouse-loop'], wait: 2100 }),
+  tests: from([7.5, 141.7], [7.5, 139.7], 1.45),
+  tablet: from([7.55, 140.95], [7.55, 140.0], 0.95),
+  knobs: from([8.15, 143.95], [8.15, 145.3], 1.45),
+  asks: from([6.3, 143.95], [6.3, 145.3], 1.5),
+  pending: from([6.3, 143.95], [6.3, 145.3], 1.5, { work: ['gatehouse-asks'], wait: 2200 }),
+  desk: from([6.35, 142.9], [7.6, 142.95], 0.85),
+  coins: from([6.85, 143.75], [7.6, 143.25], 0.85),
+  contract: from([6.55, 142.95], [7.45, 142.95], 0.85, { work: ['gatehouse-contract'], wait: 2600 }),
+  bench: from([6.55, 144.0], [4.9, 144.15], 0.85),
+  keys: from([6.1, 144.1], [4.85, 144.1], 1.7),
+  stopped: from([5.95, 144.35], [5.1, 145.15], 1.05),
+  spears: from([5.75, 141.2], [5.3, 139.8], 0.95),
+  brazier: from([8.75, 141.3], [9.75, 140.3], 0.75),
+  'from-back': from([9.2, 141.5], [4.9, 142.6], 1.5),
+  'from-corner': from([5.7, 143.4], [10.2, 141.2], 1.5),
+  'from-south': from([8.9, 144.0], [6.4, 139.8], 1.5),
+  up: from([5.6, 141.2], [8.4, 142.6], 4.2),
+  floor: from([5.9, 141.2], [7.2, 142.2], 0.0),
+  hollow: from([7.75, 141.55], [7.55, 139.9], 1.35, { work: ['gatehouse-tests'], wait: 3600 }),
+  red: from([7.75, 141.55], [7.55, 139.9], 1.35, { work: ['gatehouse-tests'], wait: 1950 }),      // after hollow: a press before the tests have run their 2.8 s is not taken
+  proved: from([7.75, 141.55], [7.55, 139.9], 1.35, { wait: 2600 }),
+  drawn: from([7.6, 142.1], [10.2, 142.6], 1.45, { work: ['gatehouse-bolt'], wait: 4200 }),
+  turned: from([8.15, 143.95], [8.15, 145.3], 1.45, { work: ['gatehouse-knobs'], wait: 780 }),
+};
 const PUT = ({ at, look, y }) => {
   const g = window.__village.ground;
   const [dx, dz] = [look[0] - at[0], look[1] - at[1]];

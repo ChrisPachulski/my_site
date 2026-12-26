@@ -57,4 +57,10 @@ ROOMS = {
         'door': {'faces': 'west', 'front': 4.3, 'inner': 4.8, 'mid': 110.275, 'w': 2.65, 'spring': 2.01},
         'windows': [],
     },
+    'gatehouse': {
+        'district': 'south',
+        'room': (4.82, 10.5, 139.62, 145.4), 'top': 5.3, 'floor': 0.4,
+        'door': {'faces': 'west', 'front': 4.3, 'inner': 4.8, 'mid': 141.85, 'w': 1.5, 'spring': 2.3, 'square': True, 'leaves': 'polish.south.houses:gate_house_door'},
+        'windows': [],
+    },
 }
