@@ -318,7 +318,7 @@ def builds():
         rows = []
         for y, q, g in ((0.0, 0.74, 0.0), (0.016, 0.95, 0.0), (0.080, 1.09, 0.008), (0.165, 1.06, 0.018), (0.245, 0.93, 0.040), (0.315, 0.68, 0.075), (0.362, 0.40, 0.11), (0.392, 0.25, 0.10), (0.415, 0.31, 0.13), (0.458, 0.50, 0.17), (0.466, 0.44, 0.17)):      # g: how deep the string draws it into folds
             lean = 0.030 * math.sin(2.1 * k + 0.6) * (y / 0.4) ** 2
-            rows.append([(0.150 * s * q * math.cos(a) * (1 + 0.045 * math.sin(2 * a + 1.7 * k + 5 * y) + g * math.sin(9 * a + k + 2.0 * math.sin(2 * a))) + lean, (y - 0.012 * (0.1 < y < 0.3) * math.sin(3 * a + k)) * s, 0.140 * s * q * math.sin(a) * (1 + g * math.sin(9 * a + k + 2.0 * math.sin(2 * a)))) for a in (TAU * i / 36 for i in range(36))])
+            rows.append([(0.150 * s * q * math.cos(a) * (1 + 0.045 * math.sin(2 * a + 1.7 * k + 5 * y) + g * math.sin(6 * a + k + 0.7 * math.sin(2 * a))) + lean, (y - 0.012 * (0.1 < y < 0.3) * math.sin(3 * a + k)) * s, 0.140 * s * q * math.sin(a) * (1 + g * math.sin(6 * a + k + 0.7 * math.sin(2 * a)))) for a in (TAU * i / 36 for i in range(36))])
         put('bakery-sack', loft(rows), shift(x, 0, z) @ rot('y', 70 * k), tone=0.35 + 0.2 * k, soft=True)
         put('rope', [geo(ring(0.042 * s, 0.0060, 16, 5)).xf(shift(0.030 * math.sin(2.1 * k + 0.6), 0.386 * s + 0.010 * j, 0)) for j in (0, 1)], shift(x, 0, z), tone=0.4)
 
@@ -524,7 +524,7 @@ def clerk():
     S.LEVEL = level
     # A collar turned down, a half belt behind with two buttons, a hem of braid.
     room.add('domus-cream', geo(lathe([(0.152, 1.224), (0.158, 1.232), (0.134, 1.272), (0.120, 1.292), (0.110, 1.286)], 30)).xf(np.diag([1.0, 1.0, 0.84, 1.0])), M @ shift(0, 0, -0.018), tone=0.6, soft=True)
-    belt = lambda q, y: [(q * 0.235 * math.sin(a), y, -0.026 - q * 0.190 * math.cos(a)) for a in np.linspace(-0.85, 0.85, 11)]      # noqa: E731
+    belt = lambda q, y: [(q * k_ * 0.235 * math.sin(a), y, -0.026 - q * k_ * 0.190 * math.cos(a)) for a in np.linspace(-1.35, 1.35, 15) for k_ in [1 - 0.13 * (abs(a) / 1.35) ** 5]]      # noqa: E731
     room.add('customs-coat', loft([belt(1.0, 0.880) + belt(0.95, 0.880)[::-1], belt(1.02, 0.886) + belt(0.95, 0.886)[::-1], belt(1.02, 0.924) + belt(0.95, 0.924)[::-1], belt(1.0, 0.930) + belt(0.95, 0.930)[::-1]]), M, tone=0.95)
     room.add('gilt', [upright(lathe([(0.0125, 0), (0.0105, 0.004), (0, 0.006)], 14)).xf(rot('y', 180 - s * 38)).xf(shift(s * 0.147, 0.905, -0.177)) for s in (-1, 1)], M)
     room.add('gilt', [upright(lathe([(0.0115, 0), (0.0100, 0.004), (0, 0.006)], 14)).xf(shift(0.0, 1.10 - 0.075 * j, 0.158 + 0.004 * j)) for j in range(4)], M)

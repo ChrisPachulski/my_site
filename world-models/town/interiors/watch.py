@@ -105,6 +105,8 @@ def town_map():
     r = rng('trees')
     for kind, spots in layout.TREES.items():
         for x, z in spots:
+            if math.hypot(x - 42, z - 100) < 12:                     # the compass is painted there
+                continue
             if kind == 'cypress':
                 g = lathe([(0.0, 0.0), (0.0125, 0.012), (0.0145, 0.045), (0.009, 0.095), (0, 0.125)], 7)
             else:
@@ -151,10 +153,10 @@ def town_map():
         u = max(-0.98, min(0.98, (-1.06, -0.40, 0.30, 0.98)[k]))
         T = MAP @ shift(u, 0.836, 0.1375) @ rot('x', -72.1)
         room.add(BRASS, block(-0.205, 0.205, -0.066, 0.066, 0.0, 0.006, bevel=0.002), T, tone=0.5, dice=0.15)
-        room.add('watch-ink', block(-0.196, 0.196, -0.057, 0.057, 0.0062, 0.0066, bevel=0), T, dice=0.12)
+        room.add('watch-ink', block(-0.196, 0.196, -0.057, 0.057, 0.0058, 0.0080, bevel=0), T, dice=0.2, soft=True)
         for s in (-1, 1):
-            room.add('ironworn', rivet(0.0045), T @ shift(s * 0.187, 0, 0.0066))
-        plates += ways(T @ shift(0, 0, 0.0075))
+            room.add('ironworn', rivet(0.0045), T @ shift(s * 0.187, 0, 0.0080))
+        plates += ways(T @ shift(0, 0, 0.0092))
     room.spot('plates', plates)
 
 

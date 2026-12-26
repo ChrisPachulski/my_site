@@ -41,7 +41,7 @@ const painted = (day) => shell(day, PLAN, {
 // The three: the lantern over the desk; the sun down the shaft, or after hours the small lamps; the door and the slit.
 const LANTERN = [-5.76, 2.31, 152.0];
 const look = (day) => ({
-  tint: [[day ? '#ffcb90' : '#ffd08c', 1], [day ? '#ffdba6' : '#ffb872', 1], [day ? '#e2e4e4' : '#7f8cf0', 1]], gain: day ? [2.9, 2.35, 1.9] : [2.9, 2.5, 1.8], leaf: day ? 0.32 : 0.30, deeper: day ? 0.80 : 0.55, pictures: painted(day),
+  tint: [[day ? '#ffcb90' : '#ffd08c', 1], [day ? '#ffdba6' : '#ffb872', 1], [day ? '#e2e4e4' : '#7f8cf0', 1]], gain: day ? [2.55, 2.10, 1.75] : [2.9, 2.5, 1.8], leaf: day ? 0.32 : 0.30, deeper: day ? 0.42 : 0.45, pictures: painted(day),
   sources: [{ at: LANTERN, size: 0.14, tint: [day ? '#e4f0a8' : '#d8e890', 1] }, { at: day ? [-5.76, 4.9, 152.0] : [-8.2, 1.0, 152.8], size: day ? 0.6 : 0.2, tint: [day ? '#fff1d8' : '#ffb872', 1] }, { at: [-3.2, 1.3, 151.07], size: 0.8, tint: [day ? '#cfdff2' : '#7f8cf0', 1] }],
   ambient: day ? ['#b8a585', 0.13] : ['#5c5a88', 0.10], fire: [...LANTERN, 0], outside: day ? ['#c4d6e4', 0.9] : ['#1d2358', 0.8], louvre: [-5.76, 5.2, 152.0, day ? 2.0 : 0.35], lid: 3.7, trodden: [-4.6, 151.6], dado: ['#74302a', 1], band: ['#2a1a16', 1], tub: [-5.9, 152.0], extra: ['#7dffb4'], shown: 1,
 });
@@ -102,9 +102,9 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     const X = (x) => W * (0.5 + x / 1.68);
     const Y = (y) => H * (0.5 - (y - 1.555) / 1.11);
     g.textAlign = 'left'; g.fillStyle = '#f0d9a4'; face(g, H * 0.072, STRONG); g.fillText('A month on half the letter', X(-0.76), Y(1.985));
-    g.textAlign = 'center'; g.fillStyle = '#d8b884'; face(g, H * 0.036, SLANT); ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((d, i) => g.fillText(d, X(-0.66 + 0.22 * i), Y(1.905)));
-    for (let k = 0; k < DAYS; k += 1) { const n = k + 4; const [x, y] = [-0.66 + 0.22 * (n % 7), 1.835 - 0.150 * Math.floor(n / 7)]; const strong = k === 0 || k === 22 || k === DAYS - 1; g.textAlign = 'left'; g.fillStyle = strong ? '#ffe2a0' : '#cfae7e'; face(g, H * 0.036, strong ? STRONG : {}); g.fillText(String(k < 20 ? 11 + k : k - 19), X(x + 0.042), Y(y + 0.028)); }
-    g.textAlign = 'left'; g.fillStyle = '#ffe2a0'; face(g, H * 0.038, SLANT); g.textAlign = 'right'; g.fillText('rejected, September 11:', X(0.165), Y(1.857)); g.textAlign = 'left'; g.fillText('uneasy', X(0.482), Y(1.322));
+    g.textAlign = 'center'; g.fillStyle = '#d8b884'; face(g, H * 0.036, SLANT); ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((d, i) => g.fillText(d, X(-0.66 + 0.22 * i), Y(1.917)));
+    for (let k = 0; k < DAYS; k += 1) { const n = k + 4; const [x, y] = [-0.66 + 0.22 * (n % 7), 1.835 - 0.150 * Math.floor(n / 7)]; const strong = k === 0 || k === 22 || k === DAYS - 1; g.textAlign = 'left'; g.fillStyle = strong ? '#ffe2a0' : '#cfae7e'; face(g, H * 0.036, strong ? STRONG : {}); g.fillText(String(k < 20 ? 11 + k : k - 19), X(x + 0.050), Y(y + 0.030)); }
+    g.textAlign = 'left'; g.fillStyle = '#ffe2a0'; face(g, H * 0.038, SLANT); g.textAlign = 'right'; g.fillText('rejected, September 11:', X(0.165), Y(1.859)); g.textAlign = 'left'; g.fillText('uneasy', X(0.482), Y(1.322));
     g.fillStyle = whole ? '#9ff0bd' : '#d8b884'; const t = whole ? '32 days from rejection to understanding it' : 'October 13: the whole message, read'; fit(g, t, H * 0.050, W * 0.60, STRONG); g.fillText(t, X(-0.28), Y(1.112));
   });
   slate('hatch', 0.44, 0.070, 1500, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = day ? '#3a2a1c' : '#f2dcaa'; fit(g, 'To App Review', H * 0.74, W * 0.92, STRONG); g.fillText('To App Review', W / 2, H * 0.74); });
