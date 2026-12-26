@@ -444,7 +444,12 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   irradiance *= 1.0 + 0.75 * (1.0 - vlWall) * smoothstep(5.5, 8.5, vVlPos.y);      ${'' /* the roofs lie open to the whole sky */}
   float vlHighUp = smoothstep(3.6, 5.2, vVlPos.y);                      ${'' /* the upper storeys stand out of the lanterns' reach, in the open: the moon has one side of them and the sky the other */}
   irradiance *= mix(vec3(1.0), mix(vec3(0.44, 0.52, 0.72) * (0.70 + 0.30 * smoothstep(-0.3, 2.4, vVlPos.y)) * mix(0.55, 1.0, smoothstep(0.25, 0.80, vlOpen)), vec3(0.86, 0.97, 1.20) * mix(0.42, 1.0, smoothstep(0.12, 0.50, vlOpen)) * (abs(vVlPos.x) < 34.0 ? mix(0.50, 1.0, smoothstep(0.0, 2.0, 7.7 - vVlPos.y + 0.7 * (vlDrift - 0.5))) : 1.0) * (0.72 + 0.56 * vlDrift), vlHighUp), vlWall);      ${'' /* and dims slowly up to the eaves, into the corners and in clouds of its own */}
-  if (vVlPos.z > 31.4 && vVlPos.z < 100.0 && abs(vVlPos.x) < 46.0) {
+  #ifdef VL_CUT
+  const float vlFrom = 14.0;                                         ${'' /* the beds by the porch with them */}
+  #else
+  const float vlFrom = 31.4;
+  #endif
+  if (vVlPos.z > vlFrom && vVlPos.z < 100.0 && abs(vVlPos.x) < 46.0) {
     #ifdef VL_CUT
     irradiance += vec3(0.12, 0.23, 0.30) * (0.30 + 0.70 * smoothstep(-0.4, 1.0, vlN.y)) * mix(0.30, 1.0, smoothstep(0.05, 0.6, vlOpen));      ${'' /* the square's trees have some of the aurora on them: one behind another was a black hole between two lanterns */}
     #else
