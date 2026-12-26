@@ -355,6 +355,31 @@ export const INTERIORS = [
       { id: 'bakery-hatch', at: [27.3, 72.4], half: [0.2, 0.55], y: [0.95, 2.0], reach: 4.5, off: 1.5, sign: { top: 2.66 }, verb: 'open', work: { day: 'Open the hatch to the street: nobody else may', night: 'Open the hatch to the street: nobody else may' }, post: 'improve-while-i-sleep' },
     ],
   },
+  {
+    // The street's other tenement, behind the door in its third bay: four doors on a long step at the end of a stair hall, a rope beside each. Upstairs is shut off by a wicket.
+    id: 'bellhall', name: 'The stair hall', project: null, near: NEAR, district: 'south', floor: 0.4,
+    door: { front: -4.3, inner: -4.8, mid: 126.625, w: 1.5, h: 2.3, spring: 2.3, square: true, out: [1, 0], open: 7 },
+    room: { x: [-12.4, -4.82], z: [124.53, 128.72], top: 3.86 },
+    box: { x: [-18.3, -4.3], z: [121, 136] },
+    windows: [],
+    solids: [
+      { id: 'leaf-north', at: [-4.92, 125.495], half: [0.13, 0.42] },
+      { id: 'leaf-south', at: [-4.92, 127.755], half: [0.13, 0.42] },
+      { id: 'step', at: [-12.08, 126.625], half: [0.33, 2.1] },
+      { id: 'desk', at: [-6.7, 128.45], half: [0.72, 0.28] },
+      { id: 'names', at: [-8.92, 128.62], half: [0.87, 0.1] },
+      { id: 'boots', at: [-10.82, 128.53], half: [0.63, 0.2] },
+      { id: 'cutter', at: [-6.9, 124.78], half: [0.97, 0.26] },
+      { id: 'hooks', at: [-8.7, 124.62], half: [0.66, 0.1] },
+    ],
+    things: [
+      ...['one', 'two', 'three', 'four'].map((n, k) => ({ id: 'bellhall-' + n, at: [-12.0, 128.17 - 1.03 * k], half: [0.2, 0.47], y: [0.9, 2.15], reach: 5, off: 1.6, sign: { top: 1.0 }, verb: 'ring', work: { day: 'Ring the ' + ['first', 'second', 'third', 'fourth'][k] + ' bell', night: 'Ring the ' + ['first', 'second', 'third', 'fourth'][k] + ' bell' } })),
+      { id: 'bellhall-names', at: [-8.92, 128.62], half: [0.8, 0.12], y: [0.95, 2.45], reach: 4.5, off: 1.6, sign: { top: 2.78 }, verb: 'deal', work: { day: 'Take the four names down', night: 'Take the four names down' } },
+      { id: 'bellhall-hooks', at: [-8.7, 124.62], half: [0.6, 0.12], y: [0.95, 2.45], reach: 4.5, off: 1.5, sign: { top: 2.78 }, verb: 'hang', work: { day: 'Hang the ring on the next hook', night: 'Hang the ring on the next hook' } },
+      { id: 'bellhall-cutter', at: [-6.9, 124.74], half: [0.9, 0.2], y: [0.85, 2.3], reach: 4.5, off: 1.5, sign: { top: 2.72 }, verb: 'cut', work: { day: 'Cut at ten seconds and at twenty', night: 'Cut at ten seconds and at twenty' } },
+      { id: 'bellhall-book', at: [-6.7, 128.46], half: [0.4, 0.24], y: [0.85, 1.25], reach: 4.5, off: 1.4, sign: { top: 1.5 }, verb: 'turn', work: { day: 'Turn a leaf of the porter\'s book', night: 'Turn a leaf of the porter\'s book' }, post: 'four-terminals-four-sounds' },
+    ],
+  },
 ];
 
 // The ground of one: its floor and the way in, as one outline. It reaches LAP out of the front, over the town's own ground, so nobody is

@@ -23,6 +23,7 @@ const ROOMS = {
   bakery: () => import('./bakery.js'),
   tenement: () => import('./tenement.js'),
   gatehouse: () => import('./gatehouse.js'),
+  bellhall: () => import('./bellhall.js'),
 };
 
 async function bytesOf(path) {

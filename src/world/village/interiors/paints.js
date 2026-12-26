@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, bakeryfloor: 50, bakerywall: 51, bakeryvault: 52, bakerycrust: 53, bakerylava: 54, bakeryflour: 55, bakerysack: 56, bakerytile: 57, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67, gatehouseWall: 70, gatehouseFloor: 71, gatehouseVault: 72, gatehouseVista: 73, gatehouseLamp: 74, gatehousePane: 75, gatehouseShade: 76, gatehouseCloth: 77 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, bakeryfloor: 50, bakerywall: 51, bakeryvault: 52, bakerycrust: 53, bakerylava: 54, bakeryflour: 55, bakerysack: 56, bakerytile: 57, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67, gatehouseWall: 70, gatehouseFloor: 71, gatehouseVault: 72, gatehouseVista: 73, gatehouseLamp: 74, gatehousePane: 75, gatehouseShade: 76, gatehouseCloth: 77, bellhallwall: 100, bellhallfloor: 101, bellhallpaint: 102, bellhallvoice: 103, bellhallsky: 104, bellhallbell: 105, bellhallwood: 106, bellhallfur: 107 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -143,4 +143,21 @@ export const PAINTS = {
   'bakery-skin': ['#a8693f', '#8a5a48', 0.60, 'plain'],
   'bakery-fur': ['#8d7355', '#7d6c66', 0.80, 'plain'],
   'bakery-salamander': ['#ff7a24', '#ff6a1c', 0.40, 'plain', { lit: 0.85 }],
+  // The stair hall of the west tenement (bellhall.js draws its kinds): painted walls, a floor of tesserae with rings going out from four doors, doors all alike, and
+  // what has a session's own colour: a bell's band, a rope's wool, a name's enamel.
+  bellhallwall: ['#d8a648', '#3b2a52', 0.74, 'bellhallwall'],
+  bellhallfloor: ['#d9cdb6', '#8f86a4', 0.36, 'bellhallfloor'],
+  bellhalldoor: ['#46606e', '#2f3f66', 0.40, 'bellhallpaint'],
+  bellhallblack: ['#262322', '#1d1a26', 0.36, 'bellhallpaint'],
+  bellhallvoice: ['#ffffff', '#ffffff', 0.18, 'bellhallvoice'],
+  bellhallwool: ['#ffffff', '#ffffff', 0.92, 'bellhallvoice'],
+  bellhallsky: ['#a9cdea', '#20285e', 1, 'bellhallsky'],
+  bellhallbell: ['#b98544', '#c08a4a', 0.27, 'bellhallbell', { metal: 0.92 }],
+  bellhallash: ['#a87c4c', '#7d5a46', 0.44, 'bellhallwood'],
+  bellhallchestnut: ['#6b3f22', '#54302a', 0.36, 'bellhallwood'],
+  bellhallbrass: ['#cda254', '#cc9a52', 0.30, 'polished', { metal: 0.82 }],
+  bellhallenamel: ['#efe6d0', '#dccdb4', 0.22, 'plain'],
+  bellhallfur: ['#b06a34', '#6a6480', 0.86, 'bellhallfur'],
+  bellhallfelt: ['#5a4a3a', '#443c58', 0.96, 'weave'],
+  bellhallamber: ['#e8a040', '#ffae50', 0.10, 'glass', { lit: 1.0 }],
 };

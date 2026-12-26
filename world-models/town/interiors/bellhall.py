@@ -1,0 +1,652 @@
+# The west tenement's inside (rooms.py 'bellhall'), behind the door in the third bay of its front: a stair hall with four doors that nobody can tell apart. Over them
+# four bells hang from one beam, a rope down from each; over each door is a plate with what it is called, and on the door a slate that keeps the shape of its last ring.
+# Along the south wall are the porter's desk and his rack of names; along the north the bench where a ring is cut out of a longer one, the five hooks, and the stair,
+# shut off by its wicket. Over the middle the hall is open to a gallery and a skylight. By Office hours the walls are yellow over black; after hours aubergine.
+#
+#   blender --background --python bellhall.py -- day|night FOLDER        (scripts/build-interior.mjs runs it)
+#
+# Every place in it is in the site's frame, metres, y from the room's own floor (rooms.py floor); src/world/village/interiors/plan.js has the same stands as solids.
+# The door is to the east: X1 is the front, X0 the wall of the four doors. What there is four of is made once, where the second door is, and bellhall.js sets out the
+# rest: they are alike to the last nail. The site also writes what is written, and draws what is said by light.
+import math
+import os
+import sys
+
+import numpy as np
+
+sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))]
+import parts                                                  # noqa: E402
+import sculpt as S                                            # noqa: E402
+import tkit                                                   # noqa: E402
+from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, place, prism, rot, run_moulding, shift, tube, turn      # noqa: E402
+from interiors.room import Room                               # noqa: E402
+from interiors.rooms import ROOMS                             # noqa: E402
+from interiors.shapes import coiled, lamp, ring, sheet, strip      # noqa: E402
+from interiors.things import turned                           # noqa: E402
+
+MODE, FOLDER = sys.argv[sys.argv.index('--') + 1:][:2]
+DAY = MODE == 'day'
+PLAN = ROOMS['bellhall']
+X0, X1, Z0, Z1 = PLAN['room']
+DOOR = PLAN['door']
+MID = DOOR['mid']
+CEIL = 3.66                                                    # the boards over the hall
+WELL = (-9.55, -6.75, 1.12)                                    # the opening to the gallery: from, to, and half as wide
+LOFT = 6.35                                                    # the gallery's own ceiling
+U = (-1.545, -0.515, 0.515, 1.545)                             # the four doors, to the right of the middle as one faces them
+STEP = 0.16
+HATCH = (0.30, 1.47, 1.77)                                     # how wide, from, to
+SUN = (0.36, 0.92, -0.06)
+SKY, LAMP, STREET = 0, 1, 2                                    # the light map's three
+LIT = []                                                       # where the site draws each small flame
+ASH, NUT, BRASS = 'bellhallash', 'bellhallchestnut', 'bellhallbrass'
+room = Room('bellhall', MODE)
+
+
+def at(x, y, z, yaw=0.0, scale=1.0):
+    return place(x, y, z, yaw, scale)
+
+
+END = at(X0, 0, MID, 90)                                       # the wall of the doors: x to the right as one faces it, z out of it
+
+
+def rng(name):
+    return tkit.rng(('bellhall', name))
+
+
+def spot(M, x=0.0, y=0.0, z=0.0):
+    return tuple(float(v) for v in (M @ np.array([x, y, z, 1.0]))[:3])
+
+
+def frame(M, x=0.0, y=0.0, z=0.0):
+    """A flat piece's middle, and its ways right and up."""
+    return (*spot(M, x, y, z), *[float(v) for v in M[:3, 0]], *[float(v) for v in M[:3, 1]])
+
+
+def put_in(M, **own):
+    return lambda mat, g, T=np.eye(4), **k: room.add(mat, g, M @ T, **{**own, **k})
+
+
+def level(k):
+    return 0.45 * ((k * 0.618) % 1)
+
+
+def upright(k):
+    """A tone for wood that stands."""
+    return 0.55 + 0.45 * ((k * 0.618) % 1)
+
+
+def facing(g):
+    """Turned about y as made; about z, looking out of a wall."""
+    return geo(turn(g, 'x', 90))
+
+
+def bars(w, h, y0, thick, out, back=0.0, bevel=0.005):
+    """A frame of four round w by h, its foot at y0: the two that lie, the two that stand."""
+    return (join(block(-w / 2 - thick, w / 2 + thick, y0 - thick, y0, back, out, bevel=bevel), block(-w / 2 - thick, w / 2 + thick, y0 + h, y0 + h + thick, back, out, bevel=bevel)),
+            join(block(-w / 2 - thick, -w / 2, y0, y0 + h, back, out, bevel=bevel), block(w / 2, w / 2 + thick, y0, y0 + h, back, out, bevel=bevel)))
+
+
+def framed(put, mat, w, h, y0, thick, out, back=0.0, T=np.eye(4), k=0, **more):
+    lie, stand = bars(w, h, y0, thick, out, back)
+    put(mat, lie, T, grain='x', tone=level(k), dice=0.35, **more)
+    put(mat, stand, T, grain='y', tone=upright(k + 1), dice=0.35, **more)
+
+
+def raised(x0, x1, y0, y1, z, up=0.012, edge=0.030):
+    """A door's panel: a field that stands up from a sloped edge."""
+    mx, my, hw, hh = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+    return loft([[(mx + sx * (hw - t), my + sy * (hh - t), z + d) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for t, d in ((0.0, 0.0), (0.006, 0.004), (0.010, 0.001), (edge, up - 0.002), (edge + 0.002, up))])
+
+
+def stud(r=0.0075, up=0.005, n=10):
+    return facing(lathe([(r, 0), (r * 0.86, up * 0.55), (r * 0.45, up * 0.92), (0, up)], n))
+
+
+def leg(put, x, z, h, r=0.036, mat=NUT):
+    put(mat, turned(h, r, 18), shift(x, 0, z), grain='y', tone=upright(x * 7 + z * 3))
+
+
+# -- the fabric
+
+def fabric():
+    x0, x1, half = WELL
+    room.add('bellhallfloor', block(X0, X1 + 0.02, -0.05, 0.0, Z0, Z1, bevel=0), mapped=True, only=[(0, 1, 0)])
+    room.add('bellhallwall', parts.wall(Z1 - Z0, 0.0, CEIL, 0.06, [{'u': MID - Z0, 'w': DOOR['w'], 'y0': 0.0, 'y1': DOOR['spring']}]), at(X1, 0, Z0, 270), mapped=True, only=[(-1, 0, 0)])
+    room.add('bellhallwall', parts.wall(Z1 - Z0, 0.0, CEIL, 0.06, [{'u': Z1 - MID + u, 'w': HATCH[0], 'y0': HATCH[1], 'y1': HATCH[2]} for u in U]), at(X0, 0, Z1, 90), mapped=True, only=[(1, 0, 0)])
+    room.add('bellhallwall', parts.wall(X1 - X0, 0.0, CEIL, 0.06, [{'u': STAIR - X0, 'w': 1.30, 'y0': 0.0, 'y1': 1.75, 'arch': True}]), at(X0, 0, Z0, 0), mapped=True, only=[(0, 0, 1)])
+    room.add('bellhallwall', block(X0, X1, 0, CEIL, Z1, Z1 + 0.1, bevel=0), mapped=True, only=[(0, 0, -1)])
+    for a, b, c, d in ((X0, x0, Z0, Z1), (x1, X1, Z0, Z1), (x0, x1, Z0, MID - half), (x0, x1, MID + half, Z1)):
+        room.add('boards', block(a, b, CEIL, CEIL + 0.03, c, d, bevel=0), grain='x', mapped=True, only=[(0, -1, 0)])
+    # Beams from side to side where there is no opening, their ends on brackets; a deep rim round the opening.
+    wood = 'oak' if DAY else 'oakdark'
+    for x in (-5.72, -10.42, -11.32):
+        room.add(wood, block(x - 0.085, x + 0.085, CEIL - 0.19, CEIL, Z0, Z1, bevel=0.013), grain='z', dice=1.0)
+        for s, z in ((1, Z0), (-1, Z1)):
+            knee = [(0.0, 0.0), (0.34, 0.0), (0.325, -0.045), (0.24, -0.08), (0.19, -0.145), (0.165, -0.21), (0.085, -0.25), (0.065, -0.34), (0.0, -0.37)]
+            room.add(wood, prism([(s * u, v) for u, v in knee], -0.050, 0.050, 'x', bevel=0.007), shift(x, CEIL - 0.19, z), grain='z')
+    for a, b, c, d, g in ((x0 - 0.11, x0, MID - half - 0.11, MID + half + 0.11, 'z'), (x1, x1 + 0.11, MID - half - 0.11, MID + half + 0.11, 'z'), (x0, x1, MID - half - 0.11, MID - half, 'x'), (x0, x1, MID + half, MID + half + 0.11, 'x')):
+        room.add(wood, block(a, b, CEIL - 0.15, CEIL + 0.26, c, d, bevel=0.012), grain=g, dice=0.7)
+    for y in (CEIL - 0.11, CEIL + 0.20):
+        room.add('gilt', [block(x0 - 0.001, x0 + 0.005, y, y + 0.014, MID - half, MID + half, bevel=0), block(x1 - 0.005, x1 + 0.001, y, y + 0.014, MID - half, MID + half, bevel=0), block(x0, x1, y, y + 0.014, MID - half - 0.001, MID - half + 0.005, bevel=0), block(x0, x1, y, y + 0.014, MID + half - 0.005, MID + half + 0.001, bevel=0)])
+    # The gallery: its balustrade, its walls with two doors more, its skylight.
+    foot, rail = CEIL + 0.26, CEIL + 1.10
+    post = lathe([(0.017, 0.0), (0.022, 0.02), (0.012, 0.05), (0.024, 0.20), (0.027, 0.27), (0.012, 0.40), (0.010, 0.54), (0.021, 0.60), (0.013, 0.64), (0.020, 0.74)], 9)
+    line = [(x0 - 0.055, z) for z in np.linspace(MID - half, MID + half, 11)] + [(x1 + 0.055, z) for z in np.linspace(MID - half, MID + half, 11)] + [(x, z) for x in np.linspace(x0, x1, 13)[1:-1] for z in (MID - half - 0.055, MID + half + 0.055)]
+    for x, z in line:
+        room.add(NUT, geo(post.copy()), shift(x, foot + 0.02, z), tone=0.8)
+    for a, b, c, d, g in ((x0 - 0.10, x0 - 0.01, MID - half - 0.10, MID + half + 0.10, 'z'), (x1 + 0.01, x1 + 0.10, MID - half - 0.10, MID + half + 0.10, 'z'), (x0, x1, MID - half - 0.10, MID - half - 0.01, 'x'), (x0, x1, MID + half + 0.01, MID + half + 0.10, 'x')):
+        room.add(NUT, block(a, b, rail - 0.075, rail - 0.02, c, d, bevel=0.012), grain=g, dice=0.8, tone=0.2)
+    X2, X3, Z2, Z3 = x0 - 0.62, x1 + 0.55, MID - 1.78, MID + 1.78
+    for box, way in (((X2 - 0.05, X2, CEIL + 0.2, LOFT, Z2, Z3), (1, 0, 0)), ((X3, X3 + 0.05, CEIL + 0.2, LOFT, Z2, Z3), (-1, 0, 0)), ((X2, X3, CEIL + 0.2, LOFT, Z2 - 0.05, Z2), (0, 0, 1)), ((X2, X3, CEIL + 0.2, LOFT, Z3, Z3 + 0.05), (0, 0, -1))):
+        room.add('bellhallwall', block(*box, bevel=0), mapped=True, only=[way])
+    for k, u in enumerate((-0.86, 0.86)):
+        D = at(X2, CEIL + 0.26, MID, 90) @ shift(u, 0, 0)
+        room.add('pavon', [block(-0.46, -0.36, 0, 2.02, 0, 0.05, bevel=0.008), block(0.36, 0.46, 0, 2.02, 0, 0.05, bevel=0.008), block(-0.50, 0.50, 2.02, 2.16, 0, 0.07, bevel=0.010)], D)
+        room.add('bellhalldoor', block(-0.36, 0.36, 0, 2.02, 0, 0.018, bevel=0), D, grain='y', dice=0.5)
+        room.add('bellhalldoor', [raised(-0.27, 0.27, 1.40, 1.92, 0.019), raised(-0.27, 0.27, 0.80, 1.28, 0.019)], D)
+    a, b, h = x0 + 0.20, x1 - 0.20, 0.86
+    for box in ((X2, a, Z2, Z3), (b, X3, Z2, Z3), (a, b, Z2, MID - h), (a, b, MID + h, Z3)):
+        room.add('limewash', block(box[0], box[1], LOFT, LOFT + 0.03, box[2], box[3], bevel=0), mapped=True, only=[(0, -1, 0)])
+    room.add('limewash', [block(a - 0.02, a, LOFT, LOFT + 0.42, MID - h, MID + h, bevel=0), block(b, b + 0.02, LOFT, LOFT + 0.42, MID - h, MID + h, bevel=0), block(a, b, LOFT, LOFT + 0.42, MID - h - 0.02, MID - h, bevel=0), block(a, b, LOFT, LOFT + 0.42, MID + h, MID + h + 0.02, bevel=0)], dice=0.4)
+    room.add('iron', [block(x - 0.012, x + 0.012, LOFT + 0.33, LOFT + 0.37, MID - h, MID + h, bevel=0.003) for x in np.linspace(a, b, 6)[1:-1]] + [block(a, b, LOFT + 0.335, LOFT + 0.365, z - 0.010, z + 0.010, bevel=0.003) for z in (MID - 0.29, MID + 0.29)])
+    room.add('bellhallsky', block(a, b, LOFT + 0.41, LOFT + 0.42, MID - h, MID + h, bevel=0), ghost=True, only=[(0, -1, 0)])
+    # Mouldings: skirting, cornice, the inner side of the way in.
+    walls = (((X0, Z0), (STAIR - 0.72, Z0), -1), ((STAIR + 0.72, Z0), (X1, Z0), -1), ((X0, Z1), (X1, Z1), 1), ((X1, Z0), (X1, MID - 0.88), -1), ((X1, MID + 0.88), (X1, Z1), -1))
+    for p, q, s in walls:
+        room.add('verde' if DAY else 'porphyry', geo(run_moulding([(0, 0), (0.026, 0), (0.026, 0.13), (0.014, 0.16), (0, 0.165)], p, q, s)), dice=0.8, grain='x')
+    for p, q, s in (((X0, Z0), (X1, Z0), -1), ((X0, Z1), (X1, Z1), 1), ((X0, Z0), (X0, Z1), 1), ((X1, Z0), (X1, Z1), -1)):
+        room.add('bellhallenamel' if DAY else NUT, geo(run_moulding([(0, 0), (0.014, 0), (0.020, 0.020), (0.046, 0.045), (0.066, 0.060), (0.070, 0.090), (0, 0.090)], p, q, s)).xf(shift(0, CEIL - 0.28, 0)), dice=1.0, grain='x', tone=0.3)
+    F = at(X1, 0, MID, 270)
+    w, h = DOOR['w'] / 2, DOOR['spring']
+    prof = [(0.0, 0.0), (0.0, 0.030), (0.028, 0.040), (0.070, 0.034), (0.092, 0.046), (0.108, 0.022), (0.108, 0.0)]
+    room.add('pavon', loft([[(-w - q, 0.0, z) for q, z in prof], [(-w - q, h + q, z) for q, z in prof], [(w + q, h + q, z) for q, z in prof], [(w + q, 0.0, z) for q, z in prof]]), F, dice=0.4)
+    room.outside = [(X1 + 1.2, 1.5, MID - 0.3), (X1 + 2.4, 1.6, MID + 0.4), (X1 + 0.4, 1.6, MID)]
+    # Light: what falls in by the skylight; what comes in by the door.
+    room.area(SKY, ((a + b) / 2, LOFT + 0.36, MID), ((a + b) / 2, 0, MID), b - a, 2 * h * 0.36, 520 if DAY else 105)
+    if DAY:
+        room.sun(SKY, SUN, 9.0, 1.2)
+        room.shade(block(X2 - 4, X2 - 0.1, LOFT + 0.5, LOFT + 0.6, Z2 - 4, Z3 + 4, bevel=0))
+        room.shade(block(b, X3 + 6, LOFT + 0.44, LOFT + 0.5, Z2 - 4, Z3 + 4, bevel=0))
+        room.shade(block(a - 6, b, LOFT + 0.44, LOFT + 0.5, MID + 0.86, Z3 + 4, bevel=0))
+        room.shade(block(a - 6, b, LOFT + 0.44, LOFT + 0.5, Z2 - 4, MID - 0.86, bevel=0))
+    room.area(STREET, (X1 + 0.45, 1.45, MID), (X1 - 3.4, 0.6, MID), 1.4, 2.1, 170 if DAY else 46)
+
+
+# -- what stands before the end wall
+
+STAIR = -10.15                                                 # the middle of the stair's arch
+
+
+def rise():
+    """The stair, away through its arch to the north, up to a light that is not seen. Its wicket is shut and latched: upstairs is for who lives there."""
+    M = at(STAIR, 0, Z0, 0)
+    put = put_in(M)
+    w = 0.65
+    line = [(-w, 0.0), (-w, 1.75), *[(w * math.cos(t), 1.75 + w * math.sin(t)) for t in np.linspace(math.pi, 0, 21)[1:-1]], (w, 1.75), (w, 0.0)]
+    put('limewash', strip([(x, y, 0.0) for x, y in line], [(x, y, -0.32) for x, y in line], (0, 1.2, -0.16)), dice=0.22)
+    prof = [(0.0, 0.0), (0.0, 0.028), (0.026, 0.040), (0.066, 0.034), (0.086, 0.046), (0.102, 0.020), (0.102, 0.0)]
+    rings = [[(-w - q, 0.0, z) for q, z in prof]] + [[((w + q) * math.cos(t), 1.75 + (w + q) * math.sin(t), z) for q, z in prof] for t in np.linspace(math.pi, 0, 25)] + [[(w + q, 0.0, z) for q, z in prof]]
+    put('pavon', loft(rings), dice=0.5)
+    put('pavon', prism([(-0.052, 0.0), (0.052, 0.0), (0.078, 0.175), (-0.078, 0.175)], 0.0, 0.072, 'z', 0.007), shift(0, 1.75 + w - 0.012, 0))
+    up, run, n = 0.18, 0.255, 12
+    put('limewash', sheet([(-0.32, 0.0), (-3.6, 0.0), (-3.6, 5.2), (-2.2, 5.2), (-0.9, 3.4), (-0.32, 2.62)], [], lambda u, v: [-w, v, u], (1, 0, 0)), dice=0.4)
+    put('limewash', sheet([(-0.32, 0.0), (-3.6, 0.0), (-3.6, 5.2), (-2.2, 5.2), (-0.9, 3.4), (-0.32, 2.62)], [], lambda u, v: [w, v, u], (-1, 0, 0)), dice=0.4)
+    put('limewash', strip([(-w, y, z) for z, y in ((-0.32, 2.40), (-0.33, 2.62), (-0.9, 3.4), (-2.2, 5.2), (-3.6, 5.2))], [(w, y, z) for z, y in ((-0.32, 2.40), (-0.33, 2.62), (-0.9, 3.4), (-2.2, 5.2), (-3.6, 5.2))], lambda m: (0, -1, 0.2)), dice=0.4)
+    put('limewash', block(-w, w, 0, 5.2, -3.62, -3.6, bevel=0), dice=0.4, only=[(0, 0, 1)])
+    for k in range(n):
+        z = -0.20 - run * k
+        X = np.linspace(-w, w, 9)
+        dip = [0.014 * math.exp(-((x - 0.05) / 0.26) ** 2) for x in X]
+        put('pavon', loft([[(x, up * (k + 1) - 0.034, z + 0.024), (x, up * (k + 1) - 0.008 - d, z + 0.026), (x, up * (k + 1) - d, z + 0.016), (x, up * (k + 1) - 0.4 * d, z - run + 0.01), (x, up * (k + 1) - 0.034, z - run + 0.01)] for x, d in zip(X, dip)]), tone=0.2 + 0.05 * (k % 4))
+        put('bellhallblack', block(-w, w, up * k - 0.01, up * (k + 1) - 0.034, z - 0.02, z, bevel=0), dice=0.25, only=[(0, 0, 1)])
+    x = 0.585                                                       # its rail
+    put(BRASS, tube([(x, 0.98 + q * up / run, -0.42 - q) for q in (0.0, 2.1, 2.9)], 0.014, 10))
+    put(BRASS, [tube([(w, 0.90 + q * up / run, -0.42 - q), (x, 0.90 + q * up / run, -0.42 - q), (x, 0.97 + q * up / run, -0.42 - q)], 0.007, 7) for q in (0.05, 0.85, 1.65)])
+    room.point(LAMP, spot(M, 0, 3.75, -2.75), 95 if DAY else 105, 0.10)
+    room.point(LAMP, spot(M, -0.30, 2.05, -0.62), 6 if DAY else 9, 0.05)
+    # A lamp in the reveal of it, on the visitor's left.
+    G = M @ shift(-w, 1.62, -0.16) @ rot('y', 90)
+    room.add(BRASS, [facing(lathe([(0.042, 0), (0.044, 0.006), (0.030, 0.012), (0, 0.016)], 20)), tube(S.curve([(0, 0.0, 0.010), (0, -0.045, 0.055), (0, -0.030, 0.105), (0, 0.010, 0.110)], 4), 0.0065, 7)], G)
+    room.add(BRASS, lathe([(0, 0.008), (0.012, 0.010), (0.034, 0.020), (0.040, 0.034), (0.035, 0.034), (0.028, 0.026), (0, 0.022)], 22), G @ shift(0, 0, 0.110))
+    LIT.extend(spot(G, 0, 0.026, 0.110))
+    # The wicket.
+    W = shift(0, 0, -0.075)
+    for s in (-1, 1):
+        put(NUT, [block(s * (w - 0.036) - 0.034, s * (w - 0.036) + 0.034, 0, 0.93, -0.034, 0.034, bevel=0.007)], W, tone=0.8)
+        put(BRASS, geo(ball(0.036, (s * (w - 0.036), 0.966, 0), 3)), W)
+    put(NUT, [block(-w + 0.075, w - 0.075, y - 0.032, y + 0.032, -0.017, 0.017, bevel=0.006) for y in (0.16, 0.70)], W, grain='x', tone=0.2)
+    for k in range(9):
+        x = -0.48 + 0.12 * k
+        put(NUT, [loft([[(x + a * r, y, b * 0.011) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, r in ((0.10, 0.022), (0.76, 0.022), (0.79, 0.029), (0.82, 0.024), (0.865, 0.002))])], W, tone=upright(k))
+    put(BRASS, [block(0.40, 0.585, 0.672, 0.700, 0.017, 0.027, bevel=0.003), block(0.545, 0.560, 0.645, 0.730, 0.014, 0.034, bevel=0.003), geo(ball(0.011, (0.415, 0.688, 0.036), 2)), *[facing(cylinder(0.0055, 0.006, (0, 0, 0), 10, 0)).xf(shift(x, 0.686, 0.028)) for x in (0.47, 0.52)]], W)
+
+
+def before():
+    """The long step under the four doors, and the beam over them."""
+    put = put_in(END)
+    half = (Z1 - Z0) / 2
+    X = np.linspace(-half, half, 41)
+    dip = [0.012 * sum(math.exp(-((x - u) / 0.20) ** 2) for u in U) for x in X]
+    put('pavon', loft([[(x, 0.0, 0.62), (x, STEP - 0.036, 0.62), (x, STEP - 0.030, 0.635), (x, STEP - 0.010 - d, 0.637), (x, STEP - d, 0.622), (x, STEP - 0.6 * d, 0.30), (x, STEP, 0.0)] for x, d in zip(X, dip)], caps=False), dice=0.4, tone=0.25)
+    y = 3.17
+    put('oak' if DAY else 'oakdark', block(-half, half, y - 0.11, y + 0.11, 0.45, 0.65, bevel=0.018), grain='x', dice=0.35)
+    put(BRASS, [block(x - 0.022, x + 0.022, y - 0.114, y + 0.114, 0.446, 0.654, bevel=0.003) for x in (-1.03, 0.0, 1.03)])
+    for x in (-1.03, 0.0, 1.03):
+        put(BRASS, [stud(0.011, 0.008, 12).xf(shift(x, y + s * 0.07, 0.654)) for s in (-1, 1)])
+    for s in (-1, 1):                                               # what carries it: a scrolled bracket on either side wall
+        put(NUT, prism([(0, 0), (s * -0.30, 0), (s * -0.29, -0.05), (s * -0.20, -0.09), (s * -0.15, -0.17), (s * -0.06, -0.22), (0, -0.33)], 0.47, 0.63, 'z', 0.008), shift(s * half, y - 0.11, 0), grain='x')
+    for u in U:                                                     # the bells' bearings
+        for s in (-1, 1):
+            put('iron', [prism([(-0.040, 0.0), (0.040, 0.0), (0.020, -0.090), (0.012, -0.118), (-0.012, -0.118), (-0.020, -0.090)], 0.55 + s * 0.055 - 0.006, 0.55 + s * 0.055 + 0.006, 'z', 0.002)], shift(u, y - 0.108, 0))
+    # Five lamps along its top, whose light goes up the wall and down over the doors.
+    for k, x in enumerate((-2.0 + 0.10, -1.03, 0.0, 1.03, 1.90)):
+        bronze, nose = lamp()
+        L = END @ place(x, y + 0.11, 0.55, 270 if k % 2 else 262, 0.92)
+        room.add('bronze', bronze, L)
+        LIT.extend(spot(L, nose[0], nose[1] - 0.050, nose[2]))
+        room.point(LAMP, spot(L, nose[0], nose[1] + 0.03, nose[2] - 0.0), 6 if DAY else 11, 0.02)
+    room.area(LAMP, spot(END, 0, y - 0.13, 0.80), spot(END, 0, 1.2, 0.0), 3.9, 0.10, 34 if DAY else 40)
+
+
+# -- one of each: a door, a bell, a rope, a hatch, a name, a lens
+
+def door():
+    """The second of the four doors, all of it in a mesh of its own: the site lays it four times."""
+    M = END @ shift(U[1], 0, 0)
+    room.pivot('door', spot(M))
+    put = put_in(M, to='door')
+    y0, y1, w = STEP + 0.012, 2.13, 0.37
+    for u in (U[0], U[2], U[3]):
+        room.shade(geo(block(-0.47, 0.47, STEP, 2.55, 0, 0.05, bevel=0)).xf(END @ shift(u, 0, 0)))
+    # The marble round it: a moulding up, over and down, a frieze for the name, a small cornice.
+    prof = [(0.0, 0.0), (0.0, 0.044), (0.010, 0.050), (0.050, 0.046), (0.056, 0.060), (0.078, 0.066), (0.090, 0.052), (0.090, 0.0)]
+    put('pavon', loft([[(-w - 0.012 - q, STEP + 0.14, z) for q, z in prof], [(-w - 0.012 - q, y1 + q, z) for q, z in prof], [(w + 0.012 + q, y1 + q, z) for q, z in prof], [(w + 0.012 + q, STEP + 0.14, z) for q, z in prof]]), dice=0.3, tone=0.3)
+    put('giallo', [block(s * (w + 0.057) - 0.053, s * (w + 0.057) + 0.053, STEP - 0.004, STEP + 0.142, 0, 0.074, bevel=0.007) for s in (-1, 1)], tone=0.4)
+    put('giallo', block(-0.472, 0.472, y1 + 0.092, y1 + 0.372, 0, 0.040, bevel=0.004), dice=0.16, tone=0.35)
+    corn = [(0.0, 0.0), (0.050, 0.0), (0.056, 0.014), (0.080, 0.030), (0.110, 0.040), (0.114, 0.066), (0.100, 0.072), (0.0, 0.078)]
+    put('pavon', loft([[(x, y1 + 0.372 + v, z * k) for z, v in corn] for x, k in ((-0.500, 0.93), (-0.493, 1.0), (0.493, 1.0), (0.500, 0.93))]), dice=0.3, tone=0.3)
+    # The leaf: stiles and rails, a raised panel below, a slate at the height of a hand, the hatch at the height of an eye.
+    hw, h0, h1 = HATCH[0] / 2, HATCH[1], HATCH[2]
+    paint = 'bellhalldoor'
+    put(paint, join(*[block(*sorted((s * w, s * 0.268)), y0, y1, 0.002, 0.036, bevel=0.004) for s in (-1, 1)]), grain='y', dice=0.3, tone=0.55)
+    put(paint, join(*[block(-0.268, 0.268, a, b, 0.002, 0.034, bevel=0.004) for a, b in ((y0, 0.335), (0.835, 0.925), (1.375, h0 - 0.012), (h1 + 0.012, 1.845), (2.03, y1))]), grain='x', dice=0.3, tone=0.25)
+    put(paint, join(*[block(*sorted((s * 0.268, s * (hw + 0.012))), h0 - 0.012, h1 + 0.012, 0.002, 0.034, bevel=0.003) for s in (-1, 1)]), grain='y', tone=0.62)
+    put(paint, [raised(-0.262, 0.262, 0.341, 0.829, 0.010, 0.016, 0.050), raised(-0.262, 0.262, 1.851, 2.024, 0.010, 0.014, 0.034)], grain='y', tone=0.7)
+    put('touch', block(-0.262, 0.262, 0.931, 1.369, 0.004, 0.016, bevel=0), dice=0.11, only=[(1, 0, 0)])
+    lie, stand = bars(0.500, 0.414, 0.943, 0.014, 0.030, 0.012, 0.003)
+    put(BRASS, [lie, stand])
+    put(BRASS, [stud(0.0052, 0.0035, 8).xf(shift(sx * 0.257, y, 0.030)) for sx in (-1, 1) for y in (0.936, 1.150, 1.364)])
+    room.spot('slate', frame(M, 0, 1.150, 0.0172))
+    lie, stand = bars(HATCH[0] - 0.004, h1 - h0 - 0.004, h0 + 0.002, 0.016, 0.043, 0.030, 0.003)
+    put(BRASS, [lie, stand])
+    # What is behind the hatch: a deep box, lit from its own room.
+    d = 0.25
+    put('limewash', [strip([(-hw, y, 0.004) for y in (h0, h1)], [(-hw, y, -d) for y in (h0, h1)], lambda m: (1, 0, 0)), strip([(hw, y, 0.004) for y in (h0, h1)], [(hw, y, -d) for y in (h0, h1)], lambda m: (-1, 0, 0)), strip([(x, h0, 0.004) for x in (-hw, hw)], [(x, h0, -d) for x in (-hw, hw)], lambda m: (0, 1, 0)), strip([(x, h1, 0.004) for x in (-hw, hw)], [(x, h1, -d) for x in (-hw, hw)], lambda m: (0, -1, 0))], dice=0.08)
+    put('soot', block(-hw, hw, h0, h1, -d - 0.01, -d, bevel=0), only=[(1, 0, 0)])
+    room.point(LAMP, spot(M, 0.05, h1 - 0.05, -0.16), 1.6, 0.03)
+    room.spot('tenant', frame(M, 0, (h0 + h1) / 2, -0.10))
+    # Ironwork: three hinges, a drop handle, studs along the rails, the plate a boot has shone.
+    for y in (0.27, 1.13, 1.94):
+        put('ironworn', [geo(cylinder(0.0085, 0.105, (-w - 0.004, y, 0.042), 14)), *[geo(ball(0.0105, (-w - 0.004, y + s * 0.056, 0.042), 1)) for s in (-1, 1)]])
+    H = shift(0.318, 0.880, 0.034)
+    put(BRASS, [facing(lathe([(0.026, 0), (0.028, 0.004), (0.020, 0.008), (0.010, 0.010), (0.0085, 0.024), (0, 0.027)], 22)), tube([(0.026 * math.sin(a), -0.024 + 0.026 * math.cos(a), 0.018 + 0.006 * math.cos(a)) for a in np.linspace(0, TAU, 23)], 0.0042, 7)], H)
+    put(BRASS, [prism([(-0.011, -0.030), (0.011, -0.030), (0.014, 0.0), (0.011, 0.030), (-0.011, 0.030), (-0.014, 0.0)], 0, 0.004, 'z', 0.001)], shift(0.318, 0.775, 0.036))
+    put('soot', [prism([(-0.0022, -0.012), (0.0022, -0.012), (0.0018, 0.0), (-0.0018, 0.0)], 0.0036, 0.0046, 'z', 0), facing(cylinder(0.0042, 0.001, (0, 0, 0), 10, 0)).xf(shift(0, 0.002, 0.0044))], shift(0.318, 0.775, 0.036))
+    put(BRASS, block(-0.262, 0.262, y0 + 0.014, 0.308, 0.034, 0.0365, bevel=0.0012), dice=0.12)
+    put(BRASS, [stud().xf(shift(x, y, 0.034 if abs(x) < 0.26 else 0.036)) for x in (-0.318, 0.318) for y in (0.335, 0.60, 1.375, 1.62, 1.845, 2.08) if not (x > 0 and y in (0.60,))])
+    # Where its name goes: a tray under, a clip at either end, and on the slate behind what it would be called without one.
+    ty = y1 + 0.232
+    put('touch', block(-0.318, 0.318, ty - 0.078, ty + 0.078, 0.040, 0.046, bevel=0), dice=0.12, only=[(1, 0, 0)])
+    lie, stand = bars(0.636, 0.156, ty - 0.078, 0.011, 0.066, 0.040, 0.003)
+    put(BRASS, [lie, stand])
+    room.spot('plate', frame(M, 0, ty, 0.0475))
+    room.spot('name', frame(M, 0, ty, 0.0540))
+    # A lamp that burns when it wants leave for something.
+    room.pivot('lens', spot(M, 0.405, ty, 0.040))
+    put(BRASS, facing(lathe([(0.038, 0), (0.041, 0.008), (0.036, 0.018), (0.030, 0.014)], 26)), shift(0.405, ty, 0.040))
+    room.add('bellhallvoice', facing(lathe([(0.031, 0.008), (0.026, 0.020), (0.015, 0.028), (0, 0.031)], 22)), M @ shift(0.405, ty, 0.040), to='lens', tone=0.9)
+
+
+AXIS = 2.965                                                   # the line a bell turns about
+
+
+def bell():
+    """The second bell, its stock and the arm its rope hangs from; its clapper; its hatch and its rope below."""
+    M = END @ shift(U[1], AXIS, 0.55)
+    room.pivot('bell', spot(M))
+    put = put_in(M, to='bell')
+    out = [(0, -0.045), (0.030, -0.045), (0.052, -0.052), (0.074, -0.068), (0.086, -0.092), (0.0905, -0.110), (0.0945, -0.113), (0.0935, -0.120), (0.0965, -0.150)]
+    low = [(0.1160, -0.250), (0.1215, -0.256), (0.1200, -0.264), (0.1330, -0.296), (0.1540, -0.326), (0.1740, -0.346), (0.1800, -0.354), (0.1780, -0.361), (0.1680, -0.362)]
+    put('bellhallbell', lathe(out, 40), tone=0.2)
+    put('bellhallbell', lathe(low, 40), tone=0.2)
+    band = [(0.0965, -0.150), (0.1000, -0.152), (0.1040, -0.186), (0.1110, -0.222), (0.1185, -0.247), (0.1160, -0.250)]
+    put('bellhallvoice', lathe(band, 40), tone=0.1)
+    put('bellhallvoice', lathe([(0.1680, -0.362), (0.1480, -0.336), (0.1230, -0.300), (0.1050, -0.240), (0.0880, -0.150), (0.060, -0.090), (0, -0.075)], 32), tone=0.1)
+    put(BRASS, [geo(ring(0.0972, 0.0032, 36, 5)).xf(shift(0, -0.150, 0)), geo(ring(0.1175, 0.0036, 36, 5)).xf(shift(0, -0.2495, 0))])
+    put('bellhallbell', [tube([(s * 0.030, -0.046, 0), (s * 0.036, -0.020, 0), (s * 0.018, 0.002, 0), (0, 0.004, 0)], 0.010, 8) for s in (-1, 1)], tone=0.3)
+    put(NUT, prism([(-0.150, -0.022), (-0.120, -0.030), (0.120, -0.030), (0.150, -0.022), (0.150, 0.010), (0.080, 0.036), (0.040, 0.058), (-0.040, 0.058), (-0.080, 0.036), (-0.150, 0.010)], -0.036, 0.036, 'z', 0.006), grain='x', tone=0.3)
+    put('ironworn', [block(x - 0.012, x + 0.012, -0.034, 0.046, -0.0395, 0.0395, bevel=0.002) for x in (-0.072, 0.072)] + [facing(cylinder(0.0095, 0.135, (0, 0, 0), 14)), *[facing(lathe([(0.016, -0.006), (0.016, 0.004), (0.010, 0.010), (0, 0.011)], 14)).xf(shift(0, 0, s * 0.066)) for s in (1,)]])
+    put('iron', [tube([(0.10, 0.018, 0), (0.24, 0.030, 0), (0.44, 0.0, 0)], [0.011, 0.0095, 0.0080], 9), geo(turn(ring(0.013, 0.0042, 14, 6), 'x', 90)).xf(shift(0.446, -0.004, 0))])
+    room.pivot('clapper', spot(M, 0, -0.085, 0))
+    C = put_in(M @ shift(0, -0.085, 0), to='clapper')
+    C('ironworn', tube([(0, 0, 0), (0, -0.20, 0)], [0.0075, 0.0095], 9))
+    C('bellhallvoice', lathe([(0, -0.330), (0.012, -0.329), (0.018, -0.318), (0.020, -0.300), (0.038, -0.286), (0.043, -0.264), (0.036, -0.242), (0.014, -0.226), (0.0085, -0.200)], 22), tone=0.1)
+    # Its rope: two strands laid round each other, wool where hands take it, a tail tied off.
+    R = END @ shift(U[1] + 0.446, 0, 0.55)
+    top, wool0, wool1, end = AXIS - 0.012, 1.52, 1.24, 1.05
+    room.pivot('rope', spot(R, 0, top, 0))
+    put = put_in(R, to='rope')
+    T = np.linspace(0, 1, 74)
+    for s in (0, math.pi):
+        put('rope', tube([(0.0052 * math.cos(s + 92 * t), top + (wool0 - top) * t, 0.0052 * math.sin(s + 92 * t)) for t in T], 0.0066, 5), tone=0.45, lit_at=(0.10, 0, 0))
+    wide = [(0.008, wool0 + 0.012), (0.0175, wool0), (0.0215, wool0 - 0.03), (0.0200, (wool0 + wool1) / 2), (0.0215, wool1 + 0.03), (0.0170, wool1), (0.008, wool1 - 0.012)]
+    put('bellhallwool', lathe([(0, wool1 - 0.012), *wide[::-1], (0, wool0 + 0.012)], 20), tone=0.1, lit_at=(0.10, 0, 0))
+    put('rope', [tube([(0, wool1 - 0.006, 0), (0.002, end + 0.05, 0.001)], 0.0088, 8), lathe([(0, end - 0.062), (0.017, end - 0.060), (0.012, end - 0.018), (0.010, end + 0.010), (0.0165, end + 0.026), (0.0165, end + 0.044), (0.0085, end + 0.058)], 14)], tone=0.4, lit_at=(0.10, 0, 0))
+    # And its hatch.
+    hw, h0, h1 = HATCH[0] / 2 - 0.004, HATCH[1] + 0.004, HATCH[2] - 0.004
+    D = END @ shift(U[1], 0, 0.034)
+    room.pivot('hatch', spot(D, -hw, (h0 + h1) / 2, 0))
+    put = put_in(D, to='hatch', lit_at=(0.03, 0, 0))
+    for k in range(3):
+        a = -hw + 2 * hw * k / 3
+        put('bellhalldoor', block(a + 0.001, a + 2 * hw / 3 - 0.001, h0, h1, -0.004, 0.012, bevel=0.003), tone=upright(k + 3))
+    for y in (h0 + 0.052, h1 - 0.052):
+        put('ironworn', [prism([(-hw, y - 0.013), (hw - 0.075, y - 0.008), (hw - 0.055, y - 0.016), (hw - 0.030, y), (hw - 0.055, y + 0.016), (hw - 0.075, y + 0.008), (-hw, y + 0.013)], 0.012, 0.0155, 'z', 0.0008), geo(cylinder(0.0062, 0.034, (-hw, y, 0.012), 10)), *[stud(0.0052, 0.004, 8).xf(shift(x, y, 0.0155)) for x in (-0.10, -0.02, 0.055)]])
+    put(BRASS, [facing(lathe([(0.012, 0), (0.0125, 0.003), (0.0055, 0.006), (0.0050, 0.012), (0.0105, 0.019), (0.0100, 0.025), (0, 0.028)], 16)).xf(shift(hw - 0.026, (h0 + h1) / 2, 0.012))])
+
+
+def names():
+    """A name's plate, made once; and the rack where those hang that nobody has."""
+    M = at(-8.92, 0, Z1, 180)
+    put = put_in(M)
+    W, y0, y1 = 0.80, 0.90, 2.42
+    put(NUT, block(-W, W, y0, y1, 0.004, 0.022, bevel=0), grain='x', dice=0.13, only=[(0, 0, -1)], tone=0.3)
+    framed(put, NUT, 2 * W, y1 - y0, y0, 0.055, 0.044, k=2)
+    put('gilt', [block(-W + 0.022, W - 0.022, y - 0.003, y + 0.003, 0.022, 0.0255, bevel=0) for y in (y0 + 0.022, y1 - 0.022)] + [block(s * (W - 0.022) - 0.003, s * (W - 0.022) + 0.003, y0 + 0.022, y1 - 0.022, 0.022, 0.0255, bevel=0) for s in (-1, 1)], lit_at=(0, 0, -0.02))
+    crest = [(-0.62, 0.0), (0.62, 0.0), (0.62, 0.045), (0.44, 0.075), (0.30, 0.085), (0.20, 0.125), (0.0, 0.150), (-0.20, 0.125), (-0.30, 0.085), (-0.44, 0.075), (-0.62, 0.045)]
+    put(NUT, prism(crest, 0.004, 0.036, 'z', 0.006), shift(0, y1 + 0.055, 0), grain='x', tone=0.2)
+    B = shift(0, y1 + 0.115, 0.036)
+    put(BRASS, [facing(lathe([(0.036, 0), (0.038, 0.004), (0.030, 0.010), (0.022, 0.012), (0.010, 0.020), (0, 0.022)], 24))], B)
+    room.spot('rackhead', frame(M, 0, 2.245, 0.0232))
+    room.spot('rackfoot', frame(M, 0, 0.995, 0.0232))
+    for k in range(8):
+        x, y = -0.375 + 0.75 * (k % 2), 2.005 - 0.225 * (k // 2)
+        put('touch', block(x - 0.318, x + 0.318, y - 0.078, y + 0.078, 0.022, 0.026, bevel=0), dice=0.16, only=[(0, 0, -1)], lit_at=(0, 0, -0.02))
+        put(BRASS, [block(x - 0.322, x + 0.322, y - 0.088, y - 0.076, 0.022, 0.050, bevel=0.003), block(x - 0.322, x + 0.322, y - 0.088, y - 0.066, 0.046, 0.050, bevel=0.0015), *[block(x + s * 0.316 - 0.007, x + s * 0.316 + 0.007, y - 0.076, y + 0.030, 0.022, 0.048, bevel=0.003) for s in (-1, 1)]])
+        room.spot('home%d' % k, frame(M, x, y, 0.0330))
+        room.spot('used%d' % k, frame(M, x, y, 0.0268))
+    x, y = -0.375, 2.005
+    room.pivot('name', spot(M, x, y, 0.0330))
+    N = put_in(M @ shift(x, y, 0.0330), to='name', lit_at=(0, 0, -0.03))
+    hw, hh, c = 0.298, 0.064, 0.016
+    shape = [(-hw, -hh + c), (-hw + c, -hh), (hw - c, -hh), (hw, -hh + c), (hw, hh - c), (hw - c, hh), (-hw + c, hh), (-hw, hh - c)]
+    N('bellhallvoice', prism(shape, -0.0045, 0.0045, 'z', 0.0016), tone=0.1)
+    N(BRASS, [stud(0.0065, 0.0045, 12).xf(shift(s * 0.281, 0, 0.0045)) for s in (-1, 1)])
+    # Over it a shade on two arms, with three wicks under it.
+    trough(M, 1.10, 2.80, 0.33, 12)
+
+
+def trough(M, w, y, out, watts):
+    put = put_in(M)
+    arc = [(0.052 * math.cos(a), 0.052 * math.sin(a)) for a in np.linspace(math.radians(-8), math.radians(188), 13)]
+    put(BRASS, loft([[(x, y + v, out + u) for u, v in arc] + [(x, y + 0.90 * v, out + 0.90 * u) for u, v in arc[::-1]] for x in (-w / 2, -w / 2 + 0.008, w / 2 - 0.008, w / 2)]), grain='x')
+    for x in (-0.36 * w, 0.36 * w):
+        put(BRASS, [tube(S.curve([(x, y - 0.10, 0.008), (x, y + 0.02, 0.06), (x, y + 0.085, out * 0.55), (x, y + 0.050, out)], 5), 0.0072, 8), facing(lathe([(0.030, 0), (0.031, 0.005), (0.022, 0.009), (0, 0.012)], 20)).xf(shift(x, y - 0.10, 0.0))])
+    room.area(LAMP, spot(M, 0, y - 0.01, out), spot(M, 0, y - 0.95, 0.03), w * 0.94, 0.06, watts * (0.52 if DAY else 0.72))
+
+
+def hooks():
+    """Five hooks down a board, each with what it is for; one ring, that hangs on whichever was last."""
+    M = at(-8.70, 0, Z0, 0)
+    put = put_in(M)
+    W, y0, y1 = 0.60, 0.90, 2.42
+    put('bellhallblack', block(-W, W, y0, y1, 0.004, 0.020, bevel=0), grain='x', dice=0.13, only=[(0, 0, 1)], tone=0.3)
+    framed(put, ASH, 2 * W, y1 - y0, y0, 0.050, 0.040, k=5)
+    room.spot('hookhead', frame(M, 0, 2.275, 0.0212))
+    for k in range(5):
+        y = 2.030 - 0.235 * k
+        put('gilt', block(-W + 0.03, W - 0.03, y - 0.118, y - 0.1155, 0.020, 0.0225, bevel=0), lit_at=(0, 0, 0.02))
+        H = shift(-0.475, y, 0.020)
+        put(BRASS, [prism([(-0.020, -0.052), (0.0, -0.062), (0.020, -0.052), (0.024, 0.0), (0.020, 0.052), (0.0, 0.062), (-0.020, 0.052), (-0.024, 0.0)], 0, 0.005, 'z', 0.0014), tube(S.curve([(0, 0.022, 0.004), (0, 0.020, 0.028), (0, -0.018, 0.040), (0, -0.030, 0.062), (0, -0.012, 0.080), (0, 0.010, 0.080)], 4), [0.0078] * 19 + [0.0072, 0.0068], 9), geo(ball(0.0112, (0, 0.016, 0.080), 2)), *[stud(0.0048, 0.003, 8).xf(shift(0, s * 0.044, 0.005)) for s in (-1, 1)]], H)
+        room.spot('hook%d' % k, frame(M, 0.115, y, 0.0212))
+        room.spot('hang%d' % k, spot(M @ H, 0, -0.012, 0.062))
+    room.pivot('ring', spot(M, -0.475, 2.018, 0.082))
+    R = put_in(M @ shift(-0.475, 2.018, 0.082), to='ring', lit_at=(0, 0, 0.04))
+    R('bellhallvoice', geo(turn(ring(0.036, 0.0058, 40, 9), 'x', 90)).xf(shift(0, -0.024, 0)), tone=0.1)
+    R('bellhallwool', [loft([[(sx * (0.004 + 0.016 * t) + a * 0.009, -0.060 - 0.105 * t + 0.004 * a * sx, 0.003 * math.sin(5 * t + sx) + b * 0.0014) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for t in np.linspace(0, 1, 7)]) for sx in (-1, 1)], tone=0.1)
+    R('bellhallwool', geo(ball(0.0125, (0, -0.060, 0), 2, (1.0, 0.8, 0.8))), tone=0.1)
+    trough(M, 0.86, 2.80, 0.33, 10)
+
+
+BENCH = -6.90
+
+
+def cutter():
+    """The bench where a ring is cut out of something longer: a comb of brass pins, each as high as the sound was loud, a rule of thirty seconds before it, and over it
+    two blades on a rail. The pins are the site's."""
+    M = at(BENCH, 0, Z0, 0)
+    put = put_in(M)
+    W, D, T = 0.95, 0.47, 0.88
+    put(ASH, block(-W, W, T - 0.040, T, 0.0, D, bevel=0.010), grain='x', dice=0.15, tone=0.2)
+    put(ASH, block(-W + 0.05, W - 0.05, T - 0.165, T - 0.040, 0.0, D - 0.045, bevel=0.004), grain='x', dice=0.35, tone=0.35)
+    for x in (-W + 0.09, W - 0.09):
+        leg(put, x, D - 0.095, T - 0.165, 0.038, ASH)
+        put(ASH, block(x - 0.030, x + 0.030, 0, T - 0.165, 0.004, 0.050, bevel=0.005), tone=0.8, dice=0.4)
+        put(ASH, block(x - 0.020, x + 0.020, 0.14, 0.19, 0.05, D - 0.10, bevel=0.006), grain='z', tone=0.3)
+    put(ASH, block(-W + 0.06, W - 0.06, 0.19, 0.215, 0.03, D - 0.05, bevel=0.005), grain='x', dice=0.3, tone=0.1)
+    for k, x in enumerate((-0.44, 0.44)):
+        put(NUT, block(x - 0.36, x + 0.36, T - 0.152, T - 0.055, D - 0.045, D - 0.030, bevel=0.005), grain='x', dice=0.3, tone=0.1 + 0.2 * k)
+        put(BRASS, facing(lathe([(0.016, 0), (0.017, 0.004), (0.007, 0.008), (0.006, 0.016), (0.014, 0.026), (0.013, 0.034), (0, 0.038)], 20)).xf(shift(x, T - 0.103, D - 0.030)))
+    # The box the comb stands in, its plate, the rule.
+    by, bz0, bz1, bw = T + 0.085, 0.085, 0.315, 0.86
+    put(NUT, block(-bw, bw, T + 0.004, by, bz0, bz1, bevel=0.008), grain='x', dice=0.14, tone=0.15)
+    put(NUT, block(-bw - 0.014, bw + 0.014, T, T + 0.018, bz0 - 0.014, bz1 + 0.014, bevel=0.006), grain='x', dice=0.3, tone=0.2)
+    put('bellhallblack', block(-bw + 0.018, bw - 0.018, by, by + 0.003, bz0 + 0.018, bz1 - 0.018, bevel=0), dice=0.10, only=[(0, 1, 0)])
+    put(BRASS, [block(-bw + 0.012, bw - 0.012, by, by + 0.0045, z - 0.004, z + 0.004, bevel=0.001) for z in (bz0 + 0.016, bz1 - 0.016)] + [block(s * (bw - 0.016) - 0.004, s * (bw - 0.016) + 0.004, by, by + 0.0045, bz0 + 0.012, bz1 - 0.012, bevel=0.001) for s in (-1, 1)])
+    room.spot('comb', (*spot(M, 0, by + 0.003, 0.200), 0.80))
+    A = shift(0, T + 0.0045, bz1 + 0.020) @ rot('x', 38)
+    put('bellhallenamel', block(-bw, bw, 0.0, 0.004, 0.0, 0.066, bevel=0.0012), A, dice=0.10, tone=0.4, only=None)
+    room.spot('rule', frame(M @ A @ rot('x', -90), 0, -0.033, 0.0052))
+    # One pin, as long as the highest stands out.
+    room.pivot('pin', spot(M, 0, by, 0.200))
+    put('bellhallbrass', lathe([(0.0062, -0.235), (0.0062, -0.012), (0.0056, -0.005), (0.0036, -0.0012), (0, 0.0)], 12), shift(0, by, 0.200), to='pin', lit_at=(0, 0.24, 0), tone=0.4)
+    room.pivot('pinlit', spot(M, 0, by, 0.200))
+    # The rail, and the two that ride it.
+    ry, rz = T + 0.470, 0.200
+    for s in (-1, 1):
+        put(BRASS, [lathe([(0.030, T), (0.031, T + 0.008), (0.018, T + 0.018), (0.010, T + 0.030), (0.0092, ry - 0.030), (0.016, ry - 0.022), (0.016, ry + 0.022), (0.010, ry + 0.030), (0.013, ry + 0.044), (0, ry + 0.056)], 18)], shift(s * 0.905, 0, rz))
+    put('ironworn', geo(turn(cylinder(0.0105, 1.80, (0, 0, 0), 16), 'z', 90)).xf(shift(0, ry, rz)))
+    for k in (0, 1):
+        name = 'blade%d' % k
+        room.pivot(name, spot(M, 0, ry, rz))
+        b = put_in(M @ shift(0, ry, rz), to=name, lit_at=(0, 0.02, 0.05))
+        b(BRASS, [block(-0.028, 0.028, -0.032, 0.030, -0.026, 0.026, bevel=0.005), geo(turn(lathe([(0.0125, -0.036), (0.0190, -0.036), (0.0190, -0.028), (0.0125, -0.028)], 20), 'z', 90)), geo(turn(lathe([(0.0125, 0.028), (0.0190, 0.028), (0.0190, 0.036), (0.0125, 0.036)], 20), 'z', 90)), facing(lathe([(0.010, 0.026), (0.010, 0.034), (0.0065, 0.036), (0.0065, 0.044), (0, 0.045)], 14))])
+        b('cloth', lathe([(0.007, 0.030), (0.007, 0.056), (0.017, 0.070), (0.021, 0.090), (0.016, 0.108), (0, 0.114)], 20), tone=0.3)
+        name = 'edge%d' % k
+        room.pivot(name, spot(M, 0, ry, rz))
+        e = put_in(M @ shift(0, ry, rz), to=name, lit_at=(0, 0.02, 0.05))
+        e(BRASS, [block(-0.010, 0.010, -0.120, 0.012, -0.052, -0.036, bevel=0.002), block(-0.010, 0.010, -0.120, 0.012, 0.036, 0.052, bevel=0.002), block(-0.011, 0.011, -0.150, -0.112, -0.084, 0.084, bevel=0.003)])
+        e('ironworn', loft([[(-0.0032, -0.150, -0.080), (0.0032, -0.150, -0.080), (0.0032, -0.150, 0.080), (-0.0032, -0.150, 0.080)], [(-0.0032, -0.200, -0.080), (0.0032, -0.200, -0.080), (0.0032, -0.214, 0.080), (-0.0032, -0.214, 0.080)], [(-0.0003, -0.216, -0.080), (0.0003, -0.216, -0.080), (0.0003, -0.230, 0.080), (-0.0003, -0.230, 0.080)]]))
+    # Its board: what is being cut, in words, and a lamp with a round reflector to work by.
+    put('bellhallblack', block(-0.80, 0.80, 1.52, 2.36, 0.004, 0.018, bevel=0), grain='x', dice=0.15, only=[(0, 0, 1)], tone=0.4)
+    framed(put, ASH, 1.60, 0.84, 1.52, 0.046, 0.036, k=8)
+    room.spot('cuthead', frame(M, 0, 2.235, 0.0192))
+    room.spot('cutsay', frame(M, 0, 1.840, 0.0192))
+    trough(M, 1.20, 2.74, 0.33, 14)
+    # What lies about on it: a clip on a stand, wads of felt, an oil can, shavings of brass; under it reels in a crate.
+    J = shift(0.905 - 0.03, T, 0.405)
+    put('copper', lathe([(0, 0), (0.030, 0), (0.032, 0.004), (0.031, 0.040), (0.020, 0.054), (0.007, 0.060), (0.0060, 0.066), (0.0040, 0.105), (0.0028, 0.106), (0, 0.106)], 24), J)
+    put('copper', tube([(0.030, 0.036, 0), (0.052, 0.034, 0), (0.052, 0.012, 0), (0.031, 0.008, 0)], 0.0032, 7), J)
+    for k, (x, z, r) in enumerate(((-0.86, 0.405, 0.028), (-0.80, 0.425, 0.022))):
+        put('bellhallwool', lathe([(0, 0), (r, 0), (r + 0.002, 0.004), (r + 0.002, 0.010), (r, 0.014), (0, 0.014)], 22), shift(x, T, z), tone=0.86 - 0.04 * k)
+    q = rng('reels')
+    for k in range(4):
+        x = -0.62 + 0.36 * k + 0.03 * q.random()
+        r = 0.115 - 0.012 * (k % 2)
+        R = shift(x, 0.215 + r, 0.24) @ rot('y', 10 * (q.random() - 0.5))
+        put(NUT, [facing(lathe([(0.012, -0.056), (r, -0.056), (r, -0.046), (0.030, -0.046)], 30)), facing(lathe([(0.030, 0.046), (r, 0.046), (r, 0.056), (0.012, 0.056)], 30))], R, tone=0.2 + 0.15 * k)
+        put('paper', facing(lathe([(r - 0.022 - 0.012 * (k % 3), -0.046), (r - 0.020 - 0.012 * (k % 3), 0.0), (r - 0.022 - 0.012 * (k % 3), 0.046)], 30)), R, tone=0.6)
+
+
+def porter():
+    """The porter's desk: his book open on the slope, a lamp of amber glass, four keys nobody can tell apart either; after hours an owl keeps it."""
+    M = at(-6.70, 0, Z1, 180)
+    put = put_in(M)
+    W, D, T = 0.70, 0.50, 0.92
+    for s in (-1, 1):
+        put(NUT, prism([(0, 0), (D - 0.03, 0), (D - 0.03, T - 0.045), (D, T), (0.10, T + 0.115), (0, T + 0.115)], *sorted((s * W, s * (W - 0.032))), 'x', bevel=0.004), grain='y', tone=0.75, dice=0.4)
+    put(NUT, block(-W + 0.032, W - 0.032, 0.07, T - 0.05, D - 0.066, D - 0.050, bevel=0), grain='x', dice=0.4, only=[(0, 0, -1)], tone=0.2)
+    put('bellhallblack', block(-W + 0.032, W - 0.032, 0, 0.07, 0, D - 0.09, bevel=0))
+    for k in range(3):
+        a = -W + 0.055 + (2 * W - 0.11) * k / 3
+        b = a + (2 * W - 0.11) / 3 - 0.024
+        lie = join(block(a, b, 0.12, 0.185, D - 0.052, D - 0.034, bevel=0.003), block(a, b, 0.755, 0.82, D - 0.052, D - 0.034, bevel=0.003))
+        stand = join(block(a, a + 0.065, 0.185, 0.755, D - 0.052, D - 0.034, bevel=0.003), block(b - 0.065, b, 0.185, 0.755, D - 0.052, D - 0.034, bevel=0.003))
+        put(NUT, lie, grain='x', tone=level(k + 2))
+        put(NUT, stand, grain='y', tone=upright(k + 2))
+        put('bellhalldoor', raised(a + 0.066, b - 0.066, 0.186, 0.754, D - 0.050, 0.014, 0.034), tone=0.6)
+    put(NUT, block(-W - 0.012, W + 0.012, T + 0.100, T + 0.126, 0, 0.115, bevel=0.006), grain='x', dice=0.3, tone=0.2)
+    tilt = math.degrees(math.atan2(0.118, D - 0.10))
+    A = shift(0, T + 0.004, D + 0.014) @ rot('x', tilt)
+    long = 0.425
+    put(NUT, block(-W - 0.012, W + 0.012, -0.024, 0.0, -long, 0.0, bevel=0.007), A, grain='x', dice=0.15, tone=0.25)
+    put('leather', block(-0.44, 0.44, 0.0, 0.002, -long + 0.030, -0.036, bevel=0), A, dice=0.10, only=[tuple((M @ A)[:3, 1])], tone=0.6)
+    put(BRASS, [block(-0.46, 0.46, 0.0, 0.016, -0.028, -0.018, bevel=0.003)], A)
+    # The book, its leaves fanned a little on either side; one that turns.
+    B = A @ shift(0, 0.002, -0.215)
+    put('cloth', block(-0.262, 0.262, 0.0, 0.007, -0.172, 0.172, bevel=0.003), B, tone=0.4)
+    for s in (-1, 1):
+        edge = [(s * u, v) for u, v in ((0.0, 0.010), (0.012, 0.024), (0.040, 0.031), (0.110, 0.029), (0.200, 0.022), (0.246, 0.017))]
+        rows = []
+        for z in (-0.160, 0.160):
+            rows.append([(x, y, z) for x, y in edge] + [(edge[-1][0], 0.007, z), (0.0, 0.007, z)])
+        put('paper', loft(rows if s > 0 else rows[::-1]), B, tone=0.7, dice=0.10, lit_at=(0, 0.05, 0))
+    room.spot('bookleft', frame(M @ B @ rot('x', -90) @ rot('y', -3.6), -0.128, 0, 0.0365))
+    room.spot('bookright', frame(M @ B @ rot('x', -90) @ rot('y', 3.6), 0.128, 0, 0.0365))
+    room.pivot('leaf', spot(M @ B, 0, 0.012, 0))
+    n = 9
+    put('paper', loft([[(0.242 * t, 0.020 * math.sin(math.pi * min(1, 1.6 * t)) * (1 - 0.4 * t) + 0.004 + e, z) for z, e in ((-0.158, 0.0), (0.158, 0.0), (0.158, -0.0012), (-0.158, -0.0012))] for t in np.linspace(0.01, 1, n)]), B @ shift(0, 0.012, 0), to='leaf', tone=0.72, lit_at=(0, 0.06, 0))
+    room.spot('leafway', (*[float(v) for v in (M @ B)[:3, 2]], *[float(v) for v in (M @ B)[:3, 0]], *[float(v) for v in (M @ B)[:3, 1]]))
+    put('cloth', tube(S.curve([(0.0, 0.026, -0.15), (0.004, 0.034, 0.0), (0.0, 0.026, 0.155), (0.012, 0.012, 0.185), (0.020, 0.010, 0.215)], 4), 0.0028, 5), B, tone=0.2)
+    # The lamp.
+    G = M @ shift(-0.545, T + 0.126, 0.062)
+    room.add(BRASS, [lathe([(0, 0), (0.052, 0), (0.054, 0.008), (0.040, 0.016), (0.018, 0.024), (0.010, 0.044), (0.016, 0.060), (0.010, 0.074), (0.0085, 0.200), (0.024, 0.212), (0.044, 0.226), (0.046, 0.236), (0.040, 0.236)], 28)], G)
+    room.add('bellhallamber', lathe([(0.040, 0.234), (0.066, 0.258), (0.082, 0.296), (0.080, 0.336), (0.058, 0.372), (0.030, 0.390), (0.026, 0.408), (0.030, 0.416)], 34), G, ghost=True, tone=0.5)
+    room.add(BRASS, geo(ring(0.030, 0.0030, 26, 6)).xf(shift(0, 0.416, 0)), G)
+    room.point(LAMP, spot(G, 0, 0.30, 0.10), 15 if DAY else 34, 0.06)
+    # Inkwell, quill, a stick of wax, his spectacles.
+    I = M @ shift(0.50, T + 0.126, 0.058)
+    room.add('domus-blue', lathe([(0, 0), (0.034, 0), (0.037, 0.005), (0.036, 0.028), (0.022, 0.040), (0.015, 0.043), (0.015, 0.050), (0.0108, 0.050), (0.0108, 0.040), (0, 0.038)], 24), I)
+    spine = S.curve([(0.0, 0.030, 0.0), (0.012, 0.12, 0.004), (0.036, 0.21, 0.008), (0.078, 0.30, 0.008)], 5)
+    room.add('horn', tube(spine, [0.0027 * (1 - 0.7 * k / len(spine)) for k in range(len(spine))], 6), I)
+    vane = []
+    for k, p in enumerate(spine):
+        t = k / (len(spine) - 1)
+        w = 0.0008 if t < 0.28 else 0.023 * math.sin(math.pi * min(1.0, (t - 0.28) / 0.74)) ** 0.6 + 0.0008
+        vane.append([(p[0] - w, p[1] + 0.35 * w, p[2] + 0.004), (p[0], p[1], p[2] + 0.0012), (p[0] + 0.72 * w, p[1] + 0.5 * w, p[2] + 0.004), (p[0], p[1], p[2] - 0.0012)])
+    room.add('bellhallenamel', loft(vane), I)
+    P = M @ A @ place(0.50, 0.004, -0.13, -24)
+    room.add(BRASS, [*[geo(ring(0.0235, 0.0020, 26, 6)).xf(shift(s * 0.032, 0.003, 0)) for s in (-1, 1)], tube([(-0.0085, 0.003, -0.004), (0, 0.010, -0.008), (0.0085, 0.003, -0.004)], 0.0018, 6), *[tube([(s * 0.0555, 0.003, 0), (s * 0.057, 0.006, -0.040), (s * 0.050, 0.002, -0.095)], 0.0016, 6) for s in (-1, 1)]], P)
+    # Four keys on four hooks.
+    K = shift(0, 1.86, 0)
+    put(NUT, block(-0.50, 0.50, -0.075, 0.075, 0.0, 0.024, bevel=0.008), K, grain='x', dice=0.2, tone=0.3)
+    for k in range(4):
+        x = -0.36 + 0.24 * k
+        put(BRASS, [tube([(x, 0.012, 0.022), (x, 0.004, 0.045), (x, 0.018, 0.056)], 0.0048, 7), facing(lathe([(0.013, 0), (0.0135, 0.003), (0, 0.006)], 14)).xf(shift(x, 0.012, 0.023))], K)
+        key = shift(x, -0.030, 0.044) @ rot('z', 3 * math.sin(3 * k))
+        put('ironworn', [geo(turn(ring(0.026, 0.0055, 24, 7), 'x', 90)), geo(cylinder(0.0055, 0.120, (0, -0.090, 0), 10)), geo(ring(0.0072, 0.0030, 14, 5)).xf(shift(0, -0.036, 0)), block(0.0, 0.032, -0.147, -0.134, -0.0035, 0.0035, bevel=0.0012), block(0.0, 0.026, -0.124, -0.112, -0.0035, 0.0035, bevel=0.0012), block(0.024, 0.032, -0.147, -0.128, -0.0035, 0.0035, bevel=0.0012)], K @ key, lit_at=(0, 0, -0.03))
+    room.spot('keys', frame(M, 0, 1.915, 0.0252))
+    if not DAY:
+        owl(M @ shift(0.30, T + 0.126, 0.060) @ rot('y', -16))
+
+
+def owl(M):
+    """After hours the porter is an owl, who hears everything."""
+    f = S.blend(0.030, S.ell((0, 0.120, 0), (0.078, 0.108, 0.070)), S.ell((0, 0.250, 0.006), (0.076, 0.062, 0.062)))
+    f = S.blend(0.012, f, S.both(S.path([(0.040, 0.292, 0.004), (0.060, 0.326, -0.002), (0.066, 0.350, -0.006)], [0.018, 0.010, 0.002])))
+    f = S.blend(0.010, f, S.both(S.ell((0.072, 0.125, -0.010), (0.022, 0.085, 0.056), (6, 0, 6))))
+    f = S.carve(f, S.both(S.ell((0.031, 0.252, 0.070), (0.027, 0.027, 0.016))), 0.010)
+    level_, S.LEVEL = S.LEVEL, 1.0
+    room.add('bellhallfur', S.mould(f, 0.0060, 2400, None, 'skin', lambda P: np.clip(0.32 + 0.55 * np.clip(P[:, 2] / 0.06, 0, 1) - 0.3 * (np.abs(P[:, 0]) > 0.070), 0, 1)), M, soft=True)
+    S.LEVEL = level_
+    for s in (-1, 1):
+        room.add('eye', geo(ball(0.0185, (s * 0.031, 0.252, 0.054), 3)), M)
+        room.add('soot', geo(ball(0.0098, (s * 0.0315, 0.2525, 0.0645), 2, (1, 1, 0.85))), M)
+        room.add('horn', [tube([(s * 0.026 + 0.012 * j, 0.016, 0.050), (s * 0.026 + 0.015 * j, 0.004, 0.078)], [0.0070, 0.0025], 7) for j in (-1, 0, 1)], M, tone=0.4)
+    room.add('horn', loft([[(q * math.cos(a), 0.236 - 0.030 * t + 0.8 * q * math.sin(a), 0.064 + 0.020 * math.sin(2.2 * t)) for a in (TAU * k / 10 for k in range(10))] for t, q in ((0.0, 0.0105), (0.5, 0.0080), (1.0, 0.0010))]), M, tone=0.3)
+
+
+def pegs():
+    """Beside the doors: four hats and four pairs of boots, all of one last. The site lays them from one of each. Whoever sleeps on the bench has no such trouble."""
+    M = at(-10.82, 0, Z1, 180)
+    put = put_in(M)
+    W, D = 0.62, 0.34
+    put(NUT, block(-W, W, 0.400, 0.436, 0.012, D, bevel=0.009), grain='x', dice=0.16, tone=0.25)
+    for s in (-1, 1):
+        put(NUT, prism([(0.03, 0), (D - 0.03, 0), (D - 0.055, 0.10), (D - 0.080, 0.22), (D - 0.040, 0.400), (0.03, 0.400)], *sorted((s * (W - 0.045), s * (W - 0.080))), 'x', bevel=0.006), grain='y', tone=0.8)
+    put(NUT, block(-W + 0.08, W - 0.08, 0.300, 0.400, D - 0.075, D - 0.055, bevel=0.004), grain='x', tone=0.15, dice=0.4)
+    put(NUT, block(-W, W, 1.66, 1.77, 0.0, 0.026, bevel=0.008), grain='x', dice=0.2, tone=0.3)
+    for k in range(4):
+        x = -0.45 + 0.30 * k
+        put(NUT, facing(lathe([(0.016, 0.0), (0.012, 0.010), (0.010, 0.060), (0.017, 0.078), (0.014, 0.090), (0, 0.094)], 14)), shift(x, 1.715, 0.024) @ rot('x', -12), tone=0.7)
+    x = -0.15
+    room.pivot('hat', spot(M, x, 1.700, 0.092))
+    H = M @ shift(x, 1.700, 0.092) @ rot('x', 74) @ shift(0, -0.030, 0.030)
+    rim = [(0, 0.082), (0.040, 0.080), (0.070, 0.066), (0.082, 0.034), (0.086, 0.008), (0.104, 0.000), (0.128, 0.004), (0.146, 0.012), (0.148, 0.007), (0.128, -0.002), (0.100, -0.006), (0.078, 0.000)]
+    room.add('bellhallfelt', lathe(rim, 34), H, to='hat', lit_at=(0, 0, -0.10), tone=0.5)
+    room.add('leather', lathe([(0.0868, 0.006), (0.0885, 0.008), (0.0865, 0.024), (0.0842, 0.025)], 34), H, to='hat', lit_at=(0, 0, -0.10), tone=0.3)
+    # A pair of boots.
+    room.pivot('boots', spot(M, x, 0.0, 0.200))
+    for s in (-1, 1):
+        B = M @ shift(x + s * 0.052, 0, 0.170) @ rot('y', s * 5)
+        up = [(0.0, 0.040, 0.118, 0.010), (0.022, 0.041, 0.120, 0.012), (0.045, 0.039, 0.112, 0.006), (0.075, 0.035, 0.082, -0.016), (0.105, 0.033, 0.055, -0.036), (0.150, 0.034, 0.046, -0.044), (0.205, 0.039, 0.050, -0.046), (0.232, 0.040, 0.051, -0.046)]
+        room.add('leather', loft([[(a * math.copysign(abs(math.cos(t)) ** 0.8, math.cos(t)) * (1 - 0.16 * (math.sin(t) < 0)), y + 0.010, c + b * math.copysign(abs(math.sin(t)) ** 0.85, math.sin(t))) for t in (TAU * i / 18 for i in range(18))] for y, a, b, c in up]), B, to='boots', lit_at=(0, 0.02, -0.25), tone=0.35)
+        room.add('soot', loft([[(a * math.cos(t), y, c + b * math.sin(t)) for t in (TAU * i / 18 for i in range(18))] for y, a, b, c in ((0.0, 0.042, 0.121, 0.010), (0.010, 0.044, 0.124, 0.010), (0.012, 0.040, 0.118, 0.010))]), B, to='boots', lit_at=(0, 0.02, -0.25))
+        room.add('soot', lathe([(0, 0.2425), (0.036, 0.2425)], 16), B @ shift(0, 0, -0.046) @ np.diag([1, 1, 1.28, 1]), to='boots', lit_at=(0, 0.02, -0.25))
+        room.add('horn', [tube([(-0.020 + 0.040 * (j % 2), 0.085 + 0.017 * j, 0.052 - 0.020 * j + 0.004), (0.020 - 0.040 * (j % 2), 0.093 + 0.017 * j, 0.044 - 0.018 * j + 0.004)], 0.0024, 5) for j in range(5)], B, to='boots', lit_at=(0, 0.02, -0.25), tone=0.2)
+    # Who sleeps there.
+    C = M @ place(0.27, 0.436, 0.175, 200)
+    room.add('cloth' if DAY else 'felt', loft([[(0.225 * k * math.copysign(abs(math.cos(a)) ** 0.7, math.cos(a)), y, 0.150 * k * math.copysign(abs(math.sin(a)) ** 0.7, math.sin(a))) for a in (TAU * i / 30 for i in range(30))] for y, k in ((0.0, 0.92), (0.010, 1.0), (0.030, 1.0), (0.043, 0.93), (0.047, 0.78), (0.040, 0.4), (0.038, 0.02))]), C, soft=True)
+    if DAY:
+        cat(C @ shift(0, 0.036, 0))
+    else:
+        hide, horns, eyes = coiled(2200)
+        E = C @ shift(0, 0.034, 0) @ np.diag([0.54, 0.62, 0.50, 1.0])
+        room.add('scale', hide, E, soft=True)
+        room.add('horn', horns, E, tone=0.4)
+        room.add('eye', eyes, E)
+
+
+def cat(M):
+    """A ginger cat curled on its cushion, nose on tail."""
+    line = [(0.118 * math.cos(a), 0.052 + 0.004 * math.sin(a), 0.080 * math.sin(a)) for a in np.linspace(-0.6, 3.9, 14)]
+    body = S.path(line, S.along([0.040, 0.054, 0.060, 0.058, 0.050, 0.040], 14))
+    tail = S.path(S.curve([(0.10, 0.030, -0.075), (0.150, 0.026, -0.020), (0.150, 0.026, 0.055), (0.085, 0.026, 0.112), (0.010, 0.028, 0.118)], 4), S.along([0.024, 0.020, 0.018, 0.015, 0.009], 17))
+    head = S.blend(0.012, S.ell((-0.052, 0.082, -0.066), (0.044, 0.036, 0.040)), S.ell((-0.020, 0.070, -0.086), (0.022, 0.017, 0.019)))
+    head = S.blend(0.006, head, S.path([(-0.080, 0.108, -0.052), (-0.092, 0.136, -0.048)], [0.017, 0.002]), S.path([(-0.044, 0.110, -0.092), (-0.040, 0.140, -0.102)], [0.017, 0.002]))
+    f = S.blend(0.012, S.blend(0.022, body, S.ell((0.0, 0.040, 0.0), (0.070, 0.030, 0.050)), head), tail)
+    level_, S.LEVEL = S.LEVEL, 1.0
+    room.add('bellhallfur', S.mould(f, 0.0060, 2600, None, 'skin', lambda P: np.clip(0.55 + 0.35 * np.sin(38 * np.arctan2(P[:, 2], P[:, 0]) / 2.2 + 6 * P[:, 1]) * (P[:, 1] > 0.05), 0, 1)), M, soft=True)
+    S.LEVEL = level_
+    room.add('soot', [tube([(-0.034, 0.090, -0.103), (-0.026, 0.0875, -0.1025), (-0.019, 0.090, -0.098)], 0.0014, 5), geo(ball(0.0042, (0.0005, 0.073, -0.092), 1))], M)
+
+
+def lantern():
+    """Over the hall, on a chain down the well: six panes in brass."""
+    x, y = -8.15, 3.02
+    M = at(x, y, MID)
+    put = put_in(M)
+    six = [(math.cos(TAU * k / 6), math.sin(TAU * k / 6)) for k in range(6)]
+    put(BRASS, [loft([[(r * c, h, r * s) for c, s in six] for r, h in ((0.02, 0.0), (0.110, 0.012), (0.128, 0.030), (0.120, 0.042))]), loft([[(r * c, h, r * s) for c, s in six] for r, h in ((0.150, 0.355), (0.172, 0.368), (0.168, 0.386), (0.100, 0.450), (0.045, 0.480), (0.030, 0.520))]), geo(ball(0.022, (0, -0.012, 0), 2))])
+    put(BRASS, [tube([(0.120 * c, 0.036, 0.120 * s), (0.152 * c, 0.360, 0.152 * s)], 0.0065, 6) for c, s in six])
+    put('bellhallamber', loft([[(r * c, h, r * s) for c, s in six] for r, h in ((0.113, 0.042), (0.146, 0.354))], caps=False), ghost=True, tone=0.5)
+    put(BRASS, [geo(turn(ring(0.018, 0.0045, 14, 5, 1.0), 'x', 90)).xf(shift(0, 0.545 + 0.044 * k, 0) @ rot('y', 90 * (k % 2)) @ np.diag([0.75, 1.5, 1, 1])) for k in range(14)])
+    put('iron', tube([(0, 1.13, 0), (0, LOFT - y, 0)], 0.0055, 6))
+    room.point(LAMP, spot(M, 0, -0.06, 0), 90 if DAY else 175, 0.12)
+
+
+for make in (fabric, rise, before, door, bell, names, hooks, cutter, porter, pegs, lantern):
+    make()
+room.spot('flames', LIT)
+room.write(FOLDER)
