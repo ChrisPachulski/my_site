@@ -125,6 +125,9 @@ def fabric():
         for k in range(n):
             z = c + (d - c) * k / n
             room.add(ASH, block(a, b, CEIL, CEIL + 0.012, z + 0.0025, z + (d - c) / n - 0.0025, bevel=0), grain='x', dice=0.42, tone=level(k * 5 + round(a * 7) + 2), only=[(0, -1, 0)], lit_at=(0, -0.03, 0))
+    for x, s in ((x0, -1), (x1, 1)):                                # a batten over the joint, where the boards beside the opening meet the others
+        for c, d in ((Z0, MID - half - 0.11), (MID + half + 0.11, Z1)):
+            room.add(NUT, block(x - 0.045, x + 0.045, CEIL - 0.022, CEIL, c, d, bevel=0), grain='z', dice=0.6, tone=0.2, only=[(0, -1, 0), (-1, 0, 0), (1, 0, 0)], lit_at=(0, -0.02, 0))
     # Beams from side to side where there is no opening, their ends on brackets; a deep rim round the opening.
     wood = NUT
     for x in (-5.72, -10.42, -11.32):
@@ -358,7 +361,7 @@ def bell():
     room.pivot('clapper', spot(M, 0, -0.085, 0))
     C = put_in(M @ shift(0, -0.085, 0), to='clapper')
     C('ironworn', tube([(0, 0, 0), (0, -0.20, 0)], [0.0075, 0.0095], 9))
-    C('bellhallvoice', lathe([(0, -0.330), (0.012, -0.329), (0.018, -0.318), (0.020, -0.300), (0.038, -0.286), (0.043, -0.264), (0.036, -0.242), (0.014, -0.226), (0.0085, -0.200)], 22), tone=0.1)
+    C('bellhallbell', lathe([(0, -0.330), (0.012, -0.329), (0.018, -0.318), (0.020, -0.300), (0.038, -0.286), (0.043, -0.264), (0.036, -0.242), (0.014, -0.226), (0.0085, -0.200)], 22), tone=0.1)
     # Its rope: two strands laid round each other, wool where hands take it, a tail tied off.
     # In three: from the arm to the eye and from the eye to the wool, which the site draws out and shortens as the arm goes up and down, and what hangs at its end.
     R = END @ shift(U[1] + ROPE[0], 0, ROPE[2])
@@ -537,6 +540,9 @@ def porter():
         put(NUT, lie, grain='x', tone=level(k + 2))
         put(NUT, stand, grain='y', tone=upright(k + 2))
         put('bellhalldoor', raised(a + 0.066, b - 0.066, 0.186, 0.754, D - 0.050, 0.014, 0.034), tone=0.6)
+        put(BRASS, facing(lathe([(0.015, 0), (0.007, 0.006), (0.0065, 0.014), (0.0135, 0.024), (0.0110, 0.033), (0, 0.036)], 12)).xf(shift(b - 0.032, 0.50, D - 0.034)))
+        if k < 2:
+            put(NUT, block(b - 0.002, b + 0.026, 0.10, 0.84, D - 0.050, D - 0.040, bevel=0), grain='y', tone=0.7, only=[(0, 0, -1)])
     put(NUT, block(-W - 0.012, W + 0.012, T + 0.100, T + 0.126, 0, 0.115, bevel=0.006), grain='x', dice=0.3, tone=0.2)
     tilt = math.degrees(math.atan2(0.118, D - 0.10))
     A = shift(0, T + 0.004, D + 0.014) @ rot('x', tilt)
@@ -599,7 +605,7 @@ def owl(M):
     f = S.blend(0.010, f, S.both(S.ell((0.072, 0.125, -0.010), (0.022, 0.085, 0.056), (6, 0, 6))))
     f = S.carve(f, S.both(S.ell((0.031, 0.252, 0.070), (0.027, 0.027, 0.016))), 0.010)
     level_, S.LEVEL = S.LEVEL, 1.0
-    room.add('bellhallfur', S.mould(f, 0.0060, 1700, None, 'skin', lambda P: np.clip(0.32 + 0.55 * np.clip(P[:, 2] / 0.06, 0, 1) - 0.3 * (np.abs(P[:, 0]) > 0.070), 0, 1)), M, soft=True)
+    room.add('bellhallfur', S.mould(f, 0.0060, 1520, None, 'skin', lambda P: np.clip(0.32 + 0.55 * np.clip(P[:, 2] / 0.06, 0, 1) - 0.3 * (np.abs(P[:, 0]) > 0.070), 0, 1)), M, soft=True)
     S.LEVEL = level_
     for s in (-1, 1):
         room.add('bellhallfur', geo(ball(0.0185, (s * 0.031, 0.252, 0.054), 2)), M, soft=True, tone=0.5)      # iris and pupil are its paint's
@@ -608,7 +614,7 @@ def owl(M):
 
 
 def pegs():
-    """Beside the doors: four hats and four pairs of boots, all of one last. The site lays them from one of each. Whoever sleeps on the bench has no such trouble."""
+    """Beside the doors: four hats, and four pairs of boots under the bench. The boots are one pair here: the site lays it four times, each in a height and a colour of its own."""
     M = at(-10.82, 0, Z1, 180)
     put = put_in(M)
     W, D = 0.62, 0.34
@@ -627,7 +633,7 @@ def pegs():
     for k, (mat, outline, band, tall) in enumerate(kinds):
         x = (-0.680, -0.425, -0.165, 0.115)[k]
         H = M @ shift(x, 1.700, 0.120 if tall else 0.092) @ rot('z', (4, 5, -7, -3)[k]) @ rot('x', 74 if not tall else 5) @ shift(0, -0.030 if not tall else -0.150, 0.030 if not tall else 0.0)
-        room.add(mat, lathe(outline, 30), H, tone=0.4, lit_at=(0, 0, -0.04), soft=True)
+        room.add(mat, lathe(outline, 28), H, tone=0.4, lit_at=(0, 0, -0.04), soft=True)
         if band:
             room.add(band, lathe([(0.0872, 0.006), (0.0905, 0.008), (0.0890, 0.024), (0.0850, 0.027)], 34), H, lit_at=(0, 0, -0.03), tone=0.3, soft=True)
         else:
@@ -660,7 +666,7 @@ def cat(M):
     head = S.blend(0.006, head, S.path([(-0.080, 0.108, -0.052), (-0.092, 0.136, -0.048)], [0.017, 0.002]), S.path([(-0.044, 0.110, -0.092), (-0.040, 0.140, -0.102)], [0.017, 0.002]))
     f = S.blend(0.012, S.blend(0.022, body, S.ell((0.0, 0.040, 0.0), (0.070, 0.030, 0.050)), head), tail)
     level_, S.LEVEL = S.LEVEL, 1.0
-    room.add('bellhallfur', S.mould(f, 0.0060, 2600, None, 'skin', lambda P: np.clip(0.62 + 0.24 * np.sin(38 * np.arctan2(P[:, 2], P[:, 0]) / 2.2 + 40 * P[:, 1]) * np.clip((P[:, 1] - 0.045) / 0.03, 0, 1), 0, 1)), M, soft=True)
+    room.add('bellhallfur', S.mould(f, 0.0055, 3600, None, 'skin', lambda P: np.clip(0.66 + 0.34 * np.tanh(2.4 * np.sin(38 * np.arctan2(P[:, 2], P[:, 0]) / 2.0 + 30 * P[:, 1]) - 0.5) * np.clip((P[:, 1] - 0.040) / 0.025, 0, 1), 0, 1)), M, soft=True)
     S.LEVEL = level_
     room.add('soot', [tube([(-0.034, 0.090, -0.103), (-0.026, 0.0875, -0.1025), (-0.019, 0.090, -0.098)], 0.0014, 5), geo(ball(0.0042, (0.0005, 0.073, -0.092), 1))], M)
 
