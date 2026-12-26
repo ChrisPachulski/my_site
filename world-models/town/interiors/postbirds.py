@@ -26,8 +26,9 @@ def through(q, H):
 
 
 @once
-def shapes(kind, fine):
-    """A dove: alert (0) or asleep with its head drawn in (1): (body, wings, legs, eyes, bill). fine: within reach (True), or looked in the eye (2)."""
+def shapes(kind, fine, barred=False):
+    """A dove: alert (0) or asleep with its head drawn in (1): (body, wings, legs, eyes, bill). fine: within reach (True), or looked in the eye (2).
+    Her wings are one skin with her, and darker by its number where barred; but for the one that flies (2), who has hers apart."""
     e, q, b = S.ell, S.path, S.blend
     body = b(0.05, e((0, 0.108, 0.0), (0.060, 0.064, 0.108), (-20, 0, 0)), e((0, 0.122, 0.058), (0.054, 0.061, 0.056)))
     if kind == 0:                                                # her breast before her, and a neck that is plainly less than it
@@ -46,14 +47,24 @@ def shapes(kind, fine):
     near = lambda P: np.clip(1.2 - np.linalg.norm(P - head.astype(np.float32), axis=1) / 0.05, 0, 1) * 0.6      # noqa: E731
     # Its tail's end is darker, and its throat has a sheen: places on the ramp, 0 to 1.
     tint = lambda P: np.clip(0.9 * S.smin(np.zeros(len(P)) + 1.0, (-P[:, 2] - 0.150) / 0.030, 0.2), 0, 1) + 0.45 * np.exp(-((P[:, 1] - 0.168) / 0.018) ** 2) * (P[:, 2] > 0.02)      # noqa: E731
-    return (moulded(whole, 0.0054 if fine == 2 else 0.0062 if fine else 0.0095, 860 if fine == 2 else 410 if fine else 115, tint, 0.005, near if fine else None), moulded(wings(), 0.0065 if fine else 0.0090, 280 if fine == 2 else 195 if fine else 64, bars, 0.004),
-            moulded(legs, 0.0042, 92 if fine else 26), eyes if fine else None, bill)
+    if fine == 2:
+        return moulded(whole, 0.0054, 860, tint, 0.005, near), moulded(wings(), 0.0058, 420, lambda P: 0.12 + 0.24 * bars(P), 0.004), moulded(legs, 0.0042, 92), eyes, bill
+    wing_ = wings()
+    one = b(0.0035, whole, wing_)
+
+    def coat(P):
+        """As tint, and over the wings their own: a pale grey back with two bars, or on a white bird only the bars, faintly."""
+        P = P.astype(np.float32)
+        out = whole.d(P) - wing_.d(P)                             # over a wing it is so far to her body
+        on, rim = np.clip(0.35 + out / 0.0022, 0, 1), np.exp(-((out - 0.0004) / 0.0016) ** 2) * (P[:, 1] > 0.07) * (P[:, 2] < 0.06)
+        return np.clip(tint(P) * (1 - on) + on * (0.925 + 0.075 * bars(P) if barred else 0.20 + 0.42 * bars(P)) + 0.30 * rim, 0, 1)
+    return moulded(one, 0.0056 if fine else 0.0090, 600 if fine else 165, coat, 0.0045, near if fine else None), None, moulded(legs, 0.0042, 92 if fine else 26), eyes if fine else None, bill
 
 
 def wings():
     """Both of them, folded: a shoulder and three rows of long feathers, crossed over the tail."""
     e, q, b = S.ell, S.path, S.blend
-    return S.both(b(0.004, e((0.056, 0.122, -0.010), (0.017, 0.050, 0.088), (-16, 7, 0)), *[q([(0.060 - 0.004 * k, 0.126 - 0.016 * k, -0.040), (0.040 - 0.004 * k, 0.104 - 0.012 * k, -0.120 - 0.030 * (2 - k)), (0.022, 0.096 - 0.010 * k, -0.150 - 0.034 * (2 - k))], [0.014, 0.011, 0.004], ((1, 0.25, 0), 0.45)) for k in range(3)]))
+    return S.both(b(0.004, e((0.051, 0.119, -0.014), (0.0180, 0.044, 0.086), (-16, 3, 15)), *[q([(0.060 - 0.004 * k, 0.126 - 0.016 * k, -0.040), (0.040 - 0.004 * k, 0.104 - 0.012 * k, -0.120 - 0.030 * (2 - k)), (0.022, 0.096 - 0.010 * k, -0.150 - 0.034 * (2 - k))], [0.014, 0.011, 0.004], ((1, 0.25, 0), 0.45)) for k in range(3)]))
 
 
 def bars(P):
@@ -62,13 +73,11 @@ def bars(P):
     return np.clip(np.exp(-((along + 0.055) / 0.0075) ** 2) + np.exp(-((along + 0.088) / 0.0085) ** 2) + np.clip((-P[:, 2] - 0.155) / 0.02, 0, 1), 0, 1)
 
 
-def dove(room, M, kind, coat=0, fine=True, to='still', wings=True):
-    """coat: white (0), white with barred wings (1), dusk (2). wings=False: without them (folded() and wing() are hers)."""
-    body, wing_, legs, eyes, bill = shapes(kind, fine)
+def dove(room, M, kind, coat=0, fine=True, to='still'):
+    """coat: white (0), white with barred wings (1), dusk (2). With fine=2 without her wings: folded() and wing() are those."""
+    body, _, legs, eyes, bill = shapes(kind, fine, coat == 1)
     paint = COATS[coat]
     room.add(paint, body, M, to=to, soft=True)
-    if wings:
-        room.add('postdusk' if coat == 1 else paint, wing_, M, to=to, soft=True)
     room.add('postrose', legs, M, to=to)
     if fine:
         room.add('horn', bill, M, to=to)

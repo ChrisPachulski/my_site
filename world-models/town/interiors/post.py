@@ -75,11 +75,11 @@ def framed(M, w, h, mat='gatehouse-walnut', t=0.05, d=0.04, to='still', **k):
     room.add(mat, out[1::2], M, grain='x', to=to, **k)
 
 
-def fielded(M, w, h, mat='tenementmahogany', d=0.018):
+def fielded(M, w, h, mat='walnut', d=0.018):
     """A drawer's or a door's front: a flat border, a cut round it, and the field raised in the middle."""
     ring_ = lambda q, z: [(-w / 2 + q, -h / 2 + q, z), (w / 2 - q, -h / 2 + q, z), (w / 2 - q, h / 2 - q, z), (-w / 2 + q, h / 2 - q, z)]      # noqa: E731
     e = 0.13 * min(w, h)
-    room.add(mat, loft([ring_(0, 0), ring_(0, d - 0.004), ring_(0.004, d), ring_(e, d), ring_(e + 0.004, d - 0.009), ring_(e + 0.010, d - 0.009), ring_(e + 0.040, d + 0.003), ring_(e + 0.044, d + 0.003)]), M, grain='x' if w > h else 'y')
+    room.add(mat, loft([ring_(0, 0), ring_(0, d), ring_(e, d), ring_(e + 0.011, d - 0.009), ring_(e + 0.018, d - 0.009), ring_(e + 0.046, d + 0.003)]), M, grain='x' if w > h else 'y')
 
 
 def pull(M, k=1.0):
@@ -347,15 +347,16 @@ def desk():
         room.add('tenementenamel', block(-0.195, 0.195, 0.012, 0.202, -0.009, 0.004, bevel=0.003), T, to='key%d' % i, dice=0.2)
         framed(T @ shift(0, 0.107, -0.010), 0.386, 0.186, 'gilt', 0.013, 0.021, to='key%d' % i)
         room.add('bronze', geo(tube([(0, 0.215, 0), (0, 0.232, 0), (0, 0.240, 0.004)], [0.007, 0.006, 0.011], 8)), T, to='key%d' % i)
+        room.add('bronze', [tube([(s * 0.11, -0.075, -0.003), (s * 0.11, 0.016, -0.003)], 0.0055, 6, caps=False) for s in (-1, 1)], T, to='key%d' % i, lit_at=(0, 0.075, 0), soft=True)      # and what it stands up on
         room.spot('key%d' % i, ways(T @ shift(0, 0.107, 0.0055)))
     # her perch
     put('bronze', lathe([(0, 0), (0.105, 0.0), (0.110, 0.010), (0.075, 0.022), (0.030, 0.034), (0.017, 0.060), (0.023, 0.085), (0.015, 0.100), (0.013, 0.22), (0.021, 0.235), (0.013, 0.250), (0.013, 0.330), (0, 0.332)], 18), shift(0, 1.0, 0.20))
     put('oak', geo(turn(lathe([(0, -0.19), (0.013, -0.187), (0.016, -0.15), (0.0135, 0.0), (0.016, 0.15), (0.013, 0.187), (0, 0.19)], 12), 'z', 90)), shift(0, 1.338, 0.20), grain='x')
     room.spot('perch', spot(W, 0, 1.353, 0.20))
     # an inkstand, a stub of wax, a pen: what is left out on it
-    put('tenementblue', lathe([(0, 0), (0.030, 0), (0.034, 0.006), (0.034, 0.030), (0.016, 0.045), (0.019, 0.052), (0.013, 0.052), (0.012, 0.040), (0, 0.038)], 20), shift(-0.80, 1.0, 0.22))
-    put('postplume', birds.quill(), shift(-0.80, 1.040, 0.22) @ rot('y', 35) @ rot('x', 24))
-    have.candle(W @ shift(0.82, 1.0, 0.20), LAMP)
+    put('tenementblue', lathe([(0, 0), (0.030, 0), (0.034, 0.006), (0.034, 0.030), (0.016, 0.045), (0.019, 0.052), (0.013, 0.052), (0.012, 0.040), (0, 0.038)], 20), shift(-0.868, 1.0, 0.42))
+    put('postplume', birds.quill(), shift(-0.868, 1.040, 0.42) @ rot('y', 35) @ rot('x', 24))
+    have.candle(W @ shift(0.870, 1.0, 0.43), LAMP)
     # over it the roll the question is written on: a rod on two brackets, the sheet, a batten at its foot
     room.pivot('roll', spot(W, 0, 2.70, 0.075))
     B = W @ shift(0, 2.70, 0.075)
@@ -374,39 +375,43 @@ def desk():
     put('bronze', [prism([(0.0, 2.64), (0.055, 2.690), (0.105, 2.700), (0.105, 2.716), (0.05, 2.712), (0.0, 2.80)][::-1], s * 0.765 - 0.010, s * 0.765 + 0.010, 'x', bevel=0.003) for s in (-1, 1)])
 
 
+LAIN = at(0, 3.24, 0.32, 62)                                   # her ship: how high, how far out of the wall, and how far it is turned along it
+
+
+def birds_home():
+    """Where she sits, at the bow: x, y, z on the west wall."""
+    return tuple((LAIN @ np.array([0, 0.158 * 2.35, 0.172 * 2.35, 1.0]))[:3])
+
+
 def berth():
-    """Hers: a ship larger than the rest, gilt at the bow, on two brackets; a lamp over it that is red while she waits."""
-    M = W @ shift(0, 3.24, 0.12) @ size(2.35)
-    ship(M, 0.86, whole=True)
-    for z, w in ((0.05, 0.150), (0.36, 0.135)):                  # she lies in a cradle: two chocks cut to her sides, on two beams out of the wall
-        room.add('oakdark', prism([(-w, 3.215), (w, 3.215), (w, 3.330), (w - 0.035, 3.335), (0.085, 3.268), (0.0, 3.258), (-0.085, 3.268), (-w + 0.035, 3.335), (-w, 3.330)], z, z + 0.045, 'z', bevel=0.003), W, grain='x')
-    for s in (-1, 1):
-        room.add('oakdark', prism([(0.0, 3.155), (0.40, 3.155), (0.455, 3.180), (0.455, 3.215), (0.0, 3.215)], s * 0.095 - 0.024, s * 0.095 + 0.024, 'x', bevel=0.005), W, grain='z')
-        room.add('gilt', geo(ball(0.017, (s * 0.095, 3.186, 0.458), 1)), W)
+    """Hers: a ship larger than the rest, gilt at the bow, side on to the door in a cradle; a lamp over it that is red while she waits."""
+    ship(W @ LAIN @ size(2.35), 0.86, whole=True)
+    for z in (-0.24, 0.24):                                      # two chocks cut to her sides, on two beams that lie on the string course
+        room.add('oakdark', prism([(-0.15, -0.025), (0.15, -0.025), (0.15, 0.100), (0.115, 0.108), (0.075, 0.040), (0.0, 0.026), (-0.075, 0.040), (-0.115, 0.108), (-0.15, 0.100)], z - 0.024, z + 0.024, 'z', bevel=0.003), W @ LAIN, grain='x')
+    for s, far in ((-1, 0.44), (1, 0.60)):
+        room.add('oakdark', prism([(0.0, 3.155), (far - 0.055, 3.155), (far, 3.180), (far, 3.215), (0.0, 3.215)], s * 0.212 - 0.027, s * 0.212 + 0.027, 'x', bevel=0.005), W, grain='z')
+        room.add('gilt', geo(ball(0.017, (s * 0.212, 3.186, far + 0.003), 1)), W)
     room.add('postclay', tube([(a, b, 0.006) for a, b in mouth(0, ROWS[0][0], 1.0, 13, 1.35)[1:]] + [(-WIDE * 1.35, ROWS[0][0], 0.006)], 0.024, 7, caps=False), W)
-    room.spot('home', spot(W, *birds_home()))
-    room.add('gilt', geo(turn(lathe([(0, -0.115), (0.010, -0.112), (0.013, 0.0), (0.010, 0.112), (0, 0.115)], 9), 'z', 90)), W @ shift(0, birds_home()[1] - 0.012, birds_home()[2] + 0.01), grain='x')
-    room.add('iron', tube([(0, 4.36, 0.0), (0, 4.42, 0.12), (0, 4.42, 0.28), (0, 4.36, 0.34)], 0.011, 7), W)
-    room.add('iron', upright(lathe([(0, 0), (0.05, 0), (0.045, 0.012), (0, 0.016)], 16)), W @ shift(0, 4.36, 0))
-    room.add('bronze', lathe([(0.082, -0.012), (0.090, 0.0), (0.074, 0.024), (0.030, 0.052), (0.014, 0.062), (0.018, 0.078), (0, 0.086)], 24), W @ shift(0, 4.255, 0.34))
-    room.spot('waiting', spot(W, 0, 4.245, 0.34))
+    x, y, z = birds_home()
+    room.spot('home', spot(W, x, y, z))
+    room.add('gilt', geo(turn(lathe([(0, -0.115), (0.010, -0.112), (0.013, 0.0), (0.010, 0.112), (0, 0.115)], 9), 'z', 90)), W @ LAIN @ shift(0, 0.158 * 2.35 - 0.012, 0.172 * 2.35 + 0.01), grain='x')
+    room.add('iron', tube([(x, 4.36, 0.0), (x, 4.43, 0.14), (x, 4.43, z - 0.08), (x, 4.36, z)], 0.011, 7), W)
+    room.add('iron', upright(lathe([(0, 0), (0.05, 0), (0.045, 0.012), (0, 0.016)], 16)), W @ shift(x, 4.36, 0))
+    room.add('bronze', lathe([(0.082, -0.012), (0.090, 0.0), (0.074, 0.024), (0.030, 0.052), (0.014, 0.062), (0.018, 0.078), (0, 0.086)], 24), W @ shift(x, 4.255, z))
+    room.spot('waiting', spot(W, x, 4.245, z))
 
 
 def dove_herself():
     """The one that waits: her body, her wings folded, and each wing spread, for the site to fly. All stand at the ship's bow, where they are baked."""
     H = W @ at(*np.array(birds_home()), 0)
     room.pivot('dove', spot(H))
-    birds.dove(room, H @ size(1.12), 0, coat=0, fine=2, to='dove', wings=False)
+    birds.dove(room, H @ size(1.12), 0, coat=0, fine=2, to='dove')
     room.pivot('folded', spot(H))
     birds.folded(room, H @ size(1.12), to='folded')
     for s, name in ((1, 'wingl'), (-1, 'wingr')):
         S = H @ size(1.12) @ shift(s * 0.040, 0.142, 0.020)
         room.pivot(name, spot(S))
         room.add('postplume', birds.wing(s), S, to=name, lit_at=(0.5, 0.2, 0))
-
-
-def birds_home():
-    return (0, 3.24 + 0.158 * 2.35, 0.12 + 0.172 * 2.35)
 
 
 def bell():
@@ -420,8 +425,8 @@ def bell():
     room.pivot('cord', spot(B, 0, 1.98, 0.20))
     room.add('rope', tube([(0, 1.98, 0.20), (0.004, 1.70, 0.202), (0, 1.42, 0.20)], 0.0065, 7), B, to='cord')
     room.add('cloth', [geo(ball(0.022, (0, 1.41, 0.20), 2)), geo(lathe([(0, 1.40), (0.015, 1.395), (0.020, 1.33), (0.027, 1.27), (0, 1.275)], 14)).xf(shift(0, 0, 0.20))], B, to='cord')
-    room.add('oak', block(-0.10, 0.10, 0.86, 0.90, 0.0, 0.17, bevel=0.008), B, grain='x')      # a bracket shelf under it with a cup of grain
-    room.add('oak', prism([(0.0, 0.64), (0.0, 0.86), (0.14, 0.86), (0.12, 0.80)], -0.016, 0.016, 'x', bevel=0.004), B)
+    room.add('walnut', block(-0.10, 0.10, 0.86, 0.90, 0.0, 0.17, bevel=0.008), B, grain='x')      # a bracket shelf under it with a cup of grain
+    room.add('walnut', prism([(0.0, 0.64), (0.0, 0.86), (0.14, 0.86), (0.12, 0.80)], -0.016, 0.016, 'x', bevel=0.004), B)
     room.add('clay', bowl(0.060, 0.045, 24), B @ shift(0, 0.90, 0.09))
     room.add('straw', geo(ball(0.044, (0, 0.028, 0), 2, (1, 0.42, 1))), B @ shift(0, 0.90, 0.09))
 
@@ -551,7 +556,7 @@ def counter():
                 pull(S @ shift(x + 0.235, (y0 + y1) / 2 + 0.012, 0.460))
     # the rack
     x0, x1, y1 = -0.02, -0.02 + 8 * CELL, FOOT + 5 * HIGH
-    put('walnutdark', block(x0 - 0.02, x1 + 0.02, FOOT, y1, 0.0, 0.012, bevel=0), dice=0.4)
+    put('walnut', block(x0 - 0.02, x1 + 0.02, FOOT, y1, 0.0, 0.012, bevel=0), dice=0.4)
     for k in range(6):
         put('walnut', block(x0 - 0.025, x1 + 0.025, FOOT + k * HIGH - 0.008, FOOT + k * HIGH + 0.008, 0.0, 0.200, bevel=0.003), grain='x', dice=0.5)
     for k in range(9):
@@ -623,17 +628,21 @@ def scales():
 def cages():
     """In the corner by the counter two travelling cages of withies, a sleeper in one, and the grain."""
     M = at(-11.88, 0, 145.12, 20)
-    room.add('oak', [block(-0.24, 0.24, 0.30, 0.335, -0.22, 0.22, bevel=0.008)], M, grain='x')
-    room.add('oak', [block(sx * 0.20 - 0.02, sx * 0.20 + 0.02, 0, 0.30, sz * 0.18 - 0.02, sz * 0.18 + 0.02, bevel=0.005) for sx in (-1, 1) for sz in (-1, 1)], M)
+    room.add('walnut', [block(-0.24, 0.24, 0.30, 0.335, -0.22, 0.22, bevel=0.008)], M, grain='x')
+    room.add('walnut', [block(sx * 0.20 - 0.02, sx * 0.20 + 0.02, 0, 0.30, sz * 0.18 - 0.02, sz * 0.18 + 0.02, bevel=0.005) for sx in (-1, 1) for sz in (-1, 1)], M)
     for y, k, yaw in ((0.335, 1.0, 0), (0.80, 0.86, 40)):
         C = M @ at(0.01, y, 0.0, yaw) @ size(k)
         room.add('deal', lathe([(0, 0.004), (0.200, 0.004), (0.208, 0.014), (0.200, 0.030), (0, 0.022)], 26), C)
         room.add('postrod', [tube([(q * math.cos(a), h, q * math.sin(a)) for q, h in ((0.19, 0.02), (0.201, 0.10), (0.200, 0.20), (0.189, 0.265), (0.166, 0.320), (0.131, 0.363), (0.087, 0.393), (0.045, 0.408), (0.02, 0.412))], 0.0050, 3, caps=False) for a in (TAU * i / 12 for i in range(12))], C, soft=True)
         room.add('postrod', [geo(ring(q, 0.0055, 20, 3)).xf(shift(0, h, 0)) for h, q in ((0.09, 0.200), (0.18, 0.201), (0.29, 0.179))], C, soft=True)
         room.add('postrod', geo(turn(ring(0.034, 0.006, 14, 5), 'x', 90)).xf(shift(0, 0.440, 0)), C)
+        way = np.linalg.inv(C)[:3, :3] @ np.array([0.73, 0, -0.68])      # its door, toward the room, and the peg that shuts it
+        a = math.atan2(way[2], way[0])
+        room.add('postrod', tube([(0.209 * math.cos(a + q), h, 0.209 * math.sin(a + q)) for q, h in ((-0.27, 0.05), (-0.27, 0.225), (0.0, 0.232), (0.27, 0.225), (0.27, 0.05), (0.0, 0.046), (-0.27, 0.05))], 0.0062, 4, caps=False), C)
+        room.add('bronze', geo(ball(0.011, (0.213 * math.cos(a + 0.27), 0.140, 0.213 * math.sin(a + 0.27)), 2)), C)
     birds.dove(room, M @ at(0.0, 0.365, 0.0, 60) @ size(0.9), 1, coat=1, fine=True)
-    room.add('bakery-sack', geo(lathe([(0, 0), (0.115, 0.004), (0.150, 0.05), (0.146, 0.16), (0.128, 0.235), (0.140, 0.262), (0.148, 0.250), (0.120, 0.225), (0, 0.215)], 22)), at(-11.40, 0, 145.02))
-    room.add('straw', geo(ball(0.105, (0, 0.215, 0), 2, (1, 0.35, 1))), at(-11.40, 0, 145.02))
+    room.add('bakery-sack', geo(lathe([(0, 0), (0.112, 0.004), (0.150, 0.045), (0.153, 0.11), (0.138, 0.185), (0.128, 0.222), (0.136, 0.246), (0.150, 0.250), (0.152, 0.264), (0.140, 0.276), (0.122, 0.272), (0.116, 0.255)], 22)), at(-11.40, 0, 145.02), soft=True)
+    room.add('straw', geo(lathe([(0.119, 0.252), (0.092, 0.278), (0.050, 0.298), (0, 0.306)], 22)), at(-11.40, 0, 145.02), soft=True)
 
 
 def corona():
@@ -673,7 +682,7 @@ orrery()
 counter()
 cages()
 corona()
-room.point(LAMP, spot(W, 0, 4.16, 0.42), 5.0 if DAY else 9.0, 0.05)
+room.point(LAMP, spot(W, birds_home()[0], 4.16, birds_home()[2] + 0.06), 5.0 if DAY else 9.0, 0.05)
 room.point(LAMP, (CX, 2.75, CZ), 10.0 if DAY else 22.0, 0.35)            # and on the counters under them
 room.point(LAMP, spot(W, 0, 2.35, 0.95), 5.0 if DAY else 9.0, 0.12)      # what the lamps throw back on the question
 room.write(FOLDER)
