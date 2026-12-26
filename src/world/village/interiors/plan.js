@@ -288,7 +288,7 @@ export const INTERIORS = [
       { id: 'gatehouse-loop', at: [9.7, 144.6], half: [0.4, 0.6], y: [0.5, 1.9], reach: 5, off: 1.6, sign: { top: 2.1 }, verb: 'turn', work: { day: 'Let the loop try to merge', night: 'Let the loop try to merge' } },
       { id: 'gatehouse-bolt', at: [9.72, 142.5], half: [0.15, 0.55], y: [0.5, 1.7], reach: 5, off: 1.5, sign: { top: 1.85 }, verb: 'draw', work: { day: 'Draw the bolt', night: 'Draw the bolt' } },
       { id: 'gatehouse-knobs', at: [8.2, 145.3], half: [0.6, 0.15], y: [0.9, 2.0], reach: 5, off: 1.5, sign: { top: 2.2 }, verb: 'turn', work: { day: 'Turn a knob', night: 'Turn a knob' } },
-      { id: 'gatehouse-asks', at: [6.3, 145.3], half: [0.55, 0.15], y: [0.9, 2.2], reach: 5, off: 1.5, sign: { top: 2.35 }, verb: 'raise', work: { day: 'What does it need from me? Raise the blind', night: 'What does it need from me? Raise the blind' } },
+      { id: 'gatehouse-asks', at: [6.3, 145.3], half: [0.55, 0.15], y: [0.9, 2.2], reach: 5, off: 1.5, sign: { top: 2.35 }, verb: 'raise', work: { day: 'What does it need from me?', night: 'What does it need from me?' } },
       { id: 'gatehouse-contract', at: [7.46, 142.9], half: [0.28, 0.38], y: [0.7, 1.2], reach: 4.5, off: 1.4, sign: { top: 1.45 }, verb: 'open', work: { day: 'Open the contract', night: 'Open the contract' }, post: 'the-gate-wins' },
     ],
   },

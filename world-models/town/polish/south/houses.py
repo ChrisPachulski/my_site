@@ -460,9 +460,9 @@ def gate_house_door():
     for k, shapes in pulls.items():
         V = np.concatenate([g.V for g in shapes])
         x, y, z = (V[:, 0].min() + V[:, 0].max()) / 2, V[:, 1].max(), V[:, 2].min()
-        r = (V[:, 0].max() - V[:, 0].min()) / 2
-        boss = turn(lathe([(r, 0.0), (r * 0.96, 0.016), (r * 0.70, 0.013), (r * 0.42, 0.030), (r * 0.26, 0.066), (0, 0.076)], 20), 'x', 90)
-        ring = tube([(0.70 * r * math.sin(a), -0.62 * r + 0.70 * r * math.cos(a), 0.062 + 0.010 * math.cos(a)) for a in np.linspace(0, TAU, 21)], 0.0095, 6)
+        r = 0.43 * (V[:, 0].max() - V[:, 0].min())
+        boss = turn(lathe([(r, 0.0), (r * 0.95, 0.017), (r * 0.62, 0.016), (r * 0.30, 0.050), (0, 0.062)], 28), 'x', 90)
+        ring = tube([(0.70 * r * math.sin(a), -0.62 * r + 0.70 * r * math.cos(a), 0.062 + 0.010 * math.cos(a)) for a in np.linspace(0, TAU, 21)], 0.0095, 5)
         by.setdefault((k, 'stone-bronze'), []).append(geo(join(boss, ring)).xf(shift(x, y - r, z)))
     return [(k, 'shell', mat, tkit.merge(shapes), M) for (k, mat), shapes in by.items()]
 
