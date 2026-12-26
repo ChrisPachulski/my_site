@@ -152,7 +152,7 @@ def fabric():
         room.shade(block(b + 0.12, X1 + 0.06, CEIL + 0.05, CEIL + 0.08, Z0, Z1 + 0.1, bevel=0))
         room.shade(block(a - 0.12, b + 0.12, CEIL + 0.05, CEIL + 0.08, d + 0.12, Z1 + 0.1, bevel=0))
     else:
-        room.area(SKY, mid, (mid[0], 0, mid[2]), 2.0, 2.2, 46)
+        room.area(SKY, mid, (mid[0], 0, mid[2]), 2.0, 2.2, 64)
     room.outside = [(X1 + 1.2, 1.5, MID - 0.3), (X1 + 2.4, 1.6, MID + 0.6), (X1 + 0.4, 1.6, MID)]
 
 
@@ -403,7 +403,7 @@ def dresser():
         put('walnut', block(-W / 2 + 0.06, W / 2 - 0.06, y - 0.030, y, 0.02, dw, bevel=0.006), grain='x', dice=0.42)
         put('bronze', tube([(-W / 2 + 0.06, y + 0.030, dw - 0.012), (W / 2 - 0.06, y + 0.030, dw - 0.012)], 0.0042, 5))
         put('bronze', [tube([(u, y, dw - 0.012), (u, y + 0.03, dw - 0.012)], 0.0036, 4, caps=False) for u in np.linspace(-W / 2 + 0.10, W / 2 - 0.10, 9)])
-    put('walnutdark', block(-W / 2 + 0.06, W / 2 - 0.06, y1 - 0.004, y1 + 0.004, 0.0, dw + 0.01, bevel=0), dice=0.42, tone=0.3, only=[(0, -1, 0)])      # its own ceiling: one looks up into it from the counter
+    put('walnutdark', block(-W / 2 + 0.075, W / 2 - 0.075, y1 - 0.004, y1 + 0.004, 0.032, dw - 0.030, bevel=0), dice=0.42, tone=0.3, only=[(0, -1, 0)])      # its own ceiling: one looks up into it from the counter. Clear of the boards round it, or its corners are baked inside them, in the dark
     # A head with three arches, gilt along their edges, and a cornice.
     for k in range(3):
         mid, half = (k - 1) * (W - 0.12) / 3, (W - 0.12) / 6
@@ -420,7 +420,7 @@ def dresser():
             x = -W / 2 + 0.06 + (W - 0.12) * (j + 0.5) / many + 0.012 * (q.random() - 0.5)
             J = M @ place(x, y, 0.165 + 0.012 * (q.random() - 0.5), 8 * (q.random() - 0.5))
             lid = jar(J, (k * 3 + k // 4) % 4, (k * 2 + k // 5) % 5, 0.255 + 0.030 * math.sin(1.7 * k), k)
-            room.add('oak' if k % 3 else 'bronze', lathe([lid[1], lid[3], lid[5], lid[7], lid[10]], 11), J)      # these are not lifted, and stand higher than an arm
+            room.add('oak' if k % 3 else 'bronze', lathe([lid[1], lid[3], lid[5], lid[7], lid[10]], 11) if k > 17 else lathe([lid[1], lid[3], lid[5], lid[6], lid[8], lid[10]], 9), J)      # these are not lifted, and stand higher than an arm
             k += 1
     for j in range(BIG):
         x = -1.38 + 0.46 * j
@@ -520,7 +520,7 @@ def table():
     room.spot('book', (*spot(K, 0, 0.052, 0), *[float(v) for v in K[:3, 0]], *[float(v) for v in K[:3, 1]], *[float(v) for v in K[:3, 2]]))
     # Round it: what a meal is here. A fruit, a carb and a protein; everything cut in fourths.
     P = T @ place(0.62, 0.0, 0.16, 20)
-    room.add('glaze', lathe([(0.085, 0.004), (0.134, 0.021), (0.136, 0.026), (0.126, 0.025), (0.094, 0.013), (0.050, 0.012), (0, 0.012)], 28), P, tone=0.1)
+    room.add('glaze', lathe([(0.085, 0.004), (0.134, 0.021), (0.136, 0.026), (0.126, 0.025), (0.094, 0.013), (0.050, 0.012), (0, 0.012)], 28), P, tone=0.1, lit_at=(0, 0.16, 0))
     for k in range(4):
         Q = P @ rot('y', 90 * k + 45) @ shift(0.004, 0.012, 0.004)
         for mat, y0, y1, o in (('domus-crust', 0.0, 0.036, 0.0), ('domus-puff', 0.014, 0.0215, 0.0025)):
@@ -542,8 +542,8 @@ def table():
         room.add('water', lathe([(0, 0.070), (0.036, 0.070)], 20), C)
         room.add('glaze', tube([(0.038, 0.068, 0), (0.066, 0.062, 0), (0.066, 0.030, 0), (0.037, 0.022, 0)], 0.0062, 9), C, tone=tone)
         room.add('domus-puff', S.mould(S.blend(0.006, S.ell((-0.040, 0.100, 0), (0.017, 0.012, 0.011)), S.ell((-0.053, 0.114, 0), (0.0090, 0.0090, 0.0085)), S.path([(-0.028, 0.102, 0), (-0.008, 0.109, 0)], [0.007, 0.002])), 0.0042, 260), C, tone=0.8)
-    room.add('glaze', jug(0.235, 0.076, 0.036, 0.046, 20), T @ shift(0.44, 0, -0.30), tone=0.4 if DAY else 0.1)
-    room.add('glaze', tube([(0.034, 0.215, 0), (0.085, 0.212, 0), (0.098, 0.150, 0), (0.070, 0.095, 0)], [0.009, 0.010, 0.010, 0.008], 10), T @ place(0.44, 0, -0.30, 200), tone=0.4 if DAY else 0.1)
+    room.add('glaze', jug(0.235, 0.076, 0.036, 0.046, 20), whole(T @ shift(0.44, 0, -0.30)), tone=0.4 if DAY else 0.1)
+    room.add('glaze', tube([(0.034, 0.215, 0), (0.085, 0.212, 0), (0.098, 0.150, 0), (0.070, 0.095, 0)], [0.009, 0.010, 0.010, 0.008], 10), whole(T @ place(0.44, 0, -0.30, 200)), tone=0.4 if DAY else 0.1)
     oil(T @ place(-0.42, 0.0, 0.30, 150), 1.0 if DAY else 1.1, 1.0)
     # Two seats: a chair, and at the other end hers.
     seat(at(TX, 0, 109.02))
@@ -621,6 +621,13 @@ def lantern():
         room.point(LAMP, (x, y - 0.24, z), 34, 0.05)            # what gets by its foot, onto the table
 
 
+def whole(M):
+    """A pot's place, moved to the middle of its quarter metre: the glaze draws its bands by that (pictures.js), and across its edge they would stop."""
+    M = np.array(M, dtype=float)
+    M[[0, 2], 3] = np.floor(M[[0, 2], 3] * 4) / 4 + 0.125
+    return M
+
+
 # -- the hearth
 
 def hearth():
@@ -657,7 +664,7 @@ def hearth():
     pot(M @ shift(fx, H, 0.42))
     # What stands on the slab beside it.
     for x, z, h, r, tone in ((-0.55, 0.24, 0.30, 0.095, 0.9), (-0.86, 0.26, 0.38, 0.115, 0.1)):
-        put('glaze', jug(h, r, 0.045, 0.056, 14), shift(x, H, z), tone=tone)
+        room.add('glaze', jug(h, r, 0.045, 0.056, 14), whole(M @ shift(x, H, z)), tone=tone)
     put('clay', bowl(0.135, 0.085, 18), shift(-0.60, H, 0.62))
     put('domus-puff', [geo(ball(0.033, (0.055 * math.cos(a), 0.070, 0.055 * math.sin(a)), 2, (1, 0.82, 1))) for a in (0.3, 2.4, 4.5)], shift(-0.60, H, 0.62), tone=0.4)
     put('oak', [lathe([(0, 0), (0.050, 0), (0.054, 0.010), (0.050, 0.135), (0.055, 0.145), (0.048, 0.146), (0.042, 0.02)], 18)], shift(-0.95, H, 0.60))
@@ -676,13 +683,14 @@ def hearth():
     put('walnut', block(-W - 0.14, W + 0.14, y1, y1 + 0.035, 0, D + 0.075, bevel=0.010), grain='x', dice=0.4)
     for k in (0, 1, 5, 6):                                      # plates along it either side of the slate, stood against the hood
         x = -1.02 + 0.34 * k
-        put('glaze' if k % 3 != 1 else 'copper', geo(turn(lathe([(0, 0.008), (0.066, 0.009), (0.082, 0.019), (0.114, 0.023)], 28), 'x', 78)), shift(x, y1 + 0.150, D - 0.020), tone=(0.1, 0.4, 0.9, 0.6)[k % 4])
-    for k in range(5):                                          # pans under it, on hooks
+        put('glaze' if k % 3 != 1 else 'domus-copper', geo(turn(lathe([(0, 0.008), (0.066, 0.009), (0.082, 0.019), (0.114, 0.023)], 28), 'x', 78)), shift(x, y1 + 0.150, D - 0.020), tone=(0.1, 0.4, 0.9, 0.6)[k % 4], lit_at=(0, 0.06, -0.34))
+    put('iron', tube([(-W - 0.02, y0 + 0.030, D + 0.036), (W + 0.02, y0 + 0.030, D + 0.036)], 0.0075, 6))      # a rail along the beam, and pans on hooks over it
+    for k in range(5):
         x, r = -0.92 + 0.30 * k + (0.62 if k > 1 else 0), 0.070 + 0.014 * (k * 2 % 3)
         if abs(x - fx) < 0.30:
             continue
         put('iron', tube([(x, y0 + 0.03, D + 0.030), (x, y0 - 0.02, D + 0.045), (x, y0 - 0.045, D + 0.034)], 0.0045, 6))
-        put('copper', geo(turn(lathe([(r, 0.0), (r + 0.010, 0.044), (r + 0.016, 0.049), (r + 0.004, 0.045), (r - 0.006, 0.010), (r * 0.55, 0.007), (0, 0.007)], 26), 'x', 90)), shift(x, y0 - 0.22 - r, D + 0.012))
+        put('domus-copper', geo(turn(lathe([(r, 0.0), (r + 0.010, 0.044), (r + 0.016, 0.049), (r + 0.004, 0.045), (r - 0.006, 0.010), (r * 0.55, 0.007), (0, 0.007)], 26), 'x', 90)), shift(x, y0 - 0.22 - r, D + 0.012))
         put('ironworn', tube([(x, y0 - 0.22, D + 0.030), (x, y0 - 0.12, D + 0.036), (x, y0 - 0.048, D + 0.034)], [0.0075, 0.0060, 0.0050], 5))
     # A slate on the hood: what is for dinner is the site's to write.
     room.spot('slate', spot(M, 0.0, 2.44, D - 0.185))
@@ -701,11 +709,11 @@ def pot(P):
     y = 0.30
     room.add('iron', [tube([(0, 1.12, 0), (0, y + 0.36, 0)], 0.007, 7), tube([(0.030, y + 0.40, 0), (0.0, y + 0.352, 0), (-0.024, y + 0.375, 0)], 0.007, 7)], P)
     room.add('iron', tube([(0.176 * math.cos(t), y + 0.165 + 0.195 * math.sin(t), 0) for t in np.linspace(0.0, math.pi, 17)], 0.0068, 7), P)
-    room.add('copper', lathe([(0, y - 0.075), (0.09, y - 0.068), (0.150, y - 0.025), (0.178, y + 0.045), (0.176, y + 0.110), (0.158, y + 0.160), (0.168, y + 0.172), (0.150, y + 0.168), (0.164, y + 0.105), (0.166, y + 0.045)], 26), P)
+    room.add('domus-copper', lathe([(0, y - 0.075), (0.09, y - 0.068), (0.150, y - 0.025), (0.178, y + 0.045), (0.176, y + 0.110), (0.158, y + 0.160), (0.168, y + 0.172), (0.150, y + 0.168), (0.164, y + 0.105), (0.166, y + 0.045)], 26), P)
     room.add('ironworn', [geo(turn(lathe([(0, 0), (0.017, 0), (0.014, 0.008), (0, 0.012)], 12), 'z', -90 * s)).xf(shift(s * 0.168, y + 0.150, 0)) for s in (-1, 1)], P)
     room.add('domus-puff', lathe([(0, y + 0.128), (0.155, y + 0.128)], 26), P, tone=0.3)
     room.pivot('potlid', spot(P, 0, y + 0.170, 0))
-    room.add('copper', lathe([(0.0, y + 0.222), (0.040, y + 0.220), (0.110, y + 0.204), (0.160, y + 0.180), (0.166, y + 0.170), (0.150, y + 0.172)], 26), P, to='potlid')
+    room.add('domus-copper', lathe([(0.0, y + 0.222), (0.040, y + 0.220), (0.110, y + 0.204), (0.160, y + 0.180), (0.166, y + 0.170), (0.150, y + 0.172)], 26), P, to='potlid')
     room.add('ironworn', [lathe([(0, y + 0.220), (0.010, y + 0.222), (0.008, y + 0.236), (0.020, y + 0.246), (0.018, y + 0.260), (0, y + 0.266)], 16)], P, to='potlid')
     room.spot('steam', spot(P, 0, y + 0.19, 0))
 
@@ -715,17 +723,17 @@ def dogs():
     for k, x in enumerate((-7.14, -6.42, -5.70)):
         M = at(x, 0, 114.24, 180)
         n, r = 30, 0.255                                         # stuffed, and stitched down in six places
-        fat = lambda t, k=k: 0.084 - 0.013 * max(0.0, math.cos(6 * t)) ** 3 + 0.004 * math.sin(5 * t + k) - 0.030 * max(0.0, math.sin(t)) ** 6      # low at the front, where they step over  # noqa: E731
+        fat = lambda t, k=k: 0.084 - 0.008 * max(0.0, math.cos(6 * t)) ** 2 + 0.004 * math.sin(5 * t + k) - 0.030 * max(0.0, math.sin(t)) ** 6      # low at the front, where they step over  # noqa: E731
         room.add(('domus-wool', HARD, 'domus-moss')[k], geo(loft([[((r + fat(t) * math.cos(a)) * math.cos(t) * 1.06, max(0.004, 0.072 + 0.95 * fat(t) * math.sin(a)), (r + fat(t) * math.cos(a)) * math.sin(t)) for a in (TAU * i / 8 for i in range(8))] for t in (TAU * j / n for j in range(n))], loop=True)), M, soft=True)
         room.add('domus-wool' if k else 'cloth', geo(lathe([(0, 0.086), (0.07, 0.093), (0.14, 0.089), (0.232, 0.070)], 20)), M @ np.diag([1.06, 1, 1, 1.0]), tone=0.4, soft=True)
         room.add('walnut', prism([(-0.145, 0.0), (0.145, 0.0), (0.160, 0.040), (0.145, 0.080), (-0.145, 0.080), (-0.160, 0.040)], 0, 0.016, 'z', 0.004), at(x, 1.02, Z1, 180), grain='x')
         room.spot('dog%d' % k, (x, 1.06, Z1 - 0.0175))
         room.add('bronze', [tube([(0, 1.30, 0.0), (0, 1.295, 0.045), (0, 1.325, 0.060)], 0.0060, 7), geo(turn(lathe([(0, 0), (0.024, 0), (0.021, 0.006), (0, 0.008)], 16), 'x', 90)).xf(shift(0, 1.30, 0))], at(x, 0, Z1, 180))
         s = 0.05 * (k - 1)
-        room.add(('domus-red', 'domus-blue', 'domus-puff')[k], [tube([(-0.012, 1.30, 0.045), (-0.050 - s, 1.22, 0.040), (-0.030, 1.135, 0.034), (0.016, 1.128, 0.034), (0.048, 1.20, 0.040), (0.012, 1.30, 0.045)], 0.0065, 6)], at(x, 0, Z1, 180))      # their leads
+        room.add(('domus-red', 'domus-blue', 'domus-puff')[k], [tube(S.curve([(-0.010, 1.312, 0.050), (-0.040 - s, 1.235, 0.040), (-0.034, 1.150, 0.034), (0.004, 1.122, 0.033), (0.040, 1.170, 0.036), (0.042, 1.245, 0.041), (0.010, 1.312, 0.050)], 2), 0.0060, 4)], at(x, 0, Z1, 180))      # their leads
         room.add('bronze', geo(turn(ring(0.012, 0.0028, 12, 5, 1.7), 'x', 90)), at(x - 0.004, 1.112, Z1 - 0.036, 180))
     oil_bracket(at(-6.06, 1.86, Z1, 180), 1.5 if DAY else 3.6)                  # a lamp over them, for whoever is up at night
-    B = at(-5.70, 0.060, 114.24, 200)
+    B = at(-5.70, 0.054, 114.24, 200) @ np.diag([0.90, 0.95, 0.90, 1.0])
     if DAY:
         dachshund(B)
     else:
@@ -759,7 +767,7 @@ def whelp(M):
     tail = S.path([(0.150, 0.070, -0.070), (0.212, 0.052, -0.015), (0.204, 0.046, 0.060), (0.160, 0.050, 0.128)], [0.036, 0.022, 0.014, 0.008])
     wing = S.blend(0.006, S.ell((-0.085, 0.158, -0.085), (0.105, 0.012, 0.060), (0, 38, 8)), *[S.path([(-0.150, 0.152, -0.010), (-0.080 + 0.045 * k, 0.176 - 0.010 * k, -0.085 - 0.022 * k), (0.030 + 0.012 * k, 0.158 - 0.012 * k, -0.150 + 0.030 * k)], [0.013, 0.010, 0.004]) for k in range(3)])
     leg = S.path([(-0.030, 0.050, 0.150), (0.030, 0.030, 0.190), (0.090, 0.026, 0.172)], [0.030, 0.020, 0.018])
-    room.add('hide', S.mould(S.blend(0.008, S.blend(0.018, S.path(back, fat), head, tail, leg), wing), 0.0080, 2450, None, 'skin', lambda P: np.clip(0.2 + 5.0 * (P[:, 1] - 0.05), 0, 1)), M, soft=True)
+    room.add('hide', S.mould(S.blend(0.008, S.blend(0.018, S.path(back, fat), head, tail, leg), wing), 0.0080, 2330, None, 'skin', lambda P: np.clip(0.2 + 5.0 * (P[:, 1] - 0.05), 0, 1)), M, soft=True)
     room.add('horn', [geo(tube([(0.018 + 0.008 * s, 0.146, 0.142 + 0.026 * s), (-0.012 + 0.010 * s, 0.176, 0.160 + 0.036 * s), (-0.050 + 0.010 * s, 0.186, 0.176 + 0.040 * s)], [0.0095, 0.0070, 0.0015], 7)) for s in (-1, 1)], M, tone=0.6)
     room.add('horn', [geo(lathe([(0.011, 0.0), (0.0, 0.026)], 5)).xf(shift(p[0], p[1] + 0.92 * r, p[2])) for p, r in list(zip(back, fat))[20:36:3]], M, tone=0.3)
     room.add('soot', [geo(tube([(0.072 + 0.010 * s, 0.121, 0.120 + 0.033 * s), (0.084 + 0.010 * s, 0.113, 0.111 + 0.033 * s), (0.096 + 0.008 * s, 0.112, 0.102 + 0.029 * s)], 0.0026, 5)) for s in (-1, 1)], M)      # its eyes, shut
