@@ -198,7 +198,7 @@ def cap():
     room.sun(SKY, SUN, 26.0, 0.7)
     room.area(SKY, (CX, top - 0.05, CZ), (CX, 0, CZ), 1.2, 1.2, 420)
     room.area(SKY, (CX, top - 0.05, CZ), (CX, 0, CZ), 1.1, 1.1, 270, spread=22.0)      # and down the middle of the shaft, on to the round floor
-    room.point(SKY, (CX, 9.7, CZ), 190, 0.5)
+    room.point(SKY, (CX, 9.7, CZ), 360, 0.5)
     # (the last is what comes back up off the walls on to the rafters)
     for a, b, p, q in ((-9, -c, -9, 9), (c, 9, -9, 9), (-c, c, -9, -c), (-c, c, c, 9)):
         room.shade(block(CX + a, CX + b, top + 0.02, top + 0.05, CZ + p, CZ + q, bevel=0))

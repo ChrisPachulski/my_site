@@ -43,12 +43,12 @@ def shapes(kind, fine, barred=False):
     whole = b(0.020, b(0.010, body, skull), tail)
     legs = S.both(b(0.0, q([(0.021, 0.050, 0.010), (0.023, 0.008, 0.016)], [0.0065, 0.0050]), *[q([(0.023, 0.006, 0.016), (0.023 + 0.016 * s, 0.004, 0.046 - 0.006 * abs(s))], [0.0050, 0.0030]) for s in (-1, 0, 1)], q([(0.023, 0.006, 0.016), (0.023, 0.004, -0.006)], [0.0045, 0.0030])))
     bill = merge([geo(tube([(0, -0.004, 0.030), (0, -0.0055, 0.044), (0, -0.0085, 0.054), (0, -0.0135, 0.0595)], [0.0062, 0.0048, 0.0036, 0.0010], 6)), geo(ball(0.0048, (0, 0.0006, 0.0375), 1, (1.25, 0.7, 1.2)))]).xf(H)
-    eyes = merge([geo(ball(0.0050, (s * 0.0205, 0.0050, 0.0110), 1)).xf(H) for s in (-1, 1)]) if kind == 0 else merge([geo(tube([(s * 0.0228, 0.0055, 0.0050), (s * 0.0232, 0.0025, 0.0105), (s * 0.0212, 0.0040, 0.0160)], 0.0011, 3)).xf(H) for s in (-1, 1)])
+    eyes = merge([geo(ball(0.0046, (s * 0.0190, 0.0056, 0.0118), 1)).xf(H) for s in (-1, 1)]) if kind == 0 else merge([geo(tube([(s * 0.0228, 0.0055, 0.0050), (s * 0.0232, 0.0025, 0.0105), (s * 0.0212, 0.0040, 0.0160)], 0.0011, 3)).xf(H) for s in (-1, 1)])
     near = lambda P: np.clip(1.2 - np.linalg.norm(P - head.astype(np.float32), axis=1) / 0.05, 0, 1) * 0.6      # noqa: E731
     # Its tail's end is darker, and its throat has a sheen: places on the ramp, 0 to 1.
     tint = lambda P: np.clip(0.9 * S.smin(np.zeros(len(P)) + 1.0, (-P[:, 2] - 0.150) / 0.030, 0.2), 0, 1) + 0.45 * np.exp(-((P[:, 1] - 0.168) / 0.018) ** 2) * (P[:, 2] > 0.02)      # noqa: E731
     if fine == 2:
-        return moulded(whole, 0.0054, 860, tint, 0.005, near), moulded(wings(), 0.0058, 420, lambda P: 0.12 + 0.24 * bars(P), 0.004), moulded(legs, 0.0042, 92), eyes, bill
+        return moulded(whole, 0.0048, 1080, tint, 0.005, near), moulded(wings(), 0.0058, 420, lambda P: 0.12 + 0.24 * bars(P), 0.004), moulded(legs, 0.0042, 92), eyes, bill
     wing_ = wings()
     one = b(0.0035, whole, wing_)
 
