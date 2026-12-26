@@ -230,7 +230,7 @@ def rise():
     put('bellhalldoor', block(-0.35, 0.35, 0.01, 2.06, 0, 0.018, bevel=0), D, grain='y', dice=0.25, tone=0.6, lit_at=(0, 0, 0.08))
     put('bellhalldoor', [raised(-0.27, 0.27, 0.14, 0.78, 0.019), raised(-0.27, 0.27, 0.94, 1.90, 0.019)], D, tone=0.7, lit_at=(0, 0, 0.08))
     put(BRASS, [geo(ball(0.028, (0.285, 0.86, 0.055), 1)), block(-0.33, 0.33, 0.02, 0.115, 0.018, 0.022, bevel=0.002)], D, lit_at=(0, 0, 0.05))
-    room.point(LAMP, spot(M, 0, 3.75, -2.75), 95 if DAY else 105, 0.10)
+    room.point(LAMP, spot(M, 0, 3.75, -2.75), 95 if DAY else 52, 0.10)
     room.point(LAMP, spot(M, -0.30, 2.05, -0.62), 6 if DAY else 9, 0.05)
     # A lamp in the reveal of it, on the visitor's left.
     G = M @ shift(-w, 1.62, -0.16) @ rot('y', 90)
@@ -257,24 +257,24 @@ def before():
     dip = [0.012 * sum(math.exp(-((x - u) / 0.20) ** 2) for u in U) for x in X]
     put('pavon', loft([[(x, 0.0, 0.62), (x, STEP - 0.036, 0.62), (x, STEP - 0.030, 0.635), (x, STEP - 0.010 - d, 0.637), (x, STEP - d, 0.622), (x, STEP - 0.6 * d, 0.30), (x, STEP - 0.2 * d, 0.14), (x, STEP, 0.07), (x, STEP, 0.0)] for x, d in zip(X, dip)], caps=False), dice=0.4, tone=0.25)
     y = 3.20
-    put(NUT, block(-half, half, y - 0.11, y + 0.11, OUT - 0.10, OUT + 0.10, bevel=0.018), grain='x', dice=0.22, lit_at=(0.012, -0.012, 0))
-    put(BRASS, [block(x - 0.022, x + 0.022, y - 0.114, y + 0.114, OUT - 0.104, OUT + 0.104, bevel=0.003) for x in (-1.03, 0.0, 1.03)], lit_at=(0.020, -0.020, 0))
+    put(NUT, block(-half, half, y - 0.11, y + 0.11, OUT - 0.10, OUT + 0.10, bevel=0.018), grain='x', dice=0.22, lit_at=(0.045, -0.035, 0))
+    put(BRASS, [block(x - 0.022, x + 0.022, y - 0.114, y + 0.114, OUT - 0.104, OUT + 0.104, bevel=0.003) for x in (-1.03, 0.0, 1.03)], lit_at=(0.062, -0.050, 0))
     for x in (-1.03, 0.0, 1.03):
-        put(BRASS, [stud(0.011, 0.008, 12).xf(shift(x, y + s * 0.07, OUT + 0.104)) for s in (-1, 1)], lit_at=(0.020, -0.020, 0))
+        put(BRASS, [stud(0.011, 0.008, 12).xf(shift(x, y + s * 0.07, OUT + 0.104)) for s in (-1, 1)], lit_at=(0.062, -0.050, 0))
     for s in (-1, 1):                                               # what carries it: a scrolled bracket on either side wall
         side = [(0, 0), *[(0.30 - 0.012 * q * q / 9, -0.055 * q / 3) for q in range(4)], *[(0.288 - 0.20 * math.sin(a), -0.055 - 0.200 * (1 - math.cos(a))) for a in np.linspace(0.2, 1.45, 7)], (0.070, -0.262), (0.055, -0.300), (0.025, -0.325), (0, -0.33)]      # short: the last bell's arm goes by it
         put(NUT, prism([(s * -0.42 * u, v) for u, v in side], OUT - 0.08, OUT + 0.08, 'z', 0.008), shift(s * half, y - 0.11, 0), grain='x', tone=0.2, dice=0.12, lit_at=(0.14, -0.10, 0.12 * s))
     for u in U:                                                     # the bells' bearings
         for s in (-1, 1):
-            put('iron', [prism([(-0.040, 0.0), (0.040, 0.0), (0.020, -0.120), (0.012, -0.148), (-0.012, -0.148), (-0.020, -0.120)], OUT + s * 0.055 - 0.006, OUT + s * 0.055 + 0.006, 'z', 0.002)], shift(u, y - 0.108, 0))
+            put('iron', [prism([(-0.040, 0.0), (0.040, 0.0), (0.020, -0.120), (0.012, -0.148), (-0.012, -0.148), (-0.020, -0.120)], OUT + s * 0.055 - 0.006, OUT + s * 0.055 + 0.006, 'z', 0.002)], shift(u, y - 0.108, 0), lit_at=(0.062, -0.050, 0))
     # Five lamps along its top, whose light goes up the wall and down over the doors.
     for k, x in enumerate((-2.0 + 0.10, -1.03, 0.0, 1.03, 1.90)):
         bronze, nose = lamp()
         L = END @ place(x, y + 0.11, OUT, 270 if k % 2 else 262, 0.92)
         room.add('bronze', bronze, L)
         LIT.extend(spot(L, nose[0], nose[1] - 0.050, nose[2]))
-        room.point(LAMP, spot(L, nose[0], nose[1] + 0.03, nose[2] - 0.0), 6 if DAY else 8, 0.02)
-    room.area(LAMP, spot(END, 0, y - 0.13, OUT + 0.25), spot(END, 0, 1.2, 0.0), 3.9, 0.10, 34 if DAY else 40)
+        room.point(LAMP, spot(L, nose[0], nose[1] + 0.03, nose[2] - 0.0), 4 if DAY else 8, 0.02)
+    room.area(LAMP, spot(END, 0, y - 0.13, OUT + 0.25), spot(END, 0, 1.2, 0.0), 3.9, 0.10, 25 if DAY else 40)
 
 
 # -- one of each: a door, a bell, a rope, a hatch, a name, a lens
@@ -626,8 +626,8 @@ def pegs():
     for x in (-0.680, -0.425, -0.165, 0.115):
         put(NUT, facing(lathe([(0.016, 0.0), (0.012, 0.010), (0.010, 0.040), (0.017, 0.052), (0.014, 0.060), (0, 0.063)], 14)), shift(x, 1.715, 0.024) @ rot('x', -12), tone=0.7)
     # The four who live here are not alike, whatever their doors are: a sun hat, a broad felt one, a tall cap, a round one with a turned-up edge.
-    kinds = (('straw', [(0, 0.074), (0.040, 0.072), (0.070, 0.060), (0.083, 0.034), (0.086, 0.010), (0.100, 0.002), (0.128, -0.004), (0.150, -0.016), (0.153, -0.020), (0.149, -0.022), (0.126, -0.010), (0.090, -0.004), (0, -0.003)], 'domus-red', 0.0),
-             ('domus-blue', [(0, 0.196), (0.006, 0.195), (0.012, 0.190), (0.022, 0.172), (0.044, 0.120), (0.068, 0.060), (0.082, 0.020), (0.090, 0.000), (0.092, -0.006), (0.086, -0.008), (0, -0.006)], None, 1.0),
+    kinds = (('rope', [(0, 0.074), (0.040, 0.072), (0.070, 0.060), (0.083, 0.034), (0.086, 0.010), (0.100, 0.002), (0.128, -0.004), (0.150, -0.016), (0.153, -0.020), (0.149, -0.022), (0.126, -0.010), (0.090, -0.004), (0, -0.003)], 'domus-red', 0.0),
+             ('cloth', [(0, 0.196), (0.006, 0.195), (0.012, 0.190), (0.022, 0.172), (0.044, 0.120), (0.068, 0.060), (0.082, 0.020), (0.090, 0.000), (0.092, -0.006), (0.086, -0.008), (0, -0.006)], None, 1.0),
              ('bellhallfelt', [(0, 0.062), (0.050, 0.060), (0.078, 0.048), (0.086, 0.026), (0.088, 0.006), (0.106, 0.000), (0.136, 0.006), (0.152, 0.016), (0.154, 0.011), (0.134, 0.000), (0.100, -0.006), (0, -0.005)], 'leather', 0.0),
              ('domus-moss', [(0, 0.084), (0.030, 0.082), (0.058, 0.072), (0.076, 0.052), (0.084, 0.026), (0.086, 0.006), (0.100, 0.001), (0.114, 0.008), (0.122, 0.020), (0.125, 0.017), (0.117, 0.002), (0.102, -0.006), (0, -0.005)], 'domus-cream', 0.0))
     for k, (mat, outline, band, tall) in enumerate(kinds):

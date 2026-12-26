@@ -158,5 +158,5 @@ export const PAINTS = {
   bellhallbrass: ['#cda254', '#cc9a52', 0.30, 'polished', { metal: 0.82 }],
   bellhallenamel: ['#efe6d0', '#dccdb4', 0.22, 'plain'],
   bellhallfur: ['#b06a34', '#6a6480', 0.86, 'bellhallfur'],
-  bellhallfelt: ['#5a4a3a', '#443c58', 0.96, 'plain'],
+  bellhallfelt: ['#5a4a3a', '#443c58', 0.96, 'weave'],
 };
