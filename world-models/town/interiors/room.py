@@ -133,7 +133,7 @@ class Room:
             keep = np.max(F @ np.array(only, dtype=float).T, axis=1) > 0.35
             some = np.repeat(keep, 3)
             P, N, uv, T, K = P[some], N[some], uv[some], T[keep], None if K is None else K[some]
-        self.pieces.append(dict(mesh=to, mat=IDS[mat], P=P, N=N, T=T, uv=uv, seed=np.full(len(P), seed) if K is None or tone is not None else K, toned=K is not None and tone is None, mapped=mapped, ghost=ghost, aside=lit_at, soft=soft))
+        self.pieces.append(dict(mesh=to, mat=IDS[mat], P=P, N=N, T=T, uv=uv, seed=np.full(len(P), seed) if K is None or tone is not None else K, toned=K is not None and tone is None, by=by, mapped=mapped, ghost=ghost, aside=lit_at, soft=soft))
         return self
 
     def pivot(self, name, at):
@@ -152,8 +152,9 @@ class Room:
     def point(self, channel, at, watts, radius=0.1):
         self.light(channel, 'POINT', at, watts, radius=radius)
 
-    def area(self, channel, at, to, w, h, watts):
-        self.light(channel, 'AREA', at, watts, to=to, w=w, h=h)
+    def area(self, channel, at, to, w, h, watts, spread=180.0):
+        """spread: how wide it throws its light, degrees: less than 180 for an opening deep in a roof."""
+        self.light(channel, 'AREA', at, watts, to=to, w=w, h=h, **({} if spread == 180.0 else dict(spread=spread)))
 
     def sun(self, channel, toward, strength, angle=1.0):
         self.light(channel, 'SUN', toward, strength, angle=angle)
@@ -288,6 +289,8 @@ class Room:
                 d.shadow_soft_size = l['radius']
             if l['kind'] == 'AREA':
                 d.shape, d.size, d.size_y = 'RECTANGLE', l['w'], l['h']
+                if 'spread' in l:
+                    d.spread = math.radians(l['spread'])
             if way is not None:
                 from mathutils import Vector
                 ob.rotation_euler = Vector(way).to_track_quat('-Z', 'Y').to_euler()
@@ -378,6 +381,10 @@ class Room:
         print('ROOM %s %s: %d pieces, %d triangles' % (self.id, self.mode, len(self.pieces), self.tris()), flush=True)
         print('NOTE triangles: ' + ', '.join('%s %d' % kv for kv in sorted(self.spent.items(), key=lambda kv: -kv[1])), flush=True)
         self.unseen()
+        kept = {}
+        for p in self.pieces:
+            kept[p['by']] = kept.get(p['by'], 0) + int(p['keep'].sum())
+        print('NOTE triangles written: ' + ', '.join('%s %d' % kv for kv in sorted(kept.items(), key=lambda kv: -kv[1])), flush=True)
         light = self.bake()
         for p in self.pieces:
             some = np.repeat(p['keep'], 3)

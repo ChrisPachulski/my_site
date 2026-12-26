@@ -18,20 +18,24 @@ const FOOT_ = 3.30;                                                   // the nes
 const KINDS = `
   } else if (kind == ${KIND.postwall}) {                            // a painted foot, a pale field, a frieze of waves; and over it lime, a red line round every nest, and what birds leave
     float y = p.y; bool x_ = an.x > an.z; float u = x_ ? s.x - MID_.y : s.x - MID_.x; float lay = u + (x_ ? (n0.x > 0.0 ? 0.0 : 17.0) : (n0.z > 0.0 ? 31.0 : 47.0)); vec2 q = vec2(lay, y); float hand_ = 0.0035 * (noise(q * 15.0) - 0.5); float w = 0.0028 + px * 0.6; vec3 t;
-    float gone = fbm(q * 0.85 + 13.0) + 0.013 * (noise(q * 24.0) - 0.5) + 0.0045 * (noise(q * 80.0) - 0.5) + 0.09 * smoothstep(0.35, 0.0, y) - 0.05 * smoothstep(3.0, 3.4, y); float in_edge = clamp((gone - 0.668) / max(fwidth(gone), 1e-5), -400.0, 400.0); float off = clamp(in_edge + 0.5, 0.0, 1.0); in_edge *= px;
+    float gone = fbm(q * 0.85 + 13.0) + 0.013 * (noise(q * 24.0) - 0.5) + 0.0045 * (noise(q * 80.0) - 0.5) + 0.09 * smoothstep(0.35, 0.0, y) - 0.05 * smoothstep(3.0, 3.4, y) - (x_ && n0.x > 0.0 ? 0.16 * smoothstep(1.25, 0.75, abs(u)) * step(1.17, y) * step(y, 3.1) : 0.0); float in_edge = clamp((gone - 0.668) / max(fwidth(gone), 1e-5), -400.0, 400.0); float off = clamp(in_edge + 0.5, 0.0, 1.0); in_edge *= px;
     if (y < 1.10) {                                                   // panels between lines
       t = POST0 * (0.74 + 0.46 * fbm(q * vec2(2.0, 5.0) + 3.0)); float pitch = 0.86; float to_ = abs(fract(u / pitch) - 0.5) * pitch; vec2 in_ = vec2(0.375 - to_, min(y - 0.24, 0.94 - y)); float li = min(in_.x, in_.y) + hand_; t = mix(t, t * 1.25, step(0.0, li)); t = mix(t, POST2, 0.85 * smoothstep(w + px, w, abs(li))); t = mix(t, POST2, 0.5 * smoothstep(w * 0.6 + px, w * 0.5, abs(li - 0.030)) * step(0.0, li)); t *= mix(0.55, 1.0, smoothstep(0.0, 0.34, y + 0.15 * grime));
     } else if (y < 1.17) t = mix(POST1, POST2, smoothstep(w + px, w, abs(y - 1.155 + hand_)));
     else if (y < 2.795) {
       t = col * (0.92 + 0.14 * grime); float pitch = 1.29; float to_ = abs(fract(u / pitch + 0.5) - 0.5) * pitch; vec2 in_ = vec2(0.56 - to_, min(y - 1.27, 2.70 - y)); float li = min(in_.x, in_.y) + hand_; t = mix(t, POST0 * 1.1, 0.80 * smoothstep(0.011 + px, 0.009, abs(li))); t = mix(t, POST2 * 0.8, 0.7 * smoothstep(w + px, w, abs(li - 0.032)));
-      float node = fract(y / 0.150) - 0.5; float stem = 0.645 - to_; float lf = length(vec2(stem - 0.020 - 0.11 * abs(node), node * 0.075)); if (li < -0.012) { t = mix(t, POST3, 0.85 * smoothstep(0.0035 + px, 0.002, abs(stem))); t = mix(t, POST3 * (0.8 + 0.5 * noise(q * 40.0)), 0.88 * smoothstep(0.013 + px, 0.009, lf)); }      // a slender stem of laurel between them
+      float side_ = sign(fract(u / pitch + 0.5) - 0.5); float stem = 0.645 - to_; float lf = 1.0; for (int i = 0; i < 2; i++) { float yy = y / 0.115 + 0.5 * float(i); float nd = (fract(yy) - 0.5) * 0.115; vec2 lp = vec2((float(i) < 0.5 ? 1.0 : -1.0) * stem * side_ - 0.026, nd - 0.018); lp = vec2(lp.x * 0.80 - lp.y * 0.60, lp.x * 0.60 + lp.y * 0.80); lp = vec2(lp.x * 0.35 + lp.y * 0.94, lp.x * 0.94 - lp.y * 0.35); lf = min(lf, length(vec2(lp.x * 0.42, lp.y))); } if (li > 0.05) for (int i = 0; i < 3; i++) {       // and in each panel doves, as somebody painted them who had watched them
+        float pn = floor(u / pitch + 0.5) + (x_ ? 9.0 : 0.0) + (lay - u); vec2 h2 = vec2(hash(vec2(pn, float(i) + 0.5)), hash(vec2(pn + 3.0, float(i) + 0.5))); vec2 bp = vec2((fract(u / pitch + 0.5) - 0.5) * pitch, y - 1.52 - 0.40 * float(i)) - vec2((h2.x - 0.5) * 0.60, (h2.y - 0.5) * 0.22); float big = 0.105 + 0.035 * h2.y; if (hash(h2 * 3.0) > 0.5) bp.x = -bp.x; float tn = 0.15 + 0.4 * h2.x; bp = vec2(bp.x * cos(tn) + bp.y * sin(tn), bp.y * cos(tn) - bp.x * sin(tn)) / big;
+        float body_ = min(length(vec2(bp.x / 0.52, bp.y / 0.155)) - 1.0, (length(bp - vec2(0.50, 0.075)) - 0.115) * 6.0) * 0.16; float tail_ = taper(bp, vec2(-0.40, -0.01), vec2(-0.92, -0.07), 0.06, 0.17); float near_w = min(taper(bp, vec2(0.10, 0.06), vec2(-0.16, 0.56), 0.19, 0.15), taper(bp, vec2(-0.16, 0.56), vec2(-0.52, 0.92), 0.15, 0.02)); float far_w = min(taper(bp, vec2(0.12, 0.06), vec2(0.24, 0.52), 0.14, 0.11), taper(bp, vec2(0.24, 0.52), vec2(0.13, 0.90), 0.11, 0.015));
+        float ee = px / big + 0.012; float brush = 0.78 + 0.22 * noise(bp * vec2(7.0, 19.0)); float all_ = min(min(body_, tail_), near_w); vec3 dk = mix(POST4, vec3(0.10, 0.09, 0.10), 0.35); vec3 lt = WHITE_ * 0.92; float fw = smoothstep(ee, -ee, far_w); t = mix(t, mix(dk, lt, 0.35), 0.75 * fw * brush); float aw = smoothstep(ee, -ee, all_); t = mix(t, mix(lt, dk, 0.55 * smoothstep(0.10, 0.85, bp.y) + 0.35 * smoothstep(-0.55, -0.9, bp.x)), 0.88 * aw * brush); t = mix(t, dk, 0.80 * brush * smoothstep(0.045 + ee, 0.020, abs(all_)) * step(bp.y, 0.98)); t = mix(t, dk, smoothstep(0.022 + ee, 0.010, length(bp - vec2(0.53, 0.095)))); }
+      if (li < -0.012) { t = mix(t, POST3, 0.85 * smoothstep(0.0035 + px, 0.002, abs(stem))); t = mix(t, POST3 * (0.8 + 0.5 * noise(q * 40.0)), 0.88 * smoothstep(0.013 + px, 0.009, lf)); }      // a slender stem of laurel between them
     } else if (y < 3.10) {                                            // waves that run round the room
       float v = (y - 2.835) / 0.155; float a = fract(lay / 0.225); vec2 c = (vec2(a, clamp(v, 0.0, 1.0)) - vec2(0.60, 0.52)) * vec2(1.45, 1.0); float r_ = length(c); float curl = v < 0.10 + 0.62 * pow(a, 2.2) || (r_ < 0.42 && r_ > 0.20 && a > 0.18 && !(c.x < 0.0 && c.y < -0.1)) ? 1.0 : 0.0; t = mix(POST0 * (0.85 + 0.35 * grime), POST2 * 1.05, curl * step(0.0, v) * step(v, 1.0)); t = mix(t, POST1, smoothstep(0.012 + px, 0.009, min(abs(y - 2.812), abs(y - 3.010))));
     } else {
       float jj = log(max(1e-3, 1.0 - (y - ${FOOT_.toFixed(2)}) * 0.058333)) / log(0.965); float j = max(0.0, floor(jj + 0.16)); float k = pow(0.975, j); float yj = ${FOOT_.toFixed(2)} + 17.142857 * (1.0 - pow(0.965, j)); float yn = ${FOOT_.toFixed(2)} + 17.142857 * (1.0 - pow(0.965, j + 1.0));
-      float odd = mod(j, 2.0); float uu = u - 0.4 * odd; float du = uu - 0.8 * floor(uu / 0.8 + 0.5); vec2 m = vec2(du, y - yj); float d = m.y > 0.2 * k ? length(m - vec2(0.0, 0.2 * k)) - 0.14 * k : abs(m.x) - 0.14 * k;
+      float odd = mod(j, 2.0); float uu = u - 0.4 * odd; float at_ = 0.8 * floor(uu / 0.8 + 0.5); float du = uu - at_ + step(2.1, abs(at_ + 0.4 * odd)) * 9.0; vec2 m = vec2(du, y - yj); float d = m.y > 0.2 * k ? length(m - vec2(0.0, 0.2 * k)) - 0.14 * k : abs(m.x) - 0.14 * k;
       t = col * (0.80 + 0.34 * grime) * (0.94 + 0.10 * noise(vec2(lay * 1.3, y * 9.0))); float worn = smoothstep(0.30, 0.55, fbm(q * 2.6 + j)); float band = smoothstep(0.013 + px, 0.010, abs(d - 0.052 * k + hand_)) * step(-0.004, m.y); t = mix(t, POST0 * 1.15, band * (0.50 + 0.40 * worn)); t = mix(t, POST2, smoothstep(w * 0.8 + px, w * 0.6, abs(d - 0.078 * k + hand_)) * step(-0.004, m.y) * 0.55 * worn);
-      float un = u - 0.4 * (1.0 - odd); float dn = un - 0.8 * floor(un / 0.8 + 0.5); float low = yn - 0.05 - y; float run = smoothstep(0.50, 0.78, noise(vec2(lay * 42.0, j * 7.0 + y * 1.1))) * smoothstep(0.17 * k, 0.12 * k, abs(dn)) * step(0.0, low) * smoothstep(0.10 + 0.40 * noise(vec2(lay * 21.0, j)), 0.0, low); float dirt = smoothstep(0.24 * k, 0.05, abs(dn)) * exp(-max(low, 0.0) * 7.0) * step(0.0, low); t *= 1.0 - 0.42 * dirt; t = mix(t, WHITE_, 0.75 * run);      // under each landing brick
+      float un = u - 0.4 * (1.0 - odd); float an_ = 0.8 * floor(un / 0.8 + 0.5); float dn = un - an_ + step(2.1, abs(an_ + 0.4 * (1.0 - odd))) * 9.0; float low = yn - 0.05 - y; float run = smoothstep(0.50, 0.78, noise(vec2(lay * 42.0, j * 7.0 + y * 1.1))) * smoothstep(0.17 * k, 0.12 * k, abs(dn)) * step(0.0, low) * smoothstep(0.10 + 0.40 * noise(vec2(lay * 21.0, j)), 0.0, low); float dirt = smoothstep(0.24 * k, 0.05, abs(dn)) * exp(-max(low, 0.0) * 7.0) * step(0.0, low); t *= 1.0 - 0.42 * dirt; t = mix(t, WHITE_, 0.75 * run);      // under each landing brick
       t *= 1.0 - 0.26 * smoothstep(0.03, 0.0, abs(d)) * step(-0.02, m.y);
     }
     float crack = smoothstep(0.0016 + 0.6 * px, 0.0004, abs(fbm(q * vec2(1.6, 0.8) + 4.0) - 0.50)) * smoothstep(0.58, 0.74, noise(q * 0.8 + 2.0)); t *= 1.0 - 0.40 * crack; t *= 1.0 + 0.45 * ga.g + 0.30 * gb.b;
@@ -59,13 +63,19 @@ const KINDS = `
     float w5 = tone_ * 5.0; vec3 own = w5 < 1.0 ? POST0 * 1.5 : w5 < 2.0 ? POST4 * 1.2 : w5 < 3.0 ? POST3 * 1.5 : w5 < 4.0 ? STONE_ : POST2; float plank = fract(s.y / 0.021); float j = smoothstep(0.0, 0.12 + 30.0 * px, min(plank, 1.0 - plank)); float bare = smoothstep(0.52, 0.70, fbm(s * vec2(9.0, 34.0) + seed * 9.0)); float hair = noise(vec2(s.x * 14.0, s.y * 420.0)) * (1.0 - smoothstep(0.001, 0.004, px));
     col = own * (0.80 + 0.36 * grime) * (0.92 + 0.16 * hair); col = mix(col, vec3(0.19, 0.115, 0.06) * (0.7 + 0.6 * hair), 0.75 * bare); col *= mix(0.45, 1.0, j); col = mix(col, col * 1.7 + 0.02, edge * 0.8); h = 0.0012 * j; rough = 0.42; coat = 0.45; if (w5 > 4.0) { metal = 0.55 * (1.0 - bare); rough = 0.30; }
   } else if (kind == ${KIND.postplume}) {                        // feathers: small and close, soft at the edge; its number is how dark a spot is
-    float nv_ = max(dot(n0, -way), 0.0); vec2 f2 = vec2(vO.x + vO.z, vO.y * 1.3) * 88.0; f2.x += 0.5 * mod(floor(f2.y), 2.0); vec2 fc = fract(f2) - vec2(0.5, 0.1); float sc = smoothstep(0.62, 0.30, length(fc * vec2(1.0, 0.8))); float fine = 1.0 - smoothstep(0.0012, 0.0048, px); float k = toned ? tone_ : 0.06; col = mix(col, DUSK_, 0.86 * k); col *= mix(1.0, 0.86 + 0.20 * sc, fine) * (0.93 + 0.12 * noise(vO.xz * 60.0 + vO.y * 40.0)); col += col * 0.28 * pow(1.0 - nv_, 2.2); col = mix(col, col * vec3(0.72, 1.12, 0.98), 0.5 * smoothstep(0.38, 0.50, k) * smoothstep(0.62, 0.50, k)); h = 0.0006 * sc * fine; coat = 0.10; rough = 0.66;
+    float nv_ = max(dot(n0, -way), 0.0); vec2 f2 = vec2(vO.x + vO.z, vO.y * 1.3) * 88.0; f2.x += 0.5 * mod(floor(f2.y), 2.0); vec2 fc = fract(f2) - vec2(0.5, 0.1); float sc = smoothstep(0.62, 0.30, length(fc * vec2(1.0, 0.8))); float fine = 1.0 - smoothstep(0.0012, 0.0048, px); float k = toned ? tone_ : 0.06; col = mix(col, DUSK_, 0.86 * k); col *= mix(1.0, 0.95 + 0.07 * sc, fine) * (0.93 + 0.12 * noise(vO.xz * 60.0 + vO.y * 40.0)); col += col * 0.28 * pow(1.0 - nv_, 2.2); col = mix(col, col * vec3(0.72, 1.12, 0.98), 0.5 * smoothstep(0.38, 0.50, k) * smoothstep(0.62, 0.50, k)); h = 0.0006 * sc * fine; coat = 0.10; rough = 0.66;
   } else if (kind == ${KIND.postglow}) {                         // somebody has a light on; or the lantern at the spire's end
-    vec3 g = tone_ < 0.5 ? vec3(1.0, 0.52, 0.16) : VIOLET_; float far_ = tone_ > 0.93 ? 2.4 : 0.55; give = g * far_ * (0.90 + 0.10 * sin(uTime * (1.7 + 2.0 * fract(tone_ * 37.0)) + vP.x * 9.0 + vP.z * 7.0)); col = vec3(0.0); rough = 1.0;
+    vec3 g = tone_ < 0.5 ? vec3(1.0, 0.44, 0.11) : VIOLET_; float nv_ = max(dot(n0, -way), 0.0); float far_ = tone_ > 0.97 ? 0.75 + 1.25 * nv_ * nv_ : tone_ > 0.93 ? 0.40 : tone_ > 0.44 ? GLASS_ * (0.30 + 1.0 * nv_ * nv_) : 0.62 * (0.75 + 0.45 * noise(vP.xz * 9.0 + vP.y * 7.0)); give = g * far_ * (0.90 + 0.10 * sin(uTime * (1.7 + 2.0 * fract(tone_ * 37.0)) + vP.x * 9.0 + vP.z * 7.0)); col = vec3(0.0); rough = 1.0;
   } else if (kind == ${KIND.postplanet}) {                       // a giant in bands of cloud
     float lat = vO.y / 0.092; float run = atan(vO.z, vO.x) * 2.0; float wav = fbm(vec2(run * 1.6, lat * 7.0) + 3.0); float bd = sin((lat + 0.10 * (wav - 0.5)) * 17.0); col = mix(col, POST0 * 1.5, 0.55 * smoothstep(0.1, 0.8, bd)); col = mix(col, WHITE_, 0.55 * smoothstep(0.2, 0.9, -bd)); vec2 sp = vec2(fract(run / 6.28319 + 0.3) - 0.5, (lat + 0.34) * 0.5); col = mix(col, POST0 * 1.2, smoothstep(0.075, 0.060, length(sp * vec2(1.4, 1.6)))); col *= 0.85 + 0.3 * wav; coat = 0.8; rough = 0.26;
   } else if (kind == ${KIND.postclay}) {                         // a landing brick, or a nest's lip: and birds have stood on it
     float g = noise(p.xy * 60.0 + p.z * 47.0); col *= (0.72 + 0.50 * hash(floor(vec2(p.x + p.z, p.y) * 3.1) + 0.5)) * (0.82 + 0.34 * grime) * (0.88 + 0.24 * g); col = mix(col, WHITE_, 0.62 * smoothstep(0.55, 0.9, n0.y) * smoothstep(0.42, 0.66, noise(p.xz * 27.0 + p.y * 9.0))); h = 0.0016 * g; rough = 0.9;
+  } else if (kind == ${KIND.postchart}) {                        // a painted board: five skies side by side, each with its orbits round its lamp
+    vec2 q = vec2(p.x + 9.4, p.y); float bay = clamp(floor(q.x / 0.52 + 0.5), -2.0, 2.0); vec2 c = q - vec2(bay * 0.52, 1.945); float e = px * 0.8 + 0.0006; col *= (0.62 + 0.62 * fbm(s * 3.0 + 5.0)) * (1.0 + 0.5 * ga.r); vec3 gold = POST2 * 1.15; float mk = 0.0; float r = length(c); float up_ = step(abs(c.x), 0.248);
+    for (int k = 0; k < 4; k++) { float rr = 0.085 + 0.052 * float(k) + 0.012 * hash(vec2(bay, float(k))); float a = 6.28319 * hash(vec2(bay + 7.0, float(k) + 3.0)) + uTime * 0.05 * (float(k) < 1.5 ? 1.0 : -0.6); mk = max(mk, 0.62 * smoothstep(0.0010 + e, 0.0006, abs(r - rr))); mk = max(mk, smoothstep(0.0085 + e, 0.0075, length(c - rr * vec2(cos(a), sin(a))))); } mk *= up_;
+    float rays = abs(fract(atan(c.y, c.x) / 0.5236) - 0.5) * 2.0; mk = max(mk, 0.8 * up_ * smoothstep(e, -e, r - 0.072 * (0.72 + 0.28 * pow(rays, 3.0))) * step(0.052, r)); mk = max(mk, smoothstep(0.0014 + e, 0.0008, abs(abs(q.x - bay * 0.52) - 0.254) ) * step(abs(q.x), 1.27)); vec2 rim_ = vec2(1.285 - abs(q.x), min(q.y - 1.325, 2.215 - q.y)); mk = max(mk, smoothstep(0.0022 + e, 0.0014, abs(min(rim_.x, rim_.y))));
+    vec2 st = floor(q / 0.034); float tw = hash(st + 5.0); vec2 sc = fract(q / 0.034) - 0.5 - 0.6 * (vec2(hash(st + 1.0), hash(st + 2.0)) - 0.5); mk = max(mk, 0.75 * step(0.80, tw) * smoothstep(0.06 + e * 20.0, 0.02, length(sc)) * step(0.0, min(rim_.x, rim_.y)));
+    float worn = smoothstep(0.60, 0.78, fbm(s * 5.0 + 17.0)); mk *= 1.0 - 0.55 * worn; col = mix(col, gold, mk); metal = 0.55 * mk; rough = mix(0.42, 0.30, mk); coat = 0.38; h = 0.0006 * mk;
 `;
 const INK = {
   day: { POST: ['#8a2c1e', '#2f2320', '#d2a65c', '#5f7040', '#35607e'], STONE_: '#d6cbb5', WHITE_: '#efeade', DUSK_: '#7d8694', VIOLET_: '#8a60ff' },
@@ -74,18 +84,18 @@ const INK = {
 function painted(day) {
   const inks = Object.fromEntries(Object.entries(INK[day ? 'day' : 'night']).flatMap(([name, v]) => (Array.isArray(v) ? v.map((css, i) => [name + i, css]) : [[name, v]])));
   const own = pictures(day);
-  return { head: own.head, kinds: own.kinds + KINDS, inks: { ...own.inks, ...inks }, words: { ...own.words, MID_: 'vec2(' + C.map((v) => v.toFixed(3)).join(', ') + ')' } };
+  return { head: own.head + 'float taper(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); return length(p - a - d * t) - mix(ra, rb, t); }\n', kinds: own.kinds + KINDS, inks: { ...own.inks, ...inks }, words: { ...own.words, GLASS_: day ? '0.62' : '1.30', MID_: 'vec2(' + C.map((v) => v.toFixed(3)).join(', ') + ')' } };
 }
 
 // As smithy.js has them. The three: the ring of lamps; the cap's daylight, or after hours the violet lantern in the spire; the door.
 export const LOOK = {
   day: {
-    tint: [['#ffb566', 1], ['#fff1d8', 1], ['#d6e2f0', 1]], gain: [1.5, 3.0, 2.0], leaf: 0.55, deeper: 0.30, pictures: painted(true),
+    tint: [['#ffb566', 1], ['#fff1d8', 1], ['#d6e2f0', 1]], gain: [2.2, 1.45, 0.9], leaf: 0.36, deeper: 0.55, pictures: painted(true),
     sources: [{ at: [C[0], 3.05, C[1]], size: 0.8, tint: ['#ffb566', 1] }, { at: [C[0], 11.4, C[1]], size: 0.9, tint: ['#fff1d8', 1] }, { at: [-7.1, 1.4, C[1]], size: 1.0, tint: ['#d6e2f0', 1] }],
     ambient: ['#c0b294', 0.12], fire: [C[0], 3.05, C[1], 0], outside: ['#d4dfe8', 1.0], louvre: [C[0], 11.4, C[1], 2.4], lid: 9.6, trodden: C, dado: ['#8a2c1e', 1], band: ['#2f2320', 1], tub: C, extra: ['#fff0d0'], shown: 1,
   },
   night: {
-    tint: [['#ffa850', 1], ['#7a4cff', 1], ['#7f8cf0', 1]], gain: [2.7, 3.4, 1.8], leaf: 0.50, deeper: 0.30, pictures: painted(false),
+    tint: [['#ffa850', 1], ['#7a4cff', 1], ['#7f8cf0', 1]], gain: [2.6, 1.6, 1.0], leaf: 0.40, deeper: 0.50, pictures: painted(false),
     sources: [{ at: [C[0], 3.05, C[1]], size: 0.8, tint: ['#ffa850', 1] }, { at: [C[0], 15.6, C[1]], size: 1.0, tint: ['#7a4cff', 1] }, { at: [-7.1, 1.4, C[1]], size: 1.0, tint: ['#7f8cf0', 1] }],
     ambient: ['#6a5a98', 0.10], fire: [C[0], 3.05, C[1], 0], outside: ['#1d2358', 0.8], louvre: [C[0], 15.6, C[1], 1.6], lid: 9.6, trodden: C, dado: ['#5a2350', 1], band: ['#1b1a2b', 1], tub: C, extra: ['#ffe2b0'], shown: 1,
   },
@@ -156,16 +166,21 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
       const line = dark ? 'last seen ' + state.seen : how(i) === 'blocked' ? 'needs you' : how(i); g.fillStyle = dark ? '#6d6354' : how(i) === 'blocked' ? RED : '#5a4030'; fit(g, line, H * 0.36, wide, SLANT); g.fillText(line, x, H * 0.84);
     }
   });
+  slate('rack', 1.26, 0.096, 900, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = GOLD; const t = 'A ROW TO A BAY, EIGHT BERTHS TO A ROW'; fit(g, t, H * 0.52, W * 0.92, STRONG); g.fillText(t, W / 2, H * 0.68); });
+  slate('holes', 1.328, 1.06, 1100, (g, W, H) => {                      // the number of each berth, on the strips the shelves carry
+    g.textAlign = 'center'; g.fillStyle = INKED; face(g, H * 0.0125, STRONG);
+    for (let j = 0; j < 5; j += 1) for (let i = 0; i < 8; i += 1) g.fillText(ROMAN[j] + ' · ' + (i + 1), W * ((i + 0.5) / 8), H * (1 - j / 5) + H * 0.0045 - (j ? 0 : H * 0.001));
+  });
   slate('orbit', 0.38, 0.104, 1800, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = INKED; ['The first session is the planet,', 'and the rest are moons.'].forEach((t, i) => { fit(g, t, H * 0.36, W * 0.93, i ? SLANT : STRONG); g.fillText(t, W / 2, H * (0.42 + 0.40 * i)); }); });
-  slate('letter', 0.150, 0.104, 3200, (g, W, H) => { g.textAlign = 'left'; g.fillStyle = INKED; fit(g, 'Advertiser A', H * 0.17, W * 0.62, STRONG); g.fillText('Advertiser A', W * 0.07, H * 0.24); g.textAlign = 'center'; fit(g, 'Daily Report', H * 0.17, W * 0.62, SLANT); g.fillText('Daily Report', W * 0.66, H * 0.92); }, parts.letter);
-  const page = paper(ctx, ...on('page'), 0.138, 0.098, (g, W, H) => {
+  slate('letter', 0.130, 0.100, 3200, (g, W, H) => { g.textAlign = 'left'; g.fillStyle = INKED; fit(g, 'Advertiser A', H * 0.17, W * 0.62, STRONG); g.fillText('Advertiser A', W * 0.07, H * 0.24); g.textAlign = 'center'; fit(g, 'Daily Report', H * 0.17, W * 0.62, SLANT); g.fillText('Daily Report', W * 0.66, H * 0.92); }, parts.letter);
+  const page = paper(ctx, ...on('page'), 0.122, 0.095, (g, W, H) => {
     g.textAlign = 'left'; g.fillStyle = RED; fit(g, 'report.csv', H * 0.17, W * 0.8, STRONG); g.fillText('report.csv', W * 0.07, H * 0.20); g.fillStyle = INKED; g.globalAlpha = 0.7;
     for (let r = 0; r < 6; r += 1) for (let c = 0; c < 4; c += 1) g.fillRect(W * (0.07 + 0.225 * c), H * (0.32 + 0.105 * r), W * (0.10 + 0.085 * ((r * 7 + c * 5) % 3) / 2), H * 0.030);
     g.globalAlpha = 0.35; for (let r = 0; r < 7; r += 1) g.fillRect(W * 0.05, H * (0.285 + 0.105 * r), W * 0.90, H * 0.006);
   }, 3200);
   page.position.sub(parts.page.position);
   parts.page.add(page);
-  const verdict = slate('verdict', 0.90, 0.58, 1000);
+  const verdict = slate('verdict', 0.85, 0.58, 1000);
   const sayVerdict = (k) => verdict.write((g, W, H) => {
     g.textAlign = 'center'; g.fillStyle = GOLD;
     if (k === 0) { fit(g, 'A rebuild has to beat', H * 0.16, W * 0.90, STRONG); g.fillText('A rebuild has to beat', W / 2, H * 0.40); g.fillText('what it replaces.', W / 2, H * 0.62); return; }
@@ -204,7 +219,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
 
   // ---- what is in the air ----
 
-  const beam = shaft(ctx, day ? { corner: [C[0] - 0.5, 11.55 + G, C[1] - 0.5], u: [1, 0, 0], v: [0, 0, 1], way: [-0.167, -0.872, -0.46], long: 6.4, tint: [1.0, 0.93, 0.76], strength: 0.30 } : { corner: [C[0] - 0.66, 15.9 + G, C[1] - 0.66], u: [1.32, 0, 0], v: [0, 0, 1.32], way: [0, -1, 0], long: 15.5, tint: [0.42, 0.24, 1.0], strength: 0.060 });
+  const beam = shaft(ctx, day ? { corner: [C[0] - 0.5, 11.55 + G, C[1] - 0.5], u: [1, 0, 0], v: [0, 0, 1], way: [-0.167, -0.872, -0.46], long: 6.4, tint: [1.0, 0.93, 0.76], strength: 0.62 } : { corner: [C[0] - 0.66, 15.9 + G, C[1] - 0.66], u: [1.32, 0, 0], v: [0, 0, 1.32], way: [0, -1, 0], long: 15.5, tint: [0.42, 0.24, 1.0], strength: 0.060 });
   const lit = wicks(ctx, spots.flames, G, 0.085);
   const dust = sparks(ctx, 46, { size: 0.0085, life: 9, drift: true, fall: 0, tint: day ? [0.9, 0.8, 0.6] : [0.55, 0.40, 1.0] });
   dust.uniforms.uAt.value.set(C[0], G + 1.2, C[1]); dust.uniforms.uWay.value.set(0.01, 0.16, 0); dust.uniforms.uSpread.value = 1.5; dust.uniforms.uUp.value = 0.22;
@@ -225,6 +240,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   const halo = (size) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({ uniforms: { uUp: { value: 0 }, uTint: { value: V([1, 0.09, 0.03]) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vS; void main() { vS = position.xy / ' + (size / 2).toFixed(4) + '; vec4 c = viewMatrix * modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy; c.z += 0.05; gl_Position = projectionMatrix * c; }', fragmentShader: 'uniform float uUp; uniform vec3 uTint; varying vec2 vS; void main() { float r = length(vS); float a = (0.5 * pow(max(1.0 - r, 0.0), 2.2) + 1.2 * pow(max(1.0 - r * 4.0, 0.0), 1.5)) * uUp; gl_FragColor = vec4(uTint * a, a); \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }' })); m.renderOrder = 7; m.frustumCulled = false; group.add(m); return m; };
   const redLamp = halo(0.85);
   redLamp.position.set(...up3(spots.waiting)); redLamp.position.y -= 0.05;
+  if (spots.lantern) { const far = halo(4.6); far.position.set(...up3(spots.lantern)); far.material.uniforms.uTint.value.set(0.34, 0.16, 1.0); far.material.uniforms.uUp.value = 0.42; }
   const redMoon = halo(0.26);
   redMoon.position.set(...spots.pulsing);
   parts.moon2.add(redMoon);

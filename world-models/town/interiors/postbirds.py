@@ -46,8 +46,8 @@ def shapes(kind, fine):
     near = lambda P: np.clip(1.2 - np.linalg.norm(P - head.astype(np.float32), axis=1) / 0.05, 0, 1) * 0.6      # noqa: E731
     # Its tail's end is darker, and its throat has a sheen: places on the ramp, 0 to 1.
     tint = lambda P: np.clip(0.9 * S.smin(np.zeros(len(P)) + 1.0, (-P[:, 2] - 0.150) / 0.030, 0.2), 0, 1) + 0.45 * np.exp(-((P[:, 1] - 0.168) / 0.018) ** 2) * (P[:, 2] > 0.02)      # noqa: E731
-    return (moulded(whole, 0.0070 if fine else 0.0095, 430 if fine else 120, tint, 0.005, near if fine else None), moulded(wings(), 0.0065 if fine else 0.0090, 300 if fine else 84, bars, 0.004),
-            moulded(b(0.0, bill, legs), 0.0042, 190 if fine else 40), eyes if fine else None)
+    return (moulded(whole, 0.0070 if fine else 0.0095, 350 if fine else 150, tint, 0.005, near if fine else None), moulded(wings(), 0.0065 if fine else 0.0090, 230 if fine else 84, bars, 0.004),
+            moulded(b(0.0, bill, legs), 0.0042, 140 if fine else 40), eyes if fine else None)
 
 
 def wings():
@@ -125,7 +125,7 @@ def dragon():
 
 def wyrmling(room, M, coat=0, to='still'):
     hide, horns, eyes = dragon()
-    room.add(('hide', 'scale', 'tenementplume')[coat % 3], hide, M, to=to, soft=True)
+    room.add(('postember', 'postleaf', 'postslate')[coat % 3], hide, M, to=to, soft=True)
     room.add('horn', horns, M, to=to)
     room.add('eye', eyes, M, to=to)
 
@@ -138,7 +138,7 @@ def hanging():
     ears = S.both(q([(0.010, -0.138, 0.002), (0.018, -0.162, 0.000)], [0.009, 0.002], ((0, 0, 1), 0.5)))
     cloak = S.both(b(0.003, *[q([(0.012 + 0.008 * k, -0.020, -0.004 + 0.012 * k), (0.026 + 0.003 * k, -0.075, 0.008 + 0.010 * k), (0.008, -0.118 + 0.006 * k, 0.022 + 0.003 * k)], [0.006, 0.013, 0.004], ((0.6, 0, 1), 0.4)) for k in range(3)]))
     feet = S.both(q([(0.010, -0.030, 0), (0.010, 0.002, 0)], [0.005, 0.003]))
-    return moulded(b(0.004, body, ears, cloak, feet), 0.0062, 150, lambda P: np.clip(-P[:, 1] / 0.16, 0, 1), 0.004)
+    return moulded(b(0.004, body, ears, cloak, feet), 0.0075, 110, lambda P: np.clip(-P[:, 1] / 0.16, 0, 1), 0.004)
 
 
 def bat(room, M):

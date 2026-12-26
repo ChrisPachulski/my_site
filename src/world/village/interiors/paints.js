@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, bakeryfloor: 50, bakerywall: 51, bakeryvault: 52, bakerycrust: 53, bakerylava: 54, bakeryflour: 55, bakerysack: 56, bakerytile: 57, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67, gatehouseWall: 70, gatehouseFloor: 71, gatehouseVault: 72, gatehouseVista: 73, gatehouseLamp: 74, gatehousePane: 75, gatehouseShade: 76, gatehouseCloth: 77, postwall: 80, postfloor: 81, posthull: 82, postplume: 83, postglow: 84, postplanet: 85, postclay: 86 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, bakeryfloor: 50, bakerywall: 51, bakeryvault: 52, bakerycrust: 53, bakerylava: 54, bakeryflour: 55, bakerysack: 56, bakerytile: 57, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67, gatehouseWall: 70, gatehouseFloor: 71, gatehouseVault: 72, gatehouseVista: 73, gatehouseLamp: 74, gatehousePane: 75, gatehouseShade: 76, gatehouseCloth: 77, postwall: 80, postfloor: 81, posthull: 82, postplume: 83, postglow: 84, postplanet: 85, postclay: 86, postchart: 87 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -144,14 +144,18 @@ export const PAINTS = {
   'bakery-fur': ['#8d7355', '#7d6c66', 0.80, 'plain'],
   'bakery-salamander': ['#ff7a24', '#ff6a1c', 0.40, 'plain', { lit: 0.85 }],
   // The post's (post.js draws them): its painted wall and the shaft over it, the round floor, little ships of painted planks, a dove's feathers, nests with a light in them, a ringed planet, the clay the birds land on.
-  postwall: ['#e6d9bd', '#77729c', 0.86, 'postwall'],
+  postwall: ['#dcc79c', '#77729c', 0.86, 'postwall'],
   postfloor: ['#d9cfba', '#9890a8', 0.40, 'postfloor'],
   posthull: ['#ffffff', '#ffffff', 0.42, 'posthull'],
   postplume: ['#f1ede4', '#e4e0ec', 0.66, 'postplume'],
   postdusk: ['#97a0ae', '#858cae', 0.62, 'postplume'],
   postrose: ['#c0564c', '#b0585c', 0.55, 'plain'],
+  postember: ['#b4502e', '#c4602f', 0.42, 'plain'],
+  postleaf: ['#4a7a4a', '#3f8a5e', 0.42, 'plain'],
+  postslate: ['#5f7390', '#6a80b4', 0.42, 'plain'],
   postbat: ['#5a3a2c', '#5b4048', 0.80, 'plain'],
   postglow: ['#ffb24a', '#ffb24a', 1, 'postglow'],
   postplanet: ['#d8b07a', '#c79a86', 0.34, 'postplanet'],
   postclay: ['#b87652', '#84586a', 0.86, 'postclay'],
+  postchart: ['#1f4a52', '#171f45', 0.38, 'postchart'],
 };
