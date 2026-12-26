@@ -29,8 +29,12 @@ const KINDS = `
         float pitch = 1.18; float c = (fract(u / pitch) - 0.5) * pitch; float to_ = pitch * 0.5 - abs(c); float li = min(abs(to_ - 0.085 + hand_), min(abs(y - 0.24), abs(y - 0.83)));
         t = FOOT0 * (0.74 + 0.46 * fbm(s * vec2(2.4, 5.0))); if (to_ < 0.075) t = FOOT1 * (0.8 + 0.4 * grime);
         if (to_ > 0.08 && y > 0.235 && y < 0.835) t = mix(t, FOOT2, 0.8 * smoothstep(0.0045 + px, 0.0030, li));
-        vec2 q = vec2(c, y - 0.53); float tuft = 0.0; for (int k = 0; k < 7; k++) { float a = (float(k) - 3.0) * 0.30; vec2 d = vec2(sin(a), cos(a)); float along_ = dot(q + vec2(0.0, 0.17), d); float off_ = abs(dot(q + vec2(0.0, 0.17), vec2(d.y, -d.x)) - 0.10 * along_ * along_ * sign(a)); tuft = max(tuft, smoothstep(0.011 + px, 0.006, off_ + 0.020 * along_) * step(0.0, along_) * step(along_, 0.33 - 0.030 * abs(float(k) - 3.0))); }
-        t = mix(t, LEAF2 * 0.9, tuft * 0.85);
+        float pn = floor(u / pitch) + (side_ ? 0.0 : 1.0); float lot = floor(fract(pn * 0.381966 + 0.15) * 4.0); vec2 q = vec2(c * (hash(vec2(pn, 8.0)) > 0.5 ? 1.0 : -1.0), y - 0.53); float wob = 0.006 * (noise(s * 22.0) - 0.5); float brush = 0.70 + 0.55 * noise(s * vec2(60.0, 22.0));      // in every panel something small, no two beside each other alike
+        if (lot < 0.5) { float tuft = 0.0; for (int k = 0; k < 9; k++) { float a = (float(k) - 4.0) * 0.25 + 0.10 * (hash(vec2(pn, float(k))) - 0.5); float long_ = 0.34 - 0.025 * abs(float(k) - 4.0) + 0.06 * (hash(vec2(float(k), pn)) - 0.5); vec2 d = vec2(sin(a), cos(a)); float along_ = dot(q + vec2(0.0, 0.19), d); float off_ = abs(dot(q + vec2(0.0, 0.19), vec2(d.y, -d.x)) - 0.55 * along_ * along_ * sign(a) * min(1.0, abs(a))); tuft = max(tuft, smoothstep(0.003 + px, -0.001, off_ + wob - 0.012 * (1.0 - along_ / long_)) * step(0.0, along_) * step(along_, long_)); } t = mix(t, LEAF1 * 1.25 * brush, tuft * 0.92); }
+        else if (lot < 1.5) { float sx = q.x - 0.045 * sin(q.y * 8.0) ; float stem = smoothstep(0.004 + px, 0.002, abs(sx) + wob) * step(abs(q.y), 0.20); float vy = (q.y + 0.20) / 0.062; float at_ = floor(vy); vec2 c2 = vec2(abs(sx) - 0.040, (fract(vy) - 0.5) * 0.062 - 0.35 * (abs(sx) - 0.02)); float leaf_ = smoothstep(px, -0.002, length(c2 * vec2(1.0, 2.6)) - 0.034 + 0.02 * max(0.0, at_ - 3.0) * 0.25 + wob) * step(0.0, vy) * step(vy, 6.5); t = mix(t, LEAF1 * 1.2 * brush, max(stem, leaf_) * 0.92); vec2 c3 = vec2(sx - 0.018 * (mod(at_, 2.0) * 2.0 - 1.0), (fract(vy) - 0.1) * 0.062); t = mix(t, FRUIT0 * 1.1, smoothstep(0.011 + px, 0.008, length(c3)) * step(1.0, vy) * step(vy, 6.5)); }
+        else if (lot < 2.5) { float b = length((q - vec2(-0.02, 0.02)) * vec2(1.0, 1.9) + vec2(0.0, 0.35 * q.x)) - 0.082; float nk = max(abs(q.x - 0.055 - 0.035 * sin((q.y - 0.05) * 17.0)) - 0.011, abs(q.y - 0.115) - 0.075); b = min(b, nk); b = min(b, length((q - vec2(0.060, 0.195)) * vec2(1.0, 1.3)) - 0.021); float bk = max(abs(q.y - 0.192 + 0.12 * (q.x - 0.07)) - 0.30 * max(0.0, 0.150 - q.x) * 0.35, max(0.072 - q.x, q.x - 0.150)); float lg = min(max(abs(q.x + 0.025) - 0.0035, abs(q.y + 0.125) - 0.095), max(abs(q.x - 0.012 - 0.10 * max(0.0, -0.11 - q.y)) - 0.0035, abs(q.y + 0.125) - 0.095)); vec3 hc = vec3(0.70, 0.66, 0.56) * brush; hc = mix(hc, BIRD1 * 0.9, smoothstep(0.02, -0.02, length((q - vec2(-0.045, 0.012)) * vec2(1.0, 2.1) + vec2(0.0, 0.4 * q.x)) - 0.052)); t = mix(t, hc, smoothstep(px, -0.002, b + wob * 0.6)); t = mix(t, FRUIT0, smoothstep(px, -0.001, min(bk, lg)) * 0.95); t = mix(t, vec3(0.03), smoothstep(0.0045 + px, 0.003, length(q - vec2(0.064, 0.199)))); }      // a heron, on one leg and the other
+        else { float r = length(q); float a = atan(q.x, q.y); float w_ = abs(r - 0.135); float lv = abs(fract(a / 0.2244 + (r > 0.135 ? 0.3 : 0.0)) - 0.5); float wreath = smoothstep(px, -0.002, w_ - 0.030 * (1.0 - 2.0 * lv) + wob); t = mix(t, LEAF1 * 1.2 * brush, wreath * 0.92); t = mix(t, FRUIT0, smoothstep(0.010 + px, 0.007, abs(r - 0.135)) * smoothstep(0.44, 0.47, abs(fract(a / 0.8976) - 0.5))); float mask_ = length(q * vec2(1.12, 0.92)) - 0.066; vec3 mc = vec3(0.72, 0.56, 0.38) * brush * (0.75 + 3.0 * max(0.0, -mask_)); t = mix(t, mc, smoothstep(px, -0.002, mask_)); vec2 e = vec2(abs(q.x) - 0.024, q.y - 0.012); float hole = min(length(e * vec2(1.0, 1.7)) - 0.011, length((q + vec2(0.0, 0.030)) * vec2(0.8, 1.2)) - 0.014); t = mix(t, vec3(0.06, 0.02, 0.015), smoothstep(px, -0.001, hole)); t = mix(t, vec3(0.30, 0.14, 0.06), smoothstep(0.004 + px, 0.002, abs(abs(q.x) - 0.024 + 0.0) * 0.12 + abs(q.y - 0.031 - 1.2 * (0.024 - abs(q.x)) * 0.2)) * step(abs(e.x), 0.014)); }      // a mask in a wreath
+        t *= 1.0 - 0.30 * smoothstep(0.55, 0.80, fbm(s * 3.1 + 31.0)); { float lost_ = smoothstep(0.770, 0.778, fbm(s * 1.9 + 51.0) + 0.03 * (noise(s * 34.0) - 0.5)); t = mix(t, vec3(0.34, 0.23, 0.16) * (0.6 + 0.6 * noise(s * 26.0)), lost_ * 0.9); }      // where boots and chairs have been at it
       }
     } else {
       // The sky, going pale toward the fence, and four depths of leaves before it, each nearer one darker and larger.
@@ -107,6 +111,18 @@ const KINDS = `
       float cn = floor(q.x / 0.13); float cx_ = (fract(q.x / 0.13) - 0.5) * 0.13 + 0.05 * (hash(vec2(cn, 1.0)) - 0.5); float tall_ = 0.11 + 0.14 * hash(vec2(cn, 2.0)); float up_ = (q.y - near_ + 0.02) / tall_; float cy_ = 0.017 * sqrt(max(0.0, sin(3.14159 * clamp(pow(clamp(up_, 0.0, 1.0), 0.6), 0.0, 1.0)))); t = mix(t, hill * vec3(0.30, 0.42, 0.24), step(0.40, hash(vec2(cn, 4.0))) * step(0.0, up_) * step(up_, 1.0) * smoothstep(0.003, -0.002, abs(cx_) - cy_));      // cypresses
     }
     col = vec3(0.0); give = t * (NIGHTLY ? 1.0 : 1.15); rough = 1.0;
+  } else if (kind == ${KIND.domusJar}) {                             // a jar of coloured glass, and what is in it: puffs, crackers, sweets, or juice
+    vec3 g = dye(tone_ * 0.8333 + 0.02); float nv_ = max(dot(n0, -way), 0.0); vec2 across_ = normalize(vec2(-way.z, way.x)); float t_ = dot(normalize(n0.xz + 1e-4), across_); float side1 = step(abs(n0.y), 0.6);
+    float streak = smoothstep(0.075, 0.015, abs(t_ + 0.52)) + 0.5 * smoothstep(0.04, 0.01, abs(t_ - 0.72)); vec3 in_ = g * (0.05 + 0.10 * (1.0 - nv_));
+    if (vPaint.a > 0.09) {
+      float lot = floor(tone_ * 4.99); vec2 u_ = vec2(atan(n0.x, n0.z) * 0.085, vO.y); in_ = g * 0.10;
+      if (abs(lot - 2.0) < 0.5) { in_ = g * (0.42 + 0.40 * nv_ + 0.10 * sin(vO.y * 60.0 + 2.0 * sin(u_.x * 40.0 + uTime * 0.4))); vec2 c = fract(u_ / 0.019) - 0.5; vec2 id = floor(u_ / 0.019); c += 0.5 * (vec2(hash(id), hash(id + 3.0)) - 0.5); in_ += (0.3 + g) * 0.35 * step(0.72, hash(id + 7.0)) * smoothstep(0.05, 0.02, abs(length(c) - 0.16)); }
+      else { float big = lot < 0.5 ? 0.019 : lot < 1.5 ? 0.024 : lot < 3.5 ? 0.016 : 0.027; vec2 as_ = lot > 3.5 ? vec2(0.75, 1.25) : lot > 0.5 && lot < 1.5 ? vec2(1.2, 0.9) : vec2(1.0);
+        for (int k = 0; k < 3; k++) { vec2 v_ = u_ / big + vec2(0.5, 0.37) * float(k) + 5.0 * float(k); v_.x += 0.5 * mod(floor(v_.y), 2.0); vec2 id = floor(v_); vec2 c = fract(v_) - 0.5; c += 0.34 * (vec2(hash(id + 1.0), hash(id + 2.0)) - 0.5); float a = 6.28 * hash(id + 5.0); c = vec2(c.x * cos(a) + c.y * sin(a), c.y * cos(a) - c.x * sin(a)) * as_;
+          float d = length(c) / 0.47; float ball_ = sqrt(max(0.0, 1.0 - d * d)); vec3 one = mix(g, vec3(dot(g, vec3(0.4))) + 0.25 * g + 0.15, 0.35 * hash(id + 9.0)) * (0.30 + 0.85 * ball_) * (0.55 + 0.225 * float(k)); in_ = mix(in_, one, smoothstep(1.0, 0.90, d) * step(0.10, hash(id + 11.0))); } }
+      in_ *= 0.55 + 0.55 * smoothstep(0.0, 0.7, nv_);
+    }
+    give = (in_ * (NIGHTLY ? 0.92 : 1.55) + g * 0.55 * pow(1.0 - nv_, 2.6)) * GEM * vKind.z + (0.35 + 0.65 * g) * 0.42 * streak * GEM * side1; col = in_ * 0.42; coat = 1.0;
 `;
 const INK = {
   day: { SKYINK: ['#86b3b2', '#d6dfca'], LEAF: ['#7c9f80', '#4d7d4a', '#2f5a30'], FRUIT: ['#d98a25', '#a82a1c'], BIRD: ['#c98d3a', '#3f6f95'], FOOT: ['#74271a', '#2b1b17', '#c79f58'], RAG: ['#7a2c22', '#d8c69c', '#39608a', '#b57f33', '#55703f'] },
@@ -145,7 +161,7 @@ const WEEK = [
   [8, 'Drop off at pre-K', '~8:00 AM', 'Weekdays only.'],
   [12.5, 'Pre-K pickup', '12:30 PM', 'When you get home: usually a small snack.'],
   [13, 'Nap or quiet time', '1:00 PM', 'Doesn’t nap? Bedtime at 7 instead of 8.'],
-  [14.5, 'Up from nap', '2:30–3:00 PM', 'Usually wants a snack.'],
+  [14.5, 'Up from nap, then play', '2:30–3:00 PM', 'Usually wants a snack.'],
   [17.5, 'Dinner', '5:30–6:30 PM', 'A fruit or veggie, a carb, a protein. Done.'],
   [20, 'Bedtime', '8:00–8:30 PM', 'After the story, let her take the book. She’ll run and tuck herself in.'],
 ];
@@ -231,7 +247,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   // The names round the wheel, on its ring.
   const ring = paper(ctx, [0, 0, 0], ...BACK, 2.16, 2.16, (g, W) => {
     g.translate(W / 2, W / 2);
-    g.fillStyle = INKED; g.textAlign = 'center'; g.textBaseline = 'middle'; face(g, W * 0.031, STRONG);
+    g.fillStyle = day ? INKED : '#ffd9a0'; g.textAlign = 'center'; g.textBaseline = 'middle'; face(g, W * 0.031, STRONG);
     RING.forEach((word, k) => [...word].forEach((c, i) => {
       g.save();
       g.rotate(k * TURN + ((i - (word.length - 1) / 2) * 0.0235) / 0.4722);
@@ -249,21 +265,22 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     const map = rig.canvasTex(across * cw, down * ch, (g) => all.forEach((word, i) => {
       g.save();
       g.translate((i % across) * cw, Math.floor(i / across) * ch);
+      g.fillStyle = day ? '#f0d8a8' : '#e0be88'; g.fillRect(0, 0, cw, ch);
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = i === 32 ? RED : INKED;
       g.strokeStyle = i === 32 ? RED : '#7a4a2a'; g.lineWidth = 4; g.strokeRect(14, 14, cw - 28, ch - 28);
       const cut = word.lastIndexOf(' ', Math.ceil(word.length * 0.7));
       const lines = word.length > 10 && cut > 0 ? [word.slice(0, cut), word.slice(cut + 1)] : [word];
-      lines.forEach((line, k) => { fit(g, line, lines.length > 1 ? 64 : 78, cw - 56, STRONG); g.fillText(line, cw / 2, ch / 2 + (k - (lines.length - 1) / 2) * 66 + 3); });
+      lines.forEach((line, k) => { fit(g, line, lines.length > 1 ? 74 : 92, cw - 40, STRONG); g.fillText(line, cw / 2, ch / 2 + (k - (lines.length - 1) / 2) * 74 + 3); });
       g.restore();
     }));
     const [P, U, I] = [[], [], []];
-    for (let i = 0; i * 5 < spots.labels.length; i += 1) {
-      const [x, y, z, r, big] = spots.labels.slice(i * 5, i * 5 + 5);
-      const [w, h] = big ? [0.112, 0.066] : [0.083, 0.048];
+    for (let i = 0; i * 6 < spots.labels.length; i += 1) {
+      const [x, y, z, r, big, turned] = spots.labels.slice(i * 6, i * 6 + 6);      // the middle of its jar, how thick that is, and which way it looks
+      const [w, h] = big ? [0.122, 0.072] : [0.098, 0.057];
       for (let k = 0; k <= 6; k += 1) {
-        const a = ((k / 6 - 0.5) * w) / r;
+        const a = turned + ((k / 6 - 0.5) * w) / r;
         for (const e of [0, 1]) {
-          P.push(x + Math.sin(a) * r, y + G + (e - 0.5) * h, z - r + Math.cos(a) * r);
+          P.push(x + Math.sin(a) * r, y + G + (e - 0.5) * h, z + Math.cos(a) * r);
           U.push(((i % across) + k / 6) / across, 1 - (Math.floor(i / across) + 1 - e) / down);
         }
         if (k < 6) { const o = P.length / 3 - 2; I.push(o, o + 2, o + 3, o, o + 3, o + 1); }
@@ -273,26 +290,33 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
     g.setIndex(I);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, color: rig.color('#ffffff', day ? 0.60 : 0.62), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     m.renderOrder = 2;
     group.add(m);
   }
-  // The card that comes up with what a word means: it stands behind it, and says both.
-  const means = slate([0, 0, 0], [1, 0, 0], [0, 1, 0], 0.40, 0.20, 1500);
-  const plain = (w, h, d, css, k) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: rig.color(css, k) }));
+  // What the word means, on a tag that hangs by a string from the lid that was lifted, in the gap beside its jar.
+  const [TW, TH] = [0.215, 0.150];
+  const means = slate([0, 0, 0], [1, 0, 0], [0, 1, 0], TW, TH, 2400);
   const card = new THREE.Group();
-  const edge = plain(0.436, 0.231, 0.004, '#8a5a24', day ? 0.70 : 0.55);
-  edge.position.z = -0.002;
-  means.mesh.position.set(0, 0, 0.0045);
-  card.add(plain(0.42, 0.215, 0.006, day ? '#f0d7a0' : '#d8b684', day ? 0.62 : 0.50), edge, means.mesh);
+  const string = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 1, 0.0022), new THREE.MeshBasicMaterial({ color: rig.color('#c9b184', 0.5) }));
+  means.mesh.position.set(0, -0.10 - TH / 2, 0);
+  string.position.y = -0.05;
+  string.scale.y = 0.13;
+  card.add(string, means.mesh);
   card.visible = false;
   group.add(card);
   const sayWord = (k) => means.write((g, W, H) => {
-    const [word, is, note] = WORDS[k];
-    g.textAlign = 'center';
-    g.fillStyle = RED; fit(g, word, H * 0.25, W * 0.90, SLANT); g.fillText(k === 6 ? word : '“' + word + '”', W / 2, H * 0.30);
-    g.fillStyle = INKED; fit(g, is, H * 0.23, W * 0.92, STRONG); g.fillText(is, W / 2, H * (note ? 0.60 : 0.68));
-    if (note) { fit(g, note, H * 0.13, W * 0.92); g.fillText(note, W / 2, H * 0.84); }
+    const [, is, note] = WORDS[k];
+    const cut = H * 0.17;                                             // its two upper corners cut off, a hole for the string between them
+    g.beginPath(); g.moveTo(cut, 0); g.lineTo(W - cut, 0); g.lineTo(W, cut); g.lineTo(W, H); g.lineTo(0, H); g.lineTo(0, cut); g.closePath();
+    g.fillStyle = day ? '#ebcf9c' : '#e0bb82'; g.fill(); g.strokeStyle = '#8a5a24'; g.lineWidth = H * 0.018; g.stroke();
+    g.beginPath(); g.arc(W / 2, H * 0.09, H * 0.035, 0, 7); g.fillStyle = '#3a2317'; g.fill();
+    g.textAlign = 'center'; g.fillStyle = k === 6 ? RED : INKED;
+    face(g, H * 0.21, STRONG);
+    const lines = rig.wrap(g, is, W * 0.90);
+    const top = H * (note ? 0.36 : 0.60) - (note ? 0 : (lines.length - 1) * H * 0.11);
+    const y = wrapped(g, is, W / 2, top, W * 0.90, H * 0.215);
+    if (note) { g.fillStyle = RED; face(g, H * 0.135, SLANT); wrapped(g, note, W / 2, y + H * 0.01, W * 0.92, H * 0.145); }
   });
   // The hood's slate, chalked.
   const [hx, hy, hz, ...axes] = spots.slate;
@@ -347,8 +371,8 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   word.position.copy(V(up3(spots.word)).sub(lid.position));
   lid.add(word);
   STEPS.forEach(([n, head, more], k) => {
-    const p = paper(ctx, [0, 0, 0], [0, 0, 1], [0, 1, 0], 0.118, 0.136, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = RED; face(g, H * 0.40, STRONG); g.fillText(n, W / 2, H * 0.42); g.fillStyle = INKED; fit(g, head, H * 0.20, W * 0.9, STRONG); g.fillText(head, W / 2, H * 0.67); fit(g, more, H * 0.115, W * 0.92); g.fillText(more, W / 2, H * 0.86); }, 2600);
-    p.position.set(-0.0066, 0.074, 0);
+    const p = paper(ctx, [0, 0, 0], [0, 0, 1], [0, 1, 0], 0.126, 0.146, (g, W, H) => { g.fillStyle = day ? '#dcc391' : '#d2b27c'; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.fillStyle = RED; face(g, H * 0.36, STRONG); g.fillText(n, W / 2, H * 0.35); g.fillStyle = INKED; fit(g, head, H * 0.21, W * 0.9, STRONG); g.fillText(head, W / 2, H * 0.57); face(g, H * 0.130, STRONG); wrapped(g, more, W / 2, H * 0.755, W * 0.92, H * 0.140); }, 2600);
+    p.position.set(-0.0072, 0.073, 0);
     parts['step' + k].add(p);
   });
 
@@ -410,24 +434,25 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
       const lift = on ? (live ? span(t, 0.0, 0.55) : 1) : off ? 1 - span(t, 0.4, 0.95) : 0;
       const [l, way] = [lids[k], k === 6 ? -1 : 1];
       l.position.copy(home.get(l));
-      l.position.y += 0.15 * lift;
-      l.position.x += 0.13 * way * span(lift, 0.35, 1);
-      l.position.z += 0.05 * lift;
-      l.rotation.z = -0.9 * way * span(lift, 0.35, 1) + (k === 6 && on && live && t < 0.5 ? 0.10 * Math.sin(t * 60) : 0);      // that one does not want to
+      l.position.y += 0.175 * lift;
+      l.position.x += 0.23 * way * span(lift, 0.35, 1);
+      l.position.z += 0.11 * lift;
+      l.rotation.z = -0.30 * way * span(lift, 0.35, 1) + (k === 6 && on && live && t < 0.5 ? 0.10 * Math.sin(t * 60) : 0) + (on ? 0.03 * Math.sin(clock * 1.3) : 0);      // that one does not want to
       toy.visible = s > 0.01;
       const past = on && live ? Math.max(0, t - 1.0) : 9;
       toy.position.copy(home.get(toy));
-      toy.position.y += 0.30 * s + 0.030 * Math.sin(past * 9) * Math.exp(-past * 2.6) + (on ? 0.006 * Math.sin(clock * 1.6) : 0);
-      toy.position.z += 0.10 * s;
+      toy.position.y += 0.165 * s + 0.030 * Math.sin(past * 9) * Math.exp(-past * 2.6) + (on ? 0.006 * Math.sin(clock * 1.6) : 0);
+      toy.position.z += 0.13 * s;
       toy.scale.setScalar(0.35 + 0.95 * s);
       toy.rotation.y = 0.5 * Math.sin(clock * 0.8) * s;
       if (!on) return;
       shine = s;
       const h = home.get(toy);
-      jarsAt.set(h.x, h.y + 0.42, h.z + 0.34);
-      card.visible = s > 0.4;
-      card.position.set(Math.min(-7.45, Math.max(-10.35, h.x)), h.y + 0.66, h.z + 0.09);
-      card.scale.setScalar(Math.max(0.01, span(s, 0.4, 1)));
+      jarsAt.set(h.x, h.y + 0.30, h.z + 0.42);
+      card.visible = s > 0.02;
+      card.position.copy(l.position);
+      card.scale.setScalar(Math.max(0.01, s));
+      card.rotation.z = 0.05 * Math.sin(clock * 1.7) + 0.35 * Math.sin(past * 6) * Math.exp(-past * 2.2);
     });
     return shine;
   }
