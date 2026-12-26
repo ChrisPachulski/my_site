@@ -436,7 +436,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     verb: (id) => (done[id] && it(id).post ? 'read' : 'work'),
     says(id) {
       if (done[id] && it(id).post) return null;
-      if (id === 'gatehouse-tests' && state.tests) return state.tests % 2 ? 'That gate is hollow. Try another' : 'That one works. Again?';
+      if (id === 'gatehouse-tests' && state.tests) return clock - now.tests < 2.6 ? 'Do the tests go red?' : state.tests % 2 ? 'That gate is hollow. Try another' : 'That one works. Again?';
       if (id === 'gatehouse-loop' && state.risen) return 'It may only observe';
       if (id === 'gatehouse-loop' && state.tries) return ['The gate wins. Let it try again', 'And again', 'The loop wants to merge'][(state.tries - 1) % 3];
       if (id === 'gatehouse-bolt') return state.risen ? 'Let the gate down' : now.refused > 0 && !state.proved ? 'First see the tests go red' : state.proved ? 'Draw the bolt: it answers to a hand' : it(id).work[mode];

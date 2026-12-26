@@ -212,8 +212,8 @@ STANDS.gatehouse = {
   'from-south': from([8.9, 144.0], [6.4, 139.8], 1.5),
   up: from([5.6, 141.2], [8.4, 142.6], 4.2),
   floor: from([5.9, 141.2], [7.2, 142.2], 0.0),
-  hollow: from([7.75, 141.55], [7.55, 139.9], 1.35, { work: ['gatehouse-tests'], wait: 2150 }),
-  red: from([7.75, 141.55], [7.55, 139.9], 1.35, { work: ['gatehouse-tests'], wait: 2500 }),
+  hollow: from([7.75, 141.55], [7.55, 139.9], 1.35, { work: ['gatehouse-tests'], wait: 3600 }),
+  red: from([7.75, 141.55], [7.55, 139.9], 1.35, { work: ['gatehouse-tests'], wait: 1950 }),      // after hollow: a press before the tests have run their 2.8 s is not taken
   proved: from([7.75, 141.55], [7.55, 139.9], 1.35, { wait: 2600 }),
   drawn: from([7.6, 142.1], [10.2, 142.6], 1.45, { work: ['gatehouse-bolt'], wait: 4200 }),
   turned: from([8.15, 143.95], [8.15, 145.3], 1.45, { work: ['gatehouse-knobs'], wait: 780 }),
