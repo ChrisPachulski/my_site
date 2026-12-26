@@ -210,7 +210,7 @@ vec3 vlShaded(vec3 n, float open_, vec3 sun_) {
   float seen = smoothstep(0.05, 0.75, open_);
   vec3 warm = sun_ * vec3(0.40, 0.335, 0.255);                         ${'' /* what sunlit paving gives back, straight down on it */}
   float lit = into > 0.4 && square_ ? 0.0 : vlOffGround(n);
-  vec3 sum = warm * ((0.5 - 0.5 * n.y) * (0.20 + 0.90 * lit) / (1.0 + 0.012 * up_ * up_) * mix(0.42, 1.0, seen));
+  vec3 sum = warm * ((0.5 - 0.5 * n.y) * (0.26 + 0.90 * lit) / (1.0 + 0.012 * up_ * up_) * mix(0.42, 1.0, seen));
   sum += mix(vlSky, vec3(dot(vlSky, vec3(0.3, 0.6, 0.1))), 0.42) * ((0.62 * max(n.y, 0.0) + 0.20 * (1.0 - abs(n.y)) * mix(0.55, 1.0, smoothstep(0.5, 6.0, up_))) * mix(0.16, 1.0, seen));
   if (square_ && into > -0.38 && vVlPos.y < 4.4) {                     ${'' /* a shop has its light through its arch: from the paving and the sky before it, less the deeper in, and little under its ceiling */}
     vec2 to = vec2(-sign(vVlPos.x), 0.0);
@@ -427,7 +427,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   #else
   vec3 vlSunOf = vec3(5.0);
   #endif
-  if (dot(vVlPos.xz, vVlPos.xz) > 225.0 && !(vVlPos.z > 12.0 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y < 10.7)) { irradiance *= mix(0.74, 0.96, max(max(smoothstep(80.0, 92.0, vVlPos.z), smoothstep(35.0, 42.0, abs(vVlPos.x))), smoothstep(32.0, 24.0, vVlPos.z))); irradiance += vlShaded(vlN, vlOpen, vlSunOf); }
+  if (dot(vVlPos.xz, vVlPos.xz) > 225.0 && !(vVlPos.z > 12.0 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y < 10.7)) { irradiance *= mix(0.92, 1.04, max(max(smoothstep(80.0, 92.0, vVlPos.z), smoothstep(35.0, 42.0, abs(vVlPos.x))), smoothstep(32.0, 24.0, vVlPos.z))); irradiance += vlShaded(vlN, vlOpen, vlSunOf); }
   #else
   #ifdef VL_PARTS
   const float vlWall = 0.0;                                          ${'' /* people are seen */}
@@ -446,7 +446,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   irradiance *= mix(vec3(1.0), mix(vec3(0.44, 0.52, 0.72) * (0.70 + 0.30 * smoothstep(-0.3, 2.4, vVlPos.y)) * mix(0.55, 1.0, smoothstep(0.25, 0.80, vlOpen)), vec3(0.86, 0.97, 1.20) * mix(0.42, 1.0, smoothstep(0.12, 0.50, vlOpen)) * (abs(vVlPos.x) < 34.0 ? mix(0.50, 1.0, smoothstep(0.0, 2.0, 7.7 - vVlPos.y + 0.7 * (vlDrift - 0.5))) : 1.0) * (0.72 + 0.56 * vlDrift), vlHighUp), vlWall);      ${'' /* and dims slowly up to the eaves, into the corners and in clouds of its own */}
   if (vVlPos.z > 31.4 && vVlPos.z < 100.0 && abs(vVlPos.x) < 46.0) {
     #ifdef VL_CUT
-    irradiance += vec3(0.12, 0.23, 0.30) * (0.30 + 0.70 * smoothstep(-0.4, 1.0, vlN.y)) * smoothstep(0.05, 0.6, vlOpen);      ${'' /* the square's trees have some of the aurora on them: one behind another was a black hole between two lanterns */}
+    irradiance += vec3(0.12, 0.23, 0.30) * (0.30 + 0.70 * smoothstep(-0.4, 1.0, vlN.y)) * mix(0.30, 1.0, smoothstep(0.05, 0.6, vlOpen));      ${'' /* the square's trees have some of the aurora on them: one behind another was a black hole between two lanterns */}
     #else
     irradiance *= 1.0 + 0.75 * vlWall * vlHighUp;                      ${'' /* and so have the upper storeys, or from across the square there is a sky and no town */}
     #endif

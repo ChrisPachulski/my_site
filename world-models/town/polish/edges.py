@@ -105,7 +105,7 @@ def stack(low):
 def nest():
     """What a stork has built and left: a metre of sticks laid round, and some of them on end."""
     r, out = tkit.rng('edge-nest'), []
-    for k in range(46):
+    for k in range(38):
         a, q, y = TAU * r.random(), 0.30 + 0.20 * r.random(), 0.04 + 0.26 * r.random()
         t, d = a + math.pi / 2 + 0.5 * (r.random() - 0.5), 0.20 + 0.16 * r.random()
         c = (q * math.cos(a), y, q * math.sin(a))
@@ -133,15 +133,15 @@ def chimney(m, x, z, y0, y1, layer='night', w=0.7, smoke=False, mat='stone-brick
 
 def vent():
     """A clay smoke vent: a drum with four slots, a lid like a hat, bedded in mortar."""
-    drum = [loft([[(q * math.sin(a), y, q * math.cos(a)) for a in np.linspace(c - 0.52, c + 0.52, 6) for q in (0.17,)] + [(q * math.sin(a), y, q * math.cos(a)) for a in np.linspace(c + 0.52, c - 0.52, 6) for q in (0.135,)] for y in (0.34, 0.64)]) for c in [TAU * k / 4 for k in range(4)]]
-    return geo(join(*drum, lathe([(0, -0.35), (0.185, -0.35), (0.175, 0.30), (0.195, 0.32), (0.195, 0.36), (0.15, 0.37), (0, 0.33)], 20), lathe([(0, 0.62), (0.18, 0.62), (0.25, 0.60), (0.262, 0.62), (0.19, 0.71), (0.09, 0.79), (0.05, 0.81), (0.06, 0.86), (0.03, 0.90), (0, 0.905)], 22)))
+    drum = [loft([[(q * math.sin(a), y, q * math.cos(a)) for a in np.linspace(c - 0.52, c + 0.52, 4) for q in (0.17,)] + [(q * math.sin(a), y, q * math.cos(a)) for a in np.linspace(c + 0.52, c - 0.52, 4) for q in (0.135,)] for y in (0.34, 0.64)]) for c in [TAU * k / 4 for k in range(4)]]
+    return geo(join(*drum, lathe([(0, -0.35), (0.185, -0.35), (0.175, 0.30), (0.195, 0.32), (0.195, 0.36), (0.15, 0.37), (0, 0.33)], 12), lathe([(0, 0.62), (0.18, 0.62), (0.25, 0.60), (0.262, 0.62), (0.19, 0.71), (0.09, 0.79), (0.05, 0.81), (0.06, 0.86), (0.03, 0.90), (0, 0.905)], 13)))
 
 
 def hatch(m, T):
     """A way out onto the tiles: a curb of boards, its lid propped on a stick, a coil of rope left on the edge."""
-    m.add('stone-timber', geo(join(*[block(s * 0.42 - 0.03, s * 0.42 + 0.03, -0.30, 0.17, -0.36, 0.36, bevel=0.006) for s in (-1, 1)], *[block(-0.45, 0.45, -0.30, 0.17, s * 0.36 - 0.03, s * 0.36 + 0.03, bevel=0.006) for s in (-1, 1)])).xf(T), 'day')
+    m.add('stone-timber', geo(join(*[block(s * 0.42 - 0.03, s * 0.42 + 0.03, -0.30, 0.17, -0.36, 0.36, bevel=0) for s in (-1, 1)], *[block(-0.45, 0.45, -0.30, 0.17, s * 0.36 - 0.03, s * 0.36 + 0.03, bevel=0) for s in (-1, 1)])).xf(T), 'day')
     m.add('stone-dark', geo(block(-0.40, 0.40, 0.0, 0.05, -0.34, 0.34, bevel=0)).xf(T), 'day')
-    lid = [block(-0.47 + 0.235 * k, -0.24 + 0.235 * k, 0, 0.035, 0, 0.80, bevel=0.005) for k in range(4)] + [block(-0.44, 0.44, 0.035, 0.07, z - 0.04, z + 0.04, bevel=0.005) for z in (0.14, 0.64)]
+    lid = [block(-0.47 + 0.235 * k, -0.24 + 0.235 * k, 0, 0.035, 0, 0.80, bevel=0) for k in range(4)] + [block(-0.44, 0.44, 0.035, 0.07, z - 0.04, z + 0.04, bevel=0) for z in (0.14, 0.64)]
     m.add('stone-wood-worn', geo(turn(join(*lid), 'x', -52)).xf(T @ shift(0, 0.17, -0.40)), 'day')
     m.add('stone-wood-worn', geo(tube([(0.36, 0.14, 0.30), (0.36, 0.66, 0.06)], 0.014, 5)).xf(T), 'day')
 
@@ -150,10 +150,10 @@ def terrace(m, T, deep):
     """An altana, as Rome's housetops still have: four posts through the tiles, a deck with a rail of crossed laths, a cloth drawn over it, a pot or two, and a stool
     somebody sits on of an evening. T: its deck's middle; deep: how far the tiles lie under the deck at its front."""
     w, d = 1.9, 1.25
-    post = [block(sx * w - 0.055, sx * w + 0.055, -deep if sz > 0 else -0.6, 2.10 if sz > 0 else 2.38, sz * d - 0.055, sz * d + 0.055, bevel=0.010) for sx in (-1, 1) for sz in (-1, 1)]
-    rails = [block(-w, w, y, y + 0.06, d - 0.03, d + 0.03, bevel=0.008) for y in (0.10, 0.92)] + [block(s * w - 0.03, s * w + 0.03, y, y + 0.06, -d, d, bevel=0.008) for s in (-1, 1) for y in (0.10, 0.92)]
-    tops = [block(-w - 0.22, w + 0.22, 2.08, 2.17, d - 0.05, d + 0.05, bevel=0.010), block(-w - 0.22, w + 0.22, 2.36, 2.45, -d - 0.05, -d + 0.05, bevel=0.010)]
-    m.add('stone-timber', geo(join(*post, *rails, *tops, block(-w - 0.10, w + 0.10, -0.10, -0.02, d - 0.05, d + 0.10, bevel=0.010))).xf(T), 'day')
+    post = [block(sx * w - 0.055, sx * w + 0.055, -deep if sz > 0 else -0.6, 2.10 if sz > 0 else 2.38, sz * d - 0.055, sz * d + 0.055, bevel=0) for sx in (-1, 1) for sz in (-1, 1)]
+    rails = [block(-w, w, y, y + 0.06, d - 0.03, d + 0.03, bevel=0) for y in (0.10, 0.92)] + [block(s * w - 0.03, s * w + 0.03, y, y + 0.06, -d, d, bevel=0) for s in (-1, 1) for y in (0.10, 0.92)]
+    tops = [block(-w - 0.22, w + 0.22, 2.08, 2.17, d - 0.05, d + 0.05, bevel=0), block(-w - 0.22, w + 0.22, 2.36, 2.45, -d - 0.05, -d + 0.05, bevel=0)]
+    m.add('stone-timber', geo(join(*post, *rails, *tops, block(-w - 0.10, w + 0.10, -0.10, -0.02, d - 0.05, d + 0.10, bevel=0))).xf(T), 'day')
     m.add('stone-wood-worn', geo(join(*[block(-w - 0.10, w + 0.10, -0.04, 0.0, -d + 2 * d * k / 9 + 0.006, -d + 2 * d * (k + 1) / 9 - 0.006, bevel=0) for k in range(9)])).xf(T), 'day')
     lath = made('edge-lath', lambda: geo(join(*[turn(block(-0.013, 0.013, -0.53, 0.53, -0.008 + 0.010 * s, 0.008 + 0.010 * s, bevel=0), 'z', 40 * s, (0, 0, 0)) for s in (-1, 1)])))
     lay(m, 'stone-paint-green', lath, [T @ shift(-w + 0.32 + 0.632 * k, 0.53, d) for k in range(6)] + [T @ shift(s * w, 0.53, -d + 0.42 + 0.832 * k) @ rot('y', 90) for s in (-1, 1) for k in range(3)], 'day')
