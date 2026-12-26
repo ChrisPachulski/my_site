@@ -261,6 +261,36 @@ export const INTERIORS = [
       { id: 'domus-book', at: [-8.25, 110.5], half: [0.3, 0.36], y: [0.7, 1.25], reach: 4.5, off: 1.4, sign: { top: 1.5 }, verb: 'open', work: { day: 'Open the handbook', night: 'Open the handbook' }, post: 'one-link-to-run-the-house' },
     ],
   },
+  {
+    // The street's other side. The shops either side of its arch keep their rooms, so it is narrow and goes deep; its leaves stand open slantwise, to the side walls.
+    id: 'tenement', name: 'The copy house', project: 'evergreen', near: NEAR, district: 'south', floor: 0.14,
+    door: { front: 4.3, inner: 4.8, mid: 110.275, w: 2.65, h: 3.33, spring: 2.01, out: [-1, 0], open: 7, wide: [122, 122] },
+    room: { x: [4.82, 12.4], z: [108.18, 112.37], top: 3.86 },
+    box: { x: [4.3, 18.3], z: [100.9, 115.9] },
+    windows: [],
+    solids: [
+      { id: 'leaf-north', from: [4.9, 108.95], to: [5.95, 108.29], r: 0.08 },
+      { id: 'leaf-south', from: [4.9, 111.6], to: [5.95, 112.26], r: 0.08 },
+      { id: 'corner-north', at: [5.12, 108.42], half: [0.3, 0.24] },
+      { id: 'corner-south', at: [5.12, 112.13], half: [0.3, 0.24] },
+      { id: 'desk', at: [8.75, 110.275], half: [0.42, 0.78] },
+      { id: 'stool', at: [9.5, 110.72], r: 0.21 },
+      { id: 'trial', at: [7.3, 108.39], half: [1.0, 0.21] },
+      { id: 'ladder', at: [10.05, 108.36], half: [0.85, 0.18] },
+      { id: 'judge', at: [7.25, 112.14], half: [0.95, 0.23] },
+      { id: 'scanner', at: [10.05, 112.09], half: [0.95, 0.28] },
+      { id: 'rolls-north', at: [12.2, 108.8], half: [0.2, 0.62] },
+      { id: 'rolls-south', at: [12.2, 111.75], half: [0.2, 0.62] },
+      { id: 'tree', at: [11.75, 110.275], r: 0.5 },
+    ],
+    things: [
+      { id: 'tenement-machine', at: [8.65, 110.275], half: [0.35, 0.72], y: [0.75, 1.75], reach: 5, off: 1.5, sign: { top: 1.95 }, verb: 'change', work: { day: 'Change one part of the machine', night: 'Change one part of the machine' } },
+      { id: 'tenement-trial', at: [7.3, 108.36], half: [0.95, 0.18], y: [0.8, 2.3], reach: 4.5, off: 1.5, sign: { top: 1.35, side: 1.55 }, verb: 'charge', work: { day: 'Bring a charge against the page', night: 'Bring a charge against the page' } },
+      { id: 'tenement-ladder', at: [10.05, 108.33], half: [0.8, 0.15], y: [0.4, 2.7], reach: 5, off: 1.6, sign: { top: 1.50, side: 1.35 }, verb: 'climb', work: { day: 'Send a claim up the ladder', night: 'Send a claim up the ladder' } },
+      { id: 'tenement-tags', at: [7.25, 112.16], half: [0.9, 0.2], y: [0.8, 2.3], reach: 4.5, off: 1.5, sign: { top: 1.45, side: 1.5 }, verb: 'turn', work: { day: 'Turn over the judge\'s tags', night: 'Turn over the judge\'s tags' }, post: 'the-answer-key-was-in-the-id' },
+      { id: 'tenement-scanner', at: [10.05, 112.14], half: [0.85, 0.2], y: [0.7, 2.5], reach: 4.5, off: 1.5, sign: { top: 2.02, side: -0.62 }, verb: 'delete', work: { day: 'Pull the great deletion', night: 'Pull the great deletion' }, post: 'docs-said-yes-code-said-no' },
+    ],
+  },
 ];
 
 // The ground of one: its floor and the way in, as one outline. It reaches LAP out of the front, over the town's own ground, so nobody is

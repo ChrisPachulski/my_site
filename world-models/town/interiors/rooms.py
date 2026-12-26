@@ -51,4 +51,10 @@ ROOMS = {
         'door': {'faces': 'east', 'front': -4.3, 'inner': -4.8, 'mid': 110.5, 'w': 2.0, 'spring': 0.96, 'leaves': 'polish.south.houses:domus_door'},
         'windows': [(106.7, 107.5, 2.21, 3.01), (113.5, 114.3, 2.21, 3.01)],
     },
+    'tenement': {
+        'district': 'south',
+        'room': (4.82, 12.4, 108.18, 112.37), 'top': 3.86, 'floor': 0.14,
+        'door': {'faces': 'west', 'front': 4.3, 'inner': 4.8, 'mid': 110.275, 'w': 2.65, 'spring': 2.01},
+        'windows': [],
+    },
 }

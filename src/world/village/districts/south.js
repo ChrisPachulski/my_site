@@ -43,7 +43,7 @@ export const south = {
     // What stands out along the street's walls (south_street.py).
     { id: 'card-tray', at: [-3.62, 104.1], half: [0.42, 0.8] }, { id: 'card-slate', at: [-3.8, 102.92], half: [0.2, 0.34] },
     { id: 'cradle', at: [-3.82, 108.25], half: [0.32, 0.46] }, { id: 'laurel', at: [-4.0, 112.02], r: 0.24 }, { id: 'laurel', at: [-4.0, 108.98], r: 0.24 },
-    { id: 'crates', at: [3.95, 108.27], half: [0.32, 1.1] }, { id: 'baskets', at: [3.97, 112.33], half: [0.28, 0.56] }, { id: 'baskets', at: [-3.97, 118.15], half: [0.28, 0.88] },
+    { id: 'crates', at: [3.95, 107.77], half: [0.32, 1.1] }, { id: 'baskets', at: [3.97, 112.33], half: [0.28, 0.56] }, { id: 'baskets', at: [-3.97, 118.15], half: [0.28, 0.88] },
     { id: 'crates', at: [-3.96, 121.57], half: [0.36, 0.42] }, { id: 'basket', at: [-3.98, 128.5], r: 0.27 }, { id: 'basket', at: [-3.96, 132], r: 0.27 },
     { id: 'bid-urn', at: [-3.55, 120.05], half: [0.34, 0.34] }, { id: 'bid-basket', at: [-3.43, 119.43], r: 0.27 }, { id: 'drapery', at: [-3.92, 134.1], half: [0.29, 1.46] },
     ...[[-5, 120.3], [4.86, 117.95], [-5.15, 138.35]].map((at) => ({ id: 'barrel', at, r: 0.32 })), { id: 'crate', at: [4.72, 137.9], half: [0.4, 0.34] }, { id: 'crate', at: [-5.35, 119.35], half: [0.4, 0.34] },
