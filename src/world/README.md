@@ -970,7 +970,8 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
   share, cool, on what looks up. A few clouds lay their shade on the ground (`CLOUDS`, `vlCloud()`), or the open square was one light from end to end: they stand where they are, soft by some
   metres. A shop is lit through its arch, less the deeper in; the shrine's porch, which has its back to the sun, from the square before its steps;
 - the piazza's stones (`slab`) are most of one bed, their joints of any width and by day full of sand; a cart's two tracks run from the street to the bakery and toward the west row, and the ground
-  round the fountain is wet, more on the side the pails are carried off by. After hours a front is dark and blue between its
+  round the fountain is wet, more on the side the pails are carried off by. After hours the square's upper storeys and its trees have some of the aurora on them, and people a rim of it (`material.js`), or
+  from across the square there is a sky and no town; a front is dark and blue between its
   lanterns, darker under what juts over it, and dims toward the eaves; a lantern's pool is soon spent (`vlHearth()`), and a fire lights nothing more hard by it than a pace off;
 - figures (`VL_PARTS`) have none of `finish.js`'s variables: `figures.js` gives them their own (`GRAIN`: fur, cloth, leather, scale) and draws a person's brows, lashes, lips and stubble on
   the skin (`fgFace()`), where the figure's file says (`face`; `world-models/town/README.md`, "People and creatures, met at a metre").
