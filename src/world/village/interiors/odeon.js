@@ -108,6 +108,7 @@ const KINDS = `
     vec3 stone_ = ODAY > 0.5 ? vec3(0.235, 0.036, 0.026) : vec3(0.024, 0.040, 0.050); float vat = abs(fbm(s * 2.2 + 2.0 * worn_) - 0.48); float vfine = abs(fbm(s * 4.6 + 2.6 * worn_ + 11.0) - 0.5); float vein = 0.90 * (1.0 - smoothstep(0.002, 0.0085 + px, vat)) + 0.22 * (1.0 - smoothstep(0.0, 0.045, vat)) + 0.30 * (1.0 - smoothstep(0.001, 0.007 + px, vfine)) * smoothstep(0.45, 0.60, worn_); stone_ = stone_ * (0.72 + 0.60 * worn_) + vein * (ODAY > 0.5 ? vec3(0.12, 0.045, 0.035) : vec3(0.03, 0.065, 0.065));
     vec2 dq = vec2((fract(u / 1.06) - 0.5) * 1.06, y - 0.56); vec2 db = abs(dq) - vec2(0.45, 0.30); float dd = max(db.x, db.y); float dl = 1.0 - smoothstep(0.0040, 0.0060 + px, abs(dd)); float foot_ = smoothstep(1.002, 0.998, y); t = mix(t, mix(stone_, vec3(0.60, 0.37, 0.12), dl * 0.85), foot_); gilt_ = mix(gilt_, dl * 0.85, foot_);
     float by = (y - 1.0) / 0.115; if (by > 0.0 && by < 1.0) { vec3 gr = ODAY > 0.5 ? vec3(0.030, 0.026, 0.026) : vec3(0.075, 0.014, 0.022); float cu = fract(u / 0.15); vec2 w = vec2((cu - 0.5) * 0.15, (by - 0.42) * 0.115); float r = length(w); float an2 = atan(w.y, w.x); float sp = max(abs(r - 0.010 - 0.0062 * (an2 + 3.1416)) - 0.0042, r - 0.0535);
+      sp = min(sp, length(w - vec2(-0.0070, 0.0015)) - 0.0088);      // and a bud where it ends
       #define LIMB(a, b) (length(w - (a) - ((b) - (a)) * clamp(dot(w - (a), (b) - (a)) / dot((b) - (a), (b) - (a)), 0.0, 1.0)) - 0.0046)
       sp = min(sp, min(min(LIMB(vec2(-0.0490, 0.0010), vec2(-0.0560, -0.0200)), LIMB(vec2(-0.0560, -0.0200), vec2(-0.0790, -0.0385))), min(LIMB(vec2(0.1010, 0.0010), vec2(0.0940, -0.0200)), LIMB(vec2(0.0940, -0.0200), vec2(0.0710, -0.0385))))); float wave = smoothstep(px, -px, min(sp, abs(w.y + 0.0405) - 0.0045)); float rim = step(by, 0.055) + step(0.945, by); gilt_ = clamp(wave + rim, 0.0, 1.0) * 0.9; t = mix(gr, vec3(0.64, 0.40, 0.13), gilt_); }
     float lost_ = fbm(s * 1.25 + 27.0) + 0.045 * (fine_ - 0.5) + 0.022 * (noise(s * 41.0) - 0.5); float off = smoothstep(0.758, 0.758 + max(fwidth(lost_), 0.002), lost_) * step(1.2, y); vec3 bare_ = mix(vec3(0.33, 0.25, 0.17), vec3(0.24, 0.115, 0.070), smoothstep(0.786, 0.800, lost_)) * (0.62 + 0.62 * fine_); bare_ *= 1.0 - 0.55 * smoothstep(0.774, 0.758, lost_); t = mix(t * (1.0 + 0.25 * smoothstep(0.746, 0.758, lost_)), bare_ * (ODAY > 0.5 ? 1.0 : 0.62), off); gilt_ *= 1.0 - off;
@@ -574,7 +575,8 @@ void main() {
 
       // The leaf of the tour.
       const o = done['odeon-bill'] ? (now.book > 0 ? span(clock - now.book, 0.1, 1.5) : 1) : 0;
-      parts.leaf.quaternion.setFromAxisAngle(spine, Math.PI * 0.985 * o); parts.leaf.position.copy(home.get(parts.leaf)).addScaledVector(rise, 0.006 * Math.sin(Math.PI * o));
+      parts.leaf.quaternion.setFromAxisAngle(spine, Math.PI * 1.022 * o);      // a little past flat: it comes to lie under the page it was turned on to, not half through it
+      parts.leaf.position.copy(home.get(parts.leaf)).addScaledVector(rise, 0.006 * Math.sin(Math.PI * o));
       title.mesh.visible = o < 0.04; after.mesh.visible = o > 0.12;
     },
   };
