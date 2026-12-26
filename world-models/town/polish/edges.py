@@ -9,10 +9,11 @@ import numpy as np
 import civic
 import detail
 import flora
+import palette
 import parts
 import places
 import tkit
-from polish import square, temple, walls
+from polish import temple, walls
 from polish.square import lay, made, size
 from polish.west import ground as west_ground
 from polish.west.kit import festoon, thin, whole
@@ -316,8 +317,32 @@ def rotunda():
 
 # -- past the paving's edge
 
+LAVENDER = 'stone-blade-lavender'                                    # a paint of this file's own (paint.js has it too)
+palette.TOWN.setdefault(LAVENDER, ('#8d74b8', '#5d4aa0', 'leaf', 0, 0))
 BUSHES = [(-17.2, 28.9, 'rose', 1.05), (-16.1, 29.6, 'box', 0.75), (17.7, 29.6, 'rose', 1.15), (16.6, 30.2, 'rosemary', 0.85), (24.8, 27.6, 'box', 1.1), (-30.4, 25.8, 'box', 1.2), (28.6, 26.2, 'rose', 1.05), (-19.0, 19.5, 'box', 1.0), (18.6, 20.6, 'box', 1.05), (-25.4, 28.4, 'rosemary', 0.95),
           (-33.0, 19.5, 'box', 1.1), (33.2, 19.0, 'box', 1.0), (-42, 44, 'box', 1.0), (41, 47, 'box', 0.9), (-44, 21, 'box', 1.2), (44, 24, 'box', 1.1)]
+
+
+# A visitor walks through all that stands here, as through the grass: so it is of cards, which stop nobody (scripts/village/survey.mjs), and what has a body ends a hand
+# above the ground.
+
+def planted(m):
+    """The bushes: lane west's sprays, over stems cut off where the leaves hide them; a rose has buds that shine after hours."""
+    r = tkit.rng('edge-bushes')
+    laid, buds = {}, []
+    for x, z, kind, s in BUSHES:
+        M = place(x, -0.03, z, 360 * r.random()) @ size(s * (0.92 + 0.16 * r.random()), s * (0.88 + 0.24 * r.random()), s * (0.92 + 0.16 * r.random()))
+        laid.setdefault(kind, []).append(M)
+        if kind == 'rose':
+            for bx, by, bz, q, h in west_ground.GROWN[kind][0]:
+                for _ in range(2):
+                    a = TAU * r.random()
+                    buds.append(M @ flora.outward((bx + 0.8 * q * math.sin(a), by + 0.8 * h, bz + 0.8 * q * math.cos(a)), (0.6 * math.sin(a), 0.8, 0.6 * math.cos(a)), 0.045, 360 * r.random()))
+    for kind, at in laid.items():
+        sprays, leaf = west_ground.bush('rose' if kind == 'box' else kind)
+        lay(m, leaf, sprays, at)
+        lay(m, 'stone-bark', made('edge-stems', lambda: walls.cut_level(west_ground.wood(0), 0.19)[0]), at)
+    lay(m, 'lit-magenta', made('edge-bud', lambda: lathe([(0, 0), (0.7, 0.35), (0.45, 1.0), (0, 1.25)], 5)), buds, 'night')
 
 
 def border(m):
@@ -333,12 +358,11 @@ def border(m):
             q, z = 0.19 + 0.12 * r.random(), 31.86 - 0.28 * r.random()
             M = shift(s * x, -0.04, z)
             green += [M @ G for G in flora.foliage([(0, q * 0.9, 0, q, 0.9)], int(11 + 26 * q), 0.27, ('border', s, round(x, 1)), n=1).mats]
-            if r.random() < 0.6:
-                bloom += [M @ place(q * 0.9 * math.sin(a), q * 1.62 + 0.07 * r.random(), q * 0.8 * math.cos(a), 360 * r.random()) @ rot('x', 16) @ size(0.011, 0.045, 0.011) for a in [TAU * k / 11 + r.random() for k in range(11)]]
+            if r.random() < 0.7:
+                bloom += [M @ place(0.55 * q * math.sin(a), q * 0.95, 0.55 * q * math.cos(a), 360 * r.random()) @ rot('x', 14) @ size(0.34, 0.24 + 0.08 * r.random(), 0.34) for a in [TAU * k / 5 + r.random() for k in range(5)]]
             x += q * (1.3 + 1.2 * r.random())
     m.add('stone-sprig-olive', scatter(flora.card(n=1), green))
-    lay(m, 'stone-petal-violet', made('edge-spike', lambda: lathe([(0, 0.0), (0.95, 0.45), (0, 1.9)], 4)), bloom)
-    lay(m, 'stone-leaf-olive', made('edge-spike-stem', lambda: tube([(0, -2.6, 0), (0, 0.2, 0)], 0.18, 3, caps=False)), bloom)
+    m.add(LAVENDER, scatter(flora.card(n=1), bloom))
     blades = []                                                     # and thin grass between them and out under the olives, thickest by a stem or a stone
     while len(blades) < 430:
         s, x, z = r.choice((-1, 1)), r.uniform(13.6, 27.5), 32.0 - 12.0 * r.random() ** 1.7
@@ -350,22 +374,19 @@ def border(m):
 
 
 def crooks(m):
-    """After hours a lantern on an iron crook either side of each of the two olives by the porch, within reach of the ones that hang in it, so the site makes one light of them."""
-    for x, z, yaw in ((-16.9, 30.9, 30), (-21.3, 30.2, -40), (18.0, 31.0, -30), (21.9, 30.4, 40)):
-        G = place(x, 0, z, yaw)
-        m.add(IRON, geo(tube([(0, -0.1, 0), (0, 1.25, 0), (0.02, 1.47, 0), (0.10, 1.60, 0), (0.21, 1.60, 0), (0.28, 1.50, 0)], [0.016, 0.014, 0.012, 0.011, 0.010, 0.008], 7)).xf(G), 'night')
-        parts.lantern(m, G @ shift(0.28, 1.505, 0), 'night', 60.0, size=0.72)
+    """After hours two lanterns on iron crooks at the foot of each of the two olives by the porch, inside the round a visitor is kept out of (plan.js), and within reach of the ones that
+    hang in the tree, so the site makes one light of them."""
+    for ox, oz in ((-19.5, 27.0), (20.0, 27.5)):
+        for x, z, yaw in ((0.16, 0.46, 0), (-0.20, -0.42, 180)):
+            G = place(ox + x, 0, oz + z, yaw)
+            m.add(IRON, geo(tube([(0, -0.1, 0), (0, 1.25, 0), (0.02, 1.47, 0), (0.10, 1.60, 0), (0.21, 1.60, 0), (0.28, 1.50, 0)], [0.016, 0.014, 0.012, 0.011, 0.010, 0.008], 7)).xf(G), 'night')
+            parts.lantern(m, G @ shift(0.28, 1.505, 0), 'night', 60.0, size=0.72)
 
 
 def weeds():
     m = was['weeds']()
-    kept = square._made.pop('west-floret', None)                    # a plainer floret for these; lane west's own keep theirs
-    made('west-floret', lambda: lathe([(0, -0.4), (0.8, 0.35), (0, 1.5)], 4))
     m.parts.pop(('shell', 'stone-sprig-box'), None)                 # the old scrub: loose sprays on no stem
-    west_ground.bushes(m, BUSHES, 'piazza')
-    square._made.pop('west-floret')
-    if kept is not None:
-        square._made['west-floret'] = kept
+    planted(m)
     for s in (-1, 1):                                               # a gutter of dark stone along the fronts' feet: before a door that opens there was a black slot between the paving and the step
         m.add('stone-paving-inset', geo(block(min(s * 26.18, s * 26.72), max(s * 26.18, s * 26.72), -0.06, -0.013, 37.8 if s < 0 else 37.2, 74.6 if s < 0 else 78.8, bevel=0)))
     border(m)
