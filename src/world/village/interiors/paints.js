@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, bakeryfloor: 50, bakerywall: 51, bakeryvault: 52, bakerycrust: 53, bakerylava: 54, bakeryflour: 55, bakerysack: 56, bakerytile: 57 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -100,4 +100,19 @@ export const PAINTS = {
   'domus-glass': ['#ffffff', '#ffffff', 0.06, 'domusJar', { lit: 0.62 }],
   'domus-lantern': ['#ffffff', '#ffffff', 0.24, 'domusJar', { lit: 0.62 }],
   'domus-copper': ['#c06a40', '#c8703f', 0.46, 'polished', { metal: 0.45 }],      // cooked with every day: it shows the fire, not the room
+  // The bakery's (bakery.js draws them): its floor of bricks on edge, its painted wall and its vault, bread, the mill's lava, flour and dough, sacking, the oven's bricks.
+  'bakery-floor': ['#9c6748', '#6f4a4c', 0.62, 'bakeryfloor'],
+  'bakery-wall': ['#d9c6a0', '#4a4f78', 0.86, 'bakerywall'],
+  'bakery-vault': ['#b98c68', '#6f5a6c', 0.92, 'bakeryvault'],
+  'bakery-crust': ['#b06a2c', '#a8662f', 0.62, 'bakerycrust'],
+  'bakery-lava': ['#4d4a48', '#45434e', 0.74, 'bakerylava'],
+  'bakery-flour': ['#e9dfca', '#cfc4cc', 0.96, 'bakeryflour'],
+  'bakery-dough': ['#dcc79c', '#c6ae98', 0.58, 'bakeryflour'],
+  'bakery-sack': ['#b89a68', '#8f7a68', 0.95, 'bakerysack'],
+  'bakery-linen': ['#cfc3a8', '#8f8aa8', 0.95, 'weave'],
+  'bakery-brick': ['#a96a48', '#7f4a44', 0.86, 'bakerytile'],
+  'bakery-one': ['#a15c3c', '#7c443c', 0.88, 'bakerytile'],              // a brick that is a piece of its own
+  'bakery-skin': ['#a8693f', '#8a5a48', 0.60, 'plain'],
+  'bakery-fur': ['#8d7355', '#7d6c66', 0.80, 'plain'],
+  'bakery-salamander': ['#ff7a24', '#ff6a1c', 0.40, 'plain', { lit: 0.85 }],
 };
