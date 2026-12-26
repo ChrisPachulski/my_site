@@ -399,7 +399,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     const s = state.risen ? (now.bolt > 0 ? span(t, 0, 0.8) : 1) : now.bolt > 0 && t < 3 ? 1 - span(t, 0.8, 1.5) : 0;
     const no = clock - now.refused;
     parts.bolt.position.copy(home.get(parts.bolt));
-    parts.bolt.position.z -= 0.74 * s - (now.refused > 0 ? 0.030 * Math.sin(no * 38) * ago(no, 5) : 0);
+    parts.bolt.position.z -= 0.85 * s - (now.refused > 0 ? 0.030 * Math.sin(no * 38) * ago(no, 5) : 0);
     parts.bolt.rotation.x = 0; parts.bolt.rotation.z = 0;
     return now.refused > 0 && no < 2.5 ? ago(no, 1.6) : 0;
   }
