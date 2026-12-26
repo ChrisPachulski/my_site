@@ -114,6 +114,6 @@ export const PAINTS = {
   tenementbrass: ['#c79a4c', '#c8964e', 0.34, 'polished', { metal: 0.80 }],   // handled every day: it shows the lamp, not the room
   tenementpear: ['#a06a3a', '#80503a', 0.38, 'tenementwood'],                // three woods more, so that not all of it came out of one tree
   tenementmahogany: ['#532619', '#4a2224', 0.26, 'tenementwood'],
-  tenementebony: ['#3a2a22', '#2e2428', 0.24, 'tenementwood'],
-  tenementcrumple: ['#e6dabb', '#d8c298', 0.9, 'tenementcrumple'],           // a sheet rolled up between two hands
+  tenementebony: ['#4e382b', '#33272b', 0.24, 'tenementwood'],
+  tenementcrumple: ['#e6dabb', '#ece0c8', 0.9, 'tenementcrumple'],           // a sheet rolled up between two hands
 };
