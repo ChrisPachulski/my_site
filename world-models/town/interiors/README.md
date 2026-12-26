@@ -1,6 +1,6 @@
 # The insides
 
-A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine and the counting house; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
+A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house and the library; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
 What an inside costs a visitor who never goes near its door is nothing: its code and its one file are asked for when they come within 14 m of it.
 
 ## How it goes together
@@ -19,7 +19,7 @@ What an inside costs a visitor who never goes near its door is nothing: its code
 | `src/world/village/interiors/plan.js` | The same room for the walk: door, walls, what stands in it, what can be asked |
 | `.../interiors/index.js` | The gate: who is near which door, the leaves, what is fetched when, what is drawn. Nothing in it is about one room but its list |
 | `.../interiors/inside.js`, `look.js`, `air.js` | Fetched with the room: the reader, the one material, and flames, sparks, steam and light in dust |
-| `.../interiors/<id>.js` | The room's light (`LOOK`) and what its things do (`make`). `smithy.js`, `shrine.js`, `counting-house.js` |
+| `.../interiors/<id>.js` | The room's light (`LOOK`) and what its things do (`make`). `smithy.js`, `shrine.js`, `counting-house.js`, `library.js` |
 | `.../interiors/pictures.js` | What a room may have painted, laid or glazed: a mosaic floor, a fresco, cards, glazed ware, lit glass. Shader code that is only in the rooms whose `LOOK` asks for it (`pictures`) |
 | `.../interiors/many.js` | For what a room draws and does not fetch: one shape many times over (the shrine's 167 leaves, the engine's 720 beads), the flames of small lamps (`wicks()`, from the room's spot `flames`), and writing laid on a flat piece |
 
@@ -53,6 +53,8 @@ worked out as one moves. So a room is about a dozen draw calls, and with no open
    Light is kept at a model's corners, so a big flat face needs rings or `dice`, or a lamp's shade crosses it as a black wedge; one half hidden behind something needs it too, or its hidden triangle is left out and shows as a hole.
    A new surface is a KIND in `paints.js` and a branch in `look.js`, or in `pictures.js` if few rooms have it. A `.room` file carries its paints' names, so the list may grow without a new bake. For a face or a figure take `statuary` or `wax`: the stones' grain hides a carving's forms.
    Words, figures and glass are the site's to draw (`many.js`): they cost no bytes and stay sharp, and a figure is worked out there, not typed.
+   So are many small things of one kind. The library's 900 rolls and books are one triangle each in its file, in a mesh of their own (`library.py dot()`): where it is, which way it looks, how large, and the light baked there. `library.js built()` makes each of them in full, in the
+   room's own material. What the site makes this way is not in the 60,000, but it is drawn: `check-interior.mjs` holds a view to 120,000. A room may also bring its own `pictures` (a KIND's branch as text in its `LOOK`), so that no other room makes that code.
 8. **`node scripts/build-interior.mjs <id>`** for the real bake (four minutes or more a register), then the check.
 
 ## The budget

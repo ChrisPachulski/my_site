@@ -33,6 +33,11 @@ ROOMS = {
         'door': {'faces': 'west', 'front': 26.6, 'inner': 27.1, 'mid': 58.4, 'w': 3.2, 'spring': 2.15},
         'windows': [],
     },
+    'library': {
+        'room': (-22.0, -10.0, 81.12, 90.6), 'top': 6.7, 'floor': 0.36,
+        'door': {'faces': 'north', 'front': 80.6, 'inner': 81.1, 'mid': -16.0, 'w': 2.4, 'spring': 1.84},
+        'windows': [],
+    },
     'shrine': {
         'room': (12.32, 19.68, 89.62, 94.58), 'top': 5.38, 'floor': 1.7, 'cut': 0.55, 'blind': (-4.2, 4.2, 5.36, 7.4),
         'door': {'faces': 'north', 'front': 89.1, 'inner': 89.6, 'mid': 16.0, 'w': 2.2, 'spring': 3.7, 'square': True, 'leaves': 'own'},
