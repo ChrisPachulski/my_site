@@ -67,10 +67,10 @@ def upright(bm):
 
 def framed(M, w, h, mat='gatehouse-walnut', t=0.05, d=0.04, to='still', **k):
     """Four mitred bars round an opening w by h, its middle at M's origin, standing d out of the wall."""
-    out = []
+    out, cut = [], min(0.006, 0.18 * t) if t > 0.015 else 0      # a narrower one's bevel is less than a pixel, and glitters
     for s in (-1, 1):
-        out.append(prism([(s * w / 2, -h / 2), (s * (w / 2 + t), -h / 2 - t), (s * (w / 2 + t), h / 2 + t), (s * w / 2, h / 2)][::s], 0, d, 'z', bevel=min(0.006, 0.18 * t)))
-        out.append(prism([(-w / 2, s * h / 2), (w / 2, s * h / 2), (w / 2 + t, s * (h / 2 + t)), (-w / 2 - t, s * (h / 2 + t))][::s], 0, d, 'z', bevel=min(0.006, 0.18 * t)))
+        out.append(prism([(s * w / 2, -h / 2), (s * (w / 2 + t), -h / 2 - t), (s * (w / 2 + t), h / 2 + t), (s * w / 2, h / 2)][::s], 0, d, 'z', bevel=cut))
+        out.append(prism([(-w / 2, s * h / 2), (w / 2, s * h / 2), (w / 2 + t, s * (h / 2 + t)), (-w / 2 - t, s * (h / 2 + t))][::s], 0, d, 'z', bevel=cut))
     room.add(mat, out[0::2], M, grain='y', to=to, **k)
     room.add(mat, out[1::2], M, grain='x', to=to, **k)
 
@@ -396,7 +396,7 @@ def dove_herself():
     """The one that waits: her body, her wings folded, and each wing spread, for the site to fly. All stand at the ship's bow, where they are baked."""
     H = W @ at(*np.array(birds_home()), 0)
     room.pivot('dove', spot(H))
-    birds.dove(room, H @ size(1.12), 0, coat=0, fine=True, to='dove', wings=False)
+    birds.dove(room, H @ size(1.12), 0, coat=0, fine=2, to='dove', wings=False)
     room.pivot('folded', spot(H))
     birds.folded(room, H @ size(1.12), to='folded')
     for s, name in ((1, 'wingl'), (-1, 'wingr')):
@@ -628,7 +628,7 @@ def cages():
     for y, k, yaw in ((0.335, 1.0, 0), (0.80, 0.86, 40)):
         C = M @ at(0.01, y, 0.0, yaw) @ size(k)
         room.add('deal', lathe([(0, 0.004), (0.200, 0.004), (0.208, 0.014), (0.200, 0.030), (0, 0.022)], 26), C)
-        room.add('postrod', [tube([(q * math.cos(a), h, q * math.sin(a)) for q, h in ((0.19, 0.02), (0.200, 0.10), (0.200, 0.20), (0.182, 0.285), (0.140, 0.352), (0.085, 0.395), (0.02, 0.412))], 0.0050, 3, caps=False) for a in (TAU * i / 12 for i in range(12))], C, soft=True)
+        room.add('postrod', [tube([(q * math.cos(a), h, q * math.sin(a)) for q, h in ((0.19, 0.02), (0.201, 0.10), (0.200, 0.20), (0.189, 0.265), (0.166, 0.320), (0.131, 0.363), (0.087, 0.393), (0.045, 0.408), (0.02, 0.412))], 0.0050, 3, caps=False) for a in (TAU * i / 12 for i in range(12))], C, soft=True)
         room.add('postrod', [geo(ring(q, 0.0055, 20, 3)).xf(shift(0, h, 0)) for h, q in ((0.09, 0.200), (0.18, 0.201), (0.29, 0.179))], C, soft=True)
         room.add('postrod', geo(turn(ring(0.034, 0.006, 14, 5), 'x', 90)).xf(shift(0, 0.440, 0)), C)
     birds.dove(room, M @ at(0.0, 0.365, 0.0, 60) @ size(0.9), 1, coat=1, fine=True)

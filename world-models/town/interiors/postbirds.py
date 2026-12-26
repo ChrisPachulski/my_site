@@ -27,15 +27,15 @@ def through(q, H):
 
 @once
 def shapes(kind, fine):
-    """A dove: alert (0) or asleep with its head drawn in (1): (body, wings, legs, eyes, bill). fine: within reach."""
+    """A dove: alert (0) or asleep with its head drawn in (1): (body, wings, legs, eyes, bill). fine: within reach (True), or looked in the eye (2)."""
     e, q, b = S.ell, S.path, S.blend
     body = b(0.05, e((0, 0.108, 0.0), (0.060, 0.064, 0.108), (-20, 0, 0)), e((0, 0.122, 0.058), (0.054, 0.061, 0.056)))
     if kind == 0:                                                # her breast before her, and a neck that is plainly less than it
         body = b(0.018, b(0.030, body, e((0, 0.128, 0.080), (0.052, 0.050, 0.044))), q([(0, 0.152, 0.070), (0, 0.190, 0.078), (0, 0.218, 0.088)], [0.040, 0.0245, 0.0205]))
         H = shift(0, 0.232, 0.098)
-    else:                                                        # its head turned right round and laid along its back, the bill among the feathers
-        body = b(0.022, body, e((0.004, 0.158, 0.046), (0.046, 0.036, 0.048)))
-        H = shift(0.013, 0.190, 0.030) @ rot('y', 152) @ rot('x', 16)
+    else:                                                        # puffed up, no neck at all, and its bill down on its breast
+        body = b(0.026, body, e((0, 0.152, 0.056), (0.047, 0.040, 0.050)))
+        H = shift(0.004, 0.193, 0.076) @ rot('y', 9) @ rot('x', 24)
     head = np.array(H)[:3, 3]
     skull = through(b(0.012, e((0, 0, 0), (0.0238, 0.0250, 0.0285)), e((0, -0.004, 0.020), (0.0125, 0.0115, 0.018))), H)
     tail = q([(0, 0.088, -0.080), (0, 0.066, -0.150), (0, 0.054, -0.200)], [0.034, 0.040, 0.046], ((0, 1, 0.28), 0.17))
@@ -46,7 +46,7 @@ def shapes(kind, fine):
     near = lambda P: np.clip(1.2 - np.linalg.norm(P - head.astype(np.float32), axis=1) / 0.05, 0, 1) * 0.6      # noqa: E731
     # Its tail's end is darker, and its throat has a sheen: places on the ramp, 0 to 1.
     tint = lambda P: np.clip(0.9 * S.smin(np.zeros(len(P)) + 1.0, (-P[:, 2] - 0.150) / 0.030, 0.2), 0, 1) + 0.45 * np.exp(-((P[:, 1] - 0.168) / 0.018) ** 2) * (P[:, 2] > 0.02)      # noqa: E731
-    return (moulded(whole, 0.0062 if fine else 0.0095, 410 if fine else 115, tint, 0.005, near if fine else None), moulded(wings(), 0.0065 if fine else 0.0090, 195 if fine else 64, bars, 0.004),
+    return (moulded(whole, 0.0054 if fine == 2 else 0.0062 if fine else 0.0095, 860 if fine == 2 else 410 if fine else 115, tint, 0.005, near if fine else None), moulded(wings(), 0.0065 if fine else 0.0090, 280 if fine == 2 else 195 if fine else 64, bars, 0.004),
             moulded(legs, 0.0042, 92 if fine else 26), eyes if fine else None, bill)
 
 
@@ -77,7 +77,7 @@ def dove(room, M, kind, coat=0, fine=True, to='still', wings=True):
 
 
 def folded(room, M, to):
-    room.add('postplume', shapes(0, True)[1], M, to=to, soft=True)
+    room.add('postplume', shapes(0, 2)[1], M, to=to, soft=True)
 
 
 def wing(s):

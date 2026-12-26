@@ -1,6 +1,6 @@
 # The insides
 
-A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, and the gate house at the south gate; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
+A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, the gate house at the south gate, and the post at the end of the street; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
 What an inside costs a visitor who never goes near its door is nothing: its code and its one file are asked for when they come within 14 m of it.
 
 ## How it goes together
@@ -35,7 +35,7 @@ worked out as one moves. So a room is about a dozen draw calls, and with no open
    and empty: the smithy's 9.3 by 11.2 m is as large as a room should be. `windows` are the front's own, so their panes can be seen out of.
    Two rooms may be in one house. A bay a visitor walks in by goes in `WAY_IN` (`../polish/walls.py`) too, so that the kerb ends at its jambs.
    A door with a lintel is `square`, with `spring` its height. `leaves: 'own'` hangs the doors the building's model has already (the shrine's bronze ones). A room whose floor is over the ground outside
-   gives it as `floor`, in `plan.js` too, and every other height in both, in the room's script and in its `.js` is over that floor. `cut`: how far the room's own niches reach into the building's walls.
+   gives it as `floor`, in `plan.js` too, and every other height in both, in the room's script and in its `.js` is over that floor. `loft`: a room that goes on up over its walls into a roof or a spire, a register each, as heights and half-widths from the wall's head up; `top` is then the wall's head. `cut`: how far the room's own niches reach into the building's walls.
    `blind`: a dark sheet over the front, where a porch open to its rafters would show the room's vault over the wall.
    `district` names the district a building is in (`south`, `east`, `west`), in `plan.js` too; without it the building is the forecourt's.
    `leaves: 'module:function'` hangs doors of the building's own making, which may differ by register: see "In a district" below.
@@ -110,3 +110,11 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 - **An edge drawn by a noise** (where plaster has come down) is as wide on the screen as `fwidth` says, not as a number does: a fixed width is a pale halo where the noise is slow.
 - **Shade under furniture** is finer than the light map keeps: the floor's own surface darkens at the desk's legs and under the bench, whose places are written there by hand. Move either in `gatehouse.py` and move it there too.
 - **Figures** are in `gatehousefolk.py` (a boar, a clockwork beetle, a hound, a helmet with its cloak), each a function that gives (paint, shape) pairs about its own middle.
+
+## What the post added
+
+- **A room taller than one storey** (`loft` in `rooms.py`): `hollow.py` clears the walls up to `top` as ever, and over it only the faces that look down, within the widths given, so the roof keeps the side the street sees. The rest of the shaft is the room's own: `cap()` and `spire()` in `post.py`.
+- **Light down a shaft**: `room.area(..., spread=22)` throws a narrow beam from an opening deep in a roof.
+- **Grain that follows a shape**: `room.add(..., lay=f)`, f from the corners to where each is along and across the grain. The hulls' planks run from stem to stern by it, and the basket's weave round its belly.
+- **Where the triangles went** is printed after `unseen()` by the function that made them. A `--quick` build looks from 14 places and not 70: it counts about 4,000 too few, and leaves holes in far nests that the full one has not. `tkit.ball`'s 2 is 80 triangles and its 3 is 320.
+- **A bar narrower than 15 mm** has no bevel (`framed()`): less than a pixel of one glitters in dashes.
