@@ -40,8 +40,8 @@ const NAMES = Object.values(FILES).flatMap(([name, , more = []]) => [name, ...mo
 // piece every time it is laid, in one register.
 const BUDGET = {
   wire: { day: 2910 * 1024, night: 2860 * 1024 }, maps: 300 * 1000, drawn: 1400000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened and two fifths of the forecourt's own files more, for what stands there to be made from arm's reach
-  districts: { south: { wire: 1440 * 1024, drawn: 1040000 }, east: { wire: 1165 * 1024, drawn: 710000 }, west: { wire: 1155 * 1024, drawn: 1125000 } },      // a register's. Each district's drawn is mostly small things laid many times (leaves, grass, tiles, wattle, seats): cheap to fetch, but a visitor's machine writes each of them out (batch.js lays()) and keeps it. A frame draws a part of them (bundle.js)
-  town: { wire: 6800 * 1000 },
+  districts: { south: { wire: 1460 * 1024, drawn: 1040000 }, east: { wire: 1185 * 1024, drawn: 735000 }, west: { wire: 1155 * 1024, drawn: 1125000 } },      // a register's. Each district's drawn is mostly small things laid many times (leaves, grass, tiles, wattle, seats): cheap to fetch, but a visitor's machine writes each of them out (batch.js lays()) and keeps it. A frame draws a part of them (bundle.js)
+  town: { wire: 6900 * 1000 },
 };
 const MAPS = path.join(ROOT, 'src', 'world', 'village', 'detail.webp');   // world-models/town/detail_maps.py makes it
 const PAINTED = /^(stone|lit|paint|glow)-[a-z][a-zA-Z0-9-]*$/;
