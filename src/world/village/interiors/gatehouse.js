@@ -277,8 +277,8 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
       const [x, y, z] = spots.lamps.slice(i * 3, i * 3 + 3);
       const tone = 0.02 + 0.96 * Math.min(1, Math.max(0, ((hi - x) / (hi - lo)) * 0.86 + 0.14 * (Math.abs(Math.sin(i * 78.233) * 43758.5) % 1)));
       wave.push(tone);
-      turnedOn(x, y + G, z, [[0.0345, 0.002, 1, 0.25], [0.0318, 0.0125, 1, 0.65], [0.0250, 0.0215, 0.85, 1], [0.0135, 0.0275, 0.42, 1], [0.0001, 0.0295, 0, 1]], 18, glass, tone, [0.4, 0.4, 0.3]);
-      turnedOn(x, y + G, z, [[0.0338, 0.003, -1, 0.5], [0.0352, 0.0100, -0.3, 1], [0.0395, 0.0100, 0.4, 1], [0.0435, 0.0, 1, 0.4]], 18, metal, 0.5, [0.42, 0.40, 0.36]);
+      turnedOn(x, y + G, z, [[0.0345, 0.002, 1, 0.25], [0.0318, 0.0125, 1, 0.65], [0.0250, 0.0215, 0.85, 1], [0.0135, 0.0275, 0.42, 1], [0.0001, 0.0295, 0, 1]], 16, glass, tone, [0.4, 0.4, 0.3]);
+      turnedOn(x, y + G, z, [[0.0338, 0.003, -1, 0.5], [0.0352, 0.0100, -0.3, 1], [0.0395, 0.0100, 0.4, 1], [0.0435, 0.0, 1, 0.4]], 16, metal, 0.5, [0.42, 0.40, 0.36]);
     }
     const g = new THREE.BufferGeometry();
     for (const [name, list, size] of [['position', P, 3], ['normal', NN, 3], ['uv', UV, 2], ['aOwn', O, 4], ['aLight', L, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
