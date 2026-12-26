@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -115,4 +115,5 @@ export const PAINTS = {
   tenementpear: ['#a06a3a', '#80503a', 0.38, 'tenementwood'],                // three woods more, so that not all of it came out of one tree
   tenementmahogany: ['#532619', '#4a2224', 0.26, 'tenementwood'],
   tenementebony: ['#3a2a22', '#2e2428', 0.24, 'tenementwood'],
+  tenementcrumple: ['#e6dabb', '#d8c298', 0.9, 'tenementcrumple'],           // a sheet rolled up between two hands
 };

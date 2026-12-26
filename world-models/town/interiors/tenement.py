@@ -244,7 +244,7 @@ def desk():
     quill(I @ shift(0.004, 0.034, 0) @ rot('z', -20) @ rot('x', 10))
     # A slip half written, pinned under a weight; sealing wax and its seal; a penknife.
     for k, (x, z, a) in enumerate(((0.36, 0.250, 6), (0.375, 0.262, -5))):
-        room.add('paper', geo(tkit.box(0.200, 0.0016, 0.125, (0, 0.0008, 0), bevel=0)), D @ place(x, H + 0.0018 + 0.0017 * k, z, a), tone=0.55 + 0.25 * k)
+        room.add('paper', geo(tkit.box(0.200, 0.0016, 0.125, (0, 0.0008, 0), bevel=0)), D @ place(x, H + 0.0018 + 0.0017 * k, z, a), tone=0.55 + 0.25 * k, lit_at=(0, 0.35, 0))
     room.spot('draft', frame(D @ place(0.375, H + 0.0056, 0.262, -5) @ rot('x', -90)))
     room.add('tenementred', tube([(-0.055, 0.0085, 0), (0.050, 0.0085, 0)], [0.0085, 0.0080], 8), D @ place(-0.44, H, 0.300, 14))
     room.add('tenementbrass', lathe([(0, 0), (0.015, 0), (0.016, 0.006), (0.010, 0.014), (0.006, 0.020), (0.008, 0.026)], 14), D @ shift(-0.60, H, 0.285))
@@ -297,9 +297,9 @@ def machine(M):
     put('tenementred', [block(-0.074, 0.074, 0.001, 0.112, d0 + 0.016, d1 - 0.012, bevel=0.003)], F, **own)
     put('paper', block(-0.068, 0.068, 0.006, 0.107, d1 - 0.013, d1 - 0.0095, bevel=0), F, **own)
     put('tenementred', block(-0.074, 0.074, 0.001, 0.112, d1 - 0.0095, d1 - 0.006, bevel=0.001), F, **own)
-    put('tenementenamel', block(-0.048, 0.048, 0.034, 0.084, d1 - 0.006, d1 - 0.0048, bevel=0), F, **own)
+    put('tenementenamel', block(-0.048, 0.048, 0.034, 0.084, d1 - 0.006, d1 - 0.0028, bevel=0), F, **own)
     put('tenementbrass', [geo(turn(ring(0.012, 0.0028, 12, 5), 'x', 80)).xf(shift(0, 0.016, d1 - 0.001))], F, **own)
-    room.spot('label', frame(M @ F, 0, 0.059, d1 - 0.0042))
+    room.spot('label', frame(M @ F, 0, 0.059, d1 - 0.0020))
     # The flag on its mast: a plate that turns over between the ends of a fork.
     mx, my, mz = -0.212, 0.560, 0.030
     put('tenementbrass', [lathe([(0.026, 0.0965), (0.024, 0.106), (0.012, 0.114), (0.0085, 0.130), (0.0085, 0.250), (0.014, 0.258), (0.014, 0.266), (0.0085, 0.274), (0.0080, 0.462), (0.013, 0.470), (0, 0.478)], 14)], shift(mx, 0, 0))
@@ -414,8 +414,8 @@ def trial():
         ways = [np.array([q.random() - 0.5, q.random() - 0.5, q.random() - 0.5]) for _ in range(7)]
         for v in bm.verts:                                       # creased along a few planes, not faceted like a stone
             n_ = np.array(v.co[:]) / v.co.length
-            v.co *= 0.70 + 0.36 * min(1.0, min(abs(float(n_ @ (w_ / np.linalg.norm(w_)))) for w_ in ways) * 5.0) + 0.08 * q.random()
-        room.add('paper', geo(bm), B @ place(r * math.cos(a), 0.300 + 0.060 * (k > 7) + 0.025 * q.random() - 0.10 * (r > 0.11), 0.92 * r * math.sin(a), 70 * k), tone=0.4 + 0.5 * q.random())
+            v.co *= 0.86 + 0.16 * min(1.0, min(abs(float(n_ @ (w_ / np.linalg.norm(w_)))) for w_ in ways) * 4.0) + 0.05 * q.random()
+        room.add('tenementcrumple', geo(bm), B @ place(r * math.cos(a), 0.300 + 0.060 * (k > 7) + 0.025 * q.random() - 0.10 * (r > 0.11), 0.92 * r * math.sin(a), 70 * k), tone=0.4 + 0.5 * q.random())
     # The board behind, its rail and its carriage.
     y0, y1 = 0.96, 2.32
     put('tenementgreen', block(-W + 0.04, W - 0.04, y0, y1, 0.006, 0.018, bevel=0), grain='x', dice=0.15, only=[(0, 0, 1)])
@@ -588,10 +588,10 @@ def scanner():
     room.spot('slip', frame(M, -0.0425, 1.505, 0.0412))
     # The engine.
     room.pivot('engine', spot(M, 0, T, 0.25))
-    e = put_in(M, to='engine', lit_at=(0, 0.05, -0.34))           # lit as if it stood before its case: in it, half of it would be black
+    e = put_in(M, to='engine', lit_at=(0, 0.05, -0.62))           # lit as if it stood before its case: in it, half of it would be black
     e('iron', join(block(-0.76, 0.76, T + 0.006, T + 0.046, 0.075, 0.425, bevel=0.006)), dice=0.3)
     # What it measured, on a panel of six dials; the panel hides what is pinned up behind.
-    e('tenementred', block(-0.300, 0.215, T + 0.046, 1.872, 0.075, 0.095, bevel=0.004), dice=0.17)
+    e('tenementred', block(-0.300, 0.215, T + 0.046, 1.872, 0.075, 0.095, bevel=0.004))
     e('tenementbrass', join(*[block(-0.292, 0.207, y - 0.003, y + 0.003, 0.095, 0.0975, bevel=0) for y in (1.352, 1.862)], *[block(x - 0.003, x + 0.003, 1.352, 1.862, 0.095, 0.0975, bevel=0) for x in (-0.289, 0.204)]))
     for k in range(6):
         x, y = -0.206 + 0.1635 * (k % 3), 1.745 - 0.232 * (k // 3)
@@ -622,7 +622,7 @@ def scanner():
     e('tenementbrass', [tube([(0.21, 1.40, 0.25), (0.45, 1.40, 0.25), (0.70, 1.40, 0.25)], 0.021, 11), geo(ball(0.030, (0.70, 1.40, 0.25), 2)), *[tube([(x, T + 0.046, 0.25), (x, 1.40, 0.25)], 0.012, 8) for x in (0.33, 0.68)]])
     for name, gx, gy, r, n in (('cogone', 0.480, 1.165, 0.150, 24), ('cogtwo', 0.268, 1.105, 0.070, 11)):
         room.pivot(name, spot(M, gx, gy, 0.405))
-        put('tenementbrass' if name == 'cogone' else 'ironworn', gear(r, n, 0.022, 6, 0.16), shift(gx, gy, 0.405), to=name, lit_at=(0, 0.05, -0.34))
+        put('tenementbrass' if name == 'cogone' else 'ironworn', gear(r, n, 0.022, 6, 0.16), shift(gx, gy, 0.405), to=name, lit_at=(0, 0.05, -0.62))
     e('iron', [tube([(0.480, 1.165, 0.25), (0.480, 1.165, 0.44)], 0.011, 8), tube([(0.268, 1.105, 0.25), (0.268, 1.105, 0.44)], 0.009, 8), block(0.24, 0.52, T + 0.046, 1.00, 0.24, 0.28, bevel=0.004)])
     # The lever at its right hand.
     room.pivot('lever', spot(M, W - 0.09, 0.60, D + 0.030))
@@ -660,8 +660,9 @@ def rolls():
                     n = int(3 + 2.6 * q.random())
                     for k, (dx, dy) in enumerate(((-0.074, 0), (0.0, 0), (0.074, 0), (-0.037, 0.062), (0.037, 0.062))[:n]):
                         back = 0.04 * q.random()
-                        put('parch', geo(turn(lathe([(0, 0.0), (r * 0.94, 0.0), (r, -0.007), (r, -0.20)], 10), 'x', 90)), shift(x + dx, y + 0.012 + r + dy, D - 0.035 - back), tone=q.random(), lit_at=lift)
-                        put('soot', geo(turn(lathe([(0, 0.0008), (r * 0.30, 0.0008)], 6), 'x', 90)), shift(x + dx, y + 0.012 + r + dy, D - 0.035 - back), lit_at=lift)
+                        tone = q.random()
+                        put('parch', geo(turn(lathe([(r, -0.0005), (r, -0.20)], 14), 'x', 90)), shift(x + dx, y + 0.012 + r + dy, D - 0.035 - back), tone=tone, lit_at=lift)
+                        put('card', face(2.06 * r, 2.06 * r), shift(x + dx, y + 0.012 - 0.03 * r + dy, D - 0.035 - back), face=True, tone=0.52 + 0.48 * tone, lit_at=lift)      # its end: the site draws how it is wound, and cuts it round (tenement.js)
                         if (i * 3 + j + k) % 5 == 0:
                             put('oakdark', geo(turn(lathe([(0.008, 0.0), (0.012, 0.024), (0, 0.036)], 6), 'x', 90)), shift(x + dx, y + 0.012 + r + dy, D - 0.037 - back), lit_at=lift)
                     if (i * 2 + j) % 3 == 1:
@@ -670,9 +671,9 @@ def rolls():
                     u = -cw / 2 + 0.022
                     while u < cw / 2 - 0.055:
                         th, h = 0.028 + 0.022 * q.random(), 0.17 + 0.075 * q.random()
-                        if q.random() < 0.90:
+                        if q.random() < 0.80:
                             mat = q.choice(('leather', 'tenementgreen', 'tenementred', 'cloth', 'leather'))
-                            put(mat, geo(loft([[(t * th / 2, y_, 0.016 * math.sqrt(max(0.0, 1 - t * t)))for t in (-1, -0.5, 0, 0.5, 1)] + [(th / 2, y_, -0.16), (-th / 2, y_, -0.16)] for y_ in (0.0, h)])), shift(x + u + th / 2, y + 0.010, D - 0.060) @ rot('z', 3 * (q.random() - 0.5)), tone=q.random(), lit_at=lift)
+                            put(mat, geo(loft([[(t * th / 2, y_, 0.016 * math.sqrt(max(0.0, 1 - t * t)))for t in (-1, -0.42, 0.42, 1)] + [(th / 2, y_, -0.16), (-th / 2, y_, -0.16)] for y_ in (0.0, h)])), shift(x + u + th / 2, y + 0.010, D - 0.060) @ rot('z', 3 * (q.random() - 0.5)), tone=q.random(), lit_at=lift)
                             if q.random() < 0.6:
                                 put('gilt', block(-th / 2, th / 2, h * 0.74, h * 0.74 + 0.007, 0.0, 0.0172, bevel=0), shift(x + u + th / 2, y + 0.010, D - 0.060), lit_at=lift)
                         u += th + 0.003
@@ -696,7 +697,7 @@ def evergreen():
     room.add('oakdark', tube([(0, 0.40, 0), (0.008, 0.80, 0.004), (0, 1.9, 0)], [0.036, 0.030, 0.008], 9), M)
     room.add('tenementfir', lathe([(0.0, 0.76), (0.11, 0.74), (0.09, 1.00), (0.06, 1.40), (0.02, 1.75), (0, 1.85)], 9), M, tone=0.02)      # what is dark between its boughs
     foot, head = 0.62, 2.16
-    n = 800
+    n = 800 if DAY else 660
     card = lambda w, h: tkit.Geo(np.array([(-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, h, 0), (-w / 2, h, 0)], dtype=float), np.array([0, 1, 2, 3], dtype=np.int64), np.array([4], dtype=np.int64))
     for k in range(n):
         t = 1 - math.sqrt(1 - (k + 0.5) / n * 0.985)
@@ -724,7 +725,7 @@ def evergreen():
             t = (k + 0.5) / 46
             a, r = TAU * 6.2 * (1 - (1 - t) ** 1.5), 0.455 * (1 - t) ** 0.92 + 0.012
             p = (r * math.cos(a), foot + 0.03 + (head - foot) * t, r * math.sin(a))
-            room.add('gem', lathe([(0, -0.024), (0.013, -0.013), (0.0165, 0.0), (0.009, 0.015), (0, 0.021)], 7), M @ shift(*p), tone=(0.87, 0.06, 0.87, 0.47)[k % 4], ghost=True)
+            room.add('gem', lathe([(0, -0.024), (0.013, -0.013), (0.0165, 0.0), (0.009, 0.015), (0, 0.021)], 6), M @ shift(*p), tone=(0.87, 0.06, 0.87, 0.47)[k % 4], ghost=True)
             lights.extend(spot(M, *p))
         room.spot('firlights', lights)
         room.point(LAMP, spot(M, -0.62, 1.10, 0.0), 22, 0.30)
@@ -751,7 +752,7 @@ def drying():
             ph = 6 * q.random()
             M = place(x, yy + 0.004, z, 0 if side > 0 else 180) @ rot('y', 16 * (q.random() - 0.5))
             sheet_ = lambda s: tkit.Geo(np.array([(w * (u - 0.5) * s, -h * v, 0.018 * math.sin(3.0 * v + ph) * v + 0.008 * math.sin(4 * u + ph) * v) for v in (1, 0.66, 0.33, 0) for u in (0, 0.5, 1)], dtype=float), np.array([i for r_ in range(3) for c_ in range(2) for i in (r_ * 3 + c_, r_ * 3 + c_ + 1, r_ * 3 + c_ + 4, r_ * 3 + c_ + 3)], dtype=np.int64), np.full(6, 4, dtype=np.int64))
-            tone = q.random()
+            tone = 0.48 * q.random()                            # over a half it would be a roll's end (tenement.js)
             room.add('card', sheet_(1), M, face=True, tone=tone)
             room.add('card', sheet_(-1), M @ shift(0, 0, -0.001), face=True, tone=tone)
             room.add('oak', [block(dx - 0.006, dx + 0.006, -0.030, 0.022, -0.009, 0.009, bevel=0) for dx in (-w * 0.36, w * 0.36)], M)

@@ -213,6 +213,12 @@ STANDS.tenement = {
   works: from([10.15, 111.15], [10.15, 112.2], 1.40),
   sinks: from([10.05, 110.6], [10.05, 112.2], 1.35, { work: ['tenement-scanner'], wait: 1600 }),
   deleted: from([10.05, 110.8], [10.05, 112.2], 1.45, { wait: 4200 }),
+  'close-machine': from([8.12, 109.88], [8.75, 109.90], 1.02, { mode: 'none' }),
+  'close-page': from([8.05, 110.62], [8.72, 110.66], 1.25, { mode: 'none' }),
+  'close-desk': from([8.05, 110.70], [8.55, 110.75], 0.80, { mode: 'none' }),
+  'close-trial': from([7.15, 109.05], [6.95, 108.35], 0.95, { mode: 'none' }),
+  'close-lantern': from([9.55, 109.35], [9.56, 108.5], 0.45, { mode: 'none' }),
+  'close-tags': from([7.1, 111.55], [7.15, 112.1], 0.95, { mode: 'none' }),
   heron: from([8.55, 111.55], [9.6, 110.7], 1.35),
   evergreen: from([10.35, 109.9], [11.8, 110.3], 1.35),
   rolls: from([10.9, 109.6], [12.3, 108.7], 1.40),
@@ -247,7 +253,7 @@ try {
     if (!args.includes('--soon')) await page.evaluate(() => window.__village.settled());
     if (!args.includes('--hud')) await page.addStyleTag({ content: '.nav, .walk-hud, .walk-shade { display: none !important; }' });
     for (const [name, s] of Object.entries(shots)) {
-      if ((only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
+      if ((only && !only.includes(name)) || (s.mode && s.mode !== mode && !only?.includes(name))) continue;
       await page.evaluate(PUT, s);
       if (!args.includes('--before')) await page.waitForFunction((which) => { const i = window.__village.probe().interiors?.[which]; return !i || i.state === 'open' || (i.state === 'far' && i.far > 14) || (i.state === 'shut' && i.far > 12); }, id, { timeout: 120000 });
       for (const w of flag('work')?.split(',') ?? s.work ?? []) await page.evaluate((k) => window.__world.inspect().annex.village.indoors.press(k), w);
