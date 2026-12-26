@@ -31,8 +31,10 @@ const painted = (day) => shell(day, PLAN, {
   inks: { EMERALD_: day ? '#1fae68' : '#22b06c', COUNTED_: day ? '#a02a1c' : '#a03034', FOOT: day ? ['#74302a', '#2a1a16', '#dcc084'] : ['#5a2438', '#1f1422', '#b0905c'], STAR_: day ? '#2c6a4a' : '#1f5a4c', BRICK_: day ? '#a8664a' : '#6c4854' },
   words: {
     PATH_: 'vec4(-4.35, 151.4, 1.2, 0.30)', SMOKE_: '0.55', LOST_: '0.655', GEMLIT_: day ? '0.85' : '0.42',
-    // A line of brass before the desk, to wait behind.
-    FLOORED_: `{ float br_ = max(abs(s.x + 4.86) - 0.011, abs(s.y - 152.0) - 0.96); br_ = min(br_, max(abs(s.x + 4.82) - 0.003, abs(s.y - 152.0) - 0.96)); float on_ = smoothstep(px, -px, br_); col = mix(col, vec3(0.55, 0.35, 0.12) * (0.8 + 0.4 * grime), on_); metal = 0.9 * on_; rough = mix(rough, 0.28, on_); }`,
+    // The line a visitor crosses with what they have to declare: dark stone from wall to wall, brass on either side of it.
+    FLOORED_: `{ float br_ = abs(s.x + 4.40) + 0.0015 * (noise(s * 9.0) - 0.5); vec3 dk_ = FOOT1 * (0.75 + 0.7 * grime) * (0.85 + 0.3 * hash(vec2(floor(s.y / 0.62), 4.0))); float in_ = smoothstep(px, -px, br_ - 0.060); col = mix(col, dk_, in_); rough = mix(rough, 0.34, in_); float cut_ = min(abs(fract(s.y / 0.62) - 0.5) * 0.62, 1.0); col *= 1.0 - 0.6 * in_ * smoothstep(0.003 + px, 0.001, cut_); float on_ = smoothstep(px, -px, abs(br_ - 0.066) - 0.006); col = mix(col, vec3(0.55, 0.35, 0.12) * (0.8 + 0.4 * grime), on_); metal = 0.9 * on_; rough = mix(rough, 0.28, on_); }`,
+    // Under the cornice not the watch's wave but a chain of cut stones, set in gold.
+    BANDED_: `{ vec2 c_ = vec2(abs(fract(u / 0.30) - 0.5) * 0.30, abs(y - 2.410 + hand_)); float z_ = c_.x * 0.80 + c_.y; float side_ = fract(u / 0.30) - 0.5; float set_ = max(smoothstep(px, -px, abs(z_ - 0.080) - 0.0060), smoothstep(px, -px, abs(z_ - 0.104) - 0.0022)); set_ = max(set_, smoothstep(px, -px, length(vec2(0.150 - c_.x, c_.y)) - 0.0145)) * step(c_.y, 0.104); float cut_ = smoothstep(px, -px, z_ - 0.066); vec3 em_ = EMERALD_ * (side_ > 0.0 ? 0.62 : 0.40) * (y > 2.410 ? 1.35 : 0.85); em_ = mix(em_, EMERALD_ * 0.95, smoothstep(px, -px, z_ - 0.034)); bd = FOOT0 * (0.80 + 0.36 * fbm(s * vec2(2.0, 6.0) + 11.0)); bd = mix(bd, em_ * (0.85 + 0.3 * grime), cut_); bd = mix(bd, FOOT2, 0.92 * set_); }`,
   },
   kinds: KINDS,
 });
@@ -70,8 +72,8 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     const rule = (g, W, H, y, css) => { g.fillStyle = css; g.fillRect(W * 0.07, H * y, W * 0.86, H * 0.0035); };
     half(-1, (g, W, H) => {
       g.textAlign = 'left'; g.fillStyle = RED; fit(g, 'Rejected', H * 0.085, W * 0.86, STRONG); g.fillText('Rejected', W * 0.07, H * 0.110);
-      g.fillStyle = INKED; face(g, H * 0.036, SLANT); g.fillText('September 11, 10:06 PM', W * 0.07, H * 0.165); g.fillText('tvOS 1.0, build 80', W * 0.07, H * 0.210); rule(g, W, H, 0.240, RED);
-      g.fillStyle = RED; face(g, H * 0.052, STRONG); g.fillText('2.3.6', W * 0.07, H * 0.315); g.fillStyle = INKED; face(g, H * 0.040, SLANT); g.fillText('Accurate Metadata', W * 0.29, H * 0.315);
+      g.fillStyle = INKED; face(g, H * 0.043, SLANT); g.fillText('September 11, 10:06 PM', W * 0.07, H * 0.165); g.fillText('tvOS 1.0, build 80', W * 0.07, H * 0.214); rule(g, W, H, 0.240, RED);
+      g.fillStyle = RED; face(g, H * 0.052, STRONG); g.fillText('2.3.6', W * 0.07, H * 0.315); g.fillStyle = INKED; face(g, H * 0.045, SLANT); g.fillText('Accurate Metadata', W * 0.29, H * 0.315);
       face(g, H * 0.052); wrapped(g, '“…we were unable to find either Parental Controls or Age Assurance mechanisms in the app.”', W * 0.07, H * 0.395, W * 0.86, H * 0.068);
       rule(g, W, H, 0.800, INKED); g.fillStyle = '#4a4a78'; face(g, H * 0.044, SLANT); wrapped(g, 'So that’s what got fixed, carefully and well.', W * 0.07, H * 0.862, W * 0.86, H * 0.052);
     });
@@ -87,12 +89,12 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   }
   const docket = slate('docket', 0.180, 0.220, 3000);
   const sayDocket = (k) => docket.write((g, W, H) => {
-    g.textAlign = 'center'; g.fillStyle = INKED; face(g, H * 0.105, STRONG); g.fillText('Version 1.0', W / 2, H * 0.150); g.fillStyle = '#6a5438'; face(g, H * 0.075, SLANT); g.fillText('for Apple TV', W / 2, H * 0.245);
+    g.textAlign = 'center'; g.fillStyle = INKED; face(g, H * 0.105, STRONG); g.fillText('Version 1.0', W / 2, H * 0.150); g.fillStyle = '#6a5438'; face(g, H * 0.088, SLANT); g.fillText('for Apple TV', W / 2, H * 0.245);
     if (!k) return;
     const css = k === 1 ? RED : GREEN;
     g.save(); g.translate(W / 2, H * 0.62); g.rotate(k === 1 ? -0.16 : -0.09); g.strokeStyle = css; g.fillStyle = css; g.lineWidth = W * 0.022; g.beginPath(); g.arc(0, 0, W * 0.36, 0, 7); g.stroke(); g.lineWidth = W * 0.008; g.beginPath(); g.arc(0, 0, W * 0.325, 0, 7); g.stroke();
     const [a, b, c] = k === 1 ? ['build 80', 'Returned', 'two guidelines'] : ['live since', 'Approved', 'December 11'];
-    fit(g, b, H * 0.140, W * 0.60, STRONG); g.fillText(b, 0, H * 0.045); face(g, H * 0.062, SLANT); g.fillText(a, 0, -H * 0.090); g.fillText(c, 0, H * 0.140); g.restore();
+    fit(g, b, H * 0.140, W * 0.60, STRONG); g.fillText(b, 0, H * 0.045); face(g, H * 0.074, SLANT); g.fillText(a, 0, -H * 0.090); g.fillText(c, 0, H * 0.140); g.restore();
   });
   // The month: its days, and what they were.
   const month = slate('month', 1.68, 1.11, 820);
@@ -101,8 +103,8 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     const Y = (y) => H * (0.5 - (y - 1.555) / 1.11);
     g.textAlign = 'left'; g.fillStyle = '#f0d9a4'; face(g, H * 0.072, STRONG); g.fillText('A month on half the letter', X(-0.76), Y(1.985));
     g.textAlign = 'center'; g.fillStyle = '#d8b884'; face(g, H * 0.036, SLANT); ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((d, i) => g.fillText(d, X(-0.66 + 0.22 * i), Y(1.905)));
-    for (let k = 0; k < DAYS; k += 1) { const n = k + 4; const [x, y] = [-0.66 + 0.22 * (n % 7), 1.835 - 0.150 * Math.floor(n / 7)]; const strong = k === 0 || k === 22 || k === DAYS - 1; g.textAlign = 'left'; g.fillStyle = strong ? '#ffe2a0' : '#cfae7e'; face(g, H * 0.036, strong ? STRONG : {}); g.fillText(String(k < 20 ? 11 + k : k - 19), X(x + 0.030), Y(y + 0.026)); }
-    g.textAlign = 'left'; g.fillStyle = '#ffe2a0'; face(g, H * 0.038, SLANT); g.fillText('rejected, September 11', X(-0.76), Y(1.858)); g.fillText('uneasy', X(0.475), Y(1.325));
+    for (let k = 0; k < DAYS; k += 1) { const n = k + 4; const [x, y] = [-0.66 + 0.22 * (n % 7), 1.835 - 0.150 * Math.floor(n / 7)]; const strong = k === 0 || k === 22 || k === DAYS - 1; g.textAlign = 'left'; g.fillStyle = strong ? '#ffe2a0' : '#cfae7e'; face(g, H * 0.036, strong ? STRONG : {}); g.fillText(String(k < 20 ? 11 + k : k - 19), X(x + 0.042), Y(y + 0.028)); }
+    g.textAlign = 'left'; g.fillStyle = '#ffe2a0'; face(g, H * 0.038, SLANT); g.textAlign = 'right'; g.fillText('rejected, September 11:', X(0.165), Y(1.857)); g.textAlign = 'left'; g.fillText('uneasy', X(0.482), Y(1.322));
     g.fillStyle = whole ? '#9ff0bd' : '#d8b884'; const t = whole ? '32 days from rejection to understanding it' : 'October 13: the whole message, read'; fit(g, t, H * 0.050, W * 0.60, STRONG); g.fillText(t, X(-0.28), Y(1.112));
   });
   slate('hatch', 0.44, 0.070, 1500, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = day ? '#3a2a1c' : '#f2dcaa'; fit(g, 'To App Review', H * 0.74, W * 0.92, STRONG); g.fillText('To App Review', W / 2, H * 0.74); });

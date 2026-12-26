@@ -11,11 +11,21 @@ import numpy as np
 
 import tkit
 from interiors.shapes import lamp, sheet, strip
-from tkit import block, geo, lathe, loft, place, prism, run_moulding, shift, tube, turn
+from tkit import block, geo, lathe, loft, place, prism, shift, tube, turn
 
 SPRING, RISE = 2.78, 1.62                                             # where the vault starts, and how far it would rise if it closed
 EYE, TOP = 0.56, 5.5                                                  # half the shaft's width, and its height
 SLIT = (6.28, 1.22, 2.10)                                             # the slit's middle (from the gate's middle line), its sill and its head, inside
+
+
+def mitred(prof, p, q, corners, near=0.22):
+    """A moulding along a wall, to the right of its run from p to q; an end that stands in a corner is cut to meet the next wall's, so no edge of it is baked inside stone."""
+    P, Q = np.array(p, dtype=float), np.array(q, dtype=float)
+    d = (Q - P) / np.linalg.norm(Q - P)
+    out = np.array([-d[1], d[0]])
+    a, b = (1.0 if tuple(e) in corners else 0.0 for e in (p, q))
+    ends = [(P, d, lambda o: a * (o + 0.0015)), (P, d, lambda o: near), (Q, -d, lambda o: near), (Q, -d, lambda o: b * (o + 0.0015))]
+    return loft([[(*(lambda w: (w[0], y, w[1]))(E + out * o + way * along(o)),) for o, y in prof] for E, way, along in ends])
 
 
 class Kit:
@@ -86,7 +96,7 @@ class Kit:
                 room.add(stone, block(*sorted((q * w, q * (w + (0.13 if k % 2 else 0.17)))), y + 0.003, y + (top - sill) / 3 - 0.003, 0, 0.035, bevel=0.007), S)
         room.add(view, block(cx - 0.75, cx + 0.75, sill - 0.25, top + 0.75, z1 + 1.18, z1 + 1.19, bevel=0), only=[(0, 0, -1)], ghost=True)
         # The vault's four sides, closing on the shaft.
-        ts = np.linspace(0, 1, 9)
+        ts = np.linspace(0.014, 1, 9)
         rim = lambda t, less=0.0: (lambda d, y: ((x0 + d * self.wx / 2.64, x1 - d * self.wx / 2.64, z0 + d * self.wz / 2.64, z1 - d * self.wz / 2.64), y))(*self.curve(t, less))      # noqa: E731
         for side in range(4):
             rows = []
@@ -105,7 +115,7 @@ class Kit:
             n = 11
             for k in range(n):
                 rings = []
-                for t in ((k + 0.02) / n, (k + 0.98) / n):
+                for t in ((k + 0.02) / n if k else 0.021, (k + 0.98) / n):
                     (q, y), (q2, y2) = (lambda r, h: ((r[sx], r[sz]), h))(*rim(t, -0.03)), (lambda r, h: ((r[sx], r[sz]), h))(*rim(t, 0.085))
                     ax = np.array([1.0 if sx == 0 else -1.0, 1.0 if sz == 2 else -1.0]) / math.sqrt(2)      # toward the middle
                     side = np.array([-ax[1], ax[0]]) * 0.085
@@ -127,18 +137,18 @@ class Kit:
         corner = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
         prof = [(0, 0), (0.02, 0), (0.040, 0.030), (0.080, 0.050), (0.100, 0.080), (0.100, 0.120), (0.076, 0.134), (0.060, 0.160), (0.056, 0.195), (0, 0.21)]
         for p, q in zip(corner, corner[1:] + corner[:1]):
-            room.add(stone, geo(run_moulding(prof, p, q, -1)).xf(shift(0, SPRING - 0.17, 0)), dice=0.7, grain='x' if p[1] == q[1] else 'z')
+            room.add(stone, geo(mitred(prof, p, q, corner)).xf(shift(0, SPRING - 0.17, 0)), dice=0.8, grain='x' if p[1] == q[1] else 'z')
         foot = [(0, 0), (0.036, 0), (0.036, 0.11), (0.022, 0.135), (0, 0.14)]
         f0, f1 = m - h - 0.16, m + h + 0.16
         for p, q in (((x0, z0), (x1, z0)), ((x1, z1), (x0, z1)), ((self.far, z0), (self.far, z1))[::self.s], ((self.near, f0), (self.near, z0))[::self.s], ((self.near, z1), (self.near, f1))[::self.s]):
-            room.add(stone, geo(run_moulding(foot, p, q, -1)), dice=1.2, grain='x' if p[1] == q[1] else 'z')
+            room.add(stone, geo(mitred(foot, p, q, corner)), dice=1.2, grain='x' if p[1] == q[1] else 'z')
         F = self.door_wall(m)
         for q in (-1, 1):
-            room.add(stone, block(*sorted((q * (h - 0.005), q * (h + 0.16))), 0, self.head, -0.02, 0.030, bevel=0.008), F, dice=0.6)
+            room.add(stone, block(*sorted((q * (h - 0.005), q * (h + 0.16))), 0, self.head, -0.02, 0.030, bevel=0.008), F, dice=0.6, lit_at=(self.s * 0.04, 0, -self.s * q * 0.36))      # lit as the wall beside it is: at its own place the daylight stands on it
         room.add(stone, block(-h - 0.22, h + 0.22, self.head, self.head + 0.21, -0.02, 0.052, bevel=0.012), F, grain='x', dice=0.5)
         room.outside = [(self.near - self.s * d_, 1.6, m + dz) for d_, dz in ((0.45, 0.0), (1.3, 0.35), (2.4, -0.3))]
 
-    def by_day(self, sky, door, sun=9.0, down=210, way=150):
+    def by_day(self, sky, door, sun=9.0, down=210, way=118):
         """The sun down the shaft, the sky with it, and what comes in by the door and the slit."""
         room, (a, b, c, d, y) = self.room, self.eye
         room.sun(sky, (0.167, 0.872, 0.460), sun, 0.8)
@@ -197,7 +207,8 @@ class Kit:
         """A fat book lying open on a slope, x along its lines, z toward the reader, one leaf of it ('page') to turn. Its places are the spot 'book'."""
         room = self.room
         room.add(board, [block(-0.33, 0.33, 0.0, 0.016, -0.215, 0.215, bevel=0.005), block(-0.33, 0.33, 0.014, 0.034, 0.200, 0.215, bevel=0.004)], B, grain='x', dice=0.2)
-        room.add(cover, block(-0.285, 0.285, 0.016, 0.022, -0.195, 0.197, bevel=0.002), B)
+        round_ = [(sx * (0.263 + 0.022 * math.cos(t)), 0.001 + sz * (0.174 + 0.022 * math.sin(t))) for sx, sz, ts in ((1, 1, (0, 0.8, 1.571)), (-1, 1, (1.571, 0.8, 0)), (-1, -1, (0, 0.8, 1.571)), (1, -1, (1.571, 0.8, 0))) for t in ts]
+        room.add(cover, prism(round_, 0.016, 0.022, 'y', bevel=0.0018), B)
         rows = [(0.0, 0.041), (0.012, 0.0475), (0.060, 0.056), (0.130, 0.053), (0.210, 0.045), (0.262, 0.038)]
         for s in (-1, 1):
             room.add('paper', loft([[(s * x, y, z) for x, y in rows] + [(s * (0.262 + 0.002 * j), 0.038 - 0.005 * j, z) for j in (1, 2)] + [(s * 0.262, 0.023, z), (0.0, 0.023, z)] for z in np.linspace(-0.180, 0.180, 7)]), B, tone=0.55)

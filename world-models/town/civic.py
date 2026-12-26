@@ -645,7 +645,7 @@ def gate():
     o = {'u': 0.0, 'w': pw - 0.6, 'y0': 0.0, 'y1': 3.6, 'arch': True}
     for zf, yaw in ((TD / 2 - 1.0, 0), (TD / 2 - 1.0, 180)):
         G = place(0, 0, 0, yaw) @ shift(0, 0, zf)
-        m.add(wall, geo(parts.wall(pw, 0, 9.4, 1.2, [o], u0=-pw / 2)).xf(G))
+        m.add(wall, geo(parts.wall(pw, 0, 9.4, 1.2, [{**o, 'w': o['w'] + 0.008}], u0=-pw / 2)).xf(G))      # 4 mm behind its dressing: in one plane the two flickered
         parts.arch_dress(m, G, o, depth=1.2, thick=0.55)
         m.add('stone-travertine', geo(block(-pw / 2, pw / 2, 9.4, 9.7, -1.3, 0.15, bevel=0.03)).xf(G))
     m.add(wall, block(-pw / 2, pw / 2, 6.6, 9.4, -TD / 2 + 2.0, TD / 2 - 2.0, bevel=0))

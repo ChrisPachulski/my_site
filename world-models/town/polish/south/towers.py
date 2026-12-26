@@ -1,7 +1,7 @@
 # The doors of the gate's two towers, for interiors/hollow.py (rooms.py leaves): a guard-room's, two leaves of four oak boards each on two strap hinges, ledged and braced
 # behind. civic.py cuts the way they hang in and lays the stone round it (GUARD, guard_door()).
 #
-# And opened(): the gate house stands so near that the foot and the band of its long south wall reach 0.75 m into the east tower. interiors/hollow.py takes a face out of a room
+# And opened(): the gate house stands so near that the foot and the band of its long south wall reach 0.75 m into the east tower, and the end of its back wing 8 cm through the far wall. interiors/hollow.py takes a face out of a room
 # by where its middle is, and the middle of these is far outside: they are cut where the room begins, and hollow.py then takes what is inside.
 #
 # Both pairs are made of one leaf: its boards and nails differ by a seed, so that neither pair is the other's copy.
@@ -75,12 +75,12 @@ def customs_door():
     return pair(-1)
 
 
-NEXT = 'house-se'                                                    # whose wall it is
+OWN = 'gate'                                                         # the towers' own pieces, which are cut to the room already
 GROUND = -0.45                                                       # as interiors/hollow.py has it
 
 
 def cut_at(p, room):
-    """A piece of the next house with its faces parted along the room's sides and its top."""
+    """A piece of a neighbour with its faces parted along the room's sides and its top."""
     name, grp, lay, mat, g, M, laid = p
     (x0, x1, z0, z1), top = room['room'], room['top'] + room['floor'] + GROUND
     V = g.V @ M[:3, :3].T + M[:3, 3]
@@ -90,9 +90,16 @@ def cut_at(p, room):
     bm = tkit.to_bm(tkit.Geo(V, g.L, g.C))
     for co, no in (((x0, 0, 0), (1, 0, 0)), ((x1, 0, 0), (1, 0, 0)), ((0, 0, z0), (0, 0, 1)), ((0, 0, z1), (0, 0, 1)), ((0, top, 0), (0, 1, 0))):
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no)
-    cut = tkit.geo(bm)
-    if len(cut.C) == len(g.C):
+    parted = len(bm.faces)
+    low = room['floor'] + GROUND + 0.03                                 # and what is then in the room goes, also what is nearer to its walls than hollow.py looks
+    mids = [(f, f.calc_center_median()) for f in bm.faces]
+    bmesh.ops.delete(bm, geom=[f for f, c in mids if x0 - 1e-4 < c.x < x1 + 1e-4 and z0 - 1e-4 < c.z < z1 + 1e-4 and low < c.y < top], context='FACES')
+    if parted == len(g.C) == len(bm.faces):
+        bm.free()
         return p
+    if not bm.faces:
+        return None
+    cut = tkit.geo(bm)
     print('CUT %s %s %s: %d faces were %d' % (name, lay, mat, len(cut.C), len(g.C)), flush=True)
     back = np.linalg.inv(M)
     return (name, grp, lay, mat, tkit.Geo(cut.V @ back[:3, :3].T + back[:3, 3], cut.L, cut.C), M, laid)
@@ -104,6 +111,12 @@ def install():
     from interiors.rooms import ROOMS
     was = hollow.opened
 
+    def cleared(pieces):
+        kept = (p if p[0].startswith(OWN) or p[1].startswith('door-') else cut_at(p, ROOMS['watch']) for p in pieces)
+        return [p for p in kept if p is not None]
+
     def opened(pieces, which=None):
-        return was([cut_at(p, ROOMS['watch']) if NEXT in p[0] else p for p in pieces] if which == 'south' else pieces, which)
+        if which != 'south':
+            return was(pieces, which)
+        return cleared(was(cleared(pieces), which))      # before, for what it takes out by where a face's middle is; after, for what it has made of the gate house's back
     hollow.opened = opened
