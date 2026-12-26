@@ -10,6 +10,7 @@ import cast
 import civic
 import flora
 import tkit
+from polish.square import made
 from tkit import TAU, ball, block, geo, join, lathe, loft, move, place, prism, run_moulding, scatter, shift, tube, turn
 
 _rotunda = civic.rotunda
@@ -76,7 +77,7 @@ def antefix():
 def wreath(m):
     """Oak leaves round the seal, bound at the foot with a ribbon whose ends fly out."""
     y = EAVE + 1.65
-    one = geo(leaf(0.46))
+    one = made('temple-oak', leaf, 0.46)                            # the shrine's wreath is of the same (edges.py)
     at = []
     for k in range(34):
         for row, (r, out, size) in enumerate(((1.50, 0.02, 0.34), (1.60, 0.00, 0.30))):
@@ -102,9 +103,14 @@ def field(m):
     m.add('stone-marble', scatter(one, at))
 
 
+def small_palmette():
+    from polish.west.kit import thin                                # here, and not above: that kit is built on this folder's
+    return thin(palmette(), 380)
+
+
 def edge(m):
     """Palmettes: a great one on each corner of the pediment, and small ones along both eaves behind them."""
-    one = palmette()
+    one = made('temple-palmette', small_palmette)    # and the shrine's corners have the same
     corner = [place(s * HALF, EAVE + 0.45 + 0.33, 31.0, 0, 1.15) for s in (-1, 1)]
     along = [place(s * (HALF + 0.02), EAVE + 0.30, 19.7 + 0.92 * k, 90 * s, 0.40) for s in (-1, 1) for k in range(12)]
     m.add('stone-marble', scatter(one, corner))
@@ -186,7 +192,7 @@ def sleek(m):
         ease = o.modifiers.new('ease', 'SMOOTH')
         ease.factor, ease.iterations = 0.5, 9
         thin = o.modifiers.new('thin', 'DECIMATE')
-        thin.ratio = 0.16 if red else 0.10
+        thin.ratio = 0.10 if red else 0.065                         # it lies forty metres from whoever looks at it, fifteen up
         done = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         V = np.array([v.co for v in done.vertices])
         F = [list(p.vertices) for p in done.polygons]

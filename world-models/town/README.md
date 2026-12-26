@@ -75,8 +75,12 @@ forecourt alone, so the boards and the other three districts keep the plain ones
 | `cloth.py` | What everybody wears, person or beast, and their legs and feet. |
 | `temple.py` | The Workshop's outside: the pediment's carving, its palmettes, the podium's foot and what is planted along it, four lanterns in its front, and the great dragon's wings and body. |
 | `library.py` | The library porch's steps, its cupboard of scrolls with a lamp and its two reading desks; the shrine's altar, bronze doors and ancestors. |
+| `insides.py` | The six shops that are looked into and not walked into, each a room of its own: a brick hearth, green boards, Pompeii's red, a cabinet of glass, white tile and an oven, a vaulted cellar. It takes out `parts.dark_room()`'s and stands its own there. |
+| `jars.py` | The jars by the fronts, no two groups alike, and the pots: an oak tub, a glazed urn, a jar cut down, swagged clay. |
+| `edges.py` | What was bare over people's heads and past the paving: dormers and chimney stacks after hours; vents, a hatch, a nest and a terrace on the tiles by day; the coffers and the lamp of the shrine's porch, the wreath and palmettes of its gable; slabs and garlands on the Workshop's columns; bushes, a low border and lanterns on crooks round the two olives. Goes last: it sets its own over `walls.py`'s, `temple.py`'s and `beds.py`'s. |
 | `beds.py` | Flowers along the paving's northern edge; after hours small lit mushrooms among them and lanterns in the two olives. |
 
+- `export_site.py` cuts a big plain piece of a house's wall small (`diced()`), which turns an open sheet to either side: lay one with `tkit.scatter(sheet, [np.eye(4)])`, as `insides.py` does, and it is left whole.
 - `TOWN_POLISH=market,walls` builds with those alone, and `TOWN_POLISH=` with none.
 - `TOWN_SHADE_KEEP=FILE` keeps the shade a build worked out at each spot; a build given `TOWN_SHADE=FILE` reads it, and works out only what is not in it. That is for a
   look while modelling: build what the site loads without either.

@@ -115,6 +115,7 @@ export const TOWN = {
   'stone-frond-pine': ['#4b6c36', '#28463e', 'frond', 0, 0],
   'stone-needle-pine': ['#456836', '#2b4a40', 'needle', 0, 0],
   'stone-blade-grass': ['#7f8449', '#34474a', 'blade', 0, 0],
+  'stone-blade-lavender': ['#8d74b8', '#5d4aa0', 'blade', 0, 0],
   'stone-crown-far': ['#35481f', '#161f28', 'crown', 0, 0],
   'lit-spray': ['#a9c8d4', '#63dfe8', 'spray', 0, 0.8],
   'lit-splash': ['#d2e2e8', '#8feaf0', 'splash', 0, 0.8],
