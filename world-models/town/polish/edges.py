@@ -377,7 +377,7 @@ def crooks(m):
     """After hours two lanterns on iron crooks at the foot of each of the two olives by the porch, inside the round a visitor is kept out of (plan.js), and within reach of the ones that
     hang in the tree, so the site makes one light of them."""
     for ox, oz in ((-19.5, 27.0), (20.0, 27.5)):
-        for x, z, yaw in ((0.16, 0.46, 0), (-0.20, -0.42, 180)):
+        for x, z, yaw in ((-0.20, 0.50, 0), (0.20, -0.50, 180)):
             G = place(ox + x, 0, oz + z, yaw)
             m.add(IRON, geo(tube([(0, -0.1, 0), (0, 1.25, 0), (0.02, 1.47, 0), (0.10, 1.60, 0), (0.21, 1.60, 0), (0.28, 1.50, 0)], [0.016, 0.014, 0.012, 0.011, 0.010, 0.008], 7)).xf(G), 'night')
             parts.lantern(m, G @ shift(0.28, 1.505, 0), 'night', 60.0, size=0.72)
