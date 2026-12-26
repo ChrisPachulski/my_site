@@ -145,7 +145,7 @@ export const PAINTS = {
   'bakery-salamander': ['#ff7a24', '#ff6a1c', 0.40, 'plain', { lit: 0.85 }],
   // The stair hall of the west tenement (bellhall.js draws its kinds): painted walls, a floor of tesserae with rings going out from four doors, doors all alike, and
   // what has a session's own colour: a bell's band, a rope's wool, a name's enamel.
-  bellhallwall: ['#c8923f', '#3b2a52', 0.74, 'bellhallwall'],
+  bellhallwall: ['#bf934c', '#3b2a52', 0.74, 'bellhallwall'],
   bellhallfloor: ['#cfc1a6', '#8f86a4', 0.36, 'bellhallfloor'],
   bellhalldoor: ['#46606e', '#2f3f66', 0.40, 'bellhallpaint'],
   bellhallblack: ['#262322', '#1d1a26', 0.36, 'bellhallpaint'],
