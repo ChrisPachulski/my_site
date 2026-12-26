@@ -1,6 +1,6 @@
 # The insides
 
-A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house and the library round the forecourt, and the domus, the first in a district; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
+A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house and the library round the forecourt, the domus, the first in a district, and the east tenement across the street from it; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
 What an inside costs a visitor who never goes near its door is nothing: its code and its one file are asked for when they come within 14 m of it.
 
 ## How it goes together
@@ -79,6 +79,11 @@ Count them by the line that spends them, not by the function. What was cheap to 
 What a fresh pair of eyes found first in it, so look there before you ask anybody: words a rail or a lid stood across; the shade of a small thing smeared over the big one it touches (light the small one a hand's breadth away with `lit_at`, it is only baked there); a leaf or a cloth that dips into what it lies on; one ornament stamped in every panel; anything that is lit where it lies and dark where it is shown (`lit_at` again).
 Let the shader paint what is flat (a wall, a floor, a rug): the domus's garden, floor and rug are a few kB of code and a few hundred triangles, and are what one sees first. Put such a branch in the room's own `.js` (`LOOK.pictures`, as `domus.js` does) so no other room carries it.
 Writing on a thing: `paper()` for what is said once; for what changes, `rig.redraw()` on the same sheet. Neither adds itself to the room: `group.add()` it. `THREE` here holds only what `src/world/rig.js` lists; a room that throws is asked for again every few seconds, and the reason is a warning in the console.
+
+**Behind a shop's arch.** What the east tenement met that the domus had not. The shops either side have rooms of their own (`../polish/insides.py`), drawn 2.65 m deep; a room's rectangle that reaches one takes it out of the street's view, so between two of them a room is as wide as is left (4.2 m there) and goes back instead.
+The shop that had the arch is left out by its own district (`shop_counter()` in `polish/south/houses.py`): with the floor at 0.14 its counter's foot is under the room, and `hollow.py` stops at it. So do a drift of earth at the jamb and a sign's bracket over the keystone. In a narrow room the leaves stand open slantwise to the side walls: `wide: [122, 122]`, and a `from`/`to` solid each.
+Only the paints in `pack.py` FINE keep a place of their own on a piece (a sheet's lines, a spray's needles). A new paint is not in it: the tenement draws both as kinds `card` and `back`, whose branches it sets before those of `pictures.js`.
+A picture that turns over is lit on one side only: turn it half way, change what is on it, and bring it back. What is said once goes on one sheet (`tenement.js posted()`): eighteen texts were eighteen draw calls, and the check allows 40.
 
 ## The budget
 

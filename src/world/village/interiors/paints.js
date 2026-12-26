@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -100,4 +100,19 @@ export const PAINTS = {
   'domus-glass': ['#ffffff', '#ffffff', 0.06, 'domusJar', { lit: 0.62 }],
   'domus-lantern': ['#ffffff', '#ffffff', 0.24, 'domusJar', { lit: 0.62 }],
   'domus-copper': ['#c06a40', '#c8703f', 0.46, 'polished', { metal: 0.45 }],      // cooked with every day: it shows the fire, not the room
+  // The copy house's: its painted walls, a floor of small bricks laid in ears of corn, the light court behind its window, a fir's shade, a heron's feathers (tenement.js has their kinds).
+  tenementwall: ['#e6d9ba', '#1d3a35', 0.78, 'tenementwall'],
+  tenementfloor: ['#c08a5a', '#6a4632', 0.42, 'tenementfloor'],
+  tenementsky: ['#bfd8ea', '#1c2560', 1, 'tenementsky'],
+  tenementfir: ['#3f6f3c', '#2a5f4a', 0.6, 'tenementfir'],
+  tenementplume: ['#8d97a2', '#8a93b4', 0.62, 'tenementplume'],
+  tenementgreen: ['#27543c', '#1f4a40', 0.34, 'tenementpaint'],                 // painted cupboards and boards
+  tenementred: ['#a52a1e', '#7c2029', 0.30, 'tenementpaint'],
+  tenementenamel: ['#eee4cc', '#dccdb0', 0.20, 'plain'],
+  tenementblue: ['#2a5590', '#2f56a8', 0.24, 'plain'],
+  tenementamber: ['#d98a2a', '#e09438', 0.14, 'plain', { lit: 0.10 }],
+  tenementbrass: ['#c79a4c', '#c8964e', 0.34, 'polished', { metal: 0.80 }],   // handled every day: it shows the lamp, not the room
+  tenementpear: ['#a06a3a', '#80503a', 0.38, 'tenementwood'],                // three woods more, so that not all of it came out of one tree
+  tenementmahogany: ['#532619', '#4a2224', 0.26, 'tenementwood'],
+  tenementebony: ['#3a2a22', '#2e2428', 0.24, 'tenementwood'],
 };

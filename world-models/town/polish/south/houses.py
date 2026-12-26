@@ -48,7 +48,7 @@ TRADES = {('domus', 0): 'loaves', ('domus', 4): 'cards', ('insula-w', 0): 'cloth
 AWNING = {('domus', 0): ('striped', 'stone-cloth-violet'), ('insula-w', 1): ('cream', 'stone-cloth-cream'),
           ('insula-e', 1): ('fringe', 'stone-cloth-violet'), ('insula-e', 2): ('patched', 'stone-cloth-green'), ('insula-e', 3): ('bordered', 'stone-cloth-violet')}
 SIGN = {('domus', 13.55): 'cards', ('domus', 3.62): 'loaf', ('insula-w', 1.88): 'shears', ('insula-w', 5.70): 'amphora', ('insula-w', 11.30): 'jug',
-        ('insula-e', 3.86): 'apple', ('insula-e', 9.38): 'cheese', ('insula-e', 14.05): 'mortar'}      # by the house and how far along its front
+        ('insula-e', 3.86): 'apple', ('insula-e', 10.86): 'page', ('insula-e', 14.05): 'mortar'}      # by the house and how far along its front
 
 
 # -- the kit's makers, told of the street
@@ -137,8 +137,11 @@ def mended(m, w, d, bays):
     while u < w - 0.6:
         i = min(len(bays) - 1, int(u / (w / len(bays))))
         if not (bays[i]['kind'] in ('door', 'round') and abs(u - w / len(bays) * (i + 0.5)) < 1.7):
-            walls.keep(m, 'shell', 'stone-earth', walls.drift(int(r.random() * 2)), F @ place(u, FOOT, 0.098, 0, (0.6 + 0.6 * r.random(), 0.55 + 0.4 * r.random(), 0.55)))
-            tufts += [F @ place(u + 1.0 * (r.random() - 0.5), FOOT - 0.004, 0.125 + 0.03 * r.random(), 360 * r.random(), 0.07 + 0.10 * r.random() ** 2) for _ in range(2)]
+            drift = walls.drift(int(r.random() * 2)), F @ place(u, FOOT, 0.098, 0, (0.6 + 0.6 * r.random(), 0.55 + 0.4 * r.random(), 0.55))
+            green = [F @ place(u + 1.0 * (r.random() - 0.5), FOOT - 0.004, 0.125 + 0.03 * r.random(), 360 * r.random(), 0.07 + 0.10 * r.random() ** 2) for _ in range(2)]
+            if not (m.name == 'insula-e' and abs(u - w / len(bays) * 2.5) < 2.0):      # the copy house's is walked in by, and nothing gathers there
+                walls.keep(m, 'shell', 'stone-earth', *drift)
+                tufts += green
         u += 1.4 + 1.3 * r.random()
     m.add('stone-blade-grass', scatter(flora.card(1.0), tufts))
 
@@ -147,6 +150,8 @@ def shop_counter(m, M, o, layer='shell', seed=0):
     """fronts.shop_counter() in an arch narrower than the piazza's: the same room, drawn in."""
     if m.name not in STREET:
         return was['shop_counter'](m, M, o, layer, seed)
+    if tuple(seed[:2]) == ('insula-e', 2):                                # the copy house: its inside is a room one walks into (interiors/tenement.py)
+        return None
     k = o['w'] / 2.85
     at = np.array(M) @ shift(o['u'], 0, 0) @ sized(k, 1.0, 1.0)
     if KNOWN.get((seed[0], seed[1])) == 'cards':
@@ -400,7 +405,7 @@ def sign(kind):
         return fronts.hanging_sign('amphora', 1)
     m = tkit.Model('sign-' + kind)
     fronts.sign_arm(m, np.eye(4))
-    head = {'cards': 0.23, 'shears': 0.25, 'apple': 0.24, 'cheese': 0.20, 'mortar': 0.245}[kind]
+    head = {'cards': 0.23, 'shears': 0.25, 'apple': 0.24, 'cheese': 0.20, 'mortar': 0.245, 'page': 0.245}[kind]
     lay(m, IRON, proto('link', lambda: torus(0.016, 0.0052, 6, 3, 1.7)), [shift(0, -0.054 - (0.44 - head - 0.060) * k / 3, z) @ rot('y', 90 * (k % 2)) for z in (0.32, 0.78) for k in range(4)])
     G = shift(0, -0.44, 0.55) @ rot('x', 1.6) @ rot('y', -90)
     two = [G @ rot('y', 0 if f > 0 else 180) for f in (-1, 1)]
@@ -436,6 +441,11 @@ def sign(kind):
         cutaway = [(0, 0)] + [(0.235 * math.cos(a), 0.235 * math.sin(a)) for a in np.linspace(0.95, TAU + 0.10, 30)]
         board(cutaway, 'stone-cheese', 'stone-wax')
         both('stone-wood-worn', *[turn(cylinder(q, 0.004, (0, 0, 0), 12, 0), 'x', 90, (0, 0, 0)) and move(turn(cylinder(q, 0.004, (0, 0, 0), 12, 0), 'x', 90), x, v, 0.020) for x, v, q in ((-0.10, 0.09, 0.026), (-0.04, -0.12, 0.034), (0.10, -0.08, 0.020), (-0.15, -0.04, 0.018), (0.02, 0.15, 0.015), (0.15, 0.0, 0.012))])
+    elif kind == 'page':                                                # the copy house's: a page, one line of it come loose, a quill across its foot
+        board(fronts.arch_board(0.52, 0.60, 12, 0.05), 'stone-paint-cream', 'stone-paint-green')
+        both('stone-soot', *[block(-0.165, x, y - 0.010, y + 0.010, 0.018, 0.0215, bevel=0) for x, y in ((0.165, 0.150), (0.10, 0.095), (0.165, -0.040), (0.13, -0.095))])
+        lay(m, 'stone-paint-red', proto('sign-loose', lambda: block(-0.170, 0.170, -0.017, 0.017, 0.020, 0.032, bevel=0)), [T @ shift(0.012, 0.030, 0.0) @ rot('z', -7) for T in two])
+        both('stone-gold', tube([(-0.12, -0.225, 0.026), (0.03, -0.165, 0.030), (0.15, -0.120, 0.026)], [0.004, 0.010, 0.022], 6))
     else:                                                               # a mortar and its pestle, a sprig over it
         board(fronts.arch_board(0.56, 0.58, 12, 0.05), 'stone-paint-cream', 'stone-paint-green')
         both('stone-paint-green', prism([(-0.075, -0.215), (0.075, -0.215), (0.085, -0.190), (0.050, -0.170), (0.100, -0.120), (0.145, -0.010), (0.160, 0.005), (0.160, 0.030), (-0.160, 0.030), (-0.160, 0.005), (-0.145, -0.010), (-0.100, -0.120), (-0.050, -0.170), (-0.085, -0.190)], 0.018, 0.034, 'z', 0))
@@ -574,7 +584,7 @@ def dress(name):
     F, _, _ = detail.front_of(name)
     for (house, at), kind in SIGN.items():
         if house == name:
-            m.take(sign(kind), F @ shift(at, 3.42, 0.0), 'shell')
+            m.take(sign(kind), F @ shift(at, 3.66 if kind == 'page' else 3.42, 0.0), 'shell')      # beside the copy house's arch, which is walked through
     if name == 'domus':
         household(m)
     walls.lay(m)

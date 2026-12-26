@@ -512,7 +512,7 @@ def wares(m):
     red, gold, plum, green = ('stone-fruit-red', 'stone-fruit-red', 'stone-fruit-rose', 'stone-fruit-gold'), ('stone-petal-gold', 'stone-fruit-gold'), ('stone-fruit-plum', 'stone-fruit-plum', 'stone-petal-violet'), ('stone-fruit-green', 'stone-leaf-olive')
     # the fruiterer: three crates on their sides toward the street, each with its lining of straw, and one spare under
     for k, (what, mats, size) in enumerate((('pippin', red, 0.040), ('cabbage', ('stone-fruit-green', 'stone-leaf-box'), 0.085), ('pippin', ('stone-fruit-plum', 'stone-fruit-plum', 'stone-petal-violet'), 0.032))):
-        C = place(3.95, FOOT, 107.55 + 0.72 * k, 90 + 3 * (r.random() - 0.5))
+        C = place(3.95, FOOT, 107.05 + 0.72 * k, 90 + 3 * (r.random() - 0.5))
         slatted(m, [C, C @ shift(0, 0.315, 0.0) @ rot('y', 2 * (r.random() - 0.5))])
         T = C @ shift(0, 0.315, 0)
         m.add('stone-straw', geo(flora.rough(tkit.dice(block(-0.335, 0.335, 0.16, 0.205, -0.236, 0.236, bevel=0), 0.12), 0.022, 16.0, k)).xf(T))
