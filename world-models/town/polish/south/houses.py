@@ -262,45 +262,37 @@ def bowed(x, r, y):
     return y + math.sqrt(max(0.0, r * r - x * x))
 
 
-def day_door(m, M, u, w, h):
-    """By day a pair of boarded leaves cut to the arch, ledged, nailed and hung on straps, a ring on each, one a hand's breadth ajar."""
-    G, R, spring, y0 = M @ shift(u, 0, 0.0), 0.985, 1.1, 0.40
-    for s in (-1, 1):
-        L = G @ shift(s * R, 0, 0) @ rot('y', 6 if s > 0 else 0) @ shift(-s * R, 0, 0)
-        boards, n = [], 5
-        for k in range(n):
-            a, b = s * (0.012 + (R - 0.018) * k / n), s * (0.012 + (R - 0.018) * (k + 1) / n - 0.006)
-            a, b = min(a, b), max(a, b)
-            top = [(b + (a - b) * j / 4, bowed(b + (a - b) * j / 4, R, spring)) for j in range(5)]
-            boards.append(prism([(a, y0 + 0.004 * k), (b, y0 + 0.004 * k), *top], -0.036 + 0.003 * (k % 2), 0.024 + 0.004 * ((k + 1) % 3), 'z', 0.006))
-        for y in (0.66, 1.34):
-            boards.append(walls.bar([(0.024, y - 0.075), (0.052, y - 0.066), (0.058, y - 0.050), (0.058, y + 0.050), (0.052, y + 0.066), (0.024, y + 0.075)], [s * q for q in (0.03, 0.05, 0.45, 0.92, 0.945)][::s], 'x', 0.003, 3 + s))
-        m.add('stone-wood-red', geo(join(*boards)).xf(L))
-        hang = L @ shift(s * 0.965, 0, 0) @ np.diag([-s, 1.0, 1.0, 1.0])
-        lay(m, IRON, walls.strap(0.80), [hang @ shift(0, y, 0.060) for y in (0.66, 1.34)])
-        lay(m, IRON, walls.nail(), [L @ place(s * (0.10 + 0.185 * k), y + 0.03 * (-1) ** k, 0.057) for y in (0.66, 1.34) for k in range(5)])
-        K = L @ shift(s * 0.15, 1.02, 0.030)
-        lay(m, 'stone-bronze', walls.turned_plate(), [K])
-        lay(m, 'stone-bronze', walls.hoop(0.066, 0.0085), [K @ shift(0, -0.040, 0.045) @ rot('x', 10)])
-    m.add('stone-dark', geo(prism([(-1.02, 0.3), (1.02, 0.3), *[(1.02 * math.cos(math.pi * k / 10), 1.1 + 1.02 * math.sin(math.pi * k / 10)) for k in range(11)]], -0.30, -0.26, 'z')).xf(G))
-    m.add(STONE, walls.dished(2.0, 0.06, 0.30, 0.018).xf(G @ shift(0, 0.345, -0.14)))
+def day_leaf(s):
+    """One of the pair by day, boarded, cut to the arch, ledged, nailed and hung on straps, a ring on it: the one whose jamb is on the side s (1: to the right as one
+    faces the house)."""
+    m, R, spring, y0, lap = tkit.Model('leaf'), 0.985, 1.1, FOOT + 0.040, -0.030 if s > 0 else 0.032
+    boards, n = [], 5
+    for k in range(n):
+        a, b = s * (0.012 + (R - 0.018) * k / n), s * (0.012 + (R - 0.018) * (k + 1) / n - 0.006)
+        a, b = min(a, b), max(a, b)
+        top = [(b + (a - b) * j / 4, bowed(b + (a - b) * j / 4, R, spring)) for j in range(5)]
+        boards.append(prism([(a, y0 + 0.004 * k), (b, y0 + 0.004 * k), *top], -0.036 + 0.003 * (k % 2), 0.024 + 0.004 * ((k + 1) % 3), 'z', 0.006))
+    m.add('stone-timber-dark', prism([(s * lap, y0 + 0.02), (s * 1.008, y0 + 0.02), *[(s * x, bowed(max(x, 0.0), 1.008, spring)) for x in (1.008, 0.80, 0.60, 0.40, 0.20, lap)]][::s], -0.050, -0.036, 'z'))      # behind the joints, over the other's edge and a little into the stone: no light comes through
+    for y in (0.60, 1.38):
+        boards.append(walls.bar([(0.024, y - 0.075), (0.052, y - 0.066), (0.058, y - 0.050), (0.058, y + 0.050), (0.052, y + 0.066), (0.024, y + 0.075)], [s * q for q in (0.03, 0.05, 0.45, 0.92, 0.945)][::s], 'x', 0.003, 3 + s))
+    m.add('stone-wood-red', join(*boards))
+    hang = shift(s * 0.965, 0, 0) @ np.diag([-s, 1.0, 1.0, 1.0])
+    lay(m, IRON, walls.strap(0.80), [hang @ shift(0, y, 0.060) for y in (0.60, 1.38)])
+    lay(m, IRON, walls.nail(), [place(s * (0.12 + 0.24 * k), y + 0.03 * (-1) ** k, 0.057) for y in (0.60, 1.38) for k in range(4)])
+    K = shift(s * 0.15, 1.02, 0.030)
+    lay(m, 'stone-bronze', walls.turned_plate(), [K])
+    lay(m, 'stone-bronze', walls.hoop(0.066, 0.0085), [K @ shift(0, -0.040, 0.045) @ rot('x', 10)])
+    return m
 
 
-def round_door(m, M, u, layer='night', r=1.02, y=1.1):
-    """After hours: a round green door in a ring of cut stones, boarded, banded with iron, hung on two scrolled straps, a brass knob in its middle and a little round
-    window over it with a light behind."""
-    G = M @ shift(u, y, 0)
-    out = {}
+def round_leaf(r=1.02, y=1.1):
+    """After hours one round green leaf, boarded, banded with iron, hung on two scrolled straps, a brass knob in its middle and a little round window over it with a
+    light behind."""
+    m, out = tkit.Model('leaf'), {}
+    G, layer = shift(0, y, 0), 'shell'
 
     def add(mat, *shapes):
         out.setdefault(mat, []).extend(shapes)
-    n = 17
-    for k in range(n):                                                  # the ring: a stone at the head stands a little proud
-        a, half = TAU * k / n, math.pi / n - 0.006
-        o, z = 0.27 + (0.055 if k == 0 else 0.018 * math.sin(5.1 * k)), 0.10 + (0.03 if k == 0 else 0.008 * math.sin(3.3 * k))
-        ring = [(q * math.sin(a + e), q * math.cos(a + e)) for q, es in ((r - 0.02, (-half, 0, half)), (r + o, (half, half / 2, 0, -half / 2, -half))) for e in es]
-        add(STONE, prism(ring, -0.10, z, 'z', 0.012))
-    add(STONE, turn(lathe([(r - 0.03, -0.26), (r + 0.02, -0.26), (r + 0.02, 0.028), (r - 0.012, 0.040), (r - 0.03, 0.028)], 48), 'x', 90))
     R, boards = r - 0.045, []
     edge = [-R + 2 * R * k / 9 for k in range(10)]
     for k, (a, b) in enumerate(zip(edge, edge[1:])):
@@ -310,10 +302,11 @@ def round_door(m, M, u, layer='night', r=1.02, y=1.1):
         body = up + [(x, -v) for x, v in reversed(up)]
         if hole:                                                        # the middle board stops for the window
             body = [(b, 0.33), (a, 0.33), *[(x, -v) for x, v in reversed(up)]]
-            add('stone-paint-green', prism([*up, (a, 0.67), (b, 0.67)], -0.05, 0.030, 'z', 0.006))
-        add('stone-paint-green', prism(body, -0.05, 0.030 + 0.003 * (k % 3), 'z', 0.007))
-    add('stone-paint-green', turn(lathe([(R - 0.085, 0.028), (R - 0.078, 0.052), (R - 0.02, 0.058), (R - 0.004, 0.046), (R - 0.004, 0.0)], 48), 'x', 90))      # a rim round it
-    add(IRON, turn(lathe([(R - 0.063, 0.054), (R - 0.060, 0.063), (R - 0.040, 0.063), (R - 0.037, 0.054)], 48), 'x', 90))
+            add('stone-paint-green', prism([*up, (a, 0.67), (b, 0.67)], -0.05, 0.030, 'z', 0.0))
+        add('stone-paint-green', prism(body, -0.05, 0.030 + 0.003 * (k % 3), 'z', 0.0))
+    add('stone-paint-green', turn(lathe([(R - 0.085, 0.028), (R - 0.078, 0.052), (R - 0.02, 0.058), (R - 0.004, 0.046), (R - 0.004, 0.0)], 36), 'x', 90))      # a rim round it
+    add('stone-timber-dark', turn(lathe([(R - 0.03, -0.050), (r - 0.012, -0.050), (r - 0.012, -0.036), (R - 0.03, -0.036)], 28), 'x', 90))      # the stop it shuts on: no light comes round it
+    add(IRON, turn(lathe([(R - 0.063, 0.054), (R - 0.060, 0.063), (R - 0.040, 0.063), (R - 0.037, 0.054)], 40), 'x', 90))
     # the window: a brass ring, four lights
     W = lambda bm: move(bm, 0, 0.50, 0)
     add('stone-bronze', W(turn(lathe([(0.150, 0.020), (0.150, 0.062), (0.166, 0.072), (0.196, 0.062), (0.202, 0.030)], 28), 'x', 90)))
@@ -321,18 +314,48 @@ def round_door(m, M, u, layer='night', r=1.02, y=1.1):
     add('lit-window', W(turn(cylinder(0.152, 0.008, (0, 0.030, 0), 24, 0), 'x', 90)))
     add('stone-dark', W(block(-0.155, 0.155, -0.18, 0.18, -0.05, 0.012, bevel=0)))
     # the knob on its rose, a letter flap under it, a knocker of a mouse's ring
-    add('stone-gold', turn(lathe([(0, 0.215), (0.045, 0.206), (0.074, 0.176), (0.078, 0.150), (0.062, 0.122), (0.030, 0.104), (0.024, 0.074), (0.050, 0.062), (0.104, 0.052), (0.112, 0.040), (0.112, 0.030)], 28), 'x', 90))
-    add('stone-gold', *[kit.boss(0.0085, 0.008, (0.092 * math.sin(TAU * k / 8), 0.092 * math.cos(TAU * k / 8), 0.050), 'z', 8) for k in range(8)])
+    add('stone-gold', turn(lathe([(0, 0.215), (0.045, 0.206), (0.074, 0.176), (0.078, 0.150), (0.062, 0.122), (0.030, 0.104), (0.024, 0.074), (0.050, 0.062), (0.104, 0.052), (0.112, 0.040), (0.112, 0.030)], 18), 'x', 90))
+    add('stone-gold', *[kit.boss(0.0085, 0.008, (0.092 * math.sin(TAU * k / 8), 0.092 * math.cos(TAU * k / 8), 0.050), 'z', 6) for k in range(8)])
     add('stone-bronze', block(-0.125, 0.125, -0.315, -0.235, 0.030, 0.044, bevel=0.005), block(-0.098, 0.098, -0.300, -0.250, 0.044, 0.052, bevel=0.004), tube([(-0.09, -0.247, 0.054), (0.09, -0.247, 0.054)], 0.007, 8))
     for mat, shapes in out.items():
         m.add(mat, geo(join(*shapes)).xf(G), layer)
-    lay(m, IRON, proto('scrolled', lambda: join(tkit.to_bm(walls.strap(1.02, 0.012)), *[tube(fronts.spiral(0.56, s * 0.085, 0.066, 0.016, -90 * s, 1.35 * s, 13), [0.0105] * 9 + [0.008] * 5, 6) for s in (-1, 1)])), [G @ shift(-0.90, v, 0.044) for v in (0.34, -0.34)], layer)
-    lay(m, IRON, walls.nail(0.018, 0.015, 8), [G @ shift(-0.90 + x, v, 0.056) for v in (0.34, -0.34) for x in (0.07, 0.20, 0.34, 0.60)] + [G @ shift((R - 0.050) * math.sin(TAU * k / 20), (R - 0.050) * math.cos(TAU * k / 20), 0.062) for k in range(20)], layer)
-    # a mat worn in the middle, and an iron to scrape a boot on
+    lay(m, IRON, walls.strap(1.02, 0.012), [G @ shift(-0.90, v, 0.044) for v in (0.34, -0.34)], layer)
+    lay(m, IRON, walls.nail(0.018, 0.015, 6), [G @ shift(-0.90 + x, v, 0.056) for v in (0.34, -0.34) for x in (0.07, 0.20, 0.34, 0.60)] + [G @ shift((R - 0.050) * math.sin(TAU * k / 12), (R - 0.050) * math.cos(TAU * k / 12), 0.062) for k in range(12)], layer)
+    return m
+
+
+def round_frame(r=1.02, y=1.1):
+    """What the round leaf shuts in: a ring of cut stones, as deep as the wall, and two stones that fill the corners under it."""
+    m, G, out = tkit.Model('frame'), shift(0, y, 0), []
+    n = 17
+    for k in range(n):                                                  # the ring: a stone at the head stands a little proud
+        a, half = TAU * k / n, math.pi / n - 0.006
+        o, z = 0.27 + (0.055 if k == 0 else 0.018 * math.sin(5.1 * k)), 0.10 + (0.03 if k == 0 else 0.008 * math.sin(3.3 * k))
+        ring = [(q * math.sin(a + e), q * math.cos(a + e)) for q, es in ((r - 0.02, (-half, 0, half)), (r + o, (half, half / 2, 0, -half / 2, -half))) for e in es]
+        out.append(prism(ring, -0.10, z, 'z', 0.012))
+    out.append(turn(lathe([(r - 0.03, -0.50), (r + 0.02, -0.50), (r + 0.02, 0.028), (r - 0.012, 0.040), (r - 0.03, 0.028)], 48), 'x', 90))
+    m.add(STONE, geo(join(*out)).xf(G))
+    for s in (-1, 1):
+        under = [(s * r * math.sin(a), -r * math.cos(a)) for a in np.linspace(0.30, 1.05, 8)]
+        m.add(STONE, geo(prism([*under, (s * 1.004, under[-1][1]), (s * 1.004, -y - 0.05), (under[0][0], -y - 0.05)][::-s], -0.50, 0.012, 'z')).xf(G))
+    return m
+
+
+def domus_door():
+    """The domus's way in, for interiors/hollow.py: its day pair, its round leaf after hours and that one's frame, set back in the wall."""
+    F, w, bays = detail.front_of('domus')
+    M = F @ shift(w / 2, 0, 0)
+    hung = [(k, 'day', day_leaf(s), M @ shift(0, 0, -0.392)) for k, s in ((0, 1), (1, -1))]                      # as one faces it the lower z is to the right
+    hung += [(1, 'night', round_leaf(), M @ shift(0, 0, -0.386)), (None, 'night', round_frame(), M @ shift(0, 0, 0.02))]
+    return [(k, layer, mat, g if not isinstance(g, tkit.Scattered) else tkit.merge([g.proto.xf(T) for T in g.mats]), at) for k, layer, one, at in hung for (_, mat), shapes in one.parts.items() for g in shapes]
+
+
+def round_door(m, M, u, layer='night', r=1.02, y=1.1):
+    """What lies before the round door: a mat worn in the middle, and an iron to scrape a boot on. The door itself is hung by interiors/hollow.py (domus_door())."""
     P = M @ shift(u, 0, 0)
-    strands = [move(turn(tube([(-0.50, 0, 0), (-0.2, 0.006 * math.sin(k), 0), (0.2, 0.004 * math.cos(2 * k), 0), (0.50, 0, 0)], 0.019, 6), 'y', 0.6 * math.sin(4 * k)), 0.006 * math.sin(9 * k), FOOT + 0.013, 0.19 + 0.034 * k) for k in range(15)]
+    strands = [move(turn(tube([(-0.50, 0, 0), (-0.2, 0.006 * math.sin(k), 0), (0.2, 0.004 * math.cos(2 * k), 0), (0.50, 0, 0)], 0.019, 6), 'y', 0.6 * math.sin(4 * k)), 0.006 * math.sin(9 * k), FOOT + 0.013, 0.36 + 0.034 * k) for k in range(15)]
     m.add('stone-straw', geo(join(*strands)).xf(P), layer)
-    m.add('stone-paint-red', geo(join(*[block(x - 0.018, x + 0.018, FOOT + 0.010, FOOT + 0.0345, 0.17, 0.69, bevel=0.005) for x in (-0.43, 0.43)])).xf(P), layer)
+    m.add('stone-paint-red', geo(join(*[block(x - 0.018, x + 0.018, FOOT + 0.010, FOOT + 0.0345, 0.34, 0.86, bevel=0.005) for x in (-0.43, 0.43)])).xf(P), layer)
     m.add(IRON, geo(join(*[tube([(1.40, FOOT, 0.30 + s * 0.12), (1.40, FOOT + 0.17, 0.30 + s * 0.12), (1.40, FOOT + 0.21, 0.30 + s * 0.15)], 0.010, 7) for s in (-1, 1)], block(1.395, 1.405, FOOT + 0.10, FOOT + 0.145, 0.18, 0.42, bevel=0.002))).xf(P), layer)
 
 
@@ -348,8 +371,8 @@ DOORS = {}
 
 def door(m, M, u, w, h, *a, **k):
     """walls.door(), made once and hung three times."""
-    if m.name == 'leaf':
-        return day_door(m, M, u, w, h)
+    if m.name == 'leaf':                                                  # the domus's: hung by interiors/hollow.py (domus_door())
+        return None
     if m.name not in STREET:
         return was['door'](m, M, u, w, h, *a, **k)
     if (w, h) not in DOORS:

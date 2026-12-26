@@ -174,7 +174,7 @@ export function makeGround() {
     let d = Math.min(CAP, x - TOWN.x[0], TOWN.x[1] - x, z - TOWN.z[0], TOWN.z[1] - z);
     for (const s of near(x, z)) if (!s.only || !mode || s.only === mode) d = Math.min(d, toThing(s, x, z));
     if (d < CAP) for (const w of outlines) if (x > w.x[0] && x < w.x[1] && z > w.z[0] && z < w.z[1]) d = Math.max(d, Math.min(CAP, toOutline(w.outline, x, z)));
-    for (const w of inner) if (w.open && x > w.x[0] && x < w.x[1] && z > w.z[0] && z < w.z[1]) d = Math.max(d, w.solids.reduce((least, s) => Math.min(least, toThing(s, x, z)), toOutline(w.outline, x, z)));
+    for (const w of inner) if (w.open && x > w.x[0] && x < w.x[1] && z > w.z[0] && z < w.z[1]) d = Math.max(d, w.solids.reduce((least, s) => (s.only && mode && s.only !== mode ? least : Math.min(least, toThing(s, x, z))), toOutline(w.outline, x, z)));
     return d;
   }
   const clear = (x, z) => (companion.r > 0 ? Math.min(still(x, z), toThing(companion, x, z)) : still(x, z));

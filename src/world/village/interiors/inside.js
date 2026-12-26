@@ -19,6 +19,7 @@ const ROOMS = {
   library: () => import('./library.js'),
   shrine: () => import('./shrine.js'),
   'counting-house': () => import('./counting-house.js'),
+  domus: () => import('./domus.js'),
 };
 
 async function bytesOf(path) {
@@ -171,7 +172,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
   }
   const room = make(ctx, { plan, mode, set, parts, uniforms, group, spots: got.spots, state });
   // A leaf of the door as the town's file has it, in the room's paints and lit as it lies when open: by the fire across the room, and a little by the door.
-  const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': plan.door.leaf ?? 'bronze', 'stone-gold': 'bronze' };
+  const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': plan.door.leaf ?? 'bronze', 'stone-gold': 'bronze', 'stone-wood-red': 'walnut', 'stone-paint-green': 'domus-green', 'lit-window': 'shade', 'stone-dark': 'soot' };
   // turned: how far round it stands open, and which way; hinge: where it turns.
   function leaf(top, k, turned, hinge) {
     const [P, N, U, O, L, I] = [[], [], [], [], [], []];

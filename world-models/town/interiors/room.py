@@ -96,10 +96,10 @@ class Room:
         self.began = time.time()
         self.spent = {}
 
-    def add(self, mat, shape, M=None, to='still', grain='y', mapped=False, dice=None, ghost=False, tone=None, only=None, lit_at=None, face=False):
+    def add(self, mat, shape, M=None, to='still', grain='y', mapped=False, dice=None, ghost=False, tone=None, only=None, lit_at=None, face=False, soft=False):
         if isinstance(shape, (list, tuple)):
             for s in shape:
-                self.add(mat, s, M, to, grain, mapped, dice, ghost, tone, only, lit_at, face)
+                self.add(mat, s, M, to, grain, mapped, dice, ghost, tone, only, lit_at, face, soft)
             return self
         if dice and not hasattr(shape, 'N'):
             bm = tkit.to_bm(shape) if isinstance(shape, tkit.Geo) else shape
@@ -133,7 +133,7 @@ class Room:
             keep = np.max(F @ np.array(only, dtype=float).T, axis=1) > 0.35
             some = np.repeat(keep, 3)
             P, N, uv, T, K = P[some], N[some], uv[some], T[keep], None if K is None else K[some]
-        self.pieces.append(dict(mesh=to, mat=IDS[mat], P=P, N=N, T=T, uv=uv, seed=np.full(len(P), seed) if K is None or tone is not None else K, toned=K is not None and tone is None, mapped=mapped, ghost=ghost, aside=lit_at))
+        self.pieces.append(dict(mesh=to, mat=IDS[mat], P=P, N=N, T=T, uv=uv, seed=np.full(len(P), seed) if K is None or tone is not None else K, toned=K is not None and tone is None, mapped=mapped, ghost=ghost, aside=lit_at, soft=soft))
         return self
 
     def pivot(self, name, at):
@@ -230,6 +230,8 @@ class Room:
                 at.setdefault(frozenset((c[a], c[b])), []).append(i)
         more = [i for both in at.values() if len(both) == 2 for i, j in (both, both[::-1]) if keep[j] and not keep[i] and long[i] > 0.03 and F[i] @ F[j] > 0.9995]
         keep[more] = True
+        if p['soft']:                                                # a rounded thing among others (soft=True): what stands next to a face that is seen stays, or slivers of it are missing from up close
+            keep[[j for both in at.values() if any(keep[i] for i in both) for j in both]] = True
 
     # -- the bake
 
