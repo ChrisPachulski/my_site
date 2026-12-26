@@ -16,8 +16,13 @@ const ROOMS = {
   smithy: () => import('./smithy.js'),
   tavern: () => import('./tavern.js'),
   assay: () => import('./assay.js'),
+  library: () => import('./library.js'),
   shrine: () => import('./shrine.js'),
   'counting-house': () => import('./counting-house.js'),
+  domus: () => import('./domus.js'),
+  bakery: () => import('./bakery.js'),
+  tenement: () => import('./tenement.js'),
+  gatehouse: () => import('./gatehouse.js'),
 };
 
 async function bytesOf(path) {
@@ -170,7 +175,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
   }
   const room = make(ctx, { plan, mode, set, parts, uniforms, group, spots: got.spots, state });
   // A leaf of the door as the town's file has it, in the room's paints and lit as it lies when open: by the fire across the room, and a little by the door.
-  const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': plan.door.leaf ?? 'bronze', 'stone-gold': 'bronze' };
+  const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': plan.door.leaf ?? 'bronze', 'stone-gold': 'bronze', 'stone-wood-red': 'walnut', 'stone-wood-worn': 'deal', 'stone-paint-green': 'domus-green', 'lit-window': 'shade', 'stone-dark': 'soot' };
   // turned: how far round it stands open, and which way; hinge: where it turns.
   function leaf(top, k, turned, hinge) {
     const [P, N, U, O, L, I] = [[], [], [], [], [], []];
@@ -188,14 +193,16 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
       const { position, normal, color } = o.geometry.attributes;
       const from = P.length / 3;
       const id = IDS.indexOf(PAINT[o.userData.paint] ?? 'oak');
+      const lies = o.userData.paint === 'stone-wood-worn';                // the rail at its foot: its grain runs across the leaf, and it is one piece
       for (let i = 0; i < position.count; i += 1) {
         v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
         n.fromBufferAttribute(normal, i).transformDirection(o.matrixWorld);
         if (o.userData.paint === 'stone-iron' || o.userData.paint === 'stone-gold') v[off] += plan.door.out[off === 'x' ? 0 : 1] * 0.007;      // straps and plates lie millimetres off the boards, which is less than the file's step
         P.push(v.x, v.y, v.z);
         N.push(n.x, n.y, n.z);
-        U.push(1 + v.y - ground, 1 + Math.abs(v[along] - from0) + 0.4 * Math.abs(v[off]));
-        const board = Math.floor(Math.abs(v[along] - from0) / 0.23);
+        const over = Math.abs(v[along] - from0);
+        if (lies) U.push(1 + over, 1 + v.y - ground + 0.4 * Math.abs(v[off])); else U.push(1 + v.y - ground, 1 + over + 0.4 * Math.abs(v[off]));
+        const board = lies ? 1 : Math.floor(over / 0.23);
         O.push(id, 0.2 + 0.6 * ((board * 0.381) % 1), 0, 0);
         at.set(v.x - hinge[0], 0, v.z - hinge[2]).applyMatrix4(turn);
         at.set(at.x + hinge[0], v.y, at.z + hinge[2]);

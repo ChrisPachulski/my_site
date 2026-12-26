@@ -11,12 +11,15 @@ import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { INTERIORS, toDoor } from '../src/world/village/interiors/plan.js';
 
 const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
 const out = path.resolve(args[0] && !args[0].startsWith('--') ? args[0] : 'interior-frames');
 const url = flag('url', 'http://localhost:5261/');
 const id = flag('id', 'smithy');
+const room = INTERIORS.find((r) => r.id === id);
+if (!room) { console.log('no inside is called ' + id + ' (' + INTERIORS.map((r) => r.id).join(', ') + ')'); process.exit(1); }
 const only = flag('only')?.split(',') ?? null;
 const [width, height] = flag('size', '1600x1000').split('x').map(Number);
 const MODES = flag('mode') ? [flag('mode')] : ['day', 'night'];
@@ -24,6 +27,7 @@ const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '-
 
 // [x, z] of the stand, [x, z] of what it looks at, and how high over the ground there.
 const from = (at, look, y = 1.6, more = {}) => ({ at, look, y, ...more });
+const PATIENCE = 60000;                                               // how long a door is waited for
 const STANDS = {
   smithy: {
     piazza: from([17.2, 47.6], [27, 43.4], 2.4),
@@ -98,6 +102,34 @@ const STANDS = {
     up: from([30.2, 58.4], [33.2, 58.4], 6.0),
     floor: from([28.2, 57.2], [30.2, 58.8], 0.1),
   },
+  library: {
+    piazza: from([-12.6, 65.6], [-16, 82], 2.6),
+    'piazza-near': from([-16.2, 75.4], [-16, 84], 1.9),
+    front: from([-16.2, 78.9], [-16, 84], 1.7),
+    doorway: from([-16, 81.3], [-16, 88], 2.0),
+    drum: from([-14.35, 82.75], [-13.1, 83.5], 1.15),
+    turned: from([-15.2, 83.6], [-10.4, 85.0], 1.7, { work: ['library-drum'], wait: 3000 }),
+    table: from([-16.95, 84.2], [-15.5, 85.6], 0.9),
+    rod: from([-16.3, 84.15], [-16.2, 85.6], 0.8, { work: ['library-rod'], wait: 3400 }),
+    'table-south': from([-17.9, 87.1], [-15.8, 85.5], 0.9),
+    shelf: from([-19.95, 85.6], [-21.7, 85.38], 1.5),
+    'shelf-near': from([-20.6, 85.35], [-21.6, 85.42], 1.55),
+    'shelf-back': from([-13.1, 88.55], [-12.7, 90.4], 1.6),
+    goddess: from([-16.4, 88.2], [-16, 91], 2.1),
+    lot: from([-16.35, 88.65], [-16.9, 89.8], 0.95, { work: ['library-lot'], wait: 2200 }),
+    years: from([-20.35, 82.95], [-20.4, 81.1], 1.55, { work: ['library-years'], wait: 2200 }),
+    pegs: from([-11.7, 82.95], [-11.6, 81.1], 1.5),
+    tag: from([-11.5, 82.2], [-11.48, 81.3], 1.6, { work: ['library-peg'], wait: 2600 }),
+    bell: from([-15.0, 88.1], [-14.25, 89.4], 1.8),
+    gallery: from([-14.0, 84.0], [-21.5, 87.0], 4.3),
+    flight: from([-13.6, 84.0], [-20.7, 84.0], 4.4, { work: ['library-bell'], wait: 1500 }),
+    'from-back': from([-17.6, 88.5], [-14.8, 81.1], 1.7),
+    'from-corner': from([-20.2, 88.4], [-12, 83.2], 2.0),
+    'from-door-side': from([-11.6, 82.6], [-18, 90], 2.2),
+    lampstand: from([-17.6, 82.5], [-18.9, 83.5], 1.2),
+    up: from([-16.4, 83.0], [-16, 87.2], 6.2),
+    floor: from([-18.6, 82.4], [-16.6, 84.6], 0.1),
+  },
   shrine: {
     piazza: from([12.6, 70.4], [16, 88], 3.0),
     'piazza-near': from([16, 81.9], [16, 90], 2.6),
@@ -119,6 +151,149 @@ const STANDS = {
     up: from([15.0, 90.4], [16.3, 93.6], 6.2),
     floor: from([13.4, 90.2], [16.4, 92.2], 0.1),
   },
+};
+// The domus is on the street: its door from up and down it, and from across.
+STANDS.domus = {
+  street: from([0.4, 101.2], [-5, 110.6], 2.2),
+  'street-far': from([-0.6, 122.5], [-5, 110.4], 2.4),
+  across: from([1.6, 110.4], [-5, 110.5], 2.0),
+  front: from([-1.5, 110.0], [-7, 110.6], 1.5),
+  open: from([-0.4, 110.3], [-8, 110.6], 1.55),
+  doorway: from([-4.75, 110.5], [-12, 110.5], 1.75),
+  wheel: from([-9.95, 110.5], [-12.3, 110.5], 1.95),
+  turned: from([-9.95, 110.9], [-12.3, 110.9], 1.85, { work: ['domus-wheel'], wait: 2600 }),
+  board: from([-10.9, 111.9], [-12.4, 112.36], 1.75),
+  dresser: from([-8.9, 109.0 - 0.62], [-8.9, 106.4], 1.55),
+  jars: from([-9.5, 107.75], [-9.4, 106.5], 1.30),
+  shelves: from([-8.0, 107.7], [-7.9, 106.4], 1.95),
+  popped: from([-10.1, 107.85], [-10.2, 106.6], 1.45, { work: ['domus-jars'], wait: 2200 }),
+  duck: from([-7.9, 107.9], [-7.55, 106.6], 1.45, { mode: 'none' }),
+  table: from([-7.1, 110.3], [-8.5, 110.5], 0.78),
+  book: from([-7.75, 110.5], [-8.32, 110.5], 0.80),
+  read: from([-7.75, 110.5], [-8.32, 110.5], 0.80, { work: ['domus-book'], wait: 2600 }),
+  supper: from([-7.55, 109.9], [-8.35, 109.85], 0.78),
+  hearth: from([-9.0, 112.6], [-9.0, 114.4], 1.15),
+  pot: from([-9.2, 112.95], [-9.2, 113.75], 1.10, { work: ['domus-pot'], wait: 1500 }),
+  slate: from([-8.6, 112.75], [-8.9, 114.2], 2.25, { wait: 3500 }),
+  dogs: from([-6.5, 112.9], [-6.35, 114.3], 0.45),
+  poppy: from([-5.95, 113.45], [-5.70, 114.24], 0.10),
+  'red-box': from([-6.25, 107.75], [-5.0, 107.62], 1.0),
+  breathe: from([-6.05, 107.68], [-5.05, 107.62], 1.05, { work: ['domus-box'], wait: 2300 }),
+  steps: from([-6.05, 107.68], [-5.05, 107.62], 1.05, { wait: 5200 }),
+  play: from([-10.7, 107.9], [-11.9, 106.95], 0.62),
+  cradle: from([-10.75, 113.2], [-11.9, 114.1], 0.80),
+  'from-back': from([-11.3, 109.3], [-5.0, 111.3], 1.35),
+  'from-corner': from([-10.6, 113.2], [-7.4, 107.0], 1.35),
+  'from-door-side': from([-5.7, 108.6], [-11.6, 112.6], 1.45),
+  up: from([-6.9, 111.6], [-8.9, 110.2], 4.2),
+  floor: from([-6.2, 109.2], [-7.6, 110.6], 0.0),
+};
+// The copy house, across the street from it and a little up it.
+STANDS.tenement = {
+  'street-far': from([-0.8, 97.4], [5, 110.4], 2.4),
+  street: from([0.2, 115.6], [5, 110.0], 2.0),
+  across: from([-2.4, 110.2], [5, 110.3], 1.9),
+  front: from([1.7, 110.8], [7, 110.2], 1.6),
+  doorway: from([4.75, 110.275], [12, 110.275], 1.55),
+  inside: from([5.9, 109.9], [12, 110.4], 1.45),
+  desk: from([7.35, 110.275], [8.75, 110.275], 1.12),
+  machine: from([7.65, 109.95], [8.72, 109.88], 1.12),
+  page: from([7.65, 110.60], [8.75, 110.66], 1.18),
+  flagged: from([7.35, 110.275], [8.75, 110.275], 1.12, { work: ['tenement-machine'], wait: 2400 }),
+  two: from([7.35, 110.275], [8.75, 110.275], 1.12, { work: ['tenement-machine'], wait: 2400 }),
+  three: from([7.50, 110.55], [8.75, 110.45], 1.15, { work: ['tenement-machine'], wait: 2400 }),
+  trial: from([7.3, 109.95], [7.3, 108.2], 1.50),
+  falls: from([7.35, 109.75], [7.35, 108.2], 1.35, { work: ['tenement-trial'], wait: 2000 }),
+  basket: from([7.35, 109.35], [7.35, 108.4], 0.45, { wait: 3000 }),
+  proved: from([7.45, 109.75], [7.45, 108.2], 1.50, { work: ['tenement-trial'], wait: 1700 }),
+  ladder: from([10.0, 110.75], [10.0, 108.2], 1.55),
+  climbs: from([10.0, 110.55], [10.0, 108.2], 1.55, { work: ['tenement-ladder'], wait: 1700 }),
+  caught: from([10.0, 110.0], [10.05, 108.2], 1.10, { work: ['tenement-ladder'], wait: 2800 }),
+  judge: from([7.25, 110.65], [7.25, 112.3], 1.45),
+  tags: from([7.15, 111.25], [7.2, 112.2], 0.98),
+  key: from([7.25, 110.75], [7.25, 112.3], 1.40, { work: ['tenement-tags'], wait: 4200 }),
+  answers: from([7.15, 111.25], [7.2, 112.2], 0.98),
+  scanner: from([10.05, 110.6], [10.05, 112.2], 1.45),
+  works: from([10.15, 111.15], [10.15, 112.2], 1.40),
+  sinks: from([10.05, 110.6], [10.05, 112.2], 1.35, { work: ['tenement-scanner'], wait: 1600 }),
+  deleted: from([10.05, 110.8], [10.05, 112.2], 1.45, { wait: 4200 }),
+  'close-machine': from([8.12, 109.88], [8.75, 109.90], 1.02),
+  'close-page': from([8.05, 110.62], [8.72, 110.66], 1.25),
+  'close-desk': from([8.05, 110.70], [8.55, 110.75], 0.80),
+  'close-trial': from([7.15, 109.05], [6.95, 108.35], 0.95),
+  'close-lantern': from([10.5, 109.35], [10.54, 108.5], 0.45),
+  'close-tags': from([7.1, 111.55], [7.15, 112.1], 0.95),
+  heron: from([8.55, 111.55], [9.6, 110.7], 1.35),
+  evergreen: from([10.35, 109.9], [11.8, 110.3], 1.35),
+  rolls: from([10.9, 109.6], [12.3, 108.7], 1.40),
+  'from-back': from([11.3, 111.2], [5.0, 109.9], 1.40),
+  'from-corner': from([11.0, 109.0], [5.6, 111.8], 1.45),
+  'from-door-side': from([5.9, 111.4], [11.6, 109.2], 1.50),
+  up: from([6.4, 110.0], [10.2, 110.4], 4.0),
+  floor: from([6.2, 109.7], [7.7, 110.6], 0.0),
+};
+// The gate house is at the south gate, its door on the street.
+STANDS.gatehouse = {
+  street: from([0.4, 128.9], [4.3, 142.0], 1.9),
+  front: from([-0.2, 141.6], [4.3, 141.85], 1.6),
+  open: from([2.2, 141.75], [9, 142.3], 1.5),
+  doorway: from([4.6, 141.85], [10.4, 142.3], 1.6),
+  gate: from([8.4, 142.45], [10.2, 142.5], 1.45),
+  main: from([8.75, 142.5], [10.2, 142.5], 1.0),
+  engine: from([8.2, 144.15], [9.9, 144.65], 1.35),
+  catch: from([8.75, 144.35], [9.8, 144.55], 1.6, { work: ['gatehouse-loop'], wait: 2100 }),
+  tests: from([7.5, 141.7], [7.5, 139.7], 1.45),
+  tablet: from([7.55, 140.95], [7.55, 140.0], 0.95),
+  knobs: from([8.15, 143.95], [8.15, 145.3], 1.45),
+  asks: from([6.3, 143.95], [6.3, 145.3], 1.5),
+  pending: from([6.3, 143.95], [6.3, 145.3], 1.5, { work: ['gatehouse-asks'], wait: 2200 }),
+  desk: from([6.35, 142.9], [7.6, 142.95], 0.85),
+  coins: from([6.85, 143.75], [7.6, 143.25], 0.85),
+  contract: from([6.55, 142.95], [7.45, 142.95], 0.85, { work: ['gatehouse-contract'], wait: 2600 }),
+  bench: from([6.55, 144.0], [4.9, 144.15], 0.85),
+  keys: from([6.1, 144.1], [4.85, 144.1], 1.7),
+  stopped: from([5.95, 144.35], [5.1, 145.15], 1.05),
+  spears: from([5.75, 141.2], [5.3, 139.8], 0.95),
+  brazier: from([8.75, 141.3], [9.75, 140.3], 0.75),
+  'from-back': from([9.2, 141.5], [4.9, 142.6], 1.5),
+  'from-corner': from([5.7, 143.4], [10.2, 141.2], 1.5),
+  'from-south': from([8.9, 144.0], [6.4, 139.8], 1.5),
+  up: from([5.6, 141.2], [8.4, 142.6], 4.2),
+  floor: from([5.9, 141.2], [7.2, 142.2], 0.0),
+  hollow: from([7.75, 141.55], [7.55, 139.9], 1.35, { work: ['gatehouse-tests'], wait: 3600 }),
+  red: from([7.75, 141.55], [7.55, 139.9], 1.35, { work: ['gatehouse-tests'], wait: 1950 }),      // after hollow: a press before the tests have run their 2.8 s is not taken
+  proved: from([7.75, 141.55], [7.55, 139.9], 1.35, { wait: 2600 }),
+  drawn: from([7.6, 142.1], [10.2, 142.6], 1.45, { work: ['gatehouse-bolt'], wait: 4200 }),
+  turned: from([8.15, 143.95], [8.15, 145.3], 1.45, { work: ['gatehouse-knobs'], wait: 780 }),
+};
+// The bakery, by the south end of the piazza's east side.
+STANDS.bakery = {
+  piazza: from([14.8, 72.4], [27, 76.2], 2.2),
+  'piazza-near': from([20.4, 75.4], [28, 76.7], 1.8),
+  front: from([23.6, 76.4], [30, 76.7], 1.6),
+  doorway: from([27.0, 76.7], [34, 76.0], 1.5),
+  mill: from([28.7, 75.5], [30.4, 74.1], 0.95),
+  slate: from([31.75, 75.1], [29.9, 71.5], 1.45),
+  ground: from([29.9, 75.6], [29.9, 71.5], 1.55, { work: ['bakery-mill'], wait: 3600 }),
+  trough: from([29.9, 73.15], [29.9, 71.8], 0.85),
+  oven: from([31.75, 76.95], [34, 76.2], 1.35),
+  mouth: from([32.55, 76.72], [33.8, 76.2], 1.15),
+  note: from([32.2, 77.3], [33.2, 77.46], 1.42),
+  burning: from([31.95, 77.1], [33.2, 76.9], 1.45, { work: ['bakery-note'], wait: 1450 }),
+  measure: from([33.0, 74.35], [34.8, 74.1], 1.30),
+  idle: from([32.1, 74.8], [34.2, 75.4], 1.40, { work: ['bakery-wood'], wait: 2400 }),
+  bench: from([30.75, 76.45], [30.7, 78.3], 1.20),
+  knock: from([30.75, 76.55], [30.7, 78.3], 1.25, { work: ['bakery-bench'], wait: 1750 }),
+  loaf: from([30.85, 77.2], [30.72, 78.1], 0.95),
+  rack: from([32.0, 73.35], [32.0, 71.6], 1.35),
+  sacks: from([33.2, 73.5], [34.1, 72.0], 0.72),
+  hatch: from([28.9, 72.75], [27.1, 72.4], 1.50),
+  opened: from([28.7, 72.65], [27.0, 72.4], 1.50, { work: ['bakery-hatch'], wait: 3200 }),
+  'from-back': from([32.4, 74.2], [27.2, 75.6], 1.45),
+  'from-corner': from([33.0, 73.6], [28.6, 78.2], 1.35),
+  'from-door-side': from([27.9, 77.6], [33.0, 72.4], 1.45),
+  up: from([28.6, 76.4], [31.8, 75.0], 4.2),
+  floor: from([28.6, 76.6], [30.0, 75.3], 0.1),
 };
 const PUT = ({ at, look, y }) => {
   const g = window.__village.ground;
@@ -147,7 +322,18 @@ try {
     for (const [name, s] of Object.entries(shots)) {
       if ((only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
       await page.evaluate(PUT, s);
-      if (!args.includes('--before')) await page.waitForFunction((which) => { const i = window.__village.probe().interiors?.[which]; return !i || i.state === 'open' || (i.state === 'far' && i.far > 14) || (i.state === 'shut' && i.far > 12); }, id, { timeout: 120000 });
+      // Until its door stands as it will stand there: open, or, for a stand it does not open for, shut or not asked for. Some never settle (a room that throws, a district that did not come): then this says so and goes on.
+      if (!args.includes('--before')) {
+        const off = toDoor(room, ...s.at);                             // the page's own answer is the last stand's until its next frame
+        const settled = await page.waitForFunction(({ which, near, opens, off }) => { const i = window.__village.probe().interiors?.[which]; return !i ? 'none' : i.state === 'open' || (i.state === 'far' && off >= near) || (i.state === 'shut' && off >= opens) ? i.state : null; }, { which: id, near: room.near, opens: room.door.open, off }, { timeout: PATIENCE }).then((h) => h.jsonValue(), () => null);
+        const it = await page.evaluate((which) => window.__village.probe().interiors?.[which], id);
+        if (settled === null) {
+          bad += 1;
+          console.log('gave up on ' + name + ' (' + mode + ') after ' + PATIENCE / 1000 + ' s: ' + (it.far === null ? 'the walk has not begun' : off.toFixed(1) + ' m from the door of ' + id + ', which is asked for within ' + room.near + ' m and opens at ' + room.door.open + ' m, it is still "' + it.state + '"') + (errors.length ? '; ' + errors.at(-1).slice(0, 300) : ''));
+          continue;
+        }
+        if (settled === 'shut') console.log(name + ' (' + mode + '): the door is shut, being ' + off.toFixed(1) + ' m off, and opens at ' + room.door.open + ' m');
+      }
       for (const w of flag('work')?.split(',') ?? s.work ?? []) await page.evaluate((k) => window.__world.inspect().annex.village.indoors.press(k), w);
       await page.waitForTimeout(Number(flag('wait')) || (s.wait ?? 2200));
       const seen = await page.evaluate(() => window.__world.stats());

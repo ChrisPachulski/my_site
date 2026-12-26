@@ -1,10 +1,12 @@
-// The insides a visitor can walk into, as the walk, the aim and the checks need them. Plain data, no imports: node reads it too.
+// The insides a visitor can walk into, as the walk, the aim and the checks need them. Plain data: node reads it too. It imports the catalogue alone, for the library's shelves.
 // world-models/town/interiors/rooms.py is the same rooms for the models, and scripts/check-interior.mjs holds the two together.
 //
 // Metres in the room's own frame (src/world/shell.js): [x, z] on the ground, +x east, +z south; heights are over the ground there.
 //
 //   name      what the place is called while a visitor is in it
 //   project   src/content/projects.js's id, the project the building stands for
+//   district  the district it is in (districts/), where that is not the forecourt: its door is in that district's files, and nothing of it is asked for
+//             before they stand
 //   near      how close to the door a visitor comes before anything of the inside is fetched. At the walk's 9 m/s, NEAR is
 //             1.6 s away from it, in which 350 kB arrive over 2 MB/s and are built; from the middle of the piazza (x 0) it is 26.6 m off,
 //             so whoever only passes through the town asks for none of it
@@ -16,12 +18,44 @@
 //   room      x and z between its walls; top: under its ridge
 //   box       the building round it, which nothing outdoors is asked through
 //   windows   what else is seen through: [z from, z to, y from, y to] in the front
-//   solids    what stands in it, as plan.js PROPS has them
+//   solids    what stands in it, as plan.js PROPS has them (only: 'day' or 'night', there in that register alone)
 //   things    what is asked or worked in it, as plan.js THINGS has them. work: what the sign says it will do; post: what it opens
 //             (src/lib/catalog.js), at once, or once it has been worked; verb: one word for working it, as the HUD puts it by the F key
 //             (WalkHud.jsx; without one it reads Work)
 //   way       where something stands before the door: the places, [x, z], a visitor comes by from the piazza, for the checks
+import { CATALOG } from '../../../lib/catalog.js';
+
 export const NEAR = 14;
+
+// The library's eight cupboards, clockwise from the right hand of whoever comes in: at, the middle of its foot on the wall; out, the way it looks. Each keeps the
+// posts about one subject, a scroll a post, in the order of the catalogue. A post is where its slug says, or else where the first of the
+// subjects whose word is among its categories is: a new one finds a place by itself.
+export const BAYS = [
+  { at: [-22, 82.65], out: [1, 0] }, { at: [-22, 85.38], out: [1, 0] }, { at: [-22, 88.1], out: [1, 0] }, { at: [-19.3, 90.6], out: [0, -1] },
+  { at: [-12.7, 90.6], out: [0, -1] }, { at: [-10, 88.1], out: [-1, 0] }, { at: [-10, 85.38], out: [-1, 0] }, { at: [-10, 82.65], out: [-1, 0] },
+];
+export const SUBJECTS = [
+  { name: 'Agents at work', word: /Claude|Codex|Herdr|AI/, has: ['four-terminals-four-sounds'] },
+  { name: 'Emerald Exchange', word: /Plex|tvOS|Swift/, has: ['the-model-was-a-coin-flip', 'emerald-exchange-household', 'emerald-exchange-becomes-the-player'] },
+  { name: 'Proof', word: /Epistemology|Philosophy|Evals/, has: ['math-correctness-first-mortgage-ops'] },
+  { name: 'House and family', word: /Family|Genealogy|Home/, has: ['baby-hospital-tour-r-docker', 'pet-shop-monitoring-with-r'] },
+  { name: 'Cards and games', word: /MTG|Blockchain|Games/, has: ['every-card-owned', 'card-kingdom-api-analysis', 'mtgban-newspaper-updater', 'journeys-end-buying-support', 'inventory-acquisition-google-sheets'] },
+  { name: 'Ports and set-ups', word: /Rust|arm64|Bash|macOS/, has: ['r-and-python-comprehensive-setup', 'r-vs-python-package-management'] },
+  { name: 'Python at the office', word: /Microsoft|Smartsheet|Salesforce|Genesys|SharePoint|Gmail|Windows/, has: [] },
+  { name: 'R, SQL and data', word: /./, has: [] },
+];
+const FIRST = [3, 5, 4, 1, 2, 6, 0, 7];                               // which subject's word is looked for first: the narrow ones before the wide
+export const COLUMNS = 5;                                             // places in a row, and how high the middle of each row is
+export const ROWS = [1.82, 1.46, 1.10];
+export const STEP = 0.42;
+export const subjectOf = ({ slug, cats }) => { const own = SUBJECTS.findIndex((s) => s.has.includes(slug)); return own >= 0 ? own : FIRST.find((k) => SUBJECTS[k].word.test(cats)); };
+export const SHELVED = SUBJECTS.map((_, k) => CATALOG.filter((p) => subjectOf(p) === k));
+// Where the n-th place of a cupboard is, its front: right as the visitor sees it, along the wall.
+export const placeOf = (bay, n) => { const { at, out } = BAYS[bay]; const u = ((n % COLUMNS) - (COLUMNS - 1) / 2) * STEP; return [at[0] + out[0] * 0.44 + out[1] * u, ROWS[Math.floor(n / COLUMNS)], at[1] + out[1] * 0.44 - out[0] * u]; };
+const SCROLLS = SHELVED.flatMap((posts, bay) => posts.slice(0, COLUMNS * ROWS.length).map((p, n) => {
+  const [x, y, z] = placeOf(bay, n);
+  return { id: 'library-scroll-' + p.slug, kind: 'library-scroll', bay, n, at: [x, z], half: BAYS[bay].out[0] ? [0.07, 0.2] : [0.2, 0.07], y: [y - 0.17, y + 0.17], reach: 4.5, off: 1.5, sign: { top: y + 0.24 }, post: p.slug };
+}));
 
 export const INTERIORS = [
   {
@@ -137,6 +171,41 @@ export const INTERIORS = [
     ],
   },
   {
+    id: 'library', name: 'The library', project: null, near: NEAR, floor: 0.36,
+    door: { front: 80.6, inner: 81.1, mid: -16, w: 2.4, h: 3.04, spring: 1.84, out: [0, -1], open: 9 },
+    room: { x: [-22, -10], z: [81.12, 90.6], top: 6.7 },
+    box: { x: [-26.6, -5.4], z: [80.6, 94.6] },
+    windows: [],
+    solids: [
+      { id: 'leaf-west', at: [-17.82, 81.24], half: [0.62, 0.12] },
+      { id: 'leaf-east', at: [-14.18, 81.24], half: [0.62, 0.12] },
+      { id: 'table', at: [-16, 85.6], half: [2.2, 0.56] },
+      ...[-1, 1].flatMap((s) => [
+        { id: 'column', at: [-16 + 4.85 * s, 84.0], r: 0.24 }, { id: 'column', at: [-16 + 4.85 * s, 86.75], r: 0.24 }, { id: 'column', at: [-16 + 4.85 * s, 89.45], r: 0.24 }, { id: 'column', at: [-16 + 1.75 * s, 89.45], r: 0.24 },
+        { id: 'stool', at: [-16 + 1.0 * s, 86.62], r: 0.2 },
+      ]),
+      ...BAYS.map(({ at, out }) => ({ id: 'cupboard', at: [at[0] + out[0] * 0.27, at[1] + out[1] * 0.27], half: out[0] ? [0.27, 1.24] : [1.24, 0.27] })),
+      { id: 'drum', at: [-13.1, 83.5], r: 0.42 },
+      { id: 'lampstand', at: [-18.9, 83.5], r: 0.24 },
+      { id: 'years', at: [-20.4, 81.22], half: [0.8, 0.12] },
+      { id: 'pegs', at: [-11.6, 81.3], half: [0.8, 0.2] },
+      { id: 'goddess', at: [-16, 90.75], half: [0.72, 0.5] },
+      { id: 'urn', at: [-16.95, 89.8], r: 0.3 },
+      { id: 'ladder', at: [-12.3, 87.13], half: [0.26, 0.3] },
+      { id: 'chair', at: [-19.45, 87.45], r: 0.36 },
+      { id: 'side-table', at: [-19.02, 87.83], r: 0.22 },
+    ],
+    things: [
+      { id: 'library-drum', at: [-13.1, 83.5], half: [0.4, 0.4], y: [0.7, 1.75], reach: 5, off: 1.6, sign: { top: 1.95 }, verb: 'turn', work: { day: 'Turn the drum to another subject', night: 'Turn the drum to another subject' } },
+      { id: 'library-years', at: [-20.4, 81.2], half: [0.75, 0.1], y: [0.9, 2.2], reach: 5, off: 1.6, sign: { top: 2.35 }, verb: 'move', work: { day: 'Move the peg to another year', night: 'Move the peg to another year' } },
+      { id: 'library-rod', at: [-16, 85.45], half: [1.7, 0.45], y: [0.75, 1.15], reach: 5, off: 1.8, sign: { top: 1.6 }, verb: 'slide', work: { day: 'Slide the rod to where the reader got to', night: 'Slide the rod to where the reader got to' }, post: 'unprovable-competence' },
+      { id: 'library-bell', at: [-14.25, 89.4], half: [0.3, 0.3], y: [1.0, 2.1], reach: 5, off: 1.8, sign: { top: 2.25 }, verb: 'ring', work: { day: 'Ring for the owl: she goes to the next age of the canon', night: 'Ring for the little dragon: it goes to the next age of the canon' } },
+      { id: 'library-peg', at: [-11.6, 81.3], half: [0.75, 0.2], y: [0.9, 2.1], reach: 5, off: 1.6, sign: { top: 2.25 }, verb: 'pull', work: { day: 'Pull the tag on the one empty place', night: 'Pull the tag on the one empty place' }, post: 'the-canon-was-the-scaffolding' },
+      { id: 'library-lot', at: [-16.95, 89.8], half: [0.35, 0.35], y: [0.6, 1.5], reach: 5, off: 1.8, sign: { top: 1.75 }, verb: 'draw', work: { day: 'Draw a lot: the goddess picks something to read', night: 'Draw a lot: the sage picks something to read' } },
+      ...SCROLLS,
+    ],
+  },
+  {
     id: 'shrine', name: 'The shrine of the ancestors', project: 'family-tree', near: NEAR, floor: 1.7,
     door: { front: 89.1, inner: 89.6, mid: 16, w: 2.2, h: 3.7, spring: 3.7, square: true, out: [0, -1], open: 9 },
     room: { x: [12.32, 19.68], z: [89.62, 94.58], top: 6.7 },
@@ -159,6 +228,131 @@ export const INTERIORS = [
       { id: 'shrine-threads', at: [16, 93.86], half: [0.95, 0.1], y: [0.35, 1.3], reach: 4.5, sign: { top: 1.35 }, verb: 'pull', work: { day: 'Pull a thread', night: 'Pull a thread' } },
       { id: 'shrine-lens', at: [19.2, 92.1], half: [0.45, 0.6], y: [0.7, 2.3], reach: 4.5, sign: { top: 2.35 }, verb: 'turn', work: { day: 'Turn the lens on the 1923 marriage act', night: 'Turn the lens on the 1923 marriage act' } },
       { id: 'shrine-blank', at: [19.44, 93.45], half: [0.3, 0.5], y: [0.3, 2.3], reach: 4.5, sign: { top: 2.4 }, verb: 'open', work: { day: 'Open the last cupboard', night: 'Open the last cupboard' }, post: 'not-found-beats-a-guess' },
+    ],
+  },
+  {
+    // The street's: its floor is as high as the footway before it. By day a pair of leaves, after hours one round one, hinged to the south.
+    id: 'domus', name: 'The domus', project: 'raines-handbook', near: NEAR, district: 'south', floor: 0.14,
+    door: { front: -4.3, inner: -4.8, mid: 110.5, w: 2.0, h: 1.96, spring: 0.96, out: [1, 0], open: 7, wide: [172, 174] },
+    room: { x: [-12.4, -4.82], z: [106.4, 114.6], top: 6.2 },
+    box: { x: [-20.3, -4.3], z: [102, 119] },
+    windows: [[106.7, 107.5, 2.21, 3.01], [113.5, 114.3, 2.21, 3.01]],
+    solids: [
+      { id: 'leaf-north', at: [-4.95, 109.0], half: [0.14, 0.52], only: 'day' },
+      { id: 'leaf-south', at: [-4.95, 112.0], half: [0.14, 0.52], only: 'day' },
+      { id: 'leaf-round', at: [-5.0, 112.5], half: [0.22, 1.02], only: 'night' },
+      { id: 'table', at: [-8.5, 110.5], half: [0.52, 1.14] },
+      { id: 'chair-north', at: [-8.5, 109.02], half: [0.32, 0.32] },
+      { id: 'chair-south', at: [-8.5, 112.02], half: [0.28, 0.30] },
+      { id: 'bench', at: [-12.18, 110.5], half: [0.24, 1.2] },
+      { id: 'dresser', at: [-8.9, 106.68], half: [1.75, 0.3] },
+      { id: 'stool', at: [-6.8, 106.75], half: [0.24, 0.2] },
+      { id: 'hearth', at: [-8.9, 114.1], half: [1.22, 0.52] },
+      { id: 'dog-beds', at: [-6.42, 114.24], half: [1.08, 0.36] },
+      { id: 'red-box', at: [-5.12, 107.62], half: [0.3, 0.36] },
+      { id: 'play-table', at: [-11.82, 107.05], half: [0.5, 0.52] },
+      { id: 'cradle', at: [-11.8, 114.05], half: [0.52, 0.42] },
+    ],
+    things: [
+      { id: 'domus-wheel', at: [-12.15, 110.5], half: [0.25, 1.15], y: [0.85, 3.2], reach: 6, off: 2.6, sign: { top: 1.85, side: 2.1 }, verb: 'turn', work: { day: 'Turn the day to what comes next', night: 'Turn the day to what comes next' } },
+      { id: 'domus-jars', at: [-8.9, 106.7], half: [1.55, 0.25], y: [0.9, 2.5], reach: 5, off: 1.8, sign: { top: 2.62 }, verb: 'open', work: { day: 'Lift a lid: what did she just say?', night: 'Lift a lid: what did she just say?' } },
+      { id: 'domus-box', at: [-5.12, 107.62], half: [0.3, 0.32], y: [0.6, 1.5], reach: 4.5, off: 1.4, sign: { top: 1.75 }, verb: 'open', work: { day: 'Open the red box', night: 'Open the red box' } },
+      { id: 'domus-pot', at: [-8.9, 114.05], half: [0.6, 0.4], y: [0.8, 1.7], reach: 4.5, off: 1.6, sign: { top: 1.9, side: 1.2 }, verb: 'lift', work: { day: 'Can\'t decide on dinner? Lift the lid', night: 'Can\'t decide on dinner? Lift the lid' } },
+      { id: 'domus-book', at: [-8.25, 110.5], half: [0.3, 0.36], y: [0.7, 1.25], reach: 4.5, off: 1.4, sign: { top: 1.5 }, verb: 'open', work: { day: 'Open the handbook', night: 'Open the handbook' }, post: 'one-link-to-run-the-house' },
+    ],
+  },
+  {
+    // The street's other side. The shops either side of its arch keep their rooms, so it is narrow and goes deep; its leaves stand open slantwise, to the side walls.
+    id: 'tenement', name: 'The copy house', project: 'evergreen', near: NEAR, district: 'south', floor: 0.14,
+    door: { front: 4.3, inner: 4.8, mid: 110.275, w: 2.65, h: 3.33, spring: 2.01, out: [-1, 0], open: 7, wide: [122, 122] },
+    room: { x: [4.82, 12.4], z: [108.18, 112.37], top: 3.86 },
+    box: { x: [4.3, 18.3], z: [100.9, 115.9] },
+    windows: [],
+    solids: [
+      { id: 'leaf-north', from: [4.9, 108.95], to: [5.95, 108.29], r: 0.08 },
+      { id: 'leaf-south', from: [4.9, 111.6], to: [5.95, 112.26], r: 0.08 },
+      { id: 'corner-north', at: [5.12, 108.42], half: [0.3, 0.24] },
+      { id: 'corner-south', at: [5.12, 112.13], half: [0.3, 0.24] },
+      { id: 'desk', at: [8.75, 110.275], half: [0.42, 0.78] },
+      { id: 'stool', at: [9.5, 110.72], r: 0.21 },
+      { id: 'trial', at: [7.3, 108.39], half: [1.0, 0.21] },
+      { id: 'ladder', at: [10.05, 108.36], half: [0.85, 0.18] },
+      { id: 'judge', at: [7.25, 112.14], half: [0.95, 0.23] },
+      { id: 'scanner', at: [10.05, 112.09], half: [0.95, 0.28] },
+      { id: 'rolls-north', at: [12.2, 108.8], half: [0.2, 0.62] },
+      { id: 'rolls-south', at: [12.2, 111.75], half: [0.2, 0.62] },
+      { id: 'tree', at: [11.75, 110.275], r: 0.5 },
+    ],
+    things: [
+      { id: 'tenement-machine', at: [8.65, 110.275], half: [0.35, 0.72], y: [0.75, 1.75], reach: 5, off: 1.5, sign: { top: 1.95 }, verb: 'change', work: { day: 'Change one part of the machine', night: 'Change one part of the machine' } },
+      { id: 'tenement-trial', at: [7.3, 108.36], half: [0.95, 0.18], y: [0.8, 2.3], reach: 4.5, off: 1.5, sign: { top: 1.35, side: 1.55 }, verb: 'charge', work: { day: 'Bring a charge against the page', night: 'Bring a charge against the page' } },
+      { id: 'tenement-ladder', at: [10.05, 108.33], half: [0.8, 0.15], y: [0.4, 2.7], reach: 5, off: 1.6, sign: { top: 1.50, side: 1.35 }, verb: 'climb', work: { day: 'Send a claim up the ladder', night: 'Send a claim up the ladder' } },
+      { id: 'tenement-tags', at: [7.25, 112.16], half: [0.9, 0.2], y: [0.8, 2.3], reach: 4.5, off: 1.5, sign: { top: 1.45, side: 1.5 }, verb: 'turn', work: { day: 'Turn over the judge\'s tags', night: 'Turn over the judge\'s tags' }, post: 'the-answer-key-was-in-the-id' },
+      { id: 'tenement-scanner', at: [10.05, 112.14], half: [0.85, 0.2], y: [0.7, 2.5], reach: 4.5, off: 1.5, sign: { top: 2.02, side: -0.62 }, verb: 'delete', work: { day: 'Pull the great deletion', night: 'Pull the great deletion' }, post: 'docs-said-yes-code-said-no' },
+    ],
+  },
+  {
+    // At the south gate: its floor is as high as its door's sill, a step over the footway. The small gate faces the door, the engine that wants it open stands beside it.
+    id: 'gatehouse', name: 'The gate house', project: null, near: NEAR, district: 'south', floor: 0.4,
+    door: { front: 4.3, inner: 4.8, mid: 141.85, w: 1.5, h: 2.3, spring: 2.3, square: true, out: [-1, 0], open: 7 },
+    room: { x: [4.82, 10.5], z: [139.62, 145.4], top: 5.3 },
+    box: { x: [4.3, 15.3], z: [139.1, 150.1] },
+    windows: [],
+    solids: [
+      { id: 'leaf-north', at: [4.92, 140.72], half: [0.13, 0.42] },
+      { id: 'leaf-south', at: [4.92, 142.98], half: [0.13, 0.42] },
+      { id: 'gate', at: [10.06, 142.5], half: [0.46, 1.27] },
+      { id: 'engine', at: [9.88, 144.6], half: [0.64, 0.82] },
+      { id: 'fire', at: [9.88, 140.42], r: 0.36 },
+      { id: 'tests', at: [7.5, 139.94], half: [1.18, 0.34] },
+      { id: 'desk', at: [7.5, 142.95], half: [0.4, 0.72] },
+      { id: 'stool', at: [8.28, 143.0], r: 0.19 },
+      { id: 'knobs', at: [8.2, 145.27], half: [0.66, 0.15] },
+      { id: 'asks', at: [6.3, 145.24], half: [0.62, 0.18] },
+      { id: 'bench', at: [5.08, 144.12], half: [0.27, 0.66] },
+      { id: 'stopped', at: [5.12, 145.1], r: 0.25 },
+      { id: 'spears', at: [5.3, 139.86], half: [0.42, 0.22] },
+      { id: 'hound', at: [9.02, 140.2], r: 0.35, only: 'day' },
+      { id: 'boar', at: [5.32, 144.1], half: [0.23, 0.30], only: 'night' },
+    ],
+    things: [
+      { id: 'gatehouse-tests', at: [7.5, 139.9], half: [1.05, 0.25], y: [0.85, 2.5], reach: 5, off: 1.6, sign: { top: 2.62 }, verb: 'lift', work: { day: 'Take the fix out: do the tests go red?', night: 'Take the fix out: do the tests go red?' } },
+      { id: 'gatehouse-loop', at: [9.7, 144.6], half: [0.4, 0.6], y: [0.5, 1.9], reach: 5, off: 1.6, sign: { top: 2.1 }, verb: 'turn', work: { day: 'Let the loop try to merge', night: 'Let the loop try to merge' } },
+      { id: 'gatehouse-bolt', at: [9.72, 142.5], half: [0.15, 0.55], y: [0.5, 1.7], reach: 5, off: 1.5, sign: { top: 1.85 }, verb: 'draw', work: { day: 'Draw the bolt', night: 'Draw the bolt' } },
+      { id: 'gatehouse-knobs', at: [8.2, 145.3], half: [0.6, 0.15], y: [0.9, 2.0], reach: 5, off: 1.5, sign: { top: 2.2 }, verb: 'turn', work: { day: 'Turn a knob', night: 'Turn a knob' } },
+      { id: 'gatehouse-asks', at: [6.3, 145.3], half: [0.55, 0.15], y: [0.9, 2.2], reach: 5, off: 1.5, sign: { top: 2.35 }, verb: 'raise', work: { day: 'What does it need from me?', night: 'What does it need from me?' } },
+      { id: 'gatehouse-contract', at: [7.46, 142.9], half: [0.28, 0.38], y: [0.7, 1.2], reach: 4.5, off: 1.4, sign: { top: 1.45 }, verb: 'open', work: { day: 'Open the contract', night: 'Open the contract' }, post: 'the-gate-wins' },
+    ],
+  },
+  {
+    // Its south leaf stands along the south wall, which is a hand's breadth from the jamb.
+    id: 'bakery', name: 'The bakery', project: null, near: NEAR,
+    door: { front: 26.6, inner: 27.1, mid: 76.7333, w: 3.0, h: 3.65, spring: 2.15, out: [-1, 0], open: 11, wide: [170, 93] },
+    room: { x: [27.12, 34.9], z: [71.5, 78.46], top: 5.5 },
+    box: { x: [26.6, 38.6], z: [65.4, 79] },
+    windows: [],
+    way: [[13, 76.7333], [19.5, 76.7333]],                              // straight in: the door is not in the middle of the room, and who makes for that comes on the jamb
+    solids: [
+      { id: 'leaf-north', at: [27.2, 74.46], half: [0.12, 0.77] },
+      { id: 'leaf-south', from: [27.2, 78.32], to: [28.62, 78.38], r: 0.09 },
+      { id: 'oven', at: [34.05, 76.35], half: [0.87, 1.42] },
+      { id: 'peel', at: [32.76, 76.2], half: [0.46, 0.09] },
+      { id: 'measure', at: [34.62, 74.1], half: [0.3, 0.6] },
+      { id: 'sacks', at: [33.95, 71.98], half: [0.95, 0.5] },
+      { id: 'rack', at: [32.0, 71.78], half: [0.9, 0.3] },
+      { id: 'trough', at: [29.9, 71.88], half: [1.02, 0.4] },
+      { id: 'hatch', at: [27.31, 72.4], half: [0.22, 0.66] },
+      { id: 'mill', at: [30.4, 74.1], r: 0.8 },
+      { id: 'bench', at: [30.72, 78.1], half: [1.36, 0.38] },
+      { id: 'pig-bin', at: [29.0, 78.1], r: 0.28 },
+      { id: 'peels', at: [34.32, 78.14], half: [0.58, 0.32] },
+    ],
+    things: [
+      { id: 'bakery-note', at: [33.18, 77.32], half: [0.1, 0.3], y: [1.0, 1.95], reach: 4.5, off: 1.2, sign: { top: 2.05 }, verb: 'take', work: { day: 'Take the note from its nail', night: 'Take the note from its nail' } },
+      { id: 'bakery-bench', at: [30.72, 78.15], half: [1.2, 0.25], y: [0.85, 2.0], reach: 4.5, off: 1.5, sign: { top: 2.3 }, verb: 'knock', work: { day: 'Knock on the next loaf', night: 'Knock on the next loaf' } },
+      { id: 'bakery-wood', at: [34.62, 74.1], half: [0.28, 0.5], y: [0.2, 2.2], reach: 4.5, off: 1.5, sign: { top: 2.4 }, verb: 'stoke', work: { day: 'Burn another armful of the wood', night: 'Burn another armful of the wood' } },
+      { id: 'bakery-mill', at: [30.4, 74.1], half: [0.6, 0.6], y: [0.3, 1.75], reach: 4.5, off: 1.7, sign: { top: 2.0, side: 0.9 }, verb: 'turn', work: { day: 'Turn the mill: ground what the scanners say', night: 'Turn the mill: ground what the scanners say' } },
+      { id: 'bakery-hatch', at: [27.3, 72.4], half: [0.2, 0.55], y: [0.95, 2.0], reach: 4.5, off: 1.5, sign: { top: 2.66 }, verb: 'open', work: { day: 'Open the hatch to the street: nobody else may', night: 'Open the hatch to the street: nobody else may' }, post: 'improve-while-i-sleep' },
     ],
   },
 ];

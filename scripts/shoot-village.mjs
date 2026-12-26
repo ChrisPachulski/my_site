@@ -89,6 +89,21 @@ const FORECOURT = {
   'fc-companion': from([-2.7, 36.2], [-1.3, 34.8], 0.3),
   'fc-square-west': from([12.5, 47.4], [-27, 58], 2.6),
   'fc-square-east': from([-12.5, 60], [27, 57], 2.6),
+  // What the census still called weak on its second look: each shop from its own threshold, the roofs and gables, the open paving, the shrine's
+  // porch from its steps and up at its ceiling, the backs of the library and the shrine, and the way line's two steps.
+  ...Object.fromEntries([71.6, 65.45, 59.28, 53.1, 46.95, 40.78].map((z, i) => ['fc-shop-' + (i + 1), from([-25.1, z + 0.35], [-30, z - 0.2], 1.35)])),
+  'fc-roof-west': from([-14.6, 57.6], [-27, 54], 7.4),
+  'fc-roof-east': from([15.6, 62.4], [27, 58.6], 7.2),
+  'fc-paving-open': from([9.4, 47.2], [12.6, 53.4], 0),
+  'fc-jars': from([-24.7, 45.7], [-25.6, 44.52], 0.4),
+  'fc-olive': from([14.6, 33.4], [20, 27.5], 2.2),
+  'fc-rotunda-front': from([8.8, 41.6], [2.4, 22], 6.4),
+  'fc-shrine-steps': from([14.2, 78.4], [16.4, 90], 4.6),
+  'fc-shrine-porch': from([16.9, 86.4], [15.6, 90], 5.2),
+  'fc-library-back': from([-5.0, 99.2], [-13, 94], 2.8),
+  'fc-shrine-back': from([5.6, 98.6], [15, 95.6], 2.8),
+  'fc-line-kerb': from([0.7, 126.6], [2.6, 128], 0),
+  'fc-line-end': from([-1.9, 141.4], [-4.5, 143], 0),
 };
 const pet = CAST.find((c) => c.id === 'companion');
 // One of the cast, d metres off, a few degrees round from the way it faces: what it works at is then not before it.

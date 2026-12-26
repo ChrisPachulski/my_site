@@ -692,7 +692,7 @@ def forecourt():
         elif name == 'counting':
             ivy(m, name, 11.7, 13.0, 6.8, 400, 3, lean=-0.6)
         elif name == 'bakery':
-            ivy(m, name, 12.5, 13.4, 5.6, 180, 4, lean=-0.4)
+            ivy(m, name, 13.0, 13.5, 5.6, 180, 4)                     # beside the arch that is walked through (interiors/rooms.py), up the pipe
         elif name == 'schola':
             ivy(m, name, 0.7, 2.2, 3.6, 140, 5)
         out.append((m, group))

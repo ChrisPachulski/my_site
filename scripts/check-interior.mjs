@@ -65,7 +65,7 @@ for (const { id, room, door, windows } of INTERIORS) {
   const same = JSON.stringify(nums('room').slice(0, 4)) === JSON.stringify([...room.x, ...room.z]) && ['front', 'inner', 'mid', 'w', 'spring'].every((k) => Number(new RegExp("'" + k + "': (-?[\\d.]+)").exec(own)?.[1]) === door[k]) && JSON.stringify(nums('windows')) === JSON.stringify(windows.flat());
   check(id + ': plan.js and rooms.py have the same room', same);
 }
-const names = [...readFileSync(new URL('paints.py', FROM), 'utf8').matchAll(/'([a-z]+)': \(/g)].map((m) => m[1]);
+const names = [...readFileSync(new URL('paints.py', FROM), 'utf8').matchAll(/'([a-z-]+)': \(/g)].map((m) => m[1]);
 check('paints.js and paints.py name the same paints in the same order', JSON.stringify(names) === JSON.stringify(Object.keys(PAINTS)), names.length + ' and ' + Object.keys(PAINTS).length);
 
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: GPU });
@@ -90,13 +90,17 @@ try {
       const { door, room } = plan;
       const side = door.out[0] ? 0 : 1;                                // the axis one goes in along
       const spot = (out, along = door.mid) => { const p = [0, 0]; p[side] = door.front + (door.out[side] < 0 ? -1 : 1) * out; p[1 - side] = along; return p; };
-      const far = spot(plan.near + 1.5);
+      // As far off along the door's own line, or, where another house stands there, wherever that far off the ground is open.
+      const beyond = [spot(plan.near + 1.5), ...[10, 20, 30, 40, 50, 60, 70, 80].flatMap((deg) => [-1, 1].map((s) => spot((plan.near + 1.5) * Math.cos((deg * Math.PI) / 180), door.mid + s * ((plan.near + 1.5) * Math.sin((deg * Math.PI) / 180) + door.w / 2))))];
+      const at_ = await page.evaluate((spots) => Math.max(0, spots.findIndex((p) => window.__village.ground.still(...p) >= 0.4)), beyond);
+      const far = beyond[at_];
       const deep = [(room.x[0] + room.x[1]) / 2, (room.z[0] + room.z[1]) / 2];
 
       // Nothing of it, from further off than near.
       await page.evaluate(PUT, { at: far, look: deep });
       await page.waitForTimeout(1500);
-      const early = asked.filter(of);
+      const beside = INTERIORS.filter((r) => r.id !== plan.id && toDoor(r, ...far) < r.near);      // whose door this stand is near: what they share is then asked for on their account
+      const early = asked.filter(of).filter((u) => !beside.length || u.includes('/' + plan.id));
       const was = await state();
       say('nothing of it is fetched or built ' + (plan.near + 1.5) + ' m from the door', early.length === 0 && was.state === 'far' && was.triangles === 0, early.join(' ') || was.state);
       say('its shut door stops a visitor', await page.evaluate(([x, z]) => window.__village.ground.still(x, z), spot(-1.5)) < 0);
@@ -115,7 +119,7 @@ try {
       if (plan.way) await page.evaluate(PUT, { at: await where(page), look: spot(-3) });
       // From as far along the door's own line as nothing stands in it: the shrine's altar stands before its steps, and one goes round it.
       const clear = await page.evaluate(({ spots, enough }) => { let n = 0; while (n + 1 < spots.length && window.__village.ground.still(...spots[n + 1]) >= enough) n += 1; return n; }, { spots: Array.from({ length: Math.round((plan.near + 1.5) * 4) }, (_, i) => spot(1.5 + i / 4)), enough: 0.4 });
-      if (!plan.way && 1.5 + clear / 4 < plan.near) await page.evaluate(PUT, { at: spot(1.5 + clear / 4 - 0.25), look: deep });
+      if (!plan.way && (at_ || 1.5 + clear / 4 < plan.near)) await page.evaluate(PUT, { at: spot(1.5 + clear / 4 - 0.25), look: deep });
       // Up to the door, and in once it is open. On a loaded machine a visitor is there before the room is, and one who leans on shut leaves at a
       // slant slides along them to the jamb.
       await hold(page, 'KeyW', (p) => into(p) > -7, 25000);
@@ -176,7 +180,7 @@ try {
       say('its walls and what stands in it stop a run', held.length > 8 && !through.length, held.length + ' runs' + (through.length ? ', through: ' + JSON.stringify(through) : ''));
 
       // Everything in it answers.
-      for (const t of plan.things) {
+      for (const t of plan.things.filter((q) => q.kind !== 'library-scroll')) {
         const stand = await page.evaluate((id) => window.__village.stand(id), t.id);
         if (!stand) { say(t.id + ' can be stood before', false); continue; }
         await page.evaluate(({ at: a, look }) => {
@@ -221,6 +225,29 @@ try {
           const text = await page.evaluate(() => document.querySelector('.article-modal-backdrop')?.textContent.slice(0, 4000) ?? '');
           const flat = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
           say(t.id + ' then opens ' + t.post, then.verb === 'read' && opened && flat(text).includes(flat(CATALOG.find((p) => p.slug === t.post).title.split(':')[0])), then.verb + ', ' + (opened ? 'open' : 'nothing opened'));
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(900);
+        }
+      }
+
+      // The library's shelves: every post of the catalogue has its scroll there, which can be stood before, aimed at, says that post's title and opens it.
+      const shelved = plan.things.filter((q) => q.kind === 'library-scroll');
+      if (shelved.length) {
+        const found = await page.evaluate((list) => {
+          const { indoors } = window.__world.inspect().annex.village;
+          return list.filter(({ id, post }) => !window.__village.stand(id) || indoors.verb(id) !== 'read' || indoors.sign(id)?.slug !== post || indoors.press(id) !== post).map((q) => q.id);
+        }, shelved.map(({ id, post }) => ({ id, post })));
+        const lost = CATALOG.filter((p) => !shelved.some((t) => t.post === p.slug)).map((p) => p.slug);
+        say('every post of the catalogue is a scroll on its shelves, under its own title', !found.length && !lost.length && shelved.length === CATALOG.length, shelved.length + ' scrolls, ' + CATALOG.length + ' posts' + (found.length + lost.length ? ', not: ' + [...found, ...lost].slice(0, 5).join(' ') : ''));
+        for (const t of [shelved[0], shelved.at(-1)]) {               // and two of them by the key, from the first cupboard and the last
+          const { at: a, look } = await page.evaluate((id) => window.__village.stand(id), t.id);
+          await page.evaluate(PUT, { at: a, look: [look.x, look.z], y: look.y + 0.45 - (plan.floor ?? 0) });
+          await page.waitForFunction((id) => window.__village.probe().line === id, t.id, { timeout: 8000 }).catch(() => {});
+          await page.keyboard.press('KeyF');
+          const opened = await page.waitForFunction((slug) => window.location.pathname.includes(slug) || !!document.querySelector('.article-modal-backdrop'), t.post, { timeout: 15000 }).then(() => true, () => false);
+          const text = await page.evaluate(() => document.querySelector('.article-modal-backdrop')?.textContent.slice(0, 4000) ?? '');
+          const flat = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+          say(t.id + ' is aimed at, and F opens it', opened && flat(text).includes(flat(CATALOG.find((p) => p.slug === t.post).title.split(':')[0])), opened ? 'open' : 'nothing opened');
           await page.keyboard.press('Escape');
           await page.waitForTimeout(900);
         }

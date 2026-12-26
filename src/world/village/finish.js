@@ -118,15 +118,22 @@ export const SURFACE = `
     vec2 e = min(at - lo, hi - at);
     float n = vlH2(vec2(seed * 91.0 + step(cut.x, at.x), seed * 13.0 + step(cut.y, at.y) * 2.0));
     float worn = vlN2(q.xz * 7.0);
-    float d = min(e.x, e.y) + (worn - 0.60) * 0.014 * mid + 0.009 * (vlN2(q.xz * 23.0) - 0.6) * mid - 0.008 * vlN2(q.xz * 1.3 + 5.0);
+    float gape = 0.017 * vlSq(vlH2(vec2(seed * 57.0 + step(cut.x, at.x), 4.0 + step(cut.y, at.y)))) - 0.004;                          ${'' /* some stones lie close and some have drawn apart */}
+    float d = min(e.x, e.y) - gape * wide + (worn - 0.60) * 0.014 * mid + 0.009 * (vlN2(q.xz * 23.0) - 0.6) * mid - 0.008 * vlN2(q.xz * 1.3 + 5.0);
     float corner = length(max(0.09 * n - e, 0.0)) * step(0.6, fract(n * 7.7));
     d -= corner * 0.7 * mid;
     float joint = 1.0 - smoothstep(0.003, 0.011 + 0.8 * px, d);
+    joint = max(joint, 0.90 * (1.0 - smoothstep(0.0045, 0.0085 + 0.8 * px, min(e.x, e.y))));      ${'' /* and never closes: a joint that wore out halfway along a stone was a stain */}
     float bed = vlN2(q.xz * mix(vec2(1.3, 11.0), vec2(10.0, 1.5), step(0.5, n)) + n * 40.0);
     float stain = vlF2(q.xz * 0.42);
-    k *= 0.58 + 0.60 * n;
+    ${'' /* most stones are of one bed and lie near each other in tone; one in nine is another's */}
+    float odd = step(0.89, fract(n * 23.7)); k *= 0.80 + 0.26 * n + odd * (0.34 * step(0.5, fract(n * 71.0)) - 0.20);
     vlTilt = (vec3(n, 0.5, fract(n * 13.7)) - 0.5) * 0.075;
+    #ifdef VL_DAY
+    k *= mix(vec3(1.09, 0.99, 0.84), vec3(0.94, 0.97, 0.98), vlSq(fract(n * 5.3))) * 1.04;
+    #else
     k *= mix(vec3(1.05, 0.99, 0.89), vec3(0.88, 0.96, 1.05), fract(n * 5.3));
+    #endif
     k *= 1.0 + 0.12 * (bed - 0.5) * wide;
     vec2 lay = n > 0.5 ? u.yx : u; vec2 lx = n > 0.5 ? ux.yx : ux; vec2 ly = n > 0.5 ? uy.yx : uy;                  ${'' /* each stone from its own part of the bed */}
     float grain = vlMap(vlMapB, vec3(0.0, -0.55, 0.85), lay / 1.3 + n * vec2(17.3, 9.1), lx / 1.3, ly / 1.3) + 0.469; vlRise += 0.007 * vlLast;
@@ -135,16 +142,33 @@ export const SURFACE = `
     crack = (1.0 - smoothstep(0.0015, 0.004 + 0.7 * px, crack)) * step(0.74, fract(n * 11.3)) * mid;
     k *= 1.0 - 0.55 * crack;
     k *= mix(vec3(0.66, 0.63, 0.58), vec3(1.07), smoothstep(0.22, 0.66, stain));
+    #ifdef VL_DAY
+    k *= 1.0 - (0.20 + 0.34 * stain) * exp(-max(d, 0.0) * 17.0) * wide;
+    #else
     k *= 1.0 - (0.32 + 0.38 * stain) * exp(-max(d, 0.0) * 15.0) * wide;
+    #endif
     float foot = min(min(abs(q.x) > 27.4 ? 40.0 : 26.9 - abs(q.x), 40.0), q.z > 31.0 ? q.z - 32.3 : 40.0);          ${'' /* dirt gathers against the fronts and the steps */}
     k *= mix(vec3(1.0), vec3(0.62, 0.57, 0.50), 0.75 * (1.0 - smoothstep(0.0, 1.6, foot + 1.1 * (vlN2(q.xz * 1.4) - 0.5))));
-    float polish = 0.0;
+    float polish = 0.0; float wet_ = 0.0;
     if (abs(q.x) < 27.2 && q.z > 32.0 && q.z < 80.0) {
       ${'' /* The piazza: polished where the ways cross it and round the fountain, dust blown against the fronts, and by each trade what it lets fall: */}
       ${'' /* soot and scale at the forge, ash and flour at the oven, wine by the tables, juice and trodden leaves under the stalls. */}
       vec2 c_ = q.xz - vec2(0.0, 55.0); float ways = max(exp(-vlSq(c_.x / 3.4)), max(exp(-vlSq((length(c_) - 7.4) / 2.6)), exp(-vlSq((abs(c_.x) - 20.6) / 1.7))));
       polish = smoothstep(0.30, 0.95, ways * (0.65 + 0.7 * stain)) * smoothstep(0.0, 0.05, d) * (0.6 + 0.4 * n);
       k *= 1.0 + 0.10 * polish; k = mix(k, vec3(1.02, 0.94, 0.80) * (0.66 + 0.5 * worn), 0.55 * smoothstep(1.5, 0.1, foot + 0.9 * (bed - 0.4)) * mix(0.6, 1.0, joint));
+      ${'' /* A cart's two tracks, from the street to the bakery and the forge: ground pale by the tyres, black where they grind the dirt in, and gone where the stone was new. */}
+      float gone_ = smoothstep(0.30, 0.55, vlF2(q.xz * 0.6 + 31.0)); vec2 a_ = q.xz - vec2(19.0, 85.0); vec2 b_ = q.xz - vec2(-15.0, 83.0);
+      float track = min(q.x > -1.0 && q.x < 19.0 ? abs(length(a_) - 18.4) : 9.0, q.x > 19.0 ? 9.0 : q.x < 1.0 && q.x > -15.0 ? abs(length(b_) - 15.6) : 9.0);
+      if (track < 1.6) {
+        float rut = abs(track - 0.71) + 0.05 * (vlN2(q.xz * 1.1) - 0.5);
+        k *= 1.0 + 0.24 * exp(-vlSq(rut / 0.070)) * gone_; k *= 1.0 - (0.52 * exp(-vlSq((rut - 0.13) / 0.065)) + 0.20 * exp(-vlSq(rut / 0.34))) * gone_ * (0.55 + 0.45 * worn);
+        hgt -= 0.006 * exp(-vlSq(rut / 0.06)) * gone_;
+      }
+      ${'' /* Water about the fountain: slopped over its steps, and carried off in pails toward the ovens and the forge. */}
+      float r0_ = length(c_); if (r0_ < 12.0) {
+        float slop = vlF2(q.xz * 0.95 + 3.0) - 0.5; float drip = smoothstep(0.66, 0.74, vlN2(q.xz * 2.3 + 8.0)) * exp(-vlSq((dot(c_, vec2(-0.45, 0.89)) + 0.8 * sin(r0_ * 0.7)) / 0.55)) * step(0.0, c_.x);
+        wet_ = clamp(smoothstep(6.9, 5.9, r0_ + 5.6 * slop) + 0.9 * drip * smoothstep(12.0, 9.0, r0_), 0.0, 1.0) * (1.0 - 0.6 * joint);
+      }
       if (px < 0.10 && abs(q.x) > 11.0) {
         float r_ = 0.9 * (vlN2(q.xz * 1.7 + 50.0) - 0.5) + 0.35 * (worn - 0.5);
         float soot = 1.0 - smoothstep(0.9, 3.0, distance(q.xz, vec2(24.3, 49.4)) + r_); float ash_ = 1.0 - smoothstep(0.7, 2.5, distance(q.xz, vec2(23.4, 67.2)) + r_); float flour = 1.0 - smoothstep(0.4, 1.6, distance(q.xz, vec2(22.4, 69.4)) + r_);
@@ -179,14 +203,20 @@ export const SURFACE = `
     float pocks = smoothstep(0.60, 0.92, 0.6 * vlN2(q.xz * 43.0 + n * 9.0) + 0.4 * vlN2(q.xz * 17.0)) * smoothstep(0.40, 0.75, vlN2(q.xz * 1.7 + n * 21.0)) * mid;      ${'' /* where the bed was soft */}
     k *= 1.0 - 0.55 * pocks;
     k *= 1.0 - 0.30 * smoothstep(0.55, 0.80, vlF2(q.xz * 1.9 + 21.0)) * wide;                                      ${'' /* tread and spill */}
-    k = mix(k, mix(vec3(0.17, 0.16, 0.14), vec3(0.42, 0.39, 0.33), smoothstep(0.35, 0.75, vlN2(q.xz * 2.7))) * (1.0 + 1.6 * vlMap(vlMapB, VL_GROUND, u / 0.6, ux / 0.6, uy / 0.6)), joint * mix(0.30, 0.92, wide));
+    #ifdef VL_DAY
+    const vec3 deep0_ = vec3(0.26, 0.23, 0.185); const vec3 deep1_ = vec3(0.60, 0.54, 0.43);      ${'' /* by day the joints are full of blown sand, and the sun finds most of it */}
+    #else
+    const vec3 deep0_ = vec3(0.17, 0.16, 0.14); const vec3 deep1_ = vec3(0.42, 0.39, 0.33);
+    #endif
+    k = mix(k, mix(deep0_, deep1_, smoothstep(0.35, 0.75, vlN2(q.xz * 2.7))) * (1.0 + 1.6 * vlMap(vlMapB, VL_GROUND, u / 0.6, ux / 0.6, uy / 0.6)), joint * mix(0.30, 0.92, wide));
     float weed = smoothstep(0.52, 0.66, vlF2(q.xz * 0.33 + 60.0)) * smoothstep(0.30, 0.75, 0.55 * vlN2(q.xz * 7.0) + 0.45 * vlN2(q.xz * 31.0 + 5.0)) * (1.0 - smoothstep(0.0, 0.050 + px, d + 0.030 * vlN2(q.xz * 47.0)));                      ${'' /* moss along the joints, where fewer walk */}
     diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * vec3(0.44, 0.50, 0.34), 0.70 * weed); k = mix(k, vec3(0.75 + 0.5 * vlN2(q.xz * 60.0)), 0.75 * weed);
-    hgt = 0.010 * smoothstep(-0.004 - px, 0.03 + 2.0 * px, d) + 0.020 * smoothstep(0.0, 0.14, d) - 0.003 * chip - 0.004 * crack - 0.005 * pocks;
+    hgt += 0.010 * smoothstep(-0.004 - px, 0.03 + 2.0 * px, d) + 0.020 * smoothstep(0.0, 0.14, d) - 0.003 * chip - 0.004 * crack - 0.005 * pocks;
     float trod = smoothstep(0.01, 0.42, vlTrodden(q.xz)); k *= 1.0 - 0.66 * trod;      ${'' /* the dark under whatever stands here, and the line round it */}
     vlGloss = -0.14 * smoothstep(0.4, 0.8, stain) * (1.0 - joint) - 0.34 * polish;
     #ifdef VL_DAY
-    vlMirror = 0.34 * polish * (1.0 - joint); vlRipple = vec3(worn - 0.5, 0.0, bed - 0.5) * 0.06;      ${'' /* looked along, what feet have polished shows the sky */}
+    k *= 1.0 - 0.58 * wet_; vlGloss -= 0.52 * wet_;
+    vlMirror = max(0.34 * polish * (1.0 - joint), 0.80 * wet_); vlRipple = vec3(worn - 0.5, 0.0, bed - 0.5) * 0.06 * (1.0 - 0.8 * wet_);      ${'' /* looked along, what feet have polished shows the sky */}
     #else
     float pool = smoothstep(0.50, 0.63, vlF2(q.xz * 0.27 + 11.0) - 0.045 * n - 0.03 * worn);
     float film = 0.34 + 0.66 * pool;
@@ -389,6 +419,11 @@ export const SURFACE = `
       k = mix(vec3(0.96), mix(vec3(dot(k, vec3(0.333))), k, 0.5), 0.50); k *= 1.0 - 0.34 * (1.0 - smoothstep(0.0015, 0.003 + px, edge)) * wide;
       k *= vec3(0.94, 0.925, 0.90) * (1.0 + 1.1 * (min(grain, 0.47) - 0.30) + 0.4 * (min(lump, 0.47) - 0.30)) * (1.0 + 0.45 * smoothstep(0.47, 0.72, grain));
       k *= mix(1.10, 0.60, deep); hgt = 0.0;
+      ${'' /* No two shafts from one bed, nor two drums of a shaft; the foot is dark with hands and splashes, rain has run from under the capitals, and one or two were set again with paler stone. */}
+      vec2 which_ = vlShaft(q.xz); float shaft_ = vlH2(which_ * 1.7); float drum_ = fract(n * 5.77 + shaft_ * 3.1);
+      k *= mix(vec3(0.84, 0.80, 0.74), vec3(1.13, 1.13, 1.12), shaft_) * mix(0.86, 1.12, drum_) * mix(vec3(1.0), vec3(1.10, 1.0, 0.86), smoothstep(0.55, 0.95, fract(shaft_ * 7.3)));
+      k *= mix(vec3(0.62, 0.58, 0.52), vec3(1.0), smoothstep(0.55, 2.3, q.y + 0.7 * (vlN2(vec2(round_ * 2.2, shaft_ * 40.0)) - 0.5)));
+      k *= 1.0 - 0.40 * smoothstep(0.52, 0.78, vlN2(vec2(round_ * 4.6 + shaft_ * 30.0, q.y * 0.16))) * smoothstep(3.6, 8.2, q.y);
       ${'' /* The model has a flute in four flat strips: its hollow is turned here, so the light goes round in it. */}
       vec2 r_ = normalize(o); vec2 n_ = normalize(r_ - 1.05 * in_ * c * vec2(r_.y, -r_.x));
       vlTilt = vec3(n_.x, wn.y, n_.y) - wn;
@@ -657,7 +692,10 @@ export const SURFACE = `
     float cloud = vlNoise(q * 19.0); float speck = vlNoise(q * 170.0); vec3 v = normalize(cameraPosition - q); float turned = 1.0 - clamp(dot(wn, v), 0.0, 1.0);
     k *= (0.70 + 0.46 * cloud) * (1.0 + 0.22 * (speck - 0.5) * fine) * (0.84 + 0.32 * vVlSeed.x) * mix(vec3(1.06, 0.98, 0.90), vec3(0.95, 1.02, 1.05), fract(vVlSeed.x * 7.7));
     k *= 0.86 + 0.24 * smoothstep(-0.9, 0.6, wn.y); k += 0.22 * turned * turned;
-    vlGloss = -0.14 - 0.24 * cloud; vlThin = 0.25;
+    float most_ = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); float ripe = smoothstep(0.45, 0.72, 1.0 - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)) / max(most_, 1e-3)) * mid;
+    k *= mix(vec3(1.0), mix(vec3(1.18, 0.84, 0.70), vec3(0.88, 1.08, 0.74), smoothstep(0.36, 0.64, vlNoise(q * 9.0 + 31.0 * vVlSeed.x))), 0.75 * ripe) * (1.0 - 0.34 * ripe * fine * smoothstep(0.66, 0.78, vlNoise(q * 260.0 + 9.0)));      ${'' /* fruit: riper to one side, freckled, */}
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.42, 0.56), 0.30 * ripe * smoothstep(0.14, 0.04, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * cloud);      ${'' /* and a dark one with its dust on it */}
+    vlGloss = -0.14 - 0.24 * cloud - 0.10 * ripe; vlThin = 0.25;
   } else if (${is('painted')}) {
     ${'' /* Painted boards: brush marks along the grain, the paint gone from the edges and at the height of a hand, and lifting in flakes that follow the grain. */}
     bool upright = side && (vVlOwn.z <= 0.0 || vlTall(q.y) > 2.0 * min(max(vVlOwn.z, vVlOwn.w), 0.5)); vec2 g2 = upright ? u.yx : u; vec2 gx = upright ? ux.yx : ux; vec2 gy = upright ? uy.yx : uy; vec2 size = vec2(1.25, 0.5);
@@ -667,6 +705,7 @@ export const SURFACE = `
     float flake = 0.62 * vlN2(g2 * vec2(3.4, 21.0) + 5.0) + 0.38 * vlN2(g2 * vec2(13.0, 74.0)); float hands = exp(-vlSq((up - 1.05) / 0.35));
     float gone = flake + 0.34 * edge + 0.07 * hands + 0.10 * smoothstep(0.35, 0.0, up) - 0.30 * g;
     if (vVlOwn.z > 0.0 && max(vVlOwn.z, vVlOwn.w) < 0.16 && vlTall(q.y) < 0.45) gone = min(gone, 0.62 + 0.10 * edge);      ${'' /* a book or a box is kept indoors: rubbed at its edges, and no more */}
+    if ((abs(q.x) > 27.15 && q.z > 36.0 && q.z < 79.0 && up < 4.4) || (up > 6.0 && q.z > 84.0 && q.z < 90.0 && q.x > 11.0)) gone -= 0.17 * (1.0 - edge) * (1.0 - 0.45 * hands);      ${'' /* a shop's panels and a temple's ceiling are out of the weather, and somebody's pride */}
     float bare = smoothstep(0.700, 0.712 + 2.0 * px, gone); float lifted = smoothstep(0.660, 0.700, gone) * (1.0 - bare); float under_ = smoothstep(0.735, 0.712, gone) * bare;
     float brush = vlN2(g2 * vec2(3.0, 420.0)) - 0.5; float weather = vlF2(u * 1.1 + 3.0);
     k *= mix(vec3(0.74, 0.74, 0.76), vec3(1.14, 1.12, 1.08), weather) * (1.0 + 0.14 * brush * fine + 0.35 * g) * (1.0 + 0.22 * lifted * mid);
@@ -840,7 +879,12 @@ export const SURFACE = `
     float way = 1.0 - smoothstep(0.012, 0.030, abs(vlF2(q.xz * 0.031 + 17.0) - 0.5) + 0.016 * (b - 0.5) + 0.006 * (tuss - 0.5));      ${'' /* ways trodden across it */}
     float seen_ = 1.0 - smoothstep(0.10, 0.55, px); float knot = (0.55 * vlN2(q.xz * 1.35 + 21.0) + 0.45 * vlN2(q.xz * 4.1 + 50.0) - 0.5) * seen_ * (under ? 0.0 : 1.0);      ${'' /* clods and clumps a hand to a pace across: they are what still reads at thirty metres */}
     k *= 1.0 + 0.95 * knot - 0.30 * smoothstep(0.09, 0.20, knot);
-    float grass = smoothstep(0.46, 0.58, a + 0.9 * knot + 0.46 * (b - 0.5) + 0.35 * clod + 0.30 * (tuss - 0.5) * wide - 0.25 * path - (under ? 0.0 : 0.30 * way));
+    float tended = under ? 0.0 : smoothstep(8.5, 3.0, length((vec2(abs(q.x), q.z) - vec2(20.0, 28.2)) * vec2(0.80, 1.25)) + 2.6 * (b - 0.5) + 1.2 * (a - 0.5));      ${'' /* the beds round the two olives by the porch are watered: dark earth, and grass that is green in summer */}
+    k *= mix(vec3(1.0), vec3(0.66, 0.60, 0.52), 0.75 * tended);
+    float grass = smoothstep(0.46, 0.58, 0.21 * tended + a + 0.9 * knot + 0.46 * (b - 0.5) + 0.35 * clod + 0.30 * (tuss - 0.5) * wide - 0.25 * path - (under ? 0.0 : 0.30 * way));
+    #ifdef VL_DAY
+    if (under) grass *= 0.30 + 0.50 * smoothstep(0.55, 0.70, a);          ${'' /* between the slabs mostly sand, as in the joints cut in them: green ones and brown ones were two pavings */}
+    #endif
     diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * mix(vec3(0.62, 0.72, 0.55), vec3(1.15, 1.02, 0.80), vlF2(q.xz * 0.7 + 30.0)) * (1.0 + 1.2 * vlMap(vlMapB, VL_BARK, u.yx / 1.1, ux.yx / 1.1, uy.yx / 1.1)), 0.80 * grass);
     k *= mix(vec3(1.0), vec3(1.16, 1.12, 1.04), path * (1.0 - grass));
     bool bed_ = abs(q.x) < 4.7 && q.z >= 80.0 && q.z < 153.0;           ${'' /* what the street's setts are laid in: dark grit, not the yard's sand */}

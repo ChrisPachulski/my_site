@@ -545,6 +545,8 @@ _hung = {}
 def bracket_lantern(m, M, u, y, layer='night', out=0.7, watts=26.0, lit=True):
     """A wrought bracket on a bolted plate, and a lantern hung from it on a hook. Along a front no two together are the same."""
     n = _hung[m.name] = _hung.get(m.name, tkit.h(m.name, 4)) + 1
+    if m.name == 'bakery' and u > 10.0:                                # over the middle of its third arch, which is a door now (interiors/rooms.py): on the pier before it
+        u = 8.50
     k, B = n % 3, np.array(M) @ shift(u, y, 0)
     reach = out - 0.05
 
@@ -737,6 +739,13 @@ def lean(prof, tol):
     return [prof[0], prof[-1]] if off[k] <= tol else lean(prof[:k + 1], tol)[:-1] + lean(prof[k:], tol)
 
 
+def priced(k):
+    """What a tablet says, scratched through its wax: a sum in asses over a line, no two the same."""
+    from polish import jars
+    top, low = (('A IIII', 'S'), ('A XI', 'II'), ('A VI', 'S'), ('A XIII', 'I'))[k]
+    return tkit.merge([jars.written(top).xf(shift(0, 0.056, 0.0084) @ sized(0.092, 0.092, 0.001)), jars.written(low).xf(shift(0.018, 0.024, 0.0084) @ sized(0.024, 0.080, 0.001))])
+
+
 def goods(made={}):
     """{what: (material, its shape at true size, standing on y = 0 or hung from it)}: each modelled once and laid many times."""
     if made:
@@ -793,6 +802,8 @@ def goods(made={}):
         'grain': ('stone-cloth-ochre', geo(flora.rough(lathe([(0.170, 0.330), (0.120, 0.372), (0.050, 0.402), (0, 0.410)], 12), 0.008, 14.0, 2))),
         'scoop': ('stone-wood-worn', geo(join(loft([[(x, 0.0 + 0.032 * k * math.cos(a), 0.034 * k * math.sin(a)) for a in [math.pi * (0.5 + j / 6) for j in range(7)]] + [(x, 0.004 * k, 0.026 * k * (1 - 2 * j / 6)) for j in range(1, 6)] for x, k in ((0.0, 0.6), (0.02, 1.0), (0.11, 0.9))]), tube([(0, -0.012, 0), (-0.10, 0.012, 0)], 0.009, 6)))),
         'ham': ('stone-skin-deep', soft(flora.rough(lathe([(0, -0.52), (0.05, -0.512), (0.096, -0.47), (0.118, -0.39), (0.100, -0.28), (0.052, -0.16), (0.026, -0.10), (0.024, -0.06), (0.032, -0.045), (0, -0.030)], 20), 0.010, 5.0, 5))),
+        'ham-cord': ('stone-rope', geo(join(*[tube([(q * math.sin(TAU * k / 12), y + 0.016 * math.sin(TAU * k / 12), q * math.cos(TAU * k / 12)) for k in range(13)], 0.0055, 3, caps=False) for y, q in ((-0.455, 0.108), (-0.385, 0.124), (-0.300, 0.112), (-0.215, 0.079))],
+                                            *[tube([(s * q, y, 0) for y, q in ((-0.52, 0.012), (-0.47, 0.100), (-0.39, 0.123), (-0.28, 0.105), (-0.16, 0.057), (-0.06, 0.028))], 0.0050, 3, caps=False) for s in (-1, 1)]))),      # tied for the hook, and netted
         'garlic': ('stone-rope', soft(join(*[move(turn(lathe([(0, -0.036), (0.030, -0.012), (0, 0.040)], 6), 'z', 28 * math.sin(k * 2.2)), 0.030 * math.sin(k * 2.2), -0.09 - 0.050 * k, 0.030 * math.cos(k * 2.2)) for k in range(8)], tube([(0, 0, 0), (0.005, -0.25, 0), (0, -0.48, 0)], 0.006, 4)), 85)),
         'sausage': ('stone-cloth-red', soft(tube([(-0.034, -0.010, 0), (-0.018, 0.0, 0.002), (0.018, 0.0, 0.002), (0.034, -0.010, 0)], [0.006, 0.020, 0.020, 0.006], 7), 85)),
         'wheel': ('stone-cheese', soft(lathe([(0.156, 0), (0.170, 0.045), (0.152, 0.090), (0, 0.092)], 16), 60)),
@@ -809,6 +820,7 @@ def goods(made={}):
         'scale': ('stone-bronze', geo(join(tube([(0, 0.0, 0), (0, 0.40, 0)], 0.008, 7), lathe([(0.072, 0), (0.070, 0.010), (0.014, 0.024), (0, 0.040)], 14), tube([(-0.200, 0.375, 0), (-0.10, 0.398, 0), (0, 0.392, 0), (0.10, 0.386, 0), (0.200, 0.355, 0)], [0.004, 0.006, 0.009, 0.006, 0.004], 6), ball(0.014, (0, 0.412, 0), 1), *[tube([(s * 0.200, y, 0), (s * 0.200 + 0.062 * math.sin(a), y - 0.20, 0.062 * math.cos(a))], 0.0016, 3) for s, y in ((-1, 0.373), (1, 0.353)) for a in (0, TAU / 3, 2 * TAU / 3)], *[move(lathe([(0, 0), (0.030, 0.002), (0.066, 0.014), (0.030, 0.007), (0, 0.005)], 12), s * 0.200, y - 0.214, 0) for s, y in ((-1, 0.373), (1, 0.353))]))),
         'tablet': ('stone-timber-dark', geo(join(block(-0.075, 0.075, 0, 0.108, -0.006, 0.006, bevel=0.003)))),
         'wax': ('stone-wax', geo(block(-0.062, 0.062, 0.013, 0.095, 0.002, 0.0072, bevel=0))),
+        **{'price-%d' % k: ('stone-leather', priced(k)) for k in range(4)},
         'cork': ('stone-wood-worn', geo(lathe([(0.012, 0), (0.016, 0.020), (0, 0.021)], 7))),
         'label': ('stone-paper', geo(loft([[(0.0462 * math.sin(a), y, 0.0462 * math.cos(a)) for a in (-0.42, -0.14, 0.14, 0.42)] + [(0.0440 * math.sin(a), y, 0.0440 * math.cos(a)) for a in (0.42, 0.14, -0.14, -0.42)] for y in (0.030, 0.076)]))),
         **{'phial-' + k: ('stone-glass', geo(lathe([(0, 0)] + lean(p, 0.004) + [(0, p[-1][1] - 0.002)], 12))) for k, p in phial.items()},
@@ -915,8 +927,7 @@ class Shop:
 
     def phial(self, k, x, y, z, mat, size=1.0, label=True):
         yaw = 40 * (self.r.random() - 0.5)
-        self.set('phial-' + k, x, y, z, yaw, size, mat, layer='night')
-        self.set('phial-' + k, x, y, z, yaw, size, BY_DAY[mat], layer='day')      # nothing in it shines before dark
+        self.set('phial-' + k, x, y, z, yaw, size, mat)               # by day too: its finish is clear glass with a liquor in it then, and only after dark does that shine
         self.set('cork', x, y + size * (goods()['phial-top'][k] - 0.010), z, yaw, size * (1.5 if k == 'jar' else 1.0))
         if label and k in ('jar', 'still'):
             self.set('label', x, y + (0 if k == 'jar' else -0.012 * size), z, yaw, (size * (1.0 if k == 'jar' else 0.86), size, size * (1.0 if k == 'jar' else 0.86)))
@@ -987,7 +998,13 @@ class Shop:
         self.door()
         w, b = self.w, self.w + 0.3
         u, v, z, long = w / 2 + 0.24, 1.99, -1.02, 0.48 + w / 2                 # the lamp the room is lit by: a bronze dish of three wicks
-        self.add('stone-bronze', move(join(lathe([(0, -0.020), (0.016, -0.018), (0.012, -0.006), (0.050, 0.0), (0.090, 0.034), (0.050, 0.014), (0, 0.012)], 14), *[tube([(0.076 * math.sin(a), 0.020, 0.076 * math.cos(a)), (0.128 * math.sin(a), 0.030, 0.128 * math.cos(a))], [0.022, 0.012], 6) for a in (0.5, 0.5 + TAU / 3, 0.5 + 2 * TAU / 3)], *[tube([(0.084 * math.sin(a), 0.032, 0.084 * math.cos(a)), (0, 0.30, 0)], 0.0028, 3) for a in (1.55, 1.55 + TAU / 3, 1.55 + 2 * TAU / 3)], tube([(0, 0.30, 0), (0, long, 0)], 0.0045, 4)), u, v, z))
+        thirds = [0.5 + TAU * k / 3 for k in range(3)]
+        if self.kind in ('herbs', 'cheese', 'loaves'):                  # three of the rooms have an iron hoop of candle ends for it
+            hoop = tube([(0.122 * math.sin(TAU * k / 16), 0, 0.122 * math.cos(TAU * k / 16)) for k in range(17)], 0.0075, 4, caps=False)
+            self.add('stone-iron', move(join(hoop, *[tube([(0.122 * math.sin(a + 0.4), 0.0, 0.122 * math.cos(a + 0.4)), (0, 0.24, 0)], 0.0035, 3) for a in thirds], *[move(lathe([(0, -0.012), (0.030, -0.004), (0.036, 0.008), (0, 0.004)], 9), 0.122 * math.sin(a), 0, 0.122 * math.cos(a)) for a in thirds], tube([(0, 0.24, 0), (0, long, 0)], 0.0045, 4)), u, v, z))
+            self.add('stone-wax', move(join(*[move(lathe([(0, 0.004), (0.015, 0.004), (0.013, 0.020 + 0.008 * k), (0.010, 0.036), (0, 0.034)], 7), 0.122 * math.sin(a), 0, 0.122 * math.cos(a)) for k, a in enumerate(thirds)]), u, v, z))
+        else:
+            self.add('stone-bronze', move(join(lathe([(0, -0.020), (0.016, -0.018), (0.012, -0.006), (0.050, 0.0), (0.090, 0.034), (0.050, 0.014), (0, 0.012)], 14), *[tube([(0.076 * math.sin(a), 0.020, 0.076 * math.cos(a)), (0.128 * math.sin(a), 0.030, 0.128 * math.cos(a))], [0.022, 0.012], 6) for a in (0.5, 0.5 + TAU / 3, 0.5 + 2 * TAU / 3)], *[tube([(0.084 * math.sin(a), 0.032, 0.084 * math.cos(a)), (0, 0.30, 0)], 0.0028, 3) for a in (1.55, 1.55 + TAU / 3, 1.55 + 2 * TAU / 3)], tube([(0, 0.30, 0), (0, long, 0)], 0.0045, 4)), u, v, z))
         lay(self.m, 'lit-ember', proto('flame', flame), [self.M @ shift(u + 0.122 * math.sin(a), v + 0.036, z + 0.122 * math.cos(a)) for a in (0.5, 0.5 + TAU / 3, 0.5 + 2 * TAU / 3)], self.layer)
         side = self.r.random()
         self.set('stool', w - 0.52 + 0.2 * side, 0.03, -1.62 - 0.2 * side)
@@ -1202,7 +1219,7 @@ def shop_counter(m, M, o, layer='shell', seed=0):
             S.pot('urn', x, 0.03, z, s, g)
     for x, z in {'herbs': ((1.16, -0.36),), 'fruit': (), 'cloth': ((1.60, -0.36),), 'jars': ((1.32, -0.34),)}.get(kind, ((1.12, -0.33),)):      # a price on a wax tablet, stood against something
         base = {'herbs': 0.945, 'cloth': 0.90}.get(kind, top)
-        [S.set(what, x, base, z, 14, 1.0, None, ('x', -16)) for what in ('tablet', 'wax')]
+        [S.set(what, x, base, z, 14, 1.0, None, ('x', -16)) for what in ('tablet', 'wax', 'price-%d' % (len(kind) % 4))]
     S.done()
     return None
 
@@ -1254,6 +1271,8 @@ def shops(m, name):
                     lay(m, made[what][0], made[what][1], [S.M @ place(x, high - drop, z, yaw, size) @ shift((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.006 * (-1) ** j) @ rot('z', math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))) @ sized(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.068, 1, 1) for j, (a, b) in enumerate(zip(P, P[1:]))])
                 else:
                     S.set(what, x, high - drop, z, yaw, size, mat)
+                    if what == 'ham':
+                        S.set('ham-cord', x, high - drop, z, yaw, size)
         if kind == 'cloth':                                             # lengths thrown over the rail, each a different drop, their folds soft
             for k, (x, wide, long, mat) in enumerate(((0.62, 0.30, 0.92, 'stone-cloth-red'), (1.02, 0.36, 1.18, 'stone-cloth-ochre'), (1.46, 0.28, 0.78, 'stone-cloth-teal'), (1.84, 0.34, 1.05, 'stone-cloth-blue'), (2.26, 0.26, 0.66, 'stone-cloth-cream'))):
                 length = proto('length', lambda: sheet(lambda s, t: ((s - 0.5) * (1 - 0.12 * t), 0.012 - (t - 0.12 if t > 0.12 else 0.0) - 0.02 * math.sin(3 * s), 0.027 - 0.06 * (t < 0.12) + (0.020 + 0.016 * t) * math.sin(17 * s + 0.8 * t) * min(1.0, 4 * t)), 18, 3, 0.008))

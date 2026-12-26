@@ -52,7 +52,10 @@ const REST_MS = 34;                                                   // frames 
 const ASK_REACH = 7;
 const CALL_REACH = 30;
 const SHADOW = 2048;                                                  // a side of each district's shadow map
-const FORECOURT = { id: 'town', bounds: { x: [-42, 42], z: [14, 97] }, high: 17, lamps: { x: [-32, 32], z: [14, 84] } };      // what its map covers, and its grid of lamps
+const FORECOURT = { id: 'town', bounds: { x: [-42, 42], z: [14, 97] }, high: 17, lamps: { x: [-32, 32], z: [14, 84] },      // what its map covers, and its grid of lamps
+  // Whose lamps reach it, of its neighbours': the square, the beds beside the porch, and the back walls of the library and the shrine, each lit by the post that stands
+  // behind it. It may show 56 in all and shows 56: the violet lamp of the odeon's stage, which touched the beds' last metre alone, gave its place to the second post.
+  areas: [{ x: [-32, 32], z: [31, 84] }, { x: [-30, 30], z: [14, 31] }, { x: [-24, -9], z: [93.9, 94] }, { x: [11.3, 20.7], z: [95, 95.1] }] };
 const MOON = new Float32Array([-0.62, 0.64, 0.45]);                   // toward it: the south-west, over the west row (the storyboard's)
 // Light outdoors, per register (material.js): sun scales the room's sun (by night it is the moon's own), sky and earth are the fill, room
 // how much of the room's own fill comes out here (its hemisphere light, its environment).
@@ -459,7 +462,7 @@ async function build(ctx, world) {
   await people(home, CAST, scenes['town-' + mode], heaps);
   const roamers = figures.filter((f) => f.lit);
 
-  const indoors = makeInteriors(ctx, { mode, state: world.rooms, ground: world.ground, maps: drawnMaps, leaves: doors, material: home.materials.wall });
+  const indoors = makeInteriors(ctx, { mode, state: world.rooms, ground: world.ground, maps: drawnMaps, leaves: doors });
   indoors.hang(heaps.pile('solid', 'east'), paintOf);
   await stand(home, heaps, pace);
   await shade(ctx, home, stages, pace);
@@ -475,7 +478,7 @@ async function build(ctx, world) {
   group.add(board.mesh);
   const footed = (t) => { const own = { ...t, ...t[mode] }; return { ...own, foot: own.foot ?? height(...own.at) }; };
   const things = THINGS.map(footed);
-  indoors.hung(home.stood, things);
+  indoors.hung(home.stood, things, 'town', home.materials.wall);
 
   // The room's own things, for what the doorway shows of them from outside.
   const room = [];
@@ -523,7 +526,8 @@ async function build(ctx, world) {
       if (!scene) continue;
       lampsOf(scene, d, s.own);
       for (const top of scene.children) {
-        if (/^(part|lay|fig)-/.test(top.name)) continue;
+        if (/^door-/.test(top.name)) doors[top.name] = top;
+        if (/^(part|lay|fig|door)-/.test(top.name)) continue;
         top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
       }
       await slice();
@@ -531,6 +535,7 @@ async function build(ctx, world) {
       await slice();
     }
     if (d.id === 'south') wayLine(ctx, own.pile('solid', 'line'), paint, 'south');
+    indoors.hang(own.pile('solid', 'doors'), paintOf, d.id);           // the shut leaves of its buildings that are walked into
     const shine = s.own.map((l) => ({ ...l }));
     together(s.own);
     for (const [x, z] of d.nodes) light('node', 'node-' + d.id, world3.set(x, height(x, z) + 0.5, z), undefined, s.own);
@@ -551,6 +556,7 @@ async function build(ctx, world) {
     for (const m of until[d.id] ?? []) m.userData.gone = true;
     for (const m of home.stood.children) if (m.userData.lent === d.id) m.material = s.materials[m.userData.sort];
     things.push(...d.things.map(footed));
+    indoors.hung(s.stood, things, d.id, s.materials.wall);
     landed.push(d.id);
     world.wake();                                                     // nothing else may be drawing: the engine sleeps when nobody is there
   }
@@ -774,14 +780,20 @@ function wayLine({ THREE }, pile, paint, part) {
   // Over a stepping stone the line is let into its top: under it, the line stopped at one side and began again at the other.
   // From one level to another it is cast in a double curve: cut square, the line stopped at the edge and went on at the other height, which from the
   // room was a jog to one side and at the street a block's end, bright as glass.
-  const eased = (y0, y1, z0, z1) => {
-    const D = (y1 - y0) / DEEP;
-    add(drawn(Array.from({ length: 13 }, (_, i) => {
+  const cast = (a, b) => {                                            // from a to b, on the level at both ends
+    const D = (b[1] - a[1]) / DEEP;
+    const along = vec([b[0] - a[0], 0, b[2] - a[2]]);
+    const curve = drawn(Array.from({ length: 13 }, (_, i) => {
       const t = i / 12;
       const y = D * t * t * (3 - 2 * t);
       return [[-0.5, y, t - 0.5], [0.5, y, t - 0.5], [0, 1, -D * 6 * t * (1 - t)]];
-    }), Math.min(0, D) - 1), vec([1, 0, 0]), vec([0, 1, 0]), vec([0, 0, z1 - z0]), vec([0, y0, (z0 + z1) / 2]));
+    }), Math.min(0, D) - 1);
+    const [across, middle] = [vec([0, 1, 0]).cross(along).normalize(), vec([(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2])];
+    // Up a kerb it lies on a bed of stone a hand wider than it is: alone, its sides were a black slot.
+    if (Math.abs(D) > 2) pile.add({ geometry: curve }, new THREE.Matrix4().makeBasis(across.clone().multiplyScalar(W * 1.75), vec([0, DEEP, 0]), along.clone()).setPosition(middle.x, middle.y - 0.013, middle.z), paint('stone-travertine'), {});
+    add(curve, across, vec([0, 1, 0]), along, middle);
   };
+  const eased = (y0, y1, z0, z1) => cast([0, y0, z0], [0, y1, z1]);
   const stones = (mine) => TRACE.stones.z.filter(mine).forEach((z) => plate([0, OVER.kerb, z - TRACE.stones.half], [0, OVER.kerb, z + TRACE.stones.half]));
   // Along a branch, from the main line's edge, with a cast corner where it turns, to under its node's rim.
   const branch = (points, y) => points.slice(1).forEach(([bx, bz], i) => {
@@ -836,13 +848,13 @@ function wayLine({ THREE }, pile, paint, part) {
       const s = Math.sign(to);
       const end = Math.abs(to) - SHORT;
       const at = (x, y) => [s * x, y, z];
-      plate(at(H - UNDER[0], camber(H)), at(1.15, camber(1.15)));
-      plate(at(1.15, camber(1.15)), at(kerb, camber(kerb)));
-      plate(at(kerb, OVER.kerb), at(kerb, camber(kerb)), [-s, 0, 0]);
+      const foot = kerb - RISE;
+      plate(at(H - UNDER[0], camber(H)), at(0.75, camber(0.75)));
+      plate(at(0.75, camber(0.75)), at(foot, camber(foot)));
+      cast(at(foot, camber(foot)), at(kerb, OVER.kerb));                // up onto the kerb in the curve it comes up onto the street in
       run(at(kerb, OVER.kerb), at(Math.min(end, walk), OVER.kerb));
       if (end > walk) {
-        plate(at(walk, OVER.kerb), at(walk, GROUND), [s, 0, 0]);
-        plate(at(walk, GROUND), at(end, GROUND));
+        cast(at(walk, OVER.kerb), at(end, GROUND));                      // and down off the footway's end, to under its node's rim
       }
       node(to, end > walk ? GROUND : OVER.kerb, z);
     }

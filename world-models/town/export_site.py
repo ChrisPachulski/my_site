@@ -989,16 +989,31 @@ def write_cast(glb, path, lay, cast=None):
     return glb.write(path), n
 
 
+def hung(glb, leaves, tree):
+    """The leaves of a district's doors (interiors/hollow.py), each group a mesh of its own: the site takes them off the pile to swing them, so nothing
+    of them is laid as a part."""
+    by = {}
+    for p in leaves:
+        by.setdefault((p[1], p[3]), []).append(p)
+    groups = {}
+    for (grp, mat), ps in by.items():
+        groups.setdefault(grp, []).append((mat, *shaded(ps, tree, grp)))
+    for grp, prims in groups.items():
+        glb.mesh(grp, prims)
+
+
 def write_district(which, out, only_layers):
     for fn in ('town_wall', 'aqueduct', 'hills'):
         setattr(civic, fn, at_web(getattr(civic, fn)))
     pieces, lamps, near = gather_district(which)
+    pieces, lamps = hollow.opened(pieces, which), hollow.lamps_left(lamps, which)
     print('PIECES %d' % len(pieces), flush=True)
     solid = [p for p in pieces if p[0] not in ('ground', 'wisps') and p[1] != 'line' and p[3] != 'lit-beam']
     for lay in only_layers:
         tree = tree_of([(p[4], p[5]) for p in solid if p[2] in ('shell', lay)] + near)
         glb = Glb()
-        parts, laid = write_layer(glb, [p for p in pieces if p[2] == lay and p[3] != 'lit-beam'], tree)
+        parts, laid = write_layer(glb, [p for p in pieces if p[2] == lay and p[3] != 'lit-beam' and not p[1].startswith('door-')], tree)
+        hung(glb, [p for p in pieces if p[2] == lay and p[1].startswith('door-')], tree)
         glb.extras['lamps'] = [[p, key, watts, name] for l, p, key, watts, name in lamps if l == lay]
         dressed()
         size, n = write_cast(glb, os.path.join(out, '%s-%s.glb' % (which, lay)), lay, districts.BY_ID[which].cast(lay))

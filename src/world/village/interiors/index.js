@@ -3,8 +3,10 @@
 //
 //   const rooms = makeInteriors(ctx, { mode, state, ground, maps, leaves })   one register's. state outlives it: what has been worked. leaves: the shut
 //                             doors as the town's file has them, { 'door-<id>-0': object }
-//   rooms.hang(pile, paintOf)   the shut leaves, among what stands still: from afar a door costs no draw of its own
-//   rooms.hung(home, things)    once that is built; things: the register's, which a room adds its own to
+//   rooms.hang(pile, paintOf, which)   the shut leaves, among what stands still: from afar a door costs no draw of its own. which: the district whose file has
+//                             just come (plan.js district), or 'town' for the forecourt; a room of a district that never comes stays shut
+//   rooms.hung(home, things, which, material)    once that is built: home, its meshes; material: what its walls are drawn with, lit as that district is;
+//                             things: the register's, which a room adds its own to
 //   rooms.place({ eye, camera })   what a frame draws of them -> { inside: the plan of the one the eye is in, or null; shows: whether any of its openings is in
 //                             the view, so that anything outdoors can be seen; planes: what shows by its door or a window, when nothing is seen but by those (sight.js) }
 //   rooms.update(t, dt, v)      v: the visitor
@@ -30,13 +32,14 @@ const SEEN = 34;                                                      // from fu
 const wideOf = ({ wide }, k) => (wide ? (wide[k] * Math.PI) / 180 : WIDE);
 const NONE = Array.from({ length: 8 }, () => [0, 0]);                  // a chunk's levels when none of it is drawn (sight.js)
 
-export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material }) {
+const inOf = ({ district = 'town' }) => district;
+
+export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
   const { THREE } = ctx;
   let gone = false;
-  let stood = null;
   let things = null;
   const signs = new Map();
-  const all = INTERIORS.map((plan) => ({ plan, state: (state[plan.id] ??= { open: 0 }), it: null, job: null, leaves: [], shut: [], was: 'far' }));
+  const all = INTERIORS.map((plan) => ({ plan, state: (state[plan.id] ??= { open: 0 }), it: null, job: null, home: null, material: null, leaves: [], shut: [], was: 'far' }));      // home: what its building stands among, once that is there
 
   // Its leaves on their own, once it is about to open: each turns about the inner corner of its jamb.
   async function free(r, paintOf) {
@@ -48,7 +51,7 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
       top.traverse((o) => { if (o.isMesh) { const p = paintOf(o); b.add(o, o.matrixWorld, o.userData.paint === 'stone-bronze' ? { ...p, finish: iron.finish } : p); } });
       const mesh = await b.build();
       if (!mesh) continue;
-      mesh.material = material;
+      mesh.material = r.material;
       mesh.name = 'door-' + r.plan.id + '-' + k;
       Object.assign(mesh.userData, { group: 'town', sort: 'wall', soft: false, lent: null });
       for (const c of mesh.userData.chunks) c.sides = null;              // which sides face away goes by how it stood shut
@@ -87,9 +90,9 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
       lot.add(it.group, ...r.leaves.map((l) => l.mesh));
       await ctx.prime?.(lot);
       if (gone) return it.dispose();
-      for (const { mesh } of r.leaves) stood.add(mesh);
+      for (const { mesh } of r.leaves) r.home.add(mesh);
       for (const c of r.shut) c.levels = NONE;
-      stood.parent.add(it.group);
+      r.home.parent.add(it.group);
       things.push(...r.plan.things.map((t) => ({ ...t, foot: floorOf(r.plan), room: r.plan.id })));
       r.ready = true;
       swing(r);
@@ -138,13 +141,13 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
   const heres = (x, z) => all.find((r) => within(r.plan, x, z, 0.6))?.plan ?? null;
 
   return {
-    hang(pile, paintOf) {
+    hang(pile, paintOf, which = 'town') {
       paint = paintOf;
-      for (const r of all) for (const k of [0, 1]) leaves['door-' + r.plan.id + '-' + k]?.traverse((o) => { if (o.isMesh) pile.add(o, o.matrixWorld, paintOf(o), { kind: KIND.away, who: (r.who ??= { door: r.plan.id }) }); });
+      for (const r of all) if (inOf(r.plan) === which) for (const k of [0, 1]) leaves['door-' + r.plan.id + '-' + k]?.traverse((o) => { if (o.isMesh) pile.add(o, o.matrixWorld, paintOf(o), { kind: KIND.away, who: (r.who ??= { door: r.plan.id }) }); });
     },
-    hung(home, list) {
-      stood = home;
+    hung(home, list, which, material) {
       things = list;
+      for (const r of all) if (inOf(r.plan) === which) Object.assign(r, { home, material });
       for (const m of home.children) for (const c of m.userData.chunks ?? []) {
         const r = c.who?.door && all.find((q) => q.plan.id === c.who.door);
         if (!r) continue;
@@ -171,7 +174,7 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
         const inside = within(r.plan, v.x, v.z, 0.6);
         const far = inside ? 0 : toDoor(r.plan, v.x, v.z);
         r.far = far;
-        if (far < r.plan.near && !r.job && !(performance.now() - (r.failed ?? -1e9) < 4000)) begin(r);
+        if (far < r.plan.near && r.home && !r.job && !(performance.now() - (r.failed ?? -1e9) < 4000)) begin(r);
         if (!r.ready) continue;
         const want = inside || far < (r.state.open > 0 ? CLOSE : r.plan.door.open) ? 1 : 0;
         if (want !== r.state.open) {
@@ -200,7 +203,7 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves, material
     },
     has: (id) => !!own(id),
     here: heres,
-    ready: ({ x, z }) => Promise.all(all.filter((r) => within(r.plan, x, z, 0.6)).map(begin)),
+    ready: ({ x, z }) => Promise.all(all.filter((r) => r.home && within(r.plan, x, z, 0.6)).map(begin)),
     probe: () => Object.fromEntries(all.map((r) => [r.plan.id, { state: r.ready ? (r.state.open >= 1 ? 'open' : r.state.open > 0 ? 'opening' : 'shut') : r.job ? 'coming' : 'far', open: r.state.open, far: r.far ?? null, triangles: r.it?.triangles ?? 0, shown: !!r.it?.group.visible }])),
     dispose() {
       gone = true;

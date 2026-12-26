@@ -1,6 +1,6 @@
 # The insides
 
-A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine and the counting house; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
+A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, and the gate house at the south gate; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
 What an inside costs a visitor who never goes near its door is nothing: its code and its one file are asked for when they come within 14 m of it.
 
 ## How it goes together
@@ -8,18 +8,18 @@ What an inside costs a visitor who never goes near its door is nothing: its code
 | File | What it is |
 |---|---|
 | `rooms.py` | A room as the building round it needs to know it: its inner walls, its door, the windows that show from inside |
-| `hollow.py` | Opens the building up while the town is built: takes out what filled the room, cuts the way in, hangs two leaves (`door-<id>-0` and `-1` in `town-shell.glb`) |
+| `hollow.py` | Opens the building up while the town is built: takes out what filled the room, cuts the way in, hangs its leaves (`door-<id>-0` and `-1`, in `town-shell.glb` or in the district's own three files) |
 | `room.py` | The kit an inside is made with: `add()` a piece, set the lights, `write()`. It leaves out every face that no eye on the floor reaches, and bakes the light with Cycles |
 | `paints.py` | The paints by number, and what light each gives back in the bake. `src/world/village/interiors/paints.js` has the same names in the same order, and what they look like |
 | `things.py` | Shapes more than one room uses, and `fitted(room, day, walls)`: a chair, a book, a candle, a chest, a sconce, bottles, cards, made into yours |
 | `shapes.py` | Shapes more than one room is made of: flat pieces with holes, vessels, lamps, gears, a head of the townspeople's or the folk's as one skin |
 | `faces.py` | Faces cut as one closed solid (`sculpt.py`): people's masks, the folk's portraits, two reliefs on a round ground. `cut()` gives a skin the triangles it asks for; the town's own figures get a third of theirs (`sculpt.LEVEL`) |
-| `<id>.py` | The room itself. `smithy.py` is the one to copy from for a room open to its roof, `tavern.py` for one under a ceiling |
+| `<id>.py` | The room itself. `smithy.py` is the one to copy from for a room open to its roof, `tavern.py` for one under a ceiling, `domus.py` for one in a district |
 | `pack.py` | The bake to `public/world/village/interiors/<id>-<day or night>.room`, gzipped |
 | `src/world/village/interiors/plan.js` | The same room for the walk: door, walls, what stands in it, what can be asked |
-| `.../interiors/index.js` | The gate: who is near which door, the leaves, what is fetched when, what is drawn. Nothing in it is about one room but its list |
+| `.../interiors/index.js` | The gate: who is near which door, the leaves, what is fetched when, what is drawn. Nothing in it is about one room but its list. It holds a room back until the building it is in stands, which for a district's is when that district has come |
 | `.../interiors/inside.js`, `look.js`, `air.js` | Fetched with the room: the reader, the one material, and flames, sparks, steam and light in dust |
-| `.../interiors/<id>.js` | The room's light (`LOOK`) and what its things do (`make`). `smithy.js`, `shrine.js`, `counting-house.js` |
+| `.../interiors/<id>.js` | The room's light (`LOOK`) and what its things do (`make`). `smithy.js`, `shrine.js`, `counting-house.js`, `library.js`, `gatehouse.js` |
 | `.../interiors/pictures.js` | What a room may have painted, laid or glazed: a mosaic floor, a fresco, cards, glazed ware, lit glass. Shader code that is only in the rooms whose `LOOK` asks for it (`pictures`) |
 | `.../interiors/many.js` | For what a room draws and does not fetch: one shape many times over (the shrine's 167 leaves, the engine's 720 beads), the flames of small lamps (`wicks()`, from the room's spot `flames`), and writing laid on a flat piece |
 
@@ -37,9 +37,11 @@ worked out as one moves. So a room is about a dozen draw calls, and with no open
    A door with a lintel is `square`, with `spring` its height. `leaves: 'own'` hangs the doors the building's model has already (the shrine's bronze ones). A room whose floor is over the ground outside
    gives it as `floor`, in `plan.js` too, and every other height in both, in the room's script and in its `.js` is over that floor. `cut`: how far the room's own niches reach into the building's walls.
    `blind`: a dark sheet over the front, where a porch open to its rafters would show the room's vault over the wall.
-   It cannot cut a door into a wall that has no opening, and it only reaches the forecourt's houses: a district's go through `export_site.py write_district()`, which has yet to call `hollow.opened()`.
-   A piece that is laid three times in the town is written as one shared part, and a shared part does not swing: that is why each door pull is forged a little wider or narrower (`leaf()`).
-3. **`node scripts/build-village-models.mjs shell day night`** (5 to 15 minutes). `hollow.py` stops the build if something it does not know stands across the way in. Look at the front by both registers with the door shut:
+   `district` names the district a building is in (`south`, `east`, `west`), in `plan.js` too; without it the building is the forecourt's.
+   `leaves: 'module:function'` hangs doors of the building's own making, which may differ by register: see "In a district" below.
+   It cannot cut a door into a wall that has no opening.
+   A piece of the forecourt that is laid three times is written as one shared part, and a shared part does not swing: that is why each door pull is forged a little wider or narrower (`leaf()`). A district's leaves are written by themselves (`export_site.py hung()`) and have no such trap.
+3. **`node scripts/build-village-models.mjs shell day night`** (5 to 15 minutes), or for a district its name: `... south`. `hollow.py` stops the build if something it does not know stands across the way in. Look at the front by both registers with the door shut:
    it should be the front it was, with a door in it.
 4. **`plan.js`.** The same numbers, and `solids` and `things`. Give every thing something of its own to do; one of them opens what the owner has written (`post`). With the solids alone the room can be walked: do that
    before modelling, with boxes. `verb` is one word for working a thing, as the HUD says it. A front may look any way; `wide` stops a leaf that would swing into a wall, and `way` is how the check
@@ -51,9 +53,38 @@ worked out as one moves. So a room is about a dozen draw calls, and with no open
 7. **`<id>.js`.** `LOOK` by register (tints, gains, where the sources are; `fire` with no width where there is no hearth) and `make()` with `verb` ('work' or 'read'), `says`, `press` and `update`; add it to `ROOMS` in `inside.js`. What has been done to a thing is kept in `state`, which outlives a register switch.
    `LOOK` may also say what the plaster does: `bare` and `whole` (less of it fallen, and none over the dado), `rim` (how wide its broken edge is), `lines` (painted panels), `leaf` (how strongly the door's leaves are lit).
    Light is kept at a model's corners, so a big flat face needs rings or `dice`, or a lamp's shade crosses it as a black wedge; one half hidden behind something needs it too, or its hidden triangle is left out and shows as a hole.
+   A face nobody's eye reaches is left out, and from close up that shows on small round things standing in one another (a dog in its bed, a cushion in its ring) as black slivers: `room.add(..., soft=True)` keeps whatever stands next to a face that is seen. A cupboard one looks up into needs a ceiling and a small lamp turned up at it.
    A new surface is a KIND in `paints.js` and a branch in `look.js`, or in `pictures.js` if few rooms have it. A `.room` file carries its paints' names, so the list may grow without a new bake. For a face or a figure take `statuary` or `wax`: the stones' grain hides a carving's forms.
    Words, figures and glass are the site's to draw (`many.js`): they cost no bytes and stay sharp, and a figure is worked out there, not typed.
+   So are many small things of one kind. The library's 900 rolls and books are one triangle each in its file, in a mesh of their own (`library.py dot()`): where it is, which way it looks, how large, and the light baked there. `library.js built()` makes each of them in full, in the
+   room's own material. What the site makes this way is not in the 60,000, but it is drawn: `check-interior.mjs` holds a view to 120,000. A room may also bring its own `pictures` (a KIND's branch as text in its `LOOK`), so that no other room makes that code.
 8. **`node scripts/build-interior.mjs <id>`** for the real bake (four minutes or more a register), then the check.
+
+## In a district
+
+What a room behind a district's door needs over one on the forecourt. The domus is the one to read: `rooms.py` and `plan.js` under `domus`, `polish/south/houses.py domus_door()`, and `git log` for what each took.
+
+1. **`district` in both lists.** That is all the machinery asks. The door is cut as the district is exported, its leaves are in the district's files, and the gate asks for the room only when the visitor is near *and* the building stands. If the district never comes, the door never opens and nothing is fetched.
+2. **The leaves.** By default the forecourt's plank pair. If the front has a door of its own that must stay the same, split its maker in two: what swings, and what stays in the wall. `domus_door()` returns `[(k, layer, material, Geo, M)]`:
+   `k` 0 or 1 for the leaf at the lower or the upper jamb, None for what stays put; `layer` `day`, `night` or `shell`; `M` from the front's own frame (x along the wall from the door's middle, y up, z out). One leaf may fill the whole way (the round door has only `k` 1). 3,500 triangles a register, counted as they are built.
+   The makers of the front then leave the old door out, or it stands behind the new one: `door()` answers None for it.
+3. **What stands across the way.** `hollow.py` lets a plinth, a kerb (`WAY_IN` in `../polish/walls.py`) and weeds go, and stops the build for anything else by name. Move that thing in the district's own files.
+4. **One solid by register.** Where day and night hang different leaves, an open leaf stops a body in only one of them: `only: 'day'` or `only: 'night'` on that entry of `solids`.
+5. **A street is narrow.** `near` 14 covers the whole width of one, so a visitor who walks past fetches the room; that is meant, as it is on the forecourt. The check looks for its far stand along the door's line and, if a house is there, up and down the street.
+6. **The thrifty exporters.** `polish/<district>/__init__.py` may merge what stands into one mesh and write some without normals. Leaves do not go through it. Nothing else of yours should need to know.
+7. **Look at the shut front in both registers against the district's last pictures**, then `node scripts/build-village-models.mjs --check`: a cut front costs the district a few kB, and its limit is shared.
+
+**In a day.** The domus took an afternoon with the machinery made in the same hours. The order that worked: lists and a cut front first; `<id>.py` whole, in one go, from a plan on paper with every place in metres; `--quick`; then `<id>.js` whole; then look, and cut triangles before finishing anything, since a first model comes out at twice the budget.
+Count them by the line that spends them, not by the function. What was cheap to lose: bevels under 6 mm, rings on what stands above the eye, sides of anything thinner than a finger, the far side of what stands against a wall.
+What a fresh pair of eyes found first in it, so look there before you ask anybody: words a rail or a lid stood across; the shade of a small thing smeared over the big one it touches (light the small one a hand's breadth away with `lit_at`, it is only baked there); a leaf or a cloth that dips into what it lies on; one ornament stamped in every panel; anything that is lit where it lies and dark where it is shown (`lit_at` again).
+Let the shader paint what is flat (a wall, a floor, a rug): the domus's garden, floor and rug are a few kB of code and a few hundred triangles, and are what one sees first. Put such a branch in the room's own `.js` (`LOOK.pictures`, as `domus.js` does) so no other room carries it.
+Writing on a thing: `paper()` for what is said once; for what changes, `rig.redraw()` on the same sheet. Neither adds itself to the room: `group.add()` it. `THREE` here holds only what `src/world/rig.js` lists; a room that throws is asked for again every few seconds, and the reason is a warning in the console.
+
+**Behind a shop's arch.** What the east tenement met that the domus had not. The shops either side have rooms of their own (`../polish/insides.py`), drawn 2.65 m deep; a room's rectangle that reaches one takes it out of the street's view, so between two of them a room is as wide as is left (4.2 m there) and goes back instead.
+The shop that had the arch is left out by its own district (`shop_counter()` in `polish/south/houses.py`): with the floor at 0.14 its counter's foot is under the room, and `hollow.py` stops at it. So do a drift of earth at the jamb and a sign's bracket over the keystone. In a narrow room the leaves stand open slantwise to the side walls: `wide: [122, 122]`, and a `from`/`to` solid each.
+Only the paints in `pack.py` FINE keep a place of their own on a piece (a sheet's lines, a spray's needles). A new paint is not in it: the tenement draws both as kinds `card` and `back`, whose branches it sets before those of `pictures.js`.
+`lit_at` moves the piece for the bake, so it shades what it is moved before: the back of a case lit from 0.4 m out left every roll in it black. A board that runs on behind shelves takes its light from corners no lamp reaches: line each hole by itself.
+A picture that turns over is lit on one side only: turn it half way, change what is on it, and bring it back. What is said once goes on one sheet (`tenement.js posted()`): eighteen texts were eighteen draw calls, and the check allows 40.
 
 ## The budget
 
@@ -64,5 +95,18 @@ for corners that look nearly the same way, and paints that take their pattern fr
 ## The check
 
 `node scripts/check-interior.mjs --url http://localhost:PORT/` against a dev server. By keys it walks in from the piazza and out again, floods the floor, runs at the walls, works every thing, opens the post, and fails if a byte of the inside is asked
-for from further than `near`. A thing's post is known by its title. A new room needs nothing added to it but, if it stands by something outside that can be asked, a line like the smithy's for its forge.
+for from further than `near`. A thing's post is known by its title. A room in a district is walked the same way, once its district has come. A new room needs nothing added to it but, if it stands by something outside that can be asked, a line like the smithy's for its forge.
 `node scripts/measure-interior.mjs --id <id>` walks in as on a first visit, times every frame, and says how long after the first request the door begins to open.
+
+## What the gate house added
+
+- **A street's own door, hung.** Its leaves are the street's, split from their frame by where they stand (`polish/south/houses.py gate_house_parted()`): what is inside the opening swings, the rest is laid as at the other doors. The dark sheet behind them goes. Nails and pulls are made again in fewer faces, since a pair of leaves has 3,500.
+  A door with a sill gives the room its floor: 0.4 here, and every height of the door in `rooms.py` is over that.
+- **A neighbour's back room.** The toll's arch in the same front had a dark room behind it that reached 0.24 m into this one, and its lid hung over the floor. It is narrower on that side now (`polish/south/houses.py dark_room()`).
+- **A room's name and its house's.** `hollow.py` looks for a piece named as the room is, to hang the sill with, if no plinth was parted: the frame's model is called `gatehouse`.
+- **`state.open` is the door's** (`index.js`). A room that keeps something open calls it something else.
+- **Glass one sees through** is not in `look.js`: the bell in the corner is a small material of the room's own, drawn by `gatehouse.js`. So are the 194 lamps, in the room's own material: a KIND that is told by one uniform how far a front has gone, and by each lamp's tone when it is reached.
+- **What stands on a big stone face is baked off it** (`lit_at`): the loopholes, the plate over the gate. Light is kept a corner at a time, so a small thing against a large block turns the whole block sooty.
+- **An edge drawn by a noise** (where plaster has come down) is as wide on the screen as `fwidth` says, not as a number does: a fixed width is a pale halo where the noise is slow.
+- **Shade under furniture** is finer than the light map keeps: the floor's own surface darkens at the desk's legs and under the bench, whose places are written there by hand. Move either in `gatehouse.py` and move it there too.
+- **Figures** are in `gatehousefolk.py` (a boar, a clockwork beetle, a hound, a helmet with its cloak), each a function that gives (paint, shape) pairs about its own middle.

@@ -85,7 +85,7 @@ export const PROPS = [
   { id: 'loaves', at: [22.8, 69.2], half: [0.6, 0.95] },
   { id: 'bench', at: [-7.5, 55], half: [0.25, 0.92] },
   { id: 'bench', at: [7.5, 55], half: [0.25, 0.92] },
-  ...[[-22, 36.5], [22, 36.5], [-22, 75.4], [22.5, 77.4]].map((at) => ({ id: 'brazier', at, r: 0.36 })),      // the third stood in a column of the library's porch: it is out in front of the porch's step
+  ...[[-22, 36.5], [22, 36.5], [-22, 75.4], [22.6, 79.0]].map((at) => ({ id: 'brazier', at, r: 0.36 })),      // the third stood in a column of the library's porch: it is out in front of the porch's step
   ...[[-25.6, 69.2], [-25.6, 63.03], [-25.6, 56.86], [-25.6, 50.69], [-25.6, 44.52], [-25.6, 38.35], [25.8, 65], [-25.4, 79]].map((at) => ({ id: 'amphora', at, r: 0.5 })),
   ...[[-13, 80], [-19, 80], [26, 39.5], [26, 53], [-26, 39]].map((at) => ({ id: 'pot', at, r: 0.4 })),
   // The library's porch and the shrine's: columns, a rack, the altar, the cheeks of the steps, and the podium's edges, 1.7 m up.
@@ -172,7 +172,6 @@ export const THINGS = [
   { id: 'hoard', at: [24.2, 55.05], half: [0.65, 0.7], y: [0, 1.2], night: { y: [0, 1.6], sign: { top: 1.65 } } },                // a drake sleeps on it after hours
   { id: 'oven', at: [24.6, 66.6], half: [1.4, 1.5], y: [0, 2.4] },
   { id: 'loaves', at: [22.8, 69.2], half: [0.6, 0.95], y: [0.5, 1.1] },
-  { id: 'library', at: [-16, 80.6], half: [1.4, 0.3], y: [0.3, 3.4], foot: GROUND, reach: 10 },
   { id: 'scrolls', at: [-22.4, 80.4], half: [0.85, 0.3], y: [0.3, 2.5], foot: GROUND, reach: 9 },
   { id: 'lectern-1', kind: 'lectern', at: [-7.6, 79.55], half: [0.4, 0.4], y: [0.3, 1.7], foot: GROUND, reach: 8 },
   { id: 'lectern-2', kind: 'lectern', at: [-24.4, 79.55], half: [0.4, 0.4], y: [0.3, 1.7], foot: GROUND, reach: 8 },

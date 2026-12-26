@@ -1,6 +1,6 @@
 # The town's buildings and their insides
 
-A plan for whoever builds the next room (`README.md` beside this is how). The smithy, the tavern, the assay room, the shrine and the counting house stand; everything else here is a list.
+A plan for whoever builds the next room (`README.md` beside this is how). The smithy, the tavern, the assay room, the shrine, the counting house, the library, the bakery, the domus, the east tenement and the gate house stand; everything else here is a list. "What each still needs" near the end says which of them are now a day's work.
 What it serves, in the owner's words: "Every building needs to be explorable as well". A room is there to be fun to walk into and to lead to something
 he wrote or built. By day the town is Roman (Office hours), at night it belongs to dragons and animal folk (After hours).
 
@@ -17,7 +17,7 @@ Where the numbers come from: `layout.py` (HOUSES), `places.py`, `civic.py`, `dis
   and stage) cannot be entered until the walk knows two floors.
 - **A house is solid in three places.** Its box in `PLACES` or its district's `solids` stops the visitor, its box in `HIDES` or `hides` hides what is behind it and
   has "no door in it", and `dark_room()` fills each arch 2.6 m deep. All three need opening for each door. `hollow.py` cuts
-  the model from what `rooms.py` says of the room and hangs two leaves; it is written for the forecourt's arches, so the other districts and the square doors need it widened.
+  the model from what `rooms.py` says of the room and hangs the leaves, on the forecourt and in the districts, in arches and in square doors; the solids and the `hides` of a district are opened from `plan.js` alone.
 - **Shop arches have a counter across them.** `shop_counter()` leaves 0.9 m at the right-hand side. The bay that becomes a door gives its counter up.
 - **Bytes and lamps.** The districts are near their limits, so a room is a file of its own, fetched as the visitor comes near. At most 56 lamps show in a
   district, its neighbours' within reach included.
@@ -36,8 +36,8 @@ The ids differ between files: `schola` in `layout.py` is `library` in `plan.js`,
 | Tavern, in `row-west` | [-32.6, 56.2], 37 x 12, east; six bays | two leaves in the arch | bay 4, z 46.95, 3.0 wide | 7.6 x 7.5, stands | `grandline`, `every-card-owned` |
 | Assay room, in `row-west` | the same house, south end | two leaves in the arch | bay 0, z 71.62, 3.0 wide | 6.7 x 7, stands | `research-loop`, `autonomous-research-loop` |
 | Counting house `counting` | [32.6, 58.4], 13.2 x 12, west | two leaves in the arch between two barred windows | the arch, z 58.4, 3.2 wide | 7.3 x 7, stands | `mortgage-ops`, `math-correctness-first-mortgage-ops` |
-| Bakery `bakery` | [32.6, 72.2], 13.6 x 12, west | two shop arches, a shut door between | the south arch, z 76.73, 3.0 wide | 7.8 x 7 | no project; `improve-while-i-sleep` |
-| Library `schola` | [-16, 87.6], 21.2 x 14, north | a walkable porch, then one arch | that arch, x -16, 2.4 wide | 12 x 9, 7 high | `x-bookmarks`, `unprovable-competence` |
+| Bakery `bakery` | [32.6, 72.2], 13.6 x 12, west | two leaves in the south arch; a shut door and a shop's arch beside it | the south arch, z 76.73, 3.0 wide | 7.8 x 7, a vault 4.85 high, stands | no project; `improve-while-i-sleep` |
+| Library `schola` | [-16, 87.6], 21.2 x 14, north | two leaves in the arch behind its porch | two leaves in that arch, x -16, 2.4 wide, 0.36 up | 12 x 9.5, 6.4 high, stands | every post; `unprovable-competence`, `the-canon-was-the-scaffolding` |
 | Shrine `shrine` (`places.py`) | room at [16, 92.35], 9.44 x 6.6, north | steps, porch, bronze doors | the bronze doors, 2.2 wide, 1.7 up | 7.4 x 5, 6.7 high, stands | `family-tree`, `not-found-beats-a-guess` |
 
 **Smithy.** Light: the hearth. From the door: the fire under its hood, the anvil before it. To do: work the bellows (after hours, wake the drake that blows the fire); strike the iron;
@@ -67,21 +67,24 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 - Night: the raccoon's god in the niche, a maned bear's face for the mouth, a small dragon asleep on the strongbox.
 - What stood in the way: the banker, his table, his strongbox and his client moved 4.7 m north, all by one number (`mensa` in `layout.py`) and their entries in `plan.js`.
 
-**Bakery.** Takes the oven's post inside. `loaves` outside opens the handbook's post and may stay; the handbook's own room is the domus.
+**Bakery.** Stands (`bakery.py`, `bakery.js`). Its hatch, once opened, opens the post. Takes the oven's post inside. `loaves` outside opens the handbook's post and may stay; the handbook's own room is the domus.
 - Light: the mouth of the great oven. From the door: the oven, and a long peel laid across its lip.
 - To do: take the note from its nail, and it burns as the next one is written (each window of the loop reads its baton and deletes it); knock on a loaf at the test bench, and a dull one
-  goes to the pig bin; watch the wood measure, and when it runs low the fire banks itself.
+  goes to the pig bin; watch the wood measure, and when it runs low the fire banks itself. As built: the bench has four lamps, the post's four proofs; the measure's dial idles at 85 of the five hours and at 90 of
+  the seven days; the mill grinds what the scanners say, and a slate says what was found there. Where the dial's hands stand below those marks is a picture, not a record.
+- What stood in the way: a brazier (1.6 m south now), a climber on the front (over the drainpipe now), and after hours a lantern on its bracket (on the pier now).
 - One rule to show: the hatch to the street stays shut until the visitor opens it. The loop never touches main.
 - Night: the busy half, mice at the troughs and a salamander in the fire. By day the bakers sleep on the flour sacks and the night's bread cools.
 - In the way: little. A brazier at [22.5, 77.4], 4 m out. The arch at z 67.67 has the outside oven across it and the middle door is only 1.5 wide, so neither.
 
-**Library.** Two posts belong here as one story: `the-canon-was-the-scaffolding` is the shelves, `unprovable-competence` the paper they were bought for.
-- Light: a tall window at the back. From the door: a reading desk on a step, one long scroll running off both ends of it.
-- To do: pull the measuring rod along the scroll, and only the part that reached the reader lights up, the rest stays blank; push the ladder along eight bays, one an age, and
-  each names itself and its number of works; pull an empty peg, and its tag says which work could not be fetched.
-- Night: moths and an owl reader, scrolls glowing at the ends, a dragon asleep along the top shelf.
-- In the way: the porch's floor is 0.36 up, so the room's is too. The `library` thing fills the doorway [-16, 80.6] and has to move to the desk. Lecterns, pots and the scroll rack are clear
-  of the arch. At night a solid tower stands at the porch's east end; it is the night's alone, so nothing goes in it.
+**Library.** Stands (`library.py`, `library.js`). The largest, and where a visitor finds anything the owner has written: every post of `src/lib/catalog.js` is a scroll on a shelf, with its title on the plate under it.
+- Light: a tall window over the niche, and a lamp before each cupboard; at night a wheel of eighteen flames over the table. From the door: the long table with one scroll running off both its ends, and past it the goddess.
+- The lower tier is eight cupboards, a subject each. Which post is where is `SHELVED` in `plan.js`: by its slug, or else by a word of its `cats`, so a new post finds a place by itself. A cupboard has fifteen places; the check fails if a post has none.
+- To do: look at a scroll and it slides out, F opens it; turn the drum by the door, and the next subject's scrolls come forward and its lamp burns up; move the peg on the tablet of years, and that year's come forward all over the room; draw a lot from
+  the urn, and one of them all is picked; slide the rod along the paper, and only what the reader got through lights up (`unprovable-competence`); ring, and an owl goes to the next of the gallery's eight bays, one for each age of the canon, and says how many works it has; pull the tag on
+  the one empty place of the case, which says which work no search has found (`the-canon-was-the-scaffolding`). The eight ages and their numbers, and the work that was not found, are the post's own.
+- Night: bound books for the rolls, an owl for the goddess, a young dragon for the owl that flies.
+- The gallery is looked up at, not climbed: the ladder that leans on it stops a visitor. The `library` thing that filled the doorway is gone, since the room opens its post. At night a solid tower stands at the porch's east end; it is the night's alone, so nothing goes in it.
 
 **Shrine.** Stands (`shrine.py`, `shrine.js`). The first with a raised floor, a door that is no arch, and a door to the north.
 - Light: a round eye in the back wall over the tree, the open door, and the flame; at night the flame, lamps, and the moon in the same eye, which falls on the map. From the door: a tree in bronze in a blue niche, a leaf of glass for each of the 167.
@@ -94,19 +97,20 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 
 | Building | Where, size, faces | Way in today | The door | Room | Leads to |
 |---|---|---|---|---|---|
-| Domus `domus` | [-12.3, 110.5], 17 x 16, east | plain door by day, a round one at night; a shop arch at each end | the middle one, z 110.5, 2.0 wide | 8 x 8 | `raines-handbook`, `one-link-to-run-the-house` |
+| Domus `domus` | [-12.3, 110.5], 17 x 16, east | plain door by day, a round one at night; a shop arch at each end | the middle one, z 110.5, 2.0 wide | 7.6 x 8.2, stands | `raines-handbook`, `one-link-to-run-the-house` |
 | West tenement `insula-w` | [-11.3, 128.5], 15 x 14, east | three shop arches, a shut door | the door, z 126.63, 1.5 wide | 4.5 x 6.5 | no project; `four-terminals-four-sounds` |
-| East tenement `insula-e` | [11.3, 108.4], 15 x 14, west | a shut door, three shop arches | bay 2, z 110.28, 2.65 wide | 7.3 x 6.5 | `evergreen`, `docs-said-yes-code-said-no` |
-| Gate house `house-se` | [9.8, 144.6], 11 x 11, west | a shut door; a 1.25 arch behind the toll | the door, z 141.85, 1.5 wide | 5.6 x 6 | no project; `the-gate-wins` |
+| East tenement `insula-e` | [11.3, 108.4], 15 x 14, west | a shut door, two leaves in the third arch, a shop arch either side of it | bay 2, z 110.28, 2.65 wide | 4.2 x 7.6 deep, stands | `evergreen`, `docs-said-yes-code-said-no` |
+| Gate house `house-se` | [9.8, 144.6], 11 x 11, west | two leaves in the door; a 1.25 arch behind the toll | the door, z 141.85, 1.5 wide, 0.4 up | 5.7 x 5.8, stands | no project; `the-gate-wins` |
 | Post, the dovecote `dovecote` (`places.py`) | [-9.6, 143], 6.2 square, 9.6 high, east | an arch with a counter right across it | that arch, z 143, 2.6 wide | 5.2 x 5.2, the full height | `herdr-world`, `every-workspace-is-a-spaceship` |
 | Gate's east tower `gate` (`civic.py`) | [6.2, 152], 7.2 x 8, door to the passage | a shut door, z 150.8, 1.2 wide | the same, widened to 1.4 if the jamb allows | 5 x 5 | no project; `my-computers-talk-behind-my-back` |
 | Gate's west tower `gate` (`civic.py`) | [-6.2, 152], the same, mirrored | the same | the same | 5 x 5 | `emerald-exchange`, `half-a-rejection-is-a-month` |
 
-**Domus.** The way line has a node at this very door. The mother outside keeps her own post.
-- Light: a light well over the kitchen table by day, the hearth at night. From the door: the table, and over it a great wheel of the day with a pointer.
-- To do: turn the wheel to see what happens now and what comes next (it follows the visitor's own clock); lift the lid of a word jar, and the thing the toddler means pops up; open the red box by the
-  door with one hand, and it says "Breathe" before its three steps. Three dog beds by the hearth.
-- Night: a burrow, round windows, roots along the beams, the same wheel with moons. By day plaster and a painted garden.
+**Domus.** Stands (`domus.py`, `domus.js`). The first in a district, and the first whose doors differ: a pair by day, one round leaf at night. The way line has a node at this very door. The mother outside keeps her own post.
+- Light: a light well over the kitchen table by day, a lantern on its chain at night, the hearth in both. From the door: the table with the handbook on it, and behind it a great wheel of the day under a pointing hand.
+- To do: turn the wheel, and a board says what happens now and what comes next (it starts from the visitor's own clock, and knows a weekend); lift the next of seven lids among thirty-three jars, and the thing the toddler means comes up with its card,
+  the last one only ever spelled; open the red box, and it says "Breathe" and waits a breath before its three steps; lift the pot's lid, and the slate has chosen dinner; turn a leaf of the handbook, and it opens the post.
+- Night: a burrow, roots along the beams, the painted garden dark with its fruit alight, a dragon in the third dog bed. By day a garden painted all round and a floor of pounded tile.
+- Every word, hour and dish is the public demo's.
 - In the way: the mother at [-3.45, 111.75] stands at the door's southern edge and leaves 1.9 m of it. Better past the laurel, at z 112.7. The laurels and the cradle are clear. Words and steps from the public demo only.
 
 **West tenement.** Four doors on a stair hall, and nobody can tell them apart: that is the post.
@@ -115,19 +119,23 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 - Night: a different beast behind each door, seen as an eye at the hatch.
 - In the way: a basket 1.5 m off. The arches either side stay shops and set the room's width. The bells must swing and light, as there is no sound.
 
-**East tenement.** A copy house, where a description is held against the thing it describes.
-- Light: the street's daylight through bay 3, kept as a shop window; at night a lamp with a green shade. From the door: a desk with a small machine on the left and its page on the right.
-- To do: move a part of the machine, and the line that is no longer true lifts off the page; drop in a charge with no proof pinned to it, and it falls through to the bin; turn over the tags on the judge's
-  tray, see "-old" and "-new" on them, and the perfect-score lamp goes out. The last leads on to `the-answer-key-was-in-the-id`, the project's second post.
-- Night: a heron with ink on her bill, a clipped evergreen in the corner hung with lights.
-- In the way: crates cover the arch's northern 0.4 m; move them 0.5 m north. By day awning poles in the road. The crier stands before the shut door.
+**East tenement.** Stands (`tenement.py`, `tenement.js`), as the copy house: a page is held against the thing it describes. The first behind a shop's arch in a district.
+- It is narrow and goes deep, not 7.3 wide as planned: the shops either side of its arch have had rooms of their own since that plan, 2.65 m deep and seen from the street, and `hollow.py` takes out whatever is in a room's rectangle.
+- Light: a tall window on a light court at its end, by day the sun through it, after hours the moon; a wheel of eight lamps, or two shades of green glass, over the desk. From the door: a small brass machine with its page beside it, and behind them an evergreen in the window.
+- To do: change a part of the machine (its flag's name, where its file is, what it returns), and the line of the page that is no longer true comes off it on a red thread to the part that proves it; the fourth line stays true and is left alone; after three, mend the page.
+  Bring a charge along the rail: with a line of code to cite it is filed, without one it drops through a trap into the basket. Send a claim up a ladder of four rungs, the cheapest first; the first that catches stops it, and one claim passes all four in silence.
+  Turn over the judge's tags, each ending in "-old" or "-new", and the two lit scores go out (opens `the-answer-key-was-in-the-id`). Pull the scanner's lever, and 679 lines of engine sink into the cabinet; what is left is one page, and the engine's outline on the board where the paint kept its colour (opens `docs-said-yes-code-said-no`).
+- Every number, flag and verdict is the two posts' and the project's. The scores are 0.89 and 0.95, the ones the leak made invalid; the perfect 1.00 was dropped for another reason.
+- Night: a heron reads the page over its top, books for the rolls, lights in the fir.
+- What stood in the way: the fruiterer's crates moved 0.5 m north; the cheesemonger who had this arch is gone, and his sign with him.
 
-**Gate house.** Its shut door is north of the toll, so the queue does not block it.
-- Light: a barred window by day, a brazier at night. From the door: a small gate in a frame, with a windlass that keeps trying to lift it.
-- To do: let the windlass try, and the pawl drops every time; lay the four proofs in their tray (the tests, the sceptic, nothing spare, before and after), and a bolt draws for each; draw the last bolt,
-  which answers to the visitor's hand and to nothing else.
-- Night: a boar on the bench, the windlass worked by a clockwork beetle.
-- In the way: the toll chest 1.1 m south. The forge outside the smithy opens this post too; let this be its room and give the smithy's inside to recask.
+**Gate house.** Stands (`gatehouse.py`, `gatehouse.js`). The plan's four proofs in a tray (the tests, the sceptic, nothing spare, before and after) are the autoloop post's, not this one's, so the room is made from what `the-gate-wins` itself tells.
+- Light: a brazier in the corner; by day the sun through a grating in the vault, after hours a wheel of candles and lamps. From the door: a small gate between two towers, a road and a tree of gold behind its grille, and beside it the engine, a star of eight arms on a shaft.
+- To do: lift the source half out of a past commit, and a hundred and ninety-four lamps stay green (a hollow gate), or go red one after another (one that works); let the loop try, and the catch drops every time, on its own account too; draw the bolt, which has a hand on it
+  and does not come before the tests have been seen to go red; turn six knobs whose rods all stop at one bar; raise the blind with the stale summary on it, read what is held behind it, and answer; open the contract, which opens the post.
+- Floor: bricks on edge, ear by ear, and before the gate a panel of small stones, stars of eight points, worn through where people stand. Walls: cut stone over a painted foot, a key pattern under the cornice, plaster fallen from the vault's brick.
+- Night: a boar asleep on the bench, the engine worked by a clockwork beetle; by day the watchman's helmet and cloak, and a hound by the fire. In the corner, both, a loop that has been dead three days under glass, its needle still kicked.
+- Nothing had to move: the toll's chest ends 0.34 m south of the door's south jamb.
 
 **Post.** A tall shaft of nests and one bird that wants something.
 - Light: daylight from the cap; at night the violet lantern in the spire. From the door: a column of nest holes going up out of sight, one white dove with a lamp over her.
@@ -204,6 +212,18 @@ tavern into this yard would be worth a day once the tavern stands.
 - The fountain, carts, braziers and benches. The town wall itself, but for the walk on top.
 - **The Workshop** is the room the visitor came from.
 
+## What each still needs
+
+| | Buildings | What is between them and a room |
+|---|---|---|
+| A day each | west tenement | Nothing new. An arch or a square door in a house `hollow.py` can cut already; the west tenement also needs `district: 'south'`, and a thing or two moved from before its door (each entry's "in the way") |
+| A day and a half | library (the forecourt) | A floor 0.36 up behind a porch, as the shrine has; the `library` thing moves from the doorway to the desk |
+| A day and a half | gate's two towers | They are `civic.py`'s, not houses of `layout.py`: the shell behind the door is solid and has to be cut in their own maker first. One room, two dresses |
+| Two days | post | `rooms.py` takes a room of any height, but `hollow.py` clears one storey and the dovecote is solid above it: a tall shaft has to be cut and its nests hung inside. The counter across the arch and the `letters` thing move in |
+| Two days or more | odeon | A new building first: its house stands nowhere yet, so its front, its box in `places` and what it hides are all to make. Then a day's room with `district: 'east'` |
+| A day, and not sure of it | fold's shed; castellum | The shed is turned 15 degrees and every front here looks along an axis: `hollow.py`'s frame would have to turn, or the shed. The castellum has no opening, and nothing cuts a door into a bare wall |
+| Not yet | the four wall towers | A room under a walk needs a walk that knows two floors (`ground.js` gives each spot one height) |
+
 ## The order to build them in
 
 Nearest the way out of the Workshop and strongest link first. "Way" is the shortest walk from the porch steps to the door, by `ground.js`; the counting house's runs past the things that stood before its arch until they were moved 4.7 m north.
@@ -214,14 +234,14 @@ Nearest the way out of the Workshop and strongest link first. "Way" is the short
 | 1 | Tavern | 30 m | stands; on the line's first branch, a game anybody can play, the project's own table outside |
 | 2 | Shrine | 57 m | stands; it settled a raised floor, a door with a lintel and one that looks north |
 | 3 | Counting house | 37 m | stands; what stood before its arch moved 4.7 m north |
-| 4 | Library | 48 m | the line leads to it; the biggest room, so wait until three are proven |
-| 5 | Domus | 80 m | first on the street, a node at its door, a live demo behind it |
+| 4 | Library | 48 m | stands; the line leads to it, and it leads to every post |
+| 5 | Domus | 80 m | stands; first on the street, and it settled how a district's building is walked into |
 | 6 | Odeon | 48 m | the strongest link of all (the app is on the App Store) but the only one that needs a new building |
 | 7 | Post | 115 m | a node at its door; the tall shaft is a new shape, and the prize at the end of the street |
-| 8 | East tenement | 82 m | Evergreen; fills the street between domus and post |
+| 8 | East tenement | 82 m | stands; Evergreen; fills the street between domus and post |
 | 9 | Assay room | 46 m | stands; the tenth and last project, the same shell as the tavern |
-| 10 | Bakery | 50 m | close and easy, but a post without a project page |
-| 11 | Gate house | 112 m | the best fit of building and post at the gate |
+| 10 | Bakery | 50 m | stands; a post without a project page |
+| 11 | Gate house | 112 m | stands; the best fit of building and post at the gate |
 | 12 | Gate's east tower | 120 m | next door; its shell serves the west tower too |
 | 13 | Gate's west tower | 121 m | the same shell, a second dress |
 | 14 | West tenement | 97 m | small, and better once there is sound |

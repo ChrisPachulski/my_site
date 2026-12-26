@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, bakeryfloor: 50, bakerywall: 51, bakeryvault: 52, bakerycrust: 53, bakerylava: 54, bakeryflour: 55, bakerysack: 56, bakerytile: 57, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67, gatehouseWall: 70, gatehouseFloor: 71, gatehouseVault: 72, gatehouseVista: 73, gatehouseLamp: 74, gatehousePane: 75, gatehouseShade: 76, gatehouseCloth: 77 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -70,4 +70,77 @@ export const PAINTS = {
   statuary: ['#cdbfa8', '#8d84a2', 0.50, 'carved'],                   // a portrait's marble: close-grained, rubbed smooth
   imago: ['#dcc9a2', '#a8957c', 0.62, 'carved'],                     // an old mask's wax, gone pale and dull
   deal: ['#8a6038', '#70503a', 0.74, 'joinery'],                     // a work table's: scrubbed, and never waxed
+  // The library's (library.js draws them): a floor of large squares and rounds, the shelves of the gallery with what stands on them, the painted ground of its ceiling.
+  libraryfloor: ['#c4b69e', '#94899c', 0.30, 'libraryfloor'],
+  librarystack: ['#4a3020', '#3a2a2a', 0.7, 'librarystack'],
+  librarylid: ['#7a1f18', '#1d2358', 0.7, 'librarylid'],
+  libraryroll: ['#d6bf8e', '#c0a888', 0.8, 'libraryroll'],                // a roll's end and side, and a bound book's back, for the shelves within reach
+  librarybook: ['#ffffff', '#ffffff', 0.46, 'librarybook'],
+  librarygiallo: ['#c8923f', '#b28d60', 0.22, 'librarygiallo'],              // its columns: the shrine's yellow marble, veined right through
+  librarywall: ['#d0c2ae', '#ab9da8', 0.30, 'librarywall'],                 // its walls: purple-veined marble in slabs
+  libraryband: ['#6a1f18', '#571a22', 0.85, 'plain'],                      // the band the subjects are written on, and a cushion
+  libraryniche: ['#24634a', '#5e1c24', 0.25, 'librarygiallo'],              // behind the statue: green porphyry, after hours red
+  // The domus's: a garden painted on its walls, its floor, a braided rug, the skies on its wheel of the day (domus.js has their kinds), and what is in the house.
+  'domus-garden': ['#a9c3b4', '#23474c', 0.82, 'domusGarden'],
+  'domus-floor': ['#a4583f', '#6a4a36', 0.46, 'domusFloor'],
+  'domus-rug': ['#c9a878', '#a98f86', 0.95, 'domusRug'],
+  'domus-day': ['#e0cf9f', '#d6c4a4', 0.55, 'domusDay'],
+  'domus-green': ['#3f6a3c', '#2f6440', 0.42, 'wood'],
+  'domus-red': ['#b3261c', '#b02a2a', 0.34, 'plain'],
+  'domus-cream': ['#e6d8b8', '#cdbda6', 0.60, 'plain'],
+  'domus-blue': ['#2f5f9a', '#2f4f9c', 0.55, 'plain'],
+  'domus-coat': ['#7c4420', '#6a4230', 0.70, 'plain'],
+  'domus-crust': ['#b9783a', '#a56a3a', 0.85, 'plain'],
+  'domus-foil': ['#8fc0e0', '#7ab4e6', 0.22, 'plain', { metal: 0.45 }],
+  'domus-puff': ['#e8953a', '#e88a34', 0.80, 'plain'],
+  'domus-sky': ['#a9cce6', '#222a66', 1, 'domusSky'],
+  'domus-wool': ['#e4d9bd', '#a79fc4', 0.95, 'weave'],
+  'domus-moss': ['#5f7a45', '#3d6a50', 0.95, 'weave'],
+  'domus-jar': ['#ffffff', '#ffffff', 0.12, 'domusJar', { lit: 0.62 }],
+  'domus-glass': ['#ffffff', '#ffffff', 0.06, 'domusJar', { lit: 0.62 }],
+  'domus-lantern': ['#ffffff', '#ffffff', 0.24, 'domusJar', { lit: 0.62 }],
+  'domus-copper': ['#c06a40', '#c8703f', 0.46, 'polished', { metal: 0.45 }],      // cooked with every day: it shows the fire, not the room
+  // The copy house's: its painted walls, a floor of small bricks laid in ears of corn, the light court behind its window, a fir's shade, a heron's feathers (tenement.js has their kinds).
+  tenementwall: ['#e6d9ba', '#1d3a35', 0.78, 'tenementwall'],
+  tenementfloor: ['#c08a5a', '#6a4632', 0.42, 'tenementfloor'],
+  tenementsky: ['#bfd8ea', '#1c2560', 1, 'tenementsky'],
+  tenementfir: ['#3f6f3c', '#2a5f4a', 0.6, 'tenementfir'],
+  tenementplume: ['#8d97a2', '#8a93b4', 0.62, 'tenementplume'],
+  tenementgreen: ['#27543c', '#1f4a40', 0.34, 'tenementpaint'],                 // painted cupboards and boards
+  tenementred: ['#a52a1e', '#7c2029', 0.30, 'tenementpaint'],
+  tenementenamel: ['#eee4cc', '#dccdb0', 0.20, 'plain'],
+  tenementblue: ['#2a5590', '#2f56a8', 0.24, 'plain'],
+  tenementamber: ['#d98a2a', '#e09438', 0.14, 'plain', { lit: 0.10 }],
+  tenementbrass: ['#c79a4c', '#c8964e', 0.34, 'polished', { metal: 0.80 }],   // handled every day: it shows the lamp, not the room
+  tenementpear: ['#a06a3a', '#80503a', 0.38, 'tenementwood'],                // three woods more, so that not all of it came out of one tree
+  tenementmahogany: ['#532619', '#4a2224', 0.26, 'tenementwood'],
+  tenementebony: ['#4e382b', '#33272b', 0.24, 'tenementwood'],
+  tenementcrumple: ['#e6dabb', '#ece0c8', 0.9, 'tenementcrumple'],           // a sheet rolled up between two hands
+  // The gate house's: its ashlar over a painted foot, its floor of bricks on edge, the brick of its vault, the road behind the small gate, the lamps of the tests, a lit glass (gatehouse.js has their kinds).
+  'gatehouse-wall': ['#c4ad86', '#8a7f92', 0.80, 'gatehouseWall'],
+  'gatehouse-floor': ['#a9674a', '#74504a', 0.56, 'gatehouseFloor'],
+  'gatehouse-vault': ['#a8674a', '#7c4f4c', 0.88, 'gatehouseVault'],
+  'gatehouse-vista': ['#ffffff', '#ffffff', 1, 'gatehouseVista'],
+  'gatehouse-lamp': ['#ffffff', '#ffffff', 0.10, 'gatehouseLamp'],
+  'gatehouse-pane': ['#ffffff', '#ffffff', 0.30, 'gatehousePane'],
+  'gatehouse-shade': ['#d9a04a', '#1f9a58', 0.10, 'gatehouseShade'],
+  'gatehouse-wool': ['#4c6b3a', '#35603c', 0.97, 'gatehouseCloth'],
+  'gatehouse-linen': ['#b9a684', '#74655a', 0.97, 'gatehouseCloth'],
+  'gatehouse-walnut': ['#573119', '#4a2c20', 0.46, 'joinery'],
+  'gatehouse-coat': ['#a86a34', '#8a5a34', 0.72, 'gatehouseCloth'],
+  // The bakery's (bakery.js draws them): its floor of bricks on edge, its painted wall and its vault, bread, the mill's lava, flour and dough, sacking, the oven's bricks.
+  'bakery-floor': ['#9c6748', '#6f4a4c', 0.62, 'bakeryfloor'],
+  'bakery-wall': ['#d9c6a0', '#4a4f78', 0.86, 'bakerywall'],
+  'bakery-vault': ['#b98c68', '#6f5a6c', 0.92, 'bakeryvault'],
+  'bakery-crust': ['#b06a2c', '#a8662f', 0.62, 'bakerycrust'],
+  'bakery-lava': ['#4d4a48', '#45434e', 0.74, 'bakerylava'],
+  'bakery-flour': ['#e9dfca', '#cfc4cc', 0.96, 'bakeryflour'],
+  'bakery-dough': ['#dcc79c', '#c6ae98', 0.58, 'bakeryflour'],
+  'bakery-sack': ['#b89a68', '#8f7a68', 0.95, 'bakerysack'],
+  'bakery-linen': ['#cfc3a8', '#8f8aa8', 0.95, 'weave'],
+  'bakery-brick': ['#a96a48', '#7f4a44', 0.86, 'bakerytile'],
+  'bakery-one': ['#a15c3c', '#7c443c', 0.88, 'bakerytile'],              // a brick that is a piece of its own
+  'bakery-skin': ['#a8693f', '#8a5a48', 0.60, 'plain'],
+  'bakery-fur': ['#8d7355', '#7d6c66', 0.80, 'plain'],
+  'bakery-salamander': ['#ff7a24', '#ff6a1c', 0.40, 'plain', { lit: 0.85 }],
 };
