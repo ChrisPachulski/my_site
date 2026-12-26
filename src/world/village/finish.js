@@ -691,7 +691,10 @@ export const SURFACE = `
     float cloud = vlNoise(q * 19.0); float speck = vlNoise(q * 170.0); vec3 v = normalize(cameraPosition - q); float turned = 1.0 - clamp(dot(wn, v), 0.0, 1.0);
     k *= (0.70 + 0.46 * cloud) * (1.0 + 0.22 * (speck - 0.5) * fine) * (0.84 + 0.32 * vVlSeed.x) * mix(vec3(1.06, 0.98, 0.90), vec3(0.95, 1.02, 1.05), fract(vVlSeed.x * 7.7));
     k *= 0.86 + 0.24 * smoothstep(-0.9, 0.6, wn.y); k += 0.22 * turned * turned;
-    vlGloss = -0.14 - 0.24 * cloud; vlThin = 0.25;
+    float most_ = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); float ripe = smoothstep(0.45, 0.72, 1.0 - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)) / max(most_, 1e-3)) * mid;
+    k *= mix(vec3(1.0), mix(vec3(1.18, 0.84, 0.70), vec3(0.88, 1.08, 0.74), smoothstep(0.36, 0.64, vlNoise(q * 9.0 + 31.0 * vVlSeed.x))), 0.75 * ripe) * (1.0 - 0.34 * ripe * fine * smoothstep(0.66, 0.78, vlNoise(q * 260.0 + 9.0)));      ${'' /* fruit: riper to one side, freckled, */}
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.42, 0.56), 0.30 * ripe * smoothstep(0.14, 0.04, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * cloud);      ${'' /* and a dark one with its dust on it */}
+    vlGloss = -0.14 - 0.24 * cloud - 0.10 * ripe; vlThin = 0.25;
   } else if (${is('painted')}) {
     ${'' /* Painted boards: brush marks along the grain, the paint gone from the edges and at the height of a hand, and lifting in flakes that follow the grain. */}
     bool upright = side && (vVlOwn.z <= 0.0 || vlTall(q.y) > 2.0 * min(max(vVlOwn.z, vVlOwn.w), 0.5)); vec2 g2 = upright ? u.yx : u; vec2 gx = upright ? ux.yx : ux; vec2 gy = upright ? uy.yx : uy; vec2 size = vec2(1.25, 0.5);
