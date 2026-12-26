@@ -13,6 +13,8 @@
 #   cut      how far the room's own niches and vault reach into the building's walls: what of those looks into the room is left out so far
 #   blind    a dark sheet over the front wall (from, to, y0, y1, along it from the door's middle), where a porch open to its rafters would show the room's vault
 #   district the district it is in (districts/), when it is not the forecourt's: its door is cut when that district's files are built
+#   loft     where a room goes on up over its walls into a roof or a spire, a register each (what is over a wall is dressed by the register):
+#            [(height, half its width there), ...] from the wall's head up, square about the room's middle. top is then the wall's head
 #   windows  what of the building's own windows shows from inside: (from, to, y0, y1) in the front, from and to along it as mid is
 ROOMS = {
     'smithy': {
@@ -66,6 +68,13 @@ ROOMS = {
     'bakery': {
         'room': (27.12, 34.9, 71.5, 78.46), 'top': 5.6,
         'door': {'faces': 'west', 'front': 26.6, 'inner': 27.1, 'mid': 76.7333, 'w': 3.0, 'spring': 2.15},
+        'windows': [],
+    },
+    'post': {
+        'district': 'south',
+        'room': (-12.18, -7.02, 140.42, 145.58), 'top': 9.9,
+        'loft': {'day': [(9.9, 2.58), (10.4, 2.58), (11.75, 0.5)], 'night': [(9.9, 2.58), (10.0, 2.58), (12.1, 1.72), (15.2, 0.74), (16.15, 0.7)]},
+        'door': {'faces': 'east', 'front': -6.5, 'inner': -7.0, 'mid': 143.0, 'w': 2.6, 'spring': 1.7},
         'windows': [],
     },
 }

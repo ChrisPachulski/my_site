@@ -9,7 +9,7 @@ import { south } from '../../src/world/village/districts/south.js';
 
 const BODY = 0.305;                                                  // walk.js CLEAR
 const WRITING = [
-  'r-twitter-automation', 'google-analytics-gmail-python', 'automating-microsoft-365-without-azure', 'mtgban-newspaper-updater', 'product-level-analysis-with-r',
+  'r-twitter-automation', 'automating-microsoft-365-without-azure', 'mtgban-newspaper-updater', 'product-level-analysis-with-r',
   'trading-card-market-analytics-r', 'r-for-client-revenue-analytics', 'revenue-optimization-with-r', 'advertising-analytics-with-r', 'social-advertising-automation-python-sql',
   'r-vs-python-lazy-evaluation', 'baby-hospital-tour-r-docker', 'rtb-win-rate-analysis',
 ];

@@ -83,7 +83,6 @@ export const south = {
     { id: 'news-board', at: [5.55, 122.4], half: [0.2, 1.7], y: [0.75, 2.3] },
     { id: 'notices', at: [5.58, 133.9], half: [0.2, 1.9], y: [0.6, 2.3] },
     { id: 'drapery', at: [-3.95, 134.1], half: [0.35, 1.6], y: [0.6, 2.4], sign: { top: 1.6 } },
-    { id: 'letters', at: [-6.9, 143], half: [0.6, 1.15], y: [0.9, 2.6] },
   ],
   posts: {
     crier: 'social-advertising-automation-python-sql',                  // his whole trade is telling the street
@@ -98,7 +97,6 @@ export const south = {
     'news-board': 'mtgban-newspaper-updater',                           // the day's news, painted over each morning
     notices: 'advertising-analytics-with-r',                            // two advertisements side by side
     drapery: 'product-level-analysis-with-r',                           // every length with its own tag
-    letters: 'google-analytics-gmail-python',                           // the letters the post brings
   },
   lamps: { 'south-backs': 4, 'garden-crooks': 0.5 },                 // two posts on black grass; what hangs a metre from an urn and two walls
 };

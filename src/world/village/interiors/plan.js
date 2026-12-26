@@ -355,6 +355,34 @@ export const INTERIORS = [
       { id: 'bakery-hatch', at: [27.3, 72.4], half: [0.2, 0.55], y: [0.95, 2.0], reach: 4.5, off: 1.5, sign: { top: 2.66 }, verb: 'open', work: { day: 'Open the hatch to the street: nobody else may', night: 'Open the hatch to the street: nobody else may' }, post: 'improve-while-i-sleep' },
     ],
   },
+  {
+    // The dovecote at the end of the street: a shaft as high as the building, looked up into and not climbed. Its walls go on up into the roof by day, into the spire after hours.
+    id: 'post', name: 'The post', project: 'herdr-world', near: NEAR, district: 'south',
+    door: { front: -6.5, inner: -7.0, mid: 143, w: 2.6, h: 3.0, spring: 1.7, out: [1, 0], open: 10, wide: [158, 158] },
+    room: { x: [-12.18, -7.02], z: [140.42, 145.58], top: 16.2 },
+    box: { x: [-12.7, -6.5], z: [139.9, 146.1] },
+    windows: [],
+    solids: [
+      { id: 'leaf-north', from: [-7.13, 141.6], to: [-7.52, 140.56], r: 0.07 },
+      { id: 'leaf-south', from: [-7.13, 144.4], to: [-7.52, 145.44], r: 0.07 },
+      { id: 'desk', at: [-11.89, 143], half: [0.29, 0.95] },
+      { id: 'bell', at: [-12.04, 141.76], half: [0.14, 0.12] },
+      { id: 'orrery', at: [-11.52, 141.06], r: 0.42 },
+      { id: 'perches', at: [-9.4, 140.58], half: [1.36, 0.16] },
+      { id: 'counter', at: [-10.1, 145.31], half: [1.45, 0.27] },
+      { id: 'cage', at: [-11.86, 145.16], half: [0.3, 0.4] },
+    ],
+    things: [
+      { id: 'post-bell', at: [-11.98, 141.76], half: [0.14, 0.14], y: [1.2, 2.2], reach: 4.5, off: 1.3, sign: { top: 2.3 }, verb: 'ring', work: { day: 'Ring: who needs me?', night: 'Ring: who needs me?' } },
+      { id: 'post-yes', at: [-11.72, 143.58], half: [0.12, 0.23], y: [0.98, 1.3], reach: 4, off: 1.2, sign: { top: 1.42 }, verb: 'pick', work: { day: 'Pick: Yes', night: 'Pick: Yes' } },
+      { id: 'post-always', at: [-11.72, 143.0], half: [0.12, 0.23], y: [0.98, 1.3], reach: 4, off: 1.2, sign: { top: 1.42 }, verb: 'pick', work: { day: 'Pick: Yes, and don\'t ask again', night: 'Pick: Yes, and don\'t ask again' } },
+      { id: 'post-no', at: [-11.72, 142.42], half: [0.12, 0.23], y: [0.98, 1.3], reach: 4, off: 1.2, sign: { top: 1.42 }, verb: 'pick', work: { day: 'Pick: No', night: 'Pick: No' } },
+      { id: 'post-bays', at: [-9.4, 140.6], half: [1.3, 0.14], y: [0.95, 2.2], reach: 4.5, off: 1.6, sign: { top: 2.72 }, verb: 'ask', work: { day: 'Ask all five how they are', night: 'Ask all five how they are' } },
+      { id: 'post-orrery', at: [-11.52, 141.06], half: [0.36, 0.36], y: [0.85, 1.75], reach: 4.5, off: 1.4, sign: { top: 1.9 }, verb: 'fly', work: { day: 'Take the space into orbit', night: 'Take the space into orbit' }, post: 'every-workspace-is-a-spaceship' },
+      { id: 'post-letters', at: [-10.8, 145.42], half: [0.62, 0.14], y: [1.15, 2.5], reach: 4.5, off: 1.5, sign: { top: 2.72 }, verb: 'take', work: { day: 'Take the letter that came with something in it', night: 'Take the letter that came with something in it' }, post: 'google-analytics-gmail-python' },
+      { id: 'post-scales', at: [-9.15, 145.33], half: [0.4, 0.2], y: [1.0, 1.85], reach: 4.5, off: 1.4, sign: { top: 2.6 }, verb: 'weigh', work: { day: 'Weigh a rebuilt ship against the one it would replace', night: 'Weigh a rebuilt ship against the one it would replace' } },
+    ],
+  },
 ];
 
 // The ground of one: its floor and the way in, as one outline. It reaches LAP out of the front, over the town's own ground, so nobody is
