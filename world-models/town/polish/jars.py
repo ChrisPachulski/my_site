@@ -175,6 +175,13 @@ def wall(kind, y):
     return float(np.interp(y, [p[1] for p in prof], [p[0] for p in prof]))
 
 
+def ring():
+    """A ring of straw rope as thick as a wrist, two strands of it, for a round jar to sit in."""
+    n = 16
+    strand = lambda s: geo(tube([((0.138 + 0.013 * math.cos(3 * TAU * j / n + s)) * math.sin(TAU * j / n), 0.018 + 0.013 * math.sin(3 * TAU * j / n + s), (0.138 + 0.013 * math.cos(3 * TAU * j / n + s)) * math.cos(TAU * j / n)) for j in range(n + 2)], 0.021, 4, caps=False))      # one step past its own start, or the seam shows
+    return merge([strand(0.0), strand(math.pi)])
+
+
 def set_jar(m, kind, x, z, clay=CLAY, k=1.0, yaw=0.0, lean=(0.0, 0.0), y=0.0, stand=None, shut=None, pitch=False, chip=False, text=None, sling=False, mended=False, M=None):
     """One jar where it stands. shut: cork, wax, pitch or cloth; text: the paint of its inscription; M: a place of its own, for one that lies."""
     style, nr, ny = JARS[kind][3]
@@ -184,7 +191,7 @@ def set_jar(m, kind, x, z, clay=CLAY, k=1.0, yaw=0.0, lean=(0.0, 0.0), y=0.0, st
         lay(m, 'stone-iron', made('tripod', square.tripod_ring), shift(x, BED, z) @ rot('y', yaw * 1.7) @ size(r, up, r))
         y += 0.03
     elif stand == 'rope':
-        lay(m, 'stone-rope', made('plait', square.plaited), [shift(x, BED + 0.016, z) @ size(0.140 * k, 0.175 * k, 0.140 * k)])
+        lay(m, 'stone-rope', made('jar-ring', ring), [shift(x, BED + 0.014, z) @ size(k)])
         y -= 0.010
         y += 0.004
     if M is None:

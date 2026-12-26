@@ -257,7 +257,8 @@ def coppersmith(R):
     R.lay('stone-wood-worn', hammer, hung)
     R.lay('stone-iron', head, hung)
     R.lay('stone-iron', tongs, [T @ shift(us[k], 1.74, 0.055) @ rot('z', d) @ sized(q, q, q) for k, d, q in ((3, -2, 1.05), (6, 2, 0.88))])
-    R.goods('dish', [R.left @ shift(u, y, 0.055) @ rot('x', 90) @ sized(q, q, q) for u, y, q in ((0.95, 1.90, 1.5), (1.45, 2.20, 1.15), (1.50, 1.62, 1.25), (0.92, 2.52, 1.0))], 'stone-copper')      # basins with their hollows to the room
+    charger = proto('room-charger', lambda: lathe([(0, 0.030), (0.026, 0.028), (0.036, 0.010), (0.090, 0.004), (0.118, 0.010), (0.128, 0.026), (0.166, 0.034), (0.174, 0.028), (0.170, 0.010), (0.130, 0.0)], 16))
+    R.lay('stone-copper', charger, [R.left @ shift(u, y, 0.012) @ rot('x', 90) @ sized(q * 0.86, 1.2 * q, q * 0.86) for u, y, q in ((0.95, 1.90, 1.5), (1.45, 2.20, 1.15), (1.50, 1.62, 1.25), (0.92, 2.52, 1.0))])      # chargers, each with a boss and a rim
     R.goods('apron', [R.right @ shift(-0.72, 1.60, 0.035)])
     R.S.set('stick', b - 0.20, 0.03, -1.60, 20, (1, 0.9, 1), 'stone-iron', ('z', -4))      # a rake for the fire
 
@@ -335,6 +336,9 @@ def greengrocer(R):
 def eating_house(R):
     """Pompeii's red in black frames, garlands on the frieze, a stair up to the owner's rooms, a floor of tile set with white stones."""
     b = R.b
+    # The three jars by the counter stand in a box of sand, as a jar with a point has to.
+    R.put('stone-wood-worn', *[block(x0, x1, 0.02, 0.17, z0, z1, bevel=0) for x0, x1, z0, z1 in ((2.38, 3.12, -0.80, -0.77), (2.38, 3.12, -1.46, -1.43), (2.38, 2.41, -1.43, -0.80), (3.09, 3.12, -1.43, -0.80))])
+    R.put('stone-straw', skin(lambda s, t: (2.40 + 0.70 * s, 0.135 + 0.014 * math.sin(9 * s + 4 * t), -0.79 - 0.65 * t), 5, 4))
     stair = (2.30, 3.14, 0.0, 2.12)
     ys, low, mid, head = [0, 0.52, 1.2, 1.8, 2.44, 3.2, TOP], 0.52, 1.46, 2.44
     R.put('stone-dado', wall([-0.3, 0.37, 1.15, 1.92, 2.30], [low, 1.2, 1.8, head]), T=R.back)      # the paint draws a line each 1.55 m along the street: a frame stands on each

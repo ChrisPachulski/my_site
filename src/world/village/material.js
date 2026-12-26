@@ -448,7 +448,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     #ifdef VL_CUT
     irradiance += vec3(0.12, 0.23, 0.30) * (0.30 + 0.70 * smoothstep(-0.4, 1.0, vlN.y)) * mix(0.30, 1.0, smoothstep(0.05, 0.6, vlOpen));      ${'' /* the square's trees have some of the aurora on them: one behind another was a black hole between two lanterns */}
     #else
-    irradiance *= 1.0 + 0.75 * vlWall * vlHighUp;                      ${'' /* and so have the upper storeys, or from across the square there is a sky and no town */}
+    irradiance *= 1.0 + vlWall * mix(mix(0.40, 1.60, smoothstep(80.0, 86.0, vVlPos.z)), 0.75, vlHighUp);                      ${'' /* and so have the upper storeys, or from across the square there is a sky and no town */}
     #endif
   }
   vlDusk = mix(vec3(0.5), mix(vec3(0.24, 0.27, 0.36), vec3(0.46, 0.50, 0.60), vlHighUp), vlWall);

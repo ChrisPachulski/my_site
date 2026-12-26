@@ -123,6 +123,7 @@ export const SURFACE = `
     float corner = length(max(0.09 * n - e, 0.0)) * step(0.6, fract(n * 7.7));
     d -= corner * 0.7 * mid;
     float joint = 1.0 - smoothstep(0.003, 0.011 + 0.8 * px, d);
+    joint = max(joint, 0.90 * (1.0 - smoothstep(0.0045, 0.0085 + 0.8 * px, min(e.x, e.y))));      ${'' /* and never closes: a joint that wore out halfway along a stone was a stain */}
     float bed = vlN2(q.xz * mix(vec2(1.3, 11.0), vec2(10.0, 1.5), step(0.5, n)) + n * 40.0);
     float stain = vlF2(q.xz * 0.42);
     ${'' /* most stones are of one bed and lie near each other in tone; one in nine is another's */}
@@ -881,6 +882,9 @@ export const SURFACE = `
     float tended = under ? 0.0 : smoothstep(8.5, 3.0, length((vec2(abs(q.x), q.z) - vec2(20.0, 28.2)) * vec2(0.80, 1.25)) + 2.6 * (b - 0.5) + 1.2 * (a - 0.5));      ${'' /* the beds round the two olives by the porch are watered: dark earth, and grass that is green in summer */}
     k *= mix(vec3(1.0), vec3(0.66, 0.60, 0.52), 0.75 * tended);
     float grass = smoothstep(0.46, 0.58, 0.21 * tended + a + 0.9 * knot + 0.46 * (b - 0.5) + 0.35 * clod + 0.30 * (tuss - 0.5) * wide - 0.25 * path - (under ? 0.0 : 0.30 * way));
+    #ifdef VL_DAY
+    if (under) grass *= 0.30 + 0.50 * smoothstep(0.55, 0.70, a);          ${'' /* between the slabs mostly sand, as in the joints cut in them: green ones and brown ones were two pavings */}
+    #endif
     diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * mix(vec3(0.62, 0.72, 0.55), vec3(1.15, 1.02, 0.80), vlF2(q.xz * 0.7 + 30.0)) * (1.0 + 1.2 * vlMap(vlMapB, VL_BARK, u.yx / 1.1, ux.yx / 1.1, uy.yx / 1.1)), 0.80 * grass);
     k *= mix(vec3(1.0), vec3(1.16, 1.12, 1.04), path * (1.0 - grass));
     bool bed_ = abs(q.x) < 4.7 && q.z >= 80.0 && q.z < 153.0;           ${'' /* what the street's setts are laid in: dark grit, not the yard's sand */}

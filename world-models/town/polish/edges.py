@@ -216,11 +216,27 @@ def coffers(m):
     m.add('stone-marble', geo(prism([(z0 + 0.06 + o, y - 0.29 + h) for o, h in crown], x0, x1, 'x')))
 
 
+def ribbon():
+    """A ribbon's end flying out from a knot: a strip that falls and turns, half a metre to the right."""
+    rows = [(0.02, 0.00, 0.045), (0.13, 0.05, 0.05), (0.25, -0.03, 0.055), (0.38, 0.01, 0.06), (0.50, -0.09, 0.075)]
+    V = [(a, b + s * c, 0.03 * math.sin(6 * a) + o) for o in (0.0, -0.012) for a, b, c in rows for s in (-1, 1)]
+    n = len(rows)
+    L = [i for k in range(n - 1) for i in (2 * k, 2 * k + 2, 2 * k + 3, 2 * k + 1)] + [2 * n + i for k in range(n - 1) for i in (2 * k + 1, 2 * k + 3, 2 * k + 2, 2 * k)]
+    return tkit.Geo(np.array(V), np.array(L), np.full(len(L) // 4, 4))
+
+
 def shrine():
     m = was['shrine']()
-    for g in m.parts[('shell', 'stone-bronze')]:                    # the wreath in its gable hung half behind the cornice, seen from its steps
-        if g.V[:, 1].min() > 8.0:
-            g.V[:] = (g.V - g.V.mean(axis=0)) * 0.84 + g.V.mean(axis=0) + [0, 0.20, 0.10]
+    # The ring in its gable, half behind the cornice from the steps, is oak leaves bound with a ribbon now; and its three bare blocks carry palmettes.
+    ring = next(g for g in m.parts[('shell', 'stone-bronze')] if g.V[:, 1].min() > 8.0)
+    x, y, z = ring.V.mean(axis=0)
+    ring.V[:] = (ring.V - [x, y, z]) * 0.62 + [x, y + 0.20, z + 0.02]
+    y += 0.20
+    turn_ = [(TAU * (k + 0.5 * row) / 18, r, q) for k in range(18) for row, (r, q) in enumerate(((0.34, 0.24), (0.42, 0.21)))]
+    leaves = [shift(x, y, z + 0.03) @ rot('z', -math.degrees(a)) @ shift(0, r, 0) @ rot('z', (1 if math.sin(a) > 0 else -1) * (-50 + 26 * (r > 0.4))) @ size(q) for a, r, q in turn_]
+    lay(m, 'stone-gold', made('temple-oak', temple.leaf, 0.46), leaves)
+    lay(m, 'stone-cloth-red', made('edge-ribbon', ribbon), [shift(x, y - 0.42, z + 0.10) @ size(s, 1, 1) for s in (1, -1)])
+    lay(m, 'stone-marble', made('temple-palmette', temple.small_palmette), [shift(s * 4.7, y - 1.0 + 0.62, z - 0.02) @ size(0.72) for s in (-1, 1)] + [shift(0, y - 1.0 + 2.62, z - 0.02) @ size(0.80)])
     coffers(m)
     return m
 
@@ -270,9 +286,9 @@ def cone_of_petals():
 
 def swags(m, at, seed, ribbon):
     """west/kit.garland() in fewer triangles, under names of its own: these hang seven metres up, lane west's at arm's reach."""
-    lay(m, 'stone-leaf-box', made('edge-festoon', lambda: thin(festoon('leaves'), 330)), at)
+    lay(m, 'stone-leaf-box', made('edge-festoon', lambda: thin(festoon('leaves'), 210)), at)
     lay(m, ('stone-fruit-gold', 'stone-fruit-red')[seed % 2], made('edge-festoon-fruit', festoon, 'fruit'), at)
-    lay(m, ribbon, made('edge-festoon-ribbons', lambda: thin(festoon('ribbons'), 170)), at)
+    lay(m, ribbon, made('edge-festoon-ribbons', lambda: thin(festoon('ribbons'), 120)), at)
     lay(m, 'lit-lamp', made('edge-festoon-lamps', festoon, 'lamps'), at, 'night')
 
 
@@ -289,7 +305,7 @@ def front(m):
 
 def scroll():
     """temple.scroll(), for thirteen metres up: nobody comes nearer."""
-    return whole(thin(was['scroll'](), 270))
+    return whole(thin(was['scroll'](), 210))
 
 
 def rotunda():
