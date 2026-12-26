@@ -117,4 +117,5 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 - **Light down a shaft**: `room.area(..., spread=22)` throws a narrow beam from an opening deep in a roof.
 - **Grain that follows a shape**: `room.add(..., lay=f)`, f from the corners to where each is along and across the grain. The hulls' planks run from stem to stern by it, and the basket's weave round its belly.
 - **Where the triangles went** is printed after `unseen()` by the function that made them. A `--quick` build looks from 14 places and not 70: it counts about 4,000 too few, and leaves holes in far nests that the full one has not. `tkit.ball`'s 2 is 80 triangles and its 3 is 320.
+- **Niches need `cut`** in `rooms.py`: the building's own wall stands 2 to 6 cm behind the room's, and without it a black wedge of it shows in a niche. In the front wall it does not reach: the arch's edges run up through that, so the post's four low nests there are shuttered (`shut` in `post.py`).
 - **A bar narrower than 15 mm** has no bevel (`framed()`): less than a pixel of one glitters in dashes.

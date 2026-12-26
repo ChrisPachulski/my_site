@@ -17,6 +17,8 @@ import bmesh  # noqa: F401
 import numpy as np
 
 sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))]
+if 'night' in sys.argv:                                       # its light map is a step smaller: the bats and dragons use what that saves
+    os.environ.setdefault('ROOM_MAP', '896')
 import tkit                                                   # noqa: E402
 from tkit import TAU, ball, block, geo, lathe, loft, place, prism, rot, shift, tube, turn      # noqa: E402
 from interiors import postbirds as birds                      # noqa: E402
@@ -139,7 +141,7 @@ def fabric():
         front, back = mouth(u, y, k, n), mouth(u, y + 0.012, k, n, 0.84)
         deep = -0.27 * k
         A, B = [(a, b, 0.0) for a, b in front], [(a, b, deep) for a, b in back]
-        inner = strip(A + A[:1], B + B[:1], (u, y + 0.17 * k, deep / 2))
+        inner = strip(A[1:] + A[:1], B[1:] + B[:1], (u, y + 0.17 * k, deep / 2))      # it has no floor: nobody stands so high
         room.add('limewash', tkit.merge([inner, tkit.Geo(np.array(B), np.arange(len(B)), np.array([len(B)]))]), F, tone=0.3 + 0.4 * r.random())
         if hers(name, j, u):
             continue
@@ -235,7 +237,7 @@ def spire():
 def berths():
     """Thirty-two of the lowest nests hold a ship, its bow out over the landing brick; hers is the gilded one."""
     r = rng('berths')
-    low = [n for n in nests() if n[1] < 3 and not hers(*n[:3]) and not (n[0] == 'east' and n[1] == 0 and n[2] == 0.0)]
+    low = [n for n in nests() if n[1] < 3 and not (n[0] == 'east' and abs(n[2]) == 1.2) and not hers(*n[:3]) and not (n[0] == 'east' and n[1] == 0 and n[2] == 0.0)]
     r.shuffle(low)
     held = sorted(low[:31], key=lambda n: (n[0], n[1], n[2]))
     for i, (name, j, u, y, k) in enumerate(held):
@@ -282,25 +284,30 @@ def ship(M, tone, near=True, to='still', mat='posthull', whole=False, **more):
         room.add('cloth', tube([(-0.095, 0.272, 0.052), (-0.05, 0.268, 0.054), (0.0, 0.272, 0.052), (0.05, 0.268, 0.054), (0.095, 0.272, 0.052)], [0.007, 0.015, 0.010, 0.015, 0.007], 7), M, to=to, soft=True, **more)
 
 
+MANY, HOMES = (12, 44) if DAY else (9, 30)                      # how many nests somebody sits in, and how many are kept as homes
+
+
 def flock():
     """Who lives in it. By day doves; after hours bats under the landing bricks and small dragons on them."""
     r = rng('flock')
-    free = [n for n in nests() if 0 < n[1] < 8 and (n[0], n[1], n[2]) not in {h[:3] for h in HELD}]
+    free = [n for n in nests() if 0 < n[1] < 5 and not (n[0] == 'east' and abs(n[2]) == 1.2) and (n[0], n[1], n[2]) not in {h[:3] for h in HELD}]
     r.shuffle(free)
-    for i, (name, j, u, y, k) in enumerate(free[:12]):
+    for i, (name, j, u, y, k) in enumerate(free[:MANY]):
         side = r.choice((-1, 1))
         A = WALLS[name] @ at(u + 0.03 * side, y + 0.004, 0.055 * k, r.uniform(-60, 60))
         if DAY:
             birds.dove(room, A @ size(0.92 * (0.9 + 0.1 * k)), 1 if r.random() < 0.4 else 0, coat=r.choice((0, 0, 1, 2)), fine=False)
-        elif i % 3 == 0 and j < 5:
+        elif i % 6 == 0:
             birds.wyrmling(room, A @ size(0.9), coat=i)
-        elif i % 3 == 1:
+        elif i % 3 < 2:
             birds.dove(room, A @ size(0.92), 1, coat=r.choice((0, 1, 2)), fine=False)
         else:
             birds.bat(room, WALLS[name] @ at(u, y - 0.05, 0.075 * k, r.uniform(-25, 25)))
-    rest = [n for n in nests() if n[1] < 6 and (n[0], n[1], n[2]) not in {h[:3] for h in HELD} and not hers(*n[:3]) and n not in free[:12]]
+    shut = [n for n in nests() if n[0] == 'east' and n[1] in (1, 3) and abs(n[2]) == 1.2]      # the arch's own edge runs up through the wall behind these
+    rest = [n for n in nests() if n not in shut and n[1] < 6 and (n[0], n[1], n[2]) not in {h[:3] for h in HELD} and not hers(*n[:3]) and n not in free[:MANY]]
     r.shuffle(rest)
-    for i, (name, j, u, y, k) in enumerate(rest[:44]):           # no two homes kept alike: a shutter, straw, a clutch of eggs
+    rest = [q for k in range(4) for q in (shut[k], *rest[5 * k:5 * k + 5])] + rest[20:]      # shut ones stand where a shutter is hung, and closed
+    for i, (name, j, u, y, k) in enumerate(rest[:HOMES]):                                    # no two homes kept alike: a shutter, straw, a clutch of eggs
         F = WALLS[name] @ at(u, y, 0) @ size(k)
         if i % 3 == 0:
             swing = r.uniform(18, 100) if i % 2 else 0.0
@@ -312,7 +319,7 @@ def flock():
             if i % 3 == 1:
                 room.add('postplume', [geo(ball(0.024, (dx, 0.030, dz), 1, (0.85, 0.85, 1.15))) for dx, dz in ((-0.03, -0.01), (0.032, 0.005), (0.0, 0.035))], F, tone=0.02)
     if not DAY:                                                  # somebody is up, here and there
-        lit = [n for n in nests() if n[1] > 0 and (n[0], n[1], n[2]) not in {h[:3] for h in HELD} and n not in free[:12] and n not in rest[:44]]
+        lit = [n for n in nests() if n[1] > 0 and (n[0], n[1], n[2]) not in {h[:3] for h in HELD} and n not in free[:MANY] and n not in rest[:HOMES]]
         r.shuffle(lit)
         for name, j, u, y, k in lit[:30]:
             pane = mouth(u, y + 0.004, k, 7, 0.97)
