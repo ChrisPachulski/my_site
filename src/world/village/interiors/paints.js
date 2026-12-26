@@ -79,7 +79,7 @@ export const PAINTS = {
   'domus-red': ['#b3261c', '#b02a2a', 0.26, 'joinery'],
   'domus-cream': ['#e6d8b8', '#cdbda6', 0.60, 'plain'],
   'domus-blue': ['#2f5f9a', '#2f4f9c', 0.55, 'plain'],
-  'domus-coat': ['#6a3a1e', '#5f3a2a', 0.70, 'carved'],
+  'domus-coat': ['#7c4420', '#6a4230', 0.70, 'plain'],
   'domus-crust': ['#b9783a', '#a56a3a', 0.85, 'plain'],
   'domus-foil': ['#8fc0e0', '#7ab4e6', 0.22, 'plain', { metal: 0.45 }],
   'domus-puff': ['#e8953a', '#e88a34', 0.80, 'plain'],
@@ -88,4 +88,5 @@ export const PAINTS = {
   'domus-moss': ['#5f7a45', '#3d6a50', 0.95, 'weave'],
   'domus-jar': ['#ffffff', '#ffffff', 0.12, 'domusJar', { lit: 0.62 }],
   'domus-glass': ['#ffffff', '#ffffff', 0.06, 'domusJar', { lit: 0.62 }],
+  'domus-lantern': ['#ffffff', '#ffffff', 0.24, 'domusJar', { lit: 0.62 }],
 };
