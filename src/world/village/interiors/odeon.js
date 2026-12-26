@@ -40,7 +40,7 @@ vec3 play(int k, vec2 p, float t) {
       if (i == 2) {
         float hull = max(max(abs(q.x + 0.02) - 0.47 - 0.62 * q.y - 0.22 * step(0.0, -q.x) * q.y, -q.y - 0.15), q.y - 0.035 - 0.36 * q.x * q.x); vec3 wood = vec3(0.17, 0.075, 0.045) * (0.8 + 0.5 * step(0.5, fract(q.y * 26.0)));
         c = mix(c, vec3(0.05, 0.03, 0.03), in_(bar(q, vec2(0.02, 0.0), vec2(0.02, 0.76), 0.014, 0.009))); float sail = max(max(abs(q.x - 0.045 - 0.07 * cos(q.y * 3.2 - 1.2)) - 0.275 + 0.10 * (q.y - 0.2), q.y - 0.68), 0.17 - q.y + 0.05 * cos(q.x * 6.0));
-        c = mix(c, mix(vec3(0.74, 0.68, 0.55), vec3(0.62, 0.10, 0.08), step(0.5, fract(q.x * 6.4 + 0.10))) * (0.62 + 0.75 * smoothstep(-0.25, 0.30, q.x)), in_(sail)); c = mix(c, wood, in_(hull)); c = mix(c, vec3(0.80, 0.56, 0.20), in_(abs(q.y - 0.018 - 0.36 * q.x * q.x) - 0.010) * in_(abs(q.x) - 0.46));
+        c = mix(c, mix(vec3(0.74, 0.68, 0.55), vec3(0.62, 0.10, 0.08), in_(0.25 - abs(fract((q.x - 0.05 * cos(q.y * 3.2 - 1.2)) * 6.4 + 0.42) - 0.5))) * (0.62 + 0.75 * smoothstep(-0.25, 0.30, q.x)), in_(sail)); c = mix(c, wood, in_(hull)); c = mix(c, vec3(0.80, 0.56, 0.20), in_(abs(q.y - 0.018 - 0.36 * q.x * q.x) - 0.010) * in_(abs(q.x) - 0.46));
         c = mix(c, wood * 1.3, in_(bar(q, vec2(-0.42, 0.07), vec2(-0.57, 0.33), 0.034, 0.012))); for (int j = 0; j < 6; j++) { float x = -0.30 + 0.115 * float(j); c = mix(c, vec3(0.55, 0.38, 0.20), in_(bar(q, vec2(x, -0.035), vec2(x - 0.10 + 0.055 * sin(t * 1.5), -0.24), 0.0055, 0.013))); }
         c = mix(c, vec3(0.72, 0.62, 0.42), in_(bar(q, vec2(0.02, 0.73), vec2(-0.45, 0.10), 0.0022, 0.0022))); c = mix(c, vec3(0.72, 0.62, 0.42), in_(bar(q, vec2(0.02, 0.73), vec2(0.46, 0.09), 0.0022, 0.0022)));
       }
@@ -111,12 +111,12 @@ const KINDS = `
     float lost_ = fbm(s * 1.25 + 27.0) + 0.045 * (fine_ - 0.5) + 0.022 * (noise(s * 41.0) - 0.5); float off = smoothstep(0.758, 0.758 + max(fwidth(lost_), 0.002), lost_) * step(1.2, y); vec3 bare_ = mix(vec3(0.33, 0.25, 0.17), vec3(0.24, 0.115, 0.070), smoothstep(0.786, 0.800, lost_)) * (0.62 + 0.62 * fine_); bare_ *= 1.0 - 0.55 * smoothstep(0.774, 0.758, lost_); t = mix(t * (1.0 + 0.25 * smoothstep(0.746, 0.758, lost_)), bare_ * (ODAY > 0.5 ? 1.0 : 0.62), off); gilt_ *= 1.0 - off;
     t *= 1.0 + 0.35 * ga.g; t = mix(t, t * vec3(0.55, 0.50, 0.46), smoothstep(0.40, 0.0, y + 0.2 * worn_)); col = t; metal = 0.75 * gilt_; rough = mix(mix(rough, 0.34, foot_), 0.34, gilt_); coat = 0.55 * foot_; h = 0.0012 * gilt_ + 0.0016 * ga.g - 0.003 * off;
   } else if (kind == ${KIND.odeonfloor}) {                           // boards laid in squares, each turned to its neighbour, a dark strip between; waxed, and dull where they are walked on
-    float cell = 0.52; vec2 g = (s + vec2(0.07, 0.05)) / cell; vec2 id = floor(g); vec2 c = fract(g) - 0.5; float odd = mod(id.x + id.y, 2.0); vec2 q = odd > 0.5 ? c.yx : c; float rim_ = (0.5 - max(abs(c.x), abs(c.y))) * cell; float n5 = 5.0; float kf = (q.y / 0.92 + 0.5) * n5; float kk = floor(kf); float f_ = fract(kf); float tone = hash(id * 3.7 + kk * 1.9 + odd); float gap = min(f_, 1.0 - f_) * 0.92 * cell / n5; float inner = step(0.022, rim_); gap = mix(rim_ * 1.0, min(gap, rim_ - 0.022), inner);
+    float cell = 0.52; vec2 g = (s + vec2(0.07, 0.05)) / cell; vec2 id = floor(g); vec2 c = fract(g) - 0.5; float odd = mod(id.x + id.y, 2.0); vec2 q = odd > 0.5 ? c.yx : c; float rim_ = (0.5 - max(abs(c.x), abs(c.y))) * cell; float n5 = 5.0; float kf = (q.y / 0.92 + 0.5) * n5; float kk = floor(kf); float f_ = fract(kf); float tone = hash(id * 3.7 + kk * 1.9 + odd); float gap = min(f_, 1.0 - f_) * 0.92 * cell / n5; float inner = smoothstep(0.022 - 0.7 * px, 0.022 + 0.7 * px, rim_); gap = min(mix(rim_, gap, inner), max(abs(rim_ - 0.022), 0.0012 * (1.0 - smoothstep(0.0, 0.004, px)) + 0.6 * px));
     float gr = noise(vec2(q.x * 3.0 + tone * 50.0, q.y * cell * 74.0 + 1.3 * noise(vec2(q.x * 5.0, tone * 30.0 + q.y * 9.0)))); float gf = (noise(vec2(q.x * 11.0, q.y * cell * 260.0) + tone * 9.0) - 0.5) * (1.0 - smoothstep(0.001, 0.005, px)); vec3 w = col * (0.66 + 0.52 * tone) * (0.80 + 0.34 * gr + 0.22 * gf) * mix(vec3(1.0), vec3(1.10, 0.86, 0.68), hash(id + kk * 5.1)); w = mix(col * vec3(0.26, 0.20, 0.17), w, inner);
     float j = smoothstep(0.0004, 0.0018 + px, gap); float tread = smoothstep(1.1, 0.2, abs(s.x - 35.2)) * smoothstep(11.8, 14.5, s.y); tread = max(tread, smoothstep(0.9, 0.2, abs(s.x - 36.55)) * 0.7); tread *= 0.5 + 0.7 * grime;
     #define OVAL(a, b, r) (1.0 - 0.62 * smoothstep(r + 0.16, r - 0.05, length(s - vec2(a, b))))
-    vec2 cb = abs(s - vec2(34.66, 11.75)) - vec2(0.96, 0.44); float under = 1.0 - 0.72 * smoothstep(0.16, -0.12, max(cb.x, cb.y)); under *= OVAL(36.03, 11.50, 0.17) * OVAL(33.42, 14.10, 0.20) * OVAL(33.30, 14.96, 0.15) * OVAL(33.30, 9.75, 0.18) * OVAL(36.80, 16.70, 0.19); vec2 tb = abs(s - vec2(33.13, 16.67)) - vec2(0.17, 0.40); under *= 1.0 - 0.6 * smoothstep(0.12, -0.05, max(tb.x, tb.y));
-    col = mix(vec3(0.018, 0.012, 0.010), w * mix(1.0, 1.10, tread), j) * under; rough = mix(0.90, mix(0.20, 0.42, tread) + 0.10 * gr, j); coat = 0.9 * j; h = 0.0012 * j + 0.0003 * gr; deep = mix(0.8, 1.0, j);
+    vec2 cb = abs(s - vec2(34.66, 11.75)) - vec2(0.96, 0.44); float under = 1.0 - 0.72 * smoothstep(0.16, -0.12, max(cb.x, cb.y)); under *= OVAL(36.03, 11.50, 0.17) * OVAL(33.42, 14.10, 0.20) * OVAL(33.30, 14.96, 0.15) * OVAL(33.30, 9.75, 0.18) * OVAL(36.80, 16.70, 0.19); vec2 tb = abs(s - vec2(33.13, 16.67)) - vec2(0.17, 0.40); under *= 1.0 - 0.3 * smoothstep(0.12, -0.05, max(tb.x, tb.y));
+    col = mix(vec3(0.018, 0.012, 0.010), w * mix(1.0, 1.10, tread), j) * under; rough = mix(0.90, mix(0.20, 0.42, tread) + 0.10 * gr, j); coat = 0.75 * j * under * under; h = (0.0005 * j + 0.0002 * gr) * (1.0 - smoothstep(0.0006, 0.0022, px)); deep = mix(0.8, 1.0, j);
   } else if (kind == ${KIND.odeonrug}) {                             // a runner to the couch: a gilt key round it, and lozenges down its length
     vec2 q = vec2(p.x - 35.17, p.z - 14.90); vec2 a_ = vec2(0.95, 2.15) - abs(q); float d = min(a_.x, a_.y); float run = a_.x < a_.y ? q.y : q.x; vec3 red = ODAY > 0.5 ? vec3(0.300, 0.028, 0.024) : vec3(0.225, 0.020, 0.050); vec3 green = vec3(0.022, 0.120, 0.072); vec3 gold = vec3(0.560, 0.345, 0.120); vec3 ivory_ = vec3(0.62, 0.52, 0.37); vec3 t = red;
     vec2 g = vec2(q.x / 0.62, q.y / 0.62); vec2 c = fract(g + 0.5) - 0.5; vec2 id = floor(g + 0.5); float man = abs(c.x) + abs(c.y); float oddy = mod(id.x + id.y, 2.0); t = mix(t, oddy > 0.5 ? green : red, step(man, 0.46)); t = mix(t, gold, step(abs(man - 0.46), 0.022)); float rr = length(c); float an3 = atan(c.y, c.x); float ros = 0.235 * (0.62 + 0.38 * abs(cos(an3 * 4.0))); t = mix(t, ivory_, step(rr, ros)); t = mix(t, oddy > 0.5 ? red : green, step(rr, ros - 0.045)); t = mix(t, gold, step(rr, 0.060));
@@ -138,7 +138,9 @@ const KINDS = `
     vec3 pale = vec3(0.70, 0.60, 0.50); vec3 dark = col * 0.30; vec3 t = mix(dark, col, smoothstep(0.10, 0.42, tone_)); t = mix(t, pale, smoothstep(0.50, 0.92, tone_)); vec2 hs = vec2(vO.x + vO.z, vO.y); float st = noise(vec2(hs.x * 520.0, hs.y * 95.0 + 5.0 * noise(hs * 30.0))) - 0.5; float fin = 1.0 - smoothstep(0.0012, 0.005, length(fwidth(vP))); t *= 0.86 + 0.55 * st * fin + 0.25 * noise(hs * 24.0); float nv_ = abs(dot(n0, way)); col = t * (1.0 + 0.9 * pow(1.0 - nv_, 2.5)); h = 0.0007 * st * fin; rough = 0.82;
   } else if (kind == ${KIND.odeonmask}) {                            // painted wood: which mask it is goes by where it hangs
     float k_ = floor((p.z - 14.275) / 0.43); vec3 skin_ = k_ < 1.0 ? vec3(0.62, 0.27, 0.16) : k_ < 2.0 ? vec3(0.70, 0.62, 0.52) : k_ < 3.0 ? vec3(0.62, 0.38, 0.11) : vec3(0.10, 0.30, 0.17); vec3 locks = k_ < 1.0 ? vec3(0.34, 0.050, 0.025) : k_ < 2.0 ? vec3(0.030, 0.026, 0.032) : k_ < 3.0 ? vec3(0.66, 0.60, 0.52) : vec3(0.17, 0.075, 0.030); if (ODAY < 0.5) { skin_ = k_ < 1.0 ? vec3(0.70, 0.25, 0.07) : k_ < 2.0 ? vec3(0.50, 0.46, 0.66) : k_ < 3.0 ? vec3(0.64, 0.40, 0.12) : vec3(0.05, 0.33, 0.24); locks = k_ < 1.0 ? vec3(0.76, 0.66, 0.52) : k_ < 2.0 ? vec3(0.055, 0.035, 0.12) : k_ < 3.0 ? vec3(0.30, 0.045, 0.030) : vec3(0.44, 0.30, 0.09); }
-    float gold_ = step(p.z, 10.0) + step(1.5, k_) * step(k_, 2.5) * step(tone_, 0.75) * step(0.25, tone_); if (p.z < 10.0) { skin_ = vec3(0.70, 0.43, 0.13); locks = skin_ * 0.82; } vec3 t = mix(vec3(0.020, 0.012, 0.012), mix(skin_, locks, smoothstep(0.72, 0.78, tone_)), smoothstep(0.24, 0.30, tone_)); float crack = smoothstep(0.030 + px * 2.0, 0.0, abs(fbm(vO.xy * 15.0 + seed * 3.0) - 0.5)) * 0.5; float form = 0.5 + 0.5 * n0.y; t *= (0.82 + 0.26 * grime) * mix(0.62, 1.12, form); t = mix(t, t * 0.55, crack * (1.0 - gold_)); vec2 cheek = abs(vec2(abs(vO.z), vO.y + 0.035)) - vec2(0.062, 0.0); float ck = exp(-dot(cheek, cheek) * 1400.0) * step(0.27, tone_) * step(tone_, 0.72) * (1.0 - gold_); t = mix(t, vec3(0.55, 0.09, 0.06), ck * 0.40); t = mix(t, vec3(0.42, 0.28, 0.17), edge * 0.5 * (1.0 - gold_)); col = t; metal = 0.80 * clamp(gold_, 0.0, 1.0) * step(0.25, tone_); rough = mix(0.40, 0.28, metal); coat = 0.65; h = -0.0005 * crack;
+    float gold_ = 0.0; if (p.z < 10.0) { skin_ = vec3(0.70, 0.43, 0.13); locks = skin_ * 0.82; } float solid_ = smoothstep(0.24, 0.30, tone_); float hair_ = smoothstep(0.72, 0.78, tone_); float strand = 0.0;
+    if (p.z > 10.0) { vec2 m = vec2(vO.z, vO.y) / (k_ > 1.5 && k_ < 2.5 ? 0.74 : 0.80); float line_ = max(m.y - 0.112 + 1.44 * max(abs(m.x) - 0.05, 0.0), -0.150 - m.y) + 0.006 * sin(m.x * 150.0); hair_ = smoothstep(-0.0015 - px, 0.0015 + px, line_); float fade_ = 1.0 - smoothstep(0.0012, 0.004, px); float way_ = m.x * 260.0 / (1.0 + 2.0 * abs(m.x)) + 2.2 * sin(m.y * 62.0 + floor(m.x * 41.0)); strand = (0.6 * sin(way_) + 0.4 * sin(way_ * 3.1 + 1.0)) * hair_ * fade_; }
+    gold_ = step(p.z, 10.0) + step(1.5, k_) * step(k_, 2.5) * (1.0 - hair_) * solid_; vec3 t = mix(vec3(0.014, 0.008, 0.008), mix(skin_, locks * (1.0 + 0.42 * strand), hair_), solid_); float crack = smoothstep(0.030 + px * 2.0, 0.0, abs(fbm(vO.xy * 15.0 + seed * 3.0) - 0.5)) * 0.5; float form = 0.5 + 0.5 * n0.y; t *= (0.82 + 0.26 * grime) * mix(0.62, 1.12, form); t = mix(t, t * 0.55, crack * (1.0 - gold_)); vec2 cheek = abs(vec2(abs(vO.z), vO.y + 0.035)) - vec2(0.062, 0.0); float ck = exp(-dot(cheek, cheek) * 1400.0) * step(0.27, tone_) * step(tone_, 0.72) * (1.0 - gold_); t = mix(t, vec3(0.55, 0.09, 0.06), ck * 0.40); t = mix(t, vec3(0.42, 0.28, 0.17), edge * 0.35 * (1.0 - gold_) * (1.0 - hair_)); col = t; if (p.z < 10.0) t *= 1.5; metal = (p.z < 10.0 ? 0.30 : ODAY > 0.5 ? 0.80 : 0.42) * clamp(gold_, 0.0, 1.0) * step(0.25, tone_); rough = mix(mix(0.40, 0.62, hair_), 0.30, metal); rough = mix(1.0, rough, solid_); coat = 0.65 * solid_ * (1.0 - 0.7 * hair_); h = -0.0005 * crack + 0.0012 * strand;
 `;
 const painted = (day) => ({ kinds: KINDS, words: { ODAY: day ? '1.0' : '0.0' } });
 const B = [36.03, 11.5];
@@ -244,11 +246,16 @@ void main() {
   group.add(screen);
 
   // Each card, and the three in frames on the wall: the same plays, held still but for the one the ring is on.
+  // What a card has on its back: a net of gold on green, and in a ring the sign that is on the button.
+  const BACK = `if (uBack > 0.5) {
+    vec2 q = vS * vec2(1.14, 1.0); vec2 g = vec2(q.x + q.y, q.x - q.y) * 5.0; vec2 f = abs(fract(g) - 0.5); float w_ = fwidth(g.x) + 0.004; float net = smoothstep(w_ + 0.030, 0.030, 0.5 - max(f.x, f.y)); vec2 id = floor(g); float dot_ = smoothstep(w_, -w_, length(fract(g) - 0.5) - 0.085);
+    vec3 ground = mix(vec3(0.012, 0.115, 0.066), vec3(0.018, 0.160, 0.092), mod(id.x + id.y, 2.0)) * (0.75 + 0.5 * f1(q * 5.0 + uT)); vec3 gold = vec3(0.86, 0.58, 0.22) * (0.65 + 0.6 * f1(q * 3.0 + 2.0)); c = mix(ground, gold, max(net * 0.75, dot_));
+    float r = length(q); c = mix(c, vec3(0.010, 0.085, 0.050), in_(r - 0.50)); c = mix(c, gold, in_(abs(r - 0.50) - 0.022)); c = mix(c, gold * 1.1, in_(tri(q, vec2(-0.13, 0.21), vec2(-0.13, -0.21), vec2(0.24, 0.0)))); float e = 1.0 - max(abs(vS.x) + 0.0, abs(vS.y)); c = mix(c, gold, in_(abs(e - 0.075) - 0.014)); c *= 0.80; } `;
   // words: a sheet with the writing of several, each in a column of it: [the sheet, which, how many].
   function still(name, w, h, play, { onto = null, title = false, up: bright = 0.62, words } = {}) {
-    const u = { uPlay: { value: play }, uT: { value: 6 + play * 3.1 }, uUp: { value: bright }, uWords: { value: words[0] }, uCell: { value: new THREE.Vector2(words[1], words[2]) } };
+    const u = { uPlay: { value: play }, uT: { value: 6 + play * 3.1 }, uUp: { value: bright }, uWords: { value: words[0] }, uCell: { value: new THREE.Vector2(words[1], words[2]) }, uBack: { value: 0 } };
     const span_ = title ? [0.60, 0.9] : [1.02, 0.9];
-    const m = lay(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERTEX, fragmentShader: 'uniform int uPlay; uniform float uT; uniform float uUp; uniform sampler2D uWords; uniform vec2 uCell; varying vec2 vS;' + STAGED + 'void main() { vec2 p = vS * vec2(' + span_.map((v) => v.toFixed(2)).join(', ') + ') + vec2(' + [-0.12, 0.10, 0.02, 0.10, -0.12, -0.50][play].toFixed(2) + ', 0.0); vec3 c = play(uPlay, p, uT); c *= (0.86 + 0.24 * f1(vS * 4.0 + 3.0)) * (1.0 - 0.25 * dot(vS, vS) * 0.5); vec4 w = texture2D(uWords, vec2((uCell.x + clamp(vS.x * 0.5 + 0.5, 0.004, 0.996)) / uCell.y, vS.y * 0.5 + 0.5)); c = mix(c, w.rgb, w.a); gl_FragColor = vec4(c * uUp, 1.0);' + OUT + '}' })), on(name), 0.0006);
+    const m = lay(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERTEX, fragmentShader: 'uniform int uPlay; uniform float uT; uniform float uUp; uniform sampler2D uWords; uniform vec2 uCell; uniform float uBack; varying vec2 vS;' + STAGED + 'void main() { vec2 p = vS * vec2(' + span_.map((v) => v.toFixed(2)).join(', ') + ') + vec2(' + [-0.12, 0.10, 0.02, 0.10, -0.12, -0.50][play].toFixed(2) + ', 0.0); vec3 c = play(uPlay, p, uT); c *= (0.86 + 0.24 * f1(vS * 4.0 + 3.0)) * (1.0 - 0.25 * dot(vS, vS) * 0.5); vec4 w = texture2D(uWords, vec2((uCell.x + clamp(vS.x * 0.5 + 0.5, 0.004, 0.996)) / uCell.y, vS.y * 0.5 + 0.5)); c = mix(c, w.rgb, w.a);' + BACK + 'gl_FragColor = vec4(c * uUp, 1.0);' + OUT + '}' })), on(name), 0.0006);
     if (onto) { m.position.sub(home.get(onto)); onto.add(m); } else group.add(m);
     m.renderOrder = -10.8;
     return { mesh: m, u };
@@ -357,7 +364,7 @@ void main() {
     g.setIndex([0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7]);
     const u = { uTime: { value: 0 }, uUp: { value: 0.3 }, uTint: { value: V([1, 1, 1]) }, uLens: { value: lens }, uFar: { value: at.clone().addScaledVector(toward, 0.10) } };
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: u, transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, side: THREE.BackSide,
+      uniforms: u, transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `uniform float uTime; uniform float uUp; uniform vec3 uTint; uniform vec3 uLens; uniform vec3 uFar; varying vec3 vW;
 float h(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -389,7 +396,7 @@ void main() {
   const lit = wicks(ctx, spots.flames, G, 0.060);
   const dust = sparks(ctx, 34, { size: day ? 0.007 : 0.008, life: 9, drift: true, fall: 0, tint: day ? [1.0, 0.92, 0.70] : [0.85, 0.88, 1.0] });
   dust.uniforms.uAt.value.set(34.0, 1.75 + G, 12.6); dust.uniforms.uWay.value.set(0, 0.05, 0); dust.uniforms.uSpread.value = 1.5; dust.uniforms.uUp.value = 0.5;
-  const sun = day ? shaft(ctx, { corner: [33.48, 3.30 + G, 14.30], u: [0.60, 0, 0], v: [0, 0, 0.94], way: [-0.167, -0.872, -0.460], long: 3.3, tint: [1.0, 0.92, 0.74], strength: 0.42 }) : null;
+  const sun = day ? shaft(ctx, { corner: [33.48, 3.30 + G, 14.30], u: [0.60, 0, 0], v: [0, 0, 0.94], way: [-0.167, -0.872, -0.460], long: 3.3, tint: [1.0, 0.92, 0.74], strength: 0.50 }) : null;
   const flock = day ? null : moths(6);
   const air = [beam, lit, dust, ...(sun ? [sun] : []), ...(flock ? [flock] : [])];
   group.add(...air.map((a) => a.mesh));
@@ -408,6 +415,7 @@ void main() {
   sayScreen(); sayOld(false); sayGlass(null);
   cards.forEach((c, k) => { c.back = MAY[state.mask].includes(k) ? 0 : 1; });
   now.ring = ringAt(now_()); now.who = whoAt(state.mask); now.wheel = now_();
+  const OVER = new THREE.Quaternion().setFromAxisAngle(V([0, 1, 0]), Math.PI);
   const N = V([-1, 0, 0]);                                            // out of the east wall
 
   function stop() { if (state.playing) { state.playing = false; now.said = ''; } }
@@ -465,10 +473,11 @@ void main() {
       const blink = span(clock - now.card, 0, 0.16) * 0.9 + 0.1;      // a glass goes by before the lens
       shown.uUp.value = (day ? 0.86 : 0.92) * (0.72 + 0.42 * k) * (0.985 + 0.015 * flick) * blink;
       glow.x = (0.46 + 0.62 * k) * flick * blink * (0.94 + 0.10 * Math.sin(time * 0.9) * k);
-      glow.y = (1 - (day ? 0.40 : 0.58) * k) * (day ? 1 : 1 + 0.020 * Math.sin(time * 7.3) * Math.sin(time * 2.1));
+      glow.z = 1 - (day ? 0.55 : 0.35) * k;
+      glow.y = (1 - (day ? 0.66 : 0.66) * k) * (day ? 1 : 1 + 0.020 * Math.sin(time * 7.3) * Math.sin(time * 2.1));
       uniforms.uTint.value[0].copy(HOUSE).lerp(COLOURS[now_()], 0.35 + 0.55 * k);
       uniforms.uSourceOf.value[0].set(uniforms.uTint.value[0].x, uniforms.uTint.value[0].y, uniforms.uTint.value[0].z, 1);
-      beam.uniforms.uTint.value.copy(uniforms.uTint.value[0]).multiplyScalar(day ? 0.30 : 0.36); beam.uniforms.uUp.value = (0.42 + 0.58 * k) * flick * blink;
+      beam.uniforms.uTint.value.copy(uniforms.uTint.value[0]).multiplyScalar(day ? 0.34 : 0.42); beam.uniforms.uUp.value = (0.42 + 0.58 * k) * flick * blink;
       dust.uniforms.uUp.value = 0.35 + 0.5 * k;
 
       // The button goes in and comes up.
@@ -500,8 +509,8 @@ void main() {
         c.out = (c.out ?? chosen) + (chosen - (c.out ?? chosen)) * near;
         c.part.rotation.y = Math.PI * c.back;
         c.part.position.copy(c.home).addScaledVector(N, 0.020 * c.out + 0.24 * Math.sin(Math.PI * Math.min(1, Math.max(0, c.back))));
-        const facing = c.back < 0.5;
-        c.mesh.visible = facing;
+        const turned = c.back > 0.5;                                  // edge on, its picture gives way to its back
+        if (c.turned !== turned) { c.turned = turned; c.u.uBack.value = turned ? 1 : 0; c.face ??= [c.mesh.position.clone(), c.mesh.quaternion.clone()]; c.mesh.position.copy(c.face[0]); c.mesh.quaternion.copy(c.face[1]); if (turned) { c.mesh.position.x *= -1; c.mesh.quaternion.premultiply(OVER); } }
         c.u.uUp.value = (day ? 0.50 : 0.44) + 0.38 * c.out;
         if (chosen) c.u.uT.value = 6 + i * 3.1 + came() + (time % 40) * 0.6 * (state.playing ? 0 : 1);
       });

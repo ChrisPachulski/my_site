@@ -69,6 +69,18 @@ def upright(bm):
     return geo(turn(bm, 'x', 90))
 
 
+def sleek(shape):
+    """A small round thing in few faces, shaded as if it had many: one normal a corner, however sharply its faces meet."""
+    g = geo(shape)
+    T = g.L.reshape(-1, 3)
+    F = np.cross(g.V[T[:, 1]] - g.V[T[:, 0]], g.V[T[:, 2]] - g.V[T[:, 0]])
+    N = np.zeros_like(g.V)
+    for k in range(3):
+        np.add.at(N, T[:, k], F)
+    N /= np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
+    return S.Skin(g.V, T, N[T].reshape(-1, 3), np.full(T.size, 0.5), None, 'plain')
+
+
 def lid(x):
     return LOW + FALL * (x - X0)
 
@@ -213,7 +225,7 @@ def mask_of(kind, fewer=1.0):
     """The stage's own mask, cut as finely as it is on the stage, or in a share of its triangles."""
     from districts import east_stage
     whole = east_stage.mould
-    east_stage.mould = lambda f, step, tris, *a, **k: whole(f, step, tris * fewer, *a, **k)
+    east_stage.mould = lambda f, step, tris, *a, **k: whole(f, step, tris * fewer, *a, **{**k, 'eps': 0.012})      # its hair shades as locks, not as every curl
     try:
         return east_stage.mask(kind)
     finally:
@@ -241,10 +253,10 @@ def stage():
     put('gilt', geo(loft([[(x, y, z) for z, y in ((0.0, 0.0), (0.52, 0.0), (0.52, 0.030), (0.50, 0.036), (0.50, 0.190), (0.525, 0.205), (0.545, 0.235), (0.575, 0.250), (0.575, 0.275), (0.0, 0.275))] for x in (-w / 2, w / 2)])), E, dice=0.5, only=[(0, 0, 1), (0, -1, 0)])
     put('odeonenamel' if DAY else 'odeonblack', block(-1.62, 1.62, 0.048, 0.178, 0.49, 0.506, bevel=0), E, dice=0.25)
     room.spot('motto', ways(M @ E @ shift(0, 0.113, 0.508)))
-    put('gilt', [block(x - 0.018, x + 0.018, 0.196, 0.228, 0.505, 0.535, bevel=0) for x in np.linspace(-w / 2 + 0.05, w / 2 - 0.05, 29)], E)
+    put('gilt', [block(x - 0.018, x + 0.018, 0.196, 0.228, 0.505, 0.535, bevel=0) for x in np.linspace(-w / 2 + 0.05, w / 2 - 0.05, 29)], E, only=[(0, 0, 1), (0, -1, 0)])
     # The two masks over it, where the roof leaves them room, on a fan of leaf.
     for k, (x, y, kind, tilt) in enumerate(((0.92, 0.50, 'comic', 7), (1.36, 0.555, 'tragic', -7))):
-        room.add('odeonmask', mask_of(kind, 0.5), M @ E @ shift(x, y, 0.42) @ rot('z', tilt) @ rot('x', 10) @ np.diag([1.02, 1.02, 1.02, 1.0]), lit_at=(0, 0, 0.05))
+        room.add('odeonmask', mask_of(kind, 0.95), M @ E @ shift(x, y, 0.42) @ rot('z', tilt) @ rot('x', 10) @ np.diag([1.02, 1.02, 1.02, 1.0]), lit_at=(0, 0, 0.05))
     put('gilt', [geo(loft([[(-ww, y, 0.004), (0, y, 0.014), (ww, y, 0.004)] for y, ww in ((0.10, 0.012), (0.30, 0.026), (0.42 + 0.03 * (k % 2), 0.002))])).xf(shift(1.14, 0.30, 0.34) @ rot('z', -78 + 19.5 * k)) for k in range(9)], E)
     # The picture's cloth in its gilt frame.
     P = M @ shift(0, SCREEN[1], SCREEN[2] - Z0)
@@ -252,7 +264,7 @@ def stage():
     room.spot('screen', ways(P))
     prof = [(0.0, -0.03), (0.0, 0.018), (0.018, 0.030), (0.040, 0.028), (0.052, 0.050), (0.080, 0.056), (0.092, 0.036), (0.092, -0.03)]
     room.add('gilt', loft([[(sx * (WIDE / 2 + o), sy * (HIGH / 2 + o), z) for o, z in prof] for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], loop=True), P, dice=0.6)
-    room.add('gilt', [geo(ball(0.036, (sx * (WIDE / 2 + 0.045), sy * (HIGH / 2 + 0.045), 0.046), 1, (1, 1, 0.6))) for sx in (-1, 1) for sy in (-1, 1)], P)
+    room.add('gilt', [geo(ball(0.036, (sx * (WIDE / 2 + 0.045), sy * (HIGH / 2 + 0.045), 0.046), 1, (1, 1, 0.6))) for sx in (-1, 1) for sy in (-1, 1)], P, only=[(0, 0, 1)])
     # Curtains drawn back at either side, a fringed swag along the head.
     for s in (-1, 1):
         x0, x1 = sorted((s * 2.07, s * 1.42))
@@ -279,7 +291,7 @@ def stage():
     for k in range(7):
         x = -1.38 + 0.46 * k
         G = M @ shift(x, top, front - 0.075)
-        room.add('odeonbrass', lathe([(0, 0), (0.036, 0), (0.030, 0.010), (0.034, 0.028), (0.028, 0.034), (0, 0.032)], 18), G)
+        room.add('odeonbrass', lathe([(0, 0), (0.036, 0), (0.030, 0.010), (0.034, 0.028), (0.028, 0.034), (0, 0.032)], 14), G)
         fan = [(0.066 * math.sin(a), 0.010 + 0.082 * max(0.0, math.cos(a)) ** 0.5, -0.034 + 0.004 * math.cos(9 * a)) for a in np.linspace(-1.5, 1.5, 19)]
         room.add('odeonbrass', geo(loft([[(px, py, pz + e) for px, py, pz in fan] + [(0.0, 0.006, -0.026 + e)] for e in (0.0, 0.005)])), G)
         LIT.extend(spot(G, 0, 0.034, 0))
@@ -308,7 +320,7 @@ def couch():
     put('gilt', [block(-0.93, 0.93, 0.212, 0.220, s * 0.4325 - 0.0015, s * 0.4325 + 0.0015, bevel=0) for s in (-1, 1)], dice=0.5)
     put(SEAT, block(-0.92, 0.92, 0.255, 0.300, -0.40, 0.42, bevel=0.012), dice=0.3)
     for s in (-1, 1):                                             # two seat cushions
-        put(SEAT, pillow(0.80, 0.66, 0.165, s), shift(s * 0.405, 0.292, 0.085), tone=0.55, soft=True)
+        put(SEAT, pillow(0.80, 0.66, 0.165, s, 26), shift(s * 0.405, 0.292, 0.085), tone=0.55, soft=True)
         put('gilt', geo(ball(0.013, (s * 0.405, 0.450, 0.085), 1, (1, 0.5, 1))))
     # The back: higher in its middle, buttoned before, a framed field behind, which is what one sees from the door.
     crest = lambda x: 0.86 + 0.085 * math.exp(-(x / 0.34) ** 2) - 0.05 * (abs(x) / 0.93) ** 6      # noqa: E731
@@ -319,7 +331,7 @@ def couch():
         fr, bk = [], []
         for x in xs:
             y = 0.28 + (crest(x) - 0.03 - 0.28) * v
-            puff = 0.055 * (1 - (2 * v - 1) ** 4) * (1 - (abs(x) / 0.95) ** 8) - 0.030 * max(0.0, math.cos(x / 0.93 * math.pi * 3.5)) ** 6 * max(0.0, math.cos((v - 0.62) * math.pi * 2.2)) ** 6
+            puff = 0.055 * (1 - (2 * v - 1) ** 4) * (1 - (abs(x) / 0.95) ** 8) - 0.022 * max(0.0, math.cos(x / 0.93 * math.pi * 3.5)) ** 3 * max(0.0, math.cos((v - 0.62) * math.pi * 1.9)) ** 3
             fr.append((x, y, lean(y) + 0.030 + puff))
             bk.append((x, y, lean(y) - 0.070))
         front.append(fr)
@@ -335,30 +347,31 @@ def couch():
     put(WOOD, block(-0.93, 0.93, 0.262, 0.325, -0.425, -0.385, bevel=0.006), grain='x', dice=0.3)
     for s in (-1, 1):
         put(WOOD, geo(loft([[(s * (0.93 + dx), y, lean(y) + dz) for dx, dz in ((-0.050, -0.084), (0.010, -0.084), (0.010, 0.046), (-0.050, 0.046))] for y in (0.262, 0.50, 0.82)])))
-    put('gilt', [geo(ball(0.0062, (x, y, lean(y) - 0.0715), 0, (1, 1, 0.6))) for x, y in [(x, 0.345) for x in np.linspace(-0.85, 0.85, 20)] + [(x, crest(x) - 0.066) for x in np.linspace(-0.85, 0.85, 20)] + [(s * 0.862, y) for s in (-1, 1) for y in np.linspace(0.39, 0.76, 5)]])
+    put('gilt', [sleek(ball(0.0062, (x, y, lean(y) - 0.0715), 0, (1, 1, 0.6))) for x, y in [(x, 0.345) for x in np.linspace(-0.85, 0.85, 20)] + [(x, crest(x) - 0.066) for x in np.linspace(-0.85, 0.85, 20)] + [(s * 0.862, y) for s in (-1, 1) for y in np.linspace(0.39, 0.76, 5)]], only=[(0, 0, 1)])
     put('gilt', geo(turn(lathe([(0.0, 0.020), (0.030, 0.018), (0.040, 0.006), (0.058, 0.012), (0.064, 0.0)], 26), 'x', -90)), shift(0, 0.905, lean(0.905) - 0.086))
     for s in (-1, 1):                                             # arms that roll outward, a rose on the end of each
         A = shift(s * 0.90, 0, 0)
-        put(SEAT, geo(loft([[(s * (0.010 + 0.095 * math.cos(a)), 0.555 + 0.088 * math.sin(a), z) for a in (TAU * k / 20 for k in range(20))] for z in (-0.37, -0.30, 0.05, 0.36, 0.405)])), A, soft=True)
+        put(SEAT, geo(loft([[(s * (0.010 + 0.095 * math.cos(a)), 0.555 + 0.088 * math.sin(a), z) for a in (TAU * k / 28 for k in range(28))] for z in (-0.37, -0.28, -0.05, 0.18, 0.34, 0.405)])), A, soft=True)
         put(SEAT, block(-0.050, 0.055, 0.262, 0.52, -0.37, 0.395, bevel=0.012), A, dice=0.25)
         put(WOOD, geo(loft([[(s * 0.010 + r * math.cos(a), 0.555 + 0.93 * r * math.sin(a), z) for a in (TAU * k / 26 for k in range(26))] for r, z in ((0.0, 0.424), (0.060, 0.426), (0.090, 0.418), (0.099, 0.404))])), A)
         put(WOOD, block(-0.045, 0.058, 0.262, 0.50, 0.392, 0.415, bevel=0.007), A)
-        put('gilt', [geo(ball(0.017, (s * 0.010, 0.555, 0.430), 2, (1, 1, 0.55)))] + [geo(ball(0.0135, (s * 0.010 + 0.036 * math.cos(a), 0.555 + 0.036 * math.sin(a), 0.427), 1, (1.25, 0.8, 0.5))) for a in (TAU * k / 6 for k in range(6))], A)
+        put('gilt', [sleek(ball(0.017, (s * 0.010, 0.555, 0.430), 1, (1, 1, 0.55)))] + [sleek(ball(0.0135, (s * 0.010 + 0.036 * math.cos(a), 0.555 + 0.036 * math.sin(a), 0.427), 1, (1.25, 0.8, 0.5))) for a in (TAU * k / 6 for k in range(6))], A, only=[(0, 0, -1)])
     # Somebody has just been here: a pillow, a throw over the back, a dish of something.
-    put('odeonenamel' if DAY else 'domus-blue', pillow(0.40, 0.38, 0.15, 3, 22), shift(0.60, 0.50, -0.17) @ rot('x', 62) @ rot('y', 8), tone=0.6, soft=True)
+    put('odeonenamel' if DAY else 'domus-blue', pillow(0.40, 0.38, 0.15, 3, 20), shift(0.60, 0.50, -0.17) @ rot('x', 62) @ rot('y', 8), tone=0.6, soft=True)
     ridge = crest(-0.56) + 0.036                                  # a throw: up the front, over the rail, down behind, clear of the stuffing all the way
     line = [(0.50, lean(0.50) + 0.112), (0.62, lean(0.62) + 0.112), (0.74, lean(0.74) + 0.106), (0.84, lean(0.84) + 0.090), (ridge - 0.012, lean(0.88) + 0.066), (ridge + 0.004, lean(0.9) + 0.030), (ridge + 0.004, lean(0.9) - 0.030), (ridge - 0.014, lean(0.9) - 0.098), (0.83, lean(0.83) - 0.112), (0.72, lean(0.72) - 0.108), (0.60, lean(0.60) - 0.104), (0.46, lean(0.46) - 0.100)]
     fold = lambda u, k: 0.0075 * math.sin(19 * u + 0.35 * k) + 0.004 * math.sin(43 * u + k)      # noqa: E731
     way = [(0.0, 1.0)] * 4 + [(0.7, 0.7), (1.0, 0.2), (1.0, -0.2), (0.7, -0.7)] + [(0.0, -1.0)] * 4
-    rows = [[(-0.56 + 0.42 * (u - 0.5) + 0.010 * math.sin(1.3 * k), y + n_[0] * fold(u, k), z + n_[1] * (0.004 + fold(u, k))) for u in np.linspace(0, 1, 19)] for k, ((y, z), n_) in enumerate(zip(line, way))]
+    rise = lambda x, k: (crest(x) - crest(-0.56)) * (0, 0, 0.25, 0.7, 1, 1, 1, 1, 0.7, 0.25, 0, 0)[k]      # the rail climbs toward the middle, and the throw with it   # noqa: E731
+    rows = [[(-0.56 + 0.42 * (u - 0.5) + 0.010 * math.sin(1.3 * k), y + rise(-0.56 + 0.42 * (u - 0.5), k) + n_[0] * (0.006 + fold(u, k)), z + n_[1] * (0.004 + fold(u, k))) for u in np.linspace(0, 1, 19)] for k, ((y, z), n_) in enumerate(zip(line, way))]
     put('domus-wool', geo(loft([r + [(x, y - 0.007 * n_[0], z - 0.007 * n_[1]) for x, y, z in r[::-1]] for r, n_ in zip(rows, way)])), tone=0.6, soft=True)
-    for a, b, mat in ((0.30, 0.62, 'odeonvelvet' if DAY else 'odeoncrimson'), (0.78, 0.86, 'gilt'), (9.85, 10.15, 'gilt'), (10.32, 10.70, 'odeonvelvet' if DAY else 'odeoncrimson')):      # woven bands at its ends
-        some = [[tuple((1 - t % 1) * np.array(p) + (t % 1) * np.array(q) + np.array([0, 0.0016 * way[int(t)][0], 0.0016 * way[int(t)][1]])) for p, q in zip(rows[int(t)], rows[int(t) + 1])] for t in (a, b)]
+    for a, b, mat in ((0.30, 0.62, 'odeonvelvet' if DAY else 'odeoncrimson'), (0.78, 0.86, 'gilt'), (10.12, 10.24, 'gilt'), (10.40, 10.78, 'odeonvelvet' if DAY else 'odeoncrimson')):      # woven bands at its ends
+        some = [[tuple((1 - t % 1) * np.array(p) + (t % 1) * np.array(q) + np.array([0, 0.0036 * way[int(t)][0], 0.0036 * way[int(t)][1]])) for p, q in zip(rows[int(t)], rows[int(t) + 1])] for t in (a, b)]
         put(mat, strip(*some, lambda mid, s=way[int(a)][1]: (0, 0, s)), tone=0.5)
     D = shift(-0.44, 0.466, 0.12)
     put('odeonivory', lathe([(0, 0.004), (0.045, 0.0), (0.050, 0.010), (0.088, 0.034), (0.105, 0.062), (0.099, 0.064), (0.080, 0.036), (0, 0.020)], 36), D, soft=True)
     q = rng('nuts')
-    put('deal' if DAY else 'domus-puff', [geo(ball(0.0125 + 0.003 * q.random(), (0.055 * math.sqrt(q.random()) * math.cos(a), 0.042 + 0.012 * q.random(), 0.055 * math.sqrt(q.random()) * math.sin(a)), 1, (1, 0.8, 1.25))) for a in (2.4 * k for k in range(18))], D, tone=0.6)
+    put('deal' if DAY else 'domus-puff', [geo(ball(0.0125 + 0.003 * q.random(), (0.055 * math.sqrt(q.random()) * math.cos(a), 0.042 + 0.012 * q.random(), 0.055 * math.sqrt(q.random()) * math.sin(a)), 1, (1, 0.8, 1.25))) for a in (2.4 * k for k in range(18))], D, tone=0.6, only=[(0, 1, 0)])
 
 
 def button():
@@ -411,7 +424,7 @@ def lantern():
     for k in range(6):
         a = TAU * k / 6
         G = W @ shift(r0 * math.cos(a), r0 * math.sin(a), 0)
-        put('odeonbrass', upright(lathe([(0.049, -0.007), (0.057, -0.006), (0.057, 0.006), (0.049, 0.007), (0.049, -0.007)], 20)), G, to='wheel', lit_at=(0.10, 0.04, 0.02))
+        put('odeonbrass', upright(lathe([(0.049, -0.007), (0.057, -0.006), (0.057, 0.006), (0.049, 0.007), (0.049, -0.007)], 18)), G, to='wheel', lit_at=(0.10, 0.04, 0.02))
         room.spot('glass%d' % k, ways(M @ G))
         b = a + TAU / 12
         put('odeonbrass', tube([(0.022 * math.cos(b), 0.022 * math.sin(b), 0), (0.188 * math.cos(b), 0.188 * math.sin(b), 0)], 0.0045, 6), W, to='wheel', lit_at=(0.10, 0.04, 0.02))
@@ -437,14 +450,14 @@ def lantern():
         room.point(LAMP, spot(M, 0.10, AXIS + 0.16, -0.02), 3.0, 0.05)
     else:                                                         # a lamp in a tin house with a chimney, its light in every seam
         H = shift(0, 0, -0.115)
-        put('copper', lathe([(0.140, T), (0.146, T + 0.012), (0.146, T + 0.030), (0.138, T + 0.036)], 40), H)
-        put('odeonblack', lathe([(0.138, T + 0.034), (0.138, T + 0.40)], 40), H, dice=0.11)
+        put('copper', lathe([(0.140, T), (0.146, T + 0.012), (0.146, T + 0.030), (0.138, T + 0.036)], 36), H)
+        put('odeonblack', lathe([(0.138, T + 0.034), (0.138, T + 0.40)], 36), H, dice=0.15)
         put('copper', lathe([(0.138, T + 0.392), (0.150, T + 0.398), (0.150, T + 0.420), (0.140, T + 0.428), (0.090, T + 0.485), (0.062, T + 0.505), (0.056, T + 0.520), (0.056, T + 0.700), (0.064, T + 0.706), (0.064, T + 0.718), (0.040, T + 0.722)], 30), H, soft=True)
         put('copper', lathe([(0.098, T + 0.745), (0.100, T + 0.752), (0.060, T + 0.790), (0.012, T + 0.806), (0.012, T + 0.826), (0, T + 0.834)], 30), H, soft=True)
         put('iron', [tube([(0.055 * math.cos(a), T + 0.70, 0.055 * math.sin(a)), (0.070 * math.cos(a), T + 0.76, 0.070 * math.sin(a))], 0.004, 5) for a in (TAU * k / 5 for k in range(5))], H)
         for a in (0.25, math.pi - 0.25, -math.pi / 2):            # a door in each side with slits, hinged and latched
             D = H @ shift(0, T + 0.205, 0) @ rot('y', math.degrees(math.pi / 2 - a)) @ shift(0, 0, 0.137)
-            put('copper', [block(sx * 0.052 - 0.006, sx * 0.052 + 0.006, -0.105, 0.105, -0.012, 0.007, bevel=0.002) for sx in (-1, 1)] + [block(-0.058, 0.058, sy * 0.105 - 0.006, sy * 0.105 + 0.006, -0.008, 0.007, bevel=0.002) for sy in (-1, 1)], D)
+            put('copper', [block(sx * 0.052 - 0.006, sx * 0.052 + 0.006, -0.105, 0.105, -0.012, 0.007, bevel=0) for sx in (-1, 1)] + [block(-0.058, 0.058, sy * 0.105 - 0.006, sy * 0.105 + 0.006, -0.008, 0.007, bevel=0) for sy in (-1, 1)], D)
             put('flame', [block(-0.032, 0.032, y - 0.0045, y + 0.0045, 0.0005, 0.003, bevel=0) for y in (-0.054, -0.030, -0.006, 0.018, 0.042)], D, ghost=True)
             put('odeonbrass', geo(ball(0.009, (0.043, 0, 0.012), 1)), D)
         put('copper', geo(turn(lathe([(0.092, 0.0), (0.092, 0.030), (0.060, 0.080), (0.052, 0.110)], 32), 'x', 90)).xf(shift(0, AXIS, 0.005)))
@@ -458,7 +471,7 @@ def lantern():
     put('deal', [block(-0.17, 0.17, 0.0, 0.014, -0.085, 0.085, bevel=0.002)] + [block(-0.17, 0.17, 0.014, 0.125, s * 0.079 - 0.006, s * 0.079 + 0.006, bevel=0.002) for s in (-1, 1)] + [block(s * 0.164 - 0.006, s * 0.164 + 0.006, 0.014, 0.125, -0.073, 0.073, bevel=0.002) for s in (-1, 1)], grain='x')
     for k in range(6):
         G = shift(-0.125 + 0.050 * k, 0.092, 0) @ rot('z', 5 * math.sin(3 * k)) @ rot('y', 90)
-        put('odeonbrass', upright(lathe([(0.052, -0.004), (0.060, -0.004), (0.060, 0.004), (0.052, 0.004), (0.052, -0.004)], 16)), G)
+        put('odeonbrass', upright(lathe([(0.052, -0.004), (0.060, -0.004), (0.060, 0.004), (0.052, 0.004), (0.052, -0.004)], 12)), G)
         room.spot('spare%d' % k, ways(C @ G))
 
 
@@ -481,7 +494,7 @@ def cat():
     f = f.shifted(lambda Q: 0.0010 * np.sin(Q[:, 1] * 260 + 40 * Q[:, 0]) * np.sin(Q[:, 0] * 210))
     face = np.array([0, 0.372, 0.085])
     tint = lambda Q: np.clip(0.30 + 0.16 * np.sin(Q[:, 1] * 95 + 3.0 * np.sin(Q[:, 0] * 30)) * (Q[:, 1] < 0.33) + 0.60 * np.exp(-(((Q - [0, 0.250, 0.075]) / [0.030, 0.062, 0.035]) ** 2).sum(axis=1)) + 0.55 * np.exp(-(((Q - [0, 0.350, 0.098]) / [0.022, 0.016, 0.018]) ** 2).sum(axis=1)) + 0.55 * (Q[:, 1] < 0.022) * (Q[:, 2] > 0.04), 0, 1)      # noqa: E731
-    return faces.cut(f, 0.0052, 2700, lambda Q: np.clip(1.2 - np.linalg.norm(Q - face, axis=1) / 0.085, 0, 1) * 0.85), tint
+    return faces.cut(f, 0.0052, 2350, lambda Q: np.clip(1.2 - np.linalg.norm(Q - face, axis=1) / 0.085, 0, 1) * 0.85), tint
 
 
 def minder():
@@ -545,11 +558,10 @@ def masks():
         room.pivot('mask%d' % k, spot(Q))
         kind = ('comic', 'tragic', 'comic', 'tragic')[k]
         size = (0.80, 0.80, 0.74, 0.80)[k]
-        room.add('odeonmask', mask_of(kind), Q @ np.diag([size * (1, 1, 1.05, 0.93)[k], size, size, 1.0]), to='mask%d' % k, lit_at=(-0.06, 0.0, 0))
+        room.add('odeonmask', mask_of(kind, 1.4), Q @ np.diag([size * (1, 1, 1.05, 0.93)[k], size, size, 1.0]), to='mask%d' % k, lit_at=(-0.06, 0.0, 0))
         if k == 2:
             put('gilt', geo(loft([[(rr * math.sin(a), y, 0.80 * rr * math.cos(a)) for a in np.linspace(-1.35, 1.35, 17)] for rr, y in ((0.098, 0.120), (0.102, 0.135), (0.104, 0.160))] )), shift(x, 1.445, 0.064), to='mask2', lit_at=(-0.06, 0, 0))
             put('gilt', [geo(loft([[(-ww, y, 0), (0, y, 0.004), (ww, y, 0)] for y, ww in ((0.150, 0.011), (0.180, 0.008), (0.204, 0.001))])).xf(rot('y', math.degrees(a)) @ shift(0, 0, 0.084)) for a in np.linspace(-1.1, 1.1, 7)], shift(x, 1.445, 0.064), to='mask2', lit_at=(-0.06, 0, 0))
-        put('odeonbrass', [tube([(0, -0.225, 0.012), (0, -0.205, 0.045), (0, -0.150, 0.048)], 0.0060, 7)], N)
     # Four little wheels under the one that keeps a number.
     for j in range(4):
         D = shift(PLACES[2] - 0.054 + 0.036 * j, 1.012, 0.020)
@@ -592,8 +604,6 @@ def cards():
         own = dict(to='card%d' % k, lit_at=(-0.05, 0, 0))
         room.add('odeonivory', block(-a / 2, a / 2, -b / 2, b / 2, 0.0, 0.006, bevel=0.002), C, dice=0.16, tone=0.7, **own)
         room.add('odeoncrimson', block(-a / 2, a / 2, -b / 2, b / 2, -0.006, 0.0, bevel=0.002), C, dice=0.25, tone=0.4, **own)
-        room.add('gilt', geo(turn(ring(0.10, 0.004, 26, 5), 'x', 90)), C @ shift(0, 0, -0.007), **own)
-        room.add('gilt', geo(prism([(-0.030, 0.042), (-0.030, -0.042), (0.048, 0.0)], -0.010, -0.006, 'z')), C, **own)
         room.spot('card%d' % k, ways(C @ shift(0, 0, 0.0072)))
     R = M @ shift(COLS[0], ROWS[0], 0.062)
     room.pivot('light', spot(R))
@@ -656,13 +666,13 @@ def five():
     put = put_in(M)
     put('oakdark', [block(-0.68 + 0.272 * k + 0.003, -0.68 + 0.272 * (k + 1) - 0.003, 1.00, 1.92, 0.0, 0.030, bevel=0.005) for k in range(5)], dice=0.3)
     put(DARK, [block(-0.72, 0.72, y - 0.030, y + 0.030, 0.0, 0.046, bevel=0.007) for y in (0.985, 1.935)], grain='x', dice=0.4)
-    put('iron', [geo(ball(0.009, (s * 0.69, y, 0.047), 1, (1, 1, 0.6))) for s in (-1, 1) for y in (0.985, 1.935)])
+    put('iron', [sleek(ball(0.009, (s * 0.69, y, 0.047), 1, (1, 1, 0.6))) for s in (-1, 1) for y in (0.985, 1.935)], only=[(-1, 0, 0)])
     q = rng('five')
     for k in range(5):
         x = -0.544 + 0.272 * k
         N = shift(x, 1.33, 0.030)
         put(('ironworn', 'copper', 'iron', 'bronze', 'lead')[k], block(-0.050, 0.050, -0.110, 0.110, 0, 0.014, bevel=0.003), N, dice=0.12)
-        put('iron', [geo(ball(0.0058, (sx * 0.038, sy * 0.096, 0.015), 1, (1, 1, 0.6))) for sx in (-1, 1) for sy in (-1, 1)], N)
+        put('iron', [sleek(ball(0.0058, (sx * 0.038, sy * 0.096, 0.015), 0, (1, 1, 0.6))) for sx in (-1, 1) for sy in (-1, 1)], N, only=[(-1, 0, 0)])
         plate(M @ shift(x, 1.105, 0.030), 0.110, 0.050, 'odeonivory', 'iron', 0.005)
         room.spot('old%d' % k, ways(M @ shift(x, 1.105, 0.0360)))
         room.pivot('old%d' % k, spot(M @ N, 0, 0, 0.040))
@@ -726,7 +736,7 @@ def wardrobe():
     M = at(X0, 0, 16.55, 90)                                     # x to the north; z out of the wall
     put = put_in(M)
     put('odeonbrass', [tube([(-0.72, 2.02, 0.20), (0.72, 2.02, 0.20)], 0.011, 10), *[geo(ball(0.019, (s * 0.725, 2.02, 0.20), 2)) for s in (-1, 1)], *[tube([(s * 0.58, 2.10, 0.0), (s * 0.58, 2.10, 0.12), (s * 0.58, 2.03, 0.20)], 0.0075, 8) for s in (-1, 1)]])
-    stuffs = (('odeoncrimson', 'gilt', 'gilt'), ('domus-blue', 'odeonivory', 'odeoncrimson'), ('odeonvelvet', 'gilt', 'gilt')) if DAY else (('odeonvelvet', 'gilt', 'gilt'), ('odeoncrimson', 'gilt', 'odeonivory'), ('domus-blue', 'odeonivory', 'gilt'))
+    stuffs = (('odeoncrimson', 'gilt', 'gilt'), ('domus-blue', 'odeonivory', 'odeoncrimson'), ('odeonvelvet', 'gilt', 'domus-wool')) if DAY else (('odeonvelvet', 'gilt', 'gilt'), ('odeoncrimson', 'gilt', 'odeonivory'), ('domus-blue', 'odeonivory', 'gilt'))
     for k, (x, cut, mats) in enumerate(zip((-0.47, 0.02, 0.48), (0, 1, 2), stuffs)):
         G = shift(x, 1.965, 0.20) @ rot('y', (24, -8, 14)[k]) @ np.diag([0.86, 1.0, 0.86, 1.0])
         for key, g in store.garment(cut).items():
@@ -758,7 +768,10 @@ def sconces():
     for x, z, yaw in ((X0, 10.75, 90), (X0, 15.52, 90), (X1, 11.42, 270), (X1, 17.45, 270)):
         M = at(x, 1.92, z, yaw)
         put = put_in(M)
-        put('odeonbrass', geo(loft([[(1.0 * r * math.sin(a) * (1 + 0.05 * math.cos(9 * a)), 0.09 + r * math.cos(a) * (1 + 0.05 * math.cos(9 * a)), 0.010 + dz) for a in (TAU * j / 27 for j in range(27))] for r, dz in ((0.128, 0.012), (0.118, 0.020), (0.070, 0.004), (0.012, 0.0))])), soft=True)
+        shell = lambda r, dz, dr=0.0: [((r * (1 + 0.055 * r / 0.128 * math.cos(9 * a)) + dr) * math.sin(a), 0.09 + (r * (1 + 0.055 * r / 0.128 * math.cos(9 * a)) + dr) * math.cos(a), 0.010 + dz + 0.004 * r / 0.128 * math.cos(9 * a)) for a in (TAU * j / 36 for j in range(36))]      # noqa: E731
+        put('odeonivory', geo(loft([shell(0.126, 0.024), shell(0.095, 0.012), shell(0.050, 0.003), shell(0.010, 0.0)])), soft=True, tone=0.35)
+        put('odeonbrass', geo(loft([shell(0.126, 0.024), shell(0.126, 0.029, 0.004), shell(0.126, 0.014, 0.006)])), soft=True)
+        put('odeonbrass', sleek(ball(0.016, (0, 0.09, 0.012), 1, (1, 1, 0.6))))
         put('odeonbrass', [tube(S.curve([(0, -0.05, 0.012), (0, -0.085, 0.075), (0, -0.055, 0.135), (0, -0.012, 0.150)], 5), 0.0085, 9), upright(lathe([(0, 0), (0.030, 0.0), (0.026, 0.010), (0, 0.014)], 22)).xf(shift(0, -0.05, 0.0)), geo(lathe([(0, -0.012), (0.050, -0.012), (0.058, -0.004), (0.050, 0.002), (0, 0.002)], 26)).xf(shift(0, 0, 0.150))])
         oil(M @ shift(0, 0.002, 0.150) @ rot('y', -90), 13 if DAY else 30, 0.86)
 
