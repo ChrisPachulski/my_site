@@ -1,6 +1,6 @@
 # The insides
 
-A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house and the library round the forecourt, the domus, the first in a district, the east tenement across the street from it, and the gate house at the south gate; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
+A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, and the gate house at the south gate; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
 What an inside costs a visitor who never goes near its door is nothing: its code and its one file are asked for when they come within 14 m of it.
 
 ## How it goes together

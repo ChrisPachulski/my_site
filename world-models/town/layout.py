@@ -31,7 +31,7 @@ HOUSES = {
     'row-west':   (37.0, 12.0, -32.6, 56.2, 90, [A, A, A, A, A, A], dict(awnings=range(6), plaster='stone-plaster-ochre', dormers=4, chimneys=3)),
     'smithy':     (14.0, 12.0, 32.6, 44.0, 270, [Wd, dict(A0, w=3.4, spring=2.3), B], dict(plaster='stone-plaster-rose', dormers=2, chimneys=1, day_roof='hip', unlit=(2,))),
     'counting':   (13.2, 12.0, 32.6, 58.4, 270, [Wd, dict(A0, w=3.2), Wd], dict(plaster='stone-plaster', dormers=2, chimneys=1)),
-    'bakery':     (13.6, 12.0, 32.6, 72.2, 270, [A, D, A], dict(plaster='stone-plaster-ochre', dormers=2, chimneys=2, awnings=(0,), awning_mat='stone-cloth-cream')),
+    'bakery':     (13.6, 12.0, 32.6, 72.2, 270, [A, D, A0], dict(plaster='stone-plaster-ochre', dormers=2, chimneys=2, awnings=(0,), awning_mat='stone-cloth-cream')),      # its third arch is walked through (interiors/rooms.py)
     'schola':     (21.2, 14.0, -16.0, 87.6, 180, [Wd, Wd, dict(A0, w=2.4, spring=2.2), Wd, Wd], dict(plaster='stone-plaster', dormers=3, chimneys=1, lanterns=False, jet=0.0, day_roof='gable_x', day_pitch=20)),
     'domus':      (17.0, 16.0, -12.3, 110.5, 90, [A, Wd, {'kind': 'round'}, Wd, A], dict(plaster='stone-plaster-ochre', floors=2, dormers=3, chimneys=2, awnings=(0,), night_floors=1)),
     'insula-w':   (15.0, 14.0, -11.3, 128.5, 90, [A, A, D, A], dict(plaster='stone-plaster-rose', floors=2, dormers=2, chimneys=1, night_floors=1, awnings=(1,), awning_mat='stone-cloth-cream')),
@@ -111,7 +111,7 @@ def town():
     put(once('cart', props.cart), place(-1.2, 0, 118.0, 180))
     for k, z in enumerate(LINES):
         put(once('line%d' % k, lambda: props.line_across(9.6, seed=k, sag=0.55 + 0.1 * (k % 3))), place(0, 6.6 + 0.5 * (k % 2), z, (k * 37) % 13 - 6))
-    for k, (x, z) in enumerate(((-22, 36.5), (22, 36.5), (-22, 75.4), (22.5, 77.4))):
+    for k, (x, z) in enumerate(((-22, 36.5), (22, 36.5), (-22, 75.4), (22.6, 79.0))):      # the last beside the bakery's way in, which is walked through
         put(once('brazier', props.torch), place(x, 0, z))
     for k, (x, z, yaw) in enumerate(((-7.5, 55, 90), (7.5, 55, 270), (0, 47.3, 0), (0, 62.7, 180))):
         put(once('bench', props.bench), place(x, 0, z, yaw))

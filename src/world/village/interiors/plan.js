@@ -324,6 +324,37 @@ export const INTERIORS = [
       { id: 'gatehouse-contract', at: [7.46, 142.9], half: [0.28, 0.38], y: [0.7, 1.2], reach: 4.5, off: 1.4, sign: { top: 1.45 }, verb: 'open', work: { day: 'Open the contract', night: 'Open the contract' }, post: 'the-gate-wins' },
     ],
   },
+  {
+    // Its south leaf stands along the south wall, which is a hand's breadth from the jamb.
+    id: 'bakery', name: 'The bakery', project: null, near: NEAR,
+    door: { front: 26.6, inner: 27.1, mid: 76.7333, w: 3.0, h: 3.65, spring: 2.15, out: [-1, 0], open: 11, wide: [170, 93] },
+    room: { x: [27.12, 34.9], z: [71.5, 78.46], top: 5.5 },
+    box: { x: [26.6, 38.6], z: [65.4, 79] },
+    windows: [],
+    way: [[13, 76.7333], [19.5, 76.7333]],                              // straight in: the door is not in the middle of the room, and who makes for that comes on the jamb
+    solids: [
+      { id: 'leaf-north', at: [27.2, 74.46], half: [0.12, 0.77] },
+      { id: 'leaf-south', from: [27.2, 78.32], to: [28.62, 78.38], r: 0.09 },
+      { id: 'oven', at: [34.05, 76.35], half: [0.87, 1.42] },
+      { id: 'peel', at: [32.76, 76.2], half: [0.46, 0.09] },
+      { id: 'measure', at: [34.62, 74.1], half: [0.3, 0.6] },
+      { id: 'sacks', at: [33.95, 71.98], half: [0.95, 0.5] },
+      { id: 'rack', at: [32.0, 71.78], half: [0.9, 0.3] },
+      { id: 'trough', at: [29.9, 71.88], half: [1.02, 0.4] },
+      { id: 'hatch', at: [27.31, 72.4], half: [0.22, 0.66] },
+      { id: 'mill', at: [30.4, 74.1], r: 0.8 },
+      { id: 'bench', at: [30.72, 78.1], half: [1.36, 0.38] },
+      { id: 'pig-bin', at: [29.0, 78.1], r: 0.28 },
+      { id: 'peels', at: [34.32, 78.14], half: [0.58, 0.32] },
+    ],
+    things: [
+      { id: 'bakery-note', at: [33.18, 77.32], half: [0.1, 0.3], y: [1.0, 1.95], reach: 4.5, off: 1.2, sign: { top: 2.05 }, verb: 'take', work: { day: 'Take the note from its nail', night: 'Take the note from its nail' } },
+      { id: 'bakery-bench', at: [30.72, 78.15], half: [1.2, 0.25], y: [0.85, 2.0], reach: 4.5, off: 1.5, sign: { top: 2.3 }, verb: 'knock', work: { day: 'Knock on the next loaf', night: 'Knock on the next loaf' } },
+      { id: 'bakery-wood', at: [34.62, 74.1], half: [0.28, 0.5], y: [0.2, 2.2], reach: 4.5, off: 1.5, sign: { top: 2.4 }, verb: 'stoke', work: { day: 'Burn another armful of the wood', night: 'Burn another armful of the wood' } },
+      { id: 'bakery-mill', at: [30.4, 74.1], half: [0.6, 0.6], y: [0.3, 1.75], reach: 4.5, off: 1.7, sign: { top: 2.0, side: 0.9 }, verb: 'turn', work: { day: 'Turn the mill: ground what the scanners say', night: 'Turn the mill: ground what the scanners say' } },
+      { id: 'bakery-hatch', at: [27.3, 72.4], half: [0.2, 0.55], y: [0.95, 2.0], reach: 4.5, off: 1.5, sign: { top: 2.66 }, verb: 'open', work: { day: 'Open the hatch to the street: nobody else may', night: 'Open the hatch to the street: nobody else may' }, post: 'improve-while-i-sleep' },
+    ],
+  },
 ];
 
 // The ground of one: its floor and the way in, as one outline. It reaches LAP out of the front, over the town's own ground, so nobody is

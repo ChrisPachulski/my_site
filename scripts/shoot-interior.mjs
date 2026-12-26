@@ -11,12 +11,15 @@ import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { INTERIORS, toDoor } from '../src/world/village/interiors/plan.js';
 
 const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
 const out = path.resolve(args[0] && !args[0].startsWith('--') ? args[0] : 'interior-frames');
 const url = flag('url', 'http://localhost:5261/');
 const id = flag('id', 'smithy');
+const room = INTERIORS.find((r) => r.id === id);
+if (!room) { console.log('no inside is called ' + id + ' (' + INTERIORS.map((r) => r.id).join(', ') + ')'); process.exit(1); }
 const only = flag('only')?.split(',') ?? null;
 const [width, height] = flag('size', '1600x1000').split('x').map(Number);
 const MODES = flag('mode') ? [flag('mode')] : ['day', 'night'];
@@ -24,6 +27,7 @@ const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '-
 
 // [x, z] of the stand, [x, z] of what it looks at, and how high over the ground there.
 const from = (at, look, y = 1.6, more = {}) => ({ at, look, y, ...more });
+const PATIENCE = 60000;                                               // how long a door is waited for
 const STANDS = {
   smithy: {
     piazza: from([17.2, 47.6], [27, 43.4], 2.4),
@@ -262,6 +266,35 @@ STANDS.gatehouse = {
   drawn: from([7.6, 142.1], [10.2, 142.6], 1.45, { work: ['gatehouse-bolt'], wait: 4200 }),
   turned: from([8.15, 143.95], [8.15, 145.3], 1.45, { work: ['gatehouse-knobs'], wait: 780 }),
 };
+// The bakery, by the south end of the piazza's east side.
+STANDS.bakery = {
+  piazza: from([14.8, 72.4], [27, 76.2], 2.2),
+  'piazza-near': from([20.4, 75.4], [28, 76.7], 1.8),
+  front: from([23.6, 76.4], [30, 76.7], 1.6),
+  doorway: from([27.0, 76.7], [34, 76.0], 1.5),
+  mill: from([28.7, 75.5], [30.4, 74.1], 0.95),
+  slate: from([31.75, 75.1], [29.9, 71.5], 1.45),
+  ground: from([29.9, 75.6], [29.9, 71.5], 1.55, { work: ['bakery-mill'], wait: 3600 }),
+  trough: from([29.9, 73.15], [29.9, 71.8], 0.85),
+  oven: from([31.75, 76.95], [34, 76.2], 1.35),
+  mouth: from([32.55, 76.72], [33.8, 76.2], 1.15),
+  note: from([32.2, 77.3], [33.2, 77.46], 1.42),
+  burning: from([31.95, 77.1], [33.2, 76.9], 1.45, { work: ['bakery-note'], wait: 1450 }),
+  measure: from([33.0, 74.35], [34.8, 74.1], 1.30),
+  idle: from([32.1, 74.8], [34.2, 75.4], 1.40, { work: ['bakery-wood'], wait: 2400 }),
+  bench: from([30.75, 76.45], [30.7, 78.3], 1.20),
+  knock: from([30.75, 76.55], [30.7, 78.3], 1.25, { work: ['bakery-bench'], wait: 1750 }),
+  loaf: from([30.85, 77.2], [30.72, 78.1], 0.95),
+  rack: from([32.0, 73.35], [32.0, 71.6], 1.35),
+  sacks: from([33.2, 73.5], [34.1, 72.0], 0.72),
+  hatch: from([28.9, 72.75], [27.1, 72.4], 1.50),
+  opened: from([28.7, 72.65], [27.0, 72.4], 1.50, { work: ['bakery-hatch'], wait: 3200 }),
+  'from-back': from([32.4, 74.2], [27.2, 75.6], 1.45),
+  'from-corner': from([33.0, 73.6], [28.6, 78.2], 1.35),
+  'from-door-side': from([27.9, 77.6], [33.0, 72.4], 1.45),
+  up: from([28.6, 76.4], [31.8, 75.0], 4.2),
+  floor: from([28.6, 76.6], [30.0, 75.3], 0.1),
+};
 const PUT = ({ at, look, y }) => {
   const g = window.__village.ground;
   const [dx, dz] = [look[0] - at[0], look[1] - at[1]];
@@ -289,7 +322,18 @@ try {
     for (const [name, s] of Object.entries(shots)) {
       if ((only && !only.includes(name)) || (s.mode && s.mode !== mode)) continue;
       await page.evaluate(PUT, s);
-      if (!args.includes('--before')) await page.waitForFunction((which) => { const i = window.__village.probe().interiors?.[which]; return !i || i.state === 'open' || (i.state === 'far' && i.far > 14) || (i.state === 'shut' && i.far > 12); }, id, { timeout: 120000 });
+      // Until its door stands as it will stand there: open, or, for a stand it does not open for, shut or not asked for. Some never settle (a room that throws, a district that did not come): then this says so and goes on.
+      if (!args.includes('--before')) {
+        const off = toDoor(room, ...s.at);                             // the page's own answer is the last stand's until its next frame
+        const settled = await page.waitForFunction(({ which, near, opens, off }) => { const i = window.__village.probe().interiors?.[which]; return !i ? 'none' : i.state === 'open' || (i.state === 'far' && off >= near) || (i.state === 'shut' && off >= opens) ? i.state : null; }, { which: id, near: room.near, opens: room.door.open, off }, { timeout: PATIENCE }).then((h) => h.jsonValue(), () => null);
+        const it = await page.evaluate((which) => window.__village.probe().interiors?.[which], id);
+        if (settled === null) {
+          bad += 1;
+          console.log('gave up on ' + name + ' (' + mode + ') after ' + PATIENCE / 1000 + ' s: ' + (it.far === null ? 'the walk has not begun' : off.toFixed(1) + ' m from the door of ' + id + ', which is asked for within ' + room.near + ' m and opens at ' + room.door.open + ' m, it is still "' + it.state + '"') + (errors.length ? '; ' + errors.at(-1).slice(0, 300) : ''));
+          continue;
+        }
+        if (settled === 'shut') console.log(name + ' (' + mode + '): the door is shut, being ' + off.toFixed(1) + ' m off, and opens at ' + room.door.open + ' m');
+      }
       for (const w of flag('work')?.split(',') ?? s.work ?? []) await page.evaluate((k) => window.__world.inspect().annex.village.indoors.press(k), w);
       await page.waitForTimeout(Number(flag('wait')) || (s.wait ?? 2200));
       const seen = await page.evaluate(() => window.__world.stats());

@@ -63,4 +63,9 @@ ROOMS = {
         'door': {'faces': 'west', 'front': 4.3, 'inner': 4.8, 'mid': 141.85, 'w': 1.5, 'spring': 2.3, 'square': True, 'leaves': 'polish.south.houses:gate_house_door'},
         'windows': [],
     },
+    'bakery': {
+        'room': (27.12, 34.9, 71.5, 78.46), 'top': 5.6,
+        'door': {'faces': 'west', 'front': 26.6, 'inner': 27.1, 'mid': 76.7333, 'w': 3.0, 'spring': 2.15},
+        'windows': [],
+    },
 }

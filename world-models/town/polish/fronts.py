@@ -545,6 +545,8 @@ _hung = {}
 def bracket_lantern(m, M, u, y, layer='night', out=0.7, watts=26.0, lit=True):
     """A wrought bracket on a bolted plate, and a lantern hung from it on a hook. Along a front no two together are the same."""
     n = _hung[m.name] = _hung.get(m.name, tkit.h(m.name, 4)) + 1
+    if m.name == 'bakery' and u > 10.0:                                # over the middle of its third arch, which is a door now (interiors/rooms.py): on the pier before it
+        u = 8.50
     k, B = n % 3, np.array(M) @ shift(u, y, 0)
     reach = out - 0.05
 

@@ -1,6 +1,6 @@
 # The town's buildings and their insides
 
-A plan for whoever builds the next room (`README.md` beside this is how). The smithy, the tavern, the assay room, the shrine, the counting house, the library, the domus, the east tenement and the gate house stand; everything else here is a list. "What each still needs" near the end says which of them are now a day's work.
+A plan for whoever builds the next room (`README.md` beside this is how). The smithy, the tavern, the assay room, the shrine, the counting house, the library, the bakery, the domus, the east tenement and the gate house stand; everything else here is a list. "What each still needs" near the end says which of them are now a day's work.
 What it serves, in the owner's words: "Every building needs to be explorable as well". A room is there to be fun to walk into and to lead to something
 he wrote or built. By day the town is Roman (Office hours), at night it belongs to dragons and animal folk (After hours).
 
@@ -36,7 +36,7 @@ The ids differ between files: `schola` in `layout.py` is `library` in `plan.js`,
 | Tavern, in `row-west` | [-32.6, 56.2], 37 x 12, east; six bays | two leaves in the arch | bay 4, z 46.95, 3.0 wide | 7.6 x 7.5, stands | `grandline`, `every-card-owned` |
 | Assay room, in `row-west` | the same house, south end | two leaves in the arch | bay 0, z 71.62, 3.0 wide | 6.7 x 7, stands | `research-loop`, `autonomous-research-loop` |
 | Counting house `counting` | [32.6, 58.4], 13.2 x 12, west | two leaves in the arch between two barred windows | the arch, z 58.4, 3.2 wide | 7.3 x 7, stands | `mortgage-ops`, `math-correctness-first-mortgage-ops` |
-| Bakery `bakery` | [32.6, 72.2], 13.6 x 12, west | two shop arches, a shut door between | the south arch, z 76.73, 3.0 wide | 7.8 x 7 | no project; `improve-while-i-sleep` |
+| Bakery `bakery` | [32.6, 72.2], 13.6 x 12, west | two leaves in the south arch; a shut door and a shop's arch beside it | the south arch, z 76.73, 3.0 wide | 7.8 x 7, a vault 4.85 high, stands | no project; `improve-while-i-sleep` |
 | Library `schola` | [-16, 87.6], 21.2 x 14, north | two leaves in the arch behind its porch | two leaves in that arch, x -16, 2.4 wide, 0.36 up | 12 x 9.5, 6.4 high, stands | every post; `unprovable-competence`, `the-canon-was-the-scaffolding` |
 | Shrine `shrine` (`places.py`) | room at [16, 92.35], 9.44 x 6.6, north | steps, porch, bronze doors | the bronze doors, 2.2 wide, 1.7 up | 7.4 x 5, 6.7 high, stands | `family-tree`, `not-found-beats-a-guess` |
 
@@ -67,10 +67,12 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 - Night: the raccoon's god in the niche, a maned bear's face for the mouth, a small dragon asleep on the strongbox.
 - What stood in the way: the banker, his table, his strongbox and his client moved 4.7 m north, all by one number (`mensa` in `layout.py`) and their entries in `plan.js`.
 
-**Bakery.** Takes the oven's post inside. `loaves` outside opens the handbook's post and may stay; the handbook's own room is the domus.
+**Bakery.** Stands (`bakery.py`, `bakery.js`). Its hatch, once opened, opens the post. Takes the oven's post inside. `loaves` outside opens the handbook's post and may stay; the handbook's own room is the domus.
 - Light: the mouth of the great oven. From the door: the oven, and a long peel laid across its lip.
 - To do: take the note from its nail, and it burns as the next one is written (each window of the loop reads its baton and deletes it); knock on a loaf at the test bench, and a dull one
-  goes to the pig bin; watch the wood measure, and when it runs low the fire banks itself.
+  goes to the pig bin; watch the wood measure, and when it runs low the fire banks itself. As built: the bench has four lamps, the post's four proofs; the measure's dial idles at 85 of the five hours and at 90 of
+  the seven days; the mill grinds what the scanners say, and a slate says what was found there. Where the dial's hands stand below those marks is a picture, not a record.
+- What stood in the way: a brazier (1.6 m south now), a climber on the front (over the drainpipe now), and after hours a lantern on its bracket (on the pier now).
 - One rule to show: the hatch to the street stays shut until the visitor opens it. The loop never touches main.
 - Night: the busy half, mice at the troughs and a salamander in the fire. By day the bakers sleep on the flour sacks and the night's bread cools.
 - In the way: little. A brazier at [22.5, 77.4], 4 m out. The arch at z 67.67 has the outside oven across it and the middle door is only 1.5 wide, so neither.
@@ -214,7 +216,7 @@ tavern into this yard would be worth a day once the tavern stands.
 
 | | Buildings | What is between them and a room |
 |---|---|---|
-| A day each | bakery; west tenement | Nothing new. An arch or a square door in a house `hollow.py` can cut already; the west tenement also needs `district: 'south'`, and a thing or two moved from before its door (each entry's "in the way") |
+| A day each | west tenement | Nothing new. An arch or a square door in a house `hollow.py` can cut already; the west tenement also needs `district: 'south'`, and a thing or two moved from before its door (each entry's "in the way") |
 | A day and a half | library (the forecourt) | A floor 0.36 up behind a porch, as the shrine has; the `library` thing moves from the doorway to the desk |
 | A day and a half | gate's two towers | They are `civic.py`'s, not houses of `layout.py`: the shell behind the door is solid and has to be cut in their own maker first. One room, two dresses |
 | Two days | post | `rooms.py` takes a room of any height, but `hollow.py` clears one storey and the dovecote is solid above it: a tall shaft has to be cut and its nests hung inside. The counter across the arch and the `letters` thing move in |
@@ -238,7 +240,7 @@ Nearest the way out of the Workshop and strongest link first. "Way" is the short
 | 7 | Post | 115 m | a node at its door; the tall shaft is a new shape, and the prize at the end of the street |
 | 8 | East tenement | 82 m | stands; Evergreen; fills the street between domus and post |
 | 9 | Assay room | 46 m | stands; the tenth and last project, the same shell as the tavern |
-| 10 | Bakery | 50 m | close and easy, but a post without a project page |
+| 10 | Bakery | 50 m | stands; a post without a project page |
 | 11 | Gate house | 112 m | stands; the best fit of building and post at the gate |
 | 12 | Gate's east tower | 120 m | next door; its shell serves the west tower too |
 | 13 | Gate's west tower | 121 m | the same shell, a second dress |
