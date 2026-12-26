@@ -416,7 +416,7 @@ def trial():
         ways = [np.array([q.random() - 0.5, q.random() - 0.5, q.random() - 0.5]) for _ in range(7)]
         for v in bm.verts:                                       # creased along a few planes, not faceted like a stone
             n_ = np.array(v.co[:]) / v.co.length
-            v.co *= 0.76 + 0.26 * min(1.0, min(abs(float(n_ @ (w_ / np.linalg.norm(w_)))) for w_ in ways) * 4.0) + 0.05 * q.random()
+            v.co *= 0.83 + 0.19 * min(1.0, min(abs(float(n_ @ (w_ / np.linalg.norm(w_)))) for w_ in ways) * 4.0) + 0.05 * q.random()
         room.add('tenementcrumple', geo(bm), B @ place(r * math.cos(a), 0.300 + 0.060 * (k > 7) + 0.025 * q.random() - 0.10 * (r > 0.11), 0.92 * r * math.sin(a), 70 * k), tone=0.4 + 0.5 * q.random())
     # The board behind, its rail and its carriage.
     y0, y1 = 0.96, 2.32
@@ -577,7 +577,7 @@ def scanner():
     put('tenementgreen', block(-0.86, 0.86, T, top, 0.004, 0.022, bevel=0), grain='x', dice=0.13, only=[(0, 0, -1)], lit_at=(0, 0, -0.45))
     for s in (-1, 1):
         put(EBONY, block(*sorted((s * 0.86, s * 0.90)), T, top, 0, 0.34, bevel=0.006), grain='y', dice=0.35)
-        put('gilt', block(*sorted((s * 0.875, s * 0.885)), T + 0.04, top - 0.20, 0.339, 0.3445, bevel=0.0015))
+        put('gilt', block(*sorted((s * 0.875, s * 0.885)), T + 0.04, top - 0.20, 0.336, 0.3490, bevel=0.0015))
     arc = [(0.86 * math.cos(t), top - 0.13 + 0.10 * math.sin(t)) for t in np.linspace(0, math.pi, 15)]
     put(EBONY, prism([*arc, (-0.86, top - 0.13), (-0.86, top + 0.02), (0.86, top + 0.02), (0.86, top - 0.13)], 0.300, 0.336, 'z'))
     prof = [(0.34, 0.0), (0.365, 0.02), (0.37, 0.05), (0.42, 0.085), (0.43, 0.12), (0.0, 0.12), (0.0, 0.0)]
@@ -734,10 +734,12 @@ def evergreen():
         for back in (0, 1):
             room.add('back', card(0.075, 0.135 - 0.02 * t), P @ (rot('y', 180) if back else np.eye(4)), tone=0.62 + 0.3 * q.random(), face=True, soft=True, lit_at=(P[0, 1] * 0.2, 0.05, P[2, 1] * 0.2))
     if DAY:
+        # The wheel of lamps has the desk between: this is what reaches the tree.
+        room.point(LAMP, spot(M, 0.10, 1.35, 1.05), 9, 0.30)
         for k in range(34):                                     # and what else a midwinter tree has by daylight: berries
             t = (k + 0.5) / 36
             a, r = 2.39996 * k + 1.1, 0.445 * (1 - t) ** 0.92 + 0.008
-            room.add('tenementred', geo(ball(0.0125, (0, 0, 0), 1)), M @ shift(r * math.cos(a), foot + 0.02 + (head - foot) * t, r * math.sin(a)), lit_at=(-0.10, 0.03, 0))
+            room.add('tenementred', geo(ball(0.0175, (0, 0, 0), 1)), M @ shift(1.02 * r * math.cos(a), foot + 0.02 + (head - foot) * t, r * math.sin(a)), lit_at=(-0.10, 0.03, 0))
         for k in range(9):                                      # its cones
             t = 0.12 + 0.78 * k / 9
             a, r = 2.39996 * k * 3 + 0.6, 0.44 * (1 - t) ** 0.92
