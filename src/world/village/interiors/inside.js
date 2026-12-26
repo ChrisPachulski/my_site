@@ -26,6 +26,8 @@ const ROOMS = {
   odeon: () => import('./odeon.js'),
   post: () => import('./post.js'),
   bellhall: () => import('./bellhall.js'),
+  watch: () => import('./watch.js'),
+  customs: () => import('./customs.js'),
 };
 
 async function bytesOf(path) {

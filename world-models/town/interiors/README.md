@@ -1,6 +1,6 @@
 # The insides
 
-A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, the gate house at the south gate, the post at the end of the street, the west tenement on the street, and the players' house behind the odeon, the only one that was built to be walked into; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
+A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, the gate house at the south gate, the two towers of that gate, the post at the end of the street, the west tenement on the street, and the players' house behind the odeon, the only one that was built to be walked into; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
 What an inside costs a visitor who never goes near its door is nothing: its code and its one file are asked for when they come within 14 m of it.
 
 ## How it goes together
@@ -145,3 +145,16 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 - **A rope through an eye.** A bell's rope is three meshes: arm to eye, eye to wool, and what hangs at its end. `bellsNow()` draws the first two out and lets the third down by what the first has lost, so the rope stays tied however far the arm goes and hangs between two doors, not before one.
 - **Two causes of speckle.** A piece's place on its paint is kept in sixteen bits that come round every 64: one that lies across a multiple of 64 is stippled from end to end. `bellhall.py` moves such a piece along before it writes (its last lines); `room.py` could do it for every room. And light that is nought at all three corners of a face can come a hair under nought between them, which `pow()` in `look.js` turns into black dots: `bellhall.js` lifts it to 0.002.
 - **A leaf that turns** goes from one curve to another (`curl()`): turned stiffly about the spine it went through the page it was to lie on.
+
+## What the gate's towers added
+
+- **A door in a solid.** The towers are `civic.py`'s and were one block each. `civic.py doorway()` takes the way in out of the mass, `guard_door()` sets jambs, lintel and step round it; `hollow.py` does the rest from `rooms.py`, with leaves that are made (`leaves: 'module:function'`, `polish/south/towers.py`) and not parted from a front.
+- **One shell, two rooms.** `towerkit.py` (walls, floor, a vault closing on a barred shaft, the slit, frames, lamps, a book) and `towers.js` (how they are painted, what is written, the leaf that turns). A room gives it its inks and a few words of code; the kinds `watchwall`, `watchfloor`, `watchvault` and `watchview` are both rooms'.
+- **Two buildings, one gate.** A box that hides (`box` in `plan.js`) also stops a visitor's reach: the gate house's comes 0.75 m into the east tower, so a thing on that wall says where it is a little out from it.
+- **`near` is over 11** in a passage: the leaves close at `near + 4`, and the way in from the street is longer than it looks.
+- **A leaf that turns has two sides**, each made as it lies when it is seen, so each has the right light: the letter's leaf is two sheets on one hinge (`customs.py letter()`). What lies under it is lit beside the desk (`lit_at`), or the leaf's shade stays on it.
+- **A long face whose middle nobody sees is left out** even if its end shows (a flag's pole in its cloth): make the end a piece of its own. A flat sheet cut small for its light wants `soft=True`, or it has teeth where something lies on it.
+- **Where the triangles went**: a chain's links, rings of rope and rivets. A ring of 10 by 4 reads as one of 14 by 5 when it is as thick as a finger.
+- **A corner under a piece is baked black**, and the black runs out as far as the next corner. So mouldings are mitred where walls meet (`towerkit.mitred()`), a rib begins on the cornice and not in it, a panel is cut round what is laid into it (`customs.py round_lozenge()`), and leaves on a round foot stand a millimetre off it.
+- **A room's own lines of code** (`FLOORED_`, `BANDED_`, `WALLED_` in `towers.js shell()`) are put in before the inks are looked for, so they may use any ink of the room.
+- **A line seen only from outside** is the town's, not the room's: the town is not drawn once a visitor has the door behind them. In the watch it was the end of the gate house's back wing, 8 cm through the far wall (`polish/south/towers.py cut_at()`).

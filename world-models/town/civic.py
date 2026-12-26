@@ -544,6 +544,44 @@ def arch_walls(length=186.0, span=6.2, height=1.05):
     return m
 
 
+# The way into each of its towers from the passage, in the gate's own frame: the middle of it along z, how wide, its foot and its head, how thick the wall is there.
+# interiors/rooms.py has the same door for the rooms behind it, and interiors/hollow.py hangs its leaves.
+GUARD = {'mid': -0.93, 'w': 1.4, 'foot': 0.14, 'head': 2.44, 'deep': 0.5}
+
+
+def doorway(bm, s):
+    """A tower's mass with the way in cut through the passage's side of it, and the sides of the cut. s: which tower, 1 the east."""
+    x, z0, z1, top = s * 2.6, GUARD['mid'] - GUARD['w'] / 2, GUARD['mid'] + GUARD['w'] / 2, GUARD['head']
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for co, no in (((0, 0, z0), (0, 0, 1)), ((0, 0, z1), (0, 0, 1)), ((0, top, 0), (0, 1, 0))):
+        side = [f for f in bm.faces if all(abs(v.co.x - x) < 1e-4 for v in f.verts)]
+        some = {v for f in side for v in f.verts} | {e for f in side for e in f.edges}
+        bmesh.ops.bisect_plane(bm, geom=side + list(some), plane_co=co, plane_no=no)
+    inside = [f for f in bm.faces if all(abs(v.co.x - x) < 1e-4 for v in f.verts) and z0 < f.calc_center_median().z < z1 and f.calc_center_median().y < top]
+    bmesh.ops.delete(bm, geom=inside, context='FACES')
+    far = x + s * GUARD['deep']
+    for ring, way in ((((x, -0.3, z0), (far, -0.3, z0), (far, top, z0), (x, top, z0)), (0, 0, 1)), (((x, -0.3, z1), (far, -0.3, z1), (far, top, z1), (x, top, z1)), (0, 0, -1)), (((x, top, z0), (far, top, z0), (far, top, z1), (x, top, z1)), (0, -1, 0))):
+        f = bm.faces.new([bm.verts.new(p) for p in ring])
+        f.normal_update()
+        if f.normal.dot(way) < 0:
+            f.normal_flip()
+    for f in bm.faces:
+        f.material_index = tkit.OPEN
+    return bm
+
+
+def guard_door(m, s):
+    """The stone round it, and a step before it."""
+    half, foot, head = GUARD['w'] / 2, GUARD['foot'], GUARD['head']
+    F = place(s * 2.6, 0, GUARD['mid'], -90 * s)
+    near, far = (-half - 0.15, half + 0.17)[::s]                     # the arch's own jamb stands close on one side
+    a, b = min(s * near, s * far), max(s * near, s * far)
+    out = [block(a, -half, 0.86, head, -0.02, 0.055, bevel=0.014), block(half, b, 0.86, head, -0.02, 0.055, bevel=0.014),
+           block(a, b, head, head + 0.27, -0.02, 0.075, bevel=0.016), block(a, b + 0.0, head + 0.27, head + 0.35, -0.02, 0.135, bevel=0.016),
+           block(a + 0.04, b - 0.04, -0.05, foot + 0.003, 0.0, 0.42, bevel=0.018)]
+    m.add('stone-travertine', geo(join(*out)).xf(F))
+
+
 def gate():
     """The south gate, in its own frame (the passage along z, the town to the north at -z): two
     towers, an arch with a portcullis down, crenellations, banner poles. The banners are red by
@@ -554,7 +592,8 @@ def gate():
     pw = 5.2
     for s in (-1, 1):
         cx = s * (pw / 2 + TW / 2)
-        m.add(wall, block(cx - TW / 2, cx + TW / 2, -0.3, TH_, -TD / 2, TD / 2, bevel=0.03))
+        m.add(wall, doorway(block(cx - TW / 2, cx + TW / 2, -0.3, TH_, -TD / 2, TD / 2, bevel=0.03), s))
+        guard_door(m, s)
         parts.plinth(m, cx - TW / 2, cx + TW / 2, -TD / 2, TD / 2, 0.9)
         for yy in (4.6, 8.6):
             parts.string_course(m, cx - TW / 2, cx + TW / 2, -TD / 2, TD / 2, yy, size=1.3)
@@ -571,15 +610,12 @@ def gate():
                 move(b, cx, 0, 0)
                 mer.append(b)
         m.add(wall, mer)
-        # arrow loops and a guard-room door on the town side
+        # arrow loops
         for yy in (5.6, 9.4):
             for zf, yaw in ((-TD / 2, 180), (TD / 2, 0)):
                 G = place(cx, 0, 0, yaw) @ shift(0, 0, TD / 2)
                 m.add('stone-dark', geo(block(-0.1, 0.1, yy, yy + 1.3, -0.2, 0.012, bevel=0)).xf(G))
                 m.add('stone-travertine', geo(join(block(-0.28, -0.1, yy - 0.1, yy + 1.4, -0.03, 0.06, bevel=0.015), block(0.1, 0.28, yy - 0.1, yy + 1.4, -0.03, 0.06, bevel=0.015))).xf(G))
-        sub = tkit.Model('gd')
-        parts.door(sub, np.eye(4), 0, 1.2, 2.3, thick=0.1, studs=False)
-        m.take(sub, place(cx - s * (TW / 2), 0, -1.2, -90 * s) @ shift(0, 0, 0.0))
         # banner: pole, cloth with a swallow-tail
         G = place(cx, 0, 0, 180) @ shift(0, 0, TD / 2)
         m.add('stone-timber', geo(tube([(-1.1, 10.3, 0.25), (1.1, 10.3, 0.25)], 0.05, 6)).xf(G))
@@ -609,7 +645,7 @@ def gate():
     o = {'u': 0.0, 'w': pw - 0.6, 'y0': 0.0, 'y1': 3.6, 'arch': True}
     for zf, yaw in ((TD / 2 - 1.0, 0), (TD / 2 - 1.0, 180)):
         G = place(0, 0, 0, yaw) @ shift(0, 0, zf)
-        m.add(wall, geo(parts.wall(pw, 0, 9.4, 1.2, [o], u0=-pw / 2)).xf(G))
+        m.add(wall, geo(parts.wall(pw, 0, 9.4, 1.2, [{**o, 'w': o['w'] + 0.008}], u0=-pw / 2)).xf(G))      # 4 mm behind its dressing: in one plane the two flickered
         parts.arch_dress(m, G, o, depth=1.2, thick=0.55)
         m.add('stone-travertine', geo(block(-pw / 2, pw / 2, 9.4, 9.7, -1.3, 0.15, bevel=0.03)).xf(G))
     m.add(wall, block(-pw / 2, pw / 2, 6.6, 9.4, -TD / 2 + 2.0, TD / 2 - 2.0, bevel=0))
