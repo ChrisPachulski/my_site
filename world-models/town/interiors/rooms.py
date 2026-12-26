@@ -68,4 +68,10 @@ ROOMS = {
         'door': {'faces': 'west', 'front': 26.6, 'inner': 27.1, 'mid': 76.7333, 'w': 3.0, 'spring': 2.15},
         'windows': [],
     },
+    'odeon': {
+        'district': 'east',
+        'room': (32.92, 37.08, 8.02, 18.08), 'top': 3.0, 'floor': 0.14,      # as high as the roof lets it at the low side: a lean-to's tiles over the high one are not the room's to take out
+        'door': {'faces': 'south', 'front': 18.6, 'inner': 18.1, 'mid': 35.2, 'w': 1.6, 'spring': 2.3, 'square': True, 'leaves': 'polish.east.house:door_leaves'},
+        'windows': [],
+    },
 }

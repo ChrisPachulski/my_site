@@ -842,7 +842,7 @@ the bakery. What stands there besides is in files beside `east.py`:
 | `east_yards.py` | the ground, the yards' order, where the flagged way and its posts run |
 | `east_cast.py` | the five who are met, by day and after hours. `SPOTS` there and `cast` in `east.js` hold the same places: change both |
 | `east_parts.py` | a piece made once and laid many times (`once`), a bush, a drift of grass |
-| `polish/east/` | what a visitor walks up to, a file a place: `odeon` (floor, stage, front), `scene` (the painted wall and what is on the boards), `seats`, `store` (the players' store and door), `clock`, `water` (lions, jets, lead, moss), `piers`, `way`, `yards`, `garden`, `backs` (the houses' long wall), `masons`, `green` (bushes), `far`; `kit` is what they share |
+| `polish/east/` | what a visitor walks up to, a file a place: `odeon` (floor, stage, front), `scene` (the painted wall and what is on the boards), `seats`, `house` (the players' house, whose inside is `interiors/odeon.py`), `store` (their store), `clock`, `water` (lions, jets, lead, moss), `piers`, `way`, `yards`, `garden`, `backs` (the houses' long wall), `masons`, `green` (bushes), `far`; `kit` is what they share |
 
 The district's bytes are its limit. `own()` in `east.py` passes everything it made through `polish/east/kit.py`: `spared()` thins round shapes to what their size is
 worth (`fine()` keeps a carving that is looked in the face), rounds bevels by their normals (`eased()`: a bevelled block is 24 vertices, and was 96), puts what is

@@ -355,6 +355,37 @@ export const INTERIORS = [
       { id: 'bakery-hatch', at: [27.3, 72.4], half: [0.2, 0.55], y: [0.95, 2.0], reach: 4.5, off: 1.5, sign: { top: 2.66 }, verb: 'open', work: { day: 'Open the hatch to the street: nobody else may', night: 'Open the hatch to the street: nobody else may' }, post: 'improve-while-i-sleep' },
     ],
   },
+  {
+    // The odeon's, in the lean-to against its back wall: one long room under a falling roof, its picture on the far wall, straight ahead of the door.
+    id: 'odeon', name: 'The players\' house', project: 'emerald-exchange', near: NEAR, district: 'east', floor: 0.14,
+    door: { front: 18.6, inner: 18.1, mid: 35.2, w: 1.6, h: 2.3, spring: 2.3, square: true, out: [0, 1], open: 7 },
+    room: { x: [32.92, 37.08], z: [8.02, 18.08], top: 5.2 },
+    box: { x: [32.4, 37.25], z: [7.6, 18.6] },
+    windows: [],
+    way: [[36, 25], [35.2, 21]],                                        // up the paved path, then to the middle of the door
+    solids: [
+      { id: 'leaf-west', at: [33.98, 17.95], half: [0.42, 0.13] },
+      { id: 'leaf-east', at: [36.42, 17.95], half: [0.42, 0.13] },
+      { id: 'stage', at: [35.0, 8.36], half: [2.08, 0.34] },
+      { id: 'couch', at: [34.66, 11.75], half: [0.98, 0.46] },
+      { id: 'button', at: [36.03, 11.5], r: 0.22 },
+      { id: 'lantern', at: [36.46, 14.35], r: 0.4 },
+      { id: 'stool', at: [36.68, 15.0], r: 0.24 },
+      { id: 'masks', at: [33.07, 15.35], half: [0.17, 1.16] },
+      { id: 'cards', at: [33.0, 12.95], half: [0.1, 0.98] },
+      { id: 'pair', at: [33.3, 9.75], r: 0.27 },
+      { id: 'five', at: [36.95, 9.85], half: [0.14, 0.72] },
+      { id: 'bill', at: [36.8, 16.7], half: [0.24, 0.3] },
+    ],
+    things: [
+      { id: 'odeon-button', at: [36.03, 11.5], half: [0.18, 0.18], y: [0.7, 1.15], reach: 5, off: 1.0, sign: { top: 1.42 }, verb: 'press', work: { day: 'One button to play a movie', night: 'One button to play a movie' } },
+      { id: 'odeon-masks', at: [33.05, 15.35], half: [0.16, 1.05], y: [1.0, 1.95], reach: 5, off: 1.5, sign: { top: 2.42 }, verb: 'change', work: { day: 'Who\'s watching?', night: 'Who\'s watching?' } },
+      { id: 'odeon-cards', at: [32.98, 12.95], half: [0.08, 0.9], y: [0.9, 2.2], reach: 5, off: 1.5, sign: { top: 2.82 }, verb: 'move', work: { day: 'Move the highlight', night: 'Move the highlight' } },
+      { id: 'odeon-pair', at: [33.3, 9.75], half: [0.24, 0.24], y: [0.8, 1.6], reach: 4.5, off: 1.2, sign: { top: 1.8 }, verb: 'sign', work: { day: 'Hold the glass to the code', night: 'Hold the glass to the code' } },
+      { id: 'odeon-five', at: [36.98, 9.85], half: [0.1, 0.66], y: [0.9, 2.0], reach: 4.5, off: 1.4, sign: { top: 1.75, side: 1.05 }, verb: 'pull', work: { day: 'Try it the old way', night: 'Try it the old way' } },
+      { id: 'odeon-bill', at: [36.8, 16.7], half: [0.22, 0.28], y: [0.8, 1.35], reach: 4.5, off: 1.2, sign: { top: 1.78 }, verb: 'open', work: { day: 'Open the tour', night: 'Open the tour' }, post: 'built-for-the-remote' },
+    ],
+  },
 ];
 
 // The ground of one: its floor and the way in, as one outline. It reaches LAP out of the front, over the town's own ground, so nobody is

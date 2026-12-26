@@ -16,7 +16,6 @@ BACK = -9.25
 W, D, H0, H1 = 5.3, 1.9, 2.35, 3.05                                     # the store: along the wall, out from it, its eaves, its ridge
 POSTS = (0.10, 1.85, 3.60, 5.20)
 UP, DEEP, SHELF = (0.12, 1.25, 2.40, 3.55), 0.52, (0.42, 1.00, 1.58, 2.16)
-DOOR = (2.6, 0.62, 0.14, 2.24, 0.02)                                    # the middle, a leaf's width, its foot, its head, its face's depth
 
 
 def smoothed(pts, n=4):
@@ -291,6 +290,12 @@ def tag(m, S, spots):
 
 # -- the store
 
+def roof_protos():
+    """The two tiles a roof is laid with by turns, half a metre long: the flat one with its lips, the half-round over their joint."""
+    arc = [(q * math.cos(a), q * math.sin(a)) for q, aa in ((1.0, np.linspace(0, math.pi, 9)), (0.80, np.linspace(math.pi, 0, 9))) for a in aa]
+    return made('store-tile', lambda: geo(prism([(-0.19, 0.0), (0.19, 0.0), (0.19, 0.03), (0.16, 0.03), (0.15, 0.012), (-0.15, 0.012), (-0.16, 0.03), (-0.19, 0.03)], 0, 0.50, 'z'))), made('store-cover', lambda: geo(loft([[(u * q, 0.012 + v * q, z_) for u, v in arc] for z_, q in ((0, 0.066), (0.50, 0.082))])))
+
+
 def building(m, S):
     sawn = lambda *a: geo(market.sawn(*a)).xf(S)                         # noqa: E731
     z = D - 0.09
@@ -304,9 +309,7 @@ def building(m, S):
     m.add('stone-timber', [sawn((v, fall(0.14) - 0.045, 0.14), (v, fall(D + 0.24) - 0.045, D + 0.24), 0.07, 0.085, 0.010) for v in np.linspace(0.02, W - 0.02, 9)])
     m.add('stone-timber-dark', geo(prism([(0.12, H1 + 0.10), (D + 0.25, H0 + 0.05), (D + 0.25, H0 + 0.08), (0.12, H1 + 0.14)], -0.15, W + 0.15, 'x')).xf(S))
     pitch = math.degrees(math.atan2(H1 - H0 + 0.05, D + 0.13))
-    tile = made('store-tile', lambda: geo(prism([(-0.19, 0.0), (0.19, 0.0), (0.19, 0.03), (0.16, 0.03), (0.15, 0.012), (-0.15, 0.012), (-0.16, 0.03), (-0.19, 0.03)], 0, 0.50, 'z')))
-    arc = [(q * math.cos(a), q * math.sin(a)) for q, aa in ((1.0, np.linspace(0, math.pi, 9)), (0.80, np.linspace(math.pi, 0, 9))) for a in aa]
-    cover = made('store-cover', lambda: geo(loft([[(u * q, 0.012 + v * q, z_) for u, v in arc] for z_, q in ((0, 0.066), (0.50, 0.082))])))
+    tile, cover = roof_protos()
     r = tkit.rng('store-roof')
     at = lambda v, k: S @ shift(v, H1 + 0.150, 0.12) @ rot('x', pitch) @ shift(0.008 * (r.random() - 0.5), 0, 0.44 * k + 0.014 * r.random()) @ rot('y', 2.4 * (r.random() - 0.5))      # noqa: E731
     lay(m, 'stone-clay', tile, [at(-0.12 + (W + 0.24) * (i + 0.5) / 14, k) for i in range(14) for k in range(5)])
@@ -464,27 +467,7 @@ def store(m, B):
     m.light((S @ np.array([3.6, 0.95, 1.40, 1.0]))[:3], 'lit-window', 46.0, 0.1, 'night')
 
 
-# -- the players' door
-
-def leaf(m, M, s):
-    """One leaf of the door, its hinge at x = 0 and its meeting edge at x = s * its width: a frame, four fielded panels, straps, studs, a ring."""
-    _, w, y0, y1, _ = DOOR
-    at = lambda a, b: (min(s * a, s * b), max(s * a, s * b))             # noqa: E731
-    h = y1 - y0
-    m.add('stone-timber-dark', geo(block(*at(0, w), 0, h, 0, 0.022, bevel=0)).xf(M))
-    rails = (0.0, 0.20, 0.92, 1.06, h - 0.14, h)
-    m.add('stone-timber', [geo(block(*at(a, b), 0, h, 0.018, 0.052, bevel=0.007)).xf(M) for a, b in ((0.004, 0.095), (w - 0.095, w - 0.004))] + [geo(block(*at(0.095, w - 0.095), rails[i], rails[i + 1], 0.018, 0.050, bevel=0.007)).xf(M) for i in (0, 2, 4)])
-    for a, b in ((rails[1], rails[2]), (rails[3], rails[4])):
-        x0, x1 = at(0.108, w - 0.108)
-        m.add('stone-wood-worn', geo(loft([[(x0 + q, a + 0.012 + q, z), (x1 - q, a + 0.012 + q, z), (x1 - q, b - 0.012 - q, z), (x0 + q, b - 0.012 - q, z)] for q, z in ((0, 0.020), (0.004, 0.030), (0.050, 0.040), (0.058, 0.046), (0.062, 0.046))])).xf(M))
-    strap = made('door-strap', lambda: walls.strap(0.46))
-    turned = M if s > 0 else M @ rot('z', 180)
-    lay(m, 'stone-iron', strap, [turned @ shift(0.004, s * y, 0.053) for y in (0.10, h - 0.07)])
-    lay(m, 'stone-bronze', yards.nail(), [M @ shift(s * x, y, 0.050) @ rot('x', 90) @ size(0.016) for x in (0.05, w - 0.05) for y in np.linspace(0.30, h - 0.24, 6)] + [M @ shift(s * x, 0.99, 0.050) @ rot('x', 90) @ size(0.016) for x in (0.20, 0.31, 0.42)])
-    R = M @ shift(s * (w - 0.052), 1.03, 0.054)
-    lay(m, 'stone-bronze', made('door-rose', lambda: geo(turn(lathe([(0, 0), (0.040, 0), (0.042, 0.005), (0.030, 0.010), (0.016, 0.012), (0.014, 0.026), (0, 0.028)], 24), 'x', 90))), [R])
-    lay(m, 'stone-bronze', made('door-ring', lambda: walls.hoop(0.050, 0.008)), [R @ shift(0, -0.004, 0.022) @ rot('x', -6)])
-
+# -- what stands about the players' door (house.py)
 
 def bill(m, M, kind, ground, face, hair):
     """A playbill painted with a mask between two bands, pinned at its corners, its foot curling."""
@@ -496,18 +479,14 @@ def bill(m, M, kind, ground, face, hair):
     lay(m, 'stone-iron', yards.nail(), [M @ shift(x, y, 0.004) @ rot('x', 90) @ size(0.008) for x in (-0.135, 0.135) for y in (0.197, -0.150)])
 
 
-def door(m, B):
-    u, w, y0, y1, z = DOOR
-    for s in (-1, 1):                                                   # each hung on its own jamb
-        leaf(m, B @ shift(u + s * w, y0, z), -s)
-    m.add('stone-iron', geo(block(u - 0.012, u + 0.012, y0, y1, z + 0.045, z + 0.058, bevel=0.003)).xf(B))
-    dish = made('players-sill', lambda: walls.dished(1.46, 0.045, 0.20, 0.020))
-    lay(m, 'stone-travertine', dish, [B @ shift(u, y0 - 0.044, z + 0.02)])
-    m.add('stone-travertine', geo(block(u - 1.0, u + 1.0, -0.1, 0.03, 0.1, 1.2, bevel=0.03)).xf(B))
-    M = B @ place(u, 0.034, 0.80, 2)                                     # the mat, plaited
+def mat_(m, M):
+    """A plaited mat, lying at M."""
     m.add('stone-straw', geo(join(block(-0.41, 0.41, 0, 0.012, -0.21, 0.21, bevel=0.005), *[block(-0.41, 0.41, 0.011, 0.017, -0.20 + 0.057 * i, -0.175 + 0.057 * i, bevel=0) for i in range(8)])).xf(M))
     m.add('stone-rope', geo(join(*[tube([(x, 0.016, -0.215), (x, 0.022, 0), (x, 0.016, 0.215)], 0.006, 5) for x in (-0.33, -0.11, 0.11, 0.33)])).xf(M))
-    # the hood on its brackets
+
+
+def hood(m, B, u):
+    """A tiled hood on two brackets over a door whose middle is u along the wall B."""
     sawn = lambda *a: geo(market.sawn(*a)).xf(B)                         # noqa: E731
     for s in (-1, 1):
         x = u + s * 0.92
@@ -520,25 +499,27 @@ def door(m, B):
     sub = tkit.Model('hood')
     parts.roof_tile(sub, u - 1.05, u + 1.05, 0.0, 1.0, 2.58, pitch=20, style='gable_x', over=0.10, layer='shell', seed='hood', antefix=False)
     m.take(sub, B)
-    kit.bracket(m, B, u + 1.42, 2.62, 0.62, 130.0)
-    # a bench by the door, a bucket under its end
-    N = B @ shift(4.62, 0, 0.32)
+
+
+def bench(m, N):
+    """A plank bench at N, its long side along x."""
     m.add('stone-wood-worn', geo(join(block(-0.48, 0.48, 0.405, 0.445, -0.160, -0.004, bevel=0.010), block(-0.48, 0.48, 0.405, 0.445, 0.002, 0.160, bevel=0.010))).xf(N))
     m.add('stone-timber', geo(join(*[prism([(-0.13, -0.02), (-0.07, -0.02), (0, 0.10), (0.07, -0.02), (0.13, -0.02), (0.115, 0.405), (-0.115, 0.405)], x - 0.022, x + 0.022, 'x') for x in (-0.36, 0.36)], block(-0.40, 0.40, 0.20, 0.25, -0.016, 0.016, bevel=0.005))).xf(N))
-    square.bucket(m, B @ place(3.92, -0.03, 0.36, 30))
-    kit.footed(m, [(-4.62, BACK - 0.32, 0.44, 0.12, 0), (-3.92, BACK - 0.36, 0.12, 0.12, 0)])
-    # the board of playbills
-    P = B @ shift(1.18, 1.56, 0.0)
+
+
+def bills(m, P):
+    """A board with two playbills on it, its middle at P."""
     m.add('stone-timber-dark', geo(join(*[block(-0.40 + 0.2 * k + 0.003, -0.20 + 0.2 * k - 0.003, -0.30, 0.30, 0.010, 0.034, bevel=0.004) for k in range(4)])).xf(P))
     m.add('stone-timber', geo(join(*[block(-0.44, 0.44, y, y + 0.055, 0.006, 0.055, bevel=0.008) for y in (-0.33, 0.275)], *[block(x - 0.027, x + 0.027, -0.30, 0.30, 0.006, 0.048, bevel=0.008) for x in (-0.41, 0.41)], prism([(0.0, 0.345), (0.0, 0.36), (0.16, 0.335), (0.16, 0.32)], -0.49, 0.49, 'x'))).xf(P))
     bill(m, P @ shift(-0.185, 0.005, 0.036) @ rot('z', 2), 'comic', 'stone-paint-red', 'stone-fruit-rose', 'stone-paint-red')
     bill(m, P @ shift(0.180, -0.010, 0.036) @ rot('z', -3), 'tragic', 'stone-paint-blue', 'stone-cheese', 'stone-soot')
 
 
+HOUSE = 4.85                                                            # how far the players' house stands out from the odeon's back wall (house.py): the store is against its low side
+
+
 def behind():
-    """The store and the door against the odeon's back wall."""
+    """The store against the players' house."""
     m = tkit.Model('odeon-behind')
-    B = place(0, 0, BACK, 180)
-    door(m, B)
-    store(m, B)
+    store(m, place(0, 0, BACK - HOUSE, 180))
     return m
