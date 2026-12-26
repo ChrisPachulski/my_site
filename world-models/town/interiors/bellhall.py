@@ -124,9 +124,9 @@ def fabric():
         n = max(1, round((d - c) / 0.235))
         for k in range(n):
             z = c + (d - c) * k / n
-            room.add('oak' if DAY else 'oakdark', block(a, b, CEIL, CEIL + 0.012, z + 0.0025, z + (d - c) / n - 0.0025, bevel=0), grain='x', dice=0.42, tone=0.06 + 0.8 * level(k * 5 + round(a * 7) + 2), only=[(0, -1, 0)], lit_at=(0, -0.03, 0))
+            room.add(ASH, block(a, b, CEIL, CEIL + 0.012, z + 0.0025, z + (d - c) / n - 0.0025, bevel=0), grain='x', dice=0.42, tone=level(k * 5 + round(a * 7) + 2), only=[(0, -1, 0)], lit_at=(0, -0.03, 0))
     # Beams from side to side where there is no opening, their ends on brackets; a deep rim round the opening.
-    wood = 'oak' if DAY else 'oakdark'
+    wood = NUT
     for x in (-5.72, -10.42, -11.32):
         room.add(wood, block(x - 0.085, x + 0.085, CEIL - 0.19, CEIL, Z0, Z1, bevel=0.013), grain='z', dice=0.6, lit_at=(0, -0.03, 0))
         for s, z in ((1, Z0), (-1, Z1)):
@@ -161,7 +161,7 @@ def fabric():
     for box in ((X2, a, Z2, Z3), (b, X3, Z2, Z3), (a, b, Z2, MID - h), (a, b, MID + h, Z3)):
         room.add('limewash', block(box[0], box[1], LOFT, LOFT + 0.03, box[2], box[3], bevel=0), mapped=True, only=[(0, -1, 0)])
     room.add('limewash', [block(a - 0.02, a, LOFT, LOFT + 0.42, MID - h, MID + h, bevel=0), block(b, b + 0.02, LOFT, LOFT + 0.42, MID - h, MID + h, bevel=0), block(a, b, LOFT, LOFT + 0.42, MID - h - 0.02, MID - h, bevel=0), block(a, b, LOFT, LOFT + 0.42, MID + h, MID + h + 0.02, bevel=0)], dice=0.4)
-    room.add('iron', [block(x - 0.012, x + 0.012, LOFT + 0.33, LOFT + 0.37, MID - h, MID + h, bevel=0.003) for x in np.linspace(a, b, 6)[1:-1]] + [block(a, b, LOFT + 0.335, LOFT + 0.365, z - 0.010, z + 0.010, bevel=0.003) for z in (MID - 0.29, MID + 0.29)])
+    room.add('iron', [block(x - 0.012, x + 0.012, LOFT + 0.33, LOFT + 0.37, MID - h, MID + h, bevel=0.003) for x in np.linspace(a, b, 7)[1:-1]] + [block(a, b, LOFT + 0.335, LOFT + 0.365, z - 0.010, z + 0.010, bevel=0.003) for z in (MID - 0.29, MID + 0.29)])
     room.add('bellhallsky', block(a, b, LOFT + 0.41, LOFT + 0.42, MID - h, MID + h, bevel=0), ghost=True, only=[(0, -1, 0)])
     # Mouldings: skirting, cornice, the inner side of the way in.
     walls = (((X0, Z0), (STAIR - 0.750, Z0), -1), ((STAIR + 0.750, Z0), (X1, Z0), -1), ((X0, Z1), (X1, Z1), 1), ((X1, Z0), (X1, MID - 0.88), -1), ((X1, MID + 0.88), (X1, Z1), -1))
@@ -178,7 +178,7 @@ def fabric():
     room.area(SKY, ((a + b) / 2, LOFT + 0.36, MID), ((a + b) / 2, 0, MID), b - a, 2 * h * 0.36, 520 if DAY else 66)
     if DAY:
         room.sun(SKY, SUN, 5.0, 0.35)
-        for x in np.linspace(a, b, 6)[1:-1]:                         # the bars' shade, wider than they are: a corner of the map is as wide as two of them
+        for x in np.linspace(a, b, 7)[1:-1]:                         # the bars' shade, wider than they are: a corner of the map is as wide as two of them
             room.shade(block(x - 0.035, x + 0.035, LOFT + 0.36, LOFT + 0.39, MID - h, MID + h, bevel=0))
         for z in (MID - 0.29, MID + 0.29):
             room.shade(block(a, b, LOFT + 0.36, LOFT + 0.39, z - 0.035, z + 0.035, bevel=0))
@@ -253,8 +253,8 @@ def before():
     X = np.linspace(-half, half, 41)
     dip = [0.012 * sum(math.exp(-((x - u) / 0.20) ** 2) for u in U) for x in X]
     put('pavon', loft([[(x, 0.0, 0.62), (x, STEP - 0.036, 0.62), (x, STEP - 0.030, 0.635), (x, STEP - 0.010 - d, 0.637), (x, STEP - d, 0.622), (x, STEP - 0.6 * d, 0.30), (x, STEP - 0.2 * d, 0.14), (x, STEP, 0.07), (x, STEP, 0.0)] for x, d in zip(X, dip)], caps=False), dice=0.4, tone=0.25)
-    y = 3.17
-    put('oak' if DAY else 'oakdark', block(-half, half, y - 0.11, y + 0.11, OUT - 0.10, OUT + 0.10, bevel=0.018), grain='x', dice=0.22, lit_at=(0.012, -0.012, 0))
+    y = 3.20
+    put(NUT, block(-half, half, y - 0.11, y + 0.11, OUT - 0.10, OUT + 0.10, bevel=0.018), grain='x', dice=0.22, lit_at=(0.012, -0.012, 0))
     put(BRASS, [block(x - 0.022, x + 0.022, y - 0.114, y + 0.114, OUT - 0.104, OUT + 0.104, bevel=0.003) for x in (-1.03, 0.0, 1.03)], lit_at=(0.020, -0.020, 0))
     for x in (-1.03, 0.0, 1.03):
         put(BRASS, [stud(0.011, 0.008, 12).xf(shift(x, y + s * 0.07, OUT + 0.104)) for s in (-1, 1)], lit_at=(0.020, -0.020, 0))
@@ -263,7 +263,7 @@ def before():
         put(NUT, prism([(s * -0.42 * u, v) for u, v in side], OUT - 0.08, OUT + 0.08, 'z', 0.008), shift(s * half, y - 0.11, 0), grain='x', tone=0.2, dice=0.12, lit_at=(0.14, -0.10, 0.12 * s))
     for u in U:                                                     # the bells' bearings
         for s in (-1, 1):
-            put('iron', [prism([(-0.040, 0.0), (0.040, 0.0), (0.020, -0.090), (0.012, -0.118), (-0.012, -0.118), (-0.020, -0.090)], OUT + s * 0.055 - 0.006, OUT + s * 0.055 + 0.006, 'z', 0.002)], shift(u, y - 0.108, 0))
+            put('iron', [prism([(-0.040, 0.0), (0.040, 0.0), (0.020, -0.120), (0.012, -0.148), (-0.012, -0.148), (-0.020, -0.120)], OUT + s * 0.055 - 0.006, OUT + s * 0.055 + 0.006, 'z', 0.002)], shift(u, y - 0.108, 0))
     # Five lamps along its top, whose light goes up the wall and down over the doors.
     for k, x in enumerate((-2.0 + 0.10, -1.03, 0.0, 1.03, 1.90)):
         bronze, nose = lamp()
@@ -353,8 +353,8 @@ def bell():
     put('bellhallbell', [tube([(s * 0.030, -0.046, 0), (s * 0.036, -0.020, 0), (s * 0.018, 0.002, 0), (0, 0.004, 0)], 0.010, 8) for s in (-1, 1)], tone=0.3)
     put(NUT, prism([(-0.150, -0.022), (-0.120, -0.030), (0.120, -0.030), (0.150, -0.022), (0.150, 0.010), (0.080, 0.036), (0.040, 0.058), (-0.040, 0.058), (-0.080, 0.036), (-0.150, 0.010)], -0.036, 0.036, 'z', 0.006), grain='x', tone=0.3)
     put('ironworn', [block(x - 0.012, x + 0.012, -0.034, 0.046, -0.0395, 0.0395, bevel=0.002) for x in (-0.072, 0.072)] + [facing(cylinder(0.0095, 0.135, (0, 0, 0), 14)), *[facing(lathe([(0.016, -0.006), (0.016, 0.004), (0.010, 0.010), (0, 0.011)], 14)).xf(shift(0, 0, s * 0.066)) for s in (1,)]])
-    put('iron', [tube([(0.10, 0.018, 0), (0.20, 0.026, 0), (0.30, 0.0, 0)], [0.011, 0.0095, 0.0080], 9), geo(turn(ring(0.013, 0.0042, 14, 6), 'x', 90)).xf(shift(0.306, -0.004, 0))])
-    room.spot('tied', spot(M, 0.306, -0.012, 0))
+    put('iron', [tube(S.curve([(0.085, 0.020, 0.030), (0.150, 0.026, 0.110), (0.235, 0.020, 0.165), (0.300, 0.0, 0.180)], 3), S.along([0.011, 0.0100, 0.0080], 10), 8), geo(turn(ring(0.013, 0.0042, 14, 6), 'x', 90)).xf(shift(0.306, -0.004, 0.180))])      # it goes up in front of the beam
+    room.spot('tied', spot(M, 0.306, -0.012, 0.180))
     room.pivot('clapper', spot(M, 0, -0.085, 0))
     C = put_in(M @ shift(0, -0.085, 0), to='clapper')
     C('ironworn', tube([(0, 0, 0), (0, -0.20, 0)], [0.0075, 0.0095], 9))
@@ -363,7 +363,7 @@ def bell():
     # In three: from the arm to the eye and from the eye to the wool, which the site draws out and shortens as the arm goes up and down, and what hangs at its end.
     R = END @ shift(U[1] + ROPE[0], 0, ROPE[2])
     wool0, wool1, end = 1.52, 1.24, 1.05
-    for name, top, foot, n in (('cordhigh', ROPE[1] + 0.42, ROPE[1], 20), ('cordlow', ROPE[1], wool0, 54)):
+    for name, top, foot, n in (('cordhigh', ROPE[1] + 0.42, ROPE[1], 20), ('cordlow', ROPE[1], wool0, 48)):
         room.pivot(name, spot(R, 0, top, 0))
         for s in (0, math.pi):
             put_in(R, to=name)('rope', tube([(0.0052 * math.cos(s + 64 * (top - y)), y, 0.0052 * math.sin(s + 64 * (top - y))) for y in np.linspace(top, foot, n)], 0.0066, 5), tone=0.45, lit_at=(0.10, 0 if name == 'cordlow' else -0.30, 0))
@@ -423,7 +423,7 @@ def trough(M, w, y, out, watts):
     put(BRASS, loft([[(x, y + v, out + u) for u, v in arc] + [(x, y + 0.90 * v, out + 0.90 * u) for u, v in arc[::-1]] for x in (-w / 2, -w / 2 + 0.008, w / 2 - 0.008, w / 2)]), grain='x')
     for x in (-0.36 * w, 0.36 * w):
         put(BRASS, [tube(S.curve([(x, y - 0.10, 0.008), (x, y + 0.02, 0.06), (x, y + 0.085, out * 0.55), (x, y + 0.050, out)], 5), 0.0072, 8), facing(lathe([(0.030, 0), (0.031, 0.005), (0.022, 0.009), (0, 0.012)], 20)).xf(shift(x, y - 0.10, 0.0))])
-    room.area(LAMP, spot(M, 0, y - 0.01, out), spot(M, 0, y - 0.95, 0.03), w * 0.94, 0.06, watts * (0.52 if DAY else 0.72))
+    room.area(LAMP, spot(M, 0, y - 0.01, out), spot(M, 0, y - 0.95, 0.03), w * 0.94, 0.06, watts * (0.52 if DAY else 0.46))
 
 
 def hooks():
@@ -580,14 +580,14 @@ def porter():
     room.add(BRASS, [*[geo(ring(0.0235, 0.0020, 26, 6)).xf(shift(s * 0.032, 0.003, 0)) for s in (-1, 1)], tube([(-0.0085, 0.003, -0.004), (0, 0.010, -0.008), (0.0085, 0.003, -0.004)], 0.0018, 6), *[tube([(s * 0.0555, 0.003, 0), (s * 0.057, 0.006, -0.040), (s * 0.050, 0.002, -0.095)], 0.0016, 6) for s in (-1, 1)]], P)
     # Four keys on four hooks.
     K = shift(0, 1.86, 0)
-    put(NUT, block(-0.50, 0.50, -0.075, 0.075, 0.0, 0.024, bevel=0.008), K, grain='x', dice=0.2, tone=0.3)
+    put(NUT, block(-0.41, 0.41, -0.075, 0.075, 0.0, 0.024, bevel=0.008), K, grain='x', dice=0.2, tone=0.3)
     for k in range(4):
-        x = -0.36 + 0.24 * k
+        x = -0.30 + 0.20 * k
         put(BRASS, [tube([(x, 0.012, 0.022), (x, 0.004, 0.045), (x, 0.018, 0.056)], 0.0048, 7), facing(lathe([(0.013, 0), (0.0135, 0.003), (0, 0.006)], 14)).xf(shift(x, 0.012, 0.023))], K)
         key = shift(x, -0.030, 0.044) @ rot('z', 3 * math.sin(3 * k))
         put('ironworn', [geo(turn(ring(0.026, 0.0055, 18, 6), 'x', 90)), geo(cylinder(0.0055, 0.120, (0, -0.090, 0), 10)), geo(ring(0.0072, 0.0030, 10, 4)).xf(shift(0, -0.036, 0)), block(0.0, 0.032, -0.147, -0.134, -0.0035, 0.0035, bevel=0.0012), block(0.0, 0.026, -0.124, -0.112, -0.0035, 0.0035, bevel=0.0012), block(0.024, 0.032, -0.147, -0.128, -0.0035, 0.0035, bevel=0.0012)], K @ key, lit_at=(0, 0, -0.03))
     for k in range(4):
-        room.spot('key%d' % k, frame(M, -0.36 + 0.24 * k, 1.910, 0.0252))
+        room.spot('key%d' % k, frame(M, -0.30 + 0.20 * k, 1.910, 0.0252))
     if not DAY:
         owl(M @ shift(0.36, T + 0.126, 0.060) @ rot('y', -16))
 
@@ -616,8 +616,8 @@ def pegs():
     for s in (-1, 1):
         put(NUT, prism([(0.03, 0), (D - 0.03, 0), (D - 0.055, 0.10), (D - 0.080, 0.22), (D - 0.040, 0.400), (0.03, 0.400)], *sorted((s * (W - 0.045), s * (W - 0.080))), 'x', bevel=0.006), grain='y', tone=0.8)
     put(NUT, block(-W + 0.08, W - 0.08, 0.300, 0.400, D - 0.075, D - 0.055, bevel=0.004), grain='x', tone=0.15, dice=0.4)
-    put(NUT, block(-W, W, 1.66, 1.77, 0.0, 0.026, bevel=0.008), grain='x', dice=0.2, tone=0.3)
-    for x in (-0.47, -0.21, 0.09, 0.42):
+    put(NUT, block(-0.28 - 0.56, -0.28 + 0.56, 1.66, 1.77, 0.0, 0.026, bevel=0.008), grain='x', dice=0.2, tone=0.3)      # in the middle of its bay, between two vines
+    for x in (-0.680, -0.425, -0.165, 0.115):
         put(NUT, facing(lathe([(0.016, 0.0), (0.012, 0.010), (0.010, 0.040), (0.017, 0.052), (0.014, 0.060), (0, 0.063)], 14)), shift(x, 1.715, 0.024) @ rot('x', -12), tone=0.7)
     # The four who live here are not alike, whatever their doors are: a sun hat, a broad felt one, a tall cap, a round one with a turned-up edge.
     kinds = (('straw', [(0, 0.074), (0.040, 0.072), (0.070, 0.060), (0.083, 0.034), (0.086, 0.010), (0.100, 0.002), (0.128, -0.004), (0.150, -0.016), (0.153, -0.020), (0.149, -0.022), (0.126, -0.010), (0.090, -0.004), (0, -0.003)], 'domus-red', 0.0),
@@ -625,9 +625,9 @@ def pegs():
              ('bellhallfelt', [(0, 0.062), (0.050, 0.060), (0.078, 0.048), (0.086, 0.026), (0.088, 0.006), (0.106, 0.000), (0.136, 0.006), (0.152, 0.016), (0.154, 0.011), (0.134, 0.000), (0.100, -0.006), (0, -0.005)], 'leather', 0.0),
              ('domus-moss', [(0, 0.084), (0.030, 0.082), (0.058, 0.072), (0.076, 0.052), (0.084, 0.026), (0.086, 0.006), (0.100, 0.001), (0.114, 0.008), (0.122, 0.020), (0.125, 0.017), (0.117, 0.002), (0.102, -0.006), (0, -0.005)], 'domus-cream', 0.0))
     for k, (mat, outline, band, tall) in enumerate(kinds):
-        x = (-0.47, -0.21, 0.09, 0.42)[k]
+        x = (-0.680, -0.425, -0.165, 0.115)[k]
         H = M @ shift(x, 1.700, 0.120 if tall else 0.092) @ rot('z', (4, 5, -7, -3)[k]) @ rot('x', 74 if not tall else 5) @ shift(0, -0.030 if not tall else -0.150, 0.030 if not tall else 0.0)
-        room.add(mat, lathe(outline, 36), H, tone=0.4, lit_at=(0, 0, -0.04), soft=True)
+        room.add(mat, lathe(outline, 30), H, tone=0.4, lit_at=(0, 0, -0.04), soft=True)
         if band:
             room.add(band, lathe([(0.0872, 0.006), (0.0905, 0.008), (0.0890, 0.024), (0.0850, 0.027)], 34), H, lit_at=(0, 0, -0.03), tone=0.3, soft=True)
         else:
@@ -660,7 +660,7 @@ def cat(M):
     head = S.blend(0.006, head, S.path([(-0.080, 0.108, -0.052), (-0.092, 0.136, -0.048)], [0.017, 0.002]), S.path([(-0.044, 0.110, -0.092), (-0.040, 0.140, -0.102)], [0.017, 0.002]))
     f = S.blend(0.012, S.blend(0.022, body, S.ell((0.0, 0.040, 0.0), (0.070, 0.030, 0.050)), head), tail)
     level_, S.LEVEL = S.LEVEL, 1.0
-    room.add('bellhallfur', S.mould(f, 0.0060, 2600, None, 'skin', lambda P: np.clip(0.55 + 0.35 * np.sin(38 * np.arctan2(P[:, 2], P[:, 0]) / 2.2 + 6 * P[:, 1]) * (P[:, 1] > 0.05), 0, 1)), M, soft=True)
+    room.add('bellhallfur', S.mould(f, 0.0060, 2600, None, 'skin', lambda P: np.clip(0.62 + 0.24 * np.sin(38 * np.arctan2(P[:, 2], P[:, 0]) / 2.2 + 40 * P[:, 1]) * np.clip((P[:, 1] - 0.045) / 0.03, 0, 1), 0, 1)), M, soft=True)
     S.LEVEL = level_
     room.add('soot', [tube([(-0.034, 0.090, -0.103), (-0.026, 0.0875, -0.1025), (-0.019, 0.090, -0.098)], 0.0014, 5), geo(ball(0.0042, (0.0005, 0.073, -0.092), 1))], M)
 
@@ -698,7 +698,7 @@ def lantern():
     put(BRASS, [tube([(0.120 * c, 0.036, 0.120 * s), (0.152 * c, 0.360, 0.152 * s)], 0.0065, 6) for c, s in six])
     put('bellhallvoice', loft([[(r * c, h, r * s) for c, s in six] for r, h in ((0.113, 0.042), (0.146, 0.354))]), ghost=True, tone=LIT_GLASS, soft=True)
     put(BRASS, [geo(turn(ring(0.018, 0.0045, 10, 4, 1.0), 'x', 90)).xf(shift(0, 0.545 + 0.044 * k, 0) @ rot('y', 90 * (k % 2)) @ np.diag([0.75, 1.5, 1, 1])) for k in range(14)])
-    put('iron', tube([(0, 1.13, 0), (0, LOFT - y, 0)], 0.0055, 6))
+    put('iron', [tube([(0, 1.13, 0), (0, LOFT + 0.335 - y, 0)], 0.0055, 6), geo(lathe([(0.012, -0.055), (0.026, -0.030), (0.030, -0.004), (0.030, 0.012), (0, 0.012)], 12)).xf(shift(0, LOFT + 0.330 - y, 0))])      # from the skylight's middle bar
     room.point(LAMP, spot(M, 0, -0.06, 0), 90 if DAY else 175, 0.12)
 
 
