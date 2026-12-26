@@ -101,7 +101,7 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 | West tenement `insula-w` | [-11.3, 128.5], 15 x 14, east | three shop arches, a shut door | the door, z 126.63, 1.5 wide | 4.5 x 6.5 | no project; `four-terminals-four-sounds` |
 | East tenement `insula-e` | [11.3, 108.4], 15 x 14, west | a shut door, two leaves in the third arch, a shop arch either side of it | bay 2, z 110.28, 2.65 wide | 4.2 x 7.6 deep, stands | `evergreen`, `docs-said-yes-code-said-no` |
 | Gate house `house-se` | [9.8, 144.6], 11 x 11, west | two leaves in the door; a 1.25 arch behind the toll | the door, z 141.85, 1.5 wide, 0.4 up | 5.7 x 5.8, stands | no project; `the-gate-wins` |
-| Post, the dovecote `dovecote` (`places.py`) | [-9.6, 143], 6.2 square, 9.6 high, east | an arch with a counter right across it | that arch, z 143, 2.6 wide | 5.2 x 5.2, the full height | `herdr-world`, `every-workspace-is-a-spaceship` |
+| Post, the dovecote `dovecote` (`places.py`) | [-9.6, 143], 6.2 square, 9.6 high, east | two leaves in its arch | that arch, z 143, 2.6 wide | 5.2 x 5.2, the full height, stands | `herdr-world`, `every-workspace-is-a-spaceship` |
 | Gate's east tower `gate` (`civic.py`) | [6.2, 152], 7.2 x 8, door to the passage | a shut door, z 150.8, 1.2 wide | the same, widened to 1.4 if the jamb allows | 5 x 5 | no project; `my-computers-talk-behind-my-back` |
 | Gate's west tower `gate` (`civic.py`) | [-6.2, 152], the same, mirrored | the same | the same | 5 x 5 | `emerald-exchange`, `half-a-rejection-is-a-month` |
 
@@ -137,13 +137,13 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 - Night: a boar asleep on the bench, the engine worked by a clockwork beetle; by day the watchman's helmet and cloak, and a hound by the fire. In the corner, both, a loop that has been dead three days under glass, its needle still kicked.
 - Nothing had to move: the toll's chest ends 0.34 m south of the door's south jamb.
 
-**Post.** A tall shaft of nests and one bird that wants something.
-- Light: daylight from the cap; at night the violet lantern in the spire. From the door: a column of nest holes going up out of sight, one white dove with a lamp over her.
-- To do: ring, and the waiting dove comes down to the counter with her question; press an answer once to pick it and again to send it, since one key must never approve anything; look round the five perches, one a
-  machine, and one is dark and says when it was last seen.
-- Night: bats and small wyrmlings in the holes, the same one lit.
-- In the way: the counter closes the arch, so it goes along the left wall inside with its rack, and the `letters` thing moves with it. The postmaster stands at [-5.35, 141], cages and a ladder at z 145: a 2 m way is
-  left. The line's node is at the door. No upper floor: look up, do not climb.
+**Post.** Stands (`post.py`, `postbirds.py`, `post.js`). The first room taller than one storey: a shaft of nests from 3.3 m up to the roof, looked up into and not climbed. The nests' rows stand closer and smaller as they go up, so it goes up further than it does.
+- Light: by day the sky in the louvred cap, whose beam falls down the shaft; after hours a violet lantern in the spire. In both a ring of five lamps one looks up through. From the door: a ship on the far wall with one white dove in it under a red lamp, and the desk under her, before a painted dove in a wreath that the roll comes down over.
+- To do: ring, and she flies down with her question on a roll; press an answer once to pick it and again to send it, since one key must never approve anything, and she takes it up the shaft; an answer nobody asked for falls back. Turn the crank, and five bays answer
+  one after another but for one, another each time, which goes dark and says when it was last seen. Send the orrery round (opens `every-workspace-is-a-spaceship`). Weigh a rebuilt ship against the one it would replace: 18 of 19 won, and the nineteenth goes down on the other side. Take the letter that came with something in it (opens `google-analytics-gmail-python`, the `letters` thing's post).
+- The floor is the project's board: five bays round a plaited ring, eight berths to a bay, thirty-two of the forty taken, and the ship that waits glows. The rack has the same forty holes, a row to a bay.
+- Night: bats under the landing bricks, small dragons and lit windows in the nests, two dragons among the five on the perches.
+- What stood in the way: the counter across the arch, its rack and the `letters` thing went in, along the left wall.
 
 **Gate's east tower.** The watch: one tower that minds the four on the wall, as one machine in the post watches the other four.
 - Light: a signal lamp with four shutters. From the door: that lamp, and behind it a map of the town with a small light for each tower.
@@ -221,7 +221,6 @@ tavern into this yard would be worth a day once the tavern stands.
 | A day each | west tenement | Nothing new. An arch or a square door in a house `hollow.py` can cut already; the west tenement also needs `district: 'south'`, and a thing or two moved from before its door (each entry's "in the way") |
 | A day and a half | library (the forecourt) | A floor 0.36 up behind a porch, as the shrine has; the `library` thing moves from the doorway to the desk |
 | A day and a half | gate's two towers | They are `civic.py`'s, not houses of `layout.py`: the shell behind the door is solid and has to be cut in their own maker first. One room, two dresses |
-| Two days | post | `rooms.py` takes a room of any height, but `hollow.py` clears one storey and the dovecote is solid above it: a tall shaft has to be cut and its nests hung inside. The counter across the arch and the `letters` thing move in |
 | A day, and not sure of it | fold's shed; castellum | The shed is turned 15 degrees and every front here looks along an axis: `hollow.py`'s frame would have to turn, or the shed. The castellum has no opening, and nothing cuts a door into a bare wall |
 | Not yet | the four wall towers | A room under a walk needs a walk that knows two floors (`ground.js` gives each spot one height) |
 
@@ -238,7 +237,7 @@ Nearest the way out of the Workshop and strongest link first. "Way" is the short
 | 4 | Library | 48 m | stands; the line leads to it, and it leads to every post |
 | 5 | Domus | 80 m | stands; first on the street, and it settled how a district's building is walked into |
 | 6 | Odeon | 48 m | stands; the strongest link of all (the app is on the App Store), and the only one that needed a new building |
-| 7 | Post | 115 m | a node at its door; the tall shaft is a new shape, and the prize at the end of the street |
+| 7 | Post | 115 m | stands; it settled a room taller than one storey, and is the prize at the end of the street |
 | 8 | East tenement | 82 m | stands; Evergreen; fills the street between domus and post |
 | 9 | Assay room | 46 m | stands; the tenth and last project, the same shell as the tavern |
 | 10 | Bakery | 50 m | stands; a post without a project page |

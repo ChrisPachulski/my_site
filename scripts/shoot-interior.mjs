@@ -295,6 +295,37 @@ STANDS.bakery = {
   up: from([28.6, 76.4], [31.8, 75.0], 4.2),
   floor: from([28.6, 76.6], [30.0, 75.3], 0.1),
 };
+// The post, at the end of the street: a shaft one looks up in.
+STANDS.post = {
+  street: from([2.9, 138.6], [-6.5, 143], 2.6),
+  front: from([-2.4, 142.6], [-9, 143], 1.9),
+  doorway: from([-6.9, 143], [-12, 143], 2.0),
+  up: from([-8.0, 143.9], [-10.9, 142.3], 9.4),
+  'up-north': from([-9.6, 144.5], [-9.6, 140.5], 8.6),
+  'up-middle': from([-9.3, 143.05], [-9.9, 142.95], 4.2),
+  'up-corner': from([-8.2, 144.4], [-11.6, 141.0], 6.2),
+  desk: from([-10.75, 143], [-12, 143], 1.45),
+  hers: from([-10.2, 143.2], [-12, 143], 3.45),
+  bays: from([-9.4, 142.45], [-9.4, 140.5], 1.65),
+  asked: from([-10.45, 143], [-12, 143], 1.85, { work: ['post-bell'], wait: 5200 }),
+  picked: from([-10.95, 143.1], [-11.9, 143.0], 1.12, { work: ['post-always'], wait: 1200 }),
+  flying: from([-8.3, 141.4], [-10.6, 143.6], 2.3, { work: ['post-always'], wait: 1500 }),
+  bell: from([-10.9, 142.1], [-12.0, 141.72], 1.7),
+  dark: from([-9.0, 141.95], [-9.1, 140.5], 1.5, { work: ['post-bays'], wait: 3200 }),
+  perch: from([-10.0, 141.75], [-10.3, 140.5], 1.5),
+  orrery: from([-10.45, 141.9], [-11.52, 141.06], 0.92),
+  flown: from([-10.6, 141.75], [-11.52, 141.06], 1.25, { work: ['post-orrery'], wait: 1500 }),
+  counter: from([-10.1, 143.6], [-10.1, 145.5], 1.6),
+  rack: from([-10.7, 144.3], [-10.75, 145.5], 1.6),
+  letter: from([-10.75, 144.45], [-10.95, 145.5], 1.52, { work: ['post-letters'], wait: 2600 }),
+  scales: from([-9.2, 144.3], [-9.18, 145.5], 1.7),
+  weighed: from([-9.2, 144.3], [-9.18, 145.5], 1.7, { work: ['post-scales'], wait: 4200 }),
+  jet: from([-9.2, 144.3], [-9.18, 145.5], 1.7, { work: ['post-scales'], wait: 4200 }),
+  cage: from([-10.9, 144.35], [-11.9, 145.2], 0.75),
+  floor: from([-7.6, 143.2], [-9.4, 143], 0.0),
+  'from-back': from([-11.2, 142.4], [-7.0, 143.2], 1.7),
+  'from-corner': from([-8.0, 144.6], [-11.8, 141.4], 1.9),
+};
 const PUT = ({ at, look, y }) => {
   const g = window.__village.ground;
   const [dx, dz] = [look[0] - at[0], look[1] - at[1]];
