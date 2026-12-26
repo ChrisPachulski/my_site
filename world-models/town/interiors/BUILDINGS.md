@@ -81,8 +81,8 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 - To do: look at a scroll and it slides out, F opens it; turn the drum by the door, and the next subject's scrolls come forward and its lamp burns up; move the peg on the tablet of years, and that year's come forward all over the room; draw a lot from
   the urn, and one of them all is picked; slide the rod along the paper, and only what the reader got through lights up (`unprovable-competence`); ring, and an owl goes to the next of the gallery's eight bays, one for each age of the canon, and says how many works it has; pull the tag on
   the one empty place of the case, which says which work no search has found (`the-canon-was-the-scaffolding`). The eight ages and their numbers, and the work that was not found, are the post's own.
-- Night: bound books for the rolls, an owl for the goddess, a young dragon for the owl that flies, an old one asleep on top of the shelves.
-- The gallery is looked up at, not climbed: it has no stair and no ladder. The `library` thing that filled the doorway is gone, since the room opens its post. At night a solid tower stands at the porch's east end; it is the night's alone, so nothing goes in it.
+- Night: bound books for the rolls, an owl for the goddess, a young dragon for the owl that flies.
+- The gallery is looked up at, not climbed: the ladder that leans on it stops a visitor. The `library` thing that filled the doorway is gone, since the room opens its post. At night a solid tower stands at the porch's east end; it is the night's alone, so nothing goes in it.
 
 **Shrine.** Stands (`shrine.py`, `shrine.js`). The first with a raised floor, a door that is no arch, and a door to the north.
 - Light: a round eye in the back wall over the tree, the open door, and the flame; at night the flame, lamps, and the moon in the same eye, which falls on the map. From the door: a tree in bronze in a blue niche, a leaf of glass for each of the 167.

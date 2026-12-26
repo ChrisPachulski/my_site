@@ -76,7 +76,8 @@ export const PAINTS = {
   librarylid: ['#7a1f18', '#1d2358', 0.7, 'librarylid'],
   libraryroll: ['#d6bf8e', '#c0a888', 0.8, 'libraryroll'],                // a roll's end and side, and a bound book's back, for the shelves within reach
   librarybook: ['#ffffff', '#ffffff', 0.46, 'librarybook'],
-  librarygiallo: ['#c8923f', '#b98350', 0.22, 'librarygiallo'],              // its columns: the shrine's yellow marble, veined right through
+  librarygiallo: ['#c8923f', '#b28d60', 0.22, 'librarygiallo'],              // its columns: the shrine's yellow marble, veined right through
   librarywall: ['#d0c2ae', '#ab9da8', 0.30, 'librarywall'],                 // its walls: purple-veined marble in slabs
   libraryband: ['#6a1f18', '#571a22', 0.85, 'plain'],                      // the band the subjects are written on, and a cushion
+  libraryniche: ['#24634a', '#5e1c24', 0.25, 'librarygiallo'],              // behind the statue: green porphyry, after hours red
 };

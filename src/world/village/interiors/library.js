@@ -51,13 +51,13 @@ const KINDS = `
     rough = mix(mix(0.36, 0.15, worn) + 0.10 * grime, 1.0, 1.0 - j); coat = 0.95 * j; h = 0.0018 * j - 0.0012 * crack; deep = mix(0.75, 1.0, j);
   } else if (kind == ${KIND.librarywall}) {                          // purple-veined marble in slabs, the veins of each falling the same way; a dark skirting under them
     vec2 m = an.x > an.z ? vec2(p.z, p.y) : vec2(p.x - TUB.x, p.y); bool foot_ = m.y < 0.34; float row = foot_ ? 0.0 : 1.0 + floor((m.y - 0.34) / 1.06); float tall = foot_ ? 0.34 : 1.06; float v = foot_ ? m.y : m.y - 0.34 - (row - 1.0) * 1.06; float wide = foot_ ? 1.90 : 0.94;
-    float u = m.x / wide + 0.5 * mod(row, 2.0); float id = floor(u); float f = fract(u) * wide; float seam = min(min(f, wide - f), min(v, tall - v)); float pair = hash(vec2(id + 0.5, row + 3.0)); float own_ = hash(vec2(id, row + 9.0)); vec2 q = vec2(f, v) + pair * vec2(9.0, 5.0); q = vec2(q.x * 0.80 + q.y * 0.60, (q.y * 0.80 - q.x * 0.60) * 0.46) * (mod(id + row, 2.0) < 0.5 ? vec2(1.0) : vec2(1.0, 1.25));
-    vec2 bend_ = vec2(fbm(q * 1.6), fbm(q * 1.6 + 5.2)) - 0.5; float cloud = fbm(q * 2.2 + bend_ * 2.4); float vein = 1.0 - smoothstep(0.0, 0.028 + px, abs(fbm(q * 2.6 + bend_ * 3.2) - 0.5)); float fine_ = 1.0 - smoothstep(0.0, 0.022 + px, abs(fbm(q * 7.0 + bend_ * 4.0) - 0.5)); float wide_ = smoothstep(0.14, 0.02, abs(fbm(q * 1.3 + bend_ * 2.0 + 7.0) - 0.5));
+    float u = m.x / wide + 0.5 * mod(row, 2.0); float id = floor(u); float f = fract(u) * wide; float seam = min(min(f, wide - f), min(v, tall - v)); float pair = hash(vec2(id + 0.5, row + 3.0)); float own_ = hash(vec2(id, row + 9.0)); vec2 q = vec2(f, v) + vec2(pair * 37.7, own_ * 61.3); q = vec2(q.x * 0.80 + q.y * 0.60, (q.y * 0.80 - q.x * 0.60) * 0.46) * (mod(id + row, 2.0) < 0.5 ? vec2(1.0) : vec2(1.0, 1.25));
+    vec2 bend_ = vec2(fbm(q * 1.6), fbm(q * 1.6 + 5.2)) - 0.5; float cloud = fbm(q * 2.2 + bend_ * 2.4); float vein = 1.0 - smoothstep(0.0, 0.019 + px, abs(fbm(q * 3.4 + bend_ * 2.4) - 0.5)); float fine_ = 1.0 - smoothstep(0.0, 0.022 + px, abs(fbm(q * 7.0 + bend_ * 4.0) - 0.5)); float wide_ = smoothstep(0.14, 0.02, abs(fbm(q * 1.3 + bend_ * 2.0 + 7.0) - 0.5));
     vec3 st = col * mix(vec3(0.80, 0.78, 0.78), vec3(1.16, 1.14, 1.10), cloud) * (0.92 + 0.14 * own_); st = mix(st, vec3(0.200, 0.100, 0.130), 0.34 * wide_ * cloud); st = mix(st, vec3(0.105, 0.045, 0.060), 0.72 * vein * (0.45 + 0.55 * wide_)); st = mix(st, vec3(0.240, 0.150, 0.150), 0.32 * fine_); if (foot_) st *= vec3(0.34, 0.24, 0.24);
     float low_ = smoothstep(1.2, 0.35, p.y + 0.5 * (grime - 0.5)); st *= (1.0 - 0.16 * low_) * (0.93 + 0.10 * grime); float j = smoothstep(0.0008, 0.0032 + px, seam); col = mix(st * 0.22, st, j); rough = mix(0.8, mix(0.22, 0.42, low_), j); coat = 0.55 * j; h = 0.0012 * smoothstep(0.0, 0.006, seam); deep = mix(0.8, 1.0, j);
   } else if (kind == ${KIND.librarygiallo}) {                         // yellow marble that is turned or bent: its veins go through the stone, not round it, so they meet
     vec2 q = vec2(p.x + 0.45 * p.y, p.z + 0.80 * p.y) * 1.55 + 3.0; float cloud = fbm(q * 1.5); vec2 bend_ = vec2(cloud, fbm(q * 1.9 + 4.0)) * 1.8; float vein = 1.0 - smoothstep(0.0, 0.040 + px, abs(fbm(q + bend_) - 0.47)); float hair_ = 1.0 - smoothstep(0.0, 0.026 + px, abs(fbm(q * 2.8 - bend_ + 9.0) - 0.5));
-    col *= mix(vec3(0.70, 0.56, 0.44), vec3(1.30, 1.24, 1.10), cloud); col = mix(col, vec3(0.20, 0.045, 0.030), 0.62 * vein); col = mix(col, vec3(0.62, 0.50, 0.34), 0.45 * hair_); col *= 0.94 + 0.12 * noise(q * 40.0);
+    col *= mix(vec3(0.70, 0.56, 0.44), vec3(1.30, 1.24, 1.10), cloud); bool yellow = min(col.r, col.g) > 0.16; col = mix(col, yellow ? vec3(0.20, 0.045, 0.030) : col * 0.25, 0.62 * vein); col = mix(col, yellow ? vec3(0.62, 0.50, 0.34) : col * 2.2 + 0.02, 0.45 * hair_); col *= 0.94 + 0.12 * noise(q * 40.0);
     float low_ = smoothstep(1.3, 0.1, p.y + 0.4 * (grime - 0.5)); rough = mix(0.17, 0.42, low_ * 0.7 + 0.3 * grime); col *= 1.0 - 0.24 * low_; coat = 0.95; h = 0.0003 * gb.b;
   } else if (kind == ${KIND.librarystack}) {                                // what stands on the gallery's shelves, before the panel it is drawn on: rolls in heaps, or books
     bool side_ = an.x > an.z; vec2 t = side_ ? vec2(way.z, way.y) / max(abs(way.x), 0.08) : vec2(way.x, way.y) / max(abs(way.z), 0.08); vec2 c0 = side_ ? vec2(p.z, p.y) : vec2(p.x, p.y); float wall_ = side_ ? sign(p.x - TUB.x) : 2.0; col = vec3(0.080, 0.042, 0.025) * (0.75 + 0.5 * noise(vec2(c0.x * 26.0, c0.y * 2.0))); rough = 0.9; deep = 0.55; bool hit = false; vec2 bend = vec2(0.0);
@@ -69,13 +69,13 @@ const KINDS = `
         hit = true; float x_ = f0 * 2.0 - 1.0; float y_ = v / tall; bend.x = x_ * 0.75; col = bookdye(hs * 3.1) * (0.55 + 0.75 * hash(id + 9.0)) * (0.75 + 0.5 * noise(vec2(q.x * 60.0, v * 40.0))); deep = (1.0 - 0.72 * pow(abs(x_), 5.0)) * (1.0 - 0.09 * float(i));
         float band = min(min(abs(y_ - 0.14), abs(y_ - 0.36)), min(abs(y_ - 0.62), abs(y_ - 0.86))); float gl = smoothstep(0.018, 0.010, band) * step(0.25, hash(id + 6.0)); gl = max(gl, step(abs(y_ - 0.49), 0.075) * step(abs(x_), 0.72) * step(0.45, noise(vec2(x_ * 9.0, y_ * 90.0))) * step(0.4, hash(id + 7.0))); col = mix(col, vec3(0.66, 0.40, 0.12), gl * 0.85); metal = 0.55 * gl; rough = mix(0.50, 0.30, gl); coat = 0.5;
       } else {
-        float bay = floor(q.x / 0.43); float x_ = q.x - (bay + 0.5) * 0.43; float r = 0.031 + 0.006 * hash(vec2(bay, row * 3.0 + wall_)); float up = floor(v / (1.76 * r)); if (hash(vec2(bay * 3.0 + 1.0, row * 5.0 + wall_)) > 0.80) {            // three round cases of leather with their lids on
+        float bay = floor(q.x / 0.43); float x_ = q.x - (bay + 0.5) * 0.43; float r = 0.040 + 0.007 * hash(vec2(bay, row * 3.0 + wall_)); float up = floor(v / (1.76 * r)); if (hash(vec2(bay * 3.0 + 1.0, row * 5.0 + wall_)) > 0.60) {            // three round cases of leather with their lids on
           float k = clamp(floor(x_ / 0.132 + 0.5), -1.0, 1.0); vec2 id = vec2(bay * 5.0 + k, row + wall_ * 3.0); float xx = (x_ - k * 0.132) / 0.060; float tall = 0.24 + 0.05 * hash(id); if (i < 1 || abs(xx) > 1.0 || v > tall) continue;
           hit = true; bend.x = xx * 0.8; float dye = hash(id + 4.0); col = (dye < 0.4 ? vec3(0.200, 0.075, 0.030) : dye < 0.7 ? vec3(0.170, 0.030, 0.022) : vec3(0.045, 0.080, 0.045)) * (0.8 + 0.5 * noise(vec2(xx * 6.0, v * 50.0) + id)); float lid_ = tall - v; float g_ = max(smoothstep(0.005, 0.003, abs(lid_ - 0.062)), smoothstep(0.004, 0.002, abs(v - 0.030))); col *= lid_ < 0.058 ? 1.25 : 1.0; col = mix(col, vec3(0.60, 0.36, 0.12), g_); metal = 0.6 * g_; rough = 0.45; coat = 0.4; deep = (1.0 - 0.6 * pow(abs(xx), 4.0)) * (0.7 + 0.3 * smoothstep(0.0, 0.05, v)); continue;
         }
-        float full = 3.0 + floor(2.9 * hash(vec2(bay + 9.0, row + wall_ * 5.0)));
+        float full = 2.0 + floor(2.6 * hash(vec2(bay + 9.0, row + wall_ * 5.0)));
         for (int j = 0; j < 2; j++) { float lv = up - float(j); if (hit || lv < 0.0 || lv >= full) continue; float off = 0.5 * mod(lv, 2.0); float k = floor(x_ / (2.05 * r) + off + 0.5); vec2 ctr = vec2((k - off) * 2.05 * r, r + lv * 1.76 * r); vec2 id = vec2(bay * 13.0 + k, row * 17.0 + lv + wall_ * 5.0); float hs = hash(id); if (abs(ctr.x) > 0.205 - r * (0.6 + 0.8 * lv) || hs < 0.06) continue; if (float(i) < floor(hash(id + 3.0) * 3.0)) continue;
-          vec2 e = (vec2(x_, v) - ctr) / r; float rr = length(e); if (rr > 0.985) continue; hit = true; bend = e * smoothstep(0.80, 1.0, rr) * 0.8; float wind = 0.5 + 0.5 * sin(rr * 34.0 + atan(e.y, e.x) + hs * 40.0); col = parchment(hs) * mix(0.62, 1.0, mix(0.6, wind, 1.0 - smoothstep(0.0015, 0.006, px))) * (1.0 - 0.75 * smoothstep(0.26, 0.17, rr)); if (hs > 0.72 && rr < 0.24) { col = vec3(0.60, 0.36, 0.12); metal = 0.6; rough = 0.35; } if (abs(hs - 0.40) < 0.05 && e.x > -0.30 && e.x < 0.20 && e.y < 0.1) col = vec3(0.30, 0.035, 0.025); deep = (1.0 - 0.45 * pow(rr, 6.0)) * (1.0 - 0.10 * float(i)) * (0.80 + 0.20 * e.y); coat = 0.12; }
+          vec2 e = (vec2(x_, v) - ctr) / r; float rr = length(e); if (rr > 0.985) continue; hit = true; bend = e * smoothstep(0.80, 1.0, rr) * 0.8; float wind = 0.5 + 0.5 * sin(rr * 34.0 + atan(e.y, e.x) + hs * 40.0); col = parchment(hs) * mix(0.62, 1.0, mix(0.6, wind, 1.0 - smoothstep(0.0015, 0.006, px))) * (1.0 - 0.75 * smoothstep(0.26, 0.17, rr) * (1.0 - 0.7 * smoothstep(0.003, 0.010, px))) * (0.50 + 0.38 * hash(id + 8.0)); if (hs > 0.72 && rr < 0.24) { col = vec3(0.60, 0.36, 0.12); metal = 0.6; rough = 0.35; } if (abs(hs - 0.40) < 0.05 && e.x > -0.30 && e.x < 0.20 && e.y < 0.1) col = vec3(0.30, 0.035, 0.025); deep = (1.0 - 0.45 * pow(rr, 6.0)) * (1.0 - 0.10 * float(i)) * (0.80 + 0.20 * e.y); coat = 0.12; }
       }
     }
     float age = !side_ ? (p.x < TUB.x ? 3.0 : 4.0) : p.x < TUB.x ? (p.z < 84.0 ? 0.0 : p.z < 86.75 ? 1.0 : 2.0) : (p.z < 84.0 ? 7.0 : p.z < 86.75 ? 6.0 : 5.0); float on_ = (abs(age - uCards.x) < 0.5 ? uCards.y : 0.0) + (abs(age - uCards.z) < 0.5 ? uCards.w : 0.0);
@@ -106,12 +106,12 @@ export const LOOK = {
   day: {
     ...both, tint: [['#ffbd80', 1], ['#fff0d2', 1], ['#cfdcf0', 1]], gain: [1.75, 3.6, 2.8],
     sources: [{ at: [-16, 3.9, 85.5], size: 0.9, tint: ['#ffb878', 1] }, { at: [-16, 5.4, 91.2], size: 0.9, tint: ['#fff0d2', 1] }, { at: [-16, 1.7, 80.2], size: 1.2, tint: ['#cfdcf0', 1] }, ...some('#ffb060', 0.30)],
-    ambient: ['#b3aca4', 0.13], outside: ['#dfe6ee', 0.25], louvre: [-16, 5.35, 91.0, 2.6], pictures: drawn(false),
+    ambient: ['#b3aca4', 0.17], outside: ['#dfe6ee', 0.25], louvre: [-16, 5.35, 91.0, 2.6], pictures: drawn(false),
   },
   night: {
-    ...both, tint: [['#ffa04e', 1], ['#93a2f4', 1], ['#7a78e0', 1]], gain: [2.5, 2.2, 1.7],
+    ...both, tint: [['#ffbd84', 1], ['#93a2f4', 1], ['#7a78e0', 1]], gain: [2.2, 2.5, 1.9],
     sources: [{ at: [-16, 4.1, 85.5], size: 0.9, tint: ['#ffa04e', 1] }, { at: [-16, 5.4, 91.2], size: 0.9, tint: ['#93a2f4', 1] }, { at: [-16, 1.7, 80.2], size: 1.2, tint: ['#7a78e0', 1] }, ...some('#ffb060', 0.42)],
-    ambient: ['#7a6488', 0.085], outside: ['#5a56a8', 0.45], louvre: [-16, 5.35, 91.0, 1.4], pictures: drawn(true),
+    ambient: ['#7276a4', 0.13], outside: ['#5a56a8', 0.45], louvre: [-16, 5.35, 91.0, 1.4], pictures: drawn(true),
   },
 };
 
@@ -160,7 +160,7 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
     mesh.visible = false;
     return out;
   };
-  const stock = bits(parts.rolls).map((b) => [day || b.at.z < 81.42 ? { ...b, r: b.r / 0.8 } : b, day || b.at.z < 81.42 ? (b.at.y > 1.75 + G ? ROLL_HIGH : ROLL) : BOOK]);      // the case by the door holds rolls at any hour
+  const stock = bits(parts.rolls).map((b) => [day || b.at.z < 81.42 ? { ...b, r: b.r / 0.8 } : b, day || b.at.z < 81.42 ? b.at.z < 81.42 ? SPARE : b.at.y < 2.25 + G ? ROLL_LOW : ROLL_HIGH : BOOK]);      // the case by the door holds rolls at any hour
   for (const side of [0, 1, 2]) add(built(THREE, stock.filter(([{ way }]) => (way.x > 0.5 ? 0 : way.x < -0.5 ? 2 : 1) === side), material), 'stock-' + side);
 
   // ---- the posts' own scrolls ----
@@ -173,8 +173,8 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
   add(built(THREE, lies.flatMap((b) => { const flat = { ...b, r: 1 }; return [[flat, REST], [{ ...flat, at: b.at.clone().addScaledVector(b.way, 0.026).add(new THREE.Vector3(0, -0.117, 0)), lean, tone: 0.45 + 0.4 * b.tone }, PLATE]]; }), material), 'rests');
   // In the places that no post has yet, old rolls lie. What a place holds darkens the shelf under it.
   const footOf = (s) => (s.at.y - G < 1.2 ? -0.162 : -0.149);           // from the triangle down to the board
-  const under = many(THREE, { position: [[-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3], index: [0, 2, 1, 0, 3, 2] }, slots.length, [['aAt', slots.flatMap((s) => [s.at.x - s.way.x * 0.115, s.at.y + footOf(s) + 0.002, s.at.z - s.way.z * 0.115]), 3], ['aWay', slots.flatMap((s) => s.way.toArray()), 3]]);
-  const shadow = add(new THREE.Mesh(under, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: 'attribute vec3 aAt; attribute vec3 aWay; varying vec2 vS; void main() { vS = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(aAt + vec3(aWay.z, 0.0, -aWay.x) * position.x * 0.17 + aWay * position.z * 0.16, 1.0); }', fragmentShader: 'varying vec2 vS; void main() { vec2 e = smoothstep(vec2(1.0), vec2(0.45), abs(vS)); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.82 * e.x * e.y); }' })), 'shelf-shadow');
+  const under = many(THREE, { position: [[-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3], index: [0, 2, 1, 0, 3, 2] }, slots.length, [['aAt', slots.flatMap((s) => [s.at.x - s.way.x * 0.140, s.at.y + footOf(s) + 0.002, s.at.z - s.way.z * 0.140]), 3], ['aWay', slots.flatMap((s) => s.way.toArray()), 3]]);
+  const shadow = add(new THREE.Mesh(under, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: 'attribute vec3 aAt; attribute vec3 aWay; varying vec2 vS; void main() { vS = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(aAt + vec3(aWay.z, 0.0, -aWay.x) * position.x * 0.17 + aWay * position.z * 0.135, 1.0); }', fragmentShader: 'varying vec2 vS; void main() { vec2 e = smoothstep(vec2(1.0), vec2(0.45), abs(vS)); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.82 * e.x * e.y); }' })), 'shelf-shadow');
   shadow.frustumCulled = false;
   shadow.renderOrder = 1;
   const taken = new Set(lies.map((b) => b.at));
@@ -210,9 +210,9 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
   // The subject over each cupboard, on the gallery's red band; and the ages over the shelves of the gallery.
   const over = BAYS.map(({ out: [ox, oz] }, k) => { const p = spots['name-' + k]; return { at: [p[0] + ox * 0.002, p[1], p[2] + oz * 0.002], u: [oz, 0, -ox], v: [0, 1, 0], w: 2.4, h: 0.15, draw: gilded(rig, SUBJECTS[k].name) }; });
   const high = AGES.map(([name], k) => { const [x, z, ox, oz] = SHELF_AT[k]; return { at: [x, 5.818, z], u: [oz, 0, -ox], v: [0, 1, 0], w: 2.2, h: 0.12, draw: gilded(rig, name) }; });
-  add(sheets(ctx, [...over, ...high, { at: [spots.motto[0], spots.motto[1], spots.motto[2] + 0.004], u: [1, 0, 0], v: [0, 1, 0], w: 4.6, h: 0.40, draw: motto(rig, ink) }, { at: [spots.plinth[0], spots.plinth[1], spots.plinth[2] - 0.003], u: [-1, 0, 0], v: [0, 1, 0], w: 0.70, h: 0.40, draw: plinth(rig, day) }], 420, G), 'names');
+  add(sheets(ctx, [...over, ...high, { at: [spots.motto[0], spots.motto[1], spots.motto[2] + 0.004], u: [1, 0, 0], v: [0, 1, 0], w: 4.6, h: 0.40, draw: motto(rig, day) }, { at: [spots.plinth[0], spots.plinth[1], spots.plinth[2] - 0.003], u: [-1, 0, 0], v: [0, 1, 0], w: 0.70, h: 0.40, draw: plinth(rig, day) }], 420, G), 'names');
   add(sheets(ctx, [[-7, 2.11, lyre], [0, 3.76, wreath(day)], [7, 2.11, inkwell]].map(([k, w, what]) => ({ at: spots['panel-' + k], u: [1, 0, 0], v: [0, 1, 0], w, h: 1.61, draw: inlaid(what) })), 420, G), 'panels');
-  add(sheets(ctx, [{ at: spots.years, u: [1, 0, 0], v: [0, 1, 0], w: 1.36, h: 1.00, draw: yearsOf(rig) }, { at: spots.gone, u: [1, 0, 0], v: [0, 1, 0], w: 0.20, h: 0.20, draw: goneOf() }], 1000, G), 'tablet');
+  add(sheets(ctx, [{ at: spots.years, u: [1, 0, 0], v: [0, 1, 0], w: 1.36, h: 1.00, draw: yearsOf(rig, day) }, { at: spots.gone, u: [1, 0, 0], v: [0, 1, 0], w: 0.20, h: 0.20, draw: goneOf() }], 1000, G), 'tablet');
   add(sheets(ctx, [
     { at: [spots.scroll[0], spots.scroll[1] + 0.004, spots.scroll[2]], u: [-1, 0, 0], v: [0, 0, 1], w: 3.50, h: 0.38, draw: paperOf(rig, ink) },
     ...(spots.book ? [-1, 1].map((s) => ({ at: [spots.book[0] + 0.098 * s, spots.book[1], spots.book[2]], u: [1, 0, 0], v: [0, 0, -1], w: 0.15, h: 0.24, draw: pageOf(rig, ink, s) })) : []),
@@ -222,7 +222,7 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
   onPart(parts.tag, [{ at: spots.tag, u: [1, 0, 0], v: [0, 1, 0], w: 0.098, h: 0.090, draw: tagOf(rig, ink) }], 2600);
 
   // What the reader got through: light on the paper, from its beginning to the rod.
-  const read = add(new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.40, 40, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTo: { value: 0 }, uTime: { value: 0 }, uTint: { value: css('#ffa844', 1) } }, vertexShader: 'varying vec2 vS; void main() { vS = vec2(1.75 - position.x, position.z / 0.20); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float uTo; uniform float uTime; uniform vec3 uTint; varying vec2 vS; void main() { float d = uTo - vS.x; float a = smoothstep(0.0, 0.02, d) * (0.34 + 0.9 * exp(-d * 5.0)) * smoothstep(1.0, 0.86, abs(vS.y)) * smoothstep(0.0, 0.05, vS.x); a *= 0.94 + 0.06 * sin(uTime * 3.0 + vS.x * 9.0); gl_FragColor = vec4(uTint * a * 0.42, a); ' + TONED + ' }' })), 'read');
+  const read = add(new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.40, 40, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTo: { value: 0 }, uTime: { value: 0 }, uTint: { value: css('#ffa844', 1) } }, vertexShader: 'varying vec2 vS; void main() { vS = vec2(1.75 - position.x, position.z / 0.20); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float uTo; uniform float uTime; uniform vec3 uTint; varying vec2 vS; void main() { float d = uTo - vS.x; float a = smoothstep(0.0, 0.02, d) * (0.34 + 0.45 * exp(-d * 5.0)) * smoothstep(1.0, 0.86, abs(vS.y)) * smoothstep(0.0, 0.05, vS.x); a *= 0.94 + 0.06 * sin(uTime * 3.0 + vS.x * 9.0); gl_FragColor = vec4(uTint * a * 0.42, a); ' + TONED + ' }' })), 'read');
   read.position.set(spots.scroll[0], spots.scroll[1] + 0.008 + G, spots.scroll[2]);
   read.renderOrder = 3;
 
@@ -315,7 +315,7 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
       const by = Math.min(1, dt * (kept.by === 'years' ? 5 : 7));
       for (let i = 0; i < POSTS.length; i += 1) {
         out[i] += (Math.max(wanted(i), i === seen ? 1 : 0) - out[i]) * by;
-        glowing[i] += (Math.max(wanted(i), i === seen ? 0.55 : 0, day ? 0 : 0.13) - glowing[i]) * by;      // after hours their ends glow a little by themselves
+        glowing[i] += (Math.max(wanted(i), i === seen ? 0.55 : 0, day ? 0 : 0.06) - glowing[i]) * by;      // after hours their ends glow a little by themselves
         if (Math.abs(out[i] - put[i]) < 0.002 && Math.abs(glowing[i] - aOn.array[i * 4]) < 0.002) continue;
         put[i] = out[i];
         const { way } = lies[i];
@@ -397,9 +397,9 @@ function box(paint, x0, x1, y0, y1, z0, z1, light = 1) {
   }
   return { V, I };
 }
-const ROLL = rolled(14, 0.22);
-const SPARE = rolled(18, 0.24);
-const ROLL_HIGH = rolled(12, 0.22, 1);
+const SPARE = rolled(18, 0.24);                                       // within reach
+const ROLL_LOW = rolled(14, 0.22, 1);                                 // on the shelves just over the eye
+const ROLL_HIGH = rolled(12, 0.22, 1);                                // over the head
 const BOOK = (() => {                                                  // its width 1, its height 1
   const [V, I] = [[], []];
   for (const y of [0, 1]) for (const [x, z, nx, nz, u] of [[-0.5, -0.013, -0.95, 0.3, -1], [-0.36, -0.003, -0.6, 0.8, -0.72], [0, 0.002, 0, 1, 0], [0.36, -0.003, 0.6, 0.8, 0.72], [0.5, -0.013, 0.95, 0.3, 1]]) V.push([x, y - 0.5, z, nx, 0, nz, 2 + u, 1 + y, y ? 1 : 0.8, 'librarybook']);
@@ -412,7 +412,7 @@ const BOOK = (() => {                                                  // its wi
 // A post's own: fatter, a ribbon round it, its rod through it with a gilt knob, and the rest of dark wood it lies on.
 const POST = joined(
   rolled(24, 0.26),
-  turned(11, 'gilt', [[0, 0.052, 0, 1, 1.8, 1], [0.24, 0.047, 0.55, 0.83, 1.7, 1], [0.40, 0.031, 1, 0, 1.5, 1], [0.20, 0.0, 0.9, -0.3, 1.2, 0.8]]),
+  turned(10, 'gilt', [[0, 0.052, 0, 1, 1.8, 1], [0.24, 0.047, 0.55, 0.83, 1.7, 1], [0.40, 0.031, 1, 0, 1.5, 1], [0.20, 0.0, 0.9, -0.3, 1.2, 0.8]]),
   turned(24, 'dye', [[1.045, -0.048, 0.8, 0.6, 1.0, 0.95], [1.045, -0.070, 1, 0, 1.3, 0.8]]),
 );
 // What each has under it whether it slides out or not: two blocks it lies on, and the plate with its title between two clips.
@@ -512,10 +512,9 @@ const gilded = (rig, name) => (g, w, h) => {
   g.fillStyle = s;
   spaced(g, name.toUpperCase(), w / 2, h * 0.80, by);
 };
-const motto = (rig, ink) => (g, w, h) => {
-  g.fillStyle = ink;
-  g.globalAlpha = 0.86;
-  g.font = rig.font('serif', h * 0.44);
+const motto = (rig, day) => (g, w, h) => {
+  g.fillStyle = day ? '#4a0f08' : '#e6b660';
+  g.font = rig.font('serif', h * 0.50);
   spaced(g, 'TAKE WHAT YOU LIKE. PUT IT BACK.', w / 2, h * 0.64, h * 0.05);
 };
 // Gold laid into the three panels of coloured stone over the door: a running key round each, and in the middle what the room is for.
@@ -618,7 +617,7 @@ const plinth = (rig, day) => (g, w, h) => {
   spaced(g, day ? 'MINERVA' : 'THE OWL', w / 2, h * 0.68, h * 0.05);
 };
 // The tablet of the years: a hole by each, and a stud for every post of it.
-const yearsOf = (rig) => (g, w, h) => {
+const yearsOf = (rig, day) => (g, w, h) => {
   const u = h;
   const round = (x, y, r, stops) => { const s = g.createRadialGradient(x - r * 0.25, y - r * 0.3, r * 0.05, x, y, r); stops.forEach(([a, c]) => s.addColorStop(a, c)); g.fillStyle = s; g.beginPath(); g.arc(x, y, r, 0, 6.29); g.fill(); };
   YEARS.forEach((year, k) => {
@@ -626,7 +625,7 @@ const yearsOf = (rig) => (g, w, h) => {
     const x = w / 2 - 0.56 * u;
     const n = ofYear(year);
     round(x, y, 0.021 * u, [[0, 'rgba(10, 6, 4, 0.95)'], [0.7, 'rgba(20, 12, 8, 0.9)'], [1, 'rgba(20, 12, 8, 0)']]);
-    g.fillStyle = 'rgba(122, 24, 14, 0.92)';
+    g.fillStyle = day ? 'rgba(122, 24, 14, 0.92)' : '#e0ab58';
     g.font = rig.font('serif', 0.088 * u);
     g.textAlign = 'left';
     g.fillText(String(year), x + 0.060 * u, y + 0.030 * u);

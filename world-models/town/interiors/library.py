@@ -21,7 +21,7 @@ from tkit import TAU, ball, block, geo, join, lathe, loft, place, prism, rot, sh
 from interiors import faces                                    # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
-from interiors.shapes import arc, bowl, coiled, jug, lamp, ring, sheet, strip      # noqa: E402
+from interiors.shapes import arc, bowl, jug, lamp, ring, sheet, strip      # noqa: E402
 
 MODE, FOLDER = sys.argv[sys.argv.index('--') + 1:][:2]
 DAY = MODE == 'day'
@@ -132,8 +132,8 @@ def fabric():
     top = lambda u: ws + math.sqrt(max(0.0, w * w - u * u))
     for k in range(-7, 8):                                          # two ways of slanting bars
         for d in (-1, 1):
-            pts = [(u, y0 + (u * d + 0.27 * k + 0.95)) for u in np.linspace(-w, w, 25)]
-            pts = [p for p in pts if y0 <= p[1] <= top(p[0])]
+            pts = [(u, y0 + (u * d + 0.27 * k + 0.95)) for u in np.linspace(-w, w, 241)]
+            pts = [p for p in pts if y0 - 0.012 <= p[1] <= top(p[0]) + 0.012]
             if len(pts) > 1:
                 room.add('bronze', tube([(CX + pts[0][0], pts[0][1], Z1 + 0.09), (CX + pts[-1][0], pts[-1][1], Z1 + 0.09)], 0.011, 5))
     for k in range(1, 4):
@@ -162,7 +162,7 @@ def niche():
     """A half round with a shell over it: thirteen flutes that open from a palm at the back of its spring, gilt on their ridges."""
     nw, ns = NICHE
     wall = arc(CX, Z1, nw, 180, 0, 28)
-    room.add('verde' if DAY else 'porphyry', strip([(x, 0, z) for x, z in wall], [(x, ns - 0.10, z) for x, z in wall], (CX, 1.2, Z1)), mapped=True)
+    room.add('libraryniche', strip([(x, 0, z) for x, z in wall], [(x, ns - 0.10, z) for x, z in wall], (CX, 1.2, Z1)), mapped=True)
     room.add('marble', strip([(x, ns - 0.10, z) for x, z in wall], [(x, ns + 0.02, z) for x, z in wall], (CX, 1.2, Z1)), dice=0.3)
     n, fine = 13, 4
     hub = np.array([0.0, ns, nw * 0.86])
@@ -183,7 +183,7 @@ def niche():
     V = np.array([p for row in rows for p in row], dtype=float)
     room.add('statuary', woven(V, len(rows), len(rows[0]), False, lambda m: np.array([CX, ns + 0.3, Z1 - 0.8]) - m))
     for j in range(1, n):
-        room.add('gilt', tube([tuple(np.array(rows[i][j * fine]) - [0, 0, 0.004]) for i in (1, 3, 5, 7)], [0.004 + 0.011 * i / 7 for i in (1, 3, 5, 7)], 3))
+        room.add('gilt', tube([tuple(np.array(rows[i][j * fine]) - [0, 0, 0.004]) for i in range(1, 8)], [0.004 + 0.011 * i / 7 for i in range(1, 8)], 3))
     del hub, edge
     room.add('gilt', geo(ball(0.13, (0, 0, 0), 2, (1.0, 0.7, 0.35))).xf(shift(CX, ns + 0.05, Z1 + nw * 0.95)))
     path = [(-nw, 0.0), (-nw, 1.3), (-nw, ns)] + [(nw * -math.cos(a), ns + nw * math.sin(a)) for a in np.linspace(0, math.pi, 29)][1:-1] + [(nw, ns), (nw, 1.3), (nw, 0.0)]
@@ -219,7 +219,7 @@ def ceiling():
     """Coffers eight by six: walnut beams, a gilt step, a painted ground, a rose in each."""
     nx, nz, deep = 8, 6, 0.28
     dx, dz = (X1 - X0) / nx, (Z1 - Z0) / nz
-    rose = woven(np.array([(r * math.cos(t), y, r * math.sin(t)) for r, y in ((0.074, 0.0), (0.056, -0.036), (0.001, -0.052)) for t in (TAU * k / 9 for k in range(9))]), 3, 9, True, lambda m: (m[0], -0.02, m[2]))      # the boss in the middle; its petals are painted (library.js)
+    rose = woven(np.array([(r * math.cos(t), y, r * math.sin(t)) for r, y in ((0.074, 0.0), (0.056, -0.036), (0.001, -0.052)) for t in (TAU * k / 8 for k in range(8))]), 3, 8, True, lambda m: (m[0], -0.02, m[2]))      # the boss in the middle; its petals are painted (library.js)
     room.add('soot', sheet([(X0, Z0), (X1, Z0), (X1, Z1), (X0, Z1)], [], lambda u, v: (u, CEIL + deep + 0.02, v), (0, -1, 0)), only=[(0, 1, 0)])
     for i in range(nx):
         for k in range(nz):
@@ -272,9 +272,9 @@ def pillar(x, z):
     """A shaft of yellow marble on an Attic base, its capital gilt, in two rows of leaves."""
     h, r = UNDER - 0.02, 0.155
     M = at(x, 0, z, 9)
-    prof = [(r * 1.12, 0.200), (r, 0.26), (r * 0.99, 1.10), (r * 0.95, 1.95), (r * 0.88, 2.66), (r * 0.96, 2.69), (r * 0.86, 2.71)]
+    prof = [(r * 1.02, 0.232), (r, 0.40), (r * 0.99, 1.10), (r * 0.95, 1.95), (r * 0.88, 2.66), (r * 0.96, 2.69), (r * 0.86, 2.71)]
     room.add('librarygiallo', shaft(prof, 18), M)
-    room.add('marble', [block(-0.225, 0.225, 0, 0.075, -0.225, 0.225, bevel=0), shaft([(0.205, 0.075), (0.224, 0.098), (0.200, 0.126), (0.172, 0.148), (0.192, 0.180), (0.166, 0.214)], 16)], at(x, 0, z))
+    room.add('marble', [block(-0.225, 0.225, 0, 0.075, -0.225, 0.225, bevel=0), shaft([(0.205, 0.075), (0.224, 0.098), (0.200, 0.126), (0.172, 0.148), (0.192, 0.180), (0.168, 0.216), (0.150, 0.231)], 16)], at(x, 0, z))
     q = r * 0.88
     room.add('gilt', shaft([(q * 0.96, 2.71), (q * 1.02, 2.88), (q * 1.45, 3.02)], 10), M)
     for row, (y, high, n, out) in enumerate(((2.715, 0.165, 8, 0.055), (2.760, 0.235, 8, 0.080))):
@@ -427,7 +427,7 @@ def cupboard(M, k):
     for s in (-1, 1):                                               # reeded pilasters, their caps gilt
         x = s * (W - 0.062)
         line = [(-0.062, -0.034), (-0.062, 0)] + [(0.031 * j + 0.013 * u, 0.011 * v) for j in (-1, 0, 1) for u, v in ((-1, 0), (-0.55, 0.9), (0.55, 0.9), (1, 0))] + [(0.062, 0), (0.062, -0.034)]
-        rows = [[(x + u, y, D - 0.018 + v) for u, v in line] for y in (0.918, 2.76)]
+        rows = [[(x + u, y, D - 0.018 + v) for u, v in line] for y in (0.968, 2.728)]
         for a_, b_ in zip(rows, rows[1:]):
             room.add('walnut', strip(a_, b_, lambda m: (0.3 * (m[0] - x), 0, 1)), M)
         room.add('gilt', [block(x - 0.068, x + 0.068, 0.920, 0.965, D - 0.05, D - 0.002, bevel=0), block(x - 0.074, x + 0.074, 2.80, 2.835, D - 0.05, D + 0.004, bevel=0)] + [tube([(x + 0.030 * j, 2.735, D - 0.012), (x + 0.036 * j, 2.780, D + 0.002), (x + 0.042 * j, 2.800, D + 0.014)], [0.014, 0.016, 0.006], 3) for j in (-1, 0, 1)], M)
@@ -497,7 +497,8 @@ def lion_leg(M, s):
 def table():
     x, z, a, b, y = TABLE
     room.add('walnut', block(x - a, x + a, y - 0.055, y - 0.004, z - b, z + b, bevel=0.012), grain='x', dice=0.7)
-    room.add('felt', block(x - a + 0.11, x + a - 0.11, y - 0.010, y + 0.001, z - b + 0.11, z + b - 0.11, bevel=0), dice=0.4, only=[(0, 1, 0)])
+    for z0, z1, fine in ((z - b + 0.11, z - 0.292, 0.22), (z - 0.292, z + 0.132, 2.0), (z + 0.132, z + b - 0.11, 0.22)):      # cloth: before the scroll, under it, behind it, so its shade stays its own
+        room.add('felt', block(x - a + 0.11, x + a - 0.11, y - 0.010, y + 0.001, z0, z1, bevel=0), dice=fine, only=[(0, 1, 0)])
     for o in (0.075, 0.092):
         room.add('gilt', [block(x - a + o, x + a - o, y - 0.006, y + 0.002, zz - 0.004, zz + 0.004, bevel=0) for zz in (z - b + o, z + b - o)] + [block(xx - 0.004, xx + 0.004, y - 0.006, y + 0.002, z - b + o, z + b - o, bevel=0) for xx in (x - a + o, x + a - o)], dice=0.9, only=[(0, 1, 0)])
     room.add('walnut', solid(tkit.ring_moulding([(0, y - 0.15), (0.0, y - 0.055), (0.012, y - 0.06), (0.004, y - 0.09), (0.004, y - 0.135), (0.010, y - 0.15)], x - a + 0.09, x + a - 0.09, z - b + 0.07, z + b - 0.07)), dice=0.9)
@@ -535,7 +536,7 @@ def table():
             room.add('bronze', [tube([(0, 0.33, -0.055), (0, 0.45, -0.075), (0, 0.585, 0)], 0.0045, 6), geo(ball(0.016, (0, 0.600, 0), 1))], L)
     tablets(at(x + 0.62, y + 0.002, z + 0.30, -14))
     q = rng('table')
-    for k, (u, v, yaw) in enumerate(((-0.52, 0.34, 8), (-0.50, 0.275, 14), (0.05, 0.375, 86), (1.55, -0.28, 64))):
+    for k, (u, v, yaw) in enumerate(((-0.52, 0.34, 8), (-0.50, 0.275, 14), (0.05 if DAY else -0.25, 0.375, 86), (1.55, -0.28, 64))):
         roll(at(x + u, y + 0.033, z + v, yaw), 0.030, 0.27, q.random())
     C = at(x - 0.92, y, z + 0.32)
     room.add('bronze', lathe([(0, 0), (0.034, 0), (0.036, 0.008), (0.030, 0.030), (0.034, 0.056), (0.027, 0.062), (0.016, 0.056), (0, 0.042)], 22), C)
@@ -581,11 +582,11 @@ def drum():
     """An eight-sided case of rolls that turns on a stand: a subject on each side."""
     x, z = -13.1, 83.5
     M = at(x, 0, z)
-    room.add('marble', [lathe([(0, 0), (0.36, 0), (0.37, 0.02), (0.355, 0.06), (0.30, 0.075), (0.27, 0.10), (0, 0.10)], 28)], M)
+    room.add('marble', [lathe([(0, 0), (0.36, 0), (0.37, 0.02), (0.355, 0.06), (0.30, 0.075), (0.27, 0.10), (0, 0.10)], 22)], M)
     for k in range(3):
         L = M @ rot('y', 120 * k + 30)
         room.add('bronze', tube(S.curve([(0.05, 0.62, 0), (0.15, 0.54, 0), (0.15, 0.34, 0), (0.10, 0.20, 0), (0.19, 0.120, 0)], 3), S.along([0.022, 0.029, 0.021, 0.017, 0.024], 13), 9), L)
-        room.add('bronze', ball(0.030, (0.215, 0.122, 0), 2, (1.3, 0.8, 1.1)), L)
+        room.add('bronze', ball(0.030, (0.215, 0.122, 0), 1, (1.3, 0.8, 1.1)), L)
     room.add('bronze', lathe([(0, 0.10), (0.030, 0.10), (0.022, 0.16), (0.022, 0.52), (0.050, 0.58), (0.070, 0.64), (0.165, 0.690), (0, 0.695)], 16), M)
     room.pivot('drum', (x, 0, z))
     R, y0, y1 = 0.335, 0.745, 1.42
@@ -602,9 +603,9 @@ def drum():
         E = M @ rot('y', 45 * k + 22.5)
         room.add('gilt', [tube([(0, y0 + 0.01, R + 0.001), (0, y1 - 0.01, R + 0.001)], 0.010, 6)], E, to='drum')
         room.add('gilt', geo(ball(0.016, (0, y1 + 0.044, 0.372), 1)), E, to='drum')
-    room.add('gilt', lathe([(0, y1 + 0.145), (0.050, y1 + 0.15), (0.030, y1 + 0.175), (0.024, y1 + 0.20), (0.052, y1 + 0.235), (0.060, y1 + 0.265), (0.040, y1 + 0.300), (0.008, y1 + 0.340), (0, y1 + 0.375)], 16), M, to='drum')
+    room.add('gilt', lathe([(0, y1 + 0.145), (0.050, y1 + 0.15), (0.030, y1 + 0.175), (0.024, y1 + 0.20), (0.052, y1 + 0.235), (0.060, y1 + 0.265), (0.040, y1 + 0.300), (0.008, y1 + 0.340), (0, y1 + 0.375)], 12), M, to='drum')
     for k in range(4):                                              # what it is turned by
-        room.add('bronze', [tube([(0.375, 0.735, 0), (0.455, 0.735, 0)], 0.009, 8), geo(ball(0.020, (0.468, 0.735, 0), 2))], M @ rot('y', 90 * k + 22.5), to='drum')
+        room.add('bronze', [tube([(0.375, 0.735, 0), (0.455, 0.735, 0)], 0.009, 8), geo(ball(0.020, (0.468, 0.735, 0), 1))], M @ rot('y', 90 * k + 22.5), to='drum')
     room.spot('drum', (x, 1.085, z))
     room.spot('drum-r', (ri + 0.0050, 0, 0))
 
@@ -635,7 +636,7 @@ def pegs():
     x, w, y0, y1, d = -11.6, 0.76, 0.86, 2.12, 0.30
     M = at(x, 0, Z0)
     q = rng('pegs')
-    room.add('soot', sheet([(-w, y0), (w, y0), (w, y1), (-w, y1)], [], lambda u, v: (u, v, 0.02), (0, 0, 1)), M, mapped=True)
+    room.add('walnut', sheet([(-w, y0), (w, y0), (w, y1), (-w, y1)], [], lambda u, v: (u, v, 0.02), (0, 0, 1)), M, mapped=True)
     room.add('walnut', [block(-w - 0.03, -w, y0 - 0.03, y1 + 0.03, 0, d, bevel=0.005), block(w, w + 0.03, y0 - 0.03, y1 + 0.03, 0, d, bevel=0.005)], M, dice=0.5)
     room.add('walnut', [block(-w - 0.05, w + 0.05, y0 - 0.07, y0 - 0.02, 0, d + 0.03, bevel=0.010), block(-w - 0.03, w + 0.03, y1 + 0.02, y1 + 0.05, 0, d + 0.01, bevel=0.005), block(-w - 0.06, w + 0.06, y1 + 0.05, y1 + 0.10, 0, d + 0.05, bevel=0.014)], M, grain='x', dice=0.5)
     room.add('walnut', [block(-w - 0.03, w + 0.03, 0.02, 0.10, 0, d, bevel=0.010), block(-w, w, 0.10, y0 - 0.07, 0, d - 0.03, bevel=0)], M, grain='x', dice=0.4)
@@ -644,7 +645,7 @@ def pegs():
         b = a + 2 * w / 3 - 0.04
         room.add('walnut', solid(loft([[((a + b) / 2 + sx * ((b - a) / 2 - o), 0.445 + sy * (0.30 - o), d - 0.03 + z) for o, z in ((0, 0), (0, 0.028), (0.055, 0.028), (0.065, 0.010), (0.075, 0.0))] for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], loop=True)), M)
         room.add('porphyry', block(a + 0.075, b - 0.075, 0.22, 0.67, d - 0.032, d - 0.012, bevel=0.008), M)
-        room.add('bronze', [geo(turn(ring(0.026, 0.0050, 10, 3), 'x', 84)).xf(shift(b - 0.030, 0.44, d + 0.010)), ball(0.013, (b - 0.030, 0.468, d + 0.002), 1)], M)
+        room.add('bronze', [geo(turn(ring(0.026, 0.0060, 6, 3), 'x', 84)).xf(shift(b - 0.030, 0.44, d + 0.010)), ball(0.013, (b - 0.030, 0.468, d + 0.002), 1)], M)
     nx, ny = 6, 5
     dx, dy = 2 * w / nx, (y1 - y0) / ny
     room.add('walnut', [block(-w, w, y0 + dy * j - 0.009, y0 + dy * j + 0.009, 0.02, d - 0.012, bevel=0) for j in range(1, ny)], M, grain='x', dice=0.3)
@@ -671,7 +672,7 @@ def pegs():
 
 
 def jar(M, h, s):
-    room.add('glaze' if not DAY else 'clay', jug(h, h * 0.33, h * 0.12, h * 0.20, 14), M, tone=0.3 + 0.2 * s)
+    room.add('glaze' if not DAY else 'clay', jug(h, h * 0.33, h * 0.12, h * 0.20, 12), M, tone=0.3 + 0.2 * s)
 
 
 def goddess():
@@ -693,9 +694,9 @@ def goddess():
         oil(M @ shift(-0.30, 2.055, 0.375) @ rot('y', -60), 0, 1.3, 1.2)
         # Under the other hand the heavens: a blue globe with its circles in gilt, on a turned foot.
         K = M @ shift(0.355, 0.90, 0.262)
-        room.add('gilt', shaft([(0.095, 0.0), (0.098, 0.018), (0.050, 0.040), (0.024, 0.085), (0.036, 0.170), (0.020, 0.250), (0.030, 0.330), (0.075, 0.372)], 12), K)
-        room.add('azure', shaft([(0.168 * math.cos(a), 0.520 + 0.168 * math.sin(a)) for a in np.linspace(-1.35, 1.50, 9)], 18), K)
-        room.add('gilt', [geo(ring(0.172, 0.0055, 20, 3)).xf(shift(0, 0.520, 0) @ rot('x', t)) for t in (24, 90)], K)
+        room.add('gilt', shaft([(0.095, 0.0), (0.098, 0.018), (0.050, 0.040), (0.024, 0.085), (0.036, 0.170), (0.020, 0.250), (0.030, 0.340), (0.075, 0.398)], 12), K)
+        room.add('azure', shaft([(0.168 * math.cos(a), 0.546 + 0.168 * math.sin(a)) for a in np.linspace(-1.35, 1.50, 9)], 18), K)
+        room.add('gilt', [geo(ring(0.172, 0.0055, 20, 3)).xf(shift(0, 0.546, 0) @ rot('x', t)) for t in (24, 90)], K)
 
 
 def figure():
@@ -728,7 +729,9 @@ def figure():
     else:                                                           # an open hand under the lamp
         grip = [P(S.curve([(-0.327 + 0.0185 * k, 1.128, 0.300), (-0.330 + 0.0200 * k, 1.118, 0.345), (-0.328 + 0.0195 * k, 1.138, 0.382)], 4), S.along([0.0110, 0.0100, 0.0075], 9)) for k in range(4)] + [P(S.curve([(-0.270, 1.135, 0.285), (-0.243, 1.150, 0.315), (-0.250, 1.172, 0.338)], 4), S.along([0.0125, 0.0110, 0.008], 9)), E((-0.300, 1.128, 0.300), (0.034, 0.018, 0.034))]
     rest = [P(S.curve([(0.330 + 0.0135 * k, 0.800, 0.206), (0.327 + 0.0165 * k, 0.752, 0.226), (0.326 + 0.0172 * k, 0.712 + 0.004 * abs(k - 1.5), 0.222)], 4), S.along([0.0105, 0.0100, 0.0075], 9)) for k in range(4)] + [P(S.curve([(0.328, 0.822, 0.200), (0.306, 0.780, 0.216), (0.303, 0.752, 0.226)], 4), S.along([0.012, 0.0105, 0.008], 9)), E((0.350, 0.800, 0.204), (0.031, 0.036, 0.018))]
-    hands = B(0.004, *grip), B(0.004, *rest)
+    grip.append(P([(-0.374, 1.490, 0.162), (-0.368, 1.535, 0.150)], [0.027, 0.024]) if DAY else P([(-0.297, 1.135, 0.225), (-0.300, 1.130, 0.300)], [0.028, 0.026]))
+    rest.append(P([(0.336, 0.895, 0.176), (0.345, 0.835, 0.197), (0.350, 0.800, 0.204)], [0.0275, 0.0240, 0.0240]))      # the wrists, well up in the sleeve of the arm
+    hands = B(0.006, *grip), B(0.006, *rest)
     f = B(0.014, f, *arms)
     f = S.blend(0.02, f, S.path([(0, 0.0, 0.01), (0, 0.035, 0.01)], [0.225, 0.215], None))
     base = E((0, 0.0, 0.02), (0.27, 0.045, 0.25))
@@ -745,10 +748,19 @@ def figure():
     if DAY:                                                         # a helmet pushed back, its crest from brow to nape, and locks on her shoulders
         cap = B(0.006, E((0, 1.765, -0.020), (0.098, 0.090, 0.118)), P(S.curve([(0, 1.800, 0.110), (0, 1.905, 0.040), (0, 1.900, -0.080), (0, 1.780, -0.165), (0, 1.62, -0.170)], 6), S.along([0.012, 0.022, 0.026, 0.024, 0.010], 25)))
         cap = B(0.004, cap, P(S.curve([(-0.098, 1.745, 0.030), (-0.055, 1.765, 0.100), (0, 1.785, 0.122), (0.055, 1.765, 0.100), (0.098, 1.745, 0.030)], 5), 0.009))
-        locks = [P(S.curve([(s * 0.070, 1.70, 0.04), (s * 0.092, 1.62, 0.02), (s * 0.100, 1.52, 0.05), (s * (0.085 + 0.02 * j), 1.42, 0.075)], 4), S.along([0.018, 0.017, 0.015, 0.006], 13)) for s in (-1, 1) for j in (0, 1)]
+        locks = [P(S.curve([(s * 0.070, 1.70, 0.04), (s * 0.092, 1.62, 0.02), (s * 0.100, 1.52, 0.05), (s * (0.085 + 0.02 * j), 1.42, 0.075)], 4), S.along([0.018, 0.017, 0.015, 0.006], 13)) for s in (-1, 1) for j in (1,)]
         top = B(0.004, top, cap, *locks)
+    else:                                                           # a ruff of feathers, three rows, from the head down over the shoulders
+        ruff = [E((0, 1.505, -0.005), (0.128, 0.075, 0.108))]
+        for row, (y, wide, long) in enumerate(((1.585, 0.100, 0.052), (1.540, 0.128, 0.060), (1.492, 0.150, 0.066))):
+            for k in range(15):
+                a = TAU * (k + 0.5 * (row % 2)) / 15
+                s, c_ = math.sin(a), math.cos(a)
+                ruff.append(P(S.curve([(wide * 0.86 * s, y + 0.030, wide * 0.72 * c_), (wide * 1.02 * s, y, wide * 0.90 * c_), (wide * 1.12 * s, y - long, wide * 1.00 * c_)], 3), S.along([0.013, 0.019, 0.006], 7)))
+        top = S.Field(top.d, np.array([-0.26, 1.36, -0.24], dtype=S.F32), np.array([0.26, 1.92, 0.28], dtype=S.F32))
+        top = B(0.006, top, *ruff)
     front = np.array([0, 1.69, 0.09])
-    return [faces.cut(f, 0.0110, 1450), *[faces.cut(g, 0.0046, 270) for g in hands], faces.cut(top, 0.0042 if DAY else 0.0060, 2100 if DAY else 1150, lambda Q: np.clip(1.25 - np.linalg.norm(Q - front, axis=1) / 0.085, 0, 1) * 0.9)]
+    return [faces.cut(f, 0.0100, 1650 if DAY else 1200), *[faces.cut(g, 0.0046, 290) for g in hands], faces.cut(top, 0.0042 if DAY else 0.0060, 2100 if DAY else 1700, lambda Q: np.clip(1.25 - np.linalg.norm(Q - front, axis=1) / 0.085, 0, 1) * 0.9)]
 
 
 def urn():
@@ -828,7 +840,7 @@ def chandelier():
     x, z = CX, 85.5
     for r, y, n, bar in ((0.98, 4.02, 12, 0.030), (0.52, 4.52, 6, 0.024)):
         M = at(x, y, z)
-        room.add('bronze', lathe([(r - 0.010, -0.045), (r + 0.010, -0.050), (r + 0.016, -0.035), (r + 0.010, -0.020), (r + 0.010, 0.020), (r + 0.014, 0.046), (r - 0.010, 0.048), (r - 0.010, -0.045)], 34 if r > 0.9 else 22), M)
+        room.add('bronze', lathe([(r - 0.020, -0.046), (r + 0.018, -0.054), (r + 0.012, -0.022), (r + 0.012, 0.022), (r + 0.020, 0.052), (r - 0.020, 0.046), (r - 0.020, -0.046)], 32 if r > 0.9 else 20), M)
         room.add('gilt', [geo(ball(0.017, (r + 0.012, 0, 0), 1)).xf(rot('y', 360 * (k + 0.5) / n)) for k in range(n if r > 0.9 else 0)], M)
         for k in range(n):
             A = M @ rot('y', 360 * k / n)
@@ -849,14 +861,14 @@ def chandelier():
     room.add('bronze', [lathe([(0, 5.34), (0.030, 5.36), (0.050, 5.40), (0.040, 5.44), (0.014, 5.48), (0, 5.49)], 18), lathe([(0, 3.86), (0.010, 3.87), (0.030, 3.92), (0.052, 3.98), (0.030, 4.04), (0.016, 4.10), (0.016, 4.44), (0.040, 4.50), (0.016, 4.56), (0.012, 5.40), (0, 5.40)], 18)], at(x, 0, z))
     for k in range(3):                                              # spokes from the stem to the great hoop
         A = at(x, 4.02, z) @ rot('y', 120 * k + 45)
-        room.add('bronze', tube([(0.03, -0.02, 0), (0.35, 0.05, 0), (0.70, -0.04, 0), (0.975, 0.0, 0)], [0.012, 0.010, 0.010, 0.012], 7), A)
+        room.add('bronze', tube([(0.03, -0.02, 0), (0.35, 0.05, 0), (0.70, -0.04, 0), (0.975, 0.0, 0)], [0.012, 0.010, 0.010, 0.012], 6), A)
     room.add('gilt', geo(ball(0.036, (x, 3.85, z), 2)))
 
 
 def links(a, b, r=0.012):
     """A chain: links by turns flat and on edge."""
     d = np.linalg.norm(b - a)
-    n = min(5, max(2, round(d / (r * 5.6))))
+    n = min(4, max(2, round(d / (r * 5.6))))
     up = (b - a) / d
     side = np.cross(up, [0, 0, 1.0])
     side = side / np.linalg.norm(side) if np.linalg.norm(side) > 1e-3 else np.array([1.0, 0, 0])
@@ -886,7 +898,7 @@ def lampstand():
 
 def ladder():
     """Up to the gallery on the east side: two poles, a dozen rungs, two hooks over the rail."""
-    foot, top, z = CX + 3.52, CX + 4.60, 88.05
+    foot, top, z = CX + 3.52, CX + 4.60, 87.13
     y1 = OVER + 0.84
     for s in (-1, 1):
         line = [(foot + (top - foot) * t, y1 * t, z + s * (0.235 - 0.030 * t)) for t in (0.0, 0.35, 0.7, 1.0)]
@@ -909,7 +921,7 @@ def stool(x, z, yaw):
         room.add('walnut', tube([(d * 0.185, 0.468, -0.195), (d * 0.185, 0.468, 0.195)], 0.017, 10), M)
     rows = [[(u * 0.185, 0.476 - 0.030 * (1 - u * u) + t, v * 0.175) for u in np.linspace(-1, 1, 9)] for v, t in ((-1, 0), (1, 0))]
     room.add('leather', strip(rows[0], rows[1], (0, 9, 0)), M, dice=0.2)
-    pad = loft([[(sx * (0.175 - k), 0.458 + y, sz * (0.168 - k)) for sx, sz in [(math.copysign(abs(math.cos(a)) ** 0.42, math.cos(a)), math.copysign(abs(math.sin(a)) ** 0.42, math.sin(a))) for a in (TAU * i / 20 for i in range(20))]] for y, k in ((0.0, 0.016), (0.014, 0.0), (0.040, -0.003), (0.062, 0.016), (0.073, 0.050), (0.079, 0.095), (0.081, 0.150))])
+    pad = loft([[(sx * (0.175 - k), 0.458 + y, sz * (0.168 - k)) for sx, sz in [(math.copysign(abs(math.cos(a)) ** 0.42, math.cos(a)), math.copysign(abs(math.sin(a)) ** 0.42, math.sin(a))) for a in (TAU * (i + 0.5) / 16 for i in range(16))]] for y, k in ((0.0, 0.016), (0.014, 0.0), (0.040, -0.003), (0.062, 0.016), (0.073, 0.050), (0.079, 0.095), (0.081, 0.150))])
     room.add('libraryband' if DAY else 'felt', solid(pad), M, tone=0.5)
 
 
@@ -918,8 +930,8 @@ def bucket(M, k):
     q = rng(('bucket', k))
     room.add('leather', lathe([(0, 0), (0.120, 0), (0.124, 0.012), (0.130, 0.33), (0.135, 0.338), (0.126, 0.338), (0.118, 0.20)], 18), M)
     room.add('bronze', [geo(ring(0.128, 0.0060, 12, 3)).xf(shift(0, y, 0)) for y in (0.06, 0.28)], M)
-    for j in range(6):
-        a, off = TAU * j / 6, 0.078
+    for j in range(5):
+        a, off = TAU * j / 5, 0.070
         h, r = 0.38 + 0.07 * q.random(), 0.030
         room.add('parch', lathe([(r, 0.26), (r, h), (r * 0.55, h - 0.007), (0, h - 0.002)], 9), M @ shift(off * math.cos(a), 0, off * math.sin(a)) @ rot('x', 4 * math.sin(a)) @ rot('z', -4 * math.cos(a)), tone=q.random())
 
@@ -929,12 +941,32 @@ def litter():
     bucket(at(-11.0, 0, 90.10, 60), 1)
     jar(at(-21.62, 0, 90.22), 0.62, 1)
     jar(at(-10.38, 0, 90.22), 0.66, -1)
-    if not DAY:                                                     # an old dragon asleep on the cornice of the shelves
-        hide, horns, eyes = coiled(850)
-        D = at(-20.95 + 0.0, 5.905, 90.22, 150, 1.15)
-        room.add('scale', hide, D)
-        room.add('horn', horns, D)
-        del eyes
+
+
+def chair(x, z, yaw):
+    """A reader's: a curved high back, legs that sweep out, a cushion; and a small round table by it with what was being read."""
+    M = at(x, 0, z, yaw)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            room.add('walnut', tube(S.curve([(sx * 0.255, 0.0, sz * 0.285), (sx * 0.205, 0.16, sz * 0.215), (sx * 0.225, 0.40, sz * 0.205)], 2), S.along([0.017, 0.020, 0.028], 5), 7), M)
+    room.add('walnut', block(-0.275, 0.275, 0.395, 0.440, -0.255, 0.255, bevel=0.010), M, grain='x', dice=0.3)
+    turns = np.linspace(-1.22, 1.22, 13)
+    rail_ = lambda r, y, back: [(r * math.sin(a), y, -0.02 - (r - 0.02) * math.cos(a) * 0.95 - back) for a in turns]
+    inner = woven(np.array(rail_(0.270, 0.44, 0.0) + rail_(0.285, 0.72, 0.035) + rail_(0.300, 1.00, 0.095)), 3, 13, False, lambda m: (-m[0], 0.0, -m[2] - 0.02))
+    outer = woven(np.array(rail_(0.292, 0.44, 0.0) + rail_(0.307, 0.72, 0.035) + rail_(0.322, 1.00, 0.095)), 3, 13, False, lambda m: (m[0], 0.0, m[2] + 0.02))
+    room.add('walnut', [inner, outer], M, grain='x')
+    room.add('gilt', tube(rail_(0.311, 1.003, 0.095), 0.019, 6), M)
+    pad = lambda k, y: [(sx * (0.225 - k), 0.440 + y, sz * (0.205 - k)) for sx, sz in [(math.copysign(abs(math.cos(a)) ** 0.42, math.cos(a)), math.copysign(abs(math.sin(a)) ** 0.42, math.sin(a))) for a in (TAU * (i + 0.5) / 16 for i in range(16))]]
+    room.add('libraryband' if DAY else 'felt', solid(loft([pad(k, y) for y, k in ((0.0, 0.010), (0.022, -0.004), (0.048, 0.004), (0.064, 0.050), (0.070, 0.110), (0.072, 0.185))])), M, tone=0.5)
+    T = M @ shift(-0.56, 0, 0.10)
+    room.add('walnut', shaft([(0.150, 0.0), (0.155, 0.018), (0.060, 0.045), (0.026, 0.090), (0.040, 0.200), (0.022, 0.330), (0.034, 0.520), (0.120, 0.575)], 12), T)
+    room.add('walnut', lathe([(0, 0.572), (0.225, 0.572), (0.236, 0.584), (0.230, 0.600), (0, 0.602)], 22), T, grain='x')
+    if DAY:
+        roll(T @ shift(-0.02, 0.636, 0.05) @ rot('y', 28), 0.033, 0.27, 0.35)
+        roll(T @ shift(0.03, 0.632, -0.055) @ rot('y', 8), 0.029, 0.25, 0.75)
+    else:
+        for j, (mat, turn_) in enumerate((('leather', 10), ('verde', -14), ('porphyry', 22))):
+            shut(T @ shift(-0.10, 0.603 + 0.040 * j, 0) @ rot('y', turn_), mat, 0.18, 0.24, 0.038)
 
 
 # -- light
@@ -943,12 +975,12 @@ def lights():
     x = CX
     for p, w in FLAMES:
         if w:
-            room.point(LAMPS, tuple(p), (27 if DAY else 17) * w, 0.02)
+            room.point(LAMPS, tuple(p), (27 if DAY else 17) * w, 0.07)
     for k in range(6):                                              # the chandelier's, as six
         a = TAU * k / 6
-        room.point(LAMPS, (x + 1.08 * math.cos(a), 4.25, 85.5 + 1.08 * math.sin(a)), 5 if DAY else 42, 0.05)
+        room.point(LAMPS, (x + 1.08 * math.cos(a), 4.25, 85.5 + 1.08 * math.sin(a)), 15 if DAY else 42, 0.05)
     for p in ABOVE:
-        room.point(LAMPS, p, 13 if DAY else 15, 0.03)
+        room.point(LAMPS, p, 13 if DAY else 15, 0.16)
     w, y0, ws = LIGHT
     if DAY:
         room.sun(HIGH, SUN, 26.0, 3.0)
@@ -988,6 +1020,7 @@ lampstand()
 ladder()
 stool(CX - 1.0, 86.62, 12)
 stool(CX + 1.0, 86.62, -20)
+chair(CX - 3.45, 87.45, 128)
 litter()
 lights()
 room.spot('flames', LIT)

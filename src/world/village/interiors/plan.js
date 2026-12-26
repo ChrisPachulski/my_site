@@ -189,7 +189,9 @@ export const INTERIORS = [
       { id: 'pegs', at: [-11.6, 81.3], half: [0.8, 0.2] },
       { id: 'goddess', at: [-16, 90.75], half: [0.72, 0.5] },
       { id: 'urn', at: [-16.95, 89.8], r: 0.3 },
-      { id: 'ladder', at: [-12.3, 88.05], half: [0.26, 0.3] },
+      { id: 'ladder', at: [-12.3, 87.13], half: [0.26, 0.3] },
+      { id: 'chair', at: [-19.45, 87.45], r: 0.36 },
+      { id: 'side-table', at: [-19.02, 87.83], r: 0.22 },
     ],
     things: [
       { id: 'library-drum', at: [-13.1, 83.5], half: [0.4, 0.4], y: [0.7, 1.75], reach: 5, off: 1.6, sign: { top: 1.95 }, verb: 'turn', work: { day: 'Turn the drum to another subject', night: 'Turn the drum to another subject' } },
