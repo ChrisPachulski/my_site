@@ -12,7 +12,7 @@ PAINTS = {
     'gold': (0.55, 0.38, 0.12), 'paper': (0.62, 0.52, 0.36), 'sky': (0.5, 0.5, 0.5), 'feather': (0.34, 0.26, 0.19), 'hide': (0.22, 0.24, 0.12), 'touch': (0.04, 0.045, 0.05), 'phial': (0.20, 0.20, 0.22), 'wine': (0.20, 0.008, 0.016), 'streak': (0.74, 0.41, 0.07),
     'sectile': (0.34, 0.27, 0.22), 'pavon': (0.60, 0.55, 0.50), 'giallo': (0.52, 0.33, 0.12), 'porphyry': (0.16, 0.05, 0.05), 'verde': (0.08, 0.16, 0.11), 'azure': (0.05, 0.10, 0.22), 'rubro': (0.34, 0.08, 0.05), 'gilt': (0.55, 0.36, 0.12),
     'cubes': (0.42, 0.39, 0.34), 'walnut': (0.25, 0.14, 0.07), 'walnutdark': (0.12, 0.07, 0.045), 'statuary': (0.60, 0.54, 0.45), 'imago': (0.62, 0.52, 0.36), 'deal': (0.30, 0.19, 0.10),
-    'libraryfloor': (0.38, 0.30, 0.25), 'librarystack': (0.34, 0.25, 0.15), 'librarylid': (0.24, 0.07, 0.05), 'libraryroll': (0.66, 0.56, 0.38), 'librarybook': (0.16, 0.08, 0.05), 'librarygiallo': (0.52, 0.33, 0.12),
+    'libraryfloor': (0.38, 0.30, 0.25), 'librarystack': (0.34, 0.25, 0.15), 'librarylid': (0.24, 0.07, 0.05), 'libraryroll': (0.66, 0.56, 0.38), 'librarybook': (0.16, 0.08, 0.05), 'librarygiallo': (0.52, 0.33, 0.12), 'librarywall': (0.58, 0.51, 0.44), 'libraryband': (0.14, 0.02, 0.015),
 }
 IDS = {name: i for i, name in enumerate(PAINTS)}
 ALBEDO = list(PAINTS.values())

@@ -188,7 +188,8 @@ export const INTERIORS = [
       { id: 'years', at: [-20.4, 81.22], half: [0.8, 0.12] },
       { id: 'pegs', at: [-11.6, 81.3], half: [0.8, 0.2] },
       { id: 'goddess', at: [-16, 90.75], half: [0.72, 0.5] },
-      { id: 'urn', at: [-16, 89.75], r: 0.3 },
+      { id: 'urn', at: [-16.95, 89.8], r: 0.3 },
+      { id: 'ladder', at: [-12.3, 88.05], half: [0.26, 0.3] },
     ],
     things: [
       { id: 'library-drum', at: [-13.1, 83.5], half: [0.4, 0.4], y: [0.7, 1.75], reach: 5, off: 1.6, sign: { top: 1.95 }, verb: 'turn', work: { day: 'Turn the drum to another subject', night: 'Turn the drum to another subject' } },
@@ -196,7 +197,7 @@ export const INTERIORS = [
       { id: 'library-rod', at: [-16, 85.45], half: [1.7, 0.45], y: [0.75, 1.15], reach: 5, off: 1.8, sign: { top: 1.6 }, verb: 'slide', work: { day: 'Slide the rod to where the reader got to', night: 'Slide the rod to where the reader got to' }, post: 'unprovable-competence' },
       { id: 'library-bell', at: [-14.25, 89.4], half: [0.3, 0.3], y: [1.0, 2.1], reach: 5, off: 1.8, sign: { top: 2.25 }, verb: 'ring', work: { day: 'Ring for the owl: she goes to the next age of the canon', night: 'Ring for the little dragon: it goes to the next age of the canon' } },
       { id: 'library-peg', at: [-11.6, 81.3], half: [0.75, 0.2], y: [0.9, 2.1], reach: 5, off: 1.6, sign: { top: 2.25 }, verb: 'pull', work: { day: 'Pull the tag on the one empty place', night: 'Pull the tag on the one empty place' }, post: 'the-canon-was-the-scaffolding' },
-      { id: 'library-lot', at: [-16, 89.75], half: [0.35, 0.35], y: [0.6, 1.5], reach: 5, off: 1.8, sign: { top: 1.75 }, verb: 'draw', work: { day: 'Draw a lot: the goddess picks something to read', night: 'Draw a lot: the sage picks something to read' } },
+      { id: 'library-lot', at: [-16.95, 89.8], half: [0.35, 0.35], y: [0.6, 1.5], reach: 5, off: 1.8, sign: { top: 1.75 }, verb: 'draw', work: { day: 'Draw a lot: the goddess picks something to read', night: 'Draw a lot: the sage picks something to read' } },
       ...SCROLLS,
     ],
   },

@@ -37,7 +37,8 @@ const KINDS = `
       float d = -in_; float run = am.x - 3.42 > am.y - 2.06 ? m.y : m.x; pick = 0.4;
       if (d < 0.16) { st = red; seam = min(d, 0.16 - d); }
       else if (d < 0.20) { st = white; seam = min(d - 0.16, 0.20 - d); }
-      else if (d < 0.52) { float u = fract(run / 0.32) - 0.5; float v = (d - 0.36) / 0.32; float q = abs(u) + abs(v); st = q < 0.46 ? (q < 0.20 ? gold : green) : white; seam = min(min(abs(q - 0.46), abs(q - 0.20)) * 0.226, min(d - 0.20, 0.52 - d)); pick = hash(vec2(floor(run / 0.32), 3.0)); }
+      else if (d < 0.52 && min(am.x - 3.42, am.y - 2.06) > -0.52) { vec2 e = abs(am - vec2(3.06, 1.70)); float b = max(e.x, e.y); st = b < 0.055 ? gold : b < 0.105 ? green : b < 0.150 ? red : white; seam = min(min(abs(b - 0.055), abs(b - 0.105)), abs(b - 0.150)); pick = 0.6; }
+      else if (d < 0.52) { run = am.x - 3.42 > am.y - 2.06 ? (m.y + 1.54) / 0.308 * 0.32 : (m.x + 2.90) / 0.3222 * 0.32; float u = fract(run / 0.32) - 0.5; float v = (d - 0.36) / 0.32; float q = abs(u) + abs(v); st = q < 0.46 ? (q < 0.20 ? gold : green) : white; seam = min(min(abs(q - 0.46), abs(q - 0.20)) * 0.226, min(d - 0.20, 0.52 - d)); pick = hash(vec2(floor(run / 0.32), 3.0)); }
       else if (d < 0.58) { st = gold; seam = min(d - 0.52, 0.58 - d); }
       else { vec2 g = vec2(m.x / 0.44 + m.y / 0.46, m.x / 0.44 - m.y / 0.46); vec2 id = floor(g); vec2 c = fract(g) - 0.5; float b = max(abs(c.x), abs(c.y)); vec2 mid = vec2((id.x + id.y + 1.0) * 0.22, (id.x - id.y) * 0.23); float r = length(m - mid); pick = hash(id); float odd = mod(id.x, 2.0);
         st = b > 0.44 ? white : odd > 0.5 ? red : green; seam = abs(0.44 - b) * 0.32; float leaf4 = 0.074 + 0.030 * cos(4.0 * atan(m.y - mid.y, m.x - mid.x)); if (r < leaf4) st = r < 0.024 ? red : odd > 0.5 ? gold : white; seam = min(seam, min(abs(r - leaf4), abs(r - 0.024))); }
@@ -48,12 +49,18 @@ const KINDS = `
     float crack = 1.0 - smoothstep(0.0, 0.008 + px, abs(noise(s * 1.15 + 5.0) - 0.5)); crack *= smoothstep(0.60, 0.78, noise(s * 0.55 + 2.0)); st *= 1.0 - 0.6 * crack;
     st *= mix(0.74, 1.06, worn) * (1.0 - 0.30 * smoothstep(0.55, 0.85, grime) * (1.0 - worn)); col = mix(vec3(0.075, 0.062, 0.050), st, j);
     rough = mix(mix(0.36, 0.15, worn) + 0.10 * grime, 1.0, 1.0 - j); coat = 0.95 * j; h = 0.0018 * j - 0.0012 * crack; deep = mix(0.75, 1.0, j);
+  } else if (kind == ${KIND.librarywall}) {                          // purple-veined marble in slabs, the veins of each falling the same way; a dark skirting under them
+    vec2 m = an.x > an.z ? vec2(p.z, p.y) : vec2(p.x - TUB.x, p.y); bool foot_ = m.y < 0.34; float row = foot_ ? 0.0 : 1.0 + floor((m.y - 0.34) / 1.06); float tall = foot_ ? 0.34 : 1.06; float v = foot_ ? m.y : m.y - 0.34 - (row - 1.0) * 1.06; float wide = foot_ ? 1.90 : 0.94;
+    float u = m.x / wide + 0.5 * mod(row, 2.0); float id = floor(u); float f = fract(u) * wide; float seam = min(min(f, wide - f), min(v, tall - v)); float pair = hash(vec2(id + 0.5, row + 3.0)); float own_ = hash(vec2(id, row + 9.0)); vec2 q = vec2(f, v) + pair * vec2(9.0, 5.0); q = vec2(q.x * 0.80 + q.y * 0.60, (q.y * 0.80 - q.x * 0.60) * 0.46) * (mod(id + row, 2.0) < 0.5 ? vec2(1.0) : vec2(1.0, 1.25));
+    vec2 bend_ = vec2(fbm(q * 1.6), fbm(q * 1.6 + 5.2)) - 0.5; float cloud = fbm(q * 2.2 + bend_ * 2.4); float vein = 1.0 - smoothstep(0.0, 0.028 + px, abs(fbm(q * 2.6 + bend_ * 3.2) - 0.5)); float fine_ = 1.0 - smoothstep(0.0, 0.022 + px, abs(fbm(q * 7.0 + bend_ * 4.0) - 0.5)); float wide_ = smoothstep(0.14, 0.02, abs(fbm(q * 1.3 + bend_ * 2.0 + 7.0) - 0.5));
+    vec3 st = col * mix(vec3(0.80, 0.78, 0.78), vec3(1.16, 1.14, 1.10), cloud) * (0.92 + 0.14 * own_); st = mix(st, vec3(0.200, 0.100, 0.130), 0.34 * wide_ * cloud); st = mix(st, vec3(0.105, 0.045, 0.060), 0.72 * vein * (0.45 + 0.55 * wide_)); st = mix(st, vec3(0.240, 0.150, 0.150), 0.32 * fine_); if (foot_) st *= vec3(0.34, 0.24, 0.24);
+    float low_ = smoothstep(1.2, 0.35, p.y + 0.5 * (grime - 0.5)); st *= (1.0 - 0.16 * low_) * (0.93 + 0.10 * grime); float j = smoothstep(0.0008, 0.0032 + px, seam); col = mix(st * 0.22, st, j); rough = mix(0.8, mix(0.22, 0.42, low_), j); coat = 0.55 * j; h = 0.0012 * smoothstep(0.0, 0.006, seam); deep = mix(0.8, 1.0, j);
   } else if (kind == ${KIND.librarygiallo}) {                         // yellow marble that is turned or bent: its veins go through the stone, not round it, so they meet
     vec2 q = vec2(p.x + 0.45 * p.y, p.z + 0.80 * p.y) * 1.55 + 3.0; float cloud = fbm(q * 1.5); vec2 bend_ = vec2(cloud, fbm(q * 1.9 + 4.0)) * 1.8; float vein = 1.0 - smoothstep(0.0, 0.040 + px, abs(fbm(q + bend_) - 0.47)); float hair_ = 1.0 - smoothstep(0.0, 0.026 + px, abs(fbm(q * 2.8 - bend_ + 9.0) - 0.5));
     col *= mix(vec3(0.70, 0.56, 0.44), vec3(1.30, 1.24, 1.10), cloud); col = mix(col, vec3(0.20, 0.045, 0.030), 0.62 * vein); col = mix(col, vec3(0.62, 0.50, 0.34), 0.45 * hair_); col *= 0.94 + 0.12 * noise(q * 40.0);
     float low_ = smoothstep(1.3, 0.1, p.y + 0.4 * (grime - 0.5)); rough = mix(0.17, 0.42, low_ * 0.7 + 0.3 * grime); col *= 1.0 - 0.24 * low_; coat = 0.95; h = 0.0003 * gb.b;
   } else if (kind == ${KIND.librarystack}) {                                // what stands on the gallery's shelves, before the panel it is drawn on: rolls in heaps, or books
-    bool side_ = an.x > an.z; vec2 t = side_ ? vec2(way.z, way.y) / max(abs(way.x), 0.08) : vec2(way.x, way.y) / max(abs(way.z), 0.08); vec2 c0 = side_ ? vec2(p.z, p.y) : vec2(p.x, p.y); float wall_ = side_ ? sign(p.x - TUB.x) : 2.0; col = vec3(0.030, 0.018, 0.012); rough = 0.9; deep = 0.45; bool hit = false; vec2 bend = vec2(0.0);
+    bool side_ = an.x > an.z; vec2 t = side_ ? vec2(way.z, way.y) / max(abs(way.x), 0.08) : vec2(way.x, way.y) / max(abs(way.z), 0.08); vec2 c0 = side_ ? vec2(p.z, p.y) : vec2(p.x, p.y); float wall_ = side_ ? sign(p.x - TUB.x) : 2.0; col = vec3(0.080, 0.042, 0.025) * (0.75 + 0.5 * noise(vec2(c0.x * 26.0, c0.y * 2.0))); rough = 0.9; deep = 0.55; bool hit = false; vec2 bend = vec2(0.0);
     for (int i = 0; i < 5; i++) {
       float hh = 0.22 - 0.044 * float(i); vec2 q = c0 - t * hh; float row = floor((q.y - SHELF) / 0.40); float v = q.y - SHELF - row * 0.40 - 0.012; if (hit || v < 0.0 || row < 0.0 || row > 4.0) continue;
       if (BOOKS) {
@@ -62,7 +69,11 @@ const KINDS = `
         hit = true; float x_ = f0 * 2.0 - 1.0; float y_ = v / tall; bend.x = x_ * 0.75; col = bookdye(hs * 3.1) * (0.55 + 0.75 * hash(id + 9.0)) * (0.75 + 0.5 * noise(vec2(q.x * 60.0, v * 40.0))); deep = (1.0 - 0.72 * pow(abs(x_), 5.0)) * (1.0 - 0.09 * float(i));
         float band = min(min(abs(y_ - 0.14), abs(y_ - 0.36)), min(abs(y_ - 0.62), abs(y_ - 0.86))); float gl = smoothstep(0.018, 0.010, band) * step(0.25, hash(id + 6.0)); gl = max(gl, step(abs(y_ - 0.49), 0.075) * step(abs(x_), 0.72) * step(0.45, noise(vec2(x_ * 9.0, y_ * 90.0))) * step(0.4, hash(id + 7.0))); col = mix(col, vec3(0.66, 0.40, 0.12), gl * 0.85); metal = 0.55 * gl; rough = mix(0.50, 0.30, gl); coat = 0.5;
       } else {
-        float bay = floor(q.x / 0.43); float x_ = q.x - (bay + 0.5) * 0.43; float r = 0.031 + 0.006 * hash(vec2(bay, row * 3.0 + wall_)); float up = floor(v / (1.76 * r)); float full = 2.0 + floor(2.9 * hash(vec2(bay + 9.0, row + wall_ * 5.0)));
+        float bay = floor(q.x / 0.43); float x_ = q.x - (bay + 0.5) * 0.43; float r = 0.031 + 0.006 * hash(vec2(bay, row * 3.0 + wall_)); float up = floor(v / (1.76 * r)); if (hash(vec2(bay * 3.0 + 1.0, row * 5.0 + wall_)) > 0.80) {            // three round cases of leather with their lids on
+          float k = clamp(floor(x_ / 0.132 + 0.5), -1.0, 1.0); vec2 id = vec2(bay * 5.0 + k, row + wall_ * 3.0); float xx = (x_ - k * 0.132) / 0.060; float tall = 0.24 + 0.05 * hash(id); if (i < 1 || abs(xx) > 1.0 || v > tall) continue;
+          hit = true; bend.x = xx * 0.8; float dye = hash(id + 4.0); col = (dye < 0.4 ? vec3(0.200, 0.075, 0.030) : dye < 0.7 ? vec3(0.170, 0.030, 0.022) : vec3(0.045, 0.080, 0.045)) * (0.8 + 0.5 * noise(vec2(xx * 6.0, v * 50.0) + id)); float lid_ = tall - v; float g_ = max(smoothstep(0.005, 0.003, abs(lid_ - 0.062)), smoothstep(0.004, 0.002, abs(v - 0.030))); col *= lid_ < 0.058 ? 1.25 : 1.0; col = mix(col, vec3(0.60, 0.36, 0.12), g_); metal = 0.6 * g_; rough = 0.45; coat = 0.4; deep = (1.0 - 0.6 * pow(abs(xx), 4.0)) * (0.7 + 0.3 * smoothstep(0.0, 0.05, v)); continue;
+        }
+        float full = 3.0 + floor(2.9 * hash(vec2(bay + 9.0, row + wall_ * 5.0)));
         for (int j = 0; j < 2; j++) { float lv = up - float(j); if (hit || lv < 0.0 || lv >= full) continue; float off = 0.5 * mod(lv, 2.0); float k = floor(x_ / (2.05 * r) + off + 0.5); vec2 ctr = vec2((k - off) * 2.05 * r, r + lv * 1.76 * r); vec2 id = vec2(bay * 13.0 + k, row * 17.0 + lv + wall_ * 5.0); float hs = hash(id); if (abs(ctr.x) > 0.205 - r * (0.6 + 0.8 * lv) || hs < 0.06) continue; if (float(i) < floor(hash(id + 3.0) * 3.0)) continue;
           vec2 e = (vec2(x_, v) - ctr) / r; float rr = length(e); if (rr > 0.985) continue; hit = true; bend = e * smoothstep(0.80, 1.0, rr) * 0.8; float wind = 0.5 + 0.5 * sin(rr * 34.0 + atan(e.y, e.x) + hs * 40.0); col = parchment(hs) * mix(0.62, 1.0, mix(0.6, wind, 1.0 - smoothstep(0.0015, 0.006, px))) * (1.0 - 0.75 * smoothstep(0.26, 0.17, rr)); if (hs > 0.72 && rr < 0.24) { col = vec3(0.60, 0.36, 0.12); metal = 0.6; rough = 0.35; } if (abs(hs - 0.40) < 0.05 && e.x > -0.30 && e.x < 0.20 && e.y < 0.1) col = vec3(0.30, 0.035, 0.025); deep = (1.0 - 0.45 * pow(rr, 6.0)) * (1.0 - 0.10 * float(i)) * (0.80 + 0.20 * e.y); coat = 0.12; }
       }
@@ -80,7 +91,7 @@ const KINDS = `
     float g_ = 1.0 - smoothstep(-px, px + 0.0015, min(min(d - 0.0065, leaf_), rim_)); g_ *= smoothstep(0.24, 0.36, fbm(s * 3.0 + 9.0)); col = mix(col, vec3(0.78, 0.47, 0.13), g_); metal = 0.85 * g_; rough = mix(rough, 0.30, g_); h = 0.0012 * g_;
   } else if (kind == ${KIND.libraryroll}) {                                 // a roll: x of its place is 1 to 2 from its axis to its edge on the end, over 3 along its side
     float r = vUv2.x - 1.0; float a = vUv2.y * 6.2832; float t = tone_; col = parchment(t);
-    if (r < 1.5) { float fine_ = 1.0 - smoothstep(0.02, 0.09, fwidth(r)); float wind = 0.5 + 0.5 * sin(r * 46.0 + a + t * 40.0 + 1.2 * noise(vec2(a * 1.5, t * 9.0))); col *= mix(0.80, 0.44 + 0.62 * wind, fine_); col *= 1.0 - 0.85 * smoothstep(0.24, 0.16, r); col *= 0.82 + 0.4 * noise(vec2(cos(a), sin(a)) * r * 5.0 + t * 30.0); deep = 1.0 - 0.35 * smoothstep(0.86, 1.0, r); if (t > 0.70 && r < 0.21) { col = vec3(0.70, 0.43, 0.14); metal = 0.85; rough = 0.30; } coat = 0.15; }
+    if (r < 1.5) { float fine_ = 1.0 - smoothstep(0.02, 0.09, fwidth(r)); float turns = 26.0 + 34.0 * fract(t * 17.0); float wind = 0.5 + 0.5 * sin(r * turns + a + t * 40.0 + (0.8 + 2.2 * fract(t * 31.0)) * noise(vec2(a * 1.5, t * 9.0))); col *= mix(0.80, 0.44 + 0.62 * wind, fine_); float edge_ = fract(t * 43.0); if (edge_ > 0.72) col = mix(col, edge_ > 0.86 ? vec3(0.250, 0.030, 0.018) : vec3(0.42, 0.215, 0.040), 0.74); float hole = 0.13 + 0.16 * fract(t * 7.7); col *= 1.0 - 0.85 * smoothstep(hole + 0.07, hole, r); col *= 0.82 + 0.4 * noise(vec2(cos(a), sin(a)) * r * 5.0 + t * 30.0); deep = 1.0 - 0.35 * smoothstep(0.86, 1.0, r); if (t > 0.70 && r < 0.21) { col = vec3(0.70, 0.43, 0.14); metal = 0.85; rough = 0.30; } coat = 0.15; }
     else { float x_ = r - 2.0; col *= 0.62 + 0.5 * noise(vec2(x_ * 30.0, a * 2.0) + t * 20.0); deep = 1.0 - 0.75 * smoothstep(0.02, 0.24, x_); }
   } else if (kind == ${KIND.librarybook}) {                                 // a bound book's back: x of its place is 1 to 3 across it, y 1 to 2 from its foot to its head
     float x_ = vUv2.x - 2.0; float y_ = vUv2.y - 1.0; float t = tone_; float w_ = max(fwidth(y_), 1e-4); col = bookdye(t * 3.1) * (0.60 + 0.9 * fract(t * 23.0)) * (0.70 + 0.6 * noise(vec2(x_ * 5.0, y_ * 30.0) + t * 50.0)); col = mix(col, col * 2.0 + 0.03, 0.5 * smoothstep(0.90, 1.0, max(y_, 1.0 - y_)) * noise(vec2(x_ * 6.0, t * 80.0)));
@@ -93,9 +104,9 @@ const both = { fire: [-16, 4.0, 85.5, 0], hearth: false, lid: 6.4, dado: ['#7c2f
 const drawn = (books) => ({ head: HEAD, kinds: KINDS, inks: {}, words: { BOOKS: String(books), SHELF: '3.7500' } });
 export const LOOK = {
   day: {
-    ...both, tint: [['#ffbd80', 1], ['#fff0d2', 1], ['#cfdcf0', 1]], gain: [2.0, 2.7, 2.2],
-    sources: [{ at: [-16, 3.9, 85.5], size: 0.9, tint: ['#ffa75c', 1] }, { at: [-16, 5.4, 91.2], size: 0.9, tint: ['#fff0d2', 1] }, { at: [-16, 1.7, 80.2], size: 1.2, tint: ['#cfdcf0', 1] }, ...some('#ffb060', 0.30)],
-    ambient: ['#b09a80', 0.10], outside: ['#dfe6ee', 0.25], louvre: [-16, 5.35, 91.0, 2.6], pictures: drawn(false),
+    ...both, tint: [['#ffbd80', 1], ['#fff0d2', 1], ['#cfdcf0', 1]], gain: [1.75, 3.6, 2.8],
+    sources: [{ at: [-16, 3.9, 85.5], size: 0.9, tint: ['#ffb878', 1] }, { at: [-16, 5.4, 91.2], size: 0.9, tint: ['#fff0d2', 1] }, { at: [-16, 1.7, 80.2], size: 1.2, tint: ['#cfdcf0', 1] }, ...some('#ffb060', 0.30)],
+    ambient: ['#b3aca4', 0.13], outside: ['#dfe6ee', 0.25], louvre: [-16, 5.35, 91.0, 2.6], pictures: drawn(false),
   },
   night: {
     ...both, tint: [['#ffa04e', 1], ['#93a2f4', 1], ['#7a78e0', 1]], gain: [2.5, 2.2, 1.7],
@@ -160,11 +171,17 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
   const own = add(built(THREE, lies.map((b) => [b, POST]), material), 'posts');
   const lean = Math.PI / 20;                                          // how far a plate leans back
   add(built(THREE, lies.flatMap((b) => { const flat = { ...b, r: 1 }; return [[flat, REST], [{ ...flat, at: b.at.clone().addScaledVector(b.way, 0.026).add(new THREE.Vector3(0, -0.117, 0)), lean, tone: 0.45 + 0.4 * b.tone }, PLATE]]; }), material), 'rests');
-  // In the places that no post has yet, a few old rolls lie.
+  // In the places that no post has yet, old rolls lie. What a place holds darkens the shelf under it.
+  const footOf = (s) => (s.at.y - G < 1.2 ? -0.162 : -0.149);           // from the triangle down to the board
+  const under = many(THREE, { position: [[-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3], index: [0, 2, 1, 0, 3, 2] }, slots.length, [['aAt', slots.flatMap((s) => [s.at.x - s.way.x * 0.115, s.at.y + footOf(s) + 0.002, s.at.z - s.way.z * 0.115]), 3], ['aWay', slots.flatMap((s) => s.way.toArray()), 3]]);
+  const shadow = add(new THREE.Mesh(under, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: 'attribute vec3 aAt; attribute vec3 aWay; varying vec2 vS; void main() { vS = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(aAt + vec3(aWay.z, 0.0, -aWay.x) * position.x * 0.17 + aWay * position.z * 0.16, 1.0); }', fragmentShader: 'varying vec2 vS; void main() { vec2 e = smoothstep(vec2(1.0), vec2(0.45), abs(vS)); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.82 * e.x * e.y); }' })), 'shelf-shadow');
+  shadow.frustumCulled = false;
+  shadow.renderOrder = 1;
   const taken = new Set(lies.map((b) => b.at));
   const spare = slots.filter((s) => !taken.has(s.at)).flatMap((s, i) => {
     const right = new THREE.Vector3(s.way.z, 0, -s.way.x);
-    return [[-0.075, 0], [0.002, 0], [0.080, 0], [-0.036, 1]].slice(0, [2, 3, 2, 4][i % 4]).map(([u, up], k) => [{ ...s, at: s.at.clone().addScaledVector(right, u + (i % 3) * 0.02).addScaledVector(s.way, -0.05 - 0.03 * ((i + k) % 3)).add(new THREE.Vector3(0, -0.061 + up * 0.060, 0)), r: 0.036, tone: (i * 0.29 + k * 0.17) % 0.68, light: s.light.map((v) => v * 0.8) }, ROLL]);
+    const down = footOf(s) + 0.036;
+    return [[-0.088, 0], [-0.011, 0], [0.066, 0], [-0.050, 1], [0.028, 1], [-0.012, 2]].slice(0, [3, 5, 3, 6, 4, 5, 2][i % 7]).map(([u, up], k) => [{ ...s, at: s.at.clone().addScaledVector(right, u + (i % 3) * 0.018).addScaledVector(s.way, -0.03 - 0.03 * ((i + k) % 3)).add(new THREE.Vector3(0, down + up * 0.0635, 0)), r: 0.036, tone: (i * 0.29 + k * 0.17) % 1, light: s.light.map((v) => v * 0.9) }, SPARE]);
   });
   if (spare.length) add(built(THREE, spare, material), 'spare');
   const rest = own.geometry.attributes.position.array.slice();
@@ -192,8 +209,9 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
   add(sheets(ctx, plates, 1450, G), 'plates');
   // The subject over each cupboard, on the gallery's red band; and the ages over the shelves of the gallery.
   const over = BAYS.map(({ out: [ox, oz] }, k) => { const p = spots['name-' + k]; return { at: [p[0] + ox * 0.002, p[1], p[2] + oz * 0.002], u: [oz, 0, -ox], v: [0, 1, 0], w: 2.4, h: 0.15, draw: gilded(rig, SUBJECTS[k].name) }; });
-  const high = AGES.map(([name], k) => { const [x, z, ox, oz] = SHELF_AT[k]; return { at: [x, 5.818, z], u: [oz, 0, -ox], v: [0, 1, 0], w: 2.0, h: 0.10, draw: gilded(rig, name) }; });
+  const high = AGES.map(([name], k) => { const [x, z, ox, oz] = SHELF_AT[k]; return { at: [x, 5.818, z], u: [oz, 0, -ox], v: [0, 1, 0], w: 2.2, h: 0.12, draw: gilded(rig, name) }; });
   add(sheets(ctx, [...over, ...high, { at: [spots.motto[0], spots.motto[1], spots.motto[2] + 0.004], u: [1, 0, 0], v: [0, 1, 0], w: 4.6, h: 0.40, draw: motto(rig, ink) }, { at: [spots.plinth[0], spots.plinth[1], spots.plinth[2] - 0.003], u: [-1, 0, 0], v: [0, 1, 0], w: 0.70, h: 0.40, draw: plinth(rig, day) }], 420, G), 'names');
+  add(sheets(ctx, [[-7, 2.11, lyre], [0, 3.76, wreath(day)], [7, 2.11, inkwell]].map(([k, w, what]) => ({ at: spots['panel-' + k], u: [1, 0, 0], v: [0, 1, 0], w, h: 1.61, draw: inlaid(what) })), 420, G), 'panels');
   add(sheets(ctx, [{ at: spots.years, u: [1, 0, 0], v: [0, 1, 0], w: 1.36, h: 1.00, draw: yearsOf(rig) }, { at: spots.gone, u: [1, 0, 0], v: [0, 1, 0], w: 0.20, h: 0.20, draw: goneOf() }], 1000, G), 'tablet');
   add(sheets(ctx, [
     { at: [spots.scroll[0], spots.scroll[1] + 0.004, spots.scroll[2]], u: [-1, 0, 0], v: [0, 0, 1], w: 3.50, h: 0.38, draw: paperOf(rig, ink) },
@@ -339,8 +357,8 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
       parts.tag.rotation.y = g ? Math.PI * 2 * span(g, 0.1, 1.4) : 0.12 * Math.sin(time * 0.7);
       parts.tag.rotation.z = 0.35 * Math.sin(g * 6.5) * Math.exp(-g * 1.4);
       // The lot: one slip up out of the urn.
-      const l = kept.drawn ? (now.lot > 0 ? span(t - now.lot, 0, 0.9) : 1) : Math.max(0, (parts.lot.position.y - G - 0.93) / 0.21 - dt * 2.5);
-      parts.lot.position.y = 0.93 + 0.21 * l + G;
+      const l = kept.drawn ? (now.lot > 0 ? span(t - now.lot, 0, 0.9) : 1) : Math.max(0, (parts.lot.position.y - G - 0.93) / 0.26 - dt * 2.5);
+      parts.lot.position.y = 0.93 + 0.26 * l + G;
       parts.lot.rotation.y = 2.6 * l;
     },
   };
@@ -380,7 +398,8 @@ function box(paint, x0, x1, y0, y1, z0, z1, light = 1) {
   return { V, I };
 }
 const ROLL = rolled(14, 0.22);
-const ROLL_HIGH = rolled(14, 0.22, 1);
+const SPARE = rolled(18, 0.24);
+const ROLL_HIGH = rolled(12, 0.22, 1);
 const BOOK = (() => {                                                  // its width 1, its height 1
   const [V, I] = [[], []];
   for (const y of [0, 1]) for (const [x, z, nx, nz, u] of [[-0.5, -0.013, -0.95, 0.3, -1], [-0.36, -0.003, -0.6, 0.8, -0.72], [0, 0.002, 0, 1, 0], [0.36, -0.003, 0.6, 0.8, 0.72], [0.5, -0.013, 0.95, 0.3, 1]]) V.push([x, y - 0.5, z, nx, 0, nz, 2 + u, 1 + y, y ? 1 : 0.8, 'librarybook']);
@@ -392,12 +411,12 @@ const BOOK = (() => {                                                  // its wi
 })();
 // A post's own: fatter, a ribbon round it, its rod through it with a gilt knob, and the rest of dark wood it lies on.
 const POST = joined(
-  rolled(28, 0.26),
-  turned(12, 'gilt', [[0, 0.052, 0, 1, 1.8, 1], [0.22, 0.048, 0.5, 0.86, 1.7, 1], [0.40, 0.032, 1, 0.1, 1.5, 1], [0.30, 0.022, 0.8, -0.6, 1.4, 0.8], [0.20, 0.0, 1, 0, 1.2, 0.8]]),
+  rolled(24, 0.26),
+  turned(11, 'gilt', [[0, 0.052, 0, 1, 1.8, 1], [0.24, 0.047, 0.55, 0.83, 1.7, 1], [0.40, 0.031, 1, 0, 1.5, 1], [0.20, 0.0, 0.9, -0.3, 1.2, 0.8]]),
   turned(24, 'dye', [[1.045, -0.048, 0.8, 0.6, 1.0, 0.95], [1.045, -0.070, 1, 0, 1.3, 0.8]]),
 );
 // What each has under it whether it slides out or not: two blocks it lies on, and the plate with its title between two clips.
-const REST = joined(...[-0.066, -0.050, 0.044].map((x, i) => box('oak', x, x + (i === 1 ? 0.100 : 0.022), -0.150, i === 1 ? -0.054 : -0.022, -0.200, -0.022, 0.75)));
+const REST = joined(...[-0.066, -0.050, 0.044].map((x, i) => box('oak', x, x + (i === 1 ? 0.100 : 0.022), -0.162, i === 1 ? -0.054 : -0.022, -0.200, -0.022, 0.75)));
 const PLATE = joined(box('parch', -0.182, 0.182, -0.034, 0.034, -0.006, 0, 1), ...[-0.186, 0.186].map((x) => box('bronze', x - 0.008, x + 0.008, -0.041, 0.041, -0.008, 0.005, 1)));
 const DYES = ['rubro', 'verde', 'porphyry', 'azure', 'gold', 'felt', 'leather', 'cloth'];
 // All of them in one mesh, in the room's own material: each at its place, the way it looks, as large as it is, with the light that was baked there.
@@ -498,6 +517,98 @@ const motto = (rig, ink) => (g, w, h) => {
   g.globalAlpha = 0.86;
   g.font = rig.font('serif', h * 0.44);
   spaced(g, 'TAKE WHAT YOU LIKE. PUT IT BACK.', w / 2, h * 0.64, h * 0.05);
+};
+// Gold laid into the three panels of coloured stone over the door: a running key round each, and in the middle what the room is for.
+const inlaid = (what) => (g, w, h) => {
+  const u = h * 0.030;
+  g.strokeStyle = '#a97a34';
+  g.fillStyle = '#a97a34';
+  g.globalAlpha = 0.80;
+  g.lineJoin = 'miter';
+  g.lineWidth = u * 0.42;
+  const [x0, y0] = [h * 0.085, h * 0.085];
+  g.strokeRect(x0 - u * 1.2, y0 - u * 1.2, w - 2 * x0 + u * 2.4, h - 2 * y0 + u * 2.4);
+  const run = (long, place) => {                                      // the key, along one side
+    const n = Math.round(long / (u * 5));
+    const s = long / n;
+    g.save();
+    place();
+    g.beginPath();
+    for (let k = 0; k < n; k += 1) { const a = k * s; [[0, 4], [0, 0], [0.8, 0], [0.8, 3], [0.4, 3], [0.4, 1.5]].forEach(([p, r], i) => g[i ? 'lineTo' : 'moveTo'](a + p * s, r * u)); g.moveTo(a, 4 * u); g.lineTo(a + s, 4 * u); }
+    g.stroke();
+    g.restore();
+  };
+  const [lw, lh] = [w - 2 * x0 - 8 * u, h - 2 * y0 - 8 * u];
+  run(lw, () => g.translate(x0 + 4 * u, y0));
+  run(lw, () => { g.translate(w - x0 - 4 * u, h - y0); g.rotate(Math.PI); });
+  run(lh, () => { g.translate(w - x0, y0 + 4 * u); g.rotate(Math.PI / 2); });
+  run(lh, () => { g.translate(x0, h - y0 - 4 * u); g.rotate(-Math.PI / 2); });
+  for (const [x, y] of [[x0, y0], [w - x0 - 4 * u, y0], [x0, h - y0 - 4 * u], [w - x0 - 4 * u, h - y0 - 4 * u]]) { g.strokeRect(x + u * 0.5, y + u * 0.5, u * 3, u * 3); g.fillRect(x + u * 1.5, y + u * 1.5, u, u); }
+  g.translate(w / 2, h / 2);
+  g.scale(h * 0.27, h * 0.27);
+  g.lineWidth = 0.035;
+  g.lineCap = 'round';
+  what(g);
+  // Worn: here and there the gold has gone.
+  g.globalCompositeOperation = 'destination-out';
+  for (let k = 0; k < 260; k += 1) { const [a, b, c] = [1, 2, 3].map((n) => { const v = Math.sin(k * 12.9898 * n + n * 78.233) * 43758.5453; return v - Math.floor(v); }); g.globalAlpha = 0.25 + 0.6 * c; g.beginPath(); g.ellipse((a - 0.5) * 7.4, (b - 0.5) * 3.7, 0.012 + 0.05 * c * c, 0.008 + 0.022 * c, a * 6, 0, 6.29); g.fill(); }
+};
+const line = (g, pts) => { g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) { if (p.length === 2) g.lineTo(...p); else g.bezierCurveTo(...p); } g.stroke(); };
+const lyre = (g) => {
+  for (const s of [-1, 1]) {
+    g.lineWidth = 0.075;
+    line(g, [[0.16 * s, 0.62], [0.72 * s, 0.50, 0.62 * s, 0.02, 0.44 * s, -0.28], [0.34 * s, -0.46, 0.40 * s, -0.72, 0.62 * s, -0.74]]);
+    g.beginPath(); g.arc(0.60 * s, -0.66, 0.08, 0, 6.29); g.fill();
+    g.lineWidth = 0.035;
+    line(g, [[0.62 * s, 0.86], [0.95 * s, 0.70, 1.05 * s, 0.30, 0.98 * s, -0.10]]);
+    for (let k = 0; k < 6; k += 1) { const a = 0.86 - 0.17 * k; const x = (0.66 + 0.34 * Math.sin(k * 0.32)) * s; g.beginPath(); g.ellipse(x + 0.09 * s, a - 0.06, 0.12, 0.040, (0.5 - 0.1 * k) * -s, 0, 6.29); g.fill(); g.beginPath(); g.ellipse(x - 0.07 * s, a - 0.11, 0.11, 0.036, (1.9 - 0.1 * k) * -s, 0, 6.29); g.fill(); }
+  }
+  g.lineWidth = 0.06; line(g, [[-0.48, -0.44], [0.48, -0.44]]);
+  g.lineWidth = 0.018; for (const x of [-0.15, -0.075, 0, 0.075, 0.15]) line(g, [[x * 1.2, -0.44], [x, 0.56]]);
+  g.beginPath(); g.ellipse(0, 0.64, 0.30, 0.13, 0, 0, 6.29); g.fill();
+};
+const inkwell = (g) => {                                              // a book roll half open, a pen across it
+  g.lineWidth = 0.045;
+  for (const s of [-1, 1]) {
+    g.strokeRect(0.62 * s - 0.09, -0.58, 0.18, 1.16);
+    for (const y of [-0.66, 0.66]) { g.beginPath(); g.arc(0.62 * s, y, 0.055, 0, 6.29); g.fill(); }
+    g.lineWidth = 0.02; line(g, [[0.62 * s - 0.03, -0.54], [0.62 * s - 0.03, 0.54]]); g.lineWidth = 0.045;
+  }
+  line(g, [[-0.53, -0.52], [-0.2, -0.46, 0.2, -0.58, 0.53, -0.52]]);
+  line(g, [[-0.53, 0.52], [-0.2, 0.58, 0.2, 0.46, 0.53, 0.52]]);
+  g.lineWidth = 0.026;
+  for (let k = 0; k < 6; k += 1) { const y = -0.33 + k * 0.135; line(g, [[-0.42, y], [-0.04 - 0.05 * (k % 2), y]]); line(g, [[0.06, y], [0.42 - 0.08 * ((k + 1) % 3), y]]); }
+  g.lineWidth = 0.05; line(g, [[-0.86, 0.92], [0.80, -0.86]]);
+  g.beginPath(); g.moveTo(-0.96, 1.03); g.lineTo(-0.89, 0.86); g.lineTo(-0.79, 0.95); g.fill();
+  for (const s of [-1, 1]) for (let k = 0; k < 5; k += 1) { g.beginPath(); g.ellipse(s * (1.02 - 0.012 * k * k), -0.40 + 0.2 * k, 0.11, 0.036, s * (k % 2 ? 0.7 : -0.7), 0, 6.29); g.fill(); }
+};
+const wreath = (day) => (g) => {
+  for (const s of [-1, 1]) for (let k = 0; k < 13; k += 1) {
+    const a = Math.PI / 2 + s * (0.16 + k * 0.218);
+    for (const [r, t, l] of [[1.02, 0.55, 0.17], [0.86, -0.55, 0.15]]) { g.save(); g.translate(Math.cos(a) * r, Math.sin(a) * r); g.rotate(a + s * (Math.PI / 2 - t)); g.beginPath(); g.ellipse(0, 0, l, 0.050, 0, 0, 6.29); g.fill(); g.restore(); }
+    if (k % 3 === 1) { g.beginPath(); g.arc(Math.cos(a + 0.1 * s) * 0.74, Math.sin(a + 0.1 * s) * 0.74, 0.032, 0, 6.29); g.fill(); }
+  }
+  g.beginPath(); g.arc(0, 0, 0.94, Math.PI / 2 + 0.1, Math.PI / 2 - 0.1 + Math.PI * 2 - 0.62, false); g.stroke();
+  g.lineWidth = 0.05; line(g, [[-0.24, 1.22], [-0.08, 0.98, 0.08, 0.98, 0.24, 1.22]]);
+  if (day) {
+    g.beginPath(); g.arc(0, 0, 0.21, 0, 6.29); g.fill();
+    for (let k = 0; k < 16; k += 1) { const a = (Math.PI * k) / 8; const far = k % 2 ? 0.44 : 0.58; g.beginPath(); g.moveTo(Math.cos(a - 0.13) * 0.27, Math.sin(a - 0.13) * 0.27); g.lineTo(Math.cos(a) * far, Math.sin(a) * far); g.lineTo(Math.cos(a + 0.13) * 0.27, Math.sin(a + 0.13) * 0.27); g.fill(); }
+  } else {
+    g.beginPath(); g.arc(-0.04, 0, 0.46, 0.75, Math.PI * 2 - 0.75); g.bezierCurveTo(0.02, -0.22, 0.02, 0.22, 0.297, 0.313); g.fill();
+    for (const [x, y, r] of [[0.36, 0, 0.13], [0.20, -0.52, 0.06], [0.50, 0.34, 0.06]]) { g.beginPath(); for (let k = 0; k < 10; k += 1) { const a = (Math.PI * k) / 5 - Math.PI / 2; const q = k % 2 ? r * 0.42 : r; g[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill(); }
+  }
+  // A spray of olive out to each side.
+  for (const s of [-1, 1]) {
+    const stem = (k) => [1.34 + 0.215 * k, 0.16 * Math.sin(k * 0.72 + 0.4)];
+    g.lineWidth = 0.035;
+    line(g, Array.from({ length: 25 }, (_, i) => stem(i / 4)).map(([x, y]) => [x * s, y]));
+    for (let k = 0; k <= 6; k += 1) {
+      const [x, y] = stem(k);
+      const long = 0.20 - 0.014 * k;
+      for (const up of k === 6 ? [0] : [-1, 1]) { g.beginPath(); g.ellipse((x + long * (up ? 0.72 : 1)) * s, y + up * long * 0.66, long, 0.052, s * up * 0.74, 0, 6.29); g.fill(); }
+      if (k % 2 === 1) { g.beginPath(); g.arc(x * s, y - 0.085, 0.036, 0, 6.29); g.fill(); }
+    }
+  }
 };
 const plinth = (rig, day) => (g, w, h) => {
   g.fillStyle = '#e3b45c';

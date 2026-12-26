@@ -112,7 +112,7 @@ const STANDS = {
     'shelf-near': from([-20.6, 85.35], [-21.6, 85.42], 1.55),
     'shelf-back': from([-13.1, 88.55], [-12.7, 90.4], 1.6),
     goddess: from([-16.4, 88.2], [-16, 91], 2.1),
-    lot: from([-16.9, 88.75], [-16, 89.75], 0.95, { work: ['library-lot'], wait: 2200 }),
+    lot: from([-16.35, 88.65], [-16.9, 89.8], 0.95, { work: ['library-lot'], wait: 2200 }),
     years: from([-20.35, 82.95], [-20.4, 81.1], 1.55, { work: ['library-years'], wait: 2200 }),
     pegs: from([-11.7, 82.95], [-11.6, 81.1], 1.5),
     tag: from([-11.5, 82.2], [-11.48, 81.3], 1.6, { work: ['library-peg'], wait: 2600 }),
