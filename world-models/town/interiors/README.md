@@ -102,4 +102,5 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 - **Glass one sees through** is not in `look.js`: the bell in the corner is a small material of the room's own, drawn by `gatehouse.js`. So are the 194 lamps, in the room's own material: a KIND that is told by one uniform how far a front has gone, and by each lamp's tone when it is reached.
 - **What stands on a big stone face is baked off it** (`lit_at`): the loopholes, the plate over the gate. Light is kept a corner at a time, so a small thing against a large block turns the whole block sooty.
 - **An edge drawn by a noise** (where plaster has come down) is as wide on the screen as `fwidth` says, not as a number does: a fixed width is a pale halo where the noise is slow.
+- **Shade under furniture** is finer than the light map keeps: the floor's own surface darkens at the desk's legs and under the bench, whose places are written there by hand. Move either in `gatehouse.py` and move it there too.
 - **Figures** are in `gatehousefolk.py` (a boar, a clockwork beetle, a hound, a helmet with its cloak), each a function that gives (paint, shape) pairs about its own middle.

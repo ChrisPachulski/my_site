@@ -128,6 +128,7 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 - Light: a brazier in the corner; by day the sun through a grating in the vault, after hours a wheel of candles and lamps. From the door: a small gate between two towers, a road and a tree of gold behind its grille, and beside it the engine, a star of eight arms on a shaft.
 - To do: lift the source half out of a past commit, and a hundred and ninety-four lamps stay green (a hollow gate), or go red one after another (one that works); let the loop try, and the catch drops every time, on its own account too; draw the bolt, which has a hand on it
   and does not come before the tests have been seen to go red; turn six knobs whose rods all stop at one bar; raise the blind with the stale summary on it, read what is held behind it, and answer; open the contract, which opens the post.
+- Floor: bricks on edge, ear by ear, and before the gate a panel of small stones, stars of eight points, worn through where people stand. Walls: cut stone over a painted foot, a key pattern under the cornice, plaster fallen from the vault's brick.
 - Night: a boar asleep on the bench, the engine worked by a clockwork beetle; by day the watchman's helmet and cloak, and a hound by the fire. In the corner, both, a loop that has been dead three days under glass, its needle still kicked.
 - Nothing had to move: the toll's chest ends 0.34 m south of the door's south jamb.
 

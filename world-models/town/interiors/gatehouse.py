@@ -83,7 +83,7 @@ def oil(M, watts=1.0, size=1.0, lift=0.0):
     FLAMES.append((spot(A, nose[0], nose[1] + lift, nose[2]), watts))
 
 
-def framed(M, w, h, mat='walnut', t=0.055, d=0.045, to='still', **k):
+def framed(M, w, h, mat='gatehouse-walnut', t=0.055, d=0.045, to='still', **k):
     """Four mitred bars round an opening w by h, its middle at M's origin, standing d out of the wall."""
     out = []
     for s in (-1, 1):
@@ -283,7 +283,7 @@ def gate():
             room.add('bronze', block(-0.030, 0.030, -0.088, 0.088, -0.070, 0.004, bevel=0.005), C)
             room.add('bronze', [geo(ball(0.010, (0, q * 0.072, 0.006), 1, (1, 1, 0.6))) for q in (-1, 1)], C)
         oil(G @ place(s * 0.885, 1.46, 0.90, 270), 1.6, 1.0, lift=0.05)
-        room.add('iron', [prism([(0.79, 1.44), (0.99, 1.44), (0.99, 1.455), (0.79, 1.455)][::-1], s * 0.885 - 0.045, s * 0.885 + 0.045, 'x', bevel=0.003), tube([(s * 0.885, 1.30, 0.80), (s * 0.885, 1.33, 0.88), (s * 0.885, 1.44, 0.95)], 0.007, 6)], G)
+        room.add('iron', [prism([(0.79, 1.44), (0.99, 1.44), (0.99, 1.455), (0.79, 1.455)][::-1], s * 0.885 - 0.045, s * 0.885 + 0.045, 'x', bevel=0.003), block(s * 0.885 - 0.024, s * 0.885 + 0.024, 1.262, 1.338, 0.79, 0.838, bevel=0.004), tube([(s * 0.885, 1.30, 0.80), (s * 0.885, 1.33, 0.88), (s * 0.885, 1.44, 0.95)], 0.007, 6)], G)
     room.spot('road', spot(G, 0, 1.0, 0.28))
     room.point(LAMP, spot(G, 0, 1.55, 0.18), 3 if DAY else 5, 0.05)
 
@@ -311,12 +311,12 @@ def engine():
     put('oakdark', [block(s * 0.72 - 0.065, s * 0.72 + 0.065, 0, 0.13, 0.03, 1.14, bevel=0.014) for s in (-1, 1)], grain='z', dice=0.6)
     put('oak', [block(-0.655, 0.655, 0.02, 0.11, z - 0.05, z + 0.05, bevel=0.012) for z in (0.16, 1.02)], grain='x', dice=0.6)
     for s in (-1, 1):
-        put('walnut', block(s * 0.72 - 0.055, s * 0.72 + 0.055, 0.13, 2.16, 0.78, 0.90, bevel=0.013), dice=0.4)
+        put('gatehouse-walnut', block(s * 0.72 - 0.055, s * 0.72 + 0.055, 0.13, 2.16, 0.78, 0.90, bevel=0.013), dice=0.4)
         put('oak', block(s * 0.72 - 0.050, s * 0.72 + 0.050, 0.13, 1.60, 0.08, 0.18, bevel=0.010), dice=0.6)
-        put('walnut', block(-0.040, 0.040, 0, 0.62, -0.035, 0.035, bevel=0.009), shift(s * 0.72, 0.13, 1.08) @ rot('x', -20))
+        put('gatehouse-walnut', block(-0.040, 0.040, 0, 0.62, -0.035, 0.035, bevel=0.009), shift(s * 0.72, 0.13, 1.08) @ rot('x', -20))
         put('iron', [block(s * 0.72 - 0.062, s * 0.72 + 0.062, y, y + 0.05, 0.773, 0.907, bevel=0.004) for y in (0.20, 1.96)])
         put('ironworn', [geo(ball(0.011, (s * 0.72 + q * 0.035, y + 0.025, 0.909), 1, (1, 1, 0.6))) for y in (0.20, 1.96) for q in (-1, 1)])
-    put('walnut', block(-0.80, 0.80, 2.16, 2.27, 0.77, 0.91, bevel=0.014), grain='x', dice=0.4)
+    put('gatehouse-walnut', block(-0.80, 0.80, 2.16, 2.27, 0.77, 0.91, bevel=0.014), grain='x', dice=0.4)
     # The board over it: its name, and what it was told last.
     N = E @ shift(0, 2.44, 0.85)
     room.add('lacquer', block(-0.62, 0.62, -0.13, 0.13, -0.012, 0.012, bevel=0), N, grain='x', dice=0.4)
@@ -373,7 +373,7 @@ def engine():
     room.pivot('hoist', (two[0], 2.88, GATE))                    # as long as from the wheel to the ring it holds: the site draws it shorter as the grille goes up
     room.add('rope', tube([(two[0], 2.88, GATE), (two[0], 1.80, GATE)], 0.011, 7, caps=False), to='hoist')
     # What drives it: a case of wheels at its foot, and by day a weight on a chain, after hours the beetle that has been wound up.
-    put('walnut', block(-0.40, 0.40, 0.13, 0.44, 0.66, 1.12, bevel=0.012), grain='x', dice=0.3)
+    put('gatehouse-walnut', block(-0.40, 0.40, 0.13, 0.44, 0.66, 1.12, bevel=0.012), grain='x', dice=0.3)
     put('oakdark', block(-0.42, 0.42, 0.44, 0.463, 0.64, 1.14, bevel=0.006), grain='x', dice=0.10)
     put('bronze', [block(-0.424, 0.424, 0.444, 0.459, 1.136, 1.145, bevel=0.002), *[block(*sorted((s * 0.415, s * 0.424)), 0.444, 0.459, 0.64, 1.14, bevel=0.002) for s in (-1, 1)]])
     framed(E @ shift(0, 0.285, 1.12), 0.60, 0.17, 'bronze', 0.020, 0.012)
@@ -407,15 +407,15 @@ def tests():
     N = at(7.5, 0, Z0)                                           # x to the visitor's right, z into the room
     put = lambda mat, g, M=np.eye(4), **k: room.add(mat, g, N @ M, **k)
     H, D, W = 0.86, 0.56, 1.14
-    put('walnut', block(-W - 0.04, W + 0.04, H - 0.045, H, 0, D + 0.045, bevel=0.012), grain='x', dice=0.35)
-    put('walnut', geo(run_moulding([(0, 0), (0.012, 0), (0.030, 0.025), (0.030, 0.040), (0, 0.040)], (-W, D), (W, D), -1)).xf(shift(0, H - 0.086, 0)), grain='x')
+    put('gatehouse-walnut', block(-W - 0.04, W + 0.04, H - 0.045, H, 0, D + 0.045, bevel=0.012), grain='x', dice=0.35)
+    put('gatehouse-walnut', geo(run_moulding([(0, 0), (0.012, 0), (0.030, 0.025), (0.030, 0.040), (0, 0.040)], (-W, D), (W, D), -1)).xf(shift(0, H - 0.086, 0)), grain='x')
     put('walnutdark', block(-W, W, 0.0, 0.11, 0, D - 0.03, bevel=0.006), grain='x', dice=0.6)
-    put('walnut', block(-W, W, 0.11, H - 0.045, 0, D - 0.022, bevel=0), dice=0.5)
+    put('gatehouse-walnut', block(-W, W, 0.11, H - 0.045, 0, D - 0.022, bevel=0), dice=0.5)
     for k in range(4):                                           # doors, a panel of green stone in each
         x = -W + 2 * W * (k + 0.5) / 4
-        framed(N @ shift(x, 0.45, D - 0.022), 0.36, 0.44, 'walnut', 0.075, 0.024)
-        put('walnut', block(x - 0.182, x + 0.182, 0.228, 0.672, D - 0.024, D - 0.012, bevel=0), dice=0.25)
-        put('walnut', block(x - 0.130, x + 0.130, 0.280, 0.620, D - 0.013, D + 0.003, bevel=0.012))
+        framed(N @ shift(x, 0.45, D - 0.022), 0.36, 0.44, 'gatehouse-walnut', 0.075, 0.024)
+        put('gatehouse-walnut', block(x - 0.182, x + 0.182, 0.228, 0.672, D - 0.024, D - 0.012, bevel=0), dice=0.25)
+        put('gatehouse-walnut', block(x - 0.130, x + 0.130, 0.280, 0.620, D - 0.013, D + 0.003, bevel=0.012))
         s = 1 if k % 2 == 0 else -1
         put('bronze', geo(turn(lathe([(0, 0), (0.016, 0), (0.008, 0.010), (0.013, 0.022), (0.009, 0.032), (0, 0.035)], 14), 'x', 90)).xf(shift(x + s * 0.217, 0.47, D + 0.002)))
     # The board of lamps: an arch of them, a hundred and ninety-four, in a frame.
@@ -428,7 +428,7 @@ def tests():
     for (a, b), (c, d) in zip(zip(inner, outer), zip(inner[1:] + inner[:1], outer[1:] + outer[:1])):
         rim.append([(a, b), (c, d)])
     rings = [[(*i, 0.0), (*i, 0.082), ((0.45 * i[0] + 0.55 * o[0]), (0.45 * i[1] + 0.55 * o[1]), 0.108), (*o, 0.090), (*o, 0.0)] for i, o in zip(inner, outer)]
-    put('walnut', loft(rings, loop=True), shift(0, base, 0), grain='x')
+    put('gatehouse-walnut', loft(rings, loop=True), shift(0, base, 0), grain='x')
     put('gilt', loft([[(i[0] * q, (i[1] - 0.4) * q + 0.4, z) for q, z in ((1.0, 0.080), (0.985, 0.084), (0.975, 0.066))] for i in inner], loop=True), shift(0, base, 0))
     crest = shift(0, base + straight + rise + 0.062, 0.112)
     put('gilt', loft([[(-w, y, -0.01), (0, y, 0.012 + 0.4 * w), (w, y, -0.01)] for y, w in ((0.0, 0.070), (0.05, 0.080), (0.11, 0.050), (0.19, 0.003))]), crest)
@@ -475,9 +475,9 @@ def knobs():
     put = lambda mat, g, M=np.eye(4), **k: room.add(mat, g, K @ M, **k)
     w, y0, y1 = 0.60, 0.94, 1.98
     put('walnutdark', block(-w, w, y0, y1, 0.0, 0.035, bevel=0), grain='x', dice=0.25)
-    framed(K @ shift(0, (y0 + y1) / 2, 0.0), 2 * w, y1 - y0, 'walnut', 0.060, 0.070)
-    put('walnut', geo(run_moulding([(0, 0), (0.02, 0), (0.055, 0.035), (0.075, 0.050), (0.075, 0.075), (0, 0.075)], (-w - 0.06, 0.06), (w + 0.06, 0.06), -1)).xf(shift(0, y1 + 0.06, 0)), grain='x')
-    put('walnut', [prism([(0, 0), (0.12, 0), (0.105, -0.03), (0.03, -0.12), (0, -0.17)], s * 0.5 - 0.022, s * 0.5 + 0.022, 'x', bevel=0.005) for s in (-1, 1)], shift(0, y0 - 0.055, 0))
+    framed(K @ shift(0, (y0 + y1) / 2, 0.0), 2 * w, y1 - y0, 'gatehouse-walnut', 0.060, 0.070)
+    put('gatehouse-walnut', geo(run_moulding([(0, 0), (0.02, 0), (0.055, 0.035), (0.075, 0.050), (0.075, 0.075), (0, 0.075)], (-w - 0.06, 0.06), (w + 0.06, 0.06), -1)).xf(shift(0, y1 + 0.06, 0)), grain='x')
+    put('gatehouse-walnut', [prism([(0, 0), (0.12, 0), (0.105, -0.03), (0.03, -0.12), (0, -0.17)], s * 0.5 - 0.022, s * 0.5 + 0.022, 'x', bevel=0.005) for s in (-1, 1)], shift(0, y0 - 0.055, 0))
     # The rule: one bar from top to bottom that no rod goes past, and beyond it the plate that says why.
     put('gilt', [block(0.205, 0.240, y0 + 0.03, y1 - 0.17, 0.035, 0.105, bevel=0.007)], dice=0.2)
     put('bronze', [geo(ball(0.024, (0.2225, y, 0.075), 2)) for y in (y0 + 0.028, y1 - 0.168)])
@@ -511,7 +511,7 @@ def asks():
     room.spot('stale', ways(A @ shift(0, (y0 + y1) / 2 + 0.01, 0.104)))
     room.spot('live', ways(A @ shift(0, (y0 + y1) / 2, 0.021)))
     room.pivot('batten', spot(A, 0, y0 + 0.02, 0.098))
-    room.add('walnut', block(-w - 0.030, w + 0.030, y0 - 0.002, y0 + 0.030, 0.086, 0.112, bevel=0.006), A, to='batten', grain='x')
+    room.add('gatehouse-walnut', block(-w - 0.030, w + 0.030, y0 - 0.002, y0 + 0.030, 0.086, 0.112, bevel=0.006), A, to='batten', grain='x')
     room.add('bronze', [geo(ball(0.016, (s * (w + 0.035), y0 + 0.014, 0.099), 1)) for s in (-1, 1)] + [ring_at(0, y0 - 0.035, 0.026, 0.005).xf(shift(0, 0, 0.112))], A, to='batten')
     # Under it a ledge: a bell to call with, a stamp, wax, a pen.
     put('oak', block(-w - 0.10, w + 0.10, 0.90, 0.935, 0.0, 0.30, bevel=0.010), grain='x', dice=0.3)
@@ -521,7 +521,7 @@ def asks():
     room.pivot('bell', spot(B, 0, 0.208, 0))
     room.add('gilt', lathe([(0, -0.012), (0.014, -0.014), (0.026, -0.030), (0.032, -0.065), (0.044, -0.095), (0.050, -0.104), (0.046, -0.107), (0.034, -0.090), (0, -0.075)], 22), B @ shift(0, 0.208, 0), to='bell')
     room.add('iron', [tube([(0, -0.03, 0), (0, -0.10, 0)], 0.003, 5), geo(ball(0.0095, (0, -0.108, 0), 1))], B @ shift(0, 0.208, 0), to='bell')
-    room.add('walnut', lathe([(0, 0.035), (0.012, 0.035), (0.010, 0.06), (0.018, 0.085), (0.016, 0.105), (0, 0.112)], 14), A @ shift(0.20, 0.935, 0.18))
+    room.add('gatehouse-walnut', lathe([(0, 0.035), (0.012, 0.035), (0.010, 0.06), (0.018, 0.085), (0.016, 0.105), (0, 0.112)], 14), A @ shift(0.20, 0.935, 0.18))
     room.add('bronze', lathe([(0, 0), (0.022, 0), (0.022, 0.030), (0.012, 0.038), (0, 0.038)], 18), A @ shift(0.20, 0.935, 0.18))
     room.add('domus-red', block(-0.045, 0.045, 0, 0.012, -0.007, 0.007, bevel=0.003), A @ place(0.09, 0.935, 0.15, 24), grain='x')
     room.add('paper', [block(-0.10, 0.10, 0.0015 * k, 0.0015 * k + 0.0012, -0.07, 0.07, bevel=0) for k in range(4)], A @ place(-0.16, 0.935, 0.16, 7), tone=0.6)
@@ -536,23 +536,23 @@ def desk():
     D = at(7.5, 0, 142.95, 270)                                  # x to the south, z toward whoever comes in
     put = lambda mat, g, M=np.eye(4), **k: room.add(mat, g, D @ M, **k)
     H, w, d = 0.80, 0.70, 0.38
-    put('walnut', block(-w, w, H - 0.035, H, -d, d, bevel=0.012), grain='x', dice=0.25)
+    put('gatehouse-walnut', block(-w, w, H - 0.035, H, -d, d, bevel=0.012), grain='x', dice=0.25)
     put('leather', block(-w + 0.065, w - 0.065, H, H + 0.0022, -d + 0.060, d - 0.060, bevel=0), dice=0.12, tone=0.25)
     put('gilt', [block(-w + 0.075, w - 0.075, H + 0.0022, H + 0.0046, z - 0.003, z + 0.003, bevel=0) for z in (-d + 0.075, d - 0.075)] + [block(x - 0.003, x + 0.003, H + 0.0022, H + 0.0046, -d + 0.075, d - 0.075, bevel=0) for x in (-w + 0.08, w - 0.08)])
-    put('walnut', [block(-w + 0.05, w - 0.05, H - 0.155, H - 0.035, s * (d - 0.06) - 0.011, s * (d - 0.06) + 0.011, bevel=0.004) for s in (-1, 1)], grain='x', dice=0.3)
-    put('walnut', [block(s * (w - 0.06) - 0.011, s * (w - 0.06) + 0.011, H - 0.155, H - 0.035, -d + 0.06, d - 0.06, bevel=0.004) for s in (-1, 1)], grain='z', dice=0.3)
+    put('gatehouse-walnut', [block(-w + 0.05, w - 0.05, H - 0.155, H - 0.035, s * (d - 0.06) - 0.011, s * (d - 0.06) + 0.011, bevel=0.004) for s in (-1, 1)], grain='x', dice=0.3)
+    put('gatehouse-walnut', [block(s * (w - 0.06) - 0.011, s * (w - 0.06) + 0.011, H - 0.155, H - 0.035, -d + 0.06, d - 0.06, bevel=0.004) for s in (-1, 1)], grain='z', dice=0.3)
     for x in (-0.31, 0.31):                                      # two drawers toward the door
         framed(D @ shift(x, H - 0.095, d - 0.050), 0.44, 0.062, 'walnutdark', 0.014, 0.010)
         put('bronze', geo(turn(lathe([(0, 0), (0.015, 0), (0.008, 0.010), (0.014, 0.022), (0.009, 0.032), (0, 0.035)], 14), 'x', 90)).xf(shift(x, H - 0.095, d - 0.050)))
     for sx in (-1, 1):
         for sz in (-1, 1):
-            put('walnut', turned(H - 0.035, 0.042, 18), shift(sx * (w - 0.07), 0, sz * (d - 0.07)))
-    put('walnut', [block(-w + 0.07, w - 0.07, 0.15, 0.185, -0.022, 0.022, bevel=0.008)], grain='x', dice=0.5)
-    put('walnut', [block(s * (w - 0.07) - 0.020, s * (w - 0.07) + 0.020, 0.15, 0.185, -d + 0.07, d - 0.07, bevel=0.008) for s in (-1, 1)], grain='z')
+            put('gatehouse-walnut', turned(H - 0.035, 0.042, 18), shift(sx * (w - 0.07), 0, sz * (d - 0.07)))
+    put('gatehouse-walnut', [block(-w + 0.07, w - 0.07, 0.15, 0.185, -0.022, 0.022, bevel=0.008)], grain='x', dice=0.5)
+    put('gatehouse-walnut', [block(s * (w - 0.07) - 0.020, s * (w - 0.07) + 0.020, 0.15, 0.185, -d + 0.07, d - 0.07, bevel=0.008) for s in (-1, 1)], grain='z')
     # The contract, on a rest: two fat halves of leaves, one leaf that turns.
     B = D @ shift(0, H, 0.06) @ rot('x', 13)
-    room.add('walnut', [block(-0.33, 0.33, 0.0, 0.016, -0.215, 0.215, bevel=0.005), block(-0.33, 0.33, 0.014, 0.034, 0.200, 0.215, bevel=0.004)], B, grain='x', dice=0.2)
-    room.add('walnut', prism([(-0.215, 0.002), (0.215, 0.002), (-0.215, -0.095)][::-1], -0.30, 0.30, 'x', bevel=0), B, grain='x')
+    room.add('gatehouse-walnut', [block(-0.33, 0.33, 0.0, 0.016, -0.215, 0.215, bevel=0.005), block(-0.33, 0.33, 0.014, 0.034, 0.200, 0.215, bevel=0.004)], B, grain='x', dice=0.2)
+    room.add('gatehouse-walnut', prism([(-0.215, 0.002), (0.215, 0.002), (-0.215, -0.095)][::-1], -0.30, 0.30, 'x', bevel=0), B, grain='x')
     room.add('domus-red', block(-0.285, 0.285, 0.016, 0.022, -0.195, 0.197, bevel=0.002), B)
     rows = [(0.0, 0.041), (0.012, 0.0475), (0.060, 0.056), (0.130, 0.053), (0.210, 0.045), (0.262, 0.038)]
     for s in (-1, 1):
@@ -616,7 +616,7 @@ def watch():
         put('deal', prism([(0.05, 0), (0.45, 0), (0.43, 0.07), (0.37, 0.20), (0.42, 0.415), (0.08, 0.415), (0.13, 0.20), (0.07, 0.07)], x - 0.022, x + 0.022, 'x', bevel=0.007))
     put('deal', block(-0.48, 0.48, 0.15, 0.20, 0.235, 0.262, bevel=0.006), grain='x')
     if DAY:
-        for mat, g in folk.watch():
+        for mat, g in folk.watch()[:-1]:                          # his gloves stay on him: at this size they read as a lump
             room.add(mat, g, B @ shift(0, 0.462, 0.25), soft=hasattr(g, 'N'))
     else:
         for mat, g in folk.boar():
@@ -640,7 +640,7 @@ def watch():
             room.add(mat, [tube([(0, -0.038, 0), (0, -0.128, 0)], 0.0045, 7), block(0.0, 0.026, -0.127, -0.117, -0.003, 0.003, bevel=0.001), block(0.0, 0.021 if k % 2 else 0.028, -0.107, -0.098, -0.003, 0.003, bevel=0.001), lathe([(0.004, -0.046), (0.0075, -0.043), (0.004, -0.040)], 8)], T)
     if DAY:                                                       # the watch's dog, by the fire
         for mat, g in folk.hound():
-            room.add(mat, g, at(9.02, 0, 140.18, 120), soft=hasattr(g, 'N'))
+            room.add('gatehouse-coat' if mat == 'domus-coat' else mat, g, at(9.02, 0, 140.18, 120), soft=hasattr(g, 'N'))
 
 
 def stopped():
@@ -648,7 +648,7 @@ def stopped():
     M = at(5.12, 0, 145.10, 135)
     room.add('stone', lathe([(0, 0), (0.215, 0), (0.215, 0.05), (0.185, 0.075), (0.165, 0.10), (0.160, 0.80), (0.180, 0.84), (0.215, 0.865), (0.215, 0.92), (0.176, 0.92), (0.10, 0.92), (0, 0.92)], 32), M, dice=0.4, soft=True)
     P = M @ shift(0, 0.92, 0)
-    room.add('walnut', lathe([(0, 0), (0.165, 0), (0.170, 0.008), (0.160, 0.024), (0, 0.026)], 32), P)
+    room.add('gatehouse-walnut', lathe([(0, 0), (0.165, 0), (0.170, 0.008), (0.160, 0.024), (0, 0.026)], 32), P)
     room.spot('jar', spot(P))                                     # its glass is the site's: one sees through that
     room.add('bronze', lathe([(0.004, 0.345), (0.014, 0.350), (0.016, 0.364), (0.008, 0.374), (0, 0.376)], 14), P)
     W = P @ shift(0, 0.155, 0) @ rot('z', 13)
@@ -658,7 +658,7 @@ def stopped():
     room.add('ironworn', tube([(0, 0.03, -0.022), (0, 0.15, -0.022)], 0.006, 8), P)
     room.pivot('beat', spot(P, 0.0, 0.060, 0.090))
     room.add('gilt', [tube([(0, 0, 0), (0, 0.062, 0)], [0.0030, 0.0010], 6), geo(ball(0.0055, (0, 0, 0), 1))], P @ shift(0, 0.060, 0.090), to='beat')
-    room.add('paper', geo(prism([(0.075 * math.cos(t), 0.075 * math.sin(t)) for t in np.linspace(0.45, math.pi - 0.45, 12)] + [(-0.05, 0.004), (0.05, 0.004)], 0, 0.002, 'z', 0)), P @ shift(0, 0.052, 0.080), tone=0.6)
+    room.add('paper', geo(prism([(0.075 * math.cos(t), 0.075 * math.sin(t)) for t in np.linspace(0.45, math.pi - 0.45, 26)] + [(-0.05, 0.004), (0.05, 0.004)], 0, 0.002, 'z', 0)), P @ shift(0, 0.052, 0.080), tone=0.6)
     C = P @ shift(0, -0.075, 0.219)
     room.add('paper', block(-0.105, 0.105, -0.058, 0.058, 0, 0.003, bevel=0), C, tone=0.7)
     room.add('bronze', [geo(ball(0.005, (s * 0.095, 0.048, 0.003), 1)) for s in (-1, 1)], C)
@@ -693,7 +693,7 @@ def brazier():
     M = at(c[0], 0, c[1], 20)
     for k in range(3):
         a = TAU * k / 3
-        leg = [(0.30 * math.cos(a), 0.0, 0.30 * math.sin(a)), (0.255 * math.cos(a), 0.03, 0.255 * math.sin(a)), (0.17 * math.cos(a), 0.34, 0.17 * math.sin(a)), (0.255 * math.cos(a), 0.66, 0.255 * math.sin(a))]
+        leg = [(0.30 * math.cos(a), 0.0, 0.30 * math.sin(a)), (0.255 * math.cos(a), 0.03, 0.255 * math.sin(a)), (0.17 * math.cos(a), 0.34, 0.17 * math.sin(a)), (0.236 * math.cos(a), 0.676, 0.236 * math.sin(a))]
         room.add('iron', tube(S.curve(leg, 4), 0.014, 8), M)
         room.add('bronze', geo(ball(0.026, (0.30 * math.cos(a), 0.018, 0.30 * math.sin(a)), 2, (1.2, 0.7, 1.2))), M)
     room.add('iron', [geo(ring(0.182, 0.010, 30, 6)).xf(shift(0, 0.32, 0))], M)
@@ -702,11 +702,11 @@ def brazier():
         a = TAU * k / 12
         room.add('iron', tube([(0.303 * math.cos(a), 0.765, 0.303 * math.sin(a)), (0.318 * math.cos(a), 0.86, 0.318 * math.sin(a))], 0.0075, 6), M)
     room.add('iron', geo(ring(0.319, 0.0085, 36, 6)).xf(shift(0, 0.862, 0)), M)
-    room.add('ash', lathe([(0, 0.742), (0.12, 0.740), (0.22, 0.728), (0.274, 0.735)], 26), M)
+    room.add('coal', lathe([(0, 0.742), (0.12, 0.740), (0.22, 0.728), (0.274, 0.735)], 26), M)
     q = rng('coals')
-    for k in range(42):
+    for k in range(DAY and 58 or 46):
         a, d = q.random() * TAU, math.sqrt(q.random())
-        bm = ball(0.030 + 0.020 * q.random(), (0, 0, 0), 1)
+        bm = ball(0.021 + 0.017 * q.random(), (0, 0, 0), 1)
         for v in bm.verts:
             v.co *= 1 + 0.22 * (q.random() * 2 - 1)
         hot = d < 0.80
