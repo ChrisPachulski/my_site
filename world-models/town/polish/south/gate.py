@@ -22,6 +22,7 @@ import props
 import sculpt
 import tkit
 from polish import fronts, library, market, square, trades, walls
+from polish.south import towers
 from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, merge, move, place, prism, rot, scatter, shift, tube, turn
 
 GONE = ('detail-doves', 'detail-toll', 'detail-guardroom')
@@ -473,13 +474,6 @@ def gate():
     library.take_out(m, 'shell', STONE, lambda lo, hi: hi[2] < -1.7 and lo[1] > 3.4 and hi[1] < 7.0 and hi[0] < 2.96 and lo[0] > -2.96)
     for mat in ('stone-dark', STONE):                                    # the first coat's arrow loops stood behind the banners
         library.take_out(m, 'shell', mat, lambda lo, hi: hi[2] < -3.7 and lo[1] > 5.3 and hi[1] < 11.0 and hi[0] - lo[0] < 0.7 and 5.8 < abs(lo[0] + hi[0]) / 2 < 6.6)
-    for key in [k for k in m.parts if k[0] == 'shell']:                  # the guard-room doors under the towers: one made, both laid
-        library.take_out(m, *key, lambda lo, hi: hi[1] < 2.75 and 2.2 < abs(lo[0] + hi[0]) / 2 < 3.1 and hi[0] - lo[0] < 0.9 and -1.4 < (lo[2] + hi[2]) / 2 < -1.0 and hi[2] - lo[2] < 1.9)
-    one = tkit.Model('guard-door')
-    parts.door(one, np.eye(4), 0, 1.2, 2.3, thick=0.1, studs=False)
-    for (_, mat), geos in one.parts.items():
-        SHAPES['guard-' + mat] = functools.partial(lambda gs: merge(gs), geos)
-        p.set('guard-' + mat, mat, [place(s * 2.6, 0, -1.2, -90 * s) for s in (-1, 1, 1)])
     for key in (('night', 'stone-iron'), ('night', 'lit-fire')):
         m.parts.pop(key, None)
     for s in (-1, 1):                                                   # a fire on each tower, in an iron bowl on three legs
@@ -887,31 +881,6 @@ def _():
     return prism(left + right[::-1], 0.0, 1.0, 'z')
 
 
-def rolled(n):
-    """A letter rolled, its end toward +z: the last turn stands off, and the spiral of it shows."""
-    ring = lambda q, z, e=0.0: [((q + e * k / n) * math.sin(TAU * k / n), (q + e * k / n) * math.cos(TAU * k / n), z) for k in range(n)]      # noqa: E731
-    g = geo(loft([ring(0.030, -0.24, 0.004), ring(0.030, 0.0, 0.004), ring(0.0245, -0.001, 0.004), ring(0.0165, -0.010, 0.003), ring(0.0105, -0.002, 0.002)]))
-    return walls.without(g, lambda P: P[:, 2].max() < -0.20)
-
-
-SHAPES['roll'] = lambda: rolled(12)
-SHAPES['roll-near'] = lambda: rolled(20)
-SHAPES['tie'] = lambda: turn(lathe([(0.0320, -0.007), (0.0368, 0.0), (0.0320, 0.007)], 11), 'x', 90)
-SHAPES['wax'] = lambda: turn(flora.rough(lathe([(0, 0.036), (0.013, 0.036), (0.016, 0.039), (0.013, 0.043), (0.009, 0.041), (0, 0.042)], 12), 0.002, 60.0, 1), 'x', 90)
-SHAPES['label'] = lambda: block(-0.030, 0.030, -0.016, 0.016, 0.0, 0.0022, bevel=0)
-SHAPES['ink'] = lambda: merge([geo(block(a, b, y - 0.0016, y + 0.0016, 0.0022, 0.0027, bevel=0)) for a, b, y in ((-0.022, 0.018, 0.006), (-0.022, 0.006, -0.004))])
-
-
-def letter(p, M, seed, near=False):
-    r = tkit.rng(('letter', seed))
-    p.set('roll-near' if near else 'roll', 'stone-paper' if r.random() < 0.8 else 'stone-cloth-cream', M)
-    if r.random() < 0.7 or near:
-        z = -0.07 - 0.05 * r.random()
-        p.set('tie', r.choice(('stone-cloth-red', 'stone-cloth-red', 'stone-cloth-blue', 'stone-cloth-violet')), M @ shift(0, 0, z))
-        if near:                                                        # and sealed where the tape crosses
-            p.set('wax', 'stone-paint-red', M @ shift(0, 0, z) @ rot('z', 25 * (r.random() - 0.5)))
-
-
 def post_sign(kind='scroll'):
     """The post's sign: a dove with a letter, cut out and painted on both faces of an oval board."""
     m = tkit.Model('sign-post')
@@ -936,24 +905,19 @@ def post_sign(kind='scroll'):
 
 
 def dovecote():
-    was = props.hanging_sign, parts.bracket_lantern
-    props.hanging_sign, parts.bracket_lantern = post_sign, fronts.bracket_lantern
+    was = props.hanging_sign, parts.bracket_lantern, parts.dark_room
+    props.hanging_sign, parts.bracket_lantern, parts.dark_room = post_sign, fronts.bracket_lantern, lambda *a, **k: None      # behind its arch is a room one walks into (interiors/post.py)
     m = WAS['dovecote']()
-    props.hanging_sign, parts.bracket_lantern = was
+    props.hanging_sign, parts.bracket_lantern, parts.dark_room = was
     p = Put(m, 'dovecote')
     W, H, hx = 6.2, 9.6, 3.1
-    for g in m.parts.get(('shell', 'stone-paving-inset'), []):          # the shop's floor ran out under the kerb: a black slot along its foot
-        g.V[g.V[:, 2] > hx + 0.05, 2] = hx + 0.03
-    k, x = 0, -hx - 0.06
-    while x < hx:                                                       # the kerb: stones of three lengths, trodden before the counter
-        long = min((0.95, 1.25, 0.70, 1.10)[k % 4], hx + 0.07 - x)
+    for x, long in ((-hx - 0.06, 0.95), (-hx + 0.89, 0.66), (1.55, 0.66), (2.21, 0.95)):      # the kerb: it stops a corner stone short of each jamb, where one walks in
         p.set('kerb', STONE, shift(x + long / 2, 0, hx + 0.045) @ size(long - 0.012, 1, 1))
-        k, x = k + 1, x + long
     for key in (('day', 'stone-dark'), ('night', 'stone-dark'), ('shell', 'stone-brick'), ('shell', 'stone-cloth-cream'), ('day', 'stone-bronze'), ('night', 'lit-violet')):
         m.parts.pop(key, None)
     library.take_out(m, 'shell', STONE, lambda lo, hi: lo[1] > 4.2 and hi[1] - lo[1] < 0.12)
     library.take_out(m, 'shell', 'stone-bronze', lambda lo, hi: lo[1] < 1.2)
-    # the counter and the rack are the first coat's timber: all of what stands below 2.9 m and before the back door's wall
+    # the counter and the rack are the first coat's timber: they stand inside now (interiors/post.py), and all of these go
     library.take_out(m, 'shell', 'stone-timber', lambda lo, hi: hi[1] < 2.85 and (hi[2] > 2.5 or hi[2] < 1.45 and lo[0] < -1.1 and hi[0] > 1.1))
     r = tkit.rng('nests')
     sides = [('front', np.eye(4)), ('right', rot('y', 90)), ('back', rot('y', 180)), ('left', rot('y', 270))]
@@ -990,7 +954,7 @@ def dovecote():
         for k in range(8):
             p.set('corner%d' % (k % 2), STONE, (place(cx, 0.4 + k * 0.38, cz, yaw) @ place(0, 0.006 * r.random(), 0, 0, (-1, 1.0 + 0.045 * r.random(), -1))))
     F0 = shift(-hx, 0, hx)
-    counter(m, p, F0)
+    pegs(m, p, F0)
     # by day a gilt dove turns on the roof's point; after hours the spire's lantern has its frame and panes
     top = H + 0.36 + (hx + 0.5) * math.tan(math.radians(30))
     m.add('stone-bronze', geo(lathe([(0, -0.1), (0.14, -0.1), (0.13, 0.04), (0.055, 0.10), (0.035, 0.26), (0.085, 0.34), (0.120, 0.44), (0.085, 0.54), (0.030, 0.60), (0.018, 0.72), (0.018, 1.05), (0, 1.06)], 20)).xf(shift(0, top, 0)), 'day')
@@ -1014,74 +978,8 @@ def _():
     return join(*out)
 
 
-def counter(m, p, F0):
-    """The post's counter under its arch, and the room behind it as far as the street sees: a rack of pigeonholes with a name under each, letters
-    sorted and unsorted, a balance to weigh them by, wax and seal, a bell for whoever waits."""
-    r = tkit.rng('post office')
-    top = [(-0.50, 0.952), (0.228, 0.952), (0.246, 0.964), (0.250, 0.985), (0.247, 1.012), (0.232, 1.029), (-0.50, 1.030)]
-    m.add('stone-wood-worn', geo(walls.bar(top, walls.spread(1.835, 4.365, 9), 'x', 0.008, 'counter')).xf(F0))
-    m.add('stone-timber-dark', geo(block(1.86, 4.34, 0.0, 0.95, -0.40, -0.36, bevel=0)).xf(F0))
-    for y0, y1 in ((0.40, 0.50), (0.86, 0.952)):
-        p.wood('stone-paint-green', (1.86, (y0 + y1) / 2, -0.345), (4.34, (y0 + y1) / 2, -0.345), y1 - y0, 0.05, M=F0)
-    for k in range(6):
-        x = 1.90 + 0.480 * k
-        p.wood('stone-paint-green', (x, 0.40, -0.345), (x, 0.95, -0.345), 0.075, 0.05, M=F0)
-        p.set('console', 'stone-paint-green', F0 @ shift(x, 0.952, -0.32))
-        if k < 5:
-            m.add('stone-wood-worn', geo(prism([(x + 0.06, 0.52), (x + 0.42, 0.52), (x + 0.42, 0.84), (x + 0.06, 0.84)], -0.36, -0.335, 'z', 0.012)).xf(F0))
-    # the rack
-    X0, X1, Y0, dz = 1.86, 4.34, 1.16, 0.31
-    m.add('stone-timber-dark', geo(block(X0, X1, 0.03, 2.80, -2.14, -2.11, bevel=0)).xf(F0))
-    for k in range(6):
-        p.wood('stone-wood-red', (X0 - 0.02, Y0 + dz * k, -1.955), (X1 + 0.02, Y0 + dz * k, -1.955), 0.31, 0.024, M=F0, about=(0, 1, 0))
-    for i in range(9):
-        p.wood('stone-wood-red', (X0 + dz * i, 0.05 if i in (0, 8) else Y0, -1.955), (X0 + dz * i, Y0 + dz * 5, -1.955), 0.022, 0.31, M=F0, about=(0, 0, 1))
-    m.add('stone-wood-red', geo(walls.bar([(-2.12, 0), (-1.785, 0), (-1.775, 0.018), (-1.750, 0.030), (-1.735, 0.060), (-1.720, 0.066), (-1.720, 0.085), (-2.12, 0.085)], [X0 - 0.05, X1 + 0.05], 'x', 0.0, 1)).xf(F0 @ shift(0, Y0 + dz * 5 + 0.012, 0)))
-    for i in range(4):                                                   # drawers under it, with a ring on each
-        for y in (0.56, 0.86):
-            x = X0 + 0.31 + 0.62 * i
-            m.add('stone-wood-red', geo(prism([(x - 0.295, y - 0.135), (x + 0.295, y - 0.135), (x + 0.295, y + 0.135), (x - 0.295, y + 0.135)], -1.82, -1.795, 'z', 0.010)).xf(F0))
-            p.set('pull', 'stone-bronze', F0 @ shift(x, y + 0.02, -1.790))
-    for k in range(5):
-        for i in range(8):
-            x, y = X0 + dz * (i + 0.5), Y0 + dz * k + 0.012
-            p.set('label', 'stone-paper', F0 @ shift(x, y - 0.012, -1.7995) @ rot('z', 5 * (r.random() - 0.5)))
-            p.set('ink', 'stone-dark', F0 @ shift(x, y - 0.012, -1.7993))
-            n = r.choice((0, 0, 1, 2, 2, 3, 5))
-            for j, (dx, dy) in enumerate(((-0.075, 0.033), (0.000, 0.033), (0.074, 0.034), (-0.036, 0.092), (0.038, 0.091))[:n]):
-                letter(p, F0 @ place(x + dx, y + dy, -1.835 + 0.045 * r.random(), 6 * (r.random() - 0.5)) @ rot('z', 360 * r.random()) @ size(1.0, 1.0, 0.95), (k, i, j))
-            if n == 0 and r.random() < 0.6:                             # or a pair of tablets, tied
-                p.set('tablets', 'stone-wood-worn', F0 @ shift(x + 0.05, y, -1.90) @ rot('z', -14))
-    # on the counter
-    B = F0 @ place(2.14, 1.030, -0.10)
-    square.basket(m, B, 0.175, 0.16, handle=False, rounds=6)
-    for k in range(13):
-        a, d = 2.39996 * k, 0.115 * math.sqrt((k + 0.3) / 13)
-        letter(p, B @ place(d * math.sin(a), 0.205 + 0.05 * r.random(), d * math.cos(a), 66 * k) @ rot('x', -(62 + 24 * r.random())) @ size(1, 1, 0.72), ('basket', k), True)
-    T = F0 @ place(2.72, 1.030, -0.05, -3)                              # the sorting tray
-    m.add('stone-wood-red', geo(join(block(-0.27, 0.27, 0, 0.012, -0.17, 0.17, bevel=0.002), *[block(x - 0.006, x + 0.006, 0, 0.062, -0.17, 0.17, bevel=0.002) for x in (-0.27, -0.09, 0.09, 0.27)], *[block(-0.276, 0.276, 0, 0.066, z - 0.006, z + 0.006, bevel=0.002) for z in (-0.17, 0.17)])).xf(T))
-    for i in range(3):
-        for j in range((3, 4, 2)[i]):
-            letter(p, T @ place(-0.18 + 0.18 * i + 0.052 * (j % 2) - 0.026, 0.045 + 0.030 * (j // 2), 0.13 - 0.02 * r.random(), 5 * (r.random() - 0.5)) @ size(0.86), ('tray', i, j), True)
-    from districts.south_street import QUAD, strokes
-    S = F0 @ place(3.27, 1.0305, 0.03, 7)                               # an address half written
-    m.add('stone-paper', fronts.sheet(lambda s, t: ((s - 0.5) * 0.24, 0.004 + 0.016 * max(0.0, abs(t - 0.5) * 2 - 0.8) * 5 * (s + 0.3), (t - 0.5) * 0.30), 3, 8, 0.0016).xf(S))
-    m.add('stone-dark', scatter(QUAD, [S @ shift(-0.095, 0.0062, -0.095) @ rot('x', -90) @ A for A in strokes(4, 0.18, 0.026, 'address')]))
-    ink = F0 @ shift(3.50, 1.030, -0.09)
-    m.add('stone-glaze-green', geo(lathe([(0.032, 0), (0.034, 0.030), (0.017, 0.045), (0.021, 0.055), (0.0, 0.049)], 10)).xf(ink))
-    m.add('stone-fur-grey', square.made('feather', square.feather).xf(ink @ shift(0, 0.050, 0) @ rot('y', 150) @ rot('x', -62) @ size(0.13, 0.13, 0.21)))
-    sub = tkit.Model('candle')
-    trades.candle(sub, 0, 0, 0, 0.13)
-    trades.finished(sub)
-    m.take(sub, F0 @ place(3.66, 1.030, -0.24, 0))
-    m.add('stone-paint-red', geo(join(block(-0.055, 0.055, 0, 0.012, -0.009, 0.009, bevel=0.003), block(-0.045, 0.05, 0.0, 0.012, 0.018, 0.036, bevel=0.003))).xf(F0 @ place(3.60, 1.030, 0.10, 24)))
-    m.add('stone-bronze', geo(join(lathe([(0, 0), (0.017, 0), (0.018, 0.010), (0.008, 0.016)], 14), lathe([(0.008, 0.014), (0.0125, 0.040), (0.010, 0.066), (0, 0.074)], 12))).xf(F0 @ shift(3.76, 1.030, 0.07)))
-    bell = F0 @ place(3.96, 1.030, -0.02)
-    m.add('stone-bronze', geo(lathe([(0.064, 0.002), (0.052, 0.020), (0.041, 0.056), (0.030, 0.084), (0, 0.096)], 12)).xf(bell))
-    m.add('stone-wood-red', geo(lathe([(0, 0.090), (0.009, 0.092), (0.013, 0.112), (0.010, 0.130), (0.016, 0.158), (0.012, 0.180), (0, 0.186)], 14)).xf(bell))
-    fronts.lantern(m, F0 @ place(3.1, 2.90, -0.95, 22), 'night', 0, size=0.92, kind=1)
-    m.add('stone-iron', geo(tube([(3.1, 2.90, -0.95), (3.1, 3.35, -0.95)], 0.007, 5)).xf(F0))
-    # pegs on the wall by the arch: two satchels and a horn
+def pegs(m, p, F0):
+    """On the wall by the arch: two satchels and a horn. The counter, the rack and the letters are inside (interiors/post.py)."""
     p.wood('stone-wood-red', (4.86, 1.92, 0.014), (5.72, 1.92, 0.014), 0.085, 0.028, M=F0)
     for k, x in enumerate((4.98, 5.29, 5.60)):
         p.set('peg', 'stone-wood-worn', F0 @ shift(x, 1.915, 0.026))
@@ -1094,9 +992,6 @@ def counter(m, p, F0):
     m.add('stone-leather', geo(tube([(5.60, 1.80, 0.040), (5.585, 1.90, 0.070), (5.60, 1.935, 0.075), (5.615, 1.88, 0.070), (5.50, 1.57, 0.075)], 0.004, 4)).xf(F0))
 
 
-SHAPES['console'] = lambda: walls.scroll_bracket(0.52, 0.26, 0.055, fine=False)
-SHAPES['pull'] = lambda: join(turn(lathe([(0, 0), (0.024, 0), (0.024, 0.005), (0, 0.009)], 12), 'x', 90), tkit.to_bm(fronts.torus(0.024, 0.0036, 14, 5).xf(shift(0, -0.022, 0.010))))
-SHAPES['tablets'] = lambda: join(block(-0.055, 0.055, 0.0, 0.16, -0.010, 0.010, bevel=0.003), block(-0.055, 0.055, 0.0, 0.16, 0.013, 0.031, bevel=0.003), block(-0.057, 0.057, 0.070, 0.082, -0.012, 0.033, bevel=0.0))
 SHAPES['peg'] = lambda: turn(lathe([(0, 0), (0.012, 0), (0.011, 0.060), (0.018, 0.074), (0.013, 0.088), (0, 0.090)], 12), 'x', 80)
 
 
@@ -1160,15 +1055,14 @@ def birds(m, p):
                     home = r.random() < 0.35
                     x = u + (0.02 if home else r.choice((-0.33, -0.27, 0.27, 0.33)))
                     bird(p, 1 if home else kind, G @ place(max(-2.6, min(2.6, x)), 4.4 + 0.95 * j, hx + (0.105 if home else 0.19), (r.uniform(-20, 20) if home else r.uniform(-110, 110)), 0.95 + 0.15 * r.random()), r.choice((0, 0, 0, 1, 1, 2, 3)))
-    bird(p, 0, M @ place(1.12, 1.030, hx + 0.10, 28), 0)
     bird(p, 0, M @ place(-1.52, 4.40, hx + 0.19, -20), 1)
     grain = []
-    for k in range(6):
-        x, z = -4.95 + 0.42 * math.sin(2.4 * k), 142.55 + 0.52 * math.cos(2.4 * k) + 0.27 * k
+    for k in range(6):                                                  # south of the arch, clear of whoever goes in
+        x, z = -4.95 + 0.42 * math.sin(2.4 * k), 144.65 + 0.48 * math.cos(2.4 * k) + 0.24 * k
         bird(p, (2, 0, 2, 0, 2, 0)[k], place(x, -0.012, z, 137 * k), (0, 1, 0, 2, 0, 3)[k], 'day')
     for k in range(34):
         a, d = TAU * r.random(), 0.75 * r.random() ** 0.7
-        grain.append(place(-4.95 + d * math.sin(a), -0.020, 143.1 + 1.2 * d * math.cos(a), 360 * r.random()) @ size(0.0062, 0.0040, 0.0042))
+        grain.append(place(-4.95 + d * math.sin(a), -0.020, 145.2 + 1.2 * d * math.cos(a), 360 * r.random()) @ size(0.0062, 0.0040, 0.0042))
     m.add('stone-petal-gold', scatter(geo(ball(1.0, (0, 0.6, 0), 1)), grain))
     m.add('stone-fur-white', scatter(square.made('feather', square.feather), [place(-5.0 + r.gauss(0, 0.55), -0.022, 143.2 + r.gauss(0, 1.1), 360 * r.random()) @ size(0.09, 0.09, 0.11 + 0.05 * r.random()) for _ in range(13)]))
     m.add('stone-paper', scatter(trades.piece('fleck'), [place(-6.22 + 0.42 * r.random(), -0.026, 140.2 + 4.0 * r.random(), 360 * r.random(), (q := 0.005 + 0.012 * r.random() ** 2, 1.0, q * 0.8)) for _ in range(30)]))
@@ -1187,8 +1081,6 @@ def birds(m, p):
     sack = market.outward(made('grain-sack')).xf(place(-6.10, -0.02, 146.02, 10))
     m.add('stone-rope', sack)
     m.add('stone-petal-gold', geo(lathe([(0, 0.30), (0.150, 0.285), (0.10, 0.325), (0, 0.345)], 18)).xf(place(-6.10, -0.02, 146.02)))
-    m.light((M @ np.array([0, 1.95, hx - 1.0, 1.0]))[:3], 'lit-window', 125.0, 0.1, 'night')
-    m.light((M @ np.array([0, 1.95, hx - 1.0, 1.0]))[:3], 'lit-window', 80.0, 0.1, 'day')
 
 
 SHAPES['grain-sack'] = lambda: flora.rough(market.ribbed([(0.02, 0), (0.150, 0.004), (0.196, 0.035), (0.206, 0.12), (0.190, 0.22), (0.176, 0.285), (0.196, 0.330), (0.212, 0.322), (0.206, 0.300), (0.150, 0.270)], 16, lambda a, i: 1.0 + (0.05 if i > 4 else 0.02) * math.cos(5 * a + i)), 0.016, 8.0, 3)
@@ -1211,3 +1103,4 @@ def own():
 def install():
     WAS.update(gate=civic.gate, dovecote=places.dovecote)
     civic.gate, places.dovecote = gate, dovecote
+    towers.install()

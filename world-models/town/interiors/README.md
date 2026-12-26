@@ -1,6 +1,6 @@
 # The insides
 
-A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, and the gate house at the south gate; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
+A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, the gate house at the south gate, the two towers of that gate, the post at the end of the street, the west tenement on the street, and the players' house behind the odeon, the only one that was built to be walked into; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
 What an inside costs a visitor who never goes near its door is nothing: its code and its one file are asked for when they come within 14 m of it.
 
 ## How it goes together
@@ -35,7 +35,7 @@ worked out as one moves. So a room is about a dozen draw calls, and with no open
    and empty: the smithy's 9.3 by 11.2 m is as large as a room should be. `windows` are the front's own, so their panes can be seen out of.
    Two rooms may be in one house. A bay a visitor walks in by goes in `WAY_IN` (`../polish/walls.py`) too, so that the kerb ends at its jambs.
    A door with a lintel is `square`, with `spring` its height. `leaves: 'own'` hangs the doors the building's model has already (the shrine's bronze ones). A room whose floor is over the ground outside
-   gives it as `floor`, in `plan.js` too, and every other height in both, in the room's script and in its `.js` is over that floor. `cut`: how far the room's own niches reach into the building's walls.
+   gives it as `floor`, in `plan.js` too, and every other height in both, in the room's script and in its `.js` is over that floor. `loft`: a room that goes on up over its walls into a roof or a spire, a register each, as heights and half-widths from the wall's head up; `top` is then the wall's head. `cut`: how far the room's own niches reach into the building's walls.
    `blind`: a dark sheet over the front, where a porch open to its rafters would show the room's vault over the wall.
    `district` names the district a building is in (`south`, `east`, `west`), in `plan.js` too; without it the building is the forecourt's.
    `leaves: 'module:function'` hangs doors of the building's own making, which may differ by register: see "In a district" below.
@@ -110,3 +110,51 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 - **An edge drawn by a noise** (where plaster has come down) is as wide on the screen as `fwidth` says, not as a number does: a fixed width is a pale halo where the noise is slow.
 - **Shade under furniture** is finer than the light map keeps: the floor's own surface darkens at the desk's legs and under the bench, whose places are written there by hand. Move either in `gatehouse.py` and move it there too.
 - **Figures** are in `gatehousefolk.py` (a boar, a clockwork beetle, a hound, a helmet with its cloak), each a function that gives (paint, shape) pairs about its own middle.
+
+## What the players' house added
+
+- **A building made for its room.** `polish/east/house.py` builds it outside, `rooms.py` has it like any other. `top` is the ceiling at its low side, 3.0: a lean-to's tiles over its high side are not the room's to take out.
+- **A ceiling that falls.** `lid(x)` in `odeon.py` says how high it is; the rafters, the slot and the lamps ask it.
+- **A picture that moves** is a card with a shader of its own (`STAGED` in `odeon.js`): six plays drawn by one function, on the end wall, the cards, the three frames and the glasses of the wheel. What is written over it is a sheet drawn again only when it changes.
+- **What is said once is one sheet.** `once()` in `odeon.js` puts every sign on one canvas and one mesh: 12 signs, one draw.
+- **Cloth** is `draped()` in `odeon.py`: rows of points in, a sheet out whose light runs over its folds unbroken, also from the stuff to its trim. A robe is a table of its outline (`CUTS`) and two waves of folds.
+- **What is painted on a carved thing** (a mask's eyes, mouth and hairline) is drawn by its shader from where it is on the mask. By the corners' tones its edge is as ragged as the triangles are.
+- **A ring of many sides still shows corners.** `pack.py` puts every corner on a grid of 1.8 mm (`GRAIN`), and a side of 13 mm is turned by that.
+- **Look back at the open door from every corner.** The town outside is drawn only then, and what of it stands in the room shows only then. The odeon's stone foot ends on the very plane of this room's east wall: the wall stands 3.5 mm before it.
+- **Light is kept a corner at a time**, so a bar whose only corners are inside the knobs at its ends is black all along, and so is a dish whose rim is let into its frame. Give it corners in the open.
+- **Shade under furniture** is written by hand in the floor's surface here too: move the couch, the button, the lantern, the stool, the code or the tour in `odeon.py`, and move it in `odeon.js` (`OVAL`).
+
+## What the post added
+
+- **A room taller than one storey** (`loft` in `rooms.py`): `hollow.py` clears the walls up to `top` as ever, and over it only the faces that look down, within the widths given, so the roof keeps the side the street sees. The rest of the shaft is the room's own: `cap()` and `spire()` in `post.py`.
+- **Light down a shaft**: `room.area(..., spread=22)` throws a narrow beam from an opening deep in a roof.
+- **Grain that follows a shape**: `room.add(..., lay=f)`, f from the corners to where each is along and across the grain. The hulls' planks run from stem to stern by it, and the basket's weave round its belly.
+- **Where the triangles went** is printed after `unseen()` by the function that made them. A `--quick` build looks from 14 places and not 70: it counts about 4,000 too few, and leaves holes in far nests that the full one has not. `tkit.ball`'s 2 is 80 triangles and its 3 is 320.
+- **Niches need `cut`** in `rooms.py`: the building's own wall stands 2 to 6 cm behind the room's, and without it a black wedge of it shows in a niche. In the front wall it does not reach: the arch's edges run up through that, so the post's four low nests there are shuttered (`shut` in `post.py`).
+- **A bar narrower than 15 mm** has no bevel (`framed()`): less than a pixel of one glitters in dashes.
+
+## What the west tenement added
+
+- **One of each, laid four times.** A door, a bell, a rope, a hatch, a name's plate, a pair of boots and one brass pin are in `bellhall`'s file once. `bellhall.js flock()` lays them (four doors, eight names, a hundred and four pins), a draw each, and moves a copy by working its corners out again, only while it moves. The file holds 59,600 triangles by night and the view 116,000, of the 120,000 the check allows: count both.
+  Its light is the one place's it was baked at; `light()` turns a copy up or down. Give the bake the other three as `room.shade()`.
+- **A palette in one paint.** What has its door's colour is one paint (`bellhallvoice`) whose tone says which of eleven colours and at whose door, so a name can change hands without a paint each. The site writes the tone, since a byte in the file is too coarse for it.
+- **Four lights that are not baked.** A ring lights the wall, the floor and the doors round it in its own colour: `rung()`, in the kinds that are this room's own, from `uCards` (how strongly) and `uHot` (which colour, eleven to the place). The one lamp of `look.js` (`uExtra`) follows the loudest for everything else.
+- **Something said by light** is worked out twice from one table (`VOICES`): in the code for the bell's swing, in the shader for the slate and the rings, so the three agree.
+- **A piece that `lit_at` moves throws its shade where it is moved to.** The boots, lit a quarter of a metre out, left a black round on the floor there. A few centimetres, or nothing.
+- **A board behind other things** goes black at the corners they cover, and the black runs out from under them: light it a centimetre proud of what is let into it.
+- **A rope through an eye.** A bell's rope is three meshes: arm to eye, eye to wool, and what hangs at its end. `bellsNow()` draws the first two out and lets the third down by what the first has lost, so the rope stays tied however far the arm goes and hangs between two doors, not before one.
+- **Two causes of speckle.** A piece's place on its paint is kept in sixteen bits that come round every 64: one that lies across a multiple of 64 is stippled from end to end. `bellhall.py` moves such a piece along before it writes (its last lines); `room.py` could do it for every room. And light that is nought at all three corners of a face can come a hair under nought between them, which `pow()` in `look.js` turns into black dots: `bellhall.js` lifts it to 0.002.
+- **A leaf that turns** goes from one curve to another (`curl()`): turned stiffly about the spine it went through the page it was to lie on.
+
+## What the gate's towers added
+
+- **A door in a solid.** The towers are `civic.py`'s and were one block each. `civic.py doorway()` takes the way in out of the mass, `guard_door()` sets jambs, lintel and step round it; `hollow.py` does the rest from `rooms.py`, with leaves that are made (`leaves: 'module:function'`, `polish/south/towers.py`) and not parted from a front.
+- **One shell, two rooms.** `towerkit.py` (walls, floor, a vault closing on a barred shaft, the slit, frames, lamps, a book) and `towers.js` (how they are painted, what is written, the leaf that turns). A room gives it its inks and a few words of code; the kinds `watchwall`, `watchfloor`, `watchvault` and `watchview` are both rooms'.
+- **Two buildings, one gate.** A box that hides (`box` in `plan.js`) also stops a visitor's reach: the gate house's comes 0.75 m into the east tower, so a thing on that wall says where it is a little out from it.
+- **`near` is over 11** in a passage: the leaves close at `near + 4`, and the way in from the street is longer than it looks.
+- **A leaf that turns has two sides**, each made as it lies when it is seen, so each has the right light: the letter's leaf is two sheets on one hinge (`customs.py letter()`). What lies under it is lit beside the desk (`lit_at`), or the leaf's shade stays on it.
+- **A long face whose middle nobody sees is left out** even if its end shows (a flag's pole in its cloth): make the end a piece of its own. A flat sheet cut small for its light wants `soft=True`, or it has teeth where something lies on it.
+- **Where the triangles went**: a chain's links, rings of rope and rivets. A ring of 10 by 4 reads as one of 14 by 5 when it is as thick as a finger.
+- **A corner under a piece is baked black**, and the black runs out as far as the next corner. So mouldings are mitred where walls meet (`towerkit.mitred()`), a rib begins on the cornice and not in it, a panel is cut round what is laid into it (`customs.py round_lozenge()`), and leaves on a round foot stand a millimetre off it.
+- **A room's own lines of code** (`FLOORED_`, `BANDED_`, `WALLED_` in `towers.js shell()`) are put in before the inks are looked for, so they may use any ink of the room.
+- **A line seen only from outside** is the town's, not the room's: the town is not drawn once a visitor has the door behind them. In the watch it was the end of the gate house's back wing, 8 cm through the far wall (`polish/south/towers.py cut_at()`).

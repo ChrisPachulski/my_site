@@ -18,6 +18,8 @@
 # All of it is worked out in the front's own frame, whichever way the front looks: x along the front from the middle of the opening (toward
 # the site's +x or +z), y over the ground, z out of the wall, so what is inside is at z < 0.
 #
+# A room taller than one storey goes on up into the roof or the spire over its walls (rooms.py loft): of that only the faces that look down go.
+#
 # The site draws walls from the front only. What looks out of the building may therefore stay where it is, and hides nothing from inside.
 import importlib
 import math
@@ -63,6 +65,7 @@ class Front:
         self.u0, self.u1, self.far = ends[:, 0].min(), ends[:, 0].max(), ends[:, 2].min()
         self.top, self.cut, self.blind = room['top'], room.get('cut', 0.0), room.get('blind')
         self.windows = [(a - door['mid'], b - door['mid'], y0, y1) for a, b, y0, y1 in room['windows']]
+        self.loft = room.get('loft', {})
 
     def into(self, g, M):
         return g.V @ (self.inv @ M)[:3, :3].T + (self.inv @ M)[:3, 3]
@@ -70,6 +73,12 @@ class Front:
     def within(self, P, start, low=FLOOR):
         """Which of these spots are in the room's volume, taken from start (z) inward."""
         return (P[:, 0] > self.u0) & (P[:, 0] < self.u1) & (P[:, 1] > low) & (P[:, 1] < self.top) & (P[:, 2] < start) & (P[:, 2] > self.far)
+
+    def aloft(self, P, lay):
+        """Which of these spots are over the walls, in what the room reaches up into there: a roof or a spire, which a register has to itself."""
+        y, half = np.array(self.loft[lay], dtype=float).T
+        reach = np.interp(P[:, 1], y, half)
+        return (P[:, 1] >= y[0]) & (P[:, 1] <= y[-1]) & (np.abs(P[:, 0] - (self.u0 + self.u1) / 2) < reach) & (np.abs(P[:, 2] - (self.far - self.deep) / 2) < reach)
 
     def way(self, P, less=0.0, side=0.0, low=FLOOR, out=STAND):
         """Which are in the way in: under the arch and before the room, less that much of its head and side of its jambs."""
@@ -192,6 +201,15 @@ def hollowed(F, p, plinths, hung):
     if F.own and mat in LEAVES and max(-lo[0], hi[0]) < F.half and lo[1] > -0.05 and hi[1] < F.crown and lo[2] > -0.3 and hi[2] < 0.3:
         hung.append((lay, mat, tkit.Geo(V, g.L, g.C)))
         return []
+    if lay in F.loft and type(g) in (tkit.Geo, tkit.Scattered) and hi[1] > F.loft[lay][0][0] and name != 'ground':      # under a roof only what looks down goes: what looks up and out is the building's own, seen from the street
+        gone = F.aloft(middles(V, g), lay) & (looks(V, g, F.hand)[:, 1] < -0.02)
+        if gone.all():
+            return []
+        if gone.any():
+            g = less(g, ~gone)
+            p = (name, grp, lay, mat, g, M, laid)
+            V = F.into(g, M)
+            lo, hi = V.min(axis=0), V.max(axis=0)
     if name == 'ground' or lo[0] > F.u1 + F.cut or hi[0] < F.u0 - F.cut or lo[1] > F.top + 0.4 or lo[2] > STAND or hi[2] < F.far - F.cut or hi[1] < FLOOR:
         return [p]
     pane = (mat.startswith('lit-') or mat == 'stone-dark') and hi[2] - lo[2] < 0.1

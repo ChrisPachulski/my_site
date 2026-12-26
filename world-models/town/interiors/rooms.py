@@ -13,6 +13,8 @@
 #   cut      how far the room's own niches and vault reach into the building's walls: what of those looks into the room is left out so far
 #   blind    a dark sheet over the front wall (from, to, y0, y1, along it from the door's middle), where a porch open to its rafters would show the room's vault
 #   district the district it is in (districts/), when it is not the forecourt's: its door is cut when that district's files are built
+#   loft     where a room goes on up over its walls into a roof or a spire, a register each (what is over a wall is dressed by the register):
+#            [(height, half its width there), ...] from the wall's head up, square about the room's middle. top is then the wall's head
 #   windows  what of the building's own windows shows from inside: (from, to, y0, y1) in the front, from and to along it as mid is
 ROOMS = {
     'smithy': {
@@ -66,6 +68,37 @@ ROOMS = {
     'bakery': {
         'room': (27.12, 34.9, 71.5, 78.46), 'top': 5.6,
         'door': {'faces': 'west', 'front': 26.6, 'inner': 27.1, 'mid': 76.7333, 'w': 3.0, 'spring': 2.15},
+        'windows': [],
+    },
+    'odeon': {
+        'district': 'east',
+        'room': (32.92, 37.08, 8.02, 18.08), 'top': 3.0, 'floor': 0.14,      # as high as the roof lets it at the low side: a lean-to's tiles over the high one are not the room's to take out
+        'door': {'faces': 'south', 'front': 18.6, 'inner': 18.1, 'mid': 35.2, 'w': 1.6, 'spring': 2.3, 'square': True, 'leaves': 'polish.east.house:door_leaves'},
+        'windows': [],
+    },
+    'post': {
+        'district': 'south',
+        'room': (-12.18, -7.02, 140.42, 145.58), 'top': 9.9, 'cut': 0.3,
+        'loft': {'day': [(9.9, 2.58), (10.4, 2.58), (11.75, 0.5)], 'night': [(9.9, 2.58), (10.0, 2.58), (12.1, 1.72), (15.2, 0.74), (16.15, 0.7)]},
+        'door': {'faces': 'east', 'front': -6.5, 'inner': -7.0, 'mid': 143.0, 'w': 2.6, 'spring': 1.7},
+        'windows': [],
+    },
+    'bellhall': {
+        'district': 'south',
+        'room': (-12.4, -4.82, 124.53, 128.72), 'top': 3.86, 'floor': 0.4,
+        'door': {'faces': 'east', 'front': -4.3, 'inner': -4.8, 'mid': 126.625, 'w': 1.5, 'spring': 2.3, 'square': True, 'leaves': 'polish.south.houses:bell_hall_door'},
+        'windows': [],
+    },
+    'watch': {
+        'district': 'south',
+        'room': (3.12, 8.4, 149.35, 154.65), 'top': 5.7, 'floor': 0.14,
+        'door': {'faces': 'west', 'front': 2.6, 'inner': 3.1, 'mid': 151.07, 'w': 1.4, 'spring': 2.3, 'square': True, 'leaves': 'polish.south.towers:watch_door'},
+        'windows': [],
+    },
+    'customs': {
+        'district': 'south',
+        'room': (-8.4, -3.12, 149.35, 154.65), 'top': 5.7, 'floor': 0.14,
+        'door': {'faces': 'east', 'front': -2.6, 'inner': -3.1, 'mid': 151.07, 'w': 1.4, 'spring': 2.3, 'square': True, 'leaves': 'polish.south.towers:customs_door'},
         'windows': [],
     },
 }

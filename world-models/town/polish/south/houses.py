@@ -380,6 +380,8 @@ def door(m, M, u, w, h, *a, **k):
         return None
     if m.name == 'house-se':                                              # what stays of it is gate_house_frame()'s, and its leaves are hung by interiors/hollow.py
         return None
+    if m.name == 'insula-w' and h == 2.7:                                 # the same, of the west tenement's (bell_hall_frame())
+        return None
     if m.name not in STREET:
         return was['door'](m, M, u, w, h, *a, **k)
     if (w, h) not in DOORS:
@@ -411,7 +413,7 @@ def gate_house_parted():
     rest. whole: a shape none of which swings, laid here as it is laid at the street's other doors."""
     from interiors.hollow import apart
     if (1.5, 2.7) not in DOORS:
-        door(tkit.Model('insula-w'), np.eye(4), 0.0, 1.5, 2.7)
+        door(tkit.Model('insula-e'), np.eye(4), 0.0, 1.5, 2.7)
     out = []
     for (_, mat), shapes in DOORS[(1.5, 2.7)].parts.items():
         for g in shapes:
@@ -475,6 +477,23 @@ def gate_house_door():
             x, back = (a[3] + b[0]) / 2, min(a[2], b[2])
             by[(k, 'stone-timber')].append(geo(block(x - 0.030, x + 0.030, max(a[1], b[1]) + 0.004, min(a[4], b[4]) - 0.004, back - 0.014, back + 0.002, bevel=0)))
     return [(k, 'shell', mat, tkit.merge(shapes), M) for (k, mat), shapes in by.items()]
+
+
+def bell_hall_at():
+    """From the gate house's door to the west tenement's, which is the same door in its third bay."""
+    F, w, bays = detail.front_of('insula-w')
+    return F @ shift(w / len(bays) * 2.5, 0, 0) @ np.linalg.inv(gate_house_at())
+
+
+def bell_hall_frame():
+    m = gate_house_frame()
+    m.name = 'bellhall'                                                   # as its room is called: hollow.py hangs the sill with it
+    return m
+
+
+def bell_hall_door():
+    """The west tenement's way in, for interiors/hollow.py: the street's two leaves."""
+    return [(k, layer, mat, g, bell_hall_at() @ M) for k, layer, mat, g, M in gate_house_door()]
 
 
 # -- signs
@@ -677,6 +696,7 @@ def own():
     here = np.eye(4)
     out = [(dress(name), here, None, name) for name in STREET]
     out.append((gate_house_frame(), here, None, 'house-se'))
+    out.append((bell_hall_frame(), bell_hall_at(), None, 'insula-w'))
     for (house, *_), z, u in zip((out[0], out[2]), (102.0, 100.9), (8.2, -11.2)):      # a lantern on the end each house turns to the crossing
         parts.bracket_lantern(house, place(0, 0, z, 180), u, 3.45, 'night', watts=170.0)
     return out
