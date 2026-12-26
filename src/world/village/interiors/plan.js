@@ -374,9 +374,9 @@ export const INTERIORS = [
     ],
     things: [
       { id: 'post-bell', at: [-11.98, 141.76], half: [0.14, 0.14], y: [1.2, 2.2], reach: 4.5, off: 1.3, sign: { top: 2.3 }, verb: 'ring', work: { day: 'Ring: who needs me?', night: 'Ring: who needs me?' } },
-      { id: 'post-yes', at: [-11.72, 143.58], half: [0.12, 0.23], y: [0.98, 1.3], reach: 4, off: 1.2, sign: { top: 1.42 }, verb: 'pick', work: { day: 'Pick: Yes', night: 'Pick: Yes' } },
-      { id: 'post-always', at: [-11.72, 143.0], half: [0.12, 0.23], y: [0.98, 1.3], reach: 4, off: 1.2, sign: { top: 1.42 }, verb: 'pick', work: { day: 'Pick: Yes, and don\'t ask again', night: 'Pick: Yes, and don\'t ask again' } },
-      { id: 'post-no', at: [-11.72, 142.42], half: [0.12, 0.23], y: [0.98, 1.3], reach: 4, off: 1.2, sign: { top: 1.42 }, verb: 'pick', work: { day: 'Pick: No', night: 'Pick: No' } },
+      { id: 'post-yes', at: [-11.72, 143.58], half: [0.12, 0.23], y: [0.98, 1.3], reach: 4, off: 1.2, sign: { top: 0.66 }, verb: 'pick', work: { day: 'Pick: Yes', night: 'Pick: Yes' } },
+      { id: 'post-always', at: [-11.72, 143.0], half: [0.12, 0.23], y: [0.98, 1.3], reach: 4, off: 1.2, sign: { top: 0.66 }, verb: 'pick', work: { day: 'Pick: Yes, and don\'t ask again', night: 'Pick: Yes, and don\'t ask again' } },
+      { id: 'post-no', at: [-11.72, 142.42], half: [0.12, 0.23], y: [0.98, 1.3], reach: 4, off: 1.2, sign: { top: 0.66 }, verb: 'pick', work: { day: 'Pick: No', night: 'Pick: No' } },
       { id: 'post-bays', at: [-9.4, 140.6], half: [1.3, 0.14], y: [0.95, 2.2], reach: 4.5, off: 1.6, sign: { top: 1.45, side: 2.35 }, verb: 'ask', work: { day: 'Ask all five how they are', night: 'Ask all five how they are' } },
       { id: 'post-orrery', at: [-11.52, 141.06], half: [0.36, 0.36], y: [0.85, 1.75], reach: 4.5, off: 1.4, sign: { top: 1.9 }, verb: 'fly', work: { day: 'Take the space into orbit', night: 'Take the space into orbit' }, post: 'every-workspace-is-a-spaceship' },
       { id: 'post-letters', at: [-10.74, 145.42], half: [0.64, 0.14], y: [1.15, 2.5], reach: 4.5, off: 1.5, sign: { top: 1.95, side: 1.35 }, verb: 'take', work: { day: 'Take the letter that came with something in it', night: 'Take the letter that came with something in it' }, post: 'google-analytics-gmail-python' },

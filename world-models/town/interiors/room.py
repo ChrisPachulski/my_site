@@ -96,10 +96,11 @@ class Room:
         self.began = time.time()
         self.spent = {}
 
-    def add(self, mat, shape, M=None, to='still', grain='y', mapped=False, dice=None, ghost=False, tone=None, only=None, lit_at=None, face=False, soft=False):
+    def add(self, mat, shape, M=None, to='still', grain='y', mapped=False, dice=None, ghost=False, tone=None, only=None, lit_at=None, face=False, soft=False, lay=None):
+        """lay: for a piece whose grain runs its own way, P (the corners, on the piece) to where each is: along the grain, and across it."""
         if isinstance(shape, (list, tuple)):
             for s in shape:
-                self.add(mat, s, M, to, grain, mapped, dice, ghost, tone, only, lit_at, face, soft)
+                self.add(mat, s, M, to, grain, mapped, dice, ghost, tone, only, lit_at, face, soft, lay)
             return self
         if dice and not hasattr(shape, 'N'):
             bm = tkit.to_bm(shape) if isinstance(shape, tkit.Geo) else shape
@@ -112,7 +113,7 @@ class Room:
         self.spent[by] = self.spent.get(by, 0) + len(T)
         r = tkit.rng((self.id, self.n))
         seed = r.random() if tone is None else tone
-        uv = laid(P, N, 'level' if mat in LEVEL else grain)
+        uv = laid(P, N, 'level' if mat in LEVEL else grain) if lay is None else lay(P)
         uv = uv - uv.min(axis=0) + [r.random() * 9, 0.0 if mat in LEVEL else r.random() * 9]
         if face:                                                     # a picture is drawn on it: 1 to 2 from its left to its right, and up
             uv = 1.0 + (P[:, :2] - P[:, :2].min(axis=0)) / np.ptp(P[:, :2], axis=0)

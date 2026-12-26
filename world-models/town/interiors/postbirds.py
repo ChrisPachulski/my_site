@@ -27,33 +27,33 @@ def through(q, H):
 
 @once
 def shapes(kind, fine):
-    """A dove: alert (0) or asleep with its head drawn in (1): (body, wings, bill and legs, eyes). fine: within reach."""
+    """A dove: alert (0) or asleep with its head drawn in (1): (body, wings, legs, eyes, bill). fine: within reach."""
     e, q, b = S.ell, S.path, S.blend
     body = b(0.05, e((0, 0.108, 0.0), (0.060, 0.064, 0.108), (-20, 0, 0)), e((0, 0.122, 0.058), (0.054, 0.061, 0.056)))
-    if kind == 0:
-        body = b(0.024, body, q([(0, 0.150, 0.070), (0, 0.186, 0.084), (0, 0.214, 0.092)], [0.042, 0.030, 0.0245]))
-        head, look = np.array([0, 0.228, 0.102]), 0.0
-    else:
-        body = b(0.024, body, e((0, 0.166, 0.060), (0.047, 0.035, 0.045)))
-        head, look = np.array([0, 0.187, 0.074]), -14.0
-    H = shift(*head) @ rot('x', -look)
-    skull = through(b(0.012, e((0, 0, 0), (0.0245, 0.0250, 0.0290)), e((0, -0.004, 0.020), (0.013, 0.012, 0.018))), H)
+    if kind == 0:                                                # her breast before her, and a neck that is plainly less than it
+        body = b(0.018, b(0.030, body, e((0, 0.128, 0.080), (0.052, 0.050, 0.044))), q([(0, 0.152, 0.070), (0, 0.190, 0.078), (0, 0.218, 0.088)], [0.040, 0.0245, 0.0205]))
+        H = shift(0, 0.232, 0.098)
+    else:                                                        # its head turned right round and laid along its back, the bill among the feathers
+        body = b(0.022, body, e((0.004, 0.158, 0.046), (0.046, 0.036, 0.048)))
+        H = shift(0.013, 0.190, 0.030) @ rot('y', 152) @ rot('x', 16)
+    head = np.array(H)[:3, 3]
+    skull = through(b(0.012, e((0, 0, 0), (0.0238, 0.0250, 0.0285)), e((0, -0.004, 0.020), (0.0125, 0.0115, 0.018))), H)
     tail = q([(0, 0.088, -0.080), (0, 0.066, -0.150), (0, 0.054, -0.200)], [0.034, 0.040, 0.046], ((0, 1, 0.28), 0.17))
     whole = b(0.020, b(0.010, body, skull), tail)
     legs = S.both(b(0.0, q([(0.021, 0.050, 0.010), (0.023, 0.008, 0.016)], [0.0065, 0.0050]), *[q([(0.023, 0.006, 0.016), (0.023 + 0.016 * s, 0.004, 0.046 - 0.006 * abs(s))], [0.0050, 0.0030]) for s in (-1, 0, 1)], q([(0.023, 0.006, 0.016), (0.023, 0.004, -0.006)], [0.0045, 0.0030])))
-    bill = through(q([(0, -0.004, 0.034), (0, -0.007, 0.052), (0, -0.012, 0.060)], [0.0066, 0.0048, 0.0022]), H)
-    eyes = merge([geo(ball(0.0046, (s * 0.0215, 0.0045, 0.0105), 1)).xf(H) for s in (-1, 1)])
+    bill = merge([geo(tube([(0, -0.004, 0.030), (0, -0.0055, 0.044), (0, -0.0085, 0.054), (0, -0.0135, 0.0595)], [0.0062, 0.0048, 0.0036, 0.0010], 6)), geo(ball(0.0048, (0, 0.0006, 0.0375), 1, (1.25, 0.7, 1.2)))]).xf(H)
+    eyes = merge([geo(ball(0.0050, (s * 0.0205, 0.0050, 0.0110), 1)).xf(H) for s in (-1, 1)]) if kind == 0 else merge([geo(tube([(s * 0.0228, 0.0055, 0.0050), (s * 0.0232, 0.0025, 0.0105), (s * 0.0212, 0.0040, 0.0160)], 0.0011, 3)).xf(H) for s in (-1, 1)])
     near = lambda P: np.clip(1.2 - np.linalg.norm(P - head.astype(np.float32), axis=1) / 0.05, 0, 1) * 0.6      # noqa: E731
     # Its tail's end is darker, and its throat has a sheen: places on the ramp, 0 to 1.
     tint = lambda P: np.clip(0.9 * S.smin(np.zeros(len(P)) + 1.0, (-P[:, 2] - 0.150) / 0.030, 0.2), 0, 1) + 0.45 * np.exp(-((P[:, 1] - 0.168) / 0.018) ** 2) * (P[:, 2] > 0.02)      # noqa: E731
-    return (moulded(whole, 0.0070 if fine else 0.0095, 350 if fine else 150, tint, 0.005, near if fine else None), moulded(wings(), 0.0065 if fine else 0.0090, 230 if fine else 84, bars, 0.004),
-            moulded(b(0.0, bill, legs), 0.0042, 140 if fine else 40), eyes if fine else None)
+    return (moulded(whole, 0.0062 if fine else 0.0095, 410 if fine else 115, tint, 0.005, near if fine else None), moulded(wings(), 0.0065 if fine else 0.0090, 195 if fine else 64, bars, 0.004),
+            moulded(legs, 0.0042, 92 if fine else 26), eyes if fine else None, bill)
 
 
 def wings():
     """Both of them, folded: a shoulder and three rows of long feathers, crossed over the tail."""
     e, q, b = S.ell, S.path, S.blend
-    return S.both(b(0.004, e((0.054, 0.118, -0.018), (0.015, 0.046, 0.088), (-16, 7, 0)), *[q([(0.060 - 0.004 * k, 0.126 - 0.016 * k, -0.040), (0.040 - 0.004 * k, 0.104 - 0.012 * k, -0.120 - 0.030 * (2 - k)), (0.022, 0.096 - 0.010 * k, -0.150 - 0.034 * (2 - k))], [0.014, 0.011, 0.004], ((1, 0.25, 0), 0.45)) for k in range(3)]))
+    return S.both(b(0.004, e((0.056, 0.122, -0.010), (0.017, 0.050, 0.088), (-16, 7, 0)), *[q([(0.060 - 0.004 * k, 0.126 - 0.016 * k, -0.040), (0.040 - 0.004 * k, 0.104 - 0.012 * k, -0.120 - 0.030 * (2 - k)), (0.022, 0.096 - 0.010 * k, -0.150 - 0.034 * (2 - k))], [0.014, 0.011, 0.004], ((1, 0.25, 0), 0.45)) for k in range(3)]))
 
 
 def bars(P):
@@ -64,12 +64,14 @@ def bars(P):
 
 def dove(room, M, kind, coat=0, fine=True, to='still', wings=True):
     """coat: white (0), white with barred wings (1), dusk (2). wings=False: without them (folded() and wing() are hers)."""
-    body, wing_, legs, eyes = shapes(kind, fine)
+    body, wing_, legs, eyes, bill = shapes(kind, fine)
     paint = COATS[coat]
     room.add(paint, body, M, to=to, soft=True)
     if wings:
         room.add('postdusk' if coat == 1 else paint, wing_, M, to=to, soft=True)
     room.add('postrose', legs, M, to=to)
+    if fine:
+        room.add('horn', bill, M, to=to)
     if eyes is not None:
         room.add('touch', eyes, M, to=to)
 
@@ -118,7 +120,7 @@ def dragon():
     wing_ = S.both(b(0.004, *[q([(0.030, 0.120, -0.006), (0.056 + 0.004 * k, 0.092 - 0.012 * k, -0.050 - 0.010 * k), (0.040 + 0.004 * k, 0.040 - 0.008 * k, -0.074 - 0.006 * k)], [0.008, 0.012, 0.003], ((1, 0, 0.3), 0.35)) for k in range(3)]))
     f = b(0.012, body, neck, head, tail)
     f = b(0.006, f, limbs, wing_, *[q([(0, 0.150 - 0.026 * k, 0.008 - 0.020 * k), (0, 0.166 - 0.026 * k, -0.006 - 0.022 * k)], [0.006, 0.001]) for k in range(4)])
-    hide = moulded(f, 0.0062, 430, lambda P: np.clip(0.15 + 4.2 * P[:, 1], 0, 1), 0.004, lambda P: np.clip(1.2 - np.linalg.norm(P - np.array([0, 0.205, 0.066], dtype=np.float32), axis=1) / 0.045, 0, 1) * 0.6)
+    hide = moulded(f, 0.0062, 350, lambda P: np.clip(0.15 + 4.2 * P[:, 1], 0, 1), 0.004, lambda P: np.clip(1.2 - np.linalg.norm(P - np.array([0, 0.205, 0.066], dtype=np.float32), axis=1) / 0.045, 0, 1) * 0.6)
     horns = [geo(tube([(s * 0.012, 0.222, 0.046), (s * 0.020, 0.238, 0.030), (s * 0.026, 0.246, 0.008)], [0.0052, 0.0036, 0.0008], 5)) for s in (-1, 1)]
     return hide, horns, [geo(ball(0.0044, (s * 0.0190, 0.213, 0.066), 1)) for s in (-1, 1)]
 
@@ -138,7 +140,7 @@ def hanging():
     ears = S.both(q([(0.010, -0.138, 0.002), (0.018, -0.162, 0.000)], [0.009, 0.002], ((0, 0, 1), 0.5)))
     cloak = S.both(b(0.003, *[q([(0.012 + 0.008 * k, -0.020, -0.004 + 0.012 * k), (0.026 + 0.003 * k, -0.075, 0.008 + 0.010 * k), (0.008, -0.118 + 0.006 * k, 0.022 + 0.003 * k)], [0.006, 0.013, 0.004], ((0.6, 0, 1), 0.4)) for k in range(3)]))
     feet = S.both(q([(0.010, -0.030, 0), (0.010, 0.002, 0)], [0.005, 0.003]))
-    return moulded(b(0.004, body, ears, cloak, feet), 0.0075, 110, lambda P: np.clip(-P[:, 1] / 0.16, 0, 1), 0.004)
+    return moulded(b(0.004, body, ears, cloak, feet), 0.0075, 88, lambda P: np.clip(-P[:, 1] / 0.16, 0, 1), 0.004)
 
 
 def bat(room, M):
