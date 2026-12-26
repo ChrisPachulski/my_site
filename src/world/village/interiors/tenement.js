@@ -20,9 +20,12 @@ const MID = 110.275;
 const KINDS = `
   } else if (kind == ${KIND.tenementwall}) {                       // a painted wall: panels ruled in red and green, a garland climbing between them, a scroll of leaves under the ceiling
     float y = p.y; bool side_ = an.x > an.z; float u = side_ ? s.x - 110.275 : s.x - 8.66; float wob = 0.0035 * (noise(s * 7.0) - 0.5); float brush = 0.72 + 0.55 * noise(s * vec2(46.0, 20.0));
-    vec3 t = vPaint.rgb * (0.80 + 0.28 * grime + 0.10 * fbm(s * vec2(1.0, 6.0) + 3.0)); float old = smoothstep(0.34, 0.62, fbm(s * 1.9 + 21.0)); float ink_ = 1.0 - 0.55 * old;
+    vec3 t = vPaint.rgb * (0.80 + 0.28 * grime + 0.10 * fbm(s * vec2(1.0, 6.0) + 3.0)); float old = smoothstep(0.34, 0.62, fbm(s * 1.9 + 21.0)); float ink_ = 1.0 - 0.55 * old; float bay_ = side_ || p.z > 109.0 ? 9.0 : abs(s.x - 9.695); bool plain_ = bay_ < 0.60;      // where the four boards hang the wall has one plain panel
     float pitch = 1.30; float c = u - floor(u / pitch + 0.5) * pitch; float pn = floor(u / pitch + 0.5);
-    if (y > 0.95) {
+    if (y > 0.95 && y < 3.10 && plain_) {
+      vec2 b = vec2(bay_ - 0.585, abs(y - 2.03) - 1.03); float d = max(b.x, b.y) + wob; t = mix(t, t * FIELD, 0.55 * step(d, -0.012)); t = mix(t, INK0, ink_ * smoothstep(0.0055 + px, 0.0035, abs(d + 0.012))); t = mix(t, INK1, ink_ * 0.8 * smoothstep(0.0032 + px, 0.0016, abs(d + 0.045)));
+      t *= 1.0 - 0.20 * smoothstep(0.48, 0.80, fbm(vec2(s.x * 5.0, s.y * 0.6) + 21.0)) * smoothstep(1.0, 2.6, y); rough = 0.62; coat = 0.14; h = 0.0028 * ga.g;
+    } else if (y > 0.95) {
       vec2 b = vec2(abs(c) - 0.50, abs(y - 2.03) - 0.97); float d = max(b.x, b.y) + wob; float inside_ = smoothstep(px, -px, d + 0.012); t = mix(t, t * FIELD, 0.55 * inside_ * step(d, 0.0));
       t = mix(t, INK0, ink_ * smoothstep(0.0055 + px, 0.0035, abs(d))); t = mix(t, INK1, ink_ * 0.8 * smoothstep(0.0032 + px, 0.0016, abs(d + 0.040)));
       { vec2 k = vec2(abs(abs(c) - 0.46), abs(abs(y - 2.03) - 0.93)); float r_ = length(k); t = mix(t, INK2, ink_ * smoothstep(0.018 + px, 0.014, r_)); t = mix(t, INK0, ink_ * smoothstep(0.004 + px, 0.002, abs(r_ - 0.026))); }
@@ -33,8 +36,8 @@ const KINDS = `
         float tr = 0.0; for (int k = 0; k < 3; k++) { float base = -0.060 + 0.042 * float(k); float hh = 0.066; float ty = (q.y - base) / hh; tr = max(tr, step(0.0, ty) * step(ty, 1.0) * smoothstep(px, -px, abs(q.x) - (0.050 - 0.011 * float(k)) * (1.0 - ty))); } tr = max(tr, step(abs(q.x), 0.006) * step(-0.080, q.y) * step(q.y, -0.055)); t = mix(t, LEAFY * 0.85, tr * ink_); }
       if (y > 3.10) { t = FRIEZE * (0.78 + 0.40 * grime); float a = u * 9.0; float v_ = y - 3.255 - 0.040 * sin(a); t = mix(t, INK2 * brush, smoothstep(0.0055 + px, 0.003, abs(v_))); float id = floor(u / 0.1745); float f_ = (fract(u / 0.1745) - 0.5) * 0.1745; float sg = mod(id, 2.0) * 2.0 - 1.0; vec2 q = vec2(f_, (y - 3.255) * sg + 0.012); q = vec2(q.x * 0.86 + q.y * 0.5, q.y * 0.86 - q.x * 0.5); float lf = length(q * vec2(1.0, 2.1)) - 0.046; t = mix(t, INK2 * 0.9 * brush, smoothstep(px, -0.002, lf)); t = mix(t, FRIEZE * 0.7, smoothstep(0.003 + px, 0.001, abs(q.y)) * step(lf, 0.0)); t = mix(t, INK2, smoothstep(0.005 + px, 0.003, abs(y - 3.118)) + smoothstep(0.004 + px, 0.002, abs(y - 3.392))); }
       t *= 1.0 - 0.20 * smoothstep(0.48, 0.80, fbm(vec2(s.x * 5.0, s.y * 0.6) + 21.0)) * smoothstep(1.0, 2.6, y); rough = 0.62; coat = 0.14;
-      float gone = fbm(s * 0.80 + 63.0); float ragged = 0.815 + 0.030 * noise(s * 8.0); float off = smoothstep(ragged, ragged + 0.006 + px, gone); t = mix(t, vec3(0.42, 0.36, 0.28) * (0.75 + 0.45 * grime + ga.r) * (1.0 - 0.45 * smoothstep(ragged + 0.03, ragged, gone)), off);
-      float crack = smoothstep(0.0013 + 0.7 * px, 0.0004, abs(fbm(s * 1.25 + 40.0) - 0.47)) * smoothstep(0.62, 0.78, noise(s * 0.6 + 9.0)); t *= 1.0 - 0.26 * crack; h = 0.0028 * ga.g - 0.002 * crack - 0.004 * off; rough = mix(rough, 0.95, off);
+      float gone = fbm(s * 0.80 + 63.0); float ragged = 0.955 + 0.030 * noise(s * 8.0); float off = smoothstep(ragged, ragged + 0.006 + px, gone); t = mix(t, vec3(0.42, 0.36, 0.28) * (0.75 + 0.45 * grime + ga.r) * (1.0 - 0.45 * smoothstep(ragged + 0.03, ragged, gone)), off);
+      float crack = 0.0; t *= 1.0 - 0.26 * crack; h = 0.0028 * ga.g - 0.002 * crack - 0.004 * off; rough = mix(rough, 0.95, off);
     } else {
       t = FOOTING * (0.74 + 0.44 * fbm(s * vec2(2.4, 5.0))); vec2 b = vec2(abs(c) - 0.50, abs(y - 0.55) - 0.27); float d = max(b.x, b.y) + wob; t = mix(t, FOOTING * 1.9 + 0.012, 0.5 * step(d, -0.02) * (0.6 + 0.6 * grime)); t = mix(t, INK2, 0.75 * ink_ * smoothstep(0.0045 + px, 0.0028, abs(d))); t = mix(t, INK2 * 0.7, 0.6 * ink_ * smoothstep(0.003 + px, 0.0015, abs(d + 0.030)));
       if (y > 0.88) t = INK0 * (0.8 + 0.3 * grime); t = mix(t, vec3(0.34, 0.27, 0.20) * (0.6 + 0.6 * noise(s * 26.0)), 0.8 * smoothstep(0.790, 0.797, fbm(s * 1.9 + 51.0) + 0.03 * (noise(s * 34.0) - 0.5))); rough = 0.42; coat = 0.4;
@@ -86,15 +89,15 @@ const KINDS = `
     col *= (0.70 + 0.34 * mix(0.5, year, 1.0 - smoothstep(0.004, 0.020, px)) + 0.44 * broad) * (1.0 - 0.24 * pore) * (1.0 + 0.16 * ray); col = mix(col, col * vec3(0.52, 0.44, 0.40), 0.7 * smoothstep(0.52, 0.80, grime) + 0.35 * smoothstep(0.30, 0.0, p.y));
     col = mix(col, col * 1.75 + 0.018, edge * (0.45 + 0.55 * noise(s * 24.0))); rough += 0.16 * (1.0 - broad) * smoothstep(0.4, 0.7, grime); coat = 0.62; h = 0.0005 * year - 0.0008 * pore;
   } else if (kind == ${KIND.tenementpaint}) {                      // boards painted green and varnished: the brush shows, corners are knocked down to the wood, and it has crazed in places
-    float br_ = noise(vec2(s.x * 5.0 + seed * 9.0, s.y * 150.0)) * (1.0 - smoothstep(0.003, 0.012, px)); float cloud = fbm(s * 2.1 + seed * 13.0); vec3 pt = col * (0.78 + 0.36 * cloud + 0.10 * br_);
+    float br_ = noise(vec2(s.x * 5.0 + seed * 9.0, s.y * 150.0)) * (1.0 - smoothstep(0.003, 0.012, px)); float cloud = fbm(s * 2.1 + seed * 13.0); vec3 pt = col * (0.90 + 0.14 * cloud + 0.07 * br_);
      float knock = edge * smoothstep(0.38, 0.52, noise(s * 15.0)) + smoothstep(0.800, 0.806, fbm(s * 9.0 + 17.0) + 0.06 * noise(s * 60.0)) * smoothstep(0.35, 0.0, p.y);
-    pt = mix(pt, pt * 1.55 + 0.01, edge * 0.7); col = mix(pt, vec3(0.30, 0.17, 0.08) * (0.7 + 0.5 * br_), clamp(knock, 0.0, 1.0) * 0.85); col *= mix(0.72, 1.0, smoothstep(0.0, 0.25, p.y)); rough = 0.30 + 0.20 * smoothstep(0.45, 0.75, cloud) + 0.4 * clamp(knock, 0.0, 1.0); coat = 0.60 * (1.0 - clamp(knock, 0.0, 1.0)); h = 0.00010 * br_ - 0.0009 * clamp(knock, 0.0, 1.0);
+    pt = mix(pt, pt * 1.55 + 0.01, edge * 0.7); col = mix(pt, vec3(0.30, 0.17, 0.08) * (0.7 + 0.5 * br_), clamp(knock, 0.0, 1.0) * 0.85); col *= mix(0.72, 1.0, smoothstep(0.0, 0.25, p.y)); rough = 0.56 + 0.10 * smoothstep(0.45, 0.75, cloud) + 0.4 * clamp(knock, 0.0, 1.0); coat = 0.20 * (1.0 - clamp(knock, 0.0, 1.0)); h = 0.00003 * br_ - 0.0009 * clamp(knock, 0.0, 1.0);
   } else if (kind == ${KIND.tenementcrumple}) {                    // paper crushed in a hand: sharp folds that run into each other, a line of writing broken over them
     vec2 q = s * 27.0 + seed * 40.0; float f1 = abs(noise(q) - 0.5) * 2.0; float f2 = abs(noise(q * 2.3 + 5.0) - 0.5) * 2.0; float fold = 0.65 * f1 + 0.35 * f2; float near_ = 1.0 - smoothstep(0.003, 0.012, px); col *= mix(0.92, 0.74 + 0.36 * smoothstep(0.02, 0.55, fold), near_);
     float ln_ = abs(fract(s.y * 70.0 + 0.8 * f1) - 0.5); col = mix(col, vec3(0.07, 0.05, 0.04), 0.30 * near_ * smoothstep(0.16, 0.08, ln_) * step(0.40, noise(vec2(s.x * 90.0, floor(s.y * 70.0)))) * step(0.42, noise(s * 9.0 + 3.0))); h = 0.0052 * fold * near_; rough = 0.95;
   } else if (kind == ${KIND.tenementplume}) {                      // a heron's feathers: slate on her wings, pale at her throat
-    float barb = noise(vec2(vO.x * 120.0 + vO.z * 40.0, vO.y * 34.0 + vO.z * 60.0)); float al_ = -vO.z * 0.92 - (vO.y - 0.43) * 0.39; vec2 g = vec2(al_ / 0.062, (vO.y * 0.92 - vO.z * 0.39) / 0.0205); float row_ = floor(g.y); g.x += 0.5 * mod(row_, 2.0) + 0.3 * hash(vec2(row_, 4.0)); vec2 c = vec2(fract(g.x), fract(g.y) - 0.5); float tip_ = c.x - (1.0 - 1.5 * c.y * c.y); float sc = (0.55 + 0.45 * c.x) * (1.0 - 0.42 * smoothstep(-0.02, 0.05, tip_)) * (1.0 - 0.25 * smoothstep(0.36, 0.50, abs(c.y))) + 0.20 * smoothstep(0.05, 0.02, abs(c.y)); float wing = smoothstep(0.42, 0.20, tone_);
-    col = mix(vec3(0.075, 0.095, 0.150), vPaint.rgb * 1.75, smoothstep(0.05, 0.90, tone_)); col *= (0.72 + 0.45 * barb) * mix(1.0, 0.45 + 0.85 * sc, wing); col = mix(col, vec3(0.03, 0.035, 0.06), 0.8 * smoothstep(0.012, 0.004, abs(vO.x)) * step(vO.y, 0.86) * step(0.60, tone_) * smoothstep(0.45, 0.62, noise(vec2(vO.y * 70.0, 1.0)))); coat = 0.22; h = 0.0006 * sc * wing + 0.0004 * barb;
+    float barb = 0.35 + 0.4 * noise(vec2(vO.x * 90.0 + vO.z * 70.0, vO.y * 16.0)); float al_ = -vO.z * 0.92 - (vO.y - 0.43) * 0.39; float ac_ = vO.y * 0.92 - vO.z * 0.39 + 0.012 * sin(al_ * 14.0); float ro_ = ac_ / 0.017; float sc = 0.62 + 0.30 * noise(vec2(al_ * 9.0, floor(ro_) * 3.0)) + 0.16 * noise(vec2(al_ * 30.0, ac_ * 260.0)); sc *= 1.0 - 0.42 * smoothstep(0.34, 0.48, abs(fract(ro_) - 0.5)) * smoothstep(-0.02, 0.05, al_); float wing = smoothstep(0.42, 0.20, tone_);
+    col = mix(vec3(0.075, 0.095, 0.150), vPaint.rgb * 1.75, smoothstep(0.05, 0.90, tone_)); col *= (0.72 + 0.45 * barb) * mix(1.0, 0.45 + 0.85 * sc, wing); col = mix(col, vec3(0.03, 0.035, 0.06), 0.8 * smoothstep(0.012, 0.004, abs(vO.x)) * step(vO.y, 0.86) * step(0.60, tone_) * smoothstep(0.45, 0.62, noise(vec2(vO.y * 70.0, 1.0)))); coat = 0.22; h = 0.0003 * sc * wing;
 `;
 const INK = {
   day: { SPRAY: '#67a552', SHEET: '#e4d3a8', INK0: '#a03a26', INK1: '#4d7350', INK2: '#c4963f', LEAFY: '#41693c', FRIEZE: '#23402f', FIELD: '#fbf6e8', FOOTING: '#1f3d2d', BORDER0: '#23402f', BORDER1: '#d9c79c', COURTWALL: '#cf9f64', TILES: '#a8522f', VINE: '#4c7a34' },
@@ -291,13 +294,13 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   };
   const sayStrip = (k) => rig.redraw(strips[k].material.map, (g, W, H) => { g.clearRect(0, 0, W, H); inkStrip(g, W, H, k); });
   strips.forEach((_, k) => sayStrip(k));
-  // While the page is true its three lines lie still, and are one sheet: one draw, not three.
+  // The lines that are true lie still, and are one sheet: one draw, not three.
   const STEP = 0.668 * 0.172;
   const whole = paper(ctx, on(0, 0.334 - 0.668 * 0.427, 0.0014).toArray(), pu.toArray(), pv.toArray(), SW, SH + 2 * STEP, () => {}, 2100);
   whole.material.color.copy(strips[0].material.color);
   whole.renderOrder = 3;
   group.add(whole);
-  const sayWhole = () => rig.redraw(whole.material.map, (g, W, H) => { g.clearRect(0, 0, W, H); const h = (H * SH) / (SH + 2 * STEP); for (let k = 0; k < 3; k += 1) { g.save(); g.translate(0, ((H - h) * k) / 2); inkStrip(g, W, h, k); g.restore(); } });
+  const sayWhole = () => rig.redraw(whole.material.map, (g, W, H) => { g.clearRect(0, 0, W, H); const h = (H * SH) / (SH + 2 * STEP); for (let k = 0; k < 3; k += 1) if (calm.split(',')[k].startsWith('true')) { g.save(); g.translate(0, ((H - h) * k) / 2); inkStrip(g, W, h, k); g.restore(); } });
   let calm = null;
   const stripAt = (k) => [0, 0.334 - 0.668 * (0.255 + 0.172 * k)];
   const holes = [home.get(parts.file).y, home.get(parts.file).y - 0.284];
@@ -413,7 +416,21 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     const [w, h] = [0.1635 * 3, 0.232 + 0.040];
     written([...a.clone().add(b).multiplyScalar(0.5).toArray(), ...spots.dial0.slice(3)], w, h, (g, W, H) => ['parsers', 'coverage', 'freshness', 'manifests', 'audit log', 'badges'].forEach((word, k) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f0d9a4'; face(g, W * 0.052, STRONG); g.fillText(word, W * ((k % 3) + 0.5) / 3, k < 3 ? H * 0.074 : H * 0.926); }), 2000, parts.engine);
   }
-  post(spots.slip, 0.40, 0.56, (g, W, H) => {
+  // Where it stood for a day the board has kept its colour, and the screws have left their holes.
+  const ghost = written(spots.ghost, 1.64, 0.94, (g, W, H) => {
+    const [X_, Y_] = [(x) => W * (0.5 + x / 1.64), (y) => H * (0.5 - (y - 1.42) / 0.94)];
+    const m = W / 1.64;
+    g.fillStyle = day ? 'rgba(206,232,190,0.17)' : 'rgba(170,214,190,0.13)'; g.strokeStyle = day ? 'rgba(20,34,20,0.30)' : 'rgba(6,12,14,0.42)'; g.lineWidth = m * 0.004;
+    const shape = (draw) => { g.beginPath(); draw(); g.fill(); g.stroke(); };
+    const path = (...at) => at.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](X_(x), Y_(y)));
+    shape(() => path([-0.655, 0.97], [-0.655, 1.36], [-0.625, 1.44], [-0.565, 1.50], [-0.565, 1.585], [-0.545, 1.635], [-0.46, 1.70], [-0.302, 1.69], [-0.302, 1.655], [-0.45, 1.655], [-0.50, 1.60], [-0.475, 1.50], [-0.415, 1.44], [-0.385, 1.36], [-0.385, 0.97]));
+    shape(() => path([-0.300, 0.97], [-0.300, 1.872], [0.215, 1.872], [0.215, 0.97]));
+    shape(() => g.arc(X_(0.480), Y_(1.165), m * 0.150, 0, 6.2832));
+    shape(() => path([0.222, 1.385], [0.222, 1.418], [0.275, 1.418], [0.275, 1.55], [0.212, 1.69], [0.752, 1.69], [0.700, 1.55], [0.700, 1.418], [0.725, 1.418], [0.725, 1.385]));
+    g.fillStyle = 'rgba(8,10,8,0.75)';
+    for (const [x, y] of [[-0.60, 1.02], [-0.44, 1.02], [-0.60, 1.33], [-0.44, 1.33], [0.33, 1.05], [0.68, 1.05], [0.33, 1.40], [0.68, 1.40], [0.48, 1.165]]) { g.beginPath(); g.arc(X_(x), Y_(y), m * 0.0062, 0, 6.2832); g.fill(); }
+  }, 620);
+  post(spots.slip, 0.48, 0.67, (g, W, H) => {
     g.textAlign = 'center'; g.fillStyle = RED; face(g, H * 0.092, SLANT); g.fillText('evergreen', W / 2, H * 0.19); g.fillRect(W * 0.2, H * 0.225, W * 0.6, H * 0.004);
     g.fillStyle = INKED; face(g, H * 0.170, STRONG); g.fillText('213', W / 2, H * 0.42); face(g, H * 0.066); g.fillText('lines of bash,', W / 2, H * 0.52); g.fillText('and a prompt', W / 2, H * 0.60);
     g.fillStyle = RED; face(g, H * 0.055, SLANT); g.fillText('The model is the engine.', W / 2, H * 0.76); g.fillStyle = '#6a5038'; face(g, H * 0.048); g.fillText('238 in, 2,189 out', W / 2, H * 0.88);
@@ -480,12 +497,11 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     parts.geartwo.quaternion.setFromAxisAngle(mn, -run * 2 + 0.2);
     parts.crank.quaternion.setFromAxisAngle(mu, live && k < 3 ? 6.2832 * span(t, 0, 0.9) : 0);
     const ends = [flagAt.clone().addScaledVector(mn, 0.012).addScaledVector(mu, 0.09), parts.file.position.clone().addScaledVector(mn, 0.082).addScaledVector(mv, 0.06), home.get(parts.orb).clone().addScaledVector(mn, 0.030)];
-    const quiet = m_.page.every((v, i) => v === m_.so[i]) && !(live && k === 3);
-    if (quiet && !calm) sayWhole();
-    calm = quiet;
-    whole.visible = calm;
+    const still = m_.page.map((v, i) => v === m_.so[i] && !(live && k === 3)).join() + m_.page.join();
+    if (still !== calm) { calm = still; sayWhole(); }
+    whole.visible = still.includes('true');
     strips.forEach((mesh, i) => {
-      mesh.visible = !calm;
+      mesh.visible = !(m_.page[i] === m_.so[i] && !(live && k === 3));
       const off = m_.page[i] !== m_.so[i];
       const s = off ? (k === i && live ? span(t, 0.95, 1.70) : 1) : k === 3 && live ? 1 - span(t, 0.25 + 0.22 * i, 0.85 + 0.22 * i) : 0;
       const [x, y] = stripAt(i);
@@ -605,6 +621,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     const is = !!done['tenement-scanner'];
     const live = now.pull > 0 && t < 5;
     const pulled = is ? (live ? span(t, 0, 0.35) : 1) : 0;
+    ghost.visible = is && (!live || t > 0.9);
     parts.lever.rotation.x = -0.95 * pulled;
     const s = is ? (live ? span(t, 0.85, 2.35) : 1) : 0;
     const shake = live && t > 0.25 && t < 2.3 ? 0.006 * Math.sin(t * 71) * (1 - s) : 0;
@@ -612,7 +629,8 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     for (const name of ['engine', 'cogone']) {
       const p = parts[name];
       p.position.copy(home.get(p));
-      p.position.y -= 1.075 * s;                                       // its top is still to be seen down there
+      p.visible = s < 0.995;
+      p.position.y -= 1.10 * s;
       p.position.x += shake;
     }
     parts.engine.rotation.z = shake * 1.4;

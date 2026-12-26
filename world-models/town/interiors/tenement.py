@@ -202,8 +202,9 @@ def sconces():
         room.add('tenementbrass' if DAY else 'domus-copper', [geo(turn(lathe([(0.109, 0.0), (0.109, 0.007), (0.096, 0.013), (0.082, 0.008), (0.030, 0.013), (0, 0.024)], 24), 'x', 90)).xf(shift(0, 0.02, 0)), tube(S.curve([(0, 0.0, 0.012), (0, -0.075, 0.055), (0, -0.085, 0.120), (0, -0.030, 0.150)], 3), 0.0085, 6)], A)
         C = A @ shift(0, -0.020, 0.150)
         room.add('tenementbrass', lathe([(0, -0.016), (0.012, -0.012), (0.016, -0.004), (0.034, 0.006), (0.050, 0.024), (0.053, 0.040), (0.048, 0.040), (0.044, 0.026), (0, 0.020)], 24), C)
-        LIT.extend(spot(C, 0, 0.036, 0))
-        room.point(LAMP, spot(C, 0, 0.11, 0.06), 11 if DAY else 23, 0.02)
+        room.add('tenementenamel', lathe([(0.0125, 0.020), (0.0125, 0.082), (0.0095, 0.086), (0, 0.084)], 8), C, tone=0.8, lit_at=(0, 0.10, 0.16 if yaw == 0 else -0.16))
+        LIT.extend(spot(C, 0, 0.086, 0))
+        room.point(LAMP, spot(C, 0, 0.15, 0.06), 11 if DAY else 21, 0.02)
 
 
 # -- the desk
@@ -315,7 +316,7 @@ def machine(M):
     x = 0.212
     put('tenementbrass', [lathe([(0.030, 0.0965), (0.028, 0.106), (0.012, 0.116), (0.009, 0.150), (0.016, 0.160), (0.009, 0.172), (0.012, 0.196), (0.050, 0.210), (0.072, 0.232), (0.066, 0.229), (0.046, 0.215), (0, 0.213)], 24)], shift(x, 0, 0.030))
     put('tenementbrass', [tube([(0.10, 0.500, -0.090), (0.150, 0.560, -0.080), (0.200, 0.560, -0.040), (x, 0.520, 0.010), (x, 0.470, 0.030)], [0.017, 0.017, 0.017, 0.018, 0.021], 12), geo(ring(0.0235, 0.0045, 18, 5)).xf(shift(x, 0.470, 0.030)), geo(turn(ring(0.0205, 0.0040, 14, 5), 'z', 62)).xf(shift(0.128, 0.535, -0.086))])
-    put('tenementbrass', tube([(x + 0.045, 0.0965, -0.060), (x + 0.045, 0.420, -0.060), (x + 0.020, 0.500, -0.020)], 0.0065, 7))
+    put('tenementbrass', tube([(x + 0.045, 0.0965, -0.060), (x + 0.045, 0.430, -0.060), (x + 0.030, 0.490, -0.030), (x + 0.004, 0.512, 0.004)], 0.0065, 7))
     room.pivot('cube', spot(M, x, 0.245, 0.030))
     room.pivot('orb', spot(M, x, 0.245, 0.030))
     put('tenementblue', geo(tkit.box(0.052, 0.052, 0.052, (0, 0, 0), bevel=0.005)), shift(x, 0.2435, 0.030) @ rot('y', 28), to='cube', lit_at=(-0.05, 0.03, 0))
@@ -369,7 +370,7 @@ def heron(M):
     wings = S.both(S.blend(0.010, S.ell((0.066, 0.430, -0.050), (0.026, 0.070, 0.155), (24, 4, 0)), S.ell((0.060, 0.375, -0.150), (0.016, 0.034, 0.090), (32, 6, 0))))
     tail = S.ell((0, 0.345, -0.185), (0.030, 0.014, 0.075), (34, 0, 0))
     f = S.blend(0.012, S.blend(0.020, body, neck, head), wings, tail)
-    room.add('tenementplume', S.mould(f, 0.0070, 2900, None, 'skin', lambda P: np.clip(0.30 + 0.55 * np.clip((P[:, 1] - 0.62) / 0.2, 0, 1) - 0.25 * (np.abs(P[:, 0]) > 0.055) + 0.35 * np.clip((P[:, 2] - 0.06) / 0.05, 0, 1) * (P[:, 1] < 0.62), 0, 1)), M, soft=True)
+    room.add('tenementplume', S.mould(f, 0.0064, 3000, None, 'skin', lambda P: np.clip(0.30 + 0.55 * np.clip((P[:, 1] - 0.62) / 0.2, 0, 1) - 0.25 * (np.abs(P[:, 0]) > 0.055) + 0.35 * np.clip((P[:, 2] - 0.06) / 0.05, 0, 1) * (P[:, 1] < 0.62), 0, 1)), M, soft=True)
     room.add('soot', [tube(S.curve([(s * 0.022, 0.914, 0.128), (s * 0.020, 0.916, 0.070), (s * 0.012, 0.890, -0.010), (s * 0.006, 0.850, -0.060)], 3), 0.0062, 6) for s in (-1, 1)], M)
     room.add('tenementamber', loft([[(q * math.cos(a), 0.884 - 0.10 * t + 0.72 * q * math.sin(a), 0.196 + 0.190 * t) for a in (TAU * k / 9 for k in range(9))] for t, q in ((0.0, 0.0165), (0.25, 0.0120), (0.6, 0.0075), (0.80, 0.0050))]), M, tone=0.4)
     room.add('soot', loft([[(q * math.cos(a), 0.884 - 0.10 * t + 0.72 * q * math.sin(a), 0.196 + 0.190 * t) for a in (TAU * k / 9 for k in range(9))] for t, q in ((0.79, 0.0054), (0.90, 0.0040), (1.0, 0.0010))]), M)
@@ -587,9 +588,10 @@ def scanner():
     room.area(LAMP, spot(M, 0, top - 0.04, 0.27), spot(M, 0, 1.4, 0.10), 1.5, 0.05, 11 if DAY else 17)
     room.area(LAMP, spot(M, 0, 2.20, 0.95), spot(M, 0, 1.25, 0.20), 1.3, 0.25, 14 if DAY else 13)
     # The one page behind it all.
-    put('paper', loft([[(-0.2325, y, 0.036 + 0.004 * math.sin(4 * y)), (0.1475, y, 0.036 + 0.004 * math.sin(4 * y)), (0.1475, y, 0.030), (-0.2325, y, 0.030)] for y in np.linspace(1.215, 1.805, 6)]), lit_at=(0, 0, -0.45), tone=0.8, only=[(0, 0, -1)])
-    put('tenementred', geo(ball(0.0125, (-0.0425, 1.785, 0.043), 1, (1, 1, 0.7))), lit_at=(0, 0, -0.45))
-    room.spot('slip', frame(M, -0.0425, 1.505, 0.0412))
+    put('paper', loft([[(-0.282, y, 0.036 + 0.004 * math.sin(4 * y)), (0.197, y, 0.036 + 0.004 * math.sin(4 * y)), (0.197, y, 0.030), (-0.282, y, 0.030)] for y in np.linspace(1.135, 1.862, 7)]), lit_at=(0, 0, -0.45), tone=0.8, only=[(0, 0, -1)])
+    put('tenementred', geo(ball(0.0135, (-0.0425, 1.838, 0.043), 1, (1, 1, 0.7))), lit_at=(0, 0, -0.45))
+    room.spot('slip', frame(M, -0.0425, 1.495, 0.0412))
+    room.spot('ghost', frame(M, 0, 1.42, 0.0228))                 # on the board, what the engine kept the light from
     # The engine.
     room.pivot('engine', spot(M, 0, T, 0.25))
     e = put_in(M, to='engine', lit_at=(0, 0.05, -0.62))           # lit as if it stood before its case: in it, half of it would be black
@@ -599,11 +601,11 @@ def scanner():
     e('tenementbrass', join(*[block(-0.292, 0.207, y - 0.003, y + 0.003, 0.095, 0.0975, bevel=0) for y in (1.352, 1.862)], *[block(x - 0.003, x + 0.003, 1.352, 1.862, 0.095, 0.0975, bevel=0) for x in (-0.289, 0.204)]))
     for k in range(6):
         x, y = -0.206 + 0.1635 * (k % 3), 1.745 - 0.232 * (k // 3)
-        e('tenementbrass', geo(turn(lathe([(0.070, 0.0), (0.072, 0.012), (0.064, 0.018), (0.058, 0.006)], 32), 'x', 90)), shift(x, y, 0.095))
-        e('tenementenamel', geo(turn(lathe([(0, 0.006), (0.060, 0.006)], 32), 'x', 90)), shift(x, y, 0.095))
+        e('tenementbrass', geo(turn(lathe([(0.070, 0.0), (0.072, 0.012), (0.064, 0.018), (0.058, 0.006)], 26), 'x', 90)), shift(x, y, 0.095))
+        e('tenementenamel', geo(turn(lathe([(0, 0.006), (0.060, 0.006)], 26), 'x', 90)), shift(x, y, 0.095))
         e('soot', prism([(-0.0035, -0.012), (0.0035, -0.012), (0.0008, 0.046), (-0.0008, 0.046)], 0.0085, 0.0105, 'z', 0), shift(x, y - 0.008, 0.095) @ rot('z', (-62, 18, 48, -35, 70, -8)[k]))
         room.spot('dial%d' % k, frame(M, x, y - 0.092, 0.0965))
-    e('tenementbrass', [geo(turn(lathe([(0.009, 0), (0.008, 0.004), (0, 0.0055)], 8), 'x', 90)).xf(shift(x, y, 0.095)) for x in (-0.272, 0.187) for y in (1.842, 1.372, 1.330, 1.000)])
+    e('tenementbrass', [geo(turn(lathe([(0.009, 0), (0.007, 0.005), (0, 0.005)], 6), 'x', 90)).xf(shift(x, y, 0.095)) for x in (-0.272, 0.187) for y in (1.842, 1.372, 1.330, 1.000)])
     e('ironworn', [prism([(-0.075, 0.0), (0.075, 0.0), (0.022, 0.185), (0.022, 0.215), (-0.022, 0.215), (-0.022, 0.185)], 0.368, 0.382, 'z', 0.002)], shift(0.480, T + 0.046, 0))      # what the great wheel turns in
     # The drum its long strip of findings comes off, between two cast cheeks.
     for z in (0.135, 0.395):
@@ -617,7 +619,7 @@ def scanner():
     e('domus-copper', lathe([(0.135, 0.0), (0.135, 0.05), (0.128, 0.06), (0.128, 0.40), (0.126, 0.430), (0.118, 0.462), (0.104, 0.490), (0.084, 0.513), (0.060, 0.532), (0.044, 0.545), (0.039, 0.560), (0.040, 0.600), (0.050, 0.618), (0.052, 0.630), (0.048, 0.640), (0, 0.640)], 36), P)
     e('tenementbrass', [geo(ring(0.1300, 0.0065, 34, 5)).xf(shift(0, y, 0)) for y in (0.10, 0.24, 0.38)], P)
     e('tenementbrass', [geo(ball(0.0062, (0.130 * math.cos(a), y, 0.130 * math.sin(a)), 0)) for y in (0.075, 0.405) for a in (TAU * k / 18 for k in range(18)) if math.sin(a) > -0.3], P)
-    e('tenementbrass', [geo(turn(lathe([(0.052, 0.0), (0.056, 0.012), (0.048, 0.020), (0.044, 0.012)], 28), 'x', 90)).xf(shift(0, 0.31, 0.122)), tube(S.curve([(0.0, 0.62, 0.0), (0.02, 0.68, 0.0), (0.06, 0.72, -0.01), (0.13, 0.735, -0.04), (0.19, 0.715, -0.09), (0.215, 0.70, -0.15)], 3), 0.020, 12), *[geo(ring(0.025, 0.006, 14, 5)).xf(shift(*q) @ rot('z', w_)) for q, w_ in (((0.0, 0.640, 0), 0), ((0.215, 0.70, -0.148), 0))]], P)
+    e('tenementbrass', [geo(turn(lathe([(0.052, 0.0), (0.056, 0.012), (0.048, 0.020), (0.044, 0.012)], 28), 'x', 90)).xf(shift(0, 0.31, 0.122)), tube(S.curve([(0.0, 0.62, 0.0), (0.02, 0.68, 0.0), (0.06, 0.72, -0.01), (0.13, 0.735, -0.04), (0.19, 0.715, -0.09), (0.215, 0.70, -0.15)], 2), 0.020, 11), *[geo(ring(0.025, 0.006, 14, 5)).xf(shift(*q) @ rot('z', w_)) for q, w_ in (((0.0, 0.640, 0), 0), ((0.215, 0.70, -0.148), 0))]], P)
     e('tenementenamel', geo(turn(lathe([(0, 0.0125), (0.045, 0.0125)], 24), 'x', 90)).xf(shift(0, 0.31, 0.122)), P)
     e('tenementred', prism([(-0.004, -0.010), (0.004, -0.010), (0.0, 0.036)], 0.0135, 0.0165, 'z', 0), P @ shift(0, 0.31, 0.122) @ rot('z', -58))
     # Four hoppers, one for each language it could read, and the pipe under them.
@@ -650,7 +652,7 @@ def rolls():
         put(DARK, block(-W, W, 0.0, 0.07, 0, D - 0.03, bevel=0))
         put(WOOD, block(-W, W, 0.07, 0.62, 0, D, bevel=0.003), grain='x', dice=0.3)
         panelled(put, -W, W, 0.10, 0.60, D, 2, WOOD, 'tenementgreen', True)
-        put(WOOD, block(-W, W, 0.62, T, 0, 0.012, bevel=0), dice=0.18, only=[(-1, 0, 0)])
+        put(DARK, block(-W, W, 0.62, T, 0, 0.010, bevel=0), only=[(-1, 0, 0)])
         cols, rows_ = 4, 6
         cw, rh = 2 * W / cols, (T - 0.62) / rows_
         put(WOOD, [block(-W + cw * k - 0.009, -W + cw * k + 0.009, 0.62, T, 0.012, D - 0.012, bevel=0) for k in range(1, cols)] + [block(s * W - 0.016, s * W + 0.016, 0.62, T, 0, D, bevel=0.004) for s in (-1, 1)], grain='y', dice=0.35)
@@ -659,6 +661,9 @@ def rolls():
         put('gilt', tube([(-W - 0.012, T + 0.014, D + 0.012), (W + 0.012, T + 0.014, D + 0.012)], 0.005, 6))
         for i in range(cols):
             for j in range(rows_):
+                # Each hole is lined by itself: boards that ran on behind the shelves would take their light from corners no lamp reaches.
+                a, b, c, d = -W + cw * i + 0.012, -W + cw * (i + 1) - 0.012, 0.62 + rh * j + 0.013, 0.62 + rh * (j + 1) - 0.013
+                put(PEAR if DAY else WOOD, [block(a, b, c, d, 0.010, 0.013, bevel=0), block(a - 0.002, a, c, d, 0.016, D - 0.018, bevel=0), block(b, b + 0.002, c, d, 0.016, D - 0.018, bevel=0)], grain='y', tone=upright(i * 7 + j), only=[(-1, 0, 0), (0, 0, -1), (0, 0, 1)])
                 x, y = -W + cw * (i + 0.5), 0.63 + rh * j
                 lift = (-0.10, 0.0, 0)
                 if DAY:
@@ -677,10 +682,10 @@ def rolls():
                     u = -cw / 2 + 0.022
                     while u < cw / 2 - 0.055:
                         th, h = 0.028 + 0.022 * q.random(), 0.17 + 0.075 * q.random()
-                        if q.random() < 0.74:
-                            mat = q.choice(('leather', 'tenementgreen', 'tenementred', 'cloth', 'leather'))
+                        if q.random() < 0.71:
+                            mat = q.choice(('tenementmahogany', 'tenementgreen', 'leather', 'tenementmahogany', 'tenementebony', 'tenementpear'))
                             put(mat, geo(loft([[(t * th / 2, y_, 0.016 * math.sqrt(max(0.0, 1 - t * t)))for t in (-1, -0.42, 0.42, 1)] + [(th / 2, y_, -0.16), (-th / 2, y_, -0.16)] for y_ in (0.0, h)])), shift(x + u + th / 2, y + 0.010, D - 0.060) @ rot('z', 3 * (q.random() - 0.5)), tone=q.random(), lit_at=lift)
-                            if q.random() < 0.6:
+                            if q.random() < 0.8:
                                 put('gilt', block(-th / 2, th / 2, h * 0.74, h * 0.74 + 0.007, 0.0, 0.0172, bevel=0), shift(x + u + th / 2, y + 0.010, D - 0.060), only=[(-1, 0, 0)], lit_at=lift)
                         u += th + 0.003
         room.area(LAMP, spot(M, 0, 2.95, 0.95), spot(M, 0, 1.35, 0.15), 0.9, 0.15, 7 if DAY else 11)
@@ -704,7 +709,7 @@ def evergreen():
     room.add('oakdark', tube([(0, 0.40, 0), (0.008, 0.80, 0.004), (0, 1.9, 0)], [0.036, 0.030, 0.008], 9), M)
     room.add('tenementfir', lathe([(0.0, 0.76), (0.11, 0.74), (0.09, 1.00), (0.06, 1.40), (0.02, 1.75), (0, 1.85)], 9), M, tone=0.02)      # what is dark between its boughs
     foot, head = 0.62, 2.16
-    n = 800 if DAY else 480
+    n = 800 if DAY else 400
     card = lambda w, h: tkit.Geo(np.array([(-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, h, 0), (-w / 2, h, 0)], dtype=float), np.array([0, 1, 2, 3], dtype=np.int64), np.array([4], dtype=np.int64))
     for k in range(n):
         t = 1 - math.sqrt(1 - (k + 0.5) / n * 0.985)
@@ -722,13 +727,17 @@ def evergreen():
     for k in range(coat):                                        # an inner coat that looks outward, so that nothing of the stem shows between the boughs
         t = (k + 0.5) / coat
         P = M @ place(0, foot + 0.02 + (head - foot - 0.22) * t, 0, 137.5 * k) @ shift(0, 0, 0.030 + 0.20 * (1 - t)) @ rot('x', -18) @ rot('z', 180 + 40 * (q.random() - 0.5)) @ shift(0, -0.10, 0)
-        room.add('back', card(0.20 - 0.07 * t, 0.24 - 0.08 * t), P, tone=0.02 + 0.16 * q.random(), face=True, soft=True, lit_at=(P[0, 2] * 0.35, 0.05, P[2, 2] * 0.35))
+        room.add('back', card(0.20 - 0.07 * t, 0.24 - 0.08 * t), P, tone=0.20 + 0.22 * q.random(), face=True, soft=True, lit_at=(P[0, 2] * 0.35, 0.05, P[2, 2] * 0.35))
     for k in range(26):                                         # its leader, close set and turned up
         t = k / 25
         P = M @ place(0, head - 0.30 + 0.24 * t, 0, 137.5 * k) @ shift(0, 0, 0.004) @ rot('x', 62 - 50 * t)
         for back in (0, 1):
             room.add('back', card(0.075, 0.135 - 0.02 * t), P @ (rot('y', 180) if back else np.eye(4)), tone=0.62 + 0.3 * q.random(), face=True, soft=True, lit_at=(P[0, 1] * 0.2, 0.05, P[2, 1] * 0.2))
     if DAY:
+        for k in range(34):                                     # and what else a midwinter tree has by daylight: berries
+            t = (k + 0.5) / 36
+            a, r = 2.39996 * k + 1.1, 0.445 * (1 - t) ** 0.92 + 0.008
+            room.add('tenementred', geo(ball(0.0125, (0, 0, 0), 1)), M @ shift(r * math.cos(a), foot + 0.02 + (head - foot) * t, r * math.sin(a)), lit_at=(-0.10, 0.03, 0))
         for k in range(9):                                      # its cones
             t = 0.12 + 0.78 * k / 9
             a, r = 2.39996 * k * 3 + 0.6, 0.44 * (1 - t) ** 0.92

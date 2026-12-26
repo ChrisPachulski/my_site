@@ -83,6 +83,7 @@ Writing on a thing: `paper()` for what is said once; for what changes, `rig.redr
 **Behind a shop's arch.** What the east tenement met that the domus had not. The shops either side have rooms of their own (`../polish/insides.py`), drawn 2.65 m deep; a room's rectangle that reaches one takes it out of the street's view, so between two of them a room is as wide as is left (4.2 m there) and goes back instead.
 The shop that had the arch is left out by its own district (`shop_counter()` in `polish/south/houses.py`): with the floor at 0.14 its counter's foot is under the room, and `hollow.py` stops at it. So do a drift of earth at the jamb and a sign's bracket over the keystone. In a narrow room the leaves stand open slantwise to the side walls: `wide: [122, 122]`, and a `from`/`to` solid each.
 Only the paints in `pack.py` FINE keep a place of their own on a piece (a sheet's lines, a spray's needles). A new paint is not in it: the tenement draws both as kinds `card` and `back`, whose branches it sets before those of `pictures.js`.
+`lit_at` moves the piece for the bake, so it shades what it is moved before: the back of a case lit from 0.4 m out left every roll in it black. A board that runs on behind shelves takes its light from corners no lamp reaches: line each hole by itself.
 A picture that turns over is lit on one side only: turn it half way, change what is on it, and bring it back. What is said once goes on one sheet (`tenement.js posted()`): eighteen texts were eighteen draw calls, and the check allows 40.
 
 ## The budget
