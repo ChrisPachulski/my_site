@@ -11,7 +11,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { INTERIORS } from '../src/world/village/interiors/plan.js';
+import { INTERIORS, toDoor } from '../src/world/village/interiors/plan.js';
 
 const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
@@ -246,14 +246,15 @@ try {
       await page.evaluate(PUT, s);
       // Until its door stands as it will stand there: open, or, for a stand it does not open for, shut or not asked for. Some never settle (a room that throws, a district that did not come): then this says so and goes on.
       if (!args.includes('--before')) {
-        const settled = await page.waitForFunction(({ which, near, opens }) => { const i = window.__village.probe().interiors?.[which]; return !i ? 'none' : i.state === 'open' || (i.state === 'far' && i.far >= near) || (i.state === 'shut' && i.far >= opens) ? i.state : null; }, { which: id, near: room.near, opens: room.door.open }, { timeout: PATIENCE }).then((h) => h.jsonValue(), () => null);
+        const off = toDoor(room, ...s.at);                             // the page's own answer is the last stand's until its next frame
+        const settled = await page.waitForFunction(({ which, near, opens, off }) => { const i = window.__village.probe().interiors?.[which]; return !i ? 'none' : i.state === 'open' || (i.state === 'far' && off >= near) || (i.state === 'shut' && off >= opens) ? i.state : null; }, { which: id, near: room.near, opens: room.door.open, off }, { timeout: PATIENCE }).then((h) => h.jsonValue(), () => null);
         const it = await page.evaluate((which) => window.__village.probe().interiors?.[which], id);
         if (settled === null) {
           bad += 1;
-          console.log('gave up on ' + name + ' (' + mode + ') after ' + PATIENCE / 1000 + ' s: ' + (it.far === null ? 'the walk has not begun' : it.far.toFixed(1) + ' m from the door of ' + id + ', which is asked for within ' + room.near + ' m and opens at ' + room.door.open + ' m, it is still "' + it.state + '"') + (errors.length ? '; ' + errors.at(-1).slice(0, 300) : ''));
+          console.log('gave up on ' + name + ' (' + mode + ') after ' + PATIENCE / 1000 + ' s: ' + (it.far === null ? 'the walk has not begun' : off.toFixed(1) + ' m from the door of ' + id + ', which is asked for within ' + room.near + ' m and opens at ' + room.door.open + ' m, it is still "' + it.state + '"') + (errors.length ? '; ' + errors.at(-1).slice(0, 300) : ''));
           continue;
         }
-        if (settled === 'shut') console.log(name + ' (' + mode + '): the door is shut, being ' + it.far.toFixed(1) + ' m off, and opens at ' + room.door.open + ' m');
+        if (settled === 'shut') console.log(name + ' (' + mode + '): the door is shut, being ' + off.toFixed(1) + ' m off, and opens at ' + room.door.open + ' m');
       }
       for (const w of flag('work')?.split(',') ?? s.work ?? []) await page.evaluate((k) => window.__world.inspect().annex.village.indoors.press(k), w);
       await page.waitForTimeout(Number(flag('wait')) || (s.wait ?? 2200));
