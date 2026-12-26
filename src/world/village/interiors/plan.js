@@ -355,6 +355,59 @@ export const INTERIORS = [
       { id: 'bakery-hatch', at: [27.3, 72.4], half: [0.2, 0.55], y: [0.95, 2.0], reach: 4.5, off: 1.5, sign: { top: 2.66 }, verb: 'open', work: { day: 'Open the hatch to the street: nobody else may', night: 'Open the hatch to the street: nobody else may' }, post: 'improve-while-i-sleep' },
     ],
   },
+  {
+    // The south gate's two towers, one shell mirrored: their doors face each other across the passage. This is the east one. A lamp in the middle, and on the wall behind it the town.
+    id: 'watch', name: 'The watch', project: null, near: 12, district: 'south', floor: 0.14,
+    door: { front: 2.6, inner: 3.1, mid: 151.07, w: 1.4, h: 2.3, spring: 2.3, square: true, out: [-1, 0], open: 6 },
+    room: { x: [3.12, 8.4], z: [149.35, 154.65], top: 5.7 },
+    box: { x: [2.6, 9.8], z: [148, 156] },
+    windows: [],
+    way: [[0, 145.5], [0.2, 151.4]],                                    // in under the arch, and then turned to the door: it is not in the middle of the room, and who makes for that comes on its jamb
+    solids: [
+      { id: 'leaf-north', at: [3.22, 149.99], half: [0.13, 0.38] },
+      { id: 'leaf-south', at: [3.22, 152.15], half: [0.13, 0.38] },
+      { id: 'lamp', at: [5.75, 152.0], r: 0.4 },
+      { id: 'map', at: [8.28, 152.0], half: [0.12, 1.42] },
+      { id: 'slates', at: [5.95, 149.62], half: [1.05, 0.29] },
+      { id: 'sleeper', at: [5.2, 154.32], half: [0.44, 0.34] },
+      { id: 'keys', at: [7.5, 154.55], half: [0.56, 0.1] },
+      { id: 'log', at: [3.55, 153.9], half: [0.3, 0.32] },
+      { id: 'brazier', at: [7.95, 149.8], r: 0.34 },
+    ],
+    things: [
+      { id: 'watch-lamp', at: [5.75, 152.0], half: [0.32, 0.32], y: [0.9, 2.0], reach: 5, off: 1.6, sign: { top: 2.25 }, verb: 'open', work: { day: 'Open a shutter toward the next machine', night: 'Open a shutter toward the next machine' } },
+      // the slates' stands 0.27 m out from their desk: the gate house's box (above) reaches 0.75 m into this tower, and nothing is asked through a building's box
+      { id: 'watch-sleeper', at: [5.2, 154.32], half: [0.4, 0.32], y: [0.2, 2.0], reach: 5, off: 1.5, sign: { top: 2.3 }, verb: 'knock', work: { day: 'Knock: starforge is asleep', night: 'Knock: starforge is asleep' } },
+      { id: 'watch-slates', at: [5.95, 149.9], half: [0.95, 0.28], y: [0.85, 1.9], reach: 5, off: 1.5, sign: { top: 2.1 }, verb: 'send', work: { day: 'Send a line to the other machine', night: 'Send a line to the other machine' } },
+      { id: 'watch-keys', at: [7.5, 154.58], half: [0.52, 0.1], y: [0.95, 2.1], reach: 5, off: 1.5, sign: { top: 2.3 }, verb: 'compare', work: { day: 'Two names: lay one key on the other', night: 'Two names: lay one key on the other' } },
+      { id: 'watch-log', at: [3.58, 153.9], half: [0.28, 0.3], y: [0.8, 1.35], reach: 4.5, off: 1.2, sign: { top: 1.6 }, verb: 'open', work: { day: 'Open the watch\'s log', night: 'Open the watch\'s log' }, post: 'my-computers-talk-behind-my-back' },
+    ],
+  },
+  {
+    // The west one: a desk with a letter on it, half of which lies under a weight.
+    id: 'customs', name: 'The customs desk', project: 'emerald-exchange', near: 12, district: 'south', floor: 0.14,
+    door: { front: -2.6, inner: -3.1, mid: 151.07, w: 1.4, h: 2.3, spring: 2.3, square: true, out: [1, 0], open: 6 },
+    room: { x: [-8.4, -3.12], z: [149.35, 154.65], top: 5.7 },
+    box: { x: [-9.8, -2.6], z: [148, 156] },
+    windows: [],
+    way: [[0, 145.5], [-0.2, 151.4]],
+    solids: [
+      { id: 'leaf-north', at: [-3.22, 149.99], half: [0.13, 0.38] },
+      { id: 'leaf-south', at: [-3.22, 152.15], half: [0.13, 0.38] },
+      { id: 'desk', at: [-5.9, 152.0], half: [0.44, 0.97] },
+      { id: 'clerk', at: [-6.8, 152.0], r: 0.27 },
+      { id: 'pegs', at: [-8.32, 152.0], half: [0.1, 1.15] },
+      { id: 'crates', at: [-5.6, 154.35], half: [0.97, 0.3] },
+      { id: 'builds', at: [-5.9, 149.62], half: [1.12, 0.28] },
+    ],
+    things: [
+      { id: 'customs-stamp', at: [-5.8, 152.65], half: [0.25, 0.25], y: [0.85, 1.6], reach: 4.5, off: 1.4, sign: { top: 1.8 }, verb: 'stamp', work: { day: 'Stamp it: is it through?', night: 'Stamp it: is it through?' } },
+      { id: 'customs-letter', at: [-5.8, 151.7], half: [0.3, 0.45], y: [0.8, 1.15], reach: 4.5, off: 1.4, sign: { top: 1.6 }, verb: 'lift', work: { day: 'Lift the weight: is that the whole letter?', night: 'Lift the weight: is that the whole letter?' }, post: 'half-a-rejection-is-a-month' },
+      { id: 'customs-pegs', at: [-8.33, 152.0], half: [0.08, 1.05], y: [0.9, 2.2], reach: 5, off: 1.5, sign: { top: 2.4 }, verb: 'count', work: { day: 'Count the days it took', night: 'Count the days it took' } },
+      { id: 'customs-crates', at: [-5.6, 154.35], half: [0.9, 0.26], y: [0.3, 1.2], reach: 5, off: 1.6, sign: { top: 1.05, side: 1.3 }, verb: 'split', work: { day: 'Take out what the letter objects to', night: 'Take out what the letter objects to' } },
+      { id: 'customs-builds', at: [-5.9, 149.62], half: [1.05, 0.25], y: [0.8, 2.0], reach: 5, off: 1.6, sign: { top: 2.2 }, verb: 'submit', work: { day: 'Hand in the next build', night: 'Hand in the next build' } },
+    ],
+  },
 ];
 
 // The ground of one: its floor and the way in, as one outline. It reaches LAP out of the front, over the town's own ground, so nobody is

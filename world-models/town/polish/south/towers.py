@@ -1,0 +1,71 @@
+# The doors of the gate's two towers, for interiors/hollow.py (rooms.py leaves): a guard-room's, two leaves of four oak boards each on two strap hinges, ledged and braced
+# behind. civic.py cuts the way they hang in and lays the stone round it (GUARD, guard_door()).
+#
+# Both pairs are made of one leaf: its boards and nails differ by a seed, so that neither pair is the other's copy.
+import math
+
+import numpy as np
+
+import civic
+import tkit
+from tkit import TAU, geo, lathe, place, shift, turn
+
+FACE, BOARD = -0.385, 0.045                                          # as interiors/hollow.py hangs its own
+
+
+def leaf(seed):
+    """One leaf as {material: [Geo]}: x from its jamb toward the middle, y over the sill's foot, z out of the wall."""
+    from interiors.hollow import bar, hoop, nail, plate
+    r = tkit.rng(('guard-leaf', seed))
+    wide, foot, head, back = civic.GUARD['w'] / 2 - 0.003, 0.05, civic.GUARD['head'] - civic.GUARD['foot'] - 0.012, FACE - BOARD + 0.004
+    out = {}
+
+    def add(mat, *geos):
+        out.setdefault('stone-' + mat, []).extend(geos)
+    share = np.array([0.8 + 0.45 * r.random() for _ in range(4)])
+    at = 0.008 + np.concatenate([[0], np.cumsum(share / share.sum())]) * (wide - 0.008)
+    for i in range(4):
+        z, low = FACE - 0.007 * r.random(), foot + 0.012 * r.random()
+        lean = 0.004 * (r.random() - 0.5)
+        add('timber', plate([(at[i] + 0.002, low), (at[i + 1] - 0.002, low + 0.006 * r.random()), (at[i + 1] - 0.002 + lean, head), (at[i] + 0.002 + lean, head)], z - BOARD, z, 0.006))
+        if i:                                                          # a tongue in each joint: no light comes through
+            q = [(at[i] + s * 0.018, y, back - 0.002) for s, y in ((-1, foot + 0.02), (1, foot + 0.02), (1, head - 0.01), (-1, head - 0.01))]
+            add('timber-dark', tkit.Geo(np.array(q + q), np.array([0, 1, 2, 3, 7, 6, 5, 4]), np.array([4, 4])))
+    straps = (0.48, 1.86)
+    for y in (*straps, 1.17):
+        add('timber-dark', bar(np.array([0.035, y]), np.array([wide - 0.03, y + 0.006]), 0.14, back - 0.046, back))
+    add('timber-dark', bar(np.array([0.09, straps[0] + 0.11]), np.array([wide - 0.12, straps[1] - 0.11]), 0.12, back - 0.042, back))
+    for y in straps:                                                   # a strap that tapers to a spear's point
+        add('iron', plate([(0.010, y - 0.036), (0.42, y - 0.022), (0.455, y - 0.044), (0.555, y), (0.455, y + 0.044), (0.42, y + 0.022), (0.010, y + 0.036)], FACE - 0.008, FACE + 0.012, 0.004, back=False))
+        add('iron', *[nail(x, y, FACE + 0.011, 0.015) for x in (0.06, 0.20, 0.34, 0.48)])
+        add('iron', geo(tkit.cylinder(0.017, 0.12, (0.004, y, -0.436), 6)))
+    add('iron', *[nail((at[i] + at[i + 1]) / 2 + 0.02 * (r.random() - 0.5), 1.17 + 0.03 * (-1) ** i, FACE - 0.004, 0.016) for i in range(4)])
+    px, py, hoop_ = wide - 0.13, 1.17, 0.058 + 0.006 * r.random()
+    add('bronze', geo(turn(lathe([(0.0, 0.034), (0.024, 0.030), (0.046, 0.013), (0.066, 0.010), (0.070, 0.0)][::-1], 14), 'x', 90)).xf(shift(px, py, FACE + 0.001)))
+    add('bronze', hoop([(px + hoop_ * math.sin(a), py - 0.052 + hoop_ * math.cos(a), FACE + 0.026 + 0.014 * math.cos(a)) for a in (TAU * k / 14 for k in range(14))], (px, py - 0.052, FACE + 0.026), 0.0078))
+    return out
+
+
+def pair(side):
+    """[(k, layer, material, Geo, M)] for the east tower's (1) or the west's (-1): k 0 for the leaf at the lower z."""
+    F = place(side * 2.6, civic.GUARD['foot'], 152.0 + civic.GUARD['mid'], -90 * side)
+    out = []
+    for hand in (-1, 1):                                               # which jamb it hangs from, in the front's own frame
+        L = np.diag([-float(hand), 1.0, 1.0, 1.0])
+        L[0, 3] = hand * civic.GUARD['w'] / 2
+        made = leaf((side, hand))
+        if hand < 0:                                                   # and one of them laps over the other where they meet
+            from interiors.hollow import plate
+            w = civic.GUARD['w'] / 2
+            made['stone-timber'].append(plate([(w - 0.028, 0.06), (w + 0.026, 0.06), (w + 0.026, 2.28), (w - 0.028, 2.28)], FACE - 0.006, FACE + 0.013, 0.005, back=False))
+        k = int((hand > 0) == (side > 0))
+        out += [(k, 'shell', mat, tkit.merge([g.xf(L) for g in geos]), F) for mat, geos in made.items()]
+    return out
+
+
+def watch_door():
+    return pair(1)
+
+
+def customs_door():
+    return pair(-1)

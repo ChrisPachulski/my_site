@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, bakeryfloor: 50, bakerywall: 51, bakeryvault: 52, bakerycrust: 53, bakerylava: 54, bakeryflour: 55, bakerysack: 56, bakerytile: 57, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67, gatehouseWall: 70, gatehouseFloor: 71, gatehouseVault: 72, gatehouseVista: 73, gatehouseLamp: 74, gatehousePane: 75, gatehouseShade: 76, gatehouseCloth: 77 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, bakeryfloor: 50, bakerywall: 51, bakeryvault: 52, bakerycrust: 53, bakerylava: 54, bakeryflour: 55, bakerysack: 56, bakerytile: 57, watchwall: 90, watchfloor: 91, watchvault: 92, watchview: 93, watchmap: 94, watchglass: 95, watchslate: 96, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67, gatehouseWall: 70, gatehouseFloor: 71, gatehouseVault: 72, gatehouseVista: 73, gatehouseLamp: 74, gatehousePane: 75, gatehouseShade: 76, gatehouseCloth: 77 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -143,4 +143,29 @@ export const PAINTS = {
   'bakery-skin': ['#a8693f', '#8a5a48', 0.60, 'plain'],
   'bakery-fur': ['#8d7355', '#7d6c66', 0.80, 'plain'],
   'bakery-salamander': ['#ff7a24', '#ff6a1c', 0.40, 'plain', { lit: 0.85 }],
+  // The gate's two towers (towers.js draws the shell of both): limewashed stone, a floor laid round the middle, a vault, the fields through the slit. The watch's own: the
+  // town's ground on its map, whatever glass has a light behind it, two woods, brass that is handled every day, a slate, wool, glazed clay, a bat.
+  'watch-wall': ['#d8cfbb', '#8580a0', 0.88, 'watchwall'],
+  'watch-floor': ['#a3967f', '#6f6878', 0.50, 'watchfloor'],
+  'watch-vault': ['#cdbb9d', '#746a88', 0.92, 'watchvault'],
+  'watch-view': ['#ffffff', '#ffffff', 1, 'watchview'],
+  'watch-map': ['#8f9a62', '#3f5a58', 0.62, 'watchmap'],
+  'watch-glass': ['#ffffff', '#ffffff', 0.07, 'watchglass'],
+  'watch-eye': ['#ffffff', '#ffffff', 0.07, 'watchglass', { lit: 0.5 }],
+  'watch-tile': ['#b9583a', '#83485a', 0.70, 'plain'],
+  'watch-house': ['#e6d8b8', '#b0a3b8', 0.62, 'plain'],
+  'watch-tree': ['#4c7a3e', '#2f6a58', 0.70, 'plain'],
+  'watch-brass': ['#c99b4a', '#cb9750', 0.30, 'polished', { metal: 0.85 }],
+  'watch-drum': ['#2e4a48', '#24424c', 0.34, 'plain'],
+  'watch-oak': ['#6d4627', '#51382c', 0.46, 'joinery'],
+  'watch-pear': ['#a2693a', '#805039', 0.40, 'joinery'],
+  'watch-ink': ['#22303a', '#1a2434', 0.55, 'plain'],
+  'watch-slate': ['#39434a', '#2c3440', 0.60, 'watchslate'],
+  'watch-baize': ['#2f5560', '#264a63', 0.96, 'weave'],
+  'watch-blue': ['#2c5f8c', '#2c4f98', 0.48, 'plain'],
+  'watch-red': ['#b0301f', '#a82c2c', 0.36, 'plain'],
+  'watch-cap': ['#3f6f94', '#4257a8', 0.95, 'weave'],
+  'watch-jar': ['#2f6a78', '#2a5a80', 0.16, 'plain'],
+  'watch-fur': ['#6a574b', '#5d4e4b', 0.85, 'plain'],
+  'watch-wing': ['#4a3636', '#413238', 0.60, 'plain'],
 };

@@ -68,4 +68,16 @@ ROOMS = {
         'door': {'faces': 'west', 'front': 26.6, 'inner': 27.1, 'mid': 76.7333, 'w': 3.0, 'spring': 2.15},
         'windows': [],
     },
+    'watch': {
+        'district': 'south',
+        'room': (3.12, 8.4, 149.35, 154.65), 'top': 5.7, 'floor': 0.14,
+        'door': {'faces': 'west', 'front': 2.6, 'inner': 3.1, 'mid': 151.07, 'w': 1.4, 'spring': 2.3, 'square': True, 'leaves': 'polish.south.towers:watch_door'},
+        'windows': [],
+    },
+    'customs': {
+        'district': 'south',
+        'room': (-8.4, -3.12, 149.35, 154.65), 'top': 5.7, 'floor': 0.14,
+        'door': {'faces': 'east', 'front': -2.6, 'inner': -3.1, 'mid': 151.07, 'w': 1.4, 'spring': 2.3, 'square': True, 'leaves': 'polish.south.towers:customs_door'},
+        'windows': [],
+    },
 }

@@ -61,6 +61,7 @@ export const south = {
     { at: [0, 115.55], half: [2.2, 35.95], y: 0.03 },
     ...[-1, 1].map((s) => ({ at: [3.25 * s, 115.55], half: [1.05, 35.95], y: 0.14 })),
     { at: GARDEN.at, half: [9.5, 9], y: 0.02 },
+    ...[-1, 1].map((s) => ({ at: [2.4 * s, 151.08], half: [0.21, 0.78], y: 0.14 })),      // the step before each of the gate's towers
   ],
   ways: [],
   via: [[0, 93], [0, 98], [3.4, 128], [7.4, 128], [0, 148], [0, 151], ...[-8.95, 8.95].flatMap((x) => [-2, 2].map((z) => inGarden(x, z))), ...[-2, 2].flatMap((z) => [-2.45, 2.45].map((x) => inGarden(x, z))), inGarden(-2.45, 0), inGarden(2.45, 0), inGarden(7, 0)],

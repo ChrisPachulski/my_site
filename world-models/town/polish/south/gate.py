@@ -473,13 +473,6 @@ def gate():
     library.take_out(m, 'shell', STONE, lambda lo, hi: hi[2] < -1.7 and lo[1] > 3.4 and hi[1] < 7.0 and hi[0] < 2.96 and lo[0] > -2.96)
     for mat in ('stone-dark', STONE):                                    # the first coat's arrow loops stood behind the banners
         library.take_out(m, 'shell', mat, lambda lo, hi: hi[2] < -3.7 and lo[1] > 5.3 and hi[1] < 11.0 and hi[0] - lo[0] < 0.7 and 5.8 < abs(lo[0] + hi[0]) / 2 < 6.6)
-    for key in [k for k in m.parts if k[0] == 'shell']:                  # the guard-room doors under the towers: one made, both laid
-        library.take_out(m, *key, lambda lo, hi: hi[1] < 2.75 and 2.2 < abs(lo[0] + hi[0]) / 2 < 3.1 and hi[0] - lo[0] < 0.9 and -1.4 < (lo[2] + hi[2]) / 2 < -1.0 and hi[2] - lo[2] < 1.9)
-    one = tkit.Model('guard-door')
-    parts.door(one, np.eye(4), 0, 1.2, 2.3, thick=0.1, studs=False)
-    for (_, mat), geos in one.parts.items():
-        SHAPES['guard-' + mat] = functools.partial(lambda gs: merge(gs), geos)
-        p.set('guard-' + mat, mat, [place(s * 2.6, 0, -1.2, -90 * s) for s in (-1, 1, 1)])
     for key in (('night', 'stone-iron'), ('night', 'lit-fire')):
         m.parts.pop(key, None)
     for s in (-1, 1):                                                   # a fire on each tower, in an iron bowl on three legs
