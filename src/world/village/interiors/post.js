@@ -173,8 +173,8 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     g.clearRect(0, 0, W, H); const k = W / (PITCH * 4 + 0.44); g.textAlign = 'center';
     for (let i = 0; i < 5; i += 1) {
       const x = (0.22 + PITCH * i) * k; const wide = 0.41 * k; const dark = state.dark === i;
-      g.fillStyle = dark ? '#6f6454' : INKED; fit(g, 'BAY ' + ROMAN[i], H * 0.36, wide, STRONG); g.fillText('BAY ' + ROMAN[i], x, H * 0.42);
-      const line = dark ? 'last seen ' + state.seen : how(i) === 'blocked' ? 'needs you' : how(i); g.fillStyle = dark ? '#5a5042' : how(i) === 'blocked' ? RED : '#5a4030'; fit(g, line, H * 0.36, wide, SLANT); g.fillText(line, x, H * 0.84);
+      g.fillStyle = dark ? '#4c4336' : INKED; fit(g, 'BAY ' + ROMAN[i], H * 0.36, wide, STRONG); g.fillText('BAY ' + ROMAN[i], x, H * 0.42);
+      const line = dark ? 'last seen ' + state.seen : how(i) === 'blocked' ? 'needs you' : how(i); g.fillStyle = dark ? '#4c4336' : how(i) === 'blocked' ? RED : '#5a4030'; fit(g, line, H * 0.36, wide, SLANT); g.fillText(line, x, H * 0.84);
     }
   });
   slate('rack', 1.26, 0.096, 900, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = GOLD; const t = 'A ROW TO A BAY, EIGHT BERTHS TO A ROW'; fit(g, t, H * 0.52, W * 0.92, STRONG); g.fillText(t, W / 2, H * 0.68); });
