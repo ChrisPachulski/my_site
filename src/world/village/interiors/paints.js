@@ -145,8 +145,8 @@ export const PAINTS = {
   'bakery-salamander': ['#ff7a24', '#ff6a1c', 0.40, 'plain', { lit: 0.85 }],
   // The stair hall of the west tenement (bellhall.js draws its kinds): painted walls, a floor of tesserae with rings going out from four doors, doors all alike, and
   // what has a session's own colour: a bell's band, a rope's wool, a name's enamel.
-  bellhallwall: ['#d8a648', '#3b2a52', 0.74, 'bellhallwall'],
-  bellhallfloor: ['#d9cdb6', '#8f86a4', 0.36, 'bellhallfloor'],
+  bellhallwall: ['#c8923f', '#3b2a52', 0.74, 'bellhallwall'],
+  bellhallfloor: ['#cfc1a6', '#8f86a4', 0.36, 'bellhallfloor'],
   bellhalldoor: ['#46606e', '#2f3f66', 0.40, 'bellhallpaint'],
   bellhallblack: ['#262322', '#1d1a26', 0.36, 'bellhallpaint'],
   bellhallvoice: ['#ffffff', '#ffffff', 0.18, 'bellhallvoice'],
@@ -158,6 +158,5 @@ export const PAINTS = {
   bellhallbrass: ['#cda254', '#cc9a52', 0.30, 'polished', { metal: 0.82 }],
   bellhallenamel: ['#efe6d0', '#dccdb4', 0.22, 'plain'],
   bellhallfur: ['#b06a34', '#6a6480', 0.86, 'bellhallfur'],
-  bellhallfelt: ['#5a4a3a', '#443c58', 0.96, 'weave'],
-  bellhallamber: ['#e8a040', '#ffae50', 0.10, 'glass', { lit: 1.0 }],
+  bellhallfelt: ['#5a4a3a', '#443c58', 0.96, 'plain'],
 };

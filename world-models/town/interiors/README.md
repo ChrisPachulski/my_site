@@ -1,6 +1,6 @@
 # The insides
 
-A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, and the gate house at the south gate; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
+A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, the gate house at the south gate, and the west tenement on the street; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
 What an inside costs a visitor who never goes near its door is nothing: its code and its one file are asked for when they come within 14 m of it.
 
 ## How it goes together
@@ -110,3 +110,14 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 - **An edge drawn by a noise** (where plaster has come down) is as wide on the screen as `fwidth` says, not as a number does: a fixed width is a pale halo where the noise is slow.
 - **Shade under furniture** is finer than the light map keeps: the floor's own surface darkens at the desk's legs and under the bench, whose places are written there by hand. Move either in `gatehouse.py` and move it there too.
 - **Figures** are in `gatehousefolk.py` (a boar, a clockwork beetle, a hound, a helmet with its cloak), each a function that gives (paint, shape) pairs about its own middle.
+
+## What the west tenement added
+
+- **One of each, laid four times.** A door, a bell, a rope, a hatch, a name's plate, a hat, a boot and one brass pin are in `bellhall`'s file once. `bellhall.js flock()` lays them (four doors, eight names, a hundred and four pins), a draw each, and moves a copy by working its corners out again, only while it moves. The file holds 50,000 triangles and the view 107,000, of the 120,000 the check allows: count both.
+  Its light is the one place's it was baked at; `light()` turns a copy up or down. Give the bake the other three as `room.shade()`.
+- **A palette in one paint.** What has its door's colour is one paint (`bellhallvoice`) whose tone says which of eleven colours and at whose door, so a name can change hands without a paint each. The site writes the tone, since a byte in the file is too coarse for it.
+- **Four lights that are not baked.** A ring lights the wall, the floor and the doors round it in its own colour: `rung()`, in the kinds that are this room's own, from `uCards` (how strongly) and `uHot` (which colour, eleven to the place). The one lamp of `look.js` (`uExtra`) follows the loudest for everything else.
+- **Something said by light** is worked out twice from one table (`VOICES`): in the code for the bell's swing, in the shader for the slate and the rings, so the three agree.
+- **A piece that `lit_at` moves throws its shade where it is moved to.** The boots, lit a quarter of a metre out, left a black round on the floor there. A few centimetres, or nothing.
+- **A board behind other things** goes black at the corners they cover, and the black runs out from under them: light it a centimetre proud of what is let into it.
+- **A leaf that turns** goes from one curve to another (`curl()`): turned stiffly about the spine it went through the page it was to lie on.
