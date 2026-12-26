@@ -1,7 +1,7 @@
 // What an inside's pieces are painted with (world-models/town/interiors/paints.py has the same names in the same order: a piece carries its
 // paint's number). [colour by day, after hours, roughness, KIND, more]. metal: 0 to 1, how much of its light is its reflection. lit: a strength
 // it gives off itself, on the scale of what falls on it. No three: node reads it.
-export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, bakeryfloor: 50, bakerywall: 51, bakeryvault: 52, bakerycrust: 53, bakerylava: 54, bakeryflour: 55, bakerysack: 56, bakerytile: 57, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67, gatehouseWall: 70, gatehouseFloor: 71, gatehouseVault: 72, gatehouseVista: 73, gatehouseLamp: 74, gatehousePane: 75, gatehouseShade: 76, gatehouseCloth: 77 };
+export const KIND = { plain: 0, brick: 1, plaster: 2, flag: 3, stone: 4, wood: 5, forged: 6, polished: 7, clay: 8, coal: 9, weave: 10, ember: 11, hot: 12, flame: 13, glass: 14, water: 15, scale: 16, boards: 17, skin: 18, mosaic: 19, fresco: 20, card: 21, back: 22, glaze: 23, gem: 24, gilt: 25, veined: 26, sectile: 27, starred: 28, cubes: 29, joinery: 30, carved: 31, domusGarden: 32, domusFloor: 33, domusRug: 34, domusDay: 35, domusSky: 36, domusJar: 37, libraryfloor: 40, librarystack: 41, librarylid: 42, libraryroll: 43, librarybook: 44, librarygiallo: 45, librarywall: 46, bakeryfloor: 50, bakerywall: 51, bakeryvault: 52, bakerycrust: 53, bakerylava: 54, bakeryflour: 55, bakerysack: 56, bakerytile: 57, tenementwall: 60, tenementfloor: 61, tenementsky: 62, tenementfir: 63, tenementwood: 64, tenementplume: 65, tenementpaint: 66, tenementcrumple: 67, gatehouseWall: 70, gatehouseFloor: 71, gatehouseVault: 72, gatehouseVista: 73, gatehouseLamp: 74, gatehousePane: 75, gatehouseShade: 76, gatehouseCloth: 77, odeonwall: 110, odeonfloor: 111, odeonceiling: 112, odeonvelvet: 113, odeonrug: 114, odeongloss: 115, odeonfur: 116, odeonmask: 117 };
 export const PAINTS = {
   brick: ['#9c5638', '#7d4a44', 0.88, 'brick'],
   plaster: ['#d3b98e', '#8d7a86', 0.9, 'plaster'],
@@ -143,4 +143,17 @@ export const PAINTS = {
   'bakery-skin': ['#a8693f', '#8a5a48', 0.60, 'plain'],
   'bakery-fur': ['#8d7355', '#7d6c66', 0.80, 'plain'],
   'bakery-salamander': ['#ff7a24', '#ff6a1c', 0.40, 'plain', { lit: 0.85 }],
+  // The players' house's (odeon.js draws them): its painted walls, a floor of boards in squares, its painted ceiling, velvet, a rug, a cat, painted masks, what is lacquered.
+  odeonwall: ['#dcc79c', '#1d4a48', 0.80, 'odeonwall'],
+  odeonfloor: ['#a5774a', '#6b4838', 0.36, 'odeonfloor'],
+  odeonceiling: ['#2f5a45', '#1a2f58', 0.62, 'odeonceiling'],
+  odeonvelvet: ['#17593a', '#125a46', 0.92, 'odeonvelvet'],
+  odeoncrimson: ['#8c1d20', '#7c1830', 0.92, 'odeonvelvet'],
+  odeonrug: ['#a8895c', '#8a6f78', 0.95, 'odeonrug'],
+  odeonfur: ['#6b6570', '#5c5960', 0.85, 'odeonfur'],
+  odeonmask: ['#ffffff', '#ffffff', 0.40, 'odeonmask'],
+  odeonenamel: ['#0c5c3a', '#0c6446', 0.16, 'odeongloss'],
+  odeonivory: ['#efe5cf', '#ddd0bd', 0.30, 'odeongloss'],
+  odeonblack: ['#17181b', '#131419', 0.22, 'odeongloss'],
+  odeonbrass: ['#cb9c4a', '#cb9750', 0.32, 'polished', { metal: 0.66 }],
 };

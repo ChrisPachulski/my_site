@@ -301,6 +301,44 @@ const PUT = ({ at, look, y }) => {
   window.__walk.debug().run({ from: { x: at[0], z: at[1], level: 'town', stair: false, pitch: Math.atan2(g.height(...look) + y - g.height(...at) - 1.6, Math.hypot(dx, dz)) }, yaw: Math.atan2(-dx, -dz), held: [], dt: 0, frames: 0 });
 };
 
+// The players' house behind the odeon: its door is at the end of the paved path, the picture on its far wall straight ahead of it.
+STANDS.odeon = {
+  path: from([36, 27.4], [35.2, 14], 1.9),
+  'path-near': from([35.7, 21.4], [35.1, 12], 1.6),
+  front: from([35.3, 20.1], [35.1, 10], 1.55),
+  doorway: from([35.2, 18.0], [35.0, 8.3], 1.55),
+  inside: from([35.0, 15.6], [34.9, 8.3], 1.6),
+  picture: from([35.95, 12.55], [34.9, 8.3], 1.75),
+  playing: from([34.9, 13.3], [34.95, 8.3], 1.7, { work: ['odeon-button'], wait: 2600 }),
+  plays: from([34.9, 13.3], [34.95, 8.3], 1.7, { wait: 6500 }),
+  resume: from([34.9, 13.3], [34.95, 8.3], 1.7, { work: ['odeon-button'], wait: 2200 }),
+  button: from([36.10, 12.35], [36.03, 11.5], 0.92),
+  couch: from([35.4, 13.2], [34.66, 11.75], 0.55),
+  'couch-front': from([35.3, 10.1], [34.6, 11.8], 0.55),
+  lantern: from([34.55, 14.9], [33.42, 14.05], 1.45),
+  'lantern-near': from([34.15, 13.75], [33.42, 14.1], 1.62),
+  minder: from([34.15, 15.35], [33.3, 14.95], 0.95),
+  masks: from([35.35, 15.35], [37.1, 15.35], 1.5),
+  'masks-near': from([36.0, 14.95], [37.1, 14.85], 1.42),
+  king: from([35.35, 15.35], [37.1, 15.35], 1.5, { work: ['odeon-masks'], wait: 2600 }),
+  cards: from([35.35, 12.95], [37.1, 12.95], 1.6),
+  moved: from([35.6, 12.9], [37.1, 12.95], 1.6, { work: ['odeon-cards'], wait: 1800 }),
+  pad: from([36.2, 12.9], [37.0, 12.95], 1.0),
+  pair: from([34.15, 10.2], [33.3, 9.75], 1.2),
+  held: from([34.15, 10.2], [33.3, 9.75], 1.2, { work: ['odeon-pair'], wait: 2500 }),
+  five: from([35.55, 9.95], [37.0, 9.85], 1.5),
+  tried: from([35.55, 9.95], [37.0, 9.85], 1.5, { work: ['odeon-five'], wait: 1300 }),
+  bill: from([35.95, 16.68], [36.8, 16.7], 0.98),
+  tour: from([35.95, 16.68], [36.8, 16.7], 0.98, { work: ['odeon-bill'], wait: 2600 }),
+  wardrobe: from([34.6, 16.2], [33.0, 16.55], 1.25),
+  bills: from([34.75, 12.95], [32.95, 12.5], 1.6),
+  stage: from([35.0, 9.7], [35.0, 8.4], 0.6),
+  crest: from([35.4, 10.4], [35.9, 8.3], 3.1),
+  'from-back': from([36.6, 9.6], [34.9, 18.0], 1.5),
+  'from-corner': from([33.5, 9.0], [36.6, 16.8], 1.5),
+  up: from([35.6, 16.6], [34.0, 13.6], 4.0),
+  floor: from([35.2, 17.2], [35.1, 14.6], 0.0),
+};
 mkdirSync(out, { recursive: true });
 const own = flag('at')?.split(',').map(Number);
 const shots = own ? { [flag('name', 'at')]: from([own[0], own[1]], [own[2], own[3]], own[4]) } : STANDS[id];

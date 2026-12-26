@@ -1,6 +1,6 @@
 # What stands on the odeon (places.py builds it): the masks and lamps in the stage's front, the muses in its niches, the dolphins at
-# the ends of the seats, the doors' leaves and what is behind them, the masts over the back row, and the players' store
-# against the back wall. All in the odeon's own frame: the orchestra's centre is the origin, the seats rise toward +z,
+# the ends of the seats, the doors' leaves and what is behind them, the masts over the back row, the players' house
+# against the back wall and their store against that. All in the odeon's own frame: the orchestra's centre is the origin, the seats rise toward +z,
 # the stage is across -z with its floor 1.15 up. MASK and rack() are used by the figures too.
 import math
 
@@ -8,7 +8,7 @@ import numpy as np
 
 import sculpt
 from districts.east_parts import once
-from polish.east import odeon, scene, seats, store
+from polish.east import house, odeon, scene, seats, store
 from sculpt import blend, both, carve, curve, ell, mould, noise, path, slab, within
 from tkit import place
 
@@ -100,4 +100,4 @@ def muse():
 
 def all_():
     G = place(46.5, 0, 14.0, 90)
-    return [(odeon.odeon(), G, None, 'odeon'), (odeon.front(), G, None, 'odeon'), (scene.frons(), G, None, 'odeon'), (seats.cavea(), G, None, 'odeon'), (store.behind(), G, None, 'odeon')]
+    return [(odeon.odeon(), G, None, 'odeon'), (odeon.front(), G, None, 'odeon'), (scene.frons(), G, None, 'odeon'), (seats.cavea(), G, None, 'odeon'), (store.behind(), G, None, 'odeon'), (house.house(), np.eye(4), None, 'players-house')]
