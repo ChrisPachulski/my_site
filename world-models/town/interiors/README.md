@@ -1,6 +1,6 @@
 # The insides
 
-A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, and the gate house at the south gate; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
+A building of the town that a visitor walks into. The smithy was the first, then the tavern, the assay room, the shrine, the counting house, the library and the bakery round the forecourt, the domus, the first in a district, the east tenement across the street from it, the gate house at the south gate, and the players' house behind the odeon, the only one that was built to be walked into; `BUILDINGS.md` beside this has the rest, what each would hold and in what order to build them.
 What an inside costs a visitor who never goes near its door is nothing: its code and its one file are asked for when they come within 14 m of it.
 
 ## How it goes together
@@ -110,3 +110,14 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 - **An edge drawn by a noise** (where plaster has come down) is as wide on the screen as `fwidth` says, not as a number does: a fixed width is a pale halo where the noise is slow.
 - **Shade under furniture** is finer than the light map keeps: the floor's own surface darkens at the desk's legs and under the bench, whose places are written there by hand. Move either in `gatehouse.py` and move it there too.
 - **Figures** are in `gatehousefolk.py` (a boar, a clockwork beetle, a hound, a helmet with its cloak), each a function that gives (paint, shape) pairs about its own middle.
+
+## What the players' house added
+
+- **A building made for its room.** `polish/east/house.py` builds it outside, `rooms.py` has it like any other. `top` is the ceiling at its low side, 3.0: a lean-to's tiles over its high side are not the room's to take out.
+- **A ceiling that falls.** `lid(x)` in `odeon.py` says how high it is; the rafters, the slot and the lamps ask it.
+- **A picture that moves** is a card with a shader of its own (`STAGED` in `odeon.js`): six plays drawn by one function, on the end wall, the cards, the three frames and the glasses of the wheel. What is written over it is a sheet drawn again only when it changes.
+- **What is said once is one sheet.** `once()` in `odeon.js` puts every sign on one canvas and one mesh: 12 signs, one draw.
+- **Cloth** is `draped()` in `odeon.py`: rows of points in, a sheet out whose light runs over its folds unbroken, also from the stuff to its trim. A robe is a table of its outline (`CUTS`) and two waves of folds.
+- **What is painted on a carved thing** (a mask's eyes, mouth and hairline) is drawn by its shader from where it is on the mask. By the corners' tones its edge is as ragged as the triangles are.
+- **A ring of many sides still shows corners.** `pack.py` puts every corner on a grid of 1.8 mm (`GRAIN`), and a side of 13 mm is turned by that.
+- **Shade under furniture** is written by hand in the floor's surface here too: move the couch, the button, the lantern, the stool, the code or the tour in `odeon.py`, and move it in `odeon.js` (`OVAL`).

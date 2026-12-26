@@ -156,4 +156,7 @@ export const PAINTS = {
   odeonivory: ['#efe5cf', '#ddd0bd', 0.30, 'odeongloss'],
   odeonblack: ['#17181b', '#131419', 0.22, 'odeongloss'],
   odeonbrass: ['#cb9c4a', '#cb9750', 0.32, 'polished', { metal: 0.66 }],
+  odeonbraid: ['#b98d3f', '#ad8038', 0.80, 'weave'],
+  odeonblue: ['#23478f', '#2a4596', 0.92, 'odeonvelvet'],
+  odeonember: ['#ff9038', '#ff7c2c', 0.30, 'glass', { lit: 1.3 }],
 };

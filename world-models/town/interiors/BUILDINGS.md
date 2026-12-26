@@ -163,16 +163,18 @@ the gate is walked as far as the portcullis, which is down.
 
 | Building | Where, size, faces | Way in today | The door | Room | Leads to |
 |---|---|---|---|---|---|
-| Odeon `odeon` (`places.py`), its players' house | [46.5, 14]; back wall at x 37.25, 13 long, to the west | a shut door at [37.25, 16.6]; three stage doors to a passage 1 m deep | a new south door at [35.2, 18.6], 1.6 wide | 4 x 10, new | `emerald-exchange`, `built-for-the-remote` |
-| Odeon's store `odeon-behind` (`east_stage.py`) | [36.28, 10.35], 5.3 x 1.9, west | open on posts, full of racks | none of its own | taken into the players' house | with the odeon |
+| Odeon `odeon` (`places.py`), its players' house (`polish/east/house.py`) | [34.8, 13.1], 4.85 x 11, a lean-to on the odeon's back wall, south | two leaves in its gable, at the end of the paved path | that door, [35.2, 18.6], 1.6 wide | 4.2 x 10, 3 to 4.1 high under its roof, stands | `emerald-exchange`, `built-for-the-remote` |
+| Odeon's store `odeon-behind` (`east_stage.py`) | [31.43, 10.35], 5.3 x 1.9, west, on the players' house's low side | open on posts, full of racks | none of its own | none: it is open | with the odeon |
 | Castellum `castellum` (`east_water.py`) | [54.6, 65.2], 6.8 x 3.4, 3.7 high, west | none: four lions and a trough | new, north end, [54.7, 61.8], 1.2 wide | 5.8 x 2.2, 2.1 high | no project; `five-bullets-four-routes` |
 
-**Odeon.** The seats and stage are walked, so nothing can go under them. What is missing is a place behind. Build a lean-to house where the store is, x 32.4 to 37.25 and z 7.6 to 18.6, with its door in
-the south gable, straight ahead of whoever comes up the paved path at x 36 (it covers that path's last 3.6 m). The passage's floor is 1.1 m up: five steps inside lead to it, and the middle stage door then lets the visitor out on the stage.
+**Odeon.** Its players' house stands (`odeon.py`, `odeon.js`; the building is `polish/east/house.py`). The seats and stage are walked, so nothing can go under them: the house is a lean-to behind them, where the store stood,
+x 32.4 to 37.25 and z 7.6 to 18.6, its door straight ahead of whoever comes up the paved path at x 36. One floor and one door. Not built: the passage behind the stage has its floor 1.1 m up; five steps to it, and the middle stage door as a way out on the stage.
 - Light: the picture itself, thrown on the end wall. From the door: that wall, a couch before it, and one large button on a stand.
 - To do: press the button, and a play begins (one button to play a movie); choose a mask under "Who's watching?", and the choice of plays changes; walk out and come back, and it goes on from where it stopped.
-- Night: a magic lantern run by the illusionist cat, moths in the beam. By day a slot in the roof throws the sun through painted glass.
-- In the way: the store's box, a post at [34.9, 10.4] and a bush at [33.2, 19] go; ivy and two lanterns on the back wall move. The way line turns east at z 22.4, clear of it. Pictures of the family's own library
+  As built, also: a ring that goes from play to play and to no card that has turned its back, a code with a glass to hold to it, the five old ways to a movie, which do nothing, and a tour on a stand that opens the post. The six plays are the room's own, and
+  the four who watch are masks: no film, no name and no picture of the family's library is in it.
+- Night: a magic lantern minded by a cat, moths in the beam. By day a slot in the roof throws the sun through painted glass.
+- What stood in the way: the store and its posts (4.85 m west now, on the house's low side), a bush, and the players' door, ivy and two lanterns on the back wall. The way line turns east at z 22.4, clear of it. Pictures of the family's own library
   stay out. The actor and the fourth mask keep `swift-was-the-fourth-binding`.
 
 **Castellum.** A solid tank. A valve room under the water is right for the building, but it is narrow, low and far.
@@ -220,7 +222,6 @@ tavern into this yard would be worth a day once the tavern stands.
 | A day and a half | library (the forecourt) | A floor 0.36 up behind a porch, as the shrine has; the `library` thing moves from the doorway to the desk |
 | A day and a half | gate's two towers | They are `civic.py`'s, not houses of `layout.py`: the shell behind the door is solid and has to be cut in their own maker first. One room, two dresses |
 | Two days | post | `rooms.py` takes a room of any height, but `hollow.py` clears one storey and the dovecote is solid above it: a tall shaft has to be cut and its nests hung inside. The counter across the arch and the `letters` thing move in |
-| Two days or more | odeon | A new building first: its house stands nowhere yet, so its front, its box in `places` and what it hides are all to make. Then a day's room with `district: 'east'` |
 | A day, and not sure of it | fold's shed; castellum | The shed is turned 15 degrees and every front here looks along an axis: `hollow.py`'s frame would have to turn, or the shed. The castellum has no opening, and nothing cuts a door into a bare wall |
 | Not yet | the four wall towers | A room under a walk needs a walk that knows two floors (`ground.js` gives each spot one height) |
 
@@ -236,7 +237,7 @@ Nearest the way out of the Workshop and strongest link first. "Way" is the short
 | 3 | Counting house | 37 m | stands; what stood before its arch moved 4.7 m north |
 | 4 | Library | 48 m | stands; the line leads to it, and it leads to every post |
 | 5 | Domus | 80 m | stands; first on the street, and it settled how a district's building is walked into |
-| 6 | Odeon | 48 m | the strongest link of all (the app is on the App Store) but the only one that needs a new building |
+| 6 | Odeon | 48 m | stands; the strongest link of all (the app is on the App Store), and the only one that needed a new building |
 | 7 | Post | 115 m | a node at its door; the tall shaft is a new shape, and the prize at the end of the street |
 | 8 | East tenement | 82 m | stands; Evergreen; fills the street between domus and post |
 | 9 | Assay room | 46 m | stands; the tenth and last project, the same shell as the tavern |
