@@ -120,4 +120,6 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 - **Cloth** is `draped()` in `odeon.py`: rows of points in, a sheet out whose light runs over its folds unbroken, also from the stuff to its trim. A robe is a table of its outline (`CUTS`) and two waves of folds.
 - **What is painted on a carved thing** (a mask's eyes, mouth and hairline) is drawn by its shader from where it is on the mask. By the corners' tones its edge is as ragged as the triangles are.
 - **A ring of many sides still shows corners.** `pack.py` puts every corner on a grid of 1.8 mm (`GRAIN`), and a side of 13 mm is turned by that.
+- **Look back at the open door from every corner.** The town outside is drawn only then, and what of it stands in the room shows only then. The odeon's stone foot ends on the very plane of this room's east wall: the wall stands 3.5 mm before it.
+- **Light is kept a corner at a time**, so a bar whose only corners are inside the knobs at its ends is black all along, and so is a dish whose rim is let into its frame. Give it corners in the open.
 - **Shade under furniture** is written by hand in the floor's surface here too: move the couch, the button, the lantern, the stool, the code or the tour in `odeon.py`, and move it in `odeon.js` (`OVAL`).
