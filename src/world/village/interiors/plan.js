@@ -282,6 +282,8 @@ export const INTERIORS = [
       { id: 'bench', at: [5.08, 144.12], half: [0.27, 0.66] },
       { id: 'stopped', at: [5.12, 145.1], r: 0.25 },
       { id: 'spears', at: [5.3, 139.86], half: [0.42, 0.22] },
+      { id: 'hound', at: [9.02, 140.2], r: 0.35, only: 'day' },
+      { id: 'boar', at: [5.32, 144.1], half: [0.23, 0.30], only: 'night' },
     ],
     things: [
       { id: 'gatehouse-tests', at: [7.5, 139.9], half: [1.05, 0.25], y: [0.85, 2.5], reach: 5, off: 1.6, sign: { top: 2.62 }, verb: 'lift', work: { day: 'Take the fix out: do the tests go red?', night: 'Take the fix out: do the tests go red?' } },

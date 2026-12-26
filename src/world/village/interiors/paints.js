@@ -109,7 +109,7 @@ export const PAINTS = {
   'gatehouse-pane': ['#ffffff', '#ffffff', 0.30, 'gatehousePane'],
   'gatehouse-shade': ['#d9a04a', '#1f9a58', 0.10, 'gatehouseShade'],
   'gatehouse-wool': ['#4c6b3a', '#35603c', 0.97, 'gatehouseCloth'],
-  'gatehouse-linen': ['#b9a684', '#9c8c7c', 0.97, 'gatehouseCloth'],
+  'gatehouse-linen': ['#b9a684', '#74655a', 0.97, 'gatehouseCloth'],
   'gatehouse-walnut': ['#573119', '#4a2c20', 0.46, 'joinery'],
   'gatehouse-coat': ['#a86a34', '#8a5a34', 0.72, 'gatehouseCloth'],
 };

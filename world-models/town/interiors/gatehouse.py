@@ -620,7 +620,7 @@ def watch():
             room.add(mat, g, B @ shift(0, 0.462, 0.25), soft=hasattr(g, 'N'))
     else:
         for mat, g in folk.boar():
-            mat = {'felt': 'gatehouse-wool', 'rope': 'gatehouse-linen'}.get(mat, mat)      # its cloth is too fine a weave for a figure's seams
+            mat = {'domus-coat': 'gatehouse-coat', 'felt': 'gatehouse-wool', 'rope': 'gatehouse-linen'}.get(mat, mat)      # its cloth is too fine a weave for a figure's seams
             room.add(mat, g, B @ shift(0.02, 0, 0.26), soft=hasattr(g, 'N'))
     room.point(LAMP, (5.95, 1.75, 143.55), 16 if DAY else 26, 0.25)      # the wheel of candles stands over it, and its own rim keeps their light off this corner
     # The keys of the gate, each on its hook, one hook empty.
@@ -640,7 +640,7 @@ def watch():
             room.add(mat, [tube([(0, -0.038, 0), (0, -0.128, 0)], 0.0045, 7), block(0.0, 0.026, -0.127, -0.117, -0.003, 0.003, bevel=0.001), block(0.0, 0.021 if k % 2 else 0.028, -0.107, -0.098, -0.003, 0.003, bevel=0.001), lathe([(0.004, -0.046), (0.0075, -0.043), (0.004, -0.040)], 8)], T)
     if DAY:                                                       # the watch's dog, by the fire
         for mat, g in folk.hound():
-            room.add('gatehouse-coat' if mat == 'domus-coat' else mat, g, at(9.02, 0, 140.18, 120), soft=hasattr(g, 'N'))
+            room.add('gatehouse-coat' if mat == 'domus-coat' else mat, g, at(9.02, 0, 140.20, 295), soft=hasattr(g, 'N'))
 
 
 def stopped():

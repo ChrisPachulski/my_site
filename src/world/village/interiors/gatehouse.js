@@ -232,8 +232,8 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     face(g, H * 0.070, STRONG); g.fillText(answered ? 'starforge answer' : 'starforge pending', W * 0.06, H * 0.13); g.fillRect(W * 0.06, H * 0.16, W * 0.88, H * 0.006);
     face(g, H * 0.056, SLANT); g.fillText('rust-yt-extractor', W * 0.06, H * 0.26);
     face(g, H * 0.060); const y = wrapped(g, 'cargo test stayed green when the source half of a commit was reverted.', W * 0.06, H * 0.35, W * 0.88, H * 0.078);
-    g.fillStyle = answered ? '#1d5a31' : '#8a1c10'; face(g, H * 0.074, STRONG); g.fillText(answered ? 'Answered. The loop wakes.' : 'Held, waiting for me.', W * 0.06, y + H * 0.05);
-    g.fillStyle = '#4a2c18'; face(g, H * 0.048, SLANT); wrapped(g, answered ? 'The answer is recorded; nothing has to be copied anywhere.' : 'Read from the asks themselves, every time. A cache of human decisions goes stale the moment you look away.', W * 0.06, H * 0.80, W * 0.88, H * 0.060);
+    g.fillStyle = answered ? '#1d5a31' : '#8a1c10'; face(g, H * 0.074, STRONG); g.fillText(answered ? 'Answered.' : 'Held, waiting for me.', W * 0.06, y + H * 0.05);
+    g.fillStyle = '#4a2c18'; face(g, H * 0.048, SLANT); wrapped(g, answered ? 'starforge answer records the answer and wakes the loop.' : 'Read from the asks themselves, every time. A cache of human decisions goes stale the moment you look away.', W * 0.06, H * 0.80, W * 0.88, H * 0.060);
   });
   slate('dead', 0.20, 0.110, 2600, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = INKED; fit(g, 'Dead for three days.', H * 0.30, W * 0.94, STRONG); g.fillText('Dead for three days.', W / 2, H * 0.42); g.fillStyle = RED; fit(g, 'The list said healthy.', H * 0.26, W * 0.90, SLANT); g.fillText('The list said healthy.', W / 2, H * 0.80); });
   // The contract's pages, and the leaf that lies on the right one till it is turned.
@@ -302,6 +302,17 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   gold.uniforms.uAt.value.set(rx - 0.5, ry - 0.3, rz); gold.uniforms.uWay.value.set(-0.22, 0.10, 0); gold.uniforms.uSpread.value = 0.42;
   const beam = shaft(ctx, { corner: [6.86, 3.80 + G, 142.10], u: [1.28, 0, 0], v: [0, 0, 1.55], ...(day ? { way: [-0.167, -0.872, -0.46], long: 4.2, tint: [1.0, 0.92, 0.74], strength: 0.24 } : { way: [0.10, -0.98, -0.12], long: 3.6, tint: [0.36, 0.40, 0.95], strength: 0.05 }) });
   const lit = wicks(ctx, spots.flames, G, 0.060);
+  // The dial the needle kicks before: a half round with its marks, over the plain paper of the model.
+  const [jx, jy, jz] = up3(spots.jar);
+  const [q, face_] = [Math.SQRT1_2, 0.0832];
+  group.add(paper(ctx, [jx + q * face_, jy + 0.092, jz - q * face_], [-q, 0, -q], [0, 1, 0], 0.17, 0.085, (g, W, H) => {
+    const R = W * 0.47;
+    const spoke = (a, from, to) => { g.beginPath(); g.moveTo(W / 2 + Math.cos(a) * R * from, H - Math.sin(a) * R * from); g.lineTo(W / 2 + Math.cos(a) * R * to, H - Math.sin(a) * R * to); g.stroke(); };
+    g.fillStyle = day ? '#cfc09a' : '#a5875c'; g.beginPath(); g.arc(W / 2, H, R, Math.PI + 0.06, -0.06); g.closePath(); g.fill();
+    g.strokeStyle = INKED; g.lineWidth = W * 0.006; g.beginPath(); g.arc(W / 2, H, R * 0.90, Math.PI + 0.16, -0.16); g.stroke();
+    for (let i = 0; i <= 20; i += 1) { g.lineWidth = W * (i % 5 ? 0.004 : 0.008); spoke(0.2 + (i / 20) * (Math.PI - 0.4), i % 5 ? 0.80 : 0.70, 0.90); }
+    g.strokeStyle = RED; g.lineWidth = W * 0.026; g.beginPath(); g.arc(W / 2, H, R * 0.62, Math.PI + 0.2, Math.PI + 0.75); g.stroke();
+  }, 3200));
   // The bell of glass over the stopped loop: light at its edges, and two windows' worth of shine on its side.
   const jar = new THREE.Mesh(new THREE.LatheGeometry([[0.140, 0.026], [0.142, 0.12], ...Array.from({ length: 15 }, (_, i) => { const a = (i / 14) * (Math.PI / 2 - 0.02); return [0.142 * Math.cos(a), 0.205 + 0.142 * Math.sin(a)]; })].map((p) => new THREE.Vector2(...p)), 72), new THREE.ShaderMaterial({
     uniforms: { uSheen: { value: V(day ? [0.62, 0.70, 0.76] : [0.85, 0.52, 0.34]) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -427,7 +438,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
       if (done[id] && it(id).post) return null;
       if (id === 'gatehouse-tests' && state.tests) return state.tests % 2 ? 'That gate is hollow. Try another' : 'That one works. Again?';
       if (id === 'gatehouse-loop' && state.risen) return 'It may only observe';
-      if (id === 'gatehouse-loop' && state.tries) return ['The gate wins. Let it try again', 'And again', 'It never tires'][(state.tries - 1) % 3];
+      if (id === 'gatehouse-loop' && state.tries) return ['The gate wins. Let it try again', 'And again', 'The loop wants to merge'][(state.tries - 1) % 3];
       if (id === 'gatehouse-bolt') return state.risen ? 'Let the gate down' : now.refused > 0 && !state.proved ? 'First see the tests go red' : state.proved ? 'Draw the bolt: it answers to a hand' : it(id).work[mode];
       if (id === 'gatehouse-knobs' && state.knob >= 0) return state.knob === 5 ? 'Set them all back' : 'And the next: ' + KNOBS[state.knob + 1][0];
       if (id === 'gatehouse-asks' && state.asks) return state.asks === 1 ? 'Answer it' : 'Let the blind down';
