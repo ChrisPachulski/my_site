@@ -10,6 +10,7 @@ import heads
 import places
 import props
 import tkit
+from polish.square import lay, made
 from tkit import TAU, ball, block, box, geo, join, lathe, loft, move, place, prism, scatter, shift, tube, turn
 
 _porch, _shrine = places.schola_porch, places.shrine
@@ -329,6 +330,97 @@ def leaves(m):
         m.add('stone-gold', geo(join(*ring)).xf(L @ shift(W - 0.30, 1.24, 0.075)))
 
 
+class Outer(tkit.Geo):
+    """A shape that stands before the walls. interiors/hollow.py takes one of a type of its own whole or not at all: from the columns it took what looks toward
+    the room, though it is out of doors, and each was then a shape of its own to fetch."""
+    __slots__ = ()
+
+
+def turned(profile, half, n, flute=None):
+    """The part of a turned piece within half degrees either side of +z, n strips of it: profile is (radius, y) from the foot up. flute: the share of its radius by strip."""
+    V, L = [], []
+    for k, (q, y) in enumerate(profile):
+        for j in range(n + 1):
+            a, f = math.radians(half) * (2 * j / n - 1), flute[j % len(flute)] if flute and 0 < k < len(profile) - 1 else 1.0
+            V.append((q * f * math.sin(a), y, q * f * math.cos(a)))
+    for k in range(len(profile) - 1):
+        for j in range(n):
+            a, b = k * (n + 1) + j, (k + 1) * (n + 1) + j
+            L += [a, a + 1, b + 1, b]
+    return tkit.Geo(np.array(V, dtype=np.float64), np.array(L, dtype=np.int64), np.full(len(L) // 4, 4, dtype=np.int64))
+
+
+def frond(w, high, out):
+    """A leaf of the shrine's outer capitals: tkit.acanthus() in fewer folds, one side of it."""
+    V, L = [], []
+    for y, z, k in ((0.0, 0.10, 0.84), (0.30, 0.14, 1.02), (0.62, 0.27, 1.08), (0.90, 0.64, 0.86), (0.99, 0.96, 0.42)):
+        V += [(w * k * x, high * y, out * z + 0.36 * f) for x, f in ((-1.0, 0.0), (0.0, 0.085), (1.0, 0.0))]
+    for k in range(4):
+        for j in (0, 1):
+            L += [3 * k + j, 3 * k + j + 1, 3 * k + j + 4, 3 * k + j + 3]
+    return tkit.Geo(np.array(V, dtype=np.float64), np.array(L, dtype=np.int64), np.full(len(L) // 4, 4, dtype=np.int64))
+
+
+def engaged():
+    """A column of the porch's order that stands in a wall, or at the corner of two: three quarters of it, the quarter it lacks behind it to the left, so the one
+    shape serves for both. Its foot at y = 0, 5.4 m high; made looking out from a corner, its square lies at half a right angle."""
+    r, high, flutes = 0.36, 5.4, 16
+    half = 9.0 * flutes
+    top, neck = high - 2.3 * r, r * 0.86
+    out = [turned([(r, 0.9 * r), (r, 0.9 * r + 0.05), (neck, top - 0.05), (neck, top)], half, 3 * flutes, (1.0, 0.934, 0.934)),
+           turned([(r * 0.93, 0.9 * r), (neck * 0.93, top)], half, 12),                                         # and a plain core: from far off some of the narrow strips of its flutes are not drawn
+           turned([(r * q, r * y) for q, y in ((1.34, 0.30), (1.42, 0.40), (1.34, 0.52), (1.14, 0.60), (1.25, 0.74), (1.18, 0.88), (1.0, 0.92))], half, 14),
+           turned([(neck * q, top + r * y) for q, y in ((1.0, -0.02), (1.12, 0.06), (1.0, 0.14), (0.98, 0.5), (1.08, 1.3), (1.42, 1.95))], half, 12),
+           geo(block(-1.45 * r, 1.45 * r, 0, 0.30 * r, -1.45 * r, 1.45 * r, bevel=0)).xf(tkit.rot('y', 45))]
+    out += [frond(r * 0.33, r * 0.86, r * 0.32).xf(tkit.rot('y', a) @ shift(0, top + r * 0.12, neck)) for a in (-135, -90, -45, 0, 45, 90, 135)]
+    out += [frond(r * 0.33, r * 1.40, r * 0.46).xf(tkit.rot('y', a) @ shift(0, top + r * 0.12, neck * 1.08)) for a in (-112.5, -67.5, -22.5, 22.5, 67.5, 112.5)]
+    out += [geo(prism([(0.30 * r * math.cos(TAU * k / 7), 0.30 * r * math.sin(TAU * k / 7)) for k in range(7)], -0.10 * r, 0.10 * r, 'z')).xf(tkit.rot('y', a) @ shift(0, top + 1.66 * r, 1.74 * neck) @ tkit.rot('y', 90)) for a in (-90, 0, 90)]
+    ab, poly = r * 1.62, []
+    for k in range(4):
+        a, b = TAU * k / 4, TAU * (k + 0.5) / 4
+        poly += [(ab * 1.24 * math.sin(a) + s * 0.13 * r * math.cos(a), ab * 1.24 * math.cos(a) - s * 0.13 * r * math.sin(a)) for s in (-1, 1)] + [(ab * 0.82 * math.sin(b), ab * 0.82 * math.cos(b))]
+    g = tkit.merge([*out, geo(prism(poly, top + 1.95 * r, high, 'y'))])
+    return Outer(g.V, g.L, g.C)
+
+
+def ashlar(wide, high):
+    """The face of one squared stone, its arrises taken off: what shows of it in a wall. Its middle at the origin."""
+    a, b, c = wide / 2 - 0.003, high / 2 - 0.003, 0.016
+    V = [(-a, -b, 0), (a, -b, 0), (a, b, 0), (-a, b, 0), (c - a, c - b, 0.03), (a - c, c - b, 0.03), (a - c, b - c, 0.03), (c - a, b - c, 0.03)]
+    F = (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)
+    return Outer(np.array(V, dtype=np.float64), np.array(F, dtype=np.int64).ravel(), np.full(5, 4, dtype=np.int64))
+
+
+def coursed(face, long, rows, wide, seed):
+    """Stones in courses over a face long metres wide, a frame each: rows is ((y0, y1), ...). None quite level with the next, and no two courses' joints in one line."""
+    r, out = tkit.rng(('shrine', seed)), []
+    for k, (y0, y1) in enumerate(rows):
+        n = max(1, round(long / wide))
+        cuts = [0.0] + [round(long * (i + (0.5 if k % 2 else 0.0) + 0.16 * (r.random() - 0.5)) / n / 0.05) * 0.05 for i in range(0 if k % 2 else 1, n)] + [long]
+        for a, b in zip(cuts, cuts[1:]):
+            out.append(face @ place((a + b) / 2, (y0 + y1) / 2, 0.004 * int(3 * r.random()) - 0.004) @ np.diag([(b - a) / 1.2, (y1 - y0) / 0.5, 1.0, 1.0]))
+    return out
+
+
+def dressed(m):
+    """What the temple wears behind its porch: half columns of the porch's own order down its sides and across its back, a wall of squared stones between
+    them, and the podium's great blocks. In the shrine's frame: the walls' faces lie 3.90 either side and 5.72 behind, the columns' middles where the porch's are,
+    so the beam lies on them as it does there (places.shrine())."""
+    foot, high, r = 1.7, 5.4, tkit.rng('shrine-stone')
+    sides = [(place(3.90, foot, -0.10, 90), 5.62), (place(-3.90, foot, -5.72, 270), 5.62), (place(3.90, foot, -5.72, 180), 7.80)]
+    rows = [(0.0, 0.92)] + [(0.92 + 0.498 * k, 0.92 + 0.498 * (k + 1)) for k in range(9)]                    # tall stones on edge at the foot, nine courses over them
+    stones = [T for k, (face, long) in enumerate(sides) for T in coursed(face, long, rows, 1.2, k)]
+    pod = [(place(4.7, 0, 3.9, 90), 10.4), (place(-4.7, 0, -6.5, 270), 10.4), (place(4.7, 0, -6.5, 180), 9.4)]
+    stones += [T for k, (face, long) in enumerate(pod) for T in coursed(face, long, ((0.42, 0.91), (0.91, 1.38)), 1.74, 10 + k)]
+    cheek = [(place(4.7, 0, 6.5, 90), 2.6), (place(-4.7, 0, 3.9, 270), 2.6), (place(3.5, 0, 6.5, 0), 1.2), (place(-4.7, 0, 6.5, 0), 1.2)]
+    stones += [T for k, (face, long) in enumerate(cheek) for T in coursed(face, long, ((-0.08, 0.42), (0.42, 0.91), (0.91, 1.69)), 1.3, 20 + k)]
+    other = [r.random() < 0.05 for _ in stones]                              # one in twenty was put in later, of another quarry
+    lay(m, 'stone-marble', made('shrine-ashlar', ashlar, 1.2, 0.5), [T for T, o in zip(stones, other) if not o])
+    lay(m, 'stone-travertine', made('shrine-ashlar', ashlar, 1.2, 0.5), [T for T, o in zip(stones, other) if o])
+    at = [(s * 3.95, z, 90 * s) for s in (-1, 1) for z in (-0.62, -2.34, -4.06)] + [(s * 1.32, -5.78, 180) for s in (-1, 1)]
+    lay(m, 'stone-marble', made('shrine-engaged', engaged), [place(x, foot, z, yaw + 45) for x, z, yaw in at] + [place(s * 3.95, foot, -5.78, 180 - 45 * s) for s in (-1, 1)])
+
+
 def shrine():
     """places.shrine() with its altar, its doors and its ancestors made again; the fire and its light are the old one's."""
     plain, props.bust = props.bust, ancestor
@@ -340,6 +432,7 @@ def shrine():
     altar(m, z)
     take_out(m, 'shell', 'stone-bronze', lambda lo, hi: hi[2] < 3.0 and lo[1] < 5.0)
     leaves(m)
+    dressed(m)
     return m
 
 
