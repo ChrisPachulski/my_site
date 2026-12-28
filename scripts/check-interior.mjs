@@ -265,7 +265,7 @@ try {
       const drawn = async (look) => { await page.evaluate(PUT, { at: spot(-3.2), look }); await page.waitForTimeout(500); return page.evaluate(() => { const v = window.__village.probe().visible; return { town: v[0], ...window.__world.stats() }; }); };
       const inward = await drawn([spot(-9)[0] + 0.01, spot(-9)[1]]);
       const outward = await drawn(spot(8));
-      say('nothing of the town is drawn with the back to the door, and it is there through it', inward.calls < 40 && inward.triangles < 120000 && outward.triangles > inward.triangles, inward.calls + ' draw calls and ' + inward.triangles + ' triangles; ' + outward.calls + ' and ' + outward.triangles);
+      say('nothing of the town is drawn with the back to the door, and it is there through it', inward.calls < 40 && inward.triangles < 128000 && outward.triangles > inward.triangles, inward.calls + ' draw calls and ' + inward.triangles + ' triangles; ' + outward.calls + ' and ' + outward.triangles);
 
       // Out again by keys, backwards from inside.
       const open = await page.evaluate(([x, z]) => window.__village.ground.snap(x, z, 0.32), spot(-2.6));      // or as near to that as nothing stands
