@@ -302,7 +302,7 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-26';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-27';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
@@ -310,6 +310,9 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
     v = need(v, '#include <common>', `#include <common>
 attribute vec4 vlAux;
 #ifndef VL_PARTS
+#ifdef VL_SOFT
+uniform float vlTime;
+#endif
 attribute vec4 vlOwn; attribute vec4 vlSeed;                           ${'' /* a corner's place on its piece or its card (bundle.js) */}
 varying vec4 vVlOwn; varying vec2 vVlSeed;
 #endif
@@ -335,6 +338,11 @@ ${'' /* A piece's own number comes of where it is laid. It is worked out here, s
 vVlSeed = vlSeed.w < -0.5 ? vec2(vlSeed.x / 32767.0, (-vlSeed.w - 1.0) / 32766.0) : vec2(fract(sin(dot(vlSeed.xyz, vec3(12.9898, 37.719, 78.233))) * 4375.85), vlSeed.w / 32767.0);
 #endif
 #ifdef VL_SOFT
+if (abs(vlAux.z - ${FINISH.mote}.0) < 0.5) {                            ${'' /* a light adrift (batch.js) faces the eye from every side, and wanders a hand's breadth */}
+  float vlTurn_ = 6.2832 * vVlSeed.x; vec2 vlOn = vec2(vVlOwn.x, (vVlSeed.y * 2.0 - 1.0) * vVlOwn.z);
+  transformed += vec3(-vlOn.x, -vlOn.y, 0.0) + 0.11 * vec3(sin(vlTime * 0.31 + vlTurn_), 0.7 * sin(vlTime * 0.43 + 2.0 * vlTurn_), cos(vlTime * 0.27 + 3.0 * vlTurn_));
+  transformed += vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * vlOn.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * vlOn.y;
+}
 if (abs(vlAux.z - ${FINISH.blaze}.0) < 0.5) {                           ${'' /* fire and smoke stand upright on their spot, turned to the eye; smoke goes with the one wind (props.py smoke() says how far) */}
   vec2 vlSpot = vlSeed.xz / 16.0; vec2 vlTo = normalize(cameraPosition.xz - vlSpot + 1e-4);
   transformed.xz = vlSpot + vec2(vlTo.y, -vlTo.x) * vVlOwn.x;
