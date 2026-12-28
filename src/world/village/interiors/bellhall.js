@@ -16,7 +16,7 @@
 import { shaft, steam, sparks } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND, PAINTS } from './paints.js';
-import { photographed } from './sets.js';
+import { letIn, outline, photographed } from './sets.js';
 
 const MID = 126.625;
 const END = -12.4;
@@ -55,7 +55,11 @@ const SCORE = TABLE + 'const float BEAT[' + N * 6 + '] = float[' + N * 6 + '](' 
 
 // As bellhall.py has him: how tall with his foot, which way he looks, where he stands and how high. And the old piece: the wall's bay it is in, its foot, and how large it hangs against EDGE,
 // which is the line it broke along, traced from the museum's photograph, in metres from its lower left with 1.474 for its height.
-const BUST = { high: 0.58, gaze: (126 * Math.PI) / 180, foot: 1.12 };
+const BUST = {
+  scan: 'unnamed-man', high: 0.58, foot: 1.12, gaze: (126 * Math.PI) / 180, bare: 'smoothstep(0.478, 0.505, up_)', flat: '0.8 * smoothstep(0.560, 0.530, up_)',
+  loose: 'max(max(smoothstep(0.058, 0.070, abs(o3.x)), smoothstep(0.02, 0.0, o3.z)), smoothstep(0.785, 0.810, up_)) * smoothstep(0.550, 0.590, up_)',      // his hair, and not his bare neck
+  soft: [1.5, 1.5], fold: [3, 3], tone: [0.22, 1], vein: 0.34, tint: [[0.90, 0.90, 0.88], [1.24, 1.36, 1.20]],
+};
 const ARCH = -7.765;                                                  // the middle of the arch behind him, as wide as the rack of names leaves it
 const PIECE = { bay: -6.82, y: 1.46, size: 0.95, wide: 0.858, high: 1.474 };
 const EDGE = [
@@ -68,6 +72,10 @@ const EDGE = [
   [0.589, 1.469], [0.551, 1.468], [0.546, 1.464], [0.484, 1.462], [0.476, 1.467], [0.377, 1.467], [0.371, 1.46], [0.367, 1.453], [0.34, 1.452], [0.338, 1.46], [0.327, 1.469], [0.294, 1.469],
   [0.276, 1.462], [0.261, 1.468], [0.224, 1.469], [0.216, 1.466], [0.162, 1.466], [0.142, 1.462], [0.068, 1.462], [0.06, 1.455], [0.027, 1.448], [0.02, 1.422], [0.016, 1.394],
 ];
+const LET = letIn({
+  line: true, w: `vec2(${fl(PIECE.wide * PIECE.size / 2)} - bay_, p.y - ${fl(PIECE.y)}) / ${fl(PIECE.size)}`, big: [PIECE.wide, PIECE.high], ragged: [0.0060, 0.0030], gap: [0.018, 0.062], lap: 0.017, proud: 0.26,
+  bed: 'mix(LIME_, plain_, 0.14) * (0.74 + 0.20 * fbm(s * 9.0) + 0.22 * (trowel_ - 0.5) + 0.30 * (sand_ - 0.5) + 0.40 * (noise(s * 310.0) - 0.5) * (1.0 - smoothstep(0.0010, 0.0035, px))) * (0.86 + 0.28 * grime)', tone: 'OLDTONE_ * (0.93 + 0.14 * grime) * (1.0 + 0.18 * ga.g + 0.12 * gb.b)',
+});
 const HEAD = TABLE + `
 vec3 rung(vec3 q, vec3 n_) {                                           // what the four bells throw on a spot, each in the colour it rings in: uCards how strongly, uHot which, eleven to the place; yellow says as much as violet with less
   vec3 sum_ = vec3(0.0); float left_ = uHot + 0.5;
@@ -75,13 +83,6 @@ vec3 rung(vec3 q, vec3 n_) {                                           // what t
   return sum_;
 }
 float line_(float d, float w, float px_) { return smoothstep(w + px_, w - 0.3 * px_, abs(d)); }
-const vec2 EDGE_[${EDGE.length}] = vec2[${EDGE.length}](${EDGE.map((q) => 'vec2(' + q.map(fl).join(', ') + ')').join(', ')});
-float broken(vec2 q) {                                                 // how far inside the old piece's edge a spot is, metres of EDGE; well inside it nobody asks how far
-  if (q.x > 0.12 && q.x < 0.66 && q.y > 0.15 && q.y < 1.34) return 0.08;
-  float d_ = 9.0; float in_ = -1.0; vec2 b = EDGE_[${EDGE.length - 1}];
-  for (int i = 0; i < ${EDGE.length}; i++) { vec2 a = EDGE_[i]; vec2 e = b - a; vec2 w = q - a; vec2 r = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0); d_ = min(d_, dot(r, r)); if ((a.y > q.y) != (b.y > q.y) && q.x < e.x * w.y / e.y + a.x) in_ = -in_; b = a; }
-  return in_ * sqrt(d_);
-}
 `;
 const KINDS = `
   } else if (kind == ${KIND.bellhallwall}) {                        // a painted wall, black below, panels over it with a reed between, and under the ceiling a line that rings and dies away, again and again
@@ -155,61 +156,29 @@ const INK = {
   day: { INK0: '#a8301f', INK1: '#c9a254', INK2: '#2a2320', LEAFY: '#4a5a34', BLACK: '#342b27', FIELD: '#fff0cf', GALLERY: '#d8c49a', BACKWALL: '#2b2524', RING0: '#b02a1c', RING1: '#0f756e', RING2: '#5f3a9c', RING3: '#cc8412', INKF: '#2b2826' },
   night: { INK0: '#c08a48', INK1: '#c99a50', INK2: '#7a5fa8', LEAFY: '#4f8a84', BLACK: '#221b2c', FIELD: '#c8bfe0', GALLERY: '#5c4658', BACKWALL: '#1b1a33', RING0: '#b02c3c', RING1: '#158a86', RING2: '#6a3fc8', RING3: '#cc8a2c', INKF: '#231f34' },
 };
-const H = fl(BUST.high);
-const [SIN, COS] = [Math.sin(BUST.gaze).toFixed(6), Math.cos(BUST.gaze).toFixed(6)];
-const OLD = {
-  laid: `  if (uPhotos > 0.5 && kind == ${KIND.bellhallwall} && p.z > HI.z - 0.05 && an.z > 0.6 && p.y > 0.975 && p.y < 2.95) {
+const LAID = `  if (uPhotos > 0.5 && kind == ${KIND.bellhallwall} && p.z > HI.z - 0.05 && an.z > 0.6 && p.y > 0.975 && p.y < 2.95) {
     float bay_ = p.x - ${fl(PIECE.bay)}; float hand_ = 0.0035 * (noise(s * 11.0) - 0.5); float thin_ = smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g));
     vec3 plain_ = vPaint.rgb * (0.80 + 0.26 * grime + 0.12 * fbm(s * vec2(1.0, 6.0) + 3.0)); plain_ *= 1.0 - 0.18 * smoothstep(0.50, 0.82, fbm(vec2(s.x * 5.0, s.y * 0.6) + 21.0)) * smoothstep(1.0, 2.6, p.y);
     if (abs(bay_) < 0.60) {                                           // the bay over the desk: its lines and its bird make way for the old piece, and it hangs between the two vines
       vec3 t = mix(col, mix(plain_, plain_ * FIELD, 0.55 * smoothstep(0.50, 0.44, max(abs(bay_), abs(p.y - 1.985) - 0.435))), step(abs(bay_), 0.530) * step(1.03, p.y));
-      vec2 w = vec2(${fl(PIECE.wide * PIECE.size / 2)} - bay_, p.y - ${fl(PIECE.y)}) / ${fl(PIECE.size)};
-      if (min(w.x, w.y) > -0.09 && w.x < ${fl(PIECE.wide + 0.09)} && w.y < ${fl(PIECE.high + 0.09)}) {
-        float e = broken(w) - 0.0045 + 0.0060 * (noise(s * 46.0) - 0.5) + 0.0030 * (noise(s * 120.0) - 0.5) - 0.017 * smoothstep(0.52, 0.80, noise(s * 8.5 + 31.0));      // here and there the lime laps over its edge
-        float jw = 0.013 + 0.044 * smoothstep(0.34, 0.70, fbm(s * 3.3 + 7.0)) + 0.012 * fbm(s * 19.0); float sand_ = fbm(s * 90.0); float lime_ = smoothstep(-jw - 0.004, -jw + 0.003, e + 0.010 * (sand_ - 0.5)); float near_ = smoothstep(-jw - 0.055, -jw, e);
-        t *= 1.0 - 0.10 * near_ * (1.0 - lime_);                      // damp has drawn out of the new plaster into the wall round it
-        float trowel_ = noise(vec2(s.x * 5.0 + s.y * 9.0, s.y * 46.0 - s.x * 24.0)); vec3 set_ = mix(LIME_, plain_, 0.14) * (0.74 + 0.20 * fbm(s * 9.0) + 0.22 * (trowel_ - 0.5) + 0.30 * (sand_ - 0.5) + 0.40 * (noise(s * 310.0) - 0.5) * (1.0 - smoothstep(0.0010, 0.0035, px))) * (0.86 + 0.28 * grime); t = mix(t, set_, 0.94 * lime_);
-        if (e < 0.0 && e > -0.040) t *= 1.0 - 0.26 * smoothstep(-0.003, 0.007, broken(w + vec2(-0.003, 0.010)));      // it stands a finger's breadth proud, and throws a shade under itself
-        vec3 old_ = texture2D(uPainting, w / vec2(${fl(PIECE.wide)}, ${fl(PIECE.high)})).rgb; float kept_ = smoothstep(-px * 0.5, px * 0.5, e);
-        old_ = OLDTONE_ * (0.93 + 0.14 * grime) * (1.0 + 0.18 * ga.g + 0.12 * gb.b); old_ = mix(old_, LIME_ * (0.75 + 0.70 * noise(s * 90.0)), 0.62 * smoothstep(0.0070, 0.0020, e - 0.006 * noise(s * 60.0)));      // where it broke, its plaster's own section
-        col = mix(t, old_, kept_); col *= 1.0 - 0.24 * smoothstep(0.0035, 0.0, abs(e + 0.002));
-        h = mix(h, 0.0030 * lime_ * sand_, lime_); h = mix(h, 0.0012 * dot(old_, vec3(0.33)) + 0.0014 * ga.g + 0.006, kept_); rough = mix(rough, 0.94, max(lime_, kept_)); coat *= 1.0 - max(lime_, kept_);
-      } else col = t;
+      ${LET.edge}
+      float trowel_ = noise(vec2(s.x * 5.0 + s.y * 9.0, s.y * 46.0 - s.x * 24.0)); t *= 1.0 - 0.10 * smoothstep(-jw - 0.055, -jw, e) * (1.0 - lime_);      // damp has drawn out of the new plaster into the wall round it
+      ${LET.lies}
+      col = t; h = mix(h, h_, over_); rough = mix(rough, 0.94, over_); coat *= 1.0 - over_;
       give = (col + 0.022) * rung(p, n0) * 1.7;
     } else if (abs(p.x - ${fl(ARCH)}) < 0.32 && p.y < 2.12) {        // behind him a dark arch in the blue of the four doors, for the marble to stand out from: a fifth, and nobody's
-      vec2 c = vec2(p.x - ${fl(ARCH)}, p.y - 1.76); float d = max((c.y < 0.0 ? abs(c.x) : length(c)) - 0.272, 0.985 - p.y) + hand_;
-      vec3 t = DOOR_ * (0.62 + 0.80 * fbm(s * 4.0 + 9.0)) * (1.0 + 0.5 * ga.g + 0.3 * gb.b); t = mix(t, plain_ * (NIGHTLY ? 1.6 : 0.55), 0.34 * smoothstep(0.72, 0.92, fbm(s * 6.5 + 41.0) + 0.45 * (ga.r + gb.g)));
+      vec2 c = vec2(p.x - ${fl(ARCH)}, p.y - 1.76); float d = max(arched(c, 0.272), 0.985 - p.y) + hand_;
+      vec3 t = grounded(DOOR_, s, ga, gb); t = mix(t, plain_ * (NIGHTLY ? 1.6 : 0.55), 0.34 * smoothstep(0.72, 0.92, fbm(s * 6.5 + 41.0) + 0.45 * (ga.r + gb.g)));
       t = mix(t, INK0 * (0.8 + 0.4 * grime), smoothstep(-px, px, d + 0.016)); t = mix(t, INK1, 0.85 * line_(d + 0.034, 0.0026, px)); t = mix(t, plain_, 0.16 * thin_);
       float on_ = smoothstep(px, -px, d); col = mix(col, t, on_); rough = mix(rough, 0.76, on_); h *= 1.0 - 0.6 * on_; give = mix(give, (t + 0.022) * rung(p, n0) * 1.7, on_);
     }
   }
-  bool bust_ = kind == ${KIND.carved}; vec3 cast_ = n0; float true_ = 0.0;
-  if (bust_) {                                                        // as assay.js has it, but for where his hair, his chin and his foot are
-    vec2 g_ = vec2(${SIN}, ${COS}); vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); float up_ = vO.y / ${H}; vec3 o3 = vec3(vO.x * g_.y - vO.z * g_.x, vO.y, vO.x * g_.x + vO.z * g_.y);
-    float r2_ = max(dot(o3.xz, o3.xz), 1e-5); float turn_ = atan(o3.x, o3.z); vec2 at_ = vec2(fract(0.5 + turn_ / 6.2831853), up_); ox = vec3(ox.x * g_.y - ox.z * g_.x, ox.y, ox.x * g_.x + ox.z * g_.y); oy = vec3(oy.x * g_.y - oy.z * g_.x, oy.y, oy.x * g_.x + oy.z * g_.y);
-    vec2 gx = vec2((o3.z * ox.x - o3.x * ox.z) / r2_ / 6.2831853, ox.y / ${H}); vec2 gy = vec2((o3.z * oy.x - o3.x * oy.z) / r2_ / 6.2831853, oy.y / ${H});
-    vec3 m_ = textureGrad(uBust, at_, gx * 1.5, gy * 1.5).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));
-    vec3 k_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); cast_ = vec3(k_.x * g_.y + k_.z * g_.x, k_.y, k_.z * g_.y - k_.x * g_.x);
-    float loose_ = max(max(smoothstep(0.058, 0.070, abs(o3.x)), smoothstep(0.02, 0.0, o3.z)), smoothstep(0.785, 0.810, up_)) * smoothstep(0.550, 0.590, up_);      // his hair, where the few triangles are farther from the scan than on his face
-    float near_ = abs(m_.z * 0.16 - min(sqrt(r2_), 0.16)); float bare_ = smoothstep(0.478, 0.505, up_);      // near_: what stands behind a lock does not wear the lock. bare_: under his neck the corners' own way holds, for breast and shoulders are smooth
-    true_ = smoothstep(mix(-0.40, 0.10, loose_), mix(0.05, 0.50, loose_), dot(cast_, n0)) * (1.0 - smoothstep(0.0060 + 0.0020 * loose_, 0.0120 + 0.0050 * loose_, near_)) * bare_ * uPhotos;      // of his face the picture sees all there is: his lids wear it whichever way their few triangles look
-    vec3 fine_ = normalize(mix(n0, cast_, true_)); vec2 form_ = smoothstep(vec2(0.24), vec2(0.88), 0.5 + 0.5 * vec2(dot(vec3(abs(n0.x), n0.y, abs(n0.z)), vec3(0.355, 0.865, 0.355)), dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)))); col *= mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.y) / mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.x);
-    // Hollow or ridge, from how the way it leans changes: what the chisel left between the locks, finer than the triangles are.
-    gx *= 2.0; gy *= 2.0; float st_ = 0.0032; float bend_ = textureGrad(uBust, at_ + vec2(st_, 0.0), gx, gy).r - textureGrad(uBust, at_ - vec2(st_, 0.0), gx, gy).r + textureGrad(uBust, at_ + vec2(0.0, st_), gx, gy).g - textureGrad(uBust, at_ - vec2(0.0, st_), gx, gy).g;      // read a little soft, or his lids crackle
-    float cut_ = clamp(bend_ * 1.5, -0.62, 0.30) * bare_ * (1.0 - smoothstep(0.010, 0.022, near_)) * mix(0.42, 1.0, loose_); vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 11.0) - 0.47));
-    float tone2_ = mix(tone_, max(tone_, 0.52), 0.8 * smoothstep(0.560, 0.530, up_));      // his bare neck and breast are no hollow
-    vec3 own_ = mix(vec3(0.40, 0.35, 0.31), vec3(1.02), smoothstep(0.10, 0.62, mix(0.60, tone2_, (0.22 + 0.78 * loose_) * smoothstep(0.445, 0.500, up_)))) * (1.0 + cut_) * (0.80 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.78, 0.76, 0.77), 0.34 * vein_ * smoothstep(0.30, 0.40, up_));
-    own_ *= 1.0 + 0.10 * (fbm(vO.xy * 34.0 + vO.zz * 21.0) - 0.5) + 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(vO.xy * 420.0 + vO.zz * 310.0) - 0.5); own_ *= mix(vec3(0.86, 0.72, 0.58), vec3(1.0), smoothstep(-0.30, 0.02, cut_) * smoothstep(0.15, 0.50, mix(0.60, tone2_, loose_)));
-    own_ *= STONED_; col *= mix(vec3(1.0), own_, 0.95 * uPhotos); rough = mix(rough, NIGHTLY ? 0.56 : 0.42, 0.9 * uPhotos); if (NIGHTLY) coat = mix(coat, 0.08, uPhotos);
-  }
-`,
-  turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
-};
-const photos = photographed({ lay: [], pictures: { uPainting: { file: 'red-panels/color.webp', srgb: true }, uBust: { file: 'unnamed-man/relief.webp', round: true } }, ...OLD });
+`;
+const photos = (day) => photographed({ day, painting: 'red-panels', scans: [BUST], head: outline(EDGE, [0.12, 0.15, 0.66, 1.34]), laid: LAID });
 const painted = (day) => ({ head: HEAD, kinds: KINDS, inks: INK[day ? 'day' : 'night'], words: {
   NIGHTLY: String(!day), DULL: day ? '0.10' : '0.04', GLOWS: day ? '0.05' : '0.12',
   // The old piece's plaster and what it is set in, the arch behind the bust, and the bust's marble, each as the hall's lamps want it.
-  OLDTONE_: day ? '(mix(vec3(dot(old_, vec3(0.30, 0.59, 0.11))), old_, 0.80) * vec3(1.08, 1.07, 1.08))' : '(mix(vec3(dot(old_, vec3(0.30, 0.59, 0.11))), old_, 0.78) * vec3(0.58, 0.72, 1.06))', LIME_: day ? 'vec3(0.60, 0.57, 0.50)' : 'vec3(0.235, 0.255, 0.335)', DOOR_: day ? 'vec3(0.040, 0.082, 0.112)' : 'vec3(0.012, 0.036, 0.135)', STONED_: day ? 'vec3(0.90, 0.90, 0.88)' : 'vec3(1.24, 1.36, 1.20)',
+  OLDTONE_: day ? '(mix(vec3(dot(old_, vec3(0.30, 0.59, 0.11))), old_, 0.80) * vec3(1.08, 1.07, 1.08))' : '(mix(vec3(dot(old_, vec3(0.30, 0.59, 0.11))), old_, 0.78) * vec3(0.58, 0.72, 1.06))', LIME_: day ? 'vec3(0.60, 0.57, 0.50)' : 'vec3(0.235, 0.255, 0.335)', DOOR_: day ? 'vec3(0.040, 0.082, 0.112)' : 'vec3(0.012, 0.036, 0.135)',
 } });
 
 // As smithy.js has them. The three: the skylight; the lamps; the door.
@@ -217,11 +186,11 @@ const SOURCES = (sky, lamp, street, wick) => [{ at: [-8.15, 6.2, MID], size: 0.8
 const BOTH = { deeper: 0.60, hearth: false, fire: [-8.15, 3.9, MID, 0], lid: 3.6, trodden: [-8.2, MID], tub: [-8.2, MID], shown: 1 };
 export const LOOK = {
   day: {
-    ...BOTH, tint: [['#fff1d6', 1], ['#ffc27c', 1], ['#d6e2f0', 1]], gain: [2.30, 2.35, 1.8], leaf: 1.6, pictures: painted(true), photos, sources: SOURCES('#fff1d6', '#ffc27c', '#d6e2f0', '#ffc070'),
+    ...BOTH, tint: [['#fff1d6', 1], ['#ffc27c', 1], ['#d6e2f0', 1]], gain: [2.30, 2.35, 1.8], leaf: 1.6, pictures: painted(true), photos: photos(true), sources: SOURCES('#fff1d6', '#ffc27c', '#d6e2f0', '#ffc070'),
     ambient: ['#b7a68c', 0.09], outside: ['#c9dcea', 1.0], louvre: [-8.15, 3.2, MID, 1.5], dado: ['#241f1e', 1], band: ['#c9a254', 1], extra: ['#ffd9a0'],
   },
   night: {
-    ...BOTH, tint: [['#93a2ec', 1], ['#ffb464', 1], ['#7f8cf0', 1]], gain: [1.8, 3.0, 1.7], leaf: 1.5, pictures: painted(false), photos, sources: SOURCES('#8698ff', '#ffb464', '#7f8cf0', '#ffb060'),
+    ...BOTH, tint: [['#93a2ec', 1], ['#ffb464', 1], ['#7f8cf0', 1]], gain: [1.8, 3.0, 1.7], leaf: 1.5, pictures: painted(false), photos: photos(false), sources: SOURCES('#8698ff', '#ffb464', '#7f8cf0', '#ffb060'),
     ambient: ['#6a5a90', 0.10], outside: ['#1d2358', 0.8], louvre: [-8.15, 3.2, MID, 1.9], dado: ['#17131f', 1], band: ['#c99a50', 1], extra: ['#ffc070'],
   },
 };

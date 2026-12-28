@@ -12,16 +12,25 @@ import { shaft, sparks } from './air.js';
 import { many, paper, wicks } from './many.js';
 import { KIND } from './paints.js';
 import { pictures } from './pictures.js';
-import { photographed } from './sets.js';
+import { letIn, outline, photographed } from './sets.js';
 
 const C = [-9.6, 143];
 const FOOT_ = 3.30;                                                   // the nests' rows, as post.py rows() lays them: the first one's height, the step to the next, and how much less each step is
 // Two things in it are real and old (world-models/town/SOURCES.md). On the desk's wall, left of the wreath, a piece of a Roman wall painting: a bird with a leaf in its beak among ivy, let into the
 // plaster by its own broken edge. In the corner beside it, before a dark ground, a museum's scan of a head that was once on a statue of Hermes, the messenger (post.py portrait(), scan.py SCANS).
-const BUST = { x: -11.87, top: 1.24, z: 145.23, high: 0.58 * 1.08, reach: 0.16 * 1.08, gaze: (128 * Math.PI) / 180 };
+const BUST = {
+  scan: 'phocion', x: -11.87, top: 1.24, z: 145.23, high: 0.58 * 1.08, reach: 0.16 * 1.08, gaze: (128 * Math.PI) / 180, where: 'p.y > 1.2406 && distance(p.xz, vec2(-11.87, 145.23)) < 0.40',      // not his pillar, nor a moon of the orrery
+  loose: 'max(max(smoothstep(0.046, 0.062, abs(o3.x)), smoothstep(0.02, 0.0, o3.z)), smoothstep(0.330, 0.300, up_)) * smoothstep(0.610, 0.560, up_ + 0.10 * clamp(-o3.z / 0.15, 0.0, 1.0))',      // his hair and beard, and not his helmet, which is smooth
+  bare: 'smoothstep(0.222, 0.242, up_)', cut: [0.75, 1], most: [1.9, 1.15], tone: [0.35, 1], deep: [0.4, 0.9], dark: 0.36, brown: 0, tint: [[0.72, 0.74, 0.76], [0.92, 1.12, 1.14]],
+  own: 'L3 *= 1.0 - 0.55 * pit_; col *= mix(1.0, 0.45, smoothstep(0.006, 0.020, near_) * loose_ * bare_ * uPhotos); col *= 1.0 - (1.0 - bare_) * (0.06 + 0.26 * smoothstep(0.36, 0.78, fbm(q.xy * 6.0 + q.zy * 5.0 + 3.0))) * uPhotos;',      // dark is what lies far behind a lock, and his turned foot is weathered
+};
 const BIRD = { u: 1.29, y: 1.655, w: 0.755, h: 0.840 };                // its middle along the wall from the room's, its foot, its size: two and a half times what the museum gives
-const EDGE = [[0.011, 0.928], [0.111, 0.964], [0.186, 0.978], [0.435, 0.997], [0.617, 0.986], [0.717, 0.971], [0.923, 0.971], [0.992, 0.94], [0.996, 0.871], [0.985, 0.75], [0.966, 0.714], [0.977, 0.639], [0.962, 0.561], [0.958, 0.294], [0.935, 0.096], [0.929, 0.026], [0.91, 0.003], [0.818, 0.014], [0.693, 0.014], [0.54, 0.033], [0.444, 0.031], [0.368, 0.043], [0.253, 0.05], [0.119, 0.074], [0.061, 0.103], [0.008, 0.122], [0.005, 0.552], [0.013, 0.673]];      // where the plaster broke off, as shares of the picture
+const EDGE = [[0.011, 0.928], [0.111, 0.964], [0.186, 0.978], [0.435, 0.997], [0.617, 0.986], [0.717, 0.971], [0.923, 0.971], [0.992, 0.94], [0.996, 0.871], [0.985, 0.75], [0.966, 0.714], [0.977, 0.639], [0.962, 0.561], [0.958, 0.294], [0.935, 0.096], [0.929, 0.026], [0.91, 0.003], [0.818, 0.014], [0.693, 0.014], [0.54, 0.033], [0.444, 0.031], [0.368, 0.043], [0.253, 0.05], [0.119, 0.074], [0.061, 0.103], [0.008, 0.122], [0.005, 0.552], [0.013, 0.673]].map(([x, y]) => [x * BIRD.w, y * BIRD.h]);      // where the plaster broke off, as shares of the picture
 const f4 = (v) => v.toFixed(4);
+const LET = letIn({
+  line: true, w: `vec2(${f4(BIRD.u + BIRD.w / 2)} - u, y - ${f4(BIRD.y)})`, big: [BIRD.w, BIRD.h], ragged: [0.0060, 0.0030], gap: [0.008, 0.056], proud: 0.30, bed: 'mortar_',
+  tone: 'NIGHTLY ? pow(old_, vec3(1.22)) * vec3(0.72, 0.84, 1.02) : pow(old_, vec3(1.25)) * vec3(1.06, 1.02, 0.90); old_ = max(mix(vec3(dot(old_, vec3(0.30, 0.59, 0.11))), old_, 1.22), 0.0)',
+});
 const KINDS = `
   } else if (kind == ${KIND.postwall}) {                            // a painted foot, a pale field, a frieze of waves; and over it lime, a red line round every nest, and what birds leave
     float y = p.y; bool x_ = an.x > an.z; float u = x_ ? s.x - MID_.y : s.x - MID_.x; float lay = u + (x_ ? (n0.x > 0.0 ? 0.0 : 17.0) : (n0.z > 0.0 ? 31.0 : 47.0)); vec2 q = vec2(lay, y); float hand_ = 0.0035 * (noise(q * 15.0) - 0.5); float w = 0.0028 + px * 0.6; vec3 t;
@@ -49,25 +58,22 @@ const KINDS = `
       float un = u - 0.4 * (1.0 - odd); float an_ = 0.8 * floor(un / 0.8 + 0.5); float dn = un - an_ + step(2.1, abs(an_ + 0.4 * (1.0 - odd))) * 9.0; float low = yn - 0.05 - y; float run = RUN_ * smoothstep(0.62, 0.74, noise(vec2(lay * 27.0 + 1.6 * noise(q * 9.0), j * 7.0 + y * 1.1))) * (0.45 + 0.75 * noise(q * 60.0)) * smoothstep(0.17 * k, 0.12 * k, abs(dn)) * step(0.0, low) * smoothstep(0.10 + 0.40 * noise(vec2(lay * 21.0, j)), 0.0, low); float dirt = smoothstep(0.24 * k, 0.05, abs(dn)) * exp(-max(low, 0.0) * 7.0) * step(0.0, low); t *= 1.0 - 0.42 * dirt; t = mix(t, WHITE_, 0.75 * run);      // under each landing brick
       t *= 1.0 - 0.26 * smoothstep(0.03, 0.0, abs(d)) * step(-0.02, m.y);
     }
-    float real_ = 0.0; float set_ = 0.0; float grit2_ = 0.0; vec3 old_ = vec3(0.0);
+    float real_ = 0.0; float high_ = 0.0; float set_ = 0.0;
     if (uPhotos > 0.5 && y > 1.17 && y < 2.795) {
       bool west_ = x_ && n0.x > 0.0; float far_ = west_ && abs(u - ${f4(BIRD.u)}) < 0.60 ? abs(u - ${f4(BIRD.u)}) : (west_ && u > 2.0) || (!x_ && n0.z < 0.0 && u < -2.0) ? 2.58 - abs(u) : 9.0;
       if (far_ < 0.60) {                                               // two of the panels have a ground of their own: red round the old painting, dark in the corner behind the marble
         bool bird_ = west_ && u < 2.0; float li = min(0.56 - far_, min(y - 1.27, 2.70 - y)) + hand_; vec3 own_ = (bird_ ? FIELD_ : DARK_) * (0.66 + 0.62 * fbm(q * vec2(3.1, 4.3) + 9.0)) * (1.0 + 0.55 * (fbm(q * 74.0) - 0.47) * (1.0 - smoothstep(0.0010, 0.0050, px))) * (1.0 + 0.5 * ga.g + 0.4 * gb.b); float rub_ = smoothstep(0.55, 0.84, fbm(q * 6.5 + 41.0) + 0.42 * (ga.r + gb.g)); own_ = mix(own_, mix(own_ * 2.2, col * 0.55, bird_ ? 0.60 : 0.22), (bird_ ? 0.42 : 0.30) * rub_);
         t = mix(t, own_, smoothstep(0.043 - px, 0.043 + px, li)); t = mix(t, POST2, (0.80 - 0.55 * rub_) * smoothstep(w * 0.9 + px, w * 0.7, abs(li - 0.066))); if (li > 0.0) { off = 0.0; in_edge = -400.0 * px; }      // and none of the plaster gone from them
         if (bird_) {
-          vec2 big_ = vec2(${f4(BIRD.w)}, ${f4(BIRD.h)}); vec2 pw = vec2(${f4(BIRD.u + BIRD.w / 2)} - u, y - ${f4(BIRD.y)}); float dd = 1e3; float in_ = 1.0;
-          for (int i = 0; i < ${EDGE.length}; i++) { vec2 a = EDGE_[i] * big_; vec2 b = EDGE_[(i + 1) % ${EDGE.length}] * big_; vec2 ab = b - a; vec2 ap = pw - a; vec2 off_ = ap - ab * clamp(dot(ap, ab) / dot(ab, ab), 0.0, 1.0); dd = min(dd, dot(off_, off_)); bvec3 c = bvec3(pw.y >= a.y, pw.y < b.y, ab.x * ap.y > ab.y * ap.x); if (all(c) || all(not(c))) in_ = -in_; }
-          float e = -in_ * sqrt(dd); float ragged = e - 0.0035 - 0.007 * (fbm(q * 21.0) - 0.30) - 0.003 * noise(q * 95.0); float jw = 0.006 + 0.050 * smoothstep(0.30, 0.75, fbm(q * 5.5 + 2.0)) + 0.008 * noise(q * 47.0); jw += 0.005 * (noise(q * 120.0) - 0.5); set_ = smoothstep(-jw - 0.0014 - px * 0.7, -jw + 0.0014 + px * 0.7, ragged); float grit_ = fbm(q * 96.0); grit2_ = grit_; t *= 1.0 - 0.34 * smoothstep(-jw - 0.007, -jw, ragged); vec3 red_ = t;
-          vec3 mortar_ = MORTAR_ * (0.44 + 0.16 * noise(q * 60.0) + 0.52 * grit_ + 0.24 * noise(q * 23.0) + 0.24 * grime) * (1.0 - 0.60 * smoothstep(-0.008, 0.001, ragged)); mortar_ = mix(mortar_, red_, 0.62 * smoothstep(0.46, 0.66, fbm(q * 17.0 + 6.0)) * smoothstep(-0.006, -0.020, ragged)); t = mix(t, mortar_, set_);      // some of the red has run over it      // the mason's lime round it
-          old_ = texture2D(uPainting, clamp(pw / big_, 0.002, 0.998)).rgb; real_ = smoothstep(-0.0008 - px * 0.5, 0.0008 + px * 0.5, ragged);
-          old_ = NIGHTLY ? pow(old_, vec3(1.22)) * vec3(0.72, 0.84, 1.02) : pow(old_, vec3(1.25)) * vec3(1.06, 1.02, 0.90);
-          old_ = max(mix(vec3(dot(old_, vec3(0.30, 0.59, 0.11))), old_, 1.22), 0.0); t = mix(t, old_ * (1.0 - 0.45 * smoothstep(0.009, 0.0, ragged)), real_);        }
+          ${LET.edge} t *= 1.0 - 0.34 * smoothstep(-jw - 0.010, -jw, e); vec3 mortar_ = MORTAR_ * (0.44 + 0.16 * noise(q * 60.0) + 0.52 * sand_ + 0.24 * noise(q * 23.0) + 0.24 * grime) * (1.0 - 0.45 * smoothstep(-0.008, 0.001, e));
+          mortar_ = mix(mortar_, t, 0.62 * smoothstep(0.46, 0.66, fbm(q * 17.0 + 6.0)) * smoothstep(-0.006, -0.020, e));      // some of the red has run over the mason's lime
+          ${LET.lies}
+          set_ = lime_; real_ = over_; high_ = h_; }
       }
     }
     float crack = smoothstep(0.0016 + 0.6 * px, 0.0004, abs(fbm(q * vec2(1.6, 0.8) + 4.0) - 0.50)) * smoothstep(0.58, 0.74, noise(q * 0.8 + 2.0)) * (1.0 - set_); t *= 1.0 - 0.40 * crack; t *= 1.0 + 0.45 * ga.g + 0.30 * gb.b;
     vec2 b = q / vec2(0.29, 0.080); float row = floor(b.y); b.x += 0.5 * mod(row, 2.0) + 0.12 * hash(vec2(row, 1.0)); vec2 bc = fract(b); float bj = smoothstep(0.002, 0.009 + px, min(min(bc.x, 1.0 - bc.x) * 0.29, min(bc.y, 1.0 - bc.y) * 0.080)); vec3 br = mix(vec3(0.30, 0.255, 0.20), DADO_BRICK * (0.55 + 0.65 * hash(vec2(floor(b.x), row))), bj) * (0.9 + 0.3 * grime + ga.r) * (1.0 - 0.55 * smoothstep(0.024, 0.0, in_edge));
-    float lip = smoothstep(-0.0070, -0.0020, in_edge) * (1.0 - off); t = mix(t, vec3(0.56, 0.50, 0.41), 0.32 * lip); col = mix(t, br, off); h = 0.009 * (1.0 - off) + 0.003 * off * bj + 0.0022 * ga.g; rough = mix(y < 3.05 ? 0.58 : 0.92, 0.95, off); coat = y < 3.05 ? 0.16 * (1.0 - off) : 0.0; deep = 1.0; rough = mix(rough, 0.94, real_); coat *= 1.0 - real_; rough = mix(rough, 0.95, set_); coat *= 1.0 - set_; h = mix(mix(h, 0.0070 + 0.0016 * noise(q * 85.0) + 0.0016 * grit2_, set_), 0.0016 * dot(old_, vec3(0.33)) + 0.0010 * noise(q * 160.0) + 0.0045, real_);
+    float lip = smoothstep(-0.0070, -0.0020, in_edge) * (1.0 - off); t = mix(t, vec3(0.56, 0.50, 0.41), 0.32 * lip); col = mix(t, br, off); h = 0.009 * (1.0 - off) + 0.003 * off * bj + 0.0022 * ga.g; rough = mix(y < 3.05 ? 0.58 : 0.92, 0.95, off); coat = y < 3.05 ? 0.16 * (1.0 - off) : 0.0; deep = 1.0; rough = mix(rough, 0.94, real_); coat *= 1.0 - real_; h = mix(h, high_, real_);
   } else if (kind == ${KIND.postfloor}) {                        // small stones in a round plan of five bays, eight berths to a bay, ships nose in; the corners in plain squares
     float ts = 0.0125; vec2 m0 = s - MID_; vec2 tid = floor(m0 / ts); vec2 tc = fract(m0 / ts); float near_ = 1.0 - smoothstep(0.0012, 0.0036, px); vec2 mid_ = (tid + 0.5) * ts; float r0 = length(m0);
     if (r0 > 0.10 && r0 < 2.295) { float ring_ = floor(r0 / ts); float rc = (ring_ + 0.5) * ts; float n_ = floor(6.28319 * rc / ts); float ac = (atan(m0.y, m0.x) / 6.28319 + 1.0) * n_ + 0.5 * mod(ring_, 2.0); tid = vec2(ring_ + 300.0, mod(floor(ac), n_)); tc = vec2(fract(ac), fract(r0 / ts)); float am = (floor(ac) + 0.5 - 0.5 * mod(ring_, 2.0)) / n_ * 6.28319; mid_ = rc * vec2(cos(am), sin(am)); } vec2 m = mix(m0, mid_, near_); float e = max(px, 0.0009) * 0.9; float r = length(m); float a = atan(m.y, m.x); vec3 pale = STONE_ * 0.80; vec3 ink = POST1 * 1.2; vec3 t = pale;
@@ -111,34 +117,14 @@ const KINDS = `
     vec2 st = floor(q / 0.034); float tw = hash(st + 5.0); vec2 sc = fract(q / 0.034) - 0.5 - 0.6 * (vec2(hash(st + 1.0), hash(st + 2.0)) - 0.5); mk = max(mk, 0.75 * step(0.80, tw) * smoothstep(0.06 + e * 20.0, 0.02, length(sc)) * step(0.0, min(rim_.x, rim_.y)));
     float worn = smoothstep(0.60, 0.78, fbm(s * 5.0 + 17.0)); mk *= 1.0 - 0.55 * worn; col = mix(col, gold, mk); metal = 0.55 * mk; rough = mix(0.42, 0.30, mk); coat = 0.38; h = 0.0006 * mk;
 `;
-// His marble, as assay.js has it for a head that is held upright; the helmet over it is smooth, and takes no shade of locks.
-const REAL = {
-  laid: `
-  bool bust_ = kind == ${KIND.carved} && vPaint.a > 0.45 && distance(p.xz, vec2(${f4(BUST.x)}, ${f4(BUST.z)})) < 0.40; vec3 cast_ = n0; float true_ = 0.0;
-  if (bust_ && p.y < ${f4(BUST.top + 0.0006)}) {                          // his pillar's foot and cap: a grey marble, veined right through, so that no edge of it is drawn out
-    bust_ = false; vec3 q = p * 4.3; vec2 q2 = vec2(q.x + 0.6 * q.z, q.y - 0.5 * q.z + 0.3 * q.x); vec2 bend_ = 1.4 * vec2(fbm(q2 * 1.1 + 2.0), fbm(q2 * 1.1 + 8.0)); float v1 = smoothstep(0.040 + px, 0.004, abs(fbm(q2 * 1.3 + bend_) - 0.48)) * smoothstep(0.30, 0.60, noise(q2 * 1.7 + 3.0)); float v2 = smoothstep(0.022 + px, 0.004, abs(fbm(q2 * 3.1 - bend_ + 11.0) - 0.50));
+// His pillar's foot and cap: a grey marble, veined right through, so that no edge of it is drawn out.
+const LAID = `
+  if (kind == ${KIND.carved} && vPaint.a > 0.45 && !bust_ && distance(p.xz, vec2(${f4(BUST.x)}, ${f4(BUST.z)})) < 0.40) {
+    vec3 q = p * 4.3; vec2 q2 = vec2(q.x + 0.6 * q.z, q.y - 0.5 * q.z + 0.3 * q.x); vec2 bend_ = 1.4 * vec2(fbm(q2 * 1.1 + 2.0), fbm(q2 * 1.1 + 8.0)); float v1 = smoothstep(0.040 + px, 0.004, abs(fbm(q2 * 1.3 + bend_) - 0.48)) * smoothstep(0.30, 0.60, noise(q2 * 1.7 + 3.0)); float v2 = smoothstep(0.022 + px, 0.004, abs(fbm(q2 * 3.1 - bend_ + 11.0) - 0.50));
     vec3 own_ = mix(STONE_ * 0.92, STONE_ * vec3(1.10, 1.12, 1.16), smoothstep(0.30, 0.70, fbm(q2 * 0.9 + 5.0))); own_ = mix(own_, STONE_ * vec3(0.44, 0.45, 0.50), 0.60 * v1 + 0.22 * v2); col = mix(own_, own_ * 1.12, edge * 0.6) * (0.90 + 0.16 * grime); rough = 0.44; coat = 0.18; h = 0.0;
   }
-  if (bust_) {
-    vec2 g_ = vec2(${Math.sin(BUST.gaze).toFixed(6)}, ${Math.cos(BUST.gaze).toFixed(6)}); vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); float up_ = vO.y / ${f4(BUST.high)}; vec3 o3 = vec3(vO.x * g_.y - vO.z * g_.x, vO.y, vO.x * g_.x + vO.z * g_.y);
-    float r2_ = max(dot(o3.xz, o3.xz), 1e-5); float turn_ = atan(o3.x, o3.z); vec2 at_ = vec2(fract(0.5 + turn_ / 6.2831853), up_); ox = vec3(ox.x * g_.y - ox.z * g_.x, ox.y, ox.x * g_.x + ox.z * g_.y); oy = vec3(oy.x * g_.y - oy.z * g_.x, oy.y, oy.x * g_.x + oy.z * g_.y);
-    vec2 gx = vec2((o3.z * ox.x - o3.x * ox.z) / r2_ / 6.2831853, ox.y / ${f4(BUST.high)}); vec2 gy = vec2((o3.z * oy.x - o3.x * oy.z) / r2_ / 6.2831853, oy.y / ${f4(BUST.high)});
-    vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));
-    vec3 k_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); cast_ = vec3(k_.x * g_.y + k_.z * g_.x, k_.y, k_.z * g_.y - k_.x * g_.x);
-    float helm_ = smoothstep(0.560, 0.610, up_ + 0.10 * clamp(-o3.z / 0.15, 0.0, 1.0)); float loose_ = max(max(smoothstep(0.046, 0.062, abs(o3.x)), smoothstep(0.02, 0.0, o3.z)), smoothstep(0.330, 0.300, up_)) * (1.0 - helm_);      // his hair and beard, where the few triangles are farther from the scan than on his face
-    float near_ = abs(m_.z - min(sqrt(r2_) / ${f4(BUST.reach)}, 1.0)) * ${f4(BUST.reach)}; float bare_ = smoothstep(0.222, 0.242, up_);      // near_: what stands behind a lock does not wear the lock. His own foot is under bare_
-    true_ = smoothstep(0.10, 0.50, dot(cast_, n0)) * (1.0 - smoothstep(0.0040 + 0.0040 * loose_, 0.0090 + 0.0080 * loose_, near_)) * bare_ * uPhotos;
-    vec3 fine_ = normalize(mix(n0, cast_, true_)); vec2 form_ = smoothstep(vec2(0.24), vec2(0.88), 0.5 + 0.5 * vec2(dot(vec3(abs(n0.x), n0.y, abs(n0.z)), vec3(0.355, 0.865, 0.355)), dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)))); col *= min(mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.y) / mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.x), mix(1.9, 1.15, loose_));      // as sets.js has it, but no spot in the hair comes out much brighter for it: at his temple one shone
-    float st_ = 0.0030; float bend_ = textureGrad(uBust, at_ + vec2(st_, 0.0), gx, gy).r - textureGrad(uBust, at_ - vec2(st_, 0.0), gx, gy).r + textureGrad(uBust, at_ + vec2(0.0, st_), gx, gy).g - textureGrad(uBust, at_ - vec2(0.0, st_), gx, gy).g;      // hollow or ridge, from how the way it leans changes
-    float cut_ = clamp(bend_ * 1.5, -0.62, 0.30) * bare_ * (1.0 - smoothstep(0.010, 0.022, near_)) * mix(0.75, 1.0, loose_); vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 23.0) - 0.47));
-    float worn_ = 1.0 - bare_; vec3 own_ = mix(vec3(0.38, 0.36, 0.34), vec3(1.02), smoothstep(0.10, 0.62, mix(0.60, tone_, (0.45 + 0.55 * loose_) * bare_ * (1.0 - helm_)))) * (1.0 + cut_) * (0.80 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * (1.0 - worn_ * (0.08 + 0.20 * smoothstep(0.36, 0.78, fbm(q.xy * 6.0 + q.zy * 5.0 + 3.0)) + 0.20 * (noise(vO.xy * 190.0 + vO.zz * 140.0) - 0.4))) * mix(vec3(1.0), vec3(0.78, 0.76, 0.77), 0.40 * vein_);
-    own_ *= 1.0 + 0.10 * (fbm(vO.xy * 34.0 + vO.zz * 21.0) - 0.5) + 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(vO.xy * 420.0 + vO.zz * 310.0) - 0.5); own_ *= mix(1.0, 0.45, smoothstep(0.006, 0.020, near_) * loose_ * bare_); float sunk_ = (textureLod(uBust, at_, 5.2).b - textureLod(uBust, at_, 1.2).b) * ${f4(BUST.reach)}; own_ *= mix(1.0, 0.34, smoothstep(0.0015, 0.0110, sunk_) * max(loose_, 0.55) * bare_ * (1.0 - helm_));      // and what lies deeper than what is round it, by the same picture own_ *= mix(vec3(0.82, 0.74, 0.66), vec3(1.0), smoothstep(-0.30, 0.02, cut_) * smoothstep(0.15, 0.50, mix(0.60, tone_, loose_ * bare_)));      // its grain, and what has stayed brown in the hollows
-    col *= mix(vec3(1.0), own_ * MARBLE_, 0.95 * uPhotos); rough = mix(rough, NIGHTLY ? 0.56 : 0.42, 0.9 * uPhotos); if (NIGHTLY) coat = mix(coat, 0.08, uPhotos); float pit_ = smoothstep(0.34, 0.06, tone_) * bare_ * loose_ * uPhotos; rough = mix(rough, 0.96, pit_); coat *= 1.0 - pit_; L3 *= 1.0 - 0.55 * pit_;      // nothing shines in the hollows of his hair L3.xy *= mix(vec2(1.0), vec2(NIGHTLY ? 0.74 : 0.80, NIGHTLY ? 0.40 : 0.92), helm_);      // the ring of lamps is over him: less of it on the helmet, or that is all one sees
-  }
-`,
-  turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
-};
-const photos = photographed({ lay: [], pictures: { uPainting: { file: 'bird-and-ivy/color.webp', srgb: true }, uBust: { file: 'phocion/relief.webp', round: true } }, ...REAL });
+`;
+const photos = (day) => photographed({ day, painting: 'bird-and-ivy', scans: [BUST], head: outline(EDGE, [0.09, 0.12, 0.66, 0.76]), laid: LAID });
 const INK = {
   day: { POST: ['#8a2c1e', '#2f2320', '#d2a65c', '#5f7040', '#35607e'], STONE_: '#d6cbb5', WHITE_: '#efeade', DUSK_: '#7d8694', VIOLET_: '#8a60ff', FIELD_: '#8a2c1e', DARK_: '#1d3f45', MORTAR_: '#a8977c' },
   night: { POST: ['#5a2350', '#1b1a2b', '#c0914f', '#2f6258', '#2b4a86'], STONE_: '#968da6', WHITE_: '#b9b3cc', DUSK_: '#5f6480', VIOLET_: '#7230ff', FIELD_: '#5a2350', DARK_: '#17182c', MORTAR_: '#7d7488' },
@@ -146,18 +132,18 @@ const INK = {
 function painted(day) {
   const inks = Object.fromEntries(Object.entries(INK[day ? 'day' : 'night']).flatMap(([name, v]) => (Array.isArray(v) ? v.map((css, i) => [name + i, css]) : [[name, v]])));
   const own = pictures(day);
-  return { head: own.head + 'const vec2 EDGE_[' + EDGE.length + '] = vec2[' + EDGE.length + '](' + EDGE.map(([x, y]) => 'vec2(' + x.toFixed(3) + ', ' + y.toFixed(3) + ')').join(', ') + ');\nfloat taper(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); return length(p - a - d * t) - mix(ra, rb, t); }\nfloat crest(float f, float v, float e) { float swell = 0.08 + max(0.67 * pow(f, 1.9), 0.36 * exp(-f * 9.0)); vec2 c = (vec2(f > 0.70 ? f - 1.17 : f - 0.17, v) - vec2(0.0, 0.52)) * vec2(1.45, 1.0); float turn = smoothstep(e, -e, abs(length(c) - 0.25) - 0.085) * (1.0 - smoothstep(e, -e, c.x) * smoothstep(e, -e, c.y + 0.1)); return max(smoothstep(-e, e, swell - v), turn) * smoothstep(-e, e, v) * smoothstep(-e, e, 1.0 - v); }\n', kinds: own.kinds + KINDS, inks: { ...own.inks, ...inks }, words: { ...own.words, NIGHTLY: String(!day), MARBLE_: day ? 'vec3(0.72, 0.74, 0.76)' : 'vec3(0.92, 1.12, 1.14)', GLASS_: day ? '0.95' : '1.30', RUN_: day ? '0.85' : '0.30', MID_: 'vec2(' + C.map((v) => v.toFixed(3)).join(', ') + ')' } };
+  return { head: own.head + 'float taper(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); return length(p - a - d * t) - mix(ra, rb, t); }\nfloat crest(float f, float v, float e) { float swell = 0.08 + max(0.67 * pow(f, 1.9), 0.36 * exp(-f * 9.0)); vec2 c = (vec2(f > 0.70 ? f - 1.17 : f - 0.17, v) - vec2(0.0, 0.52)) * vec2(1.45, 1.0); float turn = smoothstep(e, -e, abs(length(c) - 0.25) - 0.085) * (1.0 - smoothstep(e, -e, c.x) * smoothstep(e, -e, c.y + 0.1)); return max(smoothstep(-e, e, swell - v), turn) * smoothstep(-e, e, v) * smoothstep(-e, e, 1.0 - v); }\n', kinds: own.kinds + KINDS, inks: { ...own.inks, ...inks }, words: { ...own.words, NIGHTLY: String(!day), GLASS_: day ? '0.95' : '1.30', RUN_: day ? '0.85' : '0.30', MID_: 'vec2(' + C.map((v) => v.toFixed(3)).join(', ') + ')' } };
 }
 
 // As smithy.js has them. The three: the ring of lamps; the cap's daylight, or after hours the violet lantern in the spire; the door.
 export const LOOK = {
   day: {
-    tint: [['#ffb566', 1], ['#fff1d8', 1], ['#d6e2f0', 1]], gain: [2.2, 1.45, 0.9], leaf: 0.80, deeper: 0.55, pictures: painted(true), photos,
+    tint: [['#ffb566', 1], ['#fff1d8', 1], ['#d6e2f0', 1]], gain: [2.2, 1.45, 0.9], leaf: 0.80, deeper: 0.55, pictures: painted(true), photos: photos(true),
     sources: [{ at: [C[0], 4.2, C[1]], size: 0.8, tint: ['#ffb566', 1] }, { at: [C[0], 11.4, C[1]], size: 0.9, tint: ['#fff1d8', 1] }, { at: [-7.1, 1.4, C[1]], size: 1.0, tint: ['#d6e2f0', 1] }],
     ambient: ['#c0b294', 0.12], fire: [C[0], 4.2, C[1], 0], outside: ['#d4dfe8', 1.0], louvre: [C[0], 11.4, C[1], 2.4], lid: 9.6, trodden: C, dado: ['#8a2c1e', 1], band: ['#2f2320', 1], tub: C, extra: ['#fff0d0'], shown: 1,
   },
   night: {
-    tint: [['#ffa850', 1], ['#7a4cff', 1], ['#7f8cf0', 1]], gain: [6.2, 1.25, 1.1], leaf: 0.40, deeper: 0.55, pictures: painted(false), photos,
+    tint: [['#ffa850', 1], ['#7a4cff', 1], ['#7f8cf0', 1]], gain: [6.2, 1.25, 1.1], leaf: 0.40, deeper: 0.55, pictures: painted(false), photos: photos(false),
     sources: [{ at: [C[0], 4.2, C[1]], size: 0.8, tint: ['#ffa850', 1] }, { at: [C[0], 15.6, C[1]], size: 1.0, tint: ['#7a4cff', 1] }, { at: [-7.1, 1.4, C[1]], size: 1.0, tint: ['#7f8cf0', 1] }],
     ambient: ['#6a5a98', 0.10], fire: [C[0], 4.2, C[1], 0], outside: ['#1d2358', 0.8], louvre: [C[0], 15.6, C[1], 1.6], lid: 9.6, trodden: C, dado: ['#5a2350', 1], band: ['#1b1a2b', 1], tub: C, extra: ['#ffe2b0'], shown: 1,
   },
