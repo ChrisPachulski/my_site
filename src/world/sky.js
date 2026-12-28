@@ -108,7 +108,7 @@ vec3 auSheet(vec3 d, vec2 to, float off, vec2 ends, float own, float t) {
 }
 ${'' /* And one right overhead, as the oculus frames it: seen from under its foot, a folded line with short rays that draw together at the zenith. */}
 vec3 auCrown(vec3 d, float t) {
-  float high = smoothstep(0.86, 0.95, d.y); if (high <= 0.0) return vec3(0.0);
+  float high = smoothstep(0.80, 0.98, d.y); if (high <= 0.0) return vec3(0.0);
   vec2 g = d.xz / d.y; vec3 sum = vec3(0.0);
   for (int i = 0; i < 18; i++) {
     float h = 1.0 + 0.11 * float(i); vec2 p = g * h * 2.1 + vec2(0.35, -0.10); p = vec2(0.80 * p.x + 0.60 * p.y, 0.80 * p.y - 0.60 * p.x);

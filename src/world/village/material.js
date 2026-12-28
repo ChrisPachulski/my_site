@@ -233,9 +233,10 @@ vec3 vlNorthern(vec3 n, float open_) {
   vec3 hue = mix(vec3(0.26, 0.38, 0.78), vec3(0.12, 0.62, 0.62), wave);
   float up = max(n.y, 0.0); float side = 1.0 - abs(n.y); float north = max(-n.z, 0.0);
   float square_ = smoothstep(29.5, 27.0, abs(g.x)) * smoothstep(31.0, 33.0, g.y) * smoothstep(82.5, 80.5, g.y);
-  float street_ = smoothstep(9.5, 7.5, abs(g.x)) * smoothstep(80.5, 82.5, g.y) * smoothstep(152.0, 149.0, g.y);
+  float over_ = smoothstep(4.5, 8.0, vVlPos.y);                         ${'' /* over the lamps' reach a wall is in the open, whatever its corners were given: the gate's towers were two black holes */}
+  float street_ = smoothstep(9.5, 7.5, abs(g.x)) * smoothstep(80.5, 82.5, g.y) * smoothstep(152.0, 149.0, g.y) * (1.0 - over_);
   vec3 sum = hue * (up * (0.75 + 0.50 * wave) + side * (0.24 + 0.60 * north)) + vec3(0.22, 0.21, 0.42) * (0.45 * up + 0.62 * side + 0.25);
-  return sum * mix(0.16, 1.0, smoothstep(0.04, 0.60, open_)) * (1.0 - 0.72 * square_ - 0.45 * street_) * (floor(vVl.z + 0.5) == ${FINISH.slate}.0 ? 0.35 : 1.0);      ${'' /* slate has a sheen of its own */}
+  return sum * mix(mix(0.16, 0.16 + 1.10 * side * step(130.0, g.y), over_), 1.0, smoothstep(0.04, 0.60, open_)) * (1.0 - 0.72 * square_ - 0.45 * street_) * (floor(vVl.z + 0.5) == ${FINISH.slate}.0 ? 0.35 : 1.0);      ${'' /* slate has a sheen of its own */}
 }`;
 
 const LAMPS = `
