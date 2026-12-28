@@ -20,9 +20,11 @@
 //   engine.setInput(pointer)            the pointer in -1..1 on both axes (unused since walk mode reads its own)
 //   engine.setView(view, ms)            walk mode's camera { pos, quat, fov, lamp } over the rail, eased in over ms; null
 //                                       eases back to the rail over ms
-//   engine.annex(make)                  what stands outside the door (src/world/village/, walk mode's alone): make(ctx)
+//   engine.annex(make, { ahead })       what stands outside the door (src/world/village/, walk mode's alone): make(ctx)
 //                                       builds it for a register, now for those in memory and with every one built after;
-//                                       null: registers built from here on go without. See furnish()
+//                                       null: registers built from here on go without. ahead: for the register on
+//                                       screen alone, at the page's idle times. See furnish()
+//   engine.hurry()                      what is being built ahead is wanted now
 //   engine.drive(fn)                    fn(now) runs before each frame is placed; while any returns true, frames
 //                                       keep coming; returns an off()
 //   engine.wake()                       asks for one frame
@@ -82,6 +84,7 @@ const BOARD_ASPECT = 16 / 9;                   // the boards' frame: the horizon
 const FADE_MS = 520;                           // the page's mode transition (App.jsx TRANSITION_MS), when none is given to follow
 const FADE_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';  // and its easing (styles.css, mode transition choreography)
 const BREATH = { period: 7000, fps: 10, depth: 0.12 };  // the halos' slow colour breath (storyboard SPEC: 7 s)
+const HANDS_OFF_MS = 2500;                       // no hand on the page for this long, and the card may be held up for the town (furnish())
 const SLEEP_S = 60;                              // this long with no hand on the mouse or the keys, and what moves by itself stands still until the next touch; 0: it never does
 const TOUCHES = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'focus'];
 const MAX_PIXEL_RATIO = 2;
@@ -1356,13 +1359,18 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // scored only while walking; place() runs with every placed frame, before it is drawn (held: the
   // pool's point slots, each { i, level }, i counting on from first); dispose() frees what the scene's
   // traversal does not reach. A register that is on screen gets it compiled and uploaded first.
+  // Built ahead (annex(make, { ahead })): with the visitor still on the page, at its idle times; hurry() is for when they come.
   let annexOf = null;
-  function furnish(r, pace) {
-    if (!annexOf || r.annex) return Promise.resolve();
-    const make = annexOf;
+  let aheadMake = null;                                               // annexOf stays null meanwhile, so that a switch of the page's register does not wait for a town
+  const furnishing = new Set();                                       // the paces of the annexes on their way
+  function furnish(r, pace, ahead = null) {
+    const make = ahead ?? annexOf;
+    if (!make || r.annex) return Promise.resolve();
     const gen = generation;
-    r.furnishing ??= (async () => {
-      const gone = () => disposed || lost || gen !== generation || r.freed;
+    if (r.furnishing) return r.furnishing;
+    if (pace) furnishing.add(pace);
+    r.furnishing = (async () => {
+      const gone = () => disposed || lost || gen !== generation || r.freed || (!!ahead && !freeTo && room !== r);
       // For what the annex builds later, with a visitor out there: root's programs made off the thread and a dot drawn with each, before any of it is shown.
       const prime = async (root) => {
         if (gone()) return;
@@ -1383,7 +1391,14 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
           await pace?.yield();
           if (gone()) break;
         }
-        if (!gone() && room === r && freeTo) await primed(renderer, annex.group, r.scene, pace?.yield, () => { if (room === r) draw(); });
+        // On a first visit a dot can hold the card, and all that moves on the page with it, for two or three seconds. Ahead of the walk each waits
+        // until the visitor's hands are off the page; one who comes to walk waits for none.
+        const still = async () => {
+          while (!gone() && !pace.urgent && !freeTo && performance.now() - touchedAt < HANDS_OFF_MS) await new Promise((go) => setTimeout(go, 200));
+          await pace.yield();
+        };
+        if (ahead) await still();
+        if (!gone() && room === r && (freeTo || ahead)) await primed(renderer, annex.group, r.scene, ahead ? still : pace?.yield, () => { if (room === r) draw(); });
       }
       if (gone()) {
         annex.dispose();
@@ -1403,7 +1418,10 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       if (disposed || lost) return;
       console.warn('world: the village did not build', e);             // the room goes on without it, its door on the sky
       annexOf = null;
-    }).finally(() => { r.furnishing = null; });
+    }).finally(() => {
+      r.furnishing = null;
+      furnishing.delete(pace);
+    });
     return r.furnishing;
   }
 
@@ -1804,10 +1822,20 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       }
       request();
     },
-    async annex(make) {
+    async annex(make, { ahead = false } = {}) {
+      aheadMake = ahead ? make : null;
+      if (ahead) {
+        if (room) await furnish(room, pacer(false), make);
+        return !!room?.annex;
+      }
       annexOf = make;
       if (make) await Promise.all(Object.values(rooms).map((r) => furnish(r, pacer(true))));
       return !!room?.annex;
+    },
+    // The visitor has come while it was being built ahead.
+    hurry() {
+      annexOf ??= aheadMake;
+      for (const pace of furnishing) pace.urgent = true;
     },
     drive(fn) {
       drivers.add(fn);

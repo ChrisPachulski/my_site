@@ -4,7 +4,7 @@
 // this (../doorway.js), which gives way once a register's village stands: after a change to what the door shows,
 // run scripts/render-door-stills.mjs.
 //
-//   createVillage(engine)     resolves a village once the register on screen has it built, or null
+//   createVillage(engine, { ahead })  resolves a village once the register on screen has it built, or null
 //   village.ground            where a visitor may stand out there (ground.js)
 //   village.start(visitor)    walk mode is on: frames are driven from now; visitor() returns
 //                             { x, y, z, yaw, pitch, speed, out }: the eye, its pace, and whether it is past the door
@@ -89,7 +89,7 @@ const pathOf = (name) => __VILLAGE_MODELS__[name] ?? (import.meta.env.DEV ? rawO
 // The forecourt's models, asked for before there is a room to build it by: a page opened at #walk is going to want them (World.jsx).
 export const fetchAhead = (rig, mode) => { for (const name of files(mode)) if (pathOf(name)) rig.loadGlb(pathOf(name), rawOf(name)); };
 
-export async function createVillage(engine) {
+export async function createVillage(engine, opts) {
   const ground = makeGround();
   const pet = makeCompanion(ground);
   const world = { pet, ground, missing: [], line: null, at: null, rooms: {}, wake: () => engine.wake() };
@@ -101,7 +101,7 @@ export async function createVillage(engine) {
 
   const now = () => engine.inspect().annex?.village ?? null;
   const make = (ctx) => build(ctx, world);
-  if (!(await engine.annex(make))) return null;
+  if (!(await engine.annex(make, opts))) return null;
 
   // Frames: the engine draws on input; out here the figures move, so while the visitor is outside, or
   // can see out of the door, a frame follows REST_MS after the last. None while the tab is hidden, or once the engine sleeps (engine.js SLEEP_S).
@@ -239,7 +239,7 @@ export async function createVillage(engine) {
       clearTimeout(timer);
       timer = 0;
     },
-    again: () => engine.annex(make),                                 // walk mode entered again: a register built meanwhile has none
+    again: (more) => engine.annex(make, more),                                 // walk mode entered again: a register built meanwhile has none
     // For the scripts (window.__village, development only). stand(id): an open spot that something can be asked
     // from and what to look at, [x, z] and { x, y, z }, about 4.5 m off, or as near to that as there is.
     stand(id) {

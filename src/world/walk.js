@@ -22,10 +22,11 @@
 //   walk.request(action)      'enter' | 'exit' | 'close', as the HUD asks
 //   walk.enter({ push, back })  walk mode on; push adds the #walk history entry; back: an entry before
 //                             it exists (a forward navigation), so leaving goes back to it
+//   walk.prepare()            the plan and the town made before the first entry, at the page's idle times
 //   walk.state()              where the visitor is, for probes
 //   walk.dispose()            walk mode off without touching history, every listener off
 //
-// Outside the south door is the village (src/world/village/, its own chunk, fetched on the first entry):
+// Outside the south door is the village (src/world/village/, its own chunk, fetched on the first entry or by prepare()):
 // a third level, 'town', whose clearance is computed from its plan (village/ground.js) and read here
 // through the same room() as the grids. The floor's grid is opened through the door's reveal once the
 // village stands, and the two hand the visitor over at DOOR_HAND, in the middle of it.
@@ -569,27 +570,49 @@ export function createWalk(engine) {
   const heightOf = (level, x, z) => (level === 'path' ? pathY(unwrap(bearingOf(x, z))) : level === 'town' ? town.ground.height(x, z) : 0);
   const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : st.level === 'town' ? town.ground.height(st.x, st.z) : 0);
   const gridOf = (level) => (level === 'path' ? plan.path : level === 'town' ? town.ground : plan.floor);
-  // Fetched and built on the first entry, and into any register built between two walks. The room is
+  // Fetched and built on the first entry, or before it (prepare()), and into any register built between two walks. The room is
   // walked meanwhile, its door shut; without it (a chunk or a build that failed) it stays shut.
-  function openTown() {
-    if (town) {
-      town.again().then((built) => built && on && town.start(visitor));
+  let made = null;                                                    // the village once made; town only while it stands in the register on screen
+  function openTown(ahead = false) {
+    if (town && engine.inspect().annex) {
+      if (!ahead) town.again().then((built) => built && on && town.start(visitor));
       return;
     }
-    townJob ??= import('./village/index.js').then(({ createVillage }) => createVillage(engine)).then((made) => {
-      if (!made) throw new Error('the village was not built');
+    if (townJob) {
+      if (!ahead) engine.hurry();
+      return;
+    }
+    if (town) {
+      town = null;
+      shutDoor();
+    }
+    const opts = { ahead };
+    const job = made ? made.again(opts).then((built) => built && made) : import('./village/index.js').then(({ createVillage }) => createVillage(engine, opts));
+    townJob = job.then((stands) => {
+      if (!stands) throw new Error('the village was not built');
+      made = stands;
       town = made;
+      townJob = null;
       if (import.meta.env.DEV) window.__village = { ...made.probe(), probe: made.probe, ground: made.ground, aim: made.aim, stand: made.stand, settled: made.settled, clear: made.ground.clear };  // for scripts/check-village.mjs; not in the build
       if (plan) opened();
       doorSign();
       if (on) town.start(visitor);
       else engine.annex(null);
     }).catch((e) => {
-      console.warn('world: the village did not load', e);
-      engine.annex(null);
       townJob = null;
+      if (ahead && on) {
+        openTown();                                                   // the register changed under it as the visitor came in
+        return;
+      }
+      if (!ahead) console.warn('world: the village did not load', e);
+      engine.annex(null);
       doorSign();
     });
+  }
+  // Before anybody walks (World.jsx, once the page has settled): the plan and the town, at the page's idle times.
+  function prepare() {
+    if (on) return;
+    ready().then(() => on || openTown(true), () => {});
   }
   // Before the door while it is shut, and facing it: why, for the HUD to say. 'waking' while the town is on its way, 'shut' when it did not come.
   function doorSign() {
@@ -598,6 +621,11 @@ export function createWalk(engine) {
     if (next === (html().getAttribute('data-walk-door') ?? '')) return;
     if (next) html().setAttribute('data-walk-door', next);
     else html().removeAttribute('data-walk-door');
+  }
+  function shutDoor() {
+    if (!plan) return;
+    for (const k of plan.floor.door) plan.floor.block[k] = 1;
+    plan.floor.dist = field(plan.floor.block);
   }
   function opened() {
     for (const k of plan.floor.door) plan.floor.block[k] = 0;
@@ -1881,6 +1909,7 @@ export function createWalk(engine) {
       else if (action === 'close') close();
     },
     enter,
+    prepare,
     exit,
     goTo,
     state: () => ({ on, ...st, hop, eyeY: view.pos.y, fovSeen: view.fov, near, panel: panel(), seated: !!seated, gliding: !!glide, glideMs: glide?.dur ?? null, speed: mo.speed, look, captured: captured(), follows: follows(), hover: hovered?.station ?? null, moving: [...keys].some((k) => !SHIFT.has(k)) || mo.speed > 0, plan: plan && { tris: plan.tris, ms: Math.round(plan.ms), nodes: plan.nodes.length } }),
