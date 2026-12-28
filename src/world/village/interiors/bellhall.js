@@ -162,19 +162,19 @@ const OLD = {
       vec2 w = vec2(${fl(PIECE.wide * PIECE.size / 2)} - bay_, p.y - ${fl(PIECE.y)}) / ${fl(PIECE.size)};
       if (min(w.x, w.y) > -0.09 && w.x < ${fl(PIECE.wide + 0.09)} && w.y < ${fl(PIECE.high + 0.09)}) {
         float e = broken(w) - 0.0045 + 0.0060 * (noise(s * 46.0) - 0.5) + 0.0030 * (noise(s * 120.0) - 0.5);
-        float jw = 0.004 + 0.052 * smoothstep(0.34, 0.72, fbm(s * 3.3 + 7.0)) + 0.012 * noise(s * 31.0); float lime_ = smoothstep(-jw - 0.002 - px, -jw, e); float near_ = smoothstep(-jw - 0.055, -jw, e);
+        float jw = 0.017 + 0.040 * smoothstep(0.34, 0.72, fbm(s * 3.3 + 7.0)) + 0.016 * fbm(s * 19.0); float sand_ = fbm(s * 90.0); float lime_ = smoothstep(-jw - 0.014, -jw + 0.004, e + 0.014 * (sand_ - 0.5)); float near_ = smoothstep(-jw - 0.055, -jw, e);
         t *= 1.0 - 0.22 * near_ * (1.0 - lime_);                      // damp has drawn out of the new plaster into the wall round it
-        vec3 set_ = mix(LIME_, plain_, 0.30) * (0.58 + 0.44 * noise(s * 24.0) + 0.34 * noise(s * 120.0)) * (0.80 + 0.40 * grime); t = mix(t, set_, lime_ * (0.80 + 0.20 * noise(s * 17.0)));
-        if (e < 0.0 && e > -0.040) t *= 1.0 - 0.62 * smoothstep(-0.003, 0.009, broken(w + vec2(-0.004, 0.015)));      // it stands a finger's breadth proud, and throws a shade under itself
+        vec3 set_ = mix(LIME_, plain_, 0.30) * (0.74 + 0.20 * fbm(s * 9.0) + 0.52 * (sand_ - 0.5) + 0.40 * (noise(s * 310.0) - 0.5) * (1.0 - smoothstep(0.0010, 0.0035, px))) * (0.86 + 0.28 * grime); t = mix(t, set_, 0.94 * lime_);
+        if (e < 0.0 && e > -0.040) t *= 1.0 - 0.52 * smoothstep(-0.003, 0.007, broken(w + vec2(-0.003, 0.010)));      // it stands a finger's breadth proud, and throws a shade under itself
         vec3 old_ = texture2D(uPainting, w / vec2(${fl(PIECE.wide)}, ${fl(PIECE.high)})).rgb; float kept_ = smoothstep(-px * 0.5, px * 0.5, e);
         old_ = OLDTONE_ * (0.93 + 0.14 * grime) * (1.0 + 0.18 * ga.g + 0.12 * gb.b); old_ = mix(old_, LIME_ * (0.75 + 0.70 * noise(s * 90.0)), 0.85 * smoothstep(0.0085, 0.0030, e - 0.005 * noise(s * 60.0)));      // where it broke, its plaster's own section
         col = mix(t, old_, kept_); col *= 1.0 - 0.45 * smoothstep(0.0035, 0.0, abs(e + 0.002));
-        h = mix(h, 0.0050 * lime_ * noise(s * 60.0), lime_); h = mix(h, 0.0012 * dot(old_, vec3(0.33)) + 0.0014 * ga.g + 0.006, kept_); rough = mix(rough, 0.94, max(lime_, kept_)); coat *= 1.0 - max(lime_, kept_);
+        h = mix(h, 0.0030 * lime_ * sand_, lime_); h = mix(h, 0.0012 * dot(old_, vec3(0.33)) + 0.0014 * ga.g + 0.006, kept_); rough = mix(rough, 0.94, max(lime_, kept_)); coat *= 1.0 - max(lime_, kept_);
       } else col = t;
       give = (col + 0.022) * rung(p, n0) * 1.7;
     } else if (abs(p.x - ${fl(ARCH)}) < 0.32 && p.y < 2.12) {        // behind him a dark arch in the blue of the four doors, for the marble to stand out from: a fifth, and nobody's
       vec2 c = vec2(p.x - ${fl(ARCH)}, p.y - 1.76); float d = max((c.y < 0.0 ? abs(c.x) : length(c)) - 0.272, 0.985 - p.y) + hand_;
-      vec3 t = DOOR_ * (0.62 + 0.80 * fbm(s * 4.0 + 9.0)) * (1.0 + 0.5 * ga.g + 0.3 * gb.b); t = mix(t, plain_ * 0.55, 0.40 * smoothstep(0.62, 0.84, fbm(s * 6.5 + 41.0) + 0.45 * (ga.r + gb.g)));
+      vec3 t = DOOR_ * (0.62 + 0.80 * fbm(s * 4.0 + 9.0)) * (1.0 + 0.5 * ga.g + 0.3 * gb.b); t = mix(t, plain_ * (NIGHTLY ? 1.6 : 0.55), 0.34 * smoothstep(0.72, 0.92, fbm(s * 6.5 + 41.0) + 0.45 * (ga.r + gb.g)));
       t = mix(t, INK0 * (0.8 + 0.4 * grime), smoothstep(-px, px, d + 0.016)); t = mix(t, INK1, 0.85 * line_(d + 0.034, 0.0026, px)); t = mix(t, plain_, 0.16 * thin_);
       float on_ = smoothstep(px, -px, d); col = mix(col, t, on_); rough = mix(rough, 0.76, on_); h *= 1.0 - 0.6 * on_; give = mix(give, (t + 0.022) * rung(p, n0) * 1.7, on_);
     }
@@ -188,13 +188,13 @@ const OLD = {
     vec3 k_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); cast_ = vec3(k_.x * g_.y + k_.z * g_.x, k_.y, k_.z * g_.y - k_.x * g_.x);
     float loose_ = max(max(smoothstep(0.058, 0.070, abs(o3.x)), smoothstep(0.02, 0.0, o3.z)), smoothstep(0.785, 0.810, up_)) * smoothstep(0.550, 0.590, up_);      // his hair, where the few triangles are farther from the scan than on his face
     float near_ = abs(m_.z * 0.16 - min(sqrt(r2_), 0.16)); float bare_ = smoothstep(0.478, 0.505, up_);      // near_: what stands behind a lock does not wear the lock. bare_: under his neck the corners' own way holds, for breast and shoulders are smooth
-    true_ = smoothstep(0.10, 0.50, dot(cast_, n0)) * (1.0 - smoothstep(0.0040 + 0.0040 * loose_, 0.0090 + 0.0080 * loose_, near_)) * bare_ * uPhotos;
+    true_ = smoothstep(mix(-0.40, 0.10, loose_), mix(0.05, 0.50, loose_), dot(cast_, n0)) * (1.0 - smoothstep(0.0060 + 0.0020 * loose_, 0.0120 + 0.0050 * loose_, near_)) * bare_ * uPhotos;      // of his face the picture sees all there is: his lids wear it whichever way their few triangles look
     vec3 fine_ = normalize(mix(n0, cast_, true_)); vec2 form_ = smoothstep(vec2(0.24), vec2(0.88), 0.5 + 0.5 * vec2(dot(vec3(abs(n0.x), n0.y, abs(n0.z)), vec3(0.355, 0.865, 0.355)), dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)))); col *= mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.y) / mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.x);
     // Hollow or ridge, from how the way it leans changes: what the chisel left between the locks, finer than the triangles are.
     gx *= 2.0; gy *= 2.0; float st_ = 0.0032; float bend_ = textureGrad(uBust, at_ + vec2(st_, 0.0), gx, gy).r - textureGrad(uBust, at_ - vec2(st_, 0.0), gx, gy).r + textureGrad(uBust, at_ + vec2(0.0, st_), gx, gy).g - textureGrad(uBust, at_ - vec2(0.0, st_), gx, gy).g;      // read a little soft, or his lids crackle
     float cut_ = clamp(bend_ * 1.5, -0.62, 0.30) * bare_ * (1.0 - smoothstep(0.010, 0.022, near_)) * mix(0.42, 1.0, loose_); vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 11.0) - 0.47));
     float tone2_ = mix(tone_, max(tone_, 0.52), 0.8 * smoothstep(0.560, 0.530, up_));      // his bare neck and breast are no hollow
-    vec3 own_ = mix(vec3(0.40, 0.35, 0.31), vec3(1.02), smoothstep(0.10, 0.62, mix(0.60, tone2_, (0.45 + 0.55 * loose_) * smoothstep(0.445, 0.500, up_)))) * (1.0 + cut_) * (0.80 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.78, 0.76, 0.77), 0.34 * vein_);
+    vec3 own_ = mix(vec3(0.40, 0.35, 0.31), vec3(1.02), smoothstep(0.10, 0.62, mix(0.60, tone2_, (0.22 + 0.78 * loose_) * smoothstep(0.445, 0.500, up_)))) * (1.0 + cut_) * (0.80 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.78, 0.76, 0.77), 0.34 * vein_ * smoothstep(0.30, 0.40, up_));
     own_ *= 1.0 + 0.10 * (fbm(vO.xy * 34.0 + vO.zz * 21.0) - 0.5) + 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(vO.xy * 420.0 + vO.zz * 310.0) - 0.5); own_ *= mix(vec3(0.86, 0.72, 0.58), vec3(1.0), smoothstep(-0.30, 0.02, cut_) * smoothstep(0.15, 0.50, mix(0.60, tone2_, loose_)));
     own_ *= STONED_; col *= mix(vec3(1.0), own_, 0.95 * uPhotos); rough = mix(rough, NIGHTLY ? 0.56 : 0.42, 0.9 * uPhotos); if (NIGHTLY) coat = mix(coat, 0.08, uPhotos);
   }
@@ -400,7 +400,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   ['I', 'II', 'III', 'IV'].forEach((n, k) => post(spots['key' + k], 0.10, 0.034, middle(n, 0.95, '#f0d9a4', STRONG), 2200));
   // As a museum's label has it: cut into the pillar and painted, and written on the wall under the old piece.
   post(spots.nameless, 0.24, 0.150, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = day ? '#7c1c14' : '#5a1626'; [['PORTRAIT', 0.27, 0.27, STRONG], ['OF A MAN', 0.27, 0.58, STRONG], ['no name is given', 0.20, 0.90, SLANT]].forEach(([text, px, y, o]) => { fit(g, text, H * px, W * 0.98, o); g.fillText(text, W / 2, H * y); }); }, 1700);
-  post(spots.piece, 0.46, 0.074, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = day ? '#5b1a12' : '#c99a50'; fit(g, 'A WOMAN HOLDING A DISH', H * 0.42, W * 0.98, STRONG); g.fillText('A WOMAN HOLDING A DISH', W / 2, H * 0.38); fit(g, 'from a wall in Italy, A.D. 1–79', H * 0.40, W * 0.98, SLANT); g.fillText('from a wall in Italy, A.D. 1–79', W / 2, H * 0.88); }, 1700);
+  post(spots.piece, 0.46, 0.074, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = day ? '#5b1a12' : '#e6bd80'; fit(g, 'A WOMAN HOLDING A DISH', H * 0.42, W * 0.98, STRONG); g.fillText('A WOMAN HOLDING A DISH', W / 2, H * 0.38); fit(g, 'from a wall in Italy, A.D. 1–79', H * 0.40, W * 0.98, SLANT); g.fillText('from a wall in Italy, A.D. 1–79', W / 2, H * 0.88); }, 1700);
   post(spots.cuthead, 1.48, 0.150, middle('Cut where it is quiet', 0.74, '#ffe9ba', STRONG), 900);
   post(spots.rule, 1.70, 0.060, (g, W, H) => {
     g.fillStyle = INKED;

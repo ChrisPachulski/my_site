@@ -72,7 +72,7 @@ SCANS = {
                             page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_,_,_KAS979,_Statens_Museum_for_Kunst,_3D_model.stl',
                             url='https://upload.wikimedia.org/wikipedia/commons/7/7b/Ubekendt%2C_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_%2C_%2C_KAS979%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
     # A man whose name the museum does not give, for the hall where it is names that tell four doors apart. He looks a little to his right; the foot's own triangles are not used (bellhall.py nobody()).
-    'unnamed-man': dict(file='smk/KAS1100-portrait-of-a-man.stl', high=0.58, front=-98.0, triangles=7500, face=(0.66, 0.20, 0.19), locks=0.85, wide=1024, tall=1024,
+    'unnamed-man': dict(file='smk/KAS1100-portrait-of-a-man.stl', high=0.58, front=-98.0, triangles=8400, face=(0.69, 0.20, 0.19), locks=0.85, wide=1024, tall=1024,
                         page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_mand,_,_KAS1100,_Statens_Museum_for_Kunst,_3D_model.stl',
                         url='https://upload.wikimedia.org/wikipedia/commons/b/be/Ubekendt%2C_Portr%C3%A6t_af_mand%2C_%2C_KAS1100%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }

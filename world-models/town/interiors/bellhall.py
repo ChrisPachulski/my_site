@@ -411,7 +411,7 @@ def nobody():
     up = np.all(high > 0.1085, axis=1) & np.any(high > 0.1140, axis=1)
     room.add('statuary', type(skin)(skin.V, T[up], skin.N.reshape(-1, 3, 3)[up].reshape(-1, 3), skin.K.reshape(-1, 3)[up].ravel(), skin.ramp, skin.finish), G, to='bust')
     foot = [(0.117, 0.0), (0.117, 0.0205), (0.106, 0.0245), (0.074, 0.052), (0.069, 0.065), (0.080, 0.083), (0.095, 0.0885), (0.0965, 0.105), (0.091, 0.1112), (0.0, 0.1112)]
-    room.add('statuary', lathe(foot, 24), G @ shift(-0.0122, 0, -0.0243), to='bust', tone=0.62)
+    room.add('statuary', lathe(foot, 32), G @ shift(-0.0122, 0, -0.0243), to='bust', tone=0.62)
     room.close = ['bust']
     room.spot('nameless', frame(M, 0, top - 0.330, 0.1325))
     # The lantern's light, as if there were more of it, on one side of his face.
