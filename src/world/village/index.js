@@ -1092,7 +1092,7 @@ float noise(vec3 x) {
 void main() {
   float through = abs(dot(normalize(vN.xz), normalize(vAt.xz)));
   float off = 1.0 - through * through;                                 // from the middle, squared: 1 at the side
-  float a = (exp(-3.6 * off) - 0.0273) * (1.0 - off * off) * smoothstep(1.0, 0.30, vUp) * (0.86 + 0.14 * exp(-vUp * 26.0));
+  float a = (exp(-3.6 * off) - 0.0273) * (1.0 - off * off) * smoothstep(1.0, 0.30, vUp) * (0.30 + 0.70 * smoothstep(0.02, 0.17, vUp));      // low where the dragon stands before it
   vec3 p = vW - vec3(0.0, 0.22 * time, 0.0);
   float dust = 0.55 * noise(p * vec3(0.55, 0.16, 0.55)) + 0.45 * noise(p * vec3(1.7, 0.6, 1.7) + 9.0);
   float mote = smoothstep(0.80, 0.97, noise(p * 4.2)) * (1.0 - smoothstep(0.10, 0.40, fwidth(vW.y)));

@@ -9,7 +9,7 @@
 //
 // Instanced pieces also know themselves: vVlOwn is the spot's place on the piece and the piece's half
 // size, in metres along its own x and z; vVlSeed a number of its own from where it is laid.
-import { aurora } from '../aurora.js';
+import { AURORA_READ } from '../aurora.js';
 // How bright a lit window's room is after hours, by its own number: one in seven has a banked fire and no more, then a candle, a room with company in it, a feast.
 // The wall about it is lit by the same (material.js).
 export const roomLevel = (who) => `(${who} < 0.14 ? 0.12 : ${who} < 0.27 ? 0.75 : ${who} < 0.80 ? 2.00 : 2.60)`;
@@ -1415,13 +1415,13 @@ export const RELIEF = `
 export const SHARP_WINDOW = true;
 export const MIRROR = `
 #ifndef VL_DAY
-${aurora({ steps: 9, fine: false })}
+${AURORA_READ}
 #endif
 vec3 vlSkyAt(vec3 d) {
   #ifdef VL_DAY
   return mix(vlAir[0].rgb, vlAir[1].rgb, pow(clamp(d.y * 1.18, 0.0, 1.0), 0.6));
   #else
-  return 1.30 * auroraAt(normalize(vec3(d.x, max(d.y, 0.0), d.z)), vlSkyClock) + vec3(0.014, 0.012, 0.036);
+  return 1.30 * auroraAt(normalize(vec3(d.x, max(d.y, 0.0), d.z))) + vec3(0.014, 0.012, 0.036);
   #endif
 }
 ${'' /* What the porch's floor shows, and the way line's bronze from the room out: the open side under the beam, with the town's fronts along its foot, */}
