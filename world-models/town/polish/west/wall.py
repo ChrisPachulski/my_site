@@ -311,10 +311,10 @@ def cresset(high=1.42):
     r = tkit.rng('cresset')
     wood, bark = (made(('west-log', k), lambda k=k: trades.log(3, 0.34, 0.040)[k]) for k in (0, 1))
     at = [shift(0, high + 0.20 + 0.035 * k, 0) @ rot('y', 73 * k) @ rot('x', 18 * (-1) ** k) for k in range(4)]
-    lay(m, 'stone-soot', wood, at)
-    lay(m, 'stone-soot', bark, at)
-    lay(m, 'stone-ash', made('west-ash', lambda: flora.rough(ball(0.15, (0, 0, 0), 2, (1, 0.35, 1)), 0.03, 9, 2)), [shift(0, high + 0.12, 0)])
-    lay(m, 'lit-ember', made('west-coal', lambda: flora.rough(ball(0.034, (0, 0, 0), 1), 0.02, 30, 1)), [shift(0.12 * math.sin(2.4 * k) * (k / 14) ** 0.5, high + 0.185 + 0.04 * r.random(), 0.12 * math.cos(2.4 * k) * (k / 14) ** 0.5) for k in range(14)], 'night')
+    lay(m, 'lit-char', wood, at)
+    lay(m, 'lit-char', bark, at)
+    lay(m, 'stone-soot', made('west-ash', lambda: flora.rough(ball(0.15, (0, 0, 0), 2, (1, 0.35, 1)), 0.03, 9, 2)), [shift(0, high + 0.12, 0)])
+    lay(m, 'lit-ember', made('west-coal', lambda: flora.rough(ball(0.034, (0, 0, 0), 1), 0.02, 30, 1)), [shift(0.14 * math.sin(2.4 * k) * (k / 22) ** 0.5, high + 0.185 + 0.05 * r.random(), 0.14 * math.cos(2.4 * k) * (k / 22) ** 0.5) for k in range(22)], 'night')
     m.add('lit-blaze', props.flames(0.2, 0.62, 6, 'cresset').xf(shift(0, high + 0.2, 0)), 'night')
     m.light((0, high + 0.65, 0.25), 'lit-fire', 260.0, 0.2, 'night')
     return m
