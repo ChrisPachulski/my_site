@@ -41,7 +41,7 @@ MILL = (30.4, 74.1)
 HATCH = 72.4
 LADY = (32.28, 1.16, 78.21, 238)                               # the portrait: her axis, how high her pillar is, and which way she is turned: her face to whoever comes in (bakery.js LADY)
 SEAT = 0.088                                                   # under this her scan is a turned foot, which is turned again here
-WHEAT = (72.53, 1.270)                                         # the old painting on the back wall: its middle, its foot (bakery.js WHEAT)
+WHEAT = (72.53, 1.173)                                         # the old painting on the back wall: its middle (bakery.js WHEAT), and how high the line under it stands
 SUN = (0.167, 0.872, 0.460)                                    # toward it, src/world/sky.js sunDir(11)
 room = Room('bakery', MODE)
 FIRE, LAMP, SKY = 0, 1, 2                                      # the light map's three: the oven; the sun down the hole, or after hours the lamps; the door and the sky
@@ -531,7 +531,7 @@ def sacks():
     oil(A @ shift(0, 0.008, 0.135) @ rot('y', -90), 1.1 if DAY else 1.5, 0.85, True)
     # On the wall at his feet: two pegs, an apron, a coil of twine. The wall over his head has the old painting.
     P = at(33.52, 1.70, Z0)
-    room.spot('wheat', (X1 - 0.004, WHEAT[1] - 0.097, WHEAT[0]))
+    room.spot('wheat', (X1 - 0.004, WHEAT[1], WHEAT[0]))
     room.add('walnut', block(-0.42, 0.42, -0.045, 0.045, 0, 0.022, bevel=0.007), P, grain='x', dice=0.3)
     room.add('oak', [geo(turn(lathe([(0.013, 0), (0.011, 0.050), (0.019, 0.066), (0.015, 0.078), (0, 0.082)], 12), 'x', 80)).xf(shift(x, 0, 0.02)) for x in (-0.28, 0.0, 0.28)], P)
     hung = [[(x * (0.05 + 0.22 * min(1.0, 2.2 * v)) + 0.012 * math.sin(3 * x), -0.74 * v + 0.05 * (1 - abs(x)) * (v < 0.1), 0.050 + 0.024 * math.sin(6.5 * x + 1.0) * min(1.0, 2.5 * v) + 0.01 * v) for x in np.linspace(-1, 1, 19)] for v in (0.0, 0.07, 0.18, 0.34, 0.55, 0.78, 1.0)]
