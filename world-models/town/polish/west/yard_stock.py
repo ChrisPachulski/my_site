@@ -254,10 +254,16 @@ def stock():
     return {'blocks': blocks(), 'drums': drums(), 'sand': sand(), 'boards': timber_stack()}
 
 
-@thing('y-bowl', 'stone-copper')
+@thing('y-bowl', 'stone-sooty')
 def _():
-    """A brazier's bowl, 0.68 m across a rolled rim, sooty within: its middle over the origin."""
-    return lathe([(0, 1.08), (0.20, 1.115), (0.30, 1.25), (0.325, 1.345), (0.344, 1.360), (0.318, 1.374), (0.285, 1.27), (0, 1.17)], 18)
+    """A brazier's bowl, 0.68 m across its rim, black with use in and out: its middle over the origin."""
+    return lathe([(0, 1.08), (0.11, 1.088), (0.20, 1.115), (0.265, 1.175), (0.30, 1.25), (0.325, 1.345), (0.316, 1.362), (0.285, 1.27), (0, 1.17)], 20)
+
+
+@thing('y-brim', 'stone-copper')
+def _():
+    """The bowl's rolled rim, where hands and the wind keep the copper bare."""
+    return lathe([(0.322, 1.338), (0.342, 1.349), (0.345, 1.362), (0.332, 1.374), (0.313, 1.362)], 20)
 
 
 def fire():
@@ -265,21 +271,25 @@ def fire():
     m = tkit.Model('brazier')
     b = Lay(m, 'brazier')
     put(b, 'y-bowl', np.eye(4))
+    put(b, 'y-brim', np.eye(4))
     for k in range(3):
         T = rot('y', 62 + 120 * k)
         for p, q, w in (((0, 0.0, 0.315), (0, 0.05, 0.285), 0.024), ((0, 0.04, 0.288), (0, 1.16, 0.205), 0.0155)):
             rod(b, p, q, w, M=T)
         put(b, 'y-ring', T @ rot('y', 60) @ shift(0, 1.265, 0.325) @ sized(0.042))
     put(b, 'y-hoop', shift(0, 0.52, 0) @ sized(0.238, 0.030, 0.238))
-    put(b, 'y-surface', shift(0, 1.262, 0) @ sized(0.285, 0.30, 0.285), 'stone-soot')
-    for k in range(9):
-        a = 2.4 * k
-        put(b, 'y-spall', place(0.06 * k ** 0.6 * math.sin(a), 1.262 + 0.012 * (k % 3), 0.06 * k ** 0.6 * math.cos(a), 45 * k, 0.085), 'stone-soot')
-        put(b, 'y-spall', place(0.055 * k ** 0.65 * math.cos(a), 1.268, 0.055 * k ** 0.65 * math.sin(a), 60 * k, 0.060), 'lit-ember', 'night')
+    put(b, 'y-surface', shift(0, 1.285, 0) @ sized(0.290, 0.30, 0.290), 'stone-soot')
+    for k in range(30):                                                # heaped over the rim in the middle, or nobody standing by it saw a coal: dead ones at the edge
+        a, d = 2.39996 * k, math.sqrt((k + 0.5) / 30)
+        T = place(0.255 * d * math.sin(a), 1.285 + 0.075 * (1 - d * d), 0.255 * d * math.cos(a), 71 * k, 0.066 + 0.026 * ((k * 0.618) % 1))
+        live = d < 0.80 and k % 5 != 3
+        put(b, 'y-spall', T, 'stone-soot', 'day' if live else 'shell')
+        if live:
+            put(b, 'y-spall', T, 'lit-ember', 'night')
     for k in range(4):
         a = 1.7 * k
-        pole(b, (0.05 * math.sin(a), 1.285, 0.05 * math.cos(a)), (0.24 * math.sin(a + 0.4), 1.335, 0.24 * math.cos(a + 0.4)), 0.022, DARK)
-    m.add('lit-blaze', props.flames(0.22, 0.56, 7, 'brazier').xf(shift(0, 1.275, 0)), 'night')
+        pole(b, (0.05 * math.sin(a), 1.365, 0.05 * math.cos(a)), (0.285 * math.sin(a + 0.4), 1.398, 0.285 * math.cos(a + 0.4)), 0.024, 'lit-char')
+    m.add('lit-blaze', props.flames(0.22, 0.56, 7, 'brazier', heap=0.05).xf(shift(0, 1.305, 0)), 'night')
     m.light((0, 1.8, 0), 'lit-fire', 260.0, 0.25, 'night')
     kit.done(b)
     return m

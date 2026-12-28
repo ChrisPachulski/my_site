@@ -1,5 +1,7 @@
 // The south: the street (the cardo) from the forecourt to the gate, its houses, the walled garden, the dovecote. index.js
 // beside this says what each entry is; world-models/town/layout.py has the numbers.
+import { CROSSING } from '../plan.js';
+
 const HOUSES = [
   { id: 'domus', at: [-12.3, 110.5], half: [8, 8.5], top: [10.6, 7.5] },
   { id: 'insula-west', at: [-11.3, 128.5], half: [7, 7.5], top: [10.6, 7.5] },
@@ -62,6 +64,7 @@ export const south = {
     ...[-1, 1].map((s) => ({ at: [3.25 * s, 115.55], half: [1.05, 35.95], y: 0.14 })),
     { at: GARDEN.at, half: [9.5, 9], y: 0.02 },
     ...[-1, 1].map((s) => ({ at: [2.4 * s, 151.08], half: [0.21, 0.78], y: 0.14 })),      // the step before each of the gate's towers
+    ...[118, 140].flatMap((z) => CROSSING.map(([x, half]) => ({ at: [x, z], half: [half, 0.42], y: 0.25 }))),
   ],
   ways: [],
   via: [[0, 93], [0, 98], [3.4, 128], [7.4, 128], [0, 148], [0, 151], ...[-8.95, 8.95].flatMap((x) => [-2, 2].map((z) => inGarden(x, z))), ...[-2, 2].flatMap((z) => [-2.45, 2.45].map((x) => inGarden(x, z))), inGarden(-2.45, 0), inGarden(2.45, 0), inGarden(7, 0)],

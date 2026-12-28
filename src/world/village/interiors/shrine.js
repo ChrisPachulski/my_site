@@ -10,40 +10,32 @@
 import { flames, shaft, sparks, steam } from './air.js';
 import { many, paper, wicks } from './many.js';
 import { KIND } from './paints.js';
-import { photographed } from './sets.js';
+import { letIn, photographed } from './sets.js';
 
 // Two things in the room are real and old (world-models/town/SOURCES.md). At the tree's left, by the marriage act, a head of Hera, who has marriages in her care: a museum's scan; its few
 // triangles take the way its surface looks, and its hollows, from the scan itself, laid out round its axis, as domus.js has it. At the tree's right a wall painted about 50 to 40 BC:
 // a woman with a shield, a man's image in it, looking up to where the leaves hang. It lies in its panel as wide as it is, 0.924 m, with the plaster it was set in round it.
-const BUST = { high: 0.580, gaze: (212 * Math.PI) / 180 };             // shrine.py GODDESS, scan.py SCANS
+// Her neck leans back from under her head, and round neck and breast the picture ends raggedly.
+const BUST = {
+  scan: 'hera-barberini', high: 0.580, gaze: (212 * Math.PI) / 180, where: 'dot(vO.xz, vO.xz) < 0.16', face: [0.515, 0.800, 0.070],      // the other ancestors are not on an axis of their own
+  bare: 'max(smoothstep(0.49, 0.53, up_) * max(smoothstep(0.61, 0.65, up_), smoothstep(-0.02, 0.03, o3.z)), smoothstep(0.19, 0.17, up_))',
+  soft: [1.6, 1.0], cut: [0.35, 1.0], most: [1.25, 1.15], cloud: 0.12, vein: 0.20, tint: [[1.12, 1.13, 1.14], [1.36, 1.50, 1.16]], rough: [0.38, 0.54], coat: [0.25, 0.08], light: [[1, 1, 1], [1.12, 0.55, 0.40]],
+};
 const OLD = { x: 13.0, y: 1.73, w: 0.924, h: 1.584 };                  // its middle on the back wall, and its size; the panel it is let into: shrine.py trim()
-const HIGH_ = BUST.high.toFixed(4);
-const REAL = (day) => ({
-  laid: `  bool bust_ = kind == ${KIND.carved} && dot(vO.xz, vO.xz) < 0.16; vec3 cast_ = n0; float true_ = 0.0; float deep_ = 1.0;      // the other ancestors are not on an axis of their own
-  if (bust_) {
-    float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); vec2 at_ = vec2(fract(0.5 + (turn_ - ${BUST.gaze.toFixed(4)}) / 6.2831853), vO.y / ${HIGH_});
-    vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = vec2((vO.z * ox.x - vO.x * ox.z) / r2_ / 6.2831853, ox.y / ${HIGH_}); vec2 gy = vec2((vO.z * oy.x - vO.x * oy.z) / r2_ / 6.2831853, oy.y / ${HIGH_});
-    vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));
-    cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); true_ = smoothstep(0.42, 0.78, dot(cast_, n0)) * uPhotos;
-    true_ *= 1.0 - smoothstep(0.004, 0.009, abs(m_.z * 0.16 - min(sqrt(r2_), 0.163)));      // what stands behind a lock of hair does not wear the lock
-    { float up_ = vO.y / ${HIGH_}; float ahead_ = dot(vO.xz, vec2(${Math.sin(BUST.gaze).toFixed(4)}, ${Math.cos(BUST.gaze).toFixed(4)})); true_ *= max(smoothstep(0.49, 0.53, up_) * max(smoothstep(0.61, 0.65, up_), smoothstep(-0.02, 0.03, ahead_)), smoothstep(0.19, 0.17, up_));      // round her neck and breast the picture ends raggedly
-      deep_ = mix(1.0, smoothstep(-0.0070, -0.0008, (textureLod(uBust, at_, 1.5).z - textureLod(uBust, at_, 5.0).z) * 0.16), true_ * smoothstep(0.70, 0.735, up_) * smoothstep(0.835, 0.80, up_)); }      // between two locks it is dark
-    ${day ? '' : 'L3.z *= 0.40; L3.y *= 0.55; L3.x *= 1.12; '}float vein_ = smoothstep(0.035, 0.0, abs(fbm(vO.zy * 5.0 + vO.x * 4.0 + 3.0) - 0.47)); col = vPaint.rgb * ${day ? 'vec3(1.12, 1.13, 1.14)' : 'vec3(1.36, 1.50, 1.16)'} * (0.90 + 0.12 * fbm(vO.xy * 9.0 + vO.z * 7.0) + 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * noise(vO.xy * 420.0 + vO.zz * 310.0)) * (1.0 - 0.10 * vein_);      // her marble
-    col *= mix(vec3(0.40, 0.35, 0.31), vec3(1.10), smoothstep(0.10, 0.62, tone_)) * mix(vec3(0.54, 0.47, 0.43), vec3(1.04), deep_); rough = ${day ? '0.38' : '0.54'}; coat = ${day ? '0.25' : '0.08'};
-  }
+const LET = (day) => letIn({
+  w: `vec2(${(OLD.x + OLD.w / 2).toFixed(4)} - p.x, p.y - ${(OLD.y - OLD.h / 2).toFixed(4)})`, big: [OLD.w, OLD.h], ragged: [0.022, 0.004], gap: [1, 1], rim: 0.26, lip: 0,
+  bed: (day ? 'vec3(1.00, 0.67, 0.36)' : 'vec3(0.58, 0.42, 0.28)') + ' * (0.62 + 0.22 * mix(0.5, noise(s * 260.0), 1.0 - smoothstep(0.001, 0.004, px)) + 0.34 * grime + 0.5 * ga.r)', tone: 'pow(old_, vec3(1.12)) * ' + (day ? '1.55' : '1.20'),
+});
+const laid = (day) => `
   { vec2 foot_ = p.xz - vec2(19.0288, 94.3155); if (n0.y > 0.8 && abs(p.y - 1.24) < 0.006 && dot(foot_, foot_) < 0.09) col *= 1.0 - 0.62 * smoothstep(0.155, 0.088, length(foot_ - vec2(0.012, 0.016)));      // her shadow: on the stand she is on, and on the red stone behind her
     if (n0.z < -0.7 && p.z > HI.z - 0.028 && p.x > 18.4) { float at2_ = min(length((p.xy - vec2(19.26, 1.70)) * vec2(1.0, 0.82)) - 0.125, length((p.xy - vec2(19.26, 1.42)) * vec2(0.92, 1.25)) - 0.155); float dark_ = 1.0 - 0.60 * smoothstep(0.075, -0.05, at2_); col *= dark_; coat *= dark_; } }
   if (uPhotos > 0.5 && p.z > HI.z - 0.028 && n0.z < -0.7 && abs(p.x - ${OLD.x.toFixed(4)}) < 0.506 && abs(p.y - ${OLD.y.toFixed(4)}) < 0.856) {      // the old wall
-    vec2 big = vec2(${OLD.w.toFixed(4)}, ${OLD.h.toFixed(4)}); vec2 w = vec2(${OLD.x.toFixed(4)} - p.x, p.y - ${OLD.y.toFixed(4)}) + 0.5 * big; vec2 in2 = min(w, big - w);
-    float e = min(in2.x, in2.y) + 0.026 * (fbm(s * 5.0 + 2.0) - 0.60) + 0.004 * (noise(s * 53.0) - 0.5); e = max(e, 0.004 * smoothstep(0.70, 0.76, noise(s * 31.0 + 4.0)) - 0.4 * max(0.0, -0.012 - e)); float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e) * step(0.0, min(in2.x, in2.y));
-    vec3 old_ = texture2D(uPainting, w / big).rgb; vec3 bed_ = ${day ? 'vec3(1.00, 0.67, 0.36)' : 'vec3(0.58, 0.42, 0.28)'} * (0.62 + 0.22 * mix(0.5, noise(s * 260.0), 1.0 - smoothstep(0.001, 0.004, px)) + 0.34 * grime + 0.5 * ga.r);
-    col = mix(bed_, pow(old_, vec3(1.12)) * ${day ? '1.55' : '1.20'}, kept_); col *= 1.0 - 0.26 * smoothstep(0.0034 + px, 0.0004, abs(e));
-    h = 0.0016 * ga.g + 0.0012 * kept_ * dot(old_, vec3(0.33)) + 0.0010 * kept_; rough = 0.94; coat = 0.0; metal = 0.0;
+    vec3 t = col; ${LET(day).edge}
+    ${LET(day).lies}
+    col = t; h = h_; rough = 0.94; coat = 0.0; metal = 0.0;
   }
-`,
-  turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
-});
-const real = (day) => photographed({ lay: [], pictures: { uPainting: { file: 'shield-bearer/color.webp', srgb: true }, uBust: { file: 'hera-barberini/relief.webp', round: true } }, ...REAL(day) });
+`;
+const real = (day) => photographed({ day, painting: 'shield-bearer', scans: [BUST], laid: laid(day) });
 
 export const LOOK = {
   day: {

@@ -16,10 +16,12 @@ import { subscribe, snapshot } from '../world/bridge.js';
 // data-world and unmounts the canvas, so the page falls back to today's page. The page's controls
 // drive the stations through the bridge (src/world/bridge.js, in the main bundle): the engine
 // starts from its snapshot and hears every change after. Walk mode (src/world/walk.js) is its own
-// chunk, fetched on the first request to enter or a #walk URL; while it is on the rail is ignored
+// chunk, fetched on the first request to enter, a #walk URL, or once the page has settled (AHEAD_MS); while it is on the rail is ignored
 // (docking a section changes the page's height), and it is picked up again when walk mode ends.
 
 const NAV_H = 80;                                                   // the page's scroll-padding-top: a section has arrived when its top is under the nav
+const AHEAD_MS = 5000;                                              // the page has been live this long, and still for STILL_MS, before the town outside the door is built ahead of a walk
+const STILL_MS = 1200;
 const LEAD = 0.7;                                                   // the camera leaves for the next station over the last 70% of a viewport before it arrives
 const FADE_IN_MS = 700;
 const SPLIT = 'data-world-split';                                   // the split layout (world.css); index.html's head sets it before the first paint when the room is likely
@@ -493,6 +495,25 @@ export default function World() {
         window.addEventListener('world:wipe', onWipe);
         offs.push(() => window.removeEventListener('world:wipe', onWipe));
         setReady(true);
+        // The town outside the door is built before anybody asks to walk, once the page has settled: it takes a first visit's card
+        // up to half a minute (its shaders), and the door is shut until then. Again after a switch of the register. Not for who saves data.
+        const link = navigator.connection;
+        const spare = !link?.saveData && !/2g|3g/.test(link?.effectiveType ?? '') && !(navigator.deviceMemory < 4);
+        let ahead = 0;
+        const settle = (ms) => {
+          clearTimeout(ahead);
+          if (spare) ahead = setTimeout(getAhead, ms);
+        };
+        const getAhead = () => {
+          if (html.getAttribute('data-walk') === 'on') return;
+          if (document.visibilityState !== 'visible' || html.hasAttribute('data-match') || performance.now() - lastScroll < STILL_MS) settle(1000);
+          else loadWalk().then((w) => w?.prepare());
+        };
+        settle(AHEAD_MS);
+        const turned = new MutationObserver(() => settle(AHEAD_MS));
+        turned.observe(html, { attributes: true, attributeFilter: ['data-theme'] });
+        offs.push(() => clearTimeout(ahead));
+        offs.push(() => turned.disconnect());
         const walkFrame = requestAnimationFrame(() => walkFromUrl({ push: false }));
         offs.push(() => cancelAnimationFrame(walkFrame));
       })

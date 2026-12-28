@@ -93,7 +93,7 @@ def cupboard(m, x, z):
                     if r.random() < 0.55:
                         tags.append(G @ place(cx + px, cy + py - 0.004, front + 0.026, 12 * (r.random() - 0.5)) @ tkit.rot('z', 24 * (r.random() - 0.5)))
     for n, Ms in at.items():
-        for j, paper in enumerate(('stone-paper', 'stone-cloth-cream', 'stone-wood-worn')):       # new, handled, and brown with age
+        for j, paper in enumerate(('stone-paper', 'stone-paper', 'stone-paper-old')):       # new, handled, and brown with age
             some = [M for i, M in enumerate(Ms) if (0, 1, 0, 2, 1)[(i * 7 + n) % 5] == j]
             if some:
                 m.add(paper, scatter(kinds[n][0], some))

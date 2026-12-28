@@ -634,20 +634,30 @@ def forge():
     bed = [(0.0, 0.10), (0.20, 0.092), (0.36, 0.062), (0.47, 0.022), (0.52, 0.0)]
     m.add('lit-fire', geo(loft([[(1.08 * R * (1 + 0.1 * rough(4 * math.sin(a), 4 * math.cos(a), R * 5)) * math.sin(a), y, 0.70 * R * math.cos(a)) for a in (TAU * i / 16 for i in range(16))] for R, y in bed[::-1]] + [[(0.01 * math.sin(TAU * i / 16), 0.10, 0.01 * math.cos(TAU * i / 16)) for i in range(16)]])).xf(shift(0, 0.90, -0.34)))
     r = tkit.rng('coals')
-    for k in range(122):
+    for k in range(230):
         a, d = TAU * r.random(), r.random() ** 0.55
         x, z = 0.60 * d * math.sin(a), -0.34 + 0.40 * d * math.cos(a)
         y = 0.90 + 0.105 * max(0.0, 1 - d * d) + 0.012
-        dead = r.random() < 0.10 + 0.95 * max(0.0, d - 0.55) / 0.45
+        dead = r.random() < 0.20 + 0.95 * max(0.0, d - 0.45) / 0.45
         big = (0.024 + 0.022 * r.random()) * (1.15 if dead else 1)
         by.setdefault(('stone-soot' if dead else 'lit-fire', 'coal-' + 'abc'[k % 3]), []).append(place(x, y, z, 360 * r.random(), big) @ rot('x', 60 * (r.random() - 0.5)))
+    for k in range(150):                                                # charcoal banked round the fire and against the back, lowest where the smith works
+        a, d = TAU * k / 150 + 0.05 * r.random(), 0.66 + 0.34 * r.random()
+        x, z = 0.80 * d * math.sin(a), -0.38 + 0.44 * d * math.cos(a)
+        if z > -0.06 and x < 0.45:
+            continue
+        up = (0.115 - 0.055 * math.cos(a)) * math.sin(math.pi * min(1.0, (1.06 - d) / 0.40)) ** 0.7
+        by.setdefault(('stone-soot', 'coal-' + 'abc'[k % 3]), []).append(place(x, 0.905 + up * (0.45 + 0.55 * r.random()), z, 360 * r.random(), 0.030 + 0.024 * r.random()) @ rot('x', 80 * r.random()))
     for k in range(24):                                                 # fresh charcoal, in the corner by the bellows
         a, d = TAU * r.random(), r.random() ** 0.6
         by.setdefault(('stone-soot', 'coal-' + 'abc'[k % 3]), []).append(place(0.70 + 0.13 * d * math.sin(a), 0.912 + 0.085 * (1 - d) , -0.55 + 0.20 * d * math.cos(a), 360 * r.random(), 0.030 + 0.020 * r.random()) @ rot('x', 80 * r.random()))
     stains(m, 'shell', 'stone-ash', ((0.05, 0.9075, 0.02, 0.56, 0.13, 2), (-0.62, 0.9065, -0.28, 0.17, 0.30, 5)))
     stains(m, 'shell', 'stone-soot', ((0.30, 0.9055, 0.12, 0.50, 0.20, 9), (-0.45, 0.9050, 0.10, 0.34, 0.20, 12)))
     crumbs(by, 'stone-soot', 0.1, 0.905, 0.14, 0.75, 26, 'cinders', 0.010, 0.17)
-    m.add('lit-blaze', props.flames(0.42, 0.62, 8, 'forge').xf(shift(0, 0.96, -0.36)))
+    m.add('lit-blaze', props.flames(0.46, 0.56, 9, 'forge', 1.0, 0.055).xf(shift(0, 0.955, -0.36)))
+    m.add('lit-blaze', props.smoke(1.5, 0.0, 1).xf(shift(0.06, 1.22, -0.40)))                    # up into the hood
+    m.add('lit-blaze', props.smoke(1.7, 0.3, 1).xf(shift(-0.42, 1.86, 0.47)))                    # what the hood lets by, over its lip
+    m.add('lit-blaze', props.smoke(6.6, 2.0).xf(shift(0, 6.52, -0.50)))
     m.light((0, 1.5, 0.0), 'lit-fire', 380.0, 0.3, 'day')
     m.light((0, 1.5, 0.0), 'lit-fire', 700.0, 0.3, 'night')
     # in the fire: a pot of melted metal, and a bar coming to its heat
@@ -720,7 +730,7 @@ def forge():
         band(by, 'stone-iron', 0.301 if y < 0.2 else 0.286, y, 0.036, A)
     body, bright, hole = anvil()
     m.add('stone-iron', geo(body).xf(A))
-    m.add('stone-fish', geo(bright).xf(A))
+    m.add('stone-steel', geo(bright).xf(A))
     m.add('stone-dark', geo(hole).xf(A))
     strap = [(0.302 * math.sin(a), 0.36, 0.302 * math.cos(a)) for a in np.linspace(0.15, 1.75, 7)]      # and a strap round its near side with tools stuck through
     m.add('stone-leather', geo(loft([[(x * f, y + h, z * f) for f, h in ((0.985, -0.022), (1.05, -0.022), (1.05, 0.022), (0.985, 0.022))] for x, y, z in strap])).xf(A))
@@ -968,7 +978,9 @@ def oven():
         dead = r.random() < 0.08 + 0.9 * max(0.0, d - 0.6) / 0.4
         by.setdefault(('stone-soot' if dead else 'lit-fire', 'coal-' + 'abc'[k % 3]), []).append(bed @ place(0.33 * d * math.sin(a), 0.012 + 0.098 * (1 - d * d), 0.31 * d * math.cos(a), 360 * r.random(), 0.026 + 0.022 * r.random()) @ rot('x', 70 * (r.random() - 0.5)))
     by.setdefault(('stone-soot', 'wood-a'), []).extend([bed @ shift(-0.20, 0.085, -0.13) @ rot('y', 84) @ rot('x', -5), bed @ shift(0.17, 0.115, -0.04) @ rot('y', -72) @ rot('x', -9) @ size(0.9, 0.9, 0.80)])
-    m.add('lit-blaze', props.flames(0.27, 0.42, 7, 'oven').xf(bed @ shift(0, 0.015, -0.02)))
+    m.add('lit-blaze', props.flames(0.27, 0.42, 7, 'oven', 0.0, 0.03).xf(bed @ shift(0, 0.035, -0.02)))
+    m.add('lit-blaze', props.smoke(2.3, 0.4).xf(shift(-0.02, 1.47, 1.06)))                     # out under the crown of the mouth and up its face
+    m.add('lit-blaze', props.smoke(5.4, 1.7).xf(shift(0, 4.30, -0.50)))
     for x, z, yaw, s in ((-0.22, 0.26, 10, 0.92), (-0.34, -0.02, 60, 0.95)):
         loaves(by, place(x, 0.912, z, yaw) @ size(s), '8')
     stains(m, 'shell', 'stone-ash', ((0.12, 0.9185, 0.42, 0.26, 0.20, 4), (0.16, 0.9235, 1.10, 0.24, 0.09, 7)))

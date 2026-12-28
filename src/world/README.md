@@ -707,6 +707,11 @@ Lint with `npx eslint src scripts`. The baseline is 17 problems, all from before
 
 ## The door and the oculus
 
+**The town ahead of the walk.** Five seconds after the room is up, once the page has been still for a moment, `World.jsx` has walk mode's chunk make its
+plan and build the town at the page's idle times (`walk.prepare()`, `engine.annex(make, { ahead })`), so the door is open when the visitor comes to walk. Only the register
+on screen is built, again after a switch; the page does not draw it. Not for a visitor who saves data, on a slow connection or with little memory.
+Who walks sooner hurries it (`engine.hurry()`), and the HUD says at the door that the town is on its way.
+
 **The door.** Once the room is up the engine fetches `doorway.js` (a chunk of its own) and one picture,
 `public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. That is all the page
 without walk mode loads of the town. The picture is an atlas (`CELLS`): the passage and the porch's floor seen flat, and the columns, the

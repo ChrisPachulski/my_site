@@ -1,10 +1,11 @@
 // The sky beyond the oculus and the slit windows, per mode.
-//   night: the page's aurora (cryo, magenta and violet washes over #07060d) drawn as slow
-//          curtains, with steady stars; a faint aurora-coloured column falls through the oculus.
+//   night: a dark sky full of steady stars with the aurora hung across the north of it and in the south-east, folded curtains
+//          in the page's cryo, violet and magenta that drift slowly; a faint aurora-coloured column falls through the oculus.
 //   day:   a pale sky over warm paper light; the sun shaft through the oculus onto the card.
 // buildSky(ctx) returns { group, sun } where sun is the shaft's direction (toward the sun).
 import { THREE, color, seeded } from './rig.js';
 import { ROOM } from './shell.js';
+import { aurora, skyClock } from './aurora.js';
 
 const NOISE = [
   'float sbHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
@@ -52,15 +53,14 @@ export function sunHit(dir = SUN) {
 }
 
 function skyMaterial(p, night) {
-  const a = p.aurora;
   return new THREE.ShaderMaterial({
     uniforms: {
       zenith: { value: color(p.sky.zenith) },
       horizon: { value: color(p.sky.horizon) },
-      c0: { value: color(a[0].color, 0.75) },
-      c1: { value: color(a[1].color, 0.75) },
-      c2: { value: color(a[2].color, 0.9) },
-      night: { value: night ? 1 : 0 },
+      c0: { value: color(p.aurora[0].color, 0.75) },
+      c1: { value: color(p.aurora[1].color, 0.75) },
+      c2: { value: color(p.aurora[2].color, 0.9) },
+      time: skyClock,
       sun: { value: SUN.clone() },
       sunTint: { value: color('#f4efe4') },
       // Outdoors (village/index.js moves open from 0, the room's sky as its windows show it, to 1).
@@ -68,35 +68,39 @@ function skyMaterial(p, night) {
       openZenith: { value: color(night ? '#0d0c26' : '#5f9bd6') },
       openHorizon: { value: color(night ? '#2a2658' : '#f3ead9') },
     },
-    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: (night ? 'uniform float open; ' : '') + 'varying vec3 vDir; void main() { vDir = position' + (night ? ' - cameraPosition * open' : '') + '; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: [
-      'uniform vec3 zenith; uniform vec3 horizon; uniform vec3 c0; uniform vec3 c1; uniform vec3 c2; uniform float night; uniform vec3 sun; uniform vec3 sunTint; uniform float open; uniform vec3 openZenith; uniform vec3 openHorizon;',
+      'uniform vec3 zenith; uniform vec3 horizon; uniform vec3 c0; uniform vec3 c1; uniform vec3 c2; uniform float time; uniform vec3 sun; uniform vec3 sunTint; uniform float open; uniform vec3 openZenith; uniform vec3 openHorizon;',
       'varying vec3 vDir;',
       NOISE,
+      ...(night ? [aurora()] : []),
       'void main() {',
       '  vec3 d = normalize(vDir);',
       '  float up = clamp(d.y, -0.2, 1.0);',
       '  vec3 col = mix(horizon, zenith, smoothstep(-0.05, 0.75, up));',
       '  if (open > 0.0) col = mix(col, mix(openHorizon, openZenith, pow(clamp((up + 0.03) / 0.85, 0.0, 1.0), 0.6)), open);',
-      '  if (night > 0.5) {',
-      // Ribbons: thin curtains of violet, magenta and cyan, folded by noise, laid across the sky
-      // in a plane projection so a few of them cross the oculus from anywhere in the room. Each
-      // is brightest along its lower edge and streaked with faint rays, the way an aurora is.
-      '    vec2 q = d.xz / (d.y + 0.35);',
-      '    float warp = sbFbm(vec3(q * 1.6, 2.3)) - 0.5;',
-      '    float v = (q.y * 0.8 + q.x * 0.35 + 0.55 * warp) / 0.16;',
-      '    float k = floor(v);',
-      '    float f = fract(v);',
-      '    float edge = exp(-pow((f - 0.35) / 0.1, 2.0)) + 0.4 * exp(-pow((f - 0.55) / 0.25, 2.0));',
-      '    float rays = 0.55 + 0.45 * sbNoise(vec3(q.x * 26.0 + q.y * 9.0, k * 3.1, 0.5));',
-      '    float live = 0.25 + 0.75 * smoothstep(0.2, 0.6, sbNoise(vec3(q * 2.2 + k * 1.7, 4.0)));',
-      '    float pick = mod(k, 3.0);',
-      '    vec3 ribbon = pick < 0.5 ? c2 : (pick < 1.5 ? c1 : c0);',
-      '    col += ribbon * edge * rays * live * smoothstep(-0.02, 0.15, d.y);',
-      '    col += (c2 * 0.18 + c0 * 0.06) * exp(-abs(d.y) / 0.1);',
-      '    col = min(col, vec3(0.28));',
+      ...(night ? [
+      '    float within = (1.0 - open) * smoothstep(0.66, 0.80, d.y); vec3 ribbons = col;',
+      '    if (within < 1.0) col += auroraAt(d, time);',
+      '    col += vec3(0.004, 0.014, 0.030) * exp(-max(d.y, 0.0) / 0.12);',
+      // From the room the oculus frames a sky of its own, ribbons laid across it in a plane, a few of them wherever one stands: over
+      // one's head a curtain is no more than its hem.
+      '    if (within > 0.0) {',
+      '      vec2 q = d.xz / (d.y + 0.35);',
+      '      float warp = sbFbm(vec3(q * 1.6, 2.3)) - 0.5;',
+      '      float v = (q.y * 0.8 + q.x * 0.35 + 0.55 * warp) / 0.16;',
+      '      float k = floor(v);',
+      '      float f = fract(v);',
+      '      float edge = exp(-pow((f - 0.35) / 0.1, 2.0)) + 0.4 * exp(-pow((f - 0.55) / 0.25, 2.0));',
+      '      float rays = 0.55 + 0.45 * sbNoise(vec3(q.x * 26.0 + q.y * 9.0, k * 3.1, 0.5));',
+      '      float live = 0.25 + 0.75 * smoothstep(0.2, 0.6, sbNoise(vec3(q * 2.2 + k * 1.7, 4.0)));',
+      '      float pick = mod(k, 3.0);',
+      '      vec3 ribbon = pick < 0.5 ? c2 : (pick < 1.5 ? c1 : c0);',
+      '      ribbons = min(ribbons + ribbon * edge * rays * live, vec3(0.28));',
+      '      col = mix(col, ribbons, within);',
+      '    }',
       '    col += (sbHash(d * 1500.0) - 0.5) / 255.0;',
-      '  } else {',
+      ] : [
       '    float s = max(dot(d, normalize(sun)), 0.0);',
       '    col = mix(col, col * vec3(1.0, 0.97, 0.9), 0.4) * 0.9;',
       // Low sky is what the slits see: kept below the paper stone so they read as windows.
@@ -113,7 +117,7 @@ function skyMaterial(p, night) {
       '      col = mix(col, mix(blue, mix(vec3(1.0, 0.985, 0.95), vec3(0.76, 0.81, 0.88), shade), cloud), over);',
       '    }',
       '    col += sunTint * (pow(s, 256.0) * 0.15 + pow(s, 6.0) * 0.05);',
-      '  }',
+      ]),
       '  gl_FragColor = vec4(max(col, 0.0), 1.0);',
       '  #include <colorspace_fragment>',
       '}',
@@ -125,29 +129,39 @@ function skyMaterial(p, night) {
   });
 }
 
-// Steady stars on a sphere (nothing up there twinkles): most faint, a few bright, slightly blue.
+// Steady stars on a sphere (nothing up there twinkles): a great many at the edge of sight, fewer the brighter, a handful that one would name; thicker along
+// a band across the sky, and in loose groups. Those behind the aurora are lost in it.
 function stars(count, radius, seed) {
   const rand = seeded(seed);
   const pos = new Float32Array(count * 3);
   const col = new Float32Array(count * 3);
   const size = new Float32Array(count);
-  const tints = ['#c9d2ff', '#e8ecff', '#e8ecff', '#f2e9ff'].map((h) => color(h));
+  const tints = ['#b9c8ff', '#dfe6ff', '#eef0ff', '#fff1dc'].map((h) => color(h));
+  const band = new THREE.Vector3(0.62, 0.42, 0.66).normalize();
+  const near = [];
   for (let i = 0; i < count; i += 1) {
-    let x; let y; let z; let l;
-    do { x = rand() * 2 - 1; y = rand() * 2 - 1; z = rand() * 2 - 1; l = Math.hypot(x, y, z); } while (l < 0.05 || l > 1 || y / l < -0.05);
-    pos.set([(x / l) * radius, (y / l) * radius, (z / l) * radius], i * 3);
-    const bright = rand() ** 6;
+    let v;
+    const kin = near.length > 12 && rand() < 0.16 ? near[Math.floor(rand() * near.length)] : null;
+    do {
+      v = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
+      if (kin) v.multiplyScalar(0.075).add(kin);
+    } while (v.length() < 0.05 || (!kin && v.length() > 1) || v.y / v.length() < -0.05 || (!kin && rand() > 0.42 + 0.58 * Math.exp(-((v.dot(band) / v.length()) ** 2) / 0.045)));
+    v.normalize();
+    if (!kin && rand() < 0.012) near.push(v);
+    pos.set([v.x * radius, v.y * radius, v.z * radius], i * 3);
+    const bright = Math.min(1, 0.055 / (rand() + 0.012) ** 0.72 / 1.32);      // as they are counted: some two and a half times as many for each step fainter
     const t = tints[Math.floor(rand() * tints.length)];
-    const k = 0.25 + 1.4 * bright;
+    const k = 0.20 + 2.4 * bright;
     col.set([t.r * k, t.g * k, t.b * k], i * 3);
-    size[i] = 1.2 + 3.6 * bright;
+    size[i] = 1.7 + 6.0 * bright;
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geometry.setAttribute('size', new THREE.BufferAttribute(size, 1));
   const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
-    vertexShader: 'attribute vec3 color; attribute float size; varying vec3 vColor; void main() { vColor = color; gl_PointSize = size; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    uniforms: { time: skyClock },
+    vertexShader: 'attribute vec3 color; attribute float size; uniform float time; varying vec3 vColor;\n' + aurora({ steps: 10 }) + '\nvoid main() { vec3 lit = auroraAt(normalize(position), time); vColor = color * (1.0 - 0.94 * smoothstep(0.03, 0.26, max(lit.g, lit.b))) * smoothstep(-0.02, 0.22, normalize(position).y); gl_PointSize = size; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
     fragmentShader: 'varying vec3 vColor; void main() { vec2 p = gl_PointCoord - 0.5; float r = length(p) * 2.0; float a = exp(-r * r * 4.5) + 0.35 * exp(-r * r * 40.0); if (a < 0.01) discard; gl_FragColor = vec4(vColor * a, a); \n#include <colorspace_fragment>\n}',
     transparent: true,
     depthWrite: false,
@@ -208,7 +222,17 @@ export function buildSky(ctx) {
   dome.renderOrder = -20;
   dome.name = 'sky-dome';
   group.add(dome);
-  if (night) group.add(stars(2400, 380, 7));
+  if (night) {
+    group.add(stars(5200, 380, 7));
+    // The sky's clock goes by the frames that are drawn: it stands while none is (engine.js SLEEP_S), and for whoever has asked for less motion.
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let last = 0;
+    dome.onBeforeRender = () => {
+      const now = performance.now();
+      if (!calm.matches) skyClock.value = (skyClock.value + Math.min(0.1, (now - last) / 1000)) % 7200;
+      last = now;
+    };
+  }
   const dir = night ? new THREE.Vector3(0, 1, 0.08).normalize() : SUN.clone();
   if (p.light.shaft > 0) group.add(shaft(dir, night ? p.role.violet : '#fff4de', p.light.shaft, night ? 0.35 : 1));
   return { group, sun: dir };

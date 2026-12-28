@@ -310,7 +310,7 @@ def cast():
     x, y, z, yaw = layout.where('rotunda', 'apex')
     put(eagle.pose(C.B_PERCH), place(x, y, z, 10), 'day', 'sky-perch')
     x, y, z, yaw = layout.where('rotunda', 'dome')
-    put(great.pose(C.D_LOOM), place(0.0, 13.85, 15.6, 3), 'night', 'sky-perch')      # on the block behind the pediment, neck up over it
+    put(great.pose(C.D_LOOM), getattr(great, 'stands', place(0.0, 13.85, 15.6, 3)), 'night', 'sky-perch')      # on the block behind the pediment, neck up over it; the site's own (polish/temple.py) says where it stands
     put(eagle.pose(C.b_fly(14)), place(0.6, 10.4, 43.6, 150) @ tkit.rot('z', 14), 'day', 'sky-fly')
     put(great.pose(C.D_FLY), place(4.0, 31.0, 21.0, 205) @ tkit.rot('z', -12), 'night', 'sky-fly')
     put(eagle.pose(C.b_fly(10)), place(0.7, 21.0, -0.5, 70), 'day', 'sky-oculus')

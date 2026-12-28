@@ -11,7 +11,7 @@ import { flames, shaft, sparks, steam } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND } from './paints.js';
 import { pictures } from './pictures.js';
-import { SETS, photographed } from './sets.js';
+import { SETS, letIn, photographed } from './sets.js';
 
 const MID = 110.5;
 const TABLE = [-8.5, MID];
@@ -28,6 +28,7 @@ float craze(vec2 p) {
 }
 `;
 // Its own surfaces, set among look.js's (as pictures.js has them): a painted garden, a floor, a braided rug, the skies of the wheel.
+const LET = letIn({ w: 'vec2(-4.91 - p.x, y - 1.165)', big: [2.62, 1.922], ragged: [0.009, 0.003], gap: [0.002, 0.012], rim: 0.30, lip: 0, bed: 'MORTAR * (0.50 + 0.34 * noise(s * 90.0))', tone: 'pow(old_, vec3(1.14)) * 1.16' });
 const KINDS = `
   } else if (kind == ${KIND.domusGarden}) {                          // a garden painted all round the room, as if its walls were not there: behind a low fence, trees in fruit and birds
     float y = p.y; bool side_ = an.x > an.z; float u = side_ ? s.x : s.x + 37.0; vec3 t;
@@ -50,11 +51,10 @@ const KINDS = `
         t = mix(t, plain_, 0.20 + 0.45 * smoothstep(0.50, 0.85, noise(vec2(u * 23.0, y * 61.0)))); if (nook_ < 0.062) t = FOOT1 * (0.8 + 0.4 * grime); px = keen2_; t *= 0.90 + 0.24 * noise(vec2(u * 7.0, y * 90.0)); t *= 1.0 - 0.30 * smoothstep(0.55, 0.80, fbm(s * 3.1 + 31.0)); { float lost_ = smoothstep(0.800, 0.804, fbm(s * 1.9 + 51.0) + 0.03 * (noise(s * 34.0) - 0.5)); t = mix(t, vec3(0.34, 0.23, 0.16) * (0.6 + 0.6 * noise(s * 26.0)), lost_ * 0.9); t *= 1.0 - 0.55 * smoothstep(0.790, 0.800, fbm(s * 1.9 + 51.0) + 0.03 * (noise(s * 34.0) - 0.5)) * (1.0 - lost_); }      // where boots and chairs have been at it
       }
     } else if (uPhotos > 0.5 && p.z > HI.z - 0.05 && p.x > -7.655) {       // beside the hearth an older wall was kept, and let into the new one: garlands, a mask, a snake in a basket (SOURCES.md)
-      vec2 w = vec2(-4.91 - p.x, y - 1.165); vec2 big = vec2(2.62, 1.922); vec2 in2 = min(w, big - w); float e = min(in2.x, in2.y) + 0.009 * (fbm(s * 7.0) - 0.45) + 0.003 * (noise(s * 53.0) - 0.5); float jw = 0.002 + 0.010 * smoothstep(0.25, 0.85, noise(s * 5.0 + 2.0));
-      t = FIELD * (0.78 + 0.40 * fbm(s * vec2(2.2, 3.4) + 3.0)); t = mix(t, FOOT2, 0.75 * smoothstep(0.0040 + px, 0.0026, abs(min(in2.x, in2.y) + 0.046 + hand_))); if (p.x < -7.615) t = FOOT1 * (0.8 + 0.4 * grime);
-      t = mix(t, MORTAR * (0.50 + 0.34 * noise(s * 90.0)), smoothstep(-jw - px, -jw + 0.001, e)); t *= 1.0 - 0.45 * smoothstep(0.0030 + px, 0.0006, abs(e + jw));
-      vec3 old_ = texture2D(uPainting, w / big).rgb; float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e); t = mix(t, pow(old_, vec3(1.14)) * 1.16, kept_); t *= 1.0 - 0.30 * smoothstep(0.0030 + px, 0.0004, abs(e));
-      h = 0.0020 * ga.g + 0.0010 * kept_ * dot(old_, vec3(0.33)); rough = 0.94; coat = 0.0;
+      ${LET.edge}
+      t = FIELD * (0.78 + 0.40 * fbm(s * vec2(2.2, 3.4) + 3.0)); t = mix(t, FOOT2, 0.75 * smoothstep(0.0040 + px, 0.0026, abs(out_ + 0.046 + hand_))); if (p.x < -7.615) t = FOOT1 * (0.8 + 0.4 * grime);
+      ${LET.lies}
+      t *= 1.0 - 0.45 * smoothstep(0.0030 + px, 0.0006, abs(e + jw)); h = h_; rough = 0.94; coat = 0.0;
     } else {
       // The sky, going pale toward the fence, and four depths of leaves before it, each nearer one darker and larger. All of it by a brush: no edge is ruled, some are soft, and the paint runs out along a stroke.
       float keen_ = px; vec2 hand2_ = (vec2(noise(s * 31.0), noise(s * 31.0 + 9.0)) - 0.5) * (NIGHTLY ? 0.0016 : 0.0036) + (vec2(noise(s * 118.0), noise(s * 118.0 + 5.0)) - 0.5) * (NIGHTLY ? 0.0010 : 0.0020); u += hand2_.x; y += hand2_.y; px = max(px, 0.0009 + 0.0042 * smoothstep(0.25, 0.85, noise(s * 11.0 + 6.0)));
@@ -88,7 +88,7 @@ const KINDS = `
         vec2 q = vec2(u, y - 0.98); float net = min(abs(fract((q.x + q.y) / 0.16) - 0.5), abs(fract((q.x - q.y) / 0.16) - 0.5)) * 0.16; vec2 qs = q + vec2(0.012, -0.012); float shade_ = min(abs(fract((qs.x + qs.y) / 0.16) - 0.5), abs(fract((qs.x - qs.y) / 0.16) - 0.5)) * 0.16;
         t *= 1.0 - 0.45 * smoothstep(0.012, 0.004, shade_); t = mix(t, CANE * (0.70 + 0.5 * noise(s * 70.0)), (0.62 + 0.34 * noise(s * 19.0 + 3.0)) * smoothstep(0.0066 + px, 0.0045 - 0.5 * px, net)); float rail_ = abs(q.y - 0.295); t = mix(t, CANE * (1.10 - 20.0 * abs(rail_)) * (0.82 + 0.3 * noise(vec2(u * 9.0, y * 120.0))), 0.92 * smoothstep(0.0135 + px, 0.0115, rail_)); }
       if (uPhotos > 0.5 && p.x < LO.x + 0.05 && abs(s.x - 107.96) < 0.30) {      // behind the portrait a plain ground, arched, for her to stand out from
-        vec2 c = vec2(s.x - 107.96, y - 1.62); float d = (c.y < 0.0 ? abs(c.x) : length(c)) - 0.236 + hand_ * 0.6; t = mix(t, GROUND_ * (0.86 + 0.20 * fbm(s * 2.4 + 9.0)), smoothstep(px, -px, d)); t = mix(t, FOOT2, 0.85 * smoothstep(0.0042 + px, 0.0028, abs(d + 0.022))); t = mix(t, FOOT1, smoothstep(0.009 + px, 0.007, abs(d)));
+        vec2 c = vec2(s.x - 107.96, y - 1.62); float d = arched(c, 0.236) + hand_ * 0.6; t = mix(t, GROUND_ * (0.86 + 0.20 * fbm(s * 2.4 + 9.0)), smoothstep(px, -px, d)); t = mix(t, FOOT2, 0.85 * smoothstep(0.0042 + px, 0.0028, abs(d + 0.022))); t = mix(t, FOOT1, smoothstep(0.009 + px, 0.007, abs(d)));
       }
       if (y > 3.22) t = FOOT0 * 0.95;
       if (p.z > HI.z - 0.05) { float up_ = clamp((y - 0.95) / 0.95, 0.0, 1.0); float plume = abs(s.x + 9.2 + 0.10 * (fbm(vec2(y * 3.0, 2.0)) - 0.45)) - (0.08 + 0.34 * up_) + 0.30 * (fbm(s * vec2(4.0, 1.8) + 6.0) - 0.45); t = mix(t, t * vec3(0.20, 0.18, 0.17), smoothstep(0.42, -0.30, plume) * smoothstep(0.0, 0.70, up_) * 0.88); }      // smoke, over the hearth
@@ -156,7 +156,7 @@ const KINDS = `
     give = (in_ * bright + g * 0.55 * pow(1.0 - nv_, 2.6)) * GEM * vKind.z + (0.35 + 0.65 * g) * 0.42 * streak * GEM * side1; col = in_ * 0.42; coat = 1.0;
 `;
 // The portrait, a scan of a Roman girl's (SOURCES.md, sets.js scans): domus.py GAZE, scan.py SCANS.
-const BUST = { picture: 'uBust', paint: 'statuary', high: 0.455, gaze: (74 * Math.PI) / 180, stone: 'marble' };
+const BUST = { scan: 'minatia-polla', high: 0.455, gaze: (74 * Math.PI) / 180, stone: 'marble', face: [0.550, 0.800, 0.060], flat: 'max(0.85 * smoothstep(0.53, 0.47, up_), smoothstep(0.955, 0.975, up_))', tone: [1, 1], deep: [0.85, 0.85], dust: [0.02, 0.50], dark: 0.44, brown: 0.5, cloud: 0.10, vein: 0, rough: [0.40, 0.56] };
 // Where colour is done, after the photographs: what age did to the garden, and to the red foot under it. It is one wall: what has happened to the plaster has happened to the paint on it.
 const AGED = `
   bool old_ = p.z > HI.z - 0.05 && p.x > -7.655 && p.y > 0.94 && uPhotos > 0.5;       // the wall beside the hearth, which has its own age
@@ -182,18 +182,18 @@ const AGED = `
       rough = mix(rough, 0.95, 0.85 * foot_); coat *= 1.0 - 0.9 * foot_;
     }
   }
-  if (bust_) { rough = mix(rough, NIGHTLY ? 0.56 : 0.40, 0.9 * uPhotos); if (NIGHTLY) { col *= mix(vec3(1.0), vec3(1.42, 1.48, 1.02), uPhotos); coat = mix(coat, 0.08, uPhotos); } }
 `;
 // Which photographs lie on what (sets.js): the paints they were judged on, each beside itself without one, at arm's length.
 const WOODS = ['oak', 'oakdark', 'walnut', 'walnutdark', 'deal', 'lacquer'];
 const laid = (day) => photographed({
+  day,
   lay: [
     ...(day ? [] : [{ set: 'wood', paints: ['domus-floor'], metres: 0.80, colour: 0.75, relief: 0.8, rough: 0.5, rows: 0.235 }]),
     { set: 'marble', paints: ['stone'], metres: 1.70, colour: 0.85, relief: 0.35, rough: 0.5, tint: [1.27, 1.26, 1.28], sheen: 0.30 },
     { set: 'wood', paints: WOODS, metres: 0.60, colour: 0.8, relief: 0.6, rough: 0.35 },
     { set: 'wood', paints: ['boards'], metres: 0.75, colour: 0.8, relief: 0.5, rough: 0.35, rows: 0.21 },
   ],
-  pictures: { uPainting: { file: 'garland/color.webp', srgb: true }, uBust: { file: 'minatia-polla/relief.webp', round: true } },
+  painting: 'garland',
   scans: [BUST],
   laid: AGED,
 });

@@ -418,7 +418,7 @@ def _():
     return sector(0.165, 0.105, 62, 360, 20, 0.018)
 
 
-@thing('rind', 'stone-wax')
+@thing('rind', 'stone-rind')
 def _():
     return sector(0.170, 0.110, 63.2, 358.8, 20, 0.022)
 
@@ -1094,7 +1094,7 @@ def cream(b, colours, night):
     b.put('knife', 0, 0, 0, 0, M=M)
     b.put('haft', 0.012, 0.010, 0.018, 0, M=M)
     for x, y, z, s in ((0.93, top + 0.121, 0.20, 1.0), (0.80, top + 0.121, 0.17, 0.9), (0.87, top + 0.178, 0.185, 0.85)):
-        b.put('truckle', x, y, z, None, s, b.r.choice(('stone-cheese', 'stone-wax')))
+        b.put('truckle', x, y, z, None, s, b.r.choice(('stone-cheese', 'stone-rind')))
     b.put('basket', 0.36, top, 0.16, 0, (0.95, 0.52, 0.95))
     heap(b, 'fig', 0.36, top + 0.055, 0.16, 0.130, 12, 1.18, ('stone-cloth-brown', 'stone-fruit-plum', 'stone-cloth-brown', 'stone-fruit-green'), high=0.032)
     b.put('basket', -0.44, top, 0.36, 0, (1.12, 0.85, 1.12))
@@ -1118,11 +1118,11 @@ def cream(b, colours, night):
         b.put('cap', x, 1.182, -0.29, None, s, ('stone-cloth-cream', 'stone-cloth-red', 'stone-cloth-cream', 'stone-cloth-cream', 'stone-cloth-blue')[k])
     for k, x in enumerate((-0.18, -0.01, 0.17, 0.36)):
         for j in range((3, 1, 3, 1)[k]):
-            b.put('truckle', x + b.some(-0.006, 0.006), 1.182 + 0.055 * j, -0.30, None, b.some(0.98, 1.06), ('stone-cheese', 'stone-wax', 'stone-cheese')[(k + j) % 3])
+            b.put('truckle', x + b.some(-0.006, 0.006), 1.182 + 0.055 * j, -0.30, None, b.some(0.98, 1.06), ('stone-cheese', 'stone-rind', 'stone-cheese')[(k + j) % 3])
     for k in range(5):
         b.put('pippin', x0 + 0.14 + 0.13 * k, 1.542, -0.29 + 0.03 * (k % 2), None, 1.0, 'stone-fruit-green' if k % 3 else 'stone-fruit-gold', rz=b.some(-20, 20))
     for x, y in ((-0.18, 0), (-0.02, 0), (-0.10, 0.056)):
-        b.put('truckle', x, 1.542 + y, -0.30, None, 1.05, 'stone-wax' if y else 'stone-cheese')
+        b.put('truckle', x, 1.542 + y, -0.30, None, 1.05, 'stone-rind' if y else 'stone-cheese')
     b.put('jug', 0.18, 1.542, -0.30, 200, 0.80, 'stone-glaze-green')
     b.put('honey', 0.37, 1.542, -0.30, None, 1.25, 'stone-glaze-green')
     for k, x in enumerate((-0.98, -0.72, -0.47)):

@@ -10,7 +10,7 @@ import { shaft, sparks } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND } from './paints.js';
 import { INTERIORS } from './plan.js';
-import { photographed } from './sets.js';
+import { letIn, photographed } from './sets.js';
 import { ago, ease, even, hand, leaves, shell, span } from './towers.js';
 
 const LAMP = [5.75, 152.0];
@@ -49,47 +49,37 @@ const PLAN = INTERIORS.find((r) => r.id === 'watch');
 // Either side of the map: a real old painting of a grotto and an arbour, what may lie outside a town's walls, let into the plaster, and a museum's scan of a general in his helmet on a bracket before a painted niche (watch.py
 // painting(), portrait(); world-models/town/SOURCES.md says where both are from). PANEL: its north end, its foot, and its size on the wall.
 const PANEL = { z: 149.6625, y: 0.80, w: 0.725, h: 1.36 };
-const BUST = { picture: 'uBust', paint: 'imago', high: 0.56, gaze: -Math.PI / 2, z: 153.98 };
+const BUST = {
+  scan: 'miltiades', high: 0.56, gaze: -Math.PI / 2, z: 153.98, where: 'vPaint.a > 0.55', paint: 'HERM_',      // his paint is an old mask's wax, which nothing else here wears: made a fine-grained marble
+  loose: 'smoothstep(0.640, 0.690, up_)', bare: 'smoothstep(0.350, 0.385, up_)', flat: 'smoothstep(0.450, 0.420, up_) * smoothstep(0.02, -0.01, o3.z)', keep: [[-0.20, 0.25], [-0.20, 0.25]], near: [[0.006, 0.012], [0.006, 0.012]], soft: [1.4, 1.4], fold: [2, 2], torn: [0.08, 0.20],      // under the neck he is a plain block with smooth shoulders
+  cut: [0.9, 0.9], ridge: 0.22, most: [1.9, 1.9], tone: [1, 1], deep: [0.75, 0.75], dust: [0.05, 0.50], dark: 0.48, brown: 0.3, vein: 0.5, rough: [0.42, 0.54], coat: [0.22, 0.08], tint: [[1, 1, 1], [1, 1, 1]], light: [[1, 1, 1], [0.72, 1.12, 1]],      // the signal lamp is before him: more of what comes aslant, less of that
+  own: `float hole_ = smoothstep(0.0060, 0.0130, (textureLod(uScan0, at_, 4.8).b - m_.b) * 0.16) * smoothstep(0.64, 0.69, up_) * uPhotos; true_ *= 1.0 - hole_; col = mix(col, HERM_ * vec3(0.10, 0.085, 0.080), mix(0.55, 0.92, smoothstep(0.74, 0.78, up_)) * hole_); col *= mix(0.50, 1.0, smoothstep(0.0, 0.014, vO.y));`,      // his helmet's eyes, and the shade under its brim; and his foot on the slab
+};
 const n4 = (v) => v.toFixed(4);
-const OLD = `
+const LET = letIn({
+  w: `vec2(p.z - ${n4(PANEL.z)}, p.y - ${n4(PANEL.y)})`, big: [PANEL.w, PANEL.h], ragged: [0.009, 0.004], gap: [0.0015, 0.0075], rim: 0.15, lip: 0.60, side: 'w.x',
+  bed: 'vec3(0.40, 0.34, 0.26) * (0.20 + 0.30 * noise(s * 90.0)) * (NIGHTLY ? vec3(0.62, 0.58, 0.86) : vec3(1.0))',
+  tone: 'pow(old_, vec3(1.32)) * (NIGHTLY ? vec3(3.90) : vec3(4.55, 4.95, 5.50)); old_ = max(mix(vec3(dot(old_, vec3(0.30, 0.59, 0.11))), old_, 1.20), 0.0); old_ /= 1.0 + 0.30 * old_; if (NIGHTLY) old_ *= vec3(0.78, 1.00, 1.36)',
+});
+const LAID = `
   if (kind == ${KIND.watchwall} && an.x > 0.6 && p.x > HI.x - 0.05 && uPhotos > 0.5) {
     float bare_ = clamp((rough - 0.88) / 0.06, 0.0, 1.0); float over_ = min(1.0, bare_ * 12.0); float hand_ = 0.0040 * (noise(s * 11.0) - 0.5) + 0.0015 * (noise(s * 37.0) - 0.5); float worn_ = smoothstep(0.46, 0.80, fbm(s * 4.2 + 3.0) + 0.5 * (ga.r + gb.g)); float w3 = 0.0030 + px * 0.6;
-    vec3 lime_ = vPaint.rgb * (0.90 + 0.20 * grime) * (1.0 + 0.45 * ga.g + 0.25 * gb.b);      // round both the wall has been plastered again, over stones and all
+    vec3 wash_ = vPaint.rgb * (0.90 + 0.20 * grime) * (1.0 + 0.45 * ga.g + 0.25 * gb.b);      // round both the wall has been plastered again, over stones and all
     if (p.z < 150.71 && p.y > 0.66 && p.y < 2.262) {                    // the piece of old wall: a broken edge, mortar, and round it a border in this room's own colours
-      vec2 big = vec2(${n4(PANEL.w)}, ${n4(PANEL.h)}); vec2 w = vec2(p.z - ${n4(PANEL.z)}, p.y - ${n4(PANEL.y)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y);
-      float e = out_ + 0.009 * (fbm(s * 7.0) - 0.45) + 0.004 * (noise(s * 53.0) - 0.5); L3.z *= mix(1.0, 0.40, smoothstep(150.52, 150.66, p.z)); float jw = 0.0015 + 0.006 * smoothstep(0.35, 0.85, noise(s * 9.0 + 2.0)); float nd_ = -0.105 - min(min(w.x, big.x - w.x) + 0.12, min(w.y + 0.08, big.y - w.y)) + 0.030 * (fbm(s * 5.0 + 9.0) - 0.45) + 0.008 * (noise(s * 31.0) - 0.5); float new_ = smoothstep(px, -px, nd_); vec3 t = mix(col, lime_, new_ * over_); h = mix(h, 0.012, smoothstep(0.0, -0.035, nd_)); rough = mix(rough, 0.88, new_); deep = mix(deep, 1.0, new_);
+      ${LET.edge}
+      L3.z *= mix(1.0, 0.40, smoothstep(150.52, 150.66, p.z)); float nd_ = -0.105 - min(min(w.x, big.x - w.x) + 0.12, min(w.y + 0.08, big.y - w.y)) + 0.030 * (fbm(s * 5.0 + 9.0) - 0.45) + 0.008 * (noise(s * 31.0) - 0.5); float new_ = smoothstep(px, -px, nd_); vec3 t = mix(col, wash_, new_ * over_); h = mix(h, 0.012, smoothstep(0.0, -0.035, nd_)); rough = mix(rough, 0.88, new_); deep = mix(deep, 1.0, new_);
       float has_ = max(new_, 1.0 - bare_) * (1.0 - 0.72 * worn_); t = mix(t, FOOT0 * (0.72 + 0.50 * grime) * (1.0 + 0.5 * ga.g), has_ * smoothstep(px, -px, abs(out_ + 0.022 + hand_) - 0.016)); t = mix(t, FOOT1, has_ * smoothstep(w3 + px, w3 - 0.0015, abs(out_ + 0.044 + hand_)));
-      t = mix(t, vec3(0.40, 0.34, 0.26) * (0.20 + 0.30 * noise(s * 90.0)) * (NIGHTLY ? vec3(0.62, 0.58, 0.86) : vec3(1.0)), smoothstep(-jw - px, -jw + 0.001, e));
-      vec3 old_ = texture2D(uPanel, w / big).rgb; float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e); old_ = pow(old_, vec3(1.32)) * (NIGHTLY ? vec3(3.90) : vec3(4.55, 4.95, 5.50)); old_ = max(mix(vec3(dot(old_, vec3(0.30, 0.59, 0.11))), old_, 1.20), 0.0); old_ /= 1.0 + 0.30 * old_; if (NIGHTLY) { old_ *= vec3(0.78, 1.00, 1.36); L3.y *= mix(1.0, 0.50, kept_); L3.x *= mix(1.0, 0.70, kept_); }      // by lamplight it would bleach
-      col = mix(t, old_, kept_); col *= 1.0 - (0.60 * smoothstep(0.016, 0.0, min(w.x, big.y - w.y) + e - out_) + 0.25 * smoothstep(0.005, 0.0, e)) * kept_;      // it lies a little deeper than the wall: the lip's shade, on the lamp's side and under the top
-      h = mix(h, 0.0012 * dot(old_, vec3(0.33)) - 0.004, kept_); rough = mix(rough, 0.94, kept_); deep = mix(deep, 1.0, kept_);
+      ${LET.lies}
+      if (NIGHTLY) { L3.y *= mix(1.0, 0.50, kept_); L3.x *= mix(1.0, 0.70, kept_); } col = t; h = mix(h, h_, kept_); rough = mix(rough, 0.94, kept_); deep = mix(deep, 1.0, kept_);      // by lamplight it would bleach
     } else if (p.z > 153.46 && p.y > 0.86 && p.y < 2.262) {             // a niche that is only painted, so that pale marble has something dark behind it
       vec2 q = vec2(p.z - ${n4(BUST.z)}, p.y); float in_ = q.y < 1.86 ? max(abs(q.x) - 0.31, 1.02 - q.y) : length(q - vec2(0.0, 1.86)) - 0.31; in_ += hand_; float has_ = smoothstep(px, -px, in_); worn_ *= clamp(smoothstep(-0.13, -0.02, in_) + smoothstep(1.34, 1.10, q.y), 0.0, 1.0);      // worn at its edge and foot; behind his head it is whole
-      float nd_ = in_ - 0.095 + 0.050 * (fbm(s * 5.0 + 9.0) - 0.45) + 0.008 * (noise(s * 31.0) - 0.5); float new_ = smoothstep(px, -px, nd_); col = mix(col, lime_, new_ * over_); h = mix(h, 0.012, smoothstep(0.0, -0.035, nd_)); rough = mix(rough, 0.88, new_); deep = mix(deep, 1.0, new_);
+      float nd_ = in_ - 0.095 + 0.050 * (fbm(s * 5.0 + 9.0) - 0.45) + 0.008 * (noise(s * 31.0) - 0.5); float new_ = smoothstep(px, -px, nd_); col = mix(col, wash_, new_ * over_); h = mix(h, 0.012, smoothstep(0.0, -0.035, nd_)); rough = mix(rough, 0.88, new_); deep = mix(deep, 1.0, new_);
       vec3 t = FOOT0 * (0.50 + 0.42 * fbm(s * vec2(2.4, 5.0) + 3.0)) * (1.0 + 0.6 * ga.g + 0.3 * gb.b) * mix(0.42, 1.0, smoothstep(0.0, 0.16, -in_ + 0.05 * clamp(q.x / 0.31, -1.0, 1.0))); t = mix(t, FOOT1 * 0.8, smoothstep(px, -px, abs(in_ + 0.007) - 0.007)); t = mix(t, FOOT2 * (0.7 + 0.3 * grime), 0.85 * (1.0 - 0.7 * worn_) * smoothstep(w3 + px, w3 - 0.0015, abs(in_ + 0.030)));
       col = mix(col, t, has_ * (1.0 - 0.30 * worn_));
     }
   }
-  if (bust_) {
-    // His paint is an old mask's wax, which nothing else here wears: made a fine-grained marble, and shaded all over again by the picture read a little softer than sets.js reads it. At his lids and
-    // his brim the scan leans far from the few triangles, and passing from the one to the other there drew ragged lines.
-    float up_ = vO.y / ${n4(BUST.high)}; float r_ = length(vO.xz); float turn_ = atan(vO.x, vO.z); vec2 k_ = vec2(fract(0.5 + (turn_ - (${n4(BUST.gaze)})) / 6.2831853), up_); float soft_ = max(0.9, log2(length(fwidth(vO)) / 0.0006));
-    vec3 m_ = textureLod(uBust, k_, soft_).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_)); cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y));
-    float low_ = smoothstep(0.385, 0.350, up_);                       // under the neck he is a plain block with smooth shoulders, wider than the picture reaches (scan.py REACH): there the corners' own way holds
-    float around_ = textureLod(uBust, k_, max(soft_, 4.8)).b; float deeper_ = (around_ - m_.b) * 0.16; float hole_ = smoothstep(0.0060, 0.0130, deeper_) * smoothstep(0.64, 0.69, up_) * uPhotos;      // his helmet's eyes, and the shade under its brim
-    true_ = smoothstep(-0.20, 0.25, dot(cast_, n0)) * (1.0 - smoothstep(0.006, 0.012, abs(m_.z * 0.16 - r_))) * (1.0 - low_) * (1.0 - hole_) * uPhotos;
-    vec3 fine_ = normalize(mix(n0, cast_, true_)); float form_ = smoothstep(0.24, 0.88, 0.5 + 0.5 * dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)));
-    // What the chisel left in beard and curls, from how the way they lean changes from spot to spot.
-    float st_ = 0.0030; float l1_ = max(soft_, 1.2); float bend_ = textureLod(uBust, k_ + vec2(st_, 0.0), l1_).r - textureLod(uBust, k_ - vec2(st_, 0.0), l1_).r + textureLod(uBust, k_ + vec2(0.0, st_), l1_).g - textureLod(uBust, k_ - vec2(0.0, st_), l1_).g;
-    vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 4.0) - 0.47)); float hollow_ = mix(smoothstep(0.05, 0.45, tone_), smoothstep(-0.0075, 0.0035, -deeper_), 0.85 * true_);
-    col = HERM_ * (0.82 + 0.30 * fbm(q.xy * 3.1 + q.zx * 1.7)) * (0.96 + 0.08 * noise(vO.xy * 260.0 + vO.z * 170.0)) * mix(vec3(1.0), vec3(0.76, 0.73, 0.74), 0.50 * vein_) * mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_);
-    col *= mix(vec3(0.50, 0.45, 0.41), vec3(1.05), hollow_) * (1.0 + clamp(bend_ * 1.6, -0.50, 0.22) * (1.0 - low_) * uPhotos) * mix(0.50, 1.0, smoothstep(0.0, 0.014, vO.y));      // the last: his foot on the slab
-    col = mix(col, HERM_ * vec3(0.10, 0.085, 0.080), mix(0.55, 0.92, smoothstep(0.74, 0.78, up_)) * hole_);
-    rough = mix(rough, NIGHTLY ? 0.54 : 0.42, 0.9 * uPhotos); coat = mix(coat, NIGHTLY ? 0.08 : 0.22, uPhotos);
-    if (NIGHTLY) { L3.x *= 0.72; L3.y *= 1.12; }                      // the signal lamp is before him: more of what comes aslant, less of that
-  }
 `;
-const photos = photographed({ lay: [], pictures: { uPanel: { file: 'grotto/color.webp', srgb: true }, uBust: { file: 'miltiades/relief.webp', round: true } }, scans: [BUST], laid: OLD });
+const photos = (day) => photographed({ day, painting: 'grotto', scans: [BUST], laid: LAID });
 const painted = (day) => shell(day, PLAN, {
   inks: { FIELD_: day ? '#c2a658' : '#5a5a86', PAVE_: day ? '#d8c8a2' : '#8a80a0', RED_: day ? '#a4301c' : '#b84a3a', IRIS_: '#ff9a2a', HERM_: day ? '#d0c3ad' : '#9a99b8' },
   words: {
@@ -101,7 +91,7 @@ const painted = (day) => shell(day, PLAN, {
 });
 // The three: the signal lamp; the sun down the shaft, or after hours the moon and the small lamps; the door and the slit.
 const look = (day) => ({
-  tint: [[day ? '#ffb566' : '#ff9f48', 1], [day ? '#fff1d8' : '#ffbe7a', 1], [day ? '#cfdff2' : '#7f8cf0', 1]], gain: day ? [2.9, 2.05, 1.75] : [2.9, 2.4, 1.9], leaf: day ? 0.32 : 0.30, deeper: day ? 0.95 : 0.60, pictures: painted(day), photos,
+  tint: [[day ? '#ffb566' : '#ff9f48', 1], [day ? '#fff1d8' : '#ffbe7a', 1], [day ? '#cfdff2' : '#7f8cf0', 1]], gain: day ? [2.9, 2.05, 1.75] : [2.9, 2.4, 1.9], leaf: day ? 0.32 : 0.30, deeper: day ? 0.95 : 0.60, pictures: painted(day), photos: photos(day),
   sources: [{ at: [LAMP[0] - 0.22, 1.33, LAMP[1]], size: 0.09, tint: [day ? '#ffb566' : '#ff9f48', 1] }, { at: day ? [5.76, 4.9, 152.0] : [6.0, 1.5, 149.9], size: day ? 0.6 : 0.3, tint: [day ? '#fff1d8' : '#ffbe7a', 1] }, { at: [3.2, 1.3, 151.07], size: 0.8, tint: [day ? '#cfdff2' : '#7f8cf0', 1] }, { at: [LAMP[0], 1.97, LAMP[1]], size: 0.06, tint: ['#ffb060', 1], strength: day ? 0.10 : 0.20 }],
   ambient: day ? ['#a9a390', 0.12] : ['#5a5c92', 0.10], fire: [LAMP[0], 1.4, LAMP[1], 0], outside: day ? ['#c4d6e4', 0.9] : ['#1d2358', 0.8], louvre: [5.76, 5.2, 152.0, day ? 2.0 : 0.35], lid: 3.7, trodden: [4.6, 151.4], dado: ['#2d5560', 1], band: ['#23343c', 1], tub: LAMP, extra: ['#ffb060'], shown: 1,
 });

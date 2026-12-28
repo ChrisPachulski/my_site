@@ -13,14 +13,14 @@ G = GROUND
 MASS = 'stone-massing'
 m = Model('backdrop')
 
-# The cardo: paving between two kerbs, and the line going on down it.
-for a, b in zip(spans(80.0, 150, 6), spans(80.0, 150, 6)[1:]):
+# The cardo: paving between two kerbs, and the line going on down it, from where the forecourt's own street ends (town/civic.py PARTS).
+for a, b in zip(spans(91.0, 150, 6), spans(91.0, 150, 6)[1:]):
     for x0, x1 in ((-4.0, 0.0), (0.0, 4.0)):
         m.face('stone-floor', [(x0, G, a), (x1, G, a), (x1, G, b - 0.12), (x0, G, b - 0.12)], (0, 1, 0), m.jitter(0.09))
     m.face('stone-inset', [(-4, G - 0.015, b - 0.12), (4, G - 0.015, b - 0.12), (4, G - 0.015, b), (-4, G - 0.015, b)], (0, 1, 0))
 for sx in (-1, 1):
-    m.box(TRIM, *sorted((sx * 4.0, sx * 4.35)), G - 0.1, G + 0.12, 80.0, 148.4, skip='b')
-for a, b in zip(spans(80.0, 150, 12), spans(80.0, 150, 12)[1:]):
+    m.box(TRIM, *sorted((sx * 4.0, sx * 4.35)), G - 0.1, G + 0.12, 91.0, 148.4, skip='b')
+for a, b in zip(spans(91.0, 150, 12), spans(91.0, 150, 12)[1:]):
     m.face('paint-inlay', [(-0.12, G + 0.016, a), (0.12, G + 0.016, a), (0.12, G + 0.016, b), (-0.12, G + 0.016, b)], (0, 1, 0))
 
 

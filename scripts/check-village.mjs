@@ -89,6 +89,7 @@ async function run(browser, mode) {
     return state();
   }
 
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } }));  // who saves data gets no town ahead of the walk (World.jsx): the first entry is measured here
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   if (!(await until(() => document.documentElement.getAttribute('data-world') === 'live', null, 180000))) throw new Error('the room never came up');
   // The whole page read, as a visitor who never walks would.
