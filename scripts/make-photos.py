@@ -39,7 +39,7 @@ PAINTINGS = {
     'red-panels': ('bellhall/247016-room-F.jpg', (226, 137, 2306, 3711), 1024, 54),
     'bird-and-ivy': ('post/245840-bird-and-ivy.jpg', (629, 480, 3413, 3579), 1088, 68),
 }
-RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60, 'antinous-dionysus': 60, 'togate-man': 60, 'julius-caesar': 78, 'miltiades': 60, 'helmeted-man': 74, 'marcus-aurelius': 62, 'roman-lady': 64, 'herakles-farnese': 60, 'chrysippos': 62, 'unnamed-man': 62, 'phocion': 60}
+RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60, 'antinous-dionysus': 60, 'togate-man': 60, 'julius-caesar': 78, 'miltiades': 60, 'bearded-man': 66, 'marcus-aurelius': 62, 'roman-lady': 64, 'herakles-farnese': 60, 'chrysippos': 62, 'unnamed-man': 62, 'phocion': 60}
 ONLY = frozenset(sys.argv[1:])
 
 
