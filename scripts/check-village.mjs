@@ -319,7 +319,7 @@ async function run(browser, mode) {
   });
   check('the stair still climbs to the first landing', stair.level === 'path' && Math.abs(stair.eyeY - 6.6) < 0.15, 'eye ' + f2(stair.eyeY) + ' m');
   await page.evaluate(() => window.__walk.debug().run({ from: { x: 0, z: 9, level: 'floor', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 }));
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(2000);                                     // by night the page draws at full rate for 1.5 s after an arrival
   const within = await rate(3000);
   check('inside, the door behind, only the breath draws', within <= 13, f2(within) + ' a second');
   // Home by the nav from the piazza, and out of walk mode from it.
