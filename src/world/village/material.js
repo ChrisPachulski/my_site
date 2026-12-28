@@ -177,8 +177,13 @@ float vlShade(vec3 n) {
 const SHADE = `
 ${'' /* reach: a lantern's is 8 (paint.js LIGHT). Its pool has an edge one can see: past three metres it is soon spent. */}
 bool vlFire(vec3 c) { return c.r > 3.2 * c.g && c.b < 0.2 * c.r; }
+${'' /* And it breathes with the fire: each in its own time, by where it stands. */}
+#ifdef VL_PARTS
+uniform float vlTime;
+#endif
+float vlBreath(vec3 at) { float p = 1.7 * at.x + 2.9 * at.z; return 0.96 + 0.075 * sin(vlTime * 2.3 + p) + 0.055 * sin(vlTime * 5.7 + 2.0 * p) + 0.045 * sin(vlTime * 11.9 + 3.0 * p); }
 vec3 vlHearth(vec3 c, float d2, float reach) {
-  if (vlFire(c)) return c * mix(vec3(0.46, 0.36, 0.28), vec3(1.15, 1.30, 1.10), exp(-d2 / 6.0)) * (d2 / (d2 + 0.30));      ${'' /* a bed of coals is no point: hard by it there is no more light than a pace off */}
+  if (vlFire(c)) return c * mix(vec3(0.46, 0.36, 0.28), vec3(1.15, 1.30, 1.10), exp(-d2 / 6.0)) * (d2 / (d2 + 0.90));      ${'' /* a bed of coals is no point: hard by it there is no more light than a pace off */}
   #ifndef VL_DAY
   if (c.b < 0.3 * c.r && abs(reach - 8.0) < 0.3) { float far_ = d2 / 9.6; return c * mix(0.10, 1.70, 1.0 / (1.0 + far_ * far_ * far_)) * (d2 / (d2 + 0.55)); }
   #endif
@@ -248,6 +253,7 @@ vec3 vlLamps(vec3 n) {
     if (c.w <= 0.0 || d2 > p.w * p.w) continue;
     float cut = d2 / (p.w * p.w);
     cut = clamp(1.0 - cut * cut, 0.0, 1.0);
+    if (vlFire(c.rgb)) c.rgb *= vlBreath(p.xyz);
     c.rgb = vlHearth(c.rgb, d2, p.w); float much = c.w * cut * cut / max(d2, 0.01);
     #if defined(VL_OF_STONE)
     if (vlShine > 0.0) vlSpark += c.rgb * much * (vlShine * pow(max(dot(n, normalize(to / sqrt(d2) + normalize(cameraPosition - vVlPos))), 0.0), 260.0));
@@ -296,7 +302,7 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-25';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-26';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
@@ -327,6 +333,13 @@ vVl = vlAux;
 vVlOwn = vlOwn * 0.001;
 ${'' /* A piece's own number comes of where it is laid. It is worked out here, since a card's sine of a number so large is its own and no other's. */}
 vVlSeed = vlSeed.w < -0.5 ? vec2(vlSeed.x / 32767.0, (-vlSeed.w - 1.0) / 32766.0) : vec2(fract(sin(dot(vlSeed.xyz, vec3(12.9898, 37.719, 78.233))) * 4375.85), vlSeed.w / 32767.0);
+#endif
+#ifdef VL_SOFT
+if (abs(vlAux.z - ${FINISH.blaze}.0) < 0.5) {                           ${'' /* fire and smoke stand upright on their spot, turned to the eye; smoke goes with the one wind (props.py smoke() says how far) */}
+  vec2 vlSpot = vlSeed.xz / 16.0; vec2 vlTo = normalize(cameraPosition.xz - vlSpot + 1e-4);
+  transformed.xz = vlSpot + vec2(vlTo.y, -vlTo.x) * vVlOwn.x;
+  if (vVlOwn.w > 4.0) transformed.xz += vec2(-0.6, -0.8) * mod(vVlOwn.w * 2.0 + 0.1, 10.0) * vVlSeed.y;
+}
 #endif
 vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     // A pane that lies in the plane of the wall behind it is a hair nearer the eye than that wall.
@@ -374,6 +387,7 @@ for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
   if (pointLight.distance > 0.0 && dot(vlOff, vlOff) > pointLight.distance * pointLight.distance) continue;
   if (vlBehind) { vec3 vlFrom = cameraPosition + inverseTransformDirection(pointLight.position, viewMatrix) * length(pointLight.position); if (dot(vlFrom.xz, vlFrom.xz) < 225.0) continue; }
   getPointLightInfo(pointLight, geometryPosition, directLight);
+  if (vlFire(directLight.color)) directLight.color *= vlBreath(cameraPosition + inverseTransformDirection(pointLight.position, viewMatrix) * length(pointLight.position));
   directLight.color = vlHearth(directLight.color, dot(vlOff, vlOff), pointLight.distance);
   #ifndef VL_DAY
   if (vlByWell && distance(pointLight.position, vlWellAt) < 0.2) directLight.color *= vlOver(vVlPos);
