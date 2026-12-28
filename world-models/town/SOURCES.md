@@ -58,6 +58,22 @@ Both read on 27 Dec 2026.
 | `.../sets/shield-bearer/color.webp` | "Wall painting from Room H of the Villa of P. Fannius Synistor at Boscoreale", about 50 to 40 BC, fresco, 177.8 by 102.2 cm: a woman with a shield; Metropolitan Museum of Art 03.14.7 (Rogers Fund, 1903), photograph DP140602. In the back wall's panel at the tree's right, 1.584 by 0.924 m | https://www.metmuseum.org/art/collection/search/247011, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247011 | `"isPublicDomain": true`; what the service says of that field stands under the domus | Cut out of the grey ground, the museum's wooden mount, the strip of new plaster down its left side and the dark band along its foot: what is kept is about nine tenths of it each way, shown at its own size (0.583 as wide as tall; by the museum's measure the whole is 0.575). Made 1152 px wide, WebP. The room's shader makes it lighter by day and gives it a broken edge in new plaster |
 
 The scan's page also calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan of a head; its CC0 line is of the file itself. The museum's own website was not opened for the painting: it answers a script with a bot check.
+## The library
+
+All read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/homer/relief.webp`, `world-models/town/interiors/scans/homer.npz` | "Portræt af Homer (8. årh. f.Kr.), græsk digter": a plaster cast ("Gipsafstøbning") of a portrait of Homer, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS210. On a bracket on the west column past the table | https://commons.wikimedia.org/w/index.php?curid=146328995 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.52 m foot and all (the file has no unit; its head comes out at life size), 900,008 triangles cut to 3,000, and the scan's own surface laid out round its axis as a picture. `interiors/library.py` turns its round foot again to the circles that fit the scan's best, and leaves out the hollow back, which looks at the column. The file's address and SHA-256 are in `scans/homer.json` |
+| `.../sets/plato/relief.webp`, `.../scans/plato.npz` | "Platon (427-347 f.Kr.), græsk filosof": a plaster cast ("Gipsafstøbning") of a portrait of Plato, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS2111. On a bracket on the east column past the table | https://commons.wikimedia.org/w/index.php?curid=146177578 | The same two sentences | The same: scaled to 0.40 m foot and all, 1,714,254 triangles cut to 2,600, its foot turned again too. `scans/plato.json` |
+| `.../sets/muse/color.webp` | "Fragment of a Yellow Fresco Panel with Muse" (also "Fresco with a Muse"), Roman, A.D. 1–79, fresco, 63.2 by 40 cm in its backing; J. Paul Getty Museum 70.AG.92, image 00762501. Framed, on the column to the right of the niche, 0.64 by 1.00 m | https://www.getty.edu/art/collection/object/103SQ3, and its record at https://data.getty.edu/museum/collection/object/2088ca45-7c0f-410a-a342-748d95c7fd5d | "Images provided here are believed to be in the public domain and are available under CC0 through Getty's Open Content Program"; the record says "No Copyright" and "Public Domain" | Fetched 3000 px wide from the museum's image service; the black ground and the backing's edge cut off, made 1024 px wide, WebP. The room's shader gives it a little more contrast, and after hours takes some of the lamps' orange out of it |
+
+What does not match up, or was chosen here:
+
+- Homer's page gives the cast as 330 mm high and 370 mm wide. The scan is twice as high as it is wide with the foot it stands on (130 by 70 units, and no unit named), so that size is not the scan's, and it was not used.
+- Both portraits are scans of plaster casts, not of marbles. The room shows them as marble. Neither page says which marble its cast was taken from.
+- The muse hangs 1.6 times as large as she is. The cut picture is 0.637 as wide as it is high, the museum's stated size 0.633.
+- The Getty's text says the fresco "may have come from Boscoreale" and that its muse "probably represents Melpomene". The plate in the room says no more than "A MUSE".
 
 SHA-256 of the raw files, as they were downloaded:
 
@@ -65,3 +81,6 @@ SHA-256 of the raw files, as they were downloaded:
 |---|---|
 | KAS622, 3D model.stl | e2722467ebed120950ef08e0953acfde74f728c4ed7109ad53fc932714c6dea5 |
 | DP140602.jpg | 0371677561137ec15eb3c92fbf6971b2bee11261fb3f6a20923e5e9472e00706 |
+| KAS210, 3D model.stl | de9b1ce2813673dde14befe5956089ca3bd3dfc389d90aac65b3699534fb03df |
+| KAS2111, 3D model.stl | 66a42931462bd83a80879587baf04c256dd2d40f3f52923c7848d62f3933448a |
+| 70.AG.92, `/full/3000,/0/default.jpg` of image e153ac95-4c0e-4427-aee5-8db884e186e5 | 6f3694fc2e6d5908390de943d448d2a1869f3f6caaa5039845bc3a037093c8a4 |

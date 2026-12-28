@@ -40,6 +40,13 @@ SCANS = {
     'aristophanes-menander': dict(file='smk/KAS341-aristophanes-menander.stl', high=0.46, front=-90.0, triangles=8000, face=(0.64, -0.30, 0.30), locks=0.95, wide=1536, tall=1024,
                                   page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6tter_af_Aristophanes_%26_Menander,_gr%C3%A6ske_komediedigtere,_,_KAS341,_Statens_Museum_for_Kunst,_3D_model.stl',
                                   url='https://upload.wikimedia.org/wikipedia/commons/c/c6/Ubekendt%2C_Portr%C3%A6tter_af_Aristophanes_%26_Menander%2C_gr%C3%A6ske_komediedigtere%2C_%2C_KAS341%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # Of these two the face's middle is given out in the air before the nose, and wide: nothing is so near it that it is kept whole, so the triangles thin out evenly from the nose back.
+    'homer': dict(file='smk/KAS210-homer.stl', high=0.52, front=-90.0, triangles=3000, face=(0.72, 0.50, 0.40), wide=1024, tall=1024,
+                  page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portræt_af_Homer_8_årh_fKr_,_græsk_digter,_,_KAS210,_Statens_Museum_for_Kunst,_3D_model.stl',
+                  url='https://upload.wikimedia.org/wikipedia/commons/9/96/Ubekendt%2C_Portr%C3%A6t_af_Homer_8_%C3%A5rh_fKr_%2C_gr%C3%A6sk_digter%2C_%2C_KAS210%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    'plato': dict(file='smk/KAS2111-plato.stl', high=0.40, front=-90.0, triangles=2600, face=(0.60, 0.62, 0.47), wide=1024, tall=1024,
+                  page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Platon_427-347_fKr_,_græsk_filosof,_,_KAS2111,_Statens_Museum_for_Kunst,_3D_model.stl',
+                  url='https://upload.wikimedia.org/wikipedia/commons/3/33/Ubekendt%2C_Platon_427-347_fKr_%2C_gr%C3%A6sk_filosof%2C_%2C_KAS2111%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 
