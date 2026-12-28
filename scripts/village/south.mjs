@@ -24,6 +24,12 @@ export const STANDS = {
   // Who is out in the open: li- the pigeons and the people of the piazza and the street.
   'li-pigeons': { at: [6.9, 62.2], look: [9.6, 59.0], y: 0 },
   'li-pigeons-far': { at: [4.4, 65.6], look: [9.6, 59.0], y: 0.4 },
+  'li-water': { at: [6.4, 57.6], look: [4.0, 55.0], y: 1.0 },
+  'li-bench': { at: [-4.9, 56.6], look: [-7.5, 54.7], y: 0.7 },
+  'li-reader': { at: [-4.2, 35.2], look: [-6.2, 32.1], y: 1.1 },
+  'li-seller-c': { at: [10.8, 63.6], look: [13.4, 66.7], y: 1.1 },
+  'li-buyer': { at: [-1.3, 107.4], look: [-3.6, 105.2], y: 0.9 },
+  'li-kids': { at: [-0.2, 121], look: [0.95, 117], y: 0.6 },
   // Every place and kind of thing of the street, from where a visitor walks up to it: st- the houses and what stands before them, gt- the gate,
   // the toll and the post, gd- the garden (village-refs/census-south.md goes by these).
   'st-mouth': { at: [1.2, 74], look: [0.4, 100], y: 2.4 },
