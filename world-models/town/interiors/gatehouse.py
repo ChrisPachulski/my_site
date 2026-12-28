@@ -349,7 +349,7 @@ def engine():
     star('bronze', upright(lathe([(0, 0.226), (0.030, 0.224), (0.046, 0.210), (0.050, 0.192), (0.110, 0.196), (0.122, 0.190)], 28)))
     star('iron', upright(lathe([(0.030, -0.50), (0.030, 0.20)], 14)))
     star('oak', upright(lathe([(0, -0.32), (0.19, -0.32), (0.19, -0.295), (0.135, -0.285), (0.135, -0.115), (0.19, -0.105), (0.19, -0.08), (0, -0.08)], 24)))
-    star('rope', [geo(turn(ring(0.150, 0.0135, 24, 6), 'x', 90)).xf(shift(0, 0, -0.268 + 0.026 * k)) for k in range(6)])
+    star('rope', [geo(turn(ring(0.150, 0.0135, 20, 4), 'x', 90)).xf(shift(0, 0, -0.268 + 0.026 * k)) for k in range(6)])
     for z in (0.14, 0.86):                                        # what it turns in
         put('bronze', upright(lathe([(0.032, -0.045), (0.062, -0.040), (0.062, 0.040), (0.032, 0.045)], 20)), shift(0, HUB, z - 0.02) if z < 0.5 else shift(0, HUB, 0.30))
     put('oak', block(-0.67, 0.67, HUB - 0.12, HUB - 0.03, 0.08, 0.18, bevel=0.010), grain='x', dice=0.5)
