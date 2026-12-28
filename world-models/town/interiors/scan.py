@@ -25,6 +25,9 @@ REACH = 0.16
 # high: how tall it is made, foot and all, in metres. The scan's file has no unit in it: this makes her head a child's, 0.21 m from chin to crown. front: which way it looks
 # in the file, degrees about its upright, from +x. face: the middle of the face, over the foot and off the axis, as shares of the height, and how far round that the triangles are thick.
 # locks: how thick they are where the hair is cut deep, as a share of the face's: with none of it said, by how far that is from the face.
+# faces: in place of face where a scan has more than one: the middle of each as (up, across, out, how far round), across along its own right, +x. Nothing is thinned for being behind.
+# bow: how far the head is bent forward, degrees. Its picture is then taken with the head held upright and the axis through its middle, by lifted(): down and ahead are printed and kept in the
+# .json. The mesh stays bowed, so the room's shader moves a spot the same way before it looks it up, and turns the way it finds there back.
 SCANS = {
     'minatia-polla': dict(file='smk/KAS1227-minatia-polla.stl', high=0.455, front=-90.0, triangles=10400, face=(0.66, 0.17, 0.17), locks=0.86, wide=1024, tall=1024,
                           page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_ung_pige,_Minatia_Polla,_,_KAS1227,_Statens_Museum_for_Kunst,_3D_model.stl',
@@ -60,6 +63,14 @@ def blurred(a, r):
     return a
 
 
+def lifted(A, bow, down=0.0, ahead=0.0):
+    """Places, or ways with nothing taken off, as they are once a head that is bowed so many degrees is held upright."""
+    if not bow:
+        return A
+    s, c = math.sin(math.radians(bow)), math.cos(math.radians(bow))
+    return np.stack([A[:, 0], A[:, 1] * c + A[:, 2] * s - down, A[:, 2] * c - A[:, 1] * s - ahead], axis=1)
+
+
 def make(name, raw):
     import bpy
     from mathutils import Vector
@@ -93,10 +104,18 @@ def make(name, raw):
 
     # Its own surface, seen from all round.
     W, H = o['wide'], o['tall']
+    bow, down, ahead = o.get('bow', 0.0), 0.0, 0.0
+    if bow:
+        S = lifted(U, bow)
+        down = float(S[:, 1].max()) - o['high']
+        top = S[S[:, 1] - down > 0.55 * o['high'], 2]
+        ahead = float(top.min() + top.max()) / 2
     N = np.empty(len(me.vertices) * 3, dtype=np.float32)
     me.vertex_normals.foreach_get('vector', N)
-    N = N.reshape(-1, 3)
-    tree = BVHTree.FromPolygons(U.tolist(), T.tolist())
+    N = lifted(N.reshape(-1, 3), bow)
+    tree = BVHTree.FromPolygons(lifted(U, bow, down, ahead).tolist(), T.tolist())
+    if bow:
+        print('BOWED %.1f degrees: held upright for its picture, down %.4f, ahead %.4f' % (bow, down, ahead), flush=True)
     R, L = np.zeros((H, W)), np.zeros((H, W, 3))
     met = np.zeros((H, W), dtype=bool)
     for j in range(H):
@@ -133,9 +152,9 @@ def make(name, raw):
     me.vertex_normals.foreach_get('vector', ways)
     ways = ways.reshape(-1, 3).copy()
     whole = BVHTree.FromPolygons(P.tolist(), Q.tolist())
-    up, out, r = o['face']
-    far = np.linalg.norm((P - [0, up * o['high'], out * o['high']]) * [1.0, 0.85, 0.9], axis=1) / (r * o['high'])
-    back = np.clip((P[:, 2] + 0.02) / -0.05, 0, 1)
+    faces = o.get('faces') or [(o['face'][0], 0.0, o['face'][1], o['face'][2])]
+    far = np.min([np.linalg.norm((P - [x * o['high'], up * o['high'], out * o['high']]) * [1.0, 0.85, 0.9], axis=1) / (r * o['high']) for up, x, out, r in faces], axis=0)
+    back = 0.0 if 'faces' in o else np.clip((P[:, 2] + 0.02) / -0.05, 0, 1)
     keep = np.clip(1.25 - 0.55 * far, 0.42, 1.0) * (1 - 0.45 * back)
     if 'locks' in o:                                                  # where the surface turns within a finger's breadth there are curls, or a lock on the neck
         edges = np.concatenate([Q[:, [0, 1]], Q[:, [1, 2]], Q[:, [2, 0]]])
@@ -167,18 +186,22 @@ def make(name, raw):
     T = T[~np.all(P[T][:, :, 1] < 0.0015, axis=1)]                    # what it stands on
     used, T = np.unique(T, return_inverse=True)
     P, T = P[used], T.reshape(-1, 3)
-    i = ((np.arctan2(P[:, 0], P[:, 2]) / math.tau + 0.5) * W).astype(int) % W
-    j = np.clip(((1 - P[:, 1] / o['high']) * H).astype(int), 0, H - 1)
+    S = lifted(P, bow, down, ahead)
+    i = ((np.arctan2(S[:, 0], S[:, 2]) / math.tau + 0.5) * W).astype(int) % W
+    j = np.clip(((1 - S[:, 1] / o['high']) * H).astype(int), 0, H - 1)
     look = np.array([ways[Q[whole.find_nearest(Vector(p))[2]]].mean(axis=0) for p in P.tolist()])
     look /= np.maximum(np.linalg.norm(look, axis=1), 1e-9)[:, None]
     os.makedirs(KEPT, exist_ok=True)
     np.savez_compressed(os.path.join(KEPT, name + '.npz'), V=np.round(P, 5).astype(np.float32), T=T.astype(np.uint16), K=(deep[j, i] * 255).astype(np.uint8), N=np.round(look * 127).astype(np.int8))
     done = 'turned to face +z, scaled to %.3f m, %d triangles cut to %d with most of them on the face; its surface laid out round its axis as a %d by %d picture' % (o['high'], was, len(T), W, H)
+    if bow:
+        done += ', with the head held upright: bow %.1f, down %.4f, ahead %.4f' % (bow, down, ahead)
     with open(os.path.join(KEPT, name + '.json'), 'w') as f:
         json.dump(dict(page=o['page'], file=o['url'], sha256=sha, bytes=os.path.getsize(path), done=done), f, indent=2, ensure_ascii=False)
         f.write('\n')
     front = P[T].mean(axis=1)
-    print('KEPT %s: %d triangles, %d of them on the face, %d corners' % (name, len(T), int((np.linalg.norm(front - [0, up * o['high'], out * o['high']], axis=1) < r * o['high']).sum()), len(P)), flush=True)
+    near = np.min([np.linalg.norm(front - [x * o['high'], up * o['high'], out * o['high']], axis=1) / (r * o['high']) for up, x, out, r in faces], axis=0)
+    print('KEPT %s: %d triangles, %d of them on the face, %d corners' % (name, len(T), int((near < 1).sum()), len(P)), flush=True)
 
 
 if '--' in sys.argv and os.path.basename(sys.argv[sys.argv.index('--python') + 1]) == 'scan.py':
