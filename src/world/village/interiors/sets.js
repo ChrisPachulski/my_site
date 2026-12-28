@@ -44,12 +44,12 @@ const scanned = ({ picture, high, gaze, stone }, id) => ({
     + '\n    vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = vec2((vO.z * ox.x - vO.x * ox.z) / r2_ / 6.2831853, ox.y / ' + f(high) + '); vec2 gy = vec2((vO.z * oy.x - vO.x * oy.z) / r2_ / 6.2831853, oy.y / ' + f(high) + ');'
     + '\n    vec3 m_ = textureGrad(' + picture + ', at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));'
     + '\n    cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); true_ = smoothstep(0.10, 0.50, dot(cast_, n0)) * (1.0 - smoothstep(0.004, 0.009, abs(m_.z * 0.16 - sqrt(r2_)))) * uPhotos;'
-    + (stone ? '\n    col *= mix(vec3(1.0), pow(textureGrad(uColour_' + stone + ', vO.zy * 1.9 + 0.3, ox.zy * 1.9, oy.zy * 1.9).rgb / ' + v3(SETS[stone].mean) + ', vec3(0.55)), 0.8 * uPhotos);' : '')
+    + (stone ? '\n    col *= mix(vec3(1.0), pow(textureGrad(uColour_' + stone + ', vO.zy * 1.9 + 0.3, ox.zy * 1.9, oy.zy * 1.9).rgb / ' + v3(SETS[stone].mean) + ', vec3(0.55)), 0.5 * uPhotos);' : '')
     // look.js darkens a carved thing by which way its corners look: here by which way its surface does, or a curl is shaded in flats
     + '\n    vec3 fine_ = normalize(mix(n0, cast_, true_)); vec2 form_ = 0.5 + 0.5 * vec2(dot(vec3(abs(n0.x), n0.y, abs(n0.z)), vec3(0.355, 0.865, 0.355)), dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)));'
     + '\n    form_ = smoothstep(vec2(0.24), vec2(0.88), form_); col *= mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.y) / mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.x);'
     + '\n    float deep_ = 0.5 + (textureLod(' + picture + ', at_, 1.6).b - textureLod(' + picture + ', at_, 5.0).b) * 0.16 / 0.0150; deep_ = mix(max(tone_, 0.55 - 40.0 * (sqrt(r2_) - 0.045)), clamp(deep_, 0.0, 1.0), 0.85 * true_ * smoothstep(0.030, 0.055, sqrt(r2_)));      // hollows, from the same picture: how much nearer the axis a spot is than what is round it. Its crown, where the picture runs together, has none'
-    + '\n    col *= mix(vec3(1.0), mix(vec3(0.40, 0.35, 0.31), vec3(1.10), smoothstep(0.10, 0.62, deep_)), 0.85 * uPhotos);'
+    + '\n    col *= mix(vec3(1.0), mix(vec3(0.44, 0.40, 0.36), vec3(1.08), smoothstep(0.02, 0.50, deep_)), 0.85 * uPhotos);'
     + '\n  }\n',
   turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
 });
