@@ -585,6 +585,34 @@ async function build(ctx, world) {
   const stageAt = (x, z) => stages.find((s) => s.id === districtOf(x, z)) ?? home;
   let masked = false;
 
+  // Whom the shader gives a shadow in a district: of those in it, the BODIES nearest the visitor, each in a slot of their own. Who comes nearer than another by CLOSER takes
+  // their slot once that one's shadow has shrunk away, and theirs grows; the soft one figures.js lays under everybody comes and goes against it (cede()).
+  // Who has no soft one has a slot only if they are among the first.
+  const CLOSER = 1.2;
+  const TURN = 0.45;                                                   // seconds a shadow takes to come or go
+  const nobody_ = (f) => f.body?.h > 0;
+  function nearest(s, dt, v) {
+    const slots = (s.slots ??= Array(BODIES).fill(null));
+    s.casts ??= [...roamers, ...s.figures.filter((f, i) => f.cedes || i < BODIES - roamers.length)].filter(nobody_);
+    const held = new Set(slots.filter(Boolean).map((k) => k.who));
+    const off = (f) => (v ? Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) - (held.has(f) ? CLOSER : 0) : 0);
+    const want = new Set(s.casts.map((f) => [off(f), f]).sort((p, q) => p[0] - q[0]).slice(0, BODIES).map(([, f]) => f));
+    slots.forEach((k, i) => {
+      if (!k) return;
+      k.much = Math.min(1, Math.max(0, k.much + (want.has(k.who) ? 1 : -1) * (dt / TURN)));
+      if (k.much === 0 && !want.has(k.who)) {
+        k.who.cede?.(0);
+        slots[i] = null;
+      }
+    });
+    for (const who of want) {
+      const free = slots.indexOf(null);
+      if (free < 0) break;
+      if (!held.has(who)) slots[free] = { who, much: dt ? 0 : 1 };
+    }
+    return slots;
+  }
+
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
     dragon?.update(t, dt, v);
@@ -596,10 +624,13 @@ async function build(ctx, world) {
     }
     for (const s of stages) {
       s.uniforms.vlBody.value.fill(0);
-      for (const [i, f] of [...roamers, ...s.figures].slice(0, BODIES).entries()) {
-        const p = f.mesh.position;
-        s.uniforms.vlBody.value.set([p.x, height(p.x, p.z), p.z, f.box.h], i * 4);
-        s.uniforms.vlBodyR.value[i] = f.box.r;
+      for (const [i, f] of nearest(s, dt, v).entries()) {
+        if (!f) continue;
+        const p = f.who.mesh.position;
+        const much = f.much * f.much * (3 - 2 * f.much);
+        s.uniforms.vlBody.value.set([p.x, height(p.x, p.z), p.z, f.who.body.h * much], i * 4);
+        s.uniforms.vlBodyR.value[i] = f.who.body.r * much;
+        f.who.cede?.(much);
       }
     }
     const f = figures.find((q) => q.id === world.line);

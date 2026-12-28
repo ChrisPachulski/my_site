@@ -23,7 +23,7 @@ const FEET = 16;                                                       // how fa
 const FROM = [11, 26, 60];                                             // and from how far
 const WALKERS = new WeakMap();                                        // a village's: where each who walks is
 const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
-const STAND = 24;                                                     // and how many they may be
+const STAND = 48;                                                     // and how many they may be
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -194,13 +194,26 @@ function dress(material, { rig, mode }, face, head) {
   const [at, hair] = face ? [face.at, rig.color(mode === 'day' ? face.hair[0][0] : face.hair[0][1])] : [Array(12).fill(0), { r: 0, g: 0, b: 0 }];
   const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] } };
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => 'village-figure-2';
+  material.customProgramCacheKey = () => 'village-figure-3';
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     Object.assign(shader.uniforms, own);
     shader.vertexShader = need(need(shader.vertexShader, 'attribute float vlPart;', 'attribute float vlPart;\nvarying vec3 vFg; varying vec3 vFgN; varying float vFgPart;'), 'vVl = vlAux;', 'vVl = vlAux;\nvFg = position; vFgN = normal; vFgPart = vlPart;');
     let f = need(shader.fragmentShader, 'uniform highp sampler2DShadow vlShadow;', GRAIN + '\nuniform highp sampler2DShadow vlShadow;');
+    // After hours, so that nobody is a hole in the dark: more of the sky's light than stone has, the aurora along every edge that is turned from the eye, teal to the north
+    // and violet elsewhere, and along the same edges the light of the lamps behind them. Their cloth is a shade paler and warmer than its dye.
+    f = need(f, 'irradiance += 2.9 * vlNorthern(vlN, vlOpen);', `irradiance += 2.9 * vlNorthern(vlN, vlOpen);
+  vec3 fgTo = normalize(cameraPosition - vVlPos); float fgEdge = pow(1.0 - abs(dot(vlN, fgTo)), 2.4) * step(16.0, length(vVlPos.xz));
+  irradiance *= 1.0 + 0.30 * step(16.0, length(vVlPos.xz));
+  irradiance += mix(vec3(0.62, 0.40, 1.15), vec3(0.16, 1.05, 1.02), smoothstep(-0.35, 0.65, -vlN.z)) * (1.9 * fgEdge * smoothstep(-0.8, 0.4, vlN.y));`);
+    f = need(f, 'reflectedLight.directDiffuse += vlLamps(vlN) * diffuseColor.rgb * RECIPROCAL_PI;', `reflectedLight.directDiffuse += vlLamps(vlN) * diffuseColor.rgb * RECIPROCAL_PI;
+  #ifndef VL_DAY
+  reflectedLight.directDiffuse += vlLamps(normalize(vlN - 0.9 * normalize(cameraPosition - vVlPos))) * mix(diffuseColor.rgb, vec3(0.5), 0.35) * (1.5 * RECIPROCAL_PI * pow(1.0 - abs(dot(vlN, normalize(cameraPosition - vVlPos))), 2.0));
+  #endif`);
     f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `float fgKind = floor(vVl.z + 0.5);
+#ifndef VL_DAY
+if (fgKind == 56.0) diffuseColor.rgb = diffuseColor.rgb * vec3(1.20, 1.10, 1.00) + vec3(0.026, 0.020, 0.016);
+#endif
 float fgPx = length(fwidth(vFg));
 vec2 fgUp = fgRelief(fgKind, vFg, normalize(vFgN), fgPx);
 vec3 fgLie = vec3(0.0, -1.0, 0.0); float fgSheen = 0.0;
@@ -570,6 +583,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
   let gone = way ? (actor.from ?? 0) % round_ : 0;
   let pace = 0;
   let stride = 0;
+  let floor = null;                                                    // the ground under them, which they step up on to and do not jump
   // Whom material.js has no room to give a shadow to (its first ten bodies): a soft spot under the feet, and in the open by day a long one from the sun.
   // Those of a district who stay where they are share one mesh of spots, and one draw call; it hangs on the first of them who walks.
   const all = SPOTS.get(uniforms) ?? SPOTS.set(uniforms, { used: 0, spots: null, hung: false }).get(uniforms);
@@ -594,15 +608,22 @@ export function makeFigure(ctx, actor, uniforms, source) {
     if (way) steps.put(i, Math.sin(to - yaw) * off, 0, Math.cos(to - yaw) * off, to - yaw, wide, long, dark);
     else all.spots.put(first + i, x + Math.sin(to) * off, mesh.position.y, z + Math.cos(to) * off, to, wide, long, dark);
   }
+  let ceded = 0;                                                       // how much of their shadow is material.js's: that much less of this one
   function shaded(dark) {
     const tall = headY / 1.55;
-    lay(0, yaw, 0.02, 0.26 * tall, 0.30 * tall, 0.55);
+    lay(0, yaw, 0.02, 0.26 * tall, 0.30 * tall, 0.55 * (1 - ceded));
     if (mode !== 'day' || !dark) return;
     const sun = uniforms.vlSunDir.value;
     const long = (1.62 * tall * Math.hypot(sun.x, sun.z)) / sun.y;
-    lay(1, Math.atan2(-sun.x, -sun.z), long / 2, 0.21 * tall, long * 0.44, dark);
+    lay(1, Math.atan2(-sun.x, -sun.z), long / 2, 0.21 * tall, long * 0.44, dark * (1 - ceded));
   }
   if (actor.shade !== undefined) shaded(actor.shade);
+  const cedes = !!way || actor.shade !== undefined;
+  function cede(k) {
+    if (!cedes || Math.abs(k - ceded) < 0.004) return;
+    ceded = k;
+    if (!way) shaded(actor.shade);
+  }
   const shine = actor.verb ? null : shining(ctx, geometry, mesh);            // a lantern, a light over a hand, a hoop of it
   const others = way && (WALKERS.get(ctx) ?? WALKERS.set(ctx, []).get(ctx));      // everybody who walks
   others?.push(mesh.position);
@@ -626,7 +647,9 @@ export function makeFigure(ctx, actor, uniforms, source) {
     const met = others.some((o) => { const [dx, dz] = [o.x - mesh.position.x, o.z - mesh.position.z]; return o !== mesh.position && Math.hypot(dx, dz) < 2.4 && dx * sin + dz * cos > -0.3; });
     aside += ((met && !actor.behind ? 0.55 : 0) - aside) * (1 - Math.exp(-dt / 0.45));
     const [x_, z_] = [px - aside * Math.cos(yaw), pz + aside * Math.sin(yaw)];
-    mesh.position.set(x_, height(x_, z_), z_);
+    const under = height(x_, z_);
+    floor = floor === null || !dt ? under : floor + (under - floor) * (1 - Math.exp(-dt / 0.11));
+    mesh.position.set(x_, floor, z_);
     mesh.rotation.y = yaw;
     mesh.updateMatrixWorld(true);
     people(t, dt, eye);
@@ -656,7 +679,9 @@ export function makeFigure(ctx, actor, uniforms, source) {
     }
   }
 
+  let hidden_ = false;
   function update(t, dt, eye, at = null) {
+    if (hidden_ && dt && !at && !way) return;                         // nobody sees them breathe
     if (at) beast(t, dt, eye, at);
     else if (way) walk(t, dt, eye);
     else people(t, dt, eye);
@@ -667,6 +692,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
   const around = () => around_.setFromCenterAndSize(mid.copy(mesh.position).setY(mesh.position.y + top / 2), span);
   function show(eye, hidden) {
     mesh.visible = !hidden && !this.away;
+    hidden_ = !mesh.visible;
     const near = mesh.position.distanceTo(eye);
     const far = near * (actor.verb ? 1 : 2.2);      // those nobody asks give up their corners sooner: there are many of them in one view
     geometry.setDrawRange(...levels[FROM.filter((d) => far > d).length]);
@@ -700,7 +726,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
       return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
     });
   }
-  return { id: actor.id, actor, mesh, box: way ? { h: 0, r: -0.12 } : box, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
@@ -921,9 +947,9 @@ function shining({ THREE }, { attributes: { position, color, vlAux, vlPart } }, 
   geometry.setIndex(level ? [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6] : [0, 1, 2, 0, 2, 3]);
   const tint = new THREE.Vector3(color.getX(one), color.getY(one), color.getZ(one));
   const glow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-    uniforms: { tint: { value: tint }, wide: { value: wide } },
-    vertexShader: 'attribute vec3 corner; uniform float wide; varying vec3 vAt; void main() { vAt = corner; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ' + (y + 0.012).toFixed(3) + ', o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xyz += vec3(corner.xy * wide, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform vec3 tint; varying vec3 vAt; void main() { float r = length(vAt.xy); float a = pow(max(1.0 - r, 0.0), vAt.z > 0.5 ? 1.7 : 2.4) * (vAt.z > 0.5 ? 0.16 : 0.42); gl_FragColor = vec4(tint * a, 1.0);\n#include <colorspace_fragment>\n}',
+    uniforms: { tint: { value: tint }, wide: { value: wide }, up: { value: 0 } },
+    vertexShader: 'attribute vec3 corner; uniform float wide; uniform float up; varying vec3 vAt; varying float vUp; void main() { vAt = corner; vUp = up + corner.y * wide; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ' + (y + 0.012).toFixed(3) + ', o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xyz += vec3(corner.xy * wide, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform vec3 tint; varying vec3 vAt; varying float vUp; void main() { float r = length(vAt.xy); float a = pow(max(1.0 - r, 0.0), vAt.z > 0.5 ? 1.7 : 2.4) * (vAt.z > 0.5 ? 0.16 : 0.42 * smoothstep(0.03, 0.50, vUp)); gl_FragColor = vec4(tint * a, 1.0);\n#include <colorspace_fragment>\n}',
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false,
   }));
   glow.name = 'village-shining';
@@ -932,7 +958,10 @@ function shining({ THREE }, { attributes: { position, color, vlAux, vlPart } }, 
   mesh.add(glow);
   const turn = new THREE.Matrix4();
   return {
-    at: (turns) => glow.position.copy(middle).applyMatrix4(turn.fromArray(turns, vlPart.getX(one) * 16)),
+    at(turns) {
+      glow.position.copy(middle).applyMatrix4(turn.fromArray(turns, vlPart.getX(one) * 16));
+      glow.material.uniforms.up.value = glow.position.y;              // it is gone before it reaches the ground, or the paving cut it off in a line
+    },
     dispose() { geometry.dispose(); glow.material.dispose(); },
   };
 }
