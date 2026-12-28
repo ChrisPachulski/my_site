@@ -154,7 +154,7 @@ export const TOWN = {
   'stone-eye': ['#0e0c0c', '#0a0810', 'gloss', 0, 0],
   'lit-line': ['#8a6a35', '#72e5ef', 'brass', 0, 0.96],
   'lit-node': ['#5f8f3e', '#b8fbff', 'inlay', 0.06, 1.5],
-  'lit-window': ['#241a12', '#ffc987', 'window', 0, 0.95],
+  'lit-window': ['#241a12', '#ffdcae', 'window', 0, 0.95],
   'lit-lamp': ['#e9e2d0', '#ffe2b0', 'lamp', 0, 1.25],
   'lit-fire': ['#ff7a2e', '#ff7a2e', 'flame', 1, 1.5],
   'lit-ember': ['#ffb060', '#ffb060', 'flame', 1, 1.35],

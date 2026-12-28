@@ -29,7 +29,7 @@
 // lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
 import { TRACE } from './plan.js';
 import { FOOT, FOOT_MAP, STREET, footing } from './batch.js';
-import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, surfaceOf } from './finish.js';
+import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, roomLevel, surfaceOf } from './finish.js';
 import { skyClock } from '../aurora.js';
 
 export { FINISH };
@@ -478,6 +478,15 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   }
   vlDusk = mix(vec3(0.5), mix(vec3(0.24, 0.27, 0.36), vec3(0.46, 0.50, 0.60), vlHighUp), vlWall);
   irradiance += 2.9 * vlNorthern(vlN, vlOpen);
+  #if !defined(VL_PARTS) && !defined(VL_CUT)
+  ${'' /* The two rows' lit windows on the wall, the frame and the sill about them, by the numbers the panes have (finish.js, 'window'); one of the west's is shut. */}
+  if (abs(vVlPos.x) > 24.0 && abs(vVlPos.x) < 27.7 && vVlPos.y > 3.4 && vVlPos.y < 7.4 && vVlPos.z > 36.0 && vVlPos.z < 76.5) {
+    float vlPitch = vVlPos.x > 0.0 ? 4.55 : 6.17; float vlBay = (vVlPos.z - (vVlPos.x > 0.0 ? 37.0 : 37.7)) / vlPitch;
+    float vlWho = fract(vlH2(vec2(floor(vlBay), 2.0 + (vVlPos.x > 0.0 ? 9.0 : 3.0))) * 7.13);
+    float vlOut = length(vec2(max(abs(fract(vlBay) - 0.5) * vlPitch - 0.45, 0.0), max(abs(vVlPos.y - 5.35) - 0.45, 0.0)));
+    if (vVlPos.x > 0.0 || floor(vlBay) != 3.0) irradiance += vec3(1.0, 0.50, 0.17) * (3.4 * ${roomLevel('vlWho')} * exp(-vlOut * vlOut / 0.42) * (0.55 + 0.45 * abs(vlN.y)));
+  }
+  #endif
   #if defined(VL_OF_STONE)
   vec2 vlRing = vVlPos.xz - VL_WELL.xz; float vlFar = length(vlRing);
   if (vlFar < 6.4 && vVlPos.y < 5.0) {                                ${'' /* the fountain's lit water on its own stone: under the bowls, along the rim, and where the spouts fall on the steps */}
