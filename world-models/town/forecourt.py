@@ -918,9 +918,9 @@ COMPANY = {
         'porter-d': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-d', 1.68, 1.12, shouldering, dict(body='caster', head='player-d0', dye={'cream': 'wool'}, less=('#6a6a70', '#8a5f38')))),
         'stroller-d': (7.5, 55.0, (7.5, 56.0), somebody('stroller-d', 1.64, 0.92, strolling, dict(body='water-d', head='water-d', limbs='caster-boy', dye={'cream': 'blue', 'red': 'ochre', 'green': 'woad'}, less=('#b8683c',)))),
         'speaker-d': (-17.3, 77.2, (-19.5, 73.6), somebody('speaker-d', 1.76, 1.0, orating, dict(body='watcher-d', head='player-d1'), body='watcher-d', orb=False)),
-        'listen-a-d': (-19.6, 74.2, (-17.3, 77.2), somebody('listen-a-d', 1.70, 1.0, saying, dict(body='client-d', head='caster', dye={'blue': 'woad', 'cream': 'flax'}), body='client-d', turn_=-6, has='tablets')),
-        'listen-b-d': (-18.4, 73.3, (-17.3, 77.2), somebody('listen-b-d', 1.72, 1.10, leaning, dict(body='caster', head='watcher-d', dye={'cream': 'rust', 'brown': 'flax'}, less=('#6a6a70', '#8a5f38')))),
-        'listen-c-d': (-17.55, 73.7, (-17.3, 77.2), somebody('listen-c-d', 1.14, 1.0, clasped, dict(body='caster-boy', head='caster-boy', dye={'red': 'linen', 'ochre': 'rust', 'cream': 'flax'}), up=16)),
+        'listen-a-d': (-19.9, 73.3, (-17.3, 77.2), somebody('listen-a-d', 1.70, 1.0, saying, dict(body='client-d', head='caster', dye={'blue': 'woad', 'cream': 'flax'}), body='client-d', turn_=-6, has='tablets')),
+        'listen-b-d': (-17.7, 73.3, (-17.3, 77.2), somebody('listen-b-d', 1.72, 1.10, leaning, dict(body='caster', head='watcher-d', dye={'cream': 'rust', 'brown': 'flax'}, less=('#6a6a70', '#8a5f38')))),
+        'listen-c-d': (-16.4, 73.7, (-17.3, 77.2), somebody('listen-c-d', 1.14, 1.0, clasped, dict(body='caster-boy', head='caster-boy', dye={'red': 'linen', 'ochre': 'rust', 'cream': 'flax'}), up=16)),
     },
     'night': {
         'water-n': (4.34, 55.85, (2.0, 53.6), somebody('water-n', 1.50, 1.0, jar_on_shoulder, dict(body='watcher-n', head='player-n1', dye={'blue': 'ochre', 'cream': 'plum'}, size=0.80), 0.16)),
@@ -941,9 +941,9 @@ COMPANY = {
         'porter-n': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-n', 1.60, 1.25, shouldering, dict(body='badger-smith', head='player-n0', dye={'red': 'rust'}, less=('#6a6a70', '#8a5f38')))),
         'stroller-n': (7.5, 55.0, (7.5, 56.0), somebody('stroller-n', 1.52, 1.10, strolling, dict(body='watcher-n', head='badger-smith', dye={'blue': 'flax', 'cream': 'madder'}, size=0.80), light=True)),
         'speaker-n': (-17.3, 77.2, (-19.5, 73.6), somebody('speaker-n', 1.62, 1.0, orating, dict(body='client-n', dye={'teal': 'woad', 'brown': 'dun'}), own=('owl', 1.28), body='client-n', orb=True)),
-        'listen-a-n': (-19.6, 74.2, (-17.3, 77.2), somebody('listen-a-n', 1.40, 1.12, clasped, dict(body='watcher-n', dye={'blue': 'madder', 'cream': 'ochre'}), own=('frog', 1.42), up=10)),
-        'listen-b-n': (-18.4, 73.3, (-17.3, 77.2), somebody('listen-b-n', 1.68, 1.0, leaning, dict(body='bellows-mouse', head='client-n', dye={'ochre': 'teal', 'red': 'plum'}, less=('#8a5f38',)))),
-        'listen-c-n': (-17.55, 73.7, (-17.3, 77.2), somebody('listen-c-n', 0.96, 1.0, clasped, dict(body='bellows-mouse', head='bellows-mouse', dye={'ochre': 'woad', 'red': 'linen'}, less=('#8a5f38',)), up=16)),
+        'listen-a-n': (-19.9, 73.3, (-17.3, 77.2), somebody('listen-a-n', 1.40, 1.12, clasped, dict(body='watcher-n', dye={'blue': 'madder', 'cream': 'ochre'}), own=('frog', 1.42), up=10)),
+        'listen-b-n': (-17.7, 73.3, (-17.3, 77.2), somebody('listen-b-n', 1.68, 1.0, leaning, dict(body='bellows-mouse', head='client-n', dye={'ochre': 'teal', 'red': 'plum'}, less=('#8a5f38',)))),
+        'listen-c-n': (-16.4, 73.7, (-17.3, 77.2), somebody('listen-c-n', 0.96, 1.0, clasped, dict(body='bellows-mouse', head='bellows-mouse', dye={'ochre': 'woad', 'red': 'linen'}, less=('#8a5f38',)), up=16)),
     },
 }
 
