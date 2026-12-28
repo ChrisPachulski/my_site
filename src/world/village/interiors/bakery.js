@@ -6,7 +6,7 @@
 //   mill    the stone goes round once, and the slate says what the scanners said and what was found there: most of it is chaff
 //   hatch   the bar goes up, the shutter after it, and the batch goes out to the street. From then on it opens the post
 //
-// Two things in it are real and old (world-models/town/SOURCES.md): on the back wall over the sleeper a Roman painting of two kitchen hands, and between the bench and
+// Two things in it are real and old (world-models/town/SOURCES.md): on the back wall over the sleeper a Roman painting of wheat and fruit hung on a column, and between the bench and
 // the oven a museum's scan of a Roman lady (bakery.py lady(), scan.py SCANS), who has an eye on the door.
 //
 // What it says is the post's own (improve-while-i-sleep). How far the dial's hands stand before they reach their marks is a picture, not a record.
@@ -120,21 +120,22 @@ const INK = {
   day: { BKDADO: '#7c2a1c', BKDARK: '#241a17', BKGOLD: '#c99b48', BKBREAD: '#b97a3a', BKPOT: '#5f7f86', BKLEAF: '#4d6b38', BKLIME: '#d2c4a6', FLOURED: '#e8decb', LAVA_: '#4b4744' },
   night: { BKDADO: '#3f1d4c', BKDARK: '#15132a', BKGOLD: '#d0a052', BKBREAD: '#b57a44', BKPOT: '#3f8f96', BKLEAF: '#2f6a5a', BKLIME: '#4a5588', FLOURED: '#cfc6d6', LAVA_: '#444152' },
 };
-const drawn = (day) => ({ head: HEAD, kinds: KINDS, inks: INK[day ? 'day' : 'night'], words: { AFTER: String(!day), LAMPED_: day ? '0.66' : '0.50', SOOTED_: day ? 'vec3(0.052, 0.024, 0.019)' : 'vec3(0.036, 0.019, 0.040)', OLDTONE_: day ? '(pow(old_, vec3(1.12)) * vec3(1.22, 1.15, 1.02))' : '(pow(old_, vec3(1.12)) * vec3(0.48, 0.57, 0.84))' } });
+const drawn = (day) => ({ head: HEAD, kinds: KINDS, inks: INK[day ? 'day' : 'night'], words: { AFTER: String(!day), LAMPED_: day ? '0.66' : '0.50', SOOTED_: day ? 'vec3(0.052, 0.024, 0.019)' : 'vec3(0.036, 0.019, 0.040)', OLDTONE_: day ? '(pow(old_, vec3(0.90)) * vec3(1.16, 1.11, 0.97))' : '(pow(old_, vec3(0.86)) * vec3(0.45, 0.57, 0.90))' } });
 
 // As bakery.py has them: how tall she is with her foot, which way she is turned, where she stands; the painting's middle along the wall, its foot, its size there.
 const LADY = { high: 0.56, gaze: (238 * Math.PI) / 180, x: 32.28 };
-const KITCHEN = { z: 72.62, y: 1.28, w: 1.5, h: 0.8195 };
+const WHEAT = { z: 72.53, y: 1.27, w: 0.61, h: 0.83 };
 const n4 = (v) => v.toFixed(4);
 const OLD = {
   laid: `  if (uPhotos > 0.5 && kind == ${KIND.bakerywall} && p.y > 1.132 && p.y < 2.238) {
     vec3 was_ = col; float off_ = smoothstep(0.72, 0.92, rough); float hand_ = 0.0040 * (noise(s * 11.0) - 0.5); float thin_ = smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g));      // off_: where the wall has lost its plaster, it has lost what is painted here too
     vec3 plain_ = vPaint.rgb * (0.90 + 0.20 * grime) * (1.0 + 0.50 * ga.g + 0.30 * gb.b); plain_ *= 1.0 - 0.24 * smoothstep(0.48, 0.80, fbm(vec2(s.x * 5.0, s.y * 0.6) + 21.0)) * smoothstep(0.8, 2.4, p.y); plain_ = mix(plain_, vPaint.rgb * (0.90 + 0.20 * grime) * 0.72, 0.62 * smoothstep(0.660, 0.675 + px, fbm(s * 4.6 + 3.0) + 0.07 * (noise(s * 38.0) - 0.5)));      // plain_: the wall as it is where nothing is painted on it, with the same damp and the same rubbing
     float crack_ = smoothstep(0.0036 + px, 0.0010, abs(fbm(s * 1.25 + 40.0) - 0.47)) * smoothstep(0.44, 0.64, noise(s * 0.6 + 9.0));
-    if (an.x > 0.6 && p.x > HI.x - 0.05 && p.z < 73.60) {               // two kitchen hands: cut from another wall long ago and let into this one, with a painted line round it
-      vec2 big = vec2(${n4(KITCHEN.w)}, ${n4(KITCHEN.h)}); vec2 w = vec2(p.z - ${n4(KITCHEN.z - KITCHEN.w / 2)}, p.y - ${n4(KITCHEN.y)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y);
+    if (an.x > 0.6 && p.x > HI.x - 0.05 && p.z < 73.60) {               // wheat and fruit on a column: cut from another wall long ago and let into this one as the middle one of three panels
+      vec2 big = vec2(${n4(WHEAT.w)}, ${n4(WHEAT.h)}); vec2 w = vec2(p.z - ${n4(WHEAT.z - WHEAT.w / 2)}, p.y - ${n4(WHEAT.y)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y);
       float e = out_ + 0.014 * (fbm(s * 7.0) - 0.42) + 0.005 * (noise(s * 53.0) - 0.5); float jw = 0.004 + 0.010 * smoothstep(0.45, 0.90, noise(s * 9.0 + 2.0));
-      vec3 t = plain_; t = mix(t, BKDADO, 0.90 * (1.0 - 0.55 * thin_) * smoothstep(0.0095 + px, 0.0075, abs(out_ + 0.044 + hand_))); t = mix(t, BKGOLD * 0.8, 0.80 * (1.0 - 0.5 * thin_) * smoothstep(0.0034 + px, 0.0018, abs(out_ + 0.066 + hand_)));
+      vec3 t = plain_; t = mix(t, BKDADO, 0.90 * (1.0 - 0.55 * thin_) * smoothstep(0.0095 + px, 0.0075, abs(out_ + 0.050 + hand_)));      // its red line is level with those of the panels beside it, which are the room's own
+      vec4 end_ = ended(vec2(abs(abs(p.z - ${n4(WHEAT.z)}) - 0.670) - 0.245, p.y), px); t = mix(t, BKDADO, 0.85 * (1.0 - 0.4 * thin_) * end_.x); t = mix(t, BKGOLD * 0.8, 0.75 * (1.0 - 0.4 * thin_) * end_.y);
       t = mix(t, was_, off_); float lime_ = smoothstep(-jw - px, -jw, e); t = mix(t, (AFTER ? BKLIME * 0.62 : vPaint.rgb) * vec3(0.60, 0.56, 0.50) * (0.66 + 0.60 * noise(s * 70.0)) * (0.8 + 0.4 * grime), lime_);
       vec3 old_ = texture2D(uPainting, w / big).rgb; old_ = OLDTONE_ * (0.92 + 0.16 * grime) * (1.0 + 0.30 * ga.g + 0.20 * gb.b); float kept_ = smoothstep(-px * 0.5, px * 0.5, e);
       col = mix(t, old_, kept_); col *= 1.0 - (AFTER ? 0.14 : 0.30) * smoothstep(0.009, 0.0, abs(e)); col *= 1.0 - 0.40 * crack_ * (1.0 - 0.5 * kept_); give *= 0.0;
@@ -178,7 +179,7 @@ const OLD = {
 `,
   turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
 };
-const photos = photographed({ lay: [], pictures: { uPainting: { file: 'kitchen-hands/color.webp', srgb: true }, uBust: { file: 'roman-lady/relief.webp', round: true } }, ...OLD });
+const photos = photographed({ lay: [], pictures: { uPainting: { file: 'wheat-and-fruit/color.webp', srgb: true }, uBust: { file: 'roman-lady/relief.webp', round: true } }, ...OLD });
 
 // As smithy.js has them. The three: the oven; the sun down the hole in the vault, or after hours the lamps; the door and the sky.
 const both = { photos, hearth: false, fire: [33.75, 1.2, 76.2, 0], lid: 4.5, trodden: [31.4, 76.6], tub: MILL, shown: 1 };
@@ -385,7 +386,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   }, 420));
   // Who she is, on her pillar, and what the old painting shows, under it.
   group.add(paper(ctx, up3(spots.name), ...SOUTH, 0.25, 0.135, (g, W, H) => { g.textBaseline = 'middle'; g.fillStyle = day ? '#e0d2b4' : '#c9bcc4'; face(g, H * 0.40, STRONG); spaced(g, 'A ROMAN', W / 2, H * 0.27, H * 0.035); spaced(g, 'LADY', W / 2, H * 0.75, H * 0.035); }, 1800));
-  group.add(paper(ctx, up3(spots.kitchen), ...EAST, 0.80, 0.060, (g, W, H) => { g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = day ? '#5c1a12' : '#d0a052'; face(g, H * 0.74, STRONG); const a = 'PREPARING A MEAL'; const wide = g.measureText(a).width; face(g, H * 0.72, SLANT); const b = 'Roman, AD 1–79'; const all = wide + H * 0.55 + g.measureText(b).width; g.fillText(b, (W + all) / 2 - g.measureText(b).width, H * 0.52); face(g, H * 0.74, STRONG); g.fillText(a, (W - all) / 2, H * 0.52); }, 1800));
+  group.add(paper(ctx, up3(spots.wheat), ...EAST, 0.72, 0.054, (g, W, H) => { g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = day ? '#5c1a12' : '#d0a052'; face(g, H * 0.74, STRONG); const a = 'WHEAT AND FRUIT'; const wide = g.measureText(a).width; face(g, H * 0.72, SLANT); const b = 'Boscoreale, about 50–40 BC'; const all = wide + H * 0.55 + g.measureText(b).width; g.fillText(b, (W + all) / 2 - g.measureText(b).width, H * 0.52); face(g, H * 0.74, STRONG); g.fillText(a, (W - all) / 2, H * 0.52); }, 1800));
   // The four proofs, and a lamp's glass for each.
   const lamps = PROOFS.map((name, k) => {
     group.add(paper(ctx, up3(spots['name' + k]), ...SOUTH, 0.42, 0.115, (g, W, H) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e6c27c'; face(g, H * 0.74, STRONG); g.fillText(name, W / 2, H * 0.50); }, 1200));
