@@ -138,7 +138,9 @@ TOWN = {
     'stone-petal-violet': ('#7a55b8', '#6a48b0', 'flat', 0, 0),
     'stone-petal-gold': ('#e2ae34', '#94743c', 'flat', 0, 0),
     'stone-cheese': ('#dcb65c', '#8c7650', 'flat', 0, 0),
-    'stone-steel': ('#6c6f72', '#4a5162', 'metal', 0, 0),                 # an anvil's face: dark, rubbed
+    'stone-sooty': ('#40302a', '#1d1517', 'metal', 0, 0),  # a fire bowl's copper under years of soot
+    'lit-char': ('#1f1713', '#120d0c', 'flat', 0, 0),      # a burnt log: after hours its edges glow (finish.js, char)
+    'stone-steel': ('#6c6f72', '#4a5162', 'metal', 0, 0),  # an anvil's face: dark, rubbed
     'stone-fish': ('#98a5ab', '#6c7a8c', 'metal', 0, 0),
     'stone-fruit-green': ('#7f9a44', '#46664c', 'flat', 0, 0),
     'stone-fruit-rose': ('#cf7a62', '#865060', 'flat', 0, 0),

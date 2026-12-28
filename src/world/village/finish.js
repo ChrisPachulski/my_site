@@ -15,7 +15,7 @@ export const FINISH = {
   window: 19, ashlar: 20, drum: 21, brass: 22, hill: 23, inlay: 24, clay: 25, room: 26, flame: 27, counter: 28, seal: 29,
   glaze: 30, glass: 31, phial: 32, wicker: 33, leather: 34, painted: 35, metal: 36, bread: 37, straw: 38, ware: 39,
   frond: 40, sprig: 41, blaze: 42, fall: 43, needle: 44, broad: 45, blade: 46, crown: 47, spray: 48, splash: 49,   // cut out of cards (CUTOUT)
-  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, mote: 61,
+  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, mote: 61, char: 62,
 };
 const is = (...names) => '(' + names.map((n) => 'kind == ' + FINISH[n] + '.0').join(' || ') + ')';
 
@@ -778,12 +778,23 @@ export const SURFACE = `
       bool bed_ = vVlOwn.z <= 0.0; float s = bed_ ? 0.02 + 0.045 * vlN2(q.xz * 6.0) : vVlSeed.x; vec3 c = q * 27.0 + (bed_ ? 0.0 : s * 40.0); float n1 = vlNoise(c); float n2 = vlNoise(c * 2.3 + 5.0);
       float split = 1.0 - smoothstep(0.0, 0.085, min(abs(n1 - 0.5), 1.5 * abs(n2 - 0.5))); float beat = 0.80 + 0.20 * vlN2(vec2(s * 90.0, vlTime * 0.5));
       float heat = clamp((0.80 * split + 0.50 * smoothstep(0.15, -0.85, wn.y) + 0.35 * (n1 - 0.5)) * (0.45 + 0.90 * fract(s * 7.3)) * beat, 0.0, 1.0);
-      float close_ = 1.0 - smoothstep(0.0011, 0.0042, px); heat = mix((0.03 + 0.46 * fract(s * 7.3) * fract(s * 7.3) + 0.30 * smoothstep(0.30, -0.60, wn.y) + 0.24 * (n1 - 0.5)) * beat, heat, close_);      ${'' /* from further off a coal is black or red whole: its splits, thinner than a pixel, were sparks */}
+      float close_ = 1.0 - smoothstep(0.0011, 0.0042, px); heat = mix((0.03 + 0.46 * fract(s * 7.3) * fract(s * 7.3) + 0.30 * smoothstep(0.30, -0.60, wn.y) + 0.60 * (n1 - 0.5) + 0.55 * (n2 - 0.5) - 0.10 * smoothstep(0.2, 0.9, wn.y)) * beat, heat, close_);      ${'' /* from further off a coal is black or red whole: its splits, thinner than a pixel, were sparks */}
       if (bed_) heat = clamp(0.62 - 1.5 * abs(n1 - 0.5) - 0.45 * n2 + 0.30 * split, 0.0, 0.62) * beat;      ${'' /* under the coals: small stuff, red in its clefts */}
       vec3 crust = vec3(0.026, 0.020, 0.022) * (0.6 + 0.9 * n2) + vec3(0.16, 0.15, 0.15) * smoothstep(0.55, 0.85, n2) * smoothstep(0.3, 0.9, wn.y) * (bed_ ? 0.0 : 0.7);
       vlPaint = crust * (1.0 - smoothstep(0.10, 0.45, heat)) + mix(vec3(0.36, 0.016, 0.002), mix(vec3(0.95, 0.130, 0.008), vec3(1.0, 0.48, 0.08), smoothstep(0.60, 1.0, heat)), smoothstep(0.12, 0.62, heat)) * smoothstep(0.08, 0.42, heat); vlLit = min(vlLit, 1.0);
       diffuseColor.rgb = crust * 0.5;                                   ${'' /* what a lamp finds on it is soot */}
     }
+  } else if (${is('char')}) {
+    ${'' /* A log burnt black: its crust split in checks across the grain, ash where nothing has shaken it off; after hours, at the end that lies in the fire, red in the splits and along its edges. */}
+    float into_ = vVlOwn.w > 1.8 * vVlOwn.z ? 0.5 + 0.5 * vVlOwn.y / vVlOwn.w : vVlSeed.y;      ${'' /* 0 where it lies in the fire: a billet runs along its own z, a pole up its own y */}
+    vec3 c = q * 46.0 + vVlSeed.x * 40.0; float n1 = vlNoise(c); float n2 = vlNoise(c * 2.1 + 5.0);
+    float split = (1.0 - smoothstep(0.0, 0.09, min(abs(n1 - 0.5), 1.4 * abs(n2 - 0.5)))) * mid; float ash_ = smoothstep(0.52, 0.80, vlNoise(q * 21.0 + 9.0)) * smoothstep(0.1, 0.8, wn.y);
+    vec3 crust = mix(vec3(0.016, 0.011, 0.009), vec3(0.042, 0.026, 0.018), n2) * (1.0 - 0.6 * split) ;
+    diffuseColor.rgb = crust + vec3(0.085, 0.080, 0.078) * ash_; vlGloss = 0.05;
+    #ifndef VL_DAY
+    float heat = clamp((0.85 * split + 0.75 * (1.0 - smoothstep(0.002, 0.009 + px, vlArris(q.y))) + 0.30 * smoothstep(0.0, -0.8, wn.y)) * smoothstep(0.80, 0.30, into_ + 0.35 * (n1 - 0.5)) * (0.78 + 0.22 * vlN2(vec2(vVlSeed.x * 90.0, vlTime * 0.5))), 0.0, 1.0);
+    vlPaint = crust * vec3(0.30, 0.22, 0.20) + vec3(0.010, 0.007, 0.007) * ash_ + vec3(0.014, 0.0035, 0.001) * (0.35 + max(wn.y, 0.0)) * (1.0 - 0.6 * into_) + mix(vec3(0.40, 0.020, 0.002), vec3(1.0, 0.27, 0.020), smoothstep(0.35, 0.9, heat)) * smoothstep(0.10, 0.55, heat);
+    #endif
   } else if (${is('lamp')}) {
     ${'' /* A lamp's glass: the flame behind it low and white, amber out to the corners, a little smoke at the top; a small bulb is all flame. */}
     float h = vVlOwn.z > 0.0 ? vVlSeed.y : 0.5; float core = exp(-vlSq((h - 0.40) / 0.30)) * (0.55 + 0.45 * abs(dot(wn, normalize(cameraPosition - q))));
@@ -1499,8 +1510,8 @@ float vlCov = 0.0;
       float half_ = u < 1.0 ? 0.135 * pow(1.0 - u, 0.6) * (0.55 + 0.45 * smoothstep(0.0, 0.3, u)) : -0.10 * (u - 1.0);
       d = max(d, (half_ - abs(x - at)) / 0.135);
     }
-    float tear = 0.62 * vlN2(vec2(x * 9.0 + o, t * 4.2 - v * 1.9)) + 0.38 * vlN2(vec2(x * 21.0 + o, t * 8.5 - v * 3.1));
-    d += (tear - 0.5) * (0.5 + 1.9 * smoothstep(0.05, 0.75, t));
+    float tear = 0.56 * vlN2(vec2(x * 9.0 + o, t * 4.2 - v * 1.9)) + 0.44 * vlN2(vec2(x * 21.0 + o, t * 8.5 - v * 3.1));
+    d += (tear - 0.5) * (0.5 + 2.3 * smoothstep(0.05, 0.70, t));
     float rim = smoothstep(0.02, 0.20, d) * exp(-max(d - 0.20, 0.0) / 0.26); float thick = smoothstep(0.28, 0.90, d);
     float heat = clamp(0.46 + 0.34 * rim + 0.56 * thick - 0.74 * t + 0.55 * (tear - 0.5), 0.0, 1.0);
     #ifndef VL_DAY
@@ -1510,7 +1521,9 @@ float vlCov = 0.0;
     vlCov = smoothstep(0.0, 0.26, d) * mix(0.42, 0.84, max(rim, thick)) * (1.0 - 0.62 * t) * root * smoothstep(1.0, 0.82, t) * smoothstep(0.50, 0.42, as);
     vlBurn = mix(mix(vec3(0.52, 0.040, 0.002), vec3(1.0, 0.17, 0.010), smoothstep(0.0, 0.32, heat)), mix(vec3(1.0, 0.40, 0.036), vec3(1.0, 0.76, 0.27), smoothstep(0.62, 1.0, heat)), smoothstep(0.30, 0.66, heat));
     #ifndef VL_DAY
-    vlCov = min(vlCov * 1.30, 0.94); vlBurn *= 1.0 + 0.30 * heat;                                          ${'' /* after hours it stands before brick it has lit itself */}
+    vlCov = min(vlCov * 1.30, 0.94); vlBurn *= 1.0 + 0.30 * heat;
+    float white = smoothstep(0.24, 0.03, t + 0.12 * (tear - 0.5)) * smoothstep(0.05, 0.60, d);      ${'' /* where it leaves the coals it is all but white */}
+    vlBurn = mix(vlBurn, vec3(1.45, 1.15, 0.68), 0.84 * white); vlCov = max(vlCov, 0.90 * white * root);                                   ${'' /* after hours it stands before brick it has lit itself */}
     #endif
     float foot_ = coal_ * smoothstep(0.30, 0.03, t) * smoothstep(0.55, 0.05, d) * smoothstep(0.02, 0.30, as);      ${'' /* over charcoal its outer hem is blue */}
     vlBurn = mix(vlBurn, vec3(0.15, 0.14, 0.90), 0.88 * foot_);
