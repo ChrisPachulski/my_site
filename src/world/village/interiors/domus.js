@@ -11,12 +11,22 @@ import { flames, shaft, sparks, steam } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND } from './paints.js';
 import { pictures } from './pictures.js';
-import { photographed } from './sets.js';
+import { SETS, photographed } from './sets.js';
 
 const MID = 110.5;
 const TABLE = [-8.5, MID];
 const CURL = 28;                                                      // braids of the rug, from its middle to its edge
 
+// How far a spot is from the nearest crack of a net of them, in the net's own cells: plaster shrinks as mud does, into pieces with nearly straight sides.
+const CRAZE = `
+float craze(vec2 p) {
+  vec2 i = floor(p); vec2 g = fract(p); vec2 near = vec2(0.0); float d = 8.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(x, y); vec2 r = c + vec2(hash(i + c + 3.1), hash(i + c + 8.7)) - g; float e = dot(r, r); if (e < d) { d = e; near = r; } }
+  d = 8.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(x, y); vec2 r = c + vec2(hash(i + c + 3.1), hash(i + c + 8.7)) - g; vec2 to = r - near; if (dot(to, to) > 0.0001) d = min(d, dot(0.5 * (near + r), normalize(to))); }
+  return d;
+}
+`;
 // Its own surfaces, set among look.js's (as pictures.js has them): a painted garden, a floor, a braided rug, the skies of the wheel.
 const KINDS = `
   } else if (kind == ${KIND.domusGarden}) {                          // a garden painted all round the room, as if its walls were not there: behind a low fence, trees in fruit and birds
@@ -24,12 +34,12 @@ const KINDS = `
     float hand_ = 0.004 * (noise(s * 9.0) - 0.5);
     if (y < 0.94) {
       if (NIGHTLY) {                                                    // after hours a boarded foot
-        photo = 0.0;
         float b = floor(u / 0.165); float c = abs(fract(u / 0.165) - 0.5) * 0.165; float gr = noise(vec2(u * 60.0, y * 1.6) + hash(vec2(b, 2.0)) * 19.0);
-        t = FOOT0 * (0.62 + 0.55 * hash(vec2(b, 5.0))) * (0.72 + 0.50 * gr); if (uPhotos > 0.5) t = FOOT0 * (0.70 + 0.55 * hash(vec2(b, 5.0))) * pow(max(texture2D(uColour_wood, vec2(y, u) / 0.62 + vec2(hash(vec2(b, 21.0)), hash(vec2(b, 27.0)))).rgb, 0.001) / vec3(0.1409, 0.0612, 0.0318), vec3(0.75)); float j = smoothstep(0.0825, 0.0785 - px, c); t *= mix(0.16, 1.0, j); h = 0.006 * j; coat = 0.35; rough = 0.45;
+        t = FOOT0 * (0.62 + 0.55 * hash(vec2(b, 5.0))) * (0.72 + 0.50 * gr); if (uPhotos > 0.5) t = FOOT0 * (0.70 + 0.55 * hash(vec2(b, 5.0))) * pow(max(texture2D(uColour_wood, vec2(y, u) / 0.62 + vec2(hash(vec2(b, 21.0)), hash(vec2(b, 27.0)))).rgb, 0.001) / WOODEN, vec3(0.75)); float j = smoothstep(0.0825, 0.0785 - px, c); t *= mix(0.16, 1.0, j); h = 0.006 * j; coat = 0.35; rough = 0.45;
       } else {
+        float keen2_ = px; vec2 hand3_ = (vec2(noise(s * 31.0), noise(s * 31.0 + 9.0)) - 0.5) * 0.0044; u += hand3_.x; y += hand3_.y; px = max(px, 0.0008 + 0.0022 * noise(s * 11.0 + 6.0)); float nook_ = side_ ? min(p.z - LO.z, HI.z - p.z) : min(p.x - LO.x, HI.x - p.x); vec3 plain_ = FOOT0;
         float pitch = 1.18; float c = (fract(u / pitch) - 0.5) * pitch; float to_ = pitch * 0.5 - abs(c); float li = min(abs(to_ - 0.085 + hand_), min(abs(y - 0.24), abs(y - 0.83)));
-        t = FOOT0 * (0.74 + 0.46 * fbm(s * vec2(2.4, 5.0))); if (to_ < 0.075) t = FOOT1 * (0.8 + 0.4 * grime);
+        t = FOOT0 * (0.74 + 0.46 * fbm(s * vec2(2.4, 5.0))); if (to_ < 0.075) t = FOOT1 * (0.8 + 0.4 * grime); plain_ = t;
         if (to_ > 0.08 && y > 0.235 && y < 0.835) t = mix(t, FOOT2, 0.8 * smoothstep(0.0045 + px, 0.0030, li));
         float pn = floor(u / pitch) + (side_ ? 0.0 : 1.0); float lot = floor(fract(pn * 0.381966 + 0.15) * 4.0); vec2 q = vec2(c * (hash(vec2(pn, 8.0)) > 0.5 ? 1.0 : -1.0), y - 0.53); float wob = 0.006 * (noise(s * 22.0) - 0.5); q *= 1.22 - 0.42 * hash(vec2(pn, 6.0)); q.y += 0.03 * (hash(vec2(pn, 7.0)) - 0.5); if (lot > 1.5 && lot < 2.5 && hash(vec2(pn, 5.0)) > 0.5) { float turn_ = -0.95 * smoothstep(-0.02, 0.10, q.x) * smoothstep(0.0, 0.10, q.y); q = vec2(q.x * cos(turn_) - (q.y - 0.04) * sin(turn_), q.x * sin(turn_) + (q.y - 0.04) * cos(turn_) + 0.04); } float brush = 0.70 + 0.55 * noise(s * vec2(60.0, 22.0));      // in every panel something small, no two beside each other alike
         if (lot < 0.5) { float tuft = 0.0; for (int k = 0; k < 9; k++) { float a = (float(k) - 4.0) * 0.25 + 0.10 * (hash(vec2(pn, float(k))) - 0.5); float long_ = 0.34 - 0.025 * abs(float(k) - 4.0) + 0.06 * (hash(vec2(float(k), pn)) - 0.5); vec2 d = vec2(sin(a), cos(a)); float along_ = dot(q + vec2(0.0, 0.19), d); float off_ = abs(dot(q + vec2(0.0, 0.19), vec2(d.y, -d.x)) - 0.55 * along_ * along_ * sign(a) * min(1.0, abs(a))); tuft = max(tuft, smoothstep(0.003 + px, -0.001, off_ + wob - 0.012 * (1.0 - along_ / long_)) * step(0.0, along_) * step(along_, long_)); } t = mix(t, LEAF1 * 1.25 * brush, tuft * 0.92); }
@@ -37,49 +47,54 @@ const KINDS = `
         else if (lot < 2.5) { float b = length((q - vec2(-0.02, 0.02)) * vec2(1.0, 1.9) + vec2(0.0, 0.35 * q.x)) - 0.082; float nk = max(abs(q.x - 0.055 - 0.035 * sin((q.y - 0.05) * 17.0)) - 0.011, abs(q.y - 0.115) - 0.075); b = min(b, nk); b = min(b, length((q - vec2(0.060, 0.195)) * vec2(1.0, 1.3)) - 0.021); float bk = max(abs(q.y - 0.192 + 0.12 * (q.x - 0.07)) - 0.30 * max(0.0, 0.150 - q.x) * 0.35, max(0.072 - q.x, q.x - 0.150)); float lg = min(max(abs(q.x + 0.025) - 0.0035, abs(q.y + 0.125) - 0.095), max(abs(q.x - 0.012 - 0.10 * max(0.0, -0.11 - q.y)) - 0.0035, abs(q.y + 0.125) - 0.095)); vec3 hc = vec3(0.70, 0.66, 0.56) * brush; hc = mix(hc, BIRD1 * 0.9, smoothstep(0.02, -0.02, length((q - vec2(-0.045, 0.012)) * vec2(1.0, 2.1) + vec2(0.0, 0.4 * q.x)) - 0.052)); t = mix(t, hc, smoothstep(px, -0.002, b + wob * 0.6)); t = mix(t, FRUIT0, smoothstep(px, -0.001, min(bk, lg)) * 0.95); t = mix(t, vec3(0.03), smoothstep(0.0045 + px, 0.003, length(q - vec2(0.064, 0.199)))); }      // a heron, on one leg and the other
         else { float r = length(q); float a = atan(q.x, q.y); float w_ = abs(r - 0.135); float lv = abs(fract(a / 0.2244 + (r > 0.135 ? 0.3 : 0.0)) - 0.5); float wreath = smoothstep(px, -0.002, w_ - 0.030 * (1.0 - 2.0 * lv) + wob); t = mix(t, LEAF1 * 1.2 * brush, wreath * 0.92); t = mix(t, FRUIT0, smoothstep(0.010 + px, 0.007, abs(r - 0.135)) * smoothstep(0.44, 0.47, abs(fract(a / 0.8976) - 0.5))); float mask_ = length(q * vec2(1.12, 0.92)) - 0.066; vec3 mc = vec3(0.72, 0.56, 0.38) * brush * (0.75 + 3.0 * max(0.0, -mask_)); t = mix(t, mc, smoothstep(px, -0.002, mask_)); vec2 e = vec2(abs(q.x) - 0.024, q.y - 0.012); float hole = min(length(e * vec2(1.0, 1.7)) - 0.011, length((q + vec2(0.0, 0.030)) * vec2(0.8, 1.2)) - 0.014); t = mix(t, vec3(0.06, 0.02, 0.015), smoothstep(px, -0.001, hole)); t = mix(t, vec3(0.30, 0.14, 0.06), smoothstep(0.004 + px, 0.002, abs(abs(q.x) - 0.024 + 0.0) * 0.12 + abs(q.y - 0.031 - 1.2 * (0.024 - abs(q.x)) * 0.2)) * step(abs(e.x), 0.014)); }      // a mask in a wreath
         { vec2 e = vec2(to_ - 0.125, min(y - 0.285, 0.785 - y)); float in2 = min(e.x, e.y); float along_ = e.x < e.y ? y : u; float bead = length(vec2(in2, (fract(along_ / 0.030) - 0.5) * 0.030)); t = mix(t, FOOT2 * 0.85, 0.65 * smoothstep(0.0052 + px, 0.0036, bead) * step(-0.006, in2)); vec2 cr = vec2(to_ - 0.185, min(y - 0.345, 0.725 - y)); t = mix(t, FOOT2, 0.8 * smoothstep(0.004 + px, 0.0024, abs(length(cr) - 0.021)) + 0.8 * smoothstep(0.007 + px, 0.005, length(cr))); }
-        t *= 0.90 + 0.24 * noise(vec2(u * 7.0, y * 90.0)); t *= 1.0 - 0.30 * smoothstep(0.55, 0.80, fbm(s * 3.1 + 31.0)); { float lost_ = smoothstep(0.800, 0.804, fbm(s * 1.9 + 51.0) + 0.03 * (noise(s * 34.0) - 0.5)); t = mix(t, vec3(0.34, 0.23, 0.16) * (0.6 + 0.6 * noise(s * 26.0)), lost_ * 0.9); t *= 1.0 - 0.55 * smoothstep(0.790, 0.800, fbm(s * 1.9 + 51.0) + 0.03 * (noise(s * 34.0) - 0.5)) * (1.0 - lost_); }      // where boots and chairs have been at it
+        t = mix(t, plain_, 0.20 + 0.45 * smoothstep(0.50, 0.85, noise(vec2(u * 23.0, y * 61.0)))); if (nook_ < 0.062) t = FOOT1 * (0.8 + 0.4 * grime); px = keen2_; t *= 0.90 + 0.24 * noise(vec2(u * 7.0, y * 90.0)); t *= 1.0 - 0.30 * smoothstep(0.55, 0.80, fbm(s * 3.1 + 31.0)); { float lost_ = smoothstep(0.800, 0.804, fbm(s * 1.9 + 51.0) + 0.03 * (noise(s * 34.0) - 0.5)); t = mix(t, vec3(0.34, 0.23, 0.16) * (0.6 + 0.6 * noise(s * 26.0)), lost_ * 0.9); t *= 1.0 - 0.55 * smoothstep(0.790, 0.800, fbm(s * 1.9 + 51.0) + 0.03 * (noise(s * 34.0) - 0.5)) * (1.0 - lost_); }      // where boots and chairs have been at it
       }
     } else if (uPhotos > 0.5 && p.z > HI.z - 0.05 && p.x > -7.655) {       // beside the hearth an older wall was kept, and let into the new one: garlands, a mask, a snake in a basket (SOURCES.md)
       vec2 w = vec2(-4.91 - p.x, y - 1.165); vec2 big = vec2(2.62, 1.922); vec2 in2 = min(w, big - w); float e = min(in2.x, in2.y) + 0.009 * (fbm(s * 7.0) - 0.45) + 0.003 * (noise(s * 53.0) - 0.5); float jw = 0.002 + 0.010 * smoothstep(0.25, 0.85, noise(s * 5.0 + 2.0));
       t = FIELD * (0.78 + 0.40 * fbm(s * vec2(2.2, 3.4) + 3.0)); t = mix(t, FOOT2, 0.75 * smoothstep(0.0040 + px, 0.0026, abs(min(in2.x, in2.y) + 0.046 + hand_))); if (p.x < -7.615) t = FOOT1 * (0.8 + 0.4 * grime);
       t = mix(t, MORTAR * (0.50 + 0.34 * noise(s * 90.0)), smoothstep(-jw - px, -jw + 0.001, e)); t *= 1.0 - 0.45 * smoothstep(0.0030 + px, 0.0006, abs(e + jw));
       vec3 old_ = texture2D(uPainting, w / big).rgb; float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e); t = mix(t, pow(old_, vec3(1.14)) * 1.16, kept_); t *= 1.0 - 0.30 * smoothstep(0.0030 + px, 0.0004, abs(e));
-      h = 0.0020 * ga.g + 0.0010 * kept_ * dot(old_, vec3(0.33)); rough = 0.94; coat = 0.0; photo = mix(1.0, 0.55, kept_);
+      h = 0.0020 * ga.g + 0.0010 * kept_ * dot(old_, vec3(0.33)); rough = 0.94; coat = 0.0;
     } else {
-      // The sky, going pale toward the fence, and four depths of leaves before it, each nearer one darker and larger.
+      // The sky, going pale toward the fence, and four depths of leaves before it, each nearer one darker and larger. All of it by a brush: no edge is ruled, some are soft, and the paint runs out along a stroke.
+      float keen_ = px; vec2 hand2_ = (vec2(noise(s * 31.0), noise(s * 31.0 + 9.0)) - 0.5) * (NIGHTLY ? 0.0016 : 0.0036) + (vec2(noise(s * 118.0), noise(s * 118.0 + 5.0)) - 0.5) * (NIGHTLY ? 0.0010 : 0.0020); u += hand2_.x; y += hand2_.y; px = max(px, 0.0009 + 0.0042 * smoothstep(0.25, 0.85, noise(s * 11.0 + 6.0)));
       t = mix(SKY1, SKY0, smoothstep(1.0, 3.2, y + 0.25 * (fbm(vec2(u * 0.7, y)) - 0.5))) * (0.90 + 0.20 * grime);
       if (NIGHTLY) { vec2 sg = floor(s / 0.11); vec2 sc = fract(s / 0.11) - 0.5; float st = step(0.80, hash(sg + 3.0)); float tw = smoothstep(0.10, 0.0, length(sc + 0.5 * (vec2(hash(sg), hash(sg + 9.0)) - 0.5)) - 0.02); t += st * tw * STARS * smoothstep(1.7, 2.6, y); }
+      { float deep_ = smoothstep(2.05, 1.15, y + 0.75 * (fbm(vec2(u * 1.15, y * 1.4) + 14.0) - 0.45)); float clump_ = fbm(vec2(u, y) * 4.6 + 27.0); t = mix(t, mix(LEAF0, LEAF1, 0.45) * mix(0.46, 1.08, smoothstep(0.32, 0.60, clump_)), deep_ * SHADE_); }      // what stands behind the fence is a mass before it is leaves
       for (int L = 0; L < 4; L++) {                                     // a far grove, and before it three depths of trees, bushes at their feet
         float f = float(L); float size = 0.046 + 0.016 * f; float tp = 1.50 + 0.31 * f; float at_ = 0.31 * f; float tn = floor(u / tp + at_); vec2 tree = vec2((tn - at_ + 0.5 + 0.22 * (hash(vec2(tn, f + 3.0)) - 0.5)) * tp, 2.30 - 0.12 * f + 0.42 * hash(vec2(tn, f + 6.0))); float sort = hash(vec2(tn, 4.0 + f));
         float tx = u - tree.x - 0.045 * sin(y * 3.2 + tn * 2.0) * smoothstep(2.1, 1.3, y); float thick = (0.017 + 0.008 * f) * (1.0 + 0.7 * smoothstep(1.7, 0.9, y)) * smoothstep(tree.y + 0.10, tree.y - 0.50, y);
         if (L > 0 && y < tree.y + 0.1) { float tk = smoothstep(thick + px, thick - 0.004, abs(tx)); t = mix(t, BARK_ * (0.55 + 0.75 * smoothstep(-thick, thick, tx)) * (0.8 + 0.4 * noise(vec2(u * 90.0, y * 8.0))), tk); }
         vec2 wide_ = vec2(0.50 + 0.10 * hash(vec2(tn, f + 1.0)), 0.44 + 0.12 * hash(vec2(tn, f + 2.0)));
+        if (L > 0 && length((vec2(u, y) - tree) / wide_) < 1.45) { vec2 at2_ = (vec2(u, y) - tree) / wide_; float mass_ = smoothstep(-0.05, 0.55, 1.0 - length(at2_) - 0.55 * (fbm(vec2(u, y) * 6.5 + f * 3.0) - 0.40)); t = mix(t, mix(LEAF0, LEAF1, 0.25 + 0.25 * f) * (0.52 + 0.55 * noise(vec2(u * 34.0, y * 21.0) + f * 9.0)), mass_ * (0.34 + 0.10 * f)); t *= 1.0 - 0.30 * smoothstep(0.35, 0.95, mass_) * smoothstep(1.0, 0.2, length(at2_ + vec2(0.0, 0.25)));
+          vec2 at3_ = vec2(u - tree.x, y - tree.y + 0.34); float far_ = length(at3_); float way_ = atan(at3_.x, at3_.y) + 0.30 * sin(far_ * 11.0 + tn * 3.0) + 0.7 * (noise(vec2(far_ * 5.0, tn)) - 0.5); float limb_ = abs(fract(way_ * 1.15 + hash(vec2(tn, 9.0 + f))) - 0.5) / 1.15 * far_; t = mix(t, BARK_ * (0.70 + 0.4 * noise(vec2(u, y) * 40.0)), 0.80 * smoothstep(0.0025 + px, 0.0010, limb_ - 0.0075 * (1.0 - far_ / 0.75)) * step(far_, 0.75) * step(abs(way_), 1.9) * smoothstep(-0.05, 0.10, mass_)); }      // the shade a crown stands in, washed on before its leaves
         for (int k = 0; k < 2; k++) {                                   // two coats of leaves a depth, so none stands in rows
           vec2 g = vec2(u, y) / size + vec2(0.5, 0.37) * float(k) + f * 7.3; float sway = 0.45 * sin(floor(g.y) * 2.1); g.x += sway; vec2 id = floor(g); vec2 c = fract(g) - 0.5; float r1 = hash(id + f * 31.0 + float(k) * 11.0); float r2 = hash(id + 4.7 + f);
           vec2 mid_ = (id + 0.5 - vec2(sway, 0.0) - f * 7.3 - vec2(0.5, 0.37) * float(k)) * size; vec2 from_ = (mid_ - tree) / wide_; float crown = L > 0 ? 1.0 - length(from_) - 0.34 * (fbm(mid_ * 4.5 + f * 3.0) - 0.40) : -1.0; float hedge = (L > 0 ? 1.30 - 0.05 * f + 0.34 * noise(vec2(mid_.x * 1.9 + f * 5.0, 3.0)) : 1.62 + 0.62 * noise(vec2(mid_.x * 0.8, 1.0)) + 0.16 * noise(vec2(mid_.x * 5.0, 2.0))) - mid_.y;
-          float in_ = step(0.0, max(crown, hedge)) * step(0.06 + 0.10 * f, hash(id + 0.5 + f)); c += 0.30 * (vec2(r1, r2) - 0.5); float a = (r1 - 0.5) * 4.4 + 0.6; vec2 q = vec2(c.x * cos(a) + c.y * sin(a), c.y * cos(a) - c.x * sin(a)); float lf = abs(q.y) - 0.24 * (1.0 - pow(abs(q.x) / 0.48, 1.7)); float pl = px / size;
-          float leaf_ = smoothstep(pl, -pl * 0.6, lf) * step(abs(q.x), 0.48) * in_; vec3 lc = mix(LEAF0, mix(LEAF1, LEAF2, r2), f / 3.0) * (0.62 + 0.72 * r1); lc *= 1.0 + 0.45 * smoothstep(0.0, 0.16, q.y) - 0.35 * smoothstep(0.03 + pl, 0.0, abs(q.y)); lc *= crown > hedge ? 0.72 + 0.45 * smoothstep(-0.7, 0.8, from_.y - 0.5 * from_.x) : 0.92; lc = mix(lc, SKY1, 0.36 * (1.0 - f / 3.0));
+          float in_ = step(0.0, max(crown, hedge)) * step(0.06 + 0.10 * f, hash(id + 0.5 + f)); if (in_ < 0.5) continue; c += 0.12 * (vec2(r1, r2) - 0.5); float a = (r1 - 0.5) * 4.4 + 0.6; vec2 q = vec2(c.x * cos(a) + c.y * sin(a), c.y * cos(a) - c.x * sin(a)); float dry_ = noise(vec2(q.x * 3.2, q.y * 19.0) + id * 3.7); float lf = abs(q.y + 0.10 * q.x * q.x * (r2 - 0.5) * 6.0) - (0.15 + 0.11 * r2) * (1.0 - pow(abs(q.x) / 0.43, 1.4 + 0.8 * r1)) + 0.05 * (dry_ - 0.5); float pl = px / size;
+          float leaf_ = smoothstep(pl, -pl * 0.6, lf) * step(abs(q.x), 0.43) * in_; vec3 lc = mix(LEAF0, mix(LEAF1, LEAF2, r2), f / 3.0) * (0.62 + 0.72 * r1); lc *= 0.80 + 0.34 * smoothstep(-0.14, 0.16, q.y + 0.10 * (dry_ - 0.5)) + 0.22 * (dry_ - 0.5); leaf_ *= L > 0 ? 1.0 : 0.16 + 0.84 * smoothstep(0.40, 0.66, fbm(mid_ * vec2(3.1, 4.3) + 41.0)); leaf_ *= (0.80 + 0.05 * f) * (1.0 - 0.60 * smoothstep(0.55, 0.90, dry_ + 0.35 * q.x)); lc *= crown > hedge ? 0.72 + 0.45 * smoothstep(-0.7, 0.8, from_.y - 0.5 * from_.x) : 0.92; lc = mix(lc, lc * vec3(1.55, 1.42, 0.85), step(0.80, hash(id + 13.0)) * step(0.5, f)); lc = mix(lc, SKY1, 0.30 * (1.0 - f / 3.0));
           t = mix(t, lc, leaf_);
         }
         if (L > 0) {                                                    // what hangs in it: gold in one tree, red in the next; and white flowers low down
           vec2 g = vec2(u, y) / 0.135 + f * 3.1; vec2 id = floor(g); vec2 c = (fract(g) - 0.5 + 0.5 * (vec2(hash(id + 1.0), hash(id + 2.0)) - 0.5)) * 0.135; vec2 mid_ = vec2(u, y) - c; float has = step(0.60, hash(id + 8.0 + f)) * step(length((mid_ - tree) / wide_), 0.92); float r = 0.021 + 0.008 * hash(id); float d = length(c); vec3 fc = sort > 0.45 ? FRUIT0 : FRUIT1;
-          t *= 1.0 - 0.30 * has * smoothstep(r + 0.014, r - 0.004, length(c + vec2(-0.006, 0.010))); fc *= 0.58 + 0.75 * smoothstep(r, -r, c.x * 0.7 - c.y); t = mix(t, fc, has * smoothstep(r + px, r - 0.003, d)); t = mix(t, vec3(1.0, 0.95, 0.85), has * smoothstep(0.005 + px, 0.002, length(c - vec2(-0.3, 0.35) * r)) * 0.8); give += FRUIT0 * GLOWING * has * (smoothstep(r + px, r - 0.004, d) * 0.9 + 0.22 * exp(-d * d * 1500.0));
-          vec2 g2 = vec2(u, y) / 0.092 + f * 1.7; vec2 i2 = floor(g2); vec2 c2 = fract(g2) - 0.5 + 0.4 * (vec2(hash(i2 + 5.0), hash(i2 + 6.0)) - 0.5); float a2 = atan(c2.y, c2.x); float d2 = length(c2); float fl = step(0.84, hash(i2 + 7.0 + f)) * step(y, 1.46 - 0.05 * f); t = mix(t, FLOWER * (0.8 + 0.4 * hash(i2)), fl * smoothstep(0.03, -0.01, d2 - 0.19 - 0.07 * cos(a2 * 5.0))); t = mix(t, FRUIT1, fl * smoothstep(0.075, 0.055, d2)); }
+          t *= 1.0 - 0.30 * has * smoothstep(r + 0.014, r - 0.004, length(c + vec2(-0.006, 0.010))); fc *= 0.58 + 0.75 * smoothstep(r, -r, c.x * 0.7 - c.y); fc *= 0.86 + 0.28 * noise(c * 170.0 + id); t = mix(t, fc, 0.94 * has * smoothstep(r + px, r - 0.003, d)); t = mix(t, mix(fc, vec3(1.0, 0.92, 0.76), 0.55), has * smoothstep(0.0085 + px, 0.002, length((c - vec2(-0.26, 0.34) * r) * vec2(1.0, 1.7))) * 0.55); give += FRUIT0 * GLOWING * has * (smoothstep(r + px, r - 0.004, d) * 0.9 + 0.22 * exp(-d * d * 1500.0));
+          vec2 g2 = vec2(u, y) / 0.092 + f * 1.7; vec2 i2 = floor(g2); vec2 c2 = fract(g2) - 0.5 + 0.34 * (vec2(hash(i2 + 5.0), hash(i2 + 6.0)) - 0.5); float a2 = atan(c2.y, c2.x); float d2 = length(c2); float fl = step(0.84, hash(i2 + 7.0 + f)) * step((i2.y + 0.5 - f * 1.7) * 0.092, 1.44 - 0.05 * f); t = mix(t, FLOWER * (0.8 + 0.4 * hash(i2)), fl * smoothstep(0.03, -0.01, d2 - 0.19 - 0.07 * cos(a2 * 5.0))); t = mix(t, FRUIT1, fl * smoothstep(0.075, 0.055, d2)); }
       }
       { vec2 g = vec2(u / 1.37, (y - 1.35) / 0.62); vec2 id = floor(g); vec2 c = (fract(g) - 0.5) * vec2(1.37, 0.62) - 0.30 * (vec2(hash(id + 1.5), 0.4 * hash(id + 2.5)) - vec2(0.5, 0.2)); float has = step(0.46, hash(id + 6.5)) * step(1.35, y) * step(y, 3.2) * (uPhotos > 0.5 && p.z > HI.z - 0.05 && p.x > -8.10 ? 0.0 : 1.0); float sg = hash(id + 3.5) > 0.5 ? 1.0 : -1.0; c.x *= sg;      // birds
-        float b = length(c * vec2(1.0, 1.75) + vec2(0.0, 0.25 * c.x)) - 0.052; b = min(b, length(c - vec2(0.045, 0.030)) - 0.022); float tail = max(abs(c.y + 0.012 + 0.34 * (c.x + 0.05)) - 0.010, max(c.x + 0.03, -c.x - 0.125)); b = min(b, tail); float beak = max(abs(c.y - 0.029) - 0.35 * (0.086 - c.x), 0.062 - c.x); vec3 bc = hash(id + 9.5) > 0.5 ? BIRD0 : BIRD1;
-        t = mix(t, bc * (0.75 + 0.55 * smoothstep(-0.03, 0.03, c.y)), has * smoothstep(px, -0.002, b)); t = mix(t, bc * 0.35, has * smoothstep(0.002 + px, 0.0, abs(length((c + vec2(0.012, 0.004)) * vec2(1.0, 2.1)) - 0.034)) * step(c.x, 0.012)); t = mix(t, FRUIT0, has * smoothstep(px, -0.001, beak)); t = mix(t, vec3(0.02), has * smoothstep(0.0040 + px, 0.0025, length(c - vec2(0.050, 0.034)))); }
+        float b = length(c * vec2(1.0, 1.75) + vec2(0.0, 0.25 * c.x)) - 0.052; b = min(b, length(c - vec2(0.045, 0.030)) - 0.022); float tail = max(abs(c.y + 0.012 + 0.34 * (c.x + 0.05)) - 0.0105 - 0.05 * (c.x + 0.05), max(c.x + 0.03, -c.x - 0.118)); b = min(b, tail); float beak = max(abs(c.y - 0.029) - 0.35 * (0.086 - c.x), 0.062 - c.x); vec3 bc = hash(id + 9.5) > 0.5 ? BIRD0 : BIRD1;
+        vec3 own_ = bc * (0.70 + 0.35 * noise(c * 90.0)); own_ = mix(own_, mix(bc, vec3(0.86, 0.80, 0.66), 0.62), 0.80 * smoothstep(0.004, -0.030, c.y - 0.30 * (c.x - 0.02) + 0.008 * noise(c * 120.0)) * step(-0.045, c.x)); vec2 w3_ = (c + vec2(0.020, -0.002)) * vec2(1.0, 2.0) + vec2(0.0, 0.45 * c.x); float wing_ = smoothstep(0.040, 0.030, length(w3_)); own_ = mix(own_, bc * (0.42 + 0.34 * smoothstep(0.25, 0.60, abs(fract((c.y * 1.0 + c.x * 0.42) / 0.0095) - 0.5) * 2.0)), 0.85 * wing_);
+        t = mix(t, own_, 0.92 * has * smoothstep(px, -0.0025, b)); t = mix(t, FRUIT0, has * smoothstep(px, -0.001, beak)); t = mix(t, vec3(0.02), has * smoothstep(0.0040 + px, 0.0025, length(c - vec2(0.050, 0.034)))); }
       if (y < 1.30) {                                                   // the fence, of split canes, and its shadow on the leaves
         vec2 q = vec2(u, y - 0.98); float net = min(abs(fract((q.x + q.y) / 0.16) - 0.5), abs(fract((q.x - q.y) / 0.16) - 0.5)) * 0.16; vec2 qs = q + vec2(0.012, -0.012); float shade_ = min(abs(fract((qs.x + qs.y) / 0.16) - 0.5), abs(fract((qs.x - qs.y) / 0.16) - 0.5)) * 0.16;
-        t *= 1.0 - 0.45 * smoothstep(0.012, 0.004, shade_); t = mix(t, CANE * (0.75 + 0.5 * noise(s * 70.0)), smoothstep(0.0066 + px, 0.0045, net)); float rail_ = abs(q.y - 0.295); t = mix(t, CANE * (1.15 - 26.0 * abs(rail_)), smoothstep(0.0135 + px, 0.0115, rail_)); }
+        t *= 1.0 - 0.45 * smoothstep(0.012, 0.004, shade_); t = mix(t, CANE * (0.70 + 0.5 * noise(s * 70.0)), (0.62 + 0.34 * noise(s * 19.0 + 3.0)) * smoothstep(0.0066 + px, 0.0045 - 0.5 * px, net)); float rail_ = abs(q.y - 0.295); t = mix(t, CANE * (1.10 - 20.0 * abs(rail_)) * (0.82 + 0.3 * noise(vec2(u * 9.0, y * 120.0))), 0.92 * smoothstep(0.0135 + px, 0.0115, rail_)); }
       if (uPhotos > 0.5 && p.x < LO.x + 0.05 && abs(s.x - 107.96) < 0.30) {      // behind the portrait a plain ground, arched, for her to stand out from
-        vec2 c = vec2(s.x - 107.96, y - 1.62); float d = (c.y < 0.0 ? abs(c.x) : length(c)) - 0.236 + hand_ * 0.6; t = mix(t, GROUND_ * (0.74 + 0.50 * fbm(s * 4.0 + 9.0)), smoothstep(px, -px, d)); t = mix(t, FOOT2, 0.85 * smoothstep(0.0042 + px, 0.0028, abs(d + 0.022))); t = mix(t, FOOT1, smoothstep(0.009 + px, 0.007, abs(d))); photo = d < 0.0 ? 0.22 : 1.0;
+        vec2 c = vec2(s.x - 107.96, y - 1.62); float d = (c.y < 0.0 ? abs(c.x) : length(c)) - 0.236 + hand_ * 0.6; t = mix(t, GROUND_ * (0.86 + 0.20 * fbm(s * 2.4 + 9.0)), smoothstep(px, -px, d)); t = mix(t, FOOT2, 0.85 * smoothstep(0.0042 + px, 0.0028, abs(d + 0.022))); t = mix(t, FOOT1, smoothstep(0.009 + px, 0.007, abs(d)));
       }
-      if (y > 3.22) { t = FOOT0 * 0.95; photo = 0.3; }
+      if (y > 3.22) t = FOOT0 * 0.95;
       if (p.z > HI.z - 0.05) { float up_ = clamp((y - 0.95) / 0.95, 0.0, 1.0); float plume = abs(s.x + 9.2 + 0.10 * (fbm(vec2(y * 3.0, 2.0)) - 0.45)) - (0.08 + 0.34 * up_) + 0.30 * (fbm(s * vec2(4.0, 1.8) + 6.0) - 0.45); t = mix(t, t * vec3(0.20, 0.18, 0.17), smoothstep(0.42, -0.30, plume) * smoothstep(0.0, 0.70, up_) * 0.88); }      // smoke, over the hearth
-      t *= 1.0 + 0.40 * ga.g + 0.25 * gb.b; t *= 1.0 - 0.22 * smoothstep(0.48, 0.80, fbm(vec2(s.x * 5.0, s.y * 0.6) + 21.0)) * smoothstep(1.0, 2.6, y);
+      t *= 1.0 + 0.22 * ga.g + 0.14 * gb.b; t *= 1.0 - 0.12 * smoothstep(0.48, 0.80, fbm(vec2(s.x * 3.1 + 0.6 * fbm(s * 2.0), s.y * 0.9) + 21.0)) * smoothstep(1.0, 2.6, y);
       float gone = fbm(s * 0.72 + 23.0); float ragged = 0.790 + 0.030 * noise(s * 8.0); float off = smoothstep(ragged, ragged + 0.006 + px, gone); t = mix(t, vec3(0.42, 0.36, 0.28) * (0.75 + 0.45 * grime + ga.r) * (1.0 - 0.45 * smoothstep(ragged + 0.03, ragged, gone)), off);
-      float crack = smoothstep(0.0032 + px, 0.001, abs(fbm(s * 1.25 + 40.0) - 0.47)) * smoothstep(0.46, 0.66, noise(s * 0.6 + 9.0)); t *= 1.0 - 0.34 * crack; h = (NIGHTLY ? 0.0012 : 0.0030) * ga.g - 0.002 * crack - 0.004 * off; rough = mix(0.58, 0.95, off); coat = 0.16 * (1.0 - off);
+      px = keen_; h = 0.0007 * ga.g + 0.0060 * noise(s * 5.0 + 5.0) + 0.0016 * noise(s * vec2(13.0, 17.0) + 2.0) - 0.004 * off; rough = mix(0.58, 0.95, off); coat = 0.16 * (1.0 - off);
     }
     col = t * mix(vec3(0.62, 0.56, 0.52), vec3(1.0), smoothstep(0.0, 0.30, y + 0.12 * grime));
   } else if (kind == ${KIND.domusFloor}) {
@@ -90,14 +105,14 @@ const KINDS = `
       col *= (0.66 + 0.52 * id) * (0.70 + 0.52 * gr + 0.22 * fine); col *= 1.0 - 0.55 * knot; col = mix(col * vec3(0.66, 0.60, 0.58), col * 1.22, clamp(path + 0.4 * (grime - 0.4), 0.0, 1.0)); float nail_ = smoothstep(0.0062 + px, 0.0048, length(vec2(e_ - 0.045, (abs(cc - 0.5) - 0.32) * bw))); col = mix(col, vec3(0.020, 0.018, 0.020), nail_); col *= mix(0.14, 1.0, j);
       rough = mix(0.56, 0.27, path) + 0.14 * gr; rough = mix(1.0, rough, j); coat = (0.35 + 0.45 * path) * j; h = 0.0045 * j + 0.0014 * gr + 0.0012 * id; deep = mix(0.75, 1.0, j);
     } else {                                                            // by day pounded tile in lime, rows of white cubes let into it: a border of keys, a net of diamonds
-      float grit = noise(s * 95.0); col *= 0.80 + 0.36 * grime + 0.20 * (grit - 0.5); float near_ = (1.0 - smoothstep(0.003, 0.014, px)) * (1.0 - uPhotos); float chip = 0.0;      // crushed tile and stone in it, of every size, ground flat
+      float grit = noise(s * 95.0); col *= 0.80 + 0.36 * grime + 0.20 * (grit - 0.5); float near_ = 1.0 - smoothstep(0.003, 0.014, px); float chip = 0.0;      // crushed tile and stone in it, of every size, ground flat
       for (int k = 0; k < 3; k++) { float cell = 0.044 - 0.013 * float(k); vec2 v_ = s / cell + 7.7 * float(k); vec2 id = floor(v_); vec2 c = fract(v_) - 0.5 - 0.34 * (vec2(hash(id + 1.0), hash(id + 2.0)) - 0.5); float a = 6.28 * hash(id + 3.0); c = vec2(c.x * cos(a) + c.y * sin(a), c.y * cos(a) - c.x * sin(a)); vec2 q = abs(c) * vec2(1.0, 1.25 + 0.9 * hash(id + 4.0)); float d = max(max(q.x, q.y), 0.72 * (q.x + q.y) + 0.12 * c.x) - (0.13 + 0.20 * hash(id + 5.0)); float on_ = smoothstep(0.035, -0.035, d + 0.05 * (noise(s * 160.0) - 0.5)) * step(0.34, hash(id + 6.0)) * near_; float lot = hash(id + 7.0); vec3 cc_ = lot < 0.45 ? vec3(0.44, 0.20, 0.12) : lot < 0.72 ? vec3(0.27, 0.105, 0.065) : lot < 0.90 ? vec3(0.47, 0.35, 0.24) : vec3(0.40, 0.36, 0.31); col = mix(col, cc_ * (0.80 + 0.40 * hash(id + 8.0)), on_ * 0.78); chip = max(chip, on_); }
       vec2 wall_ = min(s - LO.xz, HI.xz - s); float dw = min(wall_.x, wall_.y); float run_ = wall_.x < wall_.y ? s.y - TUB.y : s.x - TUB.x; float cube = 0.0135; float white = 0.0;
       if (dw > 0.52) { vec2 q = s - TUB; float pitch = 0.36; vec2 d = vec2(q.x + q.y, q.x - q.y) / (pitch * 1.41421); vec2 g = fract(d) - 0.5; float lx = abs(g.x) * pitch; float ly = abs(g.y) * pitch; float on = min(lx, ly); vec2 al = d * pitch / (cube * 2.6); float di = abs(fract(lx < ly ? al.y : al.x) - 0.5); white = smoothstep(cube * 0.52 + px, cube * 0.40, on) * smoothstep(0.24, 0.19, di); }
       else if (dw > 0.13) { float w = (dw - 0.13) / 0.052; float c_ = run_ / 0.052; vec2 k = vec2(mod(floor(c_), 8.0), floor(w)); float m = 0.0; if (k.y < 0.5 || k.y > 5.5) m = 1.0; else if (k.x < 0.5) m = step(k.y, 4.5); else if (k.x < 5.5 && k.y > 3.5 && k.y < 4.5) m = 1.0; else if (k.x > 4.5 && k.x < 5.5 && k.y > 1.5) m = 1.0; else if (k.x > 1.5 && k.x < 5.5 && k.y > 1.5 && k.y < 2.5) m = 1.0;
         vec2 fc_ = abs(fract(vec2(c_, w)) - 0.5) * 0.052; vec2 half_ = abs(fract(vec2(c_, w) * 2.0) - 0.5) * 0.026; white = m * smoothstep(0.0122 + px * 0.5, 0.0108, max(half_.x, half_.y)); if (w > 7.0) white = 0.0; }
-      float lost = step(dw > 0.52 ? 0.90 : 0.985, hash(floor(s / 0.05) + 2.0)); white *= 1.0 - lost; vec3 st = vec3(0.70, 0.66, 0.57) * (0.78 + 0.35 * hash(floor(s / 0.036))); col = mix(col, st, white); photo = 1.0 - 0.85 * white; float stain = smoothstep(0.50, 0.78, fbm(s * 1.3 + 3.0)); col *= 1.0 - 0.34 * stain; col *= mix(0.80, 1.16, path); col *= mix(0.55, 1.0, smoothstep(0.0, 0.25, dw));
-      float crack = smoothstep(0.0020 + px * 0.5, 0.0005, abs(fbm(s * 0.95 + 13.0) - 0.5)) * smoothstep(0.58, 0.74, noise(s * 0.5 + 4.0)); col *= 1.0 - 0.45 * crack * (1.0 - 0.75 * uPhotos); rough = mix(0.52, 0.24, path) + 0.12 * grit; coat = 0.35 + 0.45 * path; h = 0.0006 * grit + 0.0006 * chip + 0.0009 * white - 0.002 * crack * (1.0 - uPhotos); }
+      float lost = step(dw > 0.52 ? 0.90 : 0.985, hash(floor(s / 0.05) + 2.0)); white *= 1.0 - lost; vec3 st = vec3(0.70, 0.66, 0.57) * (0.78 + 0.35 * hash(floor(s / 0.036))); col = mix(col, st, white); float stain = smoothstep(0.50, 0.78, fbm(s * 1.3 + 3.0)); col *= 1.0 - 0.34 * stain; col *= mix(0.80, 1.16, path); col *= mix(0.55, 1.0, smoothstep(0.0, 0.25, dw));
+      float crack = smoothstep(0.0020 + px * 0.5, 0.0005, abs(fbm(s * 0.95 + 13.0) - 0.5)) * smoothstep(0.58, 0.74, noise(s * 0.5 + 4.0)); col *= 1.0 - 0.45 * crack; rough = mix(0.52, 0.24, path) + 0.12 * grit; coat = 0.35 + 0.45 * path; h = 0.0006 * grit + 0.0006 * chip + 0.0009 * white - 0.002 * crack; }
   } else if (kind == ${KIND.domusRug}) {                             // a rug of rags, braided and wound round from its middle
     vec2 q = s - TUB; float r = length(q); float pitch = 1.96 / BRAIDS; float row = floor(r / pitch); float w = fract(r / pitch) - 0.5; float n_ = 3.0 * max(1.0, floor(6.28319 * (row + 0.5) * pitch / 0.29)); float run = (atan(q.y, q.x) / 6.28319 + 0.5) * n_ + 1.5 * mod(row, 2.0);      // three strands to a braid, each over the last
     float side1 = w > 0.0 ? 1.0 : 0.0; float t1 = run - 1.15 * abs(w) + 0.5 * side1; float strand = mod(floor(t1) + side1, 3.0); float f1 = fract(t1); float lot = floor(row / 3.0); float one = floor(hash(vec2(lot, 3.0)) * 5.0); float two = mod(one + 1.0 + floor(hash(vec2(lot, 9.0)) * 4.0), 5.0); float which = strand < 0.5 ? two : one; if (r > 1.96 - 2.0 * pitch) which = 0.0;
@@ -140,53 +155,47 @@ const KINDS = `
     }
     give = (in_ * bright + g * 0.55 * pow(1.0 - nv_, 2.6)) * GEM * vKind.z + (0.35 + 0.65 * g) * 0.42 * streak * GEM * side1; col = in_ * 0.42; coat = 1.0;
 `;
-// The portrait, a scan of a Roman girl's (SOURCES.md): its few triangles take the way its surface looks, and its hollows, from the scan itself, laid out round its axis (sets.js,
-// world-models/town/interiors/scan.py). Where a corner of it is hidden from all round (under the chin) the triangles' own way holds.
-const BUST = { high: 0.455, gaze: (74 * Math.PI) / 180 };              // domus.py GAZE, scan.py SCANS
-const PORTRAIT = {
-  laid: `  if (rule > 0 && (kind == ${KIND.wood} || kind == ${KIND.joinery})) {      // the photographed grain in place of the drawn one: two of them across each other are neither
-    vec3 own_ = vPaint.rgb * (0.86 + 0.30 * seed) * (0.84 + 0.32 * grime) * phC; own_ = mix(own_, own_ * 1.4 + 0.010, edge * 0.5); col = mix(col, own_, 0.92 * photo); h *= 1.0 - 0.92 * photo;
-  } else if (rule > 0 && kind == ${KIND.boards}) {                     // the ceiling: which board, and the gap beside it, as look.js has them
-    float bd_ = floor(s.y / 0.21); float bc_ = fract(s.y / 0.21); float gap_ = smoothstep(0.0, 0.05, min(bc_, 1.0 - bc_)); vec3 own_ = vPaint.rgb * (0.70 + 0.55 * hash(vec2(bd_, floor(s.x / 2.7 + hash(vec2(bd_, 1.0)))))) * (0.80 + 0.32 * grime) * phC * mix(0.12, 1.0, gap_);
-    col = mix(col, own_, 0.95 * photo); h = mix(h, 0.008 * gap_, photo);
-  } else if (rule > 0 && kind == ${KIND.stone}) {                      // and the marble's own, rubbed smooth
-    vec3 own_ = vPaint.rgb * vec3(1.24, 1.27, 1.36) * (0.95 + 0.12 * grime) * phC; own_ = mix(own_, own_ * 1.15, edge * 0.6); col = mix(col, own_, 0.95 * photo); h *= 1.0 - 0.95 * photo; rough = mix(rough, 0.30, 0.85 * photo); coat = max(coat, 0.55 * photo);
-  } else if (rule > 0 && kind == ${KIND.plain}) {                      // the hood, limewashed: cream, and smoked over its mouth
-    col *= mix(vec3(1.0), vec3(1.12, 1.04, 0.90) * mix(0.70, 1.0, smoothstep(2.02, 2.55, p.y + 0.15 * (grime - 0.4))), photo);
-  } else if (!NIGHTLY && kind == ${KIND.domusFloor}) {                 // of the pounded floor the lime is red; the chips in it keep the colour of their stone
-    float chip_ = dot(phC, vec3(0.3333)); col = mix(col, phC * vec3(0.3544, 0.2727, 0.1807) * vec3(0.80, 0.80, 0.82) * (0.80 + 0.36 * grime), photo * 0.70 * smoothstep(1.06, 1.40, chip_));
+// The portrait, a scan of a Roman girl's (SOURCES.md, sets.js scans): domus.py GAZE, scan.py SCANS.
+const BUST = { picture: 'uBust', paint: 'statuary', high: 0.455, gaze: (74 * Math.PI) / 180, stone: 'marble' };
+// Where colour is done, after the photographs: what age did to the garden, and to the red foot under it. It is one wall: what has happened to the plaster has happened to the paint on it.
+const AGED = `
+  bool old_ = p.z > HI.z - 0.05 && p.x > -7.655 && p.y > 0.94 && uPhotos > 0.5;       // the wall beside the hearth, which has its own age
+  if (kind == ${KIND.domusGarden} && !(NIGHTLY && p.y < 0.94)) {
+    float near2_ = 1.0 - smoothstep(0.0012, 0.0060, px); float slow_ = fbm(s * 1.05 + 61.0); float mid_ = fbm(s * 4.3 + 17.0); float grit_ = noise(s * 210.0);
+    float foot_ = p.y < 0.94 ? 0.34 : 1.0; if (uPhotos > 0.5 && p.x < LO.x + 0.05) { vec2 c = vec2(s.x - 107.96, p.y - 1.62); foot_ *= mix(0.03, 1.0, smoothstep(0.255, 0.285, c.y < 0.0 ? abs(c.x) : length(c))); }      // a dark ground lets less of the wall through, and was painted twice
+    float thin_ = smoothstep(0.40, 0.70, slow_ + 0.25 * (mid_ - 0.5)); float up_ = ga.g + 0.6 * gb.b + 0.10 * (grit_ - 0.5) + 0.16 * (noise(s * 9.0 + 4.0) - 0.5);      // the high spots, where hands and brooms got at it
+    float rub_ = mix(0.35, smoothstep(-0.030, 0.150 + 9.0 * px, up_ + 0.09 * (thin_ - 0.55)), 0.35 + 0.65 * near2_); float gone_ = 0.06 + 0.40 * thin_ * rub_;
+    gone_ += 0.15 * smoothstep(0.55, 0.95, noise(vec2(s.x * 6.0 + 3.0 * mid_, s.y * 46.0))) * (0.4 + thin_) * smoothstep(0.3, 0.9, foot_);
+    float chip_ = 0.62 * noise(s * vec2(8.0, 10.0) + 3.0) + 0.24 * noise(s * 37.0 + 1.0) + 0.14 * noise(s * 97.0 + 5.0) + 0.60 * (slow_ - 0.53) - (NIGHTLY ? 0.03 : 0.0) - 0.30 * (1.0 - foot_); float off_ = smoothstep(0.735, 0.755 + 2.0 * px, chip_); float lip_ = smoothstep(0.690, 0.737, chip_) * (1.0 - off_);
+    vec3 wall_ = RUBBED * (0.66 + 0.40 * grime + 0.7 * ga.g + 0.4 * gb.b);
+    if (old_) { L3.z *= 0.58; }                                         // what comes in by the window beside it lies on it slantwise, and bleached a third of it
+    else {
+      col = mix(vec3(dot(col, vec3(0.30, 0.59, 0.11))), col, AGE) * mix(vec3(1.0), vec3(1.03, 1.0, 0.93), 0.8);
+      col = mix(col, wall_, clamp(gone_ * foot_, 0.0, 0.80)); col = mix(col, wall_ * (0.92 - 0.20 * lip_), off_ * 0.80); col *= 1.0 - 0.12 * lip_ * near2_; h -= 0.0004 * off_;
+      float few_ = smoothstep(0.50, 0.62, noise(s * 0.85 + 13.0)) * smoothstep(0.42, 0.62, noise(s * 3.1 + 7.0)); float many_ = smoothstep(0.50, 0.68, noise(s * 1.4 + 33.0)) * smoothstep(0.30, 0.55, noise(s * 13.0 + 2.0)) * near2_; float crack_ = 0.0;
+      if (few_ + many_ > 0.001) {                                       // no crack is looked for where none may be
+        vec2 cw_ = s + 0.11 * vec2(fbm(s * 3.4) - 0.45, fbm(s * 3.4 + 9.0) - 0.45) + 0.020 * vec2(noise(s * 17.0) - 0.5, noise(s * 17.0 + 4.0) - 0.5);
+        if (few_ > 0.001) crack_ = smoothstep(0.0011 + 0.7 * px, 0.0002, craze(cw_ * vec2(1.7, 1.35)) / 1.5) * few_ * (0.55 + 0.45 * mid_);
+        if (many_ > 0.001) crack_ = max(crack_, 0.55 * smoothstep(0.0007 + 0.6 * px, 0.0001, craze(cw_ * 9.5 + 4.0) / 9.5) * many_);
+      }
+      col *= 1.0 - 0.52 * crack_; h -= 0.0012 * crack_;
+      rough = mix(rough, 0.95, 0.85 * foot_); coat *= 1.0 - 0.9 * foot_;
+    }
   }
-  if (kind == ${KIND.domusGarden} && photo > 0.0 && vP.y - uGround > 0.99) {                 // where the plaster stands up its paint has been rubbed off it, and lies thick where it does not
-    float up_ = phC.g; bool kept2_ = p.z > HI.z - 0.05 && p.x > -7.655; if (kept2_) L3.z *= 0.58;      // what comes in by the window beside it lies on it slantwise, and bleached a third of it
-     float off_ = kept2_ ? 0.0 : 0.42 * photo * smoothstep(1.03, 1.42, up_) * (0.35 + 0.65 * smoothstep(0.05, 0.40, dot(col, vec3(0.33)))); col = mix(col, RUBBED * (0.55 + 0.35 * up_), off_); rough = mix(rough, 0.92, off_);
-  }
-  bool bust_ = kind == ${KIND.carved} && vPaint.a > 0.45; vec3 cast_ = n0; float true_ = 0.0;
-  if (bust_) {
-    float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); vec2 at_ = vec2(fract(0.5 + (turn_ - FACING) / 6.2831853), vO.y / ${BUST.high.toFixed(4)});
-    vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = vec2((vO.z * ox.x - vO.x * ox.z) / r2_ / 6.2831853, ox.y / ${BUST.high.toFixed(4)}); vec2 gy = vec2((vO.z * oy.x - vO.x * oy.z) / r2_ / 6.2831853, oy.y / ${BUST.high.toFixed(4)});
-    vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));
-    cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); true_ = smoothstep(0.42, 0.78, dot(cast_, n0)) * uPhotos;
-    true_ *= 1.0 - smoothstep(0.004, 0.009, abs(m_.z * 0.16 - sqrt(r2_)));      // what stands behind a lock of hair does not wear the lock
-    vec3 stone_ = pow(textureGrad(uColour_marble, vO.zy * 1.9 + 0.3, ox.zy * 1.9, oy.zy * 1.9).rgb / vec3(0.5501, 0.4182, 0.2505), vec3(0.55)); col *= mix(vec3(1.0), stone_, 0.8 * uPhotos);      // the marble of the pillar, faintly
-    col *= mix(vec3(1.0), mix(vec3(0.40, 0.35, 0.31), vec3(1.10), smoothstep(0.10, 0.62, tone_)), 0.85 * uPhotos); rough = mix(rough, NIGHTLY ? 0.56 : 0.36, 0.9 * uPhotos); if (NIGHTLY) { col *= mix(vec3(1.0), vec3(1.42, 1.48, 1.02), uPhotos); coat = mix(coat, 0.08, uPhotos); }
-  }
-`,
-  turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
-};
-// Which photographs lie on what (sets.js), by day and after hours: wide boards go down over the pounded floor at night, so that one's stone is not asked for then.
+  if (bust_) { rough = mix(rough, NIGHTLY ? 0.56 : 0.40, 0.9 * uPhotos); if (NIGHTLY) { col *= mix(vec3(1.0), vec3(1.42, 1.48, 1.02), uPhotos); coat = mix(coat, 0.08, uPhotos); } }
+`;
+// Which photographs lie on what (sets.js): the paints they were judged on, each beside itself without one, at arm's length.
 const WOODS = ['oak', 'oakdark', 'walnut', 'walnutdark', 'deal', 'lacquer'];
 const laid = (day) => photographed({
   lay: [
-    day ? { set: 'terrazzo', paints: ['domus-floor'], metres: 0.80, colour: 1, relief: 0.4, rough: 0.5, cells: 'floor(vec2(s.x - TUB.x + s.y - TUB.y, s.x - TUB.x - s.y + TUB.y) / 0.50912 + 0.5)' } : { set: 'wood', paints: ['domus-floor'], metres: 0.80, colour: 0.75, relief: 0.6, rough: 0.5, rows: 0.235 },
-    { set: 'plaster', paints: ['domus-garden', 'plaster'], metres: 1.50, colour: day ? 0.65 : 0.8, relief: day ? 1.0 : 0.35, rough: 0.6, mixed: true },
-    { set: 'plaster', paints: ['limewash'], metres: 1.30, colour: 0.5, relief: 1.2, rough: 0.6 },
-    { set: 'plaster', paints: ['brick', 'clay'], metres: 0.50, colour: 0.9, relief: 1.1, rough: 0.6 },
-    { set: 'marble', paints: ['stone'], metres: 1.25, colour: 1.0, relief: 0.35, rough: 0.5 },
-    { set: 'wood', paints: WOODS, metres: 0.60, colour: 0.8, relief: 0.45, rough: 0.35 },
-    { set: 'wood', paints: ['boards'], metres: 0.75, colour: 0.8, relief: 0.4, rough: 0.35, rows: 0.21 },
+    ...(day ? [] : [{ set: 'wood', paints: ['domus-floor'], metres: 0.80, colour: 0.75, relief: 0.8, rough: 0.5, rows: 0.235 }]),
+    { set: 'marble', paints: ['stone'], metres: 1.70, colour: 0.85, relief: 0.35, rough: 0.5, tint: [1.27, 1.26, 1.28], sheen: 0.30 },
+    { set: 'wood', paints: WOODS, metres: 0.60, colour: 0.8, relief: 0.6, rough: 0.35 },
+    { set: 'wood', paints: ['boards'], metres: 0.75, colour: 0.8, relief: 0.5, rough: 0.35, rows: 0.21 },
   ],
   pictures: { uPainting: { file: 'garland/color.webp', srgb: true }, uBust: { file: 'minatia-polla/relief.webp', round: true } },
-  ...PORTRAIT,
+  scans: [BUST],
+  laid: AGED,
 });
 const INK = {
   day: { SKYINK: ['#86b3b2', '#d6dfca'], LEAF: ['#7c9f80', '#4d7d4a', '#2f5a30'], FRUIT: ['#d98a25', '#a82a1c'], BIRD: ['#c98d3a', '#3f6f95'], FOOT: ['#74271a', '#2b1b17', '#c79f58'], RAG: ['#7a2c22', '#d8c69c', '#39608a', '#b57f33', '#55703f'] },
@@ -196,9 +205,9 @@ function painted(day) {
   const own = pictures(day);
   const named = Object.fromEntries(Object.entries(INK[day ? 'day' : 'night']).flatMap(([name, list]) => list.map((css, i) => [name.replace('SKYINK', 'SKY') + i, css])));
   return {
-    head: own.head, kinds: own.kinds + KINDS,
-    inks: { ...own.inks, ...named, BARK_: day ? '#6f5236' : '#2c2436', FIELD: day ? '#5b2a28' : '#40242e', MORTAR: day ? '#cdbd9c' : '#8f8290', RUBBED: day ? '#cfc6b0' : '#5d5a72', GROUND_: day ? '#1f3338' : '#1a2140', FLOWER: day ? '#efe6d0' : '#b9b4ea', CANE: day ? '#cfae68' : '#7d6a5e', STARS: '#f0e4c0' },
-    words: { ...own.words, FACING: BUST.gaze.toFixed(4), NIGHTLY: String(!day), GLOWING: day ? '0.0' : '0.40', BRAIDS: CURL.toFixed(1), SKIES: day ? '1.0' : '0.92', GEM: day ? '0.42' : '0.95' },
+    head: own.head + CRAZE, kinds: own.kinds + KINDS,
+    inks: { ...own.inks, ...named, BARK_: day ? '#6f5236' : '#2c2436', FIELD: day ? '#5b2a28' : '#40242e', MORTAR: day ? '#cdbd9c' : '#8f8290', RUBBED: day ? '#cfc6b0' : '#4e586a', GROUND_: day ? '#1f3338' : '#1a2140', FLOWER: day ? '#efe6d0' : '#b9b4ea', CANE: day ? '#cfae68' : '#7d6a5e', STARS: '#f0e4c0' },
+    words: { ...own.words, WOODEN: 'vec3(' + SETS.wood.mean.join(', ') + ')', NIGHTLY: String(!day), GLOWING: day ? '0.0' : '0.40', BRAIDS: CURL.toFixed(1), SKIES: day ? '1.0' : '0.92', GEM: day ? '0.42' : '0.95', AGE: day ? '0.90' : '0.94', SHADE_: day ? '0.62' : '0.22' },
   };
 }
 

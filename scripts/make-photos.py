@@ -1,6 +1,6 @@
 """The photographs laid over a room's own paints, from the raw files as they were downloaded (world-models/town/SOURCES.md says where from).
 
-Each set comes out as color.webp and relief.webp (red and green the normal, blue the roughness) in public/world/village/sets, the painting and the bust's
+Each set comes out as color.webp and relief.webp (red and green the normal, blue the roughness) in public/world/village/sets, a wood as its colour alone, a painting and a bust's
 surface each as one picture; with each it prints what src/world/village/interiors/sets.js has to know of it: its means. PHOTO_RAW names the raw files' folder.
 Names after the script's own make only those: python3 scripts/make-photos.py garland minatia-polla.
 """
@@ -15,13 +15,11 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 RAW = Path(os.environ.get('PHOTO_RAW', ROOT.parent / 'village-refs' / 'cc0'))
 OUT = ROOT / 'public' / 'world' / 'village' / 'sets'
-# name: the asset, how wide it is kept in pixels, the quality of its colour and of its relief, how much of its colour is kept (the old wall it was taken from is green with moss)
+# name: the asset, how wide it is kept in pixels, the quality of its colour and of its relief (0: not kept, sets.js reads it off the colour), how much of its colour is kept (a wall may be green with moss)
 # Only what its own page says was photographed: many of the site's plasters, marbles and terrazzos are "Procedural", which is to say drawn by a program.
 SETS = {
-    'plaster': ('Plaster007', 1024, 44, 44, 0.25),
-    'wood': ('Wood060', 768, 38, 22, 1.0),
-    'terrazzo': ('Terrazzo019L', 1024, 58, 70, 1.0),
-    'marble': ('Marble026', 1024, 50, 60, 1.0),
+    'wood': ('Wood060', 640, 42, 0, 1.0),
+    'marble': ('Marble026', 768, 42, 40, 1.0),
 }
 # A painting inside its museum's frame: left, top, right, bottom in the photograph's pixels, then how wide it is kept and its quality
 PAINTINGS = {
@@ -52,7 +50,7 @@ def photographed(name: str, asset: str, wide: int, colour: int, relief: int, kee
     normal, rough = np.asarray(part['NormalGL'].convert('RGB')), np.asarray(part['Roughness'].convert('L'))
     flat = Image.blend(part['Color'].convert('L').convert('RGB'), part['Color'].convert('RGB'), keep)
     two = Image.fromarray(np.dstack([normal[..., 0], normal[..., 1], rough]))
-    size = kept(flat, OUT / name / 'color.webp', colour), kept(two, OUT / name / 'relief.webp', relief)
+    size = kept(flat, OUT / name / 'color.webp', colour), kept(two, OUT / name / 'relief.webp', relief) if relief else 0
     mean = linear(np.asarray(flat).astype(float)).mean(axis=(0, 1))
     return f"{name}: {{ mean: [{', '.join(f'{v:.4f}' for v in mean)}], rough: {rough.mean() / 255:.3f} }}, {size[0]} and {size[1]} bytes"
 

@@ -17,7 +17,7 @@ const TABLE = [-31.05, MID];
 const medal = TABLE;
 // On the back wall, either side of the cabinet: a museum's scan of the god of wine on a bracket (tavern.py portrait(), scan.py SCANS), his surface laid out
 // round his axis as the domus's portrait has hers; and a real tavern's painting of a game, let into the plaster over the bench (world-models/town/SOURCES.md).
-const BUST = { high: 0.66, gaze: (118 * Math.PI) / 180, z: 49.484, foot: 1.46 };
+const BUST = { high: 0.66, gaze: (118 * Math.PI) / 180, bow: (35 * Math.PI) / 180, down: 0.0131, ahead: -0.2386, z: 49.484, foot: 1.46 };
 const DICE = { z: 44.06, y: 1.285, w: 1.46, h: 1.1535 };              // its middle, its foot, its size on the wall
 const LAMP_Z = 45.06;                                                 // the lamp beside it
 const H = BUST.high.toFixed(4);
@@ -52,12 +52,18 @@ const OLD = {
     vec3 own_ = vPaint.rgb * (0.80 + 0.26 * fine_) * mix(vec3(1.0), vec3(0.72, 0.70, 0.72), 0.55 * vein_); own_ = mix(own_, own_ * 1.2, edge * 0.7); col = mix(col, own_, uPhotos); h *= 1.0 - 0.92 * uPhotos; rough = mix(rough, 0.42, uPhotos);
   }
   if (bust_) {
-    float up_ = vO.y / ${H}; float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); vec2 at_ = vec2(fract(0.5 + (turn_ - ${BUST.gaze.toFixed(6)}) / 6.2831853), up_);
-    vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = vec2((vO.z * ox.x - vO.x * ox.z) / r2_ / 6.2831853, ox.y / ${H}); vec2 gy = vec2((vO.z * oy.x - vO.x * oy.z) / r2_ / 6.2831853, oy.y / ${H});
+    // His head is bowed, and its picture was taken with it held upright (scan.py lifted()): a spot goes that way before it is looked up, and the way found there comes back bowed.
+    vec2 g_ = vec2(${Math.sin(BUST.gaze).toFixed(6)}, ${Math.cos(BUST.gaze).toFixed(6)}); vec2 b_ = vec2(${Math.sin(BUST.bow).toFixed(6)}, ${Math.cos(BUST.bow).toFixed(6)}); vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); float up_ = vO.y / ${H};
+    vec3 o3 = vec3(vO.x * g_.y - vO.z * g_.x, vO.y, vO.x * g_.x + vO.z * g_.y); o3 = vec3(o3.x, o3.y * b_.y + o3.z * b_.x - ${BUST.down.toFixed(4)}, o3.z * b_.y - o3.y * b_.x - (${BUST.ahead.toFixed(4)}));
+    ox = vec3(ox.x * g_.y - ox.z * g_.x, ox.y, ox.x * g_.x + ox.z * g_.y); ox = vec3(ox.x, ox.y * b_.y + ox.z * b_.x, ox.z * b_.y - ox.y * b_.x); oy = vec3(oy.x * g_.y - oy.z * g_.x, oy.y, oy.x * g_.x + oy.z * g_.y); oy = vec3(oy.x, oy.y * b_.y + oy.z * b_.x, oy.z * b_.y - oy.y * b_.x);
+    float r2_ = max(dot(o3.xz, o3.xz), 1e-5); float turn_ = atan(o3.x, o3.z); vec2 at_ = vec2(fract(0.5 + turn_ / 6.2831853), o3.y / ${H});
+    vec2 gx = vec2((o3.z * ox.x - o3.x * ox.z) / r2_ / 6.2831853, ox.y / ${H}); vec2 gy = vec2((o3.z * oy.x - o3.x * oy.z) / r2_ / 6.2831853, oy.y / ${H});
     vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));
-    cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); float loose_ = smoothstep(0.650, 0.710, up_); float near_ = abs(m_.z * 0.16 - min(sqrt(r2_), 0.16));      // near_: what stands behind a leaf does not wear the leaf; his shoulders are farther out than the picture's blue counts
-    float bare_ = 1.0 - smoothstep(0.205, 0.215, up_) * smoothstep(0.475, 0.445, up_);                                      // chest and shoulders are smooth, and the picture sees them aslant
-    true_ = smoothstep(0.80 - 0.50 * loose_, 0.94 - 0.28 * loose_, dot(cast_, n0)) * (1.0 - smoothstep(0.0024 + 0.0055 * loose_, 0.0055 + 0.011 * loose_, near_)) * bare_ * uPhotos;      // in the wreath the few triangles are farther from the scan than on his face
+    vec3 k_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); k_ = vec3(k_.x, k_.y * b_.y - k_.z * b_.x, k_.y * b_.x + k_.z * b_.y); cast_ = vec3(k_.x * g_.y + k_.z * g_.x, k_.y, k_.z * g_.y - k_.x * g_.x);
+    float loose_ = smoothstep(0.650, 0.710, up_); float near_ = abs(m_.z * 0.16 - min(sqrt(r2_), 0.16));      // near_: what stands behind a leaf does not wear the leaf
+    float bare_ = smoothstep(0.445, 0.475, up_);                          // under the neck the corners' own way holds: chest and shoulders are smooth, and the picture sees them aslant
+    true_ = smoothstep(0.10, 0.50, dot(cast_, n0)) * (1.0 - smoothstep(0.0040 + 0.0040 * loose_, 0.0090 + 0.0080 * loose_, near_)) * bare_ * uPhotos;      // in the wreath the few triangles are farther from the scan than on his face
+    vec3 fine_ = normalize(mix(n0, cast_, true_)); vec2 form_ = smoothstep(vec2(0.24), vec2(0.88), 0.5 + 0.5 * vec2(dot(vec3(abs(n0.x), n0.y, abs(n0.z)), vec3(0.355, 0.865, 0.355)), dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)))); col *= mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.y) / mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.x);      // as sets.js has it
     // Hollow or ridge, from how the way it leans changes: what the chisel left between leaves, grapes and locks, finer than the triangles are.
     vec2 st_ = vec2(0.0030, 0.0030); float bend_ = textureGrad(uBust, at_ + vec2(st_.x, 0.0), gx, gy).r - textureGrad(uBust, at_ - vec2(st_.x, 0.0), gx, gy).r + textureGrad(uBust, at_ + vec2(0.0, st_.y), gx, gy).g - textureGrad(uBust, at_ - vec2(0.0, st_.y), gx, gy).g;
     float cut_ = clamp(bend_ * 1.5, -0.62, 0.30) * bare_ * (1.0 - smoothstep(0.010, 0.022, near_)) * mix(0.45, 1.0, loose_); vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 11.0) - 0.47));

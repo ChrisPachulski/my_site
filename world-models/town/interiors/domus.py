@@ -60,6 +60,15 @@ def post(h, r):
     return lathe([(r * 0.62, 0), (r * 0.48, h * 0.06), (r * 0.92, h * 0.52), (r * 0.60, h * 0.60), (r * 0.95, h * 0.65), (r * 0.62, h * 0.69), (r, h * 0.76), (r, h)], 7)
 
 
+def framed(mid, half, low, high):
+    """The grain of a frame that is one piece (room.add lay): up its uprights, along its rails. half: from its middle to an upright; low, high: where its rails end."""
+    def lay(P):
+        c = np.repeat(P.reshape(-1, 3, 3).mean(axis=1), 3, axis=0)
+        up = (np.abs(c[:, 0] - mid) > half) & (c[:, 1] > low) & (c[:, 1] < high)
+        return np.where(up[:, None], P[:, [1, 0]], P[:, [0, 1]] + [0, 1.7]) + P[:, [2]] * [0, 0.8]
+    return lay
+
+
 def rng(name):
     return tkit.rng(('domus', name))
 
@@ -137,10 +146,10 @@ def fabric():
     foot = 'porphyry' if DAY else 'walnutdark'
     rail = 'lacquer' if DAY else 'walnut'
     for p, q, s in (((X0, Z0), (X1, Z0), -1), ((X0, Z1), (X1, Z1), 1), ((X0, Z0), (X0, Z1), 1), ((X1, Z0), (X1, MID - 1.16), -1), ((X1, MID + 1.16), (X1, Z1), -1)):
-        room.add(foot, geo(run_moulding([(0, 0), (0.035, 0), (0.035, 0.10), (0.022, 0.13), (0, 0.14)], p, q, s)), dice=1.3, grain='x')
-        room.add(rail, geo(run_moulding([(0, 0), (0.018, 0), (0.040, 0.025), (0.046, 0.050), (0.030, 0.065), (0.0, 0.070)], p, q, s)).xf(shift(0, 0.92, 0)), dice=0.9, grain='x')
+        room.add(foot, geo(run_moulding([(0, 0), (0.035, 0), (0.035, 0.10), (0.022, 0.13), (0, 0.14)], p, q, s)), dice=1.3, grain='x' if p[1] == q[1] else 'z')
+        room.add(rail, geo(run_moulding([(0, 0), (0.018, 0), (0.040, 0.025), (0.046, 0.050), (0.030, 0.065), (0.0, 0.070)], p, q, s)).xf(shift(0, 0.92, 0)), dice=0.9, grain='x' if p[1] == q[1] else 'z')
     for p, q, s in (((X0, Z0), (X1, Z0), -1), ((X0, Z1), (X1, Z1), 1), ((X0, Z0), (X0, Z1), 1), ((X1, Z0), (X1, Z1), -1)):
-        room.add(rail, geo(run_moulding([(0, 0), (0.02, 0), (0.05, 0.04), (0.09, 0.07), (0.09, 0.11), (0, 0.11)], p, q, s)).xf(shift(0, CEIL - BEAM - 0.11, 0)), dice=1.3, grain='x')
+        room.add(rail, geo(run_moulding([(0, 0), (0.02, 0), (0.05, 0.04), (0.09, 0.07), (0.09, 0.11), (0, 0.11)], p, q, s)).xf(shift(0, CEIL - BEAM - 0.11, 0)), dice=1.3, grain='x' if p[1] == q[1] else 'z')
     for s in (-1, 1):                                           # two round windows, in a ring of wood
         G = at(X0, 2.18, MID + s * 3.30, 90)
         room.add('domus-sky', geo(turn(cylinder(0.375, 0.004, (0, 0, 0), 40, 0), 'x', 90)), G @ shift(0, 0, 0.006), ghost=True, only=[(1, 0, 0)])
@@ -241,7 +250,7 @@ def day():
     room.add('lacquer' if DAY else 'cloth', geo(turn(lathe([(0.030, -0.02), (0.044, -0.015), (0.050, 0.010), (0.046, 0.030), (0.030, 0.034)], 20), 'x', 0)).xf(shift(0, 0.0, 0.170)), H)
     for s in (-1, 1):                                           # a board either side: the site writes on them what is happening, and what to know
         G = at(X0, 1.32, MID + s * 1.86, 90)
-        room.add('walnut', join(*[block(*v, bevel=0) for v in ((-0.40, 0.40, -0.035, 0.030, 0, 0.045), (-0.40, 0.40, 1.03, 1.10, 0, 0.045), (-0.40, -0.345, 0.03, 1.03, 0, 0.045), (0.345, 0.40, 0.03, 1.03, 0, 0.045))]), G, grain='x', dice=0.4)
+        room.add('walnut', join(*[block(*v, bevel=0) for v in ((-0.40, 0.40, -0.035, 0.030, 0, 0.045), (-0.40, 0.40, 1.03, 1.10, 0, 0.045), (-0.40, -0.345, 0.03, 1.03, 0, 0.045), (0.345, 0.40, 0.03, 1.03, 0, 0.045))]), G, lay=framed(0.0, 0.345, 0.03, 1.03), dice=0.4)
         room.add('paper', block(-0.35, 0.35, 0.02, 1.04, 0.004, 0.012, bevel=0), G, dice=0.18, only=[(1, 0, 0)], tone=0.6)
         room.add('bronze', [stud(0.016, (x, y, 0.045), 0.011) for x in (-0.372, 0.372) for y in (0.0, 1.065)], G)
         room.add('rope', [tube([(q * 0.30, 1.10, 0.02), (0, 1.33, 0.015)], 0.006, 6) for q in (-1, 1)], G)
@@ -406,7 +415,7 @@ def dresser():
     n = 6
     for k in range(n):
         x, w = -W / 2 + W * (k + 0.5) / n, W / n / 2 - 0.022
-        put('walnut', join(*[block(*v, bevel=0) for v in ((x - w, x + w, 0.10, 0.17, D, D + 0.020), (x - w, x + w, 0.53, 0.60, D, D + 0.020), (x - w, x - w + 0.065, 0.17, 0.53, D, D + 0.020), (x + w - 0.065, x + w, 0.17, 0.53, D, D + 0.020))]), grain='x')
+        put('walnut', join(*[block(*v, bevel=0) for v in ((x - w, x + w, 0.10, 0.17, D, D + 0.020), (x - w, x + w, 0.53, 0.60, D, D + 0.020), (x - w, x - w + 0.065, 0.17, 0.53, D, D + 0.020), (x + w - 0.065, x + w, 0.17, 0.53, D, D + 0.020))]), lay=framed(x, w - 0.065, 0.17, 0.53))
         put('walnut', loft([[(x + sx * (w - 0.065 - t), 0.35 + sy * (0.18 - t), D + z) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for t, z in ((0.0, 0.002), (0.028, 0.013), (0.030, 0.014))]))
         put('walnut', join(block(x - w, x + w, 0.635, 0.83, D, D + 0.018, bevel=0.006)), grain='x')
         put('bronze', geo(turn(lathe([(0.012, 0), (0.007, 0.010), (0.016, 0.022), (0, 0.035)], 7), 'x', 90)).xf(shift(x, 0.735, D + 0.018)))
@@ -692,14 +701,14 @@ def hearth():
         put('oak' if k % 2 else 'ironworn', [tube([(0.02 * math.cos(a), 0.03, 0.02 * math.sin(a)), (0.052 * math.cos(a), 0.265 + 0.02 * k, 0.052 * math.sin(a))], [0.0055, 0.0048], 7), geo(ball(0.022, (0.055 * math.cos(a), 0.285 + 0.02 * k, 0.055 * math.sin(a)), 1, (1.0, 1.45, 0.42)))], shift(-0.95, H, 0.60))
     # The hood: a beam on two stone brackets, plaster over it that narrows to the ceiling.
     y0, y1 = 1.86, 2.04
-    put('walnut', block(-W - 0.10, W + 0.10, y0, y1, 0, D + 0.02, bevel=0.020), grain='x', dice=0.5)
+    put('walnut', block(-W - 0.10, W + 0.10, y0, y1, 0, D + 0.02, bevel=0.020), grain='level', dice=0.5)
     put('walnutdark', [block(-W - 0.09, W + 0.09, y0 - 0.0015, y0 + 0.004, z, z + 0.007, bevel=0) for z in (0.16, 0.31, 0.47, 0.62) if z < D - 0.03], only=[(0, -1, 0)])      # it is boarded under, as one sees from the fire
     for s in (-1, 1):
         put('stone', prism([(0, 0), (D - 0.10, 0), (D - 0.12, -0.10), (0.42, -0.20), (0.20, -0.42), (0.0, -0.50)], s * W - 0.07, s * W + 0.07, 'x', bevel=0), shift(0, y0, 0), dice=0.3, lay=lambda P: np.stack([P[:, 2] + 0.8 * P[:, 0], P[:, 1] - 0.6 * P[:, 0]], axis=1))      # one block: its grain runs on round the edges
     rows = [[(-w, y, 0.0), (-w, y, d), (-w * 0.5, y, d), (0, y, d), (w * 0.5, y, d), (w, y, d), (w, y, 0.0)] for y, w, d in ((y1, W + 0.02, D - 0.03), (2.25, W - 0.10, D - 0.13), (2.60, W - 0.28, D - 0.27), (2.95, W - 0.42, D - 0.36), (CEIL - 0.02, W - 0.52, D - 0.42))]
     put('limewash', loft(rows, caps=False, ring_closed=False), dice=0.30)
     put('soot', block(-W + 0.05, W - 0.05, y0 + 0.03, y0 + 0.05, 0.02, D - 0.05, bevel=0), dice=0.3, only=[(0, -1, 0)])
-    put('walnut', block(-W - 0.14, W + 0.14, y1, y1 + 0.035, 0, D + 0.075, bevel=0.010), grain='x', dice=0.4)
+    put('walnut', block(-W - 0.14, W + 0.14, y1, y1 + 0.035, 0, D + 0.075, bevel=0.010), grain='level', dice=0.4)
     for k in (0, 1, 5, 6):                                      # plates along it either side of the slate, stood against the hood
         x = -1.02 + 0.34 * k
         put('glaze' if k % 3 != 1 else 'domus-copper', geo(turn(lathe([(0, 0.008), (0.066, 0.009), (0.082, 0.019), (0.114, 0.023)], 22), 'x', 78)), shift(x, y1 + 0.150, D - 0.020), tone=(0.1, 0.4, 0.9, 0.6)[k % 4], lit_at=(0, 0.06, -0.34))
@@ -714,7 +723,7 @@ def hearth():
     # A slate on the hood: what is for dinner is the site's to write.
     room.spot('slate', spot(M, 0.0, 2.44, D - 0.185))
     N = M @ shift(0, 2.44, D - 0.205) @ rot('x', -21)
-    room.add('walnut', join(*[block(*v, bevel=0.006) for v in ((-0.42, 0.42, -0.20, -0.165, 0, 0.03), (-0.42, 0.42, 0.165, 0.20, 0, 0.03), (-0.42, -0.385, -0.165, 0.165, 0, 0.03), (0.385, 0.42, -0.165, 0.165, 0, 0.03))]), N, grain='x', lit_at=(0, 0.06, -0.34))
+    room.add('walnut', join(*[block(*v, bevel=0.006) for v in ((-0.42, 0.42, -0.20, -0.165, 0, 0.03), (-0.42, 0.42, 0.165, 0.20, 0, 0.03), (-0.42, -0.385, -0.165, 0.165, 0, 0.03), (0.385, 0.42, -0.165, 0.165, 0, 0.03))]), N, lay=framed(0.0, 0.385, -0.165, 0.165), lit_at=(0, 0.06, -0.34))
     room.add('touch', block(-0.39, 0.39, -0.17, 0.17, 0.004, 0.014, bevel=0), N, dice=0.2, only=[tuple(N[:3, 2])], lit_at=(0, 0.06, -0.34))
     room.spot('slate', (*spot(N, 0, 0, 0.0155), *[float(v) for v in N[:3, 0]], *[float(v) for v in N[:3, 1]]))
     F = spot(M, fx, H + 0.22, 0.42)

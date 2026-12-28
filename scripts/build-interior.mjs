@@ -25,7 +25,7 @@ const WORK = process.env.ROOM_WORK || path.join(os.tmpdir(), 'interiors');
 const BUDGET = { wire: 350 * 1024, triangles: 60000, map: 300 * 1000 };      // one inside, one register
 // A room with a scanned portrait may be larger: a face takes its triangles and its bytes (interiors/scan.py).
 const MORE = { domus: 68000, library: 68000, odeon: 68000, shrine: 68000, tavern: 68000 };
-const WIDE = { library: 375 * 1024, odeon: 375 * 1024, shrine: 375 * 1024, tavern: 375 * 1024 };
+const WIDE = { domus: 360 * 1024, library: 375 * 1024, odeon: 375 * 1024, shrine: 375 * 1024, tavern: 375 * 1024 };
 const args = process.argv.slice(2);
 const [id, ...modes] = args.filter((a) => !a.startsWith('--'));
 const blender = process.env.BLENDER || (process.platform === 'darwin' ? '/Applications/Blender.app/Contents/MacOS/Blender' : 'blender');
