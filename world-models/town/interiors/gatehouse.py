@@ -4,6 +4,8 @@
 # rods all stop at one bar, and a blind with a glass behind it; in the middle the toll keeper's desk with the contract. By Office hours the sun comes down through a
 # grating; after hours a boar has fallen asleep on the bench and a clockwork beetle works the engine.
 #
+# Beside the gate hangs a gate that was painted two thousand years ago, a town behind it, and to the left of the fire stands a watchman in his helmet, from a museum's scan.
+#
 #   blender --background --python gatehouse.py -- day|night FOLDER        (scripts/build-interior.mjs runs it)
 #
 # Every place in it is in the site's frame, metres, y from the room's own floor (rooms.py floor); src/world/village/interiors/plan.js has the same stands as
@@ -23,6 +25,7 @@ from tkit import TAU, ball, block, cylinder, geo, lathe, loft, place, prism, rot
 from interiors import gatehousefolk as folk                   # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
+from interiors.scan import cast                               # noqa: E402
 from interiors.shapes import bowl, jug, lamp, ring, sheet      # noqa: E402
 from interiors.things import band, fitted, turned              # noqa: E402
 
@@ -640,7 +643,7 @@ def watch():
             room.add(mat, [tube([(0, -0.038, 0), (0, -0.128, 0)], 0.0045, 7), block(0.0, 0.026, -0.127, -0.117, -0.003, 0.003, bevel=0.001), block(0.0, 0.021 if k % 2 else 0.028, -0.107, -0.098, -0.003, 0.003, bevel=0.001), lathe([(0.004, -0.046), (0.0075, -0.043), (0.004, -0.040)], 8)], T)
     if DAY:                                                       # the watch's dog, by the fire
         for mat, g in folk.hound():
-            room.add('gatehouse-coat' if mat == 'domus-coat' else mat, g, at(9.02, 0, 140.20, 295), soft=hasattr(g, 'N'))
+            room.add('gatehouse-coat' if mat == 'domus-coat' else mat, g, at(10.03, 0, 140.80, 285), soft=hasattr(g, 'N'))
 
 
 def stopped():
@@ -686,10 +689,32 @@ def spears():
             put('gilt', loft([[(-w, y, z0), (0, y, z0 + 0.007), (w, y, z0)] for y, w, z0 in ((0.082, 0.013, 0.079), (0.14, 0.016, 0.069), (0.225, 0.002, 0.043))]), T @ rot('z', 45 * k + 22))
 
 
+# -- the watchman, and the painted gate's name
+
+STAND, GAZE = 1.10, -42                                        # how high he stands, and which way he looks: to whoever comes in
+
+
+def watchman():
+    M = at(8.92, 0, Z0 + 0.25)
+    put = lambda mat, g, T=np.eye(4), **k: room.add(mat, g, M @ T, **k)
+    put('stone', block(-0.215, 0.215, 0, 0.10, -0.215, 0.215, bevel=0.012), grain='x', dice=0.3)
+    put('stone', block(-0.180, 0.180, 0.10, STAND - 0.095, -0.180, 0.180, bevel=0.009), dice=0.22)
+    put('stone', loft([[(sx * q, y, sz * q) for sx, sz in ((-1, -1), (-1, 1), (1, 1), (1, -1))] for y, q in ((STAND - 0.095, 0.182), (STAND - 0.070, 0.200), (STAND - 0.050, 0.212))]))
+    put('stone', block(-0.220, 0.220, STAND - 0.050, STAND, -0.220, 0.220, bevel=0.010), grain='x', dice=0.15)
+    G = M @ place(0, STAND, 0, GAZE)
+    room.add('stone', block(-0.165, 0.165, 0, 0.034, -0.120, 0.120, bevel=0.006), G, grain='x', dice=0.12)
+    G = G @ shift(0, 0.034, 0)
+    room.pivot('bust', spot(G))
+    room.add('statuary', cast('helmeted-man'), G, to='bust')
+    room.close = ['bust']
+    room.spot('name', spot(M, 0, STAND - 0.200, 0.1815))
+    room.spot('town', (X1 - 0.004, 1.031, 140.54))
+
+
 # -- the fire, and the lamps
 
 def brazier():
-    c = (9.88, 140.42)
+    c = (9.88, 140.04)
     M = at(c[0], 0, c[1], 20)
     for k in range(3):
         a = TAU * k / 3
@@ -752,6 +777,7 @@ desk()
 watch()
 stopped()
 spears()
+watchman()
 brazier()
 crown()
 lamps()

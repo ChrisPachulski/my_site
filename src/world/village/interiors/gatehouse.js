@@ -11,9 +11,13 @@ import { flames, shaft, sparks } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND, PAINTS } from './paints.js';
 import { pictures } from './pictures.js';
+import { photographed } from './sets.js';
 
 const MID = 141.85;
 const DESK = [7.5, 142.95];
+const FIRE = [9.86, 140.04];                                          // x, z
+const BUST = { high: 0.56, gaze: (-42 * Math.PI) / 180 };             // gatehouse.py watchman()
+const TOWN = { z: 140.54, y: 1.095, w: 1.0, h: 1.5114 };              // the painted gate: its middle, its foot, its size on the wall
 const KINDS = `
   } else if (kind == ${KIND.gatehouseWall}) {                       // squared stone with drafted edges over a painted foot
     float y = p.y; float u = s.x + (an.x > an.z ? 0.0 : 31.0); vec3 t; float foot_ = 0.98 + 0.004 * (noise(s * 11.0) - 0.5);
@@ -35,7 +39,26 @@ const KINDS = `
       float key = 0.0; for (int i = 0; i < 4; i++) { vec2 k2 = vec2(u, y) + px * 0.5 * (vec2(float(i & 1), float(i >> 1)) - 0.5); vec2 g2 = vec2(mod(k2.x / 0.030, 6.0), (k2.y - 2.055) / 0.030); float gx = floor(g2.x); float gy = floor(g2.y); bool on = gy >= 0.0 && gy < 5.0 && (gy < 0.5 || gx < 0.5 || (gy > 3.5 && gx < 4.5) || (gx > 3.5 && gx < 4.5 && gy > 1.5) || (gy > 1.5 && gy < 2.5 && gx > 1.5 && gx < 4.5)); key += on ? 0.25 : 0.0; }
       float hand2 = 0.0022 * (noise(s * 21.0) - 0.5); vec3 f2 = FOOT0 * (0.80 + 0.40 * fbm(s * vec2(2.0, 6.0) + 11.0)); f2 = mix(f2, FOOT2 * 1.12, 0.92 * key); float rim_ = min(y - 1.995, 2.265 - y) + hand2; f2 = mix(FOOT1, f2, smoothstep(0.022, 0.022 + px, rim_)); f2 = mix(f2, FOOT2, smoothstep(0.0045 + px, 0.0025, abs(rim_ - 0.030)));
       float worn = fbm(s * 1.25 + 63.0) + 0.013 * (noise(s * 24.0) - 0.5) + 0.0045 * (noise(s * 80.0) - 0.5); float in2 = clamp((worn - 0.650) / max(fwidth(worn), 1e-5), -400.0, 400.0); float gone2 = clamp(in2 + 0.5, 0.0, 1.0); f2 *= (0.88 + 0.24 * grime) * (1.0 + 0.4 * ga.g); float in_band = smoothstep(0.0, px, rim_); t = mix(t, f2, in_band * (1.0 - gone2) * 0.96); rough = mix(rough, 0.62, in_band * (1.0 - gone2)); h = mix(h, 0.011, in_band * (1.0 - gone2)); }
-    float plume = smoothstep(0.95, 0.10, length(vec2(p.x - 9.95, p.z - 140.3)) - 0.25 * smoothstep(1.0, 2.4, y)) * smoothstep(0.85, 1.9, y); t = mix(t, vec3(0.028, 0.024, 0.022), 0.80 * plume * smoothstep(0.15, 0.7, grime + 0.45 * plume));
+    float plume = smoothstep(0.95, 0.10, length(vec2(p.x - 9.95, p.z - 139.95)) - 0.25 * smoothstep(1.0, 2.4, y)) * smoothstep(0.85, 1.9, y); t = mix(t, vec3(0.028, 0.024, 0.022), 0.80 * plume * smoothstep(0.15, 0.7, grime + 0.45 * plume));
+    {                                                    // the painted gate, beside the real one: old plaster let into the stone, in a border of the room's own reds (uPainting: SOURCES.md)
+      vec2 big = vec2(${TOWN.w.toFixed(4)}, ${TOWN.h.toFixed(4)}); vec2 w = vec2(p.z - ${(TOWN.z - TOWN.w / 2).toFixed(4)}, y - ${TOWN.y.toFixed(4)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y);
+      if (uPhotos > 0.5 && an.x > 0.6 && p.x > HI.x - 0.06 && out_ > -0.20) {
+        float hand3 = 0.0035 * (noise(s * 17.0) - 0.5); float brk = out_ + 0.088 + 0.045 * (fbm(s * 2.6 + 41.0) - 0.5) + 0.010 * (noise(s * 27.0) - 0.5) + 0.004 * (noise(s * 90.0) - 0.5); float on_ = clamp(brk / px + 0.5, 0.0, 1.0);
+        float e = out_ + 0.010 * (fbm(s * 7.0) - 0.45) + 0.004 * (noise(s * 53.0) - 0.5); float jw = 0.001 + 0.011 * smoothstep(0.35, 0.85, noise(s * 9.0 + 2.0)); float rub = smoothstep(0.50, 0.74, fbm(s * 2.7 + 13.0));
+        vec3 f3 = FOOT0 * (0.74 + 0.46 * fbm(s * vec2(2.0, 5.0) + 3.0)) * (1.0 + 0.5 * ga.g); f3 = mix(f3, FOOT1, smoothstep(px, -px, abs(out_ + 0.014 + hand3) - 0.014)); f3 = mix(f3, FOOT2, 0.85 * (1.0 - 0.7 * rub) * smoothstep(0.0038 + px, 0.0024, abs(out_ + 0.036 + hand3)));
+        f3 *= 1.0 - 0.22 * rub; f3 = mix(f3, vec3(0.50, 0.45, 0.36), 0.42 * smoothstep(0.007, 0.001, brk)); f3 = mix(f3, vec3(0.42, 0.34, 0.25) * (0.42 + 0.40 * noise(s * 90.0)), smoothstep(-jw - px, -jw + 0.001, e));
+        vec3 old_ = texture2D(uPainting, w / big).rgb; old_ = mix(vec3(dot(old_, vec3(0.30, 0.55, 0.15))), old_, 1.16); old_ = pow(max(old_, 0.0), vec3(1.10)) * 1.16; float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e);
+        float fire_ = length(vec2(p.z - ${FIRE[1].toFixed(2)}, y - 1.0)); float hot_ = L3.x * mix(0.30, 0.95, smoothstep(0.25, 1.30, fire_)); vec3 calm_ = NIGHTLY ? vec3(0.13 * hot_, 0.80 * L3.y + 0.30 * hot_, 0.42 * L3.z + 0.13 * hot_) : vec3(0.24 * hot_, L3.y + 0.42 * hot_, 1.10 * L3.z + 0.12 * hot_); L3 = mix(L3, calm_, on_);      // the fire beside it neither bleaches it nor makes it all one orange: most of its light falls here as white
+        if (NIGHTLY) { old_ *= vec3(0.80, 1.12, 1.16); f3 *= vec3(0.88, 1.08, 1.04); } f3 = mix(f3, old_ * (1.0 - 0.38 * smoothstep(0.010, 0.0, min(w.x, big.y - w.y) + e - out_)), kept_);
+        t *= 1.0 - 0.45 * smoothstep(-0.022, 0.0, brk) * (1.0 - on_); t = mix(t, f3 * (1.0 - 0.30 * smoothstep(0.55, 0.05, fire_) * smoothstep(0.2, 0.7, grime)), on_);
+        h = mix(h, mix(0.012 + 0.0030 * ga.g, 0.010 + 0.0012 * dot(old_, vec3(0.33)), kept_), on_); rough = mix(rough, mix(0.72, 0.94, kept_), on_); coat = mix(coat, 0.16 * (1.0 - kept_), on_); deep = mix(deep, 1.0, on_);
+      }
+    }
+    if (an.z > 0.6 && p.z < LO.z + 0.06 && p.x > 8.40) {              // and behind the watchman, from the lamps' board to the corner, one long dark panel for the marble to stand out from
+      vec2 m = vec2(p.x - 9.500, y - 1.483); vec2 in3 = vec2(0.900, 0.478) - abs(m); float hand4 = 0.004 * (noise(s * 15.0) - 0.5); float e3 = min(in3.x, in3.y) + hand4; float lost = fbm(s * 2.3 + 31.0) + 0.26 * smoothstep(0.20, 0.0, e3) * smoothstep(9.30, 10.20, p.x) - 0.12 + 0.013 * (noise(s * 24.0) - 0.5) + 0.0045 * (noise(s * 80.0) - 0.5); float in4 = clamp((lost - 0.725) / max(fwidth(lost), 1e-5), -400.0, 400.0); float there = clamp(e3 / px + 0.5, 0.0, 1.0) * (1.0 - clamp(in4 + 0.5, 0.0, 1.0));
+      vec3 g4 = FOOT1 * (0.62 + 0.60 * fbm(s * vec2(2.4, 4.0) + 9.0)) * (1.0 + 0.5 * ga.g); g4 = mix(FOOT0 * (0.74 + 0.46 * fbm(s * vec2(2.0, 5.0) + 3.0)), g4, smoothstep(-px, px, e3 - 0.055)); g4 = mix(g4, FOOT2, 0.85 * smoothstep(0.0040 + px, 0.0026, abs(e3 - 0.055))); g4 = mix(g4, FOOT2, 0.45 * smoothstep(0.0024 + px, 0.0014, abs(e3 - 0.088)));
+      t = mix(t, g4 * (1.0 - 0.45 * plume), there); h = mix(h, 0.012, there); rough = mix(rough, 0.66, there); coat = mix(coat, 0.18, there); deep = mix(deep, 1.0, there);
+    }
     col = t;
   } else if (kind == ${KIND.gatehouseFloor}) {                      // bricks set on edge, ear by ear, in a border of stone; trodden from the door to the gate
     vec2 wall_ = min(s - LO.xz, HI.xz - s); float dw = min(wall_.x, wall_.y); float run_ = wall_.x < wall_.y ? s.y : s.x; float line_ = mix(MID_, 142.5, smoothstep(6.0, 8.8, s.x)); float path = smoothstep(0.95, 0.15, abs(s.y - line_) - 0.25 * noise(s * 1.1)); path = max(path, 0.8 * smoothstep(0.5, 0.0, abs(max(abs(s.x - TUB.x) - 0.4, abs(s.y - TUB.y) - 0.72) - 0.42) - 0.1));
@@ -46,7 +69,7 @@ const KINDS = `
       float b = 0.052; vec2 q = (s - vec2(7.5, 142.5)) / b; q = vec2(q.x + q.y, q.y - q.x) * 0.70711; vec2 g = floor(q); vec2 f_ = fract(q); float m = mod(g.x - g.y, 6.0); bool lie = m < 3.0; float along_ = lie ? m + f_.x : 5.0 - m + f_.y; float across_ = lie ? f_.y : f_.x; vec2 id = lie ? vec2(g.x - m, g.y) : vec2(g.x + 57.0, g.y - 5.0 + m);
       float d = min(min(across_, 1.0 - across_), min(along_, 3.0 - along_)) * b; float j = smoothstep(0.0012, 0.0050 + 1.4 * px, d + 0.0015 * (noise(s * 45.0) - 0.5)); float fine = 1.0 - smoothstep(0.010, 0.040, px); j = mix(0.80, j, fine); float one = hash(id * 1.31 + 0.7);
       vec3 br = col * (0.56 + 0.72 * one) * mix(vec3(1.0), vec3(1.12, 0.80, 0.62), hash(id + 5.0)); br = mix(br, vec3(0.40, 0.32, 0.22) * (0.6 + 0.5 * one), step(0.90, hash(id + 13.0)) * 0.8); br *= 0.80 + 0.34 * grime + 0.8 * ga.r;
-      float dip = 0.004 * one * fine; br *= mix(0.74, 1.14, clamp(path + 0.5 * (grime - 0.45), 0.0, 1.0)); float ash_ = smoothstep(1.0, 0.25, distance(s, vec2(9.88, 140.42))) * smoothstep(0.30, 0.65, fbm(s * 4.0 + 2.0)); br = mix(br, vec3(0.05, 0.045, 0.043), 0.75 * ash_);
+      float dip = 0.004 * one * fine; br *= mix(0.74, 1.14, clamp(path + 0.5 * (grime - 0.45), 0.0, 1.0)); float ash_ = smoothstep(1.0, 0.25, distance(s, vec2(9.88, 140.04))) * smoothstep(0.30, 0.65, fbm(s * 4.0 + 2.0)); br = mix(br, vec3(0.05, 0.045, 0.043), 0.75 * ash_);
       col = mix(vec3(0.19, 0.155, 0.12) * (0.6 + 0.6 * grime), br, j); h = (0.0045 * j * fine + dip) * (1.0 - 0.85 * smoothstep(0.0005, 0.0024, px)) + 0.0025 * ga.r; rough = mix(1.0, mix(0.62, 0.30, path) + 0.10 * one, j); coat = (0.20 + 0.50 * path) * j; deep = mix(0.78, 1.0, j);
     }
     { vec2 m0 = s - vec2(7.25, 142.50); vec2 hf = vec2(1.65, 1.19); vec2 e0 = hf - abs(m0); if (min(e0.x, e0.y) > 0.0) {      // let into it, before the gate, a floor of small stones: stars of eight points in a border of teeth
@@ -66,7 +89,7 @@ const KINDS = `
     { float cw = abs(w_) - 1.72; vec2 m = vec2(q.x - (bay0 + bay1) * 0.5, cw); float rr = length(m); float a = atan(m.y, m.x); float st = rr - 0.215 * (0.34 + 0.66 * pow(abs(cos(a * 4.0)), 3.0)); pl = mix(pl, FOOT0, 0.88 * smoothstep(0.004 + px, -0.002, st)); pl = mix(pl, FOOT2, 0.85 * smoothstep(0.0065 + px, 0.004, abs(rr - 0.275 + hand_))); pl = mix(pl, FOOT2, 0.8 * smoothstep(0.030 + px, 0.026, rr)); }      // in each a star of eight arms
     float gone = fbm(q * 0.80 + 27.0) + 0.013 * (noise(q * 22.0) - 0.5) + 0.0045 * (noise(q * 75.0) - 0.5); float in_edge = clamp((gone - 0.587) / max(fwidth(gone), 1e-5), -400.0, 400.0); float off = clamp(in_edge + 0.5, 0.0, 1.0); in_edge *= px; float lip = smoothstep(-0.010, -0.003, in_edge) * (1.0 - off); pl = mix(pl, vec3(0.62, 0.57, 0.48), 0.30 * lip); br *= 1.0 - 0.60 * smoothstep(0.026, 0.0, in_edge);
     float crack = smoothstep(0.0017 + 0.6 * px, 0.0005, abs(fbm(q * vec2(1.7, 0.75) + 4.0) - 0.50)) * smoothstep(0.60, 0.74, noise(q * 0.8 + 2.0)); pl *= 1.0 - 0.38 * crack; vec3 t = mix(pl, br, off);
-    float smoke = smoothstep(1.9, 0.2, distance(p, vec3(9.9, 3.1, 140.7))) + 0.55 * smoothstep(0.95, 0.15, distance(p.xz, vec2(5.72, 142.51))); t = mix(t, vec3(0.030, 0.026, 0.024), clamp(0.82 * smoke * smoothstep(0.10, 0.75, grime + 0.5 * smoke), 0.0, 0.90));
+    float smoke = smoothstep(1.9, 0.2, distance(p, vec3(9.9, 3.1, 140.4))) + 0.55 * smoothstep(0.95, 0.15, distance(p.xz, vec2(5.72, 142.51))); t = mix(t, vec3(0.030, 0.026, 0.024), clamp(0.82 * smoke * smoothstep(0.10, 0.75, grime + 0.5 * smoke), 0.0, 0.90));
     col = t; h = 0.010 * (1.0 - off) + 0.004 * off * j + 0.0015 * ga.g; rough = mix(0.86, 0.95, off);
   } else if (kind == ${KIND.gatehouseVista}) {                      // what the small gate keeps: a road that goes straight to where the light is
     vec2 q = vec2(p.z - 142.5, p.y - 0.30); float hor = 0.62; float up_ = (q.y - hor); vec3 t = mix(SKY1, SKY0, smoothstep(0.0, 0.85, up_)); float sun_ = length(vec2(q.x, (q.y - hor - 0.10) * 1.1)); t += SUN_ * (0.95 * exp(-sun_ * sun_ * 34.0) + 0.40 * exp(-sun_ * 3.4)); t += SUN_ * 0.10 * smoothstep(0.45, 0.95, abs(cos(atan(q.x, q.y - hor - 0.10) * 8.0))) * exp(-sun_ * 2.2) * step(0.0, up_);
@@ -92,20 +115,36 @@ const INK = {
 function painted(day) {
   const inks = Object.fromEntries(Object.entries(INK[day ? 'day' : 'night']).flatMap(([name, v]) => (Array.isArray(v) ? v.map((css, i) => [name + i, css]) : [[name, v]])));
   const own = pictures(day);
-  return { head: own.head, kinds: own.kinds + KINDS, inks: { ...own.inks, ...inks }, words: { ...own.words, MID_: MID.toFixed(3), LAMPS_: day ? '1.00' : '0.95' } };
+  return { head: own.head, kinds: own.kinds + KINDS, inks: { ...own.inks, ...inks }, words: { ...own.words, MID_: MID.toFixed(3), LAMPS_: day ? '1.00' : '0.95', NIGHTLY: String(!day) } };
 }
+const photos = photographed({
+  lay: [], pictures: { uPainting: { file: 'town-gate/color.webp', srgb: true }, uBust: { file: 'helmeted-man/relief.webp', round: true } }, scans: [{ picture: 'uBust', paint: 'statuary', high: BUST.high, gaze: BUST.gaze }],
+  laid: `  if (bust_) {
+    // His shoulders are farther out than the picture's blue counts. Then what his few triangles cannot hold, the riders on his breastplate and the scales of his helmet, drawn from the way the scan looks: lit from the door's side, and dark where it folds in.
+    float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); vec2 at_ = vec2(fract(0.5 + (turn_ - (${BUST.gaze.toFixed(6)})) / 6.2831853), vO.y / ${BUST.high.toFixed(4)});
+    vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = vec2((vO.z * ox.x - vO.x * ox.z) / r2_ / 6.2831853, ox.y / ${BUST.high.toFixed(4)}); vec2 gy = vec2((vO.z * oy.x - vO.x * oy.z) / r2_ / 6.2831853, oy.y / ${BUST.high.toFixed(4)});
+    float near_ = abs(textureGrad(uBust, at_, gx, gy).b * 0.16 - min(sqrt(r2_), 0.16)); float jump_ = abs(textureGrad(uBust, at_ + vec2(0.0032, 0.0), gx, gy).b - textureGrad(uBust, at_ - vec2(0.0032, 0.0), gx, gy).b) + abs(textureGrad(uBust, at_ + vec2(0.0, 0.0040), gx, gy).b - textureGrad(uBust, at_ - vec2(0.0, 0.0040), gx, gy).b);
+    true_ = smoothstep(0.10, 0.50, dot(cast_, n0)) * (1.0 - smoothstep(0.004, 0.010, near_)) * (1.0 - smoothstep(0.045, 0.110, jump_)) * uPhotos;      // jump_: under his nose and at a lock's edge the picture goes from one thing to what is behind it, and says nothing of either
+    float eyes_ = smoothstep(0.030, 0.018, abs(vO.y / ${BUST.high.toFixed(4)} - 0.788)) * smoothstep(0.62, 0.50, abs(turn_ - (${BUST.gaze.toFixed(6)}))); float locks_ = smoothstep(0.50, 0.70, abs(turn_ - (${BUST.gaze.toFixed(6)}))) * smoothstep(0.50, 0.56, vO.y / ${BUST.high.toFixed(4)}); gx *= 1.0 + 1.6 * locks_; gy *= 1.0 + 1.6 * locks_;      // finely over his lids, more broadly in his hair
+    vec2 st_ = vec2(0.0024, 0.0030) * (1.0 + 0.6 * locks_ - 0.35 * eyes_); float bend_ = textureGrad(uBust, at_ + vec2(st_.x, 0.0), gx, gy).r - textureGrad(uBust, at_ - vec2(st_.x, 0.0), gx, gy).r + textureGrad(uBust, at_ + vec2(0.0, st_.y), gx, gy).g - textureGrad(uBust, at_ - vec2(0.0, st_.y), gx, gy).g;
+    float low_ = 1.0 - smoothstep(0.42, 0.50, vO.y / ${BUST.high.toFixed(4)}); col *= 1.0 + clamp(bend_ * (mix(1.5, 2.6, low_) + 3.4 * eyes_ - 0.4 * locks_), -0.66, 0.28) * true_; vec3 from_ = vec3(-0.74, 0.42, 0.53); col *= 1.0 + clamp(mix(0.75, 1.5, low_) * (dot(cast_, from_) - dot(n0, from_)), -0.55, 0.45) * true_;
+    vec3 q = vO * 9.0; col *= mix(1.0, 0.86 + 0.22 * fbm(q.xy * 3.1 + q.zx * 1.7), uPhotos); rough = NIGHTLY ? 0.56 : 0.46;
+    if (NIGHTLY) { col *= vec3(1.12, 1.14, 0.92); L3.x *= 1.6; L3.z *= 0.55; } else { col *= 0.86; L3.x *= 1.5; L3.z *= 0.80; }
+  }
+`,
+});
 
 // As smithy.js has them. The three: the brazier; the sun down the shaft, or after hours the lamps; the door and the sky.
 export const LOOK = {
   day: {
-    tint: [['#ff8b40', 1], ['#fff0d4', 1], ['#d0dff2', 1]], gain: [2.0, 2.3, 2.1], leaf: 0.35, deeper: 0.66, pictures: painted(true),
-    sources: [{ at: [9.86, 1.05, 140.42], size: 0.28, tint: ['#ff8b40', 1] }, { at: [7.5, 4.4, 142.87], size: 0.7, tint: ['#fff0d4', 1] }, { at: [4.9, 1.3, MID], size: 0.8, tint: ['#d0dff2', 1] }, { at: [9.58, 1.55, 141.62], size: 0.05, tint: ['#ffc070', 1], strength: 0.05 }, { at: [9.58, 1.55, 143.38], size: 0.05, tint: ['#ffc070', 1], strength: 0.05 }],
-    ambient: ['#b3a184', 0.11], fire: [9.86, 1.0, 140.42, 0], outside: ['#c9dcea', 1.0], louvre: [7.5, 4.4, 142.87, 2.2], lid: 3.4, trodden: DESK, dado: ['#7a261b', 1], band: ['#33201b', 1], tub: DESK, extra: ['#ffd9a0'], shown: 1,
+    tint: [['#ff8b40', 1], ['#fff0d4', 1], ['#d0dff2', 1]], gain: [2.0, 2.3, 2.1], leaf: 0.35, deeper: 0.66, pictures: painted(true), photos,
+    sources: [{ at: [FIRE[0], 1.05, FIRE[1]], size: 0.28, tint: ['#ff8b40', 1] }, { at: [7.5, 4.4, 142.87], size: 0.7, tint: ['#fff0d4', 1] }, { at: [4.9, 1.3, MID], size: 0.8, tint: ['#d0dff2', 1] }, { at: [9.58, 1.55, 141.62], size: 0.05, tint: ['#ffc070', 1], strength: 0.05 }, { at: [9.58, 1.55, 143.38], size: 0.05, tint: ['#ffc070', 1], strength: 0.05 }],
+    ambient: ['#b3a184', 0.11], fire: [FIRE[0], 1.0, FIRE[1], 0], outside: ['#c9dcea', 1.0], louvre: [7.5, 4.4, 142.87, 2.2], lid: 3.4, trodden: DESK, dado: ['#7a261b', 1], band: ['#33201b', 1], tub: DESK, extra: ['#ffd9a0'], shown: 1,
   },
   night: {
-    tint: [['#ff7a32', 1], ['#ffb968', 1], ['#7f8cf0', 1]], gain: [2.6, 2.7, 1.8], leaf: 0.30, deeper: 0.42, pictures: painted(false),
-    sources: [{ at: [9.86, 1.05, 140.42], size: 0.28, tint: ['#ff7a32', 1] }, { at: [5.72, 3.12, 142.51], size: 0.30, tint: ['#ffb968', 1] }, { at: [4.9, 1.3, MID], size: 0.8, tint: ['#7f8cf0', 1] }, { at: [9.58, 1.55, 141.62], size: 0.05, tint: ['#ffb060', 1], strength: 0.10 }, { at: [9.58, 1.55, 143.38], size: 0.05, tint: ['#ffb060', 1], strength: 0.10 }],
-    ambient: ['#6a5a90', 0.09], fire: [9.86, 1.0, 140.42, 0], outside: ['#1d2358', 0.8], louvre: [7.5, 4.4, 142.87, 0.5], lid: 3.4, trodden: DESK, dado: ['#1c3a3c', 1], band: ['#b98a4a', 1], tub: DESK, extra: ['#ffc070'], shown: 1,
+    tint: [['#ff7a32', 1], ['#ffb968', 1], ['#7f8cf0', 1]], gain: [2.6, 2.7, 1.8], leaf: 0.30, deeper: 0.42, pictures: painted(false), photos,
+    sources: [{ at: [FIRE[0], 1.05, FIRE[1]], size: 0.28, tint: ['#ff7a32', 1] }, { at: [5.72, 3.12, 142.51], size: 0.30, tint: ['#ffb968', 1] }, { at: [4.9, 1.3, MID], size: 0.8, tint: ['#7f8cf0', 1] }, { at: [9.58, 1.55, 141.62], size: 0.05, tint: ['#ffb060', 1], strength: 0.10 }, { at: [9.58, 1.55, 143.38], size: 0.05, tint: ['#ffb060', 1], strength: 0.10 }],
+    ambient: ['#6a5a90', 0.09], fire: [FIRE[0], 1.0, FIRE[1], 0], outside: ['#1d2358', 0.8], louvre: [7.5, 4.4, 142.87, 0.5], lid: 3.4, trodden: DESK, dado: ['#1c3a3c', 1], band: ['#b98a4a', 1], tub: DESK, extra: ['#ffc070'], shown: 1,
   },
 };
 const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
@@ -313,6 +352,10 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     for (let i = 0; i <= 20; i += 1) { g.lineWidth = W * (i % 5 ? 0.004 : 0.008); spoke(0.2 + (i / 20) * (Math.PI - 0.4), i % 5 ? 0.80 : 0.70, 0.90); }
     g.strokeStyle = RED; g.lineWidth = W * 0.026; g.beginPath(); g.arc(W / 2, H, R * 0.62, Math.PI + 0.2, Math.PI + 0.75); g.stroke();
   }, 3200));
+  // Who the watchman is, on his pillar, and what is painted beside the gate, on its border: as their museums call them, and no more.
+  const label = (at, u, w, h, ink, lines, px) => group.add(paper(ctx, up3(at), u, [0, 1, 0], w, h, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = ink; for (const [text, size, base, o] of lines) { fit(g, text, H * size, W * 0.97, o); g.fillText(text, W / 2, H * base); } }, px));
+  label(spots.name, [1, 0, 0], 0.31, 0.115, day ? '#7a2418' : '#6a2a26', [['HELMETED MAN', 0.40, 0.42, STRONG], ['and breastplate with relief', 0.30, 0.84, SLANT]], 1600);
+  label(spots.town, [0, 0, 1], 0.90, 0.040, day ? '#d8b06a' : '#c79a5c', [['A GATE AND ITS TOWN, FROM A BEDROOM AT BOSCOREALE', 0.74, 0.76, STRONG]], 1500);
   // The bell of glass over the stopped loop: light at its edges, and two windows' worth of shine on its side.
   const jar = new THREE.Mesh(new THREE.LatheGeometry([[0.140, 0.026], [0.142, 0.12], ...Array.from({ length: 15 }, (_, i) => { const a = (i / 14) * (Math.PI / 2 - 0.02); return [0.142 * Math.cos(a), 0.205 + 0.142 * Math.sin(a)]; })].map((p) => new THREE.Vector2(...p)), 72), new THREE.ShaderMaterial({
     uniforms: { uSheen: { value: V(day ? [0.62, 0.70, 0.76] : [0.85, 0.52, 0.34]) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,

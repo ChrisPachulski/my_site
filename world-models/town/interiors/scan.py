@@ -51,6 +51,10 @@ SCANS = {
     'antinous-dionysus': dict(file='smk/KAS1513-antinous-dionysus.stl', high=0.66, front=-62.0, triangles=7500, face=(0.55, 0.18, 0.16), locks=0.55, bow=35.0, wide=1024, tall=1024,
                               page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Buste_fra_statue_af_Antinoos_som_Dionysos,_med_efeukrans_med_druer,_,_KAS1513,_Statens_Museum_for_Kunst,_3D_model.stl',
                               url='https://upload.wikimedia.org/wikipedia/commons/8/8b/Ubekendt%2C_Buste_fra_statue_af_Antinoos_som_Dionysos%2C_med_efeukrans_med_druer%2C_%2C_KAS1513%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # a watchman for the gate house: a tenth over the size the museum gives the cast (0.50 m), so that his head is a grown man's. His shoulders are wider than REACH: gatehouse.js says where that ends
+    'helmeted-man': dict(file='smk/KAS335-helmeted-cuirass.stl', high=0.560, front=-90.0, triangles=7300, face=(0.72, 0.17, 0.17), locks=0.80, wide=1280, tall=1024,
+                         page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hjelmklædt_mand_og_brystharnisk_med_relief,_,_KAS335,_Statens_Museum_for_Kunst,_3D_model.stl',
+                         url='https://upload.wikimedia.org/wikipedia/commons/a/a6/Ubekendt%2C_Hjelmkl%C3%A6dt_mand_og_brystharnisk_med_relief%2C_%2C_KAS335%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 

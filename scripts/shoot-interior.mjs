@@ -514,6 +514,17 @@ Object.assign(STANDS.tavern, {
   boards: from([-32.6, 45.0], [-33.8, 43.15], 1.5),
   crates: from([-28.9, 48.4], [-28.4, 50.75], 1.4),
 });
+// The gate house's watchman at the left of the fire, and the old painting of a gate beside the small one.
+Object.assign(STANDS.gatehouse, {
+  portrait: from([8.32, 140.72], [8.92, 139.87], 1.50),
+  'portrait-face': from([8.62, 140.38], [8.92, 139.87], 1.54),
+  'portrait-side': from([8.98, 140.98], [8.92, 139.87], 1.45),
+  'portrait-door': from([5.6, 141.6], [9.3, 139.9], 1.5),
+  painting: from([8.75, 140.95], [10.5, 140.54], 1.75),
+  'painting-near': from([9.42, 140.70], [10.5, 140.54], 1.65),
+  'painting-top': from([9.42, 140.70], [10.5, 140.54], 2.20),
+  'painting-door': from([5.6, 141.9], [10.5, 140.6], 1.7),
+});
 mkdirSync(out, { recursive: true });
 const own = flag('at')?.split(',').map(Number);
 const shots = own ? { [flag('name', 'at')]: from([own[0], own[1]], [own[2], own[3]], own[4]) } : STANDS[id];

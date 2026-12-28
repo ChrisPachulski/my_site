@@ -28,8 +28,9 @@ PAINTINGS = {
     'kithara': ('met/247009-kithara-room-H.jpg', (132, 98, 3550, 3630), 1640, 54),
     'muse': ('getty-70.AG.92-muse.jpg', (100, 112, 2912, 4526), 1024, 62),
     'dice-players': ('tavern/pompeii-dice-players.jpg', (4, 4, 1457, 1152), 1184, 58),
+    'town-gate': ('met/247017-cubiculum-wall-b.jpg', (1388, 264, 2268, 1594), 880, 76),
 }
-RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60, 'antinous-dionysus': 60}
+RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60, 'antinous-dionysus': 60, 'helmeted-man': 60}
 ONLY = frozenset(sys.argv[1:])
 
 
