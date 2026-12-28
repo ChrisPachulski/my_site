@@ -1466,7 +1466,7 @@ float vlCov = 0.0;
   if (kind == ${FINISH.blaze}.0 && vVlOwn.w > 4.0) {                    ${'' /* smoke (props.py smoke()): one thread out of the fire that wavers, frays into strands and is gone. Its card is two fifths as wide as it is high */}
     float high = vVlOwn.z * 5.0; float o = sd * 61.0; float grain = 6.5 / high;      ${'' /* a small thread has strands as many, and finer */}
     float y = t * high * grain; float rise = f * 0.62 * sqrt(grain);
-    float mid_ = (vlN2(vec2(y * 0.42 - rise * 0.36, o)) - 0.5) * 0.42 * t + (vlN2(vec2(y * 1.3 - rise * 1.15, o + 9.0)) - 0.5) * 0.16 * smoothstep(0.0, 0.30, t);
+    float mid_ = (vlN2(vec2(y * 0.42 - rise * 0.36, o)) - 0.5) * (high < 4.5 ? 0.62 : 0.42) * t + (vlN2(vec2(y * 1.3 - rise * 1.15, o + 9.0)) - 0.5) * 0.16 * smoothstep(0.0, 0.30, t);
     float w = mix(0.045, 0.25, pow(t, 0.72)); float x = (s - mid_) / w; float across_ = (s - mid_) * high * 0.4 * grain;
     vec2 p = vec2(across_ * 2.1 / (0.35 + 1.5 * t) + o, y * 1.25 - rise * 1.3);
     p = vec2(0.80 * p.x - 0.60 * p.y, 0.60 * p.x + 0.80 * p.y);          ${'' /* across the table's own rows, or a shelf stood in it */}
@@ -1475,11 +1475,11 @@ float vlCov = 0.0;
     float strand = 1.0 - smoothstep(0.0, 0.42, abs(a1 - 0.5) + 0.30 * abs(a2 - 0.5)); float cloud = 0.62 * a1 + 0.38 * a2;
     float puff = 0.45 + 1.1 * vlN2(vec2(y * 0.55 - rise * 0.62, o + 23.0));
     vlCov = exp(-1.7 * x * x) * mix(0.50 + 0.65 * strand, smoothstep(0.32, 0.72, cloud) * 1.2, smoothstep(0.05, 0.55, t)) * puff;
-    vlCov *= smoothstep(0.0, 0.05, t) * mix(0.62, 1.0, smoothstep(2.0, 5.5, high)) * pow(1.0 - t, 1.25) * smoothstep(0.50, 0.40, as) * smoothstep(0.5, 2.0, distance(cameraPosition, vVlPos)) * 0.92 / (1.0 + faint_);
+    vlCov *= smoothstep(0.0, 0.05, t) * mix(0.55, 1.0, smoothstep(3.6, 5.2, high)) * pow(1.0 - t, 1.25) * smoothstep(0.50, 0.40, as) * smoothstep(0.5, 2.0, distance(cameraPosition, vVlPos)) * 0.92 / (1.0 + faint_);
     #ifdef VL_DAY
     vlBurn = mix(vec3(0.25, 0.29, 0.36), vec3(0.56, 0.595, 0.64), smoothstep(0.25, 0.80, 0.75 * cloud + 0.25 * strand)) * (high < 3.0 ? 0.50 : 1.0);      ${'' /* the smallest rise in the shade of what they come out of */}
     #else
-    vlBurn = mix(vec3(0.060, 0.055, 0.115), vec3(0.115, 0.105, 0.20), cloud) + (high < 4.5 ? vec3(0.42, 0.15, 0.035) * exp(-t * high / 0.45) : vec3(0.0));      ${'' /* the fire's own light on it, but not over a chimney */}
+    vlBurn = mix(vec3(0.080, 0.074, 0.145), vec3(0.165, 0.150, 0.265), cloud) + (high < 4.5 ? vec3(0.42, 0.15, 0.035) * exp(-t * high / 0.45) : vec3(0.0));      ${'' /* the fire's own light on it, but not over a chimney */}
     #endif
   } else if (kind == ${FINISH.blaze}.0) {                                ${'' /* a sheet of fire, turned to the eye: three tongues out of one foot, each growing and falling in its own time, torn as it climbs */}
     float coal_ = clamp((vVlOwn.w / max(vVlOwn.z, 0.001) - 1.0) * 2.5, 0.0, 1.0);
