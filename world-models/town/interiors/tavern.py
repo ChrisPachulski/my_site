@@ -19,6 +19,7 @@ import tkit                                                   # noqa: E402
 from tkit import TAU, block, cylinder, join, place, prism, rot, shift, tube, turn      # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
+from interiors.scan import cast                               # noqa: E402
 from interiors.things import GLOW, band, boards, bowl, chain, drape, face, fitted, flame, ring, staves, turned      # noqa: E402
 
 MODE, FOLDER = sys.argv[sys.argv.index('--') + 1:][:2]
@@ -32,7 +33,7 @@ BEAM = 0.26
 TX = -31.05                                                    # the table's middle, on the door's own line
 room = Room('tavern', MODE)
 LAMP, WALLS, SKY = 0, 1, 2    # the light map's three: the lamp over the table, the lamps on the walls, the door
-FINE = 0.86 if DAY else 0.66  # after hours there is more in it, so its rounds have fewer sides
+FINE = 0.86 if DAY else 0.61  # after hours there is more in it, so its rounds have fewer sides
 
 
 def lathe(profile, segments=32):
@@ -540,7 +541,7 @@ def drake():
     """After hours: a drake no longer than an arm, asleep on the cards left over."""
     import companions
     import sculpt
-    sculpt.LEVEL = 0.115
+    sculpt.LEVEL = 0.05
     r = companions.wyrmling('deck-drake', 1.0)
     fold = {}
     for sg, side in ((-1, 'R'), (1, 'L')):
@@ -550,7 +551,36 @@ def drake():
     M = at(-31.95, 0.80, Z0 + 0.30, 60, 0.26)
     paint = {'stone-scale-teal': 'scale', 'stone-scale-gold': 'scale', 'stone-horn': 'horn', 'stone-membrane': 'membrane', 'stone-eye': 'scale', 'lit-eye': 'scale'}
     for bone, mat, g in r.parts:
+        if mat == 'stone-skin':                                 # its gums: its mouth is shut
+            continue
         room.add(paint[mat], g, M @ np.array(W[bone]), tone=None if hasattr(g, 'K') else 0.5)
+
+
+# -- on the back wall, either side of the cabinet: the god of wine, and an old picture of a game (../SOURCES.md)
+
+HEAD, STAND = 49.484, 1.46                                     # the middle of its panel, and how high the bracket's top is (tavern.js BUST)
+GAZE = 118.0                                                   # which way he looks, degrees: down, and to his left, at the table; his shoulders are square to the room
+PICTURE = 44.06                                                # the painting's middle, over the bench (tavern.js DICE)
+
+
+def portrait():
+    """Over a bench, on a bracket: Antinous as Dionysus, in ivy and grapes. He is the museum's scan of a cast (scan.py)."""
+    M = at(X0, 0, HEAD, 90)
+    put = lambda mat, g, **k: room.add(mat, g, M, **k)      # noqa: E731
+    square = lambda rows: tkit.loft([[(sx * w, y, z) for sx, z in ((-1, -0.01), (1, -0.01), (1, d), (-1, d))] for y, w, d in rows])      # noqa: E731
+    put('marble', tkit.bev(square([(STAND - 0.045, 0.205, 0.405), (STAND, 0.205, 0.405)]), 0.005), grain='x', dice=0.11)
+    put('marble', square([(STAND - 0.100, 0.160, 0.335), (STAND - 0.092, 0.163, 0.340), (STAND - 0.080, 0.170, 0.350), (STAND - 0.064, 0.186, 0.375), (STAND - 0.054, 0.192, 0.385), (STAND - 0.045, 0.193, 0.386)]), grain='x', dice=0.16)
+    put('marble', tkit.bev(square([(STAND - 0.230, 0.158, 0.332), (STAND - 0.100, 0.158, 0.332)]), 0.004), grain='x', dice=0.12)
+    curve = [(STAND - 0.230 - 0.215 * t, 0.150 - 0.055 * t, 0.030 + 0.290 * (1 - t) ** 1.7 + 0.012 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 9)]
+    put('marble', square(curve[::-1]), grain='x')
+    put('marble', tkit.bev(square([(STAND - 0.470, 0.108, 0.052), (STAND - 0.445, 0.108, 0.052)]), 0.004), grain='x')
+    G = at(X0 + 0.250, STAND, HEAD, GAZE)
+    room.pivot('bust', (G @ np.array([0, 0, 0, 1.0]))[:3])
+    room.add('statuary', cast('antinous-dionysus'), G, to='bust')
+    room.close = ['bust']
+    room.area(SKY, (X0 + 1.45, 1.30, HEAD - 0.42), (X0 + 0.36, STAND + 0.34, HEAD), 0.30, 0.30, 0.5 if DAY else 0.35, spread=30)      # what comes in at the door and up off the floor: bent down as he is, his face would be in its own shade
+    room.spot('name', (M @ np.array([0, STAND - 0.165, 0.3335, 1.0]))[:3])
+    room.spot('dice', (X0 + 0.004, 1.165, PICTURE))
 
 
 def lights():
@@ -575,10 +605,11 @@ chair(TX + 0.05, MID + 1.27, 186)
 chair(TX - 0.03, MID - 1.24, 9)
 deck()
 counter()
-bench(X0, 44.42, 0)
+bench(X0, PICTURE, 0)
 bench(X0, 49.52, 1)
-board(at(X0, 1.42, 44.42, 90))
-board(at(X0, 1.38, 49.52, 90), 6, 0.48)
+portrait()
+board(at(-33.584, 1.42, Z0, 0))                                # each in the middle of a painted panel
+board(at(-28.516, 1.42, Z1, 180), 6, 0.48)
 sconce(at(X0, 1.98, 45.06, 90), 34 if DAY else 46)
 sconce(at(X0, 1.98, 48.84, 90), 34 if DAY else 46)
 sconce(at(-29.55, 1.86, Z1, 180), 30 if DAY else 42)

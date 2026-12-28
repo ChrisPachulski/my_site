@@ -28,6 +28,10 @@ SCANS = {
     'minatia-polla': dict(file='smk/KAS1227-minatia-polla.stl', high=0.455, front=-90.0, triangles=7400, face=(0.66, 0.17, 0.17), wide=1024, tall=1024,
                           page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_ung_pige,_Minatia_Polla,_,_KAS1227,_Statens_Museum_for_Kunst,_3D_model.stl',
                           url='https://upload.wikimedia.org/wikipedia/commons/9/9e/Ubekendt%2C_Portr%C3%A6t_af_ung_pige%2C_Minatia_Polla%2C_%2C_KAS1227%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # a statue's head and shoulders, half as large again as life, looking down: up on a bracket he looks at whoever stands before him
+    'antinous-dionysus': dict(file='smk/KAS1513-antinous-dionysus.stl', high=0.60, front=-62.0, triangles=7500, face=(0.55, 0.18, 0.16), wide=1024, tall=1024,
+                              page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Buste_fra_statue_af_Antinoos_som_Dionysos,_med_efeukrans_med_druer,_,_KAS1513,_Statens_Museum_for_Kunst,_3D_model.stl',
+                              url='https://upload.wikimedia.org/wikipedia/commons/8/8b/Ubekendt%2C_Buste_fra_statue_af_Antinoos_som_Dionysos%2C_med_efeukrans_med_druer%2C_%2C_KAS1513%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 

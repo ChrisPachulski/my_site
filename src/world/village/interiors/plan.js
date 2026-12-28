@@ -106,7 +106,7 @@ export const INTERIORS = [
       { id: 'desk', at: [-31.05, 43.44], half: [1.2, 0.3] },
       { id: 'counter', at: [-31.8, 50.42], half: [1.8, 0.4] },
       { id: 'keg', at: [-29.43, 50.3], half: [0.34, 0.45] },
-      { id: 'bench-north', at: [-34.35, 44.42], half: [0.25, 0.82] },
+      { id: 'bench-north', at: [-34.35, 44.06], half: [0.25, 0.82] },
       { id: 'bench-south', at: [-34.35, 49.52], half: [0.25, 0.82] },
       { id: 'jars', at: [-27.98, 43.5], half: [0.78, 0.35] },
       { id: 'crates', at: [-27.8, 50.42], half: [0.68, 0.33] },
