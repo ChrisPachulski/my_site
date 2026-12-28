@@ -450,7 +450,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   #else
   vec3 vlSunOf = vec3(5.0);
   #endif
-  if (dot(vVlPos.xz, vVlPos.xz) > 225.0 && !(vVlPos.z > 12.0 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y < 10.7)) { irradiance *= mix(0.92, 1.04, max(max(smoothstep(80.0, 92.0, vVlPos.z), smoothstep(35.0, 42.0, abs(vVlPos.x))), smoothstep(32.0, 24.0, vVlPos.z))); irradiance += vlShaded(vlN, vlOpen, vlSunOf); }
+  if (dot(vVlPos.xz, vVlPos.xz) > 225.0 && !(vVlPos.z > 12.0 && vVlPos.z < 31.4 && abs(vVlPos.x) < (vVlPos.z < 18.9 ? 11.0 : 12.8) && vVlPos.y < 10.7)) {${'' /* not in the way through the block nor under the porch, which has light of its own below; the block's flanks stand in the open */} irradiance *= mix(0.92, 1.04, max(max(smoothstep(80.0, 92.0, vVlPos.z), smoothstep(35.0, 42.0, abs(vVlPos.x))), smoothstep(32.0, 24.0, vVlPos.z))); irradiance += vlShaded(vlN, vlOpen, vlSunOf); }
   #else
   #ifdef VL_PARTS
   const float vlWall = 0.0;                                          ${'' /* people are seen */}
