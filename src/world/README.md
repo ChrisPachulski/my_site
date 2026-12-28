@@ -968,8 +968,18 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
 - plaster comes off in plates, the finish coat before the rough one, and a coin's face is struck by `bronze` on any piece as small as one;
 - what stands on the piazza is seen from above once as the models come in, and the feet of it are a small map (`footing()`, `batch.js`, 768 dots a side, made in the browser and not fetched)
   that the paving takes a soft dark line from: a slab has no corners under a jar's foot to carry the shade itself;
-- glaze, glass, bronze and copper answer to where they are looked at from with a bright window of sky and an edge; a phial (`phial`) is glass with a liquid standing level in it, which after hours is
-  its own light; painted wood is worn to the timber along its edges, so a small thing with much edge (a book's cover) is given cloth or leather and not `stone-paint-*`;
+- glaze, glass, bronze and copper answer to where they are looked at from with a bright window of sky and an edge. Copper and bronze have a brown tarnish in clouds, gone where they are handled; a glaze
+  is thick and dark low down, thin at a rim, and stops short of the foot;
+- glass (`glass`) and, by day, the empty part of a phial (`phial`) are drawn solid and show a stand-in for what is behind them, worked out and not rendered: `vlBehind()` (in `MIRROR`) follows the ray to the
+  paving, the fronts or the sky, or in a shop to a dark wall. A phial's liquid stands level in it: honey, wine and oil by day, with the light coming through, and after hours its own light;
+- clay (`clay`) is thrown ware: rings from the potter's fingers, lime come out on it, a dark foot. A jar over about 0.2 m from its middle has shallower rings. Every jar is a `stone-clay` paint
+  (`-red`, `-buff`, `-ochre`, `-rose`, `-pale`); one painted as plaster or cloth looks like plaster or cloth;
+- `vlTurned()` gives a turned piece of a dozen sides the light of a round one. It needs the piece's own place (`vVlOwn`) and one that is as wide as it is deep, so not a jug with a handle in its mesh;
+- fruit (`fruit`) tells its kinds by the paint's hue: a plum's bloom, an apple's sunny side, a peach's blush, a lemon's pores, a melon's bands (`stone-melon`, the one green with next to no blue in it). A new fruit paint falls
+  in one of these by its colour. Most fruit does not know its own place, so what is drawn on it goes by the way it faces;
+- cheese (`cheese`) is ivory where it is cut and a ridged rind where it is round, and `stone-rind` is rind all over; a loaf's crumb is `stone-cheese` too, so a round is given a rind only on the stalls and in the shops. Papyrus (`paper`)
+  is tan, of crossed strips; by the bakery the same paint is flour and is drawn white there;
+- painted wood is worn to the timber along its edges, so a small thing with much edge (a book's cover) is given cloth or leather and not `stone-paint-*`;
 - by day the light that comes back into the shade is the sun's own, off the ground before a spot: `vlOffGround()` (`material.js`) asks the shadow map at twelve places round there whether the sun lies
   on it, as far out as the spot is high. So a wall is lit from under an awning's edge, a soffit over a sunny street is bright and one over a yard in shade is not, and `vlShaded()` adds the sky's
   share, cool, on what looks up. A few clouds lay their shade on the ground (`CLOUDS`, `vlCloud()`), or the open square was one light from end to end: they stand where they are, soft by some
