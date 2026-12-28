@@ -354,6 +354,7 @@ export const INTERIORS = [
       { id: 'bench', at: [30.72, 78.1], half: [1.36, 0.38] },
       { id: 'pig-bin', at: [29.0, 78.1], r: 0.28 },
       { id: 'peels', at: [34.32, 78.14], half: [0.58, 0.32] },
+      { id: 'lady', at: [32.28, 78.21], half: [0.18, 0.2] },
     ],
     things: [
       { id: 'bakery-note', at: [33.18, 77.32], half: [0.1, 0.3], y: [1.0, 1.95], reach: 4.5, off: 1.2, sign: { top: 2.05 }, verb: 'take', work: { day: 'Take the note from its nail', night: 'Take the note from its nail' } },

@@ -2,6 +2,8 @@
 # Straight in from the door the oven's mouth, a peel laid across its lip, over it four words cut in stone; left of the way in the mill, in the light of the hole in
 # the vault; along the north wall the trough, over it a slate, the rack where the night's bread cools, and flour sacks; along the south wall the bench where a loaf
 # is knocked on, and the pigs' bin; beside the oven the measure of the wood; by the door the hatch to the street, which is barred.
+# Two things in it are real and old (../SOURCES.md): between the bench and the oven a Roman lady, a museum's scan of a cast, and on the back wall over the sacks a
+# painting of two kitchen hands, which is the site's to lay on (bakery.js KITCHEN).
 # By Office hours the baker lies asleep on the sacks; after hours the sacks are empty, mice knead, and a salamander lives in the fire.
 #
 #   blender --background --python bakery.py -- day|night FOLDER        (scripts/build-interior.mjs runs it)
@@ -21,6 +23,7 @@ import tkit                                                   # noqa: E402
 from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, place, prism, rot, run_moulding, shift, tube, turn      # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
+from interiors.scan import cast                               # noqa: E402
 from interiors.shapes import bowl, jug, lamp, ring, sheet, strip      # noqa: E402
 from interiors.things import band, boards, staves, turned     # noqa: E402
 
@@ -36,6 +39,9 @@ HOLE = (30.35, 31.55, 75.2, 76.4, 5.35)                        # the hole in it 
 OVEN = 76.35                                                   # the oven's middle, along the back wall
 MILL = (30.4, 74.1)
 HATCH = 72.4
+LADY = (32.28, 1.16, 78.21, 238)                               # the portrait: her axis, how high her pillar is, and which way she is turned: her face to whoever comes in (bakery.js LADY)
+SEAT = 0.088                                                   # under this her scan is a turned foot, which is turned again here
+KITCHEN = (72.62, 1.280)                                       # the old painting on the back wall: its middle, its foot (bakery.js KITCHEN)
 SUN = (0.167, 0.872, 0.460)                                    # toward it, src/world/sky.js sunDir(11)
 room = Room('bakery', MODE)
 FIRE, LAMP, SKY = 0, 1, 2                                      # the light map's three: the oven; the sun down the hole, or after hours the lamps; the door and the sky
@@ -469,7 +475,7 @@ def rack():
                     continue
                 loaf(M @ place(x, y, z + 0.014 * (q.random() - 0.5), 360 * q.random()), 0.107 + 0.010 * (q.random() - 0.5), 0.15 + 0.75 * q.random(), lit=(0, 0.05, 0.20))
     for x, y, z in ((-0.55, 2.16, 0.30), (0.30, 2.16, 0.30)):
-        basket(M @ shift(x, y, z), 0.20, 0.17)
+        basket(M @ shift(x, y, z), 0.20, 0.17, 9)
     room.add('bakery-linen', cloth(0.42, 0.34, 3), M @ shift(-0.42, 1.26, D + 0.004))
 
 
@@ -482,13 +488,12 @@ def cloth(w, h, seed):
     return loft([f + [(x, y, z - 0.004) for x, y, z in f[::-1]] for f in face])
 
 
-def basket(M, r, h):
-    n = 13
+def basket(M, r, h, n=13):
     for k in range(int(h / 0.032)):
         y, rr = 0.016 + 0.032 * k, r * (0.80 + 0.20 * k * 0.032 / h)
         off = lambda j, k=k, rr=rr: rr + (0.0050 if (j + k) % 2 else -0.0040)      # noqa: E731
         room.add('rope', loft([[((off(j) + 0.007 * math.cos(a)) * math.cos(t), y + 0.0165 * math.sin(a), (off(j) + 0.007 * math.cos(a)) * math.sin(t)) for a in (0.0, 2.09, 4.19)] for j, t in enumerate(TAU * j / (2 * n) for j in range(2 * n))], loop=True), M, soft=True)
-    room.add('rope', ring(r + 0.004, 0.011, 30, 6), M @ shift(0, h, 0))
+    room.add('rope', ring(r + 0.004, 0.011, 24, 4), M @ shift(0, h, 0))
 
 
 # -- the sacks, and who lies on them
@@ -524,8 +529,9 @@ def sacks():
     A = at(34.25, 1.62, Z0)                                      # a lamp on the wall at their foot
     room.add('bronze', [geo(turn(lathe([(0, 0), (0.045, 0), (0.042, 0.008), (0.016, 0.014), (0, 0.015)], 20), 'x', 90)), tube([(0, 0, 0.01), (0, -0.045, 0.06), (0, -0.035, 0.12), (0, 0.0, 0.135)], [0.009, 0.010, 0.009, 0.008], 9), lathe([(0, 0), (0.030, 0.0), (0.036, 0.008), (0, 0.008)], 18)], A)
     oil(A @ shift(0, 0.008, 0.135) @ rot('y', -90), 1.1 if DAY else 1.5, 0.85, True)
-    # On the wall over them: two pegs, an apron, a coil of twine.
-    P = at(X1, 1.62, 72.10, 270)
+    # On the wall at his feet: two pegs, an apron, a coil of twine. The wall over his head has the old painting.
+    P = at(33.52, 1.70, Z0)
+    room.spot('kitchen', (X1 - 0.004, KITCHEN[1] - 0.100, KITCHEN[0]))
     room.add('walnut', block(-0.42, 0.42, -0.045, 0.045, 0, 0.022, bevel=0.007), P, grain='x', dice=0.3)
     room.add('oak', [geo(turn(lathe([(0.013, 0), (0.011, 0.050), (0.019, 0.066), (0.015, 0.078), (0, 0.082)], 12), 'x', 80)).xf(shift(x, 0, 0.02)) for x in (-0.28, 0.0, 0.28)], P)
     hung = [[(x * (0.05 + 0.22 * min(1.0, 2.2 * v)) + 0.012 * math.sin(3 * x), -0.74 * v + 0.05 * (1 - abs(x)) * (v < 0.1), 0.050 + 0.024 * math.sin(6.5 * x + 1.0) * min(1.0, 2.5 * v) + 0.01 * v) for x in np.linspace(-1, 1, 19)] for v in (0.0, 0.07, 0.18, 0.34, 0.55, 0.78, 1.0)]
@@ -623,7 +629,7 @@ def bench():
     oil(M @ place(0.60, H, 0.17, 60), 1.1 if DAY else 1.7, 0.95)
     oil(M @ place(-0.46, H, 0.14, 120), 0.9 if DAY else 1.5, 0.95)
     for x, r, h in ((-0.80, 0.19, 0.20), (-0.30, 0.17, 0.16)):   # on the shelf under it
-        basket(M @ shift(x, 0.235, 0.34), r, h)
+        basket(M @ shift(x, 0.235, 0.34), r, h, 9)
     put('clay', bowl(0.19, 0.12, 28), shift(0.32, 0.235, 0.34))
     put('bakery-dough', lathe([(0.17, 0.092), (0.13, 0.128), (0.06, 0.146), (0, 0.150)], 22), shift(0.32, 0.235, 0.34))
     sack(M @ place(0.82, 0.235, 0.33, 10), 0.62, 0.34, 0.20, 9)
@@ -637,6 +643,36 @@ def bench():
     room.spot('bin', (29.0, 0.44, 78.10))
     room.spot('pigs', (29.0, 1.12, Z1 - 0.012))
     room.add('walnut', block(29.0 - 0.21, 29.0 + 0.21, 1.02, 1.22, Z1 - 0.012, Z1, bevel=0.004), dice=0.2, only=[(0, 0, -1), (0, 1, 0)], grain='x')
+
+
+# -- the lady of the house
+
+def lady():
+    """Between the bench and the oven, on a pillar of the mill's own lava: a Roman lady, a museum's scan of a cast of her portrait (scan.py, ../SOURCES.md)."""
+    x, top, z, gaze = LADY
+    M = at(x, 0, z, 180)
+    square = lambda rows: loft([[(sx * w, y, sz * w) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, w in rows])      # noqa: E731
+    room.add('marble', tkit.bev(square([(0.0, 0.170), (0.080, 0.170)]), 0.005), M, grain='x', dice=0.18)
+    room.add('marble', square([(0.080, 0.162), (0.094, 0.162), (0.106, 0.154), (0.118, 0.143), (0.130, 0.139)]), M, grain='x')
+    room.add('bakery-lava', tkit.bev(square([(0.128, 0.132), (top - 0.110, 0.132)]), 0.004), M, dice=0.17, tone=0.35)
+    room.add('marble', square([(top - 0.114, 0.139), (top - 0.104, 0.141), (top - 0.090, 0.146), (top - 0.076, 0.157), (top - 0.064, 0.164), (top - 0.048, 0.165)]), M, grain='x')
+    room.add('marble', tkit.bev(square([(top - 0.048, 0.172), (top, 0.172)]), 0.005), M, grain='x', dice=0.09)
+    G = at(x, top, z, gaze)
+    room.pivot('bust', (x, top, z))
+    skin = cast('roman-lady')
+    T = skin.L.reshape(-1, 3)
+    A = (skin.V[T] @ G[:3, :3].T) + G[:3, 3]
+    F = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0])
+    eyes = np.array([(ex, ey, ez) for ex in np.arange(27.6, 34.0, 0.4) for ey in (0.9, 1.6, 2.5) for ez in np.arange(72.2, 78.0, 0.4) if ex < 32.0 or ez < 77.6])
+    met = ((eyes[None] - A.mean(axis=1)[:, None]) * F[:, None]).sum(axis=2).max(axis=1) > 0      # what looks at the wall alone is not kept
+    keep = met & np.all(skin.V[T][:, :, 1] > SEAT, axis=1)
+    room.add('statuary', type(skin)(skin.V, T[keep], skin.N.reshape(-1, 3, 3)[keep].reshape(-1, 3), skin.K.reshape(-1, 3)[keep].ravel(), skin.ramp, skin.finish), G, to='bust')
+    foot = [(0.095, 0.0), (0.0965, 0.006), (0.094, 0.012), (0.084, 0.0165), (0.070, 0.021), (0.058, 0.027), (0.050, 0.034), (0.047, 0.043), (0.052, 0.052), (0.064, 0.059), (0.069, 0.069), (0.066, 0.080), (0.056, 0.088), (0.0, 0.0885)]
+    room.add('statuary', lathe(foot, 32), G @ shift(0.0094, 0, -0.0036), to='bust', tone=0.62, only=[(-1, 0, 0), (1, 0, 0), (0, 0, -1), (0, 1, 0)])
+    room.close = ['bust']
+    room.spot('name', spot(M, 0, top - 0.31, 0.1335))
+    # The lamps' light, as if there were more of it: over her, on the oven's side of her face. The door has the other.
+    room.area(LAMP, (32.98, 2.30, 77.42), (x, top + 0.40, z), 0.16, 0.16, 2.2 if DAY else 2.6, spread=30)
 
 
 # -- the hatch
@@ -728,6 +764,7 @@ trough()
 rack()
 sacks()
 bench()
+lady()
 hatch()
 corner()
 overhead()

@@ -227,6 +227,30 @@ SHA-256 of the raw files, as they were downloaded:
 | Achilles weapons MNA Naples.jpg | 93ac2de38b3f2c10a45da159e3bf002ffd904bb60d7ba9b9cbf8726a5e534eab |
 | KAS979, 3D model.stl | 17c5d2ee27079dcefddfac74f0ef2e00bc71dc4b526bdc0c6fa9c8825e1a9e31 |
 
+## The bakery
+
+Both read on 28 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/kitchen-hands/color.webp` | "Fragment of a Fresco Panel with a Meal Preparation", Roman, A.D. 1–79, fresco, 69.5 by 127 cm: two kitchen hands with a small animal between them, a wooden bowl, a silver tray on a pillar and a silver vessel, on white; J. Paul Getty Museum 79.AG.112, image 00988701. On the back wall over the sacks, 1.50 by 0.82 m | https://www.getty.edu/art/collection/object/103TPX, and its record at https://data.getty.edu/museum/collection/object/5c7df925-2503-4001-8c77-53909dec89fb | "Images provided here are believed to be in the public domain and are available under CC0"; the record says "No Copyright" and "Public Domain" | Fetched 3000 px wide from the museum's image service; the grey ground and the edge of its backing cut off, made 1792 px wide, WebP. The sand-coloured backing round the fragment stays and passes for the mortar it is set in. The room's shader breaks its edge, gives it a little more contrast, and after hours takes some of the lamps' orange out of it |
+| `.../sets/roman-lady/relief.webp`, `world-models/town/interiors/scans/roman-lady.npz` | "Portræt af romersk dame. Frisure med midterskilning og let bølgende hår samlet i nakken" (portrait of a Roman lady, her hair parted in the middle, lightly waved and gathered at the neck): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS720. On the pillar between the bench and the oven | https://commons.wikimedia.org/w/index.php?curid=146324329 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.56 m foot and all (the file has no unit and the page no size; a little over life is this room's choice), 2,000,268 triangles cut to 9,576, thickest on the face and where the hair is cut deep, and the scan's own surface laid out round its axis as a picture. `interiors/bakery.py` turns her round foot again and leaves out what looks only at the wall. The file's address and SHA-256 are in `scans/roman-lady.json` |
+
+What does not match up, or was chosen here:
+
+- The painting hangs 1.18 times as large as it is. The cut picture is 1.83 times as wide as it is high; so is the museum's stated size.
+- The museum's text calls the animal "perhaps a calf or fawn" and speaks of a festive meal. The line under it in the room says no more than "PREPARING A MEAL", "Roman, AD 1–79".
+- The museum bought it in 1979 from a dealer in Zurich and says only that it was made in Italy. Which house it is from is not known, and nothing here says otherwise.
+- The portrait is a scan of a plaster cast, not of a marble, and the room shows it as marble. The page names neither the lady, nor her date, nor the marble the cast was taken from, so her pillar says only "A ROMAN LADY".
+- The scan's page also calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan of a head; its CC0 line is of the file itself.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| f39e4fb8-ac2b-4b69-887c-0cc16e167e21, 3000 px wide, default.jpg | 714c4b3110e7358e64c77f133bfd1159f4869281a2b9d0733b110059deae142e |
+| KAS720, 3D model.stl | 97c6eebfcfbf3d2fb195d05300584d30c36719efc1048bc84267689131af88e9 |
+
 ## Before taking another set
 
 Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.

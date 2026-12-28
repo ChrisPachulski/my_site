@@ -71,6 +71,10 @@ SCANS = {
     'marcus-aurelius': dict(file='smk/KAS979-marcus-aurelius.stl', high=0.66, front=-90.0, triangles=8500, face=(0.67, 0.18, 0.18), locks=0.78, wide=1024, tall=1024,
                             page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_,_,_KAS979,_Statens_Museum_for_Kunst,_3D_model.stl',
                             url='https://upload.wikimedia.org/wikipedia/commons/7/7b/Ubekendt%2C_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_%2C_%2C_KAS979%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # A lady for the bakery, a little over life: her face looks to the left of her shoulders, and it is the face that gives the front. Its middle is given out before the nose, as homer's is. Her foot is not used (bakery.py lady()).
+    'roman-lady': dict(file='smk/KAS720-roman-lady.stl', high=0.56, front=-68.0, triangles=9600, face=(0.75, 0.40, 0.36), locks=0.90, wide=1024, tall=1024,
+                       page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_romersk_dame_Frisure_med_midterskilning_og_let_b%C3%B8lgende_h%C3%A5r_samlet_i_nakken,_,_KAS720,_Statens_Museum_for_Kunst,_3D_model.stl',
+                       url='https://upload.wikimedia.org/wikipedia/commons/8/88/Ubekendt%2C_Portr%C3%A6t_af_romersk_dame_Frisure_med_midterskilning_og_let_b%C3%B8lgende_h%C3%A5r_samlet_i_nakken%2C_%2C_KAS720%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 
