@@ -508,7 +508,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   #ifdef VL_PARTS
   ${'' /* and whoever stands on it: soft up a leg, most on what looks down at it, a tint over their own colour and not a paint in place of it */}
   float vlOff = max(vVlPos.y - (vVlPos.z < 32.5 ? 0.0 : -0.45), 0.0);
-  if (vVlPos.z > 15.8 && vlOff < 1.1) irradiance += vec3(0.10, 0.62, 0.70) * (2.1 * exp(-vlWay(vVlPos.xz) / 0.34) * exp(-vlOff / 0.17) * smoothstep(1.1, 0.8, vlOff) * (0.62 - 0.38 * vlN.y));
+  if (vVlPos.z > 15.8 && vlOff < 1.1) irradiance += vec3(0.10, 0.62, 0.70) * (3.0 * exp(-vlWay(vVlPos.xz) / 0.34) * exp(-vlOff / 0.16) * smoothstep(1.1, 0.8, vlOff) * (0.62 - 0.38 * vlN.y));
   #else
   if (vVlPos.z > 15.8 && vVlPos.y > -0.5 && vVlPos.y < (vVlPos.z < 32.5 ? 0.05 : -0.24)) { float vlD = vlWay(vVlPos.xz); irradiance += vec3(0.10, 0.62, 0.70) * (9.0 * exp(-vlD / 0.11) + 2.4 * exp(-vlD / 0.42)); }
   #endif
