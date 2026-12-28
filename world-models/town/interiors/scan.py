@@ -63,9 +63,9 @@ SCANS = {
     'miltiades': dict(file='smk/KAS519-miltiades.stl', high=0.560, front=-90.0, triangles=7300, face=(0.54, 0.20, 0.19), locks=0.80, wide=1024, tall=1024,
                       page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hjelmklædt_kriger,_Miltiades,_,_KAS519,_Statens_Museum_for_Kunst,_3D_model.stl',
                       url='https://upload.wikimedia.org/wikipedia/commons/0/02/Ubekendt%2C_Hjelmkl%C3%A6dt_kriger%2C_Miltiades%2C_%2C_KAS519%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
-    # A watchman for the gate house, head, chest and cloak: life size, 0.23 m from chin to crown. He looks to his right, so his face and not his shoulders gives the front, and the face's middle is given out before the nose, as homer's is.
+    # A watchman for the gate house, head, chest and cloak: life size, 0.23 m from chin to crown. He looks to his right, so his face and not his shoulders gives the front, and the face's middle is given out before the nose, as homer's is; the second of the two is his cloak.
     # His shoulders are wider than REACH: gatehouse.js says where that ends. The turned foot's own triangles are not used (gatehouse.py watchman()).
-    'bearded-man': dict(file='smk/KAS1087-bearded-general.stl', high=0.60, front=-114.0, triangles=8200, face=(0.74, 0.40, 0.34), locks=0.90, wide=1536, tall=1536,
+    'bearded-man': dict(file='smk/KAS1087-bearded-general.stl', high=0.60, front=-114.0, triangles=8050, faces=[(0.74, 0.03, 0.40, 0.34), (0.37, 0.26, 0.09, 0.15)], locks=0.90, wide=1536, tall=1536,
                         page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_sk%C3%A6gget_mand_med_feltherrekappe_over_venstre_skulder,_,_KAS1087,_Statens_Museum_for_Kunst,_3D_model.stl',
                         url='https://upload.wikimedia.org/wikipedia/commons/e/e3/Ubekendt%2C_Portr%C3%A6t_af_sk%C3%A6gget_mand_med_feltherrekappe_over_venstre_skulder%2C_%2C_KAS1087%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
     # The philosopher emperor, a little over life: his face looks straight ahead, and behind the beard's edge and the ears his neck keeps its own corners.

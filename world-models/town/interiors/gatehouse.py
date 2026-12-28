@@ -708,7 +708,13 @@ def watchman():
     room.pivot('bust', spot(G))
     # A turned foot stands in the place of the scan's own, on the same line; and what of his back nobody can see from the floor is left out, but for the row next to what is seen.
     skin = cast('bearded-man')
-    T, V = skin.L.reshape(-1, 3), skin.V
+    T, V, N = skin.L.reshape(-1, 3), skin.V.copy(), skin.N.reshape(-1, 3, 3).copy()
+    out = np.hypot(V[:, 0], V[:, 2])
+    fringe = np.flatnonzero((np.abs(V[:, 1] - 0.535) < 0.030) & (V[:, 2] > 0.03))
+    for k, usual in [(k, np.median(out[np.linalg.norm(V - V[k], axis=1) < 0.014])) for k in fringe]:      # where the drill went in, in so few triangles, is a torn hole: a shallow one in its place
+        if out[k] < usual - 0.006:
+            V[k, [0, 2]] *= (usual - 0.003) / out[k]
+            N[T == k] = [V[k, 0] / usual, 0, V[k, 2] / usual]
     C = V[T]
     F = np.cross(C[:, 1] - C[:, 0], C[:, 2] - C[:, 0])
     eyes = np.array([(a, y, b, 1.0) for a in np.linspace(X0 + 0.3, X1 - 0.3, 11) for y in (1.25, 1.6) for b in np.linspace(Z0 + 0.6, Z1 - 0.3, 11)]) @ np.linalg.inv(G).T
@@ -716,7 +722,10 @@ def watchman():
     rim = np.zeros(len(V), dtype=bool)
     rim[T[seen]] = True
     seen = rim[T].any(axis=1) & np.all(C[:, :, 1] > 0.0700, axis=1) & np.any(C[:, :, 1] > 0.0775, axis=1)
-    room.add('statuary', type(skin)(V, T[seen], skin.N.reshape(-1, 3, 3)[seen].reshape(-1, 3), skin.K.reshape(-1, 3)[seen].ravel(), skin.ramp, skin.finish), G, to='bust')
+    stump = np.all((C[:, :, 1] < 0.110) & (np.hypot(C[:, :, 0] - MIDDLE[0], C[:, :, 2] - MIDDLE[1]) < 0.078), axis=1)      # what joins him to his foot is ragged in the scan: a plain block
+    seen &= ~stump
+    room.add('statuary', type(skin)(V, T[seen], N[seen].reshape(-1, 3), skin.K.reshape(-1, 3)[seen].ravel(), skin.ramp, skin.finish), G, to='bust')
+    room.add('statuary', block(-0.050, 0.050, 0.0755, 0.122, -0.060, 0.046, bevel=0.003), G @ shift(MIDDLE[0], 0, MIDDLE[1]) @ rot('y', 24), to='bust', tone=0.62)
     room.add('statuary', lathe(FOOT, 28), G @ shift(MIDDLE[0], 0, MIDDLE[1]), to='bust', tone=0.62)
     room.close = ['bust']
     room.spot('name', spot(M, 0, STAND - 0.200, 0.1815))
