@@ -385,8 +385,8 @@ def engaged():
 
 def ashlar(wide, high):
     """The face of one squared stone, its arrises taken off: what shows of it in a wall. Its middle at the origin."""
-    a, b, c = wide / 2 - 0.003, high / 2 - 0.003, 0.016
-    V = [(-a, -b, 0), (a, -b, 0), (a, b, 0), (-a, b, 0), (c - a, c - b, 0.03), (a - c, c - b, 0.03), (a - c, b - c, 0.03), (c - a, b - c, 0.03)]
+    a, b, c = wide / 2 - 0.002, high / 2 - 0.002, 0.009
+    V = [(-a, -b, 0), (a, -b, 0), (a, b, 0), (-a, b, 0), (c - a, c - b, 0.016), (a - c, c - b, 0.016), (a - c, b - c, 0.016), (c - a, b - c, 0.016)]
     F = (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)
     return Outer(np.array(V, dtype=np.float64), np.array(F, dtype=np.int64).ravel(), np.full(5, 4, dtype=np.int64))
 
@@ -406,7 +406,7 @@ def dressed(m):
     """What the temple wears behind its porch: half columns of the porch's own order down its sides and across its back, a wall of squared stones between
     them, and the podium's great blocks. In the shrine's frame: the walls' faces lie 3.90 either side and 5.72 behind, the columns' middles where the porch's are,
     so the beam lies on them as it does there (places.shrine())."""
-    foot, high, r = 1.7, 5.4, tkit.rng('shrine-stone')
+    foot = 1.7
     sides = [(place(3.90, foot, -0.10, 90), 5.62), (place(-3.90, foot, -5.72, 270), 5.62), (place(3.90, foot, -5.72, 180), 7.80)]
     rows = [(0.0, 0.92)] + [(0.92 + 0.498 * k, 0.92 + 0.498 * (k + 1)) for k in range(9)]                    # tall stones on edge at the foot, nine courses over them
     stones = [T for k, (face, long) in enumerate(sides) for T in coursed(face, long, rows, 1.2, k)]
@@ -414,9 +414,7 @@ def dressed(m):
     stones += [T for k, (face, long) in enumerate(pod) for T in coursed(face, long, ((0.42, 0.91), (0.91, 1.38)), 1.74, 10 + k)]
     cheek = [(place(4.7, 0, 6.5, 90), 2.6), (place(-4.7, 0, 3.9, 270), 2.6), (place(3.5, 0, 6.5, 0), 1.2), (place(-4.7, 0, 6.5, 0), 1.2)]
     stones += [T for k, (face, long) in enumerate(cheek) for T in coursed(face, long, ((-0.08, 0.42), (0.42, 0.91), (0.91, 1.69)), 1.3, 20 + k)]
-    other = [r.random() < 0.05 for _ in stones]                              # one in twenty was put in later, of another quarry
-    lay(m, 'stone-marble', made('shrine-ashlar', ashlar, 1.2, 0.5), [T for T, o in zip(stones, other) if not o])
-    lay(m, 'stone-travertine', made('shrine-ashlar', ashlar, 1.2, 0.5), [T for T, o in zip(stones, other) if o])
+    lay(m, 'stone-marble', made('shrine-ashlar', ashlar, 1.2, 0.5), stones)
     at = [(s * 3.95, z, 90 * s) for s in (-1, 1) for z in (-0.62, -2.34, -4.06)] + [(s * 1.32, -5.78, 180) for s in (-1, 1)]
     lay(m, 'stone-marble', made('shrine-engaged', engaged), [place(x, foot, z, yaw + 45) for x, z, yaw in at] + [place(s * 3.95, foot, -5.78, 180 - 45 * s) for s in (-1, 1)])
 
