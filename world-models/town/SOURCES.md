@@ -31,3 +31,21 @@ SHA-256 of the raw files, as they were downloaded:
 ## Before taking another set
 
 Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.
+
+## The shrine
+
+Both read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/hera-barberini/relief.webp`, `world-models/town/interiors/scans/hera-barberini.npz` | "Hoved fra statuen Hera Barberini", the head of the statue called the Hera Barberini: a plaster cast ("Gipsafstøbning") of a marble, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS622. On the stand at the tree's left, by the marriage act | https://commons.wikimedia.org/w/index.php?curid=146325414 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.58 m (the file has no unit and the page no size), 1,067,546 triangles cut to about 6,900, most of them on the face and hair, and the scan's own surface laid out round its axis as a picture. The turned foot under it is drawn anew after the scan's outline (`shrine.py` goddess()). The file's address and SHA-256 are in `scans/hera-barberini.json` |
+| `.../sets/shield-bearer/color.webp` | "Wall painting from Room H of the Villa of P. Fannius Synistor at Boscoreale", about 50 to 40 BC, fresco, 177.8 by 102.2 cm: a woman with a shield; Metropolitan Museum of Art 03.14.7 (Rogers Fund, 1903), photograph DP140602. In the back wall's panel at the tree's right, 1.584 by 0.924 m | https://www.metmuseum.org/art/collection/search/247011, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247011 | `"isPublicDomain": true`; what the service says of that field stands under the domus | Cut out of the grey ground, the museum's wooden mount, the strip of new plaster down its left side and the dark band along its foot: what is kept is about nine tenths of it each way, shown at its own size (0.583 as wide as tall; by the museum's measure the whole is 0.575). Made 1152 px wide, WebP. The room's shader makes it lighter by day and gives it a broken edge in new plaster |
+
+The scan's page also calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan of a head; its CC0 line is of the file itself. The museum's own website was not opened for the painting: it answers a script with a bot check.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| KAS622, 3D model.stl | e2722467ebed120950ef08e0953acfde74f728c4ed7109ad53fc932714c6dea5 |
+| DP140602.jpg | 0371677561137ec15eb3c92fbf6971b2bee11261fb3f6a20923e5e9472e00706 |

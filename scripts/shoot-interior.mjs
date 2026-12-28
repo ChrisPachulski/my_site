@@ -469,6 +469,19 @@ STANDS.odeon = {
   up: from([35.6, 16.6], [34.0, 13.6], 4.0),
   floor: from([35.2, 17.2], [35.1, 14.6], 0.0),
 };
+// The shrine's portrait at the right of the tree and the old painting at its left.
+Object.assign(STANDS.shrine, {
+  portrait: from([18.45, 93.45], [19.0, 94.27], 1.62),
+  'portrait-front': from([18.15, 92.85], [19.0, 94.27], 1.55),
+  'portrait-side': from([18.05, 93.62], [19.0, 94.27], 1.62),
+  'portrait-open': from([18.05, 93.10], [19.1, 94.1], 1.50, { work: ['shrine-blank'], wait: 2400 }),
+  'portrait-door': from([16, 90.3], [19.0, 94.3], 1.6),
+  painting: from([13.55, 92.55], [13.0, 94.5], 1.72),
+  'painting-near': from([13.2, 93.62], [13.0, 94.5], 2.02),
+  'painting-door': from([16, 90.3], [13.1, 94.5], 1.6),
+  'front-west': from([15.2, 92.6], [13.1, 89.7], 1.35),
+  'front-east': from([16.8, 92.6], [18.9, 89.7], 1.35),
+});
 mkdirSync(out, { recursive: true });
 const own = flag('at')?.split(',').map(Number);
 const shots = own ? { [flag('name', 'at')]: from([own[0], own[1]], [own[2], own[3]], own[4]) } : STANDS[id];

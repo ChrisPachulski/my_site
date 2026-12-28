@@ -18,6 +18,7 @@ import tkit                                                   # noqa: E402
 from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, place, prism, rot, run_moulding, shift, tube, turn      # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors import faces                                    # noqa: E402
+from interiors.scan import cast                                # noqa: E402
 from interiors.shapes import arc, bowl, coiled, head, jug, ring, sheet, strip      # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
 
@@ -35,6 +36,7 @@ EYE = (CX, 5.60, 0.55)                                         # the round eye o
 FLAME = (CX, 91.75)
 SUN = (0.167, 0.872, 0.460)                                    # toward it, src/world/sky.js sunDir(11)
 MOON = (-0.62, 0.64, 0.45)                                     # toward it, src/world/village/index.js MOON
+GODDESS = (19.00, 1.24, 94.27, 212.0)                          # the portrait's foot, and which way it looks, degrees: to whoever comes in (shrine.js BUST)
 room = Room('shrine', MODE)
 FIRE, HIGH, SKY = 0, 1, 2                                      # the light map's three: the flame and by night every lamp; what comes by the eye; what comes by the door
 
@@ -144,7 +146,11 @@ def trim():
         room.add('verde', geo(run_moulding(BASE, (CX + s * (DOOR['w'] / 2 + 0.20), Z0), (CX + s * R, Z0), -s)))
         # Between the niche and the corner: a tall panel of red stone in a yellow frame.
         a, b = sorted((CX + s * 2.42, CX + s * (R - 0.10)))
-        panel(a, b, 0.30, 2.66, lambda u, v, w: (u, v, Z1 - w), 'porphyry')
+        if s < 0:                                                   # at the tree's right an old wall is let into that frame, over a low field of the red stone: the site paints it (shrine.js OLD)
+            panel(a, b, 0.30, 0.875, lambda u, v, w: (u, v, Z1 - w), 'porphyry')
+            panel(a, b, 0.80, 2.66, lambda u, v, w: (u, v, Z1 - w), 'porphyry', fine=0.17)
+        else:
+            panel(a, b, 0.30, 2.66, lambda u, v, w: (u, v, Z1 - w), 'porphyry')
         a, b = sorted((CX + s * 1.42, CX + s * (R - 0.12)))
         panel(a, b, 0.30, 2.66, lambda u, v, w: (u, v, Z0 + w), 'verde')
     # The arch: a roll, a fillet, a hollow; and its keystone.
@@ -178,7 +184,7 @@ def trim():
         room.add('marble', strip([(CX + s * hw, 0, Z0 - 0.12), (CX + s * hw, dh, Z0 - 0.12)], [(CX + s * hw, 0, Z0), (CX + s * hw, dh, Z0)], (CX, 1.8, Z0)))
 
 
-def panel(a, b, y0, y1, to, mat, frame='giallo'):
+def panel(a, b, y0, y1, to, mat, frame='giallo', fine=0.6):
     """A slab of coloured stone let into a wall, in a raised frame: u, v over the wall, w out of it."""
     def slab(u0, u1, v0, v1, w, m, bevel, **more):
         g = geo(block(u0, u1, v0, v1, 0, w, bevel=bevel))
@@ -186,7 +192,7 @@ def panel(a, b, y0, y1, to, mat, frame='giallo'):
         bm = tkit.to_bm(tkit.Geo(P, g.L, g.C))
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         room.add(m, geo(bm), **more)
-    slab(a + 0.07, b - 0.07, y0 + 0.07, y1 - 0.07, 0.012, mat, 0, dice=0.6)
+    slab(a + 0.07, b - 0.07, y0 + 0.07, y1 - 0.07, 0.012, mat, 0, dice=fine)
     for u0, u1, v0, v1 in ((a, b, y0, y0 + 0.075), (a, b, y1 - 0.075, y1), (a, a + 0.075, y0 + 0.075, y1 - 0.075), (b - 0.075, b, y0 + 0.075, y1 - 0.075)):
         slab(u0, u1, v0, v1, 0.030, frame, 0.008, dice=0.8)
 
@@ -619,13 +625,17 @@ def desk():
     room.spot('map', (M @ np.array([0, (y0 + y1) / 2, 0.036, 1.0]))[:3])
 
 
+def stand(M, high=1.12):
+    """A marble stand with a field of red stone in its face."""
+    room.add('marble', [block(-0.21, 0.21, 0, 0.08, -0.17, 0.17, bevel=0.012), block(-0.175, 0.175, 0.08, 0.13, -0.14, 0.14, bevel=0.010), prism([(-0.14, 0.13), (0.14, 0.13), (0.165, high - 0.06), (-0.165, high - 0.06)], -0.12, 0.12, 'z', 0.008), block(-0.20, 0.20, high - 0.06, high, -0.155, 0.155, bevel=0.012)], M, dice=0.4)
+    room.add('porphyry', prism([(-0.098, 0.24), (0.098, 0.24), (0.114, high - 0.18), (-0.114, high - 0.18)], 0.116, 0.128, 'z', 0.004), M)
+
+
 def corners():
-    """In each back corner a stand: by day a tall bronze lamp, after hours another of the ancestors."""
+    """In each corner by the door a stand: by day a tall bronze lamp, after hours another of the ancestors, who looks to the tree."""
     for s, k in ((-1, 4), (1, 5)):
-        x, z = CX + s * 3.18, 94.24
-        M = at(x, 0, z, 180 - s * 28)
-        room.add('marble', [block(-0.21, 0.21, 0, 0.08, -0.17, 0.17, bevel=0.012), block(-0.175, 0.175, 0.08, 0.13, -0.14, 0.14, bevel=0.010), prism([(-0.14, 0.13), (0.14, 0.13), (0.165, 1.06), (-0.165, 1.06)], -0.12, 0.12, 'z', 0.008), block(-0.20, 0.20, 1.06, 1.12, -0.155, 0.155, bevel=0.012)], M, dice=0.4)
-        room.add('porphyry', prism([(-0.098, 0.24), (0.098, 0.24), (0.114, 0.94), (-0.114, 0.94)], 0.116, 0.128, 'z', 0.004), M)
+        M = at(CX + s * 2.72, 0, 89.92, -s * 52)
+        stand(M)
         if not DAY:
             bust(M @ shift(0, 1.12, 0), k)
             continue
@@ -633,23 +643,46 @@ def corners():
         lamp(M @ shift(0, 1.645, 0) @ rot('y', 60 * s), 1.0)
 
 
+def goddess():
+    """At the tree's left, by the marriage act: the goddess of marriage, looking down at whoever stands there. The museum's scan of a real head (scan.py, ../SOURCES.md)."""
+    x, y, z, yaw = GODDESS
+    G = at(x, y, z, yaw)
+    M = G @ shift(0, -y, -0.055)                                    # her foot is behind her head, which leans
+    stand(M, y)
+    room.pivot('bust', (x, y, z))
+    skin = cast('hera-barberini')
+    up = skin.V[skin.L][:, 1] / 0.58
+    skin.K = np.maximum(np.where(up < 0.5, 7 / 12, skin.K), np.where(up < 0.63, 5 / 12, 2 / 12))      # the scan was looked at from round the head: how deep her neck and breast lie it does not know; and no dirt about her mouth
+    # The foot is turned, and in the scan's few triangles it was no longer round: the same outline, drawn.
+    tri = skin.L.reshape(-1, 3)
+    kept = ~np.all(skin.V[tri][:, :, 1] < 0.110, axis=1)
+    skin = type(skin)(skin.V, tri[kept], skin.N.reshape(-1, 3, 3)[kept].reshape(-1, 3), skin.K.reshape(-1, 3)[kept].ravel(), skin.ramp, skin.finish)
+    room.add('statuary', skin, G, to='bust')
+    room.add('statuary', lathe([(0.0905, 0), (0.0945, 0.007), (0.0925, 0.019), (0.080, 0.029), (0.061, 0.037), (0.0542, 0.052), (0.0542, 0.071), (0.0600, 0.083), (0.0705, 0.088), (0.0705, 0.095), (0.060, 0.106), (0.048, 0.110)], 26), G @ shift(-0.0025, 0, -0.0521), to='bust', tone=0.62)
+    room.close = ['bust']
+    room.spot('name', (M @ np.array([0, y - 0.32, 0.1295, 1.0]))[:3])
+    room.spot('name-u', M[:3, 0])
+
+
 def hung():
-    """Two bronze lamps on long chains from the vault, one each side, each with three flames; and a garland over the arch."""
-    for s in (-1, 1):
-        x, y, z = CX + s * 1.95, 2.75, 91.55
+    """Four bronze lamps on long chains from the vault, each with three flames: one each side of the fire, one before the old painting, one before the goddess."""
+    for x, y, z in ((CX - 1.95, 2.75, 91.55), (CX + 1.95, 2.75, 91.55), *WALLED):
         M = at(x, y, z, 20)
-        room.add('bronze', lathe([(0, -0.085), (0.018, -0.080), (0.022, -0.062), (0.045, -0.050), (0.105, -0.012), (0.125, 0.020), (0.116, 0.040), (0.070, 0.050), (0.030, 0.085), (0, 0.105)], 22), M)
+        room.add('bronze', lathe([(0, -0.085), (0.018, -0.080), (0.022, -0.062), (0.045, -0.050), (0.105, -0.012), (0.125, 0.020), (0.116, 0.040), (0.070, 0.050), (0.030, 0.085), (0, 0.105)], 22 if z < 93 else 14), M)
         for j in range(3):
             S_ = M @ rot('y', 120 * j)
-            room.add('bronze', tube([(0.100, 0.0, 0), (0.158, 0.006, 0), (0.192, 0.020, 0)], [0.032, 0.022, 0.021], 8), S_)
+            room.add('bronze', tube([(0.100, 0.0, 0), (0.158, 0.006, 0), (0.192, 0.020, 0)], [0.032, 0.022, 0.021], 8 if z < 93 else 6), S_)
             LIT.extend((S_ @ np.array([0.196, 0.030, 0, 1.0]))[:3])
-            HANGING.append((S_ @ np.array([0.196, 0.075, 0, 1.0]))[:3])
+            HANGING.append(((S_ @ np.array([0.196, 0.075, 0, 1.0]))[:3], (2.6 if DAY else 1.0) if z > 93 else 1.0))
             room.add('bronze', tube([(0.112, 0.036, 0.0), (0.012, 0.52, 0.0)], 0.0036, 5), S_ @ rot('y', 60))
         top = SPRING + math.sqrt(R * R - (x - CX) ** 2) + 0.1
-        room.add('bronze', [tube([(x, y + 0.51, z), (x, top, z)], 0.0045, 5), *[ball(0.012, (x, y + 0.56 + 0.42 * k, z), 0, (1, 1.8, 1)) for k in range(int((top - y - 0.6) / 0.42))]])
+        room.add('bronze', [tube([(x, y + 0.51, z), (x, top, z)], 0.0045, 5), *[ball(0.012, (x, y + 0.56 + 0.42 * k, z), 0, (1, 1.8, 1)) for k in range(int((top - y - 0.6) / 0.42) if z < 93 else 0)]])
+        if z > 93:                                                  # what their chains hang from
+            room.add('gilt', ball(0.045, (x, top - 0.085, z), 1, (1, 0.6, 1)))
 
 
-HANGING = []
+HANGING = []                                                   # where the flames of those are, and how strong
+WALLED = ((13.12, 2.78, 93.59), (18.82, 2.78, 93.59))          # the two at the back wall, under the vault's last rib but one
 
 
 def litter():
@@ -675,8 +708,8 @@ def lights():
         room.point(FIRE, (x, 1.14, z), 46, 0.12)
         for p, w in NIGHTS:
             room.point(FIRE, p, 6.5 * w, 0.015)
-        for p in HANGING:
-            room.point(FIRE, p, 2.4, 0.015)
+        for p, w in HANGING:
+            room.point(FIRE, p, 2.4 * w, 0.015)
         room.sun(HIGH, SUN, 16.0, 0.7)
         room.area(HIGH, (CX, EYE[1] + 0.30, Z1 + 0.30), (CX - 0.2, 1.2, Z1 - 2.6), 1.0, 1.0, 62)
         room.area(SKY, (CX, 2.0, Z0 - 0.9), (CX, 1.7, Z0 + 3), 2.3, 3.5, 210)
@@ -684,8 +717,8 @@ def lights():
         room.point(FIRE, (x, 1.16, z), 130, 0.14)
         for p, w in NIGHTS:
             room.point(FIRE, p, 9 * w, 0.015)
-        for p in HANGING:
-            room.point(FIRE, p, 13, 0.02)
+        for p, w in HANGING:
+            room.point(FIRE, p, 13 * w, 0.02)
         room.sun(HIGH, MOON, 11.0, 0.9)
         room.area(HIGH, (CX, EYE[1] + 0.30, Z1 + 0.30), (CX + 0.8, 1.2, Z1 - 2.4), 1.0, 1.0, 22)
         room.area(SKY, (CX, 2.0, Z0 - 0.9), (CX, 1.7, Z0 + 3), 2.3, 3.5, 60)
@@ -708,9 +741,32 @@ flame()
 cupboards()
 desk()
 corners()
+goddess()
 hung()
 litter()
 lights()
 room.spot('flames', LIT)
+def quiet(pic, r=5, near=0.9):
+    """The moon's share of the light map without the bake's grain: each spot the mean of those round it that are lit much as it is, so a shadow keeps its edge."""
+    mid = np.median(np.stack([np.roll(pic, (a, b), (0, 1)) for a in (-1, 0, 1) for b in (-1, 0, 1)]), axis=0)
+    level = np.log(mid + 1e-5)
+    total, weight = np.zeros_like(pic), np.zeros_like(pic)
+    for a in range(-r, r + 1):
+        for b in range(-r, r + 1):
+            other = np.roll(mid, (a, b), (0, 1))
+            w = np.exp(-((np.roll(level, (a, b), (0, 1)) - level) / near) ** 2) * (other > 1e-6)
+            total += w * other
+            weight += w
+    return np.where(pic > 1e-6, total / np.maximum(weight, 1e-9), pic)
+
+
+def baked(bake=room.bake):
+    maps = bake()
+    maps[HIGH] = quiet(maps[HIGH])
+    return maps
+
+
+if not DAY:                                                    # so little comes by the eye after hours that its grain was most of the file
+    room.bake = baked
 room.outside = [(x, y, z) for x in (15.2, 16.0, 16.8) for z in (87.6, 84.0) for y in (1.6, 0.6)]
 room.write(FOLDER)
