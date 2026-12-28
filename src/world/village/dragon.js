@@ -218,12 +218,12 @@ uniform vec3 dgNose[2]; uniform vec3 dgSnout; uniform float dgTime; varying vec2
 void main() {
   float k = floor(each / 2.0); float side = mod(each, 2.0);
   float born = ${(OUT * CYCLE).toFixed(3)} + (k + 0.5 * side) * ${((0.40 * CYCLE) / (PUFFS / 2)).toFixed(4)};
-  float age = mod(dgTime - born, ${CYCLE.toFixed(2)}); float life = clamp(age / 5.6, 0.0, 1.0);
+  float age = mod(dgTime - born, ${CYCLE.toFixed(2)}); float life = clamp(age / 6.4, 0.0, 1.0);
   vec3 at = side < 0.5 ? dgNose[0] : dgNose[1];
-  at += dgSnout * 1.5 * (1.0 - exp(-1.6 * age)) + vec3(0.0, 0.42 * age, 0.0) + vec3(-0.6, 0.0, -0.8) * 0.045 * age * age;
-  at += 0.30 * life * vec3(sin(age * 1.7 + k * 1.9), 0.5 * sin(age * 1.3 + k), cos(age * 1.5 + k * 2.3));
+  at += dgSnout * 1.9 * (1.0 - exp(-1.3 * age)) + vec3(0.0, 0.10 * age + 0.085 * age * age, 0.0) + vec3(-0.6, 0.0, -0.8) * 0.13 * age * age;      // out along the snout, up, and back over its head with the wind
+  at += 0.34 * life * vec3(sin(age * 1.9 + k * 0.55), 0.6 * cos(age * 1.9 + k * 0.55), sin(age * 1.4 + k * 0.4));
   vAt = corner.xy; vAge = life; vEach = each;
-  vec4 p = viewMatrix * vec4(at, 1.0); p.xy += corner.xy * (0.14 + 1.45 * pow(life, 0.75));
+  vec4 p = viewMatrix * vec4(at, 1.0); p.xy += corner.xy * (0.15 + 1.40 * life);
   gl_Position = projectionMatrix * p;
 }`;
 const SMOKE_F = NOISE + `
