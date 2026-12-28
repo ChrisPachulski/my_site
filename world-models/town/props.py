@@ -13,16 +13,26 @@ import tkit
 from tkit import TAU, ball, block, box, cone, cylinder, geo, join, lathe, move, place, prism, shift, tube, turn, web
 
 
-def flames(r, h, n=6, seed=0):
-    """A fire: cards through one bed at every bearing, which the site's shader burns the shape of a flame out of."""
+def flames(r, h, n=6, seed=0, coal=0.0, heap=0.0):
+    """A fire h high over a bed r across half its width: n sheets of it, each on a spot of its own, the tallest in the middle. The site's
+    shader turns each to the eye and burns three tongues out of it (finish.js, CUTOUT). coal: how blue its hem is, 0 wood to 1 charcoal;
+    heap: how much higher the bed is in its middle."""
     rr = tkit.rng(('flames', seed))
     mats = []
     for k in range(n):
-        near = k < 3                                                    # three through the middle, the rest smaller about them
-        a, d = TAU * k / max(1, n - 3), 0.0 if near else r * (0.35 + 0.35 * rr.random())
-        w, hh = (r * 2.3, h * 1.5) if near else (r * 1.3, h * (0.75 + 0.4 * rr.random()))
-        mats.append(tkit.place(d * math.sin(a), 0, d * math.cos(a), 60.0 * k + 20.0 * rr.random()) @ np.diag([w, hh, w, 1.0]))
+        q = math.sqrt(k / (n - 0.5))                                    # no two nearer than the 6 cm the site knows a card's place to
+        a, d = 2.399963 * k + 0.7, 0.66 * r * q
+        hh = h * (1.0 - 0.42 * q) * (0.92 + 0.16 * rr.random())
+        w = max(0.9 * hh, 0.62 * r)
+        mats.append(tkit.place(d * math.sin(a), heap * (1 - q * q), d * math.cos(a), 60.0 * k) @ np.diag([w, hh, w * (1 + 0.4 * coal), 1.0]))
     return tkit.scatter(flora.card(1.0, 1), mats)
+
+
+def smoke(high, lean=0.0, faint=0):
+    """A thread of smoke, high metres until it is gone, its head carried lean metres by the wind (under 9; which way is material.js's).
+    It is the fire's own card, told from it by a depth no fire has: ten metres, ten more for each time it is fainter, and the lean. A fainter
+    strand goes up beside it: so there is depth in it from every side, and it is laid, not built (a card that is built has lost its depth)."""
+    return tkit.scatter(flora.card(1.0, 1), [np.diag([0.4 * high, high, 10.0 * (1 + faint) + lean, 1.0]), tkit.shift(0.10, 0, 0.10) @ np.diag([0.36 * high, 0.9 * high, 10.0 * (2 + faint) + lean, 1.0])])
 
 
 def amphora_shape(h=0.9):
@@ -269,7 +279,7 @@ def forge():
     m.add('stone-fur-black', block(-0.8, 0.8, 0.9, 0.98, -0.75, 0.2, bevel=0.02))                # the coal bed
     coals = [ball(0.07 + 0.03 * ((k * 7) % 5) / 5, (-0.6 + 0.2 * (k % 7), 1.0 + 0.03 * (k % 3), -0.6 + 0.22 * (k // 7)), 1) for k in range(8 if web() else 28)]
     m.add('lit-fire', coals)
-    m.add('lit-blaze', flames(0.42, 0.62, 8, 'forge').xf(shift(0, 0.98, -0.3)))
+    m.add('lit-blaze', flames(0.42, 0.50, 8, 'forge', 1.0).xf(shift(0, 0.98, -0.3)))
     m.light((0, 1.5, 0.0), 'lit-fire', 380.0, 0.3, 'day')
     m.light((0, 1.5, 0.0), 'lit-fire', 700.0, 0.3, 'night')
     # bellows

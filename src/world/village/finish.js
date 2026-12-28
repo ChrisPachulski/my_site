@@ -507,7 +507,7 @@ export const SURFACE = `
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.17, 0.24), 0.20 * smoothstep(150.0, 300.0, length(q.xz - vec2(0.0, 50.0))));
     #endif
   } else if (${is('blaze')}) {
-    vlPaint = mix(vec3(0.85, 0.13, 0.01), mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.76, 0.34), smoothstep(0.55, 1.35, vlDeep)), smoothstep(0.05, 0.60, vlDeep));
+    vlPaint = vlBurn; vlLit = 1.0;
   } else if (${is('fall', 'spray', 'splash')}) {
     k = mix(vec3(0.95, 1.02, 1.06), vec3(1.80, 1.60, 1.48), vlDeep);
     vlPaint *= 0.80 + 0.6 * vlDeep;
@@ -695,7 +695,10 @@ export const SURFACE = `
     float most_ = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); float ripe = smoothstep(0.45, 0.72, 1.0 - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)) / max(most_, 1e-3)) * mid;
     k *= mix(vec3(1.0), mix(vec3(1.18, 0.84, 0.70), vec3(0.88, 1.08, 0.74), smoothstep(0.36, 0.64, vlNoise(q * 9.0 + 31.0 * vVlSeed.x))), 0.75 * ripe) * (1.0 - 0.34 * ripe * fine * smoothstep(0.66, 0.78, vlNoise(q * 260.0 + 9.0)));      ${'' /* fruit: riper to one side, freckled, */}
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.42, 0.56), 0.30 * ripe * smoothstep(0.14, 0.04, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * cloud);      ${'' /* and a dark one with its dust on it */}
-    vlGloss = -0.14 - 0.24 * cloud - 0.10 * ripe; vlThin = 0.25;
+    #ifndef VL_DAY
+    if (most_ < 0.02) k *= 0.6;
+    #endif
+    vlGloss = most_ < 0.02 ? 0.08 : -0.14 - 0.24 * cloud - 0.10 * ripe; vlThin = 0.25;      ${'' /* soot and charcoal are dull: by a fire's light their polish was gold */}
   } else if (${is('painted')}) {
     ${'' /* Painted boards: brush marks along the grain, the paint gone from the edges and at the height of a hand, and lifting in flakes that follow the grain. */}
     bool upright = side && (vVlOwn.z <= 0.0 || vlTall(q.y) > 2.0 * min(max(vVlOwn.z, vVlOwn.w), 0.5)); vec2 g2 = upright ? u.yx : u; vec2 gx = upright ? ux.yx : ux; vec2 gy = upright ? uy.yx : uy; vec2 size = vec2(1.25, 0.5);
@@ -770,14 +773,15 @@ export const SURFACE = `
     float lick = vlN2(vec2(along * 9.0 + q.x * 5.0, q.y * 5.0 - vlTime * 3.4));
     float hot = clamp(thick * 1.15 - 0.15 + 0.7 * (lick - 0.5), 0.0, 1.0);
     vlPaint = mix(vec3(0.75, 0.10, 0.015), mix(vec3(1.0, 0.36, 0.06), vec3(1.0, 0.80, 0.38), smoothstep(0.45, 0.95, hot)), smoothstep(0.05, 0.5, hot));
-    if (vVlOwn.z > 0.0 ? vlTall(q.y) < 3.2 * vVlOwn.z : q.y > 0.4 && q.y < 0.9 && abs(q.x - 25.3) < 1.3) {
+    if (vVlOwn.z > 0.0 ? vlTall(q.y) < 3.2 * vVlOwn.z : q.y > 0.4 && q.y < 0.556 && abs(q.x - 25.3) < 1.3) {
       ${'' /* A coal: a black crust split all over, the fire in the splits and underneath, ash on its shoulders, one here and there burnt out. */}
-      float s = vVlOwn.z > 0.0 ? vVlSeed.x : vlH2(floor(q.xz * 24.0)); vec3 c = q * 27.0 + s * 40.0; float n1 = vlNoise(c); float n2 = vlNoise(c * 2.3 + 5.0);
+      bool bed_ = vVlOwn.z <= 0.0; float s = bed_ ? 0.02 + 0.045 * vlN2(q.xz * 6.0) : vVlSeed.x; vec3 c = q * 27.0 + (bed_ ? 0.0 : s * 40.0); float n1 = vlNoise(c); float n2 = vlNoise(c * 2.3 + 5.0);
       float split = 1.0 - smoothstep(0.0, 0.085, min(abs(n1 - 0.5), 1.5 * abs(n2 - 0.5))); float beat = 0.80 + 0.20 * vlN2(vec2(s * 90.0, vlTime * 0.5));
       float heat = clamp((0.80 * split + 0.50 * smoothstep(0.15, -0.85, wn.y) + 0.35 * (n1 - 0.5)) * (0.45 + 0.90 * fract(s * 7.3)) * beat, 0.0, 1.0);
       float close_ = 1.0 - smoothstep(0.0011, 0.0042, px); heat = mix((0.03 + 0.46 * fract(s * 7.3) * fract(s * 7.3) + 0.30 * smoothstep(0.30, -0.60, wn.y) + 0.24 * (n1 - 0.5)) * beat, heat, close_);      ${'' /* from further off a coal is black or red whole: its splits, thinner than a pixel, were sparks */}
-      vec3 crust = vec3(0.026, 0.020, 0.022) * (0.6 + 0.9 * n2) + vec3(0.16, 0.15, 0.15) * smoothstep(0.55, 0.85, n2) * smoothstep(0.3, 0.9, wn.y);
-      vlPaint = crust + mix(vec3(0.42, 0.030, 0.004), mix(vec3(1.0, 0.24, 0.025), vec3(1.0, 0.66, 0.22), smoothstep(0.55, 0.95, heat)), smoothstep(0.12, 0.55, heat)) * smoothstep(0.08, 0.40, heat); vlLit = min(vlLit, 1.0);
+      if (bed_) heat = clamp(0.62 - 1.5 * abs(n1 - 0.5) - 0.45 * n2 + 0.30 * split, 0.0, 0.62) * beat;      ${'' /* under the coals: small stuff, red in its clefts */}
+      vec3 crust = vec3(0.026, 0.020, 0.022) * (0.6 + 0.9 * n2) + vec3(0.16, 0.15, 0.15) * smoothstep(0.55, 0.85, n2) * smoothstep(0.3, 0.9, wn.y) * (bed_ ? 0.0 : 0.7);
+      vlPaint = crust * (1.0 - smoothstep(0.10, 0.45, heat)) + mix(vec3(0.36, 0.016, 0.002), mix(vec3(0.95, 0.130, 0.008), vec3(1.0, 0.48, 0.08), smoothstep(0.60, 1.0, heat)), smoothstep(0.12, 0.62, heat)) * smoothstep(0.08, 0.42, heat); vlLit = min(vlLit, 1.0);
       diffuseColor.rgb = crust * 0.5;                                   ${'' /* what a lamp finds on it is soot */}
     }
   } else if (${is('lamp')}) {
@@ -1338,7 +1342,7 @@ vec3 vlGlints(vec3 p, vec3 r) {
 // thin where they are thin (o.soft). vlCov: how much of the spot is covered. vlDeep: how lit a leaf is, how hot a flame, how
 // white the water. A piece knows where it is on its card: s across, from the middle, and t up it.
 export const CUTOUT = `
-float vlDeep = 1.0;
+float vlDeep = 1.0; vec3 vlBurn = vec3(0.0);                          ${'' /* and the colour of fire, or of smoke */}
 #ifdef VL_CUT
 bool vlSown = vVl.z > 63.5;                                            ${'' /* a tree's own leaf, not a bush's (bundle.js) */}
 #endif
@@ -1459,12 +1463,48 @@ float vlCov = 0.0;
   #endif
   #else
   float f = vlTime;
-  if (kind == ${FINISH.blaze}.0) {
-    float x = s + (vlN2(vec2(t * 2.0 - f * 1.4, sd * 90.0)) - 0.5) * 0.5 * t;
-    float w = 0.40 * pow(1.0 - t, 0.7) * smoothstep(-0.12, 0.16, t) + 0.001;
-    float lick = 0.60 * vlN2(vec2(x * 7.0 + sd * 37.0, t * 2.3 - f * 2.1)) + 0.40 * vlN2(vec2(x * 17.0 + sd * 11.0, t * 4.8 - f * 3.4));
-    vlDeep = 1.25 * (1.0 - abs(x) / w) + (lick - 0.5) * 2.6 * smoothstep(0.0, 0.45, t) - 0.25 * t;
-    vlCov = smoothstep(0.02, 0.62, vlDeep) * (0.74 - 0.30 * t) * smoothstep(0.0, 0.07, t) * step(as, 0.5);
+  if (kind == ${FINISH.blaze}.0 && vVlOwn.w > 4.0) {                    ${'' /* smoke (props.py smoke()): one thread out of the fire that wavers, frays into strands and is gone. Its card is two fifths as wide as it is high */}
+    float high = vVlOwn.z * 5.0; float o = sd * 61.0; float grain = 6.5 / high;      ${'' /* a small thread has strands as many, and finer */}
+    float y = t * high * grain; float rise = f * 0.62 * sqrt(grain);
+    float mid_ = (vlN2(vec2(y * 0.42 - rise * 0.36, o)) - 0.5) * (high < 4.5 ? 0.62 : 0.42) * t + (vlN2(vec2(y * 1.3 - rise * 1.15, o + 9.0)) - 0.5) * 0.16 * smoothstep(0.0, 0.30, t);
+    float w = mix(0.045, 0.25, pow(t, 0.72)); float x = (s - mid_) / w; float across_ = (s - mid_) * high * 0.4 * grain;
+    vec2 p = vec2(across_ * 2.1 / (0.35 + 1.5 * t) + o, y * 1.25 - rise * 1.3);
+    p = vec2(0.80 * p.x - 0.60 * p.y, 0.60 * p.x + 0.80 * p.y);          ${'' /* across the table's own rows, or a shelf stood in it */}
+    vec2 curl = vec2(vlN2(p * 1.35 + 11.0), vlN2(p * 1.35 + 47.0)) - 0.5; float faint_ = floor((vVlOwn.w * 2.0 - 9.9) / 10.0);
+    float a1 = vlN2(vec2(p.x + 0.75 * p.y, p.y - 0.75 * p.x) * vec2(1.3, 0.62) + curl * 1.9); float a2 = vlN2(vec2(p.x + 0.75 * p.y, p.y - 0.75 * p.x) * vec2(3.2, 1.3) + curl * 3.4 + 5.0);
+    float strand = 1.0 - smoothstep(0.0, 0.42, abs(a1 - 0.5) + 0.30 * abs(a2 - 0.5)); float cloud = 0.62 * a1 + 0.38 * a2;
+    float puff = 0.45 + 1.1 * vlN2(vec2(y * 0.55 - rise * 0.62, o + 23.0));
+    vlCov = exp(-1.7 * x * x) * mix(0.50 + 0.65 * strand, smoothstep(0.32, 0.72, cloud) * 1.2, smoothstep(0.05, 0.55, t)) * puff;
+    vlCov *= smoothstep(0.0, 0.05, t) * mix(0.55, 1.0, smoothstep(3.6, 5.2, high)) * pow(1.0 - t, 1.25) * smoothstep(0.50, 0.40, as) * smoothstep(0.5, 2.0, distance(cameraPosition, vVlPos)) * 0.92 / (1.0 + faint_);
+    #ifdef VL_DAY
+    vlBurn = mix(vec3(0.25, 0.29, 0.36), vec3(0.56, 0.595, 0.64), smoothstep(0.25, 0.80, 0.75 * cloud + 0.25 * strand)) * (high < 3.0 ? 0.50 : 1.0);      ${'' /* the smallest rise in the shade of what they come out of */}
+    #else
+    vlBurn = mix(vec3(0.080, 0.074, 0.145), vec3(0.165, 0.150, 0.265), cloud) + (high < 4.5 ? vec3(0.42, 0.15, 0.035) * exp(-t * high / 0.45) : vec3(0.0));      ${'' /* the fire's own light on it, but not over a chimney */}
+    #endif
+  } else if (kind == ${FINISH.blaze}.0) {                                ${'' /* a sheet of fire, turned to the eye: three tongues out of one foot, each growing and falling in its own time, torn as it climbs */}
+    float coal_ = clamp((vVlOwn.w / max(vVlOwn.z, 0.001) - 1.0) * 2.5, 0.0, 1.0);
+    float o = sd * 61.0; float v = f * 0.95 / sqrt(max(vVlOwn.z * 2.0, 0.05));
+    float x = s + (vlN2(vec2(t * 1.5 - v * 1.1, o)) - 0.5) * 0.50 * t * (0.4 + t) + (vlN2(vec2(s * 5.0 + o, t * 4.0 - v * 2.0)) - 0.5) * 0.20 * smoothstep(0.02, 0.40, t);
+    float d = -1.0;
+    for (int i = 0; i < 3; i++) {
+      float h = vlH2(vec2(float(i) + 1.0, o));
+      float high = mix(0.42, 0.94, vlN2(vec2(v * 0.55 + h * 40.0, float(i) * 5.0 + o))) * (i == 1 ? 1.0 : 0.72);
+      float at = ((float(i) - 1.0) * 0.25 + 0.10 * (h - 0.5)) * (1.0 - 0.55 * t); float u = t / high;
+      float half_ = u < 1.0 ? 0.135 * pow(1.0 - u, 0.6) * (0.55 + 0.45 * smoothstep(0.0, 0.3, u)) : -0.10 * (u - 1.0);
+      d = max(d, (half_ - abs(x - at)) / 0.135);
+    }
+    float tear = 0.62 * vlN2(vec2(x * 9.0 + o, t * 4.2 - v * 1.9)) + 0.38 * vlN2(vec2(x * 21.0 + o, t * 8.5 - v * 3.1));
+    d += (tear - 0.5) * (0.5 + 1.9 * smoothstep(0.05, 0.75, t));
+    float rim = smoothstep(0.02, 0.20, d) * exp(-max(d - 0.20, 0.0) / 0.26); float thick = smoothstep(0.28, 0.90, d);
+    float heat = clamp(0.46 + 0.34 * rim + 0.56 * thick - 0.74 * t + 0.55 * (tear - 0.5), 0.0, 1.0);
+    float root = smoothstep(0.0, 0.05, t - 0.09 * vlN2(vec2(s * 13.0 + o, v * 0.8)));
+    vlCov = smoothstep(0.0, 0.26, d) * mix(0.42, 0.84, max(rim, thick)) * (1.0 - 0.62 * t) * root * smoothstep(1.0, 0.82, t) * smoothstep(0.50, 0.42, as);
+    vlBurn = mix(mix(vec3(0.52, 0.040, 0.002), vec3(1.0, 0.17, 0.010), smoothstep(0.0, 0.32, heat)), mix(vec3(1.0, 0.40, 0.036), vec3(1.0, 0.76, 0.27), smoothstep(0.62, 1.0, heat)), smoothstep(0.30, 0.66, heat));
+    #ifndef VL_DAY
+    vlCov = min(vlCov * 1.30, 0.94); vlBurn *= 1.0 + 0.30 * heat;                                          ${'' /* after hours it stands before brick it has lit itself */}
+    #endif
+    float foot_ = coal_ * smoothstep(0.30, 0.03, t) * smoothstep(0.55, 0.05, d) * smoothstep(0.02, 0.30, as);      ${'' /* over charcoal its outer hem is blue */}
+    vlBurn = mix(vlBurn, vec3(0.15, 0.14, 0.90), 0.88 * foot_);
   } else if (kind == ${FINISH.fall}.0) {                                  ${'' /* over a bowl's lip: a film that parts into threads, the threads into drops */}
     ${'' /* Told by when a drop left the lip, not by where it is: so the pattern keeps with the water, drawn out as it gathers speed. */}
     float x = a.x * vVlOwn.z * 2.0; float wide_ = vVlOwn.z;

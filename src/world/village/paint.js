@@ -193,6 +193,7 @@ export const TOWN = {
   'stone-petal-violet': ['#7a55b8', '#6a48b0', 'ware', 0, 0],
   'stone-petal-gold': ['#e2ae34', '#94743c', 'ware', 0, 0],
   'stone-cheese': ['#dcb65c', '#8c7650', 'ware', 0, 0],
+  'stone-steel': ['#6c6f72', '#4a5162', 'metal', 0, 0],
   'stone-fish': ['#98a5ab', '#6c7a8c', 'ware', 0, 0],
   'stone-fruit-green': ['#7f9a44', '#46664c', 'ware', 0, 0],
   'stone-fruit-rose': ['#cf7a62', '#865060', 'ware', 0, 0],
