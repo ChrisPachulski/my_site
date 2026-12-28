@@ -1068,22 +1068,11 @@ def hung(glb, leaves, tree):
         glb.mesh(grp, prims)
 
 
-def around_ground(opened, pieces, which):
-    """opened(), with the open ground given back as it was. Nothing of it stands in a room, and a flat sheet cut for one came back with its face down
-    (polish/south/towers.py cut_at(): what closes the cut takes it for a solid): the south's earth was in its file, and drawn by nobody."""
-    ground = [p for p in pieces if p[0] == 'ground']
-    out = opened(pieces, which)
-    if sum(p[0] == 'ground' for p in out) != len(ground):
-        raise SystemExit('export_site.py: a room took away some of the ground')
-    kept = iter(ground)
-    return [next(kept) if p[0] == 'ground' else p for p in out]
-
-
 def write_district(which, out, only_layers):
     for fn in ('town_wall', 'aqueduct', 'hills'):
         setattr(civic, fn, at_web(getattr(civic, fn)))
     pieces, lamps, near = gather_district(which)
-    pieces, lamps = around_ground(hollow.opened, pieces, which), hollow.lamps_left(lamps, which)
+    pieces, lamps = hollow.opened(pieces, which), hollow.lamps_left(lamps, which)
     print('PIECES %d' % len(pieces), flush=True)
     solid = [p for p in pieces if p[0] not in ('ground', 'wisps') and p[1] != 'line' and p[3] != 'lit-beam']
     for lay in only_layers:
