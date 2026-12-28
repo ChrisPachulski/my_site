@@ -443,7 +443,7 @@ LET_IN = ((-1, 110.5), (1, 128.0), (-1, 143.0))                       # where a 
 def road_top(x, z=0.0):
     """How high the road lies x from its middle: level under the way line, falling to the kerbs, cut by the wheels. finish.js ('basalt') has the same."""
     x = abs(x)
-    return 0.050 - 0.050 * (max(0.0, x - 0.45) / 2.2) ** 2 - 0.036 * math.exp(-((x - ROAD['rut']) / 0.080) ** 2)
+    return 0.050 - 0.050 * (max(0.0, x - 0.45) / 2.2) ** 2 - 0.036 * math.exp(-((x - ROAD['rut']) / 0.095) ** 2)
 
 
 def clip(cell, side):
@@ -475,7 +475,7 @@ def sett(cell, high, lean):
         else:
             ring.append((a, b))
     chords = []
-    for off in (-0.135, -0.050, 0.050, 0.135):                        # the edges and the floor of a rut
+    for off in (-0.155, -0.058, 0.058, 0.155):                        # the edges and the floor of a rut
         c = ROAD['rut'] + off
         if min(p[0] for p in ring) < c - 0.03 and max(p[0] for p in ring) > c + 0.03:
             new = []
@@ -548,6 +548,13 @@ def setts(which, kind, long, start=0, tones=4):
             if not shut and drop < 0.10:                               # where a stone is wanting its neighbours are the larger
                 continue
             seeds.append((x + max(-0.13, min(0.13, dx)), -long / 2 + pitch * (k + 0.5) + max(-0.14, min(0.14, dz)), max(-0.05, min(0.05, w)), k))
+    small = tkit.rng(('road, small', which, kind))                     # its own, so that what it adds moves no other stone
+    for _ in range(2 + (which == 0)):                                  # where the joints between large ones ran widest a small one was driven in
+        spots = [(small.uniform(0.35, 1.95), small.uniform(-long / 2 + 0.7, long / 2 - 0.7)) for _ in range(80)]
+        room = lambda p: min(math.hypot(p[0] - s[0], p[1] - s[1]) for s in seeds)      # noqa: B023
+        x, z = max((p for p in spots if abs(p[0] - ROAD['rut']) > 0.17), key=room)
+        seeds.append((x, z, -0.11, -1))
+    split = set(small.sample([n for n, (x, _, _, k) in enumerate(seeds) if 1 < k < rows - 2 and x > 0.95], 2 - which))
     about = [(x, z, w) for x, z, w, _ in seeds] + [(x, z + (long if k == 0 else -long), w) for x, z, w, k in seeds if k in (0, rows - 1)]
     out = [([], []) for _ in range(tones)]
     for n, (x, z, w, k) in enumerate(seeds):
@@ -563,15 +570,24 @@ def setts(which, kind, long, start=0, tones=4):
             cell = clip(cell, lambda a, b: start * b - long / 2)
         if len(cell) < 3 or np.ptp([p[0] for p in cell]) < 0.06 or np.ptp([p[1] for p in cell]) < 0.06:
             continue
-        V, F = sett(cell, -0.011 * r.random() ** 1.5, (0.022 * (r.random() - 0.5), 0.022 * (r.random() - 0.5)))
+        high, lean = -0.011 * r.random() ** 1.5, (0.022 * (r.random() - 0.5), 0.022 * (r.random() - 0.5))
+        if 0 <= k and small.random() < 0.12:                            # trodden lower than its neighbours
+            high -= 0.010
+        parts = [cell]
+        if n in split:                                                 # cracked through, and one half sunk
+            turn, off = small.uniform(0, math.pi), small.uniform(-0.05, 0.05)
+            across = lambda a, b: (a - x) * math.cos(turn) + (b - z) * math.sin(turn) - off      # noqa: B023
+            parts = [clip(cell, lambda a, b: across(a, b) + 0.004), clip(cell, lambda a, b: 0.004 - across(a, b))]      # noqa: B023
         A, B = out[(n * 7 + n // 4 + kind) % tones]
-        B += [tuple(len(A) + i for i in f) for f in F]
-        A += V
+        for i, piece in enumerate(parts):
+            V, F = sett(piece, high - 0.006 * i, lean)
+            B += [tuple(len(A) + v for v in f) for f in F]
+            A += V
     return [upward(A, B) for A, B in out if A]
 
 
 def road(m):
-    m.add('stone-basalt', tkit.dice(block(-2.21, 2.21, -0.12, 0.003, PARTS[0][0], PARTS[0][1], bevel=0), 3.0))      # the bed; from 91 on it is wares.py's. The backdrop's plain paving lies at 0 as far as there, and stays
+    m.add('stone-basalt', tkit.dice(block(-2.21, 2.21, -0.12, -0.012, PARTS[0][0], PARTS[0][1], bevel=0), 3.0))      # the bed; from 91 on it is wares.py's
     for s in (-1, 1):
         m.add('stone-basalt', tkit.dice(block(min(s * 2.4, s * 4.3), max(s * 2.4, s * 4.3), 0.0, 0.1335, PARTS[0][0], PARTS[0][1], bevel=0), 3.0))
     for s, a, b in ((1, 100.9, 115.9), (1, 139.1, 150.0), (-1, 102.0, 119.0), (-1, 121.0, 136.0)):      # and under the shops' floors, beside which the open country showed

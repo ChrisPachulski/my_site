@@ -783,7 +783,6 @@ function wayLine({ THREE }, pile, paint, part) {
   const roundel = new THREE.CylinderGeometry(TRACE.node, TRACE.node, DEEP, 48).translate(0, 0.002 - DEEP / 2, 0);      // a node, a hair over the plate that ends under it
   const node = (x, y, z) => pile.add({ geometry: roundel }, new THREE.Matrix4().setPosition(x, y, z), paint('lit-node'), { own: true });
   const SHORT = TRACE.node - 0.03;
-  // Over a stepping stone the line is let into its top: under it, the line stopped at one side and began again at the other.
   // From one level to another it is cast in a double curve: cut square, the line stopped at the edge and went on at the other height, which from the
   // room was a jog to one side and at the street a block's end, bright as glass.
   const cast = (a, b) => {                                            // from a to b, on the level at both ends
@@ -795,12 +794,23 @@ function wayLine({ THREE }, pile, paint, part) {
       return [[-0.5, y, t - 0.5], [0.5, y, t - 0.5], [0, 1, -D * 6 * t * (1 - t)]];
     }), Math.min(0, D) - 1);
     const [across, middle] = [vec([0, 1, 0]).cross(along).normalize(), vec([(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2])];
-    // Up a kerb it lies on a bed of stone a hand wider than it is: alone, its sides were a black slot.
-    if (Math.abs(D) > 2) pile.add({ geometry: curve }, new THREE.Matrix4().makeBasis(across.clone().multiplyScalar(W * 1.75), vec([0, DEEP, 0]), along.clone()).setPosition(middle.x, middle.y - 0.013, middle.z), paint('stone-travertine'), {});
+    // Up a kerb or a stepping stone it lies on a bed of the street's own stone, a hand wider than it is: alone, its sides were a black slot.
+    if (Math.abs(D) > 2) pile.add({ geometry: curve }, new THREE.Matrix4().makeBasis(across.clone().multiplyScalar(W * 1.42), vec([0, DEEP, 0]), along.clone()).setPosition(middle.x, middle.y - 0.013, middle.z), paint('stone-basalt'), {});
     add(curve, across, vec([0, 1, 0]), along, middle);
   };
   const eased = (y0, y1, z0, z1) => cast([0, y0, z0], [0, y1, z1]);
-  const stones = (mine) => TRACE.stones.z.filter(mine).forEach((z) => plate([0, OVER.kerb, z - TRACE.stones.half], [0, OVER.kerb, z + TRACE.stones.half]));
+  // Down the street from z to z, and at each crossing up on to the sill between its middle stones and down again.
+  const street = (from, z1, branches) => {
+    for (const z of TRACE.stones.z.filter((v) => v > from && v < z1)) {
+      const [a, b] = [z - TRACE.stones.half, z + TRACE.stones.half];
+      main(from, a - RISE, OVER.road, branches);
+      eased(OVER.road, OVER.kerb, a - RISE, a);
+      plate([0, OVER.kerb, a], [0, OVER.kerb, b]);
+      eased(OVER.kerb, OVER.road, b, b + RISE);
+      from = b + RISE;
+    }
+    main(from, z1, OVER.road, branches);
+  };
   // Along a branch, from the main line's edge, with a cast corner where it turns, to under its node's rim.
   const branch = (points, y) => points.slice(1).forEach(([bx, bz], i) => {
     const [ax, az] = points[i];
@@ -831,8 +841,7 @@ function wayLine({ THREE }, pile, paint, part) {
     main(from + PROUD, ring - H + UNDER[0], OVER.paving, all);
     main(past + H - UNDER[0], road - RISE, OVER.paving, all);
     eased(OVER.paving, OVER.road, road - RISE, road);                      // the street's setts begin a step up, 50 mm
-    run([0, OVER.road, road], [0, OVER.road, HANDS]);
-    stones((z) => z < HANDS);
+    street(road, HANDS, []);
     // The ring's plates are bent: laid in a frame longer than any straight one, by which finish.js tells them. The main line meets the middle of one.
     const [each, long] = [(2 * Math.PI) / RINGS, 1.3];
     const cut = (a, w) => [((r + w) * Math.cos(a) - r) / W, 0, (-(r + w) * Math.sin(a)) / long];
@@ -844,8 +853,7 @@ function wayLine({ THREE }, pile, paint, part) {
     for (const b of all) branch(b.run, OVER.paving - UNDER[1]);
   } else {
     const [, z1] = TRACE.main[1][1];
-    main(HANDS, z1 - SHORT, OVER.road, TRACE.street);
-    stones((z) => z >= HANDS);
+    street(HANDS, z1 - SHORT, TRACE.street);
     node(0, OVER.road, z1);
     // Down the road's camber (civic.py ground()), up the kerb's face, across the footway, and at the last one down onto the yard.
     const camber = (x) => OVER.road - UNDER[1] - 0.05 * (Math.max(0, x - 0.45) / 2.2) ** 2;

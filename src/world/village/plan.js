@@ -114,12 +114,16 @@ export const PROPS = [
   { id: 'olive', at: [20, 27.5], r: 0.5 },
 ];
 
+// The street's stepping stones across it (town/civic.py crossings()), [x, half as wide]: the middle pair, sawn for the way line, is one to the feet.
+export const CROSSING = [[-1.44, 0.28], [0, 0.36], [1.43, 0.28]];
+
 // What is higher than the piazza, metres over it (districts/index.js, surfaces); the Workshop's own porch and steps are STYLOBATE and STEPS.
 export const SURFACES = [
   { at: [-16, 78.75], half: [10.6, 1.85], y: 0.36 },
   { ramp: [[-16, 76.2, 0], [-16, 76.9, 0.36]], wide: 21.2 },
   { at: [16, 87.1], half: [4.7, 2.02], y: 1.7 },
   { ramp: [[16, 82.5, 0], [16, 85.1, 1.7]], wide: 7 },
+  ...CROSSING.map(([x, half]) => ({ at: [x, 84], half: [half, 0.42], y: 0.25 })),
 ];
 
 // What nothing behind it is seen through: boxes [x, z] with half their size, and how high over the ground they are solid, by day and
