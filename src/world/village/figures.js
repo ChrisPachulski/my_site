@@ -269,7 +269,7 @@ function unpack(source) {
 
 // What a figure borrows: like, from its file (world-models/town/forecourt.py, like()), is { body, head, limbs: whose, of the same file (limbs: arms,
 // hands and feet alone, for a body that is lent without); size: the head's against the
-// body; dye: [[the middle colour of a cloth's ramp by day, the ramp it wears instead], ...]; less: those colours, left off }. Each part is rigid to one bone
+// body; dye: [[the middle colour of a cloth's ramp by day, the ramp it wears instead], ...]; less: those colours, left off, and 'tail' }. Each part is rigid to one bone
 // and the skeletons are one, joint for joint, so a part is taken from its own joint to this figure's and sized as this one is. What the lender holds stays
 // with them, and the body's skin is the head's. Gives pieces as makeFigure() gathers them, and the face that comes with the head.
 function lent({ THREE }, source, bones) {
@@ -311,6 +311,7 @@ function lent({ THREE }, source, bones) {
       const kept = new Map();
       const takes = (i) => {
         const { name } = theirs[partOf(o, i)];
+        if (/^tail/.test(name) && like.less.includes('tail')) return false;
         if ((name === 'head' || /^tail/.test(name) || (name === 'pelvis' && finish === 'skin')) !== top || !own.has(name)) return false;      // the tail is the head's
         if (role === 'limbs' && !(/^(upperarm|forearm|hand|shin|foot)/.test(name) && (JSON.stringify(ramp) === bare || (finish === 'hide' && /^foot/.test(name))))) return false;
         if (/^hand/.test(name) && !own_ && finish !== 'nail' && middle !== '#cfc2b0') return false;         // but a paw's claws
@@ -333,8 +334,14 @@ function lent({ THREE }, source, bones) {
       });
       const pick = (a, size) => ({ itemSize: size, count: from.length, getX: (k) => a.getX(from[k]), getY: (k) => a.getY(from[k]), getZ: (k) => a.getZ(from[k]) });
       // The shade was laid in the lender's pose: an armpit's is on the outside of a sleeve in another. So an arm keeps little of it, and the breast not all.
-      const least = from.map((i) => (top ? [0, 0] : /arm|hand/.test(theirs[partOf(o, i)].name) ? [0.74, 0.5] : [0.5, 0.25]));
-      const laid = { ...pick(color, 4), getX: (k) => Math.max(least[k][0], color.getX(from[k])), getY: (k) => Math.max(least[k][1], color.getY(from[k])) };
+      // And the yoke of a tunic, laid over a raised arm, ends dark where a lowered one uncovers it.
+      const out_ = Math.abs(theirs.find((b) => b.name === 'upperarm.L').at[0]) * 0.72;
+      const least = from.map((i) => {
+        const { name } = theirs[partOf(o, i)];
+        const yoke = finish === 'weave' && name === 'chest' && Math.abs(v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).x) > out_;
+        return top ? [0, 0] : yoke || /arm|hand/.test(name) ? [0.74, 0.5] : [0.5, 0.25];
+      });
+      const laid = { ...pick(color, 4), getX: (k) => Math.max(least[k][0], color.getX(from[k])), getY: (k) => Math.max(least[k][1], color.getY(from[k])), getZ: (k) => Math.max(finish === 'weave' && least[k][0] > 0.7 ? 0.27 : 0, color.getZ(from[k])) };
       out.push({
         finish: own_ && finish === flesh_ ? skin.finish : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
         bone: (k) => own.get(theirs[partOf(o, from[k])].name).i,

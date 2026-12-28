@@ -492,7 +492,7 @@ def like(p, body, head, dye=None, less=(), size=1.0, limbs=None):
 
 
 APPLE = [('#5a1410', '#3a1024'), ('#b83a24', '#803048')]
-CLAY = [('#5e2c18', '#3c2238'), ('#b8683c', '#7c5068'), ('#d99468', '#a87888')]
+CLAY = [('#5e2c18', '#38222c'), ('#b8683c', '#7e5248'), ('#d99468', '#a87c6c')]
 CRUST = [('#5a3014', '#33202a'), ('#b0763c', '#6e4c42')]
 SACK = [('#6b5838', '#463c50'), ('#b89c6c', '#80748c'), ('#d8c496', '#a89cb0')]
 WICKER = [('#4a2c14', '#33223a'), ('#a8743c', '#74566a'), ('#d0a066', '#a08094')]
@@ -852,10 +852,10 @@ def head_of(p, creature, size):
         sculpt.LEVEL, people.RICH = was, rich
 
 
-def somebody(name, h, bulk, pose, lend, lift=0.0, own=None, **k):
-    """own: (creature, size), a head that is not lent."""
+def somebody(name, h, bulk, pose, lend, lift=0.0, own=None, calm=1.0, **k):
+    """own: (creature, size), a head that is not lent; calm: how much of their head they give a visitor who comes by, 1 for all."""
     def make(M):
-        p = Person(name, h=h, bulk=bulk, lift=lift)
+        p = Person(name, h=h, bulk=bulk, lift=lift, calm=calm)
         like(p, **{'head': None, **lend})
         pose(p, **k)
         if own:
@@ -909,17 +909,17 @@ COMPANY = {
         'seller-a-d': (-15.18, 44.27, (-14.15, 47.09), somebody('seller-a-d', 1.74, 1.12, calling, dict(body='caster', head='watcher-d', dye={'cream': 'ochre', 'leather': 'flax'}, less=('#6a6a70', '#8a5f38')))),
         'seller-b-d': (-16.41, 64.9, (-15.38, 62.08), somebody('seller-b-d', 1.66, 1.0, folded, dict(body='caster-boy', head='player-d1', dye={'red': 'olive', 'cream': 'flax'}, size=0.92))),
         'seller-c-d': (13.08, 66.95, (12.05, 64.13), somebody('seller-c-d', 1.58, 0.90, showing, dict(body='water-d', head='water-d', limbs='caster-boy', dye={'cream': 'dun', 'green': 'dun', 'red': 'olive'}, less=('#b8683c',)))),
-        'buyer-a-d': (-15.88, 46.64, (-14.9, 44.9), somebody('buyer-a-d', 1.56, 0.96, buying, dict(body='water-d', head='water-d', limbs='caster-boy', dye={'cream': 'olive', 'red': 'ochre', 'green': 'olive'}, less=('#b8683c',)))),
-        'buyer-b-d': (-12.75, 65.45, (-14.5, 65.55), somebody('buyer-b-d', 1.68, 1.06, buying, dict(body='caster-boy', head='changer', dye={'red': 'wool', 'cream': 'linen'}, size=0.92))),
-        'buyer-c-d': (15.08, 64.36, (14.6, 66.1), somebody('buyer-c-d', 1.76, 1.0, saying, dict(body='watcher-d', head='client-d', dye={'toga': 'olive', 'cream': 'flax'}), body='watcher-d', turn_=5, has='purse')),
+        'buyer-a-d': (-15.88, 46.64, (-14.9, 44.9), somebody('buyer-a-d', 1.56, 0.96, buying, dict(body='water-d', head='water-d', limbs='caster-boy', dye={'cream': 'olive', 'red': 'ochre', 'green': 'olive'}, less=('#b8683c',)), calm=0.3)),
+        'buyer-b-d': (-12.75, 65.45, (-14.5, 65.55), somebody('buyer-b-d', 1.68, 1.06, buying, dict(body='caster-boy', head='changer', dye={'red': 'wool', 'cream': 'linen'}, size=0.92), calm=0.3)),
+        'buyer-c-d': (15.08, 64.36, (14.6, 66.1), somebody('buyer-c-d', 1.76, 1.0, saying, dict(body='watcher-d', head='client-d', dye={'toga': 'olive', 'cream': 'flax'}), body='watcher-d', turn_=5, has='purse', calm=0.3)),
         'teller-d': (-7.5, 54.42, (0.0, 54.42), somebody('teller-d', 1.72, 1.0, telling, dict(body='player-d0', head='client-d', dye={'red': 'woad'}), SITS, feet=FEET['player-d0'])),
         'hearer-d': (-7.5, 55.03, (0.0, 55.03), somebody('hearer-d', 1.68, 1.0, hearing, dict(body='changer', head='player-d0', dye={'green': 'linen'}), SEAT - 0.845 * 1.68 / 1.72, feet=FEET['changer'])),
         'reader-d': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-d', 1.76, 1.0, reading, dict(body='client-d', head='changer', dye={'blue': 'madder', 'cream': 'linen'}), 0.019, body='client-d')),
         'porter-d': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-d', 1.68, 1.12, shouldering, dict(body='caster', head='player-d0', dye={'cream': 'wool'}, less=('#6a6a70', '#8a5f38')))),
         'stroller-d': (7.5, 55.0, (7.5, 56.0), somebody('stroller-d', 1.64, 0.92, strolling, dict(body='water-d', head='water-d', limbs='caster-boy', dye={'cream': 'blue', 'red': 'ochre', 'green': 'woad'}, less=('#b8683c',)))),
         'speaker-d': (-17.3, 77.2, (-19.5, 73.6), somebody('speaker-d', 1.76, 1.0, orating, dict(body='watcher-d', head='player-d1'), body='watcher-d', orb=False)),
-        'listen-a-d': (-19.9, 73.3, (-17.3, 77.2), somebody('listen-a-d', 1.70, 1.0, saying, dict(body='client-d', head='caster', dye={'blue': 'woad', 'cream': 'flax'}), body='client-d', turn_=-6, has='tablets')),
-        'listen-b-d': (-17.7, 73.3, (-17.3, 77.2), somebody('listen-b-d', 1.72, 1.10, leaning, dict(body='caster', head='watcher-d', dye={'cream': 'rust', 'brown': 'flax'}, less=('#6a6a70', '#8a5f38')))),
+        'listen-a-d': (-20.2, 72.8, (-17.3, 77.2), somebody('listen-a-d', 1.70, 1.0, saying, dict(body='client-d', head='caster', dye={'blue': 'woad', 'cream': 'flax'}), body='client-d', turn_=-6, has='tablets')),
+        'listen-b-d': (-18.2, 73.0, (-17.3, 77.2), somebody('listen-b-d', 1.72, 1.10, leaning, dict(body='caster', head='watcher-d', dye={'cream': 'rust', 'brown': 'flax'}, less=('#6a6a70', '#8a5f38')))),
         'listen-c-d': (-16.4, 73.7, (-17.3, 77.2), somebody('listen-c-d', 1.14, 1.0, clasped, dict(body='caster-boy', head='caster-boy', dye={'red': 'linen', 'ochre': 'rust', 'cream': 'flax'}), up=16)),
     },
     'night': {
@@ -932,17 +932,17 @@ COMPANY = {
         'seller-a-n': (-15.18, 44.27, (-14.15, 47.09), somebody('seller-a-n', 1.62, 1.12, calling, dict(body='badger-smith', head='client-n', dye={'red': 'linen'}, less=('#6a6a70', '#8a5f38')))),
         'seller-b-n': (-16.41, 64.9, (-15.38, 62.08), somebody('seller-b-n', 1.64, 1.15, folded, dict(body='bellows-mouse', head='badger-smith', dye={'ochre': 'olive', 'red': 'flax'}, less=('#8a5f38',)))),
         'seller-c-n': (13.08, 66.95, (12.05, 64.13), somebody('seller-c-n', 1.46, 1.0, showing, dict(body='watcher-n', head='raccoon-banker', dye={'blue': 'plum', 'cream': 'linen'}, size=0.80))),
-        'buyer-a-n': (-15.88, 46.64, (-14.9, 44.9), somebody('buyer-a-n', 1.22, 1.0, buying, dict(body='watcher-n', head='bellows-mouse', dye={'blue': 'madder', 'cream': 'flax'}))),
-        'buyer-b-n': (-12.75, 65.45, (-14.5, 65.55), somebody('buyer-b-n', 1.36, 1.0, saying, dict(body='client-n', head='watcher-n', dye={'teal': 'woad', 'brown': 'ochre'}, size=0.86), body='client-n', turn_=4, has='purse')),
-        'buyer-c-n': (15.08, 64.36, (14.6, 66.1), somebody('buyer-c-n', 1.72, 1.25, buying, dict(body='bellows-mouse', head='player-n0', dye={'ochre': 'olive', 'red': 'rust'}, less=('#8a5f38',)))),
+        'buyer-a-n': (-15.88, 46.64, (-14.9, 44.9), somebody('buyer-a-n', 1.22, 1.0, buying, dict(body='watcher-n', head='bellows-mouse', dye={'blue': 'madder', 'cream': 'flax'}), calm=0.3)),
+        'buyer-b-n': (-12.75, 65.45, (-14.5, 65.55), somebody('buyer-b-n', 1.36, 1.0, saying, dict(body='client-n', head='watcher-n', dye={'teal': 'woad', 'brown': 'ochre'}, size=0.86), body='client-n', turn_=4, has='purse', calm=0.3)),
+        'buyer-c-n': (15.08, 64.36, (14.6, 66.1), somebody('buyer-c-n', 1.72, 1.25, buying, dict(body='bellows-mouse', head='player-n0', dye={'ochre': 'olive', 'red': 'rust'}, less=('#8a5f38',)), calm=0.3)),
         'teller-n': (-7.5, 54.42, (0.0, 54.42), somebody('teller-n', 1.48, 1.0, telling, dict(body='player-n1', head='bellows-mouse', dye={'violet': 'olive', 'red': 'ochre'}, size=0.88), SEAT - 0.845 * 1.48 / 1.72, feet=FEET['player-n1'])),
         'hearer-n': (-7.5, 55.03, (0.0, 55.03), somebody('hearer-n', 1.60, 1.30, hearing, dict(body='player-n0', head='badger-smith', dye={'red': 'woad'}), SEAT - 0.845 * 1.60 / 1.72, feet=FEET['player-n0'])),
         'reader-n': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-n', 1.62, 1.0, reading, dict(body='client-n', head='watcher-n', dye={'teal': 'linen', 'brown': 'plum'}, size=0.86), 0.019, body='client-n')),
         'porter-n': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-n', 1.60, 1.25, shouldering, dict(body='badger-smith', head='player-n0', dye={'red': 'rust'}, less=('#6a6a70', '#8a5f38')))),
-        'stroller-n': (7.5, 55.0, (7.5, 56.0), somebody('stroller-n', 1.52, 1.10, strolling, dict(body='watcher-n', head='badger-smith', dye={'blue': 'flax', 'cream': 'madder'}, size=0.80), light=True)),
+        'stroller-n': (7.5, 55.0, (7.5, 56.0), somebody('stroller-n', 1.52, 1.10, strolling, dict(body='watcher-n', head='badger-smith', dye={'blue': 'woad', 'cream': 'madder'}, less=('tail',), size=0.80), light=True)),
         'speaker-n': (-17.3, 77.2, (-19.5, 73.6), somebody('speaker-n', 1.62, 1.0, orating, dict(body='client-n', dye={'teal': 'woad', 'brown': 'dun'}), own=('owl', 1.28), body='client-n', orb=True)),
-        'listen-a-n': (-19.9, 73.3, (-17.3, 77.2), somebody('listen-a-n', 1.40, 1.12, clasped, dict(body='watcher-n', dye={'blue': 'madder', 'cream': 'ochre'}), own=('frog', 1.42), up=10)),
-        'listen-b-n': (-17.7, 73.3, (-17.3, 77.2), somebody('listen-b-n', 1.68, 1.0, leaning, dict(body='bellows-mouse', head='client-n', dye={'ochre': 'teal', 'red': 'plum'}, less=('#8a5f38',)))),
+        'listen-a-n': (-20.2, 72.8, (-17.3, 77.2), somebody('listen-a-n', 1.40, 1.12, clasped, dict(body='watcher-n', dye={'blue': 'madder', 'cream': 'ochre'}), own=('frog', 1.42), up=10)),
+        'listen-b-n': (-18.2, 73.0, (-17.3, 77.2), somebody('listen-b-n', 1.68, 1.0, leaning, dict(body='bellows-mouse', head='client-n', dye={'ochre': 'teal', 'red': 'plum'}, less=('#8a5f38',)))),
         'listen-c-n': (-16.4, 73.7, (-17.3, 77.2), somebody('listen-c-n', 0.96, 1.0, clasped, dict(body='bellows-mouse', head='bellows-mouse', dye={'ochre': 'woad', 'red': 'linen'}, less=('#8a5f38',)), up=16)),
     },
 }
@@ -955,7 +955,7 @@ def company(layer, only, out, them=None):
             continue
         M = place(x, 0.0, z, math.degrees(math.atan2(fx - x, fz - z)))
         p = make(M)
-        out[name] = (p.rig, M, p.pose, p.lift, {'act': p.act, **({'like': p.like} if hasattr(p, 'like') else {})})
+        out[name] = (p.rig, M, p.pose, p.lift, {'act': p.act, **({'like': p.like} if hasattr(p, 'like') else {}), **({'calm': p.calm} if p.calm < 1 else {})})
 
 
 FLOCK = {'day': {'pigeon': (7.5, 55.0)}, 'night': {}}                # by the bench: what is one of the cast is solid (ground.js), and the bench is so already. Where they walk is plan.js's
