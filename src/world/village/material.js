@@ -30,6 +30,7 @@
 import { TRACE } from './plan.js';
 import { FOOT, FOOT_MAP, STREET, footing } from './batch.js';
 import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, surfaceOf } from './finish.js';
+import { skyClock } from '../sky.js';
 
 export { FINISH };
 export const BODIES = 10;
@@ -220,6 +221,23 @@ vec3 vlShaded(vec3 n, float open_, vec3 sun_) {
 }
 #endif`;
 
+// After hours the whole country lies under the aurora (sky.js), which hangs in the north: what looks up or north has its teal, what looks another way the violet
+// of its tops, and both come and go slowly over the ground as the curtains move. With it is a little of the open sky's own blue, or what is turned from it is a hole.
+// Where there are lamps enough already it is held back: on the square, in the street and under a roof.
+const NORTHERN = `
+uniform float vlSkyClock;
+vec3 vlNorthern(vec3 n, float open_) {
+  vec2 g = vVlPos.xz; float t = vlSkyClock;
+  if (g.y < 32.5 && abs(g.x) < 13.5 && g.y > 11.0 && vVlPos.y > -0.1) return vec3(0.0);      ${'' /* the porch */}
+  float wave = 0.5 + 0.30 * sin(g.x * 0.071 + 1.4 * sin(g.y * 0.043 - 0.045 * t) + 0.060 * t) + 0.20 * sin(g.y * 0.117 - g.x * 0.052 - 0.083 * t);
+  vec3 hue = mix(vec3(0.26, 0.38, 0.78), vec3(0.12, 0.62, 0.62), wave);
+  float up = max(n.y, 0.0); float side = 1.0 - abs(n.y); float north = max(-n.z, 0.0);
+  float square_ = smoothstep(29.5, 27.0, abs(g.x)) * smoothstep(31.0, 33.0, g.y) * smoothstep(82.5, 80.5, g.y);
+  float street_ = smoothstep(9.5, 7.5, abs(g.x)) * smoothstep(80.5, 82.5, g.y) * smoothstep(152.0, 149.0, g.y);
+  vec3 sum = hue * (up * (0.75 + 0.50 * wave) + side * (0.24 + 0.60 * north)) + vec3(0.22, 0.21, 0.42) * (0.45 * up + 0.62 * side + 0.25);
+  return sum * mix(0.16, 1.0, smoothstep(0.04, 0.60, open_)) * (1.0 - 0.72 * square_ - 0.45 * street_) * (floor(vVl.z + 0.5) == ${FINISH.slate}.0 ? 0.35 : 1.0);      ${'' /* slate has a sheen of its own */}
+}`;
+
 const LAMPS = `
 ${'' /* The fountain's light is over its pool, and the basin's wall keeps it in: down the outside of the wall none of it, and out over the paving less the */}
 ${'' /* lower the spot; what the lit water of the spouts gives there is what is left. */}
@@ -288,6 +306,7 @@ const need = (source, find, put) => {
 export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o } = {}) {
   const [cut, soft, wet] = [sort === 'cards', sort === 'soft', sort === 'floor' || sort === 'stone'];      // wet: some of it mirrors
   const day = mode === 'day';
+  uniforms = day ? uniforms : { ...uniforms, vlSkyClock: skyClock };
   const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : sort === 'floor' ? { ...uniforms, vlFoot: { value: footing({ THREE }, mode).texture }, vlFootS: { value: footing({ THREE }, mode, STREET).texture } } : uniforms;
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || cut || soft ? THREE.DoubleSide : THREE.FrontSide });
   m.name = o.parts ? 'village-figure' : cut ? 'village-cut' : soft ? 'village-soft' : 'village';
@@ -346,7 +365,7 @@ float vlTrodden(vec2 p) { if (p.y > ${STREET.z.toFixed(1)} + 0.2) return ${FOOT_
 #if VL_LAMPS > 0
 uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}]; uniform vec4 vlGrid;
 #endif
-` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + SHADE + LAMPS + (day ? '' : WAY) + (wet ? MIRROR : ''));
+` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + SHADE + LAMPS + (day ? '' : NORTHERN + WAY) + (wet ? MIRROR : ''));
     f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + surfaceOf(sort)) + BODY_AO);
     f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
     if (wet) f = need(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vlMetal.r > 0.0) metalnessFactor = 0.55;');      // what the sun and the lamps find on bronze is in its own colour
@@ -457,6 +476,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     #endif
   }
   vlDusk = mix(vec3(0.5), mix(vec3(0.24, 0.27, 0.36), vec3(0.46, 0.50, 0.60), vlHighUp), vlWall);
+  irradiance += 2.9 * vlNorthern(vlN, vlOpen);
   #if defined(VL_OF_STONE)
   vec2 vlRing = vVlPos.xz - VL_WELL.xz; float vlFar = length(vlRing);
   if (vlFar < 6.4 && vVlPos.y < 5.0) {                                ${'' /* the fountain's lit water on its own stone: under the bowls, along the rim, and where the spouts fall on the steps */}

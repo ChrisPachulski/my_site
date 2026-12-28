@@ -84,9 +84,9 @@ export const TOWN = {
   'stone-paving': ['#898683', '#4a4a5e', 'slab', 0, 0],
   'stone-paving-inset': ['#6b665e', '#3a3a4e', 'slab', 0, 0],
   'stone-basalt': ['#77736d', '#34344a', 'basalt', 0, 0],
-  'stone-earth': ['#b39c74', '#2b2b3c', 'earth', 0, 0],
-  'stone-grass': ['#8a9a5c', '#1f2c36', 'earth', 0, 0],
-  'stone-hill': ['#a3b57c', '#20283a', 'earth', 0, 0],
+  'stone-earth': ['#b39c74', '#454452', 'earth', 0, 0],
+  'stone-grass': ['#8a9a5c', '#31454a', 'earth', 0, 0],
+  'stone-hill': ['#a3b57c', '#2a3546', 'earth', 0, 0],
   'stone-ashlar': ['#bcb09a', '#56546c', 'ashlar', 0, 0],
   'stone-drum': ['#e0d6c1', '#5e5b73', 'drum', 0, 0],
   'stone-room': ['#a88a62', '#7a6250', 'room', 0, 0],
@@ -204,5 +204,5 @@ export const TOWN = {
   // Along the wall (world-models/town/polish/west/).
   'stone-hay': ['#c2a868', '#8c7a5c', 'hay', 0, 0],
   'stone-sand': ['#c6a368', '#625968', 'grit', 0, 0],
-  'stone-soil': ['#59442f', '#2a2630', 'grit', 0, 0],
+  'stone-soil': ['#59442f', '#3d3743', 'grit', 0, 0],
 };

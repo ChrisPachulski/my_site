@@ -99,7 +99,7 @@ vec3 auSheet(vec3 d, vec2 to, float off, vec2 ends, float own, float t) {
     float foot = smoothstep(-0.015, 0.060, u * tall);
     float live = (0.30 + 0.90 * smoothstep(0.25, 0.80, auNoise(along * 0.62 - 0.015 * t + 3.0))) * smoothstep(ends.x, ends.x + 1.6, at.x) * smoothstep(ends.y, ends.y - 1.6, at.x);
     float body = exp(-1.35 * u * u - 0.55 * u) * mix(0.16, 1.55, ray * ray * 1.7);
-    float hem = exp(-10.0 * u) * (0.10 + 1.70 * ray * ray);
+    float hem = exp(-(7.0 + 9.0 * auNoise(along * 5.0 + 60.0)) * u) * (0.06 + 1.80 * ray * ray);
     vec3 hue = mix(auTeal, auPale, smoothstep(0.02, 0.34, u)); hue = mix(hue, auViolet, smoothstep(0.22, 0.75, u)); hue = mix(hue, auRose, smoothstep(0.60, 1.35, u + 0.5 * (broad - 0.5)));
     sum += (hue * body + (auTeal * 0.80 + 0.45 * ray * ray) * hem) * (foot * live * haze * min(thick / W, 2.6));
   }
@@ -202,9 +202,9 @@ function stars(count, radius, seed) {
     pos.set([v.x * radius, v.y * radius, v.z * radius], i * 3);
     const bright = Math.min(1, 0.055 / (rand() + 0.012) ** 0.72 / 1.32);      // as they are counted: some two and a half times as many for each step fainter
     const t = tints[Math.floor(rand() * tints.length)];
-    const k = 0.16 + 1.9 * bright;
+    const k = 0.20 + 2.4 * bright;
     col.set([t.r * k, t.g * k, t.b * k], i * 3);
-    size[i] = 1.5 + 5.0 * bright;
+    size[i] = 1.7 + 6.0 * bright;
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
