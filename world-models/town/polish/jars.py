@@ -12,7 +12,8 @@ from polish import square
 from polish.square import BED, creased, lay, made, size, skins, soft
 
 # (not stone-tile: export_site.py takes what is laid in it for a roof's, and leaves out all but its upper side)
-CLAY, TILE, BUFF, OCHRE, ROSE, PALE = 'stone-clay', 'stone-skin-deep', 'stone-tufa', 'stone-plaster-ochre', 'stone-plaster-rose', 'stone-cloth-cream'
+CLAY, TILE, BUFF, OCHRE, ROSE, PALE = 'stone-clay', 'stone-clay-red', 'stone-clay-buff', 'stone-clay-ochre', 'stone-clay-rose', 'stone-clay-pale'
+SEEDS = {TILE: 'stone-skin-deep', BUFF: 'stone-tufa', OCHRE: 'stone-plaster-ochre', ROSE: 'stone-plaster-rose', PALE: 'stone-cloth-cream'}      # what a jar says was drawn by its paint's first name: it goes on saying it
 
 # the wall from the foot up to under the lip; a handle's path; how wide and thick it is and whether it is two rods; the lip and its height
 JARS = {
@@ -214,7 +215,7 @@ def set_jar(m, kind, x, z, clay=CLAY, k=1.0, yaw=0.0, lean=(0.0, 0.0), y=0.0, st
     if text:
         h = {'dressel20': 0.40, 'gaul': 0.36}.get(kind, 0.47)
         w = wall(kind, h + 0.02) * 0.92
-        said = tkit.h(('said', kind, clay, round(x, 2), round(z, 2)), len(SAID))
+        said = tkit.h(('said', kind, SEEDS.get(clay, clay), round(x, 2), round(z, 2)), len(SAID))
         slope = math.degrees(math.atan2(wall(kind, h) - wall(kind, h + 0.05), 0.05))
         lay(m, text, made(('strokes', said), strokes, said), M @ shift(0, h, wall(kind, h) + 0.0030) @ rot('x', -slope) @ size(w))
     if sling:                                                         # two rounds of rope and four falls between them, tied over the neck
