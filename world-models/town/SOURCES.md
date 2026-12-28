@@ -203,6 +203,30 @@ SHA-256 of the raw files, as they were downloaded:
 | KAS335, 3D model.stl | b46d6cea6ea8c993d4c731f56c10c25a21f0ecd1dd0f62a7c656323363e93bd3 |
 | DP-24001_005.jpg | 3eee109aee07b59d03fe9d16f5e06ada2024a5635cbf8d4da52157e5ec67f78a |
 
+## The assay room
+
+Both read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/thetis-forge/color.webp` | "Thetis at Hephaestos' forge waiting to receive Achilles' new weapons", fresco from Pompeii (IX I, 7, triclinium e), first century AD, "cm 159 x 113"; Naples National Archaeological Museum, Inv. 9529. Photographed by Marie-Lan Nguyen, who put it on Commons as the user Jastrow. A smith's work is held up before the one it is for, which is what this room does with a cup. On the south wall over the ledger, 1.04 by 1.33 m | https://commons.wikimedia.org/wiki/File:Achilles_weapons_MNA_Naples.jpg | "This file has been identified as being free of known restrictions under copyright law, including all related and neighboring rights." Of the work: "This work is in the public domain in its country of origin and other countries and areas where the copyright term is the author's life plus 100 years or fewer" | Some eight pixels taken off each side, so that the fresco's own dark border stays; made 1280 px wide, WebP. The room's shader breaks its edge, sets it in mortar, and by day makes it a little warmer |
+| `.../sets/marcus-aurelius/relief.webp`, `world-models/town/interiors/scans/marcus-aurelius.npz` | "Portræt af Marcus Aurelius (kejser 161-180 e.Kr.)" (portrait of Marcus Aurelius, emperor AD 161-180): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS979. On the pillar at the ledger's right | https://commons.wikimedia.org/w/index.php?curid=146320810 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.66 m foot and all (the file has no unit and the page no size; a little over life is this room's choice), 1,977,992 triangles cut to 8,479, thickest on the face and where hair and beard are cut deep, and the scan's own surface laid out round its axis as a picture. The file's address and SHA-256 are in `scans/marcus-aurelius.json` |
+
+What does not match up, or was chosen here:
+
+- The page gives the fresco as 159 by 113 cm, 0.71 as wide as high. The photograph is 0.78 as wide as high, border and all, so one of the two is not of the same piece of wall. It is shown as the photograph has it, a little under the size given.
+- The page dates it "between circa 1 and circa 54 AD"; its first upload there said "third quarter of the 1st century CE". The label in the room gives no date.
+- The file on Commons is not as the photographer left it: another user put in a version with "better colors" on 19 Dec 2021. That version is the one used.
+- The portrait is a scan of a plaster cast, not of a marble, and the room shows it as marble. The page does not say which marble the cast was taken from.
+- A painting nearer still to this room is known: Cupids as goldsmiths, with their scales and their furnace, in the House of the Vettii. It was not used. The sharp photographs of it on Commons were taken over from another website, by photographers who are not said to have released them, and the one its photographer did release as CC0 is a small and blurred slide.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| Achilles weapons MNA Naples.jpg | 93ac2de38b3f2c10a45da159e3bf002ffd904bb60d7ba9b9cbf8726a5e534eab |
+| KAS979, 3D model.stl | 17c5d2ee27079dcefddfac74f0ef2e00bc71dc4b526bdc0c6fa9c8825e1a9e31 |
+
 ## Before taking another set
 
 Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.
