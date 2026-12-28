@@ -35,22 +35,22 @@ const n4 = (v) => v.toFixed(4);
 const OLD = {
   laid: `  if (uPhotos > 0.5 && kind == ${KIND.watchwall} && p.y > 0.70 && p.y < 2.272) {
     vec3 was_ = col; float off_ = smoothstep(0.885, 0.935, rough); float hand_ = 0.0035 * (noise(s * 13.0) - 0.5);      // off_: where the wall has lost its plaster, it has lost what is painted here too
-    float lost_ = clamp(past(fbm(s * 3.4 + 77.0) + 0.060 * (noise(s * 17.0) - 0.5) + 0.030 * (noise(s * 47.0) - 0.5), 0.640) + 0.5, 0.0, 1.0); float thin_ = smoothstep(0.42, 0.80, fbm(s * 6.0 + 3.0) + 0.4 * (ga.r + gb.g));      // paint that has come off in flakes, and paint worn thin
+    float flake_ = fbm(s * 3.4 + 77.0) + 0.060 * (noise(s * 17.0) - 0.5) + 0.030 * (noise(s * 47.0) - 0.5); float lost_ = clamp(past(flake_, 0.640) + 0.5, 0.0, 1.0); float thin_ = smoothstep(0.42, 0.80, fbm(s * 6.0 + 3.0) + 0.4 * (ga.r + gb.g));      // paint that has come off in flakes, and paint worn thin
     if (an.x > 0.6 && p.x < LO.x + 0.05 && p.z < 151.02) {              // the harbour: cut from another wall long ago and let into this one, with a painted border round it
       vec2 big = vec2(${n4(PORT.w)}, ${n4(PORT.h)}); vec2 w = vec2(${n4(PORT.z + PORT.w / 2)} - p.z, p.y - ${n4(PORT.y)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y);
       float chip_ = 0.030 * smoothstep(0.60, 0.74, fbm(s * 9.0 + 51.0)); float e = out_ + 0.008 * (fbm(s * 7.0) - 0.45) + 0.004 * (noise(s * 53.0) - 0.5) - chip_; float jw = 0.003 + 0.009 * noise(s * 9.0 + 2.0) + 1.5 * chip_;
-      if (p.y < ${n4(PORT.y)} && abs(p.z - ${n4(PORT.z)}) < 0.42) lost_ = off_ = 0.0;      // not through what is written there
+      if (p.y < ${n4(PORT.y)} && abs(p.z - ${n4(PORT.z)}) + 0.060 * (noise(s * 13.0) - 0.5) + 0.030 * (noise(s * 41.0) - 0.5) < 0.42) lost_ = off_ = 0.0;      // not through what is written there
       vec3 t = FOOT0 * (0.80 + 0.42 * fbm(s * 5.0 + 11.0)); t = mix(t, FOOT2, 0.9 * smoothstep(0.0032 + px, 0.0016, abs(out_ + 0.069 + hand_))); t = mix(t, was_, 0.22 * thin_);
       float on_ = smoothstep(px, -px, abs(out_ + 0.036 + hand_) - 0.044) * (1.0 - max(lost_, off_)); t = mix(was_, t, on_);
       float lime_ = smoothstep(-jw - px, -jw, e); t = mix(t, vPaint.rgb * vec3(0.50, 0.47, 0.43) * (0.70 + 0.60 * noise(s * 70.0)) * (0.8 + 0.4 * grime), lime_);
       vec3 old_ = texture2D(uPainting, w / big).rgb; old_ = OLDTONE_ * (0.86 + 0.28 * grime) * (1.0 + 0.55 * ga.g + 0.38 * gb.b); float kept_ = smoothstep(-px * 0.5, px * 0.5, e);
       col = mix(t, old_, kept_); col *= 1.0 - 0.16 * smoothstep(0.007, 0.0, abs(e));
       h = mix(h, 0.0105 + 0.0022 * noise(s * 60.0), lime_); h = mix(h, 0.0014 * dot(old_, vec3(0.33)) + 0.0022 * ga.g + 0.0016 * gb.b + 0.010, kept_); rough = mix(rough, 0.94, max(lime_, kept_)); deep = mix(deep, 1.0, max(lime_, kept_));
-    } else if (an.z > 0.6 && p.z > HI.z - 0.05 && abs(p.x - ${n4(BUST.x)}) < 0.55) {      // behind him a dark ground, arched, for the marble to stand out from
+    } else if (an.z > 0.6 && p.z > HI.z - 0.05 && abs(p.x - ${n4(BUST.x)}) < 0.55) {      // behind him a dark ground, arched, for the marble to stand out from; fewer flakes gone toward his head
       vec2 c = vec2(p.x - ${n4(BUST.x)}, p.y - 1.74); float d = max((c.y < 0.0 ? abs(c.x) : length(c)) - 0.410, ${n4(BUST.foot - 0.06)} - p.y) + hand_;
       vec3 t = EMERALD_ * ARCH_ * (0.62 + 0.85 * fbm(s * 4.0 + 9.0)) * (1.0 + 0.5 * ga.g + 0.3 * gb.b); t = mix(t, FOOT2, 0.85 * smoothstep(0.0036 + px, 0.0022, abs(d + 0.026)));
       t = mix(t, FOOT0 * (0.80 + 0.40 * fbm(s * 6.0)), smoothstep(-px, px, d)); t = mix(t, FOOT2, 0.85 * smoothstep(0.0030 + px, 0.0018, abs(d - 0.004))); t = mix(t, was_, 0.09 * thin_);
-      float on_ = smoothstep(px, -px, d - 0.036) * (1.0 - max(lost_ * step(-0.075, d), off_)); col = mix(col, t, on_); rough = mix(rough, 0.84, on_);
+      float on_ = smoothstep(px, -px, d - 0.036) * (1.0 - max(clamp(past(flake_ - 0.13 * smoothstep(-0.02, -0.11, d), 0.640) + 0.5, 0.0, 1.0), off_)); col = mix(col, t, on_); rough = mix(rough, 0.84, on_);
     }
   }
   // Fine marble for him and for what he stands on.
