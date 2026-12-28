@@ -259,6 +259,22 @@ def pane():
     return geo(prism(pts, -0.10, 0.004, 'z'))
 
 
+# -- the slits: the room's own narrow lights, seven metres of glass between the bays (civic.py rotunda())
+
+def slit():
+    """What makes a window of a slit: a second, deeper frame round its first, a stone bar where each storey ends, a hood on two brackets, a sill."""
+    out = [tkit.loft([[(s * (0.30 + o), y, z) for o, z in ((0.0, -0.05), (0.0, 0.14), (0.03, 0.17), (0.10, 0.17), (0.13, 0.13), (0.13, -0.05))] for y in (1.22, 8.52)]) for s in (-1, 1)]
+    out += [block(-0.19, 0.19, y - 0.07, y + 0.07, -0.02, 0.10, bevel=0.012) for y in (3.30, 5.36, 7.20)]
+    out += [prism([(-0.05, 8.50), (0.16, 8.50), (0.20, 8.56), (0.27, 8.60), (0.27, 8.68), (-0.05, 8.72)], -0.52, 0.52, 'x'), prism([(-0.05, 1.06), (0.16, 1.06), (0.22, 1.12), (0.22, 1.20), (0.18, 1.24), (-0.05, 1.25)], -0.54, 0.54, 'x')]
+    return geo(join(*out))
+
+
+def cames():
+    """The bronze that holds its glass: one bar up the middle and one across every half metre, a stud where they cross."""
+    ys = [y for y in np.arange(1.55, 8.4, 0.46) if min(abs(y - q) for q in (3.30, 5.36, 7.20)) > 0.12]
+    return geo(join(block(-0.011, 0.011, 1.25, 8.55, 0.012, 0.040, bevel=0), *[block(-0.18, 0.18, y - 0.010, y + 0.010, 0.012, 0.034, bevel=0) for y in ys]))
+
+
 # -- under and over the cornices
 
 def bracket():
@@ -274,7 +290,7 @@ def drum():
     m = tkit.Model('drum-dress')
     aedicules(m, [(a, k % 2 == 0, 'bay' if k % 2 else 'bust') for k, a in enumerate(BAYS)])
     flat = made('west-pilaster', pilaster)
-    lay(m, STONE, flat, [on(a + s * d) for a in BAYS for s in (-1, 1) for d in (8.4, 18.6)] + [on(a) for a in (53.6, 306.4)])
+    lay(m, FACE, flat, [on(a + s * d) for a in BAYS for s in (-1, 1) for d in (8.4, 18.6)] + [on(a) for a in (53.6, 306.4)])
     for k, a in enumerate(BAYS):
         for j, s in enumerate((-1, 1)):
             panel(m, a + s * 13.5, 2 * k + j + k % 2)
@@ -283,6 +299,9 @@ def drum():
     lay(m, STONE, made('west-window', window), [on(a) for a in ARCHES])
     lay(m, 'stone-bronze', made('west-lattice', lattice), [on(a) for a in ARCHES])
     lay(m, 'lit-window', made('west-pane', pane), [on(a) for a in ARCHES])
+    lay(m, FACE, made('west-slit', slit), [on(a) for a in SLITS])
+    lay(m, 'stone-bronze', made('west-cames', cames), [on(a) for a in SLITS])
+    lay(m, 'lit-window', made('west-slit-pane', lambda: geo(block(-0.18, 0.18, 1.25, 8.55, -0.02, 0.016, bevel=0))), [on(a) for a in SLITS], 'day')      # by day sky in the glass; after hours the room's own violet behind it
     dentils = made('west-dentils', lambda: whole(tkit.merge([tooth(-0.068, 0.068, 0.15, 0.15).xf(shift(0, 0, -R) @ rot('y', 0.98 * (k - 2.5)) @ shift(0, 0, R)) for k in range(6)])))
     lay(m, FACE, dentils, [on(a, y, 0.13) for y in (4.74, 8.94) for a in np.arange(FIRST + 2.9, LAST - 2, 5.88)])
     m.add(FACE, geo(ring([(-0.05, 4.58), (0.13, 4.58), (0.13, 4.755), (-0.05, 4.755)])))
@@ -292,6 +311,7 @@ def drum():
     climb(m, None, 2.0, 7.6, 'east', 78, 0.30, bloom='stone-petal-violet', night='lit-magenta', low=-0.2, flat=on(76.0))
     climb(m, None, 2.2, 8.4, 'west', 82, 0.30, bloom='stone-petal-white', night='lit-cyan', low=-0.2, flat=on(293.0))
     foot(m)
+    rooted(m)
     patch(m)
     wings(m)
     lay(m, 'stone-marble', made('west-wreath', lambda: thin(geo(laurel()), 420)), [on(a, 10.98, 0.0) @ size(4.4, 4.4, 3.0) for a in np.arange(67.5, 300, 22.5)])
@@ -324,6 +344,16 @@ def acanthus():
         for q in ((a, a + 1, b + 1, b), (a + 1, a + 2, b + 2, b + 1)):
             L += [*q, *q[::-1]]
     return tkit.Geo(np.array(V, dtype=np.float64), np.array(L), np.full(len(L) // 4, 4))
+
+
+def rooted(m):
+    """What the birds have sown along the cornices: grass out of a joint, in a few places and no more."""
+    r = tkit.rng('drum-ledge')
+    grass = []
+    for a, y, n in ((62, 5.02, 5), (118, 9.22, 7), (163, 5.02, 4), (219, 9.22, 6), (254, 12.70, 5), (283, 9.22, 7), (301, 5.02, 4)):
+        for _ in range(n):
+            grass.append(on(a + 2.2 * (r.random() - 0.5), y - 0.02, 0.14 + 0.20 * r.random()) @ rot('y', 360 * r.random()) @ size(0.46, 0.24 + 0.34 * r.random(), 0.46))
+    m.add('stone-blade-grass', scatter(flora.card(1.0), grass))
 
 
 def patch(m):
