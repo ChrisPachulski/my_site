@@ -12,7 +12,7 @@
 // What there is four or eight of came in its file once (flock()).
 //
 // Between the porter's desk and the rack of names stands a man no name is given for, a museum's scan (bellhall.py nobody()), and let into the wall over the desk is a piece of a Roman
-// one, on which somebody stands in a painted doorway (OLD). Where both are from is in world-models/town/SOURCES.md.
+// one, three red panels as like each other as the four doors are, from a villa dug up at Boscoreale (OLD). Where both are from is in world-models/town/SOURCES.md.
 import { shaft, steam, sparks } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND, PAINTS } from './paints.js';
@@ -54,15 +54,19 @@ const SCORE = TABLE + 'const float BEAT[' + N * 6 + '] = float[' + N * 6 + '](' 
   + 'float env(int v, float t) { float e = 0.0; for (int i = 0; i < 6; i++) { float d = t - BEAT[v * 6 + i]; if (d > 0.0) e = max(e, exp(-d / HOW[v].x)); } return e; }\n';
 
 // As bellhall.py has him: how tall with his foot, which way he looks, where he stands and how high. And the old piece: the wall's bay it is in, its foot, and how large it hangs against EDGE,
-// which is the line it broke along, traced from the museum's photograph, in metres from its lower left with 1.2 for its height.
+// which is the line it broke along, traced from the museum's photograph, in metres from its lower left with 1.474 for its height.
 const BUST = { high: 0.58, gaze: (126 * Math.PI) / 180, foot: 1.12 };
 const ARCH = -7.765;                                                  // the middle of the arch behind him, as wide as the rack of names leaves it
-const PIECE = { bay: -6.82, y: 1.44, size: 0.95, wide: 1.150, high: 1.200 };
+const PIECE = { bay: -6.82, y: 1.46, size: 0.95, wide: 0.858, high: 1.474 };
 const EDGE = [
-  [0, 1.149], [0.008, 1.089], [0.061, 1.001], [0.081, 0.932], [0.088, 0.828], [0.05, 0.754], [0.073, 0.704], [0.127, 0.514], [0.149, 0.402], [0.149, 0.288], [0.119, 0.201], [0.119, 0.148],
-  [0.11, 0.118], [0.176, 0.092], [0.34, 0.068], [0.372, 0.054], [0.407, 0], [0.472, 0.014], [0.541, 0.009], [0.66, 0.039], [0.683, 0.054], [0.74, 0.062], [0.808, 0.057], [0.85, 0.038],
-  [0.899, 0.034], [0.939, 0.118], [0.923, 0.192], [0.923, 0.238], [0.95, 0.48], [1.04, 0.736], [1.074, 0.785], [1.15, 0.85], [1.14, 0.933], [1.142, 1.016], [1.037, 1.039], [0.891, 1.088],
-  [0.809, 1.142], [0.758, 1.19], [0.562, 1.195], [0.371, 1.177], [0.334, 1.194], [0.31, 1.188], [0.275, 1.2], [0.214, 1.184], [0.129, 1.191], [0.084, 1.166], [0.038, 1.165],
+  [0.005, 1.361], [0.004, 1.32], [0.005, 1.271], [0.002, 1.234], [0.006, 1.201], [0.012, 1.149], [0.015, 1.077], [0.015, 0.871], [0.019, 0.664], [0.021, 0.499], [0.024, 0.334], [0.024, 0.194],
+  [0.015, 0.157], [0.009, 0.128], [0.015, 0.104], [0.024, 0.083], [0.031, 0.058], [0.024, 0.038], [0.016, 0.023], [0.027, 0.008], [0.051, 0.009], [0.097, 0.012], [0.15, 0.023], [0.171, 0.009],
+  [0.195, 0.004], [0.216, 0.005], [0.237, 0.019], [0.249, 0.005], [0.286, 0.01], [0.315, 0.019], [0.369, 0.021], [0.429, 0.025], [0.486, 0.025], [0.503, 0.013], [0.54, 0.009], [0.573, 0.016],
+  [0.591, 0.027], [0.606, 0.038], [0.635, 0.044], [0.659, 0.052], [0.684, 0.053], [0.692, 0.04], [0.734, 0.038], [0.742, 0.021], [0.767, 0.017], [0.775, 0.005], [0.791, 0], [0.806, 0.01],
+  [0.835, 0.027], [0.838, 0.066], [0.855, 0.087], [0.858, 0.211], [0.858, 1.141], [0.854, 1.168], [0.84, 1.18], [0.83, 1.213], [0.825, 1.244], [0.808, 1.253], [0.794, 1.245], [0.771, 1.245],
+  [0.761, 1.262], [0.757, 1.3], [0.75, 1.337], [0.752, 1.374], [0.744, 1.407], [0.748, 1.44], [0.754, 1.474], [0.691, 1.472], [0.689, 1.443], [0.666, 1.44], [0.653, 1.465], [0.618, 1.466],
+  [0.589, 1.469], [0.551, 1.468], [0.546, 1.464], [0.484, 1.462], [0.476, 1.467], [0.377, 1.467], [0.371, 1.46], [0.367, 1.453], [0.34, 1.452], [0.338, 1.46], [0.327, 1.469], [0.294, 1.469],
+  [0.276, 1.462], [0.261, 1.468], [0.224, 1.469], [0.216, 1.466], [0.162, 1.466], [0.142, 1.462], [0.068, 1.462], [0.06, 1.455], [0.027, 1.448], [0.02, 1.422], [0.016, 1.394],
 ];
 const HEAD = TABLE + `
 vec3 rung(vec3 q, vec3 n_) {                                           // what the four bells throw on a spot, each in the colour it rings in: uCards how strongly, uHot which, eleven to the place; yellow says as much as violet with less
@@ -73,7 +77,7 @@ vec3 rung(vec3 q, vec3 n_) {                                           // what t
 float line_(float d, float w, float px_) { return smoothstep(w + px_, w - 0.3 * px_, abs(d)); }
 const vec2 EDGE_[${EDGE.length}] = vec2[${EDGE.length}](${EDGE.map((q) => 'vec2(' + q.map(fl).join(', ') + ')').join(', ')});
 float broken(vec2 q) {                                                 // how far inside the old piece's edge a spot is, metres of EDGE; well inside it nobody asks how far
-  if (q.x > 0.20 && q.x < 0.86 && q.y > 0.16 && q.y < 1.02) return 0.08;
+  if (q.x > 0.12 && q.x < 0.66 && q.y > 0.15 && q.y < 1.34) return 0.08;
   float d_ = 9.0; float in_ = -1.0; vec2 b = EDGE_[${EDGE.length - 1}];
   for (int i = 0; i < ${EDGE.length}; i++) { vec2 a = EDGE_[i]; vec2 e = b - a; vec2 w = q - a; vec2 r = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0); d_ = min(d_, dot(r, r)); if ((a.y > q.y) != (b.y > q.y) && q.x < e.x * w.y / e.y + a.x) in_ = -in_; b = a; }
   return in_ * sqrt(d_);
@@ -161,14 +165,14 @@ const OLD = {
       vec3 t = mix(col, mix(plain_, plain_ * FIELD, 0.55 * smoothstep(0.50, 0.44, max(abs(bay_), abs(p.y - 1.985) - 0.435))), step(abs(bay_), 0.530) * step(1.03, p.y));
       vec2 w = vec2(${fl(PIECE.wide * PIECE.size / 2)} - bay_, p.y - ${fl(PIECE.y)}) / ${fl(PIECE.size)};
       if (min(w.x, w.y) > -0.09 && w.x < ${fl(PIECE.wide + 0.09)} && w.y < ${fl(PIECE.high + 0.09)}) {
-        float e = broken(w) - 0.0045 + 0.0060 * (noise(s * 46.0) - 0.5) + 0.0030 * (noise(s * 120.0) - 0.5);
-        float jw = 0.017 + 0.040 * smoothstep(0.34, 0.72, fbm(s * 3.3 + 7.0)) + 0.016 * fbm(s * 19.0); float sand_ = fbm(s * 90.0); float lime_ = smoothstep(-jw - 0.014, -jw + 0.004, e + 0.014 * (sand_ - 0.5)); float near_ = smoothstep(-jw - 0.055, -jw, e);
-        t *= 1.0 - 0.22 * near_ * (1.0 - lime_);                      // damp has drawn out of the new plaster into the wall round it
-        vec3 set_ = mix(LIME_, plain_, 0.30) * (0.74 + 0.20 * fbm(s * 9.0) + 0.52 * (sand_ - 0.5) + 0.40 * (noise(s * 310.0) - 0.5) * (1.0 - smoothstep(0.0010, 0.0035, px))) * (0.86 + 0.28 * grime); t = mix(t, set_, 0.94 * lime_);
-        if (e < 0.0 && e > -0.040) t *= 1.0 - 0.52 * smoothstep(-0.003, 0.007, broken(w + vec2(-0.003, 0.010)));      // it stands a finger's breadth proud, and throws a shade under itself
+        float e = broken(w) - 0.0045 + 0.0060 * (noise(s * 46.0) - 0.5) + 0.0030 * (noise(s * 120.0) - 0.5) - 0.017 * smoothstep(0.52, 0.80, noise(s * 8.5 + 31.0));      // here and there the lime laps over its edge
+        float jw = 0.013 + 0.044 * smoothstep(0.34, 0.70, fbm(s * 3.3 + 7.0)) + 0.012 * fbm(s * 19.0); float sand_ = fbm(s * 90.0); float lime_ = smoothstep(-jw - 0.004, -jw + 0.003, e + 0.010 * (sand_ - 0.5)); float near_ = smoothstep(-jw - 0.055, -jw, e);
+        t *= 1.0 - 0.10 * near_ * (1.0 - lime_);                      // damp has drawn out of the new plaster into the wall round it
+        float trowel_ = noise(vec2(s.x * 5.0 + s.y * 9.0, s.y * 46.0 - s.x * 24.0)); vec3 set_ = mix(LIME_, plain_, 0.14) * (0.74 + 0.20 * fbm(s * 9.0) + 0.22 * (trowel_ - 0.5) + 0.30 * (sand_ - 0.5) + 0.40 * (noise(s * 310.0) - 0.5) * (1.0 - smoothstep(0.0010, 0.0035, px))) * (0.86 + 0.28 * grime); t = mix(t, set_, 0.94 * lime_);
+        if (e < 0.0 && e > -0.040) t *= 1.0 - 0.26 * smoothstep(-0.003, 0.007, broken(w + vec2(-0.003, 0.010)));      // it stands a finger's breadth proud, and throws a shade under itself
         vec3 old_ = texture2D(uPainting, w / vec2(${fl(PIECE.wide)}, ${fl(PIECE.high)})).rgb; float kept_ = smoothstep(-px * 0.5, px * 0.5, e);
-        old_ = OLDTONE_ * (0.93 + 0.14 * grime) * (1.0 + 0.18 * ga.g + 0.12 * gb.b); old_ = mix(old_, LIME_ * (0.75 + 0.70 * noise(s * 90.0)), 0.85 * smoothstep(0.0085, 0.0030, e - 0.005 * noise(s * 60.0)));      // where it broke, its plaster's own section
-        col = mix(t, old_, kept_); col *= 1.0 - 0.45 * smoothstep(0.0035, 0.0, abs(e + 0.002));
+        old_ = OLDTONE_ * (0.93 + 0.14 * grime) * (1.0 + 0.18 * ga.g + 0.12 * gb.b); old_ = mix(old_, LIME_ * (0.75 + 0.70 * noise(s * 90.0)), 0.62 * smoothstep(0.0070, 0.0020, e - 0.006 * noise(s * 60.0)));      // where it broke, its plaster's own section
+        col = mix(t, old_, kept_); col *= 1.0 - 0.24 * smoothstep(0.0035, 0.0, abs(e + 0.002));
         h = mix(h, 0.0030 * lime_ * sand_, lime_); h = mix(h, 0.0012 * dot(old_, vec3(0.33)) + 0.0014 * ga.g + 0.006, kept_); rough = mix(rough, 0.94, max(lime_, kept_)); coat *= 1.0 - max(lime_, kept_);
       } else col = t;
       give = (col + 0.022) * rung(p, n0) * 1.7;
@@ -201,11 +205,11 @@ const OLD = {
 `,
   turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
 };
-const photos = photographed({ lay: [], pictures: { uPainting: { file: 'woman-doorway/color.webp', srgb: true }, uBust: { file: 'unnamed-man/relief.webp', round: true } }, ...OLD });
+const photos = photographed({ lay: [], pictures: { uPainting: { file: 'red-panels/color.webp', srgb: true }, uBust: { file: 'unnamed-man/relief.webp', round: true } }, ...OLD });
 const painted = (day) => ({ head: HEAD, kinds: KINDS, inks: INK[day ? 'day' : 'night'], words: {
   NIGHTLY: String(!day), DULL: day ? '0.10' : '0.04', GLOWS: day ? '0.05' : '0.12',
   // The old piece's plaster and what it is set in, the arch behind the bust, and the bust's marble, each as the hall's lamps want it.
-  OLDTONE_: day ? '(pow(old_, vec3(1.18)) * vec3(1.28, 1.34, 1.42))' : '(pow(old_, vec3(1.14)) * vec3(0.82, 0.94, 1.24))', LIME_: day ? 'vec3(0.46, 0.41, 0.32)' : 'vec3(0.150, 0.160, 0.220)', DOOR_: day ? 'vec3(0.040, 0.082, 0.112)' : 'vec3(0.012, 0.036, 0.135)', STONED_: day ? 'vec3(0.90, 0.90, 0.88)' : 'vec3(1.24, 1.36, 1.20)',
+  OLDTONE_: day ? '(mix(vec3(dot(old_, vec3(0.30, 0.59, 0.11))), old_, 0.80) * vec3(1.08, 1.07, 1.08))' : '(mix(vec3(dot(old_, vec3(0.30, 0.59, 0.11))), old_, 0.78) * vec3(0.58, 0.72, 1.06))', LIME_: day ? 'vec3(0.60, 0.57, 0.50)' : 'vec3(0.235, 0.255, 0.335)', DOOR_: day ? 'vec3(0.040, 0.082, 0.112)' : 'vec3(0.012, 0.036, 0.135)', STONED_: day ? 'vec3(0.90, 0.90, 0.88)' : 'vec3(1.24, 1.36, 1.20)',
 } });
 
 // As smithy.js has them. The three: the skylight; the lamps; the door.
@@ -400,7 +404,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   ['I', 'II', 'III', 'IV'].forEach((n, k) => post(spots['key' + k], 0.10, 0.034, middle(n, 0.95, '#f0d9a4', STRONG), 2200));
   // As a museum's label has it: cut into the pillar and painted, and written on the wall under the old piece.
   post(spots.nameless, 0.24, 0.150, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = day ? '#7c1c14' : '#5a1626'; [['PORTRAIT', 0.27, 0.27, STRONG], ['OF A MAN', 0.27, 0.58, STRONG], ['no name is given', 0.20, 0.90, SLANT]].forEach(([text, px, y, o]) => { fit(g, text, H * px, W * 0.98, o); g.fillText(text, W / 2, H * y); }); }, 1700);
-  post(spots.piece, 0.46, 0.074, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = day ? '#5b1a12' : '#e6bd80'; fit(g, 'A WOMAN HOLDING A DISH', H * 0.42, W * 0.98, STRONG); g.fillText('A WOMAN HOLDING A DISH', W / 2, H * 0.38); fit(g, 'from a wall in Italy, A.D. 1–79', H * 0.40, W * 0.98, SLANT); g.fillText('from a wall in Italy, A.D. 1–79', W / 2, H * 0.88); }, 1700);
+  post(spots.piece, 0.46, 0.074, (g, W, H) => { g.textAlign = 'left'; g.fillStyle = day ? '#5b1a12' : '#e6bd80'; [['A PAINTED WALL', 0.42, 0.48, STRONG], ['from a villa at Boscoreale, 50 to 40 BC', 0.40, 0.96, SLANT]].forEach(([text, px, y, o]) => { fit(g, text, H * px, W * 0.94, o); g.fillText(text, W * 0.055, H * y); }); }, 1700);
   post(spots.cuthead, 1.48, 0.150, middle('Cut where it is quiet', 0.74, '#ffe9ba', STRONG), 900);
   post(spots.rule, 1.70, 0.060, (g, W, H) => {
     g.fillStyle = INKED;
