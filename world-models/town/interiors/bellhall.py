@@ -21,6 +21,7 @@ import tkit                                                   # noqa: E402
 from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, place, prism, rot, run_moulding, shift, tube, turn      # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
+from interiors.scan import cast                               # noqa: E402
 from interiors.shapes import lamp, ring, sheet, strip      # noqa: E402
 from interiors.things import turned                           # noqa: E402
 
@@ -43,6 +44,8 @@ ASH, NUT, BRASS = 'bellhallash', 'bellhallchestnut', 'bellhallbrass'
 ROPE = (0.515, 2.665, 0.135)                                   # the eye a rope comes down through: right of its door's middle, how high, how far out
 AXIS, OUT = 2.965, 0.38                                        # the line a bell turns about: how high, and how far out from the wall of the doors
 LIT_GLASS = 49.6 / 56                                          # bellhall.js code(): amber, and burning
+MAN = (-7.715, 1.12, 128.53, 126)                              # the man on the pillar: where, how high he stands, and which way he looks, at whoever comes in (bellhall.js BUST)
+PIECE = (-6.62, 1.375)                                         # what is written under the old painting: its middle
 room = Room('bellhall', MODE)
 
 
@@ -389,6 +392,32 @@ def bell():
     put(BRASS, [facing(lathe([(0.012, 0), (0.0125, 0.003), (0.0055, 0.006), (0.0050, 0.012), (0.0105, 0.019), (0.0100, 0.025), (0, 0.028)], 16)).xf(shift(hw - 0.026, (h0 + h1) / 2, 0.012))])
 
 
+def nobody():
+    """Between the desk and the rack of names, a man nobody has a name for: a museum's scan of a cast (scan.py, ../SOURCES.md), on a pillar of the doors' own stone."""
+    x, top, z, gaze = MAN
+    M = at(x, 0, z, 180)
+    square = lambda rows: loft([[(sx * w, y, sz * w) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, w in rows])      # noqa: E731
+    room.add('pavon', tkit.bev(square([(0.0, 0.165), (0.085, 0.165)]), 0.005), M, dice=0.17, tone=0.3)
+    room.add('pavon', square([(0.085, 0.157), (0.098, 0.158), (0.110, 0.151), (0.122, 0.141), (0.136, 0.137)]), M, tone=0.3)
+    room.add('pavon', square([(0.132, 0.131), (top - 0.112, 0.131)]), M, dice=0.17, tone=0.3)
+    room.add('pavon', square([(top - 0.116, 0.137), (top - 0.106, 0.139), (top - 0.092, 0.144), (top - 0.078, 0.155), (top - 0.066, 0.162), (top - 0.050, 0.163)]), M, tone=0.3)
+    room.add('pavon', tkit.bev(square([(top - 0.050, 0.170), (top, 0.170)]), 0.005), M, dice=0.085, tone=0.3)
+    G = at(x, top, z, gaze)
+    room.pivot('bust', (x, top, z))
+    # The scan's own foot is a fifth of its triangles: a turned one stands in its place, on the same line.
+    skin = cast('unnamed-man')
+    T = skin.L.reshape(-1, 3)
+    high = skin.V[T][:, :, 1]
+    up = np.all(high > 0.1085, axis=1) & np.any(high > 0.1140, axis=1)
+    room.add('statuary', type(skin)(skin.V, T[up], skin.N.reshape(-1, 3, 3)[up].reshape(-1, 3), skin.K.reshape(-1, 3)[up].ravel(), skin.ramp, skin.finish), G, to='bust')
+    foot = [(0.117, 0.0), (0.117, 0.0205), (0.106, 0.0245), (0.074, 0.052), (0.069, 0.065), (0.080, 0.083), (0.095, 0.0885), (0.0965, 0.105), (0.091, 0.1112), (0.0, 0.1112)]
+    room.add('statuary', lathe(foot, 24), G @ shift(-0.0122, 0, -0.0243), to='bust', tone=0.62)
+    room.close = ['bust']
+    room.spot('nameless', frame(M, 0, top - 0.330, 0.1325))
+    # The lantern's light, as if there were more of it, on one side of his face.
+    room.area(LAMP, (-8.10, 2.70, 127.50), (x, top + 0.40, z), 0.16, 0.16, 1.5 if DAY else 1.1, spread=28)
+
+
 def names():
     """A name's plate, made once; and the rack where those hang that nobody has."""
     M = at(-8.92, 0, Z1, 180)
@@ -583,17 +612,19 @@ def porter():
         vane.append([(p[0] - w, p[1] + 0.35 * w, p[2] + 0.0030), (p[0], p[1], p[2] + 0.0042), (p[0] + 0.72 * w, p[1] + 0.5 * w, p[2] + 0.0030), (p[0], p[1], p[2] - 0.0030)])
     room.add('bellhallenamel', loft(vane), I, soft=True)
     P = M @ A @ place(0.50, 0.004, -0.13, -24)
-    room.add(BRASS, [*[geo(ring(0.0235, 0.0020, 26, 6)).xf(shift(s * 0.032, 0.003, 0)) for s in (-1, 1)], tube([(-0.0085, 0.003, -0.004), (0, 0.010, -0.008), (0.0085, 0.003, -0.004)], 0.0018, 6), *[tube([(s * 0.0555, 0.003, 0), (s * 0.057, 0.006, -0.040), (s * 0.050, 0.002, -0.095)], 0.0016, 6) for s in (-1, 1)]], P)
-    # Four keys on four hooks.
-    K = shift(0, 1.86, 0)
+    room.add(BRASS, [*[geo(ring(0.0235, 0.0020, 20, 4)).xf(shift(s * 0.032, 0.003, 0)) for s in (-1, 1)], tube([(-0.0085, 0.003, -0.004), (0, 0.010, -0.008), (0.0085, 0.003, -0.004)], 0.0018, 6), *[tube([(s * 0.0555, 0.003, 0), (s * 0.057, 0.006, -0.040), (s * 0.050, 0.002, -0.095)], 0.0016, 6) for s in (-1, 1)]], P)
+    # Four keys on four hooks, east of the desk: over it is a piece of an old wall (bellhall.js OLD).
+    beside = -1.12
+    K = shift(beside, 1.86, 0)
     put(NUT, block(-0.41, 0.41, -0.075, 0.075, 0.0, 0.024, bevel=0.008), K, grain='x', dice=0.2, tone=0.3)
     for k in range(4):
         x = -0.30 + 0.20 * k
         put(BRASS, [tube([(x, 0.012, 0.022), (x, 0.004, 0.045), (x, 0.018, 0.056)], 0.0048, 7), facing(lathe([(0.013, 0), (0.0135, 0.003), (0, 0.006)], 14)).xf(shift(x, 0.012, 0.023))], K)
         key = shift(x, -0.030, 0.044) @ rot('z', 3 * math.sin(3 * k))
-        put('ironworn', [geo(turn(ring(0.026, 0.0055, 18, 6), 'x', 90)), geo(cylinder(0.0055, 0.120, (0, -0.090, 0), 10)), geo(ring(0.0072, 0.0030, 10, 4)).xf(shift(0, -0.036, 0)), block(0.0, 0.032, -0.147, -0.134, -0.0035, 0.0035, bevel=0.0012), block(0.0, 0.026, -0.124, -0.112, -0.0035, 0.0035, bevel=0.0012), block(0.024, 0.032, -0.147, -0.128, -0.0035, 0.0035, bevel=0.0012)], K @ key, lit_at=(0, 0, -0.03))
+        put('ironworn', [geo(turn(ring(0.026, 0.0055, 16, 5), 'x', 90)), geo(cylinder(0.0055, 0.120, (0, -0.090, 0), 7)), geo(ring(0.0072, 0.0030, 10, 4)).xf(shift(0, -0.036, 0)), block(0.0, 0.032, -0.147, -0.134, -0.0035, 0.0035, bevel=0.0012), block(0.0, 0.026, -0.124, -0.112, -0.0035, 0.0035, bevel=0.0012), block(0.024, 0.032, -0.147, -0.128, -0.0035, 0.0035, bevel=0.0012)], K @ key, lit_at=(0, 0, -0.03))
     for k in range(4):
-        room.spot('key%d' % k, frame(M, -0.30 + 0.20 * k, 1.910, 0.0252))
+        room.spot('key%d' % k, frame(M, beside - 0.30 + 0.20 * k, 1.910, 0.0252))
+    room.spot('piece', frame(at(PIECE[0], 0, Z1, 180), 0, PIECE[1], 0.004))
     if not DAY:
         owl(M @ shift(0.36, T + 0.126, 0.060) @ rot('y', -16))
 
@@ -708,7 +739,7 @@ def lantern():
     room.point(LAMP, spot(M, 0, -0.06, 0), 90 if DAY else 175, 0.12)
 
 
-for make in (fabric, rise, before, door, bell, names, hooks, cutter, porter, pegs, lantern):
+for make in (fabric, rise, before, door, bell, names, hooks, cutter, porter, nobody, pegs, lantern):
     make()
 room.spot('flames', LIT)
 for p in room.pieces:                                               # a piece's place on its paint is kept in sixteen bits, which come round every 64: one that lies across that is speckled from end to end

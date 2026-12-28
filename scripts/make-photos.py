@@ -33,8 +33,9 @@ PAINTINGS = {
     'grotto': ('met-room-m/DP-24001_004.jpg', (2708, 556, 3888, 2770), 1000, 82),
     'town-gate': ('met/247017-cubiculum-wall-b.jpg', (1388, 264, 2268, 1594), 880, 76),
     'thetis-forge': ('assay/thetis-forge-naples-9529.jpg', (10, 6, 2376, 3034), 1280, 58),
+    'woman-doorway': ('getty-83.AG.222.4.2-woman-in-doorway.jpg', (228, 369, 3213, 3483), 1280, 64),
 }
-RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60, 'antinous-dionysus': 60, 'togate-man': 60, 'julius-caesar': 78, 'miltiades': 60, 'helmeted-man': 74, 'marcus-aurelius': 62}
+RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60, 'antinous-dionysus': 60, 'togate-man': 60, 'julius-caesar': 78, 'miltiades': 60, 'helmeted-man': 74, 'marcus-aurelius': 62, 'unnamed-man': 62}
 ONLY = frozenset(sys.argv[1:])
 
 
