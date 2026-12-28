@@ -12,8 +12,66 @@ import { shaft, sparks, steam } from './air.js';
 import { many, paper, wicks } from './many.js';
 import { KIND } from './paints.js';
 import { pictures } from './pictures.js';
+import { photographed } from './sets.js';
 
 const MID = 110.275;
+// Two things here are real and old (world-models/town/SOURCES.md). Between the trial and the ladder, before a painted arch, a museum's scan of Chrysippos, his surface laid out round
+// the axis of his head as the domus's portrait has hers (tenement.py logician(), scan.py SCANS). Across from him a papyrus from a tomb at Thebes, on its two rods: a heart in one pan
+// of the scales, in the other what it is held against. BUST: his pillar's middle and the arch's, how tall, his seat's share of that, the way he looks.
+// SCROLL: the board's middle, how far it is turned to the door, the sheet's foot and size (tenement.py ROLL).
+const BUST = { x: 8.62, arch: 8.685, high: 0.560, seat: 0.165, gaze: (-27 * Math.PI) / 180 };
+const SCROLL = { x: 8.615, z: 112.256, turned: (13 * Math.PI) / 180, y: 1.344, w: 0.77, h: 0.551 };
+const f4 = (v) => v.toFixed(4);
+const REAL = {
+  laid: `  const vec2 along_ = vec2(${f4(-Math.cos(SCROLL.turned))}, ${f4(Math.sin(SCROLL.turned))}); vec3 wx_ = dFdx(vP); vec3 wy_ = dFdy(vP); wx_.x = dot(wx_.xz, along_); wy_.x = dot(wy_.xz, along_);
+  vec2 off_ = p.xz - vec2(${f4(SCROLL.x)}, ${f4(SCROLL.z)}); float right_ = dot(off_, along_); float out_ = dot(off_, vec2(-along_.y, along_.x));      // on the papyrus's board: to the visitor's right of its middle, and off it
+  if (kind == ${KIND.tenementwall} && an.z > 0.6 && abs(p.x - ${f4(BUST.x)}) < 0.62 && p.y > 0.95) {
+    float hand_ = 0.0035 * (noise(s * 9.0) - 0.5); float worn_ = smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g)); float ground_ = 1.0;
+    if (p.z < LO.z + 0.05) {                                              // behind him an arch of old red, for the marble to stand out from
+      vec2 c = vec2(p.x - ${f4(BUST.arch)}, p.y - 1.72); float d = (c.y < 0.0 ? abs(c.x) : length(c)) - 0.398 + hand_; ground_ = d - px;
+      vec3 red_ = (NIGHTLY ? vec3(0.052, 0.012, 0.016) : vec3(0.120, 0.020, 0.014)) * (0.62 + 0.76 * fbm(s * 4.0 + 9.0)) * (1.0 + 0.8 * ga.g + 0.5 * gb.b); red_ = mix(red_, vPaint.rgb * 0.45, 0.16 * smoothstep(0.60, 0.95, fbm(s * 6.5 + 41.0) + 0.4 * (ga.r + gb.g)));
+      float gold_ = max(smoothstep(0.0052 + px, 0.0036, abs(d + 0.004)), 0.8 * smoothstep(0.0030 + px, 0.0018, abs(d + 0.030)));
+      col = mix(col, red_, smoothstep(px, -px, d)); col = mix(col, INK2 * (NIGHTLY ? 0.50 : 0.80) * (0.85 + 0.3 * grime), 0.85 * gold_ * (1.0 - 0.55 * worn_)); rough = mix(rough, 0.74, step(d, 0.0));
+    }
+    if (p.y < 3.06 && abs(p.x - 8.66) < (p.z < LO.z + 0.05 ? 0.435 : 0.545) && length(p.xy - vec2(8.66, 2.60)) > 0.285 && ground_ > 0.0) {      // the panel's ruled lines are left out round the arch, and where the board hangs across them
+      col = vPaint.rgb * (0.80 + 0.28 * grime + 0.10 * fbm(s * vec2(1.0, 6.0) + 3.0)); col = mix(col, col * FIELD, 0.55); col *= 1.0 - 0.20 * smoothstep(0.48, 0.80, fbm(vec2(s.x * 5.0, s.y * 0.6) + 21.0)) * smoothstep(1.0, 2.6, p.y);
+    }
+  }
+  if (kind == ${KIND.plain} && out_ > 0.005 && out_ < 0.12 && abs(right_) < ${f4(SCROLL.w / 2 + 0.05)} && p.y > ${f4(SCROLL.y - 0.006)} && p.y < ${f4(SCROLL.y + SCROLL.h + 0.006)} && vPaint.a > 0.88) {
+    vec2 big = vec2(${f4(SCROLL.w)}, ${f4(SCROLL.h)}); vec2 w = vec2(right_ + 0.5 * big.x, p.y - ${f4(SCROLL.y)}); bool open_ = tone_ > 0.35;      // or else the outside of what is rolled up
+    float edge_ = min(w.y, big.y - w.y) - 0.0045 * noise(vec2(right_ * 26.0, step(w.y, 0.3) * 7.0)) - 0.0022 * noise(vec2(right_ * 120.0, step(w.y, 0.3) * 3.0)); if (edge_ < 0.0) discard;      // its two long edges have frayed
+    float reed_ = noise(vec2(right_ * 9.0, p.y * 420.0)) * 0.5 + 0.5 * noise(vec2(right_ * 380.0, p.y * 6.0)); vec3 leaf_ = (NIGHTLY ? vec3(0.42, 0.27, 0.125) : vec3(0.44, 0.275, 0.128)) * (0.78 + 0.34 * reed_) * (0.86 + 0.28 * fbm(p.xy * 9.0));
+    vec3 old_ = open_ ? mix(leaf_, textureGrad(uPainting, w / big, wx_.xy / big, wy_.xy / big).rgb, uPhotos) : mix(leaf_, textureGrad(uPainting, vec2(0.12 + 1.15 * w.y, 0.945 + 0.55 * (right_ - (right_ > 0.0 ? 0.5 : -0.5) * big.x)), vec2(1.15 * wx_.y, 0.55 * wx_.x), vec2(1.15 * wy_.y, 0.55 * wy_.x)).rgb, uPhotos); old_ = NIGHTLY ? pow(old_, vec3(1.45)) * vec3(0.82, 0.92, 1.16) : pow(old_, vec3(1.10)) * vec3(1.30, 1.30, 1.27);
+    col = old_ * mix(0.80, 1.0, smoothstep(0.0, 0.012, edge_)); give = vec3(0.0); rough = 0.94; coat = 0.0; h = 0.0;
+  }
+  if (kind == ${KIND.stone} && p.z < LO.z + 0.36 && abs(p.x - ${f4(BUST.x)}) < 0.20) {      // his pillar: a finer marble than the sill's, rubbed smooth
+    vec3 q = vP * 9.0; float vein_ = smoothstep(0.055, 0.0, abs(fbm(q.xy * 0.45 + q.z * 0.4 + 3.0) - 0.47)); vec3 own_ = vPaint.rgb * (0.74 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.66, 0.65, 0.68), 0.60 * vein_);
+    col = mix(own_, own_ * 1.2, edge * 0.6); h *= 0.06; rough = 0.46; coat = 0.25;
+  }
+  bool bust_ = kind == ${KIND.carved} && vPaint.a > 0.45; vec3 cast_ = n0; float true_ = 0.0;
+  if (bust_) {                                                          // as assay.js has it
+    vec2 g_ = vec2(${Math.sin(BUST.gaze).toFixed(6)}, ${Math.cos(BUST.gaze).toFixed(6)}); vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); float up_ = vO.y / ${f4(BUST.high)}; vec3 o3 = vec3(vO.x * g_.y - vO.z * g_.x, vO.y, vO.x * g_.x + vO.z * g_.y);
+    float r2_ = max(dot(o3.xz, o3.xz), 1e-5); float turn_ = atan(o3.x, o3.z); vec2 at_ = vec2(fract(0.5 + turn_ / 6.2831853), up_); ox = vec3(ox.x * g_.y - ox.z * g_.x, ox.y, ox.x * g_.x + ox.z * g_.y); oy = vec3(oy.x * g_.y - oy.z * g_.x, oy.y, oy.x * g_.x + oy.z * g_.y);
+    vec2 gx = vec2((o3.z * ox.x - o3.x * ox.z) / r2_ / 6.2831853, ox.y / ${f4(BUST.high)}); vec2 gy = vec2((o3.z * oy.x - o3.x * oy.z) / r2_ / 6.2831853, oy.y / ${f4(BUST.high)});
+    vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));
+    vec3 k_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); cast_ = vec3(k_.x * g_.y + k_.z * g_.x, k_.y, k_.z * g_.y - k_.x * g_.x);
+    float side_ = smoothstep(0.050, 0.068, abs(o3.x)); float cloak_ = smoothstep(0.50, 0.44, up_) + smoothstep(0.02, -0.02, o3.z) * smoothstep(0.70, 0.66, up_); float loose_ = clamp(max(side_, max(smoothstep(0.02, 0.0, o3.z), smoothstep(0.640, 0.615, up_))), 0.0, 1.0);      // his hair, beard and cloak, where the few triangles are farther from the scan than on his face
+    float near_ = abs(m_.z * 0.16 - min(sqrt(r2_), 0.16)); float bare_ = smoothstep(${f4(BUST.seat + 0.002)}, ${f4(BUST.seat + 0.012)}, up_);
+    true_ = smoothstep(0.10, 0.50, dot(cast_, n0)) * (1.0 - smoothstep(0.0040 + 0.0050 * loose_, 0.0090 + 0.0100 * loose_, near_)) * bare_ * uPhotos;
+    vec3 fine_ = normalize(mix(n0, cast_, true_)); vec2 form_ = smoothstep(vec2(0.24), vec2(0.88), 0.5 + 0.5 * vec2(dot(vec3(abs(n0.x), n0.y, abs(n0.z)), vec3(0.355, 0.865, 0.355)), dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)))); col *= mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.y) / mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.x);      // as sets.js has it
+    // Hollow or ridge, from how the way it leans changes: what the chisel left between the locks, finer than the triangles are.
+    float st_ = 0.0030; float bend_ = textureGrad(uBust, at_ + vec2(st_, 0.0), gx, gy).r - textureGrad(uBust, at_ - vec2(st_, 0.0), gx, gy).r + textureGrad(uBust, at_ + vec2(0.0, st_), gx, gy).g - textureGrad(uBust, at_ - vec2(0.0, st_), gx, gy).g;
+    float cut_ = clamp(bend_ * 1.5, -0.62, 0.30) * bare_ * (1.0 - smoothstep(0.010, 0.022, near_)) * mix(0.75, 1.0, loose_) * smoothstep(0.93, 0.86, up_) * mix(1.0, 0.25, clamp(cloak_, 0.0, 1.0)); vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 11.0) - 0.47));
+    float tone2_ = mix(tone_, max(tone_, 0.50), clamp(cloak_, 0.0, 1.0));
+    vec3 own_ = mix(vec3(0.40, 0.35, 0.31), vec3(1.02), smoothstep(0.10, 0.62, mix(0.60, tone2_, 0.45 + 0.55 * loose_))) * (1.0 + cut_) * (0.80 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.78, 0.76, 0.77), 0.40 * vein_);
+    own_ *= 1.0 + 0.10 * (fbm(vO.xy * 34.0 + vO.zz * 21.0) - 0.5) + 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(vO.xy * 420.0 + vO.zz * 310.0) - 0.5); own_ *= mix(vec3(0.86, 0.72, 0.58), vec3(1.0), max(clamp(cloak_, 0.0, 1.0), smoothstep(-0.30, 0.02, cut_) * smoothstep(0.15, 0.50, mix(0.60, tone2_, loose_))));      // its grain, and what has stayed brown in the hollows
+    if (!NIGHTLY) { own_ *= vec3(0.735, 0.730, 0.710); L3.z *= 0.55; }
+    col *= mix(vec3(1.0), own_, 0.95 * uPhotos); rough = mix(rough, NIGHTLY ? 0.56 : 0.46, 0.9 * uPhotos); if (NIGHTLY) { col *= mix(vec3(1.0), vec3(1.02, 1.10, 0.92), uPhotos); coat = mix(coat, 0.08, uPhotos); }
+  }
+`,
+  turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
+};
+const photos = photographed({ lay: [], pictures: { uPainting: { file: 'nauny-weighing/color.webp', srgb: true }, uBust: { file: 'chrysippos/relief.webp', round: true } }, ...REAL });
 
 // Its own surfaces, set among look.js's (as pictures.js has them), and before those of pictures.js: no card is played here, so a card's face is a written sheet and
 // its back a spray of fir. Those two paints keep a place of their own on the piece (pack.py FINE), which a sheet's lines and a spray's needles need.
@@ -111,12 +169,12 @@ function painted(day) {
 // As smithy.js has them. The three: the window on the light court; the lamps; the door.
 export const LOOK = {
   day: {
-    tint: [['#fff0d2', 1], ['#ffc684', 1], ['#d6e2f0', 1]], gain: [2.5, 2.3, 1.9], leaf: 1.1, deeper: 0.40, pictures: painted(true), hearth: false,
+    tint: [['#fff0d2', 1], ['#ffc684', 1], ['#d6e2f0', 1]], gain: [2.5, 2.3, 1.9], leaf: 1.1, deeper: 0.40, pictures: painted(true), photos, hearth: false,
     sources: [{ at: [12.2, 2.0, MID], size: 0.9, tint: ['#fff0d2', 1] }, { at: [7.75, 2.46, MID], size: 0.3, tint: ['#ffc684', 1] }, { at: [4.9, 1.6, MID], size: 1.1, tint: ['#d6e2f0', 1] }, { at: [7.3, 2.40, 108.5], size: 0.12, tint: ['#ffc070', 1], strength: 0.12 }, { at: [7.25, 2.40, 112.05], size: 0.12, tint: ['#ffc070', 1], strength: 0.12 }],
     ambient: ['#b7ab92', 0.13], fire: [12.3, 1.9, MID, 0], outside: ['#c9dcea', 1.0], louvre: [7.75, 2.4, MID, 1.5], lid: 3.6, trodden: [7.4, MID], dado: ['#1f3d2d', 1], band: ['#c4963f', 1], tub: [8.75, MID], extra: ['#ffd9a0'], shown: 1,
   },
   night: {
-    tint: [['#7f92f4', 1], ['#ffb667', 1], ['#7f8cf0', 1]], gain: [1.9, 2.9, 1.6], leaf: 0.8, deeper: 0.40, pictures: painted(false), hearth: false,
+    tint: [['#7f92f4', 1], ['#ffb667', 1], ['#7f8cf0', 1]], gain: [1.9, 2.9, 1.6], leaf: 0.8, deeper: 0.40, pictures: painted(false), photos, hearth: false,
     sources: [{ at: [12.2, 2.2, MID], size: 0.8, tint: ['#7f92f4', 1] }, { at: [7.75, 2.40, MID], size: 0.28, tint: ['#ffb667', 1] }, { at: [4.9, 1.6, MID], size: 1.0, tint: ['#7f8cf0', 1] }, { at: [7.3, 2.40, 108.5], size: 0.12, tint: ['#ffb060', 1], strength: 0.12 }, { at: [7.25, 2.40, 112.05], size: 0.12, tint: ['#ffb060', 1], strength: 0.12 }],
     ambient: ['#566a86', 0.095], fire: [12.3, 1.9, MID, 0], outside: ['#1d2358', 0.8], louvre: [7.75, 2.4, MID, 1.8], lid: 3.6, trodden: [7.4, MID], dado: ['#2a1a16', 1], band: ['#c08a3e', 1], tub: [8.75, MID], extra: ['#ffc070'], shown: 1,
   },
@@ -436,6 +494,12 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     g.fillStyle = RED; face(g, H * 0.055, SLANT); g.fillText('The model is the engine.', W / 2, H * 0.76); g.fillStyle = '#6a5038'; face(g, H * 0.048); g.fillText('238 in, 2,189 out', W / 2, H * 0.88);
   }, 1100);
   ['Copied', 'Checked'].forEach((word, k) => post(spots['case' + k], 0.62, 0.068, (g, W, H) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = PALE; face(g, H * 0.80, STRONG); g.fillText(word, W / 2, H * 0.55); }, 900));
+
+  // ---- what is real and old: as a museum's label has them ----
+
+  post(spots.name, 0.236, 0.130, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = day ? '#8a2418' : '#5e1a1c'; fit(g, 'CHRYSIPPOS', H * 0.40, W * 0.98, STRONG); g.fillText('CHRYSIPPOS', W / 2, H * 0.34); g.fillStyle = day ? '#4a3a2c' : '#2e2230'; face(g, H * 0.185, SLANT); g.fillText('Greek philosopher', W / 2, H * 0.64); g.fillText('about 280–207 BC', W / 2, H * 0.88); }, 1800);
+  post(spots.weighhead, 0.86, 0.070, (g, W, H) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffeec2'; face(g, H * 0.78, STRONG); g.fillText('The weighing of the heart', W / 2, H * 0.54); }, 1100);
+  post(spots.weighfoot, 0.80, 0.042, (g, W, H) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = PALE; face(g, H * 0.76, SLANT); g.fillText('Papyrus of Nauny, chantress of Amun, about 1050 BC', W / 2, H * 0.52); }, 1500);
 
   posted();
 

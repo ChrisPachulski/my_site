@@ -92,7 +92,7 @@ const STANDS = {
     beads: from([31.35, 58.2], [33.0, 58.7], 2.2),
     lever: from([31.0, 59.2], [32.4, 59.6], 1.3),
     slip: from([30.05, 59.95], [30.0, 61.8], 1.15),
-    slate: from([31.2, 60.3], [31.5, 61.9], 1.7),
+    slate: from([32.4, 56.15], [34.3, 55.9], 1.8),
     scales: from([30.35, 57.0], [30.2, 55.4], 1.35),
     ledgers: from([32.1, 56.5], [33.6, 55.1], 1.4),
     south: from([29.2, 57.3], [32.4, 61.6], 1.3),
@@ -101,6 +101,13 @@ const STANDS = {
     'from-door-side': from([28.0, 61.0], [33.0, 57.0], 1.8),
     up: from([30.2, 58.4], [33.2, 58.4], 6.0),
     floor: from([28.2, 57.2], [30.2, 58.8], 0.1),
+    'portrait-door': from([28.0, 57.9], [31.6, 61.4], 1.7),
+    portrait: from([31.35, 60.45], [31.95, 61.7], 1.62),
+    'portrait-near': from([31.42, 61.0], [31.92, 61.7], 1.62),
+    'portrait-side': from([31.05, 61.25], [31.95, 61.68], 1.66),
+    'painting-door': from([28.4, 58.6], [31.9, 55.0], 1.7),
+    painting: from([31.8, 56.7], [31.86, 54.9], 1.9),
+    'painting-near': from([31.95, 55.75], [31.84, 54.9], 1.92),
   },
   library: {
     piazza: from([-12.6, 65.6], [-16, 82], 2.6),
@@ -513,6 +520,116 @@ Object.assign(STANDS.tavern, {
   'painting-door': from([-28.4, 46.3], [-34.6, 44.2], 1.6),
   boards: from([-32.6, 45.0], [-33.8, 43.15], 1.5),
   crates: from([-28.9, 48.4], [-28.4, 50.75], 1.4),
+});
+// The customs desk's portrait in the corner beyond the slit and its old painting to the right of the pegs.
+Object.assign(STANDS.customs, {
+  portrait: from([-7.02, 153.62], [-7.56, 154.40], 1.50),
+  'portrait-side': from([-6.75, 154.12], [-7.56, 154.40], 1.55),
+  'portrait-face': from([-7.22, 153.88], [-7.56, 154.40], 1.60),
+  'portrait-door': from([-3.7, 151.2], [-7.7, 154.4], 1.5),
+  'portrait-name': from([-7.45, 153.35], [-7.56, 154.40], 1.10),
+  painting: from([-6.75, 150.75], [-8.4, 150.22], 1.55),
+  'painting-near': from([-7.55, 150.35], [-8.4, 150.22], 1.60),
+  'painting-door': from([-3.7, 151.2], [-8.4, 150.4], 1.5),
+});
+Object.assign(STANDS.watch, {
+  portrait: from([7.35, 153.90], [8.25, 153.98], 1.60),
+  'portrait-side': from([7.62, 153.50], [8.25, 153.98], 1.62),
+  'portrait-face': from([7.72, 153.88], [8.25, 153.96], 1.62),
+  'portrait-door': from([4.3, 151.5], [8.25, 153.9], 1.55),
+  painting: from([7.05, 150.35], [8.4, 150.05], 1.48),
+  'painting-near': from([7.75, 150.15], [8.4, 150.08], 1.62),
+  'painting-door': from([4.3, 151.2], [8.4, 150.1], 1.5),
+  jar: from([4.9, 151.2], [4.5, 149.7], 1.2),
+});
+// The gate house's watchman at the left of the fire, and the old painting of a gate beside the small one.
+Object.assign(STANDS.gatehouse, {
+  portrait: from([8.32, 140.72], [8.92, 139.87], 1.50),
+  'portrait-face': from([8.62, 140.38], [8.92, 139.87], 1.54),
+  'portrait-side': from([8.98, 140.98], [8.92, 139.87], 1.45),
+  'portrait-door': from([5.6, 141.6], [9.3, 139.9], 1.5),
+  painting: from([8.75, 140.95], [10.5, 140.54], 1.75),
+  'painting-near': from([9.25, 140.70], [10.5, 140.54], 1.65),
+  'painting-top': from([9.25, 140.70], [10.5, 140.54], 2.20),
+  'painting-door': from([5.6, 141.9], [10.5, 140.6], 1.7),
+});
+// The assay room's portrait and its old painting, on the wall of the ledger.
+Object.assign(STANDS.assay, {
+  portrait: from([-31.75, 73.15], [-32.225, 73.885], 1.58),
+  'portrait-front': from([-32.25, 72.75], [-32.225, 73.885], 1.50),
+  'portrait-side': from([-32.95, 73.35], [-32.225, 73.885], 1.58),
+  'portrait-face': from([-31.98, 73.36], [-32.225, 73.885], 1.60),
+  'portrait-door': from([-28.6, 72.9], [-32.225, 73.885], 1.5),
+  painting: from([-30.95, 72.45], [-30.95, 74.15], 2.02),
+  'painting-near': from([-30.85, 73.15], [-30.90, 74.15], 2.0),
+  'painting-door': from([-28.4, 72.55], [-30.95, 74.15], 1.7),
+  both: from([-32.35, 72.15], [-31.70, 74.1], 1.75),
+});
+// The bakery's portrait beside the oven, and the old painting over the sleeper.
+Object.assign(STANDS.bakery, {
+  portrait: from([31.45, 77.25], [32.28, 78.21], 1.60),
+  'portrait-front': from([32.15, 77.05], [32.28, 78.21], 1.55),
+  'portrait-side': from([31.05, 77.5], [32.28, 78.21], 1.62),
+  'portrait-face': from([31.70, 77.68], [32.28, 78.21], 1.62),
+  'portrait-door': from([28.6, 76.7], [32.4, 77.6], 1.55),
+  painting: from([33.05, 73.0], [34.9, 72.62], 1.68),
+  'painting-near': from([33.75, 73.05], [34.9, 72.75], 1.68),
+  'painting-door': from([28.9, 76.2], [34.9, 72.9], 1.6),
+  both: from([30.4, 75.6], [34.0, 76.6], 1.6),
+});
+// The smithy's portrait by the casting place and its old painting past the hearth.
+Object.assign(STANDS.smithy, {
+  portrait: from([32.35, 47.10], [32.95, 47.95], 1.62),
+  'portrait-front': from([32.72, 46.85], [32.95, 47.95], 1.58),
+  'portrait-side': from([32.10, 47.75], [32.95, 47.95], 1.60),
+  'portrait-face': from([32.55, 47.42], [32.95, 47.95], 1.70),
+  'portrait-name': from([32.95, 47.05], [32.95, 47.95], 1.05),
+  'portrait-door': from([28.6, 44.4], [32.95, 47.95], 1.55),
+  painting: from([34.75, 46.45], [36.4, 46.72], 1.95),
+  'painting-near': from([35.40, 46.50], [36.4, 46.72], 1.90),
+  'painting-door': from([28.6, 44.4], [36.4, 46.5], 1.6),
+  both: from([31.6, 45.0], [35.2, 48.2], 1.6),
+  drake: from([33.3, 43.0], [35.3, 41.2], 1.25),
+});
+// The copy house's logician between the trial and the ladder, and the papyrus across from him.
+Object.assign(STANDS.tenement, {
+  portrait: from([8.30, 109.32], [8.64, 108.42], 1.52),
+  'portrait-front': from([8.66, 109.42], [8.66, 108.3], 1.45),
+  'portrait-side': from([7.98, 108.92], [8.64, 108.40], 1.56),
+  'portrait-face': from([8.36, 108.98], [8.62, 108.42], 1.58),
+  'portrait-east': from([9.20, 109.12], [8.66, 108.40], 1.56),
+  'portrait-door': from([5.5, 110.1], [8.6, 108.4], 1.6),
+  painting: from([8.35, 111.10], [8.615, 112.25], 1.66),
+  'painting-near': from([8.46, 111.58], [8.615, 112.25], 1.63),
+  'painting-left': from([8.62, 111.78], [8.74, 112.23], 1.58),
+  'painting-side': from([7.70, 111.40], [8.62, 112.26], 1.62),
+  'painting-door': from([5.5, 110.5], [8.6, 112.3], 1.6),
+  back: from([10.6, 110.0], [11.3, 108.2], 1.7),
+});
+// The stair hall's man without a name, between the porter's desk and the rack of names, and the piece of an old wall over the desk.
+Object.assign(STANDS.bellhall, {
+  portrait: from([-6.95, 127.55], [-7.74, 128.46], 1.50),
+  'portrait-face': from([-7.28, 127.93], [-7.74, 128.46], 1.55),
+  'portrait-side': from([-7.86, 127.45], [-7.74, 128.46], 1.50),
+  'portrait-door': from([-4.75, 126.5], [-7.74, 128.46], 1.5),
+  'portrait-name': from([-7.70, 127.40], [-7.74, 128.46], 1.0),
+  painting: from([-6.85, 126.95], [-6.82, 128.72], 1.85),
+  'painting-near': from([-6.85, 127.75], [-6.82, 128.72], 1.95),
+  'painting-door': from([-4.75, 126.5], [-6.82, 128.72], 1.8),
+  both: from([-6.45, 126.2], [-7.20, 128.72], 1.65),
+  keys: from([-5.95, 127.1], [-5.58, 128.72], 1.75),
+});
+// The post's portrait in the corner by the counter, and its old painting between him and the desk.
+Object.assign(STANDS.post, {
+  portrait: from([-11.10, 144.35], [-11.90, 145.26], 1.50),
+  'portrait-face': from([-11.42, 144.72], [-11.90, 145.26], 1.56),
+  'portrait-side': from([-11.92, 144.42], [-11.86, 145.26], 1.55),
+  'portrait-door': from([-7.6, 142.9], [-11.90, 145.0], 1.5),
+  'portrait-name': from([-11.35, 144.70], [-11.90, 145.26], 0.95),
+  painting: from([-10.75, 144.25], [-12.18, 144.29], 1.95),
+  'painting-near': from([-11.35, 144.30], [-12.18, 144.29], 2.05),
+  'painting-door': from([-7.6, 143.3], [-12.18, 144.5], 1.7),
+  both: from([-10.35, 143.85], [-12.18, 144.75], 1.65),
 });
 mkdirSync(out, { recursive: true });
 const own = flag('at')?.split(',').map(Number);

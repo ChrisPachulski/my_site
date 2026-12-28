@@ -19,6 +19,7 @@ from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, place, pris
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
 from interiors import faces                                    # noqa: E402
+from interiors.scan import cast                               # noqa: E402
 from interiors.shapes import bowl, coiled, gear, head, jug, lamp, ring, sheet, strip      # noqa: E402
 
 MODE, FOLDER = sys.argv[sys.argv.index('--') + 1:][:2]
@@ -144,8 +145,8 @@ def engine():
     for s in (-1, 1):
         C = E @ shift(s * (HALF + 0.17), lo - 0.04, zb + 0.04)
         h = hi - lo + 0.09
-        room.add('verde', lathe([(0.052, 0.07), (0.055, 0.3), (0.053, 0.7), (0.046, h - 0.13)], 24), C, dice=0.4)
-        room.add('gilt', join(lathe([(0.075, 0), (0.078, 0.02), (0.066, 0.035), (0.070, 0.055), (0.052, 0.072)], 24), lathe([(0.046, h - 0.13), (0.056, h - 0.120), (0.047, h - 0.108), (0.052, h - 0.06), (0.080, h - 0.020), (0.080, h)], 24)), C)
+        room.add('verde', lathe([(0.052, 0.07), (0.055, 0.3), (0.053, 0.7), (0.046, h - 0.13)], 18), C, dice=0.4)
+        room.add('gilt', join(lathe([(0.075, 0), (0.078, 0.02), (0.066, 0.035), (0.070, 0.055), (0.052, 0.072)], 18), lathe([(0.046, h - 0.13), (0.056, h - 0.120), (0.047, h - 0.108), (0.052, h - 0.06), (0.080, h - 0.020), (0.080, h)], 18)), C)
     # The number wheels' window, a plate of bronze under the board; the wheels are the site's.
     y, z = 1.385, zb + 0.215
     room.add('gilt', [block(-0.56, 0.56, y - 0.105, y - 0.066, z - 0.03, z + 0.012, bevel=0.006), block(-0.56, 0.56, y + 0.066, y + 0.105, z - 0.03, z + 0.012, bevel=0.006), block(-0.56, -0.50, y - 0.066, y + 0.066, z - 0.03, z + 0.012, bevel=0.006), block(0.50, 0.56, y - 0.066, y + 0.066, z - 0.03, z + 0.012, bevel=0.006)], E)
@@ -172,7 +173,7 @@ def engine():
     room.add('bronze', geo(loft([[((0.445 + o) * math.cos(a), (0.445 + o) * math.sin(a), z) for o, z in ((0, -0.03), (0.0, 0.022), (0.012, 0.030), (0.036, 0.014), (0.036, -0.03))] for a in (TAU * k / 48 for k in range(48))], loop=True)), M)
     room.add('gilt', prism([(-0.020, 0.47), (0.020, 0.47), (0.0, 0.395)], 0.028, 0.040, 'z', 0.002), M)
     for s in (-1, 1):                                               # an urn on each shoulder
-        room.add('gilt', lathe([(0, 0), (0.045, 0), (0.047, 0.012), (0.020, 0.028), (0.016, 0.045), (0.055, 0.10), (0.064, 0.14), (0.040, 0.18), (0.022, 0.20), (0.030, 0.215), (0.012, 0.24), (0.006, 0.27), (0, 0.275)], 18), E @ shift(s * 1.20, y + 0.055, zb - 0.10))
+        room.add('gilt', lathe([(0, 0), (0.045, 0), (0.047, 0.012), (0.020, 0.028), (0.016, 0.045), (0.055, 0.10), (0.064, 0.14), (0.040, 0.18), (0.022, 0.20), (0.030, 0.215), (0.012, 0.24), (0.006, 0.27), (0, 0.275)], 14), E @ shift(s * 1.20, y + 0.055, zb - 0.10))
     # The lever, on a bronze plate over the right-hand post, its quadrant behind it with a stop at either end.
     px_, py_ = 1.29, 0.46
     room.add('bronze', plate_([(-0.13, -0.17), (0.13, -0.17), (0.13, 0.30), (0.17, 0.36), (0.17, 0.52), (0.10, 0.60), (-0.10, 0.60), (-0.17, 0.52), (-0.17, 0.36), (-0.13, 0.30)], 0.002, 0.020), E @ shift(px_, py_, d), tone=0.5)
@@ -272,8 +273,8 @@ def desk():
     # The mouth: a disc of marble in the wall, an old god's face by day, after hours the folk's; its mouth is a slot into the pipe.
     M = T @ shift(0, 1.52, 0.0)
     r = 0.44
-    room.add('statuary', geo(turn(lathe([(r - 0.096, 0.0), (r - 0.096, 0.034), (r - 0.085, 0.045), (r - 0.07, 0.07), (r - 0.02, 0.085), (r, 0.06), (r, 0.0)], 56), 'x', 90)), M, tone=0.5)
-    room.add('gilt', loft([[((r + o) * math.cos(a), (r + o) * math.sin(a), z) for o, z in ((0.0, 0.0), (0.0, 0.05), (0.022, 0.045), (0.034, 0.0))] for a in (TAU * k / 56 for k in range(56))], loop=True), M)
+    room.add('statuary', geo(turn(lathe([(r - 0.096, 0.0), (r - 0.096, 0.034), (r - 0.085, 0.045), (r - 0.07, 0.07), (r - 0.02, 0.085), (r, 0.06), (r, 0.0)], 46), 'x', 90)), M, tone=0.5)
+    room.add('gilt', loft([[((r + o) * math.cos(a), (r + o) * math.sin(a), z) for o, z in ((0.0, 0.0), (0.0, 0.05), (0.022, 0.045), (0.034, 0.0))] for a in (TAU * k / 46 for k in range(46))], loop=True), M)
     size = 2.30
     room.add('statuary', faces.river() if DAY else faces.maned('bear'), M @ shift(0, 0, 0.050) @ np.diag([size, size, size * 0.92, 1.0]), tone=0.5)
     # The slot under the chin, a bronze lip round it, and a tray for what comes back.
@@ -334,7 +335,7 @@ def ledgers():
                 if rolls:
                     r = 0.027 + 0.006 * q.random()
                     for a, b in ((0, 0), (0.5, 1)) if q.random() < 0.75 else ((0, 0),):
-                        end_ = lathe([(0, -0.006), (r * 0.30, -0.010), (r * 0.62, 0.001), (r, -0.003), (r, -0.12)], 9)
+                        end_ = lathe([(0, -0.006), (r * 0.30, -0.010), (r * 0.62, 0.001), (r, -0.003), (r, -0.12)], 8)
                         room.add('parch', geo(turn(end_, 'x', 90)), M @ shift(x + r + 2 * r * a, y + 0.018 + r + 1.74 * r * b, d - 0.03 - 0.05 * q.random()), tone=0.2 + 0.7 * q.random())
                     x += 2.05 * r
                 else:
@@ -394,8 +395,8 @@ def walls():
         room.add(('rubro', 'rope', 'cloth', 'rope')[int(4 * q.random())], tube([(x, y + 0.02, z), (x + 0.012 * (q.random() - 0.5), y - long * 0.5, z + 0.008), (x + 0.03 * (q.random() - 0.5), y - long, z + 0.004)], 0.0048, 5))
         for j in range(int(2 + 4 * q.random())):
             room.add('rope', ball(0.0105, (x + 0.004 * (q.random() - 0.5), y - 0.08 - (long - 0.10) * (j + q.random() * 0.6) / 5, z + 0.006), 0))
-    # South wall past the desk: a slate in a frame, which the site writes on; a rule and dividers.
-    M = at(31.72, 1.92, Z1, 180)
+    # East wall, beside the engine: a slate in a frame, which the site writes on.
+    M = at(X1, 1.92, SLATE, -90)
     room.add('soot', block(-0.44, 0.44, -0.32, 0.32, 0.012, 0.018, bevel=0), M, dice=0.3)
     for a, b, c, d_ in ((-0.49, 0.49, 0.32, 0.37), (-0.49, 0.49, -0.37, -0.32), (-0.49, -0.44, -0.32, 0.32), (0.44, 0.49, -0.32, 0.32)):
         room.add('oak', block(a, b, c, d_, 0.0, 0.035, bevel=0.007), M, grain='x' if b - a > 0.5 else 'y')
@@ -410,6 +411,37 @@ def walls():
     room.add('bronze', g, N @ shift(0, 0.22, 0.12) @ np.diag([1.0, 1.0, 1.0, 1.0]), tone=0.6)
     room.add('bronze', lathe([(0.075, 0), (0.080, 0.02), (0.050, 0.04), (0.045, 0.10), (0.085, 0.16), (0.060, 0.19), (0.042, 0.21), (0.040, 0.24)], 18), N @ shift(0, 0, 0.11), tone=0.6)
     oil(N @ shift(0.13, 0, 0.19) @ rot('y', -70), watts=0.35, size=0.7)
+
+
+SLATE = 55.90                                                  # its middle: the middle of a painted panel
+COUPLE = (31.86, 1.500)                                        # the old painting's middle on the north wall, and its foot: the site paints it (counting-house.js COUPLE)
+HEAD = (31.92, 1.29, 61.69, 214.0)                             # the portrait: its axis, how high its pillar is, and which way he looks, degrees: past the engine, to whoever comes in (counting-house.js BUST)
+# His foot was turned: turned again here to the circles that fit the scan best, about a middle that is a little off the axis of the head. Radius, height
+FOOT, MIDDLE, SEAT = [(0.1070, 0.0), (0.1100, 0.004), (0.1100, 0.015), (0.1072, 0.0205), (0.0850, 0.0250), (0.0755, 0.034), (0.0675, 0.052), (0.0637, 0.082), (0.0650, 0.104), (0.0690, 0.116), (0.0783, 0.121), (0.0915, 0.127), (0.0943, 0.134), (0.0922, 0.157), (0.0895, 0.1602), (0.0300, 0.1605)], (0.0079, 0.0054), 0.1530
+
+
+def portrait():
+    """Between the desk and the strongbox, on a pillar of red stone: Julius Caesar, a museum's scan of a cast of his portrait (scan.py, ../SOURCES.md)."""
+    x, top, z, gaze = HEAD
+    M = at(x, 0, z, 180)
+    square = lambda rows: loft([[(sx * w, y, sz * w) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, w in rows])      # noqa: E731
+    room.add('marble', tkit.bev(square([(0.0, 0.168), (0.085, 0.168)]), 0.005), M, grain='x', dice=0.17)
+    room.add('marble', square([(0.085, 0.160), (0.098, 0.161), (0.110, 0.154), (0.122, 0.143), (0.136, 0.139)]), M, grain='x')
+    room.add('porphyry', square([(0.132, 0.133), (top - 0.112, 0.133)]), M, dice=0.17, tone=0.45)
+    room.add('marble', square([(top - 0.116, 0.139), (top - 0.106, 0.141), (top - 0.092, 0.146), (top - 0.078, 0.158), (top - 0.066, 0.165), (top - 0.050, 0.166)]), M, grain='x')
+    room.add('marble', tkit.bev(square([(top - 0.050, 0.174), (top, 0.174)]), 0.005), M, grain='x', dice=0.075)
+    G = at(x, top, z, gaze)
+    room.pivot('bust', (x, top, z))
+    skin = cast('julius-caesar')
+    T = skin.L.reshape(-1, 3)
+    up = np.all(skin.V[T][:, :, 1] > SEAT, axis=1)
+    room.add('statuary', type(skin)(skin.V, T[up], skin.N.reshape(-1, 3, 3)[up].reshape(-1, 3), skin.K.reshape(-1, 3)[up].ravel(), skin.ramp, skin.finish), G, to='bust')
+    room.add('statuary', lathe(FOOT, 32), G @ shift(MIDDLE[0], 0, MIDDLE[1]), to='bust', tone=0.62)
+    room.close = ['bust']
+    room.spot('couple', (COUPLE[0], COUPLE[1] - 0.053, Z0 + 0.004))
+    room.spot('name', (M @ np.array([0, top - 0.33, 0.1345, 1.0]))[:3])
+    # The light he has already, from the well by day and from the wheel of lamps after hours, as if there were more of it: on one side of his face.
+    room.area(*((HIGH, (33.35, 3.30, 60.15)) if DAY else (LAMP, (30.75, 2.95, 60.10))), (x, top + 0.38, z), 0.14, 0.14, 1.5 if DAY else 0.8, spread=26)
 
 
 def measures():
@@ -444,7 +476,7 @@ def hanging():
     x, y, z = 30.10, 3.22, MID
     M = at(x, y, z, 12)
     room.add('bronze', lathe([(0, -0.10), (0.020, -0.095), (0.024, -0.075), (0.060, -0.055), (0.12, -0.010), (0.13, 0.015), (0.11, 0.030), (0.05, 0.045), (0.02, 0.09), (0.012, 0.30), (0, 0.30)], 22), M)
-    room.add('bronze', geo(ring(0.40, 0.013, 48, 7)), M)
+    room.add('bronze', geo(ring(0.40, 0.013, 40, 6)), M)
     for j in range(8):
         S_ = M @ rot('y', 45 * j)
         if j % 2 == 0:
@@ -465,7 +497,7 @@ def litter():
     for k in range(9):
         y = 0.036 * k
         r = 0.135 + 0.030 * math.sin(math.pi * min(1, (y + 0.05) / 0.36))
-        room.add('straw', geo(ring(r, 0.019, 20, 5)).xf(shift(0, y + 0.018, 0) @ rot('y', 9 * k)), B, tone=0.3 + 0.5 * (k % 2))
+        room.add('straw', geo(ring(r, 0.019, 16, 5)).xf(shift(0, y + 0.018, 0) @ rot('y', 9 * k)), B, tone=0.3 + 0.5 * (k % 2))
     for k in range(6):
         bm = ball(0.050, (0, 0, 0), 2)
         for v in bm.verts:                                          # paper crushed in a fist: ridges and hollows
@@ -511,6 +543,7 @@ desk()
 ledgers()
 chest()
 walls()
+portrait()
 measures()
 hanging()
 litter()

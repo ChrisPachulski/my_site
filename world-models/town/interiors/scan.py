@@ -51,6 +51,46 @@ SCANS = {
     'antinous-dionysus': dict(file='smk/KAS1513-antinous-dionysus.stl', high=0.66, front=-62.0, triangles=7500, face=(0.55, 0.18, 0.16), locks=0.55, bow=35.0, wide=1024, tall=1024,
                               page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Buste_fra_statue_af_Antinoos_som_Dionysos,_med_efeukrans_med_druer,_,_KAS1513,_Statens_Museum_for_Kunst,_3D_model.stl',
                               url='https://upload.wikimedia.org/wikipedia/commons/8/8b/Ubekendt%2C_Buste_fra_statue_af_Antinoos_som_Dionysos%2C_med_efeukrans_med_druer%2C_%2C_KAS1513%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # a magistrate for the customs desk, head, shoulders and toga, a little over life; he looks to his right, so his face and not his shoulders gives the front
+    'togate-man': dict(file='smk/KAS685-togate-man.stl', high=0.76, front=-108.0, triangles=8900, face=(0.795, 0.14, 0.135), locks=0.92, wide=1024, tall=1024,
+                       page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Mand_med_kortstudset_h%C3%A5r_og_sk%C3%A6g_Toga_med_vandret_fold,_trabea,_,_KAS685,_Statens_Museum_for_Kunst,_3D_model.stl',
+                       url='https://upload.wikimedia.org/wikipedia/commons/b/b2/Ubekendt%2C_Mand_med_kortstudset_h%C3%A5r_og_sk%C3%A6g_Toga_med_vandret_fold%2C_trabea%2C_%2C_KAS685%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # The one of these whose page gives his size: 0.52 m, foot and all, so his head is as large as life. The face's middle is given out before the nose, as homer's is. The foot's own triangles, a fifth of them, are not used (counting-house.py portrait()).
+    'julius-caesar': dict(file='smk/KAS297-julius-caesar.stl', high=0.52, front=-90.0, triangles=9700, face=(0.70, 0.40, 0.36), locks=0.95, wide=1024, tall=1024,
+                          page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Julius_Caesar,_,_KAS297,_Statens_Museum_for_Kunst,_3D_model.stl',
+                          url='https://upload.wikimedia.org/wikipedia/commons/1/11/Ubekendt%2C_Julius_Caesar%2C_%2C_KAS297%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # A herm, squared to the wall it stands at: its front is its block's, and the head on it is turned a little to its own right. Life size, 0.19 m from its beard to the helmet's rim.
+    'miltiades': dict(file='smk/KAS519-miltiades.stl', high=0.560, front=-90.0, triangles=7300, face=(0.54, 0.20, 0.19), locks=0.80, wide=1024, tall=1024,
+                      page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hjelmklædt_kriger,_Miltiades,_,_KAS519,_Statens_Museum_for_Kunst,_3D_model.stl',
+                      url='https://upload.wikimedia.org/wikipedia/commons/0/02/Ubekendt%2C_Hjelmkl%C3%A6dt_kriger%2C_Miltiades%2C_%2C_KAS519%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # a watchman for the gate house: a tenth over the size the museum gives the cast (0.50 m), so that his head is a grown man's. His shoulders are wider than REACH: gatehouse.js says where that ends
+    'helmeted-man': dict(file='smk/KAS335-helmeted-cuirass.stl', high=0.560, front=-90.0, triangles=8800, face=(0.72, 0.17, 0.17), locks=0.90, wide=1792, tall=1536,
+                         page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hjelmklædt_mand_og_brystharnisk_med_relief,_,_KAS335,_Statens_Museum_for_Kunst,_3D_model.stl',
+                         url='https://upload.wikimedia.org/wikipedia/commons/a/a6/Ubekendt%2C_Hjelmkl%C3%A6dt_mand_og_brystharnisk_med_relief%2C_%2C_KAS335%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # The philosopher emperor, a little over life: his face looks straight ahead, and behind the beard's edge and the ears his neck keeps its own corners.
+    'marcus-aurelius': dict(file='smk/KAS979-marcus-aurelius.stl', high=0.66, front=-90.0, triangles=8500, face=(0.67, 0.18, 0.18), locks=0.78, wide=1024, tall=1024,
+                            page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_,_,_KAS979,_Statens_Museum_for_Kunst,_3D_model.stl',
+                            url='https://upload.wikimedia.org/wikipedia/commons/7/7b/Ubekendt%2C_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_%2C_%2C_KAS979%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # A lady for the bakery, a little over life: her face looks to the left of her shoulders, and it is the face that gives the front. Its middle is given out before the nose, as homer's is. Her foot is not used (bakery.py lady()).
+    'roman-lady': dict(file='smk/KAS720-roman-lady.stl', high=0.56, front=-68.0, triangles=9600, face=(0.75, 0.40, 0.36), locks=0.90, wide=1024, tall=1024,
+                       page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_romersk_dame_Frisure_med_midterskilning_og_let_b%C3%B8lgende_h%C3%A5r_samlet_i_nakken,_,_KAS720,_Statens_Museum_for_Kunst,_3D_model.stl',
+                       url='https://upload.wikimedia.org/wikipedia/commons/8/88/Ubekendt%2C_Portr%C3%A6t_af_romersk_dame_Frisure_med_midterskilning_og_let_b%C3%B8lgende_h%C3%A5r_samlet_i_nakken%2C_%2C_KAS720%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # The strong man at rest, for the smithy: over life, 0.40 m from the crown to the end of his beard. His face gives the front and not his shoulders, which are turned from it; he looks down.
+    'herakles-farnese': dict(file='smk/KAS701-herakles-farnese.stl', high=0.720, front=-50.0, triangles=7950, faces=((0.66, -0.09, 0.50, 0.37), (0.98, -0.09, 0.17, 0.16)), locks=0.92, bow=28.0, wide=1280, tall=1280,
+                             page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Herakles_fra_statue_af_Herakles_Farnese_typen,_,_KAS701,_Statens_Museum_for_Kunst,_3D_model.stl',
+                             url='https://upload.wikimedia.org/wikipedia/commons/6/62/Ubekendt%2C_Herakles_fra_statue_af_Herakles_Farnese_typen%2C_%2C_KAS701%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # the logician for the copy house, old, bald, a cloak over his shoulders, his head pushed forward: a tenth over life. His turned foot is not used (tenement.py logician())
+    'chrysippos': dict(file='smk/KAS602-chrysippos.stl', high=0.560, front=-90.0, triangles=8000, face=(0.68, 0.36, 0.33), locks=0.90, wide=1024, tall=1024,
+                       page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Chrysippos_ca_280-207_fKr_,_gr%C3%A6sk_filosof,_,_KAS602,_Statens_Museum_for_Kunst,_3D_model.stl',
+                       url='https://upload.wikimedia.org/wikipedia/commons/d/d8/Ubekendt%2C_Portr%C3%A6t_af_Chrysippos_ca_280-207_fKr_%2C_gr%C3%A6sk_filosof%2C_%2C_KAS602%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # A man whose name the museum does not give, for the hall where it is names that tell four doors apart. He looks a little to his right; the foot's own triangles are not used (bellhall.py nobody()).
+    'unnamed-man': dict(file='smk/KAS1100-portrait-of-a-man.stl', high=0.58, front=-98.0, triangles=8400, face=(0.69, 0.20, 0.19), locks=0.85, wide=1024, tall=1024,
+                        page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_mand,_,_KAS1100,_Statens_Museum_for_Kunst,_3D_model.stl',
+                        url='https://upload.wikimedia.org/wikipedia/commons/b/be/Ubekendt%2C_Portr%C3%A6t_af_mand%2C_%2C_KAS1100%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # A bearded man with his helmet pushed up off his face, for the post: life size, 0.20 m from his beard to the helmet's rim. The face's middle is given out before the nose, as homer's is. The foot's own triangles are not used (post.py portrait()).
+    'phocion': dict(file='smk/KAS2373-phocion-hermes.stl', high=0.58, front=-81.0, triangles=8500, face=(0.43, 0.42, 0.36), locks=0.90, wide=1024, tall=1024,
+                    page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hoved_tidligere_p%C3%A5sat_Hermes,_s%C3%A5kaldt_Fokion,_,_KAS2373,_Statens_Museum_for_Kunst,_3D_model.stl',
+                    url='https://upload.wikimedia.org/wikipedia/commons/9/92/Ubekendt%2C_Hoved_tidligere_p%C3%A5sat_Hermes%2C_s%C3%A5kaldt_Fokion%2C_%2C_KAS2373%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 
