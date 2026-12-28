@@ -614,7 +614,7 @@ def household(m):
         m.add('stone-leaf-box' if v else 'stone-leaf-olive', scatter(walls.leaves(walls.OVAL, 4, v, 0.30, 0.25), greens[v::2]))
     for k in range(9):
         p = swag[3 + 5 * k]
-        lay(m, ('stone-petal-white', 'stone-petal-gold', 'stone-petal-red')[k % 3], proto('rose-head', lambda: tkit.to_bm(walls.rose_head())), [F @ shift(p[0], p[1] - 0.01, p[2] + 0.055) @ rot('x', 66 + 14 * math.sin(k)) @ rot('y', 50 * k) @ sized(*[0.080 + 0.025 * r.random()] * 3)])
+        lay(m, ('stone-petal-white', 'stone-petal-gold', 'stone-petal-red')[k % 3], proto('rose-head', walls.rose_head), [F @ shift(p[0], p[1] - 0.01, p[2] + 0.055) @ rot('x', 66 + 14 * math.sin(k)) @ rot('y', 50 * k) @ sized(*[0.080 + 0.025 * r.random()] * 3)])
     for s in (-1, 1):
         x, y = u + s * 1.42, 3.06
         m.add(IRON, geo(tube([(x, y + 0.13, -0.02), (x, y + 0.13, 0.085), (x, y + 0.155, 0.10)], 0.010, 7)).xf(F))
