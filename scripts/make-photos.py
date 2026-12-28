@@ -2,9 +2,11 @@
 
 Each set comes out as color.webp and relief.webp (red and green the normal, blue the roughness) in public/world/village/sets, the painting and the bust's
 surface each as one picture; with each it prints what src/world/village/interiors/sets.js has to know of it: its means. PHOTO_RAW names the raw files' folder.
+Names after the script's own make only those: python3 scripts/make-photos.py garland minatia-polla.
 """
 ############### what it needs
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -21,9 +23,12 @@ SETS = {
     'terrazzo': ('Terrazzo019L', 1024, 58, 70, 1.0),
     'marble': ('Marble026', 1024, 50, 60, 1.0),
 }
-# The painting inside the museum's wooden frame: left, top, right, bottom, in the photograph's pixels
-PAINTING = ('met/247008-garland-room-L.jpg', (68, 62, 3474, 2560), 1856, 58)
+# A painting inside its museum's frame: left, top, right, bottom in the photograph's pixels, then how wide it is kept and its quality
+PAINTINGS = {
+    'garland': ('met/247008-garland-room-L.jpg', (68, 62, 3474, 2560), 1856, 58),
+}
 RELIEFS = {'minatia-polla': 60}
+ONLY = frozenset(sys.argv[1:])
 
 
 ############### one of each
@@ -51,11 +56,16 @@ def photographed(name: str, asset: str, wide: int, colour: int, relief: int, kee
     return f"{name}: {{ mean: [{', '.join(f'{v:.4f}' for v in mean)}], rough: {rough.mean() / 255:.3f} }}, {size[0]} and {size[1]} bytes"
 
 
-def painted(source: str, box: tuple[int, int, int, int], wide: int, quality: int) -> str:
-    """The painting alone, out of its frame."""
+def wanted(name: str) -> bool:
+    """Whether this run makes it: every one, or those named after the script."""
+    return not ONLY or name in ONLY
+
+
+def painted(name: str, source: str, box: tuple[int, int, int, int], wide: int, quality: int) -> str:
+    """A painting alone, out of its frame."""
     pic = Image.open(RAW / source).convert('RGB').crop(box)
     small = pic.resize((wide, round(wide * pic.height / pic.width)), Image.Resampling.LANCZOS)
-    return f"garland: {small.width} by {small.height}, {kept(small, OUT / 'garland' / 'color.webp', quality)} bytes"
+    return f"{name}: {small.width} by {small.height}, {kept(small, OUT / name / 'color.webp', quality)} bytes"
 
 
 def carved(name: str, quality: int) -> str:
@@ -64,6 +74,6 @@ def carved(name: str, quality: int) -> str:
 
 
 ############### all of them
-print('\n'.join(photographed(name, *how) for name, how in SETS.items()))
-print(painted(*PAINTING))
-print('\n'.join(carved(name, quality) for name, quality in RELIEFS.items() if (RAW / f'{name}-relief.npy').exists()))
+print('\n'.join(photographed(name, *how) for name, how in SETS.items() if wanted(name)))
+print('\n'.join(painted(name, *how) for name, how in PAINTINGS.items() if wanted(name)))
+print('\n'.join(carved(name, quality) for name, quality in RELIEFS.items() if wanted(name) and (RAW / f'{name}-relief.npy').exists()))
