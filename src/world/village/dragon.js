@@ -199,6 +199,7 @@ void main() {
   vec3 n = normalize(vN); vec3 to = normalize(cameraPosition - vP); if (dot(n, to) < 0.0) n = -n;
   float t = vPlace.x; float v = vPlace.y; float px = length(fwidth(vRest));
   float mid = 4.0 * v * (1.0 - v);                                     // 0 at a finger, 1 half way between two
+  if (vPlace.z > 2.5 && vPlace.z < 3.5 && v > 0.5) mid = 1.0 - (v - 0.5) * (v - 0.5);      // the last piece runs on into the one along the flank, with no finger between
   // veins: a stem down the middle of each piece, branches off it to the rim, a net between them
   vec2 on = vec2(v * (1.2 + 5.0 * t), t * 7.0); vec2 bent = on + 0.34 * vec2(dgN(vRest * 1.6), dgN(vRest * 1.6 + 9.0));
   float vein = max(0.66 * dgNet(bent * vec2(0.95, 0.70), 0.020 + px * 0.55), 0.42 * dgNet(bent * 2.9 + 3.0, 0.034 + px * 2.2) * (1.0 - smoothstep(0.06, 0.20, px)));      // cells within cells, wider toward the rim as the skin is
@@ -376,7 +377,7 @@ export function makeDragon({ THREE, rig }, source) {
             const [arm, hand] = [10 + 2 * w, 11 + 2 * w];
             const set = !known ? [[0, 1]] : panel < 3 ? [[hand, 1]] : panel === 3 ? [[hand, 1 - s], [arm, s * (1 - t)], [0, s * t]] : panel === 4 ? [[arm, (1 - s) * (1 - t)], [0, 1 - (1 - s) * (1 - t)]] : [[arm, 1 - s * t], [0, s * t]];
             put(skin, v, new V3(0, 0, 1), set);
-            skin.place.push(panel > 3 ? 0.5 : t, panel > 3 ? 0.3 + 0.4 * s : s, panel);
+            skin.place.push(panel > 4 ? 0.5 : t, panel === 4 ? 0.25 - 0.17 * s : panel > 4 ? 0.3 + 0.4 * s : s, panel);
           }
           skin.index.push(seen.get(i));
         }
