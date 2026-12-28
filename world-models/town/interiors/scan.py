@@ -71,6 +71,10 @@ SCANS = {
     'marcus-aurelius': dict(file='smk/KAS979-marcus-aurelius.stl', high=0.66, front=-90.0, triangles=8500, face=(0.67, 0.18, 0.18), locks=0.78, wide=1024, tall=1024,
                             page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_,_,_KAS979,_Statens_Museum_for_Kunst,_3D_model.stl',
                             url='https://upload.wikimedia.org/wikipedia/commons/7/7b/Ubekendt%2C_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_%2C_%2C_KAS979%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # A bearded man with his helmet pushed up off his face, for the post: life size, 0.20 m from his beard to the helmet's rim. The face's middle is given out before the nose, as homer's is. The foot's own triangles are not used (post.py portrait()).
+    'phocion': dict(file='smk/KAS2373-phocion-hermes.stl', high=0.58, front=-81.0, triangles=8500, face=(0.43, 0.42, 0.36), locks=0.90, wide=1024, tall=1024,
+                    page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hoved_tidligere_p%C3%A5sat_Hermes,_s%C3%A5kaldt_Fokion,_,_KAS2373,_Statens_Museum_for_Kunst,_3D_model.stl',
+                    url='https://upload.wikimedia.org/wikipedia/commons/9/92/Ubekendt%2C_Hoved_tidligere_p%C3%A5sat_Hermes%2C_s%C3%A5kaldt_Fokion%2C_%2C_KAS2373%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 

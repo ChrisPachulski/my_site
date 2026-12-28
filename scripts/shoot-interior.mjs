@@ -565,6 +565,18 @@ Object.assign(STANDS.assay, {
   'painting-door': from([-28.4, 72.55], [-30.95, 74.15], 1.7),
   both: from([-32.35, 72.15], [-31.70, 74.1], 1.75),
 });
+// The post's portrait in the corner by the counter, and its old painting between him and the desk.
+Object.assign(STANDS.post, {
+  portrait: from([-11.10, 144.35], [-11.90, 145.26], 1.50),
+  'portrait-face': from([-11.42, 144.72], [-11.90, 145.26], 1.56),
+  'portrait-side': from([-11.92, 144.42], [-11.86, 145.26], 1.55),
+  'portrait-door': from([-7.6, 142.9], [-11.90, 145.0], 1.5),
+  'portrait-name': from([-11.35, 144.70], [-11.90, 145.26], 0.95),
+  painting: from([-10.75, 144.25], [-12.18, 144.29], 1.95),
+  'painting-near': from([-11.35, 144.30], [-12.18, 144.29], 2.05),
+  'painting-door': from([-7.6, 143.3], [-12.18, 144.5], 1.7),
+  both: from([-10.35, 143.85], [-12.18, 144.75], 1.65),
+});
 mkdirSync(out, { recursive: true });
 const own = flag('at')?.split(',').map(Number);
 const shots = own ? { [flag('name', 'at')]: from([own[0], own[1]], [own[2], own[3]], own[4]) } : STANDS[id];

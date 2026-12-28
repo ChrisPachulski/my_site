@@ -24,6 +24,7 @@ from tkit import TAU, ball, block, geo, lathe, loft, place, prism, rot, shift, t
 from interiors import postbirds as birds                      # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
+from interiors.scan import cast                               # noqa: E402
 from interiors.shapes import bowl, ring, sheet, strip         # noqa: E402
 from interiors.things import fitted, turned                   # noqa: E402
 
@@ -633,23 +634,60 @@ def scales():
 
 
 def cages():
-    """In the corner by the counter two travelling cages of withies, a sleeper in one, and the grain."""
-    M = at(-11.88, 0, 145.12, 20)
+    """Between the desk and the corner, under the old painting, two travelling cages of withies, a sleeper in one, and the grain."""
+    M = at(-11.90, 0, 144.42, 86)
     room.add('walnut', [block(-0.24, 0.24, 0.30, 0.335, -0.22, 0.22, bevel=0.008)], M, grain='x')
     room.add('walnut', [block(sx * 0.20 - 0.02, sx * 0.20 + 0.02, 0, 0.30, sz * 0.18 - 0.02, sz * 0.18 + 0.02, bevel=0.005) for sx in (-1, 1) for sz in (-1, 1)], M)
     for y, k, yaw in ((0.335, 1.0, 0), (0.80, 0.86, 40)):
         C = M @ at(0.01, y, 0.0, yaw) @ size(k)
         room.add('deal', lathe([(0, 0.004), (0.200, 0.004), (0.208, 0.014), (0.200, 0.030), (0, 0.022)], 26), C)
-        room.add('postrod', [tube([(q * math.cos(a), h, q * math.sin(a)) for q, h in ((0.19, 0.02), (0.201, 0.10), (0.200, 0.20), (0.189, 0.265), (0.166, 0.320), (0.131, 0.363), (0.087, 0.393), (0.045, 0.408), (0.02, 0.412))], 0.0050, 3, caps=False) for a in (TAU * i / 12 for i in range(12))], C, soft=True)
+        room.add('postrod', [tube([(q * math.cos(a), h, q * math.sin(a)) for q, h in ((0.19, 0.02), (0.202, 0.12), (0.198, 0.21), (0.183, 0.283), (0.150, 0.345), (0.094, 0.392), (0.02, 0.412))], 0.0050, 3, caps=False) for a in (TAU * i / 12 for i in range(12))], C, soft=True)
         room.add('postrod', [geo(ring(q, 0.0055, 20, 3)).xf(shift(0, h, 0)) for h, q in ((0.09, 0.200), (0.18, 0.201), (0.29, 0.179))], C, soft=True)
         room.add('postrod', geo(turn(ring(0.034, 0.006, 14, 5), 'x', 90)).xf(shift(0, 0.440, 0)), C)
-        way = np.linalg.inv(C)[:3, :3] @ np.array([0.73, 0, -0.68])      # its door, toward the room, and the peg that shuts it
+        way = np.linalg.inv(C)[:3, :3] @ np.array([0.94, 0, -0.34])      # its door, toward the room, and the peg that shuts it
         a = math.atan2(way[2], way[0])
         room.add('postrod', tube([(0.209 * math.cos(a + q), h, 0.209 * math.sin(a + q)) for q, h in ((-0.27, 0.05), (-0.27, 0.225), (0.0, 0.232), (0.27, 0.225), (0.27, 0.05), (0.0, 0.046), (-0.27, 0.05))], 0.0062, 4, caps=False), C)
         room.add('bronze', geo(ball(0.011, (0.213 * math.cos(a + 0.27), 0.140, 0.213 * math.sin(a + 0.27)), 2)), C)
     birds.dove(room, M @ at(0.0, 0.365, 0.0, 60) @ size(0.9), 1, coat=1, fine=True)
-    room.add('bakery-sack', geo(lathe([(0, 0), (0.112, 0.004), (0.150, 0.045), (0.153, 0.11), (0.138, 0.185), (0.128, 0.222), (0.136, 0.246), (0.150, 0.250), (0.152, 0.264), (0.140, 0.276), (0.122, 0.272), (0.116, 0.255)], 22)), at(-11.40, 0, 145.02), soft=True)
-    room.add('straw', geo(lathe([(0.119, 0.252), (0.092, 0.278), (0.050, 0.298), (0, 0.306)], 22)), at(-11.40, 0, 145.02), soft=True)
+    room.add('bakery-sack', geo(lathe([(0, 0), (0.112, 0.004), (0.150, 0.045), (0.153, 0.11), (0.138, 0.185), (0.128, 0.222), (0.136, 0.246), (0.150, 0.250), (0.152, 0.264), (0.140, 0.276), (0.122, 0.272), (0.116, 0.255)], 22)), at(-11.96, 0, 144.86), soft=True)
+    room.add('straw', geo(lathe([(0.119, 0.252), (0.092, 0.278), (0.050, 0.298), (0, 0.306)], 22)), at(-11.96, 0, 144.86), soft=True)
+
+
+# -- the corner by the counter: the head from the messenger god's statue
+
+HIS = (-11.90, 1.26, 145.26, 128)                             # the pillar: x, its top, z; and which way he looks: post.js BUST has the same
+SEAT, TURNED = 0.112, [(0.104, 0), (0.111, 0.007), (0.109, 0.018), (0.095, 0.024), (0.080, 0.029), (0.068, 0.043), (0.064, 0.062), (0.070, 0.084), (0.085, 0.095), (0.087, 0.104), (0.080, 0.1125), (0, 0.1135)]      # where the scan's own turned foot ends, and one in its place
+
+MIDDLE = (0.0203, -0.0433)                                    # that foot's middle, off the axis through his head
+
+
+def portrait():
+    """On a pillar of green marble set across the corner: a museum's scan of a cast (scan.py, ../SOURCES.md) of a head that was once on a statue of Hermes, who carried messages."""
+    x, top, z, gaze = HIS
+    M = at(x, 0, z, 135)
+    square = lambda rows_: loft([[(sx * w, y, sz * w) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, w in rows_])      # noqa: E731
+    room.add('marble', tkit.bev(square([(0.0, 0.164), (0.085, 0.164)]), 0.005), M, grain='x', dice=0.17)
+    room.add('marble', square([(0.085, 0.157), (0.098, 0.158), (0.110, 0.151), (0.122, 0.141), (0.136, 0.137)]), M, grain='x')
+    room.add('verde', square([(0.132, 0.131), (top - 0.106, 0.131)]), M, dice=0.16, tone=0.45)
+    room.add('marble', square([(top - 0.110, 0.137), (top - 0.100, 0.139), (top - 0.086, 0.144), (top - 0.072, 0.155), (top - 0.060, 0.162), (top - 0.046, 0.163)]), M, grain='x')
+    room.add('marble', tkit.bev(square([(top - 0.046, 0.170), (top, 0.170)]), 0.005), M, grain='x', dice=0.10)
+    G = at(x, top, z, gaze) @ shift(-MIDDLE[0], 0, -MIDDLE[1])      # his foot stands in the middle of the pillar, and he a little out over it
+    room.pivot('bust', spot(G))
+    skin = cast('phocion')
+    T = skin.L.reshape(-1, 3)
+    C = skin.V[T]
+    F = np.cross(C[:, 1] - C[:, 0], C[:, 2] - C[:, 0])
+    eyes = np.array([(a, 1.6, b, 1.0) for a in np.linspace(X0 + 0.3, X1 - 0.1, 11) for b in np.linspace(Z0 + 0.3, Z1 - 0.3, 11)]) @ np.linalg.inv(G).T
+    seen = (np.einsum('ijk,ik->ij', eyes[None, :, :3] - C.mean(axis=1)[:, None], F) > 0).any(axis=1)                       # not what of his back looks into the corner, but for the row next to what is seen
+    rim = np.zeros(len(skin.V), dtype=bool)
+    rim[T[seen]] = True
+    seen = rim[T].any(axis=1) & np.all(C[:, :, 1] > SEAT, axis=1)
+    room.add('statuary', type(skin)(skin.V, T[seen], skin.N.reshape(-1, 3, 3)[seen].reshape(-1, 3), skin.K.reshape(-1, 3)[seen].ravel(), skin.ramp, skin.finish), G, to='bust')
+    room.add('statuary', lathe(TURNED, 26), G @ shift(MIDDLE[0], 0, MIDDLE[1]), to='bust', tone=0.62)
+    room.close = ['bust']
+    room.spot('name', ways(M @ shift(0, top - 0.29, 0.1325)))
+    room.spot('bird', ways(W @ shift(-1.29, 1.475, 0.004)))
+    room.area(LAMP, (-10.95, 1.60, 145.16), (x, top + 0.26, z), 0.16, 0.16, 1.15 if DAY else 0.85, spread=30)      # what the lamps throw back off the counter, on one side of his face and up under the helmet's brim: from the ring alone his eyes are in the dark
 
 
 def corona():
@@ -688,6 +726,7 @@ bays()
 orrery()
 counter()
 cages()
+portrait()
 corona()
 room.point(LAMP, spot(W, birds_home()[0], 4.16, birds_home()[2] + 0.06), 5.0 if DAY else 9.0, 0.05)
 room.point(LAMP, (CX, 2.75, CZ), 10.0 if DAY else 22.0, 0.35)            # and on the counters under them

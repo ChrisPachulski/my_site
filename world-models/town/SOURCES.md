@@ -227,6 +227,33 @@ SHA-256 of the raw files, as they were downloaded:
 | Achilles weapons MNA Naples.jpg | 93ac2de38b3f2c10a45da159e3bf002ffd904bb60d7ba9b9cbf8726a5e534eab |
 | KAS979, 3D model.stl | 17c5d2ee27079dcefddfac74f0ef2e00bc71dc4b526bdc0c6fa9c8825e1a9e31 |
 
+## The post
+
+Both read on 28 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/phocion/relief.webp`, `world-models/town/interiors/scans/phocion.npz` | "Hoved tidligere påsat Hermes, såkaldt Fokion" (head formerly set on Hermes, so-called Phocion): a plaster cast ("Gipsafstøbning") of a bearded man's head with a helmet pushed up off his face, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS2373. Hermes carried the gods' messages. In the corner between the counter and the painting, on a pillar | https://commons.wikimedia.org/w/index.php?curid=145649263 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin and other countries and areas where the copyright term is the author's life plus 100 years or fewer" | `interiors/scan.py`: turned, scaled to 0.58 m foot and all, 897,040 triangles cut to 8,480, thickest on the face and where hair and beard are cut deep, and the scan's own surface laid out round its axis as a picture. The room leaves out the scan's turned foot, for one of its own of the same outline, and what of his back looks into the corner. The file's address and SHA-256 are in `scans/phocion.json` |
+| `.../sets/bird-and-ivy/color.webp` | "Wall painting fragment", Roman, second to third century AD, fresco, 31.8 by 28.9 cm: a bird with a leaf in its beak among ivy; Metropolitan Museum of Art 92.11.10 (Gift of Henry G. Marquand, 1892), photograph DP145600. On the desk's wall left of the wreath, 0.84 by 0.755 m | https://www.metmuseum.org/art/collection/search/245840, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/245840 | `"isPublicDomain": true`; what the service says of that field stands under the domus | Cut out of the photograph close round the piece, made 1088 px wide, WebP. The room's shader leaves out the museum's grey ground along the plaster's own broken edge, sets the piece in lime, and gives it a little more contrast and colour |
+
+What does not match up, or was chosen here:
+
+- The painting is a small piece, and here it is two and a half times its size (2.6), so that it can be seen from the door. The label in the room does not give a size.
+- The museum's title is only "Wall painting fragment", and its record's one tag is "Birds". That the leaves are ivy and that what the bird holds is a leaf is ours to answer for. The record names no place it was found.
+- The museum gives it as 0.909 as wide as high; cut close round its painted face the picture is 0.898.
+- The head's page has no size and its file no unit. At 0.58 m he has 0.20 m from his beard to the helmet's rim, about life size: this room's choice.
+- The page calls him "so-called" Phocion and says he was once set on another cast of the same museum, KAS790 ("Tidligere påsat KAS790"). That KAS790 is the Hermes is read from the title, and was not looked up. The pillar has the museum's words and no more.
+- It is a scan of a plaster cast. The room shows it as marble. The page does not say what the cast was taken from.
+- The scan's page also calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan; its CC0 line is of the file itself.
+- The museum's own website was not opened for the painting: it answers a script with a bot check.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| KAS2373, 3D model.stl | ef4cd40731e0dc1f73bd08f68043dcd805290ef755aa68aac83d07a58ffe2dfa |
+| DP145600.jpg | f019c8b6226c329fd80ee0ee9d9c848b165dfef1d98f7e0e0539eb3f51d99ca6 |
+
 ## Before taking another set
 
 Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.
