@@ -318,7 +318,7 @@ export const INTERIORS = [
       { id: 'bench', at: [5.08, 144.12], half: [0.27, 0.66] },
       { id: 'stopped', at: [5.12, 145.1], r: 0.25 },
       { id: 'spears', at: [5.3, 139.86], half: [0.42, 0.22] },
-      { id: 'hound', at: [10.03, 140.8], r: 0.35, only: 'day' },
+      { id: 'hound', at: [9.92, 140.77], r: 0.35, only: 'day' },
       { id: 'boar', at: [5.32, 144.1], half: [0.23, 0.30], only: 'night' },
     ],
     things: [

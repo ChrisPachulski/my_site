@@ -521,8 +521,8 @@ Object.assign(STANDS.gatehouse, {
   'portrait-side': from([8.98, 140.98], [8.92, 139.87], 1.45),
   'portrait-door': from([5.6, 141.6], [9.3, 139.9], 1.5),
   painting: from([8.75, 140.95], [10.5, 140.54], 1.75),
-  'painting-near': from([9.42, 140.70], [10.5, 140.54], 1.65),
-  'painting-top': from([9.42, 140.70], [10.5, 140.54], 2.20),
+  'painting-near': from([9.25, 140.70], [10.5, 140.54], 1.65),
+  'painting-top': from([9.25, 140.70], [10.5, 140.54], 2.20),
   'painting-door': from([5.6, 141.9], [10.5, 140.6], 1.7),
 });
 mkdirSync(out, { recursive: true });

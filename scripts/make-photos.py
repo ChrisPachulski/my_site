@@ -30,7 +30,7 @@ PAINTINGS = {
     'dice-players': ('tavern/pompeii-dice-players.jpg', (4, 4, 1457, 1152), 1184, 58),
     'town-gate': ('met/247017-cubiculum-wall-b.jpg', (1388, 264, 2268, 1594), 880, 76),
 }
-RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60, 'antinous-dionysus': 60, 'helmeted-man': 60}
+RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60, 'antinous-dionysus': 60, 'helmeted-man': 74}
 ONLY = frozenset(sys.argv[1:])
 
 

@@ -643,7 +643,7 @@ def watch():
             room.add(mat, [tube([(0, -0.038, 0), (0, -0.128, 0)], 0.0045, 7), block(0.0, 0.026, -0.127, -0.117, -0.003, 0.003, bevel=0.001), block(0.0, 0.021 if k % 2 else 0.028, -0.107, -0.098, -0.003, 0.003, bevel=0.001), lathe([(0.004, -0.046), (0.0075, -0.043), (0.004, -0.040)], 8)], T)
     if DAY:                                                       # the watch's dog, by the fire
         for mat, g in folk.hound():
-            room.add('gatehouse-coat' if mat == 'domus-coat' else mat, g, at(10.03, 0, 140.80, 285), soft=hasattr(g, 'N'))
+            room.add('gatehouse-coat' if mat == 'domus-coat' else mat, g, at(9.92, 0, 140.77, 285), soft=hasattr(g, 'N'))
 
 
 def stopped():
@@ -700,12 +700,12 @@ def watchman():
     put('stone', block(-0.215, 0.215, 0, 0.10, -0.215, 0.215, bevel=0.012), grain='x', dice=0.3)
     put('stone', block(-0.180, 0.180, 0.10, STAND - 0.095, -0.180, 0.180, bevel=0.009), dice=0.22)
     put('stone', loft([[(sx * q, y, sz * q) for sx, sz in ((-1, -1), (-1, 1), (1, 1), (1, -1))] for y, q in ((STAND - 0.095, 0.182), (STAND - 0.070, 0.200), (STAND - 0.050, 0.212))]))
-    put('stone', block(-0.220, 0.220, STAND - 0.050, STAND, -0.220, 0.220, bevel=0.010), grain='x', dice=0.15)
+    put('stone', block(-0.220, 0.220, STAND - 0.050, STAND, -0.220, 0.220, bevel=0.010), grain='x', dice=0.062)      # finely, or the shade under him runs out over it in wedges
     G = M @ place(0, STAND, 0, GAZE)
-    room.add('stone', block(-0.165, 0.165, 0, 0.034, -0.120, 0.120, bevel=0.006), G, grain='x', dice=0.12)
-    G = G @ shift(0, 0.034, 0)
+    room.add('stone', block(-0.178, 0.178, 0, 0.050, -0.138, 0.138, bevel=0.009), G, grain='x', dice=0.12)
+    G = G @ shift(0, 0.036, 0)                                  # let into it a little: the cast is cut off rounding under
     room.pivot('bust', spot(G))
-    room.add('statuary', cast('helmeted-man'), G, to='bust')
+    room.add('statuary', cast('helmeted-man'), G, to='bust', only=[(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1)])      # his back is a hand from the wall: what looks at it is left out
     room.close = ['bust']
     room.spot('name', spot(M, 0, STAND - 0.200, 0.1815))
     room.spot('town', (X1 - 0.004, 1.031, 140.54))

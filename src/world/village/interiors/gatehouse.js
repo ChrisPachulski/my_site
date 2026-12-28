@@ -43,21 +43,21 @@ const KINDS = `
     {                                                    // the painted gate, beside the real one: old plaster let into the stone, in a border of the room's own reds (uPainting: SOURCES.md)
       vec2 big = vec2(${TOWN.w.toFixed(4)}, ${TOWN.h.toFixed(4)}); vec2 w = vec2(p.z - ${(TOWN.z - TOWN.w / 2).toFixed(4)}, y - ${TOWN.y.toFixed(4)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y);
       if (uPhotos > 0.5 && an.x > 0.6 && p.x > HI.x - 0.06 && out_ > -0.20) {
-        float hand3 = 0.0035 * (noise(s * 17.0) - 0.5); float brk = out_ + 0.088 + 0.045 * (fbm(s * 2.6 + 41.0) - 0.5) + 0.010 * (noise(s * 27.0) - 0.5) + 0.004 * (noise(s * 90.0) - 0.5); float on_ = clamp(brk / px + 0.5, 0.0, 1.0);
+        float hand3 = 0.0035 * (noise(s * 17.0) - 0.5); float brk = out_ + 0.090 + 0.003 * (noise(s * 27.0) - 0.5) + 0.002 * (noise(s * 90.0) - 0.5) - 0.42 * smoothstep(0.62, 0.78, fbm(s * 3.4 + 57.0) + 0.05 * (noise(s * 40.0) - 0.5)) * smoothstep(0.030, -0.030, out_ + 0.020) * step(-0.020, w.y); float on_ = clamp(brk / px + 0.5, 0.0, 1.0);
         float e = out_ + 0.010 * (fbm(s * 7.0) - 0.45) + 0.004 * (noise(s * 53.0) - 0.5); float jw = 0.001 + 0.011 * smoothstep(0.35, 0.85, noise(s * 9.0 + 2.0)); float rub = smoothstep(0.50, 0.74, fbm(s * 2.7 + 13.0));
-        vec3 f3 = FOOT0 * (0.74 + 0.46 * fbm(s * vec2(2.0, 5.0) + 3.0)) * (1.0 + 0.5 * ga.g); f3 = mix(f3, FOOT1, smoothstep(px, -px, abs(out_ + 0.014 + hand3) - 0.014)); f3 = mix(f3, FOOT2, 0.85 * (1.0 - 0.7 * rub) * smoothstep(0.0038 + px, 0.0024, abs(out_ + 0.036 + hand3)));
-        f3 *= 1.0 - 0.22 * rub; f3 = mix(f3, vec3(0.50, 0.45, 0.36), 0.42 * smoothstep(0.007, 0.001, brk)); f3 = mix(f3, vec3(0.42, 0.34, 0.25) * (0.42 + 0.40 * noise(s * 90.0)), smoothstep(-jw - px, -jw + 0.001, e));
+        vec3 f3 = FOOT0 * (0.74 + 0.46 * fbm(s * vec2(2.0, 5.0) + 3.0)) * (1.0 + 0.5 * ga.g); f3 = mix(f3, FOOT1, smoothstep(px, -px, abs(out_ + 0.014 + hand3) - 0.014)); f3 = mix(f3, FOOT2, 0.62 * (1.0 - 0.85 * rub) * smoothstep(0.0036 + px, 0.0020, abs(out_ + 0.036 + hand3)));
+        f3 *= (1.0 - 0.22 * rub) * (0.84 + 0.16 * j); f3 = mix(f3, t, 0.05 + 0.10 * rub); f3 = mix(f3, vec3(0.42, 0.34, 0.25) * (0.42 + 0.40 * noise(s * 90.0)), smoothstep(-jw - px, -jw + 0.001, e));
         vec3 old_ = texture2D(uPainting, w / big).rgb; old_ = mix(vec3(dot(old_, vec3(0.30, 0.55, 0.15))), old_, 1.16); old_ = pow(max(old_, 0.0), vec3(1.10)) * 1.16; float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e);
-        float fire_ = length(vec2(p.z - ${FIRE[1].toFixed(2)}, y - 1.0)); float hot_ = L3.x * mix(0.30, 0.95, smoothstep(0.25, 1.30, fire_)); vec3 calm_ = NIGHTLY ? vec3(0.13 * hot_, 0.80 * L3.y + 0.30 * hot_, 0.42 * L3.z + 0.13 * hot_) : vec3(0.24 * hot_, L3.y + 0.42 * hot_, 1.10 * L3.z + 0.12 * hot_); L3 = mix(L3, calm_, on_);      // the fire beside it neither bleaches it nor makes it all one orange: most of its light falls here as white
-        if (NIGHTLY) { old_ *= vec3(0.80, 1.12, 1.16); f3 *= vec3(0.88, 1.08, 1.04); } f3 = mix(f3, old_ * (1.0 - 0.38 * smoothstep(0.010, 0.0, min(w.x, big.y - w.y) + e - out_)), kept_);
+        float fire_ = length(vec2(p.z - ${FIRE[1].toFixed(2)}, y - 1.0)); float hot_ = L3.x * mix(0.30, 0.95, smoothstep(0.25, 1.30, fire_)); vec3 calm_ = NIGHTLY ? vec3(0.07 * hot_, 0.80 * L3.y + 0.17 * hot_, 0.50 * L3.z + 0.10 * hot_) : vec3(0.24 * hot_, L3.y + 0.42 * hot_, 1.10 * L3.z + 0.12 * hot_); L3 = mix(L3, calm_, on_);      // the fire beside it neither bleaches it nor makes it all one orange: most of its light falls here as white
+        if (NIGHTLY) { old_ = pow(max(old_, 0.0), vec3(1.16)) * vec3(0.90, 1.20, 1.26); f3 *= vec3(0.88, 1.08, 1.04); } f3 = mix(f3, old_ * (1.0 - 0.38 * smoothstep(0.010, 0.0, min(w.x, big.y - w.y) + e - out_)), kept_);
         t *= 1.0 - 0.45 * smoothstep(-0.022, 0.0, brk) * (1.0 - on_); t = mix(t, f3 * (1.0 - 0.30 * smoothstep(0.55, 0.05, fire_) * smoothstep(0.2, 0.7, grime)), on_);
         h = mix(h, mix(0.012 + 0.0030 * ga.g, 0.010 + 0.0012 * dot(old_, vec3(0.33)), kept_), on_); rough = mix(rough, mix(0.72, 0.94, kept_), on_); coat = mix(coat, 0.16 * (1.0 - kept_), on_); deep = mix(deep, 1.0, on_);
       }
     }
-    if (an.z > 0.6 && p.z < LO.z + 0.06 && p.x > 8.40) {              // and behind the watchman, from the lamps' board to the corner, one long dark panel for the marble to stand out from
-      vec2 m = vec2(p.x - 9.500, y - 1.483); vec2 in3 = vec2(0.900, 0.478) - abs(m); float hand4 = 0.004 * (noise(s * 15.0) - 0.5); float e3 = min(in3.x, in3.y) + hand4; float lost = fbm(s * 2.3 + 31.0) + 0.26 * smoothstep(0.20, 0.0, e3) * smoothstep(9.30, 10.20, p.x) - 0.12 + 0.013 * (noise(s * 24.0) - 0.5) + 0.0045 * (noise(s * 80.0) - 0.5); float in4 = clamp((lost - 0.725) / max(fwidth(lost), 1e-5), -400.0, 400.0); float there = clamp(e3 / px + 0.5, 0.0, 1.0) * (1.0 - clamp(in4 + 0.5, 0.0, 1.0));
+    if (an.z > 0.6 && p.z < LO.z + 0.06 && p.x > 8.40) {              // and behind the watchman a dark panel for the marble to stand out from: a little to his left, where the door sees him against it
+      vec2 m = vec2(p.x - 9.085, y - 1.483); vec2 in3 = vec2(0.535, 0.478) - abs(m); float hand4 = 0.004 * (noise(s * 15.0) - 0.5); float e3 = min(in3.x, in3.y) + hand4; float lost = fbm(s * 2.3 + 31.0) + 0.26 * smoothstep(0.14, 0.0, e3) * smoothstep(8.90, 9.50, p.x) - 0.10 + 0.013 * (noise(s * 24.0) - 0.5) + 0.0045 * (noise(s * 80.0) - 0.5); float in4 = clamp((lost - 0.725) / max(fwidth(lost), 1e-5), -400.0, 400.0); float there = clamp(e3 / px + 0.5, 0.0, 1.0) * (1.0 - clamp(in4 + 0.5, 0.0, 1.0));
       vec3 g4 = FOOT1 * (0.62 + 0.60 * fbm(s * vec2(2.4, 4.0) + 9.0)) * (1.0 + 0.5 * ga.g); g4 = mix(FOOT0 * (0.74 + 0.46 * fbm(s * vec2(2.0, 5.0) + 3.0)), g4, smoothstep(-px, px, e3 - 0.055)); g4 = mix(g4, FOOT2, 0.85 * smoothstep(0.0040 + px, 0.0026, abs(e3 - 0.055))); g4 = mix(g4, FOOT2, 0.45 * smoothstep(0.0024 + px, 0.0014, abs(e3 - 0.088)));
-      t = mix(t, g4 * (1.0 - 0.45 * plume), there); h = mix(h, 0.012, there); rough = mix(rough, 0.66, there); coat = mix(coat, 0.18, there); deep = mix(deep, 1.0, there);
+      t = mix(t, g4 * (1.0 - 0.45 * plume), there); h = mix(h, 0.012, there); rough = mix(rough, 0.92, there); coat = mix(coat, 0.0, there); deep = mix(deep, 1.0, there); L3.x *= 1.0 - 0.55 * there;
     }
     col = t;
   } else if (kind == ${KIND.gatehouseFloor}) {                      // bricks set on edge, ear by ear, in a border of stone; trodden from the door to the gate
@@ -117,21 +117,28 @@ function painted(day) {
   const own = pictures(day);
   return { head: own.head, kinds: own.kinds + KINDS, inks: { ...own.inks, ...inks }, words: { ...own.words, MID_: MID.toFixed(3), LAMPS_: day ? '1.00' : '0.95', NIGHTLY: String(!day) } };
 }
-const photos = photographed({
-  lay: [], pictures: { uPainting: { file: 'town-gate/color.webp', srgb: true }, uBust: { file: 'helmeted-man/relief.webp', round: true } }, scans: [{ picture: 'uBust', paint: 'statuary', high: BUST.high, gaze: BUST.gaze }],
-  laid: `  if (bust_) {
-    // His shoulders are farther out than the picture's blue counts. Then what his few triangles cannot hold, the riders on his breastplate and the scales of his helmet, drawn from the way the scan looks: lit from the door's side, and dark where it folds in.
-    float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); vec2 at_ = vec2(fract(0.5 + (turn_ - (${BUST.gaze.toFixed(6)})) / 6.2831853), vO.y / ${BUST.high.toFixed(4)});
+// The watchman's skin: his few triangles take the way his surface looks, and how deep it lies, from the scan (sets.js has the like for any head). His own here, since his shoulders are farther out
+// than the picture's blue counts, and what is in low relief on him, the riders on his breastplate, the scales of his helmet, needs a light across it to be seen.
+const WATCHMAN = `
+  bool bust_ = kind == ${KIND.carved}; vec3 cast_ = n0; float true_ = 0.0;
+  if (bust_) {
+    float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); float up_ = vO.y / ${BUST.high.toFixed(4)}; vec2 at_ = vec2(fract(0.5 + (turn_ - (${BUST.gaze.toFixed(6)})) / 6.2831853), up_); float off_ = abs(turn_ - (${BUST.gaze.toFixed(6)}));
     vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = vec2((vO.z * ox.x - vO.x * ox.z) / r2_ / 6.2831853, ox.y / ${BUST.high.toFixed(4)}); vec2 gy = vec2((vO.z * oy.x - vO.x * oy.z) / r2_ / 6.2831853, oy.y / ${BUST.high.toFixed(4)});
-    float near_ = abs(textureGrad(uBust, at_, gx, gy).b * 0.16 - min(sqrt(r2_), 0.16)); float jump_ = abs(textureGrad(uBust, at_ + vec2(0.0032, 0.0), gx, gy).b - textureGrad(uBust, at_ - vec2(0.0032, 0.0), gx, gy).b) + abs(textureGrad(uBust, at_ + vec2(0.0, 0.0040), gx, gy).b - textureGrad(uBust, at_ - vec2(0.0, 0.0040), gx, gy).b);
-    true_ = smoothstep(0.10, 0.50, dot(cast_, n0)) * (1.0 - smoothstep(0.004, 0.010, near_)) * (1.0 - smoothstep(0.045, 0.110, jump_)) * uPhotos;      // jump_: under his nose and at a lock's edge the picture goes from one thing to what is behind it, and says nothing of either
-    float eyes_ = smoothstep(0.030, 0.018, abs(vO.y / ${BUST.high.toFixed(4)} - 0.788)) * smoothstep(0.62, 0.50, abs(turn_ - (${BUST.gaze.toFixed(6)}))); float locks_ = smoothstep(0.50, 0.70, abs(turn_ - (${BUST.gaze.toFixed(6)}))) * smoothstep(0.50, 0.56, vO.y / ${BUST.high.toFixed(4)}); gx *= 1.0 + 1.6 * locks_; gy *= 1.0 + 1.6 * locks_;      // finely over his lids, more broadly in his hair
-    vec2 st_ = vec2(0.0024, 0.0030) * (1.0 + 0.6 * locks_ - 0.35 * eyes_); float bend_ = textureGrad(uBust, at_ + vec2(st_.x, 0.0), gx, gy).r - textureGrad(uBust, at_ - vec2(st_.x, 0.0), gx, gy).r + textureGrad(uBust, at_ + vec2(0.0, st_.y), gx, gy).g - textureGrad(uBust, at_ - vec2(0.0, st_.y), gx, gy).g;
-    float low_ = 1.0 - smoothstep(0.42, 0.50, vO.y / ${BUST.high.toFixed(4)}); col *= 1.0 + clamp(bend_ * (mix(1.5, 2.6, low_) + 3.4 * eyes_ - 0.4 * locks_), -0.66, 0.28) * true_; vec3 from_ = vec3(-0.74, 0.42, 0.53); col *= 1.0 + clamp(mix(0.75, 1.5, low_) * (dot(cast_, from_) - dot(n0, from_)), -0.55, 0.45) * true_;
-    vec3 q = vO * 9.0; col *= mix(1.0, 0.86 + 0.22 * fbm(q.xy * 3.1 + q.zx * 1.7), uPhotos); rough = NIGHTLY ? 0.56 : 0.46;
-    if (NIGHTLY) { col *= vec3(1.12, 1.14, 0.92); L3.x *= 1.6; L3.z *= 0.55; } else { col *= 0.86; L3.x *= 1.5; L3.z *= 0.80; }
+    vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_)); cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y));
+    float near_ = abs(m_.z * 0.16 - min(sqrt(r2_), 0.16)); float jump_ = abs(textureGrad(uBust, at_ + vec2(0.0030, 0.0), gx, gy).b - textureGrad(uBust, at_ - vec2(0.0030, 0.0), gx, gy).b) + abs(textureGrad(uBust, at_ + vec2(0.0, 0.0036), gx, gy).b - textureGrad(uBust, at_ - vec2(0.0, 0.0036), gx, gy).b);
+    true_ = smoothstep(0.10, 0.50, dot(cast_, n0)) * (1.0 - smoothstep(0.004, 0.010, near_)) * (1.0 - smoothstep(0.050, 0.120, jump_)) * uPhotos;      // jump_: under his nose and at a lock's edge the picture goes from one thing to what is behind it, and says nothing of either
+    vec3 fine_ = normalize(mix(n0, cast_, true_)); vec2 form_ = smoothstep(vec2(0.24), vec2(0.88), 0.5 + 0.5 * vec2(dot(vec3(abs(n0.x), n0.y, abs(n0.z)), vec3(0.355, 0.865, 0.355)), dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)))); col *= mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.y) / mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.x);
+    float deep_ = clamp(0.5 + (textureLod(uBust, at_, 2.2).b - textureLod(uBust, at_, 5.6).b) * 0.16 / 0.0150, 0.0, 1.0); deep_ = mix(max(tone_, 0.55), deep_, 0.85 * true_); col *= mix(vec3(1.0), mix(vec3(0.44, 0.40, 0.36), vec3(1.08), smoothstep(0.02, 0.50, deep_)), 0.85 * uPhotos);
+    float eyes_ = smoothstep(0.030, 0.018, abs(up_ - 0.788)) * smoothstep(0.62, 0.50, off_); float low_ = 1.0 - smoothstep(0.42, 0.50, up_); float crown_ = smoothstep(0.80, 0.88, up_); vec3 rake_ = vec3(0.60, 0.66, 0.45);
+    vec2 st_ = vec2(0.0022, 0.0026) * (1.0 - 0.5 * eyes_); float bend_ = textureGrad(uBust, at_ + vec2(st_.x, 0.0), gx, gy).r - textureGrad(uBust, at_ - vec2(st_.x, 0.0), gx, gy).r + textureGrad(uBust, at_ + vec2(0.0, st_.y), gx, gy).g - textureGrad(uBust, at_ - vec2(0.0, st_.y), gx, gy).g;
+    col *= 1.0 + clamp(bend_ * (1.10 + 0.80 * low_ + 1.2 * eyes_), -0.50, 0.20) * true_; col *= 1.0 + clamp((0.80 + 0.70 * low_ + 0.90 * crown_ + 0.30 * eyes_) * (dot(cast_, rake_) - dot(n0, rake_)), -0.50, 0.40) * true_; col *= 1.0 + 0.26 * dot(n0, rake_) * uPhotos;      // from the fire's side and above: so the riders stand out from him and are not drawn on him
+    float stub_ = smoothstep(0.016, 0.009, abs(up_ - 0.722)) * smoothstep(0.16, 0.09, off_) * uPhotos;      // what the caster left under his nose takes no light
+    vec3 q = vO * 9.0; col *= mix(1.0, (0.94 + 0.10 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(0.45, 1.0, smoothstep(0.0, 0.040, vO.y)), uPhotos); rough = mix(NIGHTLY ? 0.56 : 0.46, 0.95, stub_); col *= 1.0 - 0.45 * stub_;
+    if (NIGHTLY) { col *= vec3(1.12, 1.12, 0.92); L3.x *= 1.7; L3.z *= 0.55; } else { col *= vec3(0.96, 0.88, 0.76); L3.x *= 2.4; L3.z *= 0.80; }
   }
-`,
+`;
+const photos = photographed({
+  lay: [], pictures: { uPainting: { file: 'town-gate/color.webp', srgb: true }, uBust: { file: 'helmeted-man/relief.webp', round: true } }, laid: WATCHMAN, turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
 });
 
 // As smithy.js has them. The three: the brazier; the sun down the shaft, or after hours the lamps; the door and the sky.
@@ -354,8 +361,8 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   }, 3200));
   // Who the watchman is, on his pillar, and what is painted beside the gate, on its border: as their museums call them, and no more.
   const label = (at, u, w, h, ink, lines, px) => group.add(paper(ctx, up3(at), u, [0, 1, 0], w, h, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = ink; for (const [text, size, base, o] of lines) { fit(g, text, H * size, W * 0.97, o); g.fillText(text, W / 2, H * base); } }, px));
-  label(spots.name, [1, 0, 0], 0.31, 0.115, day ? '#7a2418' : '#6a2a26', [['HELMETED MAN', 0.40, 0.42, STRONG], ['and breastplate with relief', 0.30, 0.84, SLANT]], 1600);
-  label(spots.town, [0, 0, 1], 0.90, 0.040, day ? '#d8b06a' : '#c79a5c', [['A GATE AND ITS TOWN, FROM A BEDROOM AT BOSCOREALE', 0.74, 0.76, STRONG]], 1500);
+  label(spots.name, [1, 0, 0], 0.31, 0.115, day ? '#7a2418' : '#6a2a26', [['HELMETED MAN', 0.40, 0.42, STRONG], ['in a breastplate with a relief', 0.30, 0.84, SLANT]], 1600);
+  label(spots.town, [0, 0, 1], 0.92, 0.046, day ? '#d8b06a' : '#c79a5c', [['A GATE AND ITS TOWN, FROM BOSCOREALE', 0.80, 0.78, STRONG]], 1500);
   // The bell of glass over the stopped loop: light at its edges, and two windows' worth of shine on its side.
   const jar = new THREE.Mesh(new THREE.LatheGeometry([[0.140, 0.026], [0.142, 0.12], ...Array.from({ length: 15 }, (_, i) => { const a = (i / 14) * (Math.PI / 2 - 0.02); return [0.142 * Math.cos(a), 0.205 + 0.142 * Math.sin(a)]; })].map((p) => new THREE.Vector2(...p)), 72), new THREE.ShaderMaterial({
     uniforms: { uSheen: { value: V(day ? [0.62, 0.70, 0.76] : [0.85, 0.52, 0.34]) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
