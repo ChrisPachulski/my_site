@@ -514,6 +514,17 @@ Object.assign(STANDS.tavern, {
   boards: from([-32.6, 45.0], [-33.8, 43.15], 1.5),
   crates: from([-28.9, 48.4], [-28.4, 50.75], 1.4),
 });
+// The customs desk's portrait in the corner beyond the slit and its old painting to the right of the pegs.
+Object.assign(STANDS.customs, {
+  portrait: from([-7.02, 153.62], [-7.56, 154.40], 1.50),
+  'portrait-side': from([-6.75, 154.12], [-7.56, 154.40], 1.55),
+  'portrait-face': from([-7.22, 153.88], [-7.56, 154.40], 1.60),
+  'portrait-door': from([-3.7, 151.2], [-7.7, 154.4], 1.5),
+  'portrait-name': from([-7.45, 153.35], [-7.56, 154.40], 1.10),
+  painting: from([-6.75, 150.75], [-8.4, 150.22], 1.55),
+  'painting-near': from([-7.55, 150.35], [-8.4, 150.22], 1.60),
+  'painting-door': from([-3.7, 151.2], [-8.4, 150.4], 1.5),
+});
 mkdirSync(out, { recursive: true });
 const own = flag('at')?.split(',').map(Number);
 const shots = own ? { [flag('name', 'at')]: from([own[0], own[1]], [own[2], own[3]], own[4]) } : STANDS[id];

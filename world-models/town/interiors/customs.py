@@ -20,6 +20,7 @@ from tkit import TAU, ball, block, cylinder, geo, lathe, loft, place, prism, rot
 from interiors import faces                                   # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
+from interiors.scan import cast                               # noqa: E402
 from interiors.shapes import ring                             # noqa: E402
 from interiors.things import turned                           # noqa: E402
 from interiors.towerkit import Kit, spot, upright, ways        # noqa: E402
@@ -475,6 +476,30 @@ def by_the_door():
     put('customs-gem', cut_stone(0.060, 0.044, 0.024), shift(-0.35, y1 + 0.031, 0.14) @ rot('y', 25), tone=0.4)
 
 
+MAN = (-7.56, 154.40)                                          # the pillar's middle, in the corner beyond the slit (plan.js 'magistrate')
+STAND, GAZE = 0.98, 137                                        # how high he stands, and which way he looks: past the desk, at whoever comes in (customs.js BUST)
+HARBOUR = 150.22                                               # the old painting's middle, on the wall to the right of the pegs (customs.js PORT)
+
+
+def magistrate():
+    """A man in a toga on a pillar, a museum's scan of a cast (scan.py): green marble, white under and over it."""
+    P = at(MAN[0], 0, MAN[1], 180)
+    put = lambda mat, g, **k: room.add(mat, g, P, **k)      # noqa: E731
+    square = lambda rows: loft([[(sx * w, y, sz * d) for sx, sz in ((-1, -1), (-1, 1), (1, 1), (1, -1))] for y, w, d in rows])      # noqa: E731
+    put('marble', tkit.bev(square([(0.0, 0.192, 0.192), (0.085, 0.192, 0.192)]), 0.005), dice=0.20, grain='x')
+    put('marble', square([(0.085, 0.188, 0.188), (0.094, 0.186, 0.186), (0.106, 0.176, 0.176), (0.116, 0.166, 0.166), (0.128, 0.162, 0.162)]), grain='x', dice=0.20)
+    put('verde', tkit.bev(square([(0.128, 0.150, 0.150), (STAND - 0.092, 0.150, 0.150)]), 0.004), dice=0.16, tone=0.45)
+    put('marble', square([(STAND - 0.092, 0.160, 0.160), (STAND - 0.080, 0.163, 0.163), (STAND - 0.066, 0.174, 0.174), (STAND - 0.052, 0.186, 0.186), (STAND - 0.044, 0.188, 0.188)]), grain='x', dice=0.20)
+    put('marble', tkit.bev(square([(STAND - 0.044, 0.194, 0.194), (STAND, 0.194, 0.194)]), 0.005), dice=0.10, grain='x')
+    G = at(MAN[0], STAND, MAN[1], GAZE)
+    room.pivot('bust', spot(G))
+    room.add('statuary', cast('togate-man'), G, to='bust')
+    room.close = ['bust']
+    room.spot('name', spot(P, 0, 0.655, 0.1515))
+    room.spot('harbour', (kit.far + 0.004, 1.0015, HARBOUR))
+    room.area(DOOR if DAY else SKY, (-6.50, 2.12, 154.22), (MAN[0] + 0.03, STAND + 0.54, MAN[1] - 0.04), 0.20, 0.34, 0.9, spread=44)      # from the slit's side and over him: the lantern is straight before him, and lit from in front a face is flat
+
+
 def stool():
     M = at(-6.80, 0, DESK[1], 90)
     for sx in (-1, 1):
@@ -553,6 +578,7 @@ crates()
 rights()
 lantern()
 by_the_door()
+magistrate()
 if DAY:
     stool()
 else:
