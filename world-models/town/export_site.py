@@ -837,6 +837,38 @@ def of_faces(tree, P, N, T, wall, n=24):
     return tuple(sum(c * s[k] for c, s in zip(counts, got)) / sum(counts) for k in (0, 1)) if got else None
 
 
+def beneath(tree, P, N, uses, wall):
+    """What the faces of a laid piece that look down have of its open air, by corner: the piece has one shade where it lies, which is its front's, and an arch's
+    stones were as light underneath. Measured where the piece is laid, over all its places; a face nobody sees, one too small to tell, and one that lies as open
+    as the rest keep all of it. uses: [(T, what of_faces() gives there)]."""
+    share = np.ones(len(P))
+    n = np.cross(P[1::3] - P[::3], P[2::3] - P[::3])
+    size = np.linalg.norm(n, axis=1)
+    n /= np.maximum(size, 1e-12)[:, None]
+    ways = {}
+    for t, w in enumerate(np.round(n * 8).astype(int).tolist()):
+        ways.setdefault(tuple(w), []).append(t)
+    some = uses[::max(1, len(uses) // 24)]
+    for ts in ways.values():
+        ts = sorted(ts, key=lambda t: -size[t])
+        if size[ts].sum() < 0.06 * size.sum():
+            continue
+        down = [float(v[1] / np.linalg.norm(v)) for v in (n[ts[0]] @ np.linalg.inv(T[:3, :3]) for T, _ in some)]
+        if max(down) > 0.3 or np.median(down) > -0.5:
+            continue
+        got = []
+        for T, whole in some:
+            for t in ts[:3]:
+                for at in SPREAD_OUT[:4]:
+                    p, way = at @ P[3 * t:3 * t + 3] @ T[:3, :3].T + T[:3, 3], n[t] @ np.linalg.inv(T[:3, :3])
+                    if not covered(tree, p, way):
+                        got.append(seen(tree, p, way, GROUND, wall)[1] / max(whole[1], 0.05))
+        if got and np.mean(got) < 0.9:
+            for t in ts:
+                share[3 * t:3 * t + 3] = np.mean(got)
+    return share
+
+
 def shaded(pieces, tree, seed):
     """One material's pieces as corners in the site's frame, each vertex shaded where it stands."""
     Ps, Ns, Ks = [], [], []
@@ -920,6 +952,14 @@ def write_layer(glb, pieces, tree):
             if key not in memo:
                 memo[key] = seen(own, P[i], N[i], **look)[0]
             K[i, 0] = round(memo[key] * 255 / 4) * 4
+        wholes = {}                                                         # by place: the shade of a large piece, looked at all over its faces
+        for (name, grp, lay, mat, *_), _, T in uses:
+            broad = np.linalg.norm(T[:3, :3] * np.ptp(P, axis=0), axis=0).max() > (PLAIN_LARGE if q.tris <= FEW_FACES else LARGE)
+            if broad and name != 'ground' and not mat.startswith(CUT + ('lit-', 'stone-tile', 'stone-slate', 'stone-dark')):      # a roof's shade is the one bundle.js OPEN knows, and a window's dark stays dark
+                wholes[T.tobytes()] = of_faces(tree, P, N, T, mat in WALLS)
+        lies = [(T, wholes[T.tobytes()]) for _, _, T in uses if wholes.get(T.tobytes())]
+        if lies and not isinstance(made, sculpt.Skin):
+            K[:, 1] = np.round(255 * beneath(tree, P, N, lies, uses[0][0][3] in WALLS) / 16) * 16
         glb.mesh('part-' + k, [('stone-travertine', P, N, np.clip(K, 0, 255))])
         sample = np.unique(vi[::max(1, len(vi) // 7)])[:8]
         first = {int(v): i for i, v in reversed(list(enumerate(vi)))}
@@ -936,11 +976,10 @@ def write_layer(glb, pieces, tree):
                     a, b = seen(tree, T[:3, 3] + [0, 0.12, 0], (0, 1, 0))
                     K[i, :2] = 255, b * 255
                     continue
-                if np.linalg.norm(T[:3, :3] * np.ptp(P, axis=0), axis=0).max() > (PLAIN_LARGE if q.tris <= FEW_FACES else LARGE) and not mat.startswith(CUT + ('stone-tile', 'stone-slate', 'stone-dark')):      # a roof's shade is the one bundle.js OPEN knows, and a window's dark stays dark
-                    whole = of_faces(tree, P, N, T, mat in WALLS)
-                    if whole:
-                        K[i, :2] = 128 + 127 * whole[0], 255 * whole[1]
-                        continue
+                whole = wholes.get(T.tobytes())
+                if whole:
+                    K[i, :2] = 128 + 127 * whole[0], 255 * whole[1]
+                    continue
                 inv = np.linalg.inv(T[:3, :3])
                 got = [seen(tree, T[:3, :3] @ P[first[int(v)]] + T[:3, 3], N[first[int(v)]] @ inv, GROUND) for v in sample]
                 got.sort(key=lambda s: -s[1])
