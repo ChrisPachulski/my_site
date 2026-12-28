@@ -19,9 +19,11 @@ const TURN = 1.15;                                                    // how far
 const NOTICE = 6;                                                     // and from how near
 const RAD = Math.PI / 180;
 const STEPS = [0.012, 0.03, 0.07];                                    // metres its corners are brought together by, further off
-const FEET = 16;                                                       // how far off the soft shade under somebody's feet is still told
+const FEET = 16;                                                       // how far off the soft shade under a pigeon is still told
 const FROM = [11, 26, 60];                                             // and from how far
 const WALKERS = new WeakMap();                                        // a village's: where each who walks is
+const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
+const STAND = 24;                                                     // and how many they may be
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -562,16 +564,36 @@ export function makeFigure(ctx, actor, uniforms, source) {
   let pace = 0;
   let stride = 0;
   // Whom material.js has no room to give a shadow to (its first ten bodies): a soft spot under the feet, and in the open by day a long one from the sun.
-  const steps = (way || actor.shade !== undefined) && underfoot(ctx, 2);
-  if (steps) mesh.add(steps.mesh);
+  // Those of a district who stay where they are share one mesh of spots, and one draw call; it hangs on the first of them who walks.
+  const all = SPOTS.get(uniforms) ?? SPOTS.set(uniforms, { used: 0, spots: null, hung: false }).get(uniforms);
+  const steps = way && underfoot(ctx, 2, 0.978);
+  if (way) {
+    mesh.add(steps.mesh);
+    if (all.spots && !all.hung) {
+      all.hung = true;
+      all.spots.mesh.updateMatrixWorld = () => {};                     // laid in the town's own axes, wherever this one goes
+      mesh.add(all.spots.mesh);
+    }
+  }
+  let first = 0;
+  if (!way && actor.shade !== undefined) {
+    all.spots ??= underfoot(ctx, 2 * STAND, 0.978);
+    first = 2 * all.used;
+    all.used += 1;
+    if (all.used > STAND) throw new Error('village: more than ' + STAND + ' who stand in one district have a shade');
+  }
+  // One spot: from their feet that way (radians, in the town), so far off, half its width, its length, how dark.
+  function lay(i, to, off, wide, long, dark) {
+    if (way) steps.put(i, Math.sin(to - yaw) * off, 0, Math.cos(to - yaw) * off, to - yaw, wide, long, dark);
+    else all.spots.put(first + i, x + Math.sin(to) * off, mesh.position.y, z + Math.cos(to) * off, to, wide, long, dark);
+  }
   function shaded(dark) {
     const tall = headY / 1.55;
-    steps.put(0, 0, 0, 0.02, 0, 0.26 * tall, 0.30 * tall, 0.55);
+    lay(0, yaw, 0.02, 0.26 * tall, 0.30 * tall, 0.55);
     if (mode !== 'day' || !dark) return;
     const sun = uniforms.vlSunDir.value;
     const long = (1.62 * tall * Math.hypot(sun.x, sun.z)) / sun.y;
-    const to = Math.atan2(-sun.x, -sun.z) - yaw;
-    steps.put(1, (Math.sin(to) * long) / 2, 0, (Math.cos(to) * long) / 2, to, 0.21 * tall, long * 0.44, dark);
+    lay(1, Math.atan2(-sun.x, -sun.z), long / 2, 0.21 * tall, long * 0.44, dark);
   }
   if (actor.shade !== undefined) shaded(actor.shade);
   const shine = actor.verb ? null : shining(ctx, geometry, mesh);            // a lantern, a light over a hand, a hoop of it
@@ -604,13 +626,13 @@ export function makeFigure(ctx, actor, uniforms, source) {
     const tall = headY / 1.55;
     stride += (pace * dt * 3.1) / (tall * (ran ? 1.45 : 1));           // radians: two steps, 1.4 m and 2 m at a run, to a round
     const much = Math.min(1, pace / actor.pace);
-    const swing = (ran ? 0.72 : actor.robe ? 0.24 : 0.42) * much;        // robe: a long dress is rigid to the hips, and a full stride came through it
+    const swing = (ran ? 0.72 : actor.robe ? 0.17 : 0.42) * much;        // robe: a long dress is rigid to the hips, and a full stride came through it
     raise(lift + (Math.abs(Math.cos(stride)) - 0.8) * (ran ? 0.055 : 0.022) * much * tall);
     turn('pelvis', null, 0, 0.09 * much * Math.sin(stride), 0.02 * much * Math.cos(stride));
     for (const [side, s] of [['L', 0], ['R', Math.PI]]) {
       const a = Math.sin(stride + s);
       const lifted = Math.max(0, Math.cos(stride + s));                // this leg is coming forward
-      const knee = (ran ? 1.25 : actor.robe ? 0.34 : 0.72) * lifted * much + (ran ? 0.25 : 0.06) * much;
+      const knee = (ran ? 1.25 : actor.robe ? 0.18 : 0.72) * lifted * much + (ran ? 0.25 : 0.06) * much;
       turn('thigh.' + side, null, -swing * a - 0.35 * knee * lifted);
       turn('shin.' + side, null, knee);
       turn('foot.' + side, null, 0.45 * swing * a - 0.25 * knee);
@@ -671,7 +693,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
       return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
     });
   }
-  return { id: actor.id, actor, mesh, box: way ? { h: 0, r: -0.12 } : box, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, box: way ? { h: 0, r: -0.12 } : box, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
@@ -840,7 +862,8 @@ function flock(ctx, actor, uniforms, source) {
 }
 
 // The shade under small feet: a soft dark spot each, laid on the ground. material.js gives one to its first ten bodies and has no room for more.
-function underfoot({ THREE }, many) {
+// over: how much nearer the eye it is taken, which lifts it off the ground and moves nothing in the view: 0.978 is 35 mm from a visitor's height, over the highest slab.
+function underfoot({ THREE }, many, over = 0.9985) {
   const geometry = new THREE.BufferGeometry();
   const P = new THREE.BufferAttribute(new Float32Array(many * 12), 3);
   const A = new THREE.BufferAttribute(new Float32Array(many * 12), 3);
@@ -848,9 +871,9 @@ function underfoot({ THREE }, many) {
   geometry.setAttribute('corner', A);
   geometry.setIndex(Array.from({ length: many }, (_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)).flat());
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-    vertexShader: 'attribute vec3 corner; varying vec3 vAt; void main() { vAt = corner; vec4 p = modelViewMatrix * vec4(position, 1.0); p.xyz *= 0.9985; gl_Position = projectionMatrix * p; }',
+    vertexShader: 'attribute vec3 corner; varying vec3 vAt; void main() { vAt = corner; vec4 p = modelViewMatrix * vec4(position, 1.0); p.xyz *= ' + over.toFixed(4) + '; gl_Position = projectionMatrix * p; }',
     fragmentShader: 'varying vec3 vAt; void main() { float r = length(vAt.xy); float a = vAt.z * pow(max(1.0 - r * r, 0.0), 1.6); gl_FragColor = vec4(vec3(1.0 - a), 1.0); }',
-    blending: 4, premultipliedAlpha: true,                            // three's MultiplyBlending, a name rig.js does not hand on depthWrite: false, toneMapped: false, fog: false,
+    blending: 4, premultipliedAlpha: true, depthWrite: false, toneMapped: false, fog: false,      // 4: three's MultiplyBlending, a name rig.js does not hand on
   }));
   mesh.name = 'village-underfoot';
   mesh.renderOrder = -10.58;
@@ -892,7 +915,7 @@ function shining({ THREE }, { attributes: { position, color, vlAux, vlPart } }, 
   const tint = new THREE.Vector3(color.getX(one), color.getY(one), color.getZ(one));
   const glow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms: { tint: { value: tint }, wide: { value: wide } },
-    vertexShader: 'attribute vec3 corner; uniform float wide; varying vec3 vAt; void main() { vAt = corner; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ' + (y + 0.012).toFixed(3) + ', o.z + corner.y * 1.5, 1.0); p.xyz *= 0.998; } else { p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xyz += vec3(corner.xy * wide, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',
+    vertexShader: 'attribute vec3 corner; uniform float wide; varying vec3 vAt; void main() { vAt = corner; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ' + (y + 0.012).toFixed(3) + ', o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xyz += vec3(corner.xy * wide, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',
     fragmentShader: 'uniform vec3 tint; varying vec3 vAt; void main() { float r = length(vAt.xy); float a = pow(max(1.0 - r, 0.0), vAt.z > 0.5 ? 1.7 : 2.4) * (vAt.z > 0.5 ? 0.16 : 0.42); gl_FragColor = vec4(tint * a, 1.0);\n#include <colorspace_fragment>\n}',
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false,
   }));

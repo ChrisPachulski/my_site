@@ -1005,7 +1005,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   madder, dull blue, with a strong colour (`people.CLOTH`) on one in ten. The same place goes in the plan; the unit tests hold the two together. No two within sight of each other have
   body, head and colours the same. A toga or a cloak hangs right on the arm it was made for and no other: `draped()` holds it so. The library's owl and frog have heads of their own on lent bodies (`head_of()`).
 - **Shadows.** Only the first ten of `CAST` have one from the shader, so those in the sun nearest the porch come first. `shade` gives the rest a soft spot underfoot and, by day, a long one away from the sun,
-  that dark (`shaded()`): one more draw call each.
+  that dark (`shaded()`). Those of a district who stand share one draw call for it, which hangs on whoever of them walks: a district with nobody who walks shows none.
 - **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress: shorter steps). They stop for a visitor who is before them and give way to each other. Nobody
   can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already.
 - **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`). It lights nothing else.
