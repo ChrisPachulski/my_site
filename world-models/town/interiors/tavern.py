@@ -574,11 +574,11 @@ def portrait():
     curve = [(STAND - 0.230 - 0.215 * t, 0.150 - 0.055 * t, 0.030 + 0.290 * (1 - t) ** 1.7 + 0.012 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 9)]
     put('marble', square(curve[::-1]), grain='x')
     put('marble', tkit.bev(square([(STAND - 0.470, 0.108, 0.052), (STAND - 0.445, 0.108, 0.052)]), 0.004), grain='x')
-    G = at(X0 + 0.250, STAND, HEAD, GAZE)
+    G = at(X0 + 0.265, STAND, HEAD, GAZE)
     room.pivot('bust', (G @ np.array([0, 0, 0, 1.0]))[:3])
     room.add('statuary', cast('antinous-dionysus'), G, to='bust')
     room.close = ['bust']
-    room.area(SKY, (X0 + 1.45, 1.30, HEAD - 0.42), (X0 + 0.36, STAND + 0.34, HEAD), 0.30, 0.30, 0.5 if DAY else 0.35, spread=30)      # what comes in at the door and up off the floor: bent down as he is, his face would be in its own shade
+    room.area(SKY, (X0 + 1.45, 1.30, HEAD - 0.42), (X0 + 0.36, STAND + 0.34, HEAD), 0.30, 0.30, 0.42 if DAY else 0.35, spread=30)      # what comes in at the door and up off the floor: bent down as he is, his face would be in its own shade
     room.spot('name', (M @ np.array([0, STAND - 0.165, 0.3335, 1.0]))[:3])
     room.spot('dice', (X0 + 0.004, 1.165, PICTURE))
 
@@ -608,8 +608,8 @@ counter()
 bench(X0, PICTURE, 0)
 bench(X0, 49.52, 1)
 portrait()
-board(at(-33.584, 1.42, Z0, 0))                                # each in the middle of a painted panel
-board(at(-28.516, 1.42, Z1, 180), 6, 0.48)
+board(at(-33.584, 1.69, Z0, 0))                                # each in the middle of a painted panel, over its medallion
+board(at(-28.516, 1.71, Z1, 180), 6, 0.48)
 sconce(at(X0, 1.98, 45.06, 90), 34 if DAY else 46)
 sconce(at(X0, 1.98, 48.84, 90), 34 if DAY else 46)
 sconce(at(-29.55, 1.86, Z1, 180), 30 if DAY else 42)

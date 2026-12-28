@@ -170,6 +170,7 @@ The domus has them (`domus.js laid()`, `domus.py portrait()`); no other room's s
 - **After hours a relief shows three times as much**, since every light rakes. The walls take a third of the day's.
 - **If a photograph does not come the room is as it was painted**, garden and all: `uPhotos` stays 0. So whatever a photograph replaces must still be drawn without it.
 - **A scan in 7,000 triangles** reads as carved because the way its surface looks is not in them: it is a picture (54 kB) taken from all round its axis. The picture's blue is how far from the axis it saw, or a shoulder wears the lock of hair before it.
+- **A head that bows** wants the middle of its face in front of the axis: `front` in `scan.py` is which way he looks, not his shoulders, and `face` is his nose, or lips and lids get the few triangles of a neck (`antinous-dionysus`; the tavern turns him back by `GAZE`). What the wreath's few triangles have lost is drawn from the picture: how the way it leans changes from spot to spot is hollow or ridge (`cut_` in `tavern.js`).
 - `room.close = ['bust']`: a mesh looked at from a hand's breadth keeps its places to 0.8 mm and its light in steps of 3 of 255. At a room's usual 1.8 mm and steps of 9 a face is blotched.
 - **Many "photographs" are not.** See the end of `../SOURCES.md` before downloading.
 - To make them again: `blender --background --python world-models/town/interiors/scan.py -- RAW`, then `python3 scripts/make-photos.py` with `PHOTO_RAW=RAW`; its lines go in `sets.js SETS`.

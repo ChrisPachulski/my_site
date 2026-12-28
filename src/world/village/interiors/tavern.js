@@ -17,34 +17,52 @@ const TABLE = [-31.05, MID];
 const medal = TABLE;
 // On the back wall, either side of the cabinet: a museum's scan of the god of wine on a bracket (tavern.py portrait(), scan.py SCANS), his surface laid out
 // round his axis as the domus's portrait has hers; and a real tavern's painting of a game, let into the plaster over the bench (world-models/town/SOURCES.md).
-const BUST = { high: 0.60, gaze: (118 * Math.PI) / 180, z: 49.484, foot: 1.46 };
+const BUST = { high: 0.66, gaze: (118 * Math.PI) / 180, z: 49.484, foot: 1.46 };
 const DICE = { z: 44.06, y: 1.285, w: 1.46, h: 1.1535 };              // its middle, its foot, its size on the wall
+const LAMP_Z = 45.06;                                                 // the lamp beside it
 const H = BUST.high.toFixed(4);
 const OLD = {
   laid: `  if (uPhotos > 0.5 && kind == ${KIND.fresco} && p.x < LO.x + 0.05 && an.x > 0.6 && p.y > 0.98 && p.y < 2.86) {
-    float hand_ = 0.0035 * (noise(s * 11.0) - 0.5);
-    if (p.z < 45.00) {                                                  // one wide panel from the stem to the corner, and the old wall let into the middle of it; round it the plaster has come off where it had
+    float hand_ = 0.0035 * (noise(s * 11.0) - 0.5); float worn_ = smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g)); float w3 = 0.0035 + px * 0.6;
+    if (p.z < 45.00) {                                                  // one wide panel from the stem to the corner, and the old wall let into the middle of it; the plaster has come off where it had, up to the old piece
       vec3 was_ = col; float bare_ = 1.0 - clamp(coat / 0.18, 0.0, 1.0); float in_ = smoothstep(44.965 + px, 44.965 - px, p.z); float hw_ = h;
       vec2 big = vec2(${DICE.w.toFixed(4)}, ${DICE.h.toFixed(4)}); vec2 w = vec2(${(DICE.z + DICE.w / 2).toFixed(4)} - p.z, p.y - ${DICE.y.toFixed(4)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y);
-      float e = out_ + 0.008 * (fbm(s * 7.0) - 0.45) + 0.003 * (noise(s * 53.0) - 0.5); float jw = 0.002 + 0.009 * smoothstep(0.25, 0.85, noise(s * 5.0 + 2.0));
-      vec3 t = FRESCO0 * (0.80 + 0.38 * grime) * (1.0 + 0.50 * ga.g + 0.30 * gb.b); t = mix(t, vPaint.rgb * 0.75, 0.26 * smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g))); t *= 1.0 - 0.30 * smoothstep(0.45, 0.75, fbm(vec2(s.x * 6.0, s.y * 0.55) + 21.0)); t = mix(t, FRESCO2 * (0.8 + 0.4 * grime), smoothstep(px, -px, abs(out_ + 0.030) - 0.034)); t = mix(t, FRESCO3, 0.85 * smoothstep(0.0040 + px, 0.0026, abs(out_ + 0.068 + hand_)));
-      t = mix(t, vec3(0.44, 0.39, 0.31) * (0.50 + 0.34 * noise(s * 90.0)), smoothstep(-jw - px, -jw + 0.001, e)); t *= 1.0 - 0.45 * smoothstep(0.0030 + px, 0.0006, abs(e + jw));
-      vec3 old_ = texture2D(uPainting, w / big).rgb; float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e); col = mix(t, old_, kept_); col *= 1.0 - 0.30 * smoothstep(0.0030 + px, 0.0004, abs(e));
-      h = 0.0030 * ga.g * (1.0 - kept_) + 0.0012 * kept_ * dot(old_, vec3(0.33)); rough = mix(0.70, 0.94, kept_); coat = 0.18 * (1.0 - kept_); give = vec3(0.0);
-      float stays_ = max(1.0 - in_, bare_ * smoothstep(-0.074, -0.078, out_)); col = mix(col, was_, stays_); h = mix(h, hw_, stays_); rough = mix(rough, 0.95, bare_ * stays_);
-    } else {                                                            // behind him a dark ground, arched, for the marble to stand out from
-      vec2 c = vec2(p.z - ${BUST.z.toFixed(4)}, p.y - 2.02); float d = (c.y < 0.0 ? abs(c.x) : length(c)) - 0.315 + hand_ * 0.6; float on_ = step(${(BUST.foot - 0.02).toFixed(4)}, p.y) * step(abs(c.x), 0.45);
+      float e = out_ + 0.010 * (fbm(s * 7.0) - 0.45) + 0.004 * (noise(s * 53.0) - 0.5); float jw = 0.001 + 0.013 * smoothstep(0.35, 0.85, noise(s * 9.0 + 2.0));
+      vec3 t = FRESCO0 * (0.80 + 0.38 * grime) * (1.0 + 0.50 * ga.g + 0.30 * gb.b); float pale_ = min(p.y > 1.045 && p.y < 2.795 ? min(abs(p.z - 44.905), abs(p.z - 43.205)) : 1.0, p.z > 43.20 && p.z < 44.91 ? min(abs(p.y - 1.05), abs(p.y - 2.79)) : 1.0);
+      t = mix(t, vPaint.rgb, 0.80 * smoothstep(w3 + px, w3, pale_ + hand_ * 0.5));
+      t = mix(t, FRESCO2 * (0.8 + 0.4 * grime), smoothstep(px, -px, abs(out_ + 0.030 + hand_) - 0.034)); t = mix(t, FRESCO3, 0.85 * (1.0 - 0.7 * worn_) * smoothstep(0.0040 + px, 0.0026, abs(out_ + 0.068 + hand_)));
+      t = mix(t, vPaint.rgb * 0.75, 0.34 * worn_); t *= 1.0 - 0.30 * smoothstep(0.45, 0.75, fbm(vec2(s.x * 6.0, s.y * 0.55) + 21.0));
+      float stays_ = max(1.0 - in_, bare_ * smoothstep(-0.006, -0.012, e)); t = mix(t, was_, stays_);
+      t = mix(t, vec3(0.42, 0.34, 0.25) * (0.42 + 0.40 * noise(s * 90.0)), smoothstep(-jw - px, -jw + 0.001, e) * in_);
+      vec3 old_ = texture2D(uPainting, w / big).rgb; float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e); float lamp_ = length(vec2(p.z - ${LAMP_Z.toFixed(2)}, p.y - 2.02));
+      if (NIGHTLY) old_ *= vec3(0.88, 0.98, 1.16); L3.y *= mix(1.0, mix(NIGHTLY ? 0.42 : 0.62, 1.0, smoothstep(0.25, 1.05, lamp_)), kept_);      // the lamp beside it does not bleach it
+      col = mix(t, old_, kept_); col *= 1.0 - 0.42 * smoothstep(0.010, 0.0, min(w.x, big.y - w.y) + e - out_) * kept_;      // it lies a little deeper than the wall: the lip's shade, on the lamp's side and under the top
+      h = mix(0.0030 * ga.g + 0.0040 * smoothstep(-0.010, -0.002, e) * noise(s * 60.0), 0.0012 * dot(old_, vec3(0.33)) - 0.004, kept_); h = mix(h, hw_, stays_); rough = mix(0.70, 0.94, max(kept_, bare_ * stays_)); coat = 0.18 * (1.0 - max(kept_, bare_ * stays_)); give = vec3(0.0);
+    } else {                                                            // behind him a dark ground, arched, on a painted sill, for the marble to stand out from
+      vec2 c = vec2(p.z - ${BUST.z.toFixed(4)}, p.y - 2.09); float d = (c.y < 0.0 ? abs(c.x) : length(c)) - 0.335 + hand_ * 0.6; float on_ = step(${(BUST.foot - 0.02).toFixed(4)}, p.y) * step(abs(c.x), 0.45);
       vec3 t = mix(col, FRESCO2 * (0.74 + 0.50 * fbm(s * 4.0 + 9.0)), smoothstep(px, -px, d)); t = mix(t, FRESCO3, 0.85 * smoothstep(0.0042 + px, 0.0028, abs(d + 0.022))); t = mix(t, FRESCO3 * 0.8, smoothstep(0.008 + px, 0.006, abs(d))); col = mix(col, t, on_); rough = mix(rough, 0.72, on_ * step(d, 0.0));
+      vec2 sill_ = vec2(abs(c.x) - 0.375, abs(p.y - ${(BUST.foot - 0.018).toFixed(4)}) - 0.020); float sl_ = max(sill_.x, sill_.y) + hand_; col = mix(col, FRESCO3 * (0.72 + 0.35 * grime) * (1.0 - 0.4 * worn_), smoothstep(px, -px, sl_)); col = mix(col, FRESCO2, 0.8 * smoothstep(0.003 + px, 0.0015, abs(sl_ + 0.006)));
     }
   }
+  if (kind == ${KIND.fresco} && an.z > 0.6 && p.x < LO.x + 0.03 && abs(p.y - 1.95) < 0.32 && coat > 0.09) col = FRESCO1 * (0.80 + 0.38 * grime);      // a hair of the medallion that would be round the corner
+  // Fine marble for him and for what he stands on.
   bool bust_ = kind == ${KIND.carved} && vPaint.a > 0.45; vec3 cast_ = n0; float true_ = 0.0;
+  if (kind == ${KIND.stone} && p.x < LO.x + 0.45 && abs(p.z - ${BUST.z.toFixed(4)}) < 0.22 && p.y > 0.95 && p.y < ${(BUST.foot + 0.01).toFixed(4)}) {
+    vec3 q = vP * 9.0; float vein_ = smoothstep(0.055, 0.0, abs(fbm(q.zy * 0.45 + q.x * 0.4 + 3.0) - 0.47)); float fine_ = fbm(q.zy * 3.1 + q.xz * 1.7);
+    vec3 own_ = vPaint.rgb * (0.80 + 0.26 * fine_) * mix(vec3(1.0), vec3(0.72, 0.70, 0.72), 0.55 * vein_); own_ = mix(own_, own_ * 1.2, edge * 0.7); col = mix(col, own_, uPhotos); h *= 1.0 - 0.92 * uPhotos; rough = mix(rough, 0.42, uPhotos);
+  }
   if (bust_) {
-    float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); vec2 at_ = vec2(fract(0.5 + (turn_ - ${BUST.gaze.toFixed(6)}) / 6.2831853), vO.y / ${H});
+    float up_ = vO.y / ${H}; float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); vec2 at_ = vec2(fract(0.5 + (turn_ - ${BUST.gaze.toFixed(6)}) / 6.2831853), up_);
     vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = vec2((vO.z * ox.x - vO.x * ox.z) / r2_ / 6.2831853, ox.y / ${H}); vec2 gy = vec2((vO.z * oy.x - vO.x * oy.z) / r2_ / 6.2831853, oy.y / ${H});
     vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));
-    cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); float loose_ = smoothstep(0.390, 0.425, vO.y); true_ = smoothstep(0.80 - 0.50 * loose_, 0.94 - 0.28 * loose_, dot(cast_, n0)) * uPhotos;      // in the wreath the few triangles are farther from the scan than on his face
-    true_ *= 1.0 - smoothstep(0.0022 + 0.005 * loose_, 0.0050 + 0.010 * loose_, abs(m_.z * 0.16 - min(sqrt(r2_), 0.16))); true_ *= 1.0 - smoothstep(0.40, 0.65, n0.y) * smoothstep(0.335, 0.315, vO.y);      // what stands behind a leaf does not wear the leaf; his shoulders are farther out than the picture's blue counts
-    col *= mix(vec3(1.0), mix(vec3(0.40, 0.35, 0.31), vec3(1.10), smoothstep(0.10, 0.62, mix(0.60, tone_, (0.45 + 0.55 * loose_) * smoothstep(0.262, 0.300, vO.y)))), 0.85 * uPhotos); rough = mix(rough, NIGHTLY ? 0.56 : 0.36, 0.9 * uPhotos); if (NIGHTLY) { col *= mix(vec3(1.0), vec3(1.42, 1.48, 1.02), uPhotos); coat = mix(coat, 0.08, uPhotos); }
+    cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); float loose_ = smoothstep(0.650, 0.710, up_); float near_ = abs(m_.z * 0.16 - min(sqrt(r2_), 0.16));      // near_: what stands behind a leaf does not wear the leaf; his shoulders are farther out than the picture's blue counts
+    float bare_ = 1.0 - smoothstep(0.205, 0.215, up_) * smoothstep(0.475, 0.445, up_);                                      // chest and shoulders are smooth, and the picture sees them aslant
+    true_ = smoothstep(0.80 - 0.50 * loose_, 0.94 - 0.28 * loose_, dot(cast_, n0)) * (1.0 - smoothstep(0.0024 + 0.0055 * loose_, 0.0055 + 0.011 * loose_, near_)) * bare_ * uPhotos;      // in the wreath the few triangles are farther from the scan than on his face
+    // Hollow or ridge, from how the way it leans changes: what the chisel left between leaves, grapes and locks, finer than the triangles are.
+    vec2 st_ = vec2(0.0030, 0.0030); float bend_ = textureGrad(uBust, at_ + vec2(st_.x, 0.0), gx, gy).r - textureGrad(uBust, at_ - vec2(st_.x, 0.0), gx, gy).r + textureGrad(uBust, at_ + vec2(0.0, st_.y), gx, gy).g - textureGrad(uBust, at_ - vec2(0.0, st_.y), gx, gy).g;
+    float cut_ = clamp(bend_ * 1.5, -0.62, 0.30) * bare_ * (1.0 - smoothstep(0.010, 0.022, near_)) * mix(0.45, 1.0, loose_); vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 11.0) - 0.47));
+    vec3 own_ = mix(vec3(0.40, 0.35, 0.31), vec3(1.02), smoothstep(0.10, 0.62, mix(0.60, tone_, (0.45 + 0.55 * loose_) * smoothstep(0.437, 0.500, up_)))) * (1.0 + cut_) * (0.80 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.78, 0.76, 0.77), 0.40 * vein_);
+    col *= mix(vec3(1.0), own_, 0.95 * uPhotos); rough = mix(rough, NIGHTLY ? 0.56 : 0.42, 0.9 * uPhotos); if (NIGHTLY) { col *= mix(vec3(1.0), vec3(1.42, 1.48, 1.02), uPhotos); coat = mix(coat, 0.08, uPhotos); L3.y *= 1.35; L3.z *= 0.50; }
   }
 `,
   turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
@@ -83,9 +101,10 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   const beam = day ? shaft(ctx, { corner: [-27.1, 0.4 + G, 45.55], u: [0, 2.7, 0], v: [0, 0, 2.8], way: [-0.80, -0.58, 0.12], long: 3.6, tint: [0.92, 0.95, 1.0], strength: 0.05 })
     : shaft(ctx, { corner: [-27.1, 0.02 + G, 45.45], u: [0, 3.1, 0], v: [0, 0, 3.0], way: [-0.62, -0.64, 0.45], long: 4, tint: [0.42, 0.40, 0.95], strength: 0.05 });
   // What a museum's label says, cut into the bracket and written on the wall under the painting.
-  const label = (at, w, h, ink, lines) => group.add(paper(ctx, up3(at).toArray(), [0, 0, -1], [0, 1, 0], w, h, (g, W, H2) => { g.textAlign = 'center'; g.fillStyle = ink; lines.forEach(([text, px, y, o]) => { g.font = ctx.rig.font('serif', H2 * px, o); g.fillText(text, W / 2, H2 * y); }); }, 1800));
-  label(spots.name, 0.29, 0.115, day ? '#7a2418' : '#b0442e', [['ANTINOUS', 0.40, 0.46, { weight: 600 }], ['as Dionysus', 0.30, 0.84, { italic: true }]]);
-  label(spots.dice, 0.80, 0.075, day ? '#e6c98a' : '#d8a75c', [['Dice players, from a tavern in Pompeii', 0.62, 0.70, { italic: true }]]);
+  const some = (i) => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+  const label = (at, w, h, ink, lines, worn = 0) => group.add(paper(ctx, up3(at).toArray(), [0, 0, -1], [0, 1, 0], w, h, (g, W, H2) => { g.textAlign = 'center'; g.fillStyle = ink; lines.forEach(([text, px, y, o]) => { g.font = ctx.rig.font('serif', H2 * px, o); g.fillText(text, W / 2, H2 * y); }); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < worn; i += 1) { g.globalAlpha = 0.25 + 0.6 * some(i + 0.3); g.beginPath(); g.ellipse(W * some(i), H2 * some(i + 0.5), H2 * (0.01 + 0.07 * some(i + 0.7) ** 3), H2 * (0.01 + 0.04 * some(i + 0.9) ** 3), 3 * some(i), 0, 7); g.fill(); } }, 1800));
+  label(spots.name, 0.29, 0.115, day ? '#7a2418' : '#7c3022', [['ANTINOUS', 0.40, 0.46, { weight: 600 }], ['as Dionysus', 0.30, 0.84, { italic: true }]]);
+  label(spots.dice, 1.24, 0.075, day ? '#b08a4c' : '#8a6636', [['DICE PLAYERS, FROM A TAVERN IN POMPEII', 0.66, 0.74, { weight: 600 }]], 900);
   const air = [vapour, glint, beam];
   group.add(...air.map((a) => a.mesh));
 
