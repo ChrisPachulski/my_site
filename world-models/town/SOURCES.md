@@ -105,6 +105,30 @@ SHA-256 of the raw files, as they were downloaded:
 | Pompeii - Osteria della Via di Mercurio - Dice Players.jpg | d63aa311ce102a9696b0e848adc5147bd10d4e790b26a97d9c1830cc78948b8e |
 | KAS1513, 3D model.stl | d0babaca549e3682d41c0c1a9050ee61521004ed8665c41944679bf2a4d4871e |
 
+## The counting house
+
+Both read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/julius-caesar/relief.webp`, `world-models/town/interiors/scans/julius-caesar.npz` | "Julius Caesar": a painted plaster cast ("Gipsafstøbning, bemalet") of a portrait head, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS297. On the pillar between the desk and the strongbox | https://commons.wikimedia.org/w/index.php?curid=146328640 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.52 m foot and all, which is the height its page gives, 1,727,524 triangles cut to 9,660, thickest on the face and ears, and the scan's own surface laid out round its axis as a picture. The turned foot is drawn anew to the circles that fit the scan's best, and the scan's own triangles there are left out (`counting-house.py` portrait()). The file's address and SHA-256 are in `scans/julius-caesar.json` |
+| `.../sets/terentius-neo/color.webp` | "Portrait of Terentius Neo and his wife", a "Fresco representing a couple, fourth style, Nero era, from Pompeii", 58 by 53 cm; National Archaeological Museum, Naples, 9058. He holds a roll, she a pair of wax tablets and a stylus. Let into the north wall past the scales, 0.80 by 0.90 m | https://commons.wikimedia.org/wiki/File:MANNapoli_9058_couple_painting.jpg | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication." Its source is "Own work": the photographer, Jebulon, gave it | Cut out of the museum's painted wooden frame, made 1344 px wide, WebP. The room's shader takes some of the lamps' orange out of it, gives it a little more contrast, breaks its edge and sets it in mortar with a painted border |
+
+What does not match up, or was chosen here:
+
+- The CC0 on the painting's page is the photographer's, for the photograph; the museum itself has released nothing. The fresco is two thousand years old, so nobody has a copyright in it, but it belongs to a state museum in Italy, whose law on cultural property (Codice dei beni culturali, articles 107 and 108) can ask for leave and a fee where pictures of such things are used to earn money. The page does not speak of that, and it was not looked into further here.
+- They hang one and a half times as large as they are, which makes their heads as large as life. The cut picture is 0.891 as wide as it is high, the page's stated size 0.914: a little of the plaster's edge was cut off with the frame.
+- The page gives the couple's names in its title and in its French and Italian text; the older name for the man, Paquius Proculus, is in the same text as a mistake.
+- He is a scan of a plaster cast, not of a marble, and is shown as marble. The page does not say which marble the cast was taken from. There is a second Caesar among the museum's scans (KAS1034), whose own title ends in a question mark; this one's does not.
+- The scan's page also calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan of a head.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| KAS297, 3D model.stl | 3777e48425b4e940a5e2be37ca8289ac91b71d4187f863e104779938a7f7054e |
+| MANNapoli 9058 couple painting.jpg | e3f896f04fab40a44d1c51eba47fd98c4a49f1ec5155561375c808ec0db708c7 |
+
 ## Before taking another set
 
 Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.

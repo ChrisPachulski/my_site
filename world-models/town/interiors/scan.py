@@ -51,6 +51,10 @@ SCANS = {
     'antinous-dionysus': dict(file='smk/KAS1513-antinous-dionysus.stl', high=0.66, front=-62.0, triangles=7500, face=(0.55, 0.18, 0.16), locks=0.55, bow=35.0, wide=1024, tall=1024,
                               page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Buste_fra_statue_af_Antinoos_som_Dionysos,_med_efeukrans_med_druer,_,_KAS1513,_Statens_Museum_for_Kunst,_3D_model.stl',
                               url='https://upload.wikimedia.org/wikipedia/commons/8/8b/Ubekendt%2C_Buste_fra_statue_af_Antinoos_som_Dionysos%2C_med_efeukrans_med_druer%2C_%2C_KAS1513%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # The one of these whose page gives his size: 0.52 m, foot and all, so his head is as large as life. The face's middle is given out before the nose, as homer's is. The foot's own triangles, a fifth of them, are not used (counting-house.py portrait()).
+    'julius-caesar': dict(file='smk/KAS297-julius-caesar.stl', high=0.52, front=-90.0, triangles=9700, face=(0.70, 0.40, 0.36), locks=0.95, wide=1024, tall=1024,
+                          page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Julius_Caesar,_,_KAS297,_Statens_Museum_for_Kunst,_3D_model.stl',
+                          url='https://upload.wikimedia.org/wikipedia/commons/1/11/Ubekendt%2C_Julius_Caesar%2C_%2C_KAS297%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 
