@@ -409,6 +409,7 @@ function doves(ctx, source, day, light) {
 
 // The coop's. Its place, its ramp and its trough are districts/west.py's SPOTS and polish/west/backs.py coop().
 const COOP = { x: -40.1, z: 52.2 };                                   // it looks along -x
+const ROOM = 0.6;                                                     // no nearer to a visitor than this, in metres
 const YARD = { x: -42.0, z: 51.7, r: 1.9 };
 const BLOCKED = [[-41.24, 52.86, 0.52], [-41.2, 52.2, 0.42], [-41.6, 52.2, 0.36], [-40.7, 52.2, 1.15]];      // the trough, the ramp, the coop: x, z, how near
 // After hours, on the coop's own marks: across it, up, out before it, which way it looks, size, coat, the wing it wakes with.
@@ -431,13 +432,52 @@ function hens(ctx, source, day, light) {
     const cock = i === 1;
     return bird({ i, x, z, y: height(x, z), floor: height(x, z), yaw: r() * TAU, size: cock ? 1.2 : 0.98 + 0.12 * r(), coat: cock ? 3 : [0, 3, 1, 2, 0, 1][i], more: cock ? 1.55 : 1, until: 3 * r(), step: r() * 6 });
   });
+  // Nothing solid stands where a hen does, so it is for her to give way: aside from the line a visitor walks, not along it in front of them.
+  const last = { x: 0, z: 0, seen: false };
+  const way = [0, 0];                                                 // the visitor's, a unit long, or nothing while they stand
+  function watch(eye) {
+    if (!eye) { last.seen = false; return; }
+    const [dx, dz] = [eye.x - last.x, eye.z - last.z];
+    const d = Math.hypot(dx, dz);
+    [way[0], way[1]] = last.seen && d > 0.004 && d < 3 ? [dx / d, dz / d] : [0, 0];
+    Object.assign(last, { x: eye.x, z: eye.z, seen: true });
+  }
+  function aside(b, eye, far) {                                       // where she would be, far from them: to the side she is on, or the other if something stands there
+    const [rx, rz] = [b.x - eye.x, b.z - eye.z];
+    const d = Math.hypot(rx, rz) || 1;
+    const moves = Math.hypot(...way) > 0.5;
+    const side = moves ? (way[1] * rx - way[0] * rz < 0 ? -1 : 1) : 1;
+    const base = moves ? Math.atan2(side * way[1], -side * way[0]) : Math.atan2(rx / d, rz / d);
+    for (const a of [base, base + 0.7, base - 0.7, base + 1.5, base - 1.5, base + Math.PI]) {
+      const to = [eye.x + Math.sin(a) * far, eye.z + Math.cos(a) * far];
+      if (clear(...to)) return to;
+    }
+    return [b.x, b.z];
+  }
+  function hop(b, eye) {                                              // the least that leaves them ROOM, and to the side
+    const [rx, rz] = [b.x - eye.x, b.z - eye.z];
+    if (Math.hypot(...way) > 0.5) {
+      const along = rx * way[0] + rz * way[1];
+      const wide = (way[1] * rx - way[0] * rz < 0 ? -1 : 1) * Math.sqrt(Math.max(0, ROOM * ROOM - along * along));
+      const to = [eye.x + way[0] * along + way[1] * wide, eye.z + way[1] * along - way[0] * wide];
+      if (clear(...to)) return to;
+    }
+    let [best, least] = [[b.x, b.z], Infinity];                         // against the coop: the nearest free place about them
+    for (let k = 0; k < 32; k += 1) {
+      const to = [eye.x + Math.sin((k / 32) * TAU) * ROOM, eye.z + Math.cos((k / 32) * TAU) * ROOM];
+      const d = Math.hypot(to[0] - b.x, to[1] - b.z);
+      if (d < least && clear(...to)) [best, least] = [to, d];
+    }
+    return best;
+  }
   function walk(b, dt, pace) {
     const [dx, dz] = [b.to[0] - b.x, b.to[1] - b.z];
     const d = wrap(Math.atan2(dx, dz) - b.yaw);
-    b.yaw += clamp(d, -4.5 * dt, 4.5 * dt);
+    const quick = pace > 1;
+    b.yaw += clamp(d, -(quick ? 14 : 4.5) * dt, (quick ? 14 : 4.5) * dt);
     const go = Math.min(pace * dt * clamp(1.3 - Math.abs(d), 0, 1), Math.hypot(dx, dz));
     const [x, z] = [b.x + Math.sin(b.yaw) * go, b.z + Math.cos(b.yaw) * go];
-    if (!clear(x, z) || all.some((o) => o !== b && o.does !== 'peer' && Math.hypot(o.x - x, o.z - z) < 0.42 && Math.hypot(o.x - x, o.z - z) < Math.hypot(o.x - b.x, o.z - b.z))) { b.until = 0; return; }
+    if (!clear(x, z) || (!quick && all.some((o) => o !== b && o.does !== 'peer' && Math.hypot(o.x - x, o.z - z) < 0.42 && Math.hypot(o.x - x, o.z - z) < Math.hypot(o.x - b.x, o.z - b.z)))) { b.until = 0; return; }
     b.x = x;
     b.z = z;
     b.step += go * 21;
@@ -452,11 +492,7 @@ function hens(ctx, source, day, light) {
       if (t > b.until) { b.until = t + 0.5 + 1.8 * r(); b.want = [(r() - 0.5) * 2.2, (r() - 0.4) * 0.5]; }
     } else {
       const near = eye ? Math.hypot(eye.x - b.x, eye.z - b.z) : 99;
-      if (near < 1.35 && b.does !== 'run') {                            // out from under a visitor's feet
-        const a = Math.atan2(b.x - eye.x, b.z - eye.z) + (r() - 0.5);
-        const to = [b.x + Math.sin(a) * 1.5, b.z + Math.cos(a) * 1.5];
-        Object.assign(b, { does: 'run', until: t + 1.3, to: clear(...to) ? to : spot() });
-      }
+      if (near < 2 && (b.does !== 'run' || t > b.until - 0.5)) Object.assign(b, { does: 'run', until: t + 0.9, to: aside(b, eye, 2.3 + 0.4 * r()) });
       if (t > b.until) {
         const k = r();
         const cock = b.coat === 3;
@@ -465,12 +501,16 @@ function hens(ctx, source, day, light) {
         if (b.does === 'walk') b.to = spot();
         b.look = 0;
       }
-      if (b.does === 'walk' || b.does === 'run') walk(b, dt, b.does === 'run' ? 1.5 : 0.36);
+      if (b.does === 'walk' || b.does === 'run') walk(b, dt, b.does === 'run' ? 2.8 : 0.36);
       else {
         b.left = soft(b.left, 0, dt, 0.08);
         b.right = soft(b.right, 0, dt, 0.08);
         b.thrust = soft(b.thrust, 0, dt, 0.08);
         if (b.does === 'stand' && t > (b.look || 0)) { b.look = t + 0.4 + 1.1 * r(); b.want = [(r() - 0.5) * 2.0, (r() - 0.45) * 0.5]; }
+      }
+      if (eye && Math.hypot(eye.x - b.x, eye.z - b.z) < ROOM) {        // they are quicker than any hen: a hop out of the way
+        [b.x, b.z] = hop(b, eye);
+        b.step += dt * 40;
       }
       b.y = b.floor = height(b.x, b.z);
     }
@@ -481,6 +521,7 @@ function hens(ctx, source, day, light) {
     b.pitch = soft(b.pitch, b.does === 'peck' ? 0.42 + 0.10 * dab : b.does === 'run' ? 0.12 : 0, dt, 0.12);
   }
   function update(t, dt, calm, eye) {
+    watch(eye);
     for (const b of all) {
       if (b.does === 'sleep') {                                         // sunk, a slow breath; now and then the first of them lifts her head and looks who is there
         const wake = b.i === 1 ? ramp(0.55, 0.60, (t % 23) / 23) * (1 - ramp(0.80, 0.86, (t % 23) / 23)) : 0;
