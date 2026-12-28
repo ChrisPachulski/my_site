@@ -3,7 +3,7 @@
 //                                               and <id>-shell, -day and -night.glb, one process each other district (districts/<id>.py)
 //   world-models/village/arch/backdrop.py       backdrop.glb: the wall, the hills, the aqueduct
 // into public/world/village/, then checks each .glb: no Draco, no textures or UVs, the baked shade (COLOR_0)
-// on every primitive, material names the village can paint, every figure the plan names, and the budgets.
+// on every primitive, material names the village can paint, every figure the plan names, no ground that faces down, and the budgets.
 //
 //   node scripts/build-village-models.mjs                  everything (about five minutes on an idle machine)
 //   node scripts/build-village-models.mjs day south        only these: shell, day and night are the forecourt's, south, east and west a district's three
@@ -21,9 +21,12 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CAST } from '../src/world/village/plan.js';
 import { TOWN } from '../src/world/village/paint.js';
 import { DISTRICTS } from '../src/world/village/districts/index.js';
+import { unstep } from '../src/world/village/batch.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'world', 'village');
@@ -44,6 +47,7 @@ const BUDGET = {
   town: { wire: 6900 * 1000 },
 };
 const MAPS = path.join(ROOT, 'src', 'world', 'village', 'detail.webp');   // world-models/town/detail_maps.py makes it
+const GROUND = /^(ground|until-.*)$/;                                      // the shells' groups that are the ground (export_site.py)
 const PAINTED = /^(stone|lit|paint|glow)-[a-z][a-zA-Z0-9-]*$/;
 
 function blender() {
@@ -88,6 +92,31 @@ function inspect(file) {
   return { drawn, problems, names: (json.nodes ?? []).map((n) => n.name), wire: gzipSync(buf, { level: 9 }).length };
 }
 
+// The ground of a shell that faces down: the site draws a face from its front alone, so a sheet of it turned over is a hole with the ground still in the file. Every face of
+// the ground's meshes that looks down (a block's underside does) has to have one that looks up over its middle. What is laid piece by piece is not looked at.
+async function faceDown(file) {
+  const buf = readFileSync(file);
+  const { scene } = await new GLTFLoader().parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), '');
+  unstep(scene);
+  scene.updateMatrixWorld(true);
+  const [up, down] = [[], []];
+  for (const top of scene.children) if (GROUND.test(top.name)) top.traverse((o) => {
+    if (!o.isMesh) return;
+    const { index, attributes: { position } } = o.geometry;
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(position, index.getX(i + k)).applyMatrix4(o.matrixWorld));
+      const area = ((b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z)) / 2;
+      if (Math.abs(area) > 1e-4) (area > 0 ? up : down).push({ a, b, c, area: Math.abs(area) });
+    }
+  });
+  const over = (t, x, y, z) => {
+    const side = (p, q) => (q.z - p.z) * (x - p.x) - (q.x - p.x) * (z - p.z);
+    return Math.max(t.a.y, t.b.y, t.c.y) > y - 0.002 && side(t.a, t.b) >= -1e-6 && side(t.b, t.c) >= -1e-6 && side(t.c, t.a) >= -1e-6;
+  };
+  const bare = down.filter(({ a, b, c }) => !up.some((t) => over(t, (a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3, (a.z + b.z + c.z) / 3)));
+  return { looked: up.length + down.length, bare };
+}
+
 const args = process.argv.slice(2);
 const wanted = args.filter((a) => !a.startsWith('--'));
 for (const w of wanted) if (!FILES[w]) { console.log('FAILED: no file ' + w + ' (' + Object.keys(FILES).join(', ') + ')'); process.exit(1); }
@@ -129,6 +158,12 @@ for (const name of NAMES) {
   got[key] = inspect(file);
   console.log(name + ': ' + got[key].drawn + ' triangles drawn, ' + (statSync(file).size / 1024).toFixed(0) + ' kB, ' + (got[key].wire / 1024).toFixed(0) + ' kB gzipped');
   for (const p of got[key].problems) { failed += 1; console.log('FAILED: ' + name + ': ' + p); }
+  if (/-shell$/.test(name)) {
+    const { looked, bare } = await faceDown(file);
+    const at = bare[0] && [bare[0].a.x, bare[0].a.z].map((v) => v.toFixed(1)).join(', ');
+    console.log(name + ': its ground is ' + looked + ' faces, ' + bare.length + ' of them face down');
+    if (bare.length || !looked) { failed += 1; console.log('FAILED: ' + name + (looked ? ': ' + bare.reduce((n, t) => n + t.area, 0).toFixed(0) + ' square metres of its ground face down and are not drawn, first at ' + at : ' has no ground')); }
+  }
 }
 for (const { name: f } of readdirSync(OUT, { withFileTypes: true }).filter((e) => !e.isDirectory())) if (!NAMES.some((name) => name + '.glb' === f)) { failed += 1; console.log('FAILED: ' + f + ' is nobody\'s: a visitor would never fetch it, and a build would still ship it'); }
 const maps = existsSync(MAPS) ? gzipSync(readFileSync(MAPS), { level: 9 }).length : Infinity;
