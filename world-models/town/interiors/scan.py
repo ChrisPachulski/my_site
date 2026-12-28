@@ -28,6 +28,10 @@ SCANS = {
     'minatia-polla': dict(file='smk/KAS1227-minatia-polla.stl', high=0.455, front=-90.0, triangles=7400, face=(0.66, 0.17, 0.17), wide=1024, tall=1024,
                           page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_ung_pige,_Minatia_Polla,_,_KAS1227,_Statens_Museum_for_Kunst,_3D_model.stl',
                           url='https://upload.wikimedia.org/wikipedia/commons/9/9e/Ubekendt%2C_Portr%C3%A6t_af_ung_pige%2C_Minatia_Polla%2C_%2C_KAS1227%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # The goddess of marriage, for the shrine: larger than life, 0.27 m from chin to crown. Her neck leans back from under her head, so the front of it and her breast keep their own corners.
+    'hera-barberini': dict(file='smk/KAS622-hera-barberini.stl', high=0.580, front=-90.0, triangles=6900, face=(0.74, 0.10, 0.25), wide=1024, tall=1024,
+                           page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hoved_fra_statuen_Hera_Barberini,_,_KAS622,_Statens_Museum_for_Kunst,_3D_model.stl',
+                           url='https://upload.wikimedia.org/wikipedia/commons/b/bd/Ubekendt%2C_Hoved_fra_statuen_Hera_Barberini%2C_%2C_KAS622%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 
