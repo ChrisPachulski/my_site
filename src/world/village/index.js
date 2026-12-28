@@ -41,6 +41,7 @@ import { KIND, makeBundle } from './bundle.js';
 import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampGrid, villageMaterial } from './material.js';
 import { clouds, ranges } from './distance.js';
 import { sortOf } from './finish.js';
+import { skyClock } from '../aurora.js';
 import { makeFigure } from './figures.js';
 import { makeDragon } from './dragon.js';
 import { districtStandin, standin } from './standins.js';
@@ -1073,14 +1074,31 @@ function halos({ THREE, rig }, lights) {
 // After hours the oculus sends its column up: a shaft of light, thickest at its middle, gone into the sky.
 // Drawn with the halos, for their reason.
 function beam({ THREE, rig }) {
+  // Its sides are nowhere: it is brightest where the eye looks through its middle and gone before the shape it is drawn on ends.
   const from = 18.1;
   const tall = 130;
-  const g = new THREE.CylinderGeometry(4.8, 3.05, tall, 40, 1, true);
+  const g = new THREE.CylinderGeometry(6.6, 5.0, tall, 40, 1, true);
   g.translate(0, from + tall / 2, 0);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { tint: { value: rig.color(TOWN['lit-beam'][1], 0.42) } },
-    vertexShader: 'varying float vUp; varying vec3 vN; varying vec3 vAt; void main() { vUp = uv.y; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vAt = p.xyz; gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform vec3 tint; varying float vUp; varying vec3 vN; varying vec3 vAt; void main() { float through = abs(dot(normalize(vN.xz), normalize(vAt.xz))); float a = pow(through, 1.6) * pow(1.0 - vUp, 2.2) * (0.75 + 0.25 * exp(-vUp * 40.0)); gl_FragColor = vec4(tint * a, 1.0);\n#include <colorspace_fragment>\n}',
+    uniforms: { tint: { value: rig.color('#cdbcff', 0.42) }, time: skyClock },
+    vertexShader: 'varying float vUp; varying vec3 vN; varying vec3 vAt; varying vec3 vW; void main() { vUp = uv.y; vN = normalMatrix * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 p = viewMatrix * w; vAt = p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: `uniform vec3 tint; uniform float time; varying float vUp; varying vec3 vN; varying vec3 vAt; varying vec3 vW;
+float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x) {
+  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+void main() {
+  float through = abs(dot(normalize(vN.xz), normalize(vAt.xz)));
+  float off = 1.0 - through * through;                                 // from the middle, squared: 1 at the side
+  float a = (exp(-3.6 * off) - 0.0273) * (1.0 - off * off) * smoothstep(1.0, 0.30, vUp) * (0.86 + 0.14 * exp(-vUp * 26.0));
+  vec3 p = vW - vec3(0.0, 0.22 * time, 0.0);
+  float dust = 0.55 * noise(p * vec3(0.55, 0.16, 0.55)) + 0.45 * noise(p * vec3(1.7, 0.6, 1.7) + 9.0);
+  float mote = smoothstep(0.80, 0.97, noise(p * 4.2)) * (1.0 - smoothstep(0.10, 0.40, fwidth(vW.y)));
+  gl_FragColor = vec4(tint * a * (0.76 + 0.44 * dust + 0.7 * mote), 1.0);
+  #include <colorspace_fragment>
+}`,
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.FrontSide,
   }));
   m.name = 'village-beam';

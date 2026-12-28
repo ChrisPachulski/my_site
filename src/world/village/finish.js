@@ -9,6 +9,10 @@
 //
 // Instanced pieces also know themselves: vVlOwn is the spot's place on the piece and the piece's half
 // size, in metres along its own x and z; vVlSeed a number of its own from where it is laid.
+import { aurora } from '../aurora.js';
+// How bright a lit window's room is after hours, by its own number: one in seven has a banked fire and no more, then a candle, a room with company in it, a feast.
+// The wall about it is lit by the same (material.js).
+export const roomLevel = (who) => `(${who} < 0.14 ? 0.12 : ${who} < 0.27 ? 0.75 : ${who} < 0.80 ? 2.00 : 2.60)`;
 export const FINISH = {
   none: 0, stone: 1, plaster: 2, tile: 3, paving: 4, earth: 5, wood: 6, leaf: 7, water: 8,
   brick: 9, marble: 10, granite: 11, slab: 12, basalt: 13, bronze: 14, slate: 15, cloth: 16, dado: 17, infill: 18,
@@ -933,25 +937,44 @@ export const SURFACE = `
     float pitch = q.x > 0.0 ? 4.55 : 6.17;
     float bay = front ? (q.z - (q.x > 0.0 ? 37.0 : 37.7)) / pitch : along / 2.05 + 0.31;
     float lx = front ? (fract(bay) - 0.5) * pitch : (fract(bay) - 0.5) * 2.05;
-    float id = vlH2(vec2(floor(bay), floor(q.y / 2.6) + (q.x > 0.0 ? 9.0 : 3.0)));
+    float storey_ = floor(q.y / 2.6);
+    #ifndef VL_DAY
+    if (q.y > 4.2 && q.y < 7.4) storey_ = 2.0;                            ${'' /* the upper floor's windows are whole */}
+    #endif
+    float id = vlH2(vec2(floor(bay), storey_ + (q.x > 0.0 ? 9.0 : 3.0)));
     float who = fract(id * 7.13);
     vec2 pane = floor(vec2(along + q.y * 0.78, along - q.y * 0.78) / 0.20);
     float jit = vlH2(pane + id * 9.0);
-    vec2 lamp_ = vec2(0.42 * (fract(id * 31.7) - 0.5), front && q.y > 4.2 ? 5.35 : floor(q.y / 2.6) * 2.6 + 1.5);
-    float near = exp(-dot((vec2(lx, q.y) - lamp_) * vec2(1.5, 1.2), (vec2(lx, q.y) - lamp_) * vec2(1.5, 1.2)));
-    vec3 glow = mix(vec3(1.0, 0.44, 0.15), vec3(1.0, 0.80, 0.52), near);
-    float level = who < 0.22 ? 0.12 : who < 0.45 ? 0.36 : 0.66;          ${'' /* a banked fire, one candle, a room with company in it */}
-    vlPaint *= glow * level * (0.30 + 1.10 * near) * (0.84 + 0.28 * jit);
-    float drawn = who > 0.45 && who < 0.68 ? 1.0 : 0.0;                  ${'' /* a curtain over one light, or over both */}
-    float hang = step(who < 0.58 ? 0.0 : -9.0, lx) * drawn;
-    vec3 cloth_ = fract(id * 53.0) < 0.5 ? vec3(1.0, 0.36, 0.22) : vec3(1.0, 0.78, 0.44);
-    vlPaint *= mix(vec3(1.0), cloth_ * (0.48 + 0.20 * sin(lx * 46.0 + 2.5 * vlN2(u * 3.0))), hang);
+    #ifndef VL_DAY
+    float mid_ = storey_ == 2.0 ? 5.35 : storey_ * 2.6 + 1.5;
+    ${'' /* The room behind the glass, an arm and a half deep: what stands in it slides against the lattice as one walks by. */}
+    vec3 in_ = q - cameraPosition; float to_ = max(abs(dot(in_, wn)), 0.25 * length(in_));
+    vec2 past = clamp(vec2(abs(wn.x) > abs(wn.z) ? in_.z : in_.x, in_.y) / to_, -1.6, 1.6);
+    vec2 at_ = vec2(lx, q.y - mid_); vec2 back = at_ + past * 0.95;
+    float level = ${roomLevel('who')} * (0.80 + 0.40 * fract(id * 91.3));
+    vec2 lamp_ = vec2(0.90 * (fract(id * 31.7) - 0.5), 0.22); float near = exp(-dot((back - lamp_) * vec2(0.95, 1.15), (back - lamp_) * vec2(0.95, 1.15)));
+    float cool = fract(id * 17.9);                                       ${'' /* tallow in one house, wax in the next */}
+    float room = 1.0;
+    room *= mix(0.62, 1.0, smoothstep(0.02, 0.07, abs(back.y - 0.62 - 0.12 * cool)));                              ${'' /* a beam under its ceiling */}
+    float post = 0.75 * (fract(id * 23.7) - 0.5) + 0.55 * sign(0.5 - fract(id * 31.7)); room *= mix(0.50, 1.0, smoothstep(0.13, 0.17, abs(back.x - post) + 0.4 * step(0.30, back.y)));      ${'' /* a press or a chair's back against the far wall */}
+    if (who > 0.40 && who < 0.92) {                                       ${'' /* and now and then somebody goes across */}
+      vec2 mid2 = at_ + past * 0.45; float walk = 3.4 * sin(vlTime * 0.085 * (0.7 + 0.6 * cool) + id * 60.0) + 0.5 * sin(vlTime * 0.31 + id * 20.0);
+      vec2 s = mid2 - vec2(walk, -0.02 + 0.012 * sin(vlTime * 3.1 + id * 9.0)); float who_ = min(length(s * vec2(1.12, 1.0)) - 0.115, max(abs(s.x) - 0.24 + 0.30 * max(s.y + 0.16, 0.0), s.y + 0.15));
+      room *= mix(0.24, 1.0, smoothstep(-0.03, 0.06, who_));
+    }
+    float lit_ = level * (0.58 + 0.80 * near) * room * (0.84 + 0.30 * jit);
+    vlPaint *= lit_ * mix(vec3(1.0, 0.36 + 0.10 * cool, 0.08 + 0.10 * cool), vec3(1.0, 0.90, 0.72 + 0.10 * cool), smoothstep(0.10, 1.50, lit_));      ${'' /* the dimmer the redder, as lamplight is */}
+    float drawn = who > 0.45 && who < 0.62 ? 1.0 : 0.0;                  ${'' /* a curtain over one light, or over both */}
+    float hang = step(who < 0.55 ? 0.0 : -9.0, lx) * drawn;
+    vec3 cloth_ = fract(id * 53.0) < 0.5 ? vec3(1.0, 0.44, 0.28) : vec3(1.0, 0.82, 0.52);
+    vlPaint *= mix(vec3(1.0), cloth_ * (0.62 + 0.20 * sin(lx * 46.0 + 2.5 * vlN2(u * 3.0))), hang);
     if (who > 0.68 && front) {                                             ${'' /* what stands on the sill inside: a jug and a candlestick, or a plant */}
       vec2 s = vec2(lx + 0.26, q.y - 4.92);
       float jug = min(length((s - vec2(0.0, 0.09)) * vec2(1.0, 0.85)) - 0.10, max(abs(s.x) - 0.035, abs(s.y - 0.20) - 0.09));
       if (who > 0.86) jug = min(jug, length((s - vec2(0.0, 0.34)) * vec2(1.0, 1.1)) - 0.17 - 0.05 * vlN2(s * 21.0));
       vlPaint *= mix(0.16, 1.0, smoothstep(-0.008, 0.012, jug));
     }
+    #endif
     vlRipple = (vec3(jit, fract(jit * 9.0), fract(jit * 57.0)) - 0.5) * 0.10;
     vlMirror = 0.7;
   } else if (${is('hill')}) {
@@ -984,6 +1007,20 @@ export const SURFACE = `
     vlTilt = vec3(-lump, 0.0, -lump2) * 2.6 - vec3(vlN2(g * 0.42 + 4.3) - vlN2(g * 0.42 + 4.0), 0.0, 0.0) * 0.5;
     #ifdef VL_DAY
     k = mix(k, vec3(0.62, 0.82, 1.30), 0.20 * smoothstep(180.0, 300.0, length(g - vec2(0.0, 50.0))));
+    #else
+    ${'' /* After hours the fields are paler than their hedges, a road or two runs between them, and here and there a farm has a window lit. */}
+    k *= mix(1.45, 0.72, dark_);
+    float road_ = abs(vlF2(g * 0.0085 + 83.0) - 0.5); road_ = road_ * px / max(fwidth(road_), 1e-5);
+    k = mix(k, vec3(1.75, 1.65, 1.60) * (0.85 + 0.30 * fine_), 0.80 * (1.0 - smoothstep(1.3, 2.3 + px, road_ + 0.8 * (fine_ - 0.5))) * smoothstep(9.0, 3.0, q.y));
+    vec2 farm_ = floor(g / 34.0); float who_ = vlH2(farm_ + 5.0);
+    if (who_ > 0.80 && q.y < 14.0 && max(abs((farm_.x + 0.5) * 34.0 + 3.0) - 60.0, abs((farm_.y + 0.5) * 34.0 - 61.0) - 92.0) > 42.0) {      ${'' /* well out from the wall: from it a near one would want a house round it */}
+      vec2 off_ = g - (farm_ + 0.25 + 0.5 * vec2(vlH2(farm_ + 17.0), vlH2(farm_ + 31.0))) * 34.0;
+      vec2 to_ = g - cameraPosition.xz; float run_ = max(length(to_), 1.0); to_ /= run_;
+      float wide_ = max(0.40, 1.1 * run_ * 0.0011); float deep_ = wide_ / clamp(abs(cameraPosition.y - q.y) / run_, 0.05, 1.0);      ${'' /* as an upright window shows, though it lies on the ground */}
+      float lamp_ = exp(-pow(dot(off_, vec2(-to_.y, to_.x)) / wide_, 2.0) - pow(dot(off_, to_) / deep_, 2.0));
+      vlPaint = mix(vlPaint, vec3(1.0, 0.60, 0.24), step(0.02, lamp_)); vlLit = max(vlLit, 0.85 * lamp_);
+      k += vec3(1.5, 0.75, 0.25) * exp(-dot(off_, off_) / 14.0);
+    }
     #endif
   } else if (${is('earth')}) {
     ${'' /* Packed earth: under the paving it is what fills the joints; beyond it, trodden ground with grass come through. */}
@@ -1377,17 +1414,14 @@ export const RELIEF = `
 // The bright barred window that glaze, glass and cast metal show (vlRound()). false: they show the sky, the fronts and the paving only.
 export const SHARP_WINDOW = true;
 export const MIRROR = `
+#ifndef VL_DAY
+${aurora({ steps: 9, fine: false })}
+#endif
 vec3 vlSkyAt(vec3 d) {
   #ifdef VL_DAY
   return mix(vlAir[0].rgb, vlAir[1].rgb, pow(clamp(d.y * 1.18, 0.0, 1.0), 0.6));
   #else
-  vec2 p = d.xz / (max(d.y, 0.0) + 0.35);
-  float v = (p.y * 0.8 + p.x * 0.35 + 0.55 * (vlN2(p * 1.6) * 0.75 + 0.12 - 0.5)) / 0.16;
-  float f = fract(v);
-  float edge = 0.62 - 0.38 * cos(6.2832 * (f + 0.12));
-  float pick = mod(floor(v), 3.0); float on = smoothstep(0.55, 1.0, f);      ${'' /* one hue runs into the next: where they changed at a line the paving had a map's coast on it */}
-  vec3 band = mix(pick < 0.5 ? vlAir[0].rgb : pick < 1.5 ? vlAir[1].rgb : vlAir[2].rgb, pick < 0.5 ? vlAir[1].rgb : pick < 1.5 ? vlAir[2].rgb : vlAir[0].rgb, on);
-  return mix(vec3(dot(band, vec3(0.33))), band, 0.8) * edge * 0.30 + vec3(0.014, 0.012, 0.036);
+  return 1.30 * auroraAt(normalize(vec3(d.x, max(d.y, 0.0), d.z)), vlSkyClock) + vec3(0.014, 0.012, 0.036);
   #endif
 }
 ${'' /* What the porch's floor shows, and the way line's bronze from the room out: the open side under the beam, with the town's fronts along its foot, */}
