@@ -37,12 +37,17 @@ const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown
 const NAV_OF = { card: 'home', table: 'home', sky: 'home', forecourt: 'home', about: 'about', skills: 'skills', engine: 'portfolio', projects: 'portfolio', resume: 'resume', education: 'resume', writing: 'writing', contact: 'contact' };
 
 // data-walk-place: outdoors, what the part of the town the visitor is in is called (src/world/village/districts/), shown for the forecourt's name.
-const ATTRS = ['data-walk', 'data-walk-station', 'data-walk-panel', 'data-world', 'data-walk-look', 'data-walk-aim', 'data-walk-place'];
+const ATTRS = ['data-walk', 'data-walk-station', 'data-walk-panel', 'data-world', 'data-walk-look', 'data-walk-aim', 'data-walk-place', 'data-walk-door'];
+// data-walk-door: before the south door while it is shut, why.
+const DOOR = {
+  waking: 'The town outside is still waking. The door opens when it is ready.',
+  shut: 'The town did not load, so this door stays shut.',
+};
 const NAV_H = 80;
 
 const html = () => document.documentElement;
 const readAttrs = () => ATTRS.map((a) => html().getAttribute(a) ?? '').join('|');
-const noAttrs = () => '||||||';
+const noAttrs = () => '|||||||';
 function watchAttrs(fn) {
   const mo = new MutationObserver(fn);
   mo.observe(html(), { attributes: true, attributeFilter: ATTRS });
@@ -98,7 +103,7 @@ const stop = (e) => e.stopPropagation();
 
 export default function WalkHud() {
   const attrs = useSyncExternalStore(watchAttrs, readAttrs, noAttrs);
-  const [walk, station, panel, world, look, aim, place] = attrs.split('|');
+  const [walk, station, panel, world, look, aim, place, door] = attrs.split('|');
   const on = walk === 'on';
   const [aimVerb, aimAt] = aim.split(' ');
   const aimed = look === 'mouse' && wordOf(aimVerb) && STATIONS[aimAt] ? wordOf(aimVerb) + (AIM_AT.has(aimVerb) ? ' ' + STATIONS[aimAt].at : '') : '';
@@ -301,6 +306,7 @@ export default function WalkHud() {
           <span className="sep" aria-hidden="true">/</span><kbd>Esc</kbd> {open ? 'back to the room' : look === 'mouse' ? 'frees the cursor' : 'read as page'}
         </p>
         )}
+        <p className="walk-door" role="status">{!open && DOOR[door]}</p>
         <div className="walk-reticle" aria-hidden="true" />
         {aimed && !open && <p className="walk-aim" aria-hidden="true"><kbd>F</kbd> {aimed}</p>}
       </div>

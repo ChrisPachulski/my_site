@@ -7,6 +7,7 @@
 # object per register: shell, day, night, with the lantern-<n> and ember-<n> pieces as their children.
 #
 #   m = Model('fountain'); m.box('stone-trim', ...); m.finish(views)
+import importlib.util
 import json
 import math
 import os
@@ -20,8 +21,11 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-sys.path.insert(0, os.path.join(ROOT, 'world-models'))
-import kit                                                  # noqa: E402
+# The room's kit has this file's own name, so it is loaded by its path.
+spec = importlib.util.spec_from_file_location('room_kit', os.path.join(ROOT, 'world-models', 'room', '_kit.py'))
+kit = importlib.util.module_from_spec(spec)
+sys.modules['room_kit'] = kit
+spec.loader.exec_module(kit)
 
 kit.KINDS = ('stone', 'lit', 'paint', 'glow')
 kit.PREVIEW = {**kit.PREVIEW, 'paint': ((0.6, 0.5, 0.4), 0.85), 'glow': ((1.0, 0.8, 0.4), 0.9)}

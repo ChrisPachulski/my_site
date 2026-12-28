@@ -25,6 +25,7 @@
                              for the cursor, or a panel is open: a click on the room looks again).
                              The HUD's key strip says which.
      data-walk-place="name"  outdoors, what the part of the town the visitor is in is called.
+     data-walk-door="waking" | "shut"  before the south door while it is shut: the town is on its way, or did not load.
 
    Requests from the HUD: window.dispatchEvent(new CustomEvent('walk:request', { cancelable: true,
    detail: { action } })), action one of
@@ -174,6 +175,13 @@
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
 :root:not([data-walk-look="mouse"]) .walk-aim { display: none; }
+.walk-door {
+  position: absolute; left: 50%; top: 62%; translate: -50% 0; margin: 0; padding: 8px 14px; max-width: calc(100vw - 48px);
+  font-family: var(--mono); font-size: var(--text-label-sm); letter-spacing: var(--tracking-label); color: var(--ink);
+  background: color-mix(in oklab, var(--bg) 82%, transparent); border-radius: 3px;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.walk-door:empty { display: none; }
 .walk-keys-more {
   display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 0;
   font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
