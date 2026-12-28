@@ -1063,10 +1063,10 @@ function beam({ THREE, rig }) {
   // Its sides are nowhere: it is brightest where the eye looks through its middle and gone before the shape it is drawn on ends.
   const from = 18.1;
   const tall = 130;
-  const g = new THREE.CylinderGeometry(7.4, 4.2, tall, 40, 1, true);
+  const g = new THREE.CylinderGeometry(6.6, 5.0, tall, 40, 1, true);
   g.translate(0, from + tall / 2, 0);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { tint: { value: rig.color('#cdbcff', 0.62) }, time: skyClock },
+    uniforms: { tint: { value: rig.color('#cdbcff', 0.42) }, time: skyClock },
     vertexShader: 'varying float vUp; varying vec3 vN; varying vec3 vAt; varying vec3 vW; void main() { vUp = uv.y; vN = normalMatrix * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 p = viewMatrix * w; vAt = p.xyz; gl_Position = projectionMatrix * p; }',
     fragmentShader: `uniform vec3 tint; uniform float time; varying float vUp; varying vec3 vN; varying vec3 vAt; varying vec3 vW;
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -1078,11 +1078,11 @@ float noise(vec3 x) {
 void main() {
   float through = abs(dot(normalize(vN.xz), normalize(vAt.xz)));
   float off = 1.0 - through * through;                                 // from the middle, squared: 1 at the side
-  float a = (exp(-3.4 * off * (0.45 + 0.55 * off)) - 0.0334) * pow(1.0 - vUp, 1.5) * (0.80 + 0.60 * exp(-vUp * 26.0));
+  float a = (exp(-3.6 * off) - 0.0273) * (1.0 - off * off) * smoothstep(1.0, 0.30, vUp) * (0.86 + 0.14 * exp(-vUp * 26.0));
   vec3 p = vW - vec3(0.0, 0.22 * time, 0.0);
   float dust = 0.55 * noise(p * vec3(0.55, 0.16, 0.55)) + 0.45 * noise(p * vec3(1.7, 0.6, 1.7) + 9.0);
   float mote = smoothstep(0.80, 0.97, noise(p * 4.2)) * (1.0 - smoothstep(0.10, 0.40, fwidth(vW.y)));
-  gl_FragColor = vec4(tint * a * (0.70 + 0.55 * dust + 0.8 * mote), 1.0);
+  gl_FragColor = vec4(tint * a * (0.76 + 0.44 * dust + 0.7 * mote), 1.0);
   #include <colorspace_fragment>
 }`,
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.FrontSide,
