@@ -52,7 +52,7 @@ export function sunHit(dir = SUN) {
 }
 
 // The aurora, once for the sky and for what mirrors it or is lit by it (village/finish.js, village/material.js): sheets of light hung over the
-// country, one along the north from side to side and a shorter one in the south-east; the oculus has a little one of its own. Seen from the town a sheet is a folded line on the plan, HEM high at
+// country, one along the north from side to side and a shorter one in the south-east. Seen from the town a sheet is a folded line on the plan, HEM high at
 // its foot and some two to four of that at its top. A ray is followed over the plan in steps and asked how much of the sheet it goes through at each, so
 // a fold that is turned edge on is bright, one that comes back lies over the one behind, and the rays in it all rise to the zenith, as they do.
 // Each: which way it hangs (its middle, degrees east of north), how far off, how far along it goes to either hand, its strength and a number of its own.
@@ -77,7 +77,7 @@ vec3 auSheet(vec3 d, vec2 to, float off, vec2 ends, float own, float t) {
   vec2 g = vec2(dot(d.xz, vec2(-to.y, to.x)), dot(d.xz, to)) / flat_; float rise = d.y / flat_;
   if (g.y < 0.05 || rise <= 0.03) return vec3(0.0);
   float a = (off - 1.25) / g.y; float b = min((off + 1.25) / g.y, 15.0);      ${'' /* by the plan alone: bounded by the ray's own rise too, the steps showed as level lines across the rays */}
-  if (rise * b < ${fine ? '0.90' : '0.62'} || rise * a > 5.0 || a > b || g.x * b < ends.x && g.x * a < ends.x || g.x * a > ends.y && g.x * b > ends.y) return vec3(0.0);      ${'' /* under it, over it, or past either end */}
+  if (rise * b < ${fine ? '0.90' : '0.15'} || rise * a > 5.0 || a > b || g.x * b < ends.x && g.x * a < ends.x || g.x * a > ends.y && g.x * b > ends.y) return vec3(0.0);      ${'' /* under it, over it, or past either end */}
   float step_ = (b - a) / ${steps}.0; vec3 sum = vec3(0.0);
   float f0 = auFold(vec2(g.x * a + own, g.y * a - off), t);
   const float W = ${fine ? '0.075' : '0.16'};
@@ -91,35 +91,23 @@ vec3 auSheet(vec3 d, vec2 to, float off, vec2 ends, float own, float t) {
     f0 = f1;
     if (thick < 0.003) continue;
     vec2 at = g * r; float x = at.x + own; float h = rise * r;
-    if (h < ${fine ? '0.90' : '0.62'} || h > 5.0 || at.x < ends.x || at.x > ends.y) continue;
+    if (h < ${fine ? '0.90' : '0.15'} || h > 5.0 || at.x < ends.x || at.x > ends.y) continue;
     float along = x + 0.35 * at.y; float haze = exp(-0.10 * max(r - off, 0.0));
     float broad = auNoise(along * 1.9 + 0.020 * t + own); float ray = ${fine ? 'mix(0.5, auNoise(along * 13.0 - 0.11 * t), haze) * 0.62 + mix(0.5, auNoise(along * 37.0 + 0.16 * t), haze * haze) * 0.38' : '0.5'};
     float tall = mix(0.55, 1.9, broad) * mix(0.62, 1.38, ray);
     float u = (h - 0.94 - 0.10 * auNoise(along * 2.7 - 0.02 * t)) / tall;
-    if (u < ${fine ? '-0.1' : '-0.6'}) continue;
-    float foot = ${fine ? 'smoothstep(-0.015, 0.060, u * tall)' : 'smoothstep(-0.30, 0.55, u * tall)'};
+    if (u < ${fine ? '-0.1' : '-2.0'}) continue;
+    float foot = ${fine ? 'smoothstep(-0.015, 0.060, u * tall)' : 'smoothstep(-0.78, 1.10, u * tall)'};
     float live = (0.30 + 0.90 * smoothstep(0.25, 0.80, auNoise(along * 0.62 - 0.015 * t + 3.0))) * smoothstep(ends.x, ends.x + 1.6, at.x) * smoothstep(ends.y, ends.y - 1.6, at.x);
-    float body = exp(-1.35 * u * u - 0.55 * u) * mix(0.16, 1.55, ray * ray * 1.7);
-    float hem = exp(-(7.0 + 9.0 * auNoise(along * 5.0 + 60.0)) * u) * (0.06 + 1.80 * ray * ray);
+    float body = exp(-1.35 * u * u - 0.55 * max(u, 0.0)) * mix(0.16, 1.55, ray * ray * 1.7);
+    float hem = exp(-(7.0 + 9.0 * auNoise(along * 5.0 + 60.0)) * max(u, 0.0)) * (0.06 + 1.80 * ray * ray);
     vec3 hue = mix(auTeal, auPale, smoothstep(0.02, 0.34, u)); hue = mix(hue, auViolet, smoothstep(0.22, 0.75, u)); hue = mix(hue, auRose, smoothstep(0.60, 1.35, u + 0.5 * (broad - 0.5)));
     sum += (hue * body + (auTeal * 0.80 + 0.45 * ray * ray) * hem) * (foot * live * haze * min(thick / W, 2.6));
   }
   return sum;
 }
-${'' /* And one right overhead, as the oculus frames it: seen from under its foot, a folded line with short rays that draw together at the zenith. */}
-vec3 auCrown(vec3 d, float t) {
-  float high = smoothstep(0.80, 0.98, d.y); if (high <= 0.0) return vec3(0.0);
-  vec2 g = d.xz / d.y; vec3 sum = vec3(0.0);
-  for (int i = 0; i < 18; i++) {
-    float h = 1.0 + 0.11 * float(i); vec2 p = g * h * 2.1 + vec2(0.35, -0.10); p = vec2(0.80 * p.x + 0.60 * p.y, 0.80 * p.y - 0.60 * p.x);
-    float f = (auFold(p + vec2(4.0, 0.0), t) - 0.12) / 0.16; float u = (h - 1.0) / 1.9; float ray = auNoise(p.x * 9.0 - 0.10 * t + 40.0) * 0.6 + auNoise(p.x * 23.0 + 9.0) * 0.4;
-    vec3 hue = mix(auTeal, auViolet, smoothstep(0.05, 0.45, u)); hue = mix(hue, auRose, smoothstep(0.45, 1.0, u));
-    sum += hue * (exp(-f * f) * (0.35 + 1.3 * ray * ray) * exp(-1.6 * u));
-  }
-  return sum * (0.26 * high);
-}
 vec3 auroraAt(vec3 d, float t) {
-  vec3 c = ${fine ? 'auCrown(d, t) + ' : ''}${SHEETS.map(({ to, off, ends, strength, own }) => `${strength.toFixed(2)} * auSheet(d, vec2(${Math.sin(to * Math.PI / 180).toFixed(4)}, ${(-Math.cos(to * Math.PI / 180)).toFixed(4)}), ${off.toFixed(2)}, vec2(${ends.map((v) => v.toFixed(2))}), ${own.toFixed(1)}, t)`).join(' + ')};
+  vec3 c = ${SHEETS.map(({ to, off, ends, strength, own }) => `${strength.toFixed(2)} * auSheet(d, vec2(${Math.sin(to * Math.PI / 180).toFixed(4)}, ${(-Math.cos(to * Math.PI / 180)).toFixed(4)}), ${off.toFixed(2)}, vec2(${ends.map((v) => v.toFixed(2))}), ${own.toFixed(1)}, t)`).join(' + ')};
   c *= 0.35; float top = max(c.r, max(c.g, c.b));
   return top > 0.0 ? c * (0.50 * (1.0 - exp(-top / 0.50)) / top) : c;      ${'' /* bent under a ceiling, its colour kept: under what the bloom takes */}
 }`;
@@ -129,6 +117,9 @@ function skyMaterial(p, night) {
     uniforms: {
       zenith: { value: color(p.sky.zenith) },
       horizon: { value: color(p.sky.horizon) },
+      c0: { value: color(p.aurora[0].color, 0.75) },
+      c1: { value: color(p.aurora[1].color, 0.75) },
+      c2: { value: color(p.aurora[2].color, 0.9) },
       time: skyClock,
       sun: { value: SUN.clone() },
       sunTint: { value: color('#f4efe4') },
@@ -137,9 +128,9 @@ function skyMaterial(p, night) {
       openZenith: { value: color(night ? '#0d0c26' : '#5f9bd6') },
       openHorizon: { value: color(night ? '#2a2658' : '#f3ead9') },
     },
-    vertexShader: 'varying vec3 vDir; void main() { vDir = position' + (night ? ' - cameraPosition' : '') + '; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: (night ? 'uniform float open; ' : '') + 'varying vec3 vDir; void main() { vDir = position' + (night ? ' - cameraPosition * open' : '') + '; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: [
-      'uniform vec3 zenith; uniform vec3 horizon; uniform float time; uniform vec3 sun; uniform vec3 sunTint; uniform float open; uniform vec3 openZenith; uniform vec3 openHorizon;',
+      'uniform vec3 zenith; uniform vec3 horizon; uniform vec3 c0; uniform vec3 c1; uniform vec3 c2; uniform float time; uniform vec3 sun; uniform vec3 sunTint; uniform float open; uniform vec3 openZenith; uniform vec3 openHorizon;',
       'varying vec3 vDir;',
       NOISE,
       ...(night ? [aurora()] : []),
@@ -149,8 +140,25 @@ function skyMaterial(p, night) {
       '  vec3 col = mix(horizon, zenith, smoothstep(-0.05, 0.75, up));',
       '  if (open > 0.0) col = mix(col, mix(openHorizon, openZenith, pow(clamp((up + 0.03) / 0.85, 0.0, 1.0), 0.6)), open);',
       ...(night ? [
-      '    col += auroraAt(d, time);',
+      '    float within = (1.0 - open) * smoothstep(0.66, 0.80, d.y); vec3 ribbons = col;',
+      '    if (within < 1.0) col += auroraAt(d, time);',
       '    col += vec3(0.004, 0.014, 0.030) * exp(-max(d.y, 0.0) / 0.12);',
+      // From the room the oculus frames a sky of its own, ribbons laid across it in a plane, a few of them wherever one stands: over
+      // one's head a curtain is no more than its hem.
+      '    if (within > 0.0) {',
+      '      vec2 q = d.xz / (d.y + 0.35);',
+      '      float warp = sbFbm(vec3(q * 1.6, 2.3)) - 0.5;',
+      '      float v = (q.y * 0.8 + q.x * 0.35 + 0.55 * warp) / 0.16;',
+      '      float k = floor(v);',
+      '      float f = fract(v);',
+      '      float edge = exp(-pow((f - 0.35) / 0.1, 2.0)) + 0.4 * exp(-pow((f - 0.55) / 0.25, 2.0));',
+      '      float rays = 0.55 + 0.45 * sbNoise(vec3(q.x * 26.0 + q.y * 9.0, k * 3.1, 0.5));',
+      '      float live = 0.25 + 0.75 * smoothstep(0.2, 0.6, sbNoise(vec3(q * 2.2 + k * 1.7, 4.0)));',
+      '      float pick = mod(k, 3.0);',
+      '      vec3 ribbon = pick < 0.5 ? c2 : (pick < 1.5 ? c1 : c0);',
+      '      ribbons = min(ribbons + ribbon * edge * rays * live, vec3(0.28));',
+      '      col = mix(col, ribbons, within);',
+      '    }',
       '    col += (sbHash(d * 1500.0) - 0.5) / 255.0;',
       ] : [
       '    float s = max(dot(d, normalize(sun)), 0.0);',
@@ -213,7 +221,7 @@ function stars(count, radius, seed) {
   geometry.setAttribute('size', new THREE.BufferAttribute(size, 1));
   const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
     uniforms: { time: skyClock },
-    vertexShader: 'attribute vec3 color; attribute float size; uniform float time; varying vec3 vColor;\n' + aurora({ steps: 10, fine: false }) + '\nvoid main() { vec3 lit = auroraAt(normalize(position), time); vColor = color * (1.0 - 0.94 * smoothstep(0.03, 0.26, max(lit.g, lit.b))) * smoothstep(-0.02, 0.22, normalize(position).y); gl_PointSize = size; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
+    vertexShader: 'attribute vec3 color; attribute float size; uniform float time; varying vec3 vColor;\n' + aurora({ steps: 10 }) + '\nvoid main() { vec3 lit = auroraAt(normalize(position), time); vColor = color * (1.0 - 0.94 * smoothstep(0.03, 0.26, max(lit.g, lit.b))) * smoothstep(-0.02, 0.22, normalize(position).y); gl_PointSize = size; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
     fragmentShader: 'varying vec3 vColor; void main() { vec2 p = gl_PointCoord - 0.5; float r = length(p) * 2.0; float a = exp(-r * r * 4.5) + 0.35 * exp(-r * r * 40.0); if (a < 0.01) discard; gl_FragColor = vec4(vColor * a, a); \n#include <colorspace_fragment>\n}',
     transparent: true,
     depthWrite: false,

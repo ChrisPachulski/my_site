@@ -9,6 +9,7 @@
 //
 // Instanced pieces also know themselves: vVlOwn is the spot's place on the piece and the piece's half
 // size, in metres along its own x and z; vVlSeed a number of its own from where it is laid.
+import { aurora } from '../sky.js';
 export const FINISH = {
   none: 0, stone: 1, plaster: 2, tile: 3, paving: 4, earth: 5, wood: 6, leaf: 7, water: 8,
   brick: 9, marble: 10, granite: 11, slab: 12, basalt: 13, bronze: 14, slate: 15, cloth: 16, dado: 17, infill: 18,
@@ -863,6 +864,20 @@ export const SURFACE = `
     vlTilt = vec3(-lump, 0.0, -lump2) * 2.6 - vec3(vlN2(g * 0.42 + 4.3) - vlN2(g * 0.42 + 4.0), 0.0, 0.0) * 0.5;
     #ifdef VL_DAY
     k = mix(k, vec3(0.62, 0.82, 1.30), 0.20 * smoothstep(180.0, 300.0, length(g - vec2(0.0, 50.0))));
+    #else
+    ${'' /* After hours the fields are paler than their hedges, a road or two runs between them, and here and there a farm has a window lit. */}
+    k *= mix(1.45, 0.72, dark_);
+    float road_ = abs(vlF2(g * 0.0085 + 83.0) - 0.5); road_ = road_ * px / max(fwidth(road_), 1e-5);
+    k = mix(k, vec3(1.75, 1.65, 1.60) * (0.85 + 0.30 * fine_), 0.80 * (1.0 - smoothstep(1.3, 2.3 + px, road_ + 0.8 * (fine_ - 0.5))) * smoothstep(9.0, 3.0, q.y));
+    vec2 farm_ = floor(g / 34.0); float who_ = vlH2(farm_ + 5.0);
+    if (who_ > 0.80 && q.y < 14.0 && max(abs((farm_.x + 0.5) * 34.0 + 3.0) - 60.0, abs((farm_.y + 0.5) * 34.0 - 61.0) - 92.0) > 42.0) {      ${'' /* well out from the wall: from it a near one would want a house round it */}
+      vec2 off_ = g - (farm_ + 0.25 + 0.5 * vec2(vlH2(farm_ + 17.0), vlH2(farm_ + 31.0))) * 34.0;
+      vec2 to_ = g - cameraPosition.xz; float run_ = max(length(to_), 1.0); to_ /= run_;
+      float wide_ = max(0.40, 1.1 * run_ * 0.0011); float deep_ = wide_ / clamp(abs(cameraPosition.y - q.y) / run_, 0.05, 1.0);      ${'' /* as an upright window shows, though it lies on the ground */}
+      float lamp_ = exp(-pow(dot(off_, vec2(-to_.y, to_.x)) / wide_, 2.0) - pow(dot(off_, to_) / deep_, 2.0));
+      vlPaint = mix(vlPaint, vec3(1.0, 0.60, 0.24), step(0.02, lamp_)); vlLit = max(vlLit, 0.85 * lamp_);
+      k += vec3(1.5, 0.75, 0.25) * exp(-dot(off_, off_) / 14.0);
+    }
     #endif
   } else if (${is('earth')}) {
     ${'' /* Packed earth: under the paving it is what fills the joints; beyond it, trodden ground with grass come through. */}
@@ -1188,17 +1203,14 @@ export const RELIEF = `
 // The bright barred window that glaze, glass and cast metal show (vlRound()). false: they show the sky, the fronts and the paving only.
 export const SHARP_WINDOW = true;
 export const MIRROR = `
+#ifndef VL_DAY
+${aurora({ steps: 9, fine: false })}
+#endif
 vec3 vlSkyAt(vec3 d) {
   #ifdef VL_DAY
   return mix(vlAir[0].rgb, vlAir[1].rgb, pow(clamp(d.y * 1.18, 0.0, 1.0), 0.6));
   #else
-  vec2 p = d.xz / (max(d.y, 0.0) + 0.35);
-  float v = (p.y * 0.8 + p.x * 0.35 + 0.55 * (vlN2(p * 1.6) * 0.75 + 0.12 - 0.5)) / 0.16;
-  float f = fract(v);
-  float edge = 0.62 - 0.38 * cos(6.2832 * (f + 0.12));
-  float pick = mod(floor(v), 3.0); float on = smoothstep(0.55, 1.0, f);      ${'' /* one hue runs into the next: where they changed at a line the paving had a map's coast on it */}
-  vec3 band = mix(pick < 0.5 ? vlAir[0].rgb : pick < 1.5 ? vlAir[1].rgb : vlAir[2].rgb, pick < 0.5 ? vlAir[1].rgb : pick < 1.5 ? vlAir[2].rgb : vlAir[0].rgb, on);
-  return mix(vec3(dot(band, vec3(0.33))), band, 0.8) * edge * 0.30 + vec3(0.014, 0.012, 0.036);
+  return 1.15 * auroraAt(normalize(vec3(d.x, max(d.y, 0.0), d.z)), vlSkyClock) + vec3(0.014, 0.012, 0.036);
   #endif
 }
 ${'' /* What the porch's floor shows, and the way line's bronze from the room out: the open side under the beam, with the town's fronts along its foot, */}
