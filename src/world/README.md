@@ -910,6 +910,10 @@ the register (`material.js`, `OPEN` in `index.js`):
 By night light on a surface is bent under a ceiling, lower for strong colour (`BEND`, `material.js`), so what stands next to
 a lantern or a fire keeps its hue and stays out of the bloom; and a lamp is nearer white on a figure than on stone.
 
+The aurora is worked out once and read three times: `aurora.js` has its shape, `sky.js` (`paintSky()`) draws it into two pictures of the sky, a sharp one a strip at a
+time and a small soft one, and the sky, the stars and the wet stone read those. Which upper windows are lit after hours is told in two places that must agree:
+`NIGHT` and `BETWEEN` in `world-models/town/polish/walls.py`, which build them, and `ROWS` in `finish.js`, which lays the light of the piazza's two rows on their walls.
+
 The sky is the room's. As the visitor comes out through the porch it opens (`sky.js`, `open`): by day the dimmed low sky
 the slits need gives way to a bluer one, and the village lays its own haze and fair-weather cloud over it.
 
