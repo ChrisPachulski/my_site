@@ -417,37 +417,259 @@ def ground():
     for s in (-1, 1):
         m.add('stone-paving-inset', tkit.slab_grid(s * 36 - 1.1, s * 36 + 1.1, 15.0, 33.5, 0.0, 2, 1 if web() else 20, joint=0.014, jitter=0.008, seed=('side', s)))
         m.add('stone-paving-inset', tkit.slab_grid(min(s * 26.6, s * 37.1), max(s * 26.6, s * 37.1), 33.5, 35.7, 0.0, 1 if web() else 11, 2, joint=0.014, jitter=0.008, seed=('side2', s)))
-    # the cardo: road 4.4 m, kerbs, footways 1.8 m
+    # the cardo: road 4.3 m, kerbs, footways 1.8 m
     cz0, cz1 = 79.6, 151.5
-    r = tkit.rng('cardo')
-    stones = []
-    proto = geo(tkit.bev(block(-0.5, 0.5, -0.2, 0.0, -0.5, 0.5, bevel=0), 0.035))
-    z = cz0
-    row = 0
-    while z < cz1 - 0.3:
-        dz = 0.62 + 0.25 * r.random()
-        x = -2.2
-        while x < 2.2 - 0.2:
-            dx = min(0.55 + 0.45 * r.random(), 2.2 - x)
-            crown = 0.05 * (1 - ((x + dx / 2) / 2.2) ** 2)              # the road is cambered
-            rut = -0.03 if abs(abs(x + dx / 2) - 0.72) < 0.14 else 0.0  # and the carts have worn it
-            stones.append(place(x + dx / 2, 0.0 + crown + rut - 0.008 * r.random(), z + dz / 2, (r.random() - 0.5) * 5, (dx - 0.03, 1, dz - 0.03)))
-            x += dx
-        z += dz
-        row += 1
+    for s in (-1, 1):
+        m.add('stone-paving', tkit.slab_grid(s * 2.5 if s > 0 else -4.3, 4.3 if s > 0 else -2.5, cz0, cz1, 0.14, 2, 8 if web() else 72, thick=0.3, joint=0.014, jitter=0.002, seed=('foot', s), stagger=not web()))
     if web():
         m.add('stone-basalt', block(-2.2, 2.2, -0.2, 0.03, cz0, cz1, bevel=0))
+        for s in (-1, 1):
+            m.add('stone-basalt', tkit.slab_grid(s * 2.2 if s > 0 else -2.5, 2.5 if s > 0 else -2.2, cz0, cz1, 0.16, 1, 8, thick=0.4, joint=0.01, seed=('kerb', s)))
     else:
-        m.add('stone-basalt', scatter(proto, stones))
-    m.add('stone-earth', block(-2.3, 2.3, -0.3, -0.035, cz0, cz1, bevel=0))
-    for s in (-1, 1):
-        m.add('stone-travertine', tkit.slab_grid(s * 2.2 if s > 0 else -2.5, 2.5 if s > 0 else -2.2, cz0, cz1, 0.16, 1, 8 if web() else 80, thick=0.4, joint=0.01, seed=('kerb', s)))
-        m.add('stone-paving', tkit.slab_grid(s * 2.5 if s > 0 else -4.3, 4.3 if s > 0 else -2.5, cz0, cz1, 0.14, 2, 8 if web() else 72, thick=0.3, joint=0.014, jitter=0.006, seed=('foot', s), stagger=not web()))
-    for zc in (84.0, 118.0, 140.0):                                    # stepping stones, as at Pompeii
-        for x in (-1.45, 0.0, 1.45):
-            m.add('stone-basalt', tkit.bev(prism([(x + 0.42 * math.sin(TAU * k / 10), zc + 0.62 * math.cos(TAU * k / 10)) for k in range(10)], -0.1, 0.16, 'y'), 0.05))
+        road(m)
+        kerbs(m)
     # earth paths to the fold and the odeon are the side paths above; worn ground round the fold
     return m
+
+
+# -- the street underfoot: many-sided basalt, two ruts, kerbs and stepping stones (Pompeii's Via dell'Abbondanza)
+
+ROAD = {'x0': 0.125, 'x1': 2.16, 'rut': 0.72}                         # from the way line's edge to under the kerb; where the wheels go
+PARTS = ((79.6, 91.0, 3), (91.0, 151.6, 12))                          # the forecourt's stretch and the south's, each in so many lengths
+CROSSINGS = (84.0, 118.0, 140.0)                                      # plan.js TRACE.stones
+LET_IN = ((-1, 110.5), (1, 128.0), (-1, 143.0))                       # where a branch of the way line goes up over the kerb (plan.js TRACE.street): there it lies 0.16 up
+
+
+def road_top(x, z=0.0):
+    """How high the road lies x from its middle: level under the way line, falling to the kerbs, cut by the wheels. finish.js ('basalt') has the same."""
+    x = abs(x)
+    return 0.050 - 0.050 * (max(0.0, x - 0.45) / 2.2) ** 2 - 0.036 * math.exp(-((x - ROAD['rut']) / 0.080) ** 2)
+
+
+def clip(cell, side):
+    """What of a convex outline lies where side(x, z) <= 0."""
+    out, s = [], [side(*p) for p in cell]
+    for (a, sa), (b, sb) in zip(zip(cell, s), zip(cell[1:] + cell[:1], s[1:] + s[:1])):
+        if sa <= 0:
+            out.append(a)
+        if (sa < 0) != (sb < 0) and sa != sb:
+            t = sa / (sa - sb)
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return out
+
+
+def sett(cell, high, lean):
+    """One of the road's stones, (V, F): its foot down in the joint, a worn shoulder, a top a little domed; sawn straight where the way line is let in, and
+    hollowed where the wheels cross it."""
+    # its sharp corners knocked off, and no side too short to see
+    pts = [p for p, q in zip(cell, cell[1:] + cell[:1]) if math.hypot(p[0] - q[0], p[1] - q[1]) > 0.045]
+    ring = []
+    for i, (a, b) in enumerate(pts):
+        (p, q), (u, v) = pts[i - 1], pts[(i + 1) % len(pts)]
+        l0, l1 = math.hypot(p - a, q - b), math.hypot(u - a, v - b)
+        sawn = a < ROAD['x0'] + 0.01 or a > ROAD['x1'] - 0.01
+        if ((p - a) * (u - a) + (q - b) * (v - b)) / (l0 * l1) > -0.62 and not sawn:
+            for c, d, l in ((p, q, l0), (u, v, l1)):
+                f = min(0.30, 0.075 / l)
+                ring.append((a + (c - a) * f, b + (d - b) * f))
+        else:
+            ring.append((a, b))
+    chords = []
+    for off in (-0.135, -0.050, 0.050, 0.135):                        # the edges and the floor of a rut
+        c = ROAD['rut'] + off
+        if min(p[0] for p in ring) < c - 0.03 and max(p[0] for p in ring) > c + 0.03:
+            new = []
+            for (a, b), (u, v) in zip(ring, ring[1:] + ring[:1]):
+                new.append((a, b))
+                if (a < c) != (u < c):
+                    if min(abs(a - c), abs(u - c)) < 1e-9:
+                        continue
+                    new.append((c, b + (v - b) * (c - a) / (u - a)))
+            ring = new
+            chords.append(c)
+    n = len(ring)
+    x, z = np.mean(ring, axis=0)
+    V, F = [], []
+    for inset, drop in ((0.0, 0.050), (0.027, 0.018), (0.090, 0.0)):       # each turns less than the exporters' crease, so the shoulder is drawn round
+        for a, b in ring:
+            d = math.hypot(a - x, b - z)
+            sawn = a < ROAD['x0'] + 0.01
+            k = 1 - min(inset, 0.45 * d) / d
+            p, q = a if sawn else x + (a - x) * k, z + (b - z) * k
+            y = max(road_top(p) + high + lean[0] * (p - x) + lean[1] * (q - z), 0.0095)      # a rut is worn in the stone, not through it to the bed
+            V.append((p, y - drop * (0.25 if sawn and drop < 0.05 else 1.0), q))
+    for r in (0, 1):
+        for i in range(n):
+            j = (i + 1) % n
+            F.append((r * n + i, (r + 1) * n + i, (r + 1) * n + j, r * n + j))
+    tops = [list(range(2 * n, 3 * n))]
+    if chords:
+        for c in chords:
+            at = [2 * n + i for i, (a, _) in enumerate(ring) if abs(a - c) < 1e-9]
+            if len(at) != 2:
+                continue
+            for k, face in enumerate(tops):
+                if all(v in face for v in at):
+                    i, j = sorted(face.index(v) for v in at)
+                    if 1 < j - i < len(face) - 1:
+                        tops[k:k + 1] = [face[i:j + 1], face[j:] + face[:i + 1]]
+                    break
+        F += [tuple(f) for f in tops]
+    else:
+        V.append((x, road_top(x) + high + 0.004, z))
+        F += [(2 * n + i, 3 * n, 2 * n + (i + 1) % n) for i in range(n)]
+    return V, F
+
+
+def upward(V, F):
+    """A Geo of these faces, each turned to look up."""
+    V = np.array(V, dtype=np.float64)
+    L, Cn = [], []
+    for f in F:
+        P = V[list(f)]
+        ny = sum((P[i - 1][2] - P[i][2]) * (P[i][0] + P[i - 1][0]) for i in range(len(f)))
+        L.extend(f if ny > 0 else f[::-1])
+        Cn.append(len(f))
+    return tkit.Geo(V, np.array(L, dtype=np.int64), np.array(Cn, dtype=np.int64))
+
+
+def setts(which, kind, long, start=0, tones=4):
+    """Half the road's width for a length of it, its middle at z = 0, in so many tones: [Geo]. Every kind begins and ends alike, so any may follow any; the
+    same turned about is the road's other half. start: -1 or 1, that end sawn straight."""
+    ends, r = tkit.rng('road ends'), tkit.rng(('road', which, kind))
+    rows = 2 * round(long / 1.22)
+    pitch = long / rows
+    seeds = []
+    for k in range(rows):
+        shut = k in (0, rows - 1)
+        g = ends if shut else r
+        for x in ((0.30, 0.76, 1.29, 1.86), (0.55, 1.14, 1.76))[k % 2]:      # so that a stone, and not the joint between two, lies in the wheels' way
+            dx, dz, w, drop = g.gauss(0, 0.065), g.gauss(0, 0.085), g.gauss(0, 0.035), g.random()
+            if not shut and drop < 0.10:                               # where a stone is wanting its neighbours are the larger
+                continue
+            seeds.append((x + max(-0.13, min(0.13, dx)), -long / 2 + pitch * (k + 0.5) + max(-0.14, min(0.14, dz)), max(-0.05, min(0.05, w)), k))
+    about = [(x, z, w) for x, z, w, _ in seeds] + [(x, z + (long if k == 0 else -long), w) for x, z, w, k in seeds if k in (0, rows - 1)]
+    out = [([], []) for _ in range(tones)]
+    for n, (x, z, w, k) in enumerate(seeds):
+        cell = [(x - 0.8, z - 0.8), (x + 0.8, z - 0.8), (x + 0.8, z + 0.8), (x - 0.8, z + 0.8)]
+        gap = 0.003 + 0.006 * r.random()
+        for p, q, v in about:
+            dx, dz = p - x, q - z
+            far = math.hypot(dx, dz)
+            if 1e-6 < far < 1.7 and cell:
+                cell = clip(cell, lambda a, b: ((a - x) * dx + (b - z) * dz) / far - (far / 2 + (w - v) / 2) + gap)      # noqa: B023
+        cell = clip(clip(cell, lambda a, b: ROAD['x0'] - a), lambda a, b: a - ROAD['x1'])
+        if start:
+            cell = clip(cell, lambda a, b: start * b - long / 2)
+        if len(cell) < 3 or np.ptp([p[0] for p in cell]) < 0.06 or np.ptp([p[1] for p in cell]) < 0.06:
+            continue
+        V, F = sett(cell, -0.011 * r.random() ** 1.5, (0.022 * (r.random() - 0.5), 0.022 * (r.random() - 0.5)))
+        A, B = out[(n * 7 + n // 4 + kind) % tones]
+        B += [tuple(len(A) + i for i in f) for f in F]
+        A += V
+    return [upward(A, B) for A, B in out if A]
+
+
+def road(m):
+    m.add('stone-basalt', tkit.dice(block(-2.21, 2.21, -0.12, 0.003, PARTS[0][0], PARTS[0][1], bevel=0), 3.0))      # the bed; from 91 on it is wares.py's. The backdrop's plain paving lies at 0 as far as there, and stays
+    for s in (-1, 1):
+        m.add('stone-basalt', tkit.dice(block(min(s * 2.4, s * 4.3), max(s * 2.4, s * 4.3), 0.0, 0.1335, PARTS[0][0], PARTS[0][1], bevel=0), 3.0))
+    for s, a, b in ((1, 100.9, 115.9), (1, 139.1, 150.0), (-1, 102.0, 119.0), (-1, 121.0, 136.0)):      # and under the shops' floors, beside which the open country showed
+        V = [(s * x, y, z) for z in (a, (a + b) / 2, b) for x, y in ((4.24, -0.20), (4.28, -0.018), (7.20, -0.018), (7.24, -0.20))]
+        m.add('stone-basalt', upward(V, [(4 * k + i, 4 * k + i + 1, 4 * k + i + 5, 4 * k + i + 4) for k in (0, 1) for i in range(3)]))      # its edges turned down: a flat sheet alone may be taken for its own underside on the way to the file
+    for which, (z0, z1, slots) in enumerate(PARTS):
+        long = (z1 - z0) / slots
+        kinds = 1 if which == 0 else 2
+        at, r = {}, tkit.rng(('lengths', which))
+        for k in range(slots):
+            z = z0 + long * (k + 0.5)
+            for s in (-1, 1):
+                if which == 0 and k == 0:                               # the first stones are sawn to meet the piazza's paving
+                    m.add('stone-basalt', [g.xf(place(0, 0, z, 0 if s > 0 else 180)) for g in setts(which, 7 + s, long, -s)])
+                else:
+                    at.setdefault((k // 2 + int(2 * r.random())) % kinds, []).append(place(0, 0, z, 0 if s > 0 else 180))
+        for kind, Ms in at.items():
+            m.add('stone-basalt', [scatter(g, Ms) for g in setts(which, kind, long, tones=4 - which)])
+    crossings(m)
+
+
+def boulder(hx, hz, high, seed, n=14):
+    """A stepping stone: a long block with its corners gone, trodden round along the top, knocked here and there by a hub."""
+    r = tkit.rng(('step', seed))
+    turn = 6 * r.random()
+    out = [1 + 0.045 * math.sin(2 * TAU * k / n + turn) + 0.02 * math.sin(3 * TAU * k / n + 2 * turn) + r.gauss(0, 0.010) for k in range(n)]
+    knock = {int(r.random() * n): 0.05 + 0.03 * r.random() for _ in range(2)}
+    V, F = [], []
+    for j, (size, y) in enumerate(((1.075, -0.03), (1.0, 0.62), (0.935, 0.79), (0.853, 0.903), (0.768, 0.96), (0.64, 0.987))):
+        for k in range(n):
+            a = TAU * k / n
+            c, s = (math.copysign(abs(v) ** (1 / 2.2), v) for v in (math.sin(a), math.cos(a)))      # by equal turns of its side, so no corner is an edge
+            p = (abs(c) ** 3.2 + abs(s) ** 3.2) ** (-1 / 3.2) * (out[k] + r.gauss(0, 0.004)) * size
+            hit = knock.get(k, 0.0) if j in (1, 2, 3, 4) else 0.0
+            V.append((hx * c * p * (1 - 1.2 * hit), y * high * (1 - hit * (j > 2)) + (r.gauss(0, 0.002) if j else 0), hz * s * p * (1 - 0.6 * hit)))
+    V.append((0, high * 1.0, 0))
+    for j in range(5):
+        for k in range(n):
+            i = (k + 1) % n
+            F.append((j * n + k, (j + 1) * n + k, (j + 1) * n + i, j * n + i))
+    F += [(5 * n + k, 6 * n, 5 * n + (k + 1) % n) for k in range(n)]
+    return upward(V, F)
+
+
+def crossings(m):
+    """Three stones to cross by, no two alike, the wheels' ways between them; the middle one is sawn through for the way line, which lies on its sill."""
+    outer, inner = [], []
+    for z in CROSSINGS:
+        r = tkit.rng(('crossing', z))
+        for n, (at, x, wide, long, high) in enumerate(((outer, -1.44, 1.02, 0.95, 1.05), (outer, 1.43, 0.94, 1.08, 0.96), (inner, -0.262, 1.0, 0.97, 1.03), (inner, 0.258, 0.97, 1.05, 0.98))):
+            a, b, c = (1 + 0.10 * (r.random() - 0.5) for _ in range(3))
+            at.append(place(x, 0, z + 0.05 * (r.random() - 0.5), 180 * (n % 2) + 5 * (r.random() - 0.5), (wide * a, high * b, long * c)))
+        V = [(x, y, z + e * d) for y, d in ((0.0, 0.53), (0.150, 0.505), (0.158, 0.48)) for e in (-1, 1) for x in (-0.15, 0.15)]
+        m.add('stone-basalt', upward(V, [(0, 1, 5, 4), (4, 5, 9, 8), (2, 3, 7, 6), (6, 7, 11, 10), (8, 9, 11, 10)]))
+    m.add('stone-basalt', [scatter(boulder(0.33, 0.48, 0.265, 'a'), outer), scatter(boulder(0.116, 0.48, 0.255, 'c', 12), inner)])
+
+
+def kerbstone(seed, low=False):
+    """A block of the kerb a metre long, its road side at x = 0: a rough face, an edge the hubs have rounded, a top worn by feet."""
+    r = tkit.rng(('kerb', seed))
+    prof = ((0.000, -0.030), (0.017, 0.080), (0.034, 0.148), (0.066, 0.178), (0.200, 0.187), (0.340, 0.178), (0.420, 0.110)) if not low else ((0.000, -0.030), (0.015, 0.080), (0.028, 0.140), (0.052, 0.163), (0.200, 0.165), (0.340, 0.162), (0.420, 0.110))
+    at = ((0.001, 0), (0.014, 1), (0.055, 2), (0.29, 3), (0.52, 3), (0.76, 3), (0.945, 2), (0.986, 1), (0.999, 0))
+    hit = r.choice((3, 4, 5))
+    V, F, n = [], [], len(prof)
+    for i, (t, d) in enumerate(at):
+        swell = r.gauss(0, 0.008)
+        for j, (x, y) in enumerate(prof):
+            e = (1.0 if d > 1 else 0.35) * (0.3 if low else 1.0)
+            x += {0: 0.014, 1: 0.008, 2: 0.002}.get(d, 0.0) * (j < 4) + e * (swell + r.gauss(0, 0.002)) * (j < 4) + r.gauss(0, 0.012) * (j > 4)
+            y = y * {0: 0.62, 1: 0.90, 2: 0.975}.get(d, 1.0) + e * r.gauss(0, 0.004) if y > 0 else y      # its ends are worn down, never past the course below: a face that leans out is not laid (export_site.py top_faces)
+            if i == hit and j in (2, 3) and not low:                              # a hub has had this
+                x, y = x + 0.020, y - 0.014
+            V.append((x, y, t - 0.5))
+    for i in range(len(at) - 1):
+        for j in range(n - 1):
+            F.append((i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j))
+    return upward(V, F)
+
+
+def kerbs(m):
+    for which, (z0, z1, _) in enumerate(PARTS):
+        stones = [kerbstone((which, k)) for k in range(3)] + [kerbstone('low', True)] * which      # the last: where the way line comes up, level
+        at = [[] for _ in stones]
+        for s in (-1, 1):
+            r = tkit.rng(('kerbs', which, s))
+            z, n = z0, 0
+            while z < z1 - 0.01:
+                long = r.uniform(0.82, 1.42)
+                if z1 - z - long < 0.7:
+                    long = z1 - z if z1 - z < 1.5 else (z1 - z) / 2
+                mid = z + long / 2
+                line = any(s == side and abs(mid - b) < long / 2 + 0.35 for side, b in LET_IN)
+                tall = 1.0 if line else r.uniform(0.97, 1.16)
+                at[-1 if line else (n + int(2 * r.random())) % 3].append(place(s * (2.100 + 0.012 * r.random()), 0, mid, (0 if s > 0 else 180) + 1.2 * (r.random() - 0.5), (1.0, tall, long)))
+                z, n = z + long, n + 1
+        m.add('stone-basalt', [scatter(g, Ms) for g, Ms in zip(stones, at) if Ms])
+    for s in (-1, 1):                                                  # where the street begins, a guard stone at either kerb's end
+        m.add('stone-basalt', boulder(0.225, 0.20, 0.31, ('mouth', s), 10).xf(place(s * 2.31, 0, 79.72)))
 
 
 def arch_bricks(w, spring, thick=0.46, n=46):
