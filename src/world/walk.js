@@ -82,6 +82,7 @@ const CLICK_REACH = 7;                              // F or a click acts on a st
 const ENTER_MS = 900;
 const EXIT_MS = 700;
 const DOOR_HALF = ROOM.door.w / 2;                  // the south door, once the village stands outside it
+const SIGN = { z: 8.5, half: 3 };                    // how near the shut door the HUD says why it is shut, metres
 const DOOR_HAND = 14.3;                             // z in its reveal where the floor's grid hands over to the town's ground (village/ground.js DOOR.hand)
 const DOOR_LEG = [0, 12];                           // where a route between the two passes, on the floor's side
 const SEAT_MS = 700;
@@ -580,13 +581,23 @@ export function createWalk(engine) {
       town = made;
       if (import.meta.env.DEV) window.__village = { ...made.probe(), probe: made.probe, ground: made.ground, aim: made.aim, stand: made.stand, settled: made.settled, clear: made.ground.clear };  // for scripts/check-village.mjs; not in the build
       if (plan) opened();
+      doorSign();
       if (on) town.start(visitor);
       else engine.annex(null);
     }).catch((e) => {
       console.warn('world: the village did not load', e);
       engine.annex(null);
       townJob = null;
+      doorSign();
     });
+  }
+  // Before the door while it is shut, and facing it: why, for the HUD to say. 'waking' while the town is on its way, 'shut' when it did not come.
+  function doorSign() {
+    const shut = on && !town && st.level === 'floor' && st.z > SIGN.z && Math.abs(st.x) < SIGN.half && Math.cos(st.yaw) < -0.5;
+    const next = !shut ? '' : townJob ? 'waking' : 'shut';
+    if (next === (html().getAttribute('data-walk-door') ?? '')) return;
+    if (next) html().setAttribute('data-walk-door', next);
+    else html().removeAttribute('data-walk-door');
   }
   function opened() {
     for (const k of plan.floor.door) plan.floor.block[k] = 0;
@@ -773,6 +784,7 @@ export function createWalk(engine) {
   let pinned = false;                                                 // arrived by glide: that station holds until the visitor moves
   let place = '';
   function track() {
+    doorSign();
     // Outdoors, what the part of the town the visitor is in is called: the HUD shows it for the station's name.
     const here = st.level === 'town' ? town.placeAt(st.x, st.z, place) : '';
     if (here !== place) {
@@ -1242,6 +1254,7 @@ export function createWalk(engine) {
     restedAt = 0;
     commit();
     if (moved) track();
+    else if (!town) doorSign();
     if (aimed() && now - pickedAt > 150) {                            // the keys carry the centre over the room: the dot answers as they do
       pickedAt = now;
       pointer = middle();
@@ -1851,7 +1864,7 @@ export function createWalk(engine) {
     canvas.style.cursor = '';
     aimKey = '';
     place = '';
-    for (const a of ['data-walk-panel', 'data-walk', 'data-walk-station', 'data-walk-place', 'data-walk-look', 'data-walk-aim']) html().removeAttribute(a);
+    for (const a of ['data-walk-panel', 'data-walk', 'data-walk-station', 'data-walk-place', 'data-walk-door', 'data-walk-look', 'data-walk-aim']) html().removeAttribute(a);
     engine.setView(null, quiet || st.level === 'town' ? 0 : EXIT_MS);  // from outdoors a cut: the way back runs through the wall
     emit('card', { eye: null });                                       // the card back to its document pose
     if (fromPop || quiet || window.location.hash !== '#walk') return;
