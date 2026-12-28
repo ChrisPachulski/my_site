@@ -55,7 +55,7 @@ const photos = (day) => photographed({
     { paints: ['deal'], ...MADE.scrubbed },
   ],
   stone: [
-    { paints: ['marble'] },
+    { paints: ['marble'], strong: 0.35, hair: 0.15 },      // its plates are written on
     { paints: ['verde'], ...STONES.verde },
     { paints: ['porphyry'], ...STONES.porphyry },
   ],

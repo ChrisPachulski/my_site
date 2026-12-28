@@ -125,7 +125,7 @@ const photos = (day) => photographed({
     { paints: ['deal'], ...MADE.scrubbed },
   ],
   stone: [
-    { paints: ['statuary'], tint: [[1.10, 1.14, 1.18], [1.15, 1.15, 1.06]], vein: [0.44, 0.45, 0.50] },
+    { paints: ['statuary'], tint: [[1.10, 1.14, 1.18], [1.15, 1.15, 1.06]], vein: [0.44, 0.45, 0.50], scale: 4.8, strong: 0.75 },
     { paints: ['verde'], ...STONES.verde },
     { paints: ['porphyry'], ...STONES.porphyry },
   ],

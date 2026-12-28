@@ -57,7 +57,7 @@ const photos = (day) => photographed({
     { paints: ['oakdark'], ...MADE.hewn },
   ],
   stone: [
-    { paints: ['marble'] },
+    { paints: ['marble'], strong: 0.55 },      // his name stands on it
     { paints: ['verde'], ...STONES.verde },
   ],
   day, painting: 'nauny-weighing', scans: [BUST], laid: LAID,

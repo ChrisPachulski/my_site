@@ -160,7 +160,7 @@ export const MADE = {
 };
 const BLOCK = {
   tint: [1, 1, 1], spread: 0.10, scale: 3.6, cloud: [0.80, 1.10],      // how close its veins lie (more: closer), and how dark and how light its clouds are
-  vein: [0.42, 0.40, 0.44], strong: 0.85, wide: 0.036, hair: 0.45,       // what a vein makes of its colour, how strongly, how wide; the fine ones
+  vein: [0.42, 0.40, 0.44], strong: 0.66, wide: 0.026, hair: 0.55,       // what a vein makes of its colour, how strongly, how wide; the fine ones
   pale: [1.18, 1.16, 1.12], chips: [2.3, 0.55, 0.75],                  // what its pale places make of it, how close they lie (more: closer), and from where to where they come in: near each other, and they are chips
   deep: 0.007, rough: [0.30, 0.38], coat: [0.55, 0.40], dirt: 0.6,     // how deep under its polish the veins lie, metres; dirt: along its foot, under what juts out, in patches
 };
@@ -170,11 +170,11 @@ export const STONES = {
   giallo: { scale: 3.2, cloud: [0.72, 1.16], vein: [0.36, 0.20, 0.26], strong: 0.85, hair: 0.45, pale: [1.25, 1.45, 2.10], rough: [0.26, 0.34], coat: [0.65, 0.45] },
   verde: { scale: 4.6, cloud: [0.50, 1.25], vein: [4.2, 2.5, 3.0], strong: 0.62, wide: 0.026, hair: 0.55, pale: [1.30, 1.22, 1.25], rough: [0.24, 0.30], coat: [0.75, 0.55], dirt: 0.4 },      // dark, in a net of pale veins
   porphyry: { scale: 5.0, cloud: [0.82, 1.14], vein: [0.62, 0.55, 0.58], strong: 0.30, hair: 0.10, pale: [1.35, 1.55, 1.55], chips: [32, 0.66, 0.76], rough: [0.22, 0.28], coat: [0.75, 0.55], dirt: 0.4 },      // no veins to speak of: pale grains
-  pavon: { scale: 2.8, cloud: [0.82, 1.12], vein: [0.40, 0.24, 0.36], strong: 0.90, wide: 0.044, hair: 0.45 },      // white, and a purple run through it
+  pavon: { scale: 3.4, cloud: [0.84, 1.12], vein: [0.50, 0.33, 0.45], strong: 0.72, wide: 0.026, hair: 0.60 },      // white, and a purple run through it
 };
 const SOLID = `
 float solid(vec3 p) { float k = floor(p.z); float g = p.z - k; return mix(noise(p.xy + k * vec2(37.0, 17.0)), noise(p.xy + (k + 1.0) * vec2(37.0, 17.0)), g * g * (3.0 - 2.0 * g)); }
-float solids(vec3 p) { return 0.55 * solid(p) + 0.29 * solid(p.yzx * 2.13 + 7.1) + 0.16 * solid(p.zxy * 4.61 + 3.7); }
+float solids(vec3 p) { return 0.55 * solid(p) + 0.29 * solid(p.yzx * 2.13 + 7.1) + 0.16 * noise(p.zx * 4.61 + p.y * vec2(3.1, 2.3)); }
 `;
 const STUFF = `
 vec3 wayOf(float k) { vec2 e = vec2(mod(k, 63.0), floor(k / 63.0)) / 31.0 - 1.0; vec3 g = vec3(e, 1.0 - abs(e.x) - abs(e.y)); if (g.z < 0.0) g.xy = (1.0 - abs(g.yx)) * vec2(g.x >= 0.0 ? 1.0 : -1.0, g.y >= 0.0 ? 1.0 : -1.0); return normalize(g); }
@@ -196,10 +196,10 @@ const timber = (rules, now) => `
     float dot_ = max(length(vec3(da.x, qx)), length(vec3(da.y, qy))); float ac_ = mix(q.x, q.y, step(0.5, turned_)); px = dot_ + 1e-5; s = vec2(al, ac_ + 0.37 * step(0.5, turned_));
     // Its rings: how far from the heart of the tree a spot was, the tree a little crooked.
     float round_ = 6.2832 * fract(sd_ * 7.7); vec2 w_ = q - trunk_ * (0.30 + 1.2 * fract(sd_ * 13.3)) * vec2(cos(round_), sin(round_));
-    w_ += 0.036 * wave_ * (vec2(noise(vec2(al * 0.75 + sd_ * 91.0, 2.5)), noise(vec2(al * 0.75 + sd_ * 57.0, 6.5))) - 0.5) + 0.005 * wave_ * (vec2(noise(vec2(al * 4.0 + sd_ * 31.0, q.x * 20.0)), noise(vec2(al * 4.0 + sd_ * 17.0, q.y * 20.0))) - 0.5);
+    w_ += 0.036 * wave_ * (vec2(noise(vec2(al * 0.75 + sd_ * 91.0, 2.5)), noise(vec2(al * 0.75 + sd_ * 57.0, 6.5))) - 0.5) + 0.005 * wave_ * (noise(vec2(al * 4.0 + sd_ * 31.0, (q.x + q.y) * 20.0)) - 0.5);
     float r_ = max(length(w_), 0.001); vec2 out_ = w_ / r_; float years_ = r_ / year_ + 0.8 * noise(vec2(r_ * 70.0, sd_ * 40.0)); float rate_ = length(vec2(dot(out_, qx), dot(out_, qy))) / year_;
     float late_ = fract(years_); late_ = mix(0.42, smoothstep(0.10, 0.80, late_) * (1.0 - smoothstep(0.88, 1.0, late_)), 1.0 - smoothstep(0.22, 0.75, rate_)); float broad_ = mix(0.5, 0.62 * noise(vec2(years_ * 0.17 + sd_ * 71.0, al * 0.30)) + 0.38 * noise(vec2(years_ * 0.47 + sd_ * 23.0, al * 0.55)), 1.0 - smoothstep(0.8, 2.4, rate_));
-    float patch_ = fbm(vec2(al * 1.3, ac_ * 3.1) + sd_ * 19.0);
+    float patch_ = 0.66 * noise(vec2(al * 1.3, ac_ * 3.1) + sd_ * 19.0) + 0.34 * noise(vec2(al * 3.7, ac_ * 8.3) + sd_ * 7.0);
     vec3 own_ = vPaint.rgb * tint_ * (1.0 + spread_ * (fract(sd_ * 5.3) - 0.5)) * mix(vec3(1.0), vec3(1.05, 0.97, 0.90), 2.0 * spread_ * (fract(sd_ * 17.9) - 0.5)) * (1.0 + 0.24 * (patch_ - 0.5));
     own_ *= (1.0 + 0.30 * ring_) * mix(vec3(1.0), vec3(0.42, 0.35, 0.30), ring_ * late_) * (1.0 + figure_ * 1.5 * (broad_ - 0.5));
     // The real wood over it, on the side it looks to; on something turned from one into the other.
@@ -207,15 +207,15 @@ const timber = (rules, now) => `
     if (turned_ < 0.99) { vec2 at_ = vec2(al, q.x) / wide_ + from_; vec2 gx = vec2(da.x, qx.x) / wide_; vec2 gy = vec2(da.y, qy.x) / wide_; vec3 a_ = textureGrad(uColour_wood, at_, gx, gy).rgb; real_ += a_ * (1.0 - turned_); if (turned_ < 0.5 && px < 0.004) slope_ = dot(textureGrad(uColour_wood, at_ + vec2(0.0, 0.0024), gx, gy).rgb - a_, vec3(4.3)); }
     if (turned_ > 0.01) { vec2 at_ = vec2(al, q.y) / wide_ + from_; vec2 gx = vec2(da.x, qx.y) / wide_; vec2 gy = vec2(da.y, qy.y) / wide_; vec3 a_ = textureGrad(uColour_wood, at_, gx, gy).rgb; real_ += a_ * turned_; if (turned_ >= 0.5 && px < 0.004) slope_ = dot(textureGrad(uColour_wood, at_ + vec2(0.0, 0.0024), gx, gy).rgb - a_, vec3(4.3)); }
     real_ = mix(vec3(1.0), pow(max(real_, 0.001) / ${v3(SETS.wood.mean)}, vec3(lay_)), uPhotos); float pore_ = 1.0 - smoothstep(0.35, 0.85, dot(real_, vec3(0.3333)));
-    float cut_ = noise(q * 900.0) * (1.0 - smoothstep(0.0006, 0.0025, px)); vec3 across_ = own_ * mix(vec3(1.0), vec3(0.60, 0.54, 0.50), ring_ * late_) * (0.66 + 0.22 * (cut_ - 0.3)) * (1.0 - 0.45 * smoothstep(0.80, 0.90, noise(out_ * 7.0 + sd_ * 50.0)) * smoothstep(0.004, 0.03, r_));      // an end: rounds, the mouths of its pores, a crack or two toward the heart
+    vec3 across_ = own_; if (end_ > 0.01) { float cut_ = px > 0.0025 ? 0.0 : noise(q * 900.0) * (1.0 - smoothstep(0.0006, 0.0025, px)); across_ = own_ * mix(vec3(1.0), vec3(0.60, 0.54, 0.50), ring_ * late_) * (0.66 + 0.22 * (cut_ - 0.3)) * (1.0 - 0.45 * smoothstep(0.80, 0.90, noise(out_ * 7.0 + sd_ * 50.0)) * smoothstep(0.004, 0.03, r_)); }      // an end: rounds, the mouths of its pores, a crack or two toward the heart
     own_ = mix(own_ * real_, across_, end_);
     // Hands and time.
-    float hand_ = smoothstep(0.80, 0.95, n0.y) * smoothstep(0.30, 0.42, p.y) * smoothstep(1.32, 1.18, p.y) * smoothstep(0.36, 0.66, fbm(vec2(al * 1.6, ac_ * 2.4) + sd_ * 9.0 + 4.0)); float rub_ = worn_ * edge * (0.55 + 0.45 * noise(vec2(al * 14.0, ac_ * 9.0) + sd_ * 5.0));
+    float hand_ = smoothstep(0.80, 0.95, n0.y) * smoothstep(0.30, 0.42, p.y) * smoothstep(1.32, 1.18, p.y) * smoothstep(0.62, 0.36, patch_); float rub_ = edge > 0.01 ? worn_ * edge * (0.55 + 0.45 * noise(vec2(al * 14.0, ac_ * 9.0) + sd_ * 5.0)) : 0.0;
     own_ = mix(own_, own_ * vec3(1.30, 1.26, 1.20) + 0.008, 0.55 * worn_ * hand_); own_ = mix(own_, own_ * 1.70 + 0.020, rub_);
     float foul_ = dirt_ * max(0.55 * smoothstep(0.52, 0.80, patch_), 0.60 * smoothstep(0.32, 0.0, p.y + 0.16 * patch_)); own_ *= mix(vec3(1.0), vec3(0.50, 0.44, 0.40), foul_ * (1.0 - rub_));
     col = mix(own_, vec3(0.03, 0.025, 0.022), 0.6 * soot * smoothstep(1.9, 3.4, p.y)); metal = 0.0; h = 0.0; deep = 1.0;
     rough = rough_ * (1.0 - 0.22 * worn_ * max(hand_, edge)) + 0.12 * foul_ + 0.20 * pore_ + 0.18 * end_ + 0.05 * (0.5 - late_); coat = coat_ * (1.0 - 0.55 * pore_) * (1.0 - 0.7 * end_) * (1.0 - 0.5 * foul_);
-    tilt_ = (mix(b_, c_, step(0.5, turned_)) * clamp(-slope_ * 0.30 * lay_, -0.35, 0.35) * uPhotos * (1.0 - smoothstep(0.0010, 0.0040, px)) + g_ * 0.055 * (noise(vec2(al * 7.0, ac_ * 5.0) + sd_ * 13.0) - 0.5)) * (1.0 - end_);
+    tilt_ = (mix(b_, c_, step(0.5, turned_)) * clamp(-slope_ * 0.30 * lay_, -0.35, 0.35) * uPhotos * (1.0 - smoothstep(0.0010, 0.0040, px)) + g_ * 0.055 * (broad_ - 0.5)) * (1.0 - end_);
   }`;
 const marble = (rules, now) => `
   if (!mapped && !toned && (${rules.map(([k, o]) => 'rule == ' + k + (o.near ? ' && vUv2.x > 4000.0' : '')).join(' || ')})) {
@@ -223,11 +223,11 @@ const marble = (rules, now) => `
     ${rules.map(([k, o]) => `if (rule == ${k}) { tint_ = ${dyed(o.tint, now)}; vein_ = ${v3(o.vein)}; pale_ = ${v3(o.pale)}; chips_ = ${v3(o.chips)}; spread_ = ${f(o.spread)}; scale_ = ${f(o.scale)}; low_ = ${f(o.cloud[0])}; high_ = ${f(o.cloud[1])}; strong_ = ${f(o.strong)}; wide_ = ${f(o.wide)}; hair_ = ${f(o.hair)}; under_ = ${f(o.deep)}; rough_ = ${f(pair(o.rough, now))}; coat_ = ${f(pair(o.coat, now))}; dirt_ = ${f(o.dirt)}; }`).join('\n    else ')}
     float dot_ = max(length(ox_), length(oy_)); px = dot_ + 1e-5; float blur_ = dot_ * scale_; float sd_ = seed; vec3 in_ = vO + refract(way, n0, 0.66) * under_;      // where the eye meets what lies under the polish
     vec3 top_ = vO * scale_ + sd_ * vec3(37.0, 91.0, 53.0); vec3 m_ = in_ * scale_ + sd_ * vec3(37.0, 91.0, 53.0); s = vec2(vO.x + 0.7 * vO.z, vO.y + 0.4 * vO.z);
-    float cloud_ = solids(m_ * 1.3 + 5.0); float other_ = solids(m_ * 1.1 + 8.0); vec3 bend_ = 1.5 * vec3(cloud_, other_, 1.0 - cloud_); float line_ = abs(solids(m_ * 1.15 + bend_) - 0.49); float big_ = smoothstep(wide_ + blur_, wide_ * 0.15, line_) * smoothstep(0.26, 0.50, solid(m_ * 1.6 + 3.0)); big_ = max(big_, 0.30 * smoothstep(wide_ * 4.0 + blur_, 0.0, line_));      // a vein, and the stone stained beside it
-    float thin_ = abs(solids(top_ * 2.7 - bend_ + 11.0) - 0.50); float fine_ = smoothstep(0.020 + 2.0 * blur_, 0.003, thin_) * (1.0 - smoothstep(0.05, 0.25, blur_)) * smoothstep(0.44, 0.66, solid(top_ * 1.7 + 29.0));      // a hairline runs a while, and is lost
+    float cloud_ = 0.65 * solid(m_ * 1.3 + 5.0) + 0.35 * noise(m_.xz * 2.9 + m_.y * vec2(2.1, 1.7)); float other_ = solid(m_ * 1.2 + 8.0); vec3 bend_ = 0.9 * vec3(cloud_, other_, 1.0 - cloud_); float line_ = abs(solids(m_ * 1.15 + bend_) - 0.49); float big_ = smoothstep(wide_ + blur_, wide_ * 0.15, line_) * smoothstep(0.24, 0.50, 1.0 - other_); big_ = max(big_, 0.30 * smoothstep(wide_ * 4.0 + blur_, 0.0, line_));      // a vein, and the stone stained beside it
+    float fine_ = 0.0; if (blur_ < 0.25) fine_ = smoothstep(0.020 + 2.0 * blur_, 0.003, abs(0.68 * solid(top_ * 2.7 - bend_ + 11.0) + 0.32 * noise(top_.xy * 6.9 + top_.z * vec2(4.3, 5.7)) - 0.50)) * (1.0 - smoothstep(0.05, 0.25, blur_)) * smoothstep(0.40, 0.64, cloud_);      // a hairline runs a while, and is lost
     vec3 own_ = vPaint.rgb * tint_ * (1.0 + spread_ * (fract(sd_ * 5.3) - 0.5)) * mix(low_, high_, smoothstep(0.22, 0.78, cloud_)); float chip_ = blur_ * chips_.x; own_ *= mix(vec3(1.0), pale_, mix(smoothstep(chips_.y - 0.5 * chip_, chips_.z + 0.5 * chip_, solid(m_ * chips_.x + 1.6 * other_ + 17.0)), 0.12, smoothstep(0.5, 1.5, chip_)));
-    own_ *= mix(vec3(1.0), vein_, strong_ * big_); own_ *= mix(vec3(1.0), mix(vein_, vec3(1.0), 0.35), hair_ * fine_); own_ *= 1.0 + 0.09 * (noise(s * 95.0) - 0.5) + 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(vec2(vO.x + vO.z, vO.y + 0.5 * vO.z) * 420.0) - 0.5);
-    float patch_ = fbm(s * 4.9 + sd_ * 31.0); float foot_ = vUv2.x > 4000.0 ? vO.y - ((vUv2.x - 4096.0) / 200.0 - 2.0) : 1.0; float foul_ = dirt_ * max(max(0.55 * smoothstep(0.55, 0.82, patch_), 0.80 * smoothstep(0.026, 0.0, foot_ + 0.012 * patch_) * step(abs(n0.y), 0.8)), 0.55 * smoothstep(-0.25, -0.75, n0.y));
+    own_ *= mix(vec3(1.0), vein_, strong_ * big_); own_ *= mix(vec3(1.0), mix(vein_, vec3(1.0), 0.35), hair_ * fine_); if (px < 0.008) own_ *= 1.0 + 0.09 * (1.0 - smoothstep(0.004, 0.008, px)) * (noise(s * 95.0) - 0.5) + (px < 0.003 ? 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(s * 420.0) - 0.5) : 0.0);
+    float patch_ = 0.66 * noise(s * 4.9 + sd_ * 31.0) + 0.34 * noise(s * 12.7 + sd_ * 11.0); float foot_ = vUv2.x > 4000.0 ? vO.y - ((vUv2.x - 4096.0) / 200.0 - 2.0) : 1.0; float foul_ = dirt_ * max(max(0.55 * smoothstep(0.55, 0.82, patch_), 0.80 * smoothstep(0.026, 0.0, foot_ + 0.012 * patch_) * step(abs(n0.y), 0.8)), 0.55 * smoothstep(-0.25, -0.75, n0.y));
     own_ *= mix(vec3(1.0), vec3(0.50, 0.43, 0.35), foul_); own_ = mix(own_, own_ * 1.16 + 0.012, edge * 0.8);
     col = own_; metal = 0.0; h = 0.0; deep = 1.0; rough = rough_ + 0.30 * foul_ + 0.05 * (patch_ - 0.5) + 0.06 * big_; coat = coat_ * (1.0 - 0.7 * foul_);
   }`;
