@@ -576,11 +576,10 @@ def gutter_leaf():
 
 
 def road_and_verge(road, green):
-    """Under the road's stones a dark bed; the kerbs' faces; what grows, blows and is dropped along them."""
+    """Under the road's stones and the kerbs' a dark bed (the kerbs are civic.py's, faces and all); what grows, blows and is dropped along them."""
     for s in (-1, 1):
-        road.add(STONE, tkit.dice(block(min(s * 2.195, s * 2.23), max(s * 2.195, s * 2.23), -0.10, 0.156, 91.0, 151.5, bevel=0), 1.6))
-        road.add('stone-basalt', tkit.dice(block(min(s * 2.5, s * 4.3), max(s * 2.5, s * 4.3), 0.0, 0.1335, 91.0, 151.5, bevel=0), 3.0))
-    road.add('stone-basalt', tkit.dice(block(-2.21, 2.21, -0.12, -0.012, 91.0, 151.6, bevel=0), 3.0))
+        road.add('stone-basalt', tkit.dice(block(min(s * 2.4, s * 4.3), max(s * 2.4, s * 4.3), 0.0, 0.1335, 91.0, 151.5, bevel=0), 3.0))
+    road.add('stone-basalt', tkit.dice(block(-2.42, 2.42, -0.12, -0.012, 91.0, 151.6, bevel=0), 3.0))
     r = tkit.rng('verge')
     for x, z, q in ((-5.0, 97.0, 0.56), (5.0, 99.6, 0.62), (4.9, 117.2, 0.40), (-5.0, 137.0, 0.56)):      # a flag laid for the jars that wait beside the road
         slab = tkit.dice(block(x - q, x + q, -0.12, 0.128, z - q, z + q, bevel=0.028), 0.35)
