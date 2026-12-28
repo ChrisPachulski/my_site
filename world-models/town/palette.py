@@ -150,6 +150,14 @@ TOWN = {
     'stone-hay': ('#c2a868', '#8c7a5c', 'hay', 0, 0),             # the west's thatch and hay, sand and dug earth (src/world/village/paint.js has the same three)
     'stone-sand': ('#c6a368', '#625968', 'grit', 0, 0),
     'stone-soil': ('#59442f', '#2a2630', 'grit', 0, 0),
+    # Clays of other kilns, papyrus brown with age, a cheese's rind.
+    'stone-clay-red': ('#9e5638', '#5c3e44', 'tile', 0, 0),
+    'stone-clay-buff': ('#bd9d74', '#665759', 'tile', 0, 0),
+    'stone-clay-ochre': ('#bd8a52', '#6a564e', 'tile', 0, 0),
+    'stone-clay-rose': ('#bd8064', '#6c525a', 'tile', 0, 0),
+    'stone-clay-pale': ('#cbbb9a', '#787080', 'tile', 0, 0),
+    'stone-paper-old': ('#a98654', '#7a665c', 'flat', 0, 0),
+    'stone-rind': ('#a8804a', '#6b5238', 'flat', 0, 0),
 }
 
 

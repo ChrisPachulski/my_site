@@ -204,6 +204,14 @@ export const TOWN = {
   'lit-phial-violet': ['#7a4426', '#a878ff', 'phial', 0, 1.1],
   // Along the wall (world-models/town/polish/west/).
   'stone-hay': ['#c2a868', '#8c7a5c', 'hay', 0, 0],
+  // Clays of other kilns, papyrus brown with age, a cheese's rind.
+  'stone-clay-red': ['#9e5638', '#5c3e44', 'clay', 0, 0],
+  'stone-clay-buff': ['#bd9d74', '#665759', 'clay', 0, 0],
+  'stone-clay-ochre': ['#bd8a52', '#6a564e', 'clay', 0, 0],
+  'stone-clay-rose': ['#bd8064', '#6c525a', 'clay', 0, 0],
+  'stone-clay-pale': ['#cbbb9a', '#787080', 'clay', 0, 0],
+  'stone-paper-old': ['#a98654', '#7a665c', 'paper', 0, 0],
+  'stone-rind': ['#a8804a', '#6b5238', 'cheese', 0, 0],
   'stone-sand': ['#c6a368', '#625968', 'grit', 0, 0],
   'stone-soil': ['#59442f', '#2a2630', 'grit', 0, 0],
 };

@@ -783,13 +783,13 @@ export const SURFACE = `
   } else if (${is('cheese')}) {
     ${'' /* A sheep's cheese: a brown or a straw rind with the ridges of the basket it was pressed in, some mould on it; the cut close and ivory, yellower toward the rind, with a crack or two. */}
     bool own_ = vVlOwn.z > 0.0; float s = vVlSeed.x; float h = own_ ? vVlSeed.y : 0.5; float r = own_ ? length(vVlOwn.xy) / max(vVlOwn.z, 0.001) : 0.0; bool round_ = own_ && abs(vVlOwn.z - vVlOwn.w) < 0.08 * vVlOwn.z;
-    bool sold_ = q.z > 36.0 && q.z < 76.0 && (q.x < -12.0 || q.x > 27.0); float bent_ = vlBend(wn, qx, qy);      ${'' /* a loaf's crumb is of this paint too, and has no rind: only on the stalls and in the shops, where it is round */}
-    float rind = round_ ? (side ? smoothstep(0.80, 0.86, r) : 1.0) : !sold_ ? 0.0 : side ? smoothstep(2.0, 5.0, bent_) : 0.65; float cloud = vlNoise(q * 21.0 + s * 30.0); float speck = vlNoise(q * 230.0);
+    bool all_ = diffuseColor.b < 0.32 * diffuseColor.r; bool sold_ = q.z > 36.0 && q.z < 76.0 && (q.x < -12.0 || q.x > 27.0); float bent_ = vlBend(wn, qx, qy);      ${'' /* a loaf's crumb is of this paint too, and has no rind: only on the stalls and in the shops, where it is round */}
+    float rind = all_ ? 1.0 : round_ ? (side ? smoothstep(0.80, 0.86, r) : 1.0) : !sold_ ? 0.0 : side ? smoothstep(2.0, 5.0, bent_) : 0.65; float cloud = vlNoise(q * 21.0 + s * 30.0); float speck = vlNoise(q * 230.0);
     float ridge = 0.5 + 0.5 * sin((side ? q.y : r * vVlOwn.z) * 820.0 + 1.6 * vlNoise(q * 40.0)); float shows = rind * (1.0 - smoothstep(0.0030, 0.0062, px));
     float crack = (1.0 - smoothstep(0.0, 0.035 + 14.0 * px, abs(vlNoise(q * vec3(17.0, 34.0, 17.0) + s * 12.0) - 0.5))) * smoothstep(0.64, 0.76, vlNoise(q * 11.0 + 4.0)) * fine;
     float near_ = own_ ? smoothstep(0.20, 0.0, min(h, 1.0 - h)) : 0.0;
     vec3 cut = vec3(1.0, 0.97, 0.92) * (0.92 + 0.12 * cloud) * mix(vec3(1.0), vec3(0.88, 0.72, 0.46), near_) * (1.0 - 0.16 * crack) * (1.0 + 0.06 * (speck - 0.5) * fine);
-    if (!own_) s = vlNoise(vec3(q.x * 4.0, q.y * 16.0, q.z * 4.0)); vec3 crust = s < 0.30 ? vec3(0.30, 0.19, 0.11) : s < 0.72 ? vec3(0.62, 0.40, 0.19) : vec3(0.86, 0.70, 0.42);
+    if (!own_) s = vlNoise(vec3(q.x * 4.0, q.y * 16.0, q.z * 4.0)); vec3 crust = s < 0.30 ? vec3(0.30, 0.19, 0.11) : s < 0.72 ? vec3(0.62, 0.40, 0.19) : vec3(0.86, 0.70, 0.42); if (all_) crust *= vec3(1.88, 2.58, 4.40);      ${'' /* stone-rind is rind all over, and painted as brown as it is */}
     crust *= (0.72 + 0.46 * cloud) * (1.0 - 0.34 * ridge * shows) * (1.0 - 0.25 * smoothstep(0.70, 0.85, vlNoise(q * 120.0)) * fine); crust = mix(crust, vec3(0.62, 0.62, 0.56), 0.45 * smoothstep(0.60, 0.80, vlNoise(q * 33.0 + 11.0)));
     k *= mix(cut, crust, rind) * (0.80 + 0.26 * smoothstep(-0.9, 0.5, wn.y)); hgt = -0.0007 * ridge * shows - 0.0005 * crack * (1.0 - rind); vlGloss = mix(-0.22, -0.10, rind); vlThin = 0.10;
   } else if (${is('paper')}) {
