@@ -377,6 +377,7 @@ export const INTERIORS = [
       { id: 'pair', at: [33.3, 9.75], r: 0.27 },
       { id: 'five', at: [36.95, 9.85], half: [0.14, 0.72] },
       { id: 'bill', at: [36.8, 16.7], half: [0.24, 0.3] },
+      { id: 'poets', at: [33.11, 15.79], half: [0.17, 0.17] },
     ],
     things: [
       { id: 'odeon-button', at: [36.03, 11.5], half: [0.18, 0.18], y: [0.7, 1.15], reach: 5, off: 1.0, sign: { top: 1.42 }, verb: 'press', work: { day: 'One button to play a movie', night: 'One button to play a movie' } },
