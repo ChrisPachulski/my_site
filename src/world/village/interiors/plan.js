@@ -284,6 +284,7 @@ export const INTERIORS = [
       { id: 'stool', at: [9.5, 110.72], r: 0.21 },
       { id: 'trial', at: [7.3, 108.39], half: [1.0, 0.21] },
       { id: 'ladder', at: [10.05, 108.36], half: [0.85, 0.18] },
+      { id: 'logician', at: [8.62, 108.345], half: [0.17, 0.17] },
       { id: 'judge', at: [7.25, 112.14], half: [0.95, 0.23] },
       { id: 'scanner', at: [10.05, 112.09], half: [0.95, 0.28] },
       { id: 'rolls-north', at: [12.2, 108.8], half: [0.2, 0.62] },

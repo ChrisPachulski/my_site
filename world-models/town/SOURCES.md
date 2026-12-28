@@ -227,6 +227,33 @@ SHA-256 of the raw files, as they were downloaded:
 | Achilles weapons MNA Naples.jpg | 93ac2de38b3f2c10a45da159e3bf002ffd904bb60d7ba9b9cbf8726a5e534eab |
 | KAS979, 3D model.stl | 17c5d2ee27079dcefddfac74f0ef2e00bc71dc4b526bdc0c6fa9c8825e1a9e31 |
 
+## The copy house in the east tenement
+
+Both read on 28 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/nauny-weighing/color.webp` | "Book of the Dead for the Chantress of Amun, Nauny", "Papyrus, paint", "ca. 1050 BCE", "L. 521.5 cm (206 5/16 in); H. 35 cm (13 3/4 in)"; The Metropolitan Museum of Art, New York, 30.3.31, Rogers Fund, 1930. One photograph of it, DT11633, the first the record names: her heart in one pan of the scales, a goddess in the other. In a house where a page is held against the thing it describes, this is a page about holding one thing against another. On the south wall between the judge and the scanner, open on two rods, 0.80 by 0.57 m | https://collectionapi.metmuseum.org/public/collection/v1/objects/548344 (the museum's own page is https://www.metmuseum.org/art/collection/search/548344) | `"isPublicDomain":true`, and `"primaryImage":"https://images.metmuseum.org/CRDImages/eg/original/DT11633.jpg"`. The same photograph on Commons (https://commons.wikimedia.org/wiki/File:The_Singer_of_Amun_Nany%27s_Funerary_Papyrus_MET_DT11633.jpg): "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication" | The pale ground above and below the sheet cut off; made 1408 px wide, WebP. The room's shader lays it on a bent sheet, frays its two long edges, and makes it lighter by day |
+| `.../sets/chrysippos/relief.webp`, `world-models/town/interiors/scans/chrysippos.npz` | "Portræt af Chrysippos (ca. 280-207 f.Kr.), græsk filosof" (portrait of Chrysippos, about 280-207 BC, Greek philosopher): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS602. On the pillar between the trial and the ladder | https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Chrysippos_ca_280-207_fKr_,_gr%C3%A6sk_filosof,_,_KAS602,_Statens_Museum_for_Kunst,_3D_model.stl | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.56 m foot and all (the file has no unit and the page no size; a tenth over life is this room's choice), 1,491,042 triangles cut to TRIS, thickest on the face, and the scan's own surface laid out round its axis as a picture. The turned foot under him is not the scan's: `tenement.py` turns it again (`logician()`), and leaves out what is only to be seen from the wall. The file's address and SHA-256 are in `scans/chrysippos.json` |
+
+What does not match up, or was chosen here:
+
+- It is a painting on papyrus and not on a wall, and it is Egyptian, a thousand years older than the town's other paintings. It was taken for what it shows and for what it is, a page.
+- It is shown 1.6 times its size: the papyrus is 35 cm high, and here it stands 57 cm. The photograph is a piece of about 48 cm out of the roll's 5.2 m; what the two rods hold rolled up is not photographed and only drawn.
+- The museum's record calls her Nauny, chantress of Amun; the museum's title as Commons took it over in 2017 is "The Singer of Amun Nany's Funerary Papyrus". The label follows the record of today.
+- The board's heading, "The weighing of the heart", is the usual name of the scene and not the museum's title for the roll.
+- Of the record's photographs this one is darker and greyer than the others of the same roll; the shader lifts it toward them.
+- The portrait is a scan of a plaster cast, not of a marble, and the room shows it as marble. The page does not say which marble the cast was taken from. The plate under his breast, with what is left of an inscription, is the scan's.
+- The licence box on the portrait's page is the one for "an original two-dimensional work of art", which a cast is not; the CC0 dedication beneath it is of the file.
+- Not used: the woman with wax tablets from Pompeii (Naples, 9084), for this one comes from its museum's own release.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| DT11633.jpg | ef0fe300bf35aab230a49017c5ec3d7403de8a96ebfd2796a41dea3b4e777972 |
+| KAS602, 3D model.stl | e6c763879554394384d049564c9b82005c5e4ae1cfc56dc6cca17855d927696f |
+
 ## Before taking another set
 
 Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.

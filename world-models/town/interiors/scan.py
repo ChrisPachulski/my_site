@@ -71,6 +71,10 @@ SCANS = {
     'marcus-aurelius': dict(file='smk/KAS979-marcus-aurelius.stl', high=0.66, front=-90.0, triangles=8500, face=(0.67, 0.18, 0.18), locks=0.78, wide=1024, tall=1024,
                             page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_,_,_KAS979,_Statens_Museum_for_Kunst,_3D_model.stl',
                             url='https://upload.wikimedia.org/wikipedia/commons/7/7b/Ubekendt%2C_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_%2C_%2C_KAS979%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # the logician for the copy house, old, bald, a cloak over his shoulders, his head pushed forward: a tenth over life. His turned foot is not used (tenement.py logician())
+    'chrysippos': dict(file='smk/KAS602-chrysippos.stl', high=0.560, front=-90.0, triangles=8000, face=(0.68, 0.36, 0.33), locks=0.90, wide=1024, tall=1024,
+                       page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Chrysippos_ca_280-207_fKr_,_gr%C3%A6sk_filosof,_,_KAS602,_Statens_Museum_for_Kunst,_3D_model.stl',
+                       url='https://upload.wikimedia.org/wikipedia/commons/d/d8/Ubekendt%2C_Portr%C3%A6t_af_Chrysippos_ca_280-207_fKr_%2C_gr%C3%A6sk_filosof%2C_%2C_KAS602%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 
