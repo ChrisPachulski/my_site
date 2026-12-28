@@ -63,8 +63,8 @@ const SHEETS = [
   { to: 141, off: 3.0, ends: [-2.6, 3.2], strength: 0.8, own: 7.3 },
 ];
 export const skyClock = { value: 0 };                                 // seconds, for all that moves with the sky; the dome keeps it (buildSky)
-// steps: along a ray. fine: with the single rays; without, as wet stone shows it.
-export const aurora = ({ steps = 24, fine = true } = {}) => `
+// steps: along a ray. fine: with the single rays and a sharp foot; without, blurred, as wet stone shows it.
+export const aurora = ({ steps = 20, fine = true } = {}) => `
 ${HUES}
 float auHash(float n) { return fract(sin(n * 12.9898) * 4375.8545); }
 float auNoise(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(auHash(i), auHash(i + 1.0), f); }
@@ -77,10 +77,10 @@ vec3 auSheet(vec3 d, vec2 to, float off, vec2 ends, float own, float t) {
   vec2 g = vec2(dot(d.xz, vec2(-to.y, to.x)), dot(d.xz, to)) / flat_; float rise = d.y / flat_;
   if (g.y < 0.05 || rise <= 0.03) return vec3(0.0);
   float a = (off - 1.25) / g.y; float b = min((off + 1.25) / g.y, 15.0);      ${'' /* by the plan alone: bounded by the ray's own rise too, the steps showed as level lines across the rays */}
-  if (rise * b < 0.85 || a > b) return vec3(0.0);
+  if (rise * b < ${fine ? '0.90' : '0.62'} || rise * a > 5.0 || a > b || g.x * b < ends.x && g.x * a < ends.x || g.x * a > ends.y && g.x * b > ends.y) return vec3(0.0);      ${'' /* under it, over it, or past either end */}
   float step_ = (b - a) / ${steps}.0; vec3 sum = vec3(0.0);
   float f0 = auFold(vec2(g.x * a + own, g.y * a - off), t);
-  const float W = 0.075;
+  const float W = ${fine ? '0.075' : '0.16'};
   for (int i = 0; i < ${steps}; i++) {
     float r0 = a + step_ * float(i); float r1 = r0 + step_;
     float f1 = auFold(vec2(g.x * r1 + own, g.y * r1 - off), t);
@@ -89,14 +89,15 @@ vec3 auSheet(vec3 d, vec2 to, float off, vec2 ends, float own, float t) {
     float thick = 0.5 * step_ * (s1 / sqrt(1.0 + s1 * s1) - s0 / sqrt(1.0 + s0 * s0)) / df;
     float r = r0 + step_ * clamp(-f0 / df, -0.3, 1.3);
     f0 = f1;
-    if (thick < 0.0015) continue;
+    if (thick < 0.003) continue;
     vec2 at = g * r; float x = at.x + own; float h = rise * r;
+    if (h < ${fine ? '0.90' : '0.62'} || h > 5.0 || at.x < ends.x || at.x > ends.y) continue;
     float along = x + 0.35 * at.y; float haze = exp(-0.10 * max(r - off, 0.0));
     float broad = auNoise(along * 1.9 + 0.020 * t + own); float ray = ${fine ? 'mix(0.5, auNoise(along * 13.0 - 0.11 * t), haze) * 0.62 + mix(0.5, auNoise(along * 37.0 + 0.16 * t), haze * haze) * 0.38' : '0.5'};
     float tall = mix(0.55, 1.9, broad) * mix(0.62, 1.38, ray);
     float u = (h - 0.94 - 0.10 * auNoise(along * 2.7 - 0.02 * t)) / tall;
-    if (u < -0.1) continue;
-    float foot = smoothstep(-0.015, 0.060, u * tall);
+    if (u < ${fine ? '-0.1' : '-0.6'}) continue;
+    float foot = ${fine ? 'smoothstep(-0.015, 0.060, u * tall)' : 'smoothstep(-0.30, 0.55, u * tall)'};
     float live = (0.30 + 0.90 * smoothstep(0.25, 0.80, auNoise(along * 0.62 - 0.015 * t + 3.0))) * smoothstep(ends.x, ends.x + 1.6, at.x) * smoothstep(ends.y, ends.y - 1.6, at.x);
     float body = exp(-1.35 * u * u - 0.55 * u) * mix(0.16, 1.55, ray * ray * 1.7);
     float hem = exp(-(7.0 + 9.0 * auNoise(along * 5.0 + 60.0)) * u) * (0.06 + 1.80 * ray * ray);
