@@ -23,10 +23,11 @@ const dice = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647;
 //
 // Every box is clear of walls, of the great dragon (over 16 m, north of z 32) and of a visitor's head: nothing comes under 3.3 m over the ground.
 const BATS = [
-  [[0, 7.4, 40.5], [10.5, 3.4, 4.6], 5, 0.86],                        // before the porch, round its lamps
-  [[0, 8.0, 103], [2.0, 3.4, 12], 5, 0.62],                           // the street's upper half, between the houses
+  [[0, 7.4, 40.5], [10.5, 3.4, 4.6], 4, 0.86],                        // before the porch, round its lamps
+  [[0, 8.0, 103], [2.0, 3.4, 12], 4, 0.62],                           // the street's upper half, between the houses
   [[0, 8.0, 124], [2.0, 3.2, 10], 3, 0.70],
-  [[-1.6, 7.6, 142.6], [3.0, 3.2, 3.8], 4, 1.05],                     // round the dovecote's face
+  [[-1.6, 7.6, 142.6], [3.0, 3.2, 3.8], 3, 1.05],                     // round the dovecote's face
+  [[64, 6.8, 53], [4.0, 3.0, 11], 3, 0.80],                           // past the aqueduct, seen through its arches
 ];
 const SWALLOWS = [
   [[0, 11.0, 57], [13, 3.6, 17], 5, 0.62],                            // the square, over the trees
@@ -567,7 +568,7 @@ export function makeFlyers(ctx, { day, sun }) {
   function take(top) {
     if (!top.name.startsWith('roost-')) return false;
     const kind = top.name.slice(6).split('@')[0];
-    const one = kind === 'drake' ? makeDrakes(ctx, top) : kind === 'dove' ? doves(ctx, top, day, { ...light, ...lamp(-6.0, 3.0, 145.6, 1.1) }) : kind === 'hen' ? hens(ctx, top, day, { ...light, ...lamp(-39.7, 2.1, 54.6, 1.6) }) : null;
+    const one = kind === 'drake' ? makeDrakes(ctx, top) : kind === 'dove' ? doves(ctx, top, day, { ...light, ...(day ? {} : { fyKeyC: c('#c4c8f6', 0.52), fySkyC: c('#a49ce4', 0.42) }), ...lamp(-6.0, 3.0, 145.6, 1.6) }) : kind === 'hen' ? hens(ctx, top, day, { ...light, ...lamp(-39.7, 2.1, 54.6, 1.6) }) : null;
     if (!one) return true;
     if (one.meshes) group.add(...one.meshes);
     else { group.add(one.group); made.push(one); }
