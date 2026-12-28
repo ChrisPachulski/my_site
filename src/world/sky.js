@@ -64,7 +64,7 @@ const SHEETS = [
 ];
 export const skyClock = { value: 0 };                                 // seconds, for all that moves with the sky; the dome keeps it (buildSky)
 // steps: along a ray. fine: with the single rays; without, as wet stone shows it.
-export const aurora = ({ steps = 20, fine = true } = {}) => `
+export const aurora = ({ steps = 24, fine = true } = {}) => `
 ${HUES}
 float auHash(float n) { return fract(sin(n * 12.9898) * 4375.8545); }
 float auNoise(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(auHash(i), auHash(i + 1.0), f); }
@@ -89,7 +89,7 @@ vec3 auSheet(vec3 d, vec2 to, float off, vec2 ends, float own, float t) {
     float thick = 0.5 * step_ * (s1 / sqrt(1.0 + s1 * s1) - s0 / sqrt(1.0 + s0 * s0)) / df;
     float r = r0 + step_ * clamp(-f0 / df, -0.3, 1.3);
     f0 = f1;
-    if (thick < 0.015) continue;
+    if (thick < 0.0015) continue;
     vec2 at = g * r; float x = at.x + own; float h = rise * r;
     float along = x + 0.35 * at.y; float haze = exp(-0.10 * max(r - off, 0.0));
     float broad = auNoise(along * 1.9 + 0.020 * t + own); float ray = ${fine ? 'mix(0.5, auNoise(along * 13.0 - 0.11 * t), haze) * 0.62 + mix(0.5, auNoise(along * 37.0 + 0.16 * t), haze * haze) * 0.38' : '0.5'};
@@ -119,7 +119,7 @@ vec3 auCrown(vec3 d, float t) {
 }
 vec3 auroraAt(vec3 d, float t) {
   vec3 c = ${fine ? 'auCrown(d, t) + ' : ''}${SHEETS.map(({ to, off, ends, strength, own }) => `${strength.toFixed(2)} * auSheet(d, vec2(${Math.sin(to * Math.PI / 180).toFixed(4)}, ${(-Math.cos(to * Math.PI / 180)).toFixed(4)}), ${off.toFixed(2)}, vec2(${ends.map((v) => v.toFixed(2))}), ${own.toFixed(1)}, t)`).join(' + ')};
-  c *= 0.40; float top = max(c.r, max(c.g, c.b));
+  c *= 0.35; float top = max(c.r, max(c.g, c.b));
   return top > 0.0 ? c * (0.50 * (1.0 - exp(-top / 0.50)) / top) : c;      ${'' /* bent under a ceiling, its colour kept: under what the bloom takes */}
 }`;
 
