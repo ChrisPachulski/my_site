@@ -158,7 +158,7 @@ export const CAST = [
     ['water', [4.34, 55.85], [2, 53.6]], ['dabble', [3.8, 54.15], [0, 54.15]], ['reader', [-6.2, 32.08], [-4.8, 40]],
     // Behind each stall and before it.
     ['seller-a', [-15.18, 44.27], [-14.15, 47.09], 0.3], ['buyer-a', [-15.88, 46.64], [-14.9, 44.9], 0.5], ['seller-b', [-16.41, 64.9], [-15.38, 62.08], 0.3],
-    ['buyer-b', [-12.92, 64.15], [-14.5, 65.1], 0.5], ['seller-c', [13.08, 66.95], [12.05, 64.13], 0.3], ['buyer-c', [15.08, 64.36], [14.6, 66.1], 0.5],
+    ['buyer-b', [-12.75, 65.45], [-14.5, 65.55], 0.5], ['seller-c', [13.08, 66.95], [12.05, 64.13], 0.3], ['buyer-c', [15.08, 64.36], [14.6, 66.1], 0.5],
     // At the library, one speaking from its porch, after hours an owl with a light over its hand, and three who listen.
     ['speaker', [-17.3, 77.2], [-19.5, 73.6], 0], ['listen-a', [-19.6, 74.2], [-17.3, 77.2], 0.5], ['listen-b', [-18.4, 73.3], [-17.3, 77.2], 0.5], ['listen-c', [-17.55, 73.7], [-17.3, 77.2], 0.5],
   ].map(([id, at, faces, shade]) => ({ id, at, faces, pose: 'stand', shade, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
