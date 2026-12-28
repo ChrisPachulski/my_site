@@ -32,16 +32,16 @@ was = {}
 
 # What is on each sill by day, a storey at a time from the first, left to right.
 SILL = {
-    'domus': (('pots', 'jug', 'blanket', 'cage', 'herbs'), ('blanket', None, 'pots', 'jug', None)),
-    'insula-w': (('herbs', 'blanket', 'pots', 'jug'), (None, 'cage', 'blanket', None)),
-    'insula-e': (('jug', 'pots', 'herbs', 'blanket'), ('blanket', None, 'cage', 'pots')),
+    'domus': (('pots', None, 'blanket', 'cage', None), (None, 'blanket', None, 'jug', None)),
+    'insula-w': ((None, 'blanket', 'pots', None), (None, 'cage', None, None)),
+    'insula-e': (('jug', None, 'herbs', None), ('blanket', None, None, 'pots')),
     'house-se': (('pots', 'blanket'),),
 }
 COLOURS = {
-    'domus': ('stone-paint-green', 'stone-wood-worn', 'stone-paint-green', 'stone-wood-grey', 'stone-paint-green'),
-    'insula-w': ('stone-paint-blue', 'stone-wood-grey', 'stone-paint-red', 'stone-paint-blue'),
-    'insula-e': ('stone-paint-red', 'stone-paint-red', 'stone-wood-worn', 'stone-paint-green'),
-    'house-se': ('stone-wood-grey', 'stone-paint-blue'),
+    'domus': ('stone-shutter-green', 'stone-wood-worn', 'stone-shutter-ochre', 'stone-wood-grey', 'stone-shutter-green'),
+    'insula-w': ('stone-shutter-blue', 'stone-wood-grey', 'stone-shutter-red', 'stone-shutter-blue'),
+    'insula-e': ('stone-shutter-red', 'stone-wood-grey', 'stone-wood-worn', 'stone-shutter-green'),
+    'house-se': ('stone-wood-grey', 'stone-shutter-blue'),
 }
 TRADES = {('domus', 0): 'loaves', ('domus', 4): 'cards', ('insula-w', 0): 'cloth', ('insula-w', 1): 'oil', ('insula-w', 3): 'jars',
           ('insula-e', 1): 'fruit', ('insula-e', 2): 'cheese', ('insula-e', 3): 'herbs'}
@@ -561,26 +561,27 @@ def drains(m, name):
     """walls.drains() for a street: pipes that stand on the footway, and by day a gutter as high as the house."""
     F, w, bays = detail.front_of(name)
     r, out, floors = tkit.rng(('drains', name)), 0.17, layout.HOUSES[name][6].get('floors', 1)
-    at = [0.42, w - 0.42] + ([w / len(bays) * 2 - 0.35] if len(bays) > 4 else [])
+    at = [0.42 if name in ('insula-e', 'house-se') else w - 0.42]      # one to a house, where its climber has hold of it
+    stuff = walls.DRAIN.get(name, 'stone-clay-old')
     eaves = 7.90 + 3.1 * (floors - 1)
     lengths, feet, clamps = [], [], [[], []]
     for n, u in enumerate(at):
         G = F @ place(u, 0, out, 1.2 * (r.random() - 0.5))
         lengths += [G @ shift(0, 0.42 + 0.72 * k, 0) for k in range(5)]
-        clamps[n > 1] += [F @ shift(u, y + 0.06 * (r.random() - 0.5), 0) for y in (0.92, 3.05)]
+        clamps[n > 1] += [F @ shift(u, y + 0.06 * (r.random() - 0.5), 0) for y in (0.92, 2.24, 3.68)]
         feet.append(G @ shift(0, FOOT, 0) @ sized(1, (0.43 - FOOT) / 0.42, 1))
-    m.add('stone-clay', scatter(walls.pipe_foot(), feet))
-    m.add('stone-clay', scatter(walls.hopper(), [F @ shift(u, 4.02, out) for u in at]))
+    m.add(stuff, scatter(walls.pipe_foot(), feet))
+    m.add(stuff, scatter(walls.hopper(), [F @ shift(u, 4.02, out) for u in at]))
     m.add(STONE, scatter(walls.splash_stone(tkit.h(name) % 2), [F @ place(u, FOOT - 0.01, 0.10, 8 * (r.random() - 0.5)) for u in at]))
-    m.add('stone-clay', scatter(walls.pipe_length(), lengths))
+    m.add(stuff, scatter(walls.pipe_length(), lengths))
     for back, mats in zip((0.033, 0.004), clamps):
         if mats:
             m.add(IRON, scatter(walls.clamp(back), mats))
     over = at[:2]
     n = 4 + 4 * (floors - 1)
     step = (eaves - 0.55 - 4.46) / n
-    m.add('stone-clay', scatter(walls.swan_neck(), [F @ shift(u, eaves - 7.90, out) for u in over]), 'day')
-    m.add('stone-clay', scatter(walls.pipe_length(), [F @ shift(u, 4.46 + step * k, out) @ sized(1, step / 0.72, 1) for u in over for k in range(n)]), 'day')
+    m.add(stuff, scatter(walls.swan_neck(), [F @ shift(u, eaves - 7.90, out) for u in over]), 'day')
+    m.add(stuff, scatter(walls.pipe_length(), [F @ shift(u, 4.46 + step * k, out) @ sized(1, step / 0.72, 1) for u in over for k in range(n)]), 'day')
     m.add(IRON, scatter(walls.clamp(-0.036), [F @ shift(u, y, 0) for u in over for y in ((4.85, 6.55) if floors < 2 else (4.85, 6.9, 9.5))]), 'day')
     for layer, metal, y, z, a, b in (('day', 'stone-copper', eaves, 0.625, -0.5, w + 0.5), ('night', 'stone-lead', 7.50, 0.93, -0.02, w + 0.02)):
         n = max(1, math.ceil((b - a) / 2.2))
@@ -715,10 +716,14 @@ def install():
     fronts.TRADE.update(TRADES)
     fronts.STYLE.update({k: v[0] for k, v in AWNING.items()})
     walls.KIND.update({'domus-20': 'vine', 'insula-w-20': 'bougainvillea', 'insula-e-20': 'rose'})
-    walls.CATS |= {('domus', 1), ('insula-e', 2)}
-    walls.OPEN_LIGHT.update({('domus', 3): 1, ('insula-w', 1): -1, ('insula-e', 0): 1})
+    walls.CATS |= {('domus', 1), ('insula-e', 1)}
+    walls.OPEN_LIGHT.update({('domus', 3): 1, ('insula-w', 2): -1, ('insula-e', 0): 1})
+    walls.NIGHT.update({'domus': 'LLSLD', 'insula-w': 'LDLL', 'insula-e': 'LLSL', 'house-se': 'LS'})
     walls.HIDDEN |= {(name, 'back') for name in STREET} | {('domus', 'left'), ('insula-w', 'right'), ('house-se', 'right')}      # and the walls of the two gaps nobody walks through
     walls.WASHING.update({'domus': ((1, 2),), 'insula-w': ((2, 3),), 'insula-e': ((0, 1),)})
+    leaf, arch = walls.shutter, walls.hood                              # with fewer faces a shutter lost its slats and stood as an empty frame, and a brick arch most of its bricks
+    walls.shutter, walls.hood = lambda *a: whole(leaf(*a)), lambda *a: whole(arch(*a))
+    parts.LOOSE.update({name: 0.10 for name in STREET})                 # what lies in line is fetched a row at a time
     for name in STREET:
         walls.SILLS[name], walls.PAINT[name] = SILL[name][0], COLOURS[name]
         layout.HOUSES[name][6]['plaster'] = buildings.COAT[name]
