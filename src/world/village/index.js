@@ -599,7 +599,7 @@ async function build(ctx, world) {
     const want = new Set(s.casts.map((f) => [off(f), f]).sort((p, q) => p[0] - q[0]).slice(0, BODIES).map(([, f]) => f));
     slots.forEach((k, i) => {
       if (!k) return;
-      k.much = Math.min(1, Math.max(0, k.much + (want.has(k.who) ? 1 : -1) * (dt / TURN)));
+      k.much = Math.min(1, Math.max(0, k.much + (want.has(k.who) ? 1 : -1) * (Math.min(dt, 0.05) / TURN)));
       if (k.much === 0 && !want.has(k.who)) {
         k.who.cede?.(0);
         slots[i] = null;
