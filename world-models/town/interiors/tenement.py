@@ -3,6 +3,8 @@
 # facing the door a small brass machine stands beside its own page; along the north wall a charge runs along a rail, over a trap, and a claim goes up a ladder of
 # four rungs; along the south wall are the judge's tags under two lit scores, and the scanner that was deleted the day it was built. By Office hours the walls are
 # white, with green garlands painted on them; after hours they are dark, a lamp with a green shade burns on the desk, and a heron reads the page.
+# Between the boards on either side stands something real: on the north a museum's scan of Chrysippos, who held a claim against its proof, on the south a roll of
+# papyrus open at the weighing of the heart (tenement.js lays the museum's photograph on it; ../SOURCES.md).
 #
 #   blender --background --python tenement.py -- day|night FOLDER        (scripts/build-interior.mjs runs it)
 #
@@ -21,6 +23,7 @@ import tkit                                                   # noqa: E402
 from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, place, prism, rot, run_moulding, shift, tube, turn      # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
+from interiors.scan import cast                               # noqa: E402
 from interiors.shapes import gear, jug, lamp, ring, strip      # noqa: E402
 from interiors.things import drape, face, turned              # noqa: E402
 
@@ -190,7 +193,7 @@ def hanging():
         for s in (-1, 1):
             P = shift(0, 0, s * 0.50)
             put('tenementbrass', [tube([(0, 0.10, 0), (0, 0.03, 0)], 0.009, 7), lathe([(0.030, 0.050), (0.052, 0.036), (0.050, 0.022), (0, 0.022)], 20)], P)
-            put('shade', lathe([(0.050, 0.030), (0.105, 0.010), (0.160, -0.040), (0.185, -0.105), (0.180, -0.105), (0.155, -0.042), (0.100, 0.003), (0.050, 0.020)], 34), P, ghost=True, tone=0.5)
+            put('shade', lathe([(0.050, 0.030), (0.105, 0.010), (0.160, -0.040), (0.185, -0.105), (0.180, -0.105), (0.155, -0.042), (0.100, 0.003), (0.050, 0.020)], 26), P, ghost=True, tone=0.5)
             put('tenementbrass', geo(ring(0.1845, 0.0045, 34, 5)), P @ shift(0, -0.105, 0))
             put('flame', lathe([(0, -0.085), (0.028, -0.072), (0.036, -0.045), (0.026, -0.015), (0, -0.002)], 14), P, ghost=True)
             room.point(LAMP, spot(M @ P, 0, -0.09, 0), 78, 0.06)
@@ -198,10 +201,10 @@ def hanging():
 
 def sconces():
     for z, yaw in ((Z0, 0), (Z1, 180)):
-        A = at(8.66, 1.92, z, yaw)
-        room.add('tenementbrass' if DAY else 'domus-copper', [geo(turn(lathe([(0.109, 0.0), (0.109, 0.007), (0.096, 0.013), (0.082, 0.008), (0.030, 0.013), (0, 0.024)], 24), 'x', 90)).xf(shift(0, 0.02, 0)), tube(S.curve([(0, 0.0, 0.012), (0, -0.075, 0.055), (0, -0.085, 0.120), (0, -0.030, 0.150)], 3), 0.0085, 6)], A)
+        A = at(11.26, 1.92, z, yaw)
+        room.add('tenementbrass' if DAY else 'domus-copper', [geo(turn(lathe([(0.109, 0.0), (0.109, 0.007), (0.096, 0.013), (0.082, 0.008), (0.030, 0.013), (0, 0.024)], 18), 'x', 90)).xf(shift(0, 0.02, 0)), tube(S.curve([(0, 0.0, 0.012), (0, -0.075, 0.055), (0, -0.085, 0.120), (0, -0.030, 0.150)], 3), 0.0085, 6)], A)
         C = A @ shift(0, -0.020, 0.150)
-        room.add('tenementbrass', lathe([(0, -0.016), (0.012, -0.012), (0.016, -0.004), (0.034, 0.006), (0.050, 0.024), (0.053, 0.040), (0.048, 0.040), (0.044, 0.026), (0, 0.020)], 24), C)
+        room.add('tenementbrass', lathe([(0, -0.016), (0.012, -0.012), (0.016, -0.004), (0.034, 0.006), (0.050, 0.024), (0.053, 0.040), (0.048, 0.040), (0.044, 0.026), (0, 0.020)], 15), C)
         room.add('tenementenamel', lathe([(0.0125, 0.020), (0.0125, 0.082), (0.0095, 0.086), (0, 0.084)], 8), C, tone=0.8, lit_at=(0, 0.10, 0.16 if yaw == 0 else -0.16))
         LIT.extend(spot(C, 0, 0.086, 0))
         room.point(LAMP, spot(C, 0, 0.15, 0.06), 11 if DAY else 21, 0.02)
@@ -453,7 +456,7 @@ def trial():
     over(M, 1.5, 2.45, 0.32, 13)
     # On the counter's left: a jar of pins, a ball of red thread.
     J = shift(-0.72, T, 0.24)
-    put('tenementred', [geo(ball(0.050, (0, 0.047, 0), 3)), *[geo(ring(0.0500, 0.0024, 26, 4)).xf(shift(0, 0.047, 0) @ rot('x', 37 * k) @ rot('z', 61 * k)) for k in range(6)]], J)
+    put('tenementred', [geo(ball(0.050, (0, 0.047, 0), 2)), *[geo(ring(0.0500, 0.0024, 18, 3)).xf(shift(0, 0.047, 0) @ rot('x', 37 * k) @ rot('z', 61 * k)) for k in range(6)]], J)
     put('tenementred', tube(S.curve([(0.03, 0.006, 0.030), (0.09, 0.003, 0.062), (0.15, 0.003, 0.040), (0.19, 0.003, 0.064), (0.225, 0.003, 0.030), (0.18, 0.003, 0.014), (0.21, 0.003, -0.030), (0.28, 0.003, -0.020)], 4), 0.0021, 4), J)
     put('glaze', lathe([(0, 0), (0.034, 0), (0.042, 0.010), (0.044, 0.050), (0.036, 0.066), (0.040, 0.076), (0.034, 0.076), (0.030, 0.062), (0, 0.055)], 22), J @ shift(-0.14, 0, 0.02), tone=0.1)
     put('ironworn', [tube([(0.010 * math.cos(a), 0.05, 0.010 * math.sin(a)), (0.028 * math.cos(a), 0.125, 0.028 * math.sin(a))], 0.0014, 4) for a in (TAU * k / 7 for k in range(7))], J @ shift(-0.14, 0, 0.02))
@@ -531,7 +534,7 @@ def judge():
         own = dict(to='tag%d' % k, lit_at=(0, 0.03, 0))
         outline = [(-0.190, -0.056), (-0.168, -0.078), (0.190, -0.078), (0.190, 0.078), (-0.168, 0.078), (-0.190, 0.056)]
         put('tenementenamel', prism(outline, -0.004, 0.004, 'y', 0.0012), T, tone=0.4 + 0.08 * k, **own)
-        put('tenementbrass', [geo(ring(0.0095, 0.0032, 14, 5)).xf(shift(-0.170, 0.0, 0))], T, **own)
+        put('tenementbrass', [geo(ring(0.0095, 0.0032, 10, 4)).xf(shift(-0.170, 0.0, 0))], T, **own)
         put('tenementred', tube([(-0.170, 0.004, 0), (-0.200, 0.006, 0.012), (-0.224, 0.0, 0.004)], 0.0026, 5), T, **own)
     put(MAHOGANY, block(-W - 0.012, W + 0.012, 1.005, 1.030, 0, 0.075, bevel=0.005), grain='x', dice=0.3)
     # The gavel, and a pen.
@@ -594,7 +597,7 @@ def scanner():
     room.spot('ghost', frame(M, 0, 1.42, 0.0228))                 # on the board, what the engine kept the light from
     # The engine.
     room.pivot('engine', spot(M, 0, T, 0.25))
-    e = put_in(M, to='engine', lit_at=(0, 0.05, -0.62))           # lit as if it stood before its case: in it, half of it would be black
+    e = put_in(M, to='engine', lit_at=(0, 0.05, -0.62), only=[(0, 0, -1), (0.94, 0, -0.34), (-0.94, 0, -0.34), (0, 1, 0), (0, -0.94, -0.34)])      # lit as if it stood before its case: in it, half of it would be black. It has no back: that is to the board
     e('iron', join(block(-0.76, 0.76, T + 0.006, T + 0.046, 0.075, 0.425, bevel=0.006)), dice=0.3)
     # What it measured, on a panel of six dials; the panel hides what is pinned up behind.
     e('tenementred', block(-0.300, 0.215, T + 0.046, 1.872, 0.075, 0.095, bevel=0.004))
@@ -611,13 +614,13 @@ def scanner():
     for z in (0.135, 0.395):
         e('tenementred', prism([(-0.150, T + 0.046), (-0.050, 1.150), (-0.052, 1.185), (-0.030, 1.212), (0.030, 1.212), (0.052, 1.185), (0.050, 1.150), (0.150, T + 0.046), (0.105, T + 0.046), (0.030, 1.115), (-0.030, 1.115), (-0.105, T + 0.046)], z - 0.010, z + 0.010, 'z', 0.003))
     e('tenementbrass', [geo(turn(lathe([(0, -0.020), (0.020, -0.020), (0.024, -0.012), (0.024, 0.0), (0, 0.004)], 14), 'x', 90)).xf(shift(0, 1.165, 0.418))])
-    e('paper', geo(turn(lathe([(0, -0.112), (0.118, -0.112), (0.122, -0.107), (0.122, 0.107), (0.118, 0.112), (0, 0.112)], 32), 'x', 90)), shift(0, 1.165, 0.265), tone=0.7)
-    e('tenementbrass', [geo(turn(lathe([(0.0, -0.006), (0.134, -0.006), (0.134, 0.006), (0, 0.006)], 32), 'x', 90)).xf(shift(0, 1.165, z)) for z in (0.150, 0.380)])
+    e('paper', geo(turn(lathe([(0, -0.112), (0.118, -0.112), (0.122, -0.107), (0.122, 0.107), (0.118, 0.112), (0, 0.112)], 26), 'x', 90)), shift(0, 1.165, 0.265), tone=0.7)
+    e('tenementbrass', [geo(turn(lathe([(0.0, -0.006), (0.134, -0.006), (0.134, 0.006), (0, 0.006)], 28), 'x', 90)).xf(shift(0, 1.165, z)) for z in (0.150, 0.380)])
     e('paper', loft([[(-0.105 - 0.11 * t - 0.012 * math.sin(5 * t), 1.215 - 0.235 * t ** 0.7 + 0.012 * math.sin(7 * t), z) for z in (0.165, 0.366)] + [(-0.105 - 0.11 * t - 0.012 * math.sin(5 * t) + 0.002, 1.215 - 0.235 * t ** 0.7 + 0.012 * math.sin(7 * t) - 0.002, z) for z in (0.366, 0.165)] for t in np.linspace(0, 1, 10)]), tone=0.8)      # what it had to say
     # Its boiler, riveted, with a gauge.
     P = shift(-0.52, T + 0.046, 0.25)
-    e('domus-copper', lathe([(0.135, 0.0), (0.135, 0.05), (0.128, 0.06), (0.128, 0.40), (0.126, 0.430), (0.118, 0.462), (0.104, 0.490), (0.084, 0.513), (0.060, 0.532), (0.044, 0.545), (0.039, 0.560), (0.040, 0.600), (0.050, 0.618), (0.052, 0.630), (0.048, 0.640), (0, 0.640)], 36), P)
-    e('tenementbrass', [geo(ring(0.1300, 0.0065, 34, 5)).xf(shift(0, y, 0)) for y in (0.10, 0.24, 0.38)], P)
+    e('domus-copper', lathe([(0.135, 0.0), (0.135, 0.05), (0.128, 0.06), (0.128, 0.40), (0.126, 0.430), (0.118, 0.462), (0.104, 0.490), (0.084, 0.513), (0.060, 0.532), (0.044, 0.545), (0.039, 0.560), (0.040, 0.600), (0.050, 0.618), (0.052, 0.630), (0.048, 0.640), (0, 0.640)], 32), P)
+    e('tenementbrass', [geo(ring(0.1300, 0.0065, 30, 4)).xf(shift(0, y, 0)) for y in (0.10, 0.24, 0.38)], P)
     e('tenementbrass', [geo(ball(0.0062, (0.130 * math.cos(a), y, 0.130 * math.sin(a)), 0)) for y in (0.075, 0.405) for a in (TAU * k / 18 for k in range(18)) if math.sin(a) > -0.3], P)
     e('tenementbrass', [geo(turn(lathe([(0.052, 0.0), (0.056, 0.012), (0.048, 0.020), (0.044, 0.012)], 28), 'x', 90)).xf(shift(0, 0.31, 0.122)), tube(S.curve([(0.0, 0.62, 0.0), (0.02, 0.68, 0.0), (0.06, 0.72, -0.01), (0.13, 0.735, -0.04), (0.19, 0.715, -0.09), (0.215, 0.70, -0.15)], 2), 0.020, 11), *[geo(ring(0.025, 0.006, 14, 5)).xf(shift(*q) @ rot('z', w_)) for q, w_ in (((0.0, 0.640, 0), 0), ((0.215, 0.70, -0.148), 0))]], P)
     e('tenementenamel', geo(turn(lathe([(0, 0.0125), (0.045, 0.0125)], 24), 'x', 90)).xf(shift(0, 0.31, 0.122)), P)
@@ -625,11 +628,11 @@ def scanner():
     # Four hoppers, one for each language it could read, and the pipe under them.
     for k in range(4):
         Q = shift(0.275 + 0.137 * k, 1.60, 0.20 + 0.05 * (k % 2))
-        e(('tenementblue', 'tenementamber', 'verde', 'tenementred')[k], lathe([(0.014, -0.080), (0.018, -0.040), (0.062, 0.050), (0.066, 0.090), (0.060, 0.090), (0.056, 0.052), (0.010, -0.040)], 22), Q)
+        e(('tenementblue', 'tenementamber', 'verde', 'tenementred')[k], lathe([(0.014, -0.080), (0.018, -0.040), (0.062, 0.050), (0.066, 0.090), (0.060, 0.090), (0.056, 0.052), (0.010, -0.040)], 18), Q)
         e('tenementbrass', [geo(ring(0.0645, 0.0048, 24, 5)).xf(shift(0, 0.090, 0)), tube([(0, -0.070, 0), (0, -0.16, 0), (0, -0.20, 0.25 - (0.20 + 0.05 * (k % 2)))], 0.011, 8)], Q)
     e('tenementbrass', [tube([(0.21, 1.40, 0.25), (0.45, 1.40, 0.25), (0.70, 1.40, 0.25)], 0.021, 11), geo(ball(0.030, (0.70, 1.40, 0.25), 2)), *[tube([(x, T + 0.046, 0.25), (x, 1.40, 0.25)], 0.012, 8) for x in (0.33, 0.68)]])
     room.pivot('cogone', spot(M, 0.480, 1.165, 0.405))
-    put('tenementbrass', gear(0.150, 24, 0.022, 6, 0.16), shift(0.480, 1.165, 0.405), to='cogone', lit_at=(0, 0.05, -0.62))
+    put('tenementbrass', gear(0.150, 24, 0.022, 6, 0.16), shift(0.480, 1.165, 0.405), to='cogone', lit_at=(0, 0.05, -0.62), only=[(0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)])
     e('ironworn', gear(0.070, 11, 0.022, 6, 0.16), shift(0.268, 1.105, 0.392))      # out of gear with the great one, behind it: it stands still, and is one draw less
     e('iron', [tube([(0.480, 1.165, 0.25), (0.480, 1.165, 0.44)], 0.011, 8), tube([(0.268, 1.105, 0.25), (0.268, 1.105, 0.43)], 0.009, 8), block(0.24, 0.52, T + 0.046, 1.00, 0.24, 0.28, bevel=0.004)])
     # The lever at its right hand.
@@ -641,6 +644,64 @@ def scanner():
 
 
 # -- the end of the room
+
+HEAD = (8.62, 1.185, Z0 + 0.165, -27.0)                         # the logician: his pillar's middle, how high it is, and which way his shoulders are turned, degrees: to whoever comes in (tenement.js BUST)
+# The foot under him was turned, so it is turned again here to the circles that fit the scan best, about a middle that lies behind the axis of the head. Radius, height
+FOOT, MIDDLE, SEAT = [(0.1145, 0.0), (0.1168, 0.004), (0.1168, 0.015), (0.1110, 0.0215), (0.0930, 0.030), (0.0800, 0.044), (0.0785, 0.054), (0.0850, 0.061), (0.0935, 0.068), (0.0945, 0.077), (0.0915, 0.0900), (0.0880, 0.0935), (0.0450, 0.0940)], (-0.0105, -0.0580), 0.0940
+
+
+def logician():
+    """Between the trial and the ladder, on a pillar as such heads were set on: Chrysippos, a museum's scan of a cast of his portrait (scan.py, ../SOURCES.md)."""
+    x, top, z, gaze = HEAD
+    M = at(x, 0, z)
+    square = lambda rows: loft([[(sx * w, y, sz * w) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, w in rows])      # noqa: E731
+    room.add('marble', tkit.bev(square([(0.0, 0.158), (0.085, 0.158)]), 0.005), M, grain='x', dice=0.2)
+    room.add('marble', square([(0.085, 0.150), (0.098, 0.151), (0.112, 0.143), (0.126, 0.132)]), M, grain='x')
+    room.add('marble', tkit.bev(square([(0.122, 0.126), (top - 0.082, 0.126)]), 0.004), M, dice=0.17)
+    room.add('marble', square([(top - 0.086, 0.131), (top - 0.076, 0.133), (top - 0.062, 0.145), (top - 0.046, 0.150)]), M, grain='x')
+    room.add('marble', tkit.bev(square([(top - 0.046, 0.157), (top, 0.157)]), 0.005), M, grain='x', dice=0.1)
+    room.add('marble', lathe(FOOT, 32), M @ shift(0, top, 0))
+    room.spot('name', frame(M, 0, top - 0.200, 0.1268))
+    G = M @ shift(0, top, 0) @ rot('y', gaze) @ shift(-MIDDLE[0], 0, -MIDDLE[1])
+    room.pivot('bust', spot(G))
+    skin = cast('chrysippos')
+    T, N = skin.L.reshape(-1, 3), skin.N.reshape(-1, 3, 3)
+    mid, way = skin.V[T].mean(axis=1) @ G[:3, :3].T + G[:3, 3], N.mean(axis=1) @ G[:3, :3].T
+    eyes = np.array([(a, y, b) for a in np.linspace(X0, X1 - 0.6, 9) for y in (1.1, 1.6, 2.5) for b in (Z0 + 0.30, Z0 + 0.8, MID, Z1 - 0.5)])
+    met = np.max((eyes[None] - mid[:, None]) @ way[:, :, None], axis=1)[:, 0] > 0.0      # his back is to the wall, and nobody comes round him
+    keep = met & np.all(skin.V[T][:, :, 1] > SEAT - 0.010, axis=1)
+    room.add('statuary', type(skin)(skin.V, T[keep], N[keep].reshape(-1, 3), skin.K.reshape(-1, 3)[keep].ravel(), skin.ramp, skin.finish), G, to='bust')
+    room.close = ['bust']
+    over(at(x, 0, Z0), 0.46, 2.26, 0.42, 2.4, 0.75)
+    room.area(LAMP, (x - 0.62, 2.20, Z0 + 1.05), (x - 0.05, top + 0.36, z + 0.10), 0.12, 0.12, 1.5 if DAY else 1.5, spread=30)      # the same lamp's light as his face has it: more of it from one side
+
+
+ROLL = (8.615, Z1 - 0.114, 13.0, 1.344, 0.77, 0.551)            # the papyrus: its board's middle, how far that is turned to the door, degrees, its foot, how wide and how high it lies open (tenement.js SCROLL)
+
+
+def papyrus():
+    """Between the judge and the scanner, on a board like the others, turned a little to whoever comes in: a roll of papyrus on its two rods, open at the weighing of a heart. The site lays the picture on it."""
+    x, z, turned_, y0, w, h = ROLL
+    M = at(x, 0, z, 180 + turned_)
+    put = put_in(M)
+    a, b = 1.225, 2.075
+    put('tenementgreen', block(-0.465, 0.465, a, b, 0.004, 0.018, bevel=0), grain='x', dice=0.13, only=[(0, 0, -1)])
+    put(MAHOGANY, bars(0.93, b - a, a, 0.026, 0.034), grain='x', dice=0.3)
+    put('gilt', join(*[block(-0.456, 0.456, y - 0.002, y + 0.002, 0.018, 0.0205, bevel=0) for y in (a + 0.017, b - 0.017)], *[block(s * 0.456 - 0.002, s * 0.456 + 0.002, a + 0.017, b - 0.017, 0.018, 0.0205, bevel=0) for s in (-1, 1)]), lit_at=(0, 0, -0.02))
+    for y in (a - 0.026, b + 0.014):                            # the case that holds it off the wall
+        put(MAHOGANY, prism([(-0.485, 0.004), (0.485, 0.004), (-0.435, -0.212)], y, y + 0.012, 'y', 0), grain='x')
+    y1, out = y0 + h, 0.058
+    sag = lambda u: 0.028 + 0.013 * (1 - u * u) + 0.0022 * math.sin(7.0 * u + 0.6)      # what is painted is on the inside of the roll, so the sheet comes out from behind its rods  # noqa: E731
+    put('paper', loft([[(0.5 * w * u, y, sag(u)) for y in np.linspace(y0, y1, 4)] + [(0.5 * w * u, y, sag(u) - 0.0016) for y in np.linspace(y1, y0, 4)] for u in np.linspace(-1, 1, 17)]), tone=0.5, only=[(0, 0, -1)])
+    for s, r in ((-1, 0.034), (1, 0.027)):                       # what is rolled up on either side: more is still to come on the left
+        P = shift(s * (0.5 * w + 0.004), 0, out)
+        put('paper', lathe([(0.006, y0 + 0.002), (r, y0 + 0.002), (r * 1.03, y0 + 0.5 * h), (r, y1 - 0.002), (0.006, y1 - 0.002)], 18), P, tone=0.2)      # its outside, which is bare
+        put('horn', [lathe([(0, e_ - g * 0.049), (0.0070, e_ - g * 0.0475), (0.0115, e_ - g * 0.043), (0.0130, e_ - g * 0.036), (0.0115, e_ - g * 0.029), (0.0075, e_ - g * 0.024), (0.0075, e_)][::g], 16) for e_, g in ((y0, 1), (y1, -1))], P, tone=0.22)
+        put('tenementbrass', [tube([(0, y, 0.016 - out), (0, y, 0.0)], 0.0042, 6) for y in (y0 - 0.014, y1 + 0.014)], P)      # the pegs it hangs on
+    room.spot('weighhead', frame(M, 0, 2.006, 0.0205))
+    room.spot('weighfoot', frame(M, 0, 1.279, 0.0205))
+    over(M, 0.66, 2.27, 0.34, 8.5 if DAY else 3.6, 0.62)
+
 
 def rolls():
     """Either side of the window, a case of pigeonholes with all that has been copied: rolls by day, bound books after hours."""
@@ -797,6 +858,8 @@ trial()
 ladder()
 judge()
 scanner()
+logician()
+papyrus()
 rolls()
 evergreen()
 drying()

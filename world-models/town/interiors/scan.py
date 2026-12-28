@@ -79,6 +79,10 @@ SCANS = {
     'herakles-farnese': dict(file='smk/KAS701-herakles-farnese.stl', high=0.720, front=-50.0, triangles=7950, faces=((0.66, -0.09, 0.50, 0.37), (0.98, -0.09, 0.17, 0.16)), locks=0.92, bow=28.0, wide=1280, tall=1280,
                              page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Herakles_fra_statue_af_Herakles_Farnese_typen,_,_KAS701,_Statens_Museum_for_Kunst,_3D_model.stl',
                              url='https://upload.wikimedia.org/wikipedia/commons/6/62/Ubekendt%2C_Herakles_fra_statue_af_Herakles_Farnese_typen%2C_%2C_KAS701%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # the logician for the copy house, old, bald, a cloak over his shoulders, his head pushed forward: a tenth over life. His turned foot is not used (tenement.py logician())
+    'chrysippos': dict(file='smk/KAS602-chrysippos.stl', high=0.560, front=-90.0, triangles=8000, face=(0.68, 0.36, 0.33), locks=0.90, wide=1024, tall=1024,
+                       page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Chrysippos_ca_280-207_fKr_,_gr%C3%A6sk_filosof,_,_KAS602,_Statens_Museum_for_Kunst,_3D_model.stl',
+                       url='https://upload.wikimedia.org/wikipedia/commons/d/d8/Ubekendt%2C_Portr%C3%A6t_af_Chrysippos_ca_280-207_fKr_%2C_gr%C3%A6sk_filosof%2C_%2C_KAS602%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 

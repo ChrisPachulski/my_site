@@ -591,6 +591,21 @@ Object.assign(STANDS.smithy, {
   both: from([31.6, 45.0], [35.2, 48.2], 1.6),
   drake: from([33.3, 43.0], [35.3, 41.2], 1.25),
 });
+// The copy house's logician between the trial and the ladder, and the papyrus across from him.
+Object.assign(STANDS.tenement, {
+  portrait: from([8.30, 109.32], [8.64, 108.42], 1.52),
+  'portrait-front': from([8.66, 109.42], [8.66, 108.3], 1.45),
+  'portrait-side': from([7.98, 108.92], [8.64, 108.40], 1.56),
+  'portrait-face': from([8.36, 108.98], [8.62, 108.42], 1.58),
+  'portrait-east': from([9.20, 109.12], [8.66, 108.40], 1.56),
+  'portrait-door': from([5.5, 110.1], [8.6, 108.4], 1.6),
+  painting: from([8.35, 111.10], [8.615, 112.25], 1.66),
+  'painting-near': from([8.46, 111.58], [8.615, 112.25], 1.63),
+  'painting-left': from([8.62, 111.78], [8.74, 112.23], 1.58),
+  'painting-side': from([7.70, 111.40], [8.62, 112.26], 1.62),
+  'painting-door': from([5.5, 110.5], [8.6, 112.3], 1.6),
+  back: from([10.6, 110.0], [11.3, 108.2], 1.7),
+});
 mkdirSync(out, { recursive: true });
 const own = flag('at')?.split(',').map(Number);
 const shots = own ? { [flag('name', 'at')]: from([own[0], own[1]], [own[2], own[3]], own[4]) } : STANDS[id];
