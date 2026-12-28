@@ -44,7 +44,7 @@ TOWN = {
     'stone-bronze':       ('#a07a35', '#6d5c4c', 'metal', 0, 0),
     'stone-iron':         ('#3b3b40', '#1f1f28', 'metal', 0, 0),
     'stone-gold':         ('#e0b03a', '#c79a3a', 'metal', 0, 0),
-    'stone-clay':         ('#c06a42', '#5e4048', 'tile', 0, 0),       # amphorae, pots
+    'stone-clay':         ('#b57f5f', '#5e4048', 'tile', 0, 0),       # amphorae, pots
     'stone-rope':         ('#b59a6a', '#4b4450', 'cloth', 0, 0),
     'stone-cloth-violet': ('#7447bd', '#7a44d6', 'cloth', 0, 0),      # the site's accent: awnings, banners
     'stone-cloth-red':    ('#b03a2a', '#70283a', 'cloth', 0, 0),
@@ -144,21 +144,22 @@ TOWN = {
     'stone-fish': ('#98a5ab', '#6c7a8c', 'metal', 0, 0),
     'stone-fruit-green': ('#7f9a44', '#46664c', 'flat', 0, 0),
     'stone-fruit-rose': ('#cf7a62', '#865060', 'flat', 0, 0),
-    'lit-phial-cyan': ('#8a8440', '#3fdfee', 'glass', 0, 6.0),
-    'lit-phial-magenta': ('#6e2430', '#ff5fcf', 'glass', 0, 6.0),
-    'lit-phial-amber': ('#b0752a', '#ffb347', 'glass', 0, 6.0),
-    'lit-phial-green': ('#66703a', '#5ff08a', 'glass', 0, 6.0),
-    'lit-phial-violet': ('#7a4426', '#a878ff', 'glass', 0, 6.0),
+    'lit-phial-cyan': ('#a3b574', '#3fdfee', 'glass', 0, 6.0),
+    'lit-phial-magenta': ('#7a1b1e', '#ff5fcf', 'glass', 0, 6.0),
+    'lit-phial-amber': ('#c4822a', '#ffb347', 'glass', 0, 6.0),
+    'lit-phial-green': ('#988a2c', '#5ff08a', 'glass', 0, 6.0),
+    'lit-phial-violet': ('#8f4a2a', '#a878ff', 'glass', 0, 6.0),
     'stone-hay': ('#c2a868', '#8c7a5c', 'hay', 0, 0),             # the west's thatch and hay, sand and dug earth (src/world/village/paint.js has the same three)
     'stone-sand': ('#c6a368', '#625968', 'grit', 0, 0),
     'stone-soil': ('#59442f', '#2a2630', 'grit', 0, 0),
     # Clays of other kilns, papyrus brown with age, a cheese's rind.
-    'stone-clay-red': ('#9e5638', '#5c3e44', 'tile', 0, 0),
-    'stone-clay-buff': ('#bd9d74', '#665759', 'tile', 0, 0),
-    'stone-clay-ochre': ('#bd8a52', '#6a564e', 'tile', 0, 0),
-    'stone-clay-rose': ('#bd8064', '#6c525a', 'tile', 0, 0),
-    'stone-clay-pale': ('#cbbb9a', '#787080', 'tile', 0, 0),
+    'stone-clay-red': ('#ad6c4d', '#5c3e44', 'tile', 0, 0),
+    'stone-clay-buff': ('#be9b7a', '#665759', 'tile', 0, 0),
+    'stone-clay-ochre': ('#bf9565', '#6a564e', 'tile', 0, 0),
+    'stone-clay-rose': ('#bf9079', '#6c525a', 'tile', 0, 0),
+    'stone-clay-pale': ('#d2b69c', '#787080', 'tile', 0, 0),
     'stone-paper-old': ('#a98654', '#7a665c', 'flat', 0, 0),
+    'stone-melon': ('#6f8a1e', '#3f6420', 'flat', 0, 0),
     'stone-rind': ('#a8804a', '#6b5238', 'flat', 0, 0),
 }
 

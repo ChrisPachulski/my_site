@@ -78,9 +78,10 @@ vec3 vlTurned(vec3 n, vec3 qx, vec3 qy) {
   vec2 ox = dFdx(vVlOwn.xy); vec2 oy = dFdy(vVlOwn.xy); vec2 a = qx.xz; vec2 b = ox;
   if (dot(qy.xz, qy.xz) > dot(a, a)) { a = qy.xz; b = oy; }
   vec2 t = vec2(dot(a, b), a.x * b.y - a.y * b.x) / max(dot(a, a), 1e-12); float long_ = length(t); float flat_ = length(n.xz);
-  if (vVlOwn.z <= 0.0 || abs(vVlOwn.z - vVlOwn.w) > 0.05 * vVlOwn.z || abs(long_ - 1.0) > 0.12 || flat_ < 0.12) return n;
+  if (vVlOwn.z <= 0.0 || abs(vVlOwn.z - vVlOwn.w) > 0.05 * vVlOwn.z || abs(long_ - 1.0) > 0.40 || flat_ < 0.12) return n;
   vec2 o = normalize(vVlOwn.xy + 1e-6); vec2 out_ = vec2(t.x * o.x + t.y * o.y, t.x * o.y - t.y * o.x) / long_; float with_ = dot(out_, n.xz) / flat_;
-  return abs(with_) < 0.86 ? n : normalize(vec3(out_.x * sign(with_) * flat_, n.y, out_.y * sign(with_) * flat_));
+  float sure = smoothstep(0.40, 0.15, abs(long_ - 1.0)) * smoothstep(0.74, 0.92, abs(with_));      ${'' /* eased in: a jar that leans a little had one flat triangle on its shoulder among round ones */}
+  return normalize(mix(n, vec3(out_.x * sign(with_) * flat_, n.y, out_.y * sign(with_) * flat_), sure));
 }
 ${'' /* The porch's column nearest to a spot (plan.js COLUMNS): eight across the front, and four in each of the two rows behind. */}
 vec2 vlShaft(vec2 p) {
@@ -463,17 +464,17 @@ export const SURFACE = `
     vec3 n_ = vlTurned(wn, qx, qy); vlTilt = n_ - wn; float bend_ = vlBend(wn, qx, qy) * fine; bool stands = dot(vlTilt, vlTilt) > 0.0 || !own_;
     float tall = own_ ? vlTall(q.y) : 1.0; float y_ = own_ && !stands ? h * 5.4 * vVlOwn.z : q.y;      ${'' /* one on its side has its rings about itself still */}
     float turn_ = own_ ? atan(vVlOwn.x, vVlOwn.y) : along * 6.0; float walls_ = own_ ? smoothstep(0.96, 0.80, abs(wn.y)) : side ? 1.0 : 0.0;
-    k *= mix(vec3(0.84, 0.82, 0.80), vec3(1.16, 1.34, 1.44), s * s) * (0.86 + 0.24 * vlNoise(q * 4.1));
+    k *= mix(vec3(0.88, 0.85, 0.82), vec3(1.10, 1.17, 1.22), s) * (0.78 + 0.40 * vlNoise(q * 4.1)) * (0.93 + 0.14 * vlNoise(q * 15.0 + 3.0)) * mix(vec3(1.05, 0.98, 0.93), vec3(0.95, 1.02, 1.06), fract(s * 7.7));
     k *= mix(vec3(1.0), vec3(0.80, 0.70, 0.66), smoothstep(0.52, 0.74, vlNoise(q * vec3(5.0, 2.6, 5.0) + s * 30.0)));      ${'' /* where the fire caught it */}
-    float ring = y_ / 0.0125 + 1.7 * vlN2(vec2(s * 30.0, y_ * 17.0)) + 0.5 * vlN2(vec2(turn_ * 0.9, y_ * 9.0 + s * 20.0)); float deep_ = smoothstep(0.24, 0.62, vlN2(vec2(y_ * 13.0, 3.0 + s * 9.0))) * (own_ ? smoothstep(0.97, 0.72, h) * 0.75 + 0.25 : 0.8) * walls_ * mix(1.0, 0.45, smoothstep(0.17, 0.23, vVlOwn.z));      ${'' /* a store jar was built up by hand and smoothed */}
+    float ring = y_ / 0.0125 + 1.7 * vlN2(vec2(s * 30.0, y_ * 17.0)) + 0.5 * vlN2(vec2(turn_ * 0.9, y_ * 9.0 + s * 20.0)); float deep_ = smoothstep(0.24, 0.62, vlN2(vec2(y_ * 13.0, 3.0 + s * 9.0))) * (0.35 + 0.90 * vlNoise(q * vec3(8.0, 17.0, 8.0) + 11.0)) * (own_ ? smoothstep(0.97, 0.72, h) * 0.75 + 0.25 : 0.8) * walls_ * mix(1.0, 0.45, smoothstep(0.17, 0.23, vVlOwn.z));      ${'' /* a store jar was built up by hand and smoothed */}
     float groove = 0.5 - 0.5 * cos(6.2832 * ring); float near_ = 1.0 - smoothstep(0.0022, 0.0050, px);
     #ifndef VL_DAY
     deep_ *= 0.76;                                                  ${'' /* a lamp from one side makes twice as much of them as the sky does */}
     #endif
     hgt = 0.0010 * groove * deep_ * near_; k *= 1.0 - 0.15 * (1.0 - groove) * deep_ * near_; k *= 1.0 + 0.10 * (vlN2(vec2(y_ * 31.0, s * 9.0)) - 0.5) * walls_ * mid;
-    float sand = vlNoise(q * 310.0); float grit_ = smoothstep(0.80, 0.90, vlNoise(q * 520.0 + 9.0)); k *= 1.0 + (0.16 * (sand - 0.5) - 0.24 * grit_) * fine; hgt += 0.00012 * sand * fine;
-    float drip = own_ ? smoothstep(0.70, 0.80, vlN2(vec2(turn_ * 3.0 + s * 50.0, 5.0 + y_ * 0.6))) * smoothstep(0.30, 0.85, h) * walls_ : 0.0; k *= 1.0 - 0.20 * drip;
-    float dust = 0.55 * vlNoise(q * 9.0 + 3.0) + 0.30 * vlNoise(q * 31.0) + 0.15 * sand; float bloom = smoothstep(0.46, 0.72, dust + 0.05 * groove * deep_ + 0.16 * smoothstep(0.62, 0.20, h) + 0.10 * smoothstep(0.2, 0.9, wn.y));
+    float sand = vlNoise(q * 310.0); float grit_ = smoothstep(0.80, 0.90, vlNoise(q * 520.0 + 9.0)); k *= 1.0 + (0.24 * (sand - 0.5) - 0.28 * grit_) * fine; hgt += 0.00012 * sand * fine;
+    float drip = own_ ? smoothstep(0.70, 0.80, vlN2(vec2(turn_ * 3.0 + s * 50.0, 5.0 + y_ * 0.6))) * smoothstep(0.30, 0.85, h) * walls_ : 0.0; k *= 1.0 - 0.10 * drip;
+    float dust = 0.55 * vlNoise(q * 9.0 + 3.0) + 0.30 * vlNoise(q * 31.0) + 0.15 * sand; float bloom = smoothstep(0.46, 0.72, dust + 0.05 * groove * deep_ + 0.05 * smoothstep(0.62, 0.20, h) + 0.14 * smoothstep(0.1, 0.8, wn.y));
     float pale = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(pale * 1.55) * vec3(1.10, 1.0, 0.86), 0.34 * bloom * (1.0 - drip));
     if (own_) k *= mix(vec3(0.52, 0.50, 0.50), vec3(1.0), smoothstep(0.0, 0.13, h + 0.10 * (vlNoise(q * 13.0 + 7.0) - 0.5)));
     k *= (1.0 + 0.24 * smoothstep(40.0, 160.0, bend_)) * (1.0 - 0.35 * smoothstep(-8.0, -50.0, bend_)); vlGloss = -0.20 * drip; dirt = own_ ? 0.15 : 0.4;
@@ -648,11 +649,13 @@ export const SURFACE = `
     float meniscus = exp(-vlSq((h - level) / (0.012 + aa))) * step(0.001, R);
     vec3 base = vlPaint;
     #ifdef VL_DAY
-    ${'' /* By day it is oil, wine and honey in green glass gone dull: deep where the eye goes through most of it, lit through near its edge and foot, and the empty glass over it shows what is behind. */}
+    ${'' /* By day it is honey, wine and oil in green glass: the day comes through it, in a stronger colour where the eye goes through more of it, brightest on the side away from the light and at the foot, */}
+    ${'' /* and the empty glass over it shows what is behind. */}
     vec3 light_ = mix(base, vec3(0.95, 0.94, 0.84), 0.45); vec3 glass_ = mix(vec3(0.56, 0.80, 0.72), vec3(0.74, 0.78, 0.50), fract(s * 5.3));
     vec3 off_ = n_ - v * dot(n_, v); vec3 behind = vlBehind(q, normalize(-v - 0.45 * dot(off_, off_) * off_));
     float skin_ = smoothstep(0.40, 0.85, 0.45 * vlNoise(q * 31.0 + s * 70.0) + 0.55 * vlNoise(q * 140.0));
-    vec3 liquor = base * (0.30 + 0.55 * smoothstep(0.95, 0.35, faces) + 0.40 * smoothstep(level * 0.6, 0.0, h) + 0.25 * w1) * mix(vec3(1.0), glass_, 0.5) + 0.05 * light_ * motes;
+    float most_ = max(base.r, max(base.g, base.b)); vec3 hue = base / max(most_, 1e-3); float lit_ = 0.62 + 0.50 * smoothstep(-0.35, 0.85, across) * (1.0 - 0.4 * h / level) + 0.22 * smoothstep(level * 0.5, 0.0, h) + 0.16 * (w1 - 0.5);
+    vec3 liquor = most_ * pow(hue, vec3(0.50 + 0.62 * faces)) * lit_ * mix(vec3(1.0), glass_, 0.15) + 0.06 * light_ * motes;
     vec3 clear_ = (behind * 0.86 + 0.018) * pow(glass_, vec3(0.8 + 2.6 * rim)) + glass_ * 0.035;
     #else
     vec3 light_ = mix(base, vec3(1.0), 0.62);
@@ -662,13 +665,13 @@ export const SURFACE = `
     #endif
     vec3 c = mix(clear_, mix(liquor, light_, 0.26), skin * (1.0 - wet_)); c = mix(c, liquor, wet_);
     #ifdef VL_DAY
-    c = mix(c, light_, 0.30 * meniscus); c *= 1.0 - 0.45 * smoothstep(0.55, 1.0, 1.0 - faces) * wet_; c += vec3(0.95, 0.96, 0.92) * window_ * 0.16 * (1.0 - 0.6 * skin_); c = mix(c, vec3(0.30, 0.31, 0.26) * (0.5 + 0.6 * faces), 0.22 * skin_);
+    c = mix(c, light_, 0.30 * meniscus); c *= 1.0 - 0.40 * smoothstep(0.62, 1.0, 1.0 - faces) * wet_; c += vec3(0.95, 0.96, 0.92) * window_ * 0.16 * (1.0 - 0.6 * skin_); c = mix(c, vec3(0.30, 0.31, 0.26) * (0.5 + 0.6 * faces), (0.22 - 0.14 * wet_) * skin_);
     #else
     c = mix(c, light_, 0.75 * meniscus); c += light_ * window_ * mix(0.55, 0.75, wet_);
     #endif
     vlPaint = c; diffuseColor.rgb = c; k = vec3(1.0);
     #ifdef VL_DAY
-    diffuseColor.rgb *= 0.45; vlLit = mix(0.66, 0.44, wet_); vlMirror = 0.7 * (1.0 - 0.5 * skin_) * mix(0.10, 1.0, smoothstep(0.08, 0.42, faces)); vlShine = 1.0;
+    diffuseColor.rgb *= 0.45; vlLit = mix(0.66, 0.72, wet_); vlMirror = 0.7 * (1.0 - 0.5 * skin_) * mix(0.10, 1.0, smoothstep(0.08, 0.42, faces)); vlShine = 1.0;
     #else
     vlLit = 0.94;
     #endif
@@ -761,8 +764,8 @@ export const SURFACE = `
       to = mix(mix(vec3(0.70, 0.10, 0.34), vec3(0.26, 0.09, 0.55), sun_), vec3(1.30, 1.45, 2.25), 0.46 * film) * (1.0 - 0.40 * seam); polish = 0.60 * (1.0 - 0.8 * film);
     } else if (c_.g > 0.99) {
       to = mix(c_ * vec3(0.72, 0.92, 0.80), c_ * vec3(1.35, 1.12, 1.05), sun_ * (0.35 + 0.65 * s2)); polish = 0.40;
-      if (own_ && vVlOwn.z > 0.076 && abs(vVlOwn.z - vVlOwn.w) < 0.022 * vVlOwn.z) {      ${'' /* a melon: dark bands from end to end, ragged at their edges */}
-        float band = abs(fract(turn_ * 1.7507 + 0.16 * (vlNoise(q * 34.0 + s * 9.0) - 0.5) + 0.10 * (fog_ - 0.5)) - 0.5) * 2.0; to = mix(vec3(0.20, 0.42, 0.10), vec3(0.88, 1.05, 0.34), smoothstep(0.42, 0.62, band)); polish = 0.55;
+      if (c_.b < 0.14) {                                                   ${'' /* stone-melon: dark bands from end to end, ragged at their edges. It stands on its end, so the way it faces says where on it a spot is */}
+        float band = abs(fract(atan(wn.x, wn.z) * 1.7507 + 0.16 * (vlNoise(q * 34.0 + s * 9.0) - 0.5) + 0.10 * (fog_ - 0.5)) - 0.5) * 2.0; to = mix(vec3(0.20, 0.42, 0.10), vec3(0.80, 1.00, 0.32), max(smoothstep(0.42, 0.62, band), smoothstep(0.90, 0.99, abs(wn.y)))); polish = 0.55;
       }
     } else if (c_.g > 0.42) {
       float ripe = smoothstep(0.42, 0.62, 0.7 * vlN2(q.xz * 1.3 + 7.0) + 0.3 * s2); to = mix(vec3(0.96, 0.54, 0.030), vec3(1.0, 0.34, 0.022), ripe) * (0.84 + 0.20 * sun_);
