@@ -968,7 +968,7 @@ export const SURFACE = `
         s_ *= mix(0.58, 1.0, smoothstep(0.02, 0.13, up + 0.05 * (n1 - 0.5)));
         diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * 0.75, 0.40 * smoothstep(0.52, 0.66, vlF2(vec2(along * 1.1, up * 6.0) + 21.0)) * smoothstep(0.16, 0.05, up) * face_);
       }
-      vec3 e_ = vec3(0.60, 0.53, 0.43) * (0.60 + 0.55 * n1) * (1.0 + 1.8 * vlMap(vlMapB, VL_GROUND, u / 0.55, ux / 0.55, uy / 0.55)) * mix(1.0, 0.62, smoothstep(0.020, 0.055, low));
+      vec3 e_ = vec3(0.52, 0.46, 0.38) * (0.60 + 0.55 * n1) * (1.0 + 1.8 * vlMap(vlMapB, VL_GROUND, u / 0.55, ux / 0.55, uy / 0.55)) * mix(1.0, 0.62, smoothstep(0.020, 0.055, low));
       k = mix(s_, e_, earth_);
       float weed = road_ ? earth_ * smoothstep(0.60, 0.72, vlF2(q.xz * 0.61 + 60.0) + 0.16 * (n2 - 0.5)) * (1.0 - wheel) : 0.0;
       diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * vec3(0.62, 0.74, 0.62), 0.52 * weed);
@@ -999,13 +999,13 @@ export const SURFACE = `
       #ifdef VL_DAY
       if (road_) { vlMirror = 0.16 * (1.0 - earth_) * smoothstep(0.35, 0.7, vVl.w / 255.0) * smoothstep(0.35, 0.65, blot + 0.3 * wheel); vlRipple = vec3(n1 - 0.5, 0.0, n2 - 0.5) * 0.10; }      ${'' /* polished: looked along, it has the sky in it */}
       #else
-      k *= road_ ? 1.22 : 1.75;
+      k *= road_ ? mix(1.22, 1.9, earth_) : 1.75; if (!road_) k *= vec3(1.22, 1.0, 0.82);
       if (wn.y > 0.6) {
         ${'' /* after hours it has rained: a skin of water on every stone, and it stands in the ruts */}
         float pool = max(smoothstep(0.35, 0.80, wheel) * (0.55 + 0.45 * smoothstep(0.35, 0.55, broad)), smoothstep(0.54, 0.66, broad) * 0.7) * (road_ ? 1.0 : 0.0);
-        float film_ = (0.62 + 0.36 * pool) * (1.0 - 0.75 * earth_) * smoothstep(0.30, 0.65, vVl.w / 255.0) * (road_ ? 1.0 : 0.75);
+        float film_ = (0.56 + 0.40 * pool) * (1.0 - 0.75 * earth_) * smoothstep(0.30, 0.65, vVl.w / 255.0) * (road_ ? 1.0 : 1.35);
         vlMirror = film_; vlGloss = mix(vlGloss, -0.62, film_); k *= mix(1.0, 0.74, film_); hgt *= 1.0 - 0.8 * pool; vlRise *= 1.0 - 0.7 * film_;
-        vlRipple = vec3(vlN2(q.xz * 11.0) - 0.5, 0.0, vlN2(q.xz * 11.0 + 19.0) - 0.5) * mix(0.075, 0.012, pool); vlTilt = vec3(0.0, 0.0, 0.036);
+        vlRipple = vec3(vlN2(q.xz * 11.0) - 0.5, 0.0, vlN2(q.xz * 11.0 + 19.0) - 0.5) * mix(0.040, 0.012, pool); vlTilt = vec3(0.0, 0.0, 0.036);
       }
       #endif
     }
