@@ -1,7 +1,7 @@
 # A museum's scan of a carved head made small enough to keep: the raw file (a hundred megabytes, never committed) in, and out of it
 #
 #   scans/<name>.npz      the head in few triangles, most of them on its face: V places in metres, the axis through the head at 0, y up from its foot, its face along +z;
-#                         T triangles; K how deep each corner lies among what is round it (0 a hollow, 1 a ridge)
+#                         T triangles; K how deep each corner lies among what is round it (0 a hollow, 1 a ridge); N which way the scan itself looks there, of 127
 #   scans/<name>.json     where the raw file came from, its SHA-256, and what was done to it
 #   <raw>/<name>-relief.npy          the scan's own surface, as fine as it was taken, seen from all round the axis: red, how far it leans round the axis; green, how far up;
 #                         blue, how far from the axis it is, of REACH: what stands behind something else is not to wear that one's surface. scripts/make-photos.py writes it as public/world/village/sets/<name>/relief.webp, and the site's shader
@@ -24,8 +24,9 @@ KEPT = os.path.join(HERE, 'scans')
 REACH = 0.16
 # high: how tall it is made, foot and all, in metres. The scan's file has no unit in it: this makes her head a child's, 0.21 m from chin to crown. front: which way it looks
 # in the file, degrees about its upright, from +x. face: the middle of the face, over the foot and off the axis, as shares of the height, and how far round that the triangles are thick.
+# locks: how thick they are where the hair is cut deep, as a share of the face's: with none of it said, by how far that is from the face.
 SCANS = {
-    'minatia-polla': dict(file='smk/KAS1227-minatia-polla.stl', high=0.455, front=-90.0, triangles=7400, face=(0.66, 0.17, 0.17), wide=1024, tall=1024,
+    'minatia-polla': dict(file='smk/KAS1227-minatia-polla.stl', high=0.455, front=-90.0, triangles=10400, face=(0.66, 0.17, 0.17), locks=0.86, wide=1024, tall=1024,
                           page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_ung_pige,_Minatia_Polla,_,_KAS1227,_Statens_Museum_for_Kunst,_3D_model.stl',
                           url='https://upload.wikimedia.org/wikipedia/commons/9/9e/Ubekendt%2C_Portr%C3%A6t_af_ung_pige%2C_Minatia_Polla%2C_%2C_KAS1227%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
@@ -36,10 +37,13 @@ def cast(name):
     import sculpt
     got = np.load(os.path.join(KEPT, name + '.npz'))
     V, T, K = got['V'].astype(float), got['T'].astype(np.int64), got['K'].astype(float) / 255
-    F = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
     N = np.zeros_like(V)
-    for k in range(3):
-        np.add.at(N, T[:, k], F)
+    if 'N' in got.files:
+        N = got['N'].astype(float)
+    else:                                                             # one cut before the scan's own were kept
+        F = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+        for k in range(3):
+            np.add.at(N, T[:, k], F)
     N /= np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
     return sculpt.Skin(V, T, N[T].reshape(-1, 3), np.round(K[T].ravel() * 12) / 12, None, 'stone')
 
@@ -122,10 +126,26 @@ def make(name, raw):
     P = np.empty(len(me.vertices) * 3, dtype=np.float32)
     me.vertices.foreach_get('co', P)
     P = P.reshape(-1, 3)
+    Q = np.empty(len(me.polygons) * 3, dtype=np.int32)
+    me.loops.foreach_get('vertex_index', Q)
+    Q = Q.reshape(-1, 3)
+    ways = np.empty(len(me.vertices) * 3, dtype=np.float32)
+    me.vertex_normals.foreach_get('vector', ways)
+    ways = ways.reshape(-1, 3).copy()
+    whole = BVHTree.FromPolygons(P.tolist(), Q.tolist())
     up, out, r = o['face']
     far = np.linalg.norm((P - [0, up * o['high'], out * o['high']]) * [1.0, 0.85, 0.9], axis=1) / (r * o['high'])
     back = np.clip((P[:, 2] + 0.02) / -0.05, 0, 1)
     keep = np.clip(1.25 - 0.55 * far, 0.42, 1.0) * (1 - 0.45 * back)
+    if 'locks' in o:                                                  # where the surface turns within a finger's breadth there are curls, or a lock on the neck
+        edges = np.concatenate([Q[:, [0, 1]], Q[:, [1, 2]], Q[:, [2, 0]]])
+        turns, many = np.zeros(len(P)), np.bincount(edges[:, 0], minlength=len(P))
+        bend = 1 - np.sum(ways[edges[:, 0]] * ways[edges[:, 1]], axis=1)
+        for _ in range(8):
+            turns = np.bincount(edges[:, 0], bend, minlength=len(P)) / np.maximum(many, 1)
+            bend = turns[edges[:, 1]]
+        cut = np.clip(turns / np.percentile(turns, 85), 0, 1)
+        keep = np.maximum(keep, o['locks'] * cut * (1 - 0.35 * back))
     keep = np.where(P[:, 1] < 0.21 * o['high'], 0.42, keep)            # its foot is turned: too few corners and it is no longer round
     group = ob.vertex_groups.new(name='face')
     for q in range(41):
@@ -149,8 +169,10 @@ def make(name, raw):
     P, T = P[used], T.reshape(-1, 3)
     i = ((np.arctan2(P[:, 0], P[:, 2]) / math.tau + 0.5) * W).astype(int) % W
     j = np.clip(((1 - P[:, 1] / o['high']) * H).astype(int), 0, H - 1)
+    look = np.array([ways[Q[whole.find_nearest(Vector(p))[2]]].mean(axis=0) for p in P.tolist()])
+    look /= np.maximum(np.linalg.norm(look, axis=1), 1e-9)[:, None]
     os.makedirs(KEPT, exist_ok=True)
-    np.savez_compressed(os.path.join(KEPT, name + '.npz'), V=np.round(P, 5).astype(np.float32), T=T.astype(np.uint16), K=(deep[j, i] * 255).astype(np.uint8))
+    np.savez_compressed(os.path.join(KEPT, name + '.npz'), V=np.round(P, 5).astype(np.float32), T=T.astype(np.uint16), K=(deep[j, i] * 255).astype(np.uint8), N=np.round(look * 127).astype(np.int8))
     done = 'turned to face +z, scaled to %.3f m, %d triangles cut to %d with most of them on the face; its surface laid out round its axis as a %d by %d picture' % (o['high'], was, len(T), W, H)
     with open(os.path.join(KEPT, name + '.json'), 'w') as f:
         json.dump(dict(page=o['page'], file=o['url'], sha256=sha, bytes=os.path.getsize(path), done=done), f, indent=2, ensure_ascii=False)
