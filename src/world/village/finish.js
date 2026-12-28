@@ -948,10 +948,11 @@ export const SURFACE = `
     #endif
     if ((abs(q.x) < 4.5 || (abs(q.x) < 9.8 && up < 0.0)) && q.z > 79.3 && q.z < 152.6 && up < 0.5) {
       ${'' /* The street (civic.py road()): blue-grey stones whose shape is the model's own. What lies lower than the road's top there is joint, and full of earth. */}
-      float ax = abs(q.x); float wheel = exp(-vlSq((ax - 0.72) / 0.080)); float top_ = 0.050 - 0.050 * vlSq(max(ax - 0.45, 0.0) / 2.2) - 0.036 * wheel;
+      float ax = abs(q.x); float wheel = exp(-vlSq((ax - 0.72) / 0.095)); float top_ = 0.050 - 0.050 * vlSq(max(ax - 0.45, 0.0) / 2.2) - 0.036 * wheel;
       bool kerb_ = ax > 2.108 || (ax > 2.088 && up > top_ + 0.012); bool step_ = !kerb_ && (up > top_ + 0.045 || (wn.y < 0.35 && up > 0.0)); bool road_ = !kerb_ && !step_;
       float n1 = vlN2(q.xz * 5.3 + 3.0); float n2 = vlN2(q.xz * 21.0); float broad = vlF2(q.xz * 0.55 + 9.0); float blot = vlF2(q.xz * 2.1 + 40.0);
-      float low = top_ - up; float earth_ = road_ ? max(smoothstep(0.021, 0.036, low + 0.012 * (n2 - 0.5) + 0.010 * (n1 - 0.5)), smoothstep(0.0080, 0.0050, up)) : ax > 2.42 && up < 0.137 ? 1.0 : 0.0;
+      float way_ = exp(-vlSq((ax - 0.72) / 0.19)); float grown = smoothstep(0.57, 0.67, vlF2(q.xz * 0.83 + 60.0) + 0.10 * (n1 - 0.5)) * (1.0 - wheel); float grit = smoothstep(0.55, 0.64, vlF2(q.xz * 0.53 + 17.0) + 0.10 * (n1 - 0.5));      ${'' /* where grass has come up in the joints, and where they are full of grit to the brim */}
+      float low = top_ - up; float earth_ = road_ ? max(smoothstep(0.021, 0.036, low + 0.009 * max(grit, grown) + 0.012 * (n2 - 0.5) + 0.010 * (n1 - 0.5)), smoothstep(0.0080, 0.0050, up)) : ax > 2.42 && up < 0.137 ? 1.0 : 0.0;
       ${'' /* the stone: close-grained, clouded, pocked where the lava had bubbles, paler where it is trodden, with here and there a flake gone */}
       vec2 sx = u + 7.0; float close_ = vlMap(vlMapB, VL_ROCK, sx / 0.47, ux / 0.47, uy / 0.47); float coarse = vlMap(vlMapA, VL_STONE, sx / 1.3, ux / 1.3, uy / 1.3);
       vec3 s_ = vec3(0.80, 0.91, 1.10) * mix(0.80, 1.20, blot) * (1.0 + 0.85 * close_ + 0.70 * coarse) * (0.92 + 0.20 * n1);
@@ -960,7 +961,7 @@ export const SURFACE = `
       float flake = smoothstep(0.60, 0.66, vlF2(u * 4.3 + 80.0)) * mid;
       s_ *= (1.0 - 0.52 * hole) * (1.0 - 0.13 * flake);
       if (road_) {
-        s_ *= mix(vec3(1.0), vec3(0.43, 0.41, 0.40), wheel * (0.72 + 0.40 * n1)) * (1.0 + 0.20 * exp(-vlSq((abs(ax - 0.72) - 0.15) / 0.045)));      ${'' /* the wheels' ways: dark down the middle, rubbed pale at either edge */}
+        s_ *= mix(vec3(1.0), vec3(0.32, 0.30, 0.29), min(wheel * (0.86 + 0.28 * n1), 1.0)) * (1.0 + 0.34 * exp(-vlSq((abs(ax - 0.72) - 0.19) / 0.060)));      ${'' /* the wheels' ways: dark down the middle, rubbed pale at either edge */}
         s_ *= 1.0 - 0.34 * smoothstep(0.004, 0.024, low) * wide;
         s_ *= mix(1.0, 0.66, smoothstep(1.62, 2.10, ax + 0.30 * (blot - 0.5)));                    ${'' /* what is washed to the gutters */}
       } else {
@@ -969,9 +970,12 @@ export const SURFACE = `
         diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * 0.75, 0.40 * smoothstep(0.52, 0.66, vlF2(vec2(along * 1.1, up * 6.0) + 21.0)) * smoothstep(0.16, 0.05, up) * face_);
       }
       vec3 e_ = vec3(0.52, 0.46, 0.38) * (0.60 + 0.55 * n1) * (1.0 + 1.8 * vlMap(vlMapB, VL_GROUND, u / 0.55, ux / 0.55, uy / 0.55)) * mix(1.0, 0.62, smoothstep(0.020, 0.055, low));
+      if (road_) { e_ *= mix(vec3(1.0), vec3(1.45, 1.36, 1.20) * (0.72 + 0.56 * vlN2(q.xz * 83.0)), grit * (1.0 - grown)); e_ *= 1.0 - 0.45 * wheel; }
       k = mix(s_, e_, earth_);
-      float weed = road_ ? earth_ * smoothstep(0.60, 0.72, vlF2(q.xz * 0.61 + 60.0) + 0.16 * (n2 - 0.5)) * (1.0 - wheel) : 0.0;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * vec3(0.62, 0.74, 0.62), 0.52 * weed);
+      float blade = vlN2(q.xz * vec2(150.0, 61.0)) * 0.6 + vlN2(q.xz * vec2(57.0, 139.0)) * 0.4; float weed = road_ ? grown * smoothstep(0.019, 0.032, low + 0.018 * (blade - 0.4)) * smoothstep(0.30, 0.55, blade + 0.35 * n1) : 0.0;      ${'' /* its blades hang over the stones' edges */}
+      diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * vec3(0.66, 0.80, 0.52) * (0.55 + 0.90 * mix(0.5, blade, fine)), 0.72 * weed);
+      if (road_) k *= 1.0 - 0.50 * way_ * (0.75 + 0.5 * n1);                ${'' /* where every wheel has gone, stones and joints alike are darker: so it can be followed from the piazza */}
+      if (up > top_ - 0.006 && !kerb_ && (ax < 0.16 ? min(abs(q.z - 84.0), min(abs(q.z - 118.0), abs(q.z - 140.0))) < 1.3 : ax > 1.2 && (q.x > 0.0 ? abs(q.z - 128.0) : min(abs(q.z - 110.5), abs(q.z - 143.0))) < 0.16)) k *= vec3(0.50, 0.49, 0.48) * (0.75 + 0.5 * n1) * (wn.y > 0.5 ? 0.62 : 1.0);      ${'' /* what the way line climbs on: rough fill in its own shade */}
       ${'' /* Nothing that lies on the ground throws a shadow (index.js, piles()): the crossing stones' and the kerbs' are worked out here. */}
       if (road_) {
         float shut = 0.62 * exp(-max(2.10 - ax, 0.0) / 0.045); float dark_ = 0.0;
@@ -1003,9 +1007,10 @@ export const SURFACE = `
       if (wn.y > 0.6) {
         ${'' /* after hours it has rained: a skin of water on every stone, and it stands in the ruts */}
         float pool = max(smoothstep(0.35, 0.80, wheel) * (0.55 + 0.45 * smoothstep(0.35, 0.55, broad)), smoothstep(0.54, 0.66, broad) * 0.7) * (road_ ? 1.0 : 0.0);
-        float film_ = (0.56 + 0.40 * pool) * (1.0 - 0.75 * earth_) * smoothstep(0.30, 0.65, vVl.w / 255.0) * (road_ ? 1.0 : 1.35);
+        float flat_ = smoothstep(0.80, 0.97, wn.y); float film_ = (0.56 + 0.40 * pool) * (1.0 - 0.75 * earth_) * mix(0.45, 1.0, flat_) * smoothstep(0.30, 0.65, vVl.w / 255.0) * (road_ ? 1.0 : 1.35);
         vlMirror = film_; vlGloss = mix(vlGloss, -0.62, film_); k *= mix(1.0, 0.74, film_); hgt *= 1.0 - 0.8 * pool; vlRise *= 1.0 - 0.7 * film_;
-        vlRipple = vec3(vlN2(q.xz * 11.0) - 0.5, 0.0, vlN2(q.xz * 11.0 + 19.0) - 0.5) * mix(0.040, 0.012, pool); vlTilt = vec3(0.0, 0.0, 0.036);
+        vec3 lie_ = normalize(vVlNormal); vlRipple = (vec3(0.0, 1.0, 0.0) - lie_) * 0.88 + vec3(vlN2(q.xz * 3.1) - 0.5, 0.0, vlN2(q.xz * 3.1 + 19.0) - 0.5) * mix(0.075, 0.020, pool);      ${'' /* the water lies level over a worn edge, so a lamp's light goes across the stone; what followed the edge was an outline */}
+        vlTilt = vec3(0.0, 0.0, 0.036);
       }
       #endif
     }
