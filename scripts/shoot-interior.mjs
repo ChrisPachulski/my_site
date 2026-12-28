@@ -572,8 +572,8 @@ Object.assign(STANDS.bakery, {
   'portrait-side': from([31.05, 77.5], [32.28, 78.21], 1.62),
   'portrait-face': from([31.70, 77.68], [32.28, 78.21], 1.62),
   'portrait-door': from([28.6, 76.7], [32.4, 77.6], 1.55),
-  painting: from([33.05, 73.0], [34.9, 72.62], 1.68),
-  'painting-near': from([33.75, 73.05], [34.9, 72.75], 1.68),
+  painting: from([33.05, 72.9], [34.9, 72.50], 1.68),
+  'painting-near': from([33.90, 72.75], [34.9, 72.50], 1.72),
   'painting-door': from([28.9, 76.2], [34.9, 72.9], 1.6),
   both: from([30.4, 75.6], [34.0, 76.6], 1.6),
 });

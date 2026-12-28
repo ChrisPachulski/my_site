@@ -33,7 +33,7 @@ PAINTINGS = {
     'grotto': ('met-room-m/DP-24001_004.jpg', (2708, 556, 3888, 2770), 1000, 82),
     'town-gate': ('met/247017-cubiculum-wall-b.jpg', (1388, 264, 2268, 1594), 880, 76),
     'thetis-forge': ('assay/thetis-forge-naples-9529.jpg', (10, 6, 2376, 3034), 1280, 58),
-    'kitchen-hands': ('bakery/getty-79.AG.112-meal.jpg', (254, 292, 2744, 1652), 1792, 70),
+    'wheat-and-fruit': ('bakery/247005-wheat-peristyle.jpg', (454, 228, 3009, 3705), 1088, 72),
     'peristyle-vessel': ('smithy/247007-vessel-peristyle.jpg', (372, 476, 3112, 3486), 1152, 66),
     'nauny-weighing': ('tenement/nauny-weighing-DT11633.jpg', (20, 62, 3790, 2762), 1408, 60),
     'woman-doorway': ('getty-83.AG.222.4.2-woman-in-doorway.jpg', (228, 369, 3213, 3483), 1280, 64),
