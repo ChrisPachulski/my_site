@@ -461,12 +461,15 @@ export const SURFACE = `
     float turn_ = own_ ? atan(vVlOwn.x, vVlOwn.y) : along * 6.0; float walls_ = own_ ? smoothstep(0.96, 0.80, abs(wn.y)) : side ? 1.0 : 0.0;
     k *= mix(vec3(0.84, 0.82, 0.80), vec3(1.16, 1.34, 1.44), s * s) * (0.86 + 0.24 * vlNoise(q * 4.1));
     k *= mix(vec3(1.0), vec3(0.80, 0.70, 0.66), smoothstep(0.52, 0.74, vlNoise(q * vec3(5.0, 2.6, 5.0) + s * 30.0)));      ${'' /* where the fire caught it */}
-    float ring = y_ / 0.0125 + 1.7 * vlN2(vec2(s * 30.0, y_ * 17.0)) + 0.5 * vlN2(vec2(turn_ * 0.9, y_ * 9.0 + s * 20.0)); float deep_ = smoothstep(0.24, 0.62, vlN2(vec2(y_ * 13.0, 3.0 + s * 9.0))) * (own_ ? smoothstep(0.97, 0.72, h) * 0.75 + 0.25 : 0.8) * walls_;
+    float ring = y_ / 0.0125 + 1.7 * vlN2(vec2(s * 30.0, y_ * 17.0)) + 0.5 * vlN2(vec2(turn_ * 0.9, y_ * 9.0 + s * 20.0)); float deep_ = smoothstep(0.24, 0.62, vlN2(vec2(y_ * 13.0, 3.0 + s * 9.0))) * (own_ ? smoothstep(0.97, 0.72, h) * 0.75 + 0.25 : 0.8) * walls_ * mix(1.0, 0.45, smoothstep(0.17, 0.23, vVlOwn.z));      ${'' /* a store jar was built up by hand and smoothed */}
     float groove = 0.5 - 0.5 * cos(6.2832 * ring); float near_ = 1.0 - smoothstep(0.0022, 0.0050, px);
+    #ifndef VL_DAY
+    deep_ *= 0.76;                                                  ${'' /* a lamp from one side makes twice as much of them as the sky does */}
+    #endif
     hgt = 0.0010 * groove * deep_ * near_; k *= 1.0 - 0.15 * (1.0 - groove) * deep_ * near_; k *= 1.0 + 0.10 * (vlN2(vec2(y_ * 31.0, s * 9.0)) - 0.5) * walls_ * mid;
     float sand = vlNoise(q * 310.0); float grit_ = smoothstep(0.80, 0.90, vlNoise(q * 520.0 + 9.0)); k *= 1.0 + (0.16 * (sand - 0.5) - 0.24 * grit_) * fine; hgt += 0.00012 * sand * fine;
     float drip = own_ ? smoothstep(0.70, 0.80, vlN2(vec2(turn_ * 3.0 + s * 50.0, 5.0 + y_ * 0.6))) * smoothstep(0.30, 0.85, h) * walls_ : 0.0; k *= 1.0 - 0.20 * drip;
-    float dust = 0.55 * vlNoise(q * 9.0 + 3.0) + 0.30 * vlNoise(q * 31.0) + 0.15 * sand; float bloom = smoothstep(0.50, 0.72, dust + 0.05 * groove * deep_ + 0.16 * smoothstep(0.62, 0.20, h) + 0.10 * smoothstep(0.2, 0.9, wn.y));
+    float dust = 0.55 * vlNoise(q * 9.0 + 3.0) + 0.30 * vlNoise(q * 31.0) + 0.15 * sand; float bloom = smoothstep(0.46, 0.72, dust + 0.05 * groove * deep_ + 0.16 * smoothstep(0.62, 0.20, h) + 0.10 * smoothstep(0.2, 0.9, wn.y));
     float pale = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(pale * 1.55) * vec3(1.10, 1.0, 0.86), 0.34 * bloom * (1.0 - drip));
     if (own_) k *= mix(vec3(0.52, 0.50, 0.50), vec3(1.0), smoothstep(0.0, 0.13, h + 0.10 * (vlNoise(q * 13.0 + 7.0) - 0.5)));
     k *= (1.0 + 0.24 * smoothstep(40.0, 160.0, bend_)) * (1.0 - 0.35 * smoothstep(-8.0, -50.0, bend_)); vlGloss = -0.20 * drip; dirt = own_ ? 0.15 : 0.4;
@@ -758,13 +761,13 @@ export const SURFACE = `
         float band = abs(fract(turn_ * 1.7507 + 0.16 * (vlNoise(q * 34.0 + s * 9.0) - 0.5) + 0.10 * (fog_ - 0.5)) - 0.5) * 2.0; to = mix(vec3(0.20, 0.42, 0.10), vec3(0.88, 1.05, 0.34), smoothstep(0.42, 0.62, band)); polish = 0.55;
       }
     } else if (c_.g > 0.42) {
-      float ripe = smoothstep(0.42, 0.62, 0.7 * vlN2(q.xz * 1.3 + 7.0) + 0.3 * s2); to = mix(vec3(1.0, 0.64, 0.055), vec3(1.0, 0.37, 0.030), ripe) * (0.90 + 0.16 * sun_);
+      float ripe = smoothstep(0.42, 0.62, 0.7 * vlN2(q.xz * 1.3 + 7.0) + 0.3 * s2); to = mix(vec3(0.96, 0.54, 0.030), vec3(1.0, 0.34, 0.022), ripe) * (0.84 + 0.20 * sun_);
       hgt = -0.00016 * smoothstep(0.50, 0.75, vlNoise(q * 390.0)) * fine; to = mix(to, vec3(0.42, 0.44, 0.08), 0.55 * stem_); polish = 0.50;
     } else if (c_.g > 0.20) {
-      to = mix(vec3(1.12, 0.60, 0.17), vec3(0.78, 0.095, 0.060), smoothstep(0.25, 0.80, sun_)) * (1.0 - 0.38 * seam) * (1.0 + 0.40 * turned * turned); polish = 0.05;      ${'' /* the nap is pale where it is seen along */}
+      to = mix(vec3(1.06, 0.47, 0.105), vec3(0.74, 0.085, 0.050), smoothstep(0.05, 0.85, sun_)) * (1.0 - 0.38 * seam) * (1.0 + 0.40 * turned * turned); polish = 0.05;      ${'' /* the nap is pale where it is seen along */}
     } else {
-      float streak = vlN2(vec2(turn_ * 8.0 + s * 50.0, h * 1.6)); float green_ = (1.0 - smoothstep(0.10, 0.62, sun_ + 0.55 * (streak - 0.5))) * smoothstep(0.74, 0.68, s3);
-      to = mix(mix(vec3(0.62, 0.028, 0.026), vec3(1.04, 0.085, 0.045), 0.65 * streak + 0.35 * cloud), vec3(0.98, 0.60, 0.09), 0.88 * green_); to = mix(to, vec3(0.62, 0.42, 0.10), 0.7 * stem_);
+      float streak = vlN2(vec2(turn_ * 8.0 + s * 50.0, h * 1.6)); float green_ = (1.0 - smoothstep(0.02, 0.46, sun_ + 0.55 * (streak - 0.5))) * smoothstep(0.66, 0.56, s3);
+      to = mix(mix(vec3(0.62, 0.028, 0.026), vec3(1.04, 0.085, 0.045), 0.65 * streak + 0.35 * cloud), vec3(0.92, 0.50, 0.07), 0.80 * green_); to = mix(to, vec3(0.62, 0.42, 0.10), 0.7 * stem_);
       to *= 1.0 + 0.30 * smoothstep(0.86, 0.94, vlNoise(q * 210.0)) * fine; polish = 0.80;
     }
     if (own_) to = mix(to, vec3(0.26, 0.17, 0.08), smoothstep(0.17, 0.10, out_) * smoothstep(0.84, 0.90, h));      ${'' /* the stalk, or where it was */}
@@ -773,19 +776,19 @@ export const SURFACE = `
     to = mix(to, c_, 0.35);
     #endif
     vec2 way_ = abs(q.x) > 20.0 && q.z > 31.0 && q.z < 81.0 ? vec2(-sign(q.x), 0.0) : normalize(vec2(0.0, 55.0) - q.xz + 1e-3); vec3 gleam = normalize(v + normalize(vec3(way_.x, 0.9, way_.y)));      ${'' /* the light of the open side, on a smooth skin */}
-    to += vec3(0.75, 0.72, 0.66) * polish * (pow(max(dot(n_, gleam), 0.0), 60.0) + 0.09 * pow(max(dot(n_, gleam), 0.0), 9.0));
+    to += vec3(0.75, 0.72, 0.66) * polish * (0.8 * pow(max(dot(n_, gleam), 0.0), 60.0) + 0.05 * pow(max(dot(n_, gleam), 0.0), 9.0));
     diffuseColor.rgb = most_ * to * (0.80 + 0.34 * s2) * (0.88 + 0.20 * cloud);
     k *= 0.72 + 0.34 * smoothstep(-0.9, 0.5, wn.y); 
-    vlMirror = polish; vlShine = polish; vlGloss = -0.10 - 0.55 * polish; vlThin = 0.12;
+    vlMirror = polish * mix(0.15, 1.0, smoothstep(0.10, 0.45, faces)); vlShine = polish; vlGloss = -0.10 - 0.55 * polish; vlThin = 0.12;
   } else if (${is('cheese')}) {
     ${'' /* A sheep's cheese: a brown or a straw rind with the ridges of the basket it was pressed in, some mould on it; the cut close and ivory, yellower toward the rind, with a crack or two. */}
     bool own_ = vVlOwn.z > 0.0; float s = vVlSeed.x; float h = own_ ? vVlSeed.y : 0.5; float r = own_ ? length(vVlOwn.xy) / max(vVlOwn.z, 0.001) : 0.0; bool round_ = own_ && abs(vVlOwn.z - vVlOwn.w) < 0.08 * vVlOwn.z;
     bool sold_ = q.z > 36.0 && q.z < 76.0 && (q.x < -12.0 || q.x > 27.0); float bent_ = vlBend(wn, qx, qy);      ${'' /* a loaf's crumb is of this paint too, and has no rind: only on the stalls and in the shops, where it is round */}
     float rind = round_ ? (side ? smoothstep(0.80, 0.86, r) : 1.0) : !sold_ ? 0.0 : side ? smoothstep(2.0, 5.0, bent_) : 0.65; float cloud = vlNoise(q * 21.0 + s * 30.0); float speck = vlNoise(q * 230.0);
     float ridge = 0.5 + 0.5 * sin((side ? q.y : r * vVlOwn.z) * 820.0 + 1.6 * vlNoise(q * 40.0)); float shows = rind * (1.0 - smoothstep(0.0030, 0.0062, px));
-    float crack = (1.0 - smoothstep(0.0, 0.035 + 14.0 * px, abs(vlNoise(q * vec3(17.0, 34.0, 17.0) + s * 12.0) - 0.5))) * smoothstep(0.52, 0.66, vlNoise(q * 11.0 + 4.0)) * fine;
+    float crack = (1.0 - smoothstep(0.0, 0.035 + 14.0 * px, abs(vlNoise(q * vec3(17.0, 34.0, 17.0) + s * 12.0) - 0.5))) * smoothstep(0.64, 0.76, vlNoise(q * 11.0 + 4.0)) * fine;
     float near_ = own_ ? smoothstep(0.20, 0.0, min(h, 1.0 - h)) : 0.0;
-    vec3 cut = vec3(1.0, 0.97, 0.92) * (0.92 + 0.12 * cloud) * mix(vec3(1.0), vec3(0.88, 0.72, 0.46), near_) * (1.0 - 0.26 * crack) * (1.0 + 0.06 * (speck - 0.5) * fine);
+    vec3 cut = vec3(1.0, 0.97, 0.92) * (0.92 + 0.12 * cloud) * mix(vec3(1.0), vec3(0.88, 0.72, 0.46), near_) * (1.0 - 0.16 * crack) * (1.0 + 0.06 * (speck - 0.5) * fine);
     if (!own_) s = vlNoise(vec3(q.x * 4.0, q.y * 16.0, q.z * 4.0)); vec3 crust = s < 0.30 ? vec3(0.30, 0.19, 0.11) : s < 0.72 ? vec3(0.62, 0.40, 0.19) : vec3(0.86, 0.70, 0.42);
     crust *= (0.72 + 0.46 * cloud) * (1.0 - 0.34 * ridge * shows) * (1.0 - 0.25 * smoothstep(0.70, 0.85, vlNoise(q * 120.0)) * fine); crust = mix(crust, vec3(0.62, 0.62, 0.56), 0.45 * smoothstep(0.60, 0.80, vlNoise(q * 33.0 + 11.0)));
     k *= mix(cut, crust, rind) * (0.80 + 0.26 * smoothstep(-0.9, 0.5, wn.y)); hgt = -0.0007 * ridge * shows - 0.0005 * crack * (1.0 - rind); vlGloss = mix(-0.22, -0.10, rind); vlThin = 0.10;

@@ -115,7 +115,7 @@ TOWN = {
     'stone-glaze-green': ('#5f6b38', '#2f5c56', 'stone', 0, 0),
     'stone-glaze-blue': ('#3f6468', '#2c4684', 'stone', 0, 0),
     'stone-glaze-honey': ('#8f5f28', '#7a5236', 'stone', 0, 0),
-    'stone-glaze-red': ('#8f3520', '#6a2a30', 'stone', 0, 0),
+    'stone-glaze-red': ('#83391f', '#6a2a30', 'stone', 0, 0),
     'stone-glass': ('#a9c4b8', '#5e8290', 'glass', 0, 0),
     'stone-wicker': ('#a98450', '#5e4e4c', 'cloth', 0, 0),
     'stone-straw': ('#c9ac66', '#6c6052', 'cloth', 0, 0),
