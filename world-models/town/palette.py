@@ -161,6 +161,9 @@ TOWN = {
     'stone-paper-old': ('#a98654', '#7a665c', 'flat', 0, 0),
     'stone-melon': ('#6f8a1e', '#3f6420', 'flat', 0, 0),
     'stone-rind': ('#a8804a', '#6b5238', 'flat', 0, 0),
+    'stone-bronze-old': ('#5f5434', '#4e4a42', 'metal', 0, 0),
+    'stone-ham': ('#8f5528', '#644232', 'flat', 0, 0),
+    'stone-meat': ('#6a2a1c', '#4a2430', 'flat', 0, 0),
 }
 
 

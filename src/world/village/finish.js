@@ -684,7 +684,7 @@ export const SURFACE = `
     float over = sin(3.14159 * (w.x + row)); float round_ = sqrt(max(1.0 - f * f, 0.0)); float n = vlH2(vec2(row, 7.0));
     float near_ = 1.0 - smoothstep(0.0018, 0.0055, px);
     float high = round_ * (0.55 + 0.45 * over);
-    k *= mix(vec3(0.80), vec3(0.22, 0.19, 0.17) + vec3(1.02, 1.0, 0.96) * smoothstep(0.0, 0.85, high), near_) * mix(vec3(0.80, 0.76, 0.70), vec3(1.16, 1.12, 1.04), n);
+    k *= mix(vec3(0.80), vec3(0.22, 0.19, 0.17) + vec3(1.02, 1.0, 0.96) * smoothstep(0.0, 0.85, high), near_) * mix(vec3(0.74, 0.60, 0.50), vec3(1.20, 1.16, 1.06), n);      ${'' /* some peeled, some with their red bark on */}
     k *= 1.0 + 0.30 * (vlN2(vec2(w.x * 2.0, w.y * 6.0)) - 0.5) * near_ + 0.35 * (vlN2(u * 9.0) - 0.5);
     hgt = 0.0042 * high * near_; vlGloss = -0.18 * high; dirt = 0.3;
   } else if (${is('straw')}) {
@@ -757,7 +757,7 @@ export const SURFACE = `
     vec3 end_ = vec3(0.60 * cos(lies_), 0.80, 0.60 * sin(lies_)); vec2 o_ = own_ ? vVlOwn.xy / vVlOwn.zw : wn.xz; float h = own_ ? vVlSeed.y : 0.5 + 0.5 * dot(wn, end_); float turn_ = atan(o_.x, o_.y + 1e-5); float out_ = length(o_);
     float cloud = vlNoise(q * 24.0 + s * 40.0); float fog_ = vlNoise(q * 61.0 + s * 20.0);
     float sun_ = smoothstep(-0.80, 0.50, dot(o_, vec2(cos(lies_ + 1.0), sin(lies_ + 1.0))) + 0.45 * (h - 0.5) + 0.9 * (cloud - 0.5));
-    float seam = own_ ? exp(-vlSq(out_ * vVlOwn.z * sin(0.5 * (turn_ - 6.2832 * s3)) * 2.0 / 0.0022)) * smoothstep(0.02, 0.30, h) * fine : 0.0;
+    float seam = own_ ? exp(-vlSq(out_ * vVlOwn.z * sin(0.5 * turn_) * 2.0 / 0.0022)) * smoothstep(0.02, 0.30, h) * fine : 0.0;
     float stem_ = own_ ? smoothstep(0.30, 0.02, out_) * smoothstep(0.70, 0.90, h) : smoothstep(0.970, 0.995, h) * mid; vec3 to = c_; float polish = 0.35;
     if (c_.b > 0.99) {
       float film = smoothstep(0.26, 0.58, 0.6 * cloud + 0.4 * fog_) * (0.55 + 0.45 * h);
@@ -768,14 +768,14 @@ export const SURFACE = `
         float band = abs(fract(atan(wn.x, wn.z) * 1.7507 + 0.16 * (vlNoise(q * 34.0 + s * 9.0) - 0.5) + 0.10 * (fog_ - 0.5)) - 0.5) * 2.0; to = mix(vec3(0.20, 0.42, 0.10), vec3(0.80, 1.00, 0.32), max(smoothstep(0.42, 0.62, band), smoothstep(0.90, 0.99, abs(wn.y)))); polish = 0.55;
       }
     } else if (c_.g > 0.42) {
-      float ripe = smoothstep(0.42, 0.62, 0.7 * vlN2(q.xz * 1.3 + 7.0) + 0.3 * s2); to = mix(vec3(0.96, 0.54, 0.030), vec3(1.0, 0.34, 0.022), ripe) * (0.84 + 0.20 * sun_);
+      float ripe = smoothstep(0.42, 0.62, 0.7 * vlN2(q.xz * 1.3 + 7.0) + 0.3 * s2); to = mix(vec3(0.99, 0.63, 0.040), vec3(1.0, 0.46, 0.026), ripe) * (0.84 + 0.20 * sun_);
       hgt = -0.00016 * smoothstep(0.50, 0.75, vlNoise(q * 390.0)) * fine; to = mix(to, vec3(0.42, 0.44, 0.08), 0.55 * stem_); polish = 0.50;
     } else if (c_.g > 0.20) {
       to = mix(vec3(1.06, 0.47, 0.105), vec3(0.74, 0.085, 0.050), smoothstep(0.05, 0.85, sun_)) * (1.0 - 0.38 * seam) * (1.0 + 0.40 * turned * turned); polish = 0.05;      ${'' /* the nap is pale where it is seen along */}
     } else {
       float streak = vlN2(vec2(turn_ * 8.0 + s * 50.0, h * 1.6)); float green_ = (1.0 - smoothstep(0.02, 0.46, sun_ + 0.55 * (streak - 0.5))) * smoothstep(0.66, 0.56, s3);
-      to = mix(mix(vec3(0.62, 0.028, 0.026), vec3(1.04, 0.085, 0.045), 0.65 * streak + 0.35 * cloud), vec3(0.92, 0.50, 0.07), 0.80 * green_); to = mix(to, vec3(0.62, 0.42, 0.10), 0.7 * stem_);
-      to *= 1.0 + 0.30 * smoothstep(0.86, 0.94, vlNoise(q * 210.0)) * fine; polish = 0.80;
+      to = mix(mix(vec3(0.56, 0.030, 0.016), vec3(0.98, 0.130, 0.040), 0.65 * streak + 0.35 * cloud), vec3(0.92, 0.50, 0.07), 0.85 * green_); to = mix(to, vec3(0.62, 0.42, 0.10), 0.7 * stem_);
+      to *= 1.0 + 0.30 * smoothstep(0.86, 0.94, vlNoise(q * 210.0)) * fine; polish = 0.52;
     }
     if (own_) to = mix(to, vec3(0.26, 0.17, 0.08), smoothstep(0.17, 0.10, out_) * smoothstep(0.84, 0.90, h));      ${'' /* the stalk, or where it was */}
     else to = mix(to, vec3(0.22, 0.15, 0.07), 0.8 * smoothstep(0.990, 0.997, h) * mid);

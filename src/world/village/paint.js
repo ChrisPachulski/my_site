@@ -215,6 +215,9 @@ export const TOWN = {
   'stone-paper-old': ['#a98654', '#7a665c', 'paper', 0, 0],
   'stone-melon': ['#6f8a1e', '#3f6420', 'fruit', 0, 0],
   'stone-rind': ['#a8804a', '#6b5238', 'cheese', 0, 0],
+  'stone-bronze-old': ['#5f5434', '#4e4a42', 'bronze', 0, 0],
+  'stone-ham': ['#8f5528', '#644232', 'leather', 0, 0],
+  'stone-meat': ['#6a2a1c', '#4a2430', 'leather', 0, 0],
   'stone-sand': ['#c6a368', '#625968', 'grit', 0, 0],
   'stone-soil': ['#59442f', '#3d3743', 'grit', 0, 0],
 };

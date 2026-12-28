@@ -402,7 +402,9 @@ def sack(k):
         for j in range(n):
             a = TAU * j / n
             f = 1 + 0.035 * math.sin(3 * a + p[0] + 4 * y) + 0.025 * math.sin(5 * a + p[1] - 6 * y) + (0.10 * math.sin(7 * a + p[2]) if neck else 0.0) + 0.035 * abs(math.sin(a)) ** 14
-            row.append((q * f * math.sin(a) * (1.10 if not neck else 1), y + 0.012 * math.sin(2 * a + p[1]) * (i > 1) + (0.018 * math.sin(7 * a) if k < 2 and i >= 9 else 0), q * f * math.cos(a) * (0.92 if not neck else 1)))
+            sunk = (0.5 + 0.5 * math.cos(a - 4.34)) * (y / 0.48) if k == 2 else 0.0      # the open one has settled to one side, and bulges there under its own meal
+            f += 0.24 * sunk * (1.45 - y / 0.42) if i > 1 else 0.0
+            row.append((q * f * math.sin(a) * (1.10 if not neck else 1), y * (1.08 if k == 2 else 1) - 0.175 * sunk + 0.012 * math.sin(2 * a + p[1]) * (i > 1) + (0.018 * math.sin(7 * a) if k < 2 and i >= 9 else 0), q * f * math.cos(a) * (0.92 if not neck else 1)))
         rows.append(row)
     return square.soft(quads(np.array(rows), True))
 
@@ -413,13 +415,15 @@ def sacks(m, x, z):
     for a, y, b, yaw, k, q, tip in spots:
         M = place(a, y - 0.03, b, yaw, q)
         lay(m, ('stone-cloth-cream', 'stone-rope', 'stone-cloth-cream')[k], kit.fine(sack(k and 2)), [M])
-        if k < 2:
-            lay(m, 'stone-rope', square.made('plait', square.plaited), [M @ shift(0, (0.584, 0.446)[k] + 0.012 * j, 0) @ size(0.074, 0.16, 0.074) for j in (0, 1)])
-            m.add('stone-rope', geo(tube([(0.07, (0.584, 0.446)[k], 0.02), (0.12, (0.55, 0.42)[k], 0.05), (0.155, (0.47, 0.36)[k], 0.07)], 0.0045, 5)).xf(M))
+        if k == 0:
+            lay(m, 'stone-rope', square.made('plait', square.plaited), [M @ shift(0, 0.584 + 0.012 * j, 0) @ size(0.074, 0.16, 0.074) for j in (0, 1)])
+            m.add('stone-rope', geo(tube([(0.07, 0.584, 0.02), (0.12, 0.55, 0.05), (0.155, 0.47, 0.07)], 0.0045, 5)).xf(M))
         lay(m, 'stone-paint-red' if k != 1 else 'stone-paint-blue', square.made('sack-mark', lambda: geo(join(*[turn(move(lathe([(0.052, 0), (0.060, 0), (0.060, 0.003), (0.052, 0.003), (0.052, 0)], 20), 0, 0, 0), 'x', 90), tkit.block(-0.03, 0.03, -0.004, 0.004, 0, 0.003, bevel=0), tkit.block(-0.004, 0.004, -0.03, 0.03, 0, 0.003, bevel=0)]))), [M @ rot('y', (100, -10, 200)[k]) @ shift(0, 0.21, (0.302, 0.325, 0.296)[k]) @ rot('x', (0, 6, 2)[k])]) if k == 1 else None
     M = place(FACE + 0.98, -0.03, z - 0.02, 250, 0.92)
-    lay(m, 'stone-petal-white', heap_skin(2), [M @ shift(0, 0.40, 0) @ size(0.268, 0.10, 0.25)])
-    m.add('stone-wood-worn', geo(join(tube([(0.0, 0, 0), (0.17, 0.02, 0)], [0.013, 0.011], 8), lathe([(0, 0), (0.042, 0.004), (0.052, 0.045), (0.048, 0.045), (0.036, 0.010), (0, 0.008)], 16))).xf(M @ shift(0.05, 0.475, 0.05) @ rot('y', 30) @ rot('z', 24)))
+    sunk = shift(0, 0.360, 0) @ rot('y', math.degrees(4.34)) @ shift(0, 0, 0.022) @ rot('x', 15.0) @ size(0.335, 0.085, 0.310)      # the meal lies as its sack does, up to the cloth all round
+    lay(m, 'stone-petal-white', heap_skin(2), [M @ sunk])
+    lay(m, 'stone-cloth-ochre', heap_skin(2), [place(FACE + 0.48, -0.03, z + 0.30, 130, 1.0) @ sunk])
+    m.add('stone-wood-worn', geo(join(tube([(0.0, 0, 0), (0.17, 0.02, 0)], [0.013, 0.011], 8), lathe([(0, 0), (0.042, 0.004), (0.052, 0.045), (0.048, 0.045), (0.036, 0.010), (0, 0.008)], 16))).xf(M @ shift(0.02, 0.440, 0.02) @ rot('y', 30) @ rot('z', 24)))
     kit.footed(m, [(FACE + 0.60, z, 0.46, 0.56, 0)])
 
 
