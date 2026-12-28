@@ -191,5 +191,5 @@ export const THINGS = [
   { id: 'fork', at: [0, 43.6], half: [0.6, 0.6], y: [-0.05, 0.1] },
   // On the Workshop's roof: the eagle on the pediment's peak, and after hours the dragon that stands on it. past: asked from
   // this far south and no nearer, where the Workshop's own front is not in the way; off: how far off is a good look at it.
-  { id: 'sky', reach: 70, day: { at: [0, 30.5], half: [1.5, 1], y: [16.8, 19.2], past: 38, off: 28 }, night: { at: [0.5, 27], half: [8, 5], y: [17.5, 32.5], past: 46, off: 38, sign: { top: 33.4 } } },
+  { id: 'sky', reach: 70, day: { at: [0, 30.5], half: [1.5, 1], y: [16.8, 19.2], past: 38, off: 28 }, night: { at: [0.5, 27], half: [8, 5], y: [17.5, 32.5], past: 46, off: 38, sign: { top: 35 } } },
 ];

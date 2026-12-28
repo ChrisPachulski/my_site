@@ -244,7 +244,7 @@ def headframe(sh):
 
 def gullet(spine, legs):
     """Above 0 where the belly's broad plates are: the front of the neck, the chest and the belly, to a point under the tail."""
-    wide = np.interp(np.arange(len(spine.P)), np.array([0, 2, 6, 7.5, 9, 11, 14]) * 6, [0.72, 0.80, 0.92, 0.95, 0.72, 0.45, 0.0])
+    wide = np.interp(np.arange(len(spine.P)), np.array([0, 2, 6, 7.5, 9, 10.2, 11.4]) * 6, [0.72, 0.80, 0.92, 0.95, 0.78, 0.50, -0.2])
 
     def g(V):
         u, d, a = spine.near(np.asarray(V, dtype=float))
@@ -489,23 +489,24 @@ def great_dragon():
     high = [0.62, 0.95, 0.90, 0.72, 0.62, 0.70, 0.62, 0.42, 0.30]
     while u < n - 7:
         p, t, b, s, r = spine.at(u)
-        tall = np.interp(u, np.linspace(0, n, len(high)), high) * (1.0 if k % 3 else 1.22)
-        long = 0.34 + 0.52 * tall
+        tall = np.interp(u, np.linspace(0, n, len(high)), high) * (0.66 + 0.68 * tkit.h('crest-%d' % k) / 96)      # no two of a height: grown, and some broken
+        long = 0.32 + 0.50 * tall + 0.14 * tkit.h('long-%d' % k) / 96
         off = r * (1.0 + (0.12 if 38 < u < 60 else 0))
-        fins.append(fin(p + b * off, t, b, s, long, tall, 0.045 + 0.10 * r))
+        lean = b + s * (0.34 * (tkit.h('lean-%d' % k) / 96 - 0.5))
+        fins.append(fin(p + b * off, t, lean, s, long, tall, 0.045 + 0.10 * r))
         step = np.linalg.norm(spine.P[min(n, int(u) + 1)] - spine.P[int(u)])
         u += long * 0.72 / max(0.05, step)
         k += 1
     lay('stone-membrane', fins)
-    # the tail's blade: a leaf on edge, a barb at either shoulder, of the hide itself
+    # the tail's blade: a blade on edge, of the hide itself
     p, t, b, s, r = spine.at(n - 5)
     flat = unit(np.cross(t, (0.25, 0.1, 1.0)))
-    ends = [(0.0, 0.14, 0.14), (0.35, 0.30, 0.13), (0.42, 0.74, 0.02), (0.80, 0.50, 0.11), (1.35, 0.56, 0.10), (1.95, 0.42, 0.08), (2.6, 0.20, 0.05), (3.3, 0.02, 0.01)]
+    ends = [(0.0, 0.14, 0.14, 0), (0.42, 0.24, 0.13, 0), (0.62, 0.62, 0.02, 0.62), (0.84, 0.36, 0.12, 0), (1.22, 0.44, 0.10, 0.05), (1.42, 0.60, 0.02, 0.42), (1.62, 0.33, 0.09, 0), (2.10, 0.30, 0.07, 0), (2.34, 0.37, 0.02, 0.30), (2.50, 0.19, 0.05, 0), (3.5, 0.02, 0.01, 0)]      # torn into points that lie back, as a pike's fin
     rings = []
-    for x, w, th in ends:
+    for x, w, th, back in ends:
         c = p + t * x
         nrm = np.cross(flat, t)
-        rings.append([tuple(c + flat * w - t * (0.45 if w > 0.7 else 0)), tuple(c + nrm * th), tuple(c - flat * w - t * (0.45 if w > 0.7 else 0)), tuple(c - nrm * th)])
+        rings.append([tuple(c + flat * w - t * back), tuple(c + nrm * th), tuple(c - flat * w * 0.84 - t * back * 0.7), tuple(c - nrm * th)])
     out.append(('stone-membrane', hard(loft(rings))))
     # the head: two long horns ringed and swept back, two short, thorns down the jaw and the snout, a fan of leaves behind each cheek, as the roof's own corners have
     horn, fans, teeth = [], [], []

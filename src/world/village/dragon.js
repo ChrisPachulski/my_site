@@ -40,7 +40,7 @@ const TURN = 0.34;                                                    // how far
 const ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // A line through points as the sculptor's (temple.py Line): places, thickness, which way its back is.
-function lineOf(V3, pts, start, back) {
+function lineOf(V3, pts, start, back, round = ROUND) {
   const at = (i, k) => (i < 0 ? 2 * pts[0][k] - pts[1][k] : i >= pts.length ? 2 * pts.at(-1)[k] - pts.at(-2)[k] : pts[i][k]);
   const rows = [];
   for (let i = 0; i < pts.length - 1; i += 1) for (let j = 0; j < STEP; j += 1) {
@@ -60,12 +60,12 @@ function lineOf(V3, pts, start, back) {
   const S = B.map((b, i) => new V3().crossVectors(b, T[i]));
   const r = rows.map((q) => Math.max(q[3], 0.03));
   const row = [0];
-  for (let i = 1; i < n; i += 1) row[i] = row[i - 1] + P[i].distanceTo(P[i - 1]) / (ROW * 0.5 * (r[i] + r[i - 1]));
+  for (let i = 1; i < n; i += 1) row[i] = row[i - 1] + P[i].distanceTo(P[i - 1]) / (((ROW * ROUND) / round) * 0.5 * (r[i] + r[i - 1]));
   const ab = new V3();
   const q = new V3();
   return (v) => {                                                     // { u: in points along it, off: in thicknesses, turn: from its back round, row }
     let best = Infinity;
-    const out = { u: 0, off: 0, turn: 0, row: 0 };
+    const out = { u: 0, off: 0, turn: 0, row: 0, round };
     for (let i = 0; i < n - 1; i += 1) {
       ab.subVectors(P[i + 1], P[i]);
       q.subVectors(v, P[i]);
@@ -185,6 +185,14 @@ attribute vec3 place;
 varying vec3 vP; varying vec3 vN; varying vec3 vPlace; varying vec3 vRest;
 void main() { mat4 m = dgSkin(); vP = (m * vec4(position, 1.0)).xyz; vN = mat3(m) * normal; vPlace = place; vRest = position; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`;
 const SKIN_F = NOISE + LIGHT + `
+// The lines between cells thrown at random: a net of vessels.
+float dgNet(vec2 p, float wide) {
+  vec2 i = floor(p); vec2 f = fract(p); vec2 near = vec2(0.0); float best = 9.0;
+  for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 c = vec2(x, y); vec2 r = c + vec2(dgH(vec3(i + c, 1.0)), dgH(vec3(i + c, 8.0))) - f; float d = dot(r, r); if (d < best) { best = d; near = r; } }
+  float edge = 9.0;
+  for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 c = vec2(x, y); vec2 r = c + vec2(dgH(vec3(i + c, 1.0)), dgH(vec3(i + c, 8.0))) - f; vec2 o = r - near; if (dot(o, o) > 0.0001) edge = min(edge, dot(0.5 * (near + r), normalize(o))); }
+  return 1.0 - smoothstep(wide * 0.4, wide * 1.5, edge);
+}
 varying vec3 vP; varying vec3 vN; varying vec3 vPlace; varying vec3 vRest;
 uniform vec3 dgSkinC; uniform vec3 dgThrough; uniform vec3 dgDark;
 void main() {
@@ -192,21 +200,20 @@ void main() {
   float t = vPlace.x; float v = vPlace.y; float px = length(fwidth(vRest));
   float mid = 4.0 * v * (1.0 - v);                                     // 0 at a finger, 1 half way between two
   // veins: a stem down the middle of each piece, branches off it to the rim, a net between them
-  float wob = dgN(vRest * 0.8) - 0.5; float fan = (v - 0.5) * 7.0 + 1.6 * wob;
-  float net1 = abs(fract(fan + t * 1.3 * sign(v - 0.5)) - 0.5); float w1 = 0.05 + px * 0.5;
-  float vein = 0.9 * (1.0 - smoothstep(w1 * 0.4, w1 * 1.5, net1)) * smoothstep(0.05, 0.3, t);
-  float q = abs(dgN(vRest * vec3(1.5, 1.9, 1.5) + 1.4 * wob) - 0.5); vein = max(vein, 0.42 * (1.0 - smoothstep(0.01, 0.05 + px * 0.35, q)));
-  float q2 = abs(dgN(vRest * 5.6) - 0.5); vein = max(vein, 0.26 * (1.0 - smoothstep(0.03, 0.10, q2)) * (1.0 - smoothstep(0.05, 0.16, px)));
+  vec2 on = vec2(v * (1.2 + 5.0 * t), t * 7.0); vec2 bent = on + 0.34 * vec2(dgN(vRest * 1.6), dgN(vRest * 1.6 + 9.0));
+  float vein = max(0.66 * dgNet(bent * vec2(0.95, 0.70), 0.020 + px * 0.55), 0.42 * dgNet(bent * 2.9 + 3.0, 0.034 + px * 2.2) * (1.0 - smoothstep(0.06, 0.20, px)));      // cells within cells, wider toward the rim as the skin is
+  float cord = vPlace.z > 2.5 && vPlace.z < 3.5 ? 1.0 : 0.45;          // short cords across it that draw it in when it folds, most by the arm
+  vein = max(vein, cord * 0.60 * (1.0 - smoothstep(0.06, 0.16 + px, abs(fract(t * 13.0 + 1.2 * dgN(vRest * 0.7)) - 0.5))) * smoothstep(0.52, 0.70, dgN(vec3(v * 7.0, floor(t * 13.0 + 1.2 * dgN(vRest * 0.7)) * 3.7, 2.0))));
   float thick = max(1.0 - smoothstep(0.0, 0.30, mid), max(1.0 - smoothstep(0.02, 0.30, t), 0.85 * smoothstep(0.93, 1.0, t)));      // by a finger, by the wrist and along the free edge
   float thin = (1.0 - 0.82 * thick) * (1.0 - 0.62 * vein) * (0.78 + 0.44 * dgN(vRest * 0.55 + 7.0));
   // the column of light, where it stands behind the skin as this eye has it
   vec2 way = normalize(vP.xz - cameraPosition.xz); vec2 off = -vP.xz; float beyond = dot(off, way);
   float beam = beyond > 0.0 ? exp(-pow(abs(off.x * way.y - off.y * way.x) / 4.6, 2.0) * 1.2) : 0.0;
-  vec3 through = dgThrough * (0.30 + 0.16 * smoothstep(20.0, 32.0, vP.y) + 0.85 * beam);
+  vec3 through = dgThrough * (0.30 + 0.16 * smoothstep(20.0, 32.0, vP.y)) + mix(dgThrough, dgLampC, 0.55) * (1.05 * beam);      // red at its thickest, gold where the light is behind it
   float slack = dgN(vec3(v * 9.0, t * 2.5, 3.0)) - 0.5;
   vec3 lit = dgLight(vP, normalize(n + 0.35 * slack * vec3(0.6, 0.2, 0.6)), 1.0);
   vec3 col = mix(dgSkinC, dgDark, max(thick * 0.75, vein * 0.55)) * lit + through * thin;
-  gl_FragColor = vec4(col, mix(0.97, 0.80, thin));
+  gl_FragColor = vec4(col, mix(0.97, 0.66, thin));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -249,7 +256,7 @@ export function makeDragon({ THREE, rig }, source) {
   if (!sail || !parts.some((o) => named(o) === 'stone-scale-red')) return null;
 
   const spine = lineOf(V3, SHAPE.spine, SHAPE.chest, [0, 1, 0]);
-  const limbs = [...Object.values(SHAPE.legs).map((leg) => lineOf(V3, leg, 0, [0, 0.3, -1])), ...['R', 'L'].map((s) => lineOf(V3, SHAPE.wings[s].arm, 0, [0, 1, 0]))];
+  const limbs = [...Object.values(SHAPE.legs).map((leg) => lineOf(V3, leg, 0, [0, 0.3, -1], 9)), ...['R', 'L'].map((s) => lineOf(V3, SHAPE.wings[s].arm, 0, [0, 1, 0], 8))];      // fewer round a limb, or its scales were a grain beside the flank's
   const arms = limbs.slice(4);
   const last = SHAPE.spine.length - 1;
   const point = SHAPE.spine.at(-1).slice(0, 3);
@@ -340,7 +347,7 @@ export function makeDragon({ THREE, rig }, source) {
           seen.set(key, out.lung.length);
           put(out, V[i], N[i], sets[i]);
           const side = kind === 4 ? mid.subVectors(V[i], head).dot(snout) / SHAPE.head.size - 0.665 : l === limbs.length ? 0.10 + 0.55 * Math.abs(s.turn) / Math.PI : l ? 0.35 : blade(V[i]) ? 1 : kind === 3 ? 0 : Math.abs(s.turn) / Math.PI;
-          out.mark.push((turn / (2 * Math.PI)) * ROUND, s.row, kind, side);
+          out.mark.push((turn / (2 * Math.PI)) * s.round, s.row, kind, side);
           out.shade.push(color.getX(i), color.getY(i));
         }
         out.index.push(seen.get(key));
@@ -400,8 +407,8 @@ export function makeDragon({ THREE, rig }, source) {
   const c = (css, k = 1) => ({ value: rig.color(css, k) });
   const uniforms = {
     dgBones: { value: bones }, dgBreath: { value: 0 }, dgTime: { value: 0 }, dgNose: { value: [new V3(), new V3()] }, dgSnout: { value: snout.clone() },
-    dgMoon: { value: new V3(-0.62, 0.64, 0.45).normalize() }, dgMoonC: c('#cfd0ea', 0.80), dgSkyC: c('#8a58d8', 0.26), dgTealC: c('#2fb4bc', 0.24), dgBeamC: c('#c9a6ff', 0.50), dgLampC: c('#ffa44e', 0.42),
-    dgRed: c('#a81c22'), dgDeep: c('#4c0e1e'), dgFlank: c('#c2421f'), dgGold: c('#dcae58'), dgHorn: c('#cdbfa8'), dgDark: c('#2c0f1c'), dgEye: c('#ffc23a', 2.6),
+    dgMoon: { value: new V3(-0.62, 0.64, 0.45).normalize() }, dgMoonC: c('#b4b8f0', 0.72), dgSkyC: c('#8a62ea', 0.34), dgTealC: c('#2fa8c4', 0.28), dgBeamC: c('#c9a6ff', 0.40), dgLampC: c('#ffa44e', 0.34),
+    dgRed: c('#8c1f28'), dgDeep: c('#3a1226'), dgFlank: c('#a63c26'), dgGold: c('#c9a056'), dgHorn: c('#cdbfa8'), dgDark: c('#2c0f1c'), dgEye: c('#ffc23a', 2.6),
     dgSkinC: c('#7a1a26'), dgThrough: c('#ff6a26', 0.46), dgSmoke: c('#8f86b8', 0.55), dgSpark: c('#ff8a3a', 1.2),
   };
   const defines = { BONES: bones.length };
