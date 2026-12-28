@@ -58,6 +58,7 @@ import layout                                                # noqa: E402
 import parts as parts_                                       # noqa: E402
 import people                                                # noqa: E402
 import props                                                 # noqa: E402
+import roost                                                 # noqa: E402
 import sculpt                                                # noqa: E402
 import tkit                                                  # noqa: E402
 from interiors import hollow                                 # noqa: E402
@@ -441,7 +442,7 @@ def gather_district(which):
             for key, geos in model.parts.items():
                 model.parts[key] = [diced(g, 5.0) if not isinstance(g, tkit.Scattered) and np.ptp(g.V, axis=0).max() > 20 else g for g in geos]
         take(model, M, only)
-    for model, M, only, group in own.own():
+    for model, M, only, group in [*own.own(), *roost.own(which)]:
         take(model, M, only, group)
     if which == 'south':
         take(street_line(), np.eye(4), None, 'line')
