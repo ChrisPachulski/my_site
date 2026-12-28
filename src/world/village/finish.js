@@ -12,7 +12,7 @@
 import { aurora } from '../aurora.js';
 // How bright a lit window's room is after hours, by its own number: one in seven has a banked fire and no more, then a candle, a room with company in it, a feast.
 // The wall about it is lit by the same (material.js).
-export const roomLevel = (who) => `(${who} < 0.14 ? 0.10 : ${who} < 0.27 ? 0.60 : ${who} < 0.80 ? 1.30 : 1.75)`;
+export const roomLevel = (who) => `(${who} < 0.14 ? 0.12 : ${who} < 0.27 ? 0.75 : ${who} < 0.80 ? 2.00 : 2.60)`;
 export const FINISH = {
   none: 0, stone: 1, plaster: 2, tile: 3, paving: 4, earth: 5, wood: 6, leaf: 7, water: 8,
   brick: 9, marble: 10, granite: 11, slab: 12, basalt: 13, bronze: 14, slate: 15, cloth: 16, dado: 17, infill: 18,
@@ -842,7 +842,7 @@ export const SURFACE = `
       room *= mix(0.24, 1.0, smoothstep(-0.03, 0.06, who_));
     }
     float lit_ = level * (0.58 + 0.80 * near) * room * (0.84 + 0.30 * jit);
-    vlPaint *= lit_ * mix(vec3(1.0, 0.36 + 0.10 * cool, 0.08 + 0.10 * cool), vec3(1.0, 0.90, 0.72 + 0.10 * cool), smoothstep(0.10, 1.25, lit_));      ${'' /* the dimmer the redder, as lamplight is */}
+    vlPaint *= lit_ * mix(vec3(1.0, 0.36 + 0.10 * cool, 0.08 + 0.10 * cool), vec3(1.0, 0.90, 0.72 + 0.10 * cool), smoothstep(0.10, 1.50, lit_));      ${'' /* the dimmer the redder, as lamplight is */}
     float drawn = who > 0.45 && who < 0.62 ? 1.0 : 0.0;                  ${'' /* a curtain over one light, or over both */}
     float hang = step(who < 0.55 ? 0.0 : -9.0, lx) * drawn;
     vec3 cloth_ = fract(id * 53.0) < 0.5 ? vec3(1.0, 0.44, 0.28) : vec3(1.0, 0.82, 0.52);
