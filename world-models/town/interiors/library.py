@@ -21,6 +21,7 @@ from tkit import TAU, ball, block, geo, join, lathe, loft, place, prism, rot, sh
 from interiors import faces                                    # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
+from interiors.scan import cast                               # noqa: E402
 from interiors.shapes import arc, bowl, jug, lamp, ring, sheet, strip      # noqa: E402
 
 MODE, FOLDER = sys.argv[sys.argv.index('--') + 1:][:2]
@@ -268,11 +269,12 @@ def frond(w, h, out):
     return woven(np.array([p for row in rows for p in row], dtype=float), len(rows), 3, False, lambda m: (0, 0.35, 1))
 
 
-def pillar(x, z):
-    """A shaft of yellow marble on an Attic base, its capital gilt, in two rows of leaves."""
+def pillar(x, z, more=()):
+    """A shaft of yellow marble on an Attic base, its capital gilt, in two rows of leaves. more: heights between which something on it takes the light, for the shaft to have corners at."""
     h, r = UNDER - 0.02, 0.155
     M = at(x, 0, z, 9)
     prof = [(r * 1.02, 0.232), (r, 0.40), (r * 0.99, 1.10), (r * 0.95, 1.95), (r * 0.88, 2.66), (r * 0.96, 2.69), (r * 0.86, 2.71)]
+    prof = sorted(prof + [(float(np.interp(y, [p[1] for p in prof], [p[0] for p in prof])), y) for y in more], key=lambda p: p[1])
     room.add('librarygiallo', shaft(prof, 18), M)
     room.add('marble', [block(-0.225, 0.225, 0, 0.075, -0.225, 0.225, bevel=0), shaft([(0.205, 0.075), (0.224, 0.098), (0.200, 0.126), (0.172, 0.148), (0.192, 0.180), (0.168, 0.216), (0.150, 0.231)], 16)], at(x, 0, z))
     q = r * 0.88
@@ -307,7 +309,7 @@ def gallery():
         for x, z, yaw in ((4.74, 81.6, 0), (4.74, 84.0, 0), (4.74, 86.75, 0), (4.74, 89.34, 0), (1.66, 89.34, 0)):
             cresset(CX + s * x, z, yaw)
         for x, z in ((4.85, 84.0), (4.85, 86.75), (4.85, 89.45), (1.75, 89.45)):
-            pillar(CX + s * x, z)
+            pillar(CX + s * x, z, (0.80, 0.94, 1.40) if z == 86.75 else (0.84, 1.02, 2.33) if (s, x) == (-1, 1.75) else ())
         # Where the beam meets the front wall it lies on a bracket.
         room.add('marble', prism([(Z0, 2.70), (Z0 + 0.10, 2.72), (Z0 + 0.16, 2.84), (Z0 + 0.30, 2.94), (Z0 + 0.42, 3.03), (Z0 + 0.42, UNDER), (Z0, UNDER)], CX + s * 4.85 - 0.13, CX + s * 4.85 + 0.13, 'x', 0.010))
         room.shade(sheet([(x0, Z0), (x1, Z0), (x1, Z1), (x0, Z1)], [], lambda u, v: (u, OVER - 0.02, v), (0, 1, 0)))
@@ -969,6 +971,74 @@ def chair(x, z, yaw):
             shut(T @ shift(-0.10, 0.603 + 0.040 * j, 0) @ rot('y', turn_), mat, 0.18, 0.24, 0.038)
 
 
+# -- what is older than the town: two authors' portraits and a painting, each a museum's (../SOURCES.md)
+
+AUTHORS = {'homer': (-1, 0.0), 'plato': (1, 0.070)}             # which of the two middle columns, and what lifts it so that both look one in the eye
+# Their feet were turned: turned again here, to the circles that fit each scan's own surface best. The middle, off the axis of the head; (height, radius); under which height the scan's own go, and how far from that middle its last corners may be, to end inside the turned one;
+# and up to which height what looks back at the column goes too: it is a hand's breadth from it, and nobody can stand there.
+FEET = {
+    'homer': ((0.0098, -0.0057), [(0.0, 0.0772), (0.0085, 0.0812), (0.0160, 0.0782), (0.0222, 0.0700), (0.0285, 0.0500), (0.0373, 0.0428), (0.0510, 0.0392), (0.0570, 0.0410), (0.0645, 0.0552), (0.0725, 0.0583), (0.0790, 0.0565), (0.0835, 0.0480)], 0.0785, 0.050, 0.335),
+    'plato': ((-0.0111, -0.0274), [(0.0, 0.0893), (0.0030, 0.0885), (0.0085, 0.0788), (0.0115, 0.0740), (0.0150, 0.0628), (0.0215, 0.0553), (0.0310, 0.0505), (0.0400, 0.0491), (0.0500, 0.0515), (0.0550, 0.0548), (0.0580, 0.0670), (0.0640, 0.0675), (0.0710, 0.0660), (0.0760, 0.0610)], 0.0725, 0.058, 0.200),
+}
+TOP = 1.390                                                    # the brackets'
+OUT_ = 0.312                                                   # from the column's axis to the head's
+SUNK = 0.008                                                   # a foot's rim is coarse: it stands a little in its stone
+TURN, GAZE = 122, 132                                          # the way a bracket looks, and who stands on it: past the table, to whoever comes in
+
+
+def authors():
+    """A bracket on each of the two columns past the table, as the colonnades of the east had them, and an author on it."""
+    room.pivot('authors', (CX, TOP, 86.75))
+    for name, (s, lift) in AUTHORS.items():
+        M = at(CX + 4.85 * s, 0, 86.75, -s * TURN)
+        put = lambda g, **k: room.add('statuary', g, M, **k)      # noqa: B023, E731
+        put(prism([(0.10, 0.950), (0.170, 0.955), (0.184, 0.972), (0.184, 0.992), (0.172, 1.012), (0.182, 1.075), (0.214, 1.140), (0.270, 1.195), (0.345, 1.228), (0.390, 1.236), (0.390, 1.258), (0.10, 1.258)], -0.074, 0.074, 'x', 0.005))
+        put(block(-0.128, 0.128, 1.258, 1.352, 0.09, 0.430, bevel=0.004))
+        put(block(-0.150, 0.150, 1.352, TOP, 0.09, 0.455, bevel=0.006), dice=0.075 if lift else 0.12)
+        room.spot('name-' + name, (M @ np.array([0, 1.305, 0.4312, 1.0]))[:3])
+        if lift:
+            put(solid(loft([[(sx * r, TOP + y, OUT_ - 0.027 + sz * r) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, r in ((0.0005, 0.116), (0.018, 0.116), (0.022, 0.111), (0.028, 0.101), (0.044, 0.097), (0.052, 0.101), (0.056, 0.107), (0.068, 0.107), (lift, 0.105))])))
+        skin = cast(name)
+        T = skin.L.reshape(-1, 3)
+        (dx, dz), foot, low, wide, high = FEET[name]
+        V = skin.V.copy()
+        C = V[T]
+        F = np.cross(C[:, 1] - C[:, 0], C[:, 2] - C[:, 0])
+        up = ~np.all(C[:, :, 1] < low, axis=1) & ~((F[:, 2] < -0.5 * np.linalg.norm(F, axis=1)) & (C[:, :, 1].mean(axis=1) < high))
+        under = V[:, 1] < low
+        off = V[:, [0, 2]] - [dx, dz]
+        off *= np.minimum(1.0, wide / np.maximum(np.linalg.norm(off, axis=1), 1e-6))[:, None]
+        V[under] = np.stack([off[:, 0] + dx, np.full(len(V), low), off[:, 1] + dz], axis=1)[under]
+        G = (M @ np.array([0, TOP + lift - SUNK, OUT_, 1.0]))[:3]
+        room.add('statuary', S.Skin(V, T[up], skin.N.reshape(-1, 3, 3)[up].reshape(-1, 3), skin.K.reshape(-1, 3)[up].ravel(), None, 'stone'), at(*G, -s * GAZE), to='authors')
+        room.add('statuary', shaft([(r, y) for y, r in foot], 20), at(*G, -s * GAZE) @ shift(dx, 0, dz), to='authors', tone=0.37)
+        if not DAY:                                            # the chandelier's light, as if there were more of it: on the brow, and past it on the shelves
+            room.point(LAMPS, (G[0] - s * 0.62, G[1] + 0.98, G[2] - 0.42), 5.0, 0.03)
+    room.close = ['authors']
+
+
+MUSE = (0.640, 1.004, 1.735)                                   # how wide the painting is, how high, and its middle
+
+
+def muse():
+    """On the column across from the bell a piece of an older wall, framed and hung by a cord as paintings were: a muse, on yellow."""
+    x, z = CX - 1.75, 89.45
+    M = at(x, 0, z, 180)
+    w, h, y = MUSE[0] / 2, MUSE[1] / 2, MUSE[2]
+    room.add('walnutdark', block(-w - 0.040, w + 0.040, y - h - 0.040, y + h + 0.040, 0.160, 0.182, bevel=0), M)
+    a, b = w - 0.0062, h - 0.0062                              # to the lip of its frame and not behind it, where no light is
+    room.add('librarywall', sheet([(-a, y - b), (a, y - b), (a, y + b), (-a, y + b)], [], lambda u, v: (u, v, 0.202), (0, 0, 1)), M, dice=0.16)
+    for mat, sec in (('walnut', [(0.010, 0.194), (0.012, 0.221), (0.034, 0.224), (0.050, 0.216), (0.058, 0.200), (0.058, 0.160)]), ('gilt', [(-0.007, 0.200), (-0.005, 0.209), (0.002, 0.2165), (0.0115, 0.2175), (0.015, 0.209)])):
+        ends = [[(sx * (w + o), y + sy * (h + o), q) for o, q in sec] for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for k in range(4):                                     # four lengths, the grain along each
+            room.add(mat, solid(loft([ends[k], ends[(k + 1) % 4]])), M, grain='y' if k % 2 else 'x', dice=0.52)
+    room.add('statuary', block(-0.120, 0.120, y - h - 0.172, y - h - 0.082, 0.140, 0.176, bevel=0.005), M)
+    room.spot('name-muse', (M @ np.array([0, y - h - 0.127, 0.1772, 1.0]))[:3])
+    for s in (-1, 1):
+        room.add('bronze', tube([(s * 0.235, y + h + 0.052, 0.200), (s * 0.010, 2.600, 0.166)], 0.0050, 5), M)
+    room.add('gilt', geo(ball(0.021, (0, 2.602, 0.156), 1)), M)
+
+
 # -- light
 
 def lights():
@@ -1022,6 +1092,8 @@ stool(CX - 1.0, 86.62, 12)
 stool(CX + 1.0, 86.62, -20)
 chair(CX - 3.45, 87.45, 128)
 litter()
+authors()
+muse()
 lights()
 room.spot('flames', LIT)
 room.outside = [(x, y, z) for x in (-16.8, -16.0, -15.2) for z in (79.4, 77.2) for y in (1.6, 0.6)]

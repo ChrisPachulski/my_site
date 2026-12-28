@@ -129,6 +129,18 @@ const STANDS = {
     lampstand: from([-17.6, 82.5], [-18.9, 83.5], 1.2),
     up: from([-16.4, 83.0], [-16, 87.2], 6.2),
     floor: from([-18.6, 82.4], [-16.6, 84.6], 0.1),
+    // The two authors on the columns past the table and the old painting across from the bell: close, a step off, and from the door.
+    homer: from([-19.93, 85.98], [-20.585, 86.585], 1.64),
+    'homer-side': from([-19.80, 86.75], [-20.585, 86.585], 1.64),
+    'homer-name': from([-19.55, 85.85], [-20.585, 86.585], 1.45),
+    plato: from([-12.07, 85.98], [-11.415, 86.585], 1.64),
+    'plato-side': from([-11.62, 85.80], [-11.415, 86.585], 1.64),
+    'plato-name': from([-12.45, 85.85], [-11.415, 86.585], 1.45),
+    authors: from([-16.8, 82.6], [-20.2, 86.6], 1.7),
+    'authors-east': from([-15.4, 82.6], [-11.8, 86.6], 1.7),
+    muse: from([-17.75, 87.35], [-17.75, 89.2], 1.72),
+    'muse-near': from([-17.62, 88.40], [-17.68, 89.2], 1.85),
+    'muse-door': from([-16.6, 83.2], [-17.2, 89.2], 1.7),
   },
   shrine: {
     piazza: from([12.6, 70.4], [16, 88], 3.0),
@@ -187,6 +199,17 @@ STANDS.domus = {
   'from-door-side': from([-5.7, 108.6], [-11.6, 112.6], 1.45),
   up: from([-6.9, 111.6], [-8.9, 110.2], 4.2),
   floor: from([-6.2, 109.2], [-7.6, 110.6], 0.0),
+  // The portrait by the wheel, the old painting beside the hearth, and what is near enough to be read as stone, plaster and wood.
+  portrait: from([-11.45, 108.18], [-12.24, 107.96], 1.30),
+  'portrait-side': from([-11.72, 108.70], [-12.24, 107.96], 1.30),
+  'portrait-door': from([-5.6, 110.3], [-12.05, 107.95], 1.5),
+  painting: from([-6.3, 111.9], [-6.25, 114.6], 2.05),
+  'painting-near': from([-6.7, 113.35], [-6.9, 114.6], 1.75),
+  'painting-door': from([-5.3, 110.4], [-6.6, 114.6], 1.8),
+  'floor-near': from([-6.9, 108.7], [-7.3, 109.3], 0.0),
+  'wall-near': from([-11.6, 112.9], [-12.4, 113.0], 1.5),
+  'wood-near': from([-7.4, 110.0], [-8.2, 110.0], 0.72),
+  'hearth-near': from([-9.6, 113.0], [-9.75, 113.75], 0.70),
 };
 // The copy house, across the street from it and a little up it.
 STANDS.tenement = {
@@ -457,7 +480,40 @@ STANDS.odeon = {
   'from-corner': from([33.5, 9.0], [36.6, 16.8], 1.5),
   up: from([35.6, 16.6], [34.0, 13.6], 4.0),
   floor: from([35.2, 17.2], [35.1, 14.6], 0.0),
+  // The old painting behind the lantern, and the two poets beside it.
+  'west-wall': from([35.6, 16.3], [32.95, 14.9], 1.7),
+  painting: from([34.75, 15.25], [32.92, 14.55], 1.9),
+  'painting-near': from([34.05, 14.95], [32.92, 14.55], 2.0),
+  portrait: from([34.15, 16.45], [33.1, 15.79], 1.27),
+  'portrait-side': from([34.2, 15.79], [33.1, 15.79], 1.27),
+  'portrait-back': from([33.98, 15.0], [33.1, 15.79], 1.27),
+  'portrait-near': from([33.62, 16.42], [33.1, 15.79], 1.30),
 };
+// The shrine's portrait at the right of the tree and the old painting at its left.
+Object.assign(STANDS.shrine, {
+  portrait: from([18.45, 93.45], [19.0, 94.27], 1.62),
+  'portrait-front': from([18.15, 92.85], [19.0, 94.27], 1.55),
+  'portrait-side': from([18.05, 93.62], [19.0, 94.27], 1.62),
+  'portrait-open': from([18.05, 93.10], [19.1, 94.1], 1.50, { work: ['shrine-blank'], wait: 2400 }),
+  'portrait-door': from([16, 90.3], [19.0, 94.3], 1.6),
+  painting: from([13.55, 92.55], [13.0, 94.5], 1.72),
+  'painting-near': from([13.2, 93.62], [13.0, 94.5], 2.02),
+  'painting-door': from([16, 90.3], [13.1, 94.5], 1.6),
+  'front-west': from([15.2, 92.6], [13.1, 89.7], 1.35),
+  'front-east': from([16.8, 92.6], [18.9, 89.7], 1.35),
+});
+// The tavern's portrait and its old painting, either side of the cabinet.
+Object.assign(STANDS.tavern, {
+  portrait: from([-33.45, 49.40], [-34.35, 49.484], 1.80),
+  'portrait-side': from([-33.60, 48.90], [-34.35, 49.484], 1.80),
+  'portrait-face': from([-33.80, 49.25], [-34.35, 49.45], 1.78),
+  'portrait-door': from([-28.4, 47.6], [-34.35, 49.3], 1.6),
+  painting: from([-32.6, 44.35], [-34.6, 44.06], 1.75),
+  'painting-near': from([-33.55, 44.2], [-34.6, 44.10], 1.80),
+  'painting-door': from([-28.4, 46.3], [-34.6, 44.2], 1.6),
+  boards: from([-32.6, 45.0], [-33.8, 43.15], 1.5),
+  crates: from([-28.9, 48.4], [-28.4, 50.75], 1.4),
+});
 mkdirSync(out, { recursive: true });
 const own = flag('at')?.split(',').map(Number);
 const shots = own ? { [flag('name', 'at')]: from([own[0], own[1]], [own[2], own[3]], own[4]) } : STANDS[id];

@@ -106,7 +106,7 @@ export const INTERIORS = [
       { id: 'desk', at: [-31.05, 43.44], half: [1.2, 0.3] },
       { id: 'counter', at: [-31.8, 50.42], half: [1.8, 0.4] },
       { id: 'keg', at: [-29.43, 50.3], half: [0.34, 0.45] },
-      { id: 'bench-north', at: [-34.35, 44.42], half: [0.25, 0.82] },
+      { id: 'bench-north', at: [-34.35, 44.06], half: [0.25, 0.82] },
       { id: 'bench-south', at: [-34.35, 49.52], half: [0.25, 0.82] },
       { id: 'jars', at: [-27.98, 43.5], half: [0.78, 0.35] },
       { id: 'crates', at: [-27.8, 50.42], half: [0.68, 0.33] },
@@ -194,6 +194,9 @@ export const INTERIORS = [
       { id: 'ladder', at: [-12.3, 87.13], half: [0.26, 0.3] },
       { id: 'chair', at: [-19.45, 87.45], r: 0.36 },
       { id: 'side-table', at: [-19.02, 87.83], r: 0.22 },
+      { id: 'homer', at: [-20.58, 86.58], r: 0.19, hides: [0.95, 1.93] },
+      { id: 'plato', at: [-11.42, 86.58], r: 0.19, hides: [0.95, 1.88] },
+      { id: 'muse', at: [-17.75, 89.21], half: [0.38, 0.06], hides: [1.10, 2.30] },
     ],
     things: [
       { id: 'library-drum', at: [-13.1, 83.5], half: [0.4, 0.4], y: [0.7, 1.75], reach: 5, off: 1.6, sign: { top: 1.95 }, verb: 'turn', work: { day: 'Turn the drum to another subject', night: 'Turn the drum to another subject' } },
@@ -216,15 +219,16 @@ export const INTERIORS = [
       { id: 'leaf-east', at: [17.65, 89.74], half: [0.56, 0.1] },
       { id: 'flame', at: [16, 91.75], r: 0.42 },
       { id: 'shelf', at: [16, 94.2], half: [2.45, 0.38] },
-      { id: 'stand-west', at: [12.82, 94.24], half: [0.24, 0.22] },
-      { id: 'stand-east', at: [19.18, 94.24], half: [0.24, 0.22] },
+      { id: 'stand-west', at: [13.28, 89.92], half: [0.24, 0.24] },
+      { id: 'stand-east', at: [18.72, 89.92], half: [0.24, 0.24] },
+      { id: 'goddess', at: [19.03, 94.31], half: [0.26, 0.26] },
       { id: 'cupboards-west', at: [12.56, 92.1], half: [0.24, 1.85] },
       { id: 'cupboard-east', at: [19.44, 90.75], half: [0.24, 0.5] },
       { id: 'desk', at: [19.22, 92.1], half: [0.46, 0.62] },
       { id: 'cupboard-blank', at: [19.44, 93.45], half: [0.24, 0.5] },
     ],
     things: [
-      { id: 'shrine-tree', at: [16, 94.3], half: [1.9, 0.3], y: [1.35, 4.6], reach: 6, sign: { top: 2.1, side: 2.1 }, verb: 'light', work: { day: 'Carry the lamp along the records', night: 'Carry the lamp along the records' }, post: 'not-found-beats-a-guess' },
+      { id: 'shrine-tree', at: [16, 94.3], half: [1.9, 0.3], y: [1.35, 4.6], reach: 6, sign: { top: 2.62, side: 2.1 }, verb: 'light', work: { day: 'Carry the lamp along the records', night: 'Carry the lamp along the records' }, post: 'not-found-beats-a-guess' },
       { id: 'shrine-threads', at: [16, 93.86], half: [0.95, 0.1], y: [0.35, 1.3], reach: 4.5, sign: { top: 1.35 }, verb: 'pull', work: { day: 'Pull a thread', night: 'Pull a thread' } },
       { id: 'shrine-lens', at: [19.2, 92.1], half: [0.45, 0.6], y: [0.7, 2.3], reach: 4.5, sign: { top: 2.35 }, verb: 'turn', work: { day: 'Turn the lens on the 1923 marriage act', night: 'Turn the lens on the 1923 marriage act' } },
       { id: 'shrine-blank', at: [19.44, 93.45], half: [0.3, 0.5], y: [0.3, 2.3], reach: 4.5, sign: { top: 2.4 }, verb: 'open', work: { day: 'Open the last cupboard', night: 'Open the last cupboard' }, post: 'not-found-beats-a-guess' },
@@ -252,6 +256,7 @@ export const INTERIORS = [
       { id: 'red-box', at: [-5.12, 107.62], half: [0.3, 0.36] },
       { id: 'play-table', at: [-11.82, 107.05], half: [0.5, 0.52] },
       { id: 'cradle', at: [-11.8, 114.05], half: [0.52, 0.42] },
+      { id: 'portrait', at: [-12.24, 107.96], half: [0.16, 0.16] },
     ],
     things: [
       { id: 'domus-wheel', at: [-12.15, 110.5], half: [0.25, 1.15], y: [0.85, 3.2], reach: 6, off: 2.6, sign: { top: 1.85, side: 2.1 }, verb: 'turn', work: { day: 'Turn the day to what comes next', night: 'Turn the day to what comes next' } },
@@ -360,7 +365,7 @@ export const INTERIORS = [
     id: 'odeon', name: 'The players\' house', project: 'emerald-exchange', near: NEAR, district: 'east', floor: 0.14,
     door: { front: 18.6, inner: 18.1, mid: 35.2, w: 1.6, h: 2.3, spring: 2.3, square: true, out: [0, 1], open: 7 },
     room: { x: [32.92, 37.08], z: [8.02, 18.08], top: 5.2 },
-    box: { x: [32.4, 37.25], z: [7.6, 18.6] },
+    box: { x: [32.45, 37.25], z: [7.6, 18.6] },                          // its low wall: a hair inside the line the store outside ends on, or that is asked through it
     windows: [],
     way: [[36, 25], [35.2, 21]],                                        // up the paved path, then to the middle of the door
     solids: [
@@ -369,18 +374,19 @@ export const INTERIORS = [
       { id: 'stage', at: [35.0, 8.36], half: [2.08, 0.34] },
       { id: 'couch', at: [34.66, 11.75], half: [0.98, 0.46] },
       { id: 'button', at: [36.03, 11.5], r: 0.22 },
-      { id: 'lantern', at: [36.46, 14.35], r: 0.4 },
-      { id: 'stool', at: [36.68, 15.0], r: 0.24 },
-      { id: 'masks', at: [33.07, 15.35], half: [0.17, 1.16] },
-      { id: 'cards', at: [33.0, 12.95], half: [0.1, 0.98] },
+      { id: 'lantern', at: [33.42, 14.1], r: 0.4 },
+      { id: 'stool', at: [33.22, 14.63], r: 0.24 },
+      { id: 'masks', at: [36.93, 15.35], half: [0.17, 1.16] },
+      { id: 'cards', at: [37.0, 12.95], half: [0.1, 0.98] },
       { id: 'pair', at: [33.3, 9.75], r: 0.27 },
       { id: 'five', at: [36.95, 9.85], half: [0.14, 0.72] },
       { id: 'bill', at: [36.8, 16.7], half: [0.24, 0.3] },
+      { id: 'poets', at: [33.11, 15.79], half: [0.17, 0.17] },
     ],
     things: [
       { id: 'odeon-button', at: [36.03, 11.5], half: [0.18, 0.18], y: [0.7, 1.15], reach: 5, off: 1.0, sign: { top: 1.42 }, verb: 'press', work: { day: 'One button to play a movie', night: 'One button to play a movie' } },
-      { id: 'odeon-masks', at: [33.05, 15.35], half: [0.16, 1.05], y: [1.0, 1.95], reach: 5, off: 1.5, sign: { top: 2.42 }, verb: 'change', work: { day: 'Who\'s watching?', night: 'Who\'s watching?' } },
-      { id: 'odeon-cards', at: [32.98, 12.95], half: [0.08, 0.9], y: [0.9, 2.2], reach: 5, off: 1.5, sign: { top: 2.82 }, verb: 'move', work: { day: 'Move the highlight', night: 'Move the highlight' } },
+      { id: 'odeon-masks', at: [36.95, 15.35], half: [0.16, 1.05], y: [1.0, 1.95], reach: 5, off: 1.5, sign: { top: 2.42 }, verb: 'change', work: { day: 'Who\'s watching?', night: 'Who\'s watching?' } },
+      { id: 'odeon-cards', at: [37.02, 12.95], half: [0.08, 0.9], y: [0.9, 2.2], reach: 5, off: 1.5, sign: { top: 2.82 }, verb: 'move', work: { day: 'Move the highlight', night: 'Move the highlight' } },
       { id: 'odeon-pair', at: [33.3, 9.75], half: [0.24, 0.24], y: [0.8, 1.6], reach: 4.5, off: 1.2, sign: { top: 1.8 }, verb: 'sign', work: { day: 'Hold the glass to the code', night: 'Hold the glass to the code' } },
       { id: 'odeon-five', at: [36.98, 9.85], half: [0.1, 0.66], y: [0.9, 2.0], reach: 4.5, off: 1.4, sign: { top: 1.75, side: 1.05 }, verb: 'pull', work: { day: 'Try it the old way', night: 'Try it the old way' } },
       { id: 'odeon-bill', at: [36.8, 16.7], half: [0.22, 0.28], y: [0.8, 1.35], reach: 4.5, off: 1.2, sign: { top: 1.78 }, verb: 'open', work: { day: 'Open the tour', night: 'Open the tour' }, post: 'built-for-the-remote' },
@@ -515,6 +521,17 @@ export const within = ({ room }, x, z, by = 0) => x > room.x[0] - by && x < room
 // How far a spot is from the middle of a door, on the ground.
 export const toDoor = ({ door }, x, z) => (door.out[0] ? Math.hypot(x - door.front, Math.max(0, Math.abs(z - door.mid) - door.w / 2)) : Math.hypot(z - door.front, Math.max(0, Math.abs(x - door.mid) - door.w / 2)));
 
+// Whether a solid that hides what is behind it (hides: from how high over the floor to how high) stands between two spots: who looks at a portrait is not
+// told of the scroll on the shelf behind it.
+function hidden({ at, r, half: [w, d] = [r, r], hides: [lo, hi] }, a, b) {
+  const steps = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.05);
+  for (let k = 1; k < steps; k += 1) {
+    const [x, y, z] = [0, 1, 2].map((i) => a[i] + ((b[i] - a[i]) * k) / steps);
+    if (Math.abs(x - at[0]) < w && Math.abs(z - at[1]) < d && y > lo && y < hi) return true;
+  }
+  return false;
+}
+
 // Whether a building's walls are between two spots, [x, y, z] each, y over the ground: one is in it and the other is not, and the line does not
 // pass its door (while that is open) or a window; or neither is, and the line goes through it.
 export function walled(it, open, a, b) {
@@ -530,7 +547,7 @@ export function walled(it, open, a, b) {
   }
   if (near >= far) return false;
   const [inA, inB] = [near === 0, far === 1];
-  if (inA && inB) return false;
+  if (inA && inB) return it.solids.some((s) => s.hides && hidden(s, a, b));
   if (!inA && !inB) return true;
   const i = door.out[0] ? 0 : 2;                                     // through the front, at the wall's middle
   const plane = (door.front + door.inner) / 2;

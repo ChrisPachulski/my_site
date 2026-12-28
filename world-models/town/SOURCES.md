@@ -1,0 +1,110 @@
+# What the town has from outside
+
+Every file in the town that somebody else photographed, scanned or painted: what it is and where it is used, the address of its own page, what that page says of its use, the day it was read, and what was done to it. Everything else in the town is drawn by code or modelled in this repository.
+
+Only what its own page calls CC0 or public domain is used. A new file gets its row here before it is committed. The raw files are not in the repository; `scripts/make-photos.py` and `interiors/scan.py` make what is, from a folder of them (`PHOTO_RAW`).
+
+## The domus
+
+All read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/wood/color.webp` | ambientCG Wood 060, a dark open-pored wood ("Technique: Photometric Stereo"). Furniture, beams, doors and ceiling, and after hours the floor's boards and the boarded foot of the walls | https://ambientcg.com/a/Wood060 | "All assets are released under the Creative Commons CC0 license, making them free to use without attribution - even in commercial circumstances." | The 1K JPG's colour at 640 px, whole, WebP. Its normal and roughness are not kept: the shader reads both off the colour, where a pore is dark |
+| `.../sets/marble/color.webp`, `relief.webp` | ambientCG Marble 026, a beige marble ("Technique: Photometric Stereo"). The hearth's slab, arch and brackets, the portrait's pillar, faintly the portrait | https://ambientcg.com/a/Marble026 | The same sentence | The 1K JPG's colour, normal (GL) and roughness at 768 px; normal and roughness put in one picture; WebP |
+| `.../sets/garland/color.webp` | Wall painting from the west wall of Room L of the villa of P. Fannius Synistor at Boscoreale, about 50 to 40 BC, fresco, 195.6 by 271.8 cm; Metropolitan Museum of Art 03.14.4 (Rogers Fund, 1903), photograph DP141474. On the south wall beside the hearth, 2.62 by 1.92 m | https://www.metmuseum.org/art/collection/search/247008, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247008 | `"isPublicDomain": true`; the service's own page, https://metmuseum.github.io/, says of that field "When 'true' indicates an artwork in the Public Domain", and that it gives "corresponding high resolution images (JPEG format) that are in the public domain" | Cut out of the museum's wooden frame, made 1856 px wide, WebP. The room's shader gives it a little more contrast and sets it in a ragged edge of mortar |
+| `.../sets/minatia-polla/relief.webp`, `world-models/town/interiors/scans/minatia-polla.npz` | "Portræt af ung pige, Minatia Polla": a plaster cast of a Roman portrait of a girl, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS1227. On the pillar by the wheel | https://commons.wikimedia.org/w/index.php?curid=146293273 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.455 m (the file has no unit), 1,999,994 triangles cut to 10,349, thickest on the face and wherever the hair is cut deep, each corner with the way the scan itself looks there, and the scan's own surface laid out round its axis as a picture. The file's address and SHA-256 are in `scans/minatia-polla.json` |
+
+The Met's own page for the painting answers a script with a bot check, so its row above quotes the museum's API. Read in a browser on the same day, that page says "Public Domain" and "Open Access data and public domain images are available for unrestricted commercial and noncommercial use without permission or fee."
+
+ambientCG's licence page (https://ambientcg.com/license) says for both sets: "All ambientCG assets are provided under the Creative Commons CC0 1.0 Universal License".
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| Wood060_1K-JPG.zip | d24016c47f4c385bb029cd52d616de97da1509cbc033c49b5670a549d194b136 |
+| Marble026_1K-JPG.zip | 3fe558b15c3fd0e7d08ee98e3a265419a01a40da3fe0af5625e2f321f0a5c056 |
+| DP141474.jpg | d0d6ded76ed249c19b9d60e1339fce9bede033d329e07bc8027bd8ce121b0e69 |
+| KAS1227, 3D model.stl | df4f1620810be68bb0d382c55da77e58c8f5036811a17155d38eb0ff746de2cc |
+
+## The shrine
+
+Both read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/hera-barberini/relief.webp`, `world-models/town/interiors/scans/hera-barberini.npz` | "Hoved fra statuen Hera Barberini", the head of the statue called the Hera Barberini: a plaster cast ("Gipsafstøbning") of a marble, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS622. On the stand at the tree's left, by the marriage act | https://commons.wikimedia.org/w/index.php?curid=146325414 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.58 m (the file has no unit and the page no size), 1,067,546 triangles cut to about 6,900, most of them on the face and hair, and the scan's own surface laid out round its axis as a picture. The turned foot under it is drawn anew after the scan's outline (`shrine.py` goddess()). The file's address and SHA-256 are in `scans/hera-barberini.json` |
+| `.../sets/shield-bearer/color.webp` | "Wall painting from Room H of the Villa of P. Fannius Synistor at Boscoreale", about 50 to 40 BC, fresco, 177.8 by 102.2 cm: a woman with a shield; Metropolitan Museum of Art 03.14.7 (Rogers Fund, 1903), photograph DP140602. In the back wall's panel at the tree's right, 1.584 by 0.924 m | https://www.metmuseum.org/art/collection/search/247011, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247011 | `"isPublicDomain": true`; what the service says of that field stands under the domus | Cut out of the grey ground, the museum's wooden mount, the strip of new plaster down its left side and the dark band along its foot: what is kept is about nine tenths of it each way, shown at its own size (0.583 as wide as tall; by the museum's measure the whole is 0.575). Made 1152 px wide, WebP. The room's shader makes it lighter by day and gives it a broken edge in new plaster |
+
+The scan's page also calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan of a head; its CC0 line is of the file itself. The museum's own website was not opened for the painting: it answers a script with a bot check.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| KAS622, 3D model.stl | e2722467ebed120950ef08e0953acfde74f728c4ed7109ad53fc932714c6dea5 |
+| DP140602.jpg | 0371677561137ec15eb3c92fbf6971b2bee11261fb3f6a20923e5e9472e00706 |
+
+## The players' house
+
+Both read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/kithara/color.webp` | Wall painting from Room H of the villa of P. Fannius Synistor at Boscoreale, a woman with a kithara and a girl behind her chair, about 50 to 40 BC, fresco, 186.7 by 186.7 cm; Metropolitan Museum of Art 03.14.5 (Rogers Fund, 1903), photograph DP105943. On the west wall behind the lantern, 1.49 by 1.54 m | https://www.metmuseum.org/art/collection/search/247009, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247009 | `"isPublicDomain": true`, which the service's own page explains as quoted under the domus | Cut out of the museum's mount, and with it the strip of new plaster on its left and the grey repairs on its right, so it is 0.97 as wide as high where the museum gives a square; made 1700 px wide, WebP. The room's shader gives it more contrast |
+| `.../sets/aristophanes-menander/relief.webp`, `world-models/town/interiors/scans/aristophanes-menander.npz` | "Portrætter af Aristophanes & Menander, græske komediedigtere": a plaster cast ("Gipsafstøbning") of a double herm, two heads back to back, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS341. On the pillar between the painting and the robes | https://commons.wikimedia.org/w/index.php?curid=146328853 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.46 m (the file has no unit and the page no size), 1,999,996 triangles cut to about 7,900, most of them where the hair, the eyes and the beard are cut deep, and the scan's own surface laid out round its axis as a picture. The file's address and SHA-256 are in `scans/aristophanes-menander.json` |
+
+The museum's page says whom the pair shows and not which is which. That the bearded one is Aristophanes and the shaven one Menander is how the two are usually told apart, and is ours to answer for.
+
+| Raw file | SHA-256 |
+|---|---|
+| DP105943.jpg | ba585ea324741da726fe76fcc1a9693ceb8c63e44ed8308a6b211ca4edd5f75e |
+| KAS341, 3D model.stl | a3936d20312625cb7dc93fd33a64fc9cad18c35c888b3733509d9058447d86be |
+
+## The library
+
+All read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/homer/relief.webp`, `world-models/town/interiors/scans/homer.npz` | "Portræt af Homer (8. årh. f.Kr.), græsk digter": a plaster cast ("Gipsafstøbning") of a portrait of Homer, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS210. On a bracket on the west column past the table | https://commons.wikimedia.org/w/index.php?curid=146328995 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.52 m foot and all (the file has no unit; its head comes out at life size), 900,008 triangles cut to 3,000, and the scan's own surface laid out round its axis as a picture. `interiors/library.py` turns its round foot again to the circles that fit the scan's best, and leaves out the hollow back, which looks at the column. The file's address and SHA-256 are in `scans/homer.json` |
+| `.../sets/plato/relief.webp`, `.../scans/plato.npz` | "Platon (427-347 f.Kr.), græsk filosof": a plaster cast ("Gipsafstøbning") of a portrait of Plato, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS2111. On a bracket on the east column past the table | https://commons.wikimedia.org/w/index.php?curid=146177578 | The same two sentences | The same: scaled to 0.40 m foot and all, 1,714,254 triangles cut to 2,600, its foot turned again too. `scans/plato.json` |
+| `.../sets/muse/color.webp` | "Fragment of a Yellow Fresco Panel with Muse" (also "Fresco with a Muse"), Roman, A.D. 1–79, fresco, 63.2 by 40 cm in its backing; J. Paul Getty Museum 70.AG.92, image 00762501. Framed, on the column to the right of the niche, 0.64 by 1.00 m | https://www.getty.edu/art/collection/object/103SQ3, and its record at https://data.getty.edu/museum/collection/object/2088ca45-7c0f-410a-a342-748d95c7fd5d | "Images provided here are believed to be in the public domain and are available under CC0 through Getty's Open Content Program"; the record says "No Copyright" and "Public Domain" | Fetched 3000 px wide from the museum's image service; the black ground and the backing's edge cut off, made 1024 px wide, WebP. The room's shader gives it a little more contrast, and after hours takes some of the lamps' orange out of it |
+
+What does not match up, or was chosen here:
+
+- Homer's page gives the cast as 330 mm high and 370 mm wide. The scan is twice as high as it is wide with the foot it stands on (130 by 70 units, and no unit named), so that size is not the scan's, and it was not used.
+- Both portraits are scans of plaster casts, not of marbles. The room shows them as marble. Neither page says which marble its cast was taken from.
+- The muse hangs 1.6 times as large as she is. The cut picture is 0.637 as wide as it is high, the museum's stated size 0.633.
+- The Getty's text says the fresco "may have come from Boscoreale" and that its muse "probably represents Melpomene". The plate in the room says no more than "A MUSE".
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| KAS210, 3D model.stl | de9b1ce2813673dde14befe5956089ca3bd3dfc389d90aac65b3699534fb03df |
+| KAS2111, 3D model.stl | 66a42931462bd83a80879587baf04c256dd2d40f3f52923c7848d62f3933448a |
+| 70.AG.92, `/full/3000,/0/default.jpg` of image e153ac95-4c0e-4427-aee5-8db884e186e5 | 6f3694fc2e6d5908390de943d448d2a1869f3f6caaa5039845bc3a037093c8a4 |
+
+## The tavern
+
+All read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/dice-players/color.webp` | "Dice players. Roman fresco from the Osteria della Via di Mercurio (VI 10,1.19, room b) in Pompeii": two men at a round table in a tavern's back room, the thing this room is for. On the back wall over the north bench, 1.46 by 1.15 m, larger than it is in Pompeii (the page gives no size) | https://commons.wikimedia.org/wiki/File:Pompeii_-_Osteria_della_Via_di_Mercurio_-_Dice_Players.jpg | "This is a faithful photographic reproduction of a two-dimensional, public domain work of art." Of the work itself: "This work is in the public domain in its country of origin and other countries and areas where the copyright term is the author's life plus 100 years or fewer." Of the photograph: "This photographic reproduction is therefore also considered to be in the public domain in the United States. In other jurisdictions, re-use of this content may be restricted" | Four pixels or so taken off each side, made 1184 px wide, WebP. The room's shader breaks its edge and sets it in mortar |
+| `.../sets/antinous-dionysus/relief.webp`, `world-models/town/interiors/scans/antinous-dionysus.npz` | "Buste fra statue af Antinoos som Dionysos, med efeukrans med druer" (bust from a statue of Antinous as Dionysus, with an ivy wreath with grapes): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS1513. The museum notes that parts of the hair and wreath are later than antiquity ("dele af hår og krans efterantikke"). On the bracket over the south bench | https://commons.wikimedia.org/w/index.php?curid=146285351 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.66 m (the file has no unit; well over life is this room's choice), 1,560,630 triangles cut to 7,479, thickest on the face, and the scan's own surface laid out round its axis as a picture, taken with the bowed head held upright. The file's address and SHA-256 are in `scans/antinous-dionysus.json` |
+
+The photograph of the dice players was not made by a museum that gives its pictures away. Its page names as its source "Filippo Coarelli (ed.): Pompeji. Hirmer, München 2002, p. 146", a printed book, scanned by the uploader; it is called public domain because a faithful photograph of a flat old painting has no copyright of its own in the United States, and the same page says other countries may see that otherwise. The scan of the bust has the museum's own CC0.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| Pompeii - Osteria della Via di Mercurio - Dice Players.jpg | d63aa311ce102a9696b0e848adc5147bd10d4e790b26a97d9c1830cc78948b8e |
+| KAS1513, 3D model.stl | d0babaca549e3682d41c0c1a9050ee61521004ed8665c41944679bf2a4d4871e |
+
+## Before taking another set
+
+Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.

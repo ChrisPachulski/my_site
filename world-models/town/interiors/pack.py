@@ -15,13 +15,16 @@ from PIL import Image, ImageFilter
 
 # GRAIN: metres a corner may move. TOP: the share of the light map's spots that is under white. FINE: the paints whose pattern lies one
 # way, or draws a picture, by name in paints.py; the rest take theirs from where they are.
+# A room may name meshes that are looked at from a hand's breadth (room.close): theirs are SMALL, and their light goes in steps of NEAR.
 # LIKE: two corners of one spot that look this much the same way are one. DIM: how coarse a corner's light is, of 255.
 GRAIN = 0.0018
+SMALL = 0.0008
 TOP = 99.7
 QUALITY = 64
 FINE = ['brick', 'plaster', 'flag', 'stone', 'oak', 'oakdark', 'boards', 'lacquer', 'card', 'back', 'walnut', 'walnutdark', 'deal', 'posthull', 'postroll', 'postweave']
 LIKE = 0.97
 DIM = 9
+NEAR = 3
 
 
 ############### numbers that pack small
@@ -145,7 +148,8 @@ def pack(folder: str, out: str, name: str) -> None:
         pos, nor, uv, light, mat = (raw[f'{k}:{n}'] for k in 'PNULM')
         lo, hi = pos.min(axis=0), pos.max(axis=0)
         size = float((hi - lo).max()) or 1.0
-        grid = max(1, int(np.ceil(size / GRAIN)))
+        close = n in meta.get('close', [])
+        grid = max(1, int(np.ceil(size / (SMALL if close else GRAIN))))
         q = np.round((pos - lo) / size * grid).astype(np.int64)
         mapped = mat[:, 2] == 1
         fine = np.isin(mat[:, 0], [meta['paints'].index(p) for p in FINE])[:, None]
@@ -165,7 +169,8 @@ def pack(folder: str, out: str, name: str) -> None:
         rank = np.zeros(len(first), dtype=np.int64)
         rank[order] = np.arange(len(order))
         row = k[first][order]
-        lamp = (shone(mean[order], top) / DIM).round() * DIM
+        dim = NEAR if close else DIM
+        lamp = (shone(mean[order], top) / dim).round() * dim
         sets = [(row[:, :3], 16), (row[:, 3:5], 8), (row[:, 5:7], 16), (row[:, 7:10], 8), (lamp, 8)]
         if len(order) > 65535:
             raise SystemExit(f'{name} {n}: {len(order)} corners are more than an index can number')

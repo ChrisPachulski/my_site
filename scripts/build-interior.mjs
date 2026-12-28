@@ -23,6 +23,9 @@ const FROM = path.join(ROOT, 'world-models', 'town', 'interiors');
 const OUT = path.join(ROOT, 'public', 'world', 'village', 'interiors');
 const WORK = process.env.ROOM_WORK || path.join(os.tmpdir(), 'interiors');
 const BUDGET = { wire: 350 * 1024, triangles: 60000, map: 300 * 1000 };      // one inside, one register
+// A room with a scanned portrait may be larger: a face takes its triangles and its bytes (interiors/scan.py).
+const MORE = { domus: 68000, library: 68000, odeon: 68000, shrine: 68000, tavern: 68000 };
+const WIDE = { domus: 360 * 1024, library: 375 * 1024, odeon: 375 * 1024, shrine: 375 * 1024, tavern: 375 * 1024 };
 const args = process.argv.slice(2);
 const [id, ...modes] = args.filter((a) => !a.startsWith('--'));
 const blender = process.env.BLENDER || (process.platform === 'darwin' ? '/Applications/Blender.app/Contents/MacOS/Blender' : 'blender');
@@ -57,7 +60,10 @@ for (const f of readdirSync(OUT).filter((n) => n.endsWith('.room')).sort()) {
   const raw = gunzipSync(packed);
   const head = JSON.parse(raw.subarray(8, 8 + raw.readUInt32LE(4)).toString('utf8'));
   const triangles = head.meshes.reduce((n, m) => n + m.indices, 0) / 3;
-  console.log(f + ': ' + (packed.length / 1024).toFixed(0) + ' kB of ' + BUDGET.wire / 1024 + ', ' + triangles + ' triangles of ' + BUDGET.triangles + ', light map ' + (head.map[0] / 1000).toFixed(0) + ' kB of ' + BUDGET.map / 1000);
-  if (packed.length > BUDGET.wire || triangles > BUDGET.triangles || head.map[0] > BUDGET.map) { failed += 1; console.log('FAILED: ' + f + ' is over its budget'); }
+  const room = f.replace(/-(day|night)\.room$/, '');
+  const most = MORE[room] ?? BUDGET.triangles;
+  const wire = WIDE[room] ?? BUDGET.wire;
+  console.log(f + ': ' + (packed.length / 1024).toFixed(0) + ' kB of ' + wire / 1024 + ', ' + triangles + ' triangles of ' + most + ', light map ' + (head.map[0] / 1000).toFixed(0) + ' kB of ' + BUDGET.map / 1000);
+  if (packed.length > wire || triangles > most || head.map[0] > BUDGET.map) { failed += 1; console.log('FAILED: ' + f + ' is over its budget'); }
 }
 if (failed) process.exit(1);
