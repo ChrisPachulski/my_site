@@ -83,6 +83,10 @@ SCANS = {
     'chrysippos': dict(file='smk/KAS602-chrysippos.stl', high=0.560, front=-90.0, triangles=8000, face=(0.68, 0.36, 0.33), locks=0.90, wide=1024, tall=1024,
                        page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Chrysippos_ca_280-207_fKr_,_gr%C3%A6sk_filosof,_,_KAS602,_Statens_Museum_for_Kunst,_3D_model.stl',
                        url='https://upload.wikimedia.org/wikipedia/commons/d/d8/Ubekendt%2C_Portr%C3%A6t_af_Chrysippos_ca_280-207_fKr_%2C_gr%C3%A6sk_filosof%2C_%2C_KAS602%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # A man whose name the museum does not give, for the hall where it is names that tell four doors apart. He looks a little to his right; the foot's own triangles are not used (bellhall.py nobody()).
+    'unnamed-man': dict(file='smk/KAS1100-portrait-of-a-man.stl', high=0.58, front=-98.0, triangles=8400, face=(0.69, 0.20, 0.19), locks=0.85, wide=1024, tall=1024,
+                        page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_mand,_,_KAS1100,_Statens_Museum_for_Kunst,_3D_model.stl',
+                        url='https://upload.wikimedia.org/wikipedia/commons/b/be/Ubekendt%2C_Portr%C3%A6t_af_mand%2C_%2C_KAS1100%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 

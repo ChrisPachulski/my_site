@@ -606,6 +606,19 @@ Object.assign(STANDS.tenement, {
   'painting-door': from([5.5, 110.5], [8.6, 112.3], 1.6),
   back: from([10.6, 110.0], [11.3, 108.2], 1.7),
 });
+// The stair hall's man without a name, between the porter's desk and the rack of names, and the piece of an old wall over the desk.
+Object.assign(STANDS.bellhall, {
+  portrait: from([-6.95, 127.55], [-7.74, 128.46], 1.50),
+  'portrait-face': from([-7.28, 127.93], [-7.74, 128.46], 1.55),
+  'portrait-side': from([-7.86, 127.45], [-7.74, 128.46], 1.50),
+  'portrait-door': from([-4.75, 126.5], [-7.74, 128.46], 1.5),
+  'portrait-name': from([-7.70, 127.40], [-7.74, 128.46], 1.0),
+  painting: from([-6.85, 126.95], [-6.82, 128.72], 1.85),
+  'painting-near': from([-6.85, 127.75], [-6.82, 128.72], 1.95),
+  'painting-door': from([-4.75, 126.5], [-6.82, 128.72], 1.8),
+  both: from([-6.45, 126.2], [-7.20, 128.72], 1.65),
+  keys: from([-5.95, 127.1], [-5.58, 128.72], 1.75),
+});
 mkdirSync(out, { recursive: true });
 const own = flag('at')?.split(',').map(Number);
 const shots = own ? { [flag('name', 'at')]: from([own[0], own[1]], [own[2], own[3]], own[4]) } : STANDS[id];

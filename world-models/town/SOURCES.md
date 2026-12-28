@@ -304,6 +304,29 @@ SHA-256 of the raw files, as they were downloaded:
 | DT11633.jpg | ef0fe300bf35aab230a49017c5ec3d7403de8a96ebfd2796a41dea3b4e777972 |
 | KAS602, 3D model.stl | e6c763879554394384d049564c9b82005c5e4ae1cfc56dc6cca17855d927696f |
 
+## The bell hall
+
+Both read on 28 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/woman-doorway/color.webp` | "Fresco Depicting a Woman (Maenad?) Holding a Dish; Peacock and Fruit Below", Roman, Italy, A.D. 1–79, fresco, 81.1 by 77.2 cm; J. Paul Getty Museum 83.AG.222.4.2. Somebody stands in an opening in a painted wall, in a hall that is four doors with somebody behind each. On the south wall over the porter's desk, 1.14 m high | https://www.getty.edu/art/collection/object/103Y08, and its record at https://data.getty.edu/museum/collection/object/58207c6b-385c-475b-afcc-e404da5ddde4 | "Images provided here are believed to be in the public domain and are available under CC0 through Getty's Open Content Program"; the record says "No Copyright" | Fetched whole from the museum's image service (3432 by 3880 px); cut to the piece's own height and width, made 1280 px wide, WebP. The line it broke along was traced from the photograph as 47 points (`bellhall.js EDGE`), so that the photographer's grey ground is not shown; the room's shader roughens that line, sets the piece in mortar and lights it for the hall's lamps |
+| `.../sets/unnamed-man/relief.webp`, `world-models/town/interiors/scans/unnamed-man.npz` | "Portræt af mand" (portrait of a man): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS1100. In the hall where names are what tells four doors apart, a man no name is given for. On the pillar between the porter's desk and the rack of names | https://commons.wikimedia.org/w/index.php?curid=146294603 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication"; its licence is entered as `{{Licensed-PD-Art\|PD-old-100-expired\|Cc-zero}}` | `interiors/scan.py`: turned by his face and not his shoulders, scaled to 0.58 m foot and all (the file has no unit and the page no size; a little over life is this room's choice), 1,690,306 triangles cut to 8,350, thickest on the face and where the hair is cut deep, and the scan's own surface laid out round its axis as a picture. The foot's own triangles are left out and a turned one drawn in its place. The file's address and SHA-256 are in `scans/unnamed-man.json` |
+
+What does not match up, or was chosen here:
+
+- The museum's text has the woman "standing within an arbor", with a "bright red border framing both the figure and the scene below". That the frame looks like a doorway with its lintel is this room's reading. The label in the room says no more than the museum's title does, without its "Maenad?".
+- The piece hangs 1.41 times as large as it is. Its outline in the photograph is 0.96 as wide as it is high; the museum's stated size gives 0.95.
+- The museum bought it in 1983 from Antike Kunst Palladion in Basel, and its record gives no earlier owner and no place where it was found. The record itself lists a paper on that: David W. J. Gill, "Context Matters: Roman Fresco Fragments at the J. Paul Getty Museum", Journal of Art Crime 32 (2024). The photograph is free to use; the piece's own history is open.
+- The portrait is a scan of a plaster cast, not of a marble, and the room shows it as marble. The page does not say which marble the cast was taken from, nor when or where that was carved. "No name is given" on the pillar means on that page.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| getty-83.AG.222.4.2-woman-in-doorway.jpg | 35f6d864047ec26774066aa1e2af1b808b02f454c0e36485ef7899bdf24c2de4 |
+| KAS1100, 3D model.stl | 6e8d730963d983938d3c4e3662f8ee8c81a8540e8fad8d439f39b48b482a77d7 |
+
 ## Before taking another set
 
 Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.
