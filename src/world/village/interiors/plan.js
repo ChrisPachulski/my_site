@@ -361,7 +361,7 @@ export const INTERIORS = [
     id: 'odeon', name: 'The players\' house', project: 'emerald-exchange', near: NEAR, district: 'east', floor: 0.14,
     door: { front: 18.6, inner: 18.1, mid: 35.2, w: 1.6, h: 2.3, spring: 2.3, square: true, out: [0, 1], open: 7 },
     room: { x: [32.92, 37.08], z: [8.02, 18.08], top: 5.2 },
-    box: { x: [32.4, 37.25], z: [7.6, 18.6] },
+    box: { x: [32.45, 37.25], z: [7.6, 18.6] },                          // its low wall: a hair inside the line the store outside ends on, or that is asked through it
     windows: [],
     way: [[36, 25], [35.2, 21]],                                        // up the paved path, then to the middle of the door
     solids: [
