@@ -169,7 +169,7 @@ The domus has them (`domus.js laid()`, `domus.py portrait()`); no other room's s
 - **Two grains across each other are neither.** Where a photographed wood or stone lies, the drawn one is taken off again (`PORTRAIT.laid` in `domus.js`) and only joints, wear and the paint's tone stay. `photo` in a room's own code lowers a set where it should not lie: a white cube in a floor, boards painted on a plastered wall.
 - **After hours a relief shows three times as much**, since every light rakes. The walls take a third of the day's.
 - **If a photograph does not come the room is as it was painted**, garden and all: `uPhotos` stays 0. So whatever a photograph replaces must still be drawn without it.
-- **A scan in 7,000 triangles** reads as carved because the way its surface looks is not in them: it is a picture (64 kB) taken from all round its axis. The picture's blue is how far from the axis it saw, or a shoulder wears the lock of hair before it.
+- **A scan in 7,000 triangles** reads as carved because the way its surface looks is not in them: it is a picture (54 kB) taken from all round its axis. The picture's blue is how far from the axis it saw, or a shoulder wears the lock of hair before it.
 - `room.close = ['bust']`: a mesh looked at from a hand's breadth keeps its places to 0.8 mm and its light in steps of 3 of 255. At a room's usual 1.8 mm and steps of 9 a face is blotched.
 - **Many "photographs" are not.** See the end of `../SOURCES.md` before downloading.
 - To make them again: `blender --background --python world-models/town/interiors/scan.py -- RAW`, then `python3 scripts/make-photos.py` with `PHOTO_RAW=RAW`; its lines go in `sets.js SETS`.

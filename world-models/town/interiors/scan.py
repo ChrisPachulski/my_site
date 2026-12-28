@@ -125,7 +125,7 @@ def make(name, raw):
     up, out, r = o['face']
     far = np.linalg.norm((P - [0, up * o['high'], out * o['high']]) * [1.0, 0.85, 0.9], axis=1) / (r * o['high'])
     back = np.clip((P[:, 2] + 0.02) / -0.05, 0, 1)
-    keep = np.clip(1.25 - 0.55 * far, 0.30, 1.0) * (1 - 0.50 * back)
+    keep = np.clip(1.25 - 0.55 * far, 0.42, 1.0) * (1 - 0.45 * back)
     keep = np.where(P[:, 1] < 0.21 * o['high'], 0.42, keep)            # its foot is turned: too few corners and it is no longer round
     group = ob.vertex_groups.new(name='face')
     for q in range(41):
@@ -134,7 +134,7 @@ def make(name, raw):
             group.add(some.tolist(), q / 40, 'REPLACE')
     m = ob.modifiers.new('fewer', 'DECIMATE')
     m.ratio = o['triangles'] / len(me.polygons)
-    m.vertex_group, m.vertex_group_factor, m.invert_vertex_group = 'face', 3.2, True
+    m.vertex_group, m.vertex_group_factor, m.invert_vertex_group = 'face', 2.6, True
     bpy.ops.object.modifier_apply(modifier=m.name)
     me = ob.data
     me.calc_loop_triangles()

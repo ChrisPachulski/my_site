@@ -3,16 +3,16 @@
 // where each comes from, and that it is free to use, is in world-models/town/SOURCES.md, and scripts/make-photos.py made the files.
 //
 //   photographed({ lay, pictures, laid, turned })   what LOOK.photos holds
-//     lay        [{ set, paints, metres, colour, relief, rough, mixed, rows }]   which paints (paints.js) wear which set: metres, how wide one picture of it lies;
+//     lay        [{ set, paints, metres, colour, relief, rough, mixed, rows, cells }]   which paints (paints.js) wear which set: metres, how wide one picture of it lies;
 //                colour, relief, rough: how strongly each shows. A set goes on as how far it strays from its own mean, so a paint keeps the colour it has and what is
 //                drawn on it. mixed: laid twice, turned, by a slow noise, so that a wide floor or wall does not repeat. rows: the width of boards, each cut from elsewhere in it. cells: the same for panels,
-//                as shader code for which panel a spot (s) is in
+//                each turned its own way too, as shader code for which panel a spot (s) is in
 //     pictures   { uPainting: { file, srgb } }   pictures of the room's own, by the name its own shader code (LOOK.pictures.kinds) reads them by
 //     photo      in the shader, how much of a set shows on a spot: 1, unless the room's own code has lowered it there (a white cube in a floor)
 //     laid, turned   shader code of the room's own: where colour and roughness are done, and where the way the surface looks (n) is
 //   .load({ THREE, renderer }, uniforms)   fetches them all, and turns uPhotos to 1 once they are there. One that does not come leaves the room as it is painted
 //
-// A set is laid by where a spot is on its piece (look.js s), so wood goes along its grain. What a visitor sees by day and after hours are two rooms: each fetches what it lays.
+// A set is laid by where a spot is on its piece (look.js s), so wood goes along its grain. Its relief fades as it gets too fine for the screen, or raked wood glitters. What a visitor sees by day and after hours are two rooms: each fetches what it lays.
 import { PAINTS } from './paints.js';
 
 const FROM = 'world/village/sets/';
@@ -41,9 +41,9 @@ export function photographed({ lay, pictures = {}, laid = '', turned = '' }) {
     const both = l.mixed
       ? 'vec2 at2 = vec2(-at_.y, at_.x) * 0.83 + 0.37; float mix_ = smoothstep(0.40, 0.60, noise(s * ' + f(1.7 / l.metres) + ' + 5.0)); vec2 gx2 = vec2(-gx.y, gx.x) * 0.83; vec2 gy2 = vec2(-gy.y, gy.x) * 0.83; phC = mix(textureGrad(' + c + ', at_, gx, gy).rgb, textureGrad(' + c + ', at2, gx2, gy2).rgb, mix_); vec3 rb = textureGrad(' + r + ', at2, gx2, gy2).rgb; rb.xy = vec2(rb.y, 1.0 - rb.x); phR = mix(textureGrad(' + r + ', at_, gx, gy).rgb, rb, mix_);'
       : 'phC = textureGrad(' + c + ', at_, gx, gy).rgb; phR = textureGrad(' + r + ', at_, gx, gy).rgb;';
-    return '{ vec2 at_ = s / ' + f(l.metres) + ';' + (l.cells ? ' vec2 cell_ = ' + l.cells + '; at_ += vec2(hash(cell_ + 11.0), hash(cell_ + 17.0));' : l.rows ? ' at_ += vec2(hash(vec2(floor(s.y / ' + f(l.rows) + '), 11.0)), hash(vec2(floor(s.y / ' + f(l.rows) + '), 17.0)));' : ' at_ += mapped ? 0.0 : seed * 7.0;')
-      + ' vec2 gx = sx / ' + f(l.metres) + '; vec2 gy = sy / ' + f(l.metres) + '; ' + both
-      + ' phC = pow(max(phC, 0.001) / vec3(' + mean.map(f).join(', ') + '), vec3(' + f(l.colour ?? 1) + ')); phRough = pow(max(phR.z, 0.01) / ' + f(rough) + ', ' + f(l.rough ?? 1) + '); phLean = (phR.xy * 2.0 - 1.0) * ' + f(l.relief ?? 1) + '; }';
+    return '{ vec2 at_ = s / ' + f(l.metres) + ';' + (l.cells ? ' vec2 cell_ = ' + l.cells + '; float tw_ = 6.2832 * hash(cell_ + 23.0); mat2 tw2_ = mat2(cos(tw_), sin(tw_), -sin(tw_), cos(tw_)); at_ = tw2_ * at_ + vec2(hash(cell_ + 11.0), hash(cell_ + 17.0));' : l.rows ? ' at_ += vec2(hash(vec2(floor(s.y / ' + f(l.rows) + '), 11.0)), hash(vec2(floor(s.y / ' + f(l.rows) + '), 17.0)));' : ' at_ += mapped ? 0.0 : seed * 7.0;')
+      + ' vec2 gx = sx / ' + f(l.metres) + '; vec2 gy = sy / ' + f(l.metres) + '; ' + (l.cells ? 'gx = tw2_ * gx; gy = tw2_ * gy; ' : '') + both
+      + ' phC = pow(max(phC, 0.001) / vec3(' + mean.map(f).join(', ') + '), vec3(' + f(l.colour ?? 1) + ')); phRough = pow(max(phR.z, 0.01) / ' + f(rough) + ', ' + f(l.rough ?? 1) + '); phLean = (phR.xy * 2.0 - 1.0) * ' + f(l.relief ?? 1) + ' * (1.0 - smoothstep(0.0015, 0.0070, px));' + (l.cells ? ' phLean = phLean * tw2_;' : '') + ' }';
   };
   // Where a spot's place on its piece jumps (a corner, a board's end) its slope on the screen is not the piece's: held to what the piece itself does there.
   const colours = '\n  int rule = int(vKind.w + 0.5); vec3 phC = vec3(1.0); vec3 phR = vec3(0.5); float phRough = 1.0; vec2 phLean = vec2(0.0); vec2 sx = dFdx(s); vec2 sy = dFdy(s);'
@@ -67,7 +67,7 @@ export function photographed({ lay, pictures = {}, laid = '', turned = '' }) {
     const all = await Promise.allSettled(Object.entries(files).map(come));
     const lost = all.find((a) => a.status === 'rejected');
     if (lost) { console.warn('world: a photograph did not come, and the room stands as it is painted', lost.reason); return; }
-    for (const { value } of all) {                                     // one a frame: each is some milliseconds of the card's
+    for (const { value } of all) {                                     // one at a time, with room for a frame between: each is some milliseconds of the card's
       renderer.initTexture?.(value);
       await new Promise((r) => { setTimeout(r, 0); });
     }

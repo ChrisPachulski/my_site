@@ -26,7 +26,7 @@ const KINDS = `
       if (NIGHTLY) {                                                    // after hours a boarded foot
         photo = 0.0;
         float b = floor(u / 0.165); float c = abs(fract(u / 0.165) - 0.5) * 0.165; float gr = noise(vec2(u * 60.0, y * 1.6) + hash(vec2(b, 2.0)) * 19.0);
-        t = FOOT0 * (0.62 + 0.55 * hash(vec2(b, 5.0))) * (0.72 + 0.50 * gr); float j = smoothstep(0.0825, 0.0785 - px, c); t *= mix(0.16, 1.0, j); h = 0.006 * j; coat = 0.35; rough = 0.45;
+        t = FOOT0 * (0.62 + 0.55 * hash(vec2(b, 5.0))) * (0.72 + 0.50 * gr); if (uPhotos > 0.5) t = FOOT0 * (0.70 + 0.55 * hash(vec2(b, 5.0))) * pow(max(texture2D(uColour_wood, vec2(y, u) / 0.62 + vec2(hash(vec2(b, 21.0)), hash(vec2(b, 27.0)))).rgb, 0.001) / vec3(0.1409, 0.0612, 0.0318), vec3(0.75)); float j = smoothstep(0.0825, 0.0785 - px, c); t *= mix(0.16, 1.0, j); h = 0.006 * j; coat = 0.35; rough = 0.45;
       } else {
         float pitch = 1.18; float c = (fract(u / pitch) - 0.5) * pitch; float to_ = pitch * 0.5 - abs(c); float li = min(abs(to_ - 0.085 + hand_), min(abs(y - 0.24), abs(y - 0.83)));
         t = FOOT0 * (0.74 + 0.46 * fbm(s * vec2(2.4, 5.0))); if (to_ < 0.075) t = FOOT1 * (0.8 + 0.4 * grime);
@@ -66,7 +66,7 @@ const KINDS = `
           t *= 1.0 - 0.30 * has * smoothstep(r + 0.014, r - 0.004, length(c + vec2(-0.006, 0.010))); fc *= 0.58 + 0.75 * smoothstep(r, -r, c.x * 0.7 - c.y); t = mix(t, fc, has * smoothstep(r + px, r - 0.003, d)); t = mix(t, vec3(1.0, 0.95, 0.85), has * smoothstep(0.005 + px, 0.002, length(c - vec2(-0.3, 0.35) * r)) * 0.8); give += FRUIT0 * GLOWING * has * (smoothstep(r + px, r - 0.004, d) * 0.9 + 0.22 * exp(-d * d * 1500.0));
           vec2 g2 = vec2(u, y) / 0.092 + f * 1.7; vec2 i2 = floor(g2); vec2 c2 = fract(g2) - 0.5 + 0.4 * (vec2(hash(i2 + 5.0), hash(i2 + 6.0)) - 0.5); float a2 = atan(c2.y, c2.x); float d2 = length(c2); float fl = step(0.84, hash(i2 + 7.0 + f)) * step(y, 1.46 - 0.05 * f); t = mix(t, FLOWER * (0.8 + 0.4 * hash(i2)), fl * smoothstep(0.03, -0.01, d2 - 0.19 - 0.07 * cos(a2 * 5.0))); t = mix(t, FRUIT1, fl * smoothstep(0.075, 0.055, d2)); }
       }
-      { vec2 g = vec2(u / 1.37, (y - 1.35) / 0.62); vec2 id = floor(g); vec2 c = (fract(g) - 0.5) * vec2(1.37, 0.62) - 0.30 * (vec2(hash(id + 1.5), 0.4 * hash(id + 2.5)) - vec2(0.5, 0.2)); float has = step(0.46, hash(id + 6.5)) * step(1.35, y) * step(y, 3.2); float sg = hash(id + 3.5) > 0.5 ? 1.0 : -1.0; c.x *= sg;      // birds
+      { vec2 g = vec2(u / 1.37, (y - 1.35) / 0.62); vec2 id = floor(g); vec2 c = (fract(g) - 0.5) * vec2(1.37, 0.62) - 0.30 * (vec2(hash(id + 1.5), 0.4 * hash(id + 2.5)) - vec2(0.5, 0.2)); float has = step(0.46, hash(id + 6.5)) * step(1.35, y) * step(y, 3.2) * (uPhotos > 0.5 && p.z > HI.z - 0.05 && p.x > -8.10 ? 0.0 : 1.0); float sg = hash(id + 3.5) > 0.5 ? 1.0 : -1.0; c.x *= sg;      // birds
         float b = length(c * vec2(1.0, 1.75) + vec2(0.0, 0.25 * c.x)) - 0.052; b = min(b, length(c - vec2(0.045, 0.030)) - 0.022); float tail = max(abs(c.y + 0.012 + 0.34 * (c.x + 0.05)) - 0.010, max(c.x + 0.03, -c.x - 0.125)); b = min(b, tail); float beak = max(abs(c.y - 0.029) - 0.35 * (0.086 - c.x), 0.062 - c.x); vec3 bc = hash(id + 9.5) > 0.5 ? BIRD0 : BIRD1;
         t = mix(t, bc * (0.75 + 0.55 * smoothstep(-0.03, 0.03, c.y)), has * smoothstep(px, -0.002, b)); t = mix(t, bc * 0.35, has * smoothstep(0.002 + px, 0.0, abs(length((c + vec2(0.012, 0.004)) * vec2(1.0, 2.1)) - 0.034)) * step(c.x, 0.012)); t = mix(t, FRUIT0, has * smoothstep(px, -0.001, beak)); t = mix(t, vec3(0.02), has * smoothstep(0.0040 + px, 0.0025, length(c - vec2(0.050, 0.034)))); }
       if (y < 1.30) {                                                   // the fence, of split canes, and its shadow on the leaves
@@ -145,14 +145,20 @@ const KINDS = `
 const BUST = { high: 0.455, gaze: (74 * Math.PI) / 180 };              // domus.py GAZE, scan.py SCANS
 const PORTRAIT = {
   laid: `  if (rule > 0 && (kind == ${KIND.wood} || kind == ${KIND.joinery})) {      // the photographed grain in place of the drawn one: two of them across each other are neither
-    vec3 own_ = vPaint.rgb * (0.86 + 0.30 * seed) * (0.84 + 0.32 * grime) * phC; own_ = mix(own_, own_ * 1.6 + 0.015, edge * 0.5); col = mix(col, own_, 0.88 * photo); h *= 1.0 - 0.88 * photo;
+    vec3 own_ = vPaint.rgb * (0.86 + 0.30 * seed) * (0.84 + 0.32 * grime) * phC; own_ = mix(own_, own_ * 1.4 + 0.010, edge * 0.5); col = mix(col, own_, 0.92 * photo); h *= 1.0 - 0.92 * photo;
+  } else if (rule > 0 && kind == ${KIND.boards}) {                     // the ceiling: which board, and the gap beside it, as look.js has them
+    float bd_ = floor(s.y / 0.21); float bc_ = fract(s.y / 0.21); float gap_ = smoothstep(0.0, 0.05, min(bc_, 1.0 - bc_)); vec3 own_ = vPaint.rgb * (0.70 + 0.55 * hash(vec2(bd_, floor(s.x / 2.7 + hash(vec2(bd_, 1.0)))))) * (0.80 + 0.32 * grime) * phC * mix(0.12, 1.0, gap_);
+    col = mix(col, own_, 0.95 * photo); h = mix(h, 0.008 * gap_, photo);
   } else if (rule > 0 && kind == ${KIND.stone}) {                      // and the marble's own, rubbed smooth
-    vec3 own_ = vPaint.rgb * 1.14 * (0.93 + 0.16 * grime) * phC; own_ = mix(own_, own_ * 1.2, edge * 0.6); col = mix(col, own_, 0.92 * photo); h *= 1.0 - 0.92 * photo; rough = mix(rough, 0.38, 0.75 * photo); coat = max(coat, 0.35 * photo);
+    vec3 own_ = vPaint.rgb * vec3(1.24, 1.27, 1.36) * (0.95 + 0.12 * grime) * phC; own_ = mix(own_, own_ * 1.15, edge * 0.6); col = mix(col, own_, 0.95 * photo); h *= 1.0 - 0.95 * photo; rough = mix(rough, 0.30, 0.85 * photo); coat = max(coat, 0.55 * photo);
+  } else if (rule > 0 && kind == ${KIND.plain}) {                      // the hood, limewashed: cream, and smoked over its mouth
+    col *= mix(vec3(1.0), vec3(1.12, 1.04, 0.90) * mix(0.70, 1.0, smoothstep(2.02, 2.55, p.y + 0.15 * (grime - 0.4))), photo);
   } else if (!NIGHTLY && kind == ${KIND.domusFloor}) {                 // of the pounded floor the lime is red; the chips in it keep the colour of their stone
-    float chip_ = dot(phC, vec3(0.3333)); col = mix(col, phC * vec3(0.3544, 0.2727, 0.1807) * vec3(1.05, 1.08, 1.16) * (0.80 + 0.36 * grime), photo * 0.72 * smoothstep(1.13, 1.36, chip_));
+    float chip_ = dot(phC, vec3(0.3333)); col = mix(col, phC * vec3(0.3544, 0.2727, 0.1807) * vec3(0.80, 0.80, 0.82) * (0.80 + 0.36 * grime), photo * 0.70 * smoothstep(1.06, 1.40, chip_));
   }
   if (kind == ${KIND.domusGarden} && photo > 0.0 && vP.y - uGround > 0.99) {                 // where the plaster stands up its paint has been rubbed off it, and lies thick where it does not
-    float up_ = phC.g; bool kept2_ = p.z > HI.z - 0.05 && p.x > -7.655; float off_ = kept2_ ? 0.0 : 0.42 * photo * smoothstep(1.03, 1.42, up_) * (0.35 + 0.65 * smoothstep(0.05, 0.40, dot(col, vec3(0.33)))); col = mix(col, RUBBED * (0.55 + 0.35 * up_), off_); rough = mix(rough, 0.92, off_);
+    float up_ = phC.g; bool kept2_ = p.z > HI.z - 0.05 && p.x > -7.655; if (kept2_) L3.z *= 0.58;      // what comes in by the window beside it lies on it slantwise, and bleached a third of it
+     float off_ = kept2_ ? 0.0 : 0.42 * photo * smoothstep(1.03, 1.42, up_) * (0.35 + 0.65 * smoothstep(0.05, 0.40, dot(col, vec3(0.33)))); col = mix(col, RUBBED * (0.55 + 0.35 * up_), off_); rough = mix(rough, 0.92, off_);
   }
   bool bust_ = kind == ${KIND.carved} && vPaint.a > 0.45; vec3 cast_ = n0; float true_ = 0.0;
   if (bust_) {
@@ -162,21 +168,22 @@ const PORTRAIT = {
     cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); true_ = smoothstep(0.42, 0.78, dot(cast_, n0)) * uPhotos;
     true_ *= 1.0 - smoothstep(0.004, 0.009, abs(m_.z * 0.16 - sqrt(r2_)));      // what stands behind a lock of hair does not wear the lock
     vec3 stone_ = pow(textureGrad(uColour_marble, vO.zy * 1.9 + 0.3, ox.zy * 1.9, oy.zy * 1.9).rgb / vec3(0.5501, 0.4182, 0.2505), vec3(0.55)); col *= mix(vec3(1.0), stone_, 0.8 * uPhotos);      // the marble of the pillar, faintly
-    col *= mix(vec3(1.0), mix(vec3(0.40, 0.35, 0.31), vec3(1.10), smoothstep(0.10, 0.62, tone_)), 0.85 * uPhotos); rough = mix(rough, 0.33, 0.8 * uPhotos); if (NIGHTLY) col *= vec3(0.92, 1.03, 1.0);
+    col *= mix(vec3(1.0), mix(vec3(0.40, 0.35, 0.31), vec3(1.10), smoothstep(0.10, 0.62, tone_)), 0.85 * uPhotos); rough = mix(rough, NIGHTLY ? 0.56 : 0.36, 0.9 * uPhotos); if (NIGHTLY) { col *= mix(vec3(1.0), vec3(1.42, 1.48, 1.02), uPhotos); coat = mix(coat, 0.08, uPhotos); }
   }
 `,
   turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
 };
 // Which photographs lie on what (sets.js), by day and after hours: wide boards go down over the pounded floor at night, so that one's stone is not asked for then.
-const WOODS = ['oak', 'oakdark', 'walnut', 'walnutdark', 'deal', 'lacquer', 'boards'];
+const WOODS = ['oak', 'oakdark', 'walnut', 'walnutdark', 'deal', 'lacquer'];
 const laid = (day) => photographed({
   lay: [
-    day ? { set: 'terrazzo', paints: ['domus-floor'], metres: 0.80, colour: 1, relief: 0.6, rough: 0.6, cells: 'floor(vec2(s.x - TUB.x + s.y - TUB.y, s.x - TUB.x - s.y + TUB.y) / 0.50912 + 0.5)' } : { set: 'wood', paints: ['domus-floor'], metres: 0.80, colour: 0.75, relief: 0.8, rough: 0.7, rows: 0.235 },
+    day ? { set: 'terrazzo', paints: ['domus-floor'], metres: 0.80, colour: 1, relief: 0.4, rough: 0.5, cells: 'floor(vec2(s.x - TUB.x + s.y - TUB.y, s.x - TUB.x - s.y + TUB.y) / 0.50912 + 0.5)' } : { set: 'wood', paints: ['domus-floor'], metres: 0.80, colour: 0.75, relief: 0.6, rough: 0.5, rows: 0.235 },
     { set: 'plaster', paints: ['domus-garden', 'plaster'], metres: 1.50, colour: day ? 0.65 : 0.8, relief: day ? 1.0 : 0.35, rough: 0.6, mixed: true },
-    { set: 'plaster', paints: ['limewash'], metres: 1.10, colour: 1.0, relief: 1.2, rough: 0.6 },
+    { set: 'plaster', paints: ['limewash'], metres: 1.30, colour: 0.5, relief: 1.2, rough: 0.6 },
     { set: 'plaster', paints: ['brick', 'clay'], metres: 0.50, colour: 0.9, relief: 1.1, rough: 0.6 },
-    { set: 'marble', paints: ['stone'], metres: 0.80, colour: 1.2, relief: 0.5, rough: 0.5 },
-    { set: 'wood', paints: WOODS, metres: 0.60, colour: 0.8, relief: 0.8, rough: 0.7 },
+    { set: 'marble', paints: ['stone'], metres: 1.25, colour: 1.0, relief: 0.35, rough: 0.5 },
+    { set: 'wood', paints: WOODS, metres: 0.60, colour: 0.8, relief: 0.45, rough: 0.35 },
+    { set: 'wood', paints: ['boards'], metres: 0.75, colour: 0.8, relief: 0.4, rough: 0.35, rows: 0.21 },
   ],
   pictures: { uPainting: { file: 'garland/color.webp', srgb: true }, uBust: { file: 'minatia-polla/relief.webp', round: true } },
   ...PORTRAIT,
