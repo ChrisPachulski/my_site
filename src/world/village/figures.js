@@ -20,6 +20,7 @@ const NOTICE = 6;                                                     // and fro
 const RAD = Math.PI / 180;
 const STEPS = [0.012, 0.03, 0.07];                                    // metres its corners are brought together by, further off
 const FEET = 16;                                                       // how far off the soft shade under a pigeon is still told
+const CROWD = { steps: [0.012, 0.02, 0.035, 0.06], from: [5, 8, 12, 24] };                // those nobody asks (thinned()): there are many of them in one view
 const FROM = [11, 26, 60];                                             // and from how far
 const WALKERS = new WeakMap();                                        // a village's: where each who walks is
 const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
@@ -208,7 +209,8 @@ function dress(material, { rig, mode }, face, head) {
   irradiance += mix(vec3(0.62, 0.40, 1.15), vec3(0.16, 1.05, 1.02), smoothstep(-0.35, 0.65, -vlN.z)) * (1.9 * fgEdge * smoothstep(-0.8, 0.4, vlN.y));`);
     f = need(f, 'reflectedLight.directDiffuse += vlLamps(vlN) * diffuseColor.rgb * RECIPROCAL_PI;', `reflectedLight.directDiffuse += vlLamps(vlN) * diffuseColor.rgb * RECIPROCAL_PI;
   #ifndef VL_DAY
-  reflectedLight.directDiffuse += vlLamps(normalize(vlN - 0.9 * normalize(cameraPosition - vVlPos))) * mix(diffuseColor.rgb, vec3(0.5), 0.35) * (1.5 * RECIPROCAL_PI * pow(1.0 - abs(dot(vlN, normalize(cameraPosition - vVlPos))), 2.0));
+  { vec3 fgOff = normalize(cameraPosition - vVlPos); float fgRim = 1.0 - abs(dot(vlN, fgOff));
+    if (fgRim > 0.3) reflectedLight.directDiffuse += vlLamps(normalize(vlN - 0.9 * fgOff)) * mix(diffuseColor.rgb, vec3(0.5), 0.35) * (3.06 * RECIPROCAL_PI * (fgRim - 0.3) * (fgRim - 0.3)); }
   #endif`);
     f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `float fgKind = floor(vVl.z + 0.5);
 #ifndef VL_DAY
@@ -252,6 +254,59 @@ vec3 vlPaint = diffuseColor.rgb;`);
     shader.fragmentShader = f;
   };
   return material;
+}
+
+// levelsOf() for those there are many of, who are seen from further off: a corner is joined to every other of its cell, part and finish that is much of its colour and
+// looks the same way, front or back, where levelsOf() keeps nine ways and finer dyes apart; a face that is there already is left out. That leaves a third of a
+// figure at twelve metres and a sixth at twenty-four. What is thinner than a cell and longer (a staff, a strap) stays as it was.
+function thinned({ THREE }, geometry, steps) {
+  const { position: P, normal: N, color: C, vlAux: A, vlPart: B } = geometry.attributes;
+  const whole = geometry.index.array;
+  const kinds = new Map();
+  const own = Uint16Array.from({ length: P.count }, (_, i) => {
+    const [r, g, b] = [C.getX(i), C.getY(i), C.getZ(i)];
+    const all = r + g + b + 1e-4;
+    const key = [B.getX(i), A.getZ(i), N.getZ(i) > 0, Math.round((r / all) * 5), Math.round((g / all) * 5), Math.round(Math.sqrt(all / 3) * 2)].join();
+    if (!kinds.has(key)) kinds.set(key, kinds.size);
+    return kinds.get(key);
+  });
+  const to = new Uint32Array(P.count);
+  const cell = (v, step) => Math.floor(v / step) + 512;
+  const lists = [whole];
+  for (const step of steps) {
+    const first = new Map();
+    for (let i = 0; i < P.count; i += 1) {
+      const by = A.getY(i) > 60 ? Math.min(step, 0.02) : step;         // a light keeps its shape
+      const key = ((cell(P.getX(i), by) * 1024 + cell(P.getY(i), by)) * 1024 + cell(P.getZ(i), by)) * 4096 + own[i];
+      const at = first.get(key);
+      if (at === undefined) first.set(key, i);
+      to[i] = at ?? i;
+    }
+    const got = [];
+    const there = new Set();
+    for (let t = 0; t < whole.length; t += 3) {
+      const [p, q, r] = [whole[t], whole[t + 1], whole[t + 2]];
+      let [a, b, c] = [to[p], to[q], to[r]];
+      if (a === b || b === c || c === a) {
+        const [ux, uy, uz] = [P.getX(q) - P.getX(p), P.getY(q) - P.getY(p), P.getZ(q) - P.getZ(p)];
+        const [vx, vy, vz] = [P.getX(r) - P.getX(p), P.getY(r) - P.getY(p), P.getZ(r) - P.getZ(p)];
+        if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > 2 * step * step) got.push(p, q, r);
+        continue;
+      }
+      while (a > b || a > c) [a, b, c] = [b, c, a];
+      const key = (a * 65536 + b) * 65536 + c;
+      if (there.has(key)) continue;
+      there.add(key);
+      got.push(a, b, c);
+    }
+    lists.push(got);
+  }
+  const index = new whole.constructor(lists.reduce((n, l) => n + l.length, 0));
+  let at = 0;
+  const all = lists.map((l) => { index.set(l, at); at += l.length; return [at - l.length, l.length]; });
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  geometry.setDrawRange(...all[0]);
+  return all;
 }
 
 // A figure's vertices are stored as steps from one to the next (export_site.py, STEPS): turned back, once, in place.
@@ -460,7 +515,8 @@ export function makeFigure(ctx, actor, uniforms, source) {
   const beastly = who.kind in BEAST;
   const box = { h: top, r: beastly ? 0.24 : actor.pose === 'sit' ? 0.31 : 0.27 };
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, top * 0.5, 0), top * 0.5 + 0.9);
-  const levels = levelsOf(ctx, geometry, STEPS);
+  const from = actor.verb ? FROM : CROWD.from;
+  const levels = actor.verb ? levelsOf(ctx, geometry, STEPS) : thinned(ctx, geometry, CROWD.steps);
   const around_ = new THREE.Box3();
   const span = new THREE.Vector3(1.2, top, 1.2);
   const mid = new THREE.Vector3();
@@ -675,7 +731,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
     shaded(0.62);
     if (eye) {
       mesh.visible = near < 90;
-      geometry.setDrawRange(...levels[FROM.filter((d) => near * 2.2 > d).length]);
+      geometry.setDrawRange(...levels[from.filter((d) => near > d).length]);
     }
   }
 
@@ -694,8 +750,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
     mesh.visible = !hidden && !this.away;
     hidden_ = !mesh.visible;
     const near = mesh.position.distanceTo(eye);
-    const far = near * (actor.verb ? 1 : 2.2);      // those nobody asks give up their corners sooner: there are many of them in one view
-    geometry.setDrawRange(...levels[FROM.filter((d) => far > d).length]);
+    geometry.setDrawRange(...levels[from.filter((d) => near > d).length]);
   }
   // It as it stands now, in the town's axes, for a bundle to draw from far off (bundle.js KIND.away): [{ geometry, paint, dyed }], one for each strength
   // its parts shine at.
@@ -739,8 +794,8 @@ const COATS = [
   ['#2a2b31', '#6d727c', '#a9aeb6', '#d3d4d4', '#5d8573', '#7d6486', '#f0eee8'],      // a pale one
   ['#2b1a14', '#6b4334', '#9c7360', '#c9b09e', '#6d5a48', '#74485a', '#efe6da'],      // a red one
 ];
-const FLOCK_STEPS = [0.006, 0.014, 0.030];
-const FLOCK_FROM = [5, 11, 24];
+const FLOCK_STEPS = [0.006, 0.012, 0.022];
+const FLOCK_FROM = [3.5, 7, 13];
 const SCARE = 2;
 const FLOCK_AT = 1.9;                                                 // how far from a roost's middle they walk
 const alarm = { at: null, t: -1e3, to: 0 };                           // the last to go up, for the rest of them, whichever mesh they are in
@@ -771,7 +826,7 @@ function flock(ctx, actor, uniforms, source) {
   const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, null, -1));
   mesh.name = 'actor-' + actor.id;
   mesh.position.set(actor.at[0], height(...actor.at), actor.at[1]);
-  const levels = levelsOf(ctx, geometry, FLOCK_STEPS);
+  const levels = thinned(ctx, geometry, FLOCK_STEPS);
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3);
   const at = Object.fromEntries(bones.map(([name, , head], i) => [name, { i, head }]));
   const shades = underfoot(ctx, each);
