@@ -395,6 +395,24 @@ def cart_wheel():
     return join(*out)
 
 
+def tuft():
+    """A weed out of a joint of the wall, 1 m across: seven stalks that arch out along +y and hang, their leaves in pairs, seen from both sides."""
+    r = tkit.rng('wall-tuft')
+    V, L = [], []
+    for f in range(7):
+        a, lean, long = TAU * (f + 0.7 * r.random()) / 7, 0.45 + 0.4 * r.random(), 0.45 + 0.25 * r.random()
+        c, s = math.cos(a), math.sin(a)
+        rib = [(long * lean * t ** 1.3, long * (0.9 * t - 0.40 * lean * t ** 2.4)) for t in np.linspace(0, 1, 5)]
+        for k in range(4):
+            (o, y), (o2, y2) = rib[k], rib[k + 1]
+            w = long * (0.22, 0.27, 0.21, 0.12)[k]
+            for q in (-1, 1):
+                at = len(V)
+                V += [(p * s + side * c, high, p * c - side * s) for p, high, side in ((o, y, 0.0), (o2, y2, 0.0), ((o + o2) / 2 + 0.3 * w, (y + y2) / 2 - 0.15 * w, q * w))]
+                L += [at, at + 1, at + 2, at, at + 2, at + 1]
+    return tkit.Geo(np.array(V, dtype=np.float64), np.array(L, dtype=np.int64), np.full(len(L) // 3, 3, dtype=np.int64))
+
+
 def dress():
     """What the wall's town side has that its bays have not in common."""
     m = tkit.Model('wall-dress')
@@ -423,6 +441,14 @@ def dress():
                 s = 0.12 + 0.30 * r.random() ** 2
                 at.append(wall_at(run, u + 0.5 * r.gauss(0, 1)) @ shift(0, -0.03, 0.14 + 0.30 * r.random()) @ rot('y', 15 * int(24 * r.random())) @ size(s * 1.3, s * 0.8, s))
     lay(m, 'stone-tufa', rubble, at)
+    # weeds in its joints, thicker on the side that looks north, under the string where the rain comes over, and by the spouts
+    weeds = ([], [])
+    for run, a, b, many in (('w', -31, 150, 74), ('n', -60, 7, 22), ('s', -61, -11, 40)):
+        for k in range(many):
+            u, y = a + (b - a) * (k + r.random()) / many, (5.72, 5.46, 4.9, 4.1, 3.2, 2.3, 1.2, 0.36)[int(8 * r.random() ** (0.8 if run == 's' else 1.1))]
+            weeds[int(2 * r.random())].append(wall_at(run, u) @ shift(0, y, 0.10 if y in (5.72, 0.36) else 0.05) @ rot('x', 20 if y in (5.72, 0.36) else 62) @ rot('y', 360 * r.random()) @ size((0.42 + 0.50 * r.random() ** 2) * (1.25 if run == 's' else 1.0)))
+    for mat, some in zip(('stone-leaf-olive', 'stone-leaf-cypress'), weeds):
+        lay(m, mat, made('wall-tuft', tuft), some)
     # an arch here and there has something in it
     for run, i in SPRINGS:
         spring_(m, wall_at(run, arch_u(run, i)))

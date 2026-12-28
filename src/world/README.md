@@ -967,6 +967,9 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
 - fire and falling water are laid over what is behind them (the sort `soft`), after everything solid and into no shadow map. Water over a bowl's lip is a curved
   ribbon whose pattern is told by when a drop left the lip, so it stretches as it falls; a lion's spout is a thin tube, clear in its middle and bright at its rim;
 - the fountain's light is kept in by its basin's wall (`vlOver()`, `material.js`): lamps have no shadows, and it lit the lions' faces through the stone;
+- big stonework (`ashlar`) is laid by `vlLaid()`, in courses and lengths that never repeat, and stained by where it stands: under the town wall's string and its spouts, under the aqueduct's channel
+  and imposts, under the odeon's coping. Those heights and places are written in the shader and again in `civic.py`, `places.py` and `polish/west/wall.py`: move one and move the other. The aqueduct's ring stones
+  and the bricks of the wall's arches are the shader's alone, on one plain ring each. The Workshop's own walls take the same finish without the wear (`wild` 0);
 - plaster comes off in plates, the finish coat before the rough one, and a coin's face is struck by `bronze` on any piece as small as one;
 - what stands on the piazza is seen from above once as the models come in, and the feet of it are a small map (`footing()`, `batch.js`, 768 dots a side, made in the browser and not fetched)
   that the paving takes a soft dark line from: a slab has no corners under a jar's foot to carry the shade itself;

@@ -45,6 +45,76 @@ def _lighter(bm, share):
     return geo(out)
 
 
+FLIGHTS, HALF_FLIGHT = (-45, 0, 45), 0.40                               # the odeon's stairs: degrees round, and half their width
+
+
+def seat_stone(r0, y0, tread, rise, half, worn):
+    """One stone of a row of seats, its middle at 0 degrees: half, how far it goes to either side, in degrees. A nose rubbed round where legs hang over it, a hollow
+    under that for the heels, a groove where the next row's feet go; its ends knocked off, its middle sat down by worn metres."""
+    y1 = y0 + rise
+    line = [(r0 + 0.10, y0 - 0.08), (r0 + 0.085, y0 + 0.18), (r0 - 0.03, y0 + 0.345), (r0 - 0.015, y1 - 0.022), (r0 + 0.045, y1), (r0 + 0.46, y1 + 0.004), (r0 + 0.485, y1 - 0.03), (r0 + tread + 0.08, y1 - 0.03)]      # under sixty triangles: from there on east/kit.py thins a shape, and took a corner off
+    rings = []
+    for t in (-1.0, -0.94, 0.0, 0.94, 1.0):
+        a, end, low = half * t * RAD, abs(t) == 1.0, worn * (1 - t * t)
+        ring = [(r + (0.022 if end and r < r0 + 0.06 else 0) + (0.5 * low if r < r0 + 0.06 else 0), y - (0.020 if end and y > y0 + 0.28 else 0) - (low if y > y1 - 0.03 and r < r0 + 0.2 else 0.35 * low if y > y1 else 0)) for r, y in line]
+        rings.append([(r * math.sin(a), y, r * math.cos(a)) for r, y in ring])
+    return tkit.geo(loft(rings, caps=False, ring_closed=False))
+
+
+def cavea(m, R0, tread, rise, tiers):
+    """The rows, as so many stones of two lengths set side by side by hand: no two rows break at one place, one stone sinks and the next leans, and two have
+    cracked across and gone down in the middle. Between the wedges the stairs go up, two steps to a row."""
+    for k in range(tiers):
+        r0, y0 = R0 + tread * k, rise * k
+        bed = [[(r_ * math.sin(d * RAD), y, r_ * math.cos(d * RAD)) for r_, y in ((r0 + 0.13, y0 - 0.1), (r0 + 0.13, y0 + rise - 0.075), (r0 + tread + 0.14, y0 + rise - 0.075))] for d in (-5.5, 0.0, 5.5)]
+        m.add('stone-dark', scatter(tkit.geo(loft(bed, caps=False, ring_closed=False)), [place(0, 0, 0, -82.5 + 11.0 * i) for i in range(16)]))      # what a joint shows between two stones; whole, east/kit.py would thin it till it stood out of them
+        r = tkit.rng(('cavea', k))
+        gap = math.degrees(math.asin(HALF_FLIGHT / r0))
+        long, short = (math.degrees(w / 2 / (r0 + 0.2)) for w in (0.80 * 2, 0.52 * 2))
+        laid = ([], [])
+        edges = [-88.0] + [e for a in FLIGHTS for e in (a - gap, a + gap)] + [88.0]
+        for w, (a, b) in enumerate(zip(edges[::2], edges[1::2])):
+            fits = sorted((abs(2 * (i * long + j * short) / (b - a) - 1), i, j) for i in range(9) for j in range(9) if i + j)
+            _, i, j = r.choice([f for f in fits if f[0] < max(0.07, fits[0][0] + 1e-9)])      # so that none is drawn out by much to fill the wedge
+            row = [2 * long] * i + [2 * short] * j
+            r.shuffle(row)
+            pull = (b - a) / sum(row)
+            at = a
+            broken = {(0, 2): 0, (2, 1): 1}.get((k, w))
+            for i, wide in enumerate(row):
+                kind = 0 if wide > 2.2 * short else 1
+                turn_, sunk, lean = at + wide * pull / 2, 0.016 * r.random() ** 2, 0.55 * (r.random() - 0.5)
+                share = 0.994 * pull
+                if i == broken:                                         # broken in two: each half tips to the break
+                    for s in (-1, 1):
+                        laid[1].append(place(0, -0.006, 0, turn_ + s * wide * pull / 4) @ shift(0, 0, 0.012 * s) @ shift(0, y0, 0) @ tkit.rot('z', s * 2.7) @ shift(0, -y0, 0) @ np.diag([0.985 * pull * wide / 2 / (2 * short), 1, 1, 1]))
+                else:
+                    laid[kind].append(place(0, -sunk, 0, turn_) @ shift(0, y0, 0.014 * (r.random() - 0.5)) @ tkit.rot('z', lean) @ shift(0, -y0, 0) @ np.diag([share, 1, 1, 1]))
+                at += wide * pull
+        for half, worn, some in zip((long, short), (0.018, 0.010), laid):
+            if some:
+                m.add('stone-ashlar', scatter(seat_stone(r0, y0, tread, rise, half, worn), some))
+        for s, a in enumerate(FLIGHTS):                                  # the row's own step, level with its seats, is laid with the flight
+            m.add('stone-ashlar', stair_stone(r0 - 0.005, r0 + tread + 0.02, y0 - 0.02, y0 + rise - 0.004 * ((k + s) % 3), 0.985, r0).xf(place(0, 0, 0, a)))
+    low = stair_stone(-tread / 2, 0.10, -0.05, rise / 2, 1.0)
+    m.add('stone-ashlar', scatter(low, [place(0, rise * k - 0.006 * ((k + i) % 3), 0, a + 0.5 * ((2 * k + i) % 3 - 1)) @ shift(0.008 * ((k + 2 * i) % 3 - 1), 0, R0 + tread * k) for i, a in enumerate(FLIGHTS) for k in range(tiers)]))
+
+
+def stair_stone(z0, z1, y0, y1, wide, fan=None):
+    """A step of the odeon's stairs, going up toward +z: hollowed where feet have come down on it, its nose round, its ends knocked. fan: the radius it is
+    that wide at, when it widens as the wedges beside it do."""
+    w = HALF_FLIGHT * wide - 0.004
+    rings = []
+    for t in (-1.0, -0.92, 0.0, 0.92, 1.0):
+        dip, end = 0.020 * max(0.0, 1 - 1.3 * t * t), 0.016 if abs(t) == 1.0 else 0.0
+        rings.append([(w * t, y0, z0 + end), (w * t, y1 - 0.040 - end, z0 + end), (w * t, y1 - 0.010 - dip - end, z0 + 0.014 + end), (w * t, y1 - dip - end, z0 + 0.055 + end), (w * t, y1 - 0.4 * dip - end, z1)])
+    side = lambda q: [q[0], q[1], q[2], q[3], q[4], (q[4][0], y0, z1)]      # noqa: E731
+    g = tkit.geo(loft([side(q) for q in rings], caps=True))
+    if fan:
+        g.V[:, 0] *= g.V[:, 2] / fan
+    return g
+
+
 def odeon():
     """The small theatre. The orchestra's centre is the origin; the seats rise on the +z side and
     the stage stands across -z, facing them. Five tiers in four wedges, a stage with niches along its front, a
@@ -79,13 +149,9 @@ def odeon():
         one = geo(half_ring(profile, -each / 2 + 0.02, each / 2 - 0.02, bend))
         m.add(material, scatter(one, [place(0, 0, 0, a0 + each * (i + 0.5)) for i in range(count)]))
 
-    for k in range(tiers):                                            # each seat: a rolled lip, a hollow under it for the heels, a groove where the next row's feet go
-        r0, y0, y1 = R0 + tread * k, rise * k, rise * (k + 1)
-        if web():
-            m.add('stone-travertine', half_ring([(r0, -0.1), (r0 + tread + 0.02, -0.1), (r0 + tread + 0.02, y1), (r0, y1)]))
-        else:
-            in_blocks('stone-travertine', [(r0 + 0.10, y0 - 0.1), (r0 + 0.10, y0 + 0.14), (r0 + 0.045, y0 + 0.27), (r0 - 0.01, y0 + 0.315), (r0 - 0.03, y0 + 0.36), (r0 - 0.02, y1 - 0.015), (r0 + 0.01, y1), (r0 + 0.46, y1), (r0 + 0.48, y1 - 0.03), (r0 + tread + 0.12, y1 - 0.03), (r0 + tread + 0.12, y0 - 0.1)], 14 + 2 * k, bend=3 if k < 2 else 2)
-        m.anchor('seat%d' % k, 0, rise * (k + 1), r0 + 0.45, 180)
+    cavea(m, R0, tread, rise, tiers)
+    for k in range(tiers):
+        m.anchor('seat%d' % k, 0, rise * (k + 1), R0 + tread * k + 0.45, 180)
     rb, top = R0 + tread * tiers, rise * tiers
     m.add('stone-tufa', tkit.dice(half_ring([(rb, -0.1), (rb + 0.7, -0.1), (rb + 0.7, top + 1.14), (rb, top + 1.14)], -90.5, 90.5, 24), 2.4))
     if not web():                                                     # strips up the wall behind the top row, between a foot and the coping
@@ -93,8 +159,6 @@ def odeon():
     in_blocks('stone-travertine', [(rb + 0.1, top - 0.02), (rb - 0.05, top - 0.02), (rb - 0.05, top + 0.18), (rb - 0.02, top + 0.24), (rb + 0.1, top + 0.24)], 18)              # a foot to lean the heels on
     in_blocks('stone-travertine', [(rb + 0.68, -0.1), (rb + 0.80, -0.1), (rb + 0.80, 0.42), (rb + 0.74, 0.50), (rb + 0.68, 0.50)], 18)
     in_blocks('stone-travertine', [(rb - 0.03, top + 1.12), (rb - 0.05, top + 1.17), (rb - 0.13, top + 1.24), (rb - 0.13, top + 1.33), (rb - 0.08, top + 1.38), (rb + 0.78, top + 1.38), (rb + 0.83, top + 1.33), (rb + 0.83, top + 1.24), (rb + 0.75, top + 1.17), (rb + 0.73, top + 1.12)], 18)
-    # radial stairs cut the tiers into wedges: a half step before each tier
-    m.add('stone-travertine', scatter(geo(block(-0.45, 0.45, -0.05, rise / 2, -0.42, 0.12, bevel=0.018)), [place(0, rise * k, 0, a) @ shift(0, 0, R0 + tread * k) for a in (-45, 0, 45) for k in range(tiers)]))
     for s in (-1, 1):                                                 # the end walls (analemmata), coped, a block at the foot of each for what is carved on it
         A = place(0, 0, 0, s * 91)
         m.add('stone-tufa', geo(prism([(R0 - 0.2, 0.86), (R0 + 0.36, 0.86), (rb + 0.7, top + 1.24), (rb + 0.7, -0.1), (R0 - 0.2, -0.1)], -0.33, 0.33, 'x', 0.02)).xf(A))

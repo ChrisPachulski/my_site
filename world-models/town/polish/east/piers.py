@@ -165,7 +165,7 @@ def nest(m, M):
     lay(m, 'stone-earth', pellet, spots[::2])
     lay(m, 'stone-tufa', pellet, spots[1::2])
     m.add('stone-straw', [geo(tube([(0.03 * k - 0.05, -0.03, 0.06), (0.04 * k - 0.07, -0.045 - 0.012 * k, 0.125), (0.05 * k - 0.08, -0.12 - 0.02 * k, 0.140)], 0.0022, 4)).xf(M) for k in range(4)])
-    water.runs(m, 'stone-paint-cream', [(M @ shift(0.02, -0.17, 0.003), 0.10, 0.7), (M @ shift(-0.05, -0.17, 0.003), 0.05, 0.4)], 'nest')
+    water.runs(m, 'stone-paint-cream', [(M @ shift(0.02, -0.17, 0.003), 0.16, 0.20), (M @ shift(-0.05, -0.17, 0.003), 0.10, 0.13)], 'nest')
 
 
 def notice(m, M, k):
@@ -208,20 +208,7 @@ def dressing():
     m = tkit.Model('east-piers')
     zs = [152 - 6.2 * i for i in range(9, 20)]                           # 96.2, 90, 83.8, 77.6, 71.4, 65.2, 59, 52.8, 46.6, 40.4, 34.2
     P = {i: pier(z) for i, z in enumerate(zs)}
-    lime, wet = [], []
-    for i, M in P.items():                                              # what the channel sheds: down the strip, down the wall beside it, under the impost
-        r = tkit.rng(('lime', i))
-        for k in range(1 + int(3 * r.random())):
-            lime.append((M @ shift(0.24 * (r.random() - 0.5) * 2, 9.36, STRIP + 0.002 * k), 0.10 + 0.16 * r.random(), 0.8 + 3.4 * r.random() ** 2))
-        for s in (-1, 1):
-            if r.random() < 0.75:
-                lime.append((M @ shift(s * (0.50 + 0.34 * r.random()), 9.58, WALL), 0.14 + 0.20 * r.random(), 0.7 + 1.5 * r.random()))
-            if r.random() < 0.6:
-                wet.append((M @ shift(s * (0.52 + 0.26 * r.random()), 6.25, WALL), 0.12 + 0.14 * r.random(), 0.6 + 2.2 * r.random()))
-            if r.random() < 0.5:
-                wet.append((flank(M, s, 6.25, 0.9 - 1.3 * r.random()), 0.16 + 0.2 * r.random(), 0.8 + 2.0 * r.random()))
-    water.runs(m, 'stone-granite', wet[::2], 'wet')
-    green, soft, tall = [], [], []
+    green = []
     for i, thick in ((0, 0.6), (2, 0.5), (4, 1.0), (5, 0.9), (6, 1.0), (8, 0.5), (10, 0.8)):      # the foot: moss on its ledges, damp above, ferns before it
         M, r = P[i], tkit.rng(('foot', i))
         for k in range(int(7 * thick)):
@@ -232,9 +219,10 @@ def dressing():
                 green.append((M @ shift(a, -0.03, FOOT + 0.02), 0.07 + 0.09 * r.random(), 0.06 + 0.04 * r.random()))
             else:
                 green.append((M @ shift(a * 0.9, 0.05 + 0.28 * r.random(), FOOT - 0.012) @ rot('x', 90), 0.06 + 0.07 * r.random(), 0.028))
-        soft += [(flat(M @ shift(0.62 * s, 0.72 + 0.25 * r.random(), WALL)), 0.24, 0.16 + 0.22 * r.random()) for s in (-1, 1)]
-        tall += [(M @ shift((-1.02, 0.72, 0.98)[k] + 0.1 * r.random(), -0.03, FOOT + 0.05), 0.26 + 0.20 * r.random()) for k in range(int(3.2 * thick))]
-    tall += [(P[4] @ shift(0.52, 0.62, 1.16), 0.20), (P[6] @ shift(-0.60, 0.62, 1.16), 0.24), (P[10] @ shift(-0.40, 3.10, STRIP - 0.05) @ rot('x', 40), 0.20)]
+    r = tkit.rng('ledges')                                                # weeds where a ledge holds a little earth: on the imposts, on the string under the channel
+    weeds = [(P[i] @ shift(1.05 * (r.random() - 0.5) * 2, y, z) @ rot('x', 28 + 30 * r.random()) @ rot('y', 360 * r.random()), 0.20 + 0.22 * r.random())
+             for i in range(len(zs)) for y, z in ((6.60, 1.16), (9.99, 1.26), (9.99, 1.26)) if r.random() < 0.62]
+    ferns(m, weeds)
     water.moss(m, green, 'piers')
     new = [(0.05, 1.02, 0.60, 0.44, STRIP), (0.63, 1.30, 0.50, 0.52, WALL), (-0.62, 2.35, 0.50, 0.46, WALL)]
     blocks(m, P[3], new)                                                # z 77.6
