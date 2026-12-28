@@ -163,6 +163,7 @@ export const INTERIORS = [
       { id: 'ledgers', at: [33.4, 55.2], half: [0.95, 0.28] },
       { id: 'chest', at: [33.55, 61.35], half: [0.7, 0.45] },
       { id: 'stool', at: [30.0, 60.35], r: 0.2 },
+      { id: 'caesar', at: [31.92, 61.69], half: [0.17, 0.17] },
     ],
     things: [
       { id: 'counting-lever', at: [33.0, 58.4], half: [0.95, 1.35], y: [0.3, 3.0], reach: 6, sign: { top: 1.9, side: 1.9 }, verb: 'pull', work: { day: 'Pull the lever', night: 'Pull the lever' }, post: 'math-correctness-first-mortgage-ops' },

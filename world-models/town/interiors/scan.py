@@ -55,6 +55,10 @@ SCANS = {
     'togate-man': dict(file='smk/KAS685-togate-man.stl', high=0.76, front=-108.0, triangles=8900, face=(0.795, 0.14, 0.135), locks=0.92, wide=1024, tall=1024,
                        page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Mand_med_kortstudset_h%C3%A5r_og_sk%C3%A6g_Toga_med_vandret_fold,_trabea,_,_KAS685,_Statens_Museum_for_Kunst,_3D_model.stl',
                        url='https://upload.wikimedia.org/wikipedia/commons/b/b2/Ubekendt%2C_Mand_med_kortstudset_h%C3%A5r_og_sk%C3%A6g_Toga_med_vandret_fold%2C_trabea%2C_%2C_KAS685%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # The one of these whose page gives his size: 0.52 m, foot and all, so his head is as large as life. The face's middle is given out before the nose, as homer's is. The foot's own triangles, a fifth of them, are not used (counting-house.py portrait()).
+    'julius-caesar': dict(file='smk/KAS297-julius-caesar.stl', high=0.52, front=-90.0, triangles=9700, face=(0.70, 0.40, 0.36), locks=0.95, wide=1024, tall=1024,
+                          page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Julius_Caesar,_,_KAS297,_Statens_Museum_for_Kunst,_3D_model.stl',
+                          url='https://upload.wikimedia.org/wikipedia/commons/1/11/Ubekendt%2C_Julius_Caesar%2C_%2C_KAS297%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 

@@ -29,8 +29,9 @@ PAINTINGS = {
     'muse': ('getty-70.AG.92-muse.jpg', (100, 112, 2912, 4526), 1024, 62),
     'dice-players': ('tavern/pompeii-dice-players.jpg', (4, 4, 1457, 1152), 1184, 58),
     'harbour': ('customs/stabiae-harbour.jpg', (10, 8, 2088, 1942), 1216, 52),
+    'terentius-neo': ('counting-house/terentius-neo-and-wife.jpg', (112, 126, 2194, 2462), 1344, 70),
 }
-RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60, 'antinous-dionysus': 60, 'togate-man': 60}
+RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60, 'antinous-dionysus': 60, 'togate-man': 60, 'julius-caesar': 78}
 ONLY = frozenset(sys.argv[1:])
 
 
