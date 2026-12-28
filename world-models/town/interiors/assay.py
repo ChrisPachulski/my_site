@@ -378,14 +378,14 @@ def emperor():
     """At the ledger's right on a pillar of veined marble (assay.js has its veins): Marcus Aurelius. He is the museum's scan of a cast (scan.py)."""
     M = at(EX, 0, EZ, 180)
     square = lambda rows: tkit.loft([[(sx * w, y, sz * w) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, w in rows])      # noqa: E731
-    room.add('giallo', [tkit.bev(square([(0, 0.185), (0.085, 0.185)]), 0.006), tkit.bev(square([(0.135, 0.142), (STAND - 0.100, 0.142)]), 0.005)], M, dice=0.28, tone=0.30)
+    room.add('giallo', [tkit.bev(square([(0, 0.185), (0.085, 0.185)]), 0.006), tkit.bev(square([(0.135, 0.142), (STAND - 0.115, 0.142)]), 0.005)], M, dice=0.28, tone=0.30)
     room.add('giallo', [square([(0.085, 0.176), (0.094, 0.179), (0.104, 0.176), (0.112, 0.164), (0.120, 0.153), (0.135, 0.149)]), square([(STAND - 0.115, 0.146), (STAND - 0.103, 0.149), (STAND - 0.090, 0.152), (STAND - 0.072, 0.166), (STAND - 0.056, 0.176), (STAND - 0.045, 0.177)])], M, tone=0.30)
     room.add('giallo', tkit.bev(square([(STAND - 0.045, 0.185), (STAND, 0.185)]), 0.005), M, dice=0.13, tone=0.30)
     G = at(EX, STAND, EZ, GAZE)
     room.pivot('bust', (G @ np.array([0, 0, 0, 1.0]))[:3])
     room.add('statuary', cast('marcus-aurelius'), G, to='bust')
     room.close = ['bust']
-    room.spot('name', (M @ np.array([0, STAND - 0.235, 0.1435, 1.0]))[:3])
+    room.spot('name', (M @ np.array([0, STAND - 0.250, 0.1435, 1.0]))[:3])
     room.spot('forge', (LX - 0.20, 1.245, Z1 - 0.004))
 
 
