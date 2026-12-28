@@ -1014,15 +1014,15 @@ export const SURFACE = `
       vec2 at_ = vec2(abs(wn.x) > abs(wn.z) ? vVlOwn.y : vVlOwn.x, (vVlSeed.y - 0.5) * 1.3); float s = vVlSeed.x;
       vec3 in_ = q - cameraPosition; float to_ = max(abs(dot(in_, wn)), 0.2 * length(in_));
       vec2 past = vec2(abs(wn.x) > abs(wn.z) ? in_.z : in_.x, in_.y) / to_;
-      float roof = (1.30 - at_.y) / max(past.y, 0.01); float wall = (1.45 - sign(past.x) * at_.x) / max(abs(past.x), 0.01); float deep = min(1.7, min(roof, wall));
+      float roof = (0.98 - at_.y) / max(past.y, 0.01); float wall = (1.45 - sign(past.x) * at_.x) / max(abs(past.x), 0.01); float deep = min(1.7, min(roof, wall));
       vec2 back = at_ + past * deep;                                     ${'' /* mostly the upper half of the far wall, as it is seen from the street */}
       vec3 coat = s < 0.36 ? vec3(0.46, 0.33, 0.18) : s < 0.70 ? vec3(0.36, 0.14, 0.09) : vec3(0.22, 0.29, 0.25);
-      vec3 room = coat * (0.75 + 0.45 * vlN2(back * 2.3 + s * 40.0)); room = mix(room, vec3(0.52, 0.44, 0.32), smoothstep(0.86, 0.88, back.y));
-      room *= 1.0 - 0.60 * smoothstep(0.024, 0.012, abs(back.y - 0.86));
+      vec3 room = coat * (0.75 + 0.45 * vlN2(back * 2.3 + s * 40.0)); room = mix(room, vec3(0.44, 0.37, 0.27), smoothstep(0.70, 0.72, back.y));
+      room *= (1.0 - 0.60 * smoothstep(0.024, 0.012, abs(back.y - 0.70))) * mix(1.0, 0.55, smoothstep(0.3, 1.2, abs(back.x)));      ${'' /* darker into the corners */}
       if (deep == roof) room = mix(vec3(0.10, 0.06, 0.035), vec3(0.30, 0.20, 0.12), smoothstep(0.10, 0.13, abs(fract(back.x / 0.42 + s) - 0.5)));      ${'' /* joists and the boards over them */}
       else if (deep < 1.7) room *= 0.62;
       else {
-        vec2 g = back - vec2(0.9 * (fract(s * 13.0) - 0.5), 0.34); float shelf = max(abs(g.x) - 0.46, abs(g.y) - 0.024);      ${'' /* a shelf of jars, and a press against the far wall */}
+        vec2 g = back - vec2(0.9 * (fract(s * 13.0) - 0.5), 0.30); float shelf = max(abs(g.x) - 0.46, abs(g.y) - 0.024);      ${'' /* a shelf of jars, and a press against the far wall */}
         float n = floor(g.x / 0.18 + 0.5); float jar = max(length((g - vec2(n * 0.18, 0.115)) * vec2(1.0, 0.70)) - 0.050 - 0.022 * fract(s * 7.0 + n * 0.37), abs(n) - 2.4);
         room = mix(vec3(0.13, 0.075, 0.04), room, smoothstep(0.0, 0.014, shelf)); room = mix(fract(n * 0.41 + s) < 0.5 ? vec3(0.50, 0.22, 0.12) : vec3(0.50, 0.44, 0.33), room, smoothstep(0.0, 0.014, jar));
         room = mix(vec3(0.17, 0.10, 0.055), room, smoothstep(0.0, 0.014, max(abs(back.x + 0.9 * (fract(s * 13.0) - 0.5)) - 0.36, back.y - 0.06)));
