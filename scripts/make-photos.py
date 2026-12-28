@@ -27,8 +27,9 @@ PAINTINGS = {
     'shield-bearer': ('met/247011-woman-shield-room-H.jpg', (578, 300, 2490, 3578), 1152, 62),
     'kithara': ('met/247009-kithara-room-H.jpg', (132, 98, 3550, 3630), 1640, 54),
     'muse': ('getty-70.AG.92-muse.jpg', (100, 112, 2912, 4526), 1024, 62),
+    'dice-players': ('tavern/pompeii-dice-players.jpg', (4, 4, 1457, 1152), 1184, 58),
 }
-RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60}
+RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60, 'antinous-dionysus': 60}
 ONLY = frozenset(sys.argv[1:])
 
 

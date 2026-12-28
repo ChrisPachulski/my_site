@@ -47,6 +47,10 @@ SCANS = {
     'plato': dict(file='smk/KAS2111-plato.stl', high=0.40, front=-90.0, triangles=2600, face=(0.60, 0.62, 0.47), wide=1024, tall=1024,
                   page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Platon_427-347_fKr_,_græsk_filosof,_,_KAS2111,_Statens_Museum_for_Kunst,_3D_model.stl',
                   url='https://upload.wikimedia.org/wikipedia/commons/3/33/Ubekendt%2C_Platon_427-347_fKr_%2C_gr%C3%A6sk_filosof%2C_%2C_KAS2111%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # a statue's head and shoulders, well over life, looking down: up on a bracket he looks at whoever stands before him
+    'antinous-dionysus': dict(file='smk/KAS1513-antinous-dionysus.stl', high=0.66, front=-62.0, triangles=7500, face=(0.55, 0.18, 0.16), locks=0.55, bow=35.0, wide=1024, tall=1024,
+                              page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Buste_fra_statue_af_Antinoos_som_Dionysos,_med_efeukrans_med_druer,_,_KAS1513,_Statens_Museum_for_Kunst,_3D_model.stl',
+                              url='https://upload.wikimedia.org/wikipedia/commons/8/8b/Ubekendt%2C_Buste_fra_statue_af_Antinoos_som_Dionysos%2C_med_efeukrans_med_druer%2C_%2C_KAS1513%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 

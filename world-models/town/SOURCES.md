@@ -28,6 +28,24 @@ SHA-256 of the raw files, as they were downloaded:
 | DP141474.jpg | d0d6ded76ed249c19b9d60e1339fce9bede033d329e07bc8027bd8ce121b0e69 |
 | KAS1227, 3D model.stl | df4f1620810be68bb0d382c55da77e58c8f5036811a17155d38eb0ff746de2cc |
 
+## The shrine
+
+Both read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/hera-barberini/relief.webp`, `world-models/town/interiors/scans/hera-barberini.npz` | "Hoved fra statuen Hera Barberini", the head of the statue called the Hera Barberini: a plaster cast ("Gipsafstøbning") of a marble, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS622. On the stand at the tree's left, by the marriage act | https://commons.wikimedia.org/w/index.php?curid=146325414 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.58 m (the file has no unit and the page no size), 1,067,546 triangles cut to about 6,900, most of them on the face and hair, and the scan's own surface laid out round its axis as a picture. The turned foot under it is drawn anew after the scan's outline (`shrine.py` goddess()). The file's address and SHA-256 are in `scans/hera-barberini.json` |
+| `.../sets/shield-bearer/color.webp` | "Wall painting from Room H of the Villa of P. Fannius Synistor at Boscoreale", about 50 to 40 BC, fresco, 177.8 by 102.2 cm: a woman with a shield; Metropolitan Museum of Art 03.14.7 (Rogers Fund, 1903), photograph DP140602. In the back wall's panel at the tree's right, 1.584 by 0.924 m | https://www.metmuseum.org/art/collection/search/247011, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247011 | `"isPublicDomain": true`; what the service says of that field stands under the domus | Cut out of the grey ground, the museum's wooden mount, the strip of new plaster down its left side and the dark band along its foot: what is kept is about nine tenths of it each way, shown at its own size (0.583 as wide as tall; by the museum's measure the whole is 0.575). Made 1152 px wide, WebP. The room's shader makes it lighter by day and gives it a broken edge in new plaster |
+
+The scan's page also calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan of a head; its CC0 line is of the file itself. The museum's own website was not opened for the painting: it answers a script with a bot check.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| KAS622, 3D model.stl | e2722467ebed120950ef08e0953acfde74f728c4ed7109ad53fc932714c6dea5 |
+| DP140602.jpg | 0371677561137ec15eb3c92fbf6971b2bee11261fb3f6a20923e5e9472e00706 |
+
 ## The players' house
 
 Both read on 27 Dec 2026.
@@ -44,20 +62,6 @@ The museum's page says whom the pair shows and not which is which. That the bear
 | DP105943.jpg | ba585ea324741da726fe76fcc1a9693ceb8c63e44ed8308a6b211ca4edd5f75e |
 | KAS341, 3D model.stl | a3936d20312625cb7dc93fd33a64fc9cad18c35c888b3733509d9058447d86be |
 
-## Before taking another set
-
-Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.
-
-## The shrine
-
-Both read on 27 Dec 2026.
-
-| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
-|---|---|---|---|---|
-| `public/world/village/sets/hera-barberini/relief.webp`, `world-models/town/interiors/scans/hera-barberini.npz` | "Hoved fra statuen Hera Barberini", the head of the statue called the Hera Barberini: a plaster cast ("Gipsafstøbning") of a marble, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS622. On the stand at the tree's left, by the marriage act | https://commons.wikimedia.org/w/index.php?curid=146325414 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.58 m (the file has no unit and the page no size), 1,067,546 triangles cut to about 6,900, most of them on the face and hair, and the scan's own surface laid out round its axis as a picture. The turned foot under it is drawn anew after the scan's outline (`shrine.py` goddess()). The file's address and SHA-256 are in `scans/hera-barberini.json` |
-| `.../sets/shield-bearer/color.webp` | "Wall painting from Room H of the Villa of P. Fannius Synistor at Boscoreale", about 50 to 40 BC, fresco, 177.8 by 102.2 cm: a woman with a shield; Metropolitan Museum of Art 03.14.7 (Rogers Fund, 1903), photograph DP140602. In the back wall's panel at the tree's right, 1.584 by 0.924 m | https://www.metmuseum.org/art/collection/search/247011, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247011 | `"isPublicDomain": true`; what the service says of that field stands under the domus | Cut out of the grey ground, the museum's wooden mount, the strip of new plaster down its left side and the dark band along its foot: what is kept is about nine tenths of it each way, shown at its own size (0.583 as wide as tall; by the museum's measure the whole is 0.575). Made 1152 px wide, WebP. The room's shader makes it lighter by day and gives it a broken edge in new plaster |
-
-The scan's page also calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan of a head; its CC0 line is of the file itself. The museum's own website was not opened for the painting: it answers a script with a bot check.
 ## The library
 
 All read on 27 Dec 2026.
@@ -79,8 +83,28 @@ SHA-256 of the raw files, as they were downloaded:
 
 | Raw file | SHA-256 |
 |---|---|
-| KAS622, 3D model.stl | e2722467ebed120950ef08e0953acfde74f728c4ed7109ad53fc932714c6dea5 |
-| DP140602.jpg | 0371677561137ec15eb3c92fbf6971b2bee11261fb3f6a20923e5e9472e00706 |
 | KAS210, 3D model.stl | de9b1ce2813673dde14befe5956089ca3bd3dfc389d90aac65b3699534fb03df |
 | KAS2111, 3D model.stl | 66a42931462bd83a80879587baf04c256dd2d40f3f52923c7848d62f3933448a |
 | 70.AG.92, `/full/3000,/0/default.jpg` of image e153ac95-4c0e-4427-aee5-8db884e186e5 | 6f3694fc2e6d5908390de943d448d2a1869f3f6caaa5039845bc3a037093c8a4 |
+
+## The tavern
+
+All read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/dice-players/color.webp` | "Dice players. Roman fresco from the Osteria della Via di Mercurio (VI 10,1.19, room b) in Pompeii": two men at a round table in a tavern's back room, the thing this room is for. On the back wall over the north bench, 1.46 by 1.15 m, larger than it is in Pompeii (the page gives no size) | https://commons.wikimedia.org/wiki/File:Pompeii_-_Osteria_della_Via_di_Mercurio_-_Dice_Players.jpg | "This is a faithful photographic reproduction of a two-dimensional, public domain work of art." Of the work itself: "This work is in the public domain in its country of origin and other countries and areas where the copyright term is the author's life plus 100 years or fewer." Of the photograph: "This photographic reproduction is therefore also considered to be in the public domain in the United States. In other jurisdictions, re-use of this content may be restricted" | Four pixels or so taken off each side, made 1184 px wide, WebP. The room's shader breaks its edge and sets it in mortar |
+| `.../sets/antinous-dionysus/relief.webp`, `world-models/town/interiors/scans/antinous-dionysus.npz` | "Buste fra statue af Antinoos som Dionysos, med efeukrans med druer" (bust from a statue of Antinous as Dionysus, with an ivy wreath with grapes): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS1513. The museum notes that parts of the hair and wreath are later than antiquity ("dele af hår og krans efterantikke"). On the bracket over the south bench | https://commons.wikimedia.org/w/index.php?curid=146285351 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.66 m (the file has no unit; well over life is this room's choice), 1,560,630 triangles cut to 7,479, thickest on the face, and the scan's own surface laid out round its axis as a picture, taken with the bowed head held upright. The file's address and SHA-256 are in `scans/antinous-dionysus.json` |
+
+The photograph of the dice players was not made by a museum that gives its pictures away. Its page names as its source "Filippo Coarelli (ed.): Pompeji. Hirmer, München 2002, p. 146", a printed book, scanned by the uploader; it is called public domain because a faithful photograph of a flat old painting has no copyright of its own in the United States, and the same page says other countries may see that otherwise. The scan of the bust has the museum's own CC0.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| Pompeii - Osteria della Via di Mercurio - Dice Players.jpg | d63aa311ce102a9696b0e848adc5147bd10d4e790b26a97d9c1830cc78948b8e |
+| KAS1513, 3D model.stl | d0babaca549e3682d41c0c1a9050ee61521004ed8665c41944679bf2a4d4871e |
+
+## Before taking another set
+
+Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.
