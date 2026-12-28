@@ -1495,13 +1495,13 @@ float vlCov = 0.0;
     }
     float tear = 0.62 * vlN2(vec2(x * 9.0 + o, t * 4.2 - v * 1.9)) + 0.38 * vlN2(vec2(x * 21.0 + o, t * 8.5 - v * 3.1));
     d += (tear - 0.5) * (0.5 + 1.9 * smoothstep(0.05, 0.75, t));
-    float rim = smoothstep(0.02, 0.20, d) * exp(-max(d - 0.20, 0.0) / 0.26); float thick = smoothstep(0.35, 1.0, d);
-    float heat = clamp(0.41 + 0.36 * rim + 0.54 * thick - 0.80 * t + 0.55 * (tear - 0.5), 0.0, 1.0);
+    float rim = smoothstep(0.02, 0.20, d) * exp(-max(d - 0.20, 0.0) / 0.26); float thick = smoothstep(0.28, 0.90, d);
+    float heat = clamp(0.46 + 0.34 * rim + 0.56 * thick - 0.74 * t + 0.55 * (tear - 0.5), 0.0, 1.0);
     float root = smoothstep(0.0, 0.05, t - 0.09 * vlN2(vec2(s * 13.0 + o, v * 0.8)));
     vlCov = smoothstep(0.0, 0.26, d) * mix(0.42, 0.84, max(rim, thick)) * (1.0 - 0.62 * t) * root * smoothstep(1.0, 0.82, t) * smoothstep(0.50, 0.42, as);
     vlBurn = mix(mix(vec3(0.52, 0.040, 0.002), vec3(1.0, 0.17, 0.010), smoothstep(0.0, 0.32, heat)), mix(vec3(1.0, 0.40, 0.036), vec3(1.0, 0.76, 0.27), smoothstep(0.62, 1.0, heat)), smoothstep(0.30, 0.66, heat));
     #ifndef VL_DAY
-    vlCov = min(vlCov * 1.22, 0.92);                                    ${'' /* after hours it stands before brick it has lit itself */}
+    vlCov = min(vlCov * 1.30, 0.94); vlBurn *= 1.0 + 0.30 * heat;                                          ${'' /* after hours it stands before brick it has lit itself */}
     #endif
     float foot_ = coal_ * smoothstep(0.30, 0.03, t) * smoothstep(0.55, 0.05, d) * smoothstep(0.02, 0.30, as);      ${'' /* over charcoal its outer hem is blue */}
     vlBurn = mix(vlBurn, vec3(0.15, 0.14, 0.90), 0.88 * foot_);

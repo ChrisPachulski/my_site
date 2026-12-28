@@ -339,6 +339,7 @@ if (abs(vlAux.z - ${FINISH.blaze}.0) < 0.5) {                           ${'' /* 
   vec2 vlSpot = vlSeed.xz / 16.0; vec2 vlTo = normalize(cameraPosition.xz - vlSpot + 1e-4);
   transformed.xz = vlSpot + vec2(vlTo.y, -vlTo.x) * vVlOwn.x;
   if (vVlOwn.w > 4.0) transformed.xz += vec2(-0.6, -0.8) * mod(vVlOwn.w * 2.0 + 0.1, 10.0) * vVlSeed.y;
+  else if (vVlSeed.y > 0.5) transformed.y += (transformed.y - vlSeed.y / 16.0) * (vVlOwn.w > vVlOwn.z * 1.1 ? 0.0 : ${day ? '0.30' : '0.50'});      ${'' /* the same wood burns higher after hours, when nobody wants to cook on it; charcoal does not */}
 }
 #endif
 vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
