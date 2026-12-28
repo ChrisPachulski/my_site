@@ -51,6 +51,10 @@ SCANS = {
     'antinous-dionysus': dict(file='smk/KAS1513-antinous-dionysus.stl', high=0.66, front=-62.0, triangles=7500, face=(0.55, 0.18, 0.16), locks=0.55, bow=35.0, wide=1024, tall=1024,
                               page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Buste_fra_statue_af_Antinoos_som_Dionysos,_med_efeukrans_med_druer,_,_KAS1513,_Statens_Museum_for_Kunst,_3D_model.stl',
                               url='https://upload.wikimedia.org/wikipedia/commons/8/8b/Ubekendt%2C_Buste_fra_statue_af_Antinoos_som_Dionysos%2C_med_efeukrans_med_druer%2C_%2C_KAS1513%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # The philosopher emperor, a little over life: his face looks straight ahead, and behind the beard's edge and the ears his neck keeps its own corners.
+    'marcus-aurelius': dict(file='smk/KAS979-marcus-aurelius.stl', high=0.66, front=-90.0, triangles=8500, face=(0.67, 0.18, 0.18), locks=0.78, wide=1024, tall=1024,
+                            page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_,_,_KAS979,_Statens_Museum_for_Kunst,_3D_model.stl',
+                            url='https://upload.wikimedia.org/wikipedia/commons/7/7b/Ubekendt%2C_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_%2C_%2C_KAS979%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 

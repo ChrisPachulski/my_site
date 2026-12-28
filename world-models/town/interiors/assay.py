@@ -1,7 +1,8 @@
 # The assay room's inside (rooms.py 'assay'), at the south end of the west row: whether a thing is what it is said to be is found out here. In the middle one
 # gold cup on a drum of marble, and round it three screens, each with a judge's stool behind it, so that nobody judges by what another saw. On the
 # north wall the touchstone wheel with its ten lamps; behind the far screen the place where the cup is poured a second time by somebody who has not
-# seen the first; on the south wall the ledger; in the corner the furnace. After hours the cup is a dragon's egg, and the judges are at their places.
+# seen the first; on the south wall the ledger, over it an old painting of a smith's work held up before the one it is for (assay.js draws it), and at its
+# right an emperor whose head was struck on gold; in the corner the furnace. After hours the cup is a dragon's egg, and the judges are at their places.
 #
 #   blender --background --python assay.py -- day|night FOLDER        (scripts/build-interior.mjs runs it)
 #
@@ -20,6 +21,7 @@ import tkit                                                   # noqa: E402
 from tkit import TAU, block, cylinder, join, place, prism, rot, shift, tube, turn      # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
+from interiors.scan import cast                               # noqa: E402
 from interiors.things import band, boards, bowl, drape, fitted, flame, ring, staves, turned      # noqa: E402
 
 MODE, FOLDER = sys.argv[sys.argv.index('--') + 1:][:2]
@@ -364,7 +366,27 @@ def ledger():
     candle(at(LX + 0.44, 1.10, LZ + 0.24), WALLS, tall=0.10)
     room.add('lacquer', [block(LX + s * 0.44 - 0.07, LX + s * 0.44 + 0.07, 1.08, 1.10, LZ + 0.17, LZ + 0.31, bevel=0.004) for s in (-1, 1)])
     room.add('glaze', lathe([(0, 0), (0.030, 0), (0.036, 0.010), (0.036, 0.036), (0.020, 0.046), (0.022, 0.054), (0.015, 0.054), (0.013, 0.044), (0, 0.040)], 22), at(LX - 0.44, 1.10, LZ + 0.24), tone=0.15)
-    room.add('straw', tkit.loft([[(sx * w_, y, 0.0015 * sz) for sx, sz in ((-1, 0), (0, -1), (1, 0), (0, 1))] for y, w_ in ((0, 0.0012), (0.07, 0.0016), (0.09, 0.010), (0.18, 0.012), (0.24, 0.002))]), at(LX - 0.44, 1.12, LZ + 0.24, 20) @ rot('z', -22))
+    room.add('straw', tkit.loft([[(sx * w_, y, 0.0015 * sz) for sx, sz in ((-1, 0), (0, -1), (1, 0), (0, 1))] for y, w_ in ((0, 0.0012), (0.07, 0.0016), (0.09, 0.010), (0.18, 0.012), (0.24, 0.002))]), at(LX - 0.44, 1.12, LZ + 0.24, 20) @ rot('z', 26))
+
+
+# -- the emperor
+
+EX, EZ, STAND, GAZE = -32.225, 73.885, 1.12, 146                  # where he stands, how high, and which way he looks: at whoever comes in
+
+
+def emperor():
+    """At the ledger's right on a pillar of veined marble (assay.js has its veins): Marcus Aurelius. He is the museum's scan of a cast (scan.py)."""
+    M = at(EX, 0, EZ, 180)
+    square = lambda rows: tkit.loft([[(sx * w, y, sz * w) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, w in rows])      # noqa: E731
+    room.add('giallo', [tkit.bev(square([(0, 0.185), (0.085, 0.185)]), 0.006), tkit.bev(square([(0.135, 0.142), (STAND - 0.100, 0.142)]), 0.005)], M, dice=0.28, tone=0.30)
+    room.add('giallo', [square([(0.085, 0.176), (0.094, 0.179), (0.104, 0.176), (0.112, 0.164), (0.120, 0.153), (0.135, 0.149)]), square([(STAND - 0.115, 0.146), (STAND - 0.103, 0.149), (STAND - 0.090, 0.152), (STAND - 0.072, 0.166), (STAND - 0.056, 0.176), (STAND - 0.045, 0.177)])], M, tone=0.30)
+    room.add('giallo', tkit.bev(square([(STAND - 0.045, 0.185), (STAND, 0.185)]), 0.005), M, dice=0.13, tone=0.30)
+    G = at(EX, STAND, EZ, GAZE)
+    room.pivot('bust', (G @ np.array([0, 0, 0, 1.0]))[:3])
+    room.add('statuary', cast('marcus-aurelius'), G, to='bust')
+    room.close = ['bust']
+    room.spot('name', (M @ np.array([0, STAND - 0.235, 0.1435, 1.0]))[:3])
+    room.spot('forge', (LX - 0.20, 1.245, Z1 - 0.004))
 
 
 # -- the furnace
@@ -469,9 +491,9 @@ def by_the_door():
         room.add('gold' if k % 3 else 'ironworn', tkit.bev(tkit.loft([[(sx * 0.10 * a, y, sz * 0.038 * b) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, a, b in ((0, 1, 1), (0.042, 0.9, 0.7))]), 0.004), at(-28.75 + 0.09 * (k % 4) + 0.045 * (k // 4), 0.255 + 0.044 * (k // 4), 67.72, 90 + 4 * (q.random() - 0.5)))
     room.add('oak', boards(-28.98, -28.38, 0.215, 0.25, 67.50, 67.94, 2, 'x', 0.008), grain='x')
     room.add('oak', [block(x - 0.03, x + 0.03, 0, 0.215, z - 0.03, z + 0.03, bevel=0.007) for x in (-28.92, -28.44) for z in (67.56, 67.88)])
-    basket(at(-32.15, 0, 73.78), 0.20, 0.30)
+    basket(at(-29.92, 0, 73.84), 0.20, 0.30)
     for k in range(6):
-        room.add('parch', tkit.geo(cylinder(0.019, 0.50, (0, 0.25, 0), 14, 0.002)), at(-32.15 + 0.06 * math.sin(2.1 * k), 0.10, 73.78 + 0.06 * math.cos(2.1 * k)) @ rot('z', 9 * math.sin(k * 1.7)) @ rot('x', 8 * math.cos(k * 2.3)))
+        room.add('parch', tkit.geo(cylinder(0.019, 0.50, (0, 0.25, 0), 14, 0.002)), at(-29.92 + 0.06 * math.sin(2.1 * k), 0.10, 73.84 + 0.06 * math.cos(2.1 * k)) @ rot('z', 9 * math.sin(k * 1.7)) @ rot('x', 8 * math.cos(k * 2.3)))
     room.add('clay', lathe([(0, 0), (0.12, 0), (0.14, 0.02), (0.235, 0.26), (0.250, 0.44), (0.21, 0.62), (0.13, 0.72), (0.135, 0.76), (0.165, 0.78), (0.155, 0.80), (0.115, 0.78), (0.11, 0.70), (0, 0.66)], 30), at(-27.62, 0, 73.78), tone=0.6)
     room.add('oak', staves(0.32, 0.13, 0.155, 12, 0.014), at(-29.42, 0, 73.86))
     room.add('iron', [band(0.139, 0.143, 0.05, 0.075, 0.004, 26), band(0.151, 0.155, 0.24, 0.265, 0.004, 26)], at(-29.42, 0, 73.86))
@@ -506,6 +528,7 @@ def lights():
     if DAY:
         room.sun(SKY, (0.68, 0.72, -0.10), 3.2, 1.2)              # what of the day comes in over the threshold
     room.area(SKY, (X1 + 0.75, 2.1, DOOR['mid']), (X1 - 3.2, 0.7, DOOR['mid']), 3.0, 3.4, 210 if DAY else 60)
+    room.area(SKY, (EX + 1.55, 2.20, EZ - 0.55), (EX, STAND + 0.42, EZ), 0.36, 0.36, 0.75 if DAY else 0.6, spread=36)      # and what of it finds his face
     # Nothing comes in but by the door and the window.
     room.shade(block(X1 + 0.55, X1 + 0.60, 4.0, 9.0, Z0 - 1, Z1 + 1, bevel=0))
     room.shade(block(X0 - 0.6, X1 + 1, CEIL + 0.10, CEIL + 0.2, Z0 - 1, Z1 + 1, bevel=0))
@@ -520,6 +543,7 @@ for each in range(3):
     judge(each)
 wheel()
 ledger()
+emperor()
 furnace()
 vials()
 by_the_door()
