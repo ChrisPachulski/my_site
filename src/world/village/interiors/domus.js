@@ -11,6 +11,7 @@ import { flames, shaft, sparks, steam } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND } from './paints.js';
 import { pictures } from './pictures.js';
+import { photographed } from './sets.js';
 
 const MID = 110.5;
 const TABLE = [-8.5, MID];
@@ -23,6 +24,7 @@ const KINDS = `
     float hand_ = 0.004 * (noise(s * 9.0) - 0.5);
     if (y < 0.94) {
       if (NIGHTLY) {                                                    // after hours a boarded foot
+        photo = 0.0;
         float b = floor(u / 0.165); float c = abs(fract(u / 0.165) - 0.5) * 0.165; float gr = noise(vec2(u * 60.0, y * 1.6) + hash(vec2(b, 2.0)) * 19.0);
         t = FOOT0 * (0.62 + 0.55 * hash(vec2(b, 5.0))) * (0.72 + 0.50 * gr); float j = smoothstep(0.0825, 0.0785 - px, c); t *= mix(0.16, 1.0, j); h = 0.006 * j; coat = 0.35; rough = 0.45;
       } else {
@@ -37,6 +39,12 @@ const KINDS = `
         { vec2 e = vec2(to_ - 0.125, min(y - 0.285, 0.785 - y)); float in2 = min(e.x, e.y); float along_ = e.x < e.y ? y : u; float bead = length(vec2(in2, (fract(along_ / 0.030) - 0.5) * 0.030)); t = mix(t, FOOT2 * 0.85, 0.65 * smoothstep(0.0052 + px, 0.0036, bead) * step(-0.006, in2)); vec2 cr = vec2(to_ - 0.185, min(y - 0.345, 0.725 - y)); t = mix(t, FOOT2, 0.8 * smoothstep(0.004 + px, 0.0024, abs(length(cr) - 0.021)) + 0.8 * smoothstep(0.007 + px, 0.005, length(cr))); }
         t *= 0.90 + 0.24 * noise(vec2(u * 7.0, y * 90.0)); t *= 1.0 - 0.30 * smoothstep(0.55, 0.80, fbm(s * 3.1 + 31.0)); { float lost_ = smoothstep(0.800, 0.804, fbm(s * 1.9 + 51.0) + 0.03 * (noise(s * 34.0) - 0.5)); t = mix(t, vec3(0.34, 0.23, 0.16) * (0.6 + 0.6 * noise(s * 26.0)), lost_ * 0.9); t *= 1.0 - 0.55 * smoothstep(0.790, 0.800, fbm(s * 1.9 + 51.0) + 0.03 * (noise(s * 34.0) - 0.5)) * (1.0 - lost_); }      // where boots and chairs have been at it
       }
+    } else if (uPhotos > 0.5 && p.z > HI.z - 0.05 && p.x > -7.655) {       // beside the hearth an older wall was kept, and let into the new one: garlands, a mask, a snake in a basket (SOURCES.md)
+      vec2 w = vec2(-4.91 - p.x, y - 1.165); vec2 big = vec2(2.62, 1.922); vec2 in2 = min(w, big - w); float e = min(in2.x, in2.y) + 0.009 * (fbm(s * 7.0) - 0.45) + 0.003 * (noise(s * 53.0) - 0.5); float jw = 0.002 + 0.010 * smoothstep(0.25, 0.85, noise(s * 5.0 + 2.0));
+      t = FIELD * (0.78 + 0.40 * fbm(s * vec2(2.2, 3.4) + 3.0)); t = mix(t, FOOT2, 0.75 * smoothstep(0.0040 + px, 0.0026, abs(min(in2.x, in2.y) + 0.046 + hand_))); if (p.x < -7.615) t = FOOT1 * (0.8 + 0.4 * grime);
+      t = mix(t, MORTAR * (0.50 + 0.34 * noise(s * 90.0)), smoothstep(-jw - px, -jw + 0.001, e)); t *= 1.0 - 0.45 * smoothstep(0.0030 + px, 0.0006, abs(e + jw));
+      vec3 old_ = texture2D(uPainting, w / big).rgb; float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e); t = mix(t, pow(old_, vec3(1.14)) * 1.16, kept_); t *= 1.0 - 0.30 * smoothstep(0.0030 + px, 0.0004, abs(e));
+      h = 0.0020 * ga.g + 0.0010 * kept_ * dot(old_, vec3(0.33)); rough = 0.94; coat = 0.0; photo = mix(1.0, 0.55, kept_);
     } else {
       // The sky, going pale toward the fence, and four depths of leaves before it, each nearer one darker and larger.
       t = mix(SKY1, SKY0, smoothstep(1.0, 3.2, y + 0.25 * (fbm(vec2(u * 0.7, y)) - 0.5))) * (0.90 + 0.20 * grime);
@@ -64,7 +72,10 @@ const KINDS = `
       if (y < 1.30) {                                                   // the fence, of split canes, and its shadow on the leaves
         vec2 q = vec2(u, y - 0.98); float net = min(abs(fract((q.x + q.y) / 0.16) - 0.5), abs(fract((q.x - q.y) / 0.16) - 0.5)) * 0.16; vec2 qs = q + vec2(0.012, -0.012); float shade_ = min(abs(fract((qs.x + qs.y) / 0.16) - 0.5), abs(fract((qs.x - qs.y) / 0.16) - 0.5)) * 0.16;
         t *= 1.0 - 0.45 * smoothstep(0.012, 0.004, shade_); t = mix(t, CANE * (0.75 + 0.5 * noise(s * 70.0)), smoothstep(0.0066 + px, 0.0045, net)); float rail_ = abs(q.y - 0.295); t = mix(t, CANE * (1.15 - 26.0 * abs(rail_)), smoothstep(0.0135 + px, 0.0115, rail_)); }
-      if (y > 3.22) t = FOOT0 * 0.95;
+      if (uPhotos > 0.5 && p.x < LO.x + 0.05 && abs(s.x - 107.96) < 0.30) {      // behind the portrait a plain ground, arched, for her to stand out from
+        vec2 c = vec2(s.x - 107.96, y - 1.62); float d = (c.y < 0.0 ? abs(c.x) : length(c)) - 0.236 + hand_ * 0.6; t = mix(t, GROUND_ * (0.74 + 0.50 * fbm(s * 4.0 + 9.0)), smoothstep(px, -px, d)); t = mix(t, FOOT2, 0.85 * smoothstep(0.0042 + px, 0.0028, abs(d + 0.022))); t = mix(t, FOOT1, smoothstep(0.009 + px, 0.007, abs(d))); photo = d < 0.0 ? 0.22 : 1.0;
+      }
+      if (y > 3.22) { t = FOOT0 * 0.95; photo = 0.3; }
       if (p.z > HI.z - 0.05) { float up_ = clamp((y - 0.95) / 0.95, 0.0, 1.0); float plume = abs(s.x + 9.2 + 0.10 * (fbm(vec2(y * 3.0, 2.0)) - 0.45)) - (0.08 + 0.34 * up_) + 0.30 * (fbm(s * vec2(4.0, 1.8) + 6.0) - 0.45); t = mix(t, t * vec3(0.20, 0.18, 0.17), smoothstep(0.42, -0.30, plume) * smoothstep(0.0, 0.70, up_) * 0.88); }      // smoke, over the hearth
       t *= 1.0 + 0.40 * ga.g + 0.25 * gb.b; t *= 1.0 - 0.22 * smoothstep(0.48, 0.80, fbm(vec2(s.x * 5.0, s.y * 0.6) + 21.0)) * smoothstep(1.0, 2.6, y);
       float gone = fbm(s * 0.72 + 23.0); float ragged = 0.790 + 0.030 * noise(s * 8.0); float off = smoothstep(ragged, ragged + 0.006 + px, gone); t = mix(t, vec3(0.42, 0.36, 0.28) * (0.75 + 0.45 * grime + ga.r) * (1.0 - 0.45 * smoothstep(ragged + 0.03, ragged, gone)), off);
@@ -79,14 +90,14 @@ const KINDS = `
       col *= (0.66 + 0.52 * id) * (0.70 + 0.52 * gr + 0.22 * fine); col *= 1.0 - 0.55 * knot; col = mix(col * vec3(0.66, 0.60, 0.58), col * 1.22, clamp(path + 0.4 * (grime - 0.4), 0.0, 1.0)); float nail_ = smoothstep(0.0062 + px, 0.0048, length(vec2(e_ - 0.045, (abs(cc - 0.5) - 0.32) * bw))); col = mix(col, vec3(0.020, 0.018, 0.020), nail_); col *= mix(0.14, 1.0, j);
       rough = mix(0.56, 0.27, path) + 0.14 * gr; rough = mix(1.0, rough, j); coat = (0.35 + 0.45 * path) * j; h = 0.0045 * j + 0.0014 * gr + 0.0012 * id; deep = mix(0.75, 1.0, j);
     } else {                                                            // by day pounded tile in lime, rows of white cubes let into it: a border of keys, a net of diamonds
-      float grit = noise(s * 95.0); col *= 0.80 + 0.36 * grime + 0.20 * (grit - 0.5); float near_ = 1.0 - smoothstep(0.003, 0.014, px); float chip = 0.0;      // crushed tile and stone in it, of every size, ground flat
+      float grit = noise(s * 95.0); col *= 0.80 + 0.36 * grime + 0.20 * (grit - 0.5); float near_ = (1.0 - smoothstep(0.003, 0.014, px)) * (1.0 - uPhotos); float chip = 0.0;      // crushed tile and stone in it, of every size, ground flat
       for (int k = 0; k < 3; k++) { float cell = 0.044 - 0.013 * float(k); vec2 v_ = s / cell + 7.7 * float(k); vec2 id = floor(v_); vec2 c = fract(v_) - 0.5 - 0.34 * (vec2(hash(id + 1.0), hash(id + 2.0)) - 0.5); float a = 6.28 * hash(id + 3.0); c = vec2(c.x * cos(a) + c.y * sin(a), c.y * cos(a) - c.x * sin(a)); vec2 q = abs(c) * vec2(1.0, 1.25 + 0.9 * hash(id + 4.0)); float d = max(max(q.x, q.y), 0.72 * (q.x + q.y) + 0.12 * c.x) - (0.13 + 0.20 * hash(id + 5.0)); float on_ = smoothstep(0.035, -0.035, d + 0.05 * (noise(s * 160.0) - 0.5)) * step(0.34, hash(id + 6.0)) * near_; float lot = hash(id + 7.0); vec3 cc_ = lot < 0.45 ? vec3(0.44, 0.20, 0.12) : lot < 0.72 ? vec3(0.27, 0.105, 0.065) : lot < 0.90 ? vec3(0.47, 0.35, 0.24) : vec3(0.40, 0.36, 0.31); col = mix(col, cc_ * (0.80 + 0.40 * hash(id + 8.0)), on_ * 0.78); chip = max(chip, on_); }
       vec2 wall_ = min(s - LO.xz, HI.xz - s); float dw = min(wall_.x, wall_.y); float run_ = wall_.x < wall_.y ? s.y - TUB.y : s.x - TUB.x; float cube = 0.0135; float white = 0.0;
       if (dw > 0.52) { vec2 q = s - TUB; float pitch = 0.36; vec2 d = vec2(q.x + q.y, q.x - q.y) / (pitch * 1.41421); vec2 g = fract(d) - 0.5; float lx = abs(g.x) * pitch; float ly = abs(g.y) * pitch; float on = min(lx, ly); vec2 al = d * pitch / (cube * 2.6); float di = abs(fract(lx < ly ? al.y : al.x) - 0.5); white = smoothstep(cube * 0.52 + px, cube * 0.40, on) * smoothstep(0.24, 0.19, di); }
       else if (dw > 0.13) { float w = (dw - 0.13) / 0.052; float c_ = run_ / 0.052; vec2 k = vec2(mod(floor(c_), 8.0), floor(w)); float m = 0.0; if (k.y < 0.5 || k.y > 5.5) m = 1.0; else if (k.x < 0.5) m = step(k.y, 4.5); else if (k.x < 5.5 && k.y > 3.5 && k.y < 4.5) m = 1.0; else if (k.x > 4.5 && k.x < 5.5 && k.y > 1.5) m = 1.0; else if (k.x > 1.5 && k.x < 5.5 && k.y > 1.5 && k.y < 2.5) m = 1.0;
         vec2 fc_ = abs(fract(vec2(c_, w)) - 0.5) * 0.052; vec2 half_ = abs(fract(vec2(c_, w) * 2.0) - 0.5) * 0.026; white = m * smoothstep(0.0122 + px * 0.5, 0.0108, max(half_.x, half_.y)); if (w > 7.0) white = 0.0; }
-      float lost = step(dw > 0.52 ? 0.90 : 0.985, hash(floor(s / 0.05) + 2.0)); white *= 1.0 - lost; vec3 st = vec3(0.70, 0.66, 0.57) * (0.78 + 0.35 * hash(floor(s / 0.036))); col = mix(col, st, white); float stain = smoothstep(0.50, 0.78, fbm(s * 1.3 + 3.0)); col *= 1.0 - 0.34 * stain; col *= mix(0.80, 1.16, path); col *= mix(0.55, 1.0, smoothstep(0.0, 0.25, dw));
-      float crack = smoothstep(0.0020 + px * 0.5, 0.0005, abs(fbm(s * 0.95 + 13.0) - 0.5)) * smoothstep(0.58, 0.74, noise(s * 0.5 + 4.0)); col *= 1.0 - 0.45 * crack; rough = mix(0.52, 0.24, path) + 0.12 * grit; coat = 0.35 + 0.45 * path; h = 0.0006 * grit + 0.0006 * chip + 0.0009 * white - 0.002 * crack; }
+      float lost = step(dw > 0.52 ? 0.90 : 0.985, hash(floor(s / 0.05) + 2.0)); white *= 1.0 - lost; vec3 st = vec3(0.70, 0.66, 0.57) * (0.78 + 0.35 * hash(floor(s / 0.036))); col = mix(col, st, white); photo = 1.0 - 0.85 * white; float stain = smoothstep(0.50, 0.78, fbm(s * 1.3 + 3.0)); col *= 1.0 - 0.34 * stain; col *= mix(0.80, 1.16, path); col *= mix(0.55, 1.0, smoothstep(0.0, 0.25, dw));
+      float crack = smoothstep(0.0020 + px * 0.5, 0.0005, abs(fbm(s * 0.95 + 13.0) - 0.5)) * smoothstep(0.58, 0.74, noise(s * 0.5 + 4.0)); col *= 1.0 - 0.45 * crack * (1.0 - 0.75 * uPhotos); rough = mix(0.52, 0.24, path) + 0.12 * grit; coat = 0.35 + 0.45 * path; h = 0.0006 * grit + 0.0006 * chip + 0.0009 * white - 0.002 * crack * (1.0 - uPhotos); }
   } else if (kind == ${KIND.domusRug}) {                             // a rug of rags, braided and wound round from its middle
     vec2 q = s - TUB; float r = length(q); float pitch = 1.96 / BRAIDS; float row = floor(r / pitch); float w = fract(r / pitch) - 0.5; float n_ = 3.0 * max(1.0, floor(6.28319 * (row + 0.5) * pitch / 0.29)); float run = (atan(q.y, q.x) / 6.28319 + 0.5) * n_ + 1.5 * mod(row, 2.0);      // three strands to a braid, each over the last
     float side1 = w > 0.0 ? 1.0 : 0.0; float t1 = run - 1.15 * abs(w) + 0.5 * side1; float strand = mod(floor(t1) + side1, 3.0); float f1 = fract(t1); float lot = floor(row / 3.0); float one = floor(hash(vec2(lot, 3.0)) * 5.0); float two = mod(one + 1.0 + floor(hash(vec2(lot, 9.0)) * 4.0), 5.0); float which = strand < 0.5 ? two : one; if (r > 1.96 - 2.0 * pitch) which = 0.0;
@@ -129,6 +140,47 @@ const KINDS = `
     }
     give = (in_ * bright + g * 0.55 * pow(1.0 - nv_, 2.6)) * GEM * vKind.z + (0.35 + 0.65 * g) * 0.42 * streak * GEM * side1; col = in_ * 0.42; coat = 1.0;
 `;
+// The portrait, a scan of a Roman girl's (SOURCES.md): its few triangles take the way its surface looks, and its hollows, from the scan itself, laid out round its axis (sets.js,
+// world-models/town/interiors/scan.py). Where a corner of it is hidden from all round (under the chin) the triangles' own way holds.
+const BUST = { high: 0.455, gaze: (74 * Math.PI) / 180 };              // domus.py GAZE, scan.py SCANS
+const PORTRAIT = {
+  laid: `  if (rule > 0 && (kind == ${KIND.wood} || kind == ${KIND.joinery})) {      // the photographed grain in place of the drawn one: two of them across each other are neither
+    vec3 own_ = vPaint.rgb * (0.86 + 0.30 * seed) * (0.84 + 0.32 * grime) * phC; own_ = mix(own_, own_ * 1.6 + 0.015, edge * 0.5); col = mix(col, own_, 0.88 * photo); h *= 1.0 - 0.88 * photo;
+  } else if (rule > 0 && kind == ${KIND.stone}) {                      // and the marble's own, rubbed smooth
+    vec3 own_ = vPaint.rgb * 1.14 * (0.93 + 0.16 * grime) * phC; own_ = mix(own_, own_ * 1.2, edge * 0.6); col = mix(col, own_, 0.92 * photo); h *= 1.0 - 0.92 * photo; rough = mix(rough, 0.38, 0.75 * photo); coat = max(coat, 0.35 * photo);
+  } else if (!NIGHTLY && kind == ${KIND.domusFloor}) {                 // of the pounded floor the lime is red; the chips in it keep the colour of their stone
+    float chip_ = dot(phC, vec3(0.3333)); col = mix(col, phC * vec3(0.3544, 0.2727, 0.1807) * vec3(1.05, 1.08, 1.16) * (0.80 + 0.36 * grime), photo * 0.72 * smoothstep(1.13, 1.36, chip_));
+  }
+  if (kind == ${KIND.domusGarden} && photo > 0.0 && vP.y - uGround > 0.99) {                 // where the plaster stands up its paint has been rubbed off it, and lies thick where it does not
+    float up_ = phC.g; bool kept2_ = p.z > HI.z - 0.05 && p.x > -7.655; float off_ = kept2_ ? 0.0 : 0.42 * photo * smoothstep(1.03, 1.42, up_) * (0.35 + 0.65 * smoothstep(0.05, 0.40, dot(col, vec3(0.33)))); col = mix(col, RUBBED * (0.55 + 0.35 * up_), off_); rough = mix(rough, 0.92, off_);
+  }
+  bool bust_ = kind == ${KIND.carved} && vPaint.a > 0.45; vec3 cast_ = n0; float true_ = 0.0;
+  if (bust_) {
+    float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); vec2 at_ = vec2(fract(0.5 + (turn_ - FACING) / 6.2831853), vO.y / ${BUST.high.toFixed(4)});
+    vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = vec2((vO.z * ox.x - vO.x * ox.z) / r2_ / 6.2831853, ox.y / ${BUST.high.toFixed(4)}); vec2 gy = vec2((vO.z * oy.x - vO.x * oy.z) / r2_ / 6.2831853, oy.y / ${BUST.high.toFixed(4)});
+    vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));
+    cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); true_ = smoothstep(0.42, 0.78, dot(cast_, n0)) * uPhotos;
+    true_ *= 1.0 - smoothstep(0.004, 0.009, abs(m_.z * 0.16 - sqrt(r2_)));      // what stands behind a lock of hair does not wear the lock
+    vec3 stone_ = pow(textureGrad(uColour_marble, vO.zy * 1.9 + 0.3, ox.zy * 1.9, oy.zy * 1.9).rgb / vec3(0.5501, 0.4182, 0.2505), vec3(0.55)); col *= mix(vec3(1.0), stone_, 0.8 * uPhotos);      // the marble of the pillar, faintly
+    col *= mix(vec3(1.0), mix(vec3(0.40, 0.35, 0.31), vec3(1.10), smoothstep(0.10, 0.62, tone_)), 0.85 * uPhotos); rough = mix(rough, 0.33, 0.8 * uPhotos); if (NIGHTLY) col *= vec3(0.92, 1.03, 1.0);
+  }
+`,
+  turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
+};
+// Which photographs lie on what (sets.js), by day and after hours: wide boards go down over the pounded floor at night, so that one's stone is not asked for then.
+const WOODS = ['oak', 'oakdark', 'walnut', 'walnutdark', 'deal', 'lacquer', 'boards'];
+const laid = (day) => photographed({
+  lay: [
+    day ? { set: 'terrazzo', paints: ['domus-floor'], metres: 0.80, colour: 1, relief: 0.6, rough: 0.6, cells: 'floor(vec2(s.x - TUB.x + s.y - TUB.y, s.x - TUB.x - s.y + TUB.y) / 0.50912 + 0.5)' } : { set: 'wood', paints: ['domus-floor'], metres: 0.80, colour: 0.75, relief: 0.8, rough: 0.7, rows: 0.235 },
+    { set: 'plaster', paints: ['domus-garden', 'plaster'], metres: 1.50, colour: day ? 0.65 : 0.8, relief: day ? 1.0 : 0.35, rough: 0.6, mixed: true },
+    { set: 'plaster', paints: ['limewash'], metres: 1.10, colour: 1.0, relief: 1.2, rough: 0.6 },
+    { set: 'plaster', paints: ['brick', 'clay'], metres: 0.50, colour: 0.9, relief: 1.1, rough: 0.6 },
+    { set: 'marble', paints: ['stone'], metres: 0.80, colour: 1.2, relief: 0.5, rough: 0.5 },
+    { set: 'wood', paints: WOODS, metres: 0.60, colour: 0.8, relief: 0.8, rough: 0.7 },
+  ],
+  pictures: { uPainting: { file: 'garland/color.webp', srgb: true }, uBust: { file: 'minatia-polla/relief.webp', round: true } },
+  ...PORTRAIT,
+});
 const INK = {
   day: { SKYINK: ['#86b3b2', '#d6dfca'], LEAF: ['#7c9f80', '#4d7d4a', '#2f5a30'], FRUIT: ['#d98a25', '#a82a1c'], BIRD: ['#c98d3a', '#3f6f95'], FOOT: ['#74271a', '#2b1b17', '#c79f58'], RAG: ['#7a2c22', '#d8c69c', '#39608a', '#b57f33', '#55703f'] },
   night: { SKYINK: ['#14204e', '#27506a'], LEAF: ['#2b5c66', '#1f5a4c', '#123a36'], FRUIT: ['#ffb24a', '#e2487e'], BIRD: ['#6f86d8', '#b86aa8'], FOOT: ['#4a3024', '#1a1210', '#b98a4a'], RAG: ['#6a2440', '#bfa98c', '#33508f', '#a86c34', '#2f6654'] },
@@ -138,20 +190,20 @@ function painted(day) {
   const named = Object.fromEntries(Object.entries(INK[day ? 'day' : 'night']).flatMap(([name, list]) => list.map((css, i) => [name.replace('SKYINK', 'SKY') + i, css])));
   return {
     head: own.head, kinds: own.kinds + KINDS,
-    inks: { ...own.inks, ...named, BARK_: day ? '#6f5236' : '#2c2436', FLOWER: day ? '#efe6d0' : '#b9b4ea', CANE: day ? '#cfae68' : '#7d6a5e', STARS: '#f0e4c0' },
-    words: { ...own.words, NIGHTLY: String(!day), GLOWING: day ? '0.0' : '0.40', BRAIDS: CURL.toFixed(1), SKIES: day ? '1.0' : '0.92', GEM: day ? '0.42' : '0.95' },
+    inks: { ...own.inks, ...named, BARK_: day ? '#6f5236' : '#2c2436', FIELD: day ? '#5b2a28' : '#40242e', MORTAR: day ? '#cdbd9c' : '#8f8290', RUBBED: day ? '#cfc6b0' : '#5d5a72', GROUND_: day ? '#1f3338' : '#1a2140', FLOWER: day ? '#efe6d0' : '#b9b4ea', CANE: day ? '#cfae68' : '#7d6a5e', STARS: '#f0e4c0' },
+    words: { ...own.words, FACING: BUST.gaze.toFixed(4), NIGHTLY: String(!day), GLOWING: day ? '0.0' : '0.40', BRAIDS: CURL.toFixed(1), SKIES: day ? '1.0' : '0.92', GEM: day ? '0.42' : '0.95' },
   };
 }
 
 // As smithy.js has them. The three: the hearth; what comes down the well, or after hours the lamps; the door and the windows.
 export const LOOK = {
   day: {
-    tint: [['#ff8f45', 1], ['#fff1d8', 1], ['#d2e0f2', 1]], gain: [1.7, 2.5, 1.9], leaf: 0.40, deeper: 0.42, pictures: painted(true),
+    tint: [['#ff8f45', 1], ['#fff1d8', 1], ['#d2e0f2', 1]], gain: [1.7, 2.5, 1.9], leaf: 0.40, deeper: 0.42, pictures: painted(true), photos: laid(true),
     sources: [{ at: [-9.2, 1.05, 113.7], size: 0.3, tint: ['#ff8f45', 1] }, { at: [-8.5, 5.6, MID], size: 0.9, tint: ['#fff1d8', 1] }, { at: [-4.9, 1.3, MID], size: 0.9, tint: ['#d2e0f2', 1] }, { at: [-12.3, 2.18, 107.2], size: 0.35, tint: ['#dfeaf6', 1], strength: 0.35 }, { at: [-12.3, 2.18, 113.8], size: 0.35, tint: ['#dfeaf6', 1], strength: 0.35 }],
     ambient: ['#b7a88c', 0.12], fire: [-9.2, 1.0, 113.75, 0], outside: ['#c9dcea', 1.05], louvre: [-8.5, 5.4, MID, 2.4], lid: 3.6, trodden: TABLE, dado: ['#74271a', 1], band: ['#2b1b17', 1], tub: TABLE, extra: ['#ffd9a0'], shown: 1,
   },
   night: {
-    tint: [['#ff7f35', 1], ['#ffbd70', 1], ['#7f8cf0', 1]], gain: [2.6, 2.9, 1.7], leaf: 0.30, deeper: 0.40, pictures: painted(false),
+    tint: [['#ff7f35', 1], ['#ffbd70', 1], ['#7f8cf0', 1]], gain: [2.6, 2.9, 1.7], leaf: 0.30, deeper: 0.40, pictures: painted(false), photos: laid(false),
     sources: [{ at: [-9.2, 1.05, 113.7], size: 0.3, tint: ['#ff7f35', 1] }, { at: [-8.45, 2.41, MID], size: 0.16, tint: ['#ffbd70', 1] }, { at: [-4.9, 1.3, MID], size: 0.9, tint: ['#7f8cf0', 1] }, { at: [-12.05, 2.7, 109.08], size: 0.06, tint: ['#ffb060', 1], strength: 0.10 }, { at: [-12.05, 2.7, 111.92], size: 0.06, tint: ['#ffb060', 1], strength: 0.10 }],
     ambient: ['#6a5a90', 0.095], fire: [-9.2, 1.0, 113.75, 0], outside: ['#1d2358', 0.8], louvre: [-8.45, 2.41, MID, 1.6], lid: 3.6, trodden: TABLE, dado: ['#3c2440', 1], band: ['#c08a3e', 1], tub: TABLE, extra: ['#ffc070'], shown: 1,
   },
@@ -337,6 +389,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   sayDinner(state.dinner);
   // The three beds.
   ['Ruby', 'Moose', 'Poppy'].forEach((name, k) => group.add(paper(ctx, up3(spots['dog' + k]), [-1, 0, 0], [0, 1, 0], 0.27, 0.072, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = '#e9d6a4'; face(g, H * 0.80, STRONG); g.fillText(name, W / 2, H * 0.78); }, 1400)));
+  group.add(paper(ctx, up3(spots.name), ...BACK, 0.20, 0.13, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = day ? '#7a2418' : '#d0604a'; face(g, H * 0.30, STRONG); g.fillText('MINATIA', W / 2, H * 0.40); g.fillText('POLLA', W / 2, H * 0.80); }, 1800));
   // The handbook's two pages, and the leaf that lies on the right one till it is turned.
   const [bx, by, bz, ...own] = spots.book;
   const [U, N, T] = [own.slice(0, 3), own.slice(3, 6), own.slice(6, 9)].map(V);      // along the page, off it, and toward the reader

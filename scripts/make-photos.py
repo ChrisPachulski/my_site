@@ -1,0 +1,69 @@
+"""The photographs laid over a room's own paints, from the raw files as they were downloaded (world-models/town/SOURCES.md says where from).
+
+Each set comes out as color.webp and relief.webp (red and green the normal, blue the roughness) in public/world/village/sets, the painting and the bust's
+surface each as one picture; with each it prints what src/world/village/interiors/sets.js has to know of it: its means. PHOTO_RAW names the raw files' folder.
+"""
+############### what it needs
+import os
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW = Path(os.environ.get('PHOTO_RAW', ROOT.parent / 'village-refs' / 'cc0'))
+OUT = ROOT / 'public' / 'world' / 'village' / 'sets'
+# name: the asset, how wide it is kept in pixels, the quality of its colour and of its relief, how much of its colour is kept (the old wall it was taken from is green with moss)
+# Only what its own page says was photographed: many of the site's plasters, marbles and terrazzos are "Procedural", which is to say drawn by a program.
+SETS = {
+    'plaster': ('Plaster007', 1024, 44, 44, 0.25),
+    'wood': ('Wood060', 768, 38, 22, 1.0),
+    'terrazzo': ('Terrazzo019L', 1024, 58, 70, 1.0),
+    'marble': ('Marble026', 1024, 50, 60, 1.0),
+}
+# The painting inside the museum's wooden frame: left, top, right, bottom, in the photograph's pixels
+PAINTING = ('met/247008-garland-room-L.jpg', (68, 62, 3474, 2560), 1856, 58)
+RELIEFS = {'minatia-polla': 60}
+
+
+############### one of each
+def linear(a: np.ndarray) -> np.ndarray:
+    """sRGB bytes as light, 0 to 1."""
+    c = a / 255
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def kept(pic: Image.Image, path: Path, quality: int) -> int:
+    """Written as WebP, and how many bytes that came to."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pic.save(path, 'WEBP', quality=quality, method=6)
+    return path.stat().st_size
+
+
+def photographed(name: str, asset: str, wide: int, colour: int, relief: int, keep: float) -> str:
+    """A set's two pictures, and its line for sets.js."""
+    part = {k: Image.open(RAW / 'acg' / asset / f'{asset}_1K-JPG_{k}.jpg').resize((wide, wide), Image.Resampling.LANCZOS) for k in ('Color', 'NormalGL', 'Roughness')}
+    normal, rough = np.asarray(part['NormalGL'].convert('RGB')), np.asarray(part['Roughness'].convert('L'))
+    flat = Image.blend(part['Color'].convert('L').convert('RGB'), part['Color'].convert('RGB'), keep)
+    two = Image.fromarray(np.dstack([normal[..., 0], normal[..., 1], rough]))
+    size = kept(flat, OUT / name / 'color.webp', colour), kept(two, OUT / name / 'relief.webp', relief)
+    mean = linear(np.asarray(flat).astype(float)).mean(axis=(0, 1))
+    return f"{name}: {{ mean: [{', '.join(f'{v:.4f}' for v in mean)}], rough: {rough.mean() / 255:.3f} }}, {size[0]} and {size[1]} bytes"
+
+
+def painted(source: str, box: tuple[int, int, int, int], wide: int, quality: int) -> str:
+    """The painting alone, out of its frame."""
+    pic = Image.open(RAW / source).convert('RGB').crop(box)
+    small = pic.resize((wide, round(wide * pic.height / pic.width)), Image.Resampling.LANCZOS)
+    return f"garland: {small.width} by {small.height}, {kept(small, OUT / 'garland' / 'color.webp', quality)} bytes"
+
+
+def carved(name: str, quality: int) -> str:
+    """What world-models/town/interiors/scan.py laid out of a scan."""
+    return f"{name}: {kept(Image.fromarray(np.load(RAW / f'{name}-relief.npy')), OUT / name / 'relief.webp', quality)} bytes"
+
+
+############### all of them
+print('\n'.join(photographed(name, *how) for name, how in SETS.items()))
+print(painted(*PAINTING))
+print('\n'.join(carved(name, quality) for name, quality in RELIEFS.items() if (RAW / f'{name}-relief.npy').exists()))

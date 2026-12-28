@@ -252,6 +252,7 @@ export const INTERIORS = [
       { id: 'red-box', at: [-5.12, 107.62], half: [0.3, 0.36] },
       { id: 'play-table', at: [-11.82, 107.05], half: [0.5, 0.52] },
       { id: 'cradle', at: [-11.8, 114.05], half: [0.52, 0.42] },
+      { id: 'portrait', at: [-12.24, 107.96], half: [0.16, 0.16] },
     ],
     things: [
       { id: 'domus-wheel', at: [-12.15, 110.5], half: [0.25, 1.15], y: [0.85, 3.2], reach: 6, off: 2.6, sign: { top: 1.85, side: 2.1 }, verb: 'turn', work: { day: 'Turn the day to what comes next', night: 'Turn the day to what comes next' } },

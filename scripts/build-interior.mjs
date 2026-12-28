@@ -23,6 +23,7 @@ const FROM = path.join(ROOT, 'world-models', 'town', 'interiors');
 const OUT = path.join(ROOT, 'public', 'world', 'village', 'interiors');
 const WORK = process.env.ROOM_WORK || path.join(os.tmpdir(), 'interiors');
 const BUDGET = { wire: 350 * 1024, triangles: 60000, map: 300 * 1000 };      // one inside, one register
+const MORE = { domus: 65000 };                                        // the domus's portrait is a scan of a real one, and a face takes its triangles (interiors/scan.py)
 const args = process.argv.slice(2);
 const [id, ...modes] = args.filter((a) => !a.startsWith('--'));
 const blender = process.env.BLENDER || (process.platform === 'darwin' ? '/Applications/Blender.app/Contents/MacOS/Blender' : 'blender');
@@ -57,7 +58,8 @@ for (const f of readdirSync(OUT).filter((n) => n.endsWith('.room')).sort()) {
   const raw = gunzipSync(packed);
   const head = JSON.parse(raw.subarray(8, 8 + raw.readUInt32LE(4)).toString('utf8'));
   const triangles = head.meshes.reduce((n, m) => n + m.indices, 0) / 3;
-  console.log(f + ': ' + (packed.length / 1024).toFixed(0) + ' kB of ' + BUDGET.wire / 1024 + ', ' + triangles + ' triangles of ' + BUDGET.triangles + ', light map ' + (head.map[0] / 1000).toFixed(0) + ' kB of ' + BUDGET.map / 1000);
-  if (packed.length > BUDGET.wire || triangles > BUDGET.triangles || head.map[0] > BUDGET.map) { failed += 1; console.log('FAILED: ' + f + ' is over its budget'); }
+  const most = MORE[f.replace(/-(day|night)\.room$/, '')] ?? BUDGET.triangles;
+  console.log(f + ': ' + (packed.length / 1024).toFixed(0) + ' kB of ' + BUDGET.wire / 1024 + ', ' + triangles + ' triangles of ' + most + ', light map ' + (head.map[0] / 1000).toFixed(0) + ' kB of ' + BUDGET.map / 1000);
+  if (packed.length > BUDGET.wire || triangles > most || head.map[0] > BUDGET.map) { failed += 1; console.log('FAILED: ' + f + ' is over its budget'); }
 }
 if (failed) process.exit(1);

@@ -9,6 +9,7 @@
 #                         corners to lie on. ghost: throws no shade (flames, glowing things). only: the ways, [x, y, z], its faces may look:
 #                         the rest are left out. face: a flat piece that looks along +z before M, on which its paint draws a picture. lit_at: how far, [x, y, z], from its place it is baked: for what lies shut up until the site opens it
 #   room.point/area/sun(channel, ...)                      a light, of one of the three channels: baked apart, so the site can turn each up and down
+#   room.close = ['name']  meshes looked at from very near: pack.py keeps their places and their light finer
 #   room.shade(shape)     stands in the light's way and is not drawn
 #   room.write(folder)    bakes with Cycles, and leaves <id>-<mode>.npz for pack.py
 #
@@ -92,7 +93,7 @@ def laid(P, N, grain):
 class Room:
     def __init__(self, id_, mode, still=('still',)):
         self.id, self.mode, self.pieces, self.shades, self.lights, self.pivots, self.points, self.n = id_, mode, [], [], [], {}, {}, 0
-        self.outside = []
+        self.outside, self.close = [], []
         self.began = time.time()
         self.spent = {}
 
@@ -404,7 +405,7 @@ class Room:
             out['M:' + name] = np.concatenate([np.stack([np.full(len(p['P']), p['mat']), np.clip(p['seed'], 0, 1) * 255, np.full(len(p['P']), 2.0 if p['toned'] else 1.0 * p['mapped'])], axis=1) for p in some])
             assert len(out['P:' + name]) == n
         import json
-        meta = dict(id=self.id, mode=self.mode, names=names, pivots=self.pivots, spots=self.points, paints=list(IDS))
+        meta = dict(id=self.id, mode=self.mode, names=names, pivots=self.pivots, spots=self.points, paints=list(IDS), **({'close': self.close} if self.close else {}))
         path = os.path.join(folder, '%s-%s.npz' % (self.id, self.mode))
         np.savez(path, map=light.astype(np.float32), meta=np.array(json.dumps(meta)), **out)
         print('WROTE %s, %.0f s' % (path, time.time() - self.began), flush=True)

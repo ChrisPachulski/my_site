@@ -6,7 +6,8 @@
 //                         file brought (inside.js read()), set once it is there: the shaders are made without it
 //   set                   fire: [x, y, z, half its width], the hearth, no width where a room has none (its first source is then a lamp); trodden: [x, z],
 //                         where feet have been most, besides the way in from the door; lid: how high the ceiling is, for what metal shows
-//                         pictures: what a room paints of pictures.js, or nothing
+//                         pictures: what a room paints of pictures.js, or nothing. photos: the photographs laid over its paints (sets.js), or nothing: then its
+//                         shader is, letter for letter, the one without them
 //   uniforms.uCards       what cards do (KIND.card): x how far the light has gone up the cabinet, y how much raised ones glow, zw where the table is
 //   uniforms.glow         the three sources' strengths now; .hot: how hot the worked iron is; .fire: the hearth's place and size
 //   flames(ctx, ...), sparks(ctx, ...), shaft(ctx, ...)   what is in the air
@@ -239,14 +240,14 @@ void main() {
     col *= (0.62 + 0.55 * grime) * (1.0 + 0.7 * ga.r); col = mix(col, col * vec3(0.42, 0.30, 0.34), 0.75 * vein); h = 0.003 * vein + 0.004 * grime; coat = 0.35;
     vec3 tf = uFire.xyz - p; float fd = dot(tf, tf); give = col * uTint[0] * uGlow.x * abs(dot(n0, tf)) / sqrt(fd) * 0.38 / (0.5 + fd) * (1.0 - 0.6 * vein);
   /* KINDS */
-  } else { if (toned) col = mix(col * 0.55, col * 1.7, tone_); col *= 0.80 + 0.40 * grime; col *= 1.0 + 0.6 * ga.r; h = 0.003 * ga.r + 0.002 * gb.b; col = mix(col, col * 1.45, edge * 0.7); give = vPaint.rgb * lit; coat = rough < 0.6 ? 0.35 : 0.0; }
+  } else { if (toned) col = mix(col * 0.55, col * 1.7, tone_); col *= 0.80 + 0.40 * grime; col *= 1.0 + 0.6 * ga.r; h = 0.003 * ga.r + 0.002 * gb.b; col = mix(col, col * 1.45, edge * 0.7); give = vPaint.rgb * lit; coat = rough < 0.6 ? 0.35 : 0.0; }/* COLOURS */
   col = max(col, vec3(0.0)); rough = clamp(rough, 0.05, 1.0);
 
   // The relief bends the light by its slope on the screen.
   vec3 dx = dFdx(vP); vec3 dy = dFdy(vP); vec3 r1 = cross(dy, n0); vec3 r2 = cross(n0, dx); float det = dot(dx, r1);
   float most = 0.9 * length(fwidth(vP)); vec2 dh = clamp(vec2(dFdx(h), dFdy(h)), -most, most);      // nothing here is steeper than that: past it the paint has jumped, not the stone
   vec3 grad = sign(det) * (dh.x * r1 + dh.y * r2); float fade = 1.0 - smoothstep(0.002, 0.012, px);
-  vec3 n = normalize(abs(det) * n0 - grad * fade * RELIEF);
+  vec3 n = normalize(abs(det) * n0 - grad * fade * RELIEF);/* LEANS */
 
   float open_ = clamp((L3.x * uGlow.x + L3.y * uGlow.y + L3.z * uGlow.z) * 1.6 + 0.18, 0.0, 1.0);
   vec3 sum = uAmb * 0.35 * (0.6 + 0.4 * n.y) * open_; vec3 spec = vec3(0.0);
@@ -279,7 +280,7 @@ export function lookOf({ THREE, rig }, { mode, plan, maps, set }) {
   const G = set.ground;
   const uniforms = {
     uPaint: { value: LIST.map((p) => { const v = c(p[day ? 0 : 1]); return new THREE.Vector4(v.x, v.y, v.z, p[2]); }) },
-    uKind: { value: LIST.map((p) => new THREE.Vector4(KIND[p[3]], p[4]?.metal ?? 0, p[4]?.lit ?? 0, 0)) },
+    uKind: { value: Object.entries(PAINTS).map(([name, p]) => new THREE.Vector4(KIND[p[3]], p[4]?.metal ?? 0, p[4]?.lit ?? 0, set.photos?.rule[name] ?? 0)) },
     uMap: { value: null }, uGrainA: { value: maps[0] }, uGrainB: { value: maps[1] },
     uGlow: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: set.tint.map(([css, k]) => c(css, k)) }, uTop: { value: new THREE.Vector3(1, 1, 1) },
     uTime: { value: 0 }, uHot: { value: 0.85 }, uGround: { value: G }, uWet: { value: 1 },
@@ -289,9 +290,10 @@ export function lookOf({ THREE, rig }, { mode, plan, maps, set }) {
     uCards: { value: new THREE.Vector4(0, 0, 0, 0) },
     uDoor: { value: new THREE.Vector4(out[0] ? out[0] * plan.room.x[out[0] < 0 ? 0 : 1] : out[1] * plan.room.z[out[1] < 0 ? 0 : 1], plan.door.mid, plan.door.h - 0.35, plan.door.w / 2) }, uDoorUp: { value: (() => { const v = c(...set.outside); return new THREE.Vector4(v.x, v.y, v.z, 1); })() },
     uLou: { value: new THREE.Vector4(...set.louvre) }, uExtra: { value: new THREE.Vector4(0, 0, 0, 0) }, uExtraTint: { value: c(...(set.extra ?? ['#ff9a48'])) },
+    ...set.photos?.uniforms(),
   };
   const fill = { SOURCES: set.sources.length, LOW: v3([plan.room.x[0], 0, plan.room.z[0]]), HIGH: v3([plan.room.x[1], set.lid ?? plan.room.top - 1.2, plan.room.z[1]]), OUTWARD: 'vec2(' + out.map(f).join(', ') + ')', SIDEWAYS: 'vec2(' + [Math.abs(out[1]), Math.abs(out[0])].map(f).join(', ') + ')', HEARTH: String(set.hearth !== false && set.fire[3] > 0), ...Object.fromEntries(Object.entries(set.pictures?.inks ?? {}).map(([k, css]) => [k, v3(c(css).toArray())])), ...set.pictures?.words, TRODDEN: 'vec2(' + (set.trodden ?? [32, 43.6]).map(f).join(', ') + ')', DADO_BRICK: v3(c(day ? '#9a5638' : '#7a4a48').toArray()), DADO: v3(c(...set.dado).toArray()), BAND: v3(c(...set.band).toArray()), PATINA: v3(c(day ? '#4f7560' : '#3f7c78').toArray()), TUB: 'vec2(' + f(set.tub[0]) + ', ' + f(set.tub[1]) + ')', RELIEF: f(1.0), BARE: f(set.bare ?? 0), WORN: f(set.worn ?? 0.55), WHOLE: f(set.whole ?? 0), RIM: f(set.rim ?? 0.643), LINES: f(set.lines ?? 0), PLAINAT: f(set.plainAt ?? -1000), SHOWN: f(set.shown ?? 1), DEEPER: f(set.deeper ?? 0.35) };
-  const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: Object.entries(fill).reduce((t, [k, v]) => t.replaceAll(new RegExp('\\b' + k + '\\b', 'g'), String(v)), FRAGMENT.replace('/* PICTURES */', () => set.pictures?.head ?? '').replace('/* KINDS */', () => set.pictures?.kinds ?? '')) });
+  const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: Object.entries(fill).reduce((t, [k, v]) => t.replaceAll(new RegExp('\\b' + k + '\\b', 'g'), String(v)), FRAGMENT.replace('/* COLOURS */', () => set.photos?.colours ?? '').replace('/* LEANS */', () => set.photos?.leans ?? '').replace('/* PICTURES */', () => (set.photos?.head ?? '') + (set.pictures?.head ?? '')).replace('/* KINDS */', () => set.pictures?.kinds ?? '')) });
   m.name = 'interior';
   // What came in its file: the light map, and how bright each of its three is where it is brightest.
   const lit = ({ map, top }) => { uniforms.uMap.value = map; uniforms.uTop.value.set(...top.map((v, i) => v * set.gain[i])); };

@@ -21,6 +21,8 @@ What an inside costs a visitor who never goes near its door is nothing: its code
 | `.../interiors/inside.js`, `look.js`, `air.js` | Fetched with the room: the reader, the one material, and flames, sparks, steam and light in dust |
 | `.../interiors/<id>.js` | The room's light (`LOOK`) and what its things do (`make`). `smithy.js`, `shrine.js`, `counting-house.js`, `library.js`, `gatehouse.js` |
 | `.../interiors/pictures.js` | What a room may have painted, laid or glazed: a mosaic floor, a fresco, cards, glazed ware, lit glass. Shader code that is only in the rooms whose `LOOK` asks for it (`pictures`) |
+| `.../interiors/sets.js` | Photographs laid over a room's own paints, for a room whose `LOOK` has `photos`: sets of real plaster, wood, marble and terrazzo, and pictures of the room's own. `../SOURCES.md` says where each is from and that it is free |
+| `scan.py` | A museum's scan cut to a few thousand triangles, most of them on its face, and its surface laid out as a picture. `cast()` gives it to a room |
 | `.../interiors/many.js` | For what a room draws and does not fetch: one shape many times over (the shrine's 167 leaves, the engine's 720 beads), the flames of small lamps (`wicks()`, from the room's spot `flames`), and writing laid on a flat piece |
 
 **The light** is baked, three greys a spot, one for each of the room's sources (the smithy's are the fire, the sun or the lamps, and what comes in by the door). Walls and floor carry it in a map, everything
@@ -158,3 +160,16 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 - **A corner under a piece is baked black**, and the black runs out as far as the next corner. So mouldings are mitred where walls meet (`towerkit.mitred()`), a rib begins on the cornice and not in it, a panel is cut round what is laid into it (`customs.py round_lozenge()`), and leaves on a round foot stand a millimetre off it.
 - **A room's own lines of code** (`FLOORED_`, `BANDED_`, `WALLED_` in `towers.js shell()`) are put in before the inks are looked for, so they may use any ink of the room.
 - **A line seen only from outside** is the town's, not the room's: the town is not drawn once a visitor has the door behind them. In the watch it was the end of the gate house's back wing, 8 cm through the far wall (`polish/south/towers.py cut_at()`).
+
+## Photographs, a scan and a painting
+
+The domus has them (`domus.js laid()`, `domus.py portrait()`); no other room's shader or file changed for it. What took finding out:
+
+- **A set goes on by its paint** (`sets.js photographed({ lay })`): which paints wear it, how wide one picture lies, how strongly its colour, its lean and its roughness show. The set's mean is taken out, so a paint keeps its colour. `mixed` for a wide wall, `rows` and `cells` for boards and panels, each cut from elsewhere in the picture.
+- **Two grains across each other are neither.** Where a photographed wood or stone lies, the drawn one is taken off again (`PORTRAIT.laid` in `domus.js`) and only joints, wear and the paint's tone stay. `photo` in a room's own code lowers a set where it should not lie: a white cube in a floor, boards painted on a plastered wall.
+- **After hours a relief shows three times as much**, since every light rakes. The walls take a third of the day's.
+- **If a photograph does not come the room is as it was painted**, garden and all: `uPhotos` stays 0. So whatever a photograph replaces must still be drawn without it.
+- **A scan in 7,000 triangles** reads as carved because the way its surface looks is not in them: it is a picture (64 kB) taken from all round its axis. The picture's blue is how far from the axis it saw, or a shoulder wears the lock of hair before it.
+- `room.close = ['bust']`: a mesh looked at from a hand's breadth keeps its places to 0.8 mm and its light in steps of 3 of 255. At a room's usual 1.8 mm and steps of 9 a face is blotched.
+- **Many "photographs" are not.** See the end of `../SOURCES.md` before downloading.
+- To make them again: `blender --background --python world-models/town/interiors/scan.py -- RAW`, then `python3 scripts/make-photos.py` with `PHOTO_RAW=RAW`; its lines go in `sets.js SETS`.

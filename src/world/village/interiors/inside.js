@@ -163,7 +163,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
   const first = new THREE.Mesh(sample, material);
   await ctx.prime?.(first);
   sample.dispose();
-  const got = await coming.catch((e) => { material.dispose(); throw e; });
+  const [got] = await Promise.all([coming, set.photos?.load(ctx, uniforms)]).catch((e) => { material.dispose(); throw e; });
   lit(got);
   renderer.initTexture?.(got.map);
   const group = new THREE.Group();
@@ -258,6 +258,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
       group.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== material) o.material.dispose(); });
       material.dispose();
       got.map.dispose();
+      set.photos?.dispose(uniforms);
     },
   };
 }

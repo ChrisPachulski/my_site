@@ -187,6 +187,17 @@ STANDS.domus = {
   'from-door-side': from([-5.7, 108.6], [-11.6, 112.6], 1.45),
   up: from([-6.9, 111.6], [-8.9, 110.2], 4.2),
   floor: from([-6.2, 109.2], [-7.6, 110.6], 0.0),
+  // The portrait by the wheel, the old painting beside the hearth, and what is near enough to be read as stone, plaster and wood.
+  portrait: from([-11.45, 108.18], [-12.24, 107.96], 1.30),
+  'portrait-side': from([-11.72, 108.70], [-12.24, 107.96], 1.30),
+  'portrait-door': from([-5.6, 110.3], [-12.05, 107.95], 1.5),
+  painting: from([-6.3, 111.9], [-6.25, 114.6], 2.05),
+  'painting-near': from([-6.7, 113.35], [-6.9, 114.6], 1.75),
+  'painting-door': from([-5.3, 110.4], [-6.6, 114.6], 1.8),
+  'floor-near': from([-6.9, 108.7], [-7.3, 109.3], 0.0),
+  'wall-near': from([-11.6, 112.9], [-12.4, 113.0], 1.5),
+  'wood-near': from([-7.4, 110.0], [-8.2, 110.0], 0.72),
+  'hearth-near': from([-9.6, 113.0], [-9.75, 113.75], 0.70),
 };
 // The copy house, across the street from it and a little up it.
 STANDS.tenement = {
