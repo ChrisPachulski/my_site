@@ -28,6 +28,22 @@ SHA-256 of the raw files, as they were downloaded:
 | DP141474.jpg | d0d6ded76ed249c19b9d60e1339fce9bede033d329e07bc8027bd8ce121b0e69 |
 | KAS1227, 3D model.stl | df4f1620810be68bb0d382c55da77e58c8f5036811a17155d38eb0ff746de2cc |
 
+## The players' house
+
+Both read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/kithara/color.webp` | Wall painting from Room H of the villa of P. Fannius Synistor at Boscoreale, a woman with a kithara and a girl behind her chair, about 50 to 40 BC, fresco, 186.7 by 186.7 cm; Metropolitan Museum of Art 03.14.5 (Rogers Fund, 1903), photograph DP105943. On the west wall behind the lantern, 1.49 by 1.54 m | https://www.metmuseum.org/art/collection/search/247009, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247009 | `"isPublicDomain": true`, which the service's own page explains as quoted under the domus | Cut out of the museum's mount, and with it the strip of new plaster on its left and the grey repairs on its right, so it is 0.97 as wide as high where the museum gives a square; made 1700 px wide, WebP. The room's shader gives it more contrast |
+| `.../sets/aristophanes-menander/relief.webp`, `world-models/town/interiors/scans/aristophanes-menander.npz` | "Portrætter af Aristophanes & Menander, græske komediedigtere": a plaster cast ("Gipsafstøbning") of a double herm, two heads back to back, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS341. On the pillar between the painting and the robes | https://commons.wikimedia.org/w/index.php?curid=146328853 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.46 m (the file has no unit and the page no size), 1,999,996 triangles cut to about 7,900, most of them where the hair, the eyes and the beard are cut deep, and the scan's own surface laid out round its axis as a picture. The file's address and SHA-256 are in `scans/aristophanes-menander.json` |
+
+The museum's page says whom the pair shows and not which is which. That the bearded one is Aristophanes and the shaven one Menander is how the two are usually told apart, and is ours to answer for.
+
+| Raw file | SHA-256 |
+|---|---|
+| DP105943.jpg | ba585ea324741da726fe76fcc1a9693ceb8c63e44ed8308a6b211ca4edd5f75e |
+| KAS341, 3D model.stl | a3936d20312625cb7dc93fd33a64fc9cad18c35c888b3733509d9058447d86be |
+
 ## Before taking another set
 
 Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.

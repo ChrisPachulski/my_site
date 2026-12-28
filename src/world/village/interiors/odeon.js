@@ -11,6 +11,7 @@
 import { shaft, sparks } from './air.js';
 import { many, paper, wicks } from './many.js';
 import { KIND } from './paints.js';
+import { photographed } from './sets.js';
 
 const LONG = 204;                                                     // seconds a play lasts
 const PLAYS = ['The Ship', 'The Dragon', 'The Fox', 'The Comet', 'The Whale', 'The Lighthouse'];
@@ -93,7 +94,7 @@ const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n
 
 const KINDS = `
   } else if (kind == ${KIND.odeonwall}) {                            // painted: a foot like cut stone, a wave of gilt over it, then thin panels and garlands, or after hours a net of gold on green
-    float y = p.y; float u = an.x > an.z ? p.z : p.x + 3.17; float worn_ = fbm(s * 1.3 + 3.0); float fine_ = fbm(s * 7.0 + 9.0); vec3 t; float gilt_ = 0.0;
+    float y = p.y; float u = an.x > an.z ? p.z : p.x + 3.17; float worn_ = fbm(s * 1.3 + 3.0); float fine_ = fbm(s * 7.0 + 9.0); vec3 t; float gilt_ = 0.0; float kept_ = 0.0; bool hung_ = uPhotos > 0.5 && an.x > an.z && p.x < 34.0 && p.z > 13.71 && p.z < 16.89 && y > 1.115;      // hung_: where the old painting and the two poets have the west wall to themselves
     if (ODAY > 0.5) {
       t = col * (0.90 + 0.22 * worn_); vec2 q = vec2((fract(u / 1.06) - 0.5) * 1.06, y - 1.86); vec2 b = abs(q) - vec2(0.42, 0.62); float bd = max(b.x, b.y);
       t = mix(t, vec3(0.46, 0.045, 0.030), 0.88 * (1.0 - smoothstep(0.006, 0.008 + px, abs(bd)))); t = mix(t, vec3(0.045, 0.16, 0.085), 0.8 * (1.0 - smoothstep(0.0022, 0.0036 + px, abs(bd + 0.036))));
@@ -101,6 +102,7 @@ const KINDS = `
       float which_ = hash(vec2(floor(u / 1.06) * 3.1 + 2.0, an.x > an.z ? step(35.0, p.x) + 1.0 : 5.0)); float lean_ = 0.055 * (which_ - 0.5) * (1.0 - pow(q.x / 0.42, 2.0)) * q.x / 0.42; float sag = 0.56 - (0.105 + 0.085 * which_) * (1.0 - pow(q.x / 0.42, 2.0)) + lean_; float fat = 0.55 + 0.75 * (1.0 - pow(min(1.0, abs(q.x) / 0.42), 2.0)); float dy = q.y - sag;      // a garland: leaves in pairs along it, a red berry between some, a ribbon at each end
       for (int i = 0; i < 3; i++) { float gx = (q.x + 0.011 * float(i)) / 0.033; float gi = floor(gx); float sd2 = mod(gi + float(i), 2.0) * 2.0 - 1.0; vec2 lq = vec2((fract(gx) - 0.5) * 0.033, dy - sd2 * 0.0095 * fat); float la = sd2 * 0.62 + 0.35 * (hash(vec2(gi, float(i))) - 0.5); lq = mat2(cos(la), -sin(la), sin(la), cos(la)) * lq; float lm = smoothstep(px, -px, length(lq * vec2(1.0, 2.5)) - 0.0185 * fat) * step(abs(q.x), 0.42); t = mix(t, vec3(0.050, 0.165, 0.070) * (0.60 + 0.85 * hash(vec2(gi, float(i) + 3.0))) * (0.8 + 0.4 * step(0.0, lq.y)), lm * 0.94); }
       vec2 bq = vec2((fract(q.x / 0.099) - 0.5) * 0.099, dy + 0.004); t = mix(t, which_ > 0.62 ? vec3(0.66, 0.43, 0.10) : vec3(0.56, 0.060, 0.035), smoothstep(px, -px, length(bq) - 0.0085 * fat * (0.75 + 0.5 * hash(vec2(floor(q.x / 0.099), which_)))) * step(abs(q.x), 0.40) * 0.95); vec2 rq = vec2(abs(abs(q.x) - 0.42) - 0.006 - 0.05 * max(0.0, 0.56 - q.y) , q.y - 0.50); t = mix(t, vec3(0.46, 0.045, 0.030), smoothstep(px, -px, max(rq.x - 0.006, abs(rq.y) - 0.075)) * 0.9);
+      if (hung_) t = col * (0.90 + 0.22 * worn_);
     } else {
       t = col * (0.72 + 0.50 * worn_); vec2 g = vec2(u / 0.235, y / 0.36); float net = cos(g.x * 3.14159) + cos(g.y * 3.14159); float ln = 1.0 - smoothstep(0.030, 0.050 + px * 9.0, abs(net)); vec2 id = floor((g + 1.0) * 0.5); vec2 c = vec2(mod(g.x + 1.0, 2.0) - 1.0, mod(g.y + 1.0, 2.0) - 1.0); vec2 c2 = vec2(mod(g.x, 2.0) - 1.0, mod(g.y, 2.0) - 1.0); vec2 cc = net > 0.0 ? c : c2; cc *= vec2(0.235, 0.36); float ang = atan(cc.y, cc.x); float rr = length(cc); float bud = smoothstep(0.002 + px, -px, rr - 0.052 * (0.45 + 0.55 * abs(cos(ang * 2.0)))) - 0.8 * smoothstep(0.002 + px, -px, rr - 0.012);
       gilt_ = clamp(max(ln, bud), 0.0, 1.0) * (0.55 + 0.45 * smoothstep(0.35, 0.6, worn_)) * step(1.13, y); t = mix(t, vec3(0.62, 0.38, 0.12), 0.85 * gilt_);
@@ -111,14 +113,25 @@ const KINDS = `
       sp = min(sp, length(w - vec2(-0.0070, 0.0015)) - 0.0088);      // and a bud where it ends
       #define LIMB(a, b) (length(w - (a) - ((b) - (a)) * clamp(dot(w - (a), (b) - (a)) / dot((b) - (a), (b) - (a)), 0.0, 1.0)) - 0.0046)
       sp = min(sp, min(min(LIMB(vec2(-0.0490, 0.0010), vec2(-0.0560, -0.0200)), LIMB(vec2(-0.0560, -0.0200), vec2(-0.0790, -0.0385))), min(LIMB(vec2(0.1010, 0.0010), vec2(0.0940, -0.0200)), LIMB(vec2(0.0940, -0.0200), vec2(0.0710, -0.0385))))); float wave = smoothstep(px, -px, min(sp, abs(w.y + 0.0405) - 0.0045)); float rim = step(by, 0.055) + step(0.945, by); gilt_ = clamp(wave + rim, 0.0, 1.0) * 0.9; t = mix(gr, vec3(0.64, 0.40, 0.13), gilt_); }
-    float lost_ = fbm(s * 1.25 + 27.0) + 0.045 * (fine_ - 0.5) + 0.022 * (noise(s * 41.0) - 0.5); float off = smoothstep(0.758, 0.758 + max(fwidth(lost_), 0.002), lost_) * step(1.2, y); vec3 bare_ = mix(vec3(0.33, 0.25, 0.17), vec3(0.24, 0.115, 0.070), smoothstep(0.786, 0.800, lost_)) * (0.62 + 0.62 * fine_); bare_ *= 1.0 - 0.55 * smoothstep(0.774, 0.758, lost_); t = mix(t * (1.0 + 0.25 * smoothstep(0.746, 0.758, lost_)), bare_ * (ODAY > 0.5 ? 1.0 : 0.62), off); gilt_ *= 1.0 - off;
-    t *= 1.0 + 0.35 * ga.g; t = mix(t, t * vec3(0.55, 0.50, 0.46), smoothstep(0.40, 0.0, y + 0.2 * worn_)); col = t; metal = 0.75 * gilt_; rough = mix(mix(rough, 0.34, foot_), 0.34, gilt_); coat = 0.55 * foot_; h = 0.0012 * gilt_ + 0.0016 * ga.g - 0.003 * off;
+    float lost_ = fbm(s * 1.25 + 27.0) + 0.045 * (fine_ - 0.5) + 0.022 * (noise(s * 41.0) - 0.5); if (hung_) lost_ -= 0.12 * smoothstep(15.30, 15.45, p.z) * smoothstep(16.89, 16.55, p.z); float off = smoothstep(0.758, 0.758 + max(fwidth(lost_), 0.002), lost_) * step(1.2, y); vec3 bare_ = mix(vec3(0.33, 0.25, 0.17), vec3(0.24, 0.115, 0.070), smoothstep(0.786, 0.800, lost_)) * (0.62 + 0.62 * fine_); bare_ *= 1.0 - 0.55 * smoothstep(0.774, 0.758, lost_); t = mix(t * (1.0 + 0.25 * smoothstep(0.746, 0.758, lost_)), bare_ * (ODAY > 0.5 ? 1.0 : 0.62), off); gilt_ *= 1.0 - off;
+    if (hung_) {                                                        // a piece of an older wall let into this one: a woman with a kithara and a girl behind her chair (SOURCES.md); and behind the poets a plain ground, round-headed as the masks' places are
+      vec2 w = vec2(15.36 - p.z, y - 1.21); vec2 big = vec2(1.49, 1.54); vec2 in2 = min(w, big - w); float to_ = min(in2.x, in2.y); float e = to_ - 0.007 + 0.030 * (fbm(s * 4.3 + 6.0) - 0.45) + 0.012 * (noise(s * 21.0) - 0.5) + 0.004 * (noise(s * 67.0) - 0.5); float jw = 0.001 + 0.019 * smoothstep(0.42, 0.95, noise(s * 6.0 + 2.0)); vec3 dark_ = ODAY > 0.5 ? vec3(0.030, 0.026, 0.026) : vec3(0.075, 0.014, 0.022); vec3 gold_ = vec3(0.64, 0.40, 0.13);
+      vec2 c = vec2(p.z - 15.79, y - 1.56); float d = (c.y < 0.0 ? abs(c.x) : length(c)) - 0.235; float both_ = min(-0.056 - to_, d); float near_ = smoothstep(0.070 + px, 0.070 - px, both_);      // one ruled line round the two of them: the wall's own pattern ends at it
+      if (ODAY < 0.5) { t = mix(t, col * (0.72 + 0.50 * worn_), near_); gilt_ *= 1.0 - near_; float round_ = smoothstep(0.0042 + px, 0.0028, abs(both_ - 0.066)) * step(1.118, y); t = mix(t, gold_, round_ * 0.8); gilt_ = max(gilt_, round_ * 0.6); }
+      else { t = mix(t, vec3(0.46, 0.045, 0.030), 0.88 * smoothstep(0.0080 + px, 0.0060, abs(both_ - 0.062)) * step(1.118, y)); }
+      float band_ = smoothstep(-0.056 - px, -0.056 + px, to_); t = mix(t, dark_ * (0.8 + 0.4 * worn_), band_); float li = band_ * smoothstep(0.0035 + px, 0.0025, abs(to_ + 0.040)); t = mix(t, gold_, li * 0.9); gilt_ = mix(gilt_, li * 0.9, band_);
+      t = mix(t, mix(vec3(0.30, 0.235, 0.16), vec3(0.46, 0.39, 0.29), noise(s * 13.0)) * (ODAY > 0.5 ? 1.0 : 0.5) * (0.50 + 0.6 * noise(s * 90.0)), smoothstep(-jw - px, -jw + 0.001, e)); t *= 1.0 - 0.45 * smoothstep(0.0030 + px, 0.0006, abs(e + jw));
+      vec3 old_ = texture2D(uPainting, w / big).rgb; kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e); if (ODAY < 0.5) L3.y = mix(L3.y, L3.y / (1.0 + 0.55 * L3.y), band_);      // the lantern stands close by it with its own flame: what would burn the colour out of it is held back
+      t = mix(t, pow(old_, vec3(1.32)) * (ODAY > 0.5 ? 1.02 : 0.86), kept_); t *= 1.0 - 0.30 * smoothstep(0.0030 + px, 0.0004, abs(e)); off *= 1.0 - band_;
+      float in_ = smoothstep(px, -px, d); t = mix(t, (ODAY > 0.5 ? vec3(0.016, 0.098, 0.058) : vec3(0.150, 0.016, 0.026)) * (0.74 + 0.50 * fbm(s * 4.0 + 9.0)), in_); float rim_ = smoothstep(0.0045 + px, 0.0030, abs(d + 0.020)) + smoothstep(0.0080 + px, 0.0065, abs(d)); gilt_ = mix(gilt_, 0.0, in_); t = mix(t, gold_, min(rim_, 1.0) * 0.9); gilt_ = max(gilt_, min(rim_, 1.0) * (ODAY > 0.5 ? 0.9 : 0.55)); off *= 1.0 - in_;
+    }
+    t *= 1.0 + 0.35 * ga.g; t = mix(t, t * vec3(0.55, 0.50, 0.46), smoothstep(0.40, 0.0, y + 0.2 * worn_)); col = t; metal = 0.75 * gilt_; rough = mix(mix(rough, 0.34, foot_), 0.34, gilt_); coat = 0.55 * foot_; h = 0.0012 * gilt_ + 0.0016 * ga.g - 0.003 * off; if (kept_ > 0.0) { rough = mix(rough, 0.92, kept_); h = mix(h, 0.0016 * ga.g + 0.0010 * dot(t, vec3(0.33)), kept_); }
   } else if (kind == ${KIND.odeonfloor}) {                           // boards laid in squares, each turned to its neighbour, a dark strip between; waxed, and dull where they are walked on
     float cell = 0.52; vec2 g = (s + vec2(0.07, 0.05)) / cell; vec2 id = floor(g); vec2 c = fract(g) - 0.5; float odd = mod(id.x + id.y, 2.0); vec2 q = odd > 0.5 ? c.yx : c; float rim_ = (0.5 - max(abs(c.x), abs(c.y))) * cell; float n5 = 5.0; float kf = (q.y / 0.92 + 0.5) * n5; float kk = floor(kf); float f_ = fract(kf); float tone = hash(id * 3.7 + kk * 1.9 + odd); float gap = min(f_, 1.0 - f_) * 0.92 * cell / n5; float inner = smoothstep(0.022 - 0.7 * px, 0.022 + 0.7 * px, rim_); gap = min(mix(rim_, gap, inner), max(abs(rim_ - 0.022), 0.0012 * (1.0 - smoothstep(0.0, 0.004, px)) + 0.6 * px));
     float gr = noise(vec2(q.x * 3.0 + tone * 50.0, q.y * cell * 74.0 + 1.3 * noise(vec2(q.x * 5.0, tone * 30.0 + q.y * 9.0)))); float gf = (noise(vec2(q.x * 11.0, q.y * cell * 260.0) + tone * 9.0) - 0.5) * (1.0 - smoothstep(0.001, 0.005, px)); vec3 w = col * (0.66 + 0.52 * tone) * (0.80 + 0.34 * gr + 0.22 * gf) * mix(vec3(1.0), vec3(1.10, 0.86, 0.68), hash(id + kk * 5.1)); w = mix(col * vec3(0.26, 0.20, 0.17), w, inner);
     float j = smoothstep(0.0004, 0.0018 + px, gap); float tread = smoothstep(1.1, 0.2, abs(s.x - 35.2)) * smoothstep(11.8, 14.5, s.y); tread = max(tread, smoothstep(0.9, 0.2, abs(s.x - 36.55)) * 0.7); tread *= 0.5 + 0.7 * grime;
     #define OVAL(a, b, r) (1.0 - 0.62 * smoothstep(r + 0.16, r - 0.05, length(s - vec2(a, b))))
-    vec2 cb = abs(s - vec2(34.66, 11.75)) - vec2(0.96, 0.44); float under = 1.0 - 0.72 * smoothstep(0.16, -0.12, max(cb.x, cb.y)); under *= OVAL(36.03, 11.50, 0.17) * OVAL(33.42, 14.10, 0.20) * OVAL(33.30, 14.96, 0.15) * OVAL(33.30, 9.75, 0.18) * OVAL(36.80, 16.70, 0.19); vec2 tb = abs(s - vec2(33.13, 16.67)) - vec2(0.17, 0.40); under *= 1.0 - 0.3 * smoothstep(0.12, -0.05, max(tb.x, tb.y));
+    vec2 cb = abs(s - vec2(34.66, 11.75)) - vec2(0.96, 0.44); float under = 1.0 - 0.72 * smoothstep(0.16, -0.12, max(cb.x, cb.y)); under *= OVAL(36.03, 11.50, 0.17) * OVAL(33.42, 14.10, 0.20) * OVAL(33.22, 14.63, 0.15) * OVAL(33.30, 9.75, 0.18) * OVAL(36.80, 16.70, 0.19); vec2 tb = abs(s - vec2(33.13, 17.11)) - vec2(0.17, 0.40); vec2 hb = abs(s - vec2(33.105, 15.79)) - vec2(0.165); under *= 1.0 - 0.55 * smoothstep(0.13, -0.04, max(hb.x, hb.y)); under *= 1.0 - 0.3 * smoothstep(0.12, -0.05, max(tb.x, tb.y));
     col = mix(vec3(0.018, 0.012, 0.010), w * mix(1.0, 1.10, tread), j) * under; rough = mix(0.90, mix(0.20, 0.42, tread) + 0.10 * gr, j); coat = 0.75 * j * under * under; h = (0.0005 * j + 0.0002 * gr) * (1.0 - smoothstep(0.0006, 0.0022, px)); deep = mix(0.8, 1.0, j);
   } else if (kind == ${KIND.odeonrug}) {                             // a runner to the couch: a gilt key round it, and lozenges down its length
     vec2 q = vec2(p.x - 35.17, p.z - 14.90); vec2 a_ = vec2(0.95, 2.15) - abs(q); float d = min(a_.x, a_.y); float run = a_.x < a_.y ? q.y : q.x; vec3 red = ODAY > 0.5 ? vec3(0.300, 0.028, 0.024) : vec3(0.225, 0.020, 0.050); vec3 green = vec3(0.022, 0.120, 0.072); vec3 gold = vec3(0.560, 0.345, 0.120); vec3 ivory_ = vec3(0.62, 0.52, 0.37); vec3 t = red; float aw = px / 0.62 + 0.0015;
@@ -153,17 +166,41 @@ const KINDS = `
       float cut = min(hole, mouth_); lip = smoothstep(0.0075, 0.0055, cut) * (1.0 - hair_); solid_ = smoothstep(-0.0006 - px, 0.0006 + px, cut); }
     vec3 t = mix(vec3(0.014, 0.008, 0.008), mix(mix(skin_, skin_ * vec3(0.42, 0.26, 0.22), lip * 0.85), locks * (1.0 + 0.42 * strand), hair_), solid_); float crack = smoothstep(0.030 + px * 2.0, 0.0, abs(fbm(vO.xy * 15.0 + seed * 3.0) - 0.5)) * 0.5; float form = 0.5 + 0.5 * n0.y; t *= (0.82 + 0.26 * grime) * mix(0.62, 1.12, form); t = mix(t, t * 0.55, crack * (1.0 - gold_)); vec2 cheek = abs(vec2(abs(vO.z), vO.y + 0.035)) - vec2(0.062, 0.0); float ck = exp(-dot(cheek, cheek) * 1400.0) * step(0.27, tone_) * step(tone_, 0.72) * (1.0 - gold_); t = mix(t, vec3(0.55, 0.09, 0.06), ck * 0.40); t = mix(t, vec3(0.42, 0.28, 0.17), edge * 0.35 * (1.0 - gold_) * (1.0 - hair_) * solid_); col = t; if (p.z < 10.0) t *= 1.5; metal = (p.z < 10.0 ? 0.30 : ODAY > 0.5 ? 0.80 : 0.42) * clamp(gold_, 0.0, 1.0) * step(0.25, tone_) * solid_; rough = mix(mix(0.40, 0.62, hair_), 0.30, metal); rough = mix(1.0, rough, solid_); coat = 0.65 * solid_ * (1.0 - 0.7 * hair_); h = (-0.0005 * crack + 0.0016 * strand) * solid_; if (p.z > 10.0) deep = mix(0.35, 1.0, solid_);
 `;
+// The two poets by the painting: a scan of the real pair (odeon.py portrait()). Its triangles are few; how the marble leans at each spot is the scan's own, seen from all round their pillar
+// (world-models/town/interiors/scan.py). Where a corner of it is hidden from all round (behind a beard) the triangles' own way holds.
+const POETS = { high: 0.46, faces: Math.PI / 2 };                      // scan.py SCANS, odeon.py portrait()
+const OLD = photographed({
+  lay: [],
+  pictures: { uPainting: { file: 'kithara/color.webp', srgb: true }, uBust: { file: 'aristophanes-menander/relief.webp', round: true } },
+  laid: `  bool marble_ = kind == ${KIND.carved} && vPaint.a > 0.45; bool bust_ = marble_ && toned; vec3 cast_ = n0; float true_ = 0.0;
+  if (marble_) {                                                        // their pillar's cap and foot are cut from the same block
+    float cloud_ = fbm(vO.zy * 7.0 + 3.0); float vein_ = 1.0 - smoothstep(0.0, 0.05, abs(fbm(vO.zy * 5.0 + 1.5 * cloud_ + vO.x * 4.0) - 0.5)); col *= 1.0 + uPhotos * (0.14 * (cloud_ - 0.45) - 0.10 * vein_);
+    rough = mix(rough, ODAY > 0.5 ? 0.36 : 0.56, 0.9 * uPhotos); if (ODAY > 0.5) col *= mix(vec3(1.0), vec3(0.86, 0.83, 0.77), uPhotos); else { col *= mix(vec3(1.0), vec3(1.42, 1.48, 1.02), uPhotos); coat = mix(coat, 0.08, uPhotos); }
+  }
+  if (bust_) {
+    float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); vec2 at_ = vec2(fract(0.5 + (turn_ - ${POETS.faces.toFixed(4)}) / 6.2831853), vO.y / ${POETS.high.toFixed(4)});
+    vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = vec2((vO.z * ox.x - vO.x * ox.z) / r2_ / 6.2831853, ox.y / ${POETS.high.toFixed(4)}); vec2 gy = vec2((vO.z * oy.x - vO.x * oy.z) / r2_ / 6.2831853, oy.y / ${POETS.high.toFixed(4)});
+    vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));
+    cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); true_ = smoothstep(0.42, 0.78, dot(cast_, n0)) * uPhotos;
+    true_ *= 1.0 - smoothstep(0.005, 0.011, abs(m_.z * 0.16 - min(sqrt(r2_), 0.16)));      // what stands behind a beard does not wear the beard
+    col *= mix(vec3(1.0), mix(vec3(0.40, 0.35, 0.31), vec3(1.02), smoothstep(0.10, 0.70, tone_)), 0.90 * uPhotos);
+    vec2 st_ = vec2(1.5 / 1536.0, 2.0 / 1024.0); float bend_ = textureGrad(uBust, at_ + vec2(st_.x, 0.0), gx, gy).x - textureGrad(uBust, at_ - vec2(st_.x, 0.0), gx, gy).x + textureGrad(uBust, at_ + vec2(0.0, st_.y), gx, gy).y - textureGrad(uBust, at_ - vec2(0.0, st_.y), gx, gy).y;      // where the scan's own surface folds inward, dust has lain: under a lid, between two locks
+    col *= mix(vec3(1.0), mix(vec3(1.0), vec3(0.46, 0.38, 0.32), smoothstep(-0.03, -0.30, bend_)) * (1.0 + 0.10 * smoothstep(0.04, 0.25, bend_)), true_); col *= mix(0.50, 1.0, smoothstep(0.0, 0.012, vO.y));
+  }
+`,
+  turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
+});
 const painted = (day) => ({ kinds: KINDS, words: { ODAY: day ? '1.0' : '0.0' } });
 const B = [36.03, 11.5];
 
 export const LOOK = {
   day: {
-    tint: [['#ffe0b4', 1], ['#ffeccb', 1], ['#d3e2f4', 1]], gain: [1.9, 2.5, 2.1], leaf: 0.35, deeper: 0.42, pictures: painted(true),
+    tint: [['#ffe0b4', 1], ['#ffeccb', 1], ['#d3e2f4', 1]], gain: [1.9, 2.5, 2.1], leaf: 0.35, deeper: 0.42, pictures: painted(true), photos: OLD,
     sources: [{ at: [35.0, 1.8, 8.5], size: 1.1, tint: ['#ffe0b4', 1] }, { at: [33.85, 3.3, 14.9], size: 0.5, tint: ['#ffeccb', 1] }, { at: [35.2, 1.4, 18.0], size: 0.9, tint: ['#d3e2f4', 1] }, { at: [36.92, 2.0, 11.42], size: 0.05, tint: ['#ffc070', 1], strength: 0.07 }, { at: [33.1, 2.0, 10.75], size: 0.05, tint: ['#ffc070', 1], strength: 0.07 }],
     ambient: ['#b9a98c', 0.13], fire: [35.0, 1.8, 8.5, 0], outside: ['#cfdfee', 1.0], louvre: [33.78, 3.35, 14.77, 2.4], lid: 3.4, trodden: B, dado: ['#7a261b', 1], band: ['#33201b', 1], tub: B, extra: ['#8dffc4'], shown: 1,
   },
   night: {
-    tint: [['#b8c8ff', 1], ['#ffb866', 1], ['#7f8cf0', 1]], gain: [2.3, 2.6, 1.8], leaf: 0.35, deeper: 0.36, pictures: painted(false),
+    tint: [['#b8c8ff', 1], ['#ffb866', 1], ['#7f8cf0', 1]], gain: [2.3, 2.6, 1.8], leaf: 0.35, deeper: 0.36, pictures: painted(false), photos: OLD,
     sources: [{ at: [35.0, 1.8, 8.5], size: 1.1, tint: ['#b8c8ff', 1] }, { at: [36.92, 2.0, 14.0], size: 0.4, tint: ['#ffb866', 1] }, { at: [35.2, 1.4, 18.0], size: 0.9, tint: ['#7f8cf0', 1] }, { at: [36.92, 2.0, 11.42], size: 0.05, tint: ['#ffb060', 1], strength: 0.11 }, { at: [33.1, 2.0, 10.75], size: 0.05, tint: ['#ffb060', 1], strength: 0.11 }],
     ambient: ['#6b62a0', 0.10], fire: [35.0, 1.8, 8.5, 0], outside: ['#1d2358', 0.8], louvre: [33.78, 3.35, 14.77, 0.5], lid: 3.4, trodden: B, dado: ['#1c3a3c', 1], band: ['#b98a4a', 1], tub: B, extra: ['#8dffc4'], shown: 1,
   },
@@ -212,6 +249,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   [...WHO, 'Add someone'].forEach((name, k) => once('name' + k, 0.28, 0.054, 1500, line(name, k === 4 ? SLANT : STRONG, 0.66)));
   for (let k = 0; k < 5; k += 1) once('old' + k, 0.10, 0.044, 1600, line(String(k + 1), STRONG, 0.86, '#3a2a20'));
   once('press', 0.110, 0.034, 1900, line('One button', STRONG, 0.62));
+  once('poets', 0.216, 0.080, 1700, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = GOLD; face(g, H * 0.37, STRONG); ['ARISTOPHANES', 'MENANDER'].forEach((name, i) => g.fillText(name, W / 2, H * (0.40 + 0.48 * i))); });
   once('scan', 0.42, 0.062, 1200, line('Scan with your phone', STRONG, 0.70));
   {
     const WIDE_ = 1800;

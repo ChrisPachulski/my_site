@@ -468,6 +468,14 @@ STANDS.odeon = {
   'from-corner': from([33.5, 9.0], [36.6, 16.8], 1.5),
   up: from([35.6, 16.6], [34.0, 13.6], 4.0),
   floor: from([35.2, 17.2], [35.1, 14.6], 0.0),
+  // The old painting behind the lantern, and the two poets beside it.
+  'west-wall': from([35.6, 16.3], [32.95, 14.9], 1.7),
+  painting: from([34.75, 15.25], [32.92, 14.55], 1.9),
+  'painting-near': from([34.05, 14.95], [32.92, 14.55], 2.0),
+  portrait: from([34.15, 16.45], [33.1, 15.79], 1.27),
+  'portrait-side': from([34.2, 15.79], [33.1, 15.79], 1.27),
+  'portrait-back': from([33.98, 15.0], [33.1, 15.79], 1.27),
+  'portrait-near': from([33.62, 16.42], [33.1, 15.79], 1.30),
 };
 // The shrine's portrait at the right of the tree and the old painting at its left.
 Object.assign(STANDS.shrine, {

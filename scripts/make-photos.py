@@ -25,8 +25,9 @@ SETS = {
 PAINTINGS = {
     'garland': ('met/247008-garland-room-L.jpg', (68, 62, 3474, 2560), 1856, 58),
     'shield-bearer': ('met/247011-woman-shield-room-H.jpg', (578, 300, 2490, 3578), 1152, 62),
+    'kithara': ('met/247009-kithara-room-H.jpg', (132, 98, 3550, 3630), 1640, 54),
 }
-RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60}
+RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64}
 ONLY = frozenset(sys.argv[1:])
 
 

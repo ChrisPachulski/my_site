@@ -36,6 +36,10 @@ SCANS = {
     'hera-barberini': dict(file='smk/KAS622-hera-barberini.stl', high=0.580, front=-90.0, triangles=6900, face=(0.74, 0.10, 0.25), wide=1024, tall=1024,
                            page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hoved_fra_statuen_Hera_Barberini,_,_KAS622,_Statens_Museum_for_Kunst,_3D_model.stl',
                            url='https://upload.wikimedia.org/wikipedia/commons/b/bd/Ubekendt%2C_Hoved_fra_statuen_Hera_Barberini%2C_%2C_KAS622%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # Two heads back to back, seen from the side: its front here is the seam between them, Aristophanes looks to -x and Menander to +x, so one side of both faces is to the room.
+    'aristophanes-menander': dict(file='smk/KAS341-aristophanes-menander.stl', high=0.46, front=-90.0, triangles=8000, face=(0.64, -0.30, 0.30), locks=0.95, wide=1536, tall=1024,
+                                  page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6tter_af_Aristophanes_%26_Menander,_gr%C3%A6ske_komediedigtere,_,_KAS341,_Statens_Museum_for_Kunst,_3D_model.stl',
+                                  url='https://upload.wikimedia.org/wikipedia/commons/c/c6/Ubekendt%2C_Portr%C3%A6tter_af_Aristophanes_%26_Menander%2C_gr%C3%A6ske_komediedigtere%2C_%2C_KAS341%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 
