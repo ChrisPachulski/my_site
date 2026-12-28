@@ -5,6 +5,61 @@
 //   mould     the crucible tips and pours; the bronze cools and the mould opens on the copy. From then on it opens the post
 //   balance   the copy is set in the empty pan; the beam swings and comes to rest level. From then on it opens the post
 import { flames, shaft, sparks, steam } from './air.js';
+import { paper } from './many.js';
+import { KIND } from './paints.js';
+import { photographed } from './sets.js';
+
+const f4 = (v) => v.toFixed(4);
+// Two things here are real and old (world-models/town/SOURCES.md). By the casting place, on an iron-bound post, a museum's scan of Herakles at rest (smithy.py portrait(), scan.py SCANS), his
+// surface laid out round his axis with his bowed head held upright, as the tavern's god has it. And in the wall past the hearth a painted vessel from a villa at Boscoreale.
+const BUST = { high: 0.72, gaze: (218 * Math.PI) / 180, bow: (28 * Math.PI) / 180, down: -0.0181, ahead: -0.1816 };
+const VASE = { z: 46.72, y: 1.47, w: 1.07, h: 1.176 };                // its middle, its foot, its size on the wall
+const [BS, BC, GS, GC] = [Math.sin(BUST.bow), Math.cos(BUST.bow), Math.sin(BUST.gaze), Math.cos(BUST.gaze)].map((v) => v.toFixed(6));
+const real = (day) => photographed({
+  lay: [], pictures: { uPainting: { file: 'peristyle-vessel/color.webp', srgb: true }, uBust: { file: 'herakles-farnese/relief.webp', round: true } },
+  laid: `  if (kind == ${KIND.plaster} && p.y < 3.6) {                          // over the bin the coal has blackened the wall, in the corner most
+    float bin_ = an.z > 0.6 && p.z > HI.z - 0.05 ? smoothstep(33.55, 34.75, p.x) : an.x > 0.6 && p.x > HI.x - 0.05 ? smoothstep(47.45, 48.90, p.z) : 0.0;
+    if (bin_ > 0.0) { float dust_ = bin_ * smoothstep(3.05, 1.25, p.y + 1.5 * (fbm(s * 1.15 + 31.0) - 0.45)) * (0.72 + 0.56 * (fbm(s * 5.0 + 2.0) - 0.3)); col = mix(col, vec3(0.040, 0.034, 0.031) * (0.8 + 0.5 * grime), clamp(0.90 * dust_, 0.0, 0.92)); rough = mix(rough, 0.97, dust_); }
+  }
+  if (uPhotos > 0.5 && kind == ${KIND.plaster} && p.x > HI.x - 0.05 && an.x > 0.6 && p.y > 1.27 && p.y < ${f4(VASE.y + VASE.h + 0.25)} && abs(p.z - ${f4(VASE.z)}) < ${f4(VASE.w / 2 + 0.25)}) {      // the old wall let into this one
+    vec2 big = vec2(${f4(VASE.w)}, ${f4(VASE.h)}); vec2 w = vec2(p.z - ${f4(VASE.z - VASE.w / 2)}, p.y - ${f4(VASE.y)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y);
+    float hand_ = 0.0035 * (noise(s * 11.0) - 0.5); float worn_ = smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g)); float e = out_ + 0.018 * (fbm(s * 7.0) - 0.42) + 0.005 * (noise(s * 53.0) - 0.5);
+    vec3 t = vPaint.rgb * (0.86 + 0.24 * grime) * (1.0 + 0.55 * ga.g + 0.35 * gb.b); t *= 1.0 - 0.28 * smoothstep(0.45, 0.75, fbm(vec2(s.x * 6.0, s.y * 0.55) + 21.0));
+    float new_ = smoothstep(-0.100 - px, -0.092, out_ + 0.030 * (fbm(s * 5.0 + 17.0) - 0.45));          // fresh plaster round it, over whatever had come off
+    t = mix(t, DADO * (0.80 + 0.45 * grime), 0.92 * (1.0 - 0.60 * worn_) * smoothstep(px, -px, abs(out_ + 0.042 + hand_) - 0.026)); t = mix(t, DADO * 0.55, 0.8 * (1.0 - 0.7 * worn_) * smoothstep(0.0030 + px, 0.0018, abs(out_ + 0.078 + hand_)));
+    t = mix(t, vec3(0.42, 0.31, 0.20) * (0.42 + 0.44 * noise(s * 90.0)), smoothstep(-0.009 - px, -0.007, e - 0.006 * noise(s * 9.0 + 2.0)));
+    vec3 old_ = texture2D(uPainting, w / big).rgb; float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e);
+    old_ = ${day ? 'pow(old_, vec3(1.22)) * vec3(1.26, 1.22, 1.16)' : 'pow(old_, vec3(1.18)) * vec3(0.90, 1.04, 1.42)'}; L3.x *= mix(1.0, ${day ? '0.62' : '0.42'}, kept_);      // the fire is a step away: it would turn all of it one orange
+    t = mix(t, old_, kept_); t *= 1.0 - 0.42 * smoothstep(0.010, 0.0, min(in2.x, big.y - w.y) + e - out_) * kept_;      // it lies a little deeper than the wall
+    float own_ = max(new_, kept_); col = mix(col, t, own_); h = mix(h, mix(0.0030 * ga.g + 0.0040 * smoothstep(-0.010, -0.002, e) * noise(s * 60.0), 0.0012 * dot(old_, vec3(0.33)) - 0.004, kept_), own_); rough = mix(rough, 0.94, own_); deep = mix(deep, 1.0, own_);
+  }
+  bool bust_ = kind == ${KIND.carved} && vPaint.a > 0.45; vec3 cast_ = n0; float true_ = 0.0;
+  if (bust_) {                                                          // as tavern.js has it: a spot goes the way that holds his head upright before it is looked up, and the way found there comes back bowed
+    vec2 g_ = vec2(${GS}, ${GC}); vec2 b_ = vec2(${BS}, ${BC}); vec3 ox = dFdx(vO); vec3 oy = dFdy(vO);
+    vec3 o3 = vec3(vO.x * g_.y - vO.z * g_.x, vO.y, vO.x * g_.x + vO.z * g_.y); o3 = vec3(o3.x, o3.y * b_.y + o3.z * b_.x - (${f4(BUST.down)}), o3.z * b_.y - o3.y * b_.x - (${f4(BUST.ahead)}));
+    ox = vec3(ox.x * g_.y - ox.z * g_.x, ox.y, ox.x * g_.x + ox.z * g_.y); ox = vec3(ox.x, ox.y * b_.y + ox.z * b_.x, ox.z * b_.y - ox.y * b_.x); oy = vec3(oy.x * g_.y - oy.z * g_.x, oy.y, oy.x * g_.x + oy.z * g_.y); oy = vec3(oy.x, oy.y * b_.y + oy.z * b_.x, oy.z * b_.y - oy.y * b_.x);
+    float r2_ = max(dot(o3.xz, o3.xz), 1e-5); float turn_ = atan(o3.x, o3.z); float up_ = o3.y / ${f4(BUST.high)}; vec2 at_ = vec2(fract(0.5 + turn_ / 6.2831853), up_);
+    vec2 gx = vec2((o3.z * ox.x - o3.x * ox.z) / r2_ / 6.2831853, ox.y / ${f4(BUST.high)}); vec2 gy = vec2((o3.z * oy.x - o3.x * oy.z) / r2_ / 6.2831853, oy.y / ${f4(BUST.high)});
+    vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));
+    vec3 k_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); k_ = vec3(k_.x, k_.y * b_.y - k_.z * b_.x, k_.y * b_.x + k_.z * b_.y); cast_ = vec3(k_.x * g_.y + k_.z * g_.x, k_.y, k_.z * g_.y - k_.x * g_.x);
+    float skin_ = smoothstep(0.640, 0.665, up_) * smoothstep(0.850, 0.825, up_) * smoothstep(-1.30, -1.15, turn_) * smoothstep(0.62, 0.42, turn_); float nape_ = smoothstep(0.690, 0.665, up_) * max(smoothstep(-1.70, -1.85, turn_), smoothstep(1.75, 1.95, turn_));
+    float beard_ = turn_ < -0.60 ? mix(0.665, 0.400, smoothstep(-1.80, -1.35, turn_)) : mix(0.400, 0.660, smoothstep(-0.45, 1.25, turn_));      // how far down the hair of his head and his beard come, all round
+    float loose_ = 1.0 - max(skin_, nape_);                             // his hair and his beard, where the few triangles are farther from the scan than on his face
+    float near_ = abs(m_.z * 0.16 - min(sqrt(r2_), 0.16)); float bare_ = smoothstep(beard_ - 0.014, beard_ + 0.010, up_);      // near_: what stands behind a lock does not wear the lock. Under the beard the corners' own way holds: neck, breast and shoulders are smooth
+    true_ = smoothstep(0.10, 0.50, dot(cast_, n0)) * (1.0 - smoothstep(0.0040 + 0.0040 * loose_, 0.0090 + 0.0080 * loose_, near_)) * bare_ * uPhotos;
+    vec3 fine_ = normalize(mix(n0, cast_, true_)); vec2 form_ = smoothstep(vec2(0.24), vec2(0.88), 0.5 + 0.5 * vec2(dot(vec3(abs(n0.x), n0.y, abs(n0.z)), vec3(0.355, 0.865, 0.355)), dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)))); col *= mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.y) / mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.x);      // as sets.js has it
+    // Hollow or ridge, from how the way it leans changes: what the chisel and the drill left between the locks, finer than the triangles are.
+    float st_ = mix(0.0044, 0.0028, loose_); vec2 sx_ = gx * mix(2.2, 1.1, loose_); vec2 sy_ = gy * mix(2.2, 1.1, loose_);      // softer on his skin, or his lids crackle
+    float bend_ = textureGrad(uBust, at_ + vec2(st_, 0.0), sx_, sy_).r - textureGrad(uBust, at_ - vec2(st_, 0.0), sx_, sy_).r + textureGrad(uBust, at_ + vec2(0.0, st_), sx_, sy_).g - textureGrad(uBust, at_ - vec2(0.0, st_), sx_, sy_).g;
+    float cut_ = clamp(bend_ * 1.5, -0.62, 0.30) * bare_ * (1.0 - smoothstep(0.010, 0.022, near_)) * mix(0.42, 1.0, loose_); vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 11.0) - 0.47));
+    float tone2_ = mix(tone_, max(tone_, 0.52), nape_);
+    vec3 own_ = mix(vec3(0.40, 0.35, 0.31), vec3(1.02), smoothstep(0.10, 0.62, mix(0.60, tone2_, (0.45 + 0.55 * loose_) * bare_))) * (1.0 + cut_) * (0.80 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.78, 0.76, 0.77), 0.40 * vein_);
+    own_ *= 1.0 + 0.10 * (fbm(vO.xy * 34.0 + vO.zz * 21.0) - 0.5) + 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(vO.xy * 420.0 + vO.zz * 310.0) - 0.5); own_ *= mix(vec3(0.86, 0.70, 0.54), vec3(1.0), smoothstep(-0.30, 0.02, cut_) * smoothstep(0.15, 0.50, mix(0.60, tone2_, loose_ * bare_)));      // its grain, and what has stayed brown in the hollows
+    ${day ? 'own_ *= vec3(0.93, 0.86, 0.75); ' : 'own_ *= vec3(1.36, 1.46, 1.30); coat = mix(coat, 0.08, uPhotos); L3.x *= 1.10; L3.z *= 0.70; '}col *= mix(vec3(1.0), own_, 0.95 * uPhotos); rough = mix(rough, ${day ? '0.42' : '0.56'}, 0.9 * uPhotos);
+  }
+`,
+  turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
+});
 
 // tint: the colour and strength of the fire, of the sun through the louvre (after hours the lamps), and of the sky through door and windows.
 // gain: how much of the baked light each is shown at. sources: those three again as spots, and small lamps after them, for highlights.
@@ -12,12 +67,12 @@ export const LOOK = {
   day: {
     tint: [['#ff8a3c', 1], ['#fff0d8', 1], ['#c4d8f4', 1]], gain: [2.4, 1.9, 2.0],
     sources: [{ at: [34.9, 1.35, 44], size: 0.5, tint: ['#ff8a3c', 1] }, { at: [32.9, 7.0, 46.9], size: 0.7, tint: ['#fff0d8', 1] }, { at: [27.0, 2.3, 44], size: 1.7, tint: ['#c4d8f4', 1] }],
-    ambient: ['#a08c78', 0.075], fire: [35.2, 1.35, 44, 1.35], outside: ['#dfe6ee', 1.5], louvre: [32.6, 6.4, 46.3, 5], dado: ['#7c2f20', 1], band: ['#3a1d18', 1], tub: [33.0, 46.3], shown: 1,
+    ambient: ['#a08c78', 0.075], fire: [35.2, 1.35, 44, 1.35], outside: ['#dfe6ee', 1.5], louvre: [32.6, 6.4, 46.3, 5], dado: ['#7c2f20', 1], band: ['#3a1d18', 1], tub: [33.0, 46.3], shown: 1, photos: real(true),
   },
   night: {
     tint: [['#ff7a30', 1], ['#ffb868', 1], ['#8a86e8', 1]], gain: [2.6, 3.4, 1.7],
     sources: [{ at: [34.9, 1.35, 44], size: 0.5, tint: ['#ff7a30', 1] }, { at: [31.35, 3.1, 47.35], size: 0.14, tint: ['#ffb868', 1] }, { at: [27.0, 2.3, 44], size: 1.7, tint: ['#8a86e8', 1] }, { at: [29.55, 2.94, 40.9], size: 0.14, tint: ['#ffb868', 1], strength: 0.25 }],
-    ambient: ['#6a5a90', 0.085], fire: [35.2, 1.35, 44, 1.35], outside: ['#5a56a8', 0.9], louvre: [32.6, 6.4, 46.3, 0.6], dado: ['#3c2440', 1], band: ['#c08a3e', 1], tub: [33.0, 46.3], shown: 1,
+    ambient: ['#6a5a90', 0.085], fire: [35.2, 1.35, 44, 1.35], outside: ['#5a56a8', 0.9], louvre: [32.6, 6.4, 46.3, 0.6], dado: ['#3c2440', 1], band: ['#c08a3e', 1], tub: [33.0, 46.3], shown: 1, photos: real(false),
   },
 };
 const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
@@ -48,6 +103,11 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   pour.renderOrder = -10.8;
   const air = [fire, up, hit, splash, vapour, breath, beam];
   group.add(...air.map((a) => a.mesh), pour);
+
+  // What a museum's label says: cut into the slip of marble on his post and painted, and painted on the wall under the painting.
+  const label = (where, right, w, h, ink, lines) => group.add(paper(ctx, up3(where), right, [0, 1, 0], w, h, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = ink; for (const [text, px, y, o] of lines) { g.font = ctx.rig.font('serif', H * px, o); g.fillText(text, W / 2, H * y); } }, 1800));
+  label(spots.name, [-1, 0, 0], 0.24, 0.115, day ? '#5a1a14' : '#4a1420', [['HERAKLES', 0.42, 0.50, { weight: 600 }], ['of the Farnese type', 0.25, 0.84, { italic: true }]]);
+  label(spots.vase, [0, 0, 1], 0.62, 0.080, day ? '#4a160e' : '#2a0e1e', [['A PAINTED VASE', 0.46, 0.40, { weight: 600 }], ['from a villa at Boscoreale', 0.42, 0.88, { italic: true }]]);
 
   // ---- what moves ----
 
