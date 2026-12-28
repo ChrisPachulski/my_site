@@ -1,6 +1,6 @@
 // The sky beyond the oculus and the slit windows, per mode.
-//   night: the page's aurora (cryo, magenta and violet washes over #07060d) drawn as slow
-//          curtains, with steady stars; a faint aurora-coloured column falls through the oculus.
+//   night: a dark sky full of steady stars with the aurora hung across the north of it and in the south-east, folded curtains
+//          in the page's cryo, violet and magenta that drift slowly; a faint aurora-coloured column falls through the oculus.
 //   day:   a pale sky over warm paper light; the sun shaft through the oculus onto the card.
 // buildSky(ctx) returns { group, sun } where sun is the shaft's direction (toward the sun).
 import { THREE, color, seeded } from './rig.js';
@@ -51,16 +51,84 @@ export function sunHit(dir = SUN) {
   return { point: p, on: 'none' };
 }
 
+// The aurora, once for the sky and for what mirrors it or is lit by it (village/finish.js, village/material.js): sheets of light hung over the
+// country, one along the north from side to side and a shorter one in the south-east; the oculus has a little one of its own. Seen from the town a sheet is a folded line on the plan, HEM high at
+// its foot and some two to four of that at its top. A ray is followed over the plan in steps and asked how much of the sheet it goes through at each, so
+// a fold that is turned edge on is bright, one that comes back lies over the one behind, and the rays in it all rise to the zenith, as they do.
+// Each: which way it hangs (its middle, degrees east of north), how far off, how far along it goes to either hand, its strength and a number of its own.
+// Lengths are in heights of the hem.
+const HUES = 'const vec3 auTeal = vec3(0.05, 0.86, 0.80); const vec3 auPale = vec3(0.62, 0.72, 0.98); const vec3 auViolet = vec3(0.46, 0.20, 0.98); const vec3 auRose = vec3(0.86, 0.14, 0.62);';
+const SHEETS = [
+  { to: 4, off: 2.75, ends: [-7.5, 6.0], strength: 1, own: 0 },
+  { to: 141, off: 3.0, ends: [-2.6, 3.2], strength: 0.8, own: 7.3 },
+];
+export const skyClock = { value: 0 };                                 // seconds, for all that moves with the sky; the dome keeps it (buildSky)
+// steps: along a ray. fine: with the single rays; without, as wet stone shows it.
+export const aurora = ({ steps = 20, fine = true } = {}) => `
+${HUES}
+float auHash(float n) { return fract(sin(n * 12.9898) * 4375.8545); }
+float auNoise(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(auHash(i), auHash(i + 1.0), f); }
+float auFold(vec2 p, float t) {
+  p.x += 0.52 * sin(p.y * 2.3 + 0.6 * sin(p.x * 0.7) + 0.050 * t);
+  return p.y + 0.46 * sin(p.x * 0.83 + 0.031 * t) + 0.27 * sin(p.x * 2.17 - 0.043 * t + 1.7) + 0.09 * sin(p.x * 5.3 + 0.090 * t);
+}
+vec3 auSheet(vec3 d, vec2 to, float off, vec2 ends, float own, float t) {
+  float flat_ = max(length(d.xz), 1e-4);
+  vec2 g = vec2(dot(d.xz, vec2(-to.y, to.x)), dot(d.xz, to)) / flat_; float rise = d.y / flat_;
+  if (g.y < 0.05 || rise <= 0.03) return vec3(0.0);
+  float a = (off - 1.25) / g.y; float b = min((off + 1.25) / g.y, 15.0);      ${'' /* by the plan alone: bounded by the ray's own rise too, the steps showed as level lines across the rays */}
+  if (rise * b < 0.85 || a > b) return vec3(0.0);
+  float step_ = (b - a) / ${steps}.0; vec3 sum = vec3(0.0);
+  float f0 = auFold(vec2(g.x * a + own, g.y * a - off), t);
+  const float W = 0.075;
+  for (int i = 0; i < ${steps}; i++) {
+    float r0 = a + step_ * float(i); float r1 = r0 + step_;
+    float f1 = auFold(vec2(g.x * r1 + own, g.y * r1 - off), t);
+    float df = f1 - f0; df = abs(df) < 1e-3 ? 1e-3 : df;
+    float s0 = f0 / W; float s1 = (f0 + df) / W;
+    float thick = 0.5 * step_ * (s1 / sqrt(1.0 + s1 * s1) - s0 / sqrt(1.0 + s0 * s0)) / df;
+    float r = r0 + step_ * clamp(-f0 / df, -0.3, 1.3);
+    f0 = f1;
+    if (thick < 0.015) continue;
+    vec2 at = g * r; float x = at.x + own; float h = rise * r;
+    float along = x + 0.35 * at.y; float haze = exp(-0.10 * max(r - off, 0.0));
+    float broad = auNoise(along * 1.9 + 0.020 * t + own); float ray = ${fine ? 'mix(0.5, auNoise(along * 13.0 - 0.11 * t), haze) * 0.62 + mix(0.5, auNoise(along * 37.0 + 0.16 * t), haze * haze) * 0.38' : '0.5'};
+    float tall = mix(0.55, 1.9, broad) * mix(0.62, 1.38, ray);
+    float u = (h - 0.94 - 0.10 * auNoise(along * 2.7 - 0.02 * t)) / tall;
+    if (u < -0.1) continue;
+    float foot = smoothstep(-0.015, 0.060, u * tall);
+    float live = (0.30 + 0.90 * smoothstep(0.25, 0.80, auNoise(along * 0.62 - 0.015 * t + 3.0))) * smoothstep(ends.x, ends.x + 1.6, at.x) * smoothstep(ends.y, ends.y - 1.6, at.x);
+    float body = exp(-1.35 * u * u - 0.55 * u) * mix(0.16, 1.55, ray * ray * 1.7);
+    float hem = exp(-10.0 * u) * (0.10 + 1.70 * ray * ray);
+    vec3 hue = mix(auTeal, auPale, smoothstep(0.02, 0.34, u)); hue = mix(hue, auViolet, smoothstep(0.22, 0.75, u)); hue = mix(hue, auRose, smoothstep(0.60, 1.35, u + 0.5 * (broad - 0.5)));
+    sum += (hue * body + (auTeal * 0.80 + 0.45 * ray * ray) * hem) * (foot * live * haze * min(thick / W, 2.6));
+  }
+  return sum;
+}
+${'' /* And one right overhead, as the oculus frames it: seen from under its foot, a folded line with short rays that draw together at the zenith. */}
+vec3 auCrown(vec3 d, float t) {
+  float high = smoothstep(0.86, 0.95, d.y); if (high <= 0.0) return vec3(0.0);
+  vec2 g = d.xz / d.y; vec3 sum = vec3(0.0);
+  for (int i = 0; i < 18; i++) {
+    float h = 1.0 + 0.11 * float(i); vec2 p = g * h * 2.1 + vec2(0.35, -0.10); p = vec2(0.80 * p.x + 0.60 * p.y, 0.80 * p.y - 0.60 * p.x);
+    float f = (auFold(p + vec2(4.0, 0.0), t) - 0.12) / 0.16; float u = (h - 1.0) / 1.9; float ray = auNoise(p.x * 9.0 - 0.10 * t + 40.0) * 0.6 + auNoise(p.x * 23.0 + 9.0) * 0.4;
+    vec3 hue = mix(auTeal, auViolet, smoothstep(0.05, 0.45, u)); hue = mix(hue, auRose, smoothstep(0.45, 1.0, u));
+    sum += hue * (exp(-f * f) * (0.35 + 1.3 * ray * ray) * exp(-1.6 * u));
+  }
+  return sum * (0.26 * high);
+}
+vec3 auroraAt(vec3 d, float t) {
+  vec3 c = ${fine ? 'auCrown(d, t) + ' : ''}${SHEETS.map(({ to, off, ends, strength, own }) => `${strength.toFixed(2)} * auSheet(d, vec2(${Math.sin(to * Math.PI / 180).toFixed(4)}, ${(-Math.cos(to * Math.PI / 180)).toFixed(4)}), ${off.toFixed(2)}, vec2(${ends.map((v) => v.toFixed(2))}), ${own.toFixed(1)}, t)`).join(' + ')};
+  c *= 0.40; float top = max(c.r, max(c.g, c.b));
+  return top > 0.0 ? c * (0.50 * (1.0 - exp(-top / 0.50)) / top) : c;      ${'' /* bent under a ceiling, its colour kept: under what the bloom takes */}
+}`;
+
 function skyMaterial(p, night) {
-  const a = p.aurora;
   return new THREE.ShaderMaterial({
     uniforms: {
       zenith: { value: color(p.sky.zenith) },
       horizon: { value: color(p.sky.horizon) },
-      c0: { value: color(a[0].color, 0.75) },
-      c1: { value: color(a[1].color, 0.75) },
-      c2: { value: color(a[2].color, 0.9) },
-      night: { value: night ? 1 : 0 },
+      time: skyClock,
       sun: { value: SUN.clone() },
       sunTint: { value: color('#f4efe4') },
       // Outdoors (village/index.js moves open from 0, the room's sky as its windows show it, to 1).
@@ -68,35 +136,22 @@ function skyMaterial(p, night) {
       openZenith: { value: color(night ? '#0d0c26' : '#5f9bd6') },
       openHorizon: { value: color(night ? '#2a2658' : '#f3ead9') },
     },
-    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'varying vec3 vDir; void main() { vDir = position' + (night ? ' - cameraPosition' : '') + '; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: [
-      'uniform vec3 zenith; uniform vec3 horizon; uniform vec3 c0; uniform vec3 c1; uniform vec3 c2; uniform float night; uniform vec3 sun; uniform vec3 sunTint; uniform float open; uniform vec3 openZenith; uniform vec3 openHorizon;',
+      'uniform vec3 zenith; uniform vec3 horizon; uniform float time; uniform vec3 sun; uniform vec3 sunTint; uniform float open; uniform vec3 openZenith; uniform vec3 openHorizon;',
       'varying vec3 vDir;',
       NOISE,
+      ...(night ? [aurora()] : []),
       'void main() {',
       '  vec3 d = normalize(vDir);',
       '  float up = clamp(d.y, -0.2, 1.0);',
       '  vec3 col = mix(horizon, zenith, smoothstep(-0.05, 0.75, up));',
       '  if (open > 0.0) col = mix(col, mix(openHorizon, openZenith, pow(clamp((up + 0.03) / 0.85, 0.0, 1.0), 0.6)), open);',
-      '  if (night > 0.5) {',
-      // Ribbons: thin curtains of violet, magenta and cyan, folded by noise, laid across the sky
-      // in a plane projection so a few of them cross the oculus from anywhere in the room. Each
-      // is brightest along its lower edge and streaked with faint rays, the way an aurora is.
-      '    vec2 q = d.xz / (d.y + 0.35);',
-      '    float warp = sbFbm(vec3(q * 1.6, 2.3)) - 0.5;',
-      '    float v = (q.y * 0.8 + q.x * 0.35 + 0.55 * warp) / 0.16;',
-      '    float k = floor(v);',
-      '    float f = fract(v);',
-      '    float edge = exp(-pow((f - 0.35) / 0.1, 2.0)) + 0.4 * exp(-pow((f - 0.55) / 0.25, 2.0));',
-      '    float rays = 0.55 + 0.45 * sbNoise(vec3(q.x * 26.0 + q.y * 9.0, k * 3.1, 0.5));',
-      '    float live = 0.25 + 0.75 * smoothstep(0.2, 0.6, sbNoise(vec3(q * 2.2 + k * 1.7, 4.0)));',
-      '    float pick = mod(k, 3.0);',
-      '    vec3 ribbon = pick < 0.5 ? c2 : (pick < 1.5 ? c1 : c0);',
-      '    col += ribbon * edge * rays * live * smoothstep(-0.02, 0.15, d.y);',
-      '    col += (c2 * 0.18 + c0 * 0.06) * exp(-abs(d.y) / 0.1);',
-      '    col = min(col, vec3(0.28));',
+      ...(night ? [
+      '    col += auroraAt(d, time);',
+      '    col += vec3(0.004, 0.014, 0.030) * exp(-max(d.y, 0.0) / 0.12);',
       '    col += (sbHash(d * 1500.0) - 0.5) / 255.0;',
-      '  } else {',
+      ] : [
       '    float s = max(dot(d, normalize(sun)), 0.0);',
       '    col = mix(col, col * vec3(1.0, 0.97, 0.9), 0.4) * 0.9;',
       // Low sky is what the slits see: kept below the paper stone so they read as windows.
@@ -113,7 +168,7 @@ function skyMaterial(p, night) {
       '      col = mix(col, mix(blue, mix(vec3(1.0, 0.985, 0.95), vec3(0.76, 0.81, 0.88), shade), cloud), over);',
       '    }',
       '    col += sunTint * (pow(s, 256.0) * 0.15 + pow(s, 6.0) * 0.05);',
-      '  }',
+      ]),
       '  gl_FragColor = vec4(max(col, 0.0), 1.0);',
       '  #include <colorspace_fragment>',
       '}',
@@ -125,29 +180,39 @@ function skyMaterial(p, night) {
   });
 }
 
-// Steady stars on a sphere (nothing up there twinkles): most faint, a few bright, slightly blue.
+// Steady stars on a sphere (nothing up there twinkles): a great many at the edge of sight, fewer the brighter, a handful that one would name; thicker along
+// a band across the sky, and in loose groups. Those behind the aurora are lost in it.
 function stars(count, radius, seed) {
   const rand = seeded(seed);
   const pos = new Float32Array(count * 3);
   const col = new Float32Array(count * 3);
   const size = new Float32Array(count);
-  const tints = ['#c9d2ff', '#e8ecff', '#e8ecff', '#f2e9ff'].map((h) => color(h));
+  const tints = ['#b9c8ff', '#dfe6ff', '#eef0ff', '#fff1dc'].map((h) => color(h));
+  const band = new THREE.Vector3(0.62, 0.42, 0.66).normalize();
+  const near = [];
   for (let i = 0; i < count; i += 1) {
-    let x; let y; let z; let l;
-    do { x = rand() * 2 - 1; y = rand() * 2 - 1; z = rand() * 2 - 1; l = Math.hypot(x, y, z); } while (l < 0.05 || l > 1 || y / l < -0.05);
-    pos.set([(x / l) * radius, (y / l) * radius, (z / l) * radius], i * 3);
-    const bright = rand() ** 6;
+    let v;
+    const kin = near.length > 12 && rand() < 0.16 ? near[Math.floor(rand() * near.length)] : null;
+    do {
+      v = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
+      if (kin) v.multiplyScalar(0.075).add(kin);
+    } while (v.length() < 0.05 || (!kin && v.length() > 1) || v.y / v.length() < -0.05 || (!kin && rand() > 0.42 + 0.58 * Math.exp(-((v.dot(band) / v.length()) ** 2) / 0.045)));
+    v.normalize();
+    if (!kin && rand() < 0.012) near.push(v);
+    pos.set([v.x * radius, v.y * radius, v.z * radius], i * 3);
+    const bright = Math.min(1, 0.055 / (rand() + 0.012) ** 0.72 / 1.32);      // as they are counted: some two and a half times as many for each step fainter
     const t = tints[Math.floor(rand() * tints.length)];
-    const k = 0.25 + 1.4 * bright;
+    const k = 0.16 + 1.9 * bright;
     col.set([t.r * k, t.g * k, t.b * k], i * 3);
-    size[i] = 1.2 + 3.6 * bright;
+    size[i] = 1.5 + 5.0 * bright;
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geometry.setAttribute('size', new THREE.BufferAttribute(size, 1));
   const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
-    vertexShader: 'attribute vec3 color; attribute float size; varying vec3 vColor; void main() { vColor = color; gl_PointSize = size; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    uniforms: { time: skyClock },
+    vertexShader: 'attribute vec3 color; attribute float size; uniform float time; varying vec3 vColor;\n' + aurora({ steps: 10, fine: false }) + '\nvoid main() { vec3 lit = auroraAt(normalize(position), time); vColor = color * (1.0 - 0.94 * smoothstep(0.03, 0.26, max(lit.g, lit.b))) * smoothstep(-0.02, 0.22, normalize(position).y); gl_PointSize = size; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
     fragmentShader: 'varying vec3 vColor; void main() { vec2 p = gl_PointCoord - 0.5; float r = length(p) * 2.0; float a = exp(-r * r * 4.5) + 0.35 * exp(-r * r * 40.0); if (a < 0.01) discard; gl_FragColor = vec4(vColor * a, a); \n#include <colorspace_fragment>\n}',
     transparent: true,
     depthWrite: false,
@@ -208,7 +273,17 @@ export function buildSky(ctx) {
   dome.renderOrder = -20;
   dome.name = 'sky-dome';
   group.add(dome);
-  if (night) group.add(stars(2400, 380, 7));
+  if (night) {
+    group.add(stars(5200, 380, 7));
+    // The sky's clock goes by the frames that are drawn: it stands while none is (engine.js SLEEP_S), and for whoever has asked for less motion.
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let last = 0;
+    dome.onBeforeRender = () => {
+      const now = performance.now();
+      if (!calm.matches) skyClock.value = (skyClock.value + Math.min(0.1, (now - last) / 1000)) % 7200;
+      last = now;
+    };
+  }
   const dir = night ? new THREE.Vector3(0, 1, 0.08).normalize() : SUN.clone();
   if (p.light.shaft > 0) group.add(shaft(dir, night ? p.role.violet : '#fff4de', p.light.shaft, night ? 0.35 : 1));
   return { group, sun: dir };
