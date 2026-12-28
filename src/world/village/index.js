@@ -44,6 +44,7 @@ import { sortOf } from './finish.js';
 import { skyClock } from '../aurora.js';
 import { makeFigure } from './figures.js';
 import { makeDragon } from './dragon.js';
+import { makeFlyers } from './flyers.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
 import { makeInteriors } from './interiors/index.js';
@@ -350,6 +351,7 @@ async function build(ctx, world) {
   }
   const doors = {};                                                   // the leaves of the buildings that are walked into (interiors/index.js)
   let dragon = null;                                                  // after hours, on the Workshop's roof
+  const flyers = makeFlyers(ctx, { day, sun });                       // what is in the air, and what roosts
   for (const name of files(mode)) {
     for (const top of scenes[name].children) {
       if (top.name === 'sky' && !day && (dragon = makeDragon(ctx, top))) continue;
@@ -473,6 +475,7 @@ async function build(ctx, world) {
   await shade(ctx, home, stages, pace);
   group.add(home.stood, ...home.people);
   if (dragon) group.add(dragon.group);
+  group.add(flyers.group);
 
   // ---- the air round the lights, the blind, the sign ----
 
@@ -533,7 +536,7 @@ async function build(ctx, world) {
       lampsOf(scene, d, s.own);
       for (const top of scene.children) {
         if (/^door-/.test(top.name)) doors[top.name] = top;
-        if (/^(part|lay|fig|door)-/.test(top.name)) continue;
+        if (/^(part|lay|fig|door)-/.test(top.name) || flyers.take(top)) continue;
         top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
       }
       await slice();
@@ -588,6 +591,7 @@ async function build(ctx, world) {
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
     dragon?.update(t, dt, v);
+    flyers.update(dt, v);
     indoors.update(t, dt, v);
     for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);
     for (const f of roamers) {
@@ -710,6 +714,7 @@ async function build(ctx, world) {
       for (const s of stages) for (const m of Object.values(s.materials)) m.dispose();
       for (const f of figures) f.dispose();
       dragon?.dispose();
+      flyers.dispose();
     },
   };
 }
