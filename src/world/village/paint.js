@@ -84,7 +84,7 @@ export const TOWN = {
   'stone-paving': ['#898683', '#4a4a5e', 'slab', 0, 0],
   'stone-paving-inset': ['#6b665e', '#3a3a4e', 'slab', 0, 0],
   'stone-basalt': ['#77736d', '#34344a', 'basalt', 0, 0],
-  'stone-earth': ['#b39c74', '#2b2b3c', 'earth', 0, 0],
+  'stone-earth': ['#837361', '#35344a', 'earth', 0, 0],
   'stone-grass': ['#8a9a5c', '#1f2c36', 'earth', 0, 0],
   'stone-hill': ['#a3b57c', '#20283a', 'earth', 0, 0],
   'stone-ashlar': ['#bcb09a', '#56546c', 'ashlar', 0, 0],
