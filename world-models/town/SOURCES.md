@@ -180,17 +180,19 @@ SHA-256 of the raw files, as they were downloaded:
 
 ## The gate house
 
-Both read on 27 Dec 2026.
+The portrait's page was read on 28 Dec 2026, the painting's record on 27 Dec 2026.
 
 | File here | What it is, and where it is used | Its page | What the page says | What was done to it |
 |---|---|---|---|---|
-| `public/world/village/sets/helmeted-man/relief.webp`, `world-models/town/interiors/scans/helmeted-man.npz` | "Hjelmklædt mand og brystharnisk med relief" (helmeted man and breastplate with relief): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS335. On the pillar at the left of the fire | https://commons.wikimedia.org/w/index.php?curid=146328832 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin and other countries and areas where the copyright term is the author's life plus 100 years or fewer" | `interiors/scan.py`: turned, scaled to 0.56 m, 1,999,504 triangles cut to about 8,700, thickest on the face and where hair, helmet and breastplate are cut deep, and the scan's own surface laid out round its axis as a picture. The room's shader lights that surface from one side, so the riders on the breastplate are seen, and darkens what the caster left under the nose. The file's address and SHA-256 are in `scans/helmeted-man.json` |
+| `public/world/village/sets/bearded-man/relief.webp`, `world-models/town/interiors/scans/bearded-man.npz` | "Portræt af skægget mand med feltherrekappe over venstre skulder" (portrait of a bearded man with a general's cloak over his left shoulder): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS1087. On the pillar at the left of the fire | https://commons.wikimedia.org/w/index.php?curid=146294674 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin and other countries and areas where the copyright term is the author's life plus 100 years or fewer" | `interiors/scan.py`: turned so that his face gives the front, scaled to 0.60 m, foot and all, 1,610,024 triangles cut to 8,037, thickest on the face, the cloak and where hair and beard are cut deep, and the scan's own surface laid out round its axis as a picture. `interiors/gatehouse.py` puts a turned foot and a plain block over it in the place of the scan's own, on the same line, closes a drill hole in the fringe to a shallow one, and leaves out what of his back nobody can see. The file's address and SHA-256 are in `scans/bearded-man.json` |
 | `.../sets/town-gate/color.webp` | One panel of the painted walls of the "Cubiculum (bedroom) from the Villa of P. Fannius Synistor at Boscoreale", about 50 to 40 BC, fresco; Metropolitan Museum of Art 03.14.13a–g (Rogers Fund, 1903), photograph DP-24001_005, of one long wall: a great shut gate with a town behind it. On the end wall between the fire and the small gate, 1.00 by 1.51 m | https://www.metmuseum.org/art/collection/search/247017, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247017, which lists the photograph under `additionalImages` | `"isPublicDomain": true`; what the service says of that field stands under the domus | The one panel cut out of the photograph of the wall, from the dark strip at its left to the red column at its right, 880 by 1330 px, kept at that size, WebP. The room's shader gives it a little more colour and contrast, a chipped edge in mortar and a painted border, and takes most of the fire's orange out of the light on it |
 
 What does not match up, or was chosen here:
 
-- The museum gives the cast as 500 mm high, 350 wide and 240 deep. The scan is as wide as that for its height (0.66 against 0.70) and a little deeper (0.53 against 0.48), so the size is about the scan's. It stands here at 0.56 m, a tenth and a bit larger, for a head of a grown man's size.
-- It is a scan of a plaster cast. The room shows it as marble. Neither the page nor the file says what the cast was taken from, when that was made or by whom. It is not said to be Roman, and the room does not say so: the pillar has the museum's words and no more.
+- The page gives no size, and the file has no unit. Read as millimetres it would be 130 high, a small copy. He stands here at 0.60 m, foot and all, which makes his head as large as life, 0.23 m from chin to crown.
+- It is a scan of a plaster cast. The room shows it as marble. Neither the page nor the file says what the cast was taken from, when that was made or whom it shows: the page's artist is unknown, its date is empty, and all it dates is that the museum acquired the cast on 31 December 1902. The pillar has the museum's words and no more. That he is a watchman is this room's story, and is written nowhere in it.
+- The page's title calls him a bearded man. The museum's own photograph of the cast, which the page links to, is named "Portrait of a young man" in its address. The title is followed.
+- The page's "kappe" is a cloak, not a cap; "feltherre" is a general. Both words are translated here by us.
 - The scan's page also calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan; its CC0 line is of the file itself.
 - The museum's size is the whole room's (265.4 by 334 by 583.9 cm). By the scale of the photograph the panel is about 1.28 by 1.94 m on its wall, so it hangs here at a little under eight tenths of its size.
 - The museum's record does not say what the panel shows. "A gate and its town" on its border is ours to answer for.
@@ -200,7 +202,7 @@ SHA-256 of the raw files, as they were downloaded:
 
 | Raw file | SHA-256 |
 |---|---|
-| KAS335, 3D model.stl | b46d6cea6ea8c993d4c731f56c10c25a21f0ecd1dd0f62a7c656323363e93bd3 |
+| KAS1087, 3D model.stl | a672b2e46edbffc2ed3bb545b837880e13a32ff2b41604a32abf7747d39831cb |
 | DP-24001_005.jpg | 3eee109aee07b59d03fe9d16f5e06ada2024a5635cbf8d4da52157e5ec67f78a |
 
 ## The assay room
@@ -233,14 +235,17 @@ Both read on 28 Dec 2026.
 
 | File here | What it is, and where it is used | Its page | What the page says | What was done to it |
 |---|---|---|---|---|
-| `public/world/village/sets/kitchen-hands/color.webp` | "Fragment of a Fresco Panel with a Meal Preparation", Roman, A.D. 1–79, fresco, 69.5 by 127 cm: two kitchen hands with a small animal between them, a wooden bowl, a silver tray on a pillar and a silver vessel, on white; J. Paul Getty Museum 79.AG.112, image 00988701. On the back wall over the sacks, 1.50 by 0.82 m | https://www.getty.edu/art/collection/object/103TPX, and its record at https://data.getty.edu/museum/collection/object/5c7df925-2503-4001-8c77-53909dec89fb | "Images provided here are believed to be in the public domain and are available under CC0 through Getty’s Open Content Program"; the record says "No Copyright" and "Public Domain" | Fetched 3000 px wide from the museum's image service; the grey ground and the edge of its backing cut off, made 1792 px wide, WebP. The sand-coloured backing round the fragment stays and passes for the mortar it is set in. The room's shader breaks its edge, gives it a little more contrast, and after hours takes some of the lamps' orange out of it |
+| `public/world/village/sets/wheat-and-fruit/color.webp` | "Wall painting fragment from the peristyle of the Villa of P. Fannius Synistor at Boscoreale", about 50 to 40 BC, fresco, 90.8 by 64.8 cm; Metropolitan Museum of Art 03.14.1 (Rogers Fund, 1903), photograph DP165161: ears of wheat, leaves and round fruit hung from the capital of a fluted column, on dark red. On the back wall over the sacks, 0.60 by 0.83 m | https://www.metmuseum.org/art/collection/search/247005, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247005 | `"isPublicDomain": true`; what the service says of that field stands under the domus. Where it was found is in the record's title: "from the peristyle of the Villa of P. Fannius Synistor at Boscoreale" | 2555 by 3477 of the photograph's 3063 by 4000 pixels: the photographer's ground and the rim of the mount are cut off; made 1088 px wide, WebP. The room's shader shows only what lies inside the line the piece broke along (`bakery.js EDGE`, 75 points traced from the photograph) and beds that in mortar, lifts its darks a little, and after hours takes some of the lamps' orange out of it |
 | `.../sets/roman-lady/relief.webp`, `world-models/town/interiors/scans/roman-lady.npz` | "Portræt af romersk dame. Frisure med midterskilning og let bølgende hår samlet i nakken" (portrait of a Roman lady, her hair parted in the middle, lightly waved and gathered at the neck): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS720. On the pillar between the bench and the oven | https://commons.wikimedia.org/w/index.php?curid=146324329 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.56 m foot and all (the file has no unit and the page no size; a little over life is this room's choice), 2,000,268 triangles cut to 9,576, thickest on the face and where the hair is cut deep, and the scan's own surface laid out round its axis as a picture. `interiors/bakery.py` turns her round foot again and leaves out what looks only at the wall. The file's address and SHA-256 are in `scans/roman-lady.json` |
 
 What does not match up, or was chosen here:
 
-- The painting hangs 1.18 times as large as it is. The cut picture is 1.83 times as wide as it is high; so is the museum's stated size.
-- The museum's text calls the animal "perhaps a calf or fawn" and speaks of a festive meal. The line under it in the room says no more than "PREPARING A MEAL", "Roman, AD 1–79".
-- The museum bought it in 1979 from a dealer in Zurich and says only that it was made in Italy. Which house it is from is not known, and nothing here says otherwise.
+- The painting hangs 0.96 times as large as it is. The museum gives it as 1.40 times as high as it is wide; its photograph, mount cut off, has it 1.36 times, and it is shown as the photograph has it.
+- What hangs from the column is not described in the record, whose tags for it are "Columns" and "Fruit". The wheat is what we see in it, and the line under it says so and no more: "WHEAT AND FRUIT", "Boscoreale, about 50–40 BC". Which fruit it is, nobody here says.
+- The place is in the record's title only: its field "excavation" is empty.
+- A broken line runs all the way round inside the photograph's edge. What is outside it looks smoother and seems to be the restorers' filling, which carries column, ground and two of the fruits on to the rim. The record does not speak of it. The room leaves it out, so two fruits end at the break and the piece is smaller here than the museum's stated size, which is with the filling.
+- It took the place of Getty 79.AG.112 (two kitchen hands) on 28 Dec 2026: that photograph is as free, but the museum bought the piece from a dealer and does not know where it was found.
+- The museum's own website was not opened: it answers a script with a bot check.
 - The portrait is a scan of a plaster cast, not of a marble, and the room shows it as marble. The page names neither the lady, nor her date, nor the marble the cast was taken from, so her pillar says only "A ROMAN LADY".
 - The scan's page also calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan of a head; its CC0 line is of the file itself.
 
@@ -248,7 +253,7 @@ SHA-256 of the raw files, as they were downloaded:
 
 | Raw file | SHA-256 |
 |---|---|
-| f39e4fb8-ac2b-4b69-887c-0cc16e167e21, 3000 px wide, default.jpg | 714c4b3110e7358e64c77f133bfd1159f4869281a2b9d0733b110059deae142e |
+| DP165161.jpg | 93b10bfd1bda70bc1b841ce49b676aa737effe32563804168396d3ca37480b30 |
 | KAS720, 3D model.stl | 97c6eebfcfbf3d2fb195d05300584d30c36719efc1048bc84267689131af88e9 |
 
 ## The smithy
@@ -306,25 +311,27 @@ SHA-256 of the raw files, as they were downloaded:
 
 ## The bell hall
 
-Both read on 28 Dec 2026.
+Both read on 28 Dec 2026. The painting took the place of another the same day: a woman with a dish, J. Paul Getty Museum 83.AG.222.4.2, which was bought from a dealer in 1983 with no place on record where it was found.
 
 | File here | What it is, and where it is used | Its page | What the page says | What was done to it |
 |---|---|---|---|---|
-| `public/world/village/sets/woman-doorway/color.webp` | "Fresco Depicting a Woman (Maenad?) Holding a Dish; Peacock and Fruit Below", Roman, Italy, A.D. 1–79, fresco, 81.1 by 77.2 cm; J. Paul Getty Museum 83.AG.222.4.2. Somebody stands in an opening in a painted wall, in a hall that is four doors with somebody behind each. On the south wall over the porter's desk, 1.14 m high | https://www.getty.edu/art/collection/object/103Y08, and its record at https://data.getty.edu/museum/collection/object/58207c6b-385c-475b-afcc-e404da5ddde4 | "Images provided here are believed to be in the public domain and are available under CC0 through Getty's Open Content Program"; the record says "No Copyright" | Fetched whole from the museum's image service (3432 by 3880 px); cut to the piece's own height and width, made 1280 px wide, WebP. The line it broke along was traced from the photograph as 47 points (`bellhall.js EDGE`), so that the photographer's grey ground is not shown; the room's shader roughens that line, sets the piece in mortar and lights it for the hall's lamps |
+| `public/world/village/sets/red-panels/color.webp` | "Wall painting from Room F of the Villa of P. Fannius Synistor at Boscoreale", Roman, ca. 50–40 BCE, fresco, 193.04 by 113.7 cm; Metropolitan Museum of Art 03.14.12 (Rogers Fund, 1903), photograph DP165194. A painted wall behind a painted pier, and in it three red panels in green frames, as like each other as the doors of a hall whose four doors nobody can tell apart. On the south wall over the porter's desk, 0.81 by 1.40 m | https://www.metmuseum.org/art/collection/search/247016, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247016 | `"isPublicDomain": true`; what the service says of that field stands under the domus | 2080 by 3574 of the photograph's 2455 by 3780 pixels, made 1024 px wide, WebP. The line where the old paint ends was traced from the photograph as 95 points (`bellhall.js EDGE`), so that neither the museum's grey ground nor the plain margin of its backing is shown; the room's shader roughens that line, sets the piece in lime that laps over it here and there, and lights it for the hall's lamps |
 | `.../sets/unnamed-man/relief.webp`, `world-models/town/interiors/scans/unnamed-man.npz` | "Portræt af mand" (portrait of a man): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS1100. In the hall where names are what tells four doors apart, a man no name is given for. On the pillar between the porter's desk and the rack of names | https://commons.wikimedia.org/w/index.php?curid=146294603 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication"; its licence is entered as `{{Licensed-PD-Art\|PD-old-100-expired\|Cc-zero}}` | `interiors/scan.py`: turned by his face and not his shoulders, scaled to 0.58 m foot and all (the file has no unit and the page no size; a little over life is this room's choice), 1,690,306 triangles cut to 8,350, thickest on the face and where the hair is cut deep, and the scan's own surface laid out round its axis as a picture. The foot's own triangles are left out and a turned one drawn in its place. The file's address and SHA-256 are in `scans/unnamed-man.json` |
 
 What does not match up, or was chosen here:
 
-- The museum's text has the woman "standing within an arbor", with a "bright red border framing both the figure and the scene below". That the frame looks like a doorway with its lintel is this room's reading. The label in the room says no more than the museum's title does, without its "Maenad?".
-- The piece hangs 1.41 times as large as it is. Its outline in the photograph is 0.96 as wide as it is high; the museum's stated size gives 0.95.
-- The museum bought it in 1983 from Antike Kunst Palladion in Basel, and its record gives no earlier owner and no place where it was found. The record itself lists a paper on that: David W. J. Gill, "Context Matters: Roman Fresco Fragments at the J. Paul Getty Museum", Journal of Art Crime 32 (2024). The photograph is free to use; the piece's own history is open.
+- Where it was dug up: the record names the place in its title, "Wall painting from Room F of the Villa of P. Fannius Synistor at Boscoreale". Its fields for a place (`excavation`, `locale`, `country`) are empty, and it says nothing of the digging itself.
+- The record calls it a wall painting and says no more of what is on it. "Three red panels, alike" is what this room sees; the label in the room says "A PAINTED WALL, from a villa at Boscoreale, 50 to 40 BC", where the record has "ca. 50–40 BCE".
+- The piece hangs at about three quarters of its size. In the photograph the whole panel, backing and all, is 0.61 as wide as it is high; the museum's stated size gives 0.59.
+- What is left out: the backing's margins, a strip of worn yellow down the left side, about 2.5 cm along the right side, and at the top right corner a patch of bare plaster with a few scraps of old paint in it.
+- Not used: the villa's two other pieces of the same room (03.14.10 and 03.14.11), where columns stand before the panels.
 - The portrait is a scan of a plaster cast, not of a marble, and the room shows it as marble. The page does not say which marble the cast was taken from, nor when or where that was carved. "No name is given" on the pillar means on that page.
 
 SHA-256 of the raw files, as they were downloaded:
 
 | Raw file | SHA-256 |
 |---|---|
-| getty-83.AG.222.4.2-woman-in-doorway.jpg | 35f6d864047ec26774066aa1e2af1b808b02f454c0e36485ef7899bdf24c2de4 |
+| 247016-room-F.jpg | c91aa3622b1b6c33a231398fcfefb638a52e6407c56c29bb55c5230b2168078f |
 | KAS1100, 3D model.stl | 6e8d730963d983938d3c4e3662f8ee8c81a8540e8fad8d439f39b48b482a77d7 |
 
 ## The post

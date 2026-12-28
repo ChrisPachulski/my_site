@@ -546,6 +546,8 @@ Object.assign(STANDS.watch, {
 Object.assign(STANDS.gatehouse, {
   portrait: from([8.32, 140.72], [8.92, 139.87], 1.50),
   'portrait-face': from([8.62, 140.38], [8.92, 139.87], 1.54),
+  'portrait-near': from([8.52, 140.24], [8.90, 139.86], 1.62),
+  'portrait-cloak': from([9.35, 140.62], [8.92, 139.87], 1.50),
   'portrait-side': from([8.98, 140.98], [8.92, 139.87], 1.45),
   'portrait-door': from([5.6, 141.6], [9.3, 139.9], 1.5),
   painting: from([8.75, 140.95], [10.5, 140.54], 1.75),
@@ -572,8 +574,8 @@ Object.assign(STANDS.bakery, {
   'portrait-side': from([31.05, 77.5], [32.28, 78.21], 1.62),
   'portrait-face': from([31.70, 77.68], [32.28, 78.21], 1.62),
   'portrait-door': from([28.6, 76.7], [32.4, 77.6], 1.55),
-  painting: from([33.05, 73.0], [34.9, 72.62], 1.68),
-  'painting-near': from([33.75, 73.05], [34.9, 72.75], 1.68),
+  painting: from([33.05, 72.9], [34.9, 72.50], 1.68),
+  'painting-near': from([33.90, 72.75], [34.9, 72.50], 1.72),
   'painting-door': from([28.9, 76.2], [34.9, 72.9], 1.6),
   both: from([30.4, 75.6], [34.0, 76.6], 1.6),
 });
@@ -606,7 +608,7 @@ Object.assign(STANDS.tenement, {
   'painting-door': from([5.5, 110.5], [8.6, 112.3], 1.6),
   back: from([10.6, 110.0], [11.3, 108.2], 1.7),
 });
-// The stair hall's man without a name, between the porter's desk and the rack of names, and the piece of an old wall over the desk.
+// The stair hall's man without a name, between the porter's desk and the rack of names, and the piece of a painted wall over the desk.
 Object.assign(STANDS.bellhall, {
   portrait: from([-6.95, 127.55], [-7.74, 128.46], 1.50),
   'portrait-face': from([-7.28, 127.93], [-7.74, 128.46], 1.55),
