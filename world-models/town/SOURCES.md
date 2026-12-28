@@ -161,14 +161,14 @@ Both read on 27 Dec 2026.
 | File here | What it is, and where it is used | Its page | What the page says | What was done to it |
 |---|---|---|---|---|
 | `public/world/village/sets/miltiades/relief.webp`, `world-models/town/interiors/scans/miltiades.npz` | "Hjelmklædt kriger, Miltiades" (helmeted warrior, Miltiades): a plaster cast ("Gipsafstøbning") of a herm, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS519. On a bracket on the far wall, to the right of the map | https://commons.wikimedia.org/w/index.php?curid=146326388 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.56 m, block and helmet and all, which makes the head life size (the file has no unit and the page no size), 1,000,002 triangles cut to 7,272, thickest on the face, and the scan's own surface laid out round its axis as a picture. `interiors/watch.py` leaves out the few hundred triangles of his back that no visitor can stand before. The site draws the chest and the block under the neck smooth: they reach farther from the axis than the picture holds. The file's address and SHA-256 are in `scans/miltiades.json` |
-| `.../sets/painted-town/color.webp` | "Cubiculum (bedroom) from the Villa of P. Fannius Synistor at Boscoreale", ca. 50–40 BCE, fresco; Metropolitan Museum of Art 03.14.13a–g (Rogers Fund, 1903), photograph DP-24001_005, the whole of one long wall. Of that wall the one panel to the right of the pillar: a town stacked up behind a shut double door, between a dark edge and a red column. Let into the far wall, to the left of the map, 0.913 by 1.36 m | https://www.metmuseum.org/art/collection/search/247017, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247017, which lists the photograph | `"isPublicDomain": true`; what the service says of that field stands under the domus | Cut out of the photograph of the wall (920 by 1370 of its 4000 by 2169 pixels) and kept at that size, WebP. The room's shader breaks its edge, sets it in mortar and gives it more contrast and light; after hours it takes some of the lamps' orange out of it |
+| `.../sets/grotto/color.webp` | "Cubiculum (bedroom) from the Villa of P. Fannius Synistor at Boscoreale", ca. 50–40 BCE, fresco; Metropolitan Museum of Art 03.14.13a–g (Rogers Fund, 1903), photograph DP-24001_004, the whole of the end wall with the window in it. Of that wall the panel to the right of the red column: an arbour with vines over a rock, and in the rock a grotto with ivy, birds and a fountain. Let into the far wall, to the left of the map, 0.725 by 1.36 m | https://www.metmuseum.org/art/collection/search/247017, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247017, which lists the photograph | `"isPublicDomain": true`; what the service says of that field stands under the domus | Cut out of the photograph of the wall (1180 by 2214 of its 4000 by 3758 pixels), made 1000 px wide, WebP. The room's shader breaks its edge, sets it in mortar and gives it a good deal more light and contrast, and a little more colour; after hours it takes some of the lamps' orange out of it |
 
 What does not match up, or was chosen here:
 
 - The scan's page calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan of a head; its CC0 line is of the file itself.
 - He is a scan of a plaster cast, not of a marble, and the room shows him as marble. The page does not say which marble the cast was taken from, how old that is, or why he is called Miltiades. The bracket says no more than the title does.
-- The museum's record gives the size of the whole room (265.4 by 334 by 583.9 cm) and none for a panel. Measured on the photograph this one is between 1.7 and 2.0 m high, so it hangs here at seven or eight tenths of its size.
-- It is a piece of a larger wall and is shown as one: the capital of its column is cut by the right edge.
+- The museum's record gives the size of the whole room (265.4 by 334 by 583.9 cm) and none for a panel. If the photograph's width is the room's 334 cm, this one is about 1.0 by 1.85 m, so it hangs here at about three quarters of its size.
+- It is a piece of a larger wall and is shown as one. That it is a grotto and an arbour is what we see in it: the record does not name what is painted on each wall.
 - The museum's own website was not opened: it answers a script with a bot check.
 
 SHA-256 of the raw files, as they were downloaded:
@@ -176,7 +176,7 @@ SHA-256 of the raw files, as they were downloaded:
 | Raw file | SHA-256 |
 |---|---|
 | KAS519, 3D model.stl | 49f527c4051d17e2b6941a4c148bec52393184dde2cfbe135cff7ba548204cf9 |
-| DP-24001_005.jpg | 3eee109aee07b59d03fe9d16f5e06ada2024a5635cbf8d4da52157e5ec67f78a |
+| DP-24001_004.jpg | 432c7bf2a0e064d61eec3661ef02d6bc8706901061598f717a7d1e37fe382a08 |
 
 ## The gate house
 

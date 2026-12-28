@@ -30,7 +30,7 @@ PAINTINGS = {
     'dice-players': ('tavern/pompeii-dice-players.jpg', (4, 4, 1457, 1152), 1184, 58),
     'harbour': ('customs/stabiae-harbour.jpg', (10, 8, 2088, 1942), 1216, 52),
     'terentius-neo': ('counting-house/terentius-neo-and-wife.jpg', (112, 126, 2194, 2462), 1344, 70),
-    'painted-town': ('met-room-m/DP-24001_005.jpg', (1394, 230, 2314, 1600), 920, 78),
+    'grotto': ('met-room-m/DP-24001_004.jpg', (2708, 556, 3888, 2770), 1000, 82),
     'town-gate': ('met/247017-cubiculum-wall-b.jpg', (1388, 264, 2268, 1594), 880, 76),
 }
 RELIEFS = {'minatia-polla': 60, 'hera-barberini': 60, 'aristophanes-menander': 64, 'homer': 60, 'plato': 60, 'antinous-dionysus': 60, 'togate-man': 60, 'julius-caesar': 78, 'miltiades': 60, 'helmeted-man': 74}

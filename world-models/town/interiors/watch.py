@@ -531,7 +531,7 @@ def painting():
     room.add(OAK, block(-0.15, 0.15, 0, 0.022, 0, 0.135, bevel=0.005), B, grain='x', dice=0.2)
     room.add(OAK, prism([(0, 0), (0.105, 0), (0.085, -0.022), (0.022, -0.095), (0, -0.125)], -0.014, 0.014, 'x', bevel=0.004), B)
     kit.oil(B @ place(0.0, 0.022, 0.092, -20), 0.36 if DAY else 1.5, 0.92, 0.05, BRASS)
-    room.spot('town', ways(kit.far_wall(150.025, 0.703) @ shift(0, 0, 0.004)))
+    room.spot('caption', ways(kit.far_wall(150.025, 0.703) @ shift(0, 0, 0.004)))
 
 
 # -- the jar

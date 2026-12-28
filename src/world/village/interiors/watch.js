@@ -46,9 +46,9 @@ const STRONG = { weight: 600 };
 const SLANT = { italic: true };
 
 const PLAN = INTERIORS.find((r) => r.id === 'watch');
-// Either side of the map: a real old painting of a town let into the wall, and a museum's scan of a general in his helmet on a bracket before a painted niche (watch.py
-// painting(), portrait(); world-models/town/SOURCES.md says where both are from). TOWN: its north end, its foot, and its size on the wall.
-const TOWN = { z: 149.5685, y: 0.80, w: 0.913, h: 1.36 };
+// Either side of the map: a real old painting of a grotto and an arbour, what may lie outside a town's walls, let into the plaster, and a museum's scan of a general in his helmet on a bracket before a painted niche (watch.py
+// painting(), portrait(); world-models/town/SOURCES.md says where both are from). PANEL: its north end, its foot, and its size on the wall.
+const PANEL = { z: 149.6625, y: 0.80, w: 0.725, h: 1.36 };
 const BUST = { picture: 'uBust', paint: 'imago', high: 0.56, gaze: -Math.PI / 2, z: 153.98 };
 const n4 = (v) => v.toFixed(4);
 const OLD = `
@@ -56,11 +56,11 @@ const OLD = `
     float bare_ = clamp((rough - 0.88) / 0.06, 0.0, 1.0); float over_ = min(1.0, bare_ * 12.0); float hand_ = 0.0040 * (noise(s * 11.0) - 0.5) + 0.0015 * (noise(s * 37.0) - 0.5); float worn_ = smoothstep(0.46, 0.80, fbm(s * 4.2 + 3.0) + 0.5 * (ga.r + gb.g)); float w3 = 0.0030 + px * 0.6;
     vec3 lime_ = vPaint.rgb * (0.90 + 0.20 * grime) * (1.0 + 0.45 * ga.g + 0.25 * gb.b);      // round both the wall has been plastered again, over stones and all
     if (p.z < 150.71 && p.y > 0.66 && p.y < 2.262) {                    // the piece of old wall: a broken edge, mortar, and round it a border in this room's own colours
-      vec2 big = vec2(${n4(TOWN.w)}, ${n4(TOWN.h)}); vec2 w = vec2(p.z - ${n4(TOWN.z)}, p.y - ${n4(TOWN.y)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y);
-      float e = out_ + 0.009 * (fbm(s * 7.0) - 0.45) + 0.004 * (noise(s * 53.0) - 0.5); L3.z *= mix(1.0, 0.40, smoothstep(150.52, 150.66, p.z)); float jw = 0.0015 + 0.006 * smoothstep(0.35, 0.85, noise(s * 9.0 + 2.0)); float nd_ = -0.105 - min(min(w.x, big.x - w.x), min(w.y + 0.08, big.y - w.y)) + 0.030 * (fbm(s * 5.0 + 9.0) - 0.45) + 0.008 * (noise(s * 31.0) - 0.5); float new_ = smoothstep(px, -px, nd_); vec3 t = mix(col, lime_, new_ * over_); h = mix(h, 0.012, smoothstep(0.0, -0.035, nd_)); rough = mix(rough, 0.88, new_); deep = mix(deep, 1.0, new_);
+      vec2 big = vec2(${n4(PANEL.w)}, ${n4(PANEL.h)}); vec2 w = vec2(p.z - ${n4(PANEL.z)}, p.y - ${n4(PANEL.y)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y);
+      float e = out_ + 0.009 * (fbm(s * 7.0) - 0.45) + 0.004 * (noise(s * 53.0) - 0.5); L3.z *= mix(1.0, 0.40, smoothstep(150.52, 150.66, p.z)); float jw = 0.0015 + 0.006 * smoothstep(0.35, 0.85, noise(s * 9.0 + 2.0)); float nd_ = -0.105 - min(min(w.x, big.x - w.x) + 0.12, min(w.y + 0.08, big.y - w.y)) + 0.030 * (fbm(s * 5.0 + 9.0) - 0.45) + 0.008 * (noise(s * 31.0) - 0.5); float new_ = smoothstep(px, -px, nd_); vec3 t = mix(col, lime_, new_ * over_); h = mix(h, 0.012, smoothstep(0.0, -0.035, nd_)); rough = mix(rough, 0.88, new_); deep = mix(deep, 1.0, new_);
       float has_ = max(new_, 1.0 - bare_) * (1.0 - 0.72 * worn_); t = mix(t, FOOT0 * (0.72 + 0.50 * grime) * (1.0 + 0.5 * ga.g), has_ * smoothstep(px, -px, abs(out_ + 0.022 + hand_) - 0.016)); t = mix(t, FOOT1, has_ * smoothstep(w3 + px, w3 - 0.0015, abs(out_ + 0.044 + hand_)));
       t = mix(t, vec3(0.40, 0.34, 0.26) * (0.20 + 0.30 * noise(s * 90.0)) * (NIGHTLY ? vec3(0.62, 0.58, 0.86) : vec3(1.0)), smoothstep(-jw - px, -jw + 0.001, e));
-      vec3 old_ = texture2D(uTown, w / big).rgb; float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e); old_ = pow(old_, vec3(1.12)) * (NIGHTLY ? 1.30 : 1.62); if (NIGHTLY) { old_ *= vec3(0.80, 0.98, 1.24); L3.y *= mix(1.0, 0.50, kept_); L3.x *= mix(1.0, 0.70, kept_); }      // by lamplight it would bleach
+      vec3 old_ = texture2D(uPanel, w / big).rgb; float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e); old_ = pow(old_, vec3(1.32)) * (NIGHTLY ? vec3(3.90) : vec3(4.55, 4.95, 5.50)); old_ = max(mix(vec3(dot(old_, vec3(0.30, 0.59, 0.11))), old_, 1.20), 0.0); old_ /= 1.0 + 0.30 * old_; if (NIGHTLY) { old_ *= vec3(0.78, 1.00, 1.36); L3.y *= mix(1.0, 0.50, kept_); L3.x *= mix(1.0, 0.70, kept_); }      // by lamplight it would bleach
       col = mix(t, old_, kept_); col *= 1.0 - (0.60 * smoothstep(0.016, 0.0, min(w.x, big.y - w.y) + e - out_) + 0.25 * smoothstep(0.005, 0.0, e)) * kept_;      // it lies a little deeper than the wall: the lip's shade, on the lamp's side and under the top
       h = mix(h, 0.0012 * dot(old_, vec3(0.33)) - 0.004, kept_); rough = mix(rough, 0.94, kept_); deep = mix(deep, 1.0, kept_);
     } else if (p.z > 153.46 && p.y > 0.86 && p.y < 2.262) {             // a niche that is only painted, so that pale marble has something dark behind it
@@ -89,7 +89,7 @@ const OLD = `
     if (NIGHTLY) { L3.x *= 0.72; L3.y *= 1.12; }                      // the signal lamp is before him: more of what comes aslant, less of that
   }
 `;
-const photos = photographed({ lay: [], pictures: { uTown: { file: 'painted-town/color.webp', srgb: true }, uBust: { file: 'miltiades/relief.webp', round: true } }, scans: [BUST], laid: OLD });
+const photos = photographed({ lay: [], pictures: { uPanel: { file: 'grotto/color.webp', srgb: true }, uBust: { file: 'miltiades/relief.webp', round: true } }, scans: [BUST], laid: OLD });
 const painted = (day) => shell(day, PLAN, {
   inks: { FIELD_: day ? '#c2a658' : '#5a5a86', PAVE_: day ? '#d8c8a2' : '#8a80a0', RED_: day ? '#a4301c' : '#b84a3a', IRIS_: '#ff9a2a', HERM_: day ? '#d0c3ad' : '#9a99b8' },
   words: {
@@ -135,7 +135,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   }
   // What a museum's label says of the two beside the map: cut into the bracket, and written on the wall.
   slate('name', 0.276, 0.104, 2000, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = day ? '#561a10' : '#4c1c18'; fit(g, 'MILTIADES', H * 0.54, W * 0.98, STRONG); g.fillText('MILTIADES', W / 2, H * 0.49); fit(g, 'a helmeted warrior', H * 0.36, W * 0.98, SLANT); g.fillText('a helmeted warrior', W / 2, H * 0.89); });
-  slate('town', 0.92, 0.062, 1600, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = day ? '#17303a' : '#161d3a'; const t = 'A TOWN, FROM A BEDROOM IN BOSCOREALE'; fit(g, t, H * 0.78, W * 0.98, STRONG); g.fillText(t, W / 2, H * 0.76); });
+  slate('caption', 0.82, 0.062, 1600, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = day ? '#17303a' : '#161d3a'; const t = 'A GROTTO AND AN ARBOUR, BOSCOREALE'; fit(g, t, H * 0.78, W * 0.98, STRONG); g.fillText(t, W / 2, H * 0.76); });
   slate('roster', 0.95, 0.57, 1000, (g, W, H) => {
     g.textAlign = 'center'; g.fillStyle = GOLD; fit(g, 'Five machines in the mesh', H * 0.115, W * 0.9, STRONG); g.fillText('Five machines in the mesh', W / 2, H * 0.145); g.fillRect(W * 0.12, H * 0.185, W * 0.76, H * 0.006);
     [['holocron', 'my personal Mac'], ['starforge', 'one more Mac'], ['deathstar', 'and another'], ['the NAS', 'it never sleeps'], ['hyperdrive', 'a Dell laptop, wiped: a Linux box']].forEach(([a, b], i) => { const y = H * (0.315 + 0.125 * i); g.textAlign = 'left'; g.fillStyle = i === 4 ? '#ffd48a' : CHALK; face(g, H * 0.088, STRONG); g.fillText(a, W * 0.07, y); g.fillStyle = i === 4 ? '#ffd48a' : day ? '#b4bfc0' : '#a6aecb'; face(g, H * 0.075, SLANT); g.fillText(b, W * 0.40, y); });
