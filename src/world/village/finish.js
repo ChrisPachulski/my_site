@@ -15,7 +15,7 @@ export const FINISH = {
   window: 19, ashlar: 20, drum: 21, brass: 22, hill: 23, inlay: 24, clay: 25, room: 26, flame: 27, counter: 28, seal: 29,
   glaze: 30, glass: 31, phial: 32, wicker: 33, leather: 34, painted: 35, metal: 36, bread: 37, straw: 38, ware: 39,
   frond: 40, sprig: 41, blaze: 42, fall: 43, needle: 44, broad: 45, blade: 46, crown: 47, spray: 48, splash: 49,   // cut out of cards (CUTOUT)
-  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54,
+  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, mote: 61,
 };
 const is = (...names) => '(' + names.map((n) => 'kind == ' + FINISH[n] + '.0').join(' || ') + ')';
 
@@ -506,7 +506,7 @@ export const SURFACE = `
     #ifdef VL_DAY
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.17, 0.24), 0.20 * smoothstep(150.0, 300.0, length(q.xz - vec2(0.0, 50.0))));
     #endif
-  } else if (${is('blaze')}) {
+  } else if (${is('blaze', 'mote')}) {
     vlPaint = vlBurn; vlLit = 1.0;
   } else if (${is('fall', 'spray', 'splash')}) {
     k = mix(vec3(0.95, 1.02, 1.06), vec3(1.80, 1.60, 1.48), vlDeep);
@@ -1150,7 +1150,7 @@ const SORTS = {
   floor: ['slab', 'paving', 'inlay', 'basalt', 'earth', 'hill'],
   stone: ['marble', 'stone', 'water', 'window', 'bronze', 'brass', 'counter', 'seal', 'glaze', 'glass', 'phial'],
   cards: ['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'],
-  soft: ['blaze', 'fall', 'spray', 'splash'],
+  soft: ['blaze', 'mote', 'fall', 'spray', 'splash'],
 };
 const sorted = new Map(Object.entries(SORTS).flatMap(([sort, names]) => names.map((n) => [FINISH[n], sort])));
 export const sortOf = (finish) => sorted.get(finish) ?? 'wall';
@@ -1481,6 +1481,12 @@ float vlCov = 0.0;
     #else
     vlBurn = mix(vec3(0.080, 0.074, 0.145), vec3(0.165, 0.150, 0.265), cloud) + (high < 4.5 ? vec3(0.42, 0.15, 0.035) * exp(-t * high / 0.45) : vec3(0.0));      ${'' /* the fire's own light on it, but not over a chimney */}
     #endif
+  } else if (kind == ${FINISH.mote}.0) {                                 ${'' /* a light adrift: a bright heart, a soft warm edge, coming and going, and nothing at all against the eye. own.w: ten times the heart's radius */}
+    float r_ = length(vec2(s, t - 0.5)) * 2.0; float heart = max(0.90 * vVlOwn.w * 0.1 / max(vVlOwn.z, 0.001), 1.5 * fwidth(r_));
+    float awake = smoothstep(-0.95, 0.35, sin(f * (0.34 + 0.36 * sd) + sd * 47.0));
+    float core = exp(-vlSq(r_ / (heart * mix(0.55, 1.0, awake)))); float air_ = vlSq(max(1.0 - r_, 0.0)); air_ *= air_ * 0.55 + 0.45;
+    vlCov = max(min(1.7 * core, 1.0) * mix(0.15, 1.0, awake), mix(0.10, 0.42, awake) * air_) * smoothstep(0.25, 0.95, distance(cameraPosition, vVlPos));
+    vlBurn = mix(vec3(1.0, 0.46, 0.11), vec3(1.0, 0.90, 0.62), smoothstep(0.25, 0.85, core) * mix(0.35, 1.0, awake));
   } else if (kind == ${FINISH.blaze}.0) {                                ${'' /* a sheet of fire, turned to the eye: three tongues out of one foot, each growing and falling in its own time, torn as it climbs */}
     float coal_ = clamp((vVlOwn.w / max(vVlOwn.z, 0.001) - 1.0) * 2.5, 0.0, 1.0);
     float o = sd * 61.0; float v = f * 0.95 / sqrt(max(vVlOwn.z * 2.0, 0.05));
@@ -1497,6 +1503,9 @@ float vlCov = 0.0;
     d += (tear - 0.5) * (0.5 + 1.9 * smoothstep(0.05, 0.75, t));
     float rim = smoothstep(0.02, 0.20, d) * exp(-max(d - 0.20, 0.0) / 0.26); float thick = smoothstep(0.28, 0.90, d);
     float heat = clamp(0.46 + 0.34 * rim + 0.56 * thick - 0.74 * t + 0.55 * (tear - 0.5), 0.0, 1.0);
+    #ifndef VL_DAY
+    heat = clamp(heat - 0.10 - 0.16 * t, 0.0, 1.0);                      ${'' /* its own glow lies over it after hours, and made one yellow of it */}
+    #endif
     float root = smoothstep(0.0, 0.05, t - 0.09 * vlN2(vec2(s * 13.0 + o, v * 0.8)));
     vlCov = smoothstep(0.0, 0.26, d) * mix(0.42, 0.84, max(rim, thick)) * (1.0 - 0.62 * t) * root * smoothstep(1.0, 0.82, t) * smoothstep(0.50, 0.42, as);
     vlBurn = mix(mix(vec3(0.52, 0.040, 0.002), vec3(1.0, 0.17, 0.010), smoothstep(0.0, 0.32, heat)), mix(vec3(1.0, 0.40, 0.036), vec3(1.0, 0.76, 0.27), smoothstep(0.62, 1.0, heat)), smoothstep(0.30, 0.66, heat));
