@@ -606,7 +606,7 @@ Object.assign(STANDS.tenement, {
   'painting-door': from([5.5, 110.5], [8.6, 112.3], 1.6),
   back: from([10.6, 110.0], [11.3, 108.2], 1.7),
 });
-// The stair hall's man without a name, between the porter's desk and the rack of names, and the piece of an old wall over the desk.
+// The stair hall's man without a name, between the porter's desk and the rack of names, and the piece of a painted wall over the desk.
 Object.assign(STANDS.bellhall, {
   portrait: from([-6.95, 127.55], [-7.74, 128.46], 1.50),
   'portrait-face': from([-7.28, 127.93], [-7.74, 128.46], 1.55),
