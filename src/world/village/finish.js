@@ -950,6 +950,69 @@ export const SURFACE = `
     vlMirror = film; vlGloss = mix(vlGloss, -0.55, film); k *= mix(1.0, 0.62, film);
     vlRipple = vec3(vlN2(w * 11.0) - 0.5, 0.0, vlN2(w * 11.0 + 19.0) - 0.5) * 0.07;
     #endif
+    if ((abs(q.x) < 4.5 || (abs(q.x) < 9.8 && up < 0.0)) && q.z > 79.3 && q.z < 152.6 && up < 0.5) {
+      ${'' /* The street (civic.py road()): blue-grey stones whose shape is the model's own. What lies lower than the road's top there is joint, and full of earth. */}
+      float ax = abs(q.x); float wheel = exp(-vlSq((ax - 0.72) / 0.080)); float top_ = 0.050 - 0.050 * vlSq(max(ax - 0.45, 0.0) / 2.2) - 0.036 * wheel;
+      bool kerb_ = ax > 2.108 || (ax > 2.088 && up > top_ + 0.012); bool step_ = !kerb_ && (up > top_ + 0.045 || (wn.y < 0.35 && up > 0.0)); bool road_ = !kerb_ && !step_;
+      float n1 = vlN2(q.xz * 5.3 + 3.0); float n2 = vlN2(q.xz * 21.0); float broad = vlF2(q.xz * 0.55 + 9.0); float blot = vlF2(q.xz * 2.1 + 40.0);
+      float low = top_ - up; float earth_ = road_ ? max(smoothstep(0.021, 0.036, low + 0.012 * (n2 - 0.5) + 0.010 * (n1 - 0.5)), smoothstep(0.0080, 0.0050, up)) : ax > 2.42 && up < 0.137 ? 1.0 : 0.0;
+      ${'' /* the stone: close-grained, clouded, pocked where the lava had bubbles, paler where it is trodden, with here and there a flake gone */}
+      vec2 sx = u + 7.0; float close_ = vlMap(vlMapB, VL_ROCK, sx / 0.47, ux / 0.47, uy / 0.47); float coarse = vlMap(vlMapA, VL_STONE, sx / 1.3, ux / 1.3, uy / 1.3);
+      vec3 s_ = vec3(0.80, 0.91, 1.10) * mix(0.80, 1.20, blot) * (1.0 + 0.85 * close_ + 0.70 * coarse) * (0.92 + 0.20 * n1);
+      s_ = mix(s_, s_ * vec3(1.10, 1.02, 0.90), smoothstep(0.42, 0.66, broad));
+      float hole = smoothstep(0.66, 0.84, 0.65 * vlN2(u * 71.0) + 0.35 * vlN2(u * 29.0)) * smoothstep(0.30, 0.62, vlN2(u * 3.1 + 12.0)) * mid;
+      float flake = smoothstep(0.60, 0.66, vlF2(u * 4.3 + 80.0)) * mid;
+      s_ *= (1.0 - 0.52 * hole) * (1.0 - 0.13 * flake);
+      if (road_) {
+        s_ *= mix(vec3(1.0), vec3(0.43, 0.41, 0.40), wheel * (0.72 + 0.40 * n1)) * (1.0 + 0.20 * exp(-vlSq((abs(ax - 0.72) - 0.15) / 0.045)));      ${'' /* the wheels' ways: dark down the middle, rubbed pale at either edge */}
+        s_ *= 1.0 - 0.34 * smoothstep(0.004, 0.024, low) * wide;
+        s_ *= mix(1.0, 0.66, smoothstep(1.62, 2.10, ax + 0.30 * (blot - 0.5)));                    ${'' /* what is washed to the gutters */}
+      } else {
+        float face_ = smoothstep(0.86, 0.45, wn.y); s_ *= mix(vec3(1.10, 1.08, 1.04), vec3(0.70, 0.69, 0.67) * (0.80 + 0.45 * vlF2(vec2(along * 5.0, up * 9.0))), face_);
+        s_ *= mix(0.58, 1.0, smoothstep(0.02, 0.13, up + 0.05 * (n1 - 0.5)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * 0.75, 0.40 * smoothstep(0.52, 0.66, vlF2(vec2(along * 1.1, up * 6.0) + 21.0)) * smoothstep(0.16, 0.05, up) * face_);
+      }
+      vec3 e_ = vec3(0.52, 0.46, 0.38) * (0.60 + 0.55 * n1) * (1.0 + 1.8 * vlMap(vlMapB, VL_GROUND, u / 0.55, ux / 0.55, uy / 0.55)) * mix(1.0, 0.62, smoothstep(0.020, 0.055, low));
+      k = mix(s_, e_, earth_);
+      float weed = road_ ? earth_ * smoothstep(0.60, 0.72, vlF2(q.xz * 0.61 + 60.0) + 0.16 * (n2 - 0.5)) * (1.0 - wheel) : 0.0;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * vec3(0.62, 0.74, 0.62), 0.52 * weed);
+      ${'' /* Nothing that lies on the ground throws a shadow (index.js, piles()): the crossing stones' and the kerbs' are worked out here. */}
+      if (road_) {
+        float shut = 0.62 * exp(-max(2.10 - ax, 0.0) / 0.045); float dark_ = 0.0;
+        #ifdef VL_DAY
+        vec2 sun_ = vlSunDir.xz / max(vlSunDir.y, 0.15); float reach_ = (2.10 - ax) / max(sign(q.x) * sun_.x, 0.001);      ${'' /* how high the sun's ray passes over the kerb's edge */}
+        dark_ = sign(q.x) * sun_.x > 0.0 ? 1.0 - smoothstep(0.10, 0.16, reach_) : 0.0;
+        #endif
+        float row = q.z < 101.0 ? 84.0 : q.z < 129.0 ? 118.0 : 140.0;
+        if (abs(q.z - row) < 1.5) for (int i = 0; i < 4; i++) {
+          #ifdef VL_DAY
+          vec2 at_ = q.xz - vec2(0.0, row) + sun_ * 0.062 * float(i);
+          #else
+          vec2 at_ = q.xz - vec2(0.0, row);
+          #endif
+          float bx = abs(at_.x); vec2 d_ = abs(vec2(bx - 1.435, at_.y)) - vec2(0.21, 0.36); vec2 g_ = abs(vec2(bx - 0.26, at_.y)) - vec2(0.05, 0.40);
+          float far_ = min(length(max(d_, 0.0)) + min(max(d_.x, d_.y), 0.0) - 0.125, length(max(g_, 0.0)) + min(max(g_.x, g_.y), 0.0) - 0.070);
+          if (i == 0) shut = max(shut, 0.72 * exp(-max(far_, 0.0) / 0.055));
+          dark_ = max(dark_, 1.0 - smoothstep(-0.012, 0.022 + 0.008 * float(i), far_));
+        }
+        k *= 1.0 - max(shut, 0.60 * dark_);
+      }
+      hgt = road_ || step_ ? 0.006 * n1 + 0.003 * n2 * fine - 0.004 * hole - 0.004 * flake : 0.010 * n1 + 0.005 * n2 - 0.005 * hole - 0.006 * flake;
+      hgt = mix(hgt, 0.006 * n2, earth_); vlRise *= mix(0.75, 1.0, earth_);
+      vlTilt = vec3(0.0); vlGloss = -0.20 * (1.0 - earth_) * (road_ ? 0.55 + 0.45 * wheel : 0.4); vlMirror = 0.0;
+      #ifdef VL_DAY
+      if (road_) { vlMirror = 0.16 * (1.0 - earth_) * smoothstep(0.35, 0.7, vVl.w / 255.0) * smoothstep(0.35, 0.65, blot + 0.3 * wheel); vlRipple = vec3(n1 - 0.5, 0.0, n2 - 0.5) * 0.10; }      ${'' /* polished: looked along, it has the sky in it */}
+      #else
+      k *= road_ ? mix(1.22, 1.9, earth_) : 1.75; if (!road_) k *= vec3(1.22, 1.0, 0.82);
+      if (wn.y > 0.6) {
+        ${'' /* after hours it has rained: a skin of water on every stone, and it stands in the ruts */}
+        float pool = max(smoothstep(0.35, 0.80, wheel) * (0.55 + 0.45 * smoothstep(0.35, 0.55, broad)), smoothstep(0.54, 0.66, broad) * 0.7) * (road_ ? 1.0 : 0.0);
+        float film_ = (0.56 + 0.40 * pool) * (1.0 - 0.75 * earth_) * smoothstep(0.30, 0.65, vVl.w / 255.0) * (road_ ? 1.0 : 1.35);
+        vlMirror = film_; vlGloss = mix(vlGloss, -0.62, film_); k *= mix(1.0, 0.74, film_); hgt *= 1.0 - 0.8 * pool; vlRise *= 1.0 - 0.7 * film_;
+        vlRipple = vec3(vlN2(q.xz * 11.0) - 0.5, 0.0, vlN2(q.xz * 11.0 + 19.0) - 0.5) * mix(0.040, 0.012, pool); vlTilt = vec3(0.0, 0.0, 0.036);
+      }
+      #endif
+    }
     if (!side && q.z > 90.2) { float trod = smoothstep(0.01, 0.42, vlTrodden(q.xz)); k *= 1.0 - 0.60 * trod; vlMirror *= 1.0 - 0.8 * trod; }      ${'' /* the street: what stands on it */}
   } else if (${is('counter')}) {
     ${'' /* A food counter is faced with offcuts: pieces of any marble there was, set in mortar like a mosaic of slabs. */}
