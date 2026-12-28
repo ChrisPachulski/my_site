@@ -264,6 +264,81 @@ function unpack(source) {
   });
 }
 
+// What a figure borrows: like, from its file (world-models/town/forecourt.py, like()), is { body, head, limbs: whose, of the same file (limbs: arms,
+// hands and feet alone, for a body that is lent without); size: the head's against the
+// body; dye: [[the middle colour of a cloth's ramp by day, the ramp it wears instead], ...]; less: those colours, left off }. Each part is rigid to one bone
+// and the skeletons are one, joint for joint, so a part is taken from its own joint to this figure's and sized as this one is. What the lender holds stays
+// with them, and the body's skin is the head's. Gives pieces as makeFigure() gathers them, and the face that comes with the head.
+const HELD = new Set(['plain', 'metal', 'wood', 'lit', 'sail', 'eye']);
+function lent({ THREE }, source, bones) {
+  const { like } = source.userData;
+  const own = new Map(bones.map(([name, , at], i) => [name, { i, at }]));
+  const dye = new Map(like.dye);
+  const v = new THREE.Vector3();
+  const out = [];
+  let face = null;
+  const of = (name) => {
+    const s = source.parent.getObjectByName('fig-' + name);
+    if (!s) throw new Error('village: ' + source.name + ' borrows from ' + name + ', who is not in its file');
+    unpack(s);
+    s.updateMatrixWorld(true);
+    return s;
+  };
+  const [body, head, limbs] = [like.body, like.head, like.limbs].map((name) => name && of(name));
+  const pelvis = (list) => list.find(([name]) => name === 'pelvis')[2][1];
+  const flesh = (s, on) => { let r = null; s.traverse((o) => { const u = o.geometry?.userData; if (!r && u?.ramp && (u.finish === 'skin' || u.finish === 'fur' || u.finish === 'scale') && on(o)) r = u.ramp; }); return r; };
+  const joints = (s) => s.userData.bones.map(([name, , at]) => ({ name, at }));
+  const partOf = (o, i) => Math.round(o.geometry.attributes.color.getW(i) * 255);
+  const has = (s, name) => { const n = joints(s).findIndex((b) => b.name === name); return (o) => { for (let i = 0; i < o.geometry.attributes.color.count; i += 1) if (partOf(o, i) === n) return true; return false; }; };
+  const skin = flesh(head ?? source, has(head ?? source, 'head'));
+  for (const [role, s] of [['body', body], ['head', head], ['limbs', limbs]]) {
+    if (!s) continue;
+    const top = role === 'head';
+    const bare = JSON.stringify(flesh(s, has(s, 'hand.L')));
+    const theirs = joints(s);
+    const times = pelvis(bones) / pelvis(s.userData.bones);
+    s.traverse((o) => {
+      if (!o.isMesh) return;
+      const { ramp, finish } = o.geometry.userData;
+      const middle = ramp[Math.min(1, ramp.length - 1)][0];
+      if (!top && like.less.includes(middle)) return;
+      const { position, normal, color } = o.geometry.attributes;
+      const at = [];
+      const kept = new Map();
+      const takes = (i) => {
+        const { name } = theirs[partOf(o, i)];
+        if ((name === 'head' || /^tail/.test(name) || (name === 'pelvis' && finish === 'skin')) !== top || !own.has(name)) return false;      // the tail is the head's
+        if (role === 'limbs' && !(/^(upperarm|forearm|hand|shin|foot)/.test(name) && (JSON.stringify(ramp) === bare || (finish === 'hide' && /^foot/.test(name))))) return false;
+        if (/^hand/.test(name) && HELD.has(finish) && middle !== '#cfc2b0') return false;                   // but a paw's claws
+        return !(name === 'chest' && finish === 'skin' && v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).y < pelvis(s.userData.bones) * 1.385);      // a child in the arm
+      };
+      const index = o.geometry.index;
+      for (let t = 0; t < index.count; t += 3) {
+        const three = [0, 1, 2].map((k) => index.getX(t + k));
+        if (three.every(takes)) for (const i of three) { if (!kept.has(i)) kept.set(i, kept.size); at.push(kept.get(i)); }
+      }
+      if (!at.length) return;
+      const from = [...kept.keys()];
+      const P = new Float32Array(from.length * 3);
+      from.forEach((i, k) => {
+        const b = theirs[partOf(o, i)];
+        const to = own.get(b.name).at;
+        v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+        const by = b.name === 'head' ? times * like.size : times;
+        P.set([0, 1, 2].map((a) => (v.getComponent(a) - b.at[a]) * by + to[a]), k * 3);
+      });
+      const pick = (a, size) => ({ itemSize: size, count: from.length, getX: (k) => a.getX(from[k]), getY: (k) => a.getY(from[k]), getZ: (k) => a.getZ(from[k]) });
+      out.push({
+        finish, color: pick(color, 4), position: new THREE.BufferAttribute(P, 3), normal: pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
+        bone: (k) => own.get(theirs[partOf(o, from[k])].name).i,
+        ramp: dye.get(middle) ?? (!top && (JSON.stringify(ramp) === bare || finish === 'nail') ? skin : ramp),
+      });
+    });
+    if (top && s.userData.face) face = { ...s.userData.face, head: [...own.get('head').at, s.userData.face.head[3] * times * like.size] };
+  }
+  return { parts: out, face };
+}
+
 // Each corner the colour of its place on its primitive's ramp. ramps: [{ at: the file's colour attribute, stops: [colour, ...] }], as they were gathered.
 function dyed(geometry, ramps) {
   const c = geometry.attributes.color.array;
@@ -300,10 +375,16 @@ export function makeFigure(ctx, actor, uniforms, source) {
     mass.add({ geometry: { attributes: { position, normal, color: plain }, index: o.geometry.index } }, o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
     ramps.push({ at: color, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
   });
+  const loan = source.userData.like ? lent(ctx, source, bones) : null;
+  for (const { finish, ramp, color, position, normal, index, bone } of loan?.parts ?? []) {
+    const [kind, rough, light = 0] = WEAR[finish];
+    mass.add({ geometry: { attributes: { position, normal, color: { ...color, getZ: () => 128 / 255, getW: (i) => bone(i) / 255 } }, index } }, source.matrixWorld.clone().identity(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
+    ramps.push({ at: { count: position.count, getZ: color.getZ }, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
+  }
   const turns = new Float32Array(PARTS * 16);
   const geometry = mass.build();
   dyed(geometry, ramps);
-  const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, source.userData.face, bones.findIndex(([name]) => name === 'head')));
+  const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, loan?.face ?? source.userData.face, bones.findIndex(([name]) => name === 'head')));
   mesh.name = 'actor-' + actor.id;
 
   const root = new THREE.Group();
@@ -475,15 +556,26 @@ export function makeFigure(ctx, actor, uniforms, source) {
   let gone = way ? (actor.from ?? 0) % round_ : 0;
   let pace = 0;
   let stride = 0;
-  const steps = way && underfoot(ctx, 1);
+  // Whom material.js has no room to give a shadow to (its first ten bodies): a soft spot under the feet, and in the open by day a long one from the sun.
+  const steps = (way || actor.shade !== undefined) && underfoot(ctx, 2);
   if (steps) mesh.add(steps.mesh);
+  function shaded(dark) {
+    const tall = headY / 1.55;
+    steps.put(0, 0, 0, 0.02, 0, 0.26 * tall, 0.30 * tall, 0.55);
+    if (mode !== 'day' || !dark) return;
+    const sun = uniforms.vlSunDir.value;
+    const long = (1.62 * tall * Math.hypot(sun.x, sun.z)) / sun.y;
+    const to = Math.atan2(-sun.x, -sun.z) - yaw;
+    steps.put(1, (Math.sin(to) * long) / 2, 0, (Math.cos(to) * long) / 2, to, 0.21 * tall, long * 0.44, dark);
+  }
+  if (actor.shade !== undefined) shaded(actor.shade);
   function walk(t, dt, eye) {
     const ran = actor.pace > 1.6;
     const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
     const [ex, ez] = eye ? [eye.x - mesh.position.x, eye.z - mesh.position.z] : [99, 99];
     const near = Math.hypot(ex, ez);
     const before = ex * sin + ez * cos;
-    const stop = near < 0.9 || (near < (ran ? 2.6 : 1.9) && before > 0.45 * near);
+    const stop = near < 0.9 || (near < (ran ? 2.6 : 1.9) + (actor.behind ?? 0) && before > 0.45 * near);      // behind: how far they run behind another, who stops first
     pace += ((stop ? 0 : actor.pace) - pace) * (1 - Math.exp(-dt / (stop ? 0.16 : 0.4)));
     gone = (gone + pace * dt) % round_;
     let left = gone;
@@ -516,10 +608,11 @@ export function makeFigure(ctx, actor, uniforms, source) {
       }
     }
     turn('hoop', null, gone / 0.385);
-    steps.put(0, 0, 0, 0.02, 0, 0.26 * tall, 0.30 * tall, 0.55);
+    shaded(0.62);
     if (eye) {
       mesh.visible = near < 90;
-      geometry.setDrawRange(...levels[FROM.filter((d) => near > d).length]);
+      steps.mesh.visible = near < 2 * FEET;                            // a walker has no other shadow
+      geometry.setDrawRange(...levels[FROM.filter((d) => near * 2.2 > d).length]);
     }
   }
 
@@ -533,7 +626,9 @@ export function makeFigure(ctx, actor, uniforms, source) {
   const around = () => around_.setFromCenterAndSize(mid.copy(mesh.position).setY(mesh.position.y + top / 2), span);
   function show(eye, hidden) {
     mesh.visible = !hidden && !this.away;
-    const far = mesh.position.distanceTo(eye);
+    const near = mesh.position.distanceTo(eye);
+    if (steps) steps.mesh.visible = near < FEET;
+    const far = near * (actor.verb ? 1 : 2.2);      // those nobody asks give up their corners sooner: there are many of them in one view
     geometry.setDrawRange(...levels[FROM.filter((d) => far > d).length]);
   }
   // It as it stands now, in the town's axes, for a bundle to draw from far off (bundle.js KIND.away): [{ geometry, paint, dyed }], one for each strength
