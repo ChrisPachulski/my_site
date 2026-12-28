@@ -6,10 +6,14 @@
 //   pegs      a ring goes from day to day, thirty-two of them, and the day it stops at is green
 //   crates    the next of five things goes out of the store's build into the household's
 //   builds    the next of four parcels goes to the hatch and in, and the slate says what came back
+//
+// In the corner beyond the slit stands a man in a toga, a museum's scan (customs.py magistrate()), and right of the pegs an old painting of a harbour is let into the
+// wall; where both are from is in world-models/town/SOURCES.md.
 import { shaft, sparks } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND } from './paints.js';
 import { INTERIORS } from './plan.js';
+import { photographed } from './sets.js';
 import { ago, ease, even, hand, shell, span } from './towers.js';
 
 const PLAN = INTERIORS.find((r) => r.id === 'customs');
@@ -24,13 +28,61 @@ const KINDS = `
   } else if (kind == ${KIND.customsfur}) {                           // black and white, in hairs
     float hair = noise(vec2(s.x * 210.0 + 8.0 * noise(s * 30.0), s.y * 46.0)); col = mix(vec3(0.022, 0.020, 0.022), col, smoothstep(0.10, 0.90, tone_ + 0.16 * (hair - 0.5))) * (0.72 + 0.50 * hair); h = 0.0012 * hair; rough = 0.9;
 `;
+// As customs.py has them: how tall he is with his foot, which way he looks, where he stands and how high; the painting's middle, its foot, its size on the wall.
+const BUST = { high: 0.76, gaze: (137 * Math.PI) / 180, x: -7.56, foot: 0.98 };
+const PORT = { z: 150.22, y: 1.045, w: 1.14, h: 1.061 };
+const n4 = (v) => v.toFixed(4);
+const OLD = {
+  laid: `  if (uPhotos > 0.5 && kind == ${KIND.watchwall} && p.y > 0.70 && p.y < 2.272) {
+    vec3 was_ = col; float off_ = smoothstep(0.885, 0.935, rough); float hand_ = 0.0035 * (noise(s * 13.0) - 0.5);      // off_: where the wall has lost its plaster, it has lost what is painted here too
+    float lost_ = clamp(past(fbm(s * 3.4 + 77.0) + 0.060 * (noise(s * 17.0) - 0.5) + 0.030 * (noise(s * 47.0) - 0.5), 0.640) + 0.5, 0.0, 1.0); float thin_ = smoothstep(0.42, 0.80, fbm(s * 6.0 + 3.0) + 0.4 * (ga.r + gb.g));      // paint that has come off in flakes, and paint worn thin
+    if (an.x > 0.6 && p.x < LO.x + 0.05 && p.z < 151.02) {              // the harbour: cut from another wall long ago and let into this one, with a painted border round it
+      vec2 big = vec2(${n4(PORT.w)}, ${n4(PORT.h)}); vec2 w = vec2(${n4(PORT.z + PORT.w / 2)} - p.z, p.y - ${n4(PORT.y)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y);
+      float chip_ = 0.030 * smoothstep(0.60, 0.74, fbm(s * 9.0 + 51.0)); float e = out_ + 0.008 * (fbm(s * 7.0) - 0.45) + 0.004 * (noise(s * 53.0) - 0.5) - chip_; float jw = 0.003 + 0.009 * noise(s * 9.0 + 2.0) + 1.5 * chip_;
+      if (p.y < ${n4(PORT.y)} && abs(p.z - ${n4(PORT.z)}) < 0.42) lost_ = off_ = 0.0;      // not through what is written there
+      vec3 t = FOOT0 * (0.80 + 0.42 * fbm(s * 5.0 + 11.0)); t = mix(t, FOOT2, 0.9 * smoothstep(0.0032 + px, 0.0016, abs(out_ + 0.069 + hand_))); t = mix(t, was_, 0.22 * thin_);
+      float on_ = smoothstep(px, -px, abs(out_ + 0.036 + hand_) - 0.044) * (1.0 - max(lost_, off_)); t = mix(was_, t, on_);
+      float lime_ = smoothstep(-jw - px, -jw, e); t = mix(t, vPaint.rgb * vec3(0.50, 0.47, 0.43) * (0.70 + 0.60 * noise(s * 70.0)) * (0.8 + 0.4 * grime), lime_);
+      vec3 old_ = texture2D(uPainting, w / big).rgb; old_ = OLDTONE_ * (0.86 + 0.28 * grime) * (1.0 + 0.55 * ga.g + 0.38 * gb.b); float kept_ = smoothstep(-px * 0.5, px * 0.5, e);
+      col = mix(t, old_, kept_); col *= 1.0 - 0.16 * smoothstep(0.007, 0.0, abs(e));
+      h = mix(h, 0.0105 + 0.0022 * noise(s * 60.0), lime_); h = mix(h, 0.0014 * dot(old_, vec3(0.33)) + 0.0022 * ga.g + 0.0016 * gb.b + 0.010, kept_); rough = mix(rough, 0.94, max(lime_, kept_)); deep = mix(deep, 1.0, max(lime_, kept_));
+    } else if (an.z > 0.6 && p.z > HI.z - 0.05 && abs(p.x - ${n4(BUST.x)}) < 0.55) {      // behind him a dark ground, arched, for the marble to stand out from
+      vec2 c = vec2(p.x - ${n4(BUST.x)}, p.y - 1.74); float d = max((c.y < 0.0 ? abs(c.x) : length(c)) - 0.410, ${n4(BUST.foot - 0.06)} - p.y) + hand_;
+      vec3 t = EMERALD_ * ARCH_ * (0.62 + 0.85 * fbm(s * 4.0 + 9.0)) * (1.0 + 0.5 * ga.g + 0.3 * gb.b); t = mix(t, FOOT2, 0.85 * smoothstep(0.0036 + px, 0.0022, abs(d + 0.026)));
+      t = mix(t, FOOT0 * (0.80 + 0.40 * fbm(s * 6.0)), smoothstep(-px, px, d)); t = mix(t, FOOT2, 0.85 * smoothstep(0.0030 + px, 0.0018, abs(d - 0.004))); t = mix(t, was_, 0.09 * thin_);
+      float on_ = smoothstep(px, -px, d - 0.036) * (1.0 - max(lost_ * step(-0.075, d), off_)); col = mix(col, t, on_); rough = mix(rough, 0.84, on_);
+    }
+  }
+  // Fine marble for him and for what he stands on.
+  bool bust_ = kind == ${KIND.carved}; vec3 cast_ = n0; float true_ = 0.0;
+  if (kind == ${KIND.stone} && p.z > 154.16 && abs(p.x - ${n4(BUST.x)}) < 0.22 && p.y < ${n4(BUST.foot + 0.01)}) {
+    vec3 q = vP * 9.0; float vein_ = smoothstep(0.055, 0.0, abs(fbm(q.xy * 0.45 + q.z * 0.4 + 3.0) - 0.47)); float fine_ = fbm(q.xy * 3.1 + q.zx * 1.7);
+    vec3 own_ = vPaint.rgb * (0.80 + 0.26 * fine_) * mix(vec3(1.0), vec3(0.72, 0.70, 0.72), 0.55 * vein_); own_ = mix(own_, own_ * 1.2, edge * 0.7); col = mix(col, own_, uPhotos); h *= 1.0 - 0.92 * uPhotos; rough = mix(rough, 0.42, uPhotos);
+  }
+  if (bust_) {                                                        // as sets.js scanned() has it, but that his shoulders are farther from the axis than the picture's blue goes, and wear it all the same
+    float up_ = vO.y / ${n4(BUST.high)}; float r_ = sqrt(max(dot(vO.xz, vO.xz), 1e-5)); float turn_ = atan(vO.x, vO.z); vec2 at_ = vec2(fract(0.5 + (turn_ - ${n4(BUST.gaze)}) / 6.2831853), up_);
+    vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = vec2((vO.z * ox.x - vO.x * ox.z) / (r_ * r_) / 6.2831853, ox.y / ${n4(BUST.high)}); vec2 gy = vec2((vO.z * oy.x - vO.x * oy.z) / (r_ * r_) / 6.2831853, oy.y / ${n4(BUST.high)});
+    vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));
+    cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); float near_ = abs(m_.z * 0.16 - min(r_, 0.16)); float cloth_ = smoothstep(0.62, 0.56, up_);
+    true_ = smoothstep(0.10, 0.50, dot(cast_, n0)) * (1.0 - smoothstep(0.0045 + 0.0060 * cloth_, 0.0100 + 0.0140 * cloth_, near_)) * smoothstep(0.010, 0.030, r_) * uPhotos;
+    vec3 fine_ = normalize(mix(n0, cast_, true_)); vec2 form_ = smoothstep(vec2(0.24), vec2(0.88), 0.5 + 0.5 * vec2(dot(vec3(abs(n0.x), n0.y, abs(n0.z)), vec3(0.355, 0.865, 0.355)), dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)))); col *= mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.y) / mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.x);
+    // Hollow or ridge, from how the way it leans changes: folds, lids, and the stubble the chisel pricked.
+    float st_ = 0.0026; float bend_ = textureGrad(uBust, at_ + vec2(st_, 0.0), gx, gy).r - textureGrad(uBust, at_ - vec2(st_, 0.0), gx, gy).r + textureGrad(uBust, at_ + vec2(0.0, st_), gx, gy).g - textureGrad(uBust, at_ - vec2(0.0, st_), gx, gy).g;
+    float cut_ = clamp(bend_ * 1.4, -0.60, 0.26) * (1.0 - smoothstep(0.010, 0.022, near_)); vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 11.0) - 0.47));
+    vec3 own_ = mix(vec3(0.46, 0.41, 0.36), vec3(1.02), smoothstep(0.05, 0.55, mix(0.62, tone_, 0.25 + 0.75 * smoothstep(0.60, 0.68, up_)))) * (1.0 + cut_) * (0.89 + 0.12 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.78, 0.76, 0.77), 0.28 * vein_);
+    col *= mix(vec3(1.0), own_, 0.95 * uPhotos); rough = mix(rough, NIGHTLY ? 0.56 : 0.42, 0.9 * uPhotos); if (!NIGHTLY) { col *= mix(vec3(1.0), vec3(1.00, 0.98, 0.95), uPhotos); L3.x *= mix(1.0, 0.72, uPhotos); L3.y *= mix(1.0, 0.86, uPhotos); } if (NIGHTLY) { col *= mix(vec3(1.0), vec3(1.36, 1.42, 1.06), uPhotos); coat = mix(coat, 0.08, uPhotos); }
+  }
+`,
+  turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
+};
+const photos = photographed({ lay: [], pictures: { uPainting: { file: 'harbour/color.webp', srgb: true }, uBust: { file: 'togate-man/relief.webp', round: true } }, ...OLD });
 const STRONG = { weight: 600 };
 const SLANT = { italic: true };
 
 const painted = (day) => shell(day, PLAN, {
   inks: { EMERALD_: day ? '#1fae68' : '#22b06c', COUNTED_: day ? '#a02a1c' : '#a03034', FOOT: day ? ['#74302a', '#2a1a16', '#dcc084'] : ['#5a2438', '#1f1422', '#b0905c'], STAR_: day ? '#2c6a4a' : '#1f5a4c', BRICK_: day ? '#a8664a' : '#6c4854' },
   words: {
-    PATH_: 'vec4(-4.35, 151.4, 1.2, 0.30)', SMOKE_: '0.55', LOST_: '0.655', GEMLIT_: day ? '0.85' : '0.42',
+    PATH_: 'vec4(-4.35, 151.4, 1.2, 0.30)', SMOKE_: '0.55', LOST_: '0.655', GEMLIT_: day ? '0.85' : '0.42', NIGHTLY: String(!day), OLDTONE_: day ? '(old_ * vec3(0.80, 0.84, 0.85) + vec3(0.024, 0.019, 0.016))' : '(old_ * vec3(0.57, 0.59, 0.77) + vec3(0.016, 0.012, 0.014))', ARCH_: day ? 'vec3(0.17, 0.19, 0.24)' : 'vec3(0.10, 0.115, 0.17)',
     // The line a visitor crosses with what they have to declare: dark stone from wall to wall, brass on either side of it.
     FLOORED_: `{ float br_ = abs(s.x + 4.40) + 0.0015 * (noise(s * 9.0) - 0.5); vec3 dk_ = FOOT1 * (0.75 + 0.7 * grime) * (0.85 + 0.3 * hash(vec2(floor(s.y / 0.62), 4.0))); float in_ = smoothstep(px, -px, br_ - 0.060); col = mix(col, dk_, in_); rough = mix(rough, 0.34, in_); float cut_ = min(abs(fract(s.y / 0.62) - 0.5) * 0.62, 1.0); col *= 1.0 - 0.6 * in_ * smoothstep(0.003 + px, 0.001, cut_); float on_ = smoothstep(px, -px, abs(br_ - 0.066) - 0.006); col = mix(col, vec3(0.55, 0.35, 0.12) * (0.8 + 0.4 * grime), on_); metal = 0.9 * on_; rough = mix(rough, 0.28, on_); }`,
     // Under the cornice not the watch's wave but a chain of cut stones, set in gold.
@@ -41,7 +93,7 @@ const painted = (day) => shell(day, PLAN, {
 // The three: the lantern over the desk; the sun down the shaft, or after hours the small lamps; the door and the slit.
 const LANTERN = [-5.76, 2.31, 152.0];
 const look = (day) => ({
-  tint: [[day ? '#ffcb90' : '#ffd08c', 1], [day ? '#ffdba6' : '#ffb872', 1], [day ? '#e2e4e4' : '#7f8cf0', 1]], gain: day ? [2.55, 2.10, 1.75] : [2.9, 2.5, 1.8], leaf: day ? 0.32 : 0.30, deeper: day ? 0.42 : 0.45, pictures: painted(day),
+  tint: [[day ? '#ffcb90' : '#ffd08c', 1], [day ? '#ffdba6' : '#ffb872', 1], [day ? '#e2e4e4' : '#7f8cf0', 1]], gain: day ? [2.55, 2.10, 1.75] : [2.9, 2.5, 1.8], leaf: day ? 0.32 : 0.30, deeper: day ? 0.42 : 0.45, pictures: painted(day), photos,
   sources: [{ at: LANTERN, size: 0.14, tint: [day ? '#e4f0a8' : '#d8e890', 1] }, { at: day ? [-5.76, 4.9, 152.0] : [-8.2, 1.0, 152.8], size: day ? 0.6 : 0.2, tint: [day ? '#fff1d8' : '#ffb872', 1] }, { at: [-3.2, 1.3, 151.07], size: 0.8, tint: [day ? '#cfdff2' : '#7f8cf0', 1] }],
   ambient: day ? ['#b8a585', 0.13] : ['#5c5a88', 0.10], fire: [...LANTERN, 0], outside: day ? ['#c4d6e4', 0.9] : ['#1d2358', 0.8], louvre: [-5.76, 5.2, 152.0, day ? 2.0 : 0.35], lid: 3.7, trodden: [-4.6, 151.6], dado: ['#74302a', 1], band: ['#2a1a16', 1], tub: [-5.9, 152.0], extra: ['#7dffb4'], shown: 1,
 });
@@ -130,6 +182,11 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     g.textAlign = 'center'; g.fillStyle = GOLD;
     if (day) { fit(g, 'Read the whole letter.', H * 0.34, W * 0.90, STRONG); g.fillText('Read the whole letter.', W / 2, H * 0.50); face(g, H * 0.135, SLANT); g.fillText('It’s a dumb lesson, and it cost a month.', W / 2, H * 0.78); } else { fit(g, 'Go read what they actually said,', H * 0.24, W * 0.92, STRONG); g.fillText('Go read what they actually said,', W / 2, H * 0.36); g.fillText('all of it,', W / 2, H * 0.62); face(g, H * 0.140, SLANT); g.fillText('before you fix anything.', W / 2, H * 0.85); }
   });
+
+  // What a museum's label says: in gilt on his pillar, and on the wall under the harbour.
+  const label = (at, right, w, tall, ink, lines) => group.add(paper(ctx, V(h.up3(at)).toArray(), right, [0, 1, 0], w, tall, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = ink; lines.forEach(([text, px, y, o]) => { fit(g, text, H * px, W * 0.98, o); g.fillText(text, W / 2, H * y); }); }, 1800));
+  label(spots.name, [-1, 0, 0], 0.25, 0.115, GOLD, [['A MAN', 0.44, 0.44, STRONG], ['in a toga', 0.36, 0.86, SLANT]]);
+  label(spots.harbour, [0, 0, -1], 0.80, 0.034, day ? '#e6cc92' : '#c9a468', [['A HARBOUR, FROM STABIAE', 0.92, 0.80, STRONG]]);
 
   // ---- what the site draws ----
 

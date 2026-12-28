@@ -105,6 +105,31 @@ SHA-256 of the raw files, as they were downloaded:
 | Pompeii - Osteria della Via di Mercurio - Dice Players.jpg | d63aa311ce102a9696b0e848adc5147bd10d4e790b26a97d9c1830cc78948b8e |
 | KAS1513, 3D model.stl | d0babaca549e3682d41c0c1a9050ee61521004ed8665c41944679bf2a4d4871e |
 
+## The customs desk
+
+All read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/harbour/color.webp` | "Harbor scene, fresco. 51.5 x 49.5 cm. From Stabiae, Italy", about A.D. 50 to 79; Naples, Museo Archeologico Nazionale 9514. On the west wall to the right of the pegs, 1.14 by 1.06 m | https://commons.wikimedia.org/wiki/File:Sc%C3%A8ne_de_port,_fresque.jpg | "This is a faithful photographic reproduction of a two-dimensional, public domain work of art." Of the work itself: "This work is in the public domain in its country of origin and other countries and areas where the copyright term is the author's life plus 100 years or fewer." Of the photograph: "This photographic reproduction is therefore also considered to be in the public domain in the United States. In other jurisdictions, re-use of this content may be restricted" | Eight to ten pixels taken off each side, made 1216 px wide, WebP. The room's shader breaks its edge, sets it in mortar with a painted border round it, brings its whites down to the wall's by day and takes some of the lamps' orange out of it after hours |
+| `.../sets/togate-man/relief.webp`, `world-models/town/interiors/scans/togate-man.npz` | "Mand med kortstudset hår og skæg. Toga med vandret fold, trabea" (a man with close-cut hair and beard; a toga with a level fold, the trabea): a plaster cast ("Gipsafstøbning") of a bust, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS685. On the green pillar in the corner beyond the slit | https://commons.wikimedia.org/w/index.php?curid=146324294 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.76 m foot and all (the file has no unit and the page no size; his head comes out a little over life), 1,510,786 triangles cut to 8,885, thickest on the face and in the folds, and the scan's own surface laid out round its axis as a picture. The file's address and SHA-256 are in `scans/togate-man.json` |
+
+What does not match up, or was chosen here:
+
+- The harbour hangs 2.2 times as large as it is. The cut picture is 1.075 as wide as it is high; by the page's measure the whole is 1.04.
+- The photograph was not given away by a museum. Its page names as its source "from Le Musée absolu, Phaidon, 10-2012", a printed book, photographed by the uploader, and calls it public domain because a faithful photograph of a flat old painting has no copyright of its own in the United States; the same page says other countries may see that otherwise.
+- Commons has a second photograph of the same painting, out of another book ([Stabiae - Port Scene - MAN.jpg](https://commons.wikimedia.org/wiki/File:Stabiae_-_Port_Scene_-_MAN.jpg)), where the water is violet and everything darker. Which is nearer the wall in Naples was not checked. The green one is used.
+- That other page says the painting "Perhaps" shows "the harbour of Puteoli". The one used does not name the harbour, and the words in the room say no more than "A HARBOUR, FROM STABIAE".
+- The man's page names nobody under "depicted people". The museum's own picture file, linked there, has "Bust of a Man (Gordianus Africanus)" in its name. The pillar says "A MAN in a toga".
+- The scan is of a plaster cast, not of a marble; the room shows it as marble, and the page does not say which marble it was taken from.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| Scène de port, fresque.jpg | e906df6ae7521d46f317aba3add4efb8c1e29d8edc692e3a46f671c8b6a58c7e |
+| KAS685, 3D model.stl | 332caf9d925aa3f65cf52cf60f665441e3a111eb34c9f0bd224a8e2461b6de04 |
+
 ## Before taking another set
 
 Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.

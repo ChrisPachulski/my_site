@@ -490,6 +490,7 @@ export const INTERIORS = [
       { id: 'pegs', at: [-8.32, 152.0], half: [0.1, 1.15] },
       { id: 'crates', at: [-5.6, 154.35], half: [0.97, 0.3] },
       { id: 'builds', at: [-5.9, 149.62], half: [1.12, 0.28] },
+      { id: 'magistrate', at: [-7.56, 154.41], half: [0.2, 0.22] },
     ],
     things: [
       { id: 'customs-stamp', at: [-5.88, 152.66], half: [0.24, 0.19], y: [0.88, 1.66], reach: 4.5, off: 1.4, sign: { top: 1.86 }, verb: 'stamp', work: { day: 'Stamp it: is it through?', night: 'Stamp it: is it through?' } },
