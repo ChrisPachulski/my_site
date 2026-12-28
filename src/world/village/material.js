@@ -30,7 +30,7 @@
 import { TRACE } from './plan.js';
 import { FOOT, FOOT_MAP, STREET, footing } from './batch.js';
 import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, surfaceOf } from './finish.js';
-import { skyClock } from '../sky.js';
+import { skyClock } from '../aurora.js';
 
 export { FINISH };
 export const BODIES = 10;

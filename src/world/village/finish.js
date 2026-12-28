@@ -9,7 +9,7 @@
 //
 // Instanced pieces also know themselves: vVlOwn is the spot's place on the piece and the piece's half
 // size, in metres along its own x and z; vVlSeed a number of its own from where it is laid.
-import { aurora } from '../sky.js';
+import { aurora } from '../aurora.js';
 export const FINISH = {
   none: 0, stone: 1, plaster: 2, tile: 3, paving: 4, earth: 5, wood: 6, leaf: 7, water: 8,
   brick: 9, marble: 10, granite: 11, slab: 12, basalt: 13, bronze: 14, slate: 15, cloth: 16, dado: 17, infill: 18,
