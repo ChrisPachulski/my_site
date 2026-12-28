@@ -42,9 +42,9 @@ const NAMES = Object.values(FILES).flatMap(([name, , more = []]) => [name, ...mo
 // What a visitor fetches is the wire: the shell, a register's dressing and the backdrop. drawn counts a laid
 // piece every time it is laid, in one register.
 const BUDGET = {
-  wire: { day: 2910 * 1024, night: 2860 * 1024 }, maps: 300 * 1000, drawn: 1400000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened and two fifths of the forecourt's own files more, for what stands there to be made from arm's reach
-  districts: { south: { wire: 1460 * 1024, drawn: 1040000 }, east: { wire: 1185 * 1024, drawn: 735000 }, west: { wire: 1155 * 1024, drawn: 1125000 } },      // a register's. Each district's drawn is mostly small things laid many times (leaves, grass, tiles, wattle, seats): cheap to fetch, but a visitor's machine writes each of them out (batch.js lays()) and keeps it. A frame draws a part of them (bundle.js)
-  town: { wire: 6900 * 1000 },
+  wire: { day: 2970 * 1024, night: 2940 * 1024 }, maps: 300 * 1000, drawn: 1430000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened and two fifths of the forecourt's own files more, for what stands there to be made from arm's reach
+  districts: { south: { wire: 1500 * 1024, drawn: 1080000 }, east: { wire: 1215 * 1024, drawn: 735000 }, west: { wire: 1185 * 1024, drawn: 1125000 } },      // a register's. Each district's drawn is mostly small things laid many times (leaves, grass, tiles, wattle, seats): cheap to fetch, but a visitor's machine writes each of them out (batch.js lays()) and keeps it. A frame draws a part of them (bundle.js)
+  town: { wire: 7100 * 1000 },
 };
 const MAPS = path.join(ROOT, 'src', 'world', 'village', 'detail.webp');   // world-models/town/detail_maps.py makes it
 const GROUND = /^(ground|until-.*)$/;                                      // the shells' groups that are the ground (export_site.py)

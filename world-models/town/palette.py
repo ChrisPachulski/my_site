@@ -112,15 +112,15 @@ TOWN = {
     'lit-beam':           ('#ffffff', '#b89cff', 'beam', 0, 0.5),     # the oculus's column, after hours only
     'lit-magenta':        ('#b06aa0', '#ff6ad8', 'flat', 0, 6.0),
     # The forecourt's trades (polish/): glazed pots and glass, basketwork, hide, painted boards, other timbers, what is sold and what a fire leaves.
-    'stone-glaze-green': ('#4c7a4c', '#2f5c56', 'stone', 0, 0),
-    'stone-glaze-blue': ('#33638a', '#2c4684', 'stone', 0, 0),
-    'stone-glaze-honey': ('#b5742c', '#7a5236', 'stone', 0, 0),
-    'stone-glaze-red': ('#96321f', '#6a2a30', 'stone', 0, 0),
+    'stone-glaze-green': ('#5f6b38', '#2f5c56', 'stone', 0, 0),
+    'stone-glaze-blue': ('#3f6468', '#2c4684', 'stone', 0, 0),
+    'stone-glaze-honey': ('#8f5f28', '#7a5236', 'stone', 0, 0),
+    'stone-glaze-red': ('#83391f', '#6a2a30', 'stone', 0, 0),
     'stone-glass': ('#a9c4b8', '#5e8290', 'glass', 0, 0),
     'stone-wicker': ('#a98450', '#5e4e4c', 'cloth', 0, 0),
     'stone-straw': ('#c9ac66', '#6c6052', 'cloth', 0, 0),
     'stone-leather': ('#6e4326', '#46302e', 'cloth', 0, 0),
-    'stone-copper': ('#b06a42', '#7c5046', 'metal', 0, 0),
+    'stone-copper': ('#94573a', '#6c463e', 'metal', 0, 0),
     'stone-paint-red': ('#96301f', '#5e2a34', 'wood', 0, 0),
     'stone-paint-blue': ('#2f5a78', '#2e3e6c', 'wood', 0, 0),
     'stone-paint-green': ('#3f6a48', '#29504a', 'wood', 0, 0),
@@ -131,27 +131,35 @@ TOWN = {
     'stone-wood-grey': ('#827867', '#4e4c5a', 'wood', 0, 0),
     'stone-soot': ('#1c1815', '#110e13', 'flat', 0, 0),
     'stone-ash': ('#9a948a', '#5c5866', 'flat', 0, 0),
-    'stone-paper': ('#e6d8b6', '#a89ca2', 'flat', 0, 0),
+    'stone-paper': ('#d8c296', '#a3928a', 'flat', 0, 0),
     'stone-wax': ('#e6d9bc', '#c8b8a4', 'flat', 0, 0),
     'stone-petal-red': ('#c23a34', '#8a3048', 'flat', 0, 0),
     'stone-petal-white': ('#eee8dc', '#a8a4bc', 'flat', 0, 0),
     'stone-petal-violet': ('#7a55b8', '#6a48b0', 'flat', 0, 0),
     'stone-petal-gold': ('#e2ae34', '#94743c', 'flat', 0, 0),
-    'stone-cheese': ('#dcb65c', '#8c7650', 'flat', 0, 0),
+    'stone-cheese': ('#dccb9a', '#8c7e5e', 'flat', 0, 0),
     'stone-sooty': ('#40302a', '#1d1517', 'metal', 0, 0),  # a fire bowl's copper under years of soot
     'lit-char': ('#1f1713', '#120d0c', 'flat', 0, 0),      # a burnt log: after hours its edges glow (finish.js, char)
     'stone-steel': ('#6c6f72', '#4a5162', 'metal', 0, 0),  # an anvil's face: dark, rubbed
     'stone-fish': ('#98a5ab', '#6c7a8c', 'metal', 0, 0),
     'stone-fruit-green': ('#7f9a44', '#46664c', 'flat', 0, 0),
     'stone-fruit-rose': ('#cf7a62', '#865060', 'flat', 0, 0),
-    'lit-phial-cyan': ('#5fb4c8', '#3fdfee', 'glass', 0, 6.0),
-    'lit-phial-magenta': ('#b0609c', '#ff5fcf', 'glass', 0, 6.0),
-    'lit-phial-amber': ('#d79a3e', '#ffb347', 'glass', 0, 6.0),
-    'lit-phial-green': ('#6aa860', '#5ff08a', 'glass', 0, 6.0),
-    'lit-phial-violet': ('#7a5ab8', '#a878ff', 'glass', 0, 6.0),
+    'lit-phial-cyan': ('#8a8440', '#3fdfee', 'glass', 0, 6.0),
+    'lit-phial-magenta': ('#6e2430', '#ff5fcf', 'glass', 0, 6.0),
+    'lit-phial-amber': ('#b0752a', '#ffb347', 'glass', 0, 6.0),
+    'lit-phial-green': ('#66703a', '#5ff08a', 'glass', 0, 6.0),
+    'lit-phial-violet': ('#7a4426', '#a878ff', 'glass', 0, 6.0),
     'stone-hay': ('#c2a868', '#8c7a5c', 'hay', 0, 0),             # the west's thatch and hay, sand and dug earth (src/world/village/paint.js has the same three)
     'stone-sand': ('#c6a368', '#625968', 'grit', 0, 0),
     'stone-soil': ('#59442f', '#2a2630', 'grit', 0, 0),
+    # Clays of other kilns, papyrus brown with age, a cheese's rind.
+    'stone-clay-red': ('#9e5638', '#5c3e44', 'tile', 0, 0),
+    'stone-clay-buff': ('#bd9d74', '#665759', 'tile', 0, 0),
+    'stone-clay-ochre': ('#bd8a52', '#6a564e', 'tile', 0, 0),
+    'stone-clay-rose': ('#bd8064', '#6c525a', 'tile', 0, 0),
+    'stone-clay-pale': ('#cbbb9a', '#787080', 'tile', 0, 0),
+    'stone-paper-old': ('#a98654', '#7a665c', 'flat', 0, 0),
+    'stone-rind': ('#a8804a', '#6b5238', 'flat', 0, 0),
 }
 
 

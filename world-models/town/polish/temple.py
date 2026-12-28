@@ -1,14 +1,16 @@
 # The Workshop's outside, as the piazza sees it: what its pediment, its roof's edge and its foot were bare of. Leaf scrolls and an oak
 # wreath carved in the pediment's field, palmettes on its corners and along its eaves, a moulded foot to the podium's sides, and what has
 # been planted along it. The building itself is civic.py's.
+import json
 import math
+import os
 
-import bpy  # noqa: F401
 import numpy as np
 
 import cast
 import civic
 import flora
+import sculpt
 import tkit
 from polish.square import made
 from tkit import TAU, ball, block, geo, join, lathe, loft, move, place, prism, run_moulding, scatter, shift, tube, turn
@@ -174,72 +176,413 @@ def rotunda():
     return m
 
 
-def sleek(m):
-    """The dragon's body grown together out of its separate limbs, muscle running from one into the next."""
-    for key in [k for k in m.parts if k[1].startswith('stone-scale')]:
-        whole = tkit.merge(m.parts[key])
-        faces, at = [], 0
-        for c in whole.C:
-            faces.append([int(i) for i in whole.L[at:at + c]])
-            at += c
-        mesh = bpy.data.meshes.new('sleek')
-        mesh.from_pydata(whole.V.tolist(), [], faces)
-        o = bpy.data.objects.new('sleek', mesh)
-        bpy.context.scene.collection.objects.link(o)
-        red = key[1].endswith('red')
-        grow = o.modifiers.new('grow', 'REMESH')
-        grow.mode, grow.voxel_size = 'VOXEL', 0.13
-        ease = o.modifiers.new('ease', 'SMOOTH')
-        ease.factor, ease.iterations = 0.5, 9
-        thin = o.modifiers.new('thin', 'DECIMATE')
-        thin.ratio = 0.10 if red else 0.065                         # it lies forty metres from whoever looks at it, fifteen up
-        done = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-        V = np.array([v.co for v in done.vertices])
-        F = [list(p.vertices) for p in done.polygons]
-        bpy.data.objects.remove(o)
-        m.parts[key] = [tkit.Geo(V, np.array([i for f in F for i in f], dtype=np.int64), np.array([len(f) for f in F], dtype=np.int64))]
-    return m
+# -- the great dragon on the roof after hours
+#
+# Its lines are written in src/world/village/dragon.js (SHAPE), which also moves it by them and draws its scales along them. Here they are given flesh: one
+# solid for the body, its legs and its wings' arms, one for the head, one for the jaw, and what is laid on them. It is made where it stands: the forefeet on
+# the block at the pediment's peak and on the slope beside it, the hind feet on the tiles, so its place in the town is the room's own frame.
 
 
-def winged(make):
-    """cast.dragon(), but the great one on the roof has skin that hangs between its fingers, drawn thin over veins and torn a little at the
-    rim, where five flat panels stood against the sky."""
+def shape():
+    """SHAPE, read out of the site's own script."""
+    with open(os.path.join(tkit.kit.ROOT, 'src', 'world', 'village', 'dragon.js'), encoding='utf-8') as f:
+        text = f.read().split('/* SHAPE */')[1].split('/* SHAPE ends */')[0]
+    return json.loads(text.split('=', 1)[1].strip().rstrip(';'))
+
+
+def unit(v):
+    v = np.asarray(v, dtype=float)
+    return v / max(1e-9, np.linalg.norm(v))
+
+
+class Line:
+    """A smooth line through points with a thickness, and which way its back is, carried along it without a twist."""
+
+    def __init__(self, pts, start=0, back=(0, 1, 0), n=6):
+        A = np.array(sculpt.curve([p[:4] for p in pts], n))
+        self.P, self.r = A[:, :3], np.maximum(A[:, 3], 0.03)
+        self.T = np.gradient(self.P, axis=0)
+        self.T /= np.linalg.norm(self.T, axis=1)[:, None]
+        k = start * n
+        self.B = np.zeros_like(self.P)
+        b = unit(np.array(back, dtype=float) - self.T[k] * np.dot(back, self.T[k]))
+        for run in (range(k, len(A)), range(k, -1, -1)):
+            now = b
+            for i in run:
+                now = unit(now - self.T[i] * np.dot(now, self.T[i]))
+                self.B[i] = now
+        self.S = np.cross(self.B, self.T)
+
+    def near(self, V):
+        """(how far along the points, how far off, the turn from the back round) of each spot."""
+        best, u, turn_ = np.full(len(V), 1e9), np.zeros(len(V)), np.zeros(len(V))
+        for i in range(len(self.P) - 1):
+            a, ab = self.P[i], self.P[i + 1] - self.P[i]
+            t = np.clip((V - a) @ ab / (ab @ ab), 0, 1)
+            q = V - a - t[:, None] * ab
+            d = np.linalg.norm(q, axis=1)
+            at = d < best
+            best[at], u[at] = d[at], i + t[at]
+            turn_[at] = np.arctan2(q[at] @ self.S[i], q[at] @ self.B[i])
+        return u, best, turn_
+
+    def at(self, u):
+        i = min(int(u), len(self.P) - 2)
+        t = u - i
+        return tuple(a[i] * (1 - t) + a[i + 1] * t for a in (self.P, self.T, self.B, self.S, self.r))
+
+
+def headframe(sh):
+    """The head's own axes, x to its left, y up, z along the snout, as a 4x4."""
+    z = unit(sh['head']['to'])
+    x = unit(np.cross((0, 1, 0), z))
+    M = np.eye(4)
+    M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = x, np.cross(z, x), z, sh['head']['at']
+    M[:3, :3] *= sh['head']['size']
+    return M
+
+
+def gullet(spine, legs):
+    """Above 0 where the belly's broad plates are: the front of the neck, the chest and the belly, to a point under the tail."""
+    wide = np.interp(np.arange(len(spine.P)), np.array([0, 2, 6, 7.5, 9, 10.2, 11.4]) * 6, [0.72, 0.80, 0.92, 0.95, 0.78, 0.50, -0.2])
+
+    def g(V):
+        u, d, a = spine.near(np.asarray(V, dtype=float))
+        r = np.interp(u, np.arange(len(spine.r)), spine.r)
+        out = np.abs(a) - (math.pi - np.interp(u, np.arange(len(wide)), wide))
+        for leg in legs:                                             # and none of it down a leg
+            u_, d_, _ = leg.near(np.asarray(V, dtype=float))
+            out = np.minimum(out, d_ / np.interp(u_, np.arange(len(leg.r)), leg.r) - 1.18 + 2.5 * np.clip(0.55 - u_ / 6, 0, 1))
+        return np.minimum(out, 1.62 - d / r)
+    return g
+
+
+def dragon_body(sh, spine):
+    """The body, the neck, the tail, the legs and the wings' arms as one solid, muscle running from one into the next."""
+    S = sculpt
+    pts = [S.path(spine.P[k * 6:k * 6 + 7], list(spine.r[k * 6:k * 6 + 7])) for k in range(len(sh['spine']) - 1)]
+    trunk = S.blend(0.25, *pts)
+    fwd, up, left = (lambda i: (spine.T[i] * -1, spine.B[i], -spine.S[i]))(7 * 6)
+    R = np.stack([left, up, fwd], axis=1)                            # a spot of the chest's: left, up, forward
+    c, w, h = spine.P[7 * 6], spine.P[8 * 6], spine.P[9 * 6]
+    turned = lambda p, r: S.ell(p, r, R)                             # noqa: E731
+    more = [turned(c - 0.25 * up + 0.30 * fwd, (1.52, 1.92, 1.95)), turned(c - 1.20 * up + 1.0 * fwd, (0.72, 1.00, 1.20)),      # the ribs, and the keel its wings pull on
+            turned((c + w) / 2 - 0.35 * up, (1.42, 1.60, 2.0)), turned(h + 0.05 * up, (1.30, 1.34, 1.7))]
+    limbs = []
+    for name, leg in sh['legs'].items():
+        side = 1 if name.endswith('L') else -1
+        A = [np.array(p[:3]) for p in leg]
+        r = [p[3] for p in leg]
+        low = name.startswith('hind')
+        bones = [S.path(S.curve([A[0], (A[0] + A[1]) / 2 + (0.18 if low else 0.10) * side * left, A[1]], 4), S.along([r[0], r[0] * 0.92, r[1] * 0.82], 9)),
+                 S.path(S.curve([A[1], A[1] * 0.62 + A[2] * 0.38, A[2]], 4), S.along([r[1] * 0.80, r[1] * 0.84, r[2] * 0.92], 9)), S.cap(A[2], A[3], r[2] * 0.95, r[3])]
+        out = unit(np.array([A[3][0] - A[2][0], 0, A[3][2] - A[2][2]]) + (np.array([0, 0, 0.5])))
+        across = np.cross((0, 1, 0), out)
+        knee = S.ell(A[1], r[1] * 0.86)
+        haunch = S.ell(A[0] * 0.72 + A[1] * 0.28, (r[0] * 0.98, r[0] * 1.12, r[0] * 0.98))
+        toes = []
+        for line, thick in toes_of(A[3], out, across, r[3]):
+            toes.append(S.path(line, thick))
+        limbs.append(S.blend(0.22, haunch, *bones, knee, S.ell(A[3] + 0.10 * out, (r[3] * 1.15, r[3] * 0.72, r[3] * 1.2)), *toes))
+    for side, wing in sh['wings'].items():
+        A = [np.array(p[:3]) for p in wing['arm']]
+        r = [p[3] for p in wing['arm']]
+        sag = np.array([0, -0.16, 0])
+        limbs.append(S.blend(0.20, S.path(S.curve([A[0], (A[0] + A[1]) / 2 + sag, A[1]], 5), S.along([r[0], r[0] * 0.98, r[1] * 0.80, r[1]], 11)),
+                             S.path(S.curve([A[1], A[1] * 0.6 + A[2] * 0.4 + sag * -0.6, A[2]], 5), S.along([r[1], r[1] * 1.02, r[2] * 0.76, r[2]], 11)),
+                             S.ell(A[2], r[2] * 1.12), S.ell(A[0] + 0.15 * (c - A[0]), (0.92, 0.88, 1.0))))
+    return S.blend(0.45, trunk, *more, *limbs)
+
+
+def toes_of(paw, out, across, r):
+    """Three toes before a paw and one behind, each knuckled and let down over the edge it holds: [(points, thickness)]."""
+    all_ = []
+    for k, (a, long) in enumerate(((-0.62, 0.86), (0.0, 1.0), (0.62, 0.86), (math.pi, 0.60))):
+        d = math.cos(a) * out + math.sin(a) * across
+        p = [paw + 0.10 * d, paw + d * 0.40 * long + np.array([0, 0.11, 0]), paw + d * 0.74 * long + np.array([0, -0.06, 0])]
+        all_.append((p, [r * 0.62, r * 0.60, r * 0.42]))
+    return all_
+
+
+def head_solid():
+    """The skull and the upper jaw, about the joint of the neck, z along the snout, metres."""
+    S = sculpt
+    both = S.both
+    skull = S.blend(0.22, S.ell((0, 0.10, 0.12), (0.50, 0.47, 0.74)), S.path([(0, 0.10, 0.6), (0, 0.04, 1.30), (0, -0.02, 1.95), (0, -0.08, 2.40)], [0.42, 0.29, 0.23, 0.17]),
+                    S.slab((-0.20, -0.20, 0.5), (0.20, 0.27, 2.10), 0.08), S.ell((0, 0.09, 2.22), (0.25, 0.17, 0.30)))
+    brow = both(S.path([(0.30, 0.34, -0.35), (0.42, 0.47, 0.10), (0.44, 0.48, 0.52), (0.30, 0.33, 1.02), (0.17, 0.27, 1.6)], [0.10, 0.15, 0.145, 0.09, 0.05]))
+    cheek = both(S.ell((0.36, -0.12, 0.16), (0.21, 0.36, 0.50)))
+    lip = both(S.path([(0.36, -0.20, 0.55), (0.30, -0.24, 1.2), (0.25, -0.22, 1.8), (0.12, -0.24, 2.36), (0.0, -0.27, 2.52)], [0.09, 0.085, 0.09, 0.10, 0.10]))
+    nose = both(S.ell((0.16, 0.20, 2.28), (0.12, 0.10, 0.17)))
+    f = S.blend(0.10, skull, brow, cheek, lip, nose)
+    f = S.carve(f, both(S.ell((0.50, 0.25, 0.66), (0.13, 0.115, 0.20))), 0.05)
+    return S.carve(f, both(S.path([(0.20, 0.20, 2.46), (0.13, 0.20, 2.20)], [0.055, 0.03])), 0.04)
+
+
+JAW = -17.0                                                          # degrees its mouth is open
+
+
+def jaw_solid():
+    S = sculpt
+    side = S.both(S.path([(0.34, -0.26, 0.05), (0.30, -0.36, 0.5), (0.22, -0.37, 1.2), (0.13, -0.35, 1.85), (0.0, -0.32, 2.20)], [0.17, 0.17, 0.13, 0.12, 0.12]))
+    floor = S.path([(0, -0.36, 0.1), (0, -0.44, 0.9), (0, -0.40, 1.9)], [0.24, 0.20, 0.13], flat=((0, 1, 0), 0.55))
+    return S.blend(0.12, side, floor, S.ell((0, -0.46, 2.06), (0.11, 0.13, 0.17)))
+
+
+def thorn(line, r0, r1=0.012, seg=5, flat=1.0):
+    n = len(line)
+    return tube(line, [r0 + (r1 - r0) * (k / (n - 1)) ** 0.85 for k in range(n)], seg)
+
+
+def bend(a, b, c, n=5):
+    """n + 1 points from a to c, drawn toward b."""
+    a, b, c = (np.asarray(v, dtype=float) for v in (a, b, c))
+    return [(1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c for t in [k / n for k in range(n + 1)]]
+
+
+def fin(p, t, b, s, long, high, thick):
+    """One blade of the crest: along the back (t, toward the tail) and up (b), its point swept back, a ridge down either face."""
+    q = lambda x, y, z: tuple(p + t * x * long + b * y * high + s * z)      # noqa: E731
+    return loft([[q(-0.42, -0.25, 0), q(0.0, -0.25, thick), q(0.5, -0.25, 0), q(0.0, -0.25, -thick)], [q(-0.12, 0.45, 0), q(0.17, 0.42, thick * 0.6), q(0.50, 0.36, 0), q(0.17, 0.42, -thick * 0.6)],
+                 [q(0.60, 1.0, 0), q(0.62, 0.985, thick * 0.05), q(0.64, 0.97, 0), q(0.62, 0.985, -thick * 0.05)]])
+
+
+def sheet(A, B, dip, bow, nu, nv, turned=False):
+    """A wing's skin between two lines of nu + 1 points that leave one place (or two): its free edge hollowed by dip, the whole of it filled by the air by bow.
+    A corner's normal is not one: it says where on the skin it is, (along, across, 1) with 0.8 for a whole (dragon.js reads it back, and works out the facing)."""
+    V, K = [], []
+    face = unit(np.cross(A[-1] - A[0], B[-1] - B[0]))
+    if face[1] > 0:
+        face = -face
+    wide = np.linalg.norm(A[-1] - B[-1])
+    for i in range(nu + 1):
+        for j in range(nv + 1):
+            t, v = i / nu, j / nv
+            s = t * (1 - dip * math.sin(math.pi * v) ** 0.8 * t ** 1.5)
+            x = s * nu
+            k = min(int(x), nu - 1)
+            a, b = (L[k] * (1 - x + k) + L[k + 1] * (x - k) for L in (A, B))
+            V.append(a * (1 - v) + b * v + face * (bow * wide * math.sin(math.pi * v) * s))
+            K.append((0.8 * t, 0.8 * v, 1.0))
+    T = []
+    for i in range(nu):
+        for j in range(nv):
+            a, b, c, d = i * (nv + 1) + j, i * (nv + 1) + j + 1, (i + 1) * (nv + 1) + j + 1, (i + 1) * (nv + 1) + j
+            T += [(a, b, c), (a, c, d)] if (i + j) % 2 else [(a, b, d), (b, c, d)]
+    V, T, K = np.array(V), np.array(T), np.array([unit(k) for k in K])
+    return sculpt.Skin(V, T, K[T].reshape(-1, 3), np.zeros(len(T) * 3), None, 'sail')
+
+
+def wing(sh, side):
+    """[(material, shape)]: four fingers from the wrist to the rim, bowed as the skin pulls them, and the skin between them, back to the flank."""
+    w = sh['wings'][side]
+    S_, E, W = (np.array(p[:3]) for p in w['arm'])
+    root, out = np.array(w['root']), []
+    n = 8
+    fingers = []
+    mid = np.mean(w['tips'], axis=0)
+    for k, tip in enumerate(w['tips']):
+        tip = np.array(tip)
+        pull = unit(mid - (W + tip) / 2) if k in (0, 3) else np.zeros(3)
+        line = bend(W, (W + tip) / 2 - pull * 0.09 * np.linalg.norm(tip - W) + np.array([0, 0.30, 0.10]), tip, n)
+        fingers.append(line)
+        long = unit(line[-1] - line[-2])
+        thick = [0.21, 0.150, 0.135, 0.150, 0.110, 0.085, 0.085, 0.055, 0.04]
+        out.append(('stone-membrane', tube(line + [tip + long * 0.42 + np.array([0, -0.10, 0])], [q * (1.0 if k else 1.2) for q in thick] + [0.008], 5)))
+    back = bend(E, (E + root) / 2 + np.array([0, -0.55, 0]), root, n)
+    flank = bend(S_, (S_ + root) / 2, root, n)
+    for a, b, dip, bow in ((fingers[0], fingers[1], 0.20, 0.10), (fingers[1], fingers[2], 0.22, 0.12), (fingers[2], fingers[3], 0.24, 0.13)):
+        out.append(('stone-wing', sheet(a, b, dip, bow, n, 6)))
+    out.append(('stone-wing', sheet(fingers[3], back, 0.26, 0.11, n, 7)))
+    out.append(('stone-wing', sheet(back, flank, 0.0, 0.05, n, 3)))
+    out.append(('stone-wing', sheet(bend(W, (W + E) / 2, E, n), bend(W, (W + S_) / 2 + (E - (W + S_) / 2) * 0.30, S_, n), 0.0, 0.0, n, 3)))      # and the strip before the elbow
+    out.append(('stone-horn', thorn(bend(W, W + np.array([0, 0.55, 0.1]), W + unit(W - E) * 0.55 + np.array([0, 0.65, 0.35]), 4), 0.13)))
+    return out
+
+
+def snapped(shapes):
+    """The whole beast on a grid of 30 mm that is a round number of the file's own steps (export_site.Glb.mesh(): 32767 to half its length, 62 to a cell), or a
+    third of its bytes were the last bits of where its corners are: it is seen from thirty metres."""
+    V = np.concatenate([g.V for _, g in shapes])
+    lo = V.min(axis=0)
+    cell = float((V.max(axis=0) - lo).max()) / 1057
+    for _, g in shapes:
+        g.V = lo + np.round((g.V - lo) / cell) * cell
+    return shapes
+
+
+def strolled(g):
+    """A skin's triangles as a strip runs over it, each turned so that the corner it adds comes last (export_site.walked()): half the bytes of its faces."""
+    T = g.L.reshape(-1, 3).tolist()
+    across = {}
+    for i, t in enumerate(T):
+        for k in range(3):
+            across.setdefault((t[k], t[(k + 1) % 3]), []).append((i, k))
+    done, order = [False] * len(T), []
+    for start in range(len(T)):
+        if done[start]:
+            continue
+        now, trail = (start, 0), []
+        while now:
+            i, k = now
+            done[i] = True
+            a, b, c = (T[i][(k + j) % 3] for j in range(3))
+            order.append([3 * i + (k + j) % 3 for j in range(3)])
+            trail += [(a, c), (c, b)] if len(order) % 2 else [(c, b), (a, c)]
+            now = None
+            while trail and now is None:
+                now = next((n for n in across.get(trail.pop(), ()) if not done[n[0]]), None)
+    o = np.array(order).ravel()
+    return sculpt.Skin(g.V, g.L[o].reshape(-1, 3), g.N[o], g.K[o], g.ramp, g.finish)
+
+
+def hard(g, finish='nail'):
+    """Horn, claw, blade: a plain shape, a corner the same for every face that meets in it. Which way they face dragon.js works out."""
+    import export_site
+    g = geo(g)
+    vi = export_site.corners(g, 180.0)[2]
+    return strolled(sculpt.Skin(g.V, vi.reshape(-1, 3), np.tile((0.0, 1.0, 0.0), (len(vi), 1)), np.zeros(len(vi)), None, finish))
+
+
+def great_dragon():
+    """[(material, Geo)], in the room's frame."""
+    sh = shape()
+    spine = Line(sh['spine'], sh['chest'])
+    H = headframe(sh)
+    top = unit(H[:3, 1])
+    for i in range(0, 24):                                          # the neck's back turns to be the head's by the nape
+        k = (1 - i / 24) ** 1.5
+        b = spine.B[i] * (1 - k) + top * k
+        spine.B[i] = unit(b - spine.T[i] * np.dot(b, spine.T[i]))
+        spine.S[i] = np.cross(spine.B[i], spine.T[i])
+    gold = gullet(spine, [Line(leg, 0, (0, 0.3, -1)) for leg in sh['legs'].values()])
+    many = lambda n: n / sculpt.LEVEL                                # noqa: E731
+    out = []
+
+    def skin(field, step, tris, lines=(), eps=None, dear=None, hold=1.0, M=None, under='stone-scale-gold', over='stone-scale-red'):
+        g = sculpt.mould(field, step, many(tris), None, 'scale', lines=lines, eps=eps, dear=dear, hold=hold)
+        if M is not None:
+            g = g.xf(M)
+        pick = g.K.reshape(-1, 3)[:, 0] > 0.5
+        for mat, at in ((over, ~pick), (under, pick)):
+            if at.any():
+                T, N = g.L.reshape(-1, 3)[at], g.N.reshape(-1, 3, 3)[at]
+                used, new = np.unique(T, return_inverse=True)
+                out.append((mat, strolled(sculpt.Skin(g.V[used], new.reshape(-1, 3), N.reshape(-1, 3), np.zeros(len(T) * 3), None, 'scale'))))
+    paws = [np.array(leg[-1][:3]) for leg in sh['legs'].values()]
+    dear = lambda P: np.clip(1.4 - np.min([np.linalg.norm(P - p, axis=1) for p in paws], axis=0), 0, 0.6) + 0.5 * (P[:, 1] > 24.0)      # noqa: E731
+    skin(dragon_body(sh, spine), 0.085, BODY, [(gold, 1.0)], eps=0.09, dear=dear, hold=0.12)
+    skin(head_solid(), 0.032, HEAD, [], eps=0.03, dear=lambda P: 0.7 * (P[:, 2] > 0.3), hold=0.15, M=H)
+    J = np.eye(4)
+    J[:3, 3] = (0, -0.18, 0.0)
+    jawed = H @ J @ tkit.rot('x', -JAW) @ np.linalg.inv(J)
+    skin(jaw_solid(), 0.034, JAWS, [(lambda P: -0.40 - P[:, 1], 1.0)], eps=0.035, M=jawed)
+
+    def lay(mat, shapes, M=None):
+        g = tkit.merge([geo(s) for s in shapes])
+        if M is not None:
+            g = g.xf(M)
+        out.append((mat, hard(g)))
+    # the crest, a blade at a time from the crown to the tail's end, tall on the neck, low between the wings
+    fins, u, k = [], 3.0, 0
+    n = len(spine.P) - 1
+    high = [0.62, 0.95, 0.90, 0.72, 0.62, 0.70, 0.62, 0.42, 0.30]
+    while u < n - 7:
+        p, t, b, s, r = spine.at(u)
+        tall = np.interp(u, np.linspace(0, n, len(high)), high) * (0.66 + 0.68 * tkit.h('crest-%d' % k) / 96)      # no two of a height: grown, and some broken
+        long = 0.32 + 0.50 * tall + 0.14 * tkit.h('long-%d' % k) / 96
+        off = r * (1.0 + (0.12 if 38 < u < 60 else 0))
+        lean = b + s * (0.34 * (tkit.h('lean-%d' % k) / 96 - 0.5))
+        fins.append(fin(p + b * off, t, lean, s, long, tall, 0.045 + 0.10 * r))
+        step = np.linalg.norm(spine.P[min(n, int(u) + 1)] - spine.P[int(u)])
+        u += long * 0.72 / max(0.05, step)
+        k += 1
+    lay('stone-membrane', fins)
+    # the tail's blade: a blade on edge, of the hide itself
+    p, t, b, s, r = spine.at(n - 5)
+    flat = unit(np.cross(t, (0.25, 0.1, 1.0)))
+    ends = [(0.0, 0.14, 0.14, 0), (0.42, 0.24, 0.13, 0), (0.62, 0.62, 0.02, 0.62), (0.84, 0.36, 0.12, 0), (1.22, 0.44, 0.10, 0.05), (1.42, 0.60, 0.02, 0.42), (1.62, 0.33, 0.09, 0), (2.10, 0.30, 0.07, 0), (2.34, 0.37, 0.02, 0.30), (2.50, 0.19, 0.05, 0), (3.5, 0.02, 0.01, 0)]      # torn into points that lie back, as a pike's fin
+    rings = []
+    for x, w, th, back in ends:
+        c = p + t * x
+        nrm = np.cross(flat, t)
+        rings.append([tuple(c + flat * w - t * back), tuple(c + nrm * th), tuple(c - flat * w * 0.84 - t * back * 0.7), tuple(c - nrm * th)])
+    out.append(('stone-membrane', hard(loft(rings))))
+    # the head: two long horns ringed and swept back, two short, thorns down the jaw and the snout, a fan of leaves behind each cheek, as the roof's own corners have
+    horn, fans, teeth = [], [], []
+    for sg in (-1, 1):
+        m = lambda P: [(sg * x, y, z) for x, y, z in P]                # noqa: E731
+        horn.append(tube(m(sculpt.curve([(0.27, 0.40, -0.05), (0.42, 0.72, -0.55), (0.60, 0.86, -1.20), (0.74, 1.12, -1.80), (0.72, 1.62, -2.22)], 3)), sculpt.along([0.185, 0.165, 0.125, 0.075, 0.012], 13), 7))
+        horn.append(tube(m(sculpt.curve([(0.42, 0.18, -0.30), (0.70, 0.22, -0.72), (0.88, 0.40, -1.12)], 3)), sculpt.along([0.11, 0.075, 0.01], 7), 5))
+        for z, x, y, long in ((0.05, 0.42, -0.42, 0.46), (0.42, 0.40, -0.48, 0.34), (0.82, 0.34, -0.50, 0.24)):
+            horn.append(tube(m(bend((x, y, z), (x + 0.10, y - 0.08, z - long * 0.5), (x + 0.16, y - 0.02, z - long), 3)), [0.075, 0.06, 0.035, 0.006], 4))
+        for j in range(3):
+            horn.append(tube(m([(0.02 + 0.06 * j, 0.34 + 0.05 * j, 1.75 - 0.36 * j), (0.03 + 0.06 * j, 0.50 + 0.06 * j, 1.62 - 0.36 * j)]), [0.05, 0.006], 4))
+        for j, a in enumerate((58, 34, 10, -14, -38)):
+            one = leaf(0.40, 0.10)
+            size = (0.78, 0.98, 1.06, 0.94, 0.72)[j]
+            for v in one.verts:
+                v.co *= size
+            turn(one, 'z', a - 90)                                  # out to +x, fanned
+            M = tkit.shift(sg * 0.40, -0.06, -0.12) @ tkit.rot('y', 90 - sg * 34 if sg > 0 else 90 + 34) @ np.eye(4)
+            fans.append(geo(one).xf(M))
+        for j in range(9):
+            z = 0.75 + 0.195 * j
+            x = np.interp(z, (0.55, 1.2, 1.8, 2.36), (0.36, 0.31, 0.26, 0.13))
+            long = (0.15, 0.20, 0.17, 0.22, 0.28, 0.20, 0.24, 0.36, 0.24)[j]
+            teeth.append(tube(m([(x, -0.24, z), (x * 0.98, -0.26 - long * 0.6, z + 0.02), (x * 0.94, -0.26 - long, z - 0.03)]), [0.05, 0.036, 0.004], 4))
+    lay('stone-horn', horn, H)
+    lay('stone-horn', teeth, H)
+    lay('stone-membrane', fans, H)
+    low = []
+    for sg in (-1, 1):
+        for j in range(7):
+            z = 0.80 + 0.20 * j
+            x = np.interp(z, (0.5, 1.2, 1.85, 2.2), (0.30, 0.22, 0.14, 0.04))
+            long = (0.12, 0.15, 0.13, 0.18, 0.22, 0.30, 0.16)[j]
+            low.append(tube([(sg * x, -0.28, z), (sg * x * 1.05, -0.24 + long * 0.6, z), (sg * x, -0.24 + long, z - 0.03)], [0.045, 0.032, 0.004], 4))
+    low.append(tube([(0, -0.56, 2.02), (0, -0.78, 1.90), (0, -0.90, 1.66)], [0.09, 0.055, 0.006], 5))
+    lay('stone-horn', low, jawed)
+    lay('lit-eye', [ball(0.125, (sg * 0.415, 0.255, 0.665), 1, (0.75, 0.80, 1.15)) for sg in (-1, 1)], H)
+    # claws
+    claws = []
+    for name, leg in sh['legs'].items():
+        A = [np.array(p[:3]) for p in leg]
+        o = unit(np.array([A[3][0] - A[2][0], 0, A[3][2] - A[2][2]]) + np.array([0, 0, 0.5]))
+        for line, thick in toes_of(A[3], o, np.cross((0, 1, 0), o), leg[3][3]):
+            d = unit(line[2] - line[1])
+            tip = line[2]
+            claws.append(tube([tip - d * 0.06 + np.array([0, 0.03, 0]), tip + d * 0.17 + np.array([0, 0.03, 0]), tip + d * 0.30 + np.array([0, -0.14, 0]), tip + d * 0.31 + np.array([0, -0.36, 0])], [0.105, 0.095, 0.06, 0.006], 5))
+    lay('stone-horn', claws)
+    for side in 'RL':
+        for mat, s in wing(sh, side):
+            out.append((mat, s if isinstance(s, sculpt.Skin) else hard(s)))
+    return snapped(out)
+
+
+BODY, HEAD, JAWS = 5000, 1600, 460                                 # triangles: the scales are the shader's
+
+
+def roofed(make):
+    """cast.dragon(), but the great one is great_dragon(), where it stands (cast_place.py asks for stands)."""
     def dragon(name, *a, **k):
         r = make(name, *a, **k)
         if name != 'great-dragon':
             return r
-        posed = r.pose
-        r.pose = lambda *a_, **k_: sleek(posed(*a_, **k_))
-        s = r.unit
-        skin = next(mat for _, mat, _ in r.parts if 'membrane' in mat)
-        r.parts = [p for p in r.parts if p[1] != skin]
-        rr = tkit.rng('great-wings')
-        for sg, side in ((-1, 'R'), (1, 'L')):
-            sh, el, wr = (np.array(r.bones[b + side][1]) for b in ('wing.', 'wing-fore.', 'wing-hand.'))
-            tips = [wr + s * np.array(v) for v in ((sg * 1.0, 0.25, -0.2), (sg * 0.75, -0.25, -1.0), (sg * 0.25, -0.5, -1.45))]
-            root = s * np.array((sg * 0.16, 0.74, -0.3))
-            for tip in tips:
-                r.add('wing-hand.' + side, skin, tube([wr, (wr + tip) / 2 + np.array([0, 0.012 * s, 0]), tip], [0.17, 0.125, 0.045], 8))
-            for bone, p0, p1, p2 in (('wing-hand.', wr, tips[0], tips[1]), ('wing-hand.', wr, tips[1], tips[2]), ('wing-fore.', el, wr, tips[2]), ('wing-fore.', el, tips[2], root), ('wing.', sh, el, root)):
-                nu, nv = 5, 10
-                out = np.cross(p1 - p0, p2 - p0)
-                out *= (-1 if out[1] > 0 else 1) / max(1e-9, np.linalg.norm(out))
-                notch = [0.05 * rr.random() * (rr.random() < 0.4) for _ in range(nv + 1)]
-                wide = np.linalg.norm(p2 - p1)
 
-                def at(u, j, up=0.0):
-                    v = j / nv
-                    bow = math.sin(math.pi * v)
-                    reach = u * (1 - 0.20 * bow * u - (notch[j] if u > 0.99 and 0 < j < nv else 0))
-                    return p0 + reach * ((p1 - p0) * (1 - v) + (p2 - p0) * v) + out * (0.13 * wide * bow * u ** 1.4 + 0.012 * wide * math.sin(5 * math.pi * v) * u + up)
-                rows = [[at(0.02 + 0.98 * i / nu, j) for i in range(nu + 1)] + [at(0.02 + 0.98 * i / nu, j, 0.028) for i in range(nu, -1, -1)] for j in range(nv + 1)]
-                r.add(bone + side, 'stone-wing', loft(rows))              # the sky comes through it
-                for j in (3, 7):
-                    r.add(bone + side, skin, tube([at(u, j, 0.014) for u in (0.08, 0.3, 0.55, 0.78, 0.94)], [0.055, 0.048, 0.038, 0.026, 0.012], 5))
+        def pose(*_, **__):
+            m = tkit.Model(name)
+            for mat, g in great_dragon():
+                m.parts.setdefault(('shell', mat), []).append(g)
+            return m
+        r.pose, r.stands = pose, place(0.0, -GROUND, 0.0)
         return r
     return dragon
 
 
+GROUND = -0.45                                                       # the town's ground in the room's frame (export_site.py)
+
+
 def install():
-    cast.dragon = winged(cast.dragon)
+    cast.dragon = roofed(cast.dragon)
     civic.rotunda = rotunda
