@@ -21,21 +21,6 @@ CLOCK = (42.2, 30.6, 283)
 RILL = [(51.70, 63.4), (50.45, 63.4), (50.45, 38.4), (42.2, 38.4), (42.2, 32.2)]
 
 
-def run_of(points, mats, card=None):
-    """Cards laid head to tail down a line of points: how a jet is drawn. points are (x, y, z), the first where it leaves."""
-    out = []
-    for M in mats:
-        for p, q, w in zip(points, points[1:], np.linspace(1.0, 1.10, len(points) - 1)):
-            p, q = np.array(p, dtype=float), np.array(q, dtype=float)
-            d = p - q
-            long = float(np.linalg.norm(d))
-            side = np.array([1.0, 0, 0])
-            B = np.eye(4)
-            B[:3, 0], B[:3, 1], B[:3, 2], B[:3, 3] = side * 0.10 * w, d * (1 + 0.012 / long), np.cross(side, d / long) * 0.10 * w, q
-            out.append(M @ B)
-    return out
-
-
 US = (-2.46, -0.82, 0.82, 2.46)                                         # the four lions' middles
 LEAD = 'stone-fish'                                                     # lead new from the fire, blue and dull: 'stone-lead' is a roof's, in courses
 DIPS = [(-1.62, 0.016, 0.13), (0.10, 0.012, 0.16), (1.52, 0.022, 0.12), (1.95, 0.014, 0.10), (3.05, 0.012, 0.12), (-2.75, 0.010, 0.2)]      # where jars have been set down for a hundred years
@@ -110,13 +95,13 @@ def castellum():
     m.add('stone-travertine', block(-W + 0.1, W - 0.1, 0.0, 0.2, T0 + 0.1, T1 - 0.1, bevel=0))
     m.add('lit-water', block(-W + 0.14, W - 0.14, 0.2, LEVEL, T0 + 0.14, T1 - 0.14, bevel=0))
     slope = [1.0, 0.985, 1.015, 0.99]
-    lay(m, 'lit-water', made('jet', water.jet), [shift(u, 1.283, 0.052) @ size(k) for u, k in zip(US, slope)])
+    lay(m, 'lit-spray', made('jet', water.jet), [shift(u, 1.283, 0.052) @ size(k) for u, k in zip(US, slope)])      # round, so that the shader finds its edges: on flat cards each was a grey pane
+    lay(m, 'lit-spray', made('jet', water.jet), [shift(u + dx, 1.281 + dy, 0.050) @ size(0.34, 1.0, q) for u in US for dx, dy, q in ((0.013, 0.004, 1.035), (-0.011, -0.006, 0.955))])      # and two threads that leave it
     lands = [0.052 + 1.26 * 0.409 * k for k in slope]
-    m.add('lit-spray', scatter(flora.card(1.0), run_of([(0, 0.98, 0.37), (0, 0.72, 0.49), (0, LEVEL + 0.02, 0.575)], [shift(u, 0, 0) for u in US]) + run_of([(0.012, 1.10, 0.29), (0.015, 0.80, 0.445), (0.02, LEVEL + 0.02, 0.545)], [shift(u, 0, 0) for u in US])))
     m.add('lit-splash', scatter(flora.card(1.0), [shift(u, LEVEL - 0.015, z) @ rot('y', 45 * k + 20 * j) @ np.diag([s, h, s, 1.0]) for j, (u, z) in enumerate(zip(US, lands)) for k, s, h in ((0, 0.40, 0.17), (1, 0.34, 0.24), (2, 0.40, 0.15), (3, 0.22, 0.30))]))
     m.add('stone-travertine', geo(join(block(-0.17, -0.09, 0.42, 0.56, 1.02, 1.30, bevel=0.018), block(0.09, 0.17, 0.42, 0.565, 1.02, 1.28, bevel=0.018), block(-0.17, 0.17, 0.36, 0.44, 1.02, 1.30, bevel=0.018))).at(-1.8, 0, 0))      # the lip it runs over by, into the gutter
     m.add('lit-water', block(-1.89, -1.71, 0.43, 0.475, 1.0, 1.295, bevel=0))
-    m.add('lit-spray', scatter(flora.card(1.0), run_of([(0, 0.48, 1.28), (0, 0.38, 1.38), (0, 0.18, 1.45), (0, 0.0, 1.47)], [shift(-1.85, 0, 0), shift(-1.80, 0, 0), shift(-1.75, 0, 0.01)])))
+    lay(m, 'lit-spray', made('jet', water.jet), [shift(-1.8 + dx, 0.468, 1.285) @ size(wide, 0.571, q) for dx, wide, q in ((-0.055, 1.5, 0.36), (-0.018, 2.1, 0.40), (0.026, 1.8, 0.37), (0.060, 1.1, 0.33))])      # over the lip in four cords
     m.add('stone-paving-inset', tkit.slab_grid(-W - 1.3, W + 0.7, T1 + 0.04, T1 + 0.95, 0.0, 8, 1, thick=0.1, joint=0.02, jitter=0.012, seed='trough', stagger=True))
     wet_and_green(m, W, T0, T1, LEVEL)
     left_there(m, W, T0, T1)

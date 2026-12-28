@@ -382,7 +382,7 @@ async function build(ctx, world) {
   const uniforms = {
     vlTable: { value: table.texture }, vlVeins: rig.FLOOR_MAPS, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
     vlShut: { value: rig.color(...OPEN[mode].shut) },
-    vlTime: { value: 0 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlBronze: { value: rig.color(TOWN['lit-line'][0]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlStucco: { value: rig.color(TOWN['stone-drum'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
+    vlTime: { value: 0 }, vlLift: { value: 1 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlBronze: { value: rig.color(TOWN['lit-line'][0]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlStucco: { value: rig.color(TOWN['stone-drum'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
     vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
   };
   const toSun = day ? sun.clone().normalize() : new THREE.Vector3(...MOON).normalize();
@@ -582,11 +582,13 @@ async function build(ctx, world) {
   })().catch((e) => console.warn('world: a district did not come', e)));
 
   const village = { figures, things, lights, still, indoors, seen: true, settled: rest, landed: () => [...landed], waiting: () => Object.fromEntries(DISTRICTS.map((d) => [d.id, (until[d.id] ?? []).filter((m) => !m.userData.gone).length])), shown: () => { let n = 0; let of = 0; for (const s of stages) for (const m of s.stood.children) { of += 1; if (m.visible) n += 1; } return [n, of]; }, update: (t, dt, v) => update(t, dt, v) };
+  const less = window.matchMedia('(prefers-reduced-motion: reduce)');      // then the awnings hang still
   const stageAt = (x, z) => stages.find((s) => s.id === districtOf(x, z)) ?? home;
   let masked = false;
 
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
+    uniforms.vlLift.value = less.matches ? 0 : 1;
     dragon?.update(t, dt, v);
     indoors.update(t, dt, v);
     for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);

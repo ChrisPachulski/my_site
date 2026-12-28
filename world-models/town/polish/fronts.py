@@ -132,6 +132,7 @@ def proto(key, fn):
 # -- awnings
 
 STYLE = {('row-west', i): k for i, k in enumerate(('fringe', 'slung', 'drawn', 'patched', 'striped', 'bordered'))}
+CLOTH = {'slung': 'stone-cloth-cream', 'drawn': 'stone-cloth-red', 'striped': 'stone-cloth-blue'}      # the west row's own: linen undyed, rust, a blue; the rest as the street has them
 EDGE = {'fringe': 'straight', 'slung': None, 'drawn': 'scallop', 'patched': 'tongue', 'striped': 'scallop', 'bordered': 'dagged', 'cream': 'tongue'}
 
 
@@ -221,6 +222,7 @@ def awning(m, M, u, w, y, out=2.2, drop=0.75, layer='day', mat='stone-cloth-viol
     if m.name not in detail.FRONTS:
         return _awning(m, M, u, w, y, out, drop, layer, mat, poles, seed, scallop)
     kind = STYLE.get(tuple(seed), 'cream')
+    mat = CLOTH.get(kind, mat)
     r = tkit.rng(('awning', seed))
     M = np.array(M)
     B = M @ shift(u, 0, 0)
