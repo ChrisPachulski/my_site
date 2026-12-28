@@ -7,7 +7,7 @@
 const HUES = 'const vec3 auTeal = vec3(0.05, 0.86, 0.80); const vec3 auPale = vec3(0.62, 0.72, 0.98); const vec3 auViolet = vec3(0.46, 0.20, 0.98); const vec3 auRose = vec3(0.86, 0.14, 0.62);';
 const SHEETS = [
   { to: 4, off: 2.75, ends: [-7.5, 6.0], strength: 1, own: 0 },
-  { to: 141, off: 3.0, ends: [-2.6, 3.2], strength: 0.8, own: 7.3 },
+  { to: 141, off: 3.0, ends: [-2.8, 4.9], strength: 0.85, own: 7.3 },
 ];
 export const skyClock = { value: 0 };                                 // seconds, for all that moves with the sky; the dome keeps it (buildSky)
 // steps: along a ray. fine: with the single rays and a sharp foot; without, blurred, as wet stone shows it.
@@ -40,8 +40,12 @@ vec3 auSheet(vec3 d, vec2 to, float off, vec2 ends, float own, float t) {
     vec2 at = g * r; float x = at.x + own; float h = rise * r;
     if (h < ${fine ? '0.90' : '0.15'} || h > 5.0 || at.x < ends.x || at.x > ends.y) continue;
     float along = x + 0.35 * at.y; float haze = exp(-0.10 * max(r - off, 0.0));
-    float broad = auNoise(along * 1.9 + 0.020 * t + own); float ray = ${fine ? 'mix(0.5, auNoise(along * 13.0 - 0.11 * t), haze) * 0.62 + mix(0.5, auNoise(along * 37.0 + 0.16 * t), haze * haze) * 0.38' : 'auNoise(along * 7.0 - 0.06 * t)'};
-    float tall = mix(0.55, 1.9, broad) * mix(0.62, 1.38, ray);
+    float broad = auNoise(along * 1.9 + 0.020 * t + own);
+    ${'' /* The rays lean, not all alike, stand close in one place and wide in another, and are lost here and there in an even glow: straight and even they were a pleated cloth. */}
+    along += (h - 1.0) * (0.13 + 0.11 * sin(along * 1.3 + own + 0.02 * t)) + 0.42 * auNoise(along * 1.7 + 20.0) + 0.13 * auNoise(along * 5.1 + 4.0);
+    float ray = ${fine ? 'mix(0.5, auNoise(along * 13.0 - 0.11 * t), haze) * 0.62 + mix(0.5, auNoise(along * 37.0 + 0.16 * t), haze * haze) * 0.38' : 'auNoise(along * 7.0 - 0.06 * t)'};
+    ray = mix(0.42 + 0.16 * broad, ray, 0.22 + 0.78 * smoothstep(0.20, 0.75, auNoise(along * 1.25 + 0.012 * t + 11.0)));
+    float tall = mix(0.45, 2.1, broad) * mix(0.62, 1.38, ray);
     float u = (h - 0.94 - 0.10 * auNoise(along * 2.7 - 0.02 * t)) / tall;
     if (u < ${fine ? '-0.1' : '-2.0'}) continue;
     float foot = ${fine ? 'smoothstep(-0.015, 0.060, u * tall)' : 'smoothstep(-0.60, 0.85, u * tall)'};
