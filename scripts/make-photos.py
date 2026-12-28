@@ -26,8 +26,9 @@ SETS = {
 # A painting inside its museum's frame: left, top, right, bottom in the photograph's pixels, then how wide it is kept and its quality
 PAINTINGS = {
     'garland': ('met/247008-garland-room-L.jpg', (68, 62, 3474, 2560), 1856, 58),
+    'muse': ('getty-70.AG.92-muse.jpg', (100, 112, 2912, 4526), 1024, 62),
 }
-RELIEFS = {'minatia-polla': 60}
+RELIEFS = {'minatia-polla': 60, 'homer': 60, 'plato': 60}
 ONLY = frozenset(sys.argv[1:])
 
 

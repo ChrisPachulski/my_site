@@ -194,6 +194,9 @@ export const INTERIORS = [
       { id: 'ladder', at: [-12.3, 87.13], half: [0.26, 0.3] },
       { id: 'chair', at: [-19.45, 87.45], r: 0.36 },
       { id: 'side-table', at: [-19.02, 87.83], r: 0.22 },
+      { id: 'homer', at: [-20.58, 86.58], r: 0.19, hides: [0.95, 1.93] },
+      { id: 'plato', at: [-11.42, 86.58], r: 0.19, hides: [0.95, 1.88] },
+      { id: 'muse', at: [-17.75, 89.21], half: [0.38, 0.06], hides: [1.10, 2.30] },
     ],
     things: [
       { id: 'library-drum', at: [-13.1, 83.5], half: [0.4, 0.4], y: [0.7, 1.75], reach: 5, off: 1.6, sign: { top: 1.95 }, verb: 'turn', work: { day: 'Turn the drum to another subject', night: 'Turn the drum to another subject' } },
@@ -516,6 +519,17 @@ export const within = ({ room }, x, z, by = 0) => x > room.x[0] - by && x < room
 // How far a spot is from the middle of a door, on the ground.
 export const toDoor = ({ door }, x, z) => (door.out[0] ? Math.hypot(x - door.front, Math.max(0, Math.abs(z - door.mid) - door.w / 2)) : Math.hypot(z - door.front, Math.max(0, Math.abs(x - door.mid) - door.w / 2)));
 
+// Whether a solid that hides what is behind it (hides: from how high over the floor to how high) stands between two spots: who looks at a portrait is not
+// told of the scroll on the shelf behind it.
+function hidden({ at, r, half: [w, d] = [r, r], hides: [lo, hi] }, a, b) {
+  const steps = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.05);
+  for (let k = 1; k < steps; k += 1) {
+    const [x, y, z] = [0, 1, 2].map((i) => a[i] + ((b[i] - a[i]) * k) / steps);
+    if (Math.abs(x - at[0]) < w && Math.abs(z - at[1]) < d && y > lo && y < hi) return true;
+  }
+  return false;
+}
+
 // Whether a building's walls are between two spots, [x, y, z] each, y over the ground: one is in it and the other is not, and the line does not
 // pass its door (while that is open) or a window; or neither is, and the line goes through it.
 export function walled(it, open, a, b) {
@@ -531,7 +545,7 @@ export function walled(it, open, a, b) {
   }
   if (near >= far) return false;
   const [inA, inB] = [near === 0, far === 1];
-  if (inA && inB) return false;
+  if (inA && inB) return it.solids.some((s) => s.hides && hidden(s, a, b));
   if (!inA && !inB) return true;
   const i = door.out[0] ? 0 : 2;                                     // through the front, at the wall's middle
   const plane = (door.front + door.inner) / 2;

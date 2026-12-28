@@ -35,3 +35,28 @@ SHA-256 of the raw files, as they were downloaded:
 ## Before taking another set
 
 Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.
+
+## The library
+
+All read on 27 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/homer/relief.webp`, `world-models/town/interiors/scans/homer.npz` | "Portræt af Homer (8. årh. f.Kr.), græsk digter": a plaster cast ("Gipsafstøbning") of a portrait of Homer, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS210. On a bracket on the west column past the table | https://commons.wikimedia.org/w/index.php?curid=146328995 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin" | `interiors/scan.py`: turned, scaled to 0.52 m foot and all (the file has no unit; its head comes out at life size), 900,008 triangles cut to 3,000, and the scan's own surface laid out round its axis as a picture. `interiors/library.py` turns its round foot again to the circles that fit the scan's best, and leaves out the hollow back, which looks at the column. The file's address and SHA-256 are in `scans/homer.json` |
+| `.../sets/plato/relief.webp`, `.../scans/plato.npz` | "Platon (427-347 f.Kr.), græsk filosof": a plaster cast ("Gipsafstøbning") of a portrait of Plato, scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS2111. On a bracket on the east column past the table | https://commons.wikimedia.org/w/index.php?curid=146177578 | The same two sentences | The same: scaled to 0.40 m foot and all, 1,714,254 triangles cut to 2,600, its foot turned again too. `scans/plato.json` |
+| `.../sets/muse/color.webp` | "Fragment of a Yellow Fresco Panel with Muse" (also "Fresco with a Muse"), Roman, A.D. 1–79, fresco, 63.2 by 40 cm in its backing; J. Paul Getty Museum 70.AG.92, image 00762501. Framed, on the column to the right of the niche, 0.64 by 1.00 m | https://www.getty.edu/art/collection/object/103SQ3, and its record at https://data.getty.edu/museum/collection/object/2088ca45-7c0f-410a-a342-748d95c7fd5d | "Images provided here are believed to be in the public domain and are available under CC0 through Getty's Open Content Program"; the record says "No Copyright" and "Public Domain" | Fetched 3000 px wide from the museum's image service; the black ground and the backing's edge cut off, made 1024 px wide, WebP. The room's shader gives it a little more contrast, and after hours takes some of the lamps' orange out of it |
+
+What does not match up, or was chosen here:
+
+- Homer's page gives the cast as 330 mm high and 370 mm wide. The scan is twice as high as it is wide with the foot it stands on (130 by 70 units, and no unit named), so that size is not the scan's, and it was not used.
+- Both portraits are scans of plaster casts, not of marbles. The room shows them as marble. Neither page says which marble its cast was taken from.
+- The muse hangs 1.6 times as large as she is. The cut picture is 0.637 as wide as it is high, the museum's stated size 0.633.
+- The Getty's text says the fresco "may have come from Boscoreale" and that its muse "probably represents Melpomene". The plate in the room says no more than "A MUSE".
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| KAS210, 3D model.stl | de9b1ce2813673dde14befe5956089ca3bd3dfc389d90aac65b3699534fb03df |
+| KAS2111, 3D model.stl | 66a42931462bd83a80879587baf04c256dd2d40f3f52923c7848d62f3933448a |
+| 70.AG.92, `/full/3000,/0/default.jpg` of image e153ac95-4c0e-4427-aee5-8db884e186e5 | 6f3694fc2e6d5908390de943d448d2a1869f3f6caaa5039845bc3a037093c8a4 |

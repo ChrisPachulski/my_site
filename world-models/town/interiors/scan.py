@@ -28,6 +28,13 @@ SCANS = {
     'minatia-polla': dict(file='smk/KAS1227-minatia-polla.stl', high=0.455, front=-90.0, triangles=7400, face=(0.66, 0.17, 0.17), wide=1024, tall=1024,
                           page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_ung_pige,_Minatia_Polla,_,_KAS1227,_Statens_Museum_for_Kunst,_3D_model.stl',
                           url='https://upload.wikimedia.org/wikipedia/commons/9/9e/Ubekendt%2C_Portr%C3%A6t_af_ung_pige%2C_Minatia_Polla%2C_%2C_KAS1227%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # Of these two the face's middle is given out in the air before the nose, and wide: nothing is so near it that it is kept whole, so the triangles thin out evenly from the nose back.
+    'homer': dict(file='smk/KAS210-homer.stl', high=0.52, front=-90.0, triangles=3000, face=(0.72, 0.50, 0.40), wide=1024, tall=1024,
+                  page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portræt_af_Homer_8_årh_fKr_,_græsk_digter,_,_KAS210,_Statens_Museum_for_Kunst,_3D_model.stl',
+                  url='https://upload.wikimedia.org/wikipedia/commons/9/96/Ubekendt%2C_Portr%C3%A6t_af_Homer_8_%C3%A5rh_fKr_%2C_gr%C3%A6sk_digter%2C_%2C_KAS210%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    'plato': dict(file='smk/KAS2111-plato.stl', high=0.40, front=-90.0, triangles=2600, face=(0.60, 0.62, 0.47), wide=1024, tall=1024,
+                  page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Platon_427-347_fKr_,_græsk_filosof,_,_KAS2111,_Statens_Museum_for_Kunst,_3D_model.stl',
+                  url='https://upload.wikimedia.org/wikipedia/commons/3/33/Ubekendt%2C_Platon_427-347_fKr_%2C_gr%C3%A6sk_filosof%2C_%2C_KAS2111%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 

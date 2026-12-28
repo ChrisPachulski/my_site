@@ -129,6 +129,18 @@ const STANDS = {
     lampstand: from([-17.6, 82.5], [-18.9, 83.5], 1.2),
     up: from([-16.4, 83.0], [-16, 87.2], 6.2),
     floor: from([-18.6, 82.4], [-16.6, 84.6], 0.1),
+    // The two authors on the columns past the table and the old painting across from the bell: close, a step off, and from the door.
+    homer: from([-19.93, 85.98], [-20.585, 86.585], 1.64),
+    'homer-side': from([-19.80, 86.75], [-20.585, 86.585], 1.64),
+    'homer-name': from([-19.55, 85.85], [-20.585, 86.585], 1.45),
+    plato: from([-12.07, 85.98], [-11.415, 86.585], 1.64),
+    'plato-side': from([-11.62, 85.80], [-11.415, 86.585], 1.64),
+    'plato-name': from([-12.45, 85.85], [-11.415, 86.585], 1.45),
+    authors: from([-16.8, 82.6], [-20.2, 86.6], 1.7),
+    'authors-east': from([-15.4, 82.6], [-11.8, 86.6], 1.7),
+    muse: from([-17.75, 87.35], [-17.75, 89.2], 1.72),
+    'muse-near': from([-17.62, 88.40], [-17.68, 89.2], 1.85),
+    'muse-door': from([-16.6, 83.2], [-17.2, 89.2], 1.7),
   },
   shrine: {
     piazza: from([12.6, 70.4], [16, 88], 3.0),
