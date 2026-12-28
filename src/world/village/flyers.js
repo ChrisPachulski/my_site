@@ -550,7 +550,7 @@ export function makeFlyers(ctx, { day, sun }) {
   }
   // beat: strokes a second, whether it glides between them, darts a second, and how far a dart goes
   if (day) air('swallow', SWALLOWS, 1.6, [6.4, 1, 0.55, 0.9], SWALLOW_F, {});
-  else air('bat', BATS, 1.45, [7.6, 0, 1.25, 0.62], BAT_F, { fyLampC: c('#ffa85c', 0.05), fySkyC: c('#8a6ae0', 0.012) });
+  else air('bat', BATS, 1.45, [7.6, 0, 1.25, 0.62], BAT_F, { fyLampC: c('#ffa85c', 0.014), fySkyC: c('#8a6ae0', 0.012) });
   if (!day) {
     const g = new THREE.PlaneGeometry(2, 2);
     const r = dice(1009);
