@@ -22,7 +22,7 @@ from tkit import TAU, ball, block, geo, lathe, loft, place, prism, rot, run_moul
 from interiors import faces                                   # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
-from interiors.scan import cast                               # noqa: E402
+from interiors.scan import KEPT, cast                         # noqa: E402
 from interiors.shapes import lamp, ring, sheet, strip         # noqa: E402
 
 MODE, FOLDER = sys.argv[sys.argv.index('--') + 1:][:2]
@@ -861,7 +861,7 @@ def bills_():
 
 def painting():
     """The lamp over the oldest picture in the house, a woman with a kithara, which is let into the wall behind the lantern: the wall's own paint lays it there (odeon.js, ../SOURCES.md)."""
-    over(at(X0, 0, 14.615, 90), 1.05, 2.835, 0.34, 7 if DAY else 5.5, 1.0)
+    over(at(X0, 0, 14.615, 90), 1.05, 2.862, 0.34, 7 if DAY else 5.5, 1.0)
 
 
 def portrait():
@@ -870,14 +870,17 @@ def portrait():
     M = at(33.105, 0, HERM, 90)                                   # x to the north; z out of the wall
     put = put_in(M)
     square = lambda rows: loft([[(sx * w, y, sz * (w - 0.012)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, w in rows])      # noqa: E731
-    put('stone', tkit.bev(square([(0.0, 0.168), (0.085, 0.168)]), 0.005), grain='x', dice=0.2)
-    put('stone', square([(0.085, 0.158), (0.105, 0.160), (0.120, 0.154), (0.132, 0.140), (0.140, 0.136)]), grain='x')
+    put('statuary', tkit.bev(square([(0.0, 0.168), (0.085, 0.168)]), 0.005), grain='x', dice=0.2)
+    put('statuary', square([(0.085, 0.158), (0.105, 0.160), (0.120, 0.154), (0.132, 0.140), (0.140, 0.136)]), grain='x')
     put('verde', tkit.kit.dice(tkit.to_bm(geo(square([(0.140, 0.133), (0.985, 0.126)]))), 0.16))
-    put('stone', square([(0.985, 0.130), (0.996, 0.131), (1.008, 0.137), (1.022, 0.153), (1.030, 0.160), (1.058, 0.162)]), grain='x')
-    put('stone', tkit.kit.dice(tkit.to_bm(geo(square([(1.058, 0.162), (1.0605, 0.160), (1.0613, 0.146), (1.0615, 0.120), (1.0615, 0.014)]))), 0.06), grain='x')
+    put('statuary', square([(0.985, 0.130), (0.996, 0.131), (1.008, 0.137), (1.022, 0.153), (1.030, 0.160), (1.058, 0.162)]), grain='x')
+    put('statuary', tkit.kit.dice(tkit.to_bm(geo(square([(1.058, 0.162), (1.0605, 0.160), (1.0613, 0.146), (1.0615, 0.120), (1.0615, 0.014)]))), 0.06), grain='x')
     G = at(33.105, 1.0610, HERM, 90)
     room.pivot('bust', spot(G))
-    room.add('statuary', cast('aristophanes-menander'), G, to='bust')
+    heads, own = cast('aristophanes-menander'), np.load(os.path.join(KEPT, 'aristophanes-menander.npz'))
+    look = own['N'].astype(float)                                 # which way the scan itself looks at each corner: by the few triangles' own way an eye under its brow is lost
+    heads.N = (look / np.linalg.norm(look, axis=1)[:, None])[own['T'].astype(np.int64)].reshape(-1, 3)
+    room.add('statuary', heads, G, to='bust')
     room.close = ['bust']
     room.spot('poets', ways(M @ shift(0, 0.80, 0.1175)))
     room.area(LAMP, (X0 + 1.45, 2.66, HERM + 0.45), (33.105, 1.36, HERM), 0.25, 0.25, 7 if DAY else 12)      # from the room's side and high, so that it rakes both faces
@@ -885,7 +888,7 @@ def portrait():
 
 def sconces():
     """Lamps on scrolled arms, a polished shell behind each."""
-    for x, z, yaw in ((X0, 10.75, 90), (X0, 13.49, 90), (X1, 11.42, 270), (X1, 17.45, 270)):
+    for x, z, yaw in ((X0, 10.75, 90), (X0, 17.80, 90), (X1, 11.42, 270), (X1, 17.45, 270)):
         M = at(x, 1.92, z, yaw)
         put = put_in(M @ shift(0, 0.09, 0) @ rot('z', 17 * math.sin(3.1 * z)) @ shift(0, -0.09, 0))
         shell = lambda r, dz, dr=0.0: [((r * (1 + 0.055 * r / 0.128 * math.cos(9 * a)) + dr) * math.sin(a), 0.09 + (r * (1 + 0.055 * r / 0.128 * math.cos(9 * a)) + dr) * math.cos(a), 0.010 + dz + 0.004 * r / 0.128 * math.cos(9 * a)) for a in (TAU * j / 36 for j in range(36))]      # noqa: E731
