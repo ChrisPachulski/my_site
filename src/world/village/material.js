@@ -505,7 +505,13 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   #endif
   #ifndef VL_DAY
   ${'' /* The way line lights the stone it is let into, from the porch to the last of its nodes. */}
+  #ifdef VL_PARTS
+  ${'' /* and whoever stands on it: soft up a leg, most on what looks down at it, a tint over their own colour and not a paint in place of it */}
+  float vlOff = max(vVlPos.y - (vVlPos.z < 32.5 ? 0.0 : -0.45), 0.0);
+  if (vVlPos.z > 15.8 && vlOff < 1.1) irradiance += vec3(0.10, 0.62, 0.70) * (2.1 * exp(-vlWay(vVlPos.xz) / 0.34) * exp(-vlOff / 0.17) * smoothstep(1.1, 0.8, vlOff) * (0.62 - 0.38 * vlN.y));
+  #else
   if (vVlPos.z > 15.8 && vVlPos.y > -0.5 && vVlPos.y < (vVlPos.z < 32.5 ? 0.05 : -0.24)) { float vlD = vlWay(vVlPos.xz); irradiance += vec3(0.10, 0.62, 0.70) * (9.0 * exp(-vlD / 0.11) + 2.4 * exp(-vlD / 0.42)); }
+  #endif
   if (vVlPos.x < -21.0 && vVlPos.x > -27.4 && vVlPos.y < 3.2 && vVlPos.z > 44.0 && vVlPos.z < 64.0) {      ${'' /* the candle on each of the tavern's tables: it lights the board, the cards and who holds them, and the board keeps it off the ground under it */}
     vec3 vlTo = (vVlPos.z < 54.0 ? vec3(-23.32, 0.56, 47.1) : vec3(-23.57, 0.47, 60.25)) - vVlPos; float vlD2 = dot(vlTo, vlTo);
     irradiance += vec3(1.0, 0.56, 0.24) * (1.5 * max(dot(vlN, vlTo) / sqrt(vlD2 + 1e-4), 0.0) / (0.05 + vlD2) * exp(-vlD2 / 3.0) * (vVlPos.y < 0.27 ? smoothstep(0.7, 1.5, length(vlTo.xz)) : 1.0));
