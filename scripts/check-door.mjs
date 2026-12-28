@@ -18,6 +18,7 @@ const OF_VILLAGE = /\/world\/village\/|\/assets\/(models\/)?village-/;
 const WALK = /\/world\/walk\.js|\/assets\/walk-[^/]+\.js/;
 const STILL = /\/world\/door-(day|night)\.webp/;
 
+let DEV = false;                                                     // whether the server is a dev server, which has window.__world
 let passed = 0;
 let failed = 0;
 function check(what, ok, seen = '') {
@@ -36,6 +37,8 @@ async function run(browser, mode) {
   page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript((m) => localStorage.setItem('display-mode', m), mode === 'day' ? 'office-hours' : 'after-hours');
+  // As a visitor who saves data: the town is then not built ahead (World.jsx), and all below is of the first entry. ahead() is of the others.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } }));
   const until = (fn, arg = null, ms = 60000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   if (!(await until(() => document.documentElement.getAttribute('data-world') === 'live', null, 240000))) throw new Error('the room never came up');
@@ -52,7 +55,8 @@ async function run(browser, mode) {
     await page.waitForTimeout(400);
     await it.click({ force: true });
   };
-  if (!(await page.evaluate(() => !!window.__world))) {
+  DEV = await page.evaluate(() => !!window.__world);
+  if (!DEV) {
     await change(other);
     await page.waitForTimeout(6000);
     check('a switch asks for the other still and nothing of the village', of(STILL).length === 2 && of(OF_VILLAGE).length === 0, of(STILL).join(' '));
@@ -112,9 +116,39 @@ async function run(browser, mode) {
   await page.close();
 }
 
+// Anybody else: the town is built while the page is read, and the door is open when they come to walk.
+async function ahead(browser, mode) {
+  console.log(mode + ', built ahead');
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const asked = [];
+  const errors = [];
+  page.on('request', (r) => { if (OF_VILLAGE.test(new URL(r.url()).pathname)) asked.push(r.url()); });
+  page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript((m) => localStorage.setItem('display-mode', m), mode === 'day' ? 'office-hours' : 'after-hours');
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-world') === 'live', null, { timeout: 240000 });
+  await page.waitForTimeout(3000);
+  check('nothing of the village is asked for before the page has settled', asked.length === 0, asked.length + ' requests');
+  const built = await page.waitForFunction(() => window.__world?.inspect().annex, null, { timeout: 180000 }).then(() => true, () => false);
+  check('then the town is built with nobody walking', built && !(await page.evaluate(() => document.documentElement.hasAttribute('data-walk'))));
+  await page.waitForTimeout(1500);
+  const seen = await page.evaluate(async () => { const a = window.__world.stats().frames; const t0 = performance.now(); await new Promise((r) => setTimeout(r, 3000)); const { scene, annex } = window.__world.inspect(); return { rate: ((window.__world.stats().frames - a) * 1000) / (performance.now() - t0), town: annex.group.visible, still: scene.getObjectByName('doorway').visible }; });
+  check('the page does not draw it: the door keeps its still, and only the breath draws', !seen.town && seen.still && seen.rate <= 13, JSON.stringify(seen));
+  await page.locator('.walk-enter').click();
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-walk') === 'on', null, { timeout: 60000 });
+  const at = await page.evaluate(() => window.__walk.debug().run({ from: { x: 0, z: 11, level: 'floor', stair: false }, yaw: Math.PI, held: ['KeyW'], dt: 0.016, frames: 240 }).ends.at(-1)[1]);
+  check('the visitor walks straight out through the door', at > 20, 'z ' + at.toFixed(1));
+  check('no console error, no fallback', errors.length === 0, errors.join(' | ').slice(0, 400) || '0');
+  await page.close();
+}
+
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: GPU });
 try {
-  for (const mode of flag('mode') ? [flag('mode')] : ['day', 'night']) await run(browser, mode);
+  for (const mode of flag('mode') ? [flag('mode')] : ['day', 'night']) {
+    await run(browser, mode);
+    if (DEV) await ahead(browser, mode);
+  }
 } finally {
   await browser.close();
 }

@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
 import process from 'node:process';
 
-// The town outside the south door is walk mode's. The page without it may ask for one small still a register.
-test('the room without walk mode asks for nothing of the village', async ({ playwright, browserName, baseURL }) => {
+// The town outside the south door is walk mode's, built ahead of it once the page has settled (World.jsx), but not for a visitor
+// who saves data: their page may ask for one small still a register.
+test('the room asks for nothing of the village for a visitor who saves data', async ({ playwright, browserName, baseURL }) => {
   test.skip(browserName !== 'chromium', 'The room needs a graphics card, which only Chromium is given here.');
   test.setTimeout(120000);
   const browser = await playwright.chromium.launch({
@@ -16,6 +17,7 @@ test('the room without walk mode asks for nothing of the village', async ({ play
     const of = re => asked.filter(p => re.test(p));
     const fast = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }));
     test.skip(!fast, 'No graphics card: the page shows the still, and there is no room.');
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } }));
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('data-world', 'live', { timeout: 60000 });
     await expect.poll(() => of(/\/world\/door-/).length, { timeout: 20000 }).toBe(1);
