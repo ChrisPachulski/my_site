@@ -460,8 +460,26 @@ def quill(r, side, s):
 # the site is to lend it (figures.js, lent()): two figures of the same file, in other cloth, at another size.
 #   like(p, body, head, dye, less, limbs)   dye: {the cloth it was: the cloth it is}; less: cloths, hides and metals of the body's that are left off
 
+# What most of a town wears: wool and linen as they came, or dyed once and washed since. By day dull; after hours the register's violet, teal and lamp-gold are in them.
+# In the folds as a built file has them, on the light, the border: [[day, night], ...]
+WORN = {
+    'linen': [['#756c5b', '#5c5870'], ['#c6bca6', '#a49eb8'], ['#a5967a', '#8c84a2']],
+    'flax': [['#665c48', '#565068'], ['#b0a386', '#a89eb4'], ['#8a7757', '#7c6e90']],
+    'wool': [['#443b34', '#37334a'], ['#85776a', '#7e7690'], ['#a49680', '#a096b0']],
+    'dun': [['#4f3d28', '#4a3a40'], ['#94784f', '#94786a'], ['#64482e', '#5e4650']],
+    'ochre': [['#5d4420', '#5e4630'], ['#ad8648', '#c0924c'], ['#7a4c30', '#7a3c40']],
+    'rust': [['#472719', '#46203a'], ['#8c5439', '#a4584a'], ['#ae8c5e', '#c49a5c']],
+    'madder': [['#532c28', '#4c1c3a'], ['#9b5a4d', '#a84464'], ['#c2a78a', '#c8a07a']],
+    'woad': [['#2b3843', '#1e2e60'], ['#5f7482', '#4c6cb0'], ['#b3a992', '#b0a4b8']],
+    'olive': [['#383a26', '#1a4042'], ['#6e704b', '#409080'], ['#a4945e', '#c8a468']],
+    'plum': [['#382b39', '#38247a'], ['#6c5667', '#7c54c4'], ['#ac9778', '#cca468']],
+}
+
+
 def ramp_of(cloth):
-    """A cloth's colours as polish/folk.py leaves them, which is how a built file has them: its hollows a fifth darker."""
+    """A cloth's colours as a built file has them: polish/folk.py leaves the hollows of those in people.py a fifth darker."""
+    if cloth in WORN:
+        return WORN[cloth]
     low = lambda c: '#%02x%02x%02x' % tuple(int(int(c[i:i + 2], 16) * 0.8) for i in (1, 3, 5))      # noqa: E731
     c = P_.CLOTH[cloth]
     return [[low(c[0][0]), low(c[0][1])], *[list(v) for v in c[1:]]]
@@ -475,6 +493,7 @@ def like(p, body, head, dye=None, less=(), size=1.0, limbs=None):
 
 APPLE = [('#5a1410', '#3a1024'), ('#b83a24', '#803048')]
 CLAY = [('#5e2c18', '#3c2238'), ('#b8683c', '#7c5068'), ('#d99468', '#a87888')]
+CRUST = [('#5a3014', '#33202a'), ('#b0763c', '#6e4c42')]
 SACK = [('#6b5838', '#463c50'), ('#b89c6c', '#80748c'), ('#d8c496', '#a89cb0')]
 WICKER = [('#4a2c14', '#33223a'), ('#a8743c', '#74566a'), ('#d0a066', '#a08094')]
 
@@ -594,16 +613,145 @@ def hearing(p, feet):
     p.hang('pelvis', 'stone-timber', P_.shell(join(tube([(0, 0.004, 0.02), (0.004, 0.40, 0.0), (0, 0.80, 0)], [0.0105, 0.0115, 0.0135], 8), cylinder(0.022, 0.034, (0, 0.80, 0), 10, 0.008)), WOOD, 'wood', 0.7).xf(place(top[0], -p.lift, top[2])))
 
 
-def reading(p):
-    """In a toga on the Workshop's steps, a roll open in the free hand. The left arm is as its cloth was laid for (client(), fox())."""
-    p.pose.update({'spine': (5, -6, 0), 'chest': (3, 0, 0), 'head': (16, -14, 0), 'thigh.L': (-9, 0, 2), 'shin.L': (12, 0, 0), 'foot.L': (-3, 12, 0), 'foot.R': (0, -12, 0)})
-    h = p.s
-    aim = [((0, -1, 0), (0.45, 0.20, 0.85), 0.6), ((0, 0, 1), (0.1, 1, -0.15), 0.6)]
-    both_ends(p, 'R', (((-0.17 * h, 1.12 * h, 0.40 * h), (-GRIP[0], GRIP[1], GRIP[2]), aim), {}), (((-0.18 * h, 1.18 * h, 0.40 * h), (-GRIP[0], GRIP[1], GRIP[2]), aim), {}))
+# How each body that is lent with a toga or a cloak holds its left arm: its cloth was laid for that and no other. hand, elbow, where the fingers and the palm look.
+DRAPED = {
+    'client-d': ((0.17, 1.09, 0.235), (0.27, 1.12, 0.0), (-0.55, 0.1, 0.80), (-0.6, 0.3, -0.6)),
+    'watcher-d': ((0.17, 1.075, 0.245), (0.27, 1.10, 0.0), (-0.55, 0.05, 0.80), (-0.6, 0.5, -0.5)),
+    'client-n': ((0.145, 1.02, 0.185), (0.30, 1.12, -0.05), (-0.75, 0.05, 0.60), (-0.1, 0.1, -1)),
+}
+
+
+def draped(p, body):
+    """Weight on the right leg, the left arm under its cloth."""
+    h, up = p.s, np.array([0, p.lift, 0])
+    hand, elbow, way, palm = DRAPED[body]
+    p.pose.update({'spine': (4, -6, 0), 'chest': (3, 0, 0), 'thigh.L': (-9, 0, 2), 'shin.L': (12, 0, 0), 'foot.L': (-3, 12, 0), 'foot.R': (0, -12, 0)})
+    rests(p, 'L', np.array(hand) * h + up, (-0.02, -0.085, 0), [((0, -1, 0), way, 0.6), ((-1, 0, 0), palm, 0.5)], elbow=np.array(elbow) * h + up)
+
+
+def scroll(p, side, open_=0.0):
+    """A roll in a fist, upright; open_: how much of it is unrolled."""
     from tkit import lathe
-    rolls = [lathe([(0, -0.145), (0.006, -0.145), (0.006, -0.120), (0.015, -0.118), (0.015, 0.118), (0.006, 0.120), (0.006, 0.145), (0, 0.145)], 10)]
-    sheet = [block(-0.0010 + 0, 0.0010, -0.112, 0.112, 0.012, 0.150, bevel=0)]
-    held(p, 'R', 'stone-cloth-cream', turn(join(*rolls, move(lathe([(0, -0.116), (0.011, -0.116), (0.011, 0.116), (0, 0.116)], 9), 0, 0, 0.155), *sheet), 'x', 90), CREAM, 'plain', 0.95)
+    rod = lambda r, x: move(lathe([(0, -0.125), (0.005, -0.125), (0.005, -0.105), (r, -0.103), (r, 0.103), (0.005, 0.105), (0.005, 0.125), (0, 0.125)], 8), x, 0, 0)      # noqa: E731
+    parts_ = [rod(0.014, 0)] + ([rod(0.012, -open_), block(-open_, 0, -0.100, 0.100, -0.0012, 0.0012, bevel=0)] if open_ else [])
+    at = p.at('hand.' + side, *(GRIP if side == 'L' else (-GRIP[0], GRIP[1], GRIP[2])))
+    put(p, 'hand.' + side, 'stone-cloth-cream', join(*parts_), CREAM, 'plain', 0.9, place(*at, 0, p.s) @ rot_('x', -28))
+
+
+def reading(p, body):
+    """On the Workshop's steps, a roll open in the fist its toga lies over, a finger going down it."""
+    draped(p, body)
+    h, y = p.s, p.lift
+    p.pose['head'] = (17, 10, 0)
+    aim = [((0, -1, 0), (0.80, 0.05, 0.60), 0.9), ((1, 0, 0), (0.3, -0.8, 0.4), 0.3)]
+    both_ends(p, 'R', (((-0.050 * h, 1.170 * h + y, 0.300 * h), (0.004, -0.170, 0.031), aim), {}), (((-0.045 * h, 1.090 * h + y, 0.310 * h), (0.004, -0.170, 0.031), aim), {}))
+    scroll(p, 'L', 0.15 * h)
+
+
+def saying(p, body, up=0.0, turn_=0, has='roll', out=0.0):
+    """One of two who talk: the right hand out with what is said. up: how high it goes, metres; turn_: the head's, toward the other; has: what is in the left fist, a
+    roll, a purse hung by its strings, or two wax tablets; out: how far to the side the hand is, clear of the face."""
+    draped(p, body)
+    h, y = p.s, p.lift
+    p.pose['head'] = (-2 - 14 * up, turn_, 0)
+    base = p.at('upperarm.R') + np.array([0, y, 0])
+    aim = [((0, -1, 0), (-0.05, 0.10 + up, 0.90), 0.8), ((1, 0, 0), (0.7, 0.3, 0.0), 0.4)]
+    both_ends(p, 'R', ((base + np.array([-0.02 - 0.8 * out, -0.16 + 0.5 * up, 0.44 - 0.4 * out]) * h, (0.0, -0.090, 0), aim), dict(start=[-55, 0, 5, -45, 0, 0, 0, 0])), ((base + np.array([-0.07 - out, -0.02 + up, 0.42 - 0.4 * out]) * h, (0.0, -0.090, 0), aim), {}))
+    if has == 'roll':
+        return scroll(p, 'L')
+    from tkit import lathe
+    M = place(*p.at('hand.L', *GRIP), 25, h)
+    if has == 'purse':
+        bag = lathe([(0, -0.170), (0.034, -0.166), (0.050, -0.140), (0.046, -0.108), (0.020, -0.078), (0.014, -0.066), (0.024, -0.046), (0.006, -0.050), (0, -0.052)], 10)
+        put(p, 'hand.L', 'stone-cloth-brown', join(bag, tube([(0.004, -0.060, 0), (0.003, 0.012, 0)], 0.0035, 4)), P_.CLOTH['leather'], 'hide', 0.9, M)
+    elif has == 'tablets':
+        put(p, 'hand.L', 'stone-timber', join(*[move(block(-0.062, 0.062, -0.030, 0.150, -0.005, 0.005, bevel=0.002), 0, 0, 0.012 * k) for k in range(2)]), WOOD, 'wood', 1.0, M @ rot_('x', -30))
+
+
+def orating(p, body, orb):
+    """From the library's porch: the right hand raised, by Office hours to be heard, after hours with a light over it."""
+    saying(p, body, 0.26, -6, None if orb else 'roll', out=0.24)
+    if orb:
+        from tkit import ball
+        put(p, 'hand.R', 'lit-wisp', ball(0.062, (0, 0, 0), 2), [('#8fd4ff', '#74c8ff'), ('#d8f2ff', '#bfeaff')], 'lit', 0.5, place(*(p.at('hand.R') + np.array([0, 0.235, 0.02]) * p.s)))
+        return
+    leaf = [move(turn(block(-0.0125, 0.0125, 0.0, 0.052, -0.0012, 0.0012, bevel=0), 'x', 34 if k % 2 else -20), 0, 0, 0) for k in range(2)]
+    ring = []
+    for k in range(-7, 8):                                           # a wreath, open over the brow
+        a = math.pi + k * 0.375
+        M = place(0.083 * math.sin(a), 0.148 - 0.018 * math.cos(a), -0.012 + 0.100 * math.cos(a), math.degrees(a) + (90 if k < 0 else -90)) @ rot_('z', 0) @ rot_('x', 62)
+        ring += [P_.shell(join(*[l.copy() for l in leaf]), [('#26331c', '#1c2c28'), ('#5d7238', '#3c6850'), ('#9aa65a', '#6c9870')], 'plain', 0.9 + 0.5 * (k % 3 == 0), 20).xf(M)]
+    size = np.diag([p.s, p.s, p.s, 1.0])
+    size[:3, 3] = p.J['head']
+    for g in ring:
+        p.rig.add('head', 'stone-leaf-olive', g.xf(size))
+
+
+def leaning(p):
+    """Hearing somebody out, both hands on a staff, the weight on it."""
+    standing(p, 14)
+    h, y = p.s, p.lift
+    p.pose.update({'spine': (9, 0, 3), 'chest': (5, 0, 2), 'head': (-10, 6, 5), 'thigh.L': (-14, 0, 3), 'shin.L': (16, 0, 0)})
+    foot = np.array([-0.10, 0, 0.40]) * h
+    top = np.array([-0.06, 1.30, 0.27]) * h
+    way = (top - foot) / np.linalg.norm(top - foot)
+    for side, s, at in (('R', -1, 0.80), ('L', 1, 0.885)):
+        rests(p, side, foot + (top - foot) * at + [0, y, 0], (GRIP[0] * s, GRIP[1], GRIP[2]), [((0, 0, 1), way, 0.8), ((0, -1, 0), (-0.75 * s, 0.05, 0.6), 0.5)])
+    put(p, 'hand.R', 'stone-timber', tube([tuple(foot + [0, 0.012, 0]), tuple(foot + (top - foot) * 0.5 + np.array([0.006, 0, 0.004])), tuple(top)], [0.0125 * h, 0.0135 * h, 0.0165 * h], 7), WOOD, 'wood', 0.75, place(0, -y, 0))
+
+
+def clasped(p, up=0):
+    """Hearing it with a loaf held to the breast. up: how far the head is thrown back."""
+    standing(p, 8)
+    h, y = p.s, p.lift
+    p.pose.update({'spine': (-1, 0, -2), 'chest': (0, 0, -1), 'head': (-up, 5, 3)})
+    for side, s, high in (('L', 1, 1.055), ('R', -1, 1.000)):
+        rests(p, side, np.array([0.010 * s, high, 0.250 + 0.022 * s]) * h * [p.b, 1, p.b ** 0.5] + [0, y, 0], (0.0, -0.095, 0), [((0, -1, 0), (-0.95 * s, 0.10, 0.25), 0.7), ((-s, 0, 0), (0, 0.45, -0.9), 0.6)], elbow=np.array([0.265 * s * p.b, 1.06, 0.03]) * h + [0, y, 0])
+    from tkit import lathe
+    loaf = lathe([(0.0, -0.030), (0.064, -0.030), (0.086, -0.012), (0.088, 0.006), (0.070, 0.034), (0.036, 0.050), (0, 0.054)], 11)
+    put(p, 'chest', 'stone-clay', loaf, CRUST, 'plain', 0.95, place(0, (1.075) * h, 0.262 * h * p.b ** 0.5 + 0.02 * h, 0, h) @ rot_('x', 38))
+
+
+def buying(p, ware=True):
+    """At a stall, a basket on the arm: a finger, or a coin, held out over the wares."""
+    standing(p, 11)
+    h, y = p.s, p.lift
+    p.pose.update({'spine': (6, 0, 0), 'chest': (4, 0, 0), 'head': (10, -6, 0), 'thigh.R': (-9, 0, -3), 'shin.R': (11, 0, 0)})
+    aim = [((0, -1, 0), (0.1, -0.30, 0.95), 0.8), ((1, 0, 0), (0.6, 0.5, 0), 0.3)]
+    both_ends(p, 'R', (((-0.14 * h, 1.10 * h + y, 0.46 * h), (0.0, -0.10, 0.0), aim), {}), (((-0.03 * h, 1.16 * h + y, 0.50 * h), (0.0, -0.10, 0.0), aim), {}))
+    on_arm(p)
+
+
+def on_arm(p):
+    """A basket in the crook of the left arm."""
+    h, y = p.s, p.lift
+    rests(p, 'L', (0.17 * h, 1.02 * h + y, 0.27 * h), (-0.02, -0.085, 0), [((0, -1, 0), (-0.65, 0.05, 0.75), 0.7), ((-1, 0, 0), (-0.2, 0.7, -0.4), 0.5)], elbow=(0.30 * h * max(1, p.b), 1.02 * h + y, 0.04 * h))
+    basket(p, 'L')
+
+
+def strolling(p, light=False):
+    """Across the square: a basket on the left arm, after hours a lantern in that hand; the right one swings (figures.js, 'walk')."""
+    p.pose.update({'spine': (3, 0, 0), 'chest': (1, 0, 0), 'head': (0, 4, 0), 'upperarm.R': (4, 0, -8), 'forearm.R': (-20, 0, 0), 'hand.R': (0, 0, 0)})
+    if not light:
+        return on_arm(p)
+    h, y = p.s, p.lift
+    rests(p, 'L', (0.20 * h, 1.12 * h + y, 0.36 * h), GRIP, [((0, 0, 1), (0.1, 0.1, 1), 0.7), ((0, -1, 0), (-0.75, 0.15, 0.5), 0.5)])
+    lantern(p, 'L')
+
+
+def lantern(p, side):
+    """Four lit panes in a frame under a peaked lid, hung from a fist by its ring."""
+    s = 1 if side == 'L' else -1
+    at = p.at('hand.' + side, GRIP[0] * s, GRIP[1], GRIP[2])
+    M = place(*at, 20, p.s)
+    from tkit import lathe
+    low = -0.250
+    put(p, 'hand.' + side, 'lit-lamp', block(-0.040, 0.040, low + 0.010, low + 0.118, -0.040, 0.040, bevel=0), [('#ffdf9c', '#ffcf80'), ('#fff3cf', '#ffe9b4')], 'lit', 0.6, M)
+    posts_ = [block(sx * 0.043 - 0.006, sx * 0.043 + 0.006, low, low + 0.124, sz * 0.043 - 0.006, sz * 0.043 + 0.006, bevel=0) for sx in (-1, 1) for sz in (-1, 1)]
+    lid = turn(lathe([(0.074, low + 0.120), (0.070, low + 0.132), (0.026, low + 0.166), (0.012, low + 0.180), (0, low + 0.182)], 4), 'y', 45)
+    ring = tube([(0.026 * math.sin(a), low + 0.205 + 0.028 * math.cos(a), 0) for a in np.linspace(0, 2 * math.pi, 9)], 0.0035, 4)
+    line = tube([(0, 0.004, 0), (0, low + 0.230, 0)], 0.0035, 4)
+    put(p, 'hand.' + side, 'stone-iron', join(block(-0.052, 0.052, low - 0.010, low + 0.004, -0.052, 0.052, bevel=0), *posts_, lid, ring, line), IRON, 'metal', 0.8, M)
 
 
 def shouldering(p):
@@ -635,7 +783,7 @@ def choosing(p):
     """Bent over the tray of cards, a finger going from one to the next; a basket on the other arm."""
     standing(p, 9)
     h = p.s
-    p.pose.update({'spine': (15, 0, 0), 'chest': (8, 0, 0), 'head': (12, -4, 0), 'thigh.R': (-8, 0, -3), 'shin.R': (10, 0, 0)})
+    p.pose.update({'spine': (5, 0, 0), 'chest': (3, 0, 0), 'head': (24, -4, 0), 'thigh.R': (-8, 0, -3), 'shin.R': (10, 0, 0)})      # no lower: the cloak is the chest's, and swung clear of a back that was made to be covered
     aim = [((0, -1, 0), (0.1, -0.72, 0.68), 0.9), ((1, 0, 0), (0.4, -0.8, 0), 0.3)]
     both_ends(p, 'R', (((-0.20, 1.02, 0.56), (0.004, -0.170, 0.031), aim), {}), (((0.02, 1.03, 0.60), (0.004, -0.170, 0.031), aim), {}))
     rests(p, 'L', (0.17 * h, 1.02 * h, 0.27 * h), (-0.02, -0.085, 0), [((0, -1, 0), (-0.65, 0.05, 0.75), 0.7), ((-1, 0, 0), (-0.2, 0.7, -0.4), 0.5)], elbow=(0.30 * h, 1.02 * h, 0.04 * h))
@@ -654,7 +802,7 @@ def basket(p, side):
     put(p, 'forearm.' + side, 'stone-clay', lathe([(0.112, 0.112), (0.100, 0.146), (0.058, 0.172), (0, 0.180)], 11), [('#5a3014', '#3a2030'), ('#c08040', '#8a6050')], 'plain', 0.9, M)      # a loaf
 
 
-def bowling(p):
+def bowling(p, lit=False):
     """A hoop kept going with a stick: the hoop is a bone of its own, which figures.js rolls."""
     h = p.s
     p.pose.update({'spine': (13, 0, 0), 'chest': (6, 0, 0), 'head': (-8, 0, 0), 'upperarm.L': (18, 0, 12), 'forearm.L': (-62, 0, 0)})
@@ -664,7 +812,8 @@ def bowling(p):
     held(p, 'R', 'stone-timber', tube([(0, 0, -0.06), (0, 0, 0.30)], [0.0085, 0.0065], 6), WOOD, 'wood', 1.0)
     p.rig.bone('hoop', None, tuple(c))
     ring = tube([(0.0, 0.385 * math.cos(a), 0.385 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 21)], 0.0115, 4)
-    p.rig.add('hoop', 'stone-timber', P_.shell(ring, WOOD, 'wood', 1.0).xf(place(*c)))
+    ramp, finish = ([('#ffd884', '#ffc868'), ('#fff0c0', '#ffe6a8')], 'lit') if lit else (WOOD, 'wood')
+    p.rig.add('hoop', 'lit-lamp' if lit else 'stone-timber', P_.shell(ring, ramp, finish, 1.0).xf(place(*c)))
 
 
 def chasing(p):
@@ -689,11 +838,28 @@ def shelling(p, feet):
     p.rig.add('pelvis', 'stone-timber', P_.shell(join(cylinder(0.175, 0.035, (0, top - 0.0175, 0), 12, 0), *legs_), WOOD, 'wood', 0.8, 30))
 
 
-def somebody(name, h, bulk, pose, lend, lift=0.0, **k):
+def head_of(p, creature, size):
+    """A head of its own on a lent body: one of the south's creatures (districts/south_people.py), which this register's file has not, at half
+    the triangles it has there."""
+    import people
+    from districts import south_people as south
+    was, rich, sculpt.LEVEL, people.RICH, south.FACE[0] = sculpt.LEVEL, people.RICH, 0.157, 0.10, 0.17
+    try:
+        for material, g in getattr(south, creature)():
+            for x in g if isinstance(g, list) else [g]:
+                p.rig.add('head', material, x.xf(south.about_head(p, size)))
+    finally:
+        sculpt.LEVEL, people.RICH = was, rich
+
+
+def somebody(name, h, bulk, pose, lend, lift=0.0, own=None, **k):
+    """own: (creature, size), a head that is not lent."""
     def make(M):
         p = Person(name, h=h, bulk=bulk, lift=lift)
-        like(p, **lend)
+        like(p, **{'head': None, **lend})
         pose(p, **k)
+        if own:
+            head_of(p, *own)
         if not p.rig.parts:
             raise SystemExit(name + ' has nothing of its own in its hands')
         return p
@@ -723,7 +889,7 @@ def water_woman(M):
         person(p, ('human', dict(skin='c', hair='black', cut='none', years=31, iris='brown', nose=0.84, jaw=0.86, brow=0.66, wide=0.97, smile=0.7)), {'L': 'cup', 'R': 'relax'}, 'long', 'cream', girth=0.86, sash='red', sleeves=0.90, shoe='boot')
         size = np.diag([p.s, p.s, p.s, 1.0])
         size[:3, 3] = p.J['head']
-        cloth.veil(p, 'blue', size)
+        cloth.veil(p, 'green', size)
     finally:
         sculpt.LEVEL, people.RICH, heads.human, P_.arms, P_.legs = was, rich, human, arms, legs
     return p
@@ -735,25 +901,49 @@ SITS = SEAT - 0.845
 COMPANY = {
     'day': {
         'water-d': (4.34, 55.85, (2.0, 53.6), water_woman),
-        'dabble-d': (3.80, 54.15, (0.0, 54.15), somebody('dabble-d', 1.24, 1.0, dabbling, dict(body='caster-boy', head='caster-boy', dye={'red': 'blue', 'ochre': 'cream'}), 0.34)),
-        'seller-a-d': (-14.83, 43.65, (-13.80, 46.47), somebody('seller-a-d', 1.74, 1.12, calling, dict(body='caster', head='watcher-d', dye={'cream': 'ochre', 'leather': 'cream'}, less=('#6a6a70', '#8a5f38')))),
-        'seller-b-d': (-16.17, 64.99, (-15.14, 62.17), somebody('seller-b-d', 1.66, 1.0, folded, dict(body='caster-boy', head='player-d1', dye={'red': 'green'}, size=0.92))),
-        'seller-c-d': (13.08, 66.95, (12.05, 64.13), somebody('seller-c-d', 1.58, 0.90, showing, dict(body='water-d', head='water-d', limbs='caster-boy', dye={'cream': 'teal', 'blue': 'ochre'}, less=('#b8683c',)))),
-        'teller-d': (-7.5, 54.42, (0.0, 54.42), somebody('teller-d', 1.72, 1.0, telling, dict(body='player-d0', head='client-d', dye={'red': 'blue'}), SITS, feet=FEET['player-d0'])),
-        'hearer-d': (-7.5, 55.03, (0.0, 55.03), somebody('hearer-d', 1.68, 1.0, hearing, dict(body='changer', head='player-d0', dye={'green': 'cream'}), SEAT - 0.845 * 1.68 / 1.72, feet=FEET['changer'])),
-        'reader-d': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-d', 1.76, 1.0, reading, dict(body='client-d', head='changer', dye={'blue': 'red'}), 0.019)),
-        'porter-d': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-d', 1.68, 1.12, shouldering, dict(body='caster', head='player-d0', dye={'cream': 'green'}, less=('#6a6a70', '#8a5f38')))),
+        'dabble-d': (3.80, 54.15, (0.0, 54.15), somebody('dabble-d', 1.24, 1.0, dabbling, dict(body='caster-boy', head='caster-boy', dye={'red': 'woad', 'ochre': 'linen', 'cream': 'flax'}), 0.34)),
+        'talk-a-d': (3.4, 46.6, (4.5, 45.4), somebody('talk-a-d', 1.72, 1.0, saying, dict(body='client-d', head='player-d1', dye={'blue': 'rust', 'cream': 'linen'}), body='client-d', up=0.05, turn_=4)),
+        'talk-b-d': (4.5, 45.4, (3.4, 46.6), somebody('talk-b-d', 1.80, 1.10, leaning, dict(body='caster', head='client-d', dye={'cream': 'flax', 'brown': 'dun'}, less=('#6a6a70', '#8a5f38')))),
+        'chat-a-d': (-9.6, 40.6, (-8.2, 41.3), somebody('chat-a-d', 1.74, 1.0, saying, dict(body='watcher-d', head='caster', dye={'toga': 'wool', 'cream': 'linen'}), body='watcher-d', turn_=-4, has='purse')),
+        'chat-b-d': (-8.2, 41.3, (-9.6, 40.6), somebody('chat-b-d', 1.60, 0.92, buying, dict(body='water-d', head='water-d', limbs='caster-boy', dye={'cream': 'madder', 'red': 'flax', 'green': 'madder'}, less=('#b8683c',)))),
+        'seller-a-d': (-15.18, 44.27, (-14.15, 47.09), somebody('seller-a-d', 1.74, 1.12, calling, dict(body='caster', head='watcher-d', dye={'cream': 'ochre', 'leather': 'flax'}, less=('#6a6a70', '#8a5f38')))),
+        'seller-b-d': (-16.41, 64.9, (-15.38, 62.08), somebody('seller-b-d', 1.66, 1.0, folded, dict(body='caster-boy', head='player-d1', dye={'red': 'olive', 'cream': 'flax'}, size=0.92))),
+        'seller-c-d': (13.08, 66.95, (12.05, 64.13), somebody('seller-c-d', 1.58, 0.90, showing, dict(body='water-d', head='water-d', limbs='caster-boy', dye={'cream': 'dun', 'green': 'dun', 'red': 'olive'}, less=('#b8683c',)))),
+        'buyer-a-d': (-15.88, 46.64, (-14.9, 44.9), somebody('buyer-a-d', 1.56, 0.96, buying, dict(body='water-d', head='water-d', limbs='caster-boy', dye={'cream': 'olive', 'red': 'ochre', 'green': 'olive'}, less=('#b8683c',)))),
+        'buyer-b-d': (-12.92, 64.15, (-14.5, 65.1), somebody('buyer-b-d', 1.68, 1.06, buying, dict(body='caster-boy', head='changer', dye={'red': 'wool', 'cream': 'linen'}, size=0.92))),
+        'buyer-c-d': (15.08, 64.36, (14.6, 66.1), somebody('buyer-c-d', 1.76, 1.0, saying, dict(body='watcher-d', head='client-d', dye={'toga': 'olive', 'cream': 'flax'}), body='watcher-d', turn_=5, has='purse')),
+        'teller-d': (-7.5, 54.42, (0.0, 54.42), somebody('teller-d', 1.72, 1.0, telling, dict(body='player-d0', head='client-d', dye={'red': 'woad'}), SITS, feet=FEET['player-d0'])),
+        'hearer-d': (-7.5, 55.03, (0.0, 55.03), somebody('hearer-d', 1.68, 1.0, hearing, dict(body='changer', head='player-d0', dye={'green': 'linen'}), SEAT - 0.845 * 1.68 / 1.72, feet=FEET['changer'])),
+        'reader-d': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-d', 1.76, 1.0, reading, dict(body='client-d', head='changer', dye={'blue': 'madder', 'cream': 'linen'}), 0.019, body='client-d')),
+        'porter-d': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-d', 1.68, 1.12, shouldering, dict(body='caster', head='player-d0', dye={'cream': 'wool'}, less=('#6a6a70', '#8a5f38')))),
+        'stroller-d': (7.5, 55.0, (7.5, 56.0), somebody('stroller-d', 1.64, 0.92, strolling, dict(body='water-d', head='water-d', limbs='caster-boy', dye={'cream': 'blue', 'red': 'ochre', 'green': 'woad'}, less=('#b8683c',)))),
+        'speaker-d': (-17.3, 77.2, (-19.5, 73.6), somebody('speaker-d', 1.76, 1.0, orating, dict(body='watcher-d', head='player-d1'), body='watcher-d', orb=False)),
+        'listen-a-d': (-19.6, 74.2, (-17.3, 77.2), somebody('listen-a-d', 1.70, 1.0, saying, dict(body='client-d', head='caster', dye={'blue': 'woad', 'cream': 'flax'}), body='client-d', turn_=-6, has='tablets')),
+        'listen-b-d': (-18.4, 73.3, (-17.3, 77.2), somebody('listen-b-d', 1.72, 1.10, leaning, dict(body='caster', head='watcher-d', dye={'cream': 'rust', 'brown': 'flax'}, less=('#6a6a70', '#8a5f38')))),
+        'listen-c-d': (-17.55, 73.7, (-17.3, 77.2), somebody('listen-c-d', 1.14, 1.0, clasped, dict(body='caster-boy', head='caster-boy', dye={'red': 'linen', 'ochre': 'rust', 'cream': 'flax'}), up=16)),
     },
     'night': {
-        'water-n': (4.34, 55.85, (2.0, 53.6), somebody('water-n', 1.46, 1.0, jar_on_shoulder, dict(body='watcher-n', head='client-n', dye={'blue': 'violet', 'cream': 'ochre'}), 0.16)),
-        'dabble-n': (3.80, 54.15, (0.0, 54.15), somebody('dabble-n', 0.98, 1.0, dabbling, dict(body='bellows-mouse', head='bellows-mouse', dye={'ochre': 'teal'}, less=('#8a5f38',)), 0.34)),
-        'seller-a-n': (-14.83, 43.65, (-13.80, 46.47), somebody('seller-a-n', 1.60, 1.25, calling, dict(body='badger-smith', head='raccoon-banker', dye={'red': 'ochre'}, less=('#6a6a70', '#8a5f38')))),
-        'seller-b-n': (-16.17, 64.99, (-15.14, 62.17), somebody('seller-b-n', 1.64, 1.0, folded, dict(body='client-n', head='player-n0', dye={'teal': 'green', 'brown': 'red'}))),
-        'seller-c-n': (13.08, 66.95, (12.05, 64.13), somebody('seller-c-n', 1.42, 1.0, showing, dict(body='watcher-n', head='player-n1', dye={'blue': 'red', 'cream': 'violet'}))),
-        'teller-n': (-7.5, 54.42, (0.0, 54.42), somebody('teller-n', 1.48, 1.0, telling, dict(body='player-n1', head='bellows-mouse', dye={'violet': 'teal', 'red': 'ochre'}, size=0.88), SEAT - 0.845 * 1.48 / 1.72, feet=FEET['player-n1'])),
-        'hearer-n': (-7.5, 55.03, (0.0, 55.03), somebody('hearer-n', 1.60, 1.30, hearing, dict(body='player-n0', head='badger-smith', dye={'red': 'blue'}), SEAT - 0.845 * 1.60 / 1.72, feet=FEET['player-n0'])),
-        'reader-n': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-n', 1.62, 1.0, reading, dict(body='client-n', head='watcher-n', dye={'teal': 'cream', 'brown': 'violet'}, size=0.86), 0.019)),
-        'porter-n': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-n', 1.58, 1.25, shouldering, dict(body='badger-smith', head='player-n0', dye={'red': 'violet'}, less=('#6a6a70', '#8a5f38')))),
+        'water-n': (4.34, 55.85, (2.0, 53.6), somebody('water-n', 1.50, 1.0, jar_on_shoulder, dict(body='watcher-n', head='player-n1', dye={'blue': 'ochre', 'cream': 'plum'}, size=0.80), 0.16)),
+        'dabble-n': (3.80, 54.15, (0.0, 54.15), somebody('dabble-n', 0.98, 1.0, dabbling, dict(body='bellows-mouse', head='bellows-mouse', dye={'ochre': 'olive', 'red': 'ochre'}, less=('#8a5f38',)), 0.34)),
+        'talk-a-n': (3.4, 46.6, (4.5, 45.4), somebody('talk-a-n', 1.66, 1.0, saying, dict(body='client-n', head='client-n', dye={'teal': 'teal', 'brown': 'ochre'}), body='client-n', up=0.05, turn_=4)),
+        'talk-b-n': (4.5, 45.4, (3.4, 46.6), somebody('talk-b-n', 1.82, 1.25, leaning, dict(body='bellows-mouse', head='player-n0', dye={'ochre': 'red', 'red': 'ochre'}, less=('#8a5f38',)))),
+        'chat-a-n': (-9.6, 40.6, (-8.2, 41.3), somebody('chat-a-n', 1.52, 1.0, saying, dict(body='client-n', head='raccoon-banker', dye={'teal': 'olive', 'brown': 'rust'}), body='client-n', turn_=-4, has='purse')),
+        'chat-b-n': (-8.2, 41.3, (-9.6, 40.6), somebody('chat-b-n', 1.54, 1.0, buying, dict(body='watcher-n', head='player-n1', dye={'blue': 'plum', 'cream': 'woad'}, size=0.80))),
+        'seller-a-n': (-15.18, 44.27, (-14.15, 47.09), somebody('seller-a-n', 1.62, 1.12, calling, dict(body='badger-smith', head='client-n', dye={'red': 'linen'}, less=('#6a6a70', '#8a5f38')))),
+        'seller-b-n': (-16.41, 64.9, (-15.38, 62.08), somebody('seller-b-n', 1.64, 1.15, folded, dict(body='bellows-mouse', head='badger-smith', dye={'ochre': 'olive', 'red': 'flax'}, less=('#8a5f38',)))),
+        'seller-c-n': (13.08, 66.95, (12.05, 64.13), somebody('seller-c-n', 1.46, 1.0, showing, dict(body='watcher-n', head='raccoon-banker', dye={'blue': 'plum', 'cream': 'linen'}, size=0.80))),
+        'buyer-a-n': (-15.88, 46.64, (-14.9, 44.9), somebody('buyer-a-n', 1.22, 1.0, buying, dict(body='watcher-n', head='bellows-mouse', dye={'blue': 'madder', 'cream': 'flax'}))),
+        'buyer-b-n': (-12.92, 64.15, (-14.5, 65.1), somebody('buyer-b-n', 1.36, 1.0, saying, dict(body='client-n', head='watcher-n', dye={'teal': 'woad', 'brown': 'ochre'}, size=0.86), body='client-n', turn_=4, has='purse')),
+        'buyer-c-n': (15.08, 64.36, (14.6, 66.1), somebody('buyer-c-n', 1.72, 1.25, buying, dict(body='bellows-mouse', head='player-n0', dye={'ochre': 'olive', 'red': 'rust'}, less=('#8a5f38',)))),
+        'teller-n': (-7.5, 54.42, (0.0, 54.42), somebody('teller-n', 1.48, 1.0, telling, dict(body='player-n1', head='bellows-mouse', dye={'violet': 'olive', 'red': 'ochre'}, size=0.88), SEAT - 0.845 * 1.48 / 1.72, feet=FEET['player-n1'])),
+        'hearer-n': (-7.5, 55.03, (0.0, 55.03), somebody('hearer-n', 1.60, 1.30, hearing, dict(body='player-n0', head='badger-smith', dye={'red': 'woad'}), SEAT - 0.845 * 1.60 / 1.72, feet=FEET['player-n0'])),
+        'reader-n': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-n', 1.62, 1.0, reading, dict(body='client-n', head='watcher-n', dye={'teal': 'linen', 'brown': 'plum'}, size=0.86), 0.019, body='client-n')),
+        'porter-n': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-n', 1.60, 1.25, shouldering, dict(body='badger-smith', head='player-n0', dye={'red': 'rust'}, less=('#6a6a70', '#8a5f38')))),
+        'stroller-n': (7.5, 55.0, (7.5, 56.0), somebody('stroller-n', 1.52, 1.10, strolling, dict(body='watcher-n', head='badger-smith', dye={'blue': 'flax', 'cream': 'madder'}, size=0.80), light=True)),
+        'speaker-n': (-17.3, 77.2, (-19.5, 73.6), somebody('speaker-n', 1.62, 1.0, orating, dict(body='client-n', dye={'teal': 'woad', 'brown': 'dun'}), own=('owl', 1.28), body='client-n', orb=True)),
+        'listen-a-n': (-19.6, 74.2, (-17.3, 77.2), somebody('listen-a-n', 1.40, 1.12, clasped, dict(body='watcher-n', dye={'blue': 'madder', 'cream': 'ochre'}), own=('frog', 1.42), up=10)),
+        'listen-b-n': (-18.4, 73.3, (-17.3, 77.2), somebody('listen-b-n', 1.68, 1.0, leaning, dict(body='bellows-mouse', head='client-n', dye={'ochre': 'teal', 'red': 'plum'}, less=('#8a5f38',)))),
+        'listen-c-n': (-17.55, 73.7, (-17.3, 77.2), somebody('listen-c-n', 0.96, 1.0, clasped, dict(body='bellows-mouse', head='bellows-mouse', dye={'ochre': 'woad', 'red': 'linen'}, less=('#8a5f38',)), up=16)),
     },
 }
 

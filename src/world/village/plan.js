@@ -150,27 +150,34 @@ export const CAST = [
   { id: 'companion-3', friend: 1, at: [-1.6, 35.75], faces: [-1.46, 34.76], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-3' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
   // Only the first ten have a shadow of their own on the ground (material.js, BODIES), so those out in the sun come first. shade: what the others have in its
   // place (figures.js, shaded()): nought is a soft spot under the feet, more is how dark a long one from the sun is besides.
-  // Who is about besides the keepers: nobody to ask. Their bodies are lent by the others (world-models/town/forecourt.py, COMPANY, which has the same places).
-  // On the fountain's step with a jar, and beside her; on the Workshop's steps with a roll; on the bench, one telling and one hearing; behind each stall.
+  // Who is about besides the keepers: nobody to ask. Their bodies are lent by the others (world-models/town/forecourt.py, COMPANY, which has the same places;
+  // where they stand is the storyboard's, cast_place.py, but for the pair by the fountain, who leave the way round it free).
+  // On the fountain's step with a jar, and beside her; on the Workshop's steps with a roll; two pairs talking.
   ...[
-    ['water', [4.34, 55.85], [2, 53.6], 'stand'], ['dabble', [3.8, 54.15], [0, 54.15], 'stand'], ['reader', [-6.2, 32.08], [-4.8, 40], 'stand'],
-    ['teller', [-7.5, 54.42], [0, 54.42], 'sit'], ['hearer', [-7.5, 55.03], [0, 55.03], 'sit'],
-  ].map(([id, at, faces, pose]) => ({ id, at, faces, pose, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
-  { id: 'player-a', at: [-23.6, 46.3], faces: [-23.6, 47.4], pose: 'sit', verb: 'ask', keeper: 'grandline', ...who('player-d1', 'player-n1') },
-  { id: 'watcher', at: [-22.2, 47.4], faces: [-23.6, 47.4], pose: 'stand', verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
+    ['talk-a', [3.4, 46.6], [4.5, 45.4]], ['talk-b', [4.5, 45.4], [3.4, 46.6]], ['chat-a', [-9.6, 40.6], [-8.2, 41.3]], ['chat-b', [-8.2, 41.3], [-9.6, 40.6]],
+    ['water', [4.34, 55.85], [2, 53.6]], ['dabble', [3.8, 54.15], [0, 54.15]], ['reader', [-6.2, 32.08], [-4.8, 40]],
+    // Behind each stall and before it.
+    ['seller-a', [-15.18, 44.27], [-14.15, 47.09], 0.3], ['buyer-a', [-15.88, 46.64], [-14.9, 44.9], 0.5], ['seller-b', [-16.41, 64.9], [-15.38, 62.08], 0.3],
+    ['buyer-b', [-12.92, 64.15], [-14.5, 65.1], 0.5], ['seller-c', [13.08, 66.95], [12.05, 64.13], 0.3], ['buyer-c', [15.08, 64.36], [14.6, 66.1], 0.5],
+    // At the library, one speaking from its porch, after hours an owl with a light over its hand, and three who listen.
+    ['speaker', [-17.3, 77.2], [-19.5, 73.6], 0], ['listen-a', [-19.6, 74.2], [-17.3, 77.2], 0.5], ['listen-b', [-18.4, 73.3], [-17.3, 77.2], 0.5], ['listen-c', [-17.55, 73.7], [-17.3, 77.2], 0.5],
+  ].map(([id, at, faces, shade]) => ({ id, at, faces, pose: 'stand', shade, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
+  // On the bench, one telling and one hearing.
+  ...[['teller', [-7.5, 54.42], [0, 54.42]], ['hearer', [-7.5, 55.03], [0, 55.03]]].map(([id, at, faces]) => ({ id, at, faces, pose: 'sit', shade: 0.5, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
+  { id: 'player-a', at: [-23.6, 46.3], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-d1', 'player-n1') },
+  { id: 'watcher', at: [-22.2, 47.4], faces: [-23.6, 47.4], pose: 'stand', shade: 0.4, verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
   { id: 'player-b', at: [-23.6, 48.5], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-d0', 'player-n0') },
   { id: 'smith', at: [23.7, 48.1], faces: [23.7, 49.1], pose: 'strike', shade: 0.3, verb: 'ask', keeper: 'recask', ...who('caster', 'badger-smith') },
   { id: 'apprentice', at: [25.2, 51.5], faces: [25.2, 50.5], pose: 'hold', shade: 0, verb: 'ask', keeper: 'recask', ...who('caster-boy', 'bellows-mouse') },
   { id: 'banker', at: [24.95, 53.3], faces: [23.9, 53.3], pose: 'sit', shade: 0, verb: 'ask', keeper: 'mortgage-ops', ...who('changer', 'raccoon-banker') },
   { id: 'client', at: [22.9, 53.7], faces: [23.9, 53.7], pose: 'point', shade: 0.3, verb: 'ask', keeper: 'mortgage-ops', ...who('client-d', 'client-n') },
-  ...[
-    ['seller-a', [-14.83, 43.65], [-13.8, 46.47]], ['seller-b', [-16.17, 64.99], [-15.14, 62.17]], ['seller-c', [13.08, 66.95], [12.05, 64.13]],
-  ].map(([id, at, faces]) => ({ id, at, faces, pose: 'stand', shade: 0.3, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
-  // One crosses with a sack on the shoulder, round and round (figures.js, walk()): path, how fast, how far along it at first, which arm swings. at is a stall, for the pigeons' reason.
-  { id: 'porter', at: [-14.6, 65.4], faces: [-14.6, 66.4], pose: 'walk', verb: null, keeper: null, pace: 0.95, from: 21, free: ['L'], path: [[-18, 38.5], [-3, 38], [4.5, 46.5], [13.2, 50], [12.2, 63], [10.9, 69.5], [1, 68], [0.5, 76], [-5, 74.5], [-12, 72], [-19, 70], [-19.5, 56], [-18.8, 47]], ...who('porter-d', 'porter-n') },
+  // Two walk, round and round (figures.js, walk()): path, how fast, how far along it at first, which arm swings. One crosses with a sack on the shoulder, one goes
+  // down one side of the way line and up the other. at is a stall and a bench, for the pigeons' reason.
+  { id: 'porter', at: [-14.6, 65.4], faces: [-14.6, 66.4], pose: 'walk', verb: null, keeper: null, pace: 0.95, from: 21, free: ['L'], path: [[-18, 37.6], [-3, 37.4], [6.5, 42.4], [13.2, 50], [12.2, 62], [10.6, 69.5], [1, 68], [0.5, 77], [-5, 75], [-10.4, 70.5], [-19, 70], [-19.5, 56], [-19, 47]], ...who('porter-d', 'porter-n') },
+  { id: 'stroller', at: [7.5, 55], faces: [7.5, 56], pose: 'walk', robe: true, verb: null, keeper: null, pace: 0.7, from: 3, free: ['R'], path: [[1.4, 36.6], [1.4, 47.8], [5.2, 51], [6.1, 55], [5.2, 59], [1.5, 62.4], [1.5, 73], [-1.5, 73], [-1.5, 62.4], [-5, 59.2], [-6, 55], [-5, 50.8], [-1.4, 47.8], [-1.4, 36.6]], ...who('stroller-d', 'stroller-n') },
   // The pigeons, by Office hours: twelve, three to a mesh. flock: the first's number, how many; roosts: where they settle, the first where they are met. at is the bench: whoever
   // is of the cast is solid there (ground.js), and it is so already. Nobody to ask.
-  ...[0, 3, 6, 9].map((first, i) => ({ id: 'pigeons-' + (i + 1), at: [7.5, 55], faces: [7.5, 56], pose: 'flock', verb: null, keeper: null, flock: [first, 3], roosts: [[9.6, 59.2], [-9.6, 60.6], [-8.6, 41.2], [10.2, 41.4], [6.2, 71.6]], day: { kind: 'birds', figure: 'pigeon' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } })),
+  ...[0, 3, 6, 9].map((first, i) => ({ id: 'pigeons-' + (i + 1), at: [7.5, 55], faces: [7.5, 56], pose: 'flock', verb: null, keeper: null, flock: [first, 3], roosts: [[9.6, 59.2], [-9.6, 60.6], [-10.4, 46.4], [10.2, 41.4], [6.2, 71.6]], day: { kind: 'birds', figure: 'pigeon' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } })),
 ];
 
 export const KEEPER_VERB = { ask: 'Ask', call: 'Call' };

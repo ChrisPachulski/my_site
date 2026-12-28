@@ -995,6 +995,22 @@ and clear of each other; after hours the wyrmling comes alone. It follows 2 m be
 visitor stands for 2 s it leads to the nearest keeper not yet met, stops 2 m short and looks back. F again, at it or at nothing
 outdoors, and it sits and stays. It waits on the porch while the visitor is in the room.
 
+**Who is about.** Besides those who can be asked, some twenty people stand, sit and walk on the piazza and five in the street, each with an animal villager in the same place after hours
+(`CAST` in `plan.js`, `cast` in `districts/south.js`; `verb: null`). They cost a kilobyte or two each, because they are re-dressed from the figures already in the file:
+- **Re-dressing.** Such a figure's node holds only what it carries, its bones and its pose, and in its extras `like`: `{ body, head, limbs, size, dye, less }`. `lent()` in `figures.js` takes the
+  body's parts from one figure and the head from another *of the same file*, bone by bone, sized to this one. The skin of the arms, hands and feet takes the colours and the finish that come with
+  the head, so a badger's head has a badger's hands. `dye` gives a cloth, named by its middle colour by day, another ramp; `less` leaves cloths off. What a lender holds is not lent, but it is
+  best not to leave off an apron or a cloak: the shade baked under it shows.
+- **To add one**: a line in `COMPANY` in `world-models/town/forecourt.py` (or `south_people.py`), day and night, with a pose function, who lends, and dyes from `WORN`: undyed wool and linen, ochre, rust,
+  madder, dull blue, with a strong colour (`people.CLOTH`) on one in ten. The same place goes in the plan; the unit tests hold the two together. No two within sight of each other have
+  body, head and colours the same. A toga or a cloak hangs right on the arm it was made for and no other: `draped()` holds it so. The library's owl and frog have heads of their own on lent bodies (`head_of()`).
+- **Shadows.** Only the first ten of `CAST` have one from the shader, so those in the sun nearest the porch come first. `shade` gives the rest a soft spot underfoot and, by day, a long one away from the sun,
+  that dark (`shaded()`): one more draw call each.
+- **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress: shorter steps). They stop for a visitor who is before them and give way to each other. Nobody
+  can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already.
+- **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`). It lights nothing else.
+- **The pigeons**, by day: `flock()`, three birds to a mesh, one bird in the file in four coats. They walk, peck, and go up for the next of their `roosts` when a visitor comes within two metres.
+
 **Models.** Thirteen files in `public/world/village/`, built by `node scripts/build-village-models.mjs` (`--check` runs only its checks):
 - `town-shell.glb`, `town-day.glb`, `town-night.glb`, from `world-models/town/export_site.py`: masonry, trees and the ground, which never change, and each
   register's dressing, lamps and occupants, all at the storyboard's level of detail. The figures are sculpted (`people.py`, `heads.py`, `companions.py`, on `sculpt.py`), and
