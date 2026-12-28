@@ -309,7 +309,8 @@ export const INTERIORS = [
       { id: 'leaf-south', at: [4.92, 142.98], half: [0.13, 0.42] },
       { id: 'gate', at: [10.06, 142.5], half: [0.46, 1.27] },
       { id: 'engine', at: [9.88, 144.6], half: [0.64, 0.82] },
-      { id: 'fire', at: [9.88, 140.42], r: 0.36 },
+      { id: 'fire', at: [9.88, 140.04], r: 0.36 },
+      { id: 'watchman', at: [8.92, 139.86], half: [0.22, 0.22] },
       { id: 'tests', at: [7.5, 139.94], half: [1.18, 0.34] },
       { id: 'desk', at: [7.5, 142.95], half: [0.4, 0.72] },
       { id: 'stool', at: [8.28, 143.0], r: 0.19 },
@@ -318,7 +319,7 @@ export const INTERIORS = [
       { id: 'bench', at: [5.08, 144.12], half: [0.27, 0.66] },
       { id: 'stopped', at: [5.12, 145.1], r: 0.25 },
       { id: 'spears', at: [5.3, 139.86], half: [0.42, 0.22] },
-      { id: 'hound', at: [9.02, 140.2], r: 0.35, only: 'day' },
+      { id: 'hound', at: [9.92, 140.77], r: 0.35, only: 'day' },
       { id: 'boar', at: [5.32, 144.1], half: [0.23, 0.30], only: 'night' },
     ],
     things: [

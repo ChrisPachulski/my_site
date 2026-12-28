@@ -63,6 +63,10 @@ SCANS = {
     'miltiades': dict(file='smk/KAS519-miltiades.stl', high=0.560, front=-90.0, triangles=7300, face=(0.54, 0.20, 0.19), locks=0.80, wide=1024, tall=1024,
                       page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hjelmklædt_kriger,_Miltiades,_,_KAS519,_Statens_Museum_for_Kunst,_3D_model.stl',
                       url='https://upload.wikimedia.org/wikipedia/commons/0/02/Ubekendt%2C_Hjelmkl%C3%A6dt_kriger%2C_Miltiades%2C_%2C_KAS519%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # a watchman for the gate house: a tenth over the size the museum gives the cast (0.50 m), so that his head is a grown man's. His shoulders are wider than REACH: gatehouse.js says where that ends
+    'helmeted-man': dict(file='smk/KAS335-helmeted-cuirass.stl', high=0.560, front=-90.0, triangles=8800, face=(0.72, 0.17, 0.17), locks=0.90, wide=1792, tall=1536,
+                         page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hjelmklædt_mand_og_brystharnisk_med_relief,_,_KAS335,_Statens_Museum_for_Kunst,_3D_model.stl',
+                         url='https://upload.wikimedia.org/wikipedia/commons/a/a6/Ubekendt%2C_Hjelmkl%C3%A6dt_mand_og_brystharnisk_med_relief%2C_%2C_KAS335%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 
