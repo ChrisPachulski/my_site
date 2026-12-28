@@ -411,7 +411,7 @@ export const INTERIORS = [
       { id: 'perches', at: [-9.4, 140.58], half: [1.36, 0.16] },
       { id: 'counter', at: [-10.1, 145.31], half: [1.45, 0.27] },
       { id: 'cage', at: [-11.92, 144.58], half: [0.25, 0.42] },
-      { id: 'portrait', at: [-11.90, 145.26], r: 0.24 },
+      { id: 'portrait', at: [-11.87, 145.23], r: 0.24 },
     ],
     things: [
       { id: 'post-bell', at: [-11.98, 141.76], half: [0.14, 0.14], y: [1.2, 2.2], reach: 4.5, off: 1.3, sign: { top: 2.3 }, verb: 'ring', work: { day: 'Ring: who needs me?', night: 'Ring: who needs me?' } },

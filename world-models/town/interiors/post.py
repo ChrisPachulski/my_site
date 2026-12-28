@@ -655,8 +655,8 @@ def cages():
 
 # -- the corner by the counter: the head from the messenger god's statue
 
-HIS = (-11.90, 1.26, 145.26, 128)                             # the pillar: x, its top, z; and which way he looks: post.js BUST has the same
-SEAT, TURNED = 0.112, [(0.104, 0), (0.111, 0.007), (0.109, 0.018), (0.095, 0.024), (0.080, 0.029), (0.068, 0.043), (0.064, 0.062), (0.070, 0.084), (0.085, 0.095), (0.087, 0.104), (0.080, 0.1125), (0, 0.1135)]      # where the scan's own turned foot ends, and one in its place
+HIS = (-11.87, 1.24, 145.23, 128)                             # the pillar: x, its top, z; and which way he looks: post.js BUST has the same
+LIFE, TURNED = 1.08, [(0.104, 0), (0.111, 0.007), (0.109, 0.018), (0.095, 0.024), (0.080, 0.030), (0.068, 0.045), (0.064, 0.064), (0.069, 0.088), (0.085, 0.102), (0.090, 0.113), (0.086, 0.124), (0.074, 0.128), (0, 0.128)]      # how much larger he stands than scan.py makes him; and a turned foot in place of the scan's own
 
 MIDDLE = (0.0203, -0.0433)                                    # that foot's middle, off the axis through his head
 
@@ -666,28 +666,32 @@ def portrait():
     x, top, z, gaze = HIS
     M = at(x, 0, z, 135)
     square = lambda rows_: loft([[(sx * w, y, sz * w) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, w in rows_])      # noqa: E731
-    room.add('marble', tkit.bev(square([(0.0, 0.164), (0.085, 0.164)]), 0.005), M, grain='x', dice=0.17)
-    room.add('marble', square([(0.085, 0.157), (0.098, 0.158), (0.110, 0.151), (0.122, 0.141), (0.136, 0.137)]), M, grain='x')
+    room.add('statuary', tkit.bev(square([(0.0, 0.164), (0.085, 0.164)]), 0.005), M, dice=0.17)
+    room.add('statuary', square([(0.085, 0.157), (0.098, 0.158), (0.110, 0.151), (0.122, 0.141), (0.136, 0.137)]), M)
     room.add('verde', square([(0.132, 0.131), (top - 0.106, 0.131)]), M, dice=0.16, tone=0.45)
-    room.add('marble', square([(top - 0.110, 0.137), (top - 0.100, 0.139), (top - 0.086, 0.144), (top - 0.072, 0.155), (top - 0.060, 0.162), (top - 0.046, 0.163)]), M, grain='x')
-    room.add('marble', tkit.bev(square([(top - 0.046, 0.170), (top, 0.170)]), 0.005), M, grain='x', dice=0.10)
-    G = at(x, top, z, gaze) @ shift(-MIDDLE[0], 0, -MIDDLE[1])      # his foot stands in the middle of the pillar, and he a little out over it
+    room.add('statuary', square([(top - 0.110, 0.137), (top - 0.100, 0.139), (top - 0.086, 0.144), (top - 0.072, 0.155), (top - 0.060, 0.162), (top - 0.046, 0.163)]), M)
+    room.add('statuary', tkit.bev(square([(top - 0.046, 0.170), (top, 0.170)]), 0.005), M, dice=0.10)
+    G = at(x, top, z, gaze) @ size(LIFE) @ shift(-MIDDLE[0], 0, -MIDDLE[1])      # his foot stands in the middle of the pillar, and he a little out over it
     room.pivot('bust', spot(G))
     skin = cast('phocion')
-    T = skin.L.reshape(-1, 3)
-    C = skin.V[T]
+    T, V = skin.L.reshape(-1, 3), skin.V.copy()
+    low = (V[:, 1] < 0.137) & (V[:, 2] < 0.050)                # the block his neck ends in, its foot drawn in to stand on the round one: the scan's is ragged there
+    out = V[low][:, [0, 2]] - MIDDLE
+    V[np.ix_(low, [0, 2])] = MIDDLE + out * np.minimum(1.0, 0.074 / np.maximum(np.hypot(*out.T), 1e-6))[:, None]
+    V[low, 1] = np.where(V[low, 1] < 0.130, 0.1265, V[low, 1])
+    C = V[T]
     F = np.cross(C[:, 1] - C[:, 0], C[:, 2] - C[:, 0])
     eyes = np.array([(a, 1.6, b, 1.0) for a in np.linspace(X0 + 0.3, X1 - 0.1, 11) for b in np.linspace(Z0 + 0.3, Z1 - 0.3, 11)]) @ np.linalg.inv(G).T
     seen = (np.einsum('ijk,ik->ij', eyes[None, :, :3] - C.mean(axis=1)[:, None], F) > 0).any(axis=1)                       # not what of his back looks into the corner, but for the row next to what is seen
-    rim = np.zeros(len(skin.V), dtype=bool)
+    rim = np.zeros(len(V), dtype=bool)
     rim[T[seen]] = True
-    seen = rim[T].any(axis=1) & np.all(C[:, :, 1] > SEAT, axis=1)
-    room.add('statuary', type(skin)(skin.V, T[seen], skin.N.reshape(-1, 3, 3)[seen].reshape(-1, 3), skin.K.reshape(-1, 3)[seen].ravel(), skin.ramp, skin.finish), G, to='bust')
-    room.add('statuary', lathe(TURNED, 26), G @ shift(MIDDLE[0], 0, MIDDLE[1]), to='bust', tone=0.62)
+    seen = rim[T].any(axis=1) & np.any(C[:, :, 1] > 0.1266, axis=1)
+    room.add('statuary', type(skin)(V, T[seen], skin.N.reshape(-1, 3, 3)[seen].reshape(-1, 3), skin.K.reshape(-1, 3)[seen].ravel(), skin.ramp, skin.finish), G, to='bust')
+    room.add('statuary', lathe(TURNED, 34), G @ shift(MIDDLE[0], 0, MIDDLE[1]), to='bust', tone=0.62, soft=True)
     room.close = ['bust']
     room.spot('name', ways(M @ shift(0, top - 0.29, 0.1325)))
     room.spot('bird', ways(W @ shift(-1.29, 1.475, 0.004)))
-    room.area(LAMP, (-10.95, 1.60, 145.16), (x, top + 0.26, z), 0.16, 0.16, 1.15 if DAY else 0.85, spread=30)      # what the lamps throw back off the counter, on one side of his face and up under the helmet's brim: from the ring alone his eyes are in the dark
+    room.area(SKY if DAY else LAMP, (-10.95, 1.72, 145.08), (x, top + 0.29, z), 0.14, 0.14, 1.5 if DAY else 0.75, spread=24)      # what comes back off the counter, on one side of his face and up under the helmet's brim: from the ring of lamps alone his eyes are in the dark
 
 
 def corona():
