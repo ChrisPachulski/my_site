@@ -179,7 +179,7 @@ The domus has both, and it took photographs over its woods and marble too. What 
    - white specks at lids and locks: something is weighed by `true_` that should be by `wide_` (distance alone); in `own` do as `HEAD` does.
    - a hollow in the hair shines: `most` and `ridge` down, `deep` up. Hair drawn in ink: `cut` down.
    - a mouth or a chin drawn like hair: the foot of `face` lies too high, for it has to be under the chin. Hard brown patches on a shoulder or a neck: `flat` there, and `brown` down.
-   - torn edges where a lock or a fold ends: `torn` down. Shoulders plain where they should have folds: `past` up; streaks on them: `past` down to where the blue ends (0.16 m).
+   - torn edges where a lock or a fold ends: `torn` down. White or black specks at lids and in drilled curls: `torn` up, to [0.2, 0.4], which is off (the assay office, the post). Shoulders plain where they should have folds: `past` up; streaks on them: `past` down to where the blue ends (0.16 m).
    - a face in flats: `near`, the first pair, up; the shade of one thing on another behind it: down.
    What only this head has (a helmet's eyes, a light that rakes a beard) goes in `own`, shader code that comes last and may use every name above it.
 5. A plinth with 0.75 m left round it (a solid in `plan.js`), a plain dark ground behind it, a small lamp or a window to one side. Lit from in front a face is flat.

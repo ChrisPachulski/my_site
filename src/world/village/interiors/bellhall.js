@@ -73,7 +73,7 @@ const EDGE = [
   [0.276, 1.462], [0.261, 1.468], [0.224, 1.469], [0.216, 1.466], [0.162, 1.466], [0.142, 1.462], [0.068, 1.462], [0.06, 1.455], [0.027, 1.448], [0.02, 1.422], [0.016, 1.394],
 ];
 const LET = letIn({
-  line: true, w: `vec2(${fl(PIECE.wide * PIECE.size / 2)} - bay_, p.y - ${fl(PIECE.y)}) / ${fl(PIECE.size)}`, big: [PIECE.wide, PIECE.high], ragged: [0.0060, 0.0030], gap: [0.018, 0.062], lap: 0.017, proud: 0.26,
+  line: true, w: `vec2(${fl(PIECE.wide * PIECE.size / 2)} - bay_, p.y - ${fl(PIECE.y)}) / ${fl(PIECE.size)}`, big: [PIECE.wide, PIECE.high], ragged: [0.0060, 0.0030], gap: [0.030, 0.072], lap: 0.017, proud: 0.26,
   bed: 'mix(LIME_, plain_, 0.14) * (0.74 + 0.20 * fbm(s * 9.0) + 0.22 * (trowel_ - 0.5) + 0.30 * (sand_ - 0.5) + 0.40 * (noise(s * 310.0) - 0.5) * (1.0 - smoothstep(0.0010, 0.0035, px))) * (0.86 + 0.28 * grime)', tone: 'OLDTONE_ * (0.93 + 0.14 * grime) * (1.0 + 0.18 * ga.g + 0.12 * gb.b)',
 });
 const HEAD = TABLE + `

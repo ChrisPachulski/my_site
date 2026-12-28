@@ -19,7 +19,7 @@ const medal = TABLE;
 // round his axis; and a real tavern's painting of a game, let into the plaster over the bench (world-models/town/SOURCES.md).
 const BUST = {
   scan: 'antinous-dionysus', high: 0.66, gaze: (118 * Math.PI) / 180, bow: (35 * Math.PI) / 180, down: 0.0131, ahead: -0.2386, z: 49.484, foot: 1.46,
-  loose: 'smoothstep(0.650, 0.710, vO.y / 0.66)', bare: 'smoothstep(0.445, 0.475, vO.y / 0.66)', light: [[1, 1, 1], [1, 1.35, 0.50]],      // loose: his wreath; its leaves and grapes
+  loose: 'smoothstep(0.650, 0.710, vO.y / 0.66)', bare: 'smoothstep(0.445, 0.475, vO.y / 0.66) * max(smoothstep(0.56, 0.60, vO.y / 0.66), smoothstep(0.15, 0.12, length(vO.xz)))', light: [[1, 1, 1], [1, 1.35, 0.50]],      // loose: his wreath; its leaves and grapes
 };
 const DICE = { z: 44.06, y: 1.285, w: 1.46, h: 1.1535 };              // its middle, its foot, its size on the wall
 const LAMP_Z = 45.06;                                                 // the lamp beside it

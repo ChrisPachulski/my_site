@@ -17,7 +17,7 @@ const MID = 71.62;
 // the one it was made for, who looks and has not yet said a word. At the ledger's right, before a round ground with a beaded rim as a coin has it, a museum's scan of Marcus Aurelius
 // (assay.py emperor(), scan.py SCANS), his surface laid out round his axis.
 const BUST = {
-  scan: 'marcus-aurelius', x: -32.225, high: 0.66, foot: 1.12, gaze: (146 * Math.PI) / 180, face: [0.640, 0.765, 0.056], bare: 'smoothstep(0.450, 0.478, up_)', cut: [0.75, 1], deep: [0, 0.25],
+  scan: 'marcus-aurelius', x: -32.225, high: 0.66, foot: 1.12, gaze: (146 * Math.PI) / 180, face: [0.640, 0.765, 0.056], bare: 'smoothstep(0.450, 0.478, up_)', cut: [0.75, 1], torn: [0.2, 0.4], deep: [0, 0], brown: 0.4,
   flat: 'max(smoothstep(0.012, -0.012, o3.z) * smoothstep(0.645, 0.615, up_), smoothstep(0.080, 0.100, r_) * smoothstep(0.56, 0.52, up_))', tint: [[0.88, 0.80, 0.68], [1.42, 1.48, 1.02]], light: [[1, 1, 1], [1, 1, 0.55]],      // flat: beside his beard and under his hair the bare neck
 };
 const FORGE = { x: -30.95, y: 1.385, w: 1.04, h: 1.331 };              // its middle, its foot, its size on the wall
