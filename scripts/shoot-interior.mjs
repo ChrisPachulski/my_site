@@ -532,6 +532,16 @@ Object.assign(STANDS.customs, {
   'painting-near': from([-7.55, 150.35], [-8.4, 150.22], 1.60),
   'painting-door': from([-3.7, 151.2], [-8.4, 150.4], 1.5),
 });
+Object.assign(STANDS.watch, {
+  portrait: from([7.35, 153.90], [8.25, 153.98], 1.60),
+  'portrait-side': from([7.62, 153.50], [8.25, 153.98], 1.62),
+  'portrait-face': from([7.72, 153.88], [8.25, 153.96], 1.62),
+  'portrait-door': from([4.3, 151.5], [8.25, 153.9], 1.55),
+  painting: from([7.05, 150.35], [8.4, 150.05], 1.48),
+  'painting-near': from([7.75, 150.15], [8.4, 150.08], 1.62),
+  'painting-door': from([4.3, 151.2], [8.4, 150.1], 1.5),
+  jar: from([4.9, 151.2], [4.5, 149.7], 1.2),
+});
 mkdirSync(out, { recursive: true });
 const own = flag('at')?.split(',').map(Number);
 const shots = own ? { [flag('name', 'at')]: from([own[0], own[1]], [own[2], own[3]], own[4]) } : STANDS[id];

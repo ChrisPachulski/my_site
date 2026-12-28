@@ -21,6 +21,7 @@ import tkit                                                   # noqa: E402
 from tkit import TAU, ball, block, cylinder, geo, lathe, loft, place, prism, rot, run_moulding, shift, tube, turn      # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
+from interiors.scan import cast                               # noqa: E402
 from interiors.shapes import jug, ring                        # noqa: E402
 from interiors.things import turned                           # noqa: E402
 from interiors.towerkit import Kit, spot, toward, upright, ways      # noqa: E402
@@ -494,11 +495,50 @@ def log():
     room.spot('roster', ways(R @ shift(0, 0, 0.0215)))
 
 
-# -- the corner
+# -- either side of the map
+
+BUST_Z, STAND, OUT = 153.98, 1.30, 0.152                       # where on the wall he stands, how high his bracket's top is over the floor, and how far his axis is from the wall
+
+
+def portrait():
+    """On a bracket at the map's right: Miltiades in his helmet, the museum's scan of a cast (scan.py, ../SOURCES.md). The herm is squared to the wall; his head is turned toward the door by itself."""
+    M = kit.far_wall(BUST_Z)
+    put = lambda g, **k: room.add('pavon', g, M, **k)      # noqa: E731
+    square = lambda rows: loft([[(sx * w, y, z) for sx, z in ((-1, -0.01), (1, -0.01), (1, d), (-1, d))] for y, w, d in rows])      # noqa: E731
+    put(tkit.bev(square([(STAND - 0.040, 0.185, 0.330), (STAND, 0.185, 0.330)]), 0.005), grain='x', dice=0.13)
+    put(square([(STAND - 0.090, 0.145, 0.270), (STAND - 0.082, 0.148, 0.275), (STAND - 0.070, 0.155, 0.285), (STAND - 0.056, 0.169, 0.305), (STAND - 0.047, 0.174, 0.313), (STAND - 0.040, 0.175, 0.314)]), grain='x', dice=0.16)
+    put(tkit.bev(square([(STAND - 0.200, 0.143, 0.266), (STAND - 0.090, 0.143, 0.266)]), 0.004), grain='x', dice=0.20)
+    curve = [(STAND - 0.200 - 0.190 * t, 0.136 - 0.050 * t, 0.030 + 0.226 * (1 - t) ** 1.7 + 0.012 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 8)]
+    put(square(curve[::-1]), grain='x')
+    put(tkit.bev(square([(STAND - 0.412, 0.098, 0.050), (STAND - 0.390, 0.098, 0.050)]), 0.004), grain='x')
+    G = kit.far_wall(BUST_Z, STAND) @ shift(0, 0, OUT)
+    room.pivot('bust', spot(G))
+    skin = cast('miltiades')
+    T = skin.L.reshape(-1, 3)
+    C = skin.V[T]
+    F = np.cross(C[:, 1] - C[:, 0], C[:, 2] - C[:, 0])
+    eyes = np.array([(x, 1.6, z, 1.0) for x in np.linspace(3.45, 8.09, 9) for z in np.linspace(149.7, 154.34, 12)]) @ np.linalg.inv(G).T
+    seen = (np.einsum('ijk,ik->ij', eyes[None, :, :3] - C.mean(axis=1)[:, None], F) > 0).any(axis=1)          # not what of his back looks away from every spot a visitor may stand on
+    room.add('imago', S.Skin(skin.V, T[seen], skin.N.reshape(-1, 3, 3)[seen].reshape(-1, 3), skin.K.reshape(-1, 3)[seen].ravel(), None, 'stone'), G, to='bust', lit_at=(0, 0.02, 0))      # imago and not statuary, which the map's white buildings wear: the site lays his surface on one paint
+    room.close = ['bust']
+    room.area(SKY, (kit.far - 1.05, STAND + 1.05, BUST_Z - 1.0), spot(G, 0, 0.30, 0.05), 0.30, 0.30, 1.3 if DAY else 0.9, spread=36)      # what falls slantwise from the shaft: lit from in front only, a face is flat
+    room.spot('name', ways(M @ shift(0, STAND - 0.145, 0.2668)))
+
+
+def painting():
+    """At the map's left the wall has a real old painting let into it, which the site lays there (watch.js). Here is its lamp, on a small shelf round the corner."""
+    B = kit.north(7.66, 1.60)
+    room.add(OAK, block(-0.15, 0.15, 0, 0.022, 0, 0.135, bevel=0.005), B, grain='x', dice=0.2)
+    room.add(OAK, prism([(0, 0), (0.105, 0), (0.085, -0.022), (0.022, -0.095), (0, -0.125)], -0.014, 0.014, 'x', bevel=0.004), B)
+    kit.oil(B @ place(0.0, 0.022, 0.092, -20), 0.36 if DAY else 1.5, 0.92, 0.05, BRASS)
+    room.spot('town', ways(kit.far_wall(150.025, 0.703) @ shift(0, 0, 0.004)))
+
+
+# -- the jar
 
 def corner():
     """A tall jar of signal flags, rolled; an arm of iron over it, with a lantern by day, and after hours somebody small that sleeps by day."""
-    U = at(7.93, 0, 149.82)
+    U = at(4.50, 0, 149.72)
     r = rng('flags')
     room.add('watch-jar', lathe([(0, 0), (0.150, 0), (0.160, 0.012), (0.165, 0.030), (0.215, 0.180), (0.245, 0.330), (0.238, 0.450), (0.190, 0.560), (0.150, 0.610), (0.146, 0.640), (0.168, 0.662), (0.170, 0.676), (0.160, 0.684), (0.138, 0.660), (0.132, 0.60), (0, 0.52)], 40), U, tone=0.4)
     for y, q in ((0.30, 0.243), (0.36, 0.2455)):
@@ -516,7 +556,7 @@ def corner():
         roll = [[(q * math.cos(t + 1.3 * y), y, q * math.sin(t + 1.3 * y)) for t, q in ((TAU * i / 15, 0.0175 + 0.0075 * i / 15 + 0.0012 * math.sin(2 * TAU * i / 15 + 14 * y + k) - 0.002 * (j in (2, 4))) for i in range(16))] for j, y in enumerate((0.36, 0.62, n - 0.43, n - 0.32, n - 0.20, n - 0.066))]      # wound round its pole, the loose edge along it, and down into the jar
         room.add(dye, loft(roll), F, tone=0.35 + 0.4 * r.random())
         room.add('rope', [geo(ring(0.0243, 0.0032, 10, 3)).xf(shift(0, y, 0)) for y in (n - 0.43, n - 0.20)], F)
-    A = kit.far_wall(150.05, 2.12)
+    A = kit.north(4.40, 2.12)
     room.add('iron', [block(-0.022, 0.022, -0.13, 0.13, 0, 0.012, bevel=0.003), tube(S.curve([(0, -0.09, 0.012), (0, -0.05, 0.14), (0, 0.045, 0.27)], 5), 0.0075, 7), tube([(0, 0.055, 0.010), (0, 0.055, 0.40), (0, 0.070, 0.42)], 0.0085, 8), tube(S.curve([(0, 0.055, 0.27), (0, 0.035, 0.335), (0, -0.008, 0.325), (0, -0.002, 0.295)], 4), 0.0055, 6)], A)
     room.add(BRASS, [upright(lathe([(0.0080, 0), (0.0065, 0.005), (0, 0.007)], 10)).xf(shift(0, y, 0.012)) for y in (-0.105, 0.105)], A)
     H = A @ shift(0, 0.040, 0.375)
@@ -553,5 +593,7 @@ slates()
 keys()
 log()
 corner()
+portrait()
+painting()
 kit.lamps(SKY, 3.6 if DAY else 15)
 room.write(FOLDER)

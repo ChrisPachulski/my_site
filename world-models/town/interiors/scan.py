@@ -59,6 +59,10 @@ SCANS = {
     'julius-caesar': dict(file='smk/KAS297-julius-caesar.stl', high=0.52, front=-90.0, triangles=9700, face=(0.70, 0.40, 0.36), locks=0.95, wide=1024, tall=1024,
                           page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Julius_Caesar,_,_KAS297,_Statens_Museum_for_Kunst,_3D_model.stl',
                           url='https://upload.wikimedia.org/wikipedia/commons/1/11/Ubekendt%2C_Julius_Caesar%2C_%2C_KAS297%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # A herm, squared to the wall it stands at: its front is its block's, and the head on it is turned a little to its own right. Life size, 0.19 m from its beard to the helmet's rim.
+    'miltiades': dict(file='smk/KAS519-miltiades.stl', high=0.560, front=-90.0, triangles=7300, face=(0.54, 0.20, 0.19), locks=0.80, wide=1024, tall=1024,
+                      page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hjelmklædt_kriger,_Miltiades,_,_KAS519,_Statens_Museum_for_Kunst,_3D_model.stl',
+                      url='https://upload.wikimedia.org/wikipedia/commons/0/02/Ubekendt%2C_Hjelmkl%C3%A6dt_kriger%2C_Miltiades%2C_%2C_KAS519%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 

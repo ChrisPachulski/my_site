@@ -463,7 +463,9 @@ export const INTERIORS = [
       { id: 'sleeper', at: [5.2, 154.32], half: [0.44, 0.34] },
       { id: 'keys', at: [7.5, 154.55], half: [0.56, 0.1] },
       { id: 'log', at: [3.55, 153.9], half: [0.3, 0.32] },
-      { id: 'brazier', at: [7.95, 149.8], r: 0.34 },
+      { id: 'brazier', at: [4.52, 149.72], r: 0.30 },
+      { id: 'portrait', at: [8.23, 153.98], half: [0.17, 0.19] },
+      { id: 'shelf', at: [7.66, 149.42], half: [0.15, 0.08] },
     ],
     things: [
       { id: 'watch-lamp', at: [5.75, 152.0], half: [0.32, 0.32], y: [0.9, 2.0], reach: 5, off: 1.6, sign: { top: 2.25 }, verb: 'open', work: { day: 'Open a shutter toward the next machine', night: 'Open a shutter toward the next machine' } },
