@@ -3,9 +3,9 @@
 //          in the page's cryo, violet and magenta that drift slowly; a faint aurora-coloured column falls through the oculus.
 //   day:   a pale sky over warm paper light; the sun shaft through the oculus onto the card.
 // buildSky(ctx) returns { group, sun } where sun is the shaft's direction (toward the sun).
-import { THREE, color, seeded } from './rig.js';
+import { FullScreenQuad, THREE, color, seeded } from './rig.js';
 import { ROOM } from './shell.js';
-import { aurora, skyClock } from './aurora.js';
+import { AURORA_READ, auroraPicture, skyClock, skyMap } from './aurora.js';
 
 const NOISE = [
   'float sbHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
@@ -60,7 +60,7 @@ function skyMaterial(p, night) {
       c0: { value: color(p.aurora[0].color, 0.75) },
       c1: { value: color(p.aurora[1].color, 0.75) },
       c2: { value: color(p.aurora[2].color, 0.9) },
-      time: skyClock,
+      ...(night ? { auMap: skyMap.sharp } : {}),
       sun: { value: SUN.clone() },
       sunTint: { value: color('#f4efe4') },
       // Outdoors (village/index.js moves open from 0, the room's sky as its windows show it, to 1).
@@ -70,10 +70,10 @@ function skyMaterial(p, night) {
     },
     vertexShader: (night ? 'uniform float open; ' : '') + 'varying vec3 vDir; void main() { vDir = position' + (night ? ' - cameraPosition * open' : '') + '; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: [
-      'uniform vec3 zenith; uniform vec3 horizon; uniform vec3 c0; uniform vec3 c1; uniform vec3 c2; uniform float time; uniform vec3 sun; uniform vec3 sunTint; uniform float open; uniform vec3 openZenith; uniform vec3 openHorizon;',
+      'uniform vec3 zenith; uniform vec3 horizon; uniform vec3 c0; uniform vec3 c1; uniform vec3 c2; uniform vec3 sun; uniform vec3 sunTint; uniform float open; uniform vec3 openZenith; uniform vec3 openHorizon;',
       'varying vec3 vDir;',
       NOISE,
-      ...(night ? [aurora()] : []),
+      ...(night ? [AURORA_READ] : []),
       'void main() {',
       '  vec3 d = normalize(vDir);',
       '  float up = clamp(d.y, -0.2, 1.0);',
@@ -81,7 +81,7 @@ function skyMaterial(p, night) {
       '  if (open > 0.0) col = mix(col, mix(openHorizon, openZenith, pow(clamp((up + 0.03) / 0.85, 0.0, 1.0), 0.6)), open);',
       ...(night ? [
       '    float within = (1.0 - open) * smoothstep(0.66, 0.80, d.y); vec3 ribbons = col;',
-      '    if (within < 1.0) col += auroraAt(d, time);',
+      '    if (within < 1.0) col += auroraAt(d);',
       '    col += vec3(0.004, 0.014, 0.030) * exp(-max(d.y, 0.0) / 0.12);',
       // From the room the oculus frames a sky of its own, ribbons laid across it in a plane, a few of them wherever one stands: over
       // one's head a curtain is no more than its hem.
@@ -160,8 +160,8 @@ function stars(count, radius, seed) {
   geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geometry.setAttribute('size', new THREE.BufferAttribute(size, 1));
   const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
-    uniforms: { time: skyClock },
-    vertexShader: 'attribute vec3 color; attribute float size; uniform float time; varying vec3 vColor;\n' + aurora({ steps: 10 }) + '\nvoid main() { vec3 lit = auroraAt(normalize(position), time); vColor = color * (1.0 - 0.94 * smoothstep(0.03, 0.26, max(lit.g, lit.b))) * smoothstep(-0.02, 0.22, normalize(position).y); gl_PointSize = size; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
+    uniforms: { auMap: skyMap.soft },
+    vertexShader: 'attribute vec3 color; attribute float size; varying vec3 vColor;' + AURORA_READ + '\nvoid main() { vec3 lit = auroraAt(normalize(position)); vColor = color * (1.0 - 0.94 * smoothstep(0.03, 0.26, max(lit.g, lit.b))) * smoothstep(-0.02, 0.22, normalize(position).y); gl_PointSize = size; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
     fragmentShader: 'varying vec3 vColor; void main() { vec2 p = gl_PointCoord - 0.5; float r = length(p) * 2.0; float a = exp(-r * r * 4.5) + 0.35 * exp(-r * r * 40.0); if (a < 0.01) discard; gl_FragColor = vec4(vColor * a, a); \n#include <colorspace_fragment>\n}',
     transparent: true,
     depthWrite: false,
@@ -213,6 +213,37 @@ function shaft(dir, css, strength, dust) {
   return mesh;
 }
 
+// The two pictures of the aurora (aurora.js), kept by the renderer that asks for them. The sharp one is as fine as a wide screen shows the sky, and too large
+// to draw at once: a strip of it is drawn every other frame, so it is new all over every half second, in which no ray moves by a pixel.
+const PICTURE = { sharp: [2048, 512], soft: [256, 64], strips: 16 };
+let pictures = null;
+function paintSky(renderer) {
+  pictures ??= Object.fromEntries([['sharp', {}], ['soft', { steps: 9, fine: false }]].map(([key, o]) => {
+    const target = new THREE.WebGLRenderTarget(...PICTURE[key], { type: THREE.HalfFloatType, wrapS: 1000, depthBuffer: false, generateMipmaps: false });      // three's RepeatWrapping: round the compass
+    const quad = new FullScreenQuad(new THREE.ShaderMaterial({
+      uniforms: { time: skyClock }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: auroraPicture(o),
+      depthTest: false, depthWrite: false, blending: 0, toneMapped: false,                // three's NoBlending
+    }));
+    skyMap[key].value = target.texture;
+    target.texture.addEventListener('dispose', () => target.dispose());      // a register put away takes its textures with it (engine.js disposeMaterial): the whole of it is made again
+    return [key, { target, quad }];
+  }));
+  const { sharp, soft } = pictures;
+  const whole = !renderer.properties.get(sharp.target).__webglFramebuffer;      // the first time, and again on a graphics context that was lost and came back
+  const was = [renderer.getRenderTarget(), renderer.getActiveCubeFace(), renderer.getActiveMipmapLevel()];
+  const [wide, high] = PICTURE.sharp;
+  const strip = wide / PICTURE.strips;
+  sharp.at = whole ? 0 : (sharp.at + 0.5) % PICTURE.strips;                // every other frame
+  if (sharp.at % 1) return;
+  sharp.target.scissorTest = !whole;
+  sharp.target.scissor.set(sharp.at * strip, 0, strip, high);
+  for (const p of sharp.at % 4 ? [sharp] : [sharp, soft]) {
+    renderer.setRenderTarget(p.target);
+    p.quad.render(renderer);
+  }
+  renderer.setRenderTarget(...was);
+}
+
 export function buildSky(ctx) {
   const p = ctx.palette;
   const night = ctx.mode === 'night';
@@ -227,10 +258,18 @@ export function buildSky(ctx) {
     // The sky's clock goes by the frames that are drawn: it stands while none is (engine.js SLEEP_S), and for whoever has asked for less motion.
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     let last = 0;
-    dome.onBeforeRender = () => {
+    const paint = (renderer) => {
       const now = performance.now();
+      if (now - last < 2 && pictures) return;                          // the same frame, seen again (the floor's mirror, a shadow)
       if (!calm.matches) skyClock.value = (skyClock.value + Math.min(0.1, (now - last) / 1000)) % 7200;
       last = now;
+      paintSky(renderer);
+    };
+    // Before the frame is begun: a picture drawn in the middle of it had the whole screen put away and fetched again.
+    dome.onBeforeRender = (renderer, scene) => {
+      dome.onBeforeRender = () => {};
+      scene.onBeforeRender = paint;
+      paint(renderer);
     };
   }
   const dir = night ? new THREE.Vector3(0, 1, 0.08).normalize() : SUN.clone();
