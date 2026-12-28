@@ -11,7 +11,7 @@ import { flames, shaft, sparks } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND, PAINTS } from './paints.js';
 import { pictures } from './pictures.js';
-import { letIn, photographed } from './sets.js';
+import { letIn, MADE, photographed, STONES } from './sets.js';
 
 const MID = 141.85;
 const DESK = [7.5, 142.95];
@@ -129,7 +129,20 @@ function painted(day) {
   const own = pictures(day);
   return { head: own.head, kinds: own.kinds + KINDS, inks: { ...own.inks, ...inks }, words: { ...own.words, MID_: MID.toFixed(3), LAMPS_: day ? '1.00' : '0.95', NIGHTLY: String(!day) } };
 }
-const photos = (day) => photographed({ day, painting: 'town-gate', scans: [BUST] });
+const photos = (day) => photographed({
+  wood: [
+    { paints: ['gatehouse-walnut', 'walnut', 'walnutdark'], ...MADE.waxed },
+    { paints: ['oak', 'oakdark'], ...MADE.hewn },
+    { paints: ['lacquer'], ...MADE.polished },
+    { paints: ['deal'], ...MADE.scrubbed },
+  ],
+  stone: [
+    { paints: ['stone'], tint: [1.20, 1.17, 1.14], near: [[8.94, 139.91]] },
+    { paints: ['verde'], ...STONES.verde },
+    { paints: ['porphyry'], ...STONES.porphyry },
+  ],
+  day, painting: 'town-gate', scans: [BUST],
+});
 
 // As smithy.js has them. The three: the brazier; the sun down the shaft, or after hours the lamps; the door and the sky.
 export const LOOK = {
@@ -166,6 +179,7 @@ const SLIDE = 0.176;                                                  // from wh
 const LIFT = 0.93;                                                    // how far up the grille goes
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE, rig } = ctx;
   const day = mode === 'day';
   const G = set.ground;

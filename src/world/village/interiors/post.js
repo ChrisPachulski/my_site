@@ -12,7 +12,7 @@ import { shaft, sparks } from './air.js';
 import { many, paper, wicks } from './many.js';
 import { KIND } from './paints.js';
 import { pictures } from './pictures.js';
-import { letIn, outline, photographed } from './sets.js';
+import { letIn, MADE, outline, photographed, STONES } from './sets.js';
 
 const C = [-9.6, 143];
 const FOOT_ = 3.30;                                                   // the nests' rows, as post.py rows() lays them: the first one's height, the step to the next, and how much less each step is
@@ -22,7 +22,7 @@ const BUST = {
   scan: 'phocion', x: -11.87, top: 1.24, z: 145.23, high: 0.58 * 1.08, reach: 0.16 * 1.08, gaze: (128 * Math.PI) / 180, where: 'p.y > 1.2406 && distance(p.xz, vec2(-11.87, 145.23)) < 0.40',      // not his pillar, nor a moon of the orrery
   loose: 'max(max(smoothstep(0.046, 0.062, abs(o3.x)), smoothstep(0.02, 0.0, o3.z)), smoothstep(0.330, 0.300, up_)) * smoothstep(0.610, 0.560, up_ + 0.10 * clamp(-o3.z / 0.15, 0.0, 1.0))',      // his hair and beard, and not his helmet, which is smooth
   bare: 'smoothstep(0.222, 0.242, up_)', torn: [0.2, 0.4], cut: [0.75, 1], most: [1.9, 1.15], tone: [0.35, 1], deep: [0, 0], dark: 0.36, brown: 0, tint: [[0.72, 0.74, 0.76], [0.92, 1.12, 1.14]],
-  own: 'L3 *= 1.0 - 0.55 * pit_; col *= mix(1.0, 0.27, smoothstep(0.44, -0.10, deep_) * max(loose_, 0.55 * smoothstep(0.58, 0.54, up_)) * bare_ * uPhotos); col *= mix(1.0, 0.45, smoothstep(0.006, 0.020, near_) * loose_ * bare_ * uPhotos); col *= 1.0 - (1.0 - bare_) * (0.06 + 0.26 * smoothstep(0.36, 0.78, fbm(q.xy * 6.0 + q.zy * 5.0 + 3.0))) * uPhotos;',      // dark is what lies deeper than what is round it, over what is baked there, and far behind a lock, and his turned foot is weathered
+  own: 'L3 *= 1.0 - 0.55 * pit_; col *= mix(1.0, 0.27, smoothstep(0.44, -0.10, deep_) * max(loose_, 0.55 * smoothstep(0.58, 0.54, up_)) * bare_ * uPhotos); col *= mix(1.0, 0.45, smoothstep(0.006, 0.020, near_) * loose_ * bare_ * uPhotos); col *= 1.0 - (1.0 - bare_) * (0.06 + 0.26 * smoothstep(0.36, 0.78, fbm(q.xy * 6.0 + q.zy * 5.0 + 3.0))) * uPhotos; L3.xy *= mix(vec2(1.0), vec2(NIGHTLY ? 0.74 : 0.80, NIGHTLY ? 0.40 : 0.92), smoothstep(0.560, 0.610, up_ + 0.10 * clamp(-o3.z / 0.15, 0.0, 1.0)) * uPhotos);',      // dark is what lies deeper than what is round it, over what is baked there, and far behind a lock, and his turned foot is weathered
 };
 const BIRD = { u: 1.29, y: 1.655, w: 0.755, h: 0.840 };                // its middle along the wall from the room's, its foot, its size: two and a half times what the museum gives
 const EDGE = [[0.011, 0.928], [0.111, 0.964], [0.186, 0.978], [0.435, 0.997], [0.617, 0.986], [0.717, 0.971], [0.923, 0.971], [0.992, 0.94], [0.996, 0.871], [0.985, 0.75], [0.966, 0.714], [0.977, 0.639], [0.962, 0.561], [0.958, 0.294], [0.935, 0.096], [0.929, 0.026], [0.91, 0.003], [0.818, 0.014], [0.693, 0.014], [0.54, 0.033], [0.444, 0.031], [0.368, 0.043], [0.253, 0.05], [0.119, 0.074], [0.061, 0.103], [0.008, 0.122], [0.005, 0.552], [0.013, 0.673]].map(([x, y]) => [x * BIRD.w, y * BIRD.h]);      // where the plaster broke off, as shares of the picture
@@ -117,14 +117,20 @@ const KINDS = `
     vec2 st = floor(q / 0.034); float tw = hash(st + 5.0); vec2 sc = fract(q / 0.034) - 0.5 - 0.6 * (vec2(hash(st + 1.0), hash(st + 2.0)) - 0.5); mk = max(mk, 0.75 * step(0.80, tw) * smoothstep(0.06 + e * 20.0, 0.02, length(sc)) * step(0.0, min(rim_.x, rim_.y)));
     float worn = smoothstep(0.60, 0.78, fbm(s * 5.0 + 17.0)); mk *= 1.0 - 0.55 * worn; col = mix(col, gold, mk); metal = 0.55 * mk; rough = mix(0.42, 0.30, mk); coat = 0.38; h = 0.0006 * mk;
 `;
-// His pillar's foot and cap: a grey marble, veined right through, so that no edge of it is drawn out.
-const LAID = `
-  if (kind == ${KIND.carved} && vPaint.a > 0.45 && !bust_ && distance(p.xz, vec2(${f4(BUST.x)}, ${f4(BUST.z)})) < 0.40) {
-    vec3 q = p * 4.3; vec2 q2 = vec2(q.x + 0.6 * q.z, q.y - 0.5 * q.z + 0.3 * q.x); vec2 bend_ = 1.4 * vec2(fbm(q2 * 1.1 + 2.0), fbm(q2 * 1.1 + 8.0)); float v1 = smoothstep(0.040 + px, 0.004, abs(fbm(q2 * 1.3 + bend_) - 0.48)) * smoothstep(0.30, 0.60, noise(q2 * 1.7 + 3.0)); float v2 = smoothstep(0.022 + px, 0.004, abs(fbm(q2 * 3.1 - bend_ + 11.0) - 0.50));
-    vec3 own_ = mix(STONE_ * 0.92, STONE_ * vec3(1.10, 1.12, 1.16), smoothstep(0.30, 0.70, fbm(q2 * 0.9 + 5.0))); own_ = mix(own_, STONE_ * vec3(0.44, 0.45, 0.50), 0.60 * v1 + 0.22 * v2); col = mix(own_, own_ * 1.12, edge * 0.6) * (0.90 + 0.16 * grime); rough = 0.44; coat = 0.18; h = 0.0;
-  }
-`;
-const photos = (day) => photographed({ day, painting: 'bird-and-ivy', scans: [BUST], head: outline(EDGE, [0.09, 0.12, 0.66, 0.76]), laid: LAID });
+const photos = (day) => photographed({
+  wood: [
+    { paints: ['walnut', 'walnutdark', 'gatehouse-walnut', 'oak'], ...MADE.waxed },
+    { paints: ['oakdark'], ...MADE.hewn },
+    { paints: ['tenementmahogany'], ...MADE.polished, ring: 0.22, figure: 1.0 },
+    { paints: ['deal'], ...MADE.scrubbed },
+  ],
+  stone: [
+    { paints: ['statuary'], tint: [[1.10, 1.14, 1.18], [1.15, 1.15, 1.06]], vein: [0.44, 0.45, 0.50] },
+    { paints: ['verde'], ...STONES.verde },
+    { paints: ['porphyry'], ...STONES.porphyry },
+  ],
+  day, painting: 'bird-and-ivy', scans: [BUST], head: outline(EDGE, [0.09, 0.12, 0.66, 0.76]),
+});
 const INK = {
   day: { POST: ['#8a2c1e', '#2f2320', '#d2a65c', '#5f7040', '#35607e'], STONE_: '#d6cbb5', WHITE_: '#efeade', DUSK_: '#7d8694', VIOLET_: '#8a60ff', FIELD_: '#8a2c1e', DARK_: '#1d3f45', MORTAR_: '#a8977c' },
   night: { POST: ['#5a2350', '#1b1a2b', '#c0914f', '#2f6258', '#2b4a86'], STONE_: '#968da6', WHITE_: '#b9b3cc', DUSK_: '#5f6480', VIOLET_: '#7230ff', FIELD_: '#5a2350', DARK_: '#17182c', MORTAR_: '#7d7488' },
@@ -168,6 +174,7 @@ const SLANT = { italic: true };
 const STRONG = { weight: 600 };
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE, rig } = ctx;
   const day = mode === 'day';
   const G = set.ground;

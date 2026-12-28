@@ -21,7 +21,7 @@ What an inside costs a visitor who never goes near its door is nothing: its code
 | `.../interiors/inside.js`, `look.js`, `air.js` | Fetched with the room: the reader, the one material, and flames, sparks, steam and light in dust |
 | `.../interiors/<id>.js` | The room's light (`LOOK`) and what its things do (`make`). `smithy.js`, `shrine.js`, `counting-house.js`, `library.js`, `gatehouse.js` |
 | `.../interiors/pictures.js` | What a room may have painted, laid or glazed: a mosaic floor, a fresco, cards, glazed ware, lit glass. Shader code that is only in the rooms whose `LOOK` asks for it (`pictures`) |
-| `.../interiors/sets.js` | Photographs laid over a room's own paints, for a room whose `LOOK` has `photos`: sets of real wood and marble, a scanned head's surface (`scans`), an old painting let into a wall (`letIn()`). `../SOURCES.md` says where each is from and that it is free |
+| `.../interiors/sets.js` | Photographs laid over a room's own paints, for a room whose `LOOK` has `photos`, and what the furniture of every room is made of: boards sawn from a trunk with a real wood's pores over them (`wood`), blocks veined right through (`stone`). Then a scanned head's surface (`scans`) and an old painting let into a wall (`letIn()`). `../SOURCES.md` says where each is from and that it is free |
 | `scan.py` | A museum's scan cut to a few thousand triangles, most of them on its face, and its surface laid out as a picture. `cast()` gives it to a room |
 | `.../interiors/many.js` | For what a room draws and does not fetch: one shape many times over (the shrine's 167 leaves, the engine's 720 beads), the flames of small lamps (`wicks()`, from the room's spot `flames`), and writing laid on a flat piece |
 
@@ -163,9 +163,20 @@ for from further than `near`. A thing's post is known by its title. A room in a 
 - **A room's own lines of code** (`FLOORED_`, `BANDED_`, `WALLED_` in `towers.js shell()`) are put in before the inks are looked for, so they may use any ink of the room.
 - **A line seen only from outside** is the town's, not the room's: the town is not drawn once a visitor has the door behind them. In the watch it was the end of the gate house's back wing, 8 cm through the far wall (`polish/south/towers.py cut_at()`).
 
+## What the furniture is made of
+
+Tables, chairs, shelves, chests, frames, counters and pillars are one shared thing in `sets.js`, and a room only says which of its paints is which: `photographed({ wood: [{ paints: ['walnut'], ...MADE.polished }], stone: [{ paints: ['marble'] }, { paints: ['verde'], ...STONES.verde }] })`, and `set.photos.grained(parts)` as the first line of its `make()`. No bake: it works on the room's file as it is.
+
+- **`MADE` is how a wood was finished**: `polished` for a rich desk, `waxed` for what is in use, `scrubbed` for a work table, `hewn` for beams and a workshop. `STONES` has the town's marbles. Whatever a room wants otherwise it writes after them; `TIMBER` and `BLOCK` have every setting with what it is for. The colour stays the paint's own.
+- **`grained()` finds the boards.** What hangs together in the mesh is one board (two triangles with a side in common; four have it where two boards touch). Its grain runs the way its script gave it (`grain`), or, of a paint that carries none, the long way. Each gets its own number, its middle and its way, written over the place on the piece that nothing else reads any more. A piece that was bent (a hoop, a round table's rim) keeps the place it came with.
+- **The wood is a solid.** Its rings go through it, so a side shows arches, an end shows rounds, and at an edge the two meet. The photograph (`sets/wood`, 50 kB) lies over that along the grain, for pores and fibres, and fades where it is too fine for the screen.
+- **Marble's veins lie under the polish** (`deep`), so they shift a little against the surface as one walks by. It draws with no picture at all: a room pays nothing for it.
+- **A paint that is a wall's too** (the gate house's stone) takes `near: [[x, z]]`: only what stands there is a block.
+- Painted wood, bronze, cloth and pottery are not in this, nor are floors.
+
 ## A portrait or a painting in a room
 
-The domus has both, and it took photographs over its woods and marble too. What a room needs, in order:
+Every room has both. What it needs, in order:
 
 **The portrait.**
 
@@ -195,10 +206,10 @@ The domus has both, and it took photographs over its woods and marble too. What 
 3. A painting needs light that does not glare: the domus turns down what comes in by the window beside it (`L3.z`), and by night has two small lamps hung before it.
 4. **The drawn wall beside it has to age.** Real paint next to a clean shader makes the shader look cut out of paper. `AGED` in `domus.js` is what cured it: edges of uneven softness (`px` raised by a slow noise while the wall is painted), a hand's tremble in the places, a wash of shade and a few twigs under each crown so that no leaf floats, a dark mass behind the hedge with only some of its leaves picked out, leaves that end inside their own cell and are never cut off straight, paint that runs out along a stroke, no glints and no ruled midribs; then, over all of it, the wall's tone through the thin places, rubbed off the high spots, a few flakes a hand wide, and long cracks that wander and stop (`craze()`) that go through picture, border and foot alike. Keep it off small dark grounds: pale flecks on navy are camouflage.
 
-**Photographs over the paints.** Ask first whether they show. In the domus each set was put beside the same stand without it, unlabelled, before somebody who had not seen the room. Wood won all eight pairs and marble both: the drawn grain ripples like moire, the real one does not. Plaster under limewash and on brick could not be told from none, plaster on the painted walls lost to the drawn grain, and a terrazzo made a crisp floor ragged. Only the first two are here.
+**Photographs over the paints.** Ask first whether they show. In the domus each set was put beside the same stand without it, unlabelled, before somebody who had not seen the room. Wood won all eight pairs and marble both: the drawn grain ripples like moire, the real one does not. Plaster under limewash and on brick could not be told from none, plaster on the painted walls lost to the drawn grain, and a terrazzo made a crisp floor ragged. Only the first two are here, and of the marble only its colour, faintly, on a portrait.
 
-- **A set goes on by its paint** (`sets.js photographed({ lay })`): which paints wear it, how wide one picture lies, how strongly its colour, its lean and its roughness show. The set's mean is taken out, so a paint keeps its colour. `mixed` for a wide wall, `rows` and `cells` for boards and panels, each cut from elsewhere in the picture.
-- **Two grains across each other are neither.** `sets.js` takes the drawn grain of a wood, a board or a stone off again where a photograph lies on it (`INSTEAD`); joints, wear and tone stay. `photo` in a room's own code lowers a set where it should not lie.
+- **A set goes on a floor or a wall by its paint** (`sets.js photographed({ lay })`; furniture has a way of its own, below): which paints wear it, how wide one picture lies, how strongly its colour, its lean and its roughness show. The set's mean is taken out, so a paint keeps its colour. `mixed` for a wide wall, `rows` and `cells` for boards and panels, each cut from elsewhere in the picture.
+- **Two grains across each other are neither.** `sets.js` takes the drawn grain of a floor's boards off again where a photograph lies on it (`INSTEAD`); joints, wear and tone stay. `photo` in a room's own code lowers a set where it should not lie.
 - **A wood needs no relief of its own** (`pores` in `SETS`): what is dark in it is a pore, so its slope is read off its colour. 50 kB in place of 170.
 - **A real grain shows which way a timber lies**, which a drawn one hid: a rail along a side wall wants `grain='z'`, a board that goes round a corner `grain='level'`, a frame laid as one piece a `lay` of its own (`domus.py framed()`), or its uprights look like stacked chips.
 - **After hours a relief shows three times as much**, since every light rakes.
