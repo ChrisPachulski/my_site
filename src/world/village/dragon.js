@@ -546,6 +546,7 @@ const COATS = [
   { dgRed: '#54308a', dgDeep: '#201440', dgFlank: '#8452a8', dgGold: '#b89c8c', dgSkinC: '#43206a', dgThrough: '#a848bc', dgEye: '#8ff0d8' },
   { dgRed: '#94591f', dgDeep: '#381b10', dgFlank: '#b98238', dgGold: '#cdb67e', dgSkinC: '#743a1a', dgThrough: '#e8883a', dgEye: '#ffd36a' },
 ];
+const LEAN = 0.24;                                                    // how far they lie over toward the town
 const FINGER = 'stone-scale-teal';                                    // what roost.py calls a wing's fingers, to tell them from the crest
 const SHEETS = [[48, 4], [48, 4], [48, 4]];                            // triangles in each piece of a drake's wing, and how many cells across (roost.py)
 
@@ -558,7 +559,9 @@ export function makeDrakes({ THREE, rig }, source) {
   if (!parts.some((o) => named(o) === 'stone-scale-red')) return null;
   const [x0, y0, , yaw0] = DRAKE.at;
   const turn = new Q().setFromAxisAngle(new V3(0, 1, 0), (yaw0 * Math.PI) / 180);
+  const lean = new Q().setFromAxisAngle(new V3(1, 0, 0), LEAN);         // over the edge a little, or from the ground there was a rim, a tail and no head
   const frame = (z, size, flip = 1) => new M4().compose(new V3(x0, y0, z), turn, new V3(size * flip, size, size));
+  const laid = (z, size, flip) => new M4().compose(new V3(x0 - 0.10, y0 - 0.02, z), turn.clone().multiply(lean), new V3(size * flip, size, size));
   const back = frame(DRAKE.at[2], DRAKE.at[4]).invert();
   const at = (p) => new V3(p[0], p[1], p[2]);
   const spine = lineOf(V3, DRAKE.spine, DRAKE.chest, [0, 1, 0]);
@@ -690,7 +693,7 @@ export function makeDrakes({ THREE, rig }, source) {
   const group = new THREE.Group();
   group.name = 'village-drakes';
   const all = DRAKE.roosts.map(([z, size, flip], i) => {
-    const stands = frame(z, size, flip);
+    const stands = laid(z, size, flip);
     const bones = HINGE.map(() => stands.clone());
     const uniforms = {
       dgBones: { value: bones }, dgBreath: { value: 0 }, dgGrain: { value: 7 }, dgLid: { value: 0 },
@@ -732,10 +735,10 @@ export function makeDrakes({ THREE, rig }, source) {
       const eye = ramp(3.0, 3.5, wake) * (1 - ramp(8.4, 9.2, wake)) * (1 - 0.95 * ramp(5.6, 5.7, wake) * (1 - ramp(5.8, 5.95, wake)));      // open, one blink, shut
       d.uniforms.dgLid.value = eye * 1.1;
       const up = ramp(3.4, 5.0, wake) * (1 - ramp(7.6, 9.6, wake));
-      q.setFromAxisAngle(Y, 0.22 * up + 0.012 * breath).multiply(q2.setFromAxisAngle(Z, -0.16 * up - 0.020 * breath));
+      q.setFromAxisAngle(Y, 0.30 * up + 0.012 * breath).multiply(q2.setFromAxisAngle(Z, -0.34 * up - 0.020 * breath));
       bend(d, 1);
       const stir = 0.05 + 0.16 * ramp(0.62, 0.70, (s % 13) / 13) * (1 - ramp(0.80, 0.98, (s % 13) / 13));
-      q.setFromAxisAngle(Z, stir * Math.sin(s * 1.7)).multiply(q2.setFromAxisAngle(X, 0.5 * stir * Math.sin(s * 1.1 + 1)));
+      q.setFromAxisAngle(Z, stir * Math.sin(s * 1.7)).multiply(q2.setFromAxisAngle(X, -LEAN - 0.06 + 0.5 * stir * Math.sin(s * 1.1 + 1)));      // it hangs straight, whichever way the rest leans
       bend(d, 2);
       const lift = ramp(11.0, 12.6, wake) * (1 - ramp(14.2, 16.2, wake));
       q.setFromAxisAngle(Z, -0.018 * breath - 0.55 * lift - 0.05 * lift * Math.sin(s * 9)).multiply(q2.setFromAxisAngle(X, 0.42 * lift));

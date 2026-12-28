@@ -485,7 +485,7 @@ function hens(ctx, source, day, light) {
       if (b.does === 'sleep') {                                         // sunk, a slow breath; now and then the first of them lifts her head and looks who is there
         const wake = b.i === 1 ? ramp(0.55, 0.60, (t % 23) / 23) * (1 - ramp(0.80, 0.86, (t % 23) / 23)) : 0;
         const breath = Math.sin(t * 1.3 + b.i * 2);
-        b.sit = 1 - 0.55 * wake;
+        b.sit = (b.i === 1 ? 0.30 : 1) * (1 - 0.55 * wake);               // the one on the ramp sleeps on her feet
         b.nod = 0.30 * (1 - wake) + 0.02 * breath;
         b.turn = (b.i === 2 ? 0.7 : -0.35) * (1 - wake) + wake * 0.7 * Math.sign(Math.sin(t * 2.2));
         b.turnNow = soft(b.turnNow ?? b.turn, b.turn, dt, 0.06);
