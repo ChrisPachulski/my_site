@@ -79,7 +79,8 @@ export const INTERIORS = [
       { id: 'stock', at: [34.9, 38.85], half: [1.5, 0.45] },
       { id: 'logs', at: [27.6, 48.75], half: [0.5, 0.85] },
       { id: 'wheel', at: [36.1, 46.42], half: [0.3, 0.5] },
-      { id: 'pail', at: [33.62, 46.95], r: 0.17 },
+      { id: 'pail', at: [34.08, 46.93], r: 0.17 },
+      { id: 'herakles', at: [32.95, 47.95], half: [0.2, 0.2] },
       { id: 'stool', at: [31.55, 39.75], r: 0.2 },
     ],
     things: [

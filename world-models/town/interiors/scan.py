@@ -75,6 +75,10 @@ SCANS = {
     'roman-lady': dict(file='smk/KAS720-roman-lady.stl', high=0.56, front=-68.0, triangles=9600, face=(0.75, 0.40, 0.36), locks=0.90, wide=1024, tall=1024,
                        page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_romersk_dame_Frisure_med_midterskilning_og_let_b%C3%B8lgende_h%C3%A5r_samlet_i_nakken,_,_KAS720,_Statens_Museum_for_Kunst,_3D_model.stl',
                        url='https://upload.wikimedia.org/wikipedia/commons/8/88/Ubekendt%2C_Portr%C3%A6t_af_romersk_dame_Frisure_med_midterskilning_og_let_b%C3%B8lgende_h%C3%A5r_samlet_i_nakken%2C_%2C_KAS720%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # The strong man at rest, for the smithy: over life, 0.40 m from the crown to the end of his beard. His face gives the front and not his shoulders, which are turned from it; he looks down.
+    'herakles-farnese': dict(file='smk/KAS701-herakles-farnese.stl', high=0.720, front=-50.0, triangles=7950, faces=((0.66, -0.09, 0.50, 0.37), (0.98, -0.09, 0.17, 0.16)), locks=0.92, bow=28.0, wide=1280, tall=1280,
+                             page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Herakles_fra_statue_af_Herakles_Farnese_typen,_,_KAS701,_Statens_Museum_for_Kunst,_3D_model.stl',
+                             url='https://upload.wikimedia.org/wikipedia/commons/6/62/Ubekendt%2C_Herakles_fra_statue_af_Herakles_Farnese_typen%2C_%2C_KAS701%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
 
 

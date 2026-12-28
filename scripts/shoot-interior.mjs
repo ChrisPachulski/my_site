@@ -577,6 +577,20 @@ Object.assign(STANDS.bakery, {
   'painting-door': from([28.9, 76.2], [34.9, 72.9], 1.6),
   both: from([30.4, 75.6], [34.0, 76.6], 1.6),
 });
+// The smithy's portrait by the casting place and its old painting past the hearth.
+Object.assign(STANDS.smithy, {
+  portrait: from([32.35, 47.10], [32.95, 47.95], 1.62),
+  'portrait-front': from([32.72, 46.85], [32.95, 47.95], 1.58),
+  'portrait-side': from([32.10, 47.75], [32.95, 47.95], 1.60),
+  'portrait-face': from([32.55, 47.42], [32.95, 47.95], 1.70),
+  'portrait-name': from([32.95, 47.05], [32.95, 47.95], 1.05),
+  'portrait-door': from([28.6, 44.4], [32.95, 47.95], 1.55),
+  painting: from([34.75, 46.45], [36.4, 46.72], 1.95),
+  'painting-near': from([35.40, 46.50], [36.4, 46.72], 1.90),
+  'painting-door': from([28.6, 44.4], [36.4, 46.5], 1.6),
+  both: from([31.6, 45.0], [35.2, 48.2], 1.6),
+  drake: from([33.3, 43.0], [35.3, 41.2], 1.25),
+});
 mkdirSync(out, { recursive: true });
 const own = flag('at')?.split(',').map(Number);
 const shots = own ? { [flag('name', 'at')]: from([own[0], own[1]], [own[2], own[3]], own[4]) } : STANDS[id];

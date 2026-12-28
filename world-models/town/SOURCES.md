@@ -251,6 +251,32 @@ SHA-256 of the raw files, as they were downloaded:
 | f39e4fb8-ac2b-4b69-887c-0cc16e167e21, 3000 px wide, default.jpg | 714c4b3110e7358e64c77f133bfd1159f4869281a2b9d0733b110059deae142e |
 | KAS720, 3D model.stl | 97c6eebfcfbf3d2fb195d05300584d30c36719efc1048bc84267689131af88e9 |
 
+## The smithy
+
+Both read on 28 Dec 2026.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/village/sets/herakles-farnese/relief.webp`, `world-models/town/interiors/scans/herakles-farnese.npz` | "Herakles fra statue af Herakles Farnese typen" (Herakles, from a statue of the Farnese type): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS701. On an iron-bound post of oak by the casting place | https://commons.wikimedia.org/w/index.php?curid=146324393 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin and other countries and areas where the copyright term is the author's life plus 100 years or fewer" | `interiors/scan.py`: turned, scaled to 0.72 m foot and all, 489,554 triangles cut to 7,938, thickest on the face, the crown and where hair and beard are cut deep, and the scan's own surface laid out round its axis as a picture, taken with his bowed head held upright (28 degrees). The turned foot and the block on it are drawn anew (`smithy.py portrait()`). The room's shader darkens what lies between the locks. The file's address and SHA-256 are in `scans/herakles-farnese.json` |
+| `.../sets/peristyle-vessel/color.webp` | "Wall painting fragment from the peristyle of the Villa of P. Fannius Synistor at Boscoreale", about 50 to 40 BC, fresco, 147.3 by 116.8 cm; Metropolitan Museum of Art 03.14.3 (Rogers Fund, 1903), photograph DP165165: a great covered vessel with two handles on a block of red stone. In the east wall past the hearth, 1.07 by 1.18 m | https://www.metmuseum.org/art/collection/search/247007, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247007 | `"isPublicDomain": true`; what the service says of that field stands under the domus | 2740 by 3010 of the photograph's 3465 by 3797 pixels: the mount, the restorers' plain margins and the band with a meander along the top are cut off; made 1152 px wide, WebP. The room's shader gives it more contrast, a chipped edge in mortar and a painted border, and takes part of the fire's orange out of the light on it |
+
+What does not match up, or was chosen here:
+
+- The scan's page calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan of a head; its CC0 line is of the file itself.
+- He is a scan of a plaster cast, not of a marble, and the room shows him as marble. The page does not say which marble the cast was taken from. The slip on his post says "Herakles, of the Farnese type", which is the page's title and no more.
+- The file has no unit and its page no size: 0.72 m, which makes him larger than life, is this room's choice.
+- The museum gives the painting as 1.26 times as high as it is wide; its photograph, mount cut off, has it 1.22 times. It is shown as the photograph has it, at the size the museum's width gives.
+- The band along its top was left off because its meander has crooked crosses in it, which a visitor today would read as something else. So this is a piece of the fragment and not all of it.
+- The record's one word for what is on it is the tag "Vases". That the vessel is of metal is what we see in it, and the wall says only "A painted vase, from a villa at Boscoreale".
+- The museum's own website was not opened: it answers a script with a bot check.
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| KAS701, 3D model.stl | 582bf914ba61ef18e99453450fcf62449b903110726d3b9882c8d8052b6576a8 |
+| DP165165.jpg | b63ae2e9abd04b7418e96e8055362c93a49f7dc5aa904277fe1b4dd247f2fe58 |
+
 ## Before taking another set
 
 Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.
