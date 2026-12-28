@@ -168,13 +168,12 @@ const BLOCK = {
 export const STONES = {
   marble: {},
   giallo: { scale: 3.2, cloud: [0.72, 1.16], vein: [0.36, 0.20, 0.26], strong: 0.85, hair: 0.45, pale: [1.25, 1.45, 2.10], rough: [0.26, 0.34], coat: [0.65, 0.45] },
-  verde: { scale: 4.6, cloud: [0.50, 1.25], vein: [4.2, 2.5, 3.0], strong: 0.62, wide: 0.026, hair: 0.55, pale: [1.30, 1.22, 1.25], rough: [0.24, 0.30], coat: [0.75, 0.55], dirt: 0.4 },      // dark, in a net of pale veins
+  verde: { scale: 5.2, cloud: [0.50, 1.25], vein: [3.2, 2.1, 2.4], strong: 0.60, wide: 0.030, hair: 0.60, pale: [1.30, 1.22, 1.25], rough: [0.24, 0.30], coat: [0.75, 0.55], dirt: 0.4 },      // dark, in a net of pale veins
   porphyry: { scale: 5.0, cloud: [0.82, 1.14], vein: [0.62, 0.55, 0.58], strong: 0.30, hair: 0.10, pale: [1.35, 1.55, 1.55], chips: [32, 0.66, 0.76], rough: [0.22, 0.28], coat: [0.75, 0.55], dirt: 0.4 },      // no veins to speak of: pale grains
   pavon: { scale: 3.4, cloud: [0.84, 1.12], vein: [0.50, 0.33, 0.45], strong: 0.72, wide: 0.026, hair: 0.60 },      // white, and a purple run through it
 };
 const SOLID = `
 float solid(vec3 p) { float k = floor(p.z); float g = p.z - k; return mix(noise(p.xy + k * vec2(37.0, 17.0)), noise(p.xy + (k + 1.0) * vec2(37.0, 17.0)), g * g * (3.0 - 2.0 * g)); }
-float solids(vec3 p) { return 0.55 * solid(p) + 0.29 * solid(p.yzx * 2.13 + 7.1) + 0.16 * noise(p.zx * 4.61 + p.y * vec2(3.1, 2.3)); }
 `;
 const STUFF = `
 vec3 wayOf(float k) { vec2 e = vec2(mod(k, 63.0), floor(k / 63.0)) / 31.0 - 1.0; vec3 g = vec3(e, 1.0 - abs(e.x) - abs(e.y)); if (g.z < 0.0) g.xy = (1.0 - abs(g.yx)) * vec2(g.x >= 0.0 ? 1.0 : -1.0, g.y >= 0.0 ? 1.0 : -1.0); return normalize(g); }
@@ -223,8 +222,10 @@ const marble = (rules, now) => `
     ${rules.map(([k, o]) => `if (rule == ${k}) { tint_ = ${dyed(o.tint, now)}; vein_ = ${v3(o.vein)}; pale_ = ${v3(o.pale)}; chips_ = ${v3(o.chips)}; spread_ = ${f(o.spread)}; scale_ = ${f(o.scale)}; low_ = ${f(o.cloud[0])}; high_ = ${f(o.cloud[1])}; strong_ = ${f(o.strong)}; wide_ = ${f(o.wide)}; hair_ = ${f(o.hair)}; under_ = ${f(o.deep)}; rough_ = ${f(pair(o.rough, now))}; coat_ = ${f(pair(o.coat, now))}; dirt_ = ${f(o.dirt)}; }`).join('\n    else ')}
     float dot_ = max(length(ox_), length(oy_)); px = dot_ + 1e-5; float blur_ = dot_ * scale_; float sd_ = seed; vec3 in_ = vO + refract(way, n0, 0.66) * under_;      // where the eye meets what lies under the polish
     vec3 top_ = vO * scale_ + sd_ * vec3(37.0, 91.0, 53.0); vec3 m_ = in_ * scale_ + sd_ * vec3(37.0, 91.0, 53.0); s = vec2(vO.x + 0.7 * vO.z, vO.y + 0.4 * vO.z);
-    float cloud_ = 0.65 * solid(m_ * 1.3 + 5.0) + 0.35 * noise(m_.xz * 2.9 + m_.y * vec2(2.1, 1.7)); float other_ = solid(m_ * 1.2 + 8.0); vec3 bend_ = 0.9 * vec3(cloud_, other_, 1.0 - cloud_); float line_ = abs(solids(m_ * 1.15 + bend_) - 0.49); float big_ = smoothstep(wide_ + blur_, wide_ * 0.15, line_) * smoothstep(0.24, 0.50, 1.0 - other_); big_ = max(big_, 0.30 * smoothstep(wide_ * 4.0 + blur_, 0.0, line_));      // a vein, and the stone stained beside it
-    float fine_ = 0.0; if (blur_ < 0.25) fine_ = smoothstep(0.020 + 2.0 * blur_, 0.003, abs(0.68 * solid(top_ * 2.7 - bend_ + 11.0) + 0.32 * noise(top_.xy * 6.9 + top_.z * vec2(4.3, 5.7)) - 0.50)) * (1.0 - smoothstep(0.05, 0.25, blur_)) * smoothstep(0.40, 0.64, cloud_);      // a hairline runs a while, and is lost
+    float cloud_ = 0.65 * solid(m_ * 1.3 + 5.0) + 0.35 * noise(m_.xz * 2.9 + m_.y * vec2(2.1, 1.7)); float other_ = solid(m_ * 1.2 + 8.0); float jag_ = noise(m_.xy * 5.3 + m_.z * vec2(3.1, 4.7)) - 0.5;
+    // A vein is a crack that filled: a sheet right through the block, bent a little, so on a side it is a line that runs on and never closes. Two sets of them cross.
+    float line_ = abs(fract(dot(m_, vec3(0.50, 0.70, -0.51)) * 1.05 + 0.50 * (cloud_ + other_) + 0.12 * jag_ + sd_ * 13.0) - 0.5); float big_ = smoothstep(wide_ + blur_, wide_ * 0.15, line_) * smoothstep(0.24, 0.50, 1.0 - other_); big_ = max(big_, 0.30 * smoothstep(wide_ * 4.0 + blur_, 0.0, line_) * smoothstep(0.75, 0.45, other_));      // and the stone stained beside it
+    float fine_ = 0.0; if (blur_ < 0.25) fine_ = smoothstep(0.030 + 2.7 * blur_, 0.006, abs(fract(dot(top_, vec3(-0.62, 0.45, 0.64)) * 2.6 + 0.8 * (cloud_ + other_) + 0.26 * jag_) - 0.5)) * (1.0 - smoothstep(0.05, 0.25, blur_)) * smoothstep(0.40, 0.64, cloud_);      // a hairline runs a while, and is lost
     vec3 own_ = vPaint.rgb * tint_ * (1.0 + spread_ * (fract(sd_ * 5.3) - 0.5)) * mix(low_, high_, smoothstep(0.22, 0.78, cloud_)); float chip_ = blur_ * chips_.x; own_ *= mix(vec3(1.0), pale_, mix(smoothstep(chips_.y - 0.5 * chip_, chips_.z + 0.5 * chip_, solid(m_ * chips_.x + 1.6 * other_ + 17.0)), 0.12, smoothstep(0.5, 1.5, chip_)));
     own_ *= mix(vec3(1.0), vein_, strong_ * big_); own_ *= mix(vec3(1.0), mix(vein_, vec3(1.0), 0.35), hair_ * fine_); if (px < 0.008) own_ *= 1.0 + 0.09 * (1.0 - smoothstep(0.004, 0.008, px)) * (noise(s * 95.0) - 0.5) + (px < 0.003 ? 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(s * 420.0) - 0.5) : 0.0);
     float patch_ = 0.66 * noise(s * 4.9 + sd_ * 31.0) + 0.34 * noise(s * 12.7 + sd_ * 11.0); float foot_ = vUv2.x > 4000.0 ? vO.y - ((vUv2.x - 4096.0) / 200.0 - 2.0) : 1.0; float foul_ = dirt_ * max(max(0.55 * smoothstep(0.55, 0.82, patch_), 0.80 * smoothstep(0.026, 0.0, foot_ + 0.012 * patch_) * step(abs(n0.y), 0.8)), 0.55 * smoothstep(-0.25, -0.75, n0.y));
