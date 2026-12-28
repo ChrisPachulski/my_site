@@ -688,13 +688,13 @@ def logs():
 def walls():
     """What has been hung up and stood against the walls: shields, a wheel, an apron, and the workshop's own small shrine."""
     B = lambda y, z, tip=4: at(X1 - 0.05, y, z, -90) @ rot('x', -tip)      # its back to the east wall
-    for y, z, r, mat in ((2.62, 40.05, 0.40, 'bronze'), (3.02, 41.45, 0.27, 'copper'), (2.74, 48.56, 0.44, 'bronze')):
+    for y, z, r, mat in ((2.62, 40.05, 0.40, 'bronze'), (3.02, 41.45, 0.27, 'copper'), (2.80, 48.78, 0.44, 'bronze')):
         S = B(y, z) @ rot('x', 90)
         room.add(mat, lathe([(r, 0.0), (r + 0.004, 0.006), (r * 0.94, 0.020), (r * 0.90, 0.016), (r * 0.70, 0.050), (r * 0.34, 0.078), (r * 0.30, 0.074), (r * 0.27, 0.086), (r * 0.24, 0.135), (r * 0.12, 0.165), (0, 0.172)], 26), S)
         room.add('iron', [tkit.geo(lathe([(0.013, 0.012), (0.009, 0.026), (0, 0.030)], 6)).xf(shift(r * 0.92 * math.cos(a), 0, r * 0.92 * math.sin(a))) for a in (tkit.TAU * k / 8 for k in range(8))], S)
     # Two spears crossed behind the great one.
     for s in (-1, 1):
-        P = at(X1 - 0.035, 2.74, 48.56) @ rot('x', s * 38)
+        P = at(X1 - 0.035, 2.80, 48.78) @ rot('x', s * 33)
         room.add('oak', tube([(0, -0.95, 0), (0, 0.95, 0)], 0.013, 7), P)
         room.add('ironworn', tkit.loft([[(sx * d, y, sz * w) for sx, sz in ((-1, 0), (0, -1), (1, 0), (0, 1))] for y, d, w in ((0.94, 0.013, 0.013), (1.00, 0.010, 0.036), (1.10, 0.007, 0.028), (1.24, 0.001, 0.001))]), P)
     # A cart's wheel, its new tyre on, leaning by the coal.
@@ -738,8 +738,9 @@ def shrine():
 # -- what is real and old in it (../SOURCES.md): a museum's scan by the casting place, and a painting let into the wall past the hearth, which smithy.js draws
 
 HEAD = (32.95, 1.22, 47.95, 218.0)                             # the post's middle and its top, and which way he looks, degrees: down, over the anvil, to whoever comes in; his shoulders are square to the post (smithy.js BUST)
-SEAT, MIDDLE = 0.112, (-0.0595, 0.0165)                        # the scan's turned foot ends here, and stands so far off the axis through his head
-VASE = (46.72, 1.47)                                           # the painting's middle along the wall, and its foot (smithy.js VASE)
+SEAT, MIDDLE = 0.160, (-0.0595, 0.0165)                        # the scan's turned foot and the block on it end here; how far the foot stands off the axis through his head
+SQUARE, BLOCK = -40.0, ((-0.115, 0.053), (-0.052, 0.120))      # his shoulders and that block are turned so far from his face, degrees; the block's sides, across them and before them
+VASE = (46.94, 1.505)                                          # the painting's middle along the wall, and its foot (smithy.js VASE)
 
 
 def portrait():
@@ -747,25 +748,26 @@ def portrait():
     x, top, z, gaze = HEAD
     M = at(x, 0, z, 180)
     room.add('oak', block(-0.165, 0.165, 0, top - 0.055, -0.165, 0.165, bevel=0.012), M, dice=0.4)
-    room.add('oakdark', block(-0.200, 0.200, top - 0.055, top, -0.200, 0.200, bevel=0.008), M, grain='x', dice=0.2)
+    room.add('oakdark', block(-0.200, 0.200, top - 0.055, top, -0.200, 0.200, bevel=0), M, grain='x', dice=0.2)
     for y in (0.10, top - 0.20):
         room.add('iron', block(-0.171, 0.171, y, y + 0.052, -0.171, 0.171, bevel=0.003), M, grain='x')
         room.add('ironworn', [block(u - 0.010, u + 0.010, y + 0.016, y + 0.036, 0.168, 0.178, bevel=0.004) for u in (-0.115, 0.115)], M)
         room.add('ironworn', [block(0.168, 0.178, y + 0.016, y + 0.036, u - 0.010, u + 0.010, bevel=0.004) for u in (-0.115, 0.115)], M)
     room.add('marble', block(-0.128, 0.128, top - 0.385, top - 0.255, 0.160, 0.171, bevel=0.003), M, grain='x')
+    room.add('ironworn', [block(u - 0.005, u + 0.005, top - 0.325, top - 0.315, 0.170, 0.175, bevel=0) for u in (-0.118, 0.118)], M)
     room.spot('name', (M @ np.array([0, top - 0.320, 0.1716, 1.0]))[:3])
-    room.spot('vase', (X1 - 0.004, VASE[1] - 0.127, VASE[0]))
+    room.spot('vase', (X1 - 0.004, VASE[1] - 0.134, VASE[0]))
     G = at(x, top, z, gaze) @ shift(-MIDDLE[0], 0, -MIDDLE[1])
     room.pivot('bust', (G @ np.array([0, 0, 0, 1.0]))[:3])
-    skin = cast('herakles-farnese')
+    skin, turned = cast('herakles-farnese'), rot('y', SQUARE)[:3, :3]
     T = skin.L.reshape(-1, 3)
     up = np.any(skin.V[T][:, :, 1] > SEAT, axis=1)
-    V, low = skin.V.copy(), skin.V[:, 1] < SEAT                     # what of the block reaches down into the foot ends in it
-    off = V[low][:, [0, 2]] - MIDDLE
-    V[np.ix_(low, [0, 2])] = MIDDLE + off * np.minimum(1.0, 0.088 / np.maximum(np.hypot(*off.T), 1e-6))[:, None]
-    V[low, 1] = SEAT - 0.004
+    low = skin.V[:, 1] < SEAT                                       # what reaches down into the block ends in it
+    inside = np.clip(skin.V @ turned, [BLOCK[0][0] + 0.004, SEAT - 0.003, BLOCK[1][0] + 0.004], [BLOCK[0][1] - 0.004, SEAT - 0.003, BLOCK[1][1] - 0.004]) @ turned.T
+    V = np.where(low[:, None], inside, skin.V)
     room.add('statuary', type(skin)(V, T[up], skin.N.reshape(-1, 3, 3)[up].reshape(-1, 3), skin.K.reshape(-1, 3)[up].ravel(), skin.ramp, skin.finish), G, to='bust')
-    room.add('statuary', lathe([(0.116, 0), (0.121, 0.012), (0.117, 0.027), (0.106, 0.033), (0.082, 0.047), (0.074, 0.063), (0.079, 0.079), (0.097, 0.089), (0.103, 0.101), (0.098, 0.114), (0, 0.118)], 24), G @ shift(MIDDLE[0], 0, MIDDLE[1]), to='bust', tone=0.62)
+    room.add('statuary', block(*BLOCK[0], 0.108, SEAT + 0.002, *BLOCK[1], bevel=0.003), G @ rot('y', SQUARE), to='bust', tone=0.62)
+    room.add('statuary', lathe([(0.116, 0), (0.121, 0.012), (0.117, 0.027), (0.106, 0.033), (0.082, 0.047), (0.074, 0.063), (0.079, 0.079), (0.097, 0.089), (0.103, 0.099), (0.099, 0.110), (0, 0.112)], 30), G @ shift(MIDDLE[0], 0, MIDDLE[1]), to='bust', tone=0.62)
     room.close = ['bust']
 
 
@@ -987,7 +989,7 @@ def lights():
         room.area(SKY, (X0 - 0.4, (y0 + y1) / 2, (a + b) / 2), (X0 + 3, (y0 + y1) / 2 - 1.0, (a + b) / 2), b - a, y1 - y0, 60 if DAY else 14)
     # What comes in at the door and up off the floor, after hours what the lamps throw: bent down as he is, his face would be in its own shade. And the same for the painting, which looks at the door.
     room.area(SKY if DAY else SUNNY, (31.95, 1.15, 46.75), (32.90, 1.78, 47.85), 0.30, 0.30, 0.28 if DAY else 0.42, spread=34)
-    room.area(SKY if DAY else SUNNY, (34.90, 1.90, 46.72), (X1, 2.06, 46.72), 0.50, 0.50, 2.2 if DAY else 1.7, spread=75)
+    room.area(SKY if DAY else SUNNY, (34.90, 1.93, VASE[0]), (X1, 2.09, VASE[0]), 0.50, 0.50, 2.2 if DAY else 1.7, spread=75)
     # Nothing comes in but by the openings.
     room.shade(parts.wall(16, 0.0, 9.0, 0.3, [{'u': 16 - (51.6 - MID) + 0.4, 'w': DOOR['w'], 'y0': 0.0, 'y1': DOOR['spring'], 'arch': True}]) and block(X1 + 0.12, X1 + 0.3, 0, 8, Z0 - 0.5, Z1 + 0.5, bevel=0))
 

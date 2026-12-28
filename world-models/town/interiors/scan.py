@@ -72,7 +72,7 @@ SCANS = {
                             page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_,_,_KAS979,_Statens_Museum_for_Kunst,_3D_model.stl',
                             url='https://upload.wikimedia.org/wikipedia/commons/7/7b/Ubekendt%2C_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_%2C_%2C_KAS979%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
     # The strong man at rest, for the smithy: over life, 0.40 m from the crown to the end of his beard. His face gives the front and not his shoulders, which are turned from it; he looks down.
-    'herakles-farnese': dict(file='smk/KAS701-herakles-farnese.stl', high=0.720, front=-50.0, triangles=8300, faces=((0.66, -0.09, 0.50, 0.36),), locks=0.92, bow=28.0, wide=1280, tall=1280,
+    'herakles-farnese': dict(file='smk/KAS701-herakles-farnese.stl', high=0.720, front=-50.0, triangles=7950, faces=((0.66, -0.09, 0.50, 0.37), (0.98, -0.09, 0.17, 0.16)), locks=0.92, bow=28.0, wide=1280, tall=1280,
                              page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Herakles_fra_statue_af_Herakles_Farnese_typen,_,_KAS701,_Statens_Museum_for_Kunst,_3D_model.stl',
                              url='https://upload.wikimedia.org/wikipedia/commons/6/62/Ubekendt%2C_Herakles_fra_statue_af_Herakles_Farnese_typen%2C_%2C_KAS701%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
 }
