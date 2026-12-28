@@ -118,7 +118,7 @@ What does not match up, or was chosen here:
 
 - The CC0 on the painting's page is the photographer's, for the photograph; the museum itself has released nothing. The fresco is two thousand years old, so nobody has a copyright in it, but it belongs to a state museum in Italy, whose law on cultural property (Codice dei beni culturali, articles 107 and 108) can ask for leave and a fee where pictures of such things are used to earn money. The page does not speak of that, and it was not looked into further here.
 - They hang one and a half times as large as they are, which makes their heads as large as life. The cut picture is 0.891 as wide as it is high, the page's stated size 0.914: a little of the plaster's edge was cut off with the frame.
-- The page gives the couple's names in its title and in its French and Italian text; the older name for the man, Paquius Proculus, is in the same text as a mistake.
+- The page's file name says only "couple painting"; it gives their names in its caption and in its French and Italian text; the older name for the man, Paquius Proculus, is in the same text as a mistake.
 - He is a scan of a plaster cast, not of a marble, and is shown as marble. The page does not say which marble the cast was taken from. There is a second Caesar among the museum's scans (KAS1034), whose own title ends in a question mark; this one's does not.
 - The scan's page also calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan of a head.
 
