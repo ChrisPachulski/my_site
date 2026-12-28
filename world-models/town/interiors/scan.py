@@ -63,10 +63,11 @@ SCANS = {
     'miltiades': dict(file='smk/KAS519-miltiades.stl', high=0.560, front=-90.0, triangles=7300, face=(0.54, 0.20, 0.19), locks=0.80, wide=1024, tall=1024,
                       page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hjelmklædt_kriger,_Miltiades,_,_KAS519,_Statens_Museum_for_Kunst,_3D_model.stl',
                       url='https://upload.wikimedia.org/wikipedia/commons/0/02/Ubekendt%2C_Hjelmkl%C3%A6dt_kriger%2C_Miltiades%2C_%2C_KAS519%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
-    # a watchman for the gate house: a tenth over the size the museum gives the cast (0.50 m), so that his head is a grown man's. His shoulders are wider than REACH: gatehouse.js says where that ends
-    'helmeted-man': dict(file='smk/KAS335-helmeted-cuirass.stl', high=0.560, front=-90.0, triangles=8800, face=(0.72, 0.17, 0.17), locks=0.90, wide=1792, tall=1536,
-                         page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Hjelmklædt_mand_og_brystharnisk_med_relief,_,_KAS335,_Statens_Museum_for_Kunst,_3D_model.stl',
-                         url='https://upload.wikimedia.org/wikipedia/commons/a/a6/Ubekendt%2C_Hjelmkl%C3%A6dt_mand_og_brystharnisk_med_relief%2C_%2C_KAS335%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
+    # A watchman for the gate house, head, chest and cloak: life size, 0.23 m from chin to crown. He looks to his right, so his face and not his shoulders gives the front, and the face's middle is given out before the nose, as homer's is.
+    # His shoulders are wider than REACH: gatehouse.js says where that ends. The turned foot's own triangles are not used (gatehouse.py watchman()).
+    'bearded-man': dict(file='smk/KAS1087-bearded-general.stl', high=0.60, front=-114.0, triangles=8200, face=(0.74, 0.40, 0.34), locks=0.90, wide=1536, tall=1536,
+                        page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_sk%C3%A6gget_mand_med_feltherrekappe_over_venstre_skulder,_,_KAS1087,_Statens_Museum_for_Kunst,_3D_model.stl',
+                        url='https://upload.wikimedia.org/wikipedia/commons/e/e3/Ubekendt%2C_Portr%C3%A6t_af_sk%C3%A6gget_mand_med_feltherrekappe_over_venstre_skulder%2C_%2C_KAS1087%2C_Statens_Museum_for_Kunst%2C_3D_model.stl'),
     # The philosopher emperor, a little over life: his face looks straight ahead, and behind the beard's edge and the ears his neck keeps its own corners.
     'marcus-aurelius': dict(file='smk/KAS979-marcus-aurelius.stl', high=0.66, front=-90.0, triangles=8500, face=(0.67, 0.18, 0.18), locks=0.78, wide=1024, tall=1024,
                             page='https://commons.wikimedia.org/wiki/File:Ubekendt,_Portr%C3%A6t_af_Marcus_Aurelius_kejser_161-180_eKr_,_,_KAS979,_Statens_Museum_for_Kunst,_3D_model.stl',

@@ -546,6 +546,8 @@ Object.assign(STANDS.watch, {
 Object.assign(STANDS.gatehouse, {
   portrait: from([8.32, 140.72], [8.92, 139.87], 1.50),
   'portrait-face': from([8.62, 140.38], [8.92, 139.87], 1.54),
+  'portrait-near': from([8.52, 140.24], [8.90, 139.86], 1.62),
+  'portrait-cloak': from([9.35, 140.62], [8.92, 139.87], 1.50),
   'portrait-side': from([8.98, 140.98], [8.92, 139.87], 1.45),
   'portrait-door': from([5.6, 141.6], [9.3, 139.9], 1.5),
   painting: from([8.75, 140.95], [10.5, 140.54], 1.75),

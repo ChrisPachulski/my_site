@@ -4,7 +4,7 @@
 # rods all stop at one bar, and a blind with a glass behind it; in the middle the toll keeper's desk with the contract. By Office hours the sun comes down through a
 # grating; after hours a boar has fallen asleep on the bench and a clockwork beetle works the engine.
 #
-# Beside the gate hangs a gate that was painted two thousand years ago, a town behind it, and to the left of the fire stands a watchman in his helmet, from a museum's scan.
+# Beside the gate hangs a gate that was painted two thousand years ago, a town behind it, and to the left of the fire stands a watchman, bearded, a general's cloak over his left shoulder, from a museum's scan.
 #
 #   blender --background --python gatehouse.py -- day|night FOLDER        (scripts/build-interior.mjs runs it)
 #
@@ -691,7 +691,9 @@ def spears():
 
 # -- the watchman, and the painted gate's name
 
-STAND, GAZE = 1.10, -42                                        # how high he stands, and which way he looks: to whoever comes in
+STAND, GAZE = 1.10, -54                                        # how high he stands, and which way he looks: to whoever comes in, his shoulders a little more to the room
+FOOT = [(0, 0), (0.0815, 0), (0.0825, 0.010), (0.0785, 0.017), (0.0660, 0.022), (0.0520, 0.031), (0.0478, 0.042), (0.0500, 0.051), (0.0600, 0.058), (0.0668, 0.062), (0.0668, 0.073), (0.0600, 0.0765), (0, 0.0765)]
+MIDDLE = (0.0247, 0.0215)                                      # of his foot, from the axis through his head
 
 
 def watchman():
@@ -702,10 +704,20 @@ def watchman():
     put('stone', loft([[(sx * q, y, sz * q) for sx, sz in ((-1, -1), (-1, 1), (1, 1), (1, -1))] for y, q in ((STAND - 0.095, 0.182), (STAND - 0.070, 0.200), (STAND - 0.050, 0.212))]))
     put('stone', block(-0.220, 0.220, STAND - 0.050, STAND, -0.220, 0.220, bevel=0.010), grain='x', dice=0.062)      # finely, or the shade under him runs out over it in wedges
     G = M @ place(0, STAND, 0, GAZE)
-    room.add('stone', block(-0.178, 0.178, 0, 0.050, -0.138, 0.138, bevel=0.009), G, grain='x', dice=0.12)
-    G = G @ shift(0, 0.036, 0)                                  # let into it a little: the cast is cut off rounding under
+    G = G @ shift(-MIDDLE[0], 0, -MIDDLE[1])
     room.pivot('bust', spot(G))
-    room.add('statuary', cast('helmeted-man'), G, to='bust', only=[(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1)])      # his back is a hand from the wall: what looks at it is left out
+    # A turned foot stands in the place of the scan's own, on the same line; and what of his back nobody can see from the floor is left out, but for the row next to what is seen.
+    skin = cast('bearded-man')
+    T, V = skin.L.reshape(-1, 3), skin.V
+    C = V[T]
+    F = np.cross(C[:, 1] - C[:, 0], C[:, 2] - C[:, 0])
+    eyes = np.array([(a, y, b, 1.0) for a in np.linspace(X0 + 0.3, X1 - 0.3, 11) for y in (1.25, 1.6) for b in np.linspace(Z0 + 0.6, Z1 - 0.3, 11)]) @ np.linalg.inv(G).T
+    seen = (np.einsum('ijk,ik->ij', eyes[None, :, :3] - C.mean(axis=1)[:, None], F) > 0).any(axis=1)
+    rim = np.zeros(len(V), dtype=bool)
+    rim[T[seen]] = True
+    seen = rim[T].any(axis=1) & np.all(C[:, :, 1] > 0.0700, axis=1) & np.any(C[:, :, 1] > 0.0775, axis=1)
+    room.add('statuary', type(skin)(V, T[seen], skin.N.reshape(-1, 3, 3)[seen].reshape(-1, 3), skin.K.reshape(-1, 3)[seen].ravel(), skin.ramp, skin.finish), G, to='bust')
+    room.add('statuary', lathe(FOOT, 28), G @ shift(MIDDLE[0], 0, MIDDLE[1]), to='bust', tone=0.62)
     room.close = ['bust']
     room.spot('name', spot(M, 0, STAND - 0.200, 0.1815))
     room.spot('town', (X1 - 0.004, 1.031, 140.54))

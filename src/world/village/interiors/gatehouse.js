@@ -16,7 +16,7 @@ import { photographed } from './sets.js';
 const MID = 141.85;
 const DESK = [7.5, 142.95];
 const FIRE = [9.86, 140.04];                                          // x, z
-const BUST = { high: 0.56, gaze: (-42 * Math.PI) / 180 };             // gatehouse.py watchman()
+const BUST = { high: 0.60, gaze: (-54 * Math.PI) / 180 };             // gatehouse.py watchman()
 const TOWN = { z: 140.54, y: 1.095, w: 1.0, h: 1.5114 };              // the painted gate: its middle, its foot, its size on the wall
 const KINDS = `
   } else if (kind == ${KIND.gatehouseWall}) {                       // squared stone with drafted edges over a painted foot
@@ -117,28 +117,27 @@ function painted(day) {
   const own = pictures(day);
   return { head: own.head, kinds: own.kinds + KINDS, inks: { ...own.inks, ...inks }, words: { ...own.words, MID_: MID.toFixed(3), LAMPS_: day ? '1.00' : '0.95', NIGHTLY: String(!day) } };
 }
-// The watchman's skin: his few triangles take the way his surface looks, and how deep it lies, from the scan (sets.js has the like for any head). His own here, since his shoulders are farther out
-// than the picture's blue counts, and what is in low relief on him, the riders on his breastplate, the scales of his helmet, needs a light across it to be seen.
+// The watchman's skin: his few triangles take the way his surface looks, and how deep it lies, from the scan (sets.js has the like for any head). His own here, since his shoulders and his cloak are
+// farther out than the picture's blue counts, and what is cut into him, curls, beard and folds, needs a light across it to be seen.
 const WATCHMAN = `
   bool bust_ = kind == ${KIND.carved}; vec3 cast_ = n0; float true_ = 0.0;
   if (bust_) {
-    float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); float up_ = vO.y / ${BUST.high.toFixed(4)}; vec2 at_ = vec2(fract(0.5 + (turn_ - (${BUST.gaze.toFixed(6)})) / 6.2831853), up_); float off_ = abs(turn_ - (${BUST.gaze.toFixed(6)}));
+    float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); float up_ = vO.y / ${BUST.high.toFixed(4)}; vec2 at_ = vec2(fract(0.5 + (turn_ - (${BUST.gaze.toFixed(6)})) / 6.2831853), up_); float off_ = abs(turn_ - (${(BUST.gaze + 0.17).toFixed(6)}));
     vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = vec2((vO.z * ox.x - vO.x * ox.z) / r2_ / 6.2831853, ox.y / ${BUST.high.toFixed(4)}); vec2 gy = vec2((vO.z * oy.x - vO.x * oy.z) / r2_ / 6.2831853, oy.y / ${BUST.high.toFixed(4)});
-    vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_)); cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y));
-    float near_ = abs(m_.z * 0.16 - min(sqrt(r2_), 0.16)); float jump_ = abs(textureGrad(uBust, at_ + vec2(0.0030, 0.0), gx, gy).b - textureGrad(uBust, at_ - vec2(0.0030, 0.0), gx, gy).b) + abs(textureGrad(uBust, at_ + vec2(0.0, 0.0036), gx, gy).b - textureGrad(uBust, at_ - vec2(0.0, 0.0036), gx, gy).b);
-    true_ = smoothstep(0.10, 0.50, dot(cast_, n0)) * (1.0 - smoothstep(0.004, 0.010, near_)) * (1.0 - smoothstep(0.050, 0.120, jump_)) * uPhotos;      // jump_: under his nose and at a lock's edge the picture goes from one thing to what is behind it, and says nothing of either
+    float soft_ = clamp(log2(max(length(gx), length(gy)) * 1536.0) - 0.4, 2.0, 4.0); vec3 m_ = textureLod(uBust, at_, soft_).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_)); cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y));
+    float near_ = abs(m_.z * 0.16 - min(sqrt(r2_), 0.16)); float jump_ = abs(textureLod(uBust, at_ + vec2(0.0030, 0.0), soft_).b - textureLod(uBust, at_ - vec2(0.0030, 0.0), soft_).b) + abs(textureLod(uBust, at_ + vec2(0.0, 0.0036), soft_).b - textureLod(uBust, at_ - vec2(0.0, 0.0036), soft_).b);
+    true_ = smoothstep(-0.15, 0.55, dot(cast_, n0)) * (1.0 - smoothstep(0.006, 0.014, near_)) * (1.0 - smoothstep(0.050, 0.120, jump_)) * uPhotos;      // jump_: under his nose and at a lock's edge the picture goes from one thing to what is behind it, and says nothing of either
     vec3 fine_ = normalize(mix(n0, cast_, true_)); vec2 form_ = smoothstep(vec2(0.24), vec2(0.88), 0.5 + 0.5 * vec2(dot(vec3(abs(n0.x), n0.y, abs(n0.z)), vec3(0.355, 0.865, 0.355)), dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)))); col *= mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.y) / mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.x);
-    float deep_ = clamp(0.5 + (textureLod(uBust, at_, 2.2).b - textureLod(uBust, at_, 5.6).b) * 0.16 / 0.0150, 0.0, 1.0); deep_ = mix(max(tone_, 0.55), deep_, 0.85 * true_); col *= mix(vec3(1.0), mix(vec3(0.44, 0.40, 0.36), vec3(1.08), smoothstep(0.02, 0.50, deep_)), 0.85 * uPhotos);
-    float eyes_ = smoothstep(0.030, 0.018, abs(up_ - 0.788)) * smoothstep(0.62, 0.50, off_); float low_ = 1.0 - smoothstep(0.42, 0.50, up_); float crown_ = smoothstep(0.80, 0.88, up_); vec3 rake_ = vec3(0.60, 0.66, 0.45);
-    vec2 st_ = vec2(0.0022, 0.0026) * (1.0 - 0.5 * eyes_); float bend_ = textureGrad(uBust, at_ + vec2(st_.x, 0.0), gx, gy).r - textureGrad(uBust, at_ - vec2(st_.x, 0.0), gx, gy).r + textureGrad(uBust, at_ + vec2(0.0, st_.y), gx, gy).g - textureGrad(uBust, at_ - vec2(0.0, st_.y), gx, gy).g;
-    col *= 1.0 + clamp(bend_ * (1.10 + 0.80 * low_ + 1.2 * eyes_), -0.50, 0.20) * true_; col *= 1.0 + clamp((0.80 + 0.70 * low_ + 0.90 * crown_ + 0.30 * eyes_) * (dot(cast_, rake_) - dot(n0, rake_)), -0.50, 0.40) * true_; col *= 1.0 + 0.26 * dot(n0, rake_) * uPhotos;      // from the fire's side and above: so the riders stand out from him and are not drawn on him
-    float stub_ = smoothstep(0.016, 0.009, abs(up_ - 0.722)) * smoothstep(0.16, 0.09, off_) * uPhotos;      // what the caster left under his nose takes no light
-    vec3 q = vO * 9.0; col *= mix(1.0, (0.94 + 0.10 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(0.45, 1.0, smoothstep(0.0, 0.040, vO.y)), uPhotos); rough = mix(NIGHTLY ? 0.56 : 0.46, 0.95, stub_); col *= 1.0 - 0.45 * stub_;
+    float low_ = 1.0 - smoothstep(0.52, 0.58, up_); float cloak_ = low_ * smoothstep(0.23, 0.26, up_) * smoothstep(-0.03, 0.05, turn_ - (${BUST.gaze.toFixed(6)}) - 1.05 - 2.1 * (up_ - 0.24)); float crown_ = max(smoothstep(0.855, 0.885, up_), smoothstep(0.90, 1.10, off_) * smoothstep(0.66, 0.70, up_)); float beard_ = smoothstep(0.725, 0.690, up_) * smoothstep(0.605, 0.620, up_) * smoothstep(1.25, 1.0, off_); vec3 rake_ = vec3(0.60, 0.66, 0.45);
+    float deep_ = clamp(0.5 + (textureLod(uBust, at_, 2.2).b - textureLod(uBust, at_, 5.6).b) * 0.16 / 0.0150, 0.0, 1.0); deep_ = mix(mix(max(tone_, 0.55), tone_, cloak_), deep_, 0.85 * true_ * smoothstep(0.585, 0.625, up_)); col *= mix(vec3(1.0), mix(vec3(0.44, 0.40, 0.36), vec3(1.08), smoothstep(0.02, 0.50, deep_)), 0.85 * uPhotos);
+    vec2 st_ = vec2(0.0026, 0.0030); float bend_ = textureLod(uBust, at_ + vec2(st_.x, 0.0), soft_).r - textureLod(uBust, at_ - vec2(st_.x, 0.0), soft_).r + textureLod(uBust, at_ + vec2(0.0, st_.y), soft_).g - textureLod(uBust, at_ - vec2(0.0, st_.y), soft_).g;
+    col *= 1.0 + clamp(bend_ * (0.90 + 1.30 * cloak_ + 0.90 * crown_ + 0.60 * beard_), -0.50, 0.12) * true_; col *= 1.0 + clamp((0.70 + 0.60 * low_ + 0.70 * crown_ + 0.40 * beard_) * (dot(cast_, rake_) - dot(n0, rake_)), -0.50, 0.14 + 0.22 * max(cloak_, 0.6 * crown_)) * true_; col *= 1.0 + 0.26 * dot(n0, rake_) * uPhotos;      // from the fire's side and above: so his curls and folds stand out from him and are not drawn on him
+    vec3 q = vO * 9.0; col *= mix(1.0, (0.94 + 0.10 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(0.45, 1.0, smoothstep(0.0, 0.040, vO.y)), uPhotos); rough = mix(0.80, NIGHTLY ? 0.56 : 0.50, smoothstep(0.55, 0.92, dot(cast_, n0))); coat *= 0.5;
     if (NIGHTLY) { col *= vec3(1.12, 1.12, 0.92); L3.x *= 1.7; L3.z *= 0.55; } else { col *= vec3(0.96, 0.88, 0.76); L3.x *= 2.4; L3.z *= 0.80; }
   }
 `;
 const photos = photographed({
-  lay: [], pictures: { uPainting: { file: 'town-gate/color.webp', srgb: true }, uBust: { file: 'helmeted-man/relief.webp', round: true } }, laid: WATCHMAN, turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
+  lay: [], pictures: { uPainting: { file: 'town-gate/color.webp', srgb: true }, uBust: { file: 'bearded-man/relief.webp', round: true } }, laid: WATCHMAN, turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
 });
 
 // As smithy.js has them. The three: the brazier; the sun down the shaft, or after hours the lamps; the door and the sky.
@@ -361,7 +360,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   }, 3200));
   // Who the watchman is, on his pillar, and what is painted beside the gate, on its border: as their museums call them, and no more.
   const label = (at, u, w, h, ink, lines, px) => group.add(paper(ctx, up3(at), u, [0, 1, 0], w, h, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = ink; for (const [text, size, base, o] of lines) { fit(g, text, H * size, W * 0.97, o); g.fillText(text, W / 2, H * base); } }, px));
-  label(spots.name, [1, 0, 0], 0.31, 0.115, day ? '#7a2418' : '#6a2a26', [['HELMETED MAN', 0.40, 0.42, STRONG], ['in a breastplate with a relief', 0.30, 0.84, SLANT]], 1600);
+  label(spots.name, [1, 0, 0], 0.31, 0.115, day ? '#7a2418' : '#6a2a26', [['BEARDED MAN', 0.40, 0.42, STRONG], ['a general’s cloak over his left shoulder', 0.30, 0.84, SLANT]], 1600);
   label(spots.town, [0, 0, 1], 0.92, 0.046, day ? '#d8b06a' : '#c79a5c', [['A GATE AND ITS TOWN, FROM BOSCOREALE', 0.80, 0.78, STRONG]], 1500);
   // The bell of glass over the stopped loop: light at its edges, and two windows' worth of shine on its side.
   const jar = new THREE.Mesh(new THREE.LatheGeometry([[0.140, 0.026], [0.142, 0.12], ...Array.from({ length: 15 }, (_, i) => { const a = (i / 14) * (Math.PI / 2 - 0.02); return [0.142 * Math.cos(a), 0.205 + 0.142 * Math.sin(a)]; })].map((p) => new THREE.Vector2(...p)), 72), new THREE.ShaderMaterial({

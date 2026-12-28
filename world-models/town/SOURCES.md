@@ -180,17 +180,19 @@ SHA-256 of the raw files, as they were downloaded:
 
 ## The gate house
 
-Both read on 27 Dec 2026.
+The portrait's page was read on 28 Dec 2026, the painting's record on 27 Dec 2026.
 
 | File here | What it is, and where it is used | Its page | What the page says | What was done to it |
 |---|---|---|---|---|
-| `public/world/village/sets/helmeted-man/relief.webp`, `world-models/town/interiors/scans/helmeted-man.npz` | "Hjelmklædt mand og brystharnisk med relief" (helmeted man and breastplate with relief): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS335. On the pillar at the left of the fire | https://commons.wikimedia.org/w/index.php?curid=146328832 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin and other countries and areas where the copyright term is the author's life plus 100 years or fewer" | `interiors/scan.py`: turned, scaled to 0.56 m, 1,999,504 triangles cut to about 8,700, thickest on the face and where hair, helmet and breastplate are cut deep, and the scan's own surface laid out round its axis as a picture. The room's shader lights that surface from one side, so the riders on the breastplate are seen, and darkens what the caster left under the nose. The file's address and SHA-256 are in `scans/helmeted-man.json` |
+| `public/world/village/sets/bearded-man/relief.webp`, `world-models/town/interiors/scans/bearded-man.npz` | "Portræt af skægget mand med feltherrekappe over venstre skulder" (portrait of a bearded man with a general's cloak over his left shoulder): a plaster cast ("Gipsafstøbning"), scanned in three dimensions; Statens Museum for Kunst, Copenhagen, KAS1087. On the pillar at the left of the fire | https://commons.wikimedia.org/w/index.php?curid=146294674 | "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication", and of the work itself "This work is in the public domain in its country of origin and other countries and areas where the copyright term is the author's life plus 100 years or fewer" | `interiors/scan.py`: turned so that his face gives the front, scaled to 0.60 m, foot and all, 1,610,024 triangles cut to 8,172, thickest on the face and where hair, beard and cloak are cut deep, and the scan's own surface laid out round its axis as a picture. `interiors/gatehouse.py` puts a turned foot in the place of the scan's own, on the same line, and leaves out what of his back nobody can see. The file's address and SHA-256 are in `scans/bearded-man.json` |
 | `.../sets/town-gate/color.webp` | One panel of the painted walls of the "Cubiculum (bedroom) from the Villa of P. Fannius Synistor at Boscoreale", about 50 to 40 BC, fresco; Metropolitan Museum of Art 03.14.13a–g (Rogers Fund, 1903), photograph DP-24001_005, of one long wall: a great shut gate with a town behind it. On the end wall between the fire and the small gate, 1.00 by 1.51 m | https://www.metmuseum.org/art/collection/search/247017, read as its record at https://collectionapi.metmuseum.org/public/collection/v1/objects/247017, which lists the photograph under `additionalImages` | `"isPublicDomain": true`; what the service says of that field stands under the domus | The one panel cut out of the photograph of the wall, from the dark strip at its left to the red column at its right, 880 by 1330 px, kept at that size, WebP. The room's shader gives it a little more colour and contrast, a chipped edge in mortar and a painted border, and takes most of the fire's orange out of the light on it |
 
 What does not match up, or was chosen here:
 
-- The museum gives the cast as 500 mm high, 350 wide and 240 deep. The scan is as wide as that for its height (0.66 against 0.70) and a little deeper (0.53 against 0.48), so the size is about the scan's. It stands here at 0.56 m, a tenth and a bit larger, for a head of a grown man's size.
-- It is a scan of a plaster cast. The room shows it as marble. Neither the page nor the file says what the cast was taken from, when that was made or by whom. It is not said to be Roman, and the room does not say so: the pillar has the museum's words and no more.
+- The page gives no size, and the file has no unit. Read as millimetres it would be 130 high, a small copy. He stands here at 0.60 m, foot and all, which makes his head as large as life, 0.23 m from chin to crown.
+- It is a scan of a plaster cast. The room shows it as marble. Neither the page nor the file says what the cast was taken from, when that was made or whom it shows: the page's artist is unknown, its date is empty, and all it dates is that the museum acquired the cast on 31 December 1902. The pillar has the museum's words and no more. That he is a watchman is this room's story, and is written nowhere in it.
+- The page's title calls him a bearded man. The museum's own photograph of the cast, which the page links to, is named "Portrait of a young man" in its address. The title is followed.
+- The page's "kappe" is a cloak, not a cap; "feltherre" is a general. Both words are translated here by us.
 - The scan's page also calls the file "a faithful photographic reproduction of an original two-dimensional work of art", which is the wording of Commons' template and not true of a scan; its CC0 line is of the file itself.
 - The museum's size is the whole room's (265.4 by 334 by 583.9 cm). By the scale of the photograph the panel is about 1.28 by 1.94 m on its wall, so it hangs here at a little under eight tenths of its size.
 - The museum's record does not say what the panel shows. "A gate and its town" on its border is ours to answer for.
@@ -200,7 +202,7 @@ SHA-256 of the raw files, as they were downloaded:
 
 | Raw file | SHA-256 |
 |---|---|
-| KAS335, 3D model.stl | b46d6cea6ea8c993d4c731f56c10c25a21f0ecd1dd0f62a7c656323363e93bd3 |
+| KAS1087, 3D model.stl | a672b2e46edbffc2ed3bb545b837880e13a32ff2b41604a32abf7747d39831cb |
 | DP-24001_005.jpg | 3eee109aee07b59d03fe9d16f5e06ada2024a5635cbf8d4da52157e5ec67f78a |
 
 ## The assay room
