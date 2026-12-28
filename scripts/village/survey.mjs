@@ -4,7 +4,7 @@
 //   through   spots a visitor can stand on with something solid in them (the plan has no footprint for it)
 //   nothing   spots refused where nothing drawn is near (a wall nobody can see)
 //   feet      spots stood on where the ground is drawn higher or lower than the plan says, by more than STEP
-//   hole      spots stood on with no ground drawn at all
+//   hole      spots stood on with no ground drawn at all. What looks down is not ground: the card draws it from below alone
 // holes: only the last two are wanted (before the districts are in, what stands for them is plain), and of feet not the wall's walk, where the
 // backdrop's wall has a crest 0.4 m over it until the west is in. Each a list of clusters, the largest first: { n, at: [x, z], what }. Self-contained: it is sent to the page as text.
 export function survey({ bounds, soft, holes = false }) {
@@ -30,23 +30,24 @@ export function survey({ bounds, soft, holes = false }) {
   const any = new Uint8Array(W * H);                                  // anything drawn over the open ground here, from a step up to a head, whatever the feet stand on
   const OPEN = ground.height(0, 45);
   const names = [''];
-  const mark = (x, y, z, id) => {
+  const mark = (x, y, z, id, down) => {
     const i = Math.floor((x - x0) / CELL);
     const j = Math.floor((z - z0) / CELL);
     if (i < 0 || j < 0 || i >= W || j >= H) return;
     const k = j * W + i;
     const up = y - feet[k];
     if (up > 0.12 && up < 1.9 || y - OPEN > 0.12 && y - OPEN < 1.9) any[k] = 1;
-    if (up > 0.45 && up < 1.7) { body[k] = 1; from[k] = id; } else if (up <= 0.45 && up > -3 && y > top[k]) top[k] = y;
+    if (up > 0.45 && up < 1.7) { body[k] = 1; from[k] = id; } else if (!down && up <= 0.45 && up > -3 && y > top[k]) top[k] = y;
   };
   const put = (P, id) => {
     const lo = Math.min(P[1], P[4], P[7]);
     if (lo > 9) return;
+    const down = (P[5] - P[2]) * (P[6] - P[0]) - (P[3] - P[0]) * (P[8] - P[2]) < -1e-7;
     const n = Math.max(1, Math.ceil(Math.max(Math.hypot(P[3] - P[0], P[4] - P[1], P[5] - P[2]), Math.hypot(P[6] - P[0], P[7] - P[1], P[8] - P[2]), Math.hypot(P[6] - P[3], P[7] - P[4], P[8] - P[5])) / (CELL * 0.6)));
     for (let a = 0; a <= n; a += 1) for (let b = 0; b <= n - a; b += 1) {
       const u = a / n;
       const v = b / n;
-      mark(P[0] + (P[3] - P[0]) * u + (P[6] - P[0]) * v, P[1] + (P[4] - P[1]) * u + (P[7] - P[1]) * v, P[2] + (P[5] - P[2]) * u + (P[8] - P[2]) * v, id);
+      mark(P[0] + (P[3] - P[0]) * u + (P[6] - P[0]) * v, P[1] + (P[4] - P[1]) * u + (P[7] - P[1]) * v, P[2] + (P[5] - P[2]) * u + (P[8] - P[2]) * v, id, down);
     }
   };
   let triangles = 0;

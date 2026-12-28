@@ -777,6 +777,66 @@ def grain(P, vi, seed):
     return axis, tones
 
 
+def corner_key(v, n):
+    """A corner of a piece, and about which way it faces there: what is shaded once."""
+    return (int(v), *(int(c) for c in np.round(n / (np.linalg.norm(n) or 1) * 4)))
+
+
+# Where a broad face is looked at from, as shares of its three corners. Its corners alone will not do: they lie under a cornice, behind a moulding or in a
+# podium's foot, and what is dark there was drawn over the whole of a wall eight metres wide.
+SPREAD_OUT = np.array([(1, 1, 1), (3, 1, 1), (1, 3, 1), (1, 1, 3), (4.5, 4.5, 1), (4.5, 1, 4.5), (1, 4.5, 4.5)], dtype=float)
+SPREAD_OUT /= SPREAD_OUT.sum(axis=1)[:, None]
+BROAD, BROAD_WALL = 0.75, 2.4                                # metres from a face's corner to its middle: from here on it is broad. A wall is looked at from half a metre out and cut small already
+LARGE, PLAIN_LARGE, FEW_FACES = 1.2, 0.5, 60                 # metres: a laid piece this long takes its shade from its faces, a smaller one from its corners; of so few triangles (a wall's block, a board) from shorter on
+
+
+def covered(tree, p, n):
+    """Whether nobody sees a spot: it is inside something solid that stands against it (the first thing it meets has its back to it), or laid against a neighbour."""
+    n = Vector(n).normalized()
+    hit = tree.ray_cast(Vector(p) + n * 0.006, n, 1.5)
+    return hit[0] is not None and (hit[1].dot(n) > 0.05 or hit[3] < 0.05)
+
+
+def over_faces(tree, P, N, vi, far, wall):
+    """{corner_key: what seen() gives} for the corners of broad faces: each has what its faces have about it, looked at all over them, so that a hollow stays
+    dark and a plain wall with a cornice on it does not. Spots nobody sees are left out."""
+    broad = np.nonzero(far.reshape(-1, 3).max(axis=1) > (BROAD_WALL if wall else BROAD))[0]
+    sums = {}
+    for t in broad:
+        q, n = P[3 * t:3 * t + 3], N[3 * t:3 * t + 3]
+        size = np.linalg.norm(np.cross(q[1] - q[0], q[2] - q[0]))
+        spots, ways = SPREAD_OUT @ q, SPREAD_OUT @ n
+        for share, p, way in zip(SPREAD_OUT, spots, ways):
+            if covered(tree, p, way):
+                continue
+            a, b = seen(tree, p, way, GROUND, wall)
+            for k in range(3):
+                s = sums.setdefault(corner_key(vi[3 * t + k], n[k]), [0.0, 0.0, 0.0])
+                w = share[k] * size
+                s[0] += w * a
+                s[1] += w * b
+                s[2] += w
+    return {key: (a / w, b / w) for key, (a, b, w) in sums.items() if w > 0}
+
+
+def of_faces(tree, P, N, T, wall, n=24):
+    """(crevice shade, share of the open air) of a large piece that is laid whole at T: from spots all over its faces, a face's share of them by its size, those
+    nobody sees left out. Each counts by how open it lies, so a wall has its outer side's and not its room's, and two stones side by side in an arch come out alike."""
+    Q, W = P @ T[:3, :3].T + T[:3, 3], N @ np.linalg.inv(T[:3, :3])
+    size = np.cumsum(np.linalg.norm(np.cross(Q[1::3] - Q[::3], Q[2::3] - Q[::3]), axis=1))
+    got = []
+    for i in range(n):
+        t = min(int(np.searchsorted(size, (i + 0.5) / n * size[-1])), len(size) - 1)
+        u, v = (i * 0.618034 + 0.31) % 1.0, (i * 0.754878 + 0.17) % 1.0
+        u, v = (1 - u, 1 - v) if u + v > 1 else (u, v)
+        share = np.array([1 - u - v, u, v]) * 0.88 + 0.04
+        p, way = share @ Q[3 * t:3 * t + 3], share @ W[3 * t:3 * t + 3]
+        if not covered(tree, p, way):
+            got.append(seen(tree, p, way, GROUND, wall))
+    counts = [(s[1] + 0.02) ** 2 for s in got]
+    return tuple(sum(c * s[k] for c, s in zip(counts, got)) / sum(counts) for k in (0, 1)) if got else None
+
+
 def shaded(pieces, tree, seed):
     """One material's pieces as corners in the site's frame, each vertex shaded where it stands."""
     Ps, Ns, Ks = [], [], []
@@ -794,11 +854,12 @@ def shaded(pieces, tree, seed):
             memo = {}
             inward = np.repeat(P.reshape(-1, 3, 3).mean(axis=1), 3, axis=0) - P
             far = np.linalg.norm(inward, axis=1)
-            S = P + inward * np.minimum(0.5, 0.16 / np.maximum(far, 1e-6))[:, None]            # a wall's corner is inside the next wall: look from just inside the face
+            S = P + inward * np.minimum(0.5, 0.16 / np.maximum(far, 1e-6))[:, None]               # a wall's corner is inside the next wall: look from just inside the face
+            broad = over_faces(tree, P, N, vi, far, mat in WALLS) if mat != 'stone-dark' else {}  # what stands for the dark behind a window stays as dark as its corners
             for i in range(len(P)):
-                key = (int(vi[i]), *(int(v) for v in np.round(N[i] / (np.linalg.norm(N[i]) or 1) * 4)))
+                key = corner_key(vi[i], N[i])
                 if key not in memo:
-                    memo[key] = seen(tree, S[i], N[i], GROUND, mat in WALLS)
+                    memo[key] = broad[key] if key in broad else seen(tree, S[i], N[i], GROUND, mat in WALLS)
                 K[i, 0], K[i, 1] = memo[key][0] * 255, memo[key][1] * 255
         Ps.append(P)
         Ns.append(N)
@@ -875,6 +936,11 @@ def write_layer(glb, pieces, tree):
                     a, b = seen(tree, T[:3, 3] + [0, 0.12, 0], (0, 1, 0))
                     K[i, :2] = 255, b * 255
                     continue
+                if np.linalg.norm(T[:3, :3] * np.ptp(P, axis=0), axis=0).max() > (PLAIN_LARGE if q.tris <= FEW_FACES else LARGE) and not mat.startswith(CUT + ('stone-tile', 'stone-slate', 'stone-dark')):      # a roof's shade is the one bundle.js OPEN knows, and a window's dark stays dark
+                    whole = of_faces(tree, P, N, T, mat in WALLS)
+                    if whole:
+                        K[i, :2] = 128 + 127 * whole[0], 255 * whole[1]
+                        continue
                 inv = np.linalg.inv(T[:3, :3])
                 got = [seen(tree, T[:3, :3] @ P[first[int(v)]] + T[:3, 3], N[first[int(v)]] @ inv, GROUND) for v in sample]
                 got.sort(key=lambda s: -s[1])

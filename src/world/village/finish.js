@@ -15,7 +15,7 @@ export const FINISH = {
   window: 19, ashlar: 20, drum: 21, brass: 22, hill: 23, inlay: 24, clay: 25, room: 26, flame: 27, counter: 28, seal: 29,
   glaze: 30, glass: 31, phial: 32, wicker: 33, leather: 34, painted: 35, metal: 36, bread: 37, straw: 38, ware: 39,
   frond: 40, sprig: 41, blaze: 42, fall: 43, needle: 44, broad: 45, blade: 46, crown: 47, spray: 48, splash: 49,   // cut out of cards (CUTOUT)
-  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57,
+  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, mote: 61,
 };
 const is = (...names) => '(' + names.map((n) => 'kind == ' + FINISH[n] + '.0').join(' || ') + ')';
 
@@ -528,7 +528,7 @@ export const SURFACE = `
     #ifdef VL_DAY
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.17, 0.24), 0.20 * smoothstep(150.0, 300.0, length(q.xz - vec2(0.0, 50.0))));
     #endif
-  } else if (${is('blaze')}) {
+  } else if (${is('blaze', 'mote')}) {
     vlPaint = vlBurn; vlLit = 1.0;
   } else if (${is('fall', 'spray', 'splash')}) {
     k = mix(vec3(0.95, 1.02, 1.06), vec3(1.80, 1.60, 1.48), vlDeep);
@@ -1056,6 +1056,74 @@ export const SURFACE = `
     vlMirror = film; vlGloss = mix(vlGloss, -0.55, film); k *= mix(1.0, 0.62, film);
     vlRipple = vec3(vlN2(w * 11.0) - 0.5, 0.0, vlN2(w * 11.0 + 19.0) - 0.5) * 0.07;
     #endif
+    if ((abs(q.x) < 4.5 || (abs(q.x) < 9.8 && up < 0.0)) && q.z > 79.3 && q.z < 152.6 && up < 0.5) {
+      ${'' /* The street (civic.py road()): blue-grey stones whose shape is the model's own. What lies lower than the road's top there is joint, and full of earth. */}
+      float ax = abs(q.x); float wheel = exp(-vlSq((ax - 0.72) / 0.095)); float top_ = 0.050 - 0.050 * vlSq(max(ax - 0.45, 0.0) / 2.2) - 0.036 * wheel;
+      bool kerb_ = ax > 2.108 || (ax > 2.088 && up > top_ + 0.012); bool step_ = !kerb_ && (up > top_ + 0.045 || (wn.y < 0.35 && up > 0.0)); bool road_ = !kerb_ && !step_;
+      float n1 = vlN2(q.xz * 5.3 + 3.0); float n2 = vlN2(q.xz * 21.0); float broad = vlF2(q.xz * 0.55 + 9.0); float blot = vlF2(q.xz * 2.1 + 40.0);
+      float way_ = exp(-vlSq((ax - 0.72) / 0.19)); float grown = smoothstep(0.57, 0.67, vlF2(q.xz * 0.83 + 60.0) + 0.10 * (n1 - 0.5)) * (1.0 - wheel); float grit = smoothstep(0.55, 0.64, vlF2(q.xz * 0.53 + 17.0) + 0.10 * (n1 - 0.5));      ${'' /* where grass has come up in the joints, and where they are full of grit to the brim */}
+      float low = top_ - up; float earth_ = road_ ? max(smoothstep(0.021, 0.036, low + 0.009 * max(grit, grown) + 0.012 * (n2 - 0.5) + 0.010 * (n1 - 0.5)), smoothstep(0.0080, 0.0050, up)) : ax > 2.42 && up < 0.137 ? 1.0 : 0.0;
+      ${'' /* the stone: close-grained, clouded, pocked where the lava had bubbles, paler where it is trodden, with here and there a flake gone */}
+      vec2 sx = u + 7.0; float close_ = vlMap(vlMapB, VL_ROCK, sx / 0.47, ux / 0.47, uy / 0.47); float coarse = vlMap(vlMapA, VL_STONE, sx / 1.3, ux / 1.3, uy / 1.3);
+      vec3 s_ = vec3(0.80, 0.91, 1.10) * mix(0.80, 1.20, blot) * (1.0 + 0.85 * close_ + 0.70 * coarse) * (0.92 + 0.20 * n1);
+      s_ = mix(s_, s_ * vec3(1.10, 1.02, 0.90), smoothstep(0.42, 0.66, broad));
+      float hole = smoothstep(0.66, 0.84, 0.65 * vlN2(u * 71.0) + 0.35 * vlN2(u * 29.0)) * smoothstep(0.30, 0.62, vlN2(u * 3.1 + 12.0)) * mid;
+      float flake = smoothstep(0.60, 0.66, vlF2(u * 4.3 + 80.0)) * mid;
+      s_ *= (1.0 - 0.52 * hole) * (1.0 - 0.13 * flake);
+      if (road_) {
+        s_ *= mix(vec3(1.0), vec3(0.32, 0.30, 0.29), min(wheel * (0.86 + 0.28 * n1), 1.0)) * (1.0 + 0.34 * exp(-vlSq((abs(ax - 0.72) - 0.19) / 0.060)));      ${'' /* the wheels' ways: dark down the middle, rubbed pale at either edge */}
+        s_ *= 1.0 - 0.34 * smoothstep(0.004, 0.024, low) * wide;
+        s_ *= mix(1.0, 0.66, smoothstep(1.62, 2.10, ax + 0.30 * (blot - 0.5)));                    ${'' /* what is washed to the gutters */}
+      } else {
+        float face_ = smoothstep(0.86, 0.45, wn.y); s_ *= mix(vec3(1.10, 1.08, 1.04), vec3(0.70, 0.69, 0.67) * (0.80 + 0.45 * vlF2(vec2(along * 5.0, up * 9.0))), face_);
+        s_ *= mix(0.58, 1.0, smoothstep(0.02, 0.13, up + 0.05 * (n1 - 0.5)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * 0.75, 0.40 * smoothstep(0.52, 0.66, vlF2(vec2(along * 1.1, up * 6.0) + 21.0)) * smoothstep(0.16, 0.05, up) * face_);
+      }
+      vec3 e_ = vec3(0.52, 0.46, 0.38) * (0.60 + 0.55 * n1) * (1.0 + 1.8 * vlMap(vlMapB, VL_GROUND, u / 0.55, ux / 0.55, uy / 0.55)) * mix(1.0, 0.62, smoothstep(0.020, 0.055, low));
+      if (road_) { e_ *= mix(vec3(1.0), vec3(1.45, 1.36, 1.20) * (0.72 + 0.56 * vlN2(q.xz * 83.0)), grit * (1.0 - grown)); e_ *= 1.0 - 0.45 * wheel; }
+      k = mix(s_, e_, earth_);
+      float blade = vlN2(q.xz * vec2(150.0, 61.0)) * 0.6 + vlN2(q.xz * vec2(57.0, 139.0)) * 0.4; float weed = road_ ? grown * smoothstep(0.019, 0.032, low + 0.018 * (blade - 0.4)) * smoothstep(0.30, 0.55, blade + 0.35 * n1) : 0.0;      ${'' /* its blades hang over the stones' edges */}
+      diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * vec3(0.66, 0.80, 0.52) * (0.55 + 0.90 * mix(0.5, blade, fine)), 0.72 * weed);
+      if (road_) k *= 1.0 - 0.50 * way_ * (0.75 + 0.5 * n1);                ${'' /* where every wheel has gone, stones and joints alike are darker: so it can be followed from the piazza */}
+      if (up > top_ - 0.006 && !kerb_ && (ax < 0.16 ? min(abs(q.z - 84.0), min(abs(q.z - 118.0), abs(q.z - 140.0))) < 1.3 : ax > 1.2 && (q.x > 0.0 ? abs(q.z - 128.0) : min(abs(q.z - 110.5), abs(q.z - 143.0))) < 0.16)) k *= vec3(0.50, 0.49, 0.48) * (0.75 + 0.5 * n1) * (wn.y > 0.5 ? 0.62 : 1.0);      ${'' /* what the way line climbs on: rough fill in its own shade */}
+      ${'' /* Nothing that lies on the ground throws a shadow (index.js, piles()): the crossing stones' and the kerbs' are worked out here. */}
+      if (road_) {
+        float shut = 0.62 * exp(-max(2.10 - ax, 0.0) / 0.045); float dark_ = 0.0;
+        #ifdef VL_DAY
+        vec2 sun_ = vlSunDir.xz / max(vlSunDir.y, 0.15); float reach_ = (2.10 - ax) / max(sign(q.x) * sun_.x, 0.001);      ${'' /* how high the sun's ray passes over the kerb's edge */}
+        dark_ = sign(q.x) * sun_.x > 0.0 ? 1.0 - smoothstep(0.10, 0.16, reach_) : 0.0;
+        #endif
+        float row = q.z < 101.0 ? 84.0 : q.z < 129.0 ? 118.0 : 140.0;
+        if (abs(q.z - row) < 1.5) for (int i = 0; i < 4; i++) {
+          #ifdef VL_DAY
+          vec2 at_ = q.xz - vec2(0.0, row) + sun_ * 0.062 * float(i);
+          #else
+          vec2 at_ = q.xz - vec2(0.0, row);
+          #endif
+          float bx = abs(at_.x); vec2 d_ = abs(vec2(bx - 1.435, at_.y)) - vec2(0.21, 0.36); vec2 g_ = abs(vec2(bx - 0.26, at_.y)) - vec2(0.05, 0.40);
+          float far_ = min(length(max(d_, 0.0)) + min(max(d_.x, d_.y), 0.0) - 0.125, length(max(g_, 0.0)) + min(max(g_.x, g_.y), 0.0) - 0.070);
+          if (i == 0) shut = max(shut, 0.72 * exp(-max(far_, 0.0) / 0.055));
+          dark_ = max(dark_, 1.0 - smoothstep(-0.012, 0.022 + 0.008 * float(i), far_));
+        }
+        k *= 1.0 - max(shut, 0.60 * dark_);
+      }
+      hgt = road_ || step_ ? 0.006 * n1 + 0.003 * n2 * fine - 0.004 * hole - 0.004 * flake : 0.010 * n1 + 0.005 * n2 - 0.005 * hole - 0.006 * flake;
+      hgt = mix(hgt, 0.006 * n2, earth_); vlRise *= mix(0.75, 1.0, earth_);
+      vlTilt = vec3(0.0); vlGloss = -0.20 * (1.0 - earth_) * (road_ ? 0.55 + 0.45 * wheel : 0.4); vlMirror = 0.0;
+      #ifdef VL_DAY
+      if (road_) { vlMirror = 0.16 * (1.0 - earth_) * smoothstep(0.35, 0.7, vVl.w / 255.0) * smoothstep(0.35, 0.65, blot + 0.3 * wheel); vlRipple = vec3(n1 - 0.5, 0.0, n2 - 0.5) * 0.10; }      ${'' /* polished: looked along, it has the sky in it */}
+      #else
+      k *= road_ ? mix(1.22, 1.9, earth_) : 1.75; if (!road_) k *= vec3(1.22, 1.0, 0.82);
+      if (wn.y > 0.6) {
+        ${'' /* after hours it has rained: a skin of water on every stone, and it stands in the ruts */}
+        float pool = max(smoothstep(0.35, 0.80, wheel) * (0.55 + 0.45 * smoothstep(0.35, 0.55, broad)), smoothstep(0.54, 0.66, broad) * 0.7) * (road_ ? 1.0 : 0.0);
+        float flat_ = smoothstep(0.80, 0.97, wn.y); float film_ = (0.56 + 0.40 * pool) * (1.0 - 0.75 * earth_) * mix(0.45, 1.0, flat_) * smoothstep(0.30, 0.65, vVl.w / 255.0) * (road_ ? 1.0 : 1.35);
+        vlMirror = film_; vlGloss = mix(vlGloss, -0.62, film_); k *= mix(1.0, 0.74, film_); hgt *= 1.0 - 0.8 * pool; vlRise *= 1.0 - 0.7 * film_;
+        vec3 lie_ = normalize(vVlNormal); vlRipple = (vec3(0.0, 1.0, 0.0) - lie_) * 0.88 + vec3(vlN2(q.xz * 3.1) - 0.5, 0.0, vlN2(q.xz * 3.1 + 19.0) - 0.5) * mix(0.075, 0.020, pool);      ${'' /* the water lies level over a worn edge, so a lamp's light goes across the stone; what followed the edge was an outline */}
+        vlTilt = vec3(0.0, 0.0, 0.036);
+      }
+      #endif
+    }
     if (!side && q.z > 90.2) { float trod = smoothstep(0.01, 0.42, vlTrodden(q.xz)); k *= 1.0 - 0.60 * trod; vlMirror *= 1.0 - 0.8 * trod; }      ${'' /* the street: what stands on it */}
   } else if (${is('counter')}) {
     ${'' /* A food counter is faced with offcuts: pieces of any marble there was, set in mortar like a mosaic of slabs. */}
@@ -1256,7 +1324,7 @@ const SORTS = {
   floor: ['slab', 'paving', 'inlay', 'basalt', 'earth', 'hill'],
   stone: ['marble', 'stone', 'water', 'window', 'bronze', 'brass', 'counter', 'seal', 'glaze', 'glass', 'phial', 'fruit'],
   cards: ['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'],
-  soft: ['blaze', 'fall', 'spray', 'splash'],
+  soft: ['blaze', 'mote', 'fall', 'spray', 'splash'],
 };
 const sorted = new Map(Object.entries(SORTS).flatMap(([sort, names]) => names.map((n) => [FINISH[n], sort])));
 export const sortOf = (finish) => sorted.get(finish) ?? 'wall';
@@ -1600,6 +1668,12 @@ float vlCov = 0.0;
     #else
     vlBurn = mix(vec3(0.080, 0.074, 0.145), vec3(0.165, 0.150, 0.265), cloud) + (high < 4.5 ? vec3(0.42, 0.15, 0.035) * exp(-t * high / 0.45) : vec3(0.0));      ${'' /* the fire's own light on it, but not over a chimney */}
     #endif
+  } else if (kind == ${FINISH.mote}.0) {                                 ${'' /* a light adrift: a bright heart, a soft warm edge, coming and going, and nothing at all against the eye. own.w: ten times the heart's radius */}
+    float r_ = length(vec2(s, t - 0.5)) * 2.0; float heart = max(0.90 * vVlOwn.w * 0.1 / max(vVlOwn.z, 0.001), 1.5 * fwidth(r_));
+    float awake = smoothstep(-0.95, 0.35, sin(f * (0.34 + 0.36 * sd) + sd * 47.0));
+    float core = exp(-vlSq(r_ / (heart * mix(0.55, 1.0, awake)))); float air_ = vlSq(max(1.0 - r_, 0.0)); air_ *= air_ * 0.55 + 0.45;
+    vlCov = max(min(1.7 * core, 1.0) * mix(0.15, 1.0, awake), mix(0.10, 0.42, awake) * air_) * smoothstep(0.25, 0.95, distance(cameraPosition, vVlPos));
+    vlBurn = mix(vec3(1.0, 0.46, 0.11), vec3(1.0, 0.90, 0.62), smoothstep(0.25, 0.85, core) * mix(0.35, 1.0, awake));
   } else if (kind == ${FINISH.blaze}.0) {                                ${'' /* a sheet of fire, turned to the eye: three tongues out of one foot, each growing and falling in its own time, torn as it climbs */}
     float coal_ = clamp((vVlOwn.w / max(vVlOwn.z, 0.001) - 1.0) * 2.5, 0.0, 1.0);
     float o = sd * 61.0; float v = f * 0.95 / sqrt(max(vVlOwn.z * 2.0, 0.05));
@@ -1616,6 +1690,9 @@ float vlCov = 0.0;
     d += (tear - 0.5) * (0.5 + 1.9 * smoothstep(0.05, 0.75, t));
     float rim = smoothstep(0.02, 0.20, d) * exp(-max(d - 0.20, 0.0) / 0.26); float thick = smoothstep(0.28, 0.90, d);
     float heat = clamp(0.46 + 0.34 * rim + 0.56 * thick - 0.74 * t + 0.55 * (tear - 0.5), 0.0, 1.0);
+    #ifndef VL_DAY
+    heat = clamp(heat - 0.10 - 0.16 * t, 0.0, 1.0);                      ${'' /* its own glow lies over it after hours, and made one yellow of it */}
+    #endif
     float root = smoothstep(0.0, 0.05, t - 0.09 * vlN2(vec2(s * 13.0 + o, v * 0.8)));
     vlCov = smoothstep(0.0, 0.26, d) * mix(0.42, 0.84, max(rim, thick)) * (1.0 - 0.62 * t) * root * smoothstep(1.0, 0.82, t) * smoothstep(0.50, 0.42, as);
     vlBurn = mix(mix(vec3(0.52, 0.040, 0.002), vec3(1.0, 0.17, 0.010), smoothstep(0.0, 0.32, heat)), mix(vec3(1.0, 0.40, 0.036), vec3(1.0, 0.76, 0.27), smoothstep(0.62, 1.0, heat)), smoothstep(0.30, 0.66, heat));

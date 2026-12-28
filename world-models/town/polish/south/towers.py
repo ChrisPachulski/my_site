@@ -99,6 +99,8 @@ def cut_at(p, room):
         return p
     if not bm.faces:
         return None
+    for f in bm.faces:
+        f.material_index = tkit.OPEN                                    # each face keeps its own way: geo() would guess a flat sheet's, and turned the street's whole ground face down
     cut = tkit.geo(bm)
     print('CUT %s %s %s: %d faces were %d' % (name, lay, mat, len(cut.C), len(g.C)), flush=True)
     back = np.linalg.inv(M)
