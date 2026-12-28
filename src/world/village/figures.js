@@ -19,6 +19,7 @@ const TURN = 1.15;                                                    // how far
 const NOTICE = 6;                                                     // and from how near
 const RAD = Math.PI / 180;
 const STEPS = [0.012, 0.03, 0.07];                                    // metres its corners are brought together by, further off
+const FEET = 16;                                                       // how far off the soft shade under somebody's feet is still told
 const FROM = [11, 26, 60];                                             // and from how far
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -578,7 +579,7 @@ const COATS = [
   ['#2b1a14', '#6b4334', '#9c7360', '#c9b09e', '#6d5a48', '#74485a', '#efe6da'],      // a red one
 ];
 const FLOCK_STEPS = [0.006, 0.014, 0.030];
-const FLOCK_FROM = [8, 17, 34];
+const FLOCK_FROM = [5, 11, 24];
 const SCARE = 2;
 const FLOCK_AT = 1.9;                                                 // how far from a roost's middle they walk
 const alarm = { at: null, t: -1e3, to: 0 };                           // the last to go up, for the rest of them, whichever mesh they are in
@@ -726,6 +727,7 @@ function flock(ctx, actor, uniforms, source) {
     if (eye) {
       const far = Math.min(...birds.map((b) => Math.hypot(b.x - eye.x, b.z - eye.z)));
       geometry.setDrawRange(...levels[FLOCK_FROM.filter((d) => far > d).length]);
+      shades.mesh.visible = far < FEET;
     }
   }
   return { id: actor.id, actor, mesh, box: { h: 0, r: -0.12 }, away: false, update, dispose: () => shades.dispose() };
