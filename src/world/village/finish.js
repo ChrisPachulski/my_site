@@ -139,29 +139,29 @@ export const SURFACE = `
     vec2 lo = step(cut, at) * cut; vec2 hi = mix(min(cut, size), size, step(cut, at));
     vec2 e = min(at - lo, hi - at);
     float n = vlH2(vec2(seed * 91.0 + step(cut.x, at.x), seed * 13.0 + step(cut.y, at.y) * 2.0));
-    float worn = vlN2(q.xz * 7.0);
-    float gape = 0.007 * vlSq(vlH2(vec2(seed * 57.0 + step(cut.x, at.x), 4.0 + step(cut.y, at.y)))) - 0.003;                          ${'' /* some stones lie close and some have drawn apart */}
-    float d = min(e.x, e.y) - gape * wide + (worn - 0.60) * 0.007 * mid + 0.005 * (vlN2(q.xz * 23.0) - 0.6) * mid;
-    float corner = length(max(0.07 * n - e, 0.0)) * step(0.72, fract(n * 7.7));
+    float worn = vlN2(q.xz * 7.0); float pitted = smoothstep(0.35, 0.95, fract(seed * 63.1));                 ${'' /* some stones are of the open bed and some of the close one */}
+    float gape = 0.0035 * vlSq(vlH2(vec2(seed * 57.0 + step(cut.x, at.x), 4.0 + step(cut.y, at.y)))) - 0.003;                          ${'' /* some stones lie close and some have drawn apart */}
+    float d = min(e.x, e.y) - gape * wide + (worn - 0.55) * 0.006 * mid + 0.006 * (vlN2(q.xz * 23.0) - 0.6) * mid;
+    float corner = max(0.075 * n - e.x - e.y, 0.0) * step(0.72, fract(n * 7.7));
     d -= corner * 0.7 * mid;
     float joint = 1.0 - smoothstep(0.001, 0.0045 + 0.8 * px, d);
-    joint = max(joint, 0.90 * (1.0 - smoothstep(0.002, 0.0045 + 0.8 * px, min(e.x, e.y)))) * min(1.0, 0.009 / px);      ${'' /* and never closes; from far off a pixel is mostly stone, and drawn whole the joints were a net over the square */}
+    joint = max(joint, 0.90 * (1.0 - smoothstep(0.002, 0.0045 + 0.8 * px, min(e.x, e.y)))) * min(1.0, 0.017 / px);      ${'' /* and never closes; from far off a pixel is mostly stone, and drawn whole the joints were a net over the square */}
     float bed = vlN2(q.xz * mix(vec2(1.3, 11.0), vec2(10.0, 1.5), step(0.5, n)) + n * 40.0);
     float stain = vlF2(q.xz * 0.42);
     ${'' /* most stones are of one bed and lie near each other in tone; one in twelve is another's */}
-    float odd = step(0.92, fract(n * 23.7)); k *= 0.93 + 0.13 * n + odd * (0.20 * step(0.6, fract(n * 71.0)) - 0.17);
+    float odd = step(0.90, fract(n * 23.7)); k *= 0.86 + 0.25 * n + odd * (0.34 * step(0.6, fract(n * 71.0)) - 0.22);
     vlTilt = (vec3(n, 0.5, fract(n * 13.7)) - 0.5) * 0.050;
     #ifdef VL_DAY
-    k *= mix(vec3(1.10, 1.01, 0.87), vec3(1.02, 0.99, 0.92), fract(n * 5.3)) * 1.02;
+    k *= mix(vec3(1.10, 1.00, 0.85), vec3(0.99, 0.985, 0.94), fract(n * 5.3)) * 1.02;
     #else
     k *= mix(vec3(1.05, 0.99, 0.89), vec3(0.88, 0.96, 1.05), fract(n * 5.3));
     #endif
     vec2 lay = n > 0.5 ? u.yx : u; vec2 lx = n > 0.5 ? ux.yx : ux; vec2 ly = n > 0.5 ? uy.yx : uy;                  ${'' /* each stone from its own part of the bed */}
     ${'' /* Travertine: laid down in water, so it runs in long bands, and along the soft ones in rows of small open holes. */}
     vec2 t_ = lay + vec2(0.0, 0.10 * (vlN2(lay * vec2(1.1, 2.3) + n * 19.0) - 0.5));
-    float grain = vlMap(vlMapA, VL_STONE, t_ * vec2(0.86, 1.0) / 0.62 + n * vec2(17.3, 9.1), lx * vec2(0.86, 1.0) / 0.62, ly * vec2(0.86, 1.0) / 0.62); vlRise += 0.005 * vlLast;
+    float grain = vlMap(vlMapA, VL_STONE, t_ / 0.85 + n * vec2(17.3, 9.1), lx / 0.85, ly / 0.85); vlRise += 0.005 * vlLast;
     float band_ = vlN2(t_ * vec2(0.8, 5.0) + n * 31.0); float line_ = vlN2(t_ * vec2(5.0, 29.0) + n * 53.0); float soft_ = smoothstep(0.52, 0.80, 0.7 * vlN2(t_ * vec2(1.3, 9.0) + n * 17.0) + 0.3 * vlN2(t_ * vec2(5.0, 13.0) + n * 3.0));
-    k *= 1.0 + 1.15 * grain + 0.15 * (band_ - 0.5) * wide + 0.12 * (line_ - 0.5) * mid; k *= mix(vec3(1.0), vec3(1.02, 0.97, 0.89), smoothstep(0.46, 0.80, band_));
+    k *= 1.0 + 0.80 * grain + 0.11 * (band_ - 0.5) * wide + 0.07 * (line_ - 0.5) * mid + 0.34 * (vlF2(q.xz * 1.7 + n * 23.0) - 0.5) * wide; k *= mix(vec3(1.0), vec3(1.02, 0.97, 0.89), smoothstep(0.46, 0.80, band_));
     float crack = abs(dot(at - size * 0.5, vec2(cos(n * 40.0), sin(n * 40.0))) + 0.10 * (vlN2(q.xz * 3.7) - 0.5) + 0.02 * vlN2(q.xz * 19.0));
     crack = (1.0 - smoothstep(0.0015, 0.004 + 0.7 * px, crack)) * step(0.90, fract(n * 11.3)) * mid;
     k *= 1.0 - 0.60 * crack;
@@ -224,8 +224,8 @@ export const SURFACE = `
     }
     float chip = smoothstep(0.80, 0.90, vlN2(q.xz * 5.1 + 31.0)) * mid;
     k *= 1.0 - 0.14 * chip;
-    float pocks = max(smoothstep(0.66, 0.80, vlN2(t_ * vec2(74.0, 139.0) + n * 9.0)) * (0.35 + 0.65 * soft_), smoothstep(0.76, 0.86, vlN2(t_ * vec2(29.0, 57.0) + n * 5.0)) * (0.20 + 0.80 * soft_)) * mix(0.4, 1.0, fine);
-    k *= 1.0 - 0.66 * pocks * mid - 0.05 * soft_ * wide; pocks *= mid;
+    float pocks = max(smoothstep(0.66, 0.80, vlN2(t_ * vec2(74.0, 139.0) + n * 9.0)) * (0.20 + 0.50 * soft_ + 0.45 * pitted), smoothstep(0.80 - 0.10 * pitted, 0.90 - 0.06 * pitted, vlN2(t_ * vec2(25.0, 43.0) + n * 5.0)) * min(1.0, 0.25 + soft_ + 0.6 * pitted)) * mix(0.4, 1.0, fine);
+    k *= 1.0 - 0.56 * pocks * mid - 0.05 * soft_ * wide; pocks *= mid;
     k *= 1.0 - 0.13 * smoothstep(0.55, 0.80, vlF2(q.xz * 1.9 + 21.0)) * wide;                                      ${'' /* tread and spill */}
     #ifdef VL_DAY
     const vec3 deep0_ = vec3(0.17, 0.15, 0.13); const vec3 deep1_ = vec3(0.34, 0.30, 0.25);
@@ -248,7 +248,7 @@ export const SURFACE = `
     vlGloss = mix(vlGloss, -0.62, vlMirror);
     hgt *= 0.0; vlRise *= 1.0 - smoothstep(0.0, 0.5, vlMirror);          ${'' /* under water: a joint is its colour, or a lamp's glint weaves on it */}
     k *= mix(1.0, 0.52, vlMirror);
-    vlTilt *= 0.75 - 0.30 * pool;                                          ${'' /* each stone lies a little its own way, and breaks off what the next one shows */}
+    vlTilt *= 1.25 - 0.45 * pool;                                          ${'' /* each stone lies a little its own way, and breaks off what the next one shows */}
     vlRipple = vec3(vlN2(q.xz * 3.1) - 0.5, 0.0, vlN2(q.xz * 3.1 + 19.0) - 0.5) * mix(0.060, 0.022, pool);
     #endif
   } else if (${is('plaster', 'dado', 'infill')}) {

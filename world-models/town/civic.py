@@ -386,7 +386,7 @@ def graph_line(width=0.34):
     return m
 
 
-def rows(x0, x1, z0, z1, y, seed, deep=(0.80, 1.35), long=(0.95, 2.40), joint=0.010, sunk=0.005, patched=0.035):
+def rows(x0, x1, z0, z1, y, seed, deep=(0.55, 1.00), long=(0.65, 1.60), joint=0.004, sunk=0.005, patched=0.035):
     """Paving in rough rows from x0 to x1, no two of one depth nor their stones of one length, no joint running on into the next row's: where each slab of a
     metre is laid. Some have sunk a little, and here and there a broken one has been made good with small pieces."""
     r = tkit.rng(('rows', seed))
@@ -400,13 +400,13 @@ def rows(x0, x1, z0, z1, y, seed, deep=(0.80, 1.35), long=(0.95, 2.40), joint=0.
         while x < x1 - 1e-6:
             for _ in range(6):
                 w = near(r.uniform(*long))
-                if all(abs(x + w - c) > 0.16 for c in before):
+                if all(abs(x + w - c) > 0.12 for c in before):
                     break
             if x1 - x - w < long[0] * 0.7:
                 w = x1 - x if x1 - x < long[1] * 1.1 else near((x1 - x) / 2)
             low = y - (0.010 if sunk > 0.004 and r.random() < 0.05 else sunk * int(3 * r.random()) / 2)
             cells = [(x, z, w, d)]
-            if r.random() < patched and w > 1.0 and d > 0.8:
+            if r.random() < patched and w > 1.0 and d > 0.65:
                 a, b = near(w * r.uniform(0.35, 0.6)), near(d * r.uniform(0.4, 0.6))
                 cells = [(x, z, a, d), (x + a, z, w - a, b), (x + a, z + b, w - a, d - b)]
             out += [place(p + s / 2, low, q + t / 2, 0, (s - joint, 1, t - joint)) for p, q, s, t in cells]
