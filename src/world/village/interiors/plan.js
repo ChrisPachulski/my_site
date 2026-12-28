@@ -371,7 +371,7 @@ export const INTERIORS = [
       { id: 'couch', at: [34.66, 11.75], half: [0.98, 0.46] },
       { id: 'button', at: [36.03, 11.5], r: 0.22 },
       { id: 'lantern', at: [33.42, 14.1], r: 0.4 },
-      { id: 'stool', at: [33.3, 14.96], r: 0.24 },
+      { id: 'stool', at: [33.22, 14.63], r: 0.24 },
       { id: 'masks', at: [36.93, 15.35], half: [0.17, 1.16] },
       { id: 'cards', at: [37.0, 12.95], half: [0.1, 0.98] },
       { id: 'pair', at: [33.3, 9.75], r: 0.27 },

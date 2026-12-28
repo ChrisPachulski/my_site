@@ -490,7 +490,7 @@ def lantern():
         for s in (-1, 1):
             room.area(LAMP, spot(M, s * 0.17, T + 0.20, -0.09), spot(M, s * 1.2, T - 0.2, 0.0), 0.06, 0.12, 9)
     # A box of more glasses, on the floor by its foot.
-    C = at(33.17, 0, 14.42, 96)
+    C = at(33.17, 0, 13.58, 96)
     put = put_in(C)
     put('deal', [block(-0.17, 0.17, 0.0, 0.014, -0.085, 0.085, bevel=0.002)] + [block(-0.17, 0.17, 0.014, 0.125, s * 0.079 - 0.006, s * 0.079 + 0.006, bevel=0.002) for s in (-1, 1)] + [block(s * 0.164 - 0.006, s * 0.164 + 0.006, 0.014, 0.125, -0.073, 0.073, bevel=0.002) for s in (-1, 1)], grain='x')
     for k in range(6):
@@ -522,7 +522,7 @@ def cat():
 
 
 def minder():
-    M = at(33.30, 0, 14.96)
+    M = at(33.22, 0, 14.63)
     put = put_in(M)
     put(WOOD, [tube([(0.150 * math.cos(a), 0, 0.150 * math.sin(a)), (0.120 * math.cos(a), 0.30, 0.120 * math.sin(a)), (0.085 * math.cos(a), 0.64, 0.085 * math.sin(a))], [0.014, 0.020, 0.014], 10) for a in (TAU * k / 3 + 0.3 for k in range(3))])
     put('odeonbrass', geo(ring(0.131, 0.0062, 22, 5)), shift(0, 0.21, 0))
@@ -838,7 +838,7 @@ def wardrobe():
             for key, g in some.items():
                 put(mats[('cloth', 'trim', 'sash').index(key)], g, G, tone=0.45 + 0.1 * k, soft=True)
         put(WOOD, store.hanger(), G @ np.diag([0.55, 1.0, 1.0, 1.0]))
-    T = shift(-0.12, 0, 0.215)
+    T = shift(-0.24, 0, 0.215)
     put('leather', block(-0.40, 0.40, 0.03, 0.30, -0.165, 0.165, bevel=0.012), T, dice=0.2)
     put('leather', geo(loft([[(x, 0.305 + 0.105 * math.sin(a), 0.168 * math.cos(a)) for a in np.linspace(0, math.pi, 13)] for x in (-0.402, -0.27, -0.15, 0.15, 0.27, 0.402)])), T, soft=True)
     for x in (-0.30, 0.0, 0.30):
