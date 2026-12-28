@@ -420,7 +420,7 @@ export const SURFACE = `
     if (kind == ${FINISH.marble}.0 && q.z < 15.0 && q.y > 4.45 && q.y < 12.75 && vVlOwn.z <= 0.0 && dot(q.xz, q.xz) > 240.0 && dot(q.xz, q.xz) < 267.0) {
       ${'' /* The drum's three cornices: cut in lengths, no two from one bed, their joints open; the lower edge of the slab that overhangs is broken away here and there. */}
       float tier = q.y < 6.0 ? 4.70 : q.y < 10.0 ? 8.90 : 12.26; float w = atan(q.x, q.z) * 15.6; float at_ = w / 1.13 + 0.37 * tier; float n = vlH2(vec2(floor(at_), tier)); float e = min(fract(at_), 1.0 - fract(at_)) * 1.13;
-      k *= mix(vec3(0.89, 0.87, 0.83), vec3(1.07, 1.07, 1.06), n) * (1.0 - 0.36 * (1.0 - smoothstep(0.003, 0.010 + px, e)) * wide); hgt += 0.003 * smoothstep(0.0, 0.02, e);
+      k *= mix(vec3(0.89, 0.87, 0.83), vec3(1.07, 1.07, 1.06), n) * (1.0 - 0.42 * (1.0 - smoothstep(0.002, 0.005 + 0.6 * px, e)) * wide);
       float over_ = q.y - tier; float bite = over_ > -0.03 && over_ < 0.24 ? 0.26 * smoothstep(0.76, 0.86, vlN2(vec2(w * 1.3, tier))) * (0.55 + 0.45 * vlN2(vec2(w * 9.0, tier))) - over_ : -1.0;
       float gone_ = smoothstep(0.0, 0.006 + px, bite); k *= mix(1.0, 0.72 + 0.30 * vlN2(vec2(w * 21.0, q.y * 23.0)) - 0.30 * smoothstep(0.035, 0.0, bite), gone_ * wide); hgt -= 0.012 * gone_ * mid;
       k *= mix(vec3(1.0), vec3(0.60, 0.57, 0.52), 0.75 * smoothstep(0.46, 0.74, vlN2(vec2(w * 3.1, tier + q.y * 0.3))) * smoothstep(0.42, 0.0, over_));
