@@ -189,7 +189,7 @@ export const THINGS = [
   ...[[-26.05, 50.9], [-26.05, 63.6], [26.05, 41.65], [26.05, 56.15], [26.05, 74.6]].map((at, i) => ({ id: 'shop-sign-' + (i + 1), kind: 'shop-sign', at, half: [0.4, 0.25], y: [2.65, 3.45], reach: 8 })),
   ...[-1, 1].map((s, i) => ({ id: 'cypress-' + (i + 1), kind: 'cypress', at: [28.4 * s, 32.2], half: [0.8, 0.8], y: [0, 5], reach: 9, sign: { top: 1.3, side: 3.4 } })),
   { id: 'fork', at: [0, 43.6], half: [0.6, 0.6], y: [-0.05, 0.1] },
-  // On the Workshop's roof: the eagle on the pediment's peak, and after hours the dragon behind it. past: asked from
+  // On the Workshop's roof: the eagle on the pediment's peak, and after hours the dragon that stands on it. past: asked from
   // this far south and no nearer, where the Workshop's own front is not in the way; off: how far off is a good look at it.
-  { id: 'sky', reach: 70, day: { at: [0, 30.5], half: [1.5, 1], y: [16.8, 19.2], past: 38, off: 28 }, night: { at: [0, 11], half: [8, 8], y: [22, 33], past: 56, off: 56, sign: { top: 35 } } },
+  { id: 'sky', reach: 70, day: { at: [0, 30.5], half: [1.5, 1], y: [16.8, 19.2], past: 38, off: 28 }, night: { at: [0.5, 27], half: [8, 5], y: [17.5, 32.5], past: 46, off: 38, sign: { top: 33.4 } } },
 ];
