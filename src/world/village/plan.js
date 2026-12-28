@@ -155,6 +155,9 @@ export const CAST = [
   { id: 'apprentice', at: [25.2, 51.5], faces: [25.2, 50.5], pose: 'hold', verb: 'ask', keeper: 'recask', ...who('caster-boy', 'bellows-mouse') },
   { id: 'banker', at: [24.95, 53.3], faces: [23.9, 53.3], pose: 'sit', verb: 'ask', keeper: 'mortgage-ops', ...who('changer', 'raccoon-banker') },
   { id: 'client', at: [22.9, 53.7], faces: [23.9, 53.7], pose: 'point', verb: 'ask', keeper: 'mortgage-ops', ...who('client-d', 'client-n') },
+  // The pigeons, by Office hours: twelve, three to a mesh. flock: the first's number, how many; roosts: where they settle, the first where they are met. at is the bench: whoever
+  // is of the cast is solid there (ground.js), and it is so already. Nobody to ask.
+  ...[0, 3, 6, 9].map((first, i) => ({ id: 'pigeons-' + (i + 1), at: [7.5, 55], faces: [7.5, 56], pose: 'flock', verb: null, keeper: null, flock: [first, 3], roosts: [[9.6, 59.2], [-9.6, 60.6], [-8.6, 41.2], [10.2, 41.4], [6.2, 71.6]], day: { kind: 'birds', figure: 'pigeon' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } })),
 ];
 
 export const KEEPER_VERB = { ask: 'Ask', call: 'Call' };

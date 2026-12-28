@@ -263,11 +263,24 @@ function unpack(source) {
   });
 }
 
+// Each corner the colour of its place on its primitive's ramp. ramps: [{ at: the file's colour attribute, stops: [colour, ...] }], as they were gathered.
+function dyed(geometry, ramps) {
+  const c = geometry.attributes.color.array;
+  let done = 0;
+  for (const { at, stops } of ramps) for (let i = 0; i < at.count; i += 1, done += 1) {
+    const k = at.getZ(i) * (stops.length - 1);
+    const a = stops[Math.min(stops.length - 1, Math.floor(k))];
+    const b = stops[Math.min(stops.length - 1, Math.floor(k) + 1)];
+    for (const [j, key] of ['r', 'g', 'b'].entries()) c[done * 3 + j] *= a[key] + (b[key] - a[key]) * (k % 1);
+  }
+}
+
 // source: the figure's node in its file (index.js), or a stand-in's.
 export function makeFigure(ctx, actor, uniforms, source) {
   const { THREE, mode, rig } = ctx;
   const who = actor[mode];
   if (who.kind === 'nobody') return nobody(THREE, actor);
+  if (who.kind === 'birds') return flock(ctx, actor, uniforms, source);
   const { bones, pose: held, lift = 0, act = {}, poses = null, calm = 1 } = source.userData;      // calm: how much of its head it gives a visitor
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
@@ -288,16 +301,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
   });
   const turns = new Float32Array(PARTS * 16);
   const geometry = mass.build();
-  let done = 0;
-  for (const { at, stops } of ramps) {
-    const c = geometry.attributes.color.array;
-    for (let i = 0; i < at.count; i += 1, done += 1) {
-      const k = at.getZ(i) * (stops.length - 1);
-      const a = stops[Math.min(stops.length - 1, Math.floor(k))];
-      const b = stops[Math.min(stops.length - 1, Math.floor(k) + 1)];
-      for (const [j, key] of ['r', 'g', 'b'].entries()) c[done * 3 + j] *= a[key] + (b[key] - a[key]) * (k % 1);
-    }
-  }
+  dyed(geometry, ramps);
   const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, source.userData.face, bones.findIndex(([name]) => name === 'head')));
   mesh.name = 'actor-' + actor.id;
 
@@ -319,7 +323,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
   }
 
   const [x, z] = actor.at;
-  const yaw = Math.atan2(actor.faces[0] - x, actor.faces[1] - z);
+  let yaw = Math.atan2(actor.faces[0] - x, actor.faces[1] - z);
   mesh.position.set(x, height(x, z), z);
   mesh.rotation.y = yaw;
   const euler = new THREE.Euler();
@@ -463,8 +467,64 @@ export function makeFigure(ctx, actor, uniforms, source) {
     for (const name of ['wing-fore.L', 'wing-fore.R', 'wing-hand.L', 'wing-hand.R']) turn(name, p(name));
   }
 
+  // One who goes somewhere: round actor.path, [x, z] each and back to the first, at actor.pace metres a second, over 1.6 at a run. They wait for a
+  // visitor who is before them; nobody is stopped by them (ground.js has them where at is, which is in something solid already).
+  const way = actor.path && actor.path.map((p, i, all) => { const q = all[(i + 1) % all.length]; return { p, q, l: Math.hypot(q[0] - p[0], q[1] - p[1]) }; });
+  const round_ = way?.reduce((n, w) => n + w.l, 0);
+  let gone = way ? (actor.from ?? 0) % round_ : 0;
+  let pace = 0;
+  let stride = 0;
+  const steps = way && underfoot(ctx, 1);
+  if (steps) mesh.add(steps.mesh);
+  function walk(t, dt, eye) {
+    const ran = actor.pace > 1.6;
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+    const [ex, ez] = eye ? [eye.x - mesh.position.x, eye.z - mesh.position.z] : [99, 99];
+    const near = Math.hypot(ex, ez);
+    const before = ex * sin + ez * cos;
+    const stop = near < 0.9 || (near < (ran ? 2.6 : 1.9) && before > 0.45 * near);
+    pace += ((stop ? 0 : actor.pace) - pace) * (1 - Math.exp(-dt / (stop ? 0.16 : 0.4)));
+    gone = (gone + pace * dt) % round_;
+    let left = gone;
+    let i = 0;
+    while (left > way[i].l && i < way.length - 1) { left -= way[i].l; i += 1; }
+    const { p: from, q: to, l } = way[i];
+    const [px, pz] = [from[0] + ((to[0] - from[0]) * left) / l, from[1] + ((to[1] - from[1]) * left) / l];
+    const turning = wrap(Math.atan2(to[0] - from[0], to[1] - from[1]) - yaw);
+    yaw += turning * (1 - Math.exp(-dt / 0.28));
+    mesh.position.set(px, height(px, pz), pz);
+    mesh.rotation.y = yaw;
+    mesh.updateMatrixWorld(true);
+    people(t, dt, eye);
+    const tall = headY / 1.55;
+    stride += (pace * dt * 3.1) / (tall * (ran ? 1.45 : 1));           // radians: two steps, 1.4 m and 2 m at a run, to a round
+    const much = Math.min(1, pace / actor.pace);
+    const swing = (ran ? 0.72 : 0.42) * much;
+    raise(lift + (Math.abs(Math.cos(stride)) - 0.8) * (ran ? 0.055 : 0.022) * much * tall);
+    turn('pelvis', null, 0, 0.09 * much * Math.sin(stride), 0.02 * much * Math.cos(stride));
+    for (const [side, s] of [['L', 0], ['R', Math.PI]]) {
+      const a = Math.sin(stride + s);
+      const lifted = Math.max(0, Math.cos(stride + s));                // this leg is coming forward
+      const knee = (ran ? 1.25 : 0.72) * lifted * much + (ran ? 0.25 : 0.06) * much;
+      turn('thigh.' + side, null, -swing * a - 0.35 * knee * lifted);
+      turn('shin.' + side, null, knee);
+      turn('foot.' + side, null, 0.45 * swing * a - 0.25 * knee);
+      if (actor.free?.includes(side)) {
+        turn('upperarm.' + side, null, (ran ? 0.55 : 0.38) * a * much);
+        turn('forearm.' + side, null, -(ran ? 0.7 : 0.12) * much + 0.12 * a * much);
+      }
+    }
+    turn('hoop', null, gone / 0.385);
+    steps.put(0, 0, 0, 0.02, 0, 0.26 * tall, 0.30 * tall, 0.55);
+    if (eye) {
+      mesh.visible = near < 90;
+      geometry.setDrawRange(...levels[FROM.filter((d) => near > d).length]);
+    }
+  }
+
   function update(t, dt, eye, at = null) {
     if (at) beast(t, dt, eye, at);
+    else if (way) walk(t, dt, eye);
     else people(t, dt, eye);
     settle();
   }
@@ -504,7 +564,204 @@ export function makeFigure(ctx, actor, uniforms, source) {
       return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
     });
   }
-  return { id: actor.id, actor, mesh, box, away: false, around, show, likeness, update, dispose: () => root.clear() };
+  return { id: actor.id, actor, mesh, box: way ? { h: 0, r: -0.12 } : box, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+}
+
+// Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
+// when a visitor comes within SCARE metres of one, it and those by it go up and settle at another of the actor's roosts, [x, z] each.
+// They are nobody to aim at (box), and sight.js never makes a likeness of them.
+// COATS: the seven places of PLUME (world-models/town/forecourt.py): near black, slate, blue-grey, a closed wing's grey, the neck's green and violet, white.
+const COATS = [
+  null,                                                               // the file's own: a blue-grey bird with two bars
+  ['#15161a', '#3b3f49', '#5f6570', '#757b86', '#2f5c4c', '#54395f', '#d8d5cd'],      // a dark one
+  ['#2a2b31', '#6d727c', '#a9aeb6', '#d3d4d4', '#5d8573', '#7d6486', '#f0eee8'],      // a pale one
+  ['#2b1a14', '#6b4334', '#9c7360', '#c9b09e', '#6d5a48', '#74485a', '#efe6da'],      // a red one
+];
+const FLOCK_STEPS = [0.006, 0.014, 0.030];
+const FLOCK_FROM = [8, 17, 34];
+const SCARE = 2;
+const FLOCK_AT = 1.9;                                                 // how far from a roost's middle they walk
+const alarm = { at: null, t: -1e3, to: 0 };                           // the last to go up, for the rest of them, whichever mesh they are in
+function flock(ctx, actor, uniforms, source) {
+  const { THREE, mode, rig } = ctx;
+  const { bones } = source.userData;
+  const [first, each] = actor.flock;
+  const N = bones.length;
+  if (each * N > PARTS) throw new Error('village: ' + each + ' birds of ' + N + ' bones, the material turns ' + PARTS);
+  unpack(source);
+  source.updateMatrixWorld(true);
+  const mass = gather(ctx);
+  const stops = [];
+  for (let k = 0; k < each; k += 1) {
+    const own = COATS[[0, 1, 0, 2, 0, 3, 1, 0, 2, 0, 1, 0][(first + k) % 12]];
+    source.traverse((o) => {
+      if (!o.isMesh) return;
+      const { ramp, finish } = o.geometry.userData;
+      const [kind, rough, light = 0] = WEAR[finish];
+      const { color, position, normal } = o.geometry.attributes;
+      mass.add({ geometry: { attributes: { position, normal, color: { itemSize: 4, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: () => 128 / 255, getW: (i) => color.getW(i) + (k * N) / 255 } }, index: o.geometry.index } }, o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
+      stops.push({ at: color, stops: (own && ramp.length === own.length ? own : ramp.map((c) => c[mode === 'day' ? 0 : 1])).map((c) => rig.color(c)) });
+    });
+  }
+  const geometry = mass.build();
+  dyed(geometry, stops);
+  const turns = new Float32Array(PARTS * 16);
+  const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, null, -1));
+  mesh.name = 'actor-' + actor.id;
+  mesh.position.set(actor.at[0], height(...actor.at), actor.at[1]);
+  const levels = levelsOf(ctx, geometry, FLOCK_STEPS);
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3);
+  const at = Object.fromEntries(bones.map(([name, , head], i) => [name, { i, head }]));
+  const shades = underfoot(ctx, each);
+  mesh.add(shades.mesh);
+
+  const dice = (() => { let s = 7919 * (first + 1); return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
+  const place = (roost, n) => {                                       // the n-th bird's place about a roost: no two on one spot
+    const a = n * 2.39996 + roost * 1.7;
+    const r = 0.45 + 0.42 * Math.sqrt(n);
+    return [actor.roosts[roost][0] + Math.sin(a) * r, actor.roosts[roost][1] + Math.cos(a) * r];
+  };
+  const birds = Array.from({ length: each }, (_, k) => {
+    const [x, z] = place(0, first + k);
+    return { n: first + k, roost: 0, x, z, y: 0, yaw: dice() * 6.283, to: null, does: 'stand', until: dice() * 2, step: dice() * 6, dip: 0, bow: 0, head: 0, turn: 0, open: 0, air: null, size: 0.92 + 0.16 * dice() };
+  });
+  const [root, local, m4, q, euler, one, spot] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Euler(), new THREE.Vector3(), new THREE.Vector3()];
+  // A bone turned about its joint, laid at where, and this size.
+  const joint = (out, base, where, rx, ry, rz, size, head) => out.multiplyMatrices(base, m4.compose(spot.set(...where), q.setFromEuler(euler.set(rx, ry, rz, 'YXZ')), one.setScalar(size))).multiply(m4.makeTranslation(-head[0], -head[1], -head[2]));
+
+  function next(b, t) {                                               // what it does now: mostly it pecks its way along
+    const r = dice();
+    const [cx, cz] = actor.roosts[b.roost];
+    b.does = r < 0.42 ? 'peck' : r < 0.78 ? 'walk' : 'stand';
+    b.until = t + (b.does === 'peck' ? 1.2 + 2.2 * dice() : b.does === 'walk' ? 1.5 + 2.5 * dice() : 0.8 + 2.4 * dice());
+    if (b.does === 'walk') {
+      const a = dice() * 6.283;
+      const d = FLOCK_AT * Math.sqrt(dice());
+      b.to = [cx + Math.sin(a) * d, cz + Math.cos(a) * d];
+    }
+  }
+  function flush(b, t, eye) {
+    if (t - alarm.t > 1.6) {                                          // the first of them picks where to: well away from who comes
+      const far = actor.roosts.map(([x, z], i) => [i, Math.hypot(x - eye.x, z - eye.z)]).filter(([i, d]) => i !== b.roost && d > 9);
+      alarm.to = (far[Math.floor(dice() * far.length)] ?? [(b.roost + 1) % actor.roosts.length])[0];
+    }
+    Object.assign(alarm, { at: [b.x, b.z], t });
+    b.roost = alarm.to;
+    const [x, z] = place(b.roost, b.n);
+    const long = Math.hypot(x - b.x, z - b.z);
+    b.air = { from: [b.x, b.z], to: [x, z], t, takes: 0.9 + long / 7.5, high: Math.min(5.6, 1.4 + long * 0.17), beat: 5.2 + 0.8 * dice(), out: (dice() - 0.5) * 3.2 };
+    b.does = 'fly';
+  }
+  function one_(b, k, t, dt, eye) {
+    const near = eye ? Math.hypot(eye.x - b.x, eye.z - b.z) : 99;
+    if (!b.air && eye && (near < SCARE || (alarm.at && t - alarm.t < 0.9 && t - alarm.t > 0.06 * (b.n % 7) && Math.hypot(alarm.at[0] - b.x, alarm.at[1] - b.z) < 2.6 && near < 7))) flush(b, t, eye);
+    const soft = (now, to, s) => now + (to - now) * (1 - Math.exp(-dt / s));
+    let tilt = 0;
+    let bob = 0;
+    let bank = 0;
+    if (b.air) {
+      const u = clamp((t - b.air.t) / b.air.takes, 0, 1);
+      const go = smooth(u);
+      const [ax, az] = b.air.from;
+      const [bx, bz] = b.air.to;
+      const l = Math.hypot(bx - ax, bz - az) || 1;
+      const side = Math.sin(Math.PI * go) * b.air.out;
+      const [x, z] = [ax + (bx - ax) * go + ((bz - az) / l) * side, az + (bz - az) * go - ((bx - ax) / l) * side];
+      const to = Math.atan2(x - b.x, z - b.z);
+      if (Math.hypot(x - b.x, z - b.z) > 1e-4) { const d = wrap(to - b.yaw); b.yaw += d * (1 - Math.exp(-dt / 0.12)); bank = clamp(-d * 0.9, -0.7, 0.7); }
+      [b.x, b.z] = [x, z];
+      b.y = b.air.high * Math.min(1, 3.2 * u) * smooth(clamp((1 - u) / 0.45, 0, 1));
+      tilt = -0.75 * smooth(clamp(1 - u / 0.25, 0, 1)) - 0.95 * smooth(clamp((u - 0.80) / 0.14, 0, 1)) * smooth(clamp((1.0 - u) / 0.05, 0, 1));
+      b.open = u > 0.985 ? 0 : 1;
+      if (u >= 1) { b.air = null; b.y = 0; b.open = 0; b.does = 'stand'; b.until = t + 0.6 + dice(); }
+    } else {
+      if (t > b.until) next(b, t);
+      if (b.does === 'walk') {
+        const [dx, dz] = [b.to[0] - b.x, b.to[1] - b.z];
+        const d = wrap(Math.atan2(dx, dz) - b.yaw);
+        b.yaw += clamp(d, -4 * dt, 4 * dt);
+        const go = Math.min(0.34 * dt * clamp(1.2 - Math.abs(d), 0, 1), Math.hypot(dx, dz));
+        b.x += Math.sin(b.yaw) * go;
+        b.z += Math.cos(b.yaw) * go;
+        b.step += go * 52;
+        bob = 0.011 * Math.sin(b.step * 2);                           // the head stays where it is while the body walks on under it, then catches up
+        if (Math.hypot(dx, dz) < 0.05) b.until = 0;
+      } else if (b.does === 'stand' && dice() < dt * 1.3) b.turn = (dice() - 0.5) * 2.2;       // a head turns in jerks
+    }
+    const pecks = b.does === 'peck' ? 0.62 + 0.38 * Math.max(0, Math.sin(t * 11 + b.n)) * (Math.sin(t * 1.9 + b.n * 2) > -0.3 ? 1 : 0) : 0;
+    b.dip = soft(b.dip, pecks, 0.045);
+    b.bow = soft(b.bow, b.does === 'peck' ? 1 : 0, 0.14);
+    b.head = soft(b.head, b.does === 'stand' ? b.turn : 0, 0.05);
+    const o = k * N;
+    const [px, pz] = [b.x - mesh.position.x, b.z - mesh.position.z];
+    const ground = height(b.x, b.z) - mesh.position.y;
+    root.compose(spot.set(px, ground + b.y, pz), q.setFromEuler(euler.set(0, b.yaw, 0)), one.setScalar(b.size));
+    const put = (name, m) => m.toArray(turns, (o + at[name].i) * 16);
+    const body = joint(new THREE.Matrix4(), root, at.body.head, 0.50 * b.bow + tilt, 0, bank, 1, at.body.head);
+    put('body', body);
+    const h = at.head.head;
+    put('head', joint(local, body, [h[0], h[1], h[2] + bob], 1.42 * b.dip - tilt * 0.7, b.head, 0, 1, h));
+    put('fold', joint(local, body, at.fold.head, 0, 0, 0, b.open ? 0.001 : 1, at.fold.head));
+    const s = b.air ? t - b.air.t : 0;
+    const glide = b.air ? smooth(clamp((s / b.air.takes - 0.35) / 0.2, 0, 1)) * smooth(clamp((0.82 - s / b.air.takes) / 0.1, 0, 1)) * (0.5 + 0.5 * Math.sin(s * 2.3 + b.n)) : 0;
+    const beat = (1 - 0.85 * glide) * Math.sin(s * b.air?.beat * 6.283);
+    const late = (1 - 0.85 * glide) * Math.sin(s * b.air?.beat * 6.283 - 1.1);
+    for (const [side, g] of [['L', 1], ['R', -1]]) {
+      const w = at['wing.' + side].head;
+      const tip = at['tip.' + side].head;
+      const size = b.open ? 1 : 0.001;
+      const arm = joint(new THREE.Matrix4(), body, [w[0] - g * 3, w[1], w[2]], 0, 0, g * (0.18 + 0.95 * (b.open ? beat : 0)), size, w);
+      put('wing.' + side, arm);
+      put('tip.' + side, joint(local, arm, tip, 0, 0, g * (-0.10 + 0.75 * (b.open ? late : 0)), 1, tip));
+      const leg = at['leg.' + side].head;
+      put('leg.' + side, joint(local, root, [leg[0], leg[1] - (b.open ? 0.0 : 0), leg[2]], b.open ? 1.35 * (Math.abs(tilt) > 0.3 ? 0.3 : 1) : b.does === 'walk' ? 0.55 * Math.sin(b.step + (g > 0 ? 0 : Math.PI)) : 0, 0, 0, 1, leg));
+    }
+    shades.put(k, px, ground, pz, b.yaw, 0.10 * b.size, 0.165 * b.size, 0.62 * Math.max(0, 1 - b.y / 0.9));
+  }
+  function update(t, dt, eye) {
+    birds.forEach((b, k) => one_(b, k, t, dt, eye));
+    const c = geometry.boundingSphere.center.set(0, 0, 0);
+    for (const b of birds) c.add(spot.set(b.x - mesh.position.x, b.y + 0.1, b.z - mesh.position.z).multiplyScalar(1 / each));
+    geometry.boundingSphere.radius = 0.4 + Math.max(...birds.map((b) => Math.hypot(b.x - mesh.position.x - c.x, b.y + 0.1 - c.y, b.z - mesh.position.z - c.z)));
+    if (eye) {
+      const far = Math.min(...birds.map((b) => Math.hypot(b.x - eye.x, b.z - eye.z)));
+      geometry.setDrawRange(...levels[FLOCK_FROM.filter((d) => far > d).length]);
+    }
+  }
+  return { id: actor.id, actor, mesh, box: { h: 0, r: -0.12 }, away: false, update, dispose: () => shades.dispose() };
+}
+
+// The shade under small feet: a soft dark spot each, laid on the ground. material.js gives one to its first ten bodies and has no room for more.
+function underfoot({ THREE }, many) {
+  const geometry = new THREE.BufferGeometry();
+  const P = new THREE.BufferAttribute(new Float32Array(many * 12), 3);
+  const A = new THREE.BufferAttribute(new Float32Array(many * 12), 3);
+  geometry.setAttribute('position', P);
+  geometry.setAttribute('corner', A);
+  geometry.setIndex(Array.from({ length: many }, (_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)).flat());
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    vertexShader: 'attribute vec3 corner; varying vec3 vAt; void main() { vAt = corner; vec4 p = modelViewMatrix * vec4(position, 1.0); p.xyz *= 0.9985; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'varying vec3 vAt; void main() { float r = length(vAt.xy); float a = vAt.z * pow(max(1.0 - r * r, 0.0), 1.6); gl_FragColor = vec4(vec3(1.0 - a), 1.0); }',
+    blending: 4, premultipliedAlpha: true,                            // three's MultiplyBlending, a name rig.js does not hand on depthWrite: false, toneMapped: false, fog: false,
+  }));
+  mesh.name = 'village-underfoot';
+  mesh.renderOrder = -10.58;
+  mesh.frustumCulled = false;
+  const CORNERS = [[-1, -1], [-1, 1], [1, 1], [1, -1]];
+  return {
+    mesh,
+    // one spot: its middle, which way it lies, half its width and its length, how dark
+    put(i, x, y, z, yaw, wide, long, dark) {
+      const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+      CORNERS.forEach(([a, b], k) => {
+        P.setXYZ(i * 4 + k, x + a * wide * 1.6 * c + b * long * 1.35 * s, y + 0.006, z - a * wide * 1.6 * s + b * long * 1.35 * c);
+        A.setXYZ(i * 4 + k, a, b, dark);
+      });
+      P.needsUpdate = true;
+      A.needsUpdate = true;
+    },
+    dispose() { geometry.dispose(); mesh.material.dispose(); },
+  };
 }
 
 // A place nobody has in this register: the dachshund's friends after hours, when the wyrmling comes alone.

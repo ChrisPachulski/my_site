@@ -15,8 +15,10 @@ import numpy as np
 
 import cast as C
 import companions
+import heads
 import layout
 import people as P_
+import sculpt
 from people import GRIP, IRON, PINCH, TIP, WOOD, Person, held, person
 from tkit import RAD, block, cylinder, geo, join, move, place, prism, tube, turn
 
@@ -349,6 +351,112 @@ def fox(M):
     return p
 
 
+# -- the pigeons
+
+# What a pigeon is painted with, dark to light and then its neck: near black (the bars, the bill), slate (the head, the ends of its feathers), blue-grey, the pale
+# grey of a closed wing, the neck's green, its violet, white. figures.js has the same seven places for the other coats (COATS).
+PLUME = [('#17181d', '#17181d'), ('#474c58', '#474c58'), ('#7f8794', '#7f8794'), ('#adb2ba', '#adb2ba'), ('#3c6a5a', '#3c6a5a'), ('#54405f', '#54405f'), ('#e4e2dc', '#e4e2dc')]
+SHANK = [('#7a2f2a', '#7a2f2a'), ('#c4584a', '#c4584a')]
+BEAD = [('#0b0808', '#0b0808'), ('#c9611c', '#c9611c')]
+APART = 3.0                                                          # the open wings are made this far to either side, or they would lie in the closed ones' light; figures.js hangs them on the shoulder
+
+
+def pigeon():
+    """One rock dove, 0.31 m from its bill to its tail, standing, facing +z: the dovecote's bird (polish/south/gate.py dove()) with its neck, its closed wings, its
+    legs and a pair of open wings each on a bone. figures.js makes the flock of it."""
+    e, q, b = sculpt.ell, sculpt.path, sculpt.blend
+    r = C.Rig('pigeon')
+    for name, head in (('body', (0, 0.078, 0.004)), ('head', (0, 0.140, 0.064)), ('fold', (0, 0.118, 0.0)), ('leg.L', (0.021, 0.058, 0.006)), ('leg.R', (-0.021, 0.058, 0.006)),
+                       ('wing.L', (APART + 0.036, 0.134, 0.040)), ('tip.L', (APART + 0.170, 0.138, 0.052)), ('wing.R', (-APART - 0.036, 0.134, 0.040)), ('tip.R', (-APART - 0.170, 0.138, 0.052))):
+        r.bone(name, 'body' if name in ('head', 'fold') else None, head)
+    speck = lambda P, s, k: 0.16 * sculpt.noise(P, s, k)      # noqa: E731
+
+    trunk = b(0.05, e((0, 0.106, -0.004), (0.056, 0.058, 0.102), (-17, 0, 0)), e((0, 0.119, 0.054), (0.050, 0.057, 0.052)))
+    tail = q([(0, 0.088, -0.070), (0, 0.070, -0.135), (0, 0.060, -0.182)], [0.030, 0.034, 0.039], ((0, 1, 0.24), 0.16))
+    trunk = b(0.022, trunk, tail)
+
+    def coat(P):                                                     # slate on the breast, violet where the neck begins, paler to the vent, the tail's end dark
+        k = 2.0 - 0.75 * heads.ease(0.02, 0.09, P[:, 2]) + 0.45 * heads.ease(0.085, 0.055, P[:, 1]) + speck(P, 0.012, 3)
+        k = np.where((P[:, 2] > 0.052) & (P[:, 1] > 0.128), 5.0 - 0.5 * (P[:, 2] > 0.085), k)
+        return np.where(P[:, 2] < -0.088, 1.75 + speck(P, 0.02, 4), k)
+    r.add('body', 'stone-fur-grey', sculpt.mould(trunk, 0.0070, 860, PLUME, 'plain', coat, [(lambda P: -0.158 - P[:, 2], 0.35)], eps=0.005))
+
+    neck = b(0.020, q([(0, 0.132, 0.056), (0, 0.166, 0.076), (0, 0.196, 0.084)], [0.043, 0.030, 0.0215]), e((0, 0.212, 0.092), (0.0215, 0.0215, 0.0255)))
+    neck = b(0.008, neck, e((0, 0.209, 0.110), (0.0105, 0.0100, 0.0150)))
+
+    def sheen(P):
+        y = P[:, 1] + 0.10 * (P[:, 2] - 0.08) + 0.006 * sculpt.noise(P, 0.013, 7)
+        return np.where(y > 0.187, 1.15 + speck(P, 0.01, 5), np.where(y > 0.160, 4.0 + 0.35 * np.clip((0.176 - y) / 0.012, 0, 1), 5.0 - 0.45 * np.clip((y - 0.148) / 0.012, 0, 1)))
+    r.add('head', 'stone-fur-grey', sculpt.mould(neck, 0.0056, 680, PLUME, 'coat', sheen, eps=0.004))
+    r.add('head', 'stone-fur-grey', sculpt.shell(tube([(0, 0.2090, 0.119), (0, 0.2070, 0.131), (0, 0.2035, 0.139), (0, 0.1995, 0.142)], [0.0056, 0.0042, 0.0028, 0.0008], 6), PLUME, 'plain', 0.5))
+    r.add('head', 'stone-fur-grey', sculpt.shell(join(*[turn(block(-0.0032, 0.0032, -0.0019, 0.0019, -0.0052, 0.0052, bevel=0.0012), 'x', 14) for _ in range(1)]), PLUME, 'plain', 6.0).xf(place(0, 0.2146, 0.1235)))      # the white at the root of the bill
+    for s in (-1, 1):
+        for rad, out, k in ((0.0046, 0.0186, 1.0), (0.0026, 0.0208, 0.0)):
+            r.add('head', 'stone-eye', sculpt.shell(sculpt_ball(rad, (s * out, 0.2158, 0.1005)), BEAD, 'eye', k))
+
+    # closed: a long shield along each flank, its two bars, and the dark ends of the long feathers crossed over the tail's root
+    shield = b(0.006, e((0.047, 0.119, -0.012), (0.0150, 0.043, 0.080), (-15, 8, 0)), q([(0.047, 0.118, -0.050), (0.033, 0.098, -0.108), (0.015, 0.084, -0.158)], [0.026, 0.017, 0.006], ((1, 0.35, 0), 0.34)))
+    slant = lambda P: P[:, 2] + 0.62 * (P[:, 1] - 0.110)      # noqa: E731
+
+    def wing(P):
+        rows = 0.30 * np.sin(slant(P) * 470 + 2.5 * np.sin(P[:, 1] * 160))      # coverts, row over row
+        return np.where(slant(P) < -0.082, 0.95 + speck(P, 0.02, 8), 2.62 + 0.5 * np.minimum(rows, 0) + speck(P, 0.014, 6))
+    bars = [(lambda P, a=a, w=w: w - np.abs(slant(P) - a - 0.004 * np.sin(P[:, 1] * 330)), 0.15) for a, w in ((-0.040, 0.0052), (-0.068, 0.0066))]
+    r.add('fold', 'stone-fur-grey', sculpt.mould(sculpt.both(shield), 0.0062, 1100, PLUME, 'plain', wing, bars, eps=0.004))
+
+    for side, s in (('L', 1), ('R', -1)):
+        foot = b(0.0, q([(0.021, 0.060, 0.004), (0.023, 0.007, 0.010)], [0.0062, 0.0042]), *[q([(0.023, 0.005, 0.010), (0.023 + 0.015 * t, 0.0034, 0.038 - 0.006 * abs(t))], [0.0044, 0.0028]) for t in (-1, 0, 1)], q([(0.023, 0.005, 0.010), (0.023, 0.0034, -0.010)], [0.0040, 0.0026]))
+        r.add('leg.' + side, 'stone-fruit-rose', sculpt.mould(foot if s > 0 else sculpt.mirrored(foot), 0.0030, 300, SHANK, 'plain', lambda P: np.clip(0.75 + sculpt.noise(P, 0.006, 2), 0, 1)))
+        quill(r, side, s)
+    return r
+
+
+def sculpt_ball(r, at):
+    import tkit
+    return tkit.ball(r, at, 1)
+
+
+def quill(r, side, s):
+    """An open wing: the arm's coverts, nine flight feathers behind them with the two bars across, and on the next bone the hand's nine, dark ended and fanned out."""
+    def feather(root, way, long, wide, y, ramp_at):
+        d = np.array(way, dtype=float) / np.linalg.norm(way)
+        n = np.array([d[1], -d[0]])
+        cuts = [(0.0, 0.55), (0.55, 1.0), (0.86, 0.86), (1.0, 0.18)]
+        rows = [[np.array(root) + d * long * t + n * wide * 0.5 * w * g for g in (-1, 1)] for t, w in cuts]
+        V, K, T, N = [], [], [], []
+        for i, row in enumerate(rows):
+            for p in row:
+                V.append((s * (APART + p[0]), y - 0.10 * long * cuts[i][0] ** 2, p[1]))
+                K.append(ramp_at(cuts[i][0]))
+        for i in range(len(rows) - 1):
+            a = 2 * i
+            T += [(a, a + 1, a + 3), (a, a + 3, a + 2)]
+        T = np.array(T)
+        V, K = np.array(V), np.array(K, dtype=float)
+        up = float(np.cross(V[T[0][1]] - V[T[0][0]], V[T[0][2]] - V[T[0][0]])[1]) > 0
+        top = T if up else T[:, ::-1]
+        low = top[:, ::-1]
+        T = np.concatenate([top, low])
+        N = np.repeat(np.array([[0, 1.0, 0]] * len(top) + [[0, -1.0, 0]] * len(low)), 3, axis=0)
+        K = np.concatenate([K[top].ravel(), np.minimum(K[low].ravel() + 0.5, 3.0)])      # paler underneath
+        return sculpt.Skin(V, T, N, K, PLUME, 'plain')
+    for k in range(8):
+        t = k / 7
+        r.add('wing.' + side, 'stone-fur-grey', feather((0.040 + 0.125 * t, 0.028 + 0.010 * t), (0.10 * t, -1), 0.118 + 0.006 * t, 0.029, 0.134 + 0.0010 * k, lambda u: 2.6 if u < 0.6 else 0.6 if u < 0.9 else 1.4))
+    for k in range(9):
+        t = k / 8
+        a = math.radians(-84 + 92 * t)
+        r.add('tip.' + side, 'stone-fur-grey', feather((0.166 + 0.030 * t, 0.034 + 0.022 * t), (math.cos(a), math.sin(a)), 0.118 + 0.062 * math.sin(math.pi * min(1, 0.25 + 0.62 * t)), 0.026 - 0.006 * t, 0.137 + 0.0012 * k, lambda u: 2.4 if u < 0.5 else 1.1 if u < 0.9 else 0.7))
+    q, b = sculpt.path, sculpt.blend
+    arm = b(0.01, q([(APART + 0.030, 0.134, 0.030), (APART + 0.095, 0.139, 0.046), (APART + 0.172, 0.139, 0.042)], [0.026, 0.024, 0.019], ((0, 1, 0), 0.26)))
+    hand = q([(APART + 0.160, 0.139, 0.044), (APART + 0.215, 0.139, 0.052), (APART + 0.262, 0.139, 0.036)], [0.018, 0.013, 0.006], ((0, 1, 0), 0.30))
+    for bone, f, tris in (('wing.', arm, 260), ('tip.', hand, 150)):
+        r.add(bone + side, 'stone-fur-grey', sculpt.mould(f if s > 0 else sculpt.mirrored(f), 0.0075, tris, PLUME, 'plain', lambda P: 2.40 + 0.2 * sculpt.noise(P, 0.015, 9)))
+
+
+FLOCK = {'day': {'pigeon': (7.5, 55.0)}, 'night': {}}                # by the bench: what is one of the cast is solid (ground.js), and the bench is so already. Where they walk is plan.js's
+
+
 DAY = {
     'player-d1': (('tavern-table', 'seat1'), old_player), 'player-d0': (('tavern-table', 'seat0'), young_player), 'watcher-d': (('tavern-table', 'seat2'), watcher),
     'caster': (('forge', 'smith'), smith), 'caster-boy': (('forge', 'bellows'), boy), 'changer': (('mensa', 'banker'), changer), 'client-d': (('mensa', 'client'), client),
@@ -398,6 +506,9 @@ def cast(layer, only=None):
         M = stand(key, anchor)
         p = make(M)
         out[name] = (p.rig, M, p.pose, p.lift, {'act': p.act, **({'calm': p.calm} if p.calm < 1 else {})})
+    for name, (x, z) in FLOCK[layer].items():
+        if not only or name in only:
+            out[name] = (pigeon(), place(x, 0.0, z), {}, 0.0, {})
     for name, (rig, *_) in out.items():
         print('FIGURE %s: %d triangles' % (name, rig.tris()), flush=True)
     return out

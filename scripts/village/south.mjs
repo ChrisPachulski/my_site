@@ -21,6 +21,9 @@ export const STANDS = {
   notices: { at: [2.6, 136.2], look: [5.6, 132.6], y: 1.5 },
   toll: { at: [-0.6, 141.4], look: [4.0, 146], y: 1.6 },
   'garden-bed': { at: [15.2, 124.7], look: [21.6, 122], y: 0.7 },
+  // Who is out in the open: li- the pigeons and the people of the piazza and the street.
+  'li-pigeons': { at: [6.9, 62.2], look: [9.6, 59.0], y: 0 },
+  'li-pigeons-far': { at: [4.4, 65.6], look: [9.6, 59.0], y: 0.4 },
   // Every place and kind of thing of the street, from where a visitor walks up to it: st- the houses and what stands before them, gt- the gate,
   // the toll and the post, gd- the garden (village-refs/census-south.md goes by these).
   'st-mouth': { at: [1.2, 74], look: [0.4, 100], y: 2.4 },
