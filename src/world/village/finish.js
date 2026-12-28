@@ -1210,7 +1210,7 @@ vec3 vlSkyAt(vec3 d) {
   #ifdef VL_DAY
   return mix(vlAir[0].rgb, vlAir[1].rgb, pow(clamp(d.y * 1.18, 0.0, 1.0), 0.6));
   #else
-  return 1.15 * auroraAt(normalize(vec3(d.x, max(d.y, 0.0), d.z)), vlSkyClock) + vec3(0.014, 0.012, 0.036);
+  return 1.75 * auroraAt(normalize(vec3(d.x, max(d.y, 0.0), d.z)), vlSkyClock) + vec3(0.014, 0.012, 0.036);
   #endif
 }
 ${'' /* What the porch's floor shows, and the way line's bronze from the room out: the open side under the beam, with the town's fronts along its foot, */}

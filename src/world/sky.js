@@ -93,11 +93,11 @@ vec3 auSheet(vec3 d, vec2 to, float off, vec2 ends, float own, float t) {
     vec2 at = g * r; float x = at.x + own; float h = rise * r;
     if (h < ${fine ? '0.90' : '0.15'} || h > 5.0 || at.x < ends.x || at.x > ends.y) continue;
     float along = x + 0.35 * at.y; float haze = exp(-0.10 * max(r - off, 0.0));
-    float broad = auNoise(along * 1.9 + 0.020 * t + own); float ray = ${fine ? 'mix(0.5, auNoise(along * 13.0 - 0.11 * t), haze) * 0.62 + mix(0.5, auNoise(along * 37.0 + 0.16 * t), haze * haze) * 0.38' : '0.5'};
+    float broad = auNoise(along * 1.9 + 0.020 * t + own); float ray = ${fine ? 'mix(0.5, auNoise(along * 13.0 - 0.11 * t), haze) * 0.62 + mix(0.5, auNoise(along * 37.0 + 0.16 * t), haze * haze) * 0.38' : 'auNoise(along * 7.0 - 0.06 * t)'};
     float tall = mix(0.55, 1.9, broad) * mix(0.62, 1.38, ray);
     float u = (h - 0.94 - 0.10 * auNoise(along * 2.7 - 0.02 * t)) / tall;
     if (u < ${fine ? '-0.1' : '-2.0'}) continue;
-    float foot = ${fine ? 'smoothstep(-0.015, 0.060, u * tall)' : 'smoothstep(-0.78, 1.10, u * tall)'};
+    float foot = ${fine ? 'smoothstep(-0.015, 0.060, u * tall)' : 'smoothstep(-0.60, 0.85, u * tall)'};
     float live = (0.30 + 0.90 * smoothstep(0.25, 0.80, auNoise(along * 0.62 - 0.015 * t + 3.0))) * smoothstep(ends.x, ends.x + 1.6, at.x) * smoothstep(ends.y, ends.y - 1.6, at.x);
     float body = exp(-1.35 * u * u - 0.55 * max(u, 0.0)) * mix(0.16, 1.55, ray * ray * 1.7);
     float hem = exp(-(7.0 + 9.0 * auNoise(along * 5.0 + 60.0)) * max(u, 0.0)) * (0.06 + 1.80 * ray * ray);
