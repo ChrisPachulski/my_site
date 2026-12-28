@@ -670,7 +670,7 @@ def lady():
     foot = [(0.095, 0.0), (0.0965, 0.006), (0.094, 0.012), (0.084, 0.0165), (0.070, 0.021), (0.058, 0.027), (0.050, 0.034), (0.047, 0.043), (0.052, 0.052), (0.064, 0.059), (0.069, 0.069), (0.066, 0.080), (0.056, 0.088), (0.0, 0.0885)]
     room.add('statuary', lathe(foot, 32), G @ shift(0.0094, 0, -0.0036), to='bust', tone=0.62, only=[(-1, 0, 0), (1, 0, 0), (0, 0, -1), (0, 1, 0)])
     room.close = ['bust']
-    room.spot('name', spot(M, 0, top - 0.31, 0.1335))
+    room.spot('name', spot(M, 0, top - 0.194, 0.1335))      # above the bench's top, which hid the end of it
     # The lamps' light, as if there were more of it: over her, on the oven's side of her face. The door has the other.
     room.area(LAMP, (32.98, 2.30, 77.42), (x, top + 0.40, z), 0.16, 0.16, 2.2 if DAY else 2.6, spread=30)
 

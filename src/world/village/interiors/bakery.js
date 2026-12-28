@@ -21,6 +21,10 @@ const MILL = [30.4, 74.1];
 const OVEN = 76.35;
 
 const HEAD = `
+// Where a painted panel is closed anew: how red, and how gold inside that. Its red upright is where q.x is 0, the panel itself where q.x is less; q.y is over the floor.
+vec4 ended(vec2 q, float px) {
+  float in_ = min(-q.x, min(q.y - 1.22, 2.15 - q.y)); float red_ = smoothstep(0.0075 + px, 0.0055, abs(in_)); float gold_ = smoothstep(0.0036 + px, 0.0018, abs(in_ - 0.040)); return vec4(red_, gold_, 0.0, 0.0);
+}
 // Painted on the walls and burnt in the slate: a round loaf in eight, and an ear of wheat, each about the middle of its place, in metres.
 float roundloaf(vec2 q, float r) { float a = atan(q.y, q.x); return length(q) - r * (1.0 - 0.07 * smoothstep(0.80, 1.0, abs(cos(a * 4.0)))); }
 float wheatear(vec2 q, float px) {
@@ -125,18 +129,21 @@ const n4 = (v) => v.toFixed(4);
 const OLD = {
   laid: `  if (uPhotos > 0.5 && kind == ${KIND.bakerywall} && p.y > 1.132 && p.y < 2.238) {
     vec3 was_ = col; float off_ = smoothstep(0.72, 0.92, rough); float hand_ = 0.0040 * (noise(s * 11.0) - 0.5); float thin_ = smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g));      // off_: where the wall has lost its plaster, it has lost what is painted here too
-    vec3 plain_ = vPaint.rgb * (0.90 + 0.20 * grime) * (1.0 + 0.50 * ga.g + 0.30 * gb.b); float crack_ = smoothstep(0.0036 + px, 0.0010, abs(fbm(s * 1.25 + 40.0) - 0.47)) * smoothstep(0.44, 0.64, noise(s * 0.6 + 9.0));
+    vec3 plain_ = vPaint.rgb * (0.90 + 0.20 * grime) * (1.0 + 0.50 * ga.g + 0.30 * gb.b); plain_ *= 1.0 - 0.24 * smoothstep(0.48, 0.80, fbm(vec2(s.x * 5.0, s.y * 0.6) + 21.0)) * smoothstep(0.8, 2.4, p.y); plain_ = mix(plain_, vPaint.rgb * (0.90 + 0.20 * grime) * 0.72, 0.62 * smoothstep(0.660, 0.675 + px, fbm(s * 4.6 + 3.0) + 0.07 * (noise(s * 38.0) - 0.5)));      // plain_: the wall as it is where nothing is painted on it, with the same damp and the same rubbing
+    float crack_ = smoothstep(0.0036 + px, 0.0010, abs(fbm(s * 1.25 + 40.0) - 0.47)) * smoothstep(0.44, 0.64, noise(s * 0.6 + 9.0));
     if (an.x > 0.6 && p.x > HI.x - 0.05 && p.z < 73.60) {               // two kitchen hands: cut from another wall long ago and let into this one, with a painted line round it
       vec2 big = vec2(${n4(KITCHEN.w)}, ${n4(KITCHEN.h)}); vec2 w = vec2(p.z - ${n4(KITCHEN.z - KITCHEN.w / 2)}, p.y - ${n4(KITCHEN.y)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y);
       float e = out_ + 0.014 * (fbm(s * 7.0) - 0.42) + 0.005 * (noise(s * 53.0) - 0.5); float jw = 0.004 + 0.010 * smoothstep(0.45, 0.90, noise(s * 9.0 + 2.0));
       vec3 t = plain_; t = mix(t, BKDADO, 0.90 * (1.0 - 0.55 * thin_) * smoothstep(0.0095 + px, 0.0075, abs(out_ + 0.044 + hand_))); t = mix(t, BKGOLD * 0.8, 0.80 * (1.0 - 0.5 * thin_) * smoothstep(0.0034 + px, 0.0018, abs(out_ + 0.066 + hand_)));
-      t = mix(t, was_, off_); float lime_ = smoothstep(-jw - px, -jw, e); t = mix(t, vPaint.rgb * vec3(0.60, 0.56, 0.50) * (0.66 + 0.60 * noise(s * 70.0)) * (0.8 + 0.4 * grime), lime_);
+      t = mix(t, was_, off_); float lime_ = smoothstep(-jw - px, -jw, e); t = mix(t, (AFTER ? BKLIME * 0.62 : vPaint.rgb) * vec3(0.60, 0.56, 0.50) * (0.66 + 0.60 * noise(s * 70.0)) * (0.8 + 0.4 * grime), lime_);
       vec3 old_ = texture2D(uPainting, w / big).rgb; old_ = OLDTONE_ * (0.92 + 0.16 * grime) * (1.0 + 0.30 * ga.g + 0.20 * gb.b); float kept_ = smoothstep(-px * 0.5, px * 0.5, e);
-      col = mix(t, old_, kept_); col *= 1.0 - 0.34 * smoothstep(0.009, 0.0, abs(e)); col *= 1.0 - 0.40 * crack_ * (1.0 - 0.5 * kept_); give *= 0.0;
+      col = mix(t, old_, kept_); col *= 1.0 - (AFTER ? 0.14 : 0.30) * smoothstep(0.009, 0.0, abs(e)); col *= 1.0 - 0.40 * crack_ * (1.0 - 0.5 * kept_); give *= 0.0;
       float left_ = length(vec2(p.z - 71.62, p.y - 1.80)); float right_ = length(vec2(p.z - 73.62, p.y - 2.04)); L3.y *= mix(LAMPED_, 1.0, smoothstep(0.10, 0.95, min(left_, right_)));      // the lamps on either side of it do not bleach it
-      h = mix(0.0032 * ga.g, 0.0060 + 0.0026 * noise(s * 60.0), lime_); h = mix(h, 0.0012 * dot(old_, vec3(0.33)) + 0.0014 * ga.g + 0.006, kept_); h = mix(h, 0.0032 * ga.g, off_ * (1.0 - lime_)); rough = mix(mix(0.68, 0.95, off_), 0.94, max(lime_, kept_)); coat = 0.12 * (1.0 - max(lime_, max(off_, kept_)));
-    } else if (an.z > 0.6 && p.z > HI.z - 0.05 && p.x > 31.765 && p.x < 33.80) {       // by the oven the wall is painted dark, where a pale one would be black in a year: and the marble stands out from it
-      float d = max(max(31.850 - p.x, p.x - 33.730), max(1.175 - p.y, p.y - 2.195)) + hand_; vec3 t = plain_; t = mix(t, BKDADO, 0.85 * smoothstep(0.0075 + px, 0.0055, min(abs(p.x - 31.790 + hand_), abs(p.x - 33.792 + hand_))) * step(1.216, p.y) * step(p.y, 2.154));      // it closes the panels it was cut out of
+      h = mix(0.004 + 0.0032 * ga.g, 0.0060 + 0.0026 * noise(s * 60.0), lime_); h = mix(h, 0.0012 * dot(old_, vec3(0.33)) + 0.0014 * ga.g + 0.006, kept_); h = mix(h, 0.0032 * ga.g, off_ * (1.0 - lime_)); h = mix(h, 0.004 + 0.0032 * ga.g, smoothstep(2.222, 2.238, p.y)); rough = mix(mix(0.68, 0.95, off_), 0.94, max(lime_, kept_)); coat = 0.12 * (1.0 - max(lime_, max(off_, kept_)));
+    } else if (an.z > 0.6 && p.z < LO.z + 0.05 && p.x > 34.700) {      // the panel at his feet went on round the corner, where the old painting now is: closed before it
+      vec4 end_ = ended(vec2(p.x - 34.790, p.y), px); vec3 t = mix(plain_, BKDADO, 0.85 * end_.x); t = mix(t, BKGOLD * 0.8, 0.75 * end_.y); col = mix(t, was_, off_); col *= 1.0 - 0.36 * crack_; give *= 0.0;
+    } else if (an.z > 0.6 && p.z > HI.z - 0.05 && p.x > 31.720 && p.x < 33.862) {       // by the oven the wall is painted dark, where a pale one would be black in a year: and the marble stands out from it
+      float d = max(max(31.850 - p.x, p.x - 33.730), max(1.175 - p.y, p.y - 2.195)) + hand_; vec3 t = plain_; vec4 end_ = ended(vec2(min(p.x - 31.790, 33.792 - p.x), p.y), px); t = mix(t, BKDADO, 0.85 * end_.x); t = mix(t, BKGOLD * 0.8, 0.75 * end_.y);      // it closes the panels it was cut out of
       vec3 dark_ = SOOTED_ * (0.62 + 0.80 * fbm(s * 4.0 + 9.0)) * (1.0 + 0.7 * ga.g + 0.4 * gb.b); float bare_ = smoothstep(0.66, 0.84, fbm(s * 6.5 + 41.0) + 0.30 * (ga.r + gb.g)) * smoothstep(0.30, 0.80, length(vec2(p.x - 32.55, p.y - 1.66))); dark_ = mix(dark_, plain_ * 0.42, 0.34 * bare_);      // rubbed, but not behind her head
       t = mix(t, dark_, smoothstep(px, -px, d)); t = mix(t, BKGOLD, 0.85 * (1.0 - 0.6 * thin_) * smoothstep(0.0040 + px, 0.0024, abs(d + 0.045))); t = mix(t, BKDADO * 1.2, 0.8 * (1.0 - 0.6 * thin_) * smoothstep(0.0075 + px, 0.0055, abs(d + 0.068)));
       col = mix(t, was_, off_); col *= 1.0 - 0.36 * crack_; give *= 0.0; rough = mix(0.74, 0.95, off_);
@@ -146,7 +153,7 @@ const OLD = {
   bool bust_ = kind == ${KIND.carved} && p.z > 77.6; vec3 cast_ = n0; float true_ = 0.0;
   if (bust_) {                                                         // as sets.js scanned() has it, but that her shoulders are farther from the axis than the picture's blue goes, and wear it all the same
     float up_ = vO.y / ${n4(LADY.high)}; float r_ = sqrt(max(dot(vO.xz, vO.xz), 1e-5)); float turn_ = atan(vO.x, vO.z); float round_ = fract(0.5 + (turn_ - ${n4(LADY.gaze)}) / 6.2831853); vec2 at_ = vec2(round_, up_); float seen_ = step(${n4(0.0885 / LADY.high)}, up_);      // her foot is turned, and not the scan's
-    vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = 1.25 * vec2((vO.z * ox.x - vO.x * ox.z) / (r_ * r_) / 6.2831853, ox.y / ${n4(LADY.high)}); vec2 gy = 1.25 * vec2((vO.z * oy.x - vO.x * oy.z) / (r_ * r_) / 6.2831853, oy.y / ${n4(LADY.high)});
+    vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); float ease_ = up_ < 0.50 ? 1.9 : 1.25; vec2 gx = ease_ * vec2((vO.z * ox.x - vO.x * ox.z) / (r_ * r_) / 6.2831853, ox.y / ${n4(LADY.high)}); vec2 gy = ease_ * vec2((vO.z * oy.x - vO.x * oy.z) / (r_ * r_) / 6.2831853, oy.y / ${n4(LADY.high)});
     vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_)); cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y));
     float cloth_ = smoothstep(0.52, 0.44, up_); float face_ = smoothstep(0.160, 0.110, abs(round_ - 0.467)) * smoothstep(0.88, 0.80, up_) * (1.0 - cloth_); float loose_ = (1.0 - face_) * (1.0 - cloth_);      // loose_: her hair, where the few triangles are farther from the scan than on her face
     float near_ = abs(m_.z * 0.16 - min(r_, 0.16)) + 0.03 * smoothstep(0.156, 0.170, r_);      // past its reach the picture cannot say whose surface it saw
@@ -155,10 +162,14 @@ const OLD = {
     float st_ = 0.0028; vec3 e1_ = textureGrad(uBust, at_ + vec2(st_, 0.0), gx, gy).rgb; vec3 e2_ = textureGrad(uBust, at_ - vec2(st_, 0.0), gx, gy).rgb; vec3 e3_ = textureGrad(uBust, at_ + vec2(0.0, st_), gx, gy).rgb; vec3 e4_ = textureGrad(uBust, at_ - vec2(0.0, st_), gx, gy).rgb;
     float bend_ = e1_.r - e2_.r + e3_.g - e4_.g; float torn_ = cloth_ * smoothstep(0.018, 0.050, max(abs(e1_.b - e2_.b), abs(e3_.b - e4_.b))); true_ *= 1.0 - torn_;      // torn_: where one fold ends and the next lies far behind it: no hollow, but the picture's edge
     vec3 fine_ = normalize(mix(n0, cast_, true_)); vec2 form_ = smoothstep(vec2(0.24), vec2(0.88), 0.5 + 0.5 * vec2(dot(vec3(abs(n0.x), n0.y, abs(n0.z)), vec3(0.355, 0.865, 0.355)), dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)))); col *= mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.y) / mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.x);
-    float cut_ = clamp(bend_ * max(mix(0.85, 1.7, loose_), 1.5 * cloth_), mix(-0.36, -0.62, max(loose_, cloth_)), 0.28) * (1.0 - smoothstep(mix(0.010, 0.004, cloth_ * (1.0 - wide_)), mix(0.022, 0.010, cloth_ * (1.0 - wide_)), near_)) * mix(1.0, smoothstep(0.50, 0.78, o_), cloth_) * (1.0 - torn_) * seen_; vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 11.0) - 0.47));
-    vec3 own_ = mix(vec3(0.44, 0.38, 0.33), vec3(1.02), smoothstep(0.06, 0.58, mix(0.62, tone_, 0.35 + 0.65 * loose_ - 0.12 * cloth_))) * (1.0 + cut_) * (0.84 + 0.20 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.78, 0.76, 0.77), 0.28 * vein_);
+    float cut_ = clamp(bend_ * mix(mix(0.70, 1.7, loose_), 1.15, cloth_), mix(-0.26, -0.62, max(loose_, 0.6 * cloth_)), 0.28) * (1.0 - smoothstep(mix(0.010, 0.004, cloth_ * (1.0 - wide_)), mix(0.022, 0.010, cloth_ * (1.0 - wide_)), near_)) * mix(1.0, smoothstep(0.50, 0.78, o_), cloth_) * (1.0 - torn_) * seen_; vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 11.0) - 0.47));
+    vec3 own_ = mix(vec3(0.44, 0.38, 0.33), vec3(1.02), smoothstep(0.06, 0.58, mix(0.62, tone_, 0.14 + 0.86 * loose_ + 0.10 * cloth_))) * (1.0 + cut_) * (0.84 + 0.20 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.78, 0.76, 0.77), 0.28 * vein_);
     own_ *= 1.0 + 0.08 * (fbm(vO.xy * 34.0 + vO.zz * 21.0) - 0.5); own_ *= mix(vec3(0.86, 0.71, 0.56), vec3(1.0), smoothstep(-0.34, 0.02, cut_));      // its grain, and what has stayed brown in the hollows
     col *= mix(vec3(1.0), own_, 0.95 * uPhotos); rough = mix(rough, AFTER ? 0.56 : 0.44, 0.9 * uPhotos); if (AFTER) { col *= mix(vec3(1.0), vec3(1.40, 1.44, 1.05), uPhotos); coat = mix(coat, 0.08, uPhotos); L3.z *= mix(1.0, 0.62, uPhotos); } else { col *= mix(vec3(1.0), vec3(0.96, 0.90, 0.81), uPhotos); L3.z *= mix(1.0, 0.62, uPhotos); }
+  }
+  if (kind == ${KIND.bakerylava} && p.z > 77.6) {                      // her pillar: the mill's stone, but no meal has got into it
+    vec3 q = vO; vec2 w = an.x > an.z ? p.zy : p.xy; float fine_ = 1.0 - smoothstep(0.0025, 0.011, px); vec2 wc = w * 95.0; vec2 wi = floor(wc); vec2 wf = fract(wc) - 0.5 - 0.42 * (vec2(hash(wi), hash(wi + 3.7)) - 0.5); float pit_ = smoothstep(0.30, 0.20, length(wf) / (0.35 + 0.65 * hash(wi + 8.0))) * fine_;
+    vec3 own_ = vPaint.rgb * (0.50 + 0.62 * fbm(w * 3.1 + 4.0)) * (1.0 + 0.6 * ga.r); own_ = mix(own_, own_ * 0.30, 0.85 * pit_); own_ = mix(own_, own_ * 1.6, edge * 0.6); col = mix(col, own_, uPhotos); h = mix(h, -0.0022 * pit_, uPhotos); rough = mix(rough, 0.66, uPhotos); L3 = mix(L3, L3 * mix(0.42, 1.0, smoothstep(0.55, 1.02, p.y)), uPhotos);      // and the fire does not bleach its foot
   }
   if (kind == ${KIND.stone} && p.z > 77.98 && abs(p.x - ${n4(LADY.x)}) < 0.20 && p.y < 1.17) {      // and the marble under her: rubbed as smooth
     vec3 q = vP * 9.0; float vein_ = smoothstep(0.055, 0.0, abs(fbm(q.xy * 0.45 + q.z * 0.4 + 3.0) - 0.47)); vec3 own_ = vPaint.rgb * (0.82 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.66, 0.63, 0.66), 0.55 * vein_);
