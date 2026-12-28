@@ -854,8 +854,8 @@ def shaded(pieces, tree, seed):
             memo = {}
             inward = np.repeat(P.reshape(-1, 3, 3).mean(axis=1), 3, axis=0) - P
             far = np.linalg.norm(inward, axis=1)
-            S = P + inward * np.minimum(0.5, 0.16 / np.maximum(far, 1e-6))[:, None]            # a wall's corner is inside the next wall: look from just inside the face
-            broad = over_faces(tree, P, N, vi, far, mat in WALLS)
+            S = P + inward * np.minimum(0.5, 0.16 / np.maximum(far, 1e-6))[:, None]               # a wall's corner is inside the next wall: look from just inside the face
+            broad = over_faces(tree, P, N, vi, far, mat in WALLS) if mat != 'stone-dark' else {}  # what stands for the dark behind a window stays as dark as its corners
             for i in range(len(P)):
                 key = corner_key(vi[i], N[i])
                 if key not in memo:
@@ -936,7 +936,7 @@ def write_layer(glb, pieces, tree):
                     a, b = seen(tree, T[:3, 3] + [0, 0.12, 0], (0, 1, 0))
                     K[i, :2] = 255, b * 255
                     continue
-                if np.linalg.norm(T[:3, :3] * np.ptp(P, axis=0), axis=0).max() > (PLAIN_LARGE if q.tris <= FEW_FACES else LARGE) and not mat.startswith(CUT + ('stone-tile', 'stone-slate')):      # a roof's shade is the one bundle.js OPEN knows
+                if np.linalg.norm(T[:3, :3] * np.ptp(P, axis=0), axis=0).max() > (PLAIN_LARGE if q.tris <= FEW_FACES else LARGE) and not mat.startswith(CUT + ('stone-tile', 'stone-slate', 'stone-dark')):      # a roof's shade is the one bundle.js OPEN knows, and a window's dark stays dark
                     whole = of_faces(tree, P, N, T, mat in WALLS)
                     if whole:
                         K[i, :2] = 128 + 127 * whole[0], 255 * whole[1]
