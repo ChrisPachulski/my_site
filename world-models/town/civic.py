@@ -386,32 +386,55 @@ def graph_line(width=0.34):
     return m
 
 
+def rows(x0, x1, z0, z1, y, seed, deep=(0.80, 1.35), long=(0.95, 2.40), joint=0.010, sunk=0.005, patched=0.035):
+    """Paving in rough rows from x0 to x1, no two of one depth nor their stones of one length, no joint running on into the next row's: where each slab of a
+    metre is laid. Some have sunk a little, and here and there a broken one has been made good with small pieces."""
+    r = tkit.rng(('rows', seed))
+    near = lambda v: round(v * 20) / 20                                # to 50 mm: alike numbers pack small in the file
+    out, z, before = [], z0, []
+    while z < z1 - 1e-6:
+        d = near(r.uniform(*deep))
+        if z1 - z - d < deep[0] * 0.8:
+            d = z1 - z if z1 - z < deep[1] * 1.2 else near((z1 - z) / 2)
+        x, cuts = x0, []
+        while x < x1 - 1e-6:
+            for _ in range(6):
+                w = near(r.uniform(*long))
+                if all(abs(x + w - c) > 0.16 for c in before):
+                    break
+            if x1 - x - w < long[0] * 0.7:
+                w = x1 - x if x1 - x < long[1] * 1.1 else near((x1 - x) / 2)
+            low = y - (0.010 if sunk > 0.004 and r.random() < 0.05 else sunk * int(3 * r.random()) / 2)
+            cells = [(x, z, w, d)]
+            if r.random() < patched and w > 1.0 and d > 0.8:
+                a, b = near(w * r.uniform(0.35, 0.6)), near(d * r.uniform(0.4, 0.6))
+                cells = [(x, z, a, d), (x + a, z, w - a, b), (x + a, z + b, w - a, d - b)]
+            out += [place(p + s / 2, low, q + t / 2, 0, (s - joint, 1, t - joint)) for p, q, s, t in cells]
+            x += w
+            cuts.append(x)
+        z, before = z + d, cuts[:-1]
+    return out
+
+
 def ground():
-    """Everything underfoot: the piazza's slabs with their inset bands, the cardo's basalt between
+    """Everything underfoot: the piazza's slabs in their rows, the cardo's basalt between
     kerbs and footways with stepping stones, the packed earth inside the walls."""
     m = tkit.Model('ground')
     # earth inside the walls, with a skirt so the paving can sit proud of it
     m.add('stone-earth', tkit.dice(block(-63, 59, -0.4, -0.03, -34, 153, bevel=0), 12.0))
-    # the piazza: bands every 8.8 m make a grid; slabs fill the fields
+    # the piazza: rough rows from side to side, a course sawn to one width down the middle for the way line to be let into, and a sill of long blocks where
+    # the street's setts begin
     x0, x1, z0, z1 = -26.6, 26.6, 33.0, 79.6
-    nxb, nzb = 6, 5
-    bw = 0.5
-    xs = [x0 + (x1 - x0) * i / nxb for i in range(nxb + 1)]
-    zs = [z0 + (z1 - z0) * k / nzb for k in range(nzb + 1)]
-    bands = []
-    for x in xs:
-        bands.append(tkit.slab_grid(x - bw / 2, x + bw / 2, z0, z1, 0.0, 1, 1 if web() else 40, joint=0.012, seed=('bx', x)))
-    for z in zs:
-        bands.append(tkit.slab_grid(x0, x1, z - bw / 2, z + bw / 2, 0.001, 1 if web() else 44, 1, joint=0.012, seed=('bz', z)))
-    m.add('stone-paving-inset', bands)
-    fields = []
-    for i in range(nxb):
-        for k in range(nzb):
-            a, b = xs[i] + bw / 2, xs[i + 1] - bw / 2
-            c, d = zs[k] + bw / 2, zs[k + 1] - bw / 2
-            fields.append(tkit.slab_grid(a, b, c, d, 0.0, 1 if web() else 5, 1 if web() else 7, joint=0.014, jitter=0.006, seed=(i, k), stagger=not web()))
-    m.add('stone-paving', fields)
-    m.add('stone-earth', block(x0 - 0.3, x1 + 0.3, -0.2, -0.012, z0 - 0.3, z1 + 0.3, bevel=0))       # the bed under the joints
+    if web():
+        m.add('stone-paving', tkit.slab_grid(x0, x1, z0, z1, 0.0, 6, 5, joint=0.014, seed='piazza'))
+    else:
+        slabs = rows(x0, -0.25, z0, z1 - 0.5, 0.0, 'west') + rows(0.25, x1, z0, z1 - 0.5, 0.0, 'east') + rows(-0.25, 0.25, z0, z1 - 0.5, 0.0, 'middle', deep=(0.9, 1.5), patched=0)
+        slabs += rows(x0, -4.3, z1 - 0.5, z1, 0.0, 'end west', deep=(0.5, 0.5)) + rows(4.3, x1, z1 - 0.5, z1, 0.0, 'end east', deep=(0.5, 0.5))
+        for s in (-1, 1):                                              # and the footways of the street it leads into
+            slabs += rows(*sorted((s * 2.5, s * 4.3)), 79.6, 151.5, 0.14, ('foot', s), deep=(0.72, 1.24), long=(0.62, 1.2), sunk=0.002)
+        m.add('stone-paving', scatter(geo(block(-0.5, 0.5, -0.12, 0.0, -0.5, 0.5, bevel=0)), slabs))
+        m.add('stone-paving-inset', scatter(geo(block(-0.5, 0.5, -0.12, 0.0, -0.5, 0.5, bevel=0)), rows(-4.3, 4.3, z1 - 0.5, z1, 0.004, 'sill', deep=(0.5, 0.5), long=(0.9, 1.3), sunk=0.002, patched=0)))
+    m.add('stone-earth', block(x0 - 0.3, x1 + 0.3, -0.2, -0.020, z0 - 0.3, z1 + 0.3, bevel=0))       # the bed under the joints
     # the forecourt between the portico steps and the piazza, and the two side paths
     m.add('stone-paving', tkit.slab_grid(-13, 13, 31.2, 32.74, 0.0, 1 if web() else 18, 1 if web() else 2, joint=0.014, seed='fore'))
     for s in (-1, 1):
@@ -419,9 +442,9 @@ def ground():
         m.add('stone-paving-inset', tkit.slab_grid(min(s * 26.6, s * 37.1), max(s * 26.6, s * 37.1), 33.5, 35.7, 0.0, 1 if web() else 11, 2, joint=0.014, jitter=0.008, seed=('side2', s)))
     # the cardo: road 4.3 m, kerbs, footways 1.8 m
     cz0, cz1 = 79.6, 151.5
-    for s in (-1, 1):
-        m.add('stone-paving', tkit.slab_grid(s * 2.5 if s > 0 else -4.3, 4.3 if s > 0 else -2.5, cz0, cz1, 0.14, 2, 8 if web() else 72, thick=0.3, joint=0.014, jitter=0.002, seed=('foot', s), stagger=not web()))
     if web():
+        for s in (-1, 1):
+            m.add('stone-paving', tkit.slab_grid(s * 2.5 if s > 0 else -4.3, 4.3 if s > 0 else -2.5, cz0, cz1, 0.14, 2, 8, thick=0.3, joint=0.014, jitter=0.002, seed=('foot', s)))
         m.add('stone-basalt', block(-2.2, 2.2, -0.2, 0.03, cz0, cz1, bevel=0))
         for s in (-1, 1):
             m.add('stone-basalt', tkit.slab_grid(s * 2.2 if s > 0 else -2.5, 2.5 if s > 0 else -2.2, cz0, cz1, 0.16, 1, 8, thick=0.4, joint=0.01, seed=('kerb', s)))
@@ -684,6 +707,15 @@ def kerbs(m):
                 at[-1 if line else (n + int(2 * r.random())) % 3].append(place(s * (2.100 + 0.012 * r.random()), 0, mid, (0 if s > 0 else 180) + 1.2 * (r.random() - 0.5), (1.0, tall, long)))
                 z, n = z + long, n + 1
         m.add('stone-basalt', [scatter(g, Ms) for g, Ms in zip(stones, at) if Ms])
+    edge, r = [], tkit.rng('footway edge')                              # and the footways' own edging, where they rise from the square and stand over the open earth
+    for s in (-1, 1):
+        edge += [place(s * x, 0, 79.585, 270, (1.0, 0.89, 0.88)) for x in (2.98, 3.87)]
+        z = 79.66
+        while z < 90.9:
+            long = min(0.05 * int(r.uniform(18, 29)), 91.0 - z)
+            edge.append(place(s * 4.35, 0, z + long / 2, 180 if s > 0 else 0, (1.0, 0.86 + 0.02 * int(3 * r.random()), long)))
+            z += long
+    m.add('stone-basalt', scatter(kerbstone('edge', True), edge))
     for s in (-1, 1):                                                  # where the street begins, a guard stone at either kerb's end
         m.add('stone-basalt', boulder(0.225, 0.20, 0.31, ('mouth', s), 10).xf(place(s * 2.31, 0, 79.72)))
 
