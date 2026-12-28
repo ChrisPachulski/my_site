@@ -1482,11 +1482,11 @@ float vlCov = 0.0;
     vlBurn = mix(vec3(0.080, 0.074, 0.145), vec3(0.165, 0.150, 0.265), cloud) + (high < 4.5 ? vec3(0.42, 0.15, 0.035) * exp(-t * high / 0.45) : vec3(0.0));      ${'' /* the fire's own light on it, but not over a chimney */}
     #endif
   } else if (kind == ${FINISH.mote}.0) {                                 ${'' /* a light adrift: a bright heart, a soft warm edge, coming and going, and nothing at all against the eye. own.w: ten times the heart's radius */}
-    float r_ = length(vec2(s, t - 0.5)) * 2.0; float heart = max(1.15 * vVlOwn.w * 0.1 / max(vVlOwn.z, 0.001), 1.5 * fwidth(r_));
-    float awake = smoothstep(-0.95, 0.35, sin(f * (0.50 + 0.55 * sd) + sd * 47.0));
+    float r_ = length(vec2(s, t - 0.5)) * 2.0; float heart = max(0.90 * vVlOwn.w * 0.1 / max(vVlOwn.z, 0.001), 1.5 * fwidth(r_));
+    float awake = smoothstep(-0.95, 0.35, sin(f * (0.34 + 0.36 * sd) + sd * 47.0));
     float core = exp(-vlSq(r_ / (heart * mix(0.55, 1.0, awake)))); float air_ = vlSq(max(1.0 - r_, 0.0)); air_ *= air_ * 0.55 + 0.45;
-    vlCov = max(core * mix(0.12, 1.0, awake), mix(0.10, 0.42, awake) * air_) * smoothstep(0.25, 0.95, distance(cameraPosition, vVlPos));
-    vlBurn = mix(vec3(1.0, 0.46, 0.11), vec3(1.0, 0.88, 0.58), core * awake);
+    vlCov = max(min(1.7 * core, 1.0) * mix(0.15, 1.0, awake), mix(0.10, 0.42, awake) * air_) * smoothstep(0.25, 0.95, distance(cameraPosition, vVlPos));
+    vlBurn = mix(vec3(1.0, 0.46, 0.11), vec3(1.0, 0.90, 0.62), smoothstep(0.25, 0.85, core) * mix(0.35, 1.0, awake));
   } else if (kind == ${FINISH.blaze}.0) {                                ${'' /* a sheet of fire, turned to the eye: three tongues out of one foot, each growing and falling in its own time, torn as it climbs */}
     float coal_ = clamp((vVlOwn.w / max(vVlOwn.z, 0.001) - 1.0) * 2.5, 0.0, 1.0);
     float o = sd * 61.0; float v = f * 0.95 / sqrt(max(vVlOwn.z * 2.0, 0.05));
