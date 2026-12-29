@@ -292,7 +292,7 @@ if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
   else if (fgKind == 55.0) { vec2 s = fgStrands(q, px, fgLie); fgUp = vec2(0.9 * s.x + 0.9 * s.y, 1.45 * s.x + 0.80 * s.y);
     if (fgAt[0].z > 0.7) {                                            // the years go grey at the temples first, and at the chin
       float temple = smoothstep(0.048, 0.068, abs(q.x)) * smoothstep(0.155, 0.110, q.y) * smoothstep(-0.075, -0.020, q.z);
-      float chin = 0.8 * smoothstep(0.022, 0.008, abs(q.x)) * smoothstep(0.030, 0.005, q.y) * step(0.02, q.z);
+      float chin = 0.42 * smoothstep(0.034, 0.004, abs(q.x)) * smoothstep(0.034, -0.005, q.y) * step(0.02, q.z);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.345, 0.325), smoothstep(0.12, 0.55, fgAt[1].x) * max(temple, chin) * smoothstep(-0.22, 0.16, s.x + 0.6 * s.y));
     } fgSheen = max(0.0, 1.0 + 2.6 * s.x); }
 }
