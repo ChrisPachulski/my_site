@@ -29,7 +29,7 @@
 // lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
 import { TRACE } from './plan.js';
 import { FOOT, FOOT_MAP, STREET, footing } from './batch.js';
-import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, roomLevel, surfaceOf } from './finish.js';
+import { CUTOUT, FINISH, MIRROR, RELIEF, SOWN, SURFACE_HEAD, roomLevel, surfaceOf } from './finish.js';
 import { skyClock, skyMap } from '../aurora.js';
 
 export { FINISH };
@@ -137,7 +137,7 @@ ${'' /* The still geometry's shadow: sixteen texels weighted as a tent three wid
 ${'' /* width and never stepped. The card compares and blends four texels a read, so it is four reads. */}
 float vlShade(vec3 n) {
   #ifdef VL_CUT
-  vec3 s = (vlShadowM * vec4(vVlPos + n * (vVl.z > 63.5 ? 0.40 : 0.07), 1.0)).xyz;            ${'' /* a tree's: over the leaves about it, which cast as whole cards */}
+  vec3 s = (vlShadowM * vec4(vVlPos + n * (vVl.z > ${SOWN}.0 - 0.5 ? 0.40 : 0.07), 1.0)).xyz;            ${'' /* a tree's: over the leaves about it, which cast as whole cards */}
   #else
   vec3 s = (vlShadowM * vec4(vVlPos + n * 0.07, 1.0)).xyz;
   #endif
