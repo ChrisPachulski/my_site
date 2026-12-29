@@ -293,7 +293,7 @@ async function run(browser, mode) {
     await page.waitForTimeout(900);
     const now = await state();
     const v = await probe();
-    check('switched to ' + next + ' outdoors, the visitor stays put', swapped && now.level === 'town' && Math.hypot(now.x - was.x, now.z - was.z) < 0.01 && Math.abs(now.yaw - was.yaw) < 0.35 && v.seen, 'at ' + f2(now.x) + ', ' + f2(now.z));
+    check('switched to ' + next + ' outdoors, the visitor stays put', swapped && now.level === 'town' && Math.hypot(now.x - was.x, now.z - was.z) < 0.01 && Math.abs(now.yaw - was.yaw) < 0.35 && v.seen, 'at ' + f2(now.x) + ', ' + f2(now.z) + (swapped ? '' : ', not built in 90 s') + (v.seen ? '' : ', the town not drawn') + ', turned ' + f2(Math.abs(now.yaw - was.yaw)));
     check('  the companion is where it was told to stay', v.companion.mode === 'sit' && Math.hypot(v.companion.x - told.x, v.companion.z - told.z) < 0.01, v.figures.find((f) => f.id === 'companion')?.kind);
   }
 
@@ -350,7 +350,7 @@ function runAt(page, x, z, tx, tz, held = ['KeyW', 'ShiftLeft']) {
 }
 
 // The town past the forecourt.
-async function town({ page, state, probe, until, put, face, asked, glbs, first }) {
+async function town({ page, mode, state, probe, until, put, face, asked, glbs, first }) {
   const ids = DISTRICTS.map((d) => d.id);
   const lists = Object.entries(DISTRICT_CHECKS).filter(([id]) => !DISTRICT || id === DISTRICT);
   check('entering walk mode fetches the forecourt and none of the other districts', !glbs.some((p) => ids.some((id) => p.includes('/' + id + '-'))), glbs.map((p) => p.split('/').pop()).join(' '));
@@ -447,7 +447,7 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
       const m = scene.getObjectByName('actor-' + s.id);
       if (!m?.isMesh || !(Math.min(m.geometry.index.count, m.geometry.drawRange.count) > 0)) return false;
       for (let o = m; o; o = o.parent) if (!o.visible) return false;
-      if (!m.material.visible && !scene.getObjectsByProperty('name', 'village-throng').some((t) => t.visible && t.userData.drawn?.includes(s.id))) return false;      // drawn with the rest of its district
+      if (!m.material.visible && !['village-throng', 'village-roamer'].flatMap((n) => scene.getObjectsByProperty('name', n)).some((t) => t.visible && t.userData.drawn?.includes(s.id))) return false;      // drawn with the rest of its district
       return Math.hypot(m.matrixWorld.elements[12] - s.x, m.matrixWorld.elements[14] - s.z) < s.r;
     };
     const there = [];
@@ -469,6 +469,41 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
   const open = rest.nothing.filter((g) => !doorway(g));
   check('nobody is stopped by nothing', sum(open) <= 24 && people.gone.length === 0 && people.doors, (few(open) || 'none') + '; ' + (sum(r.nothing) - sum(rest.nothing)) + ' set aside for ' + people.there.length + ' people who are seen there' + (people.gone.length ? ' (solid and NOT SEEN: ' + people.gone.join('; ') + ')' : '') + ', ' + (sum(rest.nothing) - sum(open)) + ' at shut doors');
   check('the ground is under their feet, at its height', r.hole.length === 0 && sum(r.feet) <= 40, (few(r.hole) || 'no hole') + '; ' + (few(r.feet) || 'none off its height'));
+  // Whoever has something lit in their hands has its glow in the air (figures.js, shining()), and is lit by it: the row they are drawn from (throng()) says where that
+  // light is and of what colour. Read with a visitor beside them, for a row is written as it is drawn.
+  if (mode === 'night') {
+    const bearers = await page.evaluate(async () => {
+      const { scene } = window.__world.inspect();
+      const { x, z, yaw } = window.__walk.state();
+      const put = (px, pz, turn) => window.__walk.debug().run({ from: { x: px, z: pz, level: 'town', stair: false, pitch: 0 }, yaw: turn, held: [], dt: 0, frames: 0 });
+      const lit = [];
+      const dark = [];
+      for (const f of window.__village.probe().figures) {
+        const m = scene.getObjectByName('actor-' + f.id);
+        if (!m?.children.some((o) => o.name === 'village-shining')) continue;
+        let row = null;
+        for (let n = 0; n < 90 && !(n > 12 && row?.near < 0.5 && row.w > 0); n += 1) {
+          const at = m.position;                                         // of them now: some walk
+          if (n % 30 === 0) put(at.x + 2 * Math.sin(m.rotation.y), at.z + 2 * Math.cos(m.rotation.y), m.rotation.y);
+          await new Promise((go) => requestAnimationFrame(go));
+          row = null;
+          for (const t of scene.getObjectsByProperty('name', 'village-throng')) {
+            const { data, width, height } = t.material.userData.fg.fgBook.value.image;
+            for (let i = 0; i < height; i += 1) {                          // a row ends: how it stands (4), its face (6), its light, the light's colour
+              const o = (i * width + width - 12) * 4;
+              const near = Math.hypot(data[o + 12] - at.x, data[o + 13] - at.y, data[o + 14] - at.z);
+              if (!(near >= (row?.near ?? Infinity))) row = { near, w: data[o + 43], off: Math.hypot(data[o + 40] - at.x, data[o + 41] - at.y, data[o + 42] - at.z), tint: Math.max(...data.subarray(o + 44, o + 47)) };
+            }
+          }
+        }
+        (row && row.near < 0.5 && row.w > 0 && row.tint > 0.01 && row.off < 2.6 ? lit : dark).push(f.id + (row ? ' ' + [row.w, row.tint, row.off].map((v) => v.toFixed(2)).join('/') : ' not drawn'));
+      }
+      put(x, z, yaw);
+      await new Promise((go) => setTimeout(go, 900));
+      return { lit, dark };
+    });
+    check('whoever carries a light is lit by it', bearers.lit.length > 0 && bearers.dark.length === 0, bearers.lit.length + ' are' + (bearers.dark.length ? '; NOT: ' + bearers.dark.join(', ') : '') + ' (' + bearers.lit.join(', ') + ')');
+  }
   // And as a visitor stands on it: a spot every three metres.
   const stands = await page.evaluate(({ x, z }) => {
     const { ground } = window.__village;

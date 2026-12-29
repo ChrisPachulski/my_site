@@ -582,8 +582,9 @@ def person(p, who, hands, dress, cloth, girth=1.0, belly=0.0, shoe='sandal', cap
     kind, extra = who
     trunk = body(p, belly)
     if kind == 'human':
-        flesh, finish, material, tint, paw = heads.SKINS[extra['skin']], 'skin', 'stone-skin' if extra['skin'] != 'b' else 'stone-skin-deep', 1.0, False
+        flesh, finish, material, tint, paw = heads.SKINS[extra['skin']], 'skin', 'stone-skin' if extra['skin'] not in 'be' else 'stone-skin-deep', 1.0, False
         parts = heads.human(**extra)
+        flesh = getattr(parts[0][1], 'ramp', None) or flesh                                  # a neck and hands of the face's own tone, not of its kind's
     else:
         flesh, finish, material, tint, paw = heads.fur(kind, extra.get('coat')), 'fur', heads.MAT[kind], LIMB[kind], True
         parts = heads.beast(kind, **extra)

@@ -49,7 +49,7 @@ import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
 import { makeInteriors } from './interiors/index.js';
 import { makeSound } from './sound.js';
-import { pacing } from '../pace.js';
+import { pacing, sliced } from '../pace.js';
 import { INTERIORS, within as inRoom } from './interiors/plan.js';
 
 const SLICE_MS = 7;                                                   // how long a district's building holds the thread at a time, where frames are quick
@@ -407,7 +407,7 @@ async function build(ctx, world) {
   early(flyers.group);
   for (const name of files(mode)) {
     for (const top of scenes[name].children) {
-      if (top.name === 'sky' && !day && (dragon = makeDragon(ctx, top))) continue;
+      if (top.name === 'sky' && !day && (dragon = await sliced(makeDragon(ctx, top), pace))) continue;
       if (/^door-/.test(top.name)) doors[top.name] = top;
       if (/^(part|lay|fig|door)-/.test(top.name)) continue;
       if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
@@ -483,20 +483,22 @@ async function build(ctx, world) {
     for (const actor of cast) {
       const roams = actor.verb === 'call';                              // the companion and its friends go anywhere: lit as the district they are in is
       const own = roams ? { ...s.uniforms, ...Object.fromEntries(ROAMS.map((k) => [k, { value: s.uniforms[k].value }])) } : s.uniforms;
-      const f = await makeFigure(ctx, actor, own, scene?.getObjectByName('fig-' + actor[mode].figure) ?? standin(THREE, 'town-' + mode, mode).getObjectByName('fig-' + actor[mode].figure), s === home ? pace : slice);
+      const f = await makeFigure(ctx, actor, own, scene?.getObjectByName('fig-' + actor[mode].figure) ?? standin(THREE, 'town-' + mode, mode).getObjectByName('fig-' + actor[mode].figure), s === home ? pace : slice, s === home && !roams);
       f.mesh.renderOrder = -11;
       f.update(0, 0, null, roams ? world.pet.at : null);
       f.lit = roams ? own : null;
       figures.push(f);
       if (!roams) s.figures.push(f);
       s.people.push(f.mesh);
+      const alone = roams && await throng(ctx, own, [f], pace);         // drawn by itself, for the light it has of its own, but as the others are: a program for one took the card a quarter of a second
+      if (alone) s.people.push(Object.assign(alone, { name: 'village-roamer' }));
       if (!roams && f.box.h) for (const { geometry, paint: as, dyed } of f.likeness()) own_.pile('solid', 'cast').add({ geometry }, f.mesh.matrixWorld.clone().identity(), as, { kind: KIND.away, who: f, dyed });
       await pace();
     }
     const together = await throng(ctx, s.uniforms, s.figures, s === home ? pace : slice);
     if (together) s.people.push(together);
   }
-  await people(home, CAST, scenes['town-' + mode], heaps);
+  await people(home, CAST, scenes['town-' + mode], heaps);                // of coarse bodies, all but the companion: nobody is nearer than the square until the door is open
   early(Object.assign(new THREE.Group(), { children: [...home.people] }));      // lent, not moved
   const roamers = figures.filter((f) => f.lit);
 
@@ -504,6 +506,7 @@ async function build(ctx, world) {
   indoors.hang(heaps.pile('solid', 'east'), paintOf);
   await stand(home, heaps, pace);
   await cast;
+  await ctx.hush?.();                                                 // the shadows are one long draw for the card
   await shade(ctx, home, stages, pace);
   group.add(home.stood, ...home.people);
   if (dragon) group.add(dragon.group);
@@ -545,6 +548,27 @@ async function build(ctx, world) {
   const landed = [];
   // Its own slices: what is built while the visitor walks gives every frame its turn.
   const slice = pacing(() => new Promise((go) => setTimeout(go, 0)), undefined, SLICE_MS);
+  // The people on the square get their own bodies once the town stands (makeFigure(), rough), all in one step, each in the pose they are in.
+  let filling = null;
+  const filled = () => (filling ??= fill().catch((e) => console.warn('world: the people kept their coarse bodies', e)));
+  async function fill() {
+    const calm = () => (world.at ? slice() : pace());                  // at the page's idle times while nobody walks
+    const own = new Map();
+    for (const f of home.figures) {
+      if (gone) return;
+      if (f.fill) own.set(f, await f.fill(calm));
+    }
+    if (gone || !own.size) return;
+    const mesh = await throng(ctx, home.uniforms, home.figures.map((f) => (own.has(f) ? Object.create(f, { geometry: { value: own.get(f).geometry } }) : f)), calm);
+    if (gone) return;
+    const was = group.getObjectByName('village-throng');
+    for (const [f, body] of own) f.take(body);
+    group.add(mesh);
+    group.remove(was);
+    was.geometry.dispose();
+    was.material.dispose();
+    world.wake();
+  }
   async function land(d) {
     if (gone || landed.includes(d.id)) return;
     const parts = await Promise.all([d.id + '-shell', d.id + '-' + mode].map(async (name) => {
@@ -599,6 +623,7 @@ async function build(ctx, world) {
   const far = ({ bounds: { x, z } }) => (world.at ? Math.hypot(Math.max(0, x[0] - world.at.x, world.at.x - x[1]), Math.max(0, z[0] - world.at.z, world.at.z - z[1])) : z[0]);
   // The rest of the town, the nearest first; then every district's shadows again, now that its neighbours stand.
   const rest = () => (landing ??= (async () => {
+    await filled();
     for (let left = [...DISTRICTS]; left.length; left = left.slice(1)) {
       left.sort((p, q) => far(p) - far(q));
       await land(left[0]);
@@ -719,6 +744,7 @@ async function build(ctx, world) {
     const round = Math.hypot(eye.x, eye.z) > 15.5 && world.at?.out !== false;      // past the rotunda's wall, on any side of it; the back of a bay is as far out, and indoors
     const out = eye.z > DOOR.to - 0.3 || round;
     if (walking) rest();
+    else filled();
     for (const o of hushed) o.visible = true;
     hushed.length = 0;
     const { inside, shows, planes: through } = indoors.place({ eye, camera });

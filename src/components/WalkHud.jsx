@@ -40,8 +40,8 @@ const NAV_OF = { card: 'home', table: 'home', sky: 'home', forecourt: 'home', ab
 const ATTRS = ['data-walk', 'data-walk-station', 'data-walk-panel', 'data-world', 'data-walk-look', 'data-walk-aim', 'data-walk-place', 'data-walk-door'];
 // data-walk-door: before the south door while it is shut, why.
 const DOOR = {
-  waking: 'The town outside is still waking. The door opens when it is ready.',
-  shut: 'The town did not load, so this door stays shut.',
+  waking: 'The town outside is still waking. The way out opens when it is ready.',
+  shut: 'The town did not load, so the way out stays shut.',
 };
 const NAV_H = 80;
 

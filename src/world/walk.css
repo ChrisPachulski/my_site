@@ -27,7 +27,7 @@
      data-walk-place="name"  outdoors, what the part of the town the visitor is in is called.
      data-walk-sound="on"    the town's sound is asked for (sound.js there). The HUD's own: its button writes it, remembers
                              it on the device, and sends 'walk:sound' on window from inside the press. Absent: off.
-     data-walk-door="waking" | "shut"  before the south door while it is shut: the town is on its way, or did not load.
+     data-walk-door="waking" | "shut"  before the south door while there is no way on: the town is on its way, or did not load.
 
    Requests from the HUD: window.dispatchEvent(new CustomEvent('walk:request', { cancelable: true,
    detail: { action } })), action one of

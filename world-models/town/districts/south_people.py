@@ -68,7 +68,7 @@ def folk(p, skin, head, hands, dress, cloth, girth=1.0, belly=0.0, cape=None, le
         for x in g if isinstance(g, list) else [g]:
             p.rig.add('head', m, x.xf(M))
     P_.bust(p, flesh, finish, material, trunk, breast, finish == 'fur')
-    P_.arms(p, flesh, finish, material, hands, girth, tint, sleeves < 1, True)
+    P_.arms(p, flesh, finish, material, hands, girth, tint, sleeves < 1, {'bird': 'wing', 'web': 'web'}.get(foot[0], True) if foot else True)
     P_.legs(p, flesh, finish, material, girth ** 0.5, tint, shoe, True, dress != 'long', foot=foot)
     for side in 'LR':
         P_.sleeved(p, side, sleeves)
@@ -508,7 +508,7 @@ def guard_day():
     p = Person('guard-d', h=1.80, bulk=1.08)
     watch(p)
     p.pose['head'] = (0, 0, 0)
-    P_.person(p, ('human', dict(skin='c', hair='black', cut='none', beard='stubble', years=34, nose=1.15, jaw=1.08, brow=1.1, smile=0.2)), {'L': 'relax', 'R': 'grip'}, 'tunic', 'red', girth=1.12, sash='leather', hem=0.56)
+    P_.person(p, ('human', dict(skin='b', hair='black', cut='none', beard='stubble', years=34, nose=1.15, jaw=1.08, brow=1.1, smile=0.2)), {'L': 'relax', 'R': 'grip'}, 'tunic', 'red', girth=1.12, sash='leather', hem=0.56)
     mantle(p, 'red')
     cuirass(p, P_.body(p))
     helmet(p)
@@ -578,7 +578,7 @@ def perch(p):
 def post_day():
     p = Person('post-d', h=1.66, bulk=0.95)
     send(p, p.s)
-    P_.person(p, ('human', dict(skin='b', hair='black', cut='curls', years=19, iris='brown', nose=0.95, smile=0.8)), {'L': 'cup', 'R': 'grip'}, 'tunic', 'ochre', girth=0.96, shoe='boot', sash='leather')
+    P_.person(p, ('human', dict(skin='e', hair='black', cut='curls', years=19, iris='brown', nose=0.95, smile=0.8)), {'L': 'cup', 'R': 'grip'}, 'tunic', 'ochre', girth=0.96, shoe='boot', sash='leather')
     satchel(p)
     letters(p, 'R', GRIP)
     bird(p, 'hand.L', perch(p), -70, size=0.92)
@@ -618,7 +618,7 @@ def knife(p):
 def gardener_day():
     p = Person('gardener-d', h=1.64, bulk=0.98)
     prune(p, p.s, 1.12)
-    P_.person(p, ('human', dict(skin='c', hair='grey', cut='crop', years=57, iris='grey', nose=1.05, jaw=0.95, smile=0.7, look=(0, -4))), {'L': 'pinch', 'R': 'grip'}, 'tunic', 'green', girth=1.0, shoe='boot', belly=0.3, sleeves=0.80)
+    P_.person(p, ('human', dict(skin='d', hair='grey', cut='crop', years=57, iris='grey', nose=1.05, jaw=0.95, smile=0.7, look=(0, -4))), {'L': 'pinch', 'R': 'grip'}, 'tunic', 'green', girth=1.0, shoe='boot', belly=0.3, sleeves=0.80)
     bib(p, 0.3)
     straw_hat(p)
     knife(p)
@@ -831,12 +831,12 @@ MADE = {
 STOOL = 0.44 - 0.845
 COMPANY = {
     'day': {
-        'buyer-d': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-d', 1.70, 1.02, F_.choosing, dict(body='crier-d', head='post-d', dye={'cream': 'woad', 'red': 'ochre', 'teal': 'dun'}))),
-        'carrier-d': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-d', 1.60, 0.90, F_.jar_on_head, dict(body='mother-d', head='mother-d', dye={'cream': 'rust', 'violet': 'linen'}, less=('ochre',)))),
-        'hooper-d': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-d', 1.20, 0.95, F_.bowling, dict(body='post-d', head='post-d', dye={'ochre': 'madder', 'cream': 'flax'}, less=('leather',), size=1.20))),
-        'chaser-d': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-d', 1.06, 1.02, F_.chasing, dict(body='post-d', head='mother-d', dye={'ochre': 'olive', 'cream': 'wool'}, less=('leather', '#d9ac4a'), size=1.20))),
-        'carter-d': (-1.35, 114.1, (-0.6, 110.0), somebody('carter-d', 1.74, 1.10, F_.leaning, dict(body='post-d', head='toll-d', dye={'ochre': 'dun', 'cream': 'flax'}))),
-        'sheller-d': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-d', 1.66, 1.12, F_.shelling, dict(body='toll-d', head='gardener-d', dye={'blue': 'flax'}), 0.44 - 0.845 * 1.66 / 1.72, feet=((9, 6), (-9, -6)))),
+        'buyer-d': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-d', 1.70, 1.02, F_.choosing, dict(body='crier-d', head='post-d', skin='c', hair='brown', dye={'cream': 'woad', 'red': 'ochre', 'teal': 'dun'}))),
+        'carrier-d': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-d', 1.60, 0.90, F_.jar_on_head, dict(body='mother-d', head='mother-d', skin='b', dye={'cream': 'rust', 'violet': 'linen'}, less=('ochre',)))),
+        'hooper-d': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-d', 1.20, 0.95, F_.bowling, dict(body='post-d', head='post-d', skin='c', hair='auburn', dye={'ochre': 'madder', 'cream': 'flax'}, less=('leather',), size=1.20))),
+        'chaser-d': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-d', 1.06, 1.02, F_.chasing, dict(body='post-d', head='mother-d', skin='b', dye={'ochre': 'olive', 'cream': 'wool'}, less=('leather', '#d9ac4a'), size=1.20))),
+        'carter-d': (-1.35, 114.1, (-0.6, 110.0), somebody('carter-d', 1.74, 1.10, F_.leaning, dict(body='post-d', head='toll-d', skin='c', hair='brown', dye={'ochre': 'dun', 'cream': 'flax'}))),
+        'sheller-d': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-d', 1.66, 1.12, F_.shelling, dict(body='toll-d', head='gardener-d', skin='a', dye={'blue': 'flax'}), 0.44 - 0.845 * 1.66 / 1.72, feet=((9, 6), (-9, -6)))),
     },
     'night': {
         'buyer-n': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-n', 1.52, 1.06, F_.choosing, dict(body='crier-n', head='toll-n', dye={'cream': 'teal', 'violet': 'madder'}))),
