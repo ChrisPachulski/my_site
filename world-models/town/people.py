@@ -501,7 +501,20 @@ def bust(p, flesh, finish, material, trunk, tint=1.0, furry=False):
     f = blend(0.035 * p.s, f, neck)
     if furry:
         f = f.shifted(lambda P: heads.tufts(P, 0.0055, 0.013, 14))
-    p.hang('chest', material, mould(f, 0.0070 * p.s, 420, flesh, finish, lambda P: np.clip(tint + 0.15 * noise(P, 0.04, 2), 0, 2)))
+    g = mould(f, 0.0070 * p.s, 420, flesh, finish, lambda P: np.clip(tint + 0.15 * noise(P, 0.04, 2), 0, 2))
+    p.hang('chest', material, g)
+    if finish != 'fur':
+        return
+    # The neck's own coat, down into the collar: the head's (heads.collar()) laps over it, however far the chin is lifted.
+    size, thick, stand = heads.THROAT.get(heads.kind_of(flesh), (0.036, 0.42, 0.04))[:3]
+    top, foot = p.at('head'), p.at('neck', 0, -0.10, 0)
+    t, long = heads.one(foot - top), float(np.linalg.norm(foot - top))
+    P, L = heads.spread(g, lambda Q: size * p.s * 1.15 * (((Q - top) @ t > 0.10 * long) & ((Q - top) @ t < 1.10 * long) & (np.linalg.norm(Q - top - np.outer((Q - top) @ t, t), axis=1) < 0.105 * p.s)), int(14 + 26 * RICH), 17)
+    rr = np.random.default_rng(len(p.rig.name) + 3)
+    N = heads.one(heads.one(P - top - np.outer((P - top) @ t, t)) + [0, 0.25, 0])
+    way = heads.one(t - N * (N @ t)[:, None]) + N * (stand + 0.06) + rr.normal(size=P.shape) * 0.10
+    L = L * rr.uniform(0.75, 1.25, len(P))
+    p.hang('chest', material, heads.blades(P - N * 0.002, way, N, L, thick * L + 0.0030, 0.12 * L + 0.0010, np.clip(tint + rr.uniform(-0.30, 0.25, len(P)), 0.1, None), flesh, finish, bend=-0.14 * N, root=-0.36, tip=0.20, edge=-0.14))
 
 
 def tail(p, kind, ramp, material):
