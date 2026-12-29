@@ -139,14 +139,14 @@ export const TOWN = {
   'stone-fur-tan': ['#c48a4e', '#8a6248', 'flat', 0, 0],
   'stone-fur-brown': ['#6e4a30', '#4c3632', 'flat', 0, 0],
   'stone-fur-grey': ['#8d8d94', '#5c5c6e', 'flat', 0, 0],
-  // Leaves as large as a hand, each cut out of a card of its own: the sixth is which leaf (finish.js, CUTOUT: 1 ivy, 2 vine, 3 laurel, 4 acanthus). Of each its old ones and its young.
-  'stone-sprig-ivy': ['#44692f', '#28493c', 'broad', 0, 0, 1],
-  'stone-sprig-ivy-young': ['#547736', '#335c4a', 'broad', 0, 0, 1],
-  'stone-sprig-vine': ['#3f6a2c', '#28493c', 'broad', 0, 0, 2],
-  'stone-sprig-vine-young': ['#4d7430', '#2f5847', 'broad', 0, 0, 2],
-  'stone-sprig-laurel': ['#41692a', '#28493c', 'broad', 0, 0, 3],
-  'stone-sprig-laurel-young': ['#769540', '#335c4a', 'broad', 0, 0, 3],
-  'stone-sprig-acanthus': ['#3d692c', '#2a5443', 'broad', 0, 0, 4],
+  // Leaves as large as a hand, each cut out of a card of its own (LEAF, below, says which leaf). Of each its old ones and its young.
+  'stone-sprig-ivy': ['#44692f', '#28493c', 'broad', 0, 0],
+  'stone-sprig-ivy-young': ['#547736', '#335c4a', 'broad', 0, 0],
+  'stone-sprig-vine': ['#3f6a2c', '#28493c', 'broad', 0, 0],
+  'stone-sprig-vine-young': ['#4d7430', '#2f5847', 'broad', 0, 0],
+  'stone-sprig-laurel': ['#41692a', '#28493c', 'broad', 0, 0],
+  'stone-sprig-laurel-young': ['#769540', '#335c4a', 'broad', 0, 0],
+  'stone-sprig-acanthus': ['#3d692c', '#2a5443', 'broad', 0, 0],
   'stone-leaf-cabbage': ['#6f9a4a', '#30584a', 'leaf', 0, 0],
   'stone-leaf-heart': ['#86a552', '#3a6852', 'leaf', 0, 0],
   'stone-bract': ['#b04fc4', '#7a52c4', 'leaf', 0, 0],
@@ -244,3 +244,7 @@ export const TOWN = {
   'stone-sand': ['#c6a368', '#625968', 'grit', 0, 0],
   'stone-soil': ['#59442f', '#3d3743', 'grit', 0, 0],
 };
+
+// Which large leaf the shader cuts out of a card of these paints (finish.js, CUTOUT); of any other it cuts its finish's own sprays.
+const LEAVES = ['ivy', 'vine', 'laurel', 'acanthus'];
+export const LEAF = Object.fromEntries(LEAVES.flatMap((leaf, i) => [leaf, leaf + '-young'].map((k) => ['stone-sprig-' + k, i + 1])));

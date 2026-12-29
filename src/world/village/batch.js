@@ -5,7 +5,7 @@
 // A model's COLOR_0 is four numbers (world-models/town/export_site.py): the crevice shade, how much of the
 // open sky the spot sees, the piece's own tone, and a figure's bone or the way a board's grain runs. The backdrop's (world-models/village)
 // is a grey: the shade alone.
-import { GLOW, PAINT, TOWN, TUNED } from './paint.js';
+import { GLOW, LEAF, PAINT, TOWN, TUNED } from './paint.js';
 import { FINISH } from './finish.js';
 import { KIND } from './bundle.js';
 import { sliced, whole } from '../pace.js';
@@ -24,7 +24,7 @@ export function painter({ rig, palette, mode }) {
   const made = new Map();
   const read = (name) => {
     const town = TOWN[name];
-    if (town) return [town[mode === 'day' ? 0 : 1], ROUGH[town[2]] ?? 0.88, town[mode === 'day' ? 3 : 4], FINISH[town[2]] ? town[2] : 'none', town[5]];
+    if (town) return [town[mode === 'day' ? 0 : 1], ROUGH[town[2]] ?? 0.88, town[mode === 'day' ? 3 : 4], FINISH[town[2]] ? town[2] : 'none'];
     const [kind, key] = String(name).split(/-(.*)/);
     if (kind === 'stone' && palette.stone[key]) return [palette.stone[key], key === 'floor' || key === 'inset' ? 0.8 : 0.88, 0, key === 'floor' || key === 'inset' ? 'paving' : 'stone'];
     if (kind === 'lit' && palette.role[key]) return [palette.role[key], 0.9, 1, 'none'];
@@ -33,8 +33,8 @@ export function painter({ rig, palette, mode }) {
   };
   const paint = (name) => {
     if (!made.has(name)) {
-      const [css, rough, light, finish, leaf = 0] = read(name);
-      made.set(name, { color: rig.color(css), rough: Math.round(rough * 255), light: Math.min(255, Math.round(light * 60)), finish: FINISH[finish], leaf });
+      const [css, rough, light, finish] = read(name);
+      made.set(name, { color: rig.color(css), rough: Math.round(rough * 255), light: Math.min(255, Math.round(light * 60)), finish: FINISH[finish], leaf: LEAF[name] ?? 0 });
     }
     return made.get(name);
   };
