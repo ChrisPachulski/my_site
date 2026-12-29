@@ -1292,6 +1292,11 @@ export const SURFACE = `
       float a = abs(vlN2(u * 11.0 + 5.0 * vlN2(u * 4.0)) - 0.5); float b = abs(vlN2(vec2(u.x * 7.0 + u.y * 5.0, u.y * 9.0 - u.x * 4.0) + 31.0 * years) - 0.5);
       hgt += 0.012 * vlF2(u * 5.0 + 3.0 * years) * wide - (0.0004 * (1.0 - smoothstep(0.0, 0.30, a)) + 0.0007 * (1.0 - smoothstep(0.0, 0.26, b))) * smoothstep(0.35, 0.65, cloud) * mid; k *= 1.0 - 0.04 * (1.0 - smoothstep(0.0, 0.14, min(a, b))) * mid;
       k *= 1.0 - 0.20 * step(0.62, vVlSeed.x) * smoothstep(0.45, 1.05, below + 0.12 * cloud); k *= 0.90 + 0.16 * cloud;
+      float over = vVlOwn.x; float along_ = dot(q.xz, vec2(-sin(over), cos(over))); float hang_ = smoothstep(0.03, 0.40, below);      ${'' /* the small folds between the large ones: they begin under the line, lean, part and run together */}
+      float way = along_ * 58.0 + 5.0 * vlN2(vec2(along_ * 3.1, below * 2.4)) + 1.6 * sin(2.7 * below + 1.7 * along_); float soft_ = 0.35 + 0.65 * vlN2(vec2(along_ * 4.3 + 9.0, below * 1.7));
+      hgt += 0.0046 * sin(way) * soft_ * hang_ * (1.0 - smoothstep(0.012, 0.035, px)); k *= 1.0 + 0.07 * sin(way) * soft_ * hang_ * (1.0 - smoothstep(0.012, 0.035, px));
+      float in_ = vVlOwn.y; float turned = 1.0 - smoothstep(0.021 - px, 0.021 + px, in_); float seen_ = 1.0 - smoothstep(0.004, 0.014, px);      ${'' /* turned over twice and sewn: a darker double edge, the ridge it ends in, and its thread */}
+      k *= mix(1.0, 0.74, turned * seen_) * (1.0 - 0.34 * (1.0 - smoothstep(0.0015, 0.0025 + px, abs(in_ - 0.022))) * seen_); hgt += 0.0010 * turned * seen_;
     } else if (side) k *= 0.74; else k *= (spread ? mix(1.0, 1.22, vlF2(q.xz * 0.7 + 3.0)) * 0.94 : 0.52 + 0.42 * vlF2(q.xz * 3.1 + 3.0));      ${'' /* laid flat under hands and coins a cloth is rubbed in patches */}
     k *= mix(1.0, 0.72, smoothstep(0.5, 0.8, vlN2(vec2((q.x + q.z) * 3.0, q.y * 0.8))) * 0.5);
     float width = spread && abs(wn.y) > 0.35 ? fract(q.z / 0.74) : 0.5;                 ${'' /* an awning is sewn of widths */}

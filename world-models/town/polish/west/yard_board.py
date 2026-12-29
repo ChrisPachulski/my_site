@@ -165,7 +165,7 @@ def works_board():
     for k, x in enumerate((0.42, 0.50, 0.55)):
         run(b, 'post', (x, top + 0.009, 0.13), (x + 0.055, top + 0.009, 0.15 + 0.02 * k), 0.017, 0.017, kit.MARBLE, 'shell', (0, 1, 0))
     tool(b, 'maul', place(-0.20, top + 0.035, 0.14, 74) @ rot('z', 90) @ shift(0, -0.15, 0), 0.8)
-    put(b, 'y-canvas', shift(-0.72, top + 0.012, 0.275) @ sized(0.50, 0.62, 0.72), 'stone-cloth-red')
+    put(b, 'y-canvas', shift(-0.72, top + 0.012, 0.275) @ sized(0.50, 0.62, 0.72), 'stone-wash-red')
     rope(b, [(1.13, HIGH - 0.23, 0.075), (1.135, 1.80, 0.074), (1.12, 1.36, 0.076)], 0.0042)
     run(b, 'post', (1.12, 1.37, 0.076), (1.118, 1.30, 0.078), 0.018, 0.018, kit.MARBLE, 'shell', (0, 0, 1))
     # the roof: a ridge on the posts, rafters, boards, a hundred small pan tiles

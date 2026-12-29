@@ -7,8 +7,8 @@ import { FINISH } from './finish.js';
 
 const TO = [-0.25, -0.97];                                           // the way the wind goes, x and z: smoke goes much the same (material.js)
 
-// Each line in the site's frame: its ends (x, z), their height, how deep it hangs, how much of the wind it gets; away: the wall it is by is behind it, so nothing on it
-// swings the other way. The generators' own numbers: layout.py LINES, polish/walls.py WASHING (and polish/south/houses.py's own), polish/east/yards.py washing(), polish/west/backs.py drying(), backs_wall.py.
+// Each line in the site's frame: its ends (x, z), their height, how deep it hangs, how much of the wind it gets; away, out: the way off the wall or the wood behind it, along x or as
+// x and z, so that nothing on it swings the other way. The generators' own numbers: layout.py LINES, polish/walls.py WASHING (and polish/south/houses.py's own), polish/east/yards.py washing(), polish/west/backs.py drying(), backs_wall.py.
 const line = (x0, z0, x1, z1, y0, sag, o = {}) => ({ x0, z0, x1, z1, y0: y0 - 0.45, sag, blown: 1, ...o });
 export const LINES = [
   line(-4.77, 95.5, 4.77, 96.5, 6.6, 0.55), line(-4.78, 103.92, 4.78, 103.08, 7.1, 0.65), line(-4.79, 112.25, 4.79, 111.75, 6.6, 0.75), line(-4.8, 123.08, 4.8, 122.92, 7.1, 0.55), line(-4.8, 132.92, 4.8, 133.08, 6.6, 0.65),
@@ -18,14 +18,82 @@ export const LINES = [
   line(41.6, 67.4, 41.6, 76.2, 3.34, 0.46, { prop: 0.56, blown: 0.7 }), line(44.2, 67.4, 44.2, 76.2, 3.34, 0.4, { blown: 0.7 }),
   ...[-45.25, -43.75].flatMap((x) => [line(x, 56.4, x, 60, 2, 0.16, { blown: 0.6 }), line(x, 60, x, 63.6, 2, 0.16, { blown: 0.6 })]),
   line(-38.82, 39.05, -38.82, 42.25, 2.16, 0.1, { away: -1, blown: 0.6 }),
+  // The cloth on the builders' board (polish/west/yard_kit.py, 'y-canvas'): what of it lies on top is not under the line, and rests. The scaffold's hangs behind a brace, and is still.
+  line(8.63, -26.77, 8.93, -26.77, 0.75, 0, { out: [0, 1], blown: 0.5 }),
 ].map((l) => {
   const long = Math.hypot(l.x1 - l.x0, l.z1 - l.z0);
   const [ax, az] = [(l.x1 - l.x0) / long, (l.z1 - l.z0) / long];
-  const side = l.away ? Math.sign(-az * l.away) : Math.sign(-az * TO[0] + ax * TO[1]);      // which of the two ways across it is downwind, or off its wall
-  return { ...l, long, ax, az, dx: -az * side, dz: ax * side };
+  const [ox, oz] = l.out ?? (l.away ? [l.away, 0] : TO);
+  const side = Math.sign(-az * ox + ax * oz);                        // which of the two ways across it is downwind, or off what is behind it
+  return { ...l, long, ax, az, dx: -az * side, dz: ax * side, turn: Math.atan2(ax * side, -az * side) };
 });
 
-// A corner of hung cloth: [the way it swings, x and z; how far under its line it is, metres; how much of the wind it gets], or null.
+// How far each corner of a cloth is from the nearest hem, in metres and at most FAR; size: how many metres its unit is. A hem is a side of a triangle that is no other
+// triangle's, or one where the sheet turns over its own thin edge (tkit.thicken()). What is sewn on has hems of its own.
+const FAR = 0.25;
+const THIN = 0.014;
+export function hems({ n, P: units, I }, size) {
+  const P = units.map((v) => v * size);
+  const at = new Map();
+  const who = new Uint32Array(n);
+  for (let i = 0; i < n; i += 1) {
+    const key = Math.round(P[i * 3] * 1000) + ',' + Math.round(P[i * 3 + 1] * 1000) + ',' + Math.round(P[i * 3 + 2] * 1000);
+    if (!at.has(key)) at.set(key, i);
+    who[i] = at.get(key);
+  }
+  const less = (a, b) => [P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]];
+  const sides = new Map();
+  for (let i = 0; i < I.length; i += 3) {
+    const t = [who[I[i]], who[I[i + 1]], who[I[i + 2]]];
+    const [u, v] = [less(t[1], t[0]), less(t[2], t[0])];
+    const way = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const area = Math.hypot(...way);
+    if (area < 1e-9) continue;
+    const l = t.map((a, k) => Math.hypot(...less(a, t[(k + 1) % 3])));
+    const strip = area / Math.max(...l) < THIN;
+    for (let k = 0; k < 3; k += 1) {
+      const [a, b] = [Math.min(t[k], t[(k + 1) % 3]), Math.max(t[k], t[(k + 1) % 3])];
+      const key = a * n + b;
+      const s = sides.get(key);
+      if (!s) sides.set(key, { a, b, long: l[k], way: way.map((c) => c / area), strip, hem: true });
+      else {                                                           // two triangles meet here: a hem if one is the thin edge and they stand square to each other
+        s.hem = s.strip !== strip && l[k] > THIN && Math.abs(s.way[0] * way[0] + s.way[1] * way[1] + s.way[2] * way[2]) / area < 0.45;
+      }
+    }
+  }
+  const near = new Map();                                              // the hems by where they are and next to it, so that a corner asks only those about it
+  const cell = (v) => Math.floor(v / FAR);
+  for (const s of sides.values()) if (s.hem) {
+    const u = less(s.b, s.a);
+    const it = [P[s.a * 3], P[s.a * 3 + 1], P[s.a * 3 + 2], ...u, Math.max(1e-9, u[0] ** 2 + u[1] ** 2 + u[2] ** 2)];
+    const p = [0, 1, 2].map((k) => cell(Math.min(P[s.a * 3 + k], P[s.b * 3 + k])) - 1);
+    const q = [0, 1, 2].map((k) => cell(Math.max(P[s.a * 3 + k], P[s.b * 3 + k])) + 1);
+    for (let x = p[0]; x <= q[0]; x += 1) for (let y = p[1]; y <= q[1]; y += 1) for (let z = p[2]; z <= q[2]; z += 1) {
+      const key = x * 1e6 + y * 1e3 + z;
+      if (!near.has(key)) near.set(key, []);
+      near.get(key).push(it);
+    }
+  }
+  const out = new Float32Array(n).fill(FAR);
+  for (let i = 0; i < n; i += 1) {
+    if (who[i] !== i) {
+      out[i] = out[who[i]];
+      continue;
+    }
+    const [px, py, pz] = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+    let least = FAR * FAR;
+    for (const [ax, ay, az, ux, uy, uz, uu] of near.get(cell(px) * 1e6 + cell(py) * 1e3 + cell(pz)) ?? []) {
+      const [vx, vy, vz] = [px - ax, py - ay, pz - az];
+      const t = Math.max(0, Math.min(1, (ux * vx + uy * vy + uz * vz) / uu));
+      const d = (vx - t * ux) ** 2 + (vy - t * uy) ** 2 + (vz - t * uz) ** 2;
+      if (d < least) least = d;
+    }
+    out[i] = Math.sqrt(least);
+  }
+  return out;
+}
+
+// A corner of hung cloth: [the way it swings, as an angle from x toward z; how far under its line it is, metres; how much of the wind it gets], or null.
 export function hungAt(x, y, z) {
   let best = null;
   let near = 0.5;
@@ -39,7 +107,7 @@ export function hungAt(x, y, z) {
     const below = l.y0 - sag - y;
     if (below < -0.3 || below > 2.4) continue;
     near = off;
-    best = [l.dx, l.dz, Math.max(0, below), l.blown];
+    best = [l.turn, Math.max(0, below), l.blown];
   }
   return best;
 }
@@ -57,11 +125,12 @@ float vlGust(vec2 p) {                                                  ${'' /* 
 vec3 vlBlow(vec3 p, inout vec3 n) {
   vec3 to = vec3(0.0); bool cloth = abs(vlAux.z - ${FINISH.cloth}.0) < 0.5 || abs(vlAux.z - ${FINISH.sacking}.0) < 0.5; bool hung = abs(vlAux.z - ${FINISH.hung}.0) < 0.5;
   if (hung && vlOwn.w > 0.5) {
-    vec3 off = vec3(vlOwn.x, 0.0, vlOwn.y) * 0.001; float h = max(vlOwn.z * 0.001 - 0.03, 0.0); float much = vlOwn.w * 0.001 * vlLift;
+    vec3 off = vec3(cos(vlOwn.x * 0.001), 0.0, sin(vlOwn.x * 0.001)); float h = max(vlOwn.z * 0.001 - 0.03, 0.0); float much = vlOwn.w * 0.001 * vlLift;
     float along = dot(p.xz, vec2(-off.z, off.x)); float g = vlGust(p.xz);
     float a = much * (0.20 * g + (0.03 + 0.11 * g) * (0.65 * sin(2.6 * vlTime + 2.3 * along) + 0.35 * sin(3.9 * vlTime - 3.7 * along + 1.0)));      ${'' /* it turns about its line: how far, in radians */}
     float w = 7.0 * h + 4.0 * along - 6.5 * vlTime; float r = much * (0.004 + 0.020 * g) * min(2.0 * h, 1.0);      ${'' /* and waves run down it */}
-    to = off * (h * a + r * sin(w)); to.y = 0.5 * h * a * a;
+    float lean = min(h, 0.8) * (0.034 * sin(3.3 * h + 2.6 * along) + 0.020 * sin(6.1 * h - 4.3 * along + 1.0));      ${'' /* and no fold falls straight: each wanders a little to its side, wind or none */}
+    to = off * (h * a + r * sin(w)) + vec3(-off.z, 0.0, off.x) * lean; to.y = 0.5 * h * a * a;
     n += (a + 7.0 * r * cos(w)) * cross(cross(vec3(0.0, -1.0, 0.0), off), n);
   }
   float x = abs(p.x);
@@ -82,6 +151,10 @@ vec3 vlBlow(vec3 p, inout vec3 n) {
     float h = 9.72 - p.y; float g = vlGust(p.xz) * vlLift; float a = 0.075 * g + 0.012 * vlLift * sin(1.1 * vlTime + p.x); float r = 0.0048 * h * (0.25 * vlLift + g);
     float w = 1.7 * h + 0.6 * p.x - 2.9 * vlTime; to.z = -h * a - r * (1.0 + sin(w)); to.y = 0.5 * h * a * a;
     n += (a + 1.7 * r * cos(w)) * vec3(0.0, -n.z, n.y);
+  } else if (p.x > 38.4 && p.x < 39.05 && abs(p.z - 14.0) < 1.06 && p.y > 0.6 && p.y < 3.34 && (cloth || abs(vlAux.z - ${FINISH.bronze}.0) < 0.5)) {      ${'' /* the odeon's curtain (polish/east/scene.py), heavy: it fills between its rod and the cord that holds it back, and its skirt follows late */}
+    float h = 3.34 - p.y; float g = vlGust(p.xz + vec2(0.0, 6.0)) * vlLift; float full = clamp(h / 1.42, 0.0, 1.0); float skirt = max(h - 1.42, 0.0);
+    float a = 0.120 * g + 0.020 * vlLift * sin(0.8 * vlTime + 2.0 * p.z); float w = 1.9 * h + 1.5 * p.z - 1.3 * vlTime; float r = 0.024 * (0.2 * vlLift + g) * sin(3.1416 * full);
+    to.x = 0.110 * g * sin(3.1416 * full) + r * sin(w) + skirt * a; n.y += n.x * (0.24 * g * cos(3.1416 * full) * step(h, 1.42) + 1.9 * r * cos(w) + a * step(1.42, h));
   }
   return to;
 }`;
