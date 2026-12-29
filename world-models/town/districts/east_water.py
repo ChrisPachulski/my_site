@@ -15,7 +15,7 @@ from polish.east import kit, piers, water
 from polish.east.clock import clock
 from tkit import TAU, ball, block, geo, join, lathe, loft, move, place, prism, rot, scatter, shift, tube, turn
 
-TANK = place(52.9, 0, 65.2, 270)                                        # its front looks west; x runs south along it
+TANK = place(52.9, 0, 65.2, 270)                                        # its front looks west; x runs south along it. finish.js has this place by hand, for the rings, the wet stone and the fall (water, fall, 'The trough of the four lions'): move both
 HIGH = 3.7
 CLOCK = (42.2, 30.6, 283)
 RILL = [(51.70, 63.4), (50.45, 63.4), (50.45, 38.4), (42.2, 38.4), (42.2, 32.2)]

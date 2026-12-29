@@ -587,11 +587,14 @@ export const SURFACE = `
       float far = length(q.xz - vec2(0.0, 55.0));
       float churn = vlN2(q.xz * 9.0 + vec2(t * 1.7, -t * 2.1)) * 0.6 + vlN2(q.xz * 23.0 - t * 3.0) * 0.4;
       float lands = abs(far - (q.y > 1.5 ? 1.32 : 2.22)); vec2 off_ = vec2(0.0); float tide = 0.0;
-      if (q.x > 40.0) {                                                    ${'' /* the tank by the aqueduct (districts/east_water.py): its trough has four lions' jets, the tank over it the fall */}
+      if (q.x > 40.0) {                                                    ${'' /* the tank by the aqueduct: its trough has four lions' jets, the tank over it the fall. Its place, 65.2 along and 51.7 to 55.3 across, is east_water.py's TANK, US and lands (world-models/town/districts/): move both, here and in the trough's wet stone further down */}
         bool trough_ = q.y < 1.0; float lion_ = (clamp(floor((q.z - 65.2) / 1.64 + 2.0), 0.0, 3.0) - 1.5) * 1.64;
         off_ = trough_ ? q.xz - vec2(52.33, 65.2 + lion_) : (q.xz - vec2(55.32, 65.2)) * vec2(1.4, 0.7);
         lands = q.x > 51.7 && abs(q.z - 65.2) < 3.5 ? length(off_) : 9.0;
-        tide = 0.8 * sin(lands * 68.0 - t * 11.0 + 2.0 * vlN2(q.xz * 3.0 + t * 0.4)) * exp(-lands * 2.4) * smoothstep(0.03, 0.12, lands) * wide;      ${'' /* the rings that go out from where it falls */}
+        vec2 warp_ = 0.11 * (vec2(vlN2(q.xz * 5.0 + vec2(t * 0.7, 3.0)), vlN2(q.xz * 5.0 + vec2(9.0, -t * 0.6))) - 0.5);
+        float next_ = length(q.xz + warp_ - vec2(52.33, 65.2 + lion_ + (q.z > 65.2 + lion_ ? 1.64 : -1.64))) + (trough_ && abs(q.z - 65.2) < 2.46 ? 0.0 : 9.0); float near_ = length(off_ + warp_);
+        float broken = 0.30 + 1.0 * vlN2(q.xz * 6.5 - off_ / max(lands, 0.05) * t * 1.1 + 20.0); float gust_ = 0.65 + 0.35 * sin(t * 2.3 + 3.0 * lion_);      ${'' /* a jet does not fall evenly, and its splash breaks its own rings */}
+        tide = (sin(near_ * 68.0 - t * 11.0) * exp(-lands * 2.6) * smoothstep(0.05, 0.20, lands) * gust_ + 0.75 * sin(next_ * 59.0 - t * 10.0 + 1.3) * exp(-next_ * 1.5)) * broken * 0.8 * wide;      ${'' /* the rings that go out from where it falls */}
       }
       float foam = smoothstep(q.x > 40.0 ? 0.17 : 0.30, 0.0, lands + 0.24 * (churn - 0.35)) * smoothstep(0.42, 0.72, churn);
       float r1 = vlN2(w + vec2(t * 0.8, -t * 0.5)); float r2 = vlN2(w * 1.9 - vec2(t * 0.7, t * 0.9));
@@ -1348,7 +1351,7 @@ export const SURFACE = `
     k *= 1.0 - 0.34 * smoothstep(0.34, 0.12, worn) * mid;
   }
   if (q.x > 51.55 && q.x < 53.3 && abs(q.z - 65.2) < 3.75 && q.y < 0.68 && kind == ${FINISH.stone}.0) {
-    ${'' /* The trough of the four lions: dark where its lip is wet, runs down its front where it slops over, and a white crust where they dry. */}
+    ${'' /* The trough of the four lions (its place is east_water.py's TANK, as in the water above): dark where its lip is wet, runs down its front where it slops over, and a white crust where they dry. */}
     float lion_ = (clamp(floor((q.z - 65.2) / 1.64 + 2.0), 0.0, 3.0) - 1.5) * 1.64; float beside = abs(q.z - 65.2 - lion_);
     float ragged = vlN2(vec2(q.z * 7.0, q.x * 9.0 + q.y * 1.2)); float run_ = vlF2(vec2(q.z * 5.5 + 0.25 * vlN2(vec2(q.z * 9.0, q.y * 6.0)), q.y * 0.45 + 3.0)) * 0.7 + vlN2(vec2(q.z * 33.0, q.y * 1.1)) * 0.3;
     float wet_ = q.x < 51.82 ? (side ? 0.85 * smoothstep(0.44, 0.72, run_ + 0.22 * (q.y - 0.35)) : smoothstep(0.25, 0.6, ragged + 0.35 * smoothstep(51.72, 51.84, q.x))) : smoothstep(0.30, 0.02, abs(q.y - 0.50) + 0.16 * (ragged - 0.5)) + smoothstep(0.55, 0.15, beside + 0.3 * (ragged - 0.5)) * step(52.7, q.x);

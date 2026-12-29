@@ -231,7 +231,7 @@ def rotunda():
                 m.add('stone-marble', b)
     seal = lathe([(0, 0), (1.25, 0), (1.25, 0.08), (1.1, 0.14), (0, 0.14)], 40)
     turn(seal, 'x', 90)
-    m.add('lit-seal', move(seal, 0, py0 + 1.65, ez1 - 0.26))
+    m.add('lit-seal', move(seal, 0, py0 + 1.65, ez1 - 0.26))      # index.js SEAL has this place by hand, for its glow: move both
     ringm = lathe([(1.25, 0), (1.45, 0), (1.45, 0.16), (1.38, 0.2), (1.25, 0.16)], 40)
     turn(ringm, 'x', 90)
     m.add('stone-bronze', move(ringm, 0, py0 + 1.65, ez1 - 0.26))
