@@ -629,7 +629,7 @@ def awning(m, M, u, w, y, out=2.2, drop=0.75, layer='day', mat='stone-cloth-viol
     for i in range(nx):
         for k in range(nz):
             bm.faces.new((grid[i][k], grid[i + 1][k], grid[i + 1][k + 1], grid[i][k + 1]))
-    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.018)
+    tkit.thicken(bm, 0.018)
     m.add(mat, geo(bm).xf(M), layer)
     if scallop:
         n = 5 if web() else int(w / 0.3)

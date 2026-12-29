@@ -770,8 +770,7 @@ def sheet(f, nu, nv, thick=0.012):
         for k in range(nv):
             bm.faces.new((g[i][k], g[i + 1][k], g[i + 1][k + 1], g[i][k + 1]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thick)
-    return bm
+    return tkit.thicken(bm, thick)
 
 
 @cache

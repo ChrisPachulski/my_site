@@ -122,7 +122,7 @@ def stall(seed=0, cloth='stone-cloth-violet', night_cloth='stone-cloth-teal'):
                 rows.append((bm.verts.new((x0, y, z)), bm.verts.new((x1, y, z))))
             for a, b in zip(rows, rows[1:]):
                 bm.faces.new((a[0], a[1], b[1], b[0]))
-            bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.015)
+            tkit.thicken(bm, 0.015)
             m.add(a_mat if k % 2 == 0 else b_mat, bm, layer)
         if not web():
             val = [prism([(x, 0), (x + (W + 0.4) / 12 - 0.01, 0), (x + (W + 0.4) / 24, -0.2)], D / 2 + 0.28, D / 2 + 0.3, 'z') for x in [-W / 2 - 0.2 + (W + 0.4) * k / 12 for k in range(12)]]

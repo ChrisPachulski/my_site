@@ -431,69 +431,7 @@ def bed_and_verge(road, green):
     green.add('stone-tufa', scatter(geo(ball(1.0, (0, 0.3, 0), 1)), stones))
 
 
-# -- the dovecote and the gate
-
-def dove(asleep):
-    """A white dove on a ledge, facing +z, its feet at the origin: (body, bill and feet)."""
-    e, p, b = sculpt.ell, sculpt.path, sculpt.blend
-    body = b(0.05, e((0, 0.105, 0.0), (0.062, 0.066, 0.115), (-18, 0, 0)), e((0, 0.125, 0.062), (0.052, 0.058, 0.052)))
-    if asleep:
-        body = b(0.03, body, e((0, 0.180, 0.050), (0.036, 0.033, 0.042)))
-        bill = p([(0, 0.170, 0.088), (0, 0.158, 0.104)], [0.009, 0.004])
-    else:
-        body = b(0.03, body, p([(0, 0.150, 0.070), (0, 0.205, 0.090)], [0.040, 0.027]), e((0, 0.225, 0.100), (0.029, 0.029, 0.034)))
-        bill = p([(0, 0.220, 0.128), (0, 0.212, 0.152)], [0.009, 0.003])
-    tail = p([(0, 0.085, -0.080), (0, 0.055, -0.185)], [0.040, 0.046], ((0, 1, 0.3), 0.22))
-    wings = sculpt.both(e((0.054, 0.112, -0.030), (0.017, 0.048, 0.112), (-20, 6, 0)))
-    whole = b(0.012, b(0.03, body, tail), wings)
-    feet = sculpt.both(p([(0.022, 0.05, 0.012), (0.024, 0.006, 0.018), (0.026, 0.005, 0.044)], [0.007, 0.006, 0.005]))
-    return sculpt.mould(whole, 0.0085, 540, eps=0.006), sculpt.mould(b(0.0, bill, feet), 0.0045, 190)
-
-
-def doves(m):
-    """The town's post at home: on the ledges, on the sill of the counter, on the ridge, a few about the ground by day."""
-    M = layout.place(-9.6, 0, 143.0, 90)
-    r = tkit.rng('doves')
-    hx = 3.1
-    up, down = [], []
-    for name, yaw in (('front', 0), ('left', 270), ('right', 90)):
-        G = M @ place(0, 0, 0, yaw)
-        for j in range(5):
-            for i in range(5):
-                if r.random() < (0.30 if name == 'front' else 0.15):
-                    u = -hx + 6.2 * (i + 0.5) / 5 + 0.25 * (j % 2) + r.choice((-0.34, 0.34))
-                    (down if r.random() < 0.4 else up).append(G @ place(max(-2.6, min(2.6, u)), 4.4 + 0.95 * j, hx + 0.17, r.uniform(-75, 75)))
-    up += [M @ place(1.02, 1.03, hx + 0.10, 35), M @ place(-1.52, 4.40, hx + 0.17, -20)]
-    white, bill = dove(False)
-    white2, bill2 = dove(True)
-    ground = [place(-4.9 + 0.5 * math.sin(2.4 * k), -0.01, 142.6 + 0.62 * math.cos(2.4 * k) + 0.3 * k, 137 * k) for k in range(5)]
-    m.add('stone-fur-white', scatter(white, up))
-    m.add('stone-beak', scatter(bill, up))
-    m.add('stone-fur-white', scatter(white2, down))
-    m.add('stone-beak', scatter(bill2, down))
-    m.add('stone-fur-white', scatter(white, ground), 'day')
-    m.add('stone-beak', scatter(bill, ground), 'day')
-    # letters waiting: a second, fuller set in the rack, tied rolls in a basket on the counter; a ladder to the ledges; travelling cages
-    F0 = M @ shift(-hx, 0, hx)
-    roll = geo(turn(lathe([(0, -0.13), (0.026, -0.13), (0.026, 0.13), (0, 0.13)], 6), 'x', 90))
-    tie = geo(turn(lathe([(0.0265, -0.012), (0.030, 0), (0.0265, 0.012)], 6), 'x', 90))
-    rolls = [F0 @ place(3.1 - 1.12 + 0.3 * i + 0.055 * j, 1.262 + 0.3 * k + 0.045 * (j == 1), -1.90 + 0.05 * r.random(), 6 * (r.random() - 0.5)) for k in range(5) for i in range(8) for j in range(3) if r.random() < 0.52]
-    B = F0 @ place(3.1 - 0.72, 1.03, -0.08, 0)
-    m.add('stone-rope', geo(props.basket_shape(0.19, 0.15)).xf(B))
-    rolls += [B @ place(0.10 * math.sin(2.4 * k), 0.155 + 0.02 * (k % 3), 0.07 * math.cos(2.4 * k), 60 * k) @ tkit.rot('x', -24 - 30 * (k % 2)) for k in range(9)]
-    m.add('stone-cloth-cream', scatter(roll, rolls))
-    m.add('stone-cloth-red', scatter(tie, rolls))
-    m.light((F0 @ np.array([3.1, 1.95, -1.0, 1.0]))[:3], 'lit-window', 60.0, 0.1, 'night')
-    m.light((F0 @ np.array([3.1, 1.95, -1.0, 1.0]))[:3], 'lit-window', 60.0, 0.1, 'day')
-    L = M @ place(-1.90, 0, hx + 0.62, 0) @ tkit.rot('x', -7.5)
-    m.add('stone-timber', geo(join(*[tube([(s * 0.21, 0, 0), (s * 0.17, 4.65, 0)], 0.024, 6) for s in (-1, 1)], *[tube([(-0.205 + 0.0008 * k, 0.32 + 0.33 * k, 0), (0.205 - 0.0008 * k, 0.32 + 0.33 * k, 0)], 0.015, 5) for k in range(13)])).xf(L))
-    cage = [block(-0.30, 0.30, y, y + 0.02, -0.21, 0.21, bevel=0) for y in (0.0, 0.34)] + [tube([(x, 0.01, z), (x, 0.35, z)], 0.007, 4) for x in np.linspace(-0.29, 0.29, 9) for z in (-0.20, 0.20)] + [tube([(x, 0.01, z), (x, 0.35, z)], 0.007, 4) for z in np.linspace(-0.13, 0.13, 4) for x in (-0.29, 0.29)]
-    cage = geo(join(*cage))
-    homes = [place(-6.16, 0.02, 145.30, 84), place(-6.18, 0.385, 145.28, 97), place(-6.14, 0.02, 144.62, 92)]
-    m.add('stone-rope', scatter(cage, homes))
-    m.add('stone-fur-white', scatter(white2, [H @ place(0.10 * s, 0.02, 0, 70 * s) for H, s in zip(homes, (1, -1, 1))]))
-    m.add('stone-beak', scatter(bill2, [H @ place(0.10 * s, 0.02, 0, 70 * s) for H, s in zip(homes, (1, -1, 1))]))
-
+# -- the gate
 
 def toll(m):
     """The toll at the gate: a table against the guard house with its ledger, its dishes of coin and its chest, and the bar, up for now."""
@@ -552,7 +490,7 @@ def guardroom(m):
         m.add('stone-bronze', geo(join(move(boss.copy(), 0, 0.6, 0.12), *[block(s * 0.10 - 0.016, s * 0.10 + 0.016, 0.18, 1.02, 0.104, 0.112, bevel=0) for s in (-1, 1)], block(-0.20, 0.20, 0.585, 0.615, 0.108, 0.118, bevel=0))).xf(G))
 
 
-NAMES = {'detail-' + n for n in ('domus', 'insula-w', 'insula-e', 'house-se', 'news', 'notices', 'cards', 'household', 'bids', 'draper', 'doves', 'toll', 'guardroom', 'goods', 'road', 'verge')}
+NAMES = {'detail-' + n for n in ('domus', 'insula-w', 'insula-e', 'house-se', 'news', 'notices', 'cards', 'household', 'bids', 'draper', 'toll', 'guardroom', 'goods', 'road', 'verge')}
 
 
 def own():
@@ -570,7 +508,7 @@ def own():
     detail.sill_pots(house, 'house-se', sill, 1)
     out.append((house, here, None, 'house-se'))
     for name, fn, group in (('news', news, 'garden-front'), ('notices', notices, 'garden-front'), ('cards', cards, 'wares-north'), ('household', household, 'wares-north'), ('bids', bids, 'wares-mid'), ('draper', draper, 'wares-mid'),
-                            ('doves', doves, 'dovecote'), ('toll', toll, 'gate-gear'), ('guardroom', guardroom, 'gate-gear')):
+                            ('toll', toll, 'gate-gear'), ('guardroom', guardroom, 'gate-gear')):
         m = tkit.Model('detail-' + name)
         fn(m)
         out.append((m, here, None, group))

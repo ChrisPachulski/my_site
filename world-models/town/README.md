@@ -38,7 +38,9 @@ is changed to do reaches the south through it (see "The south's own makers" belo
     blender --background --python world-models/town/export_site.py -- --district south --out DIR    # a district's three
 
 It works at the boards' level of detail, leaves out what nobody in the piazza can see, and moves a few things (`BESIDE`, `civic.RING`, `left_out()`).
-`--cast` leaves everything but the figures byte for byte as it was. A whole build is not byte for byte the same as the last one.
+`--cast` leaves everything but the figures byte for byte as it was. The twelve files of the forecourt and the districts, and `backdrop.glb`, are byte for byte the same each time they are built from the same sources by the same Blender (seen with 5.3.1).
+What makes it differ is an order taken from where things lie in memory: going through a Python `set` of bmesh elements or by `id()` (use `dict.fromkeys`), adding to a bmesh after a bevel without `tkit.tidy()`,
+`bmesh.ops.solidify` called bare (use `tkit.thicken()`), and `hash()` of a string or `random` without a seed (use `tkit.h()` and `tkit.rng()`).
 
 | File | What it makes for the site |
 |---|---|

@@ -31,7 +31,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import kit                                                   # noqa: E402
-from kit import TAU, box, block, cylinder, lathe, move, turn, mirror, copy, join, carve, dice, bounds  # noqa: E402,F401
+from kit import TAU, cylinder, lathe, move, turn, mirror, copy, join, carve, dice, bounds  # noqa: E402,F401
 
 LOD = os.environ.get('TOWN_LOD', 'board')
 LAYERS = ('shell', 'day', 'night')
@@ -182,10 +182,51 @@ def to_bm(g):
 # ---------------------------------------------------------------------------------------------
 # Shapes the room's kit does not have. Each gives a bmesh in the room's axes.
 
+def tidy(bm):
+    """The same bmesh with no holes in it, its corners and faces in the order they had. Blender's bevel gives back the elements it did away with in the order they
+    lay in memory, which is another one each build, and what is added next (join, dice) is put in those holes: the shape was the same and its corners were not."""
+    mesh = bpy.data.meshes.new('tidy')
+    bm.to_mesh(mesh)
+    bm.clear()
+    bm.from_mesh(mesh)
+    bpy.data.meshes.remove(mesh)
+    return bm
+
+
+def thicken(bm, thick):
+    """A sheet made thick, its faces in one order. bmesh.ops.solidify (Blender 5.3.1) gives the same points in the same order every time, but its faces in another
+    order, and its edges the other way about, in 185 to 196 of 200 calls: it goes through them by where they lie in memory. No point is moved or rounded here:
+    the faces are laid again by the numbers of their corners. No two faces have the same corners, so there is no tie to break, and two corners at one spot are
+    told apart by their numbers, not by where they are. No tidy() before it: that works out the faces' normals, and solidify then puts the points elsewhere."""
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thick)
+    bm.verts.index_update()
+    points = [v.co[:] for v in bm.verts]
+    faces = sorted((tuple(v.index for v in f.verts), f.material_index, f.smooth) for f in bm.faces)
+    bm.clear()
+    verts = [bm.verts.new(p) for p in points]
+    for corners, material, smooth in faces:
+        f = bm.faces.new([verts[i] for i in corners])
+        f.material_index, f.smooth = material, smooth
+    return bm
+
+
 def bev(bm, offset, segments=1):
     if offset > 0:
         bmesh.ops.bevel(bm, geom=bm.edges[:], offset=offset, segments=segments, affect='EDGES', profile=0.5)
+        tidy(bm)
     return bm
+
+
+def box(w, h, d, at=(0, 0, 0), bevel=0.004):
+    """kit.py's, tidy."""
+    bm = kit.box(w, h, d, at, bevel)
+    return tidy(bm) if bevel > 0 else bm
+
+
+def block(x0, x1, y0, y1, z0, z1, bevel=0.004):
+    """kit.py's, tidy."""
+    bm = kit.block(x0, x1, y0, y1, z0, z1, bevel)
+    return tidy(bm) if bevel > 0 else bm
 
 
 def prism(poly, a0, a1, axis='y', bevel=0.0):
