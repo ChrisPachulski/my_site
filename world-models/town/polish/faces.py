@@ -244,7 +244,7 @@ def human(skin='a', hair='black', cut='crop', beard=None, years=30, iris='brown'
     tris = 2700 * (0.55 + 0.45 * P_.RICH if P_.RICH < 1 else 1.0)
     out = [('stone-skin' if skin not in 'be' else 'stone-skin-deep', mould(f, 0.0015, tris / level(), tones(skin, s), 'skin', tint, eps=0.0032, dear=dear, light=calm, hold=0.15))]
     out += [heads.eye((sg * ew, EY, EZ), BALL, iris, (look[0] * 0.8 - sg * 1.0, look[1] * 0.35 - 1), 0.445, 0.165) for sg in (-1, 1)]
-    out += heads.hairs(hair, cut, beard, wide, jaw, brow, old, long, form)
+    out += heads.hairs(hair, cut, beard, wide, jaw, brow, old, long, form, f if form else None)
     return out
 
 
@@ -369,7 +369,7 @@ CUTS = {
 }
 
 
-def hairs(hair, cut, beard, wide, jaw, brow, old, long=0.0, form=None):
+def hairs(hair, cut, beard, wide, jaw, brow, old, long=0.0, form=None, face=None):
     """A dark cap, the locks over it, and along the brow, the temples and the nape small ones whose points lie on the skin."""
     from polish.folk import among, unit
     name = 'stone-hair-grey' if hair in ('grey', 'white') else 'stone-hair'
@@ -388,7 +388,10 @@ def hairs(hair, cut, beard, wide, jaw, brow, old, long=0.0, form=None):
             inside = lambda P, edge=edge: (lambda d: (d < 0.0010) & (d > -0.0060) & ((P[:, 1] > 0.074) | (P[:, 2] < -0.018)) if edge else d < -0.0055)(ragged.d(P.astype(F32)))      # noqa: E731
             roots = among(scalp, middle, inside, round(n * rich), seed + edge)      # the row along the edge is rooted at the cap's, half under it: further out its tufts lie loose on the brow, further in they do not show
             flow = combed(cut, seed, old)
-            laid.append((name, locks(scalp.fat((0.0012 if puff < 0.005 else 0.0030) if edge else puff), roots, flow, long, w / rich ** 0.5, high, curl, ramp, seed + edge, steps, 0.06 if edge else 0.0, uneven=0.32 if edge else 0.0)))
+            on = scalp.fat((0.0012 if puff < 0.005 else 0.0030) if edge else puff)
+            if edge and face is not None:                                # over the temple and the brow too, where they stand out from the scalp
+                on = blend(0.004, on, face.fat(0.0002))
+            laid.append((name, locks(on, roots, flow, long, w / rich ** 0.5, high, curl, ramp, seed + edge, steps, 0.06 if edge else 0.0, uneven=0.32 if edge else 0.0)))
     elif cut == 'fringe':                                                 # bald on top: a wreath of it from ear to ear
         ring = blend(0.02, ell((0, 0.066, -0.095), (0.130, 0.050, 0.075), (14, 0, 0)), both(ell((0.085, 0.092, -0.012), (0.030, 0.030, 0.034))))
         laid.append((name, mould(within(scalp.fat(0.0012), ring, 0.012), 0.0045, 260 / level(), ramp, 'hair', lambda P: np.full(len(P), 0.36))))
