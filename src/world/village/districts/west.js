@@ -27,9 +27,11 @@ const towers = [...WEST.map((z) => ({ at: [-62.2 + TOWER.d / 2, z], half: [TOWER
 
 // The flock by Office hours, the hatchlings after them: the same seven places in the fold.
 const FLOCK = [
-  [-49.7, 17.7, 250, 'ewe-graze', 'hatch-stretch'], [-53.3, 15.4, 75, 'ewe-stand', 'hatch-pounce'], [-51.7, 12.9, 200, 'ewe-graze', 'hatch-pounce'], [-45, 10.2, 330, 'ewe-graze', 'hatch-stretch'],
-  [-47.4, 20, 20, 'ewe-stand', 'hatch-pounce'], [-48, 12.2, 205, 'ewe-stand', 'hatch-stretch'], [-44.4, 12.6, 150, 'ewe-graze', 'hatch-stretch'],
+  [-49.7, 17.7, 250, 'ewe-graze', 'hatch-stretch'], [-53.3, 15.4, 75, 'ewe-stand', 'hatch-pounce'], [-51.7, 12.9, 200, 'ewe-graze', 'hatch-pounce'], [-45, 10.2, 330, 'ewe-graze', 'hatch-gold'],
+  [-47.4, 20, 20, 'ewe-stand', 'hatch-pounce'], [-48, 12.2, 205, 'ewe-stand', 'hatch-stretch'], [-44.4, 12.6, 150, 'ewe-graze', null],
 ];
+// Where the seventh stood three lie asleep in one nest, and one drinks from a bowl the keeper has put down.
+const HEAP = [[-44.62, 12.5, 15, 'hatch-heap-a'], [-44.2, 12.74, 200, 'hatch-heap-b'], [-44.28, 12.36, 100, 'hatch-heap-c'], [-43.15, 16.6, 48, 'hatch-drink']];
 const PERCH = [-40.1, 10.7];                                          // two bales, one on the other
 const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
 const nobody = (figure) => ({ kind: 'nobody', figure });
@@ -150,7 +152,8 @@ export const west = {
     kept('pup-red', -42.95, 18.75, 120, { kind: 'roman', figure: 'pup-red' }, nobody('hatch-stretch')),
     kept('pup-black', -42.3, 18.2, 215, { kind: 'roman', figure: 'pup-black' }, nobody('hatch-stretch')),
     person('treader', -10.083, -23.309, 100, 'hold', 'treader', 'badger-treader'),
-    ...FLOCK.map(([x, z, yaw, day, night], k) => kept('flock-' + (k + 1), x, z, yaw, { kind: 'roman', figure: day }, { kind: 'folk', figure: night })),
+    ...FLOCK.map(([x, z, yaw, day, night], k) => kept('flock-' + (k + 1), x, z, yaw, { kind: 'roman', figure: day }, night ? { kind: 'folk', figure: night } : nobody('hatch-stretch'))),
+    ...HEAP.map(([x, z, yaw, night]) => kept(night, x, z, yaw, nobody('ewe-stand'), { kind: 'folk', figure: night })),
     kept('hatch-gate', ...PERCH, 80, nobody('ewe-stand'), { kind: 'folk', figure: 'hatch-stretch' }),
   ],
   things: [

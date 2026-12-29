@@ -524,8 +524,10 @@ def drape(p, cloth, trunk, **k):
 def tail(p, kind, ramp, material):
     """people.tail(); the badger's, which lay flush with his tunic like a patch, stands out from under it as a brush."""
     if kind == 'mouse':                                                   # hidden to the hem, then out from under it; it goes with the hips, so it cannot swing through the cloth
-        low = p.rig.name == 'watcher-n'
+        low = p.rig.name in ('watcher-n', 'mouse-laundress')
         q = np.array(curve([(0, 0.32, -0.150), (0.010, 0.100, -0.235), (0.045, 0.045, -0.370), (0.170, 0.040, -0.480), (0.320, 0.100, -0.470), (0.385, 0.250, -0.410)] if low else [(0, 0.64, -0.130), (0.010, 0.455, -0.205), (0.035, 0.375, -0.330), (0.130, 0.320, -0.460), (0.270, 0.340, -0.500), (0.370, 0.460, -0.460)], 4))
+        if p.rig.name == 'mouse-laundress':                               # out from under a hem at her ankles, and down behind the crates she stands on
+            q = np.array(curve([(0, 0.30, -0.150), (0.010, 0.120, -0.225), (0.030, 0.040, -0.330), (0.060, -0.120, -0.390), (0.090, -0.330, -0.370), (0.160, -0.470, -0.400), (0.250, -0.450, -0.440)], 5))
         p.rest('pelvis', 'stone-skin', bar(q, np.interp(np.linspace(0, 1, len(q)), (0, 0.3, 1), (0.021, 0.0165, 0.0035)), 8, 0.75, heads.PINK, 'skin'))
         return None
     if kind in ('cat', 'boar'):                                  # one smooth line, ringed closely where it turns, thickest at its root
