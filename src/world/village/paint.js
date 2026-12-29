@@ -71,16 +71,16 @@ export const LIGHT = {
 // boards' glow is a path tracer's and is not. finish: material.js. The town's own table is read before
 // the room's: both have a lit-fire and a lit-violet.
 export const TOWN = {
-  'stone-travertine': ['#bfb39c', '#5a586f', 'stone', 0, 0],
+  'stone-travertine': ['#d0c6b2', '#66647c', 'stone', 0, 0],
   'stone-marble': ['#cbc4b7', '#6a6884', 'marble', 0, 0],
   'stone-tufa': ['#a3957b', '#454458', 'ashlar', 0, 0],
   'stone-brick': ['#a06a4e', '#54424e', 'brick', 0, 0],
   'stone-granite': ['#d2cbbd', '#6a6884', 'granite', 0, 0],
   'stone-lead': ['#8f928f', '#4c4e66', 'ashlar', 0, 0],
   'stone-plaster': ['#d8ccb4', '#6a6478', 'plaster', 0, 0],
-  'stone-plaster-ochre': ['#c79a5c', '#75685f', 'plaster', 0, 0],
-  'stone-plaster-rose': ['#c2805f', '#765c62', 'plaster', 0, 0],
-  'stone-dado': ['#843626', '#5a3440', 'dado', 0, 0],
+  'stone-plaster-ochre': ['#d3a967', '#7d7168', 'plaster', 0, 0],
+  'stone-plaster-rose': ['#cb9880', '#7c646a', 'plaster', 0, 0],
+  'stone-dado': ['#93503f', '#5a3440', 'dado', 0, 0],
   'stone-paving': ['#898683', '#4a4a5e', 'slab', 0, 0],
   'stone-paving-inset': ['#6b665e', '#3a3a4e', 'slab', 0, 0],
   'stone-basalt': ['#77736d', '#34344a', 'basalt', 0, 0],

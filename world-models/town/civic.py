@@ -386,7 +386,7 @@ def graph_line(width=0.34):
     return m
 
 
-def rows(x0, x1, z0, z1, y, seed, deep=(0.55, 1.00), long=(0.65, 1.60), joint=0.004, sunk=0.005, patched=0.035):
+def rows(x0, x1, z0, z1, y, seed, deep=(0.55, 1.00), long=(0.65, 1.60), joint=-0.002, sunk=0.005, patched=0.035):
     """Paving in rough rows from x0 to x1, no two of one depth nor their stones of one length, no joint running on into the next row's: where each slab of a
     metre is laid. Some have sunk a little, and here and there a broken one has been made good with small pieces."""
     r = tkit.rng(('rows', seed))
@@ -720,20 +720,46 @@ def kerbs(m):
         m.add('stone-basalt', boulder(0.225, 0.20, 0.31, ('mouth', s), 10).xf(place(s * 2.31, 0, 79.72)))
 
 
-def arch_bricks(w, spring, thick=0.46, n=46):
-    """A round arch turned in long thin bricks set on edge, each its own, in a bed of mortar: what the walls of Rome have
-    along their inner side. Faces toward +z only. (bricks, bed)."""
+def arch_bricks(w, spring, thick=0.46, foot=-0.2, proud=0.012, n=16):
+    """A round relieving arch of brick with its two legs, nearly flush with the wall it is in: what the walls of Rome have along their inner side. One
+    piece, faces toward +z and its rims; its bricks are the shader's, which turns their courses with the arch (finish.js, 'brick')."""
     r = w / 2
-    at = lambda a, q, z: (q * math.cos(a), spring + q * math.sin(a), z)
-    V, F = [], []
-    for i in range(n):
-        a0, a1 = (math.pi * (i + e) / n for e in (0.10, 0.90))
-        out = 0.042 + 0.012 * (tkit.h((i, 5), 5) / 5)
-        b = len(V)
-        V += [at(a0, r, out), at(a0, r + thick, out), at(a1, r + thick, out), at(a1, r, out), at(a0, r, 0.012), at(a0, r + thick, 0.012), at(a1, r + thick, 0.012), at(a1, r, 0.012)]
-        F += [(b + j, b + k, b + q) for j, k, q in ((0, 1, 2), (0, 2, 3), (0, 4, 5), (0, 5, 1), (3, 2, 6), (3, 6, 7))]
-    bed = geo(join(*tkit.voussoirs(w, spring, 0.03, thick=thick, n=12, proud=0.016, key=1.0, gap=0, bevel=0)))      # voussoirs() sets its middle stone twice as proud: still behind the bricks
-    return tkit.Geo(np.array(V), np.array(F, dtype=np.int64).ravel(), np.full(len(F), 3, dtype=np.int64)), bed
+    line = lambda q: [(-q, foot)] + [(-q * math.cos(math.pi * i / n), spring + q * math.sin(math.pi * i / n)) for i in range(n + 1)] + [(q, foot)]      # noqa: E731
+    inner, outer = line(r), line(r + thick)
+    m = len(inner)
+    V = [(x, y, z) for z in (proud, -0.01) for q in (inner, outer) for x, y in q]
+    F = []
+    for i in range(m - 1):
+        a, b, c, d = i, i + 1, m + i, m + i + 1                         # the face; then the rim inside the arch and the one round it
+        F += [(a, b, d), (a, d, c), (a, 2 * m + a, 2 * m + b), (a, 2 * m + b, b), (c, d, 2 * m + d), (c, 2 * m + d, 2 * m + c)]
+    P = np.array(V)
+    F = [f if np.dot(np.cross(P[f[1]] - P[f[0]], P[f[2]] - P[f[0]]), way) > 0 else f[::-1] for f, way in zip(F, _ways(P, m, spring))]
+    return tkit.Geo(P, np.array(F, dtype=np.int64).ravel(), np.full(len(F), 3, dtype=np.int64))
+
+
+def _ways(P, m, spring):
+    """Which way each triangle of arch_bricks() looks: out of the wall, into the arch, out from it."""
+    for i in range(m - 1):
+        mid = (P[i] + P[i + 1]) / 2
+        out = np.array([mid[0], max(mid[1] - spring, 0.0), 0.0])
+        yield from ((0, 0, 1),) * 2 + (-out,) * 2 + (out,) * 2
+
+
+def footing(long, seed):
+    """A bay's length of the wall's lowest course, half in the ground: stones of no one size, their upper edge knocked off. Out of the wall is +z."""
+    r = tkit.rng(('footing', seed))
+    cuts = [0.0]
+    while cuts[-1] < long - 1.5:
+        cuts.append(cuts[-1] + 0.55 + 0.85 * r.random())
+    cuts.append(long)
+    out = []
+    for a, b in zip(cuts, cuts[1:]):
+        hi, deep, off = 0.19 + 0.11 * r.random(), 0.055 + 0.04 * r.random(), 0.03 + 0.05 * r.random()
+        g = geo(prism([(-0.02, -0.3), (deep, -0.3), (deep, hi - off), (deep - 0.6 * off, hi - 0.25 * off), (deep - 1.1 * off, hi), (-0.02, hi)], a, b, 'x', 0))
+        V = g.V.copy()
+        V[:, 1] += np.where(V[:, 1] > 0, 0.024 * (r.random() - 0.5) * np.where(V[:, 0] > (a + b) / 2, 1, -1), 0)      # none lies level
+        out.append(tkit.Geo(V, g.L, g.C))
+    return merge(out).at(-long / 2)
 
 
 def town_wall():
@@ -746,7 +772,7 @@ def town_wall():
     proto = geo(tkit.bev(block(-0.5, 0.5, 0, 1, -0.5, 0.5, bevel=0), 0.02))
     mer = geo(tkit.bev(block(-0.5, 0.5, 0, 1.0, -0.3, 0.3, bevel=0), 0.04))
     cap = geo(prism([(-0.36, 0), (0.36, 0), (0.3, 0.12), (0, 0.22), (-0.3, 0.12)], -0.55, 0.55, 'x', 0))
-    mats, mm, caps, arcs = [], [], [], []
+    mats, mm, caps, arcs, feet = [], [], [], [], ([], [])
     for (ax, az), (bx, bz), out in runs:
         L = math.hypot(bx - ax, bz - az)
         yaw = math.degrees(math.atan2(bx - ax, bz - az)) - 90
@@ -767,25 +793,27 @@ def town_wall():
         n = int(L / 2.2)
         for i in range(n):
             u = (i + 0.5) * L / n
-            mm.append(Gm @ place(u, H + 0.1, out * (TH / 2 - 0.3), 0, (1.2, 1, 1)))
-            caps.append(Gm @ place(u, H + 1.1, out * (TH / 2 - 0.3), 0, (1.1, 1, 1)))
-        m.add('stone-travertine', geo(block(0, L, rows * bh - 0.02, H + 0.12, -TH / 2 - 0.08, TH / 2 + 0.08, bevel=0.03)).xf(Gm))
+            lost = tkit.h(('merlon', round(ax), round(az), i), 11)         # one in eleven has lost its cap and more or less of itself
+            mm.append(Gm @ place(u, H + 0.1, out * (TH / 2 - 0.3), 0, (1.2, 0.62 + 0.02 * (i % 9) if lost == 4 else 1, 1)))
+            if lost != 4:
+                caps.append(Gm @ place(u, H + 1.1, out * (TH / 2 - 0.3), 0, (1.1, 1, 1)))
+        m.add('stone-ashlar', geo(block(0, L, rows * bh - 0.02, H + 0.12, -TH / 2 - 0.08, TH / 2 + 0.08, bevel=0.03)).xf(Gm))
         m.add('stone-tufa', geo(block(0, L, H + 0.1, H + 0.5, *sorted((out * (TH / 2 - 0.6), out * TH / 2)), bevel=0.02)).xf(Gm))
         # the town's side: a row of relieving arches turned in long bricks, and a string course under the walk
         bays = int(L / 6.2)
         inner = Gm @ place(0, 0, 0, 0 if out < 0 else 180)
         face = lambda u: inner @ shift(u if out < 0 else -u, 0, TH / 2)
         arcs += [face((i + 0.5) * L / bays) for i in range(bays)]
-        m.add('stone-travertine', geo(block(0, L, -0.3, 0.27, *sorted((-out * TH / 2, -out * (TH / 2 + 0.085))), bevel=0)).xf(Gm))      # its footing
+        for i in range(bays):
+            feet[tkit.h(('foot', round(ax), i), 2)].append((L / bays, face((i + 0.5) * L / bays)))
         m.add('stone-paving', geo(block(0, L, H, H + 0.126, *sorted((-out * (TH / 2 + 0.02), out * (TH / 2 - 0.6))), bevel=0)).xf(Gm))      # the walk, flagged
-        m.add('stone-travertine', geo(block(0, L, 5.52, 5.70, *sorted((-out * TH / 2, -out * (TH / 2 + 0.09))), bevel=0.02)).xf(Gm))
+        m.add('stone-ashlar', geo(block(0, L, 5.52, 5.70, *sorted((-out * TH / 2, -out * (TH / 2 + 0.09))), bevel=0.02)).xf(Gm))
     if mats:
         m.add('stone-tufa', scatter(proto, mats))
     if arcs:
-        m.add('stone-brick', scatter(geo(join(*[block(*sorted((s * 2.25, s * 2.71)), -0.2, 2.35, 0.004, 0.05, bevel=0) for s in (-1, 1)])), arcs))      # the legs, their bricks lying flat
-        bricks, bed = arch_bricks(4.5, 2.35)
-        m.add('stone-clay', scatter(bricks, arcs))
-        m.add('stone-travertine', scatter(bed, arcs))
+        m.add('stone-brick', scatter(arch_bricks(4.5, 2.35), arcs))
+        for k, some in enumerate(feet):
+            m.add('stone-tufa', scatter(footing(6.2, k), [M @ np.diag([long / 6.2, 1.0, 1.0, 1.0]) for long, M in some]))
     m.add('stone-tufa', scatter(mer, mm))
     m.add('stone-travertine', scatter(cap, caps))
     return m
@@ -825,7 +853,7 @@ def doorway(bm, s):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     for co, no in (((0, 0, z0), (0, 0, 1)), ((0, 0, z1), (0, 0, 1)), ((0, top, 0), (0, 1, 0))):
         side = [f for f in bm.faces if all(abs(v.co.x - x) < 1e-4 for v in f.verts)]
-        some = {v for f in side for v in f.verts} | {e for f in side for e in f.edges}
+        some = dict.fromkeys([v for f in side for v in f.verts] + [e for f in side for e in f.edges])      # each once and in order: a set's order is another each build
         bmesh.ops.bisect_plane(bm, geom=side + list(some), plane_co=co, plane_no=no)
     inside = [f for f in bm.faces if all(abs(v.co.x - x) < 1e-4 for v in f.verts) and z0 < f.calc_center_median().z < z1 and f.calc_center_median().y < top]
     bmesh.ops.delete(bm, geom=inside, context='FACES')
@@ -977,26 +1005,32 @@ def aqueduct(length=186.0, span=6.2, height=11.0):
     # Not laid: a piece that is laid has one shade, and these are half in the arch's own. Only the faces that show.
     m.add('stone-tufa', merge([faces_of(prism(head, -thick / 2, thick / 2, 'z'), lambda v: abs(v.z) > 0.9).at(x) for x in mids]))
     m.add('stone-tufa', merge([faces_of(tkit.dice(block(-0.9, 0.9, 0.6, spring - 0.2, -thick / 2, thick / 2, bevel=0.0), 2.4), lambda v: abs(v.y) < 0.9).at(x) for x in ends]))
-    stones = 15
-    a = math.pi / stones
-    for turn_ in (0, 1):                                              # every other stone a finger prouder and longer: that is how the joints show
-        q1, w1 = r + (0.60, 0.53)[turn_], thick / 2 + (0.085, 0.055)[turn_]
-        wedge = [(q * math.sin(t), q * math.cos(t)) for q, t in ((r - 0.012 * turn_, -a / 2), (r - 0.012 * turn_, a / 2), (q1, a / 2), (q1, -a / 2))]
-        m.add('stone-travertine', scatter(geo(prism(wedge, -w1, w1, 'z')), [shift(x, spring, 0) @ tkit.rot('z', 90 - 180 * (k + 0.5) / stones) for x in mids for k in range(turn_, stones, 2)]))
+    # One ring of cut stone round each arch, standing a hand's breadth out of the wall on either side: where its fifteen stones meet is the shader's
+    # (finish.js, 'ashlar'), at places that shift from arch to arch.
+    curve = lambda q: [(-q * math.cos(math.pi * i / 20), q * math.sin(math.pi * i / 20)) for i in range(21)]      # noqa: E731
+    m.add('stone-tufa', scatter(geo(prism(curve(r) + curve(r + 0.60)[::-1], -thick / 2 - 0.07, thick / 2 + 0.07, 'z')), [shift(x, spring, 0) for x in mids]))
     # the pier's foot, its impost, and the strip up its face
     foot_ = join(block(-1.12, 1.12, -0.3, 0.34, -thick / 2 - 0.22, thick / 2 + 0.22, bevel=0.04), block(-1.0, 1.0, 0.34, 0.62, -thick / 2 - 0.12, thick / 2 + 0.12, bevel=0.05))
     m.add('stone-travertine', scatter(geo(foot_), [shift(x, 0, 0) for x in ends]))
     imp = tkit.ring_moulding([(-0.3, spring - 0.34), (0.02, spring - 0.34), (0.05, spring - 0.28), (0.10, spring - 0.22), (0.17, spring - 0.18), (0.17, spring - 0.06), (0.13, spring), (-0.3, spring)], -0.9, 0.9, -thick / 2, thick / 2)
-    m.add('stone-travertine', scatter(geo(imp), [shift(x, 0, 0) for x in ends]))
+    m.add('stone-ashlar', scatter(geo(imp), [shift(x, 0, 0) for x in ends]))
     strip = join(block(-0.36, 0.36, 0.62, height - 1.42, -thick / 2 - 0.13, thick / 2 + 0.13, bevel=0.0), block(-0.44, 0.44, height - 1.62, height - 1.36, -thick / 2 - 0.19, thick / 2 + 0.19, bevel=0.02))
     m.add('stone-tufa', scatter(geo(strip), [shift(x, 0, 0) for x in ends]))
     prof = [(0, height - 1.36), (0.14, height - 1.36), (0.17, height - 1.27), (0.30, height - 1.16), (0.30, height - 1.0), (0.24, height - 0.95), (0, height - 0.95)]
-    m.add('stone-travertine', tkit.ring_moulding(prof, -length / 2, length / 2, -thick / 2, thick / 2))
+    m.add('stone-ashlar', tkit.ring_moulding(prof, -length / 2, length / 2, -thick / 2, thick / 2))
     for s in (-1, 1):
         m.add('stone-tufa', block(-length / 2, length / 2, height - 1.2, height - 0.12, s * thick / 2 - (0.45 if s > 0 else 0), s * thick / 2 + (0.45 if s < 0 else 0), bevel=0))
     slab_ = geo(block(-0.60, 0.60, height - 0.12, height + 0.04, -0.34, 0.34, bevel=0.0))
     rr = tkit.rng('capping')
-    m.add('stone-travertine', scatter(slab_, [shift(-length / 2 + 1.24 * (i + 0.5), 0.035 * rr.random(), s * (thick / 2 - 0.22)) for i in range(int(length / 1.24)) for s in (-1, 1)]))
+    laid = []
+    for i in range(int(length / 1.24)):
+        for s in (-1, 1):
+            x, y = -length / 2 + 1.24 * (i + 0.5), 0.035 * rr.random()
+            if 6.0 < abs(x) < 27.0:                                       # src/world/village/dragon.js sleeps on these: as they were
+                laid.append(shift(x, y, s * (thick / 2 - 0.22)))
+            elif (luck := tkit.h(('cap', i, s), 23)):                     # elsewhere one in twenty-three is gone, and the rest have settled each its own way
+                laid.append(shift(x, y - 0.012 * (luck % 4), s * (thick / 2 - 0.22 + 0.012 * (luck % 6 - 2.5))) @ tkit.rot('z', 0.5 * (luck % 7 - 3)) @ tkit.rot('y', 0.8 * (luck % 5 - 2)))
+    m.add('stone-travertine', scatter(slab_, laid))
     m.add('stone-tufa', block(-length / 2, length / 2, height - 1.2, height - 0.75, -thick / 2 + 0.4, thick / 2 - 0.4, bevel=0))
     m.add('lit-water', block(-length / 2, length / 2, height - 0.75, height - 0.3, -thick / 2 + 0.45, thick / 2 - 0.45, bevel=0))
     for i in range(0, n, 5):

@@ -90,10 +90,12 @@ void main() {
   vec3 col = vPaint.rgb; float rough = vPaint.a; float metal = vKind.y; float lit = vKind.z; int kind = int(vKind.x + 0.5);
   float h = 0.0; float deep = 1.0; float coat = 0.0; vec3 give = vec3(0.0);
   vec3 ga = texture2D(uGrainA, s * 0.55 + seed * 3.0).rgb - 0.5; vec3 gb = texture2D(uGrainB, s * 0.7 + seed * 5.0).rgb - 0.5;
-  float grime = fbm(s * 1.7 + seed * 9.0);
+  /* MADE */
+  float grime = made ? 0.5 : fbm(s * 1.7 + seed * 9.0);
   col *= 0.86 + 0.30 * seed * (mapped ? 0.0 : 1.0) + (mapped ? 0.14 : 0.0);
   float soot = HEARTH ? smoothstep(4.2, 0.6, distance(p, vec3(uFire.x + 0.6, 2.6, uFire.z))) : 0.0;
-  if (kind == ${KIND.brick}) {
+  if (made) {                                                          // furniture of sets.js's wood or stone: all of it is worked out there, after this
+  } else if (kind == ${KIND.brick}) {
     vec2 b = s / vec2(0.285, 0.078); float row = floor(b.y); b.x += 0.5 * mod(row, 2.0) + 0.13 * hash(vec2(row, 3.0)); vec2 id = vec2(floor(b.x), row); vec2 c = fract(b);
     float jx = min(c.x, 1.0 - c.x) * 0.285; float jy = min(c.y, 1.0 - c.y) * 0.078; float jw = 0.006 + 0.005 * noise(s * 22.0);
     float j = smoothstep(jw - 0.003 - px, jw + 0.004 + px, min(jx, jy));
@@ -293,7 +295,7 @@ export function lookOf({ THREE, rig }, { mode, plan, maps, set }) {
     ...set.photos?.uniforms(),
   };
   const fill = { SOURCES: set.sources.length, LOW: v3([plan.room.x[0], 0, plan.room.z[0]]), HIGH: v3([plan.room.x[1], set.lid ?? plan.room.top - 1.2, plan.room.z[1]]), OUTWARD: 'vec2(' + out.map(f).join(', ') + ')', SIDEWAYS: 'vec2(' + [Math.abs(out[1]), Math.abs(out[0])].map(f).join(', ') + ')', HEARTH: String(set.hearth !== false && set.fire[3] > 0), ...Object.fromEntries(Object.entries(set.pictures?.inks ?? {}).map(([k, css]) => [k, v3(c(css).toArray())])), ...set.pictures?.words, TRODDEN: 'vec2(' + (set.trodden ?? [32, 43.6]).map(f).join(', ') + ')', DADO_BRICK: v3(c(day ? '#9a5638' : '#7a4a48').toArray()), DADO: v3(c(...set.dado).toArray()), BAND: v3(c(...set.band).toArray()), PATINA: v3(c(day ? '#4f7560' : '#3f7c78').toArray()), TUB: 'vec2(' + f(set.tub[0]) + ', ' + f(set.tub[1]) + ')', RELIEF: f(1.0), BARE: f(set.bare ?? 0), WORN: f(set.worn ?? 0.55), WHOLE: f(set.whole ?? 0), RIM: f(set.rim ?? 0.643), LINES: f(set.lines ?? 0), PLAINAT: f(set.plainAt ?? -1000), SHOWN: f(set.shown ?? 1), DEEPER: f(set.deeper ?? 0.35) };
-  const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: Object.entries(fill).reduce((t, [k, v]) => t.replaceAll(new RegExp('\\b' + k + '\\b', 'g'), String(v)), FRAGMENT.replace('/* COLOURS */', () => set.photos?.colours ?? '').replace('/* LEANS */', () => set.photos?.leans ?? '').replace('/* PICTURES */', () => (set.photos?.head ?? '') + (set.pictures?.head ?? '')).replace('/* KINDS */', () => set.pictures?.kinds ?? '')) });
+  const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: Object.entries(fill).reduce((t, [k, v]) => t.replaceAll(new RegExp('\\b' + k + '\\b', 'g'), String(v)), FRAGMENT.replace('/* COLOURS */', () => set.photos?.colours ?? '').replace('/* MADE */', () => set.photos?.made ?? 'const bool made = false;').replace('/* LEANS */', () => set.photos?.leans ?? '').replace('/* PICTURES */', () => (set.photos?.head ?? '') + (set.pictures?.head ?? '')).replace('/* KINDS */', () => set.pictures?.kinds ?? '')) });
   m.name = 'interior';
   // What came in its file: the light map, and how bright each of its three is where it is brightest.
   const lit = ({ map, top }) => { uniforms.uMap.value = map; uniforms.uTop.value.set(...top.map((v, i) => v * set.gain[i])); };

@@ -172,6 +172,8 @@ Tables, chairs, shelves, chests, frames, counters and pillars are one shared thi
 - **The wood is a solid.** Its rings go through it, so a side shows arches, an end shows rounds, and at an edge the two meet. The photograph (`sets/wood`, 50 kB) lies over that along the grain, for pores and fibres, and fades where it is too fine for the screen.
 - **A vein is a sheet through the block, bent a little** (a warped plane), so on a side it runs on, turns the corner, and never closes. Drawn as the contour of a noise it curls into loops, and two readers who did not know which was which took the old stone for the better one.
 - **Marble's veins lie under the polish** (`deep`), so they shift a little against the surface as one walks by. It draws with no picture at all: a room pays nothing for it.
+- **Porphyry has crystals, not chips** (`fleck`): one to a cell, turned its own way and cut through wherever the face meets it, so few are large. The cells lie askew to every face, or the crystals stand in rows.
+- **look.js draws nothing under it**: `made` is true on whatever is all of this wood or stone, and the paint's own kind is skipped there. A new setting that leaves some of a paint to the old drawing has to say so in `ofWood()` or `ofStone()`.
 - **A paint that is a wall's too** (the gate house's stone) takes `near: [[x, z]]`: only what stands there is a block.
 - Painted wood, bronze, cloth and pottery are not in this, nor are floors.
 

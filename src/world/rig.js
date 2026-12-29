@@ -15,6 +15,7 @@ import {
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { Data3DTexture } from 'three';
+import { pacing } from './pace.js';
 import { loadShade as shadeOf, shadeUniforms, lightsWithSky, SHADE_PARS, SHADE_AT, SHADE_BACK, SHADE_UNDER } from './shade.js';
 
 // The only module that imports three: everything else in src/world takes it from here. THREE is
@@ -899,11 +900,22 @@ async function gunzipped(path) {
   if (head[0] !== 0x1f || head[1] !== 0x8b) return bytes;
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
-const modelScene = (name) => loadGlb(__WORLD_MODELS__[name] ?? rawModel(name), rawModel(name));
-export function loadGlb(path, raw) {
+const modelScene = (name) => load(__WORLD_MODELS__[name] ?? rawModel(name), rawModel(name));
+export const loadGlb = (path, raw) => load(path, raw, true);
+// A town file is some thousand meshes, which the loader makes in one task: here one after another, with the page's turn between.
+const oneByOne = (parser) => {
+  const pace = pacing(() => new Promise((go) => setTimeout(go, 0)));
+  let last = Promise.resolve();
+  return { name: 'one-by-one', loadMesh: (i) => (last = last.then(pace).then(() => parser.loadMesh(i))) };
+};
+function load(path, raw, many = false) {
   return models[raw] ??= import('three/addons/loaders/GLTFLoader.js')
     .then(async ({ GLTFLoader }) => {
-      const parse = async (from) => new GLTFLoader().parseAsync(await modelBytes(from), '');
+      const parse = async (from) => {
+        const loader = new GLTFLoader();
+        if (many) loader.register(oneByOne);
+        return loader.parseAsync(await modelBytes(from), '');
+      };
       if (path === raw) return parse(raw);
       try {
         return await parse(path);

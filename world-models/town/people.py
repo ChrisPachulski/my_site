@@ -27,11 +27,12 @@ CLOTH = {
     'blue': [('#172f48', '#1c2c56'), ('#3a648a', '#3a549c'), ('#d8c9a2', '#b8a878')],
     'violet': [('#3a2470', '#3a2078'), ('#6a45ad', '#7446c8'), ('#d0a850', '#d0a45c')],
     'green': [('#2c4a2e', '#1c3c34'), ('#517a4a', '#3c7460'), ('#d0a850', '#c09a52')],
+    'sage': [('#3c3f2e', '#1c3c34'), ('#777a60', '#3c7460'), ('#a89c78', '#c09a52')],      # a green that has been washed for years
     'teal': [('#1c5256', '#16444e'), ('#348486', '#2c8088'), ('#d8b860', '#c89c50')],
     'brown': [('#3a271a', '#2e2228'), ('#72503a', '#6a4e4c'), ('#c9a878', '#a88c70')],
     'leather': [('#2c1a10', '#241a1e'), ('#6b4226', '#5c4038'), ('#8a5c38', '#7a5848')],
 }
-CLOTH_MAT = {'toga': 'cream', 'leather': 'brown'}
+CLOTH_MAT = {'toga': 'cream', 'leather': 'brown', 'sage': 'green'}
 LIMB = {'cat': 1.0, 'boar': 0.7, 'mouse': 1.1, 'badger': 0.35, 'raccoon': 0.7, 'fox': 0.45}     # where a coat's ramp stands on arms and feet
 SOLES = [('#24160e', '#1c141a'), ('#6b4526', '#54403c')]
 

@@ -21,6 +21,7 @@
 // outline. Where two meet they overlap, so nobody is stopped between them.
 import { ANTAE, CAST, COLUMNS, DRUM, FOUNTAIN, GROUND, PASSAGE, PLACES, PROPS, STEPS, STYLOBATE, SURFACES, TOWN, WINGS } from './plan.js';
 import { DISTRICTS } from './districts/index.js';
+import { sliced, whole } from '../pace.js';
 import { INTERIORS, outlineOf } from './interiors/plan.js';
 
 // The door's reveal (shell.js ROOM.door): its half width, where it starts and ends, and the line
@@ -191,14 +192,19 @@ export function makeGround() {
 
   // The way round: a lattice over the porch, the piazza and the town beyond, joined wherever nothing is between.
   const lattices = new Map();                                        // a register each
-  function lattice(r) {
+  function* lattice(r) {
     const at = [[0, 12.4], [0, DOOR.hand], [0, 17], [0, 20.5]];
     for (let i = -3; i <= 3; i += 1) for (const z of [22.4, 25.5, 28.8, 32.2]) at.push([2.9 * i, z]);
     for (let x = -25; x <= 25; x += 5) for (let z = 35; z <= 79; z += 4.4) at.push([x, z]);
     for (let x = -60; x <= 54; x += 6) for (let z = -30; z <= 148; z += 6) if (!(Math.abs(x) < 27.5 && z > 13 && z < 82)) at.push([x, z]);
     at.push(...DISTRICTS.flatMap((d) => d.via), [27.6, 34.4], [-27.6, 34.4], [0, 81.5], [0, 87], [15, 28], [-15, 28], [15, 22], [-15, 22], [13, 80.6], [16, 81.2], [16, 83.8], [16, 87.2]);
-    const list = at.filter(([x, z]) => still(x, z) >= r + 0.05).map(([x, z]) => ({ x, z, to: [] }));
+    const list = [];
+    for (const [x, z] of at) {
+      yield;
+      if (still(x, z) >= r + 0.05) list.push({ x, z, to: [] });
+    }
     for (let a = 0; a < list.length; a += 1) {
+      yield;
       for (let b = a + 1; b < list.length; b += 1) {
         const d = Math.hypot(list[a].x - list[b].x, list[a].z - list[b].z);
         if (d > 8 || !line(list[a].x, list[a].z, list[b].x, list[b].z, r)) continue;
@@ -208,10 +214,17 @@ export function makeGround() {
     }
     return list;
   }
+  // The same ahead of the first call for it, with a turn for the page at each pace(). What it found is dropped if the register changed under it.
+  async function ways(pace) {
+    const of = mode;
+    if (lattices.has(of)) return;
+    const made = await sliced(lattice(NODE_R), pace);
+    if (mode === of) lattices.set(of, made);
+  }
   const NODE_R = 0.32;                                               // wide enough for the visitor, and so for the companion
   function path(from, to, r = NODE_R) {
     if (line(from[0], from[1], to[0], to[1], r)) return [from, to];
-    if (!lattices.has(mode)) lattices.set(mode, lattice(NODE_R));
+    if (!lattices.has(mode)) lattices.set(mode, whole(lattice(NODE_R)));
     const nodes = lattices.get(mode);
     const join = (p) => nodes.map((n, i) => [i, Math.hypot(n.x - p[0], n.z - p[1])]).filter(([i, d]) => d < 12 && line(p[0], p[1], nodes[i].x, nodes[i].z, r));
     const ends = new Map(join(to));
@@ -295,5 +308,5 @@ export function makeGround() {
   const dress = (next) => { mode = next; };
   // What is nearest a spot, by its id: for the checks.
   const which = (x, z) => near(x, z).filter((s) => !s.only || !mode || s.only === mode).map((s) => [toThing(s, x, z), s.id]).sort((a, b) => a[0] - b[0])[0]?.[1] ?? 'the edge of the ground';
-  return { clear, still, height, outside, line, path, step, snap, solids, rooms, companion, dress, which };
+  return { clear, still, height, outside, line, path, ways, step, snap, solids, rooms, companion, dress, which };
 }
