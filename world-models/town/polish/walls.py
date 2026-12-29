@@ -675,14 +675,21 @@ def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
     taller goes up behind the cloth's edge, bare, and is in leaf again over it."""
     F, w, _ = detail.front_of(name)
     cloths, back = awned(name), np.linalg.inv(F)
-    if height < OVER and any(a < u1 + 0.5 and u0 - 0.5 < b for a, b in cloths):
+    cut = height < OVER and any(a < u1 + 0.5 and u0 - 0.5 < b for a, b in cloths)
+    if cut:
         height = min(height, UNDER - 0.17)
 
     def meets(V):
         return any(((V[:, 0] > a) & (V[:, 0] < b)).any() and V[:, 1].max() > UNDER and V[:, 1].min() < OVER for a, b in cloths)
 
     def clear(g, mats):
-        return [M for M in mats if not cloths or not meets((g.V @ M[:3, :3].T + M[:3, 3]) @ back[:3, :3].T + back[:3, 3])]
+        """Those of the pieces that meet no cloth, nor, on a plant cut back, the people under it."""
+        out = []
+        for M in mats if cloths else ():
+            V = (g.V @ M[:3, :3].T + M[:3, 3]) @ back[:3, :3].T + back[:3, 3]
+            if not meets(V) and not (cut and ((V[:, 1] < 2.2) & (V[:, 2] > 0.30)).any()):
+                out.append(M)
+        return out if cloths else mats
 
     def behind(pts):
         """A stem's points, close to the wall where it passes a cloth."""
@@ -705,7 +712,7 @@ def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
         a, s, reach = pts[min(i, 6)], (-1 if (k // 2) % 2 else 1), wide * (0.42 + 0.40 * r.random())
         t0 = min(i, 6) / 7
         tip = (min(w - 0.10, max(0.10, a[0] + s * reach)), min(height * 1.02, a[1] + height * (0.10 + 0.14 * r.random())), 0.07)
-        lean_out = 0.32 if tip[1] < 3.9 else 0.13                       # after hours a storey stands out over it
+        lean_out = 0.13 if cut or tip[1] >= 3.9 else 0.32               # after hours a storey stands out over it; cut back, its shoots are where people's heads are
         bend = ((a[0] + tip[0]) / 2, a[1] + 0.25 * (tip[1] - a[1]), 0.06)
         end = [tip] if k < 5 else [tip, (tip[0] + s * 0.06, tip[1] + 0.02, 0.75 * lean_out), (tip[0] + s * 0.09, tip[1] - 0.30 - 0.25 * r.random(), lean_out)]      # the highest hang out over the front
         ways.append((sculpt.curve([a, bend, *end], 2), 0.015, t0))
@@ -716,14 +723,14 @@ def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
     across = {'vine': 0.56, 'ivy': 0.44}.get(kind, 0.46)
     where = clothe(r, [p for p, _, _ in ways], height, 0.38 * across, int(38 + 0.16 * count), lambda x, y: (u0 + 0.16 if wide < 0.6 else 0.16) < x < w - 0.16, {'ivy': 0.05}.get(kind, 0.25))
     for (x, y), high in where:
-        low = y < 1.95                                                              # beside a passer-by it keeps to the wall
+        low = y < (2.30 if cut else 1.95)                                           # beside a passer-by it keeps to the wall
         lift = 0.0 if low or r.random() < 0.6 else 0.04 + 0.12 * high * r.random()  # higher up some hangs out over the rest
         q = across * (0.84 + 0.36 * r.random()) * (0.86 if low else 1.0)
         laid[r.random() < 0.34].append(F @ facing((x, y, 0.018 + lift), (0.22 * r.gauss(0, 1), 1.0, -0.30 * (lift > 0)), (0.13 * r.gauss(0, 1), 0.10 + 2.0 * lift, 1.0), q))
         if high > 0.34 and kind != 'ivy':
             for _ in range({'vine': 1, 'rose': 1, 'bougainvillea': 3}[kind]):
                 if r.random() < {'vine': 0.22, 'rose': 0.62, 'bougainvillea': 0.50}[kind]:
-                    bloom.append(np.array([x + 0.13 * r.gauss(0, 1), y + 0.12 * r.gauss(0, 1), 0.075 + lift + (0.0 if low else 0.05 * r.random())]))
+                    bloom.append(np.array([x + 0.13 * r.gauss(0, 1), y + 0.12 * r.gauss(0, 1), (0.03 if cut and low else 0.075) + lift + (0.0 if low else 0.05 * r.random())]))
     for pts, _, _ in ways[2:]:                                          # and thin runners past its edge
         for t in (0.62, 0.84, 0.99):
             p = np.array(pts[int(t * (len(pts) - 1))]) + np.array([0.06 * r.gauss(0, 1), 0.06 * r.gauss(0, 1), 0.02])
