@@ -30,7 +30,7 @@
 import { TRACE } from './plan.js';
 import { FOOT, FOOT_MAP, STREET, footing } from './batch.js';
 import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, roomLevel, surfaceOf } from './finish.js';
-import { skyClock } from '../aurora.js';
+import { skyClock, skyMap } from '../aurora.js';
 
 export { FINISH };
 export const BODIES = 10;
@@ -230,11 +230,11 @@ vec3 vlShaded(vec3 n, float open_, vec3 sun_) {
 // of its tops, and both come and go slowly over the ground as the curtains move. With it is a little of the open sky's own blue, or what is turned from it is a hole.
 // Where there are lamps enough already it is held back: on the square, in the street and under a roof.
 const NORTHERN = `
-uniform float vlSkyClock;
+varying float vVlWave;                                                 ${'' /* fifty paces and more from crest to crest: worked out at the corners */}
 vec3 vlNorthern(vec3 n, float open_) {
-  vec2 g = vVlPos.xz; float t = vlSkyClock;
+  vec2 g = vVlPos.xz;
   if (g.y < 32.5 && abs(g.x) < 13.5 && g.y > 11.0 && vVlPos.y > -0.1) return vec3(0.0);      ${'' /* the porch */}
-  float wave = 0.5 + 0.30 * sin(g.x * 0.071 + 1.4 * sin(g.y * 0.043 - 0.045 * t) + 0.060 * t) + 0.20 * sin(g.y * 0.117 - g.x * 0.052 - 0.083 * t);
+  float wave = vVlWave;
   vec3 hue = mix(vec3(0.26, 0.38, 0.78), vec3(0.12, 0.62, 0.62), wave);
   float up = max(n.y, 0.0); float side = 1.0 - abs(n.y); float north = max(-n.z, 0.0);
   float square_ = smoothstep(29.5, 27.0, abs(g.x)) * smoothstep(31.0, 33.0, g.y) * smoothstep(82.5, 80.5, g.y);
@@ -313,7 +313,7 @@ const need = (source, find, put) => {
 export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o } = {}) {
   const [cut, soft, wet] = [sort === 'cards', sort === 'soft', sort === 'floor' || sort === 'stone'];      // wet: some of it mirrors
   const day = mode === 'day';
-  uniforms = day ? uniforms : { ...uniforms, vlSkyClock: skyClock };
+  uniforms = day ? uniforms : { ...uniforms, vlSkyClock: skyClock, auMap: skyMap.soft };
   const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : sort === 'floor' ? { ...uniforms, vlFoot: { value: footing({ THREE }, mode).texture }, vlFootS: { value: footing({ THREE }, mode, STREET).texture } } : uniforms;
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || cut || soft ? THREE.DoubleSide : THREE.FrontSide });
   m.name = o.parts ? 'village-figure' : cut ? 'village-cut' : soft ? 'village-soft' : 'village';
@@ -337,6 +337,9 @@ attribute vec4 vlOwn; attribute vec4 vlSeed;                           ${'' /* a
 varying vec4 vVlOwn; varying vec2 vVlSeed;
 #endif
 varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
+#ifndef VL_DAY
+uniform float vlSkyClock; varying float vVlWave;
+#endif
 #ifdef VL_PARTS
 attribute float vlPart;
 uniform mat4 vlParts[VL_PARTS];
@@ -370,7 +373,10 @@ if (abs(vlAux.z - ${FINISH.blaze}.0) < 0.5) {                           ${'' /* 
   else if (vVlSeed.y > 0.5) transformed.y += (transformed.y - vlSeed.y / 16.0) * (vVlOwn.w > vVlOwn.z * 1.1 ? 0.0 : ${day ? '0.30' : '0.50'});      ${'' /* the same wood burns higher after hours, when nobody wants to cook on it; charcoal does not */}
 }
 #endif
-vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#ifndef VL_DAY
+vVlWave = 0.5 + 0.30 * sin(vVlPos.x * 0.071 + 1.4 * sin(vVlPos.z * 0.043 - 0.045 * vlSkyClock) + 0.060 * vlSkyClock) + 0.20 * sin(vVlPos.z * 0.117 - vVlPos.x * 0.052 - 0.083 * vlSkyClock);
+#endif`);
     // A pane that lies in the plane of the wall behind it is a hair nearer the eye than that wall.
     if (!o.parts) v = need(v, '#include <project_vertex>', `#include <project_vertex>
 if (abs(vlAux.z - ${FINISH.window}.0) < 0.5) gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 0.006 / max(length(mvPosition.xyz), 0.1)), 1.0);`);
@@ -501,7 +507,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   }
   vlDusk = mix(vec3(0.5), mix(vec3(0.24, 0.27, 0.36), vec3(0.46, 0.50, 0.60), vlHighUp), vlWall);
   irradiance += 2.9 * vlNorthern(vlN, vlOpen);
-  #if !defined(VL_PARTS) && !defined(VL_CUT)
+  #ifdef VL_OF_WALL
   ${'' /* The two rows' lit windows on the wall, the frame and the sill about them, by the numbers the panes have (finish.js, 'window'); one of the west's is shut. */}
   if (abs(vVlPos.x) > 24.0 && abs(vVlPos.x) < 27.7 && vVlPos.y > 3.4 && vVlPos.y < 7.4 && vVlPos.z > 36.0 && vVlPos.z < 76.5) {
     float vlPitch = vVlPos.x > 0.0 ? 4.55 : 6.17; float vlBay = (vVlPos.z - (vVlPos.x > 0.0 ? 37.0 : 37.7)) / vlPitch;
@@ -523,7 +529,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   ${'' /* Under the shrine's porch by day, which turns its back on the sun: what the square before its steps throws up under its beams, most at the front and on what looks down or north. */}
   if (vVlPos.z > 84.2 && vVlPos.z < 90.0 && abs(vVlPos.x - 16.0) < 4.9 && vVlPos.y > 1.2 && vVlPos.y < 8.2) {
     float vlIn = smoothstep(84.6, 89.6, vVlPos.z);
-    irradiance += vlSunOf * vec3(0.30, 0.268, 0.222) * ((0.78 * max(-vlN.y, 0.0) + 0.24 * max(-vlN.z, 0.0) + 0.13) * mix(1.0, 0.52, vlIn)) + vlSky * (0.26 * max(vlN.y, 0.0) * (1.0 - vlIn));
+    irradiance += (abs(vVlPos.x - 16.0) < 4.41 ? 1.0 : 1.0 - vlIn) * (vlSunOf * vec3(0.30, 0.268, 0.222) * ((0.78 * max(-vlN.y, 0.0) + 0.24 * max(-vlN.z, 0.0) + 0.13) * mix(1.0, 0.52, vlIn)) + vlSky * (0.26 * max(vlN.y, 0.0) * (1.0 - vlIn)));
   }
   ${'' /* Under the Workshop's porch by day: the open side's sky, which leaves a shaft's flanks paler than its middle, and what the sunlit paving */}
   ${'' /* along the porch's front throws back under the beam, strongest at the foot of things and on the side that looks to it. */}

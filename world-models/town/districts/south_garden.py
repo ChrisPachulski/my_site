@@ -370,8 +370,6 @@ def mushrooms(m):
         q = 0.05 + 0.075 * r.random()
         big.append(place(x, SOIL + 2.02 + 0.035 * math.sin(5 * a) * math.hypot(p[0], p[2]), z) @ flora.outward(p, [p[0] / 1.6384, max(0.02, p[1]) / 0.6084, p[2] / 1.6384], 1.0, 0) @ np.diag([q, q * 0.30, q, 1.0]))
     m.add('lit-wisp', scatter(dot, big), 'night')
-    flies = [place(r.uniform(-8.6, 8.6), 0.55 + 1.7 * r.random(), r.uniform(-8.2, 8.2), 0, 0.016 + 0.012 * r.random()) for _ in range(46)]
-    m.add('lit-wisp', scatter(geo(ball(1.0, (0, 0, 0), 1)), flies), 'night')
 
 
 def pots(m):

@@ -386,36 +386,10 @@ def ridge_roll(m, half, y, r0, count, z=0.0):
 
 # -- the hens
 
-COATS = (('stone-fur-tan', 'stone-fruit-gold', 'stone-fur-brown'), ('stone-cloth-cream', 'stone-fur-white', 'stone-fur-grey'), ('stone-fur-brown', 'stone-fur-tan', 'stone-fur-black'))      # body, hackles, tail
-
-
 def hens(at):
-    """The hens, in the town's frame: at is [(x, z, yaw, pose)]. Standing with her head up, pecking, walking with a foot lifted; the second of them is
-    the cock."""
+    """What the hens leave about the yard. at is where they used to stand, [(x, z, yaw, pose)]: they walk about now, one bird that roost.py makes and
+    src/world/village/flyers.js moves, and after hours they sit in the coop's door. Their feathers stay in both registers."""
     m = tkit.Model('hens')
-    body, wing, leg, thigh, head, bill = once('hen-body', kit.hen_body), once('hen-wing', kit.wing), once('hen-leg', kit.hen_leg), once('hen-thigh', kit.hen_thigh), once('hen-head', kit.hen_head), once('hen-beak', kit.beak)
-    up = once('hen-neck-up', kit.hen_neck, [(0, 0.020, 0.075), (0, 0.075, 0.125), (0, 0.140, 0.142), (0, 0.185, 0.150)])
-    down = once('hen-neck-down', kit.hen_neck, [(0, 0.010, 0.095), (0, -0.040, 0.165), (0, -0.125, 0.205), (0, -0.178, 0.222)])
-    tails, combs = once('hen-tail', kit.plumes, 0.85, 5), once('hen-comb', kit.comb, 0.75)
-    for k, (x, z, yaw, pecks) in enumerate(at):
-        cock = k == 1
-        coat, hackle, tail = ('stone-fur-black', 'stone-fur-fox', 'stone-scale-teal') if cock else COATS[(k * 2) % 3]
-        pose = 'peck' if pecks else 'walk' if k == 4 else 'stand'
-        H = place(x, 0, z, yaw, 1.22 if cock else 1.0 + 0.06 * (k % 3))
-        tilt = {'peck': 20, 'walk': 4, 'stand': -7}[pose]
-        A = H @ shift(0, 0.205, 0) @ rot('x', tilt)
-        lay(m, coat, body, [A], 'day')
-        lay(m, coat, wing, [A @ rot('z', -3), A @ np.diag([-1.0, 1.0, 1.0, 1.0]) @ rot('z', -3)], 'day')
-        lay(m, tail, tails, [A @ shift(0, 0.050, -0.125) @ rot('x', -12 if not pecks else -22) @ rot('x', t) @ size(1, q, q) for t, q in (((0, 2.0), (-24, 1.6), (22, 1.5)) if cock else ((0, 1.0),))], 'day')
-        lay(m, hackle, down if pecks else up, [A @ size(0.74, 1, 1) if pecks else A @ rot('x', -tilt)], 'day')
-        L = A @ (shift(0, -0.186, 0.226) @ rot('x', 72) if pecks else rot('x', -tilt) @ shift(0, 0.197, 0.157) @ rot('y', 0 if cock else 14 * (-1) ** k))
-        lay(m, hackle, head, [L], 'day')
-        lay(m, 'stone-fruit-red', combs, [L @ size(1, 1.8, 1.5) if cock else L], 'day')
-        lay(m, 'stone-beak', bill, [L], 'day')
-        lay(m, 'stone-eye', once('hen-eye', ball, 0.0042, (0, 0, 0), 1), [L @ shift(s * 0.0215, 0.007, 0.007) for s in (-1, 1)], 'day')
-        for s in (-1, 1):
-            lift = pose == 'walk' and s > 0
-            F = H @ shift(s * 0.040, 0.045 if lift else 0.0, 0.050 if lift else 0.012 * s) @ rot('x', 25 if lift else 0)
-            lay(m, 'stone-beak', leg, [F], 'day')
-            lay(m, coat, thigh, [H @ shift(s * 0.042, 0.078 + (0.02 if lift else 0), -0.012 + (0.02 if lift else 0.012 * s)) @ size(1.0, 0.9, 1.15)], 'day')
+    r = tkit.rng('moult')
+    lay(m, 'stone-fur-white', once('hen-feather', square.feather), [place(x + near(r, -0.7, 0.7), 0.006, z + near(r, -0.7, 0.7), 360 * r.random()) @ size(0.055, 0.055, 0.07) for x, z, *_ in at])
     return m

@@ -74,13 +74,13 @@ def paths(ways):
                 grit.append(place(q[0], GROUND, q[2], 45 * int(8 * r.random())) @ size(0.024 + 0.045 * r.random() ** 2.0))
             for s in (-1, 1):
                 if r.random() < 0.16 + 0.2 * lost:
-                    q = p + side * s * (1.05 + 0.30 * r.random())
-                    blades.append(place(q[0], -0.047, q[2], 360 * r.random()) @ size(0.36 + 0.3 * r.random(), 0.12 + 0.20 * r.random(), 0.36 + 0.3 * r.random()))
+                    q = p + side * s * (1.35 + 0.45 * r.random())
+                    blades.append(place(q[0], -0.047, q[2], 360 * r.random()) @ size(0.36 + 0.3 * r.random(), 0.09 + 0.09 * r.random(), 0.36 + 0.3 * r.random()))
     for k, (p, d) in enumerate(q for way in ways.values() for q in along(way, 6.4)):      # after hours something shines beside it every few steps
         s = 1.55 * (-1) ** k
         glow_ring(m, p[0] - s * d[2], p[2] + s * d[0], 80 + k, 5, 0.34, GROUND)
     for k, at in enumerate(flags):
-        lay(m, 'stone-tufa', made(('west-flag', k), slab, k), at)
+        lay(m, 'stone-basalt', made(('west-flag', k), slab, k), at)      # one stone each: tufa is drawn in courses, whose joints ran across them
     lay(m, 'stone-tufa', made('west-grit', lambda: flora.rough(ball(1.0, (0, 0.35, 0), 1, (1.0, 0.7, 0.85)), 0.35, 1.7, 2)), grit)
     m.add('stone-blade-grass', scatter(flora.card(1.0), blades))
     return m
@@ -173,7 +173,7 @@ def meadow(m, r, taken, away):
         if d < 1.5 or drift + 1.2 * r.random() < 0.72:
             continue
         for _ in range(2 + int(4 * r.random())):
-            q = (0.16, 0.22, 0.30, 0.42)[int(4 * r.random() ** 1.5)]
+            q = (0.12, 0.16, 0.21, 0.30)[int(4 * r.random() ** 1.5)]
             blades.append(place(round((x + 0.36 * r.gauss(0, 1)) * 32) / 32, -0.047, round((z + 0.36 * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ size(0.68, q, 0.68))
     for _ in range(120):                                           # along the wall's foot
         x, z = (-61.75 + 0.5 * r.random() ** 2, r.uniform(-30, 150)) if r.random() < 0.65 else (r.uniform(-60, 27), -32.85 + 0.5 * r.random() ** 2)

@@ -251,13 +251,14 @@ def cast():
     rr = tkit.rng('flock')
     for k in range(22 + 11):                                         # what the pigeons that stood here drew of it, so that every wisp is where it was
         rr.random()
-    wisps = tkit.Model('wisps')
+    wisps, motes = tkit.Model('wisps'), []
     for k in range(16):
         a, d = rr.random() * TAU, 0.6 + 3.6 * rr.random()
         p = (9.5 + d * math.sin(a), 0.4 + 2.0 * rr.random(), 59.0 + d * math.cos(a))
-        wisps.add('lit-wisp', ball(0.028 + 0.02 * rr.random(), p, 1), 'night')
+        motes.append(place(*p) @ np.diag([0.028 + 0.02 * rr.random()] * 3 + [1.0]))
         if k % 3 == 0:
             wisps.light(p, 'lit-wisp', 30.0, 0.1, 'night')
+    wisps.add('lit-wisp', tkit.scatter(geo(ball(1.0, (0, 0, 0), 1)), motes), 'night')      # laid, not built in: batch.js draws a laid one as a soft light adrift
     put(wisps, np.eye(4), 'night')
     # the cardo: cart, its beast and driver
     Mc = Mof('cart')

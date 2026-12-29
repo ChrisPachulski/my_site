@@ -55,7 +55,10 @@ It works at the boards' level of detail, leaves out what nobody in the piazza ca
 | `polish/` | The forecourt's own makers. See below. |
 | `polish/east/` | The odeon's side's makers, called by `districts/east*.py`. `src/world/README.md` ("The east") says which file makes what. |
 
-`cast.py` and `cast_place.py` are the boards' cast. The site takes the eagle, the great dragon and the hoard's drake from them as they stand.
+`cast.py` and `cast_place.py` are the boards' cast. The site takes the eagle and the hoard's drake from them as they stand. The great
+dragon is made in `polish/temple.py` (`great_dragon()`), over the lines `SHAPE` in `src/world/village/dragon.js`; `cast.py` has only the boards' first one. `roost.py` makes what sleeps and
+perches in the districts, once each: a young drake for the aqueduct (over `DRAKE` in the same file), a dove for the dovecote, a hen for the coop. The site lays them out and moves them (`flyers.js`), so
+`polish/west/backs.py` `hens()` leaves only their feathers. Its groups are named `roost-<what>@flyers`: without the `@` the south makes them one with its street.
 
 ### The forecourt's own makers
 
