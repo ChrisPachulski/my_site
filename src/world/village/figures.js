@@ -264,7 +264,7 @@ function unpack(source) {
 }
 
 // source: the figure's node in its file (index.js), or a stand-in's.
-export function makeFigure(ctx, actor, uniforms, source) {
+export async function makeFigure(ctx, actor, uniforms, source, pace = async () => {}) {
   const { THREE, mode, rig } = ctx;
   const who = actor[mode];
   if (who.kind === 'nobody') return nobody(THREE, actor);
@@ -274,6 +274,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
   const paint = painter(ctx);
   const mass = gather(ctx);
   unpack(source);
+  await pace();
   source.updateMatrixWorld(true);
   const ramps = [];                                                  // a primitive's colours, and each of its vertices' place on them
   source.traverse((o) => {
@@ -288,6 +289,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
   });
   const turns = new Float32Array(PARTS * 16);
   const geometry = mass.build();
+  await pace();
   let done = 0;
   for (const { at, stops } of ramps) {
     const c = geometry.attributes.color.array;
@@ -347,7 +349,9 @@ export function makeFigure(ctx, actor, uniforms, source) {
   const beastly = who.kind in BEAST;
   const box = { h: top, r: beastly ? 0.24 : actor.pose === 'sit' ? 0.31 : 0.27 };
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, top * 0.5, 0), top * 0.5 + 0.9);
+  await pace();
   const levels = levelsOf(ctx, geometry, STEPS);
+  await pace();
   const around_ = new THREE.Box3();
   const span = new THREE.Vector3(1.2, top, 1.2);
   const mid = new THREE.Vector3();

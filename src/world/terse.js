@@ -5,6 +5,8 @@
 //
 // A build makes these copies (vite.config.js) and rig.js reads them; what is in public/ stays plain glTF, and a dev server sends that. terse() gives null for a
 // file it could not say again exactly, which is then fetched as it is.
+import { pacing, sliced, whole } from './pace.js';
+
 const MAGIC = 0x31475254;                                              // 'TRG1'
 const PAD = (n) => (n + 3) & ~3;
 // componentType, type, bytes a row, bytes a row the view says, target, normalized: as Glb.mesh() and Glb.lay() ask for them.
@@ -215,25 +217,11 @@ function* filling(buffer) {
 }
 
 export function full(buffer) {
-  const work = filling(buffer);
-  let step = work.next();
-  while (!step.done) step = work.next();
-  return step.value;
+  return whole(filling(buffer));
 }
 
 // The same in slices with the page's turn between them: at one go the forecourt's shell held a slow phone for a tenth of a second.
-const SLICE_MS = 8;
-export async function gently(buffer) {
-  const work = filling(buffer);
-  let since = performance.now();
-  for (;;) {
-    const step = work.next();
-    if (step.done) return step.value;
-    if (performance.now() - since < SLICE_MS) continue;
-    await new Promise((go) => setTimeout(go, 0));
-    since = performance.now();
-  }
-}
+export const gently = (buffer) => sliced(filling(buffer), pacing(() => new Promise((go) => setTimeout(go, 0))));
 
 const same = (a, b) => {
   if (a === b) return true;

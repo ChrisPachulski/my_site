@@ -1232,7 +1232,20 @@ stalls as before. After a change to what is drawn, a first visit shows it:
 The environment's four (`lights.js`) and three small ones of the town's are still made one by one.
 A program that is made still has the card's own code to come, at the first draw with it, and that holds
 up every picture of the page: `primed()` draws a dot with each before the first frame, as soon as its
-program is there, and waits for the card between them; for the town, before it is shown.
+program is there, and waits for the card between them; for the town, before it is shown. Where the canvas is seen the dots go into the room's
+own next frame (`inFrame()`): each had a frame of the room to itself, and with a visitor looking round meanwhile the card was given more than it
+could do, and every frame waited a tenth of a second and more until they stood still. The town's programs are asked for as its build begins
+(`ctx.early`, one small thing of each kind, `village/index.js`), not when it is done. A build shares the thread by `pace.js`: 10 ms at a time, and
+where a frame takes longer than that, as long as the frame did, up to 40.
+
+Measured 2026-12-28, production builds side by side, 1440 x 900, every shader new (`salt()`), on a busy Mac, the walk button pressed at once. Seconds from
+the click to the forecourt and its open door, and to the last district:
+
+| | Before | After |
+|---|---|---|
+| Standing still, day / night | 4.3, 6.2 / 5.0, 7.1 | 3.0, 5.2 / 3.4, 5.7 |
+| Turning round all the while, day / night | 8.9, 29.8 / 8.5, 40.3 | 3.1, 5.4 / 3.3, 6.0 |
+| Turning, the processor slowed six times, day | 20.1, 190 | 14.7, 36.6 |
 
 How a register is made ready before it is shown (`warm()` in `engine.js`), the first as well as one for a
 switch, in slices of about `SLICE_MS` (10 ms) between the page's frames, at idle times when built ahead:

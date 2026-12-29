@@ -29,6 +29,7 @@ const HANDOVER = 'data-world-handover';                             // the momen
 const SETTLE_MS = 160;                                              // a scroll this recent is still moving (a nav click's smooth scroll): the switch waits for it
 const JUMP_HOLD_MS = 2500;                                          // a jump's own scroll is ignored by the rail at most this long
 const SWITCH = '.theme-switch';                                     // the register switch (ThemeSwitch.jsx)
+const WALK_IN = '.walk-enter';                                      // the button that starts a walk (WalkHud.jsx)
 const REACH = ['pointerover', 'pointermove', 'pointerout', 'pointerdown', 'touchstart', 'focusin', 'keydown'];
 const REACH_GAP_MS = 500;                                           // a pointer moving over the switch tells the engine at most this often
 const SECTION_IDS = ['home', 'about', 'skills', 'feature', 'portfolio', 'resume', 'writing', 'contact'];
@@ -510,6 +511,14 @@ export default function World() {
           else loadWalk().then((w) => w?.prepare());
         };
         settle(AHEAD_MS);
+        // A hand on its way to the walk button begins it at once: the files are on their way and the card at work before the click.
+        const onWalkReach = (ev) => {
+          if (spare && ev.target?.closest?.(WALK_IN) && html.getAttribute('data-walk') !== 'on') loadWalk().then((w) => w?.prepare());
+        };
+        for (const t of ['pointerover', 'focusin']) {
+          document.addEventListener(t, onWalkReach, { passive: true });
+          offs.push(() => document.removeEventListener(t, onWalkReach));
+        }
         const turned = new MutationObserver(() => settle(AHEAD_MS));
         turned.observe(html, { attributes: true, attributeFilter: ['data-theme'] });
         offs.push(() => clearTimeout(ahead));
