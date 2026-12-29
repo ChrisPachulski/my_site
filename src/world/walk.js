@@ -620,9 +620,10 @@ export function createWalk(engine) {
       doorSign();
     });
   }
-  // Before anybody walks (World.jsx, once the page has settled): the plan and the town, at the page's idle times.
-  function prepare() {
+  // Before anybody walks (World.jsx, once the page is live): the plan and the town, at the page's idle times. now: they are reaching for the button.
+  function prepare(now = false) {
     if (on) return;
+    if (now) engine.hurry(false);
     ready().then(() => on || openTown(true), () => {});
   }
   // Before the door while it is shut, and facing it: why, for the HUD to say. 'waking' while the town is on its way, 'shut' when it did not come.
