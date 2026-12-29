@@ -1021,14 +1021,16 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **To add one**: a line in `COMPANY` in `world-models/town/forecourt.py` (or `south_people.py`), day and night, with a pose function, who lends, and dyes from `WORN`: undyed wool and linen, ochre, rust,
   madder, dull blue, with a strong colour (`people.CLOTH`) on one in ten. The same place goes in the plan; the unit tests hold the two together. No two within sight of each other have
   body, head and colours the same. A toga or a cloak hangs right on the arm it was made for and no other: `draped()` holds it so. The library's owl and frog have heads of their own on lent bodies (`head_of()`).
-- **Shadows.** The shader has room for ten in a district (`BODIES`): the ten nearest the visitor, each in a slot of their own (`nearest()` in `index.js`). One who comes 1.2 m nearer than another takes the
+- **Shadows.** The shader has room for six in a district (`BODIES`): the six nearest the visitor, each in a slot of their own (`nearest()` in `index.js`). One who comes 1.2 m nearer than another takes the
   slot when that one's shadow has shrunk away, about half a second later, so none jumps. `shade` gives everybody a soft spot underfoot and, by day, a long one away from the sun,
   that dark (`shaded()`), which fades as the shader's comes (`cede()`). Whoever has no `shade` has a shadow only if they are among a district's first ten. Those of a district who stand share one draw call for it, which hangs on whoever of them walks: a district with nobody who walks shows none.
 - **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress: shorter steps). They stop for a visitor who is before them and give way to each other. Nobody
   can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already. They step up on to what is higher; what rolls goes round it, so the children's hoop
   passes between the street's crossing stones (`ROUND` in `districts/south.js`, `CROSSING` in `plan.js`).
 - **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`). It lights nothing else.
-- **From further off** each is drawn with fewer corners (`thinned()`, `CROWD` in `figures.js`): a third of them at twelve metres, a sixth at twenty-four. Keepers keep `levelsOf()`, which is finer. The piazza's frame
+- **From further off** each is drawn with fewer corners (`thinned()`, `CROWD` in `figures.js`), a third of them at twelve metres, and past eight is posed on every second frame, past twelve on every third. Past fifteen a still likeness
+  stands for whoever neither walks nor carries a light (`far`, `sight.js`), all of them in the one draw call of the district's cast. One who walks is gone past fifty-five, at 24 pixels, and a pigeon on the ground past twenty (`gone`).
+  Keepers keep `levelsOf()`, which is finer, and move until sixty. The piazza's frame
   is held by this: whoever adds people measures it (`shoot-village.mjs --cost`).
 - **After hours** their cloth is a little paler and warmer than its dye, and along the edges turned from the eye they take the aurora and the lamps behind them (`dress()` in `figures.js`).
 - **Room round them.** A group leaves a visitor a way round every pair, and nobody stands before a door, a stall or where a caption is read. `check-village.mjs` sets a spot aside as somebody's only if

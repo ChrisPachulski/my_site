@@ -152,7 +152,7 @@ export const CAST = [
   // After hours the wyrmling comes alone.
   { id: 'companion-2', friend: 0, at: [-1.95, 34.75], faces: [-1.07, 34.28], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-2' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
   { id: 'companion-3', friend: 1, at: [-1.6, 35.75], faces: [-1.46, 34.76], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-3' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
-  // The ten nearest the visitor have a shadow of the shader's (index.js, nearest()). shade: what the others have in its place (figures.js, shaded()): nought is a
+  // The six nearest the visitor have a shadow of the shader's (index.js, nearest()). shade: what the others have in its place (figures.js, shaded()): nought is a
   // soft spot under the feet, more is how dark a long one from the sun is besides.
   // Who is about besides the keepers: nobody to ask. Their bodies are lent by the others (world-models/town/forecourt.py, COMPANY, which has the same places;
   // where they stand is the storyboard's, cast_place.py, but for the pair by the fountain, who leave the way round it free).

@@ -20,7 +20,8 @@ const NOTICE = 6;                                                     // and fro
 const RAD = Math.PI / 180;
 const STEPS = [0.012, 0.03, 0.07];                                    // metres its corners are brought together by, further off
 const FEET = 16;                                                       // how far off the soft shade under a pigeon is still told
-const CROWD = { steps: [0.012, 0.02, 0.035, 0.06], from: [5, 8, 12, 24] };                // those nobody asks (thinned()): there are many of them in one view
+const CROWD = { steps: [0.012, 0.02, 0.035, 0.06], from: [4, 6.5, 10, 15], still: 15, small: 20, gone: 55 };     // those nobody asks (thinned()): there are many of them in one view. still: from where their likeness stands for them;
+                                                                       // gone: one who walks is then 24 pixels tall, and is not drawn
 const FROM = [11, 26, 60];                                             // and from how far
 const WALKERS = new WeakMap();                                        // a village's: where each who walks is
 const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
@@ -640,7 +641,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
   let pace = 0;
   let stride = 0;
   let floor = null;                                                    // the ground under them, which they step up on to and do not jump
-  // Whom material.js has no room to give a shadow to (its first ten bodies): a soft spot under the feet, and in the open by day a long one from the sun.
+  // Whom material.js has no room to give a shadow to (index.js, nearest()): a soft spot under the feet, and in the open by day a long one from the sun.
   // Those of a district who stay where they are share one mesh of spots, and one draw call; it hangs on the first of them who walks.
   const all = SPOTS.get(uniforms) ?? SPOTS.set(uniforms, { used: 0, spots: null, hung: false }).get(uniforms);
   const steps = way && underfoot(ctx, 2, 0.978);
@@ -730,14 +731,25 @@ export function makeFigure(ctx, actor, uniforms, source) {
     turn('hoop', null, gone / 0.385);
     shaded(0.62);
     if (eye) {
-      mesh.visible = near < 90;
+      mesh.visible = near < CROWD.gone;
+      steps.mesh.visible = near < CROWD.small;
       geometry.setDrawRange(...levels[from.filter((d) => near > d).length]);
     }
   }
 
   let hidden_ = false;
+  let off_ = 0;                                                        // metres from the eye
+  let turn_ = Math.floor(phase * 7) % 3;
+  let owed = 0;
   function update(t, dt, eye, at = null) {
     if (hidden_ && dt && !at && !way) return;                         // nobody sees them breathe
+    if (!actor.verb && !at && !way && dt && off_ > 8) {               // and from over there it is enough on every second frame or third, some of them on each
+      owed += dt;
+      turn_ = (turn_ + 1) % (off_ > 12 ? 3 : 2);
+      if (turn_) return;
+      dt = owed;
+    }
+    owed = 0;
     if (at) beast(t, dt, eye, at);
     else if (way) walk(t, dt, eye);
     else people(t, dt, eye);
@@ -749,7 +761,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
   function show(eye, hidden) {
     mesh.visible = !hidden && !this.away;
     hidden_ = !mesh.visible;
-    const near = mesh.position.distanceTo(eye);
+    const near = off_ = mesh.position.distanceTo(eye);
     geometry.setDrawRange(...levels[from.filter((d) => near > d).length]);
   }
   // It as it stands now, in the town's axes, for a bundle to draw from far off (bundle.js KIND.away): [{ geometry, paint, dyed }], one for each strength
@@ -772,7 +784,8 @@ export function makeFigure(ctx, actor, uniforms, source) {
         skin.fromArray(turns, vlPart.getX(i) * 16).premultiply(mesh.matrixWorld);
         v.fromBufferAttribute(position, i).applyMatrix4(skin).toArray(P, k * 3);
         v.fromBufferAttribute(normal, i).transformDirection(skin).toArray(N, k * 3);
-        dyed.set([color.getX(i), color.getY(i), color.getZ(i)], k * 3);
+        const pale = mode !== 'day' && vlAux.getZ(i) === 56;             // as dress() has their cloth after hours, and near enough its rim
+        dyed.set(pale ? [color.getX(i) * 1.32 + 0.03, color.getY(i) * 1.21 + 0.024, color.getZ(i) * 1.1 + 0.02] : [color.getX(i), color.getY(i), color.getZ(i)], k * 3);
       });
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(P, 3));
@@ -781,7 +794,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
       return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
     });
   }
-  return { id: actor.id, actor, mesh, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
@@ -944,12 +957,13 @@ function flock(ctx, actor, uniforms, source) {
       const far = Math.min(...birds.map((b) => Math.hypot(b.x - eye.x, b.z - eye.z)));
       geometry.setDrawRange(...levels[FLOCK_FROM.filter((d) => far > d).length]);
       shades.mesh.visible = far < FEET;
+      mesh.visible = far < (birds.some((b) => b.y > 0.9) ? 32 : CROWD.small);      // and so is a pigeon with its wings out, or a third of that on the ground
     }
   }
   return { id: actor.id, actor, mesh, box: { h: 0, r: -0.12 }, away: false, update, dispose: () => shades.dispose() };
 }
 
-// The shade under small feet: a soft dark spot each, laid on the ground. material.js gives one to its first ten bodies and has no room for more.
+// The shade under small feet: a soft dark spot each, laid on the ground. material.js has room for a few (BODIES).
 // over: how much nearer the eye it is taken, which lifts it off the ground and moves nothing in the view: 0.978 is 35 mm from a visitor's height, over the highest slab.
 function underfoot({ THREE }, many, over = 0.9985) {
   const geometry = new THREE.BufferGeometry();

@@ -33,7 +33,7 @@ import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, roomLevel, surfaceOf } fr
 import { skyClock, skyMap } from '../aurora.js';
 
 export { FINISH };
-export const BODIES = 10;
+export const BODIES = 6;
 export const WELL_LIGHT = 1.85;                                      // how high over the room's floor the fountain's light is (index.js lampsOf)
 const GLOW_AT = WELL_LIGHT.toFixed(2);
 // The lamps of one stretch of ground, a district's: a grid of cells over it (grid: { x, z, step, deep }, its corner and a cell's sides). Every

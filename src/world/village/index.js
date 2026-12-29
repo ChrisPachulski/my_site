@@ -591,12 +591,13 @@ async function build(ctx, world) {
   // Whom the shader gives a shadow in a district: of those in it, the BODIES nearest the visitor, each in a slot of their own. Who comes nearer than another by CLOSER takes
   // their slot once that one's shadow has shrunk away, and theirs grows; the soft one figures.js lays under everybody comes and goes against it (cede()).
   // Who has no soft one has a slot only if they are among the first.
+  const FIRST = 10;
   const CLOSER = 1.2;
   const TURN = 0.45;                                                   // seconds a shadow takes to come or go
   const nobody_ = (f) => f.body?.h > 0;
   function nearest(s, dt, v) {
     const slots = (s.slots ??= Array(BODIES).fill(null));
-    s.casts ??= [...roamers, ...s.figures.filter((f, i) => f.cedes || i < BODIES - roamers.length)].filter(nobody_);
+    s.casts ??= [...roamers, ...s.figures.filter((f, i) => f.cedes || i < FIRST - roamers.length)].filter(nobody_);
     const held = new Set(slots.filter(Boolean).map((k) => k.who));
     const off = (f) => (v ? Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) - (held.has(f) ? CLOSER : 0) : 0);
     const want = new Set(s.casts.map((f) => [off(f), f]).sort((p, q) => p[0] - q[0]).slice(0, BODIES).map(([, f]) => f));
