@@ -82,7 +82,7 @@ def rose():
     return whole(tkit.merge([geo(lathe([(0, 0.0), (0.15, 0.12), (0.15, 0.36), (0, 0.44)], 5)), petals]))
 
 
-def climb(m, wall, wide, high, seed, count=60, leaf=0.19, bloom=None, night=None, low=0.25, flat=None):
+def climb(m, wall, wide, high, seed, count=60, leaf=0.19, gap=0.98, bloom=None, night=None, low=0.25, flat=None):
     """A climber on a wall. wall(u, y) is the 4x4 of a spot of its face, x along it, y up, z out. It winds up from one root at u = 0 in three stems that
     fork, thin at the foot and thick at the head. flat: the wall's 4x4 at (0, 0) when it is a flat one; its stems are then one shape, laid. bloom: a material for heads of flower by day; night: one for the few that glow after hours."""
     r = tkit.rng(('west-climb', seed if flat is None else 'flat'))
@@ -108,7 +108,7 @@ def climb(m, wall, wide, high, seed, count=60, leaf=0.19, bloom=None, night=None
         lay(m, 'stone-bark', made('west-stems', stems), [flat])
         r = tkit.rng(('west-climb', seed))
     laid, heads = [[], []], []
-    for (x, y), up in walls.clothe(r, [pts for pts, _, _ in ways], high, 0.98 * leaf, int(32 + 0.17 * count), lambda x, y: y > low, 0.20):
+    for (x, y), up in walls.clothe(r, [pts for pts, _, _ in ways], high, gap * leaf, int(32 + 0.17 * count), lambda x, y: y > low, 0.20):
         M = wall(x, y) @ walls.facing((0, 0, 0.018 + (0.07 * up * r.random() if r.random() < 0.4 else 0.0)), (0.24 * r.gauss(0, 1), -1.0, 0.0), (0.13 * r.gauss(0, 1), 0.12, 1.0), leaf * (0.86 + 0.34 * r.random()))
         laid[int(r.random() * 2)].append(M)
     if bloom:                                                           # at the ends of its shoots
