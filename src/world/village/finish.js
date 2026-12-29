@@ -194,6 +194,13 @@ export const SURFACE = `
   vec2 u = side ? vec2(along, q.y) : q.xz;
   vec3 qx = dFdx(q); vec3 qy = dFdy(q);
   vec2 ux = side ? vec2(abs(wn.x) > abs(wn.z) ? qx.z : qx.x, qx.y) : qx.xz; vec2 uy = side ? vec2(abs(wn.x) > abs(wn.z) ? qy.z : qy.x, qy.y) : qy.xz;   ${'' /* never across a corner, where a map would blur */}
+  vec3 level = side && abs(wn.x) > abs(wn.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);      ${'' /* which way along is */}
+  ${'' /* A round wall that is no drum: laid round it, or its courses jump sideways where it turns through 45 degrees. centre is x, z and how far out its face is. */}
+  vec3 centre = q.x > 34.0 ? vec3(46.5, 14.0, 9.0) : vec3(-5.1, 82.8, 2.5);      ${'' /* the odeon's back and, after hours, the library's stair tower */}
+  if (side && ${is('ashlar', 'infill')} && abs(length(q.xz - centre.xy) - centre.z) < 0.7) {
+    vec2 o_ = normalize(q.xz - centre.xy);
+    if (abs(dot(o_, normalize(wn.xz))) > 0.9) { along = atan(o_.y, o_.x) * centre.z; level = vec3(-o_.y, 0.0, o_.x); u = vec2(along, q.y); ux = vec2(dot(qx, level), qx.y); uy = vec2(dot(qy, level), qy.y); }
+  }
   float fine = 1.0 - smoothstep(0.002, 0.012, px);
   vlNear = 1.0 - smoothstep(0.010, 0.030, px);
   float mid = 1.0 - smoothstep(0.008, 0.05, px);
@@ -441,8 +448,7 @@ export const SURFACE = `
     float wild = abs(q.x) < 18.0 && q.z > -20.0 && q.z < 31.6 ? 0.0 : 1.0;
     bool duct = abs(q.x - 57.4) < 1.75; vec2 c = q.xz - vec2(46.5, 14.0); float rr = length(c); bool bowl = rr < 10.0 && q.y < 3.2;
     bool rim = !duct && (q.x < -60.8 || q.z < -32.6 || q.z > 150.6);
-    vec3 T = !side || abs(wn.x) <= abs(wn.z) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); vec3 up_ = side ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
-    if (bowl && side && rr > 8.4) { along = atan(c.y, c.x) * 9.0; T = vec3(-c.y, 0.0, c.x) / rr; u = vec2(along, q.y); ux = vec2(dot(qx, T), qx.y); uy = vec2(dot(qy, T), qy.y); }
+    vec3 T = level; vec3 up_ = side ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
     vec2 m = vec2(0.0); vec2 h = vec2(9.0); float who = 0.5; float d = 9.0; vec2 g = vec2(0.0); vec2 p = vec2(0.0);
     bool one = vVlOwn.z > 0.0 && abs(vVlOwn.z - 0.5) > 0.0006 && max(vVlOwn.z, vVlOwn.w) < 1.3 && vlTall(q.y) < 1.4;      ${'' /* a half of 0.5 is what a shape over two metres is given (bundle.js), whatever its size */}
     bool ring = false;
