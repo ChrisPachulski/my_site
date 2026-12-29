@@ -69,7 +69,7 @@ def bushes(m, at):
         stems, mid = wood(kind)
         lay(m, 'stone-bark', stems, Ms)
         lay(m, 'stone-leaf-box', mid, [M @ shift(0, (0.34, 0.34, 0.46)[kind], 0) @ size(*((0.30, 0.25, 0.30), (0.20, 0.22, 0.20), (0.24, 0.20, 0.24))[kind]) for M in Ms])
-        m.add(('stone-sprig-box', 'stone-sprig-olive', 'stone-sprig-box')[kind], tkit.scatter(crown(0), Ms if len(Ms) > 1 else Ms * 2))
+        m.add(('stone-sprig-box', 'stone-needle-rosemary', 'stone-sprig-box')[kind], tkit.scatter(crown(0), Ms if len(Ms) > 1 else Ms * 2))
         petal, q = (('stone-petal-white', 0.026), ('stone-petal-violet', 0.019), ('stone-petal-gold', 0.025))[kind]
         spots = [M @ H @ size(q) for M in Ms for H in heads(kind)]
         lay(m, petal, bloom, spots[::4], 'day')

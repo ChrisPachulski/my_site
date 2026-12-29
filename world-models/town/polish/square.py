@@ -1406,7 +1406,7 @@ def weeds():
     m = _old['weeds']()
     r = tkit.rng('litter')
     key = ('shell', 'stone-blade-grass')
-    grass = m.parts[key][0]
+    grass, *rest = m.parts[key]                                       # the tufts by the walls and the fountain; the open ground's own are laid as they come
     kept = [M for M in grass.mats if not (abs(M[0, 3]) < 5.6 and abs(M[2, 3] - 55.0) < 5.6)]
     for a, n in ((0.42, 6), (1.35, 4), (2.02, 7), (2.75, 3), (3.70, 6), (4.45, 5), (5.35, 7), (6.05, 3)):      # in the joints of the lowest step, more to the shade side
         for _ in range(n):
@@ -1415,7 +1415,7 @@ def weeds():
             d = 5.0 * math.cos(TAU / 16) / math.cos(f) + 0.015 + 0.03 * r.random()
             q = 0.07 + 0.13 * r.random() ** 1.6
             kept.append(place(d * math.sin(b), 0, 55 + d * math.cos(b), r.random() * 360) @ size(q * 1.2, q, q * 1.2))
-    m.parts[key] = [scatter(grass.proto, kept)]
+    m.parts[key] = [scatter(grass.proto, kept), *rest]
 
     key = ('shell', 'stone-tufa')                                         # the ground's smallest stones, two in three: they lie far off the paving
     m.parts[key] = [scatter(g.proto, g.mats[::3]) if len(g.mats) > 200 else g for g in m.parts[key]]
