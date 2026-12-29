@@ -22,7 +22,7 @@ const ROUGH = 1.15;                                                   // pixels 
 const ASIDE = { off: 105, by: 22 };                                    // from inside the room, what is this far off and this far to a side of the street is a hair's breadth between two houses
 const MOVED = 0.05;                                                   // an eye that has gone less than this sees what it saw
 
-const order = (p, q) => p.flat - q.flat || p.near - q.near;           // the ground last
+const order = (p, q) => p.flat - q.flat || p.bed - q.bed || p.near - q.near;      // the ground last, and last of it what the stones lie on: under them it is then never shaded
 
 const farthest = ({ min, max }, eye) => Math.hypot(Math.max(eye.x - min.x, max.x - eye.x), Math.max(eye.y - min.y, max.y - eye.y), Math.max(eye.z - min.z, max.z - eye.z));
 
@@ -32,6 +32,33 @@ function away(axis, least, most, { box: { min, max }, near }, eye) {
   const seen = (up) => Math.sqrt(Math.max(0, 1 - up * up)) * along + up * (up > 0 ? eye.y - min.y : eye.y - max.y);
   const least_ = -0.07 * near;                                          // by more than a face counted square may lean
   return seen(least) < least_ && seen(most) < least_;
+}
+
+// The lamps a wet floor in the view can show, for the loop over them in its every pixel (finish.js, vlGlints()): a floor gives back what lies beyond a spot in the
+// direction it is seen in, so a lamp behind the eye or well aside of the view is in no pixel of it. ASLANT: how far aside of a spot's own direction a lamp may
+// still be, in radians: its light broken wide by the water, on a stone that leans; NEARBY: and in metres.
+const ASLANT = 0.55;
+const NEARBY = 0.9;
+const at = { x: 0, z: 0, half: 0 };
+function facing({ matrixWorld: { elements: m }, projectionMatrix: { elements: p } }) {
+  const level = Math.hypot(m[8], m[10]);                               // it looks down its own -z
+  const least = level - Math.abs(m[9]) / p[5];                         // how far ahead, on the plan, the corner of the view goes that goes least
+  Object.assign(at, { x: -m[8] / level, z: -m[10] / level, half: least > 0.05 ? Math.atan(1 / p[0] / least) + ASLANT : Math.PI });
+}
+function mirrored({ vlGlintAt: { value: to }, vlGlintOf: { value: of }, vlLampAt: { value: lamps }, vlLampOf: { value: lit } }, eye) {
+  let n = 0;
+  for (let i = 0; i < lamps.length && lamps[i + 3] > 0; i += 4) {
+    const x = lamps[i] - eye.x;
+    const z = lamps[i + 2] - eye.z;
+    const far = Math.hypot(x, z);
+    if (far > NEARBY && Math.acos(Math.max(-1, Math.min(1, (x * at.x + z * at.z) / far))) > at.half + Math.asin(NEARBY / far)) continue;
+    for (let k = 0; k < 4; k += 1) {
+      to[n + k] = lamps[i + k];
+      of[n + k] = lit[i + k];
+    }
+    n += 4;
+  }
+  to.fill(0, n);
 }
 
 let place = 0;                                                        // goes up as an eye moves, whichever sight's: what a chunk was last judged by
@@ -145,7 +172,10 @@ export function makeSight({ THREE }, hides, mode) {
     const e = m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
     const row = (i, k) => e[3 + 4 * i] + (k < 4 ? (k % 2 ? 1 : -1) * e[(k >> 1) + 4 * i] : 0);
     for (let k = 0; k < 5; k += 1) for (let i = 0; i < 4; i += 1) sides[k * 4 + i] = row(i, k);
+    facing(camera);
     for (const m of meshes) {
+      const own = m.material.userData?.uniforms;
+      if (own?.vlGlintAt && 'VL_OF_FLOOR' in m.material.defines) mirrored(own, eye);
       if (m.userData.gone) {
         m.visible = false;
         continue;
