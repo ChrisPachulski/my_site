@@ -2,12 +2,14 @@
 // The limit and what to do when a branch is over it: src/world/README.md, "The limit in milliseconds".
 //
 //   git archive <commit> | tar -x -C time-base --exclude world-models --exclude docs      (mkdir time-base before, rm -rf it after; master, for a landing)
+//   git rev-parse <commit> <commit>:src <commit>:public/world > time-base/commit.txt
 //   node scripts/time-village.mjs --base time-base [--url $DEV] [--limit 1.0] [--mode day|night] [--stand name] [--rounds 30]
 //        [--try name=path/finish.js]...     one page more of this worktree, with that file in place of its namesake in src/world/village/ (not index.js)
 //        [--off name=part,part]...          and this worktree again with parts not drawn: a sort of finish (floor, stone, wall, cut, soft), PIXELS, or a mesh's name or a piece of it
 //        [--list]                           triangles by mesh, where the two differ
 //
-// It needs a dev server on this worktree and starts the base's own. Built models are taken as they lie in each one's public/world/village/.
+// It needs a dev server on this worktree and starts the base's own, on a port that is free. Built models are taken as they lie in each one's public/world/village/.
+// It stops when the base's files are not those of the commit in its commit.txt, or when a page is sent other files than lie in its folder.
 //
 // Before a landing it may have the machine to itself for its eight minutes, so that nothing else is in its numbers: on the deathstar DS_QUIET=1 before ds.sh takes every
 // browser place. It waits until the jobs that run there have ended. Never stop another lane's.
@@ -21,6 +23,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { freePort, ofFolder, treeOf } from './village/served.mjs';
 
 const STANDS = {
   'street-mouth': { at: [-1.6, 78], look: [2, 100], y: 2.6 },
@@ -28,12 +31,13 @@ const STANDS = {
   'look-back': { at: [-5.6, 63.6], look: [-0.6, 26], y: 9.4 },
   'shrine-steps': { at: [14.2, 78.4], look: [16.4, 90], y: 4.6 },
   'rotunda-side': { at: [-28, 4], look: [0, 6], y: 8 },
+  stage: { at: [41, 14], look: [52, 14], y: 1.4 },
+  'w-beds': { at: [-50.4, 59], look: [-53.6, 64], y: 0.5 },
 };
 const NOISE = 0.4;
 const SLOW = 1.25;
 const MOST = 5;                                                       // times --rounds
 const FRAMES = 5;                                                     // a turn, after two that are not counted
-const PORT = 5931;
 const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
 
 const args = process.argv.slice(2);
@@ -125,7 +129,7 @@ const list = () => {
   return out;
 };
 
-async function open(browser, { name, at, file }, mode) {
+async function open(browser, { name, at, file, folder }, mode) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   await page.addInitScript(hold);
   await page.addInitScript((m) => localStorage.setItem('display-mode', m), mode === 'day' ? 'office-hours' : 'after-hours');
@@ -137,6 +141,7 @@ async function open(browser, { name, at, file }, mode) {
   await page.locator('.walk-enter').click();
   await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 120000 });
   await page.evaluate(() => window.__village.settled());
+  if (!file) await ofFolder(page, folder);
   await page.waitForTimeout(1500);
   await page.evaluate(() => window.__hold(true));
   return page;
@@ -144,16 +149,24 @@ async function open(browser, { name, at, file }, mode) {
 const middle = (a) => [...a].sort((p, q) => p - q)[a.length >> 1];
 const quickest = (a) => [...a].sort((p, q) => p - q)[Math.floor(a.length / 20)];
 
+const said = existsSync(path.join(base, 'commit.txt')) ? readFileSync(path.join(base, 'commit.txt'), 'utf8').trim().split(/\s+/) : [];
+const trees = (dir) => ['src', 'public/world'].map((d) => treeOf(path.join(dir, d)));
+const [lies, own] = [trees(base), trees('.')];
+if (said.length !== 3) throw new Error('no commit in ' + path.join(base, 'commit.txt') + ': git rev-parse <commit> <commit>:src <commit>:public/world > ' + path.join(base, 'commit.txt'));
+if (lies.join() !== said.slice(1).join()) throw new Error(base + ' is not ' + said[0].slice(0, 8) + ': its src is ' + lies[0].slice(0, 8) + ' for ' + said[1].slice(0, 8) + ', its models ' + lies[1].slice(0, 8) + ' for ' + said[2].slice(0, 8));
+console.log('base ' + said[0].slice(0, 8) + '; here src ' + own[0].slice(0, 8) + ', models ' + own[1].slice(0, 8) + ' (git rev-parse --short=8 <commit>:src <commit>:public/world)');
 if (!existsSync(path.join(base, 'node_modules'))) symlinkSync(path.resolve('node_modules'), path.join(base, 'node_modules'));
-const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { cwd: base, stdio: 'ignore', detached: true });
-const there = 'http://localhost:' + PORT + '/';
+const port = await freePort();
+const server = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { cwd: base, stdio: 'ignore', detached: true });
+server.on('exit', (code) => { if (code !== null) { console.log('the base\'s dev server ended by itself (' + code + '), port ' + port); process.exit(3); } });
+const there = 'http://localhost:' + port + '/';
 for (let i = 0; i < 80 && !(await fetch(there).then((r) => r.ok, () => false)); i += 1) await new Promise((go) => setTimeout(go, 500));
 const browser = await chromium.launch({ headless: true, args: GPU, executablePath: process.env.CHROMIUM_PATH || undefined });
 let over = 0;
 let noisy = 0;
 try {
   for (const mode of flag('mode') ? [flag('mode')] : ['day', 'night']) {
-    const views = [{ name: 'base', at: there }, { name: 'again', at: there }, { name: 'here', at: url }, { name: 'here too', at: url }, ...pairs('try').map(([name, file]) => ({ name, at: url, file }))];
+    const views = [{ name: 'base', at: there, folder: base }, { name: 'again', at: there, folder: base }, { name: 'here', at: url, folder: '.' }, { name: 'here too', at: url, folder: '.' }, ...pairs('try').map(([name, file]) => ({ name, at: url, file }))];
     for (const v of views) v.page = await open(browser, v, mode);
     const runs = [...views, ...pairs('off').map(([name, parts]) => ({ name: 'less ' + name, page: views[2].page, off: parts.split(',') }))];
     for (const [stand, s] of stands) {
@@ -196,7 +209,8 @@ try {
   }
 } finally {
   await browser.close();
-  process.kill(-server.pid);
+  server.removeAllListeners('exit');
+  if (server.exitCode === null) process.kill(-server.pid);
 }
 console.log(noisy ? noisy + ' stands were noisy: run it again' : over ? over + ' stands over the limit' : 'every stand within ' + limit + ' ms');
 process.exit(noisy ? 2 : over ? 1 : 0);
