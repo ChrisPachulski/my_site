@@ -42,10 +42,12 @@ It works at the boards' level of detail, leaves out what nobody in the piazza ca
 What makes it differ is an order taken from where things lie in memory: going through a Python `set` of bmesh elements or by `id()` (use `dict.fromkeys`), adding to a bmesh after a bevel without `tkit.tidy()`,
 `bmesh.ops.solidify` called bare (use `tkit.thicken()`), and `hash()` of a string or `random` without a seed (use `tkit.h()` and `tkit.rng()`).
 
-**Faces nobody can see.** A house's back against its neighbour's, a column's end under its capital, a tile under the next: about an eighth of what is laid. Make things whole, and do not take such faces out by hand:
+**Faces nobody can see.** A house's back against its neighbour's, a column's end under its capital, a tile under the next: about a tenth of what is laid. Make things whole, and do not take such faces out by hand:
 `node scripts/bury-village-faces.mjs` finds them, by drawing the town from everywhere a visitor can stand and from where its light comes, and writes into each built file which they are. The site does not draw them
 (`src/world/village/buried.js`). Its head says how it looks and how it is read. It needs a graphics card and most of an hour, so it is run once, after the last build before a landing.
-A file built again has no list till then, and the build takes out each list that file had a part in: they are drawn whole, never with a hole. `build-village-models.mjs --check` says which files are, and fails for a list that is out of date.
+A file built again has no list till then, and the build takes out each list that file had a part in: they are drawn whole, never with a hole.
+What it costs the picture (2026-12-29, 329 stands at 1440 x 900): more than half are the same to the pixel, the others differ in about seven of 1.3 million by day. They are far off, where `bundle.js` draws a coarser level whose corners have moved and a hidden face used to show through the crack;
+to keep such faces there costs 0.1 to 0.4 ms a frame. `build-village-models.mjs --check` says which files are, and fails for a list that is out of date.
 
 | File | What it makes for the site |
 |---|---|
