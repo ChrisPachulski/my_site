@@ -69,8 +69,7 @@ const OVER = 2.5;                                                      // second
 const BACK = 1.2;                                                      // and all of it to come up, after a silence
 const AWAY = 0.35;                                                     // and to go
 const TICK = 200;                                                      // ms between looks at what is due, whatever the frames do
-const ALOFT = 'drake-flier';                                           // the young dragon that goes round over the town now and then (dragon.js flier()), by its name in the scene: visible while it flies
-export const BODY = [0, 21.65, 28];                                    // and the middle of it before its matrix lays it in the air: the great dragon's own, whose shape it has
+const ALOFT = 'drake-aloft';                                           // where the young dragon is that goes round over the town now and then (dragon.js), by its name in the scene: visible while it flies
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
@@ -299,7 +298,7 @@ export function makeSound(engine, { random = Math.random } = {}) {
     if (name === 'dragon') { const nose = live('dragon')?.material?.uniforms.dgNose?.value; return nose ? [xyz(nose[0])] : spots.dragon.map((s) => s.at); }
     return spots[name].map((s) => s.at);
   }
-  const aloft = () => { const o = live(ALOFT); if (!o?.visible) return null; const e = o.matrix.elements; return [0, 1, 2].map((i) => e[i] * BODY[0] + e[4 + i] * BODY[1] + e[8 + i] * BODY[2] + e[12 + i]); };
+  const aloft = () => { const o = live(ALOFT); return o?.visible ? o.matrixWorld.elements.slice(12, 15) : null; };
   const live = (name) => engine.inspect().scene?.getObjectByName(name) ?? null;
   // One of them, if any of its places is in reach. from: the places to choose from. -> whether it was
   function once(name, from_ = places(name)) {
