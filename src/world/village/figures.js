@@ -505,6 +505,7 @@ function lent({ THREE }, source, bones) {
         const { name } = theirs[partOf(o, i)];
         if (/^tail/.test(name) && like.less.includes('tail')) return false;
         if ((name === 'head' || /^tail/.test(name) || (name === 'pelvis' && finish === 'skin')) !== top || !own.has(name)) return false;      // the tail is the head's
+        if (role === 'body' && like.less.includes('arms') && (own_ || middle === '#cfc2b0') && /^(upperarm|forearm|hand)/.test(name)) return false;      // who has wings has them of its own
         if (role === 'limbs' && !(/^(upperarm|forearm|hand|shin|foot)/.test(name) && (JSON.stringify(ramp) === bare || (finish === 'hide' && /^foot/.test(name))))) return false;
         if (/^hand/.test(name) && !own_ && finish !== 'nail' && middle !== '#cfc2b0') return false;         // but a paw's claws
         if (role === 'limbs' && /^upperarm/.test(name) && (v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld), reach(name.at(-1))) < 0.72) return false;      // an arm thicker than the sleeve lent with it came through the cloth

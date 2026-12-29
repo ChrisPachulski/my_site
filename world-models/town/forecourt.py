@@ -936,8 +936,19 @@ def head_of(p, creature, size):
     eyes_out(p)
 
 
-def somebody(name, h, bulk, pose, lend, lift=0.0, own=None, calm=1.0, **k):
-    """own: (creature, size), a head that is not lent; calm: how much of their head they give a visitor who comes by, 1 for all."""
+def wings_of(p, hands):
+    """An owl's arms on a lent body, whose own are left off (less: 'arms')."""
+    import people
+    from districts import south_people as south
+    was, rich, sculpt.LEVEL, people.RICH = sculpt.LEVEL, people.RICH, 0.105, 0.30
+    try:
+        P_.arms(p, south.OWL_SKIN[0], south.OWL_SKIN[1], south.OWL_SKIN[2], hands, 0.9, south.OWL_SKIN[3], bare=False, paw='wing')
+    finally:
+        sculpt.LEVEL, people.RICH = was, rich
+
+
+def somebody(name, h, bulk, pose, lend, lift=0.0, own=None, calm=1.0, wings=None, **k):
+    """own: (creature, size), a head that is not lent; wings: how the hands of a bird's own arms are held; calm: how much of their head they give a visitor who comes by, 1 for all."""
     def make(M):
         p = Person(name, h=h, bulk=bulk, lift=lift, calm=calm)
         for bone, (parent, head) in p.rig.bones.items():              # to the millimetre: thirty skeletons are three kilobytes
@@ -950,6 +961,8 @@ def somebody(name, h, bulk, pose, lend, lift=0.0, own=None, calm=1.0, **k):
             p.rig.parts.clear()
         if own:
             head_of(p, *own)
+            if wings:
+                wings_of(p, wings)
         elif not p.rig.parts:                                        # one small face inside the breast: a figure's node cannot be written without any
             p.hang('chest', 'stone-cloth-brown', sculpt.Skin(np.array([(0, 0, 0), (0.004, 0, 0), (0, 0.004, 0)]) + p.at('chest'), np.array([(0, 1, 2)]), np.array([(0, 0, 1.0)] * 3), np.zeros(3), P_.CLOTH['leather'], 'hide'))
         return p
@@ -1054,7 +1067,7 @@ COMPANY = {
         'reader-n': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-n', 1.62, 1.0, reading, dict(body='client-n', head='watcher-n', dye={'teal': 'linen', 'brown': 'plum'}, size=0.86), 0.019, body='client-n')),
         'porter-n': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-n', 1.60, 1.25, shouldering, dict(body='badger-smith', head='player-n0', dye={'red': 'rust'}, less=('#6a6a70', '#8a5f38', 'tail')))),
         'stroller-n': (7.5, 55.0, (7.5, 56.0), somebody('stroller-n', 1.52, 1.10, strolling, dict(holds='knot-a-n', body='watcher-n', head='badger-smith', dye={'blue': 'woad', 'cream': 'madder'}, less=('tail',), size=0.80), light=True)),
-        'speaker-n': (-16.7, 77.2, (-19.5, 73.6), somebody('speaker-n', 1.62, 1.0, orating, dict(body='client-n', dye={'teal': 'woad', 'brown': 'dun'}), own=('owl', 1.28), body='client-n', orb=True)),
+        'speaker-n': (-16.7, 77.2, (-19.5, 73.6), somebody('speaker-n', 1.62, 1.0, orating, dict(less=('arms',), body='client-n', dye={'teal': 'woad', 'brown': 'dun'}), own=('owl', 1.28), wings={'L': 'flat', 'R': 'cup'}, body='client-n', orb=True)),
         'listen-a-n': (-20.2, 72.8, (-16.7, 77.2), somebody('listen-a-n', 1.40, 1.12, clasped, dict(holds='knot-c-n', body='watcher-n', dye={'blue': 'madder', 'cream': 'ochre'}), own=('frog', 1.42), up=10)),
         'listen-b-n': (-18.2, 73.0, (-16.7, 77.2), somebody('listen-b-n', 1.68, 1.0, leaning, dict(holds='talk-b-n', body='bellows-mouse', head='client-n', dye={'ochre': 'teal', 'red': 'plum'}, less=('#8a5f38',)))),
         'listen-c-n': (-16.4, 73.7, (-16.7, 77.2), somebody('listen-c-n', 0.96, 1.0, clasped, dict(holds='knot-c-n', body='bellows-mouse', head='bellows-mouse', dye={'ochre': 'woad', 'red': 'linen'}, less=('#8a5f38',)), up=16)),
