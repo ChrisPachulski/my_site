@@ -469,27 +469,30 @@ export const SURFACE = `
       bay_ = floor(run_.x / run_.y); at.x = run_.x - (bay_ + 0.5) * run_.y; turned = abs((at.y > 0.0 ? length(at) : abs(at.x)) - 2.48) < 0.27;
     }
     if (turned && at.y > 0.0) w = vec2(length(at) - 2.25, atan(at.x, at.y) * 2.48);
-    w.y += 0.010 * vlN2(vec2(w.x * 3.0, floor(w.y / 0.6))); vec2 b = vlCourse(w, 0.060, 0.29, 0.6);
-    float mortar = 1.0 - smoothstep(0.0085, 0.0135 + px, b.x + 0.007 * (vlN2(u * 30.0) - 0.5));
+    w.y += 0.010 * vlN2(vec2(w.x * 3.0, floor(w.y / 0.6))); vec2 b = vlCourse(w, 0.053, turned ? 0.40 : 0.29, 0.6);
+    float mortar = 1.0 - smoothstep(0.0062, 0.0105 + px, b.x + 0.006 * (vlN2(u * 30.0) - 0.5));
     #ifdef VL_DAY
-    const vec3 dull_ = vec3(1.20, 0.98, 0.80);
+    const vec3 dull_ = vec3(1.20, 0.98, 0.80); const vec3 stone_ = vec3(1.04, 2.08, 2.60);      ${'' /* what makes of the brick's paint the wall's (paint.js, stone-tufa over stone-brick) */}
     #else
-    const vec3 dull_ = vec3(1.20, 0.90, 1.12);
+    const vec3 dull_ = vec3(1.20, 0.90, 1.12); const vec3 stone_ = vec3(0.80, 1.29, 1.56);
     #endif
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * dull_, 0.58);
+    vec3 bare_ = diffuseColor.rgb * stone_; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * dull_, turned ? 0.66 : 0.58);
     k *= mix(0.74, 0.46 + 0.62 * b.y, mix(0.35, 1.0, mid)) * mix(vec3(1.14, 0.90, 0.78), vec3(0.94, 1.04, 1.02), fract(b.y * 9.0));
     k *= 0.62 + 0.62 * vlF2(u * 0.9);
     float face = vlMap(vlMapB, VL_ROCK, u / 0.8 + b.y * 5.0, ux / 0.8, uy / 0.8); vlRise += 0.006 * vlLast;
     k *= 1.0 + 1.0 * face;
     k = mix(k, (dull_.b > 0.9 ? vec3(1.04, 1.18, 1.18) : vec3(1.22, 1.46, 1.62)) * (0.74 + 0.4 * vlN2(u * 4.0)), mortar * mix(0.42, 0.88, wide));
-    hgt = 0.006 * smoothstep(0.004, 0.018, b.x);
+    hgt = 0.004 * smoothstep(0.002, 0.018, b.x);
     if (turned && !side) k *= vec3(0.50, 0.62, 0.72);
     if (turned && side) {
       float seed_ = bay_; float loss = vlF2(at * vec2(0.8, 0.7) + seed_ * 3.1) + 0.10 * (vlN2(at * 4.0 + seed_) - 0.5) + 0.10 * (b.y - 0.5);
       float rim_ = at.y > 0.0 ? min(length(at) - 2.25, 2.71 - length(at)) : min(abs(at.x) - 2.25, 2.71 - abs(at.x)); loss = max(loss, 0.80 - 1.6 * max(rim_ - 0.085 * vlH2(vec2(floor(w.y / 0.168), step(2.48, at.y > 0.0 ? length(at) : abs(at.x)) + seed_)), 0.0) / 0.1);      ${'' /* toothed into the stone on either side, three courses at a time */}
       float gone = smoothstep(0.700, 0.712, loss); float lip = smoothstep(0.670, 0.700, loss) * (1.0 - gone);
-      vec3 core = vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * (dull_ * vec3(1.08, 1.22, 1.25)) * (0.62 + 0.5 * vlN2(at * 6.0)) * (1.0 + 1.1 * face);
-      diffuseColor.rgb = mix(diffuseColor.rgb, core, gone); k = mix(k, vec3(0.92), gone) * (1.0 - 0.45 * gone * smoothstep(0.740, 0.708, loss)); k *= 1.0 - 0.15 * lip; hgt = mix(hgt + 0.012, 0.0, gone);
+      ${'' /* and there the wall's own courses go on, by the same sum as in 'ashlar' */}
+      vec2 m; vec2 h; vec2 s = u; s.y += 0.07 * (vlN2(vec2(along * 0.13, 2.0)) - 0.5) + 0.012 * vlN2(vec2(along * 1.9, 7.0)); float who = vlLaid(s, 0.60, 1.45, 0.62, m, h);
+      vec2 in_ = h - abs(s - m); float bed_ = smoothstep(0.004, 0.020 + px, min(in_.x, in_.y) - 0.014 * (vlN2(u * 9.0) - 0.45));
+      vec3 core = mix(bare_, vec3(dot(bare_, vec3(0.3, 0.6, 0.1))), 0.35) * (0.74 + 0.44 * who) * (1.0 + 0.9 * face) * mix(vec3(0.74, 0.70, 0.64), vec3(1.06), smoothstep(0.24, 0.66, vlF2(u * 0.36))) * mix(0.42, 1.0, bed_);
+      diffuseColor.rgb = mix(diffuseColor.rgb, core, gone); k = mix(k, vec3(1.0), gone) * (1.0 - 0.45 * gone * smoothstep(0.740, 0.708, loss)); k *= 1.0 - 0.15 * lip; hgt = mix(hgt + 0.012, 0.012 * bed_, gone);
       float drop = max(5.08 - q.y, 0.0); float wet = smoothstep(0.46, 0.70, 0.62 * vlN2(vec2(along * 2.7 + 9.0, q.y * 0.10)) + 0.38 * vlN2(vec2(along * 11.0, q.y * 0.35))) * (1.0 - smoothstep(0.30, 1.0, drop / (0.6 + 8.0 * vlSq(vlN2(vec2(along * 0.8 + 30.0, 9.0))))));
       k *= mix(vec3(1.0), vec3(0.42, 0.40, 0.38), 0.75 * wet);
       float moss = smoothstep(0.60, 0.74, 0.62 * vlF2(u * 0.85 + 17.0) + 0.17 * vlN2(u * 6.0) + 0.17 * smoothstep(0.25, 0.85, -wn.z) + 0.24 * exp(-max(up, 0.0) / 0.55) + 0.12 * mortar * wide) * smoothstep(0.22, 0.62, 0.55 * vlN2(u * 15.0) + 0.45 * vlN2(u * 43.0));
