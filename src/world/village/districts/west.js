@@ -27,11 +27,11 @@ const towers = [...WEST.map((z) => ({ at: [-62.2 + TOWER.d / 2, z], half: [TOWER
 
 // The flock by Office hours, the hatchlings after them: the same seven places in the fold.
 const FLOCK = [
-  [-49.7, 17.7, 250, 'ewe-graze', 'hatch-stretch'], [-53.3, 15.4, 75, 'ewe-stand', 'hatch-pounce'], [-51.7, 12.9, 200, 'ewe-graze', 'hatch-pounce'], [-45, 10.2, 330, 'ewe-graze', 'hatch-gold'],
-  [-47.4, 20, 20, 'ewe-stand', 'hatch-pounce'], [-48, 12.2, 205, 'ewe-stand', 'hatch-stretch'], [-44.4, 12.6, 150, 'ewe-graze', null],
+  [-49.7, 17.7, 250, 'ewe-graze', 'hatch-newt'], [-53.3, 15.4, 75, 'ewe-stand', 'hatch-ember'], [-51.7, 12.9, 200, 'ewe-graze', 'hatch-ram'], [-45, 10.2, 330, 'ewe-graze', 'hatch-hoopoe'],
+  [-47.4, 20, 20, 'ewe-stand', 'hatch-lop'], [-48, 12.2, 205, 'ewe-stand', 'hatch-moth'], [-44.4, 12.6, 150, 'ewe-graze', null],
 ];
 // Where the seventh stood one lies asleep, curled up, and one drinks from a bowl the keeper has put down.
-const MORE = [[-44.44, 12.48, 288, 'hatch-asleep'], [-43.15, 16.6, 48, 'hatch-drink']];
+const MORE = [[-44.44, 12.48, 288, 'hatch-feeler'], [-43.15, 16.6, 48, 'hatch-antler']];
 const PERCH = [-40.1, 10.7];                                          // two bales, one on the other
 const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
 const nobody = (figure) => ({ kind: 'nobody', figure });
@@ -149,12 +149,12 @@ export const west = {
     person('clerk', 10.95, -26.5, 285, 'point', 'clerk', 'fox-clerk'),
     person('laundress', -45.68, 59.05, 90, 'stand', 'laundress', 'mouse-laundress'),
     person('lookout', -49.95, 150.25, 63, 'stand', 'lookout', 'cat-watch'),
-    kept('pup-red', -42.95, 18.75, 120, { kind: 'roman', figure: 'pup-red' }, nobody('hatch-stretch')),
-    kept('pup-black', -42.3, 18.2, 215, { kind: 'roman', figure: 'pup-black' }, nobody('hatch-stretch')),
+    kept('pup-red', -42.95, 18.75, 120, { kind: 'roman', figure: 'pup-red' }, { kind: 'folk', figure: 'hatch-hatched' }),
+    kept('pup-black', -42.3, 18.2, 215, { kind: 'roman', figure: 'pup-black' }, nobody('hatch-ember')),
     person('treader', -10.083, -23.309, 100, 'hold', 'treader', 'badger-treader'),
-    ...FLOCK.map(([x, z, yaw, day, night], k) => kept('flock-' + (k + 1), x, z, yaw, { kind: 'roman', figure: day }, night ? { kind: 'folk', figure: night } : nobody('hatch-stretch'))),
+    ...FLOCK.map(([x, z, yaw, day, night], k) => kept('flock-' + (k + 1), x, z, yaw, { kind: 'roman', figure: day }, night ? { kind: 'folk', figure: night } : nobody('hatch-ember'))),
     ...MORE.map(([x, z, yaw, night]) => kept(night, x, z, yaw, nobody('ewe-stand'), { kind: 'folk', figure: night })),
-    kept('hatch-gate', ...PERCH, 80, nobody('ewe-stand'), { kind: 'folk', figure: 'hatch-stretch' }),
+    kept('hatch-gate', ...PERCH, 80, nobody('ewe-stand'), { kind: 'folk', figure: 'hatch-quartz' }),
   ],
   things: [
     { id: 'pups', at: [-42.75, 18.6], half: [0.6, 0.5], y: [0, 0.5] },      // after hours, the eggs

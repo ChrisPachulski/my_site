@@ -323,15 +323,38 @@ def small(flock, basket_at=(-42.95, 18.75), stool_at=(-40.95, 16.55, 25), perch=
     fronts.lantern(m, L @ shift(0.55, 2.60, 0), 'night', 143.0, kind=2)
     wall.hung(m, 'stone-cloth-brown', L @ shift(0, 1.62, 0.055) @ size(0.86, 0.86, 1))
     # after hours: the nests
-    twig = made('west-nest', lambda: join(*[tube([((0.42 + 0.13 * r.random()) * math.cos(a + t), 0.02 + 0.10 * r.random() + 0.03 * math.sin(3 * t + a), (0.42 + 0.13 * r.random()) * math.sin(a + t)) for t in (0.0, 0.3, 0.6, 0.9)], [0.017, 0.015, 0.012, 0.007], 3) for a in np.linspace(0, TAU, 23)[:-1]]))
-    bed = made('west-nest-bed', lambda: flora.rough(lathe([(0.0, 0.015), (0.30, 0.018), (0.42, 0.085), (0.50, 0.075), (0.58, 0.02), (0.60, -0.03)], 22), 0.05, 11, 5))
-    at = [place(x, -0.02, z, yaw + 60) for x, z, yaw in flock] + [place(basket_at[0], -0.02, basket_at[1], 30, 0.86)]
-    lay(m, 'stone-straw', bed, at, 'night')
-    lay(m, 'stone-bark', twig, at[:-1], 'night')                        # the basket needs none
+    def straws():
+        """A nest of straw, laid round and trodden down: every stalk a blade of two faces, the outer ones sticking out."""
+        q = np.random.default_rng(12)
+        V, F = [], []
+        for k in range(250):
+            a, u = q.uniform(0, TAU), q.uniform(0, 1)
+            far = 0.16 + 0.44 * u ** 0.7
+            up = 0.040 + 0.085 * math.exp(-((far - 0.47) / 0.10) ** 2) + q.uniform(-0.012, 0.022)
+            way = a + math.pi / 2 + q.normal(0, 0.45) + (0.5 if k % 3 else -0.5)
+            t, long = np.array([math.cos(way), q.normal(0.02, 0.14), math.sin(way)]), q.uniform(0.11, 0.24)
+            w = np.cross(t, [0, 1.0, 0]) * 0.0036 + np.array([0, 0.002, 0])
+            p = np.array([far * math.cos(a), up, far * math.sin(a)])
+            n = len(V)
+            V += [tuple(p - t * long - w), tuple(p - t * long + w), tuple(p + t * long + np.array([0, -0.018, 0]))]
+            F += [(n, n + 1, n + 2), (n, n + 2, n + 1)]
+        F = np.array(F)
+        return tkit.Geo(np.array(V), F.ravel(), np.full(len(F), 3))
+    twig = made('west-nest', lambda: join(*[tube([((0.50 + 0.10 * r.random()) * math.cos(a + t), 0.03 + 0.07 * r.random(), (0.50 + 0.10 * r.random()) * math.sin(a + t)) for t in (0.0, 0.25, 0.5)], [0.010, 0.009, 0.004], 3) for a in np.linspace(0, TAU, 14)[:-1]]))
+    bed = made('west-nest-bed', lambda: flora.rough(lathe([(0.0, 0.015), (0.30, 0.018), (0.44, 0.095), (0.51, 0.085), (0.58, 0.02), (0.60, -0.03)], 18), 0.05, 11, 5))
+    straw = made('west-nest-straw', straws)
+    at = [place(x, -0.02, z, yaw + 60) for x, z, yaw in flock]
+    lay(m, 'stone-hay', bed, at, 'night')
+    lay(m, 'stone-hay', straw, [*at, *[M @ rot('y', 137) for M in at], place(basket_at[0], -0.02, basket_at[1], 30) @ size(0.62, 1.0, 0.62)], 'night')
+    lay(m, 'stone-bark', twig, at, 'night')
+    # what they came out of: a piece or two of shell by each nest
+    from polish.west import litter
+    piece = made('west-shell-piece', lambda: litter.piece())
+    lay(m, 'stone-cloth-cream', piece, [M @ rot('y', 71 * k) @ shift(0.40 + 0.05 * (k % 3), 0.075, 0) @ rot('x', 160 * (k % 2) + 12) @ size(0.9 + 0.12 * (k % 3)) for k, M in enumerate([*at, *at[::2]])], 'night')
     egg = made('west-egg', lathe, [(0, 0), (0.045, 0.012), (0.074, 0.050), (0.083, 0.090), (0.076, 0.134), (0.054, 0.176), (0.026, 0.200), (0, 0.207)], 22)
     spot = made('west-egg-spot', lambda: lathe([(0, 0.004), (0.010, 0.003), (0.013, 0.0)], 8))
     N = place(basket_at[0], 0.030, basket_at[1], 0)
-    for mat, x, z, tilt, yaw in (('stone-glaze-green', 0.03, 0.10, 12, 20), ('stone-glaze-honey', 0.12, -0.07, -20, 80), ('stone-glaze-blue', -0.11, -0.05, 16, 200)):
+    for mat, x, z, tilt, yaw in (('stone-glaze-green', -0.08, -0.215, 12, 20), ('stone-glaze-honey', -0.225, 0.02, -20, 80), ('stone-glaze-blue', 0.03, 0.225, 16, 200)):
         E = N @ shift(x, 0, z) @ rot('y', yaw) @ rot('z', tilt)
         lay(m, mat, egg, [E], 'night')
         dots = []
