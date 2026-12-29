@@ -68,7 +68,10 @@ def paths(ways):
                     continue
                 q = p + side * (lane + 0.10 * r.gauss(0, 1)) + d * 0.12 * r.gauss(0, 1)
                 s = big * (0.84 + 0.30 * r.random())
-                flags[int(2 * r.random())].append(place(q[0], -0.040 + 0.010 * r.random(), q[2], yaw + 90 * int(4 * r.random()) + 24 * (r.random() - 0.5)) @ rot('x', 2.2 * r.gauss(0, 1)) @ size(s, 1.0, s * (0.8 + 0.3 * r.random())))
+                flags[int(2 * r.random())].append(place(q[0], -0.043 + 0.010 * r.random(), q[2], yaw + 90 * int(4 * r.random()) + 24 * (r.random() - 0.5)) @ rot('x', 2.2 * r.gauss(0, 1)) @ size(s, 1.0, s * (0.8 + 0.3 * r.random())))
+            if r.random() < 0.5:                                       # and grass in the gaps between them
+                q = p + side * (0.52 * (-1) ** k + 0.10 * r.gauss(0, 1)) + d * 0.42
+                blades.append(place(q[0], -0.047, q[2], 30 * int(12 * r.random())) @ size(0.30, 0.07 + 0.05 * r.random(), 0.30))
             for _ in range(k % 2):
                 q = p + side * 1.3 * r.gauss(0, 0.7) + d * 0.4 * r.gauss(0, 1)
                 grit.append(place(q[0], GROUND, q[2], 45 * int(8 * r.random())) @ size(0.024 + 0.045 * r.random() ** 2.0))
