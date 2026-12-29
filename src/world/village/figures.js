@@ -110,8 +110,8 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
     float wing = (small < 1.0 ? 0.3 : 1.0) * (1.0 - smoothstep(0.0002, 0.0026, ring)) * smoothstep(0.0125 * small, 0.0165 * small, ax) * smoothstep(0.0415, 0.0460, q.y) * smoothstep(0.0630, 0.0570, q.y) * smoothstep(0.078, 0.086, q.z);
     relief -= 0.45 * wing; paint *= mix(vec3(1.0), vec3(0.72, 0.60, 0.57), 0.55 * wing);
     vec2 hole = vec2(ax - 0.0074, q.z - 0.1035) / vec2(0.0036, 0.0062); paint *= mix(vec3(1.0), vec3(0.34, 0.22, 0.20), 0.62 * smoothstep(1.3, 0.3, dot(hole, hole)) * smoothstep(0.0490, 0.0465, q.y) * smoothstep(0.0385, 0.0410, q.y));      // seen from under: before the face its floor hides it
-    float down = clamp((0.0535 - q.y) / 0.0345, 0.0, 1.0); float groove = (1.0 - smoothstep(0.0002, 0.0036, abs(ax - 0.0205 - 0.0280 * down + 0.0155 * down * down))) * smoothstep(0.0, 0.10, down) * smoothstep(1.0, 0.70, down) * front;
-    relief -= (0.15 + 1.3 * old) * groove; paint *= mix(vec3(1.0), vec3(0.74, 0.64, 0.61), (0.10 + 0.70 * old) * groove);
+    float down = clamp((0.0535 - q.y) / 0.0345, 0.0, 1.0); float groove = (1.0 - smoothstep(0.0002, 0.0036 + 0.0030 * old, abs(ax - 0.0205 - 0.0280 * down + 0.0155 * down * down))) * smoothstep(0.0, 0.10, down) * smoothstep(1.0, 0.70, down) * front;
+    relief -= (0.15 + 0.65 * old) * groove; paint *= mix(vec3(1.0), vec3(0.78, 0.68, 0.64), (0.10 + 0.42 * old) * groove);      // broad and shallow: narrow and deep it was a scar
     if (old > 0.0) {                                                   // the skin has come loose: fine creases round the eyes and over the cheeks, two from the mouth's corners down
       float loose = vlNoise(vec3(q.x * 210.0 + q.y * 90.0, q.y * 420.0 - ax * 160.0, 6.0)) - 0.5; float where_ = smoothstep(0.100, 0.082, q.y) * smoothstep(0.018, 0.034, ax) * front;
       relief += old * 0.55 * where_ * loose * fgFade(0.0032, px); paint *= 1.0 + old * 0.16 * where_ * loose * fgFade(0.0032, px);
@@ -537,6 +537,9 @@ function built([broad, deep, belly, limb, neck = 1 + (limb - 1) * 0.6], own, s, 
   if (!part) return p;
   const { at } = own.get(name);
   const down = Math.min(1, Math.max(0, (at[1] - p.y) / (0.26 * s)));
+  // Its round ends, over the joints, are as much longer or shorter as it is thicker: a thin upper arm's stood out below the elbow of a bent one.
+  const end = own.get(name.replace('upperarm', 'forearm').replace('thigh', 'shin'))?.at[1] ?? at[1];
+  if (p.y > at[1]) p.y = at[1] + (p.y - at[1]) * limb; else if (end < at[1] && p.y < end) p.y = end + (p.y - end) * limb;
   const by = part === 'forearm' ? 1 + (limb - 1) * (1 - 0.8 * down) : part === 'shin' ? 1 + (limb - 1) * (1 - 0.7 * Math.min(1, (at[1] - p.y) / (0.40 * s))) : limb;
   return p.set(at[0] + (p.x - at[0]) * by, p.y, at[2] + (p.z - at[2]) * by);
 }
