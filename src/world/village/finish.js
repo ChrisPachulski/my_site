@@ -467,7 +467,8 @@ export const SURFACE = `
     } else if (rim && q.y < 0.0 && (abs(q.x + 62.12) < 0.07 || abs(q.z + 33.12) < 0.07 || abs(q.z - 151.12) < 0.07)) { one = true; who = 0.45; }      ${'' /* the wall's lowest course (civic.py footing()) is stones already */}
     else if (rim ? q.y > 5.05 && q.y < 5.28 || q.y > 5.925 && q.y < 6.08 : duct && (q.y > 5.79 && q.y < 6.16 || q.y > 9.18 && q.y < 9.62)) {      ${'' /* a string, an impost, a coping: one stone high */}
       who = vlLaid(vec2(along, 500.0), 1000.0, 1.35, 0.62, m, h); p = vec2(along - m.x, 0.0); h.y = 9.0; one = false;
-    } else if (one || bowl && rr < 9.0 && q.y < 1.72 && c.x > -0.6) { one = true; d = bowl ? 9.0 : vlArris(q.y); who = vVlOwn.z > 0.0 ? vVlSeed.x : 0.4; }
+    } else if (one || bowl && rr < 9.0 && q.y < 1.72 && c.x > -0.6 && !(wn.x < -0.9 && c.x < 0.3)) {      ${'' /* its rows are stones already; its end walls are laid */}
+      one = true; d = bowl ? 9.0 : vlArris(q.y); who = vVlOwn.z > 0.0 ? vVlSeed.x : 0.4; }
     else {
       vec2 w = u; w.y += wild * (0.07 * (vlN2(vec2(along * 0.13, 2.0)) - 0.5) + 0.012 * vlN2(vec2(along * 1.9, 7.0)));      ${'' /* no bed runs true for long */}
       float small_ = duct && side && q.y > 9.45 ? 1.0 : 0.0;             ${'' /* the channel's walls on top: rubble, as it came */}
@@ -2159,7 +2160,7 @@ float vlCov = 0.0;
       float h = vlH2(vec2(id + 1.0, l * 7.0 + sd * 70.0)); float g = fract(h * 17.3); float e = fract(h * 53.1);
       float edge_ = abs(2.0 * (id + 0.5) / n - 1.0);
       float tall = low_ ? (0.16 + 0.26 * h) * (1.0 - 0.4 * edge_) : (heads_ ? 0.46 + 0.52 * h : 0.30 + 0.68 * h * (0.5 + 0.5 * g)) * (1.0 - 0.34 * edge_ * edge_);
-      if (t > tall) continue;
+      if (t > tall || !heads_ && t < 0.11 * edge_ * edge_) continue;           ${'' /* round at its root, as it stands on the ground, not cut off along a line */}
       float r = t / tall; float at_ = 0.5 + 0.30 * (g - 0.5) + 0.44 * (e - 0.5) * r * r;                 ${'' /* each bends over toward its tip */}
       float w = (0.0046 + 0.0024 * g) * thick_ * (1.0 - 0.80 * r) + 0.0008;
       float ear_ = heads_ ? smoothstep(0.17, 0.14, tall - t) * smoothstep(0.0, 0.04, tall - t) : low_ || e < 0.74 ? 0.0 : smoothstep(0.17, 0.12, tall - t) * smoothstep(0.0, 0.07, tall - t);
