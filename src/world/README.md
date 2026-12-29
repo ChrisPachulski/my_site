@@ -1048,6 +1048,8 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress: shorter steps). They stop for a visitor who is before them and give way to each other. Nobody
   can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already. They step up on to what is higher; what rolls goes round it, so the children's hoop
   passes between the street's crossing stones (`ROUND` in `districts/south.js`, `CROSSING` in `plan.js`).
+- **The cart's beast** (`world-models/town/districts/south_beasts.py`), a donkey by day and a beetle after hours, stands in the shafts, which hang in its harness: `SHAFT` there is the line the cart has them on (`polish/market.py`), so move both.
+  The foot it has up is at `HELD`, and the carter's hands (`south_people.py`, `mending()`) are set by that. Ears and feelers are the bones `ear.L` and `ear.R`, which `people()` twitches; the kite of the child who runs behind is a bone at the fist, `kite`, swung in `walk()`.
 - **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`). It lights nothing else.
 - **From further off** each is drawn with fewer corners (`thinned()`, `CROWD` in `figures.js`), a third of them at twelve metres, and past eight is posed on every second frame, past twelve on every third. Past fifteen a still likeness
   stands for whoever neither walks nor carries a light (`far`, `sight.js`), all of them in the one draw call of the district's cast. One who walks is gone past fifty-five, at 24 pixels, and a pigeon on the ground past twenty (`gone`).

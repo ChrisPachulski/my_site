@@ -735,7 +735,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     turn('chest', chest, 0.010 * breath, 0, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
     turn('neck', null, 0, 0.32 * calm * look.yaw, 0);
     // Looking up from the work: the pose's own tilt of the head and the back is given back.
-    const h = p('head');
+    const h = now('head');
     turn('head', [h[0] * (1 - on), h[1] * (1 - on), h[2]], (look.pitch - (spine[0] + chest[0]) * RAD) * on + 0.015 * breath, calm * look.yaw * 0.62 - (spine[1] + chest[1]) * RAD * on + 0.05 * calm * sway, 0.03 * Math.sin(s * 0.31));
     for (const side of ['L', 'R']) {
       turn('upperarm.' + side, now('upperarm.' + side), (side === 'L' ? 0.008 : -0.008) * breath);
@@ -745,6 +745,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     orbs.forEach(({ o, at }, i) => { const a = s * (0.9 + 0.16 * i) + i * 2.1; o.position.set(at.x + 0.022 * Math.sin(a * 1.7), at.y + 0.045 * Math.cos(a), at.z + 0.045 * Math.sin(a)); });
     turn('tail', null, 0, 0.2 * Math.sin(s * 1.1), 0);
     turn('tail2', null, 0, 0.28 * Math.sin(s * 1.1 - 0.7), 0);
+    for (const [name, way, late] of [['ear.L', 1, 0], ['ear.R', -1, 1.3]]) turn(name, p(name), 0, way * 0.10 * Math.sin(s * 1.9 + late), way * 0.38 * smooth(clamp(Math.sin(s * 1.3 + late) * Math.sin(s * 0.37) * 4 - 2.6, 0, 1)));      // a fly on one of them; a feeler
   }
 
   // The companion, as companion.js has it: { x, z, yaw, speed, gait, mode, look }, its friends each with a rest of their own.
@@ -899,6 +900,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       }
     }
     turn('hoop', null, gone / 0.385);
+    turn('kite', null, 0.07 * Math.sin(t * 2.7), 0.20 * Math.sin(t * 1.3), 0.05 * Math.sin(t * 1.9));
     shaded(0.62);
     if (eye) {
       mesh.visible = near < CROWD.gone;

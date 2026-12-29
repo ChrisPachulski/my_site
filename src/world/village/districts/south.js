@@ -30,7 +30,7 @@ export const south = {
     { id: 'portcullis', at: [0, 152.3], half: [2.6, 0.12] },
     // The awnings' poles stand in the road, by Office hours, two of them 0.66 m apart where two awnings meet: no thicker than drawn, so that one walks between.
     ...[[2.03, 104.98], [2.03, 108.07], [2.03, 108.73], [2.03, 111.82], [2.03, 112.48], [2.03, 115.57], [-2.03, 115.93], [-2.03, 118.67], [-2.03, 128.83], [-2.03, 131.92]].map((at) => ({ id: 'awning-pole', at, r: 0.02, only: 'day' })),
-    { id: 'cart', at: [-1.2, 117.25], half: [0.85, 1.75] },
+    { id: 'cart', at: [-1.2, 117.25], half: [0.85, 1.75] }, { id: 'draught', at: [-1.2, 115.1], half: [0.42, 0.72], bulk: 1.1 },
     { id: 'amphora', at: [-5, 97], r: 0.5 }, { id: 'amphora', at: [5, 99.6], r: 0.6 }, { id: 'amphora', at: [4.9, 117.2], r: 0.3 }, { id: 'amphora', at: [-5, 137], r: 0.38 },
     // The garden: its walls, the leaves of its gate, the beds, the pool.
     { id: 'garden-wall', at: inGarden(0, -9.25), half: [10.05, 0.33], bulk: 2.7 },
@@ -82,10 +82,11 @@ export const south = {
     { id: 'postmaster', at: [-5.35, 141], faces: [0, 138.6], pose: 'stand', shade: 0.5, verb: 'ask', keeper: null, ...who('post') },
     { id: 'toll-taker', at: [4.1, 144.75], faces: [0, 144.75], pose: 'sit', verb: 'ask', keeper: null, ...who('toll') },
     { id: 'gate-guard', at: [-3.35, 146.6], faces: [0, 142], pose: 'stand', shade: 0.3, verb: 'ask', keeper: null, ...who('guard') },
-    // Nobody to ask (south_people.py, COMPANY): at the tray, by the wall, the carter, and three that go up and down, whose at is the cart (figures.js, walk()).
+    // Nobody to ask (south_people.py, COMPANY): at the tray, by the wall, the carter, his beast, and three that go up and down, whose at is the cart (figures.js, walk()).
     { id: 'buyer', at: [-3.72, 105.42], faces: [-3.62, 104.1], pose: 'point', shade: 0.3, verb: null, keeper: null, ...who('buyer') },
     { id: 'sheller', at: [-3.74, 107.02], faces: [0, 106.2], pose: 'sit', shade: 0, verb: null, keeper: null, ...who('sheller') },
-    { id: 'carter', at: [-1.35, 114.1], faces: [-0.6, 110], pose: 'stand', shade: 0.5, verb: null, keeper: null, ...who('carter') },
+    { id: 'carter', at: [-0.76, 115.14], faces: [-0.76, 118], pose: 'sit', shade: 0.4, verb: null, keeper: null, ...who('carter') },
+    { id: 'draught', at: [-1.2, 115.74], faces: [-1.2, 110], pose: 'stand', shade: 0.6, verb: null, keeper: null, day: { kind: 'roman', figure: 'donkey' }, night: { kind: 'folk', figure: 'beetle' } },
     { id: 'carrier', at: [-1.2, 117.25], faces: [-1.2, 118], pose: 'walk', robe: true, verb: null, keeper: null, pace: 0.85, from: 4, free: ['L'], path: [[2.95, 105.6], [2.95, 138.4], [2.6, 138.4], [2.6, 105.6]], ...who('carrier') },
     { id: 'hooper', at: [-1.2, 116.4], faces: [-1.2, 118], pose: 'walk', verb: null, keeper: null, pace: 2.1, from: 6, free: ['L'], path: ROUND, ...who('hooper') },
     { id: 'chaser', at: [-1.2, 118.2], faces: [-1.2, 119], pose: 'walk', verb: null, keeper: null, pace: 2.1, from: 3.2, behind: 2.8, path: ROUND, ...who('chaser') },
