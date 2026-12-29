@@ -489,14 +489,16 @@ def ramp_of(cloth):
 PLUMB = {'client-n': 'brown'}                                        # whose cloak was draped on one who bends over a table: on another it is turned to hang as it did (figures.js, lent())
 
 
-def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, skin=None):
+def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, skin=None, hair=None):
     """size: the head's, against the body it is on. limbs: whose arms, hands and feet, where the body lent has none of its own. holds: who has the same thing in the same
-    hand, and lends that too: it is in the file once. skin: one of heads.SKINS, instead of the skin that head has."""
+    hand, and lends that too: it is in the file once. skin, hair: of heads.SKINS and heads.HAIRS, instead of what that head has."""
     p.like = {**{k: v for k, v in (('body', body), ('head', head), ('limbs', limbs)) if v}, 'size': size, 'dye': [[P_.CLOTH[a][1][0], ramp_of(b)] for a, b in (dye or {}).items()], 'less': [P_.CLOTH[c][1][0] if c in P_.CLOTH else c for c in less], **({'holds': holds} if holds else {}), **({'plumb': P_.CLOTH[PLUMB[body]][1][0]} if body in PLUMB else {})}
     if skin:
         p.like['skin'] = [list(c) for c in heads.SKINS[skin]]
         if skin in 'be':                                             # with brown eyes, whatever that head's are
             p.like['iris'] = [list(c) for c in heads.IRIS['brown']]
+    if hair:
+        p.like['hair'] = [list(c) for c in heads.HAIRS[hair]]
     return p
 
 
@@ -995,34 +997,34 @@ SITS = SEAT - 0.845
 COMPANY = {
     'day': {
         'water-d': (4.34, 55.85, (2.0, 53.6), water_woman),
-        'dabble-d': (3.80, 54.15, (0.0, 54.15), somebody('dabble-d', 1.24, 1.0, dabbling, dict(body='caster-boy', head='caster-boy', skin='b', dye={'red': 'dun', 'ochre': 'linen', 'cream': 'flax'}), 0.34)),
-        'talk-a-d': (3.4, 46.6, (4.5, 45.4), somebody('talk-a-d', 1.72, 1.0, saying, dict(body='client-d', head='player-d1', skin='a', dye={'blue': 'rust', 'cream': 'linen'}), body='client-d', up=0.05, turn_=4)),
-        'talk-b-d': (4.5, 45.4, (3.4, 46.6), somebody('talk-b-d', 1.80, 1.10, leaning, dict(body='caster', head='client-d', skin='b', dye={'cream': 'flax', 'brown': 'dun'}, less=('#6a6a70', '#8a5f38')))),
-        'chat-a-d': (-9.6, 40.6, (-8.2, 41.3), somebody('chat-a-d', 1.74, 1.0, saying, dict(body='watcher-d', head='caster', skin='c', dye={'toga': 'wool', 'cream': 'linen'}), body='watcher-d', turn_=-4, has='purse')),
+        'dabble-d': (3.80, 54.15, (0.0, 54.15), somebody('dabble-d', 1.24, 1.0, dabbling, dict(body='caster-boy', head='caster-boy', skin='b', hair='black', dye={'red': 'dun', 'ochre': 'linen', 'cream': 'flax'}), 0.34)),
+        'talk-a-d': (3.4, 46.6, (4.5, 45.4), somebody('talk-a-d', 1.72, 1.0, saying, dict(body='client-d', head='player-d1', skin='a', hair='white', dye={'blue': 'rust', 'cream': 'linen'}), body='client-d', up=0.05, turn_=4)),
+        'talk-b-d': (4.5, 45.4, (3.4, 46.6), somebody('talk-b-d', 1.80, 1.10, leaning, dict(body='caster', head='client-d', skin='b', hair='brown', dye={'cream': 'flax', 'brown': 'dun'}, less=('#6a6a70', '#8a5f38')))),
+        'chat-a-d': (-9.6, 40.6, (-8.2, 41.3), somebody('chat-a-d', 1.74, 1.0, saying, dict(body='watcher-d', head='caster', skin='c', hair='brown', dye={'toga': 'wool', 'cream': 'linen'}), body='watcher-d', turn_=-4, has='purse')),
         'chat-b-d': (-8.2, 41.3, (-9.6, 40.6), somebody('chat-b-d', 1.60, 0.92, buying, dict(body='water-d', head='water-d', skin='a', limbs='caster-boy', dye={'cream': 'madder', 'red': 'flax', 'sage': 'madder'}, less=('#b8683c',)))),
-        'seller-a-d': (-15.18, 44.27, (-14.15, 47.09), somebody('seller-a-d', 1.74, 1.12, calling, dict(body='caster', head='watcher-d', skin='c', dye={'cream': 'ochre', 'leather': 'flax'}, less=('#6a6a70', '#8a5f38')))),
+        'seller-a-d': (-15.18, 44.27, (-14.15, 47.09), somebody('seller-a-d', 1.74, 1.12, calling, dict(body='caster', head='watcher-d', skin='c', hair='grey', dye={'cream': 'ochre', 'leather': 'flax'}, less=('#6a6a70', '#8a5f38')))),
         'seller-b-d': (-16.41, 64.9, (-15.38, 62.08), somebody('seller-b-d', 1.66, 1.0, folded, dict(body='caster-boy', head='player-d1', skin='e', dye={'red': 'olive', 'cream': 'flax'}, size=0.92))),
         'seller-c-d': (13.08, 66.95, (12.05, 64.13), somebody('seller-c-d', 1.58, 0.90, showing, dict(body='water-d', head='water-d', skin='d', limbs='caster-boy', dye={'cream': 'dun', 'sage': 'dun', 'red': 'olive'}, less=('#b8683c',)))),
         'buyer-a-d': (-15.88, 46.64, (-14.9, 44.9), somebody('buyer-a-d', 1.56, 0.96, buying, dict(holds='chat-b-d', body='water-d', head='water-d', skin='b', limbs='caster-boy', dye={'cream': 'olive', 'red': 'ochre', 'sage': 'olive'}, less=('#b8683c',)), calm=0.3)),
-        'buyer-b-d': (-12.75, 65.45, (-14.5, 65.55), somebody('buyer-b-d', 1.68, 1.06, buying, dict(holds='chat-b-d', body='caster-boy', head='changer', skin='d', dye={'red': 'wool', 'cream': 'linen'}, size=0.92), calm=0.3)),
+        'buyer-b-d': (-12.75, 65.45, (-14.5, 65.55), somebody('buyer-b-d', 1.68, 1.06, buying, dict(holds='chat-b-d', body='caster-boy', head='changer', skin='d', hair='grey', dye={'red': 'wool', 'cream': 'linen'}, size=0.92), calm=0.3)),
         'buyer-c-d': (15.08, 64.36, (14.6, 66.1), somebody('buyer-c-d', 1.76, 1.0, saying, dict(holds='chat-a-d', body='watcher-d', head='client-d', skin='a', dye={'toga': 'olive', 'cream': 'flax'}), body='watcher-d', turn_=5, has='purse', calm=0.3)),
         'knot-a-d': (-3.62, 44.55, (-4.65, 44.4), somebody('knot-a-d', 1.70, 1.0, saying, dict(holds='talk-a-d', body='watcher-d', head='changer', skin='c', dye={'toga': 'linen', 'cream': 'dun'}), body='watcher-d', turn_=6)),
         'knot-b-d': (-4.45, 43.38, (-4.65, 44.4), somebody('knot-b-d', 1.76, 1.06, idling, dict(body='caster-boy', head='player-d0', skin='e', dye={'red': 'rust', 'ochre': 'flax', 'cream': 'wool'}, size=0.92))),
         'knot-c-d': (-5.65, 44.25, (-4.65, 44.4), somebody('knot-c-d', 1.61, 0.94, clasped, dict(body='water-d', head='water-d', skin='a', limbs='caster-boy', dye={'cream': 'flax', 'red': 'madder', 'sage': 'dun'}, less=('#b8683c',)))),
-        'knot-d-d': (-4.8, 45.42, (-4.6, 44.4), somebody('knot-d-d', 1.10, 1.0, idling, dict(holds='knot-b-d', body='caster-boy', head='caster-boy', skin='d', dye={'red': 'wool', 'ochre': 'dun', 'cream': 'linen'}), look_up=14)),
-        'mouth-a-d': (-4.4, 72.6, (-5.6, 71.7), somebody('mouth-a-d', 1.75, 1.0, saying, dict(holds='chat-a-d', body='client-d', head='watcher-d', skin='b', dye={'blue': 'madder', 'cream': 'flax'}), body='client-d', turn_=-5, has='purse')),
-        'mouth-b-d': (-5.6, 71.7, (-4.4, 72.6), somebody('mouth-b-d', 1.68, 1.12, leaning, dict(holds='talk-b-d', body='caster', head='player-d1', skin='d', dye={'cream': 'dun', 'brown': 'linen'}, less=('#6a6a70', '#8a5f38')))),
+        'knot-d-d': (-4.8, 45.42, (-4.6, 44.4), somebody('knot-d-d', 1.10, 1.0, idling, dict(holds='knot-b-d', body='caster-boy', head='caster-boy', skin='d', hair='sandy', dye={'red': 'wool', 'ochre': 'dun', 'cream': 'linen'}), look_up=14)),
+        'mouth-a-d': (-4.4, 72.6, (-5.6, 71.7), somebody('mouth-a-d', 1.75, 1.0, saying, dict(holds='chat-a-d', body='client-d', head='watcher-d', skin='b', hair='black', dye={'blue': 'madder', 'cream': 'flax'}), body='client-d', turn_=-5, has='purse')),
+        'mouth-b-d': (-5.6, 71.7, (-4.4, 72.6), somebody('mouth-b-d', 1.68, 1.12, leaning, dict(holds='talk-b-d', body='caster', head='player-d1', skin='d', hair='brown', dye={'cream': 'dun', 'brown': 'linen'}, less=('#6a6a70', '#8a5f38')))),
         'customer-d': (22.7, 70.6, (22.8, 69.3), somebody('customer-d', 1.58, 0.93, buying, dict(holds='chat-b-d', body='water-d', head='water-d', skin='e', limbs='caster-boy', dye={'cream': 'linen', 'red': 'olive', 'sage': 'linen'}, less=('#b8683c',)), calm=0.3)),
         'shopper-d': (-23.1, 65.6, (-26.0, 65.9), somebody('shopper-d', 1.73, 1.04, idling, dict(holds='knot-b-d', body='caster-boy', head='client-d', skin='c', dye={'red': 'linen', 'ochre': 'rust', 'cream': 'dun'}, size=0.92), calm=0.4)),
-        'comer-d': (3.3, 84.4, (3.3, 85.4), somebody('comer-d', 1.70, 1.08, tray_on_head, dict(body='caster', head='changer', skin='b', dye={'cream': 'linen', 'brown': 'rust'}, less=('#6a6a70', '#8a5f38')))),
-        'teller-d': (-7.5, 54.42, (0.0, 54.42), somebody('teller-d', 1.72, 1.0, telling, dict(body='player-d0', head='client-d', skin='c', dye={'red': 'woad'}), SITS, feet=FEET['player-d0'])),
-        'hearer-d': (-7.5, 55.03, (0.0, 55.03), somebody('hearer-d', 1.68, 1.0, hearing, dict(body='changer', head='player-d0', skin='a', dye={'green': 'linen'}), SEAT - 0.845 * 1.68 / 1.72, feet=FEET['changer'])),
+        'comer-d': (3.3, 84.4, (3.3, 85.4), somebody('comer-d', 1.70, 1.08, tray_on_head, dict(body='caster', head='changer', skin='b', hair='grey', dye={'cream': 'linen', 'brown': 'rust'}, less=('#6a6a70', '#8a5f38')))),
+        'teller-d': (-7.5, 54.42, (0.0, 54.42), somebody('teller-d', 1.72, 1.0, telling, dict(body='player-d0', head='client-d', skin='c', hair='grey', dye={'red': 'woad'}), SITS, feet=FEET['player-d0'])),
+        'hearer-d': (-7.5, 55.03, (0.0, 55.03), somebody('hearer-d', 1.68, 1.0, hearing, dict(body='changer', head='player-d0', skin='a', hair='brown', dye={'green': 'linen'}), SEAT - 0.845 * 1.68 / 1.72, feet=FEET['changer'])),
         'reader-d': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-d', 1.76, 1.0, reading, dict(body='client-d', head='changer', skin='e', dye={'blue': 'flax', 'cream': 'rust'}), 0.019, body='client-d')),
         'porter-d': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-d', 1.68, 1.12, shouldering, dict(body='caster', head='player-d0', skin='b', dye={'cream': 'wool'}, less=('#6a6a70', '#8a5f38')))),
         'stroller-d': (7.5, 55.0, (7.5, 56.0), somebody('stroller-d', 1.64, 0.92, strolling, dict(holds='chat-b-d', body='water-d', head='water-d', skin='b', limbs='caster-boy', dye={'cream': 'woad', 'red': 'ochre', 'sage': 'woad'}, less=('#b8683c',)))),
         'speaker-d': (-16.7, 77.2, (-19.5, 73.6), somebody('speaker-d', 1.76, 1.0, orating, dict(body='watcher-d', head='player-d1', skin='a'), body='watcher-d', orb=False)),
-        'listen-a-d': (-20.2, 72.8, (-16.7, 77.2), somebody('listen-a-d', 1.70, 1.0, saying, dict(body='client-d', head='caster', skin='d', dye={'blue': 'woad', 'cream': 'flax'}), body='client-d', turn_=-6, has='tablets')),
-        'listen-b-d': (-18.2, 73.0, (-16.7, 77.2), somebody('listen-b-d', 1.72, 1.10, leaning, dict(holds='talk-b-d', body='caster', head='watcher-d', skin='c', dye={'cream': 'rust', 'brown': 'flax'}, less=('#6a6a70', '#8a5f38')))),
+        'listen-a-d': (-20.2, 72.8, (-16.7, 77.2), somebody('listen-a-d', 1.70, 1.0, saying, dict(body='client-d', head='caster', skin='d', hair='auburn', dye={'blue': 'woad', 'cream': 'flax'}), body='client-d', turn_=-6, has='tablets')),
+        'listen-b-d': (-18.2, 73.0, (-16.7, 77.2), somebody('listen-b-d', 1.72, 1.10, leaning, dict(holds='talk-b-d', body='caster', head='watcher-d', skin='c', hair='sandy', dye={'cream': 'rust', 'brown': 'flax'}, less=('#6a6a70', '#8a5f38')))),
         'listen-c-d': (-16.4, 73.7, (-16.7, 77.2), somebody('listen-c-d', 1.14, 1.0, clasped, dict(holds='knot-c-d', body='caster-boy', head='caster-boy', skin='e', dye={'red': 'linen', 'ochre': 'rust', 'cream': 'flax'}), up=16)),
     },
     'night': {
