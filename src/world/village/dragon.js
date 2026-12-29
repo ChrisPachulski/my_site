@@ -272,8 +272,7 @@ void main() {
 }`;
 
 // source: the model's group 'sky' (its matrices up to date). -> { group, update(t, dt, eye), dispose() }, or null when what is there is no such dragon.
-// In steps (pace.js sliced()).
-export function* makeDragon({ THREE, rig }, source) {
+export function makeDragon({ THREE, rig }, source) {
   const { Vector3: V3, Matrix4: M4 } = THREE;
   const parts = [];
   source.traverse((o) => { if (o.isMesh) parts.push(o); });
@@ -349,18 +348,12 @@ export function* makeDragon({ THREE, rig }, source) {
     const { position, normal, color } = o.geometry.attributes;    const V = Array.from({ length: position.count }, (_, i) => new V3().fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld));
     const N = V.map((_, i) => new V3().fromBufferAttribute(normal, i).normalize());
     const blade = (v) => kind === 3 && spine(v).u >= last - 0.9 && v.distanceTo(mid.fromArray(point)) < 4;
-    yield;
-    const sets = [];
-    for (const [i, v] of V.entries()) {
-      sets.push(boneOf(v, named(o)));
-      if (i % 400 === 399) yield;
-    }
+    const sets = V.map((v) => boneOf(v, named(o)));
     const seen = new Map();
     const spots = [spine, ...limbs].map(() => new Map());
     const spot = (l, i) => { if (!spots[l].has(i)) spots[l].set(i, (l ? limbs[l - 1] : spine)(V[i])); return spots[l].get(i); };
     const I = o.geometry.index;
     for (let k = 0; k < I.count; k += 3) {
-      if (k % 900 === 0) yield;
       const three = [I.getX(k), I.getX(k + 1), I.getX(k + 2)];
       let l = 0;
       if (kind === 0) {
@@ -386,7 +379,6 @@ export function* makeDragon({ THREE, rig }, source) {
       }
     }
   }
-  yield;
   // ---- the wings' skin ----
   const skin = { position: [], normal: [], bone: [], share: [], lung: [], place: [], index: [] };
   {

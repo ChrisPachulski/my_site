@@ -48,7 +48,7 @@ import { makeFlyers } from './flyers.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
 import { makeInteriors } from './interiors/index.js';
-import { pacing, sliced } from '../pace.js';
+import { pacing } from '../pace.js';
 import { INTERIORS, within as inRoom } from './interiors/plan.js';
 
 const SLICE_MS = 7;                                                   // how long a district's building holds the thread at a time, where frames are quick
@@ -401,7 +401,7 @@ async function build(ctx, world) {
   early(flyers.group);
   for (const name of files(mode)) {
     for (const top of scenes[name].children) {
-      if (top.name === 'sky' && !day && (dragon = await sliced(makeDragon(ctx, top), pace))) continue;
+      if (top.name === 'sky' && !day && (dragon = makeDragon(ctx, top))) continue;
       if (/^door-/.test(top.name)) doors[top.name] = top;
       if (/^(part|lay|fig|door)-/.test(top.name)) continue;
       if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
@@ -498,7 +498,6 @@ async function build(ctx, world) {
   indoors.hang(heaps.pile('solid', 'east'), paintOf);
   await stand(home, heaps, pace);
   await cast;
-  await ctx.hush?.();                                                 // the shadows are one long draw for the card
   await shade(ctx, home, stages, pace);
   group.add(home.stood, ...home.people);
   if (dragon) group.add(dragon.group);

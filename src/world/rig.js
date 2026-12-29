@@ -887,13 +887,13 @@ export function bearing(deg) {
 // itself, shared and not to be changed, or null.
 const models = {};
 const rawModel = (name) => 'world/models/' + name + '.glb';
-async function modelBytes(path, later) {
-  const bytes = await gunzipped(path, later);
+async function modelBytes(path) {
+  const bytes = await gunzipped(path);
   const glb = bytes.byteLength > 4 && new DataView(bytes).getUint32(0, true) === 0x46546c67;
   return glb ? bytes : (await import('./terse.js')).gently(bytes);
 }
-async function gunzipped(path, later = false) {
-  const res = await fetch(import.meta.env.BASE_URL + path, later ? { priority: 'low' } : undefined);      // the town's: the page's own pictures go first
+async function gunzipped(path) {
+  const res = await fetch(import.meta.env.BASE_URL + path);
   if (!res.ok) throw new Error('world: ' + path + ' ' + res.status);
   const bytes = await res.arrayBuffer();
   const head = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
@@ -914,7 +914,7 @@ function load(path, raw, many = false) {
       const parse = async (from) => {
         const loader = new GLTFLoader();
         if (many) loader.register(oneByOne);
-        return loader.parseAsync(await modelBytes(from, many), '');
+        return loader.parseAsync(await modelBytes(from), '');
       };
       if (path === raw) return parse(raw);
       try {
