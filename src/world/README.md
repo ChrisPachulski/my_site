@@ -707,10 +707,18 @@ Lint with `npx eslint src scripts`. The baseline is 17 problems, all from before
 
 ## The door and the oculus
 
-**The town ahead of the walk.** Five seconds after the room is up, once the page has been still for a moment, `World.jsx` has walk mode's chunk make its
-plan and build the town at the page's idle times (`walk.prepare()`, `engine.annex(make, { ahead })`), so the door is open when the visitor comes to walk. Only the register
+**The town ahead of the walk.** As soon as the room is up `World.jsx` has walk mode's chunk make its
+plan, fetch the town and lay its pieces at the page's idle times (`walk.prepare()`, `engine.annex(make, { ahead })`), so the door is open when the visitor comes to walk.
+What holds the card (each big material takes it up to 0.6 s on a first visit, and nothing on the page moves meanwhile) is done one at a time, each only when nobody has
+touched the page for `HANDS_OFF_MS`, and none in the first moment of the page (`still()` in `engine.js`). The shadows come after them: a question to a card that is busy
+holds the page's thread. A hand on its way to the walk button ends the waiting (`walk.prepare(true)`). Only the register
 on screen is built, again after a switch; the page does not draw it. Not for a visitor who saves data, on a slow connection or with little memory.
-Who walks sooner hurries it (`engine.hurry()`), and the HUD says at the door that the town is on its way.
+Who walks sooner hurries it (`engine.hurry()`), may walk into the doorway meanwhile (`ROPE` in `walk.js`: as far as the still at its end holds), and the HUD says
+there that the town is on its way.
+
+**The people at the hand-over.** The door does not wait for everybody's own body: those on the square stand there made of a coarse copy (`coarse()` in
+`figures.js`, a corner every 35 mm), alive and to be asked, and get their own within a second or two of the town standing, all in one step (`fill()` in `village/index.js`). From the
+doorway nobody is nearer than eighteen metres.
 
 **The door.** Once the room is up the engine fetches `doorway.js` (a chunk of its own) and one picture,
 `public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. That is all the page
