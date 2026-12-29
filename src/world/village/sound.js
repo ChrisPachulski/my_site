@@ -267,7 +267,7 @@ export function makeSound(engine, { random = Math.random } = {}) {
     const t = ctx.currentTime;
     for (const [param, value] of [[voice.gain.gain, h.level * level * through(dull)], [voice.pan.pan, pan], [voice.cut.frequency, tone(dull)]]) {
       if (ease) param.setTargetAtTime(value, t, ease);
-      else param.setValueAtTime(value, t);                            // a new one starts as loud as it is there, not at full
+      else param.setValueAtTime(value, t);                            // a new one starts there, and does not slide to it
     }
   }
   const playing = (name) => [...voices].some((k) => k.name === name && !k.over);
@@ -382,6 +382,7 @@ export function makeSound(engine, { random = Math.random } = {}) {
     hinges();
     for (const name of Object.keys(spots)) if (HEARD[name].most) steady(name);
     nowAndThen();
+    for (const k of voices) if (k.name === 'wings' && !aloft()) release(k, 0.6);      // it has come down
     for (const k of voices) set(k);
     mixed = performance.now();
   }

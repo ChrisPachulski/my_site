@@ -215,6 +215,9 @@ test('a donkey and a hatchling answer a hand, at once and once; the wings are he
   drake.matrixWorld.elements[12] = AT.x + 20;
   await frames(s, 100, 0.2, () => {});
   assert.ok(wings()?.pan > 0.4, 'it did not go over to the right');
+  drake.visible = false;
+  await frames(s, 100, 0.2, () => {});
+  assert.equal(heardNow(s, 'wings'), 0, 'they beat on after it came down');
 });
 
 test('a file that is missing is one sound less, and a browser that refuses is a silent town', async (t) => {
