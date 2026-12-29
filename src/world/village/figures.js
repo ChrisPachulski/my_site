@@ -331,7 +331,7 @@ vec3 vlPaint = diffuseColor.rgb;`);
 // levelsOf() for those there are many of, who are seen from further off: a corner is joined to every other of its cell, part and finish that is much of its colour and
 // looks the same way, front or back, where levelsOf() keeps nine ways and finer dyes apart; a face that is there already is left out. That leaves a third of a
 // figure at twelve metres and a sixth at twenty-four. What is thinner than a cell and longer (a staff, a strap) stays as it was.
-function thinned({ THREE }, geometry, steps) {
+function thinned({ THREE }, geometry, steps, head = -1) {
   const { position: P, normal: N, color: C, vlAux: A, vlPart: B } = geometry.attributes;
   const whole = geometry.index.array;
   const kinds = new Map();
@@ -343,6 +343,14 @@ function thinned({ THREE }, geometry, steps) {
     return kinds.get(key);
   });
   const to = new Uint32Array(P.count);
+  // Round the eyes the cells grow five times slower: in a body's own the skin of a face closed over them, from six metres on.
+  const face = new Uint8Array(P.count);
+  if (head >= 0) {
+    const eyes = [[0, 0, 0, 0], [0, 0, 0, 0]];                         // left and right: the sum of its corners, and how many
+    const its = (i) => B.getX(i) === head;
+    for (let i = 0; i < P.count; i += 1) if (its(i) && A.getZ(i) === WEAR.eye[0]) { const e = eyes[P.getX(i) > 0 ? 1 : 0]; e[0] += P.getX(i); e[1] += P.getY(i); e[2] += P.getZ(i); e[3] += 1; }
+    for (let i = 0; i < P.count; i += 1) if (its(i)) face[i] = eyes.some(([x, y, z, n]) => n && Math.hypot(P.getX(i) - x / n, P.getY(i) - y / n, P.getZ(i) - z / n) < 0.030) ? 1 : 0;
+  }
   const cell = (v, step) => Math.floor(v / step) + 512;
   // A face whose corners moved past each other shows its back, dark, and nothing where backs are not drawn: it is turned round again.
   const [was, is] = [new Float32Array(3), new Float32Array(3)];
@@ -356,7 +364,7 @@ function thinned({ THREE }, geometry, steps) {
   for (const step of steps) {
     const first = new Map();
     for (let i = 0; i < P.count; i += 1) {
-      const by = A.getY(i) > 60 ? Math.min(step, 0.02) : step;         // a light keeps its shape
+      const by = face[i] ? step * 0.2 : A.getY(i) > 60 ? Math.min(step, 0.02) : step;         // a light keeps its shape
       const key = ((cell(P.getX(i), by) * 1024 + cell(P.getY(i), by)) * 1024 + cell(P.getZ(i), by)) * 4096 + own[i];
       const at = first.get(key);
       if (at === undefined) first.set(key, i);
@@ -786,7 +794,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     if (rough) {
       const [whole, still] = thinned(ctx, geometry, [ROUGH.still]);
       levels = [...from.map(() => whole), still];
-    } else levels = lean ? thinned(ctx, geometry, lean.steps) : levelsOf(ctx, geometry, STEPS);
+    } else levels = lean ? thinned(ctx, geometry, lean.steps, bones.findIndex(([name]) => name === 'head')) : levelsOf(ctx, geometry, STEPS);
     return { geometry, levels, rough, face: loan?.face ?? source.userData.face };
   }
   const plain = !source.userData.like && !source.children.some((o) => o.geometry?.userData.ramp);      // a stand-in is coarse as it is
