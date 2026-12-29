@@ -256,11 +256,12 @@ def litter(m, r):
 # -- shade where things stand
 
 def shaded(spots, step=0.68):
-    """The earth again round a thing, in cells small enough to carry the shade of its foot: spots of (x, z, half across, half deep, yaw). It lies on the open
+    """The earth again round a thing, in cells small enough to carry the shade of its foot: spots of (x, z, half across, half deep, yaw), and for small feet close together a smaller cell. It lies on the open
     earth, a hair over it, and is drawn as that is, so nothing of it shows but the shade."""
     m = tkit.Model('west-shade')
-    for x, z, w, d, yaw in spots:
-        nx, nz = max(2, round(2 * w / step)), max(2, round(2 * d / step))
+    for x, z, w, d, yaw, *fine in spots:
+        cell = fine[0] if fine else step
+        nx, nz = max(2, round(2 * w / cell)), max(2, round(2 * d / cell))
         T = place(x, -0.022, z, yaw)
         P = [(T @ np.array([w * (2 * i / nx - 1), 0, d * (2 * j / nz - 1), 1.0]))[:3] for i in range(nx + 1) for j in range(nz + 1)]
         P = [(p[0], p[1] - (0.030 if i in (0, nx) or j in (0, nz) else 0.0), p[2]) for (i, j), p in zip(((i, j) for i in range(nx + 1) for j in range(nz + 1)), P)]

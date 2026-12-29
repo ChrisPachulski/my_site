@@ -138,7 +138,7 @@ def packing():
     b.build(DARK, [bar((-1.97, 0.035, z), (-0.40, 0.035, z), 0.09, 0.07) for z in (-0.20, 0.20)])
     b.build(GREY, [bar((-1.90 + 0.245 * k, 0.082, -0.31), (-1.90 + 0.245 * k, 0.082, 0.31), 0.17, 0.022) for k in range(7)])
     at = [place(-1.55 + 0.76 * (k % 2) + 0.012 * (-1) ** (k // 2), 0.095 + 0.425 * (k // 2), 0.012 * (-1) ** k, (1.2, -0.8, 179, 181.5, -1.6, 2.2)[k]) for k in range(6)] + [place(-0.62, 0.0, 0.88, 92), place(-1.6, 0.0, 1.05, 12)]
-    kit.crates(m, list(zip((WORN, GREY, WORN, WORN, GREY, WORN, WORN, GREY), at)))
+    kit.crates(m, list(zip((GREY, GREY, WORN, GREY, GREY, GREY, GREY, WORN), at)))
     for L, mat in ((place(-1.02, 0.03, 0.60, 4) @ rot('x', 18), WORN), (place(-2.02, 0.03, 0.55, 14) @ rot('x', 14), GREY)):      # their lids, leant by
         b.build(mat, [bar((-0.37, 0.068 + 0.135 * k, 0), (0.37, 0.068 + 0.135 * k, 0), 0.013, 0.127, about=(0, 1, 0)) for k in range(4)] + [bar((s * 0.26, 0.02, -0.014), (s * 0.26, 0.52, -0.014), 0.06, 0.016) for s in (-1, 1)], 'shell', L)
     full = [at[4], at[5], at[6], at[7]]
@@ -162,7 +162,7 @@ def packing():
     kit.phials(m, glows)
     marks = [at[k] @ rot('y', 180 if k in (2, 3) else 0) @ shift(0.05 * (-1) ** k + (0.16 if k in (1, 2, 7) else 0), 0, 0.2675) for k in (0, 1, 1, 2, 3, 4, 5, 7, 7)]
     marks = [M @ shift(-0.32 * (i in (2, 8)), 0, 0) @ size(0.72 if i in (1, 2, 3, 7, 8) else 1.0, 1, 1) for i, M in enumerate(marks)] + [at[6] @ rot('y', 270) @ shift(0, 0, 0.3675)]
-    lay(m, 'stone-soot', once('mark-jar', kit.stencil, kit.amphora_mark), marks)
+    lay(m, 'stone-timber-dark', once('mark-jar', kit.stencil, kit.amphora_mark), marks)
     # what came to hand
     sack, cord = once('sack-tied', kit.sack_tied), once('w-coil', lambda: turn(market.torus(0.122, 0.0170, 12, 3), 'z', 86))
     sacks = [place(0.72, 0, -0.14, 20), place(1.24, 0, 0.06, 130, 0.94), place(1.05, 0.50, -0.20, 200) @ rot('z', 74) @ shift(0.02, -0.22, 0) @ size(0.86)]
@@ -180,7 +180,7 @@ def packing():
         lay(m, mat, once('w-ball', kit.ball_), [shift(0.52 + q(k) * math.sin(2.4 * k), 0.185 + 0.04 * (1 - k / 15), 0.72 + q(k) * math.cos(2.4 * k)) @ rot('x', 60 + 50 * k) @ size(0.044) for k in range(15) if some(k)], 'day')
     lay(m, 'stone-leaf-box', once('moss-cushion', kit.cushion), shift(0.52, 0.16, 0.72) @ size(0.21, 0.16, 0.21), 'night')
     market.mushrooms(b, [(0.46, 0.70, 1.15), (0.58, 0.79, 0.85), (0.57, 0.64, 0.7), (0.44, 0.82, 0.6)], 0.195, ('m',))
-    lay(m, 'stone-clay', once('w-amphora', kit.amphora), place(1.62, 0.135, 0.93, 100) @ rot('x', 86) @ size(0.92))
+    lay(m, 'stone-clay-buff', kit.whole(once('w-jar', kit.jar)), place(1.62, 0.090, 0.93, 100) @ rot('x', 87) @ size(0.92))
     # the steelyard on its post
     b.build(WORN, [bar((0.12, 0, -0.50), (0.12, 1.98, -0.50), 0.10, 0.10), bar((0.12, 1.86, -0.52), (0.12, 1.86, 0.24), 0.065, 0.075), bar((0.12, 1.48, -0.47), (0.12, 1.83, -0.08), 0.045, 0.05)])
     b.build(DARK, [bar((0.12, 0.03, -0.80), (0.12, 0.03, -0.12), 0.09, 0.06), bar((-0.18, 0.03, -0.50), (0.42, 0.03, -0.50), 0.09, 0.06)])
@@ -283,7 +283,7 @@ def well():
     for Q in (P, place(1.27, 0.045, 0.72, 200), place(1.62, -0.03, 0.42, 60) @ rot('x', 88) @ shift(0, 0.06, 0.13)):      # one on the rope, one set down, one kicked over
         lay(m, GREY, once('w-pail', kit.pail), Q)
         lay(m, IRON, once('w-bail', kit.bail_), Q @ shift(0, 0.10, 0) @ size(0.132, 0.120, 0.10))
-    lay(m, 'stone-clay', once('w-amphora', kit.amphora), place(-0.86, 0.05, 0.62, 160) @ rot('x', 14) @ size(0.72))       # leant on the kerb while somebody talks
+    lay(m, 'stone-clay-rose', kit.whole(once('w-jar', kit.jar)), place(-0.86, 0.0, 0.62, 160) @ rot('x', 14) @ size(0.76))       # leant on the kerb while somebody talks
     # after hours: small caps up the inside of the shaft and along its foot, and the lantern under the roof
     b.done()
     glow = kit.Lay(m, 'well-night')

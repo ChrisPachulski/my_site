@@ -2,7 +2,9 @@
 # mason cuts at. Each in its own frame, front toward +z; districts/west.py places them.
 import math
 
+import bmesh
 import numpy as np
+from mathutils import Vector
 
 import flora
 import props
@@ -17,9 +19,23 @@ from tkit import TAU, ball, block, geo, lathe, loft, move, place, prism, rot, sh
 
 # -- blocks
 
-@thing('y-ashlar-0', STONE)
-def _():
-    return tooled(0.87, 0.55, 1.0, 11)
+def knocked(g, breaks):
+    """A block, in a metre each way on y = 0, with corners and stretches of its edges broken off: breaks are [(a point it goes through, the way it faces)]."""
+    bm = tkit.to_bm(g)
+    for at, way in breaks:
+        got = bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=at, plane_no=Vector(way).normalized(), clear_outer=True)
+        bmesh.ops.holes_fill(bm, edges=[e for e in got['geom_cut'] if isinstance(e, bmesh.types.BMEdge)], sides=0)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return square.creased(geo(bm), 8)                                     # stone breaks sharp
+
+
+# Two ways a dressed block has been handled: each corner that is gone is two breaks that do not quite agree. (x, z -0.5 to 0.5, y 0 to 1; the front is +z.)
+BREAKS = (
+    [((0.462, 0.95, 0.470), (0.9, 1.0, 0.7)), ((0.482, 0.90, 0.478), (1.0, 0.25, 0.9)), ((-0.484, 0.04, 0.478), (-1.0, -0.7, 0.8)), ((-0.455, 0.965, 0.484), (-0.25, 1.0, 0.8))],
+    [((-0.462, 0.94, 0.470), (-0.8, 1.0, 0.8)), ((-0.480, 0.88, 0.484), (-1.0, 0.2, 0.7)), ((0.486, 0.97, 0.484), (0.5, 0.9, 0.9)), ((0.46, 0.95, -0.45), (0.8, 0.9, -0.9))],
+)
+for k_ in range(2):
+    thing('y-ashlar-%d' % k_, STONE)(lambda k_=k_: knocked(tooled(0.87, 0.55, 1.0, 11), BREAKS[k_]))
 
 
 @thing('y-lewis', 'stone-dark')
@@ -37,7 +53,7 @@ def blocks():
         for k in range(n):
             x, w, d = -1.35 + 0.92 * k + 0.4 * j + 0.05 * r.random(), 0.84 + 0.05 * r.random(), 0.95 + 0.10 * r.random()
             M = place(x, 0.125 + 0.562 * j, 0.06 * (r.random() - 0.5), 5 * (r.random() - 0.5))
-            put(b, 'y-ashlar-0', M @ sized(w, 0.55, d), STONE)
+            put(b, 'y-ashlar-%d' % ((k + j) % 2), M @ sized(w, 0.55, d), STONE)
             at.append((M, w, d, 0))
     for M, w, d, back in at[6:7] + at[3:4]:                              # lewis holes where a top shows, a line struck through each
         T = M @ shift(0, 0.5505, 0)
@@ -47,8 +63,8 @@ def blocks():
     for k, (M, w, d, back) in enumerate(at):                             # whose it is and where it goes
         F = M @ rot('y', back) @ shift(-w * 0.30 + 0.12 * (k % 3), 0.36 - 0.12 * (k % 2), d / 2 - 0.010)
         q = 0.115 + 0.03 * (k % 2)
-        lines(b, F @ shift(-0.004, 0.005, 0), MARKS[marks[k % 5]], 0.011, 'stone-bark', size=q, proud=0.0110)      # cut: the shadow under its edge, and the fresh stone
-        lines(b, F, MARKS[marks[k % 5]], 0.010, MARBLE, size=q, proud=0.0118)
+        lines(b, F @ shift(-0.003, 0.004, 0), MARKS[marks[k % 5]], 0.011, 'stone-wood-grey', size=q, proud=0.0135)      # cut a finger's nail deep: a thin shade under its edge, and the fresh stone
+        lines(b, F, MARKS[marks[k % 5]], 0.010, MARBLE, size=q, proud=0.0143)
     for z in (-0.3, 0.3):
         hewn(b, (-1.92, 0.055, z), (1.95, 0.055, z), 0.15, 0.13, GREY, (0, 1, 0))
     for j, (y, x0, x1) in enumerate(((0.69, -1.6, 1.7), (1.252, -0.75, 0.8))):                   # laths and straw between, so that no edge bears
@@ -62,9 +78,9 @@ def blocks():
     O = place(1.9, 0, 1.15, 28)
     for z in (-0.17, 0.17):
         pole(b, (-0.52, 0.062, z), (0.52, 0.062, z), 0.062, WORN, M=O)
-    put(b, 'y-ashlar-0', O @ shift(0, 0.122, 0) @ sized(0.80, 0.50, 0.60))
+    put(b, 'y-ashlar-1', O @ shift(0, 0.122, 0) @ sized(0.80, 0.50, 0.60))
     put(b, 'y-lewis', O @ shift(0, 0.6225, 0))
-    lines(b, O @ shift(-0.164, 0.385, 0.292), MARKS['pick'], 0.012, 'stone-bark', size=0.17, proud=0.0100)
+    lines(b, O @ shift(-0.164, 0.385, 0.292), MARKS['pick'], 0.012, 'stone-wood-grey', size=0.17, proud=0.0100)
     lines(b, O @ shift(-0.16, 0.38, 0.292), MARKS['pick'], 0.011, MARBLE, size=0.17, proud=0.0108)
     put(b, 'y-crow', O @ shift(0.30, 0.105, 0.36) @ rot('y', 90) @ rot('z', -52))
     kit.wedge(b, O @ shift(-0.30, 0.0, 0.36) @ rot('y', 180), 0.12, 0.09, 0.20, RED)

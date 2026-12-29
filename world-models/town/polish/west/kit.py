@@ -177,6 +177,27 @@ def bunch():
     return tkit.merge(out)
 
 
+def band(pts, wide, twist):
+    """A flat ribbon along pts, seen from both sides, its breadth lying across the way it goes in x and y and turning out of the wall as it falls."""
+    line = np.array(sculpt.curve([np.array(p, dtype=float) for p in pts], 2))
+    ws = np.interp(np.linspace(0, 1, len(line)), np.linspace(0, 1, len(wide)), wide) / 2
+    d = np.gradient(line, axis=0)
+    out = np.stack([-d[:, 1], d[:, 0], np.zeros(len(d))], axis=1)
+    out /= np.maximum(np.linalg.norm(out, axis=1), 1e-9)[:, None]
+    a = np.radians(twist) * np.sin(np.linspace(0, 1, len(line)) * 5.0)
+    side = out * np.cos(a)[:, None] + np.array([0, 0, 1.0]) * np.sin(a)[:, None]
+    n, V, L = len(line), [], []
+    for lift, way in ((0.0012, 1), (-0.0012, -1)):
+        at = len(V)
+        V += [p for i in range(n) for p in (line[i] + side[i] * ws[i] + (0, 0, lift), line[i] - side[i] * ws[i] + (0, 0, lift))]
+        for i in range(n - 1):
+            f = (at + 2 * i, at + 2 * i + 1, at + 2 * i + 3, at + 2 * i + 2)
+            L += f if way > 0 else f[::-1]
+    V, L = np.array(V), np.array(L).reshape(-1, 4)
+    A = V[L[0]]
+    return tkit.Geo(V, (L if np.cross(A[1] - A[0], A[2] - A[0])[2] > 0 else L[:, ::-1]).ravel(), np.full(len(L), 4))
+
+
 def festoon(part):
     """A garland 2.4 m from hook to hook, sagging 0.44, about its middle at the height of its hooks: its leaves, its fruit, its lamps, or the ribbons it is tied with."""
     r, n = tkit.rng('festoon'), 10
@@ -184,9 +205,9 @@ def festoon(part):
     out = []
     if part == 'ribbons':
         for s in (-1, 1):
-            ends = [tube([(0, 0, 0.05), (q * 0.035, -0.10, 0.065), (q * 0.055, -0.22, 0.058), (q * 0.045, -0.34, 0.045), (q * 0.07, -0.44, 0.052), (q * 0.095, -0.54, 0.05)], [0.014, 0.020, 0.024, 0.024, 0.024, 0.022], 5) for q in (-1, 1)]
-            loops = [tube([(q * 0.085 * (1 - math.cos(b)), 0.050 * math.sin(b) - 0.02 * (1 - math.cos(b)), 0.065 + 0.012 * (1 - math.cos(b))) for b in np.linspace(0, TAU, 10)], [0.010 + 0.013 * math.sin(b / 2) for b in np.linspace(0, TAU, 10)], 5) for q in (-1, 1)]
-            out.append(geo(join(*ends, *loops, ball(0.030, (0, 0, 0.07), 2))).xf(shift(1.2 * s, 0, 0)))
+            ends = [band([(0, 0.0, 0.055), (q * 0.030, -0.07, 0.074), (q * 0.060, -0.17, 0.060), (q * 0.052, -0.27, 0.074), (q * 0.082, -0.37, 0.058), (q * 0.078, -0.46 - 0.05 * (q > 0), 0.068)], (0.014, 0.034, 0.044, 0.047, 0.050, 0.054), 26 * q) for q in (-1, 1)]
+            loops = [band([(0, 0.004, 0.066), (q * 0.055, 0.030, 0.086), (q * 0.125, 0.022, 0.080), (q * 0.142, -0.022, 0.070), (q * 0.095, -0.042, 0.082), (q * 0.035, -0.022, 0.076), (0, 0.0, 0.066)], (0.014, 0.034, 0.046, 0.048, 0.044, 0.030, 0.014), 0) for q in (-1, 1)]
+            out.append(tkit.merge([g.xf(shift(1.2 * s, 0, 0)) for g in (*ends, *loops, geo(ball(0.026, (0, 0, 0.074), 1, (0.9, 1.1, 0.8))))]))
         return tkit.merge(out)
     leaf, berry = geo(bunch()), geo(lathe([(0, -1.0), (0.80, -0.60), (1.0, 0.10), (0.68, 0.74), (0, 1.0)], 7) if part == 'fruit' else ball(1.0, (0, 0, 0), 1))
     for k in range(n):

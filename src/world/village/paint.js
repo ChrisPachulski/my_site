@@ -191,6 +191,23 @@ export const TOWN = {
   'stone-shutter-blue': ['#728892', '#3e4a62', 'painted', 0, 0],
   'stone-shutter-red': ['#8c5a49', '#563c40', 'painted', 0, 0],
   'stone-shutter-ochre': ['#a58b5e', '#5c5048', 'painted', 0, 0],
+  // Flat paint on plaster (world-models/town/polish/fresco.py), and the duller half of what a dyer sells.
+  'stone-fresco-red': ['#93372a', '#5c2a34', 'fresco', 0, 0],
+  'stone-fresco-wine': ['#5c2220', '#3e202c', 'fresco', 0, 0],
+  'stone-fresco-clay': ['#b4754e', '#694a52', 'fresco', 0, 0],
+  'stone-fresco-brown': ['#6f472e', '#44313a', 'fresco', 0, 0],
+  'stone-fresco-black': ['#302a27', '#1f1c24', 'fresco', 0, 0],
+  'stone-fresco-grey': ['#7d766f', '#4a475a', 'fresco', 0, 0],
+  'stone-fresco-cream': ['#e0d4b6', '#8c8698', 'fresco', 0, 0],
+  'stone-fresco-ochre': ['#c08d42', '#756355', 'fresco', 0, 0],
+  'stone-fresco-gold': ['#d9b064', '#857060', 'fresco', 0, 0],
+  'stone-fresco-green': ['#4f6a46', '#2f4d49', 'fresco', 0, 0],
+  'stone-fresco-violet': ['#5b3d60', '#42345e', 'fresco', 0, 0],
+  'stone-fresco-blue': ['#4a6b80', '#35476a', 'fresco', 0, 0],
+  'stone-cloth-madder': ['#8e4a3b', '#5a333c', 'cloth', 0, 0],
+  'stone-cloth-sage': ['#7d8566', '#464f52', 'cloth', 0, 0],
+  'stone-cloth-slate': ['#5a6673', '#38405a', 'cloth', 0, 0],
+  'stone-cloth-dun': ['#ab9472', '#5f555a', 'cloth', 0, 0],
   'stone-clay-old': ['#93705a', '#53424a', 'clay', 0, 0],            // what has stood out in the rain: pipes, the leaves along an eave
   'stone-chamber': ['#8a6a48', '#17152a', 'window', 0, 0],           // a room behind a window that stands open by day; after hours, one with no lamp in it
   'stone-paint-cream': ['#ddd0b0', '#8a8496', 'painted', 0, 0],
