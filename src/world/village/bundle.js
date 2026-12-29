@@ -19,6 +19,7 @@
 // index. A level is drawn from where its grid is about a pixel (sight.js). A chunk of cards has its cards in an order in which any first
 // part of them is a thinner crown.
 import { FINISH } from './finish.js';
+import { hungAt } from './wind.js';
 
 export const KIND = { all: 0, near: 1, far: 2, away: 3 };            // near: left out past sight.js's ROOF; far: drawn past it alone; away: one of the cast, still, from where it is too small to be seen to move
 const LIT = 0.035;                                                   // metres: the bulbs on a string are smaller than a further level's cell, and seen from the far wall
@@ -140,6 +141,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       let o = 0;
       let e = 0;
       let own = 0;
+      const stray = [];
       const paints = new Map();
       let since = 0;
       for (const it of items) {
@@ -227,6 +229,12 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
             S[k * 4 + 2] = spot[2];
             S[k * 4 + 3] = Math.min(1, Math.max(0, y)) * 32767;
           }
+          if (finish === FINISH.hung) {                                // its place under its line, for the wind (wind.js); its number is its own still
+            const on = hungAt(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]);
+            if (on) O.set([on[0] * UNIT, on[1] * UNIT, on[2] * UNIT, on[3] * UNIT], k * 4);
+            else O.fill(0, k * 4, k * 4 + 4);
+            if (!on) stray.push([P[k * 3], P[k * 3 + 1], P[k * 3 + 2]].map((n) => n.toFixed(1)).join(' '));
+          }
           whose[k] = id;
           const lit = shade * (0.4 + 0.6 * sky);
           deepness[k] = lit < 0.45 ? 3 : lit < 0.68 ? 2 : lit < 0.86 ? 1 : 0;
@@ -292,6 +300,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         }
         c.fill += 3;
       }
+      if (stray.length) console.warn('world: ' + stray.length + ' corners of wash are under no line of wind.js, the first at ' + stray[0] + ', the last at ' + stray.at(-1));
       items.length = 0;
       known.clear();
       await pace();
