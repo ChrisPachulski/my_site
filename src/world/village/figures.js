@@ -645,7 +645,7 @@ function lent({ THREE }, source, bones) {
         if (role === 'body' && like.less.includes('arms') && (own_ || middle === '#cfc2b0') && /^(upperarm|forearm|hand)/.test(name)) return false;      // who has wings has them of its own
         if (role === 'limbs' && !(/^(upperarm|forearm|hand|shin|foot)/.test(name) && (JSON.stringify(ramp) === bare || (finish === 'hide' && /^foot/.test(name))))) return false;
         if (/^hand/.test(name) && !own_ && finish !== 'nail' && middle !== '#cfc2b0') return false;         // but a paw's claws
-        if (role === 'limbs' && /^upperarm/.test(name) && (v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld), reach(name.at(-1))) < 0.72) return false;      // an arm thicker than the sleeve lent with it came through the cloth
+        if (role === 'limbs' && /^upperarm/.test(name) && (v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld), reach(name.at(-1))) < 0.45) return false;      // an arm thicker than the sleeve lent with it came through the cloth
         return !(name === 'chest' && finish === 'skin' && v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).y < pelvis(s.userData.bones) * 1.385);      // a child in the arm
       };
       const MIRROR = position.count; const UNDER = 2 * MIRROR;         // a corner's number with this over it is that corner in the mirror; with twice this, and a little under the cloth
@@ -682,6 +682,7 @@ function lent({ THREE }, source, bones) {
         const b = whose(i);
         const to = own.get(b.name).at;
         spot(i);
+        if (role === 'limbs' && /^upperarm/.test(b.name)) { const f = 0.74 + 0.26 * ramped(reach(b.name.at(-1)), 0.60, 0.86); v.x = b.at[0] + (v.x - b.at[0]) * f; v.z = b.at[2] + (v.z - b.at[2]) * f; }      // drawn in where the sleeve is, and there when it rides up
         if (N && !top) {                                                       // moved to its build, and its normal by how the spots about it are moved
           const over = sides[k]; const bone = over?.by > 0.5 ? 'upperarm.' + over.side : b.name;
           const n = new THREE.Vector3(normal.getX(i % MIRROR) * (i < MIRROR ? 1 : -1), normal.getY(i % MIRROR), normal.getZ(i % MIRROR));
