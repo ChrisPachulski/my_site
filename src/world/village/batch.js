@@ -599,6 +599,7 @@ function* laying(ctx, model, paint, pile, apart) {
     x.getX(i), y.getX(i), z.getX(i), position.getX(i),
     x.getY(i), y.getY(i), z.getY(i), position.getY(i),
     x.getZ(i), y.getZ(i), z.getZ(i), position.getZ(i), 0, 0, 0, 1);
+  const gone = (u, i, triangles) => (u.userData.gone ? { list: u.userData.gone.list, at: u.userData.gone.at + i * triangles } : null);      // buried.js
   const own = (color, i) => ({ shade: color.getX(i), sky: color.getY(i), tone: (color.getZ(i) * 255) / TONE });
   // One shade for a whole paving stone would darken it to its edges under a table's leg or a jar.
   // A stone inside one of the piazza's shops sees no sky: raised with the rest it had the aurora on it.
@@ -718,7 +719,7 @@ function* laying(ctx, model, paint, pile, apart) {
         own_ ??= seated(ctx, mesh);
         const kind = finish === FINISH.tile || finish === FINISH.slate ? KIND.near : KIND.all;      // a roof's covering lies on its slopes in one paint
         const across = ACROSS.has(finish) ? (box_ ??= boxed(ctx, own_.geometry)) : null;
-        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) if (!adrift(u, i)) pile('solid', group).add(across ?? own_, across ? at.multiplyMatrices(read(u.geometry.attributes, i), across.unit) : read(u.geometry.attributes, i), paint(u.material.name), { laid: open(own(u.geometry.attributes.color, i), finish), own: true, kind });
+        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) if (!adrift(u, i)) pile('solid', group).add(across ?? own_, across ? at.multiplyMatrices(read(u.geometry.attributes, i), across.unit) : read(u.geometry.attributes, i), paint(u.material.name), { laid: open(own(u.geometry.attributes.color, i), finish), own: true, kind, gone: gone(u, i, tris) });
         continue;
       }
       mesh.geometry.computeBoundingBox();
@@ -731,7 +732,7 @@ function* laying(ctx, model, paint, pile, apart) {
         const laid = open(own(u.geometry.attributes.color, i), finish);
         at.multiplyMatrices(M, mesh.matrixWorld);
         if (box?.isMesh) pile('solid', group).add(box, at, paint(u.material.name), { laid, kind: KIND.far });
-        pile('solid', group).add(mesh, at, paint(u.material.name), { laid, kind: !whole && (box?.isMesh || thick * scale < FINE) ? KIND.near : KIND.all });
+        pile('solid', group).add(mesh, at, paint(u.material.name), { laid, kind: !whole && (box?.isMesh || thick * scale < FINE) ? KIND.near : KIND.all, gone: gone(u, i, tris) });
       }
     }
   }

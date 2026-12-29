@@ -10,13 +10,15 @@
 //                                           o.who: of the kind away, whose likeness it is (figures.js): a chunk of its own
 //                                           o.flat: the ground and what lies in it: drawn last, and throws no shade
 //                                           o.dyed: its corners' own colours, three floats each, for the paint's
+//                                           o.gone: { list, at }, its triangles that nobody can see, a byte each (buried.js): they are not drawn
 //   b.tree(leaves, matrix, paint, laid)     a tree's leaves (batch.js, leaves()): a chunk of their own
 //   await b.build(pace) -> mesh             or null, when nothing was added
 //   look(mesh, view)                        what the next frame draws of it (sight.js makes the view)
 //
 // Levels. A chunk's triangles are in the index once as they are, and again for each of STEP: every corner moved to the first one found in
 // its cell of a grid that wide, and the triangles that are then none left out. The corners are the same ones, so a level costs only its
-// index. A level is drawn from where its grid is about a pixel (sight.js). A chunk of cards has its cards in an order in which any first
+// index. What is not drawn has its corners all the same, and is left out of a level after it is made: so nothing that shows stands otherwise for its being gone.
+// A level is drawn from where its grid is about a pixel (sight.js). A chunk of cards has its cards in an order in which any first
 // part of them is a thinner crown.
 import { FINISH } from './finish.js';
 
@@ -95,6 +97,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
   let verts = 0;
   let corners = 0;
   let trees = 0;
+  let any = false;                                                   // whether anything is not drawn
   return {
     size: () => corners / 3,
     add(mesh, matrix, paint, o = {}) {
@@ -103,6 +106,8 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       // The slopes under a roof's tiles are dark as the tiles keep them, and on a gabled house under its boards: from where they are seen in the tiles'
       // place they are in the open, and stand as high as the tiles did.
       const under = !it.own && it.kind === KIND.all && SLOPES.has(paint.finish);
+      if (under || cards || plain) it.gone = null;
+      if (it.gone) any = true;
       for (const one of under ? [{ ...it, kind: KIND.near }, { ...it, matrix: it.matrix.map((v, i) => (i === 13 ? v + LIFT : v)), kind: KIND.far, open: true }] : [it]) {
         items.push(one);
         verts += data.n;
@@ -124,6 +129,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       const S = new Int16Array(verts * 4);                          // of one of many, where it is laid, in sixteenths of a metre, and how far up it a corner is; or, its fourth under nought, the two numbers themselves (material.js)
       const I = new Uint32Array(corners);
       const of = new Uint32Array(corners / 3);                       // which chunk each triangle is of
+      const lost = any ? new Uint8Array(corners / 3) : null;         // whether it is not drawn
       const whose = new Uint16Array(verts);                          // which laid piece a corner is of, or which paint: neither is joined to another
       const deepness = new Uint8Array(verts);                       // how dark a crease it is in, in four: near by, corners of two are not joined, or the shade runs out over the wall
       const chunks = [];
@@ -264,6 +270,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
             at = same;
           }
           of[e / 3] = at;
+          if (it.gone && it.gone.list[it.gone.at + i / 3]) lost[e / 3] = 1;
           chunks[at].count += 3;
           if (cards && !it.tree && !it.card) chunks[at].once += 3;
         }
@@ -288,6 +295,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         if (rank(chunks[c]) < 1) shades = start;
       }
       const sorted = new Uint32Array(corners);
+      const gone = lost && new Uint8Array(corners / 3);              // the same in that order
       for (let t = 0; t < of.length; t += 1) {
         const c = chunks[of[t]];
         for (let k = 0; k < 3; k += 1) {
@@ -299,6 +307,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
             if (p > c.max[j]) c.max[j] = p;
           }
         }
+        if (lost) gone[c.fill / 3] = lost[t];
         c.fill += 3;
         if (t % 20000 === 19999) await pace();
       }
@@ -307,6 +316,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       await pace();
       const more = [];
       let far = corners;
+      let first = null;                                              // the triangles as they are that are drawn, where some are not
       if (plain) for (const c of chunks) c.levels = Array.from({ length: STEP.length + 1 }, () => [c.from, c.count]);
       else if (cards) {
         // As many of a chunk's cards as a level wants: every card and its doubles, then every card once, then half of them, then a quarter.
@@ -316,28 +326,43 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         }
       } else {
         const weld = welder(P, N, A, whose, deepness);
+        if (lost) {
+          far = whole = shades = 0;
+          for (const c of order.map((i) => chunks[i])) {
+            for (let t = c.from / 3; t < (c.from + c.count) / 3; t += 1) if (!gone[t]) far += 3;
+            if (rank(c) < 2) whole = far;
+            if (rank(c) < 1) shades = far;
+          }
+          first = new Uint32Array(far);
+        }
+        let fill = 0;
         for (const c of order.map((i) => chunks[i])) {
-          let last = [c.from, c.count];
           let from = sorted.subarray(c.from, c.from + c.count);
-          c.sides = [sided(P, from)];
+          let out = lost && gone.subarray(c.from / 3, (c.from + c.count) / 3);
+          let shown = less(from, out, sided(P, from, out));
+          first?.set(shown.list, fill);
+          let last = [fill, shown.list.length];
+          fill += shown.list.length;
+          c.sides = [shown.sides];
           c.levels.push(last);
           for (const step of STEP) {                                    // each from the one before: fewer corners to go through every time
             await pace();
-            const got = weld(from, step);
-            if (got.length < last[1] * WORTH) {
-              c.sides.push(sided(P, got));
-              more.push(got);
-              last = [far, got.length];
-              from = got;
-              far += got.length;
+            const got = weld(from, step, out);
+            if (got.list.length < from.length * WORTH) {
+              [from, out] = [got.list, got.out];
+              shown = less(from, out, sided(P, from, out));
+              c.sides.push(shown.sides);
+              more.push(shown.list);
+              last = [far, shown.list.length];
+              far += shown.list.length;
             } else c.sides.push(c.sides.at(-1));
             c.levels.push(last);
           }
         }
       }
       const index = new (verts > 65535 ? Uint32Array : Uint16Array)(far);
-      index.set(sorted);
-      far = corners;
+      index.set(first ?? sorted);
+      far = (first ?? sorted).length;
       for (const m of more) {
         index.set(m, far);
         far += m.length;
@@ -367,7 +392,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
 export const SIDES = [[0, -1], [1, -1], [1, 0], [1, 1], [2, -1], [2, 0], [2, 1], null, [0, 1], [-2, 1], [-2, 0], [-2, -1], [-1, 1], [-1, 0], [-1, -1]];     // along x 1, along z 2, neither 0; and down, level or up
 const OTHER = SIDES.indexOf(null);
 const SIDE_OF = new Map(SIDES.map((s, i) => [s ? (s[0] + 2) * 3 + s[1] + 1 : -1, i]));
-function sided(P, index) {
+function sided(P, index, out = null) {
   const n = index.length / 3;
   const of = new Uint8Array(n);
   const ends = new Uint32Array(SIDES.length);
@@ -404,17 +429,38 @@ function sided(P, index) {
   for (let i = 1; i < SIDES.length; i += 1) ends[i] += ends[i - 1];
   const at = [0, ...ends];
   const was = index.slice();
+  const were = out?.slice();
   for (let t = 0; t < n; t += 1) {
     const to = at[of[t]];
     index[to] = was[t * 3];
     index[to + 1] = was[t * 3 + 1];
     index[to + 2] = was[t * 3 + 2];
+    if (out) out[to / 3] = were[t];
     at[of[t]] += 3;
   }
   return { ends, least, most };
 }
 
-// Corners brought together: weld(index, step) is those triangles with every corner moved to the first in its cell that faces its way
+// A level without what is not drawn of it (out, a byte a triangle), and its sides as they end then.
+function less(list, out, sides) {
+  if (!out || !out.includes(1)) return { list, sides };
+  const shown = new Uint32Array(list.length);
+  const ends = new Uint32Array(sides.ends.length);
+  let n = 0;
+  let t = 0;
+  sides.ends.forEach((end, s) => {
+    for (; t < end; t += 3) if (!out[t / 3]) {
+      shown[n] = list[t];
+      shown[n + 1] = list[t + 1];
+      shown[n + 2] = list[t + 2];
+      n += 3;
+    }
+    ends[s] = n;
+  });
+  return { list: shown.slice(0, n), sides: { ...sides, ends } };
+}
+
+// Corners brought together: weld(index, step, out) is those triangles with every corner moved to the first in its cell that faces its way
 // and is of its finish and its paint, without those that come to nothing.
 function welder(P, N, A, whose, deepness) {
   const at = new Uint32Array(P.length / 3);                          // where each corner went, for the pass it was asked in
@@ -458,7 +504,7 @@ function welder(P, N, A, whose, deepness) {
     }
     return (at[v] = slot[h]);
   }
-  return (index, step) => {
+  return (index, step, gone = null) => {
     turn += 1;
     const wants = 1 << Math.ceil(Math.log2(index.length * 1.5 + 2));
     if (wants > size) {
@@ -468,6 +514,7 @@ function welder(P, N, A, whose, deepness) {
       keys = new Int32Array(size * 4);
     }
     const out = new Uint32Array(index.length);
+    const lost = gone && new Uint8Array(gone.length);
     let n = 0;
     for (let i = 0; i < index.length; i += 3) {
       const a = to(index[i], step, wants - 1);
@@ -479,15 +526,17 @@ function welder(P, N, A, whose, deepness) {
         out[n] = index[i];
         out[n + 1] = index[i + 1];
         out[n + 2] = index[i + 2];
+        if (gone) lost[n / 3] = gone[i / 3];
         n += 3;
         continue;
       }
       out[n] = a;
       out[n + 1] = b;
       out[n + 2] = c;
+      if (gone) lost[n / 3] = gone[i / 3];
       n += 3;
     }
-    return out.slice(0, n);
+    return { list: out.slice(0, n), out: lost && lost.slice(0, n / 3) };
   };
 }
 
@@ -529,7 +578,7 @@ export function levelsOf({ THREE }, geometry, steps) {
   const lists = [whole];
   let far = whole.length;
   for (const step of steps) {
-    const got = weld(whole, step);
+    const got = weld(whole, step).list;
     all.push([far, got.length]);
     lists.push(got);
     far += got.length;

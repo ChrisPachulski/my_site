@@ -36,6 +36,7 @@ import { placeSign, postOf, titled } from './posts.js';
 import { LIGHT, TOWN } from './paint.js';
 import { DOOR, FOLK, height, makeGround, outside } from './ground.js';
 import { makeCompanion } from './companion.js';
+import { unbury } from './buried.js';
 import { divide, lays, painter, smoothed, unstepped } from './batch.js';
 import { KIND, makeBundle } from './bundle.js';
 import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampGrid, villageMaterial } from './material.js';
@@ -300,7 +301,10 @@ async function build(ctx, world) {
     if (!scenes[name]) {
       if (!world.missing.includes(name)) world.missing.push(name);
       scenes[name] = standin(THREE, name, mode);
-    } else if (name.startsWith('town-')) await unstepped(lineless(scenes[name]), pace);
+    } else if (name.startsWith('town-')) {
+      unbury(scenes[name]);
+      await unstepped(lineless(scenes[name]), pace);
+    }
     scenes[name].updateMatrixWorld(true);
     await pace();
   }));
@@ -404,7 +408,7 @@ async function build(ctx, world) {
       if (top.name === 'sky' && !day && (dragon = makeDragon(ctx, top))) continue;
       if (/^door-/.test(top.name)) doors[top.name] = top;
       if (/^(part|lay|fig|door)-/.test(top.name)) continue;
-      if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
+      if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o), { gone: o.userData.gone }); });
       else top.traverse((o) => {
         if (!o.isMesh) return;
         if (COUNTRY.test(o.userData.paint ?? o.material.name)) heaps.pile('solid', 'far').add(/hill$/.test(o.userData.paint ?? o.material.name) ? smoothed(ctx, o) : o, o.matrixWorld, farOf(o), { vast: true });
@@ -544,7 +548,10 @@ async function build(ctx, world) {
     const parts = await Promise.all([d.id + '-shell', d.id + '-' + mode].map(async (name) => {
       const path = pathOf(name);
       const scene = path && (await rig.loadGlb(path, rawOf(name)));
-      if (scene) await unstepped(lineless(scene), slice);
+      if (scene) {
+        unbury(scene);
+        await unstepped(lineless(scene), slice);
+      }
       else if (!world.missing.includes(name)) world.missing.push(name);
       scene?.updateMatrixWorld(true);
       return scene;
@@ -558,7 +565,7 @@ async function build(ctx, world) {
       for (const top of scene.children) {
         if (/^door-/.test(top.name)) doors[top.name] = top;
         if (/^(part|lay|fig|door)-/.test(top.name) || flyers.take(top)) continue;
-        top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
+        top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o), { gone: o.userData.gone }); });
       }
       await slice();
       await lays(ctx, scene, paint, own.pile, (g) => g, slice);
