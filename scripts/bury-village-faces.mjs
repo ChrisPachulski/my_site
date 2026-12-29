@@ -1,22 +1,23 @@
 // Finds the faces of the built town (public/world/village/) that nobody can ever see, and writes into each file which they are, so that the site does not draw them: the back of
 // what stands against a wall, a column's end under its capital, a tile under the next (src/world/village/buried.js). Run after a whole build and before a landing.
 //
-//   node scripts/bury-village-faces.mjs [--grid 1] [--check 3] [--count]        --count: says what would go and writes nothing
+//   node scripts/bury-village-faces.mjs [--grid 1] [--check 3] [--count] [--all]     --count: says what would go and writes nothing; --all: also where nothing has changed since the lists were made
 //   node scripts/bury-village-faces.mjs --more 2                                 the lists as they are, less what so many times 6000 new eyes see; the largest are named
 //   node scripts/bury-village-faces.mjs --mend eyes.json                         the lists as they are, less every face that is seen from these: { day: [[x, y, z], ...], night: [...] }
 //
 // How they are found: the town is drawn from where a visitor's eye can be, six ways round, every triangle in a number of its own: what is in no pixel of any of them is not seen.
-// Those places are: everywhere a visitor can stand (makeGround(), GRID metres apart, the rooms that are walked into and the wall's stairs too), and at every other of them the top of a
-// jump; all over the south door's opening, and every room's door and window, since whoever looks out from inside, from whatever height, looks through one of these; and the stands the town
-// is judged from (shoot-village.mjs), from where it is drawn five times finer than on a screen. The sun, at every half hour it has here, and the moon look as well, from both sides of a
+// Those places are: everywhere a visitor can stand (makeGround(), GRID metres apart, and half that on the town's wall and its stairs), and at every other of them the top of a jump; all over the south door's
+// opening, and before every house's door and window; and the stands the town is judged from (shoot-village.mjs) and the eyes that once found a face missing (village/buried-eyes.json: put a
+// new one there), from where it is drawn five times finer than on a screen. Not from inside a house: there the site draws the town whole (sight.js). The sun, at every half hour it has here, and the moon look as well, from both sides of a
 // face: what they meet first throws a shadow. Then CHECK times 6000 eyes look from anywhere at all, half of them somewhere in a jump. What they find that was missed is drawn too, and
 // each time it is told how many of all their pixels showed such a face: what the last ones say is about what a visitor may still meet.
 //
 // The forecourt's files are judged by themselves, since they stand before any district has come; a district's by the whole town. What moves, opens or is seen through is not drawn here, so
 // it hides nothing, and it is never hidden itself: none() and blown(), below. People, beasts and what they hold are no part of this (buried.js counts no figure).
-// A file keeps the prints of all that hid its faces: when one of those is built again, the build takes the list out and the file is drawn whole.
+// A file keeps the prints of all that hid its faces: when one of those is built again, the build takes the list out and the file is drawn whole. The forecourt's lists stand while its own
+// three files do, and are then not made again; the districts' stand while no file has changed.
 //
-// It needs a graphics card with WebGPU (headless Chromium) and takes about half an hour.
+// It needs a graphics card with WebGPU (headless Chromium) and takes about ten minutes.
 import { chromium } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -32,11 +33,11 @@ import { each, unbury } from '../src/world/village/buried.js';
 import { DISTRICTS } from '../src/world/village/districts/index.js';
 import { FINISH, sortOf } from '../src/world/village/finish.js';
 import { DOOR, height, makeGround } from '../src/world/village/ground.js';
-import { INTERIORS } from '../src/world/village/interiors/plan.js';
+import { INTERIORS, within } from '../src/world/village/interiors/plan.js';
 import { TOWN as PAINTS } from '../src/world/village/paint.js';
 import { GROUND, TOWN } from '../src/world/village/plan.js';
 import { terse } from '../src/world/terse.js';
-import { print, withList } from './village/buried.mjs';
+import { changed, goes, print, withList } from './village/buried.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -49,8 +50,10 @@ const MORE = Number(flag('more', 0));
 const KEEP = Boolean(MEND || MORE);                                   // begins with the lists there are
 const TURNS = MEND ? [] : Array.from({ length: MORE || CHECK }, (_, i) => i + (MORE ? CHECK : 0));
 const FROM = path.join(ROOT, 'public', 'world', 'village');
+const EYES = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'village', 'buried-eyes.json'), 'utf8'));
 const EYE = 1.6;
 const JUMP = 7 ** 2 / 2 / 20;                                         // metres: walk.js, JUMP and GRAVITY
+const HIGH = 1;                                                       // metres: on the wall, or on the way up to it
 const CLOSE = 0.28;                                                   // a visitor's half width, and a little less
 const HOURS = Array.from({ length: 13 }, (_, i) => 9 + i / 2);         // sky.js: the sun keeps to nine till three
 const MOON = [-0.62, 0.64, 0.45];                                    // village/index.js
@@ -158,6 +161,8 @@ const PAGE = async () => {
   const through = gpu.createBindGroup({ layout: one, entries: [{ binding: 0, resource: { buffer: looks, size: 64 } }] });
   let points = null;
   let seen = null;
+  let open = null;                                                     // a byte a triangle: 1 while nothing has seen it. They alone are looked for: the rest only hides
+  let pick = null;                                                     // their corners' numbers
   let count = 0;
   let cells = [];
   let batch = [];
@@ -167,20 +172,27 @@ const PAGE = async () => {
   function look(size, m, cull, sides, how = 'mark') {
     const runs = [];                                                  // cells next to one another are one draw
     for (const c of cells) {
-      if (sides.some(([n, d]) => (n[0] > 0 ? c.hi[0] : c.lo[0]) * n[0] + (n[1] > 0 ? c.hi[1] : c.lo[1]) * n[1] + (n[2] > 0 ? c.hi[2] : c.lo[2]) * n[2] < d)) continue;
+      c.in = !sides.some(([n, d]) => (n[0] > 0 ? c.hi[0] : c.lo[0]) * n[0] + (n[1] > 0 ? c.hi[1] : c.lo[1]) * n[1] + (n[2] > 0 ? c.hi[2] : c.lo[2]) * n[2] < d);
+      if (!c.in) continue;
       if (runs.length && runs.at(-1)[1] === c.from) runs.at(-1)[1] = c.to;
       else runs.push([c.from, c.to]);
     }
-    if (!runs.length) return;
+    const asked = [];
+    for (const c of cells) {
+      if (!c.in || c.upto === c.since) continue;
+      if (asked.length && asked.at(-1)[1] === c.since) asked.at(-1)[1] = c.upto;
+      else asked.push([c.since, c.upto]);
+    }
+    if (!asked.length) return;
     numbers.set(m, batch.length * 64);
-    batch.push({ size, cull, runs, how });
+    batch.push({ size, cull, runs, asked, how });
     if (batch.length === MOST) send();
   }
   function send() {
     if (!batch.length) return;
     gpu.queue.writeBuffer(looks, 0, numbers, 0, batch.length * 64);
     const work = gpu.createCommandEncoder();
-    batch.forEach(({ size, cull, runs, how }, i) => {
+    batch.forEach(({ size, cull, runs, asked, how }, i) => {
       const { deep, flat } = targets[size];
       for (const kind of ['deep', how]) {
         const pass = work.beginRenderPass(kind === 'deep' ? { colorAttachments: [], depthStencilAttachment: { view: deep, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } } : { colorAttachments: [{ view: flat, loadOp: 'clear', storeOp: 'discard' }] });
@@ -188,7 +200,11 @@ const PAGE = async () => {
         pass.setBindGroup(0, through, [i * 256]);
         if (kind !== 'deep') pass.setBindGroup(1, targets[size].group);
         pass.setVertexBuffer(0, points);
-        for (const [from, to] of runs) pass.draw((to - from) * 3, 1, from * 3);
+        if (kind === 'deep') for (const [from, to] of runs) pass.draw((to - from) * 3, 1, from * 3);
+        else {
+          pass.setIndexBuffer(pick, 'uint32');
+          for (const [from, to] of asked) pass.drawIndexed((to - from) * 3, 1, from * 3);
+        }
         pass.end();
       }
     });
@@ -196,12 +212,43 @@ const PAGE = async () => {
     batch = [];
   }
   const settled = async () => { send(); await gpu.queue.onSubmittedWorkDone(); if (wrong) throw new Error('the card failed: ' + wrong); };
+  async function read() {
+    await settled();
+    const back = gpu.createBuffer({ size: count * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const work = gpu.createCommandEncoder();
+    work.copyBufferToBuffer(seen, 0, back, 0, count * 4);
+    gpu.queue.submit([work.finish()]);
+    await back.mapAsync(GPUMapMode.READ);
+    const now = new Uint32Array(back.getMappedRange().slice(0));
+    back.destroy();
+    return now;
+  }
+  // What has been seen by now is looked for no more.
+  function sift(now) {
+    if (now) for (let t = 0; t < count; t += 1) if (now[t]) open[t] = 0;
+    const I = new Uint32Array(Math.max(1, open.reduce((n, o) => n + o, 0)) * 3);
+    let n = 0;
+    for (const c of cells) {
+      c.since = n;
+      for (let t = c.from; t < c.to; t += 1) if (open[t]) {
+        for (let k = 0; k < 3; k += 1) I[n * 3 + k] = t * 3 + k;
+        n += 1;
+      }
+      c.upto = n;
+    }
+    pick?.destroy();
+    pick = gpu.createBuffer({ size: I.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    gpu.queue.writeBuffer(pick, 0, I);
+  }
+  let since = 0;
+  const tire = async (n, most) => { since += n; if (since >= most) { since = 0; sift(await read()); } };
   const WAYS = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], [[0, 0, 1], [0, 1, 0], [-1, 0, 0]], [[0, 0, -1], [0, 1, 0], [1, 0, 0]], [[1, 0, 0], [0, 0, 1], [0, -1, 0]], [[1, 0, 0], [0, 0, -1], [0, 1, 0]]];
   const [NEAR, FAR] = [0.05, 260];
   const wide = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, FAR / (NEAR - FAR), -1, 0, 0, (FAR * NEAR) / (NEAR - FAR), 0];
   window.town = {
     async load() {
       const P = new Float32Array(await (await fetch('/points')).arrayBuffer());
+      open = new Uint8Array(await (await fetch('/open')).arrayBuffer());
       count = P.length / 9;
       cells = [];
       for (let t = 0; t < count; t += 1) {
@@ -217,6 +264,8 @@ const PAGE = async () => {
       for (let i = 0; i < P.length; i += 1 << 22) gpu.queue.writeBuffer(points, i * 4, P, i, Math.min(1 << 22, P.length - i));
       seen = gpu.createBuffer({ size: count * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
       for (const s of Object.values(targets)) s.group = gpu.createBindGroup({ layout: two, entries: [{ binding: 0, resource: s.deep }, { binding: 1, resource: { buffer: seen } }] });
+      since = 0;
+      sift(null);
     },
     async eyes(list, how) {
       for (const e of list) for (const [r, u, b] of WAYS) {
@@ -225,6 +274,7 @@ const PAGE = async () => {
         look(SIZE, times(wide, looking(r, u, b, e)), 'back', sides, how);
       }
       await settled();
+      if (how !== 'check') await tire(list.length, 400);                // in a check they are counted to its end
     },
     // From one place, each way in PIECES by PIECES pictures.
     async stare(e) {
@@ -237,6 +287,7 @@ const PAGE = async () => {
         look(SIZE, times(piece, times(wide, looking(r, u, b, e))), 'back', sides);
       }
       await settled();
+      await tire(20, 400);
     },
     async sun(way) {
       const l = Math.hypot(...way);
@@ -254,15 +305,12 @@ const PAGE = async () => {
         look(SUN, times([2 / T, 0, 0, 0, 0, 2 / T, 0, 0, 0, 0, -1 / 500, 0, 0, 0, 0.5, 1], looking(r, u, b, mid)), 'none', sides);
       }
       await settled();
+      await tire(400, 400);
     },
     async done() {
-      const back = gpu.createBuffer({ size: count * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-      const work = gpu.createCommandEncoder();
-      work.copyBufferToBuffer(seen, 0, back, 0, count * 4);
-      gpu.queue.submit([work.finish()]);
-      await back.mapAsync(GPUMapMode.READ);
-      await fetch('/seen', { method: 'POST', body: back.getMappedRange().slice(0) });
-      back.destroy();
+      const now = await read();
+      await fetch('/seen', { method: 'POST', body: now.buffer });
+      sift(now);
     },
   };
 };
@@ -270,18 +318,28 @@ const PAGE = async () => {
 // ---- at work ----
 const ground = makeGround();
 for (const r of Object.values(ground.rooms)) r.open = true;
+const IN = 0.6;                                                       // metres round a room that count as in it: interiors/index.js, heres()
+const indoors = (x, z) => INTERIORS.some((r) => within(r, x, z, IN));
 function eyesOf(mode) {
   ground.dress(mode);
   const out = [];
   const range = (a, b, step) => { const n = Math.max(1, Math.ceil((b - a) / step)); return Array.from({ length: n }, (_, i) => a + ((b - a) * (i + 0.5)) / n); };
   let odd = 0;
-  for (let x = TOWN.x[0]; x <= TOWN.x[1]; x += GRID) for (let z = TOWN.z[0]; z <= TOWN.z[1]; z += GRID) if (ground.still(x, z) >= CLOSE) {
+  // Up on the wall and its stairs a visitor is among posts and rails: there half as far apart.
+  for (let i = 0; TOWN.x[0] + (i * GRID) / 2 <= TOWN.x[1]; i += 1) for (let k = 0; TOWN.z[0] + (k * GRID) / 2 <= TOWN.z[1]; k += 1) {
+    const [x, z] = [TOWN.x[0] + (i * GRID) / 2, TOWN.z[0] + (k * GRID) / 2];
+    if (ground.still(x, z) < CLOSE || indoors(x, z) || ((i % 2 || k % 2) && height(x, z) < HIGH)) continue;
     out.push([x, height(x, z) + EYE, z]);
     if ((odd = 1 - odd)) out.push([x, height(x, z) + EYE + JUMP, z]);
   }
   for (const x of range(-DOOR.half, DOOR.half, 0.4)) for (const y of range(0, DOOR.h, 0.4)) out.push([x, y, DOOR.hand - 0.4]);
-  for (const { door, windows, floor = 0 } of INTERIORS) for (const [a, b, y0, y1] of [[door.mid - door.w / 2, door.mid + door.w / 2, 0, door.h], ...windows]) {
-    for (const s of range(a, b, 0.4)) for (const y of range(y0, y1, 0.4)) for (const deep of [door.front, (door.front + door.inner) / 2]) out.push(door.out[0] ? [deep, GROUND + floor + y, s] : [s, GROUND + floor + y, deep]);
+  for (const { door, room, windows, floor = 0 } of INTERIORS) for (const [a, b, y0, y1] of [[door.mid - door.w / 2, door.mid + door.w / 2, 0, door.h], ...windows]) {
+    for (const s of range(a, b, 0.4)) for (const y of range(y0, y1, 0.4)) for (const off of [0.01, 0.35]) {
+      const way = door.out[0] || door.out[1];
+      const side = door.out[0] ? room.x : room.z;
+      const deep = side[way > 0 ? 1 : 0] + way * (IN + off);
+      out.push(door.out[0] ? [deep, GROUND + floor + y, s] : [s, GROUND + floor + y, deep]);
+    }
   }
   return out.map((e, i) => [Math.imul(i + 1, 2654435761) >>> 0, e]).sort((a, b) => a[0] - b[0]).map(([, e]) => e);
 }
@@ -293,22 +351,28 @@ function anywhere(mode, turn) {
   const out = [];
   while (out.length < AGAIN) {
     const [x, z] = [TOWN.x, TOWN.z].map(([a, b]) => a + (b - a) * dice());
-    if (ground.still(x, z) >= CLOSE) out.push([x, height(x, z) + EYE + (out.length % 2 ? JUMP * dice() : 0.1 * dice() - 0.05), z]);
+    if (ground.still(x, z) >= CLOSE && !indoors(x, z)) out.push([x, height(x, z) + EYE + (out.length % 2 ? JUMP * dice() : 0.1 * dice() - 0.05), z]);
   }
   return out;
 }
 const STANDS = Object.values(JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'shoot-village.mjs'), '--stands'], { encoding: 'utf8', maxBuffer: 1 << 26 })));
 const files = {};
 for (const name of new Set(PASSES.flatMap((p) => p.files))) files[name] = await lay(name);
+// Whose lists are of the files as they are now, all that are judged together: those stay.
+const prints = Object.fromEntries(Object.entries(files).map(([name, { print: p }]) => [name, p]));
+const stands = (name) => changed(readFileSync(path.join(FROM, name + '.glb')), prints)?.length === 0;
+const kept = new Set(KEEP || args.includes('--all') ? [] : [TOWN_FILES, REST].map((g) => [...new Set(['day', 'night'].flatMap(g))]).filter((g) => g.every(stands)).flat());
 const vite = await createServer({ root: ROOT, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom' });
 const { sunDir } = await vite.ssrLoadModule('/src/world/sky.js');
 const suns = HOURS.map((h) => sunDir(h)).map((v) => [v.x, v.y, v.z]);
 await vite.close();
 
 let points = null;
+let open = null;
 let got = null;
 const server = http.createServer((q, a) => {
   if (q.url === '/points') { a.setHeader('content-type', 'application/octet-stream'); a.end(Buffer.from(points.buffer, points.byteOffset, points.byteLength)); return; }
+  if (q.url === '/open') { a.setHeader('content-type', 'application/octet-stream'); a.end(Buffer.from(open)); return; }
   if (q.url === '/seen') { const parts = []; q.on('data', (d) => parts.push(d)); q.on('end', () => { got = Buffer.concat(parts); a.end('ok'); }); return; }
   a.setHeader('content-type', 'text/html');
   a.end('<!doctype html><title>buried faces</title>');
@@ -319,7 +383,7 @@ const page = await browser.newPage();
 await page.goto('http://127.0.0.1:' + server.address().port + '/');
 await page.evaluate(PAGE);
 
-for (const { files: drawn, judge, mode } of PASSES) {
+for (const { files: drawn, judge, mode } of PASSES.filter((p) => !kept.has(p.judge[0]))) {
   const started = Date.now();
   const list = [];                                                     // [cell, thing, triangle]
   const v = new THREE.Vector3();
@@ -341,12 +405,13 @@ for (const { files: drawn, judge, mode } of PASSES) {
   list.sort((p, q) => p[0] - q[0]);
   points = new Float32Array(list.length * 9);
   list.forEach(([, t, i], n) => { for (let k = 0; k < 3; k += 1) for (let j = 0; j < 3; j += 1) points[n * 9 + k * 3 + j] = t.at[t.shape.I[i + k] * 3 + j]; });
+  open = Uint8Array.from(list, ([, t, i]) => (t.stays && !t.stays[i / 3] ? 1 : 0));
   await page.evaluate(() => window.town.load());
   for (const name of judge) for (const by of drawn) files[name].by[by] = files[by].print;
   if (!KEEP) for (const s of mode === 'day' ? suns : [MOON]) await page.evaluate((w) => window.town.sun(w), s);
   const eyes = KEEP ? [] : eyesOf(mode);
   for (let i = 0; i < eyes.length; i += 40) await page.evaluate((l) => window.town.eyes(l), eyes.slice(i, i + 40));
-  const stares = KEEP ? MEND?.[mode] ?? [] : STANDS.filter((s) => !s.mode || s.mode === mode).map((s) => [s.at[0], (s.level === 'floor' ? 0 : height(...s.at)) + EYE, s.at[1]]);
+  const stares = KEEP ? MEND?.[mode] ?? [] : [...STANDS.filter((s) => !s.mode || s.mode === mode).map((s) => [s.at[0], (s.level === 'floor' ? 0 : height(...s.at)) + EYE, s.at[1]]), ...EYES[mode]];
   for (const e of stares) await page.evaluate((at) => window.town.stare(at), e);
   await page.evaluate(() => window.town.done());
   const seen = () => new Uint32Array(got.buffer.slice(got.byteOffset, got.byteOffset + got.length));
@@ -388,11 +453,17 @@ server.close();
 
 let whole = 0;
 for (const { name, things, by } of Object.values(files)) {
+  if (kept.has(name)) {
+    const was = goes(readFileSync(path.join(FROM, name + '.glb')));
+    whole += was;
+    console.log(name.padEnd(12) + String(was).padStart(8) + ' triangles are not drawn, as before: nothing has changed');
+    continue;
+  }
   const list = Buffer.concat(things.map((t) => (t.stays ? Buffer.from(t.stays.map((s) => 1 - s)) : Buffer.alloc(t.shape.I.length / 3))));
   for (let i = 0; i < list.length; i += 1) if (list[i] && !list[i - 1] && !list[i + 1]) list[i] = 0;      // one by itself costs a visitor more to be told than to draw
-  const goes = list.reduce((n, g) => n + g, 0);
-  whole += goes;
-  console.log(name.padEnd(12) + String(goes).padStart(8) + ' of ' + list.length + ' triangles are not drawn');
+  const out_ = list.reduce((n, g) => n + g, 0);
+  whole += out_;
+  console.log(name.padEnd(12) + String(out_).padStart(8) + ' of ' + list.length + ' triangles are not drawn');
   if (args.includes('--count')) continue;
   const file = path.join(FROM, name + '.glb');
   const out = withList(readFileSync(file), list, by);
