@@ -39,7 +39,7 @@ import { makeCompanion } from './companion.js';
 import { unbury } from './buried.js';
 import { divide, lays, painter, smoothed, unstepped } from './batch.js';
 import { KIND, makeBundle } from './bundle.js';
-import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampGrid, villageMaterial } from './material.js';
+import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampCells, lampGrid, villageMaterial } from './material.js';
 import { clouds, ranges } from './distance.js';
 import { sortOf } from './finish.js';
 import { skyClock } from '../aurora.js';
@@ -378,7 +378,7 @@ async function build(ctx, world) {
   function district(d, own) {
     const mine = {
       ...uniforms, vlSunDir: { value: toSun }, vlSun: { value: rig.color(...OPEN[mode].sun) }, vlTexel: { value: 1 / SHADOW }, vlShadow: { value: null }, vlShadowM: { value: new THREE.Matrix4() },
-      vlGlintAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlGlintOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlCell: { value: lampGrid([], { x: 0, z: 0, step: 1, deep: 1 }, LAMP_ROOM[mode].rows) }, vlGrid: { value: new THREE.Vector4() },
+      vlGlintAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlGlintOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlCell: { value: lampCells({ THREE }) }, vlGrid: { value: new THREE.Vector4() },
       vlBody: { value: new Float32Array(BODIES * 4) }, vlBodyR: { value: new Float32Array(BODIES) },
     };
     const stood = new THREE.Group();
@@ -453,7 +453,7 @@ async function build(ctx, world) {
         s.uniforms.vlLampOf.value.set([c.r, c.g, c.b, l.w], i * 4);
       });
       s.uniforms.vlGrid.value.set(grid.x, grid.z, grid.step, grid.deep);
-      s.uniforms.vlCell.value.set(lampGrid(s.lit, grid, LAMP_ROOM[mode].rows));
+      lampGrid(s.lit, grid, s.uniforms.vlCell.value);
     }
   }
   const stages = [home];                                             // the forecourt, and each district as it comes in
@@ -800,7 +800,10 @@ async function build(ctx, world) {
     dispose() {
       gone = true;
       indoors.dispose();
-      for (const s of stages) s.depth?.dispose();
+      for (const s of stages) {
+        s.depth?.dispose();
+        s.uniforms.vlCell.value.dispose();
+      }
       for (const h of heralds.children) h.geometry.dispose();
       for (const d of distance) d.dispose();
       table.dispose();

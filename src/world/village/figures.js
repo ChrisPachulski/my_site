@@ -23,6 +23,7 @@ const FEET = 16;                                                       // how fa
 const CROWD = { steps: [0.012, 0.02, 0.035, 0.06], from: [4, 6.5, 10, 15], still: 15, small: 20, gone: 55 };     // those nobody asks (thinned()): there are many of them in one view. still: from where their likeness stands for them;
                                                                        // gone: one who walks is then 24 pixels tall, and is not drawn
 const FROM = [11, 26, 60];                                             // and from how far
+const ASKED = { steps: CROWD.steps, from: [6, 9, 15, 25] };             // people one can ask, and the beasts of a herd: thinned like the crowd, from further off. At each a corner is out by two pixels of a 900 pixel high page at the most
 const WALKERS = new WeakMap();                                        // a village's: where each who walks is
 const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
 const STAND = 48;                                                     // and how many they may be
@@ -330,7 +331,8 @@ vec3 vlPaint = diffuseColor.rgb;`);
 // levelsOf() for those there are many of, who are seen from further off: a corner is joined to every other of its cell, part and finish that is much of its colour and
 // looks the same way, front or back, where levelsOf() keeps nine ways and finer dyes apart; a face that is there already is left out. That leaves a third of a
 // figure at twelve metres and a sixth at twenty-four. What is thinner than a cell and longer (a staff, a strap) stays as it was.
-function thinned({ THREE }, geometry, steps) {
+function thinned({ THREE }, geometry, steps, bones = []) {
+  const head = bones.indexOf('head');
   const { position: P, normal: N, color: C, vlAux: A, vlPart: B } = geometry.attributes;
   const whole = geometry.index.array;
   const kinds = new Map();
@@ -342,12 +344,32 @@ function thinned({ THREE }, geometry, steps) {
     return kinds.get(key);
   });
   const to = new Uint32Array(P.count);
+  // Round the eyes the cells grow five times slower: in a body's own the skin of a face closed over them, from six metres on.
+  const face = new Uint8Array(P.count);
+  if (head >= 0) {
+    const eyes = [[0, 0, 0, 0], [0, 0, 0, 0]];                         // left and right: the sum of its corners, and how many
+    const its = (i) => B.getX(i) === head;
+    for (let i = 0; i < P.count; i += 1) if (its(i) && A.getZ(i) === WEAR.eye[0]) { const e = eyes[P.getX(i) > 0 ? 1 : 0]; e[0] += P.getX(i); e[1] += P.getY(i); e[2] += P.getZ(i); e[3] += 1; }
+    for (let i = 0; i < P.count; i += 1) if (its(i)) face[i] = eyes.some(([x, y, z, n]) => n && Math.hypot(P.getX(i) - x / n, P.getY(i) - y / n, P.getZ(i) - z / n) < 0.030) ? 1 : 0;
+  }
+  // Writing somebody holds, plain and all but black, stays whole: its lines are thinner than any cell.
+  const ink = Uint8Array.from({ length: P.count }, (_, i) => (A.getZ(i) === WEAR.plain[0] && /^hand/.test(bones[B.getX(i)]) && Math.max(C.getX(i), C.getY(i), C.getZ(i)) < 0.03 ? 1 : 0));
   const cell = (v, step) => Math.floor(v / step) + 512;
+  // A face whose corners moved past each other shows its back, dark, and nothing where backs are not drawn: it is turned round again.
+  const [was, is] = [new Float32Array(3), new Float32Array(3)];
+  const facing = (to, p, q, r) => {
+    const [ux, uy, uz] = [P.getX(q) - P.getX(p), P.getY(q) - P.getY(p), P.getZ(q) - P.getZ(p)];
+    const [vx, vy, vz] = [P.getX(r) - P.getX(p), P.getY(r) - P.getY(p), P.getZ(r) - P.getZ(p)];
+    to[0] = uy * vz - uz * vy; to[1] = uz * vx - ux * vz; to[2] = ux * vy - uy * vx;
+  };
+  const turned = (p, q, r, a, b, c) => { facing(was, p, q, r); facing(is, a, b, c); return was[0] * is[0] + was[1] * is[1] + was[2] * is[2] < 0; };
   const lists = [whole];
   for (const step of steps) {
     const first = new Map();
     for (let i = 0; i < P.count; i += 1) {
-      const by = A.getY(i) > 60 ? Math.min(step, 0.02) : step;         // a light keeps its shape
+      to[i] = i;
+      if (ink[i]) continue;
+      const by = face[i] ? step * 0.2 : A.getY(i) > 60 ? Math.min(step, 0.02) : step;         // a light keeps its shape
       const key = ((cell(P.getX(i), by) * 1024 + cell(P.getY(i), by)) * 1024 + cell(P.getZ(i), by)) * 4096 + own[i];
       const at = first.get(key);
       if (at === undefined) first.set(key, i);
@@ -364,6 +386,7 @@ function thinned({ THREE }, geometry, steps) {
         if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > 2 * step * step) got.push(p, q, r);
         continue;
       }
+      if (turned(p, q, r, a, b, c)) [b, c] = [c, b];
       while (a > b || a > c) [a, b, c] = [b, c, a];
       const key = (a * 65536 + b) * 65536 + c;
       if (there.has(key)) continue;
@@ -709,7 +732,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
   const paint = painter(ctx);
-  const from = actor.verb ? FROM : CROWD.from;
+  const lean = !actor.verb ? CROWD : actor.verb === 'call' ? null : ASKED;      // the companion, who comes close, is not
+  const from = lean ? lean.from : FROM;
   // Their body, all levels of it in one geometry, [first corner, how many] each; and the face it came with.
   async function embody(source, rough) {
     const mass = gather(ctx);
@@ -757,7 +781,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     if (rough) {
       const [whole, still] = thinned(ctx, geometry, [ROUGH.still]);
       levels = [...from.map(() => whole), still];
-    } else levels = actor.verb ? levelsOf(ctx, geometry, STEPS) : thinned(ctx, geometry, CROWD.steps);
+    } else levels = lean ? thinned(ctx, geometry, lean.steps, bones.map(([name]) => name)) : levelsOf(ctx, geometry, STEPS);
     return { geometry, levels, rough, face: loan?.face ?? source.userData.face };
   }
   const plain = !source.userData.like && !source.children.some((o) => o.geometry?.userData.ramp);      // a stand-in is coarse as it is
@@ -1324,28 +1348,42 @@ function shining(ctx, geometry, mesh, strong = 1) {
   const by = new Map();                                                // the bone a light goes with: of its corners the one of most colour, for a light may be white in its middle
   const much = (i) => Math.max(color.getX(i), color.getY(i), color.getZ(i)) - Math.min(color.getX(i), color.getY(i), color.getZ(i));
   for (let i = 0; i < color.count; i += 1) if (vlAux.getY(i) === WEAR.lit[2] && !(much(i) <= much(by.get(vlPart.getX(i)) ?? -1))) by.set(vlPart.getX(i), i);
-  const all = [...by.values()].map((one) => glowing(ctx, geometry, mesh, one, by.size > 1, strong));
-  return all.length ? { lamp: all[0].lamp, at: (turns) => all.forEach((g) => g.at(turns)), dispose: () => all.forEach((g) => g.dispose()) } : null;
+  return by.size ? glowing(ctx, geometry, mesh, [...by.values()], strong) : null;
 }
-// one: a corner of the light; strong: how much of a glow it has; small: one of several, whose glow is by its own size and lays none on the ground.
-function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, mesh, one, small, strong) {
-  const box = new THREE.Box3();
+// ones: a corner of each light, all of them in one draw; strong: how much of a glow they have. One of several has its glow by its own size and lays none on the ground.
+function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, mesh, ones, strong) {
+  const small = ones.length > 1;
   const v = new THREE.Vector3();
-  for (let i = 0; i < position.count; i += 1) if (vlAux.getY(i) === WEAR.lit[2] && vlPart.getX(i) === vlPart.getX(one)) box.expandByPoint(v.fromBufferAttribute(position, i));
-  const middle = box.getCenter(new THREE.Vector3());
-  const wide = small ? box.getSize(v).length() * 1.7 : 0.42 + box.getSize(v).length() * 0.5;
   const { x, y, z } = mesh.position;
-  const level = !small && wide < 0.7 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => Math.abs(height(x + a, z + b) - y) < 0.01);
-  const geometry = new THREE.BufferGeometry();
   const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24), 3));
-  geometry.setAttribute('corner', new THREE.BufferAttribute(new Float32Array([...CORNERS.flatMap((c) => [...c, 0]), ...CORNERS.flatMap((c) => [...c, 1])]), 3));
-  geometry.setIndex(level ? [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6] : [0, 1, 2, 0, 2, 3]);
-  const tint = new THREE.Vector3(color.getX(one), color.getY(one), color.getZ(one)).multiplyScalar(small ? 0.7 * strong : strong);
+  const [corners, tints, index] = [[], [], []];
+  const lights = ones.map((one, i) => {
+    const box = new THREE.Box3();
+    for (let k = 0; k < position.count; k += 1) if (vlAux.getY(k) === WEAR.lit[2] && vlPart.getX(k) === vlPart.getX(one)) box.expandByPoint(v.fromBufferAttribute(position, k));
+    const size = box.getSize(v).length();
+    const wide = small ? size * 1.7 : 0.42 + size * 0.5;
+    const tint = new THREE.Vector3(color.getX(one), color.getY(one), color.getZ(one)).multiplyScalar(small ? 0.7 * strong : strong);
+    const level = !small && wide < 0.7 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => Math.abs(height(x + a, z + b) - y) < 0.01);
+    for (const flat of level ? [0, 1] : [0]) {
+      const n = corners.length / 4;
+      index.push(...(flat ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]).map((k) => n + k));
+      for (const c of CORNERS) {
+        corners.push(...c, flat, i);
+        tints.push(...tint, wide);
+      }
+    }
+    return { middle: box.getCenter(new THREE.Vector3()), part: vlPart.getX(one) * 16, position: new THREE.Vector3(), tint };
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(corners.length / 4 * 3), 3));
+  geometry.setAttribute('corner', new THREE.BufferAttribute(new Float32Array(corners), 4));
+  geometry.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(tints), 4));
+  geometry.setIndex(index);
   const glow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-    uniforms: { tint: { value: tint }, wide: { value: wide }, up: { value: 0 } },
-    vertexShader: 'attribute vec3 corner; uniform float wide; uniform float up; varying vec3 vAt; varying float vUp; void main() { vAt = corner; vUp = up + corner.y * wide; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ' + (y + 0.012).toFixed(3) + ', o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xyz += vec3(corner.xy * wide, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform vec3 tint; varying vec3 vAt; varying float vUp; void main() { float r = length(vAt.xy); float a = pow(max(1.0 - r, 0.0), vAt.z > 0.5 ? 1.7 : 2.4) * (vAt.z > 0.5 ? 0.16 : 0.42 * smoothstep(0.03, 0.50, vUp)); gl_FragColor = vec4(tint * a, 1.0);\n#include <colorspace_fragment>\n}',
+    uniforms: { at: { value: lights.map((l) => l.position) }, ground: { value: y + 0.012 } },
+    // up: it is gone before it reaches the ground, or the paving cut it off in a line
+    vertexShader: 'attribute vec4 corner; attribute vec4 tint; uniform vec3 at[' + ones.length + ']; uniform float ground; varying vec3 vAt; varying float vUp; varying vec3 vTint; void main() { vAt = corner.xyz; vTint = tint.rgb; vec3 own = at[int(corner.w + 0.5)]; vUp = own.y + corner.y * tint.w; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(own, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ground, o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(own, 1.0); p.xyz += vec3(corner.xy * tint.w, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'varying vec3 vTint; varying vec3 vAt; varying float vUp; void main() { float r = length(vAt.xy); float a = pow(max(1.0 - r, 0.0), vAt.z > 0.5 ? 1.7 : 2.4) * (vAt.z > 0.5 ? 0.16 : 0.42 * smoothstep(0.03, 0.50, vUp)); gl_FragColor = vec4(vTint * a, 1.0);\n#include <colorspace_fragment>\n}',
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false,
   }));
   glow.name = 'village-shining';
@@ -1354,11 +1392,8 @@ function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, 
   mesh.add(glow);
   const turn = new THREE.Matrix4();
   return {
-    lamp: { position: glow.position, tint },
-    at(turns) {
-      glow.position.copy(middle).applyMatrix4(turn.fromArray(turns, vlPart.getX(one) * 16));
-      glow.material.uniforms.up.value = glow.position.y;              // it is gone before it reaches the ground, or the paving cut it off in a line
-    },
+    lamp: lights[0],
+    at: (turns) => lights.forEach((l) => l.position.copy(l.middle).applyMatrix4(turn.fromArray(turns, l.part))),
     dispose() { geometry.dispose(); glow.material.dispose(); },
   };
 }
