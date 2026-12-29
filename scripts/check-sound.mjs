@@ -155,7 +155,7 @@ async function run(browser, mode) {
     const off = window.__world.on('frame', () => {
       const t = performance.now();
       const { scene, annex } = window.__world.inspect();
-      if (name === 'smith') { if (blows(annex.village.figures.find((f) => f.id === name).turns, (t - last) / 1000)) does.push(t / 1000); } else {
+      if (name === 'smith') { if (blows(annex.village.figures.find((f) => f.id === name).turns, Math.min(0.2, (t - last) / 1000))) does.push(t / 1000); } else {
         const now = scene.getObjectByName(name).material.uniforms.dgBreath.value;
         if (breath > 0.97 && now < breath && !out) { out = true; does.push(t / 1000); }
         if (now < 0.5) out = false;

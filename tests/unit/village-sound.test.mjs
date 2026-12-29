@@ -81,7 +81,7 @@ test('each blow the smith is seen to strike is told, at 60 frames a second and a
 
 // ---- the whole of it, on a browser made of nothing ----
 
-function stage({ missing = [], refuse = false } = {}) {
+function stage({ missing = [], refuse = false, random } = {}) {
   const [attrs, on, asked, made] = [new Map(), {}, [], []];
   const param = (value) => ({ value, setTargetAtTime(v) { this.value = v; }, setValueAtTime(v) { this.value = v; }, linearRampToValueAtTime(v) { this.value = v; }, cancelScheduledValues() {} });
   const node = (more) => ({ connect: (to) => to, disconnect() {}, ...more });
@@ -109,7 +109,7 @@ function stage({ missing = [], refuse = false } = {}) {
   const here = { figures: [], indoors: { here: () => null, probe: () => Object.fromEntries(INTERIORS.map((r) => [r.id, { open: 0 }])) } };
   const send = (type) => { for (const fn of on[type] ?? []) fn({}); };
   return {
-    engine, scene, here, asked, made, send, sound: makeSound(engine),
+    engine, scene, here, asked, made, send, sound: makeSound(engine, { random }),
     press(now) { if (now) attrs.set('data-walk-sound', 'on'); else attrs.delete('data-walk-sound'); send('walk:sound'); },
     hide(now) { document.visibilityState = now ? 'hidden' : 'visible'; send('visibilitychange'); },
     restore() { for (const [k, d] of Object.entries(kept)) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; },
@@ -183,6 +183,20 @@ test('a dragon that breathes slowly is heard as it breathes out and not before; 
   let still = 0;
   await frames(s, 200, 6, (q) => { if (q > 3) still = Math.max(still, heardNow(s, 'dragon')); });
   assert.equal(still, 1);
+});
+
+test('the smith at work is not heard between his blows, however many go unseen; one whose arm is still, now and then', async (t) => {
+  const s = stage({ random: () => 0 });                                // the first is due at once, near enough
+  t.after(() => { s.sound.stop(); s.restore(); });
+  const smith = { id: 'smith', turns: new Float32Array(16), actor: { pose: 'strike', day: { figure: 'caster' }, night: { figure: 'badger-smith' } }, mesh: { position: { x: AT.x + 2, y: 0, z: AT.z } } };
+  s.here.figures.push(smith);
+  s.press(true);
+  s.sound.start();
+  let heard_ = 0;
+  await frames(s, 100, 6, (q) => { smith.turns[0] = 0.01 * Math.sin(q); heard_ = Math.max(heard_, heardNow(s, 'smith')); });
+  assert.equal(heard_, 0, 'he was heard with no blow');
+  await frames(s, 100, 6, () => { heard_ = Math.max(heard_, heardNow(s, 'smith')); });
+  assert.equal(heard_, 1);
 });
 
 test('a donkey and a hatchling answer a hand, at once and once; the wings are heard only while the drake is aloft, and go with it', async (t) => {

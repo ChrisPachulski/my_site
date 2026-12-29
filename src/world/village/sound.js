@@ -153,7 +153,7 @@ export function makeSound(engine, { random = Math.random } = {}) {
   let was = {};                                                       // what was seen of the live things: the dragon's breath, the doors
   let blows = makeBlows();
   const stroked = new WeakMap();                                      // a beast -> how often it had been stroked when last looked at
-  let struck = -99;
+  let worked = -99;                                                   // when the smith's arm was last seen to move
   let stirred = -99;                                                  // when the dragon's chest was last seen to move
 
   // ---- the context, made at the first press and not before ----
@@ -327,7 +327,7 @@ export function makeSound(engine, { random = Math.random } = {}) {
       const { every } = HEARD[name];
       if (!every) continue;
       due[name] ??= t + between([0.15, 0.7], random) * every[0];
-      if (name === 'smith' && t - struck < 5) continue;                // his next blow is it (watch())
+      if (name === 'smith' && t - worked < 4) continue;                // he is at work: his next blow is it, though slow frames let some go by (watch())
       if (name === 'dragon' && t - stirred < 4) continue;              // it breathes, however slowly the frames come: heard as it does (watch())
       if (t < due[name] || !files.get(name)) continue;
       due[name] = once(name) ? t + between(every, random) : t + 1.5;    // nobody near it: asked again soon
@@ -344,7 +344,10 @@ export function makeSound(engine, { random = Math.random } = {}) {
     }
     if (mode === 'day') {
       const turns = here.figures.find((f) => f.id === 'smith')?.turns;
-      if (turns && blows(turns, dt)) { struck = t; if (t >= due.smith && once('smith')) due.smith = t + between(HEARD.smith.every, random); }
+      const pose = turns?.reduce((sum, n) => sum + n, 0);
+      if (was.pose !== undefined && pose !== was.pose) worked = t;
+      was.pose = pose;
+      if (turns && blows(turns, dt) && t >= due.smith && once('smith')) due.smith = t + between(HEARD.smith.every, random);
     } else {
       const u = live('dragon')?.material?.uniforms;
       const breath = u?.dgBreath?.value ?? 0;
@@ -372,7 +375,7 @@ export function makeSound(engine, { random = Math.random } = {}) {
     for (const name of Object.keys(due)) delete due[name];
     was = {};
     blows = makeBlows();
-    struck = stirred = -99;
+    worked = stirred = -99;
     fetchAll(Object.keys(spots));
   }
   function mix() {
