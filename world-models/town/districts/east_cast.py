@@ -204,7 +204,7 @@ def conjurer(M):
         light = P_.shell(ball(r * p.s, tuple(at), 2), [(tone, tone), (core, core)], 'lit')
         light.K = np.clip((light.V[:, 1] - at[1]) / (r * p.s) + 1.15, 0, 1)
         p.rig.add('orb%d' % k, 'lit-wisp', light)
-    p.glows = 0.3                                                    # at 1 the three of them, an arm's length off, burnt the folds out of the pale robe
+    p.glows = 1.0                                                    # as they are: for whoever stands before them figures.js dims them (vFar)
     return p
 
 
