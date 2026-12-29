@@ -34,7 +34,7 @@ FORMS = {
 
 
 def seed_of(extra):
-    return tkit.h(repr(sorted((k, str(v)) for k, v in extra.items() if k not in ('look', 'form'))), 99991)
+    return tkit.h(repr(sorted((k, str(v)) for k, v in extra.items() if k not in ('look', 'form', 'loose'))), 99991)
 
 
 def own(seed, k, a=-1.0, b=1.0):
@@ -135,7 +135,7 @@ def modelled(m, s, w, n, brow, smile, old, soft):
     return f, long
 
 
-def human(skin='a', hair='black', cut='crop', beard=None, years=30, iris='brown', wide=1.0, jaw=1.0, nose=1.0, brow=1.0, look=(0, 0), smile=0.45, child=False, form=None):
+def human(skin='a', hair='black', cut='crop', beard=None, years=30, iris='brown', wide=1.0, jaw=1.0, nose=1.0, brow=1.0, look=(0, 0), smile=0.45, child=False, form=None, loose=False):
     extra = dict(skin=skin, hair=hair, cut=cut, beard=beard, years=years, iris=iris, wide=wide, jaw=jaw, nose=nose, brow=brow, smile=smile, child=child)
     s = seed_of(extra)
     old = max(0.0, min(1.0, (years - 38) / 30))
@@ -210,7 +210,7 @@ def human(skin='a', hair='black', cut='crop', beard=None, years=30, iris='brown'
     tris = 2700 * (0.55 + 0.45 * P_.RICH if P_.RICH < 1 else 1.0)
     out = [('stone-skin' if skin not in 'be' else 'stone-skin-deep', mould(f, 0.0015, tris / level(), tones(skin, s), 'skin', tint, eps=0.0019, dear=dear, light=calm, hold=0.15))]
     out += [heads.eye((sg * ew, EY, EZ), BALL, iris, (look[0] * 0.8 - sg * 1.0, look[1] * 0.35 - 1), 0.445, 0.165) for sg in (-1, 1)]
-    out += heads.hairs(hair, cut, beard, wide, jaw, brow, old, long, form)
+    out += heads.hairs(hair, cut, beard, wide, jaw, brow, old, long, form, loose)
     return out
 
 
@@ -237,7 +237,7 @@ LEFT = {'caster': (0.9, 0.5, 0.0), 'caster-boy': (0.55, 0.2, 0.9), 'client-d': (
 def card(extra, name=''):
     """What the shader is told of a face (figures.js, face()): [eye's middle from the nose, how wide, the brows' weight, years 0 to 1, smile, how dark the
     stubble is, how much the lips are coloured, bald (1), or under 0 for hair: -1 and 25 times what recede() says, how wide open the eyes are, and LEFT; and for a face of FORMS its mouth's three and 0.1 and its hood], then the hair's colour by day and by night."""
-    x = {'skin': 'a', 'hair': 'black', 'cut': 'crop', 'beard': None, 'years': 30, 'iris': 'brown', 'wide': 1.0, 'jaw': 1.0, 'nose': 1.0, 'brow': 1.0, 'smile': 0.45, 'child': False, 'form': None, **extra}
+    x = {'skin': 'a', 'hair': 'black', 'cut': 'crop', 'beard': None, 'years': 30, 'iris': 'brown', 'wide': 1.0, 'jaw': 1.0, 'nose': 1.0, 'brow': 1.0, 'smile': 0.45, 'child': False, 'form': None, 'loose': False, **extra}
     m = FORMS.get(x['form'])
     old = max(0.0, min(1.0, (x['years'] - 38) / 30))
     soft = x['child'] or x['brow'] < 0.7
@@ -306,6 +306,43 @@ def locks(f, roots, flow, long, wide, high, curl, ramp, seed, steps=3, tone=0.0,
     return skin(V, T, Nv[T].reshape(-1, 3), np.clip(K, 0, 1).reshape(-1)[T].ravel(), ramp, 'hair')
 
 
+def stray(f, roots, flow, long, wide, curl, ramp, seed, steps=5):
+    """Curls that have come loose at the hair's edge: thin locks that leave the head, hang and turn up at the end. No two alike."""
+    from polish.folk import onto, skin, unit
+    rr = np.random.default_rng(int(seed) % (1 << 31))
+    n = len(roots)
+    P, N = onto(f, roots, 0.0)
+    size = rr.uniform(0.55, 1.35, n)
+    t = unit(flow(P) + N * rr.uniform(0.05, 0.50, n)[:, None] + 0.30 * rr.normal(size=(n, 3)))
+    b = unit(np.cross(N, t))
+    turn = rr.choice([-1.0, 1.0], n) * rr.uniform(0.6, 1.3, n)
+    G, M, K = [], [], []
+    for i in range(steps + 1):
+        u = i / steps
+        w = np.interp(u, [0, 0.3, 0.7, 1], [0.8, 1.0, 0.70, 0.08]) * wide * size[:, None]
+        up = unit(np.cross(t, b))
+        G.append(np.stack([P - b * w, P + up * w * 0.75, P + b * w], 1))
+        M.append(np.stack([unit(up * 0.8 - b * 0.6), up, unit(up * 0.8 + b * 0.6)], 1))
+        K.append(np.full((n, 3), 0.55 + 0.20 * u) + rr.uniform(-0.08, 0.08, n)[:, None])
+        P = P + t * (long * size / steps)[:, None]
+        a = np.radians(curl / steps) * (0.4 + 1.2 * u)
+        t = unit(t + np.array([0, -0.22, 0]) + (up * np.sin(a) + b * (0.7 * np.sin(a) * turn)[:, None]))
+        b = unit(b - t * (b * t).sum(axis=1)[:, None])
+    G, M, K = [np.stack(v, 1) for v in (G, M, K)]
+    i, j = [a.ravel() for a in np.meshgrid(np.arange(steps), np.arange(2), indexing='ij')]
+    a, b_, c, d = i * 3 + j, i * 3 + j + 1, i * 3 + j + 4, i * 3 + j + 3
+    T = np.stack([np.stack([a, b_, c], 1), np.stack([a, c, d], 1)], 1).reshape(-1, 3)
+    T = (T[None] + np.arange(n)[:, None, None] * (steps + 1) * 3).reshape(-1, 3)
+    V, Nv, Kv = G.reshape(-1, 3), M.reshape(-1, 3), np.clip(K, 0, 1).reshape(-1)
+    A = V[T]
+    over = (np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]) * Nv[T].mean(axis=1)).sum(axis=1) < 0
+    T[over] = T[over][:, ::-1]
+    T = np.concatenate([T, T[:, ::-1]])                                 # seen from below as well
+    Nn = Nv[T]
+    Nn[len(T) // 2:] *= -1
+    return skin(V, T, Nn.reshape(-1, 3), Kv[T].ravel(), ramp, 'hair')
+
+
 CROWN = np.array([0.006, 0.206, -0.052])
 CUTS = {
     # a cut: how many locks, how long, wide and high each is, how far it curls, in how many steps; the same for the row along its edge
@@ -335,7 +372,7 @@ def combed(cut, seed, old):
     return flow
 
 
-def hairs(hair, cut, beard, wide, jaw, brow, old, long=0.0, form=None):
+def hairs(hair, cut, beard, wide, jaw, brow, old, long=0.0, form=None, loose=False):
     """A dark cap, the locks over it, and along the brow, the temples and the nape small ones whose points lie on the skin."""
     from polish.folk import among, unit
     name = 'stone-hair-grey' if hair in ('grey', 'white') else 'stone-hair'
@@ -353,7 +390,13 @@ def hairs(hair, cut, beard, wide, jaw, brow, old, long=0.0, form=None):
             inside = lambda P, edge=edge: (lambda d: (d < 0.0012) & (d > -0.0070) & ((P[:, 1] > 0.074) | (P[:, 2] < -0.018)) if edge else d < -0.0055)(ragged.d(P.astype(F32)))      # noqa: E731
             roots = among(scalp, middle, inside, round(n * rich), seed + edge)
             flow = combed(cut, seed, old)
-            laid.append((name, locks(scalp.fat(0.0002 if edge else puff), roots, flow, long, w / rich ** 0.5, high, curl, ramp, seed + edge, steps, 0.06 if edge else 0.0)))
+            laid.append((name, locks(scalp.fat((0.0002 if puff < 0.005 or not loose else 0.0048) if edge else puff), roots, flow, long, w / rich ** 0.5, high, curl, ramp, seed + edge, steps, 0.06 if edge else 0.0)))
+        if loose:                                                        # at the brow, the temples and the nape, and a few on the crown, against the sky
+            n, long, w, curl = {'curls': (44, 0.027, 0.0017, 330), 'boy': (30, 0.028, 0.0015, 130)}.get(cut, (28, 0.019, 0.0013, 120))
+            brim = lambda P: (lambda d: (d < -0.0030) & (d > -0.0125) & (P[:, 2] > 0.030) & (P[:, 1] > 0.105))(ragged.d(P.astype(F32)))      # noqa: E731    over the cap's own edge at the brow, which was a black line
+            laid.append((name, locks(scalp.fat(puff), among(scalp, middle, brim, 30, seed + 23), lambda P: unit(np.stack([4.0 * P[:, 0], np.full(len(P), -0.8), np.full(len(P), 0.75)], 1)), {'curls': 0.026}.get(cut, 0.021), 0.0105, 0.0042, {'curls': 70}.get(cut, 24), ramp, seed + 29, 3, 0.02)))
+            edge = lambda P: (lambda d: ((d < 0.0005) & (d > -0.0090)) | ((d < -0.0090) & (P[:, 1] > 0.170) & (np.sin(P[:, 0] * 900 + P[:, 2] * 700) > 0.72)))(ragged.d(P.astype(F32)))      # noqa: E731
+            laid.append((name, stray(scalp.fat(puff + 0.0010), among(scalp, middle, edge, n, seed + 17), combed(cut, seed, old), long, w, curl, ramp, seed + 19)))
     elif cut == 'fringe':                                                 # bald on top: a wreath of it from ear to ear
         ring = blend(0.02, ell((0, 0.066, -0.095), (0.130, 0.050, 0.075), (14, 0, 0)), both(ell((0.085, 0.092, -0.012), (0.030, 0.030, 0.034))))
         laid.append((name, mould(within(scalp.fat(0.0012), ring, 0.012), 0.0045, 260 / level(), ramp, 'hair', lambda P: np.full(len(P), 0.36))))

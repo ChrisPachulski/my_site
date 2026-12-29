@@ -140,7 +140,7 @@ def young_player(M):
     rests(p, 'L', chin(p) + np.array([0.012, -0.020, 0.006]), (-0.012, -0.092, 0.0), [((0, 0, 1), (-0.8, 0.2, 0.2), 0.5), ((0, -1, 0), (-0.45, 0.85, -0.1), 0.4)], elbow=(0.24, 0.80, 0.44))
     aim = [((1, 0, 0), (0, -1, 0.0), 0.9), ((0, -1, 0), (0.35, -0.1, 0.9), 0.7)]
     both_ends(p, 'R', (((-0.20, 0.790, 0.58), (0.012, -0.09, 0), aim), dict(elbow=(-0.36, 0.86, 0.30))), (((-0.10, 0.800, 0.68), (0.012, -0.09, 0), aim), {}))
-    person(p, ('human', dict(skin='c', hair='black', cut='curls', beard='stubble', years=27, nose=1.0, look=(0, -8))), {'L': 'fist', 'R': 'flat'}, 'lap', 'red', girth=1.05)
+    person(p, ('human', dict(skin='c', hair='black', cut='curls', beard='stubble', years=27, nose=1.0, look=(0, -8), loose=True)), {'L': 'fist', 'R': 'flat'}, 'lap', 'red', girth=1.05)
     return p
 
 
@@ -217,7 +217,7 @@ def pump(p, M, first, second, lean, tilt):
 def boy(M):
     p = Person('caster-boy', h=1.3)
     pump(p, M, 0.08, 0.03, 9, 9)
-    person(p, ('human', dict(skin='c', hair='brown', cut='boy', years=11, iris='brown', child=True, nose=0.32, jaw=0.72, brow=0.5, wide=1.04, smile=0.8)), {'L': 'relax', 'R': 'grip'}, 'tunic', 'red', girth=0.92, head_size=1.16, hem=0.54)
+    person(p, ('human', dict(skin='c', hair='brown', cut='boy', years=11, iris='brown', child=True, nose=0.32, jaw=0.72, brow=0.5, wide=1.04, smile=0.8, loose=True)), {'L': 'relax', 'R': 'grip'}, 'tunic', 'red', girth=0.92, head_size=1.16, hem=0.54)
     return p
 
 
@@ -245,7 +245,7 @@ def client(M):
     aims = [((0, -1, 0), way, 1.0), ((1, 0, 0), (0.5, -0.8, 0), 0.3)]
     both_ends(p, 'R', ((base + way * 0.50 + np.array([0, 0.10, 0]), (0.004, -0.176, 0.031), aims), dict(start=[-55, 0, 5, -45, 0, 0, 0, 0])), ((base + way * 0.62, (0.004, -0.176, 0.031), aims), {}))
     rests(p, 'L', (0.17, 1.09, 0.235), (-0.02, -0.085, 0), [((0, -1, 0), (-0.55, 0.1, 0.80), 0.6), ((-1, 0, 0), (-0.6, 0.3, -0.6), 0.5)], elbow=(0.27, 1.12, 0.0))
-    person(p, ('human', dict(skin='e', hair='black', cut='crop', beard='short', years=36, nose=1.0, look=(0, -6))), {'L': 'fist', 'R': 'point'}, 'long', 'cream', toga='blue', shoe='boot')
+    person(p, ('human', dict(skin='e', hair='black', cut='crop', beard='short', years=36, nose=1.0, look=(0, -6), loose=True)), {'L': 'fist', 'R': 'point'}, 'long', 'cream', toga='blue', shoe='boot')
     return p
 
 
@@ -489,10 +489,18 @@ def ramp_of(cloth):
 PLUMB = {'client-n': 'brown'}                                        # whose cloak was draped on one who bends over a table: on another it is turned to hang as it did (figures.js, lent())
 
 
-def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, skin=None, hair=None):
+HANGS = {'caster-boy': 'red', 'caster': 'cream', 'client-d': 'cream', 'watcher-d': 'cream', 'water-d': 'cream'}      # of a lent body, the cloth that hangs from its shoulders and its belt
+
+
+def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, skin=None, hair=None, build=None):
     """size: the head's, against the body it is on. limbs: whose arms, hands and feet, where the body lent has none of its own. holds: who has the same thing in the same
-    hand, and lends that too: it is in the file once. skin, hair: of heads.SKINS and heads.HAIRS, instead of what that head has."""
+    hand, and lends that too: it is in the file once. skin, hair: of heads.SKINS and heads.HAIRS, instead of what that head has.
+    build: (how broad, how deep, how far the belly stands out in metres, how thick the limbs) against the body lent (figures.js, built()); its tunic's folds are drawn too."""
     p.like = {**{k: v for k, v in (('body', body), ('head', head), ('limbs', limbs)) if v}, 'size': size, 'dye': [[P_.CLOTH[a][1][0], ramp_of(b)] for a, b in (dye or {}).items()], 'less': [P_.CLOTH[c][1][0] if c in P_.CLOTH else c for c in less], **({'holds': holds} if holds else {}), **({'plumb': P_.CLOTH[PLUMB[body]][1][0]} if body in PLUMB else {})}
+    if build:
+        p.like['build'] = list(build)
+        if body in HANGS:
+            p.like['hung'] = P_.CLOTH[HANGS[body]][1][0]
     if skin:
         p.like['skin'] = [list(c) for c in heads.SKINS[skin]]
         if skin in 'be':                                             # with brown eyes, whatever that head's are
@@ -947,14 +955,18 @@ def wings_of(p, hands):
         sculpt.LEVEL, people.RICH = was, rich
 
 
-def somebody(name, h, bulk, pose, lend, lift=0.0, own=None, calm=1.0, wings=None, **k):
-    """own: (creature, size), a head that is not lent; wings: how the hands of a bird's own arms are held; calm: how much of their head they give a visitor who comes by, 1 for all."""
+def somebody(name, h, bulk, pose, lend, lift=0.0, own=None, calm=1.0, wings=None, stoop=0, **k):
+    """own: (creature, size), a head that is not lent; wings: how the hands of a bird's own arms are held; stoop: how far an old back is bent, degrees; calm: how much of their head they give a visitor who comes by, 1 for all."""
     def make(M):
         p = Person(name, h=h, bulk=bulk, lift=lift, calm=calm)
         for bone, (parent, head) in p.rig.bones.items():              # to the millimetre: thirty skeletons are three kilobytes
             p.rig.bones[bone] = (parent, type(head)([round(v, 3) for v in head]))
         like(p, **{'head': None, **lend})
         pose(p, **k)
+        if stoop:                                                    # from the hips up, the head lifted again to see who is there, the knees a little bent; the arms go with it
+            for bone, by in (('spine', 0.40), ('chest', 0.60), ('neck', 0.35), ('head', -0.95), ('thigh.L', -0.30), ('thigh.R', -0.30), ('shin.L', 0.55), ('shin.R', 0.55), ('foot.L', -0.25), ('foot.R', -0.25), ('upperarm.L', -0.45), ('upperarm.R', -0.45)):
+                a = p.pose.get(bone, (0, 0, 0))
+                p.pose[bone] = (a[0] + by * stoop, a[1], a[2])
         if not p.rig.parts:
             raise SystemExit(name + ' has nothing of its own in its hands')
         if lend.get('holds'):
@@ -1021,14 +1033,14 @@ COMPANY = {
         'buyer-a-d': (-15.88, 46.64, (-14.9, 44.9), somebody('buyer-a-d', 1.56, 0.96, buying, dict(holds='chat-b-d', body='water-d', head='water-d', skin='b', limbs='caster-boy', dye={'cream': 'olive', 'red': 'ochre', 'sage': 'olive'}, less=('#b8683c',)), calm=0.3)),
         'buyer-b-d': (-12.75, 65.45, (-14.5, 65.55), somebody('buyer-b-d', 1.68, 1.06, buying, dict(holds='chat-b-d', body='caster-boy', head='changer', skin='d', hair='grey', dye={'red': 'wool', 'cream': 'linen'}, size=0.92), calm=0.3)),
         'buyer-c-d': (15.08, 64.36, (14.6, 66.1), somebody('buyer-c-d', 1.76, 1.0, saying, dict(holds='chat-a-d', body='watcher-d', head='client-d', skin='a', dye={'toga': 'olive', 'cream': 'flax'}), body='watcher-d', turn_=5, has='purse', calm=0.3)),
-        'knot-a-d': (-3.62, 44.55, (-4.65, 44.4), somebody('knot-a-d', 1.70, 1.0, saying, dict(holds='talk-a-d', body='watcher-d', head='changer', skin='c', dye={'toga': 'linen', 'cream': 'dun'}), body='watcher-d', turn_=6)),
-        'knot-b-d': (-4.45, 43.38, (-4.65, 44.4), somebody('knot-b-d', 1.76, 1.06, idling, dict(body='caster-boy', head='player-d0', skin='e', dye={'red': 'rust', 'ochre': 'flax', 'cream': 'wool'}, size=0.92))),
+        'knot-a-d': (-3.62, 44.55, (-4.65, 44.4), somebody('knot-a-d', 1.68, 0.96, saying, dict(holds='talk-a-d', body='watcher-d', head='changer', skin='c', dye={'toga': 'linen', 'cream': 'dun'}, build=(0.94, 0.94, 0.0, 0.84)), body='watcher-d', turn_=6, stoop=20)),
+        'knot-b-d': (-4.45, 43.38, (-4.65, 44.4), somebody('knot-b-d', 1.72, 1.16, idling, dict(body='caster-boy', head='player-d0', skin='e', dye={'red': 'rust', 'ochre': 'flax', 'cream': 'wool'}, size=0.96, build=(1.30, 1.34, 0.105, 1.34)))),
         'knot-c-d': (-5.65, 44.25, (-4.65, 44.4), somebody('knot-c-d', 1.61, 0.94, clasped, dict(body='water-d', head='water-d', skin='a', limbs='caster-boy', dye={'cream': 'flax', 'red': 'madder', 'sage': 'dun'}, less=('#b8683c',)))),
-        'knot-d-d': (-4.8, 45.42, (-4.6, 44.4), somebody('knot-d-d', 1.10, 1.0, idling, dict(holds='knot-b-d', body='caster-boy', head='caster-boy', skin='d', hair='sandy', dye={'red': 'wool', 'ochre': 'dun', 'cream': 'linen'}), look_up=14)),
+        'knot-d-d': (-4.8, 45.42, (-4.6, 44.4), somebody('knot-d-d', 1.10, 1.0, idling, dict(holds='knot-b-d', body='caster-boy', head='caster-boy', skin='d', hair='sandy', dye={'red': 'wool', 'ochre': 'dun', 'cream': 'linen'}, size=1.24, build=(0.94, 1.06, 0.022, 0.92)), look_up=14)),
         'mouth-a-d': (-4.4, 72.6, (-5.6, 71.7), somebody('mouth-a-d', 1.75, 1.0, saying, dict(holds='chat-a-d', body='client-d', head='watcher-d', skin='b', hair='black', dye={'blue': 'madder', 'cream': 'flax'}), body='client-d', turn_=-5, has='purse')),
         'mouth-b-d': (-5.6, 71.7, (-4.4, 72.6), somebody('mouth-b-d', 1.68, 1.12, leaning, dict(holds='talk-b-d', body='caster', head='player-d1', skin='d', hair='brown', dye={'cream': 'dun', 'brown': 'linen'}, less=('#6a6a70', '#8a5f38')))),
         'customer-d': (22.7, 70.6, (22.8, 69.3), somebody('customer-d', 1.58, 0.93, buying, dict(holds='chat-b-d', body='water-d', head='water-d', skin='e', limbs='caster-boy', dye={'cream': 'linen', 'red': 'olive', 'sage': 'linen'}, less=('#b8683c',)), calm=0.3)),
-        'shopper-d': (-23.1, 65.6, (-26.0, 65.9), somebody('shopper-d', 1.73, 1.04, idling, dict(holds='knot-b-d', body='caster-boy', head='client-d', skin='c', dye={'red': 'linen', 'ochre': 'rust', 'cream': 'dun'}, size=0.92), calm=0.4)),
+        'shopper-d': (-23.1, 65.6, (-26.0, 65.9), somebody('shopper-d', 1.82, 0.90, idling, dict(holds='knot-b-d', body='caster-boy', head='client-d', skin='c', dye={'red': 'linen', 'ochre': 'rust', 'cream': 'dun'}, size=0.88, build=(0.86, 0.84, 0.0, 0.86)), calm=0.4)),
         'comer-d': (3.3, 84.4, (3.3, 85.4), somebody('comer-d', 1.70, 1.08, tray_on_head, dict(body='caster', head='changer', skin='b', hair='grey', dye={'cream': 'linen', 'brown': 'rust'}, less=('#6a6a70', '#8a5f38')))),
         'teller-d': (-7.5, 54.42, (0.0, 54.42), somebody('teller-d', 1.72, 1.0, telling, dict(body='player-d0', head='client-d', skin='c', hair='brown', dye={'red': 'woad'}), SITS, feet=FEET['player-d0'])),
         'hearer-d': (-7.5, 55.03, (0.0, 55.03), somebody('hearer-d', 1.68, 1.0, hearing, dict(body='changer', head='player-d0', skin='d', hair='brown', dye={'green': 'linen'}), SEAT - 0.845 * 1.68 / 1.72, feet=FEET['changer'])),
