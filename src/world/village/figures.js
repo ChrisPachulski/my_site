@@ -381,41 +381,44 @@ vec3 vlPaint = diffuseColor.rgb;`);
 // levelsOf() for those there are many of, who are seen from further off: a corner is joined to every other of its cell, part and finish that is much of its colour and
 // looks the same way, front or back, where levelsOf() keeps nine ways and finer dyes apart; a face that is there already is left out. That leaves a third of a
 // figure at twelve metres and a sixth at twenty-four. What is thinner than a cell and longer (a staff, a strap) stays as it was.
-function thinned({ THREE }, geometry, steps) {
+function thinned({ THREE }, geometry, steps, quick = false) {
   const { position: P, normal: N, color: C, vlAux: A, vlPart: B } = geometry.attributes;
   const whole = geometry.index.array;
   const kinds = new Map();
   const own = Uint16Array.from({ length: P.count }, (_, i) => {
     const [r, g, b] = [C.getX(i), C.getY(i), C.getZ(i)];
     const all = r + g + b + 1e-4;
-    const key = [B.getX(i), A.getZ(i), N.getZ(i) > 0, Math.round((r / all) * 5), Math.round((g / all) * 5), Math.round(Math.sqrt(all / 3) * 2)].join();
+    const key = ((((Math.round(B.getX(i)) * 256 + Math.round(A.getZ(i))) * 2 + (N.getZ(i) > 0 ? 1 : 0)) * 8 + Math.round((r / all) * 5)) * 8 + Math.round((g / all) * 5)) * 8 + Math.round(Math.sqrt(all / 3) * 2);
     if (!kinds.has(key)) kinds.set(key, kinds.size);
     return kinds.get(key);
   });
   // Where two of those kinds meet, each has its own corner on the same spot: these come first, spot by spot, so that both sides of a seam are joined to one and it does not gape.
-  const spots = new Map();
-  for (let i = 0; i < P.count; i += 1) {
+  const spots = new Map(); const at_ = new Uint32Array(P.count); const split = new Uint8Array(P.count);
+  for (let i = 0; i < P.count && !quick; i += 1) {
     const key = ((Math.round(P.getX(i) * 5000) + 16384) * 32768 + Math.round(P.getY(i) * 5000) + 16384) * 32768 + Math.round(P.getZ(i) * 5000) + 16384;
     const on = spots.get(key);
-    if (on) on.push(i); else spots.set(key, [i]);
+    if (on === undefined) spots.set(key, i); else if (own[on] !== own[i]) split[on] = 1;
+    at_[i] = on ?? i;
   }
-  const seams = []; const rest = [];
-  for (const on of spots.values()) (on.some((i) => own[i] !== own[on[0]]) ? seams : rest).push(...on);
-  const order = [...seams, ...rest];
+  const by_ = new Map(); const rest = [];
+  for (let i = 0; i < P.count; i += 1) if (quick || !split[at_[i]]) rest.push(i); else if (by_.has(at_[i])) by_.get(at_[i]).push(i); else by_.set(at_[i], [i]);
+  const seams = [...by_.values()].flat(); const order = Uint32Array.from([...seams, ...rest]);
   const light = (i) => C.getX(i) + C.getY(i) + C.getZ(i);
   const to = new Uint32Array(P.count);
   const cell = (v, step) => Math.floor(v / step) + 512;
   const lists = [whole];
   for (const step of steps) {
-    const first = new Map();
-    const keys = new Float64Array(P.count);
-    order.forEach((i, n) => {
+    const first = new Map(); const group = new Uint32Array(P.count); const stands = [];
+    for (let n = 0; n < order.length; n += 1) {
+      const i = order[n];
       const by = A.getY(i) > 60 ? Math.min(step, 0.02) : step;         // a light keeps its shape
-      const key = keys[i] = ((cell(P.getX(i), by) * 1024 + cell(P.getY(i), by)) * 1024 + cell(P.getZ(i), by)) * 4096 + own[i];
-      const at = first.get(key);
-      if (at === undefined || (n >= seams.length && !(at.seam) && light(i) > light(at.i))) first.set(key, { i, seam: n < seams.length });      // the lightest: a sleeve's lining lies in one cell with its outside, and painted it dark
-    });
-    for (let i = 0; i < P.count; i += 1) to[i] = first.get(keys[i]).i;
+      const key = ((cell(P.getX(i), by) * 1024 + cell(P.getY(i), by)) * 1024 + cell(P.getZ(i), by)) * 4096 + own[i];
+      let g = first.get(key);
+      if (g === undefined) { first.set(key, g = stands.length); stands.push(n < seams.length ? -1 - i : i); }
+      else if (stands[g] >= 0 && light(i) > light(stands[g])) stands[g] = i;      // the lightest, where no seam is: a sleeve's lining lies in one cell with its outside, and painted it dark
+      group[i] = g;
+    }
+    for (let i = 0; i < P.count; i += 1) { const s = stands[group[i]]; to[i] = s < 0 ? -1 - s : s; }
     const got = [];
     const there = new Set();
     for (let t = 0; t < whole.length; t += 3) {
@@ -503,7 +506,9 @@ function built([broad, deep, belly, limb, neck = 1 + (limb - 1) * 0.6], own, s, 
 const JAW = (y) => Math.min(1, Math.max(-0.6, (0.070 - y) / 0.09));
 // The cloth a figure's tunic is of, by the middle colour of its ramp: the one its right sleeve is made of, for a toga is over the left.
 const named = (s, o, i) => s.userData.bones[Math.round(o.geometry.attributes.color.getW(i) * 255)]?.[0] ?? '';
+const TUNIC = new WeakMap();
 function tunicOf(s) {
+  if (TUNIC.has(s)) return TUNIC.get(s);
   let most = 0; let its = null;
   s.traverse((o) => {
     const { ramp, finish } = o.geometry?.userData ?? {};
@@ -512,6 +517,7 @@ function tunicOf(s) {
     for (let i = 0; i < o.geometry.attributes.color.count; i += 1) { const name = named(s, o, i); on.add(name); if (name === 'upperarm.R') n += 1; }
     if (n > most && on.has('chest')) [most, its] = [n, ramp[Math.min(1, ramp.length - 1)][0]];
   });
+  TUNIC.set(s, its);
   return its;
 }
 // Who sits has the lap's own folds in the cloth: only what is above the belt is drawn on.
@@ -549,7 +555,8 @@ function lent({ THREE }, source, bones) {
     return new Map(list.map(([name], i) => [name, all[i]]));
   };
   const mine = stance(bones, pose);
-  const tunic = body && tunicOf(body);
+  const quick = !!source.kin;                                          // of the coarse copy, seen from eighteen metres: no folds, no shoulders put right, no normals of a build
+  const tunic = body && !quick && tunicOf(body);
   const seated = sits(pose);
   let melt = null;
   const caps = {};                                                     // how wide the sleeve is at each shoulder, and how light
@@ -565,6 +572,12 @@ function lent({ THREE }, source, bones) {
     return new THREE.BufferAttribute(N, 3);
   };
   const flesh = (s, on) => { let r = null; s.traverse((o) => { const u = o.geometry?.userData; if (!r && u?.ramp && (u.finish === 'skin' || u.finish === 'fur' || u.finish === 'scale') && on(o)) r = u; }); return r; };
+  // A normal, by how the spots about it are moved: here, and go(d) a little further along d.
+  const turned_ = (n, here, go, e) => {
+    const [dx, dy, dz] = [go('x'), go('y'), go('z')]; for (const d of [dx, dy, dz]) d.sub(here).divideScalar(e);
+    const { x, y, z } = n;
+    return n.set((dy.y * dz.z - dy.z * dz.y) * x + (dz.y * dx.z - dz.z * dx.y) * y + (dx.y * dy.z - dx.z * dy.y) * z, (dy.z * dz.x - dy.x * dz.z) * x + (dz.z * dx.x - dz.x * dx.z) * y + (dx.z * dy.x - dx.x * dy.z) * z, (dy.x * dz.y - dy.y * dz.x) * x + (dz.x * dx.y - dz.y * dx.x) * y + (dx.x * dy.y - dx.y * dy.x) * z).normalize();
+  };
   const joints = (s) => s.userData.bones.map(([name, , at]) => ({ name, at }));
   const partOf = (o, i) => Math.round(o.geometry.attributes.color.getW(i) * 255);
   const has = (s, name) => { const n = joints(s).findIndex((b) => b.name === name); return (o) => { for (let i = 0; i < o.geometry.attributes.color.count; i += 1) if (partOf(o, i) === n) return true; return false; }; };
@@ -614,15 +627,22 @@ function lent({ THREE }, source, bones) {
     if (arm) for (const side of 'LR') if (arm[side].round() < 1) caps[side] = [arm[side].round() * times, arm[side].tone()];
     // Yoke and sleeve are two pieces that meet at an edge, and lit each by its own shape the sleeve is a tube set on. Near the joint both have the light of the one round shoulder
     // they stand for: the slope from the neck and the arm, melted together. p, n: in the arm's frame (on) or the breast's.
+    const q = new THREE.Vector3(); const one = new THREE.Vector3(); const along = arm && Object.fromEntries(['L', 'R'].map((side) => [side, new THREE.Vector3(0, -1, 0).applyQuaternion(arm[side].on)]));
     if (arm) melt = (side, p, n, inArm, size) => {
-      const J = new THREE.Vector3(...own.get('upperarm.' + side).at); const { on, off } = arm[side];
-      const q = p.clone().sub(J); if (inArm) q.applyQuaternion(on);
-      const w = 0.9 * (1 - ramped(q.length() / size, 0.075, 0.150)) * ramped(q.y / size, -0.075, -0.015);
+      const [jx, jy, jz] = own.get('upperarm.' + side).at;
+      q.set(p.x - jx, p.y - jy, p.z - jz);
+      const far = q.length();
+      if (far > 0.150 * size) return n;
+      if (inArm) q.applyQuaternion(arm[side].on);
+      const w = 0.9 * (1 - ramped(far / size, 0.075, 0.150)) * ramped(q.y / size, -0.075, -0.015);
       if (w <= 0) return n;
-      const to = (a, b, r) => { const ab = b.clone().sub(a); const t = Math.min(1, Math.max(0, q.clone().sub(a).dot(ab) / ab.lengthSq())); const d = q.clone().sub(ab.multiplyScalar(t).add(a)); const l = d.length() || 1; return [d.divideScalar(l), Math.exp((r - l) / (0.022 * size))]; };
-      const [slope, s_] = to(new THREE.Vector3(-0.9 * J.x, 0.030 * size, 0), new THREE.Vector3(-0.1 * J.x, 0, 0), 0.056 * size);
-      const [down, d_] = to(new THREE.Vector3(), new THREE.Vector3(0, -0.24 * size, 0).applyQuaternion(on), (caps[side]?.[0] ?? 0.06 * size));
-      const one = slope.multiplyScalar(s_).addScaledVector(down, d_).normalize(); if (inArm) one.applyQuaternion(off);
+      // how it lies to the slope, a line from by the neck to just short of the joint, and to the arm, a line down from it
+      const [ax, ay, bx] = [-0.9 * jx, 0.030 * size, 0.8 * jx]; const t = Math.min(1, Math.max(0, ((q.x - ax) * bx - (q.y - ay) * ay) / (bx * bx + ay * ay)));
+      const [sx, sy, sz] = [q.x - ax - bx * t, q.y - ay + ay * t, q.z]; const s = Math.hypot(sx, sy, sz) || 1;
+      const down = along[side]; const u = Math.min(0.24 * size, Math.max(0, q.dot(down)));
+      const [dx, dy, dz] = [q.x - down.x * u, q.y - down.y * u, q.z - down.z * u]; const d = Math.hypot(dx, dy, dz) || 1;
+      const [s_, d_] = [Math.exp((0.056 * size - s) / (0.022 * size)) / s, Math.exp(((caps[side]?.[0] ?? 0.06 * size) - d) / (0.022 * size)) / d];
+      one.set(sx * s_ + dx * d_, sy * s_ + dy * d_, sz * s_ + dz * d_).normalize(); if (inArm) one.applyQuaternion(arm[side].off);
       return one.dot(n) < -0.1 ? n : n.lerp(one, w).normalize();      // but not what faces in
     };
     const past = (name, at_) => { if (!arm || name !== 'chest') return null; const side = at_.x > 0 ? 'L' : 'R'; const a = arm[side].from; const by = ramped(Math.abs(at_.x) / Math.abs(a[0]), 0.50, 1.02) * ramped((at_.y - a[1]) * times / size, -0.24, -0.08); return by > 0 ? { side, by } : null; };
@@ -637,6 +657,8 @@ function lent({ THREE }, source, bones) {
       const own_ = !top && JSON.stringify(ramp) === bare;               // arms, hands and feet: a frog's are a frog's, whoever the body is of
       const at = [];
       const kept = new Map();
+      const asked = new Int8Array(position.count);                     // each corner is asked once: it is in half a dozen faces
+      const took = (i) => (asked[i] ||= takes(i) ? 1 : -1) > 0;
       const takes = (i) => {
         const { name } = theirs[partOf(o, i)];
         if (/^(shin|foot)/.test(name) && role === 'body' && like.less.includes('feet') && (own_ || middle === '#cfc2b0')) return false;
@@ -661,7 +683,7 @@ function lent({ THREE }, source, bones) {
       const index = o.geometry.index;
       for (let t = 0; t < index.count; t += 3) {
         const three = [0, 1, 2].map((k) => index.getX(t + k));
-        if (!three.every(takes)) continue;
+        if (!(took(three[0]) && took(three[1]) && took(three[2]))) continue;
         const add = (list) => { for (const i of list) { if (!kept.has(i)) kept.set(i, kept.size); at.push(kept.get(i)); } };
         const far = hangs && three.map((i) => shoulder(i));              // [which side's, how far out], of the sleeves and of the yoke by them
         if (!far || !far.every(Boolean)) { add(three); continue; }
@@ -704,11 +726,11 @@ function lent({ THREE }, source, bones) {
             const [jx, jy, jz] = to; const up = ramped((v.y - jy) / size, -0.060, 0.045);
             v.x = jx + (v.x - jx) * (1 - 0.62 * up * up); v.z = jz + (v.z - jz) * (1 - 0.62 * up * up); v.y = Math.min(v.y, jy + 0.046 * size);
           }
-          const go = (d, e) => { const q = v.clone(); if (d) q[d] += e; return built(like.build ?? PLAIN, own, size, bone, q); };
-          const here = go(); const e = 0.004 * size;
-          const [dx, dy, dz] = ['x', 'y', 'z'].map((d) => go(d, e).sub(here).divideScalar(e));
+          const moved = like.build || bone === 'neck'; const e = 0.004 * size;      // one of the lender's own build is where the lender is
+          const go = (d) => { const q = v.clone(); if (d) q[d] += e; return built(like.build ?? PLAIN, own, size, bone, q); };
+          const here = moved ? go() : v;
           if (hung) n.applyQuaternion(hang);
-          const new_ = new THREE.Vector3().addScaledVector(dy.clone().cross(dz), n.x).addScaledVector(dz.clone().cross(dx), n.y).addScaledVector(dx.clone().cross(dy), n.z).normalize(); new_.toArray(N, k * 3);
+          const new_ = moved && !quick ? turned_(n, here, go, e) : n.normalize(); new_.toArray(N, k * 3);
           if (hangs && arm && /^(chest|upperarm)/.test(bone)) melt(bone === 'chest' ? (here.x > 0 ? 'L' : 'R') : bone.at(-1), here, new_, bone !== 'chest', size).toArray(N, k * 3);
           here.toArray(P, k * 3);
           return;
@@ -955,6 +977,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const from = actor.verb ? FROM : CROWD.from;
   // Their body, all levels of it in one geometry, [first corner, how many] each; and the face it came with.
   async function embody(source, rough) {
+    const rough_ = rough;
     const mass = gather(ctx);
     unpack(source);
     await breathe();
@@ -967,7 +990,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     if (twin) { unpack(twin); twin.updateMatrixWorld(true); }
     const grown = new THREE.Matrix4().makeScale(...Array(3).fill(twin ? bones[0][2][1] / twin.userData.bones[0][2][1] : 1));
     const dyes = new Map(twin ? like.dye : []);
-    const tunic = twin ? null : tunicOf(source);
+    const tunic = twin || rough ? null : tunicOf(source);
     const bare = twin && like.less ? bones.map(([name]) => like.less.includes(name.split('.')[0])) : null;
     const kept = ({ index, attributes: { color } }) => {                 // the faces of the bones that are left
       const all = Array.from({ length: index.count }, (_, i) => index.getX(i));
@@ -995,7 +1018,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
         }
         return;
       }
-      const round_ = finish === 'lit' && ballOf(THREE, Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i)));
+      const round_ = finish === 'lit' && !rough_ && ballOf(THREE, Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i)));
       if (round_) {
         const ball = new THREE.SphereGeometry(round_[1], 28, 18).translate(...round_[0].toArray()); const spot = ball.attributes.position; const p = new THREE.Vector3(); const q = new THREE.Vector3();
         const near = Array.from({ length: spot.count }, (_, i) => { p.fromBufferAttribute(spot, i); let [least, its] = [9, 0]; for (let k = 0; k < position.count; k += 1) { const d = q.fromBufferAttribute(position, k).distanceToSquared(p); if (d < least) [least, its] = [d, k]; } return its; });
@@ -1019,7 +1042,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     await breathe();
     let levels;
     if (rough) {
-      const [whole, still] = thinned(ctx, geometry, [ROUGH.still]);
+      const [whole, still] = thinned(ctx, geometry, [ROUGH.still], true);
       levels = [...from.map(() => whole), still];
     } else levels = actor.verb ? levelsOf(ctx, geometry, STEPS) : thinned(ctx, geometry, CROWD.steps);
     return { geometry, levels, rough, face: loan?.face ?? source.userData.face };
