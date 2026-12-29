@@ -71,22 +71,6 @@ def torus(R, r, n=12, k=5, squash=1.0):
     return tkit.Geo(np.array(V, dtype=np.float64), np.array(F, dtype=np.int64).ravel(), np.full(len(F), 4, dtype=np.int64))
 
 
-def round_(r, sides, rings, squash=1.0):
-    """A small round thing standing on y = 0, a fruit or an egg: few sides, but shaded as the ball it stands for. rings: where its rows are, in
-    degrees over its middle, the last of them its top."""
-    V = [(r * math.cos(b * tkit.RAD) * math.sin(TAU * k / sides), r * math.sin(b * tkit.RAD), r * math.cos(b * tkit.RAD) * math.cos(TAU * k / sides)) for b in rings[:-1] for k in range(sides)] + [(0.0, r * 0.95, 0.0)]
-    F = []
-    for j in range(len(rings) - 2):
-        for k in range(sides):
-            a, b = j * sides + k, j * sides + (k + 1) % sides
-            F += [(a, b, b + sides), (a, b + sides, a + sides)]
-    top = (len(rings) - 2) * sides
-    F += [(top + k, top + (k + 1) % sides, len(V) - 1) for k in range(sides)]
-    V, F = np.array(V, dtype=np.float64), np.array(F, dtype=np.int64)
-    N = V / np.linalg.norm(V, axis=1)[:, None]
-    return sculpt.Skin((V - [0, V[:, 1].min(), 0]) * [1, squash, 1], F, N[F.ravel()], np.zeros(F.size), ((0.0, 0.0, 0.0),), 'flat')
-
-
 def soft(g, angle=80.0):
     """A shape shaded round over every edge duller than angle, where the builder's own limit is 38 degrees: a clove of garlic in six sides."""
     g = geo(g)
