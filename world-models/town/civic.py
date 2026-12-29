@@ -853,7 +853,7 @@ def doorway(bm, s):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     for co, no in (((0, 0, z0), (0, 0, 1)), ((0, 0, z1), (0, 0, 1)), ((0, top, 0), (0, 1, 0))):
         side = [f for f in bm.faces if all(abs(v.co.x - x) < 1e-4 for v in f.verts)]
-        some = {v for f in side for v in f.verts} | {e for f in side for e in f.edges}
+        some = dict.fromkeys([v for f in side for v in f.verts] + [e for f in side for e in f.edges])      # each once and in order: a set's order is another each build
         bmesh.ops.bisect_plane(bm, geom=side + list(some), plane_co=co, plane_no=no)
     inside = [f for f in bm.faces if all(abs(v.co.x - x) < 1e-4 for v in f.verts) and z0 < f.calc_center_median().z < z1 and f.calc_center_median().y < top]
     bmesh.ops.delete(bm, geom=inside, context='FACES')

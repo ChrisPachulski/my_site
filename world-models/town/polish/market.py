@@ -1459,7 +1459,7 @@ def drape(x0, x1, z0, z1, y, hem, seed=0, clear=()):
     cloth = loft(rings)
     for x in clear:                                                          # the top cut beside what lies on it, so the dark under that stays under it
         flat = [f for f in cloth.faces if all(abs(v.co.y - y) < 1e-5 for v in f.verts)]
-        bmesh.ops.bisect_plane(cloth, geom=list({g for f in flat for g in (f, *f.edges, *f.verts)}), plane_co=(x, y, 0), plane_no=(1, 0, 0), dist=1e-5)
+        bmesh.ops.bisect_plane(cloth, geom=list(dict.fromkeys(g for f in flat for g in (f, *f.edges, *f.verts))), plane_co=(x, y, 0), plane_no=(1, 0, 0), dist=1e-5)
     return cloth
 
 
