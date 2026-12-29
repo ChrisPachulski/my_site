@@ -30,10 +30,9 @@ export const MOST = 900_000;                                           // bytes 
 const TAKES = {
   fountain: { from: 0, lap: 0.9, band: [150, 15000] },
   market: { from: 0.1, lap: 1.4, band: [110, 7000] },                  // a murmur from over there has no top, and there the take has only its own noise
-  pines: { from: 0.8, lap: 1.1, band: [90, 14000] },
+  pines: { from: 0.7, lap: 3.2, band: [90, 14000] },                   // its gusts are unlike each other: a long lap, or one is cut off where it comes round
   cicadas: { from: 0.1, lap: 0.8, band: [1200, 12000] },
   oven: { from: 0.1, lap: 0.8, band: [220, 14000] },                   // under that it is a rumble that drowns the crackle
-  cart: { from: 0.1, lap: 0.8, band: [70, 9000] },
   pigeons: { from: 0.1, band: [150, 12000] },
   awning: { from: 0.1, band: [90, 9000] },
   smith: { onsets: 6, band: [150, 14000] },                            // each blow found by its start
