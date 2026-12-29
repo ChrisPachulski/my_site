@@ -38,26 +38,32 @@ export const BODIES = 6;
 export const WELL_LIGHT = 1.85;                                      // how high over the room's floor the fountain's light is (index.js lampsOf)
 const GLOW_AT = WELL_LIGHT.toFixed(2);
 // The lamps of one stretch of ground, a district's: a grid of cells over it (grid: { x, z, step, deep }, its corner and a cell's sides). Every
-// district's is as large as every other's, and so are the lists, so one program draws them all.
-const GRID = { across: 4, down: 5 };
-export const LAMP_ROOM = { day: { most: 16, rows: 2 }, night: { most: 56, rows: 6 } };          // how many a district may have, and fours of them a cell
+// district has as many of them as every other, so one program draws them all. room: how many lamps a cell may have.
+const GRID = { across: 12, down: 48, room: 28 };
+export const LAMP_ROOM = { day: { most: 16 }, night: { most: 56 } };          // how many a district may have
 export function gridOver({ x, z }) {
   return { x: x[0], z: z[0], step: (x[1] - x[0]) / GRID.across, deep: (z[1] - z[0]) / GRID.down };
 }
-export function lampGrid(lights, grid, rows) {
-  const cells = [];
+// The cells are a picture, one after another along its rows: a texel is a lamp, where it is and, in one number, which it is (64 times) and how far it reaches. Nought ends a cell's.
+export function lampCells({ THREE }) {
+  const map = new THREE.DataTexture(new Float32Array(GRID.across * GRID.room * GRID.down * 4), GRID.across * GRID.room, GRID.down, 1023, 1015);      // three's RGBAFormat and FloatType, names rig.js does not hand on
+  map.needsUpdate = true;
+  return map;
+}
+export function lampGrid(lights, grid, map) {
+  const { data } = map.image;
+  data.fill(0);
   for (let j = 0; j < GRID.down; j += 1) {
     for (let i = 0; i < GRID.across; i += 1) {
       const [x0, z0] = [grid.x + i * grid.step, grid.z + j * grid.deep];
       // The outermost cells run on for ever: a spot past the grid reads its nearest.
       const [ax, bx] = [i ? x0 : -Infinity, i < GRID.across - 1 ? x0 + grid.step : Infinity];
       const [az, bz] = [j ? z0 : -Infinity, j < GRID.down - 1 ? z0 + grid.deep : Infinity];
-      cells.push(lights.map((l, n) => [n, Math.hypot(l.pos.x - Math.min(bx, Math.max(ax, l.pos.x)), l.pos.z - Math.min(bz, Math.max(az, l.pos.z))) < l.distance]).filter(([, near]) => near).map(([n]) => n));
+      const near = lights.map((l, n) => [l, n]).filter(([l]) => Math.hypot(l.pos.x - Math.min(bx, Math.max(ax, l.pos.x)), l.pos.z - Math.min(bz, Math.max(az, l.pos.z))) < l.distance);
+      near.slice(0, GRID.room).forEach(([l, n], k) => data.set([l.pos.x, l.pos.y, l.pos.z, n * 64 + l.distance], ((j * GRID.across + i) * GRID.room + k) * 4));
     }
   }
-  const out = new Float32Array(cells.length * rows * 4).fill(-1);
-  cells.forEach((c, i) => out.set(c.slice(0, rows * 4), i * rows * 4));
-  return out;
+  map.needsUpdate = true;
 }
 export const PARTS = 32;
 // Light on a surface by night: where it starts to bend, and the most it gains over that, for grey and
@@ -263,17 +269,15 @@ vec3 vlPale(vec3 c) { return mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 
 vec3 vlLamps(vec3 n) {
   vec3 sum = vec3(0.0);
   vec2 cell = clamp(floor((vVlPos.xz - vlGrid.xy) / vlGrid.zw), vec2(0.0), vec2(${GRID.across - 1}.0, ${GRID.down - 1}.0));
-  int from = int(cell.x + cell.y * ${GRID.across}.0 + 0.5) * VL_ROWS;
-  if (vlCell[from].x < 0.0) return sum;
-  for (int k = 0; k < VL_ROWS * 4; k++) {
-    vec4 four = vlCell[from + (k >> 2)]; int j = k & 3;
-    float id = j == 0 ? four.x : j == 1 ? four.y : j == 2 ? four.z : four.w;
-    if (id < 0.0) break;
-    vec4 p = vlLampAt[int(id + 0.5)];
-    vec4 c = vlLampOf[int(id + 0.5)];
+  ivec2 from = ivec2(int(cell.x + 0.5) * ${GRID.room}, int(cell.y + 0.5));
+  for (int k = 0; k < ${GRID.room}; k++) {
+    vec4 p = texelFetch(vlCell, from + ivec2(k, 0), 0);
+    if (p.w <= 0.0) break;
     vec3 to = p.xyz - vVlPos;
-    float d2 = dot(to, to);
-    if (c.w <= 0.0 || d2 > p.w * p.w) continue;
+    float d2 = dot(to, to); float id = floor(p.w / 64.0); p.w -= id * 64.0;
+    if (d2 > p.w * p.w) continue;
+    vec4 c = vlLampOf[int(id + 0.5)];
+    if (c.w <= 0.0) continue;
     float cut = d2 / (p.w * p.w);
     cut = clamp(1.0 - cut * cut, 0.0, 1.0);
     if (vlFire(c.rgb)) c.rgb *= vlBreath(p.xyz);
@@ -326,8 +330,8 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.userData.long = !cut && !soft;                                    // the card is a quarter to half a second at its first draw (engine.js primed())
-  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-31';                       // the defines are in three's own key
+  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
+  m.customProgramCacheKey = () => 'village-34';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
@@ -406,7 +410,7 @@ uniform sampler2D vlFootS;                                             ${'' /* a
 float vlTrodden(vec2 p) { if (p.y > ${STREET.z.toFixed(1)} + 0.2) return ${FOOT_MAP ? `textureLod(vlFootS, (p - vec2(${STREET.x.toFixed(1)}, ${STREET.z.toFixed(1)})) / ${STREET.across.toFixed(1)}, 0.0).r` : '0.0'}; return ${FOOT_MAP ? `textureLod(vlFoot, (p - vec2(${FOOT.x.toFixed(1)}, ${FOOT.z.toFixed(1)})) / ${FOOT.across.toFixed(1)}, 0.0).r` : '0.0'}; }
 #endif
 #if VL_LAMPS > 0
-uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}]; uniform vec4 vlGrid;
+uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform highp sampler2D vlCell; uniform vec4 vlGrid;
 #endif
 ` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + SHADE + LAMPS + (day ? '' : NORTHERN + WAY) + (wet ? MIRROR : ''));
     f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + surfaceOf(sort)) + BODY_AO);

@@ -888,7 +888,7 @@ street's own makers: `houses.py` (the four houses, their shops, doors, signs and
 notices, crates and baskets, the road, and the street's mouth), `gate.py` (the gate and its watch, the toll, the dovecote that is the post) and `garden.py`. Beside
 `districts/south.py`, `south_street.py` and `south_garden.py` still make what those do not name in their `GONE`, and `south_people.py` makes six people and a sleeper a
 register. The boards keep the planting `places.py` gives the garden; the site has this one. What to know before changing it:
-- It may show 56 lamps after hours (`LAMP_ROOM`, `material.js`), counted once those near each other are one (`together()`), and 24 to a cell of its grid: past either the last on
+- It may show 56 lamps after hours (`LAMP_ROOM`, `material.js`), counted once those near each other are one (`together()`), and 28 to a cell of its grid: past either the last on
   the list go dark, the second without a word. `SPENT` in `polish/south/__init__.py` lists the kit's lamps it does without. The
   piazza takes a neighbour's lamp only where it reaches one of its `areas` (`FORECOURT`, `index.js`): the square, the beds beside the porch, and the back walls of the library and
   the shrine, which the posts behind them light. It shows 56 after hours, all it may: one more there puts out the farthest of its neighbours'.
@@ -930,7 +930,8 @@ the register (`material.js`, `OPEN` in `index.js`):
 - every lantern, fire and node of the inlaid line. They are pool lights (`engine.js`, `POINT_SLOTS`), scored so that the
   side of the door the visitor stands on comes first. What the pool is not carrying of a lantern is drawn by the
   same law in the shader, so the count of lights never changes and none goes out as the slots change hands. Lanterns that hang
-  together are one light, and the shader reads only the lamps that reach the patch it is on (`lampGrid()`).
+  together are one light, and the shader reads only the lamps that reach the patch it is on (`lampGrid()`): 12 by 48 patches a district, in a small picture, one read a lamp.
+  Every lamp a spot goes through, in reach or not, is about a tenth of a millisecond of a frame after hours; with 4 by 5 patches it went through 17 where 4 reached it.
 
 By night light on a surface is bent under a ceiling, lower for strong colour (`BEND`, `material.js`), so what stands next to
 a lantern or a fire keeps its hue and stays out of the bloom; and a lamp is nearer white on a figure than on stone.
