@@ -1041,6 +1041,18 @@ A landing is timed with its lists of the faces nobody can see: `node scripts/bur
 
 **Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
 second at rest; none while the tab is hidden, or once the page sleeps (The document camera, above). Inside with the door out of the frame, only the breath draws.
+**The resolution follows the frames.** A frame's time goes with its pixels, and a screen of two device pixels has four to the CSS pixel. So while the visitor walks or looks round and
+the card is slow, the room is drawn at 1.75 or 1.5 (`STEPS` in `steady.js`), and whole again 0.3 s after the view stands: at rest, over a post, a sign or a panel. A machine that keeps up stays at 2.
+- *Slow* is the card's own time, told by a fence behind each frame of a move (`clock()`), not the gap between drawings: the middle frame over 16 ms for 0.4 s, with frames missed for it.
+  A single long frame changes nothing. Up again only when a frame of the next step would take under 11.5 ms for two seconds, and later each time that did not hold. A slow page (its script, not the
+  card) changes nothing either.
+- Always whole: the page's own room, the way in, the door's opening, a switch of the register, the floor's picture of the room (`mirror.js`), and everything until the last district is in and for 1.5 s after.
+- The canvas keeps its size. A new size makes the page wait for every frame the card still has: 40 to 70 ms on a Radeon Pro 5700, a stumble at each change. The room is drawn in the canvas's
+  corner, copied off it and laid over the whole (`createEasel()`), before the glow, which stays at its own size; a change then costs nothing that can be measured.
+- What is drawn as dots (stars, sparks, steam) has its size in pixels, so it is scaled with the ratio (`dotsTo()`). A new kind of dots needs a `size` attribute or a `uPx` uniform for that.
+- The checks open a screen of one pixel, where there are no steps. One that asks for two calls `engine.hold(2)` first, or its pictures and times do not compare; `hold(null)` lets go, `ratio()` says what is drawn.
+  `node scripts/check-steady.mjs` times each step, a change, and a walk with and without.
+
 What the centre of the view is on is a ray through the whole room: it is asked with every frame while the visitor moves and for 0.7 s after, and four times a second at rest (`PICK_REST_MS`, `walk.js`).
 
 **People and things.** Aim at one of the cast within 7 m ("Ask"), or at a thing ("Read": the tables, the forge, the oven, the stalls, the

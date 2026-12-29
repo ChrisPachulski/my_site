@@ -31,6 +31,9 @@
 //   engine.asleep(), slept()            whether nobody has touched the page for SLEEP_S, and the milliseconds slept so far: what moves by itself
 //                                       stops meanwhile and leaves them out of its clock
 //   engine.resize()                     re-reads the host's size (a ResizeObserver also calls it)
+//   engine.hold(ratio)                  draws at this many device pixels to a CSS pixel, however slow or quick the frames (steady.js), for pictures and
+//                                       timings that are compared: the screen's own (2 at most), or a step under it; null lets it follow the frames again
+//   engine.ratio()                      device pixels to a CSS pixel, as last drawn
 //   engine.on(event, fn)                'frame' (stats), 'mode' (mode), 'error' (Error); returns an off()
 //   engine.stats()                      draw calls and triangles of the last scene pass, frames drawn
 //   engine.dispose()                    frees every GPU resource and removes the canvases
@@ -59,6 +62,7 @@ import { register, soften } from './shade.js';
 import { STATIONS, STATION_IDS } from './stations/index.js';
 import { content } from './content.js';
 import { pacing } from './pace.js';
+import { createSteady, createEasel, clock, dotsTo } from './steady.js';
 
 // What walk mode (walk.js, its own chunk) reads of the room, re-exported so it shares this chunk's modules.
 // So does the floor's (paving.js, mirror.js).
@@ -973,6 +977,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   function applyRoom(r) {
     if (room && room !== r) room.gate.live = false;
     settle(r);
+    sharp(topRatio());                                                 // the register that goes keeps its dots at their own size
     room = r;
     if (r.door) r.door.k = r.annex && freeTo ? 0 : 1;
     const p = r.palette;
@@ -1250,19 +1255,61 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       if (advance(now) && room.mode === 'day') renderer.shadowMap.needsUpdate = true;  // the card casts the sun's one shadow and may be moving
       const moving = stepRail(now);
       if (place(now, moving) || moving) driven = true;
+      const turned = sharpen(now);
       if (!room.mirror.done) room.mirror.take();
       room.mirror.place(camera.position);
       for (const work of dots.splice(0)) work();
+      if (turned) cost.begin();
+      const part = drawnAt / topRatio();
+      if (part < 1) easel.share(part);
       renderer.render(room.scene, camera);
       last = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+      if (part < 1) easel.spread();
       room.glow.render();
+      if (turned) {
+        const drawn = drawnAt;
+        cost.end((at, ms, script) => steady.took(at, ms, drawn, script));
+      }
       frames += 1;
       emit('frame', last);
-      if (tweens.size || driven) request();
+      if (tweens.size || driven || steady.owed) request();
     } catch (e) {
       fail(e);
     }
   }
+  // The resolution follows the frames (steady.js), for who walks: the page's own room, the way in, the door and all that is still being built are drawn
+  // whole. The canvas keeps its size: fewer pixels are drawn in its corner and laid over the whole (createEasel()). True: this frame is one of a move, and is timed.
+  const steady = createSteady();
+  const cost = clock(renderer.getContext());
+  const easel = createEasel(renderer, { THREE, FullScreenQuad: rig.FullScreenQuad });
+  let drawnAt = 0;                                                   // the ratio in use; 0: to be set
+  const eye = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 0, at: 0 };
+  let steadyRoom = null;
+  function sharpen(now) {
+    // The last of a stride dies away over a second, too slow to see: that is standing.
+    const s = Math.max(1e-3, (now - eye.at) / 1000);
+    const moved = eye.pos.distanceTo(camera.position) > 0.08 * s || eye.quat.angleTo(camera.quaternion) > 0.01 * s || Math.abs(eye.fov - camera.fov) > 2 * s;
+    eye.at = now;
+    eye.pos.copy(camera.position);
+    eye.quat.copy(camera.quaternion);
+    eye.fov = camera.fov;
+    const door = !!room.annex && room.door?.k > 0;
+    const free = steadyRoom === room && freeTo === 1 && freeK === 1 && named === null && !door && room.mirror.done && stood(room) && !furnishing.size && !Object.keys(building).length;
+    if ((free || steady.held) && steady.steps > 1) easel.ask();
+    steadyRoom = room;
+    const ratio = steady.next(now, moved, free);
+    sharp(easel.ready ? ratio : topRatio());
+    return moved && free && !steady.held;
+  }
+  // Whether the last of the town's districts is in: until then no frame is a measure.
+  const stood = (r) => !r.annex || (r.whole ||= !Object.values(r.annex.village?.waiting?.() ?? {}).some((n) => n > 0));
+  function sharp(ratio) {
+    if (drawnAt === ratio) return;
+    dotsTo(room?.scene, ratio / topRatio());
+    drawnAt = ratio;
+  }
+  const topRatio = () => renderer.getPixelRatio();                     // the canvas's own, as resize() set it
+
   const request = () => {
     if (!frameReq && !disposed) frameReq = requestAnimationFrame(draw);
   };
@@ -1296,6 +1343,9 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const { w, h } = sized;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
     renderer.setSize(w, h, false);
+    steady.screen(topRatio(), performance.now());
+    drawnAt = 0;
+    sharp(topRatio());
     fitGen += 1;
     request();
   }
@@ -1388,6 +1438,8 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       if (lost && !disposed) fail(new Error('WebGL context did not recover'));
     }, 4000);
     generation += 1;
+    cost.stop(true);
+    easel.drop();
     breathing();
     for (const r of Object.values(rooms)) disposeRoom(r);
     for (const m of Object.keys(rooms)) delete rooms[m];
@@ -1646,6 +1698,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     if (first) return true;                                            // nothing is on the screen yet: the page's first frame draws the rest
     const pending = renderer.shadowMap.needsUpdate;
     renderer.shadowMap.needsUpdate = true;
+    sharp(topRatio());
     if (!r.mirror.done) r.mirror.take();
     renderer.render(r.scene, camera);
     r.glow.render();
@@ -1720,6 +1773,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     // The outgoing frame, held on the fade canvas while the other register comes up under it.
     if (room && !lost) {
       place();
+      sharp(topRatio());
       renderer.render(room.scene, camera);
       room.glow.render();
       fade.width = canvas.width;
@@ -1802,6 +1856,8 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     if (frameReq) cancelAnimationFrame(frameReq);
     if (breathTimer) clearInterval(breathTimer);
     clearTimeout(sleepTimer);
+    cost.stop();
+    easel.drop();
     for (const type of TOUCHES) window.removeEventListener(type, touch, { capture: true });
     fading?.cancel();
     tweens.clear();
@@ -1971,6 +2027,11 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       return pointer;
     },
     resize,
+    hold(to) {
+      steady.hold(to);
+      request();
+    },
+    ratio: () => drawnAt,
     on(event, fn) {
       listeners[event].add(fn);
       if (event === 'error' && failed) queueMicrotask(() => listeners.error.has(fn) && fn(failed));  // a listener that comes late still hears it
