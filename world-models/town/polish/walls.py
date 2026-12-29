@@ -574,16 +574,16 @@ def cards(Ms, wide, seed, shade=None, open_=0.92, out=(0, 0, 1), own=0.68, numbe
 
 
 @cache
-def patch(outline, seed, count=14, size=0.32, loose=1.3, open_=0.92):
+def patch(outline, seed, count=14, size=0.32, loose=1.3, open_=0.92, dim=1.0):
     """A climber's leaves as they cover a wall, a metre across, their faces to +z: laid like tiles, tips down (-y), each over the foot of the one below. One
-    patch laid sixty times hides a wall. loose: how far they turn from it, each its own way."""
+    patch laid sixty times hides a wall. loose: how far they turn from it, each its own way. dim: how dark, for one that hangs behind others."""
     r, Ms, deep = tkit.rng(('patch', outline, seed)), [], []
     for k in range(count):
         a, d = 2.39996 * k + 0.5 * r.random(), 0.44 * math.sqrt((k + 0.5) / count)
         x, y, q = d * math.sin(a), d * math.cos(a), size * (0.80 + 0.40 * r.random())
         z = 0.02 + 0.05 * loose * r.random()
         Ms.append(shift(x, y + 0.5 * q, z) @ rot('z', 180 + 27 * r.gauss(0, 1)) @ rot('y', 13 * loose * r.gauss(0, 1)) @ rot('x', 10 + 8 * loose * r.gauss(0, 1)) @ np.diag([q, q, q, 1.0]))
-        deep.append(0.46 + 0.54 * min(1.0, (z - 0.02) / (0.05 * loose)))      # the undermost lie in the others' shade
+        deep.append(dim * (0.46 + 0.54 * min(1.0, (z - 0.02) / (0.05 * loose))))      # the undermost lie in the others' shade
     return cards(Ms, WIDE[outline], ('patch', outline, seed), deep, open_)
 
 
@@ -676,7 +676,8 @@ def facing(p, along, out, size):
 KIND = {'row-west-1': 'vine', 'row-west-2': 'bougainvillea', 'counting-3': 'ivy', 'bakery-4': 'rose', 'schola-5': 'ivy'}
 
 
-UNDER, OVER = 3.42, 3.96                                        # an awning is hung at 3.80 and sags, and the wind (src/world/village/wind.js) lifts it 0.103 at most: what climbs beside it ends at the one, or goes on from the other
+BROKEN = {'domus-20': (5, 0.34)}  # a climber the wall shows through: how many gaps, and how wide to each side; of what is left a third hangs behind, in the dark
+UNDER, OVER = 3.42, 3.96          # an awning is hung at 3.80 and sags, and the wind (src/world/village/wind.js) lifts it 0.103 at most: what climbs beside it ends at the one, or goes on from the other
 
 
 def awned(name):
@@ -741,7 +742,18 @@ def ivy(m, name, u0, u1, height, count, seed, lean=0.0):
     laid, edge, bloom = [[], []], [[], []], []
     across = {'vine': 0.56, 'ivy': 0.44}.get(kind, 0.46)
     where = clothe(r, [p for p, _, _ in ways], height, 0.43 * across, int(36 + 0.15 * count), lambda x, y: (u0 + 0.16 if wide < 0.6 else 0.16) < x < w - 0.16, {'ivy': 0.05}.get(kind, 0.25))
-    for (x, y), high in where:
+    gaps, wide_gap = [], 0.0
+    if '%s-%d' % (name, seed) in BROKEN:
+        many, wide_gap = BROKEN['%s-%d' % (name, seed)]
+        for at, high in sorted(where, key=lambda it: math.sin(91.7 * it[0][0] + 57.3 * it[0][1])):
+            if len(gaps) < many and high > 0.22 and all(math.dist(at, g) > 2.4 * wide_gap for g in gaps):
+                gaps.append(at)
+        where = [it for it in where if all(math.dist(it[0], g) > wide_gap for g in gaps)]
+    rear = []
+    for n, ((x, y), high) in enumerate(where):
+        if gaps and n % 3 == 0:
+            rear.append(F @ facing((x, y, 0.006), (0.22 * r.gauss(0, 1), 1.0, 0.0), (0.13 * r.gauss(0, 1), 0.10, 1.0), across))
+            continue
         low = y < (2.30 if cut else 1.95)                                           # beside a passer-by it keeps to the wall
         lift = 0.0 if low or r.random() < 0.6 else 0.04 + 0.12 * high * r.random()  # higher up some hangs out over the rest
         q = across * (0.84 + 0.36 * r.random()) * (0.86 if low else 1.0)
@@ -760,6 +772,7 @@ def ivy(m, name, u0, u1, height, count, seed, lean=0.0):
         if mats:
             m.add(colour, scatter(g, mats))
 
+    put(greens(outline)[0], patch(outline, 2, dim=0.42), rear)
     for k, green in enumerate(greens(outline)):
         put(green, patch(outline, k), laid[k])
         put(green, sprig(outline, 0), edge[k])
