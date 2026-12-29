@@ -582,7 +582,7 @@ def dress():
         shrine_(m, wall_at(run, arch_u(run, i)), k)
     for k, (run, i, wide, high, bloom, lit) in enumerate((('w', 18, 2.4, 5.2, 'stone-petal-violet', 'lit-magenta'), ('w', 6, 2.2, 4.8, 'stone-petal-white', 'lit-cyan'), ('w', 27, 2.2, 5.0, None, None), ('n', 4, 2.4, 5.3, 'stone-petal-red', 'lit-magenta'), ('n', 1, 2.0, 4.4, None, None), ('s', 2, 2.3, 5.0, 'stone-petal-white', 'lit-violet'), ('w', 13, 1.8, 4.2, None, None))):
         T = wall_at(run, arch_u(run, i) + (0.8 if k % 2 else -0.7))
-        climb(m, None, wide, high, 'wall-%d' % k, 48, 0.245, bloom=bloom, night=lit, flat=T @ shift(0, 0, 0.04))
+        climb(m, None, wide, high, 'wall-%d' % k, 0, 0.245, gap=1.25, bloom=bloom, night=lit, flat=T @ shift(0, 0, 0.04))
     wheel = made('west-wheel', cart_wheel)
     lay(m, GREY, wheel, [wall_at(run, arch_u(run, i) + du) @ shift(0, 0.49, 0.20) @ rot('x', -13) for run, i, du in WHEELS])
     lay(m, STONE, made('west-seat', lambda: join(prism([(0.02, 0.36), (0.02, 0.45), (0.40, 0.45), (0.44, 0.42), (0.44, 0.36)], -1.05, 1.05, 'x', 0.0), *[block(x - 0.12, x + 0.12, -0.08, 0.37, 0.02, 0.36, bevel=0.02) for x in (-0.75, 0.75)])), [wall_at(run, arch_u(run, i)) for run, i in SEATS])
