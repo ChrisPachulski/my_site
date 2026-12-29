@@ -1001,9 +1001,12 @@ def pots(m):
         a, q = 2.39996 * k, math.sqrt(1 - y * y)
         n = np.array([q * math.sin(a), y, q * math.cos(a)])
         if y > -0.80:
-            crown[k % 3 == 0].append(walls.facing(np.array([0, 1.54, 0]) + n * [0.31, 0.44, 0.31], (n[0] * 0.3 + r.gauss(0, 0.3), 1.0, n[2] * 0.3 + r.gauss(0, 0.3)), n + [0, 0.25, 0], 0.35 + 0.07 * r.random()))      # no wider than the pot's own room: people stand beside it
+            lump = r.uniform(0.74, 1.10)                                # in lumps, as it grew; no wider than the pot's own room: people stand beside it
+            crown[r.random() < 0.36].append(walls.facing(np.array([0, 1.54, 0]) + n * [0.31, 0.44, 0.31] * lump, (n[0] * 0.3 + r.gauss(0, 0.4), 1.0, n[2] * 0.3 + r.gauss(0, 0.4)), n + [r.gauss(0, 0.3), 0.25, r.gauss(0, 0.3)], 0.31 + 0.12 * r.random()))
+    shoots = [place(0.22 * math.sin(a), 1.72 + 0.16 * math.cos(1.7 * a), 0.22 * math.cos(a)) @ rot('y', math.degrees(a)) @ rot('x', r.uniform(6, 40)) @ size(r.uniform(0.20, 0.32)) for a in (0.3, 1.1, 1.9, 2.8, 3.6, 4.5, 5.2, 5.9)]      # and this year's shoots out of the top
     for k, green in enumerate(walls.greens(walls.OVAL)):
         m.add(green, scatter(walls.patch(walls.OVAL, 11 + k, 24, size=0.195, loose=2.4), [M @ C for M in at for C in crown[k]]))
+    m.add(walls.greens(walls.OVAL)[1], scatter(walls.sprig(walls.OVAL, 3, 5, 0.9, 0.52), [M @ S for M in at for S in shoots]))
     boughs = [tube([(0, 0.40, 0), (0.02, 0.8, 0.01), (0, 1.16, 0)], [0.036, 0.029, 0.027], 11)] + [tube([(0, 1.10, 0), (0.12 * math.sin(a), 1.30, 0.12 * math.cos(a)), (0.26 * math.sin(a), 1.55, 0.26 * math.cos(a))], [0.020, 0.014, 0.007], 7) for a in (0.4, 1.9, 3.3, 4.9)]
     lay(m, 'stone-bark', geo(join(*boughs)), at)
     pot = geo(join(lathe([(0, 0.02), (0.185, 0.02), (0.195, 0.03), (0.258, 0.335), (0.268, 0.345), (0.268, 0.362), (0.300, 0.372), (0.308, 0.392), (0.306, 0.442), (0.294, 0.452), (0.262, 0.450), (0.246, 0.400), (0, 0.392)], 30), lathe([(0, 0.0), (0.225, 0.0), (0.270, 0.036), (0.262, 0.042), (0.232, 0.018), (0, 0.018)], 26)))

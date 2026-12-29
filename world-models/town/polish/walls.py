@@ -555,7 +555,7 @@ def greens(outline):
     return GREEN[outline], GREEN[outline] + '-young'
 
 
-def cards(Ms, wide, seed, shade=None, open_=0.92, out=(0, 0, 1), own=0.55, number=None):
+def cards(Ms, wide, seed, shade=None, open_=0.92, out=(0, 0, 1), own=0.68, number=None):
     """Leaves on cards: through each 4x4 one card from its stalk (0) to its tip (+y), a metre long and wide across, its face to +z. A leaf takes the light own of
     it as it lies itself and for the rest as the mass it is of, whose way is out. number: which card each is, 0 to 63, where that is told by it."""
     r = np.random.default_rng(int(tkit.rng(('cards', seed)).random() * 2 ** 31))
@@ -583,7 +583,7 @@ def patch(outline, seed, count=14, size=0.32, loose=1.3, open_=0.92):
         x, y, q = d * math.sin(a), d * math.cos(a), size * (0.80 + 0.40 * r.random())
         z = 0.02 + 0.05 * loose * r.random()
         Ms.append(shift(x, y + 0.5 * q, z) @ rot('z', 180 + 27 * r.gauss(0, 1)) @ rot('y', 13 * loose * r.gauss(0, 1)) @ rot('x', 10 + 8 * loose * r.gauss(0, 1)) @ np.diag([q, q, q, 1.0]))
-        deep.append(0.74 + 0.26 * min(1.0, z / (0.02 + 0.05 * loose)))
+        deep.append(0.46 + 0.54 * min(1.0, (z - 0.02) / (0.05 * loose)))      # the undermost lie in the others' shade
     return cards(Ms, WIDE[outline], ('patch', outline, seed), deep, open_)
 
 

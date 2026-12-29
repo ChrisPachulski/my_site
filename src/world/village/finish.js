@@ -843,7 +843,7 @@ export const SURFACE = `
   } else if (${is('frond', 'sprig', 'needle', 'broad', 'blade')}) {
     #ifdef VL_CUT
     if (vlLeaf > 0.5) {                                               ${'' /* a climber's leaf, large enough to be one: from behind the sun is in it, deeper and greener than on its face */}
-    k = vec3(vlDeep) * mix(vec3(0.70, 0.84, 0.82), vec3(1.14, 1.06, 0.90), vlNoise(q * 2.3)) * (0.76 + 0.44 * vVlSeed.x);
+    k = vec3(vlDeep) * mix(vec3(0.70, 0.84, 0.82), vec3(1.14, 1.06, 0.90), vlNoise(q * 2.3)) * (0.62 + 0.70 * vVlSeed.x);
     if (!gl_FrontFacing) { vlTurn = -1.0; k *= vec3(0.90, 1.06, 0.72); }
     } else if (vlSown) {
     bool silver = ${is('sprig')};                                    ${'' /* an olive leaf's back is pale, and nothing in its crown is black */}
@@ -857,7 +857,13 @@ export const SURFACE = `
     #endif
     vlThin = kind == ${FINISH.needle}.0 ? 0.0 : 0.55;
     #ifdef VL_CUT
-    if (vlLeaf > 0.5) { vlThin = 1.5; vlGloss = vlLeaf > 2.5 ? -0.16 : -0.08; }      ${'' /* laurel, lemon and acanthus have a polish */}
+    if (vlLeaf > 0.5) {
+      #ifdef VL_DAY
+      vlThin = 1.5;
+      #else
+      vlThin = 0.6;                                                  ${'' /* a lantern before a leaf does not light its back as its face */}
+      #endif
+      vlGloss = vlLeaf > 2.5 ? -0.16 : -0.08; }      ${'' /* laurel, lemon and acanthus have a polish */}
     #endif
     if (kind == ${FINISH.needle}.0) vlGloss = 0.35;      ${'' /* needles have no broad face to shine */}
   } else if (${is('crown')}) {
