@@ -142,7 +142,7 @@ def ground():
         drift = 0.5 * math.sin(x * 0.41 + 2.0) + 0.5 * math.sin(z * 0.23 + 0.15 * x) + 0.35 * math.sin(x * 0.8 - z * 0.6)
         if drift + 1.4 * r.random() > (0.62 if z > 80 else 0.98):
             q = 0.7 + 0.7 * r.random()
-            tufts.append(place(x, 0, z, r.random() * 360) @ np.diag([q, 0.35 + 0.45 * r.random(), q, 1.0]))
+            tufts.append(place(x, 0, z, r.random() * 360) @ np.diag([q, 0.16 + 0.17 * r.random() ** 2, q, 1.0]))
             if r.random() < 0.4:
                 blooms.append((x, z, 0.32 * q))
     m.add('stone-blade-grass', scatter(grass(), tufts))
@@ -185,7 +185,7 @@ def ground():
         else:
             a = r.uniform(-86, 86) * tkit.RAD
             x, z = 46.5 + (9.82 + 0.25 * r.random()) * math.cos(a), 14 + (9.82 + 0.25 * r.random()) * math.sin(a)
-        tufts.append(place(x, -0.05, z, r.random() * 360) @ np.diag([0.42 + 0.3 * r.random(), 0.16 + 0.34 * r.random(), 0.42, 1.0]))
+        tufts.append(place(x, -0.05, z, r.random() * 360) @ np.diag([0.42 + 0.3 * r.random(), 0.11 + 0.14 * r.random(), 0.42, 1.0]))
     m.add('stone-blade-grass', scatter(flora.card(1.0), tufts[::2]))
     while len(stones) < 90:
         x, z = r.uniform(28.6, 56.0), r.uniform(-32, 150)

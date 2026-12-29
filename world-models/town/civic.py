@@ -386,7 +386,7 @@ def graph_line(width=0.34):
     return m
 
 
-def rows(x0, x1, z0, z1, y, seed, deep=(0.55, 1.00), long=(0.65, 1.60), joint=0.004, sunk=0.005, patched=0.035):
+def rows(x0, x1, z0, z1, y, seed, deep=(0.55, 1.00), long=(0.65, 1.60), joint=-0.002, sunk=0.005, patched=0.035):
     """Paving in rough rows from x0 to x1, no two of one depth nor their stones of one length, no joint running on into the next row's: where each slab of a
     metre is laid. Some have sunk a little, and here and there a broken one has been made good with small pieces."""
     r = tkit.rng(('rows', seed))
