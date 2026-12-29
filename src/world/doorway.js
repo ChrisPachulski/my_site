@@ -1,7 +1,7 @@
 // What the south door shows while the town outside it (village/) has not been fetched: one still a
 // register, drawn so that it sits right in perspective from anywhere in the room. A chunk of its own,
 // fetched by the engine once the room is up; its one picture (public/world/door-<mode>.webp, made by
-// scripts/render-door-stills.mjs from the town itself) is all the page without walk mode loads of the town.
+// scripts/render-door-stills.mjs from the town itself) is what there is of the town until its own files have come.
 //
 //   openDoor(ctx)     hangs the view in the doorway of ctx.scene; resolves { fade(k) }, k 1 the still
 //                     alone, 0 nothing of it, once its picture is on the card; null when ctx.gone() by then

@@ -721,8 +721,8 @@ there that the town is on its way.
 doorway nobody is nearer than eighteen metres. In the still they have a layer of their own (`people` in `CELLS`), upright and where the town has them when it comes, since nobody walks before it stands.
 
 **The door.** Once the room is up the engine fetches `doorway.js` (a chunk of its own) and one picture,
-`public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. That is all the page
-without walk mode loads of the town. The passage out to the porch, with its bronze leaves, is the room's own
+`public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. A visitor who saves data, is on a slow line
+or has little memory gets no more of the town than that until they walk; for the others its files follow (above). The passage out to the porch, with its bronze leaves, is the room's own
 (`openings.glb`) and is drawn from the start. The picture is an atlas (`CELLS`): the porch's floor and the inlaid line seen flat, and the columns, the
 fountain and the town behind seen from one place, `EYE`. One pane closes the passage's far end, and its shader follows
 each line of sight through it to the floor, the columns' planes, the piazza or the fronts round it, and reads there what was seen
