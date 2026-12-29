@@ -489,8 +489,8 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
           row = null;
           for (const t of scene.getObjectsByProperty('name', 'village-throng')) {
             const { data, width, height } = t.material.userData.fg.fgBook.value.image;
-            for (let i = 0; i < height; i += 1) {                          // a row ends: how it stands (4), its face (6), its light, the light's colour
-              const o = (i * width + width - 12) * 4;
+            for (let i = 0; i < height; i += 1) {                          // a row ends: how it stands (4), its face (6), its light, the light's colour, how its head differs from the one lent
+              const o = (i * width + width - 13) * 4;
               const near = Math.hypot(data[o + 12] - at.x, data[o + 13] - at.y, data[o + 14] - at.z);
               if (!(near >= (row?.near ?? Infinity))) row = { near, w: data[o + 43], off: Math.hypot(data[o + 40] - at.x, data[o + 41] - at.y, data[o + 42] - at.z), tint: Math.max(...data.subarray(o + 44, o + 47)) };
             }
