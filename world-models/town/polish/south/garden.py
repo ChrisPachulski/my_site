@@ -857,19 +857,19 @@ def acanthus_flower():
     """(stem and hoods, lips) of a spike 1.5 m tall: eleven rings of four hooded bracts, each ring turned past the one below, a pale lip hanging out from under each."""
     r, V, L, lips, M = tkit.rng('acanthus flower'), [], [], [], []
     for j in range(11):
-        y, q = 0.62 + 0.078 * j, 1.0 - 0.050 * j
+        y, q = 0.50 + 0.084 * j, 1.0 - 0.052 * j
         for k in range(4):
             a = TAU * (k + 0.5 * (j % 2)) / 4 + 0.25 * (r.random() - 0.5)
             d, s = np.array([math.sin(a), 0, math.cos(a)]), np.array([math.cos(a), 0, -math.sin(a)])
             at = lambda out, up, side: tuple(d * out * q + s * side * q + np.array([0, y + up * q, 0]))
             b = len(V)
-            V += [at(0.014, 0.000, -0.066), at(0.058, -0.026, 0.0), at(0.014, 0.000, 0.066), at(0.088, 0.086, 0.0)]
+            V += [at(0.012, 0.010, -0.086), at(0.084, -0.022, 0.0), at(0.012, 0.010, 0.086), at(0.090, 0.112, 0.0)]
             L += [b, b + 3, b + 1, b + 1, b + 3, b + 2]
             b = len(lips)
-            lips += [at(0.046, 0.000, -0.020), at(0.046, 0.000, 0.020), at(0.104, -0.030, 0.024), at(0.104, -0.030, -0.024)]
+            lips += [at(0.050, -0.004, -0.034), at(0.050, -0.004, 0.034), at(0.108, -0.046, 0.022), at(0.108, -0.046, -0.022)]
             M += [b, b + 3, b + 2, b, b + 2, b + 1]
     tri = lambda P, I: tkit.Geo(np.array(P, dtype=np.float64), np.array(I, dtype=np.int64), np.full(len(I) // 3, 3, dtype=np.int64))
-    stem = geo(tube([(0, 0, 0), (0.012, 0.7, 0.004), (0, 1.52, 0)], [0.016, 0.014, 0.006], 5, caps=False))
+    stem = geo(tube([(0, 0, 0), (0.012, 0.7, 0.004), (0, 1.52, 0)], [0.020, 0.017, 0.006], 5, caps=False))
     return merge([whole(stem), whole(tri(V, L))]), whole(tri(lips, M))
 
 

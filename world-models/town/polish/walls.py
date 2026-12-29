@@ -687,7 +687,7 @@ KIND = {'row-west-1': 'vine', 'row-west-2': 'bougainvillea', 'counting-3': 'ivy'
 
 
 # A climber the wall shows through: how many gaps, how wide to each side, one patch in how many hangs behind, how large a leaf, how dark the darker half of the rest.
-BROKEN = {'domus-20': (5, 0.34, 3, 0.25, 0.70), 'row-west-1': (6, 0.34, 6, 0.25, 0.84)}
+BROKEN = {'domus-20': (3, 0.30, 5, 0.27, 0.84), 'row-west-1': (6, 0.34, 6, 0.25, 0.84)}
 
 UNDER, OVER = 3.42, 3.96          # an awning is hung at 3.80 and sags, and the wind (src/world/village/wind.js) lifts it 0.103 at most: what climbs beside it ends at the one, or goes on from the other
 
