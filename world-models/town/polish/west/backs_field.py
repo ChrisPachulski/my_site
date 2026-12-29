@@ -370,9 +370,10 @@ def skirt():
                     q = 0.07 + 0.43 * v * (1 - 0.16 * w * w)
                     up = 0.03 + 0.17 * v + 0.10 * w * w * (0.4 + 0.6 * v) - 0.07 * (v > 0.9) + (0.022 * math.sin(9 * w + 2.4 * k) if abs(w) > 0.9 or v > 0.9 else 0.0)
                 else:
-                    half = 0.26 * math.sin(math.pi * (0.16 + 0.60 * v)) ** 0.8
-                    q = 0.10 + 0.15 * math.sin(math.pi * 0.72 * v) - 0.09 * w * w * (0.4 + 0.6 * v)
-                    up = 0.06 + 0.34 * v - 0.05 * w * w + 0.012 * math.sin(7 * w + k) * (v > 0.9)
+                    a, R = 0.86 * w * math.sin(math.pi * (0.24 + 0.50 * v)), 0.285 * (1 - 0.30 * v ** 3) + 0.012 * (k % 2)      # laid round the heart, and in over it at its tip
+                    half, q, up = R * math.sin(a), R * math.cos(a), 0.05 + 0.33 * v - 0.05 * w * w
+                    row.append((half, up, q))
+                    continue
                 row.append((w * half, up, q))
             P.append(row)
         g = tkit.Geo(*kit.skin(P)).xf(rot('y', 60 * k + 11 * math.sin(5 * k) if low else 90 * k + 25))
