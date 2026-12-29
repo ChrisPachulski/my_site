@@ -59,7 +59,7 @@ def fine(make):
 
 # -- people of no kind people.py knows
 
-def folk(p, skin, head, hands, dress, cloth, girth=1.0, belly=0.0, cape=None, leather=None, sash='leather', head_size=1.0, sleeves=0.66, hem=None, hood=True, shoe=None):
+def folk(p, skin, head, hands, dress, cloth, girth=1.0, belly=0.0, cape=None, leather=None, sash='leather', head_size=1.0, sleeves=0.66, hem=None, hood=True, shoe=None, foot=None):
     """people.person() for a creature with its own head: skin = (ramp, finish, material, where arms and feet are on the ramp, the breast)."""
     flesh, finish, material, tint, breast = skin
     trunk = P_.body(p, belly)
@@ -69,8 +69,9 @@ def folk(p, skin, head, hands, dress, cloth, girth=1.0, belly=0.0, cape=None, le
             p.rig.add('head', m, x.xf(M))
     P_.bust(p, flesh, finish, material, trunk, breast, finish == 'fur')
     P_.arms(p, flesh, finish, material, hands, girth, tint, sleeves < 1, True)
-    P_.legs(p, flesh, finish, material, girth ** 0.5, tint, shoe, True, dress != 'long')
+    P_.legs(p, flesh, finish, material, girth ** 0.5, tint, shoe, True, dress != 'long', foot=foot)
     for side in 'LR':
+        P_.sleeved(p, side, sleeves)
         P_.sleeve(p, side, cloth, sleeves, 1.0 + 0.4 * (girth - 1))
     P_.tunic_top(p, cloth, trunk)
     if dress == 'lap':
@@ -188,6 +189,7 @@ def kin_tail(p):
 
 
 OWL = [('#2e2018', '#150f13'), ('#8a6440', '#4c3630'), ('#d8bd94', '#7a6660'), ('#f3ead8', '#a89c9c')]
+OWL_SHANK = [('#4a3420', '#2c2220'), ('#a8804c', '#66504a'), ('#d8b47c', '#8e746a')]
 OWL_SKIN = (OWL, 'fur', 'stone-fur-brown', 0.72, 2.0)
 
 
@@ -235,6 +237,7 @@ def owl():
 
 
 CROW = [('#0b0c12', '#07080f'), ('#23273a', '#1a2038'), ('#4a5c88', '#465890'), ('#7c8cc0', '#7484c4')]
+CROW_SHANK = [('#0e0d10', '#08080e'), ('#33323a', '#262838'), ('#5e5c66', '#4c4e66')]
 CROW_SKIN = (CROW, 'fur', 'stone-fur-black', 0.7, 0.8)
 
 
@@ -554,7 +557,7 @@ def toll_day():
 def toll_night():
     p = Person('toll-n', h=1.62, bulk=1.12, lift=0.44 - 0.845 * 1.62 / 1.72)
     sums(p)
-    folk(p, OWL_SKIN, owl(), {'L': 'flat', 'R': 'pinch'}, 'lap', 'green', girth=1.08, belly=0.8, head_size=1.28, sash='red', sleeves=1.78)
+    folk(p, OWL_SKIN, owl(), {'L': 'flat', 'R': 'pinch'}, 'lap', 'green', girth=1.08, belly=0.8, head_size=1.28, sash='red', sleeves=1.78, foot=('bird', OWL_SHANK))
     pen(p)
     return p
 
@@ -585,7 +588,7 @@ def post_day():
 def post_night():
     p = Person('post-n', h=1.58, bulk=0.98)
     send(p, p.s)
-    folk(p, CROW_SKIN, crow(), {'L': 'cup', 'R': 'grip'}, 'tunic', 'teal', girth=0.92, cape='red', head_size=1.20, sleeves=1.72, hood=False)
+    folk(p, CROW_SKIN, crow(), {'L': 'cup', 'R': 'grip'}, 'tunic', 'teal', girth=0.92, cape='red', head_size=1.20, sleeves=1.72, hood=False, foot=('bird', CROW_SHANK))
     fan_tail(p)
     satchel(p)
     letters(p, 'R', GRIP)
@@ -702,7 +705,7 @@ def crier_day():
 def crier_night():
     p = Person('crier-n', h=1.40, bulk=1.06, lift=0.30)
     proclaim(p, p.s)
-    folk(p, FROG_SKIN, frog(), {'L': 'grip', 'R': 'point'}, 'tunic', 'cream', girth=0.96, belly=1.0, sash='red', cape='violet', head_size=1.42, sleeves=0.80, hem=0.44, hood=False, shoe='boot')
+    folk(p, FROG_SKIN, frog(), {'L': 'grip', 'R': 'point'}, 'tunic', 'cream', girth=0.96, belly=1.0, sash='red', cape='violet', head_size=1.42, sleeves=0.80, hem=0.44, hood=False, shoe='boot', foot=('web',))
     roll(p)
     return p
 

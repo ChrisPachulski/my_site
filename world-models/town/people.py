@@ -14,6 +14,7 @@ import numpy as np
 
 import cast as C
 import heads
+import sculpt
 from sculpt import F32, Field, blend, both, carve, curve, ell, mirrored, mould, noise, path, shell, slab, within
 from tkit import RAD
 
@@ -189,7 +190,7 @@ def foot_field(an, paw):
     return blend(0.008, f, toes)
 
 
-def legs(p, flesh, finish, material, girth=1.0, tint=1.0, shoe='sandal', paw=False, bare=True):
+def legs(p, flesh, finish, material, girth=1.0, tint=1.0, shoe='sandal', paw=False, bare=True, foot=None):
     for side in 'LR':
         flip = (lambda f: f) if side == 'L' else mirrored
         kn, an = [np.array([abs(v[0]), v[1], v[2]]) for v in (p.j('shin.' + side), p.j('foot.' + side))]
@@ -501,7 +502,20 @@ def bust(p, flesh, finish, material, trunk, tint=1.0, furry=False):
     f = blend(0.035 * p.s, f, neck)
     if furry:
         f = f.shifted(lambda P: heads.tufts(P, 0.0055, 0.013, 14))
-    p.hang('chest', material, mould(f, 0.0070 * p.s, 420, flesh, finish, lambda P: np.clip(tint + 0.15 * noise(P, 0.04, 2), 0, 2)))
+    g = mould(f, 0.0070 * p.s, 420, flesh, finish, lambda P: np.clip(tint + 0.15 * noise(P, 0.04, 2), 0, 2))
+    p.hang('chest', material, g)
+    if finish != 'fur':
+        return
+    # The neck's own coat, down into the collar: the head's (heads.collar()) laps over it, however far the chin is lifted.
+    size, thick, stand = heads.THROAT.get(heads.kind_of(flesh), (0.036, 0.42, 0.04))[:3]
+    top, foot = p.at('head'), p.at('neck', 0, -0.10, 0)
+    t, long = heads.one(foot - top), float(np.linalg.norm(foot - top))
+    P, L = heads.spread(g, lambda Q: size * p.s * 1.15 * (((Q - top) @ t > 0.10 * long) & ((Q - top) @ t < 1.10 * long) & (np.linalg.norm(Q - top - np.outer((Q - top) @ t, t), axis=1) < 0.105 * p.s)), int(14 + 26 * RICH), 17)
+    rr = np.random.default_rng(len(p.rig.name) + 3)
+    N = heads.one(heads.one(P - top - np.outer((P - top) @ t, t)) + [0, 0.25, 0])
+    way = heads.one(t - N * (N @ t)[:, None]) + N * (stand + 0.06) + rr.normal(size=P.shape) * 0.10
+    L = L * rr.uniform(0.75, 1.25, len(P))
+    p.hang('chest', material, heads.blades(P - N * 0.002, way, N, L, thick * L + 0.0030, 0.12 * L + 0.0010, np.clip(tint + rr.uniform(-0.30, 0.25, len(P)), 0.1, None), flesh, finish, bend=-0.14 * N, root=-0.36, tip=0.20, edge=-0.14))
 
 
 def tail(p, kind, ramp, material):
@@ -548,6 +562,21 @@ def tail(p, kind, ramp, material):
 
 # -- the whole
 
+def sleeved(p, side, end):
+    """The arm's skin left out where a sleeve down to end (sleeve()) covers it: nobody sees it, and an elbow came through the cloth. A hand's breadth is kept above its hem."""
+    for i, (b, material, g) in enumerate(p.rig.parts):
+        if b not in ('upperarm.' + side, 'forearm.' + side) or g.finish not in ('skin', 'fur', 'scale'):
+            continue
+        a, e = (np.array(p.J[n + side], dtype=float) for n in (('upperarm.', 'forearm.') if b[0] == 'u' else ('forearm.', 'hand.')))
+        long = float(np.linalg.norm(e - a))
+        T = g.L.reshape(-1, 3)
+        far = ((g.V[T] - a) @ heads.one(e - a)).max(axis=1)
+        keep = far > (end if b[0] == 'u' else end - 1) * long - 0.075 * p.s
+        if not keep.all():
+            c = np.repeat(keep, 3)
+            p.rig.parts[i] = (b, material, sculpt.Skin(g.V, T[keep], g.N[c], g.K[c], g.ramp, g.finish))
+
+
 def person(p, who, hands, dress, cloth, girth=1.0, belly=0.0, shoe='sandal', cape=None, toga=None, leather=None, stripes=False, sash='leather', head_size=1.0, sleeves=0.66, hem=None):
     """who: ('human', {heads.human's}) or ('fox', {}). dress: 'tunic', 'long' or 'lap' (a tunic, sitting)."""
     kind, extra = who
@@ -570,6 +599,7 @@ def person(p, who, hands, dress, cloth, girth=1.0, belly=0.0, shoe='sandal', cap
     arms(p, flesh, finish, material, hands, girth, tint, sleeves < 1, paw)
     legs(p, flesh, finish, material, girth ** 0.5, tint, shoe, paw, dress != 'long')
     for side in 'R' if toga else 'LR':                                # the left arm of a toga is under it
+        sleeved(p, side, sleeves)
         sleeve(p, side, cloth, sleeves, 1.0 + 0.4 * (girth - 1))
     tunic_top(p, cloth, trunk, stripes=stripes)
     if dress == 'lap':

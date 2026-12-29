@@ -1039,6 +1039,11 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **One draw.** `throng()` puts everybody of a district, keepers and pigeons too, in one geometry on one material, and writes how their parts are turned, where they stand and what their face is into a
   small picture, a row to each, that the shader reads. Their own meshes stay in the scene, undrawn (their material is not visible): they say who is seen and at which level, and carry the shades and glows. So a change to how a figure is
   shaded goes in `dress()`, which serves both ways of drawing (the companion and its friends are still drawn by themselves).
+- **Cloth, coat and skin** are drawn in `fgRelief()` by what a pixel can still show: thread and slub to 3 mm, the yarn's streaks to a centimetre, creases to 25 mm; past that nothing of it is worked out.
+  Wool fades toward its own grey (`fgWorn`) and is dusty low down, after hours a third as much (`FG_WASH`), or a dye was clouds by lamplight. A coat is strands along the limb and hardly raised:
+  raised, it was bark, and a blind reader put the old one before it.
+- **A light that is carried** (a lantern, the owl's orb: `shining()`) lights whoever carries it, and nobody else: `fgLamp` in the figure's row of the book, `LAMP` strong. A borrowed arm is not drawn as far as
+  a sleeve covers it (`lent()`), for an arm thicker than its sleeve came through the cloth.
 - **To add one**: a line in `COMPANY` in `world-models/town/forecourt.py` (or `south_people.py`), day and night, with a pose function, who lends, and dyes from `WORN`: undyed wool and linen, ochre, rust,
   madder, dull blue, with a strong colour (`people.CLOTH`) on one in ten. The same place goes in the plan; the unit tests hold the two together. No two within sight of each other have
   body, head and colours the same. A toga or a cloak hangs right on the arm it was made for and no other: `draped()` holds it so. The library's owl and frog have heads of their own on lent bodies (`head_of()`).
