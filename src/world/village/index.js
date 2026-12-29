@@ -999,7 +999,7 @@ function piles(ctx, flat) {
           if (!all.has(key)) all.set(key, makeBundle(ctx, { cards: of === 'cards' || of === 'soft', whole: of === 'soft' }));
           return all.get(key);
         };
-        ways.set(way, { add: (mesh, matrix, paint, o) => heap(sort === 'solid' ? sortOf(paint.finish) : sort).add(mesh, matrix, paint, { ...o, flat: under }), tree: (leaves, matrix, paint, laid) => heap(sort).tree(leaves, matrix, paint, laid, { flat: under }) });
+        ways.set(way, { add: (mesh, matrix, paint, o) => heap(sort === 'solid' ? sortOf(paint.finish) : sort).add(mesh, matrix, paint, { ...o, flat: under }), tree: (leaves, matrix, paint, laid, o) => heap(sort).tree(leaves, matrix, paint, laid, { ...o, flat: under }) });
       }
       return ways.get(way);
     },
