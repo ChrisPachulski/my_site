@@ -580,13 +580,14 @@ def moulds(m, by, y):
 
 
 def helmet():
-    """A helmet raised as far as its brow, about its own rim: the skull with its neck-guard, and the ridge over it."""
+    """A legionary's helmet about its own rim: the skull with its neck-guard and cheek pieces, and the horsehair that stands along it. Without those two it is a bell to whoever passes."""
     n = 20
     skull = [(0.122, -0.004), (0.113, 0.03), (0.110, 0.08), (0.088, 0.132), (0.045, 0.166), (0.003, 0.176)]
     back = lambda i, k: 0.045 * max(0.0, -math.cos(TAU * i / n)) ** 2 if k == 0 else 0.0
     cap = loft([[(r * 0.90 * math.sin(TAU * i / n), y - 0.3 * back(i, k), (r * 1.08 + back(i, k)) * math.cos(TAU * i / n)) for i in range(n)] for k, (r, y) in enumerate(skull)])
-    crest = loft([[(s * 0.006, r * math.sin(t) + 0.004, r * 1.02 * math.cos(t)) for s, r in ((-1, 0.10), (-1, 0.124 + 0.052 * math.sin(t) ** 2), (1, 0.124 + 0.052 * math.sin(t) ** 2), (1, 0.10))] for t in np.linspace(0.5, 2.65, 11)])
-    return cap, crest
+    crest = loft([[(s * 0.011, r * math.sin(t) + 0.004, r * 1.02 * math.cos(t)) for s, r in ((-1, 0.10), (-1, 0.150 + 0.110 * math.sin(t) ** 2), (1, 0.150 + 0.110 * math.sin(t) ** 2), (1, 0.10))] for t in np.linspace(0.35, 2.80, 11)])
+    cheeks = [prism([(0.020, 0.012), (0.088, 0.012), (0.078, -0.070), (0.050, -0.112), (0.028, -0.080)][::-1], s * 0.112 - 0.003, s * 0.112 + 0.003, 'x') for s in (-1, 1)]
+    return join(cap, *cheeks), crest
 
 
 def forge():
@@ -675,10 +676,8 @@ def forge():
     m.add('lit-ember', tube([(-0.01, 0.992, -0.06), (-0.055, 1.019, -0.22)], [0.0112, 0.010], 8))
     # on the slab, in reach
     moulds(m, by, 0.902)
-    cap, crest = helmet()
-    H = place(0.70, 0.904, 0.17, -28) @ rot('x', -4)
-    m.add('stone-bronze', geo(cap).xf(H @ shift(0, 0.016, 0)))
-    m.add('stone-copper', geo(crest).xf(H @ shift(0, 0.016, 0)))
+    H = place(0.72, 0.904, 0.15, -28)                                     # a hand mirror, its face up and polished, the handle not yet on for good
+    m.add('stone-bronze', geo(join(lathe([(0, 0), (0.088, 0), (0.096, 0.004), (0.096, 0.009), (0.088, 0.011), (0.084, 0.008), (0, 0.008)], 24), tube([(0, 0.006, 0.092), (0, 0.006, 0.118), (0, 0.006, 0.135), (0, 0.006, 0.200), (0, 0.006, 0.214)], [0.013, 0.006, 0.010, 0.008, 0.013], 7))).xf(H))
     hammer(by, place(0.42, 0.922, 0.30, 0) @ rot('y', 62) @ rot('x', 90) @ rot('y', 90), 'ball', 0.30)
     # the hood: four slopes of brick on a frame of iron
     y0, y1 = 1.90, 3.10
