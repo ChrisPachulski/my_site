@@ -881,9 +881,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     let left = gone;
     let i = 0;
     while (left > way[i].l && i < way.length - 1) { left -= way[i].l; i += 1; }
-    const { p: from, q: to, l } = way[i];
-    const [px, pz] = [from[0] + ((to[0] - from[0]) * left) / l, from[1] + ((to[1] - from[1]) * left) / l];
-    const turning = wrap(Math.atan2(to[0] - from[0], to[1] - from[1]) - yaw);
+    const { p: start, q: to, l } = way[i];
+    const [px, pz] = [start[0] + ((to[0] - start[0]) * left) / l, start[1] + ((to[1] - start[1]) * left) / l];
+    const turning = wrap(Math.atan2(to[0] - start[0], to[1] - start[1]) - yaw);
     yaw += turning * (1 - Math.exp(-dt / 0.28));
     const met = others.some((o) => { const [dx, dz] = [o.x - mesh.position.x, o.z - mesh.position.z]; return o !== mesh.position && Math.hypot(dx, dz) < 2.4 && dx * sin + dz * cos > -0.3; });
     aside += ((met && !actor.behind ? 0.55 : 0) - aside) * (1 - Math.exp(-dt / 0.45));
