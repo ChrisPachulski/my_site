@@ -714,12 +714,16 @@ Who walks sooner hurries it (`engine.hurry()`), and the HUD says at the door tha
 
 **The door.** Once the room is up the engine fetches `doorway.js` (a chunk of its own) and one picture,
 `public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. That is all the page
-without walk mode loads of the town. The picture is an atlas (`CELLS`): the passage and the porch's floor seen flat, and the columns, the
-fountain and the town behind seen from one place, `EYE`. One pane closes the far end of the door's reveal, and its shader follows
-each line of sight through it to the passage, the floor, the columns' planes, the piazza or the fronts round it, and reads there what was seen
+without walk mode loads of the town. The passage out to the porch, with its bronze leaves, is the room's own
+(`openings.glb`) and is drawn from the start. The picture is an atlas (`CELLS`): the porch's floor and the inlaid line seen flat, and the columns, the
+fountain and the town behind seen from one place, `EYE`. One pane closes the passage's far end, and its shader follows
+each line of sight through it to the floor, the columns' planes, the piazza or the fronts round it, and reads there what was seen
 of that spot. So the columns slide over the town as the camera moves, and from `EYE` it is the town's own frame.
 
-- The numbers in the shader (the passage 2.5 m to each side, the leaves, the columns' rows, the ground 0.45 m down) are the town's plan
+- **The passage is the same before the town stands and after.** Two things of the town's reached into it: three of its lamps after hours, which the engine
+  burns from the start of a walk and then hands over (`PORCH` in `engine.js`; `check-door.mjs` holds them to the town's own), and the open door, by which
+  the carried light goes even while it is shut (`floor.open` in `walk.js`).
+- The numbers in the shader (the columns' rows, the ground 0.45 m down) are the town's plan
   (`village/plan.js`, `world-models/town/civic.py`). When the town changes, run `node scripts/render-door-stills.mjs`; when those move, change them here too.
 - On the document's rail the door is in view at rest only in the resume section, from above; it passes by on the way from about to skills
   and from writing to contact.

@@ -432,8 +432,13 @@ function* footprints(scene) {
     }
   }
   yield;
-  floor.dist = field(floor.block);
+  floor.shut = field(floor.block);
   yield;
+  // And as it is with the door open, for when it opens: the carried light goes by it from the start, so nothing by the door brightens at once then.
+  for (const k of floor.door) floor.block[k] = 0;
+  floor.open = { dist: yield* fielding(floor.block) };
+  for (const k of floor.door) floor.block[k] = 1;
+  floor.dist = floor.shut;
   path.dist = field(path.block);
   return { floor, path, tris };
 }
@@ -628,17 +633,12 @@ export function createWalk(engine) {
   }
   function shutDoor() {
     if (!plan) return;
-    turned += 1;
     for (const k of plan.floor.door) plan.floor.block[k] = 1;
-    plan.floor.dist = field(plan.floor.block);
+    plan.floor.dist = plan.floor.shut;
   }
-  // In slices: the visitor is walking when it opens. A door shut again meanwhile stays shut.
-  let turned = 0;
-  async function opened() {
-    const mine = ++turned;
+  function opened() {
     for (const k of plan.floor.door) plan.floor.block[k] = 0;
-    const dist = await sliced(fielding(plan.floor.block), pacing(() => new Promise((go) => setTimeout(go, 0)), undefined, SLICE_MS));
-    if (mine === turned) plan.floor.dist = dist;
+    plan.floor.dist = plan.floor.open.dist;
   }
   const visitor = () => ({ x: view.pos.x, y: view.pos.y, z: view.pos.z, yaw: st.yaw, pitch: st.pitch, speed: glide ? RUN : mo.speed, out: st.level === 'town' });
   // Over the door's middle, from the one ground to the other.
@@ -975,7 +975,7 @@ export function createWalk(engine) {
   }
   function commit() {
     aim();
-    view.lamp = plan ? lampAt(room(gridOf(st.level), st.x, st.z)) : 1;
+    view.lamp = plan ? lampAt(room(st.level === 'floor' ? plan.floor.open : gridOf(st.level), st.x, st.z)) : 1;
     engine.setView(view);
     eyeTo();
   }
