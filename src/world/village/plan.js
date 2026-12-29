@@ -86,7 +86,7 @@ export const PROPS = [
   { id: 'bench', at: [-7.5, 55], half: [0.25, 0.92] },
   { id: 'bench', at: [7.5, 55], half: [0.25, 0.92] },
   ...[[-22, 36.5], [22, 36.5], [-22, 75.4], [22.6, 79.0]].map((at) => ({ id: 'brazier', at, r: 0.36 })),      // the third stood in a column of the library's porch: it is out in front of the porch's step
-  ...[[-25.6, 69.2], [-25.6, 63.03], [-25.6, 56.86], [-25.6, 50.69], [-25.6, 44.52], [-25.6, 38.35], [25.8, 65], [-25.4, 79]].map((at) => ({ id: 'amphora', at, r: 0.5 })),
+  ...[[-25.6, 69.2], [-25.6, 63.03], [-25.6, 56.86], [-25.6, 50.69], [-25.6, 44.52], [-25.6, 38.35], [25.8, 65], [-25.4, 79]].map((at) => ({ id: 'amphora', at, r: 0.38 })),      // the jars, and not the spill beside them: so one steps between them and the wall, beside the tavern's door and the assay room's
   ...[[-13, 80], [-19, 80], [26, 39.5], [26, 53], [-26, 39]].map((at) => ({ id: 'pot', at, r: 0.4 })),
   // The library's porch and the shrine's: columns, a rack, the altar, the cheeks of the steps, and the podium's edges, 1.7 m up.
   ...[-26, -22, -18, -14, -10, -6].map((x) => ({ id: 'library-column', at: [x, 77.4], r: 0.34 })),
