@@ -62,6 +62,7 @@ import { register, soften } from './shade.js';
 import { STATIONS, STATION_IDS } from './stations/index.js';
 import { content } from './content.js';
 import { pacing } from './pace.js';
+import { OPEN_MODAL } from '../lib/openModal.js';
 import { createSteady, createEasel, clock, dotsTo } from './steady.js';
 
 // What walk mode (walk.js, its own chunk) reads of the room, re-exported so it shares this chunk's modules.
@@ -1297,9 +1298,11 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const free = steadyRoom === room && freeTo === 1 && freeK === 1 && named === null && !door && room.mirror.done && stood(room) && !furnishing.size && !Object.keys(building).length;
     if ((free || steady.held) && steady.steps > 1) easel.ask();
     steadyRoom = room;
-    const ratio = steady.next(now, moved, free);
+    const html = document.documentElement;
+    const reads = steady.steps > 1 && (html.hasAttribute('data-walk-panel') || html.getAttribute('data-match') === 'open' || !!document.querySelector(OPEN_MODAL));
+    const ratio = steady.next(now, moved, free, reads);
     sharp(easel.ready ? ratio : topRatio());
-    return moved && free && !steady.held;
+    return moved && free && !reads && !steady.held;
   }
   // Whether the last of the town's districts is in: until then no frame is a measure.
   const stood = (r) => !r.annex || (r.whole ||= !Object.values(r.annex.village?.waiting?.() ?? {}).some((n) => n > 0));

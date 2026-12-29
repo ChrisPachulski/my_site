@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSteady, STEPS, SLOW_MS } from '../../src/world/steady.js';
+import { createSteady, STEPS, SLOW_MS, DOWN_MS } from '../../src/world/steady.js';
 
 // A visitor on a machine: cost(ratio, now) is what a frame takes there. moving(now) says whether they move. Frames come every 16 ms, or as slowly as they cost; or every beat.
-function walk(steady, { from = 0, ms, cost, moving = () => true, free = () => true, script = 0, beat = 0 }) {
+function walk(steady, { from = 0, ms, cost, moving = () => true, free = () => true, reads = () => false, script = 0, beat = 0 }) {
   let changes = 0;
   let was = steady.ratio;
   let now = from;
   while (now < from + ms) {
     const moves = moving(now);
-    const ratio = steady.next(now, moves, free(now));
+    const ratio = steady.next(now, moves, free(now), reads(now));
     if (ratio !== was) changes += 1;
     was = ratio;
     const took = cost(ratio, now);
@@ -51,6 +51,27 @@ test('the picture is whole at rest, and what was learnt is taken up again with t
   assert.equal(s.owed, false);
   walk(s, { from: 5500, ms: 300, cost: pixels(30) });
   assert.equal(s.ratio, 1.5);
+});
+
+test('a panel or a post makes it whole at once', () => {
+  const s = fresh();
+  walk(s, { ms: 5000, cost: pixels(30) });
+  assert.equal(s.next(5001, true, true, true), 2);
+});
+
+test('who walks and stands by turns sees it go down no oftener than every DOWN_MS', () => {
+  const s = fresh();
+  const falls = [];
+  let was = 2;
+  for (let now = 0; now < 60000; now += 30) {
+    const moves = now % 1500 < 900;
+    const ratio = s.next(now, moves, true);
+    if (ratio < was) falls.push(now);
+    was = ratio;
+    if (moves) s.took(now, 30, ratio);
+  }
+  assert.ok(falls.length > 5);
+  for (const [i, t] of falls.slice(1).entries()) assert.ok(t - falls[i] >= DOWN_MS, t - falls[i] + ' ms');
 });
 
 test('it does not hunt: a cost near the line, or one that swings, changes it a few times in five minutes', () => {

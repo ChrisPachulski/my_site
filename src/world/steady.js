@@ -11,6 +11,7 @@ const LEAST = 6;
 const MOST = 40;                                  // and no more than these, the newest
 const REST_MS = 300;                              // the view has stood this long: all the pixels
 const AGAIN_MS = 120;                             // and moved this long: back to the step it had come to
+export const DOWN_MS = 3000;                      // but this long at the least from one time down to the next, or who walks and stands by turns sees it flicker
 const CALM_MS = 1500;                             // after a start, a new size or another register: what is drawn for the first time is no measure
 const UP_MS = 2000;                               // clear for this long before a step up, twice as long after one that did not hold (HELD_MS), to UP_MOST
 const HELD_MS = 10000;
@@ -30,6 +31,7 @@ export function createSteady() {
   let wait = UP_MS;
   let rose = -Infinity;
   let held = null;
+  let fell = -Infinity;                                              // when it last went down
   const forget = (now) => {
     seen = [];
     clear = null;
@@ -55,10 +57,15 @@ export function createSteady() {
       clear = null;
     },
     // The ratio of the frame about to be drawn. moving: the view is not where it was; free: the visitor walks, and nothing is being built or opened.
-    next(now, moving, free) {
+    // reads: a panel or a post is open, and the picture is whole at once.
+    next(now, moving, free, reads = false) {
       if (held) return (ratio = Math.min(held, steps[0]));
       if (!free) {
         forget(now);
+        return (ratio = steps[0]);
+      }
+      if (reads) {
+        movedAt = -Infinity;
         return (ratio = steps[0]);
       }
       if (moving) {
@@ -68,7 +75,10 @@ export function createSteady() {
           clear = null;
         }
         movedAt = now;
-        if (ratio !== steps[at] && now - since >= AGAIN_MS) ratio = steps[at];
+        if (ratio < steps[at] || (ratio > steps[at] && now - since >= AGAIN_MS && now - fell >= DOWN_MS)) {
+          if (ratio > steps[at]) fell = now;
+          ratio = steps[at];
+        }
       } else if (now - movedAt > REST_MS) ratio = steps[0];
       return ratio;
     },

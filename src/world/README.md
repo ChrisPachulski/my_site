@@ -1042,7 +1042,8 @@ A landing is timed with its lists of the faces nobody can see: `node scripts/bur
 **Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
 second at rest; none while the tab is hidden, or once the page sleeps (The document camera, above). Inside with the door out of the frame, only the breath draws.
 **The resolution follows the frames.** A frame's time goes with its pixels, and a screen of two device pixels has four to the CSS pixel. So while the visitor walks or looks round and
-the card is slow, the room is drawn at 1.75 or 1.5 (`STEPS` in `steady.js`), and whole again 0.3 s after the view stands: at rest, over a post, a sign or a panel. A machine that keeps up stays at 2.
+the card is slow, the room is drawn at 1.75 or 1.5 (`STEPS` in `steady.js`), and whole again 0.3 s after the view stands, or at once when a panel
+or a post opens. From one time down to the next are 3 s at least (`DOWN_MS`), so it does not flicker. A machine that keeps up stays at 2.
 - *Slow* is the card's own time, told by a fence behind each frame of a move (`clock()`), not the gap between drawings: the middle frame over 16 ms for 0.4 s, with frames missed for it.
   A single long frame changes nothing. Up again only when a frame of the next step would take under 11.5 ms for two seconds, and later each time that did not hold. A slow page (its script, not the
   card) changes nothing either.
