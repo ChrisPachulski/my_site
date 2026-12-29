@@ -2139,6 +2139,7 @@ float vlCov = 0.0;
     bool heads_ = diffuseColor.r > diffuseColor.g; float dry_ = q_.z > 79.5 && abs(q_.x) < 27.5 ? 0.30 : 1.0;
     float thick_ = pow(off_, 0.75); float many_ = 1.0 / thick_;
     for (int i = 0; i < 4; i++) {
+      if (vlCov > 0.98) break; if (!heads_ && (i == 2 || i == 1 && px > 0.016)) continue;      ${'' /* grass has two of the tall ones, and far off one */}
       float l = float(i); float h1 = vlH2(vec2(l + 2.0, sd * 70.0)); float h2 = fract(h1 * 31.7); bool low_ = i == 3;      ${'' /* the last is the short growth at its foot */}
       float half_ = mix(0.085 + 0.045 * l, 0.27 + 0.045 * l, pow(t, 0.8)); float bow_ = ((h1 - 0.5) * (heads_ ? 0.30 : 0.62) + 0.06 * (l - 1.5)) * t * t;
       float v = (s - bow_ - 0.05 * (h2 - 0.5)) / (2.0 * half_) + 0.5; if (v <= 0.0 || v >= 1.0) continue;
