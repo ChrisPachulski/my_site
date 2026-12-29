@@ -829,14 +829,15 @@ MADE = {
 # Who is about in the street besides them, their bodies lent by the ones above (forecourt.py, "the company"): somebody choosing a card, a woman with a jar on her
 # head, a child bowling a hoop and another after it, somebody shelling beans by the wall, the carter by his shafts. The three that walk are put in the cart: south.js has their ways.
 STOOL = 0.44 - 0.845
+HOOP_BOY = dict(skin='c', hair='auburn', cut='boy', years=9, iris='brown', child=True, nose=0.34, jaw=0.74, brow=0.5, wide=1.02, smile=0.9)      # the other child in the street has his head too, and is darker
 COMPANY = {
     'day': {
-        'buyer-d': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-d', 1.70, 1.02, F_.choosing, dict(body='crier-d', head='post-d', skin='c', hair='brown', dye={'cream': 'woad', 'red': 'ochre', 'teal': 'dun'}))),
-        'carrier-d': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-d', 1.60, 0.90, F_.jar_on_head, dict(body='mother-d', head='mother-d', skin='b', dye={'cream': 'rust', 'violet': 'linen'}, less=('ochre',)))),
-        'hooper-d': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-d', 1.20, 0.95, F_.bowling, dict(body='post-d', head='post-d', skin='c', hair='auburn', dye={'ochre': 'madder', 'cream': 'flax'}, less=('leather',), size=1.20))),
-        'chaser-d': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-d', 1.06, 1.02, F_.chasing, dict(body='post-d', head='mother-d', skin='b', dye={'ochre': 'olive', 'cream': 'wool'}, less=('leather', '#d9ac4a'), size=1.20))),
-        'carter-d': (-1.35, 114.1, (-0.6, 110.0), somebody('carter-d', 1.74, 1.10, F_.leaning, dict(body='post-d', head='toll-d', skin='c', hair='brown', dye={'ochre': 'dun', 'cream': 'flax'}))),
-        'sheller-d': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-d', 1.66, 1.12, F_.shelling, dict(body='toll-d', head='gardener-d', skin='a', dye={'blue': 'flax'}), 0.44 - 0.845 * 1.66 / 1.72, feet=((9, 6), (-9, -6)))),
+        'buyer-d': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-d', 1.76, 0.96, F_.choosing, dict(body='crier-d', head='post-d', skin='c', hair='brown', dye={'cream': 'woad', 'red': 'ochre', 'teal': 'dun'}, build=(0.90, 0.88, 0.0, 0.90), mien=(0.96, 1.03, 1.0, -0.03)), frame=(0.014, 0.010))),
+        'carrier-d': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-d', 1.57, 0.98, F_.jar_on_head, dict(body='mother-d', head='mother-d', skin='b', dye={'cream': 'rust', 'violet': 'linen'}, less=('ochre',), build=(1.14, 1.12, 0.030, 1.10), mien=(1.04, 0.98, 1.0, 0.05), years=0.5), frame=(-0.008, 0.0))),
+        'hooper-d': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-d', 1.20, 0.95, F_.bowling, dict(body='post-d', dye={'ochre': 'madder', 'cream': 'flax'}, less=('leather',), build=(0.92, 0.98, 0.010, 0.86)), face=(1.17, HOOP_BOY))),
+        'chaser-d': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-d', 1.06, 1.02, F_.chasing, dict(body='post-d', head='hooper-d', skin='b', hair='black', dye={'ochre': 'olive', 'cream': 'wool'}, less=('leather', '#d9ac4a'), size=1.05, build=(0.98, 1.08, 0.020, 0.98), mien=(1.05, 0.98, 1.0, 0.05)))),
+        'carter-d': (-1.35, 114.1, (-0.6, 110.0), somebody('carter-d', 1.70, 1.12, F_.leaning, dict(body='post-d', head='toll-d', skin='c', hair='brown', dye={'ochre': 'dun', 'cream': 'flax'}, build=(1.12, 1.14, 0.050, 1.10), mien=(1.04, 0.98, 1.0, 0.05)), frame=(-0.010, 0.0))),
+        'sheller-d': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-d', 1.66, 1.06, F_.shelling, dict(body='toll-d', head='gardener-d', skin='a', dye={'blue': 'flax'}, build=(1.0, 1.04, 0.030, 0.92)), 0.44 - 0.845 * 1.66 / 1.72, feet=((9, 6), (-9, -6)))),
     },
     'night': {
         'buyer-n': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-n', 1.52, 1.06, F_.choosing, dict(body='crier-n', head='toll-n', dye={'cream': 'teal', 'violet': 'madder'}))),
