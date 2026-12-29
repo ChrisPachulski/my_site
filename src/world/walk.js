@@ -51,6 +51,7 @@
 import { THREE, STATIONS, content, anchors, frame, ROOM, SLOTS, galleryY, galleryInner, turn } from './engine.js';
 import { stairSoffit } from './shell.js';
 import { emit, snapshot } from './bridge.js';
+import { pacing, sliced, whole } from './pace.js';
 import { slugify } from '../lib/topics.js';
 import { OPEN_MODAL } from '../lib/openModal.js';
 
@@ -308,7 +309,8 @@ function dt1(f, d, v, z) {
     d[q] = (q - p) * (q - p) + f[p];
   }
 }
-function field(block) {
+const field = (block) => whole(fielding(block));
+function* fielding(block) {
   const f = new Float64Array(N * N);
   for (let k = 0; k < f.length; k += 1) f[k] = block[k] ? 0 : 1e20;
   const a = new Float64Array(N);
@@ -316,11 +318,13 @@ function field(block) {
   const v = new Int32Array(N);
   const z = new Float64Array(N + 1);
   for (let i = 0; i < N; i += 1) {
+    if (i % 32 === 31) yield;
     for (let j = 0; j < N; j += 1) a[j] = f[j * N + i];
     dt1(a, d, v, z);
     for (let j = 0; j < N; j += 1) f[j * N + i] = d[j];
   }
   for (let j = 0; j < N; j += 1) {
+    if (j % 32 === 31) yield;
     for (let i = 0; i < N; i += 1) a[i] = f[j * N + i];
     dt1(a, d, v, z);
     for (let i = 0; i < N; i += 1) f[j * N + i] = d[i];
@@ -624,12 +628,17 @@ export function createWalk(engine) {
   }
   function shutDoor() {
     if (!plan) return;
+    turned += 1;
     for (const k of plan.floor.door) plan.floor.block[k] = 1;
     plan.floor.dist = field(plan.floor.block);
   }
-  function opened() {
+  // In slices: the visitor is walking when it opens. A door shut again meanwhile stays shut.
+  let turned = 0;
+  async function opened() {
+    const mine = ++turned;
     for (const k of plan.floor.door) plan.floor.block[k] = 0;
-    plan.floor.dist = field(plan.floor.block);
+    const dist = await sliced(fielding(plan.floor.block), pacing(() => new Promise((go) => setTimeout(go, 0)), undefined, SLICE_MS));
+    if (mine === turned) plan.floor.dist = dist;
   }
   const visitor = () => ({ x: view.pos.x, y: view.pos.y, z: view.pos.z, yaw: st.yaw, pitch: st.pitch, speed: glide ? RUN : mo.speed, out: st.level === 'town' });
   // Over the door's middle, from the one ground to the other.
@@ -835,14 +844,7 @@ export function createWalk(engine) {
   let planned = false;
   let asked = null;                                                   // an entry that waits for it: enter()'s options
   function ready() {
-    planning ??= (async () => {
-      let since = performance.now();
-      for (const work = build(); !work.next().done;) {
-        if (performance.now() - since < SLICE_MS) continue;
-        await turn();
-        since = performance.now();
-      }
-    })().catch((e) => {
+    planning ??= sliced(build(), pacing(turn, () => on || !!asked, SLICE_MS)).catch((e) => {
       planning = null;
       throw e;
     });

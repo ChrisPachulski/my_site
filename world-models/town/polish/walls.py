@@ -22,6 +22,7 @@ import tkit
 from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, move, place, prism, rot, scatter, shift, tube, turn
 
 HOUSES = ('row-west', 'smithy', 'counting', 'bakery', 'schola')
+PUBLIC = ('schola', 'lean')                                     # not a private house: palm leaves along its eaves
 STONE, IRON = 'stone-travertine', 'stone-iron'
 cache = functools.lru_cache(maxsize=None)
 was = {}                                                        # the boards' own functions, by name: what install() stood in for
@@ -29,16 +30,21 @@ KEPT = {}                                                       # (house, layer,
 
 # What is at each upper window of a front by day, left to right, and after hours.
 SILLS = {
-    'row-west': ('blanket', 'pots', 'cage', 'jug', 'blanket', 'pots'), 'smithy': ('herbs', 'jug'), 'counting': ('blanket', 'pots', 'cage'),
-    'bakery': ('pots', 'blanket', 'herbs'), 'schola': ('jug', 'pots', 'cage', 'blanket', 'pots'),
+    'row-west': ('blanket', None, 'cage', 'jug', None, 'pots'), 'smithy': (None, 'jug'), 'counting': ('blanket', None, 'cage'),
+    'bakery': ('pots', None, 'herbs'), 'schola': ('jug', None, 'cage', None, 'pots'),
 }
-CATS = {('row-west', 2), ('counting', 1), ('schola', 3)}
-OPEN_LIGHT = {('row-west', 0): 1, ('row-west', 3): -1, ('counting', 0): 1, ('bakery', 1): -1, ('smithy', 0): -1, ('schola', 1): 1}
-PAINT = {                                                       # a house keeps to a colour or two, as its owner bought it
-    'row-west': ('stone-paint-green', 'stone-paint-blue', 'stone-wood-grey', 'stone-paint-green', 'stone-paint-red', 'stone-wood-worn'),
-    'smithy': ('stone-wood-grey', 'stone-paint-red'), 'counting': ('stone-paint-blue', 'stone-paint-blue', 'stone-wood-grey'),
-    'bakery': ('stone-paint-red', 'stone-paint-green', 'stone-paint-green'), 'schola': ('stone-wood-worn', 'stone-paint-blue', 'stone-wood-grey', 'stone-paint-blue', 'stone-paint-red'),
+CATS = {('row-west', 2), ('counting', 2), ('schola', 3)}
+OPEN_LIGHT = {('row-west', 0): 1, ('row-west', 3): -1, ('counting', 0): 1, ('bakery', 0): -1, ('smithy', 0): -1, ('schola', 2): 1}
+PAINT = {                                                       # a house keeps to a colour or two, as its owner bought it, and the sun has had them since
+    'row-west': ('stone-shutter-green', 'stone-wood-grey', 'stone-shutter-ochre', 'stone-shutter-green', 'stone-shutter-blue', 'stone-wood-worn'),
+    'smithy': ('stone-wood-grey', 'stone-shutter-red'), 'counting': ('stone-shutter-blue', 'stone-wood-grey', 'stone-shutter-blue'),
+    'bakery': ('stone-shutter-red', 'stone-shutter-green', 'stone-wood-worn'), 'schola': ('stone-wood-worn', 'stone-shutter-blue', 'stone-wood-grey', 'stone-shutter-ochre', 'stone-shutter-blue'),
 }
+# Its front's windows after hours, left to right: lit, shuttered or only dark; and the narrow ones hung between two bays, by the post each hangs on.
+# src/world/village/finish.js (ROWS) lays the light of the lit ones of the two rows on the wall about them.
+NIGHT = {'row-west': 'LDLLSL', 'smithy': 'LL', 'counting': 'LDL', 'bakery': 'LSL', 'schola': 'LSLLD'}
+BETWEEN = {'row-west': {1: 'L', 2: 'L', 4: 'L', 5: 'D'}, 'smithy': {1: 'S'}, 'counting': {1: 'L'}, 'bakery': {2: 'L'}, 'schola': {1: 'L'}}
+PLAIN = {('row-west', 3), ('row-west', 11), ('smithy', 1), ('counting', 2), ('bakery', 12), ('schola', 2)}      # square panes between bars, where the rest have lozenges in lead (a narrow window's number is 10 and its post's)
 HIDDEN = {('smithy', 'right'), ('counting', 'left'), ('counting', 'right'), ('bakery', 'left')}  # walls that stand 0.8 m from the next house: nothing is spent there
 WASHING = {'row-west': ((1, 2), (4, 5)), 'counting': ((0, 1),), 'bakery': ((1, 2),)}             # between which windows a line is strung
 
@@ -415,9 +421,12 @@ def hopper():
     return geo(loft([square(*p) for p in ((0.054, 0.0), (0.070, 0.045), (0.066, 0.065), (0.104, 0.160), (0.128, 0.184), (0.130, 0.206), (0.110, 0.206), (0.056, 0.080))]))
 
 
+DRAIN = {'row-west': 'stone-lead', 'counting': 'stone-lead', 'schola': 'stone-lead', 'domus': 'stone-lead', 'insula-e': 'stone-lead'}      # the others' are old clay
+
+
 @cache
 def clamp(back=0.004, out=0.17, r=0.056):
-    """An iron strap round a pipe that stands out from the wall, its two ears nailed."""
+    """A pipe's bracket: an iron strap round it where it stands out from the wall, its two ears nailed."""
     band = [((r + 0.003) * math.sin(a), 0, out + (r + 0.003) * math.cos(a)) for a in [math.pi * (k / 5 - 0.5) * 1.25 for k in range(6)]]
     way = [(-0.092, 0, back), (-0.062, 0, back), (-0.050, 0, back + 0.026), *band, (0.050, 0, back + 0.026), (0.062, 0, back), (0.092, 0, back)]
     flat = []
@@ -426,7 +435,7 @@ def clamp(back=0.004, out=0.17, r=0.056):
         dx, dz = b[0] - a[0], b[2] - a[2]
         q = math.hypot(dx, dz) or 1
         nx, nz = -dz / q * 0.003, dx / q * 0.003
-        flat.append([(x + nx, -0.016, z + nz), (x + nx, 0.016, z + nz), (x - nx, 0.016, z - nz), (x - nx, -0.016, z - nz)])
+        flat.append([(x + nx, -0.024, z + nz), (x + nx, 0.024, z + nz), (x - nx, 0.024, z - nz), (x - nx, -0.024, z - nz)])
     return geo(join(loft(flat), *[move(turn(lathe([(0, 0), (0.0095, 0), (0, 0.007)], 5), 'x', 90), x, 0, back + 0.003) for x in (-0.077, 0.077)]))
 
 
@@ -468,29 +477,30 @@ def drains(m, name):
     the eaves and the pipe that comes down from it, after hours a gutter of lead."""
     F, w, bays = detail.front_of(name)
     bw, r, out = w / len(bays), tkit.rng(('drains', name)), 0.17
-    at = [0.42, w - 0.42] + ([bw * 2, bw * 4] if len(bays) > 4 and name != 'schola' else [])
+    at = [w - 0.42] + ([bw * 4] if len(bays) > 4 and name != 'schola' else [])      # one to a house, and a second on the long row, where no washing hangs
+    stuff = DRAIN.get(name, 'stone-clay-old')
     lengths, clamps, over, feet, stones = [], [[], []], [], [], [[], []]
     for n, u in enumerate(at):
         G = F @ place(u, 0, out, 1.2 * (r.random() - 0.5))
         lengths += [G @ shift(0, 0.42 + 0.72 * k, 0) for k in range(5)]
-        clamps[n > 1] += [F @ shift(u, y + 0.06 * (r.random() - 0.5), 0) for y in (0.80, 3.05)]
+        clamps[n > 0] += [F @ shift(u, y + 0.06 * (r.random() - 0.5), 0) for y in (0.80, 2.24, 3.68)]
         feet.append(G)
         stones[tkit.h(name) % 2].append(F @ place(u, 0, 0.10, 8 * (r.random() - 0.5)))
-        if name != 'schola' and n in (0, 1):
+        if name != 'schola':
             over.append(u)
-    m.add('stone-clay', scatter(pipe_foot(), feet))
-    m.add('stone-clay', scatter(hopper(), [G @ shift(0, 4.02, 0) for G in feet]))
+    m.add(stuff, scatter(pipe_foot(), feet))
+    m.add(stuff, scatter(hopper(), [G @ shift(0, 4.02, 0) for G in feet]))
     for k, mats in enumerate(stones):
         if mats:
             m.add(STONE, scatter(splash_stone(k), mats))
-    m.add('stone-clay', scatter(pipe_length(), lengths))
+    m.add(stuff, scatter(pipe_length(), lengths))
     for back, mats in zip((0.033, 0.004), clamps):                       # at a corner the ears are on the quoins, which stand out
         if mats:
             m.add(IRON, scatter(clamp(back), mats))
     if over:
-        m.add('stone-clay', scatter(swan_neck(), [F @ shift(u, 0, out) for u in over]), 'day')
-        m.add('stone-clay', scatter(pipe_length(), [F @ shift(u, 4.46 + 0.72 * k, out) for u in over for k in range(4)]), 'day')
-        m.add(IRON, scatter(clamp(-0.036), [F @ shift(u, y, 0) for u in over for y in (4.85, 6.55)]), 'day')
+        m.add(stuff, scatter(swan_neck(), [F @ shift(u, 0, out) for u in over]), 'day')
+        m.add(stuff, scatter(pipe_length(), [F @ shift(u, 4.46 + 0.72 * k, out) for u in over for k in range(4)]), 'day')
+        m.add(IRON, scatter(clamp(-0.036), [F @ shift(u, y, 0) for u in over for y in (4.85, 5.72, 6.55)]), 'day')
     for layer, metal, y, z, a, b in (('day', 'stone-copper', 7.90, 0.625, -0.5, w + 0.5), ('night', 'stone-lead', 7.50, (0.5 if name != 'schola' else 0.0) + 0.43, -0.02, w + 0.02)):
         n = max(1, math.ceil((b - a) / 2.2))
         L = (b - a) / n
@@ -719,11 +729,12 @@ def shutter(kind, wide, high, fine=True):
             out.append(block(q, wide - q, lo, hi, -0.006, 0.006, bevel=0))
             out += [prism([(q + 0.035, lo + 0.035), (wide - q - 0.035, lo + 0.035), (wide - q - 0.035, hi - 0.035), (q + 0.035, hi - 0.035)], min(0.0, s * 0.017), max(0.0, s * 0.017), 'z', 0.010) for s in (-1, 1)]
             continue
+        out.append(block(q - 0.004, wide - q + 0.004, lo, hi, -0.003, 0.003, bevel=0))      # nobody sees through from the street, whichever way the leaf is turned
         count = 7
         for k in range(count):
             if kind == 1 and n == 1 and k == 2:
                 continue
-            slat = turn(block(q - 0.004, wide - q + 0.004, -0.0055, 0.0055, -0.036, 0.036, bevel=0), 'x', -34)
+            slat = turn(block(q - 0.004, wide - q + 0.004, -0.0055, 0.0055, -0.040, 0.040, bevel=0), 'x', -42)
             if kind == 1 and n == 1 and k == 4:
                 turn(slat, 'z', -7)
             out.append(move(slat, 0, lo + (hi - lo) * (k + 0.5) / count - (0.012 if kind == 1 and n == 1 and k == 4 else 0), 0))
@@ -826,21 +837,23 @@ def window_roman(m, M, o, thick=0.4, layer='day', shutters=True, seed=0):
     put(STONE, sill(w))
     brick = tkit.h((name, face, k, 'hood')) % 3 == 0
     put('stone-brick' if brick else STONE, hood(w, int(brick)), shift(0, h, 0))
-    put('stone-dark', slab(w, h), shift(0, 0, -thick))
+    put('stone-chamber', slab(w, h), shift(0, 0, -thick))
     put('stone-wood-worn', reveal(w, h))
-    if r.random() < 0.5 and has != 'cage':
+    if r.random() < 0.3 and has != 'cage':
         put('stone-wood-worn', lattice(w, h))
     else:
         put(r.choice(('stone-cloth-cream', 'stone-cloth-ochre', 'stone-cloth-red')), curtain(w * 0.46, h - 0.10, int(r.random() * 2)), shift((-0.24 if r.random() < 0.5 else 0.24) * w, h - 0.05, -0.235))
         put(IRON, geo_rod(w), shift(0, h - 0.055, -0.235))
     if shutters:
-        kind, colour = (0, 1, 3, 2, 0, 3, 1, 2)[tkit.h((name, face, k)) % 8], PAINT[name][k % len(PAINT[name])]
-        ways = r.choice(((0, 4), (3, 16), (26, 0), (2, 172), (0, 0), (52, 9), (18, 0), (0, 96), (6, 30)))
+        kind, colour = (0, 1, 0, 2, 0, 0, 1, 3)[tkit.h((name, face, k)) % 8], PAINT[name][k % len(PAINT[name])]
+        # With something on the sill they stand open; else most are drawn to against the sun, or one of the two is.
+        ways = r.choice(((0, 4), (3, 16), (26, 0), (0, 0), (52, 9), (6, 30))) if has else r.choice(((179, 179), (179, 172), (179, 179), (178, 6), (3, 179), (150, 160), (179, 128), (24, 2)))
+        leaf, tall = round(w / 2 + 0.031, 3), round(h + 0.075, 3)
         for s, swing in zip((-1, 1), ways):
             L = shift(s * (w / 2 + 0.035), 0.004, 0.052) @ rot('y', -s * swing) @ np.diag([s, 1.0, 1.0, 1.0])
-            put(colour, shutter(kind if front else kind % 2, round(w / 2, 3), h - 0.01, front), L)
+            put(colour, shutter(kind if front else kind % 2, leaf, tall, front), L)
             if front:
-                put(IRON, shutter_iron(round(w / 2, 3), h - 0.01, 0.031 if kind == 2 else 0.0225), L)
+                put(IRON, shutter_iron(leaf, tall, 0.031 if kind == 2 else 0.0225), L)
             if swing < 10 and front:
                 put(IRON, stay(), shift(s * (w / 2 + 0.035 + w * 0.36), -0.045, 0.0))
     if has == 'blanket':
@@ -992,12 +1005,20 @@ def rafter(over):
     return geo(prism([(a, -0.07), (b - 0.170, -0.07), (b - 0.150, -0.050), (b - 0.110, -0.036), (b - 0.080, -0.044), (b - 0.045, -0.044), (b - 0.012, -0.022), (b, 0.015), (b, 0.07), (a, 0.07)], -0.058, 0.058, 'x'))
 
 
+@cache
+def tile_end():
+    """What shuts a cover tile's mouth over a plain house's eaves: a round of clay, as high as the tile."""
+    return without(geo(prism([(0.103 * math.cos(math.pi * k / 7), 0.040 + 0.103 * math.sin(math.pi * k / 7)) for k in range(8)], 0.0, 0.030, 'z')), lambda P: P[:, 2].min() > 0.028)
+
+
 def roof_tile(m, x0, x1, z0, z1, y, pitch=22.0, style='hip', over=0.55, layer='day', seed=0, soffit='stone-timber', antefix=True):
-    """The boards' tiled roof, its antefixes palm leaves and its rafters' ends moulded."""
+    """The boards' tiled roof, its rafters' ends moulded. A public building has palm leaves along its eaves, some of them lost; a house has plain ends
+    to its tiles, and a leaf here and there that somebody had over."""
     before = {k: len(v) for k, v in m.parts.items()}
     top = was['roof_tile'](m, x0, x1, z0, z1, y, pitch, style, over, layer, seed, soffit, antefix)
-    if m.name not in (*HOUSES, 'lean'):                                 # lean: the library porch's roof
+    if m.name not in (*HOUSES, 'lean', 'dovecote'):                     # lean: the library porch's roof
         return top
+    r = tkit.rng(('eaves', m.name))
     shut = {s for n, s in HIDDEN if n == m.name}
     open_ = lambda M: not (M[0, 3] > x1 - 0.1 and 'right' in shut or M[0, 3] < x0 + 0.1 and 'left' in shut)
     for mat, new, tall in (('stone-tile', palmette(), (0.24, 0.26)), (soffit, rafter(over), (0.13, 0.15))):
@@ -1006,7 +1027,14 @@ def roof_tile(m, x0, x1, z0, z1, y, pitch=22.0, style='hip', over=0.55, layer='d
             g = have[i]
             if isinstance(g, tkit.Scattered) and tall[0] < np.ptp(g.proto.V[:, 1]) < tall[1] and np.ptp(g.proto.V[:, 0]) < 0.3:
                 have[i] = None
-                m.add('stone-clay' if mat == 'stone-tile' else mat, scatter(new, [M for M in g.mats if open_(M)]), layer)
+                mats = [M for M in g.mats if open_(M)]
+                if mat != 'stone-tile':
+                    m.add(mat, scatter(new, mats), layer)
+                    continue
+                lot = [r.random() < (0.86 if m.name in PUBLIC else 0.05) for _ in mats]
+                for which, stuff, piece in ((True, 'stone-clay-old', new), (False, 'stone-tile', tile_end())):
+                    if which in lot:
+                        m.add(stuff, scatter(piece, [M @ rot('z', 2.5 * r.randint(-2, 2)) if which else M for M, leaf in zip(mats, lot) if leaf == which]), layer)
         m.parts[(layer, mat)] = [g for g in m.parts[(layer, mat)] if g is not None]
     return top
 
@@ -1301,11 +1329,13 @@ def casement_frame(w, h):
 
 
 @cache
-def light(w, h):
-    """One leaded light, from its hinge at x = 0: stiles, rails, and lozenges of glass in lead."""
+def light(w, h, plain=False):
+    """One light, from its hinge at x = 0: stiles, rails, and lozenges of glass in lead, or plain panes between bars."""
     q, out = 0.042, []
     for a, b, c, d in ((0, q, 0, h), (w - q, w, 0, h), (q, w - q, 0, q * 1.3), (q, w - q, h - q, h)):
         out.append(block(a, b, c, d, -0.018, 0.016, bevel=0))
+    if plain:
+        return geo(join(*out, block(w / 2 - 0.011, w / 2 + 0.011, q, h - q, -0.010, 0.010, bevel=0), *[block(q, w - q, h * t - 0.011, h * t + 0.011, -0.009, 0.009, bevel=0) for t in (0.27, 0.51, 0.75)]))
     mid = (w / 2, h * 0.5)
     for s in (-1, 1):
         for k in range(-5, 6):
@@ -1378,12 +1408,14 @@ def window_casement(m, M, o, layer='night', box=False, seed=0, lit=True, shutter
         return was['window_casement'](m, M, o, layer, box, seed, lit, shutters)
     name, face, _, k = seed
     w, h, front = round(o['w'], 3), round(o['y1'] - o['y0'], 3), face == 'front'
+    if front and k < len(NIGHT[name]):
+        lit, shutters = NIGHT[name][k] == 'L', NIGHT[name][k] == 'S'
     G = M @ shift(o['u'], o['y0'], 0)
     if (name, face) in HIDDEN:
         return keep(m, layer, 'stone-wood-grey', slab(w, h), G @ shift(0, 0, -0.07))      # boarded up
     put = lambda mat, g, at=np.eye(4): keep(m, layer, mat, g, G @ at)
     put('stone-timber', casement_frame(w, h))
-    m.add('lit-window' if lit else 'stone-dark', geo(block(-w / 2, w / 2, 0, h, -0.10, -0.06, bevel=0)).xf(G), layer)
+    m.add('lit-window' if lit else 'stone-dark' if shutters else 'stone-chamber', geo(block(-w / 2, w / 2, 0, h, -0.10, -0.06, bevel=0)).xf(G), layer)      # no lamp in it: glass all the same, with the sky on it
     way, cats = OPEN_LIGHT.get((name, k), 0) if front and lit else 0, front and (name, k) in CATS
     half = round(w / 2 - 0.024, 3)
     for s in (-1, 1):
@@ -1391,7 +1423,7 @@ def window_casement(m, M, o, layer='night', box=False, seed=0, lit=True, shutter
         if s == way:                                                # swung out over the street
             L = shift(s * (w / 2 - 0.002), 0.002, 0.040) @ rot('y', s * (98 if box else 74)) @ np.diag([-s, 1.0, 1.0, 1.0])
             put('stone-glass', pane(half, h - 0.004), L)
-        put('stone-timber-dark', light(half, h - 0.004), L)
+        put('stone-timber-dark', light(half, h - 0.004, front and (name, k) in PLAIN), L)
         if front:
             put(IRON, light_iron(half, h - 0.004), L)
     if shutters:
@@ -1406,7 +1438,7 @@ def window_casement(m, M, o, layer='night', box=False, seed=0, lit=True, shutter
         for s in (-1, 1):
             put('lit-eye', eye_ball(), C @ place(s * 0.0185, 0.258, 0.0595, 0, 0.0062))
         return
-    if front and (box or k % 2 == 0 and name != 'schola'):
+    if front and k < 10 and (box or k % 2 == 0 and name != 'schola'):
         T = shift(0, -0.160, 0.115)
         for mat, g in zip(('stone-wood-worn', IRON, 'stone-soot'), trough(w)):
             put(mat, g, T)
@@ -1515,6 +1547,10 @@ def mended(m, w, d, bays):
 def house(name, w, d, front, *a, **k):
     """buildings.house(), with what this module lays on it set down when it stands."""
     m = was['house'](name, w, d, front, *a, **k)
+    if name in BETWEEN:                                                 # hung before the posts, a hand proud of the wall: the wall behind is whole
+        F, bw = buildings.faces(w, d, k.get('jet', 0.5), 0.0, 0.0)[0][1], w / len(front)
+        for j, way in BETWEEN[name].items():
+            window_casement(m, F @ shift(0, 0, 0.16), {'u': bw * j, 'w': 0.92 if name == 'row-west' else 0.80, 'y0': 5.43, 'y1': 6.78}, seed=(name, 'front', 0, 10 + j), lit=way == 'L', shutters=way == 'S')
     if name in HOUSES:
         barred(m, w, d, front)
         between_windows(m, w, d, front)

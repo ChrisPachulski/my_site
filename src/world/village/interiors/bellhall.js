@@ -16,7 +16,7 @@
 import { shaft, steam, sparks } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND, PAINTS } from './paints.js';
-import { letIn, outline, photographed } from './sets.js';
+import { letIn, MADE, outline, photographed, STONES } from './sets.js';
 
 const MID = 126.625;
 const END = -12.4;
@@ -156,7 +156,8 @@ const INK = {
   day: { INK0: '#a8301f', INK1: '#c9a254', INK2: '#2a2320', LEAFY: '#4a5a34', BLACK: '#342b27', FIELD: '#fff0cf', GALLERY: '#d8c49a', BACKWALL: '#2b2524', RING0: '#b02a1c', RING1: '#0f756e', RING2: '#5f3a9c', RING3: '#cc8412', INKF: '#2b2826' },
   night: { INK0: '#c08a48', INK1: '#c99a50', INK2: '#7a5fa8', LEAFY: '#4f8a84', BLACK: '#221b2c', FIELD: '#c8bfe0', GALLERY: '#5c4658', BACKWALL: '#1b1a33', RING0: '#b02c3c', RING1: '#158a86', RING2: '#6a3fc8', RING3: '#cc8a2c', INKF: '#231f34' },
 };
-const LAID = `  if (uPhotos > 0.5 && kind == ${KIND.bellhallwall} && p.z > HI.z - 0.05 && an.z > 0.6 && p.y > 0.975 && p.y < 2.95) {
+const LAID = `  if (kind == ${KIND.bellhallwood}) give = col * rung(p, n0) * 1.4;      // the bells light the wood as they do the wall
+  if (uPhotos > 0.5 && kind == ${KIND.bellhallwall} && p.z > HI.z - 0.05 && an.z > 0.6 && p.y > 0.975 && p.y < 2.95) {
     float bay_ = p.x - ${fl(PIECE.bay)}; float hand_ = 0.0035 * (noise(s * 11.0) - 0.5); float thin_ = smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g));
     vec3 plain_ = vPaint.rgb * (0.80 + 0.26 * grime + 0.12 * fbm(s * vec2(1.0, 6.0) + 3.0)); plain_ *= 1.0 - 0.18 * smoothstep(0.50, 0.82, fbm(vec2(s.x * 5.0, s.y * 0.6) + 21.0)) * smoothstep(1.0, 2.6, p.y);
     if (abs(bay_) < 0.60) {                                           // the bay over the desk: its lines and its bird make way for the old piece, and it hangs between the two vines
@@ -174,7 +175,18 @@ const LAID = `  if (uPhotos > 0.5 && kind == ${KIND.bellhallwall} && p.z > HI.z 
     }
   }
 `;
-const photos = (day) => photographed({ day, painting: 'red-panels', scans: [BUST], head: outline(EDGE, [0.12, 0.15, 0.66, 1.34]), laid: LAID });
+const photos = (day) => photographed({
+  wood: [
+    { paints: ['bellhallchestnut'], ...MADE.polished },
+    { paints: ['bellhallash'], ...MADE.waxed },
+  ],
+  stone: [
+    { paints: ['pavon'], ...STONES.pavon },
+    { paints: ['verde'], ...STONES.verde },
+    { paints: ['giallo'], ...STONES.giallo },
+  ],
+  day, painting: 'red-panels', scans: [BUST], head: outline(EDGE, [0.12, 0.15, 0.66, 1.34]), laid: LAID,
+});
 const painted = (day) => ({ head: HEAD, kinds: KINDS, inks: INK[day ? 'day' : 'night'], words: {
   NIGHTLY: String(!day), DULL: day ? '0.10' : '0.04', GLOWS: day ? '0.05' : '0.12',
   // The old piece's plaster and what it is set in, the arch behind the bust, and the bust's marble, each as the hall's lamps want it.
@@ -217,6 +229,7 @@ const loud = (s) => { const i = Math.max(0, QUIET.findIndex((q, k) => s >= q && 
 const CUTS = [[10, 20], [8.7, 21.3], [11.4, 18.7], [8.7, 18.7]];
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE, rig } = ctx;
   const day = mode === 'day';
   const G = set.ground;

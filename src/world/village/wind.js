@@ -55,7 +55,7 @@ float vlGust(vec2 p) {                                                  ${'' /* 
   return 0.10 + 0.90 * g * g * g * (0.45 + 0.55 * h);
 }
 vec3 vlBlow(vec3 p, inout vec3 n) {
-  vec3 to = vec3(0.0); bool cloth = abs(vlAux.z - ${FINISH.cloth}.0) < 0.5; bool hung = abs(vlAux.z - ${FINISH.hung}.0) < 0.5;
+  vec3 to = vec3(0.0); bool cloth = abs(vlAux.z - ${FINISH.cloth}.0) < 0.5 || abs(vlAux.z - ${FINISH.sacking}.0) < 0.5; bool hung = abs(vlAux.z - ${FINISH.hung}.0) < 0.5;
   if (hung && vlOwn.w > 0.5) {
     vec3 off = vec3(vlOwn.x, 0.0, vlOwn.y) * 0.001; float h = max(vlOwn.z * 0.001 - 0.03, 0.0); float much = vlOwn.w * 0.001 * vlLift;
     float along = dot(p.xz, vec2(-off.z, off.x)); float g = vlGust(p.xz);

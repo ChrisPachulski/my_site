@@ -299,6 +299,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           }
         }
         c.fill += 3;
+        if (t % 20000 === 19999) await pace();
       }
       if (stray.length) console.warn('world: ' + stray.length + ' corners of wash are under no line of wind.js, the first at ' + stray[0] + ', the last at ' + stray.at(-1));
       items.length = 0;
@@ -321,6 +322,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           c.sides = [sided(P, from)];
           c.levels.push(last);
           for (const step of STEP) {                                    // each from the one before: fewer corners to go through every time
+            await pace();
             const got = weld(from, step);
             if (got.length < last[1] * WORTH) {
               c.sides.push(sided(P, got));
@@ -330,11 +332,6 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
               far += got.length;
             } else c.sides.push(c.sides.at(-1));
             c.levels.push(last);
-          }
-          since += c.count;
-          if (since > 30000) {
-            since = 0;
-            await pace();
           }
         }
       }

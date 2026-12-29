@@ -56,6 +56,29 @@ async function hold(page, key, until, ms = 6000) {
   return where(page);
 }
 
+// W held along a leg from one place to the next, and let go in the frame that comes within 0.7 m of it or level with it. The page says when: asked from
+// out here, an answer that comes a quarter of a second late finds a visitor three metres on, past the corner and driven into whatever stands behind it.
+// Whether they got there; if not, something is in the way.
+async function leg(page, from, to, ms = 25000) {
+  await page.evaluate(({ from: [ax, az], to: [bx, bz] }) => {
+    const l = Math.hypot(bx - ax, bz - az);
+    window.__there = false;
+    const look = () => {
+      const { x, z } = window.__walk.state();
+      window.__there = Math.hypot(bx - x, bz - z) < 0.7 || ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l >= l;
+      if (window.__there) window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w' }));
+      else window.__leg = requestAnimationFrame(look);
+    };
+    window.__leg = requestAnimationFrame(look);
+  }, { from, to });
+  await page.keyboard.down('KeyW');
+  const there = await page.waitForFunction(() => window.__there, null, { timeout: ms }).then(() => true, () => false);
+  await page.keyboard.up('KeyW');
+  await page.evaluate(() => cancelAnimationFrame(window.__leg));
+  await page.waitForTimeout(150);
+  return there;
+}
+
 // The two halves of each room agree: the models' plan and paints (Python) with the site's.
 const FROM = new URL('../world-models/town/interiors/', import.meta.url);
 const rooms = readFileSync(new URL('rooms.py', FROM), 'utf8');
@@ -109,12 +132,14 @@ try {
       await page.locator('canvas').first().hover({ force: true }).catch(() => {});
       const into = (at) => (at[side] - door.front) * -door.out[side];
       // Something may stand before the door: then by the places of the plan's way, turned toward the next at each.
+      let short = '';                                                  // where on the way something stopped them
+      const stops = (p) => page.evaluate(([x, z]) => window.__village.ground.which(x, z), p);
       for (const [i, to] of (plan.way ?? []).slice(1).entries()) {
         const from = i ? await where(page) : plan.way[0];
         await page.evaluate(PUT, { at: from, look: to });
-        const gap = (p) => Math.hypot(p[0] - to[0], p[1] - to[1]);
-        let least = Infinity;
-        await hold(page, 'KeyW', (p) => { const d = gap(p); const past = d < 1.5 && d > least; least = Math.min(least, d); return d < 0.7 || past; }, 25000);
+        if (short || await leg(page, from, to)) continue;
+        const p = await where(page);
+        short = 'stopped on the way to ' + to.join(', ') + ' at ' + p.map((v) => v.toFixed(2)).join(', ') + ' by ' + await stops(p);
       }
       if (plan.way) await page.evaluate(PUT, { at: await where(page), look: spot(-3) });
       // From as far along the door's own line as nothing stands in it: the shrine's altar stands before its steps, and one goes round it.
@@ -126,7 +151,7 @@ try {
       const late = await page.evaluate((id) => window.__village.probe().interiors[id].open < 0.5, plan.id);
       await page.waitForFunction((id) => window.__village.probe().interiors[id].open > 0.9, plan.id, { timeout: 30000 }).catch(() => {});
       let at = await hold(page, 'KeyW', (p) => into(p) > 1.6, 25000);
-      say('W walks in through the door', into(at) > 1.0, 'stopped ' + into(at).toFixed(2) + ' m past the wall' + (late ? ', having waited for the door' : ''));
+      say('W walks in through the door', into(at) > 1.0 && !short, 'stopped ' + into(at).toFixed(2) + ' m past the wall' + (into(at) > 1.0 ? '' : ' by ' + await stops(at)) + (late ? ', having waited for the door' : '') + (short && '; ' + short));
       // Another room's file may come too, if the way here passes that near its door, as the smithy's does on the way to the next one along.
       const got = asked.filter(of).filter((u) => /\.room/.test(u)).map((u) => u.split('/').at(-1).split('?')[0]);
       const passed = INTERIORS.filter((r) => r.id !== plan.id && toDoor(r, ...far) < r.near + plan.near).map((r) => r.id + '-' + mode + '.room');
@@ -261,8 +286,8 @@ try {
       }, { from: [29.4, 47.6], to: [25.6, 48.6] });
       if (plan.id === 'smithy') say('the forge outside is not asked through the wall', across !== 'forge', String(across));
 
-      // What is drawn: facing the far wall, and facing the door.
-      const drawn = async (look) => { await page.evaluate(PUT, { at: spot(-3.2), look }); await page.waitForTimeout(500); return page.evaluate(() => { const v = window.__village.probe().visible; return { town: v[0], ...window.__world.stats() }; }); };
+      // What is drawn: facing the far wall, and facing the door. Three frames after the wait, for on a loaded machine half a second can pass without one.
+      const drawn = async (look) => { await page.evaluate(PUT, { at: spot(-3.2), look }); await page.waitForTimeout(500); await page.evaluate(async () => { for (let i = 0; i < 3; i += 1) await new Promise((r) => { requestAnimationFrame(r); }); }); return page.evaluate(() => { const v = window.__village.probe().visible; return { town: v[0], ...window.__world.stats() }; }); };
       const inward = await drawn([spot(-9)[0] + 0.01, spot(-9)[1]]);
       const outward = await drawn(spot(8));
       say('nothing of the town is drawn with the back to the door, and it is there through it', inward.calls < 40 && inward.triangles < 128000 && outward.triangles > inward.triangles, inward.calls + ' draw calls and ' + inward.triangles + ' triangles; ' + outward.calls + ' and ' + outward.triangles);

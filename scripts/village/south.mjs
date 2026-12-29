@@ -21,6 +21,15 @@ export const STANDS = {
   notices: { at: [2.6, 136.2], look: [5.6, 132.6], y: 1.5 },
   toll: { at: [-0.6, 141.4], look: [4.0, 146], y: 1.6 },
   'garden-bed': { at: [15.2, 124.7], look: [21.6, 122], y: 0.7 },
+  // Who is out in the open: li- the pigeons and the people of the piazza and the street.
+  'li-pigeons': { at: [6.9, 62.2], look: [9.6, 59.0], y: 0 },
+  'li-pigeons-far': { at: [4.4, 65.6], look: [9.6, 59.0], y: 0.4 },
+  'li-water': { at: [6.4, 57.6], look: [4.0, 55.0], y: 1.0 },
+  'li-bench': { at: [-4.9, 56.6], look: [-7.5, 54.7], y: 0.7 },
+  'li-reader': { at: [-4.2, 35.2], look: [-6.2, 32.1], y: 1.1 },
+  'li-seller-c': { at: [10.8, 63.6], look: [13.4, 66.7], y: 1.1 },
+  'li-buyer': { at: [-1.3, 107.4], look: [-3.6, 105.2], y: 0.9 },
+  'li-kids': { at: [-0.2, 121], look: [0.95, 117], y: 0.6 },
   // Every place and kind of thing of the street, from where a visitor walks up to it: st- the houses and what stands before them, gt- the gate,
   // the toll and the post, gd- the garden (village-refs/census-south.md goes by these).
   'st-mouth': { at: [1.2, 74], look: [0.4, 100], y: 2.4 },
@@ -108,6 +117,14 @@ async function signs(url) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
   let failed = 0;
   let passed = 0;
+  // Some of the cast are there to be seen and have nothing to ask. Whoever has a post has to be asked: one who has lost the verb is missed here.
+  const all = [...south.cast, ...south.things];
+  const asked = [...south.cast.filter((a) => a.verb), ...south.things];
+  const expected = all.filter(({ id }) => postOf(id));
+  const lost = expected.filter((a) => !asked.includes(a)).map(({ id }) => id);
+  if (asked.length === expected.length && !lost.length) passed += 1;
+  else failed += 1;
+  console.log((asked.length === expected.length && !lost.length ? '  ok      ' : '  FAILED  ') + asked.length + ' are asked of ' + expected.length + ' who have a post' + (lost.length ? ': not ' + lost.join(', ') : '') + '; ' + (all.length - expected.length) + ' have nothing to ask');
   for (const mode of ['day', 'night']) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const until = (fn, arg = null, ms = 15000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
@@ -117,7 +134,7 @@ async function signs(url) {
     await page.locator('.walk-enter').click();
     await until(() => window.__village?.probe().built, null, 180000);
     await page.evaluate(() => window.__village.settled());
-    for (const { id, verb } of [...south.cast, ...south.things]) {
+    for (const { id, verb } of asked) {
       const post = postOf(id);
       const stood = await page.evaluate((k) => {
         const place = window.__village.stand(k);

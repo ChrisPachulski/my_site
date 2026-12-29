@@ -34,7 +34,7 @@ import { skyClock, skyMap } from '../aurora.js';
 import { WIND } from './wind.js';
 
 export { FINISH };
-export const BODIES = 10;
+export const BODIES = 6;
 export const WELL_LIGHT = 1.85;                                      // how high over the room's floor the fountain's light is (index.js lampsOf)
 const GLOW_AT = WELL_LIGHT.toFixed(2);
 // The lamps of one stretch of ground, a district's: a grid of cells over it (grid: { x, z, step, deep }, its corner and a cell's sides). Every
@@ -518,12 +518,11 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   vlDusk = mix(vec3(0.5), mix(vec3(0.24, 0.27, 0.36), vec3(0.46, 0.50, 0.60), vlHighUp), vlWall);
   irradiance += 2.9 * vlNorthern(vlN, vlOpen);
   #ifdef VL_OF_WALL
-  ${'' /* The two rows' lit windows on the wall, the frame and the sill about them, by the numbers the panes have (finish.js, 'window'); one of the west's is shut. */}
-  if (abs(vVlPos.x) > 24.0 && abs(vVlPos.x) < 27.7 && vVlPos.y > 3.4 && vVlPos.y < 7.4 && vVlPos.z > 36.0 && vVlPos.z < 76.5) {
-    float vlPitch = vVlPos.x > 0.0 ? 4.55 : 6.17; float vlBay = (vVlPos.z - (vVlPos.x > 0.0 ? 37.0 : 37.7)) / vlPitch;
-    float vlWho = fract(vlH2(vec2(floor(vlBay), 2.0 + (vVlPos.x > 0.0 ? 9.0 : 3.0))) * 7.13);
-    float vlOut = length(vec2(max(abs(fract(vlBay) - 0.5) * vlPitch - 0.45, 0.0), max(abs(vVlPos.y - 5.35) - 0.45, 0.0)));
-    if (vVlPos.x > 0.0 || floor(vlBay) != 3.0) irradiance += vec3(1.0, 0.50, 0.17) * (4.2 * ${roomLevel('vlWho')} * exp(-vlOut * vlOut / 0.42) * (0.55 + 0.45 * abs(vlN.y)));
+  ${'' /* The two rows' lit windows on the wall, the frame and the sill about them, by the numbers the panes have (finish.js, 'window'). */}
+  if (abs(vVlPos.x) > 24.0 && abs(vVlPos.x) < 27.7 && vVlPos.y > 3.4 && vVlPos.y < 7.4 && vVlPos.z > 36.0 && vVlPos.z < 79.2) {
+    vec4 vlW = vlRowWindow(vVlPos); float vlWho = 0.14 + 0.86 * fract(vlH2(vec2(vlW.y, 2.0 + (vVlPos.x > 0.0 ? 9.0 : 3.0))) * 7.13);
+    float vlOut = length(vec2(max(abs(vlW.x) - vlW.w, 0.0), max(abs(vVlPos.y - 5.35) - 0.45, 0.0)));
+    irradiance += vlW.z * vec3(1.0, 0.56, 0.24) * vlTallow(vlW.y) * (2.9 * ${roomLevel('vlWho')} * exp(-vlOut * vlOut / 0.34) * (0.55 + 0.45 * abs(vlN.y)));
   }
   #endif
   #if defined(VL_OF_STONE)

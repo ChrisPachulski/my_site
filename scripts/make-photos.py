@@ -19,7 +19,7 @@ OUT = ROOT / 'public' / 'world' / 'village' / 'sets'
 # Only what its own page says was photographed: many of the site's plasters, marbles and terrazzos are "Procedural", which is to say drawn by a program.
 SETS = {
     'wood': ('Wood060', 640, 42, 0, 1.0),
-    'marble': ('Marble026', 768, 42, 40, 1.0),
+    'marble': ('Marble026', 768, 42, 0, 1.0),
 }
 # A painting inside its museum's frame: left, top, right, bottom in the photograph's pixels, then how wide it is kept and its quality
 PAINTINGS = {

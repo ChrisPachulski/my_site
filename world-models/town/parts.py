@@ -308,6 +308,9 @@ def _imbrex_proto(course, r0=0.105, r1=0.08, seg=5):
     return geo(loft(rings))
 
 
+LOOSE = {}                                                      # by a model's name, the share of its cover tiles that lie out of line, where it is not all of them
+
+
 def roof_tile(m, x0, x1, z0, z1, y, pitch=22.0, style='hip', over=0.55, layer='day', seed=0, soffit='stone-timber', antefix=True):
     """Office hours' roof: tegulae with imbrices over their joints, antefixes along the eaves, cover
     tiles on ridge and hips, and rafter ends under the overhang. Gives the ridge's height."""
@@ -318,6 +321,7 @@ def roof_tile(m, x0, x1, z0, z1, y, pitch=22.0, style='hip', over=0.55, layer='d
     pan, imb = _pan_proto(col, course), _imbrex_proto(course, seg=3 if web() else 5)
     ante = geo(prism([(-0.11, 0), (0.11, 0), (0.12, 0.12), (0.07, 0.22), (0, 0.25), (-0.07, 0.22), (-0.12, 0.12)], -0.02, 0.03, 'z', 0.008))
     tiles, covers, antes = [], [], []
+    loose = LOOSE.get(m.name, 0.0 if layer == 'shell' else 1.0)      # a temple's roof is kept up
     top = 0.0
     for yaw, half, depth, poly in _planes(w, d, over, pitch, style):
         P = _plane_matrix(yaw, half, depth, pitch, cx, y, cz)
@@ -332,10 +336,14 @@ def roof_tile(m, x0, x1, z0, z1, y, pitch=22.0, style='hip', over=0.55, layer='d
                 u = (i + 0.5) * cw
                 if _inside(poly, u, v + course * 0.5, 0.02 if style == 'hip' else -0.05):
                     tiles.append(P @ place(u, 0.004 * r.random(), v, 0, (cw / col, 1, 1)))
-            for i in range(ncol + 1):
+            for i in range(ncol + 1):                               # laid by hand on mortar long gone: none quite in line, and one in forty has slid
                 u = i * cw
                 if _inside(poly, u, v + course * 0.5, 0.02 if style == 'hip' else -0.25):
-                    covers.append(P @ place(u, 0.003 * r.random(), v))
+                    if r.random() >= loose:
+                        covers.append(P @ place(u, 0.003, v))
+                        continue
+                    slid = 0 < j < nrow - 1 and r.random() < 0.025 / loose
+                    covers.append(P @ place(u + 0.007 * r.randint(-2, 2), 0.010 if slid else 0.003, v + (-0.05 * r.randint(2, 4) if slid else 0.012 * r.randint(-1, 1) if j else 0.0), 1.1 * r.randint(-2, 2) * (3 if slid else 1)))
                     if j == 0 and antefix and not web():
                         antes.append(P @ place(u, 0.03, -0.02))
     m.add('stone-tile', scatter(pan, tiles), layer)

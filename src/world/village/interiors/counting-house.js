@@ -10,7 +10,7 @@
 import { shaft, steam } from './air.js';
 import { many, paper, wicks } from './many.js';
 import { KIND } from './paints.js';
-import { letIn, photographed } from './sets.js';
+import { letIn, MADE, photographed, STONES } from './sets.js';
 
 // Two things in the room are real and old (world-models/town/SOURCES.md). Between the desk and the strongbox a portrait of Julius Caesar, a museum's scan; its few triangles take the way
 // its surface looks from the scan itself, laid out round its axis, as domus.js has it. Past the scales a baker of Pompeii and his wife, who has the tablets and the pen: they were painted
@@ -47,12 +47,20 @@ const laid = (day) => `  if (kind == ${KIND.plaster} && p.y > 1.0 && p.y < 2.62 
       col = t; float k_ = smoothstep(0.082, 0.078, ring_); h = mix(h, h_ + 0.0024 * kept_, k_); rough = mix(rough, mix(0.80, 0.94, kept_), k_); deep = mix(deep, 1.0, k_); coat = 0.0;
     }
   }
-  if (kind == ${KIND.stone} && vPaint.r > 0.4 && abs(p.x - ${f4(BUST.x)}) < 0.18 && abs(p.z - ${f4(BUST.z)}) < 0.18 && p.y < ${f4(BUST.foot + 0.01)}) {      // what he stands on: a finer marble than the engine's step, rubbed smooth
-    vec3 q = vP * 9.0; float vein_ = smoothstep(0.055, 0.0, abs(fbm(q.xy * 0.45 + q.z * 0.4 + 3.0) - 0.47)); vec3 own_ = vPaint.rgb * (0.80 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.70, 0.68, 0.70), 0.55 * vein_);
-    col = mix(col, mix(own_, own_ * 1.2, edge * 0.7), uPhotos); h *= 1.0 - 0.92 * uPhotos; rough = mix(rough, 0.42, uPhotos);
-  }
 `;
-const photos = (day) => photographed({ day, painting: 'terentius-neo', scans: [BUST], laid: laid(day) });
+const photos = (day) => photographed({
+  wood: [
+    { paints: ['walnut'], ...MADE.polished },
+    { paints: ['oak', 'oakdark'], ...MADE.hewn },
+    { paints: ['deal'], ...MADE.scrubbed },
+  ],
+  stone: [
+    { paints: ['marble'], strong: 0.35, hair: 0.15 },      // its plates are written on
+    { paints: ['verde'], ...STONES.verde },
+    { paints: ['porphyry'], ...STONES.porphyry },
+  ],
+  day, painting: 'terentius-neo', scans: [BUST], laid: laid(day),
+});
 
 export const LOOK = {
   day: {
@@ -117,6 +125,7 @@ const PITCH = 0.0405;
 const RUN = 9.5;                                                      // seconds a loan takes
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE, rig } = ctx;
   const day = mode === 'day';
   const G = set.ground;

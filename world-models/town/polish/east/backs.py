@@ -22,12 +22,14 @@ def world(M, p):
     return tuple((M @ np.array([*p, 1.0]))[:3])
 
 
-def pipes(m, zs, top=4.05):
-    """Clay pipes from under the string course to a shoe over a stone."""
-    n = int((top - 0.62) / 0.72)
-    lay(m, 'stone-clay', walls.pipe_length(), [on(z, 0.42 + 0.72 * k) @ shift(0, 0, 0.10) @ rot('y', 50 * k) for z in zs for k in range(n)])
-    lay(m, 'stone-clay', walls.pipe_foot(), [on(z) @ shift(0, 0, 0.10) for z in zs])
-    lay(m, 'stone-clay', walls.hopper(), [on(z, 0.42 + 0.72 * n) @ shift(0, 0, 0.115) for z in zs])
+def pipes(m, at, top=4.05):
+    """A pipe to a house, {z: whose}, of the stuff its front's is, from under the string course to a shoe over a stone."""
+    n, zs = int((top - 0.62) / 0.72), tuple(at)
+    for z, name in at.items():
+        stuff = walls.DRAIN.get(name, 'stone-clay-old')
+        lay(m, stuff, walls.pipe_length(), [on(z, 0.42 + 0.72 * k) @ shift(0, 0, 0.10) @ rot('y', 50 * k) for k in range(n)])
+        lay(m, stuff, walls.pipe_foot(), [on(z) @ shift(0, 0, 0.10)])
+        lay(m, stuff, walls.hopper(), [on(z, 0.42 + 0.72 * n) @ shift(0, 0, 0.115)])
     lay(m, 'stone-iron', walls.clamp(0.004, 0.10), [on(z, y) for z in zs for y in (0.80, 1.98, 3.12)])
     lay(m, 'stone-travertine', walls.splash_stone(1), [on(z, -0.03) @ size(0.9, 1, 0.75) for z in zs])
     water.moss(m, [(FACE + 0.14 + 0.08 * (k % 2), -0.01, z + 0.20 * (-1) ** k, 0.10, 0.03) for z in zs for k in range(2)], 'pipes')
@@ -251,7 +253,7 @@ def vents(m, spots):
 
 def backs():
     m = tkit.Model('east-backs')
-    pipes(m, (37.45, 50.55, 52.25, 64.55, 65.85, 78.55))
+    pipes(m, {37.45: 'smithy', 52.25: 'counting', 65.85: 'bakery'})
     # the smithy
     board(m, 48.35, 1.72, 'hammer')
     climber(m, 49.55, 1.15, 3.5, 95, walls.VINE, 'stone-leaf-box', 'fig', grow=0.24)
