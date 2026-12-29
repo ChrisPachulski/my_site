@@ -359,6 +359,16 @@ def combed(cut, seed, old):
     return flow
 
 
+CROWN = np.array([0.006, 0.206, -0.052])
+CUTS = {
+    # a cut: how many locks, how long, wide and high each is, how far it curls, in how many steps; the same for the row along its edge
+    'crop': ((128, 0.046, 0.0172, 0.0040, 22, 3), (168, 0.0140, 0.0058, 0.0012, 22, 2)),
+    'curls': ((128, 0.039, 0.0172, 0.0094, 165, 4), (84, 0.0265, 0.0112, 0.0054, 150, 3)),
+    'shorn': ((150, 0.0260, 0.0130, 0.0012, 20, 2), (140, 0.0095, 0.0050, 0.0007, 14, 2)),
+    'boy': ((112, 0.057, 0.0185, 0.0048, 20, 3), (120, 0.0220, 0.0072, 0.0016, 18, 2)),
+}
+
+
 def hairs(hair, cut, beard, wide, jaw, brow, old, long=0.0, form=None, loose=False):
     """A dark cap, the locks over it, and along the brow, the temples and the nape small ones whose points lie on the skin."""
     from polish.folk import among, unit
