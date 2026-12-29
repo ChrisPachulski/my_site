@@ -46,6 +46,10 @@ export const FINISH = {
   frond: 40, sprig: 41, blaze: 42, fall: 43, needle: 44, broad: 45, blade: 46, crown: 47, spray: 48, splash: 49,   // cut out of cards (CUTOUT)
   bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, sacking: 58, hung: 59, mote: 61, char: 62,
 };
+// A corner has its finish in one byte (vlAux's third, bundle.js; vVl.z here), so a finish's number is at most GRAINED. A board whose grain is known to run along x, y or
+// z has GRAINED and 1, 2 or 3 there for wood's own number, and a leaf of a tree's own crown its finish and SOWN.
+export const GRAINED = 124;
+export const SOWN = 128;
 const is = (...names) => '(' + names.map((n) => 'kind == ' + FINISH[n] + '.0').join(' || ') + ')';
 
 // Value noise out of a table of random numbers (index.js randoms(), drawn once by the card itself): one read a sample,
@@ -165,8 +169,8 @@ const TRAILS = [
 
 export const SURFACE = `
 {
-  float lies = floor((vVl.z + 0.5) / 64.0);                              ${'' /* which way a board's grain runs (batch.js): 0 not known, else x, y, z */}
-  float kind = floor(vVl.z + 0.5) - 64.0 * lies;
+  float kind = floor(vVl.z + 0.5); if (kind > ${SOWN}.0 - 0.5) kind -= ${SOWN}.0;
+  float lies = max(kind - ${GRAINED}.0, 0.0); if (lies > 0.5) kind = ${FINISH.wood}.0;      ${'' /* which way a board's grain runs (batch.js): 0 not known, else x, y, z */}
   vec3 q = vVlPos;
   vec3 wn = normalize(vVlNormal);
   float px = length(fwidth(q));
@@ -2024,12 +2028,12 @@ vec3 vlGlints(vec3 p, vec3 r) {
 export const CUTOUT = `
 float vlDeep = 1.0; vec3 vlBurn = vec3(0.0);                          ${'' /* and the colour of fire, or of smoke */}
 #ifdef VL_CUT
-bool vlSown = vVl.z > 63.5;                                            ${'' /* a tree's own leaf, not a bush's (bundle.js) */}
+bool vlSown = vVl.z > ${SOWN}.0 - 0.5;                                          ${'' /* a tree's own leaf, not a bush's (bundle.js) */}
 #endif
 #if defined(VL_CUT) || defined(VL_SOFT)
 float vlCov = 0.0;
 {
-  float kind = floor(vVl.z + 0.5); if (kind > 63.5) kind -= 64.0;
+  float kind = floor(vVl.z + 0.5); if (kind > ${SOWN}.0 - 0.5) kind -= ${SOWN}.0;
   vec2 a = vVlOwn.xy / max(vVlOwn.zw * 2.0, vec2(1e-4));
   float s = abs(a.x) > abs(a.y) ? a.x : a.y; float t = vVlSeed.y; float sd = vVlSeed.x;
   float side = step(0.0, s); float as = abs(s);

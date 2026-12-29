@@ -18,7 +18,7 @@
 // its cell of a grid that wide, and the triangles that are then none left out. The corners are the same ones, so a level costs only its
 // index. A level is drawn from where its grid is about a pixel (sight.js). A chunk of cards has its cards in an order in which any first
 // part of them is a thinner crown.
-import { FINISH } from './finish.js';
+import { FINISH, GRAINED, SOWN } from './finish.js';
 import { hems, hungAt } from './wind.js';
 
 export const KIND = { all: 0, near: 1, far: 2, away: 3 };            // near: left out past sight.js's ROOF; far: drawn past it alone; away: one of the cast, still, from where it is too small to be seen to move
@@ -217,7 +217,8 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           C[k * 4 + 3] = 0x3c00;                                       // one
           A[k * 4] = rough;
           A[k * 4 + 1] = light;
-          A[k * 4 + 2] = finish + (it.sown ? 64 : 0) + (grained ? 64 * (Math.round((data.C[i * 4 + 3] * 255) / 64) % 4) : 0);
+          const lies = grained ? Math.round((data.C[i * 4 + 3] * 255) / 64) % 4 : 0;
+          A[k * 4 + 2] = lies ? GRAINED + lies : finish + (it.sown ? SOWN : 0);
           A[k * 4 + 3] = Math.min(1, sky) * 255;
           S[k * 4] = 16384;
           S[k * 4 + 3] = -16384;
