@@ -299,9 +299,11 @@ export const SURFACE = `
       float worn_ = vlF2(u * vec2(1.6, 2.6) + own_ + 9.0); float rain_ = vlN2(vec2(along * 11.0, up * 0.9) + own_) * 0.6 + vlN2(vec2(along * 31.0, up * 1.7)) * 0.4;
       float hip_ = exp(-vlSq((up - 0.86) / 0.17)) * smoothstep(0.30, 0.62, vlN2(vec2(along * 0.9, 5.0) + own_));
       float rub = clamp(0.16 + 0.55 * smoothstep(0.38, 0.74, worn_) + 0.30 * (rain_ - 0.42) * wide + 0.34 * hip_ * (0.5 + rain_), 0.0, 0.86);
+      ${'' /* close to, it has gone in chips and scratches, most where it is already thin */}
+      float chips_ = smoothstep(0.76, 0.84, 0.62 * vlN2(u * vec2(33.0, 27.0) + own_) + 0.38 * vlN2(u * vec2(83.0, 71.0)) + 0.62 * (rub - 0.52) + 0.30 * (vlN2(u * 2.3 + own_) - 0.5)); float nick_ = smoothstep(0.80, 0.86, vlN2(vec2(along * 6.0 + up * 3.0, up * 118.0))) * hip_; rub = min(1.0, max(rub, 1.25 * max(chips_, 0.7 * nick_) * mid));
       float lost_ = vlF2(vec2(along * 0.31, up * 0.75) + own_ + 23.0) + 0.09 * (vlN2(u * 6.0) - 0.5) + 0.05 * (vlN2(u * 21.0) - 0.5) * mid + (house_ == 3.0 ? 0.20 : 0.0) + (abs(q.x) > 38.0 ? 0.10 : 0.0);
       float gone_ = band_ ? smoothstep(0.632, 0.654 + 0.4 * px, lost_) : 0.0;                 ${'' /* and in stretches there is none */}
-      k *= mix(mix(paint_, bare_ * 0.86, 0.62 * rub), bare_ * (0.80 + 0.22 * rain_), 0.93 * gone_) * (1.0 - 0.16 * exp(-abs(lost_ - 0.638) / 0.006) * mid * step(0.5, house_));
+      k *= mix(mix(paint_, bare_ * 0.86, 0.62 * rub + 0.16 * smoothstep(0.86, 1.0, rub)), bare_ * (0.80 + 0.22 * rain_), 0.93 * gone_) * (1.0 - 0.16 * exp(-abs(lost_ - 0.638) / 0.006) * mid * step(0.5, house_));
       k = mix(k, bare_ * 0.92, line * (1.0 - gone_) * smoothstep(0.62, 0.40, worn_) * wide * 0.72);
       k *= bay > 0.70 ? mix(0.76, 1.0, max(gone_, rub)) : 1.0;
       k *= mix(vec3(0.52, 0.48, 0.44), vec3(1.0), smoothstep(0.30, 0.66, up + 0.30 * (worn_ - 0.5) + 0.10 * (rain_ - 0.5)));      ${'' /* splashed and damp at the foot */}
@@ -322,8 +324,8 @@ export const SURFACE = `
         float crackle = sqrt(n2) - sqrt(n1);                             ${'' /* nought along a plate's edge */}
         vec2 mid2 = (who + 0.5) / vec2(4.1, 5.0);
         float plate = vlF2(mid2 * vec2(0.46, 0.66) + own_ + 41.0) + 0.13 * (vlN2(mid2 * 5.0) - 0.5) + foot_ + 0.075 * (vlH2(who + 3.0) - 0.5);
-        float bite = 0.030 * (vlN2(u * 23.0) - 0.5) + 0.022 * (vlN2(u * 61.0) - 0.5) * fine;      ${'' /* crumbled along the break */}
-        float gone = mix(plate, rough + 0.05 * (vlN2(u * 17.0) - 0.5), 0.62) + 1.5 * bite;
+        float bite = (0.026 * (vlN2(u * 23.0) - 0.5) + 0.020 * (vlN2(u * 61.0) - 0.5) * fine) * mix(0.25, 1.0, mid);      ${'' /* crumbled along the break */}
+        float gone = mix(plate, rough + 0.034 * (vlN2(u * 17.0) - 0.5) * mix(0.3, 1.0, mid), 0.55) + 1.2 * bite;
         float off = smoothstep(0.722, 0.722 + 0.006 + 0.10 * px, gone);                          ${'' /* the finish coat */}
         float bare = smoothstep(0.772, 0.772 + 0.008 + 0.10 * px, gone + 0.05 * (vlN2(u * 9.0 + 5.0) - 0.5));       ${'' /* and all of it */}
         float hair = (1.0 - smoothstep(0.010, 0.034 + 5.0 * px, crackle)) * smoothstep(0.640, 0.715, gone) * smoothstep(0.52, 0.66, vlN2(u * 1.9 + 77.0)) * (1.0 - off) * mid;      ${'' /* here and there a crack runs on into what still holds */}
@@ -347,10 +349,10 @@ export const SURFACE = `
         #else
         const float deep_ = 0.58;                                      ${'' /* many lamps and a wide sky: no edge throws one black shade */}
         #endif
-        float cast_ = clamp(0.017 - 0.7 * over_, 0.005, 0.034); float below = smoothstep(0.722 + cast_, 0.724 + 0.55 * cast_, gone) * off;              ${'' /* the shade the broken edge throws in */}
-        k = mix(k, vec3(mix(1.0, deep_, below * wide)) * mix(1.0, 0.62, smoothstep(0.772 + 0.8 * cast_, 0.774, gone) * bare), off); k *= mix(vec3(1.0), vec3(1.18, 1.19, 1.20), lipped * mid) * (1.0 - 0.50 * hair);
-        hgt = mix(hgt + 0.024 - 0.006 * hair, mix(0.011 + 0.004 * vlN2(u * 31.0), 0.012 * smoothstep(0.0, 0.014, b.x) - 0.004, bare), off);
-      } else hgt += 0.024;
+        float cast_ = clamp(0.015 - 1.2 * over_, 0.003, 0.044); float below = smoothstep(0.722 + cast_, 0.724 + 0.55 * cast_, gone) * off;              ${'' /* the shade the broken edge throws in */}
+        k = mix(k, vec3(mix(1.0, deep_, below * mix(0.45, 1.0, mid) * wide)) * mix(1.0, 0.62, smoothstep(0.772 + 0.8 * cast_, 0.774, gone) * bare), off); k *= mix(vec3(1.0), mix(vec3(0.90), vec3(1.42, 1.42, 1.40), smoothstep(-0.012, 0.016, over_)), lipped * mid) * (1.0 - 0.50 * hair);
+        hgt = mix(hgt + 0.032 - 0.006 * hair, mix(0.011 + 0.004 * vlN2(u * 31.0), 0.012 * smoothstep(0.0, 0.014, b.x) - 0.004, bare), off);
+      } else hgt += 0.032;
     }
   } else if (${is('ashlar', 'drum')}) {
     if (${is('drum')}) along = atan(q.x, q.z) * 15.6;
