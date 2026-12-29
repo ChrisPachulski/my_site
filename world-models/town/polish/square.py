@@ -708,12 +708,12 @@ def left_cloak(m):
     lay(m, 'stone-timber-dark', made('bead', lathe, [(0, -1.0), (0.86, -0.50), (0.86, 0.50), (0, 1.0)], 6), [G @ shift(x, 0.0185 * k, s * 0.142) @ size(0.009) for x, k in ((-0.085, 1.0), (0.088, 1.35)) for s in (-1, 1)])
 
 
-def hoop_of_withy(full=0.038):
+def hoop_of_withy(full=0.038, wave=0.035):
     """One round of a basket's weave: a withy in and out of the stakes, its circle 1 m across the middle radius."""
     n = 18
     V, L = [], []
     for j in range(n):
-        a, r = TAU * j / n, 1 + 0.035 * (-1) ** j
+        a, r = TAU * j / n, 1 + wave * (-1) ** j
         V += [((r + o) * math.sin(a), y, (r + o) * math.cos(a)) for o, y in ((-0.012, -0.040), (full, 0.0), (-0.012, 0.040))]
         b, c = 3 * j, 3 * ((j + 1) % n)
         L += [b, c, c + 1, b + 1, b + 1, c + 1, c + 2, b + 2]
@@ -764,7 +764,7 @@ def tray(belly, tall):
     def withy(s):
         go = [(lip + lift * math.cos(TAU * j / 3 + s), y(0.98) + lift * math.sin(TAU * j / 3 + s), TAU * j / n) for j in range(n + 1)]
         return tube([(q * math.sin(a), h, q * math.cos(a)) for q, h, a in go], strand, 3, caps=False)
-    rounds = [hoop_of_withy(0.016).xf(shift(0, y(t), 0) @ rot('y', 10 * (k % 2)) @ size(wide(t, belly) * (0.95 if k == 4 else 1))) for k, t in enumerate(at)]
+    rounds = [hoop_of_withy(0.016, 0.014).xf(shift(0, y(t), 0) @ rot('y', 20 * (k % 2)) @ size(wide(t, belly) * (0.95 if k == 4 else 0.965))) for k, t in enumerate(at)]
     return soft(merge([geo(loft(wall)), *rounds, geo(join(withy(0.0), withy(math.pi)))])).xf(size(1, 1 / tall, 1))
 
 
