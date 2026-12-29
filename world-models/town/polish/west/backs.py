@@ -15,6 +15,7 @@ from tkit import TAU, ball, block, geo, lathe, loft, move, place, rot, shift, tu
 
 CREAM, BLUE, OCHRE, CLOTH_RED, GREEN, BROWN = 'stone-cloth-cream', 'stone-cloth-blue', 'stone-cloth-ochre', 'stone-cloth-red', 'stone-cloth-green', 'stone-cloth-brown'
 VIOLET, TEAL = 'stone-cloth-violet', 'stone-cloth-teal'
+wash = walls.wash
 
 
 # -- the washing
@@ -49,39 +50,43 @@ def drying(length=7.2, post=2.02):
             foot_ = (s * (length / 2 + 0.62), 0.05, z + 0.34 * (1 if z > 0 else -1))
             kit.rope(m, [(s * length / 2, 2.0, z), foot_])
             poles(m, WORN, [((foot_[0] + 0.03 * s, -0.10, foot_[2]), (foot_[0] - 0.05 * s, 0.17, foot_[2]))], 0.020)
-    pegs = []
+    pegs, washed = [], []                                              # washed: the pegs of what hangs by day alone
 
     def pin(x, z, wide, n=2):
         for i in range(n):
             pegs.append(on(x + wide * (i / (n - 1) - 0.5) * 0.95, z, 0.004, near(b.r, -25, 25)))
-    kit.cloths(m, CREAM, [on(-2.72, 0.75), on(0.95, 0.75, 0, 180) @ size(1.0, 1.05, 0.8)])
-    pin(-2.72, 0.75, 1.5, 3)
-    pin(0.95, 0.75, 1.5, 4)
+    for x, about, tall in ((-2.72, 0, 0.98), (0.95, 180, 1.04)):
+        lay(m, wash(CREAM), walls.washing('sheet'), [on(x, 0.75, 0.0, about) @ size(1.0, tall, 0.9)])
+        pegs += [on(x + (q - 0.5) * 1.46 * (1 if not about else -1), 0.75, 0.004, near(b.r, -25, 25)) for q in walls.WASH['sheet'][2]]
     for x, wide, front, back, mat in ((-2.66, 0.74, 0.88, 0.50, BLUE), (1.05, 0.78, 0.76, 0.62, OCHRE), (2.30, 0.58, 0.80, 0.42, GREEN)):      # the far line: blankets thrown over, no pegs, one side longer
         S = on(x, -0.75, 0.012, 3 * x)
-        kit.cloths(m, mat, [S @ shift(0, 0, 0.016)], 1.5 * wide, 1.2 * front, 0.7, CREAM if mat != OCHRE else CLOTH_RED)
-        kit.cloths(m, mat, [S @ rot('y', 180) @ shift(0, 0, 0.016)], 1.5 * wide, 1.2 * back, 0.6)
+        kit.cloths(m, wash(mat), [S @ shift(0, 0, 0.016)], 1.5 * wide, 1.2 * front, 1.0, wash(CREAM if mat != OCHRE else CLOTH_RED))
+        kit.cloths(m, wash(mat), [S @ rot('y', 180) @ shift(0, 0, 0.016)], 1.5 * wide, 1.2 * back, 0.9)
     for x, z, mat, trim in ((-1.62, 0.75, OCHRE, CREAM), (-0.42, -0.75, GREEN, OCHRE), (3.22, -0.75, CREAM, BLUE)):
-        kit.cloths(m, mat, [on(x, z)], 0.44, 0.60, 0.36, trim)
+        kit.cloths(m, wash(mat), [on(x, z)], 0.44, 0.60, 0.7, wash(trim))
         pin(x, z, 0.44)
     held = place(-0.95, 1.913, 0.80)        # the one she has in her hands: west.py's laundress holds its two corners
     kit.cloths(m, BLUE, [held], 0.50, 0.72, 0.36, CREAM)
     # by day a family's, after hours the folk's: the same cut, small, and a warmer for a dragon's tail
     gown = once('gown', lambda: kit.gown(0.235, 0.92, 0.27, seed=1))
     for x, z, mat, k in ((2.02, 0.75, CREAM, 1.0), (-1.42, -0.75, CLOTH_RED, 1.02), (2.70, 0.75, OCHRE, 0.58), (-0.22, 0.75, BLUE, 0.50)):
-        lay(m, mat, gown, [on(x, z) @ size(k, k, 1)], 'day')
-        pin(x, z, 0.36 * k)
-    m.add(CLOTH_RED, geo(kit.gown(0.235, 0.92, 0.27, seed=1, part=(0.28, 0.44))).xf(on(2.02, 0.75)), 'day')
+        lay(m, wash(mat), gown, [on(x, z) @ size(k, k, 1)], 'day')
+        if x == 2.70:
+            washed += [on(x + s * 0.17 * k, z, 0.004, 12 * s) for s in (-1, 1)]
+        else:
+            pin(x, z, 0.36 * k)
+    m.add(wash(CLOTH_RED), geo(kit.gown(0.235, 0.92, 0.27, seed=1, part=(0.28, 0.44))).xf(on(2.02, 0.75)), 'day')
     for x, z, mat, k, tall in ((2.02, 0.75, VIOLET, 0.78, 0.50), (-1.42, -0.75, TEAL, 1.15, 0.62), (-0.22, 0.75, CLOTH_RED, 0.50, 0.46), (2.98, 0.75, OCHRE, 0.40, 0.36), (3.26, 0.75, 'stone-cloth-green', 0.36, 0.33)):
-        lay(m, mat, gown, [on(x, z) @ size(k, tall, 1)], 'night')
-    m.add(TEAL, geo(kit.tail_warmer()).xf(on(2.58, 0.75, 0.01)), 'night')
-    m.add(OCHRE, [geo(kit.tail_warmer(part=(t, t + 0.20))).xf(on(2.58, 0.75, 0.01)) for t in (0.30,)], 'night')
+        lay(m, wash(mat), gown, [on(x, z) @ size(k, tall, 1)], 'night')
+    m.add(wash(TEAL), geo(kit.tail_warmer()).xf(on(2.58, 0.75, 0.01)), 'night')
+    m.add(wash(OCHRE), [geo(kit.tail_warmer(part=(t, t + 0.20))).xf(on(2.58, 0.75, 0.01)) for t in (0.30,)], 'night')
     sock = once('sock', kit.sock)
     for mat, spots in ((CLOTH_RED, (3.02, 3.13)), (CREAM, (3.27, 3.36))):
-        lay(m, mat, sock, [on(x, 0.75, 0.0, 14 * (-1) ** k) @ size(0.9) for k, x in enumerate(spots)], 'day')
-    pegs += [on(x, 0.75) for x in (3.08, 3.32)]
-    for P in pegs:
-        b.build('stone-petal-white', [bar((0, -0.058, 0), (0, 0.040, 0), 0.018, 0.030)], 'shell', P)
+        lay(m, wash(mat), sock, [on(x, 0.75, 0.0, 14 * (-1) ** k) @ size(0.9) for k, x in enumerate(spots)], 'day')
+    washed += [on(x, 0.75) for x in (3.08, 3.32)]
+    for layer, those in (('shell', pegs), ('day', washed)):
+        for P in those:
+            b.build('stone-petal-white', [bar((0, -0.058, 0), (0, 0.040, 0), 0.018, 0.030)], layer, P)
     for a, c in (((-3.6, 2.10, 0.75), (0, 2.10, 0.75)), ((0, 2.10, 0.75), (3.6, 2.10, 0.75))):
         fronts.lamp_string(m, a, c, 0.10, 8)
     fronts.lantern(m, place(0.0, 1.86, 1.06, 12), 'night', 143.0, size=0.85, kind=1)                      # from the near cross-tree of the middle post: on the washing and on her
