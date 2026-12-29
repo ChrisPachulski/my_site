@@ -151,6 +151,17 @@ async function ahead(browser, mode) {
   // Once it rests the small things of it are drawn for the card; what holds the card longest waits for somebody who comes to walk.
   await page.waitForTimeout(4000);
   check('while the page is read the last of it waits', !(await page.evaluate(() => !!window.__world.inspect().annex)));
+  // The page scrolled under a hand that rests is no hand on the button, though the button passes beneath it.
+  const button = await page.locator('.walk-enter').boundingBox();
+  const middle = [button.x + button.width / 2, button.y + button.height / 2];
+  await page.mouse.move(middle[0], middle[1] - 120);
+  await page.evaluate(() => document.addEventListener('pointerover', (e) => { if (e.target.closest?.('.walk-enter')) window.__under = true; }));
+  await page.mouse.wheel(0, 120);
+  const under = await page.waitForFunction(() => window.__under, null, { timeout: 5000 }).then(() => true, () => false);
+  await page.waitForTimeout(5000);
+  check('a scroll that brings the walk button under a resting hand hurries nothing', under && !(await page.evaluate(() => !!window.__world.inspect().annex)), under ? '' : 'the button never came under it');
+  await page.mouse.wheel(0, -120);
+  await page.waitForTimeout(400);
   await page.locator('.walk-enter').hover();
   const built = await page.waitForFunction(() => window.__world?.inspect().annex, null, { timeout: 180000 }).then(() => true, () => false);
   check('a hand on the walk button finishes the town, with nobody walking yet', built && !(await page.evaluate(() => document.documentElement.hasAttribute('data-walk'))));

@@ -777,6 +777,7 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
 | `dragon.js` | After hours: the great dragon on the Workshop's roof, and its three young asleep on the aqueduct. How they move, and the shaders of their scales and the skin of their wings. `SHAPE` and `DRAKE` are the lines `world-models/town/` sculpts them over. |
 | `flyers.js` | What flies and what roosts: bats and the garden's fireflies after hours, swallows by day, and in both the dovecote's doves and the coop's hens. They go by a clock that counts frames, so nothing jumps after a sleep; under reduced motion they stay where they are, and what was in the air is put away. |
+| `sound.js` | What the town sounds like, once a visitor asks for it. See The sound. |
 | `standins.js` | Plain things of the right size for a file that does not load, and for a district that is not in yet. |
 
 **The insides.** The smithy, the tavern, the assay room, the shrine and the counting house are walked into: `interiors/` has them, and `world-models/town/interiors/README.md` is how another is made.
@@ -803,6 +804,13 @@ outside, the room is drawn only where the door shows it (each mesh's box against
 `layers`), less what would be under some 16 pixels from there (`LEAST`), except on a frame that draws its shadow maps. From inside, with the door in the
 view, the room's own walls and stairs are asked for by their boxes too (`trim()`). Outdoors the card is told the visitor stands at the door:
 turning it would draw those maps with every step.
+
+**The sound.** Nothing struck that rings on is heard in the town, but for the smith's hammer. Off until the HUD's button (or M) turns it on, and remembered on the device; until then no file is asked for and no `AudioContext` made, and after that only while walking.
+`sound.js` has all of it: `SOUNDS`, what each file is; `HEARD`, how loud, from how far and how often; `spotsOf()`, where, out of the plans. What moves is asked of the live thing: the dragon is heard as it breathes out,
+the smith, seldom and only near the smithy, as his arm comes down, a door as it opens, the pigeons and the wyrmling where they are. The cart, its donkey and the wings that cross over are heard and not seen: the cart goes by on the road past the gate.
+A register's files are fetched when it is on screen (753 kB by day, 581 after hours); a switch fades one into the other. Indoors the town is lower and has no top; with the tab hidden, the page asleep or walk mode over it fades
+and the context is suspended. A file that is missing, or a browser that refuses, is silence. The files are made by `node scripts/build-village-sounds.mjs --from <takes>`, which makes them equally loud and closes the loops
+(`--check` looks at them as they are); the takes are not in the repository. `tests/unit/village-sound.test.mjs` holds files, places and behaviour together.
 
 **The ground.** Walking has a third level, `town`, beside the floor and the path. Its clearance comes from
 `ground.js`, read through the same `room()` as the grids, so sliding, jumping, running and the carried lamp are the room's own.
@@ -1103,6 +1111,7 @@ a lay's matrices are whole numbers, and bytes of one kind lie together through t
 - `node scripts/check-village.mjs`: both registers, 99 checks each: what a page load asks for, the walk out by keys and back,
   what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving;
   how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
+- `node scripts/check-sound.mjs`: the town's sound, both registers: nothing of it before a visitor asks, not while the town is made ahead either; then the button, the files, how it grows, moves and dulls, a hidden tab, a switch, leaving. It reads the smith's arm and the dragon's breath: run it when `figures.js` or `dragon.js` changes. How it sounds is for a person.
 - `node scripts/check-interior.mjs`: the insides, both registers: nothing fetched before a visitor is near, in and out by keys, the floor flooded from the door, every thing worked, its post opened, and the phone. `node scripts/measure-interior.mjs --id smithy`: what the walk in holds up, on a first visit. `node scripts/shoot-interior.mjs <dir>` photographs them.
 - `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's, `--forecourt` for every place of the forecourt from arm's reach) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.

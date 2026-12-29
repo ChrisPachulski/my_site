@@ -35,7 +35,7 @@ def pipes(m, at, top=4.05):
     water.moss(m, [(FACE + 0.14 + 0.08 * (k % 2), -0.01, z + 0.20 * (-1) ** k, 0.10, 0.03) for z in zs for k in range(2)], 'pipes')
 
 
-def climber(m, z, wide, height, count, outline, mat, seed, bloom=None, grow=0.17):
+def climber(m, z, wide, height, count, outline, seed, bloom=None, grow=0.17):
     """Two stems from one root, forking on the wall, their leaves thin at the foot and thick at the head."""
     r, F = tkit.rng(('back-climber', seed)), on(z)
     ways = []
@@ -48,21 +48,12 @@ def climber(m, z, wide, height, count, outline, mat, seed, bloom=None, grow=0.17
         ways[-1] = [(x - 5, y, q) for x, y, q in ways[-1]]
     m.add('stone-bark', [geo(tube(p, list(np.linspace(0.030 if i < 2 else 0.013, 0.007, len(p))), 8 if i < 2 else 5)).xf(F) for i, p in enumerate(ways)])
     laid, flowers = [[], []], [[], []]
-    for j in range(count):
-        p = ways[int(10 * r.random())]
-        t = r.random() ** 0.7 * (len(p) - 1.001)
-        i = int(t)
-        q = np.array(p[i]) + (np.array(p[i + 1]) - np.array(p[i])) * (t - i)
-        if q[1] < 0.3:
-            continue
-        high = q[1] / height
-        q = q + np.array([r.gauss(0, 0.05 + 0.10 * high), r.gauss(0, 0.05 + 0.08 * high), 0.0])
-        q[2] = 0.045 + 0.075 * r.random()
-        laid[j % 2].append(F @ walls.facing(q, (r.gauss(0, 0.7), -0.75 + r.gauss(0, 0.3), 0.20), (r.gauss(0, 0.4), 0.5 + r.gauss(0, 0.3), 1.0), grow * (0.70 + 0.5 * r.random())))
-        if bloom and high > 0.35 and j % 7 == 0:
-            flowers[j % 2].append(F @ walls.facing(q + np.array([0, 0, 0.05]), (0.3 * r.gauss(0, 1), 0.5, 0.6), (0, 0.2, 1), 0.9))
+    for j, ((x, y), high) in enumerate(walls.clothe(r, ways, height, 1.05 * grow, int(24 + 0.16 * count))):
+        laid[j % 3 == 0].append(F @ walls.facing((x, y, 0.018 + 0.06 * high * r.random()), (0.22 * r.gauss(0, 1), 1.0, 0.0), (0.13 * r.gauss(0, 1), 0.12, 1.0), 2.6 * grow * (0.84 + 0.34 * r.random())))
+        if bloom and high > 0.35 and j % 2 == 0:
+            flowers[j % 4 == 0].append(F @ walls.facing((x, y, 0.10), (0.3 * r.gauss(0, 1), 0.5, 0.6), (0, 0.2, 1), 0.9))
     for k in (0, 1):
-        lay(m, mat, walls.leaves(outline, 3, k, 0.62, 0.38, under=False), laid[k])
+        lay(m, walls.greens(outline)[k], walls.patch(outline, k), laid[k])
         if flowers[k]:
             lay(m, bloom, walls.rose_head(), flowers[k])
     kit.footed(m, [(FACE + 0.10, z, 0.06, 0.12, 0)])
@@ -256,7 +247,7 @@ def backs():
     pipes(m, {37.45: 'smithy', 52.25: 'counting', 65.85: 'bakery'})
     # the smithy
     board(m, 48.35, 1.72, 'hammer')
-    climber(m, 49.55, 1.15, 3.5, 95, walls.VINE, 'stone-leaf-box', 'fig', grow=0.24)
+    climber(m, 49.55, 1.15, 3.5, 95, walls.VINE, 'fig', grow=0.24)
     vents(m, [(44.6, 1.95)])
     # the counting house
     # the bakery
