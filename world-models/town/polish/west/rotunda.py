@@ -308,8 +308,8 @@ def drum():
     m.add(FACE, geo(ring([(-0.05, 8.78), (0.13, 8.78), (0.13, 8.955), (-0.05, 8.955)])))
     lay(m, FACE, made('west-bracket', bracket), [on(a, 12.27, 0.12) for a in np.arange(FIRST + 1.5, LAST, 3.0)])
     lay(m, FACE, made('west-antefix', temple.antefix), [on(a, 12.68, 0.50) @ size(0.52) for a in np.arange(FIRST + 1.5, LAST, 3.0)])
-    climb(m, None, 2.0, 7.6, 'east', 78, 0.30, bloom='stone-petal-violet', night='lit-magenta', low=-0.2, flat=on(76.0))
-    climb(m, None, 2.2, 8.4, 'west', 82, 0.30, bloom='stone-petal-white', night='lit-cyan', low=-0.2, flat=on(293.0))
+    climb(m, None, 2.0, 7.6, 'east', 0, 0.30, gap=1.18, bloom='stone-petal-violet', night='lit-magenta', low=-0.2, flat=on(76.0))
+    climb(m, None, 2.2, 8.4, 'west', 0, 0.30, gap=1.18, bloom='stone-petal-white', night='lit-cyan', low=-0.2, flat=on(293.0))
     foot(m)
     rooted(m)
     patch(m)
@@ -330,7 +330,7 @@ def wings(m):
         lay(m, FACE, made('west-scroll', lambda: thin(geo(temple.scroll()), 300)), [side(15.8, 4.55) @ shift(x, 0, 0.02) @ rot('z', turned) @ size(0.42) for x, turned in ((-2.05, 180), (-1.20, 0), (1.20, 180), (2.05, 0))])
         lay(m, FACE, made('west-wreath', lambda: thin(geo(laurel()), 420)), [side(15.8, 4.60) @ shift(0, 0, 0.0) @ size(4.2, 4.2, 2.6)])
         m.add(FACE, geo(join(prism([(-0.02, 5.10), (0.10, 5.10), (0.16, 5.18), (0.16, 5.26), (-0.02, 5.30)], -2.75, 2.75, 'x'), prism([(-0.02, 3.86), (0.12, 3.90), (0.14, 3.98), (0.06, 4.02), (-0.02, 4.02)], -2.75, 2.75, 'x'))).xf(side(15.8)))
-        climb(m, None, 1.7, 5.6, 'wing%d' % s, 62, 0.27, bloom='stone-petal-red' if s > 0 else 'stone-fruit-rose', night='lit-magenta', flat=side(17.6 - 0.4 * (s > 0), -UP))
+        climb(m, None, 1.7, 5.6, 'wing%d' % s, 0, 0.27, gap=1.18, bloom='stone-petal-red' if s > 0 else 'stone-fruit-rose', night='lit-magenta', flat=side(17.6 - 0.4 * (s > 0), -UP))
 
 
 def acanthus():
