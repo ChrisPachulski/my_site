@@ -2157,7 +2157,7 @@ float vlCov = 0.0;
         #ifdef VL_DAY
         vec3 straw_ = vec3(1.42, 1.00, 0.86) * (0.72 + 0.42 * sd); vec3 fresh_ = vec3(0.74, 0.98, 0.72); const vec3 stem_ = vec3(0.70, 1.30, 0.24); const vec3 bloom_ = vec3(0.62, 0.52, 0.80);
         #else
-        vec3 straw_ = vec3(1.75, 1.32, 1.12); vec3 fresh_ = vec3(0.92, 1.0, 0.86); const vec3 stem_ = vec3(0.66, 1.18, 0.55); const vec3 bloom_ = vec3(0.80, 0.76, 0.80);      ${'' /* grey in the dark: what glows there is the mushrooms */}
+        vec3 straw_ = vec3(1.75, 1.32, 1.12); vec3 fresh_ = vec3(0.92, 1.0, 0.86); const vec3 stem_ = vec3(0.48, 0.86, 0.42); const vec3 bloom_ = vec3(0.52, 0.50, 0.54);      ${'' /* grey in the dark: what glows there is the mushrooms */}
         #endif
         vlLeaf = heads_ ? mix(stem_ * (0.62 + 0.5 * e), bloom_ * (0.75 + 0.6 * g), step(0.35, ear_)) : mix(fresh_, straw_, max(ear_, clamp(dry_ * (0.85 * smoothstep(0.10, 0.80, r) + 0.9 * (g - 0.40) + 0.55 * (sd - 0.45)), 0.0, 1.0)));
       }
