@@ -25,7 +25,7 @@
                              for the cursor, or a panel is open: a click on the room looks again).
                              The HUD's key strip says which.
      data-walk-place="name"  outdoors, what the part of the town the visitor is in is called.
-     data-walk-door="waking" | "shut"  before the south door while it is shut: the town is on its way, or did not load.
+     data-walk-door="waking" | "shut"  before the south door while there is no way on: the town is on its way, or did not load.
 
    Requests from the HUD: window.dispatchEvent(new CustomEvent('walk:request', { cancelable: true,
    detail: { action } })), action one of

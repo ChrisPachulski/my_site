@@ -293,7 +293,7 @@ async function run(browser, mode) {
     await page.waitForTimeout(900);
     const now = await state();
     const v = await probe();
-    check('switched to ' + next + ' outdoors, the visitor stays put', swapped && now.level === 'town' && Math.hypot(now.x - was.x, now.z - was.z) < 0.01 && Math.abs(now.yaw - was.yaw) < 0.35 && v.seen, 'at ' + f2(now.x) + ', ' + f2(now.z));
+    check('switched to ' + next + ' outdoors, the visitor stays put', swapped && now.level === 'town' && Math.hypot(now.x - was.x, now.z - was.z) < 0.01 && Math.abs(now.yaw - was.yaw) < 0.35 && v.seen, 'at ' + f2(now.x) + ', ' + f2(now.z) + (swapped ? '' : ', not built in 90 s') + (v.seen ? '' : ', the town not drawn') + ', turned ' + f2(Math.abs(now.yaw - was.yaw)));
     check('  the companion is where it was told to stay', v.companion.mode === 'sit' && Math.hypot(v.companion.x - told.x, v.companion.z - told.z) < 0.01, v.figures.find((f) => f.id === 'companion')?.kind);
   }
 

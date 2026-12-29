@@ -710,11 +710,16 @@ Lint with `npx eslint src scripts`. The baseline is 17 problems, all from before
 **The town ahead of the walk.** Five seconds after the room is up, once the page has been still for a moment, `World.jsx` has walk mode's chunk make its
 plan and build the town at the page's idle times (`walk.prepare()`, `engine.annex(make, { ahead })`), so the door is open when the visitor comes to walk. Only the register
 on screen is built, again after a switch; the page does not draw it. Not for a visitor who saves data, on a slow connection or with little memory.
-Who walks sooner hurries it (`engine.hurry()`), and the HUD says at the door that the town is on its way.
+Who walks sooner hurries it (`engine.hurry()`), may walk into the doorway meanwhile (`ROPE` in `walk.js`: as far as the still at its end holds; a change of either needs `CELLS` in `doorway.js` looked at again, from there), and the HUD says
+there that the town is on its way.
+
+**The people at the hand-over.** The door does not wait for everybody's own body: those on the square stand there made of a coarse copy (`coarse()` in
+`figures.js`, a corner every 35 mm), alive and to be asked, and get their own within a second or two of the town standing, all in one step (`fill()` in `village/index.js`). From the
+doorway nobody is nearer than eighteen metres. In the still they have a layer of their own (`people` in `CELLS`), upright and where the town has them when it comes, since nobody walks before it stands.
 
 **The door.** Once the room is up the engine fetches `doorway.js` (a chunk of its own) and one picture,
-`public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. That is all the page
-without walk mode loads of the town. The passage out to the porch, with its bronze leaves, is the room's own
+`public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. A visitor who saves data, is on a slow line
+or has little memory gets no more of the town than that until they walk; for the others its files follow (above). The passage out to the porch, with its bronze leaves, is the room's own
 (`openings.glb`) and is drawn from the start. The picture is an atlas (`CELLS`): the porch's floor and the inlaid line seen flat, and the columns, the
 fountain and the town behind seen from one place, `EYE`. One pane closes the passage's far end, and its shader follows
 each line of sight through it to the floor, the columns' planes, the piazza or the fronts round it, and reads there what was seen

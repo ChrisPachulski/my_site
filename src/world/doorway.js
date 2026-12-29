@@ -1,7 +1,7 @@
 // What the south door shows while the town outside it (village/) has not been fetched: one still a
 // register, drawn so that it sits right in perspective from anywhere in the room. A chunk of its own,
 // fetched by the engine once the room is up; its one picture (public/world/door-<mode>.webp, made by
-// scripts/render-door-stills.mjs from the town itself) is all the page without walk mode loads of the town.
+// scripts/render-door-stills.mjs from the town itself) is what there is of the town until its own files have come.
 //
 //   openDoor(ctx)     hangs the view in the doorway of ctx.scene; resolves { fade(k) }, k 1 the still
 //                     alone, 0 nothing of it, once its picture is on the card; null when ctx.gone() by then
@@ -10,9 +10,9 @@
 // The passage out to the porch, its bronze leaves and its marbles are the room's own (openings.js) and stand there from the
 // start: the pane closes the passage's far end, so what is before it is the same when the town has come.
 // The picture is an atlas. The porch's floor and the inlaid line are flat views of
-// themselves; the columns, the fountain with the companion, and the town behind are views from one
+// themselves; the columns, the people, the fountain with the companion, and the town behind are views from one
 // place, EYE. The pane's shader follows the line of sight
-// through it: to the columns' planes, the porch's floor, the piazza, or the fronts round it, and
+// through it: to the columns' planes, the people's, the porch's floor, the piazza, or the fronts round it, and
 // reads there what was seen of that spot (what stands on both sides alike is in the picture once). So the columns slide over the town and the floor lies flat
 // as the camera moves, and from EYE it is the town's own frame. The colours are the screen's own (tone mapped,
 // encoded): nothing is lit again, and the bloom takes them as it takes the town's.
@@ -20,20 +20,23 @@
 export const EYE = [0, 1.7, 5];
 // at: a cell's corner in the picture, size: its pixels; x, y: what it spans. Of the views from EYE
 // that is the slope of the line of sight (x to the picture's right, which is west), of the flat ones metres.
-export const PICTURE = [1472, 1492];
+export const PICTURE = [1472, 1572];
 export const CELLS = {
-  far: { at: [0, 0], size: [840, 420], x: [-0.42, 0.42], y: [-0.09, 0.33] },
+  far: { at: [0, 0], size: [840, 500], x: [-0.42, 0.42], y: [-0.09, 0.41] },      // as high as is seen from where one stops in the doorway (walk.js ROPE)
   columns: { at: [848, 0], size: [620, 370], x: [-0.31, 0.31], y: [-0.07, 0.3] },
-  floor: { at: [0, 428], size: [669, 680], x: [-7.6, 7.6], y: [18.9, 31.2] },
-  middle: { at: [1109, 428], size: [220, 180], x: [-0.11, 0.11], y: [-0.09, 0.09] },
-  side: { at: [1109, 616], size: [100, 385], x: [-0.266, -0.166], y: [-0.085, 0.3] },
-  lamp: { at: [960, 1116], size: [90, 175], x: [0.122, 0.212], y: [0.145, 0.32] },
-  line: { at: [677, 428], size: [44, 616], x: [-0.25, 0.25], y: [12.24, 19.02] },
-  lampCut: { at: [1058, 1116], size: [90, 175], of: 'lamp' },
-  columnsCut: { at: [0, 1116], size: [620, 370], of: 'columns' },
-  middleCut: { at: [628, 1116], size: [220, 180], of: 'middle' },
-  sideCut: { at: [1325, 616], size: [100, 385], of: 'side' },
+  floor: { at: [0, 508], size: [669, 680], x: [-7.6, 7.6], y: [18.9, 31.2] },
+  middle: { at: [1109, 508], size: [220, 180], x: [-0.11, 0.11], y: [-0.09, 0.09] },
+  people: { at: [848, 378], size: [600, 90], x: [-0.3, 0.3], y: [-0.07, 0.02] },
+  side: { at: [1109, 696], size: [100, 385], x: [-0.266, -0.166], y: [-0.085, 0.3] },
+  lamp: { at: [960, 1196], size: [90, 175], x: [0.122, 0.212], y: [0.145, 0.32] },
+  line: { at: [677, 508], size: [44, 616], x: [-0.25, 0.25], y: [12.24, 19.02] },
+  lampCut: { at: [1058, 1196], size: [90, 175], of: 'lamp' },
+  columnsCut: { at: [0, 1196], size: [620, 370], of: 'columns' },
+  peopleCut: { at: [628, 1384], size: [600, 90], of: 'people' },
+  middleCut: { at: [628, 1196], size: [220, 180], of: 'middle' },
+  sideCut: { at: [1325, 696], size: [100, 385], of: 'side' },
 };
+export const PEOPLE = { from: 36, at: 42, to: 50 };                  // metres south: whom the picture has in a layer of their own, and where that stands
 const DOOR = { half: 2.5, h: 4.2, z: 19.01, from: 12.24 };           // shell.js ROOM.door; the passage's far end, inside its stone (openings.mjs), and where the inlaid line starts
 // As wide as the town lays it (village/plan.js TRACE), over the threshold's slab, and down off it to the passage's floor (index.js wayLine()).
 const LINE = { half: 0.11, over: 0.0665, down: [15.76, 17.36], floor: 0.0085 };
@@ -74,6 +77,9 @@ vec3 town(vec3 o, vec3 through) {
   vec2 m = s34.y < -0.0445 ? s34 : s55;
   vec3 mc = read(at_middle(m)); float mk = read(at_middleCut(m)).g;
   if (abs(m.x) < 0.108 && abs(m.y) < 0.088) c = over(c, mc, mk);
+  // Who stands about on the piazza, upright: read off the ground they would lean.
+  vec2 s42 = slope(o + onZ * (${PEOPLE.at}.0 - o.z));
+  if (abs(s42.x) < 0.298 && s42.y > -0.068 && s42.y < 0.018) c = over(c, read(at_people(s42)), read(at_peopleCut(s42)).g);
   // The porch: its floor, then its columns, the front row and what shows of the two behind it.
   float down = onZ.y < -1e-5 ? -o.y / onZ.y : 1e5;
   vec3 f = o + onZ * down;
