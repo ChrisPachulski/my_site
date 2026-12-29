@@ -951,7 +951,7 @@ what sky is left; the mountains' mesh stands between the near hills and the star
 the near hills are the backdrop's mesh, its facets smoothed as it is loaded (`smoothed()`). The trees, hedges and farms on it and the aqueduct's run past
 the walls are `detail.py`'s `hillside()`: its `country()` tells the ground's height by the backdrop's own triangles, so a change to `swell()` or
 `slope()` there is made in both. The country's roads are lines the shader draws (`finish.js`, `hill`) and `detail.py`'s `off_road()` keeps free. A far
-tree is one card: narrow, it is a cypress; low and wide, an olive or a hedge's scrub.
+tree is one card, and half its width in metres tells the shader what it is: under 1.55 a cypress, to 2.3 scrub, to 3.25 an olive, over that a tree.
 
 **Surfaces.** No UVs, and one image: `detail.webp`, six small tiling maps (stone, plaster, wood, bark, ground, rock) in a grey strip, which
 `index.js` unpacks three to a texture and both registers share. `world-models/town/detail_maps.py` makes it from CC0 scans. `vlMap()` lays a

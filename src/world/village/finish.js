@@ -871,7 +871,7 @@ export const SURFACE = `
     #else
     const vec3 OLIVE_ = vec3(1.05, 1.25, 1.05);
     #endif
-    float olive_ = smoothstep(1.52, 1.60, vVlOwn.z * 2.0 / vlTall(q.y)) * step(vVlOwn.z, 3.6) * step(1.9, vVlOwn.z);
+    float olive_ = step(2.3, vVlOwn.z) * step(vVlOwn.z, 3.25);
     k = vec3(vlDeep) * mix(mix(vec3(0.52, 0.70, 0.56), vec3(1.42, 1.20, 0.82), vVlSeed.x), OLIVE_, 0.85 * olive_) * 1.15;
     #ifdef VL_DAY
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.145, 0.185), 0.40 * smoothstep(120.0, 300.0, length(q.xz - vec2(0.0, 50.0))));
@@ -2101,7 +2101,7 @@ float vlCov = 0.0;
     }
   } else {                                                                   ${'' /* a tree far off: an oak or an olive in lumps, a stone pine or a cypress */}
     float sort = fract(sd * 7.31);
-    float broad_ = vVlOwn.z * 2.0 / vlTall(vVlPos.y); bool flame_ = broad_ < 0.75; bool flat_ = sort > 0.90 && !flame_ && broad_ < 1.42;      ${'' /* a narrow card is a cypress's (detail.py hillside()) */}
+    bool flame_ = vVlOwn.z < 1.55; bool low_ = vVlOwn.z < 3.25; bool flat_ = sort > 0.90 && !low_;      ${'' /* a card's width tells what it is: a cypress, a hedge's scrub, an olive, a tree (detail.py hillside()) */}
     if (!flame_ && t > 0.16 && dot(vec2(s * 1.96, (t - 0.56) * 2.2), vec2(s * 1.96, (t - 0.56) * 2.2)) > 1.0) discard;      ${'' /* the card's corners */}
     float leafy = 0.075 * (vlN2(vec2(s * 23.0 + sd * 30.0, t * 23.0)) - 0.5) + (px < 0.02 ? 0.055 * (vlN2(vec2(s * 57.0 + sd * 30.0, t * 57.0)) - 0.5) : 0.0);
     vlDeep = 0.0;
@@ -2113,7 +2113,7 @@ float vlCov = 0.0;
       int lumps = px > 0.025 && !flat_ ? 6 : 8;                              ${'' /* a small one has no use for all of them */}
       for (int i = 0; i < lumps; i++) {
         float h = vlH2(vec2(float(i) + 1.0, sd * 83.0)); float g = fract(h * 31.7); float e = fract(h * 77.1);
-        vec2 c = flat_ ? vec2((float(i) - 3.5) * 0.105 + 0.05 * (g - 0.5), 0.76 + 0.07 * (h - 0.5) - 0.010 * (float(i) - 3.5) * (float(i) - 3.5)) : vec2(0.29 * sin(float(i) * 2.4 + sd * 6.0) * (0.45 + 0.55 * g), (broad_ > 1.42 ? 0.40 : 0.53) + 0.27 * cos(float(i) * 2.4 + sd * 6.0) * (0.35 + 0.65 * h) + 0.10 * (e - 0.5));
+        vec2 c = flat_ ? vec2((float(i) - 3.5) * 0.105 + 0.05 * (g - 0.5), 0.76 + 0.07 * (h - 0.5) - 0.010 * (float(i) - 3.5) * (float(i) - 3.5)) : vec2(0.29 * sin(float(i) * 2.4 + sd * 6.0) * (0.45 + 0.55 * g), (low_ ? 0.40 : 0.53) + 0.27 * cos(float(i) * 2.4 + sd * 6.0) * (0.35 + 0.65 * h) + 0.10 * (e - 0.5));
         float R = flat_ ? 0.095 + 0.035 * e : 0.115 + 0.125 * e;
         vec2 p = (vec2(s, t) - c) / vec2(R, R * (flat_ ? 0.72 : 0.90));
         float r = length(p);

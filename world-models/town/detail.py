@@ -710,7 +710,7 @@ def far_aqueduct(m):
 
 def hillside():
     """What stands in the open country: woods in the folds of the near hills, hedgerows, cypresses along the roads and the farms' drives, olive yards, eleven
-    farms, and the aqueduct's run. The trees are cards, seen from sixty metres and more. A narrow card is a cypress, a low one an olive (finish.js CUTOUT)."""
+    farms, and the aqueduct's run. The trees are cards, seen from sixty metres and more. What sort of tree a card is, its width tells (finish.js CUTOUT)."""
     m = tkit.Model('detail-hills')
     r = tkit.rng('hills')
     trees, farms = [], [[], [], []]
@@ -724,7 +724,10 @@ def hillside():
         d = math.hypot(x, z - 50)
         if -104 < x < 108 and -76 < z < 194 or d > 279 or off_road(x, z) < 3.2 or abs(x - 57.4) < 5 or any(math.hypot(x - f[0], z - f[1]) < 14 for f in FARMS):
             return
-        size, wide = round(2.5 * size) / 2.5, round(8 * slim) / 8              # a few sizes and one way round: each number the file need not hold is a byte
+        size = round(2.5 * size) / 2.5                                     # a few sizes and one way round: each number the file need not hold is a byte
+        # The shader knows what a card is by half its width: under 1.55 a cypress, to 2.3 a hedge's scrub, to 3.25 an olive, and over that a tree (finish.js CUTOUT).
+        least, most = (1.0, 1.5) if slim < 0.5 else (1.62, 2.25) if slim > 1.4 and size < 2.9 else (2.35, 3.2) if slim > 1.4 else (3.3, 9.0)
+        wide = min(most, max(least, round(4 * 0.575 * size * slim) / 4)) / (0.575 * size)
         trees.append(place(x, country(x, z) - sink * size, z, 6 * round(math.degrees(math.atan2(-x, 50 - z)) / 6)) @ np.diag([size * 1.15 * wide, size, size * 1.15 * wide, 1.0]))
 
     for k, (x, z, s, sort) in enumerate(FARMS):
@@ -752,7 +755,7 @@ def hillside():
         size = 3.4 + 3.6 * min(1.0, deep) + 4.0 * r.random() ** 2.4
         if deep > 0.62 * r.random() and all(math.hypot(x - p[0], z - p[1]) > 0.40 * (size + p[2]) for p in stood):
             stood.append((x, z, size))
-            tree(x, z, size, 1.05 + 0.45 * r.random(), 0.20)
+            tree(x, z, max(size, 4.4), 1.05 + 0.32 * r.random(), 0.20)
     for k in range(38):                                                  # hedgerows: scrub shoulder to shoulder with a tree here and there, along the slope or out across the plain
         a, d, size = r.random(), 118 + 135 * r.random(), 1.6 + 1.2 * r.random()
         turn_, far_ = (r.random() - 0.5) * 0.7 + (0 if k % 3 else math.pi / 2), 0.0
