@@ -121,7 +121,7 @@ def human(skin='a', hair='black', cut='crop', beard=None, years=30, iris='brown'
     f = carve(f, slit, 0.0007)
     neck = path([(0, -0.0400, -0.0150), (0, 0.0300, -0.0060)], [0.0400, 0.0480])   # lost in the neck itself (throat())
     if cut not in ('fringe', 'none'):                                   # the skull stands back from under the hair
-        under = heads.GROWS if cut != 'boy' else heads.GROWS_LOW
+        under = hairline(cut, recede(cut, w, jaw, brow, old))
         f = f.shifted(lambda P: 0.0070 * np.clip(-under.d(P) / 0.014, 0, 1))
     f = blend(0.003, blend(0.022, f, neck), both(ear()))
     red = both(ell((0.090, 0.085, -0.008), 0.020))
@@ -164,17 +164,34 @@ LEFT = {'caster': (0.9, 0.5, 0.0), 'caster-boy': (0.55, 0.2, 0.9), 'client-d': (
 
 def card(extra, name=''):
     """What the shader is told of a face (figures.js, face()): [eye's middle from the nose, how wide, the brows' weight, years 0 to 1, smile, how dark the
-    stubble is, how much the lips are coloured, bald, how wide open the eyes are, and LEFT], then the hair's colour by day and by night."""
+    stubble is, how much the lips are coloured, bald (1), or under 0 for hair: -1 and 25 times what recede() says, how wide open the eyes are, and LEFT], then the hair's colour by day and by night."""
     x = {'skin': 'a', 'hair': 'black', 'cut': 'crop', 'beard': None, 'years': 30, 'iris': 'brown', 'wide': 1.0, 'jaw': 1.0, 'nose': 1.0, 'brow': 1.0, 'smile': 0.45, 'child': False, **extra}
     old = max(0.0, min(1.0, (x['years'] - 38) / 30))
     soft = x['child'] or x['brow'] < 0.7
     beard = 0.0 if soft else {'stubble': 0.85, 'full': 0.3, 'short': 0.55}.get(x['beard'], 0.28)
     ramp = heads.HAIRS[x['hair']]
-    return {'at': [round(float(v), 4) for v in (0.0328 * x['wide'], x['wide'], (0.8 if soft else 1.0) * x['brow'], old, x['smile'], beard, 0.60 if x['child'] else 1.0 if soft else 0.85, 1.0 if x['cut'] == 'fringe' else 0.0, slit_of(x), *LEFT.get(name, (0.0, 0.3, 0.0)))],
+    return {'at': [round(float(v), 4) for v in (0.0328 * x['wide'], x['wide'], (0.8 if soft else 1.0) * x['brow'], old, x['smile'], beard, 0.60 if x['child'] else 1.0 if soft else 0.85, 1.0 if x['cut'] == 'fringe' else -1.0 - 25.0 * recede(x['cut'], x['wide'], x['jaw'], x['brow'], old) if x['cut'] in CUTS else 0.0, slit_of(x), *LEFT.get(name, (0.0, 0.3, 0.0)))],
             'hair': [list(ramp[0]), list(ramp[1])]}
 
 
 # -- hair
+
+def recede(cut, wide, jaw, brow, old):
+    """How far, in metres, the hair has gone back at a man's temples: his own, and more with the years. Under none for a boy, whose hair comes lower."""
+    if cut == 'boy':
+        return -0.012
+    if cut not in CUTS or brow < 0.7:
+        return 0.0
+    mine = own(tkit.h(repr((wide, jaw, brow)), 7717), 3, 0.0, 1.0)
+    return round((0.016 * max(0.0, mine - 0.35) + 0.026 * old * (0.35 + mine)), 4)
+
+
+def hairline(cut, back):
+    """Where the hair of that cut grows, gone back by recede(). The shader has the same line for the short hairs it draws past it (figures.js, fgFace())."""
+    if cut == 'boy':
+        return heads.GROWS_LOW
+    return heads.GROWS.shifted(lambda P: back * np.clip((P[:, 2] - 0.02) / 0.03, 0, 1) * (0.25 + np.exp(-((np.abs(P[:, 0]) - 0.043) / 0.017) ** 2)))
+
 
 def locks(f, roots, flow, long, wide, high, curl, ramp, seed, steps=3, tone=0.0, lift=0.0):
     """Hair as laid locks: each a round tapering band on f, its point last, its edges sunk in the one beneath. Its shading is a round
@@ -187,19 +204,19 @@ def locks(f, roots, flow, long, wide, high, curl, ramp, seed, steps=3, tone=0.0,
     size = rr.uniform(0.72, 1.22, n)
     side = np.where(P[:, 0] + 0.010 * rr.normal(size=n) > 0, 1.0, -1.0) * rr.uniform(0.4, 1.3, n)
     u = np.linspace(0, 1, steps + 1)
-    ws = np.interp(u, [0, 0.25, 0.65, 1], [0.70, 1.0, 0.78, 0.05]) * wide / 2
+    ws = np.interp(u, [0, 0.25, 0.65, 1], [0.70, 1.0, 0.86, 0.16]) * wide / 2
     hs = np.interp(u, [0, 0.35, 0.7, 1], [0.15, 0.95, 0.90, 0.10]) * high
-    ks = np.interp(u, [0, 0.35, 1], [0.18, 0.50, 0.72])
+    ks = np.interp(u, [0, 0.35, 1], [0.30, 0.47, 0.54])                  # little shade between them: with more, each was a flake; the strands are the shader's
     G, M, K = np.zeros((n, steps + 1, 3, 3)), np.zeros((n, steps + 1, 3, 3)), np.zeros((n, steps + 1, 3))
-    dark = rr.uniform(-0.20, 0.17, n) + tone
+    dark = rr.uniform(-0.12, 0.10, n) + tone
     for i in range(steps + 1):
         t = unit(t - N * (t * N).sum(axis=1)[:, None])
         b = np.cross(N, t)
         w, up = (ws[i] * size)[:, None], (hs[i] * size * rr.uniform(0.9, 1.1, n))[:, None]
         G[:, i] = np.stack([P - b * w - N * 0.0030, P + N * up, P + b * w - N * 0.0030], 1)
         nose = t * 0.35 * (u[i] - 0.45)
-        M[:, i] = np.stack([unit(N * 0.62 - b * 0.78 + nose), unit(N + nose), unit(N * 0.62 + b * 0.78 + nose)], 1)
-        K[:, i] = np.stack([ks[i] - 0.30 + dark, ks[i] + 0.14 + dark, ks[i] - 0.30 + dark], 1)
+        M[:, i] = np.stack([unit(N * 0.80 - b * 0.55 + nose), unit(N + nose), unit(N * 0.80 + b * 0.55 + nose)], 1)
+        K[:, i] = np.stack([ks[i] - 0.15 + dark, ks[i] + 0.08 + dark, ks[i] - 0.15 + dark], 1)
         a = np.radians(curl * side / steps)[:, None]
         t = t * np.cos(a) + np.cross(N, t) * np.sin(a)
         P, N = onto(f, P + t * (long * size / steps)[:, None], lift, 3)
@@ -219,11 +236,30 @@ def locks(f, roots, flow, long, wide, high, curl, ramp, seed, steps=3, tone=0.0,
 CROWN = np.array([0.006, 0.206, -0.052])
 CUTS = {
     # a cut: how many locks, how long, wide and high each is, how far it curls, in how many steps; the same for the row along its edge
-    'crop': ((136, 0.042, 0.0150, 0.0054, 34, 3), (138, 0.0205, 0.0076, 0.0024, 26, 2)),
+    'crop': ((128, 0.046, 0.0172, 0.0040, 22, 3), (168, 0.0140, 0.0058, 0.0012, 22, 2)),
     'curls': ((128, 0.039, 0.0172, 0.0094, 165, 4), (84, 0.0265, 0.0112, 0.0054, 150, 3)),
-    'shorn': ((290, 0.0235, 0.0088, 0.0020, 30, 2), (130, 0.0150, 0.0060, 0.0014, 18, 2)),
-    'boy': ((116, 0.057, 0.0170, 0.0062, 26, 3), (96, 0.0335, 0.0098, 0.0030, 22, 2)),
+    'shorn': ((150, 0.0260, 0.0130, 0.0012, 20, 2), (140, 0.0095, 0.0050, 0.0007, 14, 2)),
+    'boy': ((112, 0.057, 0.0185, 0.0048, 20, 3), (120, 0.0220, 0.0072, 0.0016, 18, 2)),
 }
+
+
+def combed(cut, seed, old):
+    """Which way it lies: from a crown a little to one side of the middle, forward over the brow, swept across it, or brushed back from it."""
+    from polish.folk import unit
+    side = 1.0 if seed % 2 else -1.0
+    crown = CROWN + [0.016 * side, 0, 0]
+    how = 'forward' if cut != 'crop' else ('swept', 'back', 'forward')[seed % 3]
+
+    def flow(P):
+        way = unit(P - crown) + np.array([0, -0.35, 0.10])
+        front = (np.clip((P[:, 2] - 0.005) / 0.045, 0, 1) * np.clip((P[:, 1] - 0.095) / 0.035, 0, 1))[:, None]
+        if how == 'swept':
+            way = way * (1 - 0.62 * front) + front * np.array([-1.0 * side, -0.05, 0.0])
+        elif how == 'back':
+            top = np.clip((P[:, 1] - 0.085) / 0.05, 0, 1)[:, None]
+            way = way * (1 - top) + top * (np.array([0.0, 0.10, -1.0]) + np.stack([6.0 * P[:, 0], 0 * P[:, 0], 0 * P[:, 0]], 1))
+        return unit(way)
+    return flow
 
 
 def hairs(hair, cut, beard, wide, jaw, brow, old, long=0.0):
@@ -235,15 +271,15 @@ def hairs(hair, cut, beard, wide, jaw, brow, old, long=0.0):
     seed = tkit.h(repr((hair, cut, beard, wide, jaw, brow, old))) % 9973
     middle, laid, rich = (0, 0.10, -0.02), [], P_.RICH ** 0.8
     if cut in CUTS:
-        line = heads.GROWS if cut != 'boy' else heads.GROWS_LOW
-        ragged = line.shifted(lambda P: 0.0035 * noise(P, 0.018, seed) + 0.0060 * np.clip(old, 0, 1) * np.clip((P[:, 2] - 0.03) / 0.03, 0, 1))
+        line = hairline(cut, recede(cut, wide, jaw, brow, old))
+        ragged = line.shifted(lambda P: 0.0035 * noise(P, 0.018, seed))
         big, small = CUTS[cut]
         puff = {'crop': 0.0030, 'curls': 0.0070, 'boy': 0.0042, 'shorn': 0.0012}[cut]
         laid.append((name, mould(within(scalp.fat(puff), ragged.fat(-0.0035), 0.004), 0.0050, 210 / level(), ramp, 'hair', lambda P: np.full(len(P), 0.16))))
         for (n, long, w, high, curl, steps), edge in ((big, False), (small, True)):
             inside = lambda P, edge=edge: (lambda d: (d < 0.0012) & (d > -0.0070) & ((P[:, 1] > 0.074) | (P[:, 2] < -0.018)) if edge else d < -0.0055)(ragged.d(P.astype(F32)))      # noqa: E731
             roots = among(scalp, middle, inside, round(n * rich), seed + edge)
-            flow = lambda P: unit(unit(P - CROWN) + np.array([0, -0.35, 0.10]))                                     # noqa: E731
+            flow = combed(cut, seed, old)
             laid.append((name, locks(scalp.fat(0.0002 if edge else puff), roots, flow, long, w / rich ** 0.5, high, curl, ramp, seed + edge, steps, 0.06 if edge else 0.0)))
     elif cut == 'fringe':                                                 # bald on top: a wreath of it from ear to ear
         ring = blend(0.02, ell((0, 0.066, -0.095), (0.130, 0.050, 0.075), (14, 0, 0)), both(ell((0.085, 0.092, -0.012), (0.030, 0.030, 0.034))))
