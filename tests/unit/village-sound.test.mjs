@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { FOUNTAIN, GROUND } from '../../src/world/village/plan.js';
 import { INTERIORS } from '../../src/world/village/interiors/plan.js';
-import { HEARD, LAP, SOUNDS, dulled, heard, makeBlows, makeSound, spotsOf, through, tone } from '../../src/world/village/sound.js';
+import { SHAPE } from '../../src/world/village/dragon.js';
+import { BODY, HEARD, LAP, SOUNDS, dulled, heard, makeBlows, makeSound, spotsOf, through, tone } from '../../src/world/village/sound.js';
 
 const DIR = new URL('../../public/world/village/sound/', import.meta.url);
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, what + ': ' + a + ', not ' + b);
@@ -203,8 +204,9 @@ test('a donkey and a hatchling answer a hand, at once and once; the wings are he
     assert.equal(heardNow(s, name), 1, name);
   }
   assert.equal(heardNow(s, 'donkey'), 0, 'the beetle has the donkey\'s voice');
-  const drake = { visible: false, matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, AT.x - 20, 20, AT.z, 1] } };
-  s.scene['drake-aloft'] = drake;
+  const [size, place] = [0.2, (x) => x - 0.2 * BODY[0]];               // dragon.js: a fifth of the great one
+  const drake = { visible: false, matrix: { elements: [size, 0, 0, 0, 0, size, 0, 0, 0, 0, size, 0, place(AT.x - 20), 20 - size * BODY[1], AT.z - size * BODY[2], 1] } };
+  s.scene['drake-flier'] = drake;
   let grounded = 0;
   await frames(s, 100, 5.6, () => { grounded += heardNow(s, 'wings'); });
   assert.equal(grounded, 0);
@@ -212,9 +214,15 @@ test('a donkey and a hatchling answer a hand, at once and once; the wings are he
   await frames(s, 100, 3, () => {});
   const wings = () => s.sound.probe().voices.find((v) => v.name === 'wings');
   assert.ok(wings()?.pan < -0.4, 'it is not on the left');
-  drake.matrixWorld.elements[12] = AT.x + 20;
+  drake.matrix.elements[12] = place(AT.x + 20);
   await frames(s, 100, 0.2, () => {});
   assert.ok(wings()?.pan > 0.4, 'it did not go over to the right');
+});
+
+test('the flying drake is heard from the middle of its body', () => {
+  const [a, b] = [SHAPE.spine[SHAPE.chest], SHAPE.spine[SHAPE.chest + 2]];
+  const off = Math.hypot(...BODY.map((v, i) => v - (a[i] + b[i]) / 2)) * 0.2;
+  assert.ok(off < 0.5, off + ' m from it, as it flies');
 });
 
 test('a file that is missing is one sound less, and a browser that refuses is a silent town', async (t) => {
