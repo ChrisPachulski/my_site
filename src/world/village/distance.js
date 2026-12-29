@@ -244,7 +244,7 @@ void main() {
   vec2 w = d.xz * min(9.0 / max(d.y, 0.05), 60.0); w += 1.6 * (vec2(vlN2(w * 0.12), vlN2(w * 0.12 + 40.0)) - 0.5);
   vec2 along = vec2(dot(w, vec2(0.86, 0.51)), dot(w, vec2(-0.51, 0.86)));
   float drawn = 0.40 * vlN2(along * vec2(0.13, 0.50)) + 0.26 * vlN2(along * vec2(0.34, 1.3) + 7.0) + 0.20 * vlN2(along * vec2(0.9, 3.4) + 19.0) + 0.14 * vlN2(along * vec2(2.3, 8.0) + 3.0);
-  float ice = 0.40 * smoothstep(0.42, 0.95, drawn) * smoothstep(0.40, 0.72, vlN2(w * 0.055 + 21.0)) * smoothstep(0.12, 0.36, d.y);
+  float ice = max(0.0, 0.46 * smoothstep(0.42, 0.95, drawn) * smoothstep(0.52, 0.76, vlN2(w * 0.055 + 21.0)) * smoothstep(0.12, 0.36, d.y) - 0.03);
   sum += (1.0 - cover) * ice * vec3(0.93, 0.95, 0.97); cover += (1.0 - cover) * ice;
   gl_FragColor = vec4(sum, cover);
 }`.replace('void main()', 'float vlH(vec2 p) { return fract(52.9829 * fract(dot(p, vec2(0.06711, 0.00584)))); }\nvoid main()'),
@@ -262,7 +262,7 @@ void main() {
   vec2 at = vec2(atan(d.x, d.z) / ${glsl(TAU)} + 0.5, asin(up) / ${glsl(Math.PI / 2)});
   vec4 c = textureLod(far, clamp(at, vec2(-1.0, 0.0005), vec2(2.0, 0.9995)), 0.0);
   float a = c.a;
-  if (a > 0.01) {                                                      // finer than the panorama is: its edges curled and frayed by noise of the frame's own
+  if (a > 0.02) {                                                      // finer than the panorama is: its edges curled and frayed by noise of the frame's own
     vec3 q = d * 46.0; float e = vlNoise(q) - 0.5; float g = vlNoise(q * 2.7 + 3.0) - 0.5; float h = vlNoise(q * 6.1 + 7.0) - 0.5;
     c = textureLod(far, clamp(at + vec2(e + 0.5 * g, g - 0.5 * e) * vec2(0.0019, 0.0048), vec2(-1.0, 0.0005), vec2(2.0, 0.9995)), 0.0);
     a = c.a;

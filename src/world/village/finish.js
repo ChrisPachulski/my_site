@@ -2103,14 +2103,15 @@ float vlCov = 0.0;
     float sort = fract(sd * 7.31);
     float broad_ = vVlOwn.z * 2.0 / vlTall(vVlPos.y); bool flame_ = broad_ < 0.75; bool flat_ = sort > 0.90 && !flame_ && broad_ < 1.42;      ${'' /* a narrow card is a cypress's (detail.py hillside()) */}
     if (!flame_ && t > 0.16 && dot(vec2(s * 1.96, (t - 0.56) * 2.2), vec2(s * 1.96, (t - 0.56) * 2.2)) > 1.0) discard;      ${'' /* the card's corners */}
-    float leafy = 0.075 * (vlN2(vec2(s * 23.0 + sd * 30.0, t * 23.0)) - 0.5) + 0.055 * (vlN2(vec2(s * 57.0 + sd * 30.0, t * 57.0)) - 0.5);
+    float leafy = 0.075 * (vlN2(vec2(s * 23.0 + sd * 30.0, t * 23.0)) - 0.5) + (px < 0.02 ? 0.055 * (vlN2(vec2(s * 57.0 + sd * 30.0, t * 57.0)) - 0.5) : 0.0);
     vlDeep = 0.0;
     if (flame_) {
       float high = clamp((t - 0.05) / 0.93, 0.0, 1.0); float w = 0.46 * smoothstep(-0.10, 0.22, high) * pow(1.0 - high, 0.62);
       vlCov = clamp((w + leafy * 1.6 - as) / px + 0.5, 0.0, 1.0) * step(0.05, t);
       vlDeep = (0.34 + 0.50 * smoothstep(-0.32, 0.32, s) + 0.5 * (vlN2(vec2(s * 40.0 + sd * 9.0, t * 17.0)) - 0.5)) * (0.7 + 0.4 * t);
     } else {
-      for (int i = 0; i < 8; i++) {
+      int lumps = px > 0.025 && !flat_ ? 6 : 8;                              ${'' /* a small one has no use for all of them */}
+      for (int i = 0; i < lumps; i++) {
         float h = vlH2(vec2(float(i) + 1.0, sd * 83.0)); float g = fract(h * 31.7); float e = fract(h * 77.1);
         vec2 c = flat_ ? vec2((float(i) - 3.5) * 0.105 + 0.05 * (g - 0.5), 0.76 + 0.07 * (h - 0.5) - 0.010 * (float(i) - 3.5) * (float(i) - 3.5)) : vec2(0.29 * sin(float(i) * 2.4 + sd * 6.0) * (0.45 + 0.55 * g), (broad_ > 1.42 ? 0.40 : 0.53) + 0.27 * cos(float(i) * 2.4 + sd * 6.0) * (0.35 + 0.65 * h) + 0.10 * (e - 0.5));
         float R = flat_ ? 0.095 + 0.035 * e : 0.115 + 0.125 * e;
