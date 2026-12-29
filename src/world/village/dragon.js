@@ -144,7 +144,7 @@ void main() {
 }`;
 const HIDE_F = NOISE + LIGHT + `
 varying vec3 vP; varying vec3 vN; varying vec4 vMark; varying vec2 vShade; varying vec3 vRest;
-uniform vec3 dgRed; uniform vec3 dgDeep; uniform vec3 dgFlank; uniform vec3 dgGold; uniform vec3 dgHorn; uniform vec3 dgDark; uniform vec3 dgEye; uniform float dgLid;
+uniform vec3 dgRed; uniform vec3 dgDeep; uniform vec3 dgFlank; uniform vec3 dgGold; uniform vec3 dgHorn; uniform vec3 dgDark; uniform vec3 dgEye; uniform float dgLid; uniform float dgGone;
 #ifdef OLD
 uniform vec3 dgHeadO; uniform vec3 dgHeadX; uniform vec3 dgHeadY; uniform vec3 dgHeadZ; uniform vec3 dgWorn; uniform vec3 dgBite;
 // Small round scales thrown close together: (height, how deep between two, one number each).
@@ -170,6 +170,7 @@ vec3 dgScales(vec2 p) {
   return vec3(h, gap - rim, id);
 }
 void main() {
+  if (dgGone > 0.0 && dgN(vP * 5.0) * 0.6 + dgN(vP * 13.0) * 0.4 < dgGone * 1.1) discard;      // a drake that leaves its roost goes into the mist, and comes out of it in the air
   float kind = floor(vMark.z + 0.5);
   vec3 n = normalize(vN); vec3 to = normalize(cameraPosition - vP);
   if (dot(n, to) < 0.0 && kind == 3.0) n = -n;
@@ -290,7 +291,9 @@ float dgNet(vec2 p, float wide) {
 }
 varying vec3 vP; varying vec3 vN; varying vec3 vPlace; varying vec3 vRest;
 uniform vec3 dgSkinC; uniform vec3 dgThrough; uniform vec3 dgDark;
+uniform float dgGone;
 void main() {
+  if (dgGone > 0.0 && dgN(vP * 5.0) * 0.6 + dgN(vP * 13.0) * 0.4 < dgGone * 1.1) discard;
   vec3 n = normalize(vN); vec3 to = normalize(cameraPosition - vP); if (dot(n, to) < 0.0) n = -n;
   float t = vPlace.x; float v = vPlace.y; float px = length(fwidth(vRest));
   float mid = 4.0 * v * (1.0 - v);                                     // 0 at a finger, 1 half way between two
@@ -306,8 +309,15 @@ void main() {
   vec2 way = normalize(vP.xz - cameraPosition.xz); vec2 off = -vP.xz; float beyond = dot(off, way);
   float beam = beyond > 0.0 ? exp(-pow(abs(off.x * way.y - off.y * way.x) / 4.6, 2.0) * 1.2) : 0.0;
   vec3 through = dgThrough * (0.30 + 0.16 * smoothstep(20.0, 32.0, vP.y)) + mix(dgThrough, dgLampC, 0.55) * (1.05 * beam);      // red at its thickest, gold where the light is behind it
-  float slack = dgN(vec3(v * 9.0, t * 2.5, 3.0)) - 0.5;
-  vec3 lit = dgLight(vP, normalize(n + 0.35 * slack * vec3(0.6, 0.2, 0.6)), 1.0);
+  // It hangs: pleats that run out from the wrist between two fingers and open toward the rim, and by the arm and along the flank long folds that sag from one side to the other.
+  float loose = vPlace.z > 2.5 ? 1.0 : 0.0; float wob = dgN(vRest * 0.45) + 0.4 * dgN(vRest * 1.3);
+  float pleat = 0.5 + 0.5 * cos(6.2832 * (v * mix(2.0, 3.0, loose) + 0.80 * wob)); float sag = 0.5 + 0.5 * cos(6.2832 * (t * 3.5 - 1.1 * v * (1.0 - v) * 4.0 + 0.7 * wob));
+  float open_ = smoothstep(0.04, 0.22, t) * (1.0 - 0.55 * smoothstep(0.35, 1.0, t)) * smoothstep(0.02, 0.20, v) * smoothstep(0.98, 0.80, v);
+  float hang = mix(pleat * open_, 0.45 * pleat * open_ + 0.55 * sag * smoothstep(0.02, 0.28, v) * smoothstep(0.98, 0.72, v) * (1.0 - 0.5 * t), loose);
+  { vec3 dx = dFdx(vP); vec3 dy = dFdy(vP); float hx = clamp(dFdx(hang) * 1.1, -1.1 * length(dx), 1.1 * length(dx)); float hy = clamp(dFdy(hang) * 1.1, -1.1 * length(dy), 1.1 * length(dy));
+    vec3 r1 = cross(dy, n); vec3 r2 = cross(n, dx); float det = dot(dx, r1); n = normalize(abs(det) * n - sign(det) * (hx * r1 + hy * r2)); }
+  thin *= (1.0 - 0.74 * hang * hang) * (1.0 + 0.45 * open_ * (1.0 - hang));                                    // two or three deep in a fold: less comes through
+  vec3 lit = dgLight(vP, n, 1.0) * (1.0 - 0.45 * (1.0 - hang) * open_) * (1.0 + 0.7 * hang * hang);
   vec3 col = mix(dgSkinC, dgDark, max(thick * 0.75, vein * 0.55)) * lit + through * thin;
   gl_FragColor = vec4(col, mix(0.97, 0.66, thin));
   #include <tonemapping_fragment>
@@ -374,7 +384,7 @@ export function* makeDragon({ THREE, rig }, source) {
   const NECK = [1, 2, 3, 4, 5, 6].map((k) => at(SHAPE.spine[SHAPE.chest - k]));
   const TAIL = [10, 12, 14].map((k) => at(SHAPE.spine[k]));
   const WINGS = ['R', 'L'].map((s) => SHAPE.wings[s].arm).map((a) => [at(a[0]), at(a[2])]);
-  const bones = Array.from({ length: 14 }, () => new M4());
+  const bones = Array.from({ length: 18 }, () => new M4());             // and a leg each, which the one on the roof keeps still
   const blend = (f, first, last) => {                                  // between two bones of a chain, f from 0, the still one, to last
     const k = Math.min(last, Math.max(0, f));
     const i = Math.min(last - 1, Math.floor(k));
@@ -383,6 +393,14 @@ export function* makeDragon({ THREE, rig }, source) {
   };
   const local = new V3();
   function boneOf(v, name) {                                          // [[bone, how much]]
+    const set = bodyBone(v, name);
+    if (v.y > 22.4 || set[0][0] === 6 || set[0][0] > 9) return set;
+    if (name === 'stone-horn') { const claw = Object.values(SHAPE.legs).findIndex((leg) => v.distanceTo(at(leg[3])) < 2); if (claw >= 0) return [[14 + claw, 1]]; }
+    const [leg, own] = limbs.slice(0, 4).map((f, i) => [i, f(v)]).filter(([, f]) => f.u > 0.1).sort((a, b) => a[1].off - b[1].off)[0] ?? [];
+    const k = own ? ramp(0.15, 0.95, own.u) * ramp(2.1, 1.4, own.off - 0.6 * own.u) * ramp(1.15, 1.65, spine(v).off) : 0;
+    return k ? [[14 + leg, k], ...set.map(([bone, w]) => [bone, w * (1 - k)])] : set;
+  }
+  function bodyBone(v, name) {
     local.subVectors(v, head);
     const [x, z] = [local.dot(left), local.dot(snout)];
     const horn = name === 'stone-horn' || name === 'lit-eye' || name === 'stone-membrane';
@@ -517,7 +535,7 @@ export function* makeDragon({ THREE, rig }, source) {
     dgBones: { value: bones }, dgBreath: { value: 0 }, dgTime: { value: 0 }, dgNose: { value: [new V3(), new V3()] }, dgSnout: { value: snout.clone() },
     dgMoon: { value: new V3(-0.62, 0.64, 0.45).normalize() }, dgMoonC: c('#b4b8f0', 0.72), dgSkyC: c('#8a62ea', 0.34), dgTealC: c('#2fa8c4', 0.28), dgBeamC: c('#c9a6ff', 0.40), dgLampC: c('#ffa44e', 0.34),
     dgRed: c('#8c1f28'), dgDeep: c('#3a1226'), dgFlank: c('#a63c26'), dgGold: c('#c9a056'), dgHorn: c('#cdbfa8'), dgDark: c('#2c0f1c'), dgEye: c('#ffc23a', 2.6),
-    dgGrain: { value: 1 }, dgLid: { value: 0.5 }, dgWorn: c('#a8785a'),
+    dgGrain: { value: 1 }, dgGone: { value: 0 }, dgLid: { value: 0.5 }, dgWorn: c('#a8785a'),
     dgBite: { value: at(inHead([0.53, 2.14, -1.14, 1])) }, dgHeadO: { value: head.clone() }, ...Object.fromEntries([['dgHeadX', left], ['dgHeadY', crown], ['dgHeadZ', snout]].map(([k, v]) => [k, { value: v.clone().divideScalar(SHAPE.head.size) }])),
     dgSkinC: c('#7a1a26'), dgThrough: c('#ff6a26', 0.46), dgSmoke: c('#8f86b8', 0.55), dgSpark: c('#ff8a3a', 1.2),
   };
@@ -544,7 +562,7 @@ export function* makeDragon({ THREE, rig }, source) {
       const across = new V3(0, 0, 1).cross(face).negate().normalize();
       const down = new V3().crossVectors(face, across);
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        P.push(...new V3(x, y - 0.24, z + (front ? 0.12 : 0.1)).addScaledVector(across, a * 0.95).addScaledVector(down, b * 0.95).toArray());
+        P.push(...new V3(x, y - 0.24, z + (front ? 0.12 : 0.1)).addScaledVector(across, a * 1.25).addScaledVector(down, b * 1.25).toArray());
         C.push(a, b);
       }
     }
@@ -553,12 +571,78 @@ export function* makeDragon({ THREE, rig }, source) {
     g.setIndex([0, 1, 2, 3].flatMap((i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)));
     const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       vertexShader: 'attribute vec2 corner; varying vec2 vAt; void main() { vAt = corner; vec4 p = modelViewMatrix * vec4(position, 1.0); p.xyz *= 0.994; gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'varying vec2 vAt; void main() { float r = length(vAt); gl_FragColor = vec4(vec3(1.0 - 0.72 * pow(max(1.0 - r * r, 0.0), 1.4)), 1.0); }',
+      fragmentShader: 'varying vec2 vAt; void main() { float r = length(vAt); gl_FragColor = vec4(vec3(1.0 - 0.86 * pow(max(1.0 - r * r, 0.0), 1.8)), 1.0); }',
       blending: 4, premultipliedAlpha: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false,      // 4: three's MultiplyBlending
     }));
     mesh.name = 'dragon-shade';
     mesh.renderOrder = -10.58;
     group.add(mesh);
+  }
+
+  const turnAt = (m, pivot, q) => m.makeRotationFromQuaternion(q).setPosition(mid.copy(pivot).applyQuaternion(q).negate().add(pivot));      // about pivot
+  const q = new THREE.Quaternion();
+  const q2 = new THREE.Quaternion();
+  const up = new V3(0, 1, 0);
+  const along = at(SHAPE.spine[SHAPE.chest]).sub(at(SHAPE.spine[SHAPE.chest + 2])).normalize();
+  const one = new M4();
+
+  // ---- a young one in the air ----
+  //
+  // It is this one's own shape, a fifth of its size, in a drake's colours: laid out along the way it flies, its neck and tail straight, its wings turned from
+  // before it to beside it, its legs back along its belly. coat: the colours. -> { meshes, uniforms, pose(where, ahead, bank, beat, spread, climb) }
+  function flier(coat) {
+    const own = Array.from({ length: bones.length }, () => new M4());
+    const u = { ...uniforms, ...coat, dgBones: { value: own }, dgBreath: { value: 0 }, dgGone: { value: 1 }, dgLid: { value: 1.1 }, dgWorn: coat.dgFlank };
+    const meshes = [[hide, HIDE_V, HIDE_F, {}, -10.97], [wings, SKIN_V, SKIN_F, { ...clear, side: THREE.DoubleSide }, -10.44]].map(([g, v, f, more, order], i) => {
+      const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: v, fragmentShader: f, fog: false, ...more }));
+      Object.assign(mesh, { name: ['drake-flier', 'drake-flier-wings'][i], renderOrder: order, matrixAutoUpdate: false, visible: false });
+      return mesh;
+    });
+    const ahead0 = along.clone();
+    const left0 = new V3().crossVectors(up, ahead0).normalize();
+    const up0 = new V3().crossVectors(ahead0, left0);
+    const middle = at(SHAPE.spine[SHAPE.chest]).lerp(at(SHAPE.spine[SHAPE.chest + 2]), 0.5);
+    const frame = (d, side) => { const a = d.clone().normalize(); const b = side.clone().addScaledVector(a, -a.dot(side)).normalize(); return new M4().makeBasis(a, b, new V3().crossVectors(a, b)); };
+    const level = new M4().makeBasis(left0, up0, ahead0).transpose().multiply(new M4().makeTranslation(-middle.x, -middle.y, -middle.z));
+    // A chain laid straight: which way each piece lies at rest, and how it is turned to lie toward want(i).
+    const chain = (pivots, end, first, sideOf) => {
+      const joints = [...pivots, end];
+      const rests = pivots.map((p, i) => frame(joints[i + 1].clone().sub(p), sideOf(i)).transpose());
+      return (want) => {
+        const p = pivots[0].clone();
+        pivots.forEach((pivot, i) => {
+          const turn = frame(want(i), left0).multiply(rests[i]);
+          own[first + i].makeTranslation(p.x, p.y, p.z).multiply(turn).multiply(one.makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+          p.add(joints[i + 1].clone().sub(pivot).applyMatrix4(turn));
+        });
+      };
+    };
+    const neck = chain(NECK, head.clone().add(snout), 1, (i) => left0.clone().lerp(left, i / 5));
+    const tail = chain(TAIL, at(SHAPE.spine[last]), 7, () => left0);
+    const hips = Object.values(SHAPE.legs).map((leg) => at(leg[0]));
+    const [world, face, w] = [new M4(), new M4(), new V3()];
+    const toward = (a, b) => w.copy(ahead0).multiplyScalar(a).addScaledVector(up0, b).clone();
+    function pose(where, way, bank, beat, spread, climb) {
+      own[0].identity();
+      const [flap, lag] = [Math.sin(beat), Math.sin(beat - 0.9)];
+      neck((i) => toward(1, [0.55, 0.42, 0.22, 0.06, -0.02, -0.10][i] - 0.05 * lag));
+      tail((i) => toward(-1, -0.02 - 0.10 * (i + 1) * Math.sin(beat - 1.4 - 0.7 * i) - 0.25 * climb));
+      WINGS.forEach(([shoulder, wrist], i) => {
+        const side = i ? 1 : -1;
+        q.setFromAxisAngle(ahead0, side * (0.10 + 0.52 * flap * spread)).multiply(q2.setFromAxisAngle(left0, 1.36 + 0.16 * lag * spread));
+        turnAt(own[10 + 2 * i], shoulder, q);
+        q.setFromAxisAngle(ahead0, side * (0.42 * lag * spread - 0.06));
+        own[11 + 2 * i].multiplyMatrices(own[10 + 2 * i], turnAt(new M4(), wrist, q));
+      });
+      hips.forEach((hip, i) => turnAt(own[14 + i], hip, q.setFromAxisAngle(left0, (i < 2 ? 1.75 : 1.25) - 1.1 * climb)));
+      const z = way.clone().normalize();
+      const x = new V3().crossVectors(up, z).normalize();
+      face.makeBasis(x, new V3().crossVectors(z, x), z);
+      world.makeTranslation(where.x, where.y + 0.22 * Math.sin(beat + 2.2) * spread, where.z).multiply(face).multiply(one.makeRotationZ(bank)).multiply(one.makeScale(0.2, 0.2, 0.2)).multiply(level);
+      for (const b of own) b.premultiply(world);
+      for (const mesh of meshes) { mesh.matrix.copy(world); mesh.matrixWorldNeedsUpdate = true; }
+    }
+    return { meshes, uniforms: u, pose };
   }
 
   // ---- how it moves ----
@@ -567,12 +651,6 @@ export function* makeDragon({ THREE, rig }, source) {
   const look = { yaw: 0, pitch: 0 };
   let clock = 0;                                                      // its own: what a hidden tab or a sleeping page lets pass is no time to it
   let posed = false;
-  const turnAt = (m, pivot, q) => m.makeRotationFromQuaternion(q).setPosition(mid.copy(pivot).applyQuaternion(q).negate().add(pivot));      // about pivot
-  const q = new THREE.Quaternion();
-  const q2 = new THREE.Quaternion();
-  const up = new V3(0, 1, 0);
-  const along = at(SHAPE.spine[SHAPE.chest]).sub(at(SHAPE.spine[SHAPE.chest + 2])).normalize();
-  const one = new M4();
   const nostril = [-1, 1].map((s) => head.clone().addScaledVector(snout, 2.10 * SHAPE.head.size).addScaledVector(crown, 0.22 * SHAPE.head.size).addScaledVector(left, s * 0.17 * SHAPE.head.size));
   function update(t, dt, eye) {
     group.children[2].visible = !still.matches;
@@ -622,6 +700,7 @@ export function* makeDragon({ THREE, rig }, source) {
     nostril.forEach((p, i) => uniforms.dgNose.value[i].copy(p).applyMatrix4(bones[6]));
     uniforms.dgSnout.value.copy(snout).transformDirection(bones[6]);
   }
+  BROOD.flier = flier;
   update(0, 0, null);
   return { group, update, dispose() { for (const o of group.children) { o.geometry.dispose(); o.material.dispose(); } } };
 }
@@ -638,6 +717,12 @@ const FINGER = 'stone-scale-teal';                                    // what ro
 const SHEETS = [[48, 4], [48, 4], [48, 4]];                            // triangles in each piece of a drake's wing, and how many cells across (roost.py)
 
 // source: the east's group 'roost-drake'. -> { group, update(dt), dispose() }, or null when what is there is no drake.
+// Now and then the one that sleeps lightly leaves the aqueduct, makes one wide round over the town and settles again. OVER: where it goes, x, y, z: out over the
+// square, round by the west, over the great one's head, and in from beyond the aqueduct. BROOD: what makeDragon() hands makeDrakes(), the maker of a flier.
+const BROOD = { flier: null };
+const OVER = [[55.4, 11.5, 74.4], [49.5, 11.9, 75.5], [37, 20, 78], [8, 31, 69], [-26, 38, 80], [-48, 42, 66], [-48, 44, 38], [-30, 50, 15], [3, 56, 6], [38, 47, 2], [62, 32, 26], [70, 20, 56], [63.5, 14.2, 72], [57.6, 11.9, 74.4]];
+const [FIRST, EVERY, LONG] = [48, 230, 44];                           // seconds till the first, from one to the next, and in the air
+
 export function makeDrakes({ THREE, rig }, source) {
   const { Vector3: V3, Matrix4: M4, Quaternion: Q } = THREE;
   const parts = [];
@@ -783,7 +868,7 @@ export function makeDrakes({ THREE, rig }, source) {
     const stands = laid(z, size, flip);
     const bones = HINGE.map(() => stands.clone());
     const uniforms = {
-      dgBones: { value: bones }, dgBreath: { value: 0 }, dgGrain: { value: 7 }, dgLid: { value: 0 },
+      dgBones: { value: bones }, dgBreath: { value: 0 }, dgGrain: { value: 7 }, dgGone: { value: 0 }, dgLid: { value: 0 },
       dgMoon: { value: new V3(-0.62, 0.64, 0.45).normalize() }, dgMoonC: c('#b4b8f0', 0.85), dgSkyC: c('#8a62ea', 0.42), dgTealC: c('#2fa8c4', 0.34), dgBeamC: c('#c9a6ff', 0.40), dgLampC: c('#ffa44e', 0.40),
       dgHorn: c('#cdbfa8'), dgDark: c('#140a1c'), ...Object.fromEntries(Object.entries(COATS[i % COATS.length]).map(([k, css]) => [k, c(css, k === 'dgEye' ? 2.6 : k === 'dgThrough' ? 0.42 : 1)])),
     };
@@ -807,12 +892,48 @@ export function makeDrakes({ THREE, rig }, source) {
   const Y = new V3(0, 1, 0);
   const Z = new V3(0, 0, 1);
   const bend = (d, k) => d.bones[k].multiplyMatrices(d.stands, m.makeRotationFromQuaternion(q).setPosition(e.copy(HINGE[k]).applyQuaternion(q).negate().add(HINGE[k])));
+  // The round: a smooth line through OVER, gone along at a speed that gathers at the start and is spent at the end.
+  const air = BROOD.flier?.(Object.fromEntries(['dgRed', 'dgDeep', 'dgFlank', 'dgGold', 'dgSkinC', 'dgThrough', 'dgEye', 'dgDark'].map((k) => [k, all[0].uniforms[k]])));
+  const course = new THREE.CatmullRomCurve3(OVER.map((p) => at(p)), false, 'centripetal');
+  if (air) group.add(...air.meshes);
+  let due = FIRST;
+  let bank = 0;
+  let wing = 0;
+  const [here, way, next] = [new V3(), new V3(), new V3()];
+  group.userData.fly = () => { due = clock; };                         // for a picture or a check: now
+  // -> how far the one on the roost is gone, 0 to 1
+  function round(dt) {
+    const s = still.matches ? -1 : clock - due;
+    if (s > LONG + 2) { due += Math.max(EVERY, s + 60); return 0; }
+    const up_ = air && s > 1.2 && s < LONG + 1.2;
+    for (const mesh of air?.meshes ?? []) mesh.visible = up_;
+    if (!air || s < 0) return 0;
+    if (up_) {
+      const t = (s - 1.2) / LONG;
+      const far = t < 0.12 ? (t * t) / 0.24 : t > 0.86 ? 0.87 - ((1 - t) * (1 - t)) / 0.28 : t - 0.06;      // gathers, holds, is spent
+      const k = Math.min(1, Math.max(0, far / 0.87));
+      course.getPointAt(k, here);
+      course.getPointAt(Math.min(1, k + 0.012), next);
+      if (next.distanceToSquared(here) > 0.01) way.subVectors(next, here);
+      course.getPointAt(Math.min(1, k + 0.05), next).sub(here);
+      const turn_ = Math.atan2(way.z * next.x - way.x * next.z, way.x * next.x + way.z * next.z);
+      bank += (Math.max(-0.75, Math.min(0.75, -2.2 * turn_)) - bank) * (1 - Math.exp(-dt / 0.6));
+      const slow = Math.max(ramp(0.10, 0.0, t), ramp(0.90, 1.0, t));      // it works at the start and the end; between, a few beats and a glide
+      const work = Math.max(slow, ramp(-0.1, 0.5, Math.sin(s * 0.75)));
+      wing += dt * (4.4 + 4.6 * slow);
+      air.pose(here, way, bank, wing, 0.18 + 0.82 * work, slow);
+      air.uniforms.dgGone.value = Math.max(ramp(1.9, 1.2, s), ramp(LONG + 0.4, LONG + 1.2, s));
+    }
+    return Math.min(ramp(0.7, 1.7, s), ramp(LONG + 1.7, LONG + 0.7, s));
+  }
+  const gone = (k) => { all[0].uniforms.dgGone.value = k; group.children[0].visible = group.children[1].visible = k < 1; };
   let clock = 0;
   let posed = false;
   function update(dt) {
-    if (still.matches && posed) return;
+    if (still.matches && posed) { gone(round(0)); return; }
     posed = true;
     clock += dt;
+    gone(round(dt));
     for (const d of all) {
       const s = clock + d.i * 2.7;
       const beat = (s / (4.6 + 0.7 * d.i)) % 1;

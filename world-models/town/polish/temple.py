@@ -168,10 +168,33 @@ def lanterns(m):
     m.add('lit-lamp', scatter(flame, at), 'night')
 
 
+def pressed(m):
+    """What the great dragon's weight has done to the cornice under its forefeet, after hours: the stone is split from each claw down the face. Its feet
+    are SHAPE's."""
+    V = np.concatenate([g.V for (_, _), gs in m.parts.items() for g in gs if len(g.V)])
+    r = tkit.rng('pressed')
+    cracks, front = [], 0.0
+    for name in ('fore.R', 'fore.L'):
+        x, y, z = shape()['legs'][name][-1][:3]
+        near = V[(np.abs(V[:, 0] - x) < 1.6) & (V[:, 1] > y - 1.7) & (V[:, 1] < y - 0.25) & (V[:, 2] > z - 0.6)]
+        front = max(front, float(near[:, 2].max()) if len(near) else 0.0)      # the block at the peak and the cornice beside it have one face
+        for k, (dx, long) in enumerate(((-0.46, 0.55), (-0.06, 1.05), (0.40, 0.70))):
+            line, p, a = [], np.array([x + dx, y - 0.34, front + 0.004]), 0.30 * (k - 1)
+            for i in range(6):
+                line.append(tuple(p))
+                p = p + np.array([math.sin(a), -math.cos(a), 0]) * long / 5
+                a = 0.30 * (k - 1) + 0.75 * (-1) ** i * (0.6 + 0.6 * r.random())
+            cracks.append(tube(line, [0.045 * (1 - i / 6.5) for i in range(6)], 4, caps=False))
+            if k == 1:
+                q = np.array(line[2])
+                cracks.append(tube([tuple(q), tuple(q + [0.16, -0.10, 0]), tuple(q + [0.24, -0.27, 0])], [0.026, 0.020, 0.006], 4, caps=False))
+    m.add('stone-dark', geo(join(*cracks)), 'night')
+
+
 def rotunda():
     """civic.rotunda(), carved, lit and planted."""
     m = _rotunda()
-    for dress in (field, wreath, edge, podium, lanterns, planting):
+    for dress in (field, wreath, edge, podium, lanterns, planting, pressed):
         dress(m)
     return m
 
