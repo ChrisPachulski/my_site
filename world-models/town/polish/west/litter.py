@@ -23,18 +23,37 @@ NECK, UP = np.array([0, 0.74, 0.42]), np.array([0, 0.803, 0.596])   # where the 
 SHORT, BIG, FEET, WINGS, TAIL = 0.62, 1.55, 1.30, 0.66, 0.74        # what is left of the neck; how much bigger the head and the feet; the wings; the tail
 
 # darkest, middle, light, belly: [by day, after hours]. figures.js tells a ramp by its second colour by day.
+# TONES has two more places for each: what its freckles are, and its bands. A hide that goes without one has the middle colour there.
 HIDES = {
     'ember': [('#3a0a10', '#380a14'), ('#a83228', '#b03428'), ('#e8804a', '#ec7c44'), ('#f4d9a0', '#f0cc90')],
     'newt': [('#06282c', '#05222c'), ('#1f7f7c', '#1c7c80'), ('#74d0ae', '#6cd0b4'), ('#f0a850', '#f0a24c')],
-    'hoopoe': [('#4a2c08', '#46280c'), ('#c08a26', '#c48c28'), ('#f0cc6c', '#f0c868'), ('#fbf2d8', '#f4e8d0')],
+    'hoopoe': [('#4a2c08', '#3a220c'), ('#c08a26', '#9c6e22'), ('#f0cc6c', '#c8a458'), ('#fbf2d8', '#cdc0a8')],
     'feeler': [('#1c1038', '#180e34'), ('#5a3a94', '#583a9c'), ('#a888dc', '#a486e0'), ('#e4d4f4', '#d8c8f0')],
     'antler': [('#1c2a10', '#18260f'), ('#56702c', '#4a642a'), ('#a0b05c', '#88a050'), ('#efe6bc', '#e6dcb4')],
-    'quartz': [('#1c3454', '#182e54'), ('#6a94b4', '#5480a8'), ('#b8d4e8', '#98bcd8'), ('#f0f4f8', '#ccd8e8')],
+    'quartz': [('#1c3454', '#142646'), ('#6a94b4', '#44688c'), ('#b8d4e8', '#7c9cb8'), ('#f0f4f8', '#aab8c8')],
     'ram': [('#0c0a10', '#0b0912'), ('#38323e', '#36304a'), ('#746a78', '#6e6488'), ('#e8662c', '#f0682c')],
     'lop': [('#3c1a0c', '#38180e'), ('#a4582c', '#a8582e'), ('#dca070', '#dc9c6c'), ('#f2dcc0', '#ecd2b8')],
-    'moth': [('#6c5c50', '#5c5060'), ('#d0bfa6', '#b4a29c'), ('#f0e6d4', '#d8ccc8'), ('#e89aa0', '#ec94a8')],
+    'moth': [('#6c5c50', '#4a4048'), ('#d0bfa6', '#948480'), ('#f0e6d4', '#b8a8a6'), ('#e89aa0', '#d08494')],
     'hatched': [('#54182c', '#4c1630'), ('#d0647c', '#d0608a'), ('#f4b0b0', '#f4a8bc'), ('#fae8dc', '#f4dce0')],
 }
+TONES = {                                                             # freckles, bands
+    'ember': [('#5c1014', '#5a121a'), ('#e8804a', '#ec7c44')],
+    'newt': [('#0c3c4c', '#0a3448'), None],
+    'hoopoe': [None, ('#5a340c', '#48290f')],
+    'feeler': [('#c4a8f0', '#b494ec'), None],
+    'antler': [('#d4d88c', '#bcc678'), ('#2c3c14', '#283814')],
+    'quartz': [None, ('#2c5480', '#244670')],
+    'ram': [None, ('#a43c20', '#ac3e24')],
+    'lop': [('#f0d0a8', '#e0b890'), ('#5c2810', '#542614')],
+    'moth': [('#8a6c64', '#6c5458'), None],
+    'hatched': [('#8c2c50', '#842a54'), None],
+}
+
+
+def hide_of(who):
+    return HIDES[who] + [t or HIDES[who][1] for t in TONES[who]]
+
+
 # root, middle, tip of its fins and wings
 SAILS = {
     'ember': [('#5a0c10', '#560c14'), ('#d84a18', '#e04c18'), ('#ffc648', '#ffc648')],
@@ -103,6 +122,31 @@ def bones(name, size):
     for side, sg in (('L', 1), ('R', -1)):
         r.bone('ear.' + side, 'head', Vector((C0 + [sg * 0.09, 0.03, -0.05]) * size))
     return r
+
+
+def toned(r, plain):
+    """A second and a third tone on the body, before young() draws it in. The skin goes darker along the back, and in soft rings round the tail and over the back;
+    of the scales that are laid on it (heads.pelt(), six faces each) some are freckles and some lie in bands, each of one colour. plain: the ramp it was made with."""
+    s = r.unit
+    for bone, _, g in r.parts:
+        if list(g.ramp) != list(plain):
+            continue
+        K, N = np.array(g.K, dtype=float).reshape(-1, 3), g.N.reshape(-1, 3, 3)
+        A = np.asarray(g.V, dtype=float)[g.L.reshape(-1, 3)] / s
+        along = A[:, :, 2] if bone == 'body' or bone.startswith('tail') else (A - NECK) @ UP if bone.startswith('neck') else np.zeros(K.shape)
+        ring = np.sin(along * 17)
+        flank = K < 1.9                                                # not what is of the belly
+        dark = 0.85 * np.clip((N[:, :, 1] - 0.10) / 0.7, 0, 1) + 0.45 * np.clip((ring - 0.2) / 0.5, 0, 1) * (along != 0)
+        K = np.where(flank, np.clip(K - dark, 0, None), K)
+        if len(K) % 6 == 0 and len(g.V) == len(K) // 6 * 7 and bone != 'jaw':
+            P = A.reshape(-1, 6, 3, 3).mean(axis=(1, 2))
+            on = K.reshape(-1, 6, 3).mean(axis=(1, 2)) < 1.7
+            key = np.random.default_rng(5).uniform(0, 1, len(P))
+            band = np.sin((P[:, 2] if bone in ('body', 'head') or bone.startswith('tail') else (P - NECK) @ UP) * 17) > 0.15
+            place_ = np.where(on & band, 5.0, np.where(on & (key < 0.42), 4.0, -1.0))
+            place_ = np.repeat(place_, 6)[:, None]
+            K = np.where(place_ > 0, place_, K)
+        g.K, g.ramp = K.ravel(), hide_of('ember')
 
 
 # -- what grows on a head. h: where, from the middle of the head; the ramp's places run from the root to the tip.
@@ -277,19 +321,23 @@ def piece():
     G = G - G.mean(axis=(0, 1))
     n, m = G.shape[:2]
     F = np.array([(i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j) for i in range(n - 1) for j in range(m - 1)])
-    V = np.concatenate([G.reshape(-1, 3), G.reshape(-1, 3) * 0.97 - [0.004, 0, 0.002]])
+    V = np.concatenate([G.reshape(-1, 3), G.reshape(-1, 3) * 0.93 - [0.009, 0, 0.004]])
     F = np.concatenate([F, F[:, ::-1] + n * m])
     turn = np.array([[0, 1.0, 0], [0, 0, 1.0], [1.0, 0, 0]])            # laid on its back
     return tkit.Geo(V @ turn.T, F.ravel(), np.full(len(F), 4))
 
 
-def shell_skin(G):
+def shell_skin(G, broken=-1):
+    """broken: which of its rows is the broken edge, -1 the last or 0 the first: there the shell shows how thick it is."""
     from polish.folk import together
     mid = G.mean(axis=(0, 1))
     K = 0.95 + 0.75 * np.sin(G[..., 0] * 31) * np.sin(G[..., 1] * 27 + 1) * np.sin(G[..., 2] * 29)
     outer = lay(G, K, SHELL, 'hide', wrap=True, away=mid)
-    inner = lay(mid + (G - mid) * 0.95, np.full(K.shape, 1.7), SHELL, 'hide', wrap=True, away=mid)
-    return together([outer, sculpt.Skin(inner.V, inner.L.reshape(-1, 3)[:, ::-1], -inner.N.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3), inner.K, SHELL, 'hide')])
+    I = mid + (G - mid) * [0.88, 0.94, 0.88]
+    inner = lay(I, np.full(K.shape, 2.0) - 0.5 * np.linspace(1, 0, len(G))[:, None] * (broken == -1), SHELL, 'hide', wrap=True, away=mid)
+    inside = sculpt.Skin(inner.V, inner.L.reshape(-1, 3)[:, ::-1], -inner.N.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3), inner.K, SHELL, 'hide')
+    edge = lay(np.array([G[broken], I[broken]]), np.full((2, G.shape[1]), 2.0), SHELL, 'hide', wrap=True, away=mid + [0, -9 if broken == -1 else 9, 0])
+    return together([outer, inside, edge])
 
 
 def flecks(G, n, seed):
@@ -313,11 +361,11 @@ def hatched(k):
     grow = np.diag([r.unit] * 3 + [1.0])
     G = shard(0.60, 1, 0.02) * [1.18, 1.0, 1.18] + [0, 0.24, 0.40]
     r.add('body', 'stone-marble', shell_skin(G).xf(grow))
-    r.add('body', 'stone-clay', flecks(G, 46, 4).xf(grow))
+    r.add('body', 'stone-clay', flecks(G, 34, 4).xf(grow))
     cap = shard(0.98, -1, 0.60, 14, 5, 0.175, 0.23)
     cap = cap - [0, cap[0, :, 1].mean(), 0] + [0.012, 0.078, -0.030]
-    k.put('head', 'stone-marble', shell_skin(cap))
-    k.put('head', 'stone-clay', flecks(cap, 22, 9))
+    k.put('head', 'stone-marble', shell_skin(cap, 0))
+    k.put('head', 'stone-clay', flecks(cap, 15, 9))
     for sg, side in ((1, 'L'), (-1, 'R')):
         k.fin('ear.' + side, [(sg * 0.095, 0.01 - 0.028 * i, -0.05) for i in range(3)], [(sg * 0.195, 0.03, -0.11), (sg * 0.200, -0.03, -0.11), (sg * 0.145, -0.08, -0.06)])
 
@@ -390,15 +438,16 @@ def brood(name):
     who = name[len('hatch-'):]
     size, pose, act, eyes, less, low, calm = WHO[who]
     if who == 'ember':
-        was, companions.HIDE, sculpt.LEVEL = (companions.HIDE, sculpt.LEVEL), HIDES[who], 0.182
+        was, companions.HIDE, sculpt.LEVEL = (companions.HIDE, sculpt.LEVEL), HIDES[who], 0.170
         r = companions.wyrmling(name, size, 1.0, 0.8, SAILS[who], True, 0.057, IRIS[eyes])
         companions.HIDE, sculpt.LEVEL = was
+        toned(r, HIDES[who])
         for side, sg in (('L', 1), ('R', -1)):
             r.bone('ear.' + side, 'head', Vector((C0 + [sg * 0.09, 0.03, -0.05]) * size))
         more = {}
     else:
         r = bones(name, size)
-        dye = [[HIDES['ember'][1][0], HIDES[who]], [SAILS['ember'][1][0], SAILS[who]], [SAILS['ember'][0][0], [SAILS[who][0], *SAILS[who]]], [IRIS['gold'][1][0], IRIS[eyes]]]
+        dye = [[HIDES['ember'][1][0], hide_of(who)], [SAILS['ember'][1][0], SAILS[who]], [SAILS['ember'][0][0], [SAILS[who][0], *SAILS[who]]], [IRIS['gold'][1][0], IRIS[eyes]]]
         more = {'like': {'whole': 'hatch-ember', 'dye': [[key, [list(c) for c in ramp]] for key, ramp in dye], 'less': ['ear', *less]}}
         if calm == 0:
             more['like']['shut'] = [list(c) for c in HIDES[who][:3]]

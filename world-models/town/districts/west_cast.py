@@ -148,10 +148,14 @@ def upright(p, side, goal, elbow, out=0.35):
 
 # -- the fold
 
-def keeper_pose(p):
+def keeper_pose(p, carries=False):
+    """carries: an egg in the crook of the left arm, the hand under it (polish/west/litter.py, hatched())"""
     p.pose.update({'spine': (3, 6, 0), 'chest': (2, 4, 0), 'head': (9, 6, 0), 'thigh.L': (-8, 0, 3), 'shin.L': (11, 0, 0), 'foot.L': (-3, 14, 0), 'foot.R': (0, -14, 0)})
     s = p.s
     upright(p, 'R', (-0.33 * s, 1.08 * s, 0.24 * s), (-0.36 * s, 1.10 * s, -0.06 * s))
+    if carries:
+        F.rests(p, 'L', (0.03, 1.055, 0.37), (0.0, -0.09, 0), [((0, -1, 0), (-0.80, 0.05, 0.60), 0.9), ((-1, 0, 0), (0.0, 1.0, 0.0), 0.8)], elbow=(0.36 * s, 1.02 * s, 0.10 * s))
+        return
     aim = [((0, -1, 0), (0.42, -0.10, 0.90), 0.9), ((-1, 0, 0), (0.1, -1, 0.1), 0.6)]
     F.both_ends(p, 'L', (((0.40 * s, 1.13 * s, 0.42 * s), (-0.01, -0.09, 0), aim), dict(elbow=(0.36 * s, 1.12 * s, 0.16 * s))), (((0.42 * s, 1.22 * s, 0.46 * s), (-0.01, -0.09, 0), aim), {}))
 
@@ -168,7 +172,7 @@ def shepherd():
 def goat():
     p = Person('goat-keeper', h=1.78)
     p.glows = 0.12                                                   # the glow of the crook's lamp (figures.js, shining()); its light on his face is west.py's
-    keeper_pose(p)
+    keeper_pose(p, True)
     P_.tail, brush = lambda *a: None, P_.tail                        # polish/folk.py's, put in place after the one above, hung a fox's brush on him
     P_.person(p, ('goat', dict(look=(4, -8))), {'L': 'flat', 'R': 'grip'}, 'long', 'green', girth=1.0, cape='brown', head_size=1.20, sleeves=1.6, hem=0.14, sash='ochre')
     P_.tail = brush
