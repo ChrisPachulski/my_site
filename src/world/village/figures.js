@@ -596,13 +596,18 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   await breathe();
   source.updateMatrixWorld(true);
   const ramps = [];                                                  // a primitive's colours, and each of its vertices' place on them
-  // like.whole: another of its file whose every part this one wears, in a pose and at a size of its own; dye: its colours, as lent() has them; shut: its eyes are.
+  // like.whole: another of its file whose every part this one wears, in a pose and at a size of its own; dye: its colours, as lent() has them; shut: its eyes are; less: the bones it goes without, by the first of their names.
   const { like } = source.userData;
   const twin = like?.whole && source.parent.getObjectByName('fig-' + like.whole);
   if (like?.whole && !twin) throw new Error('village: ' + source.name + ' is made as ' + like.whole + ', who is not in its file');
   if (twin) { unpack(twin); twin.updateMatrixWorld(true); }
   const grown = new THREE.Matrix4().makeScale(...Array(3).fill(twin ? bones[0][2][1] / twin.userData.bones[0][2][1] : 1));
   const dyes = new Map(twin ? like.dye : []);
+  const bare = twin && like.less ? bones.map(([name]) => like.less.includes(name.split('.')[0])) : null;
+  const kept = ({ index, attributes: { color } }) => {                 // the faces of the bones that are left
+    const all = Array.from({ length: index.count }, (_, i) => index.getX(i));
+    return new THREE.BufferAttribute(new Uint32Array(all.filter((_, i) => !bare[Math.round(color.getW(all[i - (i % 3)]) * 255)])), 1);
+  };
   for (const from of twin ? [source, twin] : [source]) from.traverse((o) => {
     if (!o.isMesh) return;
     let { ramp, finish } = o.geometry.userData;
@@ -614,7 +619,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const [kind, rough, light = 0] = WEAR[finish];
     const { color, position, normal } = o.geometry.attributes;
     const plain = { itemSize: 4, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: () => 128 / 255, getW: (i) => color.getW(i) };
-    mass.add({ geometry: { attributes: { position, normal, color: plain }, index: o.geometry.index } }, from === twin ? new THREE.Matrix4().multiplyMatrices(grown, o.matrixWorld) : o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
+    mass.add({ geometry: { attributes: { position, normal, color: plain }, index: from === twin && bare ? kept(o.geometry) : o.geometry.index } }, from === twin ? new THREE.Matrix4().multiplyMatrices(grown, o.matrixWorld) : o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
     ramps.push({ at: color, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
   });
   const loan = like && !twin ? lent(ctx, source, bones) : null;

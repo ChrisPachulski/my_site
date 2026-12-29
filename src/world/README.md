@@ -1038,7 +1038,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   madder, dull blue, with a strong colour (`people.CLOTH`) on one in ten. The same place goes in the plan; the unit tests hold the two together. No two within sight of each other have
   body, head and colours the same. A toga or a cloak hangs right on the arm it was made for and no other: `draped()` holds it so. The library's owl and frog have heads of their own on lent bodies (`head_of()`).
 - **One more of a kind.** `like: { whole }` takes every part of another figure of the file, in a pose and at a size of its own, with `dye` for its hide and `shut` for closed eyes: the fold's
-  two sleepers, its gold hatchling and the one at the bowl are the two that are modelled there (`LITTER` in `west_cast.py`). `shut` closes a lent head's eyes too.
+  sleeper, its gold hatchling and the one at the bowl are the two that are modelled there (`LITTER` in `west_cast.py`). `shut` closes a lent head's eyes too.
 - **The odeon's audience** is `LISTENERS` in `districts/east.js` and `COMPANY` in `east_cast.py`: eight on the seats, their legs as the lender's, because a lap's cloth was laid over those. `claps` gives
   one a burst of clapping.
 - **Lights that float over a hand** are bones named `orb0` to `orb2` with a lit ball each. A figure that can be asked shows a glow round what it carries only if its model says `glows`.

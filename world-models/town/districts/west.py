@@ -45,7 +45,7 @@ PEOPLE = {
     'treader': (-10.083, -23.309, 100, 0.555), 'laundress': (-45.68, 59.05, 90),
     'ewe-graze': (-49.7, 17.7, 250), 'ewe-stand': (-53.3, 15.4, 75), 'pup-red': (-42.95, 18.75, 120), 'pup-black': (-42.30, 18.20, 215),
     'hatch-stretch': (-49.7, 17.7, 100), 'hatch-pounce': (-53.3, 15.4, 75), 'hatch-gold': (-45.0, 10.2, 330), 'hatch-drink': (-43.15, 16.60, 48),
-    'hatch-heap-a': (-44.38, 12.38, 118), 'hatch-heap-b': (-44.20, 12.70, 118),      # two asleep side by side in the nest by the way in, a neck and a tail round each way
+    'hatch-asleep': (-44.44, 12.48, 288),                             # alone in the nest by the way in, curled up
 }
 FLOCK = [(-49.7, 17.7, 250), (-53.3, 15.4, 75), (-51.7, 12.9, 200), (-45.0, 10.2, 330), (-47.4, 20.0, 20), (-48.0, 12.2, 205), (-44.4, 12.6, 150)]
 
@@ -76,7 +76,7 @@ def flock_shade():
     m = tkit.Model('flock-shade')
     inside = geo(ball(0.11, (0, 0.58, -0.04), 2, (1.0, 1.0, 2.4)))
     m.add('stone-cloth-cream', scatter(inside, [place(x, 0, z, yaw) for x, z, yaw in FLOCK]), 'day')
-    m.light((-42.07, 1.62, 17.20), 'lit-window', 7.0, 0.05, 'night')      # of what hangs in the goat's crook, by his cheek; no halo of its own ('lit-lamp' has a wide one)
+    m.light((-42.07, 1.62, 17.20), 'lit-window', 0.7, 0.05, 'night')      # of what hangs in the goat's crook, by his cheek, without a halo; how strong it is is west.js's (lamps)
     return m
 
 

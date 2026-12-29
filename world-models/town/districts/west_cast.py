@@ -166,7 +166,7 @@ def shepherd():
 
 def goat():
     p = Person('goat-keeper', h=1.78)
-    p.glows = 0.3                                                    # the glow of the crook's lamp (figures.js, shining()); its light on his face is west.py's
+    p.glows = 0.12                                                   # the glow of the crook's lamp (figures.js, shining()); its light on his face is west.py's
     keeper_pose(p)
     P_.tail, brush = lambda *a: None, P_.tail                        # polish/folk.py's, put in place after the one above, hung a fox's brush on him
     P_.person(p, ('goat', dict(look=(4, -8))), {'L': 'flat', 'R': 'grip'}, 'long', 'green', girth=1.0, cape='brown', head_size=1.20, sleeves=1.6, hem=0.14, sash='ochre')
@@ -297,7 +297,7 @@ def another(name, of, size, pose, act, hide=None, shut=False, own=None):
     r.parts = [(name_(b), m, g) for b, m, g in r.parts]
     theirs = (HIDES['red'] if of == 'hatch-pounce' else companions.HIDE)[1][0]
     ramp = HIDES[hide] if hide else HIDES['red'] if of == 'hatch-pounce' else companions.HIDE
-    like = {'whole': of, 'dye': [[theirs, [list(c) for c in ramp]]] if hide else [], **({'shut': [list(c) for c in ramp[:3]]} if shut else {})}
+    like = {'whole': of, 'dye': [[theirs, [list(c) for c in ramp]]] if hide else [], **({'shut': [list(c) for c in ramp[:3]], 'less': ['upperarm', 'forearm', 'hand']} if shut else {})}      # asleep, and without of's wings
     return r, {name_(b): v for b, v in pose.items()}, {name_(b): v for b, v in act.items()}, like
 
 
@@ -324,29 +324,27 @@ def bowl(r, s):
     r.add('body', 'stone-fur-white', P_.shell(cylinder(0.104, 0.004, (0, 0.072, 0), 13, 0), [('#d8d0c0', '#b8b4c8'), ('#f4eee0', '#e4e0f0')], 'wet', 0.9).xf(M @ size))
 
 
-def chaff(r, s):
-    """What of the nest sticks to a sleeper."""
-    rr = np.random.default_rng(int(s * 1000))
-    stalks = [tube([tuple(q), tuple(q + d * 0.5 + [0, 0.012, 0]), tuple(q + d)], 0.0062 * s / 0.33, 3) for q, d in ((np.array([rr.uniform(-0.12, 0.12), 0.90 + 0.01 * k, rr.uniform(-0.4, 0.2)]) * s, np.array([rr.uniform(-0.2, 0.2), 0.02, rr.uniform(-0.2, 0.2)]) * s) for k in range(4))]
-    r.add('body', 'stone-straw', P_.shell(join(*stalks), [('#7a5c2c', '#6a5440'), ('#d2ae66', '#b09468')], 'plain', 0.9))
+def flat_wings(r, s):
+    companions.wings_on_back(r, HIDES['red'])
 
 
-def curled(way):
-    """Asleep in a ring: the legs under it, neck and tail laid round to one side along the ground till the nose is on the tail. way: 1 to its left, -1 to its right."""
+def curled():
+    """Asleep like a cat: the legs under it, neck and tail brought round on its left till the nose is on the tail."""
     r = C.dragon('curled', 1.0)
-    pose = {'body': (0, 0, 6 * way), **companions.shut_wings()}
+    pose = {}
     for side in 'LR':
         pose.update({'fore.' + side: (42, 0, 0), 'fore-low.' + side: (-128, 0, 0), 'fore-paw.' + side: (86, 0, 0), 'hind.' + side: (-58, 0, 0), 'hind-low.' + side: (136, 0, 0), 'hind-paw.' + side: (-78, 0, 0)})
-    pose = companions.laid(r, pose, ['neck0', 'neck1', 'neck2', 'neck3', 'head'], [30 * way, 52 * way, 56 * way, 40 * way, 22 * way], [0.68, 0.56, 0.51, 0.50, 0.44], (0, 1.40, 1.26))
-    pose = companions.laid(r, pose, ['tail0', 'tail1', 'tail2', 'tail3'], [-40 * way, -52 * way, -54 * way, -44 * way], [0.47, 0.41, 0.40, 0.39], (0, 0.24, -2.1))
-    return pose, {'neck0': (pose['neck0'][0] - 2, 30 * way, 0)}      # a breath
+    pose.update(companions.laid(r, ['neck0', 'neck1', 'neck2', 'neck3', 'head'], [40, 92, 138, 168, 186], [0.60, 0.52, 0.49, 0.50, 0.44], (0, 1.40, 1.26)))
+    pose.update(companions.laid(r, ['tail0', 'tail1', 'tail2', 'tail3'], [126, 72, 18, -16], [0.48, 0.44, 0.43, 0.43], (0, 0.24, -2.1)))
+    x, y, z = pose['neck0']
+    return pose, {'neck0': (x - 2, y, z)}                              # a breath
 
 
 # At a bowl put down for it, one forefoot before the other.
 DRINKS = {**companions.shut_wings(), 'body': (4, 0, 0), 'neck0': (78, 0, 0), 'neck1': (6, 0, 0), 'neck2': (0, 0, 0), 'head': (-52, 0, 0), 'fore.L': (-16, 0, 0), 'fore-low.L': (8, 0, 0), 'fore.R': (14, 0, 0), 'hind.L': (12, 0, 0), 'hind.R': (-10, 0, 0), 'tail0': (6, 14, 0), 'tail1': (8, 20, 0), 'tail2': (0, 24, 0), 'tail3': (0, 24, 0)}
 SITS = {**companions.shut_wings(), 'body': (-34, 0, 0), 'neck0': (10, 0, 0), 'neck1': (4, 0, 0), 'neck2': (10, 0, 0), 'head': (22, 24, 10), 'fore.L': (34, 0, 0), 'fore.R': (34, 0, 0), 'hind.L': (-28, 0, 0), 'hind-low.L': (74, 0, 0), 'hind-paw.L': (-12, 0, 0), 'hind.R': (-28, 0, 0), 'hind-low.R': (74, 0, 0), 'hind-paw.R': (-12, 0, 0), 'tail0': (30, 0, 0), 'tail1': (8, 30, 0), 'tail2': (0, 36, 0), 'tail3': (0, 36, 0)}
 LITTER = {                                                            # {figure: (whose body, size, pose, act, hide, eyes shut, what it has, how low)}
-    'hatch-heap-a': ('hatch-stretch', 0.36, *curled(1), None, True, chaff, 0.350), 'hatch-heap-b': ('hatch-pounce', 0.34, *curled(-1), None, True, chaff, 0.350),
+    'hatch-asleep': ('hatch-pounce', 0.38, *curled(), None, True, flat_wings, 0.350),
     'hatch-gold': ('hatch-stretch', 0.35, SITS, {'head': (26, -30, -8), 'neck0': (6, -12, 0)}, 'gold', False, collar, 0.085),
     'hatch-drink': ('hatch-pounce', 0.36, DRINKS, {'neck0': (72, 0, 0), 'head': (-44, 0, 0)}, None, False, bowl, 0.0),
 }

@@ -30,8 +30,8 @@ const FLOCK = [
   [-49.7, 17.7, 250, 'ewe-graze', 'hatch-stretch'], [-53.3, 15.4, 75, 'ewe-stand', 'hatch-pounce'], [-51.7, 12.9, 200, 'ewe-graze', 'hatch-pounce'], [-45, 10.2, 330, 'ewe-graze', 'hatch-gold'],
   [-47.4, 20, 20, 'ewe-stand', 'hatch-pounce'], [-48, 12.2, 205, 'ewe-stand', 'hatch-stretch'], [-44.4, 12.6, 150, 'ewe-graze', null],
 ];
-// Where the seventh stood two lie asleep side by side in one nest, and one drinks from a bowl the keeper has put down.
-const HEAP = [[-44.38, 12.38, 118, 'hatch-heap-a'], [-44.2, 12.7, 118, 'hatch-heap-b'], [-43.15, 16.6, 48, 'hatch-drink']];
+// Where the seventh stood one lies asleep, curled up, and one drinks from a bowl the keeper has put down.
+const MORE = [[-44.44, 12.48, 288, 'hatch-asleep'], [-43.15, 16.6, 48, 'hatch-drink']];
 const PERCH = [-40.1, 10.7];                                          // two bales, one on the other
 const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
 const nobody = (figure) => ({ kind: 'nobody', figure });
@@ -153,7 +153,7 @@ export const west = {
     kept('pup-black', -42.3, 18.2, 215, { kind: 'roman', figure: 'pup-black' }, nobody('hatch-stretch')),
     person('treader', -10.083, -23.309, 100, 'hold', 'treader', 'badger-treader'),
     ...FLOCK.map(([x, z, yaw, day, night], k) => kept('flock-' + (k + 1), x, z, yaw, { kind: 'roman', figure: day }, night ? { kind: 'folk', figure: night } : nobody('hatch-stretch'))),
-    ...HEAP.map(([x, z, yaw, night]) => kept(night, x, z, yaw, nobody('ewe-stand'), { kind: 'folk', figure: night })),
+    ...MORE.map(([x, z, yaw, night]) => kept(night, x, z, yaw, nobody('ewe-stand'), { kind: 'folk', figure: night })),
     kept('hatch-gate', ...PERCH, 80, nobody('ewe-stand'), { kind: 'folk', figure: 'hatch-stretch' }),
   ],
   things: [
@@ -182,5 +182,5 @@ export const west = {
     packing: 'r-vs-python-package-management',                       // crates in squares beside a bundle: two ways to pack
     lookout: 'traffic-flow-python-sql',                              // counts who comes along the road
   },
-  lamps: { cresset: 1.4, 'wall-lamp': 2.6, 'tower-own': 2.2, 'post-day': 4, 'wall-stair': 2, 'wall-dress': 1.0, 'drum-dress': 1.25, crane: 3.2, scaffold: 3.6, lodge: 2.2, 'lodge-day': 6.5, brazier: 0.9, 'works-board': 1.3, 'kit-cart': 0.6, drying: 1.1, well: 1.6, 'hay-barn': 2.4, fold: 4.0, 'kitchen-bed': 1.8, 'kitchen-bed-0': 1.8, 'back-wall': 2, vineyard: 3.0, harvest: 2.4, 'west-small': 2.4, 'crook-light': 1.1 },
+  lamps: { 'flock-shade': 0.12, cresset: 1.4, 'wall-lamp': 2.6, 'tower-own': 2.2, 'post-day': 4, 'wall-stair': 2, 'wall-dress': 1.0, 'drum-dress': 1.25, crane: 3.2, scaffold: 3.6, lodge: 2.2, 'lodge-day': 6.5, brazier: 0.9, 'works-board': 1.3, 'kit-cart': 0.6, drying: 1.1, well: 1.6, 'hay-barn': 2.4, fold: 4.0, 'kitchen-bed': 1.8, 'kitchen-bed-0': 1.8, 'back-wall': 2, vineyard: 3.0, harvest: 2.4, 'west-small': 2.4, 'crook-light': 1.1 },
 };
