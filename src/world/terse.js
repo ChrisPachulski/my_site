@@ -153,20 +153,25 @@ function cut(view, bytes, at) {
   return { cols, at };
 }
 
-export function full(buffer) {
+// Yields wherever it may be left for a while: gently() does, full() goes straight through.
+function* filling(buffer) {
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
   if (view.getUint32(0, true) !== MAGIC) throw new Error('not a model as terse() writes it');
   const n = view.getUint32(4, true);
   const head = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + n)));
   const { cols, at } = cut(view, bytes, 8 + n);
+  yield;
   const { g, spots, size } = layOut({ head, cols });
+  yield;
   const bin = new Uint8Array(size);
   const floats = new Float32Array(1);
   const raw = new Uint8Array(floats.buffer);
-  const { by } = streams(spots);
+  const { by, size: held } = streams(spots);
+  if (at + held !== bytes.length) throw new Error('a model cut short');
   let told = 0;
   for (const { a, what, kind, grain, from } of spots) {
+    yield;
     const cursor = by.get(kind + what);
     const count = a.count;
     const fine = FINE[what];
@@ -196,7 +201,9 @@ export function full(buffer) {
       else { a.min = cols.low.slice(told, told + 3); a.max = cols.high.slice(told, told + 3); told += 3; }
     }
   }
+  yield;
   const text = new TextEncoder().encode(JSON.stringify(g));
+  yield;
   const json = PAD(text.length);
   const out = new Uint8Array(28 + json + size);
   new Uint32Array(out.buffer, 0, 5).set([0x46546c67, 2, out.length, json, 0x4e4f534a]);
@@ -205,6 +212,27 @@ export function full(buffer) {
   new Uint32Array(out.buffer, 20 + json, 2).set([size, 0x004e4942]);
   out.set(bin, 28 + json);
   return out.buffer;
+}
+
+export function full(buffer) {
+  const work = filling(buffer);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+
+// The same in slices with the page's turn between them: at one go the forecourt's shell held a slow phone for a tenth of a second.
+const SLICE_MS = 8;
+export async function gently(buffer) {
+  const work = filling(buffer);
+  let since = performance.now();
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+    if (performance.now() - since < SLICE_MS) continue;
+    await new Promise((go) => setTimeout(go, 0));
+    since = performance.now();
+  }
 }
 
 const same = (a, b) => {

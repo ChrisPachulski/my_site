@@ -889,7 +889,7 @@ const rawModel = (name) => 'world/models/' + name + '.glb';
 async function modelBytes(path) {
   const bytes = await gunzipped(path);
   const glb = bytes.byteLength > 4 && new DataView(bytes).getUint32(0, true) === 0x46546c67;
-  return glb ? bytes : (await import('./terse.js')).full(bytes);
+  return glb ? bytes : (await import('./terse.js')).gently(bytes);
 }
 async function gunzipped(path) {
   const res = await fetch(import.meta.env.BASE_URL + path);
