@@ -526,21 +526,29 @@ async function primed(renderer, root, scene, yieldEach, at = (work) => work(), h
       continue;
     }
     const most = beside ? 1 : round;
+    if (!beside) left.sort((a, b) => !!a.o.material.userData.long - !!b.o.material.userData.long);      // the short first
     const some = [];
     for (let i = 0; i < left.length && some.length < most;) {
-      if (!(beside && left[i].o.material.userData.long) && left[i].programs.every((p) => p.isReady())) some.push(...left.splice(i, 1));
+      const { long } = left[i].o.material.userData;
+      if (!(long && (beside || some.length)) && left[i].programs.every((p) => p.isReady())) some.push(...left.splice(i, 1));
       else i += 1;
+      if (some.at(-1)?.o.material.userData.long) break;               // one that holds the card long goes alone: two at once are one stop of the page, twice as long
     }
     if (!some.length) {
       await new Promise((go) => setTimeout(go, 8));
       continue;
     }
-    for (const { programs } of some) for (const p of programs) p.getUniforms();      // asked while the card is free: after a dot the question waits for it
+    const swift = !beside && !!some[0].o.material.userData.long;          // somebody waits: the long ones one after another, a frame of the page's between, and the card waited for once, at the end
+    for (const { programs } of swift ? [...some, ...left.filter(({ programs }) => programs.every((p) => p.isReady()))] : some) for (const p of programs) p.getUniforms();      // asked while the card is free: after a dot the question waits for it
     let from = 0;
     await at(() => {
       from = performance.now();
       for (const { o } of some) dot(o);
     });
+    if (swift && left.some(({ o, programs }) => o.material.userData.long && programs.every((p) => p.isReady()))) {
+      gl.flush();
+      continue;
+    }
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     for (let t = 0; fence && t < 2500 && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED; t += 1) await new Promise((go) => setTimeout(go, 4));
