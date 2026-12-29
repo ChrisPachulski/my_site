@@ -55,7 +55,7 @@ export const south = {
     { id: 'fire-basket', at: [-7.05, 147.42], r: 0.28 }, { id: 'watch-bench', at: [-8.45, 147.5], half: [0.76, 0.2] }, { id: 'split-wood', at: [-9.95, 147.62], half: [0.52, 0.25] }, { id: 'bucket', at: [-7.62, 147.02], r: 0.17 },
     { id: 'potting-bench', at: inGarden(0, -8.62), half: [0.82, 0.34] }, { id: 'can', at: inGarden(0.62, -8.0), r: 0.16 }, { id: 'barrow', at: inGarden(-0.15, 8.42), half: [0.95, 0.34] },
     { id: 'toll-table', at: [3.36, 144.75], half: [0.35, 0.73] }, { id: 'toll-chest', at: [3.62, 143.35], half: [0.27, 0.41] }, { id: 'toll-bar', at: [2.42, 146.27], half: [0.29, 0.24] },
-    { id: 'spear-rack', at: [-4.95, 147.55], half: [1.25, 0.35] }, { id: 'news-bench', at: [5.33, 122.4], half: [0.26, 1.7] }, { id: 'paint-bench', at: [5.39, 136], half: [0.2, 0.65] }, { id: 'ivy', at: [4.2, 101.4], r: 0.3 }, { id: 'cages', at: [-6.16, 145.0], half: [0.32, 0.72] }, { id: 'ladder', at: [-5.85, 144.9], half: [0.14, 0.26] },
+    { id: 'spear-rack', at: [-4.95, 147.55], half: [1.25, 0.35] }, { id: 'spear-rack', from: [-3.55, 146.85], to: [-4.6, 147.3], r: 0.4 }, { id: 'news-bench', at: [5.33, 122.4], half: [0.26, 1.7] }, { id: 'paint-bench', at: [5.39, 136], half: [0.2, 0.65] }, { id: 'ivy', at: [4.2, 101.4], r: 0.3 }, { id: 'cages', at: [-6.16, 145.0], half: [0.32, 0.72] }, { id: 'ladder', at: [-5.85, 144.9], half: [0.14, 0.26] },
   ],
   surfaces: [
     { at: [0, 115.55], half: [2.2, 35.95], y: 0.03 },
