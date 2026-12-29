@@ -51,7 +51,7 @@ const BEAST = {
 // What a figure's skin is: a number for the shader, how rough, how much it gives light of itself (60 is its own colour).
 const WEAR = {
   plain: [50, 0.72], skin: [51, 0.52], nail: [50, 0.30], fur: [52, 0.86], coat: [53, 0.50], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], hide: [57, 0.62],
-  scale: [58, 0.42], sail: [59, 0.7], eye: [60, 0.10], glow: [60, 0.10, 34], wet: [61, 0.24], metal: [62, 0.34], short: [68, 0.80], shell: [69, 0.26], wood: [50, 0.8], lit: [50, 0.9, 72],
+  scale: [58, 0.42], sail: [59, 0.7], eye: [60, 0.10], glow: [60, 0.10, 34], wet: [61, 0.24], metal: [62, 0.34], short: [68, 0.80], shell: [69, 0.26], wool: [70, 0.95], wood: [50, 0.8], lit: [50, 0.9, 72],
 };
 const FACE = `
 // A person's face, drawn on the skin a pixel at a time by the curves it was sculpted to (world-models/town/polish/faces.py: brow_y(), LID, lips()): the brows
@@ -201,6 +201,21 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
     float worn = vlNoise(p * vec3(15.0, 13.0, 9.0) + 2.0) - 0.5;
     return vec2(0.40 * h + 0.70 * c, 0.95 * h + 0.50 * c + 0.30 * tip + 0.26 * worn + 0.07);
   }
+  if (kind == 70.0) {                                                 // a fleece: small locks, each wound round on itself, dark where they part
+    vec3 q = p / vec3(0.022, 0.026, 0.022); vec3 i = floor(q); float a = 9.0; float b = 9.0; vec3 to = vec3(0.0); float turn = 0.0;
+    if (px < 0.014) {
+      for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) for (int z = -1; z < 2; z++) {
+        vec3 c = i + vec3(x, y, z); vec3 d = c + 0.5 + 0.80 * (vec3(vlHash(c), vlHash(c + 31.0), vlHash(c + 57.0)) - 0.5) - q; float l = dot(d, d);
+        if (l < a) { b = a; a = l; to = d; turn = vlHash(c + 11.0) * 6.283; } else if (l < b) b = l;
+      }
+      vec3 u = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))); vec3 v = cross(n, u);
+      float wound = sin(sqrt(a) * 17.0 + atan(dot(to, u), dot(to, v)) + turn) * fgFade(0.0058, px);
+      float part = smoothstep(0.0, 0.30, sqrt(b) - sqrt(a)) * fgFade(0.022, px) + 0.62 * (1.0 - fgFade(0.022, px));
+      float yarn = (vlNoise(p * 620.0) - 0.5) * fgFade(0.0016, px);
+      return vec2(2.4 * part + 0.85 * wound + 0.3 * yarn, 0.52 * (part - 0.72) + 0.15 * wound + 0.20 * yarn + 0.14 * (vlNoise(p * 9.0) - 0.5));
+    }
+    return vec2(0.0, 0.14 * (vlNoise(p * 9.0) - 0.5));
+  }
   if (kind == 69.0) {                                                 // a beetle's back: rows of pits between fine lines along the wing cases (south_beasts.py: they part at z 0.15), pricks all over the shield
     if (p.z > 0.158) { float v = smoothstep(0.66, 0.80, vlNoise(p * 165.0)) * fgFade(0.0075, px); return vec2(-0.9 * v, -0.34 * v); }
     float row = atan(p.x, max(p.y - 0.42, 0.01)) * 13.0 / 3.14159 * 2.0; float n_ = floor(row); vec2 q = vec2(row - n_ - 0.5, fract(p.z / 0.017 + 0.37 * n_) - 0.5);
@@ -333,10 +348,10 @@ vec3 vlPaint = diffuseColor.rgb;`);
 {
   float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));       // a normal that leans past the edge is as near it as one that does not: taken as none, it had the whole of the light in teeth
   if (fgKind == 55.0 && fgSheen > 0.0) reflectedLight.directSpecular *= 0.8 * fgSheen;                 // the ring of light on combed hair, broken by its strands
-  if (fgKind == 52.0 || fgKind == 54.0 || fgKind == 56.0 || fgKind == 68.0) reflectedLight.directSpecular *= 0.2;        // by the forge black fur shone white
+  if (fgKind == 52.0 || fgKind == 54.0 || fgKind == 56.0 || fgKind == 68.0 || fgKind == 70.0) reflectedLight.directSpecular *= 0.2;        // by the forge black fur shone white
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   // Fur and wool catch the light along their edge; blood shows through skin where it turns away.
-  if ((fgKind >= 52.0 && fgKind <= 56.0) || fgKind == 68.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
+  if ((fgKind >= 52.0 && fgKind <= 56.0) || fgKind == 68.0 || fgKind == 70.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
   else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.17, 0.055, 0.035) * edge * edge + diffuseColor.rgb * (vec3(0.030, 0.012, 0.008) + FG_WASH * 0.9 * vec3(0.105, 0.072, 0.052));      // and by day what the paving throws back
   else if (fgKind == 60.0 || fgKind == 61.0 || fgKind == 69.0) {                       // a window's worth of sky in a wet eye, wherever the sun is
     vec3 r = reflect(-normalize(vViewPosition), normal);
@@ -835,7 +850,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     }
     if (given.asked) Object.assign(given, { asked: false, at: given.k > 0.5 ? t - 0.5 : t, times: given.times + 1 });
     given.s = t - given.at;
-    given.k += ((given.s < 2.9 ? 1 : 0) - given.k) * (1 - Math.exp(-dt / 0.24));
+    given.k += ((given.s < 3.6 ? 1 : 0) - given.k) * (1 - Math.exp(-dt / 0.24));
     return given.k;
   }
 
@@ -897,17 +912,18 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     } else if (actor.pose === 'hold') k = 0.5 - 0.5 * Math.cos(s * 2.1);                    // the bellows
     else if (actor.claps) k = smooth(clamp(Math.sin(s * 0.5) * 3 - 0.6, 0, 1)) * (0.5 - 0.5 * Math.cos(s * 15));      // a burst of it, and hands together between
     else k = smooth(clamp(Math.sin(s * (actor.pose === 'point' ? 0.9 : 0.6)) * 3 - 1.6, 0, 1));   // a counter put down, a finger on the sum, a hand opened
+    if (give) k *= 1 - give;                                            // no beast goes on grazing under a hand
     const now = (name) => (act[name] ? between(p(name), act[name], k) : p(name));
     const spine = now('spine');
     const chest = now('chest');
     raise(lift);
-    turn('spine', spine, 0, 0.02 * sway, 0.008 * sway);
+    turn('spine', spine, give && (calm ? -0.10 * give - Math.max(0, spine[0] - 20) * 0.6 * RAD * give : -0.16 * give), 0.02 * sway + 0.16 * side, 0.008 * sway);      // up from what it was at
     turn('chest', chest, 0.010 * breath + 0.05 * swell, 0, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
-    turn('neck', null, -0.10 * swell + 0.05 * give, 0.32 * heed * look.yaw, -0.10 * side);      // it leans into the hand
+    turn('neck', null, -0.10 * swell - 0.06 * give, 0.32 * heed * look.yaw, -0.10 * side);      // it leans into the hand
     // Looking up from the work: the pose's own tilt of the head and the back is given back.
     const h = now('head');
     if (nods) nods.o.position.y = nods.y + 0.018 * give;               // a sleeper's comes off its paws
-    turn('head', [h[0] * (1 - on), h[1] * (1 - on), h[2]], (look.pitch - (spine[0] + chest[0]) * RAD) * on + 0.015 * breath + 0.17 * snort - (calm ? 0 : 0.30 * give + 0.05 * swell), heed * look.yaw * 0.62 - (spine[1] + chest[1]) * RAD * on + 0.05 * calm * sway, 0.03 * Math.sin(s * 0.31) - 0.06 * side);
+    turn('head', [h[0] * (1 - on), h[1] * (1 - on), h[2]], (look.pitch - (spine[0] + chest[0]) * RAD) * on + 0.015 * breath + 0.26 * snort - (calm ? 0 : 0.30 * give + 0.05 * swell), heed * look.yaw * 0.62 - (spine[1] + chest[1]) * RAD * on + 0.05 * calm * sway, 0.03 * Math.sin(s * 0.31) - 0.06 * side);
     for (const side of ['L', 'R']) {
       turn('upperarm.' + side, now('upperarm.' + side), (side === 'L' ? 0.008 : -0.008) * breath, 0, (side === 'L' ? 1 : -1) * give * (0.16 + 0.05 * Math.sin(given.s * 9)));      // a hatchling's are its wings
       turn('forearm.' + side, now('forearm.' + side));
@@ -917,7 +933,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const wag = give * (calm ? 0.34 : 0.12) * Math.sin(given.s * (top < 0.6 && calm ? 13 : 5));
     turn('tail', null, 0, 0.2 * Math.sin(s * 1.1) + wag, 0);
     turn('tail2', null, 0, 0.28 * Math.sin(s * 1.1 - 0.7) + 1.3 * wag, 0);
-    for (const [name, way, late] of [['ear.L', 1, 0], ['ear.R', -1, 1.3]]) turn(name, p(name), 0.12 * snort, way * 0.10 * Math.sin(s * 1.9 + late) + 0.75 * side + 0.16 * give * Math.sin(given.s * 4.2 + late), way * 0.38 * smooth(clamp(Math.sin(s * 1.3 + late) * Math.sin(s * 0.37) * 4 - 2.6, 0, 1)));      // a fly on one of them; a feeler
+    for (const [name, way, late] of [['ear.L', 1, 0], ['ear.R', -1, 1.3]]) turn(name, p(name), 0.12 * snort, way * 0.10 * Math.sin(s * 1.9 + late) + 0.90 * side + 0.30 * give * Math.sin(given.s * 5.2 + late * 1.6), way * 0.38 * smooth(clamp(Math.sin(s * 1.3 + late) * Math.sin(s * 0.37) * 4 - 2.6, 0, 1)));      // a fly on one of them; a feeler
   }
 
   // The companion, as companion.js has it: { x, z, yaw, speed, gait, mode, look }, its friends each with a rest of their own.
@@ -1057,13 +1073,13 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const tall = headY / 1.55;
     stride += (pace * dt * 3.1) / (tall * (ran && !robed ? 1.45 : 1));           // radians: two steps, 1.4 m and 2 m at a run, to a round
     const much = Math.min(1, pace / actor.pace);
-    const swing = (ran ? (robed ? 0.34 : 0.72) : robed ? 0.17 : 0.42) * much;
+    const swing = (ran ? (robed ? 0.23 : 0.72) : robed ? 0.17 : 0.42) * much;
     raise(lift + (Math.abs(Math.cos(stride)) - 0.8) * (ran ? 0.055 : 0.022) * much * tall);
     turn('pelvis', null, 0, 0.09 * much * Math.sin(stride), 0.02 * much * Math.cos(stride));
     for (const [side, s] of [['L', 0], ['R', Math.PI]]) {
       const a = Math.sin(stride + s);
       const lifted = Math.max(0, Math.cos(stride + s));                // this leg is coming forward
-      const knee = (ran ? (robed ? 0.75 : 1.25) : robed ? 0.18 : 0.72) * lifted * much + (ran ? 0.25 : 0.06) * much;
+      const knee = (ran ? (robed ? 0.42 : 1.25) : robed ? 0.18 : 0.72) * lifted * much + (ran && !robed ? 0.25 : 0.06) * much;
       turn('thigh.' + side, null, -swing * a - 0.35 * knee * lifted);
       turn('shin.' + side, null, knee);
       turn('foot.' + side, null, 0.45 * swing * a - 0.25 * knee);

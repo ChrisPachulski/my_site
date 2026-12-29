@@ -124,7 +124,7 @@ def donkey():
 
     def coat(P):
         x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
-        k = 1.35 + 0.30 * noise(P, 0.05, 2) + 1.55 * ease(0.640, 0.560, y) * ease(0.52, 0.40, np.abs(z + 0.02))
+        k = 1.35 + 0.30 * noise(P, 0.05, 2) + 1.55 * ease(0.685, 0.545, y) * ease(0.54, 0.36, np.abs(z + 0.02))
         return np.clip(k - 0.95 * ease(0.90, 0.99, y) * ease(0.10, 0.02, x) - 1.05 * ease(0.060, 0.018, np.abs(z - 0.255)) * ease(0.74, 0.84, y), 0, 3)      # darker along the back and across the shoulders, the donkey's cross
 
     def add(bone, f, step, tris, ramp, finish, tint, mat='stone-fur-grey', **k):
@@ -169,9 +169,9 @@ def donkey():
     line = curve([(0, 1.262, 0.722), (0, 1.190, 0.575), (0, 1.105, 0.420), (0, 1.010, 0.285)], 4)
     brush = path(line, np.interp(np.linspace(0, 1, len(line)), [0, 0.15, 0.7, 1], [0.044, 0.062, 0.056, 0.026]), ((1, 0, 0), 0.30)).shifted(lambda P: heads.tufts(P, 0.011, 0.016, 3, (0, 1.0, -0.35)))
     r.add('spine', 'stone-fur-black', mould(brush, 0.0080, 190, DARK, 'fur', lambda P: np.clip(0.35 + 0.35 * noise(P, 0.012, 3) + 0.5 * ease(0.04, 0.0, np.abs(P[:, 0])), 0, 1), hold=0.0))
-    top = np.array(curve([(0, 1.292, 0.700), (0, 1.232, 0.558), (0, 1.148, 0.400), (0, 1.040, 0.275)], 9))[1:-1]
+    top = np.array(curve([(0, 1.292, 0.700), (0, 1.232, 0.558), (0, 1.148, 0.400), (0, 1.040, 0.275)], 12))[1:-1]
     n = np.arange(len(top))
-    r.add('spine', 'stone-fur-black', heads.blades(top - [0, 0.016, 0], np.stack([0.16 * np.sin(n * 2.4), np.ones(len(n)), -0.45 - 0.25 * np.sin(n * 1.7)], 1), np.tile([1.0, 0, 0], (len(n), 1)), 0.046 + 0.010 * np.sin(n * 1.9), 0.040, 0.012, 0.55 + 0.35 * np.sin(n * 2.7), DARK, 'fur'))
+    r.add('spine', 'stone-fur-black', heads.blades(top - [0, 0.016, 0], np.stack([0.16 * np.sin(n * 2.4), np.ones(len(n)), -0.45 - 0.25 * np.sin(n * 1.7)], 1), np.tile([1.0, 0, 0], (len(n), 1)), 0.048 + 0.008 * np.sin(n * 1.9) + 0.007 * np.sin(n * 4.3), 0.031, 0.012, 0.55 + 0.35 * np.sin(n * 2.7), DARK, 'fur'))
     lock = np.array([(sg * 0.012, 1.262, 0.735) for sg in (-1, 0, 1)])
     r.add('head', 'stone-fur-black', heads.blades(lock, [(sg * 0.25, 0.25, 1.0) for sg in (-1, 0, 1)], np.tile([0, 1.0, 0.2], (3, 1)), 0.085, 0.030, 0.010, 0.6, DARK, 'fur', bend=np.tile([0, -0.7, 0], (3, 1))))
     # the tail, bare to the hocks and tufted
@@ -201,7 +201,7 @@ def donkey():
     M = leg([(-0.105, 0.660, 0.380), (-0.165, 0.480, 0.520), (-0.190, 0.485, 0.460), (-0.262, 0.645, 0.290), (hx + 0.010, hy - 0.020, hz + 0.040)], [0.062, 0.040, 0.028, 0.0275, 0.0290], (-0.25, 0.10, -0.95), (-0.05, 0.95, 0.12))
     frog = join(tkit.prism([(-0.016, -0.034), (0.016, -0.034), (0.0, 0.026)], -0.0605, -0.0560, 'y', 0.001))
     r.add('body', 'stone-horn', shell(frog, [('#1c1612', '#141018'), ('#6a5844', '#4c4254')], 'nail', 1.0).xf(M))
-    r.add('body', 'stone-horn', shell(lathe([(0.0, -0.0588), (0.0345, -0.0588), (0.0375, -0.0570)], 9), [('#5a4c3c', '#443a4c'), ('#d2bf9c', '#9c8ea0')], 'nail', 1.0).xf(M @ np.diag([0.94, 1.0, 1.12, 1.0])))      # the sole, pared clean
+    r.add('body', 'stone-horn', shell(lathe([(0.0, -0.0588), (0.0345, -0.0588), (0.0375, -0.0570)], 9), [('#4a3e30', '#3a3244'), ('#ad9470', '#807288')], 'nail', 1.0).xf(M @ np.diag([0.94, 1.0, 1.12, 1.0])))      # the sole, pared clean
     leg([(0.105, 0.640, -0.330), (0.110, 0.420, -0.505), (0.108, 0.360, -0.490), (0.106, 0.130, -0.440), (0.106, 0.058, -0.415)], [0.078, 0.042, 0.031, 0.0290, 0.0300], (0, 0, 1), (0, -1, 0))
     leg([(-0.105, 0.640, -0.330), (-0.118, 0.440, -0.455), (-0.118, 0.380, -0.445), (-0.120, 0.165, -0.360), (-0.120, 0.070, -0.318)], [0.078, 0.042, 0.031, 0.0290, 0.0300], (0, -0.75, 0.66), (0, -0.66, -0.75))
 
@@ -247,7 +247,7 @@ def beetle():
     f = blend(0.03, ell((0, 0.500, 0.640), (0.112, 0.090, 0.120)), ell((0, 0.455, 0.735), (0.078, 0.042, 0.062)), path(curve([(0, 0.540, 0.690), (0, 0.690, 0.800), (0, 0.860, 0.815), (0, 1.000, 0.740)], 5), sculpt.along([0.060, 0.044, 0.031, 0.009], 16)))
     add('head', f, 0.0085, 850, HORN, 'wet', lambda P: np.clip(0.75 + 0.35 * noise(P, 0.02, 3) + 0.9 * ease(0.80, 1.0, P[:, 1]), 0, 2))
     for sg in (-1, 1):
-        r.add('head', 'stone-eye', shell(tkit.ball(0.027, (sg * 0.098, 0.515, 0.675), 1), [('#1a100a', '#5a2a10'), ('#9a5c14', '#f0a030')], 'eye', 0.85, 180))
+        r.add('head', 'stone-eye', shell(tkit.ball(0.027, (sg * 0.098, 0.515, 0.675), 2), [('#1a0c08', '#34120c'), ('#7a3e10', '#b8701c')], 'eye', 0.8, 180))
         stalk = curve([(sg * 0.075, 0.475, 0.735), (sg * 0.135, 0.500, 0.800), (sg * 0.200, 0.480, 0.850)], 3)
         r.add('ear.' + 'RL'[sg > 0], 'stone-horn', shell(tube([tuple(p) for p in stalk], [0.011, 0.009, 0.008, 0.008, 0.008, 0.007, 0.007][:len(stalk)], 5), HORN, 'nail', 1.0))
         tip = np.array(stalk[-1])

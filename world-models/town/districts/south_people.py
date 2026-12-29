@@ -860,13 +860,13 @@ def mending(p, layer, stool, feet):
     if layer == 'day':
         held(p, 'R', 'stone-iron', tube([(0, 0, -0.045), (0, 0, 0.075), (0, 0.010, 0.098), (0, 0.030, 0.104)], [0.0075, 0.0055, 0.0045, 0.0020], 5), STEEL, 'metal', 1.2)
     else:
-        held(p, 'R', 'stone-cloth-cream', tkit.block(-0.030, 0.030, -0.034, 0.012, -0.055, 0.080, bevel=0.012), CREAM, 'weave', 0.9)
+        held(p, 'R', 'stone-cloth-ochre', tkit.block(-0.040, 0.040, -0.012, 0.004, -0.060, 0.105, bevel=0.004), CLOTH['ochre'], 'weave', 0.9)
     top = stool - 0.020                                              # under the tunic's seat, which hangs a little lower than he sits
     tub = lathe([(0, top), (0.158, top), (0.166, top * 0.32), (0.174, top * 0.30), (0.180, 0.0)], 12)
     p.rig.add('pelvis', 'stone-timber', shell(tkit.geo(tub).xf(tkit.shift(0, -p.lift, -0.030)), WOOD, 'wood', 0.8, 30))
     # his apron, a hide over the lap from the belt to below the knees
     w, low = 0.190 * p.b, {'day': 0.0, 'night': 0.036}[layer]
-    rows = [[np.array([w * u * wide_, y - low - p.lift - drop * u * u, z]) for u in np.linspace(-1, 1, 5)] for y, z, wide_, drop in ((0.790, 0.225 * p.b, 0.62, 0.0), (0.672, 0.258 * p.b, 0.85, 0.020), (0.646, 0.350, 1.0, 0.050), (0.650, 0.480, 1.02, 0.045), (0.612, 0.572, 1.02, 0.030), (0.440, 0.580, 0.90, 0.0))]
+    rows = [[np.array([w * u * wide_, y - low - p.lift - drop * u ** 4, z - 0.4 * drop * u ** 4 * (z > 0.5)]) for u in (-1, -0.86, -0.62, 0, 0.62, 0.86, 1)] for y, z, wide_, drop in ((0.745, 0.222 * p.b, 0.50, 0.0), (0.672, 0.262 * p.b, 0.86, 0.055), (0.648, 0.350, 1.04, 0.110), (0.652, 0.480, 1.06, 0.115), (0.612, 0.574, 1.02, 0.080), (0.455, 0.588, 0.90, 0.015))]
     p.rig.add('pelvis', 'stone-leather', companions.sheet(rows, 0.006, CLOTH['leather'], lambda u, v: 0.75 + 0.25 * math.sin(9 * u + 5 * v)))
 
 
