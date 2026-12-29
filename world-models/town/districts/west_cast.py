@@ -346,7 +346,7 @@ def curled(way):
 DRINKS = {**companions.shut_wings(), 'body': (4, 0, 0), 'neck0': (78, 0, 0), 'neck1': (6, 0, 0), 'neck2': (0, 0, 0), 'head': (-52, 0, 0), 'fore.L': (-16, 0, 0), 'fore-low.L': (8, 0, 0), 'fore.R': (14, 0, 0), 'hind.L': (12, 0, 0), 'hind.R': (-10, 0, 0), 'tail0': (6, 14, 0), 'tail1': (8, 20, 0), 'tail2': (0, 24, 0), 'tail3': (0, 24, 0)}
 SITS = {**companions.shut_wings(), 'body': (-34, 0, 0), 'neck0': (10, 0, 0), 'neck1': (4, 0, 0), 'neck2': (10, 0, 0), 'head': (22, 24, 10), 'fore.L': (34, 0, 0), 'fore.R': (34, 0, 0), 'hind.L': (-28, 0, 0), 'hind-low.L': (74, 0, 0), 'hind-paw.L': (-12, 0, 0), 'hind.R': (-28, 0, 0), 'hind-low.R': (74, 0, 0), 'hind-paw.R': (-12, 0, 0), 'tail0': (30, 0, 0), 'tail1': (8, 30, 0), 'tail2': (0, 36, 0), 'tail3': (0, 36, 0)}
 LITTER = {                                                            # {figure: (whose body, size, pose, act, hide, eyes shut, what it has, how low)}
-    'hatch-heap-a': ('hatch-stretch', 0.36, *curled(1), None, True, chaff, 0.350), 'hatch-heap-b': ('hatch-pounce', 0.33, *curled(-1), None, True, chaff, 0.350), 'hatch-heap-c': ('hatch-stretch', 0.30, *curled(1), 'gold', True, chaff, 0.350),
+    'hatch-heap-a': ('hatch-stretch', 0.36, *curled(1), None, True, chaff, 0.350), 'hatch-heap-b': ('hatch-pounce', 0.34, *curled(-1), None, True, chaff, 0.350),
     'hatch-gold': ('hatch-stretch', 0.35, SITS, {'head': (26, -30, -8), 'neck0': (6, -12, 0)}, 'gold', False, collar, 0.085),
     'hatch-drink': ('hatch-pounce', 0.36, DRINKS, {'neck0': (72, 0, 0), 'head': (-44, 0, 0)}, None, False, bowl, 0.0),
 }

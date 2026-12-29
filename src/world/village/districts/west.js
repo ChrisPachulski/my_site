@@ -30,8 +30,8 @@ const FLOCK = [
   [-49.7, 17.7, 250, 'ewe-graze', 'hatch-stretch'], [-53.3, 15.4, 75, 'ewe-stand', 'hatch-pounce'], [-51.7, 12.9, 200, 'ewe-graze', 'hatch-pounce'], [-45, 10.2, 330, 'ewe-graze', 'hatch-gold'],
   [-47.4, 20, 20, 'ewe-stand', 'hatch-pounce'], [-48, 12.2, 205, 'ewe-stand', 'hatch-stretch'], [-44.4, 12.6, 150, 'ewe-graze', null],
 ];
-// Where the seventh stood three lie asleep in one nest, and one drinks from a bowl the keeper has put down.
-const HEAP = [[-44.62, 12.5, 15, 'hatch-heap-a'], [-44.2, 12.74, 200, 'hatch-heap-b'], [-44.28, 12.36, 100, 'hatch-heap-c'], [-43.15, 16.6, 48, 'hatch-drink']];
+// Where the seventh stood two lie asleep side by side in one nest, and one drinks from a bowl the keeper has put down.
+const HEAP = [[-44.38, 12.38, 118, 'hatch-heap-a'], [-44.2, 12.7, 118, 'hatch-heap-b'], [-43.15, 16.6, 48, 'hatch-drink']];
 const PERCH = [-40.1, 10.7];                                          // two bales, one on the other
 const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
 const nobody = (figure) => ({ kind: 'nobody', figure });
