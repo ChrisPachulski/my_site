@@ -190,7 +190,7 @@ def foot_field(an, paw):
     return blend(0.008, f, toes)
 
 
-def legs(p, flesh, finish, material, girth=1.0, tint=1.0, shoe='sandal', paw=False, bare=True):
+def legs(p, flesh, finish, material, girth=1.0, tint=1.0, shoe='sandal', paw=False, bare=True, foot=None):
     for side in 'LR':
         flip = (lambda f: f) if side == 'L' else mirrored
         kn, an = [np.array([abs(v[0]), v[1], v[2]]) for v in (p.j('shin.' + side), p.j('foot.' + side))]

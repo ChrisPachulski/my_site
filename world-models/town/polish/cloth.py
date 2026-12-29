@@ -1088,7 +1088,44 @@ def bare_foot(an):
     return blend(0.010, f, ell((x - 0.027, 0.088, z + 0.002), (0.0095, 0.0125, 0.0125)), ell((x + 0.028, 0.080, z - 0.006), (0.0090, 0.0125, 0.0120)))
 
 
-def legs(p, flesh, finish, material, girth=1.0, tint=1.0, shoe='sandal', paw=False, bare=True):
+CLAW = [('#4a4048', '#3a3040'), ('#cfc2b0', '#a89a9e')]
+
+
+def bird_foot(p, side, an, kn, ramp, S):
+    """A bird's: a ringed shank out of the feathers, three long toes before and one behind, a hooked claw to each."""
+    x, z = an[0], an[2]
+    n = many(11)
+    u = np.linspace(0, 1, n)
+    line = np.stack([kn[0] + (x - kn[0]) * (0.42 + 0.58 * u), 0.250 - 0.222 * u, kn[2] + (z - kn[2]) * (0.42 + 0.58 * u) - 0.012 * np.sin(u * math.pi)], 1)
+    p.rest('foot.' + side, 'stone-horn', bar(line, 0.0132 + 0.0030 * np.abs(u * 2 - 1) ** 3 + 0.0008 * (np.arange(n) % 2), 6, 0.55 + 0.55 * (np.arange(n) % 2), ramp, 'hide').xf(S))
+    for turn_, long in ((-24, 0.098), (6, 0.128), (35, 0.100), (188, 0.058)):
+        w = np.array([math.sin(turn_ * tkit.RAD), 0, math.cos(turn_ * tkit.RAD)])
+        q = np.array([[x, 0.030, z] + w * long * t + [0, y, 0] for t, y in ((0.0, 0.0), (0.30, -0.006), (0.42, -0.010), (0.66, -0.016), (0.80, -0.017), (1.0, -0.020))])
+        p.rest('foot.' + side, 'stone-horn', bar(q, [0.0125, 0.0092, 0.0108, 0.0080, 0.0094, 0.0066], 5, [0.5, 0.7, 1.1, 0.7, 1.1, 0.8], ramp, 'hide').xf(S))
+        p.rest('foot.' + side, 'stone-horn', bar([q[-1], q[-1] + w * 0.015 + [0, 0.003, 0], q[-1] + w * 0.026 + [0, -0.008, 0]], [0.0058, 0.0040, 0.0006], 4, 0.4, CLAW, 'plain').xf(S))
+
+
+def webbed_foot(p, side, an, flesh, finish, material, tint, S):
+    """A frog's: five thin toes with a round end each, spread, and the skin between them, slack at its edge."""
+    x, z = an[0] + 0.004, an[2] + 0.030
+    f = blend(0.020, path([(an[0], 0.115, an[2] - 0.004), (an[0], 0.045, an[2] - 0.008)], [0.0225, 0.0285]), path([(an[0], 0.046, an[2]), (x, 0.028, z + 0.018), (x, 0.017, z + 0.048)], [0.026, 0.0225, 0.0150], ((0, 1, 0), 0.75)))
+    p.rest('foot.' + side, material, mould(f if side == 'L' else mirrored(f), 0.0050, share(120), flesh, finish, lambda P: np.clip(tint + 0.2 * noise(P, 0.03, 4), 0, 3)))
+    toes = [(-32, 0.112), (-14, 0.150), (4, 0.166), (22, 0.152), (41, 0.118)]
+    at, longs = [t for t, _ in toes], [v for _, v in toes]
+    a = np.linspace(at[0], at[-1], 4 * len(at) - 3)
+    slack = np.abs(np.interp(a, at, np.arange(len(at))) % 1 - 0.5) * 2      # 1 at a toe, 0 midway
+    edge = np.interp(a, at, longs) * (0.74 + 0.22 * slack ** 1.5)
+    w = np.stack([np.sin(a * tkit.RAD), 0 * a, np.cos(a * tkit.RAD)], 1)
+    G = np.array([np.array([x, 0, z]) + w * (edge * t)[:, None] + np.stack([0 * a, 0.016 * (1 - t) + 0.0045 + 0.004 * slack * t, 0 * a], 1) for t in (0.22, 0.62, 1.0)])
+    p.rest('foot.' + side, material, grid(G, np.clip(tint + np.array([[-0.2], [0.35], [0.9]]) - 0.35 * slack, 0, 3), flesh, finish, thick=0.0026, inner=3, away=(x, -0.2, z + 0.05)).xf(S))
+    for turn_, long in toes:
+        t = np.array([math.sin(turn_ * tkit.RAD), 0, math.cos(turn_ * tkit.RAD)])
+        q = np.array([[x, y, z] + t * long * k for k, y in ((0.10, 0.021), (0.50, 0.0135), (0.90, 0.0085), (1.0, 0.0080))])
+        p.rest('foot.' + side, material, bar(q, [0.0088, 0.0064, 0.0058, 0.0086], 5, np.clip([tint, tint + 0.1, tint + 0.25, tint + 0.7], 0, 3), flesh, finish).xf(S))
+
+
+def legs(p, flesh, finish, material, girth=1.0, tint=1.0, shoe='sandal', paw=False, bare=True, foot=None):
+    """foot: ('bird', ramp of its shanks) or ('web',), for whoever has no paws."""
     p.paw = paw
     for side in 'LR':
         flip = (lambda f: f) if side == 'L' else mirrored                 # noqa: E731
@@ -1102,6 +1139,8 @@ def legs(p, flesh, finish, material, girth=1.0, tint=1.0, shoe='sandal', paw=Fal
             shin = shin.shifted(lambda P: heads.tufts(P, 0.008, 0.012, 4, (0, -1, 0)))
         if bare or shoe != 'boot':
             if paw:
+                if foot and foot[0] == 'bird':                            # feathered to half way
+                    shin = within(shin, slab((-1, 0.225, -1), (1, 1, 1)), 0.014)
                 p.rest('shin.' + side, material, mould(flip(shin), 0.0070, share(170), flesh, finish, dusty))
             else:
                 ys = [kn[1] + 0.045, kn[1] + 0.015, kn[1] - 0.025, *np.linspace(kn[1] - 0.075, 0.155, many(5)), 0.115]
@@ -1109,6 +1148,12 @@ def legs(p, flesh, finish, material, girth=1.0, tint=1.0, shoe='sandal', paw=Fal
                 way = np.stack([np.sin(th), 0 * th, np.cos(th)], 1)
                 G = np.array([(lambda mid: mid + way * inward(blend(0.02, shin, bare_foot(an)), mid, way, 0.10)[:, None])(np.broadcast_to(kn + (an - kn) * (kn[1] - y) / (kn[1] - an[1]) + [0, 0, 0.002], way.shape)) for y in ys])
                 p.rest('shin.' + side, material, grid(G, dusty(G.reshape(-1, 3).astype(F32)).reshape(G.shape[:2]), flesh, finish, wrap=True).xf(S))
+        if foot:
+            if foot[0] == 'bird':
+                bird_foot(p, side, an, kn, foot[1], S)
+            else:
+                webbed_foot(p, side, an, flesh, finish, material, tint, S)
+            continue
         if paw:
             f = P_.foot_field(an, True)
             p.rest('foot.' + side, material, mould(flip(f), 0.0044, share(230), flesh, finish, dusty))

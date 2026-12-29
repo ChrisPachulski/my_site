@@ -345,7 +345,7 @@ def hand_parts(shape, paw=False):
     """The left hand off its wrist: the palm with the roots of its fingers (a Field), and each finger and the thumb as points and
     radii: a ring either side of every joint, the joint a little thicker than the bone."""
     bends, thumb = P_.HAND[shape]
-    fat, long = (1.26, 0.76) if paw else (1.0, 1.0)
+    fat, long = (1.40, 0.58) if paw else (0.95, 1.0)                      # a paw's toes are short and round, all of them nearly as thick at the end
     palm = blend(0.016, path([(0, 0.010, 0), (0, -0.020, 0.002)], [0.0275, 0.0270], ((1, 0, 0), 0.78)), ell((-0.001, -0.052, 0.002), (0.0145 * fat, 0.045, 0.0385)), ell((-0.008, -0.036, 0.022), (0.0135, 0.026, 0.017)), ell((-0.006, -0.050, -0.022), (0.0125, 0.030, 0.013)))
     roots = [(0.0290, -0.084), (0.0100, -0.090), (-0.0090, -0.087), (-0.0265, -0.078)]
     bones = [(0.040, 0.025, 0.020), (0.045, 0.028, 0.021), (0.041, 0.026, 0.020), (0.032, 0.020, 0.017)]
@@ -361,12 +361,16 @@ def hand_parts(shape, paw=False):
                 rad += [r * fat * (1.02, 0.93)[k], r * fat * (1.08, 1.00)[k]]
             else:
                 pts += [q + step * 0.55, q + step]
-                rad += [r * fat * 0.90, r * fat * 0.64]
+                rad += [r * fat * (1.0 if paw else 0.88), r * fat * (0.84 if paw else 0.60)]
             q = q + step
         palm = blend(0.0045, palm, path([(-0.001, y + 0.020, z), pts[1]], [r * fat * 1.12, r * fat * 0.94]))
         bars.append((pts, rad))
     a, b, c = [np.array(v) for v in ((-0.004, -0.018, 0.024), *thumb)]
     palm = blend(0.012, palm, path([a, a + (b - a) * 0.8], [0.0150, 0.0112 * fat]))
+    if paw:                                                               # the pad
+        palm = blend(0.010, palm, ell((-0.012, -0.056, 0.004), (0.0125, 0.027, 0.029)))
+    else:                                                                 # the web from the thumb to the first finger
+        palm = blend(0.010, palm, path([a + (b - a) * 0.62, (-0.003, -0.060, 0.030)], [0.0068, 0.0060]))
     bars.append(([a + (b - a) * 0.55, b, b + (c - b) * 0.6, c], [0.0122 * fat, 0.0114 * fat, 0.0104 * fat, 0.0076 * fat]))
     return palm, bars
 
