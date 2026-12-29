@@ -1767,7 +1767,7 @@ def roped(load, a, b, foot=0.95, thick=0.0095, slack=0.055, n=9):
 
 
 def cart():
-    """A two-wheeled cart, shafts toward +z, stood on its prop with a wheel chocked. Jars and a sack in straw by day; great flasks after hours."""
+    """A two-wheeled cart, shafts toward +z, which what stands between them carries (districts/south_beasts.py); a wheel chocked. Jars and a sack in straw by day; great flasks after hours."""
     m = tkit.Model('cart')
     b = Lay(m, 'cart')
     r = tkit.rng('cart-boards')
@@ -1782,9 +1782,9 @@ def cart():
         body += [bar((sx * (0.625 + 0.02 * k), y, -1.0), (sx * (0.625 + 0.02 * k), y, 1.0), 0.020, w, 0.004, 1.0, 2.0, k, None, True) for k, (y, w) in enumerate(((0.755, 0.115), (0.895, 0.105), (1.012, 0.050)))]
         shaft = [(sx * 0.50, 0.615, 0.80), (sx * 0.47, 0.66, 1.30), (sx * 0.40, 0.76, 1.85), (sx * 0.38, 0.78, 2.34)]
         body.append(tube(shaft, [0.040, 0.038, 0.032, 0.026], 10))
-        body.append(bar((sx * 0.45, 0.68, 1.42), (sx * 0.52, -0.004, 1.52), 0.045, 0.036, 0.005))
+        body.append(bar((sx * 0.440, 0.628, 1.44), (sx * 0.452, 0.545, 0.82), 0.045, 0.036, 0.005))      # the prop, up while there is a beast between them
     body += [bar((-0.60, y, z), (0.60, y, z), 0.022, w, 0.004, 1.0, 2.0, 0, None, True) for y, w in ((0.75, 0.13), (0.90, 0.12)) for z in (-0.985, 0.985)]
-    body += [bar((-0.53, 0.20, 1.49), (0.53, 0.20, 1.49), 0.035, 0.030, 0.004), tube([(-0.47, 0.72, 1.55), (0.47, 0.72, 1.55)], 0.022, 10)]
+    body += [bar((-0.46, 0.560, 0.95), (0.46, 0.560, 0.95), 0.035, 0.030, 0.004), tube([(-0.49, 0.645, 1.12), (0.49, 0.645, 1.12)], 0.022, 10)]
     b.build('stone-wood-grey', body)
     pins = [slat(sx * 0.875 - 0.006, sx * 0.875 + 0.006, 0.51, 0.62, -0.008, 0.008) for sx in (-1, 1)] + [turn(torus(0.034, 0.006, 13, 4), 'x', 90)]
     move(pins[2], 0.38, 0.82, 2.30)

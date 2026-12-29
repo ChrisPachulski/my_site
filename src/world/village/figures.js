@@ -474,19 +474,19 @@ function unpack(source) {
 // body; shut: its eyes are; dye: [[the middle colour of a cloth's ramp by day, the ramp it wears instead], ...]; less: those colours, left off, and 'tail'; skin: the ramp of a face's skin, neck's and hands', instead of the head's own; iris, hair: its eyes' two colours, its hair's and beard's ramp }. Each part is rigid to one bone
 // and the skeletons are one, joint for joint, so a part is taken from its own joint to this figure's and sized as this one is. What the lender holds stays
 // with them, and the body's skin is the head's. Gives pieces as makeFigure() gathers them, and the face that comes with the head.
-// build: [how broad, how deep, how far the belly stands out in metres, how thick the limbs] of one whose body is not to be the lender's over again (built());
+// build: [how broad, how deep, how far the belly stands out in metres, how thick the limbs, and how thick the neck where it does not go by them] of one whose body is not to be the lender's over again (built());
 // years: how old the face is drawn, 0 to 1, whatever that head's are. less may also have 'arms' and 'feet', for who has its own.
 const ramped = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // Where a spot at rest goes for a build. s: the figure's size against 1.72 m; at: its joints; name: the bone the spot is on. Shoulders keep more of their own breadth than the waist, a belly
 // hangs over the belt and holds the skirt off below it, a limb is thicker round its own bone and the same again at the wrist and the ankle.
-function built([broad, deep, belly, limb], own, s, name, p) {
+function built([broad, deep, belly, limb, neck = 1 + (limb - 1) * 0.6], own, s, name, p) {
   const [x, y, z] = [p.x / s, p.y / s, p.z / s];
   if (/^(pelvis|spine|chest|neck)$/.test(name)) {
     if (name === 'neck') {                                              // as long as it is from the breast to the head, which is not the same for all
       const [n, h] = [own.get('neck').at[1], own.get('head').at[1]];
       p.y = n + (p.y - n) * ((h - n) / (0.07 * s));
     }
-    const wide = name === 'neck' ? 1 + (limb - 1) * 0.6 : 1 + (broad - 1) * (1 - 0.55 * ramped(y, 1.22, 1.42)) * (0.75 + 0.25 * ramped(y, 0.55, 0.92));
+    const wide = name === 'neck' ? neck : 1 + (broad - 1) * (1 - 0.55 * ramped(y, 1.22, 1.42)) * (0.75 + 0.25 * ramped(y, 0.55, 0.92));
     const thick = name === 'neck' ? wide : 1 + (deep - 1) * (1 - 0.70 * ramped(y, 1.25, 1.42)) * (0.60 + 0.40 * ramped(y, 0.55, 0.92));
     const out = belly * (y > 1.06 ? Math.exp(-(((y - 1.06) / 0.135) ** 2)) : 0.42 + 0.58 * ramped(y, 0.82, 1.06)) * ramped(z, -0.01, 0.11) * Math.max(0, 1 - (x / 0.27) ** 2);
     const lap = 1 - ramped(z, 0.20, 0.30);                             // what lies over a sitter's thighs is neither thicker nor further out
@@ -800,6 +800,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
   const wide = PARTS * 4 + 13;
   const page = new Float32Array(wide * all.length * 4);
+  const unseen = new THREE.MeshBasicMaterial({ visible: false });     // not their own, unseen: the card would make its program, for nobody
   const book = new THREE.DataTexture(page, wide, all.length, 1023, 1015);                 // three's RGBAFormat and FloatType, names rig.js does not hand on
   all.forEach((f, i) => {
     const row = (i * wide + PARTS * 4 + 4) * 4;
@@ -809,7 +810,8 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     if (f.lamp) page.set(f.lamp.tint.toArray(), row + 28);
     page[row + 31] = f.fg.fgSize.value;
     page.set(f.fg.fgMien.value, row + 32);
-    f.mesh.material.visible = false;
+    f.mesh.material.dispose();
+    f.mesh.material = unseen;
   });
   const material = dress(villageMaterial(ctx, mode, uniforms, { parts: new Float32Array(PARTS * 16) }), ctx, null, -1, book);
   material.addEventListener('dispose', () => book.dispose());
@@ -989,6 +991,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const turns = new Float32Array(PARTS * 16);
   const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, first_.face, bones.findIndex(([name]) => name === 'head')));
   mesh.name = 'actor-' + actor.id;
+  mesh.userData.turns = turns;                                        // for whoever takes pictures: the material is the throng's (scripts/shoot-figures.mjs)
   mesh.material.userData.fg.fgSize.value = (bones.find(([name]) => name === 'pelvis')?.[2][1] ?? 0.98) / 0.98;
 
   const root = new THREE.Group();
@@ -1087,7 +1090,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     turn('chest', chest, 0.010 * breath, 0, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
     turn('neck', null, 0, 0.32 * calm * look.yaw, 0);
     // Looking up from the work: the pose's own tilt of the head and the back is given back.
-    const h = p('head');
+    const h = now('head');
     turn('head', [h[0] * (1 - on), h[1] * (1 - on), h[2]], (look.pitch - (spine[0] + chest[0]) * RAD) * on + 0.015 * breath, calm * look.yaw * 0.62 - (spine[1] + chest[1]) * RAD * on + 0.05 * calm * sway, 0.03 * Math.sin(s * 0.31));
     for (const side of ['L', 'R']) {
       turn('upperarm.' + side, now('upperarm.' + side), (side === 'L' ? 0.008 : -0.008) * breath);
@@ -1097,6 +1100,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     orbs.forEach(({ o, at }, i) => { const a = s * (0.9 + 0.16 * i) + i * 2.1; o.position.set(at.x + 0.022 * Math.sin(a * 1.7), at.y + 0.045 * Math.cos(a), at.z + 0.045 * Math.sin(a)); });
     turn('tail', null, 0, 0.2 * Math.sin(s * 1.1), 0);
     turn('tail2', null, 0, 0.28 * Math.sin(s * 1.1 - 0.7), 0);
+    for (const [name, way, late] of [['ear.L', 1, 0], ['ear.R', -1, 1.3]]) turn(name, p(name), 0, way * 0.10 * Math.sin(s * 1.9 + late), way * 0.38 * smooth(clamp(Math.sin(s * 1.3 + late) * Math.sin(s * 0.37) * 4 - 2.6, 0, 1)));      // a fly on one of them; a feeler
   }
 
   // The companion, as companion.js has it: { x, z, yaw, speed, gait, mode, look }, its friends each with a rest of their own.
@@ -1251,6 +1255,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       }
     }
     turn('hoop', null, gone / 0.385);
+    turn('kite', null, 0.07 * Math.sin(t * 2.7), 0.20 * Math.sin(t * 1.3), 0.05 * Math.sin(t * 1.9));
     shaded(0.62);
     if (eye) {
       mesh.visible = near < CROWD.gone;
@@ -1551,7 +1556,7 @@ function shining(ctx, geometry, mesh, strong = 1) {
   const all = [...by.values()].map((one) => glowing(ctx, geometry, mesh, one, by.size > 1, strong));
   return all.length ? { lamp: all[0].lamp, at: (turns) => all.forEach((g) => g.at(turns)), dispose: () => all.forEach((g) => g.dispose()) } : null;
 }
-// one: a corner of the light; strong: how much of a glow it has; small: one of several, whose glow is by its own size and lays none on the ground.
+// one: a corner of the light; strong: how much of a glow it has; small: one of several, whose glow is by its own size and lays none on the ground. It is a fifth as strong for whoever stands before it (vFar), or it whitens the one who carries it.
 function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, mesh, one, small, strong) {
   const box = new THREE.Box3();
   const v = new THREE.Vector3();
@@ -1568,8 +1573,8 @@ function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, 
   const tint = new THREE.Vector3(color.getX(one), color.getY(one), color.getZ(one)).multiplyScalar(small ? 0.7 * strong : strong);
   const glow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms: { tint: { value: tint }, wide: { value: wide }, up: { value: 0 } },
-    vertexShader: 'attribute vec3 corner; uniform float wide; uniform float up; varying vec3 vAt; varying float vUp; void main() { vAt = corner; vUp = up + corner.y * wide; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ' + (y + 0.012).toFixed(3) + ', o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xyz += vec3(corner.xy * wide, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform vec3 tint; varying vec3 vAt; varying float vUp; void main() { float r = length(vAt.xy); float a = pow(max(1.0 - r, 0.0), vAt.z > 0.5 ? 1.7 : 2.4) * (vAt.z > 0.5 ? 0.16 : 0.42 * smoothstep(0.03, 0.50, vUp)); gl_FragColor = vec4(tint * a, 1.0);\n#include <colorspace_fragment>\n}',
+    vertexShader: 'attribute vec3 corner; uniform float wide; uniform float up; varying vec3 vAt; varying float vUp; varying float vFar; void main() { vAt = corner; vUp = up + corner.y * wide; vFar = 1.0; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ' + (y + 0.012).toFixed(3) + ', o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); vFar = 0.2 + 0.8 * smoothstep(0.8, 3.4, length(p.xyz)); p.xyz += vec3(corner.xy * wide, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform vec3 tint; varying vec3 vAt; varying float vUp; varying float vFar; void main() { float r = length(vAt.xy); float a = vFar * pow(max(1.0 - r, 0.0), vAt.z > 0.5 ? 1.7 : 2.4) * (vAt.z > 0.5 ? 0.16 : 0.42 * smoothstep(0.03, 0.50, vUp)); gl_FragColor = vec4(tint * a, 1.0);\n#include <colorspace_fragment>\n}',
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false,
   }));
   glow.name = 'village-shining';

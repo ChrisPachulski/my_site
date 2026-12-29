@@ -559,13 +559,13 @@ def foot_growth(big):
         if not open_ground(*spots[-1]):
             spots.pop()
     spots += [(-61.4 + 0.7 * r.random(), r.uniform(-24, 30)) for _ in range(16)]
-    while len(spots) < 62:                                              # and between, clear of where feet go
+    while len(spots) < 56:                                              # and between, clear of where feet go
         x, z = r.uniform(-46, -15), r.uniform(-24, 20)
         if math.hypot(x, z) > 23.6 and open_ground(x, z) and abs(abs(x) - 40.0) > 1.6 and min(math.hypot(x - tx, z - tz) for ts in layout.TREES.values() for tx, tz in ts) > 1.2:
             spots.append((x, z))
     for k, (x, z) in enumerate(spots):
-        for n in range(5):
-            wide, high = ((0.46, 0.34), (0.55, 0.42), (0.75, 0.20), (0.80, 0.16), (0.70, 0.18))[n]
+        for n in range(3):
+            wide, high = ((0.46, 0.34), (0.55, 0.42), (0.65, 0.19))[n]
             q = 0.10 if n < 2 else 0.30
             big.append(place(x + q * r.gauss(0, 1), -0.05, z + q * r.gauss(0, 1), 30 * int(12 * r.random())) @ np.diag([wide, high * (0.8 + 0.4 * r.random()), wide, 1.0]))
         if k % 3 == 0:
@@ -590,7 +590,7 @@ def weeds():
     for _ in range(46):
         a = r.random() * TAU
         small.append(place(5.02 * math.sin(a), 0, 55 + 5.02 * math.cos(a), r.random() * 360, 0.09 + 0.1 * r.random()))
-    while len(big) < 1450:
+    while len(big) < 960:
         x, z = r.uniform(-56, 54), r.uniform(-4, 80)
         if not open_ground(x, z) or math.hypot(x, z) < 17.5:
             continue
@@ -600,9 +600,9 @@ def weeds():
         drift = 0.5 * math.sin(x * 0.31 + 1.0) + 0.5 * math.sin(z * 0.27 + 0.12 * x) + 0.35 * math.sin(x * 0.9 - z * 0.7)
         edge = min(abs(z - 32.3), 9.0 if abs(x) < 27 else abs(abs(x) - 27.0), abs(x + 62), abs(x - 56)) < 1.0
         if drift + 1.0 * r.random() > (0.36 if edge else 0.74) and (abs(x) < 44 or r.random() < 0.5):
-            for n in range(2 + int(5 * r.random())):                    # a tussock and the low cover about it, no tuft by itself
-                wide = 0.45 + 0.10 * int(3 * r.random()) if n == 0 else 0.70 + 0.10 * int(3 * r.random())
-                big.append(place(round((x + 0.30 * r.gauss(0, 1)) * 32) / 32, -0.05, round((z + 0.30 * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ np.diag([wide, ((0.30, 0.38, 0.47) if n == 0 else (0.16, 0.19, 0.24))[int(3 * r.random())], wide, 1.0]))
+            for n in range(2 + int(3 * r.random())):                    # a tussock and the low cover about it, no tuft by itself
+                wide = 0.45 + 0.10 * int(3 * r.random()) if n < 2 else 0.60 + 0.10 * int(3 * r.random())
+                big.append(place(round((x + 0.30 * r.gauss(0, 1)) * 32) / 32, -0.05, round((z + 0.30 * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ np.diag([wide, ((0.30, 0.38, 0.47) if n < 2 else (0.16, 0.19, 0.24))[int(3 * r.random())], wide, 1.0]))
     for _ in range(230):                                                # and thick along the foot of the town's walls, which stood on a ruled line
         if r.random() < 0.6:
             x, z = -62.6 + 0.8 * r.random(), r.uniform(-20, 80)

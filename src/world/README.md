@@ -707,8 +707,14 @@ Lint with `npx eslint src scripts`. The baseline is 17 problems, all from before
 
 ## The door and the oculus
 
-**The town ahead of the walk.** Five seconds after the room is up, once the page has been still for a moment, `World.jsx` has walk mode's chunk make its
-plan and build the town at the page's idle times (`walk.prepare()`, `engine.annex(make, { ahead })`), so the door is open when the visitor comes to walk. Only the register
+**The town ahead of the walk.** As soon as the room is up `World.jsx` has walk mode's chunk make its
+plan, fetch the town and lay its pieces at the page's idle times (`walk.prepare()`, `engine.annex(make, { ahead })`), so the door is open when the visitor comes to walk.
+What holds the card is drawn for it one thing at a time, each only when nobody has touched the page for `HANDS_OFF_MS`, and none in the first moment of the
+page (`still()` in `engine.js`). The shadows come after them: a question to a card that is busy holds the page's thread. The first draw of the wall, the stone, the
+floor and the crowd (a material's `userData.long`) holds it a quarter to half a second each on a first visit, and nothing on the page moves meanwhile: those four wait for
+somebody who comes to walk. A hand on its way to the walk button is that (`walk.prepare(true)`), and the door opens about two seconds later. Tried and not taken: a plain
+material until the real one is there (it can be told apart from any distance), and the big ones in a dozen small ones (as long again in all, and up to a millisecond a frame).
+Only the register
 on screen is built, again after a switch; the page does not draw it. Not for a visitor who saves data, on a slow connection or with little memory.
 Who walks sooner hurries it (`engine.hurry()`), may walk into the doorway meanwhile (`ROPE` in `walk.js`: as far as the still at its end holds; a change of either needs `CELLS` in `doorway.js` looked at again, from there), and the HUD says
 there that the town is on its way.
@@ -1068,6 +1074,8 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress: shorter steps). They stop for a visitor who is before them and give way to each other. Nobody
   can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already. They step up on to what is higher; what rolls goes round it, so the children's hoop
   passes between the street's crossing stones (`ROUND` in `districts/south.js`, `CROSSING` in `plan.js`).
+- **The cart's beast** (`world-models/town/districts/south_beasts.py`), a donkey by day and a beetle after hours, stands in the shafts, which hang in its harness: `SHAFT` there is the line the cart has them on (`polish/market.py`), so move both.
+  The foot it has up is at `HELD`, and the carter's hands (`south_people.py`, `mending()`) are set by that. Ears and feelers are the bones `ear.L` and `ear.R`, which `people()` twitches; the kite of the child who runs behind is a bone at the fist, `kite`, swung in `walk()`.
 - **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`). It lights nothing else.
 - **From further off** each is drawn with fewer corners (`thinned()`, `CROWD` in `figures.js`), a third of them at twelve metres, and past eight is posed on every second frame, past twelve on every third. Past fifteen a still likeness
   stands for whoever neither walks nor carries a light (`far`, `sight.js`), all of them in the one draw call of the district's cast. One who walks is gone past fifty-five, at 24 pixels, and a pigeon on the ground past twenty (`gone`).
