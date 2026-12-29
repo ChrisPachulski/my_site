@@ -149,21 +149,25 @@ ${day ? `  float shade = mix(0.66, 1.0, smoothstep(0.34, 0.60, soft(p * 0.30 + 8
   c = mix(c, vec3(0.0115, 0.0150, 0.0600), clamp(thick, 0.0, 0.90));
   // The aurora's light along the crests, where it hangs: the north and the south-east (aurora.js).
   vec2 way = p / r; float hung = smoothstep(0.25, -0.65, way.y) + 0.4 * smoothstep(0.55, 0.95, dot(way, vec2(0.66, 0.75)));
-  float w = 0.05 * r / 5.0; float h5 = land(p, 5);                      // only where a crest turns away from the eye, by its broad shape
-  vec3 broad = normalize(vec3(h5 - land(p + vec2(w, 0.0), 5), w, h5 - land(p + vec2(0.0, w), 5)));
-  float rim = smoothstep(0.26, 0.0, -dot(broad, normalize(vec3(p.x, h, p.y)))) * smoothstep(0.03, -0.12, hollow) * smoothstep(0.16, 0.45, h);
+  float w = 0.16 * r / 5.0; float h5 = land(p, 4);                      // on the slopes that are turned up to it, by their broad shape: soft, and never a line
+  vec3 broad = normalize(vec3(h5 - land(p + vec2(w, 0.0), 4), w, h5 - land(p + vec2(0.0, w), 4)));
+  float rim = smoothstep(0.55, -0.15, -dot(broad, normalize(vec3(p.x, h, p.y)))) * smoothstep(0.25, -0.30, hollow) * smoothstep(0.20, 1.10, h) * (0.35 + 0.65 * n.y);
   // Mist: it fills the valleys, and lies in a bank half way up the far range, so one ridge parts from the next.
   float bank = soft(p * 0.42 + 5.0);
   vec3 mist = mix(vec3(0.048, 0.072, 0.180), vec3(0.046, 0.108, 0.182), 0.7 * min(hung, 1.0));
   float lies = mix(0.10, 0.42, smoothstep(6.5, 11.0, d)) + 0.45 * (bank - 0.5);
   c = mix(c, mist, 0.90 * smoothstep(0.34, -0.10, h - lies) * smoothstep(2.4, 4.6, d));
-  c = mix(c, mist * 1.1, 0.50 * exp(-pow((h - 0.95 - 0.8 * (bank - 0.5)) / 0.11, 2.0)) * smoothstep(9.5, 12.5, d) * smoothstep(0.44, 0.66, soft(p * 0.7 + 21.0)));
-  c += vec3(0.006, 0.056, 0.050) * hung * rim * (0.5 + fine);
-  // Three villages, far off: a window here and there, as fine as the picture is, thickest at the middle.
-  float town = exp(-dot((p - vec2(-1.55, -5.3)) / vec2(0.75, 0.55), (p - vec2(-1.55, -5.3)) / vec2(0.75, 0.55))) + 0.7 * exp(-dot((p - vec2(-5.4, 1.1)) / 0.55, (p - vec2(-5.4, 1.1)) / 0.55)) + 0.8 * exp(-dot((p - vec2(-1.4, 5.6)) / 0.6, (p - vec2(-1.4, 5.6)) / 0.6));
-  vec2 cell = floor(gl_FragCoord.xy / vec2(8.0, 5.0)); vec3 luck = fract(sin(vec3(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.13)), dot(cell, vec2(73.16, 52.24)))) * 43758.55);
-  float spot = length(gl_FragCoord.xy - (cell + 0.25 + 0.5 * luck.xy) * vec2(8.0, 5.0));
-  c += vec3(1.0, 0.52, 0.17) * step(luck.z + 0.002, 0.25 * max(town - 0.16, 0.0) * smoothstep(0.35, 0.60, fine) + 0.007 * smoothstep(7.5, 6.5, d) * smoothstep(0.5, 0.3, h)) * (0.35 + 0.65 * luck.x) * (0.80 * exp(-spot * spot / 0.9) + 0.10 * exp(-spot * spot / 7.0));`}
+  float veil = soft(vec2(atan(p.x, p.y) * 9.0, h * 3.0) + 21.0);           // drawn out along the range, its edges frayed
+  c = mix(c, mist * 1.05, 0.40 * exp(-pow((h - 0.85 - 0.9 * (bank - 0.5) - 0.7 * (veil - 0.5) - 0.30 * (fine - 0.5)) / 0.24, 2.0)) * smoothstep(9.0, 13.0, d) * smoothstep(0.36, 0.72, veil));
+  c += vec3(0.007, 0.066, 0.060) * hung * rim * (0.35 + 0.65 * patch_ + 0.5 * fine);
+  // Three towns, far off, each close about its own hill: walls and roofs just to be made out, a window here and there, thickest at the middle.
+  vec2 t1 = (p - vec2(-1.55, -5.3)) / vec2(0.26, 0.20); vec2 t2 = (p - vec2(-5.4, 1.1)) / vec2(0.17, 0.22); vec2 t3 = (p - vec2(-1.4, 5.6)) / vec2(0.22, 0.17);
+  float town = exp(-dot(t1, t1)) + 0.8 * exp(-dot(t2, t2)) + 0.8 * exp(-dot(t3, t3)); town *= smoothstep(0.30, 0.62, soft(p * 6.5 + 2.0)) * 1.15;
+  vec2 cell = floor(gl_FragCoord.xy / vec2(4.0, 5.0)); vec3 luck = fract(sin(vec3(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.13)), dot(cell, vec2(73.16, 52.24)))) * 43758.55);
+  vec2 from = (gl_FragCoord.xy - (cell + 0.3 + 0.4 * luck.xy) * vec2(4.0, 5.0)) * vec2(1.5, 1.0); float spot = dot(from, from);      // a pixel here is half as wide again as it is high
+  c = mix(c, vec3(0.040, 0.036, 0.074) * (0.45 + 1.1 * luck.y), 0.75 * smoothstep(0.22, 0.50, town * (0.7 + 0.6 * luck.x)));
+  c += vec3(0.030, 0.014, 0.005) * smoothstep(0.05, 0.9, town);
+  c += vec3(1.0, 0.55, 0.20) * step(luck.z + 0.002, 0.26 * smoothstep(0.08, 0.95, town) + 0.004 * smoothstep(7.5, 6.5, d) * smoothstep(0.5, 0.3, h)) * (0.12 + 0.88 * luck.x * luck.x) * (0.85 * exp(-spot / 1.1) + 0.10 * exp(-spot / 9.0));`}
   gl_FragColor = vec4(c, 1.0);
 }`,
     toneMapped: false, fog: false, side: THREE.DoubleSide,
@@ -171,7 +175,7 @@ ${day ? `  float shade = mix(0.66, 1.0, smoothstep(0.34, 0.60, soft(p * 0.30 + 8
   await paint(ctx, target, mesh, size.strips, pace, (i) => strip.value.set(i / size.strips, 1 / size.strips));
 
   // Round the hills and inside the stars, which stand 380 m from the room.
-  // After hours something keeps a fire beyond one pass, ten degrees east of north: an ember's light in the cleft that comes and goes as slowly as a breath.
+  // After hours something keeps a fire beyond one pass, ten degrees east of north: an ember's light in the sky behind it, the crest dark before it, that comes and goes as slowly as a breath.
   const wall = new THREE.CylinderGeometry(308, 308, 190, 64, 1, true);
   wall.translate(0, 65, 50);
   const far = new THREE.Mesh(wall, new THREE.ShaderMaterial({
@@ -182,10 +186,10 @@ void main() {
   float up = atan(vWay.y, length(vWay.xz));
   if (up > ${glsl(size.high)}) discard;
   vec4 c = textureLod(far, vec2(atan(vWay.x, vWay.z) / ${glsl(TAU)} + 0.5, clamp((up - ${glsl(size.low)}) / ${glsl(size.high - size.low)}, 0.03, 0.999)), 0.0);
-${day ? '  if (c.a < 0.03) discard;\n  gl_FragColor = vec4(c.rgb / c.a, c.a);' : `  vec2 off = vec2(atan(vWay.x, -vWay.z) - 0.180, up - 0.116) / vec2(0.070, 0.040);
+${day ? '  if (c.a < 0.03) discard;\n  gl_FragColor = vec4(c.rgb / c.a, c.a);' : `  vec2 off = vec2(atan(vWay.x, -vWay.z) - 0.180, up - 0.100) / vec2(0.115, 0.036);
   float glow = exp(-dot(off, off)) * (0.78 + 0.22 * sin(time * 0.33));
   if (c.a < 0.03 && glow < 0.01) discard;
-  gl_FragColor = vec4(mix(vec3(0.95, 0.42, 0.15), c.rgb / max(c.a, 0.03) + vec3(0.95, 0.40, 0.13) * 0.14 * glow * smoothstep(-0.75, 0.0, off.y), step(0.03, c.a)), mix(0.50 * glow, 1.0, c.a));`}
+  gl_FragColor = vec4(mix(vec3(0.95, 0.42, 0.15), c.rgb / max(c.a, 0.03) + vec3(0.95, 0.40, 0.13) * 0.012 * glow, step(0.03, c.a)), mix(0.72 * glow, 1.0, c.a));`}
   #include <colorspace_fragment>
   gl_FragColor.rgb += (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) - 0.5) / 200.0;
 }`,

@@ -2127,14 +2127,14 @@ float vlCov = 0.0;
         float in_ = clamp((R * (1.0 - r) + leafy) / px + 0.5, 0.0, 1.0);
         if (in_ <= 0.0) continue;
         vlCov = max(vlCov, in_ * smoothstep(-0.052, -0.030, leafy + 0.05 * (1.0 - r)));      ${'' /* sky through it, where the leaves are thin */}
-        float lit_ = 0.46 + 0.62 * p.y + 0.26 * p.x + 9.0 * leafy - 0.30 * smoothstep(0.55, 1.0, r) * step(p.y, 0.1);
+        float lit_ = 0.46 + 0.50 * p.y + 0.24 * p.x + 11.0 * leafy - 0.30 * smoothstep(0.55, 1.0, r) * step(p.y, 0.1);
         vlDeep = mix(vlDeep, max(lit_, 0.08) * (0.26 + 1.02 * t), in_);      ${'' /* one clump before another: its light top against the dark foot of the next */}
       }
       vlCov = max(vlCov, clamp((0.016 + 0.012 * (1.0 - t) - abs(s + 0.03 * sin(t * 5.0 + sd * 6.0))) / px + 0.5, 0.0, 1.0) * step(t, flat_ ? 0.74 : 0.36));
       vlDeep = max(vlDeep, 0.12);
     }
-    float shade_ = 1.0 - smoothstep(0.36, 0.40, length(vec2(s * (flat_ ? 2.2 : 1.25), (t - 0.05) * 9.0)) + 1.4 * leafy);                ${'' /* the shadow it stands in */}
-    if (t < 0.15 && shade_ > vlCov) { vlCov = shade_; vlDeep = 0.20; }
+    float shade_ = 1.0 - smoothstep(0.30, 0.42, length(vec2(s * (flat_ ? 2.2 : 1.25), (t - 0.05) * 9.0)) + 2.6 * leafy);                ${'' /* the shadow it stands in */}
+    if (t < 0.15 && shade_ > vlCov) { vlCov = shade_; vlDeep = 0.30; }
   }
   #ifdef VL_A2C
   if (vlCov < 0.03) discard;
