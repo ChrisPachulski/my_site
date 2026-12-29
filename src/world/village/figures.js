@@ -788,9 +788,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   function likeness() {
     mesh.updateMatrixWorld(true);
     const { normal, color, vlAux } = geometry.attributes;
-    const [from, count] = levels.at(-1);
+    const [start, count] = actor.still ? levels[from.filter((d) => actor.still > d).length] : levels.at(-1);      // still: from how near it is that one of the plan's, who hardly moves, gives way to it
     const by = new Map();
-    for (let i = from; i < from + count; i += 3) {
+    for (let i = start; i < start + count; i += 3) {
       const light = vlAux.getY(geometry.index.getX(i));
       if (!by.has(light)) by.set(light, []);
       by.get(light).push(geometry.index.getX(i), geometry.index.getX(i + 1), geometry.index.getX(i + 2));
@@ -813,7 +813,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
     });
   }
-  return { id: actor.id, actor, mesh, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.still ?? (actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still), away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
