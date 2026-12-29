@@ -123,6 +123,31 @@ if (vVlPos.y < 1.6) for (int i = 0; i < VL_BODIES; i++) {
 // Where a cloud's shade lies by day, by its middle and half its size, [x, z, across, deep]: over the piazza's north-west and its south-east, so that the fountain
 // and the way to the street stand in the sun between them; over the library's roof; and one or two in the other districts. The street has shade enough of its own.
 const CLOUDS = [[-13, 41.5, 20, 7.5], [16, 71.5, 15, 5.5], [-20, 93, 13, 8], [50, 27, 12, 9], [-49, 9, 13, 10], [-20, -24, 14, 9]];
+// They stand still, so how deep a spot of ground is in one is a picture, made once: worked out in the shader it cost every spot of the day, under a cloud or not. SKY: the
+// corner of the ground it covers, metres a dot, and how many dots. The edges waver, and are soft by three metres and more.
+const SKY = { x: -72, z: -46, step: 0.3, wide: 480, deep: 528 };
+let sky_ = null;
+function cloudMap({ THREE }) {
+  if (sky_) return sky_;
+  const { x: left, z: near, step, wide, deep } = SKY;
+  const dots = new Uint8Array(wide * deep);
+  const clamp = (v, most) => Math.min(most, Math.max(0, v));
+  for (const [cx, cz, rx, rz] of CLOUDS) {
+    const [a, b] = [1.16 * rx + 2.3, 1.16 * (rz + 0.16 * rx) + 2.1];      // all of it, and what its edge wavers by
+    for (let j = clamp(Math.floor((cz - b - near) / step), deep); j < clamp(Math.ceil((cz + b - near) / step), deep); j += 1) {
+      const z = near + (j + 0.5) * step;
+      for (let i = clamp(Math.floor((cx - a - left) / step), wide); i < clamp(Math.ceil((cx + a - left) / step), wide); i += 1) {
+        const x = left + (i + 0.5) * step;
+        const gx = x + 1.5 * (Math.sin(z * 0.31 + 1.3) + 0.5 * Math.sin(z * 0.83 + x * 0.3)) - cx;
+        const gz = z + 1.5 * (0.7 * Math.sin(x * 0.27 + 0.4) + 0.4 * Math.sin(x * 0.71 + 2.0)) - cz - 0.16 * gx;
+        const t = clamp((Math.hypot(gx / rx, gz / rz) - 0.62) / 0.54, 1);
+        dots[j * wide + i] = Math.max(dots[j * wide + i], Math.round(255 * (1 - t * t * (3 - 2 * t))));
+      }
+    }
+  }
+  sky_ = new THREE.DataTexture(dots, wide, deep, 1028);                   // three's RedFormat
+  return Object.assign(sky_, { magFilter: 1006, minFilter: 1006, needsUpdate: true });      // and its LinearFilter
+}
 const SUN = `
 uniform highp sampler2DShadow vlShadow;
 uniform mat4 vlShadowM;
@@ -132,12 +157,10 @@ uniform vec3 vlSunDir;
 #ifdef VL_DAY
 ${'' /* The shade of a few clouds by day, where it falls on the ground: a spot over the ground is in it by the sun's own slant, so a wall and its foot agree. Soft by three */}
 ${'' /* metres and more, and never the whole of the sun: what lies in it still has its shadow. How much of the sun is left. */}
+uniform sampler2D vlClouds;                                            ${'' /* cloudMap() */}
+vec2 vlSkyward(vec2 g) { return (g - vec2(${SKY.x.toFixed(1)}, ${SKY.z.toFixed(1)})) / vec2(${(SKY.wide * SKY.step).toFixed(1)}, ${(SKY.deep * SKY.step).toFixed(1)}); }
 float vlCloud(vec3 p) {
-  vec2 g = p.xz - vlSunDir.xz * ((p.y + 0.45) / vlSunDir.y);
-  g += 1.5 * vec2(sin(g.y * 0.31 + 1.3) + 0.5 * sin(g.y * 0.83 + g.x * 0.3), 0.7 * sin(g.x * 0.27 + 0.4) + 0.4 * sin(g.x * 0.71 + 2.0));
-  float c = 0.0;
-${CLOUDS.map(([x, z, rx, rz]) => `  c = max(c, 1.0 - smoothstep(0.62, 1.16, length((g - vec2(${x.toFixed(1)}, ${z.toFixed(1)}) - vec2(0.0, 0.16) * (g.x - ${x.toFixed(1)})) / vec2(${rx.toFixed(1)}, ${rz.toFixed(1)}))));`).join('\n')}
-  return 1.0 - 0.80 * c;
+  return 1.0 - 0.80 * textureLod(vlClouds, vlSkyward(p.xz - vlSunDir.xz * ((p.y + 0.45) / vlSunDir.y)), 0.0).r;
 }
 #endif
 ${'' /* The still geometry's shadow: sixteen texels weighted as a tent three wide, so an edge is soft by its own */}
@@ -213,11 +236,12 @@ float vlOffGround(vec3 n) {
   vec2 way_ = vec2(cos(turn_), sin(turn_)) * (far_ * 1.05);            ${'' /* the looks lie as they always do: the round is turned and sized once, and laid on the map by its two sides */}
   vec3 at_ = (vlShadowM * vec4(mid_.x, -0.20, mid_.y, 1.0)).xyz - vec3(0.0, 0.0, 0.0010);
   vec3 along = vlShadowM[0].xyz * way_.x + vlShadowM[2].xyz * way_.y; vec3 aside = vlShadowM[2].xyz * way_.x - vlShadowM[0].xyz * way_.y;
+  vec2 over_ = vlSkyward(mid_); vec2 on_ = way_ / vec2(${(SKY.wide * SKY.step).toFixed(1)}, ${(SKY.deep * SKY.step).toFixed(1)}); vec2 by_ = vec2(-way_.y, way_.x) / vec2(${(SKY.wide * SKY.step).toFixed(1)}, ${(SKY.deep * SKY.step).toFixed(1)});
   for (int i = 0; i < 12; i++) {
     vec3 s = at_ + along * VL_LOOKS[i].x + aside * VL_LOOKS[i].y;
-    sum += any(lessThan(s.xy, vec2(0.004))) || any(greaterThan(s.xy, vec2(0.996))) ? 0.85 : texture(vlShadow, s);
+    sum += any(lessThan(s.xy, vec2(0.004))) || any(greaterThan(s.xy, vec2(0.996))) ? 0.85 : texture(vlShadow, s) * (1.0 - 0.80 * textureLod(vlClouds, over_ + on_ * VL_LOOKS[i].x + by_ * VL_LOOKS[i].y, 0.0).r);
   }
-  return sum / 12.0 * vlCloud(vec3(mid_.x, -0.45, mid_.y));            ${'' /* a cloud's shade is soft by more than the round is wide: asked for once. Twelve times, by day, it was a twentieth of the frame */}
+  return sum / 12.0;
   #endif
 }
 vec3 vlShaded(vec3 n, float open_, vec3 sun_) {
@@ -321,7 +345,7 @@ const need = (source, find, put) => {
 export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o } = {}) {
   const [cut, soft, wet] = [sort === 'cards', sort === 'soft', sort === 'floor' || sort === 'stone'];      // wet: some of it mirrors
   const day = mode === 'day';
-  uniforms = day ? uniforms : { ...uniforms, vlSkyClock: skyClock, auMap: skyMap.soft };
+  uniforms = day ? { ...uniforms, vlClouds: { value: cloudMap({ THREE }) } } : { ...uniforms, vlSkyClock: skyClock, auMap: skyMap.soft };
   const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : sort === 'floor' ? { ...uniforms, vlFoot: { value: footing({ THREE }, mode).texture }, vlFootS: { value: footing({ THREE }, mode, STREET).texture } } : uniforms;
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || cut || soft ? THREE.DoubleSide : THREE.FrontSide });
   m.name = o.parts ? 'village-figure' : cut ? 'village-cut' : soft ? 'village-soft' : 'village';
@@ -331,7 +355,7 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   m.userData.uniforms = own;
   m.userData.long = !cut && !soft;                                    // the card is a quarter to half a second at its first draw (engine.js primed())
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-34';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-35';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
