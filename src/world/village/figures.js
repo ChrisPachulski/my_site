@@ -157,8 +157,8 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
     float h = fgHair(p, lie, 0.0052, px);
     float c = fgHair(p + 3.0, lie, 0.017, px);
     float along = dot(p, lie); vec3 across = p - lie * along;
-    float u = fract(along / 0.019 + 2.6 * vlNoise(across / 0.0062 + vec3(0.0, along / 0.060, 0.0)));
-    float lock = (u * (1.0 - smoothstep(0.84, 1.0, u)) - 0.40) * fgFade(0.012, px);
+    float lock = 0.0;
+    if (px < 0.0102) { float u = fract(along / 0.019 + 2.6 * vlNoise(across / 0.0062 + vec3(0.0, along / 0.060, 0.0))); lock = (u * (1.0 - smoothstep(0.84, 1.0, u)) - 0.40) * fgFade(0.012, px); }
     return vec2(h + 1.8 * c + 1.5 * lock, 0.62 * h + 0.30 * c + 0.46 * lock);
   }
   if (kind == 53.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0034, px); float b = vlNoise(p * 55.0) - 0.5; return vec2(0.55 * h + 0.5 * b, 0.24 * h + 0.16 * b); }      // short and close: a sheen that breaks over the muscle
@@ -167,18 +167,21 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
   if (kind == 56.0) {                                                 // a thread, the yarn's streaks, what sitting and carrying have creased, and the small folds between those that are modelled
     float turn = n.x * n.x / max(n.x * n.x + n.z * n.z, 0.001);        // the warp hangs, the weft goes round: across it is x before and behind, z at the sides
     float round_ = mix(p.x, p.z, step(0.5, turn));
-    float over = mix(sin(p.x * 2620.0), sin(p.z * 2620.0), turn) * sin(p.y * 2620.0) * fgFade(0.0024, px);
-    float slub = (1.20 * mix(vlNoise(vec3(p.x * 480.0, p.y * 110.0, 3.0)), vlNoise(vec3(p.z * 480.0, p.y * 110.0, 5.0)), turn) + 0.55 * mix(vlNoise(vec3(p.x * 150.0, p.y * 480.0, 7.0)), vlNoise(vec3(p.z * 150.0, p.y * 480.0, 9.0)), turn) - 0.875) * fgFade(0.0032, px);      // thick and thin places of the yarn, the weft's fainter
-    float streak = (mix(vlNoise(vec3(p.x * 135.0, p.y * 6.0, 11.0)), vlNoise(vec3(p.z * 135.0, p.y * 6.0, 13.0)), turn) + 0.35 * vlNoise(vec3(round_ * 5.0, p.y * 120.0, 15.0)) - 0.675) * fgFade(0.012, px);      // yarn of another spinning, a hand's breadth and more of it: what is left of the weave at three metres
+    float over = 0.0; float slub = 0.0; float streak = 0.0;            // nothing is worked out that a pixel is too wide to show
+    if (px < 0.0028) {
+      over = mix(sin(p.x * 2620.0), sin(p.z * 2620.0), turn) * sin(p.y * 2620.0) * fgFade(0.0024, px);
+      slub = (1.20 * mix(vlNoise(vec3(p.x * 480.0, p.y * 110.0, 3.0)), vlNoise(vec3(p.z * 480.0, p.y * 110.0, 5.0)), turn) + 0.55 * mix(vlNoise(vec3(p.x * 150.0, p.y * 480.0, 7.0)), vlNoise(vec3(p.z * 150.0, p.y * 480.0, 9.0)), turn) - 0.875) * fgFade(0.0032, px);      // thick and thin places of the yarn, the weft's fainter
+    }
+    if (px < 0.0102) streak = (mix(vlNoise(vec3(p.x * 135.0, p.y * 6.0, 11.0)), vlNoise(vec3(p.z * 135.0, p.y * 6.0, 13.0)), turn) + 0.35 * vlNoise(vec3(round_ * 5.0, p.y * 120.0, 15.0)) - 0.675) * fgFade(0.012, px);      // yarn of another spinning, a hand's breadth and more of it: what is left of the weave at three metres
     float w = vlNoise(p * vec3(26.0, 5.0, 26.0) + 2.2 * vlNoise(p * 7.0));
     float fold = exp(-22.0 * (w - 0.5) * (w - 0.5));                    // a round crest: a crease here drew a leaf with a hard edge in the sun
     fold *= fgFade(0.05, px);
-    float s = 1.0 - abs(2.0 * vlNoise(p * vec3(23.0, 15.0, 23.0) + 1.6 * vlNoise(p * 11.0 + 4.0)) - 1.0);
-    float crease = (s * s * s - 0.35) * smoothstep(0.30, 0.65, vlNoise(p * 5.0 + 8.0)) * fgFade(0.030, px);
+    float crease = 0.0;
+    if (px < 0.0255) { float s = vlNoise(p * vec3(24.0, 13.0, 24.0) + 1.1 * vlNoise(p * 9.0 + 4.0)) - 0.5; crease = (exp(-34.0 * s * s) - 0.45) * smoothstep(0.30, 0.65, vlNoise(p * 5.0 + 8.0)) * fgFade(0.030, px); }
     float worn = vlNoise(p * 9.0) + 0.5 * vlNoise(p * 31.0) - 0.75;    // washed and faded, never evenly, most where the sun lies on it
     fgWorn = clamp(0.30 + 0.9 * worn + 0.45 * smoothstep(0.25, 0.85, n.y) + 0.25 * crease, 0.0, 1.0);
     float mud = smoothstep(0.62, 0.10, p.y) * smoothstep(0.35, 0.75, vlNoise(p * vec3(14.0, 6.0, 14.0)) + 0.3 * smoothstep(0.30, 0.12, p.y));
-    return vec2(0.05 * over + 0.20 * slub + 0.22 * streak + 2.0 * fold + 1.5 * crease, 0.06 * over + 0.21 * slub + 0.13 * streak + 0.09 * (fold - 0.45) + 0.15 * crease + 0.14 * worn - 0.30 * mud);
+    return vec2(0.05 * over + 0.20 * slub + 0.22 * streak + 1.8 * fold + 0.8 * crease, 0.06 * over + 0.21 * slub + 0.13 * streak + 0.09 * (fold - 0.45) + 0.15 * crease + 0.14 * worn - 0.30 * mud);
   }
   if (kind == 57.0) {                                                 // hide: pores, the wrinkles between them, and where it is rubbed pale
     float pore = (vlNoise(p * 420.0) - 0.5) * fgFade(0.0024, px);
@@ -248,8 +251,8 @@ if (fgKind == 56.0) {                                                 // a dark 
   fgUp.y *= 1.0 + 0.6 * smoothstep(0.45, 0.08, grey);
   diffuseColor.rgb = mix(diffuseColor.rgb, (grey + 0.02) * vec3(1.12, 1.03, 0.90), 0.34 * fgWorn);
 } else if (fgKind == 51.0) {                                          // blood that comes and goes under it, and the street's dust on feet and shins
-  float blood = vlNoise(vFg * 34.0 + 17.0) * 0.6 + vlNoise(vFg * 11.0 + 5.0) * 0.4;
-  diffuseColor.rgb *= mix(vec3(0.95, 1.05, 1.15), vec3(1.00, 0.91, 0.89), smoothstep(0.34, 0.68, blood));
+  float blood = vlNoise(vFg * 34.0 + 17.0) * 0.5 + vlNoise(vFg * 11.0 + 5.0) * 0.3 + vlNoise(vFg * 105.0) * 0.2;
+  diffuseColor.rgb *= mix(vec3(0.96, 1.08, 1.20), vec3(0.98, 0.85, 0.82), smoothstep(0.34, 0.64, blood));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.29, 0.21), 0.42 * smoothstep(0.34, 0.03, vFg.y) * smoothstep(0.30, 0.62, vlNoise(vFg * vec3(60.0, 24.0, 60.0))));
 }
 if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
@@ -440,7 +443,7 @@ function lent({ THREE }, source, bones) {
         if ((name === 'head' || /^tail/.test(name) || (name === 'pelvis' && finish === 'skin')) !== top || !own.has(name)) return false;      // the tail is the head's
         if (role === 'limbs' && !(/^(upperarm|forearm|hand|shin|foot)/.test(name) && (JSON.stringify(ramp) === bare || (finish === 'hide' && /^foot/.test(name))))) return false;
         if (/^hand/.test(name) && !own_ && finish !== 'nail' && middle !== '#cfc2b0') return false;         // but a paw's claws
-        if (role === 'limbs' && /^upperarm/.test(name) && (v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld), reach(name.at(-1))) < 0.5) return false;      // an arm thicker than the sleeve lent with it came through the cloth
+        if (role === 'limbs' && /^upperarm/.test(name) && (v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld), reach(name.at(-1))) < 0.72) return false;      // an arm thicker than the sleeve lent with it came through the cloth
         return !(name === 'chest' && finish === 'skin' && v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).y < pelvis(s.userData.bones) * 1.385);      // a child in the arm
       };
       const index = o.geometry.index;
