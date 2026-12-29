@@ -419,6 +419,10 @@ function describeLight(light) {
 // room's inside. The other side's, seen only through the door, take the slots that are left.
 const DOOR_Z = 15.3;                                                 // in the door's reveal (shell.js ROOM.door)
 const OTHER_SIDE = 0.05;
+// The town's lamps that light the door's passage after hours, as village/index.js lights them (scripts/check-door.mjs holds the two to each other). They burn from
+// the start of a walk, so the bronze leaves are lit the same before the town stands and after it; it then takes them over (furnish()).
+export const PORCH = [['#cdb4ff', 160, 26, [0, 16.5, 34.5]], ['#ffa552', 48, 13, [-3.1, 5.3, 23.6]], ['#ffa552', 48, 13, [3.1, 5.3, 23.6]]];
+const outside = (color, intensity, distance, pos, lamp = null) => ({ kind: 'point', name: 'outside', color: rig.color(color), intensity, distance, decay: 2, pos, reach: distance, centre: pos, out: true, lamp });
 const walkScore = (d, pose) => lightScore(d, pose) * (pose.pos.z > DOOR_Z === !!d.out ? 1 : OTHER_SIDE);
 
 // How much of a light a pose sees: nothing when its region is wholly outside a generous cone round
@@ -492,9 +496,17 @@ async function primed(renderer, root, scene, yieldEach, at = (work) => work()) {
   scene.traverse((o) => { if (o.isLight) lamps.push(o); });
   const was = renderer.getScissorTest();
   const dot = (o) => {
-    const { frustumCulled, visible, children } = o;
+    const { frustumCulled, visible, children, onBeforeRender } = o;
     const pending = renderer.shadowMap.needsUpdate;
     Object.assign(o, { frustumCulled: false, visible: true, children: [] });
+    // What chooses its own runs by the eye (bundle.js, figures.js throng()) may find nothing to show nobody: then one triangle of it.
+    if (o.isBatchedMesh) o.onBeforeRender = (...a) => {
+      onBeforeRender.apply(o, a);
+      if (o._multiDrawCount) return;
+      o._multiDrawStarts[0] = 0;
+      o._multiDrawCounts[0] = 3;
+      o._multiDrawCount = 1;
+    };
     alone.children = [...lamps, o];                                    // lent, not moved
     renderer.shadowMap.needsUpdate = false;
     renderer.setScissorTest(true);
@@ -502,7 +514,7 @@ async function primed(renderer, root, scene, yieldEach, at = (work) => work()) {
     renderer.render(alone, nobody);
     renderer.setScissorTest(was);
     renderer.shadowMap.needsUpdate = pending;
-    Object.assign(o, { frustumCulled, visible, children });
+    Object.assign(o, { frustumCulled, visible, children, onBeforeRender });
   };
   while (left.length && !gl.isContextLost()) {
     const some = [];
@@ -681,7 +693,8 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
     const points = Array.from({ length: POINT_SLOTS }, () => new THREE.PointLight(0xffffff, 0));
     for (const s of spots) lights.group.add(s, s.target);
     for (const pt of points) lights.group.add(pt);
-    const scores = (pose) => data.map((d) => lightScore(d, pose));
+    if (mode === 'night') data.push(...PORCH.map(([color, candela, distance, at]) => outside(color, candela, distance, new THREE.Vector3(...at))));
+    const scores = (pose) => data.map((d) => (d.out ? 0 : lightScore(d, pose)));
     pool = { data, spots, points, walkScores: (pose) => data.map((d) => walkScore(d, pose)), rail: poses.map(scores), named: Object.fromEntries(Object.entries(named).map(([k, v]) => [k, scores(v)])), edu: scores(eduPose), table: scores(tablePose), key: '' };
   }
   // What the floor shows of the room on it (mirror.js): what stands on it shades it, and its polish gives the room back.
@@ -1158,7 +1171,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     camera.near = NEAR;
     if (room.annex) {
       if (fk > 0 && pose.pos.z > DOOR_Z) camera.near = NEAR_OUT;
-      room.annex.place({ eye: pose.pos, walking: fk > 0, shadows: renderer.shadowMap.needsUpdate, camera, held: room.pool?.held.point ?? [] });
+      room.annex.place({ eye: pose.pos, walking: fk > 0, shadows: renderer.shadowMap.needsUpdate, camera, held: room.pool?.held.point ?? [], lampOf: (h) => room.pool.data[h.i]?.lamp });
     }
     const { w, h } = size();
     const aspect = w / h;
@@ -1331,7 +1344,10 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // Whether the graphics context is gone, or turns out to be within LOST_MS: until the page is told, all that is asked of it fails without a word.
   async function contextWent() {
     const gen = generation;
-    if (!lost && !renderer.getContext().isContextLost()) await new Promise((go) => setTimeout(go, LOST_MS));
+    const gl = renderer.getContext();
+    if (!lost && !gl.isContextLost()) await new Promise((go) => setTimeout(go, LOST_MS));
+    // Gone, and the page not told yet: whoever asks goes by what onLost() leaves, so they wait for it.
+    while (!lost && !disposed && gen === generation && gl.isContextLost()) await new Promise((go) => setTimeout(go, 10));
     return lost || gen !== generation || renderer.getContext().isContextLost();
   }
   // Resolves with the room once it stands again after a loss, or with null when it will not.
@@ -1394,11 +1410,11 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // null when the context was lost or the engine disposed while it built.
   // The annex: what stands outside the door, built by make (village/index.js) into a register for walk
   // mode alone, so the page without it carries none of it. make(ctx) resolves
-  //   { group, lights, place({ eye, walking, shadows, camera, held }), dispose() }      ctx.prime(root): resolves once root can be drawn without a wait
+  //   { group, lights, place({ eye, walking, shadows, camera, held, lampOf }), dispose() }      ctx.prime(root): resolves once root can be drawn without a wait
   // ctx.early(root): the card begins on root's programs now, and make goes on
   // group joins the scene; lights ([{ name, color, candela, distance, pos }]) join the pool's points,
   // scored only while walking; place() runs with every placed frame, before it is drawn (held: the
-  // pool's point slots, each { i, level }, i counting on from first); dispose() frees what the scene's
+  // pool's point slots, each { i, level }; lampOf(one): which of lights it carries); dispose() frees what the scene's
   // traversal does not reach. A register that is on screen gets it compiled and uploaded first.
   // Built ahead (annex(make, { ahead })): with the visitor still on the page, at its idle times; hurry() is for when they come.
   let annexOf = null;
@@ -1439,7 +1455,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         ask(renderer, root, r.scene);
         begun = begun.then(() => (!gone() && room === r && (freeTo || ahead) ? primed(renderer, root, r.scene, ahead ? still : pace?.yield, shown) : null)).catch(() => {});      // what fails here is asked for again below
       };
-      const annex = await make({ early, THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), first: r.pool?.data.length ?? 0, yieldEach: pace?.yield, prime });
+      const annex = await make({ early, THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), yieldEach: pace?.yield, prime });
       await begun;
       if (rooms[r.mode] === r && !gone()) {
         for (const part of [...annex.group.children]) {
@@ -1461,7 +1477,12 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         return;
       }
       if (r.pool) {
-        const more = annex.lights.map((l) => ({ kind: 'point', name: l.name, color: rig.color(l.color), intensity: l.candela, distance: l.distance, decay: 2, pos: l.pos, reach: l.distance, centre: l.pos, out: true }));
+        const more = [];
+        for (const l of annex.lights) {
+          const here = r.pool.data.find((d) => d.out && d.pos.distanceTo(l.pos) < 0.01);
+          if (here) here.lamp = l;                                     // one of PORCH: it goes on burning
+          else more.push(outside(l.color, l.candela, l.distance, l.pos, l));
+        }
         r.pool.data.push(...more);
         for (const s of [...r.pool.rail, ...Object.values(r.pool.named), r.pool.edu, r.pool.table]) s.push(...more.map(() => 0));
       }
@@ -1471,7 +1492,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       freeScores = null;
       request();
     })().catch(async (e) => {
-      if (disposed || await contextWent()) return;
+      if (disposed || gen !== generation || await contextWent()) return;
       console.warn('world: the village did not build', e);             // the room goes on without it, its door on the sky
       annexOf = null;
     }).finally(() => {
@@ -1882,6 +1903,9 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     async annex(make, { ahead = false } = {}) {
       aheadMake = ahead ? make : null;
       if (!ahead) annexOf = make;
+      const ours = () => !disposed && (ahead ? aheadMake : annexOf) === make;
+      // Asked for while the room is on its way back after a loss: there is nothing to build it into yet.
+      if (make && !room && generation && (!(await standsAgain()) || !ours())) return !!room?.annex;
       for (;;) {
         const gen = generation;
         if (ahead && room) await furnish(room, pacer(false), make);
@@ -1889,7 +1913,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         if (gen === generation || !make || room?.annex) return !!room?.annex;
         // The context went while it was built, and what there was of it: once the room stands again it is built anew.
         if (!room && !(await standsAgain())) return false;
-        if (disposed || (ahead ? aheadMake : annexOf) !== make) return !!room?.annex;
+        if (!ours()) return !!room?.annex;
       }
     },
     // The visitor has come while it was being built ahead.

@@ -12,16 +12,34 @@ import tkit
 from tkit import TAU, geo, join, lathe, move, place, scatter, turn
 
 
-def flower(petals, long, cup, stem):
+EYES = {'stone-petal-red': 'stone-fur-black', 'stone-petal-gold': 'stone-leather'}      # a poppy's heart is black
+
+
+def flower(petals, long, cup, stem, wild=False):
     """(stem and leaves, petals, eye) of one flower, a few triangles each. cup 0 is a flat star of petals, above that a bowl as deep."""
-    stalk = tkit.tube([(0, 0, 0), (0.008, stem, 0)], [0.0036, 0.0026], 3)
-    blades = [turn(turn(tkit.prism([(-0.010, 0), (0.010, 0), (0.002, tall)], -0.001, 0.001, 'z'), 'x', 34), 'y', a) for a, tall in ((30, 0.11), (190, 0.08))]
-    if cup:
+    if wild:                                                        # out of doors: thin in the stalk, with narrow leaves and a second one still shut; what is sold cut or stands in a pot is plain
+        stalk = join(tkit.tube([(0, 0, 0), (0.016, stem * 0.55, 0.004), (0.008, stem, 0)], [0.0024, 0.0020, 0.0017], 3),
+                     tkit.tube([(0, 0, 0), (-0.030, stem * 0.52, 0.012), (-0.050, stem * 0.70, 0.022), (-0.066, stem * 0.66, 0.030)], [0.0019, 0.0016, 0.0014, 0.0012], 3),      # and one still in bud, which hangs its head
+                     move(lathe([(0, -0.022), (0.0078, -0.009), (0, 0.004)], 4), -0.067, stem * 0.655, 0.031))
+        blades = [turn(turn(tkit.prism([(-0.006, 0), (0.006, 0), (0.009, tall * 0.5), (0.001, tall), (-0.006, tall * 0.45)], -0.0008, 0.0008, 'z'), 'x', lean), 'y', a) for a, tall, lean in ((30, 0.12, 34), (150, 0.10, 48), (265, 0.09, 40))]
+    else:
+        stalk = tkit.tube([(0, 0, 0), (0.008, stem, 0)], [0.0036, 0.0026], 3)
+        blades = [turn(turn(tkit.prism([(-0.010, 0), (0.010, 0), (0.002, tall)], -0.001, 0.001, 'z'), 'x', 34), 'y', a) for a, tall in ((30, 0.11), (190, 0.08))]
+    if cup and petals == 4:                                         # a poppy: four broad thin petals that lap, crumpled at the rim
+        n = 12
+        head = lathe([(0.004, 0), (long * 0.62, cup * 0.28), (long, cup), (long * 0.60, cup * 0.40), (0, cup * 0.12)], n)
+        for v in head.verts:
+            a, q = math.atan2(v.co.x, v.co.z), math.hypot(v.co.x, v.co.z) / long
+            lobe = abs(math.cos(2 * a)) ** 0.5
+            v.co.x *= 1 - 0.20 * q * (1 - lobe)
+            v.co.z *= 1 - 0.20 * q * (1 - lobe)
+            v.co.y += cup * q * q * (0.20 * math.cos(2 * a + 0.6) + 0.16 * math.sin(7 * a) - 0.25 * (1 - lobe))
+    elif cup:
         head = lathe([(0.004, 0), (long * 0.7, cup * 0.35), (long, cup), (long * 0.55, cup * 0.45), (0, cup * 0.12)], petals + 1)
     else:
         star = [((long if k % 2 else long * 0.42) * math.cos(math.pi * k / petals), (long if k % 2 else long * 0.42) * math.sin(math.pi * k / petals)) for k in range(2 * petals)]
         head = turn(tkit.prism(star, -0.001, 0.002, 'z'), 'x', -90)
-    eye = lathe([(0.0075, 0.002), (0.006, 0.008), (0, 0.009)], 5)
+    eye = lathe([(0.0105, 0.001), (0.0085, 0.010), (0, 0.012)], 7) if petals == 4 else lathe([(0.0075, 0.002), (0.006, 0.008), (0, 0.009)], 5)
     return geo(join(stalk, *blades)), geo(move(head, 0.008, stem, 0)), geo(move(eye, 0.008, stem + cup * 0.12, 0))
 
 
@@ -47,16 +65,16 @@ def drifts(r, spots, wide, count):
 def beds(m):
     r = tkit.rng('beds')
     kinds = (
-        ('stone-petal-red', flower(7, 0.021, 0.026, 0.15), [(15.6, 31.6), (-18.4, 31.4), (24.4, 30.6), (-25.6, 31.4)], 1.1, 15),
-        ('stone-petal-white', flower(8, 0.024, 0, 0.10), [(17.6, 31.7), (-15.4, 31.5), (22.6, 31.8), (-22.8, 31.8), (14.9, 27.5), (-15.2, 26.4)], 1.1, 12),
-        ('stone-petal-violet', flower(5, 0.014, 0.022, 0.13), [(19.6, 30.8), (-20.6, 31.6), (26.0, 31.6), (-14.6, 29.4), (16.2, 23.5)], 0.9, 12),
-        ('stone-petal-gold', flower(6, 0.022, 0, 0.12), [(21.0, 31.9), (-24.2, 30.4), (15.0, 30.0), (-17.0, 28.6)], 0.9, 12),
+        ('stone-petal-red', flower(4, 0.038, 0.024, 0.21, True), [(15.6, 31.6), (-18.4, 31.4), (24.4, 30.6), (-25.6, 31.4)], 1.1, 15),
+        ('stone-petal-white', flower(8, 0.024, 0, 0.10, True), [(17.6, 31.7), (-15.4, 31.5), (22.6, 31.8), (-22.8, 31.8), (14.9, 27.5), (-15.2, 26.4)], 1.1, 12),
+        ('stone-petal-violet', flower(5, 0.014, 0.022, 0.13, True), [(19.6, 30.8), (-20.6, 31.6), (26.0, 31.6), (-14.6, 29.4), (16.2, 23.5)], 0.9, 12),
+        ('stone-petal-gold', flower(6, 0.022, 0, 0.12, True), [(21.0, 31.9), (-24.2, 30.4), (15.0, 30.0), (-17.0, 28.6)], 0.9, 12),
     )
     for petal, (stalk, head, eye), spots, wide, count in kinds:
         at = [place(x, -0.03, z, 360 * r.random(), 0.65 + 0.55 * r.random() ** 2) @ tkit.rot('x', 16 * (r.random() - 0.5)) @ tkit.rot('z', 16 * (r.random() - 0.5)) for x, z in drifts(r, spots, wide, count)]
         m.add('stone-leaf-box', scatter(stalk, at))
         m.add(petal, scatter(head, at), 'day')
-        m.add('stone-petal-gold' if petal != 'stone-petal-gold' else 'stone-leather', scatter(eye, at), 'day')
+        m.add(EYES.get(petal, 'stone-petal-gold'), scatter(eye, at), 'day')
         bud = geo(lathe([(0, 0.0), (0.007, 0.006), (0.009, 0.018), (0, 0.036)], 5))
         tall = float(head.V[:, 1].min())
         m.add(petal, scatter(bud, [M @ tkit.shift(0.008, tall, 0) for M in at]), 'night')

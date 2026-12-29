@@ -47,7 +47,7 @@ What makes it differ is an order taken from where things lie in memory: going th
 | `districts/` | A file each district past the forecourt: what stands there besides what `layout.py` places, and who. |
 | `forecourt.py` | The cast: who stands where in each register, their pose, and the work they do over and over. By Office hours seven Romans and three dachshunds; after hours seven animal folk and the wyrmling. |
 | `people.py` | A person: body, hands reached to what they work at, tunic, toga, cloak, apron, made in the pose they hold. |
-| `heads.py` | Heads: the Romans', and cat, boar, mouse, badger, raccoon and fox. |
+| `heads.py` | Heads: the Romans', and cat, boar, mouse, badger, raccoon and fox. `THROAT` says how each kind's coat lies on its throat (`collar()`, on the head's bone); the neck has a coat of its own under it (`people.bust()`), so that nothing gapes when a chin is lifted. |
 | `companions.py` | The dachshunds (`COATS` is the one place their coats are set) and the wyrmling. |
 | `sculpt.py` | What those are sculpted with: solids as distance fields, blended and carved, then skinned (`mould()`) with normals from the solid itself. The lion's mask and the olive's bole are made with it too. |
 | `flora.py` | The trees. See below. |
@@ -72,6 +72,7 @@ forecourt alone, so the boards and the other three districts keep the plain ones
 |---|---|
 | `fronts.py` | Awnings, hanging signs, lanterns and brackets, strings of lamps, street shrines, and the shops' insides. |
 | `walls.py` | Doors, windows and shutters, casements and flower boxes, grilles, pipes, climbers, the kerb, joists, eaves. A climber is `patch()`, fourteen leaves laid like tiles, set down where `clothe()` says; the west, the south and the east use the same two. Each leaf is a card (`cards()`, a `flora.Leafage`), and its paint says which leaf the site cuts out of it. |
+| `walls.py` `washing()` | What hangs on every line in the town: eight cuts, pegged out by `pegged()` and hung by `hang()` on a rope that sinks where the load is (`laden()`). Its stuff is `stone-wash-<hue>`: what is made of it is moved by the wind, and must hang under a line that `src/world/village/wind.js` `LINES` has. Move a line here and move it there: the console says how many corners are under none. |
 | `market.py` | The three stalls, each a trade of its own in each register, and the cart. |
 | `trades.py` | The oven and its loaves, the forge, the money-changer's table and chest, the tavern's tables. |
 | `square.py` | The fountain, the benches, the braziers, the jars, the pots and what grows in them, what lies on the paving. |
@@ -196,6 +197,8 @@ or two, because each is built as a pose, a skeleton and what is in the hands, an
 
 - **An entry** is `'name-d': (x, z, faces, somebody('name-d', height, breadth, pose, lend))`, and the same with `-n` for the animal in that place after hours. `lend` says whose body, whose head, whose hands
   (`limbs`), and `dye`: the lender's cloth by name, then a ramp from `WORN`. Both lenders must be in the same file, so the street borrows from the street.
+- **What is held** is made by the pose, and is in the file once: give `holds='whoever-d'` to the second one who carries the same thing in the same hand. Such a figure keeps one tiny face, because
+  `export_site.py` cannot write a node without any.
 - **Hands do not close.** They are lent as they were made: `client` has a fist and a point, `watcher-d` a fist and a cup, the smiths a grip in each. Choose the lender for what is to be held.
   The build prints `REACH` when a hand misses what it reaches for.
 - **What hangs** was made for one arm's position. A toga or a cloak wants `draped()`, which holds that arm so; under an apron or a cloak that is left off its shade is still baked in.
@@ -204,5 +207,5 @@ or two, because each is built as a pose, a skeleton and what is in the hands, an
 
 **The walk.** `strolling()`, `bowling()` and `chasing()` only set the arms and what they carry. The legs, the path and the pace are the site's (`walk()` in `figures.js`), from the plan.
 
-**The flock.** `pigeon()` is one bird on nine bones, with a closed wing (`fold`) and an open pair (`wing`, `tip`), of which the site shows one or the other; four coats and twelve birds are made of it there (`flock()`).
+**The flock.** `pigeon()` is one bird on nine bones, with a closed wing (`fold`) and an open pair (`wing`, `tip`), of which the site shows one or the other. Only the left leg and wings are made: the site turns them over. Four coats and twelve birds are made of it there (`flock()`).
 `quill()` makes the open wing: nine flight feathers on the arm with the two bars across, nine on the hand, each lying half over the next, nearly white underneath.

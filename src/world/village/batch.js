@@ -470,7 +470,7 @@ export function gather({ THREE }) {
 const ENOUGH = { times: 24, triangles: 1400 };
 const CUT = new Set(['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'].map((k) => FINISH[k]));
 const OWN = new Set(['tile', 'slate', 'basalt', 'slab'].map((k) => FINISH[k]));
-const KNOWS = new Set(['glaze', 'glass', 'phial', 'wicker', 'flame', 'lamp', 'bread', 'leather', 'painted', 'clay', 'char', 'fruit', 'cap'].map((k) => FINISH[k]));      // these are drawn by where on the piece a spot is, however few of it there are
+const KNOWS = new Set(['hung', 'glaze', 'glass', 'phial', 'wicker', 'flame', 'lamp', 'bread', 'leather', 'painted', 'clay', 'char', 'fruit', 'cap'].map((k) => FINISH[k]));      // these are drawn by where on the piece a spot is, however few of it there are
 const SOFT = new Set(['blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]));      // fire and falling water: laid over what is behind them
 // A tree's leaves are one mesh of cards (flora.py, Leafage; userData.sown), written out tree by tree in a material that knows each card by
 // its corners. Of other cards (scrub, pots, grass) the file has a third or so: each is laid again here, turned about its own stalk and set
@@ -528,7 +528,7 @@ function seated({ THREE }, mesh) {
 }
 // The same in a box a metre each way, its middle over nought and its foot on it, with what makes that its own size again: so the shader knows how far
 // up and across any piece a spot is, whatever size it was made (finish.js, vVlOwn, vVlSeed.y).
-const ACROSS = new Set([...KNOWS, ...['wood', 'painted', 'stone', 'clay', 'metal', 'bronze'].map((k) => FINISH[k])]);
+const ACROSS = new Set([...[...KNOWS].filter((k) => k !== FINISH.hung), ...['wood', 'painted', 'stone', 'clay', 'metal', 'bronze'].map((k) => FINISH[k])]);
 function boxed({ THREE }, geometry) {
   geometry.computeBoundingBox();
   const size = geometry.boundingBox.getSize(new THREE.Vector3()).max(new THREE.Vector3(1e-4, 1e-4, 1e-4));

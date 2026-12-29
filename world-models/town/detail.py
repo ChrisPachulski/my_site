@@ -549,6 +549,31 @@ def shrine_lamp():
     return m
 
 
+def foot_growth(big):
+    """Low tussocks with a stone or two among them, along the drum's foot, along the west wall's and in a few places between: what a visitor sees who comes out round
+    the drum. Adds the grass to big; gives the stones, [(size, 4x4)]. Its numbers are its own, so what else stands here stays where it is."""
+    r, spots, stones = tkit.rng('foot-growth'), [], []
+    while len(spots) < 24:                                              # the drum's foot, west and east of it
+        a, d = r.random() * TAU, 17.7 + 1.0 * r.random()
+        spots.append((d * math.sin(a), d * math.cos(a)))
+        if not open_ground(*spots[-1]):
+            spots.pop()
+    spots += [(-61.4 + 0.7 * r.random(), r.uniform(-24, 30)) for _ in range(16)]
+    while len(spots) < 62:                                              # and between, clear of where feet go
+        x, z = r.uniform(-46, -15), r.uniform(-24, 20)
+        if math.hypot(x, z) > 23.6 and open_ground(x, z) and abs(abs(x) - 40.0) > 1.6 and min(math.hypot(x - tx, z - tz) for ts in layout.TREES.values() for tx, tz in ts) > 1.2:
+            spots.append((x, z))
+    for k, (x, z) in enumerate(spots):
+        for n in range(5):
+            wide, high = ((0.46, 0.34), (0.55, 0.42), (0.75, 0.20), (0.80, 0.16), (0.70, 0.18))[n]
+            q = 0.10 if n < 2 else 0.30
+            big.append(place(x + q * r.gauss(0, 1), -0.05, z + q * r.gauss(0, 1), 30 * int(12 * r.random())) @ np.diag([wide, high * (0.8 + 0.4 * r.random()), wide, 1.0]))
+        if k % 3 == 0:
+            q = 0.09 + 0.06 * r.random()
+            stones.append((q, place(x + 0.35 * r.gauss(0, 1), -0.05, z + 0.35 * r.gauss(0, 1), 360 * r.random()) @ np.diag([q * 1.4, q * 0.8, q, 1.0])))
+    return stones
+
+
 def weeds():
     """What grows and lies where nobody treads: along the feet of the walls, round the fountain's lowest step, and over the open
     ground, where it is grass in drifts, low scrub, stones, and a kerb where the paving stops."""
@@ -565,25 +590,25 @@ def weeds():
     for _ in range(46):
         a = r.random() * TAU
         small.append(place(5.02 * math.sin(a), 0, 55 + 5.02 * math.cos(a), r.random() * 360, 0.09 + 0.1 * r.random()))
-    while len(big) < 760:
+    while len(big) < 1450:
         x, z = r.uniform(-56, 54), r.uniform(-4, 80)
         if not open_ground(x, z) or math.hypot(x, z) < 17.5:
             continue
         trail = min(abs(math.hypot(x, z) - 21.5), abs(z - 30.8) if abs(x) > 13 else 9.0, abs(abs(x) - 40.0))      # where feet go (finish.js, earth): nothing on it, little beside it
-        if trail < 1.3 or r.random() > trail / 3.2:
+        if trail < 1.3 or r.random() > trail / 3.2 or trail > 9.0 and r.random() < 0.55:
             continue
         drift = 0.5 * math.sin(x * 0.31 + 1.0) + 0.5 * math.sin(z * 0.27 + 0.12 * x) + 0.35 * math.sin(x * 0.9 - z * 0.7)
         edge = min(abs(z - 32.3), 9.0 if abs(x) < 27 else abs(abs(x) - 27.0), abs(x + 62), abs(x - 56)) < 1.0
-        if drift + 1.5 * r.random() > (0.5 if edge else 0.95) and (abs(x) < 44 or r.random() < 0.5):
-            for _ in range(1 + int(3 * r.random())):                    # a low thin cover, no tuft by itself
-                wide = 0.55 + 0.10 * int(5 * r.random())
-                big.append(place(round((x + 0.34 * r.gauss(0, 1)) * 32) / 32, -0.05, round((z + 0.34 * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ np.diag([wide, (0.13, 0.15, 0.18, 0.23, 0.29)[int(5 * r.random() ** 1.5)], wide, 1.0]))
+        if drift + 1.0 * r.random() > (0.36 if edge else 0.74) and (abs(x) < 44 or r.random() < 0.5):
+            for n in range(2 + int(5 * r.random())):                    # a tussock and the low cover about it, no tuft by itself
+                wide = 0.45 + 0.10 * int(3 * r.random()) if n == 0 else 0.70 + 0.10 * int(3 * r.random())
+                big.append(place(round((x + 0.30 * r.gauss(0, 1)) * 32) / 32, -0.05, round((z + 0.30 * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ np.diag([wide, ((0.30, 0.38, 0.47) if n == 0 else (0.16, 0.19, 0.24))[int(3 * r.random())], wide, 1.0]))
     for _ in range(230):                                                # and thick along the foot of the town's walls, which stood on a ruled line
         if r.random() < 0.6:
             x, z = -62.6 + 0.8 * r.random(), r.uniform(-20, 80)
         else:
             x, z = 56.4 - 0.9 * r.random(), r.uniform(5, 82)
-        big.append(place(x, -0.05, z, r.random() * 360) @ np.diag([0.8 + 0.7 * r.random(), 0.4 + 0.7 * r.random(), 0.8, 1.0]))
+        big += [place(x + 0.2 * r.gauss(0, 1), -0.05, z + 0.2 * r.gauss(0, 1), r.random() * 360) @ np.diag([0.6 + 0.4 * r.random(), 0.25 + 0.45 * r.random(), 0.8, 1.0]) for _ in range(2)]
     litter = []
     for kind, spots in layout.TREES.items():                            # what gathers under a tree: grass nobody treads, twigs and cones, thickest at its foot
         for x, z in spots:
@@ -598,13 +623,16 @@ def weeds():
                 q = 0.05 + 0.11 * r.random() ** 2
                 litter.append(place(x + d * math.sin(a), 0.0, z + d * math.cos(a), r.random() * 360) @ np.diag([q * 0.22, q * 0.20, q * (0.5 + 1.6 * r.random()), 1.0]))
     m.add('stone-bark', scatter(geo(tube([(0, 0.1, -1.0), (0, 0.1, 1.0)], 1.0, 3, caps=False)), litter))
-    m.add('stone-blade-grass', scatter(flora.card(1.0), small + big))
+    m.add('stone-blade-grass', scatter(flora.card(1.0), small))
+    more = foot_growth(big)
+    m.add('stone-blade-grass', scatter(flora.card(1.0, 1), big))      # one card each: the site lays it twice more, turned (batch.js, AGAIN)
     stones = []
     while len(stones) < 340:                                          # the ground has small ones of its own (finish.js, earth)
         x, z = r.uniform(-50, 50), r.uniform(4, 78)
         if open_ground(x, z) and math.hypot(x, z) > 16.6:
             q = 0.03 + 0.15 * r.random() ** 4
             stones.append((q, place(x, -0.05, z, r.random() * 360) @ np.diag([q * 1.4, q * 0.8, q, 1.0])))
+    stones += more
     for few, low in ((True, 0.14), (False, 0.34)):                      # the ground is that far up them: a small one is little more than its top
         m.add('stone-tufa', scatter(seen(geo(ball(1.0, (0, 0.2, 0), 1)), lambda P: P[:, :, 1].max(axis=1) > low), [M for q, M in stones if (q > 0.07) == few]))
     shrubs = []

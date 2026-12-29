@@ -48,6 +48,7 @@ export const STANDS = {
   'st-cradle': { at: [-2.5, 108.9], look: [-3.82, 108.25], y: 0.4 },
   'st-shop-far': { at: [0.2, 116.6], look: [-4.3, 117.3], y: 1.5 },
   'st-urn': { at: [-2.0, 120.8], look: [-3.55, 120.05], y: 1.0 },
+  'st-bread': { at: [-2.4, 117.3], look: [-3.96, 118.2], y: 0.4 },
   'st-shop-w1': { at: [-0.6, 122.2], look: [-4.3, 122.9], y: 1.5 },
   'st-door-w': { at: [-1.6, 126.2], look: [-4.3, 126.6], y: 1.4 },
   'st-shop-w3': { at: [-0.2, 129.6], look: [-4.3, 130.4], y: 1.5 },
@@ -145,12 +146,12 @@ async function signs(url) {
         return true;
       }, id);
       const aimed = stood && await until(([k, word]) => window.__village.probe().line === k && (document.documentElement.getAttribute('data-walk-aim') ?? '').startsWith(word + ' '), [id, verb ?? 'read']);
-      const whole = aimed && await page.evaluate(() => {
+      const whole = aimed && await until(() => {                      // the sign is placed as it is next drawn, a frame after the aim
         const { scene, camera } = window.__world.inspect();
         const m = scene.getObjectByName('village-sign');
         const half = m.geometry.parameters.width / 2;
         return m.visible && [[-half, 0], [half, 0], [half, m.userData.tall], [-half, m.userData.tall]].every(([x, y]) => { const p = m.position.clone().set(x, y, 0).applyMatrix4(m.matrixWorld).project(camera); return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z < 1; });
-      });
+      }, null, 2000);
       if (aimed) await page.keyboard.press('KeyF');
       const open = aimed && await until(([slug, title]) => window.location.pathname === '/writing/' + slug + '/' && document.querySelector('.article-modal-panel #article-title')?.textContent.trim() === title, [post.slug, post.title]);
       if (open) await page.keyboard.press('Escape');

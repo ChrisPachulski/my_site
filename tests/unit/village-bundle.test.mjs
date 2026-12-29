@@ -4,7 +4,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { unstep } from '../../src/world/village/batch.js';
 import { KIND, STEP, makeBundle } from '../../src/world/village/bundle.js';
-import { FINISH, SURFACE, sortOf, surfaceOf } from '../../src/world/village/finish.js';
+import { FINISH, GRAINED, SOWN, SURFACE, sortOf, surfaceOf } from '../../src/world/village/finish.js';
 import { makeSight } from '../../src/world/village/sight.js';
 
 const paint = (finish = FINISH.plaster) => ({ color: { r: 0.5, g: 0.4, b: 0.3 }, rough: 200, light: 0, finish });
@@ -88,6 +88,37 @@ test('of a bush the first part is every card once, whichever is asked for', asyn
   assert.deepEqual(c.levels.map(([, n]) => n / 6), [150, 75, 50, 30, 18]);
 });
 
+test('what the paving lies on is drawn after the paving, near or far', async () => {
+  const b = makeBundle({ THREE });
+  b.add(mesh(new THREE.PlaneGeometry(4, 4).rotateX(-Math.PI / 2)), at(1, -0.1, -4), paint(), { flat: true });      // the bed, nearer the eye than the last of the stones
+  for (let i = 0; i < 5; i += 1) b.add(ball, at(1, -0.5, -3 - i * 6), paint(), { flat: true });
+  const m = await b.build();
+  const c = camera([1, 2, 2], [1, 0, -12]);
+  look(m, makeSight({ THREE }, [], 'day'), c);
+  const { index } = m.geometry;
+  const large = [];
+  for (let r = 0; r < m._multiDrawCount; r += 1) {
+    const from = m._multiDrawStarts[r] / index.array.BYTES_PER_ELEMENT;
+    const [p, q] = [0, 1].map((k) => new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position, index.array[from + k]));
+    large.push(p.distanceTo(q) > 3);
+  }
+  assert.ok(large.includes(true) && large.includes(false));
+  assert.equal(large.indexOf(true), large.lastIndexOf(false) + 1);
+});
+
+test('a floor is given the lamps before the eye, in their order, and none that is behind it', () => {
+  const lamps = [[0, 2, -10], [0, 2, 10], [40, 2, -1], [3, 2, -30], [0.3, 2, 0.4]];
+  const own = Object.fromEntries(['vlLampAt', 'vlLampOf', 'vlGlintAt', 'vlGlintOf'].map((k) => [k, { value: new Float32Array(32).fill(k.startsWith('vlGlint') ? 9 : 0) }]));
+  lamps.forEach((p, i) => { own.vlLampAt.value.set([...p, 6], i * 4); own.vlLampOf.value.set([i + 1, 0, 0, 1], i * 4); });
+  const c = camera([0, 1.6, 0], [0, 1, -10]);
+  const floor = { material: { defines: { VL_OF_FLOOR: '' }, userData: { uniforms: own } }, userData: { gone: true } };
+  const shown = () => { const n = []; for (let i = 0; own.vlGlintAt.value[i + 3] > 0; i += 4) n.push(own.vlGlintOf.value[i]); return n; };
+  makeSight({ THREE }, [], 'night')([floor], c.position, null, c, 1080);
+  assert.deepEqual(shown(), [1, 4, 5]);                                 // ahead, ahead, and one an arm's length off, wherever it is
+  makeSight({ THREE }, [], 'night')([floor], c.position, null, camera([0, 1.6, 0], [0, -8, -1]), 1080);
+  assert.deepEqual(shown(), [1, 2, 3, 4, 5]);                           // looked straight down, a floor lies every way
+});
+
 test('every finish is drawn by one program, and by one that has it', () => {
   const chain = [...SURFACE.matchAll(/^ {2}(?:\} else )?if \(\((kind == [^()]*)\)\) \{/gm)].flatMap(([, k]) => [...k.matchAll(/kind == (\d+)\.0/g)].map(([, n]) => Number(n)));
   assert.ok(chain.length > 30);
@@ -128,4 +159,17 @@ test('what a file stores column by column and in steps comes back as it was', ()
   assert.deepEqual([...g.attributes.normal.data.array], normals.flat());
   assert.deepEqual([...g.attributes.color.array], shade.flat());
   assert.deepEqual([...g.index.array], [0, 2, 1]);
+});
+
+test('every finish has a number of its own that fits a corner\'s byte, with a board\'s grain or a tree\'s mark', async () => {
+  const numbers = Object.values(FINISH);
+  assert.equal(new Set(numbers).size, numbers.length, 'two finishes have one number');
+  assert.ok(Math.max(...numbers) <= GRAINED && GRAINED + 3 < SOWN && SOWN + GRAINED <= 255);
+  for (const way of [0, 1, 2, 3]) {
+    const g = new THREE.BoxGeometry(1, 1, 1);
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(24 * 4).map((_, i) => [255, 255, 128, way * 64][i % 4]), 4, true));
+    const b = makeBundle({ THREE });
+    b.add(mesh(g), at(0, 0, 0), paint(FINISH.wood));
+    assert.equal((await b.build()).geometry.attributes.vlAux.getZ(0), way ? GRAINED + way : FINISH.wood);
+  }
 });

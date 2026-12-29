@@ -676,7 +676,7 @@ def facing(p, along, out, size):
 KIND = {'row-west-1': 'vine', 'row-west-2': 'bougainvillea', 'counting-3': 'ivy', 'bakery-4': 'rose', 'schola-5': 'ivy'}
 
 
-UNDER, OVER = 3.42, 3.95                                        # an awning is hung at 3.80 and sags: what climbs beside it ends at the one, or goes on from the other
+UNDER, OVER = 3.42, 3.96                                        # an awning is hung at 3.80 and sags, and the wind (src/world/village/wind.js) lifts it 0.103 at most: what climbs beside it ends at the one, or goes on from the other
 
 
 def awned(name):
@@ -1151,21 +1151,131 @@ def roof_tile(m, x0, x1, z0, z1, y, pitch=22.0, style='hip', over=0.55, layer='d
     return top
 
 
-@cache
-def washing(kind, seed):
-    """One thing on a line at y = 0, hanging: a tunic (0), a towel (1), a long cloth doubled over the line (2)."""
-    r = tkit.rng(('washing', kind, seed))
-    p = 6 * r.random()
-    if kind == 0:                                                       # a body and two short sleeves, pinned by the shoulders
-        body = sheet(lambda u, v: ((2 * u - 1) * (0.205 + 0.075 * v), -0.80 * v - 0.03 * (1 - v) * (abs(2 * u - 1) < 0.35) - 0.02 * math.sin(6 * u + p) * v, 0.030 * v ** 0.5 * math.sin(TAU * 2.2 * u + p) + 0.02 * v), 10, 6, 0.008)
-        sleeves = [sheet(lambda u, v, s=s: (s * (0.19 + 0.21 * u), -0.05 * u * u - (0.215 - 0.02 * u) * v, -0.004 + 0.012 * v * math.sin(5 * u + 2 * s)), 3, 2, 0.008) for s in (-1, 1)]
-        return geo(join(body, *sleeves))
-    wide, fall = (0.40, 0.55) if kind == 1 else (0.72, 0.62)
-    return geo(sheet(lambda u, v: ((u - 0.5) * wide * (1 - 0.05 * v), -fall * v - 0.025 * math.sin(4 * u + p) * v, (0.010 + 0.022 * v) * math.sin(TAU * (1.5 + kind * 0.6) * u + p + 0.8 * v) + 0.015 * v), 12, 6, 0.007))
+# Wash on a line. The stuff is 'stone-wash-<hue>' (paint.js: linen and dyes gone pale), which the site's shader hangs, creases and moves in the wind by how far under its line a
+# spot is (material.js, vlWind(); src/world/village/lines.js has the lines). (how wide, how long, where along itself it is pegged, folds, how deep they are, corners across and down)
+WASH = {
+    'tunic': (0.58, 1.08, (0.10, 0.90), 2.4, 0.050, 14, 7), 'towel': (0.44, 1.05, (0.05, 0.95), 1.6, 0.045, 9, 7), 'sheet': (1.46, 1.24, (0.02, 0.35, 0.66, 0.98), 4.4, 0.062, 24, 8),
+    'shift': (0.66, 1.30, (0.06, 0.50, 0.94), 2.7, 0.052, 15, 8), 'band': (0.17, 1.24, (0.5,), 0.8, 0.024, 3, 8), 'bunch': (0.42, 1.24, (0.22, 0.80), 3.1, 0.075, 15, 6),
+    'slipped': (0.90, 1.00, (0.03, 0.70), 3.0, 0.060, 17, 7), 'scrap': (0.36, 0.48, (0.08, 0.92), 1.4, 0.032, 7, 4),
+}
+HUES = ('cream', 'raw', 'blue', 'cream', 'ochre', 'raw', 'red', 'cream', 'teal', 'raw', 'violet', 'green')      # more of it undyed than not
+
+
+def wash(mat):
+    """The stuff mat names, as it is on a line."""
+    return 'stone-wash-' + {'stone-petal-white': 'cream'}.get(mat, mat.rsplit('-', 1)[1])
+
+
+# The same where nobody comes nearer than the street under it, in a fifth of the faces: (corners across and down, how many of its folds are cut: the shader draws the small ones)
+FAR_OFF = {'tunic': (7, 3, 0.62), 'towel': (5, 3, 0.80), 'sheet': (12, 3, 0.62), 'shift': (8, 4, 0.70), 'band': (1, 4, 0.0), 'bunch': (8, 3, 0.72), 'slipped': (9, 3, 0.72), 'scrap': (4, 2, 0.90)}
 
 
 @cache
-def peg():
+def washing(kind, seed=0, far=False):
+    """One thing on a line at y = 0, hanging by its pegs: between two of them its edge sinks and the slack is drawn into creases from peg to peg; from each a fold runs
+    down and opens toward the hem, which is no straighter than the weave has shrunk."""
+    wide, fall, pins, folds, deep, nu, nv = WASH[kind]
+    small = 0.40
+    if far:
+        nu, nv, less = FAR_OFF[kind]
+        folds, small, deep = folds * less, 0.0, deep * 1.7               # fewer folds, and deeper, that they are seen from the paving
+    r = tkit.rng(('wash', kind, seed))
+    p = [TAU * r.random() for _ in range(7)]
+    lean = 0.10 * (r.random() - 0.5)
+
+    def at(u, v):
+        v = v ** 1.2
+        k = sum(u > q for q in pins)
+        near = min(abs(u - q) for q in pins) * wide
+        if 0 < k < len(pins):
+            s = (u - pins[k - 1]) / (pins[k] - pins[k - 1])
+            slack = 4 * s * (1 - s)
+            dip = 0.15 * (pins[k] - pins[k - 1]) * wide * slack
+        else:                                                           # past its last peg a corner falls
+            slack, dip = 0.0, (0.90 if kind == 'slipped' else 0.12 if kind == 'band' else 0.55) * near
+        pleat = (0.62 + 0.38 * math.sin(3.1 * u + p[3] + 1.4 * v)) * math.sin(TAU * folds * u + p[0] + 1.3 * math.sin(3 * u + p[1]) + 0.7 * v + 1.1 * v * math.sin(2.6 * v + 5 * u + p[5])) + small * math.sin(TAU * folds * 2.2 * u + p[2] - 0.9 * v)
+        crease = slack * math.sin(TAU * (v * fall / 0.27 - 0.8 * slack) + p[3]) * math.exp(-3.2 * v)
+        w = wide * (0.70 + 0.34 * v if kind == 'bunch' else 1 - 0.05 * v)
+        x = (u - 0.5) * w + 0.014 * v * math.sin(4 * v + p[4])
+        if kind == 'shift' and v > 0.58:                                # pegged by its hem: the sleeves hang out and down at the foot of it
+            x *= 1 + 0.42 * min(1.0, (v - 0.58) / 0.12) * abs(2 * u - 1) ** 5
+        y = 0.012 - dip * (1 - v) ** 1.5 - fall * v * (1 + 0.034 * math.sin(4 * u + p[5]) + 0.016 * math.sin(7 * u + p[6]) + lean * (u - 0.5)) + 0.007 * v * pleat
+        if kind == 'tunic':
+            y -= 0.045 * (1 - v) ** 5 * (abs(2 * u - 1) < 0.36)         # its neck
+        return x, y, 0.030 * math.exp(-(near / 0.07) ** 2) * (1 - v) ** 4 + deep * (0.12 + 0.88 * v ** 0.55) * pleat + (0.0 if far else 0.017) * crease + 0.03 * v * v
+    def sleeve(s):
+        return lambda u, v: (s * (0.215 + 0.20 * u - 0.05 * v * (1 - u)), -0.030 - 0.17 * u ** 1.4 - (0.23 - 0.03 * u) * v, 0.010 + 0.020 * math.sin(5 * u + 3 * v + s * p[4]) * (0.3 + v))
+
+    if far:                                                             # its two sides, and no edge between them
+        return tkit.merge([two_sides(at, nu, nv, pins)] + ([two_sides(sleeve(s), 1, 1) for s in (-1, 1)] if kind == 'tunic' else []))
+    cloth = sheet(at, nu, nv, 0.008)
+    return geo(join(cloth, *[sheet(sleeve(s), 3, 3, 0.008) for s in (-1, 1)]) if kind == 'tunic' else cloth)
+
+
+def two_sides(f, nu, nv, pins=(), thick=0.006):
+    """walls.sheet() as its two faces alone, a corner of it at each peg."""
+    across = [i / nu for i in range(nu + 1)]
+    for q in pins:
+        i = min(range(1, nu), key=lambda i: abs(across[i] - q), default=None)
+        if i and abs(across[i] - q) < 0.6 / nu:
+            across[i] = q
+    P = np.array([[f(u, k / nv) for k in range(nv + 1)] for u in across], dtype=np.float64)
+    n = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1))
+    n *= thick / 2 / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-9)
+    w, all_ = nv + 1, (nu + 1) * (nv + 1)
+    quads = [(i * w + k, (i + 1) * w + k, (i + 1) * w + k + 1, i * w + k + 1) for i in range(nu) for k in range(nv)]
+    quads += [tuple(all_ + c for c in q[::-1]) for q in quads]
+    return tkit.Geo(np.concatenate([(P + n).reshape(-1, 3), (P - n).reshape(-1, 3)]), np.array(quads, dtype=np.int64).ravel(), np.full(len(quads), 4, dtype=np.int64))
+
+
+def pegged(r, long):
+    """What is on a line so long: [(kind, where it begins, how wide it is let out, how long, its hue, whether it is turned about)]. Some of it is pushed together and
+    some hangs alone, as the pegs came to hand; two alike are never side by side."""
+    out, x, kind, hue = [], 0.25 + 0.4 * r.random(), None, None
+    while x < long - 0.45:
+        for _ in range(8):
+            new = r.choice(('tunic', 'towel', 'sheet', 'shift', 'band', 'bunch', 'slipped', 'scrap', 'sheet', 'shift', 'tunic', 'towel', 'bunch', 'shift'))
+            let = 0.88 + 0.28 * r.random()
+            if new != kind and x + WASH[new][0] * let < long - 0.22:
+                break
+        else:
+            break
+        kind, hue = new, r.choice([h for h in HUES if h != hue])
+        out.append((kind, x, let, 0.86 + 0.24 * r.random(), 'stone-wash-' + hue, r.random() < 0.5))
+        x += WASH[kind][0] * let + (0.24 if kind == 'tunic' else 0.12 if kind == 'shift' else 0) + (0.03 + 0.05 * r.random() if r.random() < 0.72 else 0.25 + 0.45 * r.random())
+    return out
+
+
+def laden(long, sag, load):
+    """How far a rope so long hangs down at each place along it, with what is pegged to it: most under the wet sheets, nearly straight where nothing hangs."""
+    n = 96
+    w = np.full(n + 1, 0.10)
+    for kind, x, let, tall, *_ in load:
+        a, b = x / long * n, (x + WASH[kind][0] * let) / long * n
+        w[int(a):int(b) + 1] += WASH[kind][1] * tall
+    bend = np.cumsum(np.cumsum(w))
+    y = np.linspace(0, 1, n + 1) * bend[-1] - bend
+    y *= sag / y.max()
+    return lambda x: -float(np.interp(x / long, np.linspace(0, 1, n + 1), y))
+
+
+def hang(load, down, G, garment, clip, far=False):
+    """Each thing of pegged() on its rope (down: laden()) in the frame G, whose x runs along the rope: garment(hue, shape, 4x4), clip(4x4) for its pegs."""
+    for k, (kind, x, let, tall, hue, turned) in enumerate(load):
+        wide, _, pins, *_ = WASH[kind]
+        at = [x + wide * let * (1 - q if turned else q) for q in pins]
+        a, b = (min(at), max(at)) if len(at) > 1 else (at[0] - 0.05, at[0] + 0.05)
+        tilt = math.atan2(down(b) - down(a), b - a)
+        mid = x + wide * let / 2
+        garment(hue, washing(kind, far=far), G @ shift(mid, (down(a) + down(b)) / 2 + math.tan(tilt) * (mid - (a + b) / 2) + 0.004, 0) @ rot('z', math.degrees(tilt)) @ rot('y', 180 if turned else 0) @ np.diag([let, tall, 1.0, 1.0]))
+        for j, q in enumerate(at):
+            clip(G @ shift(q, down(q), 0) @ rot('y', 14 * math.sin(7 * k + 3 * j)) @ rot('z', 9 * math.sin(5 * k + 2 * j)))
+
+
+@cache
+def peg(far=False):
+    if far:
+        return geo(block(-0.008, 0.008, -0.045, 0.028, -0.012, 0.012, bevel=0))
     return geo(join(block(-0.007, 0.007, -0.045, 0.028, 0.004, 0.012, bevel=0), block(-0.007, 0.007, -0.045, 0.028, -0.012, -0.004, bevel=0), block(-0.0075, 0.0075, 0.010, 0.028, -0.0125, 0.0125, bevel=0)))
 
 
@@ -1182,23 +1292,13 @@ def between_windows(m, w, d, bays):
     for n, (i, j) in enumerate(WASHING.get(m.name, ())):
         r = tkit.rng(('line', m.name, n))
         a, b = bw * (i + 0.5) + 1.10, bw * (j + 0.5) - 1.10
-        at = lambda t: (a + (b - a) * t, y + 1.52 - 0.17 * 4 * t * (1 - t) - 0.04 * t, 0.235)
-        m.add('stone-rope', geo(tube([(a - 0.04, y + 1.53, 0.02), *[at(k / 12) for k in range(13)], (b + 0.04, y + 1.49, 0.02)], 0.0060, 4)).xf(F), 'day')
+        load = pegged(r, b - a)
+        down = laden(b - a, 0.20, load)
+        rope = lambda t: (a + (b - a) * t, y + 1.52 + down((b - a) * t) - 0.04 * t, 0.235)
+        m.add('stone-rope', geo(tube([(a - 0.04, y + 1.53, 0.02), *[rope(k / 16) for k in range(17)], (b + 0.04, y + 1.49, 0.02)], 0.0060, 4)).xf(F), 'day')
         for e, up in ((a, 1.53), (b, 1.49)):
             keep(m, 'day', IRON, geo_arm(), F @ place(e, y + up - 0.02, 0.0, 0, (1.4, 1.4, 2.35)))
-        t, k = 0.08, 0
-        while t < 0.86:
-            kind = (0, 1, 2, 1, 0, 1)[(k + 2 * n + len(m.name)) % 6]
-            wide = (0.80, 0.40, 0.72)[kind] / (b - a)
-            if t + wide > 0.96:
-                break
-            p = at(t + wide / 2)
-            keep(m, 'day', ('stone-cloth-cream', 'stone-cloth-blue', 'stone-cloth-cream', 'stone-cloth-ochre', 'stone-cloth-red', 'stone-cloth-teal')[(k + 3 * n) % 6], washing(kind, 0), F @ place(p[0], p[1] + 0.004, p[2], 6 * (r.random() - 0.5) + 180 * (k % 2), (1.0, 0.86 + 0.28 * r.random(), 1.0)))
-            for s in (-0.40, 0.40):
-                q = at(t + wide * (0.5 + s))
-                keep(m, 'day', 'stone-wood-worn', peg(), F @ place(*q, 20 * (r.random() - 0.5)))
-            t += wide + 0.10 / (b - a) + 0.16 * r.random() / (b - a)
-            k += 1
+        hang(load, lambda x: down(x) - 0.04 * x / (b - a), F @ shift(a, y + 1.52, 0.235), lambda hue, g, M: keep(m, 'day', hue, g, M), lambda M: keep(m, 'day', 'stone-wood-worn', peg(), M))
     r = tkit.rng(('nests', m.name))
     for k in range(1 if len(bays) < 6 else 3):
         keep(m, 'day', 'stone-bark', nest(), F @ place(0.7 + (w - 1.4) * r.random(), y + 3.035, 0.025, 0, (1.35 + 0.3 * r.random(), 1.1, 1.05)))
