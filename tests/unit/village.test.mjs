@@ -12,6 +12,7 @@ import { WALK } from '../../src/world/village/districts/west.js';
 import { FOLLOW, FRIEND, makeCompanion } from '../../src/world/village/companion.js';
 import { PROJECTS } from '../../src/content/projects.js';
 import { full, gently, terse } from '../../src/world/terse.js';
+import { changed, print, withList } from '../../scripts/village/buried.mjs';
 
 const BODY = 0.305;                                                  // walk.js CLEAR
 const frames = (pet, n, visitor) => { for (let i = 0; i < n; i += 1) pet.update(1 / 60, visitor(i)); };
@@ -277,6 +278,18 @@ test('the town\'s models come back from their shorter copies number for number',
     assert.ok(short, f + ' cannot be written shorter');
     assert.ok(gzipSync(short).length < 0.95 * gzipSync(new Uint8Array(buffer)).length, f + ' gains nothing by it');
   }
+});
+
+// scripts/bury-village-faces.mjs: a wall built again elsewhere no longer hides what it hid, and there would be a hole.
+test('no built file leaves out a face that another hid before it was built again', () => {
+  const dir = new URL('../../public/world/village/', import.meta.url);
+  const files = Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.glb') && f !== 'backdrop.glb').map((f) => [f.slice(0, -4), readFileSync(new URL(f, dir))]));
+  const prints = Object.fromEntries(Object.entries(files).map(([name, bytes]) => [name, print(bytes)]));
+  assert.equal(Object.keys(files).length, 12);
+  for (const [name, bytes] of Object.entries(files)) assert.deepEqual(changed(bytes, prints) ?? [], [], name + ': node scripts/bury-village-faces.mjs');
+  const some = withList(files['west-day'], new Uint8Array(20).fill(1, 3), { 'west-day': prints['west-day'], 'west-shell': 'another' });
+  assert.equal(print(some), prints['west-day']);
+  assert.deepEqual(changed(some, prints), ['west-shell']);
 });
 
 // rig.js takes the plain file when a copy throws, so one that came damaged has to: never a model with holes in it.

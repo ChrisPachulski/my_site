@@ -36,9 +36,10 @@ import { placeSign, postOf, titled } from './posts.js';
 import { LIGHT, TOWN } from './paint.js';
 import { DOOR, FOLK, height, makeGround, outside } from './ground.js';
 import { makeCompanion } from './companion.js';
+import { unbury } from './buried.js';
 import { divide, lays, painter, smoothed, unstepped } from './batch.js';
 import { KIND, makeBundle } from './bundle.js';
-import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampGrid, villageMaterial } from './material.js';
+import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampCells, lampGrid, villageMaterial } from './material.js';
 import { clouds, ranges } from './distance.js';
 import { sortOf } from './finish.js';
 import { skyClock } from '../aurora.js';
@@ -306,7 +307,10 @@ async function build(ctx, world) {
     if (!scenes[name]) {
       if (!world.missing.includes(name)) world.missing.push(name);
       scenes[name] = standin(THREE, name, mode);
-    } else if (name.startsWith('town-')) await unstepped(lineless(scenes[name]), pace);
+    } else if (name.startsWith('town-')) {
+      unbury(scenes[name]);
+      await unstepped(lineless(scenes[name]), pace);
+    }
     scenes[name].updateMatrixWorld(true);
     await pace();
   }));
@@ -374,7 +378,7 @@ async function build(ctx, world) {
   function district(d, own) {
     const mine = {
       ...uniforms, vlSunDir: { value: toSun }, vlSun: { value: rig.color(...OPEN[mode].sun) }, vlTexel: { value: 1 / SHADOW }, vlShadow: { value: null }, vlShadowM: { value: new THREE.Matrix4() },
-      vlGlintAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlGlintOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlCell: { value: lampGrid([], { x: 0, z: 0, step: 1, deep: 1 }, LAMP_ROOM[mode].rows) }, vlGrid: { value: new THREE.Vector4() },
+      vlGlintAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlGlintOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlCell: { value: lampCells({ THREE }) }, vlGrid: { value: new THREE.Vector4() },
       vlBody: { value: new Float32Array(BODIES * 4) }, vlBodyR: { value: new Float32Array(BODIES) },
     };
     const stood = new THREE.Group();
@@ -410,7 +414,7 @@ async function build(ctx, world) {
       if (top.name === 'sky' && !day && (dragon = await sliced(makeDragon(ctx, top), pace))) continue;
       if (/^door-/.test(top.name)) doors[top.name] = top;
       if (/^(part|lay|fig|door)-/.test(top.name)) continue;
-      if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
+      if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o), { gone: o.userData.gone }); });
       else top.traverse((o) => {
         if (!o.isMesh) return;
         if (COUNTRY.test(o.userData.paint ?? o.material.name)) heaps.pile('solid', 'far').add(/hill$/.test(o.userData.paint ?? o.material.name) ? smoothed(ctx, o) : o, o.matrixWorld, farOf(o), { vast: true });
@@ -449,7 +453,7 @@ async function build(ctx, world) {
         s.uniforms.vlLampOf.value.set([c.r, c.g, c.b, l.w], i * 4);
       });
       s.uniforms.vlGrid.value.set(grid.x, grid.z, grid.step, grid.deep);
-      s.uniforms.vlCell.value.set(lampGrid(s.lit, grid, LAMP_ROOM[mode].rows));
+      lampGrid(s.lit, grid, s.uniforms.vlCell.value);
     }
   }
   const stages = [home];                                             // the forecourt, and each district as it comes in
@@ -574,7 +578,10 @@ async function build(ctx, world) {
     const parts = await Promise.all([d.id + '-shell', d.id + '-' + mode].map(async (name) => {
       const path = pathOf(name);
       const scene = path && (await rig.loadGlb(path, rawOf(name)));
-      if (scene) await unstepped(lineless(scene), slice);
+      if (scene) {
+        unbury(scene);
+        await unstepped(lineless(scene), slice);
+      }
       else if (!world.missing.includes(name)) world.missing.push(name);
       scene?.updateMatrixWorld(true);
       return scene;
@@ -588,7 +595,7 @@ async function build(ctx, world) {
       for (const top of scene.children) {
         if (/^door-/.test(top.name)) doors[top.name] = top;
         if (/^(part|lay|fig|door)-/.test(top.name) || flyers.take(top)) continue;
-        top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
+        top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o), { gone: o.userData.gone }); });
       }
       await slice();
       await lays(ctx, scene, paint, own.pile, (g) => g, slice);
@@ -758,7 +765,7 @@ async function build(ctx, world) {
     const meshes = stages.flatMap((s) => s.stood.children);
     if (seen) {
       if (!out) cone(eye);
-      if (shows) sight(meshes, eye, out ? through : planes, camera, renderer.getSize(size).y);
+      if (shows) sight(meshes, eye, out ? through : planes, camera, renderer.getSize(size).y, !!inside);
       for (const f of figures) if (f.box.h) f.show(eye, out ? sight.behind(f.around(), eye) || (!!through && !through.every((p) => p.dot(rel.subVectors(f.mesh.position, eye)) > -2.4)) : !inCone(rel.subVectors(f.mesh.position, eye), 2.4));
       const drawn = meshes.filter((m) => m.visible && !m.userData.soft);
       for (const m of drawn) m.userData.near += m.userData.sort === 'cards' ? 1e3 : 0;
@@ -793,7 +800,10 @@ async function build(ctx, world) {
     dispose() {
       gone = true;
       indoors.dispose();
-      for (const s of stages) s.depth?.dispose();
+      for (const s of stages) {
+        s.depth?.dispose();
+        s.uniforms.vlCell.value.dispose();
+      }
       for (const h of heralds.children) h.geometry.dispose();
       for (const d of distance) d.dispose();
       table.dispose();
@@ -989,7 +999,7 @@ function piles(ctx, flat) {
           if (!all.has(key)) all.set(key, makeBundle(ctx, { cards: of === 'cards' || of === 'soft', whole: of === 'soft' }));
           return all.get(key);
         };
-        ways.set(way, { add: (mesh, matrix, paint, o) => heap(sort === 'solid' ? sortOf(paint.finish) : sort).add(mesh, matrix, paint, { ...o, flat: under }), tree: (leaves, matrix, paint, laid) => heap(sort).tree(leaves, matrix, paint, laid, { flat: under }) });
+        ways.set(way, { add: (mesh, matrix, paint, o) => heap(sort === 'solid' ? sortOf(paint.finish) : sort).add(mesh, matrix, paint, { ...o, flat: under }), tree: (leaves, matrix, paint, laid, o) => heap(sort).tree(leaves, matrix, paint, laid, { ...o, flat: under }) });
       }
       return ways.get(way);
     },

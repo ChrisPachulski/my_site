@@ -107,7 +107,7 @@ def wood(kind):
 
 # How each bush grows: its masses (x, y, z, half across, half high), its leaf, how many sprays, how tall and broad they are, and how much they climb.
 GROWN = {
-    'rosemary': ([(0.0, 0.42, 0.0, 0.32, 0.42), (0.26, 0.34, -0.12, 0.26, 0.34), (-0.24, 0.30, 0.14, 0.27, 0.32), (0.05, 0.26, 0.30, 0.26, 0.26)], 'stone-needle-rosemary', 150, 0.34, 0.66, 1.7),
+    'rosemary': ([(0.0, 0.42, 0.0, 0.32, 0.42), (0.26, 0.34, -0.12, 0.26, 0.34), (-0.24, 0.30, 0.14, 0.27, 0.32), (0.05, 0.26, 0.30, 0.26, 0.26)], 'stone-needle-rosemary', 80, 0.36, 0.64, 1.7),
     'rose': ([(0.0, 0.50, 0.0, 0.42, 0.34), (0.42, 0.42, 0.10, 0.36, 0.26), (-0.36, 0.46, -0.16, 0.38, 0.28), (0.02, 0.32, 0.40, 0.36, 0.26), (0.10, 0.76, -0.12, 0.30, 0.24)], 'stone-sprig-box', 160, 0.36, 0.95, 0.1),
 }
 
@@ -137,7 +137,7 @@ def bushes(m, spots, seed):
         if kind == 'box':
             continue
         for bx, by, bz, q, h in GROWN[kind][0]:
-            for n in range(6 if kind == 'rosemary' else 3):
+            for n in range(4 if kind == 'rosemary' else 3):
                 r_ = r if n < 3 else r2
                 a, u = TAU * r_.random(), 0.25 + 0.7 * r_.random()
                 c = math.sqrt(1 - u * u)
@@ -168,8 +168,8 @@ def clump(kind):
 
 def meadow(m, r, taken, away):
     """Grass in drifts, tall and short, and flowers among it that shut after hours."""
-    blades, tries = [], 0
-    while len(blades) < 720 and tries < 60000:
+    blades, tries, sown_ = [], 0, 0                                # sown_: with those left out where nobody comes near
+    while sown_ < 720 and tries < 60000:
         tries += 1
         x, z = r.uniform(-61, 27), r.uniform(-32.5, 150)
         sown = -4.2 <= z <= 79                                     # detail.py has sown there too
@@ -181,11 +181,16 @@ def meadow(m, r, taken, away):
             continue
         for n in range(2 + int(3 * r.random())):                    # a tussock: a tall one or two, and low growth about their feet
             wide, q = ((0.44, 0.36), (0.50, 0.46), (0.62, 0.27))[int(3 * r.random())] if n < 2 else ((0.62, 0.19), (0.70, 0.15))[n % 2]
-            blades.append(place(round((x + (0.10 if n < 2 else 0.27) * r.gauss(0, 1)) * 32) / 32, -0.047, round((z + (0.10 if n < 2 else 0.27) * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ size(wide, q, wide))
-    for _ in range(200):                                           # along the wall's foot
+            M = place(round((x + (0.10 if n < 2 else 0.27) * r.gauss(0, 1)) * 32) / 32, -0.047, round((z + (0.10 if n < 2 else 0.27) * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ size(wide, q, wide)
+            sown_ += 1
+            if d < 3.0 or n == 0:                                   # three metres off a tall one stands for the tussock
+                blades.append(M)
+    for k in range(200):                                           # along the wall's foot, half as thick where no way comes near it
         x, z = (-61.75 + 0.5 * r.random() ** 2, r.uniform(-30, 150)) if r.random() < 0.65 else (r.uniform(-60, 27), -32.85 + 0.5 * r.random() ** 2)
         if not taken(x, z):
-            blades.append(place(round(x * 32) / 32, -0.047, round(z * 32) / 32, 30 * int(12 * r.random())) @ size(0.55, (0.22, 0.32, 0.46)[int(3 * r.random())], 0.55))
+            M = place(round(x * 32) / 32, -0.047, round(z * 32) / 32, 30 * int(12 * r.random())) @ size(0.55, (0.22, 0.32, 0.46)[int(3 * r.random())], 0.55)
+            if k % 2 == 0 or away(x, z) < 3.0:
+                blades.append(M)
     kinds = (('stone-petal-red', ((-50.5, 33.0), (-41, 94), (-33.6, 109), (-52.5, -18), (-24.5, -10.5), (-45, 131), (-33, 38.0), (-52, 2)), 1.9),
              ('stone-petal-white', ((-43.5, 30.5), (-55.6, 80.5), (-39, 126), (-30.5, -14), (18.5, -20.5), (-55, 45), (-42, -10), (-39.5, 107)), 1.7),
              ('stone-petal-gold', ((-47, 34.4), (-37.6, 111), (-54.8, 95.4), (-20, -24.6), (-33.5, 5), (-40.5, 142)), 1.7))

@@ -9,13 +9,15 @@
 //   node scripts/build-village-models.mjs day south        only these: shell, day and night are the forecourt's, south, east and west a district's three
 //   node scripts/build-village-models.mjs --check          only the checks, over what is built
 //
+// A file built again has no list of the faces nobody can see (bury-village-faces.mjs), and one whose faces it hid loses its own: they are drawn whole till that is run, before a landing.
+//
 // Entering walk mode fetches the forecourt; the other districts follow it. So there is a limit on that first entry, one on each district, and one
 // on the whole town, a register each.
 //
 // Blender comes from the BLENDER environment variable, else the platform's default install.
 // Exits 1 with a FAILED: line when Blender or its Python fails, a file it was run for is not written, a check fails or a budget is broken.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -28,6 +30,7 @@ import { TOWN } from '../src/world/village/paint.js';
 import { DISTRICTS } from '../src/world/village/districts/index.js';
 import { unstep } from '../src/world/village/batch.js';
 import { terse } from '../src/world/terse.js';
+import { changed, goes, print, withList } from './village/buried.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'world', 'village');
@@ -152,6 +155,20 @@ await Promise.all(run.map((key) => new Promise((done) => {
   });
 })));
 
+// The lists of faces nobody can see: each is only of the files that hid them as they were.
+const TOWN_NAMES = NAMES.filter((name) => name !== 'backdrop' && existsSync(path.join(OUT, name + '.glb')));
+const prints = Object.fromEntries(TOWN_NAMES.map((name) => [name, print(readFileSync(path.join(OUT, name + '.glb')))]));
+const drawnWhole = [];
+for (const name of TOWN_NAMES) {
+  const file = path.join(OUT, name + '.glb');
+  const bytes = readFileSync(file);
+  const other = changed(bytes, prints);
+  if (other?.length && run.length) writeFileSync(file, withList(bytes));
+  else if (other?.length) { failed += 1; console.log('FAILED: ' + name + ' leaves out faces that ' + other.join(', ') + ' hid as it was, and may have holes now: node scripts/bury-village-faces.mjs'); }
+  if (!other || (other.length && run.length)) drawnWhole.push(name);
+}
+if (drawnWhole.length) console.log('drawn whole, with the faces nobody can see: ' + drawnWhole.join(', ') + ' (before a landing: node scripts/bury-village-faces.mjs)');
+
 // Every built file, whether or not it was rebuilt now.
 const got = {};
 for (const name of NAMES) {
@@ -159,7 +176,8 @@ for (const name of NAMES) {
   const file = path.join(OUT, name + '.glb');
   if (!existsSync(file)) { failed += 1; console.log('FAILED: ' + name + '.glb is not built'); continue; }
   got[key] = inspect(file);
-  console.log(name + ': ' + got[key].drawn + ' triangles drawn, ' + (statSync(file).size / 1024).toFixed(0) + ' kB, ' + (got[key].wire / 1024).toFixed(0) + ' kB gzipped');
+  const less = name === 'backdrop' ? 0 : goes(readFileSync(file));
+  console.log(name + ': ' + got[key].drawn + ' triangles' + (less ? ', ' + less + ' of them where nobody can see them and not drawn, ' : ' drawn, ') + (statSync(file).size / 1024).toFixed(0) + ' kB, ' + (got[key].wire / 1024).toFixed(0) + ' kB gzipped');
   for (const p of got[key].problems) { failed += 1; console.log('FAILED: ' + name + ': ' + p); }
   if (/-shell$/.test(name)) {
     const { looked, bare } = await faceDown(file);

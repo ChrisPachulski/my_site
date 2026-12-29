@@ -712,7 +712,8 @@ plan, fetch the town and lay its pieces at the page's idle times (`walk.prepare(
 What holds the card is drawn for it one thing at a time, each only when nobody has touched the page for `HANDS_OFF_MS`, and none in the first moment of the
 page (`still()` in `engine.js`). The shadows come after them: a question to a card that is busy holds the page's thread. The first draw of the wall, the stone, the
 floor and the crowd (a material's `userData.long`) holds it a quarter to half a second each on a first visit, and nothing on the page moves meanwhile: those four wait for
-somebody who comes to walk. A hand on its way to the walk button is that (`walk.prepare(true)`), and the door opens about two seconds later. Tried and not taken: a plain
+somebody who comes to walk. A hand on its way to the walk button is that (`walk.prepare(true)`), and the door opens about two seconds later. They then go to the card one a frame, never two at once: the page
+stops four times for up to half a second and is seen to move between, where it stood still for a second and a half. Tried and not taken: a plain
 material until the real one is there (it can be told apart from any distance), and the big ones in a dozen small ones (as long again in all, and up to a millisecond a frame).
 Only the register
 on screen is built, again after a switch; the page does not draw it. Not for a visitor who saves data, on a slow connection or with little memory.
@@ -887,7 +888,7 @@ street's own makers: `houses.py` (the four houses, their shops, doors, signs and
 notices, crates and baskets, the road, and the street's mouth), `gate.py` (the gate and its watch, the toll, the dovecote that is the post) and `garden.py`. Beside
 `districts/south.py`, `south_street.py` and `south_garden.py` still make what those do not name in their `GONE`, and `south_people.py` makes six people and a sleeper a
 register. The boards keep the planting `places.py` gives the garden; the site has this one. What to know before changing it:
-- It may show 56 lamps after hours (`LAMP_ROOM`, `material.js`), counted once those near each other are one (`together()`), and 24 to a cell of its grid: past either the last on
+- It may show 56 lamps after hours (`LAMP_ROOM`, `material.js`), counted once those near each other are one (`together()`), and 28 to a cell of its grid: past either the last on
   the list go dark, the second without a word. `SPENT` in `polish/south/__init__.py` lists the kit's lamps it does without. The
   piazza takes a neighbour's lamp only where it reaches one of its `areas` (`FORECOURT`, `index.js`): the square, the beds beside the porch, and the back walls of the library and
   the shrine, which the posts behind them light. It shows 56 after hours, all it may: one more there puts out the farthest of its neighbours'.
@@ -929,7 +930,8 @@ the register (`material.js`, `OPEN` in `index.js`):
 - every lantern, fire and node of the inlaid line. They are pool lights (`engine.js`, `POINT_SLOTS`), scored so that the
   side of the door the visitor stands on comes first. What the pool is not carrying of a lantern is drawn by the
   same law in the shader, so the count of lights never changes and none goes out as the slots change hands. Lanterns that hang
-  together are one light, and the shader reads only the lamps that reach the patch it is on (`lampGrid()`).
+  together are one light, and the shader reads only the lamps that reach the patch it is on (`lampGrid()`): 12 by 48 patches a district, in a small picture, one read a lamp.
+  Every lamp a spot goes through, in reach or not, is about a tenth of a millisecond of a frame after hours; with 4 by 5 patches it went through 17 where 4 reached it.
 
 By night light on a surface is bent under a ceiling, lower for strong colour (`BEND`, `material.js`), so what stands next to
 a lantern or a fire keeps its hue and stays out of the bloom; and a lamp is nearer white on a figure than on stone.
@@ -1032,8 +1034,27 @@ The small modelled things (goods in the shops, shrines, climbers, lamps on strin
 It also takes the place of three of the boards' generators, for the forecourt alone: a shop's counter and shelves, the money-changer's table and the fountain.
 What a visitor walks up to in the forecourt is made again by `world-models/town/polish/`, from arm's reach (see Models).
 
+**The limit in milliseconds.** A frame of the town may take 1.0 ms more than on master for a whole landing and 0.4 ms more for one lane's branch, in the middle frame at each of the seven stands of
+`node scripts/time-village.mjs`, by day and by night (its head says how to run and read it). Each branch is timed before it goes into the next landing, and the landing before it goes to master.
+The landing's own timing may take every browser place of the machine for its eight minutes (`DS_QUIET=1`); it waits for the jobs that run to end, and never stops another lane's.
+Nobody sees the sum from inside one lane: what each adds is too small to notice, and 1.9 ms came of it once. Over the limit, take out or make plainer; master's own time is not raised to fit.
+A landing is timed with its lists of the faces nobody can see: `node scripts/bury-village-faces.mjs` after its last build (`world-models/town/README.md`, "Faces nobody can see"). They are worth a millisecond or more.
+
 **Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
 second at rest; none while the tab is hidden, or once the page sleeps (The document camera, above). Inside with the door out of the frame, only the breath draws.
+**The resolution follows the frames.** A frame's time goes with its pixels, and a screen of two device pixels has four to the CSS pixel. So while the visitor walks or looks round and
+the card is slow, the room is drawn at 1.5 (`STEPS` in `steady.js`), and whole again 0.3 s after the view stands, or at once when a panel
+or a post opens. From one time down to the next are 3 s at least (`DOWN_MS`), so it does not flicker. A machine that keeps up stays at 2.
+- *Slow* is the card's own time, told by a fence behind each frame of a move (`clock()`), not the gap between drawings: the middle frame over 16 ms for 0.4 s, with frames missed for it.
+  A single long frame changes nothing. Up again only when a frame of the next step would take under 11.5 ms for two seconds, and later each time that did not hold. A slow page (its script, not the
+  card) changes nothing either.
+- Always whole: the page's own room, the way in, the door's opening, a switch of the register, the floor's picture of the room (`mirror.js`), and everything until the last district is in and for 1.5 s after.
+- The canvas keeps its size. A new size makes the page wait for every frame the card still has: 40 to 70 ms on a Radeon Pro 5700, a stumble at each change. The room is drawn in the canvas's
+  corner, copied off it and laid over the whole (`createEasel()`), before the glow, which stays at its own size; a change then costs nothing that can be measured.
+- What is drawn as dots (stars, sparks, steam) has its size in pixels, so it is scaled with the ratio (`dotsTo()`). A new kind of dots needs a `size` attribute or a `uPx` uniform for that.
+- The checks open a screen of one pixel, where there are no steps. One that asks for two calls `engine.hold(2)` first, or its pictures and times do not compare; `hold(null)` lets go, `ratio()` says what is drawn.
+  `node scripts/check-steady.mjs` times each step, a change, and a walk with and without.
+
 What the centre of the view is on is a ray through the whole room: it is asked with every frame while the visitor moves and for 0.7 s after, and four times a second at rest (`PICK_REST_MS`, `walk.js`).
 
 **People and things.** Aim at one of the cast within 7 m ("Ask"), or at a thing ("Read": the tables, the forge, the oven, the stalls, the
@@ -1055,6 +1076,9 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   best not to leave off an apron or a cloak: the shade baked under it shows.
 - **What they hold** is lent too: `like.holds` names whoever has the same basket, purse, staff, loaf or lantern in the same hand, so that it is in the file once. It is turned from the lender's pose to
   this one's, and hangs plumb. `like.plumb` does so for a cloak that was draped on somebody bent over a table, and draws in its flare (`DRAWN`).
+- **Fewer corners from further off.** The crowd's bodies are thinned from 4, 6.5, 10 and 15 m on, those one can ask and a herd's from 6, 9, 15 and 25 (`CROWD`, `ASKED` in `figures.js`); eyes keep finer cells, and writing in a hand stays whole:
+  whoever could be asked used to keep a whole body to 11 m and half of it across the town. The companion keeps the old steps. Both sides are drawn at once:
+  fronts first and then the backs that show was timed (2026-12-29) and was no quicker anywhere, at the odeon's stage 0.3 ms slower.
 - **One draw.** `throng()` puts everybody of a district, keepers and pigeons too, in one geometry on one material, and writes how their parts are turned, where they stand and what their face is into a
   small picture, a row to each, that the shader reads. Their own meshes stay in the scene, undrawn (their material is not visible): they say who is seen and at which level, and carry the shades and glows. So a change to how a figure is
   shaded goes in `dress()`, which serves both ways of drawing (the companion and its friends are still drawn by themselves).
@@ -1077,7 +1101,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress: shorter steps). They stop for a visitor who is before them and give way to each other. Nobody
   can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already. They step up on to what is higher; what rolls goes round it, so the children's hoop
   passes between the street's crossing stones (`ROUND` in `districts/south.js`, `CROSSING` in `plan.js`).
-- **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`). It lights nothing else.
+- **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`), one draw for all the lights of one bearer. It lights nothing else.
 - **From further off** each is drawn with fewer corners (`thinned()`, `CROWD` in `figures.js`), a third of them at twelve metres, and past eight is posed on every second frame, past twelve on every third. Past fifteen a still likeness
   stands for whoever neither walks nor carries a light (`far`, `sight.js`), all of them in the one draw call of the district's cast. One who walks is gone past fifty-five, at 24 pixels, and a pigeon on the ground past twenty (`gone`).
   Keepers keep `levelsOf()`, which is finer, and move until sixty. The piazza's frame
@@ -1117,6 +1141,7 @@ a lay's matrices are whole numbers, and bytes of one kind lie together through t
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
 - `node scripts/shoot-figures.mjs <dir>`: every person and creature of the town from the same written spots: its face from a metre at its own eye height, from half round, its hands, the whole of it, and from where it is
   first seen. For a before and an after side by side; `--only`, `--shots`, `--mode` and `--models <dir>` narrow it.
+- `node scripts/time-village.mjs --base <folder>`: a frame's milliseconds against another commit's, at seven stands (The limit in milliseconds, above);
 - `node scripts/measure-walk.mjs <url>`: what the walk costs, on a dev server, a build or the live page: the start and what holds the page's
   thread in it (`--cold`: as on a first visit), frames and processor time at rest at four stands and over a fixed walk; `--other <url>` measures a second build in turn with the first.
 - `node scripts/compare-walk.mjs <before> <after> <dir>`: ten stands of two dev servers laid over each other by pixels, with the clock held.
