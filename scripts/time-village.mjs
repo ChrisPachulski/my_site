@@ -6,6 +6,8 @@
 //   node scripts/time-village.mjs --base time-base [--url $DEV] [--limit 1.0] [--mode day|night] [--stand name] [--rounds 30]
 //        [--try name=path/finish.js]...     one page more of this worktree, with that file in place of its namesake in src/world/village/ (not index.js)
 //        [--off name=part,part]...          and this worktree again with parts not drawn: a sort of finish (floor, stone, wall, cut, soft), PIXELS, or a mesh's name or a piece of it
+//        [--pixels 2]                       on a screen of so many device pixels to one of the page (1), the resolution held there (steady.js; an older commit has none to hold)
+//        [--at 1.5]                         and with --pixels 2 this worktree once more held at that ratio: what a visitor has while moving, when frames are short of time
 //        [--list]                           triangles by mesh, where the two differ
 //
 // It needs a dev server on this worktree and starts the base's own, on a port that is free. Built models are taken as they lie in each one's public/world/village/.
@@ -48,6 +50,7 @@ const url = flag('url', 'http://127.0.0.1:5191/');
 const base = flag('base');
 const limit = Number(flag('limit', 1));
 const rounds = Number(flag('rounds', 30));
+const pixels = Number(flag('pixels', 1));
 const stands = Object.entries(STANDS).filter(([n]) => !flag('stand') || all('stand').includes(n));
 if (!base || !stands.length) throw new Error('usage: node scripts/time-village.mjs --base <folder of the other commit> [--stand ' + Object.keys(STANDS).join('|') + ']');
 
@@ -129,8 +132,8 @@ const list = () => {
   return out;
 };
 
-async function open(browser, { name, at, file, folder }, mode) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+async function open(browser, { name, at, file, folder, ratio = pixels }, mode) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: pixels });
   await page.addInitScript(hold);
   await page.addInitScript((m) => localStorage.setItem('display-mode', m), mode === 'day' ? 'office-hours' : 'after-hours');
   if (file) await page.route((u) => u.pathname === '/src/world/village/' + path.basename(file), (r) => r.fulfill({ body: readFileSync(file, 'utf8'), contentType: 'text/javascript' }));
@@ -141,6 +144,7 @@ async function open(browser, { name, at, file, folder }, mode) {
   await page.locator('.walk-enter').click();
   await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 120000 });
   await page.evaluate(() => window.__village.settled());
+  await page.evaluate((r) => window.__world.hold?.(r), ratio);
   if (!file) await ofFolder(page, folder);
   await page.waitForTimeout(1500);
   await page.evaluate(() => window.__hold(true));
@@ -166,7 +170,7 @@ let over = 0;
 let noisy = 0;
 try {
   for (const mode of flag('mode') ? [flag('mode')] : ['day', 'night']) {
-    const views = [{ name: 'base', at: there, folder: base }, { name: 'again', at: there, folder: base }, { name: 'here', at: url, folder: '.' }, { name: 'here too', at: url, folder: '.' }, ...pairs('try').map(([name, file]) => ({ name, at: url, file }))];
+    const views = [{ name: 'base', at: there, folder: base }, { name: 'again', at: there, folder: base }, { name: 'here', at: url, folder: '.' }, { name: 'here too', at: url, folder: '.' }, ...pairs('try').map(([name, file]) => ({ name, at: url, file })), ...all('at').map((r) => ({ name: 'held at ' + r, at: url, folder: '.', ratio: Number(r) }))];
     for (const v of views) v.page = await open(browser, v, mode);
     const runs = [...views, ...pairs('off').map(([name, parts]) => ({ name: 'less ' + name, page: views[2].page, off: parts.split(',') }))];
     for (const [stand, s] of stands) {
