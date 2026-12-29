@@ -20,9 +20,10 @@ const NOTICE = 6;                                                     // and fro
 const RAD = Math.PI / 180;
 const STEPS = [0.012, 0.03, 0.07];                                    // metres its corners are brought together by, further off
 const FEET = 16;                                                       // how far off the soft shade under a pigeon is still told
-const CROWD = { steps: [0.012, 0.02, 0.035, 0.06], from: [4, 6.5, 10, 15], still: 15, small: 20, gone: 55 };     // those nobody asks (thinned()): there are many of them in one view. still: from where their likeness stands for them;
+const CROWD = { steps: [0.012, 0.02, 0.035, 0.06], from: [4, 6.5, 9, 14], still: 15, small: 20, gone: 55 };     // those nobody asks (thinned()): there are many of them in one view. still: from where their likeness stands for them;
                                                                        // gone: one who walks is then 24 pixels tall, and is not drawn
 const FROM = [11, 26, 60];                                             // and from how far
+const ASKED = { steps: CROWD.steps, from: [6, 9, 15, 25] };             // people one can ask, and the beasts of a herd: thinned like the crowd, from further off. At each a corner is out by two pixels of a 900 pixel high page at the most
 const WALKERS = new WeakMap();                                        // a village's: where each who walks is
 const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
 const STAND = 48;                                                     // and how many they may be
@@ -560,6 +561,7 @@ function dyed(geometry, ramps) {
 // Everybody of a district in one draw. They stand in one geometry, each at all its levels, and what sets one apart from the next (how its parts are turned, where it stands,
 // its face) is a row of a small picture the shader reads, written anew for whoever is in the frame. Their own meshes stay in the scene undrawn, their material not visible: whether one is seen,
 // and at which level, is asked of those as it always was, and what hangs on them (a shade, a glow) is drawn with them. userData.drawn: the ids in the last frame. breathe: awaited between one figure and the next, for whoever builds in slices.
+const BOTH = 8;                                                       // metres to which somebody is drawn from both sides
 const LAMP = 0.46;                                                    // how strong the light somebody carries is on themselves
 export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   const { THREE, mode } = ctx;
@@ -626,6 +628,13 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     }
     return false;
   };
+  // Whoever is a little way off is drawn in a second draw of the same body and program, from the front alone: the inside of a sleeve is a few pixels there, and shaded
+  // for nothing behind the rest it was half of what a crowd cost.
+  const farther = Object.assign(new THREE.Mesh(geometry, material), { isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, _multiDrawStarts: new Int32Array(all.length), _multiDrawCounts: new Int32Array(all.length), _multiDrawCount: 0 });
+  Object.assign(farther, { name: 'village-throng-far', renderOrder: mesh.renderOrder + 0.001, frustumCulled: false });      // after the near ones, who hide some of them
+  farther.onBeforeRender = () => { material.side = THREE.FrontSide; };   // the card's own setting: the program is the one for both sides
+  farther.onAfterRender = () => { material.side = THREE.DoubleSide; };
+  mesh.add(farther);
   mesh.onBeforeRender = (renderer, scene, camera) => {
     eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const seen = [];
@@ -634,15 +643,17 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
       const { center, radius } = f.geometry.boundingSphere;
       if (!outside(eye.elements, mid.copy(center).applyMatrix4(f.mesh.matrixWorld), radius)) seen.push([mid.distanceToSquared(camera.position), i]);
     });
-    seen.sort((p, q) => p[0] - q[0]).forEach(([, i], n) => {
+    mesh._multiDrawCount = farther._multiDrawCount = 0;
+    seen.sort((p, q) => p[0] - q[0]).forEach(([off, i]) => {
       const { geometry: g, turns, mesh: { matrixWorld } } = all[i];
       page.set(turns, i * wide * 4);
       page.set(matrixWorld.elements, (i * wide + PARTS * 4) * 4);
       if (all[i].lamp) page.set([...mid.copy(all[i].lamp.position).applyMatrix4(matrixWorld).toArray(), LAMP], (i * wide + PARTS * 4 + 10) * 4);
-      mesh._multiDrawStarts[n] = (first[i] + g.drawRange.start) * 4;
-      mesh._multiDrawCounts[n] = Math.min(g.drawRange.count, g.index.count);
+      const to = off > BOTH * BOTH ? farther : mesh;
+      to._multiDrawStarts[to._multiDrawCount] = (first[i] + g.drawRange.start) * 4;
+      to._multiDrawCounts[to._multiDrawCount] = Math.min(g.drawRange.count, g.index.count);
+      to._multiDrawCount += 1;
     });
-    mesh._multiDrawCount = seen.length;
     mesh.userData.drawn = seen.map(([, i]) => all[i].id);
     if (seen.length) book.needsUpdate = true;
   };
@@ -709,7 +720,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
   const paint = painter(ctx);
-  const from = actor.verb ? FROM : CROWD.from;
+  const lean = !actor.verb ? CROWD : actor.verb === 'call' ? null : ASKED;      // the companion, who comes close, is not
+  const from = lean ? lean.from : FROM;
   // Their body, all levels of it in one geometry, [first corner, how many] each; and the face it came with.
   async function embody(source, rough) {
     const mass = gather(ctx);
@@ -757,7 +769,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     if (rough) {
       const [whole, still] = thinned(ctx, geometry, [ROUGH.still]);
       levels = [...from.map(() => whole), still];
-    } else levels = actor.verb ? levelsOf(ctx, geometry, STEPS) : thinned(ctx, geometry, CROWD.steps);
+    } else levels = lean ? thinned(ctx, geometry, lean.steps) : levelsOf(ctx, geometry, STEPS);
     return { geometry, levels, rough, face: loan?.face ?? source.userData.face };
   }
   const plain = !source.userData.like && !source.children.some((o) => o.geometry?.userData.ramp);      // a stand-in is coarse as it is

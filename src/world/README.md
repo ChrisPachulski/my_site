@@ -1062,6 +1062,9 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   best not to leave off an apron or a cloak: the shade baked under it shows.
 - **What they hold** is lent too: `like.holds` names whoever has the same basket, purse, staff, loaf or lantern in the same hand, so that it is in the file once. It is turned from the lender's pose to
   this one's, and hangs plumb. `like.plumb` does so for a cloak that was draped on somebody bent over a table, and draws in its flare (`DRAWN`).
+- **Fewer corners from further off.** The crowd's bodies are thinned from 4, 6.5, 9 and 14 m on, those one can ask and a herd's from 6, 9, 15 and 25 (`CROWD`, `ASKED` in `figures.js`):
+  whoever could be asked used to keep a whole body to 11 m and half of it across the town. The companion keeps the old steps. From 8 m on (`BOTH`) people are a second draw of the
+  same geometry and program, from the front alone: the inside of a sleeve shows from nearer.
 - **One draw.** `throng()` puts everybody of a district, keepers and pigeons too, in one geometry on one material, and writes how their parts are turned, where they stand and what their face is into a
   small picture, a row to each, that the shader reads. Their own meshes stay in the scene, undrawn (their material is not visible): they say who is seen and at which level, and carry the shades and glows. So a change to how a figure is
   shaded goes in `dress()`, which serves both ways of drawing (the companion and its friends are still drawn by themselves).
