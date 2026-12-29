@@ -2,8 +2,8 @@
 // model (the night file's group 'sky'), and calls update() with the rest of the town.
 //
 // Its shape is sculpted by world-models/town/polish/temple.py (great_dragon()), over the lines in SHAPE below, which that script reads out of this
-// file: the spine from the head to the tail's tip, the legs and the wings' arms from the body out, a wing's four fingers from its wrist. [x, y, z, how
-// thick], in the room's metres. Here they say which bone a corner of the model goes with, and where on the beast it is: the rows of its scales are
+// file: the spine from the head to the tail's tip, the legs and the wings' arms from the body out, a wing's four fingers from its wrist, its two great horns (these in the head's own frame and size: to its left, up,
+// along the snout), one of them broken long ago. [x, y, z, how thick], in the room's metres. Here they say which bone a corner of the model goes with, and where on the beast it is: the rows of its scales are
 // counted along these lines, so they are as large as what they lie on is thick, and nothing of that is downloaded.
 //
 // It breathes, turns its head some way after a visitor, shifts its wings now and then, and smokes when it breathes out. All of that comes out of the
@@ -16,6 +16,10 @@ export const SHAPE = {
   "spine": [[3.3, 30.2, 29.7, 0.56], [2.15, 29.75, 29.55, 0.62], [1.5, 28.5, 29.6, 0.68], [2.0, 27.1, 29.9, 0.78], [3.0, 25.7, 30.2, 0.92], [2.9, 24.2, 30.3, 1.12], [2.0, 22.95, 29.9, 1.40], [0.8, 21.9, 29.0, 1.66], [-0.8, 21.4, 26.9, 1.42], [-2.4, 20.9, 24.8, 1.46], [-4.0, 20.3, 23.2, 1.16], [-5.9, 19.6, 22.7, 0.90], [-8.2, 19.0, 23.5, 0.69], [-10.4, 18.7, 25.2, 0.51], [-12.3, 18.9, 27.0, 0.37], [-13.8, 19.9, 28.4, 0.25], [-14.4, 21.3, 29.0, 0.17], [-14.2, 22.6, 29.2, 0.10]],
   "chest": 7,
   "head": { "at": [3.3, 30.2, 29.7], "to": [0.93, -0.24, 0.30], "size": 1.12 },
+  "horns": {
+    "R": [[-0.27, 0.40, -0.02, 0.215], [-0.46, 0.80, -0.44, 0.200], [-0.70, 1.14, -1.02, 0.172], [-0.94, 1.36, -1.72, 0.138], [-1.08, 1.76, -2.34, 0.092], [-0.98, 2.40, -2.66, 0.020]],
+    "L": [[0.27, 0.40, -0.02, 0.215], [0.46, 0.80, -0.44, 0.200], [0.70, 1.14, -1.02, 0.172], [0.86, 1.28, -1.44, 0.150]]
+  },
   "legs": {
     "fore.R": [[-0.4, 21.6, 29.4, 0.90], [-1.2, 19.6, 28.9, 0.58], [-0.4, 18.2, 30.3, 0.37], [-0.05, 17.76, 30.85, 0.36]],
     "fore.L": [[1.9, 21.4, 28.6, 0.88], [2.85, 19.2, 28.4, 0.57], [3.05, 17.2, 30.1, 0.36], [3.2, 16.56, 30.85, 0.36]],
@@ -141,6 +145,16 @@ void main() {
 const HIDE_F = NOISE + LIGHT + `
 varying vec3 vP; varying vec3 vN; varying vec4 vMark; varying vec2 vShade; varying vec3 vRest;
 uniform vec3 dgRed; uniform vec3 dgDeep; uniform vec3 dgFlank; uniform vec3 dgGold; uniform vec3 dgHorn; uniform vec3 dgDark; uniform vec3 dgEye; uniform float dgLid;
+#ifdef OLD
+uniform vec3 dgHeadO; uniform vec3 dgHeadX; uniform vec3 dgHeadY; uniform vec3 dgHeadZ; uniform vec3 dgWorn; uniform vec3 dgBite;
+// Small round scales thrown close together: (height, how deep between two, one number each).
+vec3 dgBeads(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); float a = 9.0; float b = 9.0; vec2 who = i;
+  for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 c = vec2(x, y); vec2 r = c + 0.5 + 0.36 * (vec2(dgH(vec3(i + c, 1.0)), dgH(vec3(i + c, 8.0))) * 2.0 - 1.0) - f; float d = dot(r, r); if (d < a) { b = a; a = d; who = i + c; } else b = min(b, d); }
+  float gap = sqrt(b) - sqrt(a);
+  return vec3(0.75 * smoothstep(0.0, 0.45, gap), 1.0 - smoothstep(0.02, 0.20, gap), dgH(vec3(who, 5.0)));
+}
+#endif
 // Lapped scales, tips toward the tail: (height, how deep in the gap under the tip over it, one number a scale).
 vec3 dgScales(vec2 p) {
   float r = floor(p.y); float y = fract(p.y);
@@ -171,6 +185,27 @@ void main() {
       float bar = smoothstep(0.50, 0.68, dgN(vec3(p.y * 0.21, 3.0, 1.0)) + 0.22 * (mottle - 0.5));      // dark bars over its back, none two alike
       paint = mix(paint, dgDeep * 0.8, 0.80 * bar * smoothstep(0.52, 0.22, side));
       paint *= mix(1.0, 0.76 + 0.48 * s.z, near) * (0.70 + 0.56 * mottle);
+#ifdef OLD
+      // Its head: large lapped scales on the cheek go over into beads on the muzzle and round the eye; the skin lies in folds under the eye, behind the
+      // nostril and over the bridge; and what has rubbed for a few hundred years is worn pale.
+      vec3 hq = vRest - dgHeadO; hq = vec3(dot(hq, dgHeadX), dot(hq, dgHeadY), dot(hq, dgHeadZ)); float on = smoothstep(-0.25, 0.25, hq.z) * step(abs(hq.x), 1.2) * step(abs(hq.y), 1.1);
+      if (on > 0.0) {
+        vec3 e = vec3(abs(hq.x), hq.yz) - vec3(0.50, 0.25, 0.67); float de = length(e * vec3(0.8, 1.25, 0.85));
+        vec3 no = vec3(abs(hq.x), hq.yz) - vec3(0.24, 0.15, 2.22); float dn = length(no);
+        float nose = smoothstep(0.85, 1.75, hq.z + 0.5 * (mottle - 0.5)); float lid = smoothstep(0.46, 0.20, de);
+        float small = on * max(nose, lid); vec3 b = dgBeads(p * mix(1.7, 2.6, nose));
+        h = mix(h, b.x, small); deep = mix(deep, b.y * near, small); raise = mix(raise, 0.0, small); s.z = mix(s.z, b.z, small);
+        float wob = 2.2 * dgN(hq * 5.0);
+        float fold = sin(de * 40.0 + wob) * smoothstep(0.62, 0.30, de) * smoothstep(0.10, 0.17, de) * smoothstep(0.20, -0.10, e.y + 0.5 * e.z)      // bags under it and behind it
+          + sin(dn * 34.0 + wob) * smoothstep(0.62, 0.30, dn) * smoothstep(0.14, 0.24, dn) * smoothstep(0.10, -0.10, no.z)
+          + 0.8 * sin(hq.z * 30.0 + 2.0 * wob) * smoothstep(0.16, 0.30, hq.y) * smoothstep(1.05, 1.25, hq.z) * smoothstep(1.95, 1.70, hq.z);
+        fold *= on; h += 0.45 * fold; float crease = smoothstep(0.35, 1.0, -fold); deep = max(deep, 0.75 * crease * near);
+        paint = mix(paint, dgWorn * (0.55 + 0.75 * mottle), on * (0.16 + 0.44 * nose * smoothstep(0.30, 0.62, mottle + 0.25 * hq.y) + 0.34 * smoothstep(0.20, 0.52, hq.y) * smoothstep(0.35, 0.60, mottle)));
+        paint = mix(paint, dgDeep * 0.55, on * max(0.80 * smoothstep(0.33, 0.17, de), 0.85 * smoothstep(0.17, 0.07, dn)));                          // the eye lies in a dark ring, the nostril is a hole
+        paint = mix(paint, dgFlank * 0.7, 0.55 * on * smoothstep(-0.12, -0.26, hq.y) * smoothstep(0.7, 1.0, hq.z));
+        float cut = abs(e.z * 0.55 + e.y - 0.02 + 0.03 * wob * 0.3 - 0.30); paint = mix(paint, dgWorn * 1.15, on * step(0.0, -hq.x) * smoothstep(0.045, 0.012, cut) * smoothstep(0.62, 0.40, length(e.yz - vec2(0.16, 0.26))));      // one old cut over the near brow
+      }
+#endif
       paint = mix(paint, dgFlank * 1.25, 0.50 * raise);
       paint *= 1.0 - 0.80 * deep;
     } else {
@@ -189,9 +224,29 @@ void main() {
     n = normalize(abs(det) * n - sign(det) * (hx * r1 + hy * r2));
   } else if (kind < 2.5) {
     paint = dgHorn * (0.55 + 0.75 * mottle) * (0.80 + 0.35 * dgN(vRest * vec3(9.0, 14.0, 9.0))); gloss = 0.7; rough = 40.0;
+#ifdef OLD
+    if (vMark.w > 0.5) {                                              // a great horn: a ring for every winter, crowded at the root, dirt between them, polished toward the tip and split along
+      float u = vMark.y; float ring = u * mix(5.2, 2.6, u / 5.0) + 0.35 * dgN(vRest * 2.2); float y = fract(ring); float px = fwidth(ring); float seen = 1.0 - smoothstep(0.25, 0.8, px);
+      float groove = smoothstep(0.30, 0.0, y) * seen; float split = smoothstep(0.62, 0.70, dgN(vec3(vMark.x * 5.0, u * 0.7, 2.0))) * 0.6;
+      vec3 bone = mix(dgHorn * vec3(0.46, 0.40, 0.36), dgHorn * vec3(1.04, 0.94, 0.78), smoothstep(0.2, 3.6, u + 1.6 * (mottle - 0.5)));
+      paint = bone * (0.62 + 0.62 * mottle) * (0.80 + 0.34 * dgH(vec3(floor(ring), 2.0, 7.0))) * (1.0 - 0.62 * groove) * (1.0 - 0.45 * split);
+      vec3 bh = vRest - dgBite; float bite = smoothstep(0.30, 0.16, length(bh) + 0.10 * dgN(vRest * 9.0)); paint = mix(paint, dgHorn * vec3(0.30, 0.20, 0.17) * (0.6 + 0.8 * dgN(vRest * vec3(4.0, 22.0, 4.0))), bite);      // where something bit it, down to the pith
+      deep = 0.6 * groove; gloss = mix(0.25, 0.65, smoothstep(1.0, 4.0, u)); vec3 gx = dFdx(vP); vec3 gy = dFdy(vP); vec2 gu = vec2(dFdx(u), dFdy(u)); vec3 along = normalize(gx * gu.x + gy * gu.y + 1e-5); n = normalize(n + 0.55 * seen * (0.45 - y) * along);
+    }
+#endif
   } else if (kind < 3.5) {
     paint = mix(mix(dgDark, dgDeep, 0.35 + 0.5 * mottle), dgRed * (0.6 + 0.6 * mottle), vMark.w); gloss = 0.4;      // and the blade its tail ends in, of the hide's own red
-  } else { paint = dgDark; glow = dgEye * mix(0.02, 1.0, smoothstep(0.018, 0.034, abs(vMark.w))); if (abs(vMark.y) > dgLid) { paint = dgRed * (0.5 + 0.7 * mottle); glow = vec3(0.0); } }      // a slit for a pupil, and the lids over it
+  } else { paint = dgDark; glow = dgEye * mix(0.02, 1.0, smoothstep(0.018, 0.034, abs(vMark.w)));
+#ifdef OLD
+    glow *= 1.0 + 3.0 * smoothstep(0.03, 0.12, fwidth(vMark.w));      // an ember that still shows across the square
+#endif
+    
+#ifdef OLD
+    if (vMark.y > dgLid || vMark.y < -0.98) {
+#else
+    if (abs(vMark.y) > dgLid) {
+#endif
+      paint = dgRed * (0.5 + 0.7 * mottle); glow = vec3(0.0); } }      // a slit for a pupil, and the lids over it
   float open_ = 0.30 + 0.70 * vShade.x * mix(0.45, 1.0, vShade.y);
   vec3 lit = dgLight(vP, n, open_) * mix(0.55, 1.0, vShade.x);
   vec3 col = paint * lit;
@@ -200,6 +255,13 @@ void main() {
   float dry = (1.0 - 0.85 * deep) * open_ * (0.55 + 0.9 * dgN(vRest * 7.0));
   col += gloss * dry * (dgMoonC * pow(max(dot(n, half1), 0.0), rough) * 0.55 + dgBeamC * dgBeamAt(vP) * (pow(max(dot(n, half2), 0.0), rough) * 0.7 + 0.42 * edge * max(dot(n, way) + 0.45, 0.0)) + dgLampC * pow(max(dot(n, half3), 0.0), 18.0) * 0.5);
   col += edge * dry * mix(dgSkyC, dgTealC, 0.5 + 0.5 * n.x) * 0.20;
+#ifdef OLD
+  // It stands against the aurora: a rim of it along every upper edge. And the lamps and windows of the piazza reach its throat and its jaw.
+  float up = smoothstep(-0.25, 0.55, n.y); vec3 sky = mix(vec3(0.62, 0.30, 0.95), vec3(0.16, 0.80, 0.78), smoothstep(-0.5, 0.6, dot(n.xz, normalize(vec2(0.8, -0.6)))));
+  col += (0.30 + paint) * sky * pow(1.0 - max(dot(n, to), 0.0), 2.6) * up * dry * 0.60;
+  float below = max(dot(n, normalize(vec3(0.16, -0.84, 0.52))) * 0.90 + 0.10, 0.0);
+  col += paint * vec3(1.0, 0.52, 0.20) * below * below * 0.46 * open_ * (kind > 1.5 ? 0.5 : 1.0);
+#endif
   gl_FragColor = vec4(col + glow, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -292,7 +354,9 @@ export function* makeDragon({ THREE, rig }, source) {
   const left = new V3(0, 1, 0).cross(snout).normalize();
   const crown = new V3().crossVectors(snout, left);
   const head = at(SHAPE.head.at);
-  const skull = lineOf(V3, [[2.9, 0.30], [1.9, 0.34], [0.9, 0.46], [-0.1, 0.60]].map(([z, r]) => [...head.clone().addScaledVector(snout, z).toArray(), r]), 0, crown.toArray());      // its scales run back from the snout
+  const skull = lineOf(V3, [[2.9, 0.30], [1.9, 0.34], [0.9, 0.46], [-0.1, 0.60]].map(([z, r]) => [...head.clone().addScaledVector(snout, z).toArray(), r]), 0, crown.toArray(), 20);      // its scales run back from the snout, more of them round it than round the neck
+  const inHead = ([x, y, z, r]) => [...head.clone().addScaledVector(left, x * SHAPE.head.size).addScaledVector(crown, y * SHAPE.head.size).addScaledVector(snout, z * SHAPE.head.size).toArray(), r * SHAPE.head.size];
+  const horns = Object.values(SHAPE.horns).map((line) => lineOf(V3, line.map(inHead), 0, crown.toArray()));
   limbs.push(skull);
 
   // ---- its bones ----
@@ -378,8 +442,10 @@ export function* makeDragon({ THREE, rig }, source) {
         if (!seen.has(key)) {
           seen.set(key, out.lung.length);
           put(out, V[i], N[i], sets[i]);
-          const side = kind === 4 ? mid.subVectors(V[i], head).dot(snout) / SHAPE.head.size - 0.665 : l === limbs.length ? 0.10 + 0.55 * Math.abs(s.turn) / Math.PI : l ? 0.35 : blade(V[i]) ? 1 : kind === 3 ? 0 : Math.abs(s.turn) / Math.PI;
-          out.mark.push((turn / (2 * Math.PI)) * s.round, s.row, kind, side);
+          const grown = kind === 2 && V[i].distanceTo(head) < 4.2 ? horns.map((f) => f(V[i])).find((h) => h.off < (h.u > 2.5 ? 4 : 1.6)) : null;      // on one of its great horns: how far along
+          const lid = kind === 4 ? (mid.subVectors(V[i], head).dot(crown) / SHAPE.head.size - 0.255) / 0.10 : 0;      // up the eye, -1 to 1 (temple.py)
+          const side = kind === 2 ? (grown ? 1 : 0) : kind === 4 ? mid.subVectors(V[i], head).dot(snout) / SHAPE.head.size - 0.665 : l === limbs.length ? 0.10 + 0.55 * Math.abs(s.turn) / Math.PI : l ? 0.35 : blade(V[i]) ? 1 : kind === 3 ? 0 : Math.abs(s.turn) / Math.PI;
+          out.mark.push(((grown ?? s).turn / (2 * Math.PI)) * s.round + (grown ? 0 : ((turn - s.turn) / (2 * Math.PI)) * s.round), grown ? grown.u : kind === 4 ? lid : s.row, kind, side);
           out.shade.push(color.getX(i), color.getY(i));
         }
         out.index.push(seen.get(key));
@@ -442,9 +508,11 @@ export function* makeDragon({ THREE, rig }, source) {
     dgBones: { value: bones }, dgBreath: { value: 0 }, dgTime: { value: 0 }, dgNose: { value: [new V3(), new V3()] }, dgSnout: { value: snout.clone() },
     dgMoon: { value: new V3(-0.62, 0.64, 0.45).normalize() }, dgMoonC: c('#b4b8f0', 0.72), dgSkyC: c('#8a62ea', 0.34), dgTealC: c('#2fa8c4', 0.28), dgBeamC: c('#c9a6ff', 0.40), dgLampC: c('#ffa44e', 0.34),
     dgRed: c('#8c1f28'), dgDeep: c('#3a1226'), dgFlank: c('#a63c26'), dgGold: c('#c9a056'), dgHorn: c('#cdbfa8'), dgDark: c('#2c0f1c'), dgEye: c('#ffc23a', 2.6),
-    dgGrain: { value: 1 }, dgLid: { value: 1e6 }, dgSkinC: c('#7a1a26'), dgThrough: c('#ff6a26', 0.46), dgSmoke: c('#8f86b8', 0.55), dgSpark: c('#ff8a3a', 1.2),
+    dgGrain: { value: 1 }, dgLid: { value: 0.5 }, dgWorn: c('#a8785a'),
+    dgBite: { value: at(inHead([-1.02, 1.24, -1.40, 1])) }, dgHeadO: { value: head.clone() }, ...Object.fromEntries([['dgHeadX', left], ['dgHeadY', crown], ['dgHeadZ', snout]].map(([k, v]) => [k, { value: v.clone().divideScalar(SHAPE.head.size) }])),
+    dgSkinC: c('#7a1a26'), dgThrough: c('#ff6a26', 0.46), dgSmoke: c('#8f86b8', 0.55), dgSpark: c('#ff8a3a', 1.2),
   };
-  const defines = { BONES: bones.length };
+  const defines = { BONES: bones.length, OLD: 1 };
   // three's CustomBlending (100 is Add): the canvas keeps its own alpha, as in material.js.
   const clear = { transparent: true, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 };
   const material = (vertexShader, fragmentShader, more) => new THREE.ShaderMaterial({ uniforms, defines, vertexShader, fragmentShader, fog: false, ...more });
@@ -507,6 +575,8 @@ export function* makeDragon({ THREE, rig }, source) {
     const breath = beat < OUT ? ramp(0, OUT - 0.06, beat) : 1 - ramp(OUT, 0.96, beat);      // in, held a moment, and out
     uniforms.dgBreath.value = breath;
     uniforms.dgTime.value = s % CYCLE;
+    const nap = s % 11.3;                                             // a lid that is heavy at any time, and shuts slowly now and then
+    uniforms.dgLid.value = 0.62 - 1.8 * ramp(9.0, 9.35, nap) * (1 - ramp(9.6, 10.2, nap));
     // Its head after the visitor, by as much as it can be bothered.
     let [ty, tp] = [0, 0];
     if (eye) {
