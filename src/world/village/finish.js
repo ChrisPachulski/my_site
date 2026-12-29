@@ -957,9 +957,9 @@ export const SURFACE = `
     float leaf = mix((0.52 + 0.78 * who) * (1.0 - 0.72 * smoothstep(0.22, 0.95, near_)), 0.72, far_);
     #ifdef VL_DAY
     ${'' /* and in sprays: some stand out of the cut and have the sun, between them it is deep. Only where it was cut last, along its upper edge, is it pale. */}
-    float spray_ = vlNoise(q * 34.0) * 0.6 + vlNoise(q * 87.0) * 0.4;
-    k *= vec3(0.94, 1.04, 0.90) * leaf * mix(0.58, 1.42, smoothstep(0.24, 0.72, spray_)) * (0.80 + 0.40 * vlNoise(q * 6.5)) * mix(vec3(0.94, 1.0, 1.02), vec3(1.10, 1.04, 0.90), vlNoise(q * 1.7 + 4.0));
-    k *= mix(vec3(1.04), vec3(1.24, 1.20, 1.04), smoothstep(0.30, 0.95, wn.y));
+    float spray_ = vlNoise(q * 52.0) * 0.55 + vlNoise(q * 121.0) * 0.45;
+    k *= vec3(0.90, 0.92, 0.80) * leaf * mix(0.40, 1.46, smoothstep(0.28, 0.74, spray_)) * (0.84 + 0.32 * vlNoise(q * 6.5)) * mix(vec3(0.94, 1.0, 1.02), vec3(1.10, 1.04, 0.90), vlNoise(q * 1.7 + 4.0));
+    k *= mix(vec3(0.98), vec3(1.20, 1.14, 1.0), smoothstep(0.30, 0.95, wn.y));
     #else
     k *= vec3(1.04, 1.04, 0.94) * leaf * 1.30 * (0.72 + 0.56 * vlNoise(q * 6.5)) * mix(vec3(0.94, 1.0, 1.04), vec3(1.16, 1.08, 0.86), vlNoise(q * 1.7 + 4.0));
     #endif
