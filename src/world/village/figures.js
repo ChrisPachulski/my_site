@@ -444,6 +444,14 @@ function thinned({ THREE }, geometry, steps, quick = false, neck = null) {
   const to = new Uint32Array(P.count);
   const trim = new Uint8Array(P.count); if (neck) for (let i = 0; i < P.count; i += 1) if (A.getZ(i) === WEAR.pleat[0] && P.getY(i) > neck[1] - 0.20 && P.getY(i) < neck[1] + 0.08 && Math.hypot(P.getX(i), P.getZ(i) - neck[2]) < 0.16) trim[i] = 1;
   const cell = (v, step) => Math.floor(v / step) + 512;
+  // A face whose corners moved past each other shows its back, dark, and nothing where backs are not drawn: it is turned round again.
+  const [was, is] = [new Float32Array(3), new Float32Array(3)];
+  const facing = (to, p, q, r) => {
+    const [ux, uy, uz] = [P.getX(q) - P.getX(p), P.getY(q) - P.getY(p), P.getZ(q) - P.getZ(p)];
+    const [vx, vy, vz] = [P.getX(r) - P.getX(p), P.getY(r) - P.getY(p), P.getZ(r) - P.getZ(p)];
+    to[0] = uy * vz - uz * vy; to[1] = uz * vx - ux * vz; to[2] = ux * vy - uy * vx;
+  };
+  const turned = (p, q, r, a, b, c) => { facing(was, p, q, r); facing(is, a, b, c); return was[0] * is[0] + was[1] * is[1] + was[2] * is[2] < 0; };
   const lists = [whole];
   for (const step of steps) {
     const first = new Map(); const group = new Uint32Array(P.count); const stands = [];
@@ -468,6 +476,7 @@ function thinned({ THREE }, geometry, steps, quick = false, neck = null) {
         if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > 2 * step * step) got.push(p, q, r);
         continue;
       }
+      if (turned(p, q, r, a, b, c)) [b, c] = [c, b];
       while (a > b || a > c) [a, b, c] = [b, c, a];
       const key = (a * 65536 + b) * 65536 + c;
       if (there.has(key)) continue;
