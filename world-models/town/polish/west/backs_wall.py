@@ -124,19 +124,25 @@ def jars():
     was dropped, and small ones back in their crate."""
     m = tkit.Model('jars')
     b = kit.Lay(m, 'jars')
-    jar = once('w-amphora', kit.amphora)
-    up = lambda z, out, lean, k, yaw, tip=0.0: shift(FACE - out, -0.13, z) @ rot('z', -lean) @ rot('x', tip) @ rot('y', yaw) @ size(k)
-    lay(m, 'stone-clay', jar, [up(68.72, 0.40, 15, 1.10, 20), up(69.49, 0.43, 15, 1.0, 10), up(69.84, 0.42, 16, 1.06, 150, 5), place(-39.66, 0.125, 69.78, 205) @ rot('x', 87) @ size(1.04)])
-    lay(m, 'stone-skin', jar, [up(69.12, 0.44, 17, 1.14, 95)])
-    for z, long, k in ((69.36, 0.62, 1), (41.12, 0.42, 2)):              # the earth they are dug into
-        m.add('stone-earth', geo(flora.rough(ball(1.0, (0, 0, 0), 2, (0.26, 0.115, long)), 0.05, 5, k)).xf(shift(FACE - 0.44, -0.01, z)))
-    snapped = lambda k, a, q, y: (q, min(y, 0.40 + 0.075 * math.sin(2 * a + 0.8) + 0.04 * math.sin(5 * a)) if y > 0.3 else y)
-    m.add('stone-clay', square.creased(square.whirl([(0, 0.0), (0.08, 0.03), (0.20, 0.16), (0.238, 0.32), (0.236, 0.50), (0.212, 0.50), (0.215, 0.30), (0.10, 0.06), (0, 0.04)], 13, snapped)).xf(place(-39.52, -0.05, 68.86, 200) @ rot('z', 9)))
-    piece = once('w-chip', lambda: prism([(-0.5, -0.22), (0.3, -0.26), (0.5, 0.05), (0.1, 0.24), (-0.42, 0.16)], 0, 0.12, 'y'))
-    kit.lots(m, 'stone-clay', piece, [place(x, -0.012, z, yaw) @ rot('x', t) @ size(s) for x, z, yaw, t, s in ((-39.80, 68.70, 30, 0, 0.19), (-39.74, 69.06, 150, 8, 0.14), (-39.92, 68.92, 260, -5, 0.10), (-39.62, 68.55, 80, 0, 0.12), (-39.86, 69.18, 10, 170, 0.08))])
+    jar = whole(once('w-jar', kit.jar))
+    BUFF, PALE, ROSE, OCHRE = 'stone-clay-buff', 'stone-clay-pale', 'stone-clay-rose', 'stone-clay-ochre'
+
+    def up(mat, z, k, yaw, lean, out=0.40, tip=0.0):
+        """One with its point trodden a thumb deep into the earth (which lies at -0.03), its shoulder on the kerb of the wall behind it."""
+        lay(m, mat, jar, shift(FACE - out, -0.078, z) @ rot('z', -lean) @ rot('x', tip) @ rot('y', yaw) @ size(k))
+    for row in ((BUFF, 68.68, 1.08, 78, 20.5), (ROSE, 68.985, 1.02, 100, 20.0, 0.40, 2.0), (PALE, 69.29, 0.96, 60, 19.0, 0.41, -1.5), (BUFF, 69.60, 1.10, 95, 21.0), (OCHRE, 69.925, 1.05, 72, 21.5, 0.41, 4.0)):
+        up(*row)
+    lay(m, ROSE, jar, place(-39.70, 0.104, 69.86, 212) @ rot('x', 87.5) @ rot('y', 38) @ size(1.04))
+    M = place(-39.42, 0.0, 68.52, -74) @ rot('x', 77) @ rot('y', 12)      # the one that was dropped, on its side, its mouth to whoever comes by
+    clay, fresh = kit.snapped_jar()
+    M = shift(0, -0.044 - float(clay.xf(M).V[:, 1].min()), 0) @ M
+    m.add(BUFF, whole(clay).xf(M))
+    m.add(PALE, whole(fresh).xf(M))
+    kit.lots(m, BUFF, once('w-sherd', kit.sherd), [place(x, -0.030, z, yaw) @ rot('x', t) @ size(s, s * 0.9, s) for x, z, yaw, t, s in ((-40.02, 68.66, 30, 4, 0.19), (-39.93, 68.94, 150, 12, 0.13), (-40.16, 68.86, 260, -8, 0.09), (-39.88, 68.36, 80, 176, 0.12), (-40.20, 68.50, 10, 6, 0.07))])
     # by the packing: two that wait to be washed and one that sits in a ring of straw
-    lay(m, 'stone-clay', jar, [up(40.92, 0.45, 18, 1.08, 60)])
-    lay(m, 'stone-skin', jar, [up(41.30, 0.41, 16, 1.0, 200)])
+    up(PALE, 40.92, 1.00, 60, 19.5)
+    up(BUFF, 41.24, 1.04, 98, 20.5)
+    jar = once('w-amphora', kit.amphora)
     kit.crates(m, [(GREY, place(-39.46, 0, 41.02, 82) @ size(0.72, 0.62, 0.72))])
     kit.beds(m, [place(-39.46, 0.13, 41.02, 82) @ size(0.48, 0.5, 0.34)])
     lay(m, 'stone-clay', jar, [place(-39.46, 0.04, 41.02, 82) @ shift(x, 0, z) @ rot('x', t) @ rot('y', 900 * x) @ size(0.36) for x, z, t in ((-0.14, -0.05, 5), (0.05, 0.05, -6), (0.17, -0.06, 4))])

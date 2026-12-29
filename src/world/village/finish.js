@@ -43,7 +43,7 @@ export const FINISH = {
   brick: 9, marble: 10, granite: 11, slab: 12, basalt: 13, bronze: 14, slate: 15, cloth: 16, dado: 17, infill: 18,
   window: 19, ashlar: 20, drum: 21, brass: 22, hill: 23, inlay: 24, clay: 25, room: 26, flame: 27, counter: 28, seal: 29,
   glaze: 30, glass: 31, phial: 32, wicker: 33, leather: 34, painted: 35, metal: 36, bread: 37, straw: 38, ware: 39,
-  frond: 40, sprig: 41, blaze: 42, fall: 43, needle: 44, broad: 45, blade: 46, crown: 47, spray: 48, splash: 49,   // cut out of cards (CUTOUT)
+  fresco: 59, frond: 40, sprig: 41, blaze: 42, fall: 43, needle: 44, broad: 45, blade: 46, crown: 47, spray: 48, splash: 49,   // cut out of cards (CUTOUT)
   bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, sacking: 58, mote: 61, char: 62,
 };
 const is = (...names) => '(' + names.map((n) => 'kind == ' + FINISH[n] + '.0').join(' || ') + ')';
@@ -309,7 +309,7 @@ export const SURFACE = `
     vlTilt *= 1.25 - 0.45 * pool;                                          ${'' /* each stone lies a little its own way, and breaks off what the next one shows */}
     vlRipple = vec3(vlN2(q.xz * 3.1) - 0.5, 0.0, vlN2(q.xz * 3.1 + 19.0) - 0.5) * mix(0.060, 0.022, pool);
     #endif
-  } else if (${is('plaster', 'dado', 'infill')}) {
+  } else if (${is('plaster', 'dado', 'infill', 'fresco')}) {
     ${'' /* Limewash over a trowelled wall: clouds, the trowel's undulation, rain below sills and courses, damp at */}
     ${'' /* the foot, and here and there the coat gone from the brick under it (Pompeii, Ostia). */}
     ${'' /* Which house it is (world-models/town/layout.py HOUSES): 1 to 4 the street's, 5 the library, 6 the taverns' row, 7 forge, 8 counting house, 9 bakery. */}
@@ -328,6 +328,13 @@ export const SURFACE = `
       float shows_ = smoothstep(0.592, 0.622 + 0.4 * px, old_); float high_ = smoothstep(4.3, 7.6, up + 1.3 * (cloud - 0.5));
       diffuseColor.rgb = mix(diffuseColor.rgb, chalk_, 0.04 + 0.34 * shows_ + 0.26 * high_); k *= 1.0 + 0.10 * shows_ + 0.14 * high_; k *= 1.0 - 0.13 * exp(-abs(old_ - 0.604) / (0.006 + 0.3 * px)) * mid;
       k *= 1.0 - 0.10 * smoothstep(0.55, 0.85, vlN2(vec2(along * 7.0, up * 0.35) + own_)) * wide;           ${'' /* and it runs */}
+    }
+    if (${is('fresco')} && side) {
+      ${'' /* Paint brushed on the wall (world-models/town/polish/fresco.py): the lime comes through between the hairs of the brush, more where the rain and the sun reach it, and it has rubbed off in specks. */}
+      float thin_ = vlF2(u * vec2(1.7, 1.3) + own_ + 51.0) + 0.16 * (vlN2(u * 7.0) - 0.5); float hair_ = 0.6 * vlN2(u * vec2(61.0, 8.0) + 3.0) + 0.4 * vlN2(u * vec2(190.0, 21.0));
+      float speck_ = smoothstep(0.66, 0.80, 0.45 * vlN2(u * vec2(43.0, 31.0) + 7.0) + 0.55 * vlN2(u * 113.0) + 0.80 * (thin_ - 0.5)) * mid;
+      float lime_ = clamp(0.10 + 0.50 * smoothstep(0.46, 0.72, thin_) + 0.50 * (hair_ - 0.5) * fine, 0.0, 0.72); lime_ = max(lime_, 0.66 * speck_);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vlStucco * vec3(0.86, 0.80, 0.70), lime_); k *= 1.0 + 0.16 * (hair_ - 0.5) * fine;
     }
     if (${is('infill')} && side) {
       ${'' /* The panels between the timbers: pale, but damp has drawn its edges on them, rust and soot have run down, and each has cracked from its corners. */}

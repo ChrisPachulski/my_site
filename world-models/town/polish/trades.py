@@ -1498,7 +1498,11 @@ def cask_table(w, seed):
     # the cask: staves, hoops, a bung
     n = 30
     prof = [(0.0, 0.875), (0.03, 0.90), (0.18, 0.965), (0.35, 1.0), (0.52, 0.965), (0.66, 0.905), (0.70, 0.88)]
-    m.add('stone-wood-red', loft([[(0.315 * f * (0.988 if i % 3 == 0 else 1.0) * math.sin(TAU * i / n), y, 0.315 * f * (0.988 if i % 3 == 0 else 1.0) * math.cos(TAU * i / n)) for i in range(n)] for y, f in prof]))
+    skin = geo(loft([[(0.315 * f * (0.988 if i % 3 == 0 else 1.0) * math.sin(TAU * i / n), y, 0.315 * f * (0.988 if i % 3 == 0 else 1.0) * math.cos(TAU * i / n)) for i in range(n)] for y, f in prof], caps=False))
+    wide = np.floor((np.degrees(np.arctan2(*skin.V[skin.L.reshape(-1, 4)].mean(axis=1)[:, [0, 2]].T)) % 360) / 36).astype(int)      # oak that has stood out: ten staves, three of them not yet silver
+    brown = np.isin(wide, (1, 4, 8))
+    for mat, some in (('stone-wood-grey', ~brown), ('stone-wood-worn', brown)):
+        m.add(mat, tkit.Geo(skin.V, skin.L.reshape(-1, 4)[some].ravel(), skin.C[some]))
     iron = {}
     for y, f in ((0.055, 0.920), (0.20, 0.976), (0.51, 0.972), (0.645, 0.918)):
         band(iron, 'stone-iron', 0.315 * f, y, 0.036)
