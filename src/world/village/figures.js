@@ -202,19 +202,19 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
     return vec2(0.40 * h + 0.70 * c, 0.95 * h + 0.50 * c + 0.30 * tip + 0.26 * worn + 0.07);
   }
   if (kind == 70.0) {                                                 // a fleece: small locks, each wound round on itself, dark where they part
-    vec3 q = p / vec3(0.022, 0.026, 0.022); vec3 i = floor(q); float a = 9.0; float b = 9.0; vec3 to = vec3(0.0); float turn = 0.0;
-    if (px < 0.014) {
+    if (px < 0.014) {                                                 // no lock has a straight side: where they lie is drawn off by a noise of their own size
+      vec3 q = (p + 0.017 * (vec3(vlNoise(p * 52.0), vlNoise(p * 52.0 + 17.0), vlNoise(p * 52.0 + 31.0)) - 0.5)) / vec3(0.031, 0.036, 0.031); vec3 i = floor(q); float a = 9.0; float b = 9.0; vec3 to = vec3(0.0); float turn = 0.0;
       for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) for (int z = -1; z < 2; z++) {
-        vec3 c = i + vec3(x, y, z); vec3 d = c + 0.5 + 0.80 * (vec3(vlHash(c), vlHash(c + 31.0), vlHash(c + 57.0)) - 0.5) - q; float l = dot(d, d);
+        vec3 c = i + vec3(x, y, z); vec3 d = c + 0.5 + 0.90 * (vec3(vlHash(c), vlHash(c + 31.0), vlHash(c + 57.0)) - 0.5) - q; float l = dot(d, d);
         if (l < a) { b = a; a = l; to = d; turn = vlHash(c + 11.0) * 6.283; } else if (l < b) b = l;
       }
       vec3 u = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))); vec3 v = cross(n, u);
-      float wound = sin(sqrt(a) * 17.0 + atan(dot(to, u), dot(to, v)) + turn) * fgFade(0.0058, px);
-      float part = smoothstep(0.0, 0.30, sqrt(b) - sqrt(a)) * fgFade(0.022, px) + 0.62 * (1.0 - fgFade(0.022, px));
-      float yarn = (vlNoise(p * 620.0) - 0.5) * fgFade(0.0016, px);
-      return vec2(2.4 * part + 0.85 * wound + 0.3 * yarn, 0.52 * (part - 0.72) + 0.15 * wound + 0.20 * yarn + 0.14 * (vlNoise(p * 9.0) - 0.5));
+      float near = fgFade(0.031, px); float dome = 1.0 - smoothstep(0.05, 0.85, sqrt(a)); float part = smoothstep(0.0, 0.62, sqrt(b) - sqrt(a));
+      float wound = sin(sqrt(a) * 15.0 + atan(dot(to, u), dot(to, v)) + turn + 2.4 * (vlNoise(p * 130.0) - 0.5)) * smoothstep(0.0, 0.5, part) * fgFade(0.0125, px);
+      float yarn = (vlNoise(p * vec3(300.0, 420.0, 300.0)) - 0.5) * fgFade(0.0028, px) + 0.5 * (vlNoise(p * 760.0) - 0.5) * fgFade(0.0013, px);
+      return vec2((2.0 * dome + 0.9 * part) * near + 0.75 * wound + 0.5 * yarn, (0.36 * (dome - 0.45) + 0.42 * (part - 0.68)) * near + 0.24 * wound + 0.42 * yarn + 0.24 * (vlNoise(p * 9.0) - 0.5) - 0.05);
     }
-    return vec2(0.0, 0.14 * (vlNoise(p * 9.0) - 0.5));
+    return vec2(0.0, 0.22 * (vlNoise(p * 9.0) - 0.5));
   }
   if (kind == 69.0) {                                                 // a beetle's back: rows of pits between fine lines along the wing cases (south_beasts.py: they part at z 0.15), pricks all over the shield
     if (p.z > 0.158) { float v = smoothstep(0.66, 0.80, vlNoise(p * 165.0)) * fgFade(0.0075, px); return vec2(-0.9 * v, -0.34 * v); }
@@ -838,6 +838,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const raise = (y) => { const r = rest.get(trunk); r.o.position.y = r.y + y; };
   const between = (a, b, k) => [0, 1, 2].map((i) => (a?.[i] ?? 0) + ((b?.[i] ?? 0) - (a?.[i] ?? 0)) * k);
   const phase = (x * 7.3 + z * 3.1) % 6.283;
+  const long = rest.has('chest') && !rest.has('neck');                 // a hatchling: its long neck is called spine and chest
   const nods = calm === 0 && !rest.has('neck') ? rest.get('head') : null;
   const look = { yaw: 0, pitch: 0, on: 0 };
   // What a beast gives for a hand on it (touch()), 0 to 1 and back: k, and s, the seconds since. One that sleeps (calm 0) stirs besides when somebody comes up to it, and so does one marked stirs.
@@ -917,8 +918,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const spine = now('spine');
     const chest = now('chest');
     raise(lift);
-    turn('spine', spine, give && (calm ? -0.10 * give - Math.max(0, spine[0] - 20) * 0.6 * RAD * give : -0.16 * give), 0.02 * sway + 0.16 * side, 0.008 * sway);      // up from what it was at
-    turn('chest', chest, 0.010 * breath + 0.05 * swell, 0, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
+    turn('spine', spine, give && (calm ? (calm < 1 ? -0.10 : -0.03) * give - Math.max(0, spine[0] - 20) * 0.6 * RAD * give : -0.16 * give), 0.02 * sway + (long && calm ? 0.42 * give * look.yaw : (calm < 1 ? 0.16 : 0.03) * side), 0.008 * sway);      // up from what it was at; one in harness keeps its shoulders in it
+    turn('chest', chest, 0.010 * breath + 0.05 * swell - (long ? 0.16 * give : 0), long ? (0.20 + 0.40 * give) * heed * look.yaw : 0, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
     turn('neck', null, -0.10 * swell - 0.06 * give, 0.32 * heed * look.yaw, -0.10 * side);      // it leans into the hand
     // Looking up from the work: the pose's own tilt of the head and the back is given back.
     const h = now('head');
