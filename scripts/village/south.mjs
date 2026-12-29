@@ -117,6 +117,14 @@ async function signs(url) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
   let failed = 0;
   let passed = 0;
+  // Some of the cast are there to be seen and have nothing to ask. Whoever has a post has to be asked: one who has lost the verb is missed here.
+  const all = [...south.cast, ...south.things];
+  const asked = [...south.cast.filter((a) => a.verb), ...south.things];
+  const expected = all.filter(({ id }) => postOf(id));
+  const lost = expected.filter((a) => !asked.includes(a)).map(({ id }) => id);
+  if (asked.length === expected.length && !lost.length) passed += 1;
+  else failed += 1;
+  console.log((asked.length === expected.length && !lost.length ? '  ok      ' : '  FAILED  ') + asked.length + ' are asked of ' + expected.length + ' who have a post' + (lost.length ? ': not ' + lost.join(', ') : '') + '; ' + (all.length - expected.length) + ' have nothing to ask');
   for (const mode of ['day', 'night']) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const until = (fn, arg = null, ms = 15000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
@@ -126,7 +134,7 @@ async function signs(url) {
     await page.locator('.walk-enter').click();
     await until(() => window.__village?.probe().built, null, 180000);
     await page.evaluate(() => window.__village.settled());
-    for (const { id, verb } of [...south.cast, ...south.things]) {
+    for (const { id, verb } of asked) {
       const post = postOf(id);
       const stood = await page.evaluate((k) => {
         const place = window.__village.stand(k);
