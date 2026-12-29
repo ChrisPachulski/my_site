@@ -185,8 +185,8 @@ The makers of `folk.py`, `faces.py` and `cloth.py` are for the figures of all fo
 - Those numbers also choose one of eleven forms (`FORMS`, `form_of()`): youth, lean, grown, heavy, elder, stout, woman, maid, matron, crone and child. A form is the skull, the bridge and tip of the
   nose, how full the cheeks are and what the mouth does. A child's has a larger skull, a short nose and no brow; its hair is laid over the skull it has (`hairs()`). The tufts along the brow and the temples lie on scalp and face both: on the scalp alone they sank into the made heads.
 - One head serves several people, so each who borrows one is changed: `mien` (how broad, high and deep the head is, and the jaw), `years`, and for the body `build` (breadth, depth, belly,
-  limbs, and a child's neck), `frame` (a longer neck, lower shoulders) and `stoop` (degrees). They are numbers in the file and weigh nothing. Keep `build` between 0.88 and 1.26: at 1.30 the broad man's
-  sleeves tore at the armpit and a blind reader took him for a caricature. A stoop above 9 opens a toga behind the elbow.
+  limbs, and a child's neck), `frame` (a longer neck, lower shoulders) and `stoop` (degrees). They are numbers in the file and weigh nothing. Keep its breadth and limbs between 0.86 and 1.16: at 1.26 and
+  more the sleeves came away from the body, and blind readers took the broad man for a caricature. A stoop above 9 opens a toga behind the elbow.
 - To look at one: build it with `--only` into a folder of your own, then `node scripts/shoot-figures.mjs <dir> --only <id> --models <that folder>`. `TOWN_LAID=<file>` keeps where the forge and
   the tables stand between builds, which the piazza's figures otherwise wait minutes for.
 
