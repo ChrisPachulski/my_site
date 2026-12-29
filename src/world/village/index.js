@@ -43,6 +43,7 @@ import { clouds, ranges } from './distance.js';
 import { sortOf } from './finish.js';
 import { skyClock } from '../aurora.js';
 import { makeFigure, throng } from './figures.js';
+import { makeDragon } from './dragon.js';
 import { makeFlyers } from './flyers.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
@@ -299,7 +300,6 @@ async function build(ctx, world) {
   const scenes = {};
   const drawnMaps = (world.maps ??= detailMaps(ctx));                    // the same for both registers
   const pace = async () => { if (yieldEach) await yieldEach(); };
-  const beasts = day ? null : import('./dragon.js').catch(() => null);  // the dragons' code: a visitor by day never fetches it, and one it does not reach has a roof without a dragon
   const coming = Promise.all(files(mode).map(async (name) => {
     const path = pathOf(name);
     scenes[name] = path && (await rig.loadGlb(path, rawOf(name)));
@@ -403,12 +403,11 @@ async function build(ctx, world) {
 
   const doors = {};                                                   // the leaves of the buildings that are walked into (interiors/index.js)
   let dragon = null;                                                  // after hours, on the Workshop's roof
-  const dragons = await beasts;
-  const flyers = makeFlyers(ctx, { day, sun, makeDrakes: dragons?.makeDrakes });                       // what is in the air, and what roosts
+  const flyers = makeFlyers(ctx, { day, sun });                       // what is in the air, and what roosts
   early(flyers.group);
   for (const name of files(mode)) {
     for (const top of scenes[name].children) {
-      if (top.name === 'sky' && !day && (!dragons || (dragon = await sliced(dragons.makeDragon(ctx, top), pace)))) continue;
+      if (top.name === 'sky' && !day && (dragon = await sliced(makeDragon(ctx, top), pace))) continue;
       if (/^door-/.test(top.name)) doors[top.name] = top;
       if (/^(part|lay|fig|door)-/.test(top.name)) continue;
       if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
