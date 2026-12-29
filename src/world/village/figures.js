@@ -551,6 +551,7 @@ function lent({ THREE }, source, bones) {
   const mine = stance(bones, pose);
   const tunic = body && tunicOf(body);
   const seated = sits(pose);
+  let melt = null;
   const caps = {};                                                     // how wide the sleeve is at each shoulder, and how light
   const plumb = (s) => { const theirs = stance(s.userData.bones, s.userData.pose ?? {}); return (name) => mine.get(name).clone().invert().multiply(theirs.get(name)); };
   const pelvis = (list) => list.find(([name]) => name === 'pelvis')[2][1];
@@ -611,6 +612,19 @@ function lent({ THREE }, source, bones) {
       return [side, { twin, round, tone: () => tone, from: twin ? [-x, y, z] : [x, y, z], back: (twin ? over : same).clone().invert(), on, off: on.clone().invert() }];
     }));
     if (arm) for (const side of 'LR') if (arm[side].round() < 1) caps[side] = [arm[side].round() * times, arm[side].tone()];
+    // Yoke and sleeve are two pieces that meet at an edge, and lit each by its own shape the sleeve is a tube set on. Near the joint both have the light of the one round shoulder
+    // they stand for: the slope from the neck and the arm, melted together. p, n: in the arm's frame (on) or the breast's.
+    if (arm) melt = (side, p, n, inArm, size) => {
+      const J = new THREE.Vector3(...own.get('upperarm.' + side).at); const { on, off } = arm[side];
+      const q = p.clone().sub(J); if (inArm) q.applyQuaternion(on);
+      const w = 0.9 * (1 - ramped(q.length() / size, 0.075, 0.150)) * ramped(q.y / size, -0.075, -0.015);
+      if (w <= 0) return n;
+      const to = (a, b, r) => { const ab = b.clone().sub(a); const t = Math.min(1, Math.max(0, q.clone().sub(a).dot(ab) / ab.lengthSq())); const d = q.clone().sub(ab.multiplyScalar(t).add(a)); const l = d.length() || 1; return [d.divideScalar(l), Math.exp((r - l) / (0.022 * size))]; };
+      const [slope, s_] = to(new THREE.Vector3(-0.9 * J.x, 0.030 * size, 0), new THREE.Vector3(-0.1 * J.x, 0, 0), 0.056 * size);
+      const [down, d_] = to(new THREE.Vector3(), new THREE.Vector3(0, -0.24 * size, 0).applyQuaternion(on), (caps[side]?.[0] ?? 0.06 * size));
+      const one = slope.multiplyScalar(s_).addScaledVector(down, d_).normalize(); if (inArm) one.applyQuaternion(off);
+      return one.dot(n) < -0.1 ? n : n.lerp(one, w).normalize();      // but not what faces in
+    };
     const past = (name, at_) => { if (!arm || name !== 'chest') return null; const side = at_.x > 0 ? 'L' : 'R'; const a = arm[side].from; const by = ramped(Math.abs(at_.x) / Math.abs(a[0]), 0.50, 1.02) * ramped((at_.y - a[1]) * times / size, -0.24, -0.08); return by > 0 ? { side, by } : null; };
     const reach = (side) => { const [a, b] = ['upperarm.', 'forearm.'].map((n) => theirs.find((q) => q.name === n + side).at); return v.toArray().reduce((n, x, k) => n + (x - a[k]) * (b[k] - a[k]), 0) / a.reduce((n, x, k) => n + (b[k] - x) ** 2, 0); };      // how far down the upper arm the spot in v is
     s.traverse((o) => {
@@ -682,7 +696,7 @@ function lent({ THREE }, source, bones) {
             const far = Math.min(1, Math.abs(v.x - joint.x * 0.8) / (0.085 * size)); const top_ = joint.y + (0.024 + 0.054 * Math.sqrt(1 - far * far)) * size;      // no higher than a shoulder: the cloth over a raised arm stood up in a lump
             if (v.y > top_) v.y -= (v.y - top_) * 0.88 * ramped(over.by, 0, 0.45);      // beside the neck the yoke is higher than that, and stays so
             n.lerp(leans, over.by).normalize();
-            if (bone !== b.name) { v.sub(joint).applyQuaternion(arm[over.side].off); const under = 1 - 0.78 * ramped(over.by, 0.60, 0.96); const most = arm[over.side].round() * times * (1 - 0.62 * ramped(v.y / size, -0.060, 0.045) ** 2) * 0.93; const in_ = Math.min(under, 1 + (Math.min(1, most / Math.hypot(v.x, v.z)) - 1) * ramped(over.by, 0.42, 0.60)); v.set(v.x * in_, Math.min(v.y, 0.024 * size), v.z * in_).add(joint); n.applyQuaternion(arm[over.side].off); }      // its rim goes in under the sleeve, deep enough that none of it is outside where the corners are joined (thinned())
+            if (bone !== b.name) { v.sub(joint).applyQuaternion(arm[over.side].off); const under = 1 - 0.78 * ramped(over.by, 0.60, 0.96); const most = arm[over.side].round() * times * (1 - 0.62 * ramped(v.y / size, -0.060, 0.045) ** 2) * 0.93; const in_ = Math.min(under, 1 + (Math.min(1, most / Math.hypot(v.x, v.z)) - 1) * ramped(over.by, 0.42, 0.60)); v.set(v.x * in_, Math.min(v.y, 0.036 * size), v.z * in_).add(joint); n.applyQuaternion(arm[over.side].off); }      // its rim goes in under the sleeve, deep enough that none of it is outside where the corners are joined (thinned())
           }
           if (i >= UNDER) v.addScaledVector(n, -0.009 * size);
           if (hangs && /^upperarm/.test(b.name)) {      // the sleeve closes over the shoulder in a round cap: made for a raised arm, its upper rim stood up round a lowered one like the end of a pipe
@@ -693,7 +707,8 @@ function lent({ THREE }, source, bones) {
           const here = go(); const e = 0.004 * size;
           const [dx, dy, dz] = ['x', 'y', 'z'].map((d) => go(d, e).sub(here).divideScalar(e));
           if (hung) n.applyQuaternion(hang);
-          new THREE.Vector3().addScaledVector(dy.clone().cross(dz), n.x).addScaledVector(dz.clone().cross(dx), n.y).addScaledVector(dx.clone().cross(dy), n.z).normalize().toArray(N, k * 3);
+          const new_ = new THREE.Vector3().addScaledVector(dy.clone().cross(dz), n.x).addScaledVector(dz.clone().cross(dx), n.y).addScaledVector(dx.clone().cross(dy), n.z).normalize(); new_.toArray(N, k * 3);
+          if (hangs && arm && /^(chest|upperarm)/.test(bone)) melt(bone === 'chest' ? (here.x > 0 ? 'L' : 'R') : bone.at(-1), here, new_, bone !== 'chest', size).toArray(N, k * 3);
           here.toArray(P, k * 3);
           return;
         }
@@ -740,8 +755,9 @@ function lent({ THREE }, source, bones) {
   // And in each shoulder a cap of the same cloth, just within the sleeve and as wide as it is, so that nothing shows where the yoke and the sleeve do not quite meet.
   for (const [side, [r, tone]] of Object.entries(caps)) {
     const { at: [x, y, z], i: bone_ } = own.get('upperarm.' + side); const size = pelvis(bones) / 0.98; const limb = (like.build ?? PLAIN)[3];
-    const rows = [-0.075, -0.050, -0.026, -0.004, 0.014, 0.026].map((h) => new THREE.Vector2(r * limb * 0.89 * (1 - 0.62 * ramped(h, -0.060, 0.045) ** 2), h * size));
+    const rows = [-0.075, -0.050, -0.026, -0.004, 0.014, 0.026].map((h) => new THREE.Vector2(r * limb * 0.86 * (1 - 0.62 * ramped(h, -0.060, 0.045) ** 2), h * size));
     const cap = new THREE.LatheGeometry([...rows, new THREE.Vector2(0.0001, 0.032 * size)], 12).translate(x, y, z);
+    { const { position, normal } = cap.attributes; const p = new THREE.Vector3(); const n = new THREE.Vector3(); for (let k = 0; k < position.count; k += 1) { const m = melt(side, p.fromBufferAttribute(position, k), n.fromBufferAttribute(normal, k), true, size); normal.setXYZ(k, m.x, m.y, m.z); } }
     const ramp = dye.get(tunic);
     if (ramp) out.push({ finish: 'sleeve', ramp, position: cap.attributes.position, normal: cap.attributes.normal, index: cap.index, color: { itemSize: 4, count: cap.attributes.position.count, getX: () => 0.92, getY: () => 0.74, getZ: () => tone }, bone: () => bone_ });
   }
