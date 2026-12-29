@@ -465,7 +465,7 @@ async function build(ctx, world) {
       if (!roams && f.box.h) for (const { geometry, paint: as, dyed } of f.likeness()) own_.pile('solid', 'cast').add({ geometry }, f.mesh.matrixWorld.clone().identity(), as, { kind: KIND.away, who: f, dyed });
       await pace();
     }
-    const together = throng(ctx, s.uniforms, s.figures);
+    const together = await throng(ctx, s.uniforms, s.figures, pace);
     if (together) s.people.push(together);
   }
   await people(home, CAST, scenes['town-' + mode], heaps);

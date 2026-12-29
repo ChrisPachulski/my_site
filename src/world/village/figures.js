@@ -495,11 +495,12 @@ function dyed(geometry, ramps) {
 
 // Everybody of a district in one draw. They stand in one geometry, each at all its levels, and what sets one apart from the next (how its parts are turned, where it stands,
 // its face) is a row of a small picture the shader reads, written anew for whoever is in the frame. Their own meshes stay in the scene undrawn (no layer): whether one is seen,
-// and at which level, is asked of those as it always was, and what hangs on them (a shade, a glow) is drawn with them. userData.drawn: the ids in the last frame.
-export function throng(ctx, uniforms, figures) {
+// and at which level, is asked of those as it always was, and what hangs on them (a shade, a glow) is drawn with them. userData.drawn: the ids in the last frame. breathe: awaited between one figure and the next, for whoever builds in slices.
+export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   const { THREE, mode } = ctx;
   const all = figures.filter((f) => f.turns);
   if (!all.length) return null;
+  await breathe();
   const verts = all.reduce((n, f) => n + f.geometry.attributes.position.count, 0);
   const geometry = new THREE.BufferGeometry();
   for (const [name, { array, itemSize, normalized }] of Object.entries(all[0].geometry.attributes)) {
@@ -512,20 +513,22 @@ export function throng(ctx, uniforms, figures) {
       at += a.array.length;
     }
     geometry.setAttribute(name, new THREE.BufferAttribute(whole, itemSize, normalized));
+    await breathe();
   }
   const who = new Uint8Array(verts * 4);
   const index = new Uint32Array(all.reduce((n, f) => n + f.geometry.index.count, 0));
   const first = [];
   let base = 0;
   let at = 0;
-  all.forEach((f, i) => {
+  for (const [i, f] of all.entries()) {
     const { index: own, attributes } = f.geometry;
     for (let k = 0; k < attributes.position.count; k += 1) who[(base + k) * 4] = i;
     for (let k = 0; k < own.count; k += 1) index[at + k] = own.array[k] + base;
     first.push(at);
     base += attributes.position.count;
     at += own.count;
-  });
+    await breathe();
+  }
   geometry.setAttribute('fgWho', new THREE.BufferAttribute(who, 4));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
   const wide = PARTS * 4 + 10;
