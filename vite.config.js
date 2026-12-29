@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { LIVE_MEDIA } from './src/world/eligibility.js'
+import { terse } from './src/world/terse.js'
 import { writingPrerender } from './scripts/prerender-writing.mjs'
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url))
@@ -33,8 +34,10 @@ const VILLAGE_MODELS = (existsSync(VILLAGE_DIR) ? readdirSync(VILLAGE_DIR) : [])
 // bytes under assets/, which netlify.toml caches for a year as immutable. rig.js fetches these and
 // gunzips them itself; the raw files stay in public/world/models (copied to dist/world/models) as
 // the fallback when that fails. Built only for 'vite build'; dev serves the raw files.
+// The village's are written shorter first (src/world/terse.js), the same model to the last number.
 const gzModels = (names, dir, prefix = '') => Object.fromEntries(names.map((name) => {
-  const source = gzipSync(readFileSync(new URL(name + '.glb', dir)), { level: 9 })
+  const { buffer } = new Uint8Array(readFileSync(new URL(name + '.glb', dir)))
+  const source = gzipSync(new Uint8Array((prefix && terse(buffer)) || buffer), { level: 9 })
   const hash = createHash('sha256').update(source).digest('hex').slice(0, 8)
   return [name, { fileName: `assets/models/${prefix}${name}-${hash}.glb.gz`, source }]
 }))

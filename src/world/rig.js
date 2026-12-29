@@ -876,7 +876,8 @@ export function bearing(deg) {
 //
 // Where each model is fetched from is __WORLD_MODELS__ (vite.config.js): in a build a gzipped copy
 // under assets/models, which the server sends as it is, so the bytes are gunzipped here; in dev
-// the raw file. A plain fetch (mode cors, credentials same-origin) so the head's as=fetch preload
+// the raw file. The village's copies are written shorter before they are gzipped (terse.js), and made whole again here.
+// A plain fetch (mode cors, credentials same-origin) so the head's as=fetch preload
 // is reused. Bytes that do not start with gzip's magic are parsed as they are (a server that
 // decoded the file on the way). If the gzipped copy fails anywhere (fetch, no DecompressionStream,
 // gunzip, parse), the raw public/world/models/<name>.glb is tried once.
@@ -886,6 +887,11 @@ export function bearing(deg) {
 const models = {};
 const rawModel = (name) => 'world/models/' + name + '.glb';
 async function modelBytes(path) {
+  const bytes = await gunzipped(path);
+  const glb = bytes.byteLength > 4 && new DataView(bytes).getUint32(0, true) === 0x46546c67;
+  return glb ? bytes : (await import('./terse.js')).full(bytes);
+}
+async function gunzipped(path) {
   const res = await fetch(import.meta.env.BASE_URL + path);
   if (!res.ok) throw new Error('world: ' + path + ' ' + res.status);
   const bytes = await res.arrayBuffer();
