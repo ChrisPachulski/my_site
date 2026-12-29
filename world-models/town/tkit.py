@@ -193,6 +193,23 @@ def tidy(bm):
     return bm
 
 
+def thicken(bm, thick):
+    """A sheet made thick, its faces in one order. bmesh.ops.solidify (Blender 5.3.1) gives the same points in the same order every time, but its faces in another
+    order, and its edges the other way about, in 185 to 196 of 200 calls: it goes through them by where they lie in memory. No point is moved or rounded here:
+    the faces are laid again by the numbers of their corners. No two faces have the same corners, so there is no tie to break, and two corners at one spot are
+    told apart by their numbers, not by where they are. No tidy() before it: that works out the faces' normals, and solidify then puts the points elsewhere."""
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thick)
+    bm.verts.index_update()
+    points = [v.co[:] for v in bm.verts]
+    faces = sorted((tuple(v.index for v in f.verts), f.material_index, f.smooth) for f in bm.faces)
+    bm.clear()
+    verts = [bm.verts.new(p) for p in points]
+    for corners, material, smooth in faces:
+        f = bm.faces.new([verts[i] for i in corners])
+        f.material_index, f.smooth = material, smooth
+    return bm
+
+
 def bev(bm, offset, segments=1):
     if offset > 0:
         bmesh.ops.bevel(bm, geom=bm.edges[:], offset=offset, segments=segments, affect='EDGES', profile=0.5)
