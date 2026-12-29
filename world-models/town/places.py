@@ -702,7 +702,7 @@ def dovecote():
                 turn(s, 'x', 90)
                 letters.append(move(s, o['u'] - 1.05 + 0.3 * i, 1.29 + 0.3 * k, -1.9))
     m.add('stone-cloth-cream', geo(join(*letters)).xf(F0))
-    m.add('stone-bronze', geo(move(lathe([(0, 0), (0.08, 0), (0.1, 0.03), (0.04, 0.06), (0.03, 0.14), (0.06, 0.16), (0, 0.16)], 8), o['u'] + 0.9, 1.03, -0.1)).xf(F0))   # the handbell
+    m.add('stone-bronze', geo(join(tube([(0, 0.032, 0), (0.10, 0.030, 0), (0.13, 0.034, 0)], [0.030, 0.036, 0.040], 8), tube([(0, 0.034, 0), (-0.09, 0.045, 0)], [0.010, 0.012], 5))).xf(F0 @ shift(o['u'] + 0.9, 1.03, -0.1)))   # the seed scoop
     parts.cornice(m, -hx, hx, -hx, hx, H - 0.05, 'day')
     parts.roof_tile(m, -hx, hx, -hx, hx, H + 0.36, pitch=30, style='hip', over=0.5, seed='dove')
     m.add('stone-bronze', move(join(tube([(0, 0, 0), (0, 1.0, 0)], 0.03, 5), ball(0.14, (0, 0.5, 0), 1)), 0, H + 0.36 + (hx + 0.5) * math.tan(30 * RAD), 0), 'day')

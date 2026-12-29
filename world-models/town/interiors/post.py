@@ -422,21 +422,19 @@ def dove_herself():
         room.add('postplume', birds.wing(s), S, to=name, lit_at=(0.5, 0.2, 0))
 
 
-def bell():
-    """By the desk, on a scrolled arm: rung by a cord."""
+def seed():
+    """By the desk, on a bracket of its own: her dish, a jar of seed and the scoop that fills the one from the other."""
     B = W @ shift(1.24, 0, 0)
-    room.add('iron', [tube(tkit.kit.spline([(0, 1.92, 0.0), (0, 2.13, 0.02), (0, 2.20, 0.12), (0, 2.16, 0.20)], 4), 0.010, 7), tube(tkit.kit.spline([(0, 1.98, 0.012), (0, 2.02, 0.09), (0, 2.09, 0.10), (0, 2.09, 0.05), (0, 2.06, 0.05)], 3), 0.006, 6)], B)
-    room.add('iron', block(-0.030, 0.030, 1.88, 2.16, 0, 0.012, bevel=0.004), B)
-    room.pivot('bell', spot(B, 0, 2.155, 0.20))
-    room.add('bronze', lathe([(0.0, 0.0), (0.012, -0.002), (0.014, -0.020), (0.036, -0.032), (0.046, -0.060), (0.052, -0.110), (0.070, -0.146), (0.082, -0.160), (0.078, -0.164), (0.062, -0.148), (0.044, -0.110), (0.036, -0.060), (0, -0.045)], 18), B @ shift(0, 2.150, 0.20), to='bell')
-    room.add('ironworn', [tube([(0, -0.05, 0), (0, -0.155, 0)], 0.005, 6), geo(ball(0.017, (0, -0.165, 0), 2))], B @ shift(0, 2.150, 0.20), to='bell')
-    room.pivot('cord', spot(B, 0, 1.98, 0.20))
-    room.add('rope', tube([(0, 1.98, 0.20), (0.004, 1.70, 0.202), (0, 1.42, 0.20)], 0.0065, 7), B, to='cord')
-    room.add('cloth', [geo(ball(0.022, (0, 1.41, 0.20), 2)), geo(lathe([(0, 1.40), (0.015, 1.395), (0.020, 1.33), (0.027, 1.27), (0, 1.275)], 14)).xf(shift(0, 0, 0.20))], B, to='cord')
-    room.add('walnut', block(-0.10, 0.10, 0.86, 0.90, 0.0, 0.17, bevel=0.008), B, grain='x')      # a bracket shelf under it with a cup of grain
-    room.add('walnut', prism([(0.0, 0.64), (0.0, 0.86), (0.14, 0.86), (0.12, 0.80)], -0.016, 0.016, 'x', bevel=0.004), B)
-    room.add('clay', bowl(0.060, 0.045, 24), B @ shift(0, 0.90, 0.09))
-    room.add('straw', geo(ball(0.044, (0, 0.028, 0), 2, (1, 0.42, 1))), B @ shift(0, 0.90, 0.09))
+    room.add('walnut', block(-0.15, 0.15, 0.86, 0.90, 0.0, 0.22, bevel=0.008), B, grain='x')
+    room.add('walnut', [prism([(0.0, 0.62), (0.0, 0.86), (0.18, 0.86), (0.155, 0.80)], x - 0.014, x + 0.014, 'x', bevel=0.004) for x in (-0.09, 0.09)], B)
+    room.add('clay', bowl(0.078, 0.040, 24), B @ shift(0.055, 0.90, 0.125))
+    room.pivot('seed', spot(B, 0.055, 0.911, 0.125))
+    room.add('straw', geo(ball(0.060, (0, 0, 0), 2, (1, 0.55, 1))), B @ shift(0.055, 0.911, 0.125), to='seed', lit_at=(0, 0.05, 0))
+    room.add('clay', lathe([(0, 0), (0.034, 0), (0.046, 0.030), (0.048, 0.062), (0.036, 0.096), (0.032, 0.108), (0.039, 0.116), (0.033, 0.118), (0.027, 0.100), (0, 0.098)], 18), B @ shift(-0.090, 0.90, 0.090), tone=0.3)
+    room.add('straw', geo(ball(0.028, (0, 0.100, 0), 1, (1, 0.35, 1))), B @ shift(-0.090, 0.90, 0.090))
+    S_ = B @ shift(-0.045, 1.040, 0.105)                          # its handle leans on the jar's rim
+    room.pivot('scoop', spot(S_))
+    room.add('walnut', [tube([(-0.110, 0.030, 0), (-0.020, 0.004, 0)], [0.0070, 0.0062], 7), tube([(-0.022, 0.003, 0), (0.004, 0.000, 0), (0.046, 0.000, 0)], [0.010, 0.022, 0.026], 10, caps=False)], S_, to='scoop', lit_at=(0, 0.04, 0.02))
 
 
 # -- the north wall: five perches, a machine each
@@ -725,7 +723,7 @@ flock()
 desk()
 berth()
 dove_herself()
-bell()
+seed()
 bays()
 orrery()
 counter()

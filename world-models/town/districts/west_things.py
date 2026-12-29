@@ -620,9 +620,8 @@ def tower():
     m.add(WOOD, scatter(spear, [shift(-px + 0.2 + 0.13 * k, h, z1 - 0.18) @ tkit.rot('x', 3) for k in range(3)]))
     m.add(IRON, scatter(geo(tube([(0, 2.0, 0), (0, 2.08, 0), (0, 2.26, 0)], [0.02, 0.028, 0.002], 4)), [shift(-px + 0.2 + 0.13 * k, h, z1 - 0.18) @ tkit.rot('x', 3) for k in range(3)]))
     m.add('stone-clay', geo(props.amphora_shape(0.7)).xf(shift(-px + 0.75, h + 0.02, z1 - 0.32)))
-    bell = turn(lathe([(0, 0.0), (0.03, 0.0), (0.10, 0.05), (0.13, 0.2), (0.18, 0.28), (0.14, 0.28), (0.08, 0.12), (0, 0.1)], 14), 'x', 180)
-    m.add('stone-bronze', move(bell, 0, h + 2.2, (z0 + z1) / 2))
-    m.add(ROPE, bar((0, h + 1.95, (z0 + z1) / 2), (0, h + 1.75, (z0 + z1) / 2 + 0.03), 0.012, 4))
+    m.add('stone-horn', geo(tube([(-0.20, 0.12, 0), (-0.14, 0.01, 0), (0.0, -0.05, 0), (0.17, 0.04, 0)], [0.012, 0.022, 0.036, 0.058], 10)).xf(shift(0, h + 1.90, (z0 + z1) / 2)))      # the watch's horn
+    m.add(ROPE, bar((0, h + 1.87, (z0 + z1) / 2), (0, h + 2.32, (z0 + z1) / 2), 0.012, 4))
     parts.lantern(m, place(px - 0.7, h + 2.3, z1 - 0.55), 'night', 90.0)
     parts.bracket_lantern(m, shift(0, 0, d), 0.35, 3.05, 'night', watts=143.0, out=0.95)
     return m

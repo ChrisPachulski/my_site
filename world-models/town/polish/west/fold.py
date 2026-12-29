@@ -69,7 +69,6 @@ def fence(m):
     lay(m, ROPE, made('west-bind', lambda: tkit.merge([geo(move(market.torus(0.100, 0.015, 11, 4), 0, y, 0)) for y in (0.0, 0.028, 0.056)])), [shift(x, y, z) for x, z in ends for y in (0.45, 1.02)])
     x, z = ends[0]
     lay(m, IRON, made('west-ring', wall_.hung_ring, 0.060, 0.0095), [place(x + 0.09, 1.20, z, 90)])
-    m.add('stone-bronze', geo(join(lathe([(0, 0.13), (0.020, 0.13), (0.045, 0.10), (0.052, 0.04), (0.070, 0.0), (0.060, 0.0), (0.040, 0.05), (0, 0.09)], 16), tube([(0, 0.05, 0), (0, -0.015, 0)], 0.008, 5))).xf(shift(x + 0.10, 1.24, z + 0.05)))      # a bell off somebody's neck
     # the hurdle, back against its stake: five rails let into three uprights, a brace, a rope to shut it by
     bars = [tube([(0, 0.19 + 0.235 * k, -1.2), (0.004, 0.195 + 0.235 * k, 0), (0, 0.19 + 0.235 * k, 1.2)], [0.024, 0.021, 0.019][::(-1) ** k], 5) for k in range(5)]
     ups = [prism([(-0.028, -0.036), (0.028, -0.036), (0.028, 0.036), (-0.028, 0.036)], 0.0, top, 'y', 0.010) for top in (1.30, 1.24, 1.34)]
@@ -159,7 +158,7 @@ def cobble(k):
 
 def shed(m):
     """Limewashed plaster over a foot of field stones; a stable door in two halves, the lower one shut; behind it a rack, a manger and straw; on its front
-    what the keeper reaches for: shears, a hank of rope, bell collars, a crook."""
+    what the keeper reaches for: shears, a hank of rope, a crook."""
     s = tkit.Model('shed')
     door = {'u': SW / 2, 'w': 1.6, 'y0': 0, 'y1': 2.0}
     s.add('stone-plaster', geo(parts.wall(SW, 0, HIGH, 0.4, [door])).xf(shift(-SW / 2, 0, SD / 2)))
@@ -201,8 +200,6 @@ def shed(m):
     lay(s, WORN, peg, [F @ shift(x, 1.78, 0.02) for x in (1.24, 1.56, 1.90, 2.28)])
     s.add(ROPE, geo(join(*[tube([(1.24 + q * math.sin(a), 1.755 - q * 1.35 + q * 1.35 * math.cos(a), 0.075 + 0.008 * k) for a in np.linspace(0, TAU, 13)], 0.014, 4) for k, q in enumerate((0.130, 0.140))])).xf(F))
     s.add(IRON, geo(join(*[prism([(q * 0.010, 0.0), (q * 0.060, -0.02), (q * 0.040, -0.17), (q * 0.002, -0.19)], 0.004 * (q > 0), 0.005 + 0.004 * (q > 0), 'z') for q in (-1, 1)], tube([(-0.055, -0.01, 0.005), (-0.062, 0.10, 0.005), (0, 0.17, 0.005), (0.062, 0.10, 0.005), (0.055, -0.01, 0.005)], 0.0075, 6))).xf(F @ shift(1.56, 1.60, 0.055)))      # shears
-    collar = made('west-collar', lambda: join(market.torus(0.085, 0.013, 12, 4), move(lathe([(0, 0), (0.030, 0), (0.026, 0.05), (0.012, 0.062), (0, 0.062)], 12), 0, -0.075, 0.088)))
-    lay(s, 'stone-leather', collar, [F @ shift(1.90, 1.69, 0.10) @ rot('x', 78)])
     s.add(WORN, geo(tube([(0, 0, 0), (0.01, 1.0, 0), (0, 1.62, 0), (0.03, 1.74, 0), (0.12, 1.79, 0), (0.19, 1.72, 0), (0.17, 1.64, 0)], [0.015, 0.014, 0.013, 0.013, 0.013, 0.012, 0.010], 6)).xf(F @ shift(2.30, 0, 0.30) @ rot('x', -8.5)))
     # a bench of a split log, a bucket and a skep of apples cores nobody has thrown out
     B = F @ shift(-1.86, 0, 0.36)

@@ -458,7 +458,7 @@ def tongs(L=0.55, open_=0.03):
 
 
 GOBLET = [(0, 0), (0.046, 0), (0.049, 0.006), (0.016, 0.020), (0.010, 0.045), (0.017, 0.056), (0.012, 0.070), (0.050, 0.110), (0.057, 0.185), (0.052, 0.185), (0.042, 0.116), (0, 0.098)]
-BELL = [(0, 0.0), (0.052, 0.0), (0.050, 0.010), (0.040, 0.028), (0.034, 0.060), (0.027, 0.080), (0.010, 0.088), (0.008, 0.100), (0.012, 0.110), (0.006, 0.120), (0, 0.121)]
+LAMP = [(0, 0.0), (0.030, 0.0), (0.026, 0.008), (0.046, 0.022), (0.051, 0.034), (0.034, 0.047), (0.020, 0.044), (0, 0.042)]      # an oil lamp's bowl: a foot, a belly, the hole it is filled by
 
 
 def head(kind):
@@ -479,9 +479,16 @@ def hammer(by, M, kind, L):
 
 
 def mould():
-    """Half a mould: a block with half a bell sunk in its face, and the way the metal was poured in."""
-    hollow = lathe([(0, 0.0)] + [(r * 1.04, h) for r, h in BELL[1:-1]] + [(0.007, 0.180), (0, 0.180)], 16)
-    return tkit.carve(block(-0.076, 0.076, 0, 0.070, -0.088, 0.088, bevel=0.007), move(turn(hollow, 'x', 90), 0, 0.070, -0.066))
+    """Half a mould: a block with the upper half of a lamp sunk in its face, its nose, and the way the metal was poured in."""
+    half = block(-0.076, 0.076, 0, 0.070, -0.088, 0.088, bevel=0.007)
+    for sunk in (ball(0.046, (0, 0.070, 0.018), 2, (1, 0.72, 1)), tube([(0, 0.071, 0.0), (0, 0.071, -0.052)], [0.023, 0.015], 9), tube([(0, 0.071, 0.045), (0, 0.071, 0.10)], [0.007, 0.012], 7)):
+        half = tkit.carve(half, sunk)                                     # one at a time: shapes that cross each other cut nothing out, or everything
+    return half
+
+
+def cast_lamp():
+    """What comes out of it: an oil lamp of one nose toward +x, its ring behind."""
+    return join(lathe(LAMP, 12), tube([(0.036, 0.030, 0), (0.072, 0.034, 0), (0.092, 0.041, 0)], [0.019, 0.013, 0.014], 7), tube([(-0.062 - 0.019 * math.cos(a), 0.036 + 0.019 * math.sin(a), 0) for a in np.linspace(-2.6, 2.6, 7)], 0.005, 4))
 
 
 # -- the forge
@@ -559,27 +566,28 @@ def rack(m):
         x += 0.150
     for k in range(3):
         by.setdefault(('stone-ash', 'mould'), []).append(place(2.10 + 0.17 * k, 1.965 + (0.07 if k == 1 else 0.0), -1.20, 180 + 14 * k))
-    m.add('stone-bronze', move(lathe(BELL, 14), 1.70, 1.965, -1.19))
+    m.add('stone-bronze', geo(cast_lamp()).at(1.70, 1.965, -1.19, 160, 1.15))
     m.add('stone-clay', geo(lathe([(0, 0), (0.045, 0), (0.072, 0.115), (0.064, 0.115), (0.060, 0.100), (0.0, 0.098)], 16)).at(1.88, 1.965, -1.19))
     lay(m, 'shell', by)
 
 
 def moulds(m, by, y):
-    """A mould of two halves lying open, the bell that came out of it, and beside it the metal gone into another shape."""
+    """A mould of two halves lying open, the lamp that came out of it, and beside it the metal gone into another shape."""
     for x, z, yaw in ((-0.70, 0.13, 18), (-0.50, 0.21, -14)):
         by.setdefault(('stone-ash', 'mould'), []).append(place(x, y, z, yaw))
-    m.add('stone-bronze', move(lathe(BELL, 14), -0.33, y, 0.17))
+    m.add('stone-bronze', geo(cast_lamp()).at(-0.33, y, 0.17, 35, 1.15))
     m.add('stone-gold', geo(piece('goblet')).at(-0.20, y, 0.27, 0, 0.72))      # the same metal, a cup now
 
 
 def helmet():
-    """A helmet raised as far as its brow, about its own rim: the skull with its neck-guard, and the ridge over it."""
+    """A legionary's helmet about its own rim: the skull with its neck-guard and cheek pieces, and the horsehair that stands along it. Without those two it is a bell to whoever passes."""
     n = 20
     skull = [(0.122, -0.004), (0.113, 0.03), (0.110, 0.08), (0.088, 0.132), (0.045, 0.166), (0.003, 0.176)]
     back = lambda i, k: 0.045 * max(0.0, -math.cos(TAU * i / n)) ** 2 if k == 0 else 0.0
     cap = loft([[(r * 0.90 * math.sin(TAU * i / n), y - 0.3 * back(i, k), (r * 1.08 + back(i, k)) * math.cos(TAU * i / n)) for i in range(n)] for k, (r, y) in enumerate(skull)])
-    crest = loft([[(s * 0.006, r * math.sin(t) + 0.004, r * 1.02 * math.cos(t)) for s, r in ((-1, 0.10), (-1, 0.124 + 0.052 * math.sin(t) ** 2), (1, 0.124 + 0.052 * math.sin(t) ** 2), (1, 0.10))] for t in np.linspace(0.5, 2.65, 11)])
-    return cap, crest
+    crest = loft([[(s * 0.011, r * math.sin(t) + 0.004, r * 1.02 * math.cos(t)) for s, r in ((-1, 0.10), (-1, 0.150 + 0.110 * math.sin(t) ** 2), (1, 0.150 + 0.110 * math.sin(t) ** 2), (1, 0.10))] for t in np.linspace(0.35, 2.80, 11)])
+    cheeks = [prism([(0.020, 0.012), (0.088, 0.012), (0.078, -0.070), (0.050, -0.112), (0.028, -0.080)][::-1], s * 0.112 - 0.003, s * 0.112 + 0.003, 'x') for s in (-1, 1)]
+    return join(cap, *cheeks), crest
 
 
 def forge():
@@ -668,10 +676,8 @@ def forge():
     m.add('lit-ember', tube([(-0.01, 0.992, -0.06), (-0.055, 1.019, -0.22)], [0.0112, 0.010], 8))
     # on the slab, in reach
     moulds(m, by, 0.902)
-    cap, crest = helmet()
-    H = place(0.70, 0.904, 0.17, -28) @ rot('x', -4)
-    m.add('stone-bronze', geo(cap).xf(H @ shift(0, 0.016, 0)))
-    m.add('stone-copper', geo(crest).xf(H @ shift(0, 0.016, 0)))
+    H = place(0.72, 0.904, 0.15, -28)                                     # a hand mirror, its face up and polished, the handle not yet on for good
+    m.add('stone-bronze', geo(join(lathe([(0, 0), (0.088, 0), (0.096, 0.004), (0.096, 0.009), (0.088, 0.011), (0.084, 0.008), (0, 0.008)], 24), tube([(0, 0.006, 0.092), (0, 0.006, 0.118), (0, 0.006, 0.135), (0, 0.006, 0.200), (0, 0.006, 0.214)], [0.013, 0.006, 0.010, 0.008, 0.013], 7))).xf(H))
     hammer(by, place(0.42, 0.922, 0.30, 0) @ rot('y', 62) @ rot('x', 90) @ rot('y', 90), 'ball', 0.30)
     # the hood: four slopes of brick on a frame of iron
     y0, y1 = 1.90, 3.10

@@ -367,7 +367,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   const label = (at, u, w, h, ink, lines, px) => group.add(paper(ctx, up3(at), u, [0, 1, 0], w, h, (g, W, H) => { g.textAlign = 'center'; g.fillStyle = ink; for (const [text, size, base, o] of lines) { fit(g, text, H * size, W * 0.97, o); g.fillText(text, W / 2, H * base); } }, px));
   label(spots.name, [1, 0, 0], 0.34, 0.126, day ? '#7a2418' : '#4c1512', [['BEARDED MAN', 0.40, 0.42, STRONG], ['a general’s cloak over his left shoulder', 0.30, 0.84, SLANT]], 1600);
   label(spots.town, [0, 0, 1], 0.92, 0.046, day ? '#d8b06a' : '#c79a5c', [['A GATE AND ITS TOWN, FROM BOSCOREALE', 0.80, 0.78, STRONG]], 1500);
-  // The bell of glass over the stopped loop: light at its edges, and two windows' worth of shine on its side.
+  // The dome of glass over the stopped loop: light at its edges, and two windows' worth of shine on its side.
   const jar = new THREE.Mesh(new THREE.LatheGeometry([[0.140, 0.026], [0.142, 0.12], ...Array.from({ length: 15 }, (_, i) => { const a = (i / 14) * (Math.PI / 2 - 0.02); return [0.142 * Math.cos(a), 0.205 + 0.142 * Math.sin(a)]; })].map((p) => new THREE.Vector2(...p)), 72), new THREE.ShaderMaterial({
     uniforms: { uSheen: { value: V(day ? [0.62, 0.70, 0.76] : [0.85, 0.52, 0.34]) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec3 vN; varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -476,7 +476,8 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     stale.visible = parts.blind.scale.y > 0.12;
     parts.batten.position.copy(home.get(parts.batten)); parts.batten.position.y += (1.055 * 0.955) * (s - swing);
     cards.w = s * (0.92 + 0.05 * Math.sin(time * 6.3) * Math.sin(time * 2.1));
-    parts.bell.rotation.x = state.asks === 2 && live_ && t < 4 ? 0.55 * Math.exp(-t * 1.3) * Math.sin(t * 15) : 0;
+    const said = state.asks === 2 && live_ ? t - 0.1 : 9;              // answered: the stamp on the ledge comes down twice
+    parts.stamp.position.copy(home.get(parts.stamp)); parts.stamp.position.y += said > 0 && said < 1.1 ? 0.16 * Math.abs(Math.sin((said / 0.55) * Math.PI)) * (said < 0.55 ? 1 : 0.45) : 0;
   }
   function read(t) {
     const s = done['gatehouse-contract'] ? (now.book > 0 ? span(t, 0.1, 1.5) : 1) : 0;

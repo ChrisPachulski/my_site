@@ -302,17 +302,17 @@ def another(name, of, size, pose, act, hide=None, shut=False, own=None):
 
 
 def collar(r, s):
-    """A cord round the neck with a bell on it."""
+    """A cord round the neck, and on it a flat bronze disc with a hole through its middle: a tag, as on a hound."""
     a, b = np.array([0, 1.02, 0.645]) * s, np.array([0, 0.24, 0.13])
     up = b / np.linalg.norm(b)
     across, front = np.array([1.0, 0, 0]), np.array([0, -up[2], up[1]])
     ring = [tuple(a + s * 0.128 * (math.sin(t) * across + math.cos(t) * front)) for t in np.linspace(0, 2 * math.pi, 15)]
     r.add('neck1', 'stone-cloth-red', P_.shell(tube(ring, 0.020 * s, 5), [('#4a141a', '#5a1a24'), ('#a03028', '#b04038')], 'weave', 1.0))
-    bell = tkit.lathe([(0, 0.0), (0.020, 0.0), (0.030, -0.020), (0.036, -0.060), (0.050, -0.078), (0, -0.070)], 9)
+    disc = tkit.loft([[(q * math.cos(t), q * math.sin(t) - 0.036, z) for q, z in ((0.040, -0.004), (0.040, 0.004), (0.013, 0.004), (0.013, -0.004))] for t in np.linspace(0, 2 * math.pi, 11)[:-1]], loop=True)
     M = np.eye(4)
     M[:3, :3] *= s * 1.15
     M[:3, 3] = a + s * 0.150 * front
-    r.add('neck1', 'stone-gold', P_.shell(bell, P_.GOLD, 'metal', 1.0).xf(M))
+    r.add('neck1', 'stone-gold', P_.shell(disc, P_.GOLD, 'metal', 1.0).xf(M))
 
 
 def bowl(r, s):

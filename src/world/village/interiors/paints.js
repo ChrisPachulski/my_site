@@ -178,7 +178,7 @@ export const PAINTS = {
   postclay: ['#b87652', '#84586a', 0.86, 'postclay'],
   postchart: ['#1f4a52', '#171f45', 0.38, 'postchart'],
   // The stair hall of the west tenement (bellhall.js draws its kinds): painted walls, a floor of tesserae with rings going out from four doors, doors all alike, and
-  // what has a session's own colour: a bell's band, a rope's wool, a name's enamel.
+  // what has a session's own colour: a bird's enamel, a rope's wool, a name's enamel.
   bellhallwall: ['#bf934c', '#3b2a52', 0.74, 'bellhallwall'],
   bellhallfloor: ['#cfc1a6', '#8f86a4', 0.36, 'bellhallfloor'],
   bellhalldoor: ['#46606e', '#2f3f66', 0.40, 'bellhallpaint'],
