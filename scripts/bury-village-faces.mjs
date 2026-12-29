@@ -5,7 +5,7 @@
 //
 // How they are found: the town is drawn from everywhere a visitor can stand (makeGround(), GRID metres apart, the houses' insides and the tower's stairs too) and from all over the
 // south door's opening, six ways round, every triangle in a number of its own: what is in no pixel of any of them is not seen. From the stands
-// the town is judged from (shoot-village.mjs) it is drawn five times finer than on a screen, and what comes within one of those pixels of showing is seen too. The sun, at every half hour it has here, and the moon look as well, from both sides of a face: what they
+// the town is judged from (shoot-village.mjs) it is drawn five times finer than on a screen. The sun, at every half hour it has here, and the moon look as well, from both sides of a face: what they
 // meet first throws a shadow. Then CHECK times 6000 eyes look from anywhere at all, each at a height of its own. What they find that was missed is
 // drawn too, and each time it is told how many of all their pixels showed such a face: what the last ones say is about what a visitor may still meet.
 //
@@ -86,14 +86,14 @@ async function lay(name) {
   for (const t of things) t.finish = PAINTS[t.paint]?.[2] ?? '';
   return { name, things, print: print(bytes), by: {} };
 }
-// What is not drawn here at all, since it hides nothing: leaves, glass, water, lights, a pane (it is drawn a hair before its wall), doors, and what goes when a district comes.
-const none = (t) => SEEN_THROUGH.test(t.paint) || t.finish === 'window' || /^(door-|until|sky)/.test(t.group);
+// What is not drawn here at all, since it hides nothing: leaves, glass, water, lights, a pane (it is drawn a hair before its wall), doors, what roosts (flyers.js moves it), and what goes when a district comes.
+const none = (t) => SEEN_THROUGH.test(t.paint) || t.finish === 'window' || /^(door-|roost-|until|sky)/.test(t.group);
 // What stays, seen or not: the slopes under the tiles, which are the roof from afar (bundle.js).
 const slope = (t) => !t.laid && /^(tile|slate)$/.test(t.finish);
 
 // ---- the card's part, in the page ----
 // Two passes a look (WebGPU): how far off the nearest face is in each pixel, then every face again, and where one is that near its number is marked in a list on
-// the card. In a check the pixels are counted, by twos.
+// the card. As near: within two millimetres, since a page's depths are no finer and it may show either of two such faces. In a check the pixels are counted, by twos.
 const PAGE = async () => {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('no WebGPU here: the count needs a graphics card');
@@ -107,15 +107,13 @@ const PAGE = async () => {
     @group(1) @binding(1) var<storage, read_write> seen: array<atomic<u32>>;
     struct Out { @builtin(position) @invariant at: vec4f, @location(0) @interpolate(flat) id: u32 };
     @vertex fn vertex(@location(0) p: vec3f, @builtin(vertex_index) i: u32) -> Out { return Out(m * vec4f(p, 1.0), i / 3u); }
-    fn front(o: Out) -> bool { return o.at.z <= textureLoad(near, vec2i(o.at.xy), 0) + 1e-7; }
-    @fragment fn mark(o: Out) -> @location(0) vec4f { if (front(o)) { atomicOr(&seen[o.id], 1u); } return vec4f(0.0); }
-    @fragment fn stare(o: Out) -> @location(0) vec4f {
-      var far = textureLoad(near, vec2i(o.at.xy), 0);
-      let most = vec2i(textureDimensions(near)) - 1;
-      for (var i = -1; i < 2; i++) { for (var j = -1; j < 2; j++) { far = max(far, textureLoad(near, clamp(vec2i(o.at.xy) + vec2i(i, j), vec2i(0), most), 0)); } }
-      if (o.at.z <= far + 1e-7) { atomicOr(&seen[o.id], 1u); }
-      return vec4f(0.0);
+    fn front(o: Out) -> bool {
+      let z = textureLoad(near, vec2i(o.at.xy), 0);
+      if (o.at.w == 1.0) { return o.at.z <= z + 4e-6; }                  // the light's: nought to one is 500 m
+      let far = 1.0 / o.at.w;
+      return far <= 13.0 / (260.0 - z * 259.95) + 0.002 + 1e-6 * far * far;
     }
+    @fragment fn mark(o: Out) -> @location(0) vec4f { if (front(o)) { atomicOr(&seen[o.id], 1u); } return vec4f(0.0); }
     @fragment fn check(o: Out) -> @location(0) vec4f { if (front(o)) { atomicAdd(&seen[o.id], 2u); } return vec4f(0.0); }` });
   const SIZE = 1600;
   const SUN = 2048;
@@ -125,7 +123,7 @@ const PAGE = async () => {
   const vertex = { module: code, entryPoint: 'vertex', buffers: [{ arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }] };
   const pipes = Object.fromEntries(['back', 'none'].map((cullMode) => [cullMode, {
     deep: gpu.createRenderPipeline({ layout: gpu.createPipelineLayout({ bindGroupLayouts: [one] }), vertex, primitive: { cullMode }, depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less' } }),
-    ...Object.fromEntries(['mark', 'stare', 'check'].map((entryPoint) => [entryPoint, gpu.createRenderPipeline({ layout: gpu.createPipelineLayout({ bindGroupLayouts: [one, two] }), vertex, primitive: { cullMode }, fragment: { module: code, entryPoint, targets: [{ format: 'r8unorm', writeMask: 0 }] } })])),
+    ...Object.fromEntries(['mark', 'check'].map((entryPoint) => [entryPoint, gpu.createRenderPipeline({ layout: gpu.createPipelineLayout({ bindGroupLayouts: [one, two] }), vertex, primitive: { cullMode }, fragment: { module: code, entryPoint, targets: [{ format: 'r8unorm', writeMask: 0 }] } })])),
   }]));
   const targets = Object.fromEntries([SIZE, SUN].map((n) => [n, {
     deep: gpu.createTexture({ size: [n, n], format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }).createView(),
@@ -212,7 +210,7 @@ const PAGE = async () => {
         const from = [i % PIECES, Math.floor(i / PIECES)].map((k) => -1 + (2 * k) / PIECES);
         const sides = [r, u].flatMap((s, k) => [[1, -from[k]], [-1, from[k] + 2 / PIECES]].map(([way, edge]) => { const n = ahead.map((v, j) => v * edge + way * s[j]); return [n, dot(n, e)]; }));
         const piece = [PIECES, 0, 0, 0, 0, PIECES, 0, 0, 0, 0, 1, 0, ...from.map((v) => -PIECES * (v + 1 / PIECES)), 0, 1];
-        look(SIZE, times(piece, times(wide, looking(r, u, b, e))), 'back', sides, 'stare');
+        look(SIZE, times(piece, times(wide, looking(r, u, b, e))), 'back', sides);
       }
       await settled();
     },
