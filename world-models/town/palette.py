@@ -72,7 +72,7 @@ TOWN = {
     'stone-leaf-ivy':     ('#547e36', '#28493c', 'leaf', 0, 0),
     'stone-leaf-young':   ('#7f9e42', '#3a6852', 'leaf', 0, 0),
     'stone-bract':        ('#b04fc4', '#7a52c4', 'leaf', 0, 0),
-    'stone-box':          ('#5f7f3c', '#2a4a3c', 'leaf', 0, 0),
+    'stone-box':          ('#5f7f3c', '#1b352f', 'leaf', 0, 0),
     'stone-cap-blue':     ('#3f6468', '#33498c', 'flat', 0, 0),
     'stone-cap-red':      ('#83391f', '#7e2c3c', 'flat', 0, 0),
     'lit-cap-cyan':       ('#8fc7d8', '#7ff0ff', 'flat', 0, 6.0),
