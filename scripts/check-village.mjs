@@ -465,6 +465,8 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
     for (let n = 0; n < 600 && doors() !== were; n += 1) await new Promise((go) => requestAnimationFrame(go));
     return { there, gone, doors: doors() === were };
   });
+  // A door left behind stays open a while, and as long as it does what stands in its room is solid: on a busy machine longer than the wait above.
+  await page.waitForFunction(() => Object.values(window.__village.ground.rooms).every((r) => !r.open));
   const rest = await page.evaluate('(' + survey.toString() + ')(' + JSON.stringify({ bounds: DISTRICT ? DISTRICTS.find((d) => d.id === DISTRICT).bounds : WHOLE, soft: people.there }) + ')');
   const open = rest.nothing.filter((g) => !doorway(g));
   check('nobody is stopped by nothing', sum(open) <= 24 && people.gone.length === 0 && people.doors, (few(open) || 'none') + '; ' + (sum(r.nothing) - sum(rest.nothing)) + ' set aside for ' + people.there.length + ' people who are seen there' + (people.gone.length ? ' (solid and NOT SEEN: ' + people.gone.join('; ') + ')' : '') + ', ' + (sum(rest.nothing) - sum(open)) + ' at shut doors');
