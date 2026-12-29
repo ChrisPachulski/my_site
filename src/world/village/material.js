@@ -512,7 +512,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   if (abs(vVlPos.x) > 24.0 && abs(vVlPos.x) < 27.7 && vVlPos.y > 3.4 && vVlPos.y < 7.4 && vVlPos.z > 36.0 && vVlPos.z < 79.2) {
     vec4 vlW = vlRowWindow(vVlPos); float vlWho = 0.14 + 0.86 * fract(vlH2(vec2(vlW.y, 2.0 + (vVlPos.x > 0.0 ? 9.0 : 3.0))) * 7.13);
     float vlOut = length(vec2(max(abs(vlW.x) - vlW.w, 0.0), max(abs(vVlPos.y - 5.35) - 0.45, 0.0)));
-    irradiance += vlW.z * vec3(1.0, 0.50, 0.17) * (2.9 * ${roomLevel('vlWho')} * exp(-vlOut * vlOut / 0.34) * (0.55 + 0.45 * abs(vlN.y)));
+    irradiance += vlW.z * vec3(1.0, 0.56, 0.24) * vlTallow(vlW.y) * (2.9 * ${roomLevel('vlWho')} * exp(-vlOut * vlOut / 0.34) * (0.55 + 0.45 * abs(vlN.y)));
   }
   #endif
   #if defined(VL_OF_STONE)

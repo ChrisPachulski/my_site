@@ -12,13 +12,17 @@
 import { AURORA_READ } from '../aurora.js';
 // How bright a lit window's room is after hours, by its own number: one in seven has a banked fire and no more, then a candle, a room with company in it, a feast.
 // The wall about it is lit by the same (material.js).
-// The upper windows of the piazza's two rows, a house at a time: which end it starts from, a bay's width, and from low z to high which of its windows
+// The upper windows of the piazza's two rows and of the street, a house at a time: which end it starts from, a bay's width, and from low z to high which of its windows
 // are lit after hours; then the narrow ones on the posts between two bays (world-models/town/polish/walls.py NIGHT and BETWEEN, where the west's are told from the other end).
 const ROWS = [
-  { west: true, from: 37.7, bay: 6.1667, lit: '101101', post: '-01-11-' },
-  { from: 37.0, bay: 4.6667, lit: '110', post: '-0--' },
-  { from: 51.8, bay: 4.4, lit: '101', post: '-1--' },
-  { from: 65.4, bay: 4.5333, lit: '101', post: '--1-' },
+  { west: true, from: 37.7, bay: 6.1667, lit: '101101', post: '-01-11-', to: 90 },
+  { from: 37.0, bay: 4.6667, lit: '110', post: '-0--', to: 51.6 },
+  { from: 51.8, bay: 4.4, lit: '101', post: '-1--', to: 65.2 },
+  { from: 65.4, bay: 4.5333, lit: '101', post: '--1-', to: 90 },
+  { west: true, from: 102.0, bay: 3.4, lit: '01111', post: '-', to: 120 },
+  { west: true, from: 121.0, bay: 3.75, lit: '1101', post: '-' },
+  { from: 100.9, bay: 3.75, lit: '1101', post: '-', to: 130 },
+  { from: 139.1, bay: 5.5, lit: '10', post: '-' },
 ];
 const bits = (s) => [...s].reduce((sum, c, i) => sum + (c === '1' ? 2 ** i : 0), 0) + '.0';
 const hung = (s) => [...s].reduce((sum, c, i) => sum + (c === '-' ? 0 : 2 ** i), 0) + '.0';
@@ -26,11 +30,13 @@ const hung = (s) => [...s].reduce((sum, c, i) => sum + (c === '-' ? 0 : 2 ** i),
 export const ROW_WINDOW = `
 vec4 vlRowWindow(vec3 p) {
   float from, bay_, lit_, post_, hung_, n;
-  ${ROWS.map((r, i) => `${i ? 'else ' : ''}${i === ROWS.length - 1 ? '' : `if (${r.west ? 'p.x < 0.0' : `p.z < ${(ROWS[i + 1].from - 0.2).toFixed(2)}`}) `}{ from = ${r.from.toFixed(4)}; bay_ = ${r.bay.toFixed(4)}; lit_ = ${bits(r.lit)}; post_ = ${bits(r.post)}; hung_ = ${hung(r.post)}; n = ${i * 20}.0; }`).join('\n  ')}
+  ${ROWS.map((r, i) => `${i ? 'else ' : ''}${i === ROWS.length - 1 ? '' : `if (p.x ${r.west ? '<' : '>'} 0.0${r.to ? ` && p.z < ${r.to.toFixed(2)}` : ''}) `}{ from = ${r.from.toFixed(4)}; bay_ = ${r.bay.toFixed(4)}; lit_ = ${bits(r.lit)}; post_ = ${bits(r.post)}; hung_ = ${hung(r.post)}; n = ${i * 20}.0; }`).join('\n  ')}
   float b = (p.z - from) / bay_; float e = floor(b + 0.5);
   if (abs(b - e) * bay_ < 0.5 * bay_ - 0.98 && mod(floor(hung_ / exp2(e)), 2.0) > 0.5) return vec4((b - e) * bay_, n + 10.0 + e, mod(floor(post_ / exp2(e)), 2.0), 0.30);
   return vec4((fract(b) - 0.5) * bay_, n + floor(b), mod(floor(lit_ / exp2(floor(b))), 2.0), 0.45);
-}`;
+}
+${'' /* What burns in a room, by its number: tallow, a lamp of oil, wax. */}
+vec3 vlTallow(float n) { float t = fract(n * 0.4142 + 0.13); return t < 0.33 ? vec3(1.0, 0.60, 0.27) : t < 0.68 ? vec3(1.0, 0.71, 0.45) : vec3(1.0, 0.92, 0.84); }`;
 export const roomLevel = (who) => `(${who} < 0.14 ? 0.12 : ${who} < 0.27 ? 0.75 : ${who} < 0.80 ? 2.00 : 2.60)`;
 export const FINISH = {
   none: 0, stone: 1, plaster: 2, tile: 3, paving: 4, earth: 5, wood: 6, leaf: 7, water: 8,
@@ -970,6 +976,7 @@ export const SURFACE = `
     #endif
     float cell = floor(bay);
     #ifndef VL_DAY
+    front = front || (storey_ == 2.0 && abs(wn.x) > 0.7 && abs(q.x) < 4.8 && q.z > 101.0 && q.z < 151.0);      ${'' /* and the street's four fronts */}
     if (front && storey_ == 2.0) { vec4 w_ = vlRowWindow(q); lx = w_.x; cell = w_.y; }
     #endif
     float id = vlH2(vec2(cell, storey_ + (q.x > 0.0 ? 9.0 : 3.0)));
@@ -996,8 +1003,9 @@ export const SURFACE = `
       vec2 s = mid2 - vec2(walk, -0.02 + 0.012 * sin(vlTime * 3.1 + id * 9.0)); float who_ = min(length(s * vec2(1.12, 1.0)) - 0.115, max(abs(s.x) - 0.24 + 0.30 * max(s.y + 0.16, 0.0), s.y + 0.15));
       room *= mix(0.24, 1.0, smoothstep(-0.03, 0.06, who_));
     }
-    float lit_ = level * (0.58 + 0.80 * near) * room * (0.84 + 0.30 * jit);
+    float lit_ = level * (0.58 + 0.80 * near) * room * (0.91 + 0.17 * jit);
     vlPaint *= lit_ * mix(vec3(1.0, 0.36 + 0.10 * cool, 0.08 + 0.10 * cool), vec3(1.0, 0.90, 0.72 + 0.10 * cool), smoothstep(0.10, 1.50, lit_));      ${'' /* the dimmer the redder, as lamplight is */}
+    if (front) vlPaint *= vlTallow(cell);
     float drawn = who > 0.45 && who < 0.62 ? 1.0 : 0.0;                  ${'' /* a curtain over one light, or over both */}
     float hang = step(who < 0.55 ? 0.0 : -9.0, lx) * drawn;
     vec3 cloth_ = fract(id * 53.0) < 0.5 ? vec3(1.0, 0.44, 0.28) : vec3(1.0, 0.82, 0.52);
@@ -1031,7 +1039,11 @@ export const SURFACE = `
     } else
     #endif
     { vlRipple = (vec3(jit, fract(jit * 9.0), fract(jit * 57.0)) - 0.5) * 0.10;
-    vlMirror = 0.7; }
+    vlMirror = 0.7;
+    #ifndef VL_DAY
+    if (diffuseColor.r < 0.05) { vlMirror = 0.22; vlRipple *= 0.4; }      ${'' /* one with no lamp in it: some panes had a lit front in them, whole, and looked broken */}
+    #endif
+    }
   } else if (${is('hill')}) {
     ${'' /* The near slopes: fields and olive yards on terraces, scrub in the folds, dry grass over what is too steep, and here and there the rock. */}
     float a = atan(q.x, q.z - 50.0) * 240.0;

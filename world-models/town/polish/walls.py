@@ -44,6 +44,7 @@ PAINT = {                                                       # a house keeps 
 # src/world/village/finish.js (ROWS) lays the light of the lit ones of the two rows on the wall about them.
 NIGHT = {'row-west': 'LDLLSL', 'smithy': 'LL', 'counting': 'LDL', 'bakery': 'LSL', 'schola': 'LSLLD'}
 BETWEEN = {'row-west': {1: 'L', 2: 'L', 4: 'L', 5: 'D'}, 'smithy': {1: 'S'}, 'counting': {1: 'L'}, 'bakery': {2: 'L'}, 'schola': {1: 'L'}}
+PLAIN = {('row-west', 3), ('row-west', 11), ('smithy', 1), ('counting', 2), ('bakery', 12), ('schola', 2)}      # square panes between bars, where the rest have lozenges in lead (a narrow window's number is 10 and its post's)
 HIDDEN = {('smithy', 'right'), ('counting', 'left'), ('counting', 'right'), ('bakery', 'left')}  # walls that stand 0.8 m from the next house: nothing is spent there
 WASHING = {'row-west': ((1, 2), (4, 5)), 'counting': ((0, 1),), 'bakery': ((1, 2),)}             # between which windows a line is strung
 
@@ -476,7 +477,7 @@ def drains(m, name):
     the eaves and the pipe that comes down from it, after hours a gutter of lead."""
     F, w, bays = detail.front_of(name)
     bw, r, out = w / len(bays), tkit.rng(('drains', name)), 0.17
-    at = [w - 0.42] + ([bw * 2] if len(bays) > 4 and name != 'schola' else [])      # one to a house, and one in the middle of the long row
+    at = [w - 0.42] + ([bw * 4] if len(bays) > 4 and name != 'schola' else [])      # one to a house, and a second on the long row, where no washing hangs
     stuff = DRAIN.get(name, 'stone-clay-old')
     lengths, clamps, over, feet, stones = [], [[], []], [], [], [[], []]
     for n, u in enumerate(at):
@@ -485,7 +486,7 @@ def drains(m, name):
         clamps[n > 0] += [F @ shift(u, y + 0.06 * (r.random() - 0.5), 0) for y in (0.80, 2.24, 3.68)]
         feet.append(G)
         stones[tkit.h(name) % 2].append(F @ place(u, 0, 0.10, 8 * (r.random() - 0.5)))
-        if name != 'schola' and n == 0:
+        if name != 'schola':
             over.append(u)
     m.add(stuff, scatter(pipe_foot(), feet))
     m.add(stuff, scatter(hopper(), [G @ shift(0, 4.02, 0) for G in feet]))
@@ -1257,11 +1258,13 @@ def casement_frame(w, h):
 
 
 @cache
-def light(w, h):
-    """One leaded light, from its hinge at x = 0: stiles, rails, and lozenges of glass in lead."""
+def light(w, h, plain=False):
+    """One light, from its hinge at x = 0: stiles, rails, and lozenges of glass in lead, or plain panes between bars."""
     q, out = 0.042, []
     for a, b, c, d in ((0, q, 0, h), (w - q, w, 0, h), (q, w - q, 0, q * 1.3), (q, w - q, h - q, h)):
         out.append(block(a, b, c, d, -0.018, 0.016, bevel=0))
+    if plain:
+        return geo(join(*out, block(w / 2 - 0.011, w / 2 + 0.011, q, h - q, -0.010, 0.010, bevel=0), *[block(q, w - q, h * t - 0.011, h * t + 0.011, -0.009, 0.009, bevel=0) for t in (0.27, 0.51, 0.75)]))
     mid = (w / 2, h * 0.5)
     for s in (-1, 1):
         for k in range(-5, 6):
@@ -1349,7 +1352,7 @@ def window_casement(m, M, o, layer='night', box=False, seed=0, lit=True, shutter
         if s == way:                                                # swung out over the street
             L = shift(s * (w / 2 - 0.002), 0.002, 0.040) @ rot('y', s * (98 if box else 74)) @ np.diag([-s, 1.0, 1.0, 1.0])
             put('stone-glass', pane(half, h - 0.004), L)
-        put('stone-timber-dark', light(half, h - 0.004), L)
+        put('stone-timber-dark', light(half, h - 0.004, front and (name, k) in PLAIN), L)
         if front:
             put(IRON, light_iron(half, h - 0.004), L)
     if shutters:

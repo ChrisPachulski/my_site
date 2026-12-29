@@ -718,11 +718,12 @@ def install():
     walls.KIND.update({'domus-20': 'vine', 'insula-w-20': 'bougainvillea', 'insula-e-20': 'rose'})
     walls.CATS |= {('domus', 1), ('insula-e', 1)}
     walls.OPEN_LIGHT.update({('domus', 3): 1, ('insula-w', 2): -1, ('insula-e', 0): 1})
-    walls.NIGHT.update({'domus': 'LLSLD', 'insula-w': 'LDLL', 'insula-e': 'LLSL', 'house-se': 'LS'})
+    walls.NIGHT.update({'domus': 'LLLLD', 'insula-w': 'LDLL', 'insula-e': 'LLSL', 'house-se': 'LS'})
+    walls.PLAIN |= {('domus', 1), ('insula-w', 3), ('insula-e', 0)}
     walls.HIDDEN |= {(name, 'back') for name in STREET} | {('domus', 'left'), ('insula-w', 'right'), ('house-se', 'right')}      # and the walls of the two gaps nobody walks through
     walls.WASHING.update({'domus': ((1, 2),), 'insula-w': ((2, 3),), 'insula-e': ((0, 1),)})
-    leaf, arch = walls.shutter, walls.hood                              # with fewer faces a shutter lost its slats and stood as an empty frame, and a brick arch most of its bricks
-    walls.shutter, walls.hood = lambda *a: whole(leaf(*a)), lambda *a: whole(arch(*a))
+    # With fewer faces a shutter lost its slats and stood as an empty frame, a brick arch most of its bricks, and a window half its lead.
+    walls.shutter, walls.hood, walls.light = (lambda *a, make=make: whole(make(*a)) for make in (walls.shutter, walls.hood, walls.light))
     parts.LOOSE.update({name: 0.10 for name in STREET})                 # what lies in line is fetched a row at a time
     for name in STREET:
         walls.SILLS[name], walls.PAINT[name] = SILL[name][0], COLOURS[name]
