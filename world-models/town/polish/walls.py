@@ -1054,11 +1054,19 @@ def wash(mat):
     return 'stone-wash-' + {'stone-petal-white': 'cream'}.get(mat, mat.rsplit('-', 1)[1])
 
 
+# The same where nobody comes nearer than the street under it, in a fifth of the faces: (corners across and down, how many of its folds are cut: the shader draws the small ones)
+FAR_OFF = {'tunic': (7, 3, 0.62), 'towel': (5, 3, 0.80), 'sheet': (12, 3, 0.62), 'shift': (8, 4, 0.70), 'band': (1, 4, 0.0), 'bunch': (8, 3, 0.72), 'slipped': (9, 3, 0.72), 'scrap': (4, 2, 0.90)}
+
+
 @cache
-def washing(kind, seed=0):
+def washing(kind, seed=0, far=False):
     """One thing on a line at y = 0, hanging by its pegs: between two of them its edge sinks and the slack is drawn into creases from peg to peg; from each a fold runs
     down and opens toward the hem, which is no straighter than the weave has shrunk."""
     wide, fall, pins, folds, deep, nu, nv = WASH[kind]
+    small = 0.40
+    if far:
+        nu, nv, less = FAR_OFF[kind]
+        folds, small, deep = folds * less, 0.0, deep * 1.7               # fewer folds, and deeper, that they are seen from the paving
     r = tkit.rng(('wash', kind, seed))
     p = [TAU * r.random() for _ in range(7)]
     lean = 0.10 * (r.random() - 0.5)
@@ -1073,7 +1081,7 @@ def washing(kind, seed=0):
             dip = 0.15 * (pins[k] - pins[k - 1]) * wide * slack
         else:                                                           # past its last peg a corner falls
             slack, dip = 0.0, (0.90 if kind == 'slipped' else 0.12 if kind == 'band' else 0.55) * near
-        pleat = (0.62 + 0.38 * math.sin(3.1 * u + p[3] + 1.4 * v)) * math.sin(TAU * folds * u + p[0] + 1.3 * math.sin(3 * u + p[1]) + 0.7 * v + 1.1 * v * math.sin(2.6 * v + 5 * u + p[5])) + 0.40 * math.sin(TAU * folds * 2.2 * u + p[2] - 0.9 * v)
+        pleat = (0.62 + 0.38 * math.sin(3.1 * u + p[3] + 1.4 * v)) * math.sin(TAU * folds * u + p[0] + 1.3 * math.sin(3 * u + p[1]) + 0.7 * v + 1.1 * v * math.sin(2.6 * v + 5 * u + p[5])) + small * math.sin(TAU * folds * 2.2 * u + p[2] - 0.9 * v)
         crease = slack * math.sin(TAU * (v * fall / 0.27 - 0.8 * slack) + p[3]) * math.exp(-3.2 * v)
         w = wide * (0.70 + 0.34 * v if kind == 'bunch' else 1 - 0.05 * v)
         x = (u - 0.5) * w + 0.014 * v * math.sin(4 * v + p[4])
@@ -1082,12 +1090,30 @@ def washing(kind, seed=0):
         y = 0.012 - dip * (1 - v) ** 1.5 - fall * v * (1 + 0.034 * math.sin(4 * u + p[5]) + 0.016 * math.sin(7 * u + p[6]) + lean * (u - 0.5)) + 0.007 * v * pleat
         if kind == 'tunic':
             y -= 0.045 * (1 - v) ** 5 * (abs(2 * u - 1) < 0.36)         # its neck
-        return x, y, 0.030 * math.exp(-(near / 0.07) ** 2) * (1 - v) ** 4 + deep * (0.12 + 0.88 * v ** 0.55) * pleat + 0.017 * crease + 0.03 * v * v
-    body = sheet(at, nu, nv, 0.008)
-    if kind != 'tunic':
-        return geo(body)
-    sleeves = [sheet(lambda u, v, s=s: (s * (0.215 + 0.20 * u - 0.05 * v * (1 - u)), -0.030 - 0.17 * u ** 1.4 - (0.23 - 0.03 * u) * v, 0.010 + 0.020 * math.sin(5 * u + 3 * v + s * p[4]) * (0.3 + v)), 3, 3, 0.008) for s in (-1, 1)]
-    return geo(join(body, *sleeves))
+        return x, y, 0.030 * math.exp(-(near / 0.07) ** 2) * (1 - v) ** 4 + deep * (0.12 + 0.88 * v ** 0.55) * pleat + (0.0 if far else 0.017) * crease + 0.03 * v * v
+    def sleeve(s):
+        return lambda u, v: (s * (0.215 + 0.20 * u - 0.05 * v * (1 - u)), -0.030 - 0.17 * u ** 1.4 - (0.23 - 0.03 * u) * v, 0.010 + 0.020 * math.sin(5 * u + 3 * v + s * p[4]) * (0.3 + v))
+
+    if far:                                                             # its two sides, and no edge between them
+        return tkit.merge([two_sides(at, nu, nv, pins)] + ([two_sides(sleeve(s), 1, 1) for s in (-1, 1)] if kind == 'tunic' else []))
+    cloth = sheet(at, nu, nv, 0.008)
+    return geo(join(cloth, *[sheet(sleeve(s), 3, 3, 0.008) for s in (-1, 1)]) if kind == 'tunic' else cloth)
+
+
+def two_sides(f, nu, nv, pins=(), thick=0.006):
+    """walls.sheet() as its two faces alone, a corner of it at each peg."""
+    across = [i / nu for i in range(nu + 1)]
+    for q in pins:
+        i = min(range(1, nu), key=lambda i: abs(across[i] - q), default=None)
+        if i and abs(across[i] - q) < 0.6 / nu:
+            across[i] = q
+    P = np.array([[f(u, k / nv) for k in range(nv + 1)] for u in across], dtype=np.float64)
+    n = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1))
+    n *= thick / 2 / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-9)
+    w, all_ = nv + 1, (nu + 1) * (nv + 1)
+    quads = [(i * w + k, (i + 1) * w + k, (i + 1) * w + k + 1, i * w + k + 1) for i in range(nu) for k in range(nv)]
+    quads += [tuple(all_ + c for c in q[::-1]) for q in quads]
+    return tkit.Geo(np.concatenate([(P + n).reshape(-1, 3), (P - n).reshape(-1, 3)]), np.array(quads, dtype=np.int64).ravel(), np.full(len(quads), 4, dtype=np.int64))
 
 
 def pegged(r, long):
@@ -1121,7 +1147,7 @@ def laden(long, sag, load):
     return lambda x: -float(np.interp(x / long, np.linspace(0, 1, n + 1), y))
 
 
-def hang(load, down, G, garment, clip):
+def hang(load, down, G, garment, clip, far=False):
     """Each thing of pegged() on its rope (down: laden()) in the frame G, whose x runs along the rope: garment(hue, shape, 4x4), clip(4x4) for its pegs."""
     for k, (kind, x, let, tall, hue, turned) in enumerate(load):
         wide, _, pins, *_ = WASH[kind]
@@ -1129,13 +1155,15 @@ def hang(load, down, G, garment, clip):
         a, b = (min(at), max(at)) if len(at) > 1 else (at[0] - 0.05, at[0] + 0.05)
         tilt = math.atan2(down(b) - down(a), b - a)
         mid = x + wide * let / 2
-        garment(hue, washing(kind), G @ shift(mid, (down(a) + down(b)) / 2 + math.tan(tilt) * (mid - (a + b) / 2) + 0.004, 0) @ rot('z', math.degrees(tilt)) @ rot('y', 180 if turned else 0) @ np.diag([let, tall, 1.0, 1.0]))
+        garment(hue, washing(kind, far=far), G @ shift(mid, (down(a) + down(b)) / 2 + math.tan(tilt) * (mid - (a + b) / 2) + 0.004, 0) @ rot('z', math.degrees(tilt)) @ rot('y', 180 if turned else 0) @ np.diag([let, tall, 1.0, 1.0]))
         for j, q in enumerate(at):
             clip(G @ shift(q, down(q), 0) @ rot('y', 14 * math.sin(7 * k + 3 * j)) @ rot('z', 9 * math.sin(5 * k + 2 * j)))
 
 
 @cache
-def peg():
+def peg(far=False):
+    if far:
+        return geo(block(-0.008, 0.008, -0.045, 0.028, -0.012, 0.012, bevel=0))
     return geo(join(block(-0.007, 0.007, -0.045, 0.028, 0.004, 0.012, bevel=0), block(-0.007, 0.007, -0.045, 0.028, -0.012, -0.004, bevel=0), block(-0.0075, 0.0075, 0.010, 0.028, -0.0125, 0.0125, bevel=0)))
 
 

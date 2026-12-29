@@ -646,8 +646,10 @@ def line_across(span, kind='laundry', seed=0, sag=0.5):
     lay(m, IRON, proto('line-ring', lambda: torus(0.030, 0.006, 10, 5).xf(rot('y', 90))), [shift(*at(t)) for t in (0.0, 1.0)])
     load = walls.pegged(r, span - 1.0)
     down = walls.laden(span, sag, [(kind_, x + 0.5, *more) for kind_, x, *more in load])      # after hours the lamps' own cord hangs in its stead
-    m.add('stone-rope', geo(tube([(-span / 2 + span * i / 32, down(span * i / 32), 0) for i in range(33)], 0.0085, 5)), 'day')
-    walls.hang(load, lambda x: down(x + 0.5), shift(0.5 - span / 2, 0, 0), lambda hue, g, M: lay(m, hue, whole(g), [M], 'day'), lambda M: lay(m, 'stone-wood-worn', walls.peg(), [M], 'day'))
+    far = seed > 0                                                                            # the first is what one sees coming from the piazza; the others are seen past it, or from the paving five metres under them
+    n = 20 if far else 32
+    m.add('stone-rope', geo(tube([(-span / 2 + span * i / n, down(span * i / n), 0) for i in range(n + 1)], 0.0085, 3 if far else 5)), 'day')
+    walls.hang(load, lambda x: down(x + 0.5), shift(0.5 - span / 2, 0, 0), lambda hue, g, M: lay(m, hue, whole(g), [M], 'day'), lambda M: lay(m, 'stone-wood-worn', walls.peg(far), [M], 'day'), far)
     n = int(span / 0.62)
     a, b = np.array(at(0.0)), np.array(at(1.0))
     detail.lamp_string(m, a, b, sag, n)
