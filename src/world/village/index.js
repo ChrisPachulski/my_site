@@ -40,7 +40,7 @@ import { divide, lays, painter, smoothed, unstepped } from './batch.js';
 import { KIND, makeBundle } from './bundle.js';
 import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampGrid, villageMaterial } from './material.js';
 import { clouds, ranges } from './distance.js';
-import { sortOf } from './finish.js';
+import { sortOf, sortsOf } from './finish.js';
 import { skyClock } from '../aurora.js';
 import { makeFigure, throng } from './figures.js';
 import { makeDragon } from './dragon.js';
@@ -374,21 +374,33 @@ async function build(ctx, world) {
     const stood = new THREE.Group();
     stood.name = 'village-' + d.id;
     const smooth = ctx.renderer.getContextAttributes().antialias;
-    const materials = Object.fromEntries(['wall', 'floor', 'stone', 'cards', 'soft'].map((sort) => [sort, villageMaterial(ctx, mode, mine, { sort, smooth })]));
-    return { id: d.id, d, own, uniforms: mine, materials, stood, lit: [], figures: [], people: [], depth: null };
+    // What its meshes are drawn with, by what they are laid in: each piece its own program, or all of a sort the sort's.
+    const dress = (small) => {
+      const made = {};
+      return Object.fromEntries(sortsOf(!!ctx.small).map((piece) => { const sort = small ? piece : piece.split('.')[0]; return [piece, made[sort] ??= villageMaterial(ctx, mode, mine, { sort, smooth })]; }));
+    };
+    return { id: d.id, d, own, uniforms: mine, dress, materials: null, stood, lit: [], figures: [], people: [], depth: null };
   }
   const home = district(FORECOURT, lights);
   // The card is the longest part of a first visit's wait: seconds, for programs it has never seen, with the page's thread at rest. So it is given the
   // town's at once, one small thing of each kind to draw, and works at them while the files come and the pieces are laid.
   const early = ctx.early ?? (() => {});
   const heralds = new THREE.Group();
-  for (const [sort, material] of Object.entries(home.materials)) {
-    const one = makeBundle(ctx, { cards: sort === 'cards' || sort === 'soft', whole: sort === 'soft' });
+  for (const sort of ['wall', 'cards', 'soft']) {
+    const one = makeBundle(ctx, { cards: sort !== 'wall', whole: sort === 'soft' });
     one.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)), new THREE.Matrix4(), paint('stone-tufa'));
-    heralds.add(Object.assign(await one.build(), { material }));
+    heralds.add(await one.build());
   }
-  early(heralds);
   const cast = flatReady(ctx, heralds.children[0].geometry);
+  let small = false;
+  const dressed = (async () => {
+    small = !!(await ctx.small);
+    home.materials = home.dress(small);
+    const [solid, cards, soft] = heralds.children;
+    heralds.children = [...new Set(Object.values(home.materials))].map((material) => { const { sort } = material.userData; const like = sort === 'cards' ? cards : sort === 'soft' ? soft : solid; return Object.assign(Object.create(like), { material }); });
+    early(heralds);
+  })();
+  dressed.catch(() => {});
   const painted = Promise.all([ranges(ctx, table, toSun, pace), ...(day ? [clouds(ctx, table, toSun, pace)] : [])]);
   cast.catch(() => {});
   painted.catch(() => {});                                            // heard of where it is waited for
@@ -498,6 +510,7 @@ async function build(ctx, world) {
 
   const indoors = makeInteriors(ctx, { mode, state: world.rooms, ground: world.ground, maps: drawnMaps, leaves: doors });
   indoors.hang(heaps.pile('solid', 'east'), paintOf);
+  await dressed;
   await stand(home, heaps, pace);
   await cast;
   await ctx.hush?.();                                                 // the shadows are one long draw for the card
@@ -516,7 +529,7 @@ async function build(ctx, world) {
   group.add(board.mesh);
   const footed = (t) => { const own = { ...t, ...t[mode] }; return { ...own, foot: own.foot ?? height(...own.at) }; };
   const things = THINGS.map(footed);
-  indoors.hung(home.stood, things, 'town', home.materials.wall);
+  indoors.hung(home.stood, things, 'town', home.materials.wall ?? home.materials['wall.wood']);
 
   // The room's own things, for what the doorway shows of them from outside.
   const room = [];
@@ -575,6 +588,7 @@ async function build(ctx, world) {
     }));
     if (gone || !parts[0]) return;                                    // without its models what stands in for it stays
     const s = district(d, []);
+    s.materials = s.dress(small);
     const own = piles(ctx, (name) => name === 'ground' || name === 'line');
     for (const scene of parts) {
       if (!scene) continue;
@@ -610,7 +624,7 @@ async function build(ctx, world) {
     for (const m of until[d.id] ?? []) m.userData.gone = true;
     for (const m of home.stood.children) if (m.userData.lent === d.id) m.material = s.materials[m.userData.sort];
     things.push(...d.things.map(footed));
-    indoors.hung(s.stood, things, d.id, s.materials.wall);
+    indoors.hung(s.stood, things, d.id, s.materials.wall ?? s.materials['wall.wood']);
     landed.push(d.id);
     world.wake();                                                     // nothing else may be drawing: the engine sleeps when nobody is there
   }
@@ -793,7 +807,7 @@ async function build(ctx, world) {
       table.dispose();
       apron.visible = true;
       if (sky) sky.value = 0;
-      for (const s of stages) for (const m of Object.values(s.materials)) m.dispose();
+      for (const s of stages) for (const m of Object.values(s.materials ?? {})) m.dispose();
       for (const f of figures) f.dispose();
       dragon?.dispose();
       flyers.dispose();
@@ -983,7 +997,7 @@ function piles(ctx, flat) {
           if (!all.has(key)) all.set(key, makeBundle(ctx, { cards: of === 'cards' || of === 'soft', whole: of === 'soft' }));
           return all.get(key);
         };
-        ways.set(way, { add: (mesh, matrix, paint, o) => heap(sort === 'solid' ? sortOf(paint.finish) : sort).add(mesh, matrix, paint, { ...o, flat: under }), tree: (leaves, matrix, paint, laid) => heap(sort).tree(leaves, matrix, paint, laid, { flat: under }) });
+        ways.set(way, { add: (mesh, matrix, paint, o) => heap(sort === 'solid' ? sortOf(paint.finish, !!ctx.small) : sort).add(mesh, matrix, paint, { ...o, flat: under }), tree: (leaves, matrix, paint, laid) => heap(sort).tree(leaves, matrix, paint, laid, { flat: under }) });
       }
       return ways.get(way);
     },

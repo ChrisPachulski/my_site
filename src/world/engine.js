@@ -1413,7 +1413,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // The annex: what stands outside the door, built by make (village/index.js) into a register for walk
   // mode alone, so the page without it carries none of it. make(ctx) resolves
   //   { group, lights, place({ eye, walking, shadows, camera, held, lampOf }), dispose() }      ctx.prime(root): resolves once root can be drawn without a wait
-  // ctx.early(root): the card begins on root's programs now, and make goes on. ctx.hush(): awaited before what holds the card
+  // ctx.early(root): the card begins on root's programs now, and make goes on. ctx.hush(): awaited before what holds the card; ctx.small: null, or what resolves to whether that is to be in small pieces
   // group joins the scene; lights ([{ name, color, candela, distance, pos }]) join the pool's points,
   // scored only while walking; place() runs with every placed frame, before it is drawn (held: the
   // pool's point slots, each { i, level }; lampOf(one): which of lights it carries); dispose() frees what the scene's
@@ -1472,7 +1472,9 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         while (careful() && !done) await new Promise((go) => setTimeout(go, 50));
         return still();
       };
-      const annex = await make({ early, THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), yieldEach: pace?.yield, hush, prime });
+      // Asked of the card in small pieces, or by the sort: known when it is first asked, by whether the visitor rests or has reached for the button meanwhile.
+      const small = ahead ? still(false) : null;
+      const annex = await make({ early, THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), yieldEach: pace?.yield, hush, prime, small });
       await begun;
       if (rooms[r.mode] === r && !gone()) {
         for (const part of [...annex.group.children]) {
