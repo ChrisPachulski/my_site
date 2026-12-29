@@ -289,7 +289,7 @@ export async function createVillage(engine, opts) {
 // ---- one register of it ----
 
 async function build(ctx, world) {
-  const { THREE, rig, palette, mode, scene, sun, first, yieldEach, renderer } = ctx;
+  const { THREE, rig, palette, mode, scene, sun, yieldEach, renderer } = ctx;
   const day = mode === 'day';
   const scenes = {};
   const drawnMaps = (world.maps ??= detailMaps(ctx));                    // the same for both registers
@@ -709,7 +709,7 @@ async function build(ctx, world) {
   const doorway = new THREE.Box3(new THREE.Vector3(-DOOR.half, 0, DOOR.to), new THREE.Vector3(DOOR.half, DOOR.h, DOOR.to + 0.1));
   const sight = makeSight(ctx, [...HIDES, ...DISTRICTS.flatMap((d) => d.hides)], mode);
   const hushed = [];
-  function placeFrame({ eye, walking, shadows, camera, held }) {
+  function placeFrame({ eye, walking, shadows, camera, held, lampOf }) {
     const round = Math.hypot(eye.x, eye.z) > 15.5 && world.at?.out !== false;      // past the rotunda's wall, on any side of it; the back of a bay is as far out, and indoors
     const out = eye.z > DOOR.to - 0.3 || round;
     if (walking) rest();
@@ -741,7 +741,7 @@ async function build(ctx, world) {
     if (!seen) return;
     for (const l of lights) l.w = 1;
     for (const h of held) {
-      const l = lights[h.i - first];
+      const l = lampOf(h);
       if (l) l.w = 1 - h.level * h.level * (3 - 2 * h.level);          // the pool's own easing (engine.js fillPool)
     }
     for (const s of stages) s.lit.forEach((l, i) => { s.uniforms.vlLampOf.value[i * 4 + 3] = l.w; });

@@ -103,6 +103,15 @@ async function run(browser, mode) {
   await page.waitForTimeout(800);
   const gone = await page.evaluate(() => { const { scene, annex } = window.__world.inspect(); return { still: scene.getObjectByName('doorway').visible, town: annex.group.visible }; });
   check('in walk mode the town takes its place', !gone.still && gone.town, JSON.stringify(gone));
+  // The lamps the engine burns before the town has come (engine.js PORCH) are the town's that reach into the door's passage, one for one.
+  const lamps = await page.evaluate(async () => {
+    const { PORCH } = await import('/src/world/engine.js');
+    const { annex, mode } = window.__world.inspect();
+    const say = (color, candela, distance, at) => [color, candela, distance, ...at.map((v) => +v.toFixed(2))].join(' ');
+    const town = annex.lights.filter((l) => Math.hypot(Math.max(0, Math.abs(l.pos.x) - 2.5), Math.max(0, l.pos.y - 4.2), Math.max(0, l.pos.z - 19)) < l.distance).map((l) => say(l.color, l.candela, l.distance, l.pos.toArray()));
+    return { town: town.sort(), ours: (mode === 'night' ? PORCH : []).map((l) => say(...l)).sort() };
+  });
+  check('the passage is lit the same before the town stands as after', JSON.stringify(lamps.town) === JSON.stringify(lamps.ours), lamps.town.join(' | ') || 'no lamp by day');
   const steps = await page.evaluate(() => window.__gap);
   const fade = steps.filter(([, k]) => k > 0 && k < 1).length;
   check('by a fade', fade > 0, fade + ' frames between');

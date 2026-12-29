@@ -150,7 +150,7 @@ async function draw({ max, keep }) {
 
   // What the still loses to being read between its pixels, put back: each pixel a little further from its neighbours.
   const crisp = (at, cells) => {
-    for (const name of ['far', 'columns', 'floor', 'wall', 'ceiling']) {
+    for (const name of ['far', 'columns', 'floor']) {
       const { at: [x, y], size: [w, h] } = cells[name];
       const from = at.getImageData(x, y, w, h);
       const to = at.createImageData(w, h);
@@ -194,12 +194,12 @@ async function draw({ max, keep }) {
   cutOut('lamp');
   // The flat ones, seen square on. The eye they are lit for is a visitor's, or for the floor the resume section's camera,
   // the one place where the page rests with the door in view: it decides what polished stone mirrors. Drawn at
-  // their own size or less: the town's surfaces take their relief from the size of a pixel, and the ceiling and walls are only seen aslant.
+  // their own size: the town's surfaces take their relief from the size of a pixel.
   let [ex, ey, ez] = EYE;
-  const flat = (c, look, up, spans, near, far, times = 1) => {
+  const flat = (c, look, up, spans, near, far) => {
     pose([ex, ey, ez], [ex + look[0], ey + look[1], ez + look[2]], up);
     cam.projectionMatrix.makeOrthographic(...spans, near, far);
-    return shot(c.size, false, times);
+    return shot(c.size, false, 1);
   };
   show(() => true);
   // Looking down with south up: the picture's right is west, so x runs back along it. lay() mirrors it below.
@@ -211,18 +211,13 @@ async function draw({ max, keep }) {
     const y = name === 'line' ? 0.3 : 0.16;                          // over the slab, or under the columns' bases
     lay(mirror(flat(c, [0, -1, 0], [0, 0, 1], [ex - c.x[1], ex - c.x[0], c.y[1] - ez, c.y[0] - ez], ey - y, ey + 0.6)), c);
   }
-  [ex, ey, ez] = EYE;
-  const roof = CELLS.ceiling;                                          // looking up with south up: right is east
-  lay(flat(roof, [0, 1, 0], [0, 0, 1], [roof.x[0] - ex, roof.x[1] - ex, roof.y[1] - ez, roof.y[0] - ez], 1.2, 3.4, 0.4), roof);
-  const wall = CELLS.wall;                                             // looking east, the right is south
-  lay(flat(wall, [1, 0, 0], [0, 1, 0], [wall.x[0] - ez, wall.x[1] - ez, wall.y[1] - ey, wall.y[0] - ey], 1, 3, 0.75), wall);
   // The porch's floor as far aside as no line of sight through the passage reaches is left out of the picture.
   const f = CELLS.floor;
   const px = (x, z) => [f.at[0] + ((x - f.x[0]) / (f.x[1] - f.x[0])) * f.size[0], f.at[1] + ((z - f.y[0]) / (f.y[1] - f.y[0])) * f.size[1]];
   for (const s of [-1, 1]) {
     g.fillStyle = '#' + ['r', 'g', 'b'].map(() => '30').join('');
     g.beginPath();
-    for (const [i, [x, z]] of [[2.75, 15.7], [2.9, 19], [7.65, 28.6], [7.65, 15.7]].entries()) g[i ? 'lineTo' : 'moveTo'](...px(s * x, z));
+    for (const [i, [x, z]] of [[2.9, 18.9], [7.65, 28.6], [7.65, 18.9]].entries()) g[i ? 'lineTo' : 'moveTo'](...px(s * x, z));
     g.fill();
   }
   crisp(g, CELLS);
