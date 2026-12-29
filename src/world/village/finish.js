@@ -866,9 +866,15 @@ export const SURFACE = `
     #endif
     vlThin = kind == ${FINISH.needle}.0 ? 0.0 : 0.55; if (kind == ${FINISH.needle}.0) vlGloss = 0.35;      ${'' /* needles have no broad face to shine */}
   } else if (${is('crown')}) {
-    k = vec3(vlDeep) * mix(vec3(0.62, 0.80, 0.62), vec3(1.18, 1.10, 0.84), vVlSeed.x) * 1.15;
     #ifdef VL_DAY
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.17, 0.24), 0.20 * smoothstep(150.0, 300.0, length(q.xz - vec2(0.0, 50.0))));
+    const vec3 OLIVE_ = vec3(1.55, 1.38, 2.05);
+    #else
+    const vec3 OLIVE_ = vec3(1.05, 1.25, 1.05);
+    #endif
+    float olive_ = smoothstep(1.52, 1.60, vVlOwn.z * 2.0 / vlTall(q.y)) * step(vVlOwn.z, 3.6) * step(1.9, vVlOwn.z);
+    k = vec3(vlDeep) * mix(mix(vec3(0.52, 0.70, 0.56), vec3(1.42, 1.20, 0.82), vVlSeed.x), OLIVE_, 0.85 * olive_) * 1.15;
+    #ifdef VL_DAY
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.145, 0.185), 0.40 * smoothstep(120.0, 300.0, length(q.xz - vec2(0.0, 50.0))));
     #endif
   } else if (${is('blaze', 'mote')}) {
     vlPaint = vlBurn; vlLit = 1.0;
@@ -1383,42 +1389,51 @@ export const SURFACE = `
     #endif
     }
   } else if (${is('hill')}) {
-    ${'' /* The near slopes: fields and olive yards on terraces, scrub in the folds, dry grass over what is too steep, and here and there the rock. */}
+    ${'' /* The country round the town, plain and near slopes: stubble, plough, vines in rows and dry pasture, a plot of each, with a hedge or a bank between; */}
+    ${'' /* scrub in the folds, terraces on what is steep, and the roads: from the south gate, beside the aqueduct, and one that goes west. */}
     float a = atan(q.x, q.z - 50.0) * 240.0;
     vec2 g = q.xz;                                                       ${'' /* as it lies on the ground, so nothing runs down the slope in streaks */}
     float big = vlF2(g * 0.021 + 2.0); float mid_ = vlF2(g * 0.085 + 9.0); float fine_ = vlF2(g * 0.42 + 4.0); float grit_ = vlN2(g * 2.3);
     float near_ = 1.0 - smoothstep(0.25, 1.1, px);
-    float plain_ = 1.0 - smoothstep(-0.9, 0.6, q.y);                    ${'' /* the flat country before them is worked the same way */}
+    float plain_ = 1.0 - smoothstep(1.4, 3.6, q.y);                     ${'' /* the flat country before them is worked the same way */}
     float level = q.y * 0.36 + 1.5 * vlN2(vec2(a * 0.030, 3.0)) + 0.5 * vlN2(vec2(a * 0.11, 8.0));                       ${'' /* terraces, two or three metres one over the next */}
     float bank = smoothstep(0.30, 0.05, fract(level)) * smoothstep(0.40, 0.58, vlN2(vec2(a * 0.050, floor(level) * 5.0))) * (1.0 - plain_);
-    vec2 plot = vlCourse(vec2(mix(a, g.x * 0.86 + g.y * 0.50, plain_) + 16.0 * vlN2(g * 0.030), mix(q.y * 2.6, g.y * 0.86 - g.x * 0.50, plain_) + 11.0 * vlN2(g * 0.026 + 7.0)), 19.0, 44.0, 0.6);
-    vec3 grass_ = mix(vec3(1.02, 0.86, 0.50), vec3(0.62, 0.72, 0.36), smoothstep(0.34, 0.62, big + 0.35 * (mid_ - 0.5)));
-    vec3 crop = plot.y < 0.24 ? vec3(1.50, 1.12, 0.62) : plot.y < 0.40 ? vec3(0.92, 0.62, 0.42) : plot.y < 0.62 ? vec3(0.56, 0.66, 0.34) : grass_;
-    float rows_ = plot.y < 0.24 ? 1.0 : 1.0 - 0.42 * smoothstep(0.35, 0.75, 0.5 + 0.5 * sin((plain_ > 0.5 ? (g.x * 0.86 + g.y * 0.50) * (plot.y < 0.40 ? 3.2 : 1.7) : plot.y < 0.40 ? a * 2.2 : a * 1.1 + q.y * 1.3) + 1.6 * vlN2(g * 0.2))) * near_;
-    k *= mix(grass_, crop * rows_, 0.80 * smoothstep(0.9, 2.0, plot.x));
+    vec2 lay_ = vec2(g.x * 0.86 + g.y * 0.50, g.y * 0.86 - g.x * 0.50);
+    vec2 plot = vlCourse(lay_ + vec2(16.0 * vlN2(g * 0.030), 11.0 * vlN2(g * 0.026 + 7.0)), 19.0, 44.0, 0.6);
+    vec3 grass_ = mix(vec3(1.34, 1.13, 0.80), vec3(0.76, 0.78, 0.52), smoothstep(0.30, 0.66, big + 0.45 * (mid_ - 0.5)));
+    float turn_ = lay_.x * 2.9 + 0.7 * vlN2(g * 0.2); float row_ = 0.5 + 0.5 * sin(turn_); float seen_ = 1.0 - smoothstep(0.35, 1.0, px);
+    vec3 crop = plot.y < 0.24 ? vec3(1.78, 1.46, 0.98) * (0.93 + 0.14 * row_ * seen_)
+      : plot.y < 0.42 ? vec3(1.04, 0.82, 0.68) * (1.0 - 0.26 * row_ * seen_)
+      : plot.y < 0.60 ? mix(vec3(0.84, 0.80, 0.56), mix(vec3(1.16, 0.98, 0.74), vec3(0.50, 0.56, 0.35), smoothstep(0.42, 0.72, row_ + 0.9 * (0.4 * fine_ + 0.6 * vlN2(g * 1.4) - 0.5))) * (1.0 - 0.42 * smoothstep(0.55, 0.95, 0.5 + 0.5 * sin(turn_ + 1.5))), seen_) : grass_;
+    k *= mix(grass_ * 0.86, crop, smoothstep(0.62, 0.90, plot.x + 0.35 * (fine_ - 0.5)));
     float stalk = 0.6 * vlN2(g * 7.7) + 0.4 * vlN2(g * vec2(31.0, 27.0));
     float tuft_ = (0.55 * vlN2(g * 1.15 + 21.0) + 0.45 * vlN2(g * 3.4 + 50.0) - 0.5) * near_;      ${'' /* clumps knee high: what a field is made of from a wall's height */}
-    k *= 1.0 + plain_ * (1.15 * tuft_ - 0.35 * smoothstep(0.10, 0.22, tuft_));
-    k *= (0.62 + 0.42 * mid_ + 0.34 * fine_ + 0.24 * grit_ * near_) * (1.0 + 0.75 * (stalk - 0.5) * wide);
-    float hedge_ = 1.0 - smoothstep(0.5, mix(1.5, 1.15, plain_), plot.x + 1.3 * fine_ - 0.6 + 2.2 * plain_ * tuft_);
-    float scrub_ = smoothstep(0.50, mix(0.60, 0.565, plain_), 0.60 * mid_ + 0.40 * vlF2(g * 0.20 + 40.0) + 0.10 * (fine_ - 0.5) + 0.26 * plain_ * tuft_ - 0.035 * plain_);
-    float dark_ = max(max(0.85 * hedge_, scrub_), 0.75 * bank);
-    k = mix(k, vec3(0.30, 0.38, 0.20) * mix(vec3(1.0), vec3(1.22, 1.16, 1.05), plain_) * (0.55 + 0.9 * fine_ + 0.3 * grit_) * (1.0 + plain_ * (2.1 * tuft_ + 0.9 * (stalk - 0.5) * wide)), dark_ * mix(1.0, 0.82, plain_));
-    float bare = smoothstep(0.62, 0.70, vlF2(g * 0.055 + 71.0) + 0.16 * (fine_ - 0.5) - 0.30 * plain_ * tuft_ + 0.35 * max(0.0, 0.80 - wn.y)) * (1.0 - dark_);
-    k = mix(k, vec3(1.75, 1.62, 1.55) * (0.62 + 0.6 * fine_), 0.75 * bare);
-    k *= mix(0.70, 1.06, smoothstep(0.36, 0.60, vlF2(g * 0.0105 + 13.0)));                              ${'' /* a cloud's shadow over some of it */}
+    k *= (0.74 + 0.28 * mid_ + 0.24 * fine_ + 0.34 * (grit_ - 0.2) * near_) * (1.0 + 1.1 * (stalk - 0.5) * wide) * (1.0 + 0.95 * plain_ * tuft_);
+    float hedge_ = 1.0 - smoothstep(0.30, 0.80, plot.x + 0.9 * fine_ - 0.42);
+    float scrub_ = smoothstep(0.49, 0.62, 0.60 * mid_ + 0.40 * vlF2(g * 0.20 + 40.0) + 0.10 * (fine_ - 0.5) + 0.10 * tuft_ - 0.05 * plain_);
+    float dark_ = max(max(0.80 * hedge_ * smoothstep(0.30, 0.52, vlN2(g * 0.045 + 60.0)), scrub_), 0.75 * bank);
+    k = mix(k, vec3(0.40, 0.43, 0.27) * (0.55 + 0.9 * fine_ + 0.3 * grit_) * (1.0 + 1.2 * plain_ * tuft_), 0.88 * dark_);
+    k = mix(k, vec3(1.95, 1.80, 1.62) * (0.70 + 0.5 * fine_), 0.65 * (1.0 - 0.85 * plain_) * smoothstep(0.60, 0.80, vlF2(g * 0.055 + 71.0) + 0.45 * max(0.0, 0.86 - wn.y)) * (1.0 - dark_));      ${'' /* thin soil, and the pale rock under it */}
+    float way_ = abs(g.y > 140.0 ? g.x - 17.0 * sin((g.y - 150.0) * 0.024) : 99.0);
+    way_ = min(way_, abs(g.x - 67.0 - 4.0 * sin(g.y * 0.031)));
+    way_ = min(way_, g.x < -60.0 ? abs(g.y - 74.0 + 0.24 * (g.x + 64.0) - 13.0 * sin((g.x + 64.0) * 0.027)) : 99.0) + 0.9 * (fine_ - 0.5);
+    float road_ = (1.0 - smoothstep(1.4, 1.9 + px, way_)) * min(1.0, 2.4 / max(px, 0.1));
+    k = mix(k, vec3(2.15, 1.92, 1.62) * (0.80 + 0.35 * fine_) * (1.0 - 0.28 * smoothstep(0.55, 0.15, way_) * near_), 0.88 * road_);
     vec2 e_ = vec2(1.6, 0.0);
     float lump = vlF2(g * 0.085 + 9.0 + e_ * 0.085) - mid_; float lump2 = vlF2(g * 0.085 + 9.0 + e_.yx * 0.085) - mid_;
     vlTilt = vec3(-lump, 0.0, -lump2) * 2.6 - vec3(vlN2(g * 0.42 + 4.3) - vlN2(g * 0.42 + 4.0), 0.0, 0.0) * 0.5;
     #ifdef VL_DAY
-    k = mix(k, vec3(0.62, 0.82, 1.30), 0.20 * smoothstep(180.0, 300.0, length(g - vec2(0.0, 50.0))));
+    k *= mix(0.72, 1.06, smoothstep(0.34, 0.62, vlF2(g * 0.0105 + 13.0)));                              ${'' /* a cloud's shadow over some of it */}
+    if (abs(g.x - 56.0) < 5.0 && g.y < -34.0) {                          ${'' /* and the aqueduct's: its channel's a little way off, its piers' from their feet to that */}
+      float pier_ = abs(mod(g.y + 34.0 + 1.4, 6.2) - 3.1) - 1.6;
+      k *= mix(1.0, 0.50, max(smoothstep(1.4, 0.8, abs(g.x - 54.4)), smoothstep(0.4, 1.1, pier_) * smoothstep(2.8, 2.2, abs(g.x - 56.0))));
+    }
+    k = mix(k, vec3(0.150, 0.180, 0.225) / max(vlPaint, vec3(0.02)), 0.24 * smoothstep(110.0, 300.0, length(g - vec2(0.0, 50.0))));      ${'' /* the air between, as the mountains have it (distance.js) */}
     #else
-    ${'' /* After hours the fields are paler than their hedges, a road or two runs between them, and here and there a farm has a window lit. */}
-    k *= mix(1.45, 0.72, dark_);
-    float road_ = abs(vlF2(g * 0.0085 + 83.0) - 0.5); road_ = road_ * px / max(fwidth(road_), 1e-5);
-    k = mix(k, vec3(1.75, 1.65, 1.60) * (0.85 + 0.30 * fine_), 0.80 * (1.0 - smoothstep(1.3, 2.3 + px, road_ + 0.8 * (fine_ - 0.5))) * smoothstep(9.0, 3.0, q.y));
+    ${'' /* After hours the fields are paler than their hedges, and here and there a farm has a window lit. */}
+    k *= mix(1.12, 1.15, dark_);
     vec2 farm_ = floor(g / 34.0); float who_ = vlH2(farm_ + 5.0);
-    if (who_ > 0.80 && q.y < 14.0 && max(abs((farm_.x + 0.5) * 34.0 + 3.0) - 60.0, abs((farm_.y + 0.5) * 34.0 - 61.0) - 92.0) > 42.0) {      ${'' /* well out from the wall: from it a near one would want a house round it */}
+    if (who_ > 0.88 && q.y < 14.0 && max(abs((farm_.x + 0.5) * 34.0 + 3.0) - 60.0, abs((farm_.y + 0.5) * 34.0 - 61.0) - 92.0) > 42.0) {      ${'' /* well out from the wall: from it a near one would want a house round it */}
       vec2 off_ = g - (farm_ + 0.25 + 0.5 * vec2(vlH2(farm_ + 17.0), vlH2(farm_ + 31.0))) * 34.0;
       vec2 to_ = g - cameraPosition.xz; float run_ = max(length(to_), 1.0); to_ /= run_;
       float wide_ = max(0.40, 1.1 * run_ * 0.0011); float deep_ = wide_ / clamp(abs(cameraPosition.y - q.y) / run_, 0.05, 1.0);      ${'' /* as an upright window shows, though it lies on the ground */}
@@ -2099,30 +2114,30 @@ float vlCov = 0.0;
     }
   } else {                                                                   ${'' /* a tree far off: an oak or an olive in lumps, a stone pine or a cypress */}
     float sort = fract(sd * 7.31);
-    bool flat_ = sort > 0.80; bool flame_ = sort > 0.62 && !flat_;
-    float leafy = 0.055 * (vlN2(vec2(s * 27.0 + sd * 30.0, t * 27.0)) - 0.5) + 0.040 * (vlN2(vec2(s * 61.0 + sd * 30.0, t * 61.0)) - 0.5);
+    float broad_ = vVlOwn.z * 2.0 / vlTall(vVlPos.y); bool flame_ = broad_ < 0.75; bool flat_ = sort > 0.90 && !flame_ && broad_ < 1.42;      ${'' /* a narrow card is a cypress's (detail.py hillside()) */}
+    float leafy = 0.075 * (vlN2(vec2(s * 23.0 + sd * 30.0, t * 23.0)) - 0.5) + 0.055 * (vlN2(vec2(s * 57.0 + sd * 30.0, t * 57.0)) - 0.5);
     vlDeep = 0.0;
     if (flame_) {
-      float high = clamp((t - 0.05) / 0.93, 0.0, 1.0); float w = 0.135 * pow(sin(3.1416 * min(0.999, 0.13 + 0.87 * high)), 0.75);
-      vlCov = clamp((w + leafy * 0.8 - as) / px + 0.5, 0.0, 1.0) * step(0.05, t);
-      vlDeep = (0.34 + 0.50 * smoothstep(-0.12, 0.12, s) + 0.5 * (vlN2(vec2(s * 40.0 + sd * 9.0, t * 17.0)) - 0.5)) * (0.7 + 0.4 * t);
+      float high = clamp((t - 0.05) / 0.93, 0.0, 1.0); float w = 0.46 * smoothstep(-0.10, 0.22, high) * pow(1.0 - high, 0.62);
+      vlCov = clamp((w + leafy * 1.6 - as) / px + 0.5, 0.0, 1.0) * step(0.05, t);
+      vlDeep = (0.34 + 0.50 * smoothstep(-0.32, 0.32, s) + 0.5 * (vlN2(vec2(s * 40.0 + sd * 9.0, t * 17.0)) - 0.5)) * (0.7 + 0.4 * t);
     } else {
       for (int i = 0; i < 8; i++) {
         float h = vlH2(vec2(float(i) + 1.0, sd * 83.0)); float g = fract(h * 31.7); float e = fract(h * 77.1);
-        vec2 c = flat_ ? vec2((float(i) - 3.5) * 0.105 + 0.05 * (g - 0.5), 0.76 + 0.07 * (h - 0.5) - 0.010 * (float(i) - 3.5) * (float(i) - 3.5)) : vec2(0.27 * sin(float(i) * 2.4 + sd * 6.0) * (0.55 + 0.45 * g), 0.50 + 0.25 * cos(float(i) * 2.4 + sd * 6.0) * (0.5 + 0.5 * h) + 0.04 * (e - 0.5));
-        float R = flat_ ? 0.095 + 0.035 * e : 0.155 + 0.085 * e;
+        vec2 c = flat_ ? vec2((float(i) - 3.5) * 0.105 + 0.05 * (g - 0.5), 0.76 + 0.07 * (h - 0.5) - 0.010 * (float(i) - 3.5) * (float(i) - 3.5)) : vec2(0.29 * sin(float(i) * 2.4 + sd * 6.0) * (0.45 + 0.55 * g), (broad_ > 1.42 ? 0.40 : 0.53) + 0.27 * cos(float(i) * 2.4 + sd * 6.0) * (0.35 + 0.65 * h) + 0.10 * (e - 0.5));
+        float R = flat_ ? 0.095 + 0.035 * e : 0.115 + 0.125 * e;
         vec2 p = (vec2(s, t) - c) / vec2(R, R * (flat_ ? 0.72 : 0.90));
         float r = length(p);
         float in_ = clamp((R * (1.0 - r) + leafy) / px + 0.5, 0.0, 1.0);
         if (in_ <= 0.0) continue;
         vlCov = max(vlCov, in_);
-        float lit_ = 0.40 + 0.52 * p.y + 0.26 * p.x + 0.9 * leafy / 0.055 * 0.20 - 0.20 * smoothstep(0.55, 1.0, r) * step(p.y, 0.1);
+        float lit_ = 0.44 + 0.56 * p.y + 0.26 * p.x + 6.0 * leafy - 0.24 * smoothstep(0.55, 1.0, r) * step(p.y, 0.1);
         vlDeep = max(vlDeep, max(lit_, 0.10) * (0.50 + 0.72 * t));
       }
       vlCov = max(vlCov, clamp((0.016 + 0.012 * (1.0 - t) - abs(s + 0.03 * sin(t * 5.0 + sd * 6.0))) / px + 0.5, 0.0, 1.0) * step(t, flat_ ? 0.74 : 0.36));
       vlDeep = max(vlDeep, 0.12);
     }
-    float shade_ = 1.0 - smoothstep(0.22, flame_ ? 0.30 : 0.50, length(vec2(s * (flame_ ? 1.7 : 1.0), (t - 0.075) * 5.0)));                ${'' /* the shadow it stands in */}
+    float shade_ = 1.0 - smoothstep(0.36, 0.40, length(vec2(s * (flat_ ? 2.2 : 1.05), (t - 0.05) * 9.0)) + 1.4 * leafy);                ${'' /* the shadow it stands in */}
     if (t < 0.15 && shade_ > vlCov) { vlCov = shade_; vlDeep = 0.10; }
   }
   #ifdef VL_A2C

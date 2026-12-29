@@ -947,8 +947,11 @@ with the forecourt and the street's with the south, into the piles that stand al
 panoramas laid out by bearing and height (8192 x 640 and 4096 x 1024), and a frame reads them back with one or two looks a pixel. So the clouds are
 marched through and the mountains are a worn height field with its own shadows and haze, and neither costs a frame anything or a visitor a byte. Both
 are looked up by the way a pixel is seen, so they stand as far off from the wall's walk as from the piazza. They are drawn after the town, over
-what sky is left; the mountains' mesh stands between the near hills and the stars, which are 380 m from the room. The near hills are the backdrop's
-mesh, its facets smoothed as it is loaded (`smoothed()`), with the trees and farms of `detail.py` on it: the two have one formula for the slope, `slope()` and `on()`.
+what sky is left; the mountains' mesh stands between the near hills and the stars, which are 380 m from the room. The plain and
+the near hills are the backdrop's mesh, its facets smoothed as it is loaded (`smoothed()`). The trees, hedges and farms on it and the aqueduct's run past
+the walls are `detail.py`'s `hillside()`: its `country()` tells the ground's height by the backdrop's own triangles, so a change to `swell()` or
+`slope()` there is made in both. The country's roads are lines the shader draws (`finish.js`, `hill`) and `detail.py`'s `off_road()` keeps free. A far
+tree is one card: narrow, it is a cypress; low and wide, an olive or a hedge's scrub.
 
 **Surfaces.** No UVs, and one image: `detail.webp`, six small tiling maps (stone, plaster, wood, bark, ground, rock) in a grey strip, which
 `index.js` unpacks three to a texture and both registers share. `world-models/town/detail_maps.py` makes it from CC0 scans. `vlMap()` lays a
@@ -1060,7 +1063,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   What stands in the forecourt is made by `world-models/town/polish/`, one file per kind of thing (the shop fronts, the walls, the market, the trades,
   the fountain and jars, the figures, the Workshop's outside, the library's porch, the beds), which take the shared kit's place there and nowhere else.
 - `<id>-shell.glb`, `<id>-day.glb`, `<id>-night.glb`: the same for each other district, by the same script's `--district <id>`.
-- `backdrop.glb`, from `world-models/village/arch/backdrop.py`: the near hills, and the plain walls, houses and aqueduct that stand until the districts are in. The hills stay within 300 m of the
+- `backdrop.glb`, from `world-models/village/arch/backdrop.py`: the plain and the near hills, and the plain walls, houses and aqueduct that stand until the districts are in. The hills stay within 300 m of the
   piazza: the mountains stand past them (`distance.js`), and past those the room's stars.
 
 The format is at the top of `export_site.py`. In short: a piece laid three times or more is in the file once with a list of where it stands;

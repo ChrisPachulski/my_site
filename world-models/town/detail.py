@@ -625,50 +625,158 @@ def weeds():
     return m
 
 
-def hillside():
-    """The near hills' trees, on the slope backdrop.py builds (the numbers are its own): woods in the folds, trees in lines along the
-    field edges, and a few farms. Cards all of them, seen from a hundred and fifty metres and more."""
-    m = tkit.Model('detail-hills')
-    r = tkit.rng('hills')
+def country(x, z):
+    """How high the open country lies at x, z in the site's own frame: flat to well past the walls, then in low swells, then up the near hills' slope. As it is
+    built, by its triangles: world-models/village/arch/backdrop.py has the same numbers, and a tree set by the curve they are cut from hung in the air."""
+    d, k = math.hypot(x, z - 50), math.atan2(x, z - 50) / TAU % 1.0
+    smooth = lambda q, a, b: min(1.0, max(0.0, (q - a) / (b - a))) ** 2 * (3 - 2 * min(1.0, max(0.0, (q - a) / (b - a))))      # noqa: E731
+    foot = lambda w: 205 * (1 + 0.05 * math.sin(5 * w + 2.1))            # noqa: E731
 
-    def on(a, t):
-        """Where the slope is at bearing a (in turns) and t of the way up it, in the site's own frame."""
-        w = TAU * a
+    def hill(k_, t):
+        w = TAU * k_
         crest = 12.5 + 22 * (0.5 + 0.3 * math.sin(3 * w + 2.1) + 0.2 * math.sin(7 * w + 4.2)) + 1.9 * math.sin(17 * w + 1.0) + 1.1 * math.sin(31 * w + 4.0 * t)
         fold = 0.62 * math.sin(19 * w + 1.3 + 2.2 * t + math.sin(6 * w)) + 0.38 * math.sin(43 * w + 3.1 * t + 2.0 * math.sin(5 * w))
-        foot = 205 * (1 + 0.05 * math.sin(5 * w + 2.1))
-        d = foot + (285 - foot) * t
-        return d * math.sin(w), -0.5 + crest * t * (1.42 - 0.42 * t) * (1 + 0.30 * fold * (1 - 0.72 * t)), 50 + d * math.cos(w)
-    trees = []
+        return -0.5 + crest * t * (1.42 - 0.42 * t) * (1 + 0.30 * fold * (1 - 0.72 * t))
 
-    def tree(a, t, size, slim=1.0):
-        x, y, z = on(a % 1.0, min(0.985, max(0.02, t)))
-        trees.append(place(x, y - 0.7, z, math.degrees(math.atan2(-x, 50 - z)) + 24 * (r.random() - 0.5)) @ np.diag([size * 1.15 * slim, size, size * 1.15 * slim, 1.0]))
-    for _ in range(2600):
-        a, t = r.random(), r.random()
-        wood = math.sin(TAU * a * 5 + 1.0) + math.sin(TAU * a * 13 + 4.0 * t) + 0.8 * math.sin(TAU * a * 31 + 9 * t) + 0.5 * t
-        if wood > 0.95 + 0.7 * r.random():
-            tree(a, t, 5.0 + 4.5 * r.random())
-    for k in range(46):                                                 # lines of trees between fields: some along the slope, some up it
-        a, t = r.random(), 0.08 + 0.8 * r.random()
-        for j in range(10 + int(10 * r.random())):
-            tree(a + (0.0042 * j if k % 3 else 0.0006 * j), t + (0.006 * j if k % 3 else 0.045 * j) * (1 if k % 2 else -1), 3.6 + 2.2 * r.random(), 0.45 if k % 4 == 0 else 1.0)
-    for k in range(300):                                                # scrub and trees along the foot, where the slope starts
-        tree(k / 300 + 0.004 * (r.random() - 0.5), 0.012 + 0.05 * r.random(), 2.6 + 4.2 * r.random() ** 2, 1.2)
-    while len(trees) < 950:                                            # the flat country between the walls and the slope
-        a, d = r.random() * TAU, 62 + 140 * r.random() ** 1.3
-        x, z = d * math.sin(a), 50 + d * math.cos(a)
-        if -66 < x < 63 and -38 < z < 156 or math.sin(x * 0.06) + math.sin(z * 0.05 + 2) + 1.3 * r.random() < 0.45:
-            continue
-        size = 2.2 + 5.5 * r.random() ** 1.5
-        trees.append(place(x, -0.35, z, math.degrees(math.atan2(-x, 50 - z)) + 20 * (r.random() - 0.5)) @ np.diag([size * 1.2, size, size * 1.2, 1.0]))
+    def plain(k_, q):
+        px, pz = q * math.sin(TAU * k_), 50 + q * math.cos(TAU * k_)
+        return -0.62 + smooth(q, 124, 150) * (1 - smooth(q, 176, 200)) * (1.3 + 1.3 * math.sin(0.050 * px + 1.4 * math.sin(0.022 * pz)) * math.sin(0.043 * pz + 0.7))
+
+    def on(fn, n, rows, q):
+        i, j = int(k * n), max(m for m in range(len(rows) - 1) if rows[m] <= q or m == 0)
+        u, v = k * n - i, min(1.0, max(0.0, (q - rows[j]) / (rows[j + 1] - rows[j])))
+        a, b, c, e = fn(i / n, rows[j]), fn((i + 1) / n, rows[j]), fn((i + 1) / n, rows[j + 1]), fn(i / n, rows[j + 1])
+        return a + u * (b - a) + v * (e - a) if u + v <= 1 else c + (1 - u) * (e - c) + (1 - v) * (b - c)
+    t = (d - foot(TAU * k)) / (285 - foot(TAU * k))
+    low = on(plain, 54, (60, 124, 141, 156, 171, 189, 236), d)
+    return max(low, on(hill, 126, (0.0, 0.12, 0.27, 0.44, 0.62, 0.81, 1.0), t)) if t > 0 else low
+
+
+def off_road(x, z):
+    """Metres to the nearest of the country's roads: the shader draws them by the same lines (finish.js, 'hill')."""
+    ways = [abs(x - 67.0 - 4.0 * math.sin(z * 0.031))]
+    if z > 140:
+        ways.append(abs(x - 17.0 * math.sin((z - 150) * 0.024)))
+    if x < -60:
+        ways.append(abs(z - 74.0 + 0.24 * (x + 64) - 13.0 * math.sin((x + 64) * 0.027)))
+    return min(ways)
+
+
+def villa(sort):
+    """A farm of the campagna, seen from a hundred metres and more, its door side to +z: 0 has a loggia before the house, a tower, a barn and a court wall; 1 is
+    two wings round a yard with a dovecote's turret at the corner; 2 a small house and its shed. [(material, geometry)]."""
+    gable = lambda c, w, y, h, a, b, axis='x': prism([(c - w, y), (c + w, y), (c, y + h)], a, b, axis)      # noqa: E731
+    hole = lambda x, y, w, h, z: block(x - w / 2, x + w / 2, y, y + h, z, z + 0.06, bevel=0)      # noqa: E731
+    body = lambda x0, x1, y1, z0, z1: block(x0, x1, -2.5, y1, z0, z1, bevel=0)      # noqa: E731
+    if sort == 0:
+        walls = [body(-6.4, 6.4, 5.4, -3.4, 3.4), body(6.2, 10.6, 9.0, -2.1, 2.3), body(-17.4, -10.8, 3.7, -2.6, 2.6), body(-10.8, -6.4, 1.7, 2.1, 2.5), *(body(x - 0.2, x + 0.2, 2.6, 5.6, 6.0) for x in (-5.8, -3.5, -1.2, 1.2, 3.5, 5.8))]
+        tops = [gable(0, 3.9, 5.3, 1.6, -6.9, 6.7), gable(0, 3.1, 3.6, 1.4, -17.9, -10.4), prism([(3.4, 3.5), (6.4, 2.6), (6.4, 2.75), (3.4, 3.7)], -6.3, 6.3, 'x'), gable(0, 2.6, 8.9, 1.3, 5.8, 11.0)]
+        dark, lit = [hole(-2.6, 3.7, 0.7, 1.1, 3.4), hole(5.2, 3.7, 0.7, 1.1, 3.4), hole(0, -2, 1.0, 4.2, 3.4), hole(8.4, 3.4, 0.7, 1.1, 2.3), hole(-14.1, -2, 2.2, 4.9, 2.6)], [hole(-5.2, 3.7, 0.7, 1.1, 3.4), hole(2.6, 3.7, 0.7, 1.1, 3.4), hole(8.4, 6.9, 0.7, 1.1, 2.3)]
+    elif sort == 1:
+        walls = [body(-8, 5, 6.0, -3.2, 3.0), body(5, 10.6, 4.4, -3.2, 10.5), body(-12.5, -8, 3.2, -2.6, 2.4), body(-12.5, 5, 1.5, 10.1, 10.5), body(3.6, 6.8, 8.6, -4.6, -1.4)]
+        tops = [gable(-0.1, 3.7, 5.9, 1.7, -8.4, 5.2), gable(7.8, 3.3, 4.3, 1.4, -3.6, 10.9, 'z'), prism([(-3.0, 4.2), (2.9, 3.1), (2.9, 3.25), (-3.0, 4.35)], -13.0, -8.0, 'x'), gable(-3.0, 2.1, 8.5, 1.2, 3.2, 7.2)]
+        dark, lit = [hole(-6.4, 3.8, 0.7, 1.1, 3.0), hole(3.2, 3.8, 0.7, 1.1, 3.0), hole(-4.0, -2, 1.1, 4.0, 3.0), hole(-10.2, -2, 2.4, 4.4, 2.4)], [hole(-1.0, 3.8, 0.7, 1.1, 3.0), hole(7.8, 1.6, 0.8, 1.1, 10.5), hole(1.2, 0.4, 0.8, 1.1, 3.0)]
+    else:
+        walls = [body(-4.2, 4.2, 3.9, -2.8, 2.8), body(4.2, 8.0, 2.5, -2.4, 1.6), body(-8.5, -8.1, 1.2, -4, 7), body(-8.5, 3.0, 1.2, 6.6, 7.0)]
+        tops = [gable(0, 3.3, 3.8, 1.5, -4.6, 4.5), prism([(-2.8, 3.5), (2.1, 2.4), (2.1, 2.55), (-2.8, 3.65)], 4.2, 8.4, 'x')]
+        dark, lit = [hole(-2.4, 1.3, 0.7, 1.0, 2.8), hole(0.2, -2, 1.0, 4.0, 2.8), hole(6.2, -2, 2.0, 3.6, 1.6)], [hole(2.6, 1.3, 0.7, 1.0, 2.8)]
+    return [('stone-plaster', geo(join(*walls))), ('stone-clay', geo(join(*tops))), ('stone-timber-dark', geo(join(*dark))), ('lit-window', geo(join(*lit)))]
+
+
+def far_aqueduct(m):
+    """The aqueduct goes on past the walls, bay for bay in the line of the town's own (civic.aqueduct, at 57.4): whole to the north, where its water comes
+    from, until the hill is as high as the channel; to the south an older length nobody has kept up, in pieces."""
+    X, SPAN, R, SPRING, T = 57.4, 6.2, 2.2, 6.6, 1.1
+    arc = [(-R * math.cos(math.pi * i / 8), SPRING + R * math.sin(math.pi * i / 8)) for i in range(9)]
+    head = geo(prism([(-SPAN / 2, 10.9), (-SPAN / 2, SPRING), *arc, (SPAN / 2, SPRING), (SPAN / 2, 10.9)], -T, T, 'z'))
+    pier, band_ = geo(block(-0.9, 0.9, -1.2, SPRING, -T, T, bevel=0)), geo(join(block(-1.05, 1.05, SPRING - 0.3, SPRING, -T - 0.14, T + 0.14, bevel=0)))
+    lip = geo(block(-SPAN / 2, SPAN / 2, 9.65, 9.95, -T - 0.26, T + 0.26, bevel=0))
+    at = lambda z: place(X, 0, z, 90)                             # noqa: E731
+    heads, piers = [], []
+    z = -34.0
+    while country(X, z - SPAN) < 8.6:
+        z -= SPAN
+        heads.append(at(z + SPAN / 2))
+        piers.append(at(z))
+    keep = [152.0 + SPAN * k for k in (3, 4, 5, 6, 9, 10, 14)]
+    heads += [at(v + SPAN / 2) for v in keep]
+    piers += [at(v) for v in sorted({w for v in keep for w in (v, v + SPAN)})]
+    stumps = [(152.0 + SPAN * k, h) for k, h in ((1, 0.42), (2, 0.86), (8, 0.55), (12, 0.93), (13, 0.30), (17, 0.7))]
+    m.add('stone-tufa', scatter(head, heads))
+    m.add('stone-tufa', scatter(pier, piers + [at(v) @ np.diag([1.0, h, 1.0, 1.0]) for v, h in stumps]))
+    m.add('stone-travertine', scatter(band_, piers))
+    m.add('stone-travertine', scatter(lip, heads))
+
+
+def hillside():
+    """What stands in the open country: woods in the folds of the near hills, hedgerows, cypresses along the roads and the farms' drives, olive yards, eleven
+    farms, and the aqueduct's run. The trees are cards, seen from sixty metres and more. A narrow card is a cypress, a low one an olive (finish.js CUTOUT)."""
+    m = tkit.Model('detail-hills')
+    r = tkit.rng('hills')
+    trees, farms = [], [[], [], []]
+
+    def polar(a, d):
+        return d * math.sin(TAU * a), 50 + d * math.cos(TAU * a)
+    FARMS = [(*polar(a, d), s, sort) for a, d, s, sort in ((0.052, 244, 1.0, 0), (0.147, 232, 0.9, 2), (0.262, 246, 1.05, 1), (0.352, 226, 0.9, 2), (0.436, 252, 1.0, 0), (0.547, 236, 0.95, 1), (0.655, 222, 1.0, 1),
+                                                          (0.742, 186, 0.95, 2), (0.79, 250, 1.0, 0), (0.905, 238, 0.9, 1), (0.957, 180, 0.9, 2))]
+
+    def tree(x, z, size, slim=1.0, sink=0.10):
+        d = math.hypot(x, z - 50)
+        if -104 < x < 108 and -76 < z < 194 or d > 279 or off_road(x, z) < 3.2 or abs(x - 57.4) < 5 or any(math.hypot(x - f[0], z - f[1]) < 14 for f in FARMS):
+            return
+        size, wide = round(2.5 * size) / 2.5, round(8 * slim) / 8              # a few sizes and one way round: each number the file need not hold is a byte
+        trees.append(place(x, country(x, z) - sink * size, z, 6 * round(math.degrees(math.atan2(-x, 50 - z)) / 6)) @ np.diag([size * 1.15 * wide, size, size * 1.15 * wide, 1.0]))
+
+    for k, (x, z, s, sort) in enumerate(FARMS):
+        out = math.atan2(x, z - 50)                                      # away from the town
+        farms[sort].append(place(x, country(x, z) + 0.3, z, math.degrees(math.atan2(-x, 50 - z)) + (38, -30, 12, -52)[k % 4], s))
+        for j in range(3 + k % 4):                                       # its windbreak, behind it and to one side
+            b = out + (0.5 + 0.34 * j) * (1 if k % 2 else -1)
+            tree(x + 17 * math.sin(b), z + 17 * math.cos(b), 7.0 + 4.5 * r.random(), 0.25)
+        for j in range(5 if k % 3 == 0 else 0):                          # its drive
+            for side in (-2.6, 2.6):
+                b = out + math.pi + 0.5
+                tree(x + (17 + 8 * j) * math.sin(b) + side * math.cos(b), z + (17 + 8 * j) * math.cos(b) - side * math.sin(b), 6.4 + 2.4 * r.random(), 0.25)
+        for j in range(4):
+            b = out - (1.1 + 0.25 * j) * (1 if k % 2 else -1)
+            tree(x + (16 + 2 * r.random()) * math.sin(b), z + (16 + 2 * r.random()) * math.cos(b), 5.5 + 5 * r.random(), 1.1, 0.08)
+    for z in range(196, 262, 8):                                         # the road from the south gate
+        for s in (-1, 1):
+            tree(17.0 * math.sin((z - 150) * 0.024) + 5.4 * s, z, 8.0 + 3.0 * r.random(), 0.25)
+    stood = []
+    wood = lambda a, t: math.sin(TAU * a * 5 + 1.0) + math.sin(TAU * a * 13 + 4.0 * t) + 0.8 * math.sin(TAU * a * 31 + 9 * t) + 0.5 * t      # noqa: E731
+    for _ in range(9000):                                                # woods: crown against crown, tall in their midst, low and ragged at the rim
+        a, t = r.random(), r.random() ** 0.8
+        deep = wood(a, t) - 0.98
+        x, z = polar(a, 206 + 72 * t)
+        size = 3.4 + 3.6 * min(1.0, deep) + 4.0 * r.random() ** 2.4
+        if deep > 0.62 * r.random() and all(math.hypot(x - p[0], z - p[1]) > 0.40 * (size + p[2]) for p in stood):
+            stood.append((x, z, size))
+            tree(x, z, size, 1.05 + 0.45 * r.random(), 0.20)
+    for k in range(38):                                                  # hedgerows: scrub shoulder to shoulder with a tree here and there, along the slope or out across the plain
+        a, d, size = r.random(), 118 + 135 * r.random(), 1.6 + 1.2 * r.random()
+        turn_, far_ = (r.random() - 0.5) * 0.7 + (0 if k % 3 else math.pi / 2), 0.0
+        x0, z0 = polar(a, d)
+        while far_ < 42 + 30 * (k % 4):
+            tall = 1.0 if r.random() < 0.82 else 2.2 + 1.2 * r.random()
+            b = TAU * a + math.pi / 2 + turn_
+            tree(x0 + far_ * math.sin(b) + 0.8 * r.random(), z0 + far_ * math.cos(b) + 0.8 * r.random(), size * tall * (0.8 + 0.5 * r.random()), 1.5 if tall == 1.0 else 1.1, 0.22 if tall == 1.0 else 0.06)
+            far_ += size * (0.95 + 0.5 * r.random())
+    for k in range(8):                                                  # olive yards: small grey crowns in rows
+        a, d = r.random(), 138 + 105 * r.random()
+        x0, z0 = polar(a, d)
+        c, s = math.cos(k), math.sin(k)
+        for i in range(5):
+            for j in range(7):
+                tree(x0 + 7.0 * (c * i - s * j) + r.random(), z0 + 7.0 * (s * i + c * j) + r.random(), 3.0 + 0.8 * r.random(), 1.45, 0.05)
+    for _ in range(46):                                                  # and a few great ones by themselves on the plain
+        a, d = r.random(), 116 + 92 * r.random()
+        tree(*polar(a, d), 6.0 + 4.5 * r.random(), 1.15, 0.03)
     m.add('stone-crown-far', scatter(flora.card(1.0, 1), trees))       # one card each, turned to the town: nobody gets round to its edge
-    farms = []
-    for a in (0.075, 0.16, 0.262, 0.345, 0.43, 0.548, 0.66, 0.79, 0.905):
-        x, y, z = on(a, 0.35 + 0.35 * r.random())
-        farms.append(place(x, y - 1.0, z, math.degrees(math.atan2(-x, 50 - z)) + 50 * (r.random() - 0.5), 0.9 + 0.35 * r.random()))
-    m.add('stone-plaster', scatter(geo(join(block(-6, 6, 0, 5.2, -3.4, 3.4, bevel=0), block(6, 10.5, 0, 3.6, -2.6, 2.6, bevel=0))), farms))
-    m.add('stone-tile', scatter(geo(join(prism([(-3.9, 5.1), (3.9, 5.1), (0, 7.0)], -6.4, 6.4, 'x'), prism([(-3.0, 3.5), (3.0, 3.5), (0, 5.0)], 6.0, 10.9, 'x'))), farms))
+    for sort, at in enumerate(farms):
+        for mat, g in villa(sort):
+            m.add(mat, scatter(g, at))
+    far_aqueduct(m)
     return m
 
 
