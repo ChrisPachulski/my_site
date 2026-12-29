@@ -169,7 +169,7 @@ def clump(kind):
 def meadow(m, r, taken, away):
     """Grass in drifts, tall and short, and flowers among it that shut after hours."""
     blades, tries = [], 0
-    while len(blades) < 1300 and tries < 60000:
+    while len(blades) < 720 and tries < 60000:
         tries += 1
         x, z = r.uniform(-61, 27), r.uniform(-32.5, 150)
         sown = -4.2 <= z <= 79                                     # detail.py has sown there too
@@ -179,8 +179,8 @@ def meadow(m, r, taken, away):
         drift = 0.5 * math.sin(x * 0.31 + 1.0) + 0.5 * math.sin(z * 0.27 + 0.12 * x) + 0.35 * math.sin(x * 0.9 - z * 0.7)
         if d < 1.5 or drift + 0.9 * r.random() < 0.72 or d > 9.0 and r.random() < 0.6:      # most of it where a visitor passes
             continue
-        for n in range(3 + int(5 * r.random())):                    # a tussock: a tall one or two, and low growth about their feet
-            wide, q = ((0.44, 0.36), (0.50, 0.46), (0.62, 0.27))[int(3 * r.random())] if n < 2 else ((0.80, 0.19), (0.95, 0.15))[n % 2]
+        for n in range(2 + int(3 * r.random())):                    # a tussock: a tall one or two, and low growth about their feet
+            wide, q = ((0.44, 0.36), (0.50, 0.46), (0.62, 0.27))[int(3 * r.random())] if n < 2 else ((0.62, 0.19), (0.70, 0.15))[n % 2]
             blades.append(place(round((x + (0.10 if n < 2 else 0.27) * r.gauss(0, 1)) * 32) / 32, -0.047, round((z + (0.10 if n < 2 else 0.27) * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ size(wide, q, wide))
     for _ in range(200):                                           # along the wall's foot
         x, z = (-61.75 + 0.5 * r.random() ** 2, r.uniform(-30, 150)) if r.random() < 0.65 else (r.uniform(-60, 27), -32.85 + 0.5 * r.random() ** 2)
