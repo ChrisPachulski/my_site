@@ -405,8 +405,10 @@ def faced(g, middle, where):
     A = g.V[T]
     turned = own & ((np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]) * out).sum(axis=1) < 0)
     turned[own] &= where[T[own]].all(axis=1)
-    N[turned] = unit(N[turned] + out[turned][:, None] * (1.2 * np.clip(0.6 - (N[turned] * out[turned][:, None]).sum(axis=2, keepdims=True), 0, None)))
     T[turned], N[turned], K[turned] = T[turned][:, ::-1], N[turned][:, ::-1], K[turned][:, ::-1]
+    A = g.V[T]                                                        # and none is shaded by a normal of its back, which drew it black: a fold lying over the knee did
+    drawn = unit(np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]))[:, None]
+    N[own] = unit(N[own] + drawn[own] * (1.3 * np.clip(0.45 - (N[own] * drawn[own]).sum(axis=2, keepdims=True), 0, None)))
     return type(g)(g.V, T, N.reshape(-1, 3), K.ravel(), g.ramp, g.finish)
 
 
