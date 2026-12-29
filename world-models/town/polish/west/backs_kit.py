@@ -202,12 +202,15 @@ def ball_():
 def froth():
     """A raft of soap froth 1 m across, low and heaped off its middle, its edge run out thin in lobes: what the bubbles on it stand in."""
     lobed = lambda k, a, q, y: (q * (1 + (0.13 * math.sin(2 * a + 0.6) + 0.10 * math.sin(5 * a + 2) + 0.05 * math.sin(11 * a)) * min(1.0, q / 0.4)), y * (1 + 0.35 * math.sin(3 * a + 5 * q)))      # noqa: E731
-    return square.soft(square.whirl([(0.5, -0.004), (0.47, 0.007), (0.40, 0.018), (0.28, 0.042), (0.14, 0.050), (0, 0.062)], 26, lobed))
+    return square.soft(square.whirl([(0.5, -0.004), (0.42, 0.012), (0.26, 0.034), (0, 0.050)], 18, lobed))
 
 
 def bubble():
-    """Half a bubble, a metre in radius."""
-    return square.soft(geo(lathe([(1.0, 0.0), (0.80, 0.60), (0, 1.0)], 7)))
+    """A bubble's upper half, a metre in radius, of six faces: it is a centimetre or two across, and takes the light at its rim as a ball does."""
+    g = square.soft(geo(lathe([(1.0, 0.0), (0, 0.72)], 6)))
+    N = g.V[g.L] * [1.0, 0.0, 1.0] + [0.0, 0.30, 0.0]
+    g.N = N / np.linalg.norm(N, axis=1, keepdims=True)
+    return g
 
 
 def suds(m, M, wide):
@@ -215,13 +218,13 @@ def suds(m, M, wide):
     r, out = tkit.rng(('suds', round(wide, 3))), []
     turned = 360 * r.random()
     lay(m, 'stone-petal-white', whole(once('w-froth', froth)), M @ rot('y', turned) @ size(0.84 * wide, 0.55 + wide, 0.84 * wide))
-    n = round(235 * wide)
+    n = round(200 * wide)
     for k in range(n):
         q = math.sqrt((k + 0.5) / n)
         a, d = 2.39996 * k, 0.5 * wide * q * near(r, 0.90, 1.10)
         s = (0.011 + 0.017 * r.random() ** 2) * (1.15 - 0.30 * q)
-        out.append(M @ shift(d * math.sin(a), max(0.0, 0.052 * (0.55 + wide) * (1 - q * q) - 0.25 * s), d * math.cos(a)) @ size(s))
-    for k in range(round(50 * wide)):
+        out.append(M @ shift(d * math.sin(a), max(0.0, 0.052 * (0.55 + wide) * (1 - q * q) + 0.10 * s), d * math.cos(a)) @ size(s))
+    for k in range(round(42 * wide)):
         a, d = TAU * r.random(), 0.5 * wide * near(r, 0.95, 1.30)
         s = near(r, 0.004, 0.011)
         out.append(M @ shift(d * math.sin(a), 0, d * math.cos(a)) @ size(s, 0.6 * s, s))
@@ -574,7 +577,7 @@ def heap_of(count, r, q, high=0.12, long=1.0):
 
 def leek():
     """A leek's white and green shank, 0.3 m high."""
-    return square.soft(geo(lathe([(0.017, 0.0), (0.016, 0.16), (0.024, 0.30), (0, 0.29)], 5)))
+    return square.soft(geo(lathe([(0.016, 0.0), (0.023, 0.30), (0, 0.29)], 5)))
 
 
 def leek_top():

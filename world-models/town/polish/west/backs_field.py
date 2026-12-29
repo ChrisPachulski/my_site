@@ -364,7 +364,7 @@ def skirt():
         low, P = k < 6, []
         for w in (-1.0, -0.5, 0.0, 0.5, 1.0) if low else (-1.0, 0.0, 1.0):
             row = []
-            for v in (0.0, 0.42, 0.82, 1.0) if low else (0.0, 0.50, 1.0):
+            for v in (0.22, 0.72, 1.0) if low else (0.0, 0.50, 1.0):      # a low one begins under the heart, where nobody sees its foot
                 if low:                                                # broadest past its middle, dished along its rib and turned up all round
                     half = 0.33 * math.sin(math.pi * (0.10 + 0.72 * v ** 0.9)) ** 0.8
                     q = 0.07 + 0.43 * v * (1 - 0.16 * w * w)
@@ -390,14 +390,15 @@ def skirt():
 def heart():
     """Its heart: leaves folded over each other, 0.17 m through, a ridge where each ends."""
     fold = lambda k, a, q, y: (q * (1 + 0.07 * math.sin(3 * a + 14 * y)), y + 0.010 * math.sin(3 * a + 2) * (y > 0.08))
-    return square.soft(square.whirl([(0.050, 0.0), (0.112, 0.045), (0.122, 0.095), (0.098, 0.140), (0.050, 0.168), (0, 0.174)], 10, fold))
+    return square.soft(square.whirl([(0.106, 0.025), (0.122, 0.090), (0.098, 0.140), (0.050, 0.168), (0, 0.174)], 10, fold))
 
 
 def big_leaf():
     """A marrow's leaf on its stalk, 0.3 m high: five lobes, dished, held level."""
     lobes = lambda k, a, q, y: (q * (1 + 0.20 * math.cos(5 * a)), y + 0.020 * math.cos(5 * a + 2) * (q / 0.15))
     blade = square.whirl([(0, 0.250), (0.080, 0.285), (0.160, 0.262)], 10, lobes)
-    under = tkit.Geo(blade.V - np.array([0, 0.006, 0]), *tkit._flip(blade.L, blade.C))
+    flat = square.whirl([(0, 0.250), (0.160, 0.256)], 10, lobes)           # what little shows from below, in one fan
+    under = tkit.Geo(flat.V, *tkit._flip(flat.L, flat.C))
     return square.skins([square.soft(blade), square.soft(under), square.soft(geo(tube([(0, 0, 0.05), (0, 0.252, 0.0)], [0.009, 0.006], 3, caps=False)))])
 
 
