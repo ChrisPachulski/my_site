@@ -441,8 +441,9 @@ function lent({ THREE }, source, bones) {
   for (const [role, s] of [['body', body], ['head', head], ['limbs', limbs]]) {
     if (!s) continue;
     const top = role === 'head';
-    const flesh_ = flesh(s, has(s, 'hand.L'))?.finish;
-    const bare = JSON.stringify(flesh(s, has(s, 'hand.L'))?.ramp);
+    const theirSkin = flesh(s, has(s, 'hand.L')) ?? flesh(s, has(s, 'neck'));      // a body whose arms are lent too has its skin at the neck alone
+    const flesh_ = theirSkin?.finish;
+    const bare = JSON.stringify(theirSkin?.ramp);
     const theirs = joints(s);
     const times = pelvis(bones) / pelvis(s.userData.bones);
     const hang = like.plumb && role === 'body' ? plumb(s)('chest') : null;
