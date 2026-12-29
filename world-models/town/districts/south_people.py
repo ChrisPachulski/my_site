@@ -696,7 +696,7 @@ def roll(p):
 def crier_day():
     p = Person('crier-d', h=1.74, bulk=1.02, lift=0.30)
     proclaim(p, p.s)
-    P_.person(p, ('human', dict(skin='d', hair='auburn', cut='curls', beard='short', years=42, iris='green', nose=1.1, smile=0.9)), {'L': 'grip', 'R': 'point'}, 'tunic', 'cream', girth=1.02, sash='red', shoe='boot', belly=0.3)
+    P_.person(p, ('human', dict(skin='a', hair='auburn', cut='curls', beard='short', years=42, iris='green', nose=1.1, smile=0.9)), {'L': 'grip', 'R': 'point'}, 'tunic', 'cream', girth=1.02, sash='red', shoe='boot', belly=0.3)
     mantle(p, 'teal')
     roll(p)
     return p
@@ -836,7 +836,7 @@ COMPANY = {
         'hooper-d': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-d', 1.20, 0.95, F_.bowling, dict(body='post-d', head='post-d', skin='c', hair='auburn', dye={'ochre': 'madder', 'cream': 'flax'}, less=('leather',), size=1.20))),
         'chaser-d': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-d', 1.06, 1.02, F_.chasing, dict(body='post-d', head='mother-d', skin='b', dye={'ochre': 'olive', 'cream': 'wool'}, less=('leather', '#d9ac4a'), size=1.20))),
         'carter-d': (-1.35, 114.1, (-0.6, 110.0), somebody('carter-d', 1.74, 1.10, F_.leaning, dict(body='post-d', head='toll-d', skin='c', hair='brown', dye={'ochre': 'dun', 'cream': 'flax'}))),
-        'sheller-d': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-d', 1.66, 1.12, F_.shelling, dict(body='toll-d', head='gardener-d', skin='a', hair='white', dye={'blue': 'flax'}), 0.44 - 0.845 * 1.66 / 1.72, feet=((9, 6), (-9, -6)))),
+        'sheller-d': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-d', 1.66, 1.12, F_.shelling, dict(body='toll-d', head='gardener-d', skin='a', dye={'blue': 'flax'}), 0.44 - 0.845 * 1.66 / 1.72, feet=((9, 6), (-9, -6)))),
     },
     'night': {
         'buyer-n': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-n', 1.52, 1.06, F_.choosing, dict(body='crier-n', head='toll-n', dye={'cream': 'teal', 'violet': 'madder'}))),

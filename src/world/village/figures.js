@@ -65,7 +65,7 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   float ax = abs(q.x); float front = smoothstep(0.040, 0.062, q.z); float relief = 0.0;
   float blot = vlNoise(q * 130.0 + 5.0); float fine = vlNoise(q * 420.0);
   float cloud = vlNoise(q * 46.0 + 13.0); float pore = vlNoise(q * 780.0);
-  paint *= 1.0 + (0.17 * (blot - 0.5) + 0.16 * (cloud - 0.5)) * vec3(0.55, 1.0, 1.15) + (0.10 * (fine - 0.5)) * fgFade(0.0024, px) - 0.10 * smoothstep(0.60, 0.80, pore) * fgFade(0.0014, px);
+  paint *= 1.0 + (0.13 * (blot - 0.5) + 0.09 * (cloud - 0.5)) * vec3(0.45, 1.0, 1.15) + (0.10 * (fine - 0.5)) * fgFade(0.0024, px) - 0.10 * smoothstep(0.60, 0.80, pore) * fgFade(0.0014, px);
   relief += 0.30 * (fine - 0.5) * fgFade(0.0024, px) - 0.22 * smoothstep(0.58, 0.80, pore) * fgFade(0.0014, px);
   vec3 left = fgAt[3];
   // blood: cheeks, the nose's end, ears, chin; and paler over the brow's bone
@@ -88,7 +88,7 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   float low = seam - 0.0094 * (1.0 - pow(u, 2.4));
   float lip = smoothstep(-0.0008, 0.0009, min(top - q.y, q.y - low)) * (1.0 - smoothstep(0.93, 1.02, ax / w)) * front;
   float dots = mix(0.5, smoothstep(0.45, 0.70, vlNoise(q * 950.0)), fgFade(0.0011, px));
-  paint = mix(paint, mix(paint * vec3(0.50, 0.55, 0.64), fgHairs, 0.22), jaw * (1.0 - lip) * min(1.0, beard * (0.62 + 0.80 * dots)));
+  paint = mix(paint, mix(paint * vec3(0.60, 0.58, 0.60), fgHairs, 0.14), jaw * (1.0 - lip) * min(0.9, beard * (0.48 + 0.85 * dots)));
   float cracks = vlNoise(vec3(q.x / 0.0010, q.y / 0.0075, 2.0)) - 0.5;
   paint *= mix(vec3(1.0), (q.y > seam ? vec3(0.80, 0.47, 0.44) : vec3(0.95, 0.60, 0.56)) * (1.0 + 0.22 * cracks * fgFade(0.0020, px)), lip * red);
   relief += lip * cracks * 0.22 * fgFade(0.0020, px);
@@ -256,7 +256,7 @@ if (fgKind == 56.0) {                                                 // a dark 
   diffuseColor.rgb = mix(diffuseColor.rgb, (grey + 0.02) * vec3(1.12, 1.03, 0.90), 0.34 * FG_WASH * fgWorn);
 } else if (fgKind == 51.0) {                                          // blood that comes and goes under it, and the street's dust on feet and shins
   float blood = vlNoise(vFg * 34.0 + 17.0) * 0.5 + vlNoise(vFg * 11.0 + 5.0) * 0.3 + vlNoise(vFg * 105.0) * 0.2;
-  diffuseColor.rgb *= mix(vec3(0.96, 1.08, 1.20), vec3(0.98, 0.85, 0.82), smoothstep(0.34, 0.64, blood));
+  diffuseColor.rgb *= mix(vec3(0.99, 1.04, 1.09), vec3(1.00, 0.91, 0.88), smoothstep(0.30, 0.68, blood));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.29, 0.21), 0.42 * smoothstep(0.34, 0.03, vFg.y) * smoothstep(0.30, 0.62, vlNoise(vFg * vec3(60.0, 24.0, 60.0))));
 }
 if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
@@ -487,7 +487,7 @@ function lent({ THREE }, source, bones) {
         ramp: dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
       });
     });
-    if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, head: [...own.get('head').at, s.userData.face.head[3] * times * like.size] };
+    if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size] };
   }
   // What is in the hands, if another has the same.
   if (holds) {
