@@ -246,6 +246,24 @@ def dog_poses(r):
 HIDE = [('#0f3c40', '#071d26'), ('#2f8a8a', '#1a5f6a'), ('#7fc8b0', '#3e8a80'), ('#d8b45c', '#9a7638')]
 
 
+def shut_wings():
+    """wyrmling()'s wings folded along its flanks, no wider than its haunches (cast.py's wing_pose() holds them up like a roof). Found by trying: the least that
+    stands off the trunk with none of it inside. Lying down, their hems are under it."""
+    turns = ((-21, 49, 69), (4, 44, 23), (-27, 78, -41))
+    return {part + '.' + side: (x, sg * y, sg * z) for sg, side in ((1, 'L'), (-1, 'R')) for part, (x, y, z) in zip(('wing', 'wing-fore', 'wing-hand'), turns)}
+
+
+def laid(rig, pose, bones, turns, heights, end=None):
+    """A neck or a tail let down: bones, root first, each turned so far to its side and pitched till the next one's joint is at its height (rig units); end: a spot
+    the last one carries. Gives the pose with them in it."""
+    s = rig.unit
+    for k, (bone, yaw, high) in enumerate(zip(bones, turns, heights)):
+        tip = np.array([*(np.array(rig.bones[bones[k + 1]][1]) / s if k + 1 < len(bones) else end), 1 / s]) * s
+        at = lambda a: (np.array(rig.matrices({**pose, bone: (a, yaw, 0)})[bone]) @ tip)[1] / s      # noqa: E731, B023
+        pose = {**pose, bone: (min(range(-100, 101, 3), key=lambda a: abs(at(a) - high) + abs(a) * 1e-4), yaw, 0)}
+    return pose
+
+
 def wyrmling(name, size=0.42, frill=1.0, crest=1.0, sails=None):
     """cast.py's dragon, joint for joint, with a young one's skin on it: plates lapped along the back and the limbs, small at the head and
     broad at the shoulder, wide ones across the throat and the belly, ringed horns, ribbed wings. frill, crest: how wide and

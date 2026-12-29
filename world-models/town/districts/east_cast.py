@@ -7,6 +7,7 @@ import numpy as np
 
 import cast as C
 import companions
+import forecourt as F
 import heads
 import people as P_
 import props
@@ -19,6 +20,7 @@ from sculpt import blend, curve, ell, mould, noise, path
 from polish import folk
 from tkit import RAD, ball, block, cylinder, geo, join, move, place, tube, turn
 
+P_.LIMB.update(badger=1.10, raccoon=1.0)                                # their arms and feet, black as people.py has them after hours, with the pale tips of the hair
 RISE = 0.42                                                             # a row of seats over the one before it
 
 
@@ -195,43 +197,127 @@ def conjurer(M):
     show(p, (0.31, 1.24, 0.28), 0.95)
     P_.person(p, ('cat', dict(look=(0, 2), coat='cream')), {'L': 'grip', 'R': 'cup'}, 'long', 'cream', girth=0.92, cape='violet', sash='red', head_size=1.14, sleeves=1.35)
     mask_up(p, 'comic', 1.05)
-    for k, (x, y, z, r, ramp) in enumerate(((0.030, -0.235, 0.010, 0.040, ('#fff6c8', '#fff0c4')), (0.085, -0.330, 0.075, 0.022, ('#7ff0ff', '#7ff0ff')), (0.060, -0.345, -0.070, 0.018, ('#ff9ae0', '#ff9ae0')))):      # the lights over the open paw
-        held(p, 'R', 'lit-wisp', move(ball(r, (0, 0, 0), 2), 0, 0, 0), [ramp, ramp], 'lit', 0.5, at=(x, y, z))
+    # The lights over the open paw, a bone each: figures.js moves them round it and gives each a glow of the colour its underside has.
+    for k, (x, y, z, r, tone, core) in enumerate(((0.150, -0.105, 0.010, 0.026, '#ffb84a', '#fff8e0'), (0.235, -0.200, 0.080, 0.016, '#2ce0f0', '#e4ffff'), (0.215, -0.050, -0.090, 0.014, '#ff5cc8', '#ffe8f8'))):
+        at = np.array(p.J['hand.R']) + np.array([x, y, z]) * p.s
+        p.rig.bone('orb%d' % k, 'hand.R', tuple(at))
+        light = P_.shell(ball(r * p.s, tuple(at), 2), [(tone, tone), (core, core)], 'lit')
+        light.K = np.clip((light.V[:, 1] - at[1]) / (r * p.s) + 1.15, 0, 1)
+        p.rig.add('orb%d' % k, 'lit-wisp', light)
+    p.glows = 1
     return p
 
 
 def badger(M):
     p = Person('east-badger', bulk=1.22, lift=-0.845, calm=0.8)
-    seated(p, ((12, 4), (-12, -8)), (20, 0, 0))
-    p.pose.update({'chest': (10, 0, 0), 'head': (-16, 0, 0)})
+    seated(p, ((-1, 4), (1, -7)), (17, 0, 0))
+    p.pose.update({'chest': (9, 0, 0), 'head': (-13, 0, 0)})
     rests(p, 'L', (0.055, 0.14, 0.55), (-0.015, -0.085, 0), [((0, -1, 0), (-0.70, 0.10, 0.68), 0.6), ((-1, 0, 0), (-0.45, -0.75, -0.45), 0.4)], elbow=(0.29, 0.22, 0.34))
     rests(p, 'R', (-0.035, 0.185, 0.565), (0.015, -0.085, 0), [((0, -1, 0), (0.70, 0.10, 0.68), 0.6), ((1, 0, 0), (0.45, -0.75, -0.45), 0.4)], elbow=(-0.29, 0.22, 0.34))
-    P_.person(p, ('badger', dict(look=(0, 2))), {'L': 'fist', 'R': 'cup'}, 'lap', 'brown', girth=1.24, belly=0.9, head_size=1.18, sleeves=1.55)
+    P_.person(p, ('badger', dict(look=(0, 2))), {'L': 'fist', 'R': 'cup'}, 'lap', 'brown', girth=1.24, belly=0.9, head_size=1.18, sleeves=1.55, hem=1.24)      # a robe to the ankles
     return p
 
 
+# -- the rest of the audience: who sits there besides the two who can be asked. Their bodies are the two's (forecourt.py, like()), so their legs are too: a lap's
+#    cloth was laid over those and no others.
+
+FEET = {'east-first': ((10, 6), (-10, -8)), 'east-second': ((8, -6), (-7, 10)), 'east-badger': ((-1, 4), (1, -7))}
+ROWS = {'pair-a': row(0, 118), 'pair-b': row(0, 126), 'kin-a': row(2, 60), 'kin-b': row(2, 65.5), 'kin-c': row(2, 71), 'chin': row(1, 156), 'asleep': row(2, 162), 'back': row(3, 108)}
+
+
+def cushion(p, cloth):
+    """What each of them has of their own, and sits on."""
+    ramp = [tuple(c) for c in F.ramp_of(cloth)]
+    F.put(p, 'pelvis', 'stone-cloth-cream', join(ball(0.21, (0, 0, 0), 2, (1.0, 0.17, 0.94))), ramp, 'weave', 1.0, place(0, 0.034 - p.lift, -0.075, 7))
+
+
+def listener(name, h, body, lend, pose, seat='madder', calm=0.6, **k):      # calm 0: asleep
+    """One of them. pose works in a standing figure's metres, let down on to the row."""
+    def make(M):
+        p = Person(name, h=h, bulk=1.22 if body == 'east-badger' else 1.0, lift=0.085 - 0.93 * h / 1.72, calm=calm)
+        F.like(p, body, **lend)
+        if not calm:
+            p.like['shut'] = 1
+        if body == 'east-badger':                                    # the lanterns are behind them: a robe as pale as those on the piazza was a hole in the dark
+            p.like['dye'] = [[a, [[day, '#%02x%02x%02x' % tuple(int(int(late[i:i + 2], 16) * 0.62) for i in (1, 3, 5))] for day, late in ramp]] for a, ramp in p.like['dye']]
+        pose(p, **k)
+        whole = Person('lender', lift=-0.845)
+        seated(whole, FEET[body])
+        p.pose.update({b: v for b, v in whole.pose.items() if b != 'spine'})
+        cushion(p, seat)
+        return p
+    return make
+
+
+def clapping(p):
+    h, y = p.s, p.lift
+    p.pose.update({'spine': (2, 0, 0), 'chest': (2, 0, 0), 'head': (-4, 0, 3)})
+    for side, s in (('L', 1), ('R', -1)):
+        aim = [((-s, 0, 0), (-s, 0.0, 0.10), 0.8), ((0, -1, 0), (-0.10 * s, 0.72 if s > 0 else 0.55, 0.70), 0.6)]
+        both_ends(p, side, (((s * 0.024 * h, 1.235 * h + y, 0.350 * h), (-0.004 * s, -0.085, 0), aim), {}), (((s * 0.150 * h, 1.250 * h + y, 0.335 * h), (-0.004 * s, -0.085, 0), aim), {}))
+
+
+def on_knee(p, side, over=0.0):
+    s = 1 if side == 'L' else -1
+    rests(p, side, (s * 0.135 * p.b, 0.150 * p.s, 0.400 * p.s), (0, -0.075, 0), [((-s, 0, 0), (0, -1, 0.1), 0.8), ((0, -1, 0), (-0.25 * s, -0.25, 0.9), 0.5)], elbow=(s * 0.275 * p.b, 0.27 * p.s, 0.12))
+
+
+def pointing(p):
+    """Did you see that? A finger to the stage, the head to whoever sits beside."""
+    h, y = p.s, p.lift
+    p.pose.update({'spine': (7, 0, 0), 'chest': (4, 0, 0), 'head': (-4, 38, 0)})
+    aim = [((0, -1, 0), (-0.10, 0.10, 1.0), 0.8), ((-1, 0, 0), (-0.6, -0.6, 0), 0.3)]
+    both_ends(p, 'R', (((-0.17 * h, 1.24 * h + y, 0.46 * h), (0, -0.10, 0), aim), {}), (((-0.19 * h, 1.33 * h + y, 0.48 * h), (0, -0.10, 0), aim), {}))
+    on_knee(p, 'L')
+
+
+def chin_in_hand(p):
+    """An elbow on the knee and the chin in that hand."""
+    p.pose.update({'spine': (17, 0, 0), 'chest': (13, 0, 0), 'head': (-12, 0, -4)})
+    rests(p, 'R', p.at('head', -0.022, -0.030, 0.085) + np.array([0, p.lift, 0]), (0.012, -0.075, 0), [((0, -1, 0), (0.25, 0.75, -0.25), 0.6), ((1, 0, 0), (0.2, 0.55, -0.8), 0.5)], elbow=(-0.150 * p.b, 0.215 * p.s, 0.40 * p.s))
+    on_knee(p, 'L')
+
+
+def dozing(p):
+    """Gone to sleep over it, hands in the lap."""
+    h = p.s
+    p.pose.update({'spine': (9, 0, 5), 'chest': (9, 0, 6), 'head': (32, 6, 9)})
+    for side, s in (('L', 1), ('R', -1)):
+        rests(p, side, (0.035 * s, 0.180 + 0.012 * s, 0.215 * h), (0, -0.075, 0), [((0, -1, 0), (-0.80 * s, -0.10, 0.55), 0.6), ((-s, 0, 0), (0, -0.75, -0.5), 0.5)], elbow=(s * 0.27 * p.b, 0.26 * h, 0.03))
+
+
+def arm_round(p):
+    """An arm behind the child on the right, the other hand on the knee."""
+    h, y = p.s, p.lift
+    p.pose.update({'spine': (3, 0, 3), 'chest': (2, 0, 3), 'head': (4, -26, 5)})
+    rests(p, 'R', (-0.50 * h, 1.10 * h + y, -0.06 * h), (0.01, -0.085, 0), [((0, -1, 0), (-0.85, -0.25, 0.30), 0.6), ((1, 0, 0), (0.0, -0.2, 0.9), 0.4)], elbow=(-0.36 * h, 1.17 * h + y, -0.13 * h))
+    on_knee(p, 'L')
+
+
+def cheering(p):
+    """Both arms up."""
+    h, y = p.s, p.lift
+    p.pose.update({'spine': (-3, 0, 0), 'chest': (-3, 0, 0), 'head': (-10, 0, 0)})
+    for side, s in (('L', 1), ('R', -1)):
+        aim = [((0, -1, 0), (0.25 * s, 0.95, 0.15), 0.7), ((-s, 0, 0), (-0.5 * s, 0, 0.8), 0.4)]
+        both_ends(p, side, (((s * 0.27 * h, 1.66 * h + y, 0.13 * h), (0, -0.085, 0), aim), {}), (((s * 0.20 * h, 1.74 * h + y, 0.17 * h), (0, -0.085, 0), aim), {}))
+
+
 def pup(M):
-    """The young dragon on the second row, up on its haunches with its wings half open, its tail along the seat."""
+    """The young dragon on the second row, lying along it with its chin on its claws, one eye on the stage."""
     was, companions.HIDE = companions.HIDE, [('#1e2a10', '#0e160a'), ('#5c7024', '#36481a'), ('#a8a848', '#6e7030'), ('#e0c070', '#a08048')]      # moss and old gold, with a frill like a fan: not the visitor's own
     rig = coarse(0.21, lambda: companions.wyrmling('east-pup', 0.44, 1.45, 1.35, [('#4a1c10', '#260c0a'), ('#b8602c', '#7c3820'), ('#f0b858', '#c88844')]))
     companions.HIDE = was
-    pose = {'body': (-30, 0, 0), 'neck0': (10, 0, 0), 'neck2': (12, 0, 0), 'head': (22, 8, 0), 'jaw': (3, 0, 0), 'tail0': (30, 0, 0), 'tail1': (8, 34, 0), 'tail2': (0, 38, 0), 'tail3': (0, 38, 0)}
-    for sg, side in ((-1, 'R'), (1, 'L')):                                # shut like a fan: the arm back, the forearm forward, the hand back again
-        pose.update({'wing.' + side: (0, sg * 52, sg * 34), 'wing-fore.' + side: (0, sg * -118, sg * -22), 'wing-hand.' + side: (0, sg * 128, sg * -16)})
+    lift = -0.150
+    pose = {'body': (0, -78, 0), 'tail0': (-6, -34, 0), 'tail1': (4, -46, 0), 'tail2': (-58, 0, 0), 'tail3': (-24, 0, 12), **companions.shut_wings()}
+    for side in 'LR':                                                # along the stone, the hind ones doubled up under it
+        pose.update({'fore.' + side: (42, 0, 0), 'fore-low.' + side: (-128, 0, 0), 'fore-paw.' + side: (86, 0, 0), 'hind.' + side: (-58, 0, 0), 'hind-low.' + side: (136, 0, 0), 'hind-paw.' + side: (-78, 0, 0)})
     low = lambda bone, q: min((np.array(rig.matrices(q)[b])[:3, :3] @ g.V.T).T[:, 1].min() + np.array(rig.matrices(q)[b])[1, 3] for b, _, g in rig.parts if b == bone)      # noqa: E731
-    lift = -0.10
-    for end, bends in (('fore', [(a, b) for a in range(-20, 61, 8) for b in range(-40, 41, 8)]), ('hind', [(a, b) for a in range(-80, 1, 8) for b in range(20, 121, 8)])):
-        for side in 'LR':                                                # each paw flat on the stone, whichever bend of the leg puts it there most easily
-            best = None
-            for a, b in bends:
-                q = {**pose, '%s.%s' % (end, side): (a, 0, 0), '%s-low.%s' % (end, side): (b, 0, 0), '%s-paw.%s' % (end, side): (30 - a - b, 0, 0)}
-                miss = abs(low('%s-paw.%s' % (end, side), q) + lift) * 60 + (abs(a - 28) + abs(b)) / 90 if end == 'fore' else abs(low('%s-paw.%s' % (end, side), q) + lift) * 60 + (abs(a + 52) + abs(b - 84)) / 90
-                if best is None or miss < best[0]:
-                    best = (miss, q)
-            pose = best[1]
-    tail = ['tail%d' % k for k in range(1, 5) if any(b == 'tail%d' % k for b, _, _ in rig.parts)]
-    flat = lambda q: min(low(b, q) for b in tail) + lift - 0.012          # noqa: E731
-    pose = min(({**pose, 'tail0': (a, 0, 0), 'tail1': (b, 34, 0)} for a in range(-10, 41, 3) for b in range(-20, 21, 4)), key=lambda q: 60 * abs(flat(q)) + (20 * max(0.0, low(tail[-1], q) + lift - 0.03)))
+    lift = 0.004 - low('body', pose)
+    claws = max(0.03, low('fore-paw.L', pose) + lift + 0.05)
+    chin = lambda a, b: {**pose, 'neck0': (a, 14, 0), 'neck1': (b, 16, 0), 'neck2': (-0.35 * a, 14, 0), 'neck3': (-0.35 * a, 8, 0), 'head': (4 - 0.3 * a - b, 18, 6)}      # noqa: E731  the neck down in a bow, the head level, round to the stage
+    pose = min((chin(a, b) for a in range(40, 111, 5) for b in range(-20, 31, 5)), key=lambda q: abs(low('jaw', q) + lift - claws))
+    print('PUP lies at %.3f, its chin at %.3f, claws %.3f, its tail to %.3f' % (lift, low('jaw', pose) + lift, claws, low('tail3', pose) + lift), flush=True)
     return rig, pose, lift
 
 
@@ -246,9 +332,43 @@ def mouse(M):
 def raccoon(M):
     p = Person('east-raccoon', h=1.56)
     join_pipe(p)
-    P_.person(p, ('raccoon', dict(look=(0, -12))), {'L': 'cup', 'R': 'grip'}, 'tunic', 'green', girth=1.02, belly=0.4, leather='leather', head_size=1.16, sleeves=0.5)
+    was = heads.creature
+    heads.creature = lambda *a, **k: was(*a[:7], 'black', *a[8:], **k)      # a raccoon's eyes are small, dark and wet in the mask, not amber
+    try:
+        P_.person(p, ('raccoon', dict(look=(0, -12))), {'L': 'cup', 'R': 'grip'}, 'tunic', 'green', girth=1.02, belly=0.4, leather='leather', head_size=1.16, sleeves=0.5)
+    finally:
+        heads.creature = was
     iron_in(p)
     return p
+
+
+def at_seat(key, make):
+    x, z, yaw = ROWS[key]
+    return x, z, (x + math.sin(yaw * RAD), z + math.cos(yaw * RAD)), make
+
+
+# {figure: where, how made}, as forecourt.py's; src/world/village/districts/east.js has the same in LISTENERS. After hours one is a second young dragon.
+COMPANY = {
+    'day': {
+        'pair-a-d': at_seat('pair-a', listener('pair-a-d', 1.74, 'east-first', dict(head='east-actor', dye={'red': 'woad'}), clapping, 'ochre')),
+        'pair-b-d': at_seat('pair-b', listener('pair-b-d', 1.68, 'east-second', dict(head='east-second', dye={'cream': 'rust'}), pointing, 'olive')),
+        'kin-a-d': at_seat('kin-a', listener('kin-a-d', 1.76, 'east-second', dict(head='east-joiner', dye={'cream': 'olive'}), arm_round, 'plum')),
+        'kin-b-d': at_seat('kin-b', listener('kin-b-d', 1.14, 'east-first', dict(head='east-drawer', dye={'red': 'linen'}, size=1.10), cheering, 'madder')),
+        'kin-c-d': at_seat('kin-c', listener('kin-c-d', 1.60, 'east-second', dict(head='east-drawer', dye={'cream': 'ochre'}), F.clasped, 'woad')),
+        'chin-d': at_seat('chin', listener('chin-d', 1.72, 'east-first', dict(head='east-joiner', dye={'red': 'wool'}), chin_in_hand, 'madder')),
+        'asleep-d': at_seat('asleep', listener('asleep-d', 1.70, 'east-second', dict(head='east-second', dye={'cream': 'dun'}), dozing, 'woad', 0.0)),
+        'back-d': at_seat('back', listener('back-d', 1.78, 'east-first', dict(head='east-first', dye={'red': 'plum'}), F.folded, 'linen')),
+    },
+    'night': {
+        'pair-a-n': at_seat('pair-a', listener('pair-a-n', 1.56, 'east-badger', dict(head='east-cat', dye={'brown': 'woad'}), clapping, 'ochre')),
+        'pair-b-n': at_seat('pair-b', listener('pair-b-n', 1.50, 'east-badger', dict(head='east-raccoon', dye={'brown': 'rust'}), pointing, 'olive')),
+        'kin-a-n': at_seat('kin-a', listener('kin-a-n', 1.62, 'east-badger', dict(head='east-badger', dye={'brown': 'olive'}), arm_round, 'plum')),
+        'kin-b-n': at_seat('kin-b', listener('kin-b-n', 1.02, 'east-badger', dict(head='east-badger', dye={'brown': 'ochre'}, size=1.08), cheering, 'madder')),
+        'kin-c-n': at_seat('kin-c', listener('kin-c-n', 1.48, 'east-badger', dict(head='east-badger', dye={'brown': 'madder'}, size=0.95), F.clasped, 'woad')),
+        'chin-n': at_seat('chin', listener('chin-n', 1.36, 'east-badger', dict(head='east-mouse', dye={'brown': 'plum'}), chin_in_hand, 'madder')),
+        'asleep-n': at_seat('asleep', listener('asleep-n', 1.52, 'east-badger', dict(head='east-raccoon', dye={'brown': 'dun'}), dozing, 'woad', 0.0)),
+    },
+}
 
 
 DAY = {'east-actor': ('player', actor), 'east-first': ('first', leaning), 'east-second': ('second', elder), 'east-drawer': ('drawer', drawer), 'east-joiner': ('joiner', joiner)}
@@ -284,8 +404,10 @@ def cast(layer, only=None):
         M = place(x, 0.0, z, yaw)
         p = made(name, make, M)
         if isinstance(p, tuple):
-            out[name] = (p[0], M, p[1], p[2], {})
+            out[name] = (p[0], M, p[1], p[2], {'calm': 0.2})
         else:
-            out[name] = (p.rig, M, p.pose, p.lift, {'act': p.act, **({'calm': p.calm} if p.calm < 1 else {})})
+            out[name] = (p.rig, M, p.pose, p.lift, {'act': p.act, **({'calm': p.calm} if p.calm < 1 else {}), **({'glows': 1} if hasattr(p, 'glows') else {})})
         print('FIGURE %s: %d triangles at %.2f, %.2f' % (name, out[name][0].tris(), x, z), flush=True)
+    if layer in COMPANY:
+        coarse(LEVEL, lambda: F.company(layer, only, out, COMPANY))
     return out

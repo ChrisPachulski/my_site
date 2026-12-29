@@ -18,6 +18,16 @@ const inward = ([x, z]) => {
   const turn = ((to(41, 14) - to(...ODEON) + 540) % 360) - 180;
   return to(...ODEON) + Math.max(-18, Math.min(18, turn));
 };
+// The rest of the audience, nobody to ask: a row (0 to 4) and degrees round from the south, as east_cast.py ROWS and COMPANY have them. A pair, a family of three,
+// one with chin in hand, one asleep, one at the back, who after hours is a second young dragon.
+const listener = (id, tier, degrees, more = {}) => {
+  const at = seat(degrees, TIER.first + TIER.tread * tier + 0.21);
+  return { id, at, faces: facing(at, inward(at)), pose: 'sit', verb: null, keeper: null, ...who(id + '-d', id + '-n'), ...more };
+};
+const LISTENERS = [
+  listener('pair-a', 0, 118, { claps: true }), listener('pair-b', 0, 126), listener('kin-a', 2, 60), listener('kin-b', 2, 65.5), listener('kin-c', 2, 71),
+  listener('chin', 1, 156), listener('asleep', 2, 162), listener('back', 3, 108, who('back-d', 'east-pup')),
+];
 const one = (id, at, yaw, pose, day, night) => ({ id, at, faces: facing(at, yaw), pose, verb: 'ask', keeper: null, ...who(day, night) });
 
 export const east = {
@@ -98,6 +108,7 @@ export const east = {
     one('second-row', seat(70), inward(seat(70)), 'sit', 'east-second', 'east-pup'),
     one('water-drawer', [52.36, 61.42], 4, 'stand', 'east-drawer', 'east-mouse'),
     one('pipe-joiner', [52.98, 70.18], 270, 'point', 'east-joiner', 'east-raccoon'),
+    ...LISTENERS,
   ],
   things: [
     { id: 'fourth-mask', at: [42.0, 10.01], half: [0.35, 0.5], y: [0.1, 1.05] },
