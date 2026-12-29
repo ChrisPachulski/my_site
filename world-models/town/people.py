@@ -14,6 +14,7 @@ import numpy as np
 
 import cast as C
 import heads
+import sculpt
 from sculpt import F32, Field, blend, both, carve, curve, ell, mirrored, mould, noise, path, shell, slab, within
 from tkit import RAD
 
@@ -561,6 +562,21 @@ def tail(p, kind, ramp, material):
 
 # -- the whole
 
+def sleeved(p, side, end):
+    """The arm's skin left out where a sleeve down to end (sleeve()) covers it: nobody sees it, and an elbow came through the cloth. A hand's breadth is kept above its hem."""
+    for i, (b, material, g) in enumerate(p.rig.parts):
+        if b not in ('upperarm.' + side, 'forearm.' + side) or g.finish not in ('skin', 'fur', 'scale'):
+            continue
+        a, e = (np.array(p.J[n + side], dtype=float) for n in (('upperarm.', 'forearm.') if b[0] == 'u' else ('forearm.', 'hand.')))
+        long = float(np.linalg.norm(e - a))
+        T = g.L.reshape(-1, 3)
+        far = ((g.V[T] - a) @ heads.one(e - a)).max(axis=1)
+        keep = far > (end if b[0] == 'u' else end - 1) * long - 0.075 * p.s
+        if not keep.all():
+            c = np.repeat(keep, 3)
+            p.rig.parts[i] = (b, material, sculpt.Skin(g.V, T[keep], g.N[c], g.K[c], g.ramp, g.finish))
+
+
 def person(p, who, hands, dress, cloth, girth=1.0, belly=0.0, shoe='sandal', cape=None, toga=None, leather=None, stripes=False, sash='leather', head_size=1.0, sleeves=0.66, hem=None):
     """who: ('human', {heads.human's}) or ('fox', {}). dress: 'tunic', 'long' or 'lap' (a tunic, sitting)."""
     kind, extra = who
@@ -583,6 +599,7 @@ def person(p, who, hands, dress, cloth, girth=1.0, belly=0.0, shoe='sandal', cap
     arms(p, flesh, finish, material, hands, girth, tint, sleeves < 1, paw)
     legs(p, flesh, finish, material, girth ** 0.5, tint, shoe, paw, dress != 'long')
     for side in 'R' if toga else 'LR':                                # the left arm of a toga is under it
+        sleeved(p, side, sleeves)
         sleeve(p, side, cloth, sleeves, 1.0 + 0.4 * (girth - 1))
     tunic_top(p, cloth, trunk, stripes=stripes)
     if dress == 'lap':

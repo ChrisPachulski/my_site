@@ -71,6 +71,7 @@ def folk(p, skin, head, hands, dress, cloth, girth=1.0, belly=0.0, cape=None, le
     P_.arms(p, flesh, finish, material, hands, girth, tint, sleeves < 1, True)
     P_.legs(p, flesh, finish, material, girth ** 0.5, tint, shoe, True, dress != 'long')
     for side in 'LR':
+        P_.sleeved(p, side, sleeves)
         P_.sleeve(p, side, cloth, sleeves, 1.0 + 0.4 * (girth - 1))
     P_.tunic_top(p, cloth, trunk)
     if dress == 'lap':
