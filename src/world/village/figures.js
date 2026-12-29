@@ -107,7 +107,7 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
     vec2 cor = vec2(ax - 1.03 * w, q.y - 0.0212 - 0.0052 * smile) / vec2(0.0034, 0.0030); paint *= mix(vec3(1.0), vec3(0.62, 0.52, 0.50), exp(-dot(cor, cor)) * front);
     float small = kiss.x < 0.86 ? 0.80 : 1.0;                         // a child's nose
     float ring = abs(length(vec2(ax - 0.0116 * small, (q.y - 0.0512) * 0.95)) - 0.0088 * small);
-    float wing = (1.0 - smoothstep(0.0002, 0.0026, ring)) * smoothstep(0.0125 * small, 0.0165 * small, ax) * smoothstep(0.0415, 0.0460, q.y) * smoothstep(0.0630, 0.0570, q.y) * smoothstep(0.078, 0.086, q.z);
+    float wing = (small < 1.0 ? 0.3 : 1.0) * (1.0 - smoothstep(0.0002, 0.0026, ring)) * smoothstep(0.0125 * small, 0.0165 * small, ax) * smoothstep(0.0415, 0.0460, q.y) * smoothstep(0.0630, 0.0570, q.y) * smoothstep(0.078, 0.086, q.z);
     relief -= 0.45 * wing; paint *= mix(vec3(1.0), vec3(0.72, 0.60, 0.57), 0.55 * wing);
     vec2 hole = vec2(ax - 0.0074, q.z - 0.1035) / vec2(0.0036, 0.0062); paint *= mix(vec3(1.0), vec3(0.34, 0.22, 0.20), 0.62 * smoothstep(1.3, 0.3, dot(hole, hole)) * smoothstep(0.0490, 0.0465, q.y) * smoothstep(0.0385, 0.0410, q.y));      // seen from under: before the face its floor hides it
     float down = clamp((0.0535 - q.y) / 0.0345, 0.0, 1.0); float groove = (1.0 - smoothstep(0.0002, 0.0036, abs(ax - 0.0205 - 0.0280 * down + 0.0155 * down * down))) * smoothstep(0.0, 0.10, down) * smoothstep(1.0, 0.70, down) * front;
@@ -760,6 +760,7 @@ function lent({ THREE }, source, bones) {
         const b = theirs[partOf(o, i)];
         v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
         v.set(...[0, 1, 2].map((a) => (v.getComponent(a) - b.at[a]) * times)).applyQuaternion(turned[partOf(o, i)]);
+        if (/^(pelvis|spine)$/.test(b.name)) { const [mine_, his] = [like.build, holds.userData.like?.build].map((w) => w ?? PLAIN); v.x *= mine_[0] / his[0]; v.z *= mine_[1] / his[1]; }      // at the belt: as far out as the one is broad who wears it
         P.set([0, 1, 2].map((a) => v.getComponent(a) + own.get(b.name).at[a]), i * 3);
       }
       out.push({ finish, color: { itemSize: 4, count: color.count, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: (i) => color.getZ(i) }, ramp, position: new THREE.BufferAttribute(P, 3), normal: leant(normal, (i) => turned[partOf(o, i)]), index: o.geometry.index, bone: (i) => own.get(theirs[partOf(o, i)].name).i });
