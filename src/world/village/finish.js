@@ -331,9 +331,8 @@ export const SURFACE = `
     }
     if (${is('fresco')} && side) {
       ${'' /* Paint brushed on the wall (world-models/town/polish/fresco.py): the lime comes through between the hairs of the brush, more where the rain and the sun reach it, and it has rubbed off in specks. */}
-      float thin_ = vlF2(u * vec2(1.7, 1.3) + own_ + 51.0) + 0.16 * (vlN2(u * 7.0) - 0.5); float hair_ = 0.6 * vlN2(u * vec2(61.0, 8.0) + 3.0) + 0.4 * vlN2(u * vec2(190.0, 21.0));
-      float speck_ = smoothstep(0.66, 0.80, 0.45 * vlN2(u * vec2(43.0, 31.0) + 7.0) + 0.55 * vlN2(u * 113.0) + 0.80 * (thin_ - 0.5)) * mid;
-      float lime_ = clamp(0.10 + 0.50 * smoothstep(0.46, 0.72, thin_) + 0.50 * (hair_ - 0.5) * fine, 0.0, 0.72); lime_ = max(lime_, 0.66 * speck_);
+      float hair_ = vlN2(u * vec2(97.0, 11.0) + 3.0); float thin_ = cloud + 0.16 * (trowel - 0.5);
+      float lime_ = max(clamp(0.10 + 0.34 * smoothstep(0.46, 0.72, thin_) + 0.42 * (hair_ - 0.5) * fine, 0.0, 0.72), 0.66 * smoothstep(0.80, 0.94, vlN2(u * 71.0) + 0.80 * (thin_ - 0.5)) * mid);
       diffuseColor.rgb = mix(diffuseColor.rgb, vlStucco * vec3(0.86, 0.80, 0.70), lime_); k *= 1.0 + 0.16 * (hair_ - 0.5) * fine;
     }
     if (${is('infill')} && side) {
