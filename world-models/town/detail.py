@@ -683,6 +683,27 @@ def villa(sort):
     return [('stone-plaster', geo(join(*walls))), ('stone-clay', geo(join(*tops))), ('stone-timber-dark', geo(join(*dark))), ('lit-window', geo(join(*lit)))]
 
 
+def lamps(m, farms):
+    """After hours: the windows that are lit, and a lantern on a post here and there by the roads. Each is a point of light in the air and no more
+    (src/world/village/index.js afar()); its number is how wide it glows, in tenths of a metre."""
+    windows = (((-5.2, 4.2, 3.7), (2.6, 4.2, 3.7), (8.4, 7.4, 2.6)), ((-1.0, 4.3, 3.3), (7.8, 2.1, 10.8), (1.2, 0.9, 3.3)), ((2.6, 1.8, 3.1),))
+    n = 0
+    for sort, at in enumerate(farms):
+        for M in at:
+            for p in windows[sort]:
+                n += 1
+                if n % 5:                                                # not everybody is up
+                    m.light((M @ np.array([*p, 1.0]))[:3], 'lit-far', (26, 38, 22, 32, 44)[n * 3 % 5], 0.1, 'night')
+    posts = []
+    for x, z in ((-92, 74 - 0.24 * -28 + 13 * math.sin(-28 * 0.027) + 2.8), (-146, 74 - 0.24 * -82 + 13 * math.sin(-82 * 0.027) - 2.8), (17 * math.sin(38 * 0.024) - 3.0, 188), (17 * math.sin(84 * 0.024) + 3.0, 234),
+                 (67 + 4 * math.sin(-74 * 0.031) + 2.8, -74), (67 + 4 * math.sin(-139 * 0.031) - 2.8, -139), (16, -98), (-31, -127)):
+        y = country(x, z)
+        posts.append(place(x, y, z))
+        m.light((x + 0.36, y + 2.2, z), 'lit-far', 19, 0.1, 'night')
+    m.add('stone-timber-dark', scatter(geo(join(block(-0.06, 0.06, -0.4, 2.5, -0.06, 0.06, bevel=0), block(-0.05, 0.42, 2.38, 2.46, -0.04, 0.04, bevel=0))), posts))
+    m.add('lit-lamp', scatter(geo(block(0.27, 0.45, 2.07, 2.34, -0.09, 0.09, bevel=0)), posts))
+
+
 def far_aqueduct(m):
     """The aqueduct goes on past the walls, bay for bay in the line of the town's own (civic.aqueduct, at 57.4): whole to the north, where its water comes
     from, until the hill is as high as the channel; to the south an older length nobody has kept up, in pieces."""
@@ -714,6 +735,7 @@ def hillside():
     m = tkit.Model('detail-hills')
     r = tkit.rng('hills')
     trees, farms = [], [[], [], []]
+    COTS = [(math.sin(TAU * a) * d, 50 + math.cos(TAU * a) * d) for a, d in ((0.462, 216), (0.415, 226), (0.530, 208), (0.598, 214), (0.622, 258), (0.700, 226), (0.300, 212), (0.018, 206), (0.880, 220), (0.494, 208), (0.479, 238), (0.512, 186), (0.386, 204))]
 
     def polar(a, d):
         return d * math.sin(TAU * a), 50 + d * math.cos(TAU * a)
@@ -722,7 +744,7 @@ def hillside():
 
     def tree(x, z, size, slim=1.0, sink=0.10):
         d = math.hypot(x, z - 50)
-        if -104 < x < 108 and -76 < z < 194 or d > 279 or off_road(x, z) < 3.2 or abs(x - 57.4) < 5 or any(math.hypot(x - f[0], z - f[1]) < 14 for f in FARMS):
+        if -104 < x < 108 and -76 < z < 194 or d > 279 or off_road(x, z) < 3.2 or abs(x - 57.4) < 5 or any(math.hypot(x - f[0], z - f[1]) < 14 for f in FARMS) or any(math.hypot(x - f[0], z - f[1]) < 7 for f in COTS):
             return
         size = round(2.5 * size) / 2.5                                     # a few sizes and one way round: each number the file need not hold is a byte
         # The shader knows what a card is by half its width: under 1.55 a cypress, to 2.3 a hedge's scrub, to 3.25 an olive, and over that a tree (finish.js CUTOUT).
@@ -775,7 +797,10 @@ def hillside():
     for _ in range(46):                                                  # and a few great ones by themselves on the plain
         a, d = r.random(), 116 + 92 * r.random()
         tree(*polar(a, d), 6.0 + 4.5 * r.random(), 1.15, 0.03)
-    m.add('stone-crown-far', scatter(flora.card(1.0, 1), trees))       # one card each, turned to the town: nobody gets round to its edge
+    m.add('stone-crown-far', scatter(flora.card(1.0, 1), trees))  # one card each, turned to the town: nobody gets round to its edge
+    for k, (x, z) in enumerate(COTS):                             # small ones among the trees
+        farms[2].append(place(x, country(x, z) + 0.25, z, math.degrees(math.atan2(-x, 50 - z)) + (24, -36, 8, 44, -15, 20, -28)[k % 7], 0.72))
+    lamps(m, farms)
     for sort, at in enumerate(farms):
         for mat, g in villa(sort):
             m.add(mat, scatter(g, at))
