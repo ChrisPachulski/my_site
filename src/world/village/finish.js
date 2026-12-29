@@ -1292,7 +1292,7 @@ export const SURFACE = `
     bool hung = kind == ${FINISH.hung}.0; bool spread = !hung && q.y > 2.2;                                              ${'' /* an awning, and not a cloth on a table or a sack */}
     if (hung) {                                                         ${'' /* washed often and dried in the sun: a number of its own for how often, palest where the light falls on it, creased from the tub, some of it still wet at the hem */}
       float years = fract(vVlSeed.x * 7.3 + 0.21); float below = vVlOwn.z; float cloud = vlF2(u * 2.1 + 9.0 * years);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.55, 0.46), (0.03 + 0.27 * years) * mix(0.6, 1.4, cloud));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.55, 0.46), (0.01 + 0.07 * years) * mix(0.6, 1.4, cloud));
       float a = abs(vlN2(u * 11.0 + 5.0 * vlN2(u * 4.0)) - 0.5); float b = abs(vlN2(vec2(u.x * 7.0 + u.y * 5.0, u.y * 9.0 - u.x * 4.0) + 31.0 * years) - 0.5);
       hgt += 0.012 * vlF2(u * 5.0 + 3.0 * years) * wide - (0.0004 * (1.0 - smoothstep(0.0, 0.30, a)) + 0.0007 * (1.0 - smoothstep(0.0, 0.26, b))) * smoothstep(0.35, 0.65, cloud) * mid; k *= 1.0 - 0.04 * (1.0 - smoothstep(0.0, 0.14, min(a, b))) * mid;
       k *= 1.0 - 0.20 * step(0.62, vVlSeed.x) * smoothstep(0.45, 1.05, below + 0.12 * cloud); k *= 0.90 + 0.16 * cloud;
@@ -1309,7 +1309,7 @@ export const SURFACE = `
     #ifdef VL_DAY
     if (spread && q.z > 32.0 && q.z < 80.0) {                              ${'' /* years of sun on the shops' awnings, each its own number of them: bleached on top, most along the middle, less down the valance; a tide mark where rain has stood */}
       float years = vlH2(vec2(floor((q.z - 37.7) / 6.17), 3.0 + step(0.0, q.x))); float cloud = vlF2(q.xz * vec2(1.1, 0.7) + 7.0);
-      float gone = (abs(wn.y) > 0.35 ? 1.0 : 0.55) * (0.26 + 0.30 * years) * mix(0.75, 1.25, cloud); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.49, 0.41), clamp(gone, 0.0, 0.62));
+      float gone = (abs(wn.y) > 0.35 ? 1.0 : 0.55) * (0.08 + 0.14 * years) * mix(0.75, 1.25, cloud); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.49, 0.41), clamp(gone, 0.0, 0.62));
       float stood = abs(cloud - 0.56); k *= 1.0 - 0.16 * (1.0 - smoothstep(0.004, 0.022, stood)) * mid - 0.07 * smoothstep(0.56, 0.62, cloud);
     }
     #endif

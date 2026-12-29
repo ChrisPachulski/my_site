@@ -54,15 +54,15 @@ TOWN = {
     'stone-cloth-green':  ('#4f8a4a', '#2c5648', 'cloth', 0, 0),
     'stone-cloth-brown':  ('#7a5536', '#4a3838', 'cloth', 0, 0),
     'stone-cloth-teal':   ('#2f8c8c', '#237078', 'cloth', 0, 0),
-    # What hangs on a line (polish/walls.py, washing()): linen and dyes gone pale with washing and sun.
+    # What hangs on a line (polish/walls.py, washing()): undyed linen and strong dyes; the site's shader wears them a little (finish.js, hung).
     'stone-wash-cream':   ('#e8e0cd', '#8a869a', 'cloth', 0, 0),
     'stone-wash-raw':     ('#cdbb98', '#766d7a', 'cloth', 0, 0),
-    'stone-wash-ochre':   ('#cf9a40', '#7a6448', 'cloth', 0, 0),
-    'stone-wash-blue':    ('#4f739c', '#33457c', 'cloth', 0, 0),
-    'stone-wash-red':     ('#b0503a', '#6e2f3c', 'cloth', 0, 0),
-    'stone-wash-teal':    ('#468783', '#2b6c74', 'cloth', 0, 0),
-    'stone-wash-violet':  ('#6d529c', '#6448b4', 'cloth', 0, 0),
-    'stone-wash-green':   ('#5f7d4c', '#345a48', 'cloth', 0, 0),
+    'stone-wash-ochre':   ('#d8961c', '#8a6a3a', 'cloth', 0, 0),
+    'stone-wash-blue':    ('#1e5294', '#2a3c78', 'cloth', 0, 0),
+    'stone-wash-red':     ('#b4301f', '#70283a', 'cloth', 0, 0),
+    'stone-wash-teal':    ('#1f8a88', '#237078', 'cloth', 0, 0),
+    'stone-wash-violet':  ('#5630a8', '#7a44d6', 'cloth', 0, 0),
+    'stone-wash-green':   ('#3c7438', '#2c5648', 'cloth', 0, 0),
     # Cards the site's shader cuts leaves, water and fire out of (src/world/village/finish.js, CUTOUT); the boards draw them whole.
     'stone-frond-cypress': ('#2e5a3a', '#12222a', 'leaf', 0, 0),
     'stone-frond-pine':   ('#3d8748', '#16302e', 'leaf', 0, 0),
