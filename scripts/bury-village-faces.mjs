@@ -1,18 +1,20 @@
 // Finds the faces of the built town (public/world/village/) that nobody can ever see, and writes into each file which they are, so that the site does not draw them: the back of
 // what stands against a wall, a column's end under its capital, a tile under the next (src/world/village/buried.js). Run after a whole build and before a landing.
 //
-//   node scripts/bury-village-faces.mjs [--grid 1] [--check 4] [--count]        --count: says what would go and writes nothing
+//   node scripts/bury-village-faces.mjs [--grid 1] [--check 3] [--count]        --count: says what would go and writes nothing
 //
-// How they are found: the town is drawn from everywhere a visitor can stand (makeGround(), GRID metres apart, the houses' insides and the tower's stairs too) and from all over the
-// south door's opening, six ways round, every triangle in a number of its own: what is in no pixel of any of them is not seen. From the stands
-// the town is judged from (shoot-village.mjs) it is drawn five times finer than on a screen. The sun, at every half hour it has here, and the moon look as well, from both sides of a face: what they
-// meet first throws a shadow. Then CHECK times 6000 eyes look from anywhere at all, each at a height of its own. What they find that was missed is
-// drawn too, and each time it is told how many of all their pixels showed such a face: what the last ones say is about what a visitor may still meet.
+// How they are found: the town is drawn from where a visitor's eye can be, six ways round, every triangle in a number of its own: what is in no pixel of any of them is not seen.
+// Those places are: everywhere a visitor can stand (makeGround(), GRID metres apart, the rooms that are walked into and the wall's stairs too), and at every other of them the top of a
+// jump; all over the south door's opening, and every room's door and window, since whoever looks out from inside, from whatever height, looks through one of these; and the stands the town
+// is judged from (shoot-village.mjs), from where it is drawn five times finer than on a screen. The sun, at every half hour it has here, and the moon look as well, from both sides of a
+// face: what they meet first throws a shadow. Then CHECK times 6000 eyes look from anywhere at all, half of them somewhere in a jump. What they find that was missed is drawn too, and
+// each time it is told how many of all their pixels showed such a face: what the last ones say is about what a visitor may still meet.
 //
-// The forecourt's files are judged by themselves, since they stand before any district has come; a district's by the whole town. Never hidden: what moves, what is seen through
-// and what hides nothing (none(), below). A file keeps the prints of all that hid its faces: when one of those is built again, the build takes the list out and the file is drawn whole.
+// The forecourt's files are judged by themselves, since they stand before any district has come; a district's by the whole town. What moves, opens or is seen through is not drawn here, so
+// it hides nothing, and it is never hidden itself: none() and blown(), below. People, beasts and what they hold are no part of this (buried.js counts no figure).
+// A file keeps the prints of all that hid its faces: when one of those is built again, the build takes the list out and the file is drawn whole.
 //
-// It needs a graphics card with WebGPU (headless Chromium) and takes about three quarters of an hour.
+// It needs a graphics card with WebGPU (headless Chromium) and takes about half an hour.
 import { chromium } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -26,9 +28,11 @@ import { createServer } from 'vite';
 import { unstep } from '../src/world/village/batch.js';
 import { each } from '../src/world/village/buried.js';
 import { DISTRICTS } from '../src/world/village/districts/index.js';
+import { FINISH, sortOf } from '../src/world/village/finish.js';
 import { DOOR, height, makeGround } from '../src/world/village/ground.js';
+import { INTERIORS } from '../src/world/village/interiors/plan.js';
 import { TOWN as PAINTS } from '../src/world/village/paint.js';
-import { TOWN } from '../src/world/village/plan.js';
+import { GROUND, TOWN } from '../src/world/village/plan.js';
 import { terse } from '../src/world/terse.js';
 import { print, withList } from './village/buried.mjs';
 
@@ -36,15 +40,18 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const flag = (name, or) => (args.includes('--' + name) ? args[args.indexOf('--' + name) + 1] : or);
 const GRID = Number(flag('grid', 1));
-const CHECK = Number(flag('check', 4));
+const CHECK = Number(flag('check', 3));
 const AGAIN = 6000;
 const FROM = path.join(ROOT, 'public', 'world', 'village');
 const EYE = 1.6;
+const JUMP = 7 ** 2 / 2 / 20;                                         // metres: walk.js, JUMP and GRAVITY
 const CLOSE = 0.28;                                                   // a visitor's half width, and a little less
 const HOURS = Array.from({ length: 13 }, (_, i) => 9 + i / 2);         // sky.js: the sun keeps to nine till three
 const MOON = [-0.62, 0.64, 0.45];                                    // village/index.js
-const AWNING = { x: [24, 26.9], y: [2.2, 3.95], z: [36.9, 80.1] };     // the cloth that swings (material.js)
-const SEEN_THROUGH = /sprig|blade|frond|needle|crown|glass|water|spray|splash|glow|blaze|fall|beam|^lit-/;
+const CLOTH = /^(cloth|sacking|hung)$/;                               // all of it, wherever it hangs or lies: wind.js moves some
+// What else the wind moves (wind.js, vlBlow()): the street's lines with their pegs and lamps, the gate's banners with the gold on them, the odeon's curtain with its rings.
+const BLOWN = [{ x: [-4, 4], y: [3.8, 7.3], z: [93.9, 135.1] }, { x: [-7.3, -5.1], y: [4.5, 9.8], z: [147.2, 148] }, { x: [5.1, 7.3], y: [4.5, 9.8], z: [147.2, 148] }, { x: [38.3, 39.15], y: [0.5, 3.4], z: [12.9, 15.1] }];
+const SEEN_THROUGH = /glass|water|glow|beam|^lit-/;
 const TOWN_FILES = (m) => ['town-shell', 'town-' + m];
 const REST = (m) => DISTRICTS.flatMap(({ id }) => [id + '-shell', id + '-' + m]);
 const PASSES = ['day', 'night'].flatMap((mode) => [{ mode, files: TOWN_FILES(mode), judge: TOWN_FILES(mode) }, { mode, files: [...TOWN_FILES(mode), ...REST(mode)], judge: REST(mode) }]);
@@ -86,8 +93,10 @@ async function lay(name) {
   for (const t of things) t.finish = PAINTS[t.paint]?.[2] ?? '';
   return { name, things, print: print(bytes), by: {} };
 }
-// What is not drawn here at all, since it hides nothing: leaves, glass, water, lights, a pane (it is drawn a hair before its wall), doors, what roosts (flyers.js moves it), and what goes when a district comes.
-const none = (t) => SEEN_THROUGH.test(t.paint) || t.finish === 'window' || /^(door-|roost-|until|sky)/.test(t.group);
+// What is not drawn here at all, since it hides nothing: leaves and fire (the card cuts them out), glass, water, lights, cloth, a pane (it is drawn a hair before its wall), doors, what roosts (flyers.js moves it), and what goes when a district comes.
+const none = (t) => SEEN_THROUGH.test(t.paint) || /^(cards|soft)$/.test(sortOf(FINISH[t.finish])) || /^(window|glass|phial|water)$/.test(t.finish) || CLOTH.test(t.finish) || /^(door-|roost-|until|sky)/.test(t.group);
+// Nor any triangle with a corner in one of these.
+const blown = (x, y, z) => BLOWN.some((b) => x > b.x[0] && x < b.x[1] && y > b.y[0] && y < b.y[1] && z > b.z[0] && z < b.z[1]);
 // What stays, seen or not: the slopes under the tiles, which are the roof from afar (bundle.js).
 const slope = (t) => !t.laid && /^(tile|slate)$/.test(t.finish);
 
@@ -249,8 +258,16 @@ for (const r of Object.values(ground.rooms)) r.open = true;
 function eyesOf(mode) {
   ground.dress(mode);
   const out = [];
-  for (let x = TOWN.x[0]; x <= TOWN.x[1]; x += GRID) for (let z = TOWN.z[0]; z <= TOWN.z[1]; z += GRID) if (ground.still(x, z) >= CLOSE) out.push([x, height(x, z) + EYE, z]);
-  for (let x = -DOOR.half; x <= DOOR.half; x += 0.5) for (let y = 0.3; y < DOOR.h; y += 0.5) out.push([x, y, DOOR.hand - 0.4]);      // whoever looks out from the room looks through one of these
+  const range = (a, b, step) => { const n = Math.max(1, Math.ceil((b - a) / step)); return Array.from({ length: n }, (_, i) => a + ((b - a) * (i + 0.5)) / n); };
+  let odd = 0;
+  for (let x = TOWN.x[0]; x <= TOWN.x[1]; x += GRID) for (let z = TOWN.z[0]; z <= TOWN.z[1]; z += GRID) if (ground.still(x, z) >= CLOSE) {
+    out.push([x, height(x, z) + EYE, z]);
+    if ((odd = 1 - odd)) out.push([x, height(x, z) + EYE + JUMP, z]);
+  }
+  for (const x of range(-DOOR.half, DOOR.half, 0.4)) for (const y of range(0, DOOR.h, 0.4)) out.push([x, y, DOOR.hand - 0.4]);
+  for (const { door, windows, floor = 0 } of INTERIORS) for (const [a, b, y0, y1] of [[door.mid - door.w / 2, door.mid + door.w / 2, 0, door.h], ...windows]) {
+    for (const s of range(a, b, 0.4)) for (const y of range(y0, y1, 0.4)) for (const deep of [door.front, (door.front + door.inner) / 2]) out.push(door.out[0] ? [deep, GROUND + floor + y, s] : [s, GROUND + floor + y, deep]);
+  }
   return out.map((e, i) => [Math.imul(i + 1, 2654435761) >>> 0, e]).sort((a, b) => a[0] - b[0]).map(([, e]) => e);
 }
 // The same places every time, and none of them the others'.
@@ -261,7 +278,7 @@ function anywhere(mode, turn) {
   const out = [];
   while (out.length < AGAIN) {
     const [x, z] = [TOWN.x, TOWN.z].map(([a, b]) => a + (b - a) * dice());
-    if (ground.still(x, z) >= CLOSE) out.push([x, height(x, z) + EYE - 0.05 + 0.1 * dice(), z]);
+    if (ground.still(x, z) >= CLOSE) out.push([x, height(x, z) + EYE + (out.length % 2 ? JUMP * dice() : 0.1 * dice() - 0.05), z]);
   }
   return out;
 }
@@ -297,13 +314,11 @@ for (const { files: drawn, judge, mode } of PASSES) {
     const at = new Float32Array(P.length);
     for (let i = 0; i < P.length; i += 3) v.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(t.matrix).toArray(at, i);
     t.at = at;
-    const swings = t.finish === 'cloth';
     const judged = judge.includes(name);
     if (judged) t.stays ??= new Uint8Array(I.length / 3);
     for (let i = 0; i < I.length; i += 3) {
       const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3];
-      const inside = ([x, y, z]) => Math.abs(x) > AWNING.x[0] && Math.abs(x) < AWNING.x[1] && y > AWNING.y[0] && y < AWNING.y[1] && z > AWNING.z[0] && z < AWNING.z[1];
-      if (swings && [a, b, c].some((q) => inside([at[q], at[q + 1], at[q + 2]]))) { if (judged) t.stays[i / 3] = 1; continue; }
+      if ([a, b, c].some((q) => blown(at[q], at[q + 1], at[q + 2]))) { if (judged) t.stays[i / 3] = 1; continue; }
       if (judged && slope(t)) t.stays[i / 3] = 1;
       list.push([Math.floor((at[a] + 100) / 8) * 64 + Math.floor((at[a + 2] + 100) / 8), t, i]);
     }
