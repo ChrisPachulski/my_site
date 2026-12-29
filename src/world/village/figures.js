@@ -861,7 +861,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   settle();
   const v = new THREE.Vector3();
   let top = 0;
-  { const { position, vlPart } = geometry.attributes; for (let i = 0; i < position.count; i += 1) top = Math.max(top, v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)).y); }
+  let foot = Infinity;                                                 // one on a bale or a rail has its own some way up
+  { const { position, vlPart } = geometry.attributes; for (let i = 0; i < position.count; i += 1) { const { y } = v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)); top = Math.max(top, y); foot = Math.min(foot, y); } }
   const headY = v.setFromMatrixPosition(rest.get('head')?.o.matrixWorld ?? root.matrixWorld).y;
   const beastly = who.kind in BEAST;
   const box = { h: top, r: beastly ? 0.24 : actor.pose === 'sit' ? 0.31 : 0.27 };
@@ -931,7 +932,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       turn('hand.' + side, now('hand.' + side));
     }
     orbs.forEach(({ o, at }, i) => { const a = s * (0.9 + 0.16 * i) + i * 2.1; o.position.set(at.x + 0.022 * Math.sin(a * 1.7), at.y + 0.045 * Math.cos(a), at.z + 0.045 * Math.sin(a)); });
-    const wag = give * (calm ? 0.34 : 0.12) * Math.sin(given.s * (top < 0.6 && calm ? 13 : 5));
+    const wag = give * (calm ? 0.34 : 0.12) * Math.sin(given.s * (top - foot < 0.6 && calm ? 13 : 5));
     turn('tail', null, 0, 0.2 * Math.sin(s * 1.1) + wag, 0);
     turn('tail2', null, 0, 0.28 * Math.sin(s * 1.1 - 0.7) + 1.3 * wag, 0);
     for (const [name, way, late] of [['ear.L', 1, 0], ['ear.R', -1, 1.3]]) turn(name, p(name), 0.12 * snort, way * 0.10 * Math.sin(s * 1.9 + late) + 0.90 * side + 0.30 * give * Math.sin(given.s * 5.2 + late * 1.6), way * 0.38 * smooth(clamp(Math.sin(s * 1.3 + late) * Math.sin(s * 0.37) * 4 - 2.6, 0, 1)));      // a fly on one of them; a feeler
