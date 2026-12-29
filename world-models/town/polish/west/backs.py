@@ -290,7 +290,7 @@ def well():
     for k, (a, y, s) in enumerate(((160, 0.50, 0.9), (176, 0.38, 1.2), (188, 0.55, 0.8), (205, 0.42, 1.0), (150, 0.30, 1.1), (222, 0.56, 0.7))):
         M = rot('y', a) @ shift(0, y, 0.612) @ rot('x', -58)
         glow.put('stalk', 0, 0, 0, 0, s * 0.75, None, 'night', M=M)
-        glow.put('bonnet', 0, 0, 0, 0, s * 0.75, ('lit-cyan', 'lit-magenta')[k % 2], 'night', M=M)
+        glow.put('bonnet', 0, 0, 0, 0, s * 0.75, ('lit-cap-cyan', 'lit-cap-magenta')[k % 2], 'night', M=M)
     market.mushrooms(glow, [(-0.92, -0.62, 1.2), (-1.02, -0.52, 0.8), (-0.86, -0.74, 0.7), (-1.06, 0.40, 0.9), (-1.12, 0.30, 0.6)], 0.03, ('c',))
     fronts.lantern(m, place(-0.52, 2.26, 0.05, 20), 'night', 143.0, size=0.85, kind=1)
     m.add(IRON, tube([(-0.52, 2.27, 0.05), (-0.52, 2.58, 0.03)], 0.006, 5), 'night')

@@ -5,7 +5,7 @@
 // A model's COLOR_0 is four numbers (world-models/town/export_site.py): the crevice shade, how much of the
 // open sky the spot sees, the piece's own tone, and a figure's bone or the way a board's grain runs. The backdrop's (world-models/village)
 // is a grey: the shade alone.
-import { GLOW, PAINT, TOWN, TUNED } from './paint.js';
+import { GLOW, LEAF, PAINT, TOWN, TUNED } from './paint.js';
 import { FINISH } from './finish.js';
 import { KIND } from './bundle.js';
 import { sliced, whole } from '../pace.js';
@@ -34,7 +34,7 @@ export function painter({ rig, palette, mode }) {
   const paint = (name) => {
     if (!made.has(name)) {
       const [css, rough, light, finish] = read(name);
-      made.set(name, { color: rig.color(css), rough: Math.round(rough * 255), light: Math.min(255, Math.round(light * 60)), finish: FINISH[finish] });
+      made.set(name, { color: rig.color(css), rough: Math.round(rough * 255), light: Math.min(255, Math.round(light * 60)), finish: FINISH[finish], leaf: LEAF[name] ?? 0 });
     }
     return made.get(name);
   };
@@ -470,7 +470,7 @@ export function gather({ THREE }) {
 const ENOUGH = { times: 24, triangles: 1400 };
 const CUT = new Set(['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'].map((k) => FINISH[k]));
 const OWN = new Set(['tile', 'slate', 'basalt', 'slab'].map((k) => FINISH[k]));
-const KNOWS = new Set(['hung', 'glaze', 'glass', 'phial', 'wicker', 'flame', 'lamp', 'bread', 'leather', 'painted', 'clay', 'char', 'fruit'].map((k) => FINISH[k]));      // these are drawn by where on the piece a spot is, however few of it there are
+const KNOWS = new Set(['hung', 'glaze', 'glass', 'phial', 'wicker', 'flame', 'lamp', 'bread', 'leather', 'painted', 'clay', 'char', 'fruit', 'cap'].map((k) => FINISH[k]));      // these are drawn by where on the piece a spot is, however few of it there are
 const SOFT = new Set(['blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]));      // fire and falling water: laid over what is behind them
 // A tree's leaves are one mesh of cards (flora.py, Leafage; userData.sown), written out tree by tree in a material that knows each card by
 // its corners. Of other cards (scrub, pots, grass) the file has a third or so: each is laid again here, turned about its own stalk and set
@@ -696,7 +696,7 @@ function* laying(ctx, model, paint, pile, apart) {
       if (mesh.userData.sown === true) {
         const more = THICK.get(paint(uses[0].material.name).finish) ?? 0;      // a mesh is thickened once, for whatever is laid of it first
         if (!grown.has(more)) grown.set(more, leaves(ctx, mesh, more));
-        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('cards', group).tree(grown.get(more), read(u.geometry.attributes, i), paint(u.material.name), own(u.geometry.attributes.color, i));
+        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('cards', group).tree(grown.get(more), read(u.geometry.attributes, i), paint(u.material.name), own(u.geometry.attributes.color, i), paint(u.material.name).leaf ? { tree: 0 } : {});      // a climber's is no tree: a hundred of them are of the ground they stand on
         continue;
       }
       if (SOFT.has(finish)) {

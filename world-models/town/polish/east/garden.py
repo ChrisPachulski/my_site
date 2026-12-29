@@ -254,7 +254,7 @@ def mushroom(kind):
     return out
 
 
-KINDS = {0: (('stone-fruit-plum', 'lit-cyan'), ('stone-petal-violet', 'lit-magenta')), 1: (('lit-phial-violet', 'lit-violet'), ('lit-phial-cyan', 'lit-cyan')), 2: (('stone-petal-red', 'lit-magenta'), ('stone-glaze-blue', 'lit-cyan')), 3: (('lit-phial-magenta', 'lit-magenta'), ('stone-cloth-teal', 'lit-cyan'))}
+KINDS = {0: (('stone-cap-blue', 'lit-cyan'), ('stone-cap-red', 'lit-magenta')), 1: (('lit-phial-violet', 'lit-violet'), ('lit-phial-cyan', 'lit-cyan')), 2: (('stone-cap-red', 'lit-magenta'), ('stone-cap-blue', 'lit-cyan')), 3: (('lit-phial-magenta', 'lit-magenta'), ('stone-cloth-teal', 'lit-cyan'))}
 
 
 def mushrooms(m, spots):
@@ -265,7 +265,7 @@ def mushrooms(m, spots):
         sets.setdefault((kind, dress), []).append(place(x, y, z, 360 * r.random()) @ rot('x', 9 * (r.random() - 0.5)) @ size(h, h * (0.9 + 0.25 * r.random()), h))
     for (kind, dress), Ms in sets.items():
         top, glow = KINDS[kind][dress]
-        mats = {'cap': top, 'stalk': 'stone-petal-white', 'gills': glow, 'under': 'stone-petal-white', 'ring': 'stone-petal-white', 'spot': glow}
+        mats = {'cap': top, 'stalk': 'stone-petal-white', 'gills': glow, 'under': 'stone-petal-white', 'ring': 'stone-petal-white', 'spot': 'stone-petal-white'}
         set_down(m, mushroom(kind % 2), mats, Ms, 'night')
 
 
