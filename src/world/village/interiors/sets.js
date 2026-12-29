@@ -2,18 +2,21 @@
 // painting, and the surface of a scanned head. Only a room whose LOOK asks for them (LOOK.photos, domus.js) has any of this in its shader or fetches a byte of it;
 // where each comes from, and that it is free to use, is in world-models/town/SOURCES.md, and scripts/make-photos.py made the files.
 //
-//   photographed({ day, lay, painting, scans, head, laid })   what LOOK.photos holds, for one register: day, or after hours
-//     lay        [{ set, paints, metres, colour, relief, rough, tint, sheen, mixed, rows, cells }]   which paints (paints.js) wear which set: metres, how wide one picture of it lies;
+//   photographed({ day, wood, stone, lay, painting, scans, head, laid })   what LOOK.photos holds, for one register: day, or after hours
+//     lay        [{ set, paints, metres, colour, relief, rough, tint, mixed, rows, cells }]   which paints (paints.js) wear which set: metres, how wide one picture of it lies;
 //                colour, relief, rough: how strongly each shows. A set goes on as how far it strays from its own mean, so a paint keeps the colour it has and what is
 //                drawn on it, but for one thing: under a photographed wood or stone the drawn grain is taken off (INSTEAD below), for two grains across each other are
-//                neither. Joints, wear and the paint's tone stay. tint: the paint's colour made that much of itself (a whiter marble). sheen: how rough a stone is rubbed.
+//                neither. Joints, wear and the paint's tone stay. tint: the paint's colour made that much of itself.
 //                mixed: laid twice, turned, by a slow noise, so that a wide floor or wall does not repeat. rows: the width of boards, each cut from elsewhere in it. cells: the same for panels,
 //                each turned its own way too, as shader code for which panel a spot (s) is in
+//     wood, stone   [{ paints, ...MADE.waxed, ... }], [{ paints, ...STONES.verde, near, ... }]   what the furniture is made of, by its paints: boards, and blocks. TIMBER and BLOCK below have every setting with
+//                what it is for. What floors and walls wear goes in lay
 //     painting   the folder of an old painting: uPainting in the room's own shader code. letIn() below writes what is the same wherever one is let into a wall
 //     scans      [{ scan, high, gaze, ... }]   heads from scan.py: the folder of its picture, how tall it is, which way it looks (radians, as it stands in the room's script), and what is
 //                otherwise with it than HEAD below has it. at: where its foot is over the floor, for one that has no mesh of its own to be the middle of. bust_ is true on a head, in laid
 //     photo      in the shader, how much of a set shows on a spot: 1, unless the room's own code has lowered it there (a white cube in a floor)
 //     head, laid   shader code of the room's own: functions; and where colour and roughness are done, after all the above
+//   .grained(parts)   finds the boards and blocks of a room's meshes: the first line of its make()
 //   .load({ THREE, renderer }, uniforms)   fetches them all, and turns uPhotos to 1 once they are there. One that does not come leaves the room as it is painted
 //
 // A set is laid by where a spot is on its piece (look.js s), so wood goes along its grain. Its relief fades as it gets too fine for the screen, or raked wood glitters. What a visitor sees by day and after hours are two rooms: each fetches what it lays.
@@ -24,16 +27,14 @@ const FROM = 'world/village/sets/';
 // deep and is dull, which for a wood is true: how strongly, and how far apart (a share of the picture) its slope is read.
 export const SETS = {
   wood: { mean: [0.1395, 0.0606, 0.0316], pores: 0.42, apart: 0.0022 },
-  marble: { mean: [0.5500, 0.4180, 0.2504], rough: 0.332 },
+  marble: { mean: [0.5500, 0.4180, 0.2504], rough: 0.332 },            // its colour alone is kept, for the scanned heads: to lay it, let make-photos.py write its relief again
 };
 const f = (v) => Number(v).toFixed(4);
 const v3 = (a) => 'vec3(' + a.map(f).join(', ') + ')';
 
 // What a photograph lies in place of, by the kind of paint it is laid on: the paint's own colour, joints and wear as look.js has them, without its drawn grain.
 const INSTEAD = [
-  [['wood', 'joinery'], () => 'vec3 own_ = vPaint.rgb * phTint * (0.86 + 0.30 * seed) * (0.84 + 0.32 * grime) * phC; own_ = mix(own_, own_ * 1.4 + 0.010, edge * 0.5); col = mix(col, own_, 0.92 * photo); h *= 1.0 - 0.92 * photo;'],
   [['boards'], () => 'float bd_ = floor(s.y / 0.21); float bc_ = fract(s.y / 0.21); float gap_ = smoothstep(0.0, 0.05, min(bc_, 1.0 - bc_)); vec3 own_ = vPaint.rgb * phTint * (0.70 + 0.55 * hash(vec2(bd_, floor(s.x / 2.7 + hash(vec2(bd_, 1.0)))))) * (0.80 + 0.32 * grime) * phC * mix(0.12, 1.0, gap_); col = mix(col, own_, 0.95 * photo); h = mix(h, 0.008 * gap_, photo);'],
-  [['stone'], () => 'vec3 own_ = vPaint.rgb * phTint * (0.95 + 0.12 * grime) * phC; own_ = mix(own_, own_ * 1.15, edge * 0.6); col = mix(col, own_, 0.95 * photo); h *= 1.0 - 0.95 * photo; if (phSheen > 0.0) { rough = mix(rough, phSheen, 0.85 * photo); coat = max(coat, 0.55 * photo); }'],
 ];
 
 // ---- a scanned head ----
@@ -56,6 +57,7 @@ const HEAD = {
   tone: [0.45, 1.0], deep: [0.0, 0.5], dust: [0.10, 0.62], dark: 0.40, brown: 1,      // the dust in its hollows: from what is baked at its corners, how much of that from the picture, where it begins and ends, how dark it is, how brown
   cloud: 0.26, vein: 0.40, stone: null,                                // its marble: clouds, veins, and a set whose colour shows faintly in it
   tint: [[1, 1, 1], [1.42, 1.48, 1.02]], rough: [0.42, 0.56], coat: [0.30, 0.08], light: [[1, 1, 1], [1, 1, 1]],      // by day and after hours: its colour, its polish, and how much of each of the room's three lights falls on it
+  faces: ['vO.xy', 'vO.zz'],                                           // the way its finest grain lies: across what it looks along, or the grain is drawn out into stripes there
   paint: null, own: '',                                               // the marble's own colour, for a head whose paint is not one; and shader code of the room's, after all this
 };
 const GIVEN = `
@@ -93,7 +95,7 @@ function scanned(own, id, day) {
     float deep_ = clamp(0.54 + (textureLod(${picture}, at_, ${f(1.6 + lod)}).b - textureLod(${picture}, at_, ${f(5 + lod)}).b) * ${f(o.reach / 0.015)}, 0.0, 1.0); float hollow_ = mix(mix(0.60, mix(tone_, max(tone_, 0.52), flat_), ${two(o.tone)} * bare_), deep_, ${two(o.deep)} * wide_ * (1.0 - flat_));
     vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 11.0) - 0.47)); vec3 own_ = mix(${v3([1, 0.875, 0.775].map((v) => v * o.dark))}, vec3(1.02), smoothstep(${o.dust.map(f).join(', ')}, hollow_)) * (1.0 + cut_);
     own_ *= mix(vec3(1.0), mix(vec3(0.86, 0.71, 0.56), vec3(1.0), smoothstep(-0.30, 0.02, cut_) * smoothstep(0.15, 0.50, hollow_)), ${f(o.brown)} * bare_ * (1.0 - flat_));
-    own_ *= (0.93 + ${f(o.cloud)} * (fbm(q.xy * 3.1 + q.zx * 1.7) - 0.5)) * mix(vec3(1.0), vec3(0.78, 0.76, 0.77), ${f(o.vein)} * vein_) * (1.0 + 0.10 * (fbm(vO.xy * 34.0 + vO.zz * 21.0) - 0.5) + 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(vO.xy * 420.0 + vO.zz * 310.0) - 0.5));${o.stone ? `
+    own_ *= (0.93 + ${f(o.cloud)} * (fbm(q.xy * 3.1 + q.zx * 1.7) - 0.5)) * mix(vec3(1.0), vec3(0.78, 0.76, 0.77), ${f(o.vein)} * vein_) * (1.0 + 0.10 * (fbm(${o.faces[0]} * 34.0 + ${o.faces[1]} * 21.0) - 0.5) + 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(${o.faces[0]} * 420.0 + ${o.faces[1]} * 310.0) - 0.5));${o.stone ? `
     own_ *= pow(textureGrad(uColour_${o.stone}, vO.zy * 1.9 + 0.3, ex_.zy * 1.9, ey_.zy * 1.9).rgb / ${v3(SETS[o.stone].mean)}, vec3(0.28));` : ''}
     col *= mix(vec3(1.0), own_ * ${v3(o.tint[now])}, 0.95 * uPhotos); rough = mix(rough, ${f(o.rough[now])}, 0.9 * uPhotos); coat = mix(coat, ${f(o.coat[now])}, uPhotos); L3 *= mix(vec3(1.0), ${v3(o.light[now])}, uPhotos);
     float pit_ = smoothstep(0.34, 0.06, hollow_) * loose_ * bare_ * uPhotos; rough = mix(rough, 0.96, pit_); coat *= 1.0 - pit_;      // nothing shines in the hollows of the hair
@@ -138,18 +140,243 @@ float broken(vec2 q) {
 }
 `;
 
-export function photographed({ day = true, lay = [], painting = null, scans = [], head: own = '', laid = '' }) {
-  const names = [...new Set([...lay.map((l) => l.set), ...scans.map((s) => s.stone).filter(Boolean)])];
+// ---- wood and marble ----
+
+// What furniture is made of. A board is cut from a trunk: its rings run through it, so a side shows them as long arches, its end as part of a round, and at a corner the two meet. Over that lies a real wood
+// (sets/wood) for its pores and fibres. Marble is veined right through, and what lies a little under its polish shifts as one walks by. grained() below finds, once a room's file is there, what a board
+// is, which way it was cut and where its middle is; a piece it has not seen (the door's leaf, what a room makes itself) goes by the place on it that it brought, along x. Of a pair the first is by day, the second after hours.
+const TIMBER = {
+  tint: [1, 1, 1], spread: 0.34,                                       // what is made of its paint's colour, and how far one board is from the next
+  year: 0.0052, ring: 0.42, figure: 0.55, trunk: 0.09, wave: 1,        // a year's growth, metres; how dark the end of it is; how strongly some years are darker than others; how far from the heart it was cut, metres; how crooked the tree grew
+  photo: 0.85, metres: 0.60, rough: null, coat: [0.55, 0.45],          // how strongly the real wood shows, and how wide its picture lies; how rough it is (or as its paint says), and how much of the room it shows
+  worn: 0.6, dirt: 0.5,                                                // at its edges and where hands lie; low down and in patches
+};
+// How a thing was finished, for a room to begin from: { paints, ...MADE.polished }.
+export const MADE = {
+  polished: { ring: 0.34, figure: 0.85, year: 0.0042, rough: [0.29, 0.34], coat: [0.80, 0.60], worn: 0.40, dirt: 0.30 },      // a rich desk, a cabinet: oiled for years
+  waxed: { rough: [0.42, 0.46], coat: [0.55, 0.45] },                  // chairs, tables, chests in use
+  scrubbed: { tint: [1.45, 1.70, 2.10], ring: 0.50, figure: 0.30, rough: [0.70, 0.74], coat: [0.10, 0.10], worn: 0.85, dirt: 0.40 },      // a work table: washed with sand, never waxed
+  hewn: { ring: 0.50, figure: 0.50, year: 0.0068, wave: 1.7, trunk: 0.07, metres: 0.80, rough: [0.84, 0.84], coat: [0.06, 0.06], worn: 0.50, dirt: 0.85 },      // beams, posts, a workshop's shelves
+};
+const BLOCK = {
+  tint: [1, 1, 1], spread: 0.10, scale: 3.6, cloud: [0.80, 1.10],      // how close its veins lie (more: closer), and how dark and how light its clouds are
+  vein: [0.42, 0.40, 0.44], strong: 0.66, wide: 0.026, hair: 0.55,       // what a vein makes of its colour, how strongly, how wide; the fine ones
+  pale: [1.18, 1.16, 1.12], chips: [2.3, 0.55, 0.75],                  // what its pale places make of it, how close they lie (more: closer), and from where to where they come in: near each other, and they are chips
+  fleck: 0,                                                            // crystals: how many of the largest fit in a metre (0: none). They take pale, and chips are then left out
+  deep: 0.007, rough: [0.30, 0.38], coat: [0.55, 0.40], dirt: 0.6,     // how deep under its polish the veins lie, metres; dirt: along its foot, under what juts out, in patches
+};
+// The stones a town like this one bought, for a room to begin from as well: { paints, ...STONES.verde }. near: [[x, z], ...] keeps it to what stands at those places; the rest of that paint is a wall's.
+export const STONES = {
+  marble: {},
+  giallo: { scale: 3.2, cloud: [0.72, 1.16], vein: [0.36, 0.20, 0.26], strong: 0.85, hair: 0.45, pale: [1.25, 1.45, 2.10], rough: [0.26, 0.34], coat: [0.65, 0.45] },
+  verde: { scale: 5.2, cloud: [0.50, 1.25], vein: [3.2, 2.1, 2.4], strong: 0.60, wide: 0.030, hair: 0.60, pale: [1.30, 1.22, 1.25], rough: [0.24, 0.30], coat: [0.75, 0.55], dirt: 0.4 },      // dark, in a net of pale veins
+  porphyry: { scale: 5.0, cloud: [0.82, 1.14], vein: [0.62, 0.55, 0.58], strong: 0.30, hair: 0.10, pale: [3.0, 10.0, 8.6], fleck: 130, rough: [0.22, 0.28], coat: [0.75, 0.55], dirt: 0.4 },      // no veins to speak of: pale crystals, few of them large
+  pavon: { scale: 3.4, cloud: [0.84, 1.12], vein: [0.50, 0.33, 0.45], strong: 0.72, wide: 0.026, hair: 0.60 },      // white, and a purple run through it
+};
+const SOLID = `
+float solid(vec3 p) { float k = floor(p.z); float g = p.z - k; return mix(noise(p.xy + k * vec2(37.0, 17.0)), noise(p.xy + (k + 1.0) * vec2(37.0, 17.0)), g * g * (3.0 - 2.0 * g)); }
+`;
+const STUFF = `
+vec3 wayOf(float k) { vec2 e = vec2(mod(k, 63.0), floor(k / 63.0)) / 31.0 - 1.0; vec3 g = vec3(e, 1.0 - abs(e.x) - abs(e.y)); if (g.z < 0.0) g.xy = (1.0 - abs(g.yx)) * vec2(g.x >= 0.0 ? 1.0 : -1.0, g.y >= 0.0 ? 1.0 : -1.0); return normalize(g); }
+`;
+const pair = (v, now) => (Array.isArray(v) ? v[now] : v);
+const dyed = (v, now) => v3(Array.isArray(v[0]) ? v[now] : v);
+const ofWood = (rules) => rules.map(([k]) => 'rule == ' + k).join(' || ');
+const timber = (rules, now) => `
+  if (${ofWood(rules)}) {
+    vec3 tint_; float spread_, year_, ring_, figure_, trunk_, wave_, lay_, wide_, rough_, coat_, worn_, dirt_;
+    ${rules.map(([k, o]) => `if (rule == ${k}) { tint_ = ${dyed(o.tint, now)}; spread_ = ${f(o.spread)}; year_ = ${f(o.year)}; ring_ = ${f(o.ring)}; figure_ = ${f(o.figure)}; trunk_ = ${f(o.trunk)}; wave_ = ${f(o.wave)}; lay_ = ${f(o.photo)}; wide_ = ${f(o.metres)}; rough_ = ${o.rough === null ? 'vPaint.a' : f(pair(o.rough, now))}; coat_ = ${f(pair(o.coat, now))}; worn_ = ${f(o.worn)}; dirt_ = ${f(o.dirt)}; }`).join('\n    else ')}
+    float sd_ = seed; vec3 look_ = normalize(vNo); float al; vec2 q; vec2 da; vec2 qx; vec2 qy; float end_ = 0.0; float turned_ = 0.0; vec3 g_ = vec3(0.0); vec3 b_ = vec3(0.0); vec3 c_ = vec3(0.0);
+    if (mapped || vUv2.x > 4000.0) {
+      g_ = !mapped ? wayOf(floor(vUv2.x - 4095.5)) : vOwn.y < 0.7 ? vec3(1.0, 0.0, 0.0) : vOwn.y < 0.9 ? vec3(0.0, 1.0, 0.0) : vOwn.y > 1.1 || (an.x > an.z && an.x > an.y) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+      b_ = normalize(cross(g_, abs(g_.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0))); c_ = cross(g_, b_); al = dot(vO, g_); q = vec2(dot(vO, b_), dot(vO, c_));
+      if (!mapped) { float k_ = floor(vUv2.y - 4095.5); q = mod(q - vec2(mod(k_, 512.0), floor(k_ / 512.0)) / 128.0 + 2.0, 4.0) - 2.0; }
+      da = vec2(dot(ox_, g_), dot(oy_, g_)); qx = vec2(dot(ox_, b_), dot(ox_, c_)); qy = vec2(dot(oy_, b_), dot(oy_, c_));
+      end_ = smoothstep(0.80, 0.93, abs(dot(look_, g_))); vec2 to_ = abs(vec2(dot(look_, b_), dot(look_, c_))); turned_ = smoothstep(0.35, 0.65, to_.x / (to_.x + to_.y + 1e-4));
+    } else { al = s.x; q = vec2(s.y, 0.04); da = vec2(sx.x, sy.x); qx = vec2(sx.y, 0.0); qy = vec2(sy.y, 0.0); }
+    float dot_ = max(length(vec3(da.x, qx)), length(vec3(da.y, qy))); float ac_ = mix(q.x, q.y, step(0.5, turned_)); px = dot_ + 1e-5; s = vec2(al, ac_ + 0.37 * step(0.5, turned_));
+    // Its rings: how far from the heart of the tree a spot was, the tree a little crooked.
+    float round_ = 6.2832 * fract(sd_ * 7.7); vec2 w_ = q - trunk_ * (0.30 + 1.2 * fract(sd_ * 13.3)) * vec2(cos(round_), sin(round_));
+    w_ += 0.036 * wave_ * (vec2(noise(vec2(al * 0.75 + sd_ * 91.0, 2.5)), noise(vec2(al * 0.75 + sd_ * 57.0, 6.5))) - 0.5) + 0.005 * wave_ * (noise(vec2(al * 4.0 + sd_ * 31.0, (q.x + q.y) * 20.0)) - 0.5);
+    float r_ = max(length(w_), 0.001); vec2 out_ = w_ / r_; float years_ = r_ / year_ + 0.8 * noise(vec2(r_ * 70.0, sd_ * 40.0)); float rate_ = length(vec2(dot(out_, qx), dot(out_, qy))) / year_;
+    float late_ = fract(years_); late_ = mix(0.42, smoothstep(0.10, 0.80, late_) * (1.0 - smoothstep(0.88, 1.0, late_)), 1.0 - smoothstep(0.22, 0.75, rate_)); float broad_ = mix(0.5, 0.62 * noise(vec2(years_ * 0.17 + sd_ * 71.0, al * 0.30)) + 0.38 * noise(vec2(years_ * 0.47 + sd_ * 23.0, al * 0.55)), 1.0 - smoothstep(0.8, 2.4, rate_));
+    float patch_ = 0.66 * noise(vec2(al * 1.3, ac_ * 3.1) + sd_ * 19.0) + 0.34 * noise(vec2(al * 3.7, ac_ * 8.3) + sd_ * 7.0);
+    vec3 own_ = vPaint.rgb * tint_ * (1.0 + spread_ * (fract(sd_ * 5.3) - 0.5)) * mix(vec3(1.0), vec3(1.05, 0.97, 0.90), 2.0 * spread_ * (fract(sd_ * 17.9) - 0.5)) * (1.0 + 0.24 * (patch_ - 0.5));
+    own_ *= (1.0 + 0.30 * ring_) * mix(vec3(1.0), vec3(0.42, 0.35, 0.30), ring_ * late_) * (1.0 + figure_ * 1.5 * (broad_ - 0.5));
+    // The real wood over it, on the side it looks to; on something turned from one into the other.
+    vec3 real_ = vec3(0.0); float slope_ = 0.0; vec2 from_ = vec2(sd_ * 7.0, sd_ * 3.7);
+    if (turned_ < 0.99) { vec2 at_ = vec2(al, q.x) / wide_ + from_; vec2 gx = vec2(da.x, qx.x) / wide_; vec2 gy = vec2(da.y, qy.x) / wide_; vec3 a_ = textureGrad(uColour_wood, at_, gx, gy).rgb; real_ += a_ * (1.0 - turned_); if (turned_ < 0.5 && px < 0.004) slope_ = dot(textureGrad(uColour_wood, at_ + vec2(0.0, 0.0024), gx, gy).rgb - a_, vec3(4.3)); }
+    if (turned_ > 0.01) { vec2 at_ = vec2(al, q.y) / wide_ + from_; vec2 gx = vec2(da.x, qx.y) / wide_; vec2 gy = vec2(da.y, qy.y) / wide_; vec3 a_ = textureGrad(uColour_wood, at_, gx, gy).rgb; real_ += a_ * turned_; if (turned_ >= 0.5 && px < 0.004) slope_ = dot(textureGrad(uColour_wood, at_ + vec2(0.0, 0.0024), gx, gy).rgb - a_, vec3(4.3)); }
+    real_ = mix(vec3(1.0), pow(max(real_, 0.001) / ${v3(SETS.wood.mean)}, vec3(lay_)), uPhotos); float pore_ = 1.0 - smoothstep(0.35, 0.85, dot(real_, vec3(0.3333)));
+    vec3 across_ = own_; if (end_ > 0.01) { float cut_ = px > 0.0025 ? 0.0 : noise(q * 900.0) * (1.0 - smoothstep(0.0006, 0.0025, px)); across_ = own_ * mix(vec3(1.0), vec3(0.60, 0.54, 0.50), ring_ * late_) * (0.66 + 0.22 * (cut_ - 0.3)) * (1.0 - 0.45 * smoothstep(0.80, 0.90, noise(out_ * 7.0 + sd_ * 50.0)) * smoothstep(0.004, 0.03, r_)); }      // an end: rounds, the mouths of its pores, a crack or two toward the heart
+    own_ = mix(own_ * real_, across_, end_);
+    // Hands and time.
+    float hand_ = smoothstep(0.80, 0.95, n0.y) * smoothstep(0.30, 0.42, p.y) * smoothstep(1.32, 1.18, p.y) * smoothstep(0.62, 0.36, patch_); float rub_ = edge > 0.01 ? worn_ * edge * (0.55 + 0.45 * noise(vec2(al * 14.0, ac_ * 9.0) + sd_ * 5.0)) : 0.0;
+    own_ = mix(own_, own_ * vec3(1.30, 1.26, 1.20) + 0.008, 0.55 * worn_ * hand_); own_ = mix(own_, own_ * 1.70 + 0.020, rub_);
+    float foul_ = dirt_ * max(0.55 * smoothstep(0.52, 0.80, patch_), 0.60 * smoothstep(0.32, 0.0, p.y + 0.16 * patch_)); own_ *= mix(vec3(1.0), vec3(0.50, 0.44, 0.40), foul_ * (1.0 - rub_));
+    col = mix(own_, vec3(0.03, 0.025, 0.022), 0.6 * soot * smoothstep(1.9, 3.4, p.y)); metal = 0.0; h = 0.0; deep = 1.0;
+    rough = rough_ * (1.0 - 0.22 * worn_ * max(hand_, edge)) + 0.12 * foul_ + 0.20 * pore_ + 0.18 * end_ + 0.05 * (0.5 - late_); coat = coat_ * (1.0 - 0.55 * pore_) * (1.0 - 0.7 * end_) * (1.0 - 0.5 * foul_);
+    tilt_ = (mix(b_, c_, step(0.5, turned_)) * clamp(-slope_ * 0.30 * lay_, -0.35, 0.35) * uPhotos * (1.0 - smoothstep(0.0010, 0.0040, px)) + g_ * 0.055 * (broad_ - 0.5)) * (1.0 - end_);
+  }`;
+const ofStone = (rules) => '!mapped && !toned && (' + rules.map(([k, o]) => 'rule == ' + k + (o.near ? ' && vUv2.x > 4000.0' : '')).join(' || ') + ')';
+const marble = (rules, now) => `
+  if (${ofStone(rules)}) {
+    vec3 tint_, vein_, pale_, chips_; float spread_, scale_, low_, high_, strong_, wide_, hair_, fleck_, under_, rough_, coat_, dirt_;
+    ${rules.map(([k, o]) => `if (rule == ${k}) { tint_ = ${dyed(o.tint, now)}; vein_ = ${v3(o.vein)}; pale_ = ${v3(o.pale)}; chips_ = ${v3(o.chips)}; spread_ = ${f(o.spread)}; scale_ = ${f(o.scale)}; low_ = ${f(o.cloud[0])}; high_ = ${f(o.cloud[1])}; strong_ = ${f(o.strong)}; wide_ = ${f(o.wide)}; hair_ = ${f(o.hair)}; fleck_ = ${f(o.fleck)}; under_ = ${f(o.deep)}; rough_ = ${f(pair(o.rough, now))}; coat_ = ${f(pair(o.coat, now))}; dirt_ = ${f(o.dirt)}; }`).join('\n    else ')}
+    float dot_ = max(length(ox_), length(oy_)); px = dot_ + 1e-5; float blur_ = dot_ * scale_; float sd_ = seed; vec3 in_ = vO + refract(way, n0, 0.66) * under_;      // where the eye meets what lies under the polish
+    vec3 top_ = vO * scale_ + sd_ * vec3(37.0, 91.0, 53.0); vec3 m_ = in_ * scale_ + sd_ * vec3(37.0, 91.0, 53.0); s = vec2(vO.x + 0.7 * vO.z, vO.y + 0.4 * vO.z);
+    float cloud_ = 0.65 * solid(m_ * 1.3 + 5.0) + 0.35 * noise(m_.xz * 2.9 + m_.y * vec2(2.1, 1.7)); float other_ = solid(m_ * 1.2 + 8.0); float jag_ = noise(m_.xy * 5.3 + m_.z * vec2(3.1, 4.7)) - 0.5;
+    // A vein is a crack that filled: a sheet right through the block, bent a little, so on a side it is a line that runs on and never closes. Two sets of them cross.
+    float line_ = abs(fract(dot(m_, vec3(0.50, 0.70, -0.51)) * 1.05 + 0.50 * (cloud_ + other_) + 0.12 * jag_ + sd_ * 13.0) - 0.5); float big_ = smoothstep(wide_ + blur_, wide_ * 0.15, line_) * smoothstep(0.24, 0.50, 1.0 - other_); big_ = max(big_, 0.30 * smoothstep(wide_ * 4.0 + blur_, 0.0, line_) * smoothstep(0.75, 0.45, other_));      // and the stone stained beside it
+    float fine_ = 0.0; if (blur_ < 0.25) fine_ = smoothstep(0.030 + 2.7 * blur_, 0.006, abs(fract(dot(top_, vec3(-0.62, 0.45, 0.64)) * 2.6 + 0.8 * (cloud_ + other_) + 0.26 * jag_) - 0.5)) * (1.0 - smoothstep(0.05, 0.25, blur_)) * smoothstep(0.40, 0.64, cloud_);      // a hairline runs a while, and is lost
+    vec3 own_ = vPaint.rgb * tint_ * (1.0 + spread_ * (fract(sd_ * 5.3) - 0.5)) * mix(low_, high_, smoothstep(0.22, 0.78, cloud_)); 
+    if (fleck_ > 0.0) {                                                // a crystal to a cell, turned its own way and cut through where the face happens to meet it; then finer ones between
+      float all_ = dot_ * fleck_; vec3 c1_ = vec3(1.0); const mat3 lattice_ = mat3(0.70, 0.52, -0.49, -0.17, 0.79, 0.59, 0.69, -0.33, 0.64);      // askew to every face, or they stand in rows
+      if (all_ < 1.2) for (int i = 0; i < 2; i++) {
+        float k_ = i == 0 ? 1.0 : 2.3; vec3 u_ = lattice_ * vO * fleck_ * k_ + sd_ * vec3(37.0, 91.0, 53.0) + 19.0 * float(i); vec3 e_ = floor(u_); vec2 t_ = e_.xy + e_.z * vec2(37.0, 17.0); float a_ = hash(t_); float b2_ = hash(t_ + 71.0); float t2_ = hash(t_ + 143.0);
+        float big2_ = 0.07 + 0.40 * a_ * a_ * a_; vec3 d_ = fract(u_) - 0.5 - (0.5 - big2_) * (vec3(b2_, t2_, fract(a_ * 17.0)) * 2.0 - 1.0); float w1_ = 6.2832 * b2_; float w2_ = 6.2832 * t2_; d_.xy = mat2(cos(w1_), -sin(w1_), sin(w1_), cos(w1_)) * d_.xy; d_.yz = mat2(cos(w2_), -sin(w2_), sin(w2_), cos(w2_)) * d_.yz; d_ = abs(d_);
+        float soft2_ = all_ * k_; float in2_ = smoothstep(0.55 * soft2_, -0.55 * soft2_, max(max(d_.x, 1.9 * d_.y + 0.35 * d_.x), 1.5 * d_.z + 0.25 * d_.x) - big2_) * (1.0 - smoothstep(0.35, 1.1, soft2_)) + 0.07 * smoothstep(0.35, 1.1, soft2_);
+        c1_ = max(c1_, mix(vec3(1.0), pale_, in2_ * (0.35 + 0.65 * fract(t2_ * 7.0)) * step(0.25 + 0.35 * other_, fract(b2_ * 11.0))));
+      } else c1_ = mix(vec3(1.0), pale_, 0.06);
+      own_ *= c1_;
+    } else { float chip_ = blur_ * chips_.x; own_ *= mix(vec3(1.0), pale_, mix(smoothstep(chips_.y - 0.5 * chip_, chips_.z + 0.5 * chip_, solid(m_ * chips_.x + 1.6 * other_ + 17.0)), 0.12, smoothstep(0.5, 1.5, chip_))); }
+    own_ *= mix(vec3(1.0), vein_, strong_ * big_); own_ *= mix(vec3(1.0), mix(vein_, vec3(1.0), 0.35), hair_ * fine_); if (px < 0.008) own_ *= 1.0 + 0.09 * (1.0 - smoothstep(0.004, 0.008, px)) * (noise(s * 95.0) - 0.5) + (px < 0.003 ? 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(s * 420.0) - 0.5) : 0.0);
+    float patch_ = 0.66 * noise(s * 4.9 + sd_ * 31.0) + 0.34 * noise(s * 12.7 + sd_ * 11.0); float foot_ = vUv2.x > 4000.0 ? vO.y - ((vUv2.x - 4096.0) / 200.0 - 2.0) : 1.0; float foul_ = dirt_ * max(max(0.55 * smoothstep(0.55, 0.82, patch_), 0.80 * smoothstep(0.026, 0.0, foot_ + 0.012 * patch_) * step(abs(n0.y), 0.8)), 0.55 * smoothstep(-0.25, -0.75, n0.y));
+    own_ *= mix(vec3(1.0), vec3(0.50, 0.43, 0.35), foul_); own_ = mix(own_, own_ * 1.16 + 0.012, edge * 0.8);
+    col = own_; metal = 0.0; h = 0.0; deep = 1.0; rough = rough_ + 0.30 * foul_ + 0.05 * (patch_ - 0.5) + 0.06 * big_; coat = coat_ * (1.0 - 0.7 * foul_);
+  }`;
+
+// What the furniture of a room is: each board by itself, whichever way it was cut, and each block of stone. A piece whose own grain is known goes by that (room.py laid()); of one that has none it runs the long way.
+// It is written where such a corner kept its place on its piece, which nothing else reads: 4096 and more, the way of the grain (wayOf above) and the board's middle across it; of a stone, its foot and its top.
+function grained(parts, wood, stone, near) {
+  const ids = Object.keys(PAINTS);
+  const is = ids.map((name) => (wood.has(name) ? 1 : stone.has(name) ? 2 : 0));
+  const coded = (g) => {
+    const l = Math.abs(g[0]) + Math.abs(g[1]) + Math.abs(g[2]);
+    let [x, y] = [g[0] / l, g[1] / l];
+    if (g[2] < 0) [x, y] = [(1 - Math.abs(y)) * (x >= 0 ? 1 : -1), (1 - Math.abs(x)) * (y >= 0 ? 1 : -1)];
+    return Math.round((y + 1) * 31) * 63 + Math.round((x + 1) * 31);
+  };
+  const wayOf = (k) => {
+    let [x, y] = [(k % 63) / 31 - 1, Math.floor(k / 63) / 31 - 1];
+    const z = 1 - Math.abs(x) - Math.abs(y);
+    if (z < 0) [x, y] = [(1 - Math.abs(y)) * (x >= 0 ? 1 : -1), (1 - Math.abs(x)) * (y >= 0 ? 1 : -1)];
+    const l = Math.hypot(x, y, z);
+    return [x / l, y / l, z / l];
+  };
+  const longest = (T) => {                                             // the way most of what was summed up in T lies, and how much of it does
+    let v = [T[0], T[3], T[5]].map((d, i, all) => (d === Math.max(...all) ? 1 : 0.13 + 0.05 * i));
+    let l = 0;
+    for (let k = 0; k < 24; k += 1) {
+      v = [T[0] * v[0] + T[1] * v[1] + T[2] * v[2], T[1] * v[0] + T[3] * v[1] + T[4] * v[2], T[2] * v[0] + T[4] * v[1] + T[5] * v[2]];
+      l = Math.hypot(...v) || 1;
+      v = v.map((c) => c / l);
+    }
+    const most = v.findIndex((c) => Math.abs(c) > 0.9992);
+    return { way: most < 0 ? v : [0, 1, 2].map((k) => Number(k === most)), sure: l / (T[0] + T[3] + T[5] || 1) };
+  };
+  for (const { geometry, position: at0 } of parts) {
+    const [P, U, O, X] = [geometry.attributes.position, geometry.attributes.uv, geometry.attributes.aOwn, geometry.index].map((a) => a.array);
+    const up = new Int32Array(X.length / 3).map((_, i) => i);
+    const top = (i) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+    const spots = new Int32Array(P.length / 3).fill(-1);
+    for (let from = 0; from < X.length;) {
+      const [paint, seed, flag] = [O[X[from] * 4], O[X[from] * 4 + 1], O[X[from] * 4 + 2]];
+      let to = from;
+      while (to < X.length && O[X[to] * 4] === paint && O[X[to] * 4 + 1] === seed && O[X[to] * 4 + 2] === flag) to += 3;
+      if (!is[paint] || flag > 1.5) { from = to; continue; }
+      const at = new Map();                                            // corners at one spot are one, and two triangles with a side in common are of one board; four have it where two boards touch
+      const edges = new Map();
+      for (let i = from; i < to; i += 1) {
+        const v = X[i];
+        if (spots[v] >= 0) continue;
+        const spot = (Math.round(P[v * 3] * 1000) + 262144) * 8589934592 + (Math.round(P[v * 3 + 1] * 1000) + 8192) * 524288 + Math.round(P[v * 3 + 2] * 1000) + 262144;
+        const first = at.get(spot);
+        if (first === undefined) { at.set(spot, v); spots[v] = v; } else spots[v] = first;
+      }
+      const thin = (i) => { const [a, b, c] = [spots[X[i]], spots[X[i + 1]], spots[X[i + 2]]]; return a === b || b === c || a === c; };
+      for (let i = from; i < to; i += 3) {
+        if (thin(i)) continue;
+        for (let k = 0; k < 3; k += 1) {
+          const [a, b] = [spots[X[i + k]], spots[X[i + ((k + 1) % 3)]]];
+          const side = a < b ? a * 65536 + b : b * 65536 + a;
+          const met = edges.get(side);
+          if (met === undefined) edges.set(side, i / 3); else edges.set(side, met >= 0 ? -1 - met * 4194304 - i / 3 : -Infinity);
+        }
+      }
+      for (const met of edges.values()) if (met < 0 && met > -Infinity) { const both = -1 - met; up[top(both % 4194304)] = top(Math.floor(both / 4194304)); }
+      const boards = new Map();
+      for (let i = from; i < to; i += 3) {
+        if (thin(i)) continue;
+        const k = top(i / 3);
+        let b = boards.get(k);
+        if (!b) boards.set(k, b = { corners: new Set(), low: [1e9, 1e9, 1e9], high: [-1e9, -1e9, -1e9], T: [0, 0, 0, 0, 0, 0], C: [0, 0, 0, 0, 0, 0], M: [0, 0, 0], area: 0, square: 0 });
+        const [a, c, d] = [X[i], X[i + 1], X[i + 2]];
+        const [e1, e2] = [c, d].map((v) => [0, 1, 2].map((j) => P[v * 3 + j] - P[a * 3 + j]));
+        const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        const l = Math.hypot(...n);
+        for (const v of [a, c, d]) { b.corners.add(v); for (let j = 0; j < 3; j += 1) { const w = P[v * 3 + j]; if (w < b.low[j]) b.low[j] = w; if (w > b.high[j]) b.high[j] = w; } }
+        if (l < 1e-9 || is[paint] === 2) continue;
+        b.area += l;
+        if (Math.max(Math.abs(n[0]), Math.abs(n[1]), Math.abs(n[2])) > 0.985 * l) b.square += l;
+        const mid = [0, 1, 2].map((j) => P[a * 3 + j] + (e1[j] + e2[j]) / 3);
+        for (let j = 0, t = 0; j < 3; j += 1) { b.M[j] += mid[j] * l; for (let m = j; m < 3; m += 1, t += 1) b.C[t] += mid[j] * mid[m] * l; }
+        if (flag > 0.5) continue;
+        const [u1, u2] = [U[c * 2] - U[a * 2], U[d * 2] - U[a * 2]];      // which way over the triangle its place along the grain grows
+        const g = [0, 1, 2].map((j) => u1 * (e2[(j + 1) % 3] * n[(j + 2) % 3] - e2[(j + 2) % 3] * n[(j + 1) % 3]) + u2 * (n[(j + 1) % 3] * e1[(j + 2) % 3] - n[(j + 2) % 3] * e1[(j + 1) % 3]));
+        const s = Math.hypot(...g);
+        if (s > 0.2 * l * l) for (let j = 0, t = 0; j < 3; j += 1) for (let m = j; m < 3; m += 1, t += 1) b.T[t] += (g[j] * g[m] * l) / (s * s);
+      }
+      for (const b of boards.values()) {
+        const mid = [0, 1, 2].map((j) => (b.low[j] + b.high[j]) / 2);
+        const own = (((seed * 7.31 + mid[0] * 3.17 + mid[1] * 5.71 + mid[2] * 1.93) % 1) + 1) % 1;
+        if (is[paint] === 2) {
+          if (flag > 0.5 || (near[ids[paint]] && !near[ids[paint]].some(([x, z]) => Math.hypot(mid[0] + at0.x - x, mid[2] + at0.z - z) < 0.30))) continue;
+          const [foot, head] = [b.low[1], b.high[1]].map((y) => 4096 + Math.round((y + 2) * 200));
+          for (const v of b.corners) { U[v * 2] = foot; U[v * 2 + 1] = head; O[v * 4 + 1] = own; }
+          continue;
+        }
+        const told = longest(b.T);
+        const long = [0, 1, 2].map((j) => b.high[j] - b.low[j]);
+        let way = told.way;
+        if (b.T[0] + b.T[3] + b.T[5] > 0.2 * b.area) { if (told.sure < 0.72) continue; }      // it was bent, and its grain with it: its own place on it says more
+        else if (b.square > 0.5 * b.area) { const most = Math.max(...long); const k = long[1] > 0.87 * most ? 1 : long.indexOf(most); way = [0, 1, 2].map((j) => Number(j === k)); }
+        else { const m = b.M.map((c) => c / b.area); way = longest(b.C.map((c, t) => c / b.area - m[[0, 0, 0, 1, 1, 2][t]] * m[[0, 1, 2, 1, 2, 2][t]])).way; }
+        if (flag > 0.5) { const k = way.map(Math.abs); const tag = [0.6, 0.8, 1.2][k.indexOf(Math.max(...k))]; for (const v of b.corners) { O[v * 4 + 2] = tag; O[v * 4 + 1] = own; } continue; }
+        const code = coded(way);
+        const g = wayOf(code);
+        const side = Math.abs(g[1]) > 0.9 ? [0, g[2], -g[1]] : [-g[2], 0, g[0]];      // as the shader has them: g x X, or g x Y
+        const l = Math.hypot(...side);
+        const B = side.map((c) => c / l);
+        const C = [g[1] * B[2] - g[2] * B[1], g[2] * B[0] - g[0] * B[2], g[0] * B[1] - g[1] * B[0]];
+        const span = [1e9, -1e9, 1e9, -1e9];
+        for (const v of b.corners) {
+          const [q, r] = [B, C].map((a) => a[0] * P[v * 3] + a[1] * P[v * 3 + 1] + a[2] * P[v * 3 + 2]);
+          span[0] = Math.min(span[0], q); span[1] = Math.max(span[1], q); span[2] = Math.min(span[2], r); span[3] = Math.max(span[3], r);
+        }
+        const [mq, mr] = [(span[0] + span[1]) / 2, (span[2] + span[3]) / 2].map((c) => Math.round(((((c % 4) + 4) % 4) * 128)) % 512);
+        for (const v of b.corners) { U[v * 2] = 4096 + code; U[v * 2 + 1] = 4096 + mq + 512 * mr; O[v * 4 + 1] = own; }
+      }
+      from = to;
+    }
+  }
+}
+
+export function photographed({ day = true, lay = [], wood = [], stone = [], painting = null, scans = [], head: own = '', laid = '' }) {
+  const names = [...new Set([...lay.map((l) => l.set), ...(wood.length ? ['wood'] : []), ...scans.map((s) => s.stone).filter(Boolean)])];
   const files = { ...(painting && { uPainting: { file: painting + '/color.webp', srgb: true } }), ...Object.fromEntries(scans.map((s, i) => ['uScan' + i, { file: s.scan + '/relief.webp', round: true }])) };
   for (const n of names) {
     files['uColour_' + n] = { file: n + '/color.webp', srgb: true, round: true };
-    if (!SETS[n].pores) files['uRelief_' + n] = { file: n + '/relief.webp', round: true };
+    if (!SETS[n].pores && lay.some((l) => l.set === n)) files['uRelief_' + n] = { file: n + '/relief.webp', round: true };
   }
   const rule = {};
   const known = (p) => { if (!(p in PAINTS)) throw new Error('no paint is called ' + p); return p; };
-  lay.forEach((l, i) => { for (const p of l.paints) rule[known(p)] = i + 1; });
+  [...lay, ...wood, ...stone].forEach((l, i) => { for (const p of l.paints) rule[known(p)] = i + 1; });
+  const now = day ? 0 : 1;
+  const timbers = wood.map((o, i) => [lay.length + i + 1, { ...TIMBER, ...o }]);
+  const blocks = stone.map((o, i) => [lay.length + wood.length + i + 1, { ...BLOCK, ...o }]);
   const heads = scans.map((s, i) => scanned(s, i, day)).join('');
-  const head = Object.keys(files).map((u) => 'uniform sampler2D ' + u + ';').join(' ') + ' uniform float uPhotos; float photo = 1.0;\n' + GIVEN + own;
+  const head = Object.keys(files).map((u) => 'uniform sampler2D ' + u + ';').join(' ') + ' uniform float uPhotos; float photo = 1.0;\n' + GIVEN + (wood.length ? STUFF : '') + (stone.length ? SOLID : '') + own;
   const read = (l) => {
     const [c, r] = ['uColour_' + l.set, 'uRelief_' + l.set];
     const { mean, rough, pores, apart } = SETS[l.set];
@@ -165,18 +392,21 @@ export function photographed({ day = true, lay = [], painting = null, scans = []
       + ' phC = pow(max(phC, 0.001) / ' + v3(mean) + ', vec3(' + f(l.colour ?? 1) + '));'
       + (pores ? ' phRough = pow(max(up_, 0.004) / ' + f((mean[0] + mean[1] + mean[2]) / 3) + ', ' + f(-0.5 * (l.rough ?? 1)) + '); phLean = clamp(-lean_ * ' + f(pores * (l.relief ?? 1)) + ', -0.6, 0.6)' : ' phRough = pow(max(phR.z, 0.01) / ' + f(rough) + ', ' + f(l.rough ?? 1) + '); phLean = (phR.xy * 2.0 - 1.0) * ' + f(l.relief ?? 1))
       + ' * (1.0 - smoothstep(0.0015, 0.0070, px));' + (l.cells ? ' phLean = phLean * tw2_;' : '')
-      + (l.tint ? ' phTint = ' + v3(l.tint) + ';' : '') + (l.sheen ? ' phSheen = ' + f(l.sheen) + ';' : '') + ' }';
+      + (l.tint ? ' phTint = ' + v3(l.tint) + ';' : '') + ' }';
   };
   const worn = new Set(lay.flatMap((l) => l.paints.map((p) => PAINTS[p][3])));
   const instead = INSTEAD.map(([kinds, code]) => [kinds.filter((k) => worn.has(k)), code]).filter(([kinds]) => kinds.length)
-    .map(([kinds, code]) => 'if (rule > 0 && (' + kinds.map((k) => 'kind == ' + KIND[k]).join(' || ') + ')) { ' + code() + ' }').join('\n  else ');
+    .map(([kinds, code]) => 'if (rule > 0 && rule <= ' + lay.length + ' && (' + kinds.map((k) => 'kind == ' + KIND[k]).join(' || ') + ')) { ' + code() + ' }').join('\n  else ');
   // Where a spot's place on its piece jumps (a corner, a board's end) its slope on the screen is not the piece's: held to what the piece itself does there.
-  const colours = '\n  int rule = int(vKind.w + 0.5); vec3 phC = vec3(1.0); vec3 phR = vec3(0.5); float phRough = 1.0; vec2 phLean = vec2(0.0); vec3 phTint = vec3(1.0); float phSheen = 0.0; vec2 sx = dFdx(s); vec2 sy = dFdy(s);'
+  // Which spots are all of the shared wood or stone: look.js draws nothing of its own there.
+  const made = 'int rule = int(vKind.w + 0.5); bool made = ' + ([timbers.length && ofWood(timbers), blocks.length && ofStone(blocks)].filter(Boolean).map((t) => '(' + t + ')').join(' || ') || 'false') + ';';
+  const colours = (!lay.length ? '' : ' vec3 phC = vec3(1.0); vec3 phR = vec3(0.5); float phRough = 1.0; vec2 phLean = vec2(0.0); vec3 phTint = vec3(1.0); vec2 sx = dFdx(s); vec2 sy = dFdy(s);'
     + ' { float lx = 1.6 * length(dFdx(vP)) + 1e-6; float ly = 1.6 * length(dFdy(vP)) + 1e-6; sx *= min(1.0, lx / (length(sx) + 1e-9)); sy *= min(1.0, ly / (length(sy) + 1e-9)); }\n  '
     + lay.map((l, i) => 'if (rule == ' + (i + 1) + ') ' + read(l)).join('\n  else ')
-    + '\n  photo *= uPhotos; if (rule > 0) { col *= mix(vec3(1.0), phC, photo); rough *= mix(1.0, phRough, photo); }\n  ' + instead + '\n'
+    + '\n  photo *= uPhotos; if (rule > 0 && rule <= ' + lay.length + ') { col *= mix(vec3(1.0), phC, photo); rough *= mix(1.0, phRough, photo); }\n  ' + instead + '\n')
+    + (timbers.length || blocks.length ? '\n  vec3 tilt_ = vec3(0.0); vec3 ox_ = dFdx(vO); vec3 oy_ = dFdy(vO);' : '') + (timbers.length ? (lay.length ? '' : ' vec2 sx = dFdx(s); vec2 sy = dFdy(s);') + timber(timbers, now) : '') + (blocks.length ? marble(blocks, now) : '') + '\n'
     + (heads && '  bool bust_ = false; vec3 cast_ = n0; float true_ = 0.0; vec3 ex_ = dFdx(vP); vec3 ey_ = dFdy(vP);      // these outside of every branch, or hairlines show along the triangles' + heads) + laid;
-  const leans = '\n  if (rule > 0) { vec3 pt = r1 * sx.x + r2 * sy.x; vec3 pb = r1 * sx.y + r2 * sy.y; n = normalize(n + (pt * phLean.x + pb * phLean.y) * photo * inversesqrt(max(max(dot(pt, pt), dot(pb, pb)), 1e-20))); }\n' + (heads && '  if (bust_) n = normalize(mix(n, cast_, true_));\n');
+  const leans = (!lay.length ? '' : '\n  if (rule > 0 && rule <= ' + lay.length + ') { vec3 pt = r1 * sx.x + r2 * sy.x; vec3 pb = r1 * sx.y + r2 * sy.y; n = normalize(n + (pt * phLean.x + pb * phLean.y) * photo * inversesqrt(max(max(dot(pt, pt), dot(pb, pb)), 1e-20))); }\n') + (timbers.length ? '\n  n = normalize(n + tilt_);\n' : '') + (heads && '  if (bust_) n = normalize(mix(n, cast_, true_));\n');
 
   async function load({ THREE, renderer }, uniforms) {
     const come = async ([name, { file, srgb, round }]) => {
@@ -200,7 +430,8 @@ export function photographed({ day = true, lay = [], painting = null, scans = []
     uniforms.uPhotos.value = 1;
   }
   return {
-    rule, head, colours, leans, load,
+    rule, head, made, colours, leans, load,
+    grained: (parts) => grained(Object.values(parts), new Set(wood.flatMap((o) => o.paints)), new Set(stone.flatMap((o) => o.paints)), Object.fromEntries(stone.flatMap((o) => (o.near ? o.paints.map((p) => [p, o.near]) : [])))),
     uniforms: () => ({ uPhotos: { value: 0 }, ...Object.fromEntries(Object.keys(files).map((u) => [u, { value: null }])) }),
     dispose(uniforms) { for (const u of Object.keys(files)) uniforms[u].value?.dispose(); },
   };

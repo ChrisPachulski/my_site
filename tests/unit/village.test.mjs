@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { ANTAE, BOUNDS, CAST, COLUMNS, FOUNTAIN, GROUND, PLACES, PROPS, STEPS, THINGS, TOWN as EDGE } from '../../src/world/village/plan.js';
 import { POSTS, placeSign, postOf, titled } from '../../src/world/village/posts.js';
 import { CATALOG } from '../../src/lib/catalog.js';
@@ -10,6 +11,7 @@ import { DISTRICTS } from '../../src/world/village/districts/index.js';
 import { WALK } from '../../src/world/village/districts/west.js';
 import { FOLLOW, FRIEND, makeCompanion } from '../../src/world/village/companion.js';
 import { PROJECTS } from '../../src/content/projects.js';
+import { full, gently, terse } from '../../src/world/terse.js';
 
 const BODY = 0.305;                                                  // walk.js CLEAR
 const frames = (pet, n, visitor) => { for (let i = 0; i < n; i += 1) pet.update(1 / 60, visitor(i)); };
@@ -262,4 +264,32 @@ test('every paint reads', () => {
     assert.match(spec[0], /^#[0-9a-f]{6}$/, key);
     assert.equal(spec.length, 3, key);
   }
+});
+
+// terse() holds each against what full() makes of it, and gives null for one that would not come back the same.
+test('the town\'s models come back from their shorter copies number for number', () => {
+  const dir = new URL('../../public/world/village/', import.meta.url);
+  const names = readdirSync(dir).filter((f) => f.endsWith('.glb') && f !== 'backdrop.glb');
+  assert.equal(names.length, 12);
+  for (const f of names) {
+    const { buffer } = new Uint8Array(readFileSync(new URL(f, dir)));
+    const short = terse(buffer);
+    assert.ok(short, f + ' cannot be written shorter');
+    assert.ok(gzipSync(short).length < 0.95 * gzipSync(new Uint8Array(buffer)).length, f + ' gains nothing by it');
+  }
+});
+
+// rig.js takes the plain file when a copy throws, so one that came damaged has to: never a model with holes in it.
+test('a shorter copy that came damaged is refused, and one read in slices is the same', async () => {
+  const { buffer } = new Uint8Array(readFileSync(new URL('../../public/world/village/west-day.glb', import.meta.url)));
+  const { buffer: short } = terse(buffer);
+  const n = short.byteLength;
+  for (const at of [0, 3, 7, 100, n >> 6, n >> 3, n >> 1, n - 4, n - 1]) {
+    assert.throws(() => full(short.slice(0, at)), undefined, 'cut at ' + at + ' of ' + n);
+    await assert.rejects(gently(short.slice(0, at)), undefined, 'cut at ' + at + ' of ' + n);
+  }
+  const wrong = short.slice(0);
+  new Uint8Array(wrong)[0] ^= 1;
+  assert.throws(() => full(wrong), /not a model/);
+  assert.deepEqual(new Uint8Array(await gently(short)), new Uint8Array(full(short)));
 });

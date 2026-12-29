@@ -13,7 +13,7 @@ import { shaft, sparks } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND } from './paints.js';
 import { INTERIORS } from './plan.js';
-import { letIn, photographed } from './sets.js';
+import { letIn, MADE, photographed, STONES } from './sets.js';
 import { ago, ease, even, hand, shell, span } from './towers.js';
 
 const PLAN = INTERIORS.find((r) => r.id === 'customs');
@@ -31,7 +31,7 @@ const KINDS = `
 // As customs.py has them: how tall he is with his foot, which way he looks, where he stands and how high; the painting's middle, its foot, its size on the wall.
 const BUST = {
   scan: 'togate-man', high: 0.76, gaze: (137 * Math.PI) / 180, x: -7.56, foot: 0.98, loose: 'smoothstep(0.68, 0.60, up_)', keep: [[0.10, 0.50], [0.10, 0.50]], past: [9, 10],      // loose: his toga, whose folds the picture still sees past where its blue ends
-  near: [[0.006, 0.012], [0.0105, 0.024]], fold: [1.7, 1.2], tone: [1, 0.25], deep: [0, 0], cut: [0.95, 0.70], most: [1.9, 1.9], dust: [0.05, 0.55], dark: 0.46, brown: 0, cloud: 0.12, vein: 0.28,
+  near: [[0.006, 0.012], [0.0105, 0.024]], fold: [1.7, 1.2], tone: [1, 0.25], deep: [0, 0], cut: [0.95, 0.70], ridge: 0.05, most: [1.9, 1.2], dust: [0.05, 0.55], dark: 0.46, brown: 0, cloud: 0.12, vein: 0.28,
   tint: [[1.00, 0.98, 0.95], [1.36, 1.42, 1.06]], light: [[0.72, 0.86, 1], [1, 1, 1]],
 };
 const PORT = { z: 150.22, y: 1.045, w: 1.14, h: 1.061 };
@@ -57,13 +57,19 @@ const LAID = `  if (uPhotos > 0.5 && kind == ${KIND.watchwall} && p.y > 0.70 && 
       float on_ = smoothstep(px, -px, d - 0.036) * (1.0 - max(clamp(past(flake_ - 0.13 * smoothstep(-0.02, -0.11, d), 0.640) + 0.5, 0.0, 1.0), off_)); col = mix(col, t, on_); rough = mix(rough, 0.84, on_);
     }
   }
-  // Fine marble for what he stands on.
-  if (kind == ${KIND.stone} && p.z > 154.16 && abs(p.x - ${n4(BUST.x)}) < 0.22 && p.y < ${n4(BUST.foot + 0.01)}) {
-    vec3 q = vP * 9.0; float vein_ = smoothstep(0.055, 0.0, abs(fbm(q.xy * 0.45 + q.z * 0.4 + 3.0) - 0.47)); float fine_ = fbm(q.xy * 3.1 + q.zx * 1.7);
-    vec3 own_ = vPaint.rgb * (0.80 + 0.26 * fine_) * mix(vec3(1.0), vec3(0.72, 0.70, 0.72), 0.55 * vein_); own_ = mix(own_, own_ * 1.2, edge * 0.7); col = mix(col, own_, uPhotos); h *= 1.0 - 0.92 * uPhotos; rough = mix(rough, 0.42, uPhotos);
-  }
 `;
-const photos = (day) => photographed({ day, painting: 'harbour', scans: [BUST], laid: LAID });
+const photos = (day) => photographed({
+  wood: [
+    { paints: ['customs-oak'], ...MADE.waxed },
+    { paints: ['customs-panel', 'walnut', 'walnutdark'], ...MADE.polished },
+    { paints: ['deal'], ...MADE.scrubbed },
+  ],
+  stone: [
+    { paints: ['marble'] },
+    { paints: ['verde'], ...STONES.verde },
+  ],
+  day, painting: 'harbour', scans: [BUST], laid: LAID,
+});
 const STRONG = { weight: 600 };
 const SLANT = { italic: true };
 
@@ -88,6 +94,7 @@ const look = (day) => ({
 export const LOOK = { day: look(true), night: look(false) };
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE } = ctx;
   const day = mode === 'day';
   const h = hand(ctx, { set, group, spots });

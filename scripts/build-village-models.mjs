@@ -27,6 +27,7 @@ import { CAST } from '../src/world/village/plan.js';
 import { TOWN } from '../src/world/village/paint.js';
 import { DISTRICTS } from '../src/world/village/districts/index.js';
 import { unstep } from '../src/world/village/batch.js';
+import { terse } from '../src/world/terse.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'world', 'village');
@@ -39,12 +40,14 @@ const FILES = {
   ...Object.fromEntries(DISTRICTS.map(({ id }) => [id, [id + '-shell', [TOWN_PY, '--', '--district', id, '--out', OUT], [id + '-day', id + '-night']]])),
 };
 const NAMES = Object.values(FILES).flatMap(([name, , more = []]) => [name, ...more]);
-// What a visitor fetches is the wire: the shell, a register's dressing and the backdrop. drawn counts a laid
+// What a visitor fetches is the wire, a file's shorter copy (src/world/terse.js) gzipped: the shell, a register's dressing and the backdrop. drawn counts a laid
 // piece every time it is laid, in one register.
+// The numbers fell on 2026-12-28, when what is weighed changed: it was the .glb gzipped and is now the shorter copy gzipped, which is what is sent, and the same
+// first entry went from 2969 kB to 2621 by day. The limits came down with it, so that what was won is a visitor's and not the next pieces': a lane that needs more asks.
 const BUDGET = {
-  wire: { day: 2970 * 1024, night: 2940 * 1024 }, maps: 300 * 1000, drawn: 1430000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened and two fifths of the forecourt's own files more, for what stands there to be made from arm's reach
-  districts: { south: { wire: 1500 * 1024, drawn: 1080000 }, east: { wire: 1215 * 1024, drawn: 735000 }, west: { wire: 1185 * 1024, drawn: 1125000 } },      // a register's. Each district's drawn is mostly small things laid many times (leaves, grass, tiles, wattle, seats): cheap to fetch, but a visitor's machine writes each of them out (batch.js lays()) and keeps it. A frame draws a part of them (bundle.js)
-  town: { wire: 7100 * 1000 },
+  wire: { day: 2700 * 1024, night: 2660 * 1024 }, maps: 300 * 1000, drawn: 1430000,                    // the first entry. wire: gzipped bytes a visitor fetches for one register, the detail maps among them: what it was before the town was opened and two fifths of the forecourt's own files more, for what stands there to be made from arm's reach
+  districts: { south: { wire: 1320 * 1024, drawn: 1080000 }, east: { wire: 1080 * 1024, drawn: 735000 }, west: { wire: 1030 * 1024, drawn: 1125000 } },      // a register's. Each district's drawn is mostly small things laid many times (leaves, grass, tiles, wattle, seats): cheap to fetch, but a visitor's machine writes each of them out (batch.js lays()) and keeps it. A frame draws a part of them (bundle.js)
+  town: { wire: 6200 * 1024 },
 };
 const MAPS = path.join(ROOT, 'src', 'world', 'village', 'detail.webp');   // world-models/town/detail_maps.py makes it
 const GROUND = /^(ground|until-.*)$/;                                      // the shells' groups that are the ground (export_site.py)
@@ -89,7 +92,7 @@ function inspect(file) {
     else drawn += tris;
   }
   for (const m of json.materials ?? []) if (town ? !TOWN[m.name] : !PAINTED.test(m.name)) problems.push('material ' + JSON.stringify(m.name) + ' has no paint (paint.js)');
-  return { drawn, problems, names: (json.nodes ?? []).map((n) => n.name), wire: gzipSync(buf, { level: 9 }).length };
+  return { drawn, problems, names: (json.nodes ?? []).map((n) => n.name), wire: gzipSync(terse(new Uint8Array(buf).buffer) ?? buf, { level: 9 }).length };      // as vite.config.js sends it
 }
 
 // The ground of a shell that faces down: the site draws a face from its front alone, so a sheet of it turned over is a hole with the ground still in the file. Every face of

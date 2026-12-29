@@ -269,6 +269,11 @@ def unseen(name, g, T):
     return lo[0] > 33.4 and lo[2] > 38.8 and hi[2] < 77.6
 
 
+def over_porch(name, mat, x):
+    """The porch's roof behind its eaves' two courses: it rises behind the pediment and the entablature, and from no spot of the ground is any of it seen."""
+    return name == 'rotunda' and mat == 'stone-tile' and abs(x) < 11.2
+
+
 def gather():
     """[(name, group, layer, material, Geo, 4x4)]: every piece, scattered ones once an instance."""
     pieces, lamps = [], []
@@ -297,7 +302,7 @@ def gather():
                             if bare(x, z):
                                 continue
                             own = grp if region('', x, z) in ('forecourt', 'south') else grp + '@' + region('', x, z)
-                        if in_ground(T) if name == 'ground' else not unseen(name, proto, T):
+                        if in_ground(T) if name == 'ground' else not (unseen(name, proto, T) or over_porch(name, mat, x)):
                             pieces.append((name, own, lay, mat, proto, T, True))
                 elif name == 'rotunda':
                     for part in halves(g, M, BACK):

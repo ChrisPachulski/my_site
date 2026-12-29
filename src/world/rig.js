@@ -15,6 +15,7 @@ import {
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { Data3DTexture } from 'three';
+import { pacing } from './pace.js';
 import { loadShade as shadeOf, shadeUniforms, lightsWithSky, SHADE_PARS, SHADE_AT, SHADE_BACK, SHADE_UNDER } from './shade.js';
 
 // The only module that imports three: everything else in src/world takes it from here. THREE is
@@ -876,7 +877,8 @@ export function bearing(deg) {
 //
 // Where each model is fetched from is __WORLD_MODELS__ (vite.config.js): in a build a gzipped copy
 // under assets/models, which the server sends as it is, so the bytes are gunzipped here; in dev
-// the raw file. A plain fetch (mode cors, credentials same-origin) so the head's as=fetch preload
+// the raw file. The village's copies are written shorter before they are gzipped (terse.js), and made whole again here.
+// A plain fetch (mode cors, credentials same-origin) so the head's as=fetch preload
 // is reused. Bytes that do not start with gzip's magic are parsed as they are (a server that
 // decoded the file on the way). If the gzipped copy fails anywhere (fetch, no DecompressionStream,
 // gunzip, parse), the raw public/world/models/<name>.glb is tried once.
@@ -886,6 +888,11 @@ export function bearing(deg) {
 const models = {};
 const rawModel = (name) => 'world/models/' + name + '.glb';
 async function modelBytes(path) {
+  const bytes = await gunzipped(path);
+  const glb = bytes.byteLength > 4 && new DataView(bytes).getUint32(0, true) === 0x46546c67;
+  return glb ? bytes : (await import('./terse.js')).gently(bytes);
+}
+async function gunzipped(path) {
   const res = await fetch(import.meta.env.BASE_URL + path);
   if (!res.ok) throw new Error('world: ' + path + ' ' + res.status);
   const bytes = await res.arrayBuffer();
@@ -893,11 +900,22 @@ async function modelBytes(path) {
   if (head[0] !== 0x1f || head[1] !== 0x8b) return bytes;
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
-const modelScene = (name) => loadGlb(__WORLD_MODELS__[name] ?? rawModel(name), rawModel(name));
-export function loadGlb(path, raw) {
+const modelScene = (name) => load(__WORLD_MODELS__[name] ?? rawModel(name), rawModel(name));
+export const loadGlb = (path, raw) => load(path, raw, true);
+// A town file is some thousand meshes, which the loader makes in one task: here one after another, with the page's turn between.
+const oneByOne = (parser) => {
+  const pace = pacing(() => new Promise((go) => setTimeout(go, 0)));
+  let last = Promise.resolve();
+  return { name: 'one-by-one', loadMesh: (i) => (last = last.then(pace).then(() => parser.loadMesh(i))) };
+};
+function load(path, raw, many = false) {
   return models[raw] ??= import('three/addons/loaders/GLTFLoader.js')
     .then(async ({ GLTFLoader }) => {
-      const parse = async (from) => new GLTFLoader().parseAsync(await modelBytes(from), '');
+      const parse = async (from) => {
+        const loader = new GLTFLoader();
+        if (many) loader.register(oneByOne);
+        return loader.parseAsync(await modelBytes(from), '');
+      };
       if (path === raw) return parse(raw);
       try {
         return await parse(path);

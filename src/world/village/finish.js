@@ -12,6 +12,31 @@
 import { AURORA_READ } from '../aurora.js';
 // How bright a lit window's room is after hours, by its own number: one in seven has a banked fire and no more, then a candle, a room with company in it, a feast.
 // The wall about it is lit by the same (material.js).
+// The upper windows of the piazza's two rows and of the street, a house at a time: which end it starts from, a bay's width, and from low z to high which of its windows
+// are lit after hours; then the narrow ones on the posts between two bays (world-models/town/polish/walls.py NIGHT and BETWEEN, where the west's are told from the other end).
+const ROWS = [
+  { west: true, from: 37.7, bay: 6.1667, lit: '101101', post: '-01-11-', to: 90 },
+  { from: 37.0, bay: 4.6667, lit: '110', post: '-0--', to: 51.6 },
+  { from: 51.8, bay: 4.4, lit: '101', post: '-1--', to: 65.2 },
+  { from: 65.4, bay: 4.5333, lit: '101', post: '--1-', to: 90 },
+  { west: true, from: 102.0, bay: 3.4, lit: '01111', post: '-', to: 120 },
+  { west: true, from: 121.0, bay: 3.75, lit: '1101', post: '-' },
+  { from: 100.9, bay: 3.75, lit: '1101', post: '-', to: 130 },
+  { from: 139.1, bay: 5.5, lit: '10', post: '-' },
+];
+const bits = (s) => [...s].reduce((sum, c, i) => sum + (c === '1' ? 2 ** i : 0), 0) + '.0';
+const hung = (s) => [...s].reduce((sum, c, i) => sum + (c === '-' ? 0 : 2 ** i), 0) + '.0';
+// (how far along from its middle, its number, whether it is lit, its half width) of the window nearest to a point of a row's front.
+export const ROW_WINDOW = `
+vec4 vlRowWindow(vec3 p) {
+  float from, bay_, lit_, post_, hung_, n;
+  ${ROWS.map((r, i) => `${i ? 'else ' : ''}${i === ROWS.length - 1 ? '' : `if (p.x ${r.west ? '<' : '>'} 0.0${r.to ? ` && p.z < ${r.to.toFixed(2)}` : ''}) `}{ from = ${r.from.toFixed(4)}; bay_ = ${r.bay.toFixed(4)}; lit_ = ${bits(r.lit)}; post_ = ${bits(r.post)}; hung_ = ${hung(r.post)}; n = ${i * 20}.0; }`).join('\n  ')}
+  float b = (p.z - from) / bay_; float e = floor(b + 0.5);
+  if (abs(b - e) * bay_ < 0.5 * bay_ - 0.98 && mod(floor(hung_ / exp2(e)), 2.0) > 0.5) return vec4((b - e) * bay_, n + 10.0 + e, mod(floor(post_ / exp2(e)), 2.0), 0.30);
+  return vec4((fract(b) - 0.5) * bay_, n + floor(b), mod(floor(lit_ / exp2(floor(b))), 2.0), 0.45);
+}
+${'' /* What burns in a room, by its number: tallow, a lamp of oil, wax. */}
+vec3 vlTallow(float n) { float t = fract(n * 0.4142 + 0.13); return t < 0.33 ? vec3(1.0, 0.60, 0.27) : t < 0.68 ? vec3(1.0, 0.71, 0.45) : vec3(1.0, 0.92, 0.84); }`;
 export const roomLevel = (who) => `(${who} < 0.14 ? 0.12 : ${who} < 0.27 ? 0.75 : ${who} < 0.80 ? 2.00 : 2.60)`;
 export const FINISH = {
   none: 0, stone: 1, plaster: 2, tile: 3, paving: 4, earth: 5, wood: 6, leaf: 7, water: 8,
@@ -19,7 +44,7 @@ export const FINISH = {
   window: 19, ashlar: 20, drum: 21, brass: 22, hill: 23, inlay: 24, clay: 25, room: 26, flame: 27, counter: 28, seal: 29,
   glaze: 30, glass: 31, phial: 32, wicker: 33, leather: 34, painted: 35, metal: 36, bread: 37, straw: 38, ware: 39,
   frond: 40, sprig: 41, blaze: 42, fall: 43, needle: 44, broad: 45, blade: 46, crown: 47, spray: 48, splash: 49,   // cut out of cards (CUTOUT)
-  bark: 50, gnarl: 58, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, mote: 61, char: 62,
+  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, sacking: 58, gnarl: 59, mote: 61, char: 62,
 };
 const is = (...names) => '(' + names.map((n) => 'kind == ' + FINISH[n] + '.0').join(' || ') + ')';
 
@@ -60,6 +85,9 @@ float vlMap(sampler2D map, vec3 which, vec2 p, vec2 dx, vec2 dy) {
   return 0.72 * (a - 0.5) + 0.62 * (dot(textureGrad(map, p * 3.17 + 0.37, dx * 3.17, dy * 3.17).rgb, which) - 0.5);
 }
 float vlH2(vec2 p) { vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
+#ifndef VL_DAY
+${ROW_WINDOW}
+#endif
 ${TABLED}
 float vlSq(float x) { return x * x; }                                  ${'' /* pow() of what may be under nought is no number at all on some cards */}
 float vlF2(vec2 p) { return 0.56 * vlN2(p) + 0.29 * vlN2(p * 2.13 + 7.1) + 0.15 * vlN2(p * 4.37 + 3.7); }
@@ -104,13 +132,38 @@ vec2 vlShaft(vec2 p) {
   return vec2(-10.8 + 3.0857 * i, z);
 }
 ${'' /* How far gone the drum's stucco is, u along its wall and up it: brick shows past 0.69. */}
-float vlGone(vec2 u, float up) { return vlF2(u * vec2(0.16, 0.30) + 5.0) + 0.14 * (vlN2(u * 1.9) - 0.5) + 0.05 * (vlN2(u * 7.0) - 0.5) + 0.05 * smoothstep(3.0, 0.6, up); }
+${'' /* Its relieving arches, of brick set on edge: over the tall windows, over the wreaths, and over each niche behind its gable (civic.py rotunda(), rotunda.py BAYS). How */}
+${'' /* far a spot is from the middle of the nearest one's ring, and where it lies on it: turned with it, and its own number. */}
+vec3 vlArch(vec2 u) {
+  vec3 a = u.y > 9.3 ? vec3(0.0, 10.6, 1.67) : u.y > 5.1 ? vec3(3.063, 6.9, 1.97) : vec3(0.0, 2.36, 1.88); float each_ = u.y > 5.1 ? 6.1261 : 12.2522;
+  float n = floor((u.x - a.x) / each_ + 0.5); vec2 d = vec2(u.x - a.x - n * each_, u.y - a.y); float l = length(d);
+  return vec3(d.y < 0.0 ? 9.0 : l - a.z, atan(d.x, d.y) * a.z, n + a.y);
+}
+float vlGone(vec2 u, float up) {
+  vec3 a = vlArch(u); float arch_ = smoothstep(0.62, 0.10, abs(a.x)) * (0.05 + 0.13 * vlH2(vec2(mod(a.z, 16.0), 7.0)));      ${'' /* the coat lets go first where a wall moves: over its openings */}
+  return vlF2(u * vec2(0.16, 0.30) + 5.0) + 0.14 * (vlN2(u * 1.9) - 0.5) + 0.05 * (vlN2(u * 7.0) - 0.5) + 0.05 * smoothstep(3.0, 0.6, up) + arch_;
+}
 ${'' /* Masonry: how far inside its stone a spot is, in metres, and the stone's own number. */}
 vec2 vlCourse(vec2 u, float high, float wide, float skew) {
   float row = floor(u.y / high);
   float x = u.x / wide + 0.5 * mod(row, 2.0) + skew * vlH2(vec2(row, 3.0));
   vec2 f = vec2(fract(x) * wide, fract(u.y / high) * high);
   return vec2(min(min(f.x, wide - f.x), min(f.y, high - f.y)), vlH2(vec2(floor(x), row)));
+}
+${'' /* Masonry laid by hand: no course as high as the next nor any stone as long, now and then two thin ones where one would go, and their corners round. The stone's */}
+${'' /* box, the half of it and its middle; its number comes back. loose: how far a bed or a joint strays, in courses; at nought it is vlCourse()'s even wall. */}
+float vlLaid(vec2 u, float high, float wide, float loose, out vec2 mid_, out vec2 half_) {
+  float r = floor(u.y / high); float a = loose * (vlH2(vec2(r, 5.0)) - 0.5); float b = loose * (vlH2(vec2(r + 1.0, 5.0)) - 0.5);
+  float y = u.y / high - r;
+  if (y < a) { r -= 1.0; b = a; a = loose * (vlH2(vec2(r, 5.0)) - 0.5); } else if (y > 1.0 + b) { r += 1.0; a = b; b = loose * (vlH2(vec2(r + 1.0, 5.0)) - 0.5); }
+  vec2 bed = vec2(r + a, r + 1.0 + b) * high;
+  float w = wide * (1.0 + 0.9 * loose * (vlH2(vec2(r, 9.0)) - 0.5)); float x = u.x / w + 7.0 * vlH2(vec2(r, 3.0)); float c = floor(x); x -= c;
+  a = 1.2 * loose * (vlH2(vec2(c, r)) - 0.5); b = 1.2 * loose * (vlH2(vec2(c + 1.0, r)) - 0.5);
+  if (x < a) { c -= 1.0; x += 1.0; b = a; a = 1.2 * loose * (vlH2(vec2(c, r)) - 0.5); } else if (x > 1.0 + b) { c += 1.0; x -= 1.0; a = b; b = 1.2 * loose * (vlH2(vec2(c + 1.0, r)) - 0.5); }
+  float who = vlH2(vec2(c, r) + 31.0);
+  if (loose > 0.0 && who > 0.80) { float cut = mix(bed.x, bed.y, 0.36 + 1.4 * (who - 0.80)); if (u.y < cut) bed.y = cut; else bed.x = cut; who = fract(who * 17.0 + step(cut, u.y) * 0.37); }
+  half_ = 0.5 * vec2((1.0 + b - a) * w, bed.y - bed.x); mid_ = vec2(u.x + (0.5 * (1.0 + b + a) - x) * w, 0.5 * (bed.x + bed.y));
+  return who;
 }`;
 
 // Where feet have worn the open earth by the wall and behind the rotunda: the west's ways (world-models/town/districts/west.py PATHS), as the nearest of their lengths.
@@ -323,6 +376,14 @@ export const SURFACE = `
       k *= bay > 0.70 ? mix(0.76, 1.0, max(gone_, rub)) : 1.0;
       k *= mix(vec3(0.52, 0.48, 0.44), vec3(1.0), smoothstep(0.30, 0.66, up + 0.30 * (worn_ - 0.5) + 0.10 * (rain_ - 0.5)));      ${'' /* splashed and damp at the foot */}
     }
+    float round_ = length(q.xz); float bay_ = atan(q.x, q.z) * 57.2958; bool field_ = side && q.z < 15.0 && round_ > 15.0 && round_ < 17.5 && abs(fract(bay_ / 45.0 + 0.5) - 0.5) > 0.14;
+    if (field_) {
+      ${'' /* The painted fields on the Workshop's drum, each as old as it is: one bleached, one gone chalky, the lime come through where the rain runs. */}
+      float s = vlH2(vec2(floor(bay_ / 22.5) + 40.0, 9.0)); vec2 w = vec2(bay_ * 0.2723, q.y); float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+      float rub = 0.08 + 0.20 * s + 0.34 * smoothstep(0.50, 0.66, vlF2(w * vec2(2.6, 1.7) + s * 40.0)) * smoothstep(0.30, 0.60, vlN2(w * 13.0 + 3.0) + 0.3 * vlN2(w * 41.0)); k = vec3(0.86 + 0.26 * cloud) * (1.0 + 0.50 * coat);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(lum) * vec3(1.30, 1.16, 1.0), vlStucco * vec3(0.80, 0.74, 0.66), 0.55), rub); k *= mix(vec3(0.90, 0.88, 0.92), vec3(1.10, 1.08, 1.00), fract(s * 7.3));
+      k *= mix(vec3(1.0), vec3(0.66, 0.62, 0.57), 0.8 * smoothstep(0.52, 0.78, vlN2(vec2(w.x * 7.0, w.y * 0.5 + s * 9.0))));
+    }
     if (!${is('infill')} && side) {
       ${'' /* Where the coat has let go. It does so in plates that crack off along straight lines, first the finish and then, further in, the */}
       ${'' /* rough coat under it: so the edge is worked out by the plate (a cell of a broken grid) and not by the spot. */}
@@ -369,19 +430,127 @@ export const SURFACE = `
         hgt = mix(hgt + 0.032 - 0.006 * hair, mix(0.011 + 0.004 * vlN2(u * 31.0), 0.012 * smoothstep(0.0, 0.014, b.x) - 0.004, bare), off);
       } else hgt += 0.032;
     }
-  } else if (${is('ashlar', 'drum')}) {
-    if (${is('drum')}) along = atan(q.x, q.z) * 15.6;
+  } else if (${is('ashlar')}) {
+    ${'' /* Big stones laid by hand and rained on for eighty years: the town wall, the aqueduct, the odeon, the gate. No two courses are as high; a stone has a round */}
+    ${'' /* edge, a face that leans a little its own way and a tone of its own; one here and there was put back in other stone or in brick. Water comes down from the */}
+    ${'' /* ledges: black where it runs, white where it seeps, and moss where it stays. The Workshop's own walls, by the door, are kept: even, and swept. */}
+    float wild = abs(q.x) < 18.0 && q.z > -20.0 && q.z < 31.6 ? 0.0 : 1.0;
+    bool duct = abs(q.x - 57.4) < 1.75; vec2 c = q.xz - vec2(46.5, 14.0); float rr = length(c); bool bowl = rr < 10.0 && q.y < 3.2;
+    bool rim = !duct && (q.x < -60.8 || q.z < -32.6 || q.z > 150.6);
+    vec3 T = !side || abs(wn.x) <= abs(wn.z) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); vec3 up_ = side ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+    if (bowl && side && rr > 8.4) { along = atan(c.y, c.x) * 9.0; T = vec3(-c.y, 0.0, c.x) / rr; u = vec2(along, q.y); ux = vec2(dot(qx, T), qx.y); uy = vec2(dot(qy, T), qy.y); }
+    vec2 m = vec2(0.0); vec2 h = vec2(9.0); float who = 0.5; float d = 9.0; vec2 g = vec2(0.0); vec2 p = vec2(0.0);
+    bool one = vVlOwn.z > 0.0 && abs(vVlOwn.z - 0.5) > 0.0006 && max(vVlOwn.z, vVlOwn.w) < 1.3 && vlTall(q.y) < 1.4;      ${'' /* a half of 0.5 is what a shape over two metres is given (bundle.js), whatever its size */}
+    bool ring = false;
+    vec2 at = vec2(q.z + 34.0 - 6.2 * floor((q.z + 34.0) / 6.2) - 3.1, q.y - 6.15); float far_ = length(at);
+    float rough_ = 0.014 * (vlN2(u * 9.0) - 0.45) + 0.034 * smoothstep(0.70, 0.95, 0.75 * vlN2(u * 3.7 + 5.0) + 0.25 * vlN2(u * 15.0));      ${'' /* knocked along its edges, and a corner off here and there */}
+    float pier = floor((q.z + 34.0) / 6.2 + 0.5); float off_ = q.z + 34.0 - 6.2 * pier;
+    if (duct && side && q.y > 0.17 && q.y < 9.20 && abs(off_) < 0.37 && abs(q.x - 57.4) > (abs(wn.z) > 0.5 ? 1.11 : 1.20) && !(q.y > 5.79 && q.y < 6.16)) {      ${'' /* the strip up each pier: stones of its own, each as wide as it is, that go round its corners */}
+      one = false; vec2 w = vec2(500.0, q.y + 40.0 + 0.37 * pier); who = vlLaid(w, 0.62, 1000.0, 0.62, m, h); who = fract(who + 0.37 * pier); p = vec2(abs(wn.z) > 0.5 ? 0.0 : off_, w.y - m.y); h.x = abs(wn.z) > 0.5 ? 9.0 : 0.36;
+    } else if (duct && at.y > -0.02 && far_ < 2.83) {                       ${'' /* the ring round each of the aqueduct's arches: fifteen stones, no two as wide, and under the arch two to its depth */}
+      ring = true; one = false; float turn_ = (atan(at.x, at.y) / 3.14159 + 0.5) * 15.0; float n = floor(turn_); float own_ = floor((q.z + 34.0) / 6.2) * 17.0;
+      float a = n > 0.0 ? 0.34 * (vlH2(vec2(n, own_)) - 0.5) : 0.0; float b = n < 14.0 ? 0.34 * (vlH2(vec2(n + 1.0, own_)) - 0.5) : 0.0; float x = turn_ - n;
+      if (x < a) { n -= 1.0; x += 1.0; b = a; a = n > 0.0 ? 0.34 * (vlH2(vec2(n, own_)) - 0.5) : 0.0; } else if (x > 1.0 + b) { n += 1.0; x -= 1.0; a = b; b = n < 14.0 ? 0.34 * (vlH2(vec2(n + 1.0, own_)) - 0.5) : 0.0; }
+      who = vlH2(vec2(n, own_ + 3.0)); float arc = 0.2094 * far_; vec2 way = at / max(far_, 0.1); p.x = (x - 0.5 * (1.0 + a + b)) * arc; h.x = 0.5 * (1.0 + b - a) * arc;
+      if (abs(wn.x) > 0.5) { p.y = far_ - 2.5; h.y = 0.30; T = vec3(0.0, -way.x, way.y); up_ = vec3(0.0, way.y, way.x); }
+      else { float split_ = 57.4 + 0.9 * (who - 0.5); bool east_ = q.x > split_; h.y = 0.5 * (east_ ? 58.57 - split_ : split_ - 56.23); p.y = q.x - (east_ ? 0.5 * (58.57 + split_) : 0.5 * (split_ + 56.23)); T = vec3(0.0, -way.x, way.y); up_ = vec3(1.0, 0.0, 0.0); if (east_) who = fract(who * 7.3); }
+    } else if (rim && q.y < 0.0 && (abs(q.x + 62.12) < 0.07 || abs(q.z + 33.12) < 0.07 || abs(q.z - 151.12) < 0.07)) { one = true; who = 0.45; }      ${'' /* the wall's lowest course (civic.py footing()) is stones already */}
+    else if (rim ? q.y > 5.05 && q.y < 5.28 || q.y > 5.925 && q.y < 6.08 : duct && (q.y > 5.79 && q.y < 6.16 || q.y > 9.18 && q.y < 9.62)) {      ${'' /* a string, an impost, a coping: one stone high */}
+      who = vlLaid(vec2(along, 500.0), 1000.0, 1.35, 0.62, m, h); p = vec2(along - m.x, 0.0); h.y = 9.0; one = false;
+    } else if (one || bowl && rr < 9.0 && q.y < 1.72 && c.x > -0.6) { one = true; d = bowl ? 9.0 : vlArris(q.y); who = vVlOwn.z > 0.0 ? vVlSeed.x : 0.4; }
+    else {
+      vec2 w = u; w.y += wild * (0.07 * (vlN2(vec2(along * 0.13, 2.0)) - 0.5) + 0.012 * vlN2(vec2(along * 1.9, 7.0)));      ${'' /* no bed runs true for long */}
+      float small_ = duct && side && q.y > 9.45 ? 1.0 : 0.0;             ${'' /* the channel's walls on top: rubble, as it came */}
+      who = vlLaid(w, small_ > 0.0 ? 0.27 : mix(0.62, 0.60, wild), small_ > 0.0 ? 0.50 : duct ? 1.05 : mix(1.62, 1.45, wild), small_ > 0.0 ? 0.80 : 0.62 * wild, m, h); p = w - m;
+    }
+    if (!one) {                                                         ${'' /* how far in from the stone's edge, its corners rounded, and which way that edge lies */}
+      float r = min((0.030 + 0.055 * fract(who * 5.3)) * mix(0.4, 1.0, wild), 0.45 * min(h.x, h.y)); vec2 e = abs(p) - h + r;
+      d = r - length(max(e, 0.0)) - min(max(e.x, e.y), 0.0); g = sign(p) * (e.x > 0.0 && e.y > 0.0 ? normalize(e) : e.x > e.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+    }
+    float edge = d - 0.008 * wild - rough_ * mix(0.4, 1.0, wild);
+    float near_ = 1.0 - smoothstep(0.012, 0.075, px);
+    float joint = 1.0 - smoothstep(0.0, mix(0.006, 0.010, wild) + 0.9 * px, edge); if (duct && side && q.y > 9.45) joint *= 0.62 * mix(0.55, 1.0, near_);
+    float round_ = exp(-max(edge, 0.0) / 0.034) * (1.0 - joint);
+    vec2 lean = one ? vec2(0.0) : mix(0.25, 0.62, wild) * g * round_ + wild * (0.10 * (vec2(fract(who * 13.7), fract(who * 29.3)) - 0.5) + 0.07 * p / max(h, vec2(0.1)));
+    vlTilt = (T * lean.x + up_ * lean.y) * near_;
+    float bed = vlMap(vlMapA, VL_STONE, u / 1.4 + who * vec2(31.0, 13.0), ux / 1.4, uy / 1.4); vlRise += 0.008 * vlLast;
+    float face = vlMap(vlMapB, VL_ROCK, u / 1.1 + who * 7.0, ux / 1.1, uy / 1.1); vlRise += 0.010 * vlLast;
+    float grey = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+    k *= mix(0.84, 0.76, wild) + mix(0.30, 0.44, wild) * who;
+    k *= mix(vec3(1.05, 1.0, 0.92), vec3(0.95, 0.99, 1.03), fract(who * 7.1));
+    k *= 1.0 + 0.85 * bed + 0.55 * face;
+    k *= mix(vec3(0.74, 0.70, 0.64), vec3(1.06), smoothstep(0.24, 0.66, vlF2(u * 0.36)));
+    float pits = smoothstep(0.62, 0.90, vlN2(u * vec2(17.0, 23.0))) * smoothstep(0.35, 0.65, vlN2(u * 2.9 + who * 9.0)) * fine; k *= 1.0 - 0.42 * pits;
+    hgt = 0.012 * smoothstep(0.0, 0.05, edge) - 0.006 * pits;
+    float other = fract(who * 41.7);
+    #ifdef VL_DAY
+    #define VL_LATE 0.0
+    #else
+    #define VL_LATE 1.0
+    #endif
+    if (wild > 0.0) {
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(grey), 0.30 * (1.0 - VL_LATE)); k *= 1.0 + 0.22 * VL_LATE;         ${'' /* greyer than it was cut */}
+      if (other > 0.945) k *= vec3(1.34, 1.33, 1.30); else if (other < 0.05) k *= vec3(0.90, 0.79, 0.69);
+      else if (side && !one && !ring && other < 0.068 && h.x > 0.3) {      ${'' /* the hole of a stone that went, filled with brick */}
+        vec2 b = vlCourse(p + 9.0, 0.055, 0.27, 0.3); float mortar = 1.0 - smoothstep(0.005, 0.011 + px, b.x);
+        diffuseColor.rgb = mix(vlBrick, vec3(dot(vlBrick, vec3(0.3, 0.6, 0.1))) * mix(vec3(1.16, 1.0, 0.84), vec3(1.12, 0.96, 1.04), VL_LATE), 0.70) * clamp(grey / mix(0.30, 0.075, VL_LATE), 0.3, 1.2); k = mix(vec3((0.50 + 0.50 * b.y) * (1.0 + 0.8 * face)), vec3(0.96, 1.08, 1.12), mortar * mix(0.4, 0.8, wide));
+        hgt = 0.004 * smoothstep(0.0, 0.012, b.x); vlTilt *= 0.4;
+      }
+      if (side && !one && other > 0.80 && other < 0.86) {                 ${'' /* where the scaffold's poles went in */}
+        float in_ = 1.0 - smoothstep(0.036, 0.046 + px, max(abs(p.x - 0.2 * h.x), abs(p.y - 0.1))); k *= 1.0 - 0.80 * in_ * wide; hgt -= 0.02 * in_;
+      }
+    } else if (side && who > 0.86) {                                     ${'' /* the holes its marble or its scaffold was pinned by */}
+      vec2 hole = (fract(u / vec2(0.81, 0.62)) - vec2(0.3 + 0.4 * fract(who * 5.0), 0.3 + 0.4 * fract(who * 11.0))) * vec2(0.81, 0.62);
+      float in_ = 1.0 - smoothstep(0.022, 0.028 + px, max(abs(hole.x), abs(hole.y))); k *= 1.0 - 0.75 * in_ * wide; hgt -= 0.02 * in_;
+    }
+    ${'' /* The sun and the sky find the top of each stone and leave its foot and the joint under it dark. */}
+    float below = exp(-max(edge, 0.0) / 0.055) * near_ * wild;
+    k *= 1.0 + below * (g.y > 0.5 ? 0.20 : g.y < -0.5 ? -0.42 : -0.12);
+    k = mix(k, k * mix(mix(vec3(0.42), vec3(0.30, 0.28, 0.26) + 0.10 * VL_LATE, wild), vec3(0.72, 0.69, 0.62), wild * smoothstep(0.52, 0.70, vlN2(u * 1.3 + 40.0))), joint * mix(0.34, 0.95, wide));      ${'' /* some of the mortar is still in it */}
+    float moss = 0.0; float wet = 0.0;
+    if (wild > 0.0 && side) {
+      float drop = rim ? (q.y < 5.08 ? 5.08 : 5.96) - q.y : duct ? (q.y < 5.82 ? 5.82 : q.y < 9.20 ? 9.20 : 10.44) - q.y : bowl ? 2.78 - q.y : 9.0 * vlN2(vec2(along * 0.4, 3.0));
+      drop = max(drop, 0.0); float high_ = duct && q.y < 5.82 ? 0.55 : 1.0;
+      float line = 0.62 * vlN2(vec2(along * 2.7 + 9.0, q.y * 0.10)) + 0.38 * vlN2(vec2(along * 11.0, q.y * 0.35));
+      float reach = (rim ? 0.6 : 0.35) + (rim ? 8.0 : 5.2) * vlSq(vlN2(vec2(along * 0.8 + 30.0, duct ? 4.0 : 9.0)));
+      wet = high_ * smoothstep(0.46, 0.68, line) * (1.0 - smoothstep(0.30, 1.0, drop / reach)); wet = max(wet, 0.55 * exp(-drop / 0.16));
+      if (rim) {                                                         ${'' /* under each of the wall's spouts (polish/west/wall.py): one at every other arch */}
+        float far2 = q.x < -60.8 ? abs(fract((152.0 - q.z) / 12.4 + 0.5) - 0.5) * 12.4 : abs(fract((q.x + 63.0) / (q.z < 0.0 ? 12.8421 : 13.35) + 0.5) - 0.5) * (q.z < 0.0 ? 12.8421 : 13.35);
+        float fan = (far2 + 0.10 * (vlN2(vec2(far2 * 9.0, q.y * 0.8)) - 0.5)) / (0.10 + 0.055 * drop); wet = max(wet, (q.y < 5.0 ? 1.0 : 0.0) * (1.0 - smoothstep(0.55, 1.35, fan)) * (0.72 + 0.28 * vlN2(vec2(along * 13.0, q.y * 0.5))));
+      }
+      wet *= (0.80 + 0.20 * fract(who * 3.0)) * (rim ? step(0.0, q.y) : 1.0); k *= mix(vec3(1.0), vec3(0.33, 0.32, 0.31), (bowl ? 0.52 : 0.86) * wet * mix(0.6, 1.0, wide));
+      float seep = smoothstep(0.70, 0.80, vlN2(vec2(along * 3.3 + 71.0, q.y * 0.16)) + 0.10 * (vlN2(u * vec2(22.0, 3.0)) - 0.5)) * (1.0 - smoothstep(0.25, 1.0, drop / (0.4 + 2.6 * vlN2(vec2(along * 1.1 + 5.0, 2.0))))) * (duct ? 1.0 : rim ? 0.55 : 0.3) * high_;
+      k = mix(k, vec3(1.26, 1.25, 1.20) * (0.86 + 0.3 * vlN2(u * vec2(30.0, 9.0))), 0.66 * seep); hgt += 0.006 * seep;      ${'' /* the lime it leaves */}
+      float north = smoothstep(0.25, 0.85, -wn.z); float foot_ = exp(-max(up, 0.0) / 0.55);
+      moss = 0.62 * vlF2(u * 0.85 + 17.0) + 0.17 * vlN2(u * 6.0) + 0.17 * north + 0.24 * foot_ + 0.10 * wet + 0.16 * exp(-max(edge, 0.0) / 0.05) * wide - 0.03 * step(9.45, q.y);
+      moss = smoothstep(0.60, 0.74, moss) * smoothstep(0.22, 0.62, 0.55 * vlN2(u * 15.0) + 0.45 * mix(0.5, vlN2(u * 43.0), fine) + 0.25 * foot_);
+      ${'' /* small leaves rooted in a joint, hanging out of it over the stone below */}
+      float speck = mix(0.45, smoothstep(0.40, 0.56, 0.4 * vlN2(vec2(u.x + 0.4 * u.y, u.y - 0.4 * u.x) * 37.0) + 0.6 * vlN2(vec2(u.x - 0.6 * u.y, u.y + 0.6 * u.x) * 83.0)), 1.0 - smoothstep(0.003, 0.010, px));
+      float tuft = smoothstep(0.71, 0.77, vlN2(vec2(along * 1.7, floor(q.y / 0.6) * 5.0) + 90.0) + 0.05 * north) * step(p.y, h.y) * (1.0 - smoothstep(0.02, 0.20, h.y - p.y + 0.12 * (vlN2(u * 13.0) - 0.4))) * step(0.5, one || ring ? 0.0 : 1.0);
+      moss = max(moss, tuft * speck); k *= 1.0 - 0.35 * tuft * wide;
+      dirt = 0.9; run = rim || duct || bowl ? 0.0 : 1.0;
+    } else dirt = 0.7;
+    if (wild == 0.0) run = 1.0;
+    if (bowl && one && c.x > -0.6) {
+      ${'' /* The odeon's rows: rubbed pale and smooth where people sit, along the front; what blows in lies at the back, under the next row, and the moss with it; lichen between. */}
+      float t = (rr - 4.2) / 0.95; float up2 = 0.42 * (floor(t) + 1.0) - 0.45; bool step_ = q.y > up2 + 0.10; float f = step_ ? 0.95 * fract(t) - 0.475 : 0.95 * fract(t);
+      float sat = side ? exp(-abs(q.y - up2 + 0.04 - (fract(t) > 0.5 ? 0.42 : 0.0)) / 0.05) : exp(-max(f, 0.0) / 0.13) + 0.35 * smoothstep(0.50, 0.30, f); sat *= 0.55 + 0.45 * vlN2(q.xz * 1.7);
+      float back = side ? 0.7 * smoothstep(0.16, 0.0, fract((q.y + 0.45) / 0.42) * 0.42) : step_ ? 0.0 : smoothstep(0.66, 0.95, f + 0.10 * (vlN2(q.xz * 5.0) - 0.5));
+      float spots_ = smoothstep(0.62, 0.70, vlN2(q.xz * 9.0 + q.y * 13.0)) * smoothstep(0.42, 0.62, vlN2(q.xz * 1.6 + 40.0)) * (1.0 - min(sat, 1.0));
+      k *= (1.0 + 0.30 * min(sat, 1.0)) * mix(vec3(1.0), vec3(0.42, 0.38, 0.32), 0.80 * back) * mix(vec3(1.0), vec3(0.70, 0.72, 0.62), (side ? 0.28 : 0.6) * spots_ * mid); vlGloss = -0.20 * min(sat, 1.0); vlRise *= 1.0 - 0.6 * min(sat, 1.0);
+      moss = 0.85 * smoothstep(0.55, 0.75, 0.62 * vlF2(q.xz * 1.3 + 23.0) + 0.36 * back) * smoothstep(0.25, 0.6, vlN2(q.xz * 24.0)) * (1.0 - min(sat, 1.0)); dirt = 0.0; run = 0.0;
+    } else
+    if (wild > 0.0 && !side && wn.y > 0.0) moss = smoothstep(0.62, 0.78, vlF2(u * 1.1 + 17.0) + 0.22 * vlN2(u * 9.0));
+    if (moss > 0.0) { diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * vec3(0.46, 0.50, 0.32), 0.78 * moss); k = mix(k, vec3(0.62 + 0.75 * vlN2(u * 52.0)) * (0.8 + 0.4 * vlN2(u * 5.0)), 0.75 * moss); hgt += 0.010 * moss * vlN2(u * 34.0); }
+  } else if (${is('drum')}) {
+    along = atan(q.x, q.z) * 15.6;
     u = side ? vec2(along, q.y) : q.xz;
-    ${'' /* Cut stone in courses; on the drum the stone is a skin of stucco, half gone from the brick (the Pantheon's). */}
+    ${'' /* Cut stone in courses, and over it a skin of stucco, half gone from the brick (the Pantheon's). */}
     vec2 b = vlCourse(u, 0.62, 1.62, 0.35);
     float d = b.x + 0.012 * (vlN2(u * 8.0) - 0.6) * mid;
     float joint = 1.0 - smoothstep(0.003, 0.007 + 0.8 * px, d);
     float bed = vlMap(vlMapA, VL_STONE, u / 1.4 + b.y * vec2(31.0, 13.0), ux / 1.4, uy / 1.4); vlRise += 0.008 * vlLast;
     float face = vlMap(vlMapB, VL_ROCK, u / 1.1 + b.y * 7.0, ux / 1.1, uy / 1.1); vlRise += 0.007 * vlLast;
-    if (abs(abs(q.x - 58.0) - 1.1) < 0.12 && side && q.y > 5.55) {          ${'' /* the aqueduct: a ring of wedges round each arch */}
-      vec2 at = vec2((fract((q.z + 34.0) / 7.6) - 0.5) * 7.6, q.y - 5.55); float rr = length(at);
-      if (rr < 3.78) { float turn_ = atan(at.x, at.y) * 3.4 / 0.52; b = vec2(min(min(fract(turn_), 1.0 - fract(turn_)) * 0.52, abs(3.78 - rr)), vlH2(vec2(floor(turn_), 5.0))); d = b.x; joint = 1.0 - smoothstep(0.003, 0.02 + 0.8 * px, d); }
-    }
     k *= 0.84 + 0.30 * b.y;
     k *= mix(vec3(1.05, 1.0, 0.92), vec3(0.95, 0.99, 1.02), fract(b.y * 7.1));
     k *= 1.0 + 0.85 * bed + 0.45 * face;
@@ -395,30 +564,91 @@ export const SURFACE = `
     }
     dirt = 0.7; run = 1.0;
     if (${is('drum')} && side) {
-      float back_ = smoothstep(44.0, 49.0, abs(along)); float gone = (back_ > 0.0 ? mix(vlGone(u, up), vlGone(u - vec2(sign(along) * 98.02, 0.0), up), 0.5 * back_) : vlGone(u, up)) + 0.10 * vlMap(vlMapA, VL_PLASTER, u / 2.3, ux / 2.3, uy / 2.3);
-      float bare = smoothstep(0.685, 0.697, gone);
-      vec2 c = vlCourse(u, 0.11, 0.42, 0.3);
-      float mortar = 1.0 - smoothstep(0.005, 0.012 + px, c.x);
-      vec3 body = mix(vlBrick, vec3(dot(vlBrick, vec3(0.4, 0.5, 0.1))) * vec3(1.35, 1.1, 0.85), 0.5) * (0.92 + 0.6 * c.y) * mix(vec3(0.78, 0.76, 0.78), vec3(1.12), smoothstep(0.3, 0.7, vlF2(u * 0.7)));
-      body = mix(body, vlBrick * vec3(1.1, 1.3, 1.5), mortar * 0.55 * mix(0.5, 1.0, wide)) * clamp(0.45 + dot(diffuseColor.rgb, vec3(0.4)), 0.4, 1.0);
-      diffuseColor.rgb = mix(diffuseColor.rgb, body, bare);
+      ${'' /* The stucco lets go in plates, as the houses' does: an edge that is worked out by the plate and crumbles along it, the scratch coat showing in a rim, and the brick */}
+      ${'' /* sunk behind them with the edge's shadow on it. */}
+      float back_ = smoothstep(44.0, 49.0, abs(along)); float gone = (back_ > 0.0 ? mix(vlGone(u, up), vlGone(u - vec2(sign(along) * 98.02, 0.0), up), 0.5 * back_) : vlGone(u, up));
+      float off = 0.0; float bare = 0.0; float lit_ = 1.0; float hair = 0.0; vec2 c = vec2(1.0, 0.5);
+      if (gone > 0.56) {
+        vec2 g_ = u * vec2(3.3, 4.2) + 1.10 * (vec2(vlN2(u * 2.3), vlN2(u * 2.3 + 19.0)) - 0.5) + 0.34 * (vec2(vlN2(u * 9.0), vlN2(u * 9.0 + 19.0)) - 0.5); vec2 i = floor(g_); vec2 f = fract(g_);
+        float n1 = 9.0; float n2 = 9.0; vec2 who = vec2(0.0);
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec2 g = vec2(float(x), float(y)); vec2 o = g + 0.10 + 0.80 * vec2(vlH2(i + g), vlH2(i + g + 41.0)) - f; float m = dot(o, o);
+          if (m < n1) { n2 = n1; n1 = m; who = i + g; } else if (m < n2) n2 = m;
+        }
+        vec2 mid2 = (who + 0.5) / vec2(3.3, 4.2); float plate = vlGone(mid2, up) + 0.050 * (vlH2(who + 3.0) - 0.5);
+        gone = mix(mix(plate, gone, 0.42), gone, back_) + 0.026 * (vlN2(u * 23.0) - 0.5) * mid + 0.018 * (vlN2(u * 61.0) - 0.5) * fine;
+        off = smoothstep(0.668, 0.672 + 0.05 * px, gone); bare = smoothstep(0.690, 0.694 + 0.05 * px, gone + 0.030 * (vlN2(u * 8.0 + 5.0) - 0.5));
+        hair = (1.0 - smoothstep(0.012, 0.040 + 5.0 * px, sqrt(n2) - sqrt(n1))) * smoothstep(0.600, 0.660, gone) * smoothstep(0.50, 0.64, vlN2(u * 1.7 + 77.0)) * (1.0 - off) * mid;
+        ${'' /* Where the coat stands between a spot and the light, its edge is a finger's breadth proud: the shade of it, under every upper edge and along the side toward the sun. */}
+        vec2 to_ = normalize(vec2(dot(vlSunDir.xz, normalize(vec2(q.z, -q.x))), 0.75)); float lean = vlF2((u + 0.30 * to_) * vec2(0.16, 0.30) + 5.0) + 0.14 * vlN2((u + 0.30 * to_) * 1.9) - vlF2(u * vec2(0.16, 0.30) + 5.0) - 0.14 * vlN2(u * 1.9);
+        lit_ = 1.0 - 0.56 * smoothstep(0.012, -0.030, lean) * smoothstep(0.716, 0.694, gone) * off * mix(0.6, 1.0, mid);
+        vec3 a = vlArch(u); bool ring_ = abs(a.x) < 0.30 && u.y < 5.1; c = ring_ ? vlCourse(vec2(a.x + 0.30, a.y).xy, 0.075, 0.60, 0.0) : vlCourse(u, 0.075, 0.33, 0.3);
+      }
+      #ifdef VL_DAY
+      const vec3 tint_ = vec3(1.42, 1.18, 0.94);
+      #else
+      const vec3 tint_ = vec3(1.16, 1.06, 1.12);
+      #endif
+      float mortar = 1.0 - smoothstep(0.004, 0.010 + px, c.x + 0.004 * (vlN2(u * 27.0) - 0.5));
+      float lum = clamp(0.45 + dot(diffuseColor.rgb, vec3(0.4)), 0.4, 1.0);
+      vec3 body = mix(vlBrick, vec3(dot(vlBrick, vec3(0.4, 0.5, 0.1))) * tint_, 0.45 + 0.40 * vlH2(vec2(c.y * 91.0, 3.0))) * (0.92 + 0.66 * c.y) * mix(vec3(0.74, 0.72, 0.74), vec3(1.10), smoothstep(0.3, 0.7, vlF2(u * 0.7)));
+      body *= mix(vec3(0.50, 0.49, 0.50), vec3(1.0), smoothstep(0.20, 0.52, vlF2(u * vec2(0.9, 0.35) + 23.0))) * (1.0 - 0.7 * step(0.965, c.y) * wide);      ${'' /* sooty where it has been bare longest, and a brick gone here and there */}
+      body = mix(body, vlBrick * vec3(0.92, 1.06, 1.16), mortar * mix(0.35, 0.80, wide)) * lum;
+      vec3 under = vec3(dot(vlBrick, vec3(0.45, 0.45, 0.1))) * vec3(2.05, 1.82, 1.48) * lum * (0.84 + 0.30 * vlN2(u * 3.7 + 2.0)) * (1.0 + 0.9 * face);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(under, body, bare), off);
       float coat = vlMap(vlMapA, VL_PLASTER, u / 2.1, ux / 2.1, uy / 2.1);
-      k = mix(mix(k, vec3(0.92 + 0.12 * vlF2(u * 0.5)), 0.72) * (1.0 + 0.5 * coat), vec3(1.0 + 0.8 * face), bare);                   ${'' /* the stucco is scored to look like the stone, and hides most of it */}
-      k *= 1.0 - 0.30 * smoothstep(0.620, 0.683, gone) * (1.0 - bare);
-      hgt = mix(hgt * 0.35 + 0.03, 0.010 * smoothstep(0.0, 0.014, c.x), bare);
+      ${'' /* What the rain has brought down from each cornice, and from the ends of the windows' sills. */}
+      float ledge = (q.y < 4.5 ? 4.5 : q.y < 8.7 ? 8.7 : 12.0) - q.y; float drip = smoothstep(0.42, 0.74, 0.65 * vlN2(vec2(along * 2.3, q.y * 0.16)) + 0.35 * vlN2(vec2(along * 9.0, q.y * 0.30)));
+      float sill = q.y < 5.72 && q.y > 5.05 ? (1.0 - smoothstep(1.20, 1.62, abs((fract((along - 3.063) / 6.1261 + 0.5) - 0.5) * 6.1261))) * smoothstep(0.25, 0.60, vlN2(vec2(along * 6.0, 2.0))) : 0.0;
+      float wept = clamp(0.78 * drip * exp(-max(ledge, 0.0) / 2.1) + 0.42 * exp(-max(ledge, 0.0) / 0.22) + 0.62 * sill + 0.42 * smoothstep(0.50, 0.72, vlF2(u * vec2(0.42, 0.24) + 61.0)), 0.0, 1.0);
+      k = mix(mix(k, vec3(0.92 + 0.12 * vlF2(u * 0.5)), 0.66) * (1.0 + 0.5 * coat), vec3(1.0 + 0.8 * face), off) * lit_ * (1.0 - 0.45 * hair);                   ${'' /* the stucco is scored to look like the stone, and hides most of it */}
+      k *= mix(vec3(1.0), vec3(1.08, 1.09, 1.10), smoothstep(0.648, 0.666, gone) * (1.0 - off) * mid) * mix(vec3(1.0), vec3(0.56, 0.53, 0.50), wept);
+      hgt = mix(hgt * 0.35 + 0.030 - 0.006 * hair, mix(0.016 + 0.004 * vlN2(u * 31.0), 0.009 * smoothstep(0.0, 0.012, c.x), bare), off);
     }
   } else if (${is('brick')}) {
-    vec2 b = vlCourse(u, 0.062, 0.25, 0.3);
-    float mortar = 1.0 - smoothstep(0.004, 0.009 + px, b.x + 0.004 * (vlN2(u * 30.0) - 0.5));
-    k *= (0.62 + 0.62 * b.y) * mix(vec3(1.10, 0.92, 0.84), vec3(0.96, 1.14, 1.18), fract(b.y * 9.0));
-    k *= 0.86 + 0.28 * vlF2(u * 1.2);
+    ${'' /* Roman brick: thin and long, dull, no two of a tone, in beds of pale mortar nearly half as thick as they are. The town wall's arches are one piece with their legs */}
+    ${'' /* (civic.py arch_bricks()): over the springing the courses turn with the arch, and here and there the brick has gone from the stone behind it. */}
+    vec2 w = u; bool turned = false; vec2 at = vec2(0.0, q.y - 1.90); float bay_ = 0.0;
+    if (abs(q.x + 62.2) < 0.06 || abs(q.z + 33.2) < 0.06 || abs(q.z - 151.2) < 0.06) {
+      vec2 run_ = abs(q.x + 62.2) < 0.06 ? vec2(152.0 - q.z, 6.2) : q.z < 0.0 ? vec2(q.x + 63.0, 6.42105) : q.x < 0.0 ? vec2(q.x + 63.0, 6.675) : vec2(q.x - 9.6, 7.05714);      ${'' /* the four runs of the wall and how far apart its arches are in each (civic.py town_wall()) */}
+      bay_ = floor(run_.x / run_.y); at.x = run_.x - (bay_ + 0.5) * run_.y; turned = abs((at.y > 0.0 ? length(at) : abs(at.x)) - 2.48) < 0.27;
+    }
+    if (turned && at.y > 0.0) w = vec2(length(at) - 2.25, atan(at.x, at.y) * 2.48);
+    w.y += 0.010 * vlN2(vec2(w.x * 3.0, floor(w.y / 0.6))); vec2 b = vlCourse(w, 0.053, turned ? 0.40 : 0.29, 0.6);
+    float mortar = 1.0 - smoothstep(0.0062, 0.0105 + px, b.x + 0.006 * (vlN2(u * 30.0) - 0.5));
+    float afar = smoothstep(0.010, 0.032, px); mortar = mix(mortar, 0.20, afar);      ${'' /* where a pixel covers a course, no more mortar than there is: it went pink all over */}
+    #ifdef VL_DAY
+    const vec3 dull_ = vec3(1.20, 0.98, 0.80); const vec3 stone_ = vec3(1.04, 2.08, 2.60);      ${'' /* what makes of the brick's paint the wall's (paint.js, stone-tufa over stone-brick) */}
+    #else
+    const vec3 dull_ = vec3(1.20, 0.90, 1.12); const vec3 stone_ = vec3(0.80, 1.29, 1.56);
+    #endif
+    vec3 bare_ = diffuseColor.rgb * stone_; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * dull_, turned ? 0.66 : 0.58);
+    k *= mix(0.74, 0.46 + 0.62 * b.y, mix(0.35, 1.0, mid)) * mix(vec3(1.14, 0.90, 0.78), vec3(0.94, 1.04, 1.02), fract(b.y * 9.0));
+    k *= 0.62 + 0.62 * vlF2(u * 0.9);
     float face = vlMap(vlMapB, VL_ROCK, u / 0.8 + b.y * 5.0, ux / 0.8, uy / 0.8); vlRise += 0.006 * vlLast;
     k *= 1.0 + 1.0 * face;
-    k = mix(k, vec3(1.05, 1.40, 1.62), mortar * mix(0.4, 0.9, wide));
-    hgt = 0.005 * smoothstep(0.0, 0.014, b.x);
-    dirt = 0.6; run = 0.5;
+    k = mix(k, (dull_.b > 0.9 ? vec3(1.04, 1.18, 1.18) : vec3(1.22, 1.46, 1.62)) * (0.74 + 0.4 * vlN2(u * 4.0)), mortar * mix(0.42, 0.88, wide));
+    hgt = 0.004 * smoothstep(0.002, 0.018, b.x);
+    if (turned && !side) k *= vec3(0.50, 0.62, 0.72);
+    if (turned && side) {
+      k *= mix(vec3(1.0), mix(vec3(0.62, 0.55, 0.52), vec3(1.16, 1.02, 0.94), smoothstep(0.30, 0.70, 0.6 * vlN2(vec2(w.x * 1.5, w.y * 3.1) + bay_ * 7.0) + 0.4 * vlN2(vec2(w.x * 2.0, w.y * 8.3) + 11.0))), 0.45 + 0.55 * afar);      ${'' /* a few courses from one kiln, a few from another: what is seen of it from across the yards */}
+      float seed_ = bay_; float loss = vlF2(at * vec2(0.8, 0.7) + seed_ * 3.1) + 0.10 * (vlN2(at * 4.0 + seed_) - 0.5) + 0.10 * (b.y - 0.5);
+      float rim_ = at.y > 0.0 ? min(length(at) - 2.25, 2.71 - length(at)) : min(abs(at.x) - 2.25, 2.71 - abs(at.x)); loss = max(loss, 0.80 - 1.6 * max(rim_ - 0.085 * vlH2(vec2(floor(w.y / 0.168), step(2.48, at.y > 0.0 ? length(at) : abs(at.x)) + seed_)), 0.0) / 0.1);      ${'' /* toothed into the stone on either side, three courses at a time */}
+      float gone = smoothstep(0.700, 0.712, loss); float lip = smoothstep(0.670, 0.700, loss) * (1.0 - gone);
+      ${'' /* and there the wall's own courses go on, by the same sum as in 'ashlar' */}
+      vec2 m; vec2 h; vec2 s = u; s.y += 0.07 * (vlN2(vec2(along * 0.13, 2.0)) - 0.5) + 0.012 * vlN2(vec2(along * 1.9, 7.0)); float who = vlLaid(s, 0.60, 1.45, 0.62, m, h);
+      vec2 in_ = h - abs(s - m); float bed_ = smoothstep(0.004, 0.020 + px, min(in_.x, in_.y) - 0.014 * (vlN2(u * 9.0) - 0.45));
+      vec3 core = mix(bare_, vec3(dot(bare_, vec3(0.3, 0.6, 0.1))), 0.35) * (0.74 + 0.44 * who) * (1.0 + 0.9 * face) * mix(vec3(0.74, 0.70, 0.64), vec3(1.06), smoothstep(0.24, 0.66, vlF2(u * 0.36))) * mix(0.42, 1.0, bed_);
+      diffuseColor.rgb = mix(diffuseColor.rgb, core, gone); k = mix(k, vec3(1.0), gone) * (1.0 - 0.45 * gone * smoothstep(0.740, 0.708, loss)); k *= (1.0 - 0.15 * lip) * (1.0 - 0.34 * exp(-max(rim_, 0.0) / 0.035) * (1.0 - gone * mid)); hgt = mix(hgt + 0.012, 0.012 * bed_, gone);
+      float drop = max(5.08 - q.y, 0.0); float wet = smoothstep(0.46, 0.70, 0.62 * vlN2(vec2(along * 2.7 + 9.0, q.y * 0.10)) + 0.38 * vlN2(vec2(along * 11.0, q.y * 0.35))) * (1.0 - smoothstep(0.30, 1.0, drop / (0.6 + 8.0 * vlSq(vlN2(vec2(along * 0.8 + 30.0, 9.0))))));
+      k *= mix(vec3(1.0), vec3(0.42, 0.40, 0.38), 0.75 * wet);
+      float moss = smoothstep(0.60, 0.74, 0.62 * vlF2(u * 0.85 + 17.0) + 0.17 * vlN2(u * 6.0) + 0.17 * smoothstep(0.25, 0.85, -wn.z) + 0.24 * exp(-max(up, 0.0) / 0.55) + 0.12 * mortar * wide) * smoothstep(0.22, 0.62, 0.55 * vlN2(u * 15.0) + 0.45 * vlN2(u * 43.0));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * vec3(0.46, 0.50, 0.32), 0.78 * moss); k = mix(k, vec3(0.62 + 0.75 * vlN2(u * 52.0)), 0.75 * moss);
+    }
+    dirt = 0.6; run = turned ? 0.0 : 0.5;
     if (length(q.xz) < 17.5) {                                           ${'' /* the drum's relieving arches: under its stucco but where that is gone */}
-      float on = 1.0 - smoothstep(0.665, 0.690, vlGone(vec2(atan(q.x, q.z) * 15.6, q.y), up));
+      vec2 w_ = vec2(atan(q.x, q.z) * 15.6, q.y); vec3 a = vlArch(w_); float on = 1.0 - smoothstep(0.672, 0.680, vlGone(w_, up) + 0.030 * (vlN2(w_ * 9.0) - 0.5) + 0.018 * (vlN2(w_ * 23.0) - 0.5) * mid);
+      if (abs(a.x) < 0.40) { vec2 t = vlCourse(vec2(a.x + 0.40, a.y), 0.075, 0.80, 0.0); float m_ = 1.0 - smoothstep(0.004, 0.010 + px, t.x); k = mix(vec3(0.66 + 0.62 * t.y) * (0.9 + 0.8 * face), vec3(0.86, 0.96, 1.05), m_ * mix(0.35, 0.85, wide)); }      ${'' /* its bricks stand on edge round the opening */}
       vec3 shell = vlStucco * (0.94 + 0.12 * vlF2(u * 0.5)) * (1.0 + 0.35 * face) * clamp(dot(diffuseColor.rgb, vec3(0.4)) / dot(vlBrick, vec3(0.4)), 0.0, 1.0) * mix(vec3(0.62, 0.59, 0.55), vec3(0.80, 0.79, 0.77), smoothstep(0.24, 0.66, vlF2(u * 0.36)));
       diffuseColor.rgb = mix(diffuseColor.rgb, shell, on); k = mix(k, vec3(1.0), on);
     }
@@ -454,6 +684,23 @@ export const SURFACE = `
       float s = q.y < 0.19 ? 0.0 : q.y < 0.358 ? (q.y - 0.275) / 0.083 : q.y < 0.422 ? (0.390 - q.y) / 0.040 : q.y < 0.589 ? (q.y - 0.5055) / 0.0835 : 0.0; s = clamp(s, -0.94, 0.94) * mid; float l = sqrt(1.0 - s * s);
       vlTilt = vec3(wn.x * l, s, wn.z * l) - wn; vec3 cuts = abs(q.y - vec3(0.193, 0.390, 0.596)); k *= 1.0 - 0.58 * max(exp(-cuts.x / 0.010), max(exp(-cuts.y / 0.022), exp(-cuts.z / 0.010))) * mid; k *= 1.10;
     }
+    if (kind == ${FINISH.marble}.0 && q.z < 15.0 && q.y > 4.45 && q.y < 12.75 && vVlOwn.z <= 0.0 && dot(q.xz, q.xz) > 240.0 && dot(q.xz, q.xz) < 267.0) {
+      ${'' /* The drum's three cornices: cut in lengths, no two from one bed, their joints open; the lower edge of the slab that overhangs is broken away here and there. */}
+      float tier = q.y < 6.0 ? 4.70 : q.y < 10.0 ? 8.90 : 12.26; float w = atan(q.x, q.z) * 15.6; float at_ = w / 1.13 + 0.37 * tier; float n = vlH2(vec2(floor(at_), tier)); float e = min(fract(at_), 1.0 - fract(at_)) * 1.13;
+      k *= mix(vec3(0.89, 0.87, 0.83), vec3(1.07, 1.07, 1.06), n) * (1.0 - 0.42 * (1.0 - smoothstep(0.002, 0.005 + 0.6 * px, e)) * wide);
+      float over_ = q.y - tier; float bite = over_ > -0.03 && over_ < 0.24 ? 0.26 * smoothstep(0.76, 0.86, vlN2(vec2(w * 1.3, tier))) * (0.55 + 0.45 * vlN2(vec2(w * 9.0, tier))) - over_ : -1.0;
+      float gone_ = smoothstep(0.0, 0.006 + px, bite); k *= mix(1.0, 0.72 + 0.30 * vlN2(vec2(w * 21.0, q.y * 23.0)) - 0.30 * smoothstep(0.035, 0.0, bite), gone_ * wide); hgt -= 0.012 * gone_ * mid;
+      k *= mix(vec3(1.0), vec3(0.60, 0.57, 0.52), 0.75 * smoothstep(0.46, 0.74, vlN2(vec2(w * 3.1, tier + q.y * 0.3))) * smoothstep(0.42, 0.0, over_));
+    }
+    if (q.z > 82.0 && q.z < 96.0 && q.x > 11.0 && q.x < 21.0 && side && q.y < 6.7) {
+      ${'' /* The shrine, washed by two hundred winters: grey tongues down its podium from the cap, and down the wall from the beam. */}
+      #ifdef VL_DAY
+      k *= vec3(1.10, 1.115, 1.13);
+      #endif
+      float top_ = q.y < 1.26 ? 1.10 : 6.65; float fall_ = max(top_ - q.y, 0.0); float t = smoothstep(0.46, 0.76, 0.62 * vlN2(vec2(along * 2.7, top_ + q.y * 0.22)) + 0.38 * vlN2(vec2(along * 11.0, q.y * 0.5)));
+      k *= mix(vec3(0.60, 0.53, 0.43), vec3(1.0), smoothstep(0.02, 0.50, q.y + 0.45 + 0.34 * (vlN2(vec2(along * 1.9, 3.0)) - 0.5) + 0.10 * (vlN2(vec2(along * 13.0, q.y * 9.0)) - 0.5)));      ${'' /* splashed at the foot with what it stands on */}
+      k *= mix(vec3(1.0), vec3(0.54, 0.52, 0.49), clamp((q.y < 1.26 ? 0.95 : 0.55) * t * exp(-fall_ / (q.y < 1.26 ? 1.1 : 1.6)) + 0.30 * exp(-fall_ / 0.10), 0.0, 0.85));
+    }
     bool case_ = q.z > 18.9 && q.z < 19.4 && abs(q.x) < 3.3 && q.y < 5.02;
     if (kind == ${FINISH.marble}.0 && case_ && wn.z > 0.6 && q.y < 4.81) {
       ${'' /* The door's case: a jamb and a lintel each of one stone, cut in three faces that step out from the opening, and a roll round them. */}
@@ -470,8 +717,14 @@ export const SURFACE = `
     }
     hgt += 0.004 * vlN2(u * 6.0) * mid;
     if (vVlOwn.z > 0.0 && kind == ${FINISH.stone}.0) {                    ${'' /* a cut block: its arrises knocked round and pale, a chip out of one here and there, and a tone of its own */}
-      float a_ = vlArris(q.y) - 0.010 * (vlN2(u * 13.0) - 0.4) - 0.030 * smoothstep(0.72, 0.86, vlN2(u * 5.3 + 11.0));
-      k *= (0.86 + 0.24 * vVlSeed.x) * (1.0 + 0.30 * (1.0 - smoothstep(0.004, 0.016 + px, a_)) * mid) * (1.0 - 0.16 * exp(-max(a_ - 0.012, 0.0) / 0.05) * mid);
+      bool new_ = q.z < -20.0 && q.x < -9.0 || q.x > 54.0 && q.z > 76.0 && q.z < 86.0;      ${'' /* the masons' own, in the yard and under the arch: not rubbed down yet */}
+      float a_ = vlArris(q.y) - 0.010 * (vlN2(u * 13.0) - 0.4) - (new_ ? 0.055 : 0.030) * smoothstep(new_ ? 0.60 : 0.72, new_ ? 0.78 : 0.86, vlN2(u * 5.3 + 11.0));
+      if (new_) {                                                          ${'' /* the point's furrows, slantwise, a hand's breadth at a time, and pits where it bit */}
+        vec2 hand_ = floor(u * vec2(5.0, 7.0) + 0.6 * vlN2(u * 4.0)); float lean_ = 0.7 + 0.35 * (vlH2(hand_ + 5.0) - 0.5); float cut_ = u.x * lean_ + u.y + 0.010 * (vlN2(u * 19.0) - 0.5) + 0.02 * vlH2(hand_);
+        float furrow = abs(fract(cut_ * 38.0) - 0.5) * 2.0; float struck = smoothstep(0.42, 0.62, vlN2(vec2(cut_ * 38.0, (u.x - u.y) * 9.0))) * smoothstep(0.03, 0.06, a_); float pit = smoothstep(0.74, 0.86, vlN2(u * 47.0));
+        k *= 1.0 + (0.55 * (furrow - 0.55) * struck - 0.34 * pit) * mid; hgt += (0.0030 * furrow * struck - 0.003 * pit) * mid;
+      }
+      k *= (0.86 + 0.24 * vVlSeed.x) * (1.0 + (new_ ? 0.48 : 0.30) * (1.0 - smoothstep(0.004, 0.016 + px, a_)) * mid) * (1.0 - 0.16 * exp(-max(a_ - 0.012, 0.0) / 0.05) * mid);
       hgt += 0.010 * smoothstep(-0.004, 0.014, a_) * mid;
     }
     if (kind == ${FINISH.stone}.0 && vVlOwn.z <= 0.0 && abs(abs(q.x) - 26.8) < 0.75 && q.z > 32.0 && q.z < 80.0 && q.y < 0.08) {      ${'' /* the kerb along the fronts: splashed and dirty low down, its top polished where it is stepped on */}
@@ -480,10 +733,10 @@ export const SURFACE = `
     }
     if (!side && wn.y > 0.0) k *= mix(vec3(1.0), vec3(0.70, 0.69, 0.60), 0.8 * smoothstep(0.45, 0.72, vlF2(q.xz * 1.3 + q.y)));
     float hollow = 1.0 - dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) / dot(vlClean, vec3(0.3, 0.6, 0.1));
-    if (kind == ${FINISH.marble}.0) k *= mix(vec3(1.0), vec3(0.40, 0.34, 0.27), 0.9 * smoothstep(0.10, 0.52, hollow + 0.16 * (body - 0.5)) * mix(0.35, 1.0, smoothstep(0.6, 1.6, q.y)));
+    if (kind == ${FINISH.marble}.0) k *= mix(vec3(1.0), vec3(0.40, 0.34, 0.27), (q.z < 15.0 && q.z > -17.5 && dot(q.xz, q.xz) < 306.0 || q.z > 82.0 && q.z < 96.0 && abs(q.x - 16.0) < 5.0 ? 0.34 : 0.9) * smoothstep(0.10, 0.52, hollow + 0.16 * (body - 0.5)) * mix(0.35, 1.0, smoothstep(0.6, 1.6, q.y)));
     if (kind == ${FINISH.marble}.0 && q.z > 17.0 && q.z < 31.6 && abs(q.x) < 12.9 && q.y > 7.9) {
-      if (q.y < 9.58) k *= mix(vec3(1.06), vec3(0.34, 0.29, 0.23), 0.85 * smoothstep(0.02, 0.30, hollow + 0.10 * (vlN2(u * 9.0) - 0.5)));      ${'' /* the capitals: black in every fold */}
-      k *= 1.0 - 0.62 * (1.0 - smoothstep(0.004, 0.050, abs(q.y - 9.60)));               ${'' /* and the bed the beam lies on */}
+      if (q.y < 9.58) k *= mix(vec3(1.20, 1.19, 1.16), vec3(0.42, 0.37, 0.30), 0.78 * smoothstep(0.04, 0.42, hollow + 0.10 * (vlN2(u * 9.0) - 0.5)));      ${'' /* the capitals: pale at every tip, dark in every fold */}
+      k *= 1.0 - 0.34 * (1.0 - smoothstep(0.003, 0.020, abs(q.y - 9.60)));               ${'' /* and the bed the beam lies on */}
     }
     if (q.y > 0.0 && q.y < 0.62 && q.z > 21.0 && q.z < 31.2 && abs(q.x) < 12.0) {                 ${'' /* a shaft's base: the bake left the hollow between its two rolls black, and the model's rolls have twenty-four sides */}
       diffuseColor.rgb = mix(diffuseColor.rgb, vlClean, 0.62); k = mix(vec3(0.93, 0.91, 0.87), k, 0.40); vlRise *= 0.15;
@@ -523,6 +776,7 @@ export const SURFACE = `
       k *= mix(vec3(0.84, 0.80, 0.74), vec3(1.13, 1.13, 1.12), shaft_) * mix(0.86, 1.12, drum_) * mix(vec3(1.0), vec3(1.10, 1.0, 0.86), smoothstep(0.55, 0.95, fract(shaft_ * 7.3)));
       k *= mix(vec3(0.62, 0.58, 0.52), vec3(1.0), smoothstep(0.55, 2.3, q.y + 0.7 * (vlN2(vec2(round_ * 2.2, shaft_ * 40.0)) - 0.5)));
       k *= 1.0 - 0.40 * smoothstep(0.52, 0.78, vlN2(vec2(round_ * 4.6 + shaft_ * 30.0, q.y * 0.16))) * smoothstep(3.6, 8.2, q.y);
+      float rain_ = smoothstep(0.50, 0.72, vlN2(vec2(round_ * 9.5 + shaft_ * 50.0, q.y * 0.11 + shaft_ * 9.0))) * smoothstep(0.4, 6.5, q.y + 2.0 * shaft_); k *= mix(vec3(1.0), vec3(0.66, 0.665, 0.67), 0.55 * rain_ * (0.6 + 0.8 * vlN2(vec2(round_ * 31.0, q.y * 1.3))));      ${'' /* and thin grey runs a long way down */}
       ${'' /* The model has a flute in four flat strips: its hollow is turned here, so the light goes round in it. */}
       vec2 r_ = normalize(o); vec2 n_ = normalize(r_ - 1.05 * in_ * c * vec2(r_.y, -r_.x));
       vlTilt = vec3(n_.x, wn.y, n_.y) - wn;
@@ -533,13 +787,15 @@ export const SURFACE = `
       float a = dot(q.xz, normalize(vec2(-wn.z, wn.x) + vec2(1e-5, 0.0)));
       k -= 0.16 * vlRule(q.y / 0.26, 0.07) + 0.10 * vlRule(a / 0.34, 0.10);
     }
-    k *= mix(vec3(0.56, 0.54, 0.56), vec3(1.20, 1.32, 1.32), seed);
+    k *= mix(vec3(0.46, 0.41, 0.42), vec3(1.16, 1.26, 1.24), seed);
+    if (vVlOwn.z > 0.0) { float odd = fract(seed * 37.0); k *= odd > 0.955 ? vec3(1.55, 1.75, 1.80) : odd < 0.05 ? vec3(0.55, 0.52, 0.56) : vec3(1.0); }      ${'' /* one put in later, pale still, and one that was burnt */}
     float age = vlF2(q.xz * 0.9 + q.y * 0.6);
     k *= 0.80 + 0.36 * vlNoise(q * 3.1);
     float face = vlMap(vlMapB, VL_ROCK, u / 0.75, ux / 0.75, uy / 0.75); vlRise += 0.005 * vlLast;
     k *= 1.0 + 0.55 * face;
     vec3 grey = vlMoss * (0.75 + 0.5 * vlNoise(q * 17.0));
-    diffuseColor.rgb = mix(diffuseColor.rgb, grey, 0.72 * smoothstep(0.42, 0.68, age) * smoothstep(0.35, 0.65, vlNoise(q * 8.0)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, grey, 0.80 * smoothstep(0.38, 0.64, age) * smoothstep(0.32, 0.62, vlNoise(q * 8.0)));
+    float crust = smoothstep(0.60, 0.70, vlNoise(q * 5.2 + 11.0) * 0.6 + vlNoise(q * 21.0) * 0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.35, 0.29) * (0.8 + 0.4 * vlNoise(q * 60.0)), 0.55 * crust);      ${'' /* lichen, pale and dry, in rounds */}
   } else if (${is('clay')}) {
     ${'' /* Thrown ware, unglazed. The potter's fingers went up it in close rings, deepest from the shoulder down, now deeper and now shallower, and a wet cloth */}
     ${'' /* wiped some of them out. The clay is close: grit no larger than sand. Lime has come out on it dry and pale, the foot stands in the damp and is */}
@@ -590,6 +846,17 @@ export const SURFACE = `
     float rubbed = max((1.0 - smoothstep(0.002, 0.013, a_)) * mid, smoothstep(18.0, 90.0, bend_)); float palm = smoothstep(0.50, 0.75, vlN2(u * 3.1 + 40.0)) * exp(-vlSq((up - 0.95) / 0.45));
     k = mix(k, k * vec3(1.42, 1.38, 1.30) + 0.10, 0.85 * rubbed) * (1.0 - 0.40 * smoothstep(-6.0, -40.0, bend_)) * (1.0 - 0.18 * palm);
     vlGloss = -0.20 * max(rubbed, palm) - 0.10 * smoothstep(0.35, 0.7, weather);      ${'' /* its edges rubbed pale, polished where hands go */}
+    if (upright && side) {                                                 ${'' /* boards stood on end: knots, with the grain bent round them; grey where the sun has had them, black and soft at the foot where rain splashes */}
+      vec2 c_ = g2 * vec2(1.9, 7.5); vec2 id_ = floor(c_); float h_ = vlH2(id_ + 3.0); vec2 at_ = (fract(c_) - 0.5 - 0.5 * (vec2(fract(h_ * 13.7), fract(h_ * 31.1)) - 0.5)) / vec2(1.9, 7.5);
+      float r_ = length(at_ * vec2(0.62, 1.0)) / (0.010 + 0.012 * fract(h_ * 57.0)); float knot = step(h_, 0.30) * mid;
+      k *= 1.0 - knot * (0.62 * smoothstep(1.15, 0.75, r_) + 0.22 * smoothstep(3.2, 1.0, r_) * (0.5 + 0.5 * sin(r_ * 7.0)));
+      hgt -= 0.0015 * knot * smoothstep(1.2, 0.8, r_) * fine;
+    }
+    if (side) {
+      float high_ = up + 0.22 * (vlN2(vec2(along * 21.0, 3.0)) - 0.5) + 0.10 * (vlN2(vec2(along * 67.0, 9.0)) - 0.5); float foot_ = smoothstep(0.55, 0.02, high_); float silver = 0.22 + 0.40 * smoothstep(1.7, 0.45, high_) + 0.22 * smoothstep(0.5, 0.75, weather);
+      vec3 old_ = vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * vec3(1.16, 1.02, 0.90); diffuseColor.rgb = mix(diffuseColor.rgb, old_, upright ? silver : silver * smoothstep(0.9, 0.3, up));
+      k *= mix(vec3(1.0), vec3(0.42, 0.42, 0.40), 0.75 * foot_);
+    }
     dirt = 0.5;
   } else if (${is('bark')}) {
     ${'' /* A stone pine's: grey plates blushed with rose, flaked at their edges, in a net of dark cracks longer up than across. */}
@@ -634,7 +901,11 @@ export const SURFACE = `
     vlPaint = vlBurn; vlLit = 1.0;
   } else if (${is('fall', 'spray', 'splash')}) {
     k = mix(vec3(0.95, 1.02, 1.06), vec3(1.80, 1.60, 1.48), vlDeep);
+    #ifdef VL_DAY
     vlPaint *= 0.80 + 0.6 * vlDeep;
+    #else
+    vlPaint = vlPaint * (${is('fall')} ? 0.62 + 0.85 * vlDeep : 0.34 + 0.95 * vlDeep) + vec3(0.30, 0.34, 0.32) * smoothstep(0.75, 1.25, vlDeep);      ${'' /* the light is in the water: dim where it is a clear skin, bright where it breaks */}
+    #endif
   } else if (${is('seal')}) {
     ${'' /* The disc in the pediment: a sun with sixteen rays by day, a leaded rose window after hours. */}
     vec2 c = vec2(q.x, q.y - 14.03); float r = length(c); float turn_ = atan(c.x, c.y) / 6.2832;
@@ -662,8 +933,17 @@ export const SURFACE = `
       vec2 w = q.xz * 5.2;
       float far = length(q.xz - vec2(0.0, 55.0));
       float churn = vlN2(q.xz * 9.0 + vec2(t * 1.7, -t * 2.1)) * 0.6 + vlN2(q.xz * 23.0 - t * 3.0) * 0.4;
-      float lands = abs(far - (q.y > 1.5 ? 1.32 : 2.22));
-      float foam = smoothstep(0.30, 0.0, lands + 0.24 * (churn - 0.35)) * smoothstep(0.42, 0.72, churn);
+      float lands = abs(far - (q.y > 1.5 ? 1.32 : 2.22)); vec2 off_ = vec2(0.0); float tide = 0.0;
+      if (q.x > 40.0) {                                                    ${'' /* the tank by the aqueduct: its trough has four lions' jets, the tank over it the fall. Its place, 65.2 along and 51.7 to 55.3 across, is east_water.py's TANK, US and lands (world-models/town/districts/): move both, here and in the trough's wet stone further down */}
+        bool trough_ = q.y < 1.0; float lion_ = (clamp(floor((q.z - 65.2) / 1.64 + 2.0), 0.0, 3.0) - 1.5) * 1.64;
+        off_ = trough_ ? q.xz - vec2(52.33, 65.2 + lion_) : (q.xz - vec2(55.32, 65.2)) * vec2(1.4, 0.7);
+        lands = q.x > 51.7 && abs(q.z - 65.2) < 3.5 ? length(off_) : 9.0;
+        vec2 warp_ = 0.11 * (vec2(vlN2(q.xz * 5.0 + vec2(t * 0.7, 3.0)), vlN2(q.xz * 5.0 + vec2(9.0, -t * 0.6))) - 0.5);
+        float next_ = length(q.xz + warp_ - vec2(52.33, 65.2 + lion_ + (q.z > 65.2 + lion_ ? 1.64 : -1.64))) + (trough_ && abs(q.z - 65.2) < 2.46 ? 0.0 : 9.0); float near_ = length(off_ + warp_);
+        float broken = 0.30 + 1.0 * vlN2(q.xz * 6.5 - off_ / max(lands, 0.05) * t * 1.1 + 20.0); float gust_ = 0.65 + 0.35 * sin(t * 2.3 + 3.0 * lion_);      ${'' /* a jet does not fall evenly, and its splash breaks its own rings */}
+        tide = (sin(near_ * 68.0 - t * 11.0) * exp(-lands * 2.6) * smoothstep(0.05, 0.20, lands) * gust_ + 0.75 * sin(next_ * 59.0 - t * 10.0 + 1.3) * exp(-next_ * 1.5)) * broken * 0.8 * wide;      ${'' /* the rings that go out from where it falls */}
+      }
+      float foam = smoothstep(q.x > 40.0 ? 0.17 : 0.30, 0.0, lands + 0.24 * (churn - 0.35)) * smoothstep(0.42, 0.72, churn);
       float r1 = vlN2(w + vec2(t * 0.8, -t * 0.5)); float r2 = vlN2(w * 1.9 - vec2(t * 0.7, t * 0.9));
       float rings = 0.0; vec2 push = vec2(0.0);                            ${'' /* each drop's own ring, going out */}
       for (int i = 0; i < 2; i++) {
@@ -672,18 +952,19 @@ export const SURFACE = `
         float wave = sin((r - out_ * 0.52) * 62.0) * smoothstep(0.13, 0.0, abs(r - out_ * 0.46)) * (1.0 - out_) * smoothstep(0.5, 0.40, r);
         rings += wave; push += to / max(r, 0.02) * wave;
       }
-      rings *= exp(-lands * 1.1) * wide;
+      rings = (q.x > 40.0 ? 0.0 : rings * exp(-lands * 1.1) * wide * 1.5) + tide; if (q.x > 40.0) push = vec2(0.0);      ${'' /* in the tank nothing falls but the jets */}
       float net = pow(1.0 - abs(2.0 * vlN2(q.xz * 2.6 + 0.45 * vec2(r1, r2) + t * 0.11) - 1.0), 2.6) * pow(1.0 - abs(2.0 * vlN2(q.xz * 3.7 - 0.40 * vec2(r2, r1) - t * 0.13 + 9.0) - 1.0), 1.6) * 1.5;      ${'' /* the light it throws on its floor */}
       vec2 tile_ = q.xz * 1.9 + 0.10 * (vec2(r1, r2) - 0.5); vec2 cell_ = fract(tile_);
       float floor_ = (0.80 + 0.30 * vlH2(floor(tile_))) * mix(0.72, 1.0, smoothstep(0.0, 0.05, min(min(cell_.x, 1.0 - cell_.x), min(cell_.y, 1.0 - cell_.y))));
       #ifdef VL_DAY
-      k = vec3(0.46, 0.33, 0.185) * floor_ * (0.62 + 0.70 * net) * mix(0.70, 1.0, smoothstep(3.3, 2.4, far)) + vec3(0.20, 0.17, 0.15) * rings;
+      k = vec3(0.46, 0.33, 0.185) * floor_ * (0.62 + 0.70 * net) * mix(0.70, 1.0, smoothstep(3.3, 2.4, far)) + vec3(0.27, 0.24, 0.21) * rings;
       k = mix(k, vec3(2.0, 1.18, 0.95), 0.62 * foam);
       #else
-      k *= 0.12 + 0.30 * floor_ + 0.75 * net * floor_ + 0.36 * rings + 1.0 * foam;
+      if (q.x > 40.0 && q.y < 1.0) k *= 0.50;                                ${'' /* the trough lies under its own lamp */}
+      k *= max(0.05 + 0.20 * floor_ + 1.05 * net * floor_ + 0.42 * rings + 1.1 * foam, 0.16);
       #endif
       hgt = 0.020 * r1 + 0.012 * r2;
-      vlRipple = vec3(r1 - 0.5, 0.0, r2 - 0.5) * 0.17 + vec3(push.x, 0.0, push.y) * 0.16 * exp(-lands * 1.1) * wide;
+      vlRipple = vec3(r1 - 0.5, 0.0, r2 - 0.5) * 0.17 + (vec3(push.x, 0.0, push.y) * 0.16 * exp(-lands * 1.1) + vec3(off_.x, 0.0, off_.y) / max(lands, 0.05) * 0.13 * tide) * wide;
     }
     vlMirror = 0.85;
     vlPaint *= k;
@@ -781,7 +1062,7 @@ export const SURFACE = `
     float over = sin(3.14159 * (w.x + row)); float round_ = sqrt(max(1.0 - f * f, 0.0)); float n = vlH2(vec2(row, 7.0));
     float near_ = 1.0 - smoothstep(0.0018, 0.0055, px);
     float high = round_ * (0.55 + 0.45 * over);
-    k *= mix(vec3(0.80), vec3(0.22, 0.19, 0.17) + vec3(1.02, 1.0, 0.96) * smoothstep(0.0, 0.85, high), near_) * mix(vec3(0.80, 0.76, 0.70), vec3(1.16, 1.12, 1.04), n);
+    k *= mix(vec3(0.80), vec3(0.22, 0.19, 0.17) + vec3(1.02, 1.0, 0.96) * smoothstep(0.0, 0.85, high), near_) * mix(vec3(0.74, 0.60, 0.50), vec3(1.20, 1.16, 1.06), n);      ${'' /* some peeled, some with their red bark on */}
     k *= 1.0 + 0.30 * (vlN2(vec2(w.x * 2.0, w.y * 6.0)) - 0.5) * near_ + 0.35 * (vlN2(u * 9.0) - 0.5);
     hgt = 0.0042 * high * near_; vlGloss = -0.18 * high; dirt = 0.3;
   } else if (${is('straw')}) {
@@ -816,11 +1097,11 @@ export const SURFACE = `
   } else if (${is('metal')}) {
     ${'' /* Iron: black from the fire, rust in blotches and in every angle, bright along the edges that are handled. */}
     float bend_ = vlBend(wn, qx, qy) * fine; vec3 v = normalize(cameraPosition - q);
-    float rust = 0.80 * smoothstep(0.42, 0.86, 0.40 * vlNoise(q * 9.0) + 0.34 * vlNoise(q * 41.0) + 0.26 * vlNoise(q * 117.0) + 0.22 * smoothstep(-10.0, -60.0, bend_)); float hammer = vlNoise(q * 63.0);
+    float rust = 0.88 * smoothstep(0.37, 0.78, 0.40 * vlNoise(q * 9.0) + 0.34 * vlNoise(q * 41.0) + 0.26 * vlNoise(q * 117.0) + 0.22 * smoothstep(-10.0, -60.0, bend_)); float hammer = vlNoise(q * 63.0);
     float bright = max(smoothstep(60.0, 260.0, bend_), 1.0 - smoothstep(0.0005, 0.0035, vlArris(q.y))) * mid;
     k *= (0.72 + 0.50 * hammer) * (1.0 + 1.5 * pow(1.0 - clamp(dot(wn, v), 0.0, 1.0), 3.0));
     #ifdef VL_DAY
-    const vec3 rust_ = vec3(0.105, 0.050, 0.026);
+    const vec3 rust_ = vec3(0.150, 0.066, 0.031);
     #else
     const vec3 rust_ = vec3(0.046, 0.023, 0.019);
     #endif
@@ -854,7 +1135,7 @@ export const SURFACE = `
     vec3 end_ = vec3(0.60 * cos(lies_), 0.80, 0.60 * sin(lies_)); vec2 o_ = own_ ? vVlOwn.xy / vVlOwn.zw : wn.xz; float h = own_ ? vVlSeed.y : 0.5 + 0.5 * dot(wn, end_); float turn_ = atan(o_.x, o_.y + 1e-5); float out_ = length(o_);
     float cloud = vlNoise(q * 24.0 + s * 40.0); float fog_ = vlNoise(q * 61.0 + s * 20.0);
     float sun_ = smoothstep(-0.80, 0.50, dot(o_, vec2(cos(lies_ + 1.0), sin(lies_ + 1.0))) + 0.45 * (h - 0.5) + 0.9 * (cloud - 0.5));
-    float seam = own_ ? exp(-vlSq(out_ * vVlOwn.z * sin(0.5 * (turn_ - 6.2832 * s3)) * 2.0 / 0.0022)) * smoothstep(0.02, 0.30, h) * fine : 0.0;
+    float seam = own_ ? exp(-vlSq(out_ * vVlOwn.z * sin(0.5 * turn_) * 2.0 / 0.0022)) * smoothstep(0.02, 0.30, h) * fine : 0.0;
     float stem_ = own_ ? smoothstep(0.30, 0.02, out_) * smoothstep(0.70, 0.90, h) : smoothstep(0.970, 0.995, h) * mid; vec3 to = c_; float polish = 0.35;
     if (c_.b > 0.99) {
       float film = smoothstep(0.26, 0.58, 0.6 * cloud + 0.4 * fog_) * (0.55 + 0.45 * h);
@@ -865,14 +1146,14 @@ export const SURFACE = `
         float band = abs(fract(atan(wn.x, wn.z) * 1.7507 + 0.16 * (vlNoise(q * 34.0 + s * 9.0) - 0.5) + 0.10 * (fog_ - 0.5)) - 0.5) * 2.0; to = mix(vec3(0.20, 0.42, 0.10), vec3(0.80, 1.00, 0.32), max(smoothstep(0.42, 0.62, band), smoothstep(0.90, 0.99, abs(wn.y)))); polish = 0.55;
       }
     } else if (c_.g > 0.42) {
-      float ripe = smoothstep(0.42, 0.62, 0.7 * vlN2(q.xz * 1.3 + 7.0) + 0.3 * s2); to = mix(vec3(0.96, 0.54, 0.030), vec3(1.0, 0.34, 0.022), ripe) * (0.84 + 0.20 * sun_);
+      float ripe = smoothstep(0.42, 0.62, 0.7 * vlN2(q.xz * 1.3 + 7.0) + 0.3 * s2); to = mix(vec3(1.05, 0.76, 0.105), vec3(1.05, 0.62, 0.065), ripe) * (0.84 + 0.20 * sun_);
       hgt = -0.00016 * smoothstep(0.50, 0.75, vlNoise(q * 390.0)) * fine; to = mix(to, vec3(0.42, 0.44, 0.08), 0.55 * stem_); polish = 0.50;
     } else if (c_.g > 0.20) {
       to = mix(vec3(1.06, 0.47, 0.105), vec3(0.74, 0.085, 0.050), smoothstep(0.05, 0.85, sun_)) * (1.0 - 0.38 * seam) * (1.0 + 0.40 * turned * turned); polish = 0.05;      ${'' /* the nap is pale where it is seen along */}
     } else {
       float streak = vlN2(vec2(turn_ * 8.0 + s * 50.0, h * 1.6)); float green_ = (1.0 - smoothstep(0.02, 0.46, sun_ + 0.55 * (streak - 0.5))) * smoothstep(0.66, 0.56, s3);
-      to = mix(mix(vec3(0.62, 0.028, 0.026), vec3(1.04, 0.085, 0.045), 0.65 * streak + 0.35 * cloud), vec3(0.92, 0.50, 0.07), 0.80 * green_); to = mix(to, vec3(0.62, 0.42, 0.10), 0.7 * stem_);
-      to *= 1.0 + 0.30 * smoothstep(0.86, 0.94, vlNoise(q * 210.0)) * fine; polish = 0.80;
+      to = mix(mix(vec3(0.56, 0.030, 0.016), vec3(0.98, 0.130, 0.040), 0.65 * streak + 0.35 * cloud), vec3(0.92, 0.50, 0.07), 0.85 * green_); to = mix(to, vec3(0.62, 0.42, 0.10), 0.7 * stem_);
+      to *= 1.0 + 0.30 * smoothstep(0.86, 0.94, vlNoise(q * 210.0)) * fine; polish = 0.52;
     }
     if (own_) to = mix(to, vec3(0.26, 0.17, 0.08), smoothstep(0.17, 0.10, out_) * smoothstep(0.84, 0.90, h));      ${'' /* the stalk, or where it was */}
     else to = mix(to, vec3(0.22, 0.15, 0.07), 0.8 * smoothstep(0.990, 0.997, h) * mid);
@@ -1017,6 +1298,16 @@ export const SURFACE = `
     vec3 pale = mix(vlPaint, vec3(1.0), 0.45);
     vlPaint = mix(vlPaint * vlPaint * 0.62, vlPaint, smoothstep(0.10, 0.85, faces * (0.62 + 0.55 * cloud) + 0.18 * wn.y)); vlPaint = mix(vlPaint, pale, 0.55 * spot + 0.30 * pow(faces, 6.0));
     vlLit = min(vlLit, 1.05); vlGloss = -0.2;
+  } else if (${is('sacking')}) {
+    ${'' /* Hemp, spun coarse: a sack's open weave, each thread of its own tone and thickness, dark where they cross; on a rope, which is no thicker than two of them, its strands. */}
+    float bend_ = vlBend(wn, qx, qy) * mid; float seen_ = 1.0 - smoothstep(0.0014, 0.0036, px);
+    vec2 t_ = u / 0.0056 + 0.35 * vec2(vlN2(u.yx * vec2(31.0, 7.0)), vlN2(u * vec2(31.0, 7.0) + 5.0)); vec2 id_ = floor(t_); vec2 f_ = 2.0 * abs(fract(t_) - 0.5);
+    float over_ = mod(id_.x + id_.y, 2.0); float warp_ = (1.0 - f_.x * f_.x) * mix(0.55, 1.0, over_); float weft_ = (1.0 - f_.y * f_.y) * mix(1.0, 0.55, over_); float high_ = max(warp_, weft_);
+    float tone_ = warp_ > weft_ ? vlH2(vec2(id_.x, 3.0)) : vlH2(vec2(id_.y, 11.0));
+    k *= mix(vec3(0.80), mix(vec3(0.24, 0.20, 0.15), vec3(1.16, 1.12, 1.04), smoothstep(0.10, 0.95, high_)) * (0.80 + 0.34 * tone_), seen_);
+    k *= (0.80 + 0.36 * vlF2(u * 5.0 + 3.0)) * (1.0 + 0.24 * (vlN2(vec2(u.x * 150.0, u.y * 6.0)) - 0.5) * mid + 0.24 * (vlN2(vec2(u.x * 6.0, u.y * 150.0) + 9.0) - 0.5) * mid);      ${'' /* slubs, and where it has been wet */}
+    k *= mix(1.0, 0.66, smoothstep(-4.0, -40.0, bend_)) * (1.0 + 0.14 * smoothstep(10.0, 90.0, bend_)); if (side) k *= 0.88;
+    hgt = 0.0011 * high_ * seen_; vlGloss = 0.10; vlThin = 1.0;
   } else if (${is('cloth')}) {
     k *= 0.88 + 0.24 * vlF2(u * 1.4 + q.y);
     k *= 1.0 + (0.14 * (vlN2(vec2(q.z * 150.0, q.x * 9.0)) - 0.5) + 0.14 * (vlN2(vec2(q.z * 9.0, (q.x + q.y) * 150.0)) - 0.5)) * fine + 0.10 * (vlN2(vec2(q.z * 46.0, q.x * 3.0)) - 0.5) * mid;
@@ -1027,6 +1318,13 @@ export const SURFACE = `
     float width = spread && abs(wn.y) > 0.35 ? fract(q.z / 0.74) : 0.5;                 ${'' /* an awning is sewn of widths */}
     k *= 1.0 - 0.34 * (1.0 - smoothstep(0.02, 0.03 + px, min(width, 1.0 - width) * 0.74)) * wide;
     if (spread) k *= mix(0.90, 1.07, step(0.5, fract(q.z / 1.48 + 0.01)));
+    #ifdef VL_DAY
+    if (spread && q.z > 32.0 && q.z < 80.0) {                              ${'' /* years of sun on the shops' awnings, each its own number of them: bleached on top, most along the middle, less down the valance; a tide mark where rain has stood */}
+      float years = vlH2(vec2(floor((q.z - 37.7) / 6.17), 3.0 + step(0.0, q.x))); float cloud = vlF2(q.xz * vec2(1.1, 0.7) + 7.0);
+      float gone = (abs(wn.y) > 0.35 ? 1.0 : 0.55) * (0.26 + 0.30 * years) * mix(0.75, 1.25, cloud); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.49, 0.41), clamp(gone, 0.0, 0.62));
+      float stood = abs(cloud - 0.56); k *= 1.0 - 0.16 * (1.0 - smoothstep(0.004, 0.022, stood)) * mid - 0.07 * smoothstep(0.56, 0.62, cloud);
+    }
+    #endif
     hgt = 0.018 * vlN2(vec2((q.x + q.z) * 2.3, q.y * 1.1)) * wide;
     if (spread && abs(wn.y) > 0.35) { float bow = 0.5 + 0.5 * cos(q.z / 1.48 * 6.2832 + 1.2 * vlN2(q.xz * 0.9)); hgt += 0.045 * bow; k *= 0.86 + 0.20 * bow; }      ${'' /* it bellies between its ropes */}
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * vec3(1.12, 1.0, 0.95), 0.30 + 0.12 * vlF2(u * 0.9));
@@ -1041,8 +1339,16 @@ export const SURFACE = `
     #ifndef VL_DAY
     if (q.y > 4.2 && q.y < 7.4) storey_ = 2.0;                            ${'' /* the upper floor's windows are whole */}
     #endif
-    float id = vlH2(vec2(floor(bay), storey_ + (q.x > 0.0 ? 9.0 : 3.0)));
+    float cell = floor(bay);
+    #ifndef VL_DAY
+    front = front || (storey_ == 2.0 && abs(wn.x) > 0.7 && abs(q.x) < 4.8 && q.z > 101.0 && q.z < 151.0);      ${'' /* and the street's four fronts */}
+    if (front && storey_ == 2.0) { vec4 w_ = vlRowWindow(q); lx = w_.x; cell = w_.y; }
+    #endif
+    float id = vlH2(vec2(cell, storey_ + (q.x > 0.0 ? 9.0 : 3.0)));
     float who = fract(id * 7.13);
+    #ifndef VL_DAY
+    if (front && storey_ == 2.0) who = 0.14 + 0.86 * who;                  ${'' /* which of these are dark is the builder's to say */}
+    #endif
     vec2 pane = floor(vec2(along + q.y * 0.78, along - q.y * 0.78) / 0.20);
     float jit = vlH2(pane + id * 9.0);
     #ifndef VL_DAY
@@ -1062,8 +1368,9 @@ export const SURFACE = `
       vec2 s = mid2 - vec2(walk, -0.02 + 0.012 * sin(vlTime * 3.1 + id * 9.0)); float who_ = min(length(s * vec2(1.12, 1.0)) - 0.115, max(abs(s.x) - 0.24 + 0.30 * max(s.y + 0.16, 0.0), s.y + 0.15));
       room *= mix(0.24, 1.0, smoothstep(-0.03, 0.06, who_));
     }
-    float lit_ = level * (0.58 + 0.80 * near) * room * (0.84 + 0.30 * jit);
+    float lit_ = level * (0.58 + 0.80 * near) * room * (0.91 + 0.17 * jit);
     vlPaint *= lit_ * mix(vec3(1.0, 0.36 + 0.10 * cool, 0.08 + 0.10 * cool), vec3(1.0, 0.90, 0.72 + 0.10 * cool), smoothstep(0.10, 1.50, lit_));      ${'' /* the dimmer the redder, as lamplight is */}
+    if (front) vlPaint *= vlTallow(cell);
     float drawn = who > 0.45 && who < 0.62 ? 1.0 : 0.0;                  ${'' /* a curtain over one light, or over both */}
     float hang = step(who < 0.55 ? 0.0 : -9.0, lx) * drawn;
     vec3 cloth_ = fract(id * 53.0) < 0.5 ? vec3(1.0, 0.44, 0.28) : vec3(1.0, 0.82, 0.52);
@@ -1075,8 +1382,33 @@ export const SURFACE = `
       vlPaint *= mix(0.16, 1.0, smoothstep(-0.008, 0.012, jug));
     }
     #endif
-    vlRipple = (vec3(jit, fract(jit * 9.0), fract(jit * 57.0)) - 0.5) * 0.10;
+    #ifdef VL_DAY
+    if (diffuseColor.g > 0.05) {                                         ${'' /* 'stone-chamber': the shutters stand open on a room, two paces deep, with what light the window lets into it */}
+      vec2 at_ = vec2(abs(wn.x) > abs(wn.z) ? vVlOwn.y : vVlOwn.x, (vVlSeed.y - 0.5) * 1.3); float s = vVlSeed.x;
+      vec3 in_ = q - cameraPosition; float to_ = max(abs(dot(in_, wn)), 0.2 * length(in_));
+      vec2 past = vec2(abs(wn.x) > abs(wn.z) ? in_.z : in_.x, in_.y) / to_;
+      float roof = (0.98 - at_.y) / max(past.y, 0.01); float wall = (1.45 - sign(past.x) * at_.x) / max(abs(past.x), 0.01); float deep = min(1.7, min(roof, wall));
+      vec2 back = at_ + past * deep;                                     ${'' /* mostly the upper half of the far wall, as it is seen from the street */}
+      vec3 coat = s < 0.36 ? vec3(0.46, 0.33, 0.18) : s < 0.70 ? vec3(0.36, 0.14, 0.09) : vec3(0.22, 0.29, 0.25);
+      vec3 room = coat * (0.75 + 0.45 * vlN2(back * 2.3 + s * 40.0)); room = mix(room, vec3(0.44, 0.37, 0.27), smoothstep(0.70, 0.72, back.y));
+      room *= (1.0 - 0.60 * smoothstep(0.024, 0.012, abs(back.y - 0.70))) * mix(1.0, 0.55, smoothstep(0.3, 1.2, abs(back.x)));      ${'' /* darker into the corners */}
+      if (deep == roof) room = mix(vec3(0.10, 0.06, 0.035), vec3(0.30, 0.20, 0.12), smoothstep(0.10, 0.13, abs(fract(back.x / 0.42 + s) - 0.5)));      ${'' /* joists and the boards over them */}
+      else if (deep < 1.7) room *= 0.62;
+      else {
+        vec2 g = back - vec2(0.9 * (fract(s * 13.0) - 0.5), 0.30); float shelf = max(abs(g.x) - 0.46, abs(g.y) - 0.024);      ${'' /* a shelf of jars, and a press against the far wall */}
+        float n = floor(g.x / 0.18 + 0.5); float jar = max(length((g - vec2(n * 0.18, 0.115)) * vec2(1.0, 0.70)) - 0.050 - 0.022 * fract(s * 7.0 + n * 0.37), abs(n) - 2.4);
+        room = mix(vec3(0.13, 0.075, 0.04), room, smoothstep(0.0, 0.014, shelf)); room = mix(fract(n * 0.41 + s) < 0.5 ? vec3(0.50, 0.22, 0.12) : vec3(0.50, 0.44, 0.33), room, smoothstep(0.0, 0.014, jar));
+        room = mix(vec3(0.17, 0.10, 0.055), room, smoothstep(0.0, 0.014, max(abs(back.x + 0.9 * (fract(s * 13.0) - 0.5)) - 0.36, back.y - 0.06)));
+      }
+      diffuseColor.rgb = room * 1.3 * mix(1.0, 0.50, deep / 1.7); vlMirror = 0.0; vlGloss = -0.3;
+    } else
+    #endif
+    { vlRipple = (vec3(jit, fract(jit * 9.0), fract(jit * 57.0)) - 0.5) * 0.10;
     vlMirror = 0.7;
+    #ifndef VL_DAY
+    if (diffuseColor.r < 0.05) { vlMirror = 0.22; vlRipple *= 0.4; }      ${'' /* one with no lamp in it: some panes had a lit front in them, whole, and looked broken */}
+    #endif
+    }
   } else if (${is('hill')}) {
     ${'' /* The near slopes: fields and olive yards on terraces, scrub in the folds, dry grass over what is too steep, and here and there the rock. */}
     float a = atan(q.x, q.z - 50.0) * 240.0;
@@ -1420,6 +1752,14 @@ export const SURFACE = `
     if (!side) { k *= (1.0 - 0.34 * exp(-t / 0.05) - 0.16 * exp(-t / 0.22)) * (1.0 + 0.10 * exp(-(0.62 - t) / 0.012) - 0.12 * exp(-abs(0.62 - t - 0.030) / 0.010) * vlN2(u * 9.0)); k *= mix(vec3(0.90, 0.86, 0.79), vec3(1.02), max(0.7 * foot, smoothstep(0.35, 0.65, vlF2(u * 1.1)))); }
     k *= 1.0 - 0.34 * smoothstep(0.34, 0.12, worn) * mid;
   }
+  if (q.x > 51.55 && q.x < 53.3 && abs(q.z - 65.2) < 3.75 && q.y < 0.68 && kind == ${FINISH.stone}.0) {
+    ${'' /* The trough of the four lions (its place is east_water.py's TANK, as in the water above): dark where its lip is wet, runs down its front where it slops over, and a white crust where they dry. */}
+    float lion_ = (clamp(floor((q.z - 65.2) / 1.64 + 2.0), 0.0, 3.0) - 1.5) * 1.64; float beside = abs(q.z - 65.2 - lion_);
+    float ragged = vlN2(vec2(q.z * 7.0, q.x * 9.0 + q.y * 1.2)); float run_ = vlF2(vec2(q.z * 5.5 + 0.25 * vlN2(vec2(q.z * 9.0, q.y * 6.0)), q.y * 0.45 + 3.0)) * 0.7 + vlN2(vec2(q.z * 33.0, q.y * 1.1)) * 0.3;
+    float wet_ = q.x < 51.82 ? (side ? 0.85 * smoothstep(0.44, 0.72, run_ + 0.22 * (q.y - 0.35)) : smoothstep(0.25, 0.6, ragged + 0.35 * smoothstep(51.72, 51.84, q.x))) : smoothstep(0.30, 0.02, abs(q.y - 0.50) + 0.16 * (ragged - 0.5)) + smoothstep(0.55, 0.15, beside + 0.3 * (ragged - 0.5)) * step(52.7, q.x);
+    wet_ = clamp(wet_, 0.0, 1.0); float crust_ = smoothstep(0.02, 0.35, wet_) * smoothstep(0.95, 0.45, wet_);
+    k *= mix(vec3(1.0), vec3(0.46, 0.475, 0.44), wet_); k = mix(k, vec3(1.18, 1.16, 1.08), 0.55 * crust_ * smoothstep(0.30, 0.62, vlN2(u * 23.0))); vlGloss = min(vlGloss, -0.34 * wet_);
+  }
   if (across >= 0.0) {
     k *= 1.0 - 0.55 * (1.0 - smoothstep(0.003, 0.006 + 0.8 * px, across)) * wide;
     k *= 1.0 - 0.10 * exp(-across * 16.0);
@@ -1436,7 +1776,13 @@ export const SURFACE = `
     vec2 hit = vec2(spout * 0.7854 * well, well - 3.90); float hitR = length(hit);                                   ${'' /* where the rope of water breaks on the step: froth, and rings running off through the wet */}
     float froth_ = side || q.y > 0.0 ? 0.0 : smoothstep(0.105, 0.015, hitR + 0.10 * (vlN2(hit * 26.0 + vlTime * 3.0) - 0.5) + 0.05 * (vlN2(hit * 71.0 - vlTime * 5.0) - 0.5)) * (0.55 + 0.45 * vlN2(hit * 60.0 + vlTime * 4.0));
     float runs = side || q.y > 0.0 ? 0.0 : sin(hitR * 95.0 - vlTime * 11.0) * smoothstep(0.42, 0.10, hitR) * wide;
-    k *= mix(vec3(1.0), vec3(0.50, 0.55, 0.42), 0.85 * splash) * (1.0 + 0.10 * runs);
+    k *= mix(vec3(1.0), vec3(0.50, 0.535, 0.455), 0.85 * splash) * (1.0 + 0.10 * runs);
+    if (well > 3.3 && q.y < 0.05) {                                      ${'' /* its steps: grey with feet and years, tide marks where the spill dries, lime along their edges */}
+      float mark_ = vlF2(q.xz * 1.7 + 5.0); float tide_ = 1.0 - smoothstep(0.0, 0.035, abs(mark_ - 0.52)); float crust_ = smoothstep(0.08, 0.30, wet) * smoothstep(0.65, 0.35, wet);
+      k *= mix(vec3(0.62, 0.67, 0.76), vec3(0.84, 0.88, 0.95), smoothstep(0.35, 0.65, vlF2(q.xz * 0.9 + 2.0))) * (1.0 - 0.20 * smoothstep(0.50, 0.60, mark_)) * (1.0 - 0.16 * tide_ * mid);
+      k = mix(k, vec3(1.06, 1.05, 1.0), 0.32 * crust_ * smoothstep(0.38, 0.62, vlF2(vec2(0.8 * q.x - 0.6 * q.z, 0.6 * q.x + 0.8 * q.z) * 11.0)));
+    }
+    if (!side && q.y < 0.05) { float way_ = hit.y > 0.0 ? 0.45 : 1.25; float soaked = smoothstep(0.52, 0.32, length(hit * vec2(1.0 + 0.9 * smoothstep(0.1, 0.6, hit.y), way_)) + 0.34 * (vlF2(q.xz * 4.7 + 3.0) - 0.5) + 0.10 * (vlN2(q.xz * 23.0) - 0.5)); k *= mix(vec3(1.0), vec3(0.54, 0.54, 0.57), soaked); vlGloss = min(vlGloss, -0.45 * soaked); vlMirror = max(vlMirror, 0.10 * soaked); }      ${'' /* a dark wet place under each lion */}
     k = mix(k, vec3(1.45, 1.55, 1.62), 0.62 * froth_);
     #ifndef VL_DAY
     vlPaint = mix(vlPaint, vec3(0.13, 0.62, 0.68), step(0.001, froth_)); vlLit = max(vlLit, 0.55 * froth_);
@@ -1658,12 +2004,21 @@ vec3 vlShown(vec3 p, vec3 r, bool ground) {
   return mix(c, wall, mix(0.55, hid, seam));
 }
 #if VL_LAMPS > 0
+${'' /* On the floor, the lamps that one in the view can show and no others (sight.js, mirrored()), in the same order. */}
+#ifdef VL_OF_FLOOR
+uniform vec4 vlGlintAt[VL_LAMPS]; uniform vec4 vlGlintOf[VL_LAMPS];
+#define VL_GLINT_AT vlGlintAt
+#define VL_GLINT_OF vlGlintOf
+#else
+#define VL_GLINT_AT vlLampAt
+#define VL_GLINT_OF vlLampOf
+#endif
 vec3 vlGlints(vec3 p, vec3 r) {
   vec3 sum = vec3(0.0); float low = 1.0 - smoothstep(0.42, 0.74, r.y);      ${'' /* looked steeply down on, a lamp in the paving was a round spot with nothing to have thrown it */}
   if (low <= 0.0) return sum;
   for (int i = 0; i < VL_LAMPS; i++) {
-    if (vlLampAt[i].w <= 0.0) break;                                  ${'' /* the list is longer than its lamps */}
-    vec3 to = vlLampAt[i].xyz - p;
+    if (VL_GLINT_AT[i].w <= 0.0) break;                                  ${'' /* the list is longer than its lamps */}
+    vec3 to = VL_GLINT_AT[i].xyz - p;
     float s = dot(to, r);
     if (s <= 0.0) continue;
     vec3 off = to - r * s;
@@ -1671,7 +2026,7 @@ vec3 vlGlints(vec3 p, vec3 r) {
     float d2 = dot(off.xz, off.xz) + off.y * off.y * 0.022;           ${'' /* a lamp in broken water is a column, bright at its core */}
     float e = d2 / (w * w);
     if (e > 40.0) continue;
-    vec3 c = vlLampOf[i].rgb; if (vlFire(c)) c *= vec3(0.26, 0.36, 0.30) * smoothstep(9.0, 18.0, s);      ${'' /* a fire sits deep in its forge or its oven: the paving sees its glow and not itself */}
+    vec3 c = VL_GLINT_OF[i].rgb; if (vlFire(c)) c *= vec3(0.26, 0.36, 0.30) * smoothstep(9.0, 18.0, s);      ${'' /* a fire sits deep in its forge or its oven: the paving sees its glow and not itself */}
     sum += c * (0.55 * exp(-e * 2.2) + 0.32 / (1.0 + e * e * 2.0)) / (1.0 + 0.012 * s * s);
   }
   return sum * low;
@@ -1894,7 +2249,7 @@ float vlCov = 0.0;
   } else if (kind == ${FINISH.fall}.0) {                                  ${'' /* over a bowl's lip: a film that parts into threads, the threads into drops */}
     ${'' /* Told by when a drop left the lip, not by where it is: so the pattern keeps with the water, drawn out as it gathers speed. */}
     float x = a.x * vVlOwn.z * 2.0; float wide_ = vVlOwn.z;
-    float lip = distance(vVlPos.xz, vec2(0.0, 55.0)) < 1.72 ? 3.95 : 2.665;
+    bool high_ = vVlPos.x > 40.0; float lip = high_ ? 10.04 : distance(vVlPos.xz, vec2(0.0, 55.0)) < 1.72 ? 3.95 : 2.665;      ${'' /* the aqueduct's fall, or one of the fountain's bowls */}
     float down = max(lip - vVlPos.y, 0.0); float fallen = sqrt(down * 0.204); float when = fallen - f;
     float near_ = 1.0 - smoothstep(0.009, 0.034, fwidth(x));
     float drawn = x / (1.0 - 0.34 * smoothstep(0.0, 1.5, down));       ${'' /* its own skin draws it together */}
@@ -1909,11 +2264,12 @@ float vlCov = 0.0;
     float far_ = smoothstep(0.34, 0.72, vlN2(vec2(drawn * 8.0 + sd * 91.0, when * 1.7))) * (0.55 + 0.45 * smoothstep(0.30, 0.70, vlN2(vec2(drawn * 17.0 + sd * 13.0, when * 8.0))));      ${'' /* too far off for threads: streaks, not a band */}
     vlCov = side_ * mix(0.62 * far_ + 0.05, max(film, strings * mix(0.30, 0.82, bunch)) + 0.05 * smoothstep(0.8, 2.0, down), near_);
     vlDeep = mix(0.35 + 0.5 * far_, 0.18 + 0.85 * thread * (0.5 + 0.7 * bead), near_);
+    if (high_) vlCov *= smoothstep(0.0, 0.16, t) * max(smoothstep(1.0, 0.84, t), step(down, 0.5)) * smoothstep(0.50, 0.30, abs(a.x));      ${'' /* its lengths run into each other */}
   } else if (kind == ${FINISH.spray}.0) {                                 ${'' /* a lion's spout: a rope of clear water, bright along its edges */}
     float rim = 1.0 - abs(dot(normalize(vVlNormal), normalize(cameraPosition - vVlPos)));
     float strand = vlN2(vec2(vVlNormal.x * 3.4 + sd * 50.0, (1.0 - t) * 2.2 - f * 5.0)); float glint = smoothstep(0.62, 0.80, vlN2(vec2(vVlNormal.x * 6.0 + vVlNormal.y * 4.0, (1.0 - t) * 7.0 - f * 9.0)));
     float apart = smoothstep(0.36, 0.60, vlN2(vec2(vVlNormal.x * 3.0 + sd * 9.0, (1.0 - t) * 26.0 - f * 21.0)));
-    vlCov = clamp(0.16 + 0.62 * smoothstep(0.30, 0.95, rim) + 0.30 * strand * rim + 0.60 * glint, 0.0, 0.95) * mix(apart, 1.0, smoothstep(0.02, 0.34, t));
+    vlCov = clamp(0.16 + 0.62 * smoothstep(0.30, 0.95, rim) + 0.30 * strand * rim + 0.60 * glint, 0.0, 0.95) * mix(mix(0.30, 1.0, apart), 1.0, smoothstep(0.02, 0.55, t + 0.25 * (strand - 0.5)));
     vlDeep = 0.15 + 0.55 * smoothstep(0.4, 1.0, rim) + 0.75 * glint;
   } else {                                                                   ${'' /* where it lands: drops thrown up in arcs, and froth */}
     vlCov = 0.0;

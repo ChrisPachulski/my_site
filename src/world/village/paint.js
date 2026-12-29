@@ -102,7 +102,7 @@ export const TOWN = {
   'stone-iron': ['#3b3b40', '#1f1f28', 'metal', 0, 0],
   'stone-gold': ['#c79a34', '#8a6a34', 'bronze', 0, 0],
   'stone-clay': ['#b57f5f', '#5e4048', 'clay', 0, 0],
-  'stone-rope': ['#b59a6a', '#4b4450', 'cloth', 0, 0],
+  'stone-rope': ['#b59a6a', '#4b4450', 'sacking', 0, 0],
   'stone-cloth-violet': ['#5b3aa6', '#7a44d6', 'cloth', 0, 0],
   'stone-cloth-red': ['#b03a2a', '#70283a', 'cloth', 0, 0],
   'stone-cloth-cream': ['#f0e9d8', '#8f8aa0', 'cloth', 0, 0],
@@ -181,6 +181,12 @@ export const TOWN = {
   'stone-paint-red': ['#96301f', '#5e2a34', 'painted', 0, 0],
   'stone-paint-blue': ['#2f5a78', '#2e3e6c', 'painted', 0, 0],
   'stone-paint-green': ['#3f6a48', '#29504a', 'painted', 0, 0],
+  'stone-shutter-green': ['#76876a', '#3c4a4a', 'painted', 0, 0],      // paint the sun has had for years
+  'stone-shutter-blue': ['#728892', '#3e4a62', 'painted', 0, 0],
+  'stone-shutter-red': ['#8c5a49', '#563c40', 'painted', 0, 0],
+  'stone-shutter-ochre': ['#a58b5e', '#5c5048', 'painted', 0, 0],
+  'stone-clay-old': ['#93705a', '#53424a', 'clay', 0, 0],            // what has stood out in the rain: pipes, the leaves along an eave
+  'stone-chamber': ['#8a6a48', '#17152a', 'window', 0, 0],           // a room behind a window that stands open by day; after hours, one with no lamp in it
   'stone-paint-cream': ['#ddd0b0', '#8a8496', 'painted', 0, 0],
   'stone-paint-black': ['#2a2522', '#1b1922', 'painted', 0, 0],
   'stone-wood-worn': ['#8f6d48', '#584640', 'wood', 0, 0],
@@ -217,6 +223,9 @@ export const TOWN = {
   'stone-paper-old': ['#a98654', '#7a665c', 'paper', 0, 0],
   'stone-melon': ['#6f8a1e', '#3f6420', 'fruit', 0, 0],
   'stone-rind': ['#a8804a', '#6b5238', 'cheese', 0, 0],
+  'stone-bronze-old': ['#5f5434', '#4e4a42', 'bronze', 0, 0],
+  'stone-ham': ['#7a5638', '#584238', 'ware', 0, 0],
+  'stone-meat': ['#6a2a1c', '#4a2430', 'leather', 0, 0],
   'stone-sand': ['#c6a368', '#625968', 'grit', 0, 0],
   'stone-soil': ['#59442f', '#3d3743', 'grit', 0, 0],
 };

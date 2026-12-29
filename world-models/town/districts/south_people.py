@@ -15,7 +15,8 @@ import heads
 import people as P_
 import sculpt
 import tkit
-from forecourt import both_ends, rests, seated
+import forecourt as F_
+from forecourt import both_ends, rests, seated, somebody
 from heads import ease, ear_leaf, eye, lids
 from people import CLOTH, GOLD, GRIP, PINCH, WOOD, Person, held
 from polish import cloth as wear
@@ -822,6 +823,29 @@ MADE = {
 }
 
 
+# Who is about in the street besides them, their bodies lent by the ones above (forecourt.py, "the company"): somebody choosing a card, a woman with a jar on her
+# head, a child bowling a hoop and another after it, somebody shelling beans by the wall, the carter by his shafts. The three that walk are put in the cart: south.js has their ways.
+STOOL = 0.44 - 0.845
+COMPANY = {
+    'day': {
+        'buyer-d': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-d', 1.70, 1.02, F_.choosing, dict(body='crier-d', head='post-d', dye={'cream': 'woad', 'red': 'ochre', 'teal': 'dun'}))),
+        'carrier-d': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-d', 1.60, 0.90, F_.jar_on_head, dict(body='mother-d', head='mother-d', dye={'cream': 'rust', 'violet': 'linen'}, less=('ochre',)))),
+        'hooper-d': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-d', 1.20, 0.95, F_.bowling, dict(body='post-d', head='post-d', dye={'ochre': 'madder', 'cream': 'flax'}, less=('leather',), size=1.20))),
+        'chaser-d': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-d', 1.06, 1.02, F_.chasing, dict(body='post-d', head='mother-d', dye={'ochre': 'olive', 'cream': 'wool'}, less=('leather', '#d9ac4a'), size=1.20))),
+        'carter-d': (-1.35, 114.1, (-0.6, 110.0), somebody('carter-d', 1.74, 1.10, F_.leaning, dict(body='post-d', head='toll-d', dye={'ochre': 'dun', 'cream': 'flax'}))),
+        'sheller-d': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-d', 1.66, 1.12, F_.shelling, dict(body='toll-d', head='gardener-d', dye={'blue': 'flax'}), 0.44 - 0.845 * 1.66 / 1.72, feet=((9, 6), (-9, -6)))),
+    },
+    'night': {
+        'buyer-n': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-n', 1.52, 1.06, F_.choosing, dict(body='crier-n', head='toll-n', dye={'cream': 'teal', 'violet': 'madder'}))),
+        'carrier-n': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-n', 1.30, 0.96, F_.jar_on_head, dict(body='mother-n', head='mother-n', dye={'red': 'linen', 'blue': 'plum'}, less=('ochre', '#6e7078'), size=0.92))),
+        'hooper-n': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-n', 0.98, 1.06, F_.bowling, dict(body='crier-n', head='mother-n', dye={'cream': 'madder', 'red': 'ochre', 'violet': 'olive'}, size=1.02), lit=True)),
+        'chaser-n': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-n', 0.90, 1.06, F_.chasing, dict(body='crier-n', head='gardener-n', dye={'cream': 'ochre'}, size=1.05))),
+        'carter-n': (-1.35, 114.1, (-0.6, 110.0), somebody('carter-n', 1.52, 1.10, F_.leaning, dict(body='gardener-n', head='post-n', dye={'ochre': 'plum', 'cream': 'flax'}, less=('#d8c49c', '#6a6a70', '#8a5f38')))),
+        'sheller-n': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-n', 1.50, 1.12, F_.shelling, dict(body='toll-n', head='crier-n', dye={'green': 'woad'}), 0.44 - 0.845 * 1.50 / 1.72, feet=((9, 6), (-9, -6)))),
+    },
+}
+
+
 def cast(layer, only=None):
     """{figure id: what forecourt.cast() gives for one}. The ids are the figures south.js names."""
     if layer not in MADE:
@@ -842,6 +866,7 @@ def cast(layer, only=None):
             out[rig.name] = (rig, fronted('sleeper'), {'tail2': (0, 0, 0)}, BENCH, {'act': {}, 'calm': 0})
     finally:
         sculpt.LEVEL, heads.human, heads.beast, P_.mould = was, human, beast, moulded
+    F_.company(layer, only, out, COMPANY)
     for name, (rig, *_) in out.items():
         print('FIGURE %s: %d triangles' % (name, rig.tris()), flush=True)
     return out

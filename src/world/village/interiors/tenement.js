@@ -12,7 +12,7 @@ import { shaft, sparks, steam } from './air.js';
 import { many, paper, wicks } from './many.js';
 import { KIND } from './paints.js';
 import { pictures } from './pictures.js';
-import { photographed } from './sets.js';
+import { MADE, photographed, STONES } from './sets.js';
 
 const MID = 110.275;
 // Two things here are real and old (world-models/town/SOURCES.md). Between the trial and the ladder, before a painted arch, a museum's scan of Chrysippos, his surface laid out round
@@ -47,12 +47,21 @@ const LAID = `  const vec2 along_ = vec2(${f4(-Math.cos(SCROLL.turned))}, ${f4(M
     vec3 old_ = open_ ? mix(leaf_, textureGrad(uPainting, w / big, wx_.xy / big, wy_.xy / big).rgb, uPhotos) : mix(leaf_, textureGrad(uPainting, vec2(0.12 + 1.15 * w.y, 0.945 + 0.55 * (right_ - (right_ > 0.0 ? 0.5 : -0.5) * big.x)), vec2(1.15 * wx_.y, 0.55 * wx_.x), vec2(1.15 * wy_.y, 0.55 * wy_.x)).rgb, uPhotos); old_ = NIGHTLY ? pow(old_, vec3(1.45)) * vec3(0.82, 0.92, 1.16) : pow(old_, vec3(1.10)) * vec3(1.30, 1.30, 1.27);
     col = old_ * mix(0.80, 1.0, smoothstep(0.0, 0.012, edge_)); give = vec3(0.0); rough = 0.94; coat = 0.0; h = 0.0;
   }
-  if (kind == ${KIND.stone} && p.z < LO.z + 0.36 && abs(p.x - ${f4(BUST.x)}) < 0.20) {      // his pillar: a finer marble than the sill's, rubbed smooth
-    vec3 q = vP * 9.0; float vein_ = smoothstep(0.055, 0.0, abs(fbm(q.xy * 0.45 + q.z * 0.4 + 3.0) - 0.47)); vec3 own_ = vPaint.rgb * (0.74 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.66, 0.65, 0.68), 0.60 * vein_);
-    col = mix(own_, own_ * 1.2, edge * 0.6); h *= 0.06; rough = 0.46; coat = 0.25;
-  }
 `;
-const photos = (day) => photographed({ day, painting: 'nauny-weighing', scans: [BUST], laid: LAID });
+const photos = (day) => photographed({
+  wood: [
+    { paints: ['walnut', 'walnutdark', 'oak'], ...MADE.waxed },
+    { paints: ['tenementpear'], ...MADE.polished, ring: 0.16, year: 0.0030 },
+    { paints: ['tenementmahogany'], ...MADE.polished, ring: 0.22, figure: 1.0 },
+    { paints: ['tenementebony'], ...MADE.polished, ring: 0.12, figure: 0.35, photo: 0.55 },
+    { paints: ['oakdark'], ...MADE.hewn },
+  ],
+  stone: [
+    { paints: ['marble'], strong: 0.55 },      // his name stands on it
+    { paints: ['verde'], ...STONES.verde },
+  ],
+  day, painting: 'nauny-weighing', scans: [BUST], laid: LAID,
+});
 
 // Its own surfaces, set among look.js's (as pictures.js has them), and before those of pictures.js: no card is played here, so a card's face is a written sheet and
 // its back a spray of fir. Those two paints keep a place of their own on the piece (pack.py FINE), which a sheet's lines and a spray's needles need.
@@ -194,6 +203,7 @@ const INKED = '#33201a';
 const RED = '#98241a';
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE, rig } = ctx;
   const day = mode === 'day';
   const G = set.ground;

@@ -720,32 +720,62 @@ def hoop_of_withy():
     return tkit.Geo(np.array(V, dtype=np.float64), np.array(L), np.full(2 * n, 4))
 
 
-def basket(m, M, r, h, belly=1.12, handle=True, rounds=8, mat='stone-wicker'):
-    """A basket of withies: woven rounds on stakes, a plaited rim, a bail."""
-    wv = made('withy', hoop_of_withy)
-
-    def wide(t):
-        return r * (0.80 + (belly - 0.80) * math.sin(math.pi * min(1.0, 0.10 + 0.72 * t)))
-    lay(m, mat, wv, [M @ shift(0, h * (0.05 + 0.90 * k / (rounds - 1)), 0) @ rot('y', 20.0 * (k % 2)) @ size(wide(k / (rounds - 1)), 0.6 * h / rounds / 0.04 / 1.0, wide(k / (rounds - 1))) for k in range(rounds)])
-    top = wide(1.0)
-    plait = made('plait', plaited)
-    lay(m, mat, plait, M @ shift(0, h, 0) @ size(top))
-    m.add('stone-timber-dark', geo(lathe([(0, 0.006), (wide(0) * 0.98, 0.006), (wide(0.3) * 0.95, h * 0.3), (wide(0.62) * 0.95, h * 0.62), (0, h * 0.62)], 14)).xf(M))
-    if handle:
-        lay(m, mat, made('bail', bail), [M @ shift(0, h * 0.9, 0) @ rot('y', t) @ size(top, h * 0.95, top) for t in (0, 180)])
-
-
-def bail():
-    """One of the two withies that cross in a basket's handle, over a rim 1 m in radius."""
-    return tube([(math.cos(a), math.sin(a), 0.10 * math.sin(6 * a) + 0.03) for a in np.linspace(0, math.pi, 13)], 0.045, 4)
-
-
 def plaited():
     """A rope of two strands laid round a circle of 1 m radius."""
     def strand(s):
         n = 12
         return geo(tube([((1 + 0.035 * math.cos(4 * TAU * j / n + s)) * math.sin(TAU * j / n), 0.035 * math.sin(4 * TAU * j / n + s), (1 + 0.035 * math.cos(4 * TAU * j / n + s)) * math.cos(TAU * j / n)) for j in range(n + 1)], 0.046, 3, caps=False))
     return merge([strand(0.0), strand(math.pi)])
+
+
+def woven(out, inside, rim, sides=22, turns=8, strand=0.054, steps=3):
+    """A basket in one closed skin, for the drawn weave (finish.js, wicker) to lie on: up its outside by out, [(radius, height)], over the lip and
+    down its inside to its floor. Round the lip, a circle rim = (radius, height), goes a plait of two withies."""
+    wall = [[(q * math.sin(TAU * k / sides), y, q * math.cos(TAU * k / sides)) for k in range(sides)] for q, y in [*out, *inside]]
+    n, lift = turns * steps, 0.62 * strand
+
+    def withy(s):
+        at = [(rim[0] + lift * math.cos(TAU * j / steps + s), rim[1] + lift * math.sin(TAU * j / steps + s), TAU * j / n) for j in range(n + 1)]
+        return tube([(q * math.sin(a), y, q * math.cos(a)) for q, y, a in at], strand, 3, caps=False)
+    return soft(geo(join(loft(wall), withy(0.0), withy(math.pi))))
+
+
+def wide(t, belly):
+    """How far out a basket's wall is at t of its height, of 1 at its lip."""
+    return 0.80 + (belly - 0.80) * math.sin(math.pi * min(1.0, 0.10 + 0.72 * t))
+
+
+def bellied(belly):
+    """The basket basket() lays, 1 m across half its width and 1 m high: a thick round at the foot, a belly, a floor hidden under what lies in it."""
+    foot, lip = wide(0, belly), wide(1, belly)
+    return woven([(foot * 0.95, 0.0), (foot * 1.05, 0.025), (foot * 1.05, 0.075), (foot * 1.02, 0.11), *[(wide(t, belly), t) for t in (0.26, 0.44, 0.62, 0.80)], (lip, 0.97)],
+                 [(lip * 0.93, 0.97), (wide(0.80, belly) * 0.93, 0.80), (wide(0.60, belly) * 0.92, 0.60), (0.004, 0.60)], (lip * 0.985, 0.985))
+
+
+def basket(m, M, r, h, belly=1.12, handle=True, rounds=8, mat='stone-wicker'):
+    """A basket of withies: a closed wall of them, a plait along its lip, two twisted together for its handle. rounds is of the days when each was laid."""
+    lay(m, mat, whole(made('woven', bellied, 1.12)), M @ size(r * belly / 1.12, h, r * belly / 1.12))
+    if handle:
+        top = r * wide(1, 1.12) * belly / 1.12
+        lay(m, mat, whole(made('bail', bail)), M @ shift(0, h * 0.92, 0) @ size(top, h * 1.02, top))
+
+
+def whole(g):
+    """What the street's thrift is to leave as it is: it has few faces for what it shows."""
+    from polish import south
+    return south.whole(g)
+
+
+def bail():
+    """A basket's handle over a rim 1 m in radius: two withies wound round each other, both ends pushed down into the weave."""
+    def withy(s):
+        n, out = 15, []
+        for j in range(n + 1):
+            a, turn_ = math.pi * j / n, 4.5 * TAU * j / n + s
+            q = 1 + 0.040 * math.cos(turn_)
+            out.append((0.97 * q * math.cos(a), q * math.sin(a) ** 0.9 if 0 < j < n else -0.10, 0.040 * math.sin(turn_)))
+        return tube(out, 0.042, 3, caps=False)
+    return soft(geo(join(withy(0.0), withy(math.pi))))
 
 
 def fig_():
@@ -755,7 +785,10 @@ def fig_():
 def left_basket(m):
     """A basket of figs under a cloth, one fig out on the stone, and a flat loaf broken in two."""
     M = place(0.36, 0.527, 0.0, 35)
-    basket(m, M, 0.135, 0.135)
+    from polish import fronts                                           # the shops' basket, which the piazza has a dozen of: one of its own would be fetched for itself
+    wares = fronts.goods()
+    for what in ('basket', 'hoop'):
+        lay(m, 'stone-wicker', wares[what][1], M @ size(0.75, 0.88, 0.75))
     r = tkit.rng('figs')
     figs = [M @ shift(0.085 * math.sin(a) * q, 0.088 + 0.016 * r.random() + 0.014 * (1 - q), 0.085 * math.cos(a) * q) @ rot('y', 360 * r.random()) @ rot('z', 70 * (r.random() - 0.3)) @ size(0.034) for a, q in [(k * 2.4, 0.95 if k < 7 else 0.4) for k in range(11)]]
     figs += [place(0.10, 0.546, 0.13, 40) @ rot('z', 78) @ size(0.033)]
@@ -793,8 +826,13 @@ def ring_handle():
 
 
 def fire_bowl():
-    """The bowl of a brazier, 0.68 m across a rim that is rolled at its edge."""
-    return lathe([(0, 1.030), (0.040, 1.032), (0.110, 1.058), (0.190, 1.100), (0.250, 1.168), (0.282, 1.245), (0.290, 1.296), (0.334, 1.314), (0.341, 1.328), (0.330, 1.341), (0.276, 1.336), (0.262, 1.250)], 28)
+    """The bowl of a brazier, black with use, up to where its rim begins."""
+    return lathe([(0, 1.030), (0.040, 1.032), (0.110, 1.058), (0.190, 1.100), (0.250, 1.168), (0.282, 1.245), (0.290, 1.296)], 28)
+
+
+def fire_rim():
+    """Its rim, 0.68 m across and rolled at the edge: hands and the wind keep the metal bare."""
+    return lathe([(0.290, 1.296), (0.334, 1.314), (0.341, 1.328), (0.330, 1.341), (0.276, 1.336), (0.262, 1.250)], 28)
 
 
 def soot_in():
@@ -820,16 +858,15 @@ def fire_bed(m, y, r, seed):
 
     def spot(q, lift):
         a, d = rr.random() * TAU, r * 0.92 * math.sqrt(rr.random())
-        return shift(d * math.sin(a), y + lift + 0.030 * (1 - d / r), d * math.cos(a)) @ rot('y', 360 * rr.random()) @ rot('x', 360 * rr.random()) @ size(q * (0.75 + 0.6 * rr.random()))
-    lay(m, 'stone-soot', lump, [spot(0.021, 0.010) for _ in range(12)], 'day')
-    lay(m, 'lit-ember', lump, [spot(0.029, 0.026) for _ in range(30)], 'night')
+        return shift(d * math.sin(a), y + lift + 0.062 * (1 - (d / r) ** 2), d * math.cos(a)) @ rot('y', 360 * rr.random()) @ rot('x', 360 * rr.random()) @ size(q * (0.75 + 0.6 * rr.random()))
+    lay(m, 'stone-soot', lump, [spot(0.026, 0.004) for _ in range(20)], 'day')
+    lay(m, 'lit-ember', lump, [spot(0.031, 0.022) for _ in range(34)], 'night')
     lay(m, 'stone-soot', lump, [spot(0.028, 0.026) for _ in range(12)], 'night')
     stick = made('stick', lathe, [(0, -0.5), (0.80, -0.49), (1.0, -0.42), (0.98, 0.46), (0, 0.49)], 6)
     for k in range(3):
         a = 120 * k + 50 * rr.random()
-        S = shift(0, y + 0.050 + 0.012 * k, 0) @ rot('y', a) @ shift(0.04 * (rr.random() - 0.5), 0, r * 0.38) @ rot('x', 78 + 8 * rr.random())
-        lay(m, 'stone-soot', stick, S @ size(0.017, 0.17, 0.017))
-        lay(m, 'stone-bark', stick, S @ shift(0, 0.115, 0) @ size(0.0168, 0.10, 0.0168))
+        S = shift(0, y + 0.082 + 0.012 * k, 0) @ rot('y', a) @ shift(0.04 * (rr.random() - 0.5), 0, r * 0.56) @ rot('x', 80 + 7 * rr.random())
+        lay(m, 'lit-char', stick, S @ size(0.025, 0.27, 0.025))               # its inner end in the fire (finish.js, char)
 
 
 def torch(which=0):
@@ -868,12 +905,13 @@ def torch(which=0):
         m.add('stone-iron', lathe([(0.158, 1.108), (0.176, 1.108), (0.178, 1.122), (0.176, 1.136), (0.158, 1.136), (0.158, 1.108)], 24))
         lay(m, 'stone-iron', ring, [own @ rot('y', 60 + 180 * k) @ shift(0, 1.262, 0.272) for k in range(2)])
         lay(m, 'stone-bronze', made('leg-leaf', leaf_up, 0.036, 0.16, (0.010, 0.014, 0.017, 0.022, 0.032, 0.050, 0.058)), [T @ shift(0, 1.110, 0.172) @ size(0.8) for T in thirds])
-    lay(m, 'stone-bronze' if even else 'stone-copper', made('bowl', fire_bowl), own)
+    lay(m, 'stone-sooty', made('bowl', fire_bowl), own)
+    lay(m, 'stone-bronze' if even else 'stone-copper', made('bowl-rim', fire_rim), own)
     lay(m, 'stone-soot', made('soot', soot_in), own)
     r = 0.252                                                         # the grate
     lay(m, 'stone-iron', made('grate-bar', block, -0.006, 0.006, -0.5, 0.5, -0.004, 0.004, 0.001), [own @ shift(x, 1.262, 0) @ rot('x', 90) @ size(1, 2 * math.sqrt(r * r - x * x), 1) for x in (-0.19, -0.095, 0.0, 0.095, 0.19)])
     fire_bed(m, 1.276, 0.250, which)
-    m.add('lit-blaze', props.flames(0.22, 0.56, 7, 'brazier').xf(shift(0, 1.275, 0)), 'night')
+    m.add('lit-blaze', props.flames(0.22, 0.56, 7, 'brazier', heap=0.05).xf(shift(0, 1.290, 0)), 'night')
     m.light((0, 1.8, 0), 'lit-fire', 260.0, 0.25, 'night')
     return m
 

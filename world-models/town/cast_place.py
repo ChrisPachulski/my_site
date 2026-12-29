@@ -247,18 +247,18 @@ def cast():
     # fountain rim: lyre player / frog bard
     for name, only, kw in (('lyre-player', 'day', dict(dress='seated', cloth='stone-cloth-violet', age='long', h=1.66)), ('frog-bard', 'night', dict(species='frog', h=1.35, bulk=1.2, dress='seated', cloth='stone-cloth-red'))):
         put(fig(name, C.LYRE, hold_l=lyre(), **kw), place(2.62, seat_lift(1.2, kw['h']), 55 + 2.5, 46), only)
-    # piazza floor: eleven pigeons / sixteen wisps
+    # piazza floor: sixteen wisps. By Office hours the pigeons, which walk and fly: forecourt.py pigeon()
     rr = tkit.rng('flock')
-    for k in range(11):
-        a, d = rr.random() * TAU, 0.6 + 3.2 * rr.random()
-        put(pig[k % 2], place(9.5 + d * math.sin(a), 0, 59.0 + d * math.cos(a), rr.random() * 360), 'day')
-    wisps = tkit.Model('wisps')
+    for k in range(22 + 11):                                         # what the pigeons that stood here drew of it, so that every wisp is where it was
+        rr.random()
+    wisps, motes = tkit.Model('wisps'), []
     for k in range(16):
         a, d = rr.random() * TAU, 0.6 + 3.6 * rr.random()
         p = (9.5 + d * math.sin(a), 0.4 + 2.0 * rr.random(), 59.0 + d * math.cos(a))
-        wisps.add('lit-wisp', ball(0.028 + 0.02 * rr.random(), p, 1), 'night')
+        motes.append(place(*p) @ np.diag([0.028 + 0.02 * rr.random()] * 3 + [1.0]))
         if k % 3 == 0:
             wisps.light(p, 'lit-wisp', 30.0, 0.1, 'night')
+    wisps.add('lit-wisp', tkit.scatter(geo(ball(1.0, (0, 0, 0), 1)), motes), 'night')      # laid, not built in: batch.js draws a laid one as a soft light adrift
     put(wisps, np.eye(4), 'night')
     # the cardo: cart, its beast and driver
     Mc = Mof('cart')

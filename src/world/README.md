@@ -910,6 +910,10 @@ the register (`material.js`, `OPEN` in `index.js`):
 By night light on a surface is bent under a ceiling, lower for strong colour (`BEND`, `material.js`), so what stands next to
 a lantern or a fire keeps its hue and stays out of the bloom; and a lamp is nearer white on a figure than on stone.
 
+The aurora is worked out once and read three times: `aurora.js` has its shape, `sky.js` (`paintSky()`) draws it into two pictures of the sky, a sharp one a strip at a
+time and a small soft one, and the sky, the stars and the wet stone read those. Which upper windows are lit after hours is told in two places that must agree:
+`NIGHT` and `BETWEEN` in `world-models/town/polish/walls.py`, which build them, and `ROWS` in `finish.js`, which lays the light of the piazza's two rows on their walls.
+
 The sky is the room's. As the visitor comes out through the porch it opens (`sky.js`, `open`): by day the dimmed low sky
 the slits need gives way to a bluer one, and the village lays its own haze and fair-weather cloud over it.
 
@@ -957,6 +961,9 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
   a new finish goes in the smallest sort that will have it, and only `floor` and `stone` can mirror;
 - a map's slope goes in `vlRise`, not in `hgt`: a height read by `dFdx` has one slope for every four pixels, and shows as blocks close to;
 - noise is read from one table of random numbers the card draws once (`randoms()`); worked out in the shader it doubled the frame;
+- a loop over the lamps in every pixel is dear: `vlMirror` over 0.02 puts a pixel through the one in `vlGlints()`, and the wet street has only the lamps in view in it (`mirrored()`, `sight.js`), which won
+  about 1 ms of a frame. Do not write a second such loop, nor wet a wide floor that needs none; a lamp looked up by a number from another list is as dear as the whole loop, so the list itself is made short;
+- work done in every pixel adds up, text that no pixel runs costs next to nothing: from one landing to the next richer finishes took 1.9 ms by day at the street's mouth, no single one to blame. Time a new one there;
 - after hours the paving is wet (`MIRROR`): it shows the sky, the rows' lit windows and every lantern, from their places and not from a second render;
 - leaves, grass and the far trees are plain cards with their shape cut out in the shader (`CUTOUT`, the sort `cards`), their edges smoothed
   by the canvas's own samples where it has them. They take light without highlights (`hit`, `material.js`). A leaf thinner than a pixel runs together with its neighbour, so there are fewer and larger ones
@@ -967,6 +974,9 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
 - fire and falling water are laid over what is behind them (the sort `soft`), after everything solid and into no shadow map. Water over a bowl's lip is a curved
   ribbon whose pattern is told by when a drop left the lip, so it stretches as it falls; a lion's spout is a thin tube, clear in its middle and bright at its rim;
 - the fountain's light is kept in by its basin's wall (`vlOver()`, `material.js`): lamps have no shadows, and it lit the lions' faces through the stone;
+- big stonework (`ashlar`) is laid by `vlLaid()`, in courses and lengths that never repeat, and stained by where it stands: under the town wall's string and its spouts, under the aqueduct's channel
+  and imposts, under the odeon's coping. Those heights and places are written in the shader and again in `civic.py`, `places.py` and `polish/west/wall.py`: move one and move the other. The aqueduct's ring stones
+  and the bricks of the wall's arches are the shader's alone, on one plain ring each. The Workshop's own walls take the same finish without the wear (`wild` 0);
 - plaster comes off in plates, the finish coat before the rough one, and a coin's face is struck by `bronze` on any piece as small as one;
 - what stands on the piazza is seen from above once as the models come in, and the feet of it are a small map (`footing()`, `batch.js`, 768 dots a side, made in the browser and not fetched)
   that the paving takes a soft dark line from: a slab has no corners under a jar's foot to carry the shade itself;
@@ -978,7 +988,8 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
   (`-red`, `-buff`, `-ochre`, `-rose`, `-pale`); one painted as plaster or cloth looks like plaster or cloth;
 - `vlTurned()` gives a turned piece of a dozen sides the light of a round one. It needs the piece's own place (`vVlOwn`) and one that is as wide as it is deep, so not a jug with a handle in its mesh;
 - fruit (`fruit`) tells its kinds by the paint's hue: a plum's bloom, an apple's sunny side, a peach's blush, a lemon's pores, a melon's bands (`stone-melon`, the one green with next to no blue in it). A new fruit paint falls
-  in one of these by its colour. Most fruit does not know its own place, so what is drawn on it goes by the way it faces;
+  in one of these by its colour. Its shape goes by the same paint (`KIND`, `polish/fronts.py`), and it knows its own place (`KNOWS`, `batch.js`): a stalk is drawn at its top, a peach's seam down its +z side, where the cleft is.
+  A ham's rind is `stone-ham`, dull, and its dark meat (`stone-meat`) leather; hemp (`sacking`, the paint `stone-rope`) is a coarse open weave on a sack and strands on a rope; `stone-bronze-old` is bronze that hangs in smoke. A basket is one closed wall (`square.woven()`) and its rows are the paint's (`wicker`), some of them red with bark;
 - cheese (`cheese`) is ivory where it is cut and a ridged rind where it is round, and `stone-rind` is rind all over; a loaf's crumb is `stone-cheese` too, so a round is given a rind only on the stalls and in the shops. Papyrus (`paper`)
   is tan, of crossed strips; by the bakery the same paint is flour and is drawn white there;
 - painted wood is worn to the timber along its edges, so a small thing with much edge (a book's cover) is given cloth or leather and not `stone-paint-*`;
@@ -1012,6 +1023,36 @@ and clear of each other; after hours the wyrmling comes alone. It follows 2 m be
 visitor stands for 2 s it leads to the nearest keeper not yet met, stops 2 m short and looks back. F again, at it or at nothing
 outdoors, and it sits and stays. It waits on the porch while the visitor is in the room.
 
+**Who is about.** Besides those who can be asked, some thirty people stand, sit and walk on the piazza and six in the street, each with an animal villager in the same place after hours
+(`CAST` in `plan.js`, `cast` in `districts/south.js`; `verb: null`). They cost a kilobyte or two each, because they are re-dressed from the figures already in the file:
+- **Re-dressing.** Such a figure's node holds only what it carries, its bones and its pose, and in its extras `like`: `{ body, head, limbs, size, dye, less }`. `lent()` in `figures.js` takes the
+  body's parts from one figure and the head from another *of the same file*, bone by bone, sized to this one. The skin of the arms, hands and feet takes the colours and the finish that come with
+  the head, so a badger's head has a badger's hands. `dye` gives a cloth, named by its middle colour by day, another ramp; `less` leaves cloths off. What a lender holds is not lent, but it is
+  best not to leave off an apron or a cloak: the shade baked under it shows.
+- **What they hold** is lent too: `like.holds` names whoever has the same basket, purse, staff, loaf or lantern in the same hand, so that it is in the file once. It is turned from the lender's pose to
+  this one's, and hangs plumb. `like.plumb` does so for a cloak that was draped on somebody bent over a table, and draws in its flare (`DRAWN`).
+- **One draw.** `throng()` puts everybody of a district, keepers and pigeons too, in one geometry on one material, and writes how their parts are turned, where they stand and what their face is into a
+  small picture, a row to each, that the shader reads. Their own meshes stay in the scene, undrawn (their material is not visible): they say who is seen and at which level, and carry the shades and glows. So a change to how a figure is
+  shaded goes in `dress()`, which serves both ways of drawing (the companion and its friends are still drawn by themselves).
+- **To add one**: a line in `COMPANY` in `world-models/town/forecourt.py` (or `south_people.py`), day and night, with a pose function, who lends, and dyes from `WORN`: undyed wool and linen, ochre, rust,
+  madder, dull blue, with a strong colour (`people.CLOTH`) on one in ten. The same place goes in the plan; the unit tests hold the two together. No two within sight of each other have
+  body, head and colours the same. A toga or a cloak hangs right on the arm it was made for and no other: `draped()` holds it so. The library's owl and frog have heads of their own on lent bodies (`head_of()`).
+- **Shadows.** The shader has room for six in a district (`BODIES`): the six nearest the visitor, each in a slot of their own (`nearest()` in `index.js`). One who comes 1.2 m nearer than another takes the
+  slot when that one's shadow has shrunk away, about half a second later, so none jumps. `shade` gives everybody a soft spot underfoot and, by day, a long one away from the sun,
+  that dark (`shaded()`), which fades as the shader's comes (`cede()`). Whoever has no `shade` has a shadow only if they are among a district's first ten. Those of a district who stand share one draw call for it, which hangs on whoever of them walks: a district with nobody who walks shows none.
+- **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress: shorter steps). They stop for a visitor who is before them and give way to each other. Nobody
+  can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already. They step up on to what is higher; what rolls goes round it, so the children's hoop
+  passes between the street's crossing stones (`ROUND` in `districts/south.js`, `CROSSING` in `plan.js`).
+- **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`). It lights nothing else.
+- **From further off** each is drawn with fewer corners (`thinned()`, `CROWD` in `figures.js`), a third of them at twelve metres, and past eight is posed on every second frame, past twelve on every third. Past fifteen a still likeness
+  stands for whoever neither walks nor carries a light (`far`, `sight.js`), all of them in the one draw call of the district's cast. One who walks is gone past fifty-five, at 24 pixels, and a pigeon on the ground past twenty (`gone`).
+  Keepers keep `levelsOf()`, which is finer, and move until sixty. The piazza's frame
+  is held by this: whoever adds people measures it (`shoot-village.mjs --cost`).
+- **After hours** their cloth is a little paler and warmer than its dye, and along the edges turned from the eye they take the aurora and the lamps behind them (`dress()` in `figures.js`).
+- **Room round them.** A group leaves a visitor a way round every pair, and nobody stands before a door, a stall or where a caption is read. `check-village.mjs` sets a spot aside as somebody's only if
+  they are seen there and it is within their radius and the visitor's: a solid with nobody in it still fails.
+- **The pigeons**, by day: `flock()`, three birds to a mesh, one bird in the file in four coats. They walk, peck, and go up for the next of their `roosts` when a visitor comes within two metres.
+
 **Models.** Thirteen files in `public/world/village/`, built by `node scripts/build-village-models.mjs` (`--check` runs only its checks):
 - `town-shell.glb`, `town-day.glb`, `town-night.glb`, from `world-models/town/export_site.py`: masonry, trees and the ground, which never change, and each
   register's dressing, lamps and occupants, all at the storyboard's level of detail. The figures are sculpted (`people.py`, `heads.py`, `companions.py`, on `sculpt.py`), and
@@ -1028,7 +1069,9 @@ is stored column by column, points and normals as steps too, a quarter less agai
 scrambled. The south's files go further (`world-models/town/README.md`, "The south's own makers"): they hold no corner's way of facing, and each point as how far it
 is from where its neighbours foretell it. `foretold()` and `creased()` in `batch.js` put both back, for a mesh whose extras say `foretold`. `COLOR_0` holds the crevice shade, how much sky the spot sees, the piece's own tone, and a fourth number: a figure's bone, the way a board's grain runs, or
 which corner of which card a leaf is.
-A build gzips them beside the room's (`vite.config.js`), and the head guess does not preload them.
+A build gzips them beside the room's (`vite.config.js`), and the head guess does not preload them. What it gzips is not the glTF but a shorter copy (`src/world/terse.js`): names, offsets and extremes that can be counted are left out,
+a lay's matrices are whole numbers, and bytes of one kind lie together through the whole file. That is a seventh less to fetch; `rig.js` makes the same glTF of it again, number for number, in slices (`pace.js`), and takes the plain file if the copy is damaged or the browser cannot gunzip.
+`--check` weighs those copies. A change to how `export_site.py` names, orders or pools things has to be made in `terse.js` too: `terse()` gives null for a file it cannot say again exactly, and that file is sent as it is.
 
 **Checks**, against a dev server (`npx vite --port 5191 --strictPort`), which has `window.__village` and `window.__walk`:
 - `node scripts/check-village.mjs`: both registers, 99 checks each: what a page load asks for, the walk out by keys and back,
@@ -1225,7 +1268,20 @@ stalls as before. After a change to what is drawn, a first visit shows it:
 The environment's four (`lights.js`) and three small ones of the town's are still made one by one.
 A program that is made still has the card's own code to come, at the first draw with it, and that holds
 up every picture of the page: `primed()` draws a dot with each before the first frame, as soon as its
-program is there, and waits for the card between them; for the town, before it is shown.
+program is there, and waits for the card between them; for the town, before it is shown. Where the canvas is seen the dots go into the room's
+own next frame (`inFrame()`): each had a frame of the room to itself, and with a visitor looking round meanwhile the card was given more than it
+could do, and every frame waited a tenth of a second and more until they stood still. The town's programs are asked for as its build begins
+(`ctx.early`, one small thing of each kind, `village/index.js`), not when it is done. A build shares the thread by `pace.js`: 10 ms at a time, and
+where a frame takes longer than that, as long as the frame did, up to 40.
+
+Measured 2026-12-28, production builds side by side, 1440 x 900, every shader new (`salt()`), on a busy Mac, the walk button pressed at once. Seconds from
+the click to the forecourt and its open door, and to the last district:
+
+| | Before | After |
+|---|---|---|
+| Standing still, day / night | 4.3, 6.2 / 5.0, 7.1 | 3.0, 5.2 / 3.4, 5.7 |
+| Turning round all the while, day / night | 8.9, 29.8 / 8.5, 40.3 | 3.1, 5.4 / 3.3, 6.0 |
+| Turning, the processor slowed six times, day | 20.1, 190 | 14.7, 36.6 |
 
 How a register is made ready before it is shown (`warm()` in `engine.js`), the first as well as one for a
 switch, in slices of about `SLICE_MS` (10 ms) between the page's frames, at idle times when built ahead:
