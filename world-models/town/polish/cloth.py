@@ -1030,6 +1030,8 @@ def bag(p, side=-1):
     back = [(side * 0.120 * b, 1.470, 0.020), (side * 0.10, 1.40, -0.100), (-side * 0.02 * b, 1.24, -0.130), (-side * 0.12 * b, 1.10, -0.125), (-side * 0.195 * b, 0.985, -0.050)]
     for line in (loop, back):
         q, out = onto(solid, through(T, curve(line, many(4))), lift)
+        ends = through(T, [(-side * (0.235 * b + 0.004), y, math.copysign(0.092, line[-1][2])) for y in (0.984, 0.940)])      # down to the bag's own edge, behind its flap
+        q, out = np.vstack([q, ends]), np.vstack([out, [unit(T[:3, 0] * -side)] * 2])
         p.hang('spine', 'stone-cloth-brown', ribbon(q, out, 0.034 * s, 0.0045 * s, ramp, 'hide', 0.75 + 0.2 * np.sin(np.arange(len(q)) * 1.1), 0.15))
         if line is loop:
             j = len(q) // 2
