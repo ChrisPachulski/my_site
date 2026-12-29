@@ -458,7 +458,7 @@ def tongs(L=0.55, open_=0.03):
 
 
 GOBLET = [(0, 0), (0.046, 0), (0.049, 0.006), (0.016, 0.020), (0.010, 0.045), (0.017, 0.056), (0.012, 0.070), (0.050, 0.110), (0.057, 0.185), (0.052, 0.185), (0.042, 0.116), (0, 0.098)]
-BELL = [(0, 0.0), (0.052, 0.0), (0.050, 0.010), (0.040, 0.028), (0.034, 0.060), (0.027, 0.080), (0.010, 0.088), (0.008, 0.100), (0.012, 0.110), (0.006, 0.120), (0, 0.121)]
+LAMP = [(0, 0.0), (0.030, 0.0), (0.026, 0.008), (0.046, 0.022), (0.051, 0.034), (0.034, 0.047), (0.020, 0.044), (0, 0.042)]      # an oil lamp's bowl: a foot, a belly, the hole it is filled by
 
 
 def head(kind):
@@ -479,9 +479,16 @@ def hammer(by, M, kind, L):
 
 
 def mould():
-    """Half a mould: a block with half a bell sunk in its face, and the way the metal was poured in."""
-    hollow = lathe([(0, 0.0)] + [(r * 1.04, h) for r, h in BELL[1:-1]] + [(0.007, 0.180), (0, 0.180)], 16)
-    return tkit.carve(block(-0.076, 0.076, 0, 0.070, -0.088, 0.088, bevel=0.007), move(turn(hollow, 'x', 90), 0, 0.070, -0.066))
+    """Half a mould: a block with the upper half of a lamp sunk in its face, its nose, and the way the metal was poured in."""
+    half = block(-0.076, 0.076, 0, 0.070, -0.088, 0.088, bevel=0.007)
+    for sunk in (ball(0.046, (0, 0.070, 0.018), 2, (1, 0.72, 1)), tube([(0, 0.071, 0.0), (0, 0.071, -0.052)], [0.023, 0.015], 9), tube([(0, 0.071, 0.045), (0, 0.071, 0.10)], [0.007, 0.012], 7)):
+        half = tkit.carve(half, sunk)                                     # one at a time: shapes that cross each other cut nothing out, or everything
+    return half
+
+
+def cast_lamp():
+    """What comes out of it: an oil lamp of one nose toward +x, its ring behind."""
+    return join(lathe(LAMP, 12), tube([(0.036, 0.030, 0), (0.072, 0.034, 0), (0.092, 0.041, 0)], [0.019, 0.013, 0.014], 7), tube([(-0.062 - 0.019 * math.cos(a), 0.036 + 0.019 * math.sin(a), 0) for a in np.linspace(-2.6, 2.6, 7)], 0.005, 4))
 
 
 # -- the forge
@@ -559,16 +566,16 @@ def rack(m):
         x += 0.150
     for k in range(3):
         by.setdefault(('stone-ash', 'mould'), []).append(place(2.10 + 0.17 * k, 1.965 + (0.07 if k == 1 else 0.0), -1.20, 180 + 14 * k))
-    m.add('stone-bronze', move(lathe(BELL, 14), 1.70, 1.965, -1.19))
+    m.add('stone-bronze', geo(cast_lamp()).at(1.70, 1.965, -1.19, 160, 1.15))
     m.add('stone-clay', geo(lathe([(0, 0), (0.045, 0), (0.072, 0.115), (0.064, 0.115), (0.060, 0.100), (0.0, 0.098)], 16)).at(1.88, 1.965, -1.19))
     lay(m, 'shell', by)
 
 
 def moulds(m, by, y):
-    """A mould of two halves lying open, the bell that came out of it, and beside it the metal gone into another shape."""
+    """A mould of two halves lying open, the lamp that came out of it, and beside it the metal gone into another shape."""
     for x, z, yaw in ((-0.70, 0.13, 18), (-0.50, 0.21, -14)):
         by.setdefault(('stone-ash', 'mould'), []).append(place(x, y, z, yaw))
-    m.add('stone-bronze', move(lathe(BELL, 14), -0.33, y, 0.17))
+    m.add('stone-bronze', geo(cast_lamp()).at(-0.33, y, 0.17, 35, 1.15))
     m.add('stone-gold', geo(piece('goblet')).at(-0.20, y, 0.27, 0, 0.72))      # the same metal, a cup now
 
 

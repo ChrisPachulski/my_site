@@ -10,6 +10,7 @@ import civic
 import flora
 import parts
 import props
+import sculpt
 import tkit
 from polish import fronts, market, trades, walls
 from polish.square import jug, lay, made, size
@@ -71,7 +72,7 @@ def loop():
 
 
 def post(m):
-    """The guard post: chamfered posts on stones, a breast rail over boards and crossed laths, a bell, and a roof on braces."""
+    """The guard post: chamfered posts on stones, a breast rail over boards and crossed laths, a horn to blow on a strap, and a roof on braces."""
     w, d, h = TOWER['w'], TOWER['d'], TOWER['h']
     m.add('stone-paving', tkit.slab_grid(-w / 2 + 0.05, w / 2 - 0.05, 0.05, d - 0.05, h + 0.012, 6, 4, thick=0.05, joint=0.015, seed='tower'))
     px, z0, z1 = w / 2 - 0.2, 0.32, d - 0.2
@@ -107,11 +108,13 @@ def post(m):
     lay(m, GREY, lath, laths)
     parts.roof_tile(m, -px, px, z0, z1, h + 2.48, pitch=26, style='hip', over=0.45, layer='day', seed='tower', antefix=False)
     parts.roof_slate(m, -px, px, z0, z1, h + 2.48, pitch=50, style='hip', over=0.35, layer='night', seed='tower', timber=False)
-    bell = lathe([(0, 0.30), (0.035, 0.30), (0.060, 0.285), (0.085, 0.235), (0.098, 0.15), (0.118, 0.06), (0.152, 0.012), (0.158, 0.0), (0.146, 0.0), (0.108, 0.055), (0.085, 0.15), (0.06, 0.24), (0, 0.26)], 26)
-    m.add('stone-bronze', geo(join(bell, move(turn(market.torus(0.032, 0.010, 12, 5), 'x', 90), 0, 0.325, 0))).xf(shift(0, h + 1.90, (z0 + z1) / 2)))
-    m.add(IRON, geo(join(tube([(0, 0.32, 0), (0, 0.42, 0)], 0.012, 6), tube([(0, 0.22, 0), (0, -0.02, 0)], 0.009, 5), ball(0.028, (0, -0.02, 0), 2))).xf(shift(0, h + 1.90, (z0 + z1) / 2)))
-    m.add(ROPE, tube([(0, h + 1.98, (z0 + z1) / 2), (0.012, h + 1.93, (z0 + z1) / 2 + 0.01), (0.0, h + 1.88, (z0 + z1) / 2)], 0.010, 6))
-    lay(m, 'stone-cloth-red', made('west-tassel', lathe, [(0, 0), (0.022, 0), (0.030, 0.09), (0.016, 0.12), (0.020, 0.14), (0, 0.15)], 10), [shift(0, h + 1.74, (z0 + z1) / 2)])
+    # to call the others with: an ox's horn, bound in bronze at its lip and its mouth, on a strap from the middle of the roof
+    H = shift(0, h + 1.90, (z0 + z1) / 2)
+    curl = sculpt.curve([(-0.215, 0.120, 0.0), (-0.165, 0.030, 0.012), (-0.060, -0.045, 0.016), (0.070, -0.040, 0.008), (0.175, 0.045, 0.0)], 4)
+    fat = [0.012 + 0.046 * (k / (len(curl) - 1)) ** 1.25 for k in range(len(curl))]
+    m.add('stone-horn', geo(tube(curl, fat, 12)).xf(H))
+    m.add('stone-bronze', geo(join(tube([curl[-2], curl[-1]], [fat[-2] + 0.004, fat[-1] + 0.006], 14), tube([curl[0], curl[1]], [0.017, 0.0165], 10))).xf(H))
+    m.add('stone-leather', geo(join(*[tube([curl[k], (0.45 * curl[k][0], 0.235, 0.004), (0, 0.43, 0)], 0.0085, 5) for k in (3, 13)], *[move(turn(market.torus(fat[k] + 0.005, 0.0075, 12, 4), 'z', 90), *curl[k]) for k in (3, 13)])).xf(H))
     # the watch's bench with its legs let through, spears in a rack
     m.add(WORN, [prism([(z1 - 0.50, h + 0.435), (z1 - 0.50, h + 0.465), (z1 - 0.488, h + 0.478), (z1 - 0.15, h + 0.478), (z1 - 0.14, h + 0.465), (z1 - 0.14, h + 0.435)], px - 1.62, px - 0.22, 'x')] + [pole((px - x, h, z1 - 0.32 + s * 0.15), (px - x, h + 0.485, z1 - 0.32 + s * 0.10), 0.026, 0.020, 9) for x in (1.42, 0.40) for s in (-1, 1)])
     m.add(WOOD, [timber(-px + 0.10, -px + 0.78, h + 1.12, h + 1.18, z1 - 0.20, z1 - 0.10), timber(-px + 0.10, -px + 0.78, h + 0.02, h + 0.09, z1 - 0.26, z1 - 0.10)])
