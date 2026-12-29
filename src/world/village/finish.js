@@ -1963,12 +1963,21 @@ vec3 vlShown(vec3 p, vec3 r, bool ground) {
   return mix(c, wall, mix(0.55, hid, seam));
 }
 #if VL_LAMPS > 0
+${'' /* On the floor, the lamps that one in the view can show and no others (sight.js, mirrored()), in the same order. */}
+#ifdef VL_OF_FLOOR
+uniform vec4 vlGlintAt[VL_LAMPS]; uniform vec4 vlGlintOf[VL_LAMPS];
+#define VL_GLINT_AT vlGlintAt
+#define VL_GLINT_OF vlGlintOf
+#else
+#define VL_GLINT_AT vlLampAt
+#define VL_GLINT_OF vlLampOf
+#endif
 vec3 vlGlints(vec3 p, vec3 r) {
   vec3 sum = vec3(0.0); float low = 1.0 - smoothstep(0.42, 0.74, r.y);      ${'' /* looked steeply down on, a lamp in the paving was a round spot with nothing to have thrown it */}
   if (low <= 0.0) return sum;
   for (int i = 0; i < VL_LAMPS; i++) {
-    if (vlLampAt[i].w <= 0.0) break;                                  ${'' /* the list is longer than its lamps */}
-    vec3 to = vlLampAt[i].xyz - p;
+    if (VL_GLINT_AT[i].w <= 0.0) break;                                  ${'' /* the list is longer than its lamps */}
+    vec3 to = VL_GLINT_AT[i].xyz - p;
     float s = dot(to, r);
     if (s <= 0.0) continue;
     vec3 off = to - r * s;
@@ -1976,7 +1985,7 @@ vec3 vlGlints(vec3 p, vec3 r) {
     float d2 = dot(off.xz, off.xz) + off.y * off.y * 0.022;           ${'' /* a lamp in broken water is a column, bright at its core */}
     float e = d2 / (w * w);
     if (e > 40.0) continue;
-    vec3 c = vlLampOf[i].rgb; if (vlFire(c)) c *= vec3(0.26, 0.36, 0.30) * smoothstep(9.0, 18.0, s);      ${'' /* a fire sits deep in its forge or its oven: the paving sees its glow and not itself */}
+    vec3 c = VL_GLINT_OF[i].rgb; if (vlFire(c)) c *= vec3(0.26, 0.36, 0.30) * smoothstep(9.0, 18.0, s);      ${'' /* a fire sits deep in its forge or its oven: the paving sees its glow and not itself */}
     sum += c * (0.55 * exp(-e * 2.2) + 0.32 / (1.0 + e * e * 2.0)) / (1.0 + 0.012 * s * s);
   }
   return sum * low;
