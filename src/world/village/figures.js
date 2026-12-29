@@ -1131,15 +1131,17 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const orbs = ['orb0', 'orb1', 'orb2'].flatMap((name) => (rest.has(name) ? [{ o: rest.get(name).o, at: rest.get(name).o.position.clone() }] : []));      // lights that float over a hand
   const trunk = bones.find(([, parent]) => parent < 0)[0];
   const skin = new THREE.Matrix4();
-  // The bones between two, each with its share of what the second has turned from where it is held (tailored()).
-  const slings = rest.has('chest') && rest.has('forearm.R') && bones.length + EXTRA <= PARTS ? JOINTS.map(({ name, of, first, share }) => { const { o, base } = rest.get(name); return { o, share, first: joints.length + first, of: bones.findIndex(([b]) => b === of), at: new THREE.Vector3(...bones.find(([b]) => b === name)[2]), held: bentBy(THREE, base).invert() }; }) : [];
-  const [turned, part, spot_, one, swung] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(1, 1, 1), new THREE.Matrix4()];
+  // The bones between two, each with its share of what the second has turned from where it is held (tailored()): the last turns as that does, the others lie on the line from the one's to its.
+  const slings = rest.has('chest') && rest.has('forearm.R') && bones.length + EXTRA <= PARTS ? JOINTS.map(({ name, of, first, share }) => {
+    const i = bones.findIndex(([b]) => b === name); const at = new THREE.Vector3(...bones[i][2]);
+    return { i: i * 16, of: bones.findIndex(([b]) => b === of) * 16, to: (joints.length + first) * 16, share, held: new THREE.Matrix4().makeRotationFromQuaternion(bentBy(THREE, rest.get(name).base).invert()).setPosition(at).multiply(new THREE.Matrix4().makeTranslation(at.negate())) };
+  }) : [];
   function settle() {
     root.updateMatrixWorld(true);
     joints.forEach(({ o, back }, i) => skin.multiplyMatrices(o.matrixWorld, back).toArray(turns, i * 16));
-    for (const { o, share, first, of, at, held: held_ } of slings) {
-      turned.copy(o.quaternion).multiply(held_);
-      share.forEach((w, k) => { swung.compose(spot_.copy(at).negate().applyQuaternion(part.identity().slerp(turned, w)).add(at), part, one); skin.fromArray(turns, of * 16).multiply(swung).toArray(turns, (first + k) * 16); });
+    for (const { i, of, to, share, held: held_ } of slings) {
+      const last = to + (share.length - 1) * 16; skin.fromArray(turns, i).multiply(held_).toArray(turns, last);
+      for (let k = 0; k < share.length - 1; k += 1) for (let n = 0; n < 16; n += 1) turns[to + k * 16 + n] = turns[of + n] + (turns[last + n] - turns[of + n]) * share[k];
     }
   }
 
