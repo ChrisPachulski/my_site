@@ -840,10 +840,10 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const phase = (x * 7.3 + z * 3.1) % 6.283;
   const nods = calm === 0 && !rest.has('neck') ? rest.get('head') : null;
   const look = { yaw: 0, pitch: 0, on: 0 };
-  // What a beast gives for a hand on it (touch()), 0 to 1 and back: k, and s, the seconds since. One that sleeps (calm 0) stirs besides when somebody comes up to it.
+  // What a beast gives for a hand on it (touch()), 0 to 1 and back: k, and s, the seconds since. One that sleeps (calm 0) stirs besides when somebody comes up to it, and so does one marked stirs.
   const given = { k: 0, s: 99, at: -99, asked: false, by: false, times: 0 };
   function giving(t, dt, eye) {
-    if (calm === 0 && eye) {
+    if ((calm === 0 || actor.stirs) && eye) {
       const d = Math.hypot(eye.x - mesh.position.x, eye.z - mesh.position.z);
       if (d < 2.4 && !given.by) given.by = given.asked = true;
       else if (d > 3.6) given.by = false;
@@ -897,7 +897,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const breath = Math.sin(s * 1.5);
     const sway = Math.sin(s * 0.43);
     regard(eye, yaw, headY, dt, NOTICE);
-    const give = actor.touch || calm === 0 ? giving(t, dt, eye) : 0;
+    const give = actor.touch || actor.stirs || calm === 0 ? giving(t, dt, eye) : 0;
     const swell = give * Math.sin(Math.PI * clamp((given.s - 0.5) / 1.9, 0, 1));             // a deep breath,
     const snort = give * Math.sin(Math.PI * clamp((given.s - 2.1) / 0.55, 0, 1));            // and out with it
     const side = clamp(look.yaw * 3, -1, 1) * give;
