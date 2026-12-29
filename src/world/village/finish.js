@@ -44,7 +44,7 @@ export const FINISH = {
   window: 19, ashlar: 20, drum: 21, brass: 22, hill: 23, inlay: 24, clay: 25, room: 26, flame: 27, counter: 28, seal: 29,
   glaze: 30, glass: 31, phial: 32, wicker: 33, leather: 34, painted: 35, metal: 36, bread: 37, straw: 38, ware: 39,
   frond: 40, sprig: 41, blaze: 42, fall: 43, needle: 44, broad: 45, blade: 46, crown: 47, spray: 48, splash: 49,   // cut out of cards (CUTOUT)
-  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, sacking: 58, gnarl: 59, mote: 61, char: 62,
+  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, sacking: 58, gnarl: 64, mote: 61, char: 62,
 };
 // A corner has its finish in one byte (vlAux's third, bundle.js; vVl.z here), so a finish's number is at most GRAINED. A board whose grain is known to run along x, y or
 // z has GRAINED and 1, 2 or 3 there for wood's own number, and a leaf of a tree's own crown its finish and SOWN.
@@ -2155,11 +2155,11 @@ float vlCov = 0.0;
       if (c > vlCov) {
         vlCov = c; vlDeep = mix(0.26, 1.12, smoothstep(0.0, 0.72, low_ ? t * 1.6 : r)) * (0.70 + 0.5 * e);
         #ifdef VL_DAY
-        vec3 straw_ = vec3(1.42, 1.00, 0.86) * (0.72 + 0.42 * sd); vec3 fresh_ = vec3(0.74, 0.98, 0.72); const vec3 stem_ = vec3(0.70, 1.30, 0.24);
+        vec3 straw_ = vec3(1.42, 1.00, 0.86) * (0.72 + 0.42 * sd); vec3 fresh_ = vec3(0.74, 0.98, 0.72); const vec3 stem_ = vec3(0.70, 1.30, 0.24); const vec3 bloom_ = vec3(0.62, 0.52, 0.80);
         #else
-        vec3 straw_ = vec3(1.75, 1.32, 1.12); vec3 fresh_ = vec3(0.92, 1.0, 0.86); const vec3 stem_ = vec3(0.60, 1.45, 0.30);
+        vec3 straw_ = vec3(1.75, 1.32, 1.12); vec3 fresh_ = vec3(0.92, 1.0, 0.86); const vec3 stem_ = vec3(0.66, 1.18, 0.55); const vec3 bloom_ = vec3(0.80, 0.76, 0.80);      ${'' /* grey in the dark: what glows there is the mushrooms */}
         #endif
-        vlLeaf = heads_ ? mix(stem_ * (0.62 + 0.5 * e), vec3(0.62, 0.52, 0.80) * (0.75 + 0.6 * g), step(0.35, ear_)) : mix(fresh_, straw_, max(ear_, clamp(dry_ * (0.85 * smoothstep(0.10, 0.80, r) + 0.9 * (g - 0.40) + 0.55 * (sd - 0.45)), 0.0, 1.0)));
+        vlLeaf = heads_ ? mix(stem_ * (0.62 + 0.5 * e), bloom_ * (0.75 + 0.6 * g), step(0.35, ear_)) : mix(fresh_, straw_, max(ear_, clamp(dry_ * (0.85 * smoothstep(0.10, 0.80, r) + 0.9 * (g - 0.40) + 0.55 * (sd - 0.45)), 0.0, 1.0)));
       }
     }
   } else {                                                                   ${'' /* a tree far off: an oak or an olive in lumps, a stone pine or a cypress */}
