@@ -300,7 +300,7 @@ def hairline(cut, back):
     return heads.GROWS.shifted(lambda P: back * np.clip((P[:, 2] - 0.02) / 0.03, 0, 1) * (0.25 + np.exp(-((np.abs(P[:, 0]) - 0.043) / 0.017) ** 2)))
 
 
-def locks(f, roots, flow, long, wide, high, curl, ramp, seed, steps=3, tone=0.0, lift=0.0):
+def locks(f, roots, flow, long, wide, high, curl, ramp, seed, steps=3, tone=0.0, lift=0.0, uneven=0.0):
     """Hair as laid locks: each a round tapering band on f, its point last, its edges sunk in the one beneath. Its shading is a round
     lock's whatever its few triangles are: the normal of an edge leans out sideways."""
     from polish.folk import onto, skin, unit
@@ -308,7 +308,7 @@ def locks(f, roots, flow, long, wide, high, curl, ramp, seed, steps=3, tone=0.0,
     n = len(roots)
     P, N = onto(f, roots, lift)
     t = flow(P) + 0.20 * rr.normal(size=(n, 3))
-    size = rr.uniform(0.72, 1.22, n)
+    size = rr.uniform(0.72 - uneven, 1.22 + uneven, n)
     side = np.where(P[:, 0] + 0.010 * rr.normal(size=n) > 0, 1.0, -1.0) * rr.uniform(0.4, 1.3, n)
     u = np.linspace(0, 1, steps + 1)
     ws = np.interp(u, [0, 0.25, 0.65, 1], [0.70, 1.0, 0.86, 0.16]) * wide / 2
@@ -338,52 +338,6 @@ def locks(f, roots, flow, long, wide, high, curl, ramp, seed, steps=3, tone=0.0,
     if float((np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]) * Nv[T[:, 0]]).sum()) < 0:
         T = T[:, ::-1]
     return skin(V, T, Nv[T].reshape(-1, 3), np.clip(K, 0, 1).reshape(-1)[T].ravel(), ramp, 'hair')
-
-
-def stray(f, roots, flow, long, wide, curl, ramp, seed, steps=4):
-    """Curls that have come loose at the hair's edge: thin locks that leave the head, hang and turn up at the end. No two alike."""
-    from polish.folk import onto, skin, unit
-    rr = np.random.default_rng(int(seed) % (1 << 31))
-    n = len(roots)
-    P, N = onto(f, roots, 0.0)
-    size = rr.uniform(0.55, 1.35, n)
-    t = unit(flow(P) + N * rr.uniform(0.05, 0.50, n)[:, None] + 0.30 * rr.normal(size=(n, 3)))
-    b = unit(np.cross(N, t))
-    turn = rr.choice([-1.0, 1.0], n) * rr.uniform(0.6, 1.3, n)
-    G, M, K = [], [], []
-    for i in range(steps + 1):
-        u = i / steps
-        w = np.interp(u, [0, 0.3, 0.7, 1], [0.8, 1.0, 0.70, 0.08]) * wide * size[:, None]
-        up = unit(np.cross(t, b))
-        G.append(np.stack([P - b * w, P + b * w], 1))
-        M.append(np.stack([unit(up * 0.8 - b * 0.6), unit(up * 0.8 + b * 0.6)], 1))
-        K.append(np.full((n, 2), 0.55 + 0.20 * u) + rr.uniform(-0.08, 0.08, n)[:, None])
-        P = P + t * (long * size / steps)[:, None]
-        a = np.radians(curl / steps) * (0.4 + 1.2 * u)
-        t = unit(t + np.array([0, -0.22, 0]) + (up * np.sin(a) + b * (0.7 * np.sin(a) * turn)[:, None]))
-        b = unit(b - t * (b * t).sum(axis=1)[:, None])
-    G, M, K = [np.stack(v, 1) for v in (G, M, K)]
-    i = np.arange(steps) * 2                                             # a flat ribbon: this thin, nobody sees more
-    T = np.stack([np.stack([i, i + 1, i + 3], 1), np.stack([i, i + 3, i + 2], 1)], 1).reshape(-1, 3)
-    T = (T[None] + np.arange(n)[:, None, None] * (steps + 1) * 2).reshape(-1, 3)
-    V, Nv, Kv = G.reshape(-1, 3), M.reshape(-1, 3), np.clip(K, 0, 1).reshape(-1)
-    A = V[T]
-    over = (np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]) * Nv[T].mean(axis=1)).sum(axis=1) < 0
-    T[over] = T[over][:, ::-1]
-    T = np.concatenate([T, T[:, ::-1]])                                 # seen from below as well
-    Nn = Nv[T]
-    Nn[len(T) // 2:] *= -1
-    return skin(V, T, Nn.reshape(-1, 3), Kv[T].ravel(), ramp, 'hair')
-
-
-CROWN = np.array([0.006, 0.206, -0.052])
-CUTS = {
-    # a cut: how many locks, how long, wide and high each is, how far it curls, in how many steps; the same for the row along its edge
-    'crop': ((128, 0.046, 0.0172, 0.0040, 22, 3), (168, 0.0140, 0.0058, 0.0012, 22, 2)),
-    'curls': ((128, 0.039, 0.0172, 0.0094, 165, 4), (84, 0.0265, 0.0112, 0.0054, 150, 3)),
-    'shorn': ((150, 0.0260, 0.0130, 0.0012, 20, 2), (140, 0.0095, 0.0050, 0.0007, 14, 2)),
-    'boy': ((112, 0.057, 0.0185, 0.0048, 20, 3), (120, 0.0220, 0.0072, 0.0016, 18, 2)),
-}
 
 
 def combed(cut, seed, old):
@@ -422,15 +376,12 @@ def hairs(hair, cut, beard, wide, jaw, brow, old, long=0.0, form=None, loose=Fal
         laid.append((name, mould(within(scalp.fat(puff), ragged.fat(-0.0035), 0.004), 0.0050, 210 / level(), ramp, 'hair', lambda P: np.full(len(P), 0.16))))
         for (n, long, w, high, curl, steps), edge in ((big, False), (small, True)):
             inside = lambda P, edge=edge: (lambda d: (d < 0.0012) & (d > -0.0070) & ((P[:, 1] > 0.074) | (P[:, 2] < -0.018)) if edge else d < -0.0055)(ragged.d(P.astype(F32)))      # noqa: E731
-            roots = among(scalp, middle, inside, round(n * rich * (0.62 if edge and loose else 1.0)), seed + edge)      # what the loose ones cost is saved here
+            roots = among(scalp, middle, inside, round(n * rich * (0.62 if edge and loose else 1.0)), seed + edge)      # what those over the brow cost is saved here
             flow = combed(cut, seed, old)
             laid.append((name, locks(scalp.fat((0.0002 if puff < 0.005 or not loose else 0.0048) if edge else puff), roots, flow, long, w / rich ** 0.5, high, curl, ramp, seed + edge, steps, 0.06 if edge else 0.0)))
-        if loose:                                                        # at the brow, the temples and the nape, and a few on the crown, against the sky
-            n, long, w, curl = {'curls': (24, 0.027, 0.0019, 330), 'boy': (14, 0.028, 0.0017, 130)}.get(cut, (12, 0.019, 0.0014, 120))
-            brim = lambda P: (lambda d: (d < -0.0030) & (d > -0.0125) & (P[:, 2] > 0.030) & (P[:, 1] > 0.105))(ragged.d(P.astype(F32)))      # noqa: E731    over the cap's own edge at the brow, which was a black line
-            laid.append((name, locks(scalp.fat(puff), among(scalp, middle, brim, 15, seed + 23), lambda P: unit(np.stack([4.0 * P[:, 0], np.full(len(P), -0.8), np.full(len(P), 0.75)], 1)), {'curls': 0.026}.get(cut, 0.021), 0.0150, 0.0042, {'curls': 70}.get(cut, 24), ramp, seed + 29, 3, 0.02)))
-            edge = lambda P: (lambda d: ((d < 0.0005) & (d > -0.0090)) | ((d < -0.0090) & (P[:, 1] > 0.170) & (cut != 'boy') & (np.sin(P[:, 0] * 900 + P[:, 2] * 700) > 0.85)))(ragged.d(P.astype(F32)))      # noqa: E731
-            laid.append((name, stray(scalp.fat(puff + 0.0010), among(scalp, middle, edge, n, seed + 17), combed(cut, seed, old), long, w, curl, ramp, seed + 19)))
+        if loose:                                                        # over the cap's own edge at the brow, which was a black line: no two of a length, and they part in clumps
+            brim = lambda P: (lambda d: (d < -0.0030) & (d > -0.0125) & (P[:, 2] > 0.030) & (P[:, 1] > 0.105))(ragged.d(P.astype(F32)))      # noqa: E731
+            laid.append((name, locks(scalp.fat(puff), among(scalp, middle, brim, 15, seed + 23), lambda P: unit(np.stack([4.0 * P[:, 0] + 0.75 * np.sin(P[:, 0] * 210 + seed % 7), np.full(len(P), -0.8), np.full(len(P), 0.75)], 1)), {'curls': 0.026}.get(cut, 0.021), 0.0150, 0.0042, {'curls': 70}.get(cut, 24), ramp, seed + 29, 3, 0.02, uneven=0.30)))
     elif cut == 'fringe':                                                 # bald on top: a wreath of it from ear to ear
         ring = blend(0.02, ell((0, 0.066, -0.095), (0.130, 0.050, 0.075), (14, 0, 0)), both(ell((0.085, 0.092, -0.012), (0.030, 0.030, 0.034))))
         laid.append((name, mould(within(scalp.fat(0.0012), ring, 0.012), 0.0045, 260 / level(), ramp, 'hair', lambda P: np.full(len(P), 0.36))))
