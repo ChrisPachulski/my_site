@@ -637,8 +637,8 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     }
     return false;
   };
-  // Whoever is a little way off is drawn in a second draw of the same body and program, from the front alone: the inside of a sleeve is a few pixels there, and shaded
-  // for nothing behind the rest it was half of what a crowd cost.
+  // Whoever is a little way off is drawn in a second draw of the same body and program, from the front alone: the inside of a sleeve is a few pixels there, and was
+  // shaded for nothing behind the rest.
   const farther = Object.assign(new THREE.Mesh(geometry, material), { isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, _multiDrawStarts: new Int32Array(all.length), _multiDrawCounts: new Int32Array(all.length), _multiDrawCount: 0 });
   Object.assign(farther, { name: 'village-throng-far', renderOrder: mesh.renderOrder + 0.001, frustumCulled: false });      // after the near ones, who hide some of them
   farther.onBeforeRender = () => { material.side = THREE.FrontSide; };   // the card's own setting: the program is the one for both sides
@@ -1345,28 +1345,42 @@ function shining(ctx, geometry, mesh, strong = 1) {
   const by = new Map();                                                // the bone a light goes with: of its corners the one of most colour, for a light may be white in its middle
   const much = (i) => Math.max(color.getX(i), color.getY(i), color.getZ(i)) - Math.min(color.getX(i), color.getY(i), color.getZ(i));
   for (let i = 0; i < color.count; i += 1) if (vlAux.getY(i) === WEAR.lit[2] && !(much(i) <= much(by.get(vlPart.getX(i)) ?? -1))) by.set(vlPart.getX(i), i);
-  const all = [...by.values()].map((one) => glowing(ctx, geometry, mesh, one, by.size > 1, strong));
-  return all.length ? { lamp: all[0].lamp, at: (turns) => all.forEach((g) => g.at(turns)), dispose: () => all.forEach((g) => g.dispose()) } : null;
+  return by.size ? glowing(ctx, geometry, mesh, [...by.values()], strong) : null;
 }
-// one: a corner of the light; strong: how much of a glow it has; small: one of several, whose glow is by its own size and lays none on the ground.
-function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, mesh, one, small, strong) {
-  const box = new THREE.Box3();
+// ones: a corner of each light, all of them in one draw; strong: how much of a glow they have. One of several has its glow by its own size and lays none on the ground.
+function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, mesh, ones, strong) {
+  const small = ones.length > 1;
   const v = new THREE.Vector3();
-  for (let i = 0; i < position.count; i += 1) if (vlAux.getY(i) === WEAR.lit[2] && vlPart.getX(i) === vlPart.getX(one)) box.expandByPoint(v.fromBufferAttribute(position, i));
-  const middle = box.getCenter(new THREE.Vector3());
-  const wide = small ? box.getSize(v).length() * 1.7 : 0.42 + box.getSize(v).length() * 0.5;
   const { x, y, z } = mesh.position;
-  const level = !small && wide < 0.7 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => Math.abs(height(x + a, z + b) - y) < 0.01);
-  const geometry = new THREE.BufferGeometry();
   const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24), 3));
-  geometry.setAttribute('corner', new THREE.BufferAttribute(new Float32Array([...CORNERS.flatMap((c) => [...c, 0]), ...CORNERS.flatMap((c) => [...c, 1])]), 3));
-  geometry.setIndex(level ? [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6] : [0, 1, 2, 0, 2, 3]);
-  const tint = new THREE.Vector3(color.getX(one), color.getY(one), color.getZ(one)).multiplyScalar(small ? 0.7 * strong : strong);
+  const [corners, tints, index] = [[], [], []];
+  const lights = ones.map((one, i) => {
+    const box = new THREE.Box3();
+    for (let k = 0; k < position.count; k += 1) if (vlAux.getY(k) === WEAR.lit[2] && vlPart.getX(k) === vlPart.getX(one)) box.expandByPoint(v.fromBufferAttribute(position, k));
+    const size = box.getSize(v).length();
+    const wide = small ? size * 1.7 : 0.42 + size * 0.5;
+    const tint = new THREE.Vector3(color.getX(one), color.getY(one), color.getZ(one)).multiplyScalar(small ? 0.7 * strong : strong);
+    const level = !small && wide < 0.7 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => Math.abs(height(x + a, z + b) - y) < 0.01);
+    for (const flat of level ? [0, 1] : [0]) {
+      const n = corners.length / 4;
+      index.push(...(flat ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]).map((k) => n + k));
+      for (const c of CORNERS) {
+        corners.push(...c, flat, i);
+        tints.push(...tint, wide);
+      }
+    }
+    return { middle: box.getCenter(new THREE.Vector3()), part: vlPart.getX(one) * 16, position: new THREE.Vector3(), tint };
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(corners.length / 4 * 3), 3));
+  geometry.setAttribute('corner', new THREE.BufferAttribute(new Float32Array(corners), 4));
+  geometry.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(tints), 4));
+  geometry.setIndex(index);
   const glow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-    uniforms: { tint: { value: tint }, wide: { value: wide }, up: { value: 0 } },
-    vertexShader: 'attribute vec3 corner; uniform float wide; uniform float up; varying vec3 vAt; varying float vUp; void main() { vAt = corner; vUp = up + corner.y * wide; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ' + (y + 0.012).toFixed(3) + ', o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xyz += vec3(corner.xy * wide, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform vec3 tint; varying vec3 vAt; varying float vUp; void main() { float r = length(vAt.xy); float a = pow(max(1.0 - r, 0.0), vAt.z > 0.5 ? 1.7 : 2.4) * (vAt.z > 0.5 ? 0.16 : 0.42 * smoothstep(0.03, 0.50, vUp)); gl_FragColor = vec4(tint * a, 1.0);\n#include <colorspace_fragment>\n}',
+    uniforms: { at: { value: lights.map((l) => l.position) }, ground: { value: y + 0.012 } },
+    // up: it is gone before it reaches the ground, or the paving cut it off in a line
+    vertexShader: 'attribute vec4 corner; attribute vec4 tint; uniform vec3 at[' + ones.length + ']; uniform float ground; varying vec3 vAt; varying float vUp; varying vec3 vTint; void main() { vAt = corner.xyz; vTint = tint.rgb; vec3 own = at[int(corner.w + 0.5)]; vUp = own.y + corner.y * tint.w; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(own, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ground, o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(own, 1.0); p.xyz += vec3(corner.xy * tint.w, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'varying vec3 vTint; varying vec3 vAt; varying float vUp; void main() { float r = length(vAt.xy); float a = pow(max(1.0 - r, 0.0), vAt.z > 0.5 ? 1.7 : 2.4) * (vAt.z > 0.5 ? 0.16 : 0.42 * smoothstep(0.03, 0.50, vUp)); gl_FragColor = vec4(vTint * a, 1.0);\n#include <colorspace_fragment>\n}',
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false,
   }));
   glow.name = 'village-shining';
@@ -1375,11 +1389,8 @@ function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, 
   mesh.add(glow);
   const turn = new THREE.Matrix4();
   return {
-    lamp: { position: glow.position, tint },
-    at(turns) {
-      glow.position.copy(middle).applyMatrix4(turn.fromArray(turns, vlPart.getX(one) * 16));
-      glow.material.uniforms.up.value = glow.position.y;              // it is gone before it reaches the ground, or the paving cut it off in a line
-    },
+    lamp: lights[0],
+    at: (turns) => lights.forEach((l) => l.position.copy(l.middle).applyMatrix4(turn.fromArray(turns, l.part))),
     dispose() { geometry.dispose(); glow.material.dispose(); },
   };
 }

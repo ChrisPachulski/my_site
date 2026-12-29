@@ -1087,7 +1087,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress: shorter steps). They stop for a visitor who is before them and give way to each other. Nobody
   can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already. They step up on to what is higher; what rolls goes round it, so the children's hoop
   passes between the street's crossing stones (`ROUND` in `districts/south.js`, `CROSSING` in `plan.js`).
-- **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`). It lights nothing else.
+- **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`), one draw for all the lights of one bearer. It lights nothing else.
 - **From further off** each is drawn with fewer corners (`thinned()`, `CROWD` in `figures.js`), a third of them at twelve metres, and past eight is posed on every second frame, past twelve on every third. Past fifteen a still likeness
   stands for whoever neither walks nor carries a light (`far`, `sight.js`), all of them in the one draw call of the district's cast. One who walks is gone past fifty-five, at 24 pixels, and a pigeon on the ground past twenty (`gone`).
   Keepers keep `levelsOf()`, which is finer, and move until sixty. The piazza's frame
