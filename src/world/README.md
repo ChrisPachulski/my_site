@@ -916,7 +916,7 @@ square of ground 6 m a side, or one tree. A frame draws of it, in one call (`WEB
 - of a tree or a bush fewer cards from 60 m (`THIN`; sooner from up on the wall). Its cards are in an order of no meaning, so any first part of them is a thinner crown;
 - a roof's tiles to 96 m and its plain slopes from there; a house's small things to there, or their boxes past it (`KIND`).
 
-A figure is not drawn behind a house, has fewer corners from 11, 26 and 60 m, and past 60 m is a still likeness of itself in its district's mesh (`likeness()`). The room, through its door, goes
+A figure is not drawn behind a house, has fewer corners the smaller it is on the screen (`FINE` and `LEAN` in `figures.js`), and past 60 m is a still likeness of itself in its district's mesh (`likeness()`). The room, through its door, goes
 when a house hides the doorway, and round the back of the rotunda. A camera that `sight.js` has not seen (the stills script's) gets the whole of a bundle at its finest.
 
 **Light.** Fragments outdoors take the engine's lights as the room's stone does, and four things more, all uniforms of
@@ -1062,7 +1062,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **Folds and builds.** `built()` makes a body broader, deeper or thinner by `like.build`, and `like.mien` and `like.years` do the same for a head (`fgMien` in the shader).
   Every tunic hangs in folds from the shoulder and the belt (`fgPleats()`), a sitter's only above the belt; they are drawn, not modelled. What shines as a ball is made round here (`ballOf()`).
 - **Further off** (`thinned()`) corners are brought together cell by cell. Where two kinds of cloth or two parts meet, both sides are joined to the same corner, or the seam gapes at ten metres; round
-  the neck the cells stay at 2 cm, or the trim is rags; and the lightest corner stands for its cell, or a sleeve's lining paints its outside dark. Look at a change to the clothes from ten metres as well as from one.
+  the neck the cells stay at 2 cm, or the trim is rags; and the lightest corner stands for its cell, or a sleeve's lining paints its outside dark. A face whose corners moved past each other is turned round again (`turned()`). Look at a change to the clothes from ten metres as well as from one.
 - **What they hold** is lent too: `like.holds` names whoever has the same basket, purse, staff, loaf or lantern in the same hand, so that it is in the file once. It is turned from the lender's pose to
   this one's, and hangs plumb. `like.plumb` does so for a cloak that was draped on somebody bent over a table, and draws in its flare (`DRAWN`).
 - **One draw.** `throng()` puts everybody of a district, keepers and pigeons too, in one geometry on one material, and writes how their parts are turned, where they stand and what their face is into a
@@ -1093,9 +1093,9 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   breathes in and out again, and its tail goes (`giving()`; `turn` in the cast is how far its head may go to each side). A long beast's `touch` lists uprights to aim at, [how far before its middle, half its width].
   One that sleeps (`calm` 0) stirs besides when somebody comes within 2.4 m, and so does one with `stirs`: the pups, whose F is their basket's story. The dovecote's doves look at whoever stops in the street before them, and one of them goes up (`flyers.js`). None of it has a sound.
 - **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`). It lights nothing else.
-- **From further off** each is drawn with fewer corners (`thinned()`, `CROWD` in `figures.js`), a third of them at twelve metres, and past eight is posed on every second frame, past twelve on every third. Past fifteen a still likeness
+- **From further off** everybody, keepers too, is drawn with fewer corners by one rule (`thinned()`, `LEAN`): corners closer together than a step are one from where that step is 4 mm to each metre of distance (`FINE`), 3 pixels of a page 900 high. One number makes all of them coarser or finer. The dogs alone keep `levelsOf()`, which is finer. Past eight metres one of the crowd is posed on every second frame, past twelve on every third. Past fifteen a still likeness
   stands for whoever neither walks nor carries a light (`far`, `sight.js`), all of them in the one draw call of the district's cast. One who walks is gone past fifty-five, at 24 pixels, and a pigeon on the ground past twenty (`gone`).
-  Keepers keep `levelsOf()`, which is finer, and move until sixty. The piazza's frame
+  Keepers move until sixty. The piazza's frame
   is held by this: whoever adds people measures it (`shoot-village.mjs --cost`).
 - **After hours** their cloth is a little paler and warmer than its dye, and along the edges turned from the eye they take the aurora and the lamps behind them (`dress()` in `figures.js`).
 - **Room round them.** A group leaves a visitor a way round every pair, and nobody stands before a door, a stall or where a caption is read. `check-village.mjs` sets a spot aside as somebody's only if
