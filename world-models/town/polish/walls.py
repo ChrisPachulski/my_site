@@ -546,19 +546,72 @@ def leaves(outline, count, seed, fold=0.32, droop=0.30, fan=1.0, under=True):
     return tkit.Geo(np.array(V, dtype=np.float64), np.array(L, dtype=np.int64), np.array(C, dtype=np.int64))
 
 
+PLAINER = {                                                    # a leaf's outline where a dozen of them are laid at once
+    IVY: ((0.0, 0.0), (0.42, 0.08), (0.25, 0.32), (0.42, 0.62), (0.0, 1.0)),
+    VINE: ((0.0, 0.04), (0.50, 0.02), (0.36, 0.34), (0.50, 0.66), (0.0, 1.0)),
+    OVAL: ((0.0, 0.0), (0.25, 0.24), (0.23, 0.62), (0.0, 1.0)),
+}
+
+
+@cache
+def patch(outline, seed, count=9, under=False, size=0.42):
+    """A climber's leaves as they cover a wall, a metre across, their faces to +z: laid like tiles, tips down (-y), each over the foot of the one below. One
+    patch laid sixty times hides a wall; under: seen from behind too."""
+    r, V, L, C = tkit.rng(('patch', outline, seed)), [], [], []
+    outline = PLAINER.get(outline, outline)
+    n = len(outline)
+    wide = max(range(n), key=lambda i: outline[i][0])
+    for k in range(count):
+        a, d = 2.39996 * k + 0.5 * r.random(), 0.44 * math.sqrt((k + 0.5) / count)
+        x, y, q = d * math.sin(a), d * math.cos(a), size * (0.80 + 0.40 * r.random())
+        M = shift(x, y + 0.5 * q, 0.02 + 0.05 * r.random()) @ rot('z', 180 + 27 * r.gauss(0, 1)) @ rot('y', 13 * r.gauss(0, 1)) @ rot('x', 13 + 6 * r.gauss(0, 1))
+        bend = lambda x_, y_: (M @ np.array([x_ * q, y_ * q, (0.22 * abs(x_) - 0.24 * y_ * y_) * q, 1.0]))[:3]      # noqa: B023
+        at = len(V)
+        V += [bend(s * x_, y_) for s in (-1, 1) for x_, y_ in outline]
+        for i in range(1, n - 1):
+            L += [at + n, at + n + i, at + n + i + 1, at, at + i + 1, at + i]
+            C += [3, 3]
+        if under:
+            at = len(V)
+            V += [bend(s * x_, y_) for s in (-1, 1) for x_, y_ in (outline[0], outline[wide], outline[-1])]
+            L += [at, at + 1, at + 2, at + 3, at + 5, at + 4]
+            C += [3, 3]
+    return tkit.Geo(np.array(V, dtype=np.float64), np.array(L, dtype=np.int64), np.array(C, dtype=np.int64))
+
+
+def clothe(r, ways, height, gap, most, inside=lambda x, y: True, thin=0.32):
+    """Where a climber's patches go: about its ways [[(x, y, z)]], no two nearer than gap, thin at its foot and ragged at its edge. [((x, y), how high, 0 to 1)]."""
+    out = []
+    for _ in range(most * 14):
+        pts = ways[int(r.random() * len(ways))]
+        t = r.random() ** 0.8 * (len(pts) - 1.001)
+        i = int(t)
+        a, b = np.array(pts[i]), np.array(pts[i + 1])
+        y = a[1] + (b[1] - a[1]) * (t - i)
+        off = 0.05 + 0.17 * min(1.0, max(0.0, y / height))
+        x, y = a[0] + (b[0] - a[0]) * (t - i) + r.gauss(0, off), y + r.gauss(0, 0.8 * off)
+        high = min(1.0, max(0.0, y / height))
+        if y < 0.30 or not inside(x, y) or high < 0.34 and r.random() < thin or any((x - u) ** 2 + (y - v) ** 2 < gap * gap for (u, v), _ in out):
+            continue
+        out.append(((x, y), high))
+        if len(out) == most:
+            break
+    return out
+
+
 @cache
 def bract(seed):
-    """Bougainvillea: three papery bracts about one eye."""
+    """Bougainvillea: three flowers, each three papery bracts, round and a little cupped, leaning together about a pale eye."""
     r, V, L = tkit.rng(('bract', seed)), [], []
     for f in range(3):
-        c = np.array([0.30 * math.sin(2.1 * f + seed), 0.34 + 0.22 * r.random(), 0.30 * math.cos(2.1 * f + seed) * 0.6])
+        c = np.array([0.34 * math.sin(2.1 * f + seed), 0.20 + 0.20 * r.random(), 0.34 * math.cos(2.1 * f + seed)])
         for k in range(3):
             a = TAU * k / 3 + f + 0.4 * r.random()
-            d, s = np.array([math.sin(a), 0.55, math.cos(a)]), np.array([math.cos(a), 0.0, -math.sin(a)])
-            four = [c, c + 0.20 * d + 0.17 * s, c + 0.42 * d + np.array([0, 0.05, 0]), c + 0.20 * d - 0.17 * s]
-            for turn_ in ((0, 1, 2, 0, 2, 3), (0, 2, 1, 0, 3, 2)):      # both its faces: a sheet is drawn from one side
+            d, s = np.array([math.sin(a), 0.75, math.cos(a)]), np.array([math.cos(a), 0.0, -math.sin(a)])
+            leaf = [c, c + 0.17 * d + 0.20 * s, c + 0.36 * d + 0.17 * s + [0, 0.03, 0], c + 0.52 * d + [0, 0.02, 0], c + 0.36 * d - 0.17 * s + [0, 0.03, 0], c + 0.17 * d - 0.20 * s]
+            for turn_ in ((0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5), (0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 5, 4)):      # both its faces: a sheet is drawn from one side
                 b = len(V)
-                V += four
+                V += leaf
                 L += [b + i for i in turn_]
     return tkit.Geo(np.array(V, dtype=np.float64), np.array(L, dtype=np.int64), np.full(len(L) // 3, 3, dtype=np.int64))
 
@@ -627,30 +680,28 @@ def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
         ways.append((sculpt.curve([a, bend, *end], 2), 0.015, t0))
     m.add('stone-bark', [geo(tube(p, sculpt.along([q, q * 0.75, q * 0.35], len(p)), 5 if q > 0.02 else 3, caps=False)).xf(F) for p, q, _ in ways])
     outline = {'vine': VINE, 'ivy': IVY}.get(kind, OVAL)
-    laid, fill, bloom = [[], []], [], []
-    n = max(130, int(count * (0.46 if kind == 'vine' else 0.41)))
-    for j in range(n):
-        pts, q, t0 = ways[int(r.random() * 2)] if r.random() < 0.34 else ways[2 + int(r.random() * 9)]
-        t = r.random() ** (0.55 if q > 0.02 else 0.9) * (len(pts) - 1.001)
-        i = int(t)
-        a, b = np.array(pts[i]), np.array(pts[i + 1])
-        high = min(1.0, max(0.0, (a[1] + (b[1] - a[1]) * (t - i)) / height))
-        off = 0.05 + 0.13 * high
-        p = a + (b - a) * (t - i) + np.array([r.gauss(0, off), r.gauss(0, off * 0.8), 0.015 + 0.085 * r.random() * (0.4 + high)])
-        if p[1] < 0.25 or not 0.03 < p[0] < w - 0.03 or high < 0.32 and r.random() < 0.55:
-            continue
-        low = p[1] < 1.95                                               # beside a passer-by it keeps to the wall
-        p[2] = min(p[2], 0.10) if low else p[2]
-        size = {'vine': 0.205, 'ivy': 0.170}.get(kind, 0.170) * (1.0 + 0.22 * r.random() if r.random() < 0.36 else 0.58 + 0.18 * r.random()) * (0.82 if low else 1.0)
-        laid[int(r.random() * 2)].append(F @ facing(p, (r.gauss(0, 0.75), -0.75 + r.gauss(0, 0.35), 0.18 + 0.25 * r.random()), (r.gauss(0, 0.42), 0.55 + r.gauss(0, 0.35), 1.0), size))
-        if j % 4 == 0 and high > 0.35 and not low:
-            fill.append(F @ flora.outward(p - np.array([0, 0.03, 0.02]), (r.gauss(0, 0.8), 0.2 + r.gauss(0, 0.5), 0.55), 0.25 + 0.13 * r.random(), r.random() * TAU))
-        if high > 0.42 and kind != 'ivy' and r.random() < {'vine': 0.10, 'rose': 0.34, 'bougainvillea': 0.90}[kind]:
-            bloom.append(p + np.array([0.02 * r.gauss(0, 1), 0.0, 0.02 if low else 0.055 + 0.035 * r.random()]))
-    for k, mats in enumerate(laid):
-        m.add(mat, scatter(leaves(outline, 3, k, 0.62, 0.38, under=False), mats))
-    if fill:
-        m.add('stone-sprig-box', scatter(flora.card(), fill))
+    laid, edge, bloom = [[], []], [[], []], []
+    across = {'vine': 0.56, 'ivy': 0.44}.get(kind, 0.46)
+    where = clothe(r, [p for p, _, _ in ways], height, 0.38 * across, int(38 + 0.16 * count), lambda x, y: (u0 + 0.16 if wide < 0.6 else 0.16) < x < w - 0.16, {'ivy': 0.05}.get(kind, 0.25))
+    for (x, y), high in where:
+        low = y < 1.95                                                              # beside a passer-by it keeps to the wall
+        lift = 0.0 if low or r.random() < 0.6 else 0.04 + 0.12 * high * r.random()  # higher up some hangs out over the rest
+        q = across * (0.84 + 0.36 * r.random()) * (0.86 if low else 1.0)
+        laid[r.random() < 0.34].append(F @ facing((x, y, 0.018 + lift), (0.22 * r.gauss(0, 1), 1.0, -0.30 * (lift > 0)), (0.13 * r.gauss(0, 1), 0.10 + 2.0 * lift, 1.0), q))
+        if high > 0.34 and kind != 'ivy':
+            for _ in range({'vine': 1, 'rose': 1, 'bougainvillea': 3}[kind]):
+                if r.random() < {'vine': 0.22, 'rose': 0.62, 'bougainvillea': 0.50}[kind]:
+                    bloom.append(np.array([x + 0.13 * r.gauss(0, 1), y + 0.12 * r.gauss(0, 1), 0.075 + lift + (0.0 if low else 0.05 * r.random())]))
+    for pts, _, _ in ways[2:]:                                          # and thin runners past its edge
+        for t in (0.62, 0.84, 0.99):
+            p = np.array(pts[int(t * (len(pts) - 1))]) + np.array([0.06 * r.gauss(0, 1), 0.06 * r.gauss(0, 1), 0.02])
+            if (u0 if wide < 0.6 else 0.1) < p[0] < w - 0.1 and p[1] > 0.3:
+                edge[r.random() < 0.6].append(F @ facing(p, (0.8 * r.gauss(0, 1), -0.4 + 0.5 * r.gauss(0, 1), 0.10), (0.2 * r.gauss(0, 1), 0.3, 1.0), 0.40 * across))
+    for k, green in enumerate(('stone-leaf-ivy', 'stone-leaf-young') if mat == 'stone-leaf-box' else (mat, mat)):
+        if laid[k]:
+            m.add(green, scatter(patch(outline, k), laid[k]))
+        if edge[k]:
+            m.add(green, scatter(leaves(outline, 3, 0, 0.62, 0.38, under=False), edge[k]))
     if not bloom:
         return
     if kind == 'vine':
@@ -661,7 +712,7 @@ def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
             m.add(colour, scatter(rose_head(), [F @ flora.outward(p, (r.gauss(0, 0.5), 0.25 + r.gauss(0, 0.3), 1.0), 0.090 + 0.050 * r.random(), r.random() * TAU) for p in some]))
     else:
         for k in range(2):
-            m.add('stone-petal-violet', scatter(bract(k), [F @ flora.outward(p, (r.gauss(0, 0.6), 0.1 + r.gauss(0, 0.5), 1.0), 0.13 + 0.06 * r.random(), r.random() * TAU) for p in bloom[k::2]]))
+            m.add('stone-bract', scatter(bract(k), [F @ flora.outward(p, (r.gauss(0, 0.5), 0.1 + r.gauss(0, 0.4), 1.0), 0.18 + 0.07 * r.random(), r.random() * TAU) for p in bloom[k::2]]))
 
 
 # -- by day: the upper windows

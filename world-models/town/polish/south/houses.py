@@ -723,7 +723,7 @@ def install():
     walls.HIDDEN |= {(name, 'back') for name in STREET} | {('domus', 'left'), ('insula-w', 'right'), ('house-se', 'right')}      # and the walls of the two gaps nobody walks through
     walls.WASHING.update({'domus': ((1, 2),), 'insula-w': ((2, 3),), 'insula-e': ((0, 1),)})
     # With fewer faces a shutter lost its slats and stood as an empty frame, a brick arch most of its bricks, and a window half its lead.
-    walls.shutter, walls.hood, walls.light = (lambda *a, make=make: whole(make(*a)) for make in (walls.shutter, walls.hood, walls.light))
+    walls.shutter, walls.hood, walls.light, walls.patch = (lambda *a, make=make, **k: whole(make(*a, **k)) for make in (walls.shutter, walls.hood, walls.light, walls.patch))
     parts.LOOSE.update({name: 0.10 for name in STREET})                 # what lies in line is fetched a row at a time
     for name in STREET:
         walls.SILLS[name], walls.PAINT[name] = SILL[name][0], COLOURS[name]

@@ -17,12 +17,9 @@ FAR = ((0.0, 0.0), (0.44, 0.10), (0.34, 0.62), (0.0, 1.0))         # a leaf's ou
 
 
 def shoot(seed, outline=walls.IVY):
-    """Ivy as it lies on a wall: two shoots of three leaves, one over another, about two of their lengths across, growing toward +y with their faces to +z."""
+    """Ivy as it lies on a wall: ten leaves, one over another, two metres across, growing toward +y with their faces to +z."""
     r = tkit.rng(('west-shoot', seed))
-    out = []
-    for k, (x, y) in enumerate(((-0.25, 0.10), (0.35, -0.50))):
-        out.append(walls.leaves(outline, 3, k + 3 * seed, 0.62, 0.38, under=False).xf(shift(x + 0.12 * r.gauss(0, 1), y + 0.12 * r.gauss(0, 1), 0.10 * k) @ rot('z', 44 * r.gauss(0, 1)) @ size(0.85 + 0.3 * r.random())))
-    return tkit.merge(out)
+    return walls.patch(outline, seed, 10).xf(rot('z', 180 + 14 * r.gauss(0, 1)) @ size(2.1))
 
 
 def thin(g, tris):
@@ -112,25 +109,18 @@ def climb(m, wall, wide, high, seed, count=60, leaf=0.19, mat='stone-leaf-box', 
         lay(m, 'stone-bark', made('west-stems', stems), [flat])
         r = tkit.rng(('west-climb', seed))
     laid, heads = [[], [], []], []
-    for _ in range(count):
-        pts, q, t0 = ways[int(r.random() * 3)] if r.random() < 0.30 else ways[3 + int(r.random() * 10)]
-        t = r.random() ** 0.7 * (len(pts) - 1.001)
-        i = int(t)
-        p = np.array(pts[i]) + (np.array(pts[i + 1]) - np.array(pts[i])) * (t - i)
-        up = p[1] / high
-        off = 0.05 + 0.13 * up
-        p = p + np.array([r.gauss(0, off), r.gauss(0, off * 0.8), 0.02 + 0.10 * r.random() * (0.4 + up)])
-        if p[1] < low or up < 0.3 and r.random() < 0.5:
-            continue
-        grown = leaf * (1.0 + 0.3 * r.random() if r.random() < 0.4 else 0.62 + 0.2 * r.random())
-        M = wall(p[0], p[1]) @ walls.facing((0, 0, p[2]), (r.gauss(0, 0.75), -0.75 + r.gauss(0, 0.35), 0.18 + 0.25 * r.random()), (r.gauss(0, 0.42), 0.55 + r.gauss(0, 0.35), 1.0), grown)
-        kind = int(r.random() * 2)
-        laid[2 if M[1, 3] > 3.0 else kind].append(M)
-        if bloom and up > 0.3 and r.random() < 0.55:
-            heads.append(wall(p[0], p[1]) @ flora.outward((0, 0, p[2] + 0.05), (r.gauss(0, 0.5), 0.2 + r.gauss(0, 0.4), 1.0), 0.10 + 0.06 * r.random(), r.random() * TAU))
+    for (x, y), up in walls.clothe(r, [pts for pts, _, _ in ways], high, 0.80 * leaf, int(36 + 0.20 * count), lambda x, y: y > low, 0.20):
+        M = wall(x, y) @ walls.facing((0, 0, 0.018 + (0.07 * up * r.random() if r.random() < 0.4 else 0.0)), (0.24 * r.gauss(0, 1), -1.0, 0.0), (0.13 * r.gauss(0, 1), 0.12, 1.0), leaf * (0.86 + 0.34 * r.random()))
+        laid[2 if M[1, 3] > 3.0 else int(r.random() * 2)].append(M)
+    if bloom:                                                           # at the ends of its shoots
+        for pts, _, _ in ways:
+            for _ in range(4):
+                p = np.array(pts[-1]) + np.array([0.13 * r.gauss(0, 1), 0.11 * r.gauss(0, 1), 0.0])
+                if p[1] > low:
+                    heads.append(wall(p[0], p[1]) @ flora.outward((0, 0, 0.10), (r.gauss(0, 0.5), 0.2 + r.gauss(0, 0.4), 1.0), 0.10 + 0.06 * r.random(), r.random() * TAU))
     for k, mats in enumerate(laid):
         if mats:
-            m.add(mat, scatter(made(('west-shoot', k), shoot, *((k,) if k < 2 else (0, FAR))), mats))
+            m.add(('stone-leaf-ivy', 'stone-leaf-young', 'stone-leaf-ivy')[k] if mat == 'stone-leaf-box' else mat, scatter(made(('west-shoot', k), shoot, *((k,) if k < 2 else (0, FAR))), mats))
     if heads:                                                      # a third of them glow after hours
         m.add(bloom, scatter(made('west-rose', rose), [h for k, h in enumerate(heads) if k % 3 or not night]))
         if night:
