@@ -48,6 +48,7 @@ import { makeFlyers } from './flyers.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
 import { makeInteriors } from './interiors/index.js';
+import { makeSound } from './sound.js';
 import { pacing } from '../pace.js';
 import { INTERIORS, within as inRoom } from './interiors/plan.js';
 
@@ -98,6 +99,7 @@ export async function createVillage(engine, opts) {
   const ground = makeGround();
   const pet = makeCompanion(ground);
   const world = { pet, ground, missing: [], line: null, at: null, rooms: {}, wake: () => engine.wake() };
+  const sound = makeSound(engine);
   let visitor = null;
   let off = null;
   let offFrame = null;
@@ -124,6 +126,7 @@ export async function createVillage(engine, opts) {
     world.at = v;
     pet.update(dt, v);
     here.update((t - engine.slept()) / 1000, dt, v);
+    sound.update(v, here);
     return false;
   }
 
@@ -232,9 +235,11 @@ export async function createVillage(engine, opts) {
       off = engine.drive(tick);
       offFrame = engine.on('frame', tock);
       document.addEventListener('visibilitychange', tock);
+      sound.start();
       engine.wake();
     },
     stop() {
+      sound.stop();
       visitor = null;
       world.at = null;
       world.line = null;
@@ -281,6 +286,7 @@ export async function createVillage(engine, opts) {
         figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, tris: Math.min(f.mesh.geometry.index.count, f.mesh.geometry.drawRange.count) / 3 })) ?? [],
         still: here?.still ?? null,
         interiors: here?.indoors.probe() ?? {},
+        sound: sound.probe(),
       };
     },
   };

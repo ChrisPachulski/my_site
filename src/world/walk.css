@@ -25,6 +25,8 @@
                              for the cursor, or a panel is open: a click on the room looks again).
                              The HUD's key strip says which.
      data-walk-place="name"  outdoors, what the part of the town the visitor is in is called.
+     data-walk-sound="on"    the town's sound is asked for (sound.js there). The HUD's own: its button writes it, remembers
+                             it on the device, and sends 'walk:sound' on window from inside the press. Absent: off.
      data-walk-door="waking" | "shut"  before the south door while it is shut: the town is on its way, or did not load.
 
    Requests from the HUD: window.dispatchEvent(new CustomEvent('walk:request', { cancelable: true,
@@ -142,6 +144,18 @@
   text-transform: uppercase; color: var(--ink-dim);
 }
 .walk-keys .sep { color: var(--line-bright); margin: 0 6px; }
+/* The town's sound, over the key strip: its name, and whether it is on. */
+.walk-sound {
+  position: absolute; right: var(--walk-edge); bottom: 62px; margin: 0; padding: 0;
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: var(--text-label-sm); letter-spacing: var(--tracking-label);
+  text-transform: uppercase; color: var(--ink-dim);
+  background: none; border: 0; cursor: pointer; pointer-events: auto;
+}
+.walk-sound-is { min-width: 3ch; text-align: left; }
+.walk-sound:hover,
+.walk-sound[aria-pressed="true"] .walk-sound-is { color: var(--ink); }
+.walk-sound:focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; }
 .walk-hud kbd {
   font-family: var(--mono); font-size: var(--text-label-sm); line-height: 1; color: var(--ink);
   border: 1px solid var(--line-bright); border-radius: 2px;
