@@ -127,6 +127,23 @@ test('a frame draws what is in the view, less of it from far off, and nothing be
   assert.equal(look(m, round, camera([0, 0, 0], [0, 0, -1])), n);
 });
 
+test('from afar nothing in a house shows, but its shut door does', async () => {
+  const b = makeBundle({ THREE });
+  b.add(ball, at(0, 0, -60), paint());
+  const m = await b.build();
+  const [c] = m.userData.chunks;
+  const from = (z) => look(m, makeSight({ THREE }, [{ at: [0, -63], half: [6, 4], top: [6, 6] }], 'day'), camera([0, 1, z], [0, 0, -60]));
+  assert.ok(from(-30) > 0, 'seen into from near by');
+  assert.equal(from(0), 0);
+  c.door = { front: -59, out: [0, 1] };
+  assert.ok(from(0) > 0, 'a door');
+  assert.equal(from(-130), 0, 'nor a door from behind the house');
+  const aside = makeSight({ THREE }, [{ at: [0, -63], half: [6, 4], top: [6, 6] }], 'day');
+  assert.equal(look(m, aside, camera([70, 1, -57], [0, 0, -60])), 0, 'nor along the wall, where the jamb hides it');
+  const behind = makeSight({ THREE }, [{ at: [0, -20], half: [6, 1], top: [6, 6] }], 'day');
+  assert.equal(look(m, behind, camera([0, 1, 0], [0, 0, -60])), 0, 'another house hides a door too');
+});
+
 test('a camera nobody has looked with gets the whole of it', async () => {
   const b = makeBundle({ THREE });
   b.add(ball, at(0, 0, -10), paint());

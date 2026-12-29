@@ -18,7 +18,8 @@ const ROOF = 96;                                                      // metres 
 const AWAY = 60;                                                      // where one of the cast gives way to a still likeness: it is thirty pixels tall. One of a crowd says from where itself (figures.js, far)
 const THIN = [60, 90, 130, 200];                                       // and at which a crown goes to its next level (bundle.js): thinner, and thinner
 const HIGH = 5;                                                       // up on the wall the whole town's trees are in one view: there from nearer
-const INDOORS = 45;                                                   // from further off nobody sees into a shop
+const INDOORS = 45;                                                   // from further off nobody sees into a shop; its shut door shows from anywhere (judge())
+const LEAF = 0.12;                                                    // how deep a shut door stands behind the wall's face, to its width, and a little less
 const ROUGH = 1.15;                                                   // pixels a corner may be out by
 const ASIDE = { off: 105, by: 22 };                                    // from inside the room, what is this far off and this far to a side of the street is a hair's breadth between two houses
 const MOVED = 0.05;                                                   // an eye that has gone less than this sees what it saw
@@ -114,8 +115,10 @@ export function makeSight({ THREE }, hides, mode) {
     if (k.who) k.hidden = !(k.who.away = k.near > (k.who.far ?? AWAY));
     if (k.hidden) return;
     const { min, max } = k.box;
-    if (planes) k.hidden = max.z < planes.past || (k.near > ASIDE.off && Math.min(Math.abs(min.x), Math.abs(max.x)) > ASIDE.by) || !planes.every((p) => p.dot(c.set(p.x > 0 ? max.x : min.x, p.y > 0 ? max.y : min.y, p.z > 0 ? max.z : min.z).sub(eye)) > 0) || hidden(k.box, eye, apart, k.near);
-    else if (k.near > 0) k.hidden = hidden(k.box, eye, undefined, k.near);
+    // A door's leaves stand a hand's breadth inside the house's box (interiors/index.js, hung()): to whoever is before them they are not in the house. Seen too much from the side (LEAF) the jamb hides them.
+    const off = k.door && (eye.x - k.door.front) * k.door.out[0] + (eye.z - k.door.front) * k.door.out[1] > LEAF * k.near ? 0 : k.near;
+    if (planes) k.hidden = max.z < planes.past || (k.near > ASIDE.off && Math.min(Math.abs(min.x), Math.abs(max.x)) > ASIDE.by) || !planes.every((p) => p.dot(c.set(p.x > 0 ? max.x : min.x, p.y > 0 ? max.y : min.y, p.z > 0 ? max.z : min.z).sub(eye)) > 0) || hidden(k.box, eye, apart, off);
+    else if (k.near > 0) k.hidden = hidden(k.box, eye, undefined, off);
     k.level = 0;
     if (cards) while (k.level < THIN.length && k.near > THIN[k.level] * (eye.y > HIGH ? 0.65 : 1)) k.level += 1;
     else while (k.level < STEP.length && STEP[k.level] < k.near * grain * ROUGH) k.level += 1;
