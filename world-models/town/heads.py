@@ -63,9 +63,12 @@ def near(points, r, soft=0.004):
 
 SKINS = {
     # skin, its shadowed and stubbled parts, its blood (lips, cheeks, ears): [(day, night), ...]
-    'a': [('#8a6a58', '#6a5462'), ('#d3a07c', '#a98290'), ('#b8654f', '#97606c')],
-    'b': [('#53362a', '#46323c'), ('#93603f', '#7c5a60'), ('#7c4032', '#70444e')],
-    'c': [('#6e5040', '#5a444e'), ('#b98560', '#94707a'), ('#9c5644', '#84525e')],
+    # Five, from pale olive to deep brown. By day none has more than three and a half times as much red in it as blue (as light, not as written here): with more, under this sun, they were clay.
+    'a': [('#7f6752', '#6a5462'), ('#c3a07f', '#a98290'), ('#a96a55', '#97606c')],
+    'd': [('#7d5a4c', '#69505e'), ('#c49478', '#a87c8a'), ('#a95847', '#965a68')],
+    'c': [('#65503f', '#5a444e'), ('#ae8a6a', '#94707a'), ('#925746', '#84525e')],
+    'b': [('#4b372d', '#46323c'), ('#86634c', '#7c5a60'), ('#6f4034', '#70444e')],
+    'e': [('#2f221d', '#34262e'), ('#5c4336', '#5c444a'), ('#4f2c27', '#523239')],
 }
 # where hair grows: behind a line over the brow, before the ears, down the nape; a boy's comes lower
 GROWS = blend(0.02, slab((-0.2, 0.140, -0.3), (0.2, 0.4, 0.3)), slab((-0.2, 0.018, -0.3), (0.2, 0.4, -0.020)), both(slab((0.066, 0.072, -0.05), (0.2, 0.3, 0.026))))
@@ -133,7 +136,7 @@ def human(skin='a', hair='black', cut='crop', beard=None, years=30, iris='brown'
 
     def dear(P):
         return np.max([np.clip(1.0 - f.d(P) / 0.012, 0, 1) for f in fine], axis=0) * 0.95
-    out = [('stone-skin' if skin != 'b' else 'stone-skin-deep', mould(face, 0.0023, 3700, SKINS[skin], 'skin', tint, eps=0.0030, dear=dear))]
+    out = [('stone-skin' if skin not in 'be' else 'stone-skin-deep', mould(face, 0.0023, 3700, SKINS[skin], 'skin', tint, eps=0.0030, dear=dear))]
     out += [eye((sg * ew, ey, ez), er, iris, (look[0] - sg * 2.0, look[1] - 1)) for sg in (-1, 1)]
     out += hairs(hair, cut, beard, wide, jaw, brow, old)
     return out

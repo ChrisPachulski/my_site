@@ -44,7 +44,7 @@ export const FINISH = {
   window: 19, ashlar: 20, drum: 21, brass: 22, hill: 23, inlay: 24, clay: 25, room: 26, flame: 27, counter: 28, seal: 29,
   glaze: 30, glass: 31, phial: 32, wicker: 33, leather: 34, painted: 35, metal: 36, bread: 37, straw: 38, ware: 39,
   frond: 40, sprig: 41, blaze: 42, fall: 43, needle: 44, broad: 45, blade: 46, crown: 47, spray: 48, splash: 49,   // cut out of cards (CUTOUT)
-  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, sacking: 58, hung: 59, mote: 61, char: 62,
+  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, sacking: 58, hung: 59, mote: 61, char: 62, gnarl: 64, fresco: 66,
 };
 // A corner has its finish in one byte (vlAux's third, bundle.js; vVl.z here), so a finish's number is at most GRAINED. A board whose grain is known to run along x, y or
 // z has GRAINED and 1, 2 or 3 there for wood's own number, and a leaf of a tree's own crown its finish and SOWN.
@@ -95,6 +95,20 @@ ${ROW_WINDOW}
 ${TABLED}
 float vlSq(float x) { return x * x; }                                  ${'' /* pow() of what may be under nought is no number at all on some cards */}
 float vlF2(vec2 p) { return 0.56 * vlN2(p) + 0.29 * vlN2(p * 2.13 + 7.1) + 0.15 * vlN2(p * 4.37 + 3.7); }
+#ifdef VL_CUT
+${'' /* A twig of paired leaves: p from its foot, dir the way it grows. Each side is one row of leaves, found from where a spot would meet the stem. x how much is covered, y how far along its leaf, z the leaf's own number. */}
+vec3 vlTwig(vec2 p, vec2 dir, float long_, float rows_, float len, float half_, float turn_, float who, float px) {
+  float al = dot(p, dir); float ac = p.x * dir.y - p.y * dir.x; float hand = step(0.0, ac); float out_ = abs(ac);
+  if (al < -0.01 || al > long_ + len || out_ > len) return vec3(0.0);
+  float stem = clamp((0.0045 * (1.0 - al / (long_ + len)) + 0.0012 - out_) / px + 0.5, 0.0, 1.0) * step(al, long_);
+  float sn = sin(turn_); float root = al - out_ * cos(turn_) / sn; float id = floor(root * rows_ + 0.5 * hand); float h = vlH2(vec2(id + 7.0, hand + who * 50.0));
+  if (id < 0.0 || root > long_) return vec3(stem, 0.0, 0.3);
+  float l = len * (0.66 + 0.34 * h) * (1.0 - 0.45 * clamp(root / long_, 0.0, 1.0)); float u = out_ / sn / l;
+  float off = abs(fract(root * rows_ + 0.5 * hand) - 0.5 - 0.30 * (h - 0.5)) / rows_ * sn;
+  float c = u < 1.0 ? clamp((half_ * sin(3.1416 * pow(clamp(u, 0.001, 0.999), 0.8)) - off) / px + 0.5, 0.0, 1.0) : 0.0;
+  return c > stem ? vec3(c, u, h) : vec3(stem, 0.0, 0.3);
+}
+#endif
 ${'' /* How sharply a surface turns there, in one over metres: over nought along an edge or a rim, under it in a hollow. */}
 float vlBend(vec3 n, vec3 qx, vec3 qy) { return dot(dFdx(n), qx) / max(dot(qx, qx), 1e-9) + dot(dFdy(n), qy) / max(dot(qy, qy), 1e-9); }
 ${'' /* How tall a piece is that knows how far up itself a spot is, and how far the spot is from the nearest edge of the piece's box. */}
@@ -313,7 +327,7 @@ export const SURFACE = `
     vlTilt *= 1.25 - 0.45 * pool;                                          ${'' /* each stone lies a little its own way, and breaks off what the next one shows */}
     vlRipple = vec3(vlN2(q.xz * 3.1) - 0.5, 0.0, vlN2(q.xz * 3.1 + 19.0) - 0.5) * mix(0.060, 0.022, pool);
     #endif
-  } else if (${is('plaster', 'dado', 'infill')}) {
+  } else if (${is('plaster', 'dado', 'infill', 'fresco')}) {
     ${'' /* Limewash over a trowelled wall: clouds, the trowel's undulation, rain below sills and courses, damp at */}
     ${'' /* the foot, and here and there the coat gone from the brick under it (Pompeii, Ostia). */}
     ${'' /* Which house it is (world-models/town/layout.py HOUSES): 1 to 4 the street's, 5 the library, 6 the taverns' row, 7 forge, 8 counting house, 9 bakery. */}
@@ -332,6 +346,12 @@ export const SURFACE = `
       float shows_ = smoothstep(0.592, 0.622 + 0.4 * px, old_); float high_ = smoothstep(4.3, 7.6, up + 1.3 * (cloud - 0.5));
       diffuseColor.rgb = mix(diffuseColor.rgb, chalk_, 0.04 + 0.34 * shows_ + 0.26 * high_); k *= 1.0 + 0.10 * shows_ + 0.14 * high_; k *= 1.0 - 0.13 * exp(-abs(old_ - 0.604) / (0.006 + 0.3 * px)) * mid;
       k *= 1.0 - 0.10 * smoothstep(0.55, 0.85, vlN2(vec2(along * 7.0, up * 0.35) + own_)) * wide;           ${'' /* and it runs */}
+    }
+    if (${is('fresco')} && side) {
+      ${'' /* Paint brushed on the wall (world-models/town/polish/fresco.py): the lime comes through between the hairs of the brush, more where the rain and the sun reach it, and it has rubbed off in specks. */}
+      float hair_ = vlN2(u * vec2(97.0, 11.0) + 3.0); float thin_ = cloud + 0.16 * (trowel - 0.5);
+      float lime_ = max(clamp(0.10 + 0.34 * smoothstep(0.46, 0.72, thin_) + 0.42 * (hair_ - 0.5) * fine, 0.0, 0.72), 0.66 * smoothstep(0.80, 0.94, vlN2(u * 71.0) + 0.80 * (thin_ - 0.5)) * mid);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vlStucco * vec3(0.86, 0.80, 0.70), lime_); k *= 1.0 + 0.16 * (hair_ - 0.5) * fine;
     }
     if (${is('infill')} && side) {
       ${'' /* The panels between the timbers: pale, but damp has drawn its edges on them, rust and soot have run down, and each has cracked from its corners. */}
@@ -849,24 +869,37 @@ export const SURFACE = `
     }
     dirt = 0.5;
   } else if (${is('bark')}) {
-    vec2 size = vec2(0.62, 0.95);
-    float ridge = vlMap(vlMapB, VL_BARK, u / size, ux / size, uy / size); vlRise += 0.026 * vlLast;
-    float crackle = 1.0 - abs(2.0 * (0.72 * vlN2(u * vec2(9.0, 1.9)) + 0.28 * vlN2(u * vec2(23.0, 7.0) + 5.0)) - 1.0);      ${'' /* long plates, dark between */}
-    float rift = smoothstep(0.80, 0.98, crackle) * mid;
-    k *= (0.86 + 1.9 * ridge) * mix(vec3(0.84, 0.88, 0.90), vec3(1.12, 1.0, 0.90), vlF2(u * 0.9)) * (1.0 - 0.55 * rift);
-    hgt = -0.016 * rift;
+    ${'' /* A stone pine's: grey plates blushed with rose, flaked at their edges, in a net of dark cracks longer up than across. */}
+    float ridge = vlMap(vlMapA, VL_STONE, u / 0.7, ux / 0.7, uy / 0.7); vlRise += 0.010 * vlLast;
+    vec2 w = u + 0.050 * (vec2(vlN2(u * 13.0), vlN2(u * 13.0 + 31.0)) - 0.5) + 0.016 * (vec2(vlN2(u * 41.0), vlN2(u * 41.0 + 31.0)) - 0.5);
+    float net = min(abs(vlN2(w * vec2(10.5, 2.6)) - 0.5), abs(vlN2(w * vec2(8.3, 4.9) + 17.0) - 0.5) + 0.05);
+    float rift = (1.0 - smoothstep(0.0, 0.15 + 2.0 * px, net)) * wide * (0.45 + 0.75 * vlN2(u * 4.1 + 3.0)); float flake = vlN2(floor(w * vec2(7.5, 3.0)) + 5.0);
+    k *= (0.92 + 1.0 * ridge) * mix(vec3(0.88, 0.95, 1.00), vec3(1.18, 1.06, 1.00), 0.6 * vlF2(u * 1.7) + 0.4 * flake) * (1.0 - 0.62 * rift) * (0.86 + 0.28 * vlN2(u * vec2(29.0, 17.0))) * (1.0 + 0.20 * smoothstep(0.06, 0.16, net) * mid);
+    hgt = -0.020 * rift + 0.004 * flake;
     dirt = 0.4;
+  } else if (${is('gnarl')}) {
+    ${'' /* An old olive's: grey ropes that wind round one another, deep dark clefts between them, and fine cracks along each. */}
+    float turn_ = vlBend(wn, qx, qy) * mid; vec2 w = vec2(along + 0.42 * q.y + 0.10 * (vlN2(u * 2.1) - 0.5), q.y);
+    float ropes = abs(2.0 * (0.74 * vlN2(w * vec2(9.0, 1.1)) + 0.26 * vlN2(w * vec2(19.0, 2.7) + 7.0)) - 1.0); float cleft = (1.0 - smoothstep(0.0, 0.34, ropes)) * wide;
+    float hair = (1.0 - smoothstep(0.04, 0.30, abs(2.0 * vlN2(w * vec2(61.0, 6.0)) - 1.0))) * mid;
+    float ridge = vlMap(vlMapB, VL_ROCK, u / 0.6, ux / 0.6, uy / 0.6); vlRise += 0.010 * vlLast;
+    k *= (0.90 + 0.9 * ridge) * mix(vec3(0.82, 0.84, 0.84), vec3(1.16, 1.10, 1.00), vlF2(u * 1.3)) * (1.0 - 0.46 * cleft * (0.45 + 0.55 * vlN2(u * 3.3 + 9.0))) * (1.0 - 0.30 * hair) * (1.0 - 0.60 * smoothstep(-2.0, -22.0, turn_)) * (1.0 + 0.22 * smoothstep(4.0, 26.0, turn_));
+    hgt = 0.030 * smoothstep(0.0, 0.5, ropes) - 0.004 * hair;
+    dirt = 0.5;
   } else if (${is('frond', 'sprig', 'needle', 'broad', 'blade')}) {
     #ifdef VL_CUT
     if (vlSown) {
     bool silver = ${is('sprig')};                                    ${'' /* an olive leaf's back is pale, and nothing in its crown is black */}
     if (silver) vlDeep = mix(0.62, vlDeep, 0.55);
     k = vec3(vlDeep) * mix(vec3(0.80, 0.90, 0.94), vec3(1.10, 1.05, 0.92), vlNoise(q * 1.1)) * (0.78 + 0.40 * vVlSeed.x);
-    if (kind == ${FINISH.needle}.0) k = vec3(vlDeep) * mix(vec3(0.84, 0.90, 0.70), vec3(0.98, 0.99, 0.74), vlNoise(q * 0.9)) * (0.88 + 0.22 * vVlSeed.x) * mix(0.30, 1.0, smoothstep(-0.35, 0.30, dot(wn, normalize(cameraPosition - q))));      ${'' /* the roof's sunny side, seen from under it, is the back of it */}
+    if (kind == ${FINISH.needle}.0) k = vec3(vlDeep) * mix(vec3(0.84, 0.90, 0.70), vec3(0.98, 0.99, 0.74), vlNoise(q * 0.9)) * (0.88 + 0.22 * vVlSeed.x) * mix(0.50, 1.0, smoothstep(-0.35, 0.30, dot(wn, normalize(cameraPosition - q))));      ${'' /* the roof's sunny side, seen from under it, is the back of it */}
     if (silver && !gl_FrontFacing) k *= vec3(1.10, 1.14, 1.24);
     } else {
     k = vec3(vlDeep) * mix(vec3(0.62, 0.76, 0.78), vec3(1.18, 1.08, 0.86), vlNoise(q * 1.1)) * (0.66 + 0.60 * vVlSeed.x);
+    if (${is('blade', 'needle')}) k = vec3(vlDeep) * mix(vec3(0.86, 0.90, 0.88), vec3(1.10, 1.06, 0.94), vlNoise(q * 1.1)) * (0.84 + 0.30 * vVlSeed.x);
     }
+    if (kind == ${FINISH.frond}.0) k = vec3(mix(0.56, vlDeep, 0.72)) * mix(vec3(0.92, 0.95, 0.90), vec3(1.10, 1.06, 0.92), vlNoise(q * vec3(5.2, 0.8, 5.2))) * (0.92 + 0.14 * vVlSeed.x);      ${'' /* one tight skin, in furrows that run up it */}
+    k *= vlLeaf;
     #endif
     vlThin = kind == ${FINISH.needle}.0 ? 0.0 : 0.55; if (kind == ${FINISH.needle}.0) vlGloss = 0.35;      ${'' /* needles have no broad face to shine */}
   } else if (${is('crown')}) {
@@ -2026,7 +2059,7 @@ vec3 vlGlints(vec3 p, vec3 r) {
 // thin where they are thin (o.soft). vlCov: how much of the spot is covered. vlDeep: how lit a leaf is, how hot a flame, how
 // white the water. A piece knows where it is on its card: s across, from the middle, and t up it.
 export const CUTOUT = `
-float vlDeep = 1.0; vec3 vlBurn = vec3(0.0);                          ${'' /* and the colour of fire, or of smoke */}
+float vlDeep = 1.0; vec3 vlLeaf = vec3(1.0); vec3 vlBurn = vec3(0.0);                          ${'' /* and the colour of fire, or of smoke */}
 #ifdef VL_CUT
 bool vlSown = vVl.z > ${SOWN}.0 - 0.5;                                          ${'' /* a tree's own leaf, not a bush's (bundle.js) */}
 #endif
@@ -2035,7 +2068,7 @@ float vlCov = 0.0;
 {
   float kind = floor(vVl.z + 0.5); if (kind > ${SOWN}.0 - 0.5) kind -= ${SOWN}.0;
   vec2 a = vVlOwn.xy / max(vVlOwn.zw * 2.0, vec2(1e-4));
-  float s = abs(a.x) > abs(a.y) ? a.x : a.y; float t = vVlSeed.y; float sd = vVlSeed.x;
+  float s = abs(a.x) > abs(a.y) ? a.x : a.y; float t = vVlSeed.y; float sd = vVlSeed.x; vec3 q_ = vVlPos;
   float side = step(0.0, s); float as = abs(s);
   #ifdef VL_CUT
   float px = max(max(fwidth(t), fwidth(s)), 1e-5); float far = min(fwidth(t), fwidth(s));      ${'' /* a card seen edge-on is no farther off */}
@@ -2064,6 +2097,21 @@ float vlCov = 0.0;
     float plume = 0.27 * pow(sin(3.1416 * min(0.999, 0.10 + 0.90 * t)), 0.7) * (0.26 + 1.25 * vlN2(vec2(t * 34.0 - ax * 30.0 + sd * 31.0, hand * 5.0 + sd * 17.0)));      ${'' /* too far off for its cords: the tuft whole, its edge ragged */}
     float whole = clamp((plume * smoothstep(0.012, 0.036, far) - 0.02 - ax) / px + 0.5, 0.0, 1.0);
     if (whole > vlCov) { vlCov = whole; vlDeep = (0.34 + 0.56 * t) * (0.45 + 1.1 * vlN2(vec2(ax * 12.0 + sd * 40.0, t * 34.0 - ax * 30.0))); }
+  } else if (kind == ${FINISH.needle}.0 && !vlSown) {                     ${'' /* rosemary: upright shoots, thin leaves all the way up them */}
+    float g_ = pow(off_, 0.7);
+    for (int i = 0; i < 6; i++) {
+      float h = vlH2(vec2(float(i) + 3.0, sd * 60.0)); float lean_ = (float(i) - 2.5) * 0.115 + 0.22 * (h - 0.5) + (s - 0.0) * 0.25 * t;
+      vec3 c = vlTwig(vec2(s - (float(i) - 2.5) * 0.085, t - 0.10 * fract(h * 9.0)), vec2(sin(lean_), cos(lean_)), 0.56 + 0.32 * fract(h * 31.0), 30.0 / g_, 0.105, 0.0052 * g_, 0.62, h, px);
+      if (c.x > vlCov) { vlCov = c.x; vlDeep = mix(0.30, 1.15, 0.45 * c.y + 0.55 * t) * (0.72 + 0.5 * c.z); vlLeaf = mix(vec3(0.86, 0.96, 0.92), vec3(1.16, 1.10, 0.80), t); }
+    }
+  } else if (kind == ${FINISH.sprig}.0 && vlSown) {                       ${'' /* olive: twigs off one stalk, small narrow leaves in pairs, dark above and silver below */}
+    float g_ = pow(off_, 0.62);
+    for (int i = 0; i < 6; i++) {
+      float h = vlH2(vec2(float(i) + 5.0, sd * 60.0)); float g = fract(h * 23.7); float hand = mod(float(i), 2.0) * 2.0 - 1.0;
+      vec2 foot_ = vec2(0.05 * hand * g, i == 0 ? 0.0 : 0.02 + 0.115 * float(i)); float lean_ = i == 0 ? 0.25 * (h - 0.5) : hand * (0.55 + 0.65 * g);
+      vec3 c = vlTwig(vec2(s, t) - foot_, vec2(sin(lean_), cos(lean_)), i == 0 ? 0.80 : 0.30 + 0.14 * h, 17.0 / g_, 0.120 * sqrt(g_), 0.0112 * g_, 0.72, h, px);
+      if (c.x > vlCov) { vlCov = c.x; vlDeep = mix(0.40, 1.08, 0.35 * c.y + 0.65 * t) * (0.80 + 0.36 * c.z); vlLeaf = fract(c.z * 13.7) < 0.34 ? vec3(1.42, 1.40, 1.62) : vec3(0.82, 0.90, 0.74); }
+    }
   } else if (kind == ${FINISH.needle}.0) {                                ${'' /* stone pine: shoots, each a brush of long needles swept up and forward round its twig, not a star */}
     for (int i = 0; i < 9; i++) {
       float h = vlH2(vec2(float(i) + 3.0, sd * 60.0)); float g = fract(h * 23.7);
@@ -2104,13 +2152,33 @@ float vlCov = 0.0;
       float c = clamp((half_ * sin(3.1416 * pow(al, 0.8)) - abs(ac)) / px + 0.5, 0.0, 1.0);
       if (c > vlCov) { vlCov = c; vlDeep = mix(0.30, 1.10, 0.45 * al + 0.55 * t) * (ac > 0.0 ? 1.12 : 0.82) * (0.78 + 0.44 * h) * (round_ ? 0.62 + 0.62 * fract(h * 17.0) : 1.0); }
     }
-  } else if (kind == ${FINISH.blade}.0) {                                 ${'' /* grass */}
-    for (int i = 0; i < 15; i++) {
-      float h = vlH2(vec2(float(i), sd * 70.0)); float g = fract(h * 17.3); float e = fract(h * 53.1);
-      float tall = (0.34 + 0.64 * h) * (1.0 - 0.45 * abs(float(i) - 7.0) / 7.0);
-      float x = (float(i) - 7.0) * 0.026 * (1.0 + 1.1 * t) + 0.03 * (g - 0.5) + ((g - 0.5) * 0.75 + (float(i) - 7.0) * 0.022) * t * t;      ${'' /* from one root, bowing out */}
-      float c = clamp((0.0085 * off_ * (1.0 - 0.9 * t / tall) + 0.0005 - abs(s - x)) / px + 0.5, 0.0, 1.0) * step(t, tall);
-      if (c > vlCov) { vlCov = c; vlDeep = mix(0.30, 1.15, smoothstep(0.0, 0.8, t / tall)) * (0.62 + 0.62 * e); }
+  } else if (kind == ${FINISH.blade}.0) {                                 ${'' /* grass, and lavender, whose paint is violet: four sheaves out of one root, each bowed its own way */}
+    bool heads_ = diffuseColor.r > diffuseColor.g; float dry_ = q_.z > 79.5 && abs(q_.x) < 27.5 ? 0.30 : 1.0;
+    float thick_ = pow(off_, 0.75); float many_ = 1.0 / thick_;
+    for (int i = 0; i < 4; i++) {
+      if (vlCov > 0.98) break; if (!heads_ && (i == 2 || i == 1 && px > 0.016)) continue;      ${'' /* grass has two of the tall ones, and far off one */}
+      float l = float(i); float h1 = vlH2(vec2(l + 2.0, sd * 70.0)); float h2 = fract(h1 * 31.7); bool low_ = i == 3;      ${'' /* the last is the short growth at its foot */}
+      float half_ = mix(0.085 + 0.045 * l, 0.27 + 0.045 * l, pow(t, 0.8)); float bow_ = ((h1 - 0.5) * (heads_ ? 0.30 : 0.62) + 0.06 * (l - 1.5)) * t * t;
+      float v = (s - bow_ - 0.05 * (h2 - 0.5)) / (2.0 * half_) + 0.5; if (v <= 0.0 || v >= 1.0) continue;
+      float n = floor((heads_ ? 9.0 + 2.0 * l : low_ ? 24.0 : 13.0 + 2.0 * l) * many_ + 0.5); float id = floor(v * n);
+      float h = vlH2(vec2(id + 1.0, l * 7.0 + sd * 70.0)); float g = fract(h * 17.3); float e = fract(h * 53.1);
+      float edge_ = abs(2.0 * (id + 0.5) / n - 1.0);
+      float tall = low_ ? (0.16 + 0.26 * h) * (1.0 - 0.4 * edge_) : (heads_ ? 0.46 + 0.52 * h : 0.30 + 0.68 * h * (0.5 + 0.5 * g)) * (1.0 - 0.34 * edge_ * edge_);
+      if (t > tall) continue;
+      float r = t / tall; float at_ = 0.5 + 0.30 * (g - 0.5) + 0.44 * (e - 0.5) * r * r;                 ${'' /* each bends over toward its tip */}
+      float w = (0.0046 + 0.0024 * g) * thick_ * (1.0 - 0.80 * r) + 0.0008;
+      float ear_ = heads_ ? smoothstep(0.17, 0.14, tall - t) * smoothstep(0.0, 0.04, tall - t) : low_ || e < 0.74 ? 0.0 : smoothstep(0.17, 0.12, tall - t) * smoothstep(0.0, 0.07, tall - t);
+      w += ear_ * thick_ * (heads_ ? 0.0036 + 0.0052 * abs(sin(t * 75.0 + 9.0 * h)) : 0.0026 + 0.0022 * abs(sin(t * 110.0)));
+      float c = clamp((w - abs(fract(v * n) - at_) / n * 2.0 * half_) / px + 0.5, 0.0, 1.0);
+      if (c > vlCov) {
+        vlCov = c; vlDeep = mix(0.26, 1.12, smoothstep(0.0, 0.72, low_ ? t * 1.6 : r)) * (0.70 + 0.5 * e);
+        #ifdef VL_DAY
+        vec3 straw_ = vec3(1.42, 1.00, 0.86) * (0.72 + 0.42 * sd); vec3 fresh_ = vec3(0.74, 0.98, 0.72); const vec3 stem_ = vec3(0.70, 1.30, 0.24); const vec3 bloom_ = vec3(0.62, 0.52, 0.80);
+        #else
+        vec3 straw_ = vec3(1.75, 1.32, 1.12); vec3 fresh_ = vec3(0.92, 1.0, 0.86); const vec3 stem_ = vec3(0.48, 0.86, 0.42); const vec3 bloom_ = vec3(0.52, 0.50, 0.54);      ${'' /* grey in the dark: what glows there is the mushrooms */}
+        #endif
+        vlLeaf = heads_ ? mix(stem_ * (0.62 + 0.5 * e), bloom_ * (0.75 + 0.6 * g), step(0.35, ear_)) : mix(fresh_, straw_, max(ear_, clamp(dry_ * (0.85 * smoothstep(0.10, 0.80, r) + 0.9 * (g - 0.40) + 0.55 * (sd - 0.45)), 0.0, 1.0)));
+      }
     }
   } else {                                                                   ${'' /* a tree far off: an oak or an olive in lumps, a stone pine or a cypress */}
     float sort = fract(sd * 7.31);
