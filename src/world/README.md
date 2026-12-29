@@ -961,6 +961,9 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
   a new finish goes in the smallest sort that will have it, and only `floor` and `stone` can mirror;
 - a map's slope goes in `vlRise`, not in `hgt`: a height read by `dFdx` has one slope for every four pixels, and shows as blocks close to;
 - noise is read from one table of random numbers the card draws once (`randoms()`); worked out in the shader it doubled the frame;
+- a loop over the lamps in every pixel is dear: `vlMirror` over 0.02 puts a pixel through the one in `vlGlints()`, and the wet street has only the lamps in view in it (`mirrored()`, `sight.js`), which won
+  about 1 ms of a frame. Do not write a second such loop, nor wet a wide floor that needs none; a lamp looked up by a number from another list is as dear as the whole loop, so the list itself is made short;
+- work done in every pixel adds up, text that no pixel runs costs next to nothing: from one landing to the next richer finishes took 1.9 ms by day at the street's mouth, no single one to blame. Time a new one there;
 - after hours the paving is wet (`MIRROR`): it shows the sky, the rows' lit windows and every lantern, from their places and not from a second render;
 - leaves, grass and the far trees are plain cards with their shape cut out in the shader (`CUTOUT`, the sort `cards`), their edges smoothed
   by the canvas's own samples where it has them. They take light without highlights (`hit`, `material.js`). A leaf thinner than a pixel runs together with its neighbour, so there are fewer and larger ones
