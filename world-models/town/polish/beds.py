@@ -45,8 +45,8 @@ def flower(petals, long, cup, stem, wild=False):
 
 def mushroom():
     """(stalk, cap) of a small one that lights itself."""
-    stalk = lathe([(0.010, 0), (0.007, 0.03), (0.009, 0.056)], 6)
-    cap = lathe([(0.006, 0.054), (0.036, 0.050), (0.038, 0.056), (0.030, 0.074), (0.015, 0.088), (0, 0.091)], 11)
+    stalk = tkit.tube([(0, 0, 0), (0.007, 0.022, 0.002), (0, 0.062, 0)], [0.0095, 0.0060, 0.0055], 6, caps=False)
+    cap = lathe([(0.005, 0.066), (0.022, 0.058), (0.038, 0.047), (0.040, 0.051), (0.035, 0.066), (0.022, 0.081), (0.008, 0.088), (0, 0.089)], 11)
     return geo(stalk), geo(cap)
 
 
@@ -89,7 +89,7 @@ def beds(m):
                 continue
             M = place(px, -0.03, pz, 360 * r.random(), (1.0, 0.8 + 0.9 * r.random(), 1.0)) @ tkit.rot('x', 20 * (r.random() - 0.5)) @ np.diag([0.7 + 0.9 * r.random()] * 3 + [1.0])
             stalks.append(M)
-            caps.setdefault(('lit-cyan', 'lit-violet', 'lit-cyan', 'lit-magenta')[n % 4], []).append(M)
+            caps.setdefault(('lit-cap-cyan', 'lit-cap-violet', 'lit-cap-cyan', 'lit-cap-magenta')[n % 4], []).append(M)
     m.add('stone-cloth-cream', scatter(stalk, stalks), 'night')
     for mat, Ms in caps.items():
         m.add(mat, scatter(cap, Ms), 'night')

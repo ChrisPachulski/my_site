@@ -809,7 +809,7 @@ def mouth(m):
     stalk, hat = beds.mushroom()
     ring = [place(6.9 + 1.05 * math.sin(a), -0.02, 83.6 + 0.85 * math.cos(a), 50 * k, 1.1 + 1.1 * r.random()) for k, a in enumerate(np.linspace(0.2, 5.9, 19))]
     m.add('stone-petal-white', scatter(stalk, ring), 'night')
-    for k, mat in enumerate(('lit-cyan', 'lit-violet', 'lit-magenta')):
+    for k, mat in enumerate(('lit-cap-cyan', 'lit-cap-violet', 'lit-cap-magenta')):
         m.add(mat, scatter(hat, ring[k::3]), 'night')
     flowers = [place(5.0 + 4.2 * r.random(), -0.02, 85.0 + 5.4 * r.random(), 360 * r.random(), 0.7 + 0.5 * r.random()) for _ in range(46)]
     for n, mat in enumerate(('stone-petal-white', 'stone-petal-red', 'stone-petal-gold')):

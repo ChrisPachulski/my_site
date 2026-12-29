@@ -1,7 +1,7 @@
 // The post: how it is lit, and what its things do (plan.js has where they are, world-models/town/interiors/post.py what they look like). All of it is from the post
 // "Every Workspace Is a Spaceship", and what is written here is that post's words and its project's.
 //
-//   bell      the dove that waits on the bow of the gilded ship comes down with her question, and it unrolls behind her
+//   seed      some is put out in the dish: the dove that waits on the bow of the gilded ship comes down with her question, and it unrolls behind her
 //   yes, always, no   pressed once an answer is picked, pressed again it is sent; another one drops it. One key approves nothing. Then she is off up the shaft with
 //             it, nobody needs anybody, and after a while she is back at her ship, waiting with the next
 //   bays      all five machines are asked in turn how they are, and one does not answer: it goes dark, with the time it was last seen (the visitor's own clock)
@@ -336,7 +336,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   state.asks ??= 0;
   state.weighed ??= 0;
   state.long ??= false;
-  const now = { ring: -99, fly: -99, pick: -99, pressed: -1, ask: -99, orbit: -99, letter: -99, weigh: -99, told: null, spin: 0, was: state.weighed, since: null, flap: 0, unroll: state.dove === 'down' ? 1 : 0, plates: '' };
+  const now = { seed: -99, fly: -99, pick: -99, pressed: -1, ask: -99, orbit: -99, letter: -99, weigh: -99, told: null, spin: 0, was: state.weighed, since: null, flap: 0, unroll: state.dove === 'down' ? 1 : 0, plates: '' };
   function waiting() { return state.dove !== 'gone'; }
   // Her ways: down from the bow round the room to her perch; and off up the shaft, or back from it to the bow. As curves, over the ground.
   const [H, Q] = [V(up3(spots.home)), V(up3(spots.perch))];
@@ -379,8 +379,8 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     says(id) {
       if (done[id] && it(id).post) return null;
       const k = IDS.indexOf(id);
-      if (k >= 0) return state.dove !== 'down' ? 'Nobody has asked: ring first' : state.picked === k ? 'Press again to send: ' + ANSWERS[k] : 'Pick: ' + ANSWERS[k];
-      if (id === 'post-bell') return state.dove === 'down' ? 'She is here: pick an answer' : state.dove === 'gone' ? 'Nobody needs you' : it(id).work[mode];
+      if (k >= 0) return state.dove !== 'down' ? 'Nobody has asked: put out seed first' : state.picked === k ? 'Press again to send: ' + ANSWERS[k] : 'Pick: ' + ANSWERS[k];
+      if (id === 'post-seed') return state.dove === 'down' ? 'She is here: pick an answer' : state.dove === 'gone' ? 'Nobody needs you' : it(id).work[mode];
       if (id === 'post-bays' && state.asks) return 'Ask all five again';
       if (id === 'post-scales' && state.weighed) return state.weighed === 1 ? 'And the nineteenth?' : 'Lift both off again';
       return it(id).work[mode];
@@ -389,7 +389,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
       const t = clock;
       if (done[id] && it(id).post) return it(id).post;
       const k = IDS.indexOf(id);
-      if (id === 'post-bell') { now.ring = t; if (state.dove === 'up') { state.dove = 'down'; state.picked = -1; now.fly = t + 0.35; sayQuestion(null); } }
+      if (id === 'post-seed') { now.seed = t; if (state.dove === 'up') { state.dove = 'down'; state.picked = -1; now.fly = t + 0.35; sayQuestion(null); } }
       if (k >= 0) {
         now.pick = t; now.pressed = k;
         if (there()) {
@@ -437,11 +437,14 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
         const k = m.userData.up + knock;
         m.position.copy(home.get(m)); m.position.y += 0.045 * Math.max(0, k); m.rotation.z = -0.47 * k;
       }
-      // The bell and its cord.
-      const r = t - now.ring;
-      const rung = now.ring > 0 && r < 5;
-      parts.bell.rotation.x = rung ? 0.62 * Math.exp(-r * 1.05) * Math.sin(r * 11.5) : 0;
-      parts.cord.position.y = home.get(parts.cord).y - (rung ? 0.10 * Math.exp(-r * 3.2) * Math.abs(Math.sin(r * 5.7)) : 0);
+      // The scoop goes over to the dish and tips, and there is a heap in it for as long as she is down.
+      const r = now.seed > 0 ? t - now.seed : 9;
+      const over = span(r, 0, 0.35) * (1 - span(r, 0.95, 1.40));
+      parts.scoop.position.copy(home.get(parts.scoop)); parts.scoop.position.y += 0.050 * over; parts.scoop.position.z -= 0.090 * over;
+      parts.scoop.rotation.x = -1.15 * span(r, 0.30, 0.55) * (1 - span(r, 0.80, 1.10));
+      const heap = parts.seed.userData; heap.high ??= state.dove === 'down' ? 1 : 0.3;
+      if (r > 0.45) heap.high += ((state.dove === 'down' || r < 2.5 ? 1 : 0.3) - heap.high) * Math.min(1, dt * (r < 2.5 ? 5 : 0.6));
+      parts.seed.scale.set(0.62 + 0.38 * heap.high, heap.high, 0.62 + 0.38 * heap.high);
       // All five are asked, one after another. A fifth of a second each; the one that is silent goes dark, and the one that was dark before answers.
       const a = t - now.ask;
       const asked = now.ask > 0 && a < 3;

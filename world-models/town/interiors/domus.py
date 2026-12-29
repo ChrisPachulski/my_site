@@ -839,7 +839,7 @@ def red_box():
         room.add('bronze', block(-0.064, 0.064, 0.146, 0.153, -0.007, 0.007, bevel=0.002), M @ G, to='step%d' % k, lit_at=(-0.34, 0.34, 0))
     put('walnut', [block(-w + 0.014, w - 0.014, h - 0.050, h - 0.026, z, z + 0.010, bevel=0) for z in (0.060, 0.094)], B, lit_at=(-0.34, 0.24, 0))      # the rack they stand up in
     room.spot('glow', spot(M @ B, 0, 0.12, 0.05))
-    # On the wall over it, what the four questions are; and by it a bell-lamp that is never put out.
+    # On the wall over it, what the four questions are; and by it a lamp that is never put out.
     oil(M @ place(0.262, H, 0.02, 90), 0.8 if DAY else 1.2, 0.85, lift=0.16)
 
 

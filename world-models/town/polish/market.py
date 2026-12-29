@@ -744,13 +744,14 @@ def _():
 
 @thing('stalk', 'stone-petal-white')
 def _():
-    b = tube([(0, 0, 0), (0.006, 0.05, 0), (0.002, 0.10, 0)], [0.017, 0.011, 0.010], 8, caps=False)
+    b = tube([(0, 0, 0), (0.011, 0.030, 0.003), (0.004, 0.066, 0.006), (0.0, 0.10, 0)], [0.0165, 0.0095, 0.0080, 0.0085], 8, caps=False)
     return join(b, lathe([(0.010, 0.070), (0.025, 0.058), (0.010, 0.066)], 11))
 
 
-@thing('bonnet', 'lit-magenta')
+@thing('bonnet', 'lit-cap-magenta')
 def _():
-    return ribbed([(0.012, 0.094), (0.054, 0.085), (0.060, 0.094), (0.046, 0.120), (0.020, 0.137), (0.002, 0.141)], 12, lambda a, i: 1.0 + (0.035 if i in (1, 2) else 0.01) * math.cos(4 * a))
+    """A small one's cap, 0.12 m across: gills that rise to the stalk, a thin waved rim, a low crown."""
+    return ribbed([(0.009, 0.104), (0.034, 0.093), (0.061, 0.078), (0.0645, 0.083), (0.057, 0.103), (0.038, 0.124), (0.016, 0.136), (0.001, 0.138)], 16, lambda a, i: 1.0 + (0.060 * math.cos(3 * a + 1) + 0.035 * math.cos(5 * a) if i in (2, 3) else 0.02 * math.cos(3 * a + 1)))
 
 
 @thing('gem', 'lit-phial-violet')
@@ -956,7 +957,7 @@ def mushrooms(b, spots, y, mats=('m', 'c', 'v'), layer='night'):
         M = place(x, y, z, yaw) @ rot('z', lean)
         wide = b.some(0.8, 1.25)
         b.put('stalk', 0, 0, 0, 0, (s, s, s), None, layer, M=M)
-        b.put('bonnet', 0.002 * s, 0, 0, 0, (s * wide, s, s * wide), {'c': 'lit-cyan', 'm': 'lit-magenta', 'v': 'lit-violet'}[mats[k % len(mats)]], layer, M=M)
+        b.put('bonnet', 0.002 * s, 0, 0, 0, (s * wide, s, s * wide), {'c': 'lit-cap-cyan', 'm': 'lit-cap-magenta', 'v': 'lit-cap-violet'}[mats[k % len(mats)]], layer, M=M)
 
 
 def bundle(b, x, y, z, size=1.0, mat='stone-petal-violet', layer='night', green=True):

@@ -510,11 +510,12 @@ export default function World() {
           else loadWalk().then((w) => w?.prepare());
         };
         settle(0);
-        // A hand on its way to the walk button hurries it: from then on the card waits for nothing.
+        // A hand on its way to the walk button hurries it: from then on the card waits for nothing. By its own move: the browser says 'pointerover' too
+        // when the page scrolls the button under a pointer that rests, and who scrolls would have the whole town drawn under it at once.
         const onWalkReach = (ev) => {
           if (spare && ev.target?.closest?.(WALK_IN) && html.getAttribute('data-walk') !== 'on') loadWalk().then((w) => w?.prepare(true));
         };
-        for (const t of ['pointerover', 'focusin', 'touchstart']) {
+        for (const t of ['pointermove', 'focusin', 'touchstart']) {
           document.addEventListener(t, onWalkReach, { passive: true });
           offs.push(() => document.removeEventListener(t, onWalkReach));
         }

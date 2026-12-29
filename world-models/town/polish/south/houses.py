@@ -436,7 +436,7 @@ def gate_house_at():
 
 
 def gate_house_frame():
-    """The stone round the gate house's door, its step, bell and broom."""
+    """The stone round the gate house's door, its step and broom."""
     m, M, by = tkit.Model('gatehouse'), gate_house_at(), {}
     for k, mat, g, all_ in gate_house_parted():
         if all_:
@@ -460,10 +460,12 @@ def gate_house_door():
             g = geo(turn(lathe([(r, 0), (r * 0.70, up * 0.75), (0, up)], 5), 'x', 90)).xf(shift(*at))
         elif mat == IRON and hi[0] - lo[0] < 0.045 and 0.10 < hi[1] - lo[1] < 0.14:      # a hinge's pin
             g = geo(tkit.cylinder(0.0165, hi[1] - lo[1], ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2), 8))
-        elif mat == 'stone-bronze':                                       # the pull is made again below, round in fewer faces than thinning leaves it
-            pulls.setdefault(k, []).append(g)
+        elif mat == 'stone-bronze':                                       # the pull is made again below, round in fewer faces than thinning leaves it, and so is the knocker by the meeting of the leaves
+            if max(-lo[0], hi[0]) > 0.20:
+                pulls.setdefault(k, []).append(g)
             continue
         by.setdefault((k, mat), []).append(g)
+    by[(0, 'stone-bronze')] = [geo(walls.knocker(plain=True)).xf(walls.KNOCK)]
     for k, shapes in pulls.items():
         V = np.concatenate([g.V for g in shapes])
         x, y, z = (V[:, 0].min() + V[:, 0].max()) / 2, V[:, 1].max(), V[:, 2].min()
@@ -723,7 +725,7 @@ def install():
     walls.HIDDEN |= {(name, 'back') for name in STREET} | {('domus', 'left'), ('insula-w', 'right'), ('house-se', 'right')}      # and the walls of the two gaps nobody walks through
     walls.WASHING.update({'domus': ((1, 2),), 'insula-w': ((2, 3),), 'insula-e': ((0, 1),)})
     # With fewer faces a shutter lost its slats and stood as an empty frame, a brick arch most of its bricks, and a window half its lead.
-    walls.shutter, walls.hood, walls.light = (lambda *a, make=make: whole(make(*a)) for make in (walls.shutter, walls.hood, walls.light))
+    walls.shutter, walls.hood, walls.light, walls.patch = (lambda *a, make=make, **k: whole(make(*a, **k)) for make in (walls.shutter, walls.hood, walls.light, walls.patch))
     parts.LOOSE.update({name: 0.10 for name in STREET})                 # what lies in line is fetched a row at a time
     for name in STREET:
         walls.SILLS[name], walls.PAINT[name] = SILL[name][0], COLOURS[name]
