@@ -574,7 +574,7 @@ def cards(Ms, wide, seed, shade=None, open_=0.92, out=(0, 0, 1), own=0.55, numbe
 
 
 @cache
-def patch(outline, seed, count=9, size=0.42, loose=1.0, open_=0.92):
+def patch(outline, seed, count=14, size=0.32, loose=1.3, open_=0.92):
     """A climber's leaves as they cover a wall, a metre across, their faces to +z: laid like tiles, tips down (-y), each over the foot of the one below. One
     patch laid sixty times hides a wall. loose: how far they turn from it, each its own way."""
     r, Ms, deep = tkit.rng(('patch', outline, seed)), [], []

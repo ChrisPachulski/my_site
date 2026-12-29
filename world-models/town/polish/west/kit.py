@@ -16,9 +16,9 @@ from tkit import TAU, ball, geo, join, lathe, move, place, rot, scatter, shift, 
 
 
 def shoot(seed):
-    """Ivy as it lies on a wall: ten leaves, one over another, two metres across, growing toward +y with their faces to +z."""
+    """Ivy as it lies on a wall: leaves one over another, two metres across, growing toward +y with their faces to +z."""
     r = tkit.rng(('west-shoot', seed))
-    return walls.patch(walls.IVY, seed, 10).xf(rot('z', 180 + 14 * r.gauss(0, 1)) @ size(2.1))
+    return walls.patch(walls.IVY, seed).xf(rot('z', 180 + 14 * r.gauss(0, 1)) @ size(2.1))
 
 
 def thin(g, tris):

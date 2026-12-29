@@ -445,7 +445,7 @@ def climbers(m):
             p, q = np.array([x, y - 0.54, 0.055 + 0.05 * r.random()]), {'vine': 0.50, 'ivy': 0.42}.get(kind, 0.40) * (0.82 + 0.36 * r.random())
             shoots.setdefault((outline, r.random() < 0.4), []).append(G @ walls.facing(p, (0.25 * r.gauss(0, 1), 1.0, 0.0), (0.2 * r.gauss(0, 1), 0.15, 1.0), q))
             if kind in ('jasmine', 'rose') or kind == 'vine' and r.random() < 0.25:
-                F = G @ flora.outward(p + [0.10 * r.gauss(0, 1), 0.10 * r.gauss(0, 1), 0.075], (r.gauss(0, 0.4), 0.3 + r.gauss(0, 0.3), 1.0), 1.0, r.random() * TAU)
+                F = G @ flora.outward(p + [0.06 * r.gauss(0, 1), 0.06 * r.gauss(0, 1) - 0.04, 0.075], (r.gauss(0, 0.4), 0.3 + r.gauss(0, 0.3), 1.0), 1.0, r.random() * TAU)
                 if kind == 'jasmine':
                     stars.append(F @ size(0.062))
                 elif kind == 'rose':
@@ -454,7 +454,7 @@ def climbers(m):
                     bunches.append(G @ place(p[0], p[1], 0.12, 360 * r.random()))
     m.add('stone-bark', stems)
     for (outline, k), Ms in shoots.items():
-        m.add(walls.greens(outline)[k], scatter(whole(walls.patch(outline, int(k), 11, size=0.38, loose=1.5)), Ms))
+        m.add(walls.greens(outline)[k], scatter(whole(walls.patch(outline, int(k), 14, size=0.32, loose=1.6)), Ms))
     m.add('stone-petal-white', scatter(star(), stars))
     m.add('stone-petal-red', scatter(walls.rose_head(), roses[::2]))
     m.add('stone-fruit-rose', scatter(walls.rose_head(), roses[1::2]))
@@ -709,7 +709,7 @@ def hedges(m):
         m.add('stone-box', scatter(clipped(k), laid[k]))
     m.add('stone-box', geo(join(*inside)))
     m.add('stone-sprig-box', scatter(sown(flora.ruffled(sculpt.ell((0, 0, 0), 0.215), 0.012, 0.10, 4), 90, 0.080, 'box ball', wide=0.98, step=0.04, sink=-0.006, reach=0.10, swing=26.0, flat=True, loose=0.40), balls))
-    m.add('stone-box', scatter(whole(clipped_ball(0.214)), balls))
+    m.add('stone-box', scatter(whole(clipped_ball(0.214, fine=3)), balls))
 
 
 def topiary(m):
@@ -1003,7 +1003,7 @@ def pots(m):
         if y > -0.80:
             crown[k % 3 == 0].append(walls.facing(np.array([0, 1.54, 0]) + n * [0.31, 0.44, 0.31], (n[0] * 0.3 + r.gauss(0, 0.3), 1.0, n[2] * 0.3 + r.gauss(0, 0.3)), n + [0, 0.25, 0], 0.35 + 0.07 * r.random()))      # no wider than the pot's own room: people stand beside it
     for k, green in enumerate(walls.greens(walls.OVAL)):
-        m.add(green, scatter(walls.patch(walls.OVAL, 11 + k, 15, size=0.27, loose=1.6), [M @ C for M in at for C in crown[k]]))
+        m.add(green, scatter(walls.patch(walls.OVAL, 11 + k, 24, size=0.195, loose=2.4), [M @ C for M in at for C in crown[k]]))
     boughs = [tube([(0, 0.40, 0), (0.02, 0.8, 0.01), (0, 1.16, 0)], [0.036, 0.029, 0.027], 11)] + [tube([(0, 1.10, 0), (0.12 * math.sin(a), 1.30, 0.12 * math.cos(a)), (0.26 * math.sin(a), 1.55, 0.26 * math.cos(a))], [0.020, 0.014, 0.007], 7) for a in (0.4, 1.9, 3.3, 4.9)]
     lay(m, 'stone-bark', geo(join(*boughs)), at)
     pot = geo(join(lathe([(0, 0.02), (0.185, 0.02), (0.195, 0.03), (0.258, 0.335), (0.268, 0.345), (0.268, 0.362), (0.300, 0.372), (0.308, 0.392), (0.306, 0.442), (0.294, 0.452), (0.262, 0.450), (0.246, 0.400), (0, 0.392)], 30), lathe([(0, 0.0), (0.225, 0.0), (0.270, 0.036), (0.262, 0.042), (0.232, 0.018), (0, 0.018)], 26)))

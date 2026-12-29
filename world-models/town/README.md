@@ -71,7 +71,7 @@ forecourt alone, so the boards and the other three districts keep the plain ones
 | File | What it makes |
 |---|---|
 | `fronts.py` | Awnings, hanging signs, lanterns and brackets, strings of lamps, street shrines, and the shops' insides. |
-| `walls.py` | Doors, windows and shutters, casements and flower boxes, grilles, pipes, climbers, the kerb, joists, eaves. A climber is `patch()`, nine leaves laid like tiles, set down where `clothe()` says; the west, the south and the east use the same two. Each leaf is a card (`cards()`, a `flora.Leafage`), and its paint says which leaf the site cuts out of it. |
+| `walls.py` | Doors, windows and shutters, casements and flower boxes, grilles, pipes, climbers, the kerb, joists, eaves. A climber is `patch()`, fourteen leaves laid like tiles, set down where `clothe()` says; the west, the south and the east use the same two. Each leaf is a card (`cards()`, a `flora.Leafage`), and its paint says which leaf the site cuts out of it. |
 | `market.py` | The three stalls, each a trade of its own in each register, and the cart. |
 | `trades.py` | The oven and its loaves, the forge, the money-changer's table and chest, the tavern's tables. |
 | `square.py` | The fountain, the benches, the braziers, the jars, the pots and what grows in them, what lies on the paving. |

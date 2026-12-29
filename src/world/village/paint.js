@@ -144,13 +144,13 @@ export const TOWN = {
   'stone-sprig-ivy-young': ['#5b8037', '#3a6852', 'broad', 0, 0, 1],
   'stone-sprig-vine': ['#3f6a2c', '#28493c', 'broad', 0, 0, 2],
   'stone-sprig-vine-young': ['#577f35', '#3a6852', 'broad', 0, 0, 2],
-  'stone-sprig-laurel': ['#456f2c', '#28493c', 'broad', 0, 0, 3],
-  'stone-sprig-laurel-young': ['#5f8635', '#3a6852', 'broad', 0, 0, 3],
-  'stone-sprig-acanthus': ['#3d692c', '#31604c', 'broad', 0, 0, 4],
+  'stone-sprig-laurel': ['#3d652a', '#28493c', 'broad', 0, 0, 3],
+  'stone-sprig-laurel-young': ['#527a30', '#3a6852', 'broad', 0, 0, 3],
+  'stone-sprig-acanthus': ['#3d692c', '#2a5443', 'broad', 0, 0, 4],
   'stone-leaf-cabbage': ['#547e36', '#28493c', 'leaf', 0, 0],
   'stone-leaf-heart': ['#7f9e42', '#3a6852', 'leaf', 0, 0],
   'stone-bract': ['#b04fc4', '#7a52c4', 'leaf', 0, 0],
-  'stone-box': ['#46662f', '#1b352f', 'box', 0, 0],                   // clipped: one skin of small leaves
+  'stone-box': ['#3b5a2a', '#1b352f', 'box', 0, 0],                   // clipped: one skin of small leaves
   'stone-cap-blue': ['#3f6468', '#33498c', 'cap', 0, 0],             // a toadstool's skin
   'stone-cap-red': ['#83391f', '#7e2c3c', 'cap', 0, 0],
   'lit-cap-cyan': ['#8fc7d8', '#7ff0ff', 'cap', 0, 1.4],          // a small mushroom's, lit from its gills

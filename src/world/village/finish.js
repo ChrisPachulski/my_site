@@ -904,7 +904,7 @@ export const SURFACE = `
     ${'' /* and in sprays: some stand out of the cut and have the sun, between them it is deep. Only where it was cut last, along its upper edge, is it pale. */}
     float spray_ = vlNoise(q * 34.0) * 0.6 + vlNoise(q * 87.0) * 0.4;
     k *= vec3(0.94, 1.04, 0.90) * leaf * mix(0.58, 1.42, smoothstep(0.24, 0.72, spray_)) * (0.80 + 0.40 * vlNoise(q * 6.5)) * mix(vec3(0.94, 1.0, 1.02), vec3(1.10, 1.04, 0.90), vlNoise(q * 1.7 + 4.0));
-    k *= mix(vec3(1.04), vec3(1.40, 1.32, 1.06), smoothstep(0.30, 0.95, wn.y));
+    k *= mix(vec3(1.04), vec3(1.24, 1.20, 1.04), smoothstep(0.30, 0.95, wn.y));
     #else
     k *= vec3(1.04, 1.04, 0.94) * leaf * 1.30 * (0.72 + 0.56 * vlNoise(q * 6.5)) * mix(vec3(0.94, 1.0, 1.04), vec3(1.16, 1.08, 0.86), vlNoise(q * 1.7 + 4.0));
     #endif
