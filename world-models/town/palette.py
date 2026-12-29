@@ -70,6 +70,7 @@ TOWN = {
     'stone-leaf-cypress': ('#2e5a3a', '#12222a', 'leaf', 0, 0),
     'stone-leaf-pine':    ('#3d8748', '#16302e', 'leaf', 0, 0),
     'stone-leaf-olive':   ('#8ba368', '#22323a', 'leaf', 0, 0),
+    'stone-leaf-dry':     ('#8f6a40', '#3a3444', 'leaf', 0, 0),      # fallen, and brown
     'stone-leaf-box':     ('#5f8a45', '#1a2e30', 'leaf', 0, 0),
     'stone-bark-olive':   ('#857d70', '#2a2028', 'wood', 0, 0),
     'stone-bark':         ('#6b4b31', '#2a2028', 'wood', 0, 0),
@@ -142,6 +143,7 @@ TOWN = {
     'stone-paper': ('#d8c296', '#a3928a', 'flat', 0, 0),
     'stone-wax': ('#e6d9bc', '#c8b8a4', 'flat', 0, 0),
     'stone-petal-red': ('#c23a34', '#8a3048', 'flat', 0, 0),
+    'stone-petal-poppy': ('#b4140a', '#7a2434', 'flat', 0, 0),
     'stone-petal-white': ('#eee8dc', '#a8a4bc', 'flat', 0, 0),
     'stone-petal-violet': ('#7a55b8', '#6a48b0', 'flat', 0, 0),
     'stone-petal-gold': ('#e2ae34', '#94743c', 'flat', 0, 0),

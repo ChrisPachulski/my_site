@@ -127,6 +127,7 @@ export const TOWN = {
   'stone-leaf-cypress': ['#7ba062', '#33545a', 'leaf', 0, 0],
   'stone-leaf-pine': ['#4c7436', '#223f38', 'leaf', 0, 0],
   'stone-leaf-olive': ['#87936a', '#33464a', 'leaf', 0, 0],
+  'stone-leaf-dry': ['#8f6a40', '#3a3444', 'leaf', 0, 0],      // fallen, and brown
   'stone-leaf-box': ['#54743c', '#24403c', 'leaf', 0, 0],
   'stone-bark': ['#80756c', '#352c36', 'bark', 0, 0],
   'stone-bark-olive': ['#8b8475', '#3a323a', 'gnarl', 0, 0],
@@ -197,6 +198,7 @@ export const TOWN = {
   'stone-paper': ['#d8c296', '#a3928a', 'paper', 0, 0],
   'stone-wax': ['#e6d9bc', '#c8b8a4', 'ware', 0, 0],
   'stone-petal-red': ['#c23a34', '#8a3048', 'ware', 0, 0],
+  'stone-petal-poppy': ['#b4140a', '#7a2434', 'ware', 0, 0],
   'stone-petal-white': ['#eee8dc', '#a8a4bc', 'ware', 0, 0],
   'stone-petal-violet': ['#7a55b8', '#6a48b0', 'ware', 0, 0],
   'stone-petal-gold': ['#e2ae34', '#94743c', 'ware', 0, 0],
