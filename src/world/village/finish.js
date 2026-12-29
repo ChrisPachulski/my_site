@@ -872,9 +872,13 @@ export const SURFACE = `
     const vec3 OLIVE_ = vec3(1.05, 1.25, 1.05);
     #endif
     float olive_ = step(2.3, vVlOwn.z) * step(vVlOwn.z, 3.25);
-    k = vec3(vlDeep) * mix(mix(vec3(0.52, 0.70, 0.56), vec3(1.42, 1.20, 0.82), vVlSeed.x), OLIVE_, 0.85 * olive_) * 1.15;
+    k = vec3(vlDeep) * mix(mix(vec3(0.52, 0.70, 0.56), mix(vec3(1.05, 1.12, 0.66), vec3(1.62, 1.22, 0.74), smoothstep(0.55, 0.95, vVlSeed.x)), smoothstep(0.10, 0.60, vVlSeed.x)), OLIVE_, 0.85 * olive_) * 1.15;
+    if (vVlOwn.z < 1.55) k = vec3(vlDeep) * vec3(0.62, 0.80, 0.62) * (0.85 + 0.35 * vVlSeed.x);      ${'' /* a cypress is dark whichever it is */}
     #ifdef VL_DAY
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.145, 0.185), 0.40 * smoothstep(120.0, 300.0, length(q.xz - vec2(0.0, 50.0))));
+    #else
+    k *= vec3(1.35, 1.95, 1.90);
+    vlLit = 0.50 * smoothstep(110.0, 210.0, length(q.xz - vec2(0.0, 50.0))) * smoothstep(0.55, 0.05, vVlSeed.y) * smoothstep(9.0, 2.0, q.y); vlPaint = vec3(0.056, 0.094, 0.190);      ${'' /* its foot in the mist */}
     #endif
   } else if (${is('blaze', 'mote')}) {
     vlPaint = vlBurn; vlLit = 1.0;
@@ -1428,6 +1432,9 @@ export const SURFACE = `
     k = mix(k, vec3(0.150, 0.180, 0.225) / max(vlPaint, vec3(0.02)), 0.24 * smoothstep(110.0, 300.0, length(g - vec2(0.0, 50.0))));      ${'' /* the air between, as the mountains have it (distance.js) */}
     #else
     k *= 1.13;
+    ${'' /* a thin mist lies over the low fields, thicker toward the hills' foot */}
+    vlLit = 0.78 * smoothstep(100.0, 200.0, length(g - vec2(0.0, 50.0))) * smoothstep(8.0, 0.5, q.y + 3.0 * (big - 0.5)) * smoothstep(0.30, 0.62, big + 0.25 * (mid_ - 0.5));
+    vlPaint = vec3(0.056, 0.094, 0.190);
     #endif
   } else if (${is('earth')}) {
     ${'' /* Packed earth: under the paving it is what fills the joints; beyond it, trodden ground with grass come through. */}
@@ -2114,20 +2121,20 @@ float vlCov = 0.0;
       for (int i = 0; i < lumps; i++) {
         float h = vlH2(vec2(float(i) + 1.0, sd * 83.0)); float g = fract(h * 31.7); float e = fract(h * 77.1);
         vec2 c = flat_ ? vec2((float(i) - 3.5) * 0.105 + 0.05 * (g - 0.5), 0.76 + 0.07 * (h - 0.5) - 0.010 * (float(i) - 3.5) * (float(i) - 3.5)) : vec2(0.29 * sin(float(i) * 2.4 + sd * 6.0) * (0.45 + 0.55 * g), (low_ ? 0.40 : 0.53) + 0.27 * cos(float(i) * 2.4 + sd * 6.0) * (0.35 + 0.65 * h) + 0.10 * (e - 0.5));
-        float R = flat_ ? 0.095 + 0.035 * e : 0.115 + 0.125 * e;
-        vec2 p = (vec2(s, t) - c) / vec2(R, R * (flat_ ? 0.72 : 0.90));
+        float R = flat_ ? 0.095 + 0.035 * e : low_ ? 0.085 + 0.095 * e : 0.115 + 0.125 * e;
+        vec2 p = (vec2(s, t) - c) / vec2(R, R * (flat_ ? 0.72 : low_ ? 1.55 : 0.98));      ${'' /* a low one's card is far wider than high: round in metres, not on the card */}
         float r = length(p);
         float in_ = clamp((R * (1.0 - r) + leafy) / px + 0.5, 0.0, 1.0);
         if (in_ <= 0.0) continue;
-        vlCov = max(vlCov, in_);
-        float lit_ = 0.44 + 0.56 * p.y + 0.26 * p.x + 6.0 * leafy - 0.24 * smoothstep(0.55, 1.0, r) * step(p.y, 0.1);
-        vlDeep = max(vlDeep, max(lit_, 0.10) * (0.50 + 0.72 * t));
+        vlCov = max(vlCov, in_ * smoothstep(-0.052, -0.030, leafy + 0.05 * (1.0 - r)));      ${'' /* sky through it, where the leaves are thin */}
+        float lit_ = 0.46 + 0.62 * p.y + 0.26 * p.x + 9.0 * leafy - 0.30 * smoothstep(0.55, 1.0, r) * step(p.y, 0.1);
+        vlDeep = mix(vlDeep, max(lit_, 0.08) * (0.26 + 1.02 * t), in_);      ${'' /* one clump before another: its light top against the dark foot of the next */}
       }
       vlCov = max(vlCov, clamp((0.016 + 0.012 * (1.0 - t) - abs(s + 0.03 * sin(t * 5.0 + sd * 6.0))) / px + 0.5, 0.0, 1.0) * step(t, flat_ ? 0.74 : 0.36));
       vlDeep = max(vlDeep, 0.12);
     }
-    float shade_ = 1.0 - smoothstep(0.36, 0.40, length(vec2(s * (flat_ ? 2.2 : 1.05), (t - 0.05) * 9.0)) + 1.4 * leafy);                ${'' /* the shadow it stands in */}
-    if (t < 0.15 && shade_ > vlCov) { vlCov = shade_; vlDeep = 0.10; }
+    float shade_ = 1.0 - smoothstep(0.36, 0.40, length(vec2(s * (flat_ ? 2.2 : 1.25), (t - 0.05) * 9.0)) + 1.4 * leafy);                ${'' /* the shadow it stands in */}
+    if (t < 0.15 && shade_ > vlCov) { vlCov = shade_; vlDeep = 0.20; }
   }
   #ifdef VL_A2C
   if (vlCov < 0.03) discard;

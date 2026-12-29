@@ -952,6 +952,9 @@ the near hills are the backdrop's mesh, its facets smoothed as it is loaded (`sm
 the walls are `detail.py`'s `hillside()`: its `country()` tells the ground's height by the backdrop's own triangles, so a change to `swell()` or
 `slope()` there is made in both. The country's roads are lines the shader draws (`finish.js`, `hill`) and `detail.py`'s `off_road()` keeps free. A far
 tree is one card, and half its width in metres tells the shader what it is: under 1.55 a cypress, to 2.3 scrub, to 3.25 an olive, over that a tree.
+After hours the mist, the aurora's rim on the crests and three far villages' windows are painted into the same panorama; the ember's light in the pass
+is added as it is read back, and breathes. The windows and road lanterns nearer by are points, listed among `town-night.glb`'s lamps as `lit-far`
+(`detail.py`'s `lamps()`, whose number is the glow's width in tenths of a metre): `index.js`'s `afar()` puts them in the halos' one draw, and they light no ground.
 
 **Surfaces.** No UVs, and one image: `detail.webp`, six small tiling maps (stone, plaster, wood, bark, ground, rock) in a grey strip, which
 `index.js` unpacks three to a texture and both registers share. `world-models/town/detail_maps.py` makes it from CC0 scans. `vlMap()` lays a

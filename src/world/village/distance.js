@@ -7,6 +7,7 @@
 //
 // table: index.js randoms(). pace: awaited between strips of a panorama, so the painting is shared out over the build.
 // Both are looked up by the way a pixel is seen, not by where it lies on its mesh: they stand as far off from the wall as from the piazza.
+import { skyClock } from '../aurora.js';
 import { TABLED } from './finish.js';
 
 const TAU = Math.PI * 2;
@@ -143,10 +144,26 @@ ${day ? `  float shade = mix(0.66, 1.0, smoothstep(0.34, 0.60, soft(p * 0.30 + 8
   vec3 air = mix(vec3(0.375, 0.485, 0.640), vec3(0.56, 0.63, 0.70), 0.75 * facing * facing);                              // what the air adds, and what it takes: blue first, so the far ones pale and the near keep their own colours
   vec3 past = exp(-(d + 1.0) * vec3(0.038, 0.048, 0.066) * mix(1.30, 0.84, smoothstep(0.05, 1.5, h)));
   c = c * past + air * (1.0 - past);
-  c = mix(c, vec3(0.60, 0.68, 0.75), 0.50 * exp(-max(h, 0.0) * 6.0) * smoothstep(2.6, 9.0, d));                              // haze lies in the valleys` : `  c = mix(c, vec3(dot(c, vec3(0.33))), 0.75) * (vec3(0.060, 0.115, 0.290) * lit * 1.5 + vec3(0.018, 0.030, 0.115) * (0.5 + 0.5 * n.y));
+  c = mix(c, vec3(0.60, 0.68, 0.75), 0.50 * exp(-max(h, 0.0) * 6.0) * smoothstep(2.6, 9.0, d));                              // haze lies in the valleys` : `  c = mix(c, vec3(dot(c, vec3(0.33))), 0.92) * (vec3(0.060, 0.115, 0.290) * lit * 1.5 + vec3(0.018, 0.030, 0.115) * (0.5 + 0.5 * n.y));
   float thick = 1.0 - exp(-(d + 2.0) * mix(0.105, 0.062, smoothstep(0.05, 1.5, h)));
   c = mix(c, vec3(0.0115, 0.0150, 0.0600), clamp(thick, 0.0, 0.90));
-  c = mix(c, vec3(0.034, 0.026, 0.085), 0.7 * exp(-max(h, 0.0) * 6.0) * smoothstep(3.0, 8.0, d));`}
+  // The aurora's light along the crests, where it hangs: the north and the south-east (aurora.js).
+  vec2 way = p / r; float hung = smoothstep(0.25, -0.65, way.y) + 0.4 * smoothstep(0.55, 0.95, dot(way, vec2(0.66, 0.75)));
+  float w = 0.05 * r / 5.0; float h5 = land(p, 5);                      // only where a crest turns away from the eye, by its broad shape
+  vec3 broad = normalize(vec3(h5 - land(p + vec2(w, 0.0), 5), w, h5 - land(p + vec2(0.0, w), 5)));
+  float rim = smoothstep(0.26, 0.0, -dot(broad, normalize(vec3(p.x, h, p.y)))) * smoothstep(0.03, -0.12, hollow) * smoothstep(0.16, 0.45, h);
+  // Mist: it fills the valleys, and lies in a bank half way up the far range, so one ridge parts from the next.
+  float bank = soft(p * 0.42 + 5.0);
+  vec3 mist = mix(vec3(0.048, 0.072, 0.180), vec3(0.046, 0.108, 0.182), 0.7 * min(hung, 1.0));
+  float lies = mix(0.10, 0.42, smoothstep(6.5, 11.0, d)) + 0.45 * (bank - 0.5);
+  c = mix(c, mist, 0.90 * smoothstep(0.34, -0.10, h - lies) * smoothstep(2.4, 4.6, d));
+  c = mix(c, mist * 1.1, 0.50 * exp(-pow((h - 0.95 - 0.8 * (bank - 0.5)) / 0.11, 2.0)) * smoothstep(9.5, 12.5, d) * smoothstep(0.44, 0.66, soft(p * 0.7 + 21.0)));
+  c += vec3(0.006, 0.056, 0.050) * hung * rim * (0.5 + fine);
+  // Three villages, far off: a window here and there, as fine as the picture is, thickest at the middle.
+  float town = exp(-dot((p - vec2(-1.55, -5.3)) / vec2(0.75, 0.55), (p - vec2(-1.55, -5.3)) / vec2(0.75, 0.55))) + 0.7 * exp(-dot((p - vec2(-5.4, 1.1)) / 0.55, (p - vec2(-5.4, 1.1)) / 0.55)) + 0.8 * exp(-dot((p - vec2(-1.4, 5.6)) / 0.6, (p - vec2(-1.4, 5.6)) / 0.6));
+  vec2 cell = floor(gl_FragCoord.xy / vec2(8.0, 5.0)); vec3 luck = fract(sin(vec3(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.13)), dot(cell, vec2(73.16, 52.24)))) * 43758.55);
+  float spot = length(gl_FragCoord.xy - (cell + 0.25 + 0.5 * luck.xy) * vec2(8.0, 5.0));
+  c += vec3(1.0, 0.52, 0.17) * step(luck.z + 0.002, 0.25 * max(town - 0.16, 0.0) * smoothstep(0.35, 0.60, fine) + 0.007 * smoothstep(7.5, 6.5, d) * smoothstep(0.5, 0.3, h)) * (0.35 + 0.65 * luck.x) * (0.80 * exp(-spot * spot / 0.9) + 0.10 * exp(-spot * spot / 7.0));`}
   gl_FragColor = vec4(c, 1.0);
 }`,
     toneMapped: false, fog: false, side: THREE.DoubleSide,
@@ -154,18 +171,21 @@ ${day ? `  float shade = mix(0.66, 1.0, smoothstep(0.34, 0.60, soft(p * 0.30 + 8
   await paint(ctx, target, mesh, size.strips, pace, (i) => strip.value.set(i / size.strips, 1 / size.strips));
 
   // Round the hills and inside the stars, which stand 380 m from the room.
+  // After hours something keeps a fire beyond one pass, ten degrees east of north: an ember's light in the cleft that comes and goes as slowly as a breath.
   const wall = new THREE.CylinderGeometry(308, 308, 190, 64, 1, true);
   wall.translate(0, 65, 50);
   const far = new THREE.Mesh(wall, new THREE.ShaderMaterial({
-    uniforms: { far: { value: target.texture } },
+    uniforms: { far: { value: target.texture }, ...(day ? {} : { time: skyClock }) },
     vertexShader: 'varying vec3 vWay; void main() { vWay = position - cameraPosition; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D far; varying vec3 vWay;
+    fragmentShader: `uniform sampler2D far; varying vec3 vWay;${day ? '' : ' uniform float time;'}
 void main() {
   float up = atan(vWay.y, length(vWay.xz));
   if (up > ${glsl(size.high)}) discard;
   vec4 c = textureLod(far, vec2(atan(vWay.x, vWay.z) / ${glsl(TAU)} + 0.5, clamp((up - ${glsl(size.low)}) / ${glsl(size.high - size.low)}, 0.03, 0.999)), 0.0);
-  if (c.a < 0.03) discard;
-  gl_FragColor = vec4(c.rgb / c.a, c.a);
+${day ? '  if (c.a < 0.03) discard;\n  gl_FragColor = vec4(c.rgb / c.a, c.a);' : `  vec2 off = vec2(atan(vWay.x, -vWay.z) - 0.180, up - 0.116) / vec2(0.070, 0.040);
+  float glow = exp(-dot(off, off)) * (0.78 + 0.22 * sin(time * 0.33));
+  if (c.a < 0.03 && glow < 0.01) discard;
+  gl_FragColor = vec4(mix(vec3(0.95, 0.42, 0.15), c.rgb / max(c.a, 0.03) + vec3(0.95, 0.40, 0.13) * 0.14 * glow * smoothstep(-0.75, 0.0, off.y), step(0.03, c.a)), mix(0.50 * glow, 1.0, c.a));`}
   #include <colorspace_fragment>
   gl_FragColor.rgb += (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) - 0.5) / 200.0;
 }`,
