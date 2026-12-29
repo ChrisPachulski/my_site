@@ -73,7 +73,7 @@ export const PROPS = [
   { id: 'stall', at: [-15.4, 44.6], r: 1.9 },
   { id: 'stall', at: [-14.6, 65.4], r: 1.9 },
   { id: 'stall', at: [14.6, 66.4], r: 1.9 },
-  { id: 'tavern-table', at: [-23.6, 47.4], half: [0.5, 0.8] },
+  { id: 'tavern-table', at: [-23.6, 47.4], r: 1.3 },                  // round, with those who sit and stand at it: a gap between two of them, too narrow for a visitor, held whoever walked straight at the tavern's door
   { id: 'tavern-table', at: [-23.9, 60.5], r: 1.3 },
   { id: 'forge', at: [25.7, 48.6], half: [0.8, 1.25] },
   { id: 'bellows', at: [25.8, 50.8], half: [0.7, 0.75] },
