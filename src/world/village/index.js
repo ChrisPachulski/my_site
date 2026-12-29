@@ -42,7 +42,7 @@ import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampGrid, villageMaterial } fr
 import { clouds, ranges } from './distance.js';
 import { sortOf } from './finish.js';
 import { skyClock } from '../aurora.js';
-import { makeFigure } from './figures.js';
+import { makeFigure, throng } from './figures.js';
 import { makeDragon } from './dragon.js';
 import { makeFlyers } from './flyers.js';
 import { districtStandin, standin } from './standins.js';
@@ -465,6 +465,8 @@ async function build(ctx, world) {
       if (!roams && f.box.h) for (const { geometry, paint: as, dyed } of f.likeness()) own_.pile('solid', 'cast').add({ geometry }, f.mesh.matrixWorld.clone().identity(), as, { kind: KIND.away, who: f, dyed });
       await pace();
     }
+    const together = throng(ctx, s.uniforms, s.figures);
+    if (together) s.people.push(together);
   }
   await people(home, CAST, scenes['town-' + mode], heaps);
   const roamers = figures.filter((f) => f.lit);
