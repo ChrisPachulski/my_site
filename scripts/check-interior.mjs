@@ -286,8 +286,8 @@ try {
       }, { from: [29.4, 47.6], to: [25.6, 48.6] });
       if (plan.id === 'smithy') say('the forge outside is not asked through the wall', across !== 'forge', String(across));
 
-      // What is drawn: facing the far wall, and facing the door.
-      const drawn = async (look) => { await page.evaluate(PUT, { at: spot(-3.2), look }); await page.waitForTimeout(500); return page.evaluate(() => { const v = window.__village.probe().visible; return { town: v[0], ...window.__world.stats() }; }); };
+      // What is drawn: facing the far wall, and facing the door. Three frames after the wait, for on a loaded machine half a second can pass without one.
+      const drawn = async (look) => { await page.evaluate(PUT, { at: spot(-3.2), look }); await page.waitForTimeout(500); await page.evaluate(async () => { for (let i = 0; i < 3; i += 1) await new Promise((r) => { requestAnimationFrame(r); }); }); return page.evaluate(() => { const v = window.__village.probe().visible; return { town: v[0], ...window.__world.stats() }; }); };
       const inward = await drawn([spot(-9)[0] + 0.01, spot(-9)[1]]);
       const outward = await drawn(spot(8));
       say('nothing of the town is drawn with the back to the door, and it is there through it', inward.calls < 40 && inward.triangles < 128000 && outward.triangles > inward.triangles, inward.calls + ' draw calls and ' + inward.triangles + ' triangles; ' + outward.calls + ' and ' + outward.triangles);
