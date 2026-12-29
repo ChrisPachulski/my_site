@@ -859,6 +859,9 @@ export const SURFACE = `
     if (silver) vlDeep = mix(0.62, vlDeep, 0.55);
     k = vec3(vlDeep) * mix(vec3(0.80, 0.90, 0.94), vec3(1.10, 1.05, 0.92), vlNoise(q * 1.1)) * (0.78 + 0.40 * vVlSeed.x);
     if (kind == ${FINISH.needle}.0) k = vec3(vlDeep) * mix(vec3(0.84, 0.90, 0.70), vec3(0.98, 0.99, 0.74), vlNoise(q * 0.9)) * (0.88 + 0.22 * vVlSeed.x) * mix(0.30, 1.0, smoothstep(-0.35, 0.30, dot(wn, normalize(cameraPosition - q))));      ${'' /* the roof's sunny side, seen from under it, is the back of it */}
+    #ifndef VL_DAY
+    if (kind == ${FINISH.needle}.0 && (abs(q.x) > 72.0 || abs(q.z - 50.0) > 108.0)) k *= vec3(0.62, 0.60, 0.92);      ${'' /* a pine out in the country, dark as the trees round it: no lamp of the town's reaches it */}
+    #endif
     if (silver && !gl_FrontFacing) k *= vec3(1.10, 1.14, 1.24);
     } else {
     k = vec3(vlDeep) * mix(vec3(0.62, 0.76, 0.78), vec3(1.18, 1.08, 0.86), vlNoise(q * 1.1)) * (0.66 + 0.60 * vVlSeed.x);
