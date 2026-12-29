@@ -31,6 +31,7 @@ import { TRACE } from './plan.js';
 import { FOOT, FOOT_MAP, STREET, footing } from './batch.js';
 import { CUTOUT, FINISH, MIRROR, RELIEF, SOWN, SURFACE_HEAD, roomLevel, surfaceOf } from './finish.js';
 import { skyClock, skyMap } from '../aurora.js';
+import { WIND } from './wind.js';
 
 export { FINISH };
 export const BODIES = 6;
@@ -321,8 +322,9 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   if (cut && o.smooth) Object.assign(m, { alphaToCoverage: true, blending: 5, blendEquation: 100, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 });
   if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
+  m.userData.long = !cut && !soft;                                    // the card is a quarter to half a second at its first draw (engine.js primed())
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-27';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-29';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
@@ -332,10 +334,11 @@ attribute vec4 vlAux;
 #ifndef VL_PARTS
 #ifdef VL_SOFT
 uniform float vlTime;
-#elif defined(VL_DAY)
-uniform float vlTime; uniform float vlLift;
 #endif
 attribute vec4 vlOwn; attribute vec4 vlSeed;                           ${'' /* a corner's place on its piece or its card (bundle.js) */}
+#if defined(VL_OF_WALL) || defined(VL_OF_STONE)
+${WIND}
+#endif
 varying vec4 vVlOwn; varying vec2 vVlSeed;
 #endif
 varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
@@ -351,6 +354,9 @@ uniform mat4 vlParts[VL_PARTS];
 mat4 vlTurn = vlParts[int(vlPart + 0.5)];
 objectNormal = mat3(vlTurn) * objectNormal;
 #endif
+#if defined(VL_OF_WALL) || defined(VL_OF_STONE)
+vec3 vlBlown = vlBlow(position, objectNormal);
+#endif
 vVlNormal = mat3(modelMatrix) * objectNormal;`);
     v = need(v, '#include <begin_vertex>', `#include <begin_vertex>
 #ifdef VL_PARTS
@@ -361,13 +367,6 @@ vVl = vlAux;
 vVlOwn = vlOwn * 0.001;
 ${'' /* A piece's own number comes of where it is laid. It is worked out here, since a card's sine of a number so large is its own and no other's. */}
 vVlSeed = vlSeed.w < -0.5 ? vec2(vlSeed.x / 32767.0, (-vlSeed.w - 1.0) / 32766.0) : vec2(fract(sin(dot(vlSeed.xyz, vec3(12.9898, 37.719, 78.233))) * 4375.85), vlSeed.w / 32767.0);
-#endif
-#if defined(VL_DAY) && !defined(VL_SOFT) && !defined(VL_PARTS)
-if (abs(vlAux.z - ${FINISH.cloth}.0) < 0.5 && transformed.y > 2.3 && transformed.y < 3.85 && abs(transformed.x) > 24.1 && abs(transformed.x) < 26.65 && transformed.z > 37.0 && transformed.z < 80.0) {      ${'' /* the shops' awnings (polish/fronts.py) fill and sink in the wind between wall and rail; what hangs from the rail swings */}
-  float vlOut = clamp((26.6 - abs(transformed.x)) / 2.24, 0.0, 1.0); float vlGust = 0.55 * sin(vlTime * 0.83 + transformed.z * 0.55) + 0.30 * sin(vlTime * 1.37 + transformed.z * 1.7 + 1.0) + 0.15 * sin(vlTime * 2.9 + transformed.z * 4.1);
-  transformed.y += vlLift * 0.045 * sin(3.1416 * vlOut) * vlGust;
-  if (vlOut > 0.985) transformed.x -= sign(transformed.x) * vlLift * 0.22 * clamp(2.95 - transformed.y, 0.0, 0.3) * (0.5 + vlGust);
-}
 #endif
 #ifdef VL_SOFT
 if (abs(vlAux.z - ${FINISH.mote}.0) < 0.5) {                            ${'' /* a light adrift (batch.js) faces the eye from every side, and wanders a hand's breadth */}
@@ -385,6 +384,9 @@ if (abs(vlAux.z - ${FINISH.blaze}.0) < 0.5) {                           ${'' /* 
 vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #ifndef VL_DAY
 vVlWave = 0.5 + 0.30 * sin(vVlPos.x * 0.071 + 1.4 * sin(vVlPos.z * 0.043 - 0.045 * vlSkyClock) + 0.060 * vlSkyClock) + 0.20 * sin(vVlPos.z * 0.117 - vVlPos.x * 0.052 - 0.083 * vlSkyClock);
+#endif
+#if defined(VL_OF_WALL) || defined(VL_OF_STONE)
+transformed += vlBlown;                                               ${'' /* moved last: its light, its shadow and its weave are asked for where it rests */}
 #endif`);
     // A pane that lies in the plane of the wall behind it is a hair nearer the eye than that wall.
     if (!o.parts) v = need(v, '#include <project_vertex>', `#include <project_vertex>

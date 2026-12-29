@@ -341,11 +341,18 @@ def beard_of(beard, wide, jaw, ramp, seed):
 
 # -- hands and arms
 
-def hand_parts(shape, paw=False):
+# Each kind's forelimb: the forearm's radii at the elbow, a third down and at the wrist; how thick its toes are and how long, against a man's; where its paw is on
+# the coat's ramp, if it wears a stocking.
+LIMBS = {'mouse': (0.0270, 0.0265, 0.0180, 1.12, 0.62, None), 'cat': (0.0305, 0.0310, 0.0215, 1.42, 0.50, 1.45), 'fox': (0.0315, 0.0305, 0.0205, 1.30, 0.56, 0.16), 'raccoon': (0.0325, 0.0330, 0.0225, 1.12, 0.70, 0.25),
+         'badger': (0.0375, 0.0405, 0.0300, 1.52, 0.50, None), 'boar': (0.0385, 0.0415, 0.0285, 1.50, 0.48, 0.30), 'goat': (0.0310, 0.0300, 0.0210, 1.40, 0.48, 0.30), 'web': (0.0300, 0.0290, 0.0190, 0.98, 0.94, None), 'wing': (0.0300, 0.0270, 0.0200, 1.0, 0.95, None)}
+PLAIN = (0.0335, 0.0340, 0.0245, 1.45, 0.52, None)
+
+
+def hand_parts(shape, paw=False, limb=PLAIN):
     """The left hand off its wrist: the palm with the roots of its fingers (a Field), and each finger and the thumb as points and
     radii: a ring either side of every joint, the joint a little thicker than the bone."""
     bends, thumb = P_.HAND[shape]
-    fat, long = (1.26, 0.76) if paw else (1.0, 1.0)
+    fat, long = (limb[3], max(limb[4], 0.62 if shape == 'pinch' else 0)) if paw else (0.95, 1.0)                      # a paw's toes are short and round, all of them nearly as thick at the end
     palm = blend(0.016, path([(0, 0.010, 0), (0, -0.020, 0.002)], [0.0275, 0.0270], ((1, 0, 0), 0.78)), ell((-0.001, -0.052, 0.002), (0.0145 * fat, 0.045, 0.0385)), ell((-0.008, -0.036, 0.022), (0.0135, 0.026, 0.017)), ell((-0.006, -0.050, -0.022), (0.0125, 0.030, 0.013)))
     roots = [(0.0290, -0.084), (0.0100, -0.090), (-0.0090, -0.087), (-0.0265, -0.078)]
     bones = [(0.040, 0.025, 0.020), (0.045, 0.028, 0.021), (0.041, 0.026, 0.020), (0.032, 0.020, 0.017)]
@@ -361,12 +368,18 @@ def hand_parts(shape, paw=False):
                 rad += [r * fat * (1.02, 0.93)[k], r * fat * (1.08, 1.00)[k]]
             else:
                 pts += [q + step * 0.55, q + step]
-                rad += [r * fat * 0.90, r * fat * 0.64]
+                rad += [r * fat * (1.0 if paw else 0.88), r * fat * (0.84 if paw else 0.60)]
             q = q + step
-        palm = blend(0.0045, palm, path([(-0.001, y + 0.020, z), pts[1]], [r * fat * 1.12, r * fat * 0.94]))
+        palm = blend(0.0045 if not paw else 0.0100, palm, path([(-0.001, y + 0.020, z), pts[1 if not paw else 2]], [r * fat * (1.12 if not paw else 1.24), r * fat * (0.94 if not paw else 1.16)]))      # a paw's toes are one with it to their first joint
         bars.append((pts, rad))
     a, b, c = [np.array(v) for v in ((-0.004, -0.018, 0.024), *thumb)]
+    if paw and shape != 'pinch':                                          # its first toe, short and close
+        b, c = a + (b - a) * 0.86, a + (b - a) * 0.86 + (c - b) * 0.55
     palm = blend(0.012, palm, path([a, a + (b - a) * 0.8], [0.0150, 0.0112 * fat]))
+    if paw:                                                               # the pad
+        palm = blend(0.010, palm, ell((-0.012, -0.056, 0.004), (0.0125, 0.027, 0.029)), path([(0, 0.030, 0.0), (0, 0.004, 0.001)], [limb[2] * 1.06, limb[2] * 1.18]))      # and the wrist, or it gaped where it is bent
+    else:                                                                 # the web from the thumb to the first finger
+        palm = blend(0.010, palm, path([a + (b - a) * 0.62, (-0.003, -0.060, 0.030)], [0.0068, 0.0060]))
     bars.append(([a + (b - a) * 0.55, b, b + (c - b) * 0.6, c], [0.0122 * fat, 0.0114 * fat, 0.0104 * fat, 0.0076 * fat]))
     return palm, bars
 
@@ -379,58 +392,139 @@ def nail(q, w, r):
     return np.array(rows), back
 
 
+def forelimb(a, b, radii, shade, flesh, finish, seed=0, close=False):
+    """A beast's arm from a to b (the left one, at rest), no man's muscles on it: its coat lies down it, longer along the outer edge, where it stands off in steps, and pale
+    inside. shade(t, P): its place on the ramp at t of the way."""
+    way = unit(b - a)
+    front = unit(np.array([0.0, 0.0, 1.0]) - way * way[2])
+    out = np.cross(front, way)
+    out = out if out[0] > 0 else -out
+    long = float(np.linalg.norm(b - a))
+    plain = close or finish != 'fur'                                       # scales have no steps
+    ts = [-0.06, 0.0, 0.45, 0.80, 1.0, 1.06] if close else [-0.10, -0.02, 0.18, 0.36, 0.68, 1.0] if plain else [-0.10, -0.02, 0.18, 0.44, 0.45, 0.74, 0.75, 1.0]
+    tips = () if plain else (3, 5)
+    th = np.arange(8) * TAU / 8
+    c, s_ = np.cos(th), np.sin(th)
+    G, K = [], []
+    for n, t in enumerate(ts):
+        r = float(np.interp(t, (0, 0.33, 1.0), radii)) * (0.55 if n == 0 or (close and n == len(ts) - 1) else 1.0)
+        step = 0.07 if n in tips else 0.0                                 # the tips of one row over the roots of the next, along the outer edge alone
+        ring = r * (1 + step * np.clip(-s_, 0, 1) ** 2)
+        P = a + way * long * t + np.outer(c * ring, out) + np.outer(s_ * ring * 1.04, front)
+        G.append(P)
+        K.append(np.clip(shade(t, P) + 0.42 * np.clip(-c, 0, 1) - (0.08 if n - 1 in tips else 0.0) * np.clip(-s_, 0, 1), 0, 3))
+    return lay(G, K, flesh, finish, wrap=True)
+
+
+def feather(q, back, across, long, wide, place, flesh, barred=0.0):
+    """A flight feather along points q, drawn on past the last of them to long: a round vane with its shaft raised on the back of it."""
+    q = np.asarray(q, dtype=float)
+    d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
+    way = unit(q[-1] - q[-2])
+    G, K = [], []
+    for n, (t, w) in enumerate(((0.0, 0.42), (0.28, 0.90), (0.62, 1.0), (0.88, 0.72), (1.0, 0.12))):
+        u = t * long
+        at = np.array([np.interp(u, d, q[:, k]) for k in range(3)]) + way * max(0.0, u - d[-1])
+        G.append([at - across * wide * w, at + back * 0.0032 * (1.2 - t), at + across * wide * w, at - back * 0.0012])
+        k = place - barred * (n % 2) + (0.45 if n == 4 else 0.0)
+        K.append([k - 0.25, k + 0.40, k - 0.10, k - 0.45])
+    return lay(G, np.clip(K, 0, 3), flesh, 'fur', wrap=True)
+
+
+def wing_hand(p, side, hands, flesh, material, tint, M, S):
+    """A bird's hand: a feather for each finger, bent as the finger is, so that it holds what a hand holds; the short one of the thumb; and behind them the first flight
+    feathers of the wing, folded back along the outer edge."""
+    palm, bars = hand_parts(hands[side], True, LIMBS['wing'])
+    back, barred = np.array([1.0, 0.0, 0.0]), 0.55 if tint > 0.71 else 0.0
+    for i, (pts, _) in enumerate(bars):
+        q = through(M, pts)
+        along = unit(q[-1] - q[0])
+        up = unit(back - along * (back @ along)) if abs(along[0]) < 0.94 else unit(np.array([0.0, 1.0, 0.0]) - along * along[1])
+        reach = float(np.linalg.norm(np.diff(q, axis=0), axis=1).sum())
+        p.rest('hand.' + side, material, feather(q, up, unit(np.cross(along, up)), reach * (1.35 if i < 4 else 1.10), 0.0125 if i < 4 else 0.0100, tint + 0.10 * i, flesh, barred).xf(S))
+    for i in range(4):
+        root = np.array([0.004 + 0.0022 * i, -0.004 + 0.016 * i, -0.0225 - 0.003 * i])
+        way = unit(np.array([0.05, -1.0, -0.30 - 0.20 * i]))
+        q = through(M, [root, root + way * 0.05, root + way * 0.10])
+        p.rest('hand.' + side, material, feather(q, back, unit(np.cross(way, back)), 0.150 + 0.010 * i, 0.0150, tint + 0.15 - 0.10 * i, flesh, barred).xf(S))
+    return palm
+
+
 def arms(p, flesh, finish, material, hands, girth=1.0, tint=1.0, bare=True, paw=False):
     """The arm with its muscle, the wrist's two bones, the back of the hand with its cords and knuckles, fingers round at every joint, and nails; or
-    a paw with its claws."""
+    a beast's, slim, that goes over into a paw with its claws (paw: True, 'web' for a frog's long fingers, 'wing' for a bird)."""
     much = P_.RICH / LEVEL()                                              # triangles as they are asked for here are what is made
     sides = 7 if P_.RICH > 0.8 else 6
+    limb = LIMBS.get(paw if isinstance(paw, str) else heads.kind_of(flesh), PLAIN)
+    sock = limb[5]
     for side in 'LR':
         flip = (lambda f: f) if side == 'L' else mirrored
         S = np.diag([1.0 if side == 'L' else -1.0, 1.0, 1.0, 1.0])
         sh, el, wr = [np.array([abs(v[0]), v[1], v[2]]) for v in (p.j('upperarm.' + side), p.j('forearm.' + side), p.j('hand.' + side))]
         g = girth
-        k = lambda P: np.clip(tint + 0.18 * noise(P, 0.05, 2), 0, 2)                                                # noqa: E731
-        up = blend(0.03, path([sh + (el - sh) * 0.34, sh + (el - sh) * 0.55, el], [0.040 * g, 0.045 * g, 0.0350 * g]), ell(sh + (el - sh) * 0.58 + [0, 0, 0.012], (0.036 * g, 0.066, 0.042 * g)))
-        fore = blend(0.02, path([el, el + (wr - el) * 0.28, el + (wr - el) * 0.75, wr], [0.0380 * g, 0.0410 * g, 0.0300 * g, 0.0250 * g]), ell(el + (wr - el) * 0.24 + [0.010, 0, 0.006], (0.034 * g, 0.066, 0.041 * g)), ell(el + (wr - el) * 0.30 + [-0.010, 0, 0.006], (0.029 * g, 0.062, 0.035 * g)))
-        if not paw:
-            fore = blend(0.008, fore, ell(wr + [0.015, 0.016, -0.018], (0.0085, 0.0110, 0.0085)), ell(wr + [0.006, 0.010, 0.022], (0.0090, 0.0120, 0.0085)))
         size = 1.0 + 0.10 * (g - 1.0)
         M = np.diag([size, size, size, 1.0])
         M[:3, 3] = wr
-        palm, bars = hand_parts(hands[side], paw)
-        if not paw:
+        if paw:
+            thick = 1.0 + 0.45 * (g - 1.0)
+
+            def coat(t, P):                                               # darker toward the paw where the kind has a stocking
+                k = tint + 0.20 * noise(np.asarray(P, dtype=F32), 0.022, 2)
+                return k if sock is None else k + (sock - tint) * np.clip((t - 0.30) / 0.45, 0, 1)
+            if bare:
+                p.rest('upperarm.' + side, material, forelimb(sh + (el - sh) * 0.34, el, [v * thick for v in (limb[0] * 1.16, limb[0] * 1.12, limb[0])], lambda t, P: coat(0.0, P), flesh, finish, close=True).xf(S))
+            p.rest('forearm.' + side, material, forelimb(el, wr, [v * thick for v in limb[:3]], coat, flesh, finish).xf(S))
+            if paw == 'wing':
+                palm = wing_hand(p, side, hands, flesh, material, tint, M, S).through(M)
+                bars = []
+            else:
+                palm, bars = hand_parts(hands[side], paw, limb)
+                palm = palm.through(M)
+        else:
+            k = lambda P: np.clip(tint + 0.18 * noise(P, 0.05, 2), 0, 2)                                            # noqa: E731
+            up = blend(0.03, path([sh + (el - sh) * 0.34, sh + (el - sh) * 0.55, el], [0.040 * g, 0.045 * g, 0.0350 * g]), ell(sh + (el - sh) * 0.58 + [0, 0, 0.012], (0.036 * g, 0.066, 0.042 * g)))
+            fore = blend(0.02, path([el, el + (wr - el) * 0.28, el + (wr - el) * 0.75, wr], [0.0380 * g, 0.0410 * g, 0.0300 * g, 0.0250 * g]), ell(el + (wr - el) * 0.24 + [0.010, 0, 0.006], (0.034 * g, 0.066, 0.041 * g)), ell(el + (wr - el) * 0.30 + [-0.010, 0, 0.006], (0.029 * g, 0.062, 0.035 * g)))
+            fore = blend(0.008, fore, ell(wr + [0.015, 0.016, -0.018], (0.0085, 0.0110, 0.0085)), ell(wr + [0.006, 0.010, 0.022], (0.0090, 0.0120, 0.0085)))
+            palm, bars = hand_parts(hands[side])
             for pts, rad in bars[:4]:                                     # a cord over the back of the hand to each knuckle, and the knuckle
                 q = np.array(pts[0]) + [0.0, 0.004, 0.0]
                 palm = blend(0.0060, palm, path([(0.0085, -0.018, q[2] * 0.42), (0.0135, (q[1] - 0.018) / 2, q[2] * 0.75), q + [0.0070, 0.0, 0.0]], [0.0028, 0.0030, 0.0040]))
-                palm = blend(0.0060, palm, ell(q + [0.0055, -0.0060, 0.0], (0.0072, 0.0088, 0.0074)))
+                palm = blend(0.0050, palm, ell(q + [0.0068, -0.0060, 0.0], (0.0076, 0.0088, 0.0074)))
             wrist = path([(0, 0.016, 0), (0, -0.012, 0.001)], [0.0268 * g / size, 0.0262 * g / size])      # over the forearm's end, however thick the arm
-            palm = blend(0.012, palm, wrist)
-        palm = palm.through(M)
-        whole = blend(0.03, up, fore, palm)                               # what the skin is shaded by: one arm, not its parts
-        if bare:
-            p.rest('upperarm.' + side, material, mould(flip(up), 0.007, 120 * much, flesh, finish, k, light=flip(whole)))
-        if paw:
-            fore = fore.shifted(lambda P: heads.tufts(P, 0.007, 0.011, 4, (0, -1, 0)))
-        p.rest('forearm.' + side, material, mould(flip(fore), 0.0055, 230 * much if not paw else 220 * much, flesh, finish, k, light=None if paw else flip(whole), eps=0.004))
+            palm = blend(0.012, palm, wrist).through(M)
+            whole = blend(0.03, up, fore, palm)                           # what the skin is shaded by: one arm, not its parts
+            if bare:
+                p.rest('upperarm.' + side, material, mould(flip(up), 0.007, 120 * much, flesh, finish, k, light=flip(whole)))
+            p.rest('forearm.' + side, material, mould(flip(fore), 0.0055, 230 * much, flesh, finish, k, light=flip(whole), eps=0.004))
+        roots = [through(M, pts[:1])[0] for pts, _ in bars[:4]]
+        at = sock if paw and sock is not None else tint
 
-        def warm(P):                                                      # knuckles and finger ends carry more blood
-            return np.clip(tint + (0.10 if paw else 0.28) * np.clip((-P[:, 1] + wr[1] - 0.075) / 0.05, 0, 1) + 0.12 * noise(P, 0.012, 3), 0, 2)
-        p.rest('hand.' + side, material, mould(flip(palm), 0.0026, (370 if not paw else 230) * much, flesh, finish, warm, light=flip(blend(0.012, palm, fore)), eps=0.0022))
+        def warm(P):                                                      # knuckles and finger ends carry more blood; between two fingers it is dark
+            Q = np.abs(P) * [1, 0, 0] + P * [0, 1, 1]
+            k = at + (0.10 if paw else 0.18) * np.clip((-P[:, 1] + wr[1] - 0.075) / 0.05, 0, 1) + 0.12 * noise(P, 0.012, 3)
+            if not paw:
+                for r in roots:
+                    k = k + 0.55 * np.exp(-(np.linalg.norm(Q - r - [0.012, -0.002, 0.0], axis=1) / 0.0085) ** 2)
+                for a, b in zip(roots[:-1], roots[1:]):
+                    k = k - 0.75 * np.exp(-(np.linalg.norm((Q - (a + b) / 2 - [0.0, -0.014, 0.0]) / [1.6, 1.8, 0.55], axis=1) / 0.0075) ** 2)
+            return np.clip(k, 0, 3 if paw else 2)
+        lit = None if paw else flip(blend(0.012, palm, fore))
+        p.rest('hand.' + side, material, mould(flip(palm), 0.0026, (370 if not paw else 200) * much, flesh, finish, warm, light=lit, eps=0.0022))
         for i, (pts, rad) in enumerate(bars):
             q, r = through(M, pts), np.array(rad) * size
             if not paw:                                                   # thicker at each joint, waisted between, its end round
                 r = r * np.array([1.0, 0.95, 1.05, 0.95, 1.03, 0.98, 1.0])[:len(r)]
                 q = np.concatenate([q, q[-1:] + unit(q[-1] - q[-2]) * r[-1] * 0.45])
                 r = np.append(r * np.append(np.ones(len(r) - 1), 1.22), r[-1] * 0.80)
-                joint = np.array([n in (2, 4) for n in range(len(q))])
-            else:
-                joint = np.array([n in (2, 4) for n in range(len(pts))])
-            spot = np.clip(tint + (0.10 if paw else 0.14 + 0.20 * joint + 0.16 * (np.arange(len(q)) >= len(q) - 2)) + 0 * joint, 0, 2)
+            elif paw == 'web':                                            # a frog's end in a disc
+                r[-1] *= 1.55
+            joint = np.array([n in (2, 4) for n in range(len(q))])
+            spot = np.clip(at + (0.10 if paw else 0.10 + 0.42 * joint + 0.20 * (np.arange(len(q)) >= len(q) - 2)) + 0 * joint, 0, 3 if paw else 2)
             p.rest('hand.' + side, material, bar(q, r, sides if not paw else 5, spot, flesh, finish).xf(S))
-            if paw:                                                       # a claw on each
+            if paw and paw != 'web':                                      # a claw on each
                 w, r1 = unit(q[-1] - q[-2]), rad[-1]
                 p.rest('hand.' + side, 'stone-horn', bar([q[-1], q[-1] + w * 0.014 + [0, -0.004, 0]], [r1 * 0.62, r1 * 0.05], 3, 0.5, [('#4a4048', '#3a3040'), ('#cfc2b0', '#a89a9e')], 'plain').xf(S))
-            elif i < 4:
+            elif not paw and i < 4:
                 rows, back = nail(q[-2], unit(q[-2] - q[-3]), float(r[-2]) * 1.04)
                 p.rest('hand.' + side, material, lay(rows, np.array([[1.25] * 4, [1.45] * 4, [1.35] * 4, [0.75] * 4]), flesh, 'nail' if finish == 'skin' else finish, away=q[-2] - back).xf(S))
 

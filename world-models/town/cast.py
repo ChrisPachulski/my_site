@@ -653,7 +653,7 @@ def dragon(name, size=1.0, hide='stone-scale-teal', belly='stone-scale-gold', me
             rim.append(bm.verts.new(pts[-1]))
             for a, b in zip(rim, rim[1:]):
                 bm.faces.new((c0, a, b))
-            tkit.thicken(bm, 0.008 * s)
+            tkit.thicken(bm, min(0.010, max(0.006, 0.008 * s)))
             r.add(bone, membrane, bm)
         sheet([wr] + tips, 'wing-hand.' + side, 0.03 * s)
         sheet([el, wr, tips[2], root], 'wing-fore.' + side, 0.03 * s)
@@ -725,7 +725,7 @@ def bird(name, kind='eagle', size=1.0):
                 vs = [bm.verts.new(p) for p in pair]
                 for i in range(1, len(vs) - 1):
                     bm.faces.new((vs[0], vs[i], vs[i + 1]))
-                tkit.thicken(bm, 0.004 * size)
+                tkit.thicken(bm, min(0.010, max(0.006, 0.004 * size)))
                 r.add(bone, 'stone-membrane', bm)
             continue
         # feathers: a row of blades along the arm, longer toward the tip

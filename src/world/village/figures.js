@@ -57,17 +57,22 @@ const FACE = `
 // A person's face, drawn on the skin a pixel at a time by the curves it was sculpted to (world-models/town/polish/faces.py: brow_y(), LID, lips()): the brows
 // hair by hair, the lashes, the lips and their seam, blood in the cheeks, stubble, what years leave. Nothing of it is downloaded.
 // q: the spot off the head's joint, a grown head's metres; px: a pixel's width there. Gives the skin's relief; fgGloss, how much smoother it is.
-uniform vec4 fgHead; uniform float fgHeadPart; uniform vec3 fgAt[4]; uniform vec3 fgHairs;
+uniform vec4 fgHead; uniform float fgHeadPart; uniform vec3 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint;
 varying float vFgPart;
 float fgGloss = 0.0;
 float fgFace(vec3 q, float px, inout vec3 paint) {
-  float ew = fgAt[0].x; float wide = fgAt[0].y; float brow = fgAt[0].z; float old = fgAt[1].x; float smile = fgAt[1].y; float beard = fgAt[1].z; float red = fgAt[2].x; float bald = fgAt[2].y; float tall = fgAt[2].z;
+  float ew = fgAt[0].x; float wide = fgAt[0].y; float brow = fgAt[0].z; float old = fgAt[1].x; float smile = fgAt[1].y; float beard = fgAt[1].z; float red = fgAt[2].x; float bald = max(0.0, fgAt[2].y); float cap = max(0.0, -fgAt[2].y); float tall = fgAt[2].z;
   float ax = abs(q.x); float front = smoothstep(0.040, 0.062, q.z); float relief = 0.0;
   float blot = vlNoise(q * 130.0 + 5.0); float fine = vlNoise(q * 420.0);
-  float cloud = vlNoise(q * 46.0 + 13.0); float pore = vlNoise(q * 780.0);
-  paint *= 1.0 + (0.17 * (blot - 0.5) + 0.16 * (cloud - 0.5)) * vec3(0.55, 1.0, 1.15) + (0.10 * (fine - 0.5)) * fgFade(0.0024, px) - 0.10 * smoothstep(0.60, 0.80, pore) * fgFade(0.0014, px);
-  relief += 0.30 * (fine - 0.5) * fgFade(0.0024, px) - 0.22 * smoothstep(0.58, 0.80, pore) * fgFade(0.0014, px);
+  float cloud = vlNoise(q * 46.0 + 13.0); float pore = vlNoise(q * 540.0);
+  paint *= 1.0 + (0.13 * (blot - 0.5) + 0.09 * (cloud - 0.5)) * vec3(0.45, 1.0, 1.15) + (0.10 * (fine - 0.5)) * fgFade(0.0024, px) - 0.13 * smoothstep(0.58, 0.80, pore) * fgFade(0.0022, px);
+  relief += 0.30 * (fine - 0.5) * fgFade(0.0024, px) - 0.34 * smoothstep(0.56, 0.80, pore) * fgFade(0.0022, px);
   vec3 left = fgAt[3];
+  // a face is not of one colour: yellower over the brow, redder across the middle, cooler round the mouth and the jaw; and none of it is even
+  float high = smoothstep(0.104, 0.130, q.y); float low_ = smoothstep(0.046, 0.016, q.y);
+  paint *= mix(vec3(1.0), vec3(1.02, 1.015, 0.93), high * front) * mix(vec3(1.0), vec3(0.955, 0.985, 1.03), low_ * smoothstep(-0.05, 0.02, q.z));
+  float patch_ = vlNoise(q * 74.0 + 31.0); paint *= mix(vec3(1.0), vec3(1.0, 0.86, 0.82), 0.55 * smoothstep(0.52, 0.86, patch_)) * mix(vec3(1.0), vec3(1.05, 1.07, 1.05), 0.6 * smoothstep(0.46, 0.18, patch_));
+  fgGloss += 0.10 * (vlNoise(q * 210.0 + 9.0) - 0.5) * fgFade(0.0048, px) - 0.09 * smoothstep(0.55, 0.80, pore) * fgFade(0.0022, px);      // and shines unevenly, or it is wax
   // blood: cheeks, the nose's end, ears, chin; and paler over the brow's bone
   vec3 c = (vec3(ax, q.yz) - vec3(0.046 * wide, 0.060, 0.062)) / vec3(0.017, 0.015, 0.022);
   float warm = 0.75 * exp(-dot(c, c)) + 0.85 * exp(-dot(q - vec3(0.0, 0.052, 0.112), q - vec3(0.0, 0.052, 0.112)) / 0.00018) + 0.35 * exp(-dot(q - vec3(0.0, -0.006, 0.090), q - vec3(0.0, -0.006, 0.090)) / 0.00020) + 0.6 * smoothstep(0.080, 0.088, ax) * step(q.z, 0.02);
@@ -88,12 +93,24 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   float low = seam - 0.0094 * (1.0 - pow(u, 2.4));
   float lip = smoothstep(-0.0008, 0.0009, min(top - q.y, q.y - low)) * (1.0 - smoothstep(0.93, 1.02, ax / w)) * front;
   float dots = mix(0.5, smoothstep(0.45, 0.70, vlNoise(q * 950.0)), fgFade(0.0011, px));
-  paint *= mix(vec3(1.0), vec3(0.55, 0.57, 0.62), jaw * (1.0 - lip) * beard * (0.45 + 0.75 * dots));
+  paint = mix(paint, mix(paint * vec3(0.60, 0.58, 0.60), fgHairs, 0.14), jaw * (1.0 - lip) * min(0.9, beard * (0.48 + 0.85 * dots)));
   float cracks = vlNoise(vec3(q.x / 0.0010, q.y / 0.0075, 2.0)) - 0.5;
   paint *= mix(vec3(1.0), (q.y > seam ? vec3(0.80, 0.47, 0.44) : vec3(0.95, 0.60, 0.56)) * (1.0 + 0.22 * cracks * fgFade(0.0020, px)), lip * red);
   relief += lip * cracks * 0.22 * fgFade(0.0020, px);
   paint *= 1.0 - 0.72 * (1.0 - smoothstep(0.0002, 0.0013, abs(q.y - seam))) * (1.0 - smoothstep(0.97, 1.06, ax / w)) * front;
-  fgGloss += 0.16 * lip + 0.10 * exp(-dot(q - vec3(0.0, 0.052, 0.112), q - vec3(0.0, 0.052, 0.112)) / 0.00020) + 0.07 * smoothstep(0.118, 0.140, q.y) * front + 0.10 * bald * smoothstep(0.150, 0.175, q.y);
+  fgGloss += 0.16 * lip + 0.10 * exp(-dot(q - vec3(0.0, 0.052, 0.112), q - vec3(0.0, 0.052, 0.112)) / 0.00020) + 0.04 * smoothstep(0.118, 0.140, q.y) * front + 0.02 * bald * smoothstep(0.150, 0.175, q.y);
+  if (bald > 0.0) { float crown = smoothstep(0.140, 0.165, q.y); float spots = smoothstep(0.64, 0.80, vlNoise(q * 115.0 + 40.0)); relief += crown * 0.55 * (vlNoise(q * 60.0) - 0.5) * fgFade(0.016, px); paint *= mix(vec3(1.0), vec3(0.80, 0.70, 0.62), 0.55 * crown * spots); }
+  // short hairs on the skin past the edge of what is modelled, so that nobody's hair is a cap set on, and where a beard ends on the cheek
+  if (cap > 0.0 || beard > 0.29) {
+    float gone = (cap - 1.0) * 0.04;                                    // faces.py, recede(): how far the line has gone back at the temples
+    float off = min(min(0.140 + gone * (0.25 + exp(-(ax - 0.043) * (ax - 0.043) / 0.00029)) * smoothstep(0.02, 0.05, q.z) - q.y, max(max(0.066 - ax, 0.070 - q.y), q.z - 0.028)), max(0.018 - q.y, q.z + 0.020));
+    float grown = cap > 0.0 ? smoothstep(0.0170, -0.0010, off + 0.012 * (cloud - 0.5)) * smoothstep(0.0805, 0.0772, ax) : 0.0;
+    float cheek = beard > 0.29 && beard < 0.7 ? smoothstep(0.0680, 0.0340, q.y - 0.60 * max(0.0, ax - 0.034) + 0.016 * (cloud - 0.5)) * smoothstep(0.000, 0.016, q.z) * (1.0 - lip) * smoothstep(0.012, 0.026, ax + max(0.0, 0.030 - q.y)) : 0.0;
+    vec3 d = q - vec3(0.006, 0.206, -0.052);
+    vec3 s = cheek > grown ? vec3(q.x / 0.0010 + q.y * 90.0, q.y / 0.0070, q.z / 0.0016) : vec3(atan(d.x, d.z + 0.0001) * 85.0, length(d) / 0.0085, 5.0);
+    float hairs = mix(0.5, vlNoise(s), fgFade(0.0016, px)); float much = max(grown, 0.62 * cheek);
+    paint = mix(paint, fgHairs * (0.75 + 0.7 * hairs), 0.88 * much * smoothstep(0.70 - 0.62 * much, 0.84 - 0.50 * much, hairs));
+  }
   // the eyes: a line of lashes on the upper lid, a thin one under, the lid itself darker and a little red, the fold over it
   float e = (ax - ew) / 0.0146; float y = q.y - 0.0880 - 0.0014 * e; float open_ = clamp(1.0 - pow(abs(e), 2.3), 0.0, 1.0);
   float up = y - 0.0046 * tall * open_; float dn = -y - 0.0037 * open_; float by = (1.0 - smoothstep(1.00, 1.16, abs(e))) * front;
@@ -107,15 +124,20 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   vec2 way = normalize(vec2(0.50 + 0.70 * tc, 0.62 - 0.90 * tc)); vec2 at = vec2(ax - 0.030, over);
   float hair = vlNoise(vec3(dot(at, vec2(-way.y, way.x)) / 0.00062, dot(at, way) / 0.0060, q.x > 0.0 ? 3.0 : 11.0));
   hair = mix(0.5, hair, fgFade(0.0013, px));
-  float thick = 0.0060 * brow * (1.0 - 0.55 * tc);
+  float thick = 0.0062 * brow * (1.0 - 0.52 * tc) * (0.80 + 0.20 * smoothstep(-0.05, 0.18, t));      // thin where it begins
   float line = (1.0 - smoothstep(thick * 0.50, thick * 1.25, abs(over) + (hair - 0.5) * thick * 1.3)) * smoothstep(-0.07, 0.10, t) * (1.0 - smoothstep(0.90, 1.05, t)) * front;
-  paint = mix(paint, fgHairs * (0.55 + 0.9 * hair), line * (0.93 - 0.25 * old));
+  paint = mix(paint, fgHairs * (0.55 + 0.9 * hair), line * (0.94 - 0.25 * old) * (0.86 + 0.14 * smoothstep(0.35, 0.60, hair)));
   relief += line * (hair - 0.5) * 0.9;
   // years: lines over the brow, at the eyes' corners, spots
-  float lines = pow(0.5 + 0.5 * sin((q.y + 0.0016 * vlNoise(vec3(q.x * 55.0, q.y * 60.0, 1.0))) * 640.0), 5.0) * smoothstep(0.119, 0.124, q.y) * smoothstep(0.158, 0.146, q.y) * smoothstep(0.052, 0.034, ax) * front;
+  // three over the brow, bowed as the brows lift them, no two of one depth, each broken once or twice and gone before the temples; and two between the brows
+  float lift_ = q.y - 0.0017 * (1.0 - cos(min(ax, 0.05) * 90.0)) - 0.0034 * (vlNoise(vec3(q.x * 30.0, 3.0, 1.0)) - 0.5);
+  float at_ = (lift_ - 0.1205) / 0.0098; float which = floor(at_ + 0.5); float off_ = (at_ - which) * 0.0098;
+  float deep_ = step(-0.5, which) * step(which, 2.5) * (0.55 + 0.45 * vlHash(vec3(which, 5.0, 2.0))) * smoothstep(0.22, 0.50, vlNoise(vec3(q.x * 40.0 + which * 7.0, which * 3.0, 4.0))) * smoothstep(0.052, 0.018, ax + 0.004 * which);
+  float lines = 0.95 * deep_ * (1.0 - smoothstep(0.0002, 0.0028, abs(off_))) * front;
+  lines = max(lines, 0.8 * (1.0 - smoothstep(0.0002, 0.0014, abs(ax - 0.0062 - 0.05 * (q.y - 0.1)))) * smoothstep(0.094, 0.099, q.y) * smoothstep(0.116, 0.108, q.y) * front);
   vec2 feet = vec2(ax - ew - 0.0150, q.y - 0.0870); float far_ = length(feet);
   float crow = pow(0.5 + 0.5 * cos(atan(feet.y, max(feet.x, 1e-4)) * 8.0 + 0.4), 5.0) * smoothstep(0.0030, 0.0060, far_) * smoothstep(0.0170, 0.0100, far_) * step(0.0, feet.x);
-  relief -= old * (0.75 * lines + 0.22 * crow); paint *= 1.0 - old * (0.13 * lines + 0.03 * crow);
+  relief -= old * (0.62 * lines + 0.08 * crow); paint *= mix(vec3(1.0), vec3(0.84, 0.76, 0.74), old * lines) * (1.0 - 0.07 * old * crow);
   paint *= mix(vec3(1.0), vec3(0.90, 0.84, 0.80), old * smoothstep(0.62, 0.86, vlNoise(q * 62.0 + 21.0)) * smoothstep(0.110, 0.140, q.y));
   return relief;
 }
@@ -130,6 +152,11 @@ vec2 fgStrands(vec3 q, float px, out vec3 lie) {
   return vec2(a * fgFade(0.0026, px), b * fgFade(0.0075, px));
 }`;
 const GRAIN = `
+#ifdef VL_DAY
+#define FG_WASH 1.0
+#else
+#define FG_WASH 0.35                                                  // by lamplight the faded places of a dye were clouds
+#endif
 varying vec3 vFg; varying vec3 vFgN;
 float fgFade(float each, float px) { return 1.0 - smoothstep(0.22, 0.85, px / each); }       // a pattern goes before a pixel covers one of it
 // Hair: noise drawn out along the way it lies.
@@ -138,6 +165,7 @@ float fgHair(vec3 p, vec3 lie, float each, float px) {     // lie is one way for
   vec3 q = p - f * dot(p, f) * 0.94;
   return (vlNoise(q / each) - 0.5) * fgFade(each, px) + 0.6 * (vlNoise(q / (each * 0.42) + 9.0) - 0.5) * fgFade(each * 0.42, px);
 }
+float fgWorn = 0.0;                                                  // cloth: how far its dye has gone
 float fgCells(vec3 p) {                                              // scales: how near the edge of its cell a spot is
   vec3 i = floor(p); float a = 9.0; float b = 9.0;
   for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) for (int z = -1; z < 2; z++) {
@@ -151,24 +179,35 @@ float fgCells(vec3 p) {                                              // scales: 
 // The relief of a spot, in millimetres or so, and how much lighter or darker its paint is for it.
 vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
   if (kind == 51.0) { float h = 0.10 * (vlNoise(p * 620.0) - 0.5) * fgFade(0.0016, px) + 0.25 * (vlNoise(p * 95.0) - 0.5) * fgFade(0.010, px); return vec2(h, 0.35 * h); }
-  if (kind == 52.0) {                                                 // hairs, and the clumps they lie in
-    float h = fgHair(p, vec3(0.0, -1.0, -0.45), 0.0052, px);
-    float c = fgHair(p + 3.0, vec3(0.0, -1.0, -0.45), 0.017, px);
-    return vec2(h + 3.0 * c, 0.62 * h + 0.36 * c);
+  if (kind == 52.0) {                                                 // hairs, the strands they lie in, and here and there a pale point: drawn, and hardly raised (raised, a coat was bark)
+    vec3 lie = vec3(0.0, -0.955, -0.297);
+    float h = fgHair(p, lie, 0.0030, px);
+    float c = fgHair(p + 3.0, lie, 0.0105, px);
+    float grey = px < 0.0018 ? smoothstep(0.60, 0.86, vlNoise((p - lie * dot(p, lie) * 0.955) / 0.0019 + 21.0)) * fgFade(0.0021, px) : 0.0;
+    float coat = vlNoise(p * 17.0 + 2.0) - 0.5;
+    return vec2(0.25 * h + 0.70 * c, 1.05 * h + 0.85 * c + 0.45 * grey + 0.22 * coat - 0.10);
   }
   if (kind == 53.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0034, px); float b = vlNoise(p * 55.0) - 0.5; return vec2(0.55 * h + 0.5 * b, 0.24 * h + 0.16 * b); }      // short and close: a sheen that breaks over the muscle
   if (kind == 54.0) { float h = fgHair(p, vec3(0.0, -0.80, -0.75), 0.0085, px); return vec2(1.9 * h, 0.90 * h); }
   if (kind == 55.0) { float h = fgHair(p, vec3(0.0, -1.0, 0.35), 0.0056, px); return vec2(1.5 * h, 0.85 * h); }
-  if (kind == 56.0) {                                                 // a thread, and the small folds between those that are modelled
+  if (kind == 56.0) {                                                 // a thread, the yarn's streaks, what sitting and carrying have creased, and the small folds between those that are modelled
     float turn = n.x * n.x / max(n.x * n.x + n.z * n.z, 0.001);        // the warp hangs, the weft goes round: across it is x before and behind, z at the sides
-    float over = mix(sin(p.x * 2620.0), sin(p.z * 2620.0), turn) * sin(p.y * 2620.0) * fgFade(0.0024, px);
-    float slub = (1.20 * mix(vlNoise(vec3(p.x * 480.0, p.y * 110.0, 3.0)), vlNoise(vec3(p.z * 480.0, p.y * 110.0, 5.0)), turn) + 0.55 * mix(vlNoise(vec3(p.x * 150.0, p.y * 480.0, 7.0)), vlNoise(vec3(p.z * 150.0, p.y * 480.0, 9.0)), turn) - 0.875) * fgFade(0.0028, px);      // thick and thin places of the yarn, the weft's fainter: at a metre it read as scan lines
+    float round_ = mix(p.x, p.z, step(0.5, turn));
+    float over = 0.0; float slub = 0.0; float streak = 0.0;            // nothing is worked out that a pixel is too wide to show
+    if (px < 0.0028) {
+      over = mix(sin(p.x * 2620.0), sin(p.z * 2620.0), turn) * sin(p.y * 2620.0) * fgFade(0.0024, px);
+      slub = (1.20 * mix(vlNoise(vec3(p.x * 480.0, p.y * 110.0, 3.0)), vlNoise(vec3(p.z * 480.0, p.y * 110.0, 5.0)), turn) + 0.55 * mix(vlNoise(vec3(p.x * 150.0, p.y * 480.0, 7.0)), vlNoise(vec3(p.z * 150.0, p.y * 480.0, 9.0)), turn) - 0.875) * fgFade(0.0032, px);      // thick and thin places of the yarn, the weft's fainter
+    }
+    if (px < 0.0102) streak = (mix(vlNoise(vec3(p.x * 135.0, p.y * 6.0, 11.0)), vlNoise(vec3(p.z * 135.0, p.y * 6.0, 13.0)), turn) + 0.35 * vlNoise(vec3(round_ * 5.0, p.y * 120.0, 15.0)) - 0.675) * fgFade(0.012, px);      // yarn of another spinning, a hand's breadth and more of it: what is left of the weave at three metres
     float w = vlNoise(p * vec3(26.0, 5.0, 26.0) + 2.2 * vlNoise(p * 7.0));
     float fold = exp(-22.0 * (w - 0.5) * (w - 0.5));                    // a round crest: a crease here drew a leaf with a hard edge in the sun
     fold *= fgFade(0.05, px);
-    float worn = vlNoise(p * 9.0) + 0.5 * vlNoise(p * 31.0) - 0.75;    // washed and faded, never evenly
+    float crease = 0.0;
+    if (px < 0.0255) { float s = vlNoise(p * vec3(24.0, 13.0, 24.0) + 1.1 * vlNoise(p * 9.0 + 4.0)) - 0.5; crease = (exp(-34.0 * s * s) - 0.45) * smoothstep(0.30, 0.65, vlNoise(p * 5.0 + 8.0)) * fgFade(0.030, px); }
+    float worn = vlNoise(p * 9.0) + 0.5 * vlNoise(p * 31.0) - 0.75;    // washed and faded, never evenly, most where the sun lies on it
+    fgWorn = clamp(0.30 + 0.9 * worn + 0.45 * smoothstep(0.25, 0.85, n.y) + 0.25 * crease, 0.0, 1.0);
     float mud = smoothstep(0.62, 0.10, p.y) * smoothstep(0.35, 0.75, vlNoise(p * vec3(14.0, 6.0, 14.0)) + 0.3 * smoothstep(0.30, 0.12, p.y));
-    return vec2(0.035 * over + 0.13 * slub + 2.0 * fold, 0.034 * over + 0.12 * slub + 0.09 * (fold - 0.45) + 0.09 * worn - 0.26 * mud);
+    return vec2(0.05 * over + 0.20 * slub + 0.22 * streak + 1.8 * fold + 0.8 * crease, 0.06 * over + 0.21 * slub + 0.13 * streak + 0.09 * (fold - 0.45) + FG_WASH * (0.15 * crease + 0.14 * worn - 0.30 * mud));
   }
   if (kind == 57.0) {                                                 // hide: pores, the wrinkles between them, and where it is rubbed pale
     float pore = (vlNoise(p * 420.0) - 0.5) * fgFade(0.0024, px);
@@ -193,16 +232,16 @@ const need = (source, find, put) => {
 };
 // face: what the figure's file says of its face (faces.py, card()), if it has one; head: the number of its head's bone.
 // What of a figure the shader is told besides its turned parts: its face. In a throng (throng()) it is read from the book, a row to each.
-const FACE_OF = 'uniform vec4 fgHead; uniform float fgHeadPart; uniform vec3 fgAt[4]; uniform vec3 fgHairs;';
+const FACE_OF = 'uniform vec4 fgHead; uniform float fgHeadPart; uniform vec3 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint;';
 const FOUR = `uniform highp sampler2D fgBook; attribute float fgWho; flat varying float vFgWho;
 mat4 fgFour(int at) { int row = int(fgWho + 0.5); return mat4(texelFetch(fgBook, ivec2(at, row), 0), texelFetch(fgBook, ivec2(at + 1, row), 0), texelFetch(fgBook, ivec2(at + 2, row), 0), texelFetch(fgBook, ivec2(at + 3, row), 0)); }`;
 function dress(material, { rig, mode }, face, head, book = null) {
   const [at, hair] = face ? [face.at, rig.color(mode === 'day' ? face.hair[0][0] : face.hair[0][1])] : [Array(12).fill(0), { r: 0, g: 0, b: 0 }];
-  const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] } };
+  const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] }, fgLamp: { value: [0, 0, 0, 0] }, fgTint: { value: [0, 0, 0] } };
   if (book) Object.assign(own, { fgBook: { value: book } });
   material.userData.fg = own;
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => (book ? 'village-throng-1' : 'village-figure-3');
+  material.customProgramCacheKey = () => (book ? 'village-throng-5' : 'village-figure-7');
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     Object.assign(shader.uniforms, own);
@@ -214,7 +253,8 @@ function dress(material, { rig, mode }, face, head, book = null) {
     f = need(f, 'irradiance += 2.9 * vlNorthern(vlN, vlOpen);', `irradiance += 2.9 * vlNorthern(vlN, vlOpen);
   vec3 fgTo = normalize(cameraPosition - vVlPos); float fgEdge = pow(1.0 - abs(dot(vlN, fgTo)), 2.4) * step(16.0, length(vVlPos.xz));
   irradiance *= 1.0 + 0.30 * step(16.0, length(vVlPos.xz));
-  irradiance += mix(vec3(0.62, 0.40, 1.15), vec3(0.16, 1.05, 1.02), smoothstep(-0.35, 0.65, -vlN.z)) * (1.9 * fgEdge * smoothstep(-0.8, 0.4, vlN.y));`);
+  irradiance += mix(vec3(0.62, 0.40, 1.15), vec3(0.16, 1.05, 1.02), smoothstep(-0.35, 0.65, -vlN.z)) * (1.9 * fgEdge * smoothstep(-0.8, 0.4, vlN.y));
+  if (fgLamp.w > 0.0) { vec3 to = fgLamp.xyz - vVlPos; float far_ = dot(to, to); irradiance += fgTint * (fgLamp.w * clamp((dot(vlN, to) / sqrt(far_ + 1e-4) + 0.30) / 1.30, 0.0, 1.0) / (0.45 + far_)); }      // the light they carry, on whoever carries it`);
     f = need(f, 'reflectedLight.directDiffuse += vlLamps(vlN) * diffuseColor.rgb * RECIPROCAL_PI;', `reflectedLight.directDiffuse += vlLamps(vlN) * diffuseColor.rgb * RECIPROCAL_PI;
   #ifndef VL_DAY
   { vec3 fgOff = normalize(cameraPosition - vVlPos); float fgRim = 1.0 - abs(dot(vlN, fgOff));
@@ -222,19 +262,39 @@ function dress(material, { rig, mode }, face, head, book = null) {
   #endif`);
     f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `${book ? `{ int row = int(vFgWho + 0.5); int at = VL_PARTS * 4 + 4;
   fgHead = texelFetch(fgBook, ivec2(at, row), 0); vec4 last = texelFetch(fgBook, ivec2(at + 5, row), 0); fgHairs = last.rgb; fgHeadPart = last.a;
-  for (int i = 0; i < 4; i++) fgAt[i] = texelFetch(fgBook, ivec2(at + 1 + i, row), 0).rgb; }
+  for (int i = 0; i < 4; i++) fgAt[i] = texelFetch(fgBook, ivec2(at + 1 + i, row), 0).rgb;
+  fgLamp = texelFetch(fgBook, ivec2(at + 6, row), 0); fgTint = texelFetch(fgBook, ivec2(at + 7, row), 0).rgb; }
 ` : ''}float fgKind = floor(vVl.z + 0.5);
 #ifndef VL_DAY
-if (fgKind == 56.0) diffuseColor.rgb = diffuseColor.rgb * vec3(1.20, 1.10, 1.00) + vec3(0.026, 0.020, 0.016);
+if (fgKind == 56.0) diffuseColor.rgb = diffuseColor.rgb * vec3(1.14, 1.05, 0.96) + vec3(0.024, 0.018, 0.015);
+else if (fgKind == 52.0 || fgKind == 54.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.15 + vec3(0.007, 0.006, 0.008), smoothstep(0.34, 0.06, dot(diffuseColor.rgb, vec3(0.33))));      // a dark coat was a hole over a bright shirt: its hairs have grey in them
 #endif
 float fgPx = length(fwidth(vFg));
 vec2 fgUp = fgRelief(fgKind, vFg, normalize(vFgN), fgPx);
 vec3 fgLie = vec3(0.0, -1.0, 0.0); float fgSheen = 0.0;
+if (fgKind == 56.0) {                                                 // a dark dye shows its yarn as a pale one does; and all of them go toward the wool they are on
+  float grey = dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15));
+  fgUp.y *= 1.0 + 0.6 * smoothstep(0.45, 0.08, grey);
+  diffuseColor.rgb = mix(diffuseColor.rgb, (grey + 0.02) * vec3(1.12, 1.03, 0.90), 0.34 * FG_WASH * fgWorn);
+} else if (fgKind == 51.0) {                                          // blood that comes and goes under it, and the street's dust on feet and shins
+  float blood = vlNoise(vFg * 34.0 + 17.0) * 0.5 + vlNoise(vFg * 11.0 + 5.0) * 0.3 + vlNoise(vFg * 105.0) * 0.2;
+  diffuseColor.rgb *= mix(vec3(0.99, 1.04, 1.09), vec3(1.00, 0.91, 0.88), smoothstep(0.30, 0.68, blood));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.29, 0.21), 0.42 * smoothstep(0.34, 0.03, vFg.y) * smoothstep(0.30, 0.62, vlNoise(vFg * vec3(60.0, 24.0, 60.0))));
+}
+if (fgHead.w > 0.0 && fgKind == 51.0) {                                // under the jaw, on the throat and the head's own root: a shade that grows, or the jaw's shadow was all there was, with its edge
+  vec3 q = (vFg - fgHead.xyz) / fgHead.w;
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.58, 0.55), smoothstep(-0.115, -0.030, q.y) * smoothstep(0.004, -0.014, q.y - 0.10 * max(0.0, 0.04 - q.z)) * smoothstep(-0.05, 0.0, q.z) * smoothstep(0.085, 0.045, abs(q.x)));
+}
 if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
   vec3 q = (vFg - fgHead.xyz) / fgHead.w; float px = fgPx / fgHead.w;
   if (fgKind == 51.0) fgUp = vec2(fgUp.x + fgFace(q, px, diffuseColor.rgb), fgUp.y);
-  else if (fgKind == 60.0) diffuseColor.rgb *= mix(1.0, 0.42, smoothstep(-0.0020, 0.0048, q.y - 0.0880)) * mix(1.0, 0.72, smoothstep(0.0070, 0.0140, abs(abs(q.x) - fgAt[0].x)));      // the upper lid's shade on the ball
-  else if (fgKind == 55.0) { vec2 s = fgStrands(q, px, fgLie); fgUp = vec2(0.9 * s.x + 0.9 * s.y, 1.25 * s.x + 0.70 * s.y); fgSheen = max(0.0, 1.0 + 2.6 * s.x); }
+  else if (fgKind == 60.0) diffuseColor.rgb *= mix(1.0, 0.80, smoothstep(0.28, 0.55, dot(diffuseColor.rgb, vec3(0.33)))) * mix(1.0, 0.42, smoothstep(-0.0020, 0.0048, q.y - 0.0880)) * mix(1.0, 0.72, smoothstep(0.0070, 0.0140, abs(abs(q.x) - fgAt[0].x)));      // the upper lid's shade on the ball
+  else if (fgKind == 55.0) { vec2 s = fgStrands(q, px, fgLie); fgUp = vec2(0.9 * s.x + 0.9 * s.y, 1.45 * s.x + 0.80 * s.y);
+    if (fgAt[0].z > 0.7) {                                            // the years go grey at the temples first, and at the chin
+      float temple = smoothstep(0.048, 0.068, abs(q.x)) * smoothstep(0.155, 0.110, q.y) * smoothstep(-0.075, -0.020, q.z);
+      float chin = 0.42 * smoothstep(0.034, 0.004, abs(q.x)) * smoothstep(0.034, -0.005, q.y) * step(0.02, q.z);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.345, 0.325), smoothstep(0.12, 0.55, fgAt[1].x) * max(temple, chin) * smoothstep(-0.22, 0.16, s.x + 0.6 * s.y));
+    } fgSheen = max(0.0, 1.0 + 2.6 * s.x); }
 }
 diffuseColor.rgb *= max(0.25, 1.0 + fgUp.y);
 vec3 vlPaint = diffuseColor.rgb;`);
@@ -255,7 +315,7 @@ vec3 vlPaint = diffuseColor.rgb;`);
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   // Fur and wool catch the light along their edge; blood shows through skin where it turns away.
   if (fgKind >= 52.0 && fgKind <= 56.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
-  else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.30, 0.05, 0.02) * edge * edge + diffuseColor.rgb * vec3(0.030, 0.010, 0.006);
+  else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.17, 0.055, 0.035) * edge * edge + diffuseColor.rgb * (vec3(0.030, 0.012, 0.008) + FG_WASH * 0.9 * vec3(0.105, 0.072, 0.052));      // and by day what the paving throws back
   else if (fgKind == 60.0 || fgKind == 61.0) {                       // a window's worth of sky in a wet eye, wherever the sun is
     vec3 r = reflect(-normalize(vViewPosition), normal);
     float w = pow(max(dot(r, normalize(vec3(-0.42, 0.62, 0.66))), 0.0), fgKind == 60.0 ? 420.0 : 26.0);
@@ -348,7 +408,7 @@ function unpack(source) {
 
 // What a figure borrows: like, from its file (world-models/town/forecourt.py, like()), is { body, head, limbs: whose, of the same file (limbs: arms,
 // hands and feet alone, for a body that is lent without); size: the head's against the
-// body; shut: its eyes are; dye: [[the middle colour of a cloth's ramp by day, the ramp it wears instead], ...]; less: those colours, left off, and 'tail' }. Each part is rigid to one bone
+// body; shut: its eyes are; dye: [[the middle colour of a cloth's ramp by day, the ramp it wears instead], ...]; less: those colours, left off, and 'tail'; skin: the ramp of a face's skin, neck's and hands', instead of the head's own; iris, hair: its eyes' two colours, its hair's and beard's ramp }. Each part is rigid to one bone
 // and the skeletons are one, joint for joint, so a part is taken from its own joint to this figure's and sized as this one is. What the lender holds stays
 // with them, and the body's skin is the head's. Gives pieces as makeFigure() gathers them, and the face that comes with the head.
 const DRAWN = 0.36;                                                    // how much of a cloak's flare is left
@@ -360,7 +420,7 @@ function lent({ THREE }, source, bones) {
   const out = [];
   let face = null;
   const of = (name) => {
-    const s = source.parent.getObjectByName('fig-' + name);
+    const s = source.kin ? source.kin('fig-' + name) : source.parent.getObjectByName('fig-' + name);
     if (!s) throw new Error('village: ' + source.name + ' borrows from ' + name + ', who is not in its file');
     unpack(s);
     s.updateMatrixWorld(true);
@@ -396,12 +456,14 @@ function lent({ THREE }, source, bones) {
   for (const [role, s] of [['body', body], ['head', head], ['limbs', limbs]]) {
     if (!s) continue;
     const top = role === 'head';
-    const flesh_ = flesh(s, has(s, 'hand.L'))?.finish;
-    const bare = JSON.stringify(flesh(s, has(s, 'hand.L'))?.ramp);
+    const theirSkin = flesh(s, has(s, 'hand.L')) ?? flesh(s, has(s, 'neck'));      // a body whose arms are lent too has its skin at the neck alone
+    const flesh_ = theirSkin?.finish;
+    const bare = JSON.stringify(theirSkin?.ramp);
     const theirs = joints(s);
     const times = pelvis(bones) / pelvis(s.userData.bones);
     const hang = like.plumb && role === 'body' ? plumb(s)('chest') : null;
     const behind = -0.19 * pelvis(bones);
+    const reach = (side) => { const [a, b] = ['upperarm.', 'forearm.'].map((n) => theirs.find((q) => q.name === n + side).at); return v.toArray().reduce((n, x, k) => n + (x - a[k]) * (b[k] - a[k]), 0) / a.reduce((n, x, k) => n + (b[k] - x) ** 2, 0); };      // how far down the upper arm the spot in v is
     s.traverse((o) => {
       if (!o.isMesh) return;
       const { ramp, finish } = o.geometry.userData;
@@ -417,6 +479,7 @@ function lent({ THREE }, source, bones) {
         if ((name === 'head' || /^tail/.test(name) || (name === 'pelvis' && finish === 'skin')) !== top || !own.has(name)) return false;      // the tail is the head's
         if (role === 'limbs' && !(/^(upperarm|forearm|hand|shin|foot)/.test(name) && (JSON.stringify(ramp) === bare || (finish === 'hide' && /^foot/.test(name))))) return false;
         if (/^hand/.test(name) && !own_ && finish !== 'nail' && middle !== '#cfc2b0') return false;         // but a paw's claws
+        if (role === 'limbs' && /^upperarm/.test(name) && (v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld), reach(name.at(-1))) < 0.72) return false;      // an arm thicker than the sleeve lent with it came through the cloth
         return !(name === 'chest' && finish === 'skin' && v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).y < pelvis(s.userData.bones) * 1.385);      // a child in the arm
       };
       const index = o.geometry.index;
@@ -454,10 +517,10 @@ function lent({ THREE }, source, bones) {
       out.push({
         finish: shut || (own_ && finish === flesh_) ? skin.finish : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
         bone: (k) => own.get(theirs[partOf(o, from[k])].name).i,
-        ramp: shut ? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') ? skin.ramp : ramp),
+        ramp: shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
       });
     });
-    if (top && s.userData.face) face = { ...s.userData.face, head: [...own.get('head').at, s.userData.face.head[3] * times * like.size] };
+    if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size] };
   }
   // What is in the hands, if another has the same.
   if (holds) {
@@ -497,6 +560,7 @@ function dyed(geometry, ramps) {
 // Everybody of a district in one draw. They stand in one geometry, each at all its levels, and what sets one apart from the next (how its parts are turned, where it stands,
 // its face) is a row of a small picture the shader reads, written anew for whoever is in the frame. Their own meshes stay in the scene undrawn, their material not visible: whether one is seen,
 // and at which level, is asked of those as it always was, and what hangs on them (a shade, a glow) is drawn with them. userData.drawn: the ids in the last frame. breathe: awaited between one figure and the next, for whoever builds in slices.
+const LAMP = 0.46;                                                    // how strong the light somebody carries is on themselves
 export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   const { THREE, mode } = ctx;
   const all = figures.filter((f) => f.turns);
@@ -532,15 +596,18 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   }
   geometry.setAttribute('fgWho', new THREE.BufferAttribute(who, 4));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
-  const wide = PARTS * 4 + 10;
+  const wide = PARTS * 4 + 12;
   const page = new Float32Array(wide * all.length * 4);
+  const unseen = new THREE.MeshBasicMaterial({ visible: false });     // not their own, unseen: the card would make its program, for nobody
   const book = new THREE.DataTexture(page, wide, all.length, 1023, 1015);                 // three's RGBAFormat and FloatType, names rig.js does not hand on
   all.forEach((f, i) => {
     const row = (i * wide + PARTS * 4 + 4) * 4;
     page.set(f.fg.fgHead.value, row);
     f.fg.fgAt.value.forEach((v, k) => { page[row + 4 + Math.floor(k / 3) * 4 + (k % 3)] = v; });
     page.set([...f.fg.fgHairs.value, f.fg.fgHeadPart.value], row + 20);
-    f.mesh.material.visible = false;
+    if (f.lamp) page.set(f.lamp.tint.toArray(), row + 28);
+    f.mesh.material.dispose();
+    f.mesh.material = unseen;
   });
   const material = dress(villageMaterial(ctx, mode, uniforms, { parts: new Float32Array(PARTS * 16) }), ctx, null, -1, book);
   material.addEventListener('dispose', () => book.dispose());
@@ -571,6 +638,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
       const { geometry: g, turns, mesh: { matrixWorld } } = all[i];
       page.set(turns, i * wide * 4);
       page.set(matrixWorld.elements, (i * wide + PARTS * 4) * 4);
+      if (all[i].lamp) page.set([...mid.copy(all[i].lamp.position).applyMatrix4(matrixWorld).toArray(), LAMP], (i * wide + PARTS * 4 + 10) * 4);
       mesh._multiDrawStarts[n] = (first[i] + g.drawRange.start) * 4;
       mesh._multiDrawCounts[n] = Math.min(g.drawRange.count, g.index.count);
     });
@@ -581,8 +649,58 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   return mesh;
 }
 
-// source: the figure's node in its file (index.js), or a stand-in's.
-export async function makeFigure(ctx, actor, uniforms, source, breathe = async () => {}) {
+// A figure's node with corners brought together, a quarter of them left: what somebody is made of in a fifth of the time, for whoever is seen from across the square
+// until their own body is there (makeFigure(), rough). Those who lend are asked for theirs in the same way (kin).
+const ROUGH = { step: 0.035, still: 0.06 };
+const COARSE = new WeakMap();
+function coarse(ctx, source) {
+  if (COARSE.has(source)) return COARSE.get(source);
+  const { THREE } = ctx;
+  unpack(source);
+  source.updateMatrixWorld(true);
+  const all = new THREE.Group();
+  Object.assign(all, { name: source.name, userData: source.userData, kin: (name) => { const s = source.parent.getObjectByName(name); return s && coarse(ctx, s); } });
+  const v = new THREE.Vector3();
+  source.traverse((o) => {
+    if (!o.isMesh) return;
+    const { index, userData, attributes } = o.geometry;
+    const { position, normal, color } = attributes;
+    const step = WEAR[userData.finish]?.[2] > 60 ? 0.02 : ROUGH.step;     // a light keeps its shape
+    const first = new Map();
+    const to = Array.from({ length: position.count }, (_, i) => {
+      v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+      const key = [...v.toArray().map((a) => Math.floor(a / step)), color.getW(i), Math.round(color.getZ(i) * 5), normal.getZ(i) > 0].join();
+      if (!first.has(key)) first.set(key, i);
+      return first.get(key);
+    });
+    const kept = new Map();
+    const own = (i) => (kept.has(i) ? kept : kept.set(i, kept.size)).get(i);
+    const at = [];
+    for (let t = 0; t < index.count; t += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => to[index.getX(t + k)]);
+      if (a !== b && b !== c && c !== a) at.push(own(a), own(b), own(c));
+    }
+    const g = new THREE.BufferGeometry();
+    for (const [name, { itemSize }] of Object.entries({ position, normal, color })) {
+      const from = attributes[name];
+      const get = [(i) => from.getX(i), (i) => from.getY(i), (i) => from.getZ(i), (i) => from.getW(i)];
+      const to_ = new Float32Array(kept.size * itemSize);
+      for (const [i, k] of kept) for (let q = 0; q < itemSize; q += 1) to_[k * itemSize + q] = get[q](i);
+      g.setAttribute(name, new THREE.BufferAttribute(to_, itemSize));
+    }
+    g.setIndex(at);
+    g.userData = userData;
+    const mesh = new THREE.Mesh(g, o.material);
+    Object.assign(mesh, { userData: o.userData, matrixAutoUpdate: false });
+    mesh.matrix.copy(o.matrixWorld);
+    all.add(mesh);
+  });
+  COARSE.set(source, all);
+  return all;
+}
+
+// source: the figure's node in its file (index.js), or a stand-in's. rough: made of the coarse copy; fill() then makes their own body, and take() puts it on them.
+export async function makeFigure(ctx, actor, uniforms, source, breathe = async () => {}, rough = false) {
   const { THREE, mode, rig } = ctx;
   const who = actor[mode];
   if (who.kind === 'nobody') return nobody(THREE, actor);
@@ -591,48 +709,62 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
   const paint = painter(ctx);
-  const mass = gather(ctx);
-  unpack(source);
-  await breathe();
-  source.updateMatrixWorld(true);
-  const ramps = [];                                                  // a primitive's colours, and each of its vertices' place on them
-  // like.whole: another of its file whose every part this one wears, in a pose and at a size of its own; dye: its colours, as lent() has them; shut: its eyes are; less: the bones it goes without, by the first of their names.
-  const { like } = source.userData;
-  const twin = like?.whole && source.parent.getObjectByName('fig-' + like.whole);
-  if (like?.whole && !twin) throw new Error('village: ' + source.name + ' is made as ' + like.whole + ', who is not in its file');
-  if (twin) { unpack(twin); twin.updateMatrixWorld(true); }
-  const grown = new THREE.Matrix4().makeScale(...Array(3).fill(twin ? bones[0][2][1] / twin.userData.bones[0][2][1] : 1));
-  const dyes = new Map(twin ? like.dye : []);
-  const bare = twin && like.less ? bones.map(([name]) => like.less.includes(name.split('.')[0])) : null;
-  const kept = ({ index, attributes: { color } }) => {                 // the faces of the bones that are left
-    const all = Array.from({ length: index.count }, (_, i) => index.getX(i));
-    return new THREE.BufferAttribute(new Uint32Array(all.filter((_, i) => !bare[Math.round(color.getW(all[i - (i % 3)]) * 255)])), 1);
-  };
-  for (const from of twin ? [source, twin] : [source]) from.traverse((o) => {
-    if (!o.isMesh) return;
-    let { ramp, finish } = o.geometry.userData;
-    if (!ramp) return void mass.add(o, o.matrixWorld, paint(o.userData.paint));      // a stand-in's
-    if (from === twin) {
-      if (like.shut && (finish === 'eye' || finish === 'glow')) [ramp, finish] = [like.shut, 'hide'];
-      ramp = dyes.get(ramp[Math.min(1, ramp.length - 1)][0]) ?? ramp;
+  const from = actor.verb ? FROM : CROWD.from;
+  // Their body, all levels of it in one geometry, [first corner, how many] each; and the face it came with.
+  async function embody(source, rough) {
+    const mass = gather(ctx);
+    unpack(source);
+    await breathe();
+    source.updateMatrixWorld(true);
+    const ramps = [];                                                  // a primitive's colours, and each of its vertices' place on them
+    // like.whole: another of its file whose every part this one wears, in a pose and at a size of its own; dye: its colours, as lent() has them; shut: its eyes are; less: the bones it goes without, by the first of their names.
+    const { like } = source.userData;
+    const twin = like?.whole && (source.kin ? source.kin('fig-' + like.whole) : source.parent.getObjectByName('fig-' + like.whole));
+    if (like?.whole && !twin) throw new Error('village: ' + source.name + ' is made as ' + like.whole + ', who is not in its file');
+    if (twin) { unpack(twin); twin.updateMatrixWorld(true); }
+    const grown = new THREE.Matrix4().makeScale(...Array(3).fill(twin ? bones[0][2][1] / twin.userData.bones[0][2][1] : 1));
+    const dyes = new Map(twin ? like.dye : []);
+    const bare = twin && like.less ? bones.map(([name]) => like.less.includes(name.split('.')[0])) : null;
+    const kept = ({ index, attributes: { color } }) => {                 // the faces of the bones that are left
+      const all = Array.from({ length: index.count }, (_, i) => index.getX(i));
+      return new THREE.BufferAttribute(new Uint32Array(all.filter((_, i) => !bare[Math.round(color.getW(all[i - (i % 3)]) * 255)])), 1);
+    };
+    for (const from of twin ? [source, twin] : [source]) from.traverse((o) => {
+      if (!o.isMesh) return;
+      let { ramp, finish } = o.geometry.userData;
+      if (!ramp) return void mass.add(o, o.matrixWorld, paint(o.userData.paint));      // a stand-in's
+      if (from === twin) {
+        if (like.shut && (finish === 'eye' || finish === 'glow')) [ramp, finish] = [like.shut, 'hide'];
+        ramp = dyes.get(ramp[Math.min(1, ramp.length - 1)][0]) ?? ramp;
+      }
+      const [kind, rough, light = 0] = WEAR[finish];
+      const { color, position, normal } = o.geometry.attributes;
+      const plain = { itemSize: 4, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: () => 128 / 255, getW: (i) => color.getW(i) };
+      mass.add({ geometry: { attributes: { position, normal, color: plain }, index: from === twin && bare ? kept(o.geometry) : o.geometry.index } }, from === twin ? new THREE.Matrix4().multiplyMatrices(grown, o.matrixWorld) : o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
+      ramps.push({ at: color, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
+    });
+    const loan = like && !twin ? lent(ctx, source, bones) : null;
+    for (const { finish, ramp, color, position, normal, index, bone } of loan?.parts ?? []) {
+      const [kind, rough, light = 0] = WEAR[finish];
+      mass.add({ geometry: { attributes: { position, normal, color: { ...color, getZ: () => 128 / 255, getW: (i) => bone(i) / 255 } }, index } }, source.matrixWorld.clone().identity(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
+      ramps.push({ at: { count: position.count, getZ: color.getZ }, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
     }
-    const [kind, rough, light = 0] = WEAR[finish];
-    const { color, position, normal } = o.geometry.attributes;
-    const plain = { itemSize: 4, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: () => 128 / 255, getW: (i) => color.getW(i) };
-    mass.add({ geometry: { attributes: { position, normal, color: plain }, index: from === twin && bare ? kept(o.geometry) : o.geometry.index } }, from === twin ? new THREE.Matrix4().multiplyMatrices(grown, o.matrixWorld) : o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
-    ramps.push({ at: color, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
-  });
-  const loan = like && !twin ? lent(ctx, source, bones) : null;
-  for (const { finish, ramp, color, position, normal, index, bone } of loan?.parts ?? []) {
-    const [kind, rough, light = 0] = WEAR[finish];
-    mass.add({ geometry: { attributes: { position, normal, color: { ...color, getZ: () => 128 / 255, getW: (i) => bone(i) / 255 } }, index } }, source.matrixWorld.clone().identity(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
-    ramps.push({ at: { count: position.count, getZ: color.getZ }, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
+    const geometry = mass.build();
+    await breathe();
+    dyed(geometry, ramps);
+    await breathe();
+    let levels;
+    if (rough) {
+      const [whole, still] = thinned(ctx, geometry, [ROUGH.still]);
+      levels = [...from.map(() => whole), still];
+    } else levels = actor.verb ? levelsOf(ctx, geometry, STEPS) : thinned(ctx, geometry, CROWD.steps);
+    return { geometry, levels, rough, face: loan?.face ?? source.userData.face };
   }
+  const plain = !source.userData.like && !source.children.some((o) => o.geometry?.userData.ramp);      // a stand-in is coarse as it is
+  const first_ = await embody(rough && !plain ? coarse(ctx, source) : source, rough && !plain);
+  let { geometry, levels } = first_;
   const turns = new Float32Array(PARTS * 16);
-  const geometry = mass.build();
-  await breathe();
-  dyed(geometry, ramps);
-  const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, loan?.face ?? source.userData.face, bones.findIndex(([name]) => name === 'head')));
+  const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, first_.face, bones.findIndex(([name]) => name === 'head')));
   mesh.name = 'actor-' + actor.id;
 
   const root = new THREE.Group();
@@ -674,17 +806,13 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   for (const name of rest.keys()) turn(name);
   raise(lift);
   settle();
-  const { position, vlPart } = geometry.attributes;
   const v = new THREE.Vector3();
   let top = 0;
-  for (let i = 0; i < position.count; i += 1) top = Math.max(top, v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)).y);
+  { const { position, vlPart } = geometry.attributes; for (let i = 0; i < position.count; i += 1) top = Math.max(top, v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)).y); }
   const headY = v.setFromMatrixPosition(rest.get('head')?.o.matrixWorld ?? root.matrixWorld).y;
   const beastly = who.kind in BEAST;
   const box = { h: top, r: beastly ? 0.24 : actor.pose === 'sit' ? 0.31 : 0.27 };
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, top * 0.5, 0), top * 0.5 + 0.9);
-  const from = actor.verb ? FROM : CROWD.from;
-  await breathe();
-  const levels = actor.verb ? levelsOf(ctx, geometry, STEPS) : thinned(ctx, geometry, CROWD.steps);
   await breathe();
   const around_ = new THREE.Box3();
   const span = new THREE.Vector3(1.2, top, 1.2);
@@ -868,9 +996,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     let left = gone;
     let i = 0;
     while (left > way[i].l && i < way.length - 1) { left -= way[i].l; i += 1; }
-    const { p: from, q: to, l } = way[i];
-    const [px, pz] = [from[0] + ((to[0] - from[0]) * left) / l, from[1] + ((to[1] - from[1]) * left) / l];
-    const turning = wrap(Math.atan2(to[0] - from[0], to[1] - from[1]) - yaw);
+    const { p: start, q: to, l } = way[i];
+    const [px, pz] = [start[0] + ((to[0] - start[0]) * left) / l, start[1] + ((to[1] - start[1]) * left) / l];
+    const turning = wrap(Math.atan2(to[0] - start[0], to[1] - start[1]) - yaw);
     yaw += turning * (1 - Math.exp(-dt / 0.28));
     const met = others.some((o) => { const [dx, dz] = [o.x - mesh.position.x, o.z - mesh.position.z]; return o !== mesh.position && Math.hypot(dx, dz) < 2.4 && dx * sin + dz * cos > -0.3; });
     aside += ((met && !actor.behind ? 0.55 : 0) - aside) * (1 - Math.exp(-dt / 0.45));
@@ -940,7 +1068,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   // its parts shine at.
   function likeness() {
     mesh.updateMatrixWorld(true);
-    const { normal, color, vlAux } = geometry.attributes;
+    const { position, normal, color, vlAux, vlPart } = geometry.attributes;
     const [from, count] = levels.at(-1);
     const by = new Map();
     for (let i = from; i < from + count; i += 3) {
@@ -966,7 +1094,17 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
     });
   }
-  return { id: actor.id, actor, mesh, turns, geometry, fg: mesh.material.userData.fg, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  // Their own body, for one who was made rough: { geometry, levels }; and it put on, in the pose they are in. Null for who has it already.
+  const fill = first_.rough ? () => embody(source, false) : null;
+  function take(own) {
+    own.geometry.boundingSphere = geometry.boundingSphere;
+    own.geometry.setDrawRange(...own.levels[from.filter((d) => off_ > d).length]);
+    geometry.dispose();
+    ({ geometry, levels } = own);
+    mesh.geometry = this.geometry = geometry;
+    this.fill = null;
+  }
+  return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
@@ -1182,13 +1320,14 @@ function underfoot({ THREE }, many, over = 0.9985) {
 
 // The glow in the air about what somebody carries that is lit, and on level ground the light of it round their feet; null for who carries nothing lit. It lights
 // nothing else: a lamp of material.js's is worked out for every spot outdoors.
+// lamp: where its light is and of what colour, for whoever carries it to be lit by (throng()); of several, the first.
 function shining(ctx, geometry, mesh, strong = 1) {
   const { color, vlAux, vlPart } = geometry.attributes;
   const by = new Map();                                                // the bone a light goes with: of its corners the one of most colour, for a light may be white in its middle
   const much = (i) => Math.max(color.getX(i), color.getY(i), color.getZ(i)) - Math.min(color.getX(i), color.getY(i), color.getZ(i));
   for (let i = 0; i < color.count; i += 1) if (vlAux.getY(i) === WEAR.lit[2] && !(much(i) <= much(by.get(vlPart.getX(i)) ?? -1))) by.set(vlPart.getX(i), i);
   const all = [...by.values()].map((one) => glowing(ctx, geometry, mesh, one, by.size > 1, strong));
-  return all.length ? { at: (turns) => all.forEach((g) => g.at(turns)), dispose: () => all.forEach((g) => g.dispose()) } : null;
+  return all.length ? { lamp: all[0].lamp, at: (turns) => all.forEach((g) => g.at(turns)), dispose: () => all.forEach((g) => g.dispose()) } : null;
 }
 // one: a corner of the light; strong: how much of a glow it has; small: one of several, whose glow is by its own size and lays none on the ground. It is a fifth as strong for whoever stands before it (vFar), or it whitens the one who carries it.
 function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, mesh, one, small, strong) {
@@ -1217,6 +1356,7 @@ function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, 
   mesh.add(glow);
   const turn = new THREE.Matrix4();
   return {
+    lamp: { position: glow.position, tint },
     at(turns) {
       glow.position.copy(middle).applyMatrix4(turn.fromArray(turns, vlPart.getX(one) * 16));
       glow.material.uniforms.up.value = glow.position.y;              // it is gone before it reaches the ground, or the paving cut it off in a line

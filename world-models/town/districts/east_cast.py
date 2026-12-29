@@ -204,7 +204,7 @@ def conjurer(M):
         light = P_.shell(ball(r * p.s, tuple(at), 2), [(tone, tone), (core, core)], 'lit')
         light.K = np.clip((light.V[:, 1] - at[1]) / (r * p.s) + 1.15, 0, 1)
         p.rig.add('orb%d' % k, 'lit-wisp', light)
-    p.glows = 1
+    p.glows = 0.3                                                    # at 1 the three of them, an arm's length off, burnt the folds out of the pale robe
     return p
 
 
@@ -406,7 +406,7 @@ def cast(layer, only=None):
         if isinstance(p, tuple):
             out[name] = (p[0], M, p[1], p[2], {'calm': 0.2})
         else:
-            out[name] = (p.rig, M, p.pose, p.lift, {'act': p.act, **({'calm': p.calm} if p.calm < 1 else {}), **({'glows': 1} if hasattr(p, 'glows') else {})})
+            out[name] = (p.rig, M, p.pose, p.lift, {'act': p.act, **({'calm': p.calm} if p.calm < 1 else {}), **({'glows': p.glows} if hasattr(p, 'glows') else {})})
         print('FIGURE %s: %d triangles at %.2f, %.2f' % (name, out[name][0].tris(), x, z), flush=True)
     if layer in COMPANY:
         coarse(LEVEL, lambda: F.company(layer, only, out, COMPANY))

@@ -63,9 +63,12 @@ def near(points, r, soft=0.004):
 
 SKINS = {
     # skin, its shadowed and stubbled parts, its blood (lips, cheeks, ears): [(day, night), ...]
-    'a': [('#8a6a58', '#6a5462'), ('#d3a07c', '#a98290'), ('#b8654f', '#97606c')],
-    'b': [('#53362a', '#46323c'), ('#93603f', '#7c5a60'), ('#7c4032', '#70444e')],
-    'c': [('#6e5040', '#5a444e'), ('#b98560', '#94707a'), ('#9c5644', '#84525e')],
+    # Five, from pale olive to deep brown. By day none has more than three and a half times as much red in it as blue (as light, not as written here): with more, under this sun, they were clay.
+    'a': [('#7f6752', '#6a5462'), ('#c3a07f', '#a98290'), ('#a96a55', '#97606c')],
+    'd': [('#7d5a4c', '#69505e'), ('#c49478', '#a87c8a'), ('#a95847', '#965a68')],
+    'c': [('#65503f', '#5a444e'), ('#ae8a6a', '#94707a'), ('#925746', '#84525e')],
+    'b': [('#4b372d', '#46323c'), ('#86634c', '#7c5a60'), ('#6f4034', '#70444e')],
+    'e': [('#2f221d', '#34262e'), ('#5c4336', '#5c444a'), ('#4f2c27', '#523239')],
 }
 # where hair grows: behind a line over the brow, before the ears, down the nape; a boy's comes lower
 GROWS = blend(0.02, slab((-0.2, 0.140, -0.3), (0.2, 0.4, 0.3)), slab((-0.2, 0.018, -0.3), (0.2, 0.4, -0.020)), both(slab((0.066, 0.072, -0.05), (0.2, 0.3, 0.026))))
@@ -133,7 +136,7 @@ def human(skin='a', hair='black', cut='crop', beard=None, years=30, iris='brown'
 
     def dear(P):
         return np.max([np.clip(1.0 - f.d(P) / 0.012, 0, 1) for f in fine], axis=0) * 0.95
-    out = [('stone-skin' if skin != 'b' else 'stone-skin-deep', mould(face, 0.0023, 3700, SKINS[skin], 'skin', tint, eps=0.0030, dear=dear))]
+    out = [('stone-skin' if skin not in 'be' else 'stone-skin-deep', mould(face, 0.0023, 3700, SKINS[skin], 'skin', tint, eps=0.0030, dear=dear))]
     out += [eye((sg * ew, ey, ez), er, iris, (look[0] - sg * 2.0, look[1] - 1)) for sg in (-1, 1)]
     out += hairs(hair, cut, beard, wide, jaw, brow, old)
     return out
@@ -416,32 +419,55 @@ def whiskers(at, long, count=4, up=0.0, f=None):
     return ('stone-fur-white', together(out))
 
 
+# How each kind's coat lies on its throat: how long a tuft is (metres), how wide for its length, how far it stands off, how much longer in front and at the nape,
+# rows of them and how many to a row; and the throat's own shade, which the lowest take, so that they end in the coat below (people.bust()) and not over it.
+THROAT = {
+    'mouse': (0.019, 0.34, 0.03, 1.15, 0.90, 4, 25, 1.8),               # sleek
+    'cat': (0.027, 0.26, 0.06, 1.25, 0.90, 4, 24, 1.7),
+    'fox': (0.036, 0.24, 0.12, 1.45, 0.85, 4, 23, 1.9),                 # a white bib
+    'badger': (0.027, 0.19, 0.09, 1.10, 1.20, 4, 25, 1.25),             # coarse and close
+    'raccoon': (0.030, 0.25, 0.13, 1.15, 1.10, 4, 23, 0.9),
+    'boar': (0.031, 0.19, 0.16, 1.25, 1.70, 4, 26, 0.8),                # bristles, a mane behind
+}
+
+
+def kind_of(ramp):
+    return next((k.split('-')[0] for k, v in FUR.items() if v is ramp), None)
+
+
 def collar(paint, ramp, r, long, rows, each, finish='fur', seed=0):
-    """The ruff: long tufts round the neck under the jaw, lapped, let down over the collar of what it wears, fullest in front; and the
-    undercoat they lie on."""
+    """The coat of the throat, from under the jaw down the neck into the collar of what is worn: short tufts that lie on the neck and lap like tiles, as each kind
+    has them (THROAT; a kind that is not there, and a bird's feathers, by the numbers given), over the undercoat they lie on."""
     from polish.folk import lay
-    rr = np.random.default_rng(seed + 9)
-    ring = lambda u, a: np.array([0, 0.026 - 0.044 * u, -0.022]) + np.array([math.sin(a), 0, math.cos(a) * 1.05]) * (r + 0.016 * u + 0.004 * math.cos(a))      # noqa: E731
-    shade = lambda P: paint(np.stack([P[:, 0], 0.012 + 0.085 * ease(-0.015, -0.055, P[:, 2]), P[:, 2]], 1).astype(F32)) - 0.45      # noqa: E731  the throat's colour before, the nape's behind
-    turn_ = np.linspace(0, 2 * math.pi, 14, endpoint=False)
-    under = np.array([[ring(u, a) - np.array([math.sin(a), 0, math.cos(a)]) * 0.003 + np.array([0, -0.010 * (i % 2) * (u > 1.2), 0]) for i, a in enumerate(turn_)] for u in (0.0, 0.7, 1.55)])
-    k = shade(under.reshape(-1, 3)).reshape(3, 14)
-    P, W, N, L, K = [], [], [], [], []
     import people
-    each = int(each * (0.45 + 0.55 * people.RICH))
-    for i in range(rows):
-        for q in range(each):
-            a = 2 * math.pi * (q + 0.5 * (i % 2) + 0.30 * rr.normal()) / each
-            front = 0.5 + 0.5 * math.cos(a)
-            out = np.array([math.sin(a), 0, math.cos(a)])
-            P.append(ring((rows - 1 - i) / max(1, rows - 1) + 0.10 * rr.normal(), a))      # the lowest row first, the upper ones over it
-            W.append(out * (0.30 + 0.35 * rr.random()) + [math.cos(a) * 0.20 * rr.normal(), -1.0, -math.sin(a) * 0.20 * rr.normal()])
-            N.append(out + [0, 0.35, 0])
-            L.append(long * (0.60 + 0.24 * front) * rr.uniform(0.78, 1.12) * (1.10 if i == 0 else 1.0))
-            K.append(rr.uniform(-0.45, 0.15))
-    P, W, N, L = [np.array(v) for v in (P, W, N, L)]
-    return [lay(under, np.clip(np.stack([k[0] - 0.3, k[1] - 0.35, k[2] - 0.5]), 0.12, None), ramp, finish, wrap=True, away=(0, 0.05, -0.022)),
-            blades(P, W, N, L, 0.21 * L + 0.0038, 0.0042, shade(P) + np.array(K), ramp, finish, bend=np.array([0, -0.10, 0]) - one(N) * rr.uniform(0.10, 0.30, (len(P), 1)))]
+    rr = np.random.default_rng(seed + 9)
+    kind = kind_of(ramp)
+    size, thick, stand, front, nape, rows, each, low = THROAT.get(kind, (long * 0.52, 0.42, 0.04, 1.1, 1.0, rows + 1, each, None))
+    wide = lambda u: r + 0.004 - 0.006 * np.maximum(u, 0)                                                            # noqa: E731  in under the jaw
+    ring = lambda u, a: np.stack([np.sin(a) * wide(u), 0.026 - 0.062 * u, -0.022 + 0.004 * u + np.cos(a) * 1.05 * wide(u)], -1)      # noqa: E731
+    own = lambda P: paint(np.stack([P[:, 0], 0.012 + 0.085 * ease(-0.015, -0.055, P[:, 2]), P[:, 2]], 1).astype(F32)) - 0.30      # noqa: E731  the throat's colour before, the nape's behind
+
+    def shade(P, u):
+        k = own(P)
+        return k if low is None else k + (np.minimum(low, k + 0.5) - k) * ease(0.45, 1.0, u)
+    turn_ = np.linspace(0, 2 * math.pi, 14, endpoint=False)
+    us = np.array([0.0, 0.5, 0.9, 1.05])                                  # its end is drawn in to the neck, which has its own coat (people.bust()): cut off wide, it was a cuff that lifted with the chin
+    under = np.array([ring(np.full(14, u), turn_) - np.stack([np.sin(turn_), 0 * turn_, np.cos(turn_)], 1) * off for u, off in zip(us, (0.003, 0.003, 0.006, 0.020))])
+    k = np.array([shade(g, np.full(14, u)) for g, u in zip(under, us)]) - np.array([0.30, 0.22, 0.20, 0.35])[:, None]
+    each = max(12, int(each * (0.45 + 0.55 * people.RICH)))
+    row, col = np.meshgrid(np.arange(rows)[::-1], np.arange(each), indexing='ij')      # the lowest row first, the upper ones over it
+    u = ((row + 0.30 * rr.normal(size=row.shape)) / max(1, rows - 1) * 0.92 - 0.02).ravel()
+    a = (2 * math.pi * (col + 0.5 * (row % 2) + 0.24 * rr.normal(size=row.shape)) / each).ravel()
+    u = u * 1.12                                                          # the lowest hang over the end of the jaw
+    N = np.stack([np.sin(a), np.full(len(a), 0.10), np.cos(a)], 1)
+    P = ring(u, a) + N * [1, 0, 1] * (0.0065 * np.maximum(u, 0))[:, None]
+    side = np.stack([np.cos(a), 0 * a, -np.sin(a)], 1)
+    W = np.array([0, -1.0, 0]) + N * [1, 0, 1] * (0.12 + stand * rr.uniform(0.3, 1.5, len(a)))[:, None] + side * (0.17 * rr.normal(size=len(a)))[:, None]
+    before = 0.5 + 0.5 * np.cos(a)
+    L = size * (nape + (front - nape) * before) * rr.uniform(0.78, 1.22, len(a)) * (1.0 + 0.25 * (u > 0.85))
+    tone = shade(P, u) + rr.uniform(-0.26, 0.14, len(a))
+    return [lay(under, np.clip(k, 0.05, None), ramp, finish, wrap=True, away=(0, 0.0, -0.022)),
+            blades(P, W, N, L, thick * L + 0.0030, 0.11 * L + 0.0010, tone, ramp, finish, bend=np.array([0, -0.06, 0]) - one(N) * (0.10 + 0.8 * stand), root=-0.34, tip=0.16, edge=-0.13)]
 
 
 FIRE = [('#070505', '#040307'), ('#2a1206', '#241008'), ('#a86410', '#b87014'), ('#f0b428', '#ffc840'), ('#8a6a40', '#6c5440'), ('#c8a060', '#a88458')]      # a dragon's iris, for eye()'s places

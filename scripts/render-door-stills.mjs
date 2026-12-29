@@ -54,7 +54,8 @@ try {
 
 // In the page: the town built into the register on screen, then each cell drawn by the engine's own renderer.
 async function draw({ max, keep }) {
-  const { CELLS, EYE, PICTURE } = await import('/src/world/doorway.js');
+  const { CELLS, EYE, PEOPLE, PICTURE } = await import('/src/world/doorway.js');
+  const { KIND } = await import('/src/world/village/bundle.js');
   const { createVillage } = await import('/src/world/village/index.js');
   const engine = window.__world;
   const village = await createVillage(engine);
@@ -77,11 +78,36 @@ async function draw({ max, keep }) {
   const parts = [];
   town.traverse((o) => { if (o.isMesh) parts.push(o); });
   const blind = (o) => /^village-blind/.test(o.name) || (o.name === 'village-line' && o.renderOrder === 2);
-  const middle = (o) => named(o, /^(village-)?middle$/) || o.name === 'actor-companion';
+  // Everybody is where the town has them when it comes: nobody has walked yet. Those at the fountain go with it.
+  const figures = annex.village.figures.filter((f) => f.turns);
+  const about = figures.filter((f) => f.mesh.position.z > PEOPLE.from && f.mesh.position.z < PEOPLE.to);
+  const washing = figures.filter((f) => /^actor-(water|dabble)$/.test(f.mesh.name));
+  const indoors = (o) => { for (let p = o; p && p !== town; p = p.parent) if (/^inside-/.test(p.name)) return true; return false; };       // seen from in there alone (interiors/)
+  const middle = (o) => named(o, /^(village-)?middle$/) || o.name === 'actor-companion' || o.name === 'village-roamer' || washing.some((f) => f.mesh === o);
+  // The doors of the houses one can go into are pieces apart (interiors/index.js hang()), which only the town's own culling draws.
+  let hung = 0;
+  for (const m of parts) {
+    if (!m.userData.chunks) continue;
+    const before = m.onBeforeRender;
+    before(renderer, scene, null);
+    const whole = m._multiDrawCounts[0];
+    const doors = m.userData.chunks.filter((c) => c.kind === KIND.all && c.levels[0][0] >= whole);
+    if (!doors.length) continue;
+    hung += doors.length;
+    m.onBeforeRender = (...of) => {
+      before(...of);                                                 // all of it but such pieces, for a camera of ours (bundle.js meshOf())
+      doors.forEach(({ levels: [[from, count]] }, i) => {
+        m._multiDrawStarts[i + 1] = from * m.userData.bytes;
+        m._multiDrawCounts[i + 1] = count;
+      });
+      m._multiDrawCount = doors.length + 1;
+    };
+  }
+  if (!hung) throw new Error('no doors found to hang');
   // Which of the town's things and whether the sky are in a view.
   const show = (which, withSky = false) => {
     town.visible = true;
-    for (const o of parts) o.visible = !blind(o) && !o.userData.gone && o.userData.part !== 'far' && which(o);
+    for (const o of parts) o.visible = !blind(o) && !indoors(o) && !o.userData.gone && o.userData.part !== 'far' && which(o);
     skyRoot.visible = withSky;
     if (withSky) skyRoot.traverse((o) => { if (o.name === 'shaft') o.visible = false; });
     void sky;
@@ -150,7 +176,7 @@ async function draw({ max, keep }) {
 
   // What the still loses to being read between its pixels, put back: each pixel a little further from its neighbours.
   const crisp = (at, cells) => {
-    for (const name of ['far', 'columns', 'floor', 'wall', 'ceiling']) {
+    for (const name of ['far', 'columns', 'floor']) {
       const { at: [x, y], size: [w, h] } = cells[name];
       const from = at.getImageData(x, y, w, h);
       const to = at.createImageData(w, h);
@@ -168,6 +194,10 @@ async function draw({ max, keep }) {
   // The town behind the porch, at its own size: some of its windows are lit or not by the size of a pixel. Twice, the
   // lighter of the two kept: once cut off before the porch, and once by a clipping plane under walk mode's own near
   // plane, since in the dormers the glow and the glass before it are millimetres apart and the depth buffer's grain decides.
+  // Those with a layer of their own leave their shade on the ground here.
+  const drawn = new Map([...about, ...washing].map((f) => [f, { ...f.geometry.drawRange }]));
+  const stand = (these) => { for (const [f, r] of drawn) f.geometry.setDrawRange(r.start, these.includes(f) ? r.count : 0); };
+  stand([]);
   show((o) => !middle(o), true);
   seen(CELLS.far, 31.2 - EYE[2], 900);
   const back = shot(CELLS.far.size, false, 1);
@@ -179,7 +209,23 @@ async function draw({ max, keep }) {
   const both = back.getContext('2d');
   both.globalCompositeOperation = 'lighten';
   both.drawImage(again, 0, 0);
+  both.globalCompositeOperation = 'source-over';
+  // High up the porch's own cornice stands before the sky: from in front of it. (The canvas is upright here: its top is the cell's.)
+  show((o) => !middle(o), true);
+  seen(CELLS.far, 37 - EYE[2], 900);
+  const [low, high] = CELLS.far.y;
+  const rows = Math.round(((high - 0.33) / (high - low)) * CELLS.far.size[1]);
+  const above = shot(CELLS.far.size, false, 1);
+  both.clearRect(0, 0, above.width, rows);
+  both.drawImage(above, 0, 0, above.width, rows, 0, 0, above.width, rows);
   lay(back, CELLS.far);
+  // The people about on the piazza, nothing of theirs that lies on it.
+  stand(about);
+  show((o) => o.name === 'village-throng' || about.some((f) => f.mesh === o));
+  for (const f of figures) if (!about.includes(f)) f.mesh.visible = false;
+  seen(CELLS.people, PEOPLE.from - EYE[2], PEOPLE.to - EYE[2]);
+  cutOut('people');
+  stand(washing);
   show((o) => middle(o) || o.name === 'village-halos');
   seen(CELLS.middle, 32.4 - EYE[2], 61 - EYE[2]);
   cutOut('middle');
@@ -194,12 +240,12 @@ async function draw({ max, keep }) {
   cutOut('lamp');
   // The flat ones, seen square on. The eye they are lit for is a visitor's, or for the floor the resume section's camera,
   // the one place where the page rests with the door in view: it decides what polished stone mirrors. Drawn at
-  // their own size or less: the town's surfaces take their relief from the size of a pixel, and the ceiling and walls are only seen aslant.
+  // their own size: the town's surfaces take their relief from the size of a pixel.
   let [ex, ey, ez] = EYE;
-  const flat = (c, look, up, spans, near, far, times = 1) => {
+  const flat = (c, look, up, spans, near, far) => {
     pose([ex, ey, ez], [ex + look[0], ey + look[1], ez + look[2]], up);
     cam.projectionMatrix.makeOrthographic(...spans, near, far);
-    return shot(c.size, false, times);
+    return shot(c.size, false, 1);
   };
   show(() => true);
   // Looking down with south up: the picture's right is west, so x runs back along it. lay() mirrors it below.
@@ -211,18 +257,13 @@ async function draw({ max, keep }) {
     const y = name === 'line' ? 0.3 : 0.16;                          // over the slab, or under the columns' bases
     lay(mirror(flat(c, [0, -1, 0], [0, 0, 1], [ex - c.x[1], ex - c.x[0], c.y[1] - ez, c.y[0] - ez], ey - y, ey + 0.6)), c);
   }
-  [ex, ey, ez] = EYE;
-  const roof = CELLS.ceiling;                                          // looking up with south up: right is east
-  lay(flat(roof, [0, 1, 0], [0, 0, 1], [roof.x[0] - ex, roof.x[1] - ex, roof.y[1] - ez, roof.y[0] - ez], 1.2, 3.4, 0.4), roof);
-  const wall = CELLS.wall;                                             // looking east, the right is south
-  lay(flat(wall, [1, 0, 0], [0, 1, 0], [wall.x[0] - ez, wall.x[1] - ez, wall.y[1] - ey, wall.y[0] - ey], 1, 3, 0.75), wall);
   // The porch's floor as far aside as no line of sight through the passage reaches is left out of the picture.
   const f = CELLS.floor;
   const px = (x, z) => [f.at[0] + ((x - f.x[0]) / (f.x[1] - f.x[0])) * f.size[0], f.at[1] + ((z - f.y[0]) / (f.y[1] - f.y[0])) * f.size[1]];
   for (const s of [-1, 1]) {
     g.fillStyle = '#' + ['r', 'g', 'b'].map(() => '30').join('');
     g.beginPath();
-    for (const [i, [x, z]] of [[2.75, 15.7], [2.9, 19], [7.65, 28.6], [7.65, 15.7]].entries()) g[i ? 'lineTo' : 'moveTo'](...px(s * x, z));
+    for (const [i, [x, z]] of [[2.9, 18.9], [7.65, 28.6], [7.65, 18.9]].entries()) g[i ? 'lineTo' : 'moveTo'](...px(s * x, z));
     g.fill();
   }
   crisp(g, CELLS);
