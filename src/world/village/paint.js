@@ -160,7 +160,7 @@ export const TOWN = {
   'stone-leaf-cabbage': ['#6f9a4a', '#30584a', 'leaf', 0, 0],
   'stone-leaf-heart': ['#86a552', '#3a6852', 'leaf', 0, 0],
   'stone-bract': ['#b04fc4', '#7a52c4', 'leaf', 0, 0],
-  'stone-box': ['#3b5a2a', '#17322a', 'box', 0, 0],                   // clipped: one skin of small leaves
+  'stone-box': ['#3b5a2a', '#1b352f', 'box', 0, 0],                   // clipped: one skin of small leaves
   'stone-cap-blue': ['#3f6468', '#33498c', 'cap', 0, 0],             // a toadstool's skin
   'stone-cap-red': ['#83391f', '#7e2c3c', 'cap', 0, 0],
   'lit-cap-cyan': ['#8fc7d8', '#7ff0ff', 'cap', 0, 1.4],          // a small mushroom's, lit from its gills

@@ -604,6 +604,7 @@ async function build(ctx, world) {
     if (d.id === 'south') wayLine(ctx, own.pile('solid', 'line'), paint, 'south');
     indoors.hang(own.pile('solid', 'doors'), paintOf, d.id);           // the shut leaves of its buildings that are walked into
     const shine = s.own.map((l) => ({ ...l }));
+    s.own = s.own.filter((l) => l.candela > 0);                       // a lamp that is given nought has its halo and lights nothing
     together(s.own);
     for (const [x, z] of d.nodes) light('node', 'node-' + d.id, world3.set(x, height(x, z) + 0.5, z), undefined, s.own);
     await people(s, d.cast, parts[1], own);

@@ -963,7 +963,7 @@ export const SURFACE = `
     k *= vec3(0.90, 0.92, 0.80) * leaf * mix(0.40, 1.46, smoothstep(0.28, 0.74, spray_)) * (0.84 + 0.32 * vlNoise(q * 6.5)) * mix(vec3(0.94, 1.0, 1.02), vec3(1.10, 1.04, 0.90), vlNoise(q * 1.7 + 4.0));
     k *= mix(vec3(0.98), vec3(1.20, 1.14, 1.0), smoothstep(0.30, 0.95, wn.y));
     #else
-    k *= vec3(1.04, 1.04, 0.94) * leaf * mix(0.46, 1.60, smoothstep(0.28, 0.74, spray_)) * (0.80 + 0.40 * vlNoise(q * 6.5)) * mix(vec3(0.94, 1.0, 1.04), vec3(1.16, 1.08, 0.86), vlNoise(q * 1.7 + 4.0));
+    k *= vec3(1.04, 1.04, 0.94) * leaf * mix(0.66, 1.94, smoothstep(0.28, 0.74, spray_)) * (0.72 + 0.56 * vlNoise(q * 6.5)) * mix(vec3(0.94, 1.0, 1.04), vec3(1.16, 1.08, 0.86), vlNoise(q * 1.7 + 4.0));
     #endif
     vlThin = 0.3; vlGloss = 0.10;
   } else if (${is('cap')}) {
