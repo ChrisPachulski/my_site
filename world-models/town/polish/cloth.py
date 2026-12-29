@@ -439,6 +439,10 @@ def lap(p, cloth, hem=0.62, tris=1300, border=0.020):
         c, z = np.cos(a + twist), np.sin(a + twist)
         dirs = np.outer(c, out) + np.outer(z, side)
         r = inward(solid if i < 3 else alone, np.broadcast_to(q, dirs.shape), dirs, 0.36 * s * max(1.0, b)) - (0.020 if i == 0 else 0.0) * s
+        if i < 3 and hem > 1:                                            # who is broad and leans in a long robe: his belt's front was found on his knees, and lay there
+            r = np.minimum(r, 0.265 * s * b)
+        elif i < 6 and hem > 1:                                          # and under the thighs it is on the seat, not on what falls to the feet
+            r = np.where(c < -0.4, np.minimum(r, 0.15 * s * b), r)
         grow = 0.25 + 0.75 * ease(0.1, 0.45, t) - 0.35 * ease(0.62, 0.74, t) * ease(0.95, 0.82, t)      # pulled over the knees
         on = ease(0.12, 0.02, np.minimum(*[np.linalg.norm(q + dirs * r[:, None] - kk, axis=1) for kk in knees]) / s - 0.05)
         h = 0.0135 * wave * size * grow * (1 - 0.55 * on) * w['folds'] * np.where(wave < 0, 1.2, 1.0)

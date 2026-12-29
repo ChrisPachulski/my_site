@@ -20,7 +20,8 @@
 // before it is put there.
 //
 // --cast shoots the figures instead, each from 2 m and from 6 m, or --far 1.2,3 (1500x1000 unless --size says otherwise),
-// --turn 40 stands that many degrees further round each (its other side, its back).
+// --turn 40 stands that many degrees further round each (its other side, its back). With --district id that district's own people, and --only takes
+// their ids too (--only shepherd,mason).
 //
 // CHROMIUM_PATH names the browser; without it Playwright's own is used.
 import { chromium } from '@playwright/test';
@@ -28,17 +29,18 @@ import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { BOUNDS, CAST } from '../src/world/village/plan.js';
+import { DISTRICTS } from '../src/world/village/districts/index.js';
 import { DISTRICT_CHECKS } from './village/index.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
 const out = path.resolve(args[0] && !args[0].startsWith('--') ? args[0] : 'village-frames');
 const url = flag('url', 'http://127.0.0.1:5191/');
-const only = flag('only')?.split(',') ?? (flag('district') ? Object.keys(DISTRICT_CHECKS[flag('district')].STANDS) : args.includes('--forecourt') ? ['fc-'] : null);     // a district's stands (scripts/village/)
-const wants = (name) => !only || only.includes(name) || (only[0] === 'fc-' && name.startsWith('fc-'));
+const people = args.includes('--cast');
+const only = flag('only')?.split(',') ?? (people ? null : flag('district') ? Object.keys(DISTRICT_CHECKS[flag('district')].STANDS) : args.includes('--forecourt') ? ['fc-'] : null);     // a district's stands (scripts/village/)
+const wants = (name) => !only || only.includes(name) || (people && only.includes(name.replace(/-[\d.]+m$/, ''))) || (only[0] === 'fc-' && name.startsWith('fc-'));
 const EXE = process.env.CHROMIUM_PATH || undefined;            // undefined: the browser Playwright installed
 const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'];
-const people = args.includes('--cast');
 const SIZES = (flag('size') ? [flag('size')] : people ? ['1500x1000'] : ['2576x1079', '1440x900']).map((s) => s.split('x').map(Number));
 const MODES = flag('mode') ? [flag('mode')] : ['day', 'night'];
 
@@ -107,16 +109,21 @@ const FORECOURT = {
 };
 const pet = CAST.find((c) => c.id === 'companion');
 // One of the cast, d metres off, a few degrees round from the way it faces: what it works at is then not before it.
-const ROUND = { companion: 25, 'player-a': 38, 'player-b': -38, watcher: 60, smith: -35, apprentice: 40, banker: 30, client: -50 };
+const ROUND = { companion: 25, 'player-a': 38, 'player-b': -38, watcher: 60, smith: -35, apprentice: 40, banker: 30, client: -50, treader: 90, clerk: -125, laundress: 142, mason: 30, 'pipe-joiner': 55 };
 const LOOK = { sit: 0.78, wait: 0.24 };
+const OVER = { treader: 1.5, laundress: 1.5, 'hatch-asleep': 0.1, 'hatch-drink': 0.15 };                       // who stands on something: how high to look
 const FAR = flag('far', '2,6').split(',').map(Number);
+const HOME = people && flag('district') ? DISTRICTS.find((d) => d.id === flag('district')) : null;
+const CROWD = HOME ? HOME.cast : [...CAST, ...DISTRICTS.flatMap((d) => d.cast ?? [])];
+const [WIDE_X, WIDE_Z] = ['x', 'z'].map((k) => [Math.min(...[BOUNDS, ...DISTRICTS.map((d) => d.bounds)].map((b) => b[k][0])), Math.max(...[BOUNDS, ...DISTRICTS.map((d) => d.bounds)].map((b) => b[k][1]))]);
 function portrait(a, d) {
-  const round = a.id === 'companion' && d > 4 ? 150 : ROUND[a.id];     // six metres before it a column stands
+  const round = a.id === 'companion' && d > 4 ? 150 : ROUND[a.id] ?? 0;     // six metres before it a column stands
   const turn = Math.atan2(a.faces[0] - a.at[0], a.faces[1] - a.at[1]) + ((round + Number(flag('turn', 0))) * Math.PI) / 180;
-  const x = Math.min(BOUNDS.x[1], Math.max(BOUNDS.x[0], a.at[0] + Math.sin(turn) * d));
-  return from([x, a.at[1] + Math.cos(turn) * d], a.at, LOOK[a.pose] ?? (d < 4 ? 1.0 : 0.9));
+  const within = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
+  const only_ = ['day', 'night'].filter((m) => a[m].kind !== 'nobody');
+  return { ...from([within(a.at[0] + Math.sin(turn) * d, WIDE_X), within(a.at[1] + Math.cos(turn) * d, WIDE_Z)], a.at, OVER[a.id] ?? LOOK[a.pose] ?? (d < 4 ? 1.0 : 0.9)), ...(only_.length === 1 ? { mode: only_[0] } : {}) };
 }
-const SHOTS = people ? Object.fromEntries(CAST.filter((a) => a.friend === undefined).flatMap((a) => FAR.map((d) => [a.id + '-' + d + 'm', portrait(a, d)]))) : {
+const SHOTS = people ? Object.fromEntries(CROWD.filter((a) => a.friend === undefined).flatMap((a) => FAR.map((d) => [a.id + '-' + d + 'm', portrait(a, d)]))) : {
   'from-card': { ...from([0, 3.4], [0, 20], 1.6), level: 'floor' },
   'door-jamb': { ...from([1.2, 9.5], [2.6, 12.6], 1.6), level: 'floor' },   // shoot-room.mjs's, for --cost
   threshold: from([0, 29.4], [0, 60], 2.6),

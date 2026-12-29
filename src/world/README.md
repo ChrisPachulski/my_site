@@ -1042,6 +1042,11 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **To add one**: a line in `COMPANY` in `world-models/town/forecourt.py` (or `south_people.py`), day and night, with a pose function, who lends, and dyes from `WORN`: undyed wool and linen, ochre, rust,
   madder, dull blue, with a strong colour (`people.CLOTH`) on one in ten. The same place goes in the plan; the unit tests hold the two together. No two within sight of each other have
   body, head and colours the same. A toga or a cloak hangs right on the arm it was made for and no other: `draped()` holds it so. The library's owl and frog have heads of their own on lent bodies (`head_of()`).
+- **One more of a kind.** `like: { whole }` takes every part of another figure of the file, in a pose and at a size of its own, with `dye` for its hide and `shut` for closed eyes: the fold's
+  sleeper, its gold hatchling and the one at the bowl are the two that are modelled there (`LITTER` in `west_cast.py`). `shut` closes a lent head's eyes too.
+- **The odeon's audience** is `LISTENERS` in `districts/east.js` and `COMPANY` in `east_cast.py`: eight on the seats, their legs as the lender's, because a lap's cloth was laid over those. `claps` gives
+  one a burst of clapping.
+- **Lights that float over a hand** are bones named `orb0` to `orb2` with a lit ball each. A figure that can be asked shows a glow round what it carries only if its model says `glows`.
 - **Shadows.** The shader has room for six in a district (`BODIES`): the six nearest the visitor, each in a slot of their own (`nearest()` in `index.js`). One who comes 1.2 m nearer than another takes the
   slot when that one's shadow has shrunk away, about half a second later, so none jumps. `shade` gives everybody a soft spot underfoot and, by day, a long one away from the sun,
   that dark (`shaded()`), which fades as the shader's comes (`cede()`). Whoever has no `shade` has a shadow only if they are among a district's first ten. Those of a district who stand share one draw call for it, which hangs on whoever of them walks: a district with nobody who walks shows none.
