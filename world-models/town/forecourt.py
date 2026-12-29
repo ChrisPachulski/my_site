@@ -229,7 +229,7 @@ def changer(M):
     aim = [((0, -1, 0), (0.0, -0.82, 0.55), 0.7)]
     both_ends(p, 'R', ((c0, (-PINCH[0], PINCH[1], PINCH[2]), aim), {}), ((c1, (-PINCH[0], PINCH[1], PINCH[2]), aim), {}))
     rests(p, 'L', spot(M, 'mensa', (0.16, 0.925, -0.12)), TIP, [((0, -1, 0), (-0.05, -0.55, 0.85), 0.8), ((-1, 0, 0), (-0.3, -0.9, -0.3), 0.6)], elbow=(0.27, 0.95, 0.26))
-    person(p, ('human', dict(skin='a', hair='white', cut='fringe', years=70, iris='brown', nose=1.45, jaw=0.95, look=(0, -12))), {'L': 'point', 'R': 'pinch'}, 'lap', 'green', girth=0.9, belly=0.6)
+    person(p, ('human', dict(skin='a', hair='white', cut='fringe', years=70, iris='brown', nose=1.45, jaw=0.95, look=(0, -12), smile=0.12, form='elder')), {'L': 'point', 'R': 'pinch'}, 'lap', 'green', girth=0.9, belly=0.6)
     coin = geo(cylinder(0.024, 0.005, (0, 0, 0), 14, 0.001)).xf(np.array([[0, 1, 0, 0], [1, 0, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1.0]]))
     held(p, 'R', 'stone-gold', coin, P_.GOLD, 'metal', 1.0, at=(-0.064, -0.124, 0.036))
     return p
@@ -1019,7 +1019,7 @@ COMPANY = {
         'comer-d': (3.3, 84.4, (3.3, 85.4), somebody('comer-d', 1.70, 1.08, tray_on_head, dict(body='caster', head='changer', skin='b', hair='grey', dye={'cream': 'linen', 'brown': 'rust'}, less=('#6a6a70', '#8a5f38')))),
         'teller-d': (-7.5, 54.42, (0.0, 54.42), somebody('teller-d', 1.72, 1.0, telling, dict(body='player-d0', head='client-d', skin='c', hair='brown', dye={'red': 'woad'}), SITS, feet=FEET['player-d0'])),
         'hearer-d': (-7.5, 55.03, (0.0, 55.03), somebody('hearer-d', 1.68, 1.0, hearing, dict(body='changer', head='player-d0', skin='d', hair='brown', dye={'green': 'linen'}), SEAT - 0.845 * 1.68 / 1.72, feet=FEET['changer'])),
-        'reader-d': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-d', 1.76, 1.0, reading, dict(body='client-d', head='changer', skin='e', dye={'blue': 'flax', 'cream': 'rust'}), 0.019, body='client-d')),
+        'reader-d': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-d', 1.76, 1.0, reading, dict(body='client-d', head='changer', skin='e', hair='grey', dye={'blue': 'flax', 'cream': 'rust'}), 0.019, body='client-d')),
         'porter-d': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-d', 1.68, 1.12, shouldering, dict(body='caster', head='player-d0', skin='b', dye={'cream': 'wool'}, less=('#6a6a70', '#8a5f38')))),
         'stroller-d': (7.5, 55.0, (7.5, 56.0), somebody('stroller-d', 1.64, 0.92, strolling, dict(holds='chat-b-d', body='water-d', head='water-d', skin='b', limbs='caster-boy', dye={'cream': 'woad', 'red': 'ochre', 'sage': 'woad'}, less=('#b8683c',)))),
         'speaker-d': (-16.7, 77.2, (-19.5, 73.6), somebody('speaker-d', 1.76, 1.0, orating, dict(body='watcher-d', head='player-d1', skin='a'), body='watcher-d', orb=False)),

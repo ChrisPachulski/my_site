@@ -578,7 +578,7 @@ def perch(p):
 def post_day():
     p = Person('post-d', h=1.66, bulk=0.95)
     send(p, p.s)
-    P_.person(p, ('human', dict(skin='e', hair='black', cut='curls', years=19, iris='brown', nose=0.95, smile=0.8)), {'L': 'cup', 'R': 'grip'}, 'tunic', 'ochre', girth=0.96, shoe='boot', sash='leather')
+    P_.person(p, ('human', dict(skin='e', hair='black', cut='curls', years=19, iris='brown', nose=0.95, smile=0.8, form='youth')), {'L': 'cup', 'R': 'grip'}, 'tunic', 'ochre', girth=0.96, shoe='boot', sash='leather')
     satchel(p)
     letters(p, 'R', GRIP)
     bird(p, 'hand.L', perch(p), -70, size=0.92)
@@ -647,7 +647,7 @@ def cradle(p, h):
 def mother_day():
     p = Person('mother-d', h=1.62, bulk=0.90)
     cradle(p, p.s)
-    P_.person(p, ('human', dict(skin='a', hair='brown', cut='none', years=27, iris='brown', nose=0.72, jaw=0.84, brow=0.62, wide=0.96, smile=0.75, look=(8, -14))), {'L': 'cup', 'R': 'flat'}, 'long', 'cream', girth=0.86, sash='violet', sleeves=0.92, shoe='boot')
+    P_.person(p, ('human', dict(skin='a', hair='brown', cut='none', years=27, iris='brown', nose=0.72, jaw=0.84, brow=0.62, wide=0.96, smile=0.75, look=(8, -14), form='woman')), {'L': 'cup', 'R': 'flat'}, 'long', 'cream', girth=0.86, sash='violet', sleeves=0.92, shoe='boot')
     mantle(p, 'violet')
     veil(p, 'cream', tris=2200)
     child(p, (0.055 * p.s, 1.185 * p.s, 0.232 * p.s), (1.0, 0.22, -0.06), 'ochre')
