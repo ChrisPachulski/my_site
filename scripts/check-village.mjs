@@ -447,7 +447,7 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
       const m = scene.getObjectByName('actor-' + s.id);
       if (!m?.isMesh || !(Math.min(m.geometry.index.count, m.geometry.drawRange.count) > 0)) return false;
       for (let o = m; o; o = o.parent) if (!o.visible) return false;
-      if (!m.material.visible && !scene.getObjectsByProperty('name', 'village-throng').some((t) => t.visible && t.userData.drawn?.includes(s.id))) return false;      // drawn with the rest of its district
+      if (!m.material.visible && !['village-throng', 'village-roamer'].flatMap((n) => scene.getObjectsByProperty('name', n)).some((t) => t.visible && t.userData.drawn?.includes(s.id))) return false;      // drawn with the rest of its district
       return Math.hypot(m.matrixWorld.elements[12] - s.x, m.matrixWorld.elements[14] - s.z) < s.r;
     };
     const there = [];

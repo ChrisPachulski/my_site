@@ -598,6 +598,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
   const wide = PARTS * 4 + 12;
   const page = new Float32Array(wide * all.length * 4);
+  const unseen = new THREE.MeshBasicMaterial({ visible: false });     // not their own, unseen: the card would make its program, for nobody
   const book = new THREE.DataTexture(page, wide, all.length, 1023, 1015);                 // three's RGBAFormat and FloatType, names rig.js does not hand on
   all.forEach((f, i) => {
     const row = (i * wide + PARTS * 4 + 4) * 4;
@@ -605,7 +606,8 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     f.fg.fgAt.value.forEach((v, k) => { page[row + 4 + Math.floor(k / 3) * 4 + (k % 3)] = v; });
     page.set([...f.fg.fgHairs.value, f.fg.fgHeadPart.value], row + 20);
     if (f.lamp) page.set(f.lamp.tint.toArray(), row + 28);
-    f.mesh.material.visible = false;
+    f.mesh.material.dispose();
+    f.mesh.material = unseen;
   });
   const material = dress(villageMaterial(ctx, mode, uniforms, { parts: new Float32Array(PARTS * 16) }), ctx, null, -1, book);
   material.addEventListener('dispose', () => book.dispose());

@@ -148,8 +148,12 @@ async function ahead(browser, mode) {
   const models = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => /world\/village\/.*\.glb/.test(r.name)).map((r) => r.startTime >= window.__up));
   check('no model of the village is asked for before the room is up', models.length > 0 && models.every(Boolean), models.filter((after) => !after).length + ' of ' + models.length + ' before');
   check('while a hand moves over the page its files come and the town does not', asked.length > 0 && !busy, asked.length + ' requests');
+  // Once it rests the small things of it are drawn for the card; what holds the card longest waits for somebody who comes to walk.
+  await page.waitForTimeout(4000);
+  check('while the page is read the last of it waits', !(await page.evaluate(() => !!window.__world.inspect().annex)));
+  await page.locator('.walk-enter').hover();
   const built = await page.waitForFunction(() => window.__world?.inspect().annex, null, { timeout: 180000 }).then(() => true, () => false);
-  check('once it rests the town is built with nobody walking', built && !(await page.evaluate(() => document.documentElement.hasAttribute('data-walk'))));
+  check('a hand on the walk button finishes the town, with nobody walking yet', built && !(await page.evaluate(() => document.documentElement.hasAttribute('data-walk'))));
   await page.waitForTimeout(1500);
   const seen = await page.evaluate(async () => { const a = window.__world.stats().frames; const t0 = performance.now(); await new Promise((r) => setTimeout(r, 3000)); const { scene, annex } = window.__world.inspect(); return { rate: ((window.__world.stats().frames - a) * 1000) / (performance.now() - t0), town: annex.group.visible, still: scene.getObjectByName('doorway').visible }; });
   check('the page does not draw it: the door keeps its still, and only the breath draws', !seen.town && seen.still && seen.rate <= 13, JSON.stringify(seen));
