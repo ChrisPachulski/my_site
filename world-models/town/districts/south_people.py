@@ -68,7 +68,7 @@ def folk(p, skin, head, hands, dress, cloth, girth=1.0, belly=0.0, cape=None, le
         for x in g if isinstance(g, list) else [g]:
             p.rig.add('head', m, x.xf(M))
     P_.bust(p, flesh, finish, material, trunk, breast, finish == 'fur')
-    P_.arms(p, flesh, finish, material, hands, girth, tint, sleeves < 1, True)
+    P_.arms(p, flesh, finish, material, hands, girth, tint, sleeves < 1, {'bird': 'wing', 'web': 'web'}.get(foot[0], True) if foot else True)
     P_.legs(p, flesh, finish, material, girth ** 0.5, tint, shoe, True, dress != 'long', foot=foot)
     for side in 'LR':
         P_.sleeved(p, side, sleeves)

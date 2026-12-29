@@ -61,7 +61,7 @@ uniform vec4 fgHead; uniform float fgHeadPart; uniform vec3 fgAt[4]; uniform vec
 varying float vFgPart;
 float fgGloss = 0.0;
 float fgFace(vec3 q, float px, inout vec3 paint) {
-  float ew = fgAt[0].x; float wide = fgAt[0].y; float brow = fgAt[0].z; float old = fgAt[1].x; float smile = fgAt[1].y; float beard = fgAt[1].z; float red = fgAt[2].x; float bald = fgAt[2].y; float tall = fgAt[2].z;
+  float ew = fgAt[0].x; float wide = fgAt[0].y; float brow = fgAt[0].z; float old = fgAt[1].x; float smile = fgAt[1].y; float beard = fgAt[1].z; float red = fgAt[2].x; float bald = max(0.0, fgAt[2].y); float cap = max(0.0, -fgAt[2].y); float tall = fgAt[2].z;
   float ax = abs(q.x); float front = smoothstep(0.040, 0.062, q.z); float relief = 0.0;
   float blot = vlNoise(q * 130.0 + 5.0); float fine = vlNoise(q * 420.0);
   float cloud = vlNoise(q * 46.0 + 13.0); float pore = vlNoise(q * 780.0);
@@ -94,6 +94,17 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   relief += lip * cracks * 0.22 * fgFade(0.0020, px);
   paint *= 1.0 - 0.72 * (1.0 - smoothstep(0.0002, 0.0013, abs(q.y - seam))) * (1.0 - smoothstep(0.97, 1.06, ax / w)) * front;
   fgGloss += 0.16 * lip + 0.10 * exp(-dot(q - vec3(0.0, 0.052, 0.112), q - vec3(0.0, 0.052, 0.112)) / 0.00020) + 0.07 * smoothstep(0.118, 0.140, q.y) * front + 0.10 * bald * smoothstep(0.150, 0.175, q.y);
+  // short hairs on the skin past the edge of what is modelled, so that nobody's hair is a cap set on, and where a beard ends on the cheek
+  if (cap > 0.0 || beard > 0.29) {
+    float gone = (cap - 1.0) * 0.04;                                    // faces.py, recede(): how far the line has gone back at the temples
+    float off = min(min(0.140 + gone * (0.25 + exp(-(ax - 0.043) * (ax - 0.043) / 0.00029)) * smoothstep(0.02, 0.05, q.z) - q.y, max(max(0.066 - ax, 0.070 - q.y), q.z - 0.028)), max(0.018 - q.y, q.z + 0.020));
+    float grown = cap > 0.0 ? smoothstep(0.0170, -0.0010, off + 0.012 * (cloud - 0.5)) * smoothstep(0.0805, 0.0772, ax) : 0.0;
+    float cheek = beard > 0.29 && beard < 0.7 ? smoothstep(0.0680, 0.0340, q.y - 0.60 * max(0.0, ax - 0.034) + 0.016 * (cloud - 0.5)) * smoothstep(0.000, 0.016, q.z) * (1.0 - lip) * smoothstep(0.012, 0.026, ax + max(0.0, 0.030 - q.y)) : 0.0;
+    vec3 d = q - vec3(0.006, 0.206, -0.052);
+    vec3 s = cheek > grown ? vec3(q.x / 0.0010 + q.y * 90.0, q.y / 0.0070, q.z / 0.0016) : vec3(atan(d.x, d.z + 0.0001) * 85.0, length(d) / 0.0085, 5.0);
+    float hairs = mix(0.5, vlNoise(s), fgFade(0.0016, px)); float much = max(grown, 0.62 * cheek);
+    paint = mix(paint, fgHairs * (0.75 + 0.7 * hairs), 0.88 * much * smoothstep(0.70 - 0.62 * much, 0.84 - 0.50 * much, hairs));
+  }
   // the eyes: a line of lashes on the upper lid, a thin one under, the lid itself darker and a little red, the fold over it
   float e = (ax - ew) / 0.0146; float y = q.y - 0.0880 - 0.0014 * e; float open_ = clamp(1.0 - pow(abs(e), 2.3), 0.0, 1.0);
   float up = y - 0.0046 * tall * open_; float dn = -y - 0.0037 * open_; float by = (1.0 - smoothstep(1.00, 1.16, abs(e))) * front;
@@ -219,7 +230,7 @@ function dress(material, { rig, mode }, face, head, book = null) {
   if (book) Object.assign(own, { fgBook: { value: book } });
   material.userData.fg = own;
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => (book ? 'village-throng-3' : 'village-figure-5');
+  material.customProgramCacheKey = () => (book ? 'village-throng-4' : 'village-figure-6');
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     Object.assign(shader.uniforms, own);
@@ -263,7 +274,12 @@ if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
   vec3 q = (vFg - fgHead.xyz) / fgHead.w; float px = fgPx / fgHead.w;
   if (fgKind == 51.0) fgUp = vec2(fgUp.x + fgFace(q, px, diffuseColor.rgb), fgUp.y);
   else if (fgKind == 60.0) diffuseColor.rgb *= mix(1.0, 0.42, smoothstep(-0.0020, 0.0048, q.y - 0.0880)) * mix(1.0, 0.72, smoothstep(0.0070, 0.0140, abs(abs(q.x) - fgAt[0].x)));      // the upper lid's shade on the ball
-  else if (fgKind == 55.0) { vec2 s = fgStrands(q, px, fgLie); fgUp = vec2(0.9 * s.x + 0.9 * s.y, 1.25 * s.x + 0.70 * s.y); fgSheen = max(0.0, 1.0 + 2.6 * s.x); }
+  else if (fgKind == 55.0) { vec2 s = fgStrands(q, px, fgLie); fgUp = vec2(0.9 * s.x + 0.9 * s.y, 1.45 * s.x + 0.80 * s.y);
+    if (fgAt[0].z > 0.7) {                                            // the years go grey at the temples first, and at the chin
+      float temple = smoothstep(0.048, 0.068, abs(q.x)) * smoothstep(0.155, 0.110, q.y) * smoothstep(-0.075, -0.020, q.z);
+      float chin = 0.8 * smoothstep(0.022, 0.008, abs(q.x)) * smoothstep(0.030, 0.005, q.y) * step(0.02, q.z);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.345, 0.325), smoothstep(0.12, 0.55, fgAt[1].x) * max(temple, chin) * smoothstep(-0.22, 0.16, s.x + 0.6 * s.y));
+    } fgSheen = max(0.0, 1.0 + 2.6 * s.x); }
 }
 diffuseColor.rgb *= max(0.25, 1.0 + fgUp.y);
 vec3 vlPaint = diffuseColor.rgb;`);
