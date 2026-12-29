@@ -421,6 +421,18 @@ export const SURFACE = `
       ${'' /* Dressed travertine: close and pale, its bed in fine level lines with a hole here and there; dark in the angle under each moulding, and bright along its nose. */}
       float turn_ = vlBend(wn, qx, qy) * mid; k *= (1.0 - 0.46 * smoothstep(-5.0, -34.0, turn_)) * (1.0 + 0.13 * smoothstep(8.0, 40.0, turn_)) * mix(1.0, 0.66, smoothstep(-0.25, -0.75, wn.y));
       if (side) { k *= 1.0 + 0.09 * (vlN2(vec2(along * 2.6, q.y * 43.0)) - 0.5) * mid; k *= 1.0 - 0.42 * smoothstep(0.70, 0.84, vlN2(vec2(along * 37.0, q.y * 91.0))) * smoothstep(0.50, 0.72, vlN2(vec2(along * 1.4, q.y * 11.0))) * fine; }
+      float rise_ = q.y + 0.45;
+      if (rise_ < 2.4 && (q.z > 31.6 || abs(q.x) > 13.0 || q.z < -16.0)) {
+        ${'' /* What stands on the ground has stood in the weather: earth splashed up its foot, grey where the rain lies, its arrises rubbed pale by whoever sits or leans there. The masons' new blocks have had a season of it, no more. */}
+        bool laid_ = length(q.xz - vec2(0.0, 55.0)) < 6.6 || (q.x > 40.0 && length(q.xz - vec2(46.5, 14.0)) < 13.0);      ${'' /* the fountain's steps and the odeon's seats: on paving, and swept */}
+        float years_ = laid_ ? 0.35 : q.z < -21.0 && q.x > -19.0 ? 0.30 : 1.0; float low_ = 1.0 - smoothstep(1.5, 2.4, rise_);
+        float s1_ = vlF2(u * vec2(5.3, side ? 3.1 : 5.3) + 4.0); float s2_ = vlN2(u * 1.7 + 13.0); float s3_ = vlN2(u * 46.0);
+        float grime_ = s1_ + 0.55 * (s2_ - 0.5) + 0.9 * face + 0.12 * (s3_ - 0.5) * fine;
+        k *= mix(vec3(1.0), vec3(0.60, 0.59, 0.55), years_ * low_ * wide * 0.75 * smoothstep(0.46, 0.74, grime_));      ${'' /* the grey that grows on old stone, in patches with a ragged edge */}
+        k *= 1.0 - 0.45 * years_ * low_ * fine * smoothstep(0.80, 0.92, s3_) * smoothstep(0.40, 0.62, grime_);      ${'' /* pits */}
+        k *= mix(vec3(1.0), vec3(0.62, 0.53, 0.42), (laid_ ? 0.0 : years_ * 0.85) * (1.0 - smoothstep(0.02, 0.34, rise_ - 0.42 * (s1_ - 0.42) - 0.16 * (s2_ - 0.5) - 0.3 * face)));
+        k *= 1.0 + 0.30 * years_ * low_ * smoothstep(10.0, 46.0, turn_) * smoothstep(0.62, 0.40, grime_);
+      }
     }
     if (kind == ${FINISH.marble}.0 && side && q.z > 18.9 && q.z < 19.6 && q.y > 0.0 && q.y < 0.62 && min(abs(abs(q.x) - 4.6286), abs(abs(q.x) - 10.8)) < 0.68) {
       ${'' /* The antae stand on the shafts' own base, cut in their face: a plinth, a roll, a hollow, a roll. */}
