@@ -6,6 +6,7 @@ import math
 import bpy  # noqa: F401
 import numpy as np
 
+import detail
 import flora
 import sculpt
 import tkit
@@ -211,6 +212,12 @@ def meadow(m, r, taken, away):
         lay(m, beds.EYES.get(petal, 'stone-petal-gold'), eye, at, 'day')
         lay(m, petal, bud, at, 'night')
     m.add('stone-blade-grass', scatter(flora.card(1.0, 1), blades))
+    r2, about = tkit.rng('west-strew'), []
+    while len(about) < 110:                                         # and the ground's own swells, with what lies on it
+        x, z = r2.uniform(-60, 26), r2.uniform(-31, 148)
+        if not taken(x, z) and 0.9 < away(x, z) < 7.0 and (z > 79 or z < -4.2 or r2.random() < 0.3):
+            about.append((x, z))
+    detail.strew(m, about, 'west')
 
 
 # -- the trees' feet
