@@ -22,7 +22,7 @@ const ROUGH = 1.15;                                                   // pixels 
 const ASIDE = { off: 105, by: 22 };                                    // from inside the room, what is this far off and this far to a side of the street is a hair's breadth between two houses
 const MOVED = 0.05;                                                   // an eye that has gone less than this sees what it saw
 
-const order = (p, q) => p.flat - q.flat || p.near - q.near;           // the ground last
+const order = (p, q) => p.flat - q.flat || p.bed - q.bed || p.near - q.near;      // the ground last, and last of it what its stones lie on: under them it is then never shaded
 
 const farthest = ({ min, max }, eye) => Math.hypot(Math.max(eye.x - min.x, max.x - eye.x), Math.max(eye.y - min.y, max.y - eye.y), Math.max(eye.z - min.z, max.z - eye.z));
 

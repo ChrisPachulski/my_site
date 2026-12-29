@@ -88,6 +88,24 @@ test('of a bush the first part is every card once, whichever is asked for', asyn
   assert.deepEqual(c.levels.map(([, n]) => n / 6), [150, 75, 50, 30, 18]);
 });
 
+test('what the paving lies on is drawn after the paving, near or far', async () => {
+  const b = makeBundle({ THREE });
+  b.add(mesh(new THREE.PlaneGeometry(4, 4).rotateX(-Math.PI / 2)), at(1, -0.1, -4), paint(), { flat: true });      // the bed, nearer the eye than the last of the stones
+  for (let i = 0; i < 5; i += 1) b.add(ball, at(1, -0.5, -3 - i * 6), paint(), { flat: true });
+  const m = await b.build();
+  const c = camera([1, 2, 2], [1, 0, -12]);
+  look(m, makeSight({ THREE }, [], 'day'), c);
+  const { index } = m.geometry;
+  const large = [];
+  for (let r = 0; r < m._multiDrawCount; r += 1) {
+    const from = m._multiDrawStarts[r] / index.array.BYTES_PER_ELEMENT;
+    const [p, q] = [0, 1].map((k) => new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position, index.array[from + k]));
+    large.push(p.distanceTo(q) > 3);
+  }
+  assert.ok(large.includes(true) && large.includes(false));
+  assert.equal(large.indexOf(true), large.lastIndexOf(false) + 1);
+});
+
 test('every finish is drawn by one program, and by one that has it', () => {
   const chain = [...SURFACE.matchAll(/^ {2}(?:\} else )?if \(\((kind == [^()]*)\)\) \{/gm)].flatMap(([, k]) => [...k.matchAll(/kind == (\d+)\.0/g)].map(([, n]) => Number(n)));
   assert.ok(chain.length > 30);
