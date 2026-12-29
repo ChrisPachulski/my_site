@@ -88,7 +88,7 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   float low = seam - 0.0094 * (1.0 - pow(u, 2.4));
   float lip = smoothstep(-0.0008, 0.0009, min(top - q.y, q.y - low)) * (1.0 - smoothstep(0.93, 1.02, ax / w)) * front;
   float dots = mix(0.5, smoothstep(0.45, 0.70, vlNoise(q * 950.0)), fgFade(0.0011, px));
-  paint *= mix(vec3(1.0), vec3(0.55, 0.57, 0.62), jaw * (1.0 - lip) * beard * (0.45 + 0.75 * dots));
+  paint = mix(paint, mix(paint * vec3(0.50, 0.55, 0.64), fgHairs, 0.22), jaw * (1.0 - lip) * min(1.0, beard * (0.62 + 0.80 * dots)));
   float cracks = vlNoise(vec3(q.x / 0.0010, q.y / 0.0075, 2.0)) - 0.5;
   paint *= mix(vec3(1.0), (q.y > seam ? vec3(0.80, 0.47, 0.44) : vec3(0.95, 0.60, 0.56)) * (1.0 + 0.22 * cracks * fgFade(0.0020, px)), lip * red);
   relief += lip * cracks * 0.22 * fgFade(0.0020, px);
@@ -219,7 +219,7 @@ function dress(material, { rig, mode }, face, head, book = null) {
   if (book) Object.assign(own, { fgBook: { value: book } });
   material.userData.fg = own;
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => (book ? 'village-throng-2' : 'village-figure-4');
+  material.customProgramCacheKey = () => (book ? 'village-throng-3' : 'village-figure-5');
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     Object.assign(shader.uniforms, own);
@@ -284,7 +284,7 @@ vec3 vlPaint = diffuseColor.rgb;`);
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   // Fur and wool catch the light along their edge; blood shows through skin where it turns away.
   if (fgKind >= 52.0 && fgKind <= 56.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
-  else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.30, 0.05, 0.02) * edge * edge + diffuseColor.rgb * vec3(0.030, 0.010, 0.006);
+  else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.17, 0.055, 0.035) * edge * edge + diffuseColor.rgb * vec3(0.030, 0.012, 0.008);
   else if (fgKind == 60.0 || fgKind == 61.0) {                       // a window's worth of sky in a wet eye, wherever the sun is
     vec3 r = reflect(-normalize(vViewPosition), normal);
     float w = pow(max(dot(r, normalize(vec3(-0.42, 0.62, 0.66))), 0.0), fgKind == 60.0 ? 420.0 : 26.0);
@@ -377,7 +377,7 @@ function unpack(source) {
 
 // What a figure borrows: like, from its file (world-models/town/forecourt.py, like()), is { body, head, limbs: whose, of the same file (limbs: arms,
 // hands and feet alone, for a body that is lent without); size: the head's against the
-// body; dye: [[the middle colour of a cloth's ramp by day, the ramp it wears instead], ...]; less: those colours, left off, and 'tail' }. Each part is rigid to one bone
+// body; dye: [[the middle colour of a cloth's ramp by day, the ramp it wears instead], ...]; less: those colours, left off, and 'tail'; skin: the ramp of a face's skin, neck's and hands', instead of the head's own; iris: its eyes' two colours }. Each part is rigid to one bone
 // and the skeletons are one, joint for joint, so a part is taken from its own joint to this figure's and sized as this one is. What the lender holds stays
 // with them, and the body's skin is the head's. Gives pieces as makeFigure() gathers them, and the face that comes with the head.
 const DRAWN = 0.36;                                                    // how much of a cloak's flare is left
@@ -484,7 +484,7 @@ function lent({ THREE }, source, bones) {
       out.push({
         finish: own_ && finish === flesh_ ? skin.finish : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
         bone: (k) => own.get(theirs[partOf(o, from[k])].name).i,
-        ramp: dye.get(middle) ?? (own_ || (!top && finish === 'nail') ? skin.ramp : ramp),
+        ramp: dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : ramp),
       });
     });
     if (top && s.userData.face) face = { ...s.userData.face, head: [...own.get('head').at, s.userData.face.head[3] * times * like.size] };
