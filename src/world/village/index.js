@@ -36,6 +36,7 @@ import { placeSign, postOf, titled } from './posts.js';
 import { LIGHT, TOWN } from './paint.js';
 import { DOOR, FOLK, height, makeGround, outside } from './ground.js';
 import { makeCompanion } from './companion.js';
+import { unbury } from './buried.js';
 import { divide, lays, painter, smoothed, unstepped } from './batch.js';
 import { KIND, makeBundle } from './bundle.js';
 import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampGrid, villageMaterial } from './material.js';
@@ -48,6 +49,7 @@ import { makeFlyers } from './flyers.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
 import { makeInteriors } from './interiors/index.js';
+import { makeSound } from './sound.js';
 import { pacing, sliced } from '../pace.js';
 import { INTERIORS, within as inRoom } from './interiors/plan.js';
 
@@ -98,6 +100,7 @@ export async function createVillage(engine, opts) {
   const ground = makeGround();
   const pet = makeCompanion(ground);
   const world = { pet, ground, missing: [], line: null, at: null, rooms: {}, wake: () => engine.wake() };
+  const sound = makeSound(engine);
   let visitor = null;
   let off = null;
   let offFrame = null;
@@ -124,6 +127,7 @@ export async function createVillage(engine, opts) {
     world.at = v;
     pet.update(dt, v);
     here.update((t - engine.slept()) / 1000, dt, v);
+    sound.update(v, here);
     return false;
   }
 
@@ -232,9 +236,11 @@ export async function createVillage(engine, opts) {
       off = engine.drive(tick);
       offFrame = engine.on('frame', tock);
       document.addEventListener('visibilitychange', tock);
+      sound.start();
       engine.wake();
     },
     stop() {
+      sound.stop();
       visitor = null;
       world.at = null;
       world.line = null;
@@ -281,6 +287,7 @@ export async function createVillage(engine, opts) {
         figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, tris: Math.min(f.mesh.geometry.index.count, f.mesh.geometry.drawRange.count) / 3 })) ?? [],
         still: here?.still ?? null,
         interiors: here?.indoors.probe() ?? {},
+        sound: sound.probe(),
       };
     },
   };
@@ -300,7 +307,10 @@ async function build(ctx, world) {
     if (!scenes[name]) {
       if (!world.missing.includes(name)) world.missing.push(name);
       scenes[name] = standin(THREE, name, mode);
-    } else if (name.startsWith('town-')) await unstepped(lineless(scenes[name]), pace);
+    } else if (name.startsWith('town-')) {
+      unbury(scenes[name]);
+      await unstepped(lineless(scenes[name]), pace);
+    }
     scenes[name].updateMatrixWorld(true);
     await pace();
   }));
@@ -404,7 +414,7 @@ async function build(ctx, world) {
       if (top.name === 'sky' && !day && (dragon = await sliced(makeDragon(ctx, top), pace))) continue;
       if (/^door-/.test(top.name)) doors[top.name] = top;
       if (/^(part|lay|fig|door)-/.test(top.name)) continue;
-      if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
+      if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o), { gone: o.userData.gone }); });
       else top.traverse((o) => {
         if (!o.isMesh) return;
         if (COUNTRY.test(o.userData.paint ?? o.material.name)) heaps.pile('solid', 'far').add(/hill$/.test(o.userData.paint ?? o.material.name) ? smoothed(ctx, o) : o, o.matrixWorld, farOf(o), { vast: true });
@@ -568,7 +578,10 @@ async function build(ctx, world) {
     const parts = await Promise.all([d.id + '-shell', d.id + '-' + mode].map(async (name) => {
       const path = pathOf(name);
       const scene = path && (await rig.loadGlb(path, rawOf(name)));
-      if (scene) await unstepped(lineless(scene), slice);
+      if (scene) {
+        unbury(scene);
+        await unstepped(lineless(scene), slice);
+      }
       else if (!world.missing.includes(name)) world.missing.push(name);
       scene?.updateMatrixWorld(true);
       return scene;
@@ -582,7 +595,7 @@ async function build(ctx, world) {
       for (const top of scene.children) {
         if (/^door-/.test(top.name)) doors[top.name] = top;
         if (/^(part|lay|fig|door)-/.test(top.name) || flyers.take(top)) continue;
-        top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
+        top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o), { gone: o.userData.gone }); });
       }
       await slice();
       await lays(ctx, scene, paint, own.pile, (g) => g, slice);

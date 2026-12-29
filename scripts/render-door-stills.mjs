@@ -58,6 +58,7 @@ async function draw({ max, keep }) {
   const { KIND } = await import('/src/world/village/bundle.js');
   const { createVillage } = await import('/src/world/village/index.js');
   const engine = window.__world;
+  engine.hurry(false);                                                // nobody comes to walk here, and the page's own building of it would wait for them with its last pieces
   const village = await createVillage(engine);
   await village.settled();                                           // the whole town: some of it shows over the forecourt's roofs
   const { renderer, scene, camera, annex } = engine.inspect();

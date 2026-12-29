@@ -805,7 +805,13 @@ export const SURFACE = `
     k *= 1.0 + 0.55 * face;
     vec3 grey = vlMoss * (0.75 + 0.5 * vlNoise(q * 17.0));
     diffuseColor.rgb = mix(diffuseColor.rgb, grey, 0.80 * smoothstep(0.38, 0.64, age) * smoothstep(0.32, 0.62, vlNoise(q * 8.0)));
-    float crust = smoothstep(0.60, 0.70, vlNoise(q * 5.2 + 11.0) * 0.6 + vlNoise(q * 21.0) * 0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.35, 0.29) * (0.8 + 0.4 * vlNoise(q * 60.0)), 0.55 * crust);      ${'' /* lichen, pale and dry, in rounds */}
+    float crust = smoothstep(0.60, 0.70, vlNoise(q * 5.2 + 11.0) * 0.6 + vlNoise(q * 21.0) * 0.4);      ${'' /* lichen, pale and dry, in rounds */}
+    #ifdef VL_DAY
+    vec3 lichen = vec3(0.36, 0.35, 0.29);
+    #else
+    vec3 lichen = vec3(1.02, 1.24, 0.96) * dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));      ${'' /* and after hours hardly paler than its tile, which is dark then: that same grey was white on it */}
+    #endif
+    diffuseColor.rgb = mix(diffuseColor.rgb, lichen * (0.8 + 0.4 * vlNoise(q * 60.0)), 0.55 * crust);
   } else if (${is('clay')}) {
     ${'' /* Thrown ware, unglazed. The potter's fingers went up it in close rings, deepest from the shoulder down, now deeper and now shallower, and a wet cloth */}
     ${'' /* wiped some of them out. The clay is close: grit no larger than sand. Lime has come out on it dry and pale, the foot stands in the damp and is */}

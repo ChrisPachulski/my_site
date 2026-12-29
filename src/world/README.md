@@ -712,7 +712,8 @@ plan, fetch the town and lay its pieces at the page's idle times (`walk.prepare(
 What holds the card is drawn for it one thing at a time, each only when nobody has touched the page for `HANDS_OFF_MS`, and none in the first moment of the
 page (`still()` in `engine.js`). The shadows come after them: a question to a card that is busy holds the page's thread. The first draw of the wall, the stone, the
 floor and the crowd (a material's `userData.long`) holds it a quarter to half a second each on a first visit, and nothing on the page moves meanwhile: those four wait for
-somebody who comes to walk. A hand on its way to the walk button is that (`walk.prepare(true)`), and the door opens about two seconds later. Tried and not taken: a plain
+somebody who comes to walk. A hand on its way to the walk button is that (`walk.prepare(true)`), and the door opens about two seconds later. They then go to the card one a frame, never two at once: the page
+stops four times for up to half a second and is seen to move between, where it stood still for a second and a half. Tried and not taken: a plain
 material until the real one is there (it can be told apart from any distance), and the big ones in a dozen small ones (as long again in all, and up to a millisecond a frame).
 Only the register
 on screen is built, again after a switch; the page does not draw it. Not for a visitor who saves data, on a slow connection or with little memory.
@@ -777,6 +778,7 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
 | `dragon.js` | After hours: the great dragon on the Workshop's roof, and its three young asleep on the aqueduct. How they move, and the shaders of their scales and the skin of their wings. `SHAPE` and `DRAKE` are the lines `world-models/town/` sculpts them over. |
 | `flyers.js` | What flies and what roosts: bats and the garden's fireflies after hours, swallows by day, and in both the dovecote's doves and the coop's hens. They go by a clock that counts frames, so nothing jumps after a sleep; under reduced motion they stay where they are, and what was in the air is put away. |
+| `sound.js` | What the town sounds like, once a visitor asks for it. See The sound. |
 | `standins.js` | Plain things of the right size for a file that does not load, and for a district that is not in yet. |
 
 **The insides.** The smithy, the tavern, the assay room, the shrine and the counting house are walked into: `interiors/` has them, and `world-models/town/interiors/README.md` is how another is made.
@@ -803,6 +805,13 @@ outside, the room is drawn only where the door shows it (each mesh's box against
 `layers`), less what would be under some 16 pixels from there (`LEAST`), except on a frame that draws its shadow maps. From inside, with the door in the
 view, the room's own walls and stairs are asked for by their boxes too (`trim()`). Outdoors the card is told the visitor stands at the door:
 turning it would draw those maps with every step.
+
+**The sound.** Nothing struck that rings on is heard in the town, but for the smith's hammer. Off until the HUD's button (or M) turns it on, and remembered on the device; until then no file is asked for and no `AudioContext` made, and after that only while walking.
+`sound.js` has all of it: `SOUNDS`, what each file is; `HEARD`, how loud, from how far and how often; `spotsOf()`, where, out of the plans. What moves is asked of the live thing: the dragon is heard as it breathes out,
+the smith, seldom and only near the smithy, as his arm comes down, a door as it opens, the pigeons and the wyrmling where they are. The cart, its donkey and the wings that cross over are heard and not seen: the cart goes by on the road past the gate.
+A register's files are fetched when it is on screen (753 kB by day, 581 after hours); a switch fades one into the other. Indoors the town is lower and has no top; with the tab hidden, the page asleep or walk mode over it fades
+and the context is suspended. A file that is missing, or a browser that refuses, is silence. The files are made by `node scripts/build-village-sounds.mjs --from <takes>`, which makes them equally loud and closes the loops
+(`--check` looks at them as they are); the takes are not in the repository. `tests/unit/village-sound.test.mjs` holds files, places and behaviour together.
 
 **The ground.** Walking has a third level, `town`, beside the floor and the path. Its clearance comes from
 `ground.js`, read through the same `room()` as the grids, so sliding, jumping, running and the carried lamp are the room's own.
@@ -1024,6 +1033,12 @@ The small modelled things (goods in the shops, shrines, climbers, lamps on strin
 It also takes the place of three of the boards' generators, for the forecourt alone: a shop's counter and shelves, the money-changer's table and the fountain.
 What a visitor walks up to in the forecourt is made again by `world-models/town/polish/`, from arm's reach (see Models).
 
+**The limit in milliseconds.** A frame of the town may take 1.0 ms more than on master for a whole landing and 0.4 ms more for one lane's branch, in the middle frame at each of the seven stands of
+`node scripts/time-village.mjs`, by day and by night (its head says how to run and read it). Each branch is timed before it goes into the next landing, and the landing before it goes to master.
+The landing's own timing may take every browser place of the machine for its eight minutes (`DS_QUIET=1`); it waits for the jobs that run to end, and never stops another lane's.
+Nobody sees the sum from inside one lane: what each adds is too small to notice, and 1.9 ms came of it once. Over the limit, take out or make plainer; master's own time is not raised to fit.
+A landing is timed with its lists of the faces nobody can see: `node scripts/bury-village-faces.mjs` after its last build (`world-models/town/README.md`, "Faces nobody can see"). They are worth a millisecond or more.
+
 **Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
 second at rest; none while the tab is hidden, or once the page sleeps (The document camera, above). Inside with the door out of the frame, only the breath draws.
 What the centre of the view is on is a ray through the whole room: it is asked with every frame while the visitor moves and for 0.7 s after, and four times a second at rest (`PICK_REST_MS`, `walk.js`).
@@ -1103,11 +1118,13 @@ a lay's matrices are whole numbers, and bytes of one kind lie together through t
 - `node scripts/check-village.mjs`: both registers, 99 checks each: what a page load asks for, the walk out by keys and back,
   what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving;
   how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
+- `node scripts/check-sound.mjs`: the town's sound, both registers: nothing of it before a visitor asks, not while the town is made ahead either; then the button, the files, how it grows, moves and dulls, a hidden tab, a switch, leaving. It reads the smith's arm and the dragon's breath: run it when `figures.js` or `dragon.js` changes. How it sounds is for a person.
 - `node scripts/check-interior.mjs`: the insides, both registers: nothing fetched before a visitor is near, in and out by keys, the floor flooded from the door, every thing worked, its post opened, and the phone. `node scripts/measure-interior.mjs --id smithy`: what the walk in holds up, on a first visit. `node scripts/shoot-interior.mjs <dir>` photographs them.
 - `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's, `--forecourt` for every place of the forecourt from arm's reach) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
 - `node scripts/shoot-figures.mjs <dir>`: every person and creature of the town from the same written spots: its face from a metre at its own eye height, from half round, its hands, the whole of it, and from where it is
   first seen. For a before and an after side by side; `--only`, `--shots`, `--mode` and `--models <dir>` narrow it.
+- `node scripts/time-village.mjs --base <folder>`: a frame's milliseconds against another commit's, at seven stands (The limit in milliseconds, above);
 - `node scripts/measure-walk.mjs <url>`: what the walk costs, on a dev server, a build or the live page: the start and what holds the page's
   thread in it (`--cold`: as on a first visit), frames and processor time at rest at four stands and over a fixed walk; `--other <url>` measures a second build in turn with the first.
 - `node scripts/compare-walk.mjs <before> <after> <dir>`: ten stands of two dev servers laid over each other by pixels, with the clock held.

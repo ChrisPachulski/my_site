@@ -117,7 +117,7 @@ Every number below is measured from the scripts in `world-models/town/` on 2026-
 | 7 | Shrine | Podium with mouldings, 7 steps between cheek walls, 6 Corinthian columns, cella with pilasters and bronze doors, entablature with dentils, pediment, tiled roof, altar; 6 herms by day, empty plinths after hours; lanterns in the old olive after hours |
 | 8 | Domus | House, 3 storeys by day, burrow door |
 | 9 | Garden | Coped walls, arched gate with open leaves, 4 beds edged in stone and box, pool, pergola on 4 columns with vines, urns, bench; flowers by day, lit mushrooms after hours |
-| 10 | Dovecote | Tower with 5 ledges of nest holes each side, counter under an arch, pigeonhole rack with letters, handbell; tiled pyramid by day, slate spire with lantern after hours |
+| 10 | Dovecote | Tower with 5 ledges of nest holes each side, counter under an arch, pigeonhole rack with letters, a seed scoop; tiled pyramid by day, slate spire with lantern after hours |
 
 ### Measured, by part
 

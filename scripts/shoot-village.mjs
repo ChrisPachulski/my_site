@@ -23,6 +23,8 @@
 // --turn 40 stands that many degrees further round each (its other side, its back). With --district id that district's own people, and --only takes
 // their ids too (--only shepherd,mason).
 //
+// --stands only prints them all, for another script.
+//
 // CHROMIUM_PATH names the browser; without it Playwright's own is used.
 import { chromium } from '@playwright/test';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -174,6 +176,10 @@ const SHOTS = people ? Object.fromEntries(CROWD.filter((a) => a.friend === undef
   ...FORECOURT,
   ...Object.assign({}, ...Object.values(DISTRICT_CHECKS).map((d) => d.STANDS)),
 };
+if (args.includes('--stands')) {
+  console.log(JSON.stringify(SHOTS));
+  process.exit(0);
+}
 
 // The door's frames. A view is a place on the document's rail, or an eye and what it looks at.
 const VIEWS = {

@@ -309,7 +309,7 @@ SHA-256 of the raw files, as they were downloaded:
 | DT11633.jpg | ef0fe300bf35aab230a49017c5ec3d7403de8a96ebfd2796a41dea3b4e777972 |
 | KAS602, 3D model.stl | e6c763879554394384d049564c9b82005c5e4ae1cfc56dc6cca17855d927696f |
 
-## The bell hall
+## The stair hall
 
 Both read on 28 Dec 2026. The painting took the place of another the same day: a woman with a dish, J. Paul Getty Museum 83.AG.222.4.2, which was bought from a dealer in 1983 with no place on record where it was found.
 

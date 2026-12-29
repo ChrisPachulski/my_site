@@ -317,7 +317,7 @@ def scroll_bracket(deep, high, wide, fine=True):
 
 def door(m, M, u, w, h, layer='shell', mat='stone-timber', arch=False, studs=True, ajar=0.0, thick=0.4, frame=STONE):
     """A house's front door above the kerb: a moulded stone frame under a hood on consoles, two leaves of thick boards on strap hinges, clavos, a
-    lion with a ring in its mouth on each, a lock, a bell, a threshold and a step both worn by feet."""
+    lion with a ring in its mouth on each, a lock, a plain knocker, a threshold and a step both worn by feet."""
     if m.name not in HOUSES or m.name == 'smithy':
         return was['door'](m, M, u, w, h, layer, mat, arch, studs, ajar, thick, frame)
     G, foot, half = M @ shift(u, 0, 0), 0.40, w / 2
@@ -363,13 +363,23 @@ def door(m, M, u, w, h, layer='shell', mat='stone-timber', arch=False, studs=Tru
     boards.append(geo(bar([(-0.02, 0.0), (0.046, 0.0), (0.052, 0.012), (0.052, 0.036), (0.046, 0.048), (-0.02, 0.048)], [0, 0.6, 1.3, tall], 'x', 0.003, 9)).xf(G @ shift(0.024, foot + 0.012, -0.105) @ rot('z', 90)))      # the strip that covers the meeting of the leaves
     m.add(mat, boards, layer)
     m.add(IRON, tkit.merge(iron), layer)
+    bronze.append(geo(knocker()).xf(G @ KNOCK))
     m.add('stone-bronze', tkit.merge(bronze), layer)
     m.add('stone-dark', geo(block(u - half, u + half, 0.3, h, -thick - 0.25, -thick - 0.2, bevel=0)).xf(M), layer)
     broom(m, G @ place(half + 0.52, 0.012, 0.175, 0), layer)
-    B = G @ shift(-half - 0.42, foot + 1.55, 0.0)                       # the bell, and the cord to pull it by
-    m.add(IRON, geo(join(block(-0.022, 0.022, -0.09, 0.05, 0, 0.012, bevel=0.003), tube(sculpt.curve([(0, 0.02, 0.0), (0, 0.055, 0.07), (0, 0.03, 0.15), (0, -0.01, 0.17)], 4), 0.0075, 6), tube(sculpt.curve([(0, -0.07, 0.01), (0, -0.04, 0.05), (0, 0.035, 0.075)], 3), 0.006, 6))).xf(B), layer)
-    m.add('stone-bronze', geo(lathe([(0, -0.022), (0.022, -0.026), (0.034, -0.050), (0.040, -0.090), (0.052, -0.118), (0.062, -0.128), (0.058, -0.132), (0.044, -0.118), (0, -0.09)], 18)).xf(B @ shift(0, 0, 0.17)), layer)
-    m.add('stone-rope', geo(join(tube(sculpt.curve([(0, -0.10, 0.17), (0.004, -0.22, 0.17), (-0.004, -0.36, 0.168), (0.0, -0.46, 0.17)], 3), 0.0055, 5), move(lathe([(0, 0.02), (0.012, 0.01), (0.014, -0.01), (0.008, -0.02), (0.017, -0.07), (0, -0.068)], 9), 0, -0.47, 0.17))).xf(B), layer)
+
+
+KNOCK = shift(-0.105, 0.40 + 1.02, -0.078)                         # where it hangs, from the middle of the way in: on the left leaf, by the lock
+
+
+def knocker(plain=False):
+    """What one knocks with: a bar hung from a hinge on a narrow plate, its thick end over a stud. plain: in a sixth of the faces, for leaves that have a limit."""
+    if plain:
+        return join(prism([(-0.028, -0.115), (0.028, -0.115), (0.028, 0.075), (0.0, 0.098), (-0.028, 0.075)], 0, 0.007, 'z'), tube([(0, 0.060, 0.008), (0, 0.010, 0.036), (0, -0.092, 0.027)], [0.0100, 0.0080, 0.0170], 4))
+    plate = prism([(-0.022, -0.120), (0.022, -0.120), (0.030, -0.100), (0.024, 0.0), (0.030, 0.075), (0.0, 0.098), (-0.030, 0.075), (-0.024, 0.0), (-0.030, -0.100)], 0, 0.007, 'z', 0.002)
+    hinge = tube([(-0.026, 0.055, 0.020), (0.026, 0.055, 0.020)], 0.0095, 8)
+    arm = tube([(0, 0.055, 0.022), (0, 0.010, 0.036), (0, -0.050, 0.036), (0, -0.092, 0.027)], [0.0085, 0.0070, 0.0095, 0.0165], 8)
+    return join(plate, hinge, arm, move(turn(cylinder(0.014, 0.012, (0, 0, 0), 10), 'x', 90), 0, -0.092, 0.010))
 
 
 def broom(m, G, layer):

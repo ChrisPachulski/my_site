@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { unstep } from '../../src/world/village/batch.js';
+import { told, unbury } from '../../src/world/village/buried.js';
 import { KIND, STEP, makeBundle } from '../../src/world/village/bundle.js';
 import { FINISH, GRAINED, SOWN, SURFACE, sortOf, surfaceOf } from '../../src/world/village/finish.js';
 import { makeSight } from '../../src/world/village/sight.js';
@@ -38,6 +39,56 @@ test('every triangle given to a bundle is in it once, and each level is no more 
   const last = m.userData.chunks.reduce((n, c) => n + c.levels.at(-1)[1], 0) / 3;
   assert.ok(last > 0 && last < whole / 4, 'the farthest level has ' + last + ' of ' + whole);
   assert.ok(m.geometry.index.array.every((i) => i < m.geometry.attributes.position.count));
+});
+
+// buried.js: what nobody can see is left out, and what is left stands at every level as it did beside it.
+test('a face that is left out moves no other, near or far', async () => {
+  const goes = (t) => t % 5 < 2;
+  const n = ball.geometry.index.count / 3;
+  const build = (gone) => {
+    const b = makeBundle({ THREE });
+    for (let i = 0; i < 6; i += 1) b.add(ball, at(i * 3, 0, (i % 3) * 4), paint(), { flat: i === 5, gone });
+    return b.build();
+  };
+  const [whole, less] = [await build(null), await build({ list: Uint8Array.from({ length: n + 7 }, (_, t) => (t >= 7 && goes(t - 7) ? 1 : 0)), at: 7 })];
+  const stay = Array.from({ length: n }, (_, t) => t).filter((t) => !goes(t)).length;
+  assert.equal(less.geometry.drawRange.count / 3, 6 * stay);
+  assert.equal(less.shades / 3, 5 * stay);
+  const faces = (m, [from, count]) => Array.from({ length: count / 3 }, (_, t) => [0, 1, 2].map((k) => m.geometry.index.array[from + t * 3 + k]).join());
+  whole.userData.chunks.forEach((c, i) => {
+    const d = less.userData.chunks[i];
+    assert.deepEqual(d.box, c.box);
+    c.levels.forEach((level, l) => {
+      const had = new Set(faces(whole, level));
+      const has = faces(less, d.levels[l]);
+      assert.ok(has.length > 0 && has.length < had.size && has.every((f) => had.has(f)), 'chunk ' + i + ' level ' + l);
+      assert.equal(d.sides[l].ends.at(-1), d.levels[l][1]);
+    });
+  });
+});
+
+test('a file\'s list of what nobody can see finds each mesh and each place a piece is laid at', () => {
+  const scene = new THREE.Group();
+  const add = (name, o, extras = {}) => scene.add(Object.assign(o, { name, userData: extras }));
+  const box = () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));      // twelve triangles
+  const places = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)));
+  add('part-jar', box());
+  add('wall', box());
+  add('lay-0', places, { part: 'jar', group: 'wall' });
+  add('fig-smith', box());
+  add('door', box());
+  const list = Uint8Array.from({ length: 12 * 5 }, (_, i) => (i === 0 || (i > 11 && i < 30) || i === 59 ? 1 : 0));
+  scene.userData.buried = { by: {}, runs: told(list) };
+  unbury(scene);
+  const of = (name) => scene.children.find((o) => o.name === name).userData.gone;
+  assert.deepEqual([of('wall').at, of('lay-0').at, of('door').at, of('fig-smith'), of('part-jar')], [0, 12, 48, undefined, undefined]);
+  assert.deepEqual([...of('wall').list], [...list]);
+  const long = Uint8Array.from({ length: 70000 }, (_, i) => (i > 300 && i < 50000 ? 1 : 0));
+  const other = new THREE.Group();
+  other.add(box());
+  other.userData.buried = { by: {}, runs: told(long) };                // another file's: nothing goes
+  unbury(other);
+  assert.equal(other.children[0].userData.gone, undefined);
 });
 
 test('what throws no shade and what is drawn from afar alone stand last in the index', async () => {

@@ -17,7 +17,7 @@ import numpy as np
 sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))]
 import sculpt as S                                             # noqa: E402
 import tkit                                                   # noqa: E402
-from tkit import TAU, ball, block, geo, join, lathe, loft, place, prism, rot, shift, tube, turn      # noqa: E402
+from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, place, prism, rot, shift, tube, turn      # noqa: E402
 from interiors import faces                                    # noqa: E402
 from interiors.room import Room                               # noqa: E402
 from interiors.rooms import ROOMS                             # noqa: E402
@@ -789,7 +789,7 @@ def urn():
 
 
 def flyer():
-    """What goes from bay to bay of the gallery when the bell is rung: an owl, or a young dragon. Its feet at the pivot, looking along +z; the site sets it down."""
+    """What goes from bay to bay of the gallery when the lamp by the goddess is raised: an owl, or a young dragon. Its feet at the pivot, looking along +z; the site sets it down."""
     room.pivot('flyer', (0, 0, 0))
     away = (CX, 4.75, 86.0)
     E, P, B = S.ell, S.path, S.blend
@@ -822,19 +822,25 @@ def flyer():
             room.add(mat if DAY else 'scale', tube([(hinge[0] + s * u, hinge[1] + lift(u, v) + 0.003, hinge[2] + v) for u, v in (a_, ((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2), b_)], [0.006, 0.005, 0.002], 5), to=name, lit_at=away)
 
 
-def bell():
-    """On a bracket from the column by the goddess's left: a bell, its clapper, a plaited cord."""
+ARM = 0.36                                                     # how long the arm is that the caller's lamp hangs from
+
+
+def signal():
+    """On a ring round the column by the goddess's left: an arm on a hinge, and hung from its end a small lamp, which is raised to call whoever is up in the gallery."""
     x, z = CX + 1.75, 89.45
     M = at(x, 0, z, 180)
-    room.add('bronze', [geo(ring(0.168, 0.014, 26, 5)).xf(shift(0, 2.21, 0)), tube([(0, 2.21, 0.165), (0, 2.25, 0.24), (0, 2.24, 0.33), (0, 2.17, 0.345), (0, 2.14, 0.31)], [0.013, 0.012, 0.011, 0.009, 0.005], 9)], M)
-    B = M @ np.array([0, 2.20, 0.325, 1.0])
-    room.pivot('bell', B[:3])
-    N = M @ shift(0, 2.20, 0.325)
-    room.add('gilt', [lathe([(0, -0.030), (0.030, -0.034), (0.052, -0.055), (0.062, -0.100), (0.072, -0.150), (0.100, -0.196), (0.104, -0.208), (0.094, -0.208), (0.066, -0.160), (0, -0.090)], 22), geo(turn(ring(0.018, 0.005, 14, 6), 'x', 90)).xf(shift(0, -0.018, 0)), geo(ring(0.0665, 0.0035, 22, 4)).xf(shift(0, -0.118, 0))], N, to='bell')
-    room.add('bronze', [tube([(0, -0.07, 0), (0, -0.20, 0)], 0.0045, 6), ball(0.018, (0, -0.215, 0), 2)], N, to='bell')
-    room.add('cloth', tube([(0, -0.225, 0), (0.004, -0.50, 0.004), (-0.003, -0.80, 0), (0, -1.02, 0)], [0.0065, 0.0075, 0.0075, 0.0085], 7), N, to='bell')
-    room.add('gilt', lathe([(0, -1.00), (0.020, -1.02), (0.024, -1.045), (0.014, -1.065), (0, -1.065)], 14), N, to='bell')
-    room.add('cloth', lathe([(0.013, -1.062), (0.024, -1.10), (0.030, -1.18), (0.020, -1.185), (0, -1.17)], 14), N, to='bell')
+    spot = lambda T, *p: [float(v) for v in (T @ np.array([*(p or (0, 0, 0)), 1.0]))[:3]]      # noqa: E731
+    room.add('bronze', [geo(ring(0.168, 0.014, 26, 5)).xf(shift(0, 2.06, 0)), block(-0.016, 0.016, 2.028, 2.092, 0.165, 0.205, bevel=0.004)], M)
+    A = M @ shift(0, 2.06, 0.200)                                # its hinge; as made it stands straight out
+    room.pivot('arm', spot(A))
+    room.add('bronze', [tube([(0, 0, 0), (0, 0.022, 0.12), (0, 0.022, 0.25), (0, 0, ARM)], [0.011, 0.010, 0.0085, 0.0065], 8), geo(turn(cylinder(0.013, 0.046, (0, 0, 0), 12), 'z', 90)), ball(0.011, (0, 0, ARM), 1)], A, to='arm')
+    L = A @ shift(0, 0, ARM)
+    room.pivot('lamp', spot(L))
+    bronze, nose = lamp()
+    H = L @ shift(0, -0.330, 0) @ rot('y', -90)
+    room.add('gilt', bronze, H, to='lamp', lit_at=(0, 0.02, 0))
+    room.add('bronze', [tube([(0, -0.012, 0), (0.045 * c, -0.270, 0.045 * s)], 0.0028, 4) for c, s in ((0, 1), (0.87, -0.5), (-0.87, -0.5))], L, to='lamp')
+    room.spot('signal', [*spot(A), *spot(L), *spot(H, nose[0], nose[1] - 0.050, nose[2])])
 
 
 def chandelier():
@@ -1021,7 +1027,7 @@ MUSE = (0.640, 1.004, 1.735)                                   # how wide the pa
 
 
 def muse():
-    """On the column across from the bell a piece of an older wall, framed and hung by a cord as paintings were: a muse, on yellow."""
+    """On the column across from the lamp on its arm a piece of an older wall, framed and hung by a cord as paintings were: a muse, on yellow."""
     x, z = CX - 1.75, 89.45
     M = at(x, 0, z, 180)
     w, h, y = MUSE[0] / 2, MUSE[1] / 2, MUSE[2]
@@ -1084,7 +1090,7 @@ pegs()
 goddess()
 urn()
 flyer()
-bell()
+signal()
 chandelier()
 lampstand()
 ladder()
