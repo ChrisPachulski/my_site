@@ -79,7 +79,7 @@ export const PROPS = [
   { id: 'bellows', at: [25.8, 50.8], half: [0.7, 0.75] },
   { id: 'anvil', at: [23.8, 48.9], r: 0.4 },
   { id: 'trough', at: [24.1, 46.75], half: [0.35, 0.5] },
-  { id: 'counting-table', at: [24.2, 53.4], half: [0.5, 1] },
+  { id: 'counting-table', at: [24.2, 53.4], r: 1.5 },                  // round, with the client, the banker and the pot, as the tavern's is: the gap between table and client held whoever came along the shops
   { id: 'strongbox', at: [24.2, 55.1], r: 0.8 },
   { id: 'oven', at: [24.7, 66.6], half: [1.6, 1.6] },
   { id: 'loaves', at: [22.8, 69.2], half: [0.6, 0.95] },
@@ -98,8 +98,8 @@ export const PROPS = [
     { id: 'shrine-edge', from: [16 + 4.7 * s, 85.1], to: [16 + 4.7 * s, 89.1], r: 0.02 },
     { id: 'shrine-column', at: [16 + 3.95 * s, 85.8], r: 0.5 }, { id: 'shrine-column', at: [16 + 1.32 * s, 85.8], r: 0.5 }, { id: 'shrine-column', at: [16 + 3.95 * s, 88.5], r: 0.5 },
   ]),
-  // By Office hours the awnings' poles.
-  ...[0, 1, 2, 3, 4, 5].flatMap((i) => [-2.753, 2.753].map((d) => ({ id: 'awning-pole', at: [-24.33, 74.7 - 6.1667 * (i + 0.5) + d], r: 0.09, only: 'day' }))),
+  // By Office hours the awnings' poles. Where two awnings meet their poles stand 0.66 m apart: as thin as they are drawn, or nobody fits between them and whoever walks there is held.
+  ...[0, 1, 2, 3, 4, 5].flatMap((i) => [-2.753, 2.753].map((d) => ({ id: 'awning-pole', at: [-24.33, 74.7 - 6.1667 * (i + 0.5) + d], r: 0.02, only: 'day' }))),
   { id: 'awning-pole', at: [24.33, 69.6], r: 0.09, only: 'day' },      // the bakery's awning has one: where the other would stand is the oven's dome, and that corner hangs from the wall
   { id: 'firewood', at: [23.9, 68.6], half: [0.35, 0.25] },
   ...[-1, 1].map((s) => ({ id: 'porch-niche', at: [7.65 * s, 19.35], r: 0.35 })),
