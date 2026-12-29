@@ -10,7 +10,7 @@ import { shaft, sparks } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND } from './paints.js';
 import { INTERIORS } from './plan.js';
-import { letIn, photographed } from './sets.js';
+import { letIn, MADE, photographed, STONES } from './sets.js';
 import { ago, ease, even, hand, leaves, shell, span } from './towers.js';
 
 const LAMP = [5.75, 152.0];
@@ -50,10 +50,10 @@ const PLAN = INTERIORS.find((r) => r.id === 'watch');
 // painting(), portrait(); world-models/town/SOURCES.md says where both are from). PANEL: its north end, its foot, and its size on the wall.
 const PANEL = { z: 149.6625, y: 0.80, w: 0.725, h: 1.36 };
 const BUST = {
-  scan: 'miltiades', high: 0.56, gaze: -Math.PI / 2, z: 153.98, where: 'vPaint.a > 0.55', paint: 'HERM_',      // his paint is an old mask's wax, which nothing else here wears: made a fine-grained marble
+  scan: 'miltiades', high: 0.56, gaze: -Math.PI / 2, faces: ['vO.zy', 'vO.xx'], z: 153.98, where: 'vPaint.a > 0.55', paint: 'HERM_',      // his paint is an old mask's wax, which nothing else here wears: made a fine-grained marble
   loose: 'smoothstep(0.640, 0.690, up_)', bare: 'smoothstep(0.350, 0.385, up_)', flat: 'smoothstep(0.450, 0.420, up_) * smoothstep(0.02, -0.01, o3.z)', keep: [[-0.20, 0.25], [-0.20, 0.25]], near: [[0.006, 0.012], [0.006, 0.012]], soft: [1.4, 1.4], fold: [2, 2], torn: [0.08, 0.20],      // under the neck he is a plain block with smooth shoulders
   cut: [0.9, 0.9], ridge: 0.22, most: [1.9, 1.9], tone: [1, 1], deep: [0.75, 0.75], dust: [0.05, 0.50], dark: 0.48, brown: 0.3, vein: 0.5, rough: [0.42, 0.54], coat: [0.22, 0.08], tint: [[1, 1, 1], [1, 1, 1]], light: [[1, 1, 1], [0.72, 1.12, 1]],      // the signal lamp is before him: more of what comes aslant, less of that
-  own: `float hole_ = smoothstep(0.0060, 0.0130, (textureLod(uScan0, at_, 4.8).b - m_.b) * 0.16) * smoothstep(0.64, 0.69, up_) * uPhotos; true_ *= 1.0 - hole_; col = mix(col, HERM_ * vec3(0.10, 0.085, 0.080), mix(0.55, 0.92, smoothstep(0.74, 0.78, up_)) * hole_); col *= mix(0.50, 1.0, smoothstep(0.0, 0.014, vO.y));`,      // his helmet's eyes, and the shade under its brim; and his foot on the slab
+  own: `float hole_ = smoothstep(0.0060, 0.0130, (textureLod(uScan0, at_, 4.8).b - textureLod(uScan0, at_, 2.6).b) * 0.16) * smoothstep(0.64, 0.69, up_) * uPhotos; true_ *= 1.0 - hole_; col = mix(col, HERM_ * vec3(0.10, 0.085, 0.080), mix(0.55, 0.92, smoothstep(0.74, 0.78, up_)) * hole_); col *= mix(0.50, 1.0, smoothstep(0.0, 0.014, vO.y));`,      // his helmet's eyes, and the shade under its brim; and his foot on the slab
 };
 const n4 = (v) => v.toFixed(4);
 const LET = letIn({
@@ -79,7 +79,18 @@ const LAID = `
     }
   }
 `;
-const photos = (day) => photographed({ day, painting: 'grotto', scans: [BUST], laid: LAID });
+const photos = (day) => photographed({
+  wood: [
+    { paints: ['watch-oak'], ...MADE.waxed },
+    { paints: ['watch-pear'], ...MADE.polished, ring: 0.16, year: 0.0030 },
+    { paints: ['deal'], ...MADE.scrubbed },
+  ],
+  stone: [
+    { paints: ['marble'] },
+    { paints: ['pavon'], ...STONES.pavon },
+  ],
+  day, painting: 'grotto', scans: [BUST], laid: LAID,
+});
 const painted = (day) => shell(day, PLAN, {
   inks: { FIELD_: day ? '#c2a658' : '#5a5a86', PAVE_: day ? '#d8c8a2' : '#8a80a0', RED_: day ? '#a4301c' : '#b84a3a', IRIS_: '#ff9a2a', HERM_: day ? '#d0c3ad' : '#9a99b8' },
   words: {
@@ -98,6 +109,7 @@ const look = (day) => ({
 export const LOOK = { day: look(true), night: look(false) };
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE } = ctx;
   const day = mode === 'day';
   const h = hand(ctx, { set, group, spots });

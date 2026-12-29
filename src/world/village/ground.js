@@ -12,6 +12,7 @@
 //   path(from, to, r)     the way round, as [x, z] points from one to the other, or null
 //   step(p, dx, dz, r)    p ({ x, z }) moved by a short step, sliding along what it meets
 //   dress(mode)           the register the town is in: a few things stand in one alone (only)
+//   solids                what stops a visitor, and after those the slopes that close what is too narrow for one (joinsOf)
 //   companion             a circle that blocks while its r is over 0: the companion, where it sits
 //   rooms                 the insides (interiors/plan.js), by id: { open }. Its floor and its doorway are ground while open is true, less what
 //                         stands in it; shut, the building is solid
@@ -21,6 +22,7 @@
 // outline. Where two meet they overlap, so nobody is stopped between them.
 import { ANTAE, CAST, COLUMNS, DRUM, FOUNTAIN, GROUND, PASSAGE, PLACES, PROPS, STEPS, STYLOBATE, SURFACES, TOWN, WINGS } from './plan.js';
 import { DISTRICTS } from './districts/index.js';
+import { sliced, whole } from '../pace.js';
 import { INTERIORS, outlineOf } from './interiors/plan.js';
 
 // The door's reveal (shell.js ROOM.door): its half width, where it starts and ends, and the line
@@ -129,6 +131,7 @@ function toArc({ r, from, to, half }, dx, dz) {
   return Math.min(...[from, to].map((a) => Math.hypot(dx - Math.sin(a * RAD) * r, dz - Math.cos(a * RAD) * r))) - half;
 }
 function toThing(s, x, z) {
+  if (s.hull) return -toOutline(s.hull, x, z);
   if (s.arc) return toArc(s.arc, x - s.x, z - s.z);
   if (s.bar) return toBar(s.bar, x, z) - s.r;
   if (s.r !== undefined) return Math.hypot(x - s.x, z - s.z) - s.r;
@@ -148,8 +151,71 @@ function toOutline(outline, x, z) {
   return inside ? d : -d;
 }
 
+// Two solids that leave less between them than a visitor is wide are a trap: whoever walks at the gap with a key held goes into it and is stopped dead, in front of
+// what looks like a way. So they are joined: the hull of what each has near the gap, an outline like any other solid, along which one slides to either side. It
+// takes nothing that could be walked on but the pocket itself. Where things are drawn thinner than they are solid, thin them
+// (plan.js) in its place: a gap that is open is better than one that is filled. A slope longer than NEAR reaches into the doors beside it.
+const GAP = [0.15, 0.61];                               // narrower than the first nobody takes for a way; the second is a visitor (walk.js, CLEAR)
+const NEAR = 0.8;                                       // how far from the gap a solid is still part of the slope
+// Where a door stands a wall has no edge: a slope does not begin in a doorway.
+const inDoorway = (x, z) => INTERIORS.some(({ door: d }) => { const [front, along] = d.out[0] ? [x, z] : [z, x]; return Math.abs(front - d.front) < 0.3 && Math.abs(along - d.mid) < d.w / 2; });
+const spanOf = (s) => (s.bar ? Math.hypot(s.bar[2] - s.bar[0], s.bar[3] - s.bar[1]) / 2 + s.r : s.r ?? Math.hypot(s.hx, s.hz));
+// Points along a solid's edge, a hand apart; of a long one those within r of a spot.
+function edgeOf(s, at = null, r = Infinity) {
+  const out = [];
+  const put = (x, z) => { if (!at || (Math.hypot(x - at[0], z - at[1]) <= r && !inDoorway(x, z))) out.push([x, z]); };
+  const side = ([ax, az], [bx, bz]) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.15); for (let i = 0; i < n; i += 1) put(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n); };
+  if (s.r !== undefined) {
+    const ends = s.bar ? [s.bar.slice(0, 2), s.bar.slice(2)] : [[s.x, s.z]];
+    for (const [x, z] of ends) for (let k = 0; k < 16; k += 1) put(x + Math.sin((k * Math.PI) / 8) * s.r, z + Math.cos((k * Math.PI) / 8) * s.r);
+    if (s.bar) side(...ends);
+    return out;
+  }
+  const [c, n] = s.turn ?? [1, 0];
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [s.x + i * s.hx * c + j * s.hz * n, s.z - i * s.hx * n + j * s.hz * c]);
+  corners.forEach((p, i) => side(p, corners[(i + 1) % 4]));
+  return out;
+}
+function hullOf(points) {
+  const half = (list) => {
+    const h = [];
+    for (const [x, z] of list) {
+      while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (z - h.at(-2)[1]) <= (h.at(-1)[1] - h.at(-2)[1]) * (x - h.at(-2)[0]) + 1e-9) h.pop();
+      h.push([x, z]);
+    }
+    return h.slice(0, -1);
+  };
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  return [...half(sorted), ...half(sorted.reverse())];
+}
+export function joinsOf(solids) {
+  const all = solids.filter((s) => !s.arc).map((s) => ({ s, span: spanOf(s) })).sort((a, b) => a.span - b.span);
+  const out = [];
+  all.forEach(({ s: a, span }, i) => {
+    for (const { s: b, span: wide } of all.slice(i + 1)) {
+      if (Math.hypot(a.x - b.x, a.z - b.z) > span + wide + GAP[1] || (a.only && b.only && a.only !== b.only) || toThing(b, a.x, a.z) > span + GAP[1]) continue;
+      const only = a.only ?? b.only ?? null;
+      const from = edgeOf(a).map((p) => [toThing(b, ...p), p]).sort((p, q) => p[0] - q[0]);
+      if (from[0][0] < GAP[0]) continue;
+      const mine = [];
+      for (const [w, p] of from) {
+        if (w >= GAP[1]) break;
+        const [dx, dz] = [toThing(b, p[0] + 0.01, p[1]) - toThing(b, p[0] - 0.01, p[1]), toThing(b, p[0], p[1] + 0.01) - toThing(b, p[0], p[1] - 0.01)];
+        const half = w / 2 / (Math.hypot(dx, dz) || 1);
+        const mid = [p[0] - dx * half, p[1] - dz * half];
+        if (mine.some((h) => toThing(h, ...mid) <= 0) || all.some(({ s: c, span: r }) => c !== a && c !== b && Math.abs(c.x - mid[0]) <= r && (!c.only || c.only === only) && toThing(c, ...mid) <= 0)) continue;       // closed already, or something stands in it: then its ends
+        const hull = hullOf([...edgeOf(a, mid, NEAR), ...edgeOf(b, mid, NEAR)]);
+        mine.push({ id: a.id + ' to ' + b.id, only, x: mid[0], z: mid[1], hull });
+      }
+      out.push(...mine);
+    }
+  });
+  return out;
+}
+
 export function makeGround() {
   const solids = solidThings();
+  solids.push(...joinsOf(solids));
   const companion = { id: 'companion', x: 0, z: 0, r: 0 };
   const outlines = [REVEAL, ...DISTRICTS.flatMap((d) => d.ways.map((w) => w.outline))].map((outline) => ({ outline, x: [Math.min(...outline.map((p) => p[0])), Math.max(...outline.map((p) => p[0]))], z: [Math.min(...outline.map((p) => p[1])), Math.max(...outline.map((p) => p[1]))] }));
   const rooms = Object.fromEntries(INTERIORS.map((it) => {
@@ -191,14 +257,19 @@ export function makeGround() {
 
   // The way round: a lattice over the porch, the piazza and the town beyond, joined wherever nothing is between.
   const lattices = new Map();                                        // a register each
-  function lattice(r) {
+  function* lattice(r) {
     const at = [[0, 12.4], [0, DOOR.hand], [0, 17], [0, 20.5]];
     for (let i = -3; i <= 3; i += 1) for (const z of [22.4, 25.5, 28.8, 32.2]) at.push([2.9 * i, z]);
     for (let x = -25; x <= 25; x += 5) for (let z = 35; z <= 79; z += 4.4) at.push([x, z]);
     for (let x = -60; x <= 54; x += 6) for (let z = -30; z <= 148; z += 6) if (!(Math.abs(x) < 27.5 && z > 13 && z < 82)) at.push([x, z]);
     at.push(...DISTRICTS.flatMap((d) => d.via), [27.6, 34.4], [-27.6, 34.4], [0, 81.5], [0, 87], [15, 28], [-15, 28], [15, 22], [-15, 22], [13, 80.6], [16, 81.2], [16, 83.8], [16, 87.2]);
-    const list = at.filter(([x, z]) => still(x, z) >= r + 0.05).map(([x, z]) => ({ x, z, to: [] }));
+    const list = [];
+    for (const [x, z] of at) {
+      yield;
+      if (still(x, z) >= r + 0.05) list.push({ x, z, to: [] });
+    }
     for (let a = 0; a < list.length; a += 1) {
+      yield;
       for (let b = a + 1; b < list.length; b += 1) {
         const d = Math.hypot(list[a].x - list[b].x, list[a].z - list[b].z);
         if (d > 8 || !line(list[a].x, list[a].z, list[b].x, list[b].z, r)) continue;
@@ -208,10 +279,17 @@ export function makeGround() {
     }
     return list;
   }
+  // The same ahead of the first call for it, with a turn for the page at each pace(). What it found is dropped if the register changed under it.
+  async function ways(pace) {
+    const of = mode;
+    if (lattices.has(of)) return;
+    const made = await sliced(lattice(NODE_R), pace);
+    if (mode === of) lattices.set(of, made);
+  }
   const NODE_R = 0.32;                                               // wide enough for the visitor, and so for the companion
   function path(from, to, r = NODE_R) {
     if (line(from[0], from[1], to[0], to[1], r)) return [from, to];
-    if (!lattices.has(mode)) lattices.set(mode, lattice(NODE_R));
+    if (!lattices.has(mode)) lattices.set(mode, whole(lattice(NODE_R)));
     const nodes = lattices.get(mode);
     const join = (p) => nodes.map((n, i) => [i, Math.hypot(n.x - p[0], n.z - p[1])]).filter(([i, d]) => d < 12 && line(p[0], p[1], nodes[i].x, nodes[i].z, r));
     const ends = new Map(join(to));
@@ -295,5 +373,5 @@ export function makeGround() {
   const dress = (next) => { mode = next; };
   // What is nearest a spot, by its id: for the checks.
   const which = (x, z) => near(x, z).filter((s) => !s.only || !mode || s.only === mode).map((s) => [toThing(s, x, z), s.id]).sort((a, b) => a[0] - b[0])[0]?.[1] ?? 'the edge of the ground';
-  return { clear, still, height, outside, line, path, step, snap, solids, rooms, companion, dress, which };
+  return { clear, still, height, outside, line, path, ways, step, snap, solids, rooms, companion, dress, which };
 }

@@ -7,7 +7,7 @@
 import { flames, shaft, sparks, steam } from './air.js';
 import { paper } from './many.js';
 import { KIND } from './paints.js';
-import { letIn, photographed } from './sets.js';
+import { letIn, MADE, photographed } from './sets.js';
 
 const f4 = (v) => v.toFixed(4);
 // Two things here are real and old (world-models/town/SOURCES.md). By the casting place, on an iron-bound post, a museum's scan of Herakles at rest (smithy.py portrait(), scan.py SCANS), his
@@ -26,6 +26,12 @@ const LET = (day) => letIn({
   tone: day ? 'pow(old_, vec3(1.22)) * vec3(1.26, 1.22, 1.16)' : 'pow(old_, vec3(1.18)) * vec3(0.78, 0.76, 1.20)',
 });
 const real = (day) => photographed({
+  wood: [
+    { paints: ['oak', 'oakdark'], ...MADE.hewn },
+  ],
+  stone: [
+    { paints: ['marble'] },
+  ],
   day, painting: 'peristyle-vessel', scans: [BUST(day)],
   laid: `  if (kind == ${KIND.plaster} && p.y < 3.6) {                          // over the bin the coal has blackened the wall, in the corner most
     float bin_ = an.z > 0.6 && p.z > HI.z - 0.05 ? smoothstep(33.55, 34.75, p.x) : an.x > 0.6 && p.x > HI.x - 0.05 ? smoothstep(47.45, 48.90, p.z) : 0.0;
@@ -63,6 +69,7 @@ const span = (t, a, b) => ease((t - a) / (b - a));                    // 0 befor
 const REST = 0.52;                                                    // how hot the bar lies there
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE } = ctx;
   const day = mode === 'day';
   const G = set.ground;

@@ -14,7 +14,7 @@ import { shaft, sparks } from './air.js';
 import { many, wicks } from './many.js';
 import { KIND, PAINTS } from './paints.js';
 import { BAYS, COLUMNS, ROWS, SHELVED, SUBJECTS, placeOf } from './plan.js';
-import { photographed } from './sets.js';
+import { MADE, photographed, STONES } from './sets.js';
 
 // How the post tells it (the-canon-was-the-scaffolding): the canon's eight files, one an age, and how many works are in each.
 const AGES = [['Ancient', 56], ['Medieval', 27], ['Renaissance', 13], ['Early Modern', 53], ['Nineteenth Century', 45], ['20th-Century Analytic', 45], ['20th-Century Continental', 43], ['American Pragmatism', 16]];
@@ -106,6 +106,15 @@ const AUTHOR = { near: [[0.006, 0.014], [0.013, 0.024]], loose: CLOAK, keep: [[0
 const AUTHORS = [{ ...AUTHOR, scan: 'homer', at: [-20.5854, 1.382, 86.5847], high: 0.52, gaze: (132 * Math.PI) / 180 }, { ...AUTHOR, scan: 'plato', at: [-11.4146, 1.452, 86.5847], high: 0.40, gaze: (-132 * Math.PI) / 180 }];      // library.py AUTHORS, OUT_, TURN, GAZE
 const MUSE = { at: [-17.75, 1.735], w: 0.640, h: 1.004 };             // library.py MUSE
 const LENT = (day) => photographed({
+  wood: [
+    { paints: ['walnut', 'walnutdark'], ...MADE.polished },
+    { paints: ['deal'], ...MADE.scrubbed },
+  ],
+  stone: [
+    { paints: ['marble'] },
+    { paints: ['verde'], ...STONES.verde },
+    { paints: ['porphyry'], ...STONES.porphyry },
+  ],
   day, painting: 'muse', scans: AUTHORS,
   laid: `  if (BOOKS && kind == ${KIND.carved} && p.y > 0.9 && p.y < 2.0 && abs(abs(p.x + 16.0) - 4.6) < 0.4 && abs(p.z - 86.6) < 0.4) col *= vec3(1.30, 1.46, 1.24);      // after hours the marble keeps some of its own colour under the moon
   if (kind == ${KIND.librarywall} && p.z > 89.0 && p.z < 89.4 && abs(p.x - ${MUSE.at[0].toFixed(3)}) < 0.4) {
@@ -148,6 +157,7 @@ const SHELF_AT = [[-21.565, 82.7, 1, 0], [-21.565, 85.4, 1, 0], [-21.565, 88.1, 
 const PERCH = [[-20.74, 82.75, 1, 0], [-20.74, 85.4, 1, 0], [-20.74, 88.0, 1, 0], [-19.0, 89.34, 0, -1], [-13.0, 89.34, 0, -1], [-11.26, 88.0, -1, 0], [-11.26, 85.4, -1, 0], [-11.26, 82.75, -1, 0]];
 
 export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, set }) {
+  set.photos.grained(parts);
   const { THREE, rig } = ctx;
   const day = mode === 'day';
   const G = set.ground;

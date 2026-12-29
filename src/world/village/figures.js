@@ -581,7 +581,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
 }
 
 // source: the figure's node in its file (index.js), or a stand-in's.
-export function makeFigure(ctx, actor, uniforms, source) {
+export async function makeFigure(ctx, actor, uniforms, source, breathe = async () => {}) {
   const { THREE, mode, rig } = ctx;
   const who = actor[mode];
   if (who.kind === 'nobody') return nobody(THREE, actor);
@@ -592,6 +592,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
   const paint = painter(ctx);
   const mass = gather(ctx);
   unpack(source);
+  await breathe();
   source.updateMatrixWorld(true);
   const ramps = [];                                                  // a primitive's colours, and each of its vertices' place on them
   source.traverse((o) => {
@@ -612,6 +613,7 @@ export function makeFigure(ctx, actor, uniforms, source) {
   }
   const turns = new Float32Array(PARTS * 16);
   const geometry = mass.build();
+  await breathe();
   dyed(geometry, ramps);
   const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, loan?.face ?? source.userData.face, bones.findIndex(([name]) => name === 'head')));
   mesh.name = 'actor-' + actor.id;
@@ -663,7 +665,9 @@ export function makeFigure(ctx, actor, uniforms, source) {
   const box = { h: top, r: beastly ? 0.24 : actor.pose === 'sit' ? 0.31 : 0.27 };
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, top * 0.5, 0), top * 0.5 + 0.9);
   const from = actor.verb ? FROM : CROWD.from;
+  await breathe();
   const levels = actor.verb ? levelsOf(ctx, geometry, STEPS) : thinned(ctx, geometry, CROWD.steps);
+  await breathe();
   const around_ = new THREE.Box3();
   const span = new THREE.Vector3(1.2, top, 1.2);
   const mid = new THREE.Vector3();

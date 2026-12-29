@@ -18,6 +18,7 @@ vertex colour). Blender comes from `BLENDER`, else the platform's default instal
 (`/Applications/Blender.app/...` on macOS, the newest `Program Files\Blender Foundation\Blender *` on
 Windows, `blender` on the PATH elsewhere). Built with Blender 5.2 LTS. The builds are deterministic:
 the same scripts give byte-identical files, so a rebuild with no change shows no diff.
+**Not certain with Blender 5.3.1:** what is added to a bmesh after a bevel (`join`, `dice`) can lie in another order each time, the shape being the same. `kit.py` has no mend for it; the town's is `tidy()` in `town/tkit.py`. Look at that before the room is built again.
 
 What it prints, per prop: `<prop>: N triangles, K kB, materials ...`, then the totals against the
 budgets. Lines starting `FAILED:` or `WARNING:` come from Blender or from the checks.

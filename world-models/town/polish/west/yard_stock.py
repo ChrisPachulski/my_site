@@ -46,7 +46,9 @@ def blocks():
     marks = list(MARKS)
     for k, (M, w, d, back) in enumerate(at):                             # whose it is and where it goes
         F = M @ rot('y', back) @ shift(-w * 0.30 + 0.12 * (k % 3), 0.36 - 0.12 * (k % 2), d / 2 - 0.010)
-        lines(b, F, MARKS[marks[k % 5]], 0.011, size=0.115 + 0.03 * (k % 2), proud=0.012)
+        q = 0.115 + 0.03 * (k % 2)
+        lines(b, F @ shift(-0.004, 0.005, 0), MARKS[marks[k % 5]], 0.011, 'stone-bark', size=q, proud=0.0110)      # cut: the shadow under its edge, and the fresh stone
+        lines(b, F, MARKS[marks[k % 5]], 0.010, MARBLE, size=q, proud=0.0118)
     for z in (-0.3, 0.3):
         hewn(b, (-1.92, 0.055, z), (1.95, 0.055, z), 0.15, 0.13, GREY, (0, 1, 0))
     for j, (y, x0, x1) in enumerate(((0.69, -1.6, 1.7), (1.252, -0.75, 0.8))):                   # laths and straw between, so that no edge bears
@@ -62,7 +64,8 @@ def blocks():
         pole(b, (-0.52, 0.062, z), (0.52, 0.062, z), 0.062, WORN, M=O)
     put(b, 'y-ashlar-0', O @ shift(0, 0.122, 0) @ sized(0.80, 0.50, 0.60))
     put(b, 'y-lewis', O @ shift(0, 0.6225, 0))
-    lines(b, O @ shift(-0.16, 0.38, 0.292), MARKS['pick'], 0.012, size=0.17, proud=0.011)
+    lines(b, O @ shift(-0.164, 0.385, 0.292), MARKS['pick'], 0.012, 'stone-bark', size=0.17, proud=0.0100)
+    lines(b, O @ shift(-0.16, 0.38, 0.292), MARKS['pick'], 0.011, MARBLE, size=0.17, proud=0.0108)
     put(b, 'y-crow', O @ shift(0.30, 0.105, 0.36) @ rot('y', 90) @ rot('z', -52))
     kit.wedge(b, O @ shift(-0.30, 0.0, 0.36) @ rot('y', 180), 0.12, 0.09, 0.20, RED)
     tool(b, 'mallet', O @ shift(0.12, 0.675, 0.06) @ rot('y', 40) @ rot('z', 90))

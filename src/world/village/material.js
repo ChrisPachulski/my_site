@@ -332,6 +332,8 @@ attribute vec4 vlAux;
 #ifndef VL_PARTS
 #ifdef VL_SOFT
 uniform float vlTime;
+#elif defined(VL_DAY)
+uniform float vlTime; uniform float vlLift;
 #endif
 attribute vec4 vlOwn; attribute vec4 vlSeed;                           ${'' /* a corner's place on its piece or its card (bundle.js) */}
 varying vec4 vVlOwn; varying vec2 vVlSeed;
@@ -359,6 +361,13 @@ vVl = vlAux;
 vVlOwn = vlOwn * 0.001;
 ${'' /* A piece's own number comes of where it is laid. It is worked out here, since a card's sine of a number so large is its own and no other's. */}
 vVlSeed = vlSeed.w < -0.5 ? vec2(vlSeed.x / 32767.0, (-vlSeed.w - 1.0) / 32766.0) : vec2(fract(sin(dot(vlSeed.xyz, vec3(12.9898, 37.719, 78.233))) * 4375.85), vlSeed.w / 32767.0);
+#endif
+#if defined(VL_DAY) && !defined(VL_SOFT) && !defined(VL_PARTS)
+if (abs(vlAux.z - ${FINISH.cloth}.0) < 0.5 && transformed.y > 2.3 && transformed.y < 3.85 && abs(transformed.x) > 24.1 && abs(transformed.x) < 26.65 && transformed.z > 37.0 && transformed.z < 80.0) {      ${'' /* the shops' awnings (polish/fronts.py) fill and sink in the wind between wall and rail; what hangs from the rail swings */}
+  float vlOut = clamp((26.6 - abs(transformed.x)) / 2.24, 0.0, 1.0); float vlGust = 0.55 * sin(vlTime * 0.83 + transformed.z * 0.55) + 0.30 * sin(vlTime * 1.37 + transformed.z * 1.7 + 1.0) + 0.15 * sin(vlTime * 2.9 + transformed.z * 4.1);
+  transformed.y += vlLift * 0.045 * sin(3.1416 * vlOut) * vlGust;
+  if (vlOut > 0.985) transformed.x -= sign(transformed.x) * vlLift * 0.22 * clamp(2.95 - transformed.y, 0.0, 0.3) * (0.5 + vlGust);
+}
 #endif
 #ifdef VL_SOFT
 if (abs(vlAux.z - ${FINISH.mote}.0) < 0.5) {                            ${'' /* a light adrift (batch.js) faces the eye from every side, and wanders a hand's breadth */}
@@ -508,12 +517,11 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   vlDusk = mix(vec3(0.5), mix(vec3(0.24, 0.27, 0.36), vec3(0.46, 0.50, 0.60), vlHighUp), vlWall);
   irradiance += 2.9 * vlNorthern(vlN, vlOpen);
   #ifdef VL_OF_WALL
-  ${'' /* The two rows' lit windows on the wall, the frame and the sill about them, by the numbers the panes have (finish.js, 'window'); one of the west's is shut. */}
-  if (abs(vVlPos.x) > 24.0 && abs(vVlPos.x) < 27.7 && vVlPos.y > 3.4 && vVlPos.y < 7.4 && vVlPos.z > 36.0 && vVlPos.z < 76.5) {
-    float vlPitch = vVlPos.x > 0.0 ? 4.55 : 6.17; float vlBay = (vVlPos.z - (vVlPos.x > 0.0 ? 37.0 : 37.7)) / vlPitch;
-    float vlWho = fract(vlH2(vec2(floor(vlBay), 2.0 + (vVlPos.x > 0.0 ? 9.0 : 3.0))) * 7.13);
-    float vlOut = length(vec2(max(abs(fract(vlBay) - 0.5) * vlPitch - 0.45, 0.0), max(abs(vVlPos.y - 5.35) - 0.45, 0.0)));
-    if (vVlPos.x > 0.0 || floor(vlBay) != 3.0) irradiance += vec3(1.0, 0.50, 0.17) * (4.2 * ${roomLevel('vlWho')} * exp(-vlOut * vlOut / 0.42) * (0.55 + 0.45 * abs(vlN.y)));
+  ${'' /* The two rows' lit windows on the wall, the frame and the sill about them, by the numbers the panes have (finish.js, 'window'). */}
+  if (abs(vVlPos.x) > 24.0 && abs(vVlPos.x) < 27.7 && vVlPos.y > 3.4 && vVlPos.y < 7.4 && vVlPos.z > 36.0 && vVlPos.z < 79.2) {
+    vec4 vlW = vlRowWindow(vVlPos); float vlWho = 0.14 + 0.86 * fract(vlH2(vec2(vlW.y, 2.0 + (vVlPos.x > 0.0 ? 9.0 : 3.0))) * 7.13);
+    float vlOut = length(vec2(max(abs(vlW.x) - vlW.w, 0.0), max(abs(vVlPos.y - 5.35) - 0.45, 0.0)));
+    irradiance += vlW.z * vec3(1.0, 0.56, 0.24) * vlTallow(vlW.y) * (2.9 * ${roomLevel('vlWho')} * exp(-vlOut * vlOut / 0.34) * (0.55 + 0.45 * abs(vlN.y)));
   }
   #endif
   #if defined(VL_OF_STONE)

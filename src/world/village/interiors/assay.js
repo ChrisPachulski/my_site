@@ -9,7 +9,7 @@ import { halos, shaft, sparks, steam } from './air.js';
 import { paper } from './many.js';
 import { KIND } from './paints.js';
 import { pictures } from './pictures.js';
-import { letIn, photographed } from './sets.js';
+import { letIn, MADE, photographed, STONES } from './sets.js';
 
 const DRUM = [-30.95, 70.85];
 const MID = 71.62;
@@ -48,14 +48,19 @@ const LAID = `  if (uPhotos > 0.5 && kind == ${KIND.fresco} && p.z > HI.z - 0.05
       col = mix(t, FRESCO3 * (0.85 + 0.3 * grime), 0.88 * gold_ * (1.0 - 0.55 * worn_)); rough = mix(rough, 0.72, step(r_, 0.470)); h *= 1.0 - 0.80 * smoothstep(0.470, 0.380, r_);
     }
   }
-  if (kind == ${KIND.veined}) {                                         // his pillar: a marble of honey and cream, broken by veins of a purple brown
-    vec3 q = vP * 3.1; vec2 q2 = vec2(q.x + 0.7 * q.z, q.y - 0.4 * q.z + 0.3 * q.x); float cloud_ = fbm(q2 * 1.3 + 5.0); vec2 bend_ = 1.5 * vec2(fbm(q2 * 1.1 + 2.0), fbm(q2 * 1.1 + 8.0));
-    float break_ = abs(fbm(q2 * 1.15 + bend_) - 0.48); float vein_ = smoothstep(0.030 + px, 0.006, break_) * smoothstep(0.30, 0.55, noise(q2 * 1.9 + 3.0)); float pale_ = smoothstep(0.075, 0.020, abs(fbm(q2 * 2.3 - bend_ + 11.0) - 0.50));
-    vec3 own_ = mix(vec3(0.44, 0.285, 0.125), vec3(0.60, 0.455, 0.265), smoothstep(0.25, 0.75, cloud_)); own_ = mix(own_, vec3(0.68, 0.58, 0.42), 0.45 * pale_); own_ = mix(own_, vec3(0.20, 0.085, 0.070), 0.80 * vein_); if (NIGHTLY) own_ *= vec3(0.62, 0.74, 0.86);
-    col = mix(own_, own_ * 1.25, edge * 0.6) * (0.92 + 0.16 * grime); rough = 0.40; coat = 0.30; h = 0.0;
-  }
 `;
-const photos = (day) => photographed({ day, painting: 'thetis-forge', scans: [BUST], laid: LAID });
+const photos = (day) => photographed({
+  wood: [
+    { paints: ['oak'], ...MADE.waxed, worn: 0.85, dirt: 0.60 },
+    { paints: ['oakdark'], ...MADE.hewn },
+    { paints: ['lacquer'], ...MADE.polished },
+  ],
+  stone: [
+    { paints: ['marble'] },
+    { paints: ['giallo'], ...STONES.giallo, tint: [[0.92, 1.28, 3.40], [0.74, 1.40, 2.50]] },
+  ],
+  day, painting: 'thetis-forge', scans: [BUST], laid: LAID,
+});
 const painted = (day) => { const own = pictures(day, { house: 'assay', medal: DRUM }); return { ...own, words: { ...own.words, NIGHTLY: String(!day) } }; };
 // As smithy.js has them. The three: what falls on the cup (the high window; after hours the lamp over it), the lamps and the furnace, and the door.
 export const LOOK = {
@@ -77,6 +82,7 @@ const EACH = 0.42;                                                    // seconds
 const FAILS = 7;                                                      // which does not hold, every other time
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE } = ctx;
   const day = mode === 'day';
   const G = set.ground;

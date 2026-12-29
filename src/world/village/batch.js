@@ -8,13 +8,14 @@
 import { GLOW, PAINT, TOWN, TUNED } from './paint.js';
 import { FINISH } from './finish.js';
 import { KIND } from './bundle.js';
+import { sliced, whole } from '../pace.js';
 
 const FINISH_OF = {
   tile: 'tile', tileDark: 'tile', slate: 'tile', slateCool: 'tile',
   stucco: 'plaster', stuccoRose: 'plaster', stuccoPale: 'plaster', plaster: 'plaster', plasterCool: 'plaster', dado: 'plaster',
   grass: 'hill', dirt: 'earth', hill: 'hill', inlay: 'inlay',
 };
-const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.2, lamp: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, glaze: 0.17, phial: 0.2, wicker: 0.82, straw: 0.9, leather: 0.62, painted: 0.66, bread: 0.86, ware: 0.72, room: 0.95, flame: 0.9, counter: 0.5, seal: 0.45, frond: 0.95, sprig: 0.85, blaze: 1, fall: 0.3, spray: 0.3, splash: 0.5, mote: 1, char: 0.95, needle: 0.9, broad: 0.8, blade: 0.95, crown: 1, bark: 0.95, hay: 0.92, grit: 1 };
+const ROUGH = { stone: 0.88, brick: 0.92, metal: 0.42, plaster: 0.94, earth: 1, tile: 0.86, slate: 0.72, wood: 0.8, cloth: 0.95, sacking: 0.98, leaf: 0.95, flat: 0.82, scale: 0.5, gloss: 0.25, glass: 0.2, lamp: 0.4, water: 0.14, beam: 1, marble: 0.7, granite: 0.6, slab: 0.86, basalt: 0.8, bronze: 0.46, brass: 0.46, dado: 0.9, infill: 0.94, window: 0.35, ashlar: 0.9, drum: 0.94, clay: 0.86, glaze: 0.17, phial: 0.2, wicker: 0.82, straw: 0.9, leather: 0.62, painted: 0.66, bread: 0.86, ware: 0.72, room: 0.95, flame: 0.9, counter: 0.5, seal: 0.45, frond: 0.95, sprig: 0.85, blaze: 1, fall: 0.3, spray: 0.3, splash: 0.5, mote: 1, char: 0.95, needle: 0.9, broad: 0.8, blade: 0.95, crown: 1, bark: 0.95, hay: 0.92, grit: 1 };
 const CREASE = (shade) => 1 - 0.62 * (1 - shade);                     // the baked crevice shade at full strength is soot round every window
 const TONE = 128;                                                     // COLOR_0's third byte: a piece of no tone of its own
 
@@ -91,14 +92,17 @@ function treads(raw, geometry, matrix, F = FOOT) {
   }
 }
 // The map as the paving reads it: the feet, spread three times over a dot's neighbours.
-function soften({ raw, texture }) {
+function* soften({ raw, texture }) {
   const n = FOOT.dots;
   let from = raw;
   for (let turn = 0; turn < 3; turn += 1) {
     const to = turn === 2 ? texture.image.data : new Uint8Array(n * n);
-    for (let t = 1; t < n - 1; t += 1) for (let s = 1; s < n - 1; s += 1) {
-      const i = t * n + s;
-      to[i] = (from[i] * 4 + (from[i - 1] + from[i + 1] + from[i - n] + from[i + n]) * 2 + from[i - n - 1] + from[i - n + 1] + from[i + n - 1] + from[i + n + 1]) >> 4;
+    for (let t = 1; t < n - 1; t += 1) {
+      if (t % 64 === 0) yield;
+      for (let s = 1; s < n - 1; s += 1) {
+        const i = t * n + s;
+        to[i] = (from[i] * 4 + (from[i - 1] + from[i + 1] + from[i - n] + from[i + n]) * 2 + from[i - n - 1] + from[i - n + 1] + from[i + n - 1] + from[i + n + 1]) >> 4;
+      }
     }
     from = to;
   }
@@ -301,27 +305,39 @@ function creased(P, K, I) {
   return out;
 }
 
+// unstep() at one go; unstepped() with a turn for the page wherever pace() gives it one, and once for whoever else asks for the same model meanwhile.
 export function unstep(model) {
+  whole(unstepping(model));
+}
+const jobs = new WeakMap();
+export function unstepped(model, pace) {
+  if (!jobs.has(model)) jobs.set(model, sliced(unstepping(model), pace));
+  return jobs.get(model);
+}
+function* unstepping(model) {
   if (model.userData.whole) return;
   model.userData.whole = true;
   const { planes } = model.userData;
   const done = new Set();
-  model.traverse((o) => {
-    if (o.geometry?.userData.foretold) {
-      if (done.has(o.geometry)) return;
+  const all = [];
+  model.traverse((o) => { if (o.geometry) all.push(o); });
+  for (const o of all) {
+    yield;
+    if (o.geometry.userData.foretold) {
+      if (done.has(o.geometry)) continue;
       done.add(o.geometry);
       for (const list of [...Object.values(o.geometry.attributes), o.geometry.index]) rows(list, false);
       foretold(o.geometry);
-      return;
+      continue;
     }
-    if (planes && o.geometry && !o.geometry.userData.grain) {
+    if (planes && !o.geometry.userData.grain) {
       for (const [name, attribute] of Object.entries(o.geometry.attributes)) if (!done.has(attribute)) {
         done.add(attribute);
         rows(attribute, o.isMesh && (name === 'position' || name === 'normal'));
       }
     }
-    const index = o.geometry?.index;
-    if (!index || done.has(index)) return;
+    const { index } = o.geometry;
+    if (!index || done.has(index)) continue;
     done.add(index);
     const { grain, planes: own } = o.geometry.userData;                // a figure says so for itself
     if (grain ? own : planes) rows(index, false);
@@ -332,7 +348,7 @@ export function unstep(model) {
       a[i] = at;                                                      // a Uint16Array: modulo 65536
       at = a[i];
     }
-  });
+  }
 }
 
 // A mesh as several over the same points, by where each triangle's middle is: { key: mesh }. to(x, z) names the key.
@@ -454,7 +470,7 @@ export function gather({ THREE }) {
 const ENOUGH = { times: 24, triangles: 1400 };
 const CUT = new Set(['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'].map((k) => FINISH[k]));
 const OWN = new Set(['tile', 'slate', 'basalt', 'slab'].map((k) => FINISH[k]));
-const KNOWS = new Set(['glaze', 'glass', 'phial', 'wicker', 'flame', 'lamp', 'bread', 'leather', 'painted', 'clay', 'char'].map((k) => FINISH[k]));      // these are drawn by where on the piece a spot is, however few of it there are
+const KNOWS = new Set(['glaze', 'glass', 'phial', 'wicker', 'flame', 'lamp', 'bread', 'leather', 'painted', 'clay', 'char', 'fruit'].map((k) => FINISH[k]));      // these are drawn by where on the piece a spot is, however few of it there are
 const SOFT = new Set(['blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]));      // fire and falling water: laid over what is behind them
 // A tree's leaves are one mesh of cards (flora.py, Leafage; userData.sown), written out tree by tree in a material that knows each card by
 // its corners. Of other cards (scrub, pots, grass) the file has a third or so: each is laid again here, turned about its own stalk and set
@@ -565,7 +581,14 @@ function moteCard({ THREE }) {
   g.setIndex([0, 1, 2, 0, 2, 3]);
   return { geometry: g };
 }
-export function lays(ctx, model, paint, pile, apart) {
+// What of a model stands by itself: its meshes, but for the groups named.
+function standing(model, but) {
+  const out = [];
+  for (const o of model.children) if (!but.test(o.name)) o.traverse((m) => { if (m.isMesh && m.geometry.index) out.push(m); });
+  return out;
+}
+export const lays = (ctx, model, paint, pile, apart, pace) => sliced(laying(ctx, model, paint, pile, apart), pace);
+function* laying(ctx, model, paint, pile, apart) {
   const { THREE } = ctx;
   const of = new Map();
   for (const o of model.children) if (o.name.startsWith('part-')) of.set(o.name.slice(5), { mesh: o, uses: [] });
@@ -585,13 +608,15 @@ export function lays(ctx, model, paint, pile, apart) {
   const foot = FOOT_MAP && model.children.some((o) => o.name.startsWith('fc-') || o.name === 'west' || o.name === 'east' || o.name.startsWith('west_') || o.name.startsWith('east_')) && paint.mode ? footing(ctx, paint.mode) : null;
   if (foot) {
     model.updateMatrixWorld(true);
-    for (const o of model.children) if (!/^(part|lay|fig|until)-|^(ground|line)$/.test(o.name)) o.traverse((m) => {
-      if (!m.isMesh || !m.geometry.index || LIES.has(paint(m.material.name).finish)) return;
+    for (const m of standing(model, /^(part|lay|fig|until)-|^(ground|line)$/)) {
+      yield;
+      if (LIES.has(paint(m.material.name).finish)) continue;
       m.geometry.computeBoundingBox();
       const box = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);
       if (box.min.y < FOOT.low[1] && box.max.y > FOOT.low[1]) treads(foot.raw, m.geometry, m.matrixWorld);
-    });
+    }
     for (const { mesh, uses } of of.values()) {
+      yield;
       if (mesh.userData.sown === true) continue;
       mesh.geometry.computeBoundingSphere();
       const { center, radius } = mesh.geometry.boundingSphere;
@@ -602,18 +627,20 @@ export function lays(ctx, model, paint, pile, apart) {
         if (r > 0.045 && y - r < FOOT.low[1] && y + r > FOOT.low[1]) treads(foot.raw, mesh.geometry, at);
       }
     }
-    soften(foot);
+    yield* soften(foot);
   }
   const street = FOOT_MAP && paint.mode && model.children.some((o) => o.name === 'street') ? footing(ctx, paint.mode, STREET) : null;
   if (street) {
     const top = STREET.low[1] + 0.14;
     model.updateMatrixWorld(true);
-    for (const o of model.children) if (!/^(part|lay|fig|until)-|^(ground|line|verge)$/.test(o.name)) o.traverse((m) => {
-      if (!m.isMesh || !m.geometry.index || LIES.has(paint(m.material.name).finish)) return;
+    for (const m of standing(model, /^(part|lay|fig|until)-|^(ground|line|verge)$/)) {
+      yield;
+      if (LIES.has(paint(m.material.name).finish)) continue;
       m.geometry.computeBoundingBox();
       if (m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld).min.y < top) treads(street.raw, m.geometry, m.matrixWorld, STREET);
-    });
+    }
     for (const { mesh, uses } of of.values()) {
+      yield;
       if (mesh.userData.sown === true) continue;
       mesh.geometry.computeBoundingSphere();
       const { center, radius } = mesh.geometry.boundingSphere;
@@ -624,9 +651,10 @@ export function lays(ctx, model, paint, pile, apart) {
         if (r > 0.045 && y - r < top && y + r > STREET.low[0]) treads(street.raw, mesh.geometry, at, STREET);
       }
     }
-    soften(street);
+    yield* soften(street);
   }
   for (const { mesh, uses } of of.values()) {
+    yield;
     mesh.updateMatrixWorld(true);
     const tris = mesh.geometry.index.count / 3;
     const all = count(uses);

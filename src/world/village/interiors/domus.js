@@ -11,7 +11,7 @@ import { flames, shaft, sparks, steam } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND } from './paints.js';
 import { pictures } from './pictures.js';
-import { SETS, letIn, photographed } from './sets.js';
+import { letIn, MADE, photographed, SETS, STONES } from './sets.js';
 
 const MID = 110.5;
 const TABLE = [-8.5, MID];
@@ -184,13 +184,20 @@ const AGED = `
   }
 `;
 // Which photographs lie on what (sets.js): the paints they were judged on, each beside itself without one, at arm's length.
-const WOODS = ['oak', 'oakdark', 'walnut', 'walnutdark', 'deal', 'lacquer'];
 const laid = (day) => photographed({
+  wood: [
+    { paints: ['walnut', 'walnutdark'], ...MADE.waxed },
+    { paints: ['oak', 'oakdark'], ...MADE.hewn },
+    { paints: ['lacquer'], ...MADE.polished },
+    { paints: ['deal'], ...MADE.scrubbed },
+  ],
+  stone: [
+    { paints: ['stone'], tint: [1.20, 1.17, 1.14] },
+    { paints: ['porphyry'], ...STONES.porphyry },
+  ],
   day,
   lay: [
     ...(day ? [] : [{ set: 'wood', paints: ['domus-floor'], metres: 0.80, colour: 0.75, relief: 0.8, rough: 0.5, rows: 0.235 }]),
-    { set: 'marble', paints: ['stone'], metres: 1.70, colour: 0.85, relief: 0.35, rough: 0.5, tint: [1.27, 1.26, 1.28], sheen: 0.30 },
-    { set: 'wood', paints: WOODS, metres: 0.60, colour: 0.8, relief: 0.6, rough: 0.35 },
     { set: 'wood', paints: ['boards'], metres: 0.75, colour: 0.8, relief: 0.5, rough: 0.35, rows: 0.21 },
   ],
   painting: 'garland',
@@ -261,6 +268,7 @@ const INKED = '#3a2317';
 const RED = '#8c2417';
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE, rig } = ctx;
   const day = mode === 'day';
   const G = set.ground;

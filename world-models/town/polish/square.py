@@ -720,32 +720,62 @@ def hoop_of_withy():
     return tkit.Geo(np.array(V, dtype=np.float64), np.array(L), np.full(2 * n, 4))
 
 
-def basket(m, M, r, h, belly=1.12, handle=True, rounds=8, mat='stone-wicker'):
-    """A basket of withies: woven rounds on stakes, a plaited rim, a bail."""
-    wv = made('withy', hoop_of_withy)
-
-    def wide(t):
-        return r * (0.80 + (belly - 0.80) * math.sin(math.pi * min(1.0, 0.10 + 0.72 * t)))
-    lay(m, mat, wv, [M @ shift(0, h * (0.05 + 0.90 * k / (rounds - 1)), 0) @ rot('y', 20.0 * (k % 2)) @ size(wide(k / (rounds - 1)), 0.6 * h / rounds / 0.04 / 1.0, wide(k / (rounds - 1))) for k in range(rounds)])
-    top = wide(1.0)
-    plait = made('plait', plaited)
-    lay(m, mat, plait, M @ shift(0, h, 0) @ size(top))
-    m.add('stone-timber-dark', geo(lathe([(0, 0.006), (wide(0) * 0.98, 0.006), (wide(0.3) * 0.95, h * 0.3), (wide(0.62) * 0.95, h * 0.62), (0, h * 0.62)], 14)).xf(M))
-    if handle:
-        lay(m, mat, made('bail', bail), [M @ shift(0, h * 0.9, 0) @ rot('y', t) @ size(top, h * 0.95, top) for t in (0, 180)])
-
-
-def bail():
-    """One of the two withies that cross in a basket's handle, over a rim 1 m in radius."""
-    return tube([(math.cos(a), math.sin(a), 0.10 * math.sin(6 * a) + 0.03) for a in np.linspace(0, math.pi, 13)], 0.045, 4)
-
-
 def plaited():
     """A rope of two strands laid round a circle of 1 m radius."""
     def strand(s):
         n = 12
         return geo(tube([((1 + 0.035 * math.cos(4 * TAU * j / n + s)) * math.sin(TAU * j / n), 0.035 * math.sin(4 * TAU * j / n + s), (1 + 0.035 * math.cos(4 * TAU * j / n + s)) * math.cos(TAU * j / n)) for j in range(n + 1)], 0.046, 3, caps=False))
     return merge([strand(0.0), strand(math.pi)])
+
+
+def woven(out, inside, rim, sides=22, turns=8, strand=0.054, steps=3):
+    """A basket in one closed skin, for the drawn weave (finish.js, wicker) to lie on: up its outside by out, [(radius, height)], over the lip and
+    down its inside to its floor. Round the lip, a circle rim = (radius, height), goes a plait of two withies."""
+    wall = [[(q * math.sin(TAU * k / sides), y, q * math.cos(TAU * k / sides)) for k in range(sides)] for q, y in [*out, *inside]]
+    n, lift = turns * steps, 0.62 * strand
+
+    def withy(s):
+        at = [(rim[0] + lift * math.cos(TAU * j / steps + s), rim[1] + lift * math.sin(TAU * j / steps + s), TAU * j / n) for j in range(n + 1)]
+        return tube([(q * math.sin(a), y, q * math.cos(a)) for q, y, a in at], strand, 3, caps=False)
+    return soft(geo(join(loft(wall), withy(0.0), withy(math.pi))))
+
+
+def wide(t, belly):
+    """How far out a basket's wall is at t of its height, of 1 at its lip."""
+    return 0.80 + (belly - 0.80) * math.sin(math.pi * min(1.0, 0.10 + 0.72 * t))
+
+
+def bellied(belly):
+    """The basket basket() lays, 1 m across half its width and 1 m high: a thick round at the foot, a belly, a floor hidden under what lies in it."""
+    foot, lip = wide(0, belly), wide(1, belly)
+    return woven([(foot * 0.95, 0.0), (foot * 1.05, 0.025), (foot * 1.05, 0.075), (foot * 1.02, 0.11), *[(wide(t, belly), t) for t in (0.26, 0.44, 0.62, 0.80)], (lip, 0.97)],
+                 [(lip * 0.93, 0.97), (wide(0.80, belly) * 0.93, 0.80), (wide(0.60, belly) * 0.92, 0.60), (0.004, 0.60)], (lip * 0.985, 0.985))
+
+
+def basket(m, M, r, h, belly=1.12, handle=True, rounds=8, mat='stone-wicker'):
+    """A basket of withies: a closed wall of them, a plait along its lip, two twisted together for its handle. rounds is of the days when each was laid."""
+    lay(m, mat, whole(made('woven', bellied, 1.12)), M @ size(r * belly / 1.12, h, r * belly / 1.12))
+    if handle:
+        top = r * wide(1, 1.12) * belly / 1.12
+        lay(m, mat, whole(made('bail', bail)), M @ shift(0, h * 0.92, 0) @ size(top, h * 1.02, top))
+
+
+def whole(g):
+    """What the street's thrift is to leave as it is: it has few faces for what it shows."""
+    from polish import south
+    return south.whole(g)
+
+
+def bail():
+    """A basket's handle over a rim 1 m in radius: two withies wound round each other, both ends pushed down into the weave."""
+    def withy(s):
+        n, out = 15, []
+        for j in range(n + 1):
+            a, turn_ = math.pi * j / n, 4.5 * TAU * j / n + s
+            q = 1 + 0.040 * math.cos(turn_)
+            out.append((0.97 * q * math.cos(a), q * math.sin(a) ** 0.9 if 0 < j < n else -0.10, 0.040 * math.sin(turn_)))
+        return tube(out, 0.042, 3, caps=False)
+    return soft(geo(join(withy(0.0), withy(math.pi))))
 
 
 def fig_():
@@ -755,7 +785,10 @@ def fig_():
 def left_basket(m):
     """A basket of figs under a cloth, one fig out on the stone, and a flat loaf broken in two."""
     M = place(0.36, 0.527, 0.0, 35)
-    basket(m, M, 0.135, 0.135)
+    from polish import fronts                                           # the shops' basket, which the piazza has a dozen of: one of its own would be fetched for itself
+    wares = fronts.goods()
+    for what in ('basket', 'hoop'):
+        lay(m, 'stone-wicker', wares[what][1], M @ size(0.75, 0.88, 0.75))
     r = tkit.rng('figs')
     figs = [M @ shift(0.085 * math.sin(a) * q, 0.088 + 0.016 * r.random() + 0.014 * (1 - q), 0.085 * math.cos(a) * q) @ rot('y', 360 * r.random()) @ rot('z', 70 * (r.random() - 0.3)) @ size(0.034) for a, q in [(k * 2.4, 0.95 if k < 7 else 0.4) for k in range(11)]]
     figs += [place(0.10, 0.546, 0.13, 40) @ rot('z', 78) @ size(0.033)]
