@@ -246,7 +246,7 @@ export function makeSound(engine, { random = Math.random } = {}) {
     }
     src.onended = () => { voices.delete(voice); env.disconnect(); };
     voices.add(voice);
-    set(voice, 0.001);
+    set(voice, 0);
     return voice;
   }
   function release(voice, secs) {
@@ -266,9 +266,10 @@ export function makeSound(engine, { random = Math.random } = {}) {
     const { level, pan } = heard(voice.at(), h, v);
     const dull = voice.name === 'door' && inside() !== 'rotunda' ? 0 : dulled(inside(), voice.room, Math.max(doorOf(voice.room), doorOf(inside())));
     const t = ctx.currentTime;
-    voice.gain.gain.setTargetAtTime(h.level * level * through(dull), t, ease);
-    voice.pan.pan.setTargetAtTime(pan, t, ease);
-    voice.cut.frequency.setTargetAtTime(tone(dull), t, ease);
+    for (const [param, value] of [[voice.gain.gain, h.level * level * through(dull)], [voice.pan.pan, pan], [voice.cut.frequency, tone(dull)]]) {
+      if (ease) param.setTargetAtTime(value, t, ease);
+      else param.setValueAtTime(value, t);                            // a new one starts as loud as it is there, not at full
+    }
   }
   const playing = (name) => [...voices].some((k) => k.name === name && !k.over);
   const inReach = (name, at) => heard(at, HEARD[name], v).far < HEARD[name].reach;
