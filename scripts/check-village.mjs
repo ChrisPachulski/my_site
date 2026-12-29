@@ -440,6 +440,8 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
     const { CLEAR } = window.__walk.debug();
     const { scene } = window.__world.inspect();
     const { x, z, yaw } = window.__walk.state();
+    const doors = () => Object.entries(ground.rooms).filter(([, r]) => r.open).map(([id]) => id).join();
+    const were = doors();
     const put = (px, pz, turn) => window.__walk.debug().run({ from: { x: px, z: pz, level: 'town', stair: false, pitch: 0 }, yaw: turn, held: [], dt: 0, frames: 0 });
     const seen = (s) => {
       const m = scene.getObjectByName('actor-' + s.id);
@@ -459,13 +461,13 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
     }
     put(x, z, yaw);
     await new Promise((go) => setTimeout(go, 900));
-    return { there, gone };
+    // Whoever stands by a door had it opened, and with it shut again the town is as the first survey found it: a leaf's swing is counted in frames, and a slow machine draws few.
+    for (let n = 0; n < 600 && doors() !== were; n += 1) await new Promise((go) => requestAnimationFrame(go));
+    return { there, gone, doors: doors() === were };
   });
-  // A door left behind stays open a while, and as long as it does what stands in its room is solid: on a busy machine longer than the wait above.
-  await page.waitForFunction(() => Object.values(window.__village.ground.rooms).every((r) => !r.open));
   const rest = await page.evaluate('(' + survey.toString() + ')(' + JSON.stringify({ bounds: DISTRICT ? DISTRICTS.find((d) => d.id === DISTRICT).bounds : WHOLE, soft: people.there }) + ')');
   const open = rest.nothing.filter((g) => !doorway(g));
-  check('nobody is stopped by nothing', sum(open) <= 24 && people.gone.length === 0, (few(open) || 'none') + '; ' + (sum(r.nothing) - sum(rest.nothing)) + ' set aside for ' + people.there.length + ' people who are seen there' + (people.gone.length ? ' (solid and NOT SEEN: ' + people.gone.join('; ') + ')' : '') + ', ' + (sum(rest.nothing) - sum(open)) + ' at shut doors');
+  check('nobody is stopped by nothing', sum(open) <= 24 && people.gone.length === 0 && people.doors, (few(open) || 'none') + '; ' + (sum(r.nothing) - sum(rest.nothing)) + ' set aside for ' + people.there.length + ' people who are seen there' + (people.gone.length ? ' (solid and NOT SEEN: ' + people.gone.join('; ') + ')' : '') + ', ' + (sum(rest.nothing) - sum(open)) + ' at shut doors');
   check('the ground is under their feet, at its height', r.hole.length === 0 && sum(r.feet) <= 40, (few(r.hole) || 'no hole') + '; ' + (few(r.feet) || 'none off its height'));
   // And as a visitor stands on it: a spot every three metres.
   const stands = await page.evaluate(({ x, z }) => {
