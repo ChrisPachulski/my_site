@@ -833,7 +833,7 @@ def goods(made={}):
         'fruit': ('stone-fruit-red', pome(11, True)),
         'apple': ('stone-fruit-red', pome(11, True)),
         'peach': ('stone-fruit-rose', cleft(12, True)),
-        'lemon': ('stone-fruit-gold', lying([(0, -0.056), (0.013, -0.045), (0.036, -0.012), (0.031, 0.024), (0.010, 0.044), (0, 0.054)], 9)),
+        'lemon': ('stone-fruit-gold', lying([(0, -0.049), (0.024, -0.038), (0.037, -0.006), (0.015, 0.037), (0.0088, 0.050), (0, 0.057)], 9)),
         'plum': ('stone-fruit-plum', lying([(0, -0.046), (0.028, -0.032), (0.036, 0.002), (0.026, 0.034), (0, 0.044)], 9)),
         'grapes': ('stone-fruit-plum', soft(join(tube([(0, 0, 0), (0.004, -0.04, 0)], 0.003, 4), *[move(lathe([(0, -0.018), (0.015, -0.008), (0.015, 0.008), (0, 0.018)], 6), *p) for p in grapes]), 85)),
         'melon': ('stone-melon', geo(loft([[(0.098 * k * (1 - 0.05 * (j % 3 == 0)) * math.sin(TAU * j / 21), y, 0.098 * k * (1 - 0.05 * (j % 3 == 0)) * math.cos(TAU * j / 21)) for j in range(21)] for y, k in ((0.002, 0.42), (0.022, 0.76), (0.055, 0.98), (0.088, 0.98), (0.120, 0.78), (0.141, 0.40))]))),
@@ -1290,7 +1290,7 @@ def shop_counter(m, M, o, layer='shell', seed=0):
         S.set('scale', 1.74, top, -0.60, 14, 0.9)
         S.basket(2.78, 0.03, -0.94, 'loaf', ('stone-bread',), 1.35, True)
         for x, z, s in ((0.18, -1.25, 1.0), (0.50, -1.60, 0.92), (2.94, -1.44, 1.0)):
-            S.set('sack', x, 0.03, z, size=s, mat='stone-cloth-cream')
+            S.set('sack', x, 0.03, z, size=s)
             S.set('grain', x, 0.03, z, size=s, mat='stone-cloth-cream')
         S.set('scoop', 0.20, 0.45, -1.24, 200, tilt=('z', -24))
     else:                                                               # a cheesemonger's: wheels, a cut one, crocks in brine

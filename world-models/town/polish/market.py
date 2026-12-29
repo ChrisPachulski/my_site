@@ -393,10 +393,10 @@ def _():
     return join(ribbed([(0.030, 0.008), (0.074, 0.050), (0.076, 0.100), (0.050, 0.142), (0.016, 0.158)], 9, lambda a, i: 1.0 + 0.05 * math.cos(3 * a + i)), leaf(0), leaf(1))
 
 
-@thing('citron', 'stone-petal-gold')
+@thing('citron', 'stone-fruit-gold')
 def _():
     """A lemon for a heap: the same in fewer faces."""
-    return square.soft(geo(lathe([(0, -0.049), (0.013, -0.042), (0.036, -0.010), (0.031, 0.022), (0.010, 0.041), (0, 0.046)], 8)))
+    return square.soft(geo(lathe([(0, -0.046), (0.022, -0.036), (0.036, -0.006), (0.015, 0.034), (0.0085, 0.046), (0, 0.052)], 8)))
 
 
 @thing('leek', 'stone-petal-white')
@@ -462,10 +462,10 @@ def _():
     return tube([(0, 0, 0), (0.002, 0.5, 0), (0, 1, 0)], 0.028, 4)
 
 
-@thing('lemon', 'stone-petal-gold')
+@thing('lemon', 'stone-fruit-gold')
 def _():
     """A lemon about its own middle, its stalk end down the y axis."""
-    return lathe([(0, -0.049), (0.008, -0.046), (0.026, -0.035), (0.036, -0.013), (0.036, 0.012), (0.025, 0.034), (0.009, 0.044), (0, 0.046)], 14)
+    return lathe([(0, -0.045), (0.015, -0.042), (0.029, -0.031), (0.037, -0.008), (0.032, 0.019), (0.014, 0.037), (0.0085, 0.048), (0, 0.054)], 14)
 
 
 @thing('honey', 'stone-glaze-honey')
@@ -1079,6 +1079,13 @@ def cream(b, colours, night):
     b.build(case_, case)
     n = 8
     b.build('stone-timber', [bar((x0 + (x1 - x0) * (k + 0.5) / n, top, z0 - 0.004), (x0 + (x1 - x0) * (k + 0.5) / n, 1.92, z0 - 0.004), (x1 - x0) / n - 0.0004, 0.014, 0.003, about=(0, 0, 1)) for k in range(n)])
+    V, F = [], []                                                       # by day the case's back is limewashed, so that what stands before it is seen in the awning's shade
+    for a, c in ((x0 + 0.014, mid - 0.014), (mid + 0.014, x1 - 0.014)):
+        for lo, hi in ((top, 1.157), (1.183, 1.517), (1.543, 1.918)):
+            o = len(V)
+            V += [(a + (c - a) * i / 4, lo + (hi - lo) * j / 3, z0 + 0.007) for j in range(4) for i in range(5)]
+            F += [(o + 5 * j + i, o + 5 * j + i + 1, o + 5 * j + i + 6, o + 5 * j + i + 5) for j in range(3) for i in range(4)]
+    m.add('stone-paint-cream', tkit.Geo(np.array(V), np.array(F).ravel(), np.full(len(F), 4)), 'day')
     b.build('stone-timber', [bar((x0 + 0.01, y, z0 - 0.018), (x1 - 0.01, y, z0 - 0.018), 0.065, 0.020, about=(0, 0, 1)) for y in (1.02, 1.72)])
     keeper(b, z0 - 0.030, ((-0.80, 1.74, 'coil'), (0.10, 1.74, 'sieve')))
     cells = [(a, y) for y in (top, 1.182, 1.542) for a in (x0 + 0.02, mid + 0.02)]
@@ -1724,6 +1731,41 @@ def _():
     return join(*rods, *[torus(q, t, 14, 3, (0, y, 0)) for q, y, t in ((0.204, 0.10, 0.010), (0.190, 0.208, 0.014))])
 
 
+def roped(load, a, b, foot=0.95, thick=0.0095, slack=0.055, n=9):
+    """A rope thrown over a load from rail to rail, a to b: it lies on what stands highest under it and hangs between. load: [(shape, matrix)], each taken for
+    a turned one about its own y axis."""
+    solid = []
+    for g, M in load:
+        q, ys = np.hypot(g.V[:, 0], g.V[:, 2]), np.round(g.V[:, 1], 3)
+        rows = sorted({float(v) for v in ys})
+        solid.append((np.linalg.inv(M), np.array(rows), np.array([np.median(q[ys == v]) for v in rows])))
+    a, b = np.array(a, dtype=float), np.array(b, dtype=float)
+    ts, up = np.linspace(0, 1, 57), np.arange(foot, 1.75, 0.006)
+
+    def high(t):
+        x, z = a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t
+        P = np.stack([np.full(len(up), x), up, np.full(len(up), z), np.ones(len(up))])
+        top = foot
+        for inv, rows, wide in solid:
+            q = inv @ P
+            r = np.hypot(q[0], q[2])
+            under = (q[1] > rows[0]) & (q[1] < rows[-1]) & (r < np.interp(q[1], rows, wide))
+            top = max(top, float(up[under].max()) if under.any() else foot)
+        return top + thick
+    floor = np.array([a[1], *[high(t) for t in ts[1:-1]], b[1]])
+    held = [0]                                                          # drawn tight it would touch only these
+    while held[-1] < len(ts) - 1:
+        i = held[-1]
+        held.append(max(range(i + 1, len(ts)), key=lambda j: ((floor[j] - floor[i]) / (ts[j] - ts[i]), j)))
+    path = np.interp(ts, ts[held], floor[held])
+    for i, j in zip(held, held[1:]):                                    # and slack it hangs from one to the next, but not into what is there
+        for m in range(i + 1, j):
+            s = (m - i) / (j - i)
+            path[m] = max(floor[m], path[m] - 4 * slack * s * (1 - s) * min(1.0, 2.2 * (ts[j] - ts[i])))
+    keep = sorted({0, len(ts) - 1, *sorted(range(1, len(ts) - 1), key=lambda m: -abs(path[m - 1] - 2 * path[m] + path[m + 1]))[:(n - 2) // 2], *[round(v) for v in np.linspace(0, len(ts) - 1, n - (n - 2) // 2)]})
+    return tube([(a[0] + (b[0] - a[0]) * ts[m], path[m], a[2] + (b[2] - a[2]) * ts[m]) for m in keep], thick, 5)
+
+
 def cart():
     """A two-wheeled cart, shafts toward +z, stood on its prop with a wheel chocked. Jars and a sack in straw by day; great flasks after hours."""
     m = tkit.Model('cart')
@@ -1762,9 +1804,11 @@ def cart():
     heaped = tkit.block(-0.575, 0.575, 0.70, 0.925, -0.93, 0.40, bevel=0.03)
     tkit.dice(heaped, 0.28)
     m.add('stone-straw', flora.rough(heaped, 0.13, 5.5, 4), 'day')
+    load = {'day': [], 'night': []}
     # leaning back on the tailboard and on one another, from three or four kilns
     for k, (x, z, s_, lean, side) in enumerate(((-0.36, -0.60, 0.98, 13, 3), (0.02, -0.58, 0.92, 16, -4), (0.38, -0.61, 0.88, 12, -6), (-0.19, -0.24, 0.96, 21, 5), (0.20, -0.21, 1.02, 20, -3), (-0.36, 0.11, 0.86, 29, 7), (0.06, 0.15, 0.93, 27, -5))):
         M = shift(x, 0.695, z) @ rot('x', -lean) @ rot('z', side) @ rot('y', b.some(0, 360))
+        load['day'].append((made('jar'), M @ np.diag([s_, s_, s_, 1.0])))
         b.put('jar', 0, 0, 0, 0, s_, M=M, mat=('stone-clay-buff', 'stone-clay', 'stone-clay-ochre')[(k * 2 + k // 3) % 3])
         b.put('bung', 0, 0, 0, 0, s_, ('stone-soot', 'stone-wax', 'stone-soot')[k % 3], M=M)
     b.put('sack', 0.33, 0.72, 0.62, 20, 0.95, None, 'shell')
@@ -1778,15 +1822,15 @@ def cart():
     # after hours
     for k, (x, z, s_, p) in enumerate(((-0.33, -0.66, 1.08, 'c'), (0.18, -0.68, 0.92, 'm'), (0.35, -0.20, 1.0, 'c'), (-0.24, -0.16, 0.88, 'a'), (-0.34, 0.32, 1.05, 'm'), (0.12, 0.26, 0.90, 'a'))):
         M = place(x, 0.725, z, b.some(0, 360)) @ rot('z', b.some(-6, 6))
+        load['night'].append((made('round'), M @ shift(0, 0.008, 0) @ np.diag([s_ * 2.60, s_ * 2.30, s_ * 2.60, 1.0])))
         b.put('round', 0, 0.008, 0, 0, (s_ * 2.60, s_ * 2.30, s_ * 2.60), PAINTS[p], 'night', M=M)
         b.put('osier', 0, 0, 0, 0, s_, None, 'night', M=M)
         b.put('cork' if k % 2 else 'seal', 0, 0.460 * s_, 0, None, 0.038 * s_, 'stone-wood-worn' if k % 2 else 'stone-paint-red', 'night', M=M)
         b.put('tag', 0, 0.385 * s_, 0, 0, 0.038 * s_, None, 'night', M=M)
     mushrooms(b, ((-0.30, 0.74, 1.6), (-0.18, 0.82, 1.1), (-0.40, 0.84, 0.9), (-0.06, 0.70, 0.8)), 0.72, ('m', 'c'))
-    for layer, high in (('day', 1.50), ('night', 1.20)):                       # the load roped down, over and across
+    for layer in ('day', 'night'):                                          # the load roped down
         for z, dz in ((-0.42, 0.10), (0.05, -0.12)):
-            pts = [(-0.672, 1.00, z), (-0.60, high - 0.30, z + dz * 0.2), (-0.30, high - 0.02, z + dz * 0.5), (0.05, high, z + dz * 0.6), (0.36, high - 0.06, z + dz * 0.8), (0.61, high - 0.30, z + dz), (0.672, 1.00, z + dz)]
-            m.add('stone-rope', tube(pts, 0.0095, 6), layer)
+            m.add('stone-rope', roped(load[layer], (-0.672, 1.00, z), (0.672, 1.00, z + dz)), layer)
     for z in (-0.42, 0.05):
         for x in (-0.672, 0.672):
             b.put('lashing', x, 0.995, z if x < 0 else z + (0.10 if z < 0 else -0.12), 0, (0.72, 1.0, 0.72), None, 'shell', rx=90)

@@ -414,7 +414,7 @@ def sacks(m, x, z):
     spots = [(FACE + 0.42, 0, z - 0.36, 20, 0, 0.98, 0), (FACE + 0.48, 0, z + 0.30, 130, 1, 1.0, 0), (FACE + 0.98, 0, z - 0.02, 250, 2, 0.92, 0)]
     for a, y, b, yaw, k, q, tip in spots:
         M = place(a, y - 0.03, b, yaw, q)
-        lay(m, ('stone-cloth-cream', 'stone-rope', 'stone-cloth-cream')[k], kit.fine(sack(k and 2)), [M])
+        lay(m, 'stone-rope', kit.fine(sack(k and 2)), [M])
         if k == 0:
             lay(m, 'stone-rope', square.made('plait', square.plaited), [M @ shift(0, 0.584 + 0.012 * j, 0) @ size(0.074, 0.16, 0.074) for j in (0, 1)])
             m.add('stone-rope', geo(tube([(0.07, 0.584, 0.02), (0.12, 0.55, 0.05), (0.155, 0.47, 0.07)], 0.0045, 5)).xf(M))

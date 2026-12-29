@@ -19,7 +19,7 @@ export const FINISH = {
   window: 19, ashlar: 20, drum: 21, brass: 22, hill: 23, inlay: 24, clay: 25, room: 26, flame: 27, counter: 28, seal: 29,
   glaze: 30, glass: 31, phial: 32, wicker: 33, leather: 34, painted: 35, metal: 36, bread: 37, straw: 38, ware: 39,
   frond: 40, sprig: 41, blaze: 42, fall: 43, needle: 44, broad: 45, blade: 46, crown: 47, spray: 48, splash: 49,   // cut out of cards (CUTOUT)
-  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, mote: 61, char: 62,
+  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, sacking: 58, mote: 61, char: 62,
 };
 const is = (...names) => '(' + names.map((n) => 'kind == ' + FINISH[n] + '.0').join(' || ') + ')';
 
@@ -847,7 +847,7 @@ export const SURFACE = `
         float band = abs(fract(atan(wn.x, wn.z) * 1.7507 + 0.16 * (vlNoise(q * 34.0 + s * 9.0) - 0.5) + 0.10 * (fog_ - 0.5)) - 0.5) * 2.0; to = mix(vec3(0.20, 0.42, 0.10), vec3(0.80, 1.00, 0.32), max(smoothstep(0.42, 0.62, band), smoothstep(0.90, 0.99, abs(wn.y)))); polish = 0.55;
       }
     } else if (c_.g > 0.42) {
-      float ripe = smoothstep(0.42, 0.62, 0.7 * vlN2(q.xz * 1.3 + 7.0) + 0.3 * s2); to = mix(vec3(0.99, 0.63, 0.040), vec3(1.0, 0.46, 0.026), ripe) * (0.84 + 0.20 * sun_);
+      float ripe = smoothstep(0.42, 0.62, 0.7 * vlN2(q.xz * 1.3 + 7.0) + 0.3 * s2); to = mix(vec3(1.05, 0.76, 0.105), vec3(1.05, 0.62, 0.065), ripe) * (0.84 + 0.20 * sun_);
       hgt = -0.00016 * smoothstep(0.50, 0.75, vlNoise(q * 390.0)) * fine; to = mix(to, vec3(0.42, 0.44, 0.08), 0.55 * stem_); polish = 0.50;
     } else if (c_.g > 0.20) {
       to = mix(vec3(1.06, 0.47, 0.105), vec3(0.74, 0.085, 0.050), smoothstep(0.05, 0.85, sun_)) * (1.0 - 0.38 * seam) * (1.0 + 0.40 * turned * turned); polish = 0.05;      ${'' /* the nap is pale where it is seen along */}
@@ -999,6 +999,16 @@ export const SURFACE = `
     vec3 pale = mix(vlPaint, vec3(1.0), 0.45);
     vlPaint = mix(vlPaint * vlPaint * 0.62, vlPaint, smoothstep(0.10, 0.85, faces * (0.62 + 0.55 * cloud) + 0.18 * wn.y)); vlPaint = mix(vlPaint, pale, 0.55 * spot + 0.30 * pow(faces, 6.0));
     vlLit = min(vlLit, 1.05); vlGloss = -0.2;
+  } else if (${is('sacking')}) {
+    ${'' /* Hemp, spun coarse: a sack's open weave, each thread of its own tone and thickness, dark where they cross; on a rope, which is no thicker than two of them, its strands. */}
+    float bend_ = vlBend(wn, qx, qy) * mid; float seen_ = 1.0 - smoothstep(0.0014, 0.0036, px);
+    vec2 t_ = u / 0.0056 + 0.35 * vec2(vlN2(u.yx * vec2(31.0, 7.0)), vlN2(u * vec2(31.0, 7.0) + 5.0)); vec2 id_ = floor(t_); vec2 f_ = 2.0 * abs(fract(t_) - 0.5);
+    float over_ = mod(id_.x + id_.y, 2.0); float warp_ = (1.0 - f_.x * f_.x) * mix(0.55, 1.0, over_); float weft_ = (1.0 - f_.y * f_.y) * mix(1.0, 0.55, over_); float high_ = max(warp_, weft_);
+    float tone_ = warp_ > weft_ ? vlH2(vec2(id_.x, 3.0)) : vlH2(vec2(id_.y, 11.0));
+    k *= mix(vec3(0.80), mix(vec3(0.24, 0.20, 0.15), vec3(1.16, 1.12, 1.04), smoothstep(0.10, 0.95, high_)) * (0.80 + 0.34 * tone_), seen_);
+    k *= (0.80 + 0.36 * vlF2(u * 5.0 + 3.0)) * (1.0 + 0.24 * (vlN2(vec2(u.x * 150.0, u.y * 6.0)) - 0.5) * mid + 0.24 * (vlN2(vec2(u.x * 6.0, u.y * 150.0) + 9.0) - 0.5) * mid);      ${'' /* slubs, and where it has been wet */}
+    k *= mix(1.0, 0.66, smoothstep(-4.0, -40.0, bend_)) * (1.0 + 0.14 * smoothstep(10.0, 90.0, bend_)); if (side) k *= 0.88;
+    hgt = 0.0011 * high_ * seen_; vlGloss = 0.10; vlThin = 1.0;
   } else if (${is('cloth')}) {
     k *= 0.88 + 0.24 * vlF2(u * 1.4 + q.y);
     k *= 1.0 + (0.14 * (vlN2(vec2(q.z * 150.0, q.x * 9.0)) - 0.5) + 0.14 * (vlN2(vec2(q.z * 9.0, (q.x + q.y) * 150.0)) - 0.5)) * fine + 0.10 * (vlN2(vec2(q.z * 46.0, q.x * 3.0)) - 0.5) * mid;
