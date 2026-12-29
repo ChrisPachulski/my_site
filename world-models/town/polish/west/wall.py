@@ -446,7 +446,7 @@ def dress():
     for run, a, b, many in (('w', -31, 150, 74), ('n', -60, 7, 22), ('s', -61, -11, 40)):
         for k in range(many):
             u, y = a + (b - a) * (k + r.random()) / many, (5.72, 5.46, 4.9, 4.1, 3.2, 2.3, 1.2, 0.36)[int(8 * r.random() ** (0.8 if run == 's' else 1.1))]
-            weeds[int(2 * r.random())].append(wall_at(run, u) @ shift(0, y, 0.10 if y in (5.72, 0.36) else 0.05) @ rot('x', 20 if y in (5.72, 0.36) else 62) @ rot('y', 360 * r.random()) @ size((0.42 + 0.50 * r.random() ** 2) * (1.25 if run == 's' else 1.0)))
+            weeds[int(2 * r.random())].append(wall_at(run, u) @ shift(0, y, 0.10 if y in (5.72, 0.36) else 0.05) @ rot('x', 20 if y in (5.72, 0.36) else 62) @ rot('y', 360 * r.random()) @ size(min(0.40 if y < 2.6 else 9.9, (0.42 + 0.50 * r.random() ** 2) * (1.25 if run == 's' else 1.0))))      # where one walks, no further out than a hand
     for mat, some in zip(('stone-leaf-olive', 'stone-leaf-cypress'), weeds):
         lay(m, mat, made('wall-tuft', tuft), some)
     # an arch here and there has something in it

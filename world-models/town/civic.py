@@ -723,7 +723,7 @@ def footing(long, seed):
     out = []
     for a, b in zip(cuts, cuts[1:]):
         hi, deep, off = 0.15 + 0.20 * r.random(), 0.045 + 0.06 * r.random(), 0.03 + 0.05 * r.random()
-        g = geo(prism([(-0.02, -0.3), (deep, -0.3), (deep, hi - off), (deep - 0.6 * off, hi - 0.25 * off), (deep - 1.1 * off, hi), (-0.02, hi)], a + 0.006, b - 0.006, 'x', 0))
+        g = geo(prism([(-0.02, -0.3), (deep, -0.3), (deep, hi - off), (deep - 0.6 * off, hi - 0.25 * off), (deep - 1.1 * off, hi), (-0.02, hi)], a, b, 'x', 0))
         V = g.V.copy()
         V[:, 1] += np.where(V[:, 1] > 0, 0.035 * (r.random() - 0.5) * np.where(V[:, 0] > (a + b) / 2, 1, -1), 0)      # none lies level
         out.append(tkit.Geo(V, g.L, g.C))
@@ -765,7 +765,7 @@ def town_wall():
             mm.append(Gm @ place(u, H + 0.1, out * (TH / 2 - 0.3), 0, (1.2, 0.62 + 0.02 * (i % 9) if lost == 4 else 1, 1)))
             if lost != 4:
                 caps.append(Gm @ place(u, H + 1.1, out * (TH / 2 - 0.3), 0, (1.1, 1, 1)))
-        m.add('stone-travertine', geo(block(0, L, rows * bh - 0.02, H + 0.12, -TH / 2 - 0.08, TH / 2 + 0.08, bevel=0.03)).xf(Gm))
+        m.add('stone-ashlar', geo(block(0, L, rows * bh - 0.02, H + 0.12, -TH / 2 - 0.08, TH / 2 + 0.08, bevel=0.03)).xf(Gm))
         m.add('stone-tufa', geo(block(0, L, H + 0.1, H + 0.5, *sorted((out * (TH / 2 - 0.6), out * TH / 2)), bevel=0.02)).xf(Gm))
         # the town's side: a row of relieving arches turned in long bricks, and a string course under the walk
         bays = int(L / 6.2)
@@ -775,7 +775,7 @@ def town_wall():
         for i in range(bays):
             feet[tkit.h(('foot', round(ax), i), 2)].append((L / bays, face((i + 0.5) * L / bays)))
         m.add('stone-paving', geo(block(0, L, H, H + 0.126, *sorted((-out * (TH / 2 + 0.02), out * (TH / 2 - 0.6))), bevel=0)).xf(Gm))      # the walk, flagged
-        m.add('stone-travertine', geo(block(0, L, 5.52, 5.70, *sorted((-out * TH / 2, -out * (TH / 2 + 0.09))), bevel=0.02)).xf(Gm))
+        m.add('stone-ashlar', geo(block(0, L, 5.52, 5.70, *sorted((-out * TH / 2, -out * (TH / 2 + 0.09))), bevel=0.02)).xf(Gm))
     if mats:
         m.add('stone-tufa', scatter(proto, mats))
     if arcs:
@@ -981,11 +981,11 @@ def aqueduct(length=186.0, span=6.2, height=11.0):
     foot_ = join(block(-1.12, 1.12, -0.3, 0.34, -thick / 2 - 0.22, thick / 2 + 0.22, bevel=0.04), block(-1.0, 1.0, 0.34, 0.62, -thick / 2 - 0.12, thick / 2 + 0.12, bevel=0.05))
     m.add('stone-travertine', scatter(geo(foot_), [shift(x, 0, 0) for x in ends]))
     imp = tkit.ring_moulding([(-0.3, spring - 0.34), (0.02, spring - 0.34), (0.05, spring - 0.28), (0.10, spring - 0.22), (0.17, spring - 0.18), (0.17, spring - 0.06), (0.13, spring), (-0.3, spring)], -0.9, 0.9, -thick / 2, thick / 2)
-    m.add('stone-travertine', scatter(geo(imp), [shift(x, 0, 0) for x in ends]))
+    m.add('stone-ashlar', scatter(geo(imp), [shift(x, 0, 0) for x in ends]))
     strip = join(block(-0.36, 0.36, 0.62, height - 1.42, -thick / 2 - 0.13, thick / 2 + 0.13, bevel=0.0), block(-0.44, 0.44, height - 1.62, height - 1.36, -thick / 2 - 0.19, thick / 2 + 0.19, bevel=0.02))
     m.add('stone-tufa', scatter(geo(strip), [shift(x, 0, 0) for x in ends]))
     prof = [(0, height - 1.36), (0.14, height - 1.36), (0.17, height - 1.27), (0.30, height - 1.16), (0.30, height - 1.0), (0.24, height - 0.95), (0, height - 0.95)]
-    m.add('stone-travertine', tkit.ring_moulding(prof, -length / 2, length / 2, -thick / 2, thick / 2))
+    m.add('stone-ashlar', tkit.ring_moulding(prof, -length / 2, length / 2, -thick / 2, thick / 2))
     for s in (-1, 1):
         m.add('stone-tufa', block(-length / 2, length / 2, height - 1.2, height - 0.12, s * thick / 2 - (0.45 if s > 0 else 0), s * thick / 2 + (0.45 if s < 0 else 0), bevel=0))
     slab_ = geo(block(-0.60, 0.60, height - 0.12, height + 0.04, -0.34, 0.34, bevel=0.0))

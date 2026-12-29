@@ -327,22 +327,25 @@ export const SURFACE = `
     vec3 T = !side || abs(wn.x) <= abs(wn.z) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); vec3 up_ = side ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
     if (bowl && side && rr > 8.4) { along = atan(c.y, c.x) * 9.0; T = vec3(-c.y, 0.0, c.x) / rr; u = vec2(along, q.y); ux = vec2(dot(qx, T), qx.y); uy = vec2(dot(qy, T), qy.y); }
     vec2 m = vec2(0.0); vec2 h = vec2(9.0); float who = 0.5; float d = 9.0; vec2 g = vec2(0.0); vec2 p = vec2(0.0);
-    bool one = vVlOwn.z > 0.0 && max(vVlOwn.z, vVlOwn.w) < 1.3 && vlTall(q.y) < 1.4; bool ring = false;
+    bool one = vVlOwn.z > 0.0 && abs(vVlOwn.z - 0.5) > 0.0006 && max(vVlOwn.z, vVlOwn.w) < 1.3 && vlTall(q.y) < 1.4;      ${'' /* a half of 0.5 is what a shape over two metres is given (bundle.js), whatever its size */}
+    bool ring = false;
     vec2 at = vec2(q.z + 34.0 - 6.2 * floor((q.z + 34.0) / 6.2) - 3.1, q.y - 6.15); float far_ = length(at);
     float rough_ = 0.014 * (vlN2(u * 9.0) - 0.45) + 0.034 * smoothstep(0.70, 0.95, 0.75 * vlN2(u * 3.7 + 5.0) + 0.25 * vlN2(u * 15.0));      ${'' /* knocked along its edges, and a corner off here and there */}
     if (duct && at.y > -0.02 && far_ < 2.83) {                       ${'' /* the ring round each of the aqueduct's arches: fifteen stones, no two as wide, and under the arch two to its depth */}
-      ring = true; float turn_ = (atan(at.x, at.y) / 3.14159 + 0.5) * 15.0; float n = floor(turn_); float own_ = floor((q.z + 34.0) / 6.2) * 17.0;
+      ring = true; one = false; float turn_ = (atan(at.x, at.y) / 3.14159 + 0.5) * 15.0; float n = floor(turn_); float own_ = floor((q.z + 34.0) / 6.2) * 17.0;
       float a = n > 0.0 ? 0.34 * (vlH2(vec2(n, own_)) - 0.5) : 0.0; float b = n < 14.0 ? 0.34 * (vlH2(vec2(n + 1.0, own_)) - 0.5) : 0.0; float x = turn_ - n;
       if (x < a) { n -= 1.0; x += 1.0; b = a; a = n > 0.0 ? 0.34 * (vlH2(vec2(n, own_)) - 0.5) : 0.0; } else if (x > 1.0 + b) { n += 1.0; x -= 1.0; a = b; b = n < 14.0 ? 0.34 * (vlH2(vec2(n + 1.0, own_)) - 0.5) : 0.0; }
       who = vlH2(vec2(n, own_ + 3.0)); float arc = 0.2094 * far_; vec2 way = at / max(far_, 0.1); p.x = (x - 0.5 * (1.0 + a + b)) * arc; h.x = 0.5 * (1.0 + b - a) * arc;
       if (abs(wn.x) > 0.5) { p.y = far_ - 2.5; h.y = 0.30; T = vec3(0.0, -way.x, way.y); up_ = vec3(0.0, way.y, way.x); }
       else { float split_ = 57.4 + 0.9 * (who - 0.5); bool east_ = q.x > split_; h.y = 0.5 * (east_ ? 58.57 - split_ : split_ - 56.23); p.y = q.x - (east_ ? 0.5 * (58.57 + split_) : 0.5 * (split_ + 56.23)); T = vec3(0.0, -way.x, way.y); up_ = vec3(1.0, 0.0, 0.0); if (east_) who = fract(who * 7.3); }
+    } else if (rim && side && vVlOwn.z > 0.0 && q.y < 0.0) { one = true; who = vlN2(vec2(along * 0.9, 8.0)); }      ${'' /* the wall's lowest course (civic.py footing()) is stones already */}
+    else if (rim ? q.y > 5.05 && q.y < 5.28 || q.y > 5.925 && q.y < 6.08 : duct && (q.y > 5.79 && q.y < 6.16 || q.y > 9.18 && q.y < 9.62)) {      ${'' /* a string, an impost, a coping: one stone high */}
+      who = vlLaid(vec2(along, 500.0), 1000.0, 1.35, 0.62, m, h); p = vec2(along - m.x, 0.0); h.y = 9.0; one = false;
     } else if (one || bowl && rr < 9.0 && q.y < 1.72 && c.x > -0.6) { one = true; d = bowl ? 9.0 : vlArris(q.y); who = vVlOwn.z > 0.0 ? vVlSeed.x : 0.4; }
-    else if (rim && side && vVlOwn.z > 2.5 && q.y < 0.0) { one = true; who = vlN2(vec2(along * 0.9, 8.0)); }      ${'' /* the wall's lowest course (civic.py footing()) is stones already */}
     else {
       vec2 w = u; w.y += wild * (0.07 * (vlN2(vec2(along * 0.13, 2.0)) - 0.5) + 0.012 * vlN2(vec2(along * 1.9, 7.0)));      ${'' /* no bed runs true for long */}
       float small_ = duct && side && q.y > 9.45 ? 1.0 : 0.0;             ${'' /* the channel's walls on top: rubble, as it came */}
-      who = vlLaid(w, small_ > 0.0 ? 0.205 : mix(0.62, 0.60, wild), small_ > 0.0 ? 0.36 : duct ? 1.05 : mix(1.62, 1.45, wild), small_ > 0.0 ? 0.80 : 0.62 * wild, m, h); p = w - m;
+      who = vlLaid(w, small_ > 0.0 ? 0.27 : mix(0.62, 0.60, wild), small_ > 0.0 ? 0.50 : duct ? 1.05 : mix(1.62, 1.45, wild), small_ > 0.0 ? 0.80 : 0.62 * wild, m, h); p = w - m;
     }
     if (!one) {                                                         ${'' /* how far in from the stone's edge, its corners rounded, and which way that edge lies */}
       float r = min((0.030 + 0.055 * fract(who * 5.3)) * mix(0.4, 1.0, wild), 0.45 * min(h.x, h.y)); vec2 e = abs(p) - h + r;
@@ -350,7 +353,7 @@ export const SURFACE = `
     }
     float edge = d - 0.008 * wild - rough_ * mix(0.4, 1.0, wild);
     float near_ = 1.0 - smoothstep(0.012, 0.075, px);
-    float joint = 1.0 - smoothstep(0.0, mix(0.006, 0.010, wild) + 0.9 * px, edge);
+    float joint = 1.0 - smoothstep(0.0, mix(0.006, 0.010, wild) + 0.9 * px, edge); if (duct && side && q.y > 9.45) joint *= 0.62 * mix(0.55, 1.0, near_);
     float round_ = exp(-max(edge, 0.0) / 0.034) * (1.0 - joint);
     vec2 lean = one ? vec2(0.0) : mix(0.25, 0.62, wild) * g * round_ + wild * (0.10 * (vec2(fract(who * 13.7), fract(who * 29.3)) - 0.5) + 0.07 * p / max(h, vec2(0.1)));
     vlTilt = (T * lean.x + up_ * lean.y) * near_;
@@ -404,10 +407,11 @@ export const SURFACE = `
       k = mix(k, vec3(1.26, 1.25, 1.20) * (0.86 + 0.3 * vlN2(u * vec2(30.0, 9.0))), 0.66 * seep); hgt += 0.006 * seep;      ${'' /* the lime it leaves */}
       float north = smoothstep(0.25, 0.85, -wn.z); float foot_ = exp(-max(up, 0.0) / 0.55);
       moss = 0.62 * vlF2(u * 0.85 + 17.0) + 0.17 * vlN2(u * 6.0) + 0.17 * north + 0.24 * foot_ + 0.10 * wet + 0.16 * exp(-max(edge, 0.0) / 0.05) * wide - 0.03 * step(9.45, q.y);
-      moss = smoothstep(0.60, 0.74, moss) * smoothstep(0.22, 0.62, 0.55 * vlN2(u * 15.0) + 0.45 * vlN2(u * 43.0) + 0.25 * foot_);
+      moss = smoothstep(0.60, 0.74, moss) * smoothstep(0.22, 0.62, 0.55 * vlN2(u * 15.0) + 0.45 * mix(0.5, vlN2(u * 43.0), fine) + 0.25 * foot_);
       ${'' /* small leaves rooted in a joint, hanging out of it over the stone below */}
+      float speck = mix(0.45, smoothstep(0.40, 0.56, 0.4 * vlN2(vec2(u.x + 0.4 * u.y, u.y - 0.4 * u.x) * 37.0) + 0.6 * vlN2(vec2(u.x - 0.6 * u.y, u.y + 0.6 * u.x) * 83.0)), 1.0 - smoothstep(0.003, 0.010, px));
       float tuft = smoothstep(0.71, 0.77, vlN2(vec2(along * 1.7, floor(q.y / 0.6) * 5.0) + 90.0) + 0.05 * north) * step(p.y, h.y) * (1.0 - smoothstep(0.02, 0.20, h.y - p.y + 0.12 * (vlN2(u * 13.0) - 0.4))) * step(0.5, one || ring ? 0.0 : 1.0);
-      moss = max(moss, tuft * smoothstep(0.34, 0.52, 0.5 * vlN2(u * vec2(38.0, 21.0)) + 0.5 * vlN2(u * vec2(71.0, 47.0)))); k *= 1.0 - 0.35 * tuft * wide;
+      moss = max(moss, tuft * speck); k *= 1.0 - 0.35 * tuft * wide;
       dirt = 0.9; run = rim || duct || bowl ? 0.0 : 1.0;
     } else dirt = 0.7;
     if (wild == 0.0) run = 1.0;
@@ -459,28 +463,33 @@ export const SURFACE = `
   } else if (${is('brick')}) {
     ${'' /* Roman brick: thin and long, dull, no two of a tone, in beds of pale mortar nearly half as thick as they are. The town wall's arches are one piece with their legs */}
     ${'' /* (civic.py arch_bricks()): over the springing the courses turn with the arch, and here and there the brick has gone from the stone behind it. */}
-    bool rim = q.x < -60.8 || q.z < -32.6 || q.z > 150.6; vec2 w = u; bool turned = rim && vVlOwn.z > 2.5 && vVlOwn.z < 2.9; vec2 at = vec2(vVlOwn.x, q.y - 1.90);
+    vec2 w = u; bool turned = false; vec2 at = vec2(0.0, q.y - 1.90); float bay_ = 0.0;
+    if (abs(q.x + 62.2) < 0.06 || abs(q.z + 33.2) < 0.06 || abs(q.z - 151.2) < 0.06) {
+      vec2 run_ = abs(q.x + 62.2) < 0.06 ? vec2(152.0 - q.z, 6.2) : q.z < 0.0 ? vec2(q.x + 63.0, 6.42105) : q.x < 0.0 ? vec2(q.x + 63.0, 6.675) : vec2(q.x - 9.6, 7.05714);      ${'' /* the four runs of the wall and how far apart its arches are in each (civic.py town_wall()) */}
+      bay_ = floor(run_.x / run_.y); at.x = run_.x - (bay_ + 0.5) * run_.y; turned = abs((at.y > 0.0 ? length(at) : abs(at.x)) - 2.48) < 0.27;
+    }
     if (turned && at.y > 0.0) w = vec2(length(at) - 2.25, atan(at.x, at.y) * 2.48);
-    w.y += 0.010 * vlN2(vec2(w.x * 3.0, floor(w.y / 0.6))); vec2 b = vlCourse(w, 0.056, 0.29, 0.6);
-    float mortar = 1.0 - smoothstep(0.0065, 0.0115 + px, b.x + 0.007 * (vlN2(u * 30.0) - 0.5));
+    w.y += 0.010 * vlN2(vec2(w.x * 3.0, floor(w.y / 0.6))); vec2 b = vlCourse(w, 0.060, 0.29, 0.6);
+    float mortar = 1.0 - smoothstep(0.0085, 0.0135 + px, b.x + 0.007 * (vlN2(u * 30.0) - 0.5));
     #ifdef VL_DAY
     const vec3 dull_ = vec3(1.20, 0.98, 0.80);
     #else
     const vec3 dull_ = vec3(1.20, 0.90, 1.12);
     #endif
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * dull_, 0.50);
-    k *= (0.44 + 0.66 * b.y) * mix(vec3(1.14, 0.90, 0.78), vec3(0.94, 1.04, 1.02), fract(b.y * 9.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * dull_, 0.58);
+    k *= mix(0.74, 0.46 + 0.62 * b.y, mix(0.35, 1.0, mid)) * mix(vec3(1.14, 0.90, 0.78), vec3(0.94, 1.04, 1.02), fract(b.y * 9.0));
     k *= 0.62 + 0.62 * vlF2(u * 0.9);
     float face = vlMap(vlMapB, VL_ROCK, u / 0.8 + b.y * 5.0, ux / 0.8, uy / 0.8); vlRise += 0.006 * vlLast;
     k *= 1.0 + 1.0 * face;
-    k = mix(k, vec3(0.96, 1.12, dull_.b > 0.9 ? 1.10 : 1.16) * (0.70 + 0.5 * vlN2(u * 4.0)), mortar * mix(0.42, 0.85, wide));
+    k = mix(k, (dull_.b > 0.9 ? vec3(1.04, 1.18, 1.18) : vec3(1.22, 1.46, 1.62)) * (0.74 + 0.4 * vlN2(u * 4.0)), mortar * mix(0.42, 0.88, wide));
     hgt = 0.006 * smoothstep(0.004, 0.018, b.x);
+    if (turned && !side) k *= vec3(0.50, 0.62, 0.72);
     if (turned && side) {
-      float seed_ = floor(vVlSeed.x * 40.0); float loss = vlF2(at * vec2(0.8, 0.7) + seed_ * 3.1) + 0.10 * (vlN2(at * 4.0 + seed_) - 0.5) + 0.10 * (b.y - 0.5);
-      float rim_ = at.y > 0.0 ? min(length(at) - 2.25, 2.71 - length(at)) : min(abs(at.x) - 2.25, 2.71 - abs(at.x)); loss = max(loss, 0.76 - 1.6 * max(rim_ - 0.085 * vlH2(vec2(floor(w.y / 0.168), step(2.48, at.y > 0.0 ? length(at) : abs(at.x)) + seed_)), 0.0) / 0.1);      ${'' /* toothed into the stone on either side, three courses at a time */}
-      float gone = smoothstep(0.660, 0.672, loss); float lip = smoothstep(0.630, 0.660, loss) * (1.0 - gone);
+      float seed_ = bay_; float loss = vlF2(at * vec2(0.8, 0.7) + seed_ * 3.1) + 0.10 * (vlN2(at * 4.0 + seed_) - 0.5) + 0.10 * (b.y - 0.5);
+      float rim_ = at.y > 0.0 ? min(length(at) - 2.25, 2.71 - length(at)) : min(abs(at.x) - 2.25, 2.71 - abs(at.x)); loss = max(loss, 0.80 - 1.6 * max(rim_ - 0.085 * vlH2(vec2(floor(w.y / 0.168), step(2.48, at.y > 0.0 ? length(at) : abs(at.x)) + seed_)), 0.0) / 0.1);      ${'' /* toothed into the stone on either side, three courses at a time */}
+      float gone = smoothstep(0.700, 0.712, loss); float lip = smoothstep(0.670, 0.700, loss) * (1.0 - gone);
       vec3 core = vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * (dull_ * vec3(1.08, 1.22, 1.25)) * (0.62 + 0.5 * vlN2(at * 6.0)) * (1.0 + 1.1 * face);
-      diffuseColor.rgb = mix(diffuseColor.rgb, core, gone); k = mix(k, vec3(0.92), gone) * (1.0 - 0.45 * gone * smoothstep(0.700, 0.668, loss)); k *= 1.0 - 0.15 * lip; hgt = mix(hgt + 0.012, 0.0, gone);
+      diffuseColor.rgb = mix(diffuseColor.rgb, core, gone); k = mix(k, vec3(0.92), gone) * (1.0 - 0.45 * gone * smoothstep(0.740, 0.708, loss)); k *= 1.0 - 0.15 * lip; hgt = mix(hgt + 0.012, 0.0, gone);
       float drop = max(5.08 - q.y, 0.0); float wet = smoothstep(0.46, 0.70, 0.62 * vlN2(vec2(along * 2.7 + 9.0, q.y * 0.10)) + 0.38 * vlN2(vec2(along * 11.0, q.y * 0.35))) * (1.0 - smoothstep(0.30, 1.0, drop / (0.6 + 8.0 * vlSq(vlN2(vec2(along * 0.8 + 30.0, 9.0))))));
       k *= mix(vec3(1.0), vec3(0.42, 0.40, 0.38), 0.75 * wet);
       float moss = smoothstep(0.60, 0.74, 0.62 * vlF2(u * 0.85 + 17.0) + 0.17 * vlN2(u * 6.0) + 0.17 * smoothstep(0.25, 0.85, -wn.z) + 0.24 * exp(-max(up, 0.0) / 0.55) + 0.12 * mortar * wide) * smoothstep(0.22, 0.62, 0.55 * vlN2(u * 15.0) + 0.45 * vlN2(u * 43.0));

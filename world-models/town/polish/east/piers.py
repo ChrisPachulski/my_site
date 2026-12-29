@@ -154,7 +154,7 @@ def shrine(m, P):
 
 
 def nest(m, M):
-    """A swallows' nest: a cup of mud pellets stuck under a ledge, M where its rim meets wall and ledge; straw in it, white below."""
+    """A swallows' nest: a cup of mud pellets stuck under a ledge, M where its rim meets wall and ledge; straw in it."""
     r = tkit.rng('nest')
     m.add('stone-earth', geo(ball(0.100, (0, -0.075, 0.015), 2, (1.05, 0.80, 0.95))).xf(M))
     spots = []
@@ -165,7 +165,6 @@ def nest(m, M):
     lay(m, 'stone-earth', pellet, spots[::2])
     lay(m, 'stone-tufa', pellet, spots[1::2])
     m.add('stone-straw', [geo(tube([(0.03 * k - 0.05, -0.03, 0.06), (0.04 * k - 0.07, -0.045 - 0.012 * k, 0.125), (0.05 * k - 0.08, -0.12 - 0.02 * k, 0.140)], 0.0022, 4)).xf(M) for k in range(4)])
-    water.runs(m, 'stone-paint-cream', [(M @ shift(0.02, -0.17, 0.003), 0.16, 0.20), (M @ shift(-0.05, -0.17, 0.003), 0.10, 0.13)], 'nest')
 
 
 def notice(m, M, k):
