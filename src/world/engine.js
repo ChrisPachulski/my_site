@@ -492,9 +492,17 @@ async function primed(renderer, root, scene, yieldEach, at = (work) => work()) {
   scene.traverse((o) => { if (o.isLight) lamps.push(o); });
   const was = renderer.getScissorTest();
   const dot = (o) => {
-    const { frustumCulled, visible, children } = o;
+    const { frustumCulled, visible, children, onBeforeRender } = o;
     const pending = renderer.shadowMap.needsUpdate;
     Object.assign(o, { frustumCulled: false, visible: true, children: [] });
+    // What chooses its own runs by the eye (bundle.js, figures.js throng()) may find nothing to show nobody: then one triangle of it.
+    if (o.isBatchedMesh) o.onBeforeRender = (...a) => {
+      onBeforeRender.apply(o, a);
+      if (o._multiDrawCount) return;
+      o._multiDrawStarts[0] = 0;
+      o._multiDrawCounts[0] = 3;
+      o._multiDrawCount = 1;
+    };
     alone.children = [...lamps, o];                                    // lent, not moved
     renderer.shadowMap.needsUpdate = false;
     renderer.setScissorTest(true);
@@ -502,7 +510,7 @@ async function primed(renderer, root, scene, yieldEach, at = (work) => work()) {
     renderer.render(alone, nobody);
     renderer.setScissorTest(was);
     renderer.shadowMap.needsUpdate = pending;
-    Object.assign(o, { frustumCulled, visible, children });
+    Object.assign(o, { frustumCulled, visible, children, onBeforeRender });
   };
   while (left.length && !gl.isContextLost()) {
     const some = [];

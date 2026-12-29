@@ -1029,6 +1029,11 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   body's parts from one figure and the head from another *of the same file*, bone by bone, sized to this one. The skin of the arms, hands and feet takes the colours and the finish that come with
   the head, so a badger's head has a badger's hands. `dye` gives a cloth, named by its middle colour by day, another ramp; `less` leaves cloths off. What a lender holds is not lent, but it is
   best not to leave off an apron or a cloak: the shade baked under it shows.
+- **What they hold** is lent too: `like.holds` names whoever has the same basket, purse, staff, loaf or lantern in the same hand, so that it is in the file once. It is turned from the lender's pose to
+  this one's, and hangs plumb. `like.plumb` does so for a cloak that was draped on somebody bent over a table, and draws in its flare (`DRAWN`).
+- **One draw.** `throng()` puts everybody of a district, keepers and pigeons too, in one geometry on one material, and writes how their parts are turned, where they stand and what their face is into a
+  small picture, a row to each, that the shader reads. Their own meshes stay in the scene, undrawn (their material is not visible): they say who is seen and at which level, and carry the shades and glows. So a change to how a figure is
+  shaded goes in `dress()`, which serves both ways of drawing (the companion and its friends are still drawn by themselves).
 - **To add one**: a line in `COMPANY` in `world-models/town/forecourt.py` (or `south_people.py`), day and night, with a pose function, who lends, and dyes from `WORN`: undyed wool and linen, ochre, rust,
   madder, dull blue, with a strong colour (`people.CLOTH`) on one in ten. The same place goes in the plan; the unit tests hold the two together. No two within sight of each other have
   body, head and colours the same. A toga or a cloak hangs right on the arm it was made for and no other: `draped()` holds it so. The library's owl and frog have heads of their own on lent bodies (`head_of()`).
