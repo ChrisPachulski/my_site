@@ -73,7 +73,7 @@ const AIRS = { day: [['#f3ead9', 1], ['#5f9bd6', 1], ['#ffffff', 1]], night: [['
 const SHINE = { day: 0.9, night: 2.4 };
 const HALO = { lantern: 1.5, porch: 1.6, ember: 1.7, fountain: 2.6, seal: 5 };    // metres across: the glow in the air round a light, by night
 const AIR = { lantern: 0.26, porch: 0.24, ember: 0.18, fountain: 0.3, seal: 0.3, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
-const SEAL = [0, 14.03, 31.1];     // the seal in the pediment (civic.py): its light hangs over the forecourt, and a glow there lay on the great dragon's foot
+const SEAL = [0, 14.03, 31.1];     // the seal in the pediment, by hand from civic.py ('lit-seal', py0 + 1.65 and ez1 - 0.26, and a hand before it): move both. Its light hangs over the forecourt, and a glow there lay on the great dragon's foot
 // What a lamp in the models' lists is out here (paint.js LIGHT); the rest of the list was for the boards.
 const LAMP = { 'lit-lamp': 'lantern', 'lit-fire': 'ember', 'lit-ember': 'ember', 'lit-water': 'fountain', 'lit-seal': 'seal', 'lit-window': 'shop' };
 // And in the other districts, where the garden's and the stage's own colours light the ground too.
@@ -384,7 +384,7 @@ async function build(ctx, world) {
   const uniforms = {
     vlTable: { value: table.texture }, vlVeins: rig.FLOOR_MAPS, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
     vlShut: { value: rig.color(...OPEN[mode].shut) },
-    vlTime: { value: 0 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlBronze: { value: rig.color(TOWN['lit-line'][0]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlStucco: { value: rig.color(TOWN['stone-drum'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
+    vlTime: { value: 0 }, vlLift: { value: 1 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlBronze: { value: rig.color(TOWN['lit-line'][0]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlStucco: { value: rig.color(TOWN['stone-drum'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
     vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
   };
   const toSun = day ? sun.clone().normalize() : new THREE.Vector3(...MOON).normalize();
@@ -585,11 +585,13 @@ async function build(ctx, world) {
   })().catch((e) => console.warn('world: a district did not come', e)));
 
   const village = { figures, things, lights, still, indoors, seen: true, settled: rest, landed: () => [...landed], waiting: () => Object.fromEntries(DISTRICTS.map((d) => [d.id, (until[d.id] ?? []).filter((m) => !m.userData.gone).length])), shown: () => { let n = 0; let of = 0; for (const s of stages) for (const m of s.stood.children) { of += 1; if (m.visible) n += 1; } return [n, of]; }, update: (t, dt, v) => update(t, dt, v) };
+  const less = window.matchMedia('(prefers-reduced-motion: reduce)');      // then the awnings hang still
   const stageAt = (x, z) => stages.find((s) => s.id === districtOf(x, z)) ?? home;
   let masked = false;
 
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
+    uniforms.vlLift.value = less.matches ? 0 : 1;
     dragon?.update(t, dt, v);
     flyers.update(dt, v);
     indoors.update(t, dt, v);

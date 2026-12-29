@@ -168,6 +168,7 @@ const LAID = `  if (uPhotos > 0.5 && kind == ${KIND.bakerywall} && p.y > 1.132 &
       col = mix(t, was_, off_); col *= 1.0 - 0.36 * crack_; give *= 0.0; rough = mix(0.74, 0.95, off_);
     }
   }
+  if ((mapped || kind == ${KIND.stone}) && p.x < 28.7 && p.z > 78.05) L3 *= mix(1.0, mix(0.16, 1.0, smoothstep(28.0, 28.7, p.x)), smoothstep(3.5, 2.9, p.y));      // behind the south leaf, which stands along this wall whenever the room shows: the light was baked without it, and by its hinge a white strip of wall shone
   if (kind == ${KIND.bakerylava} && p.z > 77.6) {                      // her pillar: the mill's stone, but no meal has got into it
     vec3 q = vO; vec2 w = an.x > an.z ? p.zy : p.xy; float fine_ = 1.0 - smoothstep(0.0025, 0.011, px); vec2 wc = w * 95.0; vec2 wi = floor(wc); vec2 wf = fract(wc) - 0.5 - 0.42 * (vec2(hash(wi), hash(wi + 3.7)) - 0.5); float pit_ = smoothstep(0.30, 0.20, length(wf) / (0.35 + 0.65 * hash(wi + 8.0))) * fine_;
     vec3 own_ = vPaint.rgb * (0.50 + 0.62 * fbm(w * 3.1 + 4.0)) * (1.0 + 0.6 * ga.r); own_ = mix(own_, own_ * 0.30, 0.85 * pit_); own_ = mix(own_, own_ * 1.6, edge * 0.6); col = mix(col, own_, uPhotos); h = mix(h, -0.0022 * pit_, uPhotos); rough = mix(rough, 0.66, uPhotos); L3 = mix(L3, L3 * mix(0.42, 1.0, smoothstep(0.55, 1.02, p.y)), uPhotos);      // and the fire does not bleach its foot
