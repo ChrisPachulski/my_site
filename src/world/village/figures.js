@@ -18,11 +18,14 @@ import { levelsOf } from './bundle.js';
 const TURN = 1.15;                                                    // how far a head turns to a visitor, radians
 const NOTICE = 6;                                                     // and from how near
 const RAD = Math.PI / 180;
-const STEPS = [0.012, 0.03, 0.07];                                    // metres its corners are brought together by, further off
 const FEET = 16;                                                       // how far off the soft shade under a pigeon is still told
-const CROWD = { steps: [0.012, 0.02, 0.035, 0.06], from: [4, 6.5, 10, 15], still: 15, small: 20, gone: 55 };     // those nobody asks (thinned()): there are many of them in one view. still: from where their likeness stands for them;
+// Everybody's body has fewer corners the smaller it is on the screen, by one rule: corners nearer to each other than a step, in metres, are one from where that step is FINE of
+// its distance, 3 pixels of a page 900 high. The dogs, who come close, keep finer ones (levelsOf()).
+const FINE = 0.004;
+const LEAN = [0.012, 0.02, 0.035, 0.06, 0.1];
+const DOG = { steps: [0.012, 0.03, 0.07], from: [11, 26, 60] };
+const CROWD = { still: 15, small: 20, gone: 55 };                       // those nobody asks. still: from where their likeness stands for them;
                                                                        // gone: one who walks is then 24 pixels tall, and is not drawn
-const FROM = [11, 26, 60];                                             // and from how far
 const WALKERS = new WeakMap();                                        // a village's: where each who walks is
 const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
 const STAND = 48;                                                     // and how many they may be
@@ -1054,7 +1057,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
   const paint = painter(ctx);
-  const from = actor.verb ? FROM : CROWD.from;
+  const { steps: lean, from } = who.kind === 'dog' ? DOG : { steps: LEAN, from: LEAN.map((s) => s / FINE) };
+  const level = (off) => from.filter((d) => off > d).length;
   // Their body, all levels of it in one geometry, [first corner, how many] each; and the face it came with.
   async function embody(source, rough) {
     const rough_ = rough;
@@ -1119,8 +1123,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     let levels;
     if (rough) {
       const [whole, still] = thinned(ctx, geometry, [ROUGH.still], true);
-      levels = [...from.map(() => whole), still];
-    } else levels = actor.verb ? levelsOf(ctx, geometry, STEPS) : thinned(ctx, geometry, CROWD.steps, false, bones.find(([name]) => name === 'neck')?.[2]);
+      levels = [whole, ...lean.map((s) => (s < ROUGH.still ? whole : still))];
+    } else levels = who.kind === 'dog' ? levelsOf(ctx, geometry, lean) : thinned(ctx, geometry, lean, false, bones.find(([name]) => name === 'neck')?.[2]);
     return { geometry, levels, rough, joined, face: loan?.face ?? source.userData.face };
   }
   const plain = !source.userData.like && !source.children.some((o) => o.geometry?.userData.ramp);      // a stand-in is coarse as it is
@@ -1433,7 +1437,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     if (eye) {
       mesh.visible = near < CROWD.gone;
       steps.mesh.visible = near < CROWD.small;
-      geometry.setDrawRange(...levels[from.filter((d) => near > d).length]);
+      geometry.setDrawRange(...levels[level(near)]);
     }
   }
 
@@ -1462,14 +1466,14 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     mesh.visible = !hidden && !this.away;
     hidden_ = !mesh.visible;
     const near = off_ = mesh.position.distanceTo(eye);
-    geometry.setDrawRange(...levels[from.filter((d) => near > d).length]);
+    geometry.setDrawRange(...levels[level(near)]);
   }
   // It as it stands now, in the town's axes, for a bundle to draw from far off (bundle.js KIND.away): [{ geometry, paint, dyed }], one for each strength
   // its parts shine at.
   function likeness() {
     mesh.updateMatrixWorld(true);
     const { position, normal, color, vlAux, vlPart } = geometry.attributes;
-    const [from, count] = levels.at(-1);
+    const [from, count] = levels[Math.min(level(this.far ?? 60) + 1, levels.length - 1)];      // a step coarser than they are from where it takes their place (sight.js): it serves from there on
     const by = new Map();
     for (let i = from; i < from + count; i += 3) {
       const light = vlAux.getY(geometry.index.getX(i));
@@ -1498,7 +1502,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const fill = first_.rough ? () => embody(source, false) : null;
   function take(own) {
     own.geometry.boundingSphere = geometry.boundingSphere;
-    own.geometry.setDrawRange(...own.levels[from.filter((d) => off_ > d).length]);
+    own.geometry.setDrawRange(...own.levels[level(off_)]);
     geometry.dispose();
     ({ geometry, levels, joined } = own);
     mesh.geometry = this.geometry = geometry;
@@ -1519,7 +1523,6 @@ const COATS = [
   ['#2b1a14', '#6b4334', '#9c7360', '#c9b09e', '#6d5a48', '#74485a', '#efe6da'],      // a red one
 ];
 const FLOCK_STEPS = [0.006, 0.012, 0.022];
-const FLOCK_FROM = [3.5, 7, 13];
 const SCARE = 2;
 const FLOCK_AT = 1.9;                                                 // how far from a roost's middle they walk
 const alarm = { at: null, t: -1e3, to: 0 };                           // the last to go up, for the rest of them, whichever mesh they are in
@@ -1677,7 +1680,7 @@ function flock(ctx, actor, uniforms, source) {
     geometry.boundingSphere.radius = 0.4 + Math.max(...birds.map((b) => Math.hypot(b.x - mesh.position.x - c.x, b.y + 0.1 - c.y, b.z - mesh.position.z - c.z)));
     if (eye) {
       const far = Math.min(...birds.map((b) => Math.hypot(b.x - eye.x, b.z - eye.z)));
-      geometry.setDrawRange(...levels[FLOCK_FROM.filter((d) => far > d).length]);
+      geometry.setDrawRange(...levels[FLOCK_STEPS.filter((s) => far > s / FINE).length]);
       shades.mesh.visible = far < FEET;
       mesh.visible = far < (birds.some((b) => b.y > 0.9) ? 32 : CROWD.small);      // and so is a pigeon with its wings out, or a third of that on the ground
     }
