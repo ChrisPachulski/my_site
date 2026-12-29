@@ -1,7 +1,7 @@
 // The resolution that follows the frames: while the visitor moves or looks round and the card is slow for a while, the picture is drawn with
 // fewer pixels, and at rest with all of them again. engine.js asks next() before each frame and tells took() what a frame cost; README.md, "The
 // resolution follows the frames". Nothing is imported here, so that tests/unit/steady.test.mjs can walk it through.
-export const STEPS = [2, 1.75, 1.5];              // device pixels to a CSS pixel. No lower: at 1.5 a cornice still has its teeth. A screen of fewer has no steps
+export const STEPS = [2, 1.5];                    // device pixels to a CSS pixel. No lower: at 1.5 a cornice still has its teeth. A screen of fewer has no steps
 export const SLOW_MS = 16;                        // the card's middle frame over this, and the picture gives way
 const BEAT_MS = 18;                               // and only where frames are missed for it, by the time between them: a card that has time on its hands
 const PAUSE_MS = 50;                              // slows its clock until a frame takes just what the screen allows. More than this between two is the visitor's pause
@@ -91,7 +91,6 @@ export function createSteady() {
       while (seen.length > MOST || (seen.length > LEAST && now - seen[1][0] >= SPAN_MS)) seen.shift();
       if (seen.length < LEAST || now - seen[0][0] < SPAN_MS) return;
       const cost = middle(seen.map((s) => s[1]));
-      const less = (i) => cost * (steps[i] / steps[at]) ** 2;          // at best: the pixels' share is not the whole
       if (cost > SLOW_MS) {
         clear = null;
         const beat = seen.slice(1).reduce((sum, s, i) => sum + Math.min(PAUSE_MS, s[0] - seen[i][0]), 0) / (seen.length - 1);
@@ -99,9 +98,8 @@ export function createSteady() {
         if (at === steps.length - 1 || middle(seen.map((s) => s[2])) > cost * 0.6) return;     // it is the page that is slow: fewer pixels would help nobody
         wait = now - rose < HELD_MS ? Math.min(UP_MOST, wait * 2) : UP_MS;
         at += 1;
-        while (at < steps.length - 1 && less(at) > SLOW_MS) at += 1;
         seen = [];
-      } else if (at > 0 && less(at - 1) < CLEAR_MS) {
+      } else if (at > 0 && cost * (steps[at - 1] / steps[at]) ** 2 < CLEAR_MS) {
         clear ??= now;
         if (now - clear < wait) return;
         at -= 1;

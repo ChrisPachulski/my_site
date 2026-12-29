@@ -1,14 +1,17 @@
 // What the resolution that follows the frames (src/world/steady.js) is worth and what it costs, on a dev server, for a screen of two device pixels.
 //
-//   node scripts/check-steady.mjs --url $DEV [--mode day|night] [--size 1440x900] [--ratios 2,1.75,1.5] [--shots dir] [--only steps|change|walk] [--stand name]
+//   node scripts/check-steady.mjs --url $DEV [--mode day|night] [--size 1440x900] [--ratios 2,1.5] [--shots dir] [--only steps|change|walk|turns|strip] [--stand name]
 //
 // steps: a frame's milliseconds at each ratio at three stands (drawn and waited for until the card is done), and what a change between them adds; with --shots a picture of each.
 // change: what a change does to the frames that follow it, on the screen.
+// turns: at 1.5, the register switched there and back, the window made smaller, the card's context lost: a picture of each with --shots.
+// strip: twelve frames drawn one after another at a slow walk over the piazza, six round a change down and six round the change up at the stand (needs --shots).
 // walk: the same path by keys with the picture held whole (engine.hold) and with it following the frames, by turns: the time between frames while the visitor moves,
 // the ratios drawn with and how often they changed, whether the picture is whole again at rest; and the engine's own clock beside one that waits for the card.
 // Exit 1: it is not whole at rest, or changed more than once a second.
 import { chromium } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
@@ -17,7 +20,7 @@ const flag = (name, or = null) => { const i = args.indexOf('--' + name); return 
 const url = flag('url', 'http://127.0.0.1:5191/');
 const [width, height] = flag('size', '1440x900').split('x').map(Number);
 const shots = flag('shots');
-const RATIOS = flag('ratios', '2,1.75,1.5').split(',').map(Number);
+const RATIOS = flag('ratios', '2,1.5').split(',').map(Number);
 const STANDS = {
   piazza: { at: [0, 40], look: [0, 80], y: 3 },
   'street-mouth': { at: [-1.6, 78], look: [2, 100], y: 2.6 },
@@ -94,6 +97,47 @@ const watch = () => {
     was = is;
   });
 };
+// A visitor at 1.4 m/s until the picture goes down, on for half a second, then at a stand until it is whole again. What was drawn is kept from the frame itself:
+// the three before each change and the three from it on, a piece of the middle at its full size.
+const strip = ({ w, h }) => new Promise((go) => {
+  const world = window.__world;
+  const { camera } = world.inspect();
+  const view = { pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov };
+  const way = view.pos.clone().set(0, 0, -1).applyQuaternion(view.quat).setY(0).normalize();
+  const last = [];
+  const kept = [];
+  let [was, after, last_, stop, from] = [world.ratio(), 0, 0, Infinity, performance.now()];
+  const offWalk = world.drive((now) => {
+    const s = last_ ? Math.min(0.1, (now - last_) / 1000) : 0;
+    last_ = now;
+    if (now > stop) return false;
+    view.pos.addScaledVector(way, 1.4 * s);
+    world.setView(view);
+    return true;
+  });
+  const offFrame = world.on('frame', () => {
+    const is = world.ratio();
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [w, h];
+    c.getContext('2d').drawImage(world.canvas, (world.canvas.width - w) / 2, (world.canvas.height - h) / 2, w, h, 0, 0, w, h);
+    const one = { c, ratio: is, t: performance.now() };
+    if (is !== was) {
+      kept.push(...last.slice(-3));
+      after = 3;
+      if (is < was) stop = performance.now() + 500;
+    }
+    was = is;
+    if (after) { kept.push(one); after -= 1; }
+    last.push(one);
+    if (last.length > 3) last.shift();
+    if ((kept.length >= 12 && !after) || performance.now() - from > 20000) {
+      offFrame();
+      offWalk();
+      go(kept.map((k) => ({ ratio: k.ratio, t: k.t, png: k.c.toDataURL('image/png').split(',')[1] })));
+    }
+  });
+  world.wake();
+});
 const clocks = async () => {
   const { clock } = await import('/src/world/steady.js');
   const { renderer } = window.__world.inspect();
@@ -150,6 +194,49 @@ try {
         console.log(mode + ' a change: itself ' + mid(got.set).toFixed(1) + ', the frames from it on ' + got.after.map((a) => mid(a).toFixed(1) + ' (' + Math.max(...a).toFixed(0) + ')').join(', ') + ', the others ' + mid(got.plain).toFixed(1) + ' (' + Math.max(...got.plain).toFixed(0) + ')');
       }
       await page.evaluate(alone, false);
+    }
+    if (!flag('only') || flag('only') === 'turns') {
+      const low = RATIOS.at(-1);
+      const shoot = async (name) => { if (shots) { mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, 'turns-' + mode + '-' + name + '.png') }); } };
+      const good = async (name, want) => {
+        const is = await page.evaluate(() => ({ ratio: window.__world.ratio(), mode: window.__world.stats().mode, live: document.documentElement.getAttribute('data-world') }));
+        const ok = is.live === 'live' && Object.entries(want).every(([k, v]) => is[k] === v);
+        console.log((ok ? '  ok      ' : '  FAILED  ') + mode + ' ' + name + ' ' + JSON.stringify(is));
+        if (!ok) process.exitCode = 1;
+        await shoot(name.replaceAll(' ', '-'));
+      };
+      await page.evaluate(put, STANDS['look-back']);
+      await page.evaluate((r) => window.__world.hold(r), low);
+      await page.waitForTimeout(800);
+      const other = mode === 'day' ? 'night' : 'day';
+      for (const to of [other, mode]) {
+        await page.evaluate((m) => window.__world.setMode(m), to);
+        await page.waitForFunction((m) => window.__world.stats().mode === m, to, { timeout: 90000 });
+        await page.waitForTimeout(2500);
+        await good('switched to ' + to, { ratio: low, mode: to });
+      }
+      await page.setViewportSize({ width: 1200, height: 760 });
+      await page.waitForTimeout(800);
+      await good('made smaller', { ratio: low });
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => { const x = window.__world.inspect().renderer.getContext().getExtension('WEBGL_lose_context'); x.loseContext(); setTimeout(() => x.restoreContext(), 300); });
+      await page.waitForFunction(() => window.__village?.probe().built && window.__world.inspect().scene, null, { timeout: 90000 });
+      await page.evaluate(() => window.__village.settled());
+      await page.waitForTimeout(1500);
+      await good('after a lost context', { ratio: low });
+      await page.evaluate(() => window.__world.hold(null));
+      await page.waitForTimeout(500);
+      await good('let go', { ratio: 2 });
+    }
+    if (flag('only') === 'strip' && shots) {
+      await page.evaluate(() => window.__world.hold(null));
+      await page.evaluate(put, STANDS.piazza);
+      await page.waitForTimeout(2500);
+      const got = await page.evaluate(strip, { w: 960, h: 800 });
+      mkdirSync(shots, { recursive: true });
+      got.forEach((f, i) => writeFileSync(path.join(shots, 'strip-' + mode + '-' + String(i + 1).padStart(2, '0') + '-' + f.ratio + '.png'), Buffer.from(f.png, 'base64')));
+      console.log(mode + ' strip: ' + got.map((f, i) => f.ratio + (i ? ' (+' + (f.t - got[i - 1].t).toFixed(0) + ' ms)' : '')).join(', '));
+      if (got.length !== 12) process.exitCode = 1;
     }
     if (!flag('only') || flag('only') === 'walk') {
       await page.evaluate(put, STANDS.piazza);
