@@ -54,6 +54,14 @@ export const goes = (bytes) => {
   const runs = read(bytes).json.scenes[0].extras?.buried?.runs;
   return runs ? counts(runs).reduce((n, c, i) => n + (i % 2 ? c : 0), 0) : 0;
 };
+// A file with a shorter list: where no more than so many triangles in a row go, they are drawn after all. They cost most to be told, for what they save.
+export function thinned(bytes, least) {
+  const { json, rest } = read(bytes);
+  const [out, { by, runs }] = bare(json);
+  const list = counts(runs).flatMap((n, i) => Array(n).fill(i % 2 && n > least ? 1 : 0));
+  out.scenes[0].extras.buried = { by, runs: told(list) };
+  return made(out, rest);
+}
 // Whether a file's list is of the files as they are now: null without one, else the names of those that have changed.
 export function changed(bytes, prints) {
   const { buried } = read(bytes).json.scenes[0].extras ?? {};

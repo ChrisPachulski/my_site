@@ -4,6 +4,7 @@
 //   node scripts/bury-village-faces.mjs [--grid 1] [--check 3] [--count] [--all]     --count: says what would go and writes nothing; --all: also where nothing has changed since the lists were made
 //   node scripts/bury-village-faces.mjs --more 2                                 the lists as they are, less what so many times 6000 new eyes see; the largest are named
 //   node scripts/bury-village-faces.mjs --mend eyes.json                         the lists as they are, less every face that is seen from these: { day: [[x, y, z], ...], night: [...] }
+//   node scripts/bury-village-faces.mjs --thin west-night=3                      that file's list as it is, less every run of three triangles or fewer: where a file goes over its bytes (--check)
 //
 // How they are found: the town is drawn from where a visitor's eye can be, six ways round, every triangle in a number of its own: what is in no pixel of any of them is not seen.
 // Those places are: everywhere a visitor can stand (makeGround(), GRID metres apart, and half that on the town's wall and its stairs), and at every other of them the top of a jump; all over the south door's
@@ -37,7 +38,7 @@ import { INTERIORS, within } from '../src/world/village/interiors/plan.js';
 import { TOWN as PAINTS } from '../src/world/village/paint.js';
 import { GROUND, TOWN } from '../src/world/village/plan.js';
 import { terse } from '../src/world/terse.js';
-import { changed, goes, print, withList } from './village/buried.mjs';
+import { changed, goes, print, thinned, withList } from './village/buried.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -51,6 +52,16 @@ const KEEP = Boolean(MEND || MORE);                                   // begins 
 const TURNS = MEND ? [] : Array.from({ length: MORE || CHECK }, (_, i) => i + (MORE ? CHECK : 0));
 const FROM = path.join(ROOT, 'public', 'world', 'village');
 const EYES = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'village', 'buried-eyes.json'), 'utf8'));
+if (flag('thin')) {
+  const [name, least] = flag('thin').split('=');
+  const file = path.join(FROM, name + '.glb');
+  const was = readFileSync(file);
+  const now = thinned(was, Number(least));
+  if (!terse(now.buffer.slice(now.byteOffset, now.byteOffset + now.length))) throw new Error(name + '.glb is not as the exporter writes one: terse.js cannot say it again');
+  if (!args.includes('--count')) writeFileSync(file, now);
+  console.log(name + ': ' + goes(now) + ' triangles are not drawn, ' + goes(was) + ' before; ' + (was.length - now.length) + ' bytes less');
+  process.exit(0);
+}
 const EYE = 1.6;
 const JUMP = 7 ** 2 / 2 / 20;                                         // metres: walk.js, JUMP and GRAVITY
 const HIGH = 1;                                                       // metres: on the wall, or on the way up to it
