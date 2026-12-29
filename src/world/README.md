@@ -1046,7 +1046,8 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   the head, so a badger's head has a badger's hands. `dye` gives a cloth, named by its middle colour by day, another ramp; `less` leaves cloths off. What a lender holds is not lent, but it is
   best not to leave off an apron or a cloak: the shade baked under it shows.
 - **Shoulders, folds and builds.** A sleeve is cut for the arm the lender holds; where the lender's other arm is held more like the wearer's, `lent()` takes shoulder and sleeve from that side, in a mirror.
-  Beside the neck the cloth stays with its trim. `built()` makes a body broader, deeper or thinner by `like.build`, and `like.mien` and `like.years` do the same for a head (`fgMien` in the shader).
+  Beside the neck the cloth stays with its trim. Under every borrowed shoulder is a cap as wide as the sleeve, so that nothing gapes, and near the joint yoke, sleeve and cap have the light of one
+  round shoulder (`melt()`): lit each by its own shape, a sleeve is a tube set on. `built()` makes a body broader, deeper or thinner by `like.build`, and `like.mien` and `like.years` do the same for a head (`fgMien` in the shader).
   Every tunic hangs in folds from the shoulder and the belt (`fgPleats()`), a sitter's only above the belt; they are drawn, not modelled. What shines as a ball is made round here (`ballOf()`).
 - **Further off** (`thinned()`) corners are brought together cell by cell. Where two kinds of cloth or two parts meet, both sides are joined to the same corner, or the seam gapes at ten metres; and
   the lightest corner stands for its cell, or a sleeve's lining paints its outside dark. Look at a change to the clothes from ten metres as well as from one.
