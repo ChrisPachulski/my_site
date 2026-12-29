@@ -492,9 +492,17 @@ async function primed(renderer, root, scene, yieldEach, at = (work) => work()) {
   scene.traverse((o) => { if (o.isLight) lamps.push(o); });
   const was = renderer.getScissorTest();
   const dot = (o) => {
-    const { frustumCulled, visible, children } = o;
+    const { frustumCulled, visible, children, onBeforeRender } = o;
     const pending = renderer.shadowMap.needsUpdate;
     Object.assign(o, { frustumCulled: false, visible: true, children: [] });
+    // What chooses its own runs by the eye (bundle.js, figures.js throng()) may find nothing to show nobody: then one triangle of it.
+    if (o.isBatchedMesh) o.onBeforeRender = (...a) => {
+      onBeforeRender.apply(o, a);
+      if (o._multiDrawCount) return;
+      o._multiDrawStarts[0] = 0;
+      o._multiDrawCounts[0] = 3;
+      o._multiDrawCount = 1;
+    };
     alone.children = [...lamps, o];                                    // lent, not moved
     renderer.shadowMap.needsUpdate = false;
     renderer.setScissorTest(true);
@@ -502,7 +510,7 @@ async function primed(renderer, root, scene, yieldEach, at = (work) => work()) {
     renderer.render(alone, nobody);
     renderer.setScissorTest(was);
     renderer.shadowMap.needsUpdate = pending;
-    Object.assign(o, { frustumCulled, visible, children });
+    Object.assign(o, { frustumCulled, visible, children, onBeforeRender });
   };
   while (left.length && !gl.isContextLost()) {
     const some = [];
@@ -1331,7 +1339,10 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // Whether the graphics context is gone, or turns out to be within LOST_MS: until the page is told, all that is asked of it fails without a word.
   async function contextWent() {
     const gen = generation;
-    if (!lost && !renderer.getContext().isContextLost()) await new Promise((go) => setTimeout(go, LOST_MS));
+    const gl = renderer.getContext();
+    if (!lost && !gl.isContextLost()) await new Promise((go) => setTimeout(go, LOST_MS));
+    // Gone, and the page not told yet: whoever asks goes by what onLost() leaves, so they wait for it.
+    while (!lost && !disposed && gen === generation && gl.isContextLost()) await new Promise((go) => setTimeout(go, 10));
     return lost || gen !== generation || renderer.getContext().isContextLost();
   }
   // Resolves with the room once it stands again after a loss, or with null when it will not.
@@ -1471,7 +1482,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       freeScores = null;
       request();
     })().catch(async (e) => {
-      if (disposed || await contextWent()) return;
+      if (disposed || gen !== generation || await contextWent()) return;
       console.warn('world: the village did not build', e);             // the room goes on without it, its door on the sky
       annexOf = null;
     }).finally(() => {
@@ -1882,6 +1893,9 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     async annex(make, { ahead = false } = {}) {
       aheadMake = ahead ? make : null;
       if (!ahead) annexOf = make;
+      const ours = () => !disposed && (ahead ? aheadMake : annexOf) === make;
+      // Asked for while the room is on its way back after a loss: there is nothing to build it into yet.
+      if (make && !room && generation && (!(await standsAgain()) || !ours())) return !!room?.annex;
       for (;;) {
         const gen = generation;
         if (ahead && room) await furnish(room, pacer(false), make);
@@ -1889,7 +1903,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         if (gen === generation || !make || room?.annex) return !!room?.annex;
         // The context went while it was built, and what there was of it: once the room stands again it is built anew.
         if (!room && !(await standsAgain())) return false;
-        if (disposed || (ahead ? aheadMake : annexOf) !== make) return !!room?.annex;
+        if (!ours()) return !!room?.annex;
       }
     },
     // The visitor has come while it was being built ahead.

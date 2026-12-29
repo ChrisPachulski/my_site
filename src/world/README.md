@@ -961,6 +961,9 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
   a new finish goes in the smallest sort that will have it, and only `floor` and `stone` can mirror;
 - a map's slope goes in `vlRise`, not in `hgt`: a height read by `dFdx` has one slope for every four pixels, and shows as blocks close to;
 - noise is read from one table of random numbers the card draws once (`randoms()`); worked out in the shader it doubled the frame;
+- a loop over the lamps in every pixel is dear: `vlMirror` over 0.02 puts a pixel through the one in `vlGlints()`, and the wet street has only the lamps in view in it (`mirrored()`, `sight.js`), which won
+  about 1 ms of a frame. Do not write a second such loop, nor wet a wide floor that needs none; a lamp looked up by a number from another list is as dear as the whole loop, so the list itself is made short;
+- work done in every pixel adds up, text that no pixel runs costs next to nothing: from one landing to the next richer finishes took 1.9 ms by day at the street's mouth, no single one to blame. Time a new one there;
 - after hours the paving is wet (`MIRROR`): it shows the sky, the rows' lit windows and every lantern, from their places and not from a second render;
 - leaves, grass and the far trees are plain cards with their shape cut out in the shader (`CUTOUT`, the sort `cards`), their edges smoothed
   by the canvas's own samples where it has them. They take light without highlights (`hit`, `material.js`). A leaf thinner than a pixel runs together with its neighbour, so there are fewer and larger ones
@@ -1026,6 +1029,11 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   body's parts from one figure and the head from another *of the same file*, bone by bone, sized to this one. The skin of the arms, hands and feet takes the colours and the finish that come with
   the head, so a badger's head has a badger's hands. `dye` gives a cloth, named by its middle colour by day, another ramp; `less` leaves cloths off. What a lender holds is not lent, but it is
   best not to leave off an apron or a cloak: the shade baked under it shows.
+- **What they hold** is lent too: `like.holds` names whoever has the same basket, purse, staff, loaf or lantern in the same hand, so that it is in the file once. It is turned from the lender's pose to
+  this one's, and hangs plumb. `like.plumb` does so for a cloak that was draped on somebody bent over a table, and draws in its flare (`DRAWN`).
+- **One draw.** `throng()` puts everybody of a district, keepers and pigeons too, in one geometry on one material, and writes how their parts are turned, where they stand and what their face is into a
+  small picture, a row to each, that the shader reads. Their own meshes stay in the scene, undrawn (their material is not visible): they say who is seen and at which level, and carry the shades and glows. So a change to how a figure is
+  shaded goes in `dress()`, which serves both ways of drawing (the companion and its friends are still drawn by themselves).
 - **To add one**: a line in `COMPANY` in `world-models/town/forecourt.py` (or `south_people.py`), day and night, with a pose function, who lends, and dyes from `WORN`: undyed wool and linen, ochre, rust,
   madder, dull blue, with a strong colour (`people.CLOTH`) on one in ten. The same place goes in the plan; the unit tests hold the two together. No two within sight of each other have
   body, head and colours the same. A toga or a cloak hangs right on the arm it was made for and no other: `draped()` holds it so. The library's owl and frog have heads of their own on lent bodies (`head_of()`).

@@ -146,12 +146,12 @@ async function signs(url) {
         return true;
       }, id);
       const aimed = stood && await until(([k, word]) => window.__village.probe().line === k && (document.documentElement.getAttribute('data-walk-aim') ?? '').startsWith(word + ' '), [id, verb ?? 'read']);
-      const whole = aimed && await page.evaluate(() => {
+      const whole = aimed && await until(() => {                      // the sign is placed as it is next drawn, a frame after the aim
         const { scene, camera } = window.__world.inspect();
         const m = scene.getObjectByName('village-sign');
         const half = m.geometry.parameters.width / 2;
         return m.visible && [[-half, 0], [half, 0], [half, m.userData.tall], [-half, m.userData.tall]].every(([x, y]) => { const p = m.position.clone().set(x, y, 0).applyMatrix4(m.matrixWorld).project(camera); return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z < 1; });
-      });
+      }, null, 2000);
       if (aimed) await page.keyboard.press('KeyF');
       const open = aimed && await until(([slug, title]) => window.location.pathname === '/writing/' + slug + '/' && document.querySelector('.article-modal-panel #article-title')?.textContent.trim() === title, [post.slug, post.title]);
       if (open) await page.keyboard.press('Escape');
