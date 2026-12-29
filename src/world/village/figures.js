@@ -64,15 +64,15 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   float ew = fgAt[0].x; float wide = fgAt[0].y; float brow = fgAt[0].z; float old = fgAt[1].x; float smile = fgAt[1].y; float beard = fgAt[1].z; float red = fgAt[2].x; float bald = max(0.0, fgAt[2].y); float cap = max(0.0, -fgAt[2].y); float tall = fgAt[2].z;
   float ax = abs(q.x); float front = smoothstep(0.040, 0.062, q.z); float relief = 0.0;
   float blot = vlNoise(q * 130.0 + 5.0); float fine = vlNoise(q * 420.0);
-  float cloud = vlNoise(q * 46.0 + 13.0); float pore = vlNoise(q * 780.0);
-  paint *= 1.0 + (0.13 * (blot - 0.5) + 0.09 * (cloud - 0.5)) * vec3(0.45, 1.0, 1.15) + (0.10 * (fine - 0.5)) * fgFade(0.0024, px) - 0.10 * smoothstep(0.60, 0.80, pore) * fgFade(0.0014, px);
-  relief += 0.30 * (fine - 0.5) * fgFade(0.0024, px) - 0.22 * smoothstep(0.58, 0.80, pore) * fgFade(0.0014, px);
+  float cloud = vlNoise(q * 46.0 + 13.0); float pore = vlNoise(q * 540.0);
+  paint *= 1.0 + (0.13 * (blot - 0.5) + 0.09 * (cloud - 0.5)) * vec3(0.45, 1.0, 1.15) + (0.10 * (fine - 0.5)) * fgFade(0.0024, px) - 0.13 * smoothstep(0.58, 0.80, pore) * fgFade(0.0022, px);
+  relief += 0.30 * (fine - 0.5) * fgFade(0.0024, px) - 0.34 * smoothstep(0.56, 0.80, pore) * fgFade(0.0022, px);
   vec3 left = fgAt[3];
   // a face is not of one colour: yellower over the brow, redder across the middle, cooler round the mouth and the jaw; and none of it is even
   float high = smoothstep(0.104, 0.130, q.y); float low_ = smoothstep(0.046, 0.016, q.y);
   paint *= mix(vec3(1.0), vec3(1.02, 1.015, 0.93), high * front) * mix(vec3(1.0), vec3(0.955, 0.985, 1.03), low_ * smoothstep(-0.05, 0.02, q.z));
   float patch_ = vlNoise(q * 74.0 + 31.0); paint *= mix(vec3(1.0), vec3(1.0, 0.86, 0.82), 0.55 * smoothstep(0.52, 0.86, patch_)) * mix(vec3(1.0), vec3(1.05, 1.07, 1.05), 0.6 * smoothstep(0.46, 0.18, patch_));
-  fgGloss += 0.10 * (vlNoise(q * 210.0 + 9.0) - 0.5) * fgFade(0.0048, px) - 0.06 * smoothstep(0.55, 0.80, pore) * fgFade(0.0014, px);      // and shines unevenly, or it is wax
+  fgGloss += 0.10 * (vlNoise(q * 210.0 + 9.0) - 0.5) * fgFade(0.0048, px) - 0.09 * smoothstep(0.55, 0.80, pore) * fgFade(0.0022, px);      // and shines unevenly, or it is wax
   // blood: cheeks, the nose's end, ears, chin; and paler over the brow's bone
   vec3 c = (vec3(ax, q.yz) - vec3(0.046 * wide, 0.060, 0.062)) / vec3(0.017, 0.015, 0.022);
   float warm = 0.75 * exp(-dot(c, c)) + 0.85 * exp(-dot(q - vec3(0.0, 0.052, 0.112), q - vec3(0.0, 0.052, 0.112)) / 0.00018) + 0.35 * exp(-dot(q - vec3(0.0, -0.006, 0.090), q - vec3(0.0, -0.006, 0.090)) / 0.00020) + 0.6 * smoothstep(0.080, 0.088, ax) * step(q.z, 0.02);
@@ -124,16 +124,16 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   vec2 way = normalize(vec2(0.50 + 0.70 * tc, 0.62 - 0.90 * tc)); vec2 at = vec2(ax - 0.030, over);
   float hair = vlNoise(vec3(dot(at, vec2(-way.y, way.x)) / 0.00062, dot(at, way) / 0.0060, q.x > 0.0 ? 3.0 : 11.0));
   hair = mix(0.5, hair, fgFade(0.0013, px));
-  float thick = 0.0056 * brow * (1.0 - 0.50 * tc) * (0.72 + 0.28 * smoothstep(-0.05, 0.22, t));      // thin where it begins
+  float thick = 0.0062 * brow * (1.0 - 0.52 * tc) * (0.80 + 0.20 * smoothstep(-0.05, 0.18, t));      // thin where it begins
   float line = (1.0 - smoothstep(thick * 0.50, thick * 1.25, abs(over) + (hair - 0.5) * thick * 1.3)) * smoothstep(-0.07, 0.10, t) * (1.0 - smoothstep(0.90, 1.05, t)) * front;
-  paint = mix(paint, fgHairs * (0.70 + 1.1 * hair) + paint * 0.10, line * (0.84 - 0.22 * old) * (0.62 + 0.38 * smoothstep(0.30, 0.62, hair)) * (0.70 + 0.30 * smoothstep(-0.02, 0.20, t)));
+  paint = mix(paint, fgHairs * (0.55 + 0.9 * hair), line * (0.94 - 0.25 * old) * (0.86 + 0.14 * smoothstep(0.35, 0.60, hair)));
   relief += line * (hair - 0.5) * 0.9;
   // years: lines over the brow, at the eyes' corners, spots
   // three over the brow, bowed as the brows lift them, no two of one depth, each broken once or twice and gone before the temples; and two between the brows
   float lift_ = q.y - 0.0017 * (1.0 - cos(min(ax, 0.05) * 90.0)) - 0.0034 * (vlNoise(vec3(q.x * 30.0, 3.0, 1.0)) - 0.5);
   float at_ = (lift_ - 0.1205) / 0.0098; float which = floor(at_ + 0.5); float off_ = (at_ - which) * 0.0098;
   float deep_ = step(-0.5, which) * step(which, 2.5) * (0.55 + 0.45 * vlHash(vec3(which, 5.0, 2.0))) * smoothstep(0.22, 0.50, vlNoise(vec3(q.x * 40.0 + which * 7.0, which * 3.0, 4.0))) * smoothstep(0.052, 0.018, ax + 0.004 * which);
-  float lines = 0.8 * deep_ * (1.0 - smoothstep(0.0002, 0.0028, abs(off_))) * front;
+  float lines = 0.95 * deep_ * (1.0 - smoothstep(0.0002, 0.0028, abs(off_))) * front;
   lines = max(lines, 0.8 * (1.0 - smoothstep(0.0002, 0.0014, abs(ax - 0.0062 - 0.05 * (q.y - 0.1)))) * smoothstep(0.094, 0.099, q.y) * smoothstep(0.116, 0.108, q.y) * front);
   vec2 feet = vec2(ax - ew - 0.0150, q.y - 0.0870); float far_ = length(feet);
   float crow = pow(0.5 + 0.5 * cos(atan(feet.y, max(feet.x, 1e-4)) * 8.0 + 0.4), 5.0) * smoothstep(0.0030, 0.0060, far_) * smoothstep(0.0170, 0.0100, far_) * step(0.0, feet.x);
@@ -281,6 +281,10 @@ if (fgKind == 56.0) {                                                 // a dark 
   diffuseColor.rgb *= mix(vec3(0.99, 1.04, 1.09), vec3(1.00, 0.91, 0.88), smoothstep(0.30, 0.68, blood));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.29, 0.21), 0.42 * smoothstep(0.34, 0.03, vFg.y) * smoothstep(0.30, 0.62, vlNoise(vFg * vec3(60.0, 24.0, 60.0))));
 }
+if (fgHead.w > 0.0 && fgKind == 51.0) {                                // under the jaw, on the throat and the head's own root: a shade that grows, or the jaw's shadow was all there was, with its edge
+  vec3 q = (vFg - fgHead.xyz) / fgHead.w;
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.58, 0.55), smoothstep(-0.115, -0.030, q.y) * smoothstep(0.004, -0.014, q.y - 0.10 * max(0.0, 0.04 - q.z)) * smoothstep(-0.05, 0.0, q.z) * smoothstep(0.085, 0.045, abs(q.x)));
+}
 if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
   vec3 q = (vFg - fgHead.xyz) / fgHead.w; float px = fgPx / fgHead.w;
   if (fgKind == 51.0) fgUp = vec2(fgUp.x + fgFace(q, px, diffuseColor.rgb), fgUp.y);
@@ -311,7 +315,7 @@ vec3 vlPaint = diffuseColor.rgb;`);
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   // Fur and wool catch the light along their edge; blood shows through skin where it turns away.
   if (fgKind >= 52.0 && fgKind <= 56.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
-  else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.17, 0.055, 0.035) * edge * edge + diffuseColor.rgb * vec3(0.030, 0.012, 0.008);
+  else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.17, 0.055, 0.035) * edge * edge + diffuseColor.rgb * (vec3(0.030, 0.012, 0.008) + FG_WASH * 0.9 * vec3(0.105, 0.072, 0.052));      // and by day what the paving throws back
   else if (fgKind == 60.0 || fgKind == 61.0) {                       // a window's worth of sky in a wet eye, wherever the sun is
     vec3 r = reflect(-normalize(vViewPosition), normal);
     float w = pow(max(dot(r, normalize(vec3(-0.42, 0.62, 0.66))), 0.0), fgKind == 60.0 ? 420.0 : 26.0);
