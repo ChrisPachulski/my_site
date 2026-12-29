@@ -346,22 +346,21 @@ def planted(m):
 
 
 def border(m):
-    """Along the kerb either side of the steps: clumps of lavender and thyme a hand from the paving, thick and thin, with gaps where people step over."""
+    """Along the kerb either side of the steps: one long hedge of lavender a hand from the paving, clump against clump, with gaps where people step over."""
     r = tkit.rng('edge-border')
-    green, bloom = [], []
+    bloom = []
     for s in (-1, 1):
         x = 14.4
         while x < 26.4:
             if 19.0 < x < 19.9 or r.random() < 0.13:
                 x += 0.8
                 continue
-            q, z = 0.19 + 0.12 * r.random(), 31.86 - 0.28 * r.random()
-            M = shift(s * x, -0.04, z)
-            green += [M @ G for G in flora.foliage([(0, q * 0.9, 0, q, 0.9)], int(11 + 26 * q), 0.27, ('border', s, round(x, 1)), n=1).mats]
-            if r.random() < 0.7:
-                bloom += [M @ place(0.55 * q * math.sin(a), q * 0.95, 0.55 * q * math.cos(a), 360 * r.random()) @ rot('x', 14) @ size(0.34, 0.24 + 0.08 * r.random(), 0.34) for a in [TAU * k / 5 + r.random() for k in range(5)]]
-            x += q * (1.3 + 1.2 * r.random())
-    m.add('stone-sprig-olive', scatter(flora.card(n=1), green))
+            q, z = 0.19 + 0.10 * r.random(), 31.84 - 0.26 * r.random()
+            for k in range(int(22 * q) + 4):                        # one cushion: wands from one root, the outer ones leaning over
+                a, d = 2.4 * k + 0.5 * r.random(), math.sqrt((k + 0.5) / (22 * q + 4))
+                tall = (0.46 - 0.10 * d) * (0.85 + 0.3 * r.random()) * (0.7 + 1.2 * q)
+                bloom.append(place(s * x + 0.62 * q * d * math.sin(a), -0.045, z + 0.62 * q * d * math.cos(a), math.degrees(a)) @ rot('x', 34 * d) @ rot('y', 180 * r.random()) @ size(0.40, tall, 0.40))
+            x += q * (1.15 + 0.75 * r.random())
     m.add(LAVENDER, scatter(flora.card(n=1), bloom))
     blades = []                                                     # and thin grass between them and out under the olives, thickest by a stem or a stone
     while len(blades) < 430:
@@ -369,7 +368,7 @@ def border(m):
         near = min(math.hypot(s * x - bx, z - bz) for bx, bz in [(b[0], b[1]) for b in BUSHES] + [(-19.5, 27.0), (20.0, 27.5)])
         if near < 0.3 or not detail.open_ground(s * x, z) or r.random() > 0.16 + math.exp(-((near - 0.9) / 0.9) ** 2) + 0.35 * (z > 31.0):
             continue
-        blades.append(place(round(s * x, 2), -0.05, round(z, 2), 30 * int(12 * r.random())) @ size(0.55, (0.20, 0.28, 0.40)[int(3 * r.random() ** 1.5)], 0.55))
+        blades.append(place(round(s * x, 2), -0.05, round(z, 2), 30 * int(12 * r.random())) @ size(0.52, (0.20, 0.30, 0.42)[int(3 * r.random() ** 1.3)], 0.52))
     m.add('stone-blade-grass', scatter(flora.card(1.0), blades))
 
 

@@ -436,7 +436,7 @@ function unpack(source) {
 
 // What a figure borrows: like, from its file (world-models/town/forecourt.py, like()), is { body, head, limbs: whose, of the same file (limbs: arms,
 // hands and feet alone, for a body that is lent without); size: the head's against the
-// body; dye: [[the middle colour of a cloth's ramp by day, the ramp it wears instead], ...]; less: those colours, left off, and 'tail'; skin: the ramp of a face's skin, neck's and hands', instead of the head's own; iris, hair: its eyes' two colours, its hair's and beard's ramp }. Each part is rigid to one bone
+// body; shut: its eyes are; dye: [[the middle colour of a cloth's ramp by day, the ramp it wears instead], ...]; less: those colours, left off, and 'tail'; skin: the ramp of a face's skin, neck's and hands', instead of the head's own; iris, hair: its eyes' two colours, its hair's and beard's ramp }. Each part is rigid to one bone
 // and the skeletons are one, joint for joint, so a part is taken from its own joint to this figure's and sized as this one is. What the lender holds stays
 // with them, and the body's skin is the head's. Gives pieces as makeFigure() gathers them, and the face that comes with the head.
 const DRAWN = 0.36;                                                    // how much of a cloak's flare is left
@@ -448,7 +448,7 @@ function lent({ THREE }, source, bones) {
   const out = [];
   let face = null;
   const of = (name) => {
-    const s = source.parent.getObjectByName('fig-' + name);
+    const s = source.kin ? source.kin('fig-' + name) : source.parent.getObjectByName('fig-' + name);
     if (!s) throw new Error('village: ' + source.name + ' borrows from ' + name + ', who is not in its file');
     unpack(s);
     s.updateMatrixWorld(true);
@@ -542,10 +542,11 @@ function lent({ THREE }, source, bones) {
         return top ? [0, 0] : yoke || /arm|hand/.test(name) ? [0.74, 0.5] : [0.5, 0.25];
       });
       const laid = { ...pick(color, 4), getX: (k) => Math.max(least[k][0], color.getX(from[k])), getY: (k) => Math.max(least[k][1], color.getY(from[k])), getZ: (k) => Math.max(finish === 'weave' && least[k][0] > 0.7 ? 0.27 : 0, color.getZ(from[k])) };
+      const shut = top && like.shut && (finish === 'eye' || finish === 'glow');      // asleep: the ball of the eye is the lid's
       out.push({
-        finish: own_ && finish === flesh_ ? skin.finish : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
+        finish: shut || (own_ && finish === flesh_) ? skin.finish : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
         bone: (k) => own.get(theirs[partOf(o, from[k])].name).i,
-        ramp: dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
+        ramp: shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
       });
     });
     if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size] };
@@ -675,8 +676,58 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   return mesh;
 }
 
-// source: the figure's node in its file (index.js), or a stand-in's.
-export async function makeFigure(ctx, actor, uniforms, source, breathe = async () => {}) {
+// A figure's node with corners brought together, a quarter of them left: what somebody is made of in a fifth of the time, for whoever is seen from across the square
+// until their own body is there (makeFigure(), rough). Those who lend are asked for theirs in the same way (kin).
+const ROUGH = { step: 0.035, still: 0.06 };
+const COARSE = new WeakMap();
+function coarse(ctx, source) {
+  if (COARSE.has(source)) return COARSE.get(source);
+  const { THREE } = ctx;
+  unpack(source);
+  source.updateMatrixWorld(true);
+  const all = new THREE.Group();
+  Object.assign(all, { name: source.name, userData: source.userData, kin: (name) => { const s = source.parent.getObjectByName(name); return s && coarse(ctx, s); } });
+  const v = new THREE.Vector3();
+  source.traverse((o) => {
+    if (!o.isMesh) return;
+    const { index, userData, attributes } = o.geometry;
+    const { position, normal, color } = attributes;
+    const step = WEAR[userData.finish]?.[2] > 60 ? 0.02 : ROUGH.step;     // a light keeps its shape
+    const first = new Map();
+    const to = Array.from({ length: position.count }, (_, i) => {
+      v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+      const key = [...v.toArray().map((a) => Math.floor(a / step)), color.getW(i), Math.round(color.getZ(i) * 5), normal.getZ(i) > 0].join();
+      if (!first.has(key)) first.set(key, i);
+      return first.get(key);
+    });
+    const kept = new Map();
+    const own = (i) => (kept.has(i) ? kept : kept.set(i, kept.size)).get(i);
+    const at = [];
+    for (let t = 0; t < index.count; t += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => to[index.getX(t + k)]);
+      if (a !== b && b !== c && c !== a) at.push(own(a), own(b), own(c));
+    }
+    const g = new THREE.BufferGeometry();
+    for (const [name, { itemSize }] of Object.entries({ position, normal, color })) {
+      const from = attributes[name];
+      const get = [(i) => from.getX(i), (i) => from.getY(i), (i) => from.getZ(i), (i) => from.getW(i)];
+      const to_ = new Float32Array(kept.size * itemSize);
+      for (const [i, k] of kept) for (let q = 0; q < itemSize; q += 1) to_[k * itemSize + q] = get[q](i);
+      g.setAttribute(name, new THREE.BufferAttribute(to_, itemSize));
+    }
+    g.setIndex(at);
+    g.userData = userData;
+    const mesh = new THREE.Mesh(g, o.material);
+    Object.assign(mesh, { userData: o.userData, matrixAutoUpdate: false });
+    mesh.matrix.copy(o.matrixWorld);
+    all.add(mesh);
+  });
+  COARSE.set(source, all);
+  return all;
+}
+
+// source: the figure's node in its file (index.js), or a stand-in's. rough: made of the coarse copy; fill() then makes their own body, and take() puts it on them.
+export async function makeFigure(ctx, actor, uniforms, source, breathe = async () => {}, rough = false) {
   const { THREE, mode, rig } = ctx;
   const who = actor[mode];
   if (who.kind === 'nobody') return nobody(THREE, actor);
@@ -685,32 +736,62 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
   const paint = painter(ctx);
-  const mass = gather(ctx);
-  unpack(source);
-  await breathe();
-  source.updateMatrixWorld(true);
-  const ramps = [];                                                  // a primitive's colours, and each of its vertices' place on them
-  source.traverse((o) => {
-    if (!o.isMesh) return;
-    const { ramp, finish } = o.geometry.userData;
-    if (!ramp) return void mass.add(o, o.matrixWorld, paint(o.userData.paint));      // a stand-in's
-    const [kind, rough, light = 0] = WEAR[finish];
-    const { color, position, normal } = o.geometry.attributes;
-    const plain = { itemSize: 4, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: () => 128 / 255, getW: (i) => color.getW(i) };
-    mass.add({ geometry: { attributes: { position, normal, color: plain }, index: o.geometry.index } }, o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
-    ramps.push({ at: color, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
-  });
-  const loan = source.userData.like ? lent(ctx, source, bones) : null;
-  for (const { finish, ramp, color, position, normal, index, bone } of loan?.parts ?? []) {
-    const [kind, rough, light = 0] = WEAR[finish];
-    mass.add({ geometry: { attributes: { position, normal, color: { ...color, getZ: () => 128 / 255, getW: (i) => bone(i) / 255 } }, index } }, source.matrixWorld.clone().identity(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
-    ramps.push({ at: { count: position.count, getZ: color.getZ }, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
+  const from = actor.verb ? FROM : CROWD.from;
+  // Their body, all levels of it in one geometry, [first corner, how many] each; and the face it came with.
+  async function embody(source, rough) {
+    const mass = gather(ctx);
+    unpack(source);
+    await breathe();
+    source.updateMatrixWorld(true);
+    const ramps = [];                                                  // a primitive's colours, and each of its vertices' place on them
+    // like.whole: another of its file whose every part this one wears, in a pose and at a size of its own; dye: its colours, as lent() has them; shut: its eyes are; less: the bones it goes without, by the first of their names.
+    const { like } = source.userData;
+    const twin = like?.whole && (source.kin ? source.kin('fig-' + like.whole) : source.parent.getObjectByName('fig-' + like.whole));
+    if (like?.whole && !twin) throw new Error('village: ' + source.name + ' is made as ' + like.whole + ', who is not in its file');
+    if (twin) { unpack(twin); twin.updateMatrixWorld(true); }
+    const grown = new THREE.Matrix4().makeScale(...Array(3).fill(twin ? bones[0][2][1] / twin.userData.bones[0][2][1] : 1));
+    const dyes = new Map(twin ? like.dye : []);
+    const bare = twin && like.less ? bones.map(([name]) => like.less.includes(name.split('.')[0])) : null;
+    const kept = ({ index, attributes: { color } }) => {                 // the faces of the bones that are left
+      const all = Array.from({ length: index.count }, (_, i) => index.getX(i));
+      return new THREE.BufferAttribute(new Uint32Array(all.filter((_, i) => !bare[Math.round(color.getW(all[i - (i % 3)]) * 255)])), 1);
+    };
+    for (const from of twin ? [source, twin] : [source]) from.traverse((o) => {
+      if (!o.isMesh) return;
+      let { ramp, finish } = o.geometry.userData;
+      if (!ramp) return void mass.add(o, o.matrixWorld, paint(o.userData.paint));      // a stand-in's
+      if (from === twin) {
+        if (like.shut && (finish === 'eye' || finish === 'glow')) [ramp, finish] = [like.shut, 'hide'];
+        ramp = dyes.get(ramp[Math.min(1, ramp.length - 1)][0]) ?? ramp;
+      }
+      const [kind, rough, light = 0] = WEAR[finish];
+      const { color, position, normal } = o.geometry.attributes;
+      const plain = { itemSize: 4, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: () => 128 / 255, getW: (i) => color.getW(i) };
+      mass.add({ geometry: { attributes: { position, normal, color: plain }, index: from === twin && bare ? kept(o.geometry) : o.geometry.index } }, from === twin ? new THREE.Matrix4().multiplyMatrices(grown, o.matrixWorld) : o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
+      ramps.push({ at: color, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
+    });
+    const loan = like && !twin ? lent(ctx, source, bones) : null;
+    for (const { finish, ramp, color, position, normal, index, bone } of loan?.parts ?? []) {
+      const [kind, rough, light = 0] = WEAR[finish];
+      mass.add({ geometry: { attributes: { position, normal, color: { ...color, getZ: () => 128 / 255, getW: (i) => bone(i) / 255 } }, index } }, source.matrixWorld.clone().identity(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
+      ramps.push({ at: { count: position.count, getZ: color.getZ }, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
+    }
+    const geometry = mass.build();
+    await breathe();
+    dyed(geometry, ramps);
+    await breathe();
+    let levels;
+    if (rough) {
+      const [whole, still] = thinned(ctx, geometry, [ROUGH.still]);
+      levels = [...from.map(() => whole), still];
+    } else levels = actor.verb ? levelsOf(ctx, geometry, STEPS) : thinned(ctx, geometry, CROWD.steps);
+    return { geometry, levels, rough, face: loan?.face ?? source.userData.face };
   }
+  const plain = !source.userData.like && !source.children.some((o) => o.geometry?.userData.ramp);      // a stand-in is coarse as it is
+  const first_ = await embody(rough && !plain ? coarse(ctx, source) : source, rough && !plain);
+  let { geometry, levels } = first_;
   const turns = new Float32Array(PARTS * 16);
-  const geometry = mass.build();
-  await breathe();
-  dyed(geometry, ramps);
-  const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, loan?.face ?? source.userData.face, bones.findIndex(([name]) => name === 'head')));
+  const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, first_.face, bones.findIndex(([name]) => name === 'head')));
   mesh.name = 'actor-' + actor.id;
 
   const root = new THREE.Group();
@@ -723,6 +804,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     return { o, parent, back: new THREE.Matrix4().makeTranslation(-head[0], -head[1], -head[2]) };
   });
   for (const { o, parent } of joints) (parent < 0 ? root : joints[parent].o).add(o);
+  const orbs = ['orb0', 'orb1', 'orb2'].flatMap((name) => (rest.has(name) ? [{ o: rest.get(name).o, at: rest.get(name).o.position.clone() }] : []));      // lights that float over a hand
   const trunk = bones.find(([, parent]) => parent < 0)[0];
   const skin = new THREE.Matrix4();
   function settle() {
@@ -751,17 +833,13 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   for (const name of rest.keys()) turn(name);
   raise(lift);
   settle();
-  const { position, vlPart } = geometry.attributes;
   const v = new THREE.Vector3();
   let top = 0;
-  for (let i = 0; i < position.count; i += 1) top = Math.max(top, v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)).y);
+  { const { position, vlPart } = geometry.attributes; for (let i = 0; i < position.count; i += 1) top = Math.max(top, v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)).y); }
   const headY = v.setFromMatrixPosition(rest.get('head')?.o.matrixWorld ?? root.matrixWorld).y;
   const beastly = who.kind in BEAST;
   const box = { h: top, r: beastly ? 0.24 : actor.pose === 'sit' ? 0.31 : 0.27 };
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, top * 0.5, 0), top * 0.5 + 0.9);
-  const from = actor.verb ? FROM : CROWD.from;
-  await breathe();
-  const levels = actor.verb ? levelsOf(ctx, geometry, STEPS) : thinned(ctx, geometry, CROWD.steps);
   await breathe();
   const around_ = new THREE.Box3();
   const span = new THREE.Vector3(1.2, top, 1.2);
@@ -802,6 +880,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       const beat = (s / 1.9) % 1;                                    // up slowly, a held breath, down fast, a rest on the iron
       k = 1 - (beat < 0.5 ? smooth(beat / 0.5) : beat < 0.62 ? 1 : beat < 0.7 ? 1 - ((beat - 0.62) / 0.08) ** 2 : 0);
     } else if (actor.pose === 'hold') k = 0.5 - 0.5 * Math.cos(s * 2.1);                    // the bellows
+    else if (actor.claps) k = smooth(clamp(Math.sin(s * 0.5) * 3 - 0.6, 0, 1)) * (0.5 - 0.5 * Math.cos(s * 15));      // a burst of it, and hands together between
     else k = smooth(clamp(Math.sin(s * (actor.pose === 'point' ? 0.9 : 0.6)) * 3 - 1.6, 0, 1));   // a counter put down, a finger on the sum, a hand opened
     const now = (name) => (act[name] ? between(p(name), act[name], k) : p(name));
     const spine = now('spine');
@@ -818,6 +897,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       turn('forearm.' + side, now('forearm.' + side));
       turn('hand.' + side, now('hand.' + side));
     }
+    orbs.forEach(({ o, at }, i) => { const a = s * (0.9 + 0.16 * i) + i * 2.1; o.position.set(at.x + 0.022 * Math.sin(a * 1.7), at.y + 0.045 * Math.cos(a), at.z + 0.045 * Math.sin(a)); });
     turn('tail', null, 0, 0.2 * Math.sin(s * 1.1), 0);
     turn('tail2', null, 0, 0.28 * Math.sin(s * 1.1 - 0.7), 0);
   }
@@ -926,7 +1006,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     ceded = k;
     if (!way) shaded(actor.shade);
   }
-  const shine = actor.verb ? null : shining(ctx, geometry, mesh);            // a lantern, a light over a hand, a hoop of it
+  const shine = actor.verb && !source.userData.glows ? null : shining(ctx, geometry, mesh, source.userData.glows);            // a lantern, a light over a hand, a hoop of it
   const others = way && (WALKERS.get(ctx) ?? WALKERS.set(ctx, []).get(ctx));      // everybody who walks
   others?.push(mesh.position);
   let aside = 0;                                                       // metres to their right: two who meet each give way by it
@@ -1013,7 +1093,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   // its parts shine at.
   function likeness() {
     mesh.updateMatrixWorld(true);
-    const { normal, color, vlAux } = geometry.attributes;
+    const { position, normal, color, vlAux, vlPart } = geometry.attributes;
     const [from, count] = levels.at(-1);
     const by = new Map();
     for (let i = from; i < from + count; i += 3) {
@@ -1039,7 +1119,17 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
     });
   }
-  return { id: actor.id, actor, mesh, turns, geometry, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  // Their own body, for one who was made rough: { geometry, levels }; and it put on, in the pose they are in. Null for who has it already.
+  const fill = first_.rough ? () => embody(source, false) : null;
+  function take(own) {
+    own.geometry.boundingSphere = geometry.boundingSphere;
+    own.geometry.setDrawRange(...own.levels[from.filter((d) => off_ > d).length]);
+    geometry.dispose();
+    ({ geometry, levels } = own);
+    mesh.geometry = this.geometry = geometry;
+    this.fill = null;
+  }
+  return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
@@ -1255,22 +1345,30 @@ function underfoot({ THREE }, many, over = 0.9985) {
 
 // The glow in the air about what somebody carries that is lit, and on level ground the light of it round their feet; null for who carries nothing lit. It lights
 // nothing else: a lamp of material.js's is worked out for every spot outdoors.
-function shining({ THREE }, { attributes: { position, color, vlAux, vlPart } }, mesh) {
+// lamp: where its light is and of what colour, for whoever carries it to be lit by (throng()); of several, the first.
+function shining(ctx, geometry, mesh, strong = 1) {
+  const { color, vlAux, vlPart } = geometry.attributes;
+  const by = new Map();                                                // the bone a light goes with: of its corners the one of most colour, for a light may be white in its middle
+  const much = (i) => Math.max(color.getX(i), color.getY(i), color.getZ(i)) - Math.min(color.getX(i), color.getY(i), color.getZ(i));
+  for (let i = 0; i < color.count; i += 1) if (vlAux.getY(i) === WEAR.lit[2] && !(much(i) <= much(by.get(vlPart.getX(i)) ?? -1))) by.set(vlPart.getX(i), i);
+  const all = [...by.values()].map((one) => glowing(ctx, geometry, mesh, one, by.size > 1, strong));
+  return all.length ? { lamp: all[0].lamp, at: (turns) => all.forEach((g) => g.at(turns)), dispose: () => all.forEach((g) => g.dispose()) } : null;
+}
+// one: a corner of the light; strong: how much of a glow it has; small: one of several, whose glow is by its own size and lays none on the ground.
+function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, mesh, one, small, strong) {
   const box = new THREE.Box3();
   const v = new THREE.Vector3();
-  let one = -1;
-  for (let i = 0; i < position.count; i += 1) if (vlAux.getY(i) === WEAR.lit[2]) { box.expandByPoint(v.fromBufferAttribute(position, i)); one = i; }
-  if (one < 0) return null;
+  for (let i = 0; i < position.count; i += 1) if (vlAux.getY(i) === WEAR.lit[2] && vlPart.getX(i) === vlPart.getX(one)) box.expandByPoint(v.fromBufferAttribute(position, i));
   const middle = box.getCenter(new THREE.Vector3());
-  const wide = 0.42 + box.getSize(v).length() * 0.5;
+  const wide = small ? box.getSize(v).length() * 1.7 : 0.42 + box.getSize(v).length() * 0.5;
   const { x, y, z } = mesh.position;
-  const level = wide < 0.7 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => Math.abs(height(x + a, z + b) - y) < 0.01);
+  const level = !small && wide < 0.7 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => Math.abs(height(x + a, z + b) - y) < 0.01);
   const geometry = new THREE.BufferGeometry();
   const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24), 3));
   geometry.setAttribute('corner', new THREE.BufferAttribute(new Float32Array([...CORNERS.flatMap((c) => [...c, 0]), ...CORNERS.flatMap((c) => [...c, 1])]), 3));
   geometry.setIndex(level ? [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6] : [0, 1, 2, 0, 2, 3]);
-  const tint = new THREE.Vector3(color.getX(one), color.getY(one), color.getZ(one));
+  const tint = new THREE.Vector3(color.getX(one), color.getY(one), color.getZ(one)).multiplyScalar(small ? 0.7 * strong : strong);
   const glow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms: { tint: { value: tint }, wide: { value: wide }, up: { value: 0 } },
     vertexShader: 'attribute vec3 corner; uniform float wide; uniform float up; varying vec3 vAt; varying float vUp; void main() { vAt = corner; vUp = up + corner.y * wide; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ' + (y + 0.012).toFixed(3) + ', o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xyz += vec3(corner.xy * wide, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',

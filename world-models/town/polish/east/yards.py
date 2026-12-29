@@ -504,7 +504,7 @@ def washing(m, z0=67.4, z1=76.2):
             zp = z0 + (z1 - z0) * prop
             m.add('stone-wood-worn', geo(join(tube([(x + 0.62, -0.02, zp + 0.14), (x + 0.3, 1.56, zp + 0.05), (x + 0.02, high(prop) - 0.10, zp)], [0.022, 0.020, 0.017], 9), tube([(x + 0.02, high(prop) - 0.11, zp), (x, high(prop) + 0.05, zp - 0.05)], [0.013, 0.009], 6), tube([(x + 0.02, high(prop) - 0.11, zp), (x, high(prop) + 0.05, zp + 0.05)], [0.013, 0.009], 6))))
     for (mat, _), (g, Ms) in sets.items():
-        lay(m, mat, g, Ms, 'day')
+        lay(m, walls.wash(mat), g, Ms, 'day')
     lay(m, 'stone-wood-worn', walls.peg(), pegs, 'day')
     B = place(41.86, -0.02, z1 - 0.32, 20)                              # against the pole: the basket it was carried in, and the tub
     wicker(m, B, 0.25, 0.24, False)

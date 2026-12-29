@@ -710,16 +710,25 @@ Lint with `npx eslint src scripts`. The baseline is 17 problems, all from before
 **The town ahead of the walk.** Five seconds after the room is up, once the page has been still for a moment, `World.jsx` has walk mode's chunk make its
 plan and build the town at the page's idle times (`walk.prepare()`, `engine.annex(make, { ahead })`), so the door is open when the visitor comes to walk. Only the register
 on screen is built, again after a switch; the page does not draw it. Not for a visitor who saves data, on a slow connection or with little memory.
-Who walks sooner hurries it (`engine.hurry()`), and the HUD says at the door that the town is on its way.
+Who walks sooner hurries it (`engine.hurry()`), may walk into the doorway meanwhile (`ROPE` in `walk.js`: as far as the still at its end holds; a change of either needs `CELLS` in `doorway.js` looked at again, from there), and the HUD says
+there that the town is on its way.
+
+**The people at the hand-over.** The door does not wait for everybody's own body: those on the square stand there made of a coarse copy (`coarse()` in
+`figures.js`, a corner every 35 mm), alive and to be asked, and get their own within a second or two of the town standing, all in one step (`fill()` in `village/index.js`). From the
+doorway nobody is nearer than eighteen metres. In the still they have a layer of their own (`people` in `CELLS`), upright and where the town has them when it comes, since nobody walks before it stands.
 
 **The door.** Once the room is up the engine fetches `doorway.js` (a chunk of its own) and one picture,
-`public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. That is all the page
-without walk mode loads of the town. The picture is an atlas (`CELLS`): the passage and the porch's floor seen flat, and the columns, the
-fountain and the town behind seen from one place, `EYE`. One pane closes the far end of the door's reveal, and its shader follows
-each line of sight through it to the passage, the floor, the columns' planes, the piazza or the fronts round it, and reads there what was seen
+`public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. A visitor who saves data, is on a slow line
+or has little memory gets no more of the town than that until they walk; for the others its files follow (above). The passage out to the porch, with its bronze leaves, is the room's own
+(`openings.glb`) and is drawn from the start. The picture is an atlas (`CELLS`): the porch's floor and the inlaid line seen flat, and the columns, the
+fountain and the town behind seen from one place, `EYE`. One pane closes the passage's far end, and its shader follows
+each line of sight through it to the floor, the columns' planes, the piazza or the fronts round it, and reads there what was seen
 of that spot. So the columns slide over the town as the camera moves, and from `EYE` it is the town's own frame.
 
-- The numbers in the shader (the passage 2.5 m to each side, the leaves, the columns' rows, the ground 0.45 m down) are the town's plan
+- **The passage is the same before the town stands and after.** Two things of the town's reached into it: three of its lamps after hours, which the engine
+  burns from the start of a walk and then hands over (`PORCH` in `engine.js`; `check-door.mjs` holds them to the town's own), and the open door, by which
+  the carried light goes even while it is shut (`floor.open` in `walk.js`).
+- The numbers in the shader (the columns' rows, the ground 0.45 m down) are the town's plan
   (`village/plan.js`, `world-models/town/civic.py`). When the town changes, run `node scripts/render-door-stills.mjs`; when those move, change them here too.
 - On the document's rail the door is in view at rest only in the resume section, from above; it passes by on the way from about to skills
   and from writing to contact.
@@ -756,6 +765,7 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `companion.js` | What the lead dachshund and its two friends, or the wyrmling, are doing. No three, no DOM. |
 | `batch.js`, `bundle.js` | `lays()`: the pieces the files lay many times (tiles, slabs, dentils, columns, leaves), written out where they stand. `makeBundle()`: a district's things joined into a few meshes, painted on their vertices, each drawn a chunk of ground at a time in one call. See What is not drawn. |
 | `material.js` | The material that draws them all, compiled in a few sorts. |
+| `wind.js` | What moves cloth: one gust that comes down the street and on over the piazza, and the lines the wash hangs on. Runs in the vertex shader of what stands (`material.js`); after hours at half strength, and not at all for who asked for less motion (`vlLift`, `index.js`). |
 | `distance.js` | What is too far to walk to: the mountains, and by day the clouds and the air. See The distance. |
 | `finish.js` | What each surface is made of, as shader source: `FINISH`, one per kind (slab, plaster, drum, wood, leaf and so on). See Surfaces. |
 | `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
@@ -1042,6 +1052,11 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **To add one**: a line in `COMPANY` in `world-models/town/forecourt.py` (or `south_people.py`), day and night, with a pose function, who lends, and dyes from `WORN`: undyed wool and linen, ochre, rust,
   madder, dull blue, with a strong colour (`people.CLOTH`) on one in ten. The same place goes in the plan; the unit tests hold the two together. No two within sight of each other have
   body, head and colours the same. A toga or a cloak hangs right on the arm it was made for and no other: `draped()` holds it so. The library's owl and frog have heads of their own on lent bodies (`head_of()`).
+- **One more of a kind.** `like: { whole }` takes every part of another figure of the file, in a pose and at a size of its own, with `dye` for its hide and `shut` for closed eyes: the fold's
+  sleeper, its gold hatchling and the one at the bowl are the two that are modelled there (`LITTER` in `west_cast.py`). `shut` closes a lent head's eyes too.
+- **The odeon's audience** is `LISTENERS` in `districts/east.js` and `COMPANY` in `east_cast.py`: eight on the seats, their legs as the lender's, because a lap's cloth was laid over those. `claps` gives
+  one a burst of clapping.
+- **Lights that float over a hand** are bones named `orb0` to `orb2` with a lit ball each. A figure that can be asked shows a glow round what it carries only if its model says `glows`.
 - **Shadows.** The shader has room for six in a district (`BODIES`): the six nearest the visitor, each in a slot of their own (`nearest()` in `index.js`). One who comes 1.2 m nearer than another takes the
   slot when that one's shadow has shrunk away, about half a second later, so none jumps. `shade` gives everybody a soft spot underfoot and, by day, a long one away from the sun,
   that dark (`shaded()`), which fades as the shader's comes (`cede()`). Whoever has no `shade` has a shadow only if they are among a district's first ten. Those of a district who stand share one draw call for it, which hangs on whoever of them walks: a district with nobody who walks shows none.
