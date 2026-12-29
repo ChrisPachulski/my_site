@@ -91,7 +91,7 @@ try {
           if (!mesh) return null;
           mesh.updateMatrixWorld(true);
           const g = mesh.geometry.attributes;
-          const turns = mesh.material.userData.uniforms.vlParts.value;
+          const turns = mesh.userData.turns ?? mesh.material.userData.uniforms.vlParts.value;
           const V = camera.position.constructor;
           const M = camera.matrixWorld.constructor;
           const own = new M();
