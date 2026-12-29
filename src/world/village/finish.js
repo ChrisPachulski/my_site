@@ -1135,7 +1135,7 @@ export const SURFACE = `
     }
     hgt = 0.02 * b;
     #ifdef VL_DAY
-    if (under) k = vec3(0.16, 0.19, 0.27) * (0.8 + 0.5 * b);
+    if (under) k = mix(vec3(0.16, 0.19, 0.27) * (0.8 + 0.5 * b), vec3(1.10, 1.18, 1.22), smoothstep(0.012, 0.040, px));      ${'' /* far off, what shows of it between two slabs is thinner than a pixel: dark, it drew them in dots */}
     #else
     if (under) k = vec3(0.85); else if (!bed_) k *= 1.06;                 ${'' /* the moon finds the open ground too: it was a black hole beside the lit way */}
     #endif
