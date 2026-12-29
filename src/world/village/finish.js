@@ -881,7 +881,6 @@ export const SURFACE = `
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.145, 0.185), 0.40 * smoothstep(120.0, 300.0, length(q.xz - vec2(0.0, 50.0))));
     #else
     k *= vec3(1.35, 1.95, 1.90);
-    vlLit = 0.50 * smoothstep(110.0, 210.0, length(q.xz - vec2(0.0, 50.0))) * smoothstep(0.55, 0.05, vVlSeed.y) * smoothstep(9.0, 2.0, q.y); vlPaint = vec3(0.056, 0.094, 0.190);      ${'' /* its foot in the mist */}
     #endif
   } else if (${is('blaze', 'mote')}) {
     vlPaint = vlBurn; vlLit = 1.0;
@@ -1438,9 +1437,6 @@ export const SURFACE = `
     k = mix(k, vec3(0.150, 0.180, 0.225) / max(vlPaint, vec3(0.02)), 0.24 * smoothstep(110.0, 300.0, length(g - vec2(0.0, 50.0))));      ${'' /* the air between, as the mountains have it (distance.js) */}
     #else
     k *= 1.13;
-    ${'' /* a thin mist lies over the low fields, thicker toward the hills' foot */}
-    vlLit = 0.78 * smoothstep(100.0, 200.0, length(g - vec2(0.0, 50.0))) * smoothstep(8.0, 0.5, q.y + 3.0 * (big - 0.5)) * smoothstep(0.30, 0.62, big + 0.25 * (mid_ - 0.5));
-    vlPaint = vec3(0.056, 0.094, 0.190);
     #endif
   } else if (${is('earth')}) {
     ${'' /* Packed earth: under the paving it is what fills the joints; beyond it, trodden ground with grass come through. */}
