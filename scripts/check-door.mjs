@@ -135,12 +135,36 @@ async function ahead(browser, mode) {
   page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript((m) => localStorage.setItem('display-mode', m), mode === 'day' ? 'office-hours' : 'after-hours');
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(5000));      // a dev server's modules alone fill the usual 250
+  await page.addInitScript(() => new MutationObserver((_, o) => { if (document.documentElement?.getAttribute('data-world') === 'live') { window.__up = performance.now(); o.disconnect(); } }).observe(document, { subtree: true, childList: true, attributes: true }));
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => document.documentElement.getAttribute('data-world') === 'live', null, { timeout: 240000 });
-  await page.waitForTimeout(3000);
-  check('nothing of the village is asked for before the page has settled', asked.length === 0, asked.length + ' requests');
+  await page.waitForFunction(() => window.__up, null, { timeout: 240000 });
+  // Its files come and its pieces are laid meanwhile, but what holds the card, and with it the page, waits for a hand to rest (engine.js, HANDS_OFF_MS).
+  for (let i = 0; i < 100; i += 1) {
+    await page.mouse.move(400 + 200 * Math.sin(i / 9), 420 + 120 * Math.cos(i / 7));
+    await page.waitForTimeout(60);
+  }
+  const busy = await page.evaluate(() => !!window.__world.inspect().annex);
+  const models = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => /world\/village\/.*\.glb/.test(r.name)).map((r) => r.startTime >= window.__up));
+  check('no model of the village is asked for before the room is up', models.length > 0 && models.every(Boolean), models.filter((after) => !after).length + ' of ' + models.length + ' before');
+  check('while a hand moves over the page its files come and the town does not', asked.length > 0 && !busy, asked.length + ' requests');
+  // Once it rests the small things of it are drawn for the card; what holds the card longest waits for somebody who comes to walk.
+  await page.waitForTimeout(4000);
+  check('while the page is read the last of it waits', !(await page.evaluate(() => !!window.__world.inspect().annex)));
+  // The page scrolled under a hand that rests is no hand on the button, though the button passes beneath it.
+  const button = await page.locator('.walk-enter').boundingBox();
+  const middle = [button.x + button.width / 2, button.y + button.height / 2];
+  await page.mouse.move(middle[0], middle[1] - 120);
+  await page.evaluate(() => document.addEventListener('pointerover', (e) => { if (e.target.closest?.('.walk-enter')) window.__under = true; }));
+  await page.mouse.wheel(0, 120);
+  const under = await page.waitForFunction(() => window.__under, null, { timeout: 5000 }).then(() => true, () => false);
+  await page.waitForTimeout(5000);
+  check('a scroll that brings the walk button under a resting hand hurries nothing', under && !(await page.evaluate(() => !!window.__world.inspect().annex)), under ? '' : 'the button never came under it');
+  await page.mouse.wheel(0, -120);
+  await page.waitForTimeout(400);
+  await page.locator('.walk-enter').hover();
   const built = await page.waitForFunction(() => window.__world?.inspect().annex, null, { timeout: 180000 }).then(() => true, () => false);
-  check('then the town is built with nobody walking', built && !(await page.evaluate(() => document.documentElement.hasAttribute('data-walk'))));
+  check('a hand on the walk button finishes the town, with nobody walking yet', built && !(await page.evaluate(() => document.documentElement.hasAttribute('data-walk'))));
   await page.waitForTimeout(1500);
   const seen = await page.evaluate(async () => { const a = window.__world.stats().frames; const t0 = performance.now(); await new Promise((r) => setTimeout(r, 3000)); const { scene, annex } = window.__world.inspect(); return { rate: ((window.__world.stats().frames - a) * 1000) / (performance.now() - t0), town: annex.group.visible, still: scene.getObjectByName('doorway').visible }; });
   check('the page does not draw it: the door keeps its still, and only the breath draws', !seen.town && seen.still && seen.rate <= 13, JSON.stringify(seen));

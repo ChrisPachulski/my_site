@@ -83,7 +83,7 @@ async function draw({ max, keep }) {
   const about = figures.filter((f) => f.mesh.position.z > PEOPLE.from && f.mesh.position.z < PEOPLE.to);
   const washing = figures.filter((f) => /^actor-(water|dabble)$/.test(f.mesh.name));
   const indoors = (o) => { for (let p = o; p && p !== town; p = p.parent) if (/^inside-/.test(p.name)) return true; return false; };       // seen from in there alone (interiors/)
-  const middle = (o) => named(o, /^(village-)?middle$/) || o.name === 'actor-companion' || washing.some((f) => f.mesh === o);
+  const middle = (o) => named(o, /^(village-)?middle$/) || o.name === 'actor-companion' || o.name === 'village-roamer' || washing.some((f) => f.mesh === o);
   // The doors of the houses one can go into are pieces apart (interiors/index.js hang()), which only the town's own culling draws.
   let hung = 0;
   for (const m of parts) {

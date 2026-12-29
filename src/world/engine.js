@@ -85,7 +85,7 @@ const BOARD_ASPECT = 16 / 9;                   // the boards' frame: the horizon
 const FADE_MS = 520;                           // the page's mode transition (App.jsx TRANSITION_MS), when none is given to follow
 const FADE_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';  // and its easing (styles.css, mode transition choreography)
 const BREATH = { period: 7000, fps: 10, depth: 0.12 };  // the halos' slow colour breath (storyboard SPEC: 7 s)
-const HANDS_OFF_MS = 2500;                       // no hand on the page for this long, and the card may be held up for the town (furnish())
+const HANDS_OFF_MS = 1200;                       // no hand on the page for this long, and the card may be held up for the town (furnish())
 const SLEEP_S = 60;                              // this long with no hand on the mouse or the keys, and what moves by itself stands still until the next touch; 0: it never does
 const TOUCHES = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'focus'];
 const MAX_PIXEL_RATIO = 2;
@@ -478,7 +478,9 @@ async function made(renderer, yieldEach) {
 // of it, as soon as its program is there and while the others are still being made; the next waits until the card has done with it.
 // root: what is to be drawn, of the scene or on its way into it. at(work): where the canvas is seen, when to run what draws the dots: just before a frame of
 // the room's in the same task (inFrame()), which covers them.
-async function primed(renderer, root, scene, yieldEach, at = (work) => work()) {
+// hush: awaited before each, one at a time while it says so (true): for what is made ahead, beside a page somebody reads. What holds the card longest (a material's
+// userData.long) is then left for last, until wanted() resolves; without that it is left undone.
+async function primed(renderer, root, scene, yieldEach, at = (work) => work(), hush = null, wanted = null) {
   const gl = renderer.getContext();
   const kinds = new Map();
   root.traverse((o) => {
@@ -491,7 +493,7 @@ async function primed(renderer, root, scene, yieldEach, at = (work) => work()) {
   });
   const alone = Object.assign(new THREE.Scene(), { fog: scene.fog, environment: scene.environment, matrixWorldAutoUpdate: false });
   const left = [...kinds.values()];
-  let round = 3;                                                       // how many before the card is waited for: one at a time where each takes it long, all together where it has had them before
+  let round = 1;                                                       // how many before the card is waited for: one at a time where each takes it long, twice as many each time where it has had them before
   const lamps = [];
   scene.traverse((o) => { if (o.isLight) lamps.push(o); });
   const was = renderer.getScissorTest();
@@ -517,9 +519,16 @@ async function primed(renderer, root, scene, yieldEach, at = (work) => work()) {
     Object.assign(o, { frustumCulled, visible, children, onBeforeRender });
   };
   while (left.length && !gl.isContextLost()) {
+    const beside = await hush?.();
+    if (beside && left.every(({ o }) => o.material.userData.long)) {
+      if (!wanted) break;
+      await wanted();
+      continue;
+    }
+    const most = beside ? 1 : round;
     const some = [];
-    for (let i = 0; i < left.length && some.length < round;) {
-      if (left[i].programs.every((p) => p.isReady())) some.push(...left.splice(i, 1));
+    for (let i = 0; i < left.length && some.length < most;) {
+      if (!(beside && left[i].o.material.userData.long) && left[i].programs.every((p) => p.isReady())) some.push(...left.splice(i, 1));
       else i += 1;
     }
     if (!some.length) {
@@ -1400,6 +1409,8 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // while it is built ahead (prepare), and for one turn of the event loop once a switch wants it.
   function pacer(urgent) {
     const pace = { urgent };
+    const wanted = new Promise((go) => { pace.want = () => { pace.urgent = true; go(); }; });      // hurry(): whoever waits goes on at once
+    pace.wait = (ms) => Promise.race([wanted, new Promise((go) => setTimeout(go, ms))]);
     pace.yield = pacing(() => (!room ? turn() : pace.urgent || !window.requestIdleCallback ? later() : new Promise((go) => window.requestIdleCallback(go, { timeout: 100 }))), () => pace.urgent);
     return pace;
   }
@@ -1411,7 +1422,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // The annex: what stands outside the door, built by make (village/index.js) into a register for walk
   // mode alone, so the page without it carries none of it. make(ctx) resolves
   //   { group, lights, place({ eye, walking, shadows, camera, held, lampOf }), dispose() }      ctx.prime(root): resolves once root can be drawn without a wait
-  // ctx.early(root): the card begins on root's programs now, and make goes on
+  // ctx.early(root): the card begins on root's programs now, and make goes on. ctx.hush(): awaited before what holds the card
   // group joins the scene; lights ([{ name, color, candela, distance, pos }]) join the pool's points,
   // scored only while walking; place() runs with every placed frame, before it is drawn (held: the
   // pool's point slots, each { i, level }; lampOf(one): which of lights it carries); dispose() frees what the scene's
@@ -1420,6 +1431,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   let annexOf = null;
   let aheadMake = null;                                               // annexOf stays null meanwhile, so that a switch of the page's register does not wait for a town
   const furnishing = new Set();                                       // the paces of the annexes on their way
+  let keen = false;                                                   // hurry() was called for the one being built ahead, perhaps before it began
   function furnish(r, pace, ahead = null) {
     const make = ahead ?? annexOf;
     if (!make || r.annex) return Promise.resolve();
@@ -1440,11 +1452,18 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         }
         if (room === r && freeTo) await primed(renderer, root, r.scene, own.yield, (work) => (room === r ? inFrame(work) : work()));
       };
-      // On a first visit a dot can hold the card, and all that moves on the page with it, for two or three seconds. Ahead of the walk each waits
-      // until the visitor's hands are off the page; one who comes to walk waits for none.
-      const still = async () => {
-        while (!gone() && !pace.urgent && !freeTo && performance.now() - touchedAt < HANDS_OFF_MS) await new Promise((go) => setTimeout(go, 200));
-        await pace.yield();
+      // On a first visit a dot can hold the card, and all that moves on the page with it, for half a second. Ahead of the walk each waits
+      // until the visitor's hands are off the page; one who comes to walk, or reaches for the button, waits for none.
+      // And not in the page's first moment, when the room fades in and draws what it has not drawn before.
+      const since = performance.now();
+      const careful = () => !gone() && !!ahead && !pace.urgent && !freeTo;
+      const still = async (sure = true) => {
+        while (careful()) {
+          const left = HANDS_OFF_MS - (performance.now() - Math.max(sure ? touchedAt : 0, since));
+          if (left <= 0) return true;
+          await pace.wait(Math.min(left + 10, 200));
+        }
+        return false;
       };
       const shown = (work) => (room === r ? inFrame(work) : work());
       // What the annex knows it will draw before it has built it: its programs asked for at once and a dot drawn with each as it is done, one root after
@@ -1452,10 +1471,17 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       let begun = Promise.resolve();
       const early = (root) => {
         if (gone() || rooms[r.mode] !== r) return;
-        ask(renderer, root, r.scene);
-        begun = begun.then(() => (!gone() && room === r && (freeTo || ahead) ? primed(renderer, root, r.scene, ahead ? still : pace?.yield, shown) : null)).catch(() => {});      // what fails here is asked for again below
+        const asked = ahead ? still(false).then(() => gone() || ask(renderer, root, r.scene)) : ask(renderer, root, r.scene);
+        begun = begun.then(() => asked).then(() => (!gone() && room === r && (freeTo || ahead) ? primed(renderer, root, r.scene, pace?.yield, shown, still) : null)).catch(() => {});      // what fails here is asked for again below
       };
-      const annex = await make({ early, THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), yieldEach: pace?.yield, prime });
+      // And once the card is done with what was asked of it before: a question put to it meanwhile holds the page's thread until it is.
+      const hush = async () => {
+        let done = false;
+        begun.then(() => { done = true; });
+        while (careful() && !done) await pace.wait(50);
+        return still();
+      };
+      const annex = await make({ early, THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), yieldEach: pace?.yield, hush, prime });
       await begun;
       if (rooms[r.mode] === r && !gone()) {
         for (const part of [...annex.group.children]) {
@@ -1469,8 +1495,9 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
           await pace?.yield();
           if (gone()) break;
         }
-        if (ahead) await still();
-        if (!gone() && room === r && (freeTo || ahead)) await primed(renderer, annex.group, r.scene, ahead ? still : pace?.yield, shown);
+        // The big ones, a second and a half of the card's between them, wait for somebody who comes to walk: beside a page that is read each was a pause.
+        const wanted = async () => { while (careful()) await pace.wait(200); };
+        if (!gone() && room === r && (freeTo || ahead)) await primed(renderer, annex.group, r.scene, pace?.yield, shown, still, wanted);
       }
       if (gone()) {
         annex.dispose();
@@ -1903,12 +1930,13 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     async annex(make, { ahead = false } = {}) {
       aheadMake = ahead ? make : null;
       if (!ahead) annexOf = make;
+      if (!make) keen = false;
       const ours = () => !disposed && (ahead ? aheadMake : annexOf) === make;
       // Asked for while the room is on its way back after a loss: there is nothing to build it into yet.
       if (make && !room && generation && (!(await standsAgain()) || !ours())) return !!room?.annex;
       for (;;) {
         const gen = generation;
-        if (ahead && room) await furnish(room, pacer(false), make);
+        if (ahead && room) await furnish(room, pacer(keen), make);
         else if (!ahead && make) await Promise.all(Object.values(rooms).map((r) => furnish(r, pacer(true))));
         if (gen === generation || !make || room?.annex) return !!room?.annex;
         // The context went while it was built, and what there was of it: once the room stands again it is built anew.
@@ -1916,10 +1944,11 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         if (!ours()) return !!room?.annex;
       }
     },
-    // The visitor has come while it was being built ahead.
-    hurry() {
-      annexOf ??= aheadMake;
-      for (const pace of furnishing) pace.urgent = true;
+    // The visitor has come while it was being built ahead; or, walks false, is reaching for the button.
+    hurry(walks = true) {
+      keen = true;
+      if (walks) annexOf ??= aheadMake;
+      for (const pace of furnishing) pace.want();
     },
     drive(fn) {
       drivers.add(fn);
