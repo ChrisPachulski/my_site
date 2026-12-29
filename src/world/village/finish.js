@@ -356,7 +356,8 @@ export const SURFACE = `
       float chips_ = smoothstep(0.76, 0.84, 0.62 * vlN2(u * vec2(33.0, 27.0) + own_) + 0.38 * vlN2(u * vec2(83.0, 71.0)) + 0.62 * (rub - 0.52) + 0.30 * (vlN2(u * 2.3 + own_) - 0.5)); float nick_ = smoothstep(0.80, 0.86, vlN2(vec2(along * 6.0 + up * 3.0, up * 118.0))) * hip_; rub = min(1.0, max(rub, 1.25 * max(chips_, 0.7 * nick_) * mid));
       float lost_ = vlF2(vec2(along * 0.31, up * 0.75) + own_ + 23.0) + 0.09 * (vlN2(u * 6.0) - 0.5) + 0.05 * (vlN2(u * 21.0) - 0.5) * mid + (house_ == 3.0 ? 0.20 : 0.0) + (abs(q.x) > 38.0 ? 0.10 : 0.0);
       float gone_ = band_ ? smoothstep(0.632, 0.654 + 0.4 * px, lost_) : 0.0;                 ${'' /* and in stretches there is none */}
-      k *= mix(mix(paint_, bare_ * 0.86, 0.62 * rub + 0.16 * smoothstep(0.86, 1.0, rub)), bare_ * (0.80 + 0.22 * rain_), 0.93 * gone_) * (1.0 - 0.16 * exp(-abs(lost_ - 0.638) / 0.006) * mid * step(0.5, house_));
+      if (band_ && paint_ == vec3(1.0)) paint_ = vec3(1.10, 0.86, 0.82);                 ${'' /* red is the town's mark: whole where no shoulder has been */}
+      k *= mix(mix(paint_, bare_ * 0.86, 0.62 * rub * mix(0.35, 1.0, smoothstep(0.18, 0.52, rub)) + 0.16 * smoothstep(0.86, 1.0, rub)), bare_ * (0.80 + 0.22 * rain_), 0.93 * gone_) * (1.0 - 0.16 * exp(-abs(lost_ - 0.638) / 0.006) * mid * step(0.5, house_));
       k = mix(k, bare_ * 0.92, line * (1.0 - gone_) * smoothstep(0.62, 0.40, worn_) * wide * 0.72);
       k *= bay > 0.70 ? mix(0.76, 1.0, max(gone_, rub)) : 1.0;
       k *= mix(vec3(0.52, 0.48, 0.44), vec3(1.0), smoothstep(0.30, 0.66, up + 0.30 * (worn_ - 0.5) + 0.10 * (rain_ - 0.5)));      ${'' /* splashed and damp at the foot */}
@@ -651,6 +652,18 @@ export const SURFACE = `
       ${'' /* Dressed travertine: close and pale, its bed in fine level lines with a hole here and there; dark in the angle under each moulding, and bright along its nose. */}
       float turn_ = vlBend(wn, qx, qy) * mid; k *= (1.0 - 0.46 * smoothstep(-5.0, -34.0, turn_)) * (1.0 + 0.13 * smoothstep(8.0, 40.0, turn_)) * mix(1.0, 0.66, smoothstep(-0.25, -0.75, wn.y));
       if (side) { k *= 1.0 + 0.09 * (vlN2(vec2(along * 2.6, q.y * 43.0)) - 0.5) * mid; k *= 1.0 - 0.42 * smoothstep(0.70, 0.84, vlN2(vec2(along * 37.0, q.y * 91.0))) * smoothstep(0.50, 0.72, vlN2(vec2(along * 1.4, q.y * 11.0))) * fine; }
+      float rise_ = q.y + 0.45;
+      if (rise_ < 2.4 && (q.z > 31.6 || abs(q.x) > 13.0 || q.z < -16.0)) {
+        ${'' /* What stands on the ground has stood in the weather: earth splashed up its foot, grey where the rain lies, its arrises rubbed pale by whoever sits or leans there. The masons' new blocks have had a season of it, no more. */}
+        bool laid_ = length(q.xz - vec2(0.0, 55.0)) < 6.6 || (q.x > 40.0 && length(q.xz - vec2(46.5, 14.0)) < 13.0);      ${'' /* the fountain's steps and the odeon's seats: on paving, and swept */}
+        float years_ = laid_ ? 0.35 : q.z < -21.0 && q.x > -19.0 ? 0.30 : 1.0; float low_ = 1.0 - smoothstep(1.5, 2.4, rise_);
+        float s1_ = vlF2(u * vec2(5.3, side ? 3.1 : 5.3) + 4.0); float s2_ = vlN2(u * 1.7 + 13.0); float s3_ = vlN2(u * 46.0);
+        float grime_ = s1_ + 0.55 * (s2_ - 0.5) + 0.9 * face + 0.12 * (s3_ - 0.5) * fine;
+        k *= mix(vec3(1.0), vec3(0.60, 0.59, 0.55), years_ * low_ * wide * 0.75 * smoothstep(0.46, 0.74, grime_));      ${'' /* the grey that grows on old stone, in patches with a ragged edge */}
+        k *= 1.0 - 0.45 * years_ * low_ * fine * smoothstep(0.80, 0.92, s3_) * smoothstep(0.40, 0.62, grime_);      ${'' /* pits */}
+        k *= mix(vec3(1.0), vec3(0.62, 0.53, 0.42), (laid_ ? 0.0 : years_ * 0.85) * (1.0 - smoothstep(0.02, 0.34, rise_ - 0.42 * (s1_ - 0.42) - 0.16 * (s2_ - 0.5) - 0.3 * face)));
+        k *= 1.0 + 0.30 * years_ * low_ * smoothstep(10.0, 46.0, turn_) * smoothstep(0.62, 0.40, grime_);
+      }
     }
     if (kind == ${FINISH.marble}.0 && side && q.z > 18.9 && q.z < 19.6 && q.y > 0.0 && q.y < 0.62 && min(abs(abs(q.x) - 4.6286), abs(abs(q.x) - 10.8)) < 0.68) {
       ${'' /* The antae stand on the shafts' own base, cut in their face: a plinth, a roll, a hollow, a roll. */}
@@ -1501,6 +1514,7 @@ export const SURFACE = `
     if (q.x < 27.0 && (q.x < -20.0 || q.z < 4.0)) {
       ${'' /* The stones of the west's path lie in the earth: it has washed up over their edges, and their low sides are lost in it (polish/west/ground.py). */}
       float rise_ = q.y + 0.48 - 0.008 * vlN2(q.xz * 9.0) - 0.006 * (vlN2(q.xz * 31.0) - 0.5); float soil_ = (side ? 0.72 : smoothstep(0.009, 0.001, rise_)) * wide;
+      k = mix(k, vec3(1.40, 1.14, 0.86) * dot(k, vec3(0.37)), 0.85);                 ${'' /* the ground's own stone, warm and brown, and no blacker in the shade than the earth is */}
       k *= 1.0 - 0.45 * smoothstep(0.015, 0.008, rise_) * mid; k = mix(k, vec3(1.18, 0.98, 0.80) * (0.62 + 0.4 * vlN2(u * 19.0)) * (1.0 + 2.2 * vlMap(vlMapB, VL_GROUND, u / 0.9, ux / 0.9, uy / 0.9)), soil_); grit = max(grit, soil_);
     }
     vlTilt = side ? vec3(0.0) : (vec3(seed, 0.5, s2) - 0.5) * 0.10;
@@ -1969,12 +1983,21 @@ vec3 vlShown(vec3 p, vec3 r, bool ground) {
   return mix(c, wall, mix(0.55, hid, seam));
 }
 #if VL_LAMPS > 0
+${'' /* On the floor, the lamps that one in the view can show and no others (sight.js, mirrored()), in the same order. */}
+#ifdef VL_OF_FLOOR
+uniform vec4 vlGlintAt[VL_LAMPS]; uniform vec4 vlGlintOf[VL_LAMPS];
+#define VL_GLINT_AT vlGlintAt
+#define VL_GLINT_OF vlGlintOf
+#else
+#define VL_GLINT_AT vlLampAt
+#define VL_GLINT_OF vlLampOf
+#endif
 vec3 vlGlints(vec3 p, vec3 r) {
   vec3 sum = vec3(0.0); float low = 1.0 - smoothstep(0.42, 0.74, r.y);      ${'' /* looked steeply down on, a lamp in the paving was a round spot with nothing to have thrown it */}
   if (low <= 0.0) return sum;
   for (int i = 0; i < VL_LAMPS; i++) {
-    if (vlLampAt[i].w <= 0.0) break;                                  ${'' /* the list is longer than its lamps */}
-    vec3 to = vlLampAt[i].xyz - p;
+    if (VL_GLINT_AT[i].w <= 0.0) break;                                  ${'' /* the list is longer than its lamps */}
+    vec3 to = VL_GLINT_AT[i].xyz - p;
     float s = dot(to, r);
     if (s <= 0.0) continue;
     vec3 off = to - r * s;
@@ -1982,7 +2005,7 @@ vec3 vlGlints(vec3 p, vec3 r) {
     float d2 = dot(off.xz, off.xz) + off.y * off.y * 0.022;           ${'' /* a lamp in broken water is a column, bright at its core */}
     float e = d2 / (w * w);
     if (e > 40.0) continue;
-    vec3 c = vlLampOf[i].rgb; if (vlFire(c)) c *= vec3(0.26, 0.36, 0.30) * smoothstep(9.0, 18.0, s);      ${'' /* a fire sits deep in its forge or its oven: the paving sees its glow and not itself */}
+    vec3 c = VL_GLINT_OF[i].rgb; if (vlFire(c)) c *= vec3(0.26, 0.36, 0.30) * smoothstep(9.0, 18.0, s);      ${'' /* a fire sits deep in its forge or its oven: the paving sees its glow and not itself */}
     sum += c * (0.55 * exp(-e * 2.2) + 0.32 / (1.0 + e * e * 2.0)) / (1.0 + 0.012 * s * s);
   }
   return sum * low;

@@ -192,16 +192,23 @@ const need = (source, find, put) => {
   return source.replace(find, () => put);
 };
 // face: what the figure's file says of its face (faces.py, card()), if it has one; head: the number of its head's bone.
-function dress(material, { rig, mode }, face, head) {
+// What of a figure the shader is told besides its turned parts: its face. In a throng (throng()) it is read from the book, a row to each.
+const FACE_OF = 'uniform vec4 fgHead; uniform float fgHeadPart; uniform vec3 fgAt[4]; uniform vec3 fgHairs;';
+const FOUR = `uniform highp sampler2D fgBook; attribute float fgWho; flat varying float vFgWho;
+mat4 fgFour(int at) { int row = int(fgWho + 0.5); return mat4(texelFetch(fgBook, ivec2(at, row), 0), texelFetch(fgBook, ivec2(at + 1, row), 0), texelFetch(fgBook, ivec2(at + 2, row), 0), texelFetch(fgBook, ivec2(at + 3, row), 0)); }`;
+function dress(material, { rig, mode }, face, head, book = null) {
   const [at, hair] = face ? [face.at, rig.color(mode === 'day' ? face.hair[0][0] : face.hair[0][1])] : [Array(12).fill(0), { r: 0, g: 0, b: 0 }];
   const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] } };
+  if (book) Object.assign(own, { fgBook: { value: book } });
+  material.userData.fg = own;
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => 'village-figure-3';
+  material.customProgramCacheKey = () => (book ? 'village-throng-1' : 'village-figure-3');
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     Object.assign(shader.uniforms, own);
+    if (book) shader.vertexShader = '#undef USE_BATCHING\n' + need(need(shader.vertexShader, 'uniform mat4 vlParts[VL_PARTS];', FOUR), 'mat4 vlTurn = vlParts[int(vlPart + 0.5)];', 'vFgWho = fgWho;\nmat4 vlTurn = fgFour(VL_PARTS * 4) * fgFour(4 * int(vlPart + 0.5));');
     shader.vertexShader = need(need(shader.vertexShader, 'attribute float vlPart;', 'attribute float vlPart;\nvarying vec3 vFg; varying vec3 vFgN; varying float vFgPart;'), 'vVl = vlAux;', 'vVl = vlAux;\nvFg = position; vFgN = normal; vFgPart = vlPart;');
-    let f = need(shader.fragmentShader, 'uniform highp sampler2DShadow vlShadow;', GRAIN + '\nuniform highp sampler2DShadow vlShadow;');
+    let f = need(shader.fragmentShader, 'uniform highp sampler2DShadow vlShadow;', (book ? need(GRAIN, FACE_OF, 'uniform highp sampler2D fgBook; flat varying float vFgWho; ' + FACE_OF.replaceAll('uniform ', '')) : GRAIN) + '\nuniform highp sampler2DShadow vlShadow;');
     // After hours, so that nobody is a hole in the dark: more of the sky's light than stone has, the aurora along every edge that is turned from the eye, teal to the north
     // and violet elsewhere, and along the same edges the light of the lamps behind them. Their cloth is a shade paler and warmer than its dye.
     f = need(f, 'irradiance += 2.9 * vlNorthern(vlN, vlOpen);', `irradiance += 2.9 * vlNorthern(vlN, vlOpen);
@@ -213,7 +220,10 @@ function dress(material, { rig, mode }, face, head) {
   { vec3 fgOff = normalize(cameraPosition - vVlPos); float fgRim = 1.0 - abs(dot(vlN, fgOff));
     if (fgRim > 0.3) reflectedLight.directDiffuse += vlLamps(normalize(vlN - 0.9 * fgOff)) * mix(diffuseColor.rgb, vec3(0.5), 0.35) * (3.06 * RECIPROCAL_PI * (fgRim - 0.3) * (fgRim - 0.3)); }
   #endif`);
-    f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `float fgKind = floor(vVl.z + 0.5);
+    f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `${book ? `{ int row = int(vFgWho + 0.5); int at = VL_PARTS * 4 + 4;
+  fgHead = texelFetch(fgBook, ivec2(at, row), 0); vec4 last = texelFetch(fgBook, ivec2(at + 5, row), 0); fgHairs = last.rgb; fgHeadPart = last.a;
+  for (int i = 0; i < 4; i++) fgAt[i] = texelFetch(fgBook, ivec2(at + 1 + i, row), 0).rgb; }
+` : ''}float fgKind = floor(vVl.z + 0.5);
 #ifndef VL_DAY
 if (fgKind == 56.0) diffuseColor.rgb = diffuseColor.rgb * vec3(1.20, 1.10, 1.00) + vec3(0.026, 0.020, 0.016);
 #endif
@@ -341,8 +351,9 @@ function unpack(source) {
 // body; dye: [[the middle colour of a cloth's ramp by day, the ramp it wears instead], ...]; less: those colours, left off, and 'tail' }. Each part is rigid to one bone
 // and the skeletons are one, joint for joint, so a part is taken from its own joint to this figure's and sized as this one is. What the lender holds stays
 // with them, and the body's skin is the head's. Gives pieces as makeFigure() gathers them, and the face that comes with the head.
+const DRAWN = 0.36;                                                    // how much of a cloak's flare is left
 function lent({ THREE }, source, bones) {
-  const { like } = source.userData;
+  const { like, pose = {} } = source.userData;
   const own = new Map(bones.map(([name, , at], i) => [name, { i, at }]));
   const dye = new Map(like.dye);
   const v = new THREE.Vector3();
@@ -355,8 +366,28 @@ function lent({ THREE }, source, bones) {
     s.updateMatrixWorld(true);
     return s;
   };
-  const [body, head, limbs] = [like.body, like.head, like.limbs].map((name) => name && of(name));
+  const [body, head, limbs, holds] = [like.body, like.head, like.limbs, like.holds].map((name) => name && of(name));
+  // How every bone is turned in a pose, all the way from the ground; and by how much, seen from this one's bone, what hung from another's has to turn to hang as it did there.
+  const stance = (list, held) => {
+    const all = [];
+    for (const [name, parent] of list) {
+      const own_ = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(held[name] ?? [0, 0, 0]).map((a) => a * RAD), 'ZYX'));
+      all.push(parent < 0 ? own_ : all[parent].clone().multiply(own_));
+    }
+    return new Map(list.map(([name], i) => [name, all[i]]));
+  };
+  const mine = stance(bones, pose);
+  const plumb = (s) => { const theirs = stance(s.userData.bones, s.userData.pose ?? {}); return (name) => mine.get(name).clone().invert().multiply(theirs.get(name)); };
   const pelvis = (list) => list.find(([name]) => name === 'pelvis')[2][1];
+  const leant = (normal, by, drawn = () => false) => {
+    const N = new Float32Array(normal.count * 3);
+    for (let i = 0; i < normal.count; i += 1) {
+      v.set(normal.getX(i), normal.getY(i), normal.getZ(i)).applyQuaternion(by(i));
+      if (drawn(i)) v.setZ(v.z / DRAWN).normalize();
+      v.toArray(N, i * 3);
+    }
+    return new THREE.BufferAttribute(N, 3);
+  };
   const flesh = (s, on) => { let r = null; s.traverse((o) => { const u = o.geometry?.userData; if (!r && u?.ramp && (u.finish === 'skin' || u.finish === 'fur' || u.finish === 'scale') && on(o)) r = u; }); return r; };
   const joints = (s) => s.userData.bones.map(([name, , at]) => ({ name, at }));
   const partOf = (o, i) => Math.round(o.geometry.attributes.color.getW(i) * 255);
@@ -369,6 +400,8 @@ function lent({ THREE }, source, bones) {
     const bare = JSON.stringify(flesh(s, has(s, 'hand.L'))?.ramp);
     const theirs = joints(s);
     const times = pelvis(bones) / pelvis(s.userData.bones);
+    const hang = like.plumb && role === 'body' ? plumb(s)('chest') : null;
+    const behind = -0.19 * pelvis(bones);
     s.traverse((o) => {
       if (!o.isMesh) return;
       const { ramp, finish } = o.geometry.userData;
@@ -393,13 +426,19 @@ function lent({ THREE }, source, bones) {
       }
       if (!at.length) return;
       const from = [...kept.keys()];
+      const hung = hang && middle === like.plumb;                      // a cloak draped on one who bends over a table
       const P = new Float32Array(from.length * 3);
       from.forEach((i, k) => {
         const b = theirs[partOf(o, i)];
         const to = own.get(b.name).at;
         v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
         const by = b.name === 'head' ? times * like.size : times;
-        P.set([0, 1, 2].map((a) => (v.getComponent(a) - b.at[a]) * by + to[a]), k * 3);
+        v.set(...[0, 1, 2].map((a) => (v.getComponent(a) - b.at[a]) * by));
+        if (hung) {
+          v.applyQuaternion(hang);
+          if (v.z < behind) v.z = behind + (v.z - behind) * DRAWN;       // and cut wide, to clear a bent back: drawn in to a straight one
+        }
+        P.set([0, 1, 2].map((a) => v.getComponent(a) + to[a]), k * 3);
       });
       const pick = (a, size) => ({ itemSize: size, count: from.length, getX: (k) => a.getX(from[k]), getY: (k) => a.getY(from[k]), getZ: (k) => a.getZ(from[k]) });
       // The shade was laid in the lender's pose: an armpit's is on the outside of a sleeve in another. So an arm keeps little of it, and the breast not all.
@@ -412,12 +451,32 @@ function lent({ THREE }, source, bones) {
       });
       const laid = { ...pick(color, 4), getX: (k) => Math.max(least[k][0], color.getX(from[k])), getY: (k) => Math.max(least[k][1], color.getY(from[k])), getZ: (k) => Math.max(finish === 'weave' && least[k][0] > 0.7 ? 0.27 : 0, color.getZ(from[k])) };
       out.push({
-        finish: own_ && finish === flesh_ ? skin.finish : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
+        finish: own_ && finish === flesh_ ? skin.finish : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
         bone: (k) => own.get(theirs[partOf(o, from[k])].name).i,
         ramp: dye.get(middle) ?? (own_ || (!top && finish === 'nail') ? skin.ramp : ramp),
       });
     });
     if (top && s.userData.face) face = { ...s.userData.face, head: [...own.get('head').at, s.userData.face.head[3] * times * like.size] };
+  }
+  // What is in the hands, if another has the same.
+  if (holds) {
+    const theirs = joints(holds);
+    const times = pelvis(bones) / pelvis(holds.userData.bones);
+    const by = plumb(holds);
+    const turned = theirs.map(({ name }) => by(name));
+    holds.traverse((o) => {
+      if (!o.isMesh) return;
+      const { ramp, finish } = o.geometry.userData;
+      const { position, normal, color } = o.geometry.attributes;
+      const P = new Float32Array(position.count * 3);
+      for (let i = 0; i < position.count; i += 1) {
+        const b = theirs[partOf(o, i)];
+        v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+        v.set(...[0, 1, 2].map((a) => (v.getComponent(a) - b.at[a]) * times)).applyQuaternion(turned[partOf(o, i)]);
+        P.set([0, 1, 2].map((a) => v.getComponent(a) + own.get(b.name).at[a]), i * 3);
+      }
+      out.push({ finish, color: { itemSize: 4, count: color.count, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: (i) => color.getZ(i) }, ramp, position: new THREE.BufferAttribute(P, 3), normal: leant(normal, (i) => turned[partOf(o, i)]), index: o.geometry.index, bone: (i) => own.get(theirs[partOf(o, i)].name).i });
+    });
   }
   return { parts: out, face };
 }
@@ -432,6 +491,93 @@ function dyed(geometry, ramps) {
     const b = stops[Math.min(stops.length - 1, Math.floor(k) + 1)];
     for (const [j, key] of ['r', 'g', 'b'].entries()) c[done * 3 + j] *= a[key] + (b[key] - a[key]) * (k % 1);
   }
+}
+
+// Everybody of a district in one draw. They stand in one geometry, each at all its levels, and what sets one apart from the next (how its parts are turned, where it stands,
+// its face) is a row of a small picture the shader reads, written anew for whoever is in the frame. Their own meshes stay in the scene undrawn, their material not visible: whether one is seen,
+// and at which level, is asked of those as it always was, and what hangs on them (a shade, a glow) is drawn with them. userData.drawn: the ids in the last frame. breathe: awaited between one figure and the next, for whoever builds in slices.
+export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
+  const { THREE, mode } = ctx;
+  const all = figures.filter((f) => f.turns);
+  if (!all.length) return null;
+  await breathe();
+  const verts = all.reduce((n, f) => n + f.geometry.attributes.position.count, 0);
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, { array, itemSize, normalized }] of Object.entries(all[0].geometry.attributes)) {
+    const whole = new array.constructor(verts * itemSize);
+    let at = 0;
+    for (const f of all) {
+      const a = f.geometry.attributes[name];
+      whole.set(a.array, at);
+      a.array = whole.subarray(at, at + a.array.length);               // it is kept once
+      at += a.array.length;
+    }
+    geometry.setAttribute(name, new THREE.BufferAttribute(whole, itemSize, normalized));
+    await breathe();
+  }
+  const who = new Uint8Array(verts * 4);
+  const index = new Uint32Array(all.reduce((n, f) => n + f.geometry.index.count, 0));
+  const first = [];
+  let base = 0;
+  let at = 0;
+  for (const [i, f] of all.entries()) {
+    const { index: own, attributes } = f.geometry;
+    for (let k = 0; k < attributes.position.count; k += 1) who[(base + k) * 4] = i;
+    for (let k = 0; k < own.count; k += 1) index[at + k] = own.array[k] + base;
+    first.push(at);
+    base += attributes.position.count;
+    at += own.count;
+    await breathe();
+  }
+  geometry.setAttribute('fgWho', new THREE.BufferAttribute(who, 4));
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  const wide = PARTS * 4 + 10;
+  const page = new Float32Array(wide * all.length * 4);
+  const book = new THREE.DataTexture(page, wide, all.length, 1023, 1015);                 // three's RGBAFormat and FloatType, names rig.js does not hand on
+  all.forEach((f, i) => {
+    const row = (i * wide + PARTS * 4 + 4) * 4;
+    page.set(f.fg.fgHead.value, row);
+    f.fg.fgAt.value.forEach((v, k) => { page[row + 4 + Math.floor(k / 3) * 4 + (k % 3)] = v; });
+    page.set([...f.fg.fgHairs.value, f.fg.fgHeadPart.value], row + 20);
+    f.mesh.material.visible = false;
+  });
+  const material = dress(villageMaterial(ctx, mode, uniforms, { parts: new Float32Array(PARTS * 16) }), ctx, null, -1, book);
+  material.addEventListener('dispose', () => book.dispose());
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'village-throng';
+  mesh.renderOrder = -11;
+  mesh.frustumCulled = false;
+  Object.assign(mesh, { isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, _multiDrawStarts: new Int32Array(all.length), _multiDrawCounts: new Int32Array(all.length), _multiDrawCount: 0 });
+  const eye = new THREE.Matrix4();
+  const mid = new THREE.Vector3();
+  const outside = (e, { x, y, z }, r) => {
+    for (let k = 0; k < 5; k += 1) {                                   // the frame's four sides, and what is behind the eye
+      const [s, i] = k < 4 ? [k % 2 ? 1 : -1, k >> 1] : [0, 0];
+      const [a, b, c, d] = [0, 4, 8, 12].map((q) => e[q + 3] + s * e[q + i]);
+      if (a * x + b * y + c * z + d < -r * Math.hypot(a, b, c)) return true;
+    }
+    return false;
+  };
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const seen = [];
+    all.forEach((f, i) => {
+      if (!f.mesh.visible) return;
+      const { center, radius } = f.geometry.boundingSphere;
+      if (!outside(eye.elements, mid.copy(center).applyMatrix4(f.mesh.matrixWorld), radius)) seen.push([mid.distanceToSquared(camera.position), i]);
+    });
+    seen.sort((p, q) => p[0] - q[0]).forEach(([, i], n) => {
+      const { geometry: g, turns, mesh: { matrixWorld } } = all[i];
+      page.set(turns, i * wide * 4);
+      page.set(matrixWorld.elements, (i * wide + PARTS * 4) * 4);
+      mesh._multiDrawStarts[n] = (first[i] + g.drawRange.start) * 4;
+      mesh._multiDrawCounts[n] = Math.min(g.drawRange.count, g.index.count);
+    });
+    mesh._multiDrawCount = seen.length;
+    mesh.userData.drawn = seen.map(([, i]) => all[i].id);
+    if (seen.length) book.needsUpdate = true;
+  };
+  return mesh;
 }
 
 // source: the figure's node in its file (index.js), or a stand-in's.
@@ -798,7 +944,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
     });
   }
-  return { id: actor.id, actor, mesh, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, turns, geometry, fg: mesh.material.userData.fg, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
@@ -834,7 +980,18 @@ function flock(ctx, actor, uniforms, source) {
       const [kind, rough, light = 0] = WEAR[finish];
       const { color, position, normal } = o.geometry.attributes;
       mass.add({ geometry: { attributes: { position, normal, color: { itemSize: 4, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: () => 128 / 255, getW: (i) => color.getW(i) + (k * N) / 255 } }, index: o.geometry.index } }, o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
-      stops.push({ at: color, stops: (own && ramp.length === own.length ? own : ramp.map((c) => c[mode === 'day' ? 0 : 1])).map((c) => rig.color(c)) });
+      const dye = (own && ramp.length === own.length ? own : ramp.map((c) => c[mode === 'day' ? 0 : 1])).map((c) => rig.color(c));
+      stops.push({ at: color, stops: dye });
+      // The file has the left leg and wing alone, open and closed: turned over they are the right ones.
+      const right = (i) => bones.findIndex(([name]) => name === bones[Math.round(color.getW(i) * 255)][0].replace(/\.L$/, '.R'));
+      const left = [];
+      for (let i = 0; i < o.geometry.index.count; i += 3) { const t = [0, 1, 2].map((q) => o.geometry.index.getX(i + q)); if (/\.L$|^fold$/.test(bones[Math.round(color.getW(t[0]) * 255)][0])) left.push(t[0], t[2], t[1]); }
+      if (!left.length) return;
+      const kept = [...new Set(left)];
+      const to = new Map(kept.map((i, q) => [i, q]));
+      const [P, D] = [position, normal].map((a, n) => { const out = new Float32Array(kept.length * 3); kept.forEach((i, q) => { const p = new THREE.Vector3(a.getX(i), a.getY(i), a.getZ(i)); if (!n) p.applyMatrix4(o.matrixWorld); out.set([-p.x, p.y, p.z], q * 3); }); return new THREE.BufferAttribute(out, 3); });
+      mass.add({ geometry: { attributes: { position: P, normal: D, color: { itemSize: 4, getX: (i) => color.getX(kept[i]), getY: (i) => color.getY(kept[i]), getZ: () => 128 / 255, getW: (i) => (right(kept[i]) + k * N) / 255 } }, index: new THREE.BufferAttribute(new Uint32Array(left.map((i) => to.get(i))), 1) } }, new THREE.Matrix4(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
+      stops.push({ at: { count: kept.length, getZ: (i) => color.getZ(kept[i]) }, stops: dye });
     });
   }
   const geometry = mass.build();
@@ -964,7 +1121,7 @@ function flock(ctx, actor, uniforms, source) {
       mesh.visible = far < (birds.some((b) => b.y > 0.9) ? 32 : CROWD.small);      // and so is a pigeon with its wings out, or a third of that on the ground
     }
   }
-  return { id: actor.id, actor, mesh, box: { h: 0, r: -0.12 }, away: false, update, dispose: () => shades.dispose() };
+  return { id: actor.id, actor, mesh, turns, geometry, fg: mesh.material.userData.fg, box: { h: 0, r: -0.12 }, away: false, update, dispose: () => shades.dispose() };
 }
 
 // The shade under small feet: a soft dark spot each, laid on the ground. material.js has room for a few (BODIES).

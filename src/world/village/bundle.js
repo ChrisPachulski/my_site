@@ -27,6 +27,7 @@ const LEAN = 0.045;                                                   // how far
 export const STEP = [0.028, 0.07, 0.16, 0.36];                       // metres
 const SIDE = { solid: 6, cards: 7, vast: 64 };                                 // a chunk's side
 const WORTH = 0.86;                                                  // a level that keeps more than this of the one before is that one
+const BED = 1.5;                                                      // square metres: a face of the ground as large as this is no stone but what stones lie on
 const KNOWN = new Set(['tile', 'slate', 'slab', 'basalt', 'granite', 'leaf', 'clay'].map((k) => FINISH[k]));      // painted by the piece: two of them are never joined
 const CREASE = (shade) => 1 - 0.62 * (1 - shade);                    // the baked crevice shade at full strength is soot round every window
 const TONE = 128;                                                    // COLOR_0's third byte: a piece of no tone of its own
@@ -83,6 +84,12 @@ const SLOPES = new Set([FINISH.tile, FINISH.slate]);
 const LIFT = 0.08;                                                    // metres
 const OPEN = new Map([[FINISH.tile, 0.62], [FINISH.slate, 0.43]]);      // the shade of one in the open, by and large
 
+// Whether a triangle is larger than a stone of the paving.
+function broad(P, a, b, c) {
+  const [ux, uy, uz, vx, vy, vz] = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2], P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
+  return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > 2 * BED;
+}
+
 export function makeBundle({ THREE }, { cards = false, whole: plain = false } = {}) {
   const items = [];
   const known = new Map();
@@ -122,14 +129,14 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       const deepness = new Uint8Array(verts);                       // how dark a crease it is in, in four: near by, corners of two are not joined, or the shade runs out over the wall
       const chunks = [];
       const found = new Map();
-      const chunkAt = (it, x, z) => {
+      const chunkAt = (it, x, z, bed = false) => {
         const side = it.vast ? SIDE.vast : cards ? SIDE.cards : SIDE.solid;
-        const key = it.who ? it.who : it.tree ? -it.tree : ((Math.floor(x / side) + 256) * 512 + Math.floor(z / side) + 256) * 16 + it.kind + (it.vast ? 4 : 0) + (it.flat ? 8 : 0);
+        const key = it.who ? it.who : it.tree ? -it.tree : ((Math.floor(x / side) + 256) * 512 + Math.floor(z / side) + 256) * 16 + it.kind + (it.vast ? 4 : 0) + (it.flat ? 8 : 0) + (bed ? 0.5 : 0);
         let c = found.get(key);
         if (c === undefined) {
           c = chunks.length;
           found.set(key, c);
-          chunks.push({ who: it.who, kind: it.kind, vast: !!it.vast, flat: !!it.flat, count: 0, once: it.tree ? it.data.once : 0, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], levels: [] });
+          chunks.push({ who: it.who, kind: it.kind, vast: !!it.vast, flat: !!it.flat, bed, count: 0, once: it.tree ? it.data.once : 0, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], levels: [] });
         }
         return c;
       };
@@ -243,6 +250,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         const one = it.own || it.tree || it.who ? chunkAt(it, m[12], m[14]) : -1;
         let same = -1;
         let [cx, cz] = [Infinity, Infinity];
+        let was = false;
         const side = it.vast ? SIDE.vast : cards ? SIDE.cards : SIDE.solid;
         for (let i = 0; i < data.I.length; i += 3, e += 3) {
           const a = o + data.I[i];
@@ -256,9 +264,10 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
             const x = (P[a * 3] + P[b * 3] + P[c * 3]) / 3;
             const z = (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3;
             const [gx, gz] = [Math.floor(x / side), Math.floor(z / side)];
-            if (gx !== cx || gz !== cz) {
-              [cx, cz] = [gx, gz];
-              same = chunkAt(it, x, z);
+            const bed = !!it.flat && !cards && broad(P, a * 3, b * 3, c * 3);
+            if (gx !== cx || gz !== cz || bed !== was) {
+              [cx, cz, was] = [gx, gz, bed];
+              same = chunkAt(it, x, z, bed);
             }
             at = same;
           }
@@ -356,7 +365,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       // The card has its copy: of a wall the places, the index and what is lit are kept, for whoever asks what stands where (scripts/village/survey.mjs).
       for (const [name, a] of Object.entries(g.attributes)) if (cards || (name !== 'position' && name !== 'vlAux')) a.onUpload(drop);
       if (cards) g.index.onUpload(drop);
-      return Object.assign(meshOf({ THREE }, g, chunks.map((c) => ({ who: c.who, kind: c.kind, flat: c.flat, box: new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)), levels: c.levels, sides: c.sides, near: 0, hidden: false, level: 0, asked: -1 })), index.BYTES_PER_ELEMENT, whole, cards), { shades });
+      return Object.assign(meshOf({ THREE }, g, chunks.map((c) => ({ who: c.who, kind: c.kind, flat: c.flat, bed: c.bed, box: new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)), levels: c.levels, sides: c.sides, near: 0, hidden: false, level: 0, asked: -1 })), index.BYTES_PER_ELEMENT, whole, cards), { shades });
     },
   };
 }
