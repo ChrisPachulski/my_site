@@ -1034,7 +1034,7 @@ scrambled. The south's files go further (`world-models/town/README.md`, "The sou
 is from where its neighbours foretell it. `foretold()` and `creased()` in `batch.js` put both back, for a mesh whose extras say `foretold`. `COLOR_0` holds the crevice shade, how much sky the spot sees, the piece's own tone, and a fourth number: a figure's bone, the way a board's grain runs, or
 which corner of which card a leaf is.
 A build gzips them beside the room's (`vite.config.js`), and the head guess does not preload them. What it gzips is not the glTF but a shorter copy (`src/world/terse.js`): names, offsets and extremes that can be counted are left out,
-a lay's matrices are whole numbers, and bytes of one kind lie together through the whole file. That is a seventh less to fetch; `rig.js` makes the same glTF of it again, number for number, in slices of 8 ms, and takes the plain file if the copy is damaged or the browser cannot gunzip.
+a lay's matrices are whole numbers, and bytes of one kind lie together through the whole file. That is a seventh less to fetch; `rig.js` makes the same glTF of it again, number for number, in slices (`pace.js`), and takes the plain file if the copy is damaged or the browser cannot gunzip.
 `--check` weighs those copies. A change to how `export_site.py` names, orders or pools things has to be made in `terse.js` too: `terse()` gives null for a file it cannot say again exactly, and that file is sent as it is.
 
 **Checks**, against a dev server (`npx vite --port 5191 --strictPort`), which has `window.__village` and `window.__walk`:
