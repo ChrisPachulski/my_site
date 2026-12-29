@@ -546,7 +546,7 @@ def sums(p):
 
 def piles(p):
     """What he has counted, and the coin that is next. The piles go with the hand that is still: whoever borrows this body has none of what its hands have."""
-    p.hang('hand.R', 'stone-gold', shell(tkit.merge([tkit.geo(lathe([(0.0150, 0.0), (0.0172, 0.0010), (0.0172, 0.0044), (0.0150, 0.0054)] + [(0, 0.0054)] * (k == n - 1), 8)).xf(tkit.shift(x + 0.0022 * math.sin(2.3 * k + n), 0.8055 + 0.0054 * k - p.lift, z + 0.0022 * math.cos(1.7 * k))) for n, x, z in ((4, 0.282, 0.665), (6, 0.272, 0.715)) for k in range(n)]), GOLD, 'metal', 1.6))
+    p.hang('hand.R', 'stone-gold', shell(tkit.merge([tkit.geo(lathe([(0.0152, 0.0), (0.0174, 0.0027), (0.0152, 0.0054)] + [(0, 0.0054)] * (k == n - 1), 8)).xf(tkit.shift(x + 0.0022 * math.sin(2.3 * k + n), 0.8055 + 0.0054 * k - p.lift, z + 0.0022 * math.cos(1.7 * k))) for n, x, z in ((4, 0.282, 0.665), (6, 0.272, 0.715)) for k in range(n)]), GOLD, 'metal', 1.6))
     held(p, 'L', 'stone-gold', turn(lathe([(0, -0.0018), (0.0172, -0.0018), (0.0172, 0.0018), (0, 0.0018)], 10), 'x', 37), GOLD, 'metal', 1.8, at=COIN[p.rig.name])
 
 
@@ -704,8 +704,7 @@ def roll(p):
         t = 0.12 + 0.066 * k
         z = 0.012 + 0.030 * math.sin(3.0 * t)
         w, e = 0.075 * (0.7 + 0.3 * r.random()), 0.075 * r.uniform(0.2, 1.0)
-        for sg in (1, -1):
-            lines.append(tube([g + np.array([-0.145 - w, -0.36 * t, z + 0.008 + sg * 0.0035]), g + np.array([-0.145 + e, -0.36 * t, z + 0.008 + sg * 0.0035])], 0.0024, 3))
+        lines.append(tube([g + np.array([-0.145 - w, -0.36 * t, z + 0.0105]), g + np.array([-0.145 + e, -0.36 * t, z + 0.0105])], 0.0030, 3))
     p.hang('hand.L', 'stone-dark', shell(join(*lines), [('#2a1a14', '#20161e')], 'plain'))
     p.hang('hand.L', 'stone-timber', shell(tube([g + np.array([-0.265, 0.0, 0.0]), g + np.array([0.075, 0.0, 0.0])], 0.0105, 8), WOOD, 'wood', 0.8))
 

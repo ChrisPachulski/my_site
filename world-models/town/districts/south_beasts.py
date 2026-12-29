@@ -99,13 +99,13 @@ def donkey():
     def coat(P):
         x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
         k = 1.35 + 0.30 * noise(P, 0.05, 2) + 1.55 * ease(0.640, 0.560, y) * ease(0.52, 0.40, np.abs(z + 0.02))
-        return np.clip(k - 0.55 * ease(0.90, 0.99, y) * ease(0.10, 0.02, x), 0, 3)      # darker along the back
+        return np.clip(k - 0.65 * ease(0.90, 0.99, y) * ease(0.10, 0.02, x) - 0.75 * ease(0.055, 0.015, np.abs(z - 0.255)) * ease(0.74, 0.84, y), 0, 3)      # darker along the back and across the shoulders, the donkey's cross
 
     def add(bone, f, step, tris, ramp, finish, tint, mat='stone-fur-grey', **k):
         r.add(bone, mat, mould(f, step, tris, ramp, finish, tint, **k))
     neck = blend(0.05, path([(0, 0.880, 0.330), (0, 1.010, 0.560), (0, 1.150, 0.725)], [0.150, 0.108, 0.084], ((1, 0, 0), 0.70)), path([(0, 1.010, 0.34), (0, 1.145, 0.540), (0, 1.235, 0.680)], [0.045, 0.040, 0.036]))
     one_ = blend(0.06, trunk, neck)                                   # the two are shaded as one, so that no seam shows where the neck bends
-    add('body', trunk, 0.0120, 1400, GREY, 'coat', coat, light=one_, eps=0.010)
+    add('body', trunk, 0.0120, 1270, GREY, 'coat', coat, light=one_, eps=0.010)
     add('spine', neck, 0.0110, 620, GREY, 'coat', coat, light=one_, eps=0.010)
     seen(r, 1, None, trunk)
     legs = len(r.parts)
@@ -122,10 +122,10 @@ def donkey():
 
     def face(P):
         x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
-        ring = np.clip(1.4 - np.linalg.norm((np.stack([x, y, z], 1) - e) / [0.040, 0.032, 0.040], axis=1), 0, 1)
-        k = 1.25 + 0.30 * noise(P, 0.03, 4) + 1.5 * ring + 1.7 * ease(0.285, 0.325, z) - 2.1 * ease(0.385, 0.408, z) * ease(-0.050, -0.030, y)
+        ring = np.clip(1.6 - np.linalg.norm((np.stack([x, y, z], 1) - e) / [0.044, 0.036, 0.046], axis=1), 0, 1)
+        k = 1.25 + 0.30 * noise(P, 0.03, 4) + 1.75 * ring + 1.75 * ease(0.275, 0.320, z) - 2.1 * ease(0.385, 0.408, z) * ease(-0.050, -0.030, y)
         return np.clip(k - 2.6 * np.clip(1 - np.maximum(holes.d(P), 0) / 0.004, 0, 1), 0, 3)
-    add('head', f, 0.0072, 1560, GREY, 'coat', face, dear=lambda P: np.maximum(0.8 * np.clip(1 - both(ell(e, er + 0.004)).d(P) / 0.018, 0, 1), 0.75 * ease(0.35, 0.39, P[:, 2])), hold=0.2)
+    add('head', f, 0.0072, 1480, GREY, 'coat', face, dear=lambda P: np.maximum(0.8 * np.clip(1 - both(ell(e, er + 0.004)).d(P) / 0.018, 0, 1), 0.75 * ease(0.35, 0.39, P[:, 2])), hold=0.2)
     head = r.parts.pop()
     r.add('head', head[1], head[2].xf(H))
     for sg in (-1, 1):
@@ -139,10 +139,15 @@ def donkey():
         inside = lambda P, a=a, way=way, out=out: np.clip(1.35 - 1.2 * ease(0.17, 0.25, (P - a) @ way) + 1.5 * ease(0.004, 0.016, (P - a) @ out) * ease(0.24, 0.16, (P - a) @ way), 0, 3)      # noqa: E731
         add('ear.' + 'RL'[sg > 0], leaf, 0.0068, 340, GREY, 'coat', inside)
     # the mane, a brush of dark hair from between the ears to the shoulders, and a lock on the brow
-    crest = np.array(curve([(0, 1.255, 0.715), (0, 1.175, 0.565), (0, 1.030, 0.300)], 18))[:: 2]
-    ways = np.stack([0.10 * np.sin(np.arange(len(crest)) * 2.4), np.full(len(crest), 1.0), np.linspace(0.10, -0.75, len(crest))], 1)
     DARK = [('#1c1614', '#120f18'), ('#4a3e38', '#342c40')]
-    r.add('spine', 'stone-fur-black', heads.blades(crest, ways, np.tile([1.0, 0, 0], (len(crest), 1)), 0.074 + 0.014 * np.sin(np.arange(len(crest)) * 1.9), 0.066, 0.020, 0.6 + 0.4 * np.sin(np.arange(len(crest)) * 2.7), DARK, 'fur', bend=np.stack([0.25 * np.sin(np.arange(len(crest)) * 3.1), np.zeros(len(crest)), np.full(len(crest), -0.2)], 1)))
+    line = curve([(0, 1.262, 0.722), (0, 1.190, 0.575), (0, 1.105, 0.420), (0, 1.010, 0.285)], 4)
+    brush = path(line, np.interp(np.linspace(0, 1, len(line)), [0, 0.15, 0.7, 1], [0.044, 0.062, 0.056, 0.026]), ((1, 0, 0), 0.30)).shifted(lambda P: heads.tufts(P, 0.011, 0.016, 3, (0, 1.0, -0.35)))
+    r.add('spine', 'stone-fur-black', mould(brush, 0.0080, 190, DARK, 'fur', lambda P: np.clip(0.35 + 0.35 * noise(P, 0.012, 3) + 0.5 * ease(0.04, 0.0, np.abs(P[:, 0])), 0, 1), hold=0.0))
+    top = np.array(curve([(0, 1.292, 0.700), (0, 1.232, 0.558), (0, 1.148, 0.400), (0, 1.040, 0.275)], 9))[1:-1]
+    n = np.arange(len(top))
+    r.add('spine', 'stone-fur-black', heads.blades(top - [0, 0.016, 0], np.stack([0.16 * np.sin(n * 2.4), np.ones(len(n)), -0.45 - 0.25 * np.sin(n * 1.7)], 1), np.tile([1.0, 0, 0], (len(n), 1)), 0.046 + 0.010 * np.sin(n * 1.9), 0.040, 0.012, 0.55 + 0.35 * np.sin(n * 2.7), DARK, 'fur'))
+    lock = np.array([(sg * 0.012, 1.262, 0.735) for sg in (-1, 0, 1)])
+    r.add('head', 'stone-fur-black', heads.blades(lock, [(sg * 0.25, 0.25, 1.0) for sg in (-1, 0, 1)], np.tile([0, 1.0, 0.2], (3, 1)), 0.085, 0.030, 0.010, 0.6, DARK, 'fur', bend=np.tile([0, -0.7, 0], (3, 1))))
     # the tail, bare to the hocks and tufted
     add('tail', path([(0, 0.925, -0.545), (0, 0.830, -0.620), (0, 0.660, -0.632)], [0.034, 0.024, 0.018]), 0.0090, 160, GREY, 'coat', coat)
     n = 11
@@ -205,13 +210,13 @@ def beetle():
     cases = sculpt.within(cases, sculpt.slab((-1, 0.44, -1), (1, 2, 0.150), 0.02), 0.02)
     seam = lambda P: ease(0.012, 0.003, np.abs(P[:, 0])) * ease(0.60, 0.66, P[:, 1])      # noqa: E731
     ribs = lambda P: np.abs(np.sin(np.arctan2(P[:, 0], np.maximum(P[:, 1] - 0.42, 0.01)) * 13.0))      # noqa: E731
-    add('body', cases.shifted(lambda P: 0.010 * seam(P) - 0.0030 * ribs(P)), 0.0125, 1250, SHELL, 'wet', lambda P: np.clip(1.05 + 0.55 * ribs(P) + 0.75 * ease(0.70, 0.90, P[:, 1]) - 1.2 * seam(P) + 0.2 * noise(P, 0.03, 2) - 0.7 * ease(0.52, 0.46, P[:, 1]), 0, 3))
+    add('body', cases.shifted(lambda P: 0.010 * seam(P) - 0.0030 * ribs(P)), 0.0125, 1080, SHELL, 'wet', lambda P: np.clip(1.05 + 0.55 * ribs(P) + 0.75 * ease(0.70, 0.90, P[:, 1]) - 1.2 * seam(P) + 0.2 * noise(P, 0.03, 2) - 0.7 * ease(0.52, 0.46, P[:, 1]), 0, 3))
     under = blend(0.05, ell((0, 0.430, -0.16), (0.270, 0.150, 0.400)), ell((0, 0.440, 0.30), (0.230, 0.150, 0.250)))
     add('body', under, 0.0170, 240, HORN, 'hide', lambda P: np.clip(1.0 + 0.6 * np.sin(P[:, 2] * 55), 0, 2), 'stone-scale-teal')
     shield = blend(0.05, ell((0, 0.600, 0.370), (0.305, 0.265, 0.235)), ell((0, 0.800, 0.325), (0.120, 0.080, 0.085)))
     shield = carve(shield, ell((0, 0.840, 0.600), (0.190, 0.200, 0.190)), 0.03)
     shield = sculpt.within(shield, sculpt.slab((-1, 0.40, 0.165), (1, 2, 1), 0.02), 0.02)
-    add('spine', shield, 0.0120, 850, SHELL, 'wet', lambda P: np.clip(0.75 + 0.35 * noise(P, 0.02, 5) + 1.0 * ease(0.80, 0.88, P[:, 1]) + 1.2 * ease(0.198, 0.176, P[:, 2]), 0, 3))
+    add('spine', shield, 0.0120, 790, SHELL, 'wet', lambda P: np.clip(0.75 + 0.35 * noise(P, 0.02, 5) + 1.0 * ease(0.80, 0.88, P[:, 1]) + 1.2 * ease(0.198, 0.176, P[:, 2]), 0, 3))
     # the head, its horn, eyes and feelers
     f = blend(0.03, ell((0, 0.500, 0.640), (0.112, 0.090, 0.120)), ell((0, 0.455, 0.735), (0.078, 0.042, 0.062)), path(curve([(0, 0.540, 0.690), (0, 0.690, 0.800), (0, 0.860, 0.815), (0, 1.000, 0.740)], 5), sculpt.along([0.060, 0.044, 0.031, 0.009], 16)))
     add('head', f, 0.0085, 850, HORN, 'wet', lambda P: np.clip(0.75 + 0.35 * noise(P, 0.02, 3) + 0.9 * ease(0.80, 1.0, P[:, 1]), 0, 2))
