@@ -1817,27 +1817,8 @@ const SORTS = {
   cards: ['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'],
   soft: ['blaze', 'mote', 'fall', 'spray', 'splash'],
 };
-// What is built ahead of a walk, beside a page somebody reads, has each of the solid sorts in pieces, a program and a draw call each: a program holds the
-// card, and the page with it, for as long as it has code, and a whole sort of finishes was half a second of it. Together the pieces take the card about twice
-// as long as the sorts, so who comes to walk at once has the sorts. What is named nowhere here is with the wood, and so are the leaves of the doors (interiors/index.js).
-const PIECES = {
-  'wall.wood': [],
-  'wall.ashlar': ['ashlar'],
-  'wall.plaster': ['plaster', 'dado', 'infill', 'granite'],
-  'wall.brick': ['drum', 'brick'],
-  'wall.goods': ['cloth', 'hung', 'room', 'clay', 'sacking', 'paper', 'cheese', 'bread', 'hay', 'straw', 'wicker', 'grit'],
-  'floor.slab': ['slab'],
-  'floor.earth': ['earth', 'hill'],
-  'floor.road': ['basalt', 'paving', 'inlay'],
-  'stone.marble': ['marble', 'stone'],
-  'stone.window': ['window', 'water'],
-  'stone.bronze': ['bronze', 'brass', 'counter', 'seal'],
-  'stone.glass': ['glaze', 'glass', 'phial', 'fruit'],
-};
 const sorted = new Map(Object.entries(SORTS).flatMap(([sort, names]) => names.map((n) => [FINISH[n], sort])));
-const pieced = new Map(Object.entries(PIECES).flatMap(([piece, names]) => names.map((n) => [FINISH[n], piece])));
-export const sortOf = (finish, pieces = false) => { const sort = sorted.get(finish) ?? 'wall'; return !pieces || sort === 'cards' || sort === 'soft' ? sort : pieced.get(finish) ?? 'wall.wood'; };
-export const sortsOf = (pieces) => [...(pieces ? Object.keys(PIECES) : ['wall', 'floor', 'stone']), 'cards', 'soft'];
+export const sortOf = (finish) => sorted.get(finish) ?? 'wall';
 // SURFACE less the branches that are not a sort's: they are the one chain of ifs in it that is two spaces in.
 const HEAD = /^ {2}(?:\} else )?if \((\(kind == [^()]*\))\) \{/;
 export function surfaceOf(sort) {
@@ -1850,7 +1831,7 @@ export function surfaceOf(sort) {
     if (kinds) branches.push({ kinds, body: [] });
     else branches.at(-1).body.push(l);
   }
-  const own = branches.filter(({ kinds }) => [...kinds.matchAll(/kind == (\d+)\.0/g)].some(([, k]) => sortOf(Number(k), sort.includes('.')) === sort));
+  const own = branches.filter(({ kinds }) => [...kinds.matchAll(/kind == (\d+)\.0/g)].some(([, k]) => sortOf(Number(k)) === sort));
   if (first < 0 || end < 0 || branches.length < 20 || !own.length) throw new Error('village/finish.js: SURFACE is not the chain of finishes it was');
   return [...lines.slice(0, first), ...own.flatMap(({ kinds, body }, i) => ['  ' + (i ? '} else ' : '') + 'if (' + kinds + ') {', ...body]), '  }', ...lines.slice(end + 1)].join('\n');
 }
