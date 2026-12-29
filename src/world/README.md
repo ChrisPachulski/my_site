@@ -947,7 +947,7 @@ with the forecourt and the street's with the south, into the piles that stand al
 panoramas laid out by bearing and height (8192 x 640 and 4096 x 1024), and a frame reads them back with one or two looks a pixel. So the clouds are
 marched through and the mountains are a worn height field with its own shadows and haze, and neither costs a frame anything or a visitor a byte. Both
 are looked up by the way a pixel is seen, so they stand as far off from the wall's walk as from the piazza. They are drawn after the town, over
-what sky is left; the mountains' mesh stands between the near hills and the stars, which are 380 m from the room. The plain and
+what sky is left; the mountains' mesh stands between the near hills and the stars, which are 570 m from the eye (`sky.js`). The plain and
 the near hills are the backdrop's mesh, its facets smoothed as it is loaded (`smoothed()`). The trees, hedges and farms on it and the aqueduct's run past
 the walls are `detail.py`'s `hillside()`: its `country()` tells the ground's height by the backdrop's own triangles, so a change to `swell()` or
 `slope()` there is made in both. The country's roads are lines the shader draws (`finish.js`, `hill`) and `detail.py`'s `off_road()` keeps free. A far

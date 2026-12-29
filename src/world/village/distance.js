@@ -174,7 +174,7 @@ ${day ? `  float shade = mix(0.66, 1.0, smoothstep(0.34, 0.60, soft(p * 0.30 + 8
   }));
   await paint(ctx, target, mesh, size.strips, pace, (i) => strip.value.set(i / size.strips, 1 / size.strips));
 
-  // Round the hills and inside the stars, which stand 380 m from the room.
+  // Round the hills and inside the stars, which stand 570 m from the eye (sky.js).
   // After hours something keeps a fire beyond one pass, ten degrees east of north: an ember's light in the sky behind it, the crest dark before it, that comes and goes as slowly as a breath.
   const wall = new THREE.CylinderGeometry(308, 308, 190, 64, 1, true);
   wall.translate(0, 65, 50);
