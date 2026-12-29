@@ -327,7 +327,7 @@ def small(flock, basket_at=(-42.95, 18.75), stool_at=(-40.95, 16.55, 25), perch=
     bed = made('west-nest-bed', lambda: flora.rough(lathe([(0.0, 0.015), (0.30, 0.018), (0.42, 0.085), (0.50, 0.075), (0.58, 0.02), (0.60, -0.03)], 22), 0.05, 11, 5))
     at = [place(x, -0.02, z, yaw + 60) for x, z, yaw in flock] + [place(basket_at[0], -0.02, basket_at[1], 30, 0.86)]
     lay(m, 'stone-straw', bed, at, 'night')
-    lay(m, 'stone-bark', twig, at, 'night')
+    lay(m, 'stone-bark', twig, at[:-1], 'night')                        # the basket needs none
     egg = made('west-egg', lathe, [(0, 0), (0.045, 0.012), (0.074, 0.050), (0.083, 0.090), (0.076, 0.134), (0.054, 0.176), (0.026, 0.200), (0, 0.207)], 22)
     spot = made('west-egg-spot', lambda: lathe([(0, 0.004), (0.010, 0.003), (0.013, 0.0)], 8))
     N = place(basket_at[0], 0.030, basket_at[1], 0)

@@ -15,6 +15,7 @@ import numpy as np
 import cast as C
 import heads
 import sculpt
+import tkit
 from heads import ease, eye
 from sculpt import F32, Field, Skin, blend, both, carve, curve, ell, mirrored, mould, noise, path, within
 
@@ -244,6 +245,58 @@ def dog_poses(r):
 # -- the wyrmling
 
 HIDE = [('#0f3c40', '#071d26'), ('#2f8a8a', '#1a5f6a'), ('#7fc8b0', '#3e8a80'), ('#d8b45c', '#9a7638')]
+
+
+def shut_wings():
+    """wyrmling()'s wings folded along its flanks, no wider than its haunches (cast.py's wing_pose() holds them up like a roof).
+    Found by trying: the least that stands off the trunk with none of it inside."""
+    turns = ((-21, 49, 69), (4, 44, 23), (-27, 78, -41))
+    return {part + '.' + side: (x, sg * y, sg * z) for sg, side in ((1, 'L'), (-1, 'R')) for part, (x, y, z) in zip(('wing', 'wing-fore', 'wing-hand'), turns)}
+
+
+def wings_on_back(r, hide):
+    """A sleeper's wings, laid on it as a bird's are: a leaf of skin over each flank from the shoulder to past the rump, scalloped below, the arm along its top
+    and three fingers from the wrist to its points. wyrmling()'s own are stiff sheets that cannot be folded so small. hide: the ramp of its bones."""
+    s = r.unit
+    skin = [('#2a0e34', '#1a0824'), ('#6a2a68', '#4c1c50'), ('#a84c84', '#8a3a74'), ('#e8908c', '#d87c84')]
+    for sg, side in ((1, 'L'), (-1, 'R')):
+        def spot(u, v, off=0.0, sg=sg):
+            low = float(np.interp(u, [0, 0.14, 0.45, 0.8, 1], [34, 80, 96, 62, 26])) - 13 * abs(math.sin(math.pi * 3 * u)) * min(1, 4 * u)
+            t, z = math.radians(9 + (low - 9) * v), 0.34 - 1.26 * u
+            k = 1.13 + 0.05 * math.sin(math.pi * v) + off
+            return np.array([sg * 0.235 * k * math.sin(t), 0.62 - 0.30 * max(0.0, -z - 0.52) + 0.265 * k * math.cos(t), z])
+        rows = [[spot(u, v) for v in np.linspace(0, 1, 6)] for u in np.linspace(0, 1, 13)]
+        grow = np.diag([s, s, s, 1.0])
+        r.add('body', 'stone-membrane', sheet(rows, 0.012, skin, lambda u, v: 0.7 + 1.5 * v ** 1.5).xf(grow))
+        wrist = (0.07, 0.42)
+        for (u, v), thick in (((0.16, 0.02), 0.030), ((0.333, 0.98), 0.019), ((0.667, 0.98), 0.017), ((1.0, 0.9), 0.016)):
+            line = [tuple(spot(wrist[0] + (u - wrist[0]) * k, wrist[1] + (v - wrist[1]) * k, 0.05)) for k in np.linspace(0, 1, 6)]
+            r.add('body', 'stone-scale-teal', sculpt.shell(tkit.tube(line, [thick * (1 - 0.6 * k) for k in np.linspace(0, 1, 6)], 5), hide, 'scale', 1.3).xf(grow))
+        a = spot(*wrist, 0.06)
+        r.add('body', 'stone-horn', sculpt.shell(tkit.tube([tuple(a), tuple(a + [sg * 0.02, 0.01, 0.05]), tuple(a + [sg * 0.02, -0.02, 0.09])], [0.016, 0.011, 0.002], 5), [('#8a8078', '#5a5468'), ('#e8dcc8', '#b8b0c4')], 'nail', 0.9).xf(grow))
+
+
+def laid(rig, bones, ways, heights, end):
+    """A neck or a tail let down along the ground, its back up: bones, root first; ways: where each points, degrees from ahead round to its left; heights: how high
+    (rig units) the next one's joint is then, and at last end, a spot the last one carries. The root's parent is taken as unturned. Gives {bone: (x, y, z)}."""
+    s, pose, was = rig.unit, {}, np.eye(3)
+    joints = [np.array(rig.bones[b][1]) / s for b in bones] + [np.array(end, dtype=float)]
+    up = float(joints[0][1])
+    behind = -1 if joints[-1][2] < joints[0][2] else 1                    # a tail points back at rest
+    one = lambda v: v / np.linalg.norm(v)                                # noqa: E731
+
+    def frame(d, high):
+        n = one(high - d * (high @ d))
+        return np.stack([np.cross(n, d) * behind, n, d * behind], 1)
+    for bone, a, b, way, high in zip(bones, joints, joints[1:], ways, heights):
+        long = float(np.linalg.norm(b - a))
+        fall = max(-0.95, min(0.95, (high - up) / long))
+        flat, w = math.sqrt(1 - fall * fall), math.radians(way)
+        turned = frame(np.array([math.sin(w) * flat, fall, math.cos(w) * flat]), np.array([0, 1.0, 0])) @ frame(one(b - a), np.array([0, 1.0, -0.5 if behind > 0 else 0])).T
+        R = was.T @ turned
+        pose[bone] = tuple(math.degrees(v) for v in (math.atan2(R[2, 1], R[2, 2]), math.asin(max(-1.0, min(1.0, -R[2, 0]))), math.atan2(R[1, 0], R[0, 0])))
+        was, up = turned, up + long * fall
+    return pose
 
 
 def wyrmling(name, size=0.42, frill=1.0, crest=1.0, sails=None):

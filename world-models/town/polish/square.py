@@ -708,13 +708,13 @@ def left_cloak(m):
     lay(m, 'stone-timber-dark', made('bead', lathe, [(0, -1.0), (0.86, -0.50), (0.86, 0.50), (0, 1.0)], 6), [G @ shift(x, 0.0185 * k, s * 0.142) @ size(0.009) for x, k in ((-0.085, 1.0), (0.088, 1.35)) for s in (-1, 1)])
 
 
-def hoop_of_withy():
+def hoop_of_withy(full=0.038, wave=0.035):
     """One round of a basket's weave: a withy in and out of the stakes, its circle 1 m across the middle radius."""
     n = 18
     V, L = [], []
     for j in range(n):
-        a, r = TAU * j / n, 1 + 0.035 * (-1) ** j
-        V += [((r + o) * math.sin(a), y, (r + o) * math.cos(a)) for o, y in ((-0.012, -0.040), (0.038, 0.0), (-0.012, 0.040))]
+        a, r = TAU * j / n, 1 + wave * (-1) ** j
+        V += [((r + o) * math.sin(a), y, (r + o) * math.cos(a)) for o, y in ((-0.012, -0.040), (full, 0.0), (-0.012, 0.040))]
         b, c = 3 * j, 3 * ((j + 1) % n)
         L += [b, c, c + 1, b + 1, b + 1, c + 1, c + 2, b + 2]
     return tkit.Geo(np.array(V, dtype=np.float64), np.array(L), np.full(2 * n, 4))
@@ -746,15 +746,32 @@ def wide(t, belly):
 
 
 def bellied(belly):
-    """The basket basket() lays, 1 m across half its width and 1 m high: a thick round at the foot, a belly, a floor hidden under what lies in it."""
+    """The basket basket() lays, 1 m across half its width and 1 m high: a belly, a floor hidden under what lies in it."""
     foot, lip = wide(0, belly), wide(1, belly)
-    return woven([(foot * 0.95, 0.0), (foot * 1.05, 0.025), (foot * 1.05, 0.075), (foot * 1.02, 0.11), *[(wide(t, belly), t) for t in (0.26, 0.44, 0.62, 0.80)], (lip, 0.97)],
-                 [(lip * 0.93, 0.97), (wide(0.80, belly) * 0.93, 0.80), (wide(0.60, belly) * 0.92, 0.60), (0.004, 0.60)], (lip * 0.985, 0.985))
+    return woven([(foot * 0.95, 0.0), (foot * 1.05, 0.03), *[(wide(t, belly), t) for t in (0.14, 0.34, 0.56, 0.78)], (lip, 0.97)],
+                 [(lip * 0.93, 0.97), (wide(0.60, belly) * 0.92, 0.60), (0.004, 0.60)], (lip * 0.985, 0.985), turns=11)
+
+
+def tray(belly, tall):
+    """The same, but tall metres high for each metre of half its width: so near the ground its weave is seen as withies, five rounds of them in and out of the
+    stakes before a dark wall, each over where the last went under."""
+    y = lambda t: t * tall                                               # noqa: E731
+    at = [(k + 0.5) / 5 * 0.90 for k in range(5)]
+    wall = [[(q * math.sin(TAU * k / 12), h, q * math.cos(TAU * k / 12)) for k in range(12)] for q, h in
+            ((wide(0, belly) * 0.96, 0.0), (wide(0.45, belly) * 0.935, y(0.45)), (wide(1, belly) * 0.97, y(0.96)), (0.84, y(0.60)))]
+    n, lift, strand, lip = 33, 0.034, 0.054, wide(1, belly) * 0.985
+
+    def withy(s):
+        go = [(lip + lift * math.cos(TAU * j / 3 + s), y(0.98) + lift * math.sin(TAU * j / 3 + s), TAU * j / n) for j in range(n + 1)]
+        return tube([(q * math.sin(a), h, q * math.cos(a)) for q, h, a in go], strand, 3, caps=False)
+    rounds = [hoop_of_withy(0.016, 0.014).xf(shift(0, y(t), 0) @ rot('y', 20 * (k % 2)) @ size(wide(t, belly) * (0.95 if k == 4 else 0.965))) for k, t in enumerate(at)]
+    return soft(merge([geo(loft(wall)), *rounds, geo(join(withy(0.0), withy(math.pi)))])).xf(size(1, 1 / tall, 1))
 
 
 def basket(m, M, r, h, belly=1.12, handle=True, rounds=8, mat='stone-wicker'):
     """A basket of withies: a closed wall of them, a plait along its lip, two twisted together for its handle. rounds is of the days when each was laid."""
-    lay(m, mat, whole(made('woven', bellied, 1.12)), M @ size(r * belly / 1.12, h, r * belly / 1.12))
+    shape = made(('tray', 0.5), tray, 1.12, 0.5) if h < 0.7 * r else made('woven', bellied, 1.12)
+    lay(m, mat, whole(shape), M @ size(r * belly / 1.12, h, r * belly / 1.12))
     if handle:
         top = r * wide(1, 1.12) * belly / 1.12
         lay(m, mat, whole(made('bail', bail)), M @ shift(0, h * 0.92, 0) @ size(top, h * 1.02, top))
