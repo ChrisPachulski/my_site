@@ -1039,6 +1039,11 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   body's parts from one figure and the head from another *of the same file*, bone by bone, sized to this one. The skin of the arms, hands and feet takes the colours and the finish that come with
   the head, so a badger's head has a badger's hands. `dye` gives a cloth, named by its middle colour by day, another ramp; `less` leaves cloths off. What a lender holds is not lent, but it is
   best not to leave off an apron or a cloak: the shade baked under it shows.
+- **Shoulders, folds and builds.** A sleeve is cut for the arm the lender holds; where the lender's other arm is held more like the wearer's, `lent()` takes shoulder and sleeve from that side, in a mirror.
+  Beside the neck the cloth stays with its trim. `built()` makes a body broader, deeper or thinner by `like.build`, and `like.mien` and `like.years` do the same for a head (`fgMien` in the shader).
+  Every tunic hangs in folds from the shoulder and the belt (`fgPleats()`), a sitter's only above the belt; they are drawn, not modelled. What shines as a ball is made round here (`ballOf()`).
+- **Further off** (`thinned()`) corners are brought together cell by cell. Where two kinds of cloth or two parts meet, both sides are joined to the same corner, or the seam gapes at ten metres; and
+  the lightest corner stands for its cell, or a sleeve's lining paints its outside dark. Look at a change to the clothes from ten metres as well as from one.
 - **What they hold** is lent too: `like.holds` names whoever has the same basket, purse, staff, loaf or lantern in the same hand, so that it is in the file once. It is turned from the lender's pose to
   this one's, and hangs plumb. `like.plumb` does so for a cloak that was draped on somebody bent over a table, and draws in its flare (`DRAWN`).
 - **One draw.** `throng()` puts everybody of a district, keepers and pigeons too, in one geometry on one material, and writes how their parts are turned, where they stand and what their face is into a
