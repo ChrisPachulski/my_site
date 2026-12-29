@@ -86,10 +86,10 @@ export const south = {
     { id: 'buyer', at: [-3.72, 105.42], faces: [-3.62, 104.1], pose: 'point', shade: 0.3, verb: null, keeper: null, ...who('buyer') },
     { id: 'sheller', at: [-3.74, 107.02], faces: [0, 106.2], pose: 'sit', shade: 0, verb: null, keeper: null, ...who('sheller') },
     { id: 'carter', at: [-0.76, 115.14], faces: [-0.76, 118], pose: 'sit', shade: 0.4, verb: null, keeper: null, ...who('carter') },
-    { id: 'draught', at: [-1.2, 115.74], faces: [-1.2, 110], pose: 'stand', shade: 0.6, verb: null, keeper: null, day: { kind: 'roman', figure: 'donkey' }, night: { kind: 'folk', figure: 'beetle' } },
+    { id: 'draught', at: [-1.2, 115.74], faces: [-1.2, 110], pose: 'stand', shade: 0.6, verb: null, keeper: null, touch: [[-0.1, 0.42], [0.42, 0.30], [0.80, 0.26]], turn: [-0.3, 1.15], day: { kind: 'roman', figure: 'donkey' }, night: { kind: 'folk', figure: 'beetle' } },
     { id: 'carrier', at: [-1.2, 117.25], faces: [-1.2, 118], pose: 'walk', robe: true, verb: null, keeper: null, pace: 0.85, from: 4, free: ['L'], path: [[2.95, 105.6], [2.95, 138.4], [2.6, 138.4], [2.6, 105.6]], ...who('carrier') },
-    { id: 'hooper', at: [-1.2, 116.4], faces: [-1.2, 118], pose: 'walk', verb: null, keeper: null, pace: 2.1, from: 6, free: ['L'], path: ROUND, ...who('hooper') },
-    { id: 'chaser', at: [-1.2, 118.2], faces: [-1.2, 119], pose: 'walk', verb: null, keeper: null, pace: 2.1, from: 3.2, behind: 2.8, path: ROUND, ...who('chaser') },
+    { id: 'hooper', at: [-1.2, 116.4], faces: [-1.2, 118], pose: 'walk', verb: null, keeper: null, pace: 2.1, robe: 'night', from: 6, free: ['L'], path: ROUND, ...who('hooper') },
+    { id: 'chaser', at: [-1.2, 118.2], faces: [-1.2, 119], pose: 'walk', verb: null, keeper: null, pace: 2.1, robe: 'night', from: 3.2, behind: 2.8, path: ROUND, ...who('chaser') },
   ],
   things: [
     { id: 'card-tray', at: [-3.62, 104.1], half: [0.45, 0.85], y: [0.6, 1.25] },

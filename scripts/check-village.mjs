@@ -196,6 +196,47 @@ async function run(browser, mode) {
   const told = (await probe()).companion;
   check('F again: it sits and stays', told.mode === 'sit', told.mode);
 
+  // A hand on the beasts that take one (touch): from somewhere open by each the dot says Stroke, and F gets an answer.
+  const beasts = await page.evaluate((ids) => ids.map((id) => {
+    const { ground, aim, verb, probe } = window.__village;
+    const f = probe().figures.find((q) => q.id === id);
+    for (let d = 1.1; f && d < 2.5; d += 0.2) for (let k = 0; k < 32; k += 1) for (const up of [0.3, 0.6, 0.9]) {
+      const [x, z] = [f.x + Math.sin((k * Math.PI) / 16) * d, f.z + Math.cos((k * Math.PI) / 16) * d];
+      if (ground.clear(x, z) < 0.4) continue;
+      const way = [f.x - x, f.y + up - ground.height(x, z) - 1.6, f.z - z];
+      const l = Math.hypot(...way);
+      const hit = aim({ x, y: ground.height(x, z) + 1.6, z }, { x: way[0] / l, y: way[1] / l, z: way[2] / l });
+      if (hit?.id === id && verb(hit) === 'stroke') return { id, at: [x, z], look: [f.x, f.z], up: f.y + up - ground.height(f.x, f.z) };
+    }
+    return { id };
+  }), DISTRICTS.flatMap((d) => d.cast).filter((a) => a.touch && a[mode].kind !== 'nobody').map((a) => a.id));
+  const shy = beasts.filter((q) => !q.at).map((q) => q.id);
+  check('every beast that takes a hand can be reached', beasts.length > 1 && shy.length === 0, shy.join(' ') || beasts.length + ' beasts');
+  for (const { id, at, look, up } of [beasts.find((q) => q.id === 'draught'), beasts.find((q) => q.id !== 'draught')].filter((q) => q?.at)) {
+    await put(...at, [2 * at[0] - look[0], 2 * at[1] - look[1]], 1.6);          // away from it first, so that the word is not the last one's
+    await until(() => !/stroke/i.test(document.querySelector('.walk-aim')?.textContent ?? ''), null, 8000);
+    await put(...at, look, up);
+    const word = await until(() => /stroke/i.test(document.querySelector('.walk-aim')?.textContent ?? ''), null, 8000);
+    await page.keyboard.press('KeyF');
+    const gave = await until((k) => window.__village.probe().figures.find((q) => q.id === k).gave > 0, id, 6000);
+    check('"Stroke" shows at ' + id + ', and F gets an answer', word && gave, 'word ' + word + ', answer ' + gave);
+  }
+
+  // Who sleeps, or lies in a basket that tells a story, stirs when somebody comes up to it.
+  for (const id of ['sleeper', ...(mode === 'day' ? ['pup-red'] : ['hatch-asleep'])]) {
+    const by = await page.evaluate((k) => {
+      const f = window.__village.probe().figures.find((q) => q.id === k);
+      for (let i = 0; f && i < 32; i += 1) {
+        const [x, z] = [f.x + Math.sin((i * Math.PI) / 16) * 1.9, f.z + Math.cos((i * Math.PI) / 16) * 1.9];
+        if (window.__village.ground.clear(x, z) > 0.3) return { at: [x, z], look: [f.x, f.z] };
+      }
+      return null;
+    }, id);
+    if (by) await put(...by.at, by.look, 0.4);
+    const stirred = !!by && await until((k) => window.__village.probe().figures.find((q) => q.id === k).gave > 0, id, 8000);
+    check(id + ' stirs when somebody comes up to it', stirred, by ? 'from ' + by.at.map(f2).join(', ') : 'nowhere to stand');
+  }
+
   // The writing: everything that can be asked, from an open spot before it. Its sign shows, F opens its post in the
   // reader, and Escape gives the visitor back the spot they stood on. Where several share a post (the braziers, the jars)
   // the first is asked and the others show their sign.

@@ -56,6 +56,7 @@ const SLICE_MS = 7;                                                   // how lon
 const REST_MS = 34;                                                   // frames while the visitor stands: at most 30 a second, the room's breath included
 const ASK_REACH = 7;
 const CALL_REACH = 30;
+const HAND = 2.7;                                                      // metres from an eye to a beast that a hand on it can reach
 const SHADOW = 2048;                                                  // a side of each district's shadow map
 const FORECOURT = { id: 'town', bounds: { x: [-42, 42], z: [14, 97] }, high: 17, lamps: { x: [-32, 32], z: [14, 84] },      // what its map covers, and its grid of lamps
   // Whose lamps reach it, of its neighbours': the square, the beds beside the porch, and the back walls of the library and the shrine, each lit by the post that stands
@@ -149,19 +150,25 @@ export async function createVillage(engine, opts) {
       return Math.abs(from.x + way.x * s) < DOOR.half && from.y + way.y * s < DOOR.h && from.y + way.y * s > 0;
     });
   };
+  // What of a figure can be aimed at: an upright of its box's width where it stands. A long beast has more: touch, [how far before its middle, half its width] each.
+  const uprights = (f) => {
+    const { x, y, z } = f.mesh.position;
+    if (!Array.isArray(f.actor.touch) || !f.box.h) return [{ f, x, y, z, r: f.box.r }];
+    const yaw = f.mesh.rotation.y;
+    return f.actor.touch.map(([along, r]) => ({ f, x: x + Math.sin(yaw) * along, y, z: z + Math.cos(yaw) * along, r }));
+  };
   function aim(from, way) {
     const here = now();
     if (!here || !throughDoor(from, way)) return null;
     const flat = way.x * way.x + way.z * way.z;
     if (flat < 1e-6) return null;
     let best = null;
-    for (const f of here.figures) {
-      const { x, y, z } = f.mesh.position;
+    for (const { f, x, y, z, r } of here.figures.flatMap(uprights)) {
       const s = ((x - from.x) * way.x + (z - from.z) * way.z) / flat;
       if (s <= 0 || (best && s > best.distance)) continue;
       const call = f.actor.verb === 'call';
       if (s > (call ? CALL_REACH : ASK_REACH)) continue;
-      const wide = call ? Math.max(0.42, s * 0.035) : f.box.r + 0.12;
+      const wide = call ? Math.max(0.42, s * 0.035) : r + 0.12;
       const at = from.y + way.y * s;
       if (Math.hypot(from.x + way.x * s - x, from.z + way.z * s - z) > wide || at < y - 0.1 || at > y + f.box.h + (call ? wide * 0.6 : 0.12)) continue;
       if (screened(from, way, s) || here.indoors.walled(from, { x, y: at, z })) continue;
@@ -203,6 +210,7 @@ export async function createVillage(engine, opts) {
     verb(aimed) {
       if (aimed && thing(aimed.id)) return indoors()?.verb(aimed.id) ?? 'read';
       const a = aimed && actor(aimed.id);
+      if (a?.touch) return aimed.distance < HAND ? 'stroke' : '';
       if (!a || !KEEPER_VERB[a.verb]) return '';
       if (a.verb === 'call') return pet.at.mode === 'follow' || pet.at.mode === 'lead' ? 'stay' : 'call';
       return postOf(a.id) ? 'ask' : '';
@@ -211,6 +219,13 @@ export async function createVillage(engine, opts) {
       const a = actor(id);
       if (a?.verb === 'call') {
         pet.press();
+        engine.wake();
+        return null;
+      }
+      if (a?.touch) {                                                  // a hand on a beast
+        const f = now()?.figures.find((q) => q.id === id);
+        const v = visitor?.();
+        if (f?.touch && v && uprights(f).some(({ x, z }) => Math.hypot(v.x - x, v.z - z) < HAND + 0.3)) f.touch();
         engine.wake();
         return null;
       }
@@ -283,7 +298,7 @@ export async function createVillage(engine, opts) {
         landed: here?.landed() ?? [],
         waiting: here?.waiting() ?? {},                             // what stands for each district that is not in yet
         visible: here?.shown() ?? null,
-        figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, tris: Math.min(f.mesh.geometry.index.count, f.mesh.geometry.drawRange.count) / 3 })) ?? [],
+        figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, gave: f.gave?.() ?? 0, tris: Math.min(f.mesh.geometry.index.count, f.mesh.geometry.drawRange.count) / 3 })) ?? [],
         still: here?.still ?? null,
         interiors: here?.indoors.probe() ?? {},
         sound: sound.probe(),

@@ -860,14 +860,21 @@ def mending(p, layer, stool, feet):
     if layer == 'day':
         held(p, 'R', 'stone-iron', tube([(0, 0, -0.045), (0, 0, 0.075), (0, 0.010, 0.098), (0, 0.030, 0.104)], [0.0075, 0.0055, 0.0045, 0.0020], 5), STEEL, 'metal', 1.2)
     else:
-        held(p, 'R', 'stone-cloth-cream', tkit.block(-0.030, 0.030, -0.034, 0.012, -0.055, 0.080, bevel=0.012), CREAM, 'weave', 0.9)
+        held(p, 'R', 'stone-cloth-ochre', tkit.block(-0.040, 0.040, -0.012, 0.004, -0.060, 0.105, bevel=0.004), CLOTH['ochre'], 'weave', 0.9)
     top = stool - 0.020                                              # under the tunic's seat, which hangs a little lower than he sits
     tub = lathe([(0, top), (0.158, top), (0.166, top * 0.32), (0.174, top * 0.30), (0.180, 0.0)], 12)
     p.rig.add('pelvis', 'stone-timber', shell(tkit.geo(tub).xf(tkit.shift(0, -p.lift, -0.030)), WOOD, 'wood', 0.8, 30))
     # his apron, a hide over the lap from the belt to below the knees
     w, low = 0.190 * p.b, {'day': 0.0, 'night': 0.036}[layer]
-    rows = [[np.array([w * u * wide_, y - low - p.lift - drop * u * u, z]) for u in np.linspace(-1, 1, 5)] for y, z, wide_, drop in ((0.790, 0.225 * p.b, 0.62, 0.0), (0.672, 0.258 * p.b, 0.85, 0.020), (0.646, 0.350, 1.0, 0.050), (0.650, 0.480, 1.02, 0.045), (0.612, 0.572, 1.02, 0.030), (0.440, 0.580, 0.90, 0.0))]
+    rows = [[np.array([w * u * wide_, y - low - p.lift - drop * u ** 4, z - 0.4 * drop * u ** 4 * (z > 0.5)]) for u in (-1, -0.86, -0.62, 0, 0.62, 0.86, 1)] for y, z, wide_, drop in ((0.745, 0.222 * p.b, 0.50, 0.0), (0.672, 0.262 * p.b, 0.86, 0.055), (0.648, 0.350, 1.04, 0.110), (0.652, 0.480, 1.06, 0.115), (0.612, 0.574, 1.02, 0.080), (0.455, 0.588, 0.90, 0.015))]
     p.rig.add('pelvis', 'stone-leather', companions.sheet(rows, 0.006, CLOTH['leather'], lambda u, v: 0.75 + 0.25 * math.sin(9 * u + 5 * v)))
+
+
+def jarred(p):
+    """The jar on a pad of two rings, over ears that stand up beside it."""
+    p.like_crown = 0.262
+    F_.jar_on_head(p)
+    p.rig.add('head', 'stone-cloth-red', shell(tube([(0.066 * math.sin(a), 0.0, 0.066 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 9)], 0.022, 4), CLOTH['red'], 'plain', 0.8).xf(place(*p.at('head', 0, 0.226, -0.015), 90, p.s)))
 
 
 def bowling(p, lit=False):
@@ -924,7 +931,7 @@ COMPANY = {
     },
     'night': {
         'buyer-n': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-n', 1.52, 1.06, F_.choosing, dict(body='crier-n', head='toll-n', dye={'cream': 'teal', 'violet': 'madder'}))),
-        'carrier-n': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-n', 1.30, 0.96, F_.jar_on_head, dict(body='mother-n', head='mother-n', dye={'red': 'linen', 'blue': 'plum'}, less=('ochre', '#6e7078'), size=0.92))),
+        'carrier-n': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-n', 1.30, 0.96, jarred, dict(body='mother-n', head='mother-n', dye={'red': 'linen', 'blue': 'plum'}, less=('ochre', '#6e7078'), size=0.92))),
         'hooper-n': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-n', 0.98, 1.06, bowling, dict(body='crier-n', head='mother-n', dye={'cream': 'madder', 'red': 'ochre', 'violet': 'olive'}, size=1.02), lit=True)),
         'chaser-n': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-n', 0.90, 1.06, flying, dict(body='crier-n', head='gardener-n', dye={'cream': 'ochre'}, size=1.05))),
         'carter-n': (*CARTER, (CARTER[0], 118.0), somebody('carter-n', 1.52, 1.10, mending, dict(body='toll-n', head='post-n', dye={'green': 'plum'}), 0.44 - 0.845 * 1.52 / 1.72, layer='night', stool=0.44, feet=((9, 6), (-9, -6)))),

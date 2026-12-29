@@ -204,7 +204,7 @@ def conjurer(M):
         light = P_.shell(ball(r * p.s, tuple(at), 2), [(tone, tone), (core, core)], 'lit')
         light.K = np.clip((light.V[:, 1] - at[1]) / (r * p.s) + 1.15, 0, 1)
         p.rig.add('orb%d' % k, 'lit-wisp', light)
-    p.glows = 0.6                                                    # for whoever stands before them figures.js dims them besides (vFar); at 1 the sleeve beside them still burnt out
+    p.glows = 0.5                                                    # at 1 the light before the face burns it white from 1 m, at 0.3 they hardly glow from 5 m (figures.js dims them close by)
     return p
 
 
