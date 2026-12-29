@@ -20,10 +20,10 @@ const NOTICE = 6;                                                     // and fro
 const RAD = Math.PI / 180;
 const STEPS = [0.012, 0.03, 0.07];                                    // metres its corners are brought together by, further off
 const FEET = 16;                                                       // how far off the soft shade under a pigeon is still told
-const CROWD = { steps: [0.012, 0.02, 0.035, 0.06], from: [4, 6.5, 9, 14], still: 15, small: 20, gone: 55 };     // those nobody asks (thinned()): there are many of them in one view. still: from where their likeness stands for them;
+const CROWD = { steps: [0.012, 0.02, 0.035, 0.06], from: [4, 6.5, 10, 15], still: 15, small: 20, gone: 55 };     // those nobody asks (thinned()): there are many of them in one view. still: from where their likeness stands for them;
                                                                        // gone: one who walks is then 24 pixels tall, and is not drawn
 const FROM = [11, 26, 60];                                             // and from how far
-const ASKED = { steps: CROWD.steps, from: [6, 9, 15, 25] };             // people one can ask, and the beasts of a herd: thinned like the crowd, from further off. At each a corner is out by two pixels of a 900 pixel high page at the most
+const ASKED = { steps: CROWD.steps, from: [6, 11, 26, 60] };             // people one can ask, and the beasts of a herd: thinned like the crowd, from further off. At each a corner is out by two pixels of a 900 pixel high page at the most
 const WALKERS = new WeakMap();                                        // a village's: where each who walks is
 const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
 const STAND = 48;                                                     // and how many they may be
