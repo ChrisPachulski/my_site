@@ -8,6 +8,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { LIVE_MEDIA } from './src/world/eligibility.js'
 import { terse } from './src/world/terse.js'
+import { shadersBare } from './scripts/bare-shaders.mjs'
 import { writingPrerender } from './scripts/prerender-writing.mjs'
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url))
@@ -145,7 +146,7 @@ export default defineConfig(({ command }) => {
   const modelUrls = Object.fromEntries(WORLD_MODELS.map((name) => [name, gz ? gz[name].fileName : `world/models/${name}.glb`]))
   const villageUrls = Object.fromEntries(VILLAGE_MODELS.map((name) => [name, gzVillage ? gzVillage[name].fileName : `world/village/${name}.glb`]))
   return {
-    plugins: [react(), splitGuess(modelUrls), ...(gz ? [worldModelsGz([gz, gzVillage]), buildStamp(buildSha())] : []), writingPrerender()],
+    plugins: [react(), shadersBare(), splitGuess(modelUrls), ...(gz ? [worldModelsGz([gz, gzVillage]), buildStamp(buildSha())] : []), writingPrerender()],
     define: { __WORLD_MODELS__: JSON.stringify(modelUrls), __VILLAGE_MODELS__: JSON.stringify(villageUrls) },
     // A worktree may link node_modules from another checkout: the dev server may read the fonts' real
     // files there too (render-world-stills.mjs does the same).
