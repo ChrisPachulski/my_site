@@ -643,7 +643,14 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   Object.assign(farther, { name: 'village-throng-far', renderOrder: mesh.renderOrder + 0.001, frustumCulled: false });      // after the near ones, who hide some of them
   farther.onBeforeRender = () => { material.side = THREE.FrontSide; };   // the card's own setting: the program is the one for both sides
   farther.onAfterRender = () => { material.side = THREE.DoubleSide; };
-  mesh.add(farther);
+  // Then their backs alone, and of those what no front hides: a sleeve open to the eye or a hem is no hole, and no back behind a front is shaded. A cloth so far off that its
+  // lining lies on it shows the cloth (2: nearer, not as near). side stays the front's: with the other one the program would light them as fronts.
+  const behind = Object.assign(new THREE.Mesh(geometry, material), { isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, _multiDrawStarts: farther._multiDrawStarts, _multiDrawCounts: farther._multiDrawCounts, _multiDrawCount: 0 });
+  Object.assign(behind, { name: 'village-throng-behind', renderOrder: mesh.renderOrder + 0.002, frustumCulled: false });
+  const { depthFunc } = material;
+  behind.onBeforeRender = (renderer) => { Object.assign(material, { side: THREE.FrontSide, depthFunc: 2 }); renderer.state.setCullFace(2); };      // 2, 1: three's CullFaceFront and CullFaceBack
+  behind.onAfterRender = (renderer) => { Object.assign(material, { side: THREE.DoubleSide, depthFunc }); renderer.state.setCullFace(1); };
+  mesh.add(farther, behind);
   mesh.onBeforeRender = (renderer, scene, camera) => {
     eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const seen = [];
@@ -663,6 +670,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
       to._multiDrawCounts[to._multiDrawCount] = Math.min(g.drawRange.count, g.index.count);
       to._multiDrawCount += 1;
     });
+    behind._multiDrawCount = farther._multiDrawCount;
     mesh.userData.drawn = seen.map(([, i]) => all[i].id);
     if (seen.length) book.needsUpdate = true;
   };
