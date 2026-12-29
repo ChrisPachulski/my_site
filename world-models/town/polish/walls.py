@@ -657,10 +657,41 @@ def facing(p, along, out, size):
 KIND = {'row-west-1': 'vine', 'row-west-2': 'bougainvillea', 'counting-3': 'ivy', 'bakery-4': 'rose', 'schola-5': 'ivy'}
 
 
+UNDER, OVER = 3.42, 3.95                                        # an awning is hung at 3.80 and sags: what climbs beside it ends at the one, or goes on from the other
+
+
+def awned(name):
+    """[(u, u)]: where a front has an awning on it by day (buildings.house), and a hand to each side."""
+    if name not in layout.HOUSES:
+        return []
+    w, _, _, _, _, bays, more = layout.HOUSES[name]
+    bw = w / len(bays)
+    return [(bw * i + 0.13, bw * (i + 1) - 0.13) for i in more.get('awnings', ())]
+
+
 def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
     """A climber on a front between u0 and u1: a vine, an ivy, a rose or a bougainvillea. Two stems wind up from one root and fork; the leaves are
-    thin at the foot and thick at the head, where shoots lean out from the wall and hang."""
+    thin at the foot and thick at the head, where shoots lean out from the wall and hang. Under an awning it is cut back below the cloth; one that is
+    taller goes up behind the cloth's edge, bare, and is in leaf again over it."""
     F, w, _ = detail.front_of(name)
+    cloths, back = awned(name), np.linalg.inv(F)
+    if height < OVER and any(a < u1 + 0.5 and u0 - 0.5 < b for a, b in cloths):
+        height = min(height, UNDER - 0.17)
+
+    def meets(V):
+        return any(((V[:, 0] > a) & (V[:, 0] < b)).any() and V[:, 1].max() > UNDER and V[:, 1].min() < OVER for a, b in cloths)
+
+    def clear(g, mats):
+        return [M for M in mats if not cloths or not meets((g.V @ M[:3, :3].T + M[:3, 3]) @ back[:3, :3].T + back[:3, 3])]
+
+    def behind(pts):
+        """A stem's points, close to the wall where it passes a cloth."""
+        p = np.array(pts, dtype=np.float64)
+        if not cloths or not meets(p):
+            return pts
+        ys = np.unique(np.concatenate([p[:, 1], [UNDER - 0.12, UNDER, OVER, OVER + 0.12]]))
+        ys = ys[(ys >= p[0, 1]) & (ys <= p[-1, 1])]
+        return [(float(np.interp(y, p[:, 1], p[:, 0])), float(y), -0.004 if UNDER <= y <= OVER else float(np.interp(y, p[:, 1], p[:, 2]))) for y in ys]
     kind = KIND.get('%s-%d' % (name, seed), 'ivy')
     r, wide, mid = tkit.rng(('climb', name, seed)), u1 - u0, (u0 + u1) / 2
     ways = []                                                       # (points, thickness, how far up the plant it starts)
@@ -678,7 +709,8 @@ def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
         bend = ((a[0] + tip[0]) / 2, a[1] + 0.25 * (tip[1] - a[1]), 0.06)
         end = [tip] if k < 5 else [tip, (tip[0] + s * 0.06, tip[1] + 0.02, 0.75 * lean_out), (tip[0] + s * 0.09, tip[1] - 0.30 - 0.25 * r.random(), lean_out)]      # the highest hang out over the front
         ways.append((sculpt.curve([a, bend, *end], 2), 0.015, t0))
-    m.add('stone-bark', [geo(tube(p, sculpt.along([q, q * 0.75, q * 0.35], len(p)), 5 if q > 0.02 else 3, caps=False)).xf(F) for p, q, _ in ways])
+    ways = ways[:2] + [way for way in ways[2:] if not cloths or not meets(np.array(way[0]))]
+    m.add('stone-bark', [geo(tube(p, sculpt.along([q, q * 0.75, q * 0.35], len(p)), 5 if q > 0.02 else 3, caps=False)).xf(F) for p, q in [(behind(p) if k < 2 else p, q) for k, (p, q, _) in enumerate(ways)]])
     outline = {'vine': VINE, 'ivy': IVY}.get(kind, OVAL)
     laid, edge, bloom = [[], []], [[], []], []
     across = {'vine': 0.56, 'ivy': 0.44}.get(kind, 0.46)
@@ -697,22 +729,25 @@ def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
             p = np.array(pts[int(t * (len(pts) - 1))]) + np.array([0.06 * r.gauss(0, 1), 0.06 * r.gauss(0, 1), 0.02])
             if (u0 if wide < 0.6 else 0.1) < p[0] < w - 0.1 and p[1] > 0.3:
                 edge[r.random() < 0.6].append(F @ facing(p, (0.8 * r.gauss(0, 1), -0.4 + 0.5 * r.gauss(0, 1), 0.10), (0.2 * r.gauss(0, 1), 0.3, 1.0), 0.40 * across))
+    def put(colour, g, mats):
+        mats = clear(g, mats)
+        if mats:
+            m.add(colour, scatter(g, mats))
+
     for k, green in enumerate(('stone-leaf-ivy', 'stone-leaf-young') if mat == 'stone-leaf-box' else (mat, mat)):
-        if laid[k]:
-            m.add(green, scatter(patch(outline, k), laid[k]))
-        if edge[k]:
-            m.add(green, scatter(leaves(outline, 3, 0, 0.62, 0.38, under=False), edge[k]))
+        put(green, patch(outline, k), laid[k])
+        put(green, leaves(outline, 3, 0, 0.62, 0.38, under=False), edge[k])
     if not bloom:
         return
     if kind == 'vine':
-        m.add('stone-fruit-plum', scatter(grapes(), [F @ place(*p, r.random() * 360, 0.19 + 0.07 * r.random()) for p in bloom]))
+        put('stone-fruit-plum', grapes(), [F @ place(*p, r.random() * 360, 0.19 + 0.07 * r.random()) for p in bloom])
     elif kind == 'rose':
         half = len(bloom) // 3
         for colour, some in (('stone-petal-red', bloom[half:]), ('stone-fruit-rose', bloom[:half])):
-            m.add(colour, scatter(rose_head(), [F @ flora.outward(p, (r.gauss(0, 0.5), 0.25 + r.gauss(0, 0.3), 1.0), 0.090 + 0.050 * r.random(), r.random() * TAU) for p in some]))
+            put(colour, rose_head(), [F @ flora.outward(p, (r.gauss(0, 0.5), 0.25 + r.gauss(0, 0.3), 1.0), 0.090 + 0.050 * r.random(), r.random() * TAU) for p in some])
     else:
         for k in range(2):
-            m.add('stone-bract', scatter(bract(k), [F @ flora.outward(p, (r.gauss(0, 0.5), 0.1 + r.gauss(0, 0.4), 1.0), 0.18 + 0.07 * r.random(), r.random() * TAU) for p in bloom[k::2]]))
+            put('stone-bract', bract(k), [F @ flora.outward(p, (r.gauss(0, 0.5), 0.1 + r.gauss(0, 0.4), 1.0), 0.18 + 0.07 * r.random(), r.random() * TAU) for p in bloom[k::2]])
 
 
 # -- by day: the upper windows
