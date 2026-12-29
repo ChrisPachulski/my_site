@@ -301,7 +301,7 @@ def back_wall():
     pegs = []
     for k, (t, mat, wide, fall) in enumerate(((0.16, 'stone-cloth-cream', 1.0, 1.05), (0.34, 'stone-cloth-blue', 1.0, 0.9), (0.53, 'stone-cloth-cream', 1.15, 1.2), (0.74, 'stone-cloth-ochre', 1.0, 0.85), (0.89, 'stone-cloth-cream', 0.7, 0.8))):
         M = on(z0 + (z1 - z0) * t, line(t), 0.20) @ rot('y', 0 if k % 2 else 180)
-        kit.cloths(m, mat, [M], 0.44 * wide, 0.60 * fall, 0.36)
+        kit.cloths(m, walls.wash(mat), [M], 0.44 * wide, 0.60 * fall, 0.7)
         pegs += [M @ shift(s * 0.205 * wide, 0.004, 0) @ rot('z', 6 * s) for s in (-1, 1)]
     for P in pegs:
         b.build('stone-petal-white', [bar((0, -0.058, 0), (0, 0.040, 0), 0.018, 0.030)], 'shell', P)

@@ -197,7 +197,8 @@ def thicken(bm, thick):
     """A sheet made thick, its faces in one order. bmesh.ops.solidify (Blender 5.3.1) gives the same points in the same order every time, but its faces in another
     order, and its edges the other way about, in 185 to 196 of 200 calls: it goes through them by where they lie in memory. No point is moved or rounded here:
     the faces are laid again by the numbers of their corners. No two faces have the same corners, so there is no tie to break, and two corners at one spot are
-    told apart by their numbers, not by where they are. No tidy() before it: that works out the faces' normals, and solidify then puts the points elsewhere."""
+    told apart by their numbers, not by where they are. The faces' ways are worked out first: a face made by hand has none, and solidify then lays the back on the front."""
+    bm.normal_update()
     bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thick)
     bm.verts.index_update()
     points = [v.co[:] for v in bm.verts]

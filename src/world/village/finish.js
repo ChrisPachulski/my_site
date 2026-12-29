@@ -44,7 +44,7 @@ export const FINISH = {
   window: 19, ashlar: 20, drum: 21, brass: 22, hill: 23, inlay: 24, clay: 25, room: 26, flame: 27, counter: 28, seal: 29,
   glaze: 30, glass: 31, phial: 32, wicker: 33, leather: 34, painted: 35, metal: 36, bread: 37, straw: 38, ware: 39,
   frond: 40, sprig: 41, blaze: 42, fall: 43, needle: 44, broad: 45, blade: 46, crown: 47, spray: 48, splash: 49,   // cut out of cards (CUTOUT)
-  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, sacking: 58, mote: 61, char: 62,
+  bark: 50, lamp: 51, glow: 52, hay: 53, grit: 54, fruit: 55, cheese: 56, paper: 57, sacking: 58, hung: 59, mote: 61, char: 62,
 };
 // A corner has its finish in one byte (vlAux's third, bundle.js; vVl.z here), so a finish's number is at most GRAINED. A board whose grain is known to run along x, y or
 // z has GRAINED and 1, 2 or 3 there for wood's own number, and a leaf of a tree's own crown its finish and SOWN.
@@ -1285,12 +1285,23 @@ export const SURFACE = `
     k *= (0.80 + 0.36 * vlF2(u * 5.0 + 3.0)) * (1.0 + 0.24 * (vlN2(vec2(u.x * 150.0, u.y * 6.0)) - 0.5) * mid + 0.24 * (vlN2(vec2(u.x * 6.0, u.y * 150.0) + 9.0) - 0.5) * mid);      ${'' /* slubs, and where it has been wet */}
     k *= mix(1.0, 0.66, smoothstep(-4.0, -40.0, bend_)) * (1.0 + 0.14 * smoothstep(10.0, 90.0, bend_)); if (side) k *= 0.88;
     hgt = 0.0011 * high_ * seen_; vlGloss = 0.10; vlThin = 1.0;
-  } else if (${is('cloth')}) {
+  } else if (${is('cloth', 'hung')}) {
     k *= 0.88 + 0.24 * vlF2(u * 1.4 + q.y);
     k *= 1.0 + (0.14 * (vlN2(vec2(q.z * 150.0, q.x * 9.0)) - 0.5) + 0.14 * (vlN2(vec2(q.z * 9.0, (q.x + q.y) * 150.0)) - 0.5)) * fine + 0.10 * (vlN2(vec2(q.z * 46.0, q.x * 3.0)) - 0.5) * mid;
     k *= 1.0 + 0.30 * (fract(u.x * 330.0) - 0.5) * (fract(u.y * 330.0) - 0.5) * (1.0 - smoothstep(0.0005, 0.0013, px)) * 4.0; k *= mix(1.0, 0.70, smoothstep(-4.0, -40.0, vlBend(wn, qx, qy)) * mid) * (1.0 + 0.16 * smoothstep(10.0, 90.0, vlBend(wn, qx, qy)) * mid);      ${'' /* the weave, and a fold's shade */}
-    bool spread = q.y > 2.2;                                              ${'' /* an awning, and not a cloth on a table or a sack */}
-    if (side) k *= 0.74; else k *= (spread ? mix(1.0, 1.22, vlF2(q.xz * 0.7 + 3.0)) * 0.94 : 0.52 + 0.42 * vlF2(q.xz * 3.1 + 3.0));      ${'' /* laid flat under hands and coins a cloth is rubbed in patches */}
+    bool hung = kind == ${FINISH.hung}.0; bool spread = !hung && q.y > 2.2;                                              ${'' /* an awning, and not a cloth on a table or a sack */}
+    if (hung) {                                                         ${'' /* washed often and dried in the sun: a number of its own for how often, palest where the light falls on it, creased from the tub, some of it still wet at the hem */}
+      float years = fract(vVlSeed.x * 7.3 + 0.21); float below = vVlOwn.z; float cloud = vlF2(u * 2.1 + 9.0 * years);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.55, 0.46), (0.03 + 0.27 * years) * mix(0.6, 1.4, cloud));
+      float a = abs(vlN2(u * 11.0 + 5.0 * vlN2(u * 4.0)) - 0.5); float b = abs(vlN2(vec2(u.x * 7.0 + u.y * 5.0, u.y * 9.0 - u.x * 4.0) + 31.0 * years) - 0.5);
+      hgt += 0.012 * vlF2(u * 5.0 + 3.0 * years) * wide - (0.0004 * (1.0 - smoothstep(0.0, 0.30, a)) + 0.0007 * (1.0 - smoothstep(0.0, 0.26, b))) * smoothstep(0.35, 0.65, cloud) * mid; k *= 1.0 - 0.04 * (1.0 - smoothstep(0.0, 0.14, min(a, b))) * mid;
+      k *= 1.0 - 0.20 * step(0.62, vVlSeed.x) * smoothstep(0.45, 1.05, below + 0.12 * cloud); k *= 0.90 + 0.16 * cloud;
+      float over = vVlOwn.x; float along_ = dot(q.xz, vec2(-sin(over), cos(over))); float hang_ = smoothstep(0.03, 0.40, below);      ${'' /* the small folds between the large ones: they begin under the line, lean, part and run together */}
+      float way = along_ * 58.0 + 5.0 * vlN2(vec2(along_ * 3.1, below * 2.4)) + 1.6 * sin(2.7 * below + 1.7 * along_); float soft_ = 0.35 + 0.65 * vlN2(vec2(along_ * 4.3 + 9.0, below * 1.7));
+      hgt += 0.0046 * sin(way) * soft_ * hang_ * (1.0 - smoothstep(0.012, 0.035, px)); k *= 1.0 + 0.07 * sin(way) * soft_ * hang_ * (1.0 - smoothstep(0.012, 0.035, px));
+      float in_ = vVlOwn.y; float turned = 1.0 - smoothstep(0.021 - px, 0.021 + px, in_); float seen_ = 1.0 - smoothstep(0.004, 0.014, px);      ${'' /* turned over twice and sewn: a darker double edge, the ridge it ends in, and its thread */}
+      k *= mix(1.0, 0.86, turned * seen_) * (1.0 - 0.17 * (1.0 - smoothstep(0.0015, 0.0025 + px, abs(in_ - 0.022))) * seen_); hgt += 0.0010 * turned * seen_;
+    } else if (side) k *= 0.74; else k *= (spread ? mix(1.0, 1.22, vlF2(q.xz * 0.7 + 3.0)) * 0.94 : 0.52 + 0.42 * vlF2(q.xz * 3.1 + 3.0));      ${'' /* laid flat under hands and coins a cloth is rubbed in patches */}
     k *= mix(1.0, 0.72, smoothstep(0.5, 0.8, vlN2(vec2((q.x + q.z) * 3.0, q.y * 0.8))) * 0.5);
     float width = spread && abs(wn.y) > 0.35 ? fract(q.z / 0.74) : 0.5;                 ${'' /* an awning is sewn of widths */}
     k *= 1.0 - 0.34 * (1.0 - smoothstep(0.02, 0.03 + px, min(width, 1.0 - width) * 0.74)) * wide;
@@ -1302,7 +1313,7 @@ export const SURFACE = `
       float stood = abs(cloud - 0.56); k *= 1.0 - 0.16 * (1.0 - smoothstep(0.004, 0.022, stood)) * mid - 0.07 * smoothstep(0.56, 0.62, cloud);
     }
     #endif
-    hgt = 0.018 * vlN2(vec2((q.x + q.z) * 2.3, q.y * 1.1)) * wide;
+    hgt += 0.018 * vlN2(vec2((q.x + q.z) * 2.3, q.y * 1.1)) * wide;
     if (spread && abs(wn.y) > 0.35) { float bow = 0.5 + 0.5 * cos(q.z / 1.48 * 6.2832 + 1.2 * vlN2(q.xz * 0.9)); hgt += 0.045 * bow; k *= 0.86 + 0.20 * bow; }      ${'' /* it bellies between its ropes */}
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * vec3(1.12, 1.0, 0.95), 0.30 + 0.12 * vlF2(u * 0.9));
     vlThin = 1.0;

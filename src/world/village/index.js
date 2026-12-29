@@ -606,7 +606,7 @@ async function build(ctx, world) {
   })().catch((e) => console.warn('world: a district did not come', e)));
 
   const village = { figures, things, lights, still, indoors, seen: true, settled: rest, landed: () => [...landed], waiting: () => Object.fromEntries(DISTRICTS.map((d) => [d.id, (until[d.id] ?? []).filter((m) => !m.userData.gone).length])), shown: () => { let n = 0; let of = 0; for (const s of stages) for (const m of s.stood.children) { of += 1; if (m.visible) n += 1; } return [n, of]; }, update: (t, dt, v) => update(t, dt, v) };
-  const less = window.matchMedia('(prefers-reduced-motion: reduce)');      // then the awnings hang still
+  const less = window.matchMedia('(prefers-reduced-motion: reduce)');      // then all cloth hangs still
   const stageAt = (x, z) => stages.find((s) => s.id === districtOf(x, z)) ?? home;
   let masked = false;
 
@@ -641,7 +641,7 @@ async function build(ctx, world) {
 
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
-    uniforms.vlLift.value = less.matches ? 0 : 1;
+    uniforms.vlLift.value = less.matches ? 0 : mode === 'day' ? 1 : 0.5;      // after hours the air is nearly still
     dragon?.update(t, dt, v);
     flyers.update(dt, v);
     indoors.update(t, dt, v);

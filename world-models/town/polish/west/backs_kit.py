@@ -532,11 +532,11 @@ def leek_top():
 
 
 def linen_a():
-    return linen(1.50, 1.20, 3, 2.7, 0.060, 1, 14, 4, thick=0.009)
+    return linen(1.50, 1.20, 3, 2.7, 0.060, 1, 16, 5, thick=0.009)
 
 
 def linen_band():
-    return linen(1.50, 1.20, 3, 2.7, 0.060, 1, 14, 1, thick=0.024, v0=0.80, v1=0.88)
+    return linen(1.50, 1.20, 3, 2.7, 0.060, 1, 16, 1, thick=0.030, v0=0.80, v1=0.88)
 
 
 def cloths(m, mat, Ms, wide=1.5, fall=1.2, deep=1.0, band=None, layer='shell'):

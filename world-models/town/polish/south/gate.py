@@ -275,8 +275,8 @@ def _():
         x = (s - 0.5) * 2 * WIDE
         y = 10.24 + (low(x) - 10.24) * t
         return (x * (1 - 0.05 * math.sin(math.pi * t)), y, float(cloth_z(x, y)))
-    out = [fronts.sheet(at, 1, 14, 0.026, s=q, t=(0.05, 0.975)) for q in ((0.035, 0.075), (0.925, 0.965))]
-    out += [fronts.sheet(at, 18, 1, 0.026, s=(0.035, 0.965), t=q) for q in ((0.945, 0.972), (0.055, 0.075), (0.090, 0.098))]
+    out = [fronts.sheet(at, 1, 14, 0.060, s=q, t=(0.05, 0.975)) for q in ((0.035, 0.075), (0.925, 0.965))]
+    out += [fronts.sheet(at, 18, 1, 0.060, s=(0.035, 0.965), t=q) for q in ((0.945, 0.972), (0.055, 0.075), (0.090, 0.098))]
     return merge(out)
 
 

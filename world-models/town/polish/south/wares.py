@@ -643,21 +643,13 @@ def line_across(span, kind='laundry', seed=0, sag=0.5):
     m = tkit.Model('line-%s-%s' % (kind, (seed,)))
     r = tkit.rng(('line', seed))
     at = lambda t: (-span / 2 + span * t, -sag * 4 * t * (1 - t), 0.0)       # noqa: E731
-    m.add('stone-rope', geo(tube([at(i / 24) for i in range(25)], 0.0085, 6)))
     lay(m, IRON, proto('line-ring', lambda: torus(0.030, 0.006, 10, 5).xf(rot('y', 90))), [shift(*at(t)) for t in (0.0, 1.0)])
-    t, k = 0.07 + 0.05 * r.random(), 0
-    order = (0, 2, 1, 1, 0, 2, 1, 0, 1, 2)
-    hues = ('stone-cloth-cream', 'stone-cloth-blue', 'stone-cloth-cream', 'stone-cloth-ochre', 'stone-cloth-red', 'stone-cloth-cream', 'stone-cloth-violet', 'stone-cloth-teal')
-    while t < 0.90:
-        what = order[(k + 3 * seed) % 10]
-        wide = (0.86, 0.42, 0.76)[what] / span
-        x, y, _ = at(t + wide / 2)
-        slope = math.degrees(math.atan2(at(t + wide)[1] - at(t)[1], wide * span))
-        G = shift(x, y + 0.004, 0) @ rot('z', slope) @ rot('y', 180 * (k % 2)) @ rot('x', 5 * (r.random() - 0.5)) @ sized(1.05, 0.95 + 0.35 * r.random(), 1.2)
-        lay(m, hues[(k * 3 + seed) % 8], walls.washing(what, (k + seed) % 2), [G], 'day')
-        lay(m, 'stone-wood-worn', walls.peg(), [shift(*at(t + wide * q)) @ rot('y', 16 * (r.random() - 0.5)) for q in (0.10, 0.90)], 'day')
-        t += wide + (0.10 + 0.30 * r.random()) / span
-        k += 1
+    load = walls.pegged(r, span - 1.0)
+    down = walls.laden(span, sag, [(kind_, x + 0.5, *more) for kind_, x, *more in load])      # after hours the lamps' own cord hangs in its stead
+    far = seed > 0                                                                            # the first is what one sees coming from the piazza; the others are seen past it, or from the paving five metres under them
+    n = 20 if far else 32
+    m.add('stone-rope', geo(tube([(-span / 2 + span * i / n, down(span * i / n), 0) for i in range(n + 1)], 0.0085, 3 if far else 5)), 'day')
+    walls.hang(load, lambda x: down(x + 0.5), shift(0.5 - span / 2, 0, 0), lambda hue, g, M: lay(m, hue, whole(g), [M], 'day'), lambda M: lay(m, 'stone-wood-worn', walls.peg(far), [M], 'day'), far)
     n = int(span / 0.62)
     a, b = np.array(at(0.0)), np.array(at(1.0))
     detail.lamp_string(m, a, b, sag, n)

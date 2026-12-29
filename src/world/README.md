@@ -760,6 +760,7 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `companion.js` | What the lead dachshund and its two friends, or the wyrmling, are doing. No three, no DOM. |
 | `batch.js`, `bundle.js` | `lays()`: the pieces the files lay many times (tiles, slabs, dentils, columns, leaves), written out where they stand. `makeBundle()`: a district's things joined into a few meshes, painted on their vertices, each drawn a chunk of ground at a time in one call. See What is not drawn. |
 | `material.js` | The material that draws them all, compiled in a few sorts. |
+| `wind.js` | What moves cloth: one gust that comes down the street and on over the piazza, and the lines the wash hangs on. Runs in the vertex shader of what stands (`material.js`); after hours at half strength, and not at all for who asked for less motion (`vlLift`, `index.js`). |
 | `distance.js` | What is too far to walk to: the mountains, and by day the clouds and the air. See The distance. |
 | `finish.js` | What each surface is made of, as shader source: `FINISH`, one per kind (slab, plaster, drum, wood, leaf and so on). See Surfaces. |
 | `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
