@@ -304,6 +304,16 @@ def toes_of(paw, out, across, r):
     return all_
 
 
+def short(f):
+    """The head's solids are drawn a fifth longer than it is: from the eye forward this draws them in."""
+    at = lambda z: np.where(z > 0.75, 0.75 + (z - 0.75) * SNOUT, z)      # noqa: E731
+    back = lambda P: np.stack([P[:, 0], P[:, 1], np.where(P[:, 2] > 0.75, 0.75 + (P[:, 2] - 0.75) / SNOUT, P[:, 2])], 1).astype(sculpt.F32)      # noqa: E731
+    return sculpt.Field(lambda P: f.d(back(P)) * SNOUT, [*f.lo[:2], float(at(f.lo[2]))], [*f.hi[:2], float(at(f.hi[2]))])
+
+
+SNOUT = 0.72
+
+
 def head_solid():
     """The skull and the upper jaw of an old one, about the joint of the neck, z along the snout, metres: a heavy brow over a sunk eye, a cheekbone, a bridge that
     dips and rises again to the nose, a lip that comes down over the fangs."""
@@ -329,10 +339,10 @@ JAW = -9.0                                                           # degrees i
 
 def jaw_solid():
     S = sculpt
-    side = S.both(S.path([(0.38, -0.26, 0.02), (0.34, -0.38, 0.45), (0.25, -0.38, 1.15), (0.17, -0.36, 1.80), (0.0, -0.33, 2.24)], [0.18, 0.16, 0.12, 0.12, 0.12]))
-    floor = S.path([(0, -0.38, 0.1), (0, -0.47, 0.9), (0, -0.42, 1.9)], [0.25, 0.20, 0.13], flat=((0, 1, 0), 0.55))
-    beard = S.both(S.path([(0.20, -0.50, 0.9), (0.16, -0.52, 1.4), (0.08, -0.50, 1.95)], [0.05, 0.06, 0.05]))
-    return S.blend(0.10, side, floor, beard, S.ell((0, -0.46, 2.06), (0.14, 0.14, 0.20)))
+    side = S.both(S.path([(0.40, -0.30, 0.02), (0.37, -0.46, 0.45), (0.28, -0.45, 1.15), (0.19, -0.41, 1.80), (0.0, -0.37, 2.24)], [0.24, 0.23, 0.17, 0.15, 0.15]))
+    floor = S.path([(0, -0.46, 0.1), (0, -0.60, 0.9), (0, -0.52, 1.9)], [0.28, 0.24, 0.17], flat=((0, 1, 0), 0.55))
+    beard = S.both(S.path([(0.22, -0.66, 0.8), (0.18, -0.68, 1.4), (0.08, -0.64, 1.95)], [0.06, 0.07, 0.06]))
+    return S.blend(0.10, side, floor, beard, S.ell((0, -0.54, 2.06), (0.17, 0.18, 0.22)))
 
 
 def thorn(line, r0, r1=0.012, seg=5, flat=1.0):
@@ -478,11 +488,11 @@ def great_dragon():
     paws = [np.array(leg[-1][:3]) for leg in sh['legs'].values()]
     dear = lambda P: np.clip(1.4 - np.min([np.linalg.norm(P - p, axis=1) for p in paws], axis=0), 0, 0.6) + 0.5 * (P[:, 1] > 24.0)      # noqa: E731
     skin(dragon_body(sh, spine), 0.085, BODY, [(gold, 1.0)], eps=0.09, dear=dear, hold=0.12)
-    skin(head_solid(), 0.032, HEAD, [], eps=0.03, dear=lambda P: 0.5 * (P[:, 2] > 0.3) + 0.5 * np.clip(1.5 - np.linalg.norm((np.abs(P) * (1, 1, 1) - (0.50, 0.25, 0.66)), axis=1) / 0.28, 0, 1), hold=0.15, M=H)
+    skin(short(head_solid()), 0.032, HEAD, [], eps=0.03, dear=lambda P: 0.5 * (P[:, 2] > 0.3) + 0.5 * np.clip(1.5 - np.linalg.norm((np.abs(P) * (1, 1, 1) - (0.50, 0.25, 0.66)), axis=1) / 0.28, 0, 1), hold=0.15, M=H)
     J = np.eye(4)
     J[:3, 3] = (0, -0.18, 0.0)
     jawed = H @ J @ tkit.rot('x', -JAW) @ np.linalg.inv(J)
-    skin(jaw_solid(), 0.034, JAWS, [(lambda P: -0.40 - P[:, 1], 1.0)], eps=0.035, M=jawed)
+    skin(short(jaw_solid()), 0.034, JAWS, [(lambda P: -0.50 - P[:, 1], 1.0)], eps=0.035, M=jawed)
 
     def lay(mat, shapes, M=None):
         g = tkit.merge([geo(s) for s in shapes])
@@ -514,44 +524,46 @@ def great_dragon():
         nrm = np.cross(flat, t)
         rings.append([tuple(c + flat * w - t * back), tuple(c + nrm * th), tuple(c - flat * w * 0.84 - t * back * 0.7), tuple(c - nrm * th)])
     out.append(('stone-membrane', hard(loft(rings))))
-    # the head: two great horns (SHAPE's own lines), the far one snapped long ago, two small, thorns down the jaw, no two of a length; a fan of leaves behind each
-    # cheek, as the roof's own corners have, torn
+    # the head: two great horns (SHAPE's own lines), the one toward the square snapped long ago, two small, thorns down the jaw, no two of a length; behind each cheek a frill
+    # of skin on ribs, torn
     horn, fans, teeth = [], [], []
     for sg, line in ((-1, sh['horns']['R']), (1, sh['horns']['L'])):
-        C = np.array(sculpt.curve(line, 4))
+        C = np.array(sculpt.curve(line, 4 if len(line) == 4 else 5))
         ringed = [r * (1.0 + (0.085 if i % 2 else -0.03) * (1 - i / len(C))) for i, r in enumerate(C[:, 3])]
         one = tube([tuple(p) for p in C[:, :3]], ringed, 8)
         if len(line) == 4:                                              # broken off: splinters where it goes on in the other
             end, way = C[-1, :3], unit(C[-1, :3] - C[-2, :3])
             for i, v in enumerate(sorted(one.verts, key=lambda v: np.linalg.norm(np.array(v.co) - end))[:9]):
                 off = np.array(v.co) - end
-                v.co = tuple(np.array(v.co) + way * ((0.26, 0.02, 0.17, -0.10, 0.09, -0.14, 0.30, -0.05, 0.12)[i] * (np.linalg.norm(off) > 0.02) - 0.10 * (np.linalg.norm(off) <= 0.02)))
-        else:                                                           # and a bite out of the whole one's outer side
+                v.co = tuple(np.array(v.co) + way * ((0.40, 0.02, 0.10, -0.14, 0.22, -0.20, 0.52, -0.05, 0.12)[i] * (np.linalg.norm(off) > 0.02) - 0.10 * (np.linalg.norm(off) <= 0.02)))
+        else:                                                           # and a bite out of the whole one's upper edge, where the sky is behind it
             for v in one.verts:
-                off = np.array(v.co) - (-1.02, 1.24, -1.40)
-                near = max(0.0, 1.0 - np.linalg.norm(off) / 0.24)
-                v.co = tuple(np.array(v.co) + np.array((0.13, 0.06, 0.0)) * min(1.0, 2.0 * near))
+                off = np.array(v.co) - (0.53, 2.14, -1.14)
+                near = max(0.0, 1.0 - np.linalg.norm(off) / 0.27)
+                v.co = tuple(np.array(v.co) - np.array((0.0, 0.12, 0.10)) * min(1.0, 2.2 * near))
         horn.append(one)
     for sg in (-1, 1):
         m = lambda P: [(sg * x, y, z) for x, y, z in P]                # noqa: E731
         horn.append(tube(m(sculpt.curve([(0.43, 0.16, -0.26), (0.72, 0.18, -0.66), (0.94, 0.36, -1.10)], 3)), sculpt.along([0.115, 0.080, 0.01], 7), 5))
-        for z, x, y, long in ((0.02, 0.44, -0.44, 0.56 if sg > 0 else 0.30), (0.36, 0.43, -0.50, 0.40), (0.72, 0.37, -0.50, 0.17 if sg > 0 else 0.27), (1.04, 0.30, -0.48, 0.16)):
+        for z, x, y, long in ((0.02, 0.50, -0.52, 0.56 if sg > 0 else 0.34), (0.36, 0.50, -0.60, 0.44), (0.72, 0.43, -0.60, 0.17 if sg > 0 else 0.30)):
             horn.append(tube(m(bend((x, y, z), (x + 0.08, y - 0.08, z - long * 0.5), (x + 0.15, y - 0.04, z - long), 3)), [0.075, 0.06, 0.035, 0.006], 4))
         for j, (x, y, z, long) in enumerate(((0.30, 0.60, 0.44, 0.24), (0.42, 0.62, 0.12, 0.34), (0.20, 0.44, 0.86, 0.13))):      # on the brow, not in a row
             horn.append(tube(m([(x, y - 0.04, z), (x + 0.03, y + long * 0.45, z - long * 0.35), (x + 0.02, y + long * 0.8, z - long)]), [0.070, 0.045, 0.006], 4))
-        for j, a in enumerate((66, 42, 16, -10, -34)):
-            one = leaf(0.40, 0.08)
-            size = (0.72, 1.12, 0.96, 1.18, 0.66)[j] * (1.0 if (j + sg) % 3 else 0.80)
-            for v in one.verts:
-                v.co *= size
-            turn(one, 'z', a - 90)                                  # out to +x, fanned
-            M = tkit.shift(sg * 0.42, -0.06, -0.16) @ tkit.rot('y', 90 - sg * 30 if sg > 0 else 90 + 30) @ np.eye(4)
-            fans.append(geo(one).xf(M))
+        rings, n = [], 11
+        for j in range(n):                                              # ribs at the even ones; between them the edge hangs in, and here and there it is gone
+            a = math.radians(75 - 12.5 * j)
+            long = (0.62, 0.42, 0.96, 0.34, 1.02, 0.82, 1.16, 0.80, 0.86, 0.34, 0.62)[j if sg < 0 else 10 - j]
+            root = np.array([0.39 + 0.05 * math.cos(a), -0.05 + 0.34 * math.sin(a), -0.10 - 0.10 * math.cos(a)])
+            way = unit(np.array([0.62, math.sin(a), -math.cos(a)]))
+            tip, mid, thick = root + way * long, root + way * long * 0.5 + np.array([0.05, 0, 0.03]), np.array([0.018, 0, 0.018]) * (1.8 if j % 2 == 0 else 0.7)
+            rings.append(m([tuple(root + thick), tuple(mid + thick * 0.8), tuple(tip), tuple(mid - thick * 0.8), tuple(root - thick)]))
+        fans.append(loft(rings if sg > 0 else rings[::-1]))
         for j, (z, long) in enumerate(((0.98, 0.13), (1.20, 0.20), (1.44, 0.14), (1.70, 0.36), (1.92, 0.19), (2.14, 0.42), (2.33, 0.22))):      # fangs where the lip comes down, small between, and a gap
             if sg < 0 and j == 4:
                 continue
             x = np.interp(z, (0.55, 1.24, 1.66, 2.06, 2.36), (0.38, 0.30, 0.29, 0.26, 0.14))
             y = np.interp(z, (0.80, 1.24, 1.66, 2.06, 2.36), (-0.23, -0.19, -0.25, -0.33, -0.33))
+            z = 0.75 + (z - 0.75) * SNOUT
             teeth.append(tube(m([(x, y, z), (x * 1.0, y - long * 0.6, z + 0.01), (x * 0.94, y - long, z - 0.06)]), [0.058, 0.040, 0.004], 4))
     lay('stone-horn', horn, H)
     lay('stone-horn', teeth, H)
@@ -560,8 +572,9 @@ def great_dragon():
     for sg in (-1, 1):
         for z, long in ((0.90, 0.12), (1.32, 0.17), (1.82, 0.26), (2.04, 0.34)):
             x = np.interp(z, (0.5, 1.2, 1.85, 2.2), (0.32, 0.25, 0.19, 0.07))
+            z = 0.75 + (z - 0.75) * SNOUT
             low.append(tube([(sg * x, -0.30, z), (sg * x * 1.08, -0.26 + long * 0.6, z), (sg * x * 1.02, -0.26 + long, z - 0.04)], [0.050, 0.034, 0.004], 4))
-    low.append(tube([(0, -0.56, 2.02), (0, -0.78, 1.90), (0, -0.90, 1.66)], [0.09, 0.055, 0.006], 5))
+    low.append(tube([(0, -0.66, 1.64), (0, -0.88, 1.54), (0, -1.02, 1.32)], [0.09, 0.055, 0.006], 5))
     lay('stone-horn', low, jawed)
     lay('lit-eye', [ball(0.135, (sg * 0.425, 0.255, 0.665), 1, (0.78, 0.86, 1.22)) for sg in (-1, 1)], H)
     # claws
@@ -580,7 +593,7 @@ def great_dragon():
     return snapped(out)
 
 
-BODY, HEAD, JAWS = 4800, 1900, 420                                 # triangles: the scales are the shader's
+BODY, HEAD, JAWS = 4700, 1500, 380                                 # triangles: the scales are the shader's
 
 
 def roofed(make):

@@ -17,8 +17,8 @@ export const SHAPE = {
   "chest": 7,
   "head": { "at": [3.3, 30.2, 29.7], "to": [0.93, -0.24, 0.30], "size": 1.12 },
   "horns": {
-    "R": [[-0.27, 0.40, -0.02, 0.215], [-0.46, 0.80, -0.44, 0.200], [-0.70, 1.14, -1.02, 0.172], [-0.94, 1.36, -1.72, 0.138], [-1.08, 1.76, -2.34, 0.092], [-0.98, 2.40, -2.66, 0.020]],
-    "L": [[0.27, 0.40, -0.02, 0.215], [0.46, 0.80, -0.44, 0.200], [0.70, 1.14, -1.02, 0.172], [0.86, 1.28, -1.44, 0.150]]
+    "R": [[-0.27, 0.40, -0.02, 0.225], [-0.46, 0.78, -0.42, 0.212], [-0.70, 1.02, -0.92, 0.190], [-0.86, 1.16, -1.34, 0.174]],
+    "L": [[0.27, 0.40, -0.02, 0.225], [0.40, 0.98, -0.34, 0.212], [0.50, 1.62, -0.80, 0.188], [0.54, 2.20, -1.42, 0.156], [0.50, 2.82, -2.02, 0.108], [0.34, 3.62, -2.24, 0.014]]
   },
   "legs": {
     "fore.R": [[-0.4, 21.6, 29.4, 0.90], [-1.2, 19.6, 28.9, 0.58], [-0.4, 18.2, 30.3, 0.37], [-0.05, 17.76, 30.85, 0.36]],
@@ -191,14 +191,14 @@ void main() {
       vec3 hq = vRest - dgHeadO; hq = vec3(dot(hq, dgHeadX), dot(hq, dgHeadY), dot(hq, dgHeadZ)); float on = smoothstep(-0.25, 0.25, hq.z) * step(abs(hq.x), 1.2) * step(abs(hq.y), 1.1);
       if (on > 0.0) {
         vec3 e = vec3(abs(hq.x), hq.yz) - vec3(0.50, 0.25, 0.67); float de = length(e * vec3(0.8, 1.25, 0.85));
-        vec3 no = vec3(abs(hq.x), hq.yz) - vec3(0.24, 0.15, 2.22); float dn = length(no);
-        float nose = smoothstep(0.85, 1.75, hq.z + 0.5 * (mottle - 0.5)); float lid = smoothstep(0.46, 0.20, de);
+        vec3 no = vec3(abs(hq.x), hq.yz) - vec3(0.24, 0.15, 1.81); float dn = length(no);
+        float nose = smoothstep(0.80, 1.45, hq.z + 0.5 * (mottle - 0.5)); float lid = smoothstep(0.46, 0.20, de);
         float small = on * max(nose, lid); vec3 b = dgBeads(p * mix(1.7, 2.6, nose));
         h = mix(h, b.x, small); deep = mix(deep, b.y * near, small); raise = mix(raise, 0.0, small); s.z = mix(s.z, b.z, small);
         float wob = 2.2 * dgN(hq * 5.0);
         float fold = sin(de * 40.0 + wob) * smoothstep(0.62, 0.30, de) * smoothstep(0.10, 0.17, de) * smoothstep(0.20, -0.10, e.y + 0.5 * e.z)      // bags under it and behind it
           + sin(dn * 34.0 + wob) * smoothstep(0.62, 0.30, dn) * smoothstep(0.14, 0.24, dn) * smoothstep(0.10, -0.10, no.z)
-          + 0.8 * sin(hq.z * 30.0 + 2.0 * wob) * smoothstep(0.16, 0.30, hq.y) * smoothstep(1.05, 1.25, hq.z) * smoothstep(1.95, 1.70, hq.z);
+          + 0.8 * sin(hq.z * 30.0 + 2.0 * wob) * smoothstep(0.16, 0.30, hq.y) * smoothstep(0.96, 1.10, hq.z) * smoothstep(1.62, 1.44, hq.z);
         fold *= on; h += 0.45 * fold; float crease = smoothstep(0.35, 1.0, -fold); deep = max(deep, 0.75 * crease * near);
         paint = mix(paint, dgWorn * (0.55 + 0.75 * mottle), on * (0.16 + 0.44 * nose * smoothstep(0.30, 0.62, mottle + 0.25 * hq.y) + 0.34 * smoothstep(0.20, 0.52, hq.y) * smoothstep(0.35, 0.60, mottle)));
         paint = mix(paint, dgDeep * 0.55, on * max(0.80 * smoothstep(0.33, 0.17, de), 0.85 * smoothstep(0.17, 0.07, dn)));                          // the eye lies in a dark ring, the nostril is a hole
@@ -236,6 +236,15 @@ void main() {
 #endif
   } else if (kind < 3.5) {
     paint = mix(mix(dgDark, dgDeep, 0.35 + 0.5 * mottle), dgRed * (0.6 + 0.6 * mottle), vMark.w); gloss = 0.4;      // and the blade its tail ends in, of the hide's own red
+#ifdef OLD
+    if (vMark.w > 1.5) {                                              // the frill behind each cheek: skin on ribs, thin and worn toward its torn edge, light coming through it
+      vec3 fq = vRest - dgHeadO; fq = vec3(abs(dot(fq, dgHeadX)), dot(fq, dgHeadY), dot(fq, dgHeadZ)) - vec3(0.38, -0.05, -0.10);
+      float out_ = clamp(length(fq) / 1.25, 0.0, 1.0); float a = atan(fq.y, -fq.z) * 2.29 + 0.5; float rib = 1.0 - smoothstep(0.05, 0.13 + fwidth(a), abs(fract(a) - 0.5));
+      float vein = smoothstep(0.55, 0.70, dgN(vec3(a * 5.0, out_ * 9.0, 2.0)));
+      paint = mix(mix(dgRed * 0.8, dgFlank, out_), dgDeep * 0.7, max(0.85 * rib, max(0.35 * vein, 0.7 * smoothstep(0.30, 0.12, out_)))) * (0.6 + 0.8 * mottle);
+      glow = vec3(1.0, 0.30, 0.10) * 0.10 * smoothstep(0.25, 0.8, out_) * (1.0 - 0.9 * rib) * (1.0 - 0.5 * vein);
+    }
+#endif
   } else { paint = dgDark; glow = dgEye * mix(0.02, 1.0, smoothstep(0.018, 0.034, abs(vMark.w)));
 #ifdef OLD
     glow *= 1.0 + 3.0 * smoothstep(0.03, 0.12, fwidth(vMark.w));      // an ember that still shows across the square
@@ -354,7 +363,7 @@ export function* makeDragon({ THREE, rig }, source) {
   const left = new V3(0, 1, 0).cross(snout).normalize();
   const crown = new V3().crossVectors(snout, left);
   const head = at(SHAPE.head.at);
-  const skull = lineOf(V3, [[2.9, 0.30], [1.9, 0.34], [0.9, 0.46], [-0.1, 0.60]].map(([z, r]) => [...head.clone().addScaledVector(snout, z).toArray(), r]), 0, crown.toArray(), 20);      // its scales run back from the snout, more of them round it than round the neck
+  const skull = lineOf(V3, [[2.4, 0.30], [1.6, 0.36], [0.9, 0.46], [-0.1, 0.60]].map(([z, r]) => [...head.clone().addScaledVector(snout, z).toArray(), r]), 0, crown.toArray(), 20);      // its scales run back from the snout, more of them round it than round the neck
   const inHead = ([x, y, z, r]) => [...head.clone().addScaledVector(left, x * SHAPE.head.size).addScaledVector(crown, y * SHAPE.head.size).addScaledVector(snout, z * SHAPE.head.size).toArray(), r * SHAPE.head.size];
   const horns = Object.values(SHAPE.horns).map((line) => lineOf(V3, line.map(inHead), 0, crown.toArray()));
   limbs.push(skull);
@@ -378,7 +387,7 @@ export function* makeDragon({ THREE, rig }, source) {
     const [x, z] = [local.dot(left), local.dot(snout)];
     const horn = name === 'stone-horn' || name === 'lit-eye' || name === 'stone-membrane';
     const near = spine(v);
-    if (local.length() < 4.5 && ((z > 0.1 && near.u < 0.7) || (horn && v.y > 28 && (name !== 'stone-membrane' || Math.abs(x) > 0.22)))) return [[6, 1]];
+    if (local.length() < 5.4 && ((z > 0.1 && near.u < 0.7) || (horn && v.y > 28 && (name !== 'stone-membrane' || Math.abs(x) > 0.22)))) return [[6, 1]];
     const w = v.x > 0.6 ? 1 : 0;
     if (name === 'stone-membrane' && near.off * Math.max(0.1, SHAPE.spine[Math.round(near.u)][3]) > 2.8) return [[11 + 2 * w, 1]];
     if (name === 'stone-horn' && v.distanceTo(WINGS[w][1]) < 1.6) return [[11 + 2 * w, 1]];
@@ -442,9 +451,9 @@ export function* makeDragon({ THREE, rig }, source) {
         if (!seen.has(key)) {
           seen.set(key, out.lung.length);
           put(out, V[i], N[i], sets[i]);
-          const grown = kind === 2 && V[i].distanceTo(head) < 4.2 ? horns.map((f) => f(V[i])).find((h) => h.off < (h.u > 2.5 ? 4 : 1.6)) : null;      // on one of its great horns: how far along
+          const grown = kind === 2 && V[i].distanceTo(head) < 5.2 ? horns.map((f) => f(V[i])).find((h) => h.off < (h.u > 2.5 ? 4 : 1.6)) : null;      // on one of its great horns: how far along
           const lid = kind === 4 ? (mid.subVectors(V[i], head).dot(crown) / SHAPE.head.size - 0.255) / 0.10 : 0;      // up the eye, -1 to 1 (temple.py)
-          const side = kind === 2 ? (grown ? 1 : 0) : kind === 4 ? mid.subVectors(V[i], head).dot(snout) / SHAPE.head.size - 0.665 : l === limbs.length ? 0.10 + 0.55 * Math.abs(s.turn) / Math.PI : l ? 0.35 : blade(V[i]) ? 1 : kind === 3 ? 0 : Math.abs(s.turn) / Math.PI;
+          const side = kind === 2 ? (grown ? 1 : 0) : kind === 4 ? mid.subVectors(V[i], head).dot(snout) / SHAPE.head.size - 0.665 : l === limbs.length ? 0.10 + 0.55 * Math.abs(s.turn) / Math.PI : l ? 0.35 : kind === 3 && V[i].distanceTo(head) < 2.2 && Math.abs(mid.subVectors(V[i], head).dot(left)) > 0.30 ? 2 : blade(V[i]) ? 1 : kind === 3 ? 0 : Math.abs(s.turn) / Math.PI;
           out.mark.push(((grown ?? s).turn / (2 * Math.PI)) * s.round + (grown ? 0 : ((turn - s.turn) / (2 * Math.PI)) * s.round), grown ? grown.u : kind === 4 ? lid : s.row, kind, side);
           out.shade.push(color.getX(i), color.getY(i));
         }
@@ -509,7 +518,7 @@ export function* makeDragon({ THREE, rig }, source) {
     dgMoon: { value: new V3(-0.62, 0.64, 0.45).normalize() }, dgMoonC: c('#b4b8f0', 0.72), dgSkyC: c('#8a62ea', 0.34), dgTealC: c('#2fa8c4', 0.28), dgBeamC: c('#c9a6ff', 0.40), dgLampC: c('#ffa44e', 0.34),
     dgRed: c('#8c1f28'), dgDeep: c('#3a1226'), dgFlank: c('#a63c26'), dgGold: c('#c9a056'), dgHorn: c('#cdbfa8'), dgDark: c('#2c0f1c'), dgEye: c('#ffc23a', 2.6),
     dgGrain: { value: 1 }, dgLid: { value: 0.5 }, dgWorn: c('#a8785a'),
-    dgBite: { value: at(inHead([-1.02, 1.24, -1.40, 1])) }, dgHeadO: { value: head.clone() }, ...Object.fromEntries([['dgHeadX', left], ['dgHeadY', crown], ['dgHeadZ', snout]].map(([k, v]) => [k, { value: v.clone().divideScalar(SHAPE.head.size) }])),
+    dgBite: { value: at(inHead([0.53, 2.14, -1.14, 1])) }, dgHeadO: { value: head.clone() }, ...Object.fromEntries([['dgHeadX', left], ['dgHeadY', crown], ['dgHeadZ', snout]].map(([k, v]) => [k, { value: v.clone().divideScalar(SHAPE.head.size) }])),
     dgSkinC: c('#7a1a26'), dgThrough: c('#ff6a26', 0.46), dgSmoke: c('#8f86b8', 0.55), dgSpark: c('#ff8a3a', 1.2),
   };
   const defines = { BONES: bones.length, OLD: 1 };
@@ -564,7 +573,7 @@ export function* makeDragon({ THREE, rig }, source) {
   const up = new V3(0, 1, 0);
   const along = at(SHAPE.spine[SHAPE.chest]).sub(at(SHAPE.spine[SHAPE.chest + 2])).normalize();
   const one = new M4();
-  const nostril = [-1, 1].map((s) => head.clone().addScaledVector(snout, 2.62 * SHAPE.head.size).addScaledVector(crown, 0.22 * SHAPE.head.size).addScaledVector(left, s * 0.17 * SHAPE.head.size));
+  const nostril = [-1, 1].map((s) => head.clone().addScaledVector(snout, 2.10 * SHAPE.head.size).addScaledVector(crown, 0.22 * SHAPE.head.size).addScaledVector(left, s * 0.17 * SHAPE.head.size));
   function update(t, dt, eye) {
     group.children[2].visible = !still.matches;
     if (still.matches && posed) return;                               // it stays as it is, its head where it had turned it
