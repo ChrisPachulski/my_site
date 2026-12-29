@@ -4,7 +4,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { unstep } from '../../src/world/village/batch.js';
 import { KIND, STEP, makeBundle } from '../../src/world/village/bundle.js';
-import { FINISH, SURFACE, sortOf, surfaceOf } from '../../src/world/village/finish.js';
+import { FINISH, GRAINED, SOWN, SURFACE, sortOf, surfaceOf } from '../../src/world/village/finish.js';
 import { makeSight } from '../../src/world/village/sight.js';
 
 const paint = (finish = FINISH.plaster) => ({ color: { r: 0.5, g: 0.4, b: 0.3 }, rough: 200, light: 0, finish });
@@ -159,4 +159,17 @@ test('what a file stores column by column and in steps comes back as it was', ()
   assert.deepEqual([...g.attributes.normal.data.array], normals.flat());
   assert.deepEqual([...g.attributes.color.array], shade.flat());
   assert.deepEqual([...g.index.array], [0, 2, 1]);
+});
+
+test('every finish has a number of its own that fits a corner\'s byte, with a board\'s grain or a tree\'s mark', async () => {
+  const numbers = Object.values(FINISH);
+  assert.equal(new Set(numbers).size, numbers.length, 'two finishes have one number');
+  assert.ok(Math.max(...numbers) <= GRAINED && GRAINED + 3 < SOWN && SOWN + GRAINED <= 255);
+  for (const way of [0, 1, 2, 3]) {
+    const g = new THREE.BoxGeometry(1, 1, 1);
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(24 * 4).map((_, i) => [255, 255, 128, way * 64][i % 4]), 4, true));
+    const b = makeBundle({ THREE });
+    b.add(mesh(g), at(0, 0, 0), paint(FINISH.wood));
+    assert.equal((await b.build()).geometry.attributes.vlAux.getZ(0), way ? GRAINED + way : FINISH.wood);
+  }
 });
