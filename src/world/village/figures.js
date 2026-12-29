@@ -621,8 +621,11 @@ function lent({ THREE }, source, bones) {
         const far = hangs && three.map((i) => shoulder(i));              // [which side's, how far out], of the sleeves and of the yoke by them
         if (!far || !far.every(Boolean)) { add(three); continue; }
         const [side] = far[0]; const other = side === 'L' ? 'R' : 'L'; const out__ = Math.max(...far.map(([, n]) => n));
-        if (!arm[side].twin || out__ < 0.80) add(three);
-        if (arm[other].twin && Math.min(...far.map(([, n]) => n)) > 0.58) add([three[0] + MIRROR, three[2] + MIRROR, three[1] + MIRROR]);
+        const high = three.map((i) => spot(i).y - theirs.find((b) => b.name === 'upperarm.L').at[1]); const in__ = Math.min(...far.map(([, n]) => n));
+        const neck = (n) => in__ < n && Math.max(...high) > 0;           // the neckline's edge has no twin: what touches it stays, however far out it goes, and round a thick neck that is far
+        const collar = neck(0.47);
+        if (!arm[side].twin || out__ < 0.86 || neck(0.60)) add(three);
+        if (arm[other].twin && out__ > 0.46 && !collar) add([three[0] + MIRROR, three[2] + MIRROR, three[1] + MIRROR]);
       }
       if (!at.length) return;
       const from = [...kept.keys()];
@@ -646,7 +649,7 @@ function lent({ THREE }, source, bones) {
             const leans = n.clone().applyQuaternion(arm[over.side].back).applyQuaternion(arm[over.side].on);
             v.lerp(arms, over.by);
             const far = Math.min(1, Math.abs(v.x - joint.x * 0.8) / (0.085 * size)); const top_ = joint.y + (0.024 + 0.054 * Math.sqrt(1 - far * far)) * size;      // no higher than a shoulder: the cloth over a raised arm stood up in a lump
-            if (v.y > top_) v.y = top_ + (v.y - top_) * 0.12;
+            if (v.y > top_) v.y -= (v.y - top_) * 0.88 * ramped(over.by, 0, 0.45);      // beside the neck the yoke is higher than that, and stays so
             n.lerp(leans, over.by).normalize();
             if (bone !== b.name) { v.sub(joint).applyQuaternion(arm[over.side].off); const under = 1 - 0.50 * ramped(over.by, 0.62, 0.98); v.set(v.x * under, Math.min(v.y, 0.024 * size), v.z * under).add(joint); n.applyQuaternion(arm[over.side].off); }      // its rim goes in under the sleeve
           }
