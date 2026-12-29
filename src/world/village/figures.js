@@ -130,6 +130,11 @@ vec2 fgStrands(vec3 q, float px, out vec3 lie) {
   return vec2(a * fgFade(0.0026, px), b * fgFade(0.0075, px));
 }`;
 const GRAIN = `
+#ifdef VL_DAY
+#define FG_WASH 1.0
+#else
+#define FG_WASH 0.35                                                  // by lamplight the faded places of a dye were clouds
+#endif
 varying vec3 vFg; varying vec3 vFgN;
 float fgFade(float each, float px) { return 1.0 - smoothstep(0.22, 0.85, px / each); }       // a pattern goes before a pixel covers one of it
 // Hair: noise drawn out along the way it lies.
@@ -152,14 +157,13 @@ float fgCells(vec3 p) {                                              // scales: 
 // The relief of a spot, in millimetres or so, and how much lighter or darker its paint is for it.
 vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
   if (kind == 51.0) { float h = 0.10 * (vlNoise(p * 620.0) - 0.5) * fgFade(0.0016, px) + 0.25 * (vlNoise(p * 95.0) - 0.5) * fgFade(0.010, px); return vec2(h, 0.35 * h); }
-  if (kind == 52.0) {                                                 // hairs, and the locks they lie in: each lies over the root of the next, its point in the light and dark under it
-    vec3 lie = vec3(0.0, -0.912, -0.410);
-    float h = fgHair(p, lie, 0.0052, px);
-    float c = fgHair(p + 3.0, lie, 0.017, px);
-    float along = dot(p, lie); vec3 across = p - lie * along;
-    float lock = 0.0;
-    if (px < 0.0102) { float u = fract(along / 0.019 + 2.6 * vlNoise(across / 0.0062 + vec3(0.0, along / 0.060, 0.0))); lock = (u * (1.0 - smoothstep(0.84, 1.0, u)) - 0.40) * fgFade(0.012, px); }
-    return vec2(h + 1.8 * c + 1.5 * lock, 0.62 * h + 0.30 * c + 0.46 * lock);
+  if (kind == 52.0) {                                                 // hairs, the strands they lie in, and here and there a pale point: drawn, and hardly raised (raised, a coat was bark)
+    vec3 lie = vec3(0.0, -0.955, -0.297);
+    float h = fgHair(p, lie, 0.0030, px);
+    float c = fgHair(p + 3.0, lie, 0.0105, px);
+    float grey = px < 0.0018 ? smoothstep(0.60, 0.86, vlNoise((p - lie * dot(p, lie) * 0.955) / 0.0019 + 21.0)) * fgFade(0.0021, px) : 0.0;
+    float coat = vlNoise(p * 17.0 + 2.0) - 0.5;
+    return vec2(0.25 * h + 0.70 * c, 1.05 * h + 0.85 * c + 0.45 * grey + 0.22 * coat - 0.10);
   }
   if (kind == 53.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0034, px); float b = vlNoise(p * 55.0) - 0.5; return vec2(0.55 * h + 0.5 * b, 0.24 * h + 0.16 * b); }      // short and close: a sheen that breaks over the muscle
   if (kind == 54.0) { float h = fgHair(p, vec3(0.0, -0.80, -0.75), 0.0085, px); return vec2(1.9 * h, 0.90 * h); }
@@ -181,7 +185,7 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
     float worn = vlNoise(p * 9.0) + 0.5 * vlNoise(p * 31.0) - 0.75;    // washed and faded, never evenly, most where the sun lies on it
     fgWorn = clamp(0.30 + 0.9 * worn + 0.45 * smoothstep(0.25, 0.85, n.y) + 0.25 * crease, 0.0, 1.0);
     float mud = smoothstep(0.62, 0.10, p.y) * smoothstep(0.35, 0.75, vlNoise(p * vec3(14.0, 6.0, 14.0)) + 0.3 * smoothstep(0.30, 0.12, p.y));
-    return vec2(0.05 * over + 0.20 * slub + 0.22 * streak + 1.8 * fold + 0.8 * crease, 0.06 * over + 0.21 * slub + 0.13 * streak + 0.09 * (fold - 0.45) + 0.15 * crease + 0.14 * worn - 0.30 * mud);
+    return vec2(0.05 * over + 0.20 * slub + 0.22 * streak + 1.8 * fold + 0.8 * crease, 0.06 * over + 0.21 * slub + 0.13 * streak + 0.09 * (fold - 0.45) + FG_WASH * (0.15 * crease + 0.14 * worn - 0.30 * mud));
   }
   if (kind == 57.0) {                                                 // hide: pores, the wrinkles between them, and where it is rubbed pale
     float pore = (vlNoise(p * 420.0) - 0.5) * fgFade(0.0024, px);
@@ -241,7 +245,7 @@ function dress(material, { rig, mode }, face, head, book = null) {
 ` : ''}float fgKind = floor(vVl.z + 0.5);
 #ifndef VL_DAY
 if (fgKind == 56.0) diffuseColor.rgb = diffuseColor.rgb * vec3(1.14, 1.05, 0.96) + vec3(0.024, 0.018, 0.015);
-else if (fgKind == 52.0 || fgKind == 54.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35 + vec3(0.013, 0.011, 0.014), smoothstep(0.34, 0.06, dot(diffuseColor.rgb, vec3(0.33))));      // a dark coat was a hole over a bright shirt: its hairs have grey in them
+else if (fgKind == 52.0 || fgKind == 54.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.15 + vec3(0.007, 0.006, 0.008), smoothstep(0.34, 0.06, dot(diffuseColor.rgb, vec3(0.33))));      // a dark coat was a hole over a bright shirt: its hairs have grey in them
 #endif
 float fgPx = length(fwidth(vFg));
 vec2 fgUp = fgRelief(fgKind, vFg, normalize(vFgN), fgPx);
@@ -249,7 +253,7 @@ vec3 fgLie = vec3(0.0, -1.0, 0.0); float fgSheen = 0.0;
 if (fgKind == 56.0) {                                                 // a dark dye shows its yarn as a pale one does; and all of them go toward the wool they are on
   float grey = dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15));
   fgUp.y *= 1.0 + 0.6 * smoothstep(0.45, 0.08, grey);
-  diffuseColor.rgb = mix(diffuseColor.rgb, (grey + 0.02) * vec3(1.12, 1.03, 0.90), 0.34 * fgWorn);
+  diffuseColor.rgb = mix(diffuseColor.rgb, (grey + 0.02) * vec3(1.12, 1.03, 0.90), 0.34 * FG_WASH * fgWorn);
 } else if (fgKind == 51.0) {                                          // blood that comes and goes under it, and the street's dust on feet and shins
   float blood = vlNoise(vFg * 34.0 + 17.0) * 0.5 + vlNoise(vFg * 11.0 + 5.0) * 0.3 + vlNoise(vFg * 105.0) * 0.2;
   diffuseColor.rgb *= mix(vec3(0.96, 1.08, 1.20), vec3(0.98, 0.85, 0.82), smoothstep(0.34, 0.64, blood));
