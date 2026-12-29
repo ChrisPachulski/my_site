@@ -14,7 +14,7 @@ import { GROUND } from './plan.js';
 import { KIND, SIDES, STEP } from './bundle.js';
 
 const ROOF = 96;                                                      // metres at which a roof's tiles give way to its slopes in one paint (export_site.py, SKIN), and a house's small things to their boxes (batch.js)
-const AWAY = 60;                                                      // where one of the cast gives way to a still likeness: it is thirty pixels tall
+const AWAY = 60;                                                      // where one of the cast gives way to a still likeness: it is thirty pixels tall. One of a crowd says from where itself (figures.js, far)
 const THIN = [60, 90, 130, 200];                                       // and at which a crown goes to its next level (bundle.js): thinner, and thinner
 const HIGH = 5;                                                       // up on the wall the whole town's trees are in one view: there from nearer
 const INDOORS = 45;                                                   // from further off nobody sees into a shop
@@ -83,7 +83,7 @@ export function makeSight({ THREE }, hides, mode) {
     k.asked = place;
     k.near = k.box.distanceToPoint(eye);
     k.hidden = (k.kind === KIND.near && k.near > ROOF) || (k.kind === KIND.far && farthest(k.box, eye) <= ROOF);     // so nothing is left out between the two
-    if (k.who) k.hidden = !(k.who.away = k.near > AWAY);
+    if (k.who) k.hidden = !(k.who.away = k.near > (k.who.far ?? AWAY));
     if (k.hidden) return;
     const { min, max } = k.box;
     if (planes) k.hidden = max.z < planes.past || (k.near > ASIDE.off && Math.min(Math.abs(min.x), Math.abs(max.x)) > ASIDE.by) || !planes.every((p) => p.dot(c.set(p.x > 0 ? max.x : min.x, p.y > 0 ? max.y : min.y, p.z > 0 ? max.z : min.z).sub(eye)) > 0) || hidden(k.box, eye, apart, k.near);
