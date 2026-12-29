@@ -27,7 +27,7 @@ const FROM = 'world/village/sets/';
 // deep and is dull, which for a wood is true: how strongly, and how far apart (a share of the picture) its slope is read.
 export const SETS = {
   wood: { mean: [0.1395, 0.0606, 0.0316], pores: 0.42, apart: 0.0022 },
-  marble: { mean: [0.5500, 0.4180, 0.2504], rough: 0.332 },
+  marble: { mean: [0.5500, 0.4180, 0.2504], rough: 0.332 },            // its colour alone is kept, for the scanned heads: to lay it, let make-photos.py write its relief again
 };
 const f = (v) => Number(v).toFixed(4);
 const v3 = (a) => 'vec3(' + a.map(f).join(', ') + ')';
@@ -162,6 +162,7 @@ const BLOCK = {
   tint: [1, 1, 1], spread: 0.10, scale: 3.6, cloud: [0.80, 1.10],      // how close its veins lie (more: closer), and how dark and how light its clouds are
   vein: [0.42, 0.40, 0.44], strong: 0.66, wide: 0.026, hair: 0.55,       // what a vein makes of its colour, how strongly, how wide; the fine ones
   pale: [1.18, 1.16, 1.12], chips: [2.3, 0.55, 0.75],                  // what its pale places make of it, how close they lie (more: closer), and from where to where they come in: near each other, and they are chips
+  fleck: 0,                                                            // crystals: how many of the largest fit in a metre (0: none). They take pale, and chips are then left out
   deep: 0.007, rough: [0.30, 0.38], coat: [0.55, 0.40], dirt: 0.6,     // how deep under its polish the veins lie, metres; dirt: along its foot, under what juts out, in patches
 };
 // The stones a town like this one bought, for a room to begin from as well: { paints, ...STONES.verde }. near: [[x, z], ...] keeps it to what stands at those places; the rest of that paint is a wall's.
@@ -169,7 +170,7 @@ export const STONES = {
   marble: {},
   giallo: { scale: 3.2, cloud: [0.72, 1.16], vein: [0.36, 0.20, 0.26], strong: 0.85, hair: 0.45, pale: [1.25, 1.45, 2.10], rough: [0.26, 0.34], coat: [0.65, 0.45] },
   verde: { scale: 5.2, cloud: [0.50, 1.25], vein: [3.2, 2.1, 2.4], strong: 0.60, wide: 0.030, hair: 0.60, pale: [1.30, 1.22, 1.25], rough: [0.24, 0.30], coat: [0.75, 0.55], dirt: 0.4 },      // dark, in a net of pale veins
-  porphyry: { scale: 5.0, cloud: [0.82, 1.14], vein: [0.62, 0.55, 0.58], strong: 0.30, hair: 0.10, pale: [1.35, 1.55, 1.55], chips: [32, 0.66, 0.76], rough: [0.22, 0.28], coat: [0.75, 0.55], dirt: 0.4 },      // no veins to speak of: pale grains
+  porphyry: { scale: 5.0, cloud: [0.82, 1.14], vein: [0.62, 0.55, 0.58], strong: 0.30, hair: 0.10, pale: [3.0, 10.0, 8.6], fleck: 130, rough: [0.22, 0.28], coat: [0.75, 0.55], dirt: 0.4 },      // no veins to speak of: pale crystals, few of them large
   pavon: { scale: 3.4, cloud: [0.84, 1.12], vein: [0.50, 0.33, 0.45], strong: 0.72, wide: 0.026, hair: 0.60 },      // white, and a purple run through it
 };
 const SOLID = `
@@ -180,8 +181,9 @@ vec3 wayOf(float k) { vec2 e = vec2(mod(k, 63.0), floor(k / 63.0)) / 31.0 - 1.0;
 `;
 const pair = (v, now) => (Array.isArray(v) ? v[now] : v);
 const dyed = (v, now) => v3(Array.isArray(v[0]) ? v[now] : v);
+const ofWood = (rules) => rules.map(([k]) => 'rule == ' + k).join(' || ');
 const timber = (rules, now) => `
-  if (${rules.map(([k]) => 'rule == ' + k).join(' || ')}) {
+  if (${ofWood(rules)}) {
     vec3 tint_; float spread_, year_, ring_, figure_, trunk_, wave_, lay_, wide_, rough_, coat_, worn_, dirt_;
     ${rules.map(([k, o]) => `if (rule == ${k}) { tint_ = ${dyed(o.tint, now)}; spread_ = ${f(o.spread)}; year_ = ${f(o.year)}; ring_ = ${f(o.ring)}; figure_ = ${f(o.figure)}; trunk_ = ${f(o.trunk)}; wave_ = ${f(o.wave)}; lay_ = ${f(o.photo)}; wide_ = ${f(o.metres)}; rough_ = ${o.rough === null ? 'vPaint.a' : f(pair(o.rough, now))}; coat_ = ${f(pair(o.coat, now))}; worn_ = ${f(o.worn)}; dirt_ = ${f(o.dirt)}; }`).join('\n    else ')}
     float sd_ = seed; vec3 look_ = normalize(vNo); float al; vec2 q; vec2 da; vec2 qx; vec2 qy; float end_ = 0.0; float turned_ = 0.0; vec3 g_ = vec3(0.0); vec3 b_ = vec3(0.0); vec3 c_ = vec3(0.0);
@@ -216,17 +218,28 @@ const timber = (rules, now) => `
     rough = rough_ * (1.0 - 0.22 * worn_ * max(hand_, edge)) + 0.12 * foul_ + 0.20 * pore_ + 0.18 * end_ + 0.05 * (0.5 - late_); coat = coat_ * (1.0 - 0.55 * pore_) * (1.0 - 0.7 * end_) * (1.0 - 0.5 * foul_);
     tilt_ = (mix(b_, c_, step(0.5, turned_)) * clamp(-slope_ * 0.30 * lay_, -0.35, 0.35) * uPhotos * (1.0 - smoothstep(0.0010, 0.0040, px)) + g_ * 0.055 * (broad_ - 0.5)) * (1.0 - end_);
   }`;
+const ofStone = (rules) => '!mapped && !toned && (' + rules.map(([k, o]) => 'rule == ' + k + (o.near ? ' && vUv2.x > 4000.0' : '')).join(' || ') + ')';
 const marble = (rules, now) => `
-  if (!mapped && !toned && (${rules.map(([k, o]) => 'rule == ' + k + (o.near ? ' && vUv2.x > 4000.0' : '')).join(' || ')})) {
-    vec3 tint_, vein_, pale_, chips_; float spread_, scale_, low_, high_, strong_, wide_, hair_, under_, rough_, coat_, dirt_;
-    ${rules.map(([k, o]) => `if (rule == ${k}) { tint_ = ${dyed(o.tint, now)}; vein_ = ${v3(o.vein)}; pale_ = ${v3(o.pale)}; chips_ = ${v3(o.chips)}; spread_ = ${f(o.spread)}; scale_ = ${f(o.scale)}; low_ = ${f(o.cloud[0])}; high_ = ${f(o.cloud[1])}; strong_ = ${f(o.strong)}; wide_ = ${f(o.wide)}; hair_ = ${f(o.hair)}; under_ = ${f(o.deep)}; rough_ = ${f(pair(o.rough, now))}; coat_ = ${f(pair(o.coat, now))}; dirt_ = ${f(o.dirt)}; }`).join('\n    else ')}
+  if (${ofStone(rules)}) {
+    vec3 tint_, vein_, pale_, chips_; float spread_, scale_, low_, high_, strong_, wide_, hair_, fleck_, under_, rough_, coat_, dirt_;
+    ${rules.map(([k, o]) => `if (rule == ${k}) { tint_ = ${dyed(o.tint, now)}; vein_ = ${v3(o.vein)}; pale_ = ${v3(o.pale)}; chips_ = ${v3(o.chips)}; spread_ = ${f(o.spread)}; scale_ = ${f(o.scale)}; low_ = ${f(o.cloud[0])}; high_ = ${f(o.cloud[1])}; strong_ = ${f(o.strong)}; wide_ = ${f(o.wide)}; hair_ = ${f(o.hair)}; fleck_ = ${f(o.fleck)}; under_ = ${f(o.deep)}; rough_ = ${f(pair(o.rough, now))}; coat_ = ${f(pair(o.coat, now))}; dirt_ = ${f(o.dirt)}; }`).join('\n    else ')}
     float dot_ = max(length(ox_), length(oy_)); px = dot_ + 1e-5; float blur_ = dot_ * scale_; float sd_ = seed; vec3 in_ = vO + refract(way, n0, 0.66) * under_;      // where the eye meets what lies under the polish
     vec3 top_ = vO * scale_ + sd_ * vec3(37.0, 91.0, 53.0); vec3 m_ = in_ * scale_ + sd_ * vec3(37.0, 91.0, 53.0); s = vec2(vO.x + 0.7 * vO.z, vO.y + 0.4 * vO.z);
     float cloud_ = 0.65 * solid(m_ * 1.3 + 5.0) + 0.35 * noise(m_.xz * 2.9 + m_.y * vec2(2.1, 1.7)); float other_ = solid(m_ * 1.2 + 8.0); float jag_ = noise(m_.xy * 5.3 + m_.z * vec2(3.1, 4.7)) - 0.5;
     // A vein is a crack that filled: a sheet right through the block, bent a little, so on a side it is a line that runs on and never closes. Two sets of them cross.
     float line_ = abs(fract(dot(m_, vec3(0.50, 0.70, -0.51)) * 1.05 + 0.50 * (cloud_ + other_) + 0.12 * jag_ + sd_ * 13.0) - 0.5); float big_ = smoothstep(wide_ + blur_, wide_ * 0.15, line_) * smoothstep(0.24, 0.50, 1.0 - other_); big_ = max(big_, 0.30 * smoothstep(wide_ * 4.0 + blur_, 0.0, line_) * smoothstep(0.75, 0.45, other_));      // and the stone stained beside it
     float fine_ = 0.0; if (blur_ < 0.25) fine_ = smoothstep(0.030 + 2.7 * blur_, 0.006, abs(fract(dot(top_, vec3(-0.62, 0.45, 0.64)) * 2.6 + 0.8 * (cloud_ + other_) + 0.26 * jag_) - 0.5)) * (1.0 - smoothstep(0.05, 0.25, blur_)) * smoothstep(0.40, 0.64, cloud_);      // a hairline runs a while, and is lost
-    vec3 own_ = vPaint.rgb * tint_ * (1.0 + spread_ * (fract(sd_ * 5.3) - 0.5)) * mix(low_, high_, smoothstep(0.22, 0.78, cloud_)); float chip_ = blur_ * chips_.x; own_ *= mix(vec3(1.0), pale_, mix(smoothstep(chips_.y - 0.5 * chip_, chips_.z + 0.5 * chip_, solid(m_ * chips_.x + 1.6 * other_ + 17.0)), 0.12, smoothstep(0.5, 1.5, chip_)));
+    vec3 own_ = vPaint.rgb * tint_ * (1.0 + spread_ * (fract(sd_ * 5.3) - 0.5)) * mix(low_, high_, smoothstep(0.22, 0.78, cloud_)); 
+    if (fleck_ > 0.0) {                                                // a crystal to a cell, turned its own way and cut through where the face happens to meet it; then finer ones between
+      float all_ = dot_ * fleck_; vec3 c1_ = vec3(1.0); const mat3 lattice_ = mat3(0.70, 0.52, -0.49, -0.17, 0.79, 0.59, 0.69, -0.33, 0.64);      // askew to every face, or they stand in rows
+      if (all_ < 1.2) for (int i = 0; i < 2; i++) {
+        float k_ = i == 0 ? 1.0 : 2.3; vec3 u_ = lattice_ * vO * fleck_ * k_ + sd_ * vec3(37.0, 91.0, 53.0) + 19.0 * float(i); vec3 e_ = floor(u_); vec2 t_ = e_.xy + e_.z * vec2(37.0, 17.0); float a_ = hash(t_); float b2_ = hash(t_ + 71.0); float t2_ = hash(t_ + 143.0);
+        float big2_ = 0.07 + 0.40 * a_ * a_ * a_; vec3 d_ = fract(u_) - 0.5 - (0.5 - big2_) * (vec3(b2_, t2_, fract(a_ * 17.0)) * 2.0 - 1.0); float w1_ = 6.2832 * b2_; float w2_ = 6.2832 * t2_; d_.xy = mat2(cos(w1_), -sin(w1_), sin(w1_), cos(w1_)) * d_.xy; d_.yz = mat2(cos(w2_), -sin(w2_), sin(w2_), cos(w2_)) * d_.yz; d_ = abs(d_);
+        float soft2_ = all_ * k_; float in2_ = smoothstep(0.55 * soft2_, -0.55 * soft2_, max(max(d_.x, 1.9 * d_.y + 0.35 * d_.x), 1.5 * d_.z + 0.25 * d_.x) - big2_) * (1.0 - smoothstep(0.35, 1.1, soft2_)) + 0.07 * smoothstep(0.35, 1.1, soft2_);
+        c1_ = max(c1_, mix(vec3(1.0), pale_, in2_ * (0.35 + 0.65 * fract(t2_ * 7.0)) * step(0.25 + 0.35 * other_, fract(b2_ * 11.0))));
+      } else c1_ = mix(vec3(1.0), pale_, 0.06);
+      own_ *= c1_;
+    } else { float chip_ = blur_ * chips_.x; own_ *= mix(vec3(1.0), pale_, mix(smoothstep(chips_.y - 0.5 * chip_, chips_.z + 0.5 * chip_, solid(m_ * chips_.x + 1.6 * other_ + 17.0)), 0.12, smoothstep(0.5, 1.5, chip_))); }
     own_ *= mix(vec3(1.0), vein_, strong_ * big_); own_ *= mix(vec3(1.0), mix(vein_, vec3(1.0), 0.35), hair_ * fine_); if (px < 0.008) own_ *= 1.0 + 0.09 * (1.0 - smoothstep(0.004, 0.008, px)) * (noise(s * 95.0) - 0.5) + (px < 0.003 ? 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(s * 420.0) - 0.5) : 0.0);
     float patch_ = 0.66 * noise(s * 4.9 + sd_ * 31.0) + 0.34 * noise(s * 12.7 + sd_ * 11.0); float foot_ = vUv2.x > 4000.0 ? vO.y - ((vUv2.x - 4096.0) / 200.0 - 2.0) : 1.0; float foul_ = dirt_ * max(max(0.55 * smoothstep(0.55, 0.82, patch_), 0.80 * smoothstep(0.026, 0.0, foot_ + 0.012 * patch_) * step(abs(n0.y), 0.8)), 0.55 * smoothstep(-0.25, -0.75, n0.y));
     own_ *= mix(vec3(1.0), vec3(0.50, 0.43, 0.35), foul_); own_ = mix(own_, own_ * 1.16 + 0.012, edge * 0.8);
@@ -385,7 +398,9 @@ export function photographed({ day = true, lay = [], wood = [], stone = [], pain
   const instead = INSTEAD.map(([kinds, code]) => [kinds.filter((k) => worn.has(k)), code]).filter(([kinds]) => kinds.length)
     .map(([kinds, code]) => 'if (rule > 0 && rule <= ' + lay.length + ' && (' + kinds.map((k) => 'kind == ' + KIND[k]).join(' || ') + ')) { ' + code() + ' }').join('\n  else ');
   // Where a spot's place on its piece jumps (a corner, a board's end) its slope on the screen is not the piece's: held to what the piece itself does there.
-  const colours = (lay.length || wood.length || stone.length ? '\n  int rule = int(vKind.w + 0.5);' : '') + (!lay.length ? '' : ' vec3 phC = vec3(1.0); vec3 phR = vec3(0.5); float phRough = 1.0; vec2 phLean = vec2(0.0); vec3 phTint = vec3(1.0); vec2 sx = dFdx(s); vec2 sy = dFdy(s);'
+  // Which spots are all of the shared wood or stone: look.js draws nothing of its own there.
+  const made = 'int rule = int(vKind.w + 0.5); bool made = ' + ([timbers.length && ofWood(timbers), blocks.length && ofStone(blocks)].filter(Boolean).map((t) => '(' + t + ')').join(' || ') || 'false') + ';';
+  const colours = (!lay.length ? '' : ' vec3 phC = vec3(1.0); vec3 phR = vec3(0.5); float phRough = 1.0; vec2 phLean = vec2(0.0); vec3 phTint = vec3(1.0); vec2 sx = dFdx(s); vec2 sy = dFdy(s);'
     + ' { float lx = 1.6 * length(dFdx(vP)) + 1e-6; float ly = 1.6 * length(dFdy(vP)) + 1e-6; sx *= min(1.0, lx / (length(sx) + 1e-9)); sy *= min(1.0, ly / (length(sy) + 1e-9)); }\n  '
     + lay.map((l, i) => 'if (rule == ' + (i + 1) + ') ' + read(l)).join('\n  else ')
     + '\n  photo *= uPhotos; if (rule > 0 && rule <= ' + lay.length + ') { col *= mix(vec3(1.0), phC, photo); rough *= mix(1.0, phRough, photo); }\n  ' + instead + '\n')
@@ -415,7 +430,7 @@ export function photographed({ day = true, lay = [], wood = [], stone = [], pain
     uniforms.uPhotos.value = 1;
   }
   return {
-    rule, head, colours, leans, load,
+    rule, head, made, colours, leans, load,
     grained: (parts) => grained(Object.values(parts), new Set(wood.flatMap((o) => o.paints)), new Set(stone.flatMap((o) => o.paints)), Object.fromEntries(stone.flatMap((o) => (o.near ? o.paints.map((p) => [p, o.near]) : [])))),
     uniforms: () => ({ uPhotos: { value: 0 }, ...Object.fromEntries(Object.keys(files).map((u) => [u, { value: null }])) }),
     dispose(uniforms) { for (const u of Object.keys(files)) uniforms[u].value?.dispose(); },
