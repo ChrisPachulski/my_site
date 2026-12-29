@@ -94,6 +94,8 @@ ${ROW_WINDOW}
 #endif
 ${TABLED}
 float vlSq(float x) { return x * x; }                                  ${'' /* pow() of what may be under nought is no number at all on some cards */}
+${'' /* How far out of an old olive's bark a rope stands, 0 in the cleft beside it. */}
+float vlRope(vec2 w) { return abs(2.0 * (0.74 * vlN2(w * vec2(9.0, 1.1)) + 0.26 * vlN2(w * vec2(19.0, 2.7) + 7.0)) - 1.0); }
 float vlF2(vec2 p) { return 0.56 * vlN2(p) + 0.29 * vlN2(p * 2.13 + 7.1) + 0.15 * vlN2(p * 4.37 + 3.7); }
 #ifdef VL_CUT
 ${'' /* A twig of paired leaves: p from its foot, dir the way it grows. Each side is one row of leaves, found from where a spot would meet the stem. x how much is covered, y how far along its leaf, z the leaf's own number. */}
@@ -207,7 +209,7 @@ export const SURFACE = `
   float wide = 1.0 - smoothstep(0.05, 0.32, px);
   float up = q.y - (q.z < 31.3 ? 0.0 : -0.45);
   vec3 k = vec3(1.0);
-  float hgt = 0.0;
+  float hgt = 0.0; vec2 slope = vec2(0.0);                             ${'' /* a finish gives its height, or the height's slope from this pixel to the next */}
   float dirt = 0.0;                                                  ${'' /* how much of the street's dirt it takes at its foot */}
   float run = 0.0;                                                   ${'' /* and of the rain's, down its face */}
 
@@ -881,11 +883,12 @@ export const SURFACE = `
   } else if (${is('gnarl')}) {
     ${'' /* An old olive's: grey ropes that wind round one another, deep dark clefts between them, and fine cracks along each. */}
     float turn_ = vlBend(wn, qx, qy) * mid; vec2 w = vec2(along + 0.42 * q.y + 0.10 * (vlN2(u * 2.1) - 0.5), q.y);
-    float ropes = abs(2.0 * (0.74 * vlN2(w * vec2(9.0, 1.1)) + 0.26 * vlN2(w * vec2(19.0, 2.7) + 7.0)) - 1.0); float cleft = (1.0 - smoothstep(0.0, 0.34, ropes)) * wide;
+    float ropes = vlRope(w); float cleft = (1.0 - smoothstep(0.0, 0.34, ropes)) * wide;
     float hair = (1.0 - smoothstep(0.04, 0.30, abs(2.0 * vlN2(w * vec2(61.0, 6.0)) - 1.0))) * mid;
     float ridge = vlMap(vlMapB, VL_ROCK, u / 0.6, ux / 0.6, uy / 0.6); vlRise += 0.010 * vlLast;
     k *= (0.90 + 0.9 * ridge) * mix(vec3(0.82, 0.84, 0.84), vec3(1.16, 1.10, 1.00), vlF2(u * 1.3)) * (1.0 - 0.46 * cleft * (0.45 + 0.55 * vlN2(u * 3.3 + 9.0))) * (1.0 - 0.30 * hair) * (1.0 - 0.60 * smoothstep(-2.0, -22.0, turn_)) * (1.0 + 0.22 * smoothstep(4.0, 26.0, turn_));
-    hgt = 0.030 * smoothstep(0.0, 0.5, ropes) - 0.004 * hair;
+    ${'' /* its slope by the pattern itself: taken from pixel to pixel, two by two, a lantern beside it drew every rope as a row of black stitches */}
+    if (px < 0.026) { vec2 wx = vec2(ux.x + 0.42 * ux.y, ux.y); vec2 wy = vec2(uy.x + 0.42 * uy.y, uy.y); slope = 0.030 * (vec2(smoothstep(0.0, 0.5, vlRope(w + wx)), smoothstep(0.0, 0.5, vlRope(w + wy))) - smoothstep(0.0, 0.5, ropes)); }
     dirt = 0.5;
   } else if (${is('frond', 'sprig', 'needle', 'broad', 'blade')}) {
     #ifdef VL_CUT
@@ -1834,6 +1837,7 @@ export const SURFACE = `
   vlRise *= vlNear * 0.44 * clamp(px / 0.0030, 0.05, 1.0);                ${'' /* and nearer than the map has texels for, its slope is theirs, in squares */}
   vlRise /= 1.0 + length(vlRise) / max(0.34 * px, 1e-6);                  ${'' /* a steep little edge is worn round; without a limit every pit had a black wall */}
   vlHigh = hgt * (1.0 - smoothstep(0.006, 0.026, px));                ${'' /* past that a slope is thinner than a pixel, and crawls */}
+  vlRise += slope / (1.0 + length(slope) / max(0.55 * px, 1e-6)) * (1.0 - smoothstep(0.006, 0.026, px));
   }
 }`;
 
