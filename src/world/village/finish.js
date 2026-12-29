@@ -1390,14 +1390,11 @@ export const SURFACE = `
     }
   } else if (${is('hill')}) {
     ${'' /* The country round the town, plain and near slopes: stubble, plough, vines in rows and dry pasture, a plot of each, with a hedge or a bank between; */}
-    ${'' /* scrub in the folds, terraces on what is steep, and the roads: from the south gate, beside the aqueduct, and one that goes west. */}
-    float a = atan(q.x, q.z - 50.0) * 240.0;
+    ${'' /* scrub in the folds, and the roads: from the south gate, beside the aqueduct, and one that goes west. */}
     vec2 g = q.xz;                                                       ${'' /* as it lies on the ground, so nothing runs down the slope in streaks */}
     float big = vlF2(g * 0.021 + 2.0); float mid_ = vlF2(g * 0.085 + 9.0); float fine_ = vlF2(g * 0.42 + 4.0); float grit_ = vlN2(g * 2.3);
     float near_ = 1.0 - smoothstep(0.25, 1.1, px);
     float plain_ = 1.0 - smoothstep(1.4, 3.6, q.y);                     ${'' /* the flat country before them is worked the same way */}
-    float level = q.y * 0.36 + 1.5 * vlN2(vec2(a * 0.030, 3.0)) + 0.5 * vlN2(vec2(a * 0.11, 8.0));                       ${'' /* terraces, two or three metres one over the next */}
-    float bank = smoothstep(0.30, 0.05, fract(level)) * smoothstep(0.40, 0.58, vlN2(vec2(a * 0.050, floor(level) * 5.0))) * (1.0 - plain_);
     vec2 lay_ = vec2(g.x * 0.86 + g.y * 0.50, g.y * 0.86 - g.x * 0.50);
     vec2 plot = vlCourse(lay_ + vec2(16.0 * vlN2(g * 0.030), 11.0 * vlN2(g * 0.026 + 7.0)), 19.0, 44.0, 0.6);
     vec3 grass_ = mix(vec3(1.34, 1.13, 0.80), vec3(0.76, 0.78, 0.52), smoothstep(0.30, 0.66, big + 0.45 * (mid_ - 0.5)));
@@ -1411,7 +1408,7 @@ export const SURFACE = `
     k *= (0.74 + 0.28 * mid_ + 0.24 * fine_ + 0.34 * (grit_ - 0.2) * near_) * (1.0 + 1.1 * (stalk - 0.5) * wide) * (1.0 + 0.95 * plain_ * tuft_);
     float hedge_ = 1.0 - smoothstep(0.30, 0.80, plot.x + 0.9 * fine_ - 0.42);
     float scrub_ = smoothstep(0.49, 0.62, 0.60 * mid_ + 0.40 * mix(0.5, vlN2(g * 0.24 + 40.0), 0.75) + 0.10 * (fine_ - 0.5) + 0.10 * tuft_ - 0.05 * plain_);
-    float dark_ = max(max(0.80 * hedge_ * smoothstep(0.30, 0.52, vlN2(g * 0.045 + 60.0)), scrub_), 0.75 * bank);
+    float dark_ = max(0.80 * hedge_ * smoothstep(0.30, 0.52, big), scrub_);
     k = mix(k, vec3(0.40, 0.43, 0.27) * (0.55 + 0.9 * fine_ + 0.3 * grit_) * (1.0 + 1.2 * plain_ * tuft_), 0.88 * dark_);
     k = mix(k, vec3(1.95, 1.80, 1.62) * (0.70 + 0.5 * fine_), 0.65 * (1.0 - 0.85 * plain_) * smoothstep(0.62, 0.84, vlN2(g * 0.075 + 71.0) + 0.45 * max(0.0, 0.86 - wn.y)) * (1.0 - dark_));      ${'' /* thin soil, and the pale rock under it */}
     float way_ = abs(g.y > 140.0 ? g.x - 17.0 * sin((g.y - 150.0) * 0.024) : 99.0);
@@ -1430,17 +1427,7 @@ export const SURFACE = `
     }
     k = mix(k, vec3(0.150, 0.180, 0.225) / max(vlPaint, vec3(0.02)), 0.24 * smoothstep(110.0, 300.0, length(g - vec2(0.0, 50.0))));      ${'' /* the air between, as the mountains have it (distance.js) */}
     #else
-    ${'' /* After hours the fields are paler than their hedges, and here and there a farm has a window lit. */}
-    k *= mix(1.12, 1.15, dark_);
-    vec2 farm_ = floor(g / 34.0); float who_ = vlH2(farm_ + 5.0);
-    if (who_ > 0.88 && q.y < 14.0 && max(abs((farm_.x + 0.5) * 34.0 + 3.0) - 60.0, abs((farm_.y + 0.5) * 34.0 - 61.0) - 92.0) > 42.0) {      ${'' /* well out from the wall: from it a near one would want a house round it */}
-      vec2 off_ = g - (farm_ + 0.25 + 0.5 * vec2(vlH2(farm_ + 17.0), vlH2(farm_ + 31.0))) * 34.0;
-      vec2 to_ = g - cameraPosition.xz; float run_ = max(length(to_), 1.0); to_ /= run_;
-      float wide_ = max(0.40, 1.1 * run_ * 0.0011); float deep_ = wide_ / clamp(abs(cameraPosition.y - q.y) / run_, 0.05, 1.0);      ${'' /* as an upright window shows, though it lies on the ground */}
-      float lamp_ = exp(-pow(dot(off_, vec2(-to_.y, to_.x)) / wide_, 2.0) - pow(dot(off_, to_) / deep_, 2.0));
-      vlPaint = mix(vlPaint, vec3(1.0, 0.60, 0.24), step(0.02, lamp_)); vlLit = max(vlLit, 0.85 * lamp_);
-      k += vec3(1.5, 0.75, 0.25) * exp(-dot(off_, off_) / 14.0);
-    }
+    k *= 1.13;
     #endif
   } else if (${is('earth')}) {
     ${'' /* Packed earth: under the paving it is what fills the joints; beyond it, trodden ground with grass come through. */}
