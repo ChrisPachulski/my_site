@@ -1410,18 +1410,18 @@ export const SURFACE = `
     float tuft_ = (0.55 * vlN2(g * 1.15 + 21.0) + 0.45 * vlN2(g * 3.4 + 50.0) - 0.5) * near_;      ${'' /* clumps knee high: what a field is made of from a wall's height */}
     k *= (0.74 + 0.28 * mid_ + 0.24 * fine_ + 0.34 * (grit_ - 0.2) * near_) * (1.0 + 1.1 * (stalk - 0.5) * wide) * (1.0 + 0.95 * plain_ * tuft_);
     float hedge_ = 1.0 - smoothstep(0.30, 0.80, plot.x + 0.9 * fine_ - 0.42);
-    float scrub_ = smoothstep(0.49, 0.62, 0.60 * mid_ + 0.40 * vlF2(g * 0.20 + 40.0) + 0.10 * (fine_ - 0.5) + 0.10 * tuft_ - 0.05 * plain_);
+    float scrub_ = smoothstep(0.49, 0.62, 0.60 * mid_ + 0.40 * mix(0.5, vlN2(g * 0.24 + 40.0), 0.75) + 0.10 * (fine_ - 0.5) + 0.10 * tuft_ - 0.05 * plain_);
     float dark_ = max(max(0.80 * hedge_ * smoothstep(0.30, 0.52, vlN2(g * 0.045 + 60.0)), scrub_), 0.75 * bank);
     k = mix(k, vec3(0.40, 0.43, 0.27) * (0.55 + 0.9 * fine_ + 0.3 * grit_) * (1.0 + 1.2 * plain_ * tuft_), 0.88 * dark_);
-    k = mix(k, vec3(1.95, 1.80, 1.62) * (0.70 + 0.5 * fine_), 0.65 * (1.0 - 0.85 * plain_) * smoothstep(0.60, 0.80, vlF2(g * 0.055 + 71.0) + 0.45 * max(0.0, 0.86 - wn.y)) * (1.0 - dark_));      ${'' /* thin soil, and the pale rock under it */}
+    k = mix(k, vec3(1.95, 1.80, 1.62) * (0.70 + 0.5 * fine_), 0.65 * (1.0 - 0.85 * plain_) * smoothstep(0.62, 0.84, vlN2(g * 0.075 + 71.0) + 0.45 * max(0.0, 0.86 - wn.y)) * (1.0 - dark_));      ${'' /* thin soil, and the pale rock under it */}
     float way_ = abs(g.y > 140.0 ? g.x - 17.0 * sin((g.y - 150.0) * 0.024) : 99.0);
     way_ = min(way_, abs(g.x - 67.0 - 4.0 * sin(g.y * 0.031)));
     way_ = min(way_, g.x < -60.0 ? abs(g.y - 74.0 + 0.24 * (g.x + 64.0) - 13.0 * sin((g.x + 64.0) * 0.027)) : 99.0) + 0.9 * (fine_ - 0.5);
     float road_ = (1.0 - smoothstep(1.4, 1.9 + px, way_)) * min(1.0, 2.4 / max(px, 0.1));
     k = mix(k, vec3(2.15, 1.92, 1.62) * (0.80 + 0.35 * fine_) * (1.0 - 0.28 * smoothstep(0.55, 0.15, way_) * near_), 0.88 * road_);
     vec2 e_ = vec2(1.6, 0.0);
-    float lump = vlF2(g * 0.085 + 9.0 + e_ * 0.085) - mid_; float lump2 = vlF2(g * 0.085 + 9.0 + e_.yx * 0.085) - mid_;
-    vlTilt = vec3(-lump, 0.0, -lump2) * 2.6 - vec3(vlN2(g * 0.42 + 4.3) - vlN2(g * 0.42 + 4.0), 0.0, 0.0) * 0.5;
+    float flat_ = vlN2(g * 0.12 + 9.0);
+    vlTilt = vec3(flat_ - vlN2((g + e_) * 0.12 + 9.0), 0.0, flat_ - vlN2((g + e_.yx) * 0.12 + 9.0)) * 1.7;
     #ifdef VL_DAY
     k *= mix(0.72, 1.06, smoothstep(0.34, 0.62, vlF2(g * 0.0105 + 13.0)));                              ${'' /* a cloud's shadow over some of it */}
     if (abs(g.x - 56.0) < 5.0 && g.y < -34.0) {                          ${'' /* and the aqueduct's: its channel's a little way off, its piers' from their feet to that */}
@@ -2115,6 +2115,7 @@ float vlCov = 0.0;
   } else {                                                                   ${'' /* a tree far off: an oak or an olive in lumps, a stone pine or a cypress */}
     float sort = fract(sd * 7.31);
     float broad_ = vVlOwn.z * 2.0 / vlTall(vVlPos.y); bool flame_ = broad_ < 0.75; bool flat_ = sort > 0.90 && !flame_ && broad_ < 1.42;      ${'' /* a narrow card is a cypress's (detail.py hillside()) */}
+    if (!flame_ && t > 0.16 && dot(vec2(s * 1.96, (t - 0.56) * 2.2), vec2(s * 1.96, (t - 0.56) * 2.2)) > 1.0) discard;      ${'' /* the card's corners */}
     float leafy = 0.075 * (vlN2(vec2(s * 23.0 + sd * 30.0, t * 23.0)) - 0.5) + 0.055 * (vlN2(vec2(s * 57.0 + sd * 30.0, t * 57.0)) - 0.5);
     vlDeep = 0.0;
     if (flame_) {
