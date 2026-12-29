@@ -537,9 +537,9 @@ function built([broad, deep, belly, limb, neck = 1 + (limb - 1) * 0.6], own, s, 
   if (!part) return p;
   const { at } = own.get(name);
   const down = Math.min(1, Math.max(0, (at[1] - p.y) / (0.26 * s)));
-  // Its round ends, over the joints, are as much longer or shorter as it is thicker: a thin upper arm's stood out below the elbow of a bent one.
+  // A thin one's round ends, over the joints, are shorter too: the upper arm's stood out below the elbow of a bent one.
   const end = own.get(name.replace('upperarm', 'forearm').replace('thigh', 'shin'))?.at[1] ?? at[1];
-  if (p.y > at[1]) p.y = at[1] + (p.y - at[1]) * limb; else if (end < at[1] && p.y < end) p.y = end + (p.y - end) * limb;
+  if (p.y > at[1]) p.y = at[1] + (p.y - at[1]) * Math.min(1, limb); else if (end < at[1] && p.y < end) p.y = end + (p.y - end) * Math.min(1, limb);
   const by = part === 'forearm' ? 1 + (limb - 1) * (1 - 0.8 * down) : part === 'shin' ? 1 + (limb - 1) * (1 - 0.7 * Math.min(1, (at[1] - p.y) / (0.40 * s))) : limb;
   return p.set(at[0] + (p.x - at[0]) * by, p.y, at[2] + (p.z - at[2]) * by);
 }
@@ -571,7 +571,7 @@ function ballOf(THREE, spots) {
 }
 // A tunic is one surface from the breast down the arm. It comes as two, a yoke laid over the arm as its first wearer holds it and a sleeve set on; so both are cut back from the joint, the yoke by a
 // ball about it and the sleeve straight across, and between the two rims a new shoulder is drawn: from each spot of the one to that of the other, leaving each the way its cloth goes. Its rows turn
-// with the arm by thirds, each on a bone of its own after the figure's (makeFigure(), slings): between(w) of the way. cloth: [{ position, normal, color, index, bone, ramp, finish }].
+// with the arm by thirds, each on a bone of its own after the figure's (makeFigure(), slings): between(w) of the way. cloth: [{ position, normal, color, index, bone, ramp, finish }]; joined: is given the names of the joints that were made.
 const TAILOR = { yoke: 0.085, sleeve: 0.100, elbow: 0.050, lining: 0.030, round: 24 };
 // The joints, both sides: the bone the one rim is on, the other's, how many rows, and what share of the turn the bones between them have (their numbers go on from the figure's own).
 const JOINTS = ['L', 'R'].flatMap((side, n) => [
@@ -580,7 +580,7 @@ const JOINTS = ['L', 'R'].flatMap((side, n) => [
 ]);
 const EXTRA = 10;
 const bentBy = (THREE, turn = [0, 0, 0]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn.map((a) => a * RAD), 'ZYX'));
-function tailored({ THREE }, cloth, bones, pose, quick) {
+function tailored({ THREE }, cloth, bones, pose, quick, joined) {
   if (!cloth.length) return [];
   const own = new Map(bones.map(([name, , at], i) => [name, { i, at }]));
   const size = own.get('pelvis').at[1] / 0.98;
@@ -679,7 +679,7 @@ function tailored({ THREE }, cloth, bones, pose, quick) {
         if (first) i += 1; else j += 1;
       }
     }
-    all.push({ ramp: all[0].ramp, spots, at: at_ });
+    all.push({ ramp: all[0].ramp, spots, at: at_ }); joined?.add(name);
   }
   const seated = sits(pose); const part = (b) => part_(bones[b]?.[0] ?? (b - bones.length < 6 ? 'chest' : 'forearm'), seated);
   return all.flatMap(({ ramp, spots, at }) => ['pleat', 'sleeve', 'weave'].flatMap((finish) => {      // its sleeves have their folds round the arm and not round the body
@@ -692,7 +692,7 @@ function tailored({ THREE }, cloth, bones, pose, quick) {
 }
 const PLAIN = [1, 1, 0, 1];
 const DRAWN = 0.36;                                                    // how much of a cloak's flare is left
-function lent({ THREE }, source, bones) {
+function lent({ THREE }, source, bones, joined) {
   const { like, pose = {} } = source.userData;
   const own = new Map(bones.map(([name, , at], i) => [name, { i, at }]));
   const dye = new Map(like.dye);
@@ -854,7 +854,7 @@ function lent({ THREE }, source, bones) {
     });
     if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : i === 3 && like.years !== undefined ? like.years : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size], mien: like.mien };
   }
-  out.push(...tailored({ THREE }, cloth, bones, pose, quick));
+  out.push(...tailored({ THREE }, cloth, bones, pose, quick, joined));
   // What is in the hands, if another has the same.
   if (holds) {
     const theirs = joints(holds);
@@ -1096,8 +1096,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       mass.add({ geometry: { attributes: { position, normal, color: plain }, index: from === twin && bare ? kept(o.geometry) : o.geometry.index } }, from === twin ? new THREE.Matrix4().multiplyMatrices(grown, o.matrixWorld) : o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
       ramps.push({ at: color, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
     });
-    const loan = like && !twin ? lent(ctx, source, bones) : null;
-    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, held), ...(loan?.parts ?? [])]) {
+    const joined = new Set();
+    const loan = like && !twin ? lent(ctx, source, bones, joined) : null;
+    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, held, false, joined), ...(loan?.parts ?? [])]) {
       const [kind, rough, light = 0] = WEAR[finish];
       mass.add({ geometry: { attributes: { position, normal, color: { ...color, getZ: () => 128 / 255, getW: (i) => bone(i) / 255 } }, index } }, source.matrixWorld.clone().identity(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
       ramps.push({ at: { count: position.count, getZ: color.getZ }, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
@@ -1111,11 +1112,11 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       const [whole, still] = thinned(ctx, geometry, [ROUGH.still], true);
       levels = [...from.map(() => whole), still];
     } else levels = actor.verb ? levelsOf(ctx, geometry, STEPS) : thinned(ctx, geometry, CROWD.steps, false, bones.find(([name]) => name === 'neck')?.[2]);
-    return { geometry, levels, rough, face: loan?.face ?? source.userData.face };
+    return { geometry, levels, rough, joined, face: loan?.face ?? source.userData.face };
   }
   const plain = !source.userData.like && !source.children.some((o) => o.geometry?.userData.ramp);      // a stand-in is coarse as it is
   const first_ = await embody(rough && !plain ? coarse(ctx, source) : source, rough && !plain);
-  let { geometry, levels } = first_;
+  let { geometry, levels, joined } = first_;
   const turns = new Float32Array(PARTS * 16);
   const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, first_.face, bones.findIndex(([name]) => name === 'head')));
   mesh.name = 'actor-' + actor.id;
@@ -1137,15 +1138,16 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const skin = new THREE.Matrix4();
   // The bones between two, each with its share of what the second has turned from where it is held (tailored()): the last turns as that does, the others lie on the line from the one's to its.
   const slings = rest.has('chest') && rest.has('forearm.R') && bones.length + EXTRA <= PARTS ? JOINTS.map(({ name, of, first, share }) => {
-    const i = bones.findIndex(([b]) => b === name); const at = new THREE.Vector3(...bones[i][2]);
-    return { i: i * 16, of: bones.findIndex(([b]) => b === of) * 16, to: (joints.length + first) * 16, share, held: new THREE.Matrix4().makeRotationFromQuaternion(bentBy(THREE, rest.get(name).base).invert()).setPosition(at).multiply(new THREE.Matrix4().makeTranslation(at.negate())) };
+    const i = bones.findIndex(([b]) => b === name); const at = new THREE.Vector3(...bones[i][2]); const to = (joints.length + first) * 16;
+    share.forEach((w, k) => { turns[to + k * 16 + 15] = 1; });
+    return { name, i: i * 16, of: bones.findIndex(([b]) => b === of) * 16, to, share, held: new THREE.Matrix4().makeRotationFromQuaternion(bentBy(THREE, rest.get(name).base).invert()).setPosition(at).multiply(new THREE.Matrix4().makeTranslation(at.negate())).elements };
   }) : [];
   function settle() {
     root.updateMatrixWorld(true);
     joints.forEach(({ o, back }, i) => skin.multiplyMatrices(o.matrixWorld, back).toArray(turns, i * 16));
-    for (const { i, of, to, share, held: held_ } of slings) {
-      const last = to + (share.length - 1) * 16; skin.fromArray(turns, i).multiply(held_).toArray(turns, last);
-      for (let k = 0; k < share.length - 1; k += 1) for (let n = 0; n < 16; n += 1) turns[to + k * 16 + n] = turns[of + n] + (turns[last + n] - turns[of + n]) * share[k];
+    for (const { name, i, of, to, share, held: h } of slings) if (joined.has(name)) for (let c = 0; c < 16; c += 4) for (let r = 0; r < 3; r += 1) {      // written out: it is done for forty people a frame
+      const a = turns[of + c + r]; const b = turns[i + r] * h[c] + turns[i + 4 + r] * h[c + 1] + turns[i + 8 + r] * h[c + 2] + (c === 12 ? turns[i + 12 + r] : 0);
+      for (let k = 0; k < share.length; k += 1) turns[to + k * 16 + c + r] = a + (b - a) * share[k];
     }
   }
 
@@ -1489,8 +1491,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     own.geometry.boundingSphere = geometry.boundingSphere;
     own.geometry.setDrawRange(...own.levels[from.filter((d) => off_ > d).length]);
     geometry.dispose();
-    ({ geometry, levels } = own);
+    ({ geometry, levels, joined } = own);
     mesh.geometry = this.geometry = geometry;
+    settle();                                                          // it has joints the coarse one had not
     this.fill = null;
   }
   return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
