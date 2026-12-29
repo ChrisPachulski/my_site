@@ -392,18 +392,30 @@ function thinned({ THREE }, geometry, steps) {
     if (!kinds.has(key)) kinds.set(key, kinds.size);
     return kinds.get(key);
   });
+  // Where two of those kinds meet, each has its own corner on the same spot: these come first, spot by spot, so that both sides of a seam are joined to one and it does not gape.
+  const spots = new Map();
+  for (let i = 0; i < P.count; i += 1) {
+    const key = ((Math.round(P.getX(i) * 5000) + 16384) * 32768 + Math.round(P.getY(i) * 5000) + 16384) * 32768 + Math.round(P.getZ(i) * 5000) + 16384;
+    const on = spots.get(key);
+    if (on) on.push(i); else spots.set(key, [i]);
+  }
+  const seams = []; const rest = [];
+  for (const on of spots.values()) (on.some((i) => own[i] !== own[on[0]]) ? seams : rest).push(...on);
+  const order = [...seams, ...rest];
+  const light = (i) => C.getX(i) + C.getY(i) + C.getZ(i);
   const to = new Uint32Array(P.count);
   const cell = (v, step) => Math.floor(v / step) + 512;
   const lists = [whole];
   for (const step of steps) {
     const first = new Map();
-    for (let i = 0; i < P.count; i += 1) {
+    const keys = new Float64Array(P.count);
+    order.forEach((i, n) => {
       const by = A.getY(i) > 60 ? Math.min(step, 0.02) : step;         // a light keeps its shape
-      const key = ((cell(P.getX(i), by) * 1024 + cell(P.getY(i), by)) * 1024 + cell(P.getZ(i), by)) * 4096 + own[i];
+      const key = keys[i] = ((cell(P.getX(i), by) * 1024 + cell(P.getY(i), by)) * 1024 + cell(P.getZ(i), by)) * 4096 + own[i];
       const at = first.get(key);
-      if (at === undefined) first.set(key, i);
-      to[i] = at ?? i;
-    }
+      if (at === undefined || (n >= seams.length && !(at.seam) && light(i) > light(at.i))) first.set(key, { i, seam: n < seams.length });      // the lightest: a sleeve's lining lies in one cell with its outside, and painted it dark
+    });
+    for (let i = 0; i < P.count; i += 1) to[i] = first.get(keys[i]).i;
     const got = [];
     const there = new Set();
     for (let t = 0; t < whole.length; t += 3) {
@@ -651,7 +663,7 @@ function lent({ THREE }, source, bones) {
             const far = Math.min(1, Math.abs(v.x - joint.x * 0.8) / (0.085 * size)); const top_ = joint.y + (0.024 + 0.054 * Math.sqrt(1 - far * far)) * size;      // no higher than a shoulder: the cloth over a raised arm stood up in a lump
             if (v.y > top_) v.y -= (v.y - top_) * 0.88 * ramped(over.by, 0, 0.45);      // beside the neck the yoke is higher than that, and stays so
             n.lerp(leans, over.by).normalize();
-            if (bone !== b.name) { v.sub(joint).applyQuaternion(arm[over.side].off); const under = 1 - 0.50 * ramped(over.by, 0.62, 0.98); v.set(v.x * under, Math.min(v.y, 0.024 * size), v.z * under).add(joint); n.applyQuaternion(arm[over.side].off); }      // its rim goes in under the sleeve
+            if (bone !== b.name) { v.sub(joint).applyQuaternion(arm[over.side].off); const under = 1 - 0.78 * ramped(over.by, 0.60, 0.96); v.set(v.x * under, Math.min(v.y, 0.024 * size), v.z * under).add(joint); n.applyQuaternion(arm[over.side].off); }      // its rim goes in under the sleeve, deep enough that none of it is outside where the corners are joined (thinned())
           }
           if (hangs && /^upperarm/.test(b.name)) {      // the sleeve closes over the shoulder in a round cap: made for a raised arm, its upper rim stood up round a lowered one like the end of a pipe
             const [jx, jy, jz] = to; const up = ramped((v.y - jy) / size, -0.060, 0.045);
