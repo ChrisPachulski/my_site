@@ -589,7 +589,7 @@ function tailored({ THREE }, cloth, bones, pose, quick) {
     const { i: arm, at } = own.get(name); const { i: trunk } = own.get(of); const joint = new V(...at); const out = Math.sign(at[0]); const elbow = of !== 'chest';
     const on = bentBy(THREE, pose[name]);
     if (elbow && (on.angleTo(new THREE.Quaternion()) < 0.6 || !all.some(({ spots }) => spots.some((s) => s[3] === arm)))) continue;      // a sleeve that ends above it, or an arm all but straight
-    const yoke = TAILOR.yoke + 0.030 * ramped(cloth[0].was?.[name]?.angleTo(on) ?? 0, 0.4, 1.2);      // made over a raised arm it stands high round it: more of it goes for a lowered one
+    const yoke = TAILOR.yoke + 0.032 * ramped(cloth[0].was?.[name]?.angleTo(on) ?? 0, 0.25, 0.70);      // made over a raised arm it stands high round it: more of it goes for a lowered one
     // Round each rim by an angle: about the way the one bone goes on, and the same frame turned to the other. hand: which way round that is.
     const way = elbow ? new V(0, -1, 0) : new V(out, 0, 0); const hand = elbow ? -1 : out; const down = new V(0, -1, 0).applyQuaternion(on); const turn = new THREE.Quaternion().setFromUnitVectors(way, down);
     
@@ -597,7 +597,7 @@ function tailored({ THREE }, cloth, bones, pose, quick) {
     const inner = way.clone().negate().addScaledVector(down, way.dot(down)); const beside = ramped(inner.length(), 0.6, 0.9); inner.normalize();
     if (!elbow && beside) for (const { spots } of all) for (const [p, , , b] of spots) if (b === trunk && p.x * out > 0) {
       const d = p.clone().sub(joint).divideScalar(size); const along = d.dot(down); const m = d.dot(inner); d.addScaledVector(down, -along).addScaledVector(inner, -m);
-      if (m < 0.055) p.addScaledVector(inner, size * (0.055 - m) * 0.9 * beside * ramped(along, 0.02, 0.07) * (1 - ramped(along, 0.16, 0.25)) * (1 - ramped(d.length(), 0.075, 0.120)));
+      if (m < 0.064) p.addScaledVector(inner, size * (0.064 - m) * 0.9 * beside * ramped(along, 0.02, 0.07) * (1 - ramped(along, 0.16, 0.25)) * (1 - ramped(d.length(), 0.075, 0.120)));
     }
     const frames = [0, 1].map((k) => (elbow ? [new V(0, 0, 1), new V(1, 0, 0)] : [new V(0, 1, 0), new V(0, 0, 1)]).map((e) => (k ? e.applyQuaternion(turn) : e))); const q = new V();
     const rims = [new Map(), new Map()];                               // the cut's corners by where they are, on the one bone and on the other, each with those after it
@@ -808,8 +808,9 @@ function lent({ THREE }, source, bones) {
           v.sub(new THREE.Vector3(...b.at));
           if (hung) v.applyQuaternion(hang);
           v.multiplyScalar(times).add(new THREE.Vector3(...to));
+          const shape = !like.build ? PLAIN : hangs || finish !== 'weave' ? like.build : like.build.map((x, k) => (k === 3 ? Math.max(1, x) : x));      // a mantle's sleeve is no thinner for a thin arm: it stood off from what hangs over it
           const moved = like.build || bone === 'neck'; const e = 0.004 * size;      // one of the lender's own build is where the lender is
-          const go = (d) => { const q = v.clone(); if (d) q[d] += e; return built(like.build ?? PLAIN, own, size, bone, q); };
+          const go = (d) => { const q = v.clone(); if (d) q[d] += e; return built(shape, own, size, bone, q); };
           const here = moved ? go() : v;
           if (hung) n.applyQuaternion(hang);
           (moved && !quick ? turned_(n, here, go, e) : n.normalize()).toArray(N, k * 3);
