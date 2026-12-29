@@ -1286,14 +1286,14 @@ def crooks(m):
         fronts.lantern(m, C @ shift(0, 1.80, 0.29), 'night', 200.0, size=0.78, kind=(1, 3)[k])
 
 
-# Where a lantern stands on a kerb after hours: (x, z), which kind, and the way the walk is from it.
-LOW = ((-4.7, -2.755, 1, (0, 1)), (-6.6, 2.755, 3, (0, -1)), (4.8, -2.755, 3, (0, 1)), (6.8, 2.755, 1, (0, -1)))
+# Where a lantern stands after hours: (x, z), what it stands on, which kind, and the way the walk is from it. The third is on the paving before its kerb: on the kerb a column hid it from the bed across the walk, and its light had no lamp.
+LOW = ((-4.7, -2.743, 0.178, 1, (0, 1)), (-6.6, 2.743, 0.178, 3, (0, -1)), (4.8, -2.50, 0.013, 3, (0, 1)), (6.8, 2.743, 0.178, 1, (0, -1)))
 
 
 def low(m):
-    """After hours: lanterns set down on the kerbs along the walks, their light low over the paving and along the foot of the box."""
-    for k, (x, z, kind, (ax, az)) in enumerate(LOW):
-        fronts.lantern(m, place(x, 0.178 + (0.47 if kind == 1 else 0.56) * 0.70, z + 0.012 * az, 17 * k), 'night', 0.0, size=0.70, kind=kind)
+    """After hours: lanterns set down along the walk, their light low over the paving and along the foot of the box."""
+    for k, (x, z, foot, kind, (ax, az)) in enumerate(LOW):
+        fronts.lantern(m, place(x, foot + (0.47 if kind == 1 else 0.56) * 0.70, z, 17 * k), 'night', 0.0, size=0.70, kind=kind)
         m.light((x + 0.30 * ax, 0.52, z + 0.30 * az), 'lit-window', 60.0, 0.08, 'night')      # a pace out from it: at the flame it lit the stone it stands on and little else
 
 
