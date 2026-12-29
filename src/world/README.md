@@ -1012,6 +1012,7 @@ What a visitor walks up to in the forecourt is made again by `world-models/town/
 `node scripts/time-village.mjs`, by day and by night (its head says how to run and read it). Each branch is timed before it goes into the next landing, and the landing before it goes to master.
 The landing's own timing may take every browser place of the machine for its eight minutes (`DS_QUIET=1`); it waits for the jobs that run to end, and never stops another lane's.
 Nobody sees the sum from inside one lane: what each adds is too small to notice, and 1.9 ms came of it once. Over the limit, take out or make plainer; master's own time is not raised to fit.
+A landing is timed with its lists of the faces nobody can see: `node scripts/bury-village-faces.mjs` after its last build (`world-models/town/README.md`, "Faces nobody can see"). They are worth a millisecond or more.
 
 **Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
 second at rest; none while the tab is hidden, or once the page sleeps (The document camera, above). Inside with the door out of the frame, only the breath draws.

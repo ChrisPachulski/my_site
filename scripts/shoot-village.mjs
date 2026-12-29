@@ -22,6 +22,8 @@
 // --cast shoots the figures instead, each from 2 m and from 6 m, or --far 1.2,3 (1500x1000 unless --size says otherwise),
 // --turn 40 stands that many degrees further round each (its other side, its back).
 //
+// --stands only prints them all, for another script.
+//
 // CHROMIUM_PATH names the browser; without it Playwright's own is used.
 import { chromium } from '@playwright/test';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -167,6 +169,10 @@ const SHOTS = people ? Object.fromEntries(CAST.filter((a) => a.friend === undefi
   ...FORECOURT,
   ...Object.assign({}, ...Object.values(DISTRICT_CHECKS).map((d) => d.STANDS)),
 };
+if (args.includes('--stands')) {
+  console.log(JSON.stringify(SHOTS));
+  process.exit(0);
+}
 
 // The door's frames. A view is a place on the document's rail, or an eye and what it looks at.
 const VIEWS = {

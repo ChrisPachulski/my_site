@@ -42,6 +42,11 @@ It works at the boards' level of detail, leaves out what nobody in the piazza ca
 What makes it differ is an order taken from where things lie in memory: going through a Python `set` of bmesh elements or by `id()` (use `dict.fromkeys`), adding to a bmesh after a bevel without `tkit.tidy()`,
 `bmesh.ops.solidify` called bare (use `tkit.thicken()`), and `hash()` of a string or `random` without a seed (use `tkit.h()` and `tkit.rng()`).
 
+**Faces nobody can see.** A house's back against its neighbour's, a column's end under its capital, a tile under the next: about an eighth of what is laid. Make things whole, and do not take such faces out by hand:
+`node scripts/bury-village-faces.mjs` finds them, by drawing the town from everywhere a visitor can stand and from where its light comes, and writes into each built file which they are. The site does not draw them
+(`src/world/village/buried.js`). Its head says how it looks and how it is read. It needs a graphics card and most of an hour, so it is run once, after the last build before a landing.
+A file built again has no list till then, and the build takes out each list that file had a part in: they are drawn whole, never with a hole. `build-village-models.mjs --check` says which files are, and fails for a list that is out of date.
+
 | File | What it makes for the site |
 |---|---|
 | `districts/` | A file each district past the forecourt: what stands there besides what `layout.py` places, and who. |
