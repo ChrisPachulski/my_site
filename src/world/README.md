@@ -1062,7 +1062,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   best not to leave off an apron or a cloak: the shade baked under it shows.
 - **What they hold** is lent too: `like.holds` names whoever has the same basket, purse, staff, loaf or lantern in the same hand, so that it is in the file once. It is turned from the lender's pose to
   this one's, and hangs plumb. `like.plumb` does so for a cloak that was draped on somebody bent over a table, and draws in its flare (`DRAWN`).
-- **Fewer corners from further off.** The crowd's bodies are thinned from 4, 6.5, 10 and 15 m on, those one can ask and a herd's from 6, 9, 15 and 25 (`CROWD`, `ASKED` in `figures.js`):
+- **Fewer corners from further off.** The crowd's bodies are thinned from 4, 6.5, 10 and 15 m on, those one can ask and a herd's from 6, 9, 15 and 25 (`CROWD`, `ASKED` in `figures.js`); eyes keep finer cells, and writing in a hand stays whole:
   whoever could be asked used to keep a whole body to 11 m and half of it across the town. The companion keeps the old steps. From 8 m on (`BOTH`) people are a second draw of the
   same geometry and program, from the front alone, and then a third of its backs alone (`village-throng-behind`), which shades only a back that no front hides: an open sleeve or a hem is no hole.
   Turning the faces of a thinned body cannot do that by itself: most of those still show their front from one side and their back from another.
