@@ -321,18 +321,17 @@ def stray(f, roots, flow, long, wide, curl, ramp, seed, steps=5):
         u = i / steps
         w = np.interp(u, [0, 0.3, 0.7, 1], [0.8, 1.0, 0.70, 0.08]) * wide * size[:, None]
         up = unit(np.cross(t, b))
-        G.append(np.stack([P - b * w, P + up * w * 0.75, P + b * w], 1))
-        M.append(np.stack([unit(up * 0.8 - b * 0.6), up, unit(up * 0.8 + b * 0.6)], 1))
-        K.append(np.full((n, 3), 0.55 + 0.20 * u) + rr.uniform(-0.08, 0.08, n)[:, None])
+        G.append(np.stack([P - b * w, P + b * w], 1))
+        M.append(np.stack([unit(up * 0.8 - b * 0.6), unit(up * 0.8 + b * 0.6)], 1))
+        K.append(np.full((n, 2), 0.55 + 0.20 * u) + rr.uniform(-0.08, 0.08, n)[:, None])
         P = P + t * (long * size / steps)[:, None]
         a = np.radians(curl / steps) * (0.4 + 1.2 * u)
         t = unit(t + np.array([0, -0.22, 0]) + (up * np.sin(a) + b * (0.7 * np.sin(a) * turn)[:, None]))
         b = unit(b - t * (b * t).sum(axis=1)[:, None])
     G, M, K = [np.stack(v, 1) for v in (G, M, K)]
-    i, j = [a.ravel() for a in np.meshgrid(np.arange(steps), np.arange(2), indexing='ij')]
-    a, b_, c, d = i * 3 + j, i * 3 + j + 1, i * 3 + j + 4, i * 3 + j + 3
-    T = np.stack([np.stack([a, b_, c], 1), np.stack([a, c, d], 1)], 1).reshape(-1, 3)
-    T = (T[None] + np.arange(n)[:, None, None] * (steps + 1) * 3).reshape(-1, 3)
+    i = np.arange(steps) * 2                                             # a flat ribbon: this thin, nobody sees more
+    T = np.stack([np.stack([i, i + 1, i + 3], 1), np.stack([i, i + 3, i + 2], 1)], 1).reshape(-1, 3)
+    T = (T[None] + np.arange(n)[:, None, None] * (steps + 1) * 2).reshape(-1, 3)
     V, Nv, Kv = G.reshape(-1, 3), M.reshape(-1, 3), np.clip(K, 0, 1).reshape(-1)
     A = V[T]
     over = (np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]) * Nv[T].mean(axis=1)).sum(axis=1) < 0
@@ -392,9 +391,9 @@ def hairs(hair, cut, beard, wide, jaw, brow, old, long=0.0, form=None, loose=Fal
             flow = combed(cut, seed, old)
             laid.append((name, locks(scalp.fat((0.0002 if puff < 0.005 or not loose else 0.0048) if edge else puff), roots, flow, long, w / rich ** 0.5, high, curl, ramp, seed + edge, steps, 0.06 if edge else 0.0)))
         if loose:                                                        # at the brow, the temples and the nape, and a few on the crown, against the sky
-            n, long, w, curl = {'curls': (44, 0.027, 0.0017, 330), 'boy': (30, 0.028, 0.0015, 130)}.get(cut, (28, 0.019, 0.0013, 120))
+            n, long, w, curl = {'curls': (36, 0.027, 0.0017, 330), 'boy': (22, 0.028, 0.0015, 130)}.get(cut, (20, 0.019, 0.0013, 120))
             brim = lambda P: (lambda d: (d < -0.0030) & (d > -0.0125) & (P[:, 2] > 0.030) & (P[:, 1] > 0.105))(ragged.d(P.astype(F32)))      # noqa: E731    over the cap's own edge at the brow, which was a black line
-            laid.append((name, locks(scalp.fat(puff), among(scalp, middle, brim, 30, seed + 23), lambda P: unit(np.stack([4.0 * P[:, 0], np.full(len(P), -0.8), np.full(len(P), 0.75)], 1)), {'curls': 0.026}.get(cut, 0.021), 0.0105, 0.0042, {'curls': 70}.get(cut, 24), ramp, seed + 29, 3, 0.02)))
+            laid.append((name, locks(scalp.fat(puff), among(scalp, middle, brim, 22, seed + 23), lambda P: unit(np.stack([4.0 * P[:, 0], np.full(len(P), -0.8), np.full(len(P), 0.75)], 1)), {'curls': 0.026}.get(cut, 0.021), 0.0125, 0.0042, {'curls': 70}.get(cut, 24), ramp, seed + 29, 3, 0.02)))
             edge = lambda P: (lambda d: ((d < 0.0005) & (d > -0.0090)) | ((d < -0.0090) & (P[:, 1] > 0.170) & (np.sin(P[:, 0] * 900 + P[:, 2] * 700) > 0.72)))(ragged.d(P.astype(F32)))      # noqa: E731
             laid.append((name, stray(scalp.fat(puff + 0.0010), among(scalp, middle, edge, n, seed + 17), combed(cut, seed, old), long, w, curl, ramp, seed + 19)))
     elif cut == 'fringe':                                                 # bald on top: a wreath of it from ear to ear
