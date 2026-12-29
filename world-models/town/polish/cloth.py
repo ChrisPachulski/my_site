@@ -395,6 +395,23 @@ def skirt(p, cloth, hem, trunk, belt_y=1.05, flare=1.0, folds=0.028, stripes=Fal
             patch(p, 'pelvis', G, a, ts, round_, down, cloth)
 
 
+def faced(g, middle, where):
+    """Of a tube of cloth about middle (a point for each corner of its outside): the faces that a crease has turned inwards are turned out again, where it says so. Left
+    as they were they are not drawn, and one saw through the lap: under a broad belly, and here and there over the knees."""
+    T, N, K = g.L.reshape(-1, 3).copy(), g.N.reshape(-1, 3, 3).copy(), g.K.reshape(-1, 3).copy()
+    own = (T < len(middle)).all(axis=1)
+    out = np.zeros((len(T), 3))
+    out[own] = unit((g.V[T[own]] - middle[T[own]]).mean(axis=1))
+    A = g.V[T]
+    turned = own & ((np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]) * out).sum(axis=1) < 0)
+    turned[own] &= where[T[own]].all(axis=1)
+    T[turned], N[turned], K[turned] = T[turned][:, ::-1], N[turned][:, ::-1], K[turned][:, ::-1]
+    A = g.V[T]                                                        # and none is shaded by a normal of its back, which drew it black: a fold lying over the knee did
+    drawn = unit(np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]))[:, None]
+    N[own] = unit(N[own] + drawn[own] * (1.3 * np.clip(0.45 - (N[own] * drawn[own]).sum(axis=2, keepdims=True), 0, None)))
+    return type(g)(g.V, T, N.reshape(-1, 3), K.ravel(), g.ramp, g.finish)
+
+
 def lap(p, cloth, hem=0.62, tris=1300, border=0.020):
     """Seated: from the belt over the thighs, sagging between them, and down past the knees: one tube of cloth that bends where the lap does,
     its folds running from the hips to the knees and falling from there."""
@@ -460,7 +477,9 @@ def lap(p, cloth, hem=0.62, tris=1300, border=0.020):
         K.append(np.clip(0.58 + 28 * h + tone(P, 7) - soil - 0.35 * ease(0.2, 0.0, t) - 0.25 * ease(0.2, -0.6, c) + 0.10 * on, 0, 1))
     G = np.array(G)
     m = len(a)
-    p.hang('pelvis', mat(cloth), grid(G, K, CLOTH[cloth], wrap=True, thick=0.0050 * s, inner=1, bands=[(len(spots) - 2, len(spots) - 1, w['edge'])] if border else (), away=np.repeat([q for q, _, _ in spots], m, axis=0)))
+    middle = np.repeat([q for q, _, _ in spots], m, axis=0)
+    g = grid(G, K, CLOTH[cloth], wrap=True, thick=0.0050 * s, inner=1, bands=[(len(spots) - 2, len(spots) - 1, w['edge'])] if border else (), away=middle)
+    p.hang('pelvis', mat(cloth), faced(g, middle, np.tile(np.cos(a) > -0.5, len(spots))))
     for what, round_, dn in w['patch']:
         if what == 'lap':
             patch(p, 'pelvis', G, a, np.arange(len(G)) / (len(G) - 1), round_, dn, cloth, away=mid_k)
