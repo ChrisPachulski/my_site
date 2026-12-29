@@ -338,14 +338,15 @@ export const SURFACE = `
       who = vlH2(vec2(n, own_ + 3.0)); float arc = 0.2094 * far_; vec2 way = at / max(far_, 0.1); p.x = (x - 0.5 * (1.0 + a + b)) * arc; h.x = 0.5 * (1.0 + b - a) * arc;
       if (abs(wn.x) > 0.5) { p.y = far_ - 2.5; h.y = 0.30; T = vec3(0.0, -way.x, way.y); up_ = vec3(0.0, way.y, way.x); }
       else { float split_ = 57.4 + 0.9 * (who - 0.5); bool east_ = q.x > split_; h.y = 0.5 * (east_ ? 58.57 - split_ : split_ - 56.23); p.y = q.x - (east_ ? 0.5 * (58.57 + split_) : 0.5 * (split_ + 56.23)); T = vec3(0.0, -way.x, way.y); up_ = vec3(1.0, 0.0, 0.0); if (east_) who = fract(who * 7.3); }
-    } else if (rim && side && vVlOwn.z > 0.0 && q.y < 0.0) { one = true; who = vlN2(vec2(along * 0.9, 8.0)); }      ${'' /* the wall's lowest course (civic.py footing()) is stones already */}
+    } else if (rim && q.y < 0.0 && (abs(q.x + 62.12) < 0.07 || abs(q.z + 33.12) < 0.07 || abs(q.z - 151.12) < 0.07)) { one = true; who = 0.45; }      ${'' /* the wall's lowest course (civic.py footing()) is stones already */}
     else if (rim ? q.y > 5.05 && q.y < 5.28 || q.y > 5.925 && q.y < 6.08 : duct && (q.y > 5.79 && q.y < 6.16 || q.y > 9.18 && q.y < 9.62)) {      ${'' /* a string, an impost, a coping: one stone high */}
       who = vlLaid(vec2(along, 500.0), 1000.0, 1.35, 0.62, m, h); p = vec2(along - m.x, 0.0); h.y = 9.0; one = false;
     } else if (one || bowl && rr < 9.0 && q.y < 1.72 && c.x > -0.6) { one = true; d = bowl ? 9.0 : vlArris(q.y); who = vVlOwn.z > 0.0 ? vVlSeed.x : 0.4; }
     else {
       vec2 w = u; w.y += wild * (0.07 * (vlN2(vec2(along * 0.13, 2.0)) - 0.5) + 0.012 * vlN2(vec2(along * 1.9, 7.0)));      ${'' /* no bed runs true for long */}
       float small_ = duct && side && q.y > 9.45 ? 1.0 : 0.0;             ${'' /* the channel's walls on top: rubble, as it came */}
-      who = vlLaid(w, small_ > 0.0 ? 0.27 : mix(0.62, 0.60, wild), small_ > 0.0 ? 0.50 : duct ? 1.05 : mix(1.62, 1.45, wild), small_ > 0.0 ? 0.80 : 0.62 * wild, m, h); p = w - m;
+      bool cheek = duct && side && abs(wn.z) > 0.5 && abs(q.x - 57.4) > 1.11; if (cheek) w.x = q.z;      ${'' /* the strip up each pier: its stones go round its corner */}
+      who = vlLaid(w, small_ > 0.0 ? 0.27 : mix(0.62, 0.60, wild), small_ > 0.0 ? 0.50 : duct ? 1.05 : mix(1.62, 1.45, wild), small_ > 0.0 ? 0.80 : 0.62 * wild, m, h); p = w - m; if (cheek) { p.x = 0.0; h.x = 9.0; }
     }
     if (!one) {                                                         ${'' /* how far in from the stone's edge, its corners rounded, and which way that edge lies */}
       float r = min((0.030 + 0.055 * fract(who * 5.3)) * mix(0.4, 1.0, wild), 0.45 * min(h.x, h.y)); vec2 e = abs(p) - h + r;

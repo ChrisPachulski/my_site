@@ -688,7 +688,7 @@ def kerbs(m):
         m.add('stone-basalt', boulder(0.225, 0.20, 0.31, ('mouth', s), 10).xf(place(s * 2.31, 0, 79.72)))
 
 
-def arch_bricks(w, spring, thick=0.46, foot=-0.2, proud=0.022, n=16):
+def arch_bricks(w, spring, thick=0.46, foot=-0.2, proud=0.012, n=16):
     """A round relieving arch of brick with its two legs, nearly flush with the wall it is in: what the walls of Rome have along their inner side. One
     piece, faces toward +z and its rims; its bricks are the shader's, which turns their courses with the arch (finish.js, 'brick')."""
     r = w / 2
@@ -722,10 +722,10 @@ def footing(long, seed):
     cuts.append(long)
     out = []
     for a, b in zip(cuts, cuts[1:]):
-        hi, deep, off = 0.15 + 0.20 * r.random(), 0.045 + 0.06 * r.random(), 0.03 + 0.05 * r.random()
+        hi, deep, off = 0.19 + 0.11 * r.random(), 0.055 + 0.04 * r.random(), 0.03 + 0.05 * r.random()
         g = geo(prism([(-0.02, -0.3), (deep, -0.3), (deep, hi - off), (deep - 0.6 * off, hi - 0.25 * off), (deep - 1.1 * off, hi), (-0.02, hi)], a, b, 'x', 0))
         V = g.V.copy()
-        V[:, 1] += np.where(V[:, 1] > 0, 0.035 * (r.random() - 0.5) * np.where(V[:, 0] > (a + b) / 2, 1, -1), 0)      # none lies level
+        V[:, 1] += np.where(V[:, 1] > 0, 0.024 * (r.random() - 0.5) * np.where(V[:, 0] > (a + b) / 2, 1, -1), 0)      # none lies level
         out.append(tkit.Geo(V, g.L, g.C))
     return merge(out).at(-long / 2)
 
