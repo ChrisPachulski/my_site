@@ -10,7 +10,7 @@
 //                                           o.who: of the kind away, whose likeness it is (figures.js): a chunk of its own
 //                                           o.flat: the ground and what lies in it: drawn last, and throws no shade
 //                                           o.dyed: its corners' own colours, three floats each, for the paint's
-//                                           o.gone: { list, at }, its triangles that nobody can see, a byte each (buried.js): they are not drawn
+//                                           o.gone: { list, at }, its triangles that nobody can see, a byte each (buried.js): they are drawn for an eye inside a house alone
 //   b.tree(leaves, matrix, paint, laid)     a tree's leaves (batch.js, leaves()): a chunk of their own
 //   await b.build(pace) -> mesh             or null, when nothing was added
 //   look(mesh, view)                        what the next frame draws of it (sight.js makes the view)
@@ -18,6 +18,7 @@
 // Levels. A chunk's triangles are in the index once as they are, and again for each of STEP: every corner moved to the first one found in
 // its cell of a grid that wide, and the triangles that are then none left out. The corners are the same ones, so a level costs only its
 // index. What is not drawn has its corners all the same, and is left out of a level after it is made: so nothing that shows stands otherwise for its being gone.
+// It stands at the index's end, each level's by itself: from inside a house the town is seen as no eye outside sees it, and is drawn whole (sight.js).
 // A level is drawn from where its grid is about a pixel (sight.js). A chunk of cards has its cards in an order in which any first
 // part of them is a thinner crown.
 import { FINISH, GRAINED, SOWN } from './finish.js';
@@ -326,6 +327,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       known.clear();
       await pace();
       const more = [];
+      const left = [];                                                // what is not drawn, a chunk's level after another
       let far = corners;
       let first = null;                                              // the triangles as they are that are drawn, where some are not
       if (plain) for (const c of chunks) c.levels = Array.from({ length: STEP.length + 1 }, () => [c.from, c.count]);
@@ -347,6 +349,13 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           first = new Uint32Array(far);
         }
         let fill = 0;
+        let since = 0;
+        const back = (list) => {
+          if (!list) return null;
+          left.push(list);
+          since += list.length;
+          return [since - list.length, list.length];                   // from where they begin, till that is known
+        };
         for (const c of order.map((i) => chunks[i])) {
           let from = sorted.subarray(c.from, c.from + c.count);
           let out = lost && gone.subarray(c.from / 3, (c.from + c.count) / 3);
@@ -355,6 +364,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           let last = [fill, shown.list.length];
           fill += shown.list.length;
           c.sides = [shown.sides];
+          if (lost) c.backs = [back(shown.left)];
           c.levels.push(last);
           for (const step of STEP) {                                    // each from the one before: fewer corners to go through every time
             await pace();
@@ -363,18 +373,23 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
               [from, out] = [got.list, got.out];
               shown = less(from, out, sided(P, from, out));
               c.sides.push(shown.sides);
+              c.backs?.push(back(shown.left));
               more.push(shown.list);
               last = [far, shown.list.length];
               far += shown.list.length;
-            } else c.sides.push(c.sides.at(-1));
+            } else {
+              c.sides.push(c.sides.at(-1));
+              c.backs?.push(c.backs.at(-1));
+            }
             c.levels.push(last);
           }
         }
       }
-      const index = new (verts > 65535 ? Uint32Array : Uint16Array)(far);
+      for (const c of chunks) c.backs = c.backs?.map((b) => b && [far + b[0], b[1]]);
+      const index = new (verts > 65535 ? Uint32Array : Uint16Array)(left.reduce((n, l) => n + l.length, far));
       index.set(first ?? sorted);
       far = (first ?? sorted).length;
-      for (const m of more) {
+      for (const m of [...more, ...left]) {
         index.set(m, far);
         far += m.length;
       }
@@ -392,7 +407,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       // The card has its copy: of a wall the places, the index and what is lit are kept, for whoever asks what stands where (scripts/village/survey.mjs).
       for (const [name, a] of Object.entries(g.attributes)) if (cards || (name !== 'position' && name !== 'vlAux')) a.onUpload(drop);
       if (cards) g.index.onUpload(drop);
-      return Object.assign(meshOf({ THREE }, g, chunks.map((c) => ({ who: c.who, kind: c.kind, flat: c.flat, bed: c.bed, box: new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)), levels: c.levels, sides: c.sides, near: 0, hidden: false, level: 0, asked: -1 })), index.BYTES_PER_ELEMENT, whole, cards), { shades });
+      return Object.assign(meshOf({ THREE }, g, chunks.map((c) => ({ who: c.who, kind: c.kind, flat: c.flat, bed: c.bed, box: new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)), levels: c.levels, sides: c.sides, backs: c.backs, near: 0, hidden: false, level: 0, asked: -1 })), index.BYTES_PER_ELEMENT, whole, cards), { shades });
     },
   };
 }
@@ -452,15 +467,17 @@ function sided(P, index, out = null) {
   return { ends, least, most };
 }
 
-// A level without what is not drawn of it (out, a byte a triangle), and its sides as they end then.
+// A level without what is not drawn of it (out, a byte a triangle), and its sides as they end then; left: what is not drawn.
 function less(list, out, sides) {
   if (!out || !out.includes(1)) return { list, sides };
   const shown = new Uint32Array(list.length);
+  const left = [];
   const ends = new Uint32Array(sides.ends.length);
   let n = 0;
   let t = 0;
   sides.ends.forEach((end, s) => {
-    for (; t < end; t += 3) if (!out[t / 3]) {
+    for (; t < end; t += 3) if (out[t / 3]) left.push(list[t], list[t + 1], list[t + 2]);
+    else {
       shown[n] = list[t];
       shown[n + 1] = list[t + 1];
       shown[n + 2] = list[t + 2];
@@ -468,7 +485,7 @@ function less(list, out, sides) {
     }
     ends[s] = n;
   });
-  return { list: shown.slice(0, n), sides: { ...sides, ends } };
+  return { list: shown.slice(0, n), sides: { ...sides, ends }, left };
 }
 
 // Corners brought together: weld(index, step, out) is those triangles with every corner moved to the first in its cell that faces its way
@@ -555,7 +572,7 @@ function welder(P, N, A, whose, deepness) {
 // the shader again). Drawn by a camera look() has not seen, it is drawn whole.
 function meshOf({ THREE }, geometry, chunks, bytes, whole, cards) {
   const mesh = new THREE.Mesh(geometry);
-  const most = chunks.length * Math.ceil(SIDES.length / 2);                   // a chunk's sides that show are so many runs at the most
+  const most = chunks.length * (Math.ceil(SIDES.length / 2) + 1);             // a chunk's sides that show are so many runs at the most, and what is not drawn is one
   Object.assign(mesh, { isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, _multiDrawStarts: new Int32Array(most), _multiDrawCounts: new Int32Array(most), _multiDrawCount: 0 });
   mesh.frustumCulled = false;
   mesh.userData.chunks = chunks;

@@ -63,8 +63,16 @@ test('a face that is left out moves no other, near or far', async () => {
       const has = faces(less, d.levels[l]);
       assert.ok(has.length > 0 && has.length < had.size && has.every((f) => had.has(f)), 'chunk ' + i + ' level ' + l);
       assert.equal(d.sides[l].ends.at(-1), d.levels[l][1]);
+      const all = [...has, ...faces(less, d.backs[l])];
+      assert.deepEqual(all.sort(), faces(whole, level).sort(), 'chunk ' + i + ' level ' + l + ' with what is left out');
     });
   });
+  // From inside a house it is drawn as if there were no list, and outside again without.
+  const c = camera([8, 3, 30], [8, 0, 0]);
+  const from = (m, inside) => { makeSight({ THREE }, [], 'day')([m], c.position, null, c, 1080, inside); return m.visible ? drawn(m) : 0; };
+  assert.ok(from(whole, false) > from(less, false) && from(less, false) > 0);
+  assert.ok(from(less, true) >= from(whole, true));
+  assert.equal(from(whole, true), from(whole, false));
 });
 
 test('a file\'s list of what nobody can see finds each mesh and each place a piece is laid at', () => {

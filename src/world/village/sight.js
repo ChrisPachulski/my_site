@@ -2,8 +2,9 @@
 // far off to tell, and, from inside the room, what the door does not show. No DOM.
 //
 //   makeSight(ctx, hides, mode)   hides: boxes nothing is seen through (plan.js HIDES, a district's hides)
-//   sight(meshes, eye, planes, camera, high)   sets what is drawn of each mesh, for an eye at { x, y, z }; planes: the door as seen from it, or null
-//                                 outdoors; high: the canvas in CSS pixels. Of a bundle (bundle.js) it picks the chunks that show, the nearest first and the ground last,
+//   sight(meshes, eye, planes, camera, high, whole)   sets what is drawn of each mesh, for an eye at { x, y, z }; planes: the door as seen from it, or null
+//                                 outdoors; high: the canvas in CSS pixels; whole: with what
+//                                 nobody outside can see (buried.js), for an eye inside a house. Of a bundle (bundle.js) it picks the chunks that show, the nearest first and the ground last,
 //                                 and each one's level
 //   sight.behind(box, eye)        whether a house hides a box
 //   sight.inView(box)             whether any of a box is in the last frame sight() was asked for
@@ -123,13 +124,13 @@ export function makeSight({ THREE }, hides, mode) {
     for (let i = 0; i < 20; i += 4) if (sides[i] * (sides[i] > 0 ? max.x : min.x) + sides[i + 1] * (sides[i + 1] > 0 ? max.y : min.y) + sides[i + 2] * (sides[i + 2] > 0 ? max.z : min.z) + sides[i + 3] < 0) return false;
     return true;
   }
-  function look(mesh, eye, planes, camera) {
+  function look(mesh, eye, planes, camera, whole) {
     const { chunks, bytes, cards } = mesh.userData;
     shown.length = 0;
     for (const k of chunks) {
       const on = inView(k.box);
       if ((on || k.who) && k.asked !== place) judge(k, cards, eye, planes);
-      if (on && !k.hidden && k.levels[k.level][1]) shown.push(k);
+      if (on && !k.hidden && (k.levels[k.level][1] || (whole && k.backs?.[k.level]))) shown.push(k);
     }
     let n = 0;
     const run = (from, to) => {
@@ -141,6 +142,8 @@ export function makeSight({ THREE }, hides, mode) {
     for (const k of shown.sort(order)) {
       const [from, count] = k.levels[k.level];
       const sides_ = k.sides?.[k.level];
+      const back = whole && k.backs?.[k.level];
+      if (back) run(back[0], back[0] + back[1]);
       if (!sides_) {
         run(from, from + count);
         continue;
@@ -159,7 +162,7 @@ export function makeSight({ THREE }, hides, mode) {
     mesh.userData.near = shown[0]?.near ?? 0;
     mesh.visible = shown.length > 0;
   }
-  function sight(meshes, eye, planes, camera, high) {
+  function sight(meshes, eye, planes, camera, high, whole = false) {
     const fine = 2 / (camera.projectionMatrix.elements[5] * high);     // metres a pixel, a metre off
     const still = known && known.length === meshes.length && known.every((m, i) => m === meshes[i]) && inside === !!planes && !planes && Math.abs(fine - grain) < 1e-6 && last.distanceTo(eye) < MOVED;
     grain = fine;
@@ -180,7 +183,7 @@ export function makeSight({ THREE }, hides, mode) {
         m.visible = false;
         continue;
       }
-      look(m, eye, planes, camera);
+      look(m, eye, planes, camera, whole);
     }
   }
 }
