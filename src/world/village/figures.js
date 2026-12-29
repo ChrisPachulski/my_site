@@ -700,7 +700,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     ceded = k;
     if (!way) shaded(actor.shade);
   }
-  const shine = actor.verb && !source.userData.glows ? null : shining(ctx, geometry, mesh);            // a lantern, a light over a hand, a hoop of it
+  const shine = actor.verb && !source.userData.glows ? null : shining(ctx, geometry, mesh, source.userData.glows);            // a lantern, a light over a hand, a hoop of it
   const others = way && (WALKERS.get(ctx) ?? WALKERS.set(ctx, []).get(ctx));      // everybody who walks
   others?.push(mesh.position);
   let aside = 0;                                                       // metres to their right: two who meet each give way by it
@@ -1018,16 +1018,16 @@ function underfoot({ THREE }, many, over = 0.9985) {
 
 // The glow in the air about what somebody carries that is lit, and on level ground the light of it round their feet; null for who carries nothing lit. It lights
 // nothing else: a lamp of material.js's is worked out for every spot outdoors.
-function shining(ctx, geometry, mesh) {
+function shining(ctx, geometry, mesh, strong = 1) {
   const { color, vlAux, vlPart } = geometry.attributes;
   const by = new Map();                                                // the bone a light goes with: of its corners the one of most colour, for a light may be white in its middle
   const much = (i) => Math.max(color.getX(i), color.getY(i), color.getZ(i)) - Math.min(color.getX(i), color.getY(i), color.getZ(i));
   for (let i = 0; i < color.count; i += 1) if (vlAux.getY(i) === WEAR.lit[2] && !(much(i) <= much(by.get(vlPart.getX(i)) ?? -1))) by.set(vlPart.getX(i), i);
-  const all = [...by.values()].map((one) => glowing(ctx, geometry, mesh, one, by.size > 1));
+  const all = [...by.values()].map((one) => glowing(ctx, geometry, mesh, one, by.size > 1, strong));
   return all.length ? { at: (turns) => all.forEach((g) => g.at(turns)), dispose: () => all.forEach((g) => g.dispose()) } : null;
 }
-// one: a corner of the light; small: one of several, whose glow is by its own size and lays none on the ground.
-function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, mesh, one, small) {
+// one: a corner of the light; strong: how much of a glow it has; small: one of several, whose glow is by its own size and lays none on the ground.
+function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, mesh, one, small, strong) {
   const box = new THREE.Box3();
   const v = new THREE.Vector3();
   for (let i = 0; i < position.count; i += 1) if (vlAux.getY(i) === WEAR.lit[2] && vlPart.getX(i) === vlPart.getX(one)) box.expandByPoint(v.fromBufferAttribute(position, i));
@@ -1040,7 +1040,7 @@ function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, 
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24), 3));
   geometry.setAttribute('corner', new THREE.BufferAttribute(new Float32Array([...CORNERS.flatMap((c) => [...c, 0]), ...CORNERS.flatMap((c) => [...c, 1])]), 3));
   geometry.setIndex(level ? [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6] : [0, 1, 2, 0, 2, 3]);
-  const tint = new THREE.Vector3(color.getX(one), color.getY(one), color.getZ(one)).multiplyScalar(small ? 0.7 : 1);
+  const tint = new THREE.Vector3(color.getX(one), color.getY(one), color.getZ(one)).multiplyScalar(small ? 0.7 * strong : strong);
   const glow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms: { tint: { value: tint }, wide: { value: wide }, up: { value: 0 } },
     vertexShader: 'attribute vec3 corner; uniform float wide; uniform float up; varying vec3 vAt; varying float vUp; void main() { vAt = corner; vUp = up + corner.y * wide; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ' + (y + 0.012).toFixed(3) + ', o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xyz += vec3(corner.xy * wide, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',

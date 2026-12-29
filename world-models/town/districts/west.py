@@ -76,7 +76,7 @@ def flock_shade():
     m = tkit.Model('flock-shade')
     inside = geo(ball(0.11, (0, 0.58, -0.04), 2, (1.0, 1.0, 2.4)))
     m.add('stone-cloth-cream', scatter(inside, [place(x, 0, z, yaw) for x, z, yaw in FLOCK]), 'day')
-    m.light((-42.07, 1.62, 17.20), 'lit-lamp', 34.0, 0.05, 'night')      # what hangs in the goat's crook, by his cheek
+    m.light((-42.07, 1.62, 17.20), 'lit-lamp', 7.0, 0.05, 'night')      # what hangs in the goat's crook, by his cheek
     return m
 
 

@@ -110,7 +110,9 @@ function solidThings() {
     out.push({ id: p.id, x: p.at[0], z: p.at[1], hx: p.size[side ? 1 : 0] / 2, hz: p.size[side ? 0 : 1] / 2 });
   }
   for (const p of [...PROPS, ...DISTRICTS.flatMap((d) => d.solids)]) out.push(solidOf(p));
-  for (const a of FOLK) if (a.verb !== 'call') out.push({ id: a.id, x: a.at[0], z: a.at[1], r: BODY });
+  // Whom one register has not is solid in the other alone.
+  const only = (a) => (a.day.kind === 'nobody' ? 'night' : a.night.kind === 'nobody' ? 'day' : undefined);
+  for (const a of FOLK) if (a.verb !== 'call') out.push({ id: a.id, x: a.at[0], z: a.at[1], r: BODY, only: only(a) });
   return out;
 }
 

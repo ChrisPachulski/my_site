@@ -166,7 +166,7 @@ def shepherd():
 
 def goat():
     p = Person('goat-keeper', h=1.78)
-    p.glows = 1                                                      # the crook's lamp (figures.js, shining()); its light on his face is west.py's
+    p.glows = 0.3                                                    # the glow of the crook's lamp (figures.js, shining()); its light on his face is west.py's
     keeper_pose(p)
     P_.tail, brush = lambda *a: None, P_.tail                        # polish/folk.py's, put in place after the one above, hung a fox's brush on him
     P_.person(p, ('goat', dict(look=(4, -8))), {'L': 'flat', 'R': 'grip'}, 'long', 'green', girth=1.0, cape='brown', head_size=1.20, sleeves=1.6, hem=0.14, sash='ochre')
@@ -537,7 +537,7 @@ def cast(layer, at, only=None):
         sculpt.LEVEL = 0.235 if layer == 'day' else 0.205             # fur asks for the more of a figure's triangles, robes for fewer
         x, z, yaw, *more = at[id_]
         p = make(*more)
-        out[p.rig.name] = (p.rig, place(x, 0, z, yaw), p.pose, p.lift, {'act': p.act, **({'glows': 1} if hasattr(p, 'glows') else {})})
+        out[p.rig.name] = (p.rig, place(x, 0, z, yaw), p.pose, p.lift, {'act': p.act, **({'glows': p.glows} if hasattr(p, 'glows') else {})})
     beasts = {'day': {'ewe-graze': lambda: ewe('ewe-graze', True), 'ewe-stand': lambda: ewe('ewe-stand', False)}, 'night': {'hatch-stretch': stretching, 'hatch-pounce': pouncing}}[layer]
     for name, make in beasts.items():
         if only and name not in only:
