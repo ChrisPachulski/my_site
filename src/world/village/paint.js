@@ -241,7 +241,8 @@ export const TOWN = {
   'stone-petal-red': ['#c23a34', '#8a3048', 'ware', 0, 0],
   'stone-petal-white': ['#eee8dc', '#a8a4bc', 'ware', 0, 0],
   'stone-petal-violet': ['#7a55b8', '#6a48b0', 'ware', 0, 0],
-  'stone-petal-mauve': ['#a5859a', '#6d5a8e', 'ware', 0, 0],         // an acanthus' bracts
+  'stone-petal-mauve': ['#a5859a', '#6d5a8e', 'ware', 0, 0],         // an acanthus' hoods
+  'stone-petal-lip': ['#d6c3cb', '#9486b4', 'ware', 0, 0],           // and what hangs out from under them
   'stone-petal-gold': ['#e2ae34', '#94743c', 'ware', 0, 0],
   'stone-cheese': ['#dccb9a', '#8c7e5e', 'cheese', 0, 0],
   'stone-sooty': ['#40302a', '#1d1517', 'metal', 0, 0],

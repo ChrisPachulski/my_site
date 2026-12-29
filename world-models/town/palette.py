@@ -187,6 +187,7 @@ TOWN = {
     'stone-petal-white': ('#eee8dc', '#a8a4bc', 'flat', 0, 0),
     'stone-petal-violet': ('#7a55b8', '#6a48b0', 'flat', 0, 0),
     'stone-petal-mauve': ('#a5859a', '#6d5a8e', 'flat', 0, 0),
+    'stone-petal-lip': ('#d6c3cb', '#9486b4', 'flat', 0, 0),
     'stone-petal-gold': ('#e2ae34', '#94743c', 'flat', 0, 0),
     'stone-cheese': ('#dccb9a', '#8c7e5e', 'flat', 0, 0),
     'stone-sooty': ('#40302a', '#1d1517', 'metal', 0, 0),  # a fire bowl's copper under years of soot

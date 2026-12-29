@@ -667,7 +667,7 @@ def kerbs(m):
     earth = grid(dug, 40, 14)
     earth = square.facing(earth, 'y')
     lay(m, 'stone-soil', earth, [place((x0 + x1) / 2, 0, (z0 + z1) / 2, 180 * (k % 2)) for k, (x0, x1, z0, z1) in enumerate(BED)])
-    lay(m, 'stone-soil', square.made('coal', square.coal), [place(r.uniform(x0 + 0.5, x1 - 0.5), SOIL - 0.012, r.uniform(z0 + 0.5, z1 - 0.5), 360 * r.random(), q := 0.014 + 0.034 * r.random() ** 2) for x0, x1, z0, z1 in BED for _ in range(16)])
+    lay(m, 'stone-soil', square.made('coal', square.coal), [place(r.uniform(x0 + 0.5, x1 - 0.5), SOIL - 0.012, r.uniform(z0 + 0.5, z1 - 0.5), 360 * r.random(), q := 0.014 + 0.034 * r.random() ** 2) for x0, x1, z0, z1 in BED for _ in range(9)])
 
 
 @cache
@@ -854,10 +854,10 @@ def acanthus():
 
 @cache
 def acanthus_flower():
-    """(stem and hoods, lips) of a spike 1.5 m tall: eleven rings of four hooded bracts, each ring turned past the one below, a pale lip hanging out from under each."""
+    """(stem and hoods, lips) of a spike 1.5 m tall: ten rings of four hooded bracts, each ring turned past the one below, a pale lip hanging out from under each."""
     r, V, L, lips, M = tkit.rng('acanthus flower'), [], [], [], []
-    for j in range(11):
-        y, q = 0.50 + 0.084 * j, 1.0 - 0.052 * j
+    for j in range(10):
+        y, q = 0.50 + 0.092 * j, 1.06 - 0.058 * j
         for k in range(4):
             a = TAU * (k + 0.5 * (j % 2)) / 4 + 0.25 * (r.random() - 0.5)
             d, s = np.array([math.sin(a), 0, math.cos(a)]), np.array([math.cos(a), 0, -math.sin(a)])
@@ -866,7 +866,7 @@ def acanthus_flower():
             V += [at(0.012, 0.010, -0.086), at(0.084, -0.022, 0.0), at(0.012, 0.010, 0.086), at(0.090, 0.112, 0.0)]
             L += [b, b + 3, b + 1, b + 1, b + 3, b + 2]
             b = len(lips)
-            lips += [at(0.050, -0.004, -0.034), at(0.050, -0.004, 0.034), at(0.108, -0.046, 0.022), at(0.108, -0.046, -0.022)]
+            lips += [at(0.040, 0.004, 0.0), at(0.086, -0.012, 0.036), at(0.112, -0.052, 0.0), at(0.086, -0.012, -0.036)]
             M += [b, b + 3, b + 2, b, b + 2, b + 1]
     tri = lambda P, I: tkit.Geo(np.array(P, dtype=np.float64), np.array(I, dtype=np.int64), np.full(len(I) // 3, 3, dtype=np.int64))
     stem = geo(tube([(0, 0, 0), (0.012, 0.7, 0.004), (0, 1.52, 0)], [0.020, 0.017, 0.006], 5, caps=False))
@@ -987,7 +987,7 @@ def planting(m):
     m.add('stone-sprig-box', scatter(thyme, put['thyme']))
     m.add('stone-sprig-acanthus', scatter(acanthus(), put['acanthus']))
     spikes = [M @ place(0.13 * math.sin(2.4 * k + 2 * j), 0, 0.13 * math.cos(2.4 * k + 2 * j), 70 * k + 120 * j, 1.0 - 0.17 * j) @ rot('x', 3 + 3 * j) for k, M in enumerate(put['acanthus']) for j in range(2 if k % 3 else 1)]
-    for mat, g in zip(('stone-petal-mauve', 'stone-petal-white'), acanthus_flower()):
+    for mat, g in zip(('stone-petal-mauve', 'stone-petal-lip'), acanthus_flower()):
         lay(m, mat, g, spikes)
     lay(m, 'stone-fruit-green', cabbage(), put['cabbage'])
     cards, leaf, canes, heads = rose_bush()
