@@ -14,7 +14,7 @@
 import { flames, shaft, sparks, steam } from './air.js';
 import { paper, wicks } from './many.js';
 import { KIND, PAINTS } from './paints.js';
-import { letIn, outline, photographed } from './sets.js';
+import { letIn, MADE, outline, photographed, STONES } from './sets.js';
 
 const MID = 76.7333;
 const MILL = [30.4, 74.1];
@@ -173,12 +173,19 @@ const LAID = `  if (uPhotos > 0.5 && kind == ${KIND.bakerywall} && p.y > 1.132 &
     vec3 q = vO; vec2 w = an.x > an.z ? p.zy : p.xy; float fine_ = 1.0 - smoothstep(0.0025, 0.011, px); vec2 wc = w * 95.0; vec2 wi = floor(wc); vec2 wf = fract(wc) - 0.5 - 0.42 * (vec2(hash(wi), hash(wi + 3.7)) - 0.5); float pit_ = smoothstep(0.30, 0.20, length(wf) / (0.35 + 0.65 * hash(wi + 8.0))) * fine_;
     vec3 own_ = vPaint.rgb * (0.50 + 0.62 * fbm(w * 3.1 + 4.0)) * (1.0 + 0.6 * ga.r); own_ = mix(own_, own_ * 0.30, 0.85 * pit_); own_ = mix(own_, own_ * 1.6, edge * 0.6); col = mix(col, own_, uPhotos); h = mix(h, -0.0022 * pit_, uPhotos); rough = mix(rough, 0.66, uPhotos); L3 = mix(L3, L3 * mix(0.42, 1.0, smoothstep(0.55, 1.02, p.y)), uPhotos);      // and the fire does not bleach its foot
   }
-  if (kind == ${KIND.stone} && p.z > 77.98 && abs(p.x - ${n4(LADY.x)}) < 0.20 && p.y < 1.17) {      // and the marble under her: rubbed as smooth
-    vec3 q = vP * 9.0; float vein_ = smoothstep(0.055, 0.0, abs(fbm(q.xy * 0.45 + q.z * 0.4 + 3.0) - 0.47)); vec3 own_ = vPaint.rgb * (0.82 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.66, 0.63, 0.66), 0.55 * vein_);
-    own_ = mix(own_, own_ * 1.2, edge * 0.7); col = mix(col, own_, uPhotos); h *= 1.0 - 0.92 * uPhotos; rough = mix(rough, 0.42, uPhotos);
-  }
 `;
-const photos = (day) => photographed({ day, painting: 'wheat-and-fruit', scans: [LADY], head: outline(EDGE, [0.065, 0.090, 0.575, 0.780]), laid: LAID });
+const photos = (day) => photographed({
+  wood: [
+    { paints: ['deal'], ...MADE.scrubbed, tint: [1.65, 2.00, 2.60] },
+    { paints: ['walnut', 'walnutdark'], ...MADE.waxed },
+    { paints: ['oak', 'oakdark'], ...MADE.hewn },
+  ],
+  stone: [
+    { paints: ['marble'] },
+    { paints: ['pavon'], ...STONES.pavon },
+  ],
+  day, painting: 'wheat-and-fruit', scans: [LADY], head: outline(EDGE, [0.065, 0.090, 0.575, 0.780]), laid: LAID,
+});
 
 // As smithy.js has them. The three: the oven; the sun down the hole in the vault, or after hours the lamps; the door and the sky.
 const both = { hearth: false, fire: [33.75, 1.2, 76.2, 0], lid: 4.5, trodden: [31.4, 76.6], tub: MILL, shown: 1 };
@@ -320,6 +327,7 @@ function loaves(THREE, list, shape, material, at = new THREE.Vector3()) {
 }
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE, rig } = ctx;
   const day = mode === 'day';
   const G = set.ground;

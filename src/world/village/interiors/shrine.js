@@ -10,7 +10,7 @@
 import { flames, shaft, sparks, steam } from './air.js';
 import { many, paper, wicks } from './many.js';
 import { KIND } from './paints.js';
-import { letIn, photographed } from './sets.js';
+import { letIn, MADE, photographed, STONES } from './sets.js';
 
 // Two things in the room are real and old (world-models/town/SOURCES.md). At the tree's left, by the marriage act, a head of Hera, who has marriages in her care: a museum's scan; its few
 // triangles take the way its surface looks, and its hollows, from the scan itself, laid out round its axis, as domus.js has it. At the tree's right a wall painted about 50 to 40 BC:
@@ -35,7 +35,19 @@ const laid = (day) => `
     col = t; h = h_; rough = 0.94; coat = 0.0; metal = 0.0;
   }
 `;
-const real = (day) => photographed({ day, painting: 'shield-bearer', scans: [BUST], laid: laid(day) });
+const real = (day) => photographed({
+  wood: [
+    { paints: ['walnut', 'walnutdark'], ...MADE.polished },
+    { paints: ['oak', 'oakdark'], ...MADE.waxed },
+  ],
+  stone: [
+    { paints: ['marble'] },
+    { paints: ['verde'], ...STONES.verde },
+    { paints: ['porphyry'], ...STONES.porphyry },
+    { paints: ['giallo'], ...STONES.giallo },
+  ],
+  day, painting: 'shield-bearer', scans: [BUST], laid: laid(day),
+});
 
 export const LOOK = {
   day: {
@@ -115,6 +127,7 @@ void main() {
 }`;
 
 export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, set }) {
+  set.photos.grained(parts);
   const { THREE, rig } = ctx;
   const day = mode === 'day';
   const G = set.ground;

@@ -11,7 +11,7 @@
 import { shaft, sparks } from './air.js';
 import { many, paper, wicks } from './many.js';
 import { KIND } from './paints.js';
-import { letIn, photographed } from './sets.js';
+import { letIn, MADE, photographed, STONES } from './sets.js';
 
 const LONG = 204;                                                     // seconds a play lasts
 const PLAYS = ['The Ship', 'The Dragon', 'The Fox', 'The Comet', 'The Whale', 'The Lighthouse'];
@@ -176,9 +176,18 @@ const POETS = {
   own: 'col *= mix(0.50, 1.0, smoothstep(0.0, 0.012, vO.y));',
 };
 const OLD = (day) => photographed({
+  wood: [
+    { paints: ['walnut', 'walnutdark'], ...MADE.polished },
+    { paints: ['deal'], ...MADE.scrubbed },
+  ],
+  stone: [
+    { paints: ['statuary'], tint: [[0.86, 0.83, 0.77], [1.42, 1.48, 1.02]], rough: [0.36, 0.56], coat: [0.45, 0.08] },
+    { paints: ['verde'], ...STONES.verde },
+    { paints: ['giallo'], ...STONES.giallo },
+  ],
   day, painting: 'kithara', scans: [POETS],
   laid: `  bool marble_ = kind == ${KIND.carved} && vPaint.a > 0.45;
-  if (marble_) {                                                        // their pillar's cap and foot are cut from the same block
+  if (marble_ && toned) {                                               // their pillar is the shared marble, in the same colour
     float cloud_ = fbm(vO.zy * 7.0 + 3.0); float vein_ = 1.0 - smoothstep(0.0, 0.05, abs(fbm(vO.zy * 5.0 + 1.5 * cloud_ + vO.x * 4.0) - 0.5)); col *= 1.0 + uPhotos * (0.14 * (cloud_ - 0.45) - 0.10 * vein_);
     rough = mix(rough, ODAY > 0.5 ? 0.36 : 0.56, 0.9 * uPhotos); if (ODAY > 0.5) col *= mix(vec3(1.0), vec3(0.86, 0.83, 0.77), uPhotos); else { col *= mix(vec3(1.0), vec3(1.42, 1.48, 1.02), uPhotos); coat = mix(coat, 0.08, uPhotos); }
   }
@@ -205,6 +214,7 @@ const SLANT = { italic: true };
 const STRONG = { weight: 600 };
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE, rig } = ctx;
   const day = mode === 'day';
   const G = set.ground;
