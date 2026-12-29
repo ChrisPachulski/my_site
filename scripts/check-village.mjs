@@ -432,8 +432,40 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
   check('nobody stands in anything solid', sum(r.through) <= 6 && r.stood > 1000, of + '; ' + (few(r.through) || 'none'));
   // A shut door of a house that is walked into is drawn as the cast is from afar (bundle.js KIND.away), which the survey does not read: its doorway is set aside by name.
   const doorway = (g) => INTERIORS.some(({ door: d }) => Math.hypot(g.at[0] - (d.out[0] ? d.front : d.mid), g.at[1] - (d.out[0] ? d.mid : d.front)) < d.w / 2 + 1);
-  const open = r.nothing.filter((g) => !doorway(g));
-  check('nobody is stopped by nothing', sum(open) <= 24, (few(open) || 'none') + '; ' + (sum(r.nothing) - sum(open)) + ' at shut doors set aside');
+  // Nor does it read the cast. A spot is set aside for one of them only if they are to be seen there, a visitor standing by, and it is within their own radius and the
+  // visitor's of where they are solid: both are read from what stops the visitor (ground.js, walk.js). Who walks or flies is solid nowhere they are drawn: not they.
+  // One person's spots are fewer than the limit, so somebody solid who is not seen there fails it whatever the count.
+  const people = await page.evaluate(async () => {
+    const { ground, probe } = window.__village;
+    const { CLEAR } = window.__walk.debug();
+    const { scene } = window.__world.inspect();
+    const { x, z, yaw } = window.__walk.state();
+    const put = (px, pz, turn) => window.__walk.debug().run({ from: { x: px, z: pz, level: 'town', stair: false, pitch: 0 }, yaw: turn, held: [], dt: 0, frames: 0 });
+    const seen = (s) => {
+      const m = scene.getObjectByName('actor-' + s.id);
+      if (!m?.isMesh || !(Math.min(m.geometry.index.count, m.geometry.drawRange.count) > 0)) return false;
+      for (let o = m; o; o = o.parent) if (!o.visible) return false;
+      if (!m.material.visible && !scene.getObjectsByProperty('name', 'village-throng').some((t) => t.visible && t.userData.drawn?.includes(s.id))) return false;      // drawn with the rest of its district
+      return Math.hypot(m.matrixWorld.elements[12] - s.x, m.matrixWorld.elements[14] - s.z) < s.r;
+    };
+    const there = [];
+    const gone = [];
+    for (const f of probe().figures.filter((q) => q.h > 0)) for (const s of ground.solids.filter((q) => q.id === f.id && q.r)) {
+      const by = [1.2, 1.6, 2.2, 3, 4, 5].flatMap((d) => Array.from({ length: 24 }, (_, k) => [s.x + d * Math.sin((k * Math.PI) / 12), s.z + d * Math.cos((k * Math.PI) / 12)])).find(([a, b]) => ground.still(a, b) >= CLEAR);
+      if (by) put(...by, Math.atan2(by[0] - s.x, by[1] - s.z));
+      for (let n = 0; n < 12; n += 1) await new Promise((go) => requestAnimationFrame(go));     // drawn as they are from here, not as they were from afar
+      if (by && seen(s)) there.push([s.x, s.z, s.r + CLEAR]);
+      else gone.push(s.id + ' at ' + [s.x, s.z].map((v) => v.toFixed(1)));
+    }
+    put(x, z, yaw);
+    await new Promise((go) => setTimeout(go, 900));
+    return { there, gone };
+  });
+  // A door left behind stays open a while, and as long as it does what stands in its room is solid: on a busy machine longer than the wait above.
+  await page.waitForFunction(() => Object.values(window.__village.ground.rooms).every((r) => !r.open));
+  const rest = await page.evaluate('(' + survey.toString() + ')(' + JSON.stringify({ bounds: DISTRICT ? DISTRICTS.find((d) => d.id === DISTRICT).bounds : WHOLE, soft: people.there }) + ')');
+  const open = rest.nothing.filter((g) => !doorway(g));
+  check('nobody is stopped by nothing', sum(open) <= 24 && people.gone.length === 0, (few(open) || 'none') + '; ' + (sum(r.nothing) - sum(rest.nothing)) + ' set aside for ' + people.there.length + ' people who are seen there' + (people.gone.length ? ' (solid and NOT SEEN: ' + people.gone.join('; ') + ')' : '') + ', ' + (sum(rest.nothing) - sum(open)) + ' at shut doors');
   check('the ground is under their feet, at its height', r.hole.length === 0 && sum(r.feet) <= 40, (few(r.hole) || 'no hole') + '; ' + (few(r.feet) || 'none off its height'));
   // And as a visitor stands on it: a spot every three metres.
   const stands = await page.evaluate(({ x, z }) => {

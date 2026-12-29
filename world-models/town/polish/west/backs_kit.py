@@ -441,12 +441,6 @@ def cushion():
 
 # -- a hen
 
-def hen_body(kind=0):
-    """A hen's body about her own middle, breast toward +z: a deep breast, a hollow back, a rump that lifts to the tail."""
-    rows = ((-0.165, 0.052, 0.020, 0.028), (-0.135, 0.026, 0.050, 0.055), (-0.080, 0.004, 0.078, 0.082), (-0.015, -0.008, 0.092, 0.098), (0.055, -0.006, 0.088, 0.096), (0.110, 0.012, 0.068, 0.078), (0.150, 0.036, 0.036, 0.044), (0.168, 0.050, 0.008, 0.010))
-    return square.soft(geo(loft([[(w * math.sin(a), y + (h if math.cos(a) > 0 else h * 1.08) * math.cos(a), z) for a in [TAU * k / 14 for k in range(14)]] for z, y, w, h in rows])))
-
-
 def feathers(rows, across, long, wide, seed=0, thick=0.0025):
     """Feathers lying lapped on a flat patch in x and z, tips toward -z: a wing's coverts."""
     r, out = tkit.rng(('feathers', seed)), []
@@ -458,24 +452,6 @@ def feathers(rows, across, long, wide, seed=0, thick=0.0025):
             lift = 0.004 * (rows - j)
             tip = near(r, 0.9, 1.1)
             out.append(prism([(x - w, z), (x + w, z), (x + 0.75 * w, z - 0.7 * ln * tip), (x, z - ln * tip), (x - 0.75 * w, z - 0.7 * ln * tip)], lift, lift + thick, 'y'))
-    return join(*out)
-
-
-def wing():
-    """A folded wing against a hen's side, its shoulder forward and its long feathers crossed over the rump. Its outside is toward +x."""
-    out, r = [], tkit.rng('wing')
-    lines = [((0.082, -0.002), (0.010, 0.040)), ((0.060, -0.018), (-0.070, 0.036)), ((0.040, -0.028), (-0.110, 0.030)), ((0.020, -0.036), (-0.135, 0.022)), ((0.000, -0.040), (-0.150, 0.012))]      # each long feather, (z, y) from its root to its tip
-    for k, ((z0, y0), (z1, y1)) in enumerate(lines):
-        w = 0.024 - 0.001 * k
-        d = np.array([z1 - z0, y1 - y0])
-        n = np.array([-d[1], d[0]]) / np.linalg.norm(d)
-        q = lambda t, s: (z0 + d[0] * t + n[0] * w * s, y0 + d[1] * t + n[1] * w * s)
-        x = 0.086 - 0.0028 * k
-        ring = [q(0, -0.8), q(0.45, -1), q(0.85, -0.7), q(1.0, 0), q(0.85, 0.7), q(0.45, 1), q(0, 0.8)]
-        bow = lambda z: x - 1.3 * max(0.0, abs(z + 0.01) - 0.03) ** 2 - 0.10 * max(0.0, -z - 0.06)
-        out.append(loft([[(bow(z) + e, y, z) for z, y in ring] for e in (0.0, -0.005)]))
-    coverts = lathe([(0, 0), (0.030, 0.002), (0.052, 0.008), (0.040, 0.018), (0, 0.022)], 9)      # the shoulder
-    out.append(move(turn(turn(coverts, 'z', -90), 'x', 25), 0.074, 0.006, 0.045))
     return join(*out)
 
 
@@ -495,28 +471,8 @@ def plumes(tall=1.0, count=6):
     return join(*out)
 
 
-def hen_neck(way, r0=0.058, r1=0.024):
-    """Neck and hackles along a way of points, with the head at its end."""
-    pts = curve(way, 3)
-    n = len(pts)
-    rings = []
-    for i, p in enumerate(pts):
-        t = i / (n - 1)
-        d = np.array(pts[min(i + 1, n - 1)]) - np.array(pts[max(i - 1, 0)])
-        d /= np.linalg.norm(d)
-        up = np.cross(d, (1, 0, 0))
-        q = r0 + (r1 - r0) * t ** 0.7
-        rings.append([tuple(np.array(p) + np.array([1, 0, 0]) * q * 0.92 * math.cos(a) * (1 + 0.05 * (-1) ** k) + up * q * math.sin(a) * (1 + 0.05 * (-1) ** k)) for k, a in enumerate([TAU * j / 12 for j in range(12)])])
-    return square.soft(geo(loft(rings)))
-
-
-def hen_head():
-    """A head looking along +z about its own middle: skull and cheeks."""
-    return square.soft(geo(loft([[(w * math.sin(a), y + h * math.cos(a), z) for a in [TAU * k / 10 for k in range(10)]] for z, y, w, h in ((-0.030, 0.0, 0.010, 0.012), (-0.018, 0.002, 0.022, 0.025), (0.0, 0.003, 0.0235, 0.026), (0.018, 0.0, 0.017, 0.019), (0.029, -0.003, 0.009, 0.010))])))
-
-
 def comb(tall=1.0):
-    """A comb of five points and two wattles, for hen_head()."""
+    """A comb of five points and two wattles, for a hen's head about its own middle (roost.py)."""
     pts = [(-0.034, 0.018)]
     for k in range(5):
         z = -0.030 + 0.014 * k
@@ -531,13 +487,9 @@ def beak():
 
 
 def hen_leg():
-    """One leg from under the feathers down to its toes on y = 0; the thigh is feathered: see hen_thigh()."""
+    """One leg from under the feathers down to its toes on y = 0; the thigh is the body's (roost.py)."""
     toes = [tube([(0, 0.010, 0.0), (0.020 * math.sin(a) * 1.0, 0.009, 0.020 * math.cos(a)), (0.046 * math.sin(a) * k, 0.002, 0.046 * math.cos(a) * k)], [0.0056, 0.0046, 0.0018], 4) for a, k in ((0, 1.1), (0.75, 1.0), (-0.75, 1.0), (math.pi, 0.7))]
     return join(tube([(0, 0.105, -0.012), (0, 0.055, -0.004), (0, 0.008, 0.0)], [0.0062, 0.0055, 0.0065], 6), *toes)
-
-
-def hen_thigh():
-    return square.soft(geo(lathe([(0, 0), (0.011, 0.004), (0.026, 0.040), (0.036, 0.085), (0.020, 0.120), (0, 0.125)], 9)))
 
 
 # -- leaves, fruit: few faces, for there are many of them

@@ -162,8 +162,11 @@ def apart(g):
     """A Geo as the solids it was joined from."""
     bm, out = tkit.to_bm(g), []
     left = set(bm.verts)
-    while left:
-        some, todo = set(), [left.pop()]
+    for first in bm.verts[:]:                                            # in the order they were made: a set hands them out by where they lie in memory, another way each build
+        if first not in left:
+            continue
+        left.discard(first)
+        some, todo = set(), [first]
         while todo:
             v = todo.pop()
             some.add(v)

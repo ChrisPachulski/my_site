@@ -11,7 +11,7 @@ import places
 import props
 import tkit
 from polish.square import lay, made
-from tkit import TAU, ball, block, box, geo, join, lathe, loft, move, place, prism, scatter, shift, tube, turn
+from tkit import TAU, ball, block, box, geo, join, lathe, loft, merge, move, place, prism, scatter, shift, tube, turn
 
 _porch, _shrine = places.schola_porch, places.shrine
 FLOOR = 0.36                                                       # the porch's floor over the piazza
@@ -26,11 +26,31 @@ def take_out(m, layer, material, gone):
 
 
 def rolls():
-    """Three scrolls along z, their near end at z = 0: a plain one, one on a turned rod, a fat one tied round."""
+    """Three scrolls along z, their near end at z = 0, where the turns of the paper stand a hair in front of one another: one with a hollow heart, one on a
+    turned rod, a fat one on a rod with a knob. [paper, rod or None]"""
     def roll(r, long, knob):
-        rings = [(r * 0.34, 0.009), (r * 0.60, 0.0), (r * 0.72, 0.010), (r, 0.002), (r, -long)]
-        return turn(lathe(rings, 14), 'x', 90), turn(lathe([(0, 0.034), (knob, 0.028), (knob, 0.012), (knob * 0.5, 0.004), (knob * 0.5, -0.02), (0, -0.02)], 8), 'x', 90)
-    return [[geo(p) for p in roll(*size)] for size in ((0.034, 0.27, 0.010), (0.041, 0.30, 0.013), (0.050, 0.28, 0.016))]
+        heart = 0.30 * r
+        rings = [(heart, 0.012), (heart + 0.0015, 0.0)] if not knob else [(knob * 0.6, 0.004)]
+        rings += [(0.66 * r, 0.0025), (0.67 * r, -0.0030), (r, 0.0), (r * 0.99, -long)]
+        rod = lathe([(0, 0.030), (knob, 0.022), (knob * 0.8, 0.010), (knob * 0.55, -0.01)], 6) if knob else None
+        return turn(lathe(rings, 12), 'x', 90), rod and turn(rod, 'x', 90)
+    return [[p and geo(p) for p in roll(*size)] for size in ((0.0430, 0.27, 0), (0.0450, 0.29, 0.011), (0.0465, 0.28, 0.014))]
+
+
+def packed(corners, floor, gap=0.0940, off=0.049):
+    """Where scrolls lie in a three-cornered hole, end by end like cells in a comb: rows along its side number floor, each row in the hollows of the one under it."""
+    P = [np.array(c, dtype=float) for c in corners]
+    a, b, c = P[floor], P[(floor + 1) % 3], P[(floor + 2) % 3]
+    along = (b - a) / np.linalg.norm(b - a)
+    up = np.array([-along[1], along[0]])
+    up = up if np.dot(c - a, up) > 0 else -up
+    inside = lambda p: all(abs(np.cross(q - p_, p - p_)) / np.linalg.norm(q - p_) > off - 0.0015 and np.sign(np.cross(q - p_, p - p_)) == np.sign(np.cross(q - p_, s - p_)) for p_, q, s in ((P[0], P[1], P[2]), (P[1], P[2], P[0]), (P[2], P[0], P[1])))
+    best = []
+    for start in np.linspace(0, gap, 9)[:-1]:                          # shoved along until most go in
+        at = [a + along * (start + gap * (i + 0.5 * (row % 2))) + up * (off + 0.866 * gap * row) for row in range(5) for i in range(-2, 11)]
+        at = [p for p in at if inside(p)]
+        best = at if len(at) > len(best) else best
+    return best
 
 
 def cupboard(m, x, z):
@@ -69,36 +89,25 @@ def cupboard(m, x, z):
     for s in (-1, 1):
         for y0 in (0.44, 0.965):
             cx, cy, w, h = s * (half / 2 + 0.03), y0 + up / 4, half, up / 2 - 0.01
-            for ax, ay in ((0, -1), (-1, 0), (1, 0), (0, 1)):         # the four holes round a crossing, each piled from its own corner
-                for k in range(9):
-                    if r.random() < 0.35 and k > 4:
+            A, B, C, E, O = (-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2), (0, 0)
+            for hole, floor in (((A, B, O), 0), ((A, O, E), 0), ((B, C, O), 2), ((O, C, E), 2 if s > 0 else 0)):      # the four holes round a crossing, each piled on the board that bears it
+                spots = packed(hole, floor)
+                for px, py in spots:
+                    if r.random() < 0.09 and py > np.mean([q for _, q in spots]):      # one that is out on loan
                         continue
-                    row, col = (0, k) if k < 4 else (1, k - 4) if k < 7 else (2, k - 7)
-                    if ay == -1:                                      # the lower one: on the shelf
-                        px, py = (col - (3 - row) / 2) * 0.085, -h / 2 + 0.05 + 0.074 * row
-                        if abs(px) > w / 2 * (1 - (py + h / 2) / (h / 2)) - 0.09:
-                            continue
-                    elif ay == 1:                                     # the upper: in the V
-                        up_row = 0 if k == 0 else 1 if k < 3 else 2
-                        px, py = 0.090 * (k - (0, 1.5, 4)[up_row]) if k < 6 else 9.0, 0.082 + 0.078 * up_row
-                        if py > h / 2 - 0.05 or abs(px) > w / 2:
-                            continue
-                    else:                                             # the sides: down the slope toward the shelf
-                        px, py = ax * (w / 2 - 0.05 - 0.078 * col), (-0.5 + row) * 0.076
-                        if abs(py) > h / 2 * (abs(px) / (w / 2)) - 0.062:
-                            continue
-                    n = int(r.random() * 3)
-                    front = D / 2 - 0.045 - 0.07 * r.random()
-                    M = G @ place(cx + px, cy + py, front) @ tkit.rot('x', 3 * (r.random() - 0.5)) @ tkit.rot('z', 360 * r.random())
+                    n = 0 if r.random() < 0.5 else 1 + int(r.random() * 2)
+                    front = D / 2 - 0.036 - 0.012 * r.random() - (0.05 if r.random() < 0.07 else 0.0)
+                    M = G @ place(cx + px, cy + py, front) @ tkit.rot('z', 360 * r.random())
                     at.setdefault(n, []).append(M)
-                    if r.random() < 0.55:
-                        tags.append(G @ place(cx + px, cy + py - 0.004, front + 0.026, 12 * (r.random() - 0.5)) @ tkit.rot('z', 24 * (r.random() - 0.5)))
+                    if r.random() < 0.30:
+                        tags.append(G @ place(cx + px, cy + py - 0.004, front + (0.006 if n == 0 else 0.026), 12 * (r.random() - 0.5)) @ tkit.rot('z', 24 * (r.random() - 0.5)))
     for n, Ms in at.items():
-        for j, paper in enumerate(('stone-paper', 'stone-paper', 'stone-paper-old')):       # new, handled, and brown with age
-            some = [M for i, M in enumerate(Ms) if (0, 1, 0, 2, 1)[(i * 7 + n) % 5] == j]
+        for j, paper in enumerate(('stone-paper', 'stone-paper-old')):       # handled, and brown with age
+            some = [M for i, M in enumerate(Ms) if (0, 1, 0, 1, 0)[(i * 7 + n) % 5] == j]
             if some:
                 m.add(paper, scatter(kinds[n][0], some))
-        m.add(('stone-wood-worn', dark, brass)[n], scatter(kinds[n][1], Ms))
+        if n:
+            m.add((None, dark, 'stone-wood-worn')[n], scatter(kinds[n][1], Ms))
     m.add('stone-petal-red', scatter(geo(block(-0.009, 0.009, -0.052, 0.0, 0.0, 0.002, bevel=0)), tags))
     # bound books on the top shelf, some leaning, one lying down, a rail before them
     x_ = -W / 2 + 0.07
@@ -125,8 +134,8 @@ def cupboard(m, x, z):
     m.add('stone-leather', geo(lathe([(0.115, 0), (0.12, 0.01), (0.12, 0.22), (0.126, 0.235), (0.112, 0.235), (0.108, 0.05), (0, 0.05)], 24)).xf(T))
     m.add(brass, geo(join(*[lathe([(0.119, y), (0.124, y), (0.124, y + 0.014), (0.119, y + 0.014)], 24) for y in (0.03, 0.18)])).xf(T))
     up_ = [T @ place(0.055 * math.sin(2.4 * k) * (k > 0), 0.30 + 0.05 * r.random(), 0.055 * math.cos(2.4 * k) * (k > 0)) @ tkit.rot('z', 8 * (r.random() - 0.5)) @ tkit.rot('x', -90) for k in range(6)]
-    m.add('stone-paper', scatter(kinds[0][0], up_))
-    m.add(dark, scatter(kinds[0][1], up_))
+    m.add('stone-paper', scatter(kinds[1][0], up_))
+    m.add(dark, scatter(kinds[1][1], up_))
     m.add('stone-marble', geo(join(lathe([(0, 0), (0.07, 0), (0.07, 0.03), (0.04, 0.05), (0.035, 0.09), (0, 0.09)], 20), ball(0.062, (0, 0.21, 0), 2, (0.88, 1.15, 1.0)), lathe([(0.036, 0.08), (0.032, 0.15), (0, 0.16)], 14), ball(0.066, (0, 0.235, -0.012), 2, (0.92, 0.92, 0.98)), prism([(-0.010, 0), (0.010, 0), (0, 0.03)], 0.055, 0.074, 'z'))).xf(G @ place(0.46, H + 0.085, 0, 14)))
 
 
@@ -214,6 +223,71 @@ def schola_porch(w, d, ground):
     return m
 
 
+def rosette():
+    """The flower cut in the end of an altar's roll: eight petals round a boss, facing +z."""
+    out = [lathe([(0.022, 0.0), (0.018, 0.016), (0, 0.022)], 8)]
+    turn(out[0], 'x', 90)
+    for k in range(8):
+        a = TAU * k / 8
+        at = lambda q, b, z: (q * math.sin(a + b), q * math.cos(a + b), z)
+        out.append(tkit.Geo(np.array([at(0.020, 0, 0.004), at(0.062, -0.30, 0.010), at(0.090, 0, 0.004), at(0.062, 0.30, 0.010), at(0.058, 0, 0.018)]), np.array([0, 4, 1, 1, 4, 2, 2, 4, 3, 3, 4, 0]), np.full(4, 3)))
+    return merge([geo(out[0]), *out[1:]])
+
+
+def garland(m, faces):
+    """What is carved on an altar's long sides, whose planes are z = 0 in the frames faces: a swag of laurel as thick as an arm, its leaves lying over one another
+    both ways from the middle with fruit among them, bunches of grapes under it, hung by ribbons from two rams' heads. All in pieces laid by matrix."""
+    where = lambda t: np.array([0.47 * t, 0.49 + 0.27 * t * t, 0.010])
+    thick = lambda t: 0.030 + 0.046 * max(0.0, 1 - t * t) ** 0.8
+    marble = lambda g, mats: m.add('stone-marble', scatter(geo(g), [F @ M for F in faces for M in mats]))
+    ts = np.linspace(-1, 1, 15)
+    marble(tube([tuple(where(t)) for t in ts], [0.86 * thick(t) for t in ts], 6), [np.eye(4)])
+
+    V, F_ = [], []
+    for a in (math.radians(b) for b in (-72, -36, 0, 36, 72)):        # a ring of leaves about x, on a stem 1 thick, pointing along it: each folded on its rib, so that the light breaks there
+        up, side = np.array([0.0, math.sin(a), math.cos(a)]), np.array([0.0, math.cos(a), -math.sin(a)])
+        root, tip = 0.82 * up, np.array([1.22, 0, 0]) + 1.10 * up + 0.26 * math.sin(a) * side
+        half = root + 0.48 * (tip - root)
+        n = len(V)
+        V.extend([root, half + 0.36 * side, tip, half - 0.36 * side, half + 0.26 * up])
+        F_.extend([(n, n + 4, n + 1), (n + 1, n + 4, n + 2), (n + 2, n + 4, n + 3), (n + 3, n + 4, n)])
+    ring = tkit.Geo(np.array(V), np.array(F_).ravel(), np.full(len(F_), 3))
+    rows = []
+    for s in (-1, 1):
+        for row in reversed(range(12)):                               # each row lies over the roots of the next one out
+            t = s * (0.03 + 0.080 * row)
+            d = where(t + 0.01 * s) - where(t)
+            d /= np.linalg.norm(d)
+            M = np.eye(4)
+            M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = d, (-d[1], d[0], 0.0), (0, 0, 1), where(t)
+            rows.append(M @ tkit.rot('x', 9 if row % 2 else -9) @ np.diag([0.064, thick(t), thick(t), 1.0]))
+    marble(ring, rows)
+    berry = lathe([(0, -1.0), (0.80, -0.55), (1.0, 0.10), (0.62, 0.78), (0, 1.0)], 7)
+    fruit = []
+    for k in range(11):                                               # figs, apples, a poppy head, half sunk among the leaves
+        t, a = -0.80 + 0.16 * k, math.radians((38, -30, 8, 46, -12)[k % 5])
+        fruit.append(shift(*(where(t) + (thick(t) + 0.004) * np.array([0, math.sin(a), math.cos(a)]))) @ np.diag([0.021, 0.021, 0.021, 1.0]))
+    marble(berry, fruit)
+    grapes = []
+    for k in range(11):
+        q = 0.030 * (1 - k / 11) + 0.004
+        grapes.append(move(lathe([(0, -0.0135), (0.0115, -0.006), (0.0125, 0.004), (0, 0.0135)], 6), q * math.sin(2.4 * k), -0.0105 * k, 0.020 + 0.5 * q * (1 + math.cos(2.4 * k))))
+    marble(join(*grapes), [shift(0, 0.412, 0), *[shift(s * 0.525, 0.660, 0) @ np.diag([0.86, 0.86, 0.86, 1.0]) for s in (-1, 1)]])
+    path = [(0.045 * (v + 0.22 * math.sin(6.5 * v)), -0.27 * v, 0.012 + 0.010 * math.sin(7 * v + 4)) for v in np.linspace(0, 1, 7)]
+    ribbon = loft([[(x - w, y, 0.0), (x - w, y, z + 0.004), (x, y, z + 0.010), (x + w, y, z + 0.004), (x + w, y, 0.0)] for (x, y, z), w in zip(path, (0.007, 0.011, 0.014, 0.016, 0.018, 0.020, 0.021))])
+    marble(ribbon, [shift(x, 0.78, 0) @ tkit.rot('z', lean) @ np.diag([1, long, 1, 1.0]) for x, lean, long in ((0.605, 0, 1.05), (0.440, -14, 0.92), (-0.615, -10, 1.05), (-0.455, 5, 0.92))])      # its ends, blown out below the horns
+
+    skull = [(0.072, 0.026, 0.024), (0.062, 0.046, 0.056), (0.030, 0.053, 0.078), (-0.005, 0.049, 0.086), (-0.050, 0.036, 0.086), (-0.095, 0.029, 0.082), (-0.125, 0.033, 0.074), (-0.146, 0.026, 0.055), (-0.154, 0.012, 0.030)]      # brow, eyes, the long bent nose, the muzzle
+    head = [loft([[(w * math.sin(a), y, max(0.0, d * (0.35 + 0.65 * math.cos(a)))) for a in np.linspace(-1.9, 1.9, 9)] for y, w, d in skull])]
+    for q in (-1, 1):
+        curl = []
+        for v in np.linspace(0, 1, 13):                               # a ram's horn: out from the brow, back and down, and forward under the ear
+            a, reach = math.radians(75 - 370 * v), 0.052 * (1 - 0.62 * v)
+            curl.append((q * (0.080 - 0.010 * v - reach * math.cos(a) * 0.95), 0.016 + reach * math.sin(a), 0.026 + 0.046 * v))
+        head += [tube(curl, [0.026 * (1 - 0.80 * v) * (1.0 if j % 2 else 0.86) for j, v in enumerate(np.linspace(0, 1, 13))], 6), move(lathe([(0, -0.012), (0.012, -0.004), (0.010, 0.006), (0, 0.010)], 6), q * 0.038, 0.022, 0.062)]      # and the eye under it
+    marble(join(*head), [shift(s * 0.52, 0.84, 0) @ np.diag([1.08, 1.08, 1.0, 1.0]) for s in (-1, 1)])
+
+
 def altar(m, z):
     """The shrine's altar: a moulded block with a garland carved between two rams' heads, rolled ends, a fire in its bronze pan, and what has been
     brought today."""
@@ -229,22 +303,8 @@ def altar(m, z):
     for s in (-1, 1):
         roll = lathe([(0, -0.50), (0.05, -0.50), (0.06, -0.485), (0.10, -0.485), (0.115, -0.47), (0.115, -0.30), (0.095, -0.24), (0.095, -0.06), (0.110, -0.03), (0.110, 0.03), (0.095, 0.06), (0.095, 0.24), (0.115, 0.30), (0.115, 0.47), (0.10, 0.485), (0.06, 0.485), (0.05, 0.50), (0, 0.50)], 28)
         m.add('stone-marble', geo(move(turn(roll, 'x', 90), s * 0.70, 1.28, 0)).xf(G))
-    one = geo(prism([(0, 0), (0.30, 0.30), (0.34, 0.62), (0, 1.0), (-0.34, 0.62), (-0.30, 0.30)], -0.05, 0.22, 'z'))
-    for face, wide in ((0, 0.70), (180, 0.70)):
-        F = G @ tkit.rot('y', face) @ shift(0, 0, 0.42)
-        at = []
-        for k in range(25):                                         # leaves both ways from the garland's middle, three abreast
-            t = -1 + 2 * k / 24
-            x, y = 0.47 * t, 0.50 + 0.26 * t * t
-            slope = math.degrees(math.atan2(0.52 * t, 0.47))
-            for j in (-1, 0, 1):
-                at.append(F @ place(x, y, 0.012) @ tkit.rot('z', slope + (-90 if t < 0 else 90) * -1 + 28 * j) @ np.diag([0.075, 0.120, 0.16 + 0.08 * (j == 0), 1.0]))
-        m.add('stone-marble', scatter(one, at))
-        m.add('stone-marble', geo(tube([(0.47 * t, 0.50 + 0.26 * t * t, 0.012) for t in np.linspace(-1, 1, 21)], [0.022 + 0.030 * (1 - t * t) for t in np.linspace(-1, 1, 21)], 10)).xf(F))
-        m.add('stone-marble', scatter(geo(ball(0.031, (0, 0, 0), 2)), [F @ shift(0.47 * t, 0.50 + 0.26 * t * t - 0.005, 0.056) for t in np.linspace(-0.85, 0.85, 11)]))
-        for s in (-1, 1):
-            skull = join(ball(0.075, (0, 0, 0.02), 2, (0.80, 1.0, 0.62)), ball(0.048, (0, -0.085, 0.035), 2, (0.72, 1.25, 0.72)), *[tube([(q * (0.088 - 0.056 * (1 - t / 1.5) * math.cos(TAU * 1.15 * t)), 0.010 + 0.056 * (1 - t / 1.5) * math.sin(TAU * 1.15 * t), 0.022 + 0.055 * t) for t in [k / 16 for k in range(17)]], [0.026 * (1 - 0.82 * k / 16) for k in range(17)], 8) for q in (-1, 1)])
-            m.add('stone-marble', geo(move(skull, s * 0.52, 0.82, 0)).xf(F))
+    garland(m, [G @ tkit.rot('y', face) @ shift(0, 0, 0.42) for face in (0, 180)])
+    m.add('stone-marble', scatter(geo(rosette()), [G @ tkit.rot('y', face) @ shift(s * 0.70, 1.28, 0.485) for face in (0, 180) for s in (-1, 1)]))
     m.add('stone-bronze', geo(lathe([(0, 1.20), (0.12, 1.20), (0.14, 1.215), (0.24, 1.275), (0.27, 1.325), (0.285, 1.33), (0.283, 1.345), (0.262, 1.342), (0.22, 1.285), (0, 1.27)], 32)).xf(G))
     m.add('stone-soot', geo(lathe([(0, 1.300), (0.10, 1.305), (0.235, 1.300), (0, 1.26)], 20)).xf(G))
     r = tkit.rng('altar')

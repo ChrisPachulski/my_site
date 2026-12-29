@@ -333,7 +333,7 @@ def biped(name, h=1.72, bulk=1.0, species='human', skin='a', hair='stone-hair', 
     if cloak:
         cl = pleated([(0.3 * s * b, 0.2 * s), (0.26 * s * b, 0.7 * s), (0.2 * s * b, 1.3 * s), (0.13 * s * b, 1.46 * s)], 7, 0.07, squash=0.8)
         bmesh.ops.bisect_plane(cl, geom=cl.verts[:] + cl.edges[:] + cl.faces[:], plane_co=(0, 0, 0.03 * s), plane_no=(0, 0, 1), clear_outer=True)
-        bmesh.ops.solidify(cl, geom=cl.faces[:], thickness=0.012 * s)
+        tkit.thicken(cl, 0.012 * s)
         r.add('chest', cloak, move(cl, 0, 0, -0.04 * s))
         r.add('chest', cloak, lathe([(0.1 * s, 1.43 * s), (0.2 * s * b, 1.4 * s), (0.21 * s * b, 1.44 * s), (0.11 * s, 1.5 * s)], 12))
         r.add('chest', 'stone-gold', ell((0, 1.44 * s, 0.13 * s * b), (0.025 * s, 0.025 * s, 0.012 * s), 1))
@@ -374,7 +374,7 @@ def biped(name, h=1.72, bulk=1.0, species='human', skin='a', hair='stone-hair', 
     elif hat == 'veil':
         v = pleated([(0.16 * s, 1.2 * s), (0.125 * s, 1.5 * s), (0.105 * s, hy + 0.17 * s), (0.04 * s, hy + 0.215 * s)], 6, 0.05, squash=0.95)
         bmesh.ops.bisect_plane(v, geom=v.verts[:] + v.edges[:] + v.faces[:], plane_co=(0, 0, 0.045 * s), plane_no=(0, 0, 1), clear_outer=True)
-        bmesh.ops.solidify(v, geom=v.faces[:], thickness=0.01 * s)
+        tkit.thicken(v, 0.01 * s)
         r.add('head', cloak or cloth, v)
     # tails
     tl = tail or {'cat': 'thin', 'mouse': 'thin', 'fox': 'brush', 'raccoon': 'ring', 'kin': 'scale', 'boar': 'curl', 'badger': 'stub', 'bear': 'stub', 'stag': 'stub', 'goat': 'stub'}.get(species)
@@ -653,7 +653,7 @@ def dragon(name, size=1.0, hide='stone-scale-teal', belly='stone-scale-gold', me
             rim.append(bm.verts.new(pts[-1]))
             for a, b in zip(rim, rim[1:]):
                 bm.faces.new((c0, a, b))
-            bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.008 * s)
+            tkit.thicken(bm, 0.008 * s)
             r.add(bone, membrane, bm)
         sheet([wr] + tips, 'wing-hand.' + side, 0.03 * s)
         sheet([el, wr, tips[2], root], 'wing-fore.' + side, 0.03 * s)
@@ -725,7 +725,7 @@ def bird(name, kind='eagle', size=1.0):
                 vs = [bm.verts.new(p) for p in pair]
                 for i in range(1, len(vs) - 1):
                     bm.faces.new((vs[0], vs[i], vs[i + 1]))
-                bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.004 * size)
+                tkit.thicken(bm, 0.004 * size)
                 r.add(bone, 'stone-membrane', bm)
             continue
         # feathers: a row of blades along the arm, longer toward the tip

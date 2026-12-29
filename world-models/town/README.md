@@ -38,7 +38,9 @@ is changed to do reaches the south through it (see "The south's own makers" belo
     blender --background --python world-models/town/export_site.py -- --district south --out DIR    # a district's three
 
 It works at the boards' level of detail, leaves out what nobody in the piazza can see, and moves a few things (`BESIDE`, `civic.RING`, `left_out()`).
-`--cast` leaves everything but the figures byte for byte as it was. A whole build is not byte for byte the same as the last one.
+`--cast` leaves everything but the figures byte for byte as it was. The twelve files of the forecourt and the districts, and `backdrop.glb`, are byte for byte the same each time they are built from the same sources by the same Blender (seen with 5.3.1).
+What makes it differ is an order taken from where things lie in memory: going through a Python `set` of bmesh elements or by `id()` (use `dict.fromkeys`), adding to a bmesh after a bevel without `tkit.tidy()`,
+`bmesh.ops.solidify` called bare (use `tkit.thicken()`), and `hash()` of a string or `random` without a seed (use `tkit.h()` and `tkit.rng()`).
 
 | File | What it makes for the site |
 |---|---|
@@ -186,3 +188,23 @@ The makers of `folk.py`, `faces.py` and `cloth.py` are for the figures of all fo
 
 A function in `forecourt.py` that makes a `Person`, sets its pose, reaches its hands (`rests()`, `both_ends()`) and dresses it (`person()`), and an entry in `DAY` or `NIGHT`
 with the stand it takes. `src/world/village/plan.js` must have the same figure in `CAST` at the same place, and `posts.js` what it opens; `tests/unit/village.test.mjs` holds them together.
+
+### The company: who is about besides the keepers
+
+`COMPANY` in `forecourt.py`, and the one in `districts/south_people.py` for the street, hold everybody there is nothing to ask. A person made from nothing is 40 to 80 kB in the file and one of these is one
+or two, because each is built as a pose, a skeleton and what is in the hands, and the site lends the rest (`lent()` in `src/world/village/figures.js`; `src/world/README.md`, "Who is about").
+
+- **An entry** is `'name-d': (x, z, faces, somebody('name-d', height, breadth, pose, lend))`, and the same with `-n` for the animal in that place after hours. `lend` says whose body, whose head, whose hands
+  (`limbs`), and `dye`: the lender's cloth by name, then a ramp from `WORN`. Both lenders must be in the same file, so the street borrows from the street.
+- **What is held** is made by the pose, and is in the file once: give `holds='whoever-d'` to the second one who carries the same thing in the same hand. Such a figure keeps one tiny face, because
+  `export_site.py` cannot write a node without any.
+- **Hands do not close.** They are lent as they were made: `client` has a fist and a point, `watcher-d` a fist and a cup, the smiths a grip in each. Choose the lender for what is to be held.
+  The build prints `REACH` when a hand misses what it reaches for.
+- **What hangs** was made for one arm's position. A toga or a cloak wants `draped()`, which holds that arm so; under an apron or a cloak that is left off its shade is still baked in.
+- **Everybody has something of their own** to do or to hold: a roll, a purse, tablets, a lantern, a staff, a loaf, a hand on the hip. A tail that comes through a tunic is left off with `less=('tail',)`.
+- **Colour.** Most of `WORN` is wool and linen as they came, or dyed once and washed since. A strong colour (`people.CLOTH`) goes on one in ten.
+
+**The walk.** `strolling()`, `bowling()` and `chasing()` only set the arms and what they carry. The legs, the path and the pace are the site's (`walk()` in `figures.js`), from the plan.
+
+**The flock.** `pigeon()` is one bird on nine bones, with a closed wing (`fold`) and an open pair (`wing`, `tip`), of which the site shows one or the other. Only the left leg and wings are made: the site turns them over. Four coats and twelve birds are made of it there (`flock()`).
+`quill()` makes the open wing: nine flight feathers on the arm with the two bars across, nine on the hand, each lying half over the next, nearly white underneath.

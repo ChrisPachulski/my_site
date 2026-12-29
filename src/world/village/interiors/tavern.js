@@ -10,7 +10,7 @@ import { shaft, sparks, steam } from './air.js';
 import { paper } from './many.js';
 import { KIND } from './paints.js';
 import { pictures } from './pictures.js';
-import { letIn, photographed } from './sets.js';
+import { letIn, MADE, photographed } from './sets.js';
 
 const MID = 46.95;
 const TABLE = [-31.05, MID];
@@ -44,13 +44,18 @@ const LAID = `  if (uPhotos > 0.5 && kind == ${KIND.fresco} && p.x < LO.x + 0.05
     }
   }
   if (kind == ${KIND.fresco} && an.z > 0.6 && p.x < LO.x + 0.03 && abs(p.y - 1.95) < 0.32 && coat > 0.09) col = FRESCO1 * (0.80 + 0.38 * grime);      // a hair of the medallion that would be round the corner
-  // Fine marble for what he stands on.
-  if (kind == ${KIND.stone} && p.x < LO.x + 0.45 && abs(p.z - ${BUST.z.toFixed(4)}) < 0.22 && p.y > 0.95 && p.y < ${(BUST.foot + 0.01).toFixed(4)}) {
-    vec3 q = vP * 9.0; float vein_ = smoothstep(0.055, 0.0, abs(fbm(q.zy * 0.45 + q.x * 0.4 + 3.0) - 0.47)); float fine_ = fbm(q.zy * 3.1 + q.xz * 1.7);
-    vec3 own_ = vPaint.rgb * (0.80 + 0.26 * fine_) * mix(vec3(1.0), vec3(0.72, 0.70, 0.72), 0.55 * vein_); own_ = mix(own_, own_ * 1.2, edge * 0.7); col = mix(col, own_, uPhotos); h *= 1.0 - 0.92 * uPhotos; rough = mix(rough, 0.42, uPhotos);
-  }
 `;
-const photos = (day) => photographed({ day, painting: 'dice-players', scans: [BUST], laid: LAID });
+const photos = (day) => photographed({
+  wood: [
+    { paints: ['oak'], ...MADE.waxed },
+    { paints: ['oakdark'], ...MADE.hewn },
+    { paints: ['lacquer'], ...MADE.polished },
+  ],
+  stone: [
+    { paints: ['marble'] },
+  ],
+  day, painting: 'dice-players', scans: [BUST], laid: LAID,
+});
 const painted = (day, o) => { const own = pictures(day, o); return { ...own, words: { ...own.words, NIGHTLY: String(!day) } }; };
 // As smithy.js has them. The three: the lamp over the table, the lamps on the walls, and what comes in by the door.
 export const LOOK = {
@@ -72,6 +77,7 @@ const [HELD, WANTED] = [47, 50];                                       // what t
 const POST = 0.30;                                                    // seconds between one post of the cabinet and the next
 
 export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+  set.photos.grained(parts);
   const { THREE } = ctx;
   const day = mode === 'day';
   const G = set.ground;

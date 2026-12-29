@@ -54,6 +54,11 @@ async function paint({ THREE, renderer }, target, mesh, strips, pace, each) {
   const camera = new THREE.OrthographicCamera();
   mesh.frustumCulled = false;
   scene.add(mesh);
+  const before = renderer.getRenderTarget();                           // its program is made off the thread: drawn at once, the page waited for it
+  renderer.setRenderTarget(target);
+  const made = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(before);
+  await made;
   const color = new THREE.Color();
   for (let i = 0; i < strips; i += 1) {
     each(i);

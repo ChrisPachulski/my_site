@@ -79,14 +79,14 @@ export const PROPS = [
   { id: 'bellows', at: [25.8, 50.8], half: [0.7, 0.75] },
   { id: 'anvil', at: [23.8, 48.9], r: 0.4 },
   { id: 'trough', at: [24.1, 46.75], half: [0.35, 0.5] },
-  { id: 'counting-table', at: [24.2, 53.4], half: [0.5, 1] },
+  { id: 'counting-table', at: [24.2, 53.4], r: 1.5 },                  // round, with the client, the banker and the pot, as the tavern's is: the gap between table and client held whoever came along the shops
   { id: 'strongbox', at: [24.2, 55.1], r: 0.8 },
   { id: 'oven', at: [24.7, 66.6], half: [1.6, 1.6] },
   { id: 'loaves', at: [22.8, 69.2], half: [0.6, 0.95] },
   { id: 'bench', at: [-7.5, 55], half: [0.25, 0.92] },
   { id: 'bench', at: [7.5, 55], half: [0.25, 0.92] },
   ...[[-22, 36.5], [22, 36.5], [-22, 75.4], [22.6, 79.0]].map((at) => ({ id: 'brazier', at, r: 0.36 })),      // the third stood in a column of the library's porch: it is out in front of the porch's step
-  ...[[-25.6, 69.2], [-25.6, 63.03], [-25.6, 56.86], [-25.6, 50.69], [-25.6, 44.52], [-25.6, 38.35], [25.8, 65], [-25.4, 79]].map((at) => ({ id: 'amphora', at, r: 0.5 })),
+  ...[[-25.6, 69.2], [-25.6, 63.03], [-25.6, 56.86], [-25.6, 50.69], [-25.6, 44.52], [-25.6, 38.35], [25.8, 65], [-25.4, 79]].map((at) => ({ id: 'amphora', at, r: 0.38 })),      // the jars, and not the spill beside them: so one steps between them and the wall, beside the tavern's door and the assay room's
   ...[[-13, 80], [-19, 80], [26, 39.5], [26, 53], [-26, 39]].map((at) => ({ id: 'pot', at, r: 0.4 })),
   // The library's porch and the shrine's: columns, a rack, the altar, the cheeks of the steps, and the podium's edges, 1.7 m up.
   ...[-26, -22, -18, -14, -10, -6].map((x) => ({ id: 'library-column', at: [x, 77.4], r: 0.34 })),
@@ -98,8 +98,8 @@ export const PROPS = [
     { id: 'shrine-edge', from: [16 + 4.7 * s, 85.1], to: [16 + 4.7 * s, 89.1], r: 0.02 },
     { id: 'shrine-column', at: [16 + 3.95 * s, 85.8], r: 0.5 }, { id: 'shrine-column', at: [16 + 1.32 * s, 85.8], r: 0.5 }, { id: 'shrine-column', at: [16 + 3.95 * s, 88.5], r: 0.5 },
   ]),
-  // By Office hours the awnings' poles.
-  ...[0, 1, 2, 3, 4, 5].flatMap((i) => [-2.753, 2.753].map((d) => ({ id: 'awning-pole', at: [-24.33, 74.7 - 6.1667 * (i + 0.5) + d], r: 0.09, only: 'day' }))),
+  // By Office hours the awnings' poles. Where two awnings meet their poles stand 0.66 m apart: as thin as they are drawn, or nobody fits between them and whoever walks there is held.
+  ...[0, 1, 2, 3, 4, 5].flatMap((i) => [-2.753, 2.753].map((d) => ({ id: 'awning-pole', at: [-24.33, 74.7 - 6.1667 * (i + 0.5) + d], r: 0.02, only: 'day' }))),
   { id: 'awning-pole', at: [24.33, 69.6], r: 0.09, only: 'day' },      // the bakery's awning has one: where the other would stand is the oven's dome, and that corner hangs from the wall
   { id: 'firewood', at: [23.9, 68.6], half: [0.35, 0.25] },
   ...[-1, 1].map((s) => ({ id: 'porch-niche', at: [7.65 * s, 19.35], r: 0.35 })),
@@ -152,13 +152,40 @@ export const CAST = [
   // After hours the wyrmling comes alone.
   { id: 'companion-2', friend: 0, at: [-1.95, 34.75], faces: [-1.07, 34.28], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-2' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
   { id: 'companion-3', friend: 1, at: [-1.6, 35.75], faces: [-1.46, 34.76], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-3' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
-  { id: 'player-a', at: [-23.6, 46.3], faces: [-23.6, 47.4], pose: 'sit', verb: 'ask', keeper: 'grandline', ...who('player-d1', 'player-n1') },
-  { id: 'player-b', at: [-23.6, 48.5], faces: [-23.6, 47.4], pose: 'sit', verb: 'ask', keeper: 'grandline', ...who('player-d0', 'player-n0') },
-  { id: 'watcher', at: [-22.2, 47.4], faces: [-23.6, 47.4], pose: 'stand', verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
-  { id: 'smith', at: [23.7, 48.1], faces: [23.7, 49.1], pose: 'strike', verb: 'ask', keeper: 'recask', ...who('caster', 'badger-smith') },
-  { id: 'apprentice', at: [25.2, 51.5], faces: [25.2, 50.5], pose: 'hold', verb: 'ask', keeper: 'recask', ...who('caster-boy', 'bellows-mouse') },
-  { id: 'banker', at: [24.95, 53.3], faces: [23.9, 53.3], pose: 'sit', verb: 'ask', keeper: 'mortgage-ops', ...who('changer', 'raccoon-banker') },
-  { id: 'client', at: [22.9, 53.7], faces: [23.9, 53.7], pose: 'point', verb: 'ask', keeper: 'mortgage-ops', ...who('client-d', 'client-n') },
+  // The six nearest the visitor have a shadow of the shader's (index.js, nearest()). shade: what the others have in its place (figures.js, shaded()): nought is a
+  // soft spot under the feet, more is how dark a long one from the sun is besides.
+  // Who is about besides the keepers: nobody to ask. Their bodies are lent by the others (world-models/town/forecourt.py, COMPANY, which has the same places;
+  // where they stand is the storyboard's, cast_place.py, but for the pair by the fountain, who leave the way round it free).
+  // On the fountain's step with a jar, and beside her; on the Workshop's steps with a roll; two pairs talking.
+  ...[
+    ['talk-a', [3.4, 46.6], [4.5, 45.4]], ['talk-b', [4.5, 45.4], [3.4, 46.6]], ['chat-a', [-9.6, 40.6], [-8.2, 41.3]], ['chat-b', [-8.2, 41.3], [-9.6, 40.6]],
+    ['water', [4.34, 55.85], [2, 53.6]], ['dabble', [3.8, 54.15], [0, 54.15]], ['reader', [-6.2, 32.08], [-4.8, 40]],
+    // Four in a knot on the open paving, a child among them; two by the way into the street; one at the bakery's loaves, one before the shops across from it.
+    ['knot-a', [-3.62, 44.55], [-4.65, 44.4]], ['knot-b', [-4.45, 43.38], [-4.65, 44.4]], ['knot-c', [-5.65, 44.25], [-4.65, 44.4]], ['knot-d', [-4.8, 45.42], [-4.6, 44.4]],
+    ['mouth-a', [-4.4, 72.6], [-5.6, 71.7]], ['mouth-b', [-5.6, 71.7], [-4.4, 72.6]], ['customer', [22.7, 70.6], [22.8, 69.3], 0.4], ['shopper', [-23.1, 65.6], [-26, 65.9], 0.3],
+    // Behind each stall and before it.
+    ['seller-a', [-15.18, 44.27], [-14.15, 47.09], 0.3], ['buyer-a', [-15.88, 46.64], [-14.9, 44.9], 0.5], ['seller-b', [-16.41, 64.9], [-15.38, 62.08], 0.3],
+    ['buyer-b', [-12.75, 65.45], [-14.5, 65.55], 0.5], ['seller-c', [13.08, 66.95], [12.05, 64.13], 0.3], ['buyer-c', [15.08, 64.36], [14.6, 66.1], 0.5],
+    // At the library, one speaking from its porch, after hours an owl with a light over its hand, and three who listen.
+    ['speaker', [-16.7, 77.2], [-19.5, 73.6], 0], ['listen-a', [-20.2, 72.8], [-16.7, 77.2], 0.5], ['listen-b', [-18.2, 73], [-16.7, 77.2], 0.5], ['listen-c', [-16.4, 73.7], [-16.7, 77.2], 0.5],
+  ].map(([id, at, faces, shade = 0.62]) => ({ id, at, faces, pose: 'stand', shade, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
+  // On the bench, one telling and one hearing.
+  ...[['teller', [-7.5, 54.42], [0, 54.42]], ['hearer', [-7.5, 55.03], [0, 55.03]]].map(([id, at, faces]) => ({ id, at, faces, pose: 'sit', shade: 0.5, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
+  { id: 'player-a', at: [-23.6, 46.3], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-d1', 'player-n1') },
+  { id: 'watcher', at: [-22.2, 47.4], faces: [-23.6, 47.4], pose: 'stand', shade: 0.4, verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
+  { id: 'player-b', at: [-23.6, 48.5], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-d0', 'player-n0') },
+  { id: 'smith', at: [23.7, 48.1], faces: [23.7, 49.1], pose: 'strike', shade: 0.3, verb: 'ask', keeper: 'recask', ...who('caster', 'badger-smith') },
+  { id: 'apprentice', at: [25.2, 51.5], faces: [25.2, 50.5], pose: 'hold', shade: 0, verb: 'ask', keeper: 'recask', ...who('caster-boy', 'bellows-mouse') },
+  { id: 'banker', at: [24.95, 53.3], faces: [23.9, 53.3], pose: 'sit', shade: 0, verb: 'ask', keeper: 'mortgage-ops', ...who('changer', 'raccoon-banker') },
+  { id: 'client', at: [22.9, 53.7], faces: [23.9, 53.7], pose: 'point', shade: 0.3, verb: 'ask', keeper: 'mortgage-ops', ...who('client-d', 'client-n') },
+  // Three walk, round and round (figures.js, walk()): path, how fast, how far along it at first, which arm swings. One crosses with a sack on the shoulder, one goes
+  // down one side of the way line and up the other, one comes out of the street with a basket on the head and goes back into it, between the stones of its crossing. at is a stall, a bench and the cart, for the pigeons' reason.
+  { id: 'porter', at: [-14.6, 65.4], faces: [-14.6, 66.4], pose: 'walk', verb: null, keeper: null, pace: 0.95, from: 21, free: ['L'], path: [[-18, 37.6], [-3, 37.4], [6.5, 42.4], [13.2, 50], [12.2, 62], [10.6, 69.5], [1, 68], [0.5, 77], [-5, 75], [-10.4, 70.5], [-19, 70], [-19.5, 56], [-19, 47]], ...who('porter-d', 'porter-n') },
+  { id: 'stroller', at: [7.5, 55], faces: [7.5, 56], pose: 'walk', robe: true, verb: null, keeper: null, pace: 0.7, from: 3, free: ['R'], path: [[1.4, 36.6], [1.4, 47.8], [5.2, 51], [6.1, 55], [5.2, 59], [1.5, 62.4], [1.5, 73], [-1.5, 73], [-1.5, 62.4], [-5, 59.2], [-6, 55], [-5, 50.8], [-1.4, 47.8], [-1.4, 36.6]], ...who('stroller-d', 'stroller-n') },
+  { id: 'comer', at: [3.3, 84.4], faces: [3.3, 85.4], pose: 'walk', verb: null, keeper: null, pace: 0.9, from: 2, free: ['L'], path: [[-0.78, 90], [-0.78, 79.5], [-3, 76.4], [-2.9, 68], [-2.4, 65.4], [2.4, 65.4], [7.2, 64.4], [9, 68.2], [4, 72.4], [0.78, 79], [0.78, 90]], ...who('comer-d', 'comer-n') },
+  // The pigeons, by Office hours: twelve, three to a mesh. flock: the first's number, how many; roosts: where they settle, the first where they are met. at is the bench: whoever
+  // is of the cast is solid there (ground.js), and it is so already. Nobody to ask.
+  ...[0, 3, 6, 9].map((first, i) => ({ id: 'pigeons-' + (i + 1), at: [7.5, 55], faces: [7.5, 56], pose: 'flock', verb: null, keeper: null, flock: [first, 3], roosts: [[9.6, 59.2], [-9.6, 60.6], [-10.4, 46.4], [10.2, 41.4], [6.2, 71.6]], day: { kind: 'birds', figure: 'pigeon' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } })),
 ];
 
 export const KEEPER_VERB = { ask: 'Ask', call: 'Call' };
