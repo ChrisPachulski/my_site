@@ -87,7 +87,7 @@ def desk():
         for y, h in ((0.700, 0.150), (0.490, 0.210), (0.240, 0.220)):
             room.add(PANEL, block(-0.265, 0.265, y - h / 2, y + h / 2, 0, 0.016, bevel=0.007), B, dice=0.2, grain='x', tone=0.3 + 0.1 * k)
             room.add(BRASS, geo(ball(0.015, (0, y, 0.026), 1)), B, soft=True)
-    # The clerk's end of it: ink, a pen, wax, a bell, a candle.
+    # The clerk's end of it: ink, a pen, wax, a candle.
     I = D @ shift(0.64, TOP + 0.0024, -0.290)
     room.add('verde', block(-0.120, 0.120, 0, 0.020, -0.062, 0.062, bevel=0.006), I, tone=0.4)
     for x, mat in ((-0.060, 'customs-wax'), (0.060, 'soot')):
@@ -102,9 +102,6 @@ def desk():
         rows.append([(p[0] + 0.010 * t, p[1] - 0.45 * wide, p[2] - wide), (p[0] + 0.002, p[1], p[2] - 0.0012), (p[0] - 0.002, p[1] + 0.001, p[2] + 0.0012), (p[0] + 0.008 * t, p[1] - 0.45 * wide * 0.7, p[2] + wide * 0.7)])
     room.add('customs-letter', geo(loft(rows)), quill, tone=0.85, soft=True)
     kit.candle(D @ shift(-0.30, TOP + 0.0024, -0.285), 2.2, 0.125, 0.0135, BRASS)
-    B = D @ shift(0.885, TOP + 0.0024, 0.27)                     # a bell with a button
-    room.add('walnutdark', lathe([(0, 0), (0.046, 0), (0.048, 0.006), (0.042, 0.014), (0, 0.014)], 24), B)
-    room.add(BRASS, [lathe([(0.041, 0.018), (0.043, 0.022), (0.038, 0.040), (0.024, 0.054), (0.008, 0.059), (0, 0.059)], 26), lathe([(0, 0.057), (0.005, 0.057), (0.005, 0.066), (0.010, 0.069), (0.008, 0.074), (0, 0.075)], 14)], B, soft=True)
 
 
 # -- the letter
