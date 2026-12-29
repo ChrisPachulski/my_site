@@ -119,6 +119,22 @@ def woodpile(long=3.2, high=5):
 
 # -- the jars
 
+def sand_bed(m, b, z0, z1, feet):
+    """What a jar with a point for a foot is stood in: sand behind a board on edge, along the wall's foot from z0 to z1, heaped a little round each foot."""
+    out = 0.555
+    b.build(GREY, [bar((FACE - out, 0.035, z0 - 0.05), (FACE - out, 0.050, z1 + 0.04), 0.030, 0.165, about=(0, 1, 0))])
+    b.build(WORN, [bar((FACE - 0.09, 0.035, z), (FACE - out + 0.01, 0.035, z), 0.028, 0.150, about=(0, 1, 0)) for z in (z0, z1)])
+    b.build(DARK, [bar((FACE - out - 0.030, -0.10, z), (FACE - out - 0.034, 0.165, z), 0.042, 0.034) for z in ([z0 + 0.12, (z0 + z1) / 2, z1 - 0.10] if z1 - z0 > 1 else [z0 + 0.10, z1 - 0.10])])
+    n, across = round((z1 - z0) / 0.153), (0.09, 0.24, 0.37, 0.45, out - 0.012)
+    high = lambda o, z: 0.052 + 0.018 * math.sin(5.1 * z + 7 * o) + 0.040 * sum(math.exp(-((z - f) / 0.085) ** 2 - ((o - 0.38) / 0.13) ** 2) for f in feet)      # noqa: E731
+    P = [(FACE - o, high(o, z), z) for z in np.linspace(z0 + 0.01, z1 - 0.01, n + 1) for o in across]
+    k = len(across)
+    F = [(k * i + j, k * i + j + 1, k * (i + 1) + j + 1, k * (i + 1) + j) for i in range(n) for j in range(k - 1)]
+    g = tkit.Geo(np.array(P), np.array(F).ravel(), np.full(len(F), 4))
+    a, c, d = (g.V[i] for i in F[0][:3])
+    m.add('stone-sand', whole(g if np.cross(c - a, d - a)[1] > 0 else tkit.Geo(g.V, np.array(F)[:, ::-1].ravel(), g.C)))
+
+
 def jars():
     """Empty wine jars by the back doors, in the town's frame: leant on the wall, no two of a potter's side by side, one on its side, one broken where it
     was dropped, and small ones back in their crate."""
@@ -128,8 +144,10 @@ def jars():
     BUFF, PALE, ROSE, OCHRE = 'stone-clay-buff', 'stone-clay-pale', 'stone-clay-rose', 'stone-clay-ochre'
 
     def up(mat, z, k, yaw, lean, out=0.40, tip=0.0):
-        """One with its point trodden a thumb deep into the earth (which lies at -0.03), its shoulder on the kerb of the wall behind it."""
+        """One with its point sunk a hand deep in the sand, its shoulder on the kerb of the wall behind it."""
         lay(m, mat, jar, shift(FACE - out, -0.078, z) @ rot('z', -lean) @ rot('x', tip) @ rot('y', yaw) @ size(k))
+    sand_bed(m, b, 68.44, 70.17, (68.68, 68.985, 69.29, 69.60, 69.925))
+    sand_bed(m, b, 40.71, 41.46, (40.92, 41.24))
     for row in ((BUFF, 68.68, 1.08, 78, 20.5), (ROSE, 68.985, 1.02, 100, 20.0, 0.40, 2.0), (PALE, 69.29, 0.96, 60, 19.0, 0.41, -1.5), (BUFF, 69.60, 1.10, 95, 21.0), (OCHRE, 69.925, 1.05, 72, 21.5, 0.41, 4.0)):
         up(*row)
     lay(m, ROSE, jar, place(-39.70, 0.104, 69.86, 212) @ rot('x', 87.5) @ rot('y', 38) @ size(1.04))

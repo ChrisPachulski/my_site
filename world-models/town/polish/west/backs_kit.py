@@ -406,10 +406,9 @@ def amphora():
 
 
 def jar(kind='dressel1'):
-    """An empty wine jar at its true size (jars.py): thirty-two sides, strap handles, a rolled lip, the ridge a finger left round its shoulder."""
+    """An empty wine jar at its true size (jars.py): thirty-two sides, strap handles, a rolled lip."""
     _, nr, ny = jars.JARS[kind][3]
-    w = jars.wall(kind, 0.540) + 0.0028
-    return square.skins([jars.body(kind), jars.finger().xf(shift(0, 0.540, 0) @ size(w, 0.009, w)), jars.lip(jars.JARS[kind][3][0]).xf(shift(0, ny, 0) @ size(nr))])
+    return square.skins([jars.body(kind), jars.lip(jars.JARS[kind][3][0]).xf(shift(0, ny, 0) @ size(nr))])
 
 
 def snapped_jar():
