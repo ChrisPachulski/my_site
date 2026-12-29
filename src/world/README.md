@@ -713,12 +713,12 @@ What holds the card (each big material takes it up to 0.6 s on a first visit, an
 touched the page for `HANDS_OFF_MS`, and none in the first moment of the page (`still()` in `engine.js`). The shadows come after them: a question to a card that is busy
 holds the page's thread. A hand on its way to the walk button ends the waiting (`walk.prepare(true)`). Only the register
 on screen is built, again after a switch; the page does not draw it. Not for a visitor who saves data, on a slow connection or with little memory.
-Who walks sooner hurries it (`engine.hurry()`), may walk into the doorway meanwhile (`ROPE` in `walk.js`: as far as the still at its end holds), and the HUD says
+Who walks sooner hurries it (`engine.hurry()`), may walk into the doorway meanwhile (`ROPE` in `walk.js`: as far as the still at its end holds; a change of either needs `CELLS` in `doorway.js` looked at again, from there), and the HUD says
 there that the town is on its way.
 
 **The people at the hand-over.** The door does not wait for everybody's own body: those on the square stand there made of a coarse copy (`coarse()` in
 `figures.js`, a corner every 35 mm), alive and to be asked, and get their own within a second or two of the town standing, all in one step (`fill()` in `village/index.js`). From the
-doorway nobody is nearer than eighteen metres.
+doorway nobody is nearer than eighteen metres. In the still they have a layer of their own (`people` in `CELLS`), upright and where the town has them when it comes, since nobody walks before it stands.
 
 **The door.** Once the room is up the engine fetches `doorway.js` (a chunk of its own) and one picture,
 `public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. That is all the page
