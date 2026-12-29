@@ -167,7 +167,7 @@ export const CAST = [
     ['seller-a', [-15.18, 44.27], [-14.15, 47.09], 0.3], ['buyer-a', [-15.88, 46.64], [-14.9, 44.9], 0.5], ['seller-b', [-16.41, 64.9], [-15.38, 62.08], 0.3],
     ['buyer-b', [-12.75, 65.45], [-14.5, 65.55], 0.5], ['seller-c', [13.08, 66.95], [12.05, 64.13], 0.3], ['buyer-c', [15.08, 64.36], [14.6, 66.1], 0.5],
     // At the library, one speaking from its porch, after hours an owl with a light over its hand, and three who listen.
-    ['speaker', [-16.75, 77], [-19.5, 73.6], 0], ['listen-a', [-20.2, 72.8], [-16.75, 77], 0.5], ['listen-b', [-18.2, 73], [-16.75, 77], 0.5], ['listen-c', [-16.4, 73.7], [-16.75, 77], 0.5],
+    ['speaker', [-16.7, 77.2], [-19.5, 73.6], 0], ['listen-a', [-20.2, 72.8], [-16.7, 77.2], 0.5], ['listen-b', [-18.2, 73], [-16.7, 77.2], 0.5], ['listen-c', [-16.4, 73.7], [-16.7, 77.2], 0.5],
   ].map(([id, at, faces, shade = 0.62]) => ({ id, at, faces, pose: 'stand', shade, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
   // On the bench, one telling and one hearing.
   ...[['teller', [-7.5, 54.42], [0, 54.42]], ['hearer', [-7.5, 55.03], [0, 55.03]]].map(([id, at, faces]) => ({ id, at, faces, pose: 'sit', shade: 0.5, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
