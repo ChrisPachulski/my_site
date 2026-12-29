@@ -94,6 +94,7 @@ const MAX_PIXEL_RATIO = 2;
 // comes back, or switches and switches back to compare; past that a switch is unlikely and the
 // room (some hundreds of megabytes) goes. A build beside the page runs in slices of SLICE_MS.
 const HOLD_MS = 10000;
+const LOST_MS = 1000;                            // a graphics context that is gone is heard of within this
 const SLICE_MS = 10;
 // The light pool: three shades every fragment of every lit material with every light in the scene,
 // and on this machine a frame at 36 lights costs four times one at 16. The stations' own lights
@@ -820,7 +821,11 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   renderer.shadowMap.autoUpdate = false;                            // drawn on build and on change only
   renderer.debug.onShaderError = (gl, program, vs, fs) => {
     const log = [gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs), gl.getProgramInfoLog(program)].filter(Boolean).join('\n');
-    fail(new Error('world: a shader did not compile: ' + log.slice(0, 400)));
+    const broken = () => fail(new Error('world: a shader did not compile: ' + log.slice(0, 400)));
+    // A shader that is broken says where. One that says nothing was asked after when the graphics context was gone, which the page hears of a moment later:
+    // that is no fault of the shader, and the room comes back (onRestored).
+    if (log) broken();
+    else contextWent().then((went) => went || broken());
   };
 
   const camera = new THREE.PerspectiveCamera(50, 1, NEAR, 1200);
@@ -1294,6 +1299,18 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   io.observe(canvas);
   document.addEventListener('visibilitychange', breathing);
 
+  // Whether the graphics context is gone, or turns out to be within LOST_MS: until the page is told, all that is asked of it fails without a word.
+  async function contextWent() {
+    const gen = generation;
+    if (!lost && !renderer.getContext().isContextLost()) await new Promise((go) => setTimeout(go, LOST_MS));
+    return lost || gen !== generation || renderer.getContext().isContextLost();
+  }
+  // Resolves with the room once it stands again after a loss, or with null when it will not.
+  const waiting = new Set();
+  const standsAgain = () => new Promise((go) => waiting.add(go));
+  const stands = (r) => { for (const go of waiting) go(r); waiting.clear(); };
+  listeners.error.add(() => stands(null));
+
   // Context loss: every room is freed at once, while the context is lost and its delete calls are
   // no-ops (freed after the restore, three would delete the old context's objects on the new
   // one). On restore three has rebuilt its own GL state, so the current register is built again
@@ -1328,6 +1345,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       draw();
       breathing();
       hung(r);
+      stands(r);
     }).catch(fail);
   };
   canvas.addEventListener('webglcontextlost', onLost);
@@ -1414,8 +1432,8 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       performance.mark('walk:town');                                    // for scripts/measure-walk.mjs, which has no other way to know on a build
       freeScores = null;
       request();
-    })().catch((e) => {
-      if (disposed || lost) return;
+    })().catch(async (e) => {
+      if (disposed || await contextWent()) return;
       console.warn('world: the village did not build', e);             // the room goes on without it, its door on the sky
       annexOf = null;
     }).finally(() => {
@@ -1663,7 +1681,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // The first register, then the first frame.
   try {
     resize();
-    const r = await roomFor(mode, { warm: true, first: true });
+    const r = await roomFor(mode, { warm: true, first: true }) ?? (lost && !failed ? await standsAgain() : null);
     if (failed) throw failed;
     if (!r) throw new Error('world: the context was lost while the room was built');
     applyRoom(r);
@@ -1705,6 +1723,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     renderer.dispose();
     canvas.remove();
     fade.remove();
+    stands(null);
     for (const set of Object.values(listeners)) set.clear();
   }
 
@@ -1824,13 +1843,16 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     },
     async annex(make, { ahead = false } = {}) {
       aheadMake = ahead ? make : null;
-      if (ahead) {
-        if (room) await furnish(room, pacer(false), make);
-        return !!room?.annex;
+      if (!ahead) annexOf = make;
+      for (;;) {
+        const gen = generation;
+        if (ahead && room) await furnish(room, pacer(false), make);
+        else if (!ahead && make) await Promise.all(Object.values(rooms).map((r) => furnish(r, pacer(true))));
+        if (gen === generation || !make || room?.annex) return !!room?.annex;
+        // The context went while it was built, and what there was of it: once the room stands again it is built anew.
+        if (!room && !(await standsAgain())) return false;
+        if (disposed || (ahead ? aheadMake : annexOf) !== make) return !!room?.annex;
       }
-      annexOf = make;
-      if (make) await Promise.all(Object.values(rooms).map((r) => furnish(r, pacer(true))));
-      return !!room?.annex;
     },
     // The visitor has come while it was being built ahead.
     hurry() {

@@ -826,8 +826,13 @@ def ring_handle():
 
 
 def fire_bowl():
-    """The bowl of a brazier, 0.68 m across a rim that is rolled at its edge."""
-    return lathe([(0, 1.030), (0.040, 1.032), (0.110, 1.058), (0.190, 1.100), (0.250, 1.168), (0.282, 1.245), (0.290, 1.296), (0.334, 1.314), (0.341, 1.328), (0.330, 1.341), (0.276, 1.336), (0.262, 1.250)], 28)
+    """The bowl of a brazier, black with use, up to where its rim begins."""
+    return lathe([(0, 1.030), (0.040, 1.032), (0.110, 1.058), (0.190, 1.100), (0.250, 1.168), (0.282, 1.245), (0.290, 1.296)], 28)
+
+
+def fire_rim():
+    """Its rim, 0.68 m across and rolled at the edge: hands and the wind keep the metal bare."""
+    return lathe([(0.290, 1.296), (0.334, 1.314), (0.341, 1.328), (0.330, 1.341), (0.276, 1.336), (0.262, 1.250)], 28)
 
 
 def soot_in():
@@ -853,16 +858,15 @@ def fire_bed(m, y, r, seed):
 
     def spot(q, lift):
         a, d = rr.random() * TAU, r * 0.92 * math.sqrt(rr.random())
-        return shift(d * math.sin(a), y + lift + 0.030 * (1 - d / r), d * math.cos(a)) @ rot('y', 360 * rr.random()) @ rot('x', 360 * rr.random()) @ size(q * (0.75 + 0.6 * rr.random()))
-    lay(m, 'stone-soot', lump, [spot(0.021, 0.010) for _ in range(12)], 'day')
-    lay(m, 'lit-ember', lump, [spot(0.029, 0.026) for _ in range(30)], 'night')
+        return shift(d * math.sin(a), y + lift + 0.062 * (1 - (d / r) ** 2), d * math.cos(a)) @ rot('y', 360 * rr.random()) @ rot('x', 360 * rr.random()) @ size(q * (0.75 + 0.6 * rr.random()))
+    lay(m, 'stone-soot', lump, [spot(0.026, 0.004) for _ in range(20)], 'day')
+    lay(m, 'lit-ember', lump, [spot(0.031, 0.022) for _ in range(34)], 'night')
     lay(m, 'stone-soot', lump, [spot(0.028, 0.026) for _ in range(12)], 'night')
     stick = made('stick', lathe, [(0, -0.5), (0.80, -0.49), (1.0, -0.42), (0.98, 0.46), (0, 0.49)], 6)
     for k in range(3):
         a = 120 * k + 50 * rr.random()
-        S = shift(0, y + 0.050 + 0.012 * k, 0) @ rot('y', a) @ shift(0.04 * (rr.random() - 0.5), 0, r * 0.38) @ rot('x', 78 + 8 * rr.random())
-        lay(m, 'stone-soot', stick, S @ size(0.017, 0.17, 0.017))
-        lay(m, 'stone-bark', stick, S @ shift(0, 0.115, 0) @ size(0.0168, 0.10, 0.0168))
+        S = shift(0, y + 0.082 + 0.012 * k, 0) @ rot('y', a) @ shift(0.04 * (rr.random() - 0.5), 0, r * 0.56) @ rot('x', 80 + 7 * rr.random())
+        lay(m, 'lit-char', stick, S @ size(0.025, 0.27, 0.025))               # its inner end in the fire (finish.js, char)
 
 
 def torch(which=0):
@@ -901,12 +905,13 @@ def torch(which=0):
         m.add('stone-iron', lathe([(0.158, 1.108), (0.176, 1.108), (0.178, 1.122), (0.176, 1.136), (0.158, 1.136), (0.158, 1.108)], 24))
         lay(m, 'stone-iron', ring, [own @ rot('y', 60 + 180 * k) @ shift(0, 1.262, 0.272) for k in range(2)])
         lay(m, 'stone-bronze', made('leg-leaf', leaf_up, 0.036, 0.16, (0.010, 0.014, 0.017, 0.022, 0.032, 0.050, 0.058)), [T @ shift(0, 1.110, 0.172) @ size(0.8) for T in thirds])
-    lay(m, 'stone-bronze' if even else 'stone-copper', made('bowl', fire_bowl), own)
+    lay(m, 'stone-sooty', made('bowl', fire_bowl), own)
+    lay(m, 'stone-bronze' if even else 'stone-copper', made('bowl-rim', fire_rim), own)
     lay(m, 'stone-soot', made('soot', soot_in), own)
     r = 0.252                                                         # the grate
     lay(m, 'stone-iron', made('grate-bar', block, -0.006, 0.006, -0.5, 0.5, -0.004, 0.004, 0.001), [own @ shift(x, 1.262, 0) @ rot('x', 90) @ size(1, 2 * math.sqrt(r * r - x * x), 1) for x in (-0.19, -0.095, 0.0, 0.095, 0.19)])
     fire_bed(m, 1.276, 0.250, which)
-    m.add('lit-blaze', props.flames(0.22, 0.56, 7, 'brazier').xf(shift(0, 1.275, 0)), 'night')
+    m.add('lit-blaze', props.flames(0.22, 0.56, 7, 'brazier', heap=0.05).xf(shift(0, 1.290, 0)), 'night')
     m.light((0, 1.8, 0), 'lit-fire', 260.0, 0.25, 'night')
     return m
 

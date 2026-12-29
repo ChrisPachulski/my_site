@@ -4,14 +4,26 @@
 // a fold that is turned edge on is bright, one that comes back lies over the one behind, and the rays in it all rise to the zenith, as they do.
 // Each: which way it hangs (its middle, degrees east of north), how far off, how far along it goes to either hand, its strength and a number of its own.
 // Lengths are in heights of the hem. Nothing is imported here: the tests read the finishes without a browser.
+//
+// That is far too much to work out for every spot of sky and wet stone in every frame. It is drawn into two pictures of the whole sky (paintSky(), sky.js),
+// round the compass one way and up the other: a sharp one, a strip of it a frame, and a small soft one, as wet stone shows it. Whoever wants the aurora reads those.
 const HUES = 'const vec3 auTeal = vec3(0.05, 0.86, 0.80); const vec3 auPale = vec3(0.62, 0.72, 0.98); const vec3 auViolet = vec3(0.46, 0.20, 0.98); const vec3 auRose = vec3(0.86, 0.14, 0.62);';
 const SHEETS = [
   { to: 4, off: 2.75, ends: [-7.5, 6.0], strength: 1, own: 0 },
   { to: 141, off: 3.0, ends: [-2.8, 4.9], strength: 0.85, own: 7.3 },
 ];
+export const skyMap = { sharp: { value: null }, soft: { value: null } };      // uniforms: the two pictures
+// What reads one: auroraAt(d), d a unit vector, from the picture that the shader has as its uniform auMap.
+export const AURORA_READ = `
+uniform sampler2D auMap;
+vec3 auroraAt(vec3 d) { return d.y <= 0.0 ? vec3(0.0) : textureLod(auMap, vec2(0.5 + 0.15915494 * atan(d.x, -d.z), d.y), 0.0).rgb; }`;
+// What draws one: a fragment shader over the whole picture.
+export const auroraPicture = (o) => `varying vec2 vUv; uniform float time;
+${aurora(o)}
+void main() { float a = (vUv.x - 0.5) * 6.2831853; float r = sqrt(max(1.0 - vUv.y * vUv.y, 0.0)); gl_FragColor = vec4(auroraOf(vec3(sin(a) * r, vUv.y, -cos(a) * r), time), 1.0); }`;
 export const skyClock = { value: 0 };                                 // seconds, for all that moves with the sky; the dome keeps it (buildSky)
 // steps: along a ray. fine: with the single rays and a sharp foot; without, blurred, as wet stone shows it.
-export const aurora = ({ steps = 20, fine = true } = {}) => `
+const aurora = ({ steps = 20, fine = true } = {}) => `
 ${HUES}
 float auHash(float n) { return fract(sin(n * 12.9898) * 4375.8545); }
 float auNoise(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(auHash(i), auHash(i + 1.0), f); }
@@ -57,7 +69,7 @@ vec3 auSheet(vec3 d, vec2 to, float off, vec2 ends, float own, float t) {
   }
   return sum;
 }
-vec3 auroraAt(vec3 d, float t) {
+vec3 auroraOf(vec3 d, float t) {
   vec3 c = ${SHEETS.map(({ to, off, ends, strength, own }) => `${strength.toFixed(2)} * auSheet(d, vec2(${Math.sin(to * Math.PI / 180).toFixed(4)}, ${(-Math.cos(to * Math.PI / 180)).toFixed(4)}), ${off.toFixed(2)}, vec2(${ends.map((v) => v.toFixed(2))}), ${own.toFixed(1)}, t)`).join(' + ')};
   c *= 0.35; float top = max(c.r, max(c.g, c.b));
   return top > 0.0 ? c * (0.50 * (1.0 - exp(-top / 0.50)) / top) : c;      ${'' /* bent under a ceiling, its colour kept: under what the bloom takes */}
