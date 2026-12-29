@@ -1399,8 +1399,13 @@ export const SURFACE = `
     ${'' /* The country round the town, plain and near slopes: stubble, plough, vines in rows and dry pasture, a plot of each, with a hedge or a bank between; */}
     ${'' /* scrub in the folds, and the roads: from the south gate, beside the aqueduct, and one that goes west. */}
     vec2 g = q.xz;                                                       ${'' /* as it lies on the ground, so nothing runs down the slope in streaks */}
-    float big = vlF2(g * 0.021 + 2.0); float mid_ = vlF2(g * 0.085 + 9.0); float fine_ = vlF2(g * 0.42 + 4.0); float grit_ = vlN2(g * 2.3);
+    float big = vlF2(g * 0.021 + 2.0); float mid_ = vlF2(g * 0.085 + 9.0); float fine_ = vlF2(g * 0.42 + 4.0);
     float near_ = 1.0 - smoothstep(0.25, 1.1, px);
+    float grit_ = 0.5; float stalk = 0.5; float tuft_ = 0.0;             ${'' /* what is smaller than a pixel is not worked out: most of what is seen of the hills */}
+    if (near_ > 0.0) {
+      grit_ = mix(0.5, vlN2(g * 2.3), near_); stalk = 0.6 * vlN2(g * 7.7) + 0.4 * vlN2(g * vec2(31.0, 27.0));
+      tuft_ = (0.55 * vlN2(g * 1.15 + 21.0) + 0.45 * vlN2(g * 3.4 + 50.0) - 0.5) * near_;      ${'' /* clumps knee high: what a field is made of from a wall's height */}
+    }
     float plain_ = 1.0 - smoothstep(1.4, 3.6, q.y);                     ${'' /* the flat country before them is worked the same way */}
     vec2 lay_ = vec2(g.x * 0.86 + g.y * 0.50, g.y * 0.86 - g.x * 0.50);
     vec2 plot = vlCourse(lay_ + vec2(16.0 * vlN2(g * 0.030), 11.0 * vlN2(g * 0.026 + 7.0)), 19.0, 44.0, 0.6);
@@ -1410,8 +1415,6 @@ export const SURFACE = `
       : plot.y < 0.42 ? vec3(1.04, 0.82, 0.68) * (1.0 - 0.26 * row_ * seen_)
       : plot.y < 0.60 ? mix(vec3(0.84, 0.80, 0.56), mix(vec3(1.16, 0.98, 0.74), vec3(0.50, 0.56, 0.35), smoothstep(0.42, 0.72, row_ + 0.9 * (0.4 * fine_ + 0.6 * vlN2(g * 1.4) - 0.5))) * (1.0 - 0.42 * smoothstep(0.55, 0.95, 0.5 + 0.5 * sin(turn_ + 1.5))), seen_) : grass_;
     k *= mix(grass_ * 0.86, crop, smoothstep(0.62, 0.90, plot.x + 0.35 * (fine_ - 0.5)));
-    float stalk = 0.6 * vlN2(g * 7.7) + 0.4 * vlN2(g * vec2(31.0, 27.0));
-    float tuft_ = (0.55 * vlN2(g * 1.15 + 21.0) + 0.45 * vlN2(g * 3.4 + 50.0) - 0.5) * near_;      ${'' /* clumps knee high: what a field is made of from a wall's height */}
     k *= (0.74 + 0.28 * mid_ + 0.24 * fine_ + 0.34 * (grit_ - 0.2) * near_) * (1.0 + 1.1 * (stalk - 0.5) * wide) * (1.0 + 0.95 * plain_ * tuft_);
     float hedge_ = 1.0 - smoothstep(0.30, 0.80, plot.x + 0.9 * fine_ - 0.42);
     float scrub_ = smoothstep(0.49, 0.62, 0.60 * mid_ + 0.40 * mix(0.5, vlN2(g * 0.24 + 40.0), 0.75) + 0.10 * (fine_ - 0.5) + 0.10 * tuft_ - 0.05 * plain_);
