@@ -79,7 +79,7 @@ export const PROPS = [
   { id: 'bellows', at: [25.8, 50.8], half: [0.7, 0.75] },
   { id: 'anvil', at: [23.8, 48.9], r: 0.4 },
   { id: 'trough', at: [24.1, 46.75], half: [0.35, 0.5] },
-  { id: 'counting-table', at: [24.2, 53.4], half: [0.5, 1] },
+  { id: 'counting-table', at: [24.2, 53.4], r: 1.5 },                  // round, with the client, the banker and the pot, as the tavern's is: the gap between table and client held whoever came along the shops
   { id: 'strongbox', at: [24.2, 55.1], r: 0.8 },
   { id: 'oven', at: [24.7, 66.6], half: [1.6, 1.6] },
   { id: 'loaves', at: [22.8, 69.2], half: [0.6, 0.95] },
